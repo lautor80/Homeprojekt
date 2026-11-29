@@ -278,7 +278,7 @@ const tco: ServerModule = {
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.edit, text: 'Zeiten erfassen und importieren, Zeitnachweise ablegen, als bezahlt kennzeichnen' },
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.entgelte, text: 'Trainer und Trainerentgelte pflegen' },
     { area: 'Jugend', app: 'Altersklassen Folgejahr', id: P_AK.display, text: 'Altersklassen im Folgejahr ansehen: Baum der Mitgliedergruppen nach dem Regelwerk, gerechnet mit dem Alter im gewählten Jahr – je Person Geburtsjahr und Alter' },
-    { area: 'Jugend', app: 'Altersklassen Folgejahr', id: P_AK.edit, text: 'In den Altersklassen Folgejahr das Kennzeichen „Für Meldung irrelevant“ setzen und zurücknehmen', requires: [P_AK.display] },
+    { area: 'Jugend', app: 'Altersklassen Folgejahr', id: P_AK.edit, text: 'In den Altersklassen Folgejahr Mitglieder ausnehmen und wieder berücksichtigen: Kennzeichen „Für Meldung irrelevant“ bzw. – bei gemeldeten Mitgliedern – „von der Planung ausgenommen“', requires: [P_AK.display] },
 
     { area: 'Tennishalle', app: 'Hallenpreise', id: P_HALLE.preise, text: 'Hallenpreise pflegen', requires: [P_HALLE.display] },
     { area: 'Tennishalle', app: 'Hallenabrechnung', id: P_HALLE.display, text: 'Hallenabrechnung anzeigen' },

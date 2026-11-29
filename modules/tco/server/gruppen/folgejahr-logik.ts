@@ -12,16 +12,16 @@
  */
 import { passtZurRegel, regelText, type AltersRegel, type RegelGeschlecht } from './alter.js';
 
-/** Für Meldung irrelevante: 'OHNE' = ausblenden, 'ALLE' = mit anzeigen, 'NUR' = nur diese */
+/** Nicht zu berücksichtigende (für Meldung irrelevant oder von der Planung ausgenommen): 'OHNE' = ausblenden, 'ALLE' = mit anzeigen, 'NUR' = nur diese */
 export type FjIrrelevante = 'OHNE' | 'ALLE' | 'NUR';
 /** Gruppen in Baumreihenfolge (Eltern vor Kindern), wie sie gruppenLesen liefert */
 export interface FjGruppe { id: number; parent_id: number | null; name: string; pfad: string; ebene: number }
 export interface FjRegel extends AltersRegel { gruppe_id: number }
 export interface FjPerson {
   adrnr: string; name: string; geburtsdatum: string | null; geschlecht: RegelGeschlecht;
-  /** Kennzeichen „Für Meldung irrelevant“ */
+  /** nicht berücksichtigen: „Für Meldung irrelevant“ oder – auch bei Gemeldeten – „von der Planung ausgenommen“ */
   irrelevant: boolean;
-  /** hat eine ID-Nr. (ist gemeldet) – das Kennzeichen lässt sich dann nicht setzen */
+  /** hat eine ID-Nr. (ist gemeldet) */
   gemeldet: boolean;
 }
 export interface FjMitglied { adrnr: string; name: string; geburtsjahr: number; alter: number; irrelevant: boolean; gemeldet: boolean }
