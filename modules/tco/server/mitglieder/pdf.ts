@@ -124,8 +124,11 @@ export interface Druckdaten {
   glaeubigerId: string;
 }
 
+/** Unterlagen, die bei einem Familienbeitrag die ganze Familie aufführen: Aufnahmebestätigung und Mitgliederinformation */
+export const mitFamilienbeitrag = (art: Art) => art === '1' || art === '2';
+
 /**
- * `familienbeitrag` (Mitgliederinformation): Zahlt das Mitglied einen Familienbeitrag, gehören auch die Familienmitglieder dazu, die
+ * `familienbeitrag` (Aufnahmebestätigung, Mitgliederinformation): Zahlt das Mitglied einen Familienbeitrag, gehören auch die Familienmitglieder dazu, die
  * darüber Mitglied sind (Vertrag derselben Beitragsart ohne Betrag) und nicht über dieses Mitglied zahlen – mit ihren laufenden Verträgen.
  */
 export async function druckdatenLesen(db: Db, adrnr: string, o: { familienbeitrag?: boolean } = {}): Promise<Druckdaten> {
