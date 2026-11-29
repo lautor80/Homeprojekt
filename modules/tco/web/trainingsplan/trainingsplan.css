@@ -1,0 +1,18 @@
+/* Trainingsplan: Jahreskalender wie der Ausdruck – zwölf Monatsspalten, 31 Zeilen; Farben wie im PDF (trainingsplan/pdf.ts) */
+.tp-wrap { overflow-x: auto; border: 1px solid var(--sapList_BorderColor); border-radius: 0.5rem; background: var(--sapList_Background); }
+.tp-gitter { display: grid; grid-template-columns: repeat(12, minmax(5.6rem, 1fr)); min-width: 68rem; font-size: 0.75rem; line-height: 1.35rem; }
+.tp-monat { font-weight: 700; text-align: center; padding: 0.2rem 0; background: #fdf0e6; color: #b9561a; border-bottom: 2px solid #e2701f; border-left: 1px solid var(--sapList_BorderColor); }
+.tp-monat:first-child, .tp-tag.tp-erste { border-left: none; }
+.tp-tag { display: flex; gap: 0.35rem; padding: 0 0.35rem; border-left: 1px solid var(--sapList_BorderColor); border-bottom: 1px solid var(--sapList_BorderColor); white-space: nowrap; overflow: hidden; color: #1f1f1f; min-height: 1.35rem; }
+.tp-tag span:first-child { width: 1.3rem; flex: none; }
+.tp-tag .tp-sonder { font-size: 0.65rem; overflow: hidden; text-overflow: ellipsis; }
+.tp-FERIEN, .tp-FREI { background: #f1948a; font-weight: 600; }
+.tp-FEIERTAG { background: #f7d154; font-weight: 600; }
+.tp-SONDER { background: #a9cce3; font-weight: 600; }
+.tp-SONNTAG { background: #e2e2e2; }
+.tp-mit-sonder { box-shadow: inset 0 0 0 2px #2e6da4; }
+.tp-leer { background: var(--sapList_Background); }
+.tp-legende { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: center; font-size: 0.8125rem; }
+.tp-legende i { display: inline-block; width: 1.1rem; height: 0.8rem; border: 1px solid #c8c8c8; margin-right: 0.35rem; vertical-align: -0.1rem; }
+.tp-termin { display: grid; grid-template-columns: 9.5rem minmax(10rem, 1fr) auto auto; gap: 0.5rem; align-items: center; }
+@media (max-width: 40rem) { .tp-termin { grid-template-columns: 1fr auto; } }
