@@ -238,4 +238,9 @@ test('Online-Antrag einer Person, die schon Mitglied ist: Warnung statt Sperre �
   assert.deepEqual(dd.personen.map((p) => [p.name, p.rolle]), [['Rita Bestand', 'Familienmitglied']]);
   assert.deepEqual(dd.vertraege.map((v) => [v.adrnr, v.art]), [[PIA, '8'], [RITA, '2'], [RITA, '8']]);
   assert.deepEqual((await druckdatenLesen(sql as never, PIA)).personen, [], 'andere Unterlagen unverändert');
+  // Aufnahmebestätigung und Mitgliederinformation führen die Familie auf – Voransicht, Ablage und Versand gleich
+  const { mitFamilienbeitrag } = await import('../../modules/tco/server/mitglieder/pdf.js');
+  assert.deepEqual((['1', '2', '3', '4', '5'] as const).map(mitFamilienbeitrag), [true, true, false, false, false]);
+  const d1 = await druckdatenLesen(sql as never, PIA, { familienbeitrag: mitFamilienbeitrag('1') });
+  assert.deepEqual(d1.personen.map((p) => p.name), ['Rita Bestand'], 'Aufnahmebestätigung führt die verknüpfte Person auf');
 });

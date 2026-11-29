@@ -15,7 +15,7 @@ import {
   ART_JUGEND, austrittSichern, betragAm, leer, mitgliedLesen, notizAnlegen, vertraegeLesen, vertragAendern, vertragNeu, vertragsarten,
   vertragsbeginn, vertragsZahler, verweis, type Vertrag,
 } from './logik.js';
-import { ART_TEXT, druckdatenLesen, unterlagePdf, type Art } from './pdf.js';
+import { ART_TEXT, druckdatenLesen, mitFamilienbeitrag, unterlagePdf, type Art } from './pdf.js';
 import { austragenText, mitgliedGruppen } from '../gruppen/logik.js';
 import { unterlageAblegen } from './dokumente.js';
 import { unterlagenMail } from '../mailtexte.js';
@@ -239,7 +239,7 @@ async function kuendigung(tx: Db, g: Kuendigung, m: Record<string, any>, eigene:
  */
 export async function unterlageVersenden(db: Db, v: Verein, adrnr: string, art: Art, zusatz: string, benutzer: string, mailAdrnr = adrnr) {
   const hinweise: string[] = [];
-  const d = await druckdatenLesen(db, adrnr);
+  const d = await druckdatenLesen(db, adrnr, { familienbeitrag: mitFamilienbeitrag(art) });
   const pdf = await unterlagePdf(v, art, d);
   const dateiname = `${ART_TEXT[art].replace(/[^A-Za-zÄÖÜäöüß]/g, '')}_${leer(d.m.nachname)}_${leer(d.m.vorname)}.pdf`;
   let abgelegt = false;
