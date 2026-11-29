@@ -19,6 +19,7 @@ import { Sitzung } from './vorstand/Sitzung';
 import { Fanshop } from './Fanshop';
 import { Mitglieder } from './mitglieder/Mitglieder';
 import { Gruppen } from './gruppen/Gruppen';
+import { Altersklassen } from './gruppen/Altersklassen';
 import { Rundschreiben } from './rundschreiben/Rundschreiben';
 import { Dashboard, DashboardPage } from './dashboard/Dashboard';
 import { Praesentationen } from './praesentation/Praesentationen';
@@ -219,6 +220,7 @@ const mod: WebModule = {
             { text: 'Teilnehmer Jugendtraining', icon: 'family-protection', path: '/tco/teilnehmer', permission: 'tco.teilnehmer:display' },
             { text: 'Schnuppertraining', icon: 'physical-activity', path: '/tco/schnuppertraining', permission: 'tco.schnupper:display' },
             { text: 'Abrechnung Jugendtraining', icon: 'timesheet', path: '/tco/jugendtraining', permission: 'tco.jt:display' },
+            { text: 'Altersklassen Folgejahr', icon: 'future', path: '/tco/altersklassen', permission: 'tco.altersklassen:display' },
           ],
         },
         {
@@ -279,6 +281,7 @@ const mod: WebModule = {
     // alte Adresse (E-Mails, Lesezeichen): dieselbe App
     { path: '/tco/meine-mitgliedschaft', component: MeineDatenApp, permission: 'tco.meinedaten:edit' },
     { path: '/tco/gruppen', component: Gruppen, permission: 'tco.gruppen:display' },
+    { path: '/tco/altersklassen', component: Altersklassen, permission: 'tco.altersklassen:display' },
     { path: '/tco/rundschreiben', component: Rundschreiben, permission: 'tco.rundschreiben:display' },
     { path: '/tco/halle', component: Hallenabrechnung, permission: 'tco.halle:display' },
     { path: '/tco/hallen-lastschrift', component: HallenLastschrift, permission: 'tco.halle:lastschrift' },
@@ -372,6 +375,7 @@ const mod: WebModule = {
     { text: 'Teilnehmer Jugendtraining', subtitle: 'Trefferliste, Mitglieder/Familienbeitrag, Trainingszeiten je Saison, E-Mail', icon: 'family-protection', path: '/tco/teilnehmer', permission: 'tco.teilnehmer:display' },
     { text: 'Schnuppertraining', subtitle: 'Anmeldungen, Einheiten, Beitrittslink', icon: 'physical-activity', path: '/tco/schnuppertraining', permission: 'tco.schnupper:display' },
     { text: 'Abrechnung Jugendtraining', subtitle: 'Trainingszeiten, Zeitnachweise, Trainerentgelte', icon: 'family-care', path: '/tco/jugendtraining', permission: 'tco.jt:display' },
+    { text: 'Altersklassen Folgejahr', subtitle: 'Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter', icon: 'future', path: '/tco/altersklassen', permission: 'tco.altersklassen:display' },
     { text: 'Meine Zeiten', subtitle: 'Trainingszeiten und Projektstunden zurückmelden', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
     { text: 'Hallenabrechnung', subtitle: 'EP3-Buchungen abrechnen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
     { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit' },
