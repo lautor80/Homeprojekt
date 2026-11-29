@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnalyticalTable, BusyIndicator, Button, CheckBox, Icon, Input, Link, MessageStrip, ObjectStatus, RadioButton, Text } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
@@ -9,13 +9,14 @@ import { Empty } from '@core/components/Section';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { Dlg } from '../mitglieder/Dialoge';
+import { gespeichertText, hakenHinweis, positionHalten } from './altersklassen-hilfe';
 import './gruppen.css';
 import { GR } from './typen';
 
 /**
  * Altersklassen Folgejahr (Menü Jugend): der Baum der Mitgliedergruppen, gerechnet nach dem Regelwerk mit dem Alter im
  * Folgejahr – „wer spielt nächstes Jahr in welcher Gruppe?“. Hinter jeder Person stehen Geburtsjahr und Alter im Jahr.
- * Zuordnungen gibt es hier nicht; pflegbar ist nur „Nicht berücksichtigen“: ohne ID-Nr. das Kennzeichen „Für Meldung irrelevant“
+ * Zuordnungen gibt es hier nicht; pflegbar ist nur „Für <Jahr> nicht einplanen“: ohne ID-Nr. das Kennzeichen „Für Meldung irrelevant“
  * (dasselbe wie in Sport → Spielerdaten), bei Gemeldeten „von der Planung ausgenommen“. Beim Start wird gefragt, für welches
  * Jahr und ob ausgenommene Mitglieder erscheinen sollen.
  */
@@ -45,24 +46,34 @@ export function Altersklassen() {
   const [dialog, setDialog] = useState(true);
   const [d, setD] = useState<Daten | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [suche, setSuche] = useState('');
   const [mitZeigen, setMitZeigen] = useState(true);
   const tabelle = useRef<Tabelle | null>(null);
+  const bereich = useRef<HTMLDivElement | null>(null);
+  const halten = useRef<(() => void) | null>(null);
+  const lauf = useRef(0);
 
-  const laden = (a: Auswahl) => api.get<Daten>(`${GR}/folgejahr?jahr=${a.jahr}&irrelevante=${a.irrelevante}`).then(setD).catch((e) => setError(e.message));
+  // nur die jüngste Antwort zählt – mehrere Haken kurz hintereinander überholen sich sonst
+  const laden = (a: Auswahl) => {
+    const n = ++lauf.current;
+    return api.get<Daten>(`${GR}/folgejahr?jahr=${a.jahr}&irrelevante=${a.irrelevante}`)
+      .then((r) => { if (n === lauf.current) setD(r); })
+      .catch((e) => { if (n === lauf.current) setError(e.message); });
+  };
   useEffect(() => { if (auswahl) { setD(null); setError(null); laden(auswahl); } }, [auswahl]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function kennzeichnen(m: Mitglied, irrelevant: boolean) {
+  async function kennzeichnen(m: Mitglied, irrelevant: boolean, feld: { checked?: boolean }) {
     if (!auswahl) return;
-    setBusy(true);
     setError(null);
+    // Die Tabelle rollt in sich: Position merken und nach dem Nachladen wieder einstellen (kein Sprung an den Anfang)
+    halten.current = positionHalten(() => bereich.current?.querySelector<HTMLElement>('[data-component-name="AnalyticalTableBody"]'), (f) => { requestAnimationFrame(f); });
     try {
       const r = await api.post<{ text: string }>(`${GR}/folgejahr/irrelevant`, { adrnrs: [m.adrnr], irrelevant });
-      toast(r.text, 4000);
+      toast(gespeichertText(r.text, irrelevant, auswahl.irrelevante), 5000);
       await laden(auswahl);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { feld.checked = !irrelevant; halten.current = null; setError((e as Error).message); } // nicht gespeichert: Haken zurückstellen
   }
+  useLayoutEffect(() => { halten.current?.(); halten.current = null; }, [d]);
 
   const knoten = d?.knoten ?? [];
   const such = suche.trim().toLowerCase();
@@ -124,15 +135,16 @@ export function Altersklassen() {
     { Header: 'Geburtsjahr', id: 'geburtsjahr', width: 120, hAlign: 'End', Cell: ({ row }: Cell) => { const z = row.original as Zeile; return z.m ? <Text>{z.m.geburtsjahr}</Text> : ''; } },
     { Header: `Alter ${jahr}`, id: 'alter', width: 110, hAlign: 'End', Cell: ({ row }: Cell) => { const z = row.original as Zeile; return z.m ? <Text>{z.m.alter}</Text> : ''; } },
     {
-      Header: 'Nicht berücksichtigen', id: 'irrelevant', width: 200, headerTooltip: 'Für die Planung ausnehmen: ohne ID-Nr. das Kennzeichen „Für Meldung irrelevant“, bei Gemeldeten „von der Planung ausgenommen“', hAlign: 'Center',
+      Header: `Für ${jahr} nicht einplanen`, id: 'irrelevant', width: 230, hAlign: 'Center',
+      headerTooltip: `Haken = die Person wird für ${jahr} nicht eingeplant und hier nicht mehr mitgezählt. Wird sofort gespeichert; Mitgliedschaft und Gruppen bleiben unverändert. „gemeldet“ = hat eine ID-Nr. in nuLiga.`,
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (!z.m) return '';
         const m = z.m;
         // Gemeldete (mit ID-Nr.) lassen sich ebenfalls ausnehmen – gespeichert als „von der Planung ausgenommen“
-        const hinweis = m.gemeldet ? <span className="portal-muted portal-small" title="Hat eine ID-Nr. (ist gemeldet)">gemeldet</span> : null;
-        if (!pflege) return <Text>{m.irrelevant ? 'Ja' : ''} {hinweis}</Text>;
-        return <span className="portal-gr__zelle" style={{ justifyContent: 'center' }}><CheckBox checked={m.irrelevant} disabled={busy} accessibleName={`${m.name}: nicht berücksichtigen`} onChange={(e) => kennzeichnen(m, e.target.checked)} />{hinweis}</span>;
+        const hinweis = m.gemeldet ? <span className="portal-muted portal-small" title="Hat eine ID-Nr. in nuLiga (ist beim Verband gemeldet). Ein Haken gilt nur für diese Auswertung, die Meldung bleibt bestehen.">gemeldet</span> : null;
+        if (!pflege) return <Text>{m.irrelevant ? 'nicht eingeplant' : ''} {hinweis}</Text>;
+        return <span className="portal-gr__zelle" style={{ justifyContent: 'center' }} title={hakenHinweis(m, jahr)}><CheckBox checked={m.irrelevant} accessibleName={hakenHinweis(m, jahr)} onChange={(e) => kennzeichnen(m, !!e.target.checked, e.target)} />{hinweis}</span>;
       },
     },
     {
@@ -145,7 +157,7 @@ export function Altersklassen() {
         return <Text>{z.k.gesamt === direkt ? direkt : `${z.k.gesamt} · davon direkt ${direkt}`}</Text>;
       },
     },
-  ], [pflege, busy, zumMitglied, jahr, auswahl]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [pflege, zumMitglied, jahr, auswahl]); // eslint-disable-line react-hooks/exhaustive-deps
   const tabellenOptionen = useMemo(() => ({ autoResetExpanded: false, getRowId: (r: Zeile) => r.id }), []);
 
   const untertitel = d ? `Jahr ${d.jahr} · ${d.personen} ${d.personen === 1 ? 'Person' : 'Personen'} · ${irrelevanteText[d.irrelevante]}` : 'Mitgliedergruppen nach dem Regelwerk, gerechnet mit dem Alter im Folgejahr';
@@ -158,7 +170,9 @@ export function Altersklassen() {
           <div className="portal-section">
             <div className="portal-row" style={{ marginBottom: '0.5rem' }}>
               <Input value={suche} placeholder="Gruppe, Mitglied oder Geburtsjahr suchen" showClearIcon style={{ width: 'min(22rem, 100%)' }} onInput={(e) => setSuche(e.target.value)} />
-              <CheckBox text="Mitglieder anzeigen" checked={mitZeigen} onChange={(e) => setMitZeigen(e.target.checked)} />
+              <span title="An: unter jeder Gruppe stehen die Personen mit Geburtsjahr und Alter. Aus: nur die Gruppen mit ihrer Anzahl. Ändert nur die Anzeige.">
+                <CheckBox text="Personen unter den Gruppen auflisten" checked={mitZeigen} onChange={(e) => setMitZeigen(e.target.checked)} />
+              </span>
               <div style={{ flex: 1 }} />
               <Button icon="expand-all" design="Transparent" tooltip="Alles aufklappen" onClick={() => tabelle.current?.toggleAllRowsExpanded?.(true)} />
               <Button icon="collapse-all" design="Transparent" tooltip="Alles zuklappen" onClick={() => tabelle.current?.toggleAllRowsExpanded?.(false)} />
@@ -168,9 +182,22 @@ export function Altersklassen() {
                 {d.ohneGeburtsdatum === 1 ? '1 aktives Mitglied hat' : `${d.ohneGeburtsdatum} aktive Mitglieder haben`} kein Geburtsdatum und {d.ohneGeburtsdatum === 1 ? 'fehlt' : 'fehlen'} deshalb in der Auswertung.
               </MessageStrip>
             )}
+            {pflege && !!knoten.length && (
+              <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+                <b>Haken in der Spalte „Für {d.jahr} nicht einplanen“:</b> Die Person wird für {d.jahr} nicht eingeplant und in dieser Auswertung nicht mehr mitgezählt
+                (z. B. weil sie nicht mehr spielt). Der Haken wird <b>sofort gespeichert</b>; Mitgliedschaft und Gruppenzuordnungen bleiben unverändert.
+                {' '}Steht <b>„gemeldet“</b> daneben, hat die Person eine ID-Nr. in nuLiga – der Haken gilt dann nur hier, die Meldung bleibt bestehen.
+                Ohne „gemeldet“ setzt er zugleich das Kennzeichen „Für Meldung irrelevant“ (Sport → Spielerdaten).
+                {' '}{d.irrelevante === 'OHNE' ? 'Angehakte Personen werden ausgeblendet. Zurücknehmen: „Auswahl ändern“ → „Ja – alle Mitglieder anzeigen“ und den Haken entfernen.'
+                  : d.irrelevante === 'NUR' ? 'Hier stehen nur die ausgenommenen Personen. Haken entfernen = wieder einplanen; die Zeile verschwindet dann aus dieser Ansicht.'
+                    : 'Haken entfernen = wieder einplanen.'}
+              </MessageStrip>
+            )}
             {!knoten.length ? <Empty>Keine Gruppe mit aktiver Regel – das Regelwerk wird unter Mitglieder → Mitgliedergruppen gepflegt.</Empty> : (
-              <AnalyticalTable minRows={1} columns={columns} data={baum} isTreeTable tableInstance={tabelle as never} reactTableOptions={tabellenOptionen}
-                               visibleRows={Math.max(anzahlZeilen(baum), 1)} noDataText="Keine Gruppe und kein Mitglied zu dieser Suche" />
+              <div ref={bereich}>
+                <AnalyticalTable minRows={1} columns={columns} data={baum} isTreeTable tableInstance={tabelle as never} reactTableOptions={tabellenOptionen}
+                                 visibleRows={Math.max(anzahlZeilen(baum), 1)} noDataText="Keine Gruppe und kein Mitglied zu dieser Suche" />
+              </div>
             )}
             <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
               Gerechnet nach den aktiven Regeln der Mitgliedergruppen für das Jahr {d.jahr} (Alter = {d.jahr} − Geburtsjahr), aus den aktiven Mitgliedern.
