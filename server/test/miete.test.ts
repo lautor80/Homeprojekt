@@ -148,6 +148,20 @@ test('Haus mit zwei Parteien: Einnahmen aufteilen, mit Kosten vergleichen, Neben
   ok(await admin('DELETE', `${M}/abrechnungen/${fest.id}`, { reason: 'Heizstrom korrigiert' }));
   ok(await admin('POST', `${M}/abrechnung/festschreiben`, { jahr: 2025, vertrag_id: v.id }));
 
+  // Abrechnungszeitraum je Jahr: Start- und Enddatum statt Kalenderjahr (z. B. erstes Jahr ab Einzug)
+  assert.deepEqual([abr.von, abr.bis, abr.kalenderjahr], ['2025-01-01', '2025-12-31', true], 'ohne Eintrag gilt das Kalenderjahr');
+  assert.equal((await admin('PUT', `${M}/abrechnung/zeitraum`, { jahr: 2025, von: '2025-02-01', bis: '2025-12-31' })).status, 400, 'festgeschrieben');
+  assert.equal((await admin('PUT', `${M}/abrechnung/zeitraum`, { jahr: 2024, von: '2024-03-01', bis: '2025-01-31' })).status, 400, 'Ende nicht im Jahr');
+  assert.equal((await admin('PUT', `${M}/abrechnung/zeitraum`, { jahr: 2024, von: '2024-12-01', bis: '2024-03-01' })).status, 400, 'Ende vor Beginn');
+  assert.equal((await admin('PUT', `${M}/abrechnung/zeitraum`, { jahr: 2026, von: '2025-12-01', bis: '2026-11-30' })).status, 400, 'überschneidet sich mit 2025');
+  ok(await admin('PUT', `${M}/abrechnung/zeitraum`, { jahr: 2024, von: '2024-03-01', bis: '2024-12-31' }));
+  const kurz = ok(await admin('GET', `${M}/abrechnung?jahr=2024`));
+  assert.deepEqual([kurz.von, kurz.bis, kurz.kalenderjahr, kurz.frist], ['2024-03-01', '2024-12-31', false, '2025-12-31']);
+  assert.deepEqual([kurz.abrechnungen[0].von, kurz.abrechnungen[0].tage, kurz.abrechnungen[0].sollNk], ['2024-03-01', 306, 1500], 'Nutzung und Soll nur im Zeitraum');
+  ok(await admin('PUT', `${M}/abrechnung/zeitraum`, { jahr: 2024, von: '2024-01-01', bis: '2024-12-31' }));
+  assert.equal(ok(await admin('GET', `${M}/abrechnung?jahr=2024`)).kalenderjahr, true, 'Kalenderjahr = Voreinstellung');
+  assert.equal((await sql`select count(*)::int as n from miete.abrechnungszeitraeume`)[0].n, 0);
+
   // Paperless nicht eingerichtet: klare Meldung statt Absturz
   assert.equal(ok(await admin('GET', `${M}/paperless/status`)).eingerichtet, false);
   const pl = await admin('GET', `${M}/paperless/suche?q=Strom`);

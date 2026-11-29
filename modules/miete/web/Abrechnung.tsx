@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Button, Link, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
+import { Button, Dialog, Link, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
+import { FussLeiste } from '@core/components/DialogFuss';
+import { FormGrid } from '@core/components/FormFields';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
@@ -9,7 +11,7 @@ import { Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
-import { dat, eur, JahrAuswahl, M, SCHLUESSEL, summe, Tabelle, type Einheit, type Schluessel } from './util';
+import { dat, DatumFeld, eur, JahrAuswahl, M, SCHLUESSEL, summe, Tabelle, type Einheit, type Schluessel } from './util';
 
 interface Position { kostenart_id: number; bezeichnung: string; umlagefaehig: boolean; schluessel: Schluessel; gesamt: number; einheiten: Record<number, number>; hinweise: string[] }
 interface APos { kostenart_id: number; bezeichnung: string; schluessel: Schluessel; gesamt: number; anteil: number; basis: string; p35a: boolean }
@@ -18,14 +20,15 @@ interface Abr {
   vertrag_id: number; nummer: string; name: string; einheit: string; von: string; bis: string; tage: number; positionen: APos[];
   kosten: number; vorauszahlungen: number; sollNk: number; ergebnis: number; p35a: number; neuerAbschlag: number; festgeschrieben: Fest | null;
 }
-interface Daten { jahr: number; frist: string; einheiten: Einheit[]; verteilung: { positionen: Position[]; hinweise: string[] }; abrechnungen: Abr[]; vermieter: number }
+interface Daten { jahr: number; von: string; bis: string; kalenderjahr: boolean; frist: string; einheiten: Einheit[]; verteilung: { positionen: Position[]; hinweise: string[] }; abrechnungen: Abr[]; vermieter: number }
 
 const EDIT = 'miete.abrechnung:edit';
 const schluesselText = (s: Schluessel) => SCHLUESSEL.find((x) => x.key === s)?.text ?? s;
 const ergebnisStatus = (v: number) => <ObjectStatus state={v > 0.005 ? 'Critical' : v < -0.005 ? 'Positive' : 'None'}>{v > 0.005 ? `Nachzahlung ${eur(v)}` : v < -0.005 ? `Guthaben ${eur(-v)}` : 'ausgeglichen'}</ObjectStatus>;
 
 /**
- * Nebenkostenabrechnung je Kalenderjahr: Verteilung aller Kosten auf die Wohnungen, je Mietverhältnis die Abrechnung
+ * Nebenkostenabrechnung je Abrechnungsjahr mit Start- und Enddatum (Voreinstellung 01.01.–31.12., z. B. erstes Jahr ab
+ * Einzug): Verteilung aller Kosten auf die Wohnungen, je Mietverhältnis die Abrechnung
  * gegen die geleisteten Abschläge. Festschreiben speichert den Stand; danach PDF und Ablage in Paperless.
  */
 export function Abrechnung() {
@@ -34,8 +37,11 @@ export function Abrechnung() {
   const d = useLoad(() => api.get<Daten>(`${M}/abrechnung?jahr=${jahr}`), [jahr]);
   const [oeffnen, setOeffnen] = useState<Abr | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
+  const [zeitraum, setZeitraum] = useState(false);
   const x = d.data;
-  const abgeschlossen = `${jahr}-12-31` < new Date().toISOString().slice(0, 10);
+  const von = x?.von ?? `${jahr}-01-01`, bis = x?.bis ?? `${jahr}-12-31`;
+  const abgeschlossen = bis < new Date().toISOString().slice(0, 10);
+  const fest = (x?.abrechnungen ?? []).some((a) => a.festgeschrieben);
 
   async function aktion(a: Abr, f: () => Promise<unknown>) {
     setBusy(a.vertrag_id);
@@ -52,7 +58,8 @@ export function Abrechnung() {
 
   const einheiten = x?.einheiten ?? [];
   return (
-    <AppPage title="Nebenkostenabrechnung" subtitle={x ? `Abrechnungszeitraum 01.01.${jahr} – 31.12.${jahr} · Frist ${dat(x.frist)}` : undefined}
+    <AppPage title="Nebenkostenabrechnung" subtitle={x ? `Abrechnungszeitraum ${dat(von)} – ${dat(bis)} · Frist ${dat(x.frist)}` : undefined}
+      actions={can(EDIT) && x && <Button icon="date-time" disabled={fest} tooltip={fest ? 'Zum Ändern erst die festgeschriebenen Abrechnungen wieder öffnen' : 'Start- und Enddatum der Abrechnung'} onClick={() => setZeitraum(true)}>Zeitraum</Button>}
       header={<Filters>
         <Filter label="Jahr"><JahrAuswahl jahr={jahr} onChange={setJahr} /></Filter>
         <HeaderKpi label="Kosten umlagefähig" value={eur((x?.verteilung.positionen ?? []).filter((p) => p.umlagefaehig).reduce((s, p) => s + p.gesamt, 0))} />
@@ -60,7 +67,7 @@ export function Abrechnung() {
         <HeaderKpi label="Vermieteranteil" value={eur(x?.vermieter ?? 0)} />
       </Filters>}>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
-      {!abgeschlossen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>Das Jahr {jahr} ist noch nicht abgeschlossen – Vorschau. Festschreiben geht erst ab dem 01.01.{jahr + 1}.</MessageStrip>}
+      {!abgeschlossen && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>Der Abrechnungszeitraum {jahr} ist noch nicht abgeschlossen – Vorschau. Festschreiben geht erst nach dem {dat(bis)}.</MessageStrip>}
       {(x?.verteilung.hinweise ?? []).map((h) => <MessageStrip key={h} design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{h}</MessageStrip>)}
 
       <Section title="Verteilung auf die Wohnungen" flush
@@ -106,9 +113,31 @@ export function Abrechnung() {
           </Section>
         );
       })}
+      {zeitraum && <ZeitraumDialog jahr={jahr} von={von} bis={bis} onClose={(neu) => { setZeitraum(false); if (neu) d.reload(); }} />}
       <ConfirmDialog open={!!oeffnen} askReason title="Abrechnung wieder öffnen" confirmText="Wieder öffnen"
         text="Der festgeschriebene Stand wird verworfen und die Abrechnung neu berechnet. Ein bereits in Paperless abgelegtes PDF bleibt dort erhalten."
         onConfirm={wiederOeffnen} onCancel={() => setOeffnen(null)} />
     </AppPage>
+  );
+}
+
+/** Start- und Enddatum des Abrechnungsjahres ändern; 01.01.–31.12. stellt die Voreinstellung wieder her */
+function ZeitraumDialog({ jahr, von, bis, onClose }: { jahr: number; von: string; bis: string; onClose: (neu: boolean) => void }) {
+  const [f, setF] = useState({ von, bis });
+  const [fehler, setFehler] = useState<string | null>(null);
+  async function sichern() {
+    try { await api.put(`${M}/abrechnung/zeitraum`, { jahr, ...f }); toast('Abrechnungszeitraum gesichert'); onClose(true); } catch (e) { setFehler((e as Error).message); }
+  }
+  return (
+    <Dialog open headerText={`Abrechnungszeitraum ${jahr}`} style={{ width: 'min(30rem, 95vw)' }} onClose={() => onClose(false)}
+      footer={<FussLeiste startContent={<Button design="Transparent" onClick={() => setF({ von: `${jahr}-01-01`, bis: `${jahr}-12-31` })}>Kalenderjahr</Button>}
+        endContent={<><Button design="Emphasized" disabled={!f.von || !f.bis} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
+      {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
+      <FormGrid>
+        <DatumFeld label="Beginn" required value={f.von} onChange={(v) => setF({ ...f, von: v })} />
+        <DatumFeld label="Ende" required value={f.bis} onChange={(v) => setF({ ...f, bis: v })} />
+      </FormGrid>
+      <p className="portal-muted">Kosten, Zählerverbrauch und Vorauszahlungen zählen nur in diesem Zeitraum. Zu Beginn und Ende alle Zähler ablesen – sonst wird der Stand geschätzt.</p>
+    </Dialog>
   );
 }

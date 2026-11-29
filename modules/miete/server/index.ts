@@ -11,8 +11,8 @@ import { kontextAblegen } from '../../../server/src/lib/paperless-mapping.js';
 import { paperlessFuer } from '../../../server/src/lib/verbindungen.js';
 import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
-import { abrechnungJahr, einheitenLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen } from './daten.js';
-import { abrechnungsFrist, aufteilen, monatsErster, r2, sollMonat, standAm, zaehlerKreis } from './logik.js';
+import { abrechnungJahr, einheitenLesen, kostenLesen, kostenartenLesen, uebersicht, vertraegeLesen, zaehlerLesen, zeitraeumeLesen, zeitraumLesen } from './daten.js';
+import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat, standAm, zaehlerKreis, zeitraumPruefen } from './logik.js';
 import { K, MIETE_KONTEXTE, MIETE_PAPERLESS, dokumentKurz, paperless } from './paperless.js';
 import { abrechnungHtml, aufteilungHtml, type AbrechnungDruck, type AufteilungDruck } from './pdf.js';
 
@@ -65,7 +65,7 @@ const mod: ServerModule = {
     { area: 'Vermietung', app: 'Zähler', id: P.zaehlerDisplay, text: 'Zähler und Ablesungen anzeigen' },
     { area: 'Vermietung', app: 'Zähler', id: P.zaehlerEdit, text: 'Zähler anlegen und Zählerstände erfassen', requires: [P.zaehlerDisplay] },
     { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungDisplay, text: 'Nebenkostenabrechnung berechnen und ansehen (Verteilung auf die Parteien)' },
-    { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungEdit, text: 'Abrechnung festschreiben, wieder öffnen, als PDF erzeugen und in Paperless ablegen', requires: [P.abrechnungDisplay] },
+    { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungEdit, text: 'Abrechnungszeitraum (Start- und Enddatum) festlegen, Abrechnung festschreiben, wieder öffnen, als PDF erzeugen und in Paperless ablegen', requires: [P.abrechnungDisplay] },
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammDisplay, text: 'Haus, Wohnungen, Mietverhältnisse und Kostenarten anzeigen' },
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammEdit, text: 'Haus, Wohnungen, Mietverhältnisse (Miete und Abschlag) und Kostenarten (Verteilerschlüssel) pflegen', requires: [P.stammDisplay] },
   ],
@@ -78,6 +78,7 @@ const mod: ServerModule = {
     { type: 'MIETKOSTEN', text: 'Laufende Kosten (Vermietung)', permission: P.kostenDisplay },
     { type: 'ZAEHLER', text: 'Zähler', permission: P.zaehlerDisplay },
     { type: 'NKABRECHNUNG', text: 'Nebenkostenabrechnung', permission: P.abrechnungDisplay },
+    { type: 'NKZEITRAUM', text: 'Abrechnungszeitraum (Nebenkosten)', permission: P.abrechnungDisplay },
   ],
 
   // Arbeitsvorrat: offene Mieten, fällige Abrechnung, fehlende Ablesung zum Jahreswechsel
@@ -100,12 +101,13 @@ const mod: ServerModule = {
     }
     if (can(req, P.abrechnungDisplay)) {
       const vorjahr = jahr - 1;
+      const zr = await zeitraumLesen(vorjahr);
       const [{ n }] = await sql`select count(*)::int as n from miete.vertraege v
-                                  where v.beginn <= ${`${vorjahr}-12-31`} and (v.ende is null or v.ende >= ${`${vorjahr}-01-01`})
+                                  where v.beginn <= ${zr.bis} and (v.ende is null or v.ende >= ${zr.von})
                                     and not exists (select 1 from miete.einheiten e where e.id = v.einheit_id and e.eigennutzung)
                                     and not exists (select 1 from miete.abrechnungen a where a.jahr = ${vorjahr} and a.vertrag_id = v.id)`;
       if (n > 0) {
-        const frist = abrechnungsFrist(`${vorjahr}-12-31`);
+        const frist = abrechnungsFrist(zr.bis);
         const knapp = heute >= `${jahr}-10-01`;
         out.push({ key: `MIETE_ABRECHNUNG:${vorjahr}`, bereich: A, icon: 'receipt', state: knapp ? 'Negative' : 'Information',
           titel: `Nebenkostenabrechnung ${vorjahr} erstellen`, text: `${n} Mietverhältnis(se) noch nicht abgerechnet – Frist bis ${frist.slice(8)}.${frist.slice(5, 7)}.${frist.slice(0, 4)} (§ 556 Abs. 3 BGB).`,
@@ -451,7 +453,7 @@ const mod: ServerModule = {
     // ------------------------------------------------------------------ Nebenkostenabrechnung
     app.get('/abrechnung', { preHandler: requireAuth(P.abrechnungDisplay) }, async (req) => {
       const { jahr } = jahrQuery.parse(req.query);
-      const [{ verteilung, abrechnungen }, einheiten, fest] = await Promise.all([
+      const [{ zeitraum, verteilung, abrechnungen }, einheiten, fest] = await Promise.all([
         abrechnungJahr(jahr), einheitenLesen(),
         sql`select id, vertrag_id, kosten::float8 as kosten, vorauszahlungen::float8 as vorauszahlungen, ergebnis::float8 as ergebnis,
                    erstellt_von, to_char(erstellt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as erstellt_am, versendet_am::text as versendet_am, paperless_id
@@ -459,21 +461,36 @@ const mod: ServerModule = {
       ]);
       const eigen = new Set(einheiten.filter((e) => e.eigennutzung).map((e) => e.id));
       return {
-        jahr, einheiten, verteilung, frist: abrechnungsFrist(`${jahr}-12-31`),
+        jahr, von: zeitraum.von, bis: zeitraum.bis, kalenderjahr: zeitraum.von === `${jahr}-01-01` && zeitraum.bis === `${jahr}-12-31`,
+        einheiten, verteilung, frist: abrechnungsFrist(zeitraum.bis),
         abrechnungen: abrechnungen.map((a) => ({ ...a, festgeschrieben: fest.find((f) => f.vertrag_id === a.vertrag_id) ?? null })),
         vermieter: r2(verteilung.positionen.filter((p) => p.umlagefaehig).flatMap((p) => p.anteile).filter((a) => a.art !== 'miete' || eigen.has(a.einheit_id)).reduce((s, a) => s + a.betrag, 0)),
       };
     });
+    // Abrechnungszeitraum des Jahres (Start- und Enddatum); 01.01.–31.12. = Voreinstellung, dann ohne Eintrag
+    app.put('/abrechnung/zeitraum', { preHandler: requireAuth(P.abrechnungEdit) }, async (req) => {
+      const b = z.object({ jahr: z.coerce.number().int().min(2000).max(2100), von: datum, bis: datum }).parse(req.body);
+      const fehler = zeitraumPruefen(b, await zeitraeumeLesen());
+      if (fehler) throw new BusinessError(fehler);
+      await nichtVerwendet(sql`select count(*)::int as n from miete.abrechnungen where jahr = ${b.jahr}` as any,
+        `Für ${b.jahr} ist bereits eine Abrechnung festgeschrieben – zum Ändern des Zeitraums erst wieder öffnen.`);
+      const k = kalenderjahr(b.jahr);
+      await change(req, (tx) => (b.von === k.von && b.bis === k.bis
+        ? tx`delete from miete.abrechnungszeitraeume where jahr = ${b.jahr}`
+        : tx`insert into miete.abrechnungszeitraeume (jahr, von, bis) values (${b.jahr}, ${b.von}, ${b.bis})
+             on conflict (jahr) do update set von = excluded.von, bis = excluded.bis`));
+      return { jahr: b.jahr, von: b.von, bis: b.bis };
+    });
     app.post('/abrechnung/festschreiben', { preHandler: requireAuth(P.abrechnungEdit) }, async (req) => {
       const b = z.object({ jahr: z.coerce.number().int(), vertrag_id: z.coerce.number().int().positive() }).parse(req.body);
-      const { verteilung, abrechnungen } = await abrechnungJahr(b.jahr);
+      const { zeitraum, verteilung, abrechnungen } = await abrechnungJahr(b.jahr);
       const a = abrechnungen.find((x) => x.vertrag_id === b.vertrag_id);
-      if (!a) throw new BusinessError('Das Mietverhältnis liegt nicht im Abrechnungsjahr.');
-      if (`${b.jahr}-12-31` >= new Date().toISOString().slice(0, 10)) throw new BusinessError(`Das Jahr ${b.jahr} ist noch nicht abgeschlossen.`);
+      if (!a) throw new BusinessError('Das Mietverhältnis liegt nicht im Abrechnungszeitraum.');
+      if (zeitraum.bis >= new Date().toISOString().slice(0, 10)) throw new BusinessError(`Der Abrechnungszeitraum ${b.jahr} ist noch nicht abgeschlossen.`);
       return change(req, async (tx) => {
         const [r] = await tx`insert into miete.abrechnungen (jahr, vertrag_id, von, bis, kosten, vorauszahlungen, ergebnis, daten, erstellt_von)
                              values (${b.jahr}, ${b.vertrag_id}, ${a.von}, ${a.bis}, ${a.kosten}, ${a.vorauszahlungen}, ${a.ergebnis},
-                                     ${tx.json({ abrechnung: a, hinweise: verteilung.hinweise } as any)}, ${benutzer(req)})
+                                     ${tx.json({ abrechnung: a, hinweise: verteilung.hinweise, zeitraum: { von: zeitraum.von, bis: zeitraum.bis } } as any)}, ${benutzer(req)})
                              on conflict (jahr, vertrag_id) do nothing returning id`;
         if (!r) throw new BusinessError('Die Abrechnung ist bereits festgeschrieben – zum Neuberechnen erst wieder öffnen.');
         return r;
@@ -495,8 +512,7 @@ const mod: ServerModule = {
     // Kostenaufteilung des Jahres auf alle Wohnungen als PDF im Querformat
     app.get('/abrechnung/aufteilung/pdf', { preHandler: requireAuth(P.abrechnungDisplay) }, async (req, reply) => {
       const { jahr } = jahrQuery.parse(req.query);
-      const von = `${jahr}-01-01`, bis = `${jahr}-12-31`;
-      const [{ verteilung, abrechnungen }, einheiten, vertraege, arten, [o], s] = await Promise.all([
+      const [{ zeitraum: { von, bis }, verteilung, abrechnungen }, einheiten, vertraege, arten, [o], s] = await Promise.all([
         abrechnungJahr(jahr), einheitenLesen(), vertraegeLesen(), kostenartenLesen(),
         sql`select bezeichnung, strasse, plz, ort, vermieter from miete.objekt where id = 1`, getPublicSettings(),
       ]);
@@ -524,7 +540,7 @@ const mod: ServerModule = {
       if (!r) throw new BusinessError('Abrechnung nicht gefunden.', 404);
       const [o] = await sql`select bezeichnung, strasse, plz, ort, vermieter, vermieter_anschrift, iban from miete.objekt where id = 1`;
       const x = r.daten.abrechnung;
-      const d: AbrechnungDruck = { ...x, jahr: r.jahr, objekt: o as any, mieter: { name: r.name, anschrift: r.anschrift, einheit: r.einheit }, erstellt: `${o?.ort ?? ''}${o?.ort ? ', ' : ''}${r.erstellt}` };
+      const d: AbrechnungDruck = { ...x, jahr: r.jahr, zeitraum: r.daten.zeitraum ?? kalenderjahr(r.jahr), objekt: o as any, mieter: { name: r.name, anschrift: r.anschrift, einheit: r.einheit }, erstellt: `${o?.ort ?? ''}${o?.ort ? ', ' : ''}${r.erstellt}` };
       const s = await getPublicSettings();
       return { d, html: abrechnungHtml(d, (s['org.color'] as string) ?? undefined), datei: `Nebenkostenabrechnung_${r.jahr}_${r.einheit}.pdf` };
     }

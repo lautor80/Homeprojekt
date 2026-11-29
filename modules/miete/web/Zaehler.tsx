@@ -84,7 +84,7 @@ export function ZaehlerSeite() {
       actions={can(EDIT) && <Button icon="add" design="Emphasized" onClick={() => setDialog({ art: 'strom', masseinheit: 'kWh', aktiv: true })}>Zähler anlegen</Button>}>
       {zs.error && <MessageStrip design="Negative" hideCloseButton>{zs.error}</MessageStrip>}
       <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-        Zum Jahreswechsel (31.12.) und bei jedem Mieterwechsel alle Zähler ablesen. Fehlen Stände, werden Zwischenstände linear geschätzt; ohne eingrenzende Ablesungen verteilt die Abrechnung nach Wohnfläche.
+        Zu Beginn und Ende jedes Abrechnungszeitraums (in der Regel zum Jahreswechsel am 31.12.) und bei jedem Mieterwechsel alle Zähler ablesen. Fehlen Stände, werden Zwischenstände linear geschätzt; ohne eingrenzende Ablesungen verteilt die Abrechnung nach Wohnfläche.
       </MessageStrip>
       {!alle.length && <Empty>Noch keine Zähler. Beispiel: Hauptzähler „Heizstrom“ (Wärmepumpe) und je Wohnung ein Unterzähler.</Empty>}
       {haupt.flatMap((h) => baum(h, 0))}

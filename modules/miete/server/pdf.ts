@@ -7,6 +7,8 @@ const dat = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice
 
 export interface AbrechnungDruck {
   jahr: number;
+  /** Abrechnungszeitraum (Start- und Enddatum); ältere festgeschriebene Abrechnungen: Kalenderjahr */
+  zeitraum: { von: string; bis: string };
   objekt: { bezeichnung: string; strasse: string | null; plz: string | null; ort: string | null; vermieter: string | null; vermieter_anschrift: string | null; iban: string | null };
   mieter: { name: string; anschrift: string | null; einheit: string };
   von: string;
@@ -44,7 +46,7 @@ export function abrechnungHtml(a: AbrechnungDruck, farbe = '#0a6ed1'): string {
     <div style="margin-bottom:18px">${esc(a.mieter.name)}<br>${esc(a.mieter.anschrift ?? anschrift).replace(/\n/g, '<br>')}</div>
     <h1>Betriebskostenabrechnung ${a.jahr}</h1>
     <div>${esc(a.objekt.bezeichnung)}${anschrift ? `, ${esc(anschrift)}` : ''} – Wohnung ${esc(a.mieter.einheit)}</div>
-    <div>Abrechnungszeitraum ${dat(`${a.jahr}-01-01`)} – ${dat(`${a.jahr}-12-31`)}; Ihr Nutzungszeitraum ${dat(a.von)} – ${dat(a.bis)} (${a.tage} Tage)</div>
+    <div>Abrechnungszeitraum ${dat(a.zeitraum.von)} – ${dat(a.zeitraum.bis)}; Ihr Nutzungszeitraum ${dat(a.von)} – ${dat(a.bis)} (${a.tage} Tage)</div>
     <table><thead><tr><th>Kostenart</th><th>Verteilerschlüssel / Ihr Anteil</th><th class="b">Gesamtkosten</th><th class="b">Ihr Anteil</th></tr></thead>
       <tbody>${zeilen}</tbody>
       <tfoot><tr><td colspan="3">Ihre Kosten</td><td class="b">${eur(a.kosten)}</td></tr></tfoot></table>
