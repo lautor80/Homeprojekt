@@ -16,6 +16,8 @@ fi
 
 echo "==> Neu bauen und starten${COMPOSE_PROFILES:+ (Zusatzdienste: ${COMPOSE_PROFILES})}"
 docker compose pull --ignore-buildable --quiet 2>/dev/null || true
+# Stand des Codes ins Image schreiben (Anzeige neben dem Logo); ältere scripts/env.sh kennen die Funktion noch nicht
+declare -F version_setzen >/dev/null && version_setzen
 docker compose up -d --build
 
 for i in $(seq 1 90); do
