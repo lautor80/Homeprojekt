@@ -4,6 +4,7 @@
  *  - Aufteilung eines Mieteingangs in Kaltmiete und Nebenkosten-Abschlag
  *  - Soll je Monat aus den Mietkonditionen (anteilig nach Tagen bei Ein- und Auszug)
  *  - Zeitanteil eines Kostenbelegs (Leistungszeitraum) für einen Zeitraum
+ *  - Abrechnungszeitraum je Jahr (Start- und Enddatum, z. B. erstes Jahr ab Einzug), sonst Kalenderjahr
  *  - Zählerstände: Stand an einem Stichtag (linear zwischen zwei Ablesungen) und Verbrauch im Zeitraum
  *  - Verteilung der Kosten auf Einheiten und Nutzer nach Verteilerschlüssel (Fläche, Personen, Einheiten,
  *    fester Anteil, Verbrauch über Haupt- und Unterzähler, direkte Zuordnung)
@@ -61,6 +62,46 @@ export function monatsLetzter(d: string): string {
 }
 /** die zwölf Monatsersten eines Jahres */
 export const monateDesJahres = (jahr: number) => Array.from({ length: 12 }, (_, i) => `${jahr}-${String(i + 1).padStart(2, '0')}-01`);
+
+// ---------------------------------------------------------------- Abrechnungszeitraum
+/** Abrechnungszeitraum eines Abrechnungsjahres (Jahr = Jahr des Enddatums) */
+export interface Zeitraum { jahr: number; von: string; bis: string }
+
+export const kalenderjahr = (jahr: number): Zeitraum => ({ jahr, von: `${jahr}-01-01`, bis: `${jahr}-12-31` });
+
+/** hinterlegter Zeitraum des Jahres, sonst das Kalenderjahr (01.01.–31.12.) */
+export function zeitraumFuer(jahr: number, hinterlegt: Zeitraum[]): Zeitraum {
+  const z = hinterlegt.find((x) => x.jahr === jahr);
+  return z ? { jahr, von: z.von, bis: z.bis } : kalenderjahr(jahr);
+}
+
+/**
+ * Darf dieser Zeitraum gelten? Das Ende liegt im Abrechnungsjahr, der Zeitraum ist höchstens zwölf Monate lang
+ * (§ 556 Abs. 3 BGB) und überschneidet sich nicht mit dem Vor- oder Folgejahr. Rückgabe: Fehlertext oder null.
+ */
+export function zeitraumPruefen(z: Zeitraum, hinterlegt: Zeitraum[]): string | null {
+  if (z.bis < z.von) return 'Das Ende des Abrechnungszeitraums liegt vor dem Beginn.';
+  if (+z.bis.slice(0, 4) !== z.jahr) return `Das Ende des Abrechnungszeitraums muss im Jahr ${z.jahr} liegen.`;
+  if (tage(z.von, z.bis) > 366) return 'Der Abrechnungszeitraum darf höchstens zwölf Monate lang sein (§ 556 Abs. 3 BGB).';
+  for (const j of [z.jahr - 1, z.jahr + 1]) {
+    const n = zeitraumFuer(j, hinterlegt);
+    if (ueberlappung(z.von, z.bis, n.von, n.bis)) return `Der Zeitraum überschneidet sich mit dem Abrechnungszeitraum ${j} (${n.von.slice(8)}.${n.von.slice(5, 7)}.${n.von.slice(0, 4)} – ${n.bis.slice(8)}.${n.bis.slice(5, 7)}.${n.bis.slice(0, 4)}).`;
+  }
+  return null;
+}
+
+/** Monatserste aller Monate, die der Zeitraum berührt */
+export function monateImZeitraum(von: string, bis: string): string[] {
+  const out: string[] = [];
+  let y = +von.slice(0, 4), m = +von.slice(5, 7);
+  for (;;) {
+    const d = `${y}-${String(m).padStart(2, '0')}-01`;
+    if (d > bis) break;
+    out.push(d);
+    if (++m > 12) { m = 1; y++; }
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------- Miete
 export interface Kondition { gueltig_ab: string; kaltmiete: number; nk_abschlag: number }
@@ -177,11 +218,20 @@ export function standAm(ablesungen: Ablesung[], datum: string): number | null {
   return Number(vor.stand) + (Number(nach.stand) - Number(vor.stand)) * f;
 }
 
-/** Verbrauch von Beginn des ersten bis Ende des letzten Tages (Stand am Vortag von „von“ bis Stand am „bis“) */
+/** abgelesener Stand genau an diesem Tag (ohne Schätzung) */
+const abgelesenAm = (ablesungen: Ablesung[], datum: string): number | null => {
+  const a = ablesungen.find((x) => x.datum === datum);
+  return a ? Number(a.stand) : null;
+};
+
+/**
+ * Verbrauch von Beginn des ersten bis Ende des letzten Tages. Abgelesene Stände an den Grenzen gehen vor:
+ * Beginn = Ablesung am Vortag (z. B. 31.12. für das Folgejahr), sonst Ablesung am ersten Tag (z. B. beim Einzug);
+ * Ende = Ablesung am letzten Tag, sonst am Tag danach. Erst ohne solche Ablesung wird linear geschätzt.
+ */
 export function verbrauch(ablesungen: Ablesung[], von: string, bis: string): number | null {
-  // Ablesung am Vortag gilt als Stand zu Beginn des Zeitraums (z. B. 31.12. für das Folgejahr)
-  const a = standAm(ablesungen, plusTage(von, -1)) ?? standAm(ablesungen, von);
-  const b = standAm(ablesungen, bis) ?? standAm(ablesungen, plusTage(bis, 1));
+  const a = abgelesenAm(ablesungen, plusTage(von, -1)) ?? abgelesenAm(ablesungen, von) ?? standAm(ablesungen, plusTage(von, -1));
+  const b = abgelesenAm(ablesungen, bis) ?? abgelesenAm(ablesungen, plusTage(bis, 1)) ?? standAm(ablesungen, bis);
   if (a === null || b === null) return null;
   return Math.round((b - a) * 1000) / 1000;
 }

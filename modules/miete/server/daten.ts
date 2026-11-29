@@ -1,7 +1,7 @@
 import { sql } from '../../../server/src/db.js';
 import {
-  abrechnen, monateDesJahres, monatsLetzter, r2, sollMonat, verteilen,
-  type Abrechnung, type Einheit, type Kosten, type Kostenart, type Verteilung, type Vertrag, type Zaehler,
+  abrechnen, monateDesJahres, monateImZeitraum, monatsErster, monatsLetzter, r2, sollMonat, verteilen, zeitraumFuer,
+  type Abrechnung, type Einheit, type Kosten, type Kostenart, type Verteilung, type Vertrag, type Zaehler, type Zeitraum,
 } from './logik.js';
 
 /** Lesezugriffe der Vermietung – Zahlen als number, Datum als JJJJ-MM-TT */
@@ -63,17 +63,32 @@ export async function vorauszahlungen(von: string, bis: string): Promise<Map<num
 
 export interface AbrechnungVorschau extends Abrechnung { nummer: string; name: string; einheit: string; sollNk: number }
 
-/** Nebenkostenabrechnung eines Jahres für alle Mietverhältnisse, die das Jahr berühren (berechnet, nicht gespeichert) */
-export async function abrechnungJahr(jahr: number): Promise<{ verteilung: Verteilung; abrechnungen: AbrechnungVorschau[] }> {
-  const von = `${jahr}-01-01`, bis = `${jahr}-12-31`;
-  const [verteilung, vertraege, vz] = await Promise.all([verteilungFuer(von, bis), vertraegeLesen(), vorauszahlungen(von, bis)]);
+/** hinterlegte Abrechnungszeiträume (Jahre ohne Eintrag = Kalenderjahr) */
+export async function zeitraeumeLesen(): Promise<Zeitraum[]> {
+  return (await sql`select jahr, von::text as von, bis::text as bis from miete.abrechnungszeitraeume order by jahr`) as any;
+}
+
+/** Abrechnungszeitraum eines Jahres: hinterlegtes Start- und Enddatum, sonst 01.01.–31.12. */
+export async function zeitraumLesen(jahr: number): Promise<Zeitraum> {
+  return zeitraumFuer(jahr, await zeitraeumeLesen());
+}
+
+/**
+ * Nebenkostenabrechnung eines Jahres für alle Mietverhältnisse, die den Abrechnungszeitraum berühren (berechnet, nicht
+ * gespeichert). Kosten, Zählerverbrauch und Vorauszahlungen zählen nur innerhalb des Zeitraums.
+ */
+export async function abrechnungJahr(jahr: number): Promise<{ zeitraum: Zeitraum; verteilung: Verteilung; abrechnungen: AbrechnungVorschau[] }> {
+  const zeitraum = await zeitraumLesen(jahr);
+  const { von, bis } = zeitraum;
+  const [verteilung, vertraege, vz] = await Promise.all([verteilungFuer(von, bis), vertraegeLesen(), vorauszahlungen(monatsErster(von), bis)]);
+  const monate = monateImZeitraum(von, bis);
   const abrechnungen = vertraege
     .filter((v) => v.beginn <= bis && (!v.ende || v.ende >= von))
     .map((v) => ({
       ...abrechnen(verteilung, v, vz.get(v.id) ?? 0), nummer: v.nummer, name: v.name, einheit: v.einheit,
-      sollNk: r2(monateDesJahres(jahr).reduce((s, m) => s + sollMonat(v, m).nk, 0)),
+      sollNk: r2(monate.reduce((s, m) => s + sollMonat(v, m).nk, 0)),
     }));
-  return { verteilung, abrechnungen };
+  return { zeitraum, verteilung, abrechnungen };
 }
 
 /** Monatsübersicht: Soll/Ist je Monat, Kosten (zeitanteilig) und der auf die Mieter entfallende Teil */
