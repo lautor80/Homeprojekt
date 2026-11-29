@@ -32,10 +32,15 @@ const JAHR = 2091;   // weit weg von echten Daten und vom laufenden Jahr
 type Tag = { datum: string; art: string; text: string | null; sonder: string[]; training: boolean };
 const tag = (tage: Tag[], d: string) => tage.find((t) => t.datum === d)!;
 
+/** einmal je Benutzer anmelden (Startkennwort ändern) – die Sitzung gilt für alle Tests */
+const sitzungen = new Map<string, ReturnType<typeof client>>();
 async function anmelden(name: string) {
+  const da = sitzungen.get(name);
+  if (da) return da;
   const c = client();
   assert.equal((await c('POST', '/api/auth/login', { username: name, password: 'start-passwort' })).status, 200);
   assert.equal((await c('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
+  sitzungen.set(name, c);
   return c;
 }
 
