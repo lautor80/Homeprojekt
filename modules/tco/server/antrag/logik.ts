@@ -4,6 +4,7 @@ import type { Db, Verein } from '../verein.js';
 import { condense, heute } from '../format.js';
 import { emailGueltig, mitgliedNeu, normName, vertragAendern, vertragNeu, vertragsarten, vertragsZahler, type Neu, type VertragsArt } from '../mitglieder/logik.js';
 import { mitgliederBenutzerAnlegen } from '../mitglieder/selbst.js';
+import { familieVerknuepfen, familienAdrnrs } from '../mitglieder/familie.js';
 import { adrnrZumToken, alsMitgliedMarkieren, schnupperFuerPerson } from '../schnupper/logik.js';
 import { angebotAnnehmen, angebotDaten, bankAusStamm } from './angebot.js';
 import { altKey, beginnFuer, kategorieVon, umstellungPlan, type LaufVertrag } from './plan.js';
@@ -155,6 +156,7 @@ const istMitglied = (m: Record<string, any> | undefined | null) => !!m && !!(Str
 /**
  * Person des Antrags dem Bestand zuordnen: Schnupper-Stammsatz (#86), Stammsatz aus dem Vertragsangebot (#12) – und, wenn die Person
  * darüber kein Mitglied ist, das aktive Mitglied mit gleichem Namen und Geburtsdatum unter einem anderen Stammsatz (Dublette).
+ * Fehlt im Stamm das Geburtsdatum (z. B. frühere Nur-Zahler), genügt der gleiche Name – das Geburtsdatum wird bei der Übernahme ergänzt.
  * Ein solches Mitglied wird nicht neu angelegt: Die Übernahme ändert seine Verträge (Warnung, keine Sperre). Nur wenn mehrere
  * aktive Mitglieder passen, ist die Zuordnung nicht eindeutig (`mehrdeutig`).
  */
@@ -166,13 +168,19 @@ async function zuordnen(db: Db, d: AntragDaten, p: Person, i: number, vergeben: 
   if (bestehend) vergeben.add(bestehend);
   const [b] = bestehend ? await db`select adrnr, mitglnrn, eintritt, austritt::text as austritt, coalesce(nullif(adrnrkih, ''), adrnr) as zahler, mandatsrefenz
                                      from tco.mitglieder where adrnr = ${bestehend}` : [];
-  if (istMitglied(b)) return { st, bestehend, mitglied: b, dublette: false, mehrdeutig: false };
-  const dubletten = await db`select adrnr, mitglnrn, eintritt, austritt::text as austritt, coalesce(nullif(adrnrkih, ''), adrnr) as zahler, mandatsrefenz
+  if (istMitglied(b)) return { st, bestehend, mitglied: b, dublette: false, mehrdeutig: false, ohneGeburtsdatum: false };
+  const kandidaten = await db`select adrnr, mitglnrn, eintritt, austritt::text as austritt, coalesce(nullif(adrnrkih, ''), adrnr) as zahler, mandatsrefenz,
+                                     (geburtsdatum is not null) as exakt
                                from tco.mitglieder
                               where adrnr <> ${bestehend ?? ''} and lower(vorname) = lower(${p.vorname}) and lower(nachname) = lower(${p.nachname})
-                                and geburtsdatum = ${p.geburtsdatum}::date and (coalesce(trim(mitglnrn), '') <> '' or eintritt is not null) and austritt is null
+                                and (geburtsdatum = ${p.geburtsdatum}::date or geburtsdatum is null)
+                                and (coalesce(trim(mitglnrn), '') <> '' or eintritt is not null) and austritt is null
                               order by adrnr`;
-  return { st, bestehend, mitglied: dubletten.length === 1 ? dubletten[0] : null, dublette: dubletten.length === 1, mehrdeutig: dubletten.length > 1 };
+  // Treffer mit gleichem Geburtsdatum haben Vorrang vor solchen ohne Geburtsdatum im Stamm
+  const exakt = kandidaten.filter((k) => k.exakt);
+  const dubletten = exakt.length ? exakt : kandidaten;
+  const eins = dubletten.length === 1;
+  return { st, bestehend, mitglied: eins ? dubletten[0] : null, dublette: eins, mehrdeutig: dubletten.length > 1, ohneGeburtsdatum: eins && !dubletten[0].exakt };
 }
 
 const laufendeVertraege = (db: Db, adrnr: string, eintritt: string) =>
@@ -205,10 +213,10 @@ export async function antraegeLesen(db: Db, status: 'EINGANG' | 'ALLE') {
             : `${name}: aus Vertragsangebot ${d.angebot_nr ?? ''} – der Stammsatz ${p.adrnr} wird bei der Übernahme Mitglied.`);
         }
         if (z.dublette) {
-          hinweise.push(`${name}: bereits Mitglied Nr. ${String(z.mitglied!.mitglnrn ?? '').trim() || z.mitglied!.adrnr} – es wird kein neues Mitglied angelegt, die Übernahme ändert nur die Verträge des bestehenden Mitglieds`
+          hinweise.push(`${name}: bereits Mitglied Nr. ${String(z.mitglied!.mitglnrn ?? '').trim() || z.mitglied!.adrnr} – es wird kein neues Mitglied angelegt, die Übernahme ändert nur die Verträge des bestehenden Mitglieds${z.ohneGeburtsdatum ? ' und ergänzt dort das fehlende Geburtsdatum' : ''}`
             + `${z.st ? ` (Schnuppertraining ${z.st.nummer} wird abgeschlossen, der Schnupper-Stammsatz ${z.st.adrnr} bleibt als Dublette)` : z.bestehend ? ` (der Stammsatz ${z.bestehend} bleibt als Dublette)` : ''}.`);
         }
-        if (z.mehrdeutig) hinweise.push(`${name}: mehrere aktive Mitglieder mit gleichem Namen und Geburtsdatum – Übernahme gesperrt, bitte zuerst den Bestand bereinigen.`);
+        if (z.mehrdeutig) hinweise.push(`${name}: mehrere aktive Mitglieder mit gleichem Namen (und gleichem oder fehlendem Geburtsdatum) – Übernahme gesperrt, bitte zuerst den Bestand bereinigen.`);
         if (z.mitglied) uebernahme.bestand++; else uebernahme.neu++;
         // bestehendes Mitglied: Was ändert sich? Identische laufende Verträge bleiben, bisherige Mitgliedschaften stehen zur Entscheidung
         if (z.mitglied) {
@@ -234,7 +242,7 @@ export async function antraegeLesen(db: Db, status: 'EINGANG' | 'ALLE') {
                                           and lower(vorname) = lower(${p.vorname})))`;
         for (const t of treffer) {
           if (t.austritt) hinweise.push(`${name}: bereits ehemaliges Mitglied (Austritt ${t.austritt}) Nr. ${t.mitglnrn || t.adrnr} – Wiedereintritt prüfen.`);
-          else if (!t.exakt && (String(t.mitglnrn ?? '').trim())) hinweise.push(`${name}: mögliche Dublette – Mitglied Nr. ${t.mitglnrn} (${t.vorname} ${t.nachname}) hat dieselbe E-Mail-Adresse; bitte prüfen.`);
+          else if (!t.exakt && (String(t.mitglnrn ?? '').trim())) hinweise.push(`${name}: Mitglied Nr. ${t.mitglnrn} (${t.vorname} ${t.nachname}) hat dieselbe E-Mail-Adresse und denselben Vornamen, aber Name bzw. Geburtsdatum weichen ab – Übernahme gesperrt, damit niemand doppelt angelegt wird: bitte den Stamm angleichen oder ablehnen.`);
         }
       }
     }
@@ -294,6 +302,10 @@ export async function uebernehmen(tx: Db, v: Verein, id: number, wer: string, o:
           + `${bestehend ? `; der Stammsatz ${bestehend} bleibt als Dublette im Stamm (bitte bei Gelegenheit bereinigen)` : ''}.`);
         // Schnuppertraining abschließen – die Person ist (unter dem anderen Stammsatz) Mitglied
         if (st) { await alsMitgliedMarkieren(tx, st.adrnr, a.nummer, wer); schnupperer.push(st); }
+        if (z.ohneGeburtsdatum) {
+          await tx`update tco.mitglieder set geburtsdatum = ${p.geburtsdatum}::date where adrnr = ${ziel} and geburtsdatum is null`;
+          hinweise.push(`${p.vorname} ${p.nachname}: Geburtsdatum im Stamm ergänzt.`);
+        }
       }
       hinweise.push(...await vertragsaenderung(tx, a, { adrnr: ziel, name: `${p.vorname} ${p.nachname}`, gewaehlt, familie: !!familie, eintritt, turnusse, belassen: new Set(o.belassen ?? []) }));
       if (i === 0) {
@@ -326,6 +338,11 @@ export async function uebernehmen(tx: Db, v: Verein, id: number, wer: string, o:
       mandat = r.mandat;
     }
     angelegt.push({ adrnr: r.adrnr, mitglnrn: r.mitglnrn, name: `${p.vorname} ${p.nachname}` });
+  }
+  // Familienantrag: Personen, die nicht ohnehin über den Zahler zusammenhängen (bestehende Mitglieder), als Familie verknüpfen –
+  // ändert nichts an Zahler und Abrechnung, aber die Mitgliederinformation des Antragstellers führt sie mit auf
+  for (const m of angelegt.slice(1)) {
+    if (m.adrnr !== angelegt[0].adrnr && !(await familienAdrnrs(tx, angelegt[0].adrnr)).includes(m.adrnr)) await familieVerknuepfen(tx, angelegt[0].adrnr, m.adrnr, wer);
   }
   // Portalbenutzer (Rolle Mitglied) für jede Person
   const benutzer: { name: string; username: string; hinweis: string; startkennwort: string | null }[] = [];

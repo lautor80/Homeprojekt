@@ -205,4 +205,37 @@ test('Online-Antrag einer Person, die schon Mitglied ist: Warnung statt Sperre �
   assert.deepEqual((await vertraege(OTTO)).map((v) => [v.art, v.beginn, v.ende]), [['2', '2019-01-01', bis], ['8', beginn, null]]);
 
   assert.equal(await anzahl(), 3, 'niemand wurde doppelt angelegt');
+
+  // 4) im Stamm fehlt das Geburtsdatum (frühere Nur-Zahlerin, inzwischen Mitglied): gleicher Name genügt – kein zweites Mitglied, Geburtsdatum wird ergänzt
+  const PIA = '0000009834', RITA = '0000009835';
+  await sql`insert into tco.mitglieder (adrnr, mitglnrn, anrede, vorname, nachname, geburtsdatum, email, strasse, plz, ort, eintritt) values
+            (${PIA}, '9834', 'Frau', 'Pia', 'Bestand', null, 'pia.bestand@example.org', 'Altweg 4', '66649', 'Oberthal', '2019-01-01'),
+            (${RITA}, '9835', 'Frau', 'Rita', 'Bestand', '2001-09-14', null, 'Altweg 4', '66649', 'Oberthal', '2019-01-01')`;
+  await sql`insert into tco.vertraege (adrnr, vertragnr, art, artname, mitglnr, sollstellung, vertragbegin, betrag, zahler_adrnr) values
+            (${PIA}, '1', '8', 'Mitgliedsbeitrag Familien', '9834', 'halbjährl.', '2019-01-01', 125, null),
+            (${RITA}, '1', '2', 'Mitgliedsbeitrag Aktiv', '9835', 'halbjährl.', '2019-01-01', 75, null)`;
+  // Familienantrag: Pia (Familienbeitrag läuft) mit Rita, die bisher selbst zahlt und nicht mit Pia verbunden ist
+  r = await call('POST', '/api/m/tco/antrag', {
+    personen: [{ anrede: 'Frau', vorname: 'Pia', nachname: 'Bestand', geburtsdatum: '1980-02-02', art: '8' }, { anrede: 'Frau', vorname: 'Rita', nachname: 'Bestand', geburtsdatum: '2001-09-14' }],
+    strasse: 'Altweg 4', plz: '66649', ort: 'Oberthal', email: 'pia.bestand@example.org', eintritt: heute(), satzung: true, datenschutz: true, kuendigung: true,
+    bank: { kontoinhaber: 'Pia Bestand', iban: 'DE02 1203 0000 0000 2020 51', sepa: true },
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  a = ((await call('GET', M)).body as Zeile[]).find((x) => x.nummer === r.body.nummer)!;
+  assert.match(a.hinweise[0], /Pia Bestand: bereits Mitglied Nr\. 9834 – es wird kein neues Mitglied angelegt.*ergänzt dort das fehlende Geburtsdatum/);
+  assert.ok(!a.hinweise.some((h) => h.includes('gesperrt')), a.hinweise.join(' | '));
+  assert.deepEqual([a.uebernahme.neu, a.uebernahme.bestand], [0, 2]);
+  r = await call('POST', `${M}/${a.id}/uebernehmen`, { mail: false, unterlagen: false });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.mitglieder.map((m: { adrnr: string }) => m.adrnr), [PIA, RITA]);
+  assert.equal(await anzahl(), 5, 'weder Pia noch Rita doppelt');
+  assert.equal((await sql`select geburtsdatum::text as g from tco.mitglieder where adrnr = ${PIA}`)[0].g, '1980-02-02');
+  assert.deepEqual((await vertraege(RITA)).map((v) => [v.art, v.ende, v.betrag]), [['2', bis, 75], ['8', null, 0]]);
+  // Familie verknüpft (ohne Zahlerbezug) – die Mitgliederinformation der Antragstellerin führt Rita mit ihren Verträgen auf
+  assert.equal((await sql`select count(*)::int as n from tco.familienverknuepfungen where ${PIA} in (adrnr_a, adrnr_b) and ${RITA} in (adrnr_a, adrnr_b)`)[0].n, 1);
+  const { druckdatenLesen } = await import('../../modules/tco/server/mitglieder/pdf.js');
+  const dd = await druckdatenLesen(sql as never, PIA, { familienbeitrag: true });
+  assert.deepEqual(dd.personen.map((p) => [p.name, p.rolle]), [['Rita Bestand', 'Familienmitglied']]);
+  assert.deepEqual(dd.vertraege.map((v) => [v.adrnr, v.art]), [[PIA, '8'], [RITA, '2'], [RITA, '8']]);
+  assert.deepEqual((await druckdatenLesen(sql as never, PIA)).personen, [], 'andere Unterlagen unverändert');
 });

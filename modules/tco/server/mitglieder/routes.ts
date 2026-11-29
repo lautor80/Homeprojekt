@@ -828,7 +828,7 @@ export async function mitgliederRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- Unterlagen / Kommunikation
   app.get('/mitglieder/m/:adrnr/unterlage/:art', lesen, async (req, reply) => {
     const p = z.object({ adrnr, art }).parse(req.params);
-    const d = druckSchuetzen(await druckdatenLesen(DB, p.adrnr), bankSchutz(req));
+    const d = druckSchuetzen(await druckdatenLesen(DB, p.adrnr, { familienbeitrag: p.art === '2' }), bankSchutz(req));
     const pdf = await unterlagePdf(await vereinLesen(), p.art, d);
     const name = `${ART_TEXT[p.art]}_${leer(d.m.nachname)}_${leer(d.m.vorname)}.pdf`;
     return reply.type('application/pdf').header('content-disposition', `inline; filename="${encodeURIComponent(name)}"`).send(pdf);
@@ -837,7 +837,7 @@ export async function mitgliederRoutes(app: FastifyInstance) {
   app.post('/mitglieder/m/:adrnr/unterlage/:art/ablegen', schreiben, async (req) => {
     const p = z.object({ adrnr, art }).parse(req.params);
     const v = await vereinLesen();
-    const d = await druckdatenLesen(DB, p.adrnr);
+    const d = await druckdatenLesen(DB, p.adrnr, { familienbeitrag: p.art === '2' });
     return unterlageAblegen(v, p.art, d.m, await unterlagePdf(v, p.art, d), benutzer(req));
   });
 
