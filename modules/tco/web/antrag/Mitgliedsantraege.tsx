@@ -28,6 +28,8 @@ interface Antrag {
     eintritt: string; satzung: boolean; datenschutz: boolean; bildrechte: boolean; kuendigung?: boolean; bemerkung: string | null };
   kontoinhaber: string; iban: string; bic: string | null; bank: string | null; sepa_am: string | null;
   bearbeitet_am: string | null; bearbeitet_von: string | null; bemerkung: string | null; hinweise: string[];
+  /** nur im Eingang: wie viele Personen neu angelegt werden bzw. schon Mitglied sind, und bisherige Mitgliedschaften, über die zu entscheiden ist */
+  uebernahme?: { neu: number; bestand: number; altvertraege: { key: string; text: string }[] } | null;
   ergebnis: { mitglieder: { adrnr: string; mitglnrn: string; name: string; bestand?: boolean }[]; mandat: string; benutzer: { name: string; username: string; hinweis: string }[]; hinweise?: string[] } | null;
 }
 interface Ergebnis {
@@ -111,7 +113,7 @@ export function Mitgliedsantraege() {
             </div>
           </div>
           {a.daten.bemerkung && <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.5rem' }}>Mitteilung: {a.daten.bemerkung}</MessageStrip>}
-          {a.hinweise.map((h) => <MessageStrip key={h} design={h.includes('Schnuppertraining') || h.includes('Vertragsangebot') ? 'Information' : 'Critical'} hideCloseButton style={{ marginTop: '0.5rem' }}>{h}</MessageStrip>)}
+          {a.hinweise.map((h) => <MessageStrip key={h} design={h.includes('gesperrt') ? 'Negative' : /bereits Mitglied|Dublette|ehemaliges Mitglied/.test(h) ? 'Critical' : 'Information'} hideCloseButton style={{ marginTop: '0.5rem' }}>{h}</MessageStrip>)}
           {a.status === 'EINGANG' && edit && (
             <div className="portal-row" style={{ marginTop: '0.75rem' }}>
               <Button design="Emphasized" icon="accept" onClick={() => setOffen(a)}>Übernehmen…</Button>
@@ -149,28 +151,49 @@ function UebernahmeDialog({ a, onClose, onDone }: { a: Antrag; onClose: () => vo
   const [unterlagen, setUnterlagen] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** bisherige Mitgliedschaften bestehender Mitglieder: beenden (Vorgabe) oder belassen – Rückfrage je Vertrag */
+  const alt = a.uebernahme?.altvertraege ?? [];
+  const [belassen, setBelassen] = useState<string[]>([]);
+  const neu = a.uebernahme?.neu ?? a.daten.personen.length, bestand = a.uebernahme?.bestand ?? 0;
+  const gesperrt = a.hinweise.some((h) => h.includes('gesperrt'));
   async function los() {
     setBusy(true); setError(null);
-    try { onDone(await api.post<Ergebnis>(`${A}/${a.id}/uebernehmen`, { eintritt, mail, unterlagen })); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { onDone(await api.post<Ergebnis>(`${A}/${a.id}/uebernehmen`, { eintritt, mail, unterlagen, belassen })); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
     <Dialog open headerText={`Antrag ${a.nummer} übernehmen`} style={{ width: 'min(34rem, 96vw)' }} onClose={onClose}
             footer={<FussLeiste endContent={<>
-              <Button design="Emphasized" icon="accept" loading={busy} disabled={!a.hinweise.every((h) => !h.includes('gesperrt'))} onClick={los}>Übernehmen</Button>
+              <Button design="Emphasized" icon="accept" loading={busy} disabled={gesperrt} onClick={los}>Übernehmen</Button>
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
-        <Title level="H6">Es wird angelegt</Title>
-        <Text>
-          {a.daten.personen.length === 1 ? 'Ein Mitglied' : `${a.daten.personen.length} Mitglieder (Familie, ein Beitragszahler)`} mit Vertrag je Beitragsart,
-          SEPA-Mandat zum Zeitpunkt der Online-Erteilung und je Person ein Portalbenutzer mit der Rolle „Mitglied“.
-        </Text>
+        <Title level="H6">{neu ? 'Es wird angelegt' : 'Vertragsänderung'}</Title>
+        {neu > 0 && (
+          <Text>
+            {neu === 1 ? 'Ein Mitglied' : `${neu} Mitglieder${bestand ? '' : ' (Familie, ein Beitragszahler)'}`} mit Vertrag je Beitragsart,
+            SEPA-Mandat zum Zeitpunkt der Online-Erteilung und je Person ein Portalbenutzer mit der Rolle „Mitglied“.
+          </Text>
+        )}
+        {bestand > 0 && (
+          <MessageStrip design="Critical" hideCloseButton>
+            {bestand === 1 ? 'Eine Person ist' : `${bestand} Personen sind`} bereits Mitglied: Es wird kein neues Mitglied angelegt – Nummer, Eintritt, Mandat und Portalzugang bleiben.
+            Verträge, die schon laufen, bleiben unverändert; nur fehlende werden ergänzt.
+          </MessageStrip>
+        )}
+        {alt.length > 0 && <>
+          <Title level="H6">Bisherige Mitgliedschaft beenden?</Title>
+          {alt.map((v) => (
+            <CheckBox key={v.key} text={v.text} wrappingType="Normal" checked={!belassen.includes(v.key)}
+                      onChange={(e) => setBelassen((b) => (e.target.checked ? b.filter((k) => k !== v.key) : [...b, v.key]))} />
+          ))}
+          <Text className="portal-muted portal-small">Ohne Haken bleibt der bisherige Vertrag neben dem neuen bestehen (beide werden berechnet). Das Enddatum richtet sich nach dem Eintritt.</Text>
+        </>}
         <Label showColon>Eintritt</Label>
         <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={eintritt} onChange={(e) => setEintritt(e.detail.value)} />
         <CheckBox text="Per E-Mail benachrichtigen (Aufnahmebestätigung, Link zum Festlegen des Kennworts)" checked={mail} onChange={(e) => setMail(e.target.checked)} />
         <CheckBox text="Mitgliederinformation erzeugen und zum Druck öffnen (mit Paperless: dort ablegen)" checked={unterlagen} onChange={(e) => setUnterlagen(e.target.checked)} />
-        {!a.hinweise.every((h) => !h.includes('gesperrt')) && <MessageStrip design="Negative" hideCloseButton>Eine Person ist bereits Mitglied – Übernahme gesperrt. Bitte ablehnen oder den Bestand prüfen.</MessageStrip>}
+        {gesperrt && <MessageStrip design="Negative" hideCloseButton>Die Zuordnung zum Bestand ist nicht eindeutig – Übernahme gesperrt. Bitte ablehnen oder den Bestand bereinigen.</MessageStrip>}
       </div>
     </Dialog>
   );
