@@ -25,7 +25,9 @@ import { htmlToPdf, istPdf } from '../../../../server/src/pdf.js';
 import { auftragLesen, firmaLesen } from '../data.js';
 import { dokumentAblegen, mimeTyp } from '../dokumente.js';
 import { ANWENDUNG } from '../mailversand.js';
-import { workflowEinstellungen, type EingangEinstellungen } from '../mailworkflows.js';
+import { workflowEinstellungen } from '../mailworkflows.js';
+import { analyseOptionen, bildAnalysieren, firmierungHinweise, pdfAnalysieren, reklamationEntwurf, type AnalyseOptionen, type Rolle, type Teil } from './rechnung.js';
+import type { Firmierung, Seite } from './rechnungspruefung.js';
 import { inhaltBehalten, loeschenNachTagen, nachladenZuordnen, ZUGEORDNET_ERLEDIGT, type FehlendesDokument } from './aufbewahrung.js';
 import {
   absender, absenderTreffer, bewerten, dateinameSicher, entscheiden, herkunftNummer, herkunftReferenz, herkunftText, htmlText, mailDateiname, mailHtml, messageIds,
@@ -66,7 +68,8 @@ export interface MailAntwort {
   vorgang: number;
   status: 'abgelegt' | 'pruefen' | 'ignoriert' | 'doppelt' | 'fehler';
   auftragsnr: string | null;
-  aktion: { ordner: string };
+  /** n8n: E-Mail bleibt in ihrem Outlook-Ordner und wird nur als gelesen markiert (ordner immer null – nicht mehr verschieben) */
+  aktion: { ordner: null; gelesen: true };
 }
 
 const sha = (b: Buffer | string) => crypto.createHash('sha256').update(b).digest('hex');
@@ -80,22 +83,39 @@ export function mailSchluessel(m: Pick<EingangMail, 'message_id' | 'von' | 'betr
   return id || `ohne-id-${sha(`${m.von}|${m.betreff}|${m.datum ?? ''}`).slice(0, 32)}`;
 }
 
-const ordnerFuer = (e: EingangEinstellungen, status: string) => ({ ordner: status === 'abgelegt' ? e.ordnerZugeordnet : e.ordnerPruefen });
+/** Behandlung der E-Mail in Outlook: nie verschieben, nur als gelesen markieren (abgerufen werden nur ungelesene) */
+export const MAIL_AKTION = { ordner: null, gelesen: true } as const;
 
 // ---------------------------------------------------------------- Texterkennung
 
-/** Text eines Anhangs lokal lesen (PDF: Textebene, Bild: Tesseract); Fehler ergeben einen Hinweis, keinen Abbruch */
-async function texterkennen(a: { datei: string; mime: string; daten: Buffer }): Promise<{ text: string; hinweis: string | null }> {
+interface Gelesen { text: string; hinweis: string | null; rolle?: Rolle | null; seiten?: Seite[] | null; pruefung?: Firmierung | null; teile?: Teil[] }
+
+/**
+ * Text eines Anhangs lokal lesen (PDF: Textebene, Bild: Tesseract); Fehler ergeben einen Hinweis, keinen Abbruch.
+ * Mit `analyse` (Eingangsrechnungen) wird ein PDF seitenweise gelesen, eingeordnet, bei eindeutiger Mischung aus Rechnung,
+ * Ablieferbelegen und eigenem Transportauftrag aufgeteilt und der Rechnungsempfänger geprüft (rechnung.ts).
+ */
+async function texterkennen(a: { datei: string; mime: string; daten: Buffer }, analyse: AnalyseOptionen | null = null): Promise<Gelesen> {
   if (a.daten.length > MAX_OCR_BYTES) return { text: '', hinweis: 'Texterkennung übersprungen (Datei größer als 15 MB).' };
   try {
     if (istPdf(a.mime, a.datei)) {
+      const an = analyse ? await pdfAnalysieren(a.datei, a.daten, analyse).catch(() => null) : null;
+      if (an) {
+        // für die Zuordnung zählt wie bisher der Text der ersten drei Seiten
+        const t = an.texte.slice(0, 3).join('\n').trim();
+        const scan = an.gescannt ? (t ? 'Gescanntes PDF – Text per Texterkennung gelesen.' : 'PDF ohne Textebene – kein Text erkannt.') : !t ? 'PDF ohne Textebene – kein Text erkannt.' : null;
+        return { text: t, hinweis: [an.hinweis, scan].filter(Boolean).join(' ') || null, rolle: an.rolle, seiten: an.seiten, pruefung: an.pruefung, teile: an.teile };
+      }
       const t = (await pdfText(a.daten)).trim();
       if (t) return { text: t, hinweis: null };
       // gescanntes PDF ohne Textebene: Seiten als Bild rendern und mit Tesseract lesen
       const s = (await pdfScanText(a.daten)).trim();
       return { text: s, hinweis: s ? 'Gescanntes PDF – Text per Texterkennung gelesen.' : 'PDF ohne Textebene – kein Text erkannt.' };
     }
-    if (bildart(a.daten)) return { text: (await bildText(a.daten)).trim(), hinweis: null };
+    if (bildart(a.daten)) {
+      const t = (await bildText(a.daten)).trim();
+      return { text: t, hinweis: null, ...(analyse && t ? bildAnalysieren(t, analyse) : {}) };
+    }
     return { text: '', hinweis: null };
   } catch (e) {
     return { text: '', hinweis: `Texterkennung: ${meldung(e)}` };
@@ -220,7 +240,7 @@ export async function ablegen(vorgangId: number | string, auftragsnr: string, do
     if (schon) throw new BusinessError(`Dokumente dieser E-Mail liegen bereits am Auftrag ${v.auftragsnr} – weitere können nur dort abgelegt werden.`);
   }
   // wer die Ablage bestätigt hat (Kennzeichnung im Posteingang)
-  await sql`update transport.eing_vorgaenge set auftragsnr = ${auftragsnr}, abgelegt_von = ${wer} where id = ${vorgangId}`;
+  await sql`update transport.eing_vorgaenge set auftragsnr = ${auftragsnr}, abgelegt_von = ${wer}, vorgemerkt_am = null, vorgemerkt_von = null, vorgemerkt_dokumente = null where id = ${vorgangId}`;
 
   const docs = await sql`
     select id, datei, mime, sha256, inhalt from transport.eing_dokumente
@@ -317,14 +337,11 @@ async function pruefHinweis(vorgangId: number | string, offen: { status: Vorgang
 async function antwortVon(vorgangId: number | string, doppelt: boolean): Promise<MailAntwort> {
   const [v] = await sql`select id, status, auftragsnr, mail_aktion from transport.eing_vorgaenge where id = ${vorgangId}`;
   if (!v) throw new BusinessError('Den Vorgang gibt es nicht (mehr).', 404);
-  // Ordner nach dem aktuellen Stand: eine inzwischen bestätigte E-Mail geht bei erneuter Lieferung nach „Zugeordnet“
-  const aktion = doppelt ? ordnerFuer((await workflowEinstellungen()).eingang, v.status as string)
-    : (v.mail_aktion as { ordner: string } | null) ?? ordnerFuer((await workflowEinstellungen()).eingang, v.status as string);
   const status = doppelt ? 'doppelt' : v.status === 'neu' ? 'pruefen' : (v.status as MailAntwort['status']);
-  return { vorgang: Number(v.id), status, auftragsnr: (v.auftragsnr as string | null) ?? null, aktion };
+  return { vorgang: Number(v.id), status, auftragsnr: (v.auftragsnr as string | null) ?? null, aktion: MAIL_AKTION };
 }
 
-interface NeuDok { art: 'anhang' | 'mail'; datei: string; mime: string; daten: Buffer; ocr: string; hinweis: string | null }
+export interface NeuDok { art: 'anhang' | 'mail'; datei: string; mime: string; daten: Buffer; ocr: string; hinweis: string | null; rolle?: Rolle | null; seiten?: Seite[] | null; pruefung?: Firmierung | null; teile?: Teil[] }
 
 /** Anhänge der Lieferung dekodieren; Signatur-Logos, Kalender- und Signaturdateien herausfiltern */
 function anhaengeLesen(m: EingangMail) {
@@ -344,7 +361,7 @@ function anhaengeLesen(m: EingangMail) {
 export async function inhalteNachladen(vorgangId: number | string, m: EingangMail): Promise<number> {
   const fehlend = await sql`
     select id::int as id, art, datei, sha256 from transport.eing_dokumente
-     where vorgang_id = ${vorgangId} and inhalt is null and status <> 'ignoriert' order by id`;
+     where vorgang_id = ${vorgangId} and inhalt is null and status <> 'ignoriert' and teil_von is null order by id`;
   if (!fehlend.length) return 0;
   const anhaenge = anhaengeLesen(m);
   const geliefert = anhaenge.map((a) => ({ name: a.name, sha256: sha(a.daten) }));
@@ -368,6 +385,58 @@ export async function inhalteNachladen(vorgangId: number | string, m: EingangMai
     }
   }
   return n;
+}
+
+/**
+ * Dokument eines Vorgangs anlegen. Wurde ein PDF aufgeteilt (teile), bleibt das Original unverändert im Portal – Rolle
+ * „original“, Status „ignoriert“ (wird nicht abgelegt) – und die Teile „Rechnung“ und „Ablieferbelege“ stehen offen daneben.
+ */
+export async function dokumentAnlegen(vorgangId: number | string, d: NeuDok): Promise<number> {
+  const teile = d.teile ?? [];
+  const original = teile.length > 0;
+  const json = (x: unknown) => (x ? sql.json(x as never) : null);
+  const [r] = await sql`
+    insert into transport.eing_dokumente (vorgang_id, art, datei, mime, groesse, sha256, inhalt, ocr_text, status, hinweis, rolle, seiten, pruefung)
+    values (${vorgangId}, ${d.art}, ${d.datei}, ${d.mime}, ${d.daten.length}, ${sha(d.daten)}, ${d.daten.toString('base64')}, ${d.ocr || null},
+            ${original ? 'ignoriert' : 'neu'}, ${d.hinweis}, ${original ? 'original' : d.rolle ?? null}, ${json(d.seiten)}, ${json(d.pruefung)})
+    returning id::int as id`;
+  for (const t of teile) await teilAnlegen(vorgangId, r.id as number, t);
+  return r.id as number;
+}
+
+export async function teilAnlegen(vorgangId: number | string, originalId: number, t: Teil): Promise<void> {
+  await sql`
+    insert into transport.eing_dokumente (vorgang_id, art, datei, mime, groesse, sha256, inhalt, ocr_text, status, rolle, seiten, pruefung, teil_von)
+    values (${vorgangId}, 'anhang', ${t.datei}, 'application/pdf', ${t.daten.length}, ${sha(t.daten)}, ${t.daten.toString('base64')}, ${t.ocr || null},
+            'neu', ${t.rolle}, ${sql.json(t.seiten as never)}, ${t.pruefung ? sql.json(t.pruefung as never) : null}, ${originalId})`;
+}
+
+const FIRMIERUNG_KOPF = 'Rechnungsempfänger prüfen – ';
+/**
+ * Hinweis des Vorgangs um die Firmierungsprüfung ergänzen (ein früherer Satz dazu wird ersetzt). entwurf: bei einer Rechnung an
+ * eine frühere Firmierung gleich die Reklamation als Entwurf anlegen – ein Fehler dabei wird im Hinweis genannt.
+ */
+export async function firmierungMelden(vorgangId: number | string, entwurf: boolean): Promise<void> {
+  const saetze = await firmierungHinweise(vorgangId);
+  const [v] = await sql`select hinweis, reklamation_am from transport.eing_vorgaenge where id = ${vorgangId}`;
+  const rest = String(v?.hinweis ?? '').split(FIRMIERUNG_KOPF)[0].trim();
+  let zusatz = '';
+  if (entwurf && !v?.reklamation_am) {
+    const [alt] = await sql`select 1 from transport.eing_dokumente where vorgang_id = ${vorgangId} and status in ('neu', 'fehler') and pruefung->>'ergebnis' = 'alt' limit 1`;
+    if (alt) {
+      try { zusatz = ` ${(await reklamationEntwurf(vorgangId, SYSTEM)).text}`; } catch (x) { zusatz = ` Reklamations-Entwurf nicht angelegt: ${meldung(x)}`; }
+    }
+  }
+  const hinweis = [rest, saetze.length ? `${FIRMIERUNG_KOPF}${saetze.join(' ')}${zusatz}` : ''].filter(Boolean).join(' ') || null;
+  await sql`update transport.eing_vorgaenge set hinweis = ${hinweis} where id = ${vorgangId}`;
+}
+
+/** Originale aufgeteilter PDFs löschen, sobald keiner ihrer Teile mehr einen Inhalt im Portal hat (ignoriert bzw. Aufbewahrung abgelaufen) */
+async function originaleAufraeumen(): Promise<void> {
+  await sql`
+    update transport.eing_dokumente o set inhalt = null
+     where o.rolle = 'original' and o.inhalt is not null
+       and not exists (select 1 from transport.eing_dokumente t where t.teil_von = o.id and t.inhalt is not null)`;
 }
 
 /** E-Mail von n8n annehmen, zuordnen und – wenn eindeutig – ablegen. Antwort laut Vertrag: Vorgang, Status, Auftrag, Ordner. */
@@ -394,9 +463,14 @@ export async function mailVerarbeiten(m: EingangMail): Promise<MailAntwort> {
 
   const dokumente: NeuDok[] = [];
   if (!ignorieren) {
+    // Eingangsrechnungen: seitenweise einordnen, aufteilen, Firmierung prüfen – nur mit Texterkennung
+    const analyse = e.ocr && (e.rechnungAufteilen || e.firmierungPruefen) ? await analyseOptionen(e) : null;
     for (const a of anhaenge) {
-      const t = e.ocr ? await texterkennen({ datei: a.name, mime: a.mime, daten: a.daten }) : { text: '', hinweis: null };
-      dokumente.push({ art: 'anhang', datei: a.name, mime: a.mime, daten: a.daten, ocr: t.text.slice(0, MAX_OCR), hinweis: t.hinweis });
+      const t: Gelesen = e.ocr ? await texterkennen({ datei: a.name, mime: a.mime, daten: a.daten }, analyse) : { text: '', hinweis: null };
+      dokumente.push({
+        art: 'anhang', datei: a.name, mime: a.mime, daten: a.daten, ocr: t.text.slice(0, MAX_OCR), hinweis: t.hinweis,
+        rolle: t.rolle ?? null, seiten: t.seiten ?? null, pruefung: t.pruefung ?? null, teile: t.teile ?? [],
+      });
     }
     if (e.mailAlsPdf) {
       try {
@@ -435,18 +509,16 @@ export async function mailVerarbeiten(m: EingangMail): Promise<MailAntwort> {
   }
   const vorgangId = v.id as string;
 
-  for (const d of dokumente) {
-    await sql`
-      insert into transport.eing_dokumente (vorgang_id, art, datei, mime, groesse, sha256, inhalt, ocr_text, status, hinweis)
-      values (${vorgangId}, ${d.art}, ${d.datei}, ${d.mime}, ${d.daten.length}, ${sha(d.daten)}, ${d.daten.toString('base64')}, ${d.ocr || null}, 'neu', ${d.hinweis})`;
-  }
+  for (const d of dokumente) await dokumentAnlegen(vorgangId, d);
 
   let endstatus: VorgangStatus = status;
   if (status === 'neu') {
+    // Rechnung an eine frühere Firmierung bzw. unklarer Empfänger: Hinweis am Vorgang, auf Wunsch gleich der Reklamations-Entwurf
+    await firmierungMelden(vorgangId, e.firmierungAktion === 'entwurf');
     // nie automatisch ablegen: der Vorschlag steht in der Prüfliste, bis ihn jemand bestätigt
     endstatus = await abschliessen(vorgangId);
   }
-  await sql`update transport.eing_vorgaenge set mail_aktion = ${sql.json(ordnerFuer(e, endstatus) as never)} where id = ${vorgangId}`;
+  await sql`update transport.eing_vorgaenge set mail_aktion = ${sql.json(MAIL_AKTION as never)} where id = ${vorgangId}`;
   await speicherPruefen();
   return antwortVon(vorgangId, false);
 }
@@ -521,14 +593,86 @@ export async function vonHandAblegen(id: number, auftragsnr: string, dokumente: 
   return { status: n.status as VorgangStatus, auftragsnr, ...r, text: `Auftrag ${auftragsnr}: ${teile.join(', ') || 'nichts abgelegt'}.` };
 }
 
+// ---------------------------------------------------------------- Vormerken und gesammelte Übergabe (Reiter „Posteingang“)
+
+/**
+ * E-Mail bearbeiten, ohne abzulegen: Auftrag (und optional die Dateien) festhalten. Abgelegt wird erst mit der gesammelten
+ * Übergabe (sammelUebergabe). dokumente = null: alle offenen Dateien.
+ */
+export async function vormerken(id: number, auftragsnr: string, dokumente: number[] | null, wer: string) {
+  const v = await vorgangOffen(id);
+  if (!['neu', 'pruefen', 'fehler'].includes(v.status as string)) throw new BusinessError('Nur offene E-Mails (prüfen, Fehler) lassen sich vormerken.');
+  const [auftrag] = await sql`select auftragsnr from transport.auftraege where auftragsnr = ${auftragsnr}`;
+  if (!auftrag) throw new BusinessError(`Auftrag ${auftragsnr} nicht gefunden.`, 404);
+  if (v.auftragsnr && v.auftragsnr !== auftragsnr) {
+    const [schon] = await sql`select 1 from transport.eing_dokumente where vorgang_id = ${id} and status = any(${AM_AUFTRAG}) limit 1`;
+    if (schon) throw new BusinessError(`Dokumente dieser E-Mail liegen bereits am Auftrag ${v.auftragsnr} – weitere können nur dort abgelegt werden.`);
+  }
+  const offen = (await sql`select id::int as id from transport.eing_dokumente where vorgang_id = ${id} and status = any(${OFFEN})`).map((d) => d.id as number);
+  if (!offen.length) throw new BusinessError('Diese E-Mail hat keine offenen Dateien.');
+  if (dokumente && dokumente.some((d) => !offen.includes(d))) throw new BusinessError('Mindestens ein Dokument gehört nicht zu diesem Vorgang oder ist schon erledigt.');
+  await sql`update transport.eing_vorgaenge set auftragsnr = ${auftragsnr}, vorgemerkt_am = now(), vorgemerkt_von = ${wer},
+                   vorgemerkt_dokumente = ${dokumente ? sql.json([...new Set(dokumente)] as never) : null}, bearbeitet_von = ${wer}
+             where id = ${id}`;
+  return { status: 'pruefen' as VorgangStatus, auftragsnr, vorgemerkt: true, text: `Für Auftrag ${auftragsnr} vorgemerkt – abgelegt wird mit der gesammelten Übergabe.` };
+}
+
+/** Vormerkung zurücknehmen; der gewählte Auftrag bleibt als Vorschlag stehen */
+export async function vormerkungAufheben(id: number, wer: string) {
+  await vorgangOffen(id);
+  await sql`update transport.eing_vorgaenge set vorgemerkt_am = null, vorgemerkt_von = null, vorgemerkt_dokumente = null, bearbeitet_von = ${wer} where id = ${id}`;
+  return { vorgemerkt: false, text: 'Vormerkung aufgehoben.' };
+}
+
+/**
+ * Gesammelte Übergabe: alle vorgemerkten E-Mails (oder nur die genannten) am vorgemerkten Auftrag ablegen – Ablageziel aus den
+ * Einstellungen (Paperless bzw. Ablageordner). Jede E-Mail für sich: ein Fehler hält die übrigen nicht auf; fehlgeschlagene
+ * bleiben vorgemerkt bzw. stehen unter „Fehler“.
+ */
+export async function sammelUebergabe(ids: number[] | null, wer: string) {
+  const rows = await sql`
+    select id::int as id, auftragsnr, betreff, vorgemerkt_dokumente from transport.eing_vorgaenge
+     where vorgemerkt_am is not null and status in ('neu', 'pruefen', 'fehler') and auftragsnr is not null
+       ${ids ? sql`and id = any(${ids})` : sql``}
+     order by id limit 500`;
+  const ergebnisse: { id: number; auftragsnr: string; betreff: string; ok: boolean; status: string; text: string }[] = [];
+  const summe = { abgelegt: 0, wartet: 0, dubletten: 0 };
+  for (const v of rows) {
+    const nr = v.auftragsnr as string;
+    try {
+      // inzwischen erledigte Dateien (z. B. einzeln abgelegt) zählen nicht mehr mit
+      const gewaehlt = Array.isArray(v.vorgemerkt_dokumente) ? (v.vorgemerkt_dokumente as number[]) : null;
+      const offen = (await sql`select id::int as id from transport.eing_dokumente where vorgang_id = ${v.id} and status = any(${OFFEN})`).map((d) => d.id as number);
+      const dok = gewaehlt ? gewaehlt.filter((d) => offen.includes(d)) : null;
+      const r = await vonHandAblegen(v.id as number, nr, dok && dok.length ? dok : null, wer);
+      summe.abgelegt += r.abgelegt; summe.wartet += r.wartet; summe.dubletten += r.dubletten;
+      ergebnisse.push({ id: v.id as number, auftragsnr: nr, betreff: (v.betreff as string) ?? '', ok: !r.fehler.length, status: r.status, text: r.text });
+    } catch (e) {
+      ergebnisse.push({ id: v.id as number, auftragsnr: nr, betreff: (v.betreff as string) ?? '', ok: false, status: 'fehler', text: meldung(e) });
+    }
+  }
+  const fehler = ergebnisse.filter((e) => !e.ok);
+  const teile = [
+    summe.abgelegt ? `${summe.abgelegt} Datei(en) in Paperless abgelegt` : '',
+    summe.wartet ? `${summe.wartet} Datei(en) warten auf die Übernahme in den Ablageordner` : '',
+    summe.dubletten ? `${summe.dubletten} Dublette(n)` : '',
+  ].filter(Boolean);
+  return {
+    emails: ergebnisse.length, ...summe, fehler: fehler.length, ergebnisse,
+    text: !ergebnisse.length ? 'Keine vorgemerkten E-Mails.'
+      : `${ergebnisse.length - fehler.length} von ${ergebnisse.length} E-Mail(s) übergeben${teile.length ? `: ${teile.join(', ')}` : ''}.${fehler.length ? ` Fehler: ${fehler.map((f) => `${f.betreff || `Vorgang ${f.id}`} – ${f.text}`).join('; ')}` : ''}`,
+  };
+}
+
 /** Vorgang ignorieren: offene Dokumente ignorieren und ihre Inhalte löschen (bereits Abgelegtes bleibt) */
 export async function vorgangIgnorieren(id: number, wer: string) {
   const v = await vorgangOffen(id);
   if (v.status === 'abgelegt' || v.status === 'ignoriert') throw new BusinessError('Der Vorgang ist bereits abgeschlossen.');
   await sql`update transport.eing_dokumente set status = 'ignoriert', inhalt = null, bearbeitet_am = now(), bearbeitet_von = ${wer}
              where vorgang_id = ${id} and status = any(${OFFEN})`;
-  await sql`update transport.eing_vorgaenge set bearbeitet_von = ${wer} where id = ${id}`;
+  await sql`update transport.eing_vorgaenge set bearbeitet_von = ${wer}, vorgemerkt_am = null, vorgemerkt_von = null, vorgemerkt_dokumente = null where id = ${id}`;
   const status = await abschliessen(id);
+  await originaleAufraeumen();
   await speicherPruefen();
   return { status, text: status === 'ignoriert' ? 'Vorgang ignoriert.' : 'Offene Dokumente ignoriert – der Rest liegt am Auftrag.' };
 }
@@ -553,8 +697,10 @@ export async function neuBewerten(id: number, wer: string) {
   });
   await sql`
     update transport.eing_vorgaenge set auftragsnr = ${ent.auftragsnr}, punkte = ${ent.punkte}, begruendung = ${sql.json(ent.begruendung as never)},
-           kandidaten = ${sql.json(kandidaten as never)}, hinweis = ${ent.hinweis}, status = case when status = 'neu' then 'pruefen' else status end
+           kandidaten = ${sql.json(kandidaten as never)}, hinweis = ${ent.hinweis}, status = case when status = 'neu' then 'pruefen' else status end,
+           vorgemerkt_am = null, vorgemerkt_von = null, vorgemerkt_dokumente = null
      where id = ${id}`;
+  await firmierungMelden(id, false);
   return { status: 'pruefen' as VorgangStatus, auftragsnr: ent.auftragsnr, punkte: ent.punkte, text: ent.hinweis ?? 'Bitte prüfen.' };
 }
 
@@ -570,7 +716,8 @@ export async function letzterAbrufLesen(): Promise<string | null> {
 
 export async function offeneNeuBewerten(wer: string): Promise<{ vorgaenge: number; abgelegt: number }> {
   letzterAbruf = new Date();
-  const offen = await sql`select id from transport.eing_vorgaenge where status in ('neu', 'pruefen', 'fehler') order by id limit 500`;
+  // vorgemerkte E-Mails sind bearbeitet (Auftrag von Hand gewählt) – ihre Zuordnung bleibt bis zur Übergabe
+  const offen = await sql`select id from transport.eing_vorgaenge where status in ('neu', 'pruefen', 'fehler') and vorgemerkt_am is null order by id limit 500`;
   let abgelegt = 0;
   for (const o of offen) {
     try {
@@ -609,7 +756,8 @@ export async function uebernommen(id: number, wer: string, ablageName?: string |
 export async function speicherStand(): Promise<{ bytes: number; dateien: number; warnungMb: number; warnung: boolean; aufbewahrtBytes: number; aufbewahrtDateien: number; aufbewahrenTage: number; aufbewahrenDauerhaft: boolean }> {
   const erledigt = [...ZUGEORDNET_ERLEDIGT];
   const [r] = await sql`
-    select coalesce(sum(groesse) filter (where status <> all(${erledigt})), 0)::bigint as bytes, (count(*) filter (where status <> all(${erledigt})))::int as dateien,
+    select coalesce(sum(groesse) filter (where status <> all(${erledigt}) and rolle is distinct from 'original'), 0)::bigint as bytes,
+           (count(*) filter (where status <> all(${erledigt}) and rolle is distinct from 'original'))::int as dateien,
            coalesce(sum(groesse) filter (where status = any(${erledigt})), 0)::bigint as abytes, (count(*) filter (where status = any(${erledigt})))::int as adateien
       from transport.eing_dokumente where inhalt is not null`;
   const e = (await workflowEinstellungen()).eingang;
@@ -642,6 +790,7 @@ export async function aufbewahrungAufraeumen(): Promise<number> {
   if (tage === null) return 0;
   const r = await sql`update transport.eing_dokumente set inhalt = null
                         where status = any(${[...ZUGEORDNET_ERLEDIGT]}) and inhalt is not null and bearbeitet_am < now() - make_interval(days => ${tage})`;
+  await originaleAufraeumen();
   return r.count;
 }
 

@@ -2,6 +2,7 @@ import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { logoWeiss, type Db, type Verein } from '../verein.js';
 import { condense, dat, heute, ibanFormat } from '../format.js';
 import { alleFusszeilen, betragText, C, kuerzen, LEFT, umbruch } from '../pdf/layout.js';
+import { familienAdrnrs } from './familie.js';
 import { familieLesen, kontoinhaberText, leer, mandatsref, mitgliedLesen, vertraegeLesen, type Vertrag } from './logik.js';
 
 /**
@@ -123,18 +124,38 @@ export interface Druckdaten {
   glaeubigerId: string;
 }
 
-export async function druckdatenLesen(db: Db, adrnr: string): Promise<Druckdaten> {
+/**
+ * `familienbeitrag` (Mitgliederinformation): Zahlt das Mitglied einen Familienbeitrag, gehören auch die Familienmitglieder dazu, die
+ * darüber Mitglied sind (Vertrag derselben Beitragsart ohne Betrag) und nicht über dieses Mitglied zahlen – mit ihren laufenden Verträgen.
+ */
+export async function druckdatenLesen(db: Db, adrnr: string, o: { familienbeitrag?: boolean } = {}): Promise<Druckdaten> {
   const m = await mitgliedLesen(db, adrnr);
   if (!leer(m.telefon)) m.telefon = m.telefon6;
   const [cfg] = await db`select gl_id from tco.soll_cfg where cfgid = 'TCO'`.catch(() => []);
   const fam = await familieLesen(db, m);
   const [zahler] = m.adrnrkih && m.adrnrkih !== m.adrnr ? await db`select * from tco.mitglieder where adrnr = ${m.adrnrkih}` : [];
+  const vertraege = (await vertraegeLesen(db, m)).filter((v) => v.laeuft);
+  const personen: Druckdaten['personen'] = fam.filter((p) => p.adrnr !== m.adrnr).map((p) => ({ ...p, rolle: p.rolle.startsWith('Abweichender') ? 'Zahler' : 'Familienmitglied' }));
+  const eigene = vertraege.filter((v) => v.adrnr === m.adrnr && /famil/i.test(v.artname) && v.betrag > 0);
+  if (o.familienbeitrag && eigene.length) {
+    const weitere = (await familienAdrnrs(db, m.adrnr)).filter((a) => a !== m.adrnr && !vertraege.some((v) => v.adrnr === a));
+    const vf = (await vertraegeLesen(db, m, weitere)).filter((v) => v.laeuft);
+    const dabei = weitere.filter((a) => vf.some((v) => v.adrnr === a && v.betrag === 0 && eigene.some((e) => e.art === v.art)));
+    if (dabei.length) {
+      vertraege.push(...vf.filter((v) => dabei.includes(v.adrnr)));
+      const schon = new Set(fam.map((p) => p.adrnr));
+      const rows = await db`select adrnr, vorname, nachname, mitglnrn, geburtsdatum, eintritt from tco.mitglieder where adrnr = any(${dabei}::text[]) and austritt is null order by geburtsdatum`;
+      for (const r of rows) {
+        if (!schon.has(r.adrnr)) personen.push({ name: condense(`${leer(r.vorname)} ${leer(r.nachname)}`), mitglnrn: leer(r.mitglnrn), geburtsdatum: r.geburtsdatum, eintritt: r.eintritt, rolle: 'Familienmitglied' });
+      }
+    }
+  }
   return {
     m,
     kontoinhaber: (await kontoinhaberText(db, m.abwkontoinh, m.adrnrkih)) || condense(`${leer(m.vorname)} ${leer(m.nachname)}`),
     mandatsref: await mandatsref(db, adrnr),
-    vertraege: (await vertraegeLesen(db, m)).filter((v) => v.laeuft),
-    personen: fam.filter((p) => p.adrnr !== m.adrnr).map((p) => ({ ...p, rolle: p.rolle.startsWith('Abweichender') ? 'Zahler' : 'Familienmitglied' })),
+    vertraege,
+    personen,
     zahler: zahler ?? null,
     glaeubigerId: leer(cfg?.gl_id) || GLAEUBIGER_ID,
   };

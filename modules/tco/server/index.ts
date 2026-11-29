@@ -20,6 +20,7 @@ import { arbeitsvorrat } from './dashboard/arbeitsvorrat.js';
 import { clubhausRoutes, P_CH } from './clubhaus/routes.js';
 import { mitgliederRoutes, P_MG } from './mitglieder/routes.js';
 import { gruppenRoutes, P_GR } from './gruppen/routes.js';
+import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
 import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
 import { kontenRoutes, P_KONTEN } from './konten/routes.js';
 import { finanzRoutes, P_FINANZ } from './finanz/routes.js';
@@ -44,6 +45,7 @@ import { TCO_KONTEXTE } from './paperless-kontexte.js';
 import { P_VZ, verzehrRoutes } from './verzehr/routes.js';
 import { kalenderRoutes, P_KAL } from './kalender/routes.js';
 import { checklistenRoutes, P_CL } from './checklisten/routes.js';
+import { P_VS, vorstandRoutes } from './vorstand/routes.js';
 import { mailFolge, mailWiederholen } from './mailwiederholen.js';
 import { mailPersonen } from './mailpersonen.js';
 import { mailGesperrt, mailUnzustellbar } from './emailsperre.js';
@@ -54,6 +56,8 @@ import { P_ZAEHLER, zaehlerRoutes } from './zaehler/routes.js';
 import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
 import { lsvsRoutes, P_LSVS } from './lsvs/routes.js';
 import { P_TURNIER, turnierRoutes } from './turnier/routes.js';
+import { P_SB, spielberichtRoutes } from './sport/spielbericht-routes.js';
+import { mannschaftsmeldungRoutes, P_MM } from './mannschaftsmeldung/routes.js';
 import { haushaltRoutes, P_HH } from './haushalt/routes.js';
 import { P_PROJ, P_PZ, projekteRoutes } from './projekte/routes.js';
 import { zuwendungRoutes } from './zuwendung/routes.js';
@@ -167,7 +171,10 @@ async function routes(app: FastifyInstance) {
   await verzehrRoutes(app);
   await kalenderRoutes(app);
   await checklistenRoutes(app);
+  await vorstandRoutes(app);
   await mitgliederRoutes(app);
+  // vor den Routen mit /gruppen/:id
+  await folgejahrRoutes(app);
   await gruppenRoutes(app);
   await rundschreibenRoutes(app);
   await kontenRoutes(app);
@@ -181,6 +188,8 @@ async function routes(app: FastifyInstance) {
   await dashboardRoutes(app);
   await praesentationRoutes(app);
   await sportRoutes(app);
+  await spielberichtRoutes(app);
+  await mannschaftsmeldungRoutes(app);
   await analyseRoutes(app);
   await lsvsRoutes(app);
   await turnierRoutes(app);
@@ -212,6 +221,9 @@ const tco: ServerModule = {
     { area: 'Allgemein', app: 'Vereinskalender', id: P_KAL.edit, text: 'Veranstaltungen anlegen, ändern, absagen und löschen, Teilnehmerlisten (CSV), Rückmeldungen für Mitglieder setzen, Einladungen per E-Mail versenden, Gruppen/Mannschaften pflegen' },
     { area: 'Allgemein', app: 'Checklisten', id: P_CL.display, text: 'Checklisten für Veranstaltungen ansehen und als PDF drucken: Schritte, Verantwortliche, Fälligkeiten und Stand je Veranstaltung' },
     { area: 'Allgemein', app: 'Checklisten', id: P_CL.edit, text: 'Checklisten pflegen: anlegen, ändern, kopieren und löschen, Schritte und Kategorien pflegen, Veranstaltungen und Termine zuordnen, Schritte abhaken', requires: [P_CL.display] },
+    { area: 'Allgemein', app: 'Vorstandssitzungen', id: P_VS.display, text: 'Vorstandssitzungen ansehen: Protokolle mit Teilnehmern, Tagesordnung, Beschlüssen, Aufgaben und Anlagen, Beschlussregister, PDF' },
+    { area: 'Allgemein', app: 'Vorstandssitzungen', id: P_VS.edit, text: 'Vorstandssitzungen anlegen und protokollieren: Teilnahme, Tagesordnung, Beschlüsse, Aufgaben (auch abhaken), Anlagen, Veranstaltung verknüpfen oder anlegen, alte Protokolle aus Markdown importieren, Vorstandsgruppe einstellen', requires: [P_VS.display] },
+    { area: 'Allgemein', app: 'Vorstandssitzungen', id: P_VS.approve, text: 'Protokolle von Vorstandssitzungen freigeben (danach schreibgeschützt) und die Freigabe für Korrekturen zurücknehmen', requires: [P_VS.display] },
     { area: 'Allgemein', app: 'Fanshop', id: 'tco.fanshop:display', text: 'Fanshop: Kachel und Menüpunkt zum Onlineshop des Vereins (externe Seite, öffnet in neuem Tab)' },
 
     // Mein Bereich (#232, N1): was ein Mitglied, Hallennutzer oder Trainer für sich selbst tut – im Menü an einer Stelle
@@ -227,6 +239,7 @@ const tco: ServerModule = {
     { area: 'Mein Bereich', app: 'Meine Zeiten', id: P_PZ.edit,
       text: 'Projekt: eigene, unbezahlte Arbeitsstunden auf Projekte melden, in denen das eigene Mitglied eingeplant ist (oder die für alle offen sind); eigene Meldungen ansehen und zurückziehen' },
     { area: 'Mein Bereich', app: 'Schaden melden', id: P_IH.melden, text: 'Schäden an der Anlage melden (mit Fotos, auch per QR-Code an der Anlage) und den Stand der eigenen Meldungen sehen' },
+    { area: 'Mein Bereich', app: 'Mannschaftsmeldung', id: P_MM.melden, text: 'An der Mannschaftsmeldung teilnehmen: je Mannschaft (Altersklasse) fest, Ersatz oder nicht angeben – für sich und die eigene Familie, solange die Abfrage offen ist' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.stammdaten, text: 'Vereinsdaten und Einstellungen des Vereins pflegen (Rechnungssteller, Bank, Logo, Hallenabrechnung, FI-Belege) – Administration → Einstellungen → TC Oberthal' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.import, text: 'Übernahme der SAP-Tabellen (CSV)', requires: [P.stammdaten] },
 
@@ -251,6 +264,11 @@ const tco: ServerModule = {
     { area: 'Sport', app: 'LSVS-Bestandsmeldung', id: P_LSVS.admin, text: 'Einstellungen der LSVS-Bestandsmeldung pflegen (Vereinsnummer, Ansprechpartner, Fachverbandscode, Software-Schlüssel) – Administration → Einstellungen → TC Oberthal', requires: [P_LSVS.display] },
     { area: 'Sport', app: 'Turniere', id: P_TURNIER.display, text: 'Turniere ansehen: Teilnehmende, Tableaus, Gruppen, Ranglisten und Ergebnisse' },
     { area: 'Sport', app: 'Turniere', id: P_TURNIER.edit, text: 'Turniere anlegen und leiten: Teilnehmende pflegen, Setzung und Auslosung, Gruppen und Runden, Ergebnisse eintragen, persönliche Links senden', requires: [P_TURNIER.display] },
+    { area: 'Sport', app: 'Spielberichte', id: P_SB.display, text: 'Spielberichte ansehen: Mannschaftsspieltage, Meldelisten, Spielberichte mit Ergebnissen und Freigaben, PDF' },
+    { area: 'Sport', app: 'Spielberichte', id: P_SB.edit, text: 'Spielberichte erfassen: Aufstellung und Ergebnisse eintragen, Freigabe der Mannschaftsführer und des OSR erteilen, einreichen und Einreichung zurücknehmen', requires: [P_SB.display] },
+    { area: 'Sport', app: 'Spielberichte', id: P_SB.import, text: 'Mannschaftsspieltage und Meldelisten aus STB.LIGA.NU importieren (eingefügte Tabelle), Spieltage ohne Bericht und Meldelisten löschen', requires: [P_SB.display] },
+    { area: 'Sport', app: 'Anmeldematrix', id: P_MM.display, text: 'Anmeldematrix ansehen: Angaben aller Mitglieder je Mannschaft (fest, Ersatz, nicht), Summen, CSV' },
+    { area: 'Sport', app: 'Anmeldematrix', id: P_MM.edit, text: 'Abfragen der Mannschaftsmeldung anlegen, Mannschaften wählen, öffnen und schließen, löschen; Angaben für Mitglieder eintragen', requires: [P_MM.display] },
 
     { area: 'Jugend', app: 'Teilnehmer Jugendtraining', id: P_TN.display, text: 'Teilnehmer Jugendtraining anzeigen' },
     { area: 'Jugend', app: 'Teilnehmer Jugendtraining', id: P_TN.edit, text: 'Trainingszeiten der Teilnehmer je Saison (Sommer/Winter) pflegen: Wochentage Mo–So mit Uhrzeit, Zeiten aus einer anderen Saison übernehmen', requires: [P_TN.display] },
@@ -259,6 +277,8 @@ const tco: ServerModule = {
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.display, text: 'Abrechnung Jugendtraining anzeigen' },
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.edit, text: 'Zeiten erfassen und importieren, Zeitnachweise ablegen, als bezahlt kennzeichnen' },
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.entgelte, text: 'Trainer und Trainerentgelte pflegen' },
+    { area: 'Jugend', app: 'Altersklassen Folgejahr', id: P_AK.display, text: 'Altersklassen im Folgejahr ansehen: Baum der Mitgliedergruppen nach dem Regelwerk, gerechnet mit dem Alter im gewählten Jahr – je Person Geburtsjahr und Alter' },
+    { area: 'Jugend', app: 'Altersklassen Folgejahr', id: P_AK.edit, text: 'In den Altersklassen Folgejahr Mitglieder ausnehmen und wieder berücksichtigen: Kennzeichen „Für Meldung irrelevant“ bzw. – bei gemeldeten Mitgliedern – „von der Planung ausgenommen“', requires: [P_AK.display] },
 
     { area: 'Tennishalle', app: 'Hallenpreise', id: P_HALLE.preise, text: 'Hallenpreise pflegen', requires: [P_HALLE.display] },
     { area: 'Tennishalle', app: 'Hallenabrechnung', id: P_HALLE.display, text: 'Hallenabrechnung anzeigen' },
@@ -275,6 +295,8 @@ const tco: ServerModule = {
       text: 'Hallenwart: mehrere Plätze über mehrere Stunden buchen, einmalig oder als Abo (wöchentlich, zweiwöchentlich, monatlich) – mit Verfügbarkeit und Platzvorschlägen' },
     { area: 'Tennishalle', app: 'Platzverwaltung', id: P_PLATZ.admin,
       text: 'Plätze, Gültigkeit, Buchungsdauern, Vorlauf und Stornofristen pflegen; Belegung mit Namen sehen; Abos anlegen; Benutzer den Mitgliedern zuordnen' },
+    { area: 'Tennishalle', app: 'Platzverwaltung', id: P_PLATZ.abotermine, requires: [P_PLATZ.admin],
+      text: 'Abos: einzelne Termine einer Serie stornieren, ohne das Abo zu beenden (Reiter „Abos“ → „Termine“ und aus dem Termin in der Belegung) – abgerechnete Termine nur mit Kommentar' },
     { area: 'Tennishalle', app: 'Platzverwaltung', id: P_AUSHANG, requires: [P_PLATZ.admin],
       text: 'Aushang in der Hallenbuchung pflegen: Hinweise mit Bildern (z. B. Hallenverschmutzung), die beim Aufruf von „Platz buchen“ erscheinen – Zeitraum, Zielrollen, Bestätigungspflicht, wer hat gesehen/bestätigt, als Rundschreiben übernehmen' },
     { area: 'Tennishalle', app: 'Produkte und Preise', id: P_PROD.display, text: 'Produkte anzeigen (Halle, Getränke, Speisen, Sonstiges – Preise je Zeitraum, Gästepreis, Erlöskonto)' },
@@ -385,6 +407,9 @@ const tco: ServerModule = {
   appSymbol: (groesse) => asset(`app-${groesse}.png`),
   auditObjects: [
     { type: 'TURNIER', text: 'Turnier', permission: P_TURNIER.display },
+    { type: 'SPIELBERICHT', text: 'Spielbericht / Spieltag', permission: P_SB.display },
+    { type: 'MELDELISTE', text: 'Meldeliste', permission: P_SB.display },
+    { type: 'MANNSCHAFTSMELDUNG', text: 'Mannschaftsmeldung', permission: P_MM.display },
     { type: 'REGISTRIERUNG', text: 'Registrierung Hallennutzer', permission: P_PLATZ.admin },
     { type: 'RECHNUNG', text: 'Hallenrechnung', permission: P_HALLE.display },
     { type: 'BUCHUNG', text: 'Hallenbuchung', permission: P_HALLE.display },
@@ -429,12 +454,16 @@ const tco: ServerModule = {
     { type: 'KAL_ANMELDUNG', text: 'An-/Abmeldung Veranstaltung', permission: P_KAL.edit },
     { type: 'KAL_GRUPPE', text: 'Mitgliedergruppe / Mannschaft', permission: P_KAL.edit },
     { type: 'CL_CHECKLISTE', text: 'Checkliste (Kopf, Schritte, Veranstaltungen, Stand)', permission: P_CL.display },
+    { type: 'VS_SITZUNG', text: 'Vorstandssitzung (Kopf, Teilnehmer, Tagesordnung, Beschlüsse, Aufgaben)', permission: P_VS.display },
+    { type: 'VS_CFG', text: 'Einstellung Vorstandssitzungen (Vorstandsgruppe)', permission: P_VS.display },
+    { type: 'VS_THEMA', text: 'Thema im Themenparkplatz der Vorstandssitzungen', permission: P_VS.display },
     { type: 'CL_KATEGORIE', text: 'Kategorie einer Checkliste', permission: P_CL.display },
     { type: 'KAL_EINLADUNG', text: 'Einladung zu einer Veranstaltung (Versand)', permission: P_KAL.edit },
     { type: 'MITGLIED', text: 'Mitglied', permission: P_MG.display, sperrtAuch: ['SCHLUESSEL', 'KOMMPREF'] },
     { type: 'MG_FAMILIE', text: 'Familienverknüpfung zwischen zwei Personen', permission: P_MG.display },
     { type: 'RUNDSCHREIBEN', text: 'Rundschreiben an Mitglieder', permission: P_RS.display },
     { type: 'KUENDIGUNG', text: 'Kündigung durch das Mitglied (Freigabe)', permission: P_MG.display },
+    { type: 'MG_AENDERUNG', text: 'Beitragswechsel/Jugendtraining durch das Mitglied (Freigabe)', permission: P_MG.display },
     { type: 'TCO_MAILTEXT', text: 'E-Mail-Text des Vereins', permission: P.stammdaten },
     { type: 'SCHADEN', text: 'Schadensmeldung', permission: P_IH.display },
     { type: 'IH_ANLAGE', text: 'Anlage (Instandhaltung)', permission: P_IH.display },

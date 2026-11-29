@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { feld } from '@core/components/Varianten';
 import { useNavigate } from 'react-router-dom';
 import {
-  AnalyticalTable, BusyIndicator, Button, CheckBox, FlexBox, Icon, Input, Link, MessageStrip, ObjectStatus, Option, Select, Text, TextArea,
+  AnalyticalTable, BusyIndicator, Button, CheckBox, FlexBox, Icon, Input, Link, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Select, Text, TextArea,
 } from '@ui5/webcomponents-react';
+import { aktionenVorn } from '@core/components/ResponsiveTable';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -25,7 +26,7 @@ import { GR, mitUntergruppen, type AufnahmeMitglied, type Gruppe, type GruppenDa
  * Der Vereinskalender zeigt den Baum im Reiter „Gruppen / Mannschaften“ mit demselben Layout (GruppenBaum eingebettet, #16).
  */
 interface Zeile { id: string; text: string; g: Gruppe; m?: GruppenMitglied; /** Knoten „Direkt zugeordnet“ einer Gruppe mit Untergruppen */ direkt?: boolean; subRows?: Zeile[] }
-interface Form { id: number | null; parent_id: number | null; name: string; beschreibung: string; aktiv: boolean; position: string }
+interface Form { id: number | null; parent_id: number | null; name: string; beschreibung: string; aktiv: boolean; position: string; nur_rollen: string[] }
 type Tabelle = { toggleAllRowsExpanded?: (v: boolean) => void; toggleRowExpanded?: (id: string, v?: boolean) => void };
 
 const zeilenId = (g: Gruppe) => `g${g.id}`;
@@ -58,6 +59,7 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
   const [berechnen, setBerechnen] = useState<Gruppe | 'ALLE' | null>(null);
   const tabelle = useRef<Tabelle | null>(null);
   const pflege = !!d?.pflege;
+  const rollenName = useMemo(() => new Map((d?.rollen ?? []).map((r) => [r.id, r.name])), [d]);
   // Regelwerk und Neu berechnen nur mit tco.gruppen:edit (im Kalender reicht tco.kalender:edit für die übrige Pflege)
   const mitRegelwerk = pflege && d?.regelwerk !== false;
 
@@ -167,7 +169,7 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
         if (z.m) {
           const m = z.m;
           return (
-            <div className="portal-gr__zelle" draggable={ziehbar} onDragStart={(e) => ziehStart(e, { art: 'M', adrnr: m.adrnr, von: z.g.id }, m.name)} onDragEnd={() => { gezogen.current = null; }}>
+            <div className="portal-gr__zelle" draggable={ziehbar && !z.g.gesperrt} onDragStart={(e) => ziehStart(e, { art: 'M', adrnr: m.adrnr, von: z.g.id }, m.name)} onDragEnd={() => { gezogen.current = null; }}>
               <Icon name="employee" />
               {zumMitglied ? <Link onClick={() => navigate(`/tco/mitglieder?adrnr=${encodeURIComponent(m.adrnr)}`)}>{m.name}</Link> : <Text>{m.name}</Text>}
               {m.mitglnrn && <span className="portal-muted portal-small">Nr. {m.mitglnrn}</span>}
@@ -176,12 +178,22 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
           );
         }
         return (
-          <div className="portal-gr__zelle" draggable={ziehbar} onDragStart={(e) => ziehStart(e, { art: 'G', id: z.g.id }, z.g.name)} onDragEnd={() => { gezogen.current = null; }}
-               {...(pflege ? ablage(z.g) : {})}>
+          <div className="portal-gr__zelle" draggable={ziehbar && !z.g.gesperrt} onDragStart={(e) => ziehStart(e, { art: 'G', id: z.g.id }, z.g.name)} onDragEnd={() => { gezogen.current = null; }}
+               {...(pflege && !z.g.gesperrt ? ablage(z.g) : {})}>
             <Icon name={z.g.ebene === 0 ? 'folder' : 'group'} />
             <Text><b>{z.g.name}</b></Text>
             {z.g.beschreibung && <span className="portal-muted portal-small">{z.g.beschreibung}</span>}
             {z.g.regel && <ObjectStatus state="Information" title={`Regelwerk: Mitglieder werden automatisch abgeleitet – ${z.g.regel}`}>{z.g.regel}</ObjectStatus>}
+            {z.g.nur_rollen.length > 0 && (
+              <ObjectStatus state="Indication05" icon={<Icon name="locked" />} title="Selbsteintrag in „Meine Mitgliedschaft“ nur für diese Berechtigungsgruppen (auch in den Untergruppen)">
+                nur {z.g.nur_rollen.map((r) => rollenName.get(r) ?? r).join(', ')}
+              </ObjectStatus>
+            )}
+            {z.g.zuordnen_rollen.length > 0 && (
+              <ObjectStatus state="Indication01" icon={<Icon name="locked" />} title="Geschützte Gruppe: Zuordnen, Austragen und Ändern nur durch Benutzer dieser Berechtigungsgruppen (auch in den Untergruppen)">
+                Zuordnung nur durch {z.g.zuordnen_rollen.map((r) => rollenName.get(r) ?? r).join(' oder ')}
+              </ObjectStatus>
+            )}
             {!z.g.aktiv && <ObjectStatus state="Critical">inaktiv</ObjectStatus>}
           </div>
         );
@@ -193,7 +205,7 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
         const z = row.original as Zeile;
         if (!z.m) return '';
         const m = z.m;
-        if (!pflege) return <Text>{m.rolle ?? ''}</Text>;
+        if (!pflege || z.g.gesperrt) return <Text>{m.rolle ?? ''}</Text>;
         return (
           <Input value={m.rolle ?? ''} placeholder="z. B. Mannschaftsführer" maxlength={60} style={{ width: '100%' }} disabled={busy}
                  onChange={(e) => { const v = e.target.value.trim(); if (v !== (m.rolle ?? '')) lauf(() => api.post(`${GR}/${z.g.id}/mitglieder`, { adrnrs: [m.adrnr], rolle: v })); }} />
@@ -216,6 +228,8 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (z.direkt) return '';
+        // geschützte Gruppe (z. B. „Vorstand“), dem Benutzer fehlt die Berechtigungsgruppe: keine Aktionen
+        if (z.g.gesperrt) return z.m ? '' : <Icon name="locked" className="portal-muted" accessibleName="geschützt" showTooltip />;
         if (z.m) {
           const m = z.m;
           return <Button icon="decline" design="Transparent" tooltip={`${m.name} aus „${z.g.name}“ entfernen`} disabled={busy}
@@ -229,15 +243,15 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
             </>}
             <Button icon="add-employee" design="Transparent" tooltip="Mitglieder aufnehmen" disabled={busy} onClick={() => setAufnehmen(z.g)} />
             <Button icon="add-folder" design="Transparent" tooltip="Untergruppe anlegen" disabled={busy}
-                    onClick={() => setForm({ id: null, parent_id: z.g.id, name: '', beschreibung: '', aktiv: true, position: '' })} />
+                    onClick={() => setForm({ id: null, parent_id: z.g.id, name: '', beschreibung: '', aktiv: true, position: '', nur_rollen: [] })} />
             <Button icon="edit" design="Transparent" tooltip="Gruppe ändern oder verschieben" disabled={busy}
-                    onClick={() => setForm({ id: z.g.id, parent_id: z.g.parent_id, name: z.g.name, beschreibung: z.g.beschreibung ?? '', aktiv: z.g.aktiv, position: z.g.position == null ? '' : String(z.g.position) })} />
+                    onClick={() => setForm({ id: z.g.id, parent_id: z.g.parent_id, name: z.g.name, beschreibung: z.g.beschreibung ?? '', aktiv: z.g.aktiv, position: z.g.position == null ? '' : String(z.g.position), nur_rollen: z.g.nur_rollen ?? [] })} />
             <Button icon="delete" design="Transparent" tooltip="Gruppe löschen" disabled={busy} onClick={() => setWeg(z.g)} />
           </FlexBox>
         );
       },
     }] : []),
-  ], [pflege, mitRegelwerk, busy, zumMitglied, gruppen]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [pflege, mitRegelwerk, busy, zumMitglied, gruppen, rollenName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tabellenOptionen = useMemo(() => ({ autoResetExpanded: false, getRowId: (r: Zeile) => r.id }), []);
 
@@ -247,7 +261,7 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
       <Button icon="activities" tooltip="Regeln, nach denen Mitglieder ihren Gruppen zugeordnet werden (z. B. nach Alter)" onClick={() => setRegelwerk(true)}>Regelwerk</Button>
       <Button icon="synchronize" tooltip="Regelwerk auf den gesamten Baum anwenden: Gruppenzuordnung aller Mitglieder nach Alter und Geschlecht neu berechnen" disabled={busy} onClick={() => setBerechnen('ALLE')}>Neu berechnen</Button>
     </>}
-    <Button icon="add" design="Emphasized" onClick={() => setForm({ id: null, parent_id: null, name: '', beschreibung: '', aktiv: true, position: '' })}>Neue Gruppe</Button>
+    <Button icon="add" design="Emphasized" onClick={() => setForm({ id: null, parent_id: null, name: '', beschreibung: '', aktiv: true, position: '', nur_rollen: [] })}>Neue Gruppe</Button>
   </> : undefined;
 
   const inhalt = <>
@@ -279,7 +293,7 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
               „Ohne Teilnahme am Spielbetrieb“ oder „Reine Hallennutzer“ – und ordne dann die Mitglieder zu.
             </Empty>
           ) : (
-            <AnalyticalTable minRows={1} columns={columns} data={baum} isTreeTable tableInstance={tabelle as never} reactTableOptions={tabellenOptionen}
+            <AnalyticalTable minRows={1} columns={aktionenVorn(columns)} data={baum} isTreeTable tableInstance={tabelle as never} reactTableOptions={tabellenOptionen}
                              visibleRows={Math.max(anzahlZeilen(baum), 1)} noDataText="Keine Gruppe und kein Mitglied zu dieser Suche" />
           )}
         </div>
@@ -287,7 +301,7 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
 
       {regelwerk && <RegelwerkDialog gruppen={gruppen} gruppe={regelwerk === true ? null : regelwerk} onClose={(geaendert) => { setRegelwerk(null); if (geaendert) lauf(async () => undefined); }} />}
       {berechnen && <BerechnenDialog gruppe={berechnen === 'ALLE' ? null : berechnen} onClose={() => { setBerechnen(null); lauf(async () => undefined); }} />}
-      {form && <GruppeDialog form={form} gruppen={gruppen} onClose={(text) => { setForm(null); if (text) lauf(async () => ({ text })); }} />}
+      {form && <GruppeDialog form={form} gruppen={gruppen} rollen={d?.rollen ?? []} zuordnenAendern={!!d?.zuordnenAendern} onClose={(text) => { setForm(null); if (text) lauf(async () => ({ text })); }} />}
       {aufnehmen && <AufnehmenDialog gruppe={aufnehmen} gruppen={gruppen} onClose={(text) => { setAufnehmen(null); if (text) lauf(async () => ({ text })); }} />}
       <ConfirmDialog open={!!weg} title="Gruppe löschen" danger confirmText="Löschen"
                      text={weg ? `Gruppe „${weg.pfad}“ löschen?${weg.mitglieder.length ? ` Die Zuordnung von ${weg.mitglieder.length} Mitglied${weg.mitglieder.length === 1 ? '' : 'ern'} entfällt.` : ''}` : ''}
@@ -300,8 +314,12 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
 }
 
 // ---------------------------------------------------------------- Gruppe anlegen / ändern / verschieben
-function GruppeDialog({ form, gruppen, onClose }: { form: Form; gruppen: Gruppe[]; onClose: (text?: string) => void }) {
+function GruppeDialog({ form, gruppen, rollen, zuordnenAendern, onClose }: { form: Form; gruppen: Gruppe[]; rollen: { id: string; name: string }[]; zuordnenAendern: boolean; onClose: (text?: string) => void }) {
   const [f, setF] = useState(form);
+  // „Zuordnung nur durch“: einstellbar für Administratoren – und für alle, die die Beschränkung einer geschützten Gruppe erfüllen
+  const bisher = gruppen.find((g) => g.id === form.id)?.zuordnen_rollen ?? [];
+  const [zuordnen, setZuordnen] = useState<string[]>(bisher);
+  const zuordnenEdit = zuordnenAendern || bisher.length > 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Ziel beim Verschieben: nicht die Gruppe selbst und keine ihrer Untergruppen
@@ -313,7 +331,8 @@ function GruppeDialog({ form, gruppen, onClose }: { form: Form; gruppen: Gruppe[
     setError(null);
     try {
       const r = await api.post<{ text: string }>(GR, {
-        id: f.id, parent_id: f.parent_id, name: f.name, beschreibung: f.beschreibung, aktiv: f.aktiv, position: f.position.trim() === '' ? null : Number(f.position.trim()),
+        id: f.id, parent_id: f.parent_id, name: f.name, beschreibung: f.beschreibung, aktiv: f.aktiv, position: f.position.trim() === '' ? null : Number(f.position.trim()), nur_rollen: f.nur_rollen,
+        ...(zuordnenEdit ? { zuordnen_rollen: zuordnen } : {}),
       });
       onClose(r.text);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -337,6 +356,22 @@ function GruppeDialog({ form, gruppen, onClose }: { form: Form; gruppen: Gruppe[
         <FieldBox label="Beschreibung">
           <TextArea rows={3} maxlength={500} value={f.beschreibung} onInput={(e) => setF({ ...f, beschreibung: e.target.value })} />
         </FieldBox>
+        <FieldBox label="Selbsteintrag nur für Berechtigungsgruppen">
+          <MultiComboBox style={{ width: '100%' }} placeholder="alle Mitglieder"
+                         onSelectionChange={(e) => setF({ ...f, nur_rollen: e.detail.items.map((i) => (i as HTMLElement).dataset.key!) })}>
+            {rollen.map((r) => <MultiComboBoxItem key={r.id} data-key={r.id} text={r.name} selected={f.nur_rollen.includes(r.id)} />)}
+          </MultiComboBox>
+          <span className="portal-muted portal-small">In „Meine Mitgliedschaft“ können sich nur Benutzer mit einer dieser Berechtigungsgruppen eintragen – auch in die Untergruppen. Leer = alle Mitglieder. Die Pflege hier bleibt unberührt.</span>
+        </FieldBox>
+        {zuordnenEdit && (
+          <FieldBox label="Zuordnung nur durch Berechtigungsgruppen">
+            <MultiComboBox style={{ width: '100%' }} placeholder="keine Beschränkung"
+                           onSelectionChange={(e) => setZuordnen(e.detail.items.map((i) => (i as HTMLElement).dataset.key!))}>
+              {rollen.map((r) => <MultiComboBoxItem key={r.id} data-key={r.id} text={r.name} selected={zuordnen.includes(r.id)} />)}
+            </MultiComboBox>
+            <span className="portal-muted portal-small">Geschützte Gruppe (z. B. „Vorstand“ nur durch Kassenwart oder Präsident): Nur Benutzer mit einer dieser Berechtigungsgruppen können Personen zuordnen, austragen oder die Gruppe ändern – in jeder App und auch in den Untergruppen. Für alle anderen ist die Gruppe gesperrt, auch in „Meine Mitgliedschaft“. Leer = keine Beschränkung.</span>
+          </FieldBox>
+        )}
         {f.id && <CheckBox text="Aktiv (inaktive Gruppen stehen im Kalender nicht mehr zur Auswahl)" checked={f.aktiv} onChange={(e) => setF({ ...f, aktiv: e.target.checked })} />}
       </FormGrid>
     </Dlg>

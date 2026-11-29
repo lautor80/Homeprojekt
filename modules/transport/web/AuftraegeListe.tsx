@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { feld } from '@core/components/Varianten';
 import { useNavigate } from 'react-router-dom';
 import {
-  AnalyticalTable, Bar, Button, CheckBox, DatePicker, Dialog, FlexBox, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton,
+  AnalyticalTable, Button, CheckBox, DatePicker, Dialog, FlexBox, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton,
   SegmentedButtonItem, Select, Text, Title,
 } from '@ui5/webcomponents-react';
+import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -15,10 +16,14 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { toast } from '@core/toast';
 import { DocsDialog, InfoDialog, MailDialog, XRechnungDialog, type Doc, type MailRow, type XRes } from './dialogs';
 import { MenuButton, T, betrag, dat, type KeyText, type ListRow } from './util';
-import { ordnerBereit } from './ordner';
+import { ordnerBereit, ordnerStatus } from './ordner';
+import { auftragAblegen } from './auftragAblage';
+import { useAblage } from '@core/ablage';
 import { nachAblegen, type NachablageArt } from './nachablage';
 import { AblageOrdnerEinstellung } from './Ablageordner';
 import { VersandDialog } from './VersandDialog';
+import { BelegNeuDialog } from './beleg/BelegNeuDialog';
+import { F_BELEG, R_BELEG } from './beleg/api';
 import { symbole, terminText, type SymbolZustand } from './termin';
 import { LEERER_STAND, standLesen, useTabellenAnsicht, type TabellenStand } from '@core/components/TabellenAnsicht';
 
@@ -158,8 +163,8 @@ function baum(list: ListRow[]): { rows: TreeRow[]; saldo: number } {
           unternehmer: p.unternehmer,
           route: p.route,
           ladedatum: p.ladedatum,
-          rechnung: p.faktura ? `Rechnung ${p.faktura} vom ${dat(p.fakturadatum)}` : p.status === 'Ohne Rechnung' ? `Ohne Rechnung abgeschlossen am ${dat(p.abgeschlossenAm)}` : 'Rechnung offen',
-          rechnungState: p.faktura ? 'Positive' as const : p.status === 'Ohne Rechnung' ? 'Information' as const : 'Critical' as const,
+          rechnung: p.faktura ? `Rechnung ${p.faktura} vom ${dat(p.fakturadatum)}` : p.fakturaReserviert ? `Rechnung ${p.fakturaReserviert} zur Korrektur geöffnet` : p.status === 'Ohne Rechnung' ? `Ohne Rechnung abgeschlossen am ${dat(p.abgeschlossenAm)}` : 'Rechnung offen',
+          rechnungState: p.faktura ? 'Positive' as const : p.fakturaReserviert ? 'Critical' as const : p.status === 'Ohne Rechnung' ? 'Information' as const : 'Critical' as const,
           einnahmen: p.betrag || null,
           ausgaben: p.ek || null,
           saldo: p.betrag - p.ek,
@@ -221,6 +226,8 @@ export function AuftraegeListe() {
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [mails, setMails] = useState<{ art: 'T' | 'L' | 'R'; rows: MailRow[] } | null>(null);
   const [versand, setVersand] = useState<string[] | null>(null);
+  /** beim Öffnen von „Versenden…“: alle gewählten Aufträge fakturiert → Transportauftrag nicht vorausgewählt */
+  const [versandFakturiert, setVersandFakturiert] = useState(false);
   const [xr, setXr] = useState<XRes | null>(null);
   const [info, setInfo] = useState<{ title: string; text: string } | null>(null);
   // „Neu ablegen“: läuft gerade (Text des aktuellen Schritts)
@@ -289,7 +296,7 @@ export function AuftraegeListe() {
         if (zahlung === 'UEBERFAELLIG' && z !== 'ueberfaellig') return false;
         if (zahlung === 'BEZAHLT' && z !== 'bezahlt') return false;
       }
-      if (q && !`${r.auftragsnr} ${r.kennzeichen ?? ''} ${r.kunde} ${r.unternehmer} ${r.unternehmerNamen ?? ''} ${r.route} ${r.faktura ?? ''}`.toUpperCase().includes(q)) return false;
+      if (q && !`${r.auftragsnr} ${r.kennzeichen ?? ''} ${r.kunde} ${r.unternehmer} ${r.unternehmerNamen ?? ''} ${r.route} ${r.faktura ?? r.fakturaReserviert ?? ''}`.toUpperCase().includes(q)) return false;
       return true;
     });
   }, [basis, status, suche, zahlung, mitAbrechnung]);
@@ -298,6 +305,8 @@ export function AuftraegeListe() {
   const sel = useMemo(() => liste.filter((r) => auswahl.has(r.auftragsnr)), [liste, auswahl]);
   const offen = sel.filter((r) => r.status === 'Offen').length;
   const ohneRechnung = sel.filter((r) => r.status === 'Ohne Rechnung').length;
+  const mitRechnung = sel.filter((r) => r.faktura || r.fakturaReserviert).length;
+  const fakturiert = sel.filter((r) => r.faktura).length;
   const zahlbar = sel.filter((r) => r.faktura && r.abrechnung && r.abrechnung.status !== 'bezahlt').length;
   const bezahlt = sel.filter((r) => r.faktura && r.abrechnung?.status === 'bezahlt').length;
   const tree = useMemo(() => baum(liste), [liste]);
@@ -307,19 +316,67 @@ export function AuftraegeListe() {
   }, [baumEbene, tree]);
 
   const [ordnerDialog, setOrdnerDialog] = useState(false);
+  // Neu → „Frachtauftrag aus Beleg…“ (Recht transport.belegerfassung:create, Funktion transport.beleg.erfassung): Dialog mit Ablagezone
+  const belegErlaubt = can(R_BELEG) && funktion(F_BELEG);
+  const [belegDialog, setBelegDialog] = useState(false);
+
+  // ---------------------------------------------------------------- Dateien auf eine Zeile ziehen
+  // Ablage beim Auftrag der Zeile wie auf der Objektseite (Paperless mit Feld „Auftrag“ und/oder Ablageordner) – Recht Aufträge ändern
+  const { ablegen: ablageStarten } = useAblage();
+  const zielZeile = useRef<HTMLElement | null>(null);
+  const markieren = (el: HTMLElement | null) => {
+    if (zielZeile.current === el) return;
+    if (zielZeile.current) { zielZeile.current.style.outline = ''; zielZeile.current.style.outlineOffset = ''; }
+    zielZeile.current = el;
+    if (el) { el.style.outline = '2px dashed var(--sapContent_DragAndDropActiveColor, var(--sapBrandColor))'; el.style.outlineOffset = '-2px'; }
+  };
+  /** Zeile unter dem Mauszeiger und ihr Auftrag (Gruppen- und Summenzeilen haben keinen) */
+  const zeileVon = (e: DragEvent): { el: HTMLElement; nr: string } | null => {
+    const el = (e.target as HTMLElement).closest?.('[role="row"]') as HTMLElement | null;
+    const nr = el?.querySelector<HTMLElement>('[data-auftrag]')?.dataset.auftrag;
+    return el && nr ? { el, nr } : null;
+  };
+  const zeilenAblage = can('transport.auftraege:edit') ? {
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      const z = zeileVon(e);
+      markieren(z?.el ?? null);
+      if (z) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+    },
+    onDragLeave: (e: DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) markieren(null); },
+    onDrop: (e: DragEvent) => {
+      const z = zeileVon(e);
+      markieren(null);
+      if (!z || !e.dataTransfer.files.length) return;
+      e.preventDefault();
+      const files = Array.from(e.dataTransfer.files);
+      void ablageStarten(files, {
+        titel: `Auftrag ${z.nr}`,
+        annehmen: async (f) => {
+          const [d, o] = await Promise.all([api.get<{ paperless: boolean }>(`${T}/auftraege/${z.nr}/dokumente`), ordnerStatus().catch(() => null)]);
+          if (!d.paperless && !o) throw new Error('Weder Paperless noch ein Ablageordner ist eingerichtet.');
+          return auftragAblegen(z.nr, f, { paperless: d.paperless, ordner: !!o });
+        },
+      });
+    },
+  } : {};
 
   // ---------------------------------------------------------------- Aktionen
   async function rechnungen(sammel: boolean) {
     try {
       await ordnerBereit(true); // Ablageordner: Zugriff jetzt (beim Klick) erfragen
-      const nrs = sel.filter((s) => s.status === 'Offen').map((s) => s.auftragsnr).sort(); // Server vergibt die Nummern in dieser Reihenfolge
-      const r = await api.post<{ fakturen: string[]; ignoriert: number }>(`${T}/rechnungen`, { auftraege: sel.map((s) => s.auftragsnr), sammel });
+      // zur Korrektur geöffnete Rechnungen kommen mit ihrer bisherigen Nummer zurück (Server: zuerst, dann neue Nummern)
+      const nrs = sel.filter((s) => s.status === 'Offen' && !s.fakturaReserviert).map((s) => s.auftragsnr).sort(); // Server vergibt die Nummern in dieser Reihenfolge
+      const r = await api.post<{ fakturen: string[]; ignoriert: number; korrigiert: { faktura: string; auftraege: string[] }[] }>(`${T}/rechnungen`, { auftraege: sel.map((s) => s.auftragsnr), sammel });
       setAuswahl(new Set());
       await lade();
       await ladeInit();
       if (r.ignoriert) toast(`Aufgrund bereits bestehender Rechnungen wurden ${r.ignoriert} Aufträge nicht bearbeitet.`);
+      if (r.korrigiert.length) toast(`Korrigiert mit unveränderter Nummer: ${r.korrigiert.map((k) => k.faktura).join(', ')}.`, 6000);
+      const korr = r.korrigiert.map((k) => ({ url: `${T}/pdf/R/${encodeURIComponent(k.faktura)}`, filename: `Rechnung_${k.faktura}.pdf`, ablage: k.auftraege }));
+      const neue = r.fakturen.slice(r.korrigiert.length);
       // Einzelrechnungen: je Auftrag eine Rechnung (gleiche Reihenfolge), Sammelrechnung: in jeden Auftragsordner
-      setDocs(r.fakturen.map((f, i) => ({ url: `${T}/pdf/R/${encodeURIComponent(f)}`, filename: `Rechnung_${f}.pdf`, ablage: sammel ? nrs : nrs[i] ? [nrs[i]] : [] })));
+      setDocs([...korr, ...neue.map((f, i) => ({ url: `${T}/pdf/R/${encodeURIComponent(f)}`, filename: `Rechnung_${f}.pdf`, ablage: sammel ? nrs : nrs[i] ? [nrs[i]] : [] }))]);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -401,6 +458,33 @@ export function AuftraegeListe() {
       setAuswahl(new Set());
       await lade();
       toast(`${r.rechnungen.length === 1 ? `Rechnung ${r.rechnungen[0]}` : `${r.rechnungen.length} Rechnungen`} ${bezahltAm ? `als bezahlt am ${dat(bezahltAm)} erfasst` : '– Zahlung zurückgenommen'}.`, 6000);
+    } catch (e) { setError((e as Error).message); }
+  }
+
+  // Rechnung zur Korrektur öffnen (Recht transport.rechnungen:create): ganze Rechnung, Nummer bleibt vorgemerkt, Vermerk Pflicht
+  const [korrektur, setKorrektur] = useState<{ text: string; nrs: string[] } | null>(null);
+  async function korrekturPruefen() {
+    const nrs = sel.filter((s) => s.faktura).map((s) => s.auftragsnr);
+    try {
+      const r = await api.post<{ rechnungen: { faktura: string; auftraege: string[] }[]; zusaetzlich: string[] }>(`${T}/rechnungen/korrigieren`, { auftraege: nrs, pruefen: true });
+      if (!r.rechnungen.length) return toast('Unter der Auswahl ist kein fakturierter Auftrag.');
+      const liste = r.rechnungen.map((x) => `${x.faktura} (Auftrag ${x.auftraege.join(', ')})`).join('; ');
+      setKorrektur({
+        nrs,
+        text: `${r.rechnungen.length === 1 ? 'Rechnung' : `${r.rechnungen.length} Rechnungen`} ${liste} ${r.rechnungen.length === 1 ? 'wird' : 'werden'} zur Korrektur geöffnet: Die Aufträge lassen sich wieder bearbeiten.`
+          + (r.zusaetzlich.length ? ` Mit dabei (Sammelrechnung): ${r.zusaetzlich.join(', ')}.` : '')
+          + '\n\nDanach „Einzelrechnungen“ wählen – die Rechnung bekommt dieselbe Nummer und dasselbe Rechnungsdatum zurück. Der Vermerk steht mit dem Datum der Korrektur auf der neuen Rechnung und im Änderungsbeleg.',
+      });
+    } catch (e) { setError((e as Error).message); }
+  }
+  async function korrekturAusfuehren(vermerk: string) {
+    const nrs = korrektur?.nrs ?? [];
+    setKorrektur(null);
+    try {
+      const r = await api.post<{ rechnungen: { faktura: string }[] }>(`${T}/rechnungen/korrigieren`, { auftraege: nrs, vermerk });
+      setAuswahl(new Set());
+      await lade();
+      toast(`Rechnung ${r.rechnungen.map((x) => x.faktura).join(', ')} zur Korrektur geöffnet – Aufträge bearbeiten, dann neu erzeugen.`, 6000);
     } catch (e) { setError((e as Error).message); }
   }
 
@@ -503,7 +587,7 @@ export function AuftraegeListe() {
     { Header: 'Status', accessor: 'status', id: 'status', width: 110, disableGroupBy: false },
     {
       Header: 'Auftrag', accessor: 'auftragsnr', width: 120, disableGroupBy: true,
-      Cell: ({ row }: Cell) => row.isGrouped ? null : <div><b>{row.original.auftragsnr}</b><br /><Text>{row.original.fahrten > 1 ? `${row.original.fahrten} Fahrten` : row.original.kennzeichen}</Text></div>,
+      Cell: ({ row }: Cell) => row.isGrouped ? null : <div data-auftrag={row.original.auftragsnr}><b>{row.original.auftragsnr}</b><br /><Text>{row.original.fahrten > 1 ? `${row.original.fahrten} Fahrten` : row.original.kennzeichen}</Text></div>,
     },
     { Header: 'Art', accessor: 'art', width: 85, responsiveMinWidth: 1350 },
     { Header: 'Angelegt', accessor: 'anlagedatum', width: 95, responsiveMinWidth: 1450, Cell: ({ value }: Cell) => dat(value) },
@@ -523,8 +607,9 @@ export function AuftraegeListe() {
       Cell: ({ row }: Cell) => row.isGrouped ? null : (
         <FlexBox direction="Column">
           <ObjectStatus state={row.original.faktura ? 'Positive' : row.original.status === 'Ohne Rechnung' ? 'Information' : 'Critical'}
-                        title={row.original.abgeschlossenGrund ?? undefined}>
+                        title={row.original.abgeschlossenGrund ?? row.original.rechnungVermerk ?? undefined}>
             {row.original.faktura ? `${row.original.faktura} vom ${dat(row.original.fakturadatum)}`
+              : row.original.fakturaReserviert ? `${row.original.fakturaReserviert} in Korrektur`
               : row.original.status === 'Ohne Rechnung' ? `ohne Rechnung, ${dat(row.original.abgeschlossenAm)}` : 'offen'}
           </ObjectStatus>
           {row.original.dokFehlen && <ObjectStatus state="Critical" icon={<Icon name="alert" />}>Dokumente fehlen</ObjectStatus>}
@@ -552,7 +637,7 @@ export function AuftraegeListe() {
       Cell: ({ row }: Cell) => {
         const r = row.original as TreeRow;
         return (
-          <FlexBox alignItems="Center" style={{ gap: '0.25rem' }}>
+          <FlexBox alignItems="Center" style={{ gap: '0.25rem' }} {...(r.isPos ? { 'data-auftrag': r.auftragsnr } : {})}>
             {r.isPos && (
               <CheckBox checked={auswahl.has(r.auftragsnr!)} onChange={(e) => {
                 const s = new Set(auswahl);
@@ -633,7 +718,7 @@ export function AuftraegeListe() {
   );
 
   const toolbar = (
-    <Bar
+    <FussLeiste
       startContent={<>
         <Title level="H5">Aufträge ({liste.length.toLocaleString('de-DE')})</Title>
         {sel.length > 0 && (
@@ -657,22 +742,25 @@ export function AuftraegeListe() {
         {can('transport.auftraege:edit') && (
           <MenuButton text="Neu" icon="create" design="Emphasized" items={[
             { text: 'Frachtauftrag', icon: 'shipping-status', onClick: () => navigate('/transport/auftraege/neu/F') },
+            ...(belegErlaubt ? [{ text: 'Frachtauftrag aus Beleg…', icon: 'add-document', onClick: () => setBelegDialog(true) }] : []),
             { text: 'Holzträgerauftrag', icon: 'product', onClick: () => navigate('/transport/auftraege/neu/H') },
           ]} />
         )}
         {can('transport.auftraege:edit') && (
           <MenuButton text="Auftrag" icon="shipping-status" disabled={!sel.length} items={[
             { text: 'Zusammenführen (mehrere Fahrten) …', icon: 'combine', disabled: offen < 2, onClick: zusammenPruefen },
-            { text: 'Ohne Rechnung abschließen …', icon: 'complete', disabled: offen < 1, onClick: () => setAbschliessen(sel.filter((s) => s.status === 'Offen').map((s) => s.auftragsnr)) },
+            { text: 'Ohne Rechnung abschließen …', icon: 'complete', disabled: offen < 1, onClick: () => setAbschliessen(sel.filter((s) => s.status === 'Offen' && !s.fakturaReserviert).map((s) => s.auftragsnr)) },
             { text: 'Wieder öffnen', icon: 'undo', disabled: ohneRechnung < 1, onClick: oeffnen },
           ]} />
         )}
         {can('transport.rechnungen:create') && <>
           <Button icon="lead" disabled={offen < 1} onClick={() => rechnungen(false)}>Einzelrechnungen</Button>
           <Button icon="collections-insight" disabled={offen < 2} onClick={() => rechnungen(true)}>Sammelrechnung</Button>
+          <Button icon="edit" design="Transparent" disabled={fakturiert < 1} onClick={korrekturPruefen}
+                  tooltip="Rechnung wieder öffnen, Aufträge bearbeiten und mit derselben Rechnungsnummer neu erzeugen">Rechnung korrigieren</Button>
         </>}
         {can('transport.rechnungen:delete') && (
-          <Button icon="delete" design="Transparent" disabled={sel.length - offen < 1} onClick={entfernenPruefen} tooltip="Rechnung der ausgewählten Aufträge entfernen">Rechnung entfernen</Button>
+          <Button icon="delete" design="Transparent" disabled={mitRechnung < 1} onClick={entfernenPruefen} tooltip="Rechnung der ausgewählten Aufträge entfernen">Rechnung entfernen</Button>
         )}
         {can('transport.zahlungen:edit') && (
           <MenuButton text="Zahlung" icon="money-bills" disabled={!zahlbar && !bezahlt} items={[
@@ -691,7 +779,7 @@ export function AuftraegeListe() {
           { text: 'Aufträge und Rechnungen', icon: 'documents', onClick: () => neuAblegen('alles') },
         ]} />
         {sammelversand && can('transport.versand:execute') && (
-          <Button icon="paper-plane" disabled={!sel.length} onClick={() => setVersand(sel.map((s) => s.auftragsnr))}
+          <Button icon="paper-plane" disabled={!sel.length} onClick={() => { setVersandFakturiert(sel.every((s) => !!s.faktura)); setVersand(sel.map((s) => s.auftragsnr)); }}
                   tooltip="Ausgewählte Dokumente als E-Mails je Auftrag und Empfänger über Outlook 365">Versenden…</Button>
         )}
         {sammelversand ? (
@@ -729,12 +817,12 @@ export function AuftraegeListe() {
       )}
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {ablage && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Neu ablegen: {ablage}</MessageStrip>}
-      <Dialog open={ordnerDialog} headerText="Ablageordner" onClose={() => setOrdnerDialog(false)} footer={<Bar endContent={<Button onClick={() => setOrdnerDialog(false)}>Schließen</Button>} />}>
+      <Dialog open={ordnerDialog} headerText="Ablageordner" onClose={() => setOrdnerDialog(false)} footer={<FussLeiste endContent={<Button onClick={() => setOrdnerDialog(false)}>Schließen</Button>} />}>
         <div style={{ width: 'min(46rem, 88vw)' }}>{ordnerDialog && <AblageOrdnerEinstellung />}</div>
       </Dialog>
       {toolbar}
       {tAktiv.leiste}
-      <div ref={rahmen.ref} style={{ height: rahmen.hoehe }}>
+      <div ref={rahmen.ref} style={{ height: rahmen.hoehe }} {...zeilenAblage}>
       {ansicht === 'LIST' ? (
         <AnalyticalTable minRows={1}
           columns={tListe.spalten}
@@ -777,16 +865,17 @@ export function AuftraegeListe() {
 
       <DocsDialog docs={docs} onClose={() => { docs?.forEach((d) => d.lokal && URL.revokeObjectURL(d.url)); setDocs(null); }} />
       <MailDialog art={mails?.art ?? 'T'} mails={mails?.rows ?? null} onClose={() => setMails(null)} />
-      <VersandDialog auftraege={versand ?? []} open={!!versand} onClose={() => setVersand(null)} />
+      <VersandDialog auftraege={versand ?? []} fakturiert={versandFakturiert} open={!!versand} onClose={() => setVersand(null)} />
       <XRechnungDialog data={xr} onClose={() => setXr(null)} />
       <InfoDialog title={info?.title ?? ''} text={info?.text ?? null} onClose={() => setInfo(null)} />
+      <BelegNeuDialog open={belegDialog} onClose={() => setBelegDialog(false)} />
       <ConfirmDialog open={!!abschliessen} title="Ohne Rechnung abschließen" confirmText="Abschließen" askReason
                      text={`${abschliessen?.length === 1 ? `Auftrag ${abschliessen[0]} bekommt` : `${abschliessen?.length ?? 0} Aufträge (${(abschliessen ?? []).join(', ')}) bekommen`} keine Rechnung und ${abschliessen?.length === 1 ? 'gilt' : 'gelten'} nicht mehr als offen. Nichts wird gelöscht – „Auftrag → Wieder öffnen“ macht es rückgängig. Der Grund steht im Änderungsbeleg und in der Liste.`}
                      onConfirm={abschliessenAusfuehren} onCancel={() => setAbschliessen(null)} />
       <ConfirmDialog open={!!zusammen} title="Aufträge zusammenführen" text={zusammen?.text ?? ''} confirmText="Zusammenführen" danger
                      onConfirm={zusammenAusfuehren} onCancel={() => setZusammen(null)} />
       <Dialog open={zahlDialog !== null} headerText="Zahlungseingang erfassen" onClose={() => setZahlDialog(null)}
-              footer={<Bar endContent={<>
+              footer={<FussLeiste endContent={<>
                 <Button design="Emphasized" disabled={!zahlDialog} onClick={() => zahlungSetzen(zahlDialog)}>Als bezahlt markieren</Button>
                 <Button onClick={() => setZahlDialog(null)}>Abbrechen</Button>
               </>} />}>
@@ -803,6 +892,8 @@ export function AuftraegeListe() {
           </FlexBox>
         </FlexBox>
       </Dialog>
+      <ConfirmDialog open={!!korrektur} title="Rechnung korrigieren" text={korrektur?.text ?? ''} confirmText="Zur Korrektur öffnen" askReason
+                     onConfirm={korrekturAusfuehren} onCancel={() => setKorrektur(null)} />
       <ConfirmDialog open={!!entfernen} title="Rechnung entfernen" text={entfernen?.text ?? ''} confirmText="Entfernen" askReason danger
                      onConfirm={entfernenAusfuehren} onCancel={() => setEntfernen(null)} />
     </AppPage>

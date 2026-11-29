@@ -2,6 +2,9 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { heute, runden } from '../format.js';
 import type { Db } from '../verein.js';
 import { leer, ZAHLUNGSARTEN, ZAHLUNGSWEISEN } from '../mitglieder/logik.js';
+import { ALTERSGRUPPEN, istVertragsfeld, NICHT_SORTIERBAR, sortFeld, sortWertMitglied, sortWertVertrag, STANDARD_SORTIERUNG, vergleich, vordersterWert } from './sortierung.js';
+
+export { ALTERSGRUPPEN };
 
 /**
  * Mitglieder-Analyse – Port von Z2UI5_CL_TCO_MITGL_ANALYTIC.
@@ -19,11 +22,6 @@ export const GRUPPEN: [string, string][] = [
   ['', 'Keine Gruppierung'], ['MITGLIED', 'Mitglied'], ['VERTRAGSART', 'Vertragsart'], ['ORT', 'Ort'], ['GESCHLECHT', 'Geschlecht'],
   ['ALTER', 'Altersgruppe'], ['EINTRITT', 'Eintrittsjahr'], ['ZAHLART', 'Zahlungsart'], ['STATUS', 'Status'],
 ];
-export const SORTIERUNGEN: [string, string][] = [
-  ['NACHNAME', 'Nachname, Vorname'], ['MITGLNR', 'Mitgliedsnummer'], ['EINTRITT', 'Eintrittsdatum'], ['ALTER', 'Lebensalter'],
-  ['JAHRE', 'Mitgliedsjahre'], ['ORT', 'Ort'], ['BETRAG', 'Beitragsvolumen'],
-];
-export const ALTERSGRUPPEN = ['bis 18 Jahre', '19 bis 26 Jahre', '27 bis 40 Jahre', '41 bis 60 Jahre', 'über 60 Jahre', 'ohne Geburtsdatum'];
 export const GESCHLECHTER = ['männlich', 'weiblich', 'ohne Angabe'];
 
 /** Spalten wie COL_INIT (Reihenfolge, Beschriftung, Ausrichtung, Standard-Sichtbarkeit) */
@@ -35,6 +33,7 @@ export const SPALTEN: Spalte[] = [
   { field: 'mitglnr', label: 'Mitgl.-Nr.', width: 100, halign: 'Begin', visible: true },
   { field: 'anzahl', label: 'Anzahl', width: 80, halign: 'End', visible: true },
   { field: 'lebensalter', label: 'Alter', width: 80, halign: 'End', visible: true },
+  { field: 'jahrgang', label: 'Jahrgang', width: 95, halign: 'End', visible: true },
   { field: 'mitgliedsjahre', label: 'Mitgliedsjahre', width: 120, halign: 'End', visible: true },
   { field: 'altersgruppe', label: 'Altersgruppe', width: 140, halign: 'Begin', visible: true },
   { field: 'geschlecht', label: 'Geschlecht', width: 110, halign: 'Begin', visible: true },
@@ -55,6 +54,11 @@ export const SPALTEN: Spalte[] = [
   { field: 'vertrag_status', label: 'Vertragsstatus', width: 120, halign: 'Begin', visible: false },
 ];
 
+/** Sortierbar ist jede Spalte der Trefferliste außer Gruppe und Anzahl – im Spaltenkopf und im Filterdialog */
+export const SORTIERUNGEN: [string, string][] = SPALTEN.filter((s) => !NICHT_SORTIERBAR.includes(s.field)).map((s) => [s.field, s.label]);
+/** Sortierfeld einer Sicht normieren (Spaltenname; frühere Schlüssel wie ALTER werden übersetzt) */
+export const sortierfeld = (s: string | null | undefined) => sortFeld(s, SPALTEN.map((x) => x.field));
+
 /** Alle Kriterien wirken UND-verknüpft (TY_FILTER) */
 export interface Filter {
   status: '' | 'A' | 'X';
@@ -69,7 +73,7 @@ export interface Sicht { filter: Filter; group_by: string; details: boolean; sea
 
 export const filterStandard = (): Filter => ({
   status: 'A', geschlecht: '', altersgruppe: '', ort: '', plz: '', zahlungsart: '', zahlweise: '', eintritt_von: '', eintritt_bis: '',
-  alter_von: '', alter_bis: '', vertragsart: '', vertrag_scope: 'A', vertragsbest: '', sort_by: 'NACHNAME', sort_desc: false,
+  alter_von: '', alter_bis: '', vertragsart: '', vertrag_scope: 'A', vertragsbest: '', sort_by: STANDARD_SORTIERUNG, sort_desc: false,
 });
 export const sichtStandard = (): Sicht => ({
   filter: filterStandard(), group_by: '', details: true, search: '', cols: SPALTEN.filter((s) => s.visible).map((s) => s.field),
@@ -82,7 +86,7 @@ export const sichtStandard = (): Sicht => ({
 export interface Basis {
   adrnr: string; mitglnr: string; nachname: string; vorname: string; geschlecht: string; plz: string; ort: string; status: string;
   zahlungsart: string; zahlweise: string; eintritt: string | null; austritt: string | null; geburtsdatum: string | null; aktiv: boolean;
-  lebensalter: number; mitgliedsjahre: number; altersgruppe: string;
+  lebensalter: number; mitgliedsjahre: number; altersgruppe: string; jahrgang: string;
   vertraege_anzahl: number; vertraege_aktiv: number; vertraege_betrag: number;
 }
 export interface Vertrag { adrnr: string; beginn: string | null; art: string; ende: string | null; betrag: number; aktiv: boolean }
@@ -135,7 +139,7 @@ export async function datenLesen(db: Db, stichtag = heute()): Promise<Daten> {
       zahlweise: ZAHLUNGSWEISEN[leer(x.zahlungsweise)] ?? leer(x.zahlungsweise),
       eintritt: x.eintritt, austritt: x.austritt, geburtsdatum: x.geburtsdatum, aktiv,
       lebensalter: alter, mitgliedsjahre: x.eintritt ? jahre(x.eintritt, aktiv ? stichtag : x.austritt!) : 0,
-      altersgruppe: altersgruppe(x.geburtsdatum, alter),
+      altersgruppe: altersgruppe(x.geburtsdatum, alter), jahrgang: x.geburtsdatum ? String(x.geburtsdatum).slice(0, 4) : '',
       vertraege_anzahl: 0, vertraege_aktiv: 0, vertraege_betrag: 0,
     };
   });
@@ -160,7 +164,7 @@ export function wertehilfen(d: Daten) {
 export interface Zeile {
   rowtype: 'D' | 'V' | 'G' | 'T'; highlight: 'None' | 'Information' | 'Critical' | 'Positive'; adrnr: string;
   gruppe: string; mitglnr: string; nachname: string; vorname: string; geschlecht: string; plz: string; ort: string; status: string;
-  zahlungsart: string; zahlweise: string; eintritt: string; austritt: string; altersgruppe: string; lebensalter: string; mitgliedsjahre: string;
+  zahlungsart: string; zahlweise: string; eintritt: string; austritt: string; altersgruppe: string; lebensalter: string; jahrgang: string; mitgliedsjahre: string;
   anzahl: string; vertraege_anzahl: string; vertraege_aktiv: string; vertraege_betrag: string;
   vertrag_art: string; vertrag_beginn: string; vertrag_ende: string; vertrag_betrag: string; vertrag_status: string;
 }
@@ -178,7 +182,6 @@ export interface Ergebnis { rows: Zeile[]; kpi: Kpi; diagramme: Diagramme; filte
 const dat = (iso: string | null) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
 const betragOut = (b: number) => (b ? `${b.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EUR` : '');
 const schnitt = (sum: number, cnt: number) => (cnt > 0 ? Math.round(sum / cnt) : null);
-const pad = (n: number, w: number) => String(Math.max(0, Math.trunc(n))).padStart(w, '0');
 
 export function filterCount(f: Filter): number {
   return (['status', 'geschlecht', 'altersgruppe', 'ort', 'plz', 'zahlungsart', 'zahlweise', 'eintritt_von', 'eintritt_bis', 'alter_von', 'alter_bis',
@@ -191,19 +194,6 @@ function vertragOk(f: Filter, v: Vertrag): boolean {
   if (f.vertrag_scope === 'A' && !v.aktiv) return false;
   if (f.vertrag_scope === 'B' && v.aktiv) return false;
   return true;
-}
-
-/** Normierter Sortierwert des Mitglieds (SORT_VALUE) */
-function sortValue(f: Filter, b: Basis): string {
-  switch (f.sort_by) {
-    case 'MITGLNR': return pad(Number(b.mitglnr) || 0, 12);
-    case 'EINTRITT': return b.eintritt ?? '';
-    case 'ALTER': return pad(b.lebensalter, 5);
-    case 'JAHRE': return pad(b.mitgliedsjahre, 5);
-    case 'ORT': return b.ort;
-    case 'BETRAG': return pad(Math.round(b.vertraege_betrag * 100), 16);
-    default: return `${b.nachname}#${b.vorname}`;
-  }
 }
 
 function groupKey(groupBy: string, b: Basis, v: Vertrag | null): string {
@@ -261,20 +251,23 @@ export function auswerten(d: Daten, s: Sicht): Ergebnis {
   const { work, sichtbar } = selektieren(d, s);
 
   // 2. Einheiten bilden
-  interface Unit { grpkey: string; sortval: string; memkey: string; vsort: string; b: Basis; v: Vertrag | null }
+  interface Unit { grpkey: string; sortval: string | null; memkey: string; vwert: string | null; vsort: string; b: Basis; v: Vertrag | null }
+  const feld = sortierfeld(f.sort_by);
+  const vfeld = istVertragsfeld(feld);
+  const desc = !!f.sort_desc;
   const units: Unit[] = [];
   for (const b of work) {
     const memkey = `${b.nachname}#${b.vorname}#${b.adrnr}`;
-    const sortval = sortValue(f, b);
     const vs = sichtbar.get(b.adrnr) ?? [];
-    if (!vs.length) { units.push({ grpkey: groupKey(s.group_by, b, null), sortval, memkey, vsort: '', b, v: null }); continue; }
-    for (const v of vs) units.push({ grpkey: groupKey(s.group_by, b, v), sortval, memkey, vsort: `${v.beginn ?? ''}${v.art}`, b, v });
+    // Vertragsspalte: das Mitglied steht dort, wo sein in Sortierrichtung vorderster Vertrag hingehört
+    const sortval = vfeld ? vordersterWert(vs.map((v) => sortWertVertrag(feld, v)), desc) : sortWertMitglied(feld, b);
+    if (!vs.length) { units.push({ grpkey: groupKey(s.group_by, b, null), sortval, memkey, vwert: null, vsort: '', b, v: null }); continue; }
+    for (const v of vs) units.push({ grpkey: groupKey(s.group_by, b, v), sortval, memkey, vwert: vfeld ? sortWertVertrag(feld, v) : null, vsort: `${v.beginn ?? ''}${v.art}`, b, v });
   }
 
-  // 3. Sortierung – bei Gruppierung nach Mitglied ist der Schlüssel bereits das Mitglied
-  const dir = f.sort_desc ? -1 : 1;
+  // 3. Sortierung – bei Gruppierung nach Mitglied ist der Schlüssel bereits das Mitglied; ohne Wert steht hinten
   units.sort((a, b) => (s.group_by && s.group_by !== 'MITGLIED' ? cmp(a.grpkey, b.grpkey) : 0)
-    || dir * cmp(a.sortval, b.sortval) || cmp(a.memkey, b.memkey) || cmp(a.vsort, b.vsort));
+    || vergleich(a.sortval, b.sortval, desc) || cmp(a.memkey, b.memkey) || vergleich(a.vwert, b.vwert, desc) || cmp(a.vsort, b.vsort));
 
   // 4. Aggregate je Gruppe und gesamt
   const agg = new Map<string, Agg>();
@@ -304,7 +297,7 @@ export function auswerten(d: Daten, s: Sicht): Ergebnis {
   // 5. Zeilenaufbau
   const leerZeile = (): Zeile => ({
     rowtype: 'D', highlight: 'None', adrnr: '', gruppe: '', mitglnr: '', nachname: '', vorname: '', geschlecht: '', plz: '', ort: '', status: '',
-    zahlungsart: '', zahlweise: '', eintritt: '', austritt: '', altersgruppe: '', lebensalter: '', mitgliedsjahre: '', anzahl: '',
+    zahlungsart: '', zahlweise: '', eintritt: '', austritt: '', altersgruppe: '', lebensalter: '', jahrgang: '', mitgliedsjahre: '', anzahl: '',
     vertraege_anzahl: '', vertraege_aktiv: '', vertraege_betrag: '', vertrag_art: '', vertrag_beginn: '', vertrag_ende: '', vertrag_betrag: '', vertrag_status: '',
   });
   const summe = (typ: 'G' | 'T', gruppe: string, a: Agg): Zeile => ({
@@ -330,7 +323,7 @@ export function auswerten(d: Daten, s: Sicht): Ergebnis {
       Object.assign(z, {
         mitglnr: u.b.mitglnr, nachname: u.b.nachname, vorname: u.b.vorname, geschlecht: u.b.geschlecht, plz: u.b.plz, ort: u.b.ort, status: u.b.status,
         zahlungsart: u.b.zahlungsart, zahlweise: u.b.zahlweise, eintritt: dat(u.b.eintritt), austritt: dat(u.b.austritt), altersgruppe: u.b.altersgruppe,
-        lebensalter: String(u.b.lebensalter), mitgliedsjahre: String(u.b.mitgliedsjahre), anzahl: '1', vertraege_anzahl: String(u.b.vertraege_anzahl),
+        lebensalter: u.b.geburtsdatum ? String(u.b.lebensalter) : '', jahrgang: u.b.jahrgang, mitgliedsjahre: String(u.b.mitgliedsjahre), anzahl: '1', vertraege_anzahl: String(u.b.vertraege_anzahl),
         vertraege_aktiv: String(u.b.vertraege_aktiv), vertraege_betrag: betragOut(u.b.vertraege_betrag),
       });
     }
@@ -411,7 +404,7 @@ export function sichtAusInhalt(content: string | null): Sicht | null {
     const c = JSON.parse(content) as Partial<Sicht>;
     const std = sichtStandard();
     return {
-      filter: { ...std.filter, ...(c.filter ?? {}) }, group_by: c.group_by ?? '', details: c.details ?? true, search: c.search ?? '',
+      filter: { ...std.filter, ...(c.filter ?? {}), sort_by: sortierfeld(c.filter?.sort_by) }, group_by: c.group_by ?? '', details: c.details ?? true, search: c.search ?? '',
       // nur bekannte Spalten übernehmen – die Spaltendefinition kann sich geändert haben
       cols: Array.isArray(c.cols) ? c.cols.filter((x) => SPALTEN.some((s) => s.field === x)) : std.cols,
     };

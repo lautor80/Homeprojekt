@@ -14,13 +14,20 @@ import { Theke } from './verzehr/Theke';
 import { Verzehrbuch, VerzehrKapitel } from './verzehr/Verzehrbuch';
 import { Kalender } from './kalender/Kalender';
 import { Checklisten } from './checklisten/Checklisten';
+import { Vorstand } from './vorstand/Vorstand';
+import { Sitzung } from './vorstand/Sitzung';
 import { Fanshop } from './Fanshop';
 import { Mitglieder } from './mitglieder/Mitglieder';
 import { Gruppen } from './gruppen/Gruppen';
+import { Altersklassen } from './gruppen/Altersklassen';
 import { Rundschreiben } from './rundschreiben/Rundschreiben';
 import { Dashboard, DashboardPage } from './dashboard/Dashboard';
 import { Praesentationen } from './praesentation/Praesentationen';
 import { Spielerdaten } from './sport/Spielerdaten';
+import { Spielberichte } from './sport/Spielberichte';
+import { Spielbericht } from './sport/Spielbericht';
+import { MeineMannschaftsmeldung } from './mannschaftsmeldung/MeineMannschaftsmeldung';
+import { Anmeldematrix } from './mannschaftsmeldung/Anmeldematrix';
 import { Turniere } from './turnier/Turniere';
 import { TurnierDetail } from './turnier/TurnierDetail';
 import { TurnierAnmeldung } from './turnier/TurnierAnmeldung';
@@ -167,6 +174,7 @@ const mod: WebModule = {
         { text: 'Präsentationen', icon: 'ppt-attachment', path: '/tco/praesentationen', permission: 'tco.praesentation:display' },
         { text: 'Vereinskalender', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
         { text: 'Checklisten', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
+        { text: 'Vorstandssitzungen', icon: 'meeting-room', path: '/tco/vorstand', permission: 'tco.vorstand:display' },
         // externer Onlineshop des Vereins: Menüpunkt und Kachel öffnen ihn in einem neuen Tab
         { text: 'Fanshop', icon: 'retail-store', path: '/tco/fanshop', extern: 'https://tc-oberthal.fan12.de/', permission: 'tco.fanshop:display' },
         // Mein Bereich (#232, N1): alles, was jemand für sich selbst tut – die Fachgruppen darunter enthalten nur noch Verwaltung
@@ -180,6 +188,7 @@ const mod: WebModule = {
             // eigene Zeiterfassung: Trainingszeiten (Trainer) und Projektstunden (Mitglieder) in einer App
             { text: 'Meine Zeiten', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
             { text: 'Schaden melden', icon: 'camera', path: '/tco/schaden', permission: 'tco.schaden:melden' },
+            { text: 'Mannschaftsmeldung', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
           ],
         },
         {
@@ -201,6 +210,8 @@ const mod: WebModule = {
             { text: 'Spielerdaten (nuLiga)', icon: 'competitor', path: '/tco/spielerdaten', permission: 'tco.sport:display' },
             { text: 'LSVS-Bestandsmeldung', icon: 'official-service', path: '/tco/lsvs', permission: 'tco.lsvs:display' },
             { text: 'Turniere', icon: 'org-chart', path: '/tco/turniere', permission: 'tco.turnier:display' },
+            { text: 'Spielberichte', icon: 'form', path: '/tco/spielberichte', permission: 'tco.spielbericht:display' },
+            { text: 'Anmeldematrix', icon: 'table-view', path: '/tco/anmeldematrix', permission: 'tco.anmeldematrix:display' },
           ],
         },
         {
@@ -209,6 +220,7 @@ const mod: WebModule = {
             { text: 'Teilnehmer Jugendtraining', icon: 'family-protection', path: '/tco/teilnehmer', permission: 'tco.teilnehmer:display' },
             { text: 'Schnuppertraining', icon: 'physical-activity', path: '/tco/schnuppertraining', permission: 'tco.schnupper:display' },
             { text: 'Abrechnung Jugendtraining', icon: 'timesheet', path: '/tco/jugendtraining', permission: 'tco.jt:display' },
+            { text: 'Altersklassen Folgejahr', icon: 'future', path: '/tco/altersklassen', permission: 'tco.altersklassen:display' },
           ],
         },
         {
@@ -269,6 +281,7 @@ const mod: WebModule = {
     // alte Adresse (E-Mails, Lesezeichen): dieselbe App
     { path: '/tco/meine-mitgliedschaft', component: MeineDatenApp, permission: 'tco.meinedaten:edit' },
     { path: '/tco/gruppen', component: Gruppen, permission: 'tco.gruppen:display' },
+    { path: '/tco/altersklassen', component: Altersklassen, permission: 'tco.altersklassen:display' },
     { path: '/tco/rundschreiben', component: Rundschreiben, permission: 'tco.rundschreiben:display' },
     { path: '/tco/halle', component: Hallenabrechnung, permission: 'tco.halle:display' },
     { path: '/tco/hallen-lastschrift', component: HallenLastschrift, permission: 'tco.halle:lastschrift' },
@@ -283,6 +296,8 @@ const mod: WebModule = {
     { path: '/tco/clubhaus', component: Clubhaus, permission: 'tco.clubhaus:display' },
     { path: '/tco/kalender', component: Kalender, permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { path: '/tco/checklisten', component: Checklisten, permission: 'tco.checklisten:display' },
+    { path: '/tco/vorstand', component: Vorstand, permission: 'tco.vorstand:display' },
+    { path: '/tco/vorstand/:id', component: Sitzung, permission: 'tco.vorstand:display' },
     { path: '/tco/fanshop', component: Fanshop, permission: 'tco.fanshop:display' },
     { path: '/tco/verzehr', component: MeinVerzehr, permission: 'tco.verzehr:edit' },
     { path: '/tco/theke', component: Theke, permission: 'tco.verzehr:theke' },
@@ -297,6 +312,10 @@ const mod: WebModule = {
     { path: '/tco/lsvs', component: Bestandsmeldung, permission: 'tco.lsvs:display' },
     { path: '/tco/turniere', component: Turniere, permission: 'tco.turnier:display' },
     { path: '/tco/turniere/:id', component: TurnierDetail, permission: 'tco.turnier:display' },
+    { path: '/tco/spielberichte', component: Spielberichte, permission: 'tco.spielbericht:display' },
+    { path: '/tco/spielberichte/:id', component: Spielbericht, permission: 'tco.spielbericht:display' },
+    { path: '/tco/mannschaftsmeldung', component: MeineMannschaftsmeldung, permission: 'tco.mannschaftsmeldung:melden' },
+    { path: '/tco/anmeldematrix', component: Anmeldematrix, permission: 'tco.anmeldematrix:display' },
     { path: '/tco/teilnehmer', component: Teilnehmer, permission: 'tco.teilnehmer:display' },
     { path: '/tco/upload', component: Upload, permission: 'tco.upload:execute' },
     { path: '/tco/beitraege', component: Beitraege, permission: 'tco.beitraege:display' },
@@ -351,9 +370,12 @@ const mod: WebModule = {
     { text: 'Spielerdaten (nuLiga)', subtitle: 'ID-Nr. und LK aus der Verbandsliste abgleichen', icon: 'competitor', path: '/tco/spielerdaten', permission: 'tco.sport:display' },
     { text: 'LSVS-Bestandsmeldung', subtitle: 'Mitgliedermeldung an den Landessportverband: Übersicht, XML für das LSVSnet, Läufe', icon: 'official-service', path: '/tco/lsvs', permission: 'tco.lsvs:display' },
     { text: 'Turniere', subtitle: 'KO mit Nebenrunde, Monatsliga, Spaßturnier – Anmeldung und Live-Ergebnisse', icon: 'org-chart', path: '/tco/turniere', permission: 'tco.turnier:display' },
+    { text: 'Spielberichte', subtitle: 'Mannschaftsspieltage und Meldelisten aus STB.LIGA.NU, Spielbericht erfassen, freigeben, einreichen', icon: 'form', path: '/tco/spielberichte', permission: 'tco.spielbericht:display' },
+    { text: 'Anmeldematrix', subtitle: 'Mannschaftsmeldung je Saison: fest, Ersatz oder nicht – je Mitglied und Mannschaft', icon: 'table-view', path: '/tco/anmeldematrix', permission: 'tco.anmeldematrix:display' },
     { text: 'Teilnehmer Jugendtraining', subtitle: 'Trefferliste, Mitglieder/Familienbeitrag, Trainingszeiten je Saison, E-Mail', icon: 'family-protection', path: '/tco/teilnehmer', permission: 'tco.teilnehmer:display' },
     { text: 'Schnuppertraining', subtitle: 'Anmeldungen, Einheiten, Beitrittslink', icon: 'physical-activity', path: '/tco/schnuppertraining', permission: 'tco.schnupper:display' },
     { text: 'Abrechnung Jugendtraining', subtitle: 'Trainingszeiten, Zeitnachweise, Trainerentgelte', icon: 'family-care', path: '/tco/jugendtraining', permission: 'tco.jt:display' },
+    { text: 'Altersklassen Folgejahr', subtitle: 'Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter', icon: 'future', path: '/tco/altersklassen', permission: 'tco.altersklassen:display' },
     { text: 'Meine Zeiten', subtitle: 'Trainingszeiten und Projektstunden zurückmelden', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
     { text: 'Hallenabrechnung', subtitle: 'EP3-Buchungen abrechnen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
     { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit' },
@@ -363,11 +385,13 @@ const mod: WebModule = {
     { text: 'Clubhausabrechnung', subtitle: 'Getränkerechnungen, Forderungsliste, Absatz', icon: 'meal', path: '/tco/clubhaus', permission: 'tco.clubhaus:display', kpi: kpiClubhaus },
     { text: 'Vereinskalender', subtitle: 'Veranstaltungen, Mannschaften, An- und Abmeldung', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { text: 'Checklisten', subtitle: 'Veranstaltungen vorbereiten: Schritte, Verantwortliche, Termine', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
+    { text: 'Vorstandssitzungen', subtitle: 'Protokolle, Beschlüsse und Aufgaben des Vorstands', icon: 'meeting-room', path: '/tco/vorstand', permission: 'tco.vorstand:display' },
     { text: 'Fanshop', subtitle: 'Vereinskleidung und Teamausstattung im Onlineshop (öffnet in neuem Tab)', icon: 'retail-store', path: '/tco/fanshop', permission: 'tco.fanshop:display' },
     { text: 'Mein Verzehr', subtitle: 'Verzehr im Clubhaus auf das eigene Konto anschreiben', icon: 'cart', path: '/tco/verzehr', permission: 'tco.verzehr:edit' },
     { text: 'Theke', subtitle: 'Gäste kassieren, Belege senden, Mitglieder anschreiben', icon: 'payment-approval', path: '/tco/theke', permission: 'tco.verzehr:theke' },
     { text: 'Verzehrbuch', subtitle: 'Alle Positionen, Belege, Monatsabschluss, Preisliste', icon: 'course-book', path: '/tco/verzehrbuch', permission: 'tco.verzehr:display' },
     { text: 'Schaden melden', subtitle: 'Etwas kaputt auf der Anlage? Mit Foto melden', icon: 'camera', path: '/tco/schaden', permission: 'tco.schaden:melden' },
+    { text: 'Mannschaftsmeldung', subtitle: 'Für die nächste Saison angeben, in welchen Mannschaften du spielst', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
     { text: 'Schadensmeldungen', subtitle: 'Meldungen bearbeiten, Plätze sperren', icon: 'wrench', path: '/tco/instandhaltung', permission: 'tco.instandhaltung:display', kpi: kpiSchaden },
     { text: 'Zählerstände', subtitle: 'Strom, Gas, Wasser erfassen und auswerten', icon: 'measuring-point', path: '/tco/zaehler', permission: 'tco.zaehler:display', kpi: kpiZaehler },
     { text: 'Sollstellungen', subtitle: 'Beitragseinzug per SEPA-Lastschrift', icon: 'collections-insight', path: '/tco/sollstellung', permission: 'tco.soll:display' },

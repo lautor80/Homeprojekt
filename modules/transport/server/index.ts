@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ServerModule } from '../../../server/src/module.js';
 import { APP_ROOT } from '../../../server/src/config.js';
-import { sql, type Tx } from '../../../server/src/db.js';
+import { sql, withChange, type Tx } from '../../../server/src/db.js';
 import { can, change, changeCtx, requireAuth } from '../../../server/src/auth.js';
 import { BusinessError } from '../../../server/src/errors.js';
 import {
@@ -23,6 +23,7 @@ import { adressenPruefen, euroflexMailSenden, mailInfo, TRANSPORT_VERBINDUNGEN, 
 import { TRANSPORT_FUNKTIONEN } from './funktionen.js';
 import { mailworkflowRoutes, P_MW, versandRegeln } from './mailworkflows.js';
 import { eingangRoutes } from './eingang/routes.js';
+import { belegRoutes, P_BELEG } from './beleg/routes.js';
 import { sammelversandRoutes } from './sammelversand.js';
 import { kontaktNachPaperless, kontaktRoutes } from './kontakte.js';
 import { kontaktErkennen } from './kontakterkennung.js';
@@ -33,6 +34,7 @@ import { kontextAblegen } from '../../../server/src/lib/paperless-mapping.js';
 import { PaperlessError } from '../../../server/src/lib/paperless.js';
 import { hinweisAufgaben } from '../../../server/src/lib/hinweise.js';
 import { ausfuehren, dekodieren, parsen, pruefen, type Geparst, type OhneZiel } from './importer.js';
+import { rechnungenPlanen } from './rechnung-korrektur.js';
 
 export const P = {
   display: 'transport.auftraege:display',
@@ -53,6 +55,12 @@ export const P = {
   vorschlaege: 'transport.vorschlaege:display',
   /** Versand- und Druckdialoge nach dem Auslösen sofort schließen (Ergebnis als Meldung) */
   dialoge: 'transport.dialoge:execute',
+  /** Auftrag aus Beleg: Frachtauftrag des Kunden (PDF/Bild) lesen lassen und die Erfassungsmaske vorfüllen */
+  belegErfassung: P_BELEG.erfassung,
+  /** Auftrag aus einem Dokument des Posteingangs vorbereiten */
+  belegEingang: P_BELEG.eingang,
+  /** Leseprofile für „Auftrag aus Beleg“ pflegen */
+  leseprofile: P_BELEG.profile,
   /** App „Kontakte“ öffnen (#232, N7) – bisher mit „Aufträge anzeigen“ */
   kontakteDisplay: 'transport.kontakte:display',
   kontakte: 'transport.kontakte:edit',
@@ -239,6 +247,7 @@ async function routes(app: FastifyInstance) {
     const rows = await sql`
       select a.auftragsnr, a.kennzeichen, a.anlagedatum, a.frachtpreis_ek, a.frachtpreis_vk, a.rgbetrag,
              a.faktura, a.fakturadatum, a.dok_fehlen, a.abgeschlossen_am, a.abgeschlossen_grund, a.bezahlt_am,
+             a.faktura_reserviert, a.rechnung_vermerk,
              k.kundenname as kunde_txt, u.kundenname as unternehmer_txt,
              s1.plzort as s1_plzort, s1.plzort_e as s1_plzort_e, s2.plzort_e as s2_plzort_e, s1.datum as ladedatum,
              s1.auftragsnr as s1_da, s1.datum as s1_datum, s1.zeit as s1_zeit, s1.datum_e as s1_datum_e, s1.zeit_e as s1_zeit_e,
@@ -297,6 +306,9 @@ async function routes(app: FastifyInstance) {
         betrag: num(r.rgbetrag),
         faktura: r.faktura,
         fakturadatum: isoDate(r.fakturadatum),
+        // zur Korrektur geöffnet: Rechnungsnummer vorgemerkt, Auftrag wieder offen und bearbeitbar
+        fakturaReserviert: r.faktura_reserviert ?? null,
+        rechnungVermerk: r.rechnung_vermerk ?? null,
         status: r.faktura ? 'Fakturiert' : r.abgeschlossen_am ? 'Ohne Rechnung' : 'Offen',
         abgeschlossenAm: isoDate(r.abgeschlossen_am),
         abgeschlossenGrund: r.abgeschlossen_grund ?? null,
@@ -381,8 +393,8 @@ async function routes(app: FastifyInstance) {
     const b = z.object({ auftraege: z.array(z.string()).min(1).max(500), grund: z.string().trim().min(1, 'Bitte einen Grund angeben.').max(500) }).parse(req.body);
     return change(req, async (tx) => {
       const r = await tx`update transport.auftraege set abgeschlossen_am = current_date, abgeschlossen_grund = ${b.grund}
-                          where auftragsnr = any(${b.auftraege}) and faktura is null and abgeschlossen_am is null returning auftragsnr`;
-      if (!r.count) throw new BusinessError('Unter der Auswahl ist kein offener Auftrag.');
+                          where auftragsnr = any(${b.auftraege}) and faktura is null and faktura_reserviert is null and abgeschlossen_am is null returning auftragsnr`;
+      if (!r.count) throw new BusinessError('Unter der Auswahl ist kein offener Auftrag (zur Korrektur geöffnete Rechnungen bitte neu erzeugen oder entfernen).');
       return { abgeschlossen: r.map((x) => x.auftragsnr as string).sort(), ignoriert: b.auftraege.length - r.count };
     }, { action: 'OHNE_RECHNUNG_ABGESCHLOSSEN', reason: b.grund });
   });
@@ -410,7 +422,7 @@ async function routes(app: FastifyInstance) {
       const auftraege = [];
       for (const nr of nrs.sort()) auftraege.push(await auftragLesen(nr, db));
       const kandidaten: Kandidat[] = auftraege.map((a) => ({
-        auftragsnr: a.auftragsnr, typ: a.typ, kunde: a.kunde, rechnungsempfaenger: a.rechnungsempfaenger, faktura: a.faktura,
+        auftragsnr: a.auftragsnr, typ: a.typ, kunde: a.kunde, rechnungsempfaenger: a.rechnungsempfaenger, faktura: a.faktura ?? a.faktura_reserviert,
         abgeschlossen_am: a.abgeschlossen_am, steuerrelevant: a.steuerrelevant, steuerbefreiung: a.steuerbefreiung,
         hatTraeger: a.traeger.some((t) => t.menge > 0), route: routenSchluessel(a.stops), ordernummer: a.ordernummer, ladenummer: a.ladenummer,
       }));
@@ -462,34 +474,48 @@ async function routes(app: FastifyInstance) {
     const { auftraege, sammel } = z.object({ auftraege: z.array(z.string()).min(1), sammel: z.boolean() }).parse(req.body);
     const firma = await firmaLesen();
     return change(req, async (tx) => {
-      const rows = await tx`select auftragsnr, faktura, abgeschlossen_am from transport.auftraege
-                            where auftragsnr = any(${auftraege}) order by auftragsnr for update`;
+      // zur Korrektur geöffnete Rechnungen kommen immer vollständig zurück – bei einer Sammelrechnung mit allen ihren Aufträgen
+      const rows = await tx`select auftragsnr, faktura, abgeschlossen_am, faktura_reserviert, fakturadatum_reserviert from transport.auftraege
+                            where auftragsnr = any(${auftraege})
+                               or faktura_reserviert in (select faktura_reserviert from transport.auftraege
+                                                          where auftragsnr = any(${auftraege}) and faktura_reserviert is not null)
+                            order by auftragsnr for update`;
       // ohne Rechnung abgeschlossene Aufträge bekommen keine Rechnung (erst wieder öffnen)
-      const offen = rows.filter((r) => !r.faktura && !r.abgeschlossen_am).map((r) => r.auftragsnr as string);
-      const ignoriert = rows.length - offen.length;
-      if (!offen.length) throw new BusinessError('Keine offenen Aufträge ausgewählt.');
-      if (sammel && offen.length < 2) throw new BusinessError('Für eine Sammelrechnung bitte mindestens zwei offene Aufträge auswählen.');
-      const jahr = new Date().getFullYear();
+      const plan = rechnungenPlanen(rows.map((r) => ({
+        auftragsnr: r.auftragsnr as string, faktura: r.faktura as string | null, abgeschlossen_am: r.abgeschlossen_am,
+        faktura_reserviert: r.faktura_reserviert as string | null, fakturadatum_reserviert: isoDate(r.fakturadatum_reserviert),
+      })), auftraege);
+      if (!plan.neu.length && !plan.korrekturen.length) throw new BusinessError('Keine offenen Aufträge ausgewählt.');
+      if (sammel && plan.neu.length === 1 && !plan.korrekturen.length) throw new BusinessError('Für eine Sammelrechnung bitte mindestens zwei offene Aufträge auswählen.');
       const fakturen: string[] = [];
+      // Korrektur: dieselbe Nummer und dasselbe Rechnungsdatum wie vorher; der Vermerk bekommt das Datum der Korrektur
+      for (const k of plan.korrekturen) {
+        await tx`update transport.auftraege set faktura = ${k.faktura}, fakturadatum = coalesce(${k.datum}::date, current_date),
+                        faktura_reserviert = null, fakturadatum_reserviert = null, rechnung_korrigiert_am = current_date
+                  where auftragsnr = any(${k.auftraege})`;
+        fakturen.push(k.faktura);
+      }
+      const jahr = new Date().getFullYear();
       let faktura = '';
-      for (const nr of offen) {
+      for (const nr of plan.neu) {
         if (!sammel || !faktura) {
           faktura = await naechsteNummer(tx, NR_RECHNUNG, jahr, firma.rechnung_startnr);
           fakturen.push(faktura);
         }
         await tx`update transport.auftraege set faktura = ${faktura}, fakturadatum = current_date where auftragsnr = ${nr}`;
       }
-      return { fakturen, ignoriert };
+      return { fakturen, ignoriert: plan.ignoriert, korrigiert: plan.korrekturen.map((k) => ({ faktura: k.faktura, auftraege: k.auftraege })) };
     }, { action: sammel ? 'SAMMELRECHNUNG' : 'RECHNUNG' });
   });
 
   /**
-   * Rechnungen entfernen (#170): Die Rechnung wird als Ganzes entfernt – bei einer Sammelrechnung alle ihre Aufträge.
-   * pruefen = true liefert nur, welche Rechnungen und Aufträge betroffen sind. Die Rechnungsnummer wird nicht neu vergeben;
-   * der Vorgang steht im Änderungsbeleg (RECHNUNG_ENTFERNT, mit Grund).
+   * Rechnung zur Korrektur öffnen: Die ganze Rechnung (Sammelrechnung: alle ihre Aufträge) wird wieder bearbeitbar.
+   * Nummer und Rechnungsdatum bleiben vorgemerkt und werden beim erneuten Erzeugen wieder vergeben; der Vermerk erklärt die
+   * Änderung, steht im Änderungsbeleg und auf der neu gedruckten Rechnung. Ein erfasster Zahlungseingang bleibt erhalten.
+   * pruefen = true liefert nur, welche Rechnungen und Aufträge betroffen sind.
    */
-  app.post('/rechnungen/entfernen', { preHandler: requireAuth(P.rechnungEntfernen) }, async (req) => {
-    const b = z.object({ auftraege: z.array(z.string()).min(1).max(500), pruefen: z.boolean().default(false), grund: z.string().max(500).default('') }).parse(req.body);
+  app.post('/rechnungen/korrigieren', { preHandler: requireAuth(P.rechnung) }, async (req) => {
+    const b = z.object({ auftraege: z.array(z.string()).min(1).max(500), pruefen: z.boolean().default(false), vermerk: z.string().max(500).default('') }).parse(req.body);
     const lesen = async (db: Tx) => {
       const fakturen = (await db`select distinct faktura from transport.auftraege where auftragsnr = any(${b.auftraege}) and faktura is not null`).map((r) => r.faktura as string);
       const betroffen = fakturen.length
@@ -501,11 +527,48 @@ async function routes(app: FastifyInstance) {
       };
     };
     if (b.pruefen) return lesen(sql as unknown as Tx);
+    const vermerk = b.vermerk.trim();
+    if (!vermerk) throw new BusinessError('Bitte einen Vermerk angeben – er erklärt die Änderung und steht auf der neuen Rechnung.');
+    return change(req, async (tx) => {
+      await tx`select 1 from transport.auftraege where auftragsnr = any(${b.auftraege}) order by auftragsnr for update`;
+      const r = await lesen(tx);
+      if (!r.rechnungen.length) throw new BusinessError('Unter der Auswahl ist kein fakturierter Auftrag.');
+      await tx`update transport.auftraege set faktura_reserviert = faktura, fakturadatum_reserviert = fakturadatum,
+                      faktura = null, fakturadatum = null, rechnung_vermerk = ${vermerk}
+                where faktura = any(${r.rechnungen.map((x) => x.faktura)})`;
+      return r;
+    }, { action: 'RECHNUNG_ZUR_KORREKTUR_GEOEFFNET', reason: vermerk });
+  });
+
+  /**
+   * Rechnungen entfernen (#170): Die Rechnung wird als Ganzes entfernt – bei einer Sammelrechnung alle ihre Aufträge.
+   * pruefen = true liefert nur, welche Rechnungen und Aufträge betroffen sind. Die Rechnungsnummer wird nicht neu vergeben;
+   * der Vorgang steht im Änderungsbeleg (RECHNUNG_ENTFERNT, mit Grund).
+   */
+  app.post('/rechnungen/entfernen', { preHandler: requireAuth(P.rechnungEntfernen) }, async (req) => {
+    const b = z.object({ auftraege: z.array(z.string()).min(1).max(500), pruefen: z.boolean().default(false), grund: z.string().max(500).default('') }).parse(req.body);
+    const lesen = async (db: Tx) => {
+      // auch zur Korrektur geöffnete Rechnungen (vorgemerkte Nummer) – sie werden dann nicht mehr neu erzeugt
+      const fakturen = (await db`select distinct coalesce(faktura, faktura_reserviert) as f from transport.auftraege
+                                  where auftragsnr = any(${b.auftraege}) and coalesce(faktura, faktura_reserviert) is not null`).map((r) => r.f as string);
+      const betroffen = fakturen.length
+        ? await db`select auftragsnr, coalesce(faktura, faktura_reserviert) as faktura from transport.auftraege
+                    where faktura = any(${fakturen}) or faktura_reserviert = any(${fakturen}) order by 2, auftragsnr`
+        : [];
+      return {
+        rechnungen: fakturen.sort().map((f) => ({ faktura: f, auftraege: betroffen.filter((r) => r.faktura === f).map((r) => r.auftragsnr as string) })),
+        zusaetzlich: betroffen.map((r) => r.auftragsnr as string).filter((n) => !b.auftraege.includes(n)),
+      };
+    };
+    if (b.pruefen) return lesen(sql as unknown as Tx);
     if (!b.grund.trim()) throw new BusinessError('Bitte einen Grund angeben – er steht im Änderungsbeleg.');
     return change(req, async (tx) => {
       const r = await lesen(tx);
       if (!r.rechnungen.length) throw new BusinessError('Unter der Auswahl ist kein fakturierter Auftrag.');
-      await tx`update transport.auftraege set faktura = null, fakturadatum = null, bezahlt_am = null where faktura = any(${r.rechnungen.map((x) => x.faktura)})`;
+      const fs = r.rechnungen.map((x) => x.faktura);
+      await tx`update transport.auftraege set faktura = null, fakturadatum = null, bezahlt_am = null, faktura_reserviert = null,
+                      fakturadatum_reserviert = null, rechnung_vermerk = null, rechnung_korrigiert_am = null
+                where faktura = any(${fs}) or faktura_reserviert = any(${fs})`;
       return r;
     }, { action: 'RECHNUNG_ENTFERNT', reason: b.grund.trim() });
   });
@@ -686,12 +749,24 @@ async function routes(app: FastifyInstance) {
     const k = a.kundeAdr;
     const kunde = k ? [k.kundenname, k.kundenname2].filter(Boolean).join(' ').trim() || null : null;
     const u = a.unternehmerAdr;
+    const benutzer = benutzerName(req);
     const d = await dokumentAblegen(await firmaLesen(), {
       auftragsnr: nr, kunde, unternehmer: u ? [u.kundenname, u.kundenname2].filter(Boolean).join(' ').trim() : null, kennzeichen: a.kennzeichen, ordernummer: a.ordernummer,
-      datum: new Date().toISOString().slice(0, 10), benutzer: benutzerName(req),
-    }, b.datei, b.inhalt);
+      datum: new Date().toISOString().slice(0, 10), benutzer,
+    }, b.datei, b.inhalt, {
+      // Paperless braucht länger: Feld „Auftrag“ wird im Hintergrund gesetzt, die Verknüpfung danach gespeichert
+      fertig: async (x) => {
+        await withChange(changeCtx(req, { sitzung: null, action: 'DOKUMENT_ABLEGEN' }), (tx) => tx`insert into transport.auftrag_dokumente (auftragsnr, doc_id, titel, datei, erstellt_von)
+                                values (${nr}, ${x.id}, ${x.titel}, ${x.datei}, ${benutzer}) on conflict do nothing`);
+        req.log.info({ auftrag: nr, doc: x.id }, 'Dokument zum Auftrag nachgetragen');
+      },
+      fehler: (e) => req.log.warn({ auftrag: nr, err: e }, `Dokument zum Auftrag: Nachlauf fehlgeschlagen – ${(e as Error).message}`),
+    });
+    if (!d.id) {
+      return { id: null, text: `„${d.datei}“ ist an Paperless übergeben; Paperless verarbeitet es noch. Feld „Auftrag“ und Zuordnung zu ${nr} werden automatisch nachgetragen – Liste in ein bis zwei Minuten aktualisieren.` };
+    }
     await change(req, (tx) => tx`insert into transport.auftrag_dokumente (auftragsnr, doc_id, titel, datei, erstellt_von)
-                                values (${nr}, ${d.id}, ${d.titel}, ${d.datei}, ${benutzerName(req)}) on conflict do nothing`, { action: 'DOKUMENT_ABLEGEN' });
+                                values (${nr}, ${d.id}, ${d.titel}, ${d.datei}, ${benutzer}) on conflict do nothing`, { action: 'DOKUMENT_ABLEGEN' });
     return { id: d.id, text: `„${d.datei}“ in Paperless abgelegt (Dokument ${d.id}) und Auftrag ${nr} zugeordnet${d.warnungen.length ? ` – ${d.warnungen.join('; ')}` : ''}` };
   });
 
@@ -801,6 +876,7 @@ async function routes(app: FastifyInstance) {
   await kontaktRoutes(app, P);
   await mailworkflowRoutes(app, P.stammdaten);
   await eingangRoutes(app);
+  await belegRoutes(app);
   await sammelversandRoutes(app);
   /**
    * Vorschläge für die Stops (#Stop-Vorschläge): bekannte Lade- und Entladestellen aus allen Aufträgen, je Firma + Straße + PLZ/Ort
@@ -1174,14 +1250,17 @@ const mod: ServerModule = {
     { area: 'Euroflex', app: 'Aufträge', id: P.tabellen, text: 'Tabellen anpassen (Auftragsliste, Aufträge und Dokumente im Kontakt): Spalten ein-/ausblenden, Filter, Sortierung – in Varianten speichern' },
     { area: 'Euroflex', app: 'Aufträge', id: P.dialoge, text: 'Versand- und Druckdialoge schließen sich nach dem Auslösen sofort (ohne Recht bleiben sie offen)' },
     { area: 'Euroflex', app: 'Aufträge', id: P.vorschlaege, text: 'Vorschläge beim Erfassen der Stops (Firma, Straße, PLZ/Ort, Zeitvorgabe aus früheren Aufträgen)', requires: [P.display] },
+    { area: 'Euroflex', app: 'Aufträge', id: P.belegErfassung, text: 'Auftrag aus Beleg: Frachtauftrag des Kunden (PDF oder Bild) per Drag & Drop lesen lassen – die Erfassungsmaske wird vorausgefüllt', requires: [P.edit] },
     { area: 'Euroflex', app: 'Aufträge', id: P.versand, text: 'Versenden (E-Mail, Paperless)', requires: [P.display] },
     { area: 'Euroflex', app: 'Aufträge', id: P.versandSenden, text: 'Sammelversand direkt senden statt als Entwurf in Outlook ablegen', requires: [P.versand] },
     { area: 'Euroflex', app: 'Posteingang', id: P.eingangDisplay, text: 'Posteingang anzeigen: eingegangene E-Mails mit Zuordnung zum Auftrag' },
     { area: 'Euroflex', app: 'Posteingang', id: P.eingangEdit, text: 'Posteingang bearbeiten: E-Mails und Anhänge am Auftrag ablegen, ignorieren, Auftrag zuordnen', requires: [P.eingangDisplay, P.display] },
     { area: 'Euroflex', app: 'Posteingang', id: P.eingangMelden, text: 'Schnittstelle für n8n (API-Schlüssel): E-Mails aus Outlook 365 samt Anhängen an das Portal liefern und deren Behandlung abholen' },
+    { area: 'Euroflex', app: 'Posteingang', id: P.belegEingang, text: 'Auftrag aus Posteingang anlegen: aus einem eingegangenen Dokument einen Auftrag vorbereiten', requires: [P.eingangEdit, P.edit] },
     { area: 'Euroflex', app: 'Kontakte', id: P.kontakteDisplay, text: 'Kontakte anzeigen (Kunden, Unternehmer, Rechnungsempfänger)' },
     { area: 'Euroflex', app: 'Kontakte', id: P.kontakte, text: 'Kontakte anlegen und ändern', requires: [P.display] },
     { area: 'Euroflex', app: 'Produkte und Wertelisten', id: P.stammdaten, text: 'Stammdaten pflegen (Produkte, Wertelisten) und die Einstellungen von Euroflex: Firma und Bank, Auftragsbedingungen, E-Mail-Texte (Administration → Einstellungen → Euroflex)' },
+    { area: 'Euroflex', app: 'Produkte und Wertelisten', id: P.leseprofile, text: 'Leseprofile für „Auftrag aus Beleg“ pflegen (Bezeichnung, aktiv, bevorzugter Kunde)', requires: [P.stammdaten] },
     { area: 'Euroflex', app: 'Produkte und Wertelisten', id: P.import, text: 'CSV-Import aus SAP', requires: [P.stammdaten] },
   ],
   auditObjects: [
@@ -1192,6 +1271,7 @@ const mod: ServerModule = {
     { type: 'MAILTEXT', text: 'E-Mail-Text', permission: P.stammdaten },
     { type: 'FIRMA', text: 'Firmendaten', permission: P.stammdaten },
     { type: 'MAILWORKFLOW', text: 'Einstellungen Mail-Workflows', permission: P.stammdaten },
+    { type: 'LESEPROFIL', text: 'Leseprofil (Auftrag aus Beleg)', permission: P.stammdaten },
   ],
   routes,
 };

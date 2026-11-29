@@ -276,9 +276,19 @@ export async function detailLesen(db: Db, adrnr: string, o: { verknuepfte?: bool
 /** Angaben zum Schnuppertraining (#86) für die Objektseite des Mitglieds – auch nach dem Beitritt als Historie */
 async function schnupperZuPerson(db: Db, adrnr: string) {
   const [s] = await db`select nummer, status, eingang, alter_jahre, gespielt, stufe, termine, erziehungsberechtigt, mitteilung,
-                              einheit1::text, einheit2::text, trainer, notiz, antrag
+                              einheit1::text, einheit2::text, trainer, notiz, antrag, angefangen, angefangen_am::text as angefangen_am,
+                              (select count(distinct e.datum) from tco.schnupper_einheiten e where e.schnupper_adrnr = ${adrnr})::int as einheiten
                          from tco.schnupper where adrnr = ${adrnr}`;
-  return s ? { ...s, alter: s.alter_jahre as number | null } : null;
+  if (!s) return null;
+  // jüngstes Vertragsangebot aus der Schnupperverwaltung (abgelaufen = noch offen, Gültigkeit vorbei)
+  const [a] = await db`select nummer, status, gueltig_bis::text as gueltig_bis from tco.vertragsangebote
+                        where schnupper_adrnr = ${adrnr} order by erstellt_am desc, id desc limit 1`;
+  return {
+    ...s, alter: s.alter_jahre as number | null,
+    angefangen: (s.angefangen as boolean | null) ?? null, angefangen_am: s.angefangen === true ? ((s.angefangen_am as string | null) ?? null) : null,
+    einheiten: Number(s.einheiten),
+    angebot: a ? { nummer: a.nummer as string, status: a.status as string, gueltig_bis: a.gueltig_bis as string, abgelaufen: a.status === 'OFFEN' && a.gueltig_bis < heute() } : null,
+  };
 }
 
 // ---------------------------------------------------------------- Kopf / Bank / Austritt
@@ -634,10 +644,14 @@ export async function mitgliedNeu(tx: Db, n: Neu): Promise<{ adrnr: string; mitg
     }
   }
   const bestehend = leer(n.bestehend);
+  /** bestehender Stammsatz ist bereits Zahler mit aktivem Mandat (zahlt z. B. für die Kinder): dessen Mandatsreferenz bleibt */
+  let mandatBestand = '';
   if (bestehend) {
-    const [b] = await tx`select adrnr, mitglnrn, eintritt from tco.mitglieder where adrnr = ${bestehend} for update`;
+    const [b] = await tx`select adrnr, mitglnrn, eintritt, mandatsrefenz from tco.mitglieder where adrnr = ${bestehend} for update`;
     if (!b) throw new BusinessError(`Stammsatz ${nr(bestehend)} nicht gefunden.`);
     if (leer(b.mitglnrn) || b.eintritt) throw new BusinessError(`${vn} ${nn} (Adressnummer ${nr(bestehend)}) ist bereits Mitglied.`);
+    const [s] = await tx`select status, gueltigbis::text as gueltigbis, manuell_aktiv from tco.sepa where adrnr = ${bestehend}`;
+    if (mandatAktiv(s as never)) mandatBestand = leer(b.mandatsrefenz);
   }
   const [dup] = await tx`select adrnr, mitglnrn from tco.mitglieder where vorname = ${vn} and nachname = ${nn}
                           and geburtsdatum is not distinct from ${n.geburtsdatum || null} and adrnr <> ${bestehend}`;
@@ -662,7 +676,7 @@ export async function mitgliedNeu(tx: Db, n: Neu): Promise<{ adrnr: string; mitg
   };
   let zNeu: Record<string, unknown> | null = null;
   if (ls) {
-    Object.assign(m, { iban1: iban, bic1: bic || null, bank1: condense(n.bank) || null, mandatsrefenz: `${basisNr}${mitglnrn}`, einzuglastmandliegtvor: n.sepa ? 'J' : null });
+    Object.assign(m, { iban1: iban, bic1: bic || null, bank1: condense(n.bank) || null, mandatsrefenz: mandatBestand || `${basisNr}${mitglnrn}`, einzuglastmandliegtvor: n.sepa ? 'J' : null });
     if (n.zahler_modus === 'BESTEHEND' && zAlt) {
       Object.assign(m, { adrnrkih: zahler, abwkontoinh: condense(`${leer(zAlt.anrede)} ${leer(zAlt.vorname)} ${leer(zAlt.nachname)}`) });
     } else if (n.zahler_modus === 'NEU') {

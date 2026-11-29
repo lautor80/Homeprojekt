@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { feld } from '../components/Varianten';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import {
-  AnalyticalTable, Bar, Button, CheckBox, Dialog, Icon, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Select,
+  AnalyticalTable, Button, CheckBox, Dialog, Icon, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Select,
   SegmentedButton, SegmentedButtonItem, Text,
 } from '@ui5/webcomponents-react';
+import { ResponsiveTable } from '../components/ResponsiveTable';
+import { FussLeiste } from '../components/DialogFuss';
 import { api } from '../api';
 import { AppPage } from '../components/AppPage';
 import { Section } from '../components/Section';
@@ -328,7 +330,7 @@ export function TabellenPage() {
 
               {/* Felder, Sortierung, Trefferzahl */}
               <div className="portal-row" style={{ gap: '1.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                <div style={{ display: 'grid', gap: '0.25rem', minWidth: '20rem', flex: 1 }}>
+                <div style={{ display: 'grid', gap: '0.25rem', minWidth: 'min(20rem, 100%)', flex: 1 }}>
                   <Label showColon>Felder (leer = alle)</Label>
                   <MultiComboBox data-kein-autofill disabled={gruppiert} style={{ width: '100%' }}
                                  onSelectionChange={(e) => setze({ felder: spalten.map((s) => s.name).filter((n) => e.detail.items.some((x) => x.dataset.v === n)) })}>
@@ -366,7 +368,7 @@ export function TabellenPage() {
 
               {/* Gruppierung */}
               <div className="portal-row" style={{ gap: '1.5rem', flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                <div style={{ display: 'grid', gap: '0.25rem', minWidth: '20rem', flex: 1 }}>
+                <div style={{ display: 'grid', gap: '0.25rem', minWidth: 'min(20rem, 100%)', flex: 1 }}>
                   <Label showColon>Gruppieren nach (verdichtet mit Anzahl)</Label>
                   <MultiComboBox data-kein-autofill style={{ width: '100%' }}
                                  onSelectionChange={(e) => {
@@ -421,7 +423,7 @@ export function TabellenPage() {
           </div>
 
           {ansicht === 'STRUKTUR' && (
-            <AnalyticalTable columns={strukturSpalten} data={spalten} filterable sortable visibleRows={Math.min(Math.max(spalten.length, 1), 25)} minRows={1} />
+            <ResponsiveTable columns={strukturSpalten} data={spalten} filterable sortable visibleRows={Math.min(Math.max(spalten.length, 1), 25)} minRows={1} />
           )}
           {ansicht === 'DATEN' && (erg ? (
             <AnalyticalTable key={`erg-${ergNr}`} columns={ergSpalten} data={daten} loading={busy} filterable sortable groupable minRows={1}
@@ -452,7 +454,7 @@ export function TabellenPage() {
 
           {detail && erg && (
             <Dialog open headerText={`Eintrag aus ${struktur.schema}.${struktur.tabelle}${bearbeiten ? ' ändern' : ''}`} style={{ width: 'min(52rem, 96vw)' }} onClose={() => setDetail(null)}
-                    footer={<Bar endContent={<>
+                    footer={<FussLeiste endContent={<>
                       {!bearbeiten && detailSchluessel && aenderbareSpalten.length > 0 && <Button icon="edit" onClick={() => { setBearbeiten({}); setAendernFehler(null); }}>Werte ändern</Button>}
                       {bearbeiten && <Button design="Emphasized" icon="save" loading={speichert} disabled={speichert || !Object.keys(bearbeiten).length} onClick={aendern}>Speichern</Button>}
                       {bearbeiten && <Button disabled={speichert} onClick={() => setBearbeiten(null)}>Abbrechen</Button>}
@@ -466,7 +468,7 @@ export function TabellenPage() {
                   </MessageStrip>
                 </>
               )}
-              <table className="portal-tabelle" style={{ width: '100%', fontSize: '0.875rem' }}>
+              <div className="portal-tabrahmen"><table className="portal-tabelle" style={{ width: '100%', fontSize: '0.875rem' }}>
                 <tbody>
                   {erg.spalten.map((s, i) => {
                     const def = spalten.find((x) => x.name === s.name);
@@ -490,7 +492,7 @@ export function TabellenPage() {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             </Dialog>
           )}
         </>
@@ -537,7 +539,7 @@ function PapierkorbDialog({ tabelle, onClose }: { tabelle: string | null; onClos
   const zelle = { padding: '0.3rem 0.5rem', borderTop: '1px solid var(--sapList_BorderColor)', verticalAlign: 'top' } as const;
   return (
     <Dialog open headerText="Papierkorb der Tabellenansicht" style={{ width: 'min(64rem, 96vw)' }} onClose={() => onClose(geaendert)}
-            footer={<Bar startContent={<Button design="Transparent" icon="delete" disabled={!wahl.size || busy} onClick={() => setEndgueltig(true)}>Endgültig entfernen</Button>}
+            footer={<FussLeiste startContent={<Button design="Transparent" icon="delete" disabled={!wahl.size || busy} onClick={() => setEndgueltig(true)}>Endgültig entfernen</Button>}
                          endContent={<>
                            <Button design="Emphasized" icon="undo" disabled={!wahl.size || busy} onClick={() => los('wiederherstellen')}>{wahl.size} wiederherstellen</Button>
                            <Button onClick={() => onClose(geaendert)}>Schließen</Button>

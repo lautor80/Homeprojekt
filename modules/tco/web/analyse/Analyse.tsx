@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AnalyticalTable, BusyIndicator, Button, Input, Link, MessageStrip, Option, Select, Switch, Tab, TabContainer, Text,
+  BusyIndicator, Button, Input, Link, MessageStrip, Option, Select, Switch, Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
+import { ResponsiveTable, useKlein } from '@core/components/ResponsiveTable';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -13,12 +14,14 @@ import { toast } from '@core/toast';
 import { eur } from '../util';
 import { Balken, EinAustritte, Saeulen } from './Diagramme';
 import { FilterDialog, SpaltenDialog, VariantenDialog } from './Dialoge';
-import { AN, sichtStandard, type Ergebnis, type Init, type Sicht, type Variante, type Zeile } from './typen';
+import { AN, NICHT_SORTIERBAR, sichtStandard, sortKlick, type Ergebnis, type Init, type Sicht, type Variante, type Zeile } from './typen';
 
 /**
  * Mitglieder-Analyse (Port von Z2UI5_CL_TCO_MITGL_ANALYTIC): Grid-Tabelle mit serverseitiger
  * Gruppierung, Zwischensummen und Gesamtsumme, Filter-/Spalten-/Variantendialog, Kennzahlen,
  * Diagramme (Altersstruktur, Ein-/Austritte, Vertragsarten, Geschlecht, Orte) und CSV-Export.
+ * Sortiert wird per Klick auf den Spaltenkopf – der Server sortiert (Gruppen, Folgeverträge und Summe bleiben stehen),
+ * die Sortierung der Tabelle selbst ist deshalb abgeschaltet.
  */
 export function Analyse() {
   const navigate = useNavigate();
@@ -31,6 +34,7 @@ export function Analyse() {
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'filter' | 'spalten' | 'varianten' | null>(null);
   const [tab, setTab] = useState('tabelle');
+  const klein = useKlein();
 
   useEffect(() => {
     api.get<Init>(`${AN}/init`).then((i) => { setInit(i); setSicht(i.sicht); setSuche(i.sicht.search); setVariante(i.variante); }).catch((e) => setError(e.message));
@@ -51,8 +55,23 @@ export function Analyse() {
 
   const columns = useMemo<AnalyticalTableColumnDefinition[]>(() => {
     if (!init || !sicht) return [];
+    const sortieren = (feld: string) => setSicht((x) => (x ? { ...x, filter: sortKlick(x.filter, feld) } : x));
     return init.spalten.filter((s) => sicht.cols.includes(s.field)).map((s) => ({
-      Header: s.label, accessor: s.field, width: s.width, hAlign: s.halign,
+      // Kartenansicht (Telefon): reine Beschriftung, sortiert wird dort über „Filter“
+      Header: klein || NICHT_SORTIERBAR.includes(s.field) ? s.label : () => {
+        const aktiv = sicht.filter.sort_by === s.field;
+        const richtung = aktiv ? (sicht.filter.sort_desc ? 'absteigend' : 'aufsteigend') : '';
+        return (
+          <span role="button" tabIndex={0} aria-label={`${s.label}${aktiv ? `, ${richtung} sortiert` : ''} – sortieren`}
+                title={aktiv ? `${s.label}: ${richtung} sortiert – Klick dreht die Richtung` : `Nach ${s.label} sortieren`}
+                style={{ display: 'block', width: '100%', cursor: 'pointer', userSelect: 'none', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: aktiv ? 'bold' : undefined }}
+                onClick={() => sortieren(s.field)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); sortieren(s.field); } }}>
+            {s.label}{aktiv ? (sicht.filter.sort_desc ? ' ▼' : ' ▲') : ''}
+          </span>
+        );
+      },
+      accessor: s.field, width: s.width, hAlign: s.halign,
       Cell: ({ row, value }: Cell) => {
         const z = row.original as Zeile;
         if (z.rowtype === 'G' || z.rowtype === 'T') return <Text style={{ fontWeight: 'bold' }}>{value}</Text>;
@@ -60,7 +79,7 @@ export function Analyse() {
         return <Text>{value}</Text>;
       },
     }));
-  }, [init, sicht?.cols]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [init, sicht?.cols, sicht?.filter.sort_by, sicht?.filter.sort_desc, klein]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = erg?.rows ?? [];
   const kpi = erg?.kpi;
@@ -111,13 +130,14 @@ export function Analyse() {
           <Tab data-key="tabelle" text="Trefferliste" icon="table-view" selected={tab === 'tabelle'}>
             <Section title="Mitglieder und Verträge" count={rows.length ? rows.length - 1 : 0} flush
                      status={sicht.group_by ? <Text className="portal-muted">gruppiert nach {init.gruppen.find((g) => g[0] === sicht.group_by)?.[1]}</Text> : undefined}>
-              <AnalyticalTable minRows={1} columns={columns} data={rows} loading={busy} sortable={false}
+              <ResponsiveTable minRows={1} columns={columns} data={rows} loading={busy} sortable={false}
                                visibleRows={Math.min(Math.max(rows.length, 1), 25)} noDataText="Keine Mitglieder zu dieser Auswahl"
                                withRowHighlight highlightField={(r: Record<string, any>) => r.highlight} />
             </Section>
             <MessageStrip hideCloseButton>
               Eine Zeile je Mitglied und sichtbarem Vertrag; Folgeverträge desselben Mitglieds stehen ohne Stammdaten darunter.
               Gruppenköpfe und die Gesamtsumme zählen jedes Mitglied nur einmal. Orange markiert: ausgetretene Mitglieder.
+              Sortieren: {klein ? 'über „Filter“.' : 'Klick auf einen Spaltenkopf, ein zweiter Klick dreht die Richtung (▲ aufsteigend, ▼ absteigend).'}
             </MessageStrip>
           </Tab>
           <Tab data-key="diagramme" text="Diagramme" icon="bar-chart" selected={tab === 'diagramme'}>
@@ -154,7 +174,7 @@ function Diagramme({ erg }: { erg: Ergebnis }) {
   const d = erg.diagramme;
   const n = erg.kpi.mitglieder;
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(28rem, 1fr))', gap: 'var(--portal-gap, 1rem)' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(28rem, 100%), 1fr))', gap: 'var(--portal-gap, 1rem)' }}>
       <Section title="Altersstruktur" count={n}>
         <Saeulen punkte={d.alter} />
       </Section>

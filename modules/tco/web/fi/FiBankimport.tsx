@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Bar, Button, CheckBox, DatePicker, Dialog, FlexBox, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, Title,
+  Button, CheckBox, DatePicker, Dialog, FlexBox, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, Title,
 } from '@ui5/webcomponents-react';
+import { FussLeiste } from '@core/components/DialogFuss';
 import { api, qs } from '@core/api';
 import { ImportSchritte } from '@core/components/ImportDialog';
 import { dat, dateiLesen, eur } from '../util';
@@ -146,7 +147,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
     const rand = !r.neu ? 'var(--sapList_BorderColor)' : fehlt ? 'var(--sapCriticalColor)' : r.art === 'historie' ? 'var(--sapInformativeColor)' : 'var(--sapPositiveColor)';
     const box = (
       <div style={{ borderLeft: `4px solid ${rand}`, padding: '0.5rem 0.75rem', marginBottom: '0.5rem', background: 'var(--sapList_Background)', opacity: r.neu ? 1 : 0.6 }}>
-        <FlexBox style={{ gap: '0.75rem' }} alignItems="Start">
+        <FlexBox wrap="Wrap" style={{ gap: '0.75rem' }} alignItems="Start">
           <CheckBox checked={r.sel && r.neu} disabled={!r.neu} onChange={(e) => upd(r.uid, (x) => ({ ...x, sel: e.target.checked }))} />
           <div style={{ width: '7.5rem' }}>
             {manuell
@@ -168,7 +169,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
                 }} />
               : <ObjectStatus state={b.betrag > 0 ? 'Positive' : b.betrag < 0 ? 'Negative' : 'None'}>{eur(b.betrag)}</ObjectStatus>}
           </div>
-          <div style={{ width: '24rem' }}>
+          <div style={{ width: '24rem', maxWidth: '100%' }}>
             {r.neu && r.laufid ? (() => {
               const l = datei?.laeufe.find((x) => x.laufid === r.laufid);
               return (
@@ -260,7 +261,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
   return createPortal(<>
     <Dialog open={open} resizable onClose={onClose} style={{ width: '96vw', height: '94vh' }}
             headerText={manuell ? 'Manuelle Buchung – Kasse und Konten ohne Bankdatei' : 'Importieren: Bankumsätze kontieren (Bankimport)'}
-            footer={<Bar startContent={<Text>{ausgewaehlt.length} Umsatz/Umsätze ausgewählt · {eur(summeNeu)}</Text>} endContent={<>
+            footer={<FussLeiste startContent={<Text>{ausgewaehlt.length} Umsatz/Umsätze ausgewählt · {eur(summeNeu)}</Text>} endContent={<>
               <Button design="Emphasized" disabled={!ausgewaehlt.length} loading={busy} onClick={buchen}>
                 {manuell ? 'Erfasste Buchungen buchen' : 'Ausgewählte Umsätze buchen'}
               </Button>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  BusyIndicator, Button, CheckBox, Icon, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Text,
+  BusyIndicator, Button, CheckBox, Icon, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -8,16 +9,19 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { PdfDialog } from '@core/components/PdfDialog';
 import { useKlein } from '@core/components/ResponsiveTable';
 import { Empty, Section } from '@core/components/Section';
-import { useCan } from '@core/session';
+import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, download } from '../util';
+import { AufteilenDialog } from './AufteilenDialog';
 import { AuftragWahl, kundeVon, useAuftraege } from './AuftragWahl';
 import { eingangInOrdner, uebernahmeText } from './uebernahme';
 import { entfernenUnterordner, ordnerMoeglich, UNTERORDNER_EINGANG } from '../ordner';
 import { eingangName } from '../ordner-schluessel';
+import { F_BELEG_EINGANG, KEIN_FRACHTAUFTRAG, R_BELEG_EINGANG, belegAusEingang, istBelegDatei } from '../beleg/api';
+import { belegMerken, type BelegState } from '../beleg/vormerkung';
 import { OHNE_ADRESSE, absenderFiltern, filterGueltig, gleicherFilter, postfachBaum, type AbsenderFilter, type PostfachKnoten } from './absenderbaum';
 import {
-  EING, SCHWELLE_STANDARD, STATUS_TEXT, absender, antwortText, automatischAbgelegt, dateiUrl, groesse, istPdf, liste, treffer, zeitText,
+  EING, FIRMIERUNG_KOPF, ROLLE_TEXT, SCHWELLE_STANDARD, STATUS_TEXT, absender, antwortText, automatischAbgelegt, dateiUrl, groesse, istPdf, liste, treffer, zeitText,
   type EingangDokument, type EingangsPostfach, type Kandidat, type Vorgang, type VorgangStatus, type VorgangZeile,
 } from './typen';
 
@@ -27,7 +31,11 @@ import {
  * rechts (auf dem Handy darunter) die E-Mail – darin links die Anhänge, daneben Begründung (mit Fundstellen der Auftrags-/Rechnungsnummer),
  * Kandidaten, Text und den Aktionen „Ignorieren“, „Neu bewerten“, „Ablage bestätigen“, „Auftrag ändern“.
  * Vertrag: docs/euroflex-mailworkflows.md, „Prüfliste und Ablage“.
+ *
+ * Zwei Reiter mit demselben Layout: **Posteingang** (zuerst) – jede E-Mail wird bearbeitet (Auftrag, Dateien) und nur **vorgemerkt**;
+ * abgelegt wird gesammelt mit „übergeben“ (POST /eingang/uebergabe). **Prüfliste** – wie bisher jede E-Mail einzeln bestätigen.
  */
+type Reiter = 'eingang' | 'pruefliste';
 const FILTER: { key: VorgangStatus; text: string }[] = [
   { key: 'pruefen', text: 'Zu prüfen' },
   { key: 'fehler', text: 'Fehler' },
@@ -39,14 +47,14 @@ const FILTER: { key: VorgangStatus; text: string }[] = [
 const ZUGEORDNET_DOK = (d: EingangDokument) => ['wartet', 'abgelegt', 'uebernommen', 'dublette'].includes(d.status);
 const OFFEN_DOK = (d: EingangDokument) => !['ignoriert', 'abgelegt', 'uebernommen', 'dublette', 'wartet'].includes(d.status);
 
-interface ListeAntwort { zeilen: VorgangZeile[]; letzterAbruf: string | null; schwelle: number | null; postfaecher: EingangsPostfach[] }
+interface ListeAntwort { zeilen: VorgangZeile[]; letzterAbruf: string | null; schwelle: number | null; postfaecher: EingangsPostfach[]; ablageziel: string | null }
 /** postfach leer = alle Eingangspostfächer */
 async function listeLaden(status: VorgangStatus, postfach = ''): Promise<ListeAntwort> {
   const r = await api.get<unknown>(`${EING}/vorgaenge?status=${status}${postfach ? `&postfach=${encodeURIComponent(postfach)}` : ''}`);
-  const o = (r && typeof r === 'object' && !Array.isArray(r) ? r : {}) as { letzter_abruf?: string | null; schwelle?: number | null; postfaecher?: EingangsPostfach[] };
+  const o = (r && typeof r === 'object' && !Array.isArray(r) ? r : {}) as { letzter_abruf?: string | null; schwelle?: number | null; postfaecher?: EingangsPostfach[]; ablageziel?: string | null };
   return {
     zeilen: liste<VorgangZeile>(r, 'vorgaenge', 'zeilen', 'liste'), letzterAbruf: o.letzter_abruf ?? null, schwelle: o.schwelle ?? null,
-    postfaecher: Array.isArray(o.postfaecher) ? o.postfaecher : [],
+    postfaecher: Array.isArray(o.postfaecher) ? o.postfaecher : [], ablageziel: o.ablageziel ?? null,
   };
 }
 
@@ -54,6 +62,12 @@ export function Posteingang() {
   const can = useCan();
   const edit = can('transport.eingang:edit');
   const klein = useKlein(900);
+  // Reiter „Posteingang“ (sammeln: vormerken, gesammelt übergeben) und „Prüfliste“ (einzeln bestätigen)
+  const [reiter, setReiter] = useState<Reiter>('eingang');
+  const sammel = reiter === 'eingang';
+  const [ablageziel, setAblageziel] = useState<string | null>(null);
+  const [vorgemerkt, setVorgemerkt] = useState<number | null>(null);
+  const [uebergabeFrage, setUebergabeFrage] = useState(false);
   const [status, setStatus] = useState<VorgangStatus>('pruefen');
   // Eingangspostfach (info@, buchhaltung@ …), leer = alle; Auswahl nur, wenn es mehr als eines gibt
   const [postfach, setPostfach] = useState('');
@@ -82,6 +96,8 @@ export function Posteingang() {
       const akt = status === 'pruefen' ? p : status === 'fehler' ? f : await listeLaden(status, postfach);
       setPostfaecher(p.postfaecher);
       setAnzahl({ pruefen: p.zeilen.length, fehler: f.zeilen.length });
+      setVorgemerkt([...p.zeilen, ...f.zeilen].filter((z) => z.vorgemerkt).length);
+      setAblageziel(p.ablageziel);
       setZeilen(akt.zeilen);
       const abruf = akt.letzterAbruf ?? p.letzterAbruf;
       if (abruf) setLetzterAbruf(abruf);
@@ -100,6 +116,18 @@ export function Posteingang() {
       setLetzterAbruf(new Date().toISOString());
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); await laden(); setStand((s) => s + 1); }
   }
+
+  /** gesammelte Übergabe aller vorgemerkten E-Mails (Ablageziel aus den Einstellungen: Paperless oder Ablageordner) */
+  async function uebergeben() {
+    setUebergabeFrage(false);
+    setBusy(true); setError(null);
+    try {
+      const r = await api.post<{ text?: string; fehler?: number }>(`${EING}/uebergabe`, {});
+      if (r.fehler) setError(antwortText(r, 'Nicht alle E-Mails konnten übergeben werden.'));
+      else toast(antwortText(r, 'Vorgemerkte E-Mails übergeben.'), 8000);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); await laden(); setStand((s) => s + 1); }
+  }
+  const zielText = ablageziel === 'paperless' ? 'An Paperless übergeben' : 'Gesammelt am Auftrag ablegen';
 
   function waehlen(id: number) {
     setGewaehlt(id);
@@ -124,9 +152,32 @@ export function Posteingang() {
                )}
              </>}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      <TabContainer tabLayout="Inline" contentBackgroundDesign="Transparent" style={{ marginBottom: '0.5rem' }}
+                    onTabSelect={(e) => {
+                      const k = (e.detail.tab as HTMLElement).dataset.key as Reiter;
+                      setReiter(k); setGewaehlt(null);
+                      // der Reiter „Posteingang“ zeigt nur Offenes (zu prüfen, Fehler)
+                      if (k === 'eingang' && status !== 'pruefen' && status !== 'fehler') setStatus('pruefen');
+                    }}>
+        <Tab data-key="eingang" text="Posteingang" icon="inbox" selected={sammel} additionalText={vorgemerkt ? `${vorgemerkt} vorgemerkt` : undefined} />
+        <Tab data-key="pruefliste" text="Prüfliste" icon="task" selected={!sammel} />
+      </TabContainer>
+      {sammel && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1rem', alignItems: 'center', marginBottom: '0.75rem', padding: '0.5rem 0.75rem', border: '1px solid var(--sapList_BorderColor)', borderRadius: 'var(--portal-radius, 0.75rem)' }}>
+          <Text style={{ flex: 1, minWidth: '16rem' }}>
+            Hier wird nichts automatisch abgelegt: je E-Mail den Vorschlag prüfen, bei Bedarf Auftrag und Dateien ändern und <b>vormerken</b> –
+            danach alle vorgemerkten E-Mails gesammelt übergeben.
+          </Text>
+          <Text className="portal-muted" style={{ whiteSpace: 'nowrap' }}>{vorgemerkt ?? 0} vorgemerkt</Text>
+          {edit && can('transport.auftraege:display') && (
+            <Button design="Emphasized" icon="paper-plane" disabled={busy || !vorgemerkt} onClick={() => setUebergabeFrage(true)}
+                    tooltip={vorgemerkt ? undefined : 'Noch keine E-Mail vorgemerkt'}>{zielText}{vorgemerkt ? ` (${vorgemerkt})` : ''}</Button>
+          )}
+        </div>
+      )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1rem', alignItems: 'center', marginBottom: '0.75rem' }}>
         <SegmentedButton onSelectionChange={(e) => { setGewaehlt(null); setStatus((e.detail.selectedItems[0] as HTMLElement).dataset.key as VorgangStatus); }}>
-          {FILTER.map((f) => <SegmentedButtonItem key={f.key} data-key={f.key} selected={status === f.key}>{f.text}{zaehler(f.key)}</SegmentedButtonItem>)}
+          {FILTER.filter((f) => !sammel || f.key === 'pruefen' || f.key === 'fehler').map((f) => <SegmentedButtonItem key={f.key} data-key={f.key} selected={status === f.key}>{f.text}{zaehler(f.key)}</SegmentedButtonItem>)}
         </SegmentedButton>
         {postfaecher.length > 1 && (
           <Select accessibleName="Eingangspostfach" style={{ width: '14rem' }}
@@ -149,7 +200,7 @@ export function Posteingang() {
         </div>
         <div ref={detailRef} style={{ minWidth: 0 }}>
           {gewaehlt ? (
-            <Detail key={`${gewaehlt}-${stand}`} id={gewaehlt} edit={edit} schwelle={schwelle} auftraege={auftraege}
+            <Detail key={`${gewaehlt}-${stand}-${reiter}`} id={gewaehlt} edit={edit} schwelle={schwelle} auftraege={auftraege} sammel={sammel}
                     darfAblegen={edit && can('transport.auftraege:display')}
                     onGeaendert={() => { laden(); }} onFehler={setError} />
           ) : !klein && zeilen && zeilen.length > 0 ? (
@@ -157,6 +208,9 @@ export function Posteingang() {
           ) : null}
         </div>
       </div>
+      <ConfirmDialog open={uebergabeFrage} title={zielText} confirmText="Übergeben"
+                     text={`${vorgemerkt ?? 0} vorgemerkte E-Mail(s) werden jetzt am jeweils vorgemerkten Auftrag abgelegt – ${ablageziel === 'paperless' ? 'die Dateien gehen an Paperless (Feld „Auftrag“)' : 'die Dateien warten danach auf die Übernahme in den Ablageordner des Auftrags (Ablageziel „lokal“ in den Einstellungen)'}. Nicht vorgemerkte E-Mails bleiben im Posteingang.`}
+                     onCancel={() => setUebergabeFrage(false)} onConfirm={uebergeben} />
     </AppPage>
   );
 }
@@ -292,6 +346,9 @@ function Liste({ zeilen, status, schwelle, gewaehlt, onWaehlen, postfaecher }: {
             <Text style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{z.betreff || '(ohne Betreff)'}</Text>
             <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <ObjectStatus state={t.state} inverted={t.state !== 'None'}>{t.text}</ObjectStatus>
+              {z.vorgemerkt && <ObjectStatus state="Information" inverted icon={<Icon name="flag" />}>Vorgemerkt · {z.auftragsnr ?? '?'}</ObjectStatus>}
+              {z.firmierung === 'alt' && <ObjectStatus state="Negative" inverted title="Rechnung an eine frühere Firmierung adressiert">Alte Firmierung</ObjectStatus>}
+              {z.firmierung === 'unklar' && <ObjectStatus state="Critical" title="Rechnungsempfänger nicht sicher erkannt – bitte prüfen">Empfänger prüfen</ObjectStatus>}
               {postfaecher.length > 0 && z.postfach && (
                 <Text className="portal-muted portal-small" title={z.postfach}>
                   <Icon name="inbox" style={{ width: '0.8rem', height: '0.8rem', verticalAlign: 'middle' }} /> {postfaecher.find((p) => p.adresse === z.postfach)?.bezeichnung ?? z.postfach}
@@ -310,8 +367,8 @@ function Liste({ zeilen, status, schwelle, gewaehlt, onWaehlen, postfaecher }: {
 
 // ---------------------------------------------------------------------------- Detail
 
-function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onGeaendert, onFehler }: {
-  id: number; edit: boolean; darfAblegen: boolean; schwelle: number; auftraege: ReturnType<typeof useAuftraege>;
+function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftraege, onGeaendert, onFehler }: {
+  id: number; edit: boolean; darfAblegen: boolean; /** Reiter „Posteingang“: vormerken statt sofort ablegen */ sammel: boolean; schwelle: number; auftraege: ReturnType<typeof useAuftraege>;
   onGeaendert: () => void; onFehler: (t: string) => void;
 }) {
   const [v, setV] = useState<Vorgang | null>(null);
@@ -325,6 +382,8 @@ function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onG
   const [nrNeu, setNrNeu] = useState('');
   const [aendernFrage, setAendernFrage] = useState(false);
   const [pdf, setPdf] = useState<EingangDokument | null>(null);
+  // PDF mit Rechnung, Ablieferbelegen und Transportauftrag je Seite einordnen und aufteilen
+  const [teilen, setTeilen] = useState<EingangDokument | null>(null);
   const [textOffen, setTextOffen] = useState(true);
   // Detail neben der Liste: unter etwa 1100 px Fensterbreite Anhänge über der E-Mail statt links daneben
   const schmal = useKlein(1100);
@@ -332,6 +391,10 @@ function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onG
   const can = useCan();
   const darfUebertragen = edit && ordnerMoeglich && can('transport.auftraege:edit');
   const darfLaden = (d: EingangDokument) => edit || (ZUGEORDNET_DOK(d) && can('transport.auftraege:display'));
+  // Auftrag aus Beleg (docs/euroflex-belegerfassung.md): aus einem PDF-/Bild-Anhang einen Frachtauftrag anlegen – Recht + Funktionsschalter
+  const navigate = useNavigate();
+  const funktion = useFunktion();
+  const darfBeleg = edit && can(R_BELEG_EINGANG) && funktion(F_BELEG_EINGANG) && can('transport.auftraege:edit');
 
   const laden = useCallback(async () => {
     try {
@@ -340,7 +403,9 @@ function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onG
       const kand = Array.isArray(x.kandidaten) ? x.kandidaten : [];
       setV({ ...x, dokumente: dok, kandidaten: kand, begruendung: Array.isArray(x.begruendung) ? x.begruendung : [] });
       setNr(x.auftragsnr ?? (kand.length === 1 ? kand[0].auftragsnr : ''));
-      setAuswahl(new Set(dok.filter(OFFEN_DOK).map((d) => d.id)));
+      // vorgemerkte Dateiauswahl wiederherstellen, sonst alle offenen
+      const vm = x.vorgemerkt && Array.isArray(x.vorgemerkt_dokumente) ? new Set(x.vorgemerkt_dokumente) : null;
+      setAuswahl(new Set(dok.filter(OFFEN_DOK).filter((d) => !vm || vm.has(d.id)).map((d) => d.id)));
     } catch (e) { setError((e as Error).message); }
   }, [id]);
   useEffect(() => { laden(); }, [laden]);
@@ -386,6 +451,12 @@ function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onG
     // Ablageziel Paperless: nichts wartet – dann still
     if (ok && darfUebertragen) await uebertragen(ziel, ids, true);
   };
+  /** Reiter „Posteingang“: Auftrag und Dateien festhalten – abgelegt wird erst mit der gesammelten Übergabe */
+  const vormerken = () => aktion(() => api.post(`${EING}/vorgaenge/${v.id}/vormerken`, { auftragsnr: nr, dokumente: [...auswahl] }), `Für Auftrag ${nr} vorgemerkt`, 'neu');
+  /** Rechnung an eine frühere Firmierung: Bitte um Korrektur als Entwurf im Postfach ablegen */
+  const reklamieren = () => aktion(() => api.post(`${EING}/vorgaenge/${v.id}/reklamation`, {}), 'Reklamation als Entwurf abgelegt', 'neu');
+  const aufteilungZurueck = (d: EingangDokument) => aktion(() => api.del(`${EING}/dokumente/${d.id}/aufteilen`), 'Aufteilung zurückgenommen', 'neu');
+  const vormerkungAufheben = () => aktion(() => api.del(`${EING}/vorgaenge/${v.id}/vormerken`), 'Vormerkung aufgehoben', 'neu');
   /** abgelegte E-Mail an einen anderen Auftrag hängen; Dateien im Ablageordner wandern mit (alter Unterordner Eingang/ → neuer) */
   const auftragAendern = async () => {
     const ziel = nrNeu;
@@ -414,6 +485,21 @@ function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onG
       if (r.entfernen?.length) onFehler(`Bitte ${r.entfernen.map(eingangName).join(', ')} von Hand aus dem Ordner von Auftrag ${r.alt} (Unterordner „${UNTERORDNER_EINGANG}“) entfernen.`);
     }
   };
+  /**
+   * „Auftrag daraus anlegen“: Anhang lesen lassen und die Neuanlage eines Frachtauftrags vorbefüllt öffnen. Die E-Mail bleibt dabei
+   * unverändert in der Prüfliste – erst nach dem Speichern des Auftrags wird sie ihm zugeordnet (beleg/api.ts, belegAnhaengen).
+   */
+  const belegMoeglich = (d: EingangDokument) => darfBeleg && offen && !v.vorgemerkt && d.art !== 'mail' && OFFEN_DOK(d) && d.vorhanden !== false
+    && istBelegDatei({ name: d.datei, type: d.mime });
+  const auftragAusBeleg = async (d: EingangDokument) => {
+    setBusy(true);
+    try {
+      const vorschlag = await belegAusEingang(d.id);
+      if (!vorschlag.istFrachtauftrag) { onFehler(`${d.datei}: ${KEIN_FRACHTAUFTRAG}`); return; }
+      const state: BelegState = { beleg: belegMerken({ vorschlag, dateiName: d.datei, datei: null, eingang: { vorgang: v.id, dokument: d.id, betreff: v.betreff } }) };
+      navigate('/transport/auftraege/neu/F', { state });
+    } catch (e) { onFehler((e as Error).message); } finally { setBusy(false); }
+  };
   const neuBewerten = () => aktion(() => api.post(`${EING}/vorgaenge/${v.id}/neu-bewerten`), 'Zuordnung neu berechnet', 'neu');
   const ignorieren = () => aktion(() => api.post(`${EING}/vorgaenge/${v.id}/ignorieren`), 'E-Mail ignoriert', 'neu');
 
@@ -430,6 +516,17 @@ function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onG
   const zuordnungState = v.auftragsnr ? (punkte >= schwelle ? 'Positive' : 'Critical') : kandidaten.length ? 'Critical' : 'None';
   // zugeordnet, aber noch nicht im Ablageordner (z. B. automatisch abgelegt oder Übertragung abgebrochen)
   const wartend = v.dokumente.filter((d) => d.status === 'wartet' && d.ziel === 'lokal');
+  // Hinweis des Vorgangs: der Teil zur Firmierungsprüfung steht für sich (mit „Reklamation als Entwurf“)
+  const [hinweisAllgemein, hinweisFirmierung] = (() => {
+    const i = (v.hinweis ?? '').indexOf(FIRMIERUNG_KOPF);
+    return i < 0 ? [v.hinweis ?? '', ''] : [(v.hinweis ?? '').slice(0, i).trim(), (v.hinweis ?? '').slice(i).trim()];
+  })();
+  const rechnungen = v.dokumente.filter((d) => d.rolle !== 'original' && d.pruefung);
+  const alteFirmierung = rechnungen.some((d) => d.pruefung?.ergebnis === 'alt');
+  // aufteilen, solange noch kein Teil am Auftrag liegt: offenes mehrseitiges PDF oder ein Original mit ausschließlich offenen Teilen
+  const teileOffen = (d: EingangDokument) => v.dokumente.filter((t) => t.teil_von === d.id).every(OFFEN_DOK);
+  const teilbar = (d: EingangDokument) => edit && offen && istPdf(d) && d.art !== 'mail' && !d.teil_von && d.vorhanden !== false && (d.seitenzahl ?? 2) > 1
+    && (d.rolle === 'original' ? teileOffen(d) : OFFEN_DOK(d));
 
   return (
     <Section title={v.betreff || '(ohne Betreff)'}
@@ -441,6 +538,8 @@ function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onG
         {!v.dokumente.length ? <Text className="portal-muted">Keine Anhänge.</Text> : v.dokumente.map((d) => (
           <DokumentKarte key={d.id} d={d} waehlbar={offen && darfAblegen && OFFEN_DOK(d)} gewaehlt={auswahl.has(d.id)}
                          onWahl={(an) => umschalten(d, an)} vorschau={darfLaden(d) ? () => vorschau(d) : null}
+                         beleg={belegMoeglich(d) ? () => { void auftragAusBeleg(d); } : null} gesperrt={busy}
+                         aufteilen={teilbar(d) ? () => setTeilen(d) : null} zuruecknehmen={teilbar(d) && d.rolle === 'original' ? () => { void aufteilungZurueck(d); } : null}
                          herunterladen={darfLaden(d) ? () => download(dateiUrl(d.id), d.datei || `Dokument_${d.id}`).catch((x) => onFehler((x as Error).message)) : null} />
         ))}
       </div>
@@ -450,7 +549,28 @@ function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onG
           {v.an && <><Label>An</Label><Text style={{ overflowWrap: 'anywhere' }}>{v.an}</Text></>}
           <Label>Datum</Label><Text>{v.datum ? `${dat(v.datum)} ${new Date(v.datum).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : '–'}</Text>
         </div>
-        {v.hinweis && <MessageStrip hideCloseButton design={v.status === 'fehler' ? 'Negative' : 'Information'}>{v.hinweis}</MessageStrip>}
+        {hinweisAllgemein && <MessageStrip hideCloseButton design={v.status === 'fehler' ? 'Negative' : 'Information'}>{hinweisAllgemein}</MessageStrip>}
+        {(hinweisFirmierung || alteFirmierung) && (
+          <MessageStrip hideCloseButton design={alteFirmierung ? 'Negative' : 'Critical'}>
+            {hinweisFirmierung || rechnungen.filter((d) => d.pruefung?.ergebnis === 'alt').map((d) => `„${d.datei}“: ${d.pruefung?.text ?? ''}`).join(' ')}
+          </MessageStrip>
+        )}
+        {alteFirmierung && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1rem', alignItems: 'center' }}>
+            {edit && (
+              <Button design={v.reklamation_am ? 'Transparent' : 'Emphasized'} icon="email" disabled={busy} onClick={reklamieren}
+                      tooltip="Bitte um Rechnungskorrektur an den Absender – als Entwurf im Postfach (Ordner „Entwürfe“), mit der Rechnung im Anhang. Gesendet wird von Hand.">
+                {v.reklamation_am ? 'Reklamation erneut als Entwurf' : 'Reklamation als Entwurf'}
+              </Button>
+            )}
+            {v.reklamation_am && <Text className="portal-small portal-muted">Reklamations-Entwurf angelegt am {dat(v.reklamation_am)}{v.reklamation_von ? ` von ${v.reklamation_von}` : ''}.</Text>}
+          </div>
+        )}
+        {offen && v.vorgemerkt && (
+          <MessageStrip hideCloseButton design="Positive">
+            Vorgemerkt für Auftrag {v.auftragsnr}{kunde(v.auftragsnr) ? ` – ${kunde(v.auftragsnr)}` : ''}{v.vorgemerkt_von ? ` (${v.vorgemerkt_von})` : ''} – abgelegt wird mit der gesammelten Übergabe im Reiter „Posteingang“.
+          </MessageStrip>
+        )}
 
         {/* Zuordnung mit Trefferwert und Begründung */}
         <div style={{ border: '1px solid var(--sapList_BorderColor)', borderRadius: 'var(--portal-radius, 0.75rem)', padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -471,7 +591,7 @@ function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onG
           )}
           {v.status === 'abgelegt' && v.auftragsnr && edit && darfAblegen && (
             aendern ? (
-              <div style={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 22rem) max-content max-content', gap: '0.5rem 0.75rem', alignItems: 'center' }}>
+              <div className="portal-m-einspaltig" style={{ display: 'grid', gridTemplateColumns: 'max-content minmax(0, 22rem) max-content max-content', gap: '0.5rem 0.75rem', alignItems: 'center' }}>
                 <Label required>Neuer Auftrag</Label>
                 <AuftragWahl wert={nrNeu} onChange={setNrNeu} auftraege={auftraege} disabled={busy} />
                 <Button design="Emphasized" icon="accept" disabled={busy || !nrNeuGueltig} onClick={() => setAendernFrage(true)}
@@ -531,7 +651,14 @@ function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onG
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', justifyContent: 'flex-end' }}>
             <Button design="Transparent" icon="decline" disabled={busy} onClick={() => setFrage(true)}>Ignorieren</Button>
             <Button design="Transparent" icon="synchronize" disabled={busy} tooltip="Zuordnung neu berechnen (z. B. nachdem der Auftrag angelegt wurde)" onClick={neuBewerten}>Neu bewerten</Button>
-            {darfAblegen && (
+            {v.vorgemerkt && <Button design="Transparent" icon="undo" disabled={busy} onClick={vormerkungAufheben}>Vormerkung aufheben</Button>}
+            {darfAblegen && sammel && (
+              <Button design="Emphasized" icon="flag" disabled={busy || !nrGueltig || !auswahl.size} onClick={vormerken}
+                      tooltip={!nr ? 'Bitte einen Auftrag wählen' : !nrGueltig ? `Auftrag ${nr} gibt es nicht` : !auswahl.size ? 'Bitte mindestens eine Datei auswählen' : 'Auftrag und Dateien festhalten – abgelegt wird mit der gesammelten Übergabe'}>
+                {v.vorgemerkt ? 'Vormerkung ändern' : 'Vormerken'}
+              </Button>
+            )}
+            {darfAblegen && !sammel && (
               <Button design="Emphasized" icon="accept" disabled={busy || !nrGueltig || !auswahl.size} onClick={ablegen}
                       tooltip={!nr ? 'Bitte einen Auftrag wählen' : !nrGueltig ? `Auftrag ${nr} gibt es nicht` : !auswahl.size ? 'Bitte mindestens eine Datei auswählen' : undefined}>
                 {darfUebertragen ? 'Ablage bestätigen und in Ordner übertragen' : 'Ablage bestätigen'}
@@ -548,6 +675,8 @@ function Detail({ id, edit, darfAblegen, schwelle: schwelleListe, auftraege, onG
                      text={`Die E-Mail und ihre Dateien hängen dann am Auftrag ${nrNeu} statt ${v.auftragsnr ?? ''}. Dateien im Ablageordner werden aus „${v.auftragsnr ?? ''}/${UNTERORDNER_EINGANG}“ entfernt und in „${nrNeu}/${UNTERORDNER_EINGANG}“ abgelegt; Paperless-Dokumente werden am neuen Auftrag verknüpft.`}
                      onCancel={() => setAendernFrage(false)} onConfirm={() => { setAendernFrage(false); auftragAendern(); }} />
       {pdf && <PdfDialog url={dateiUrl(pdf.id)} title={pdf.datei} filename={pdf.datei || 'dokument.pdf'} onClose={() => setPdf(null)} />}
+      {teilen && <AufteilenDialog id={teilen.id} datei={teilen.datei} onClose={() => setTeilen(null)}
+                                  onFertig={(t) => { setTeilen(null); toast(t, 6000); onGeaendert(); void laden(); }} />}
     </Section>
   );
 }
@@ -579,8 +708,11 @@ function Kandidaten({ kandidaten, gewaehlt, kunde, waehlbar, onWaehlen }: {
   );
 }
 
-function DokumentKarte({ d, waehlbar, gewaehlt, onWahl, vorschau, herunterladen }: {
+function DokumentKarte({ d, waehlbar, gewaehlt, onWahl, vorschau, herunterladen, beleg, gesperrt, aufteilen, zuruecknehmen }: {
   d: EingangDokument; waehlbar: boolean; gewaehlt: boolean; onWahl: (an: boolean) => void; vorschau: (() => void) | null; herunterladen: (() => void) | null;
+  /** „Auftrag daraus anlegen“ (Auftrag aus Beleg) – null = nicht angeboten */ beleg: (() => void) | null; gesperrt: boolean;
+  /** „Aufteilen…“ (Rechnung / Ablieferbelege / Transportauftrag) bzw. die Aufteilung zurücknehmen – null = nicht angeboten */
+  aufteilen: (() => void) | null; zuruecknehmen: (() => void) | null;
 }) {
   const [mehr, setMehr] = useState(false);
   const ocr = (d.ocr_auszug ?? '').trim();
@@ -599,8 +731,26 @@ function DokumentKarte({ d, waehlbar, gewaehlt, onWahl, vorschau, herunterladen 
         <Text style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={name}>{name}</Text>
       </div>
       <Text className="portal-muted portal-small">
-        {groesse(d.groesse)} · {STATUS_TEXT[d.status] ?? d.status}{d.ziel ? ` · Ziel ${d.ziel === 'lokal' ? 'Ablageordner' : d.ziel === 'paperless' ? 'Paperless' : d.ziel}` : ''}
+        {groesse(d.groesse)} · {d.rolle === 'original' ? 'bleibt im Portal, wird nicht abgelegt' : STATUS_TEXT[d.status] ?? d.status}{d.ziel ? ` · Ziel ${d.ziel === 'lokal' ? 'Ablageordner' : d.ziel === 'paperless' ? 'Paperless' : d.ziel}` : ''}
       </Text>
+      {d.rolle && (
+        <div><ObjectStatus state={d.rolle === 'rechnung' ? 'Information' : 'None'} inverted={d.rolle === 'rechnung'}>{ROLLE_TEXT[d.rolle] ?? d.rolle}</ObjectStatus></div>
+      )}
+      {d.rolle === 'original' && d.hinweis && <Text className="portal-small" style={{ overflowWrap: 'anywhere' }}>{d.hinweis}</Text>}
+      {d.rolle !== 'original' && d.hinweis && /Aufteil|aufgeteilt|E-Rechnung/.test(d.hinweis) && (
+        <Text className="portal-small" style={{ color: 'var(--sapCriticalTextColor)', overflowWrap: 'anywhere' }}>{d.hinweis}</Text>
+      )}
+      {d.rolle !== 'original' && d.pruefung && (
+        <Text className="portal-small" style={{ overflowWrap: 'anywhere', color: d.pruefung.ergebnis === 'alt' ? 'var(--sapNegativeTextColor)' : d.pruefung.ergebnis === 'unklar' ? 'var(--sapCriticalTextColor)' : 'var(--sapPositiveTextColor)' }}>
+          {d.pruefung.text}
+        </Text>
+      )}
+      {(aufteilen || zuruecknehmen) && (
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          {aufteilen && <Link onClick={gesperrt ? undefined : aufteilen}>{d.rolle === 'original' ? 'Aufteilung ändern…' : 'Aufteilen…'}</Link>}
+          {zuruecknehmen && <Link onClick={gesperrt ? undefined : zuruecknehmen}>Aufteilung zurücknehmen</Link>}
+        </div>
+      )}
       {ocr && (
         <Text className="portal-small" style={{ display: 'block', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
           <span className="portal-muted">OCR: </span>{mehr || ocr.length <= 160 ? ocr : `${ocr.slice(0, 160)} …`}
@@ -611,6 +761,14 @@ function DokumentKarte({ d, waehlbar, gewaehlt, onWahl, vorschau, herunterladen 
         <div style={{ display: 'flex', gap: '0.75rem' }}>
           {vorschau && <Link onClick={vorschau}>Vorschau</Link>}
           {herunterladen && <Link onClick={herunterladen}>Herunterladen</Link>}
+        </div>
+      )}
+      {beleg && (
+        <div>
+          <Button design="Transparent" icon="add-document" disabled={gesperrt} onClick={beleg}
+                  tooltip="Beleg lesen und einen neuen Frachtauftrag vorbefüllt öffnen – die E-Mail wird erst nach dem Speichern des Auftrags zugeordnet">
+            Auftrag daraus anlegen
+          </Button>
         </div>
       )}
       {!vorhanden && d.status !== 'ignoriert' && (

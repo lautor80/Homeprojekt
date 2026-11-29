@@ -35,6 +35,8 @@ export interface AngebotEingabe {
   personen: { adrnr?: string | null; anrede?: string | null; vorname?: string | null; nachname?: string | null; geburtsdatum?: string | null; email?: string | null; art?: string | null; training?: string[] }[];
   eintritt: string; email?: string | null; erziehungsberechtigt?: string | null; bemerkung?: string | null;
   kontoinhaber?: string | null; iban?: string | null;
+  /** nur bei der Korrektur: die im Angebot hinterlegte Bankverbindung behalten (sonst wie beim Anlegen: Eingabe bzw. Stamm) */
+  bankBehalten?: boolean;
 }
 /** IBAN gekürzt für die Anzeige im Formular: Land, Prüfziffer und die letzten vier Stellen */
 export const ibanKurz = (iban: string) => { const i = normalisieren(iban); return i.length > 8 ? `${i.slice(0, 4)} •••• •••• ${i.slice(-4)}` : '••••'; };
@@ -113,11 +115,16 @@ export async function angebotKandidaten(db: Db, suche: string) {
   }));
 }
 
-/** Angebot vorbereiten: Stammdaten übernehmen, Verträge nach den Regeln des Online-Antrags prüfen, Link erzeugen */
-export async function angebotAnlegen(tx: Db, e: AngebotEingabe, wer: string): Promise<{ id: number; nummer: string; token: string; email: string; name: string; gueltigBis: string }> {
+/**
+ * Inhalt eines Angebots aus der Eingabe des Vorstands: Stammdaten übernehmen, Verträge nach den Regeln des Online-Antrags prüfen.
+ * `alt`: Korrektur eines bestehenden Angebots – der bisherige Eintritt bleibt zulässig (auch wenn er inzwischen vergangen ist),
+ * die hinterlegte Bankverbindung kann behalten werden und das Angebot selbst zählt nicht als „bereits offenes“ des Schnupperers.
+ */
+async function angebotVorbereiten(tx: Db, e: AngebotEingabe, alt?: { id: number; daten: AngebotDaten })
+  : Promise<{ daten: AngebotDaten; email: string; schnupperAdrnr: string | null; name: string }> {
   if (!e.personen.length) throw new BusinessError('Bitte mindestens eine Person angeben.');
   if (e.personen.length > MAX_PERSONEN) throw new BusinessError(`Höchstens ${MAX_PERSONEN} Personen je Antrag.`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.eintritt) || e.eintritt < heute()) throw new BusinessError('Der Eintritt kann frühestens heute sein.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.eintritt) || (e.eintritt < heute() && e.eintritt !== alt?.daten.eintritt)) throw new BusinessError('Der Eintritt kann frühestens heute sein.');
   const { arten } = await vertragsarten(tx, e.eintritt);
   const art = new Map(arten.map((a) => [a.art, { ...a, kategorie: kategorieVon(a.art, a.name) }]));
   const personen: AngebotPerson[] = [];
@@ -125,6 +132,7 @@ export async function angebotAnlegen(tx: Db, e: AngebotEingabe, wer: string): Pr
   let bank: AngebotDaten['bank'] = null;
   /** je Person: aktives Mitglied? (Vertragsänderung – Mitgliedschaft optional) */
   const mitglied: boolean[] = [];
+  const ANREDEN = ['Herr', 'Frau', 'Divers'];
   for (const [i, x] of e.personen.entries()) {
     mitglied[i] = false;
     let p: AngebotPerson;
@@ -138,9 +146,13 @@ export async function angebotAnlegen(tx: Db, e: AngebotEingabe, wer: string): Pr
         throw new BusinessError(`${condense(`${leer(m.vorname)} ${leer(m.nachname)}`)} ist ausgetreten (${m.austritt}) – Wiedereintritt bitte über den Mitgliederstamm.`);
       }
       mitglied[i] = !!(leer(m.mitglnrn) || m.eintritt);
+      // Anrede/Geburtsdatum: der Stamm hat Vorrang; fehlt dort die Angabe (z. B. Schnupperer), gilt die im Dialog erfasste –
+      // nur im Angebot, der Stamm wird hier nicht geändert
+      const geb: string | null = m.geburtsdatum ?? (x.geburtsdatum || null);
+      if (!m.geburtsdatum && geb && geb > heute()) throw new BusinessError(`${condense(`${leer(m.vorname)} ${leer(m.nachname)}`)}: Bitte ein gültiges Geburtsdatum angeben.`);
       p = {
-        adrnr: m.adrnr, anrede: ['Herr', 'Frau', 'Divers'].includes(leer(m.anrede)) ? leer(m.anrede) : '', vorname: leer(m.vorname), nachname: leer(m.nachname),
-        geburtsdatum: m.geburtsdatum ?? null, email: leer(m.email) || null, telefon: leer(m.telefon6) || leer(m.telefon) || null, art: null, training: [],
+        adrnr: m.adrnr, anrede: ANREDEN.includes(leer(m.anrede)) ? leer(m.anrede) : ANREDEN.includes(leer(x.anrede)) ? leer(x.anrede) : '', vorname: leer(m.vorname), nachname: leer(m.nachname),
+        geburtsdatum: geb, email: leer(m.email) || null, telefon: leer(m.telefon6) || leer(m.telefon) || null, art: null, training: [],
       };
       if (i === 0) {
         adresse = { strasse: leer(m.strasse), plz: leer(m.plz), ort: leer(m.ort), telefon: p.telefon ?? null };
@@ -187,25 +199,77 @@ export async function angebotAnlegen(tx: Db, e: AngebotEingabe, wer: string): Pr
   if (leer(e.iban)) {
     if (!ibanGueltig(normalisieren(leer(e.iban)))) throw new BusinessError('Die IBAN ist ungültig (Prüfziffer/Länge).');
     bank = { kontoinhaber: condense(e.kontoinhaber ?? '') || `${personen[0].vorname} ${personen[0].nachname}`, iban: normalisieren(leer(e.iban)), bic: null, zahler_adrnr: null };
+  } else if (e.bankBehalten && alt?.daten.bank) {
+    // Korrektur: hinterlegte Bankverbindung bleibt – nur solange der Antragsteller derselbe ist (sonst gilt wieder der Stamm)
+    const p0 = alt.daten.personen[0];
+    const gleich = p0.adrnr || personen[0].adrnr ? (p0.adrnr ?? null) === (personen[0].adrnr ?? null)
+      : normName(`${p0.vorname} ${p0.nachname}`) === namen[0];
+    if (gleich) bank = alt.daten.bank;
+  }
+  // Schnuppertraining: Person 1 ist Schnupperer (noch kein Mitglied) → Angebot mit dem Schnupper-Datensatz verknüpfen,
+  // höchstens ein offenes Angebot je Schnupperer, Erziehungsberechtigte aus der Schnupper-Anmeldung
+  let schnupperAdrnr: string | null = null;
+  let schnupperErz = '';
+  if (personen[0].adrnr && !mitglied[0]) {
+    const [st] = await tx`select adrnr, erziehungsberechtigt from tco.schnupper where adrnr = ${personen[0].adrnr} and status <> 'MITGLIED' for update`;
+    if (st) {
+      schnupperAdrnr = st.adrnr as string;
+      schnupperErz = condense(leer(st.erziehungsberechtigt));
+      const [offen] = await tx`select nummer from tco.vertragsangebote
+                                where schnupper_adrnr = ${schnupperAdrnr} and id <> ${alt?.id ?? 0} and status = 'OFFEN' and gueltig_bis >= ${heute()} order by id desc limit 1`;
+      if (offen) throw new BusinessError(`Für ${personen[0].vorname} ${personen[0].nachname} gibt es bereits das offene Vertragsangebot ${offen.nummer} – bitte dort erneuern oder zurückziehen.`);
+    }
   }
   const daten: AngebotDaten = {
-    bank, personen, ...adresse, email, vertragsaenderung, erziehungsberechtigt: condense(e.erziehungsberechtigt ?? '') || null, eintritt: e.eintritt,
+    bank, personen, ...adresse, email, vertragsaenderung, erziehungsberechtigt: condense(e.erziehungsberechtigt ?? '') || schnupperErz || null, eintritt: e.eintritt,
     bemerkung: (e.bemerkung ?? '').trim() || null,
   };
+  return { daten, email, schnupperAdrnr, name: `${personen[0].vorname} ${personen[0].nachname}` };
+}
+
+/** Angebot vorbereiten: Stammdaten übernehmen, Verträge nach den Regeln des Online-Antrags prüfen, Link erzeugen */
+export async function angebotAnlegen(tx: Db, e: AngebotEingabe, wer: string): Promise<{ id: number; nummer: string; token: string; email: string; name: string; gueltigBis: string }> {
+  const { daten, email, schnupperAdrnr, name } = await angebotVorbereiten(tx, e);
   const jahr = heute().slice(0, 4);
   const [{ n }] = await tx`select core.next_number('TCO_ANGEBOT', ${Number(jahr)})::int as n`;
   const nummer = `VA-${jahr}-${String(n).padStart(4, '0')}`;
   const token = randomBytes(32).toString('base64url');
   const gueltigBis = addTage(heute(), ANGEBOT_TAGE);
-  const [r] = await tx`insert into tco.vertragsangebote (nummer, token_hash, daten, email, gueltig_bis, erstellt_von)
-                       values (${nummer}, ${sha256(token)}, ${tx.json(daten as never)}, ${email}, ${gueltigBis}, ${wer}) returning id`;
-  return { id: Number(r.id), nummer, token, email, name: `${personen[0].vorname} ${personen[0].nachname}`, gueltigBis };
+  const [r] = await tx`insert into tco.vertragsangebote (nummer, token_hash, daten, email, gueltig_bis, erstellt_von, schnupper_adrnr)
+                       values (${nummer}, ${sha256(token)}, ${tx.json(daten as never)}, ${email}, ${gueltigBis}, ${wer}, ${schnupperAdrnr}) returning id`;
+  return { id: Number(r.id), nummer, token, email, name, gueltigBis };
+}
+
+/**
+ * Angebot korrigieren (nur solange es offen ist, auch abgelaufen): Inhalt wie beim Anlegen neu prüfen und ersetzen. Die Nummer
+ * bleibt, der bisherige Link wird ungültig – es gibt einen neuen Link (wieder 30 Tage, Fehlversuche und „geöffnet“ zurückgesetzt),
+ * damit die Person nur noch den berichtigten Stand bestätigen kann. Die Änderung steht im Änderungsprotokoll.
+ */
+export async function angebotAendern(tx: Db, id: number, e: AngebotEingabe): Promise<{ id: number; nummer: string; token: string; email: string; name: string; gueltigBis: string }> {
+  const [alt] = await tx`select id, nummer, status, daten from tco.vertragsangebote where id = ${id} for update`;
+  if (!alt) throw new BusinessError('Vertragsangebot nicht gefunden.', 404);
+  if (alt.status !== 'OFFEN') throw new BusinessError(`Das Vertragsangebot ${alt.nummer} ist bereits ${alt.status === 'ANGENOMMEN' ? 'angenommen' : 'zurückgezogen'} – korrigieren lässt sich nur ein offenes Angebot.`);
+  const { daten, email, schnupperAdrnr, name } = await angebotVorbereiten(tx, e, { id, daten: alt.daten as AngebotDaten });
+  const token = randomBytes(32).toString('base64url');
+  const gueltigBis = addTage(heute(), ANGEBOT_TAGE);
+  await tx`update tco.vertragsangebote
+              set daten = ${tx.json(daten as never)}, email = ${email}, schnupper_adrnr = ${schnupperAdrnr},
+                  token_hash = ${sha256(token)}, gueltig_bis = ${gueltigBis}, versuche = 0, geoeffnet_am = null
+            where id = ${id}`;
+  return { id, nummer: alt.nummer as string, token, email, name, gueltigBis };
 }
 
 /** neuer Link (der alte wird ungültig), Gültigkeit wieder 30 Tage, Fehlversuche zurückgesetzt */
 export async function angebotErneuern(tx: Db, id: number): Promise<{ nummer: string; token: string; email: string; name: string; gueltigBis: string }> {
   const token = randomBytes(32).toString('base64url');
   const gueltigBis = addTage(heute(), ANGEBOT_TAGE);
+  // Schnupperer: höchstens ein offenes Angebot – ein abgelaufenes nicht neu senden, wenn inzwischen ein neueres offen ist
+  const [alt] = await tx`select schnupper_adrnr from tco.vertragsangebote where id = ${id} and status = 'OFFEN' for update`;
+  if (alt?.schnupper_adrnr) {
+    const [offen] = await tx`select nummer from tco.vertragsangebote
+                              where schnupper_adrnr = ${alt.schnupper_adrnr} and id <> ${id} and status = 'OFFEN' and gueltig_bis >= ${heute()} limit 1`;
+    if (offen) throw new BusinessError(`Für diese Person gibt es bereits das offene Vertragsangebot ${offen.nummer} – bitte dieses verwenden oder zurückziehen.`);
+  }
   const [r] = await tx`update tco.vertragsangebote set token_hash = ${sha256(token)}, gueltig_bis = ${gueltigBis}, versuche = 0, geoeffnet_am = null
                         where id = ${id} and status = 'OFFEN' returning nummer, email, daten`;
   if (!r) throw new BusinessError('Angebot nicht gefunden oder bereits angenommen/zurückgezogen.', 404);
@@ -220,8 +284,9 @@ export async function angebotZurueckziehen(tx: Db, id: number): Promise<string> 
 }
 
 export async function angeboteLesen(db: Db, alle: boolean) {
-  const rows = await db`select id, nummer, status, daten, email, gueltig_bis::text as gueltig_bis, erstellt_am, erstellt_von, geoeffnet_am, antrag
-                          from tco.vertragsangebote ${alle ? db`` : db`where status = 'OFFEN'`}
+  const rows = await db`select id, nummer, status, daten, email, gueltig_bis::text as gueltig_bis, erstellt_am, erstellt_von, geoeffnet_am, antrag,
+                               (select s.nummer from tco.schnupper s where s.adrnr = a.schnupper_adrnr) as schnupper
+                          from tco.vertragsangebote a ${alle ? db`` : db`where status = 'OFFEN'`}
                          order by status = 'OFFEN' desc, erstellt_am desc limit 200`;
   const h = heute();
   return rows.map((r) => {
@@ -229,9 +294,37 @@ export async function angeboteLesen(db: Db, alle: boolean) {
     return {
       id: Number(r.id), nummer: r.nummer, status: r.status === 'OFFEN' && r.gueltig_bis < h ? 'ABGELAUFEN' : r.status,
       email: r.email, gueltig_bis: r.gueltig_bis, erstellt_am: r.erstellt_am, erstellt_von: r.erstellt_von, geoeffnet_am: r.geoeffnet_am, antrag: r.antrag,
+      /** ST-Nummer, wenn das Angebot aus dem Schnuppertraining stammt */
+      schnupper: (r.schnupper as string | null) ?? null,
       eintritt: d.eintritt, personen: d.personen.map((p) => ({ name: `${p.vorname} ${p.nachname}`, stamm: !!p.adrnr, art: p.art ?? null, training: p.training })),
     };
   });
+}
+
+/** Bestand eines aktiven Mitglieds im Angebot: laufende Vertragsarten und Mitgliedschaften, die mit der Umstellung enden */
+export interface AngebotBestand { laufend: string[]; endet: string[] }
+
+/**
+ * Was sich für bestehende Mitglieder tatsächlich ändert (wie bei der Übernahme, logik.ts → vertragsaenderung): je Person die Arten
+ * der laufenden Verträge (gewählte Einheiten, die schon laufen, bleiben unverändert) und die Namen der bisherigen Mitgliedschaften,
+ * die enden, weil eine neue dazukommt (eigene Beitragsart bzw. Familienbeitrag). `null`: kein aktives Mitglied (Neuaufnahme).
+ */
+export async function angebotBestand(db: Db, d: AngebotDaten): Promise<(AngebotBestand | null)[]> {
+  const stichtag = d.eintritt < heute() ? heute() : d.eintritt;
+  const out: (AngebotBestand | null)[] = [];
+  for (const [i, p] of d.personen.entries()) {
+    const [m] = p.adrnr ? await db`select mitglnrn, eintritt from tco.mitglieder where adrnr = ${p.adrnr}` : [];
+    if (!m || !(leer(m.mitglnrn) || m.eintritt)) { out.push(null); continue; }
+    const vt = await db`select art, artname from tco.vertraege where adrnr = ${p.adrnr!} and (vertragende is null or vertragende >= ${stichtag}) order by vertragnr`;
+    const laufend = vt.map((v) => leer(v.art));
+    // neue Mitgliedschaft: beim Antragsteller die gewählte Art, bei weiteren Personen der Familienbeitrag des Antragstellers
+    const neu = (i === 0 ? p.art : d.personen[0].art) ?? '';
+    const endet = neu && !laufend.includes(neu)
+      ? vt.filter((v) => leer(v.art) !== neu && kategorieVon(leer(v.art), leer(v.artname)) === 'MITGLIEDSCHAFT').map((v) => leer(v.artname) || leer(v.art))
+      : [];
+    out.push({ laufend, endet });
+  }
+  return out;
 }
 
 /** gültiges, offenes Angebot zum Link (für Update gesperrt) */
@@ -248,7 +341,7 @@ async function zumToken(tx: Db, token: string) {
  * damit die Transaktion den Zähler sichert). Ohne hinterlegtes Geburtsdatum genügt der Link.
  */
 export async function angebotOeffnen(tx: Db, token: string, geburtsdatum: string | null):
-  Promise<{ geburtsdatumNoetig: true } | { fehler: string } | { nummer: string; daten: Omit<AngebotDaten, 'personen' | 'bank'> & { personen: Omit<AngebotPerson, 'adrnr'>[]; bank: { kontoinhaber: string; iban: string } | null } }> {
+  Promise<{ geburtsdatumNoetig: true } | { fehler: string } | { nummer: string; daten: Omit<AngebotDaten, 'personen' | 'bank'> & { personen: (Omit<AngebotPerson, 'adrnr'> & { bestand: AngebotBestand | null })[]; bank: { kontoinhaber: string; iban: string } | null } }> {
   const a = await zumToken(tx, token);
   const soll = a.daten.personen[0].geburtsdatum;
   if (soll) {
@@ -261,10 +354,12 @@ export async function angebotOeffnen(tx: Db, token: string, geburtsdatum: string
   }
   await tx`update tco.vertragsangebote set geoeffnet_am = coalesce(geoeffnet_am, now()) where id = ${a.id}`;
   const d = a.daten;
+  // bestehende Mitglieder: was schon läuft und welche Mitgliedschaft mit der Umstellung endet – damit das Formular nichts als „neu“ ausweist
+  const bestand = await angebotBestand(tx, d);
   return {
     nummer: a.nummer,
     // IBAN nur gekürzt nach außen – bei „Bestätigen“ nimmt der Server die gespeicherte
-    daten: { ...d, eintritt: d.eintritt < heute() ? heute() : d.eintritt, personen: d.personen.map(({ adrnr: _a, ...p }) => p),
+    daten: { ...d, eintritt: d.eintritt < heute() ? heute() : d.eintritt, personen: d.personen.map(({ adrnr: _a, ...p }, i) => ({ ...p, bestand: bestand[i] })),
       bank: d.bank ? { kontoinhaber: d.bank.kontoinhaber, iban: ibanKurz(d.bank.iban) } : null },
   };
 }
@@ -297,4 +392,54 @@ export async function angebotAnnehmen(tx: Db, token: string, personen: { vorname
   });
   await tx`update tco.vertragsangebote set status = 'ANGENOMMEN', antrag = ${antrag} where id = ${a.id}`;
   return { nummer: a.nummer, adrnr };
+}
+
+/**
+ * Inhalt eines Vertragsangebots für die Verwaltung (Kassenwart): alle vorbelegten Angaben, wie sie die Person beim Öffnen sieht,
+ * dazu Bankverbindung (Klartext nur mit Bankdaten-Berechtigung – maskiert in der Route) und der Versand laut Mailprotokoll
+ * (nur Zeit, Empfänger, Betreff, Status – der Mailtext enthält den Link und wird nicht angezeigt).
+ */
+export async function angebotDetail(db: Db, id: number) {
+  const [r] = await db`select id, nummer, status, daten, email, gueltig_bis::text as gueltig_bis, erstellt_am, erstellt_von, geoeffnet_am, versuche, antrag,
+                              (select s.nummer from tco.schnupper s where s.adrnr = a.schnupper_adrnr) as schnupper
+                         from tco.vertragsangebote a where id = ${id}`;
+  if (!r) throw new BusinessError('Vertragsangebot nicht gefunden.', 404);
+  const d = r.daten as AngebotDaten;
+  let zahler: string | null = null;
+  if (d.bank?.zahler_adrnr) {
+    const [z] = await db`select vorname, nachname from tco.mitglieder where adrnr = ${d.bank.zahler_adrnr}`;
+    zahler = z ? condense(`${leer(z.vorname)} ${leer(z.nachname)}`) : d.bank.zahler_adrnr;
+  }
+  // nur solange das Angebot offen ist: danach hat die Übernahme den Bestand bereits verändert
+  const bestand = r.status === 'OFFEN' ? await angebotBestand(db, d) : [];
+  // Dublette: Person wird neu aufgenommen, obwohl es unter demselben Namen schon ein aktives Mitglied gibt (anderer Stammsatz,
+  // z. B. aus der Schnupper-Anmeldung) – die Übernahme würde scheitern bzw. die Umstellung den falschen Stammsatz treffen
+  const hinweise: string[] = [];
+  if (r.status === 'OFFEN') {
+    for (const [i, p] of d.personen.entries()) {
+      if (bestand[i]) continue;
+      const doppelt = await db`select adrnr, mitglnrn from tco.mitglieder
+                                where lower(btrim(vorname)) = ${p.vorname.trim().toLowerCase()} and lower(btrim(nachname)) = ${p.nachname.trim().toLowerCase()}
+                                  and adrnr <> ${p.adrnr ?? ''} and (coalesce(mitglnrn, '') <> '' or eintritt is not null) and (austritt is null or austritt >= current_date)
+                                order by adrnr limit 3`;
+      for (const x of doppelt) {
+        hinweise.push(`${p.vorname} ${p.nachname} wird hier neu aufgenommen${p.adrnr ? ` (Stamm ${p.adrnr})` : ''}, ist aber bereits aktives Mitglied Nr. ${leer(x.mitglnrn) || '–'} (Stamm ${x.adrnr}). `
+          + 'Für eine Vertragsumstellung bitte das Angebot korrigieren und das bestehende Mitglied wählen.');
+      }
+    }
+  }
+  const versand = await db`select zeit, an, betreff, status, fehler from core.mail_protokoll
+                            where anwendung = 'Mitgliedsantrag' and objekt = ${r.nummer} order by zeit desc limit 20`;
+  return {
+    id: Number(r.id), nummer: r.nummer as string,
+    status: (r.status === 'OFFEN' && r.gueltig_bis < heute() ? 'ABGELAUFEN' : r.status) as string,
+    email: r.email as string, gueltig_bis: r.gueltig_bis as string, erstellt_am: r.erstellt_am, erstellt_von: (r.erstellt_von as string | null) ?? null,
+    geoeffnet_am: r.geoeffnet_am ?? null, versuche: Number(r.versuche ?? 0), antrag: (r.antrag as string | null) ?? null, schnupper: (r.schnupper as string | null) ?? null,
+    personen: d.personen.map((p, i) => ({ ...p, adrnr: p.adrnr ?? null, email: p.email ?? null, telefon: p.telefon ?? null, art: p.art ?? null, training: p.training ?? [], bestand: bestand[i] ?? null })),
+    strasse: d.strasse, plz: d.plz, ort: d.ort, telefon: d.telefon ?? null, erziehungsberechtigt: d.erziehungsberechtigt ?? null,
+    eintritt: d.eintritt, bemerkung: d.bemerkung ?? null, vertragsaenderung: !!d.vertragsaenderung,
+    bank: d.bank ? { kontoinhaber: d.bank.kontoinhaber, iban: d.bank.iban, bic: d.bank.bic ?? null, zahler } : null,
+    hinweise,
+    versand: versand.map((v) => ({ zeit: v.zeit, an: v.an as string, betreff: v.betreff as string, status: v.status as string, fehler: (v.fehler as string | null) ?? null })),
+  };
 }

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AnalyticalTable, Bar, Button, DatePicker, Dialog, FlexBox, Input, Label, MessageStrip, ObjectStatus, Option, Panel, Select, Switch, Text, Title,
+  Button, DatePicker, Dialog, FlexBox, Input, Label, MessageStrip, ObjectStatus, Option, Panel, Select, Switch, Text, Title,
 } from '@ui5/webcomponents-react';
+import { ResponsiveTable } from '@core/components/ResponsiveTable';
+import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
@@ -98,7 +100,7 @@ export function BeitragDialog({ art, edit: darf, onClose }: { art: string | null
   const titel = !d ? 'Beitrag' : d.neu ? 'Neuer Beitrag' : `Beitrag ${d.art} – ${d.bezeichnung}`;
   return createPortal(
     <Dialog open headerText={titel} onClose={() => onClose()} resizable style={{ width: 'min(860px, 95vw)' }}
-            footer={<Bar startContent={d && !d.neu ? <ChangeHistoryButton objectType="BEITRAG" objectKey={d.art} /> : undefined}
+            footer={<FussLeiste startContent={d && !d.neu ? <ChangeHistoryButton objectType="BEITRAG" objectKey={d.art} /> : undefined}
                          endContent={<>
                            {edit && <Button design="Emphasized" disabled={!d || busy} onClick={sichern}>Sichern</Button>}
                            <Button onClick={() => onClose()}>{edit ? 'Abbrechen' : 'Schließen'}</Button>
@@ -133,7 +135,7 @@ export function BeitragDialog({ art, edit: darf, onClose }: { art: string | null
 
           <Title level="H5" style={{ margin: '1rem 0 0.25rem' }}>Beträge je Zeitraum</Title>
           {preise.length > 0 && (
-            <AnalyticalTable minRows={1} columns={prCols} data={preise} visibleRows={Math.min(preise.length, 8)} rowHeight={44}
+            <ResponsiveTable minRows={1} columns={prCols} data={preise} visibleRows={Math.min(preise.length, 8)} rowHeight={44}
                              withRowHighlight highlightField={(r: Record<string, any>) => r.state} />
           )}
           {edit && (
@@ -154,7 +156,7 @@ export function BeitragDialog({ art, edit: darf, onClose }: { art: string | null
 
           {!d.neu && (
             <Panel collapsed headerText={`Verträge zur Beitragsart (${d.vertraege.filter((v) => v.laeuft).length} laufend, ${d.vertraege.length} gesamt)`} style={{ marginTop: '1rem' }}>
-              <AnalyticalTable minRows={1} columns={vtCols} data={d.vertraege} visibleRows={Math.min(Math.max(d.vertraege.length, 1), 8)} rowHeight={44}
+              <ResponsiveTable minRows={1} columns={vtCols} data={d.vertraege} visibleRows={Math.min(Math.max(d.vertraege.length, 1), 8)} rowHeight={44}
                                noDataText="Keine Verträge zu dieser Beitragsart" sortable
                                withRowHighlight highlightField={(r: Record<string, any>) => (r.laeuft ? 'Positive' : 'None')} />
               <Attributes narrow>

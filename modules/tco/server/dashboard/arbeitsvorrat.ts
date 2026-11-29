@@ -30,6 +30,7 @@ import { aufgaben as projektzeitAufgaben } from '../projekte/zeiten.js';
 import { funktionAktiv } from '../../../../server/src/funktionsschalter.js';
 import { aufgaben as mahnAufgaben } from '../mahnung/lauf.js';
 import { P_MAHN } from '../mahnung/logik.js';
+import { aufgaben as vorstandAufgaben, P_VS } from '../vorstand/logik.js';
 
 // Der Typ gehört seit #232 (V2) dem Kern – der Arbeitsvorrat steht auf der Startseite für alle Anwendungen
 export type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
@@ -62,6 +63,8 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   if (can(req, 'tco.projekte:edit')) out.push(...await projektzeitAufgaben(db));
   // Mahnwesen: Vorschlag freigeben, Forderung nach der letzten Stufe manuell klären, nicht per E-Mail erreichbare Schuldner, fehlgeschlagener Lauf
   if (can(req, P_MAHN.display)) out.push(...await mahnAufgaben(db));
+  // Vorstandssitzungen: fällige und überfällige Aufgaben aus den Protokollen, Protokolle im Entwurf für die Freigabe
+  if (can(req, P_VS.edit) || can(req, P_VS.approve)) out.push(...await vorstandAufgaben(db, { aufgaben: can(req, P_VS.edit), freigabe: can(req, P_VS.approve) }));
 
   // Kassenwart (#232, E3): aus der Zeit der doppelten Pflege steht in den Gläubigerdaten noch eine andere IBAN als beim Verein –
   // einmalige Entscheidung, bis dahin zieht die Lastschrift weiter über das bisherige Konto ein
@@ -380,6 +383,24 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
         titel: r.status === 'OFFEN' ? `Kündigung freigeben: ${name}` : `Kündigungsbestätigung prüfen und senden: ${name}`,
         text: `${r.text}${r.grund ? ` Grund: ${r.grund}` : ''}`,
         datum: r.eingang, pfad: `/tco/mitglieder?adrnr=${r.adrnr}`, aktion: { art: 'KUENDIGUNG', id: r.id },
+      });
+    }
+  }
+  // Beitragswechsel und Jugendtraining aus „Meine Mitgliedschaft“: Der Vorstand gibt frei, danach geht die Mitgliederinformation
+  // per E-Mail an das Mitglied; ging sie nicht hinaus, bleibt der Antrag hier (erneut senden oder ohne E-Mail abschließen)
+  if (can(req, 'tco.mitglieder:edit')) {
+    const rows = await db`
+      select a.id::int as id, a.status, a.typ, a.adrnr, a.text, a.eingang::text as eingang, a.benutzer, m.vorname, m.nachname
+        from tco.mg_aenderungen a join tco.mitglieder m on m.adrnr = a.adrnr
+       where a.status in ('OFFEN', 'FREIGEGEBEN') order by a.eingang, a.id`;
+    for (const r of rows) {
+      const name = `${r.vorname ?? ''} ${r.nachname ?? ''}`.trim() || r.benutzer;
+      const was = r.typ === 'BEITRAGSWECHSEL' ? 'Beitragswechsel' : 'Jugendtraining';
+      out.push({
+        key: `MG_AENDERUNG:${r.id}`, bereich: 'Vorstand', icon: r.typ === 'BEITRAGSWECHSEL' ? 'switch-classes' : 'family-care', state: r.status === 'OFFEN' ? 'Critical' : 'Negative',
+        titel: r.status === 'OFFEN' ? `${was} freigeben: ${name}` : `Mitgliederinformation nicht gesendet: ${name}`,
+        text: `${r.text}${r.benutzer && r.status === 'OFFEN' ? ` – eingereicht von ${r.benutzer}` : ''}`,
+        datum: r.eingang, pfad: `/tco/mitglieder?adrnr=${r.adrnr}`, aktion: { art: 'MG_AENDERUNG', id: r.id },
       });
     }
   }

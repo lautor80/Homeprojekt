@@ -32,7 +32,12 @@ services:
     command: ["gotenberg", "--chromium-disable-javascript=true"]
 
   app:
-    build: .
+    build:
+      context: .
+      # aktive Version für „Stand TT.MM. HH:MM“ neben dem Logo – update.sh/install.sh setzen sie aus dem Git-Stand
+      args:
+        BUILD_SHA: ${BUILD_SHA:-}
+        BUILD_ZEIT: ${BUILD_ZEIT:-}
     image: ${COMPOSE_PROJECT_NAME:-portal}-app:latest
     restart: unless-stopped
     depends_on:
