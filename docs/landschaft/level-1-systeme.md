@@ -13,10 +13,10 @@ flowchart LR
   subgraph STACK["Heimserver · Docker-Stack (Portainer)"]
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
       B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Präsentationen<br/>Vereinskalender<br/>Checklisten<br/>Vorstandssitzungen<br/>Fanshop"]
-      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Schaden melden<br/>Mannschaftsmeldung"]
+      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Mitglieder-Analyse"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
-      B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
+      B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
       B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenschlüssel<br/>Serienbuchung<br/>Platzverwaltung<br/>Produkte und Preise"]
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch"]
       B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände"]
@@ -83,6 +83,7 @@ flowchart LR
 | Mein Bereich | Meine Zeiten | `/tco/meine-zeiten` | `tco.jtmeine:edit\|tco.projektzeiten:edit` | Trainingszeiten und Projektstunden zurückmelden |
 | Mein Bereich | Schaden melden | `/tco/schaden` | `tco.schaden:melden` | Etwas kaputt auf der Anlage? Mit Foto melden |
 | Mein Bereich | Mannschaftsmeldung | `/tco/mannschaftsmeldung` | `tco.mannschaftsmeldung:melden` | Für die nächste Saison angeben, in welchen Mannschaften du spielst |
+| Mein Bereich | Trainingsplan | `/tco/mein-trainingsplan` | `tco.trainingsplan:display` | Wann ist Jugendtraining? Ferien, Feiertage, Sondertermine – als PDF |
 | Mitglieder | Mitglieder | `/tco/mitglieder` | `tco.mitglieder:display` | Stammdaten, Verträge, SEPA, Unterlagen |
 | Mitglieder | Mitgliedergruppen | `/tco/gruppen` | `tco.gruppen:display` | Kategorien, Gruppen und Mannschaften im Baum |
 | Mitglieder | Rundschreiben | `/tco/rundschreiben` | `tco.rundschreiben:display` | E-Mails an alle Mitglieder oder Gruppen, Versandprotokoll |
@@ -97,7 +98,7 @@ flowchart LR
 | Sport | Anmeldematrix | `/tco/anmeldematrix` | `tco.anmeldematrix:display` | Mannschaftsmeldung je Saison: fest, Ersatz oder nicht – je Mitglied und Mannschaft |
 | Jugend | Teilnehmer Jugendtraining | `/tco/teilnehmer` | `tco.teilnehmer:display` | Trefferliste, Mitglieder/Familienbeitrag, Trainingszeiten je Saison, E-Mail |
 | Jugend | Schnuppertraining | `/tco/schnuppertraining` | `tco.schnupper:display` | Anmeldungen, Einheiten, Beitrittslink |
-| Jugend | Trainingsplan | `/tco/trainingsplan` | `tco.trainingsplan:display` | Jahreskalender Jugendtraining: Ferien, Feiertage, Sondertermine – zum Ausdrucken |
+| Jugend | Trainingsplan erstellen | `/tco/trainingsplan` | `tco.trainingsplan:edit` | Jahreskalender Jugendtraining: Vorgaben, Sondertermine, Freigabe, Ausdruck |
 | Jugend | Abrechnung Jugendtraining | `/tco/jugendtraining` | `tco.jt:display` | Trainingszeiten, Zeitnachweise, Trainerentgelte |
 | Jugend | Altersklassen Folgejahr | `/tco/altersklassen` | `tco.altersklassen:display` | Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter |
 | Tennishalle | Hallenabrechnung | `/tco/halle` | `tco.halle:display` | EP3-Buchungen abrechnen |

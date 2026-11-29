@@ -14,7 +14,7 @@ import { Theke } from './verzehr/Theke';
 import { Verzehrbuch, VerzehrKapitel } from './verzehr/Verzehrbuch';
 import { Kalender } from './kalender/Kalender';
 import { Checklisten } from './checklisten/Checklisten';
-import { Trainingsplan } from './trainingsplan/Trainingsplan';
+import { Trainingsplan, TrainingsplanAnsicht } from './trainingsplan/Trainingsplan';
 import { Vorstand } from './vorstand/Vorstand';
 import { Sitzung } from './vorstand/Sitzung';
 import { Fanshop } from './Fanshop';
@@ -190,6 +190,7 @@ const mod: WebModule = {
             { text: 'Meine Zeiten', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
             { text: 'Schaden melden', icon: 'camera', path: '/tco/schaden', permission: 'tco.schaden:melden' },
             { text: 'Mannschaftsmeldung', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
+            { text: 'Trainingsplan', icon: 'appointment-2', path: '/tco/mein-trainingsplan', permission: 'tco.trainingsplan:display' },
           ],
         },
         {
@@ -220,7 +221,7 @@ const mod: WebModule = {
           children: [
             { text: 'Teilnehmer Jugendtraining', icon: 'family-protection', path: '/tco/teilnehmer', permission: 'tco.teilnehmer:display' },
             { text: 'Schnuppertraining', icon: 'physical-activity', path: '/tco/schnuppertraining', permission: 'tco.schnupper:display' },
-            { text: 'Trainingsplan', icon: 'date-time', path: '/tco/trainingsplan', permission: 'tco.trainingsplan:display' },
+            { text: 'Trainingsplan erstellen', icon: 'date-time', path: '/tco/trainingsplan', permission: 'tco.trainingsplan:edit' },
             { text: 'Abrechnung Jugendtraining', icon: 'timesheet', path: '/tco/jugendtraining', permission: 'tco.jt:display' },
             { text: 'Altersklassen Folgejahr', icon: 'future', path: '/tco/altersklassen', permission: 'tco.altersklassen:display' },
           ],
@@ -295,7 +296,8 @@ const mod: WebModule = {
     { path: '/tco/serienbuchung', component: Serienbuchung, permission: 'tco.platz:serie' },
     { path: '/tco/sollstellung', component: Sollstellung, permission: 'tco.soll:display' },
     { path: '/tco/jugendtraining', component: Jugendtraining, permission: 'tco.jt:display' },
-    { path: '/tco/trainingsplan', component: Trainingsplan, permission: 'tco.trainingsplan:display' },
+    { path: '/tco/trainingsplan', component: Trainingsplan, permission: 'tco.trainingsplan:edit' },
+    { path: '/tco/mein-trainingsplan', component: TrainingsplanAnsicht, permission: 'tco.trainingsplan:display' },
     { path: '/tco/clubhaus', component: Clubhaus, permission: 'tco.clubhaus:display' },
     { path: '/tco/kalender', component: Kalender, permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { path: '/tco/checklisten', component: Checklisten, permission: 'tco.checklisten:display' },
@@ -377,7 +379,7 @@ const mod: WebModule = {
     { text: 'Anmeldematrix', subtitle: 'Mannschaftsmeldung je Saison: fest, Ersatz oder nicht – je Mitglied und Mannschaft', icon: 'table-view', path: '/tco/anmeldematrix', permission: 'tco.anmeldematrix:display' },
     { text: 'Teilnehmer Jugendtraining', subtitle: 'Trefferliste, Mitglieder/Familienbeitrag, Trainingszeiten je Saison, E-Mail', icon: 'family-protection', path: '/tco/teilnehmer', permission: 'tco.teilnehmer:display' },
     { text: 'Schnuppertraining', subtitle: 'Anmeldungen, Einheiten, Beitrittslink', icon: 'physical-activity', path: '/tco/schnuppertraining', permission: 'tco.schnupper:display' },
-    { text: 'Trainingsplan', subtitle: 'Jahreskalender Jugendtraining: Ferien, Feiertage, Sondertermine – zum Ausdrucken', icon: 'date-time', path: '/tco/trainingsplan', permission: 'tco.trainingsplan:display' },
+    { text: 'Trainingsplan erstellen', subtitle: 'Jahreskalender Jugendtraining: Vorgaben, Sondertermine, Freigabe, Ausdruck', icon: 'date-time', path: '/tco/trainingsplan', permission: 'tco.trainingsplan:edit' },
     { text: 'Abrechnung Jugendtraining', subtitle: 'Trainingszeiten, Zeitnachweise, Trainerentgelte', icon: 'family-care', path: '/tco/jugendtraining', permission: 'tco.jt:display' },
     { text: 'Altersklassen Folgejahr', subtitle: 'Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter', icon: 'future', path: '/tco/altersklassen', permission: 'tco.altersklassen:display' },
     { text: 'Meine Zeiten', subtitle: 'Trainingszeiten und Projektstunden zurückmelden', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
@@ -396,6 +398,7 @@ const mod: WebModule = {
     { text: 'Verzehrbuch', subtitle: 'Alle Positionen, Belege, Monatsabschluss, Preisliste', icon: 'course-book', path: '/tco/verzehrbuch', permission: 'tco.verzehr:display' },
     { text: 'Schaden melden', subtitle: 'Etwas kaputt auf der Anlage? Mit Foto melden', icon: 'camera', path: '/tco/schaden', permission: 'tco.schaden:melden' },
     { text: 'Mannschaftsmeldung', subtitle: 'Für die nächste Saison angeben, in welchen Mannschaften du spielst', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
+    { text: 'Trainingsplan', subtitle: 'Wann ist Jugendtraining? Ferien, Feiertage, Sondertermine – als PDF', icon: 'appointment-2', path: '/tco/mein-trainingsplan', permission: 'tco.trainingsplan:display' },
     { text: 'Schadensmeldungen', subtitle: 'Meldungen bearbeiten, Plätze sperren', icon: 'wrench', path: '/tco/instandhaltung', permission: 'tco.instandhaltung:display', kpi: kpiSchaden },
     { text: 'Zählerstände', subtitle: 'Strom, Gas, Wasser erfassen und auswerten', icon: 'measuring-point', path: '/tco/zaehler', permission: 'tco.zaehler:display', kpi: kpiZaehler },
     { text: 'Sollstellungen', subtitle: 'Beitragseinzug per SEPA-Lastschrift', icon: 'collections-insight', path: '/tco/sollstellung', permission: 'tco.soll:display' },
