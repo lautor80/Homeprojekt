@@ -94,6 +94,7 @@ fi
 # --- 3. Starten ----------------------------------------------------------------
 ordner_anlegen
 info "Container bauen und starten (beim ersten Mal einige Minuten) ...${COMPOSE_PROFILES:+ Zusatzdienste: ${COMPOSE_PROFILES}}"
+version_setzen
 docker compose up -d --build
 
 info "Warte auf das Portal ..."

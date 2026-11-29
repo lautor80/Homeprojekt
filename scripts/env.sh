@@ -14,6 +14,17 @@ env_setzen() { # env_setzen NAME WERT
   fi
 }
 
+# Aktive Version für das Image (Kopfzeile „Stand TT.MM. HH:MM“): Uhrzeit und Kennung des ausgecheckten Commits.
+# Ohne Git-Arbeitskopie bleibt beides leer – das Portal zeigt dann keinen Stand.
+version_setzen() {
+  BUILD_SHA=""; BUILD_ZEIT=""
+  if [[ -d .git ]] && command -v git >/dev/null 2>&1; then
+    BUILD_SHA=$(git rev-parse HEAD 2>/dev/null || true)
+    BUILD_ZEIT=$(git log -1 --format=%cI 2>/dev/null || true)
+  fi
+  export BUILD_SHA BUILD_ZEIT
+}
+
 env_wert() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2-; }
 
 # Fehlende Einträge aus .env.example übernehmen (ältere Installationen), __ZUFALL__ je Eintrag neu erzeugen
