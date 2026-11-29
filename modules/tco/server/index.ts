@@ -20,6 +20,7 @@ import { arbeitsvorrat } from './dashboard/arbeitsvorrat.js';
 import { clubhausRoutes, P_CH } from './clubhaus/routes.js';
 import { mitgliederRoutes, P_MG } from './mitglieder/routes.js';
 import { gruppenRoutes, P_GR } from './gruppen/routes.js';
+import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
 import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
 import { kontenRoutes, P_KONTEN } from './konten/routes.js';
 import { finanzRoutes, P_FINANZ } from './finanz/routes.js';
@@ -172,6 +173,8 @@ async function routes(app: FastifyInstance) {
   await checklistenRoutes(app);
   await vorstandRoutes(app);
   await mitgliederRoutes(app);
+  // vor den Routen mit /gruppen/:id
+  await folgejahrRoutes(app);
   await gruppenRoutes(app);
   await rundschreibenRoutes(app);
   await kontenRoutes(app);
@@ -274,6 +277,8 @@ const tco: ServerModule = {
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.display, text: 'Abrechnung Jugendtraining anzeigen' },
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.edit, text: 'Zeiten erfassen und importieren, Zeitnachweise ablegen, als bezahlt kennzeichnen' },
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.entgelte, text: 'Trainer und Trainerentgelte pflegen' },
+    { area: 'Jugend', app: 'Altersklassen Folgejahr', id: P_AK.display, text: 'Altersklassen im Folgejahr ansehen: Baum der Mitgliedergruppen nach dem Regelwerk, gerechnet mit dem Alter im gewählten Jahr – je Person Geburtsjahr und Alter' },
+    { area: 'Jugend', app: 'Altersklassen Folgejahr', id: P_AK.edit, text: 'In den Altersklassen Folgejahr das Kennzeichen „Für Meldung irrelevant“ setzen und zurücknehmen', requires: [P_AK.display] },
 
     { area: 'Tennishalle', app: 'Hallenpreise', id: P_HALLE.preise, text: 'Hallenpreise pflegen', requires: [P_HALLE.display] },
     { area: 'Tennishalle', app: 'Hallenabrechnung', id: P_HALLE.display, text: 'Hallenabrechnung anzeigen' },
