@@ -124,6 +124,11 @@ test('Freigabe: Mitglieder sehen und drucken nur freigegebene Pläne; PDF im Que
   assert.deepEqual([r.body.pflege, r.body.freigegeben, r.body.tage, r.body.plan, r.body.jahre], [false, false, undefined, undefined, []]);
   assert.match(r.body.text, /noch kein Trainingsplan veröffentlicht/);
   assert.equal((await mitglied('GET', `${TP}/${JAHR}/pdf`)).status, 404);
+  // Mein Bereich → Trainingsplan (ansicht=1): auch wer pflegen darf, sieht dort keinen Entwurf; ohne Jahr gilt das laufende
+  r = await wart('GET', `${TP}?ansicht=1&jahr=${JAHR}`);
+  assert.deepEqual([r.status, r.body.pflege, r.body.tage, r.body.plan, r.body.jahre], [200, false, undefined, undefined, []]);
+  r = await mitglied('GET', `${TP}?ansicht=1`);
+  assert.deepEqual([r.body.jahr, r.body.freigegeben, r.body.tage], [new Date().getFullYear(), false, undefined]);
 
   // der Pflegende druckt auch den Entwurf
   let pdf = await wart('GET', `${TP}/${JAHR}/pdf`);
@@ -141,6 +146,13 @@ test('Freigabe: Mitglieder sehen und drucken nur freigegebene Pläne; PDF im Que
   pdf = await mitglied('GET', `${TP}/${JAHR}/pdf`);
   assert.equal(pdf.status, 200);
   assert.equal(pdf.roh.subarray(0, 5).toString('latin1'), '%PDF-');
+  // ohne Jahr öffnet sich der freigegebene Plan (das laufende Jahr hat keinen) – in der Ansicht auch für den Pflegenden, ohne Pflege
+  r = await mitglied('GET', `${TP}?ansicht=1`);
+  assert.deepEqual([r.body.jahr, r.body.freigegeben, r.body.tage.length, r.body.jahre], [JAHR, true, 365, [JAHR]]);
+  r = await wart('GET', `${TP}?ansicht=1`);
+  assert.deepEqual([r.body.jahr, r.body.pflege, r.body.kalender, r.body.jahre, r.body.plan.termine.length], [JAHR, false, [], [JAHR], 2]);
+  assert.equal((await wart('GET', TP)).body.jahr, new Date().getFullYear(), 'in der Pflege bleibt das laufende Jahr die Vorgabe');
+  assert.equal((await wart('GET', `${TP}?ansicht=ja`)).status, 400);
   // ohne geladene Ferien kein Ausdruck
   r = await wart('GET', `${TP}/${JAHR + 1}/pdf`);
   assert.equal(r.status, 400);

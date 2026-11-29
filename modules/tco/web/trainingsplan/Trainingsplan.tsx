@@ -3,7 +3,7 @@ import { BusyIndicator, Button, CheckBox, DatePicker, Input, MessageStrip, Objec
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
-import { PdfDialog } from '@core/components/PdfDialog';
+import { PdfDialog, download } from '@core/components/PdfDialog';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
@@ -15,6 +15,8 @@ import './trainingsplan.css';
  * Wer pflegt (Jugendwart, tco.trainingsplan:edit), wählt je Jahr die Wochenenden vor/nach den Ferien, trägt Sondertermine ein
  * (auch aus dem Vereinskalender) und gibt den Plan frei; alle anderen sehen freigegebene Pläne und drucken sie als PDF.
  * Daten: GET /trainingsplan?jahr=, PUT /trainingsplan/:jahr, POST …/ferien, GET …/pdf (server/trainingsplan/).
+ * Zwei Apps: „Trainingsplan erstellen“ (Jugend, mit Pflege) und „Trainingsplan“ (Mein Bereich, TrainingsplanAnsicht): nur der
+ * freigegebene Plan und „PDF herunterladen“ – auch für Benutzer, die pflegen dürfen (GET …?ansicht=1).
  */
 type Tagart = 'FERIEN' | 'FEIERTAG' | 'FREI' | 'SONDER' | 'SONNTAG' | 'NORMAL';
 interface Tag { datum: string; wochentag: number; art: Tagart; text: string | null; sonder: string[]; training: boolean }
@@ -35,7 +37,10 @@ const SCHALTER: [keyof Pick<Plan, 'sa_vor' | 'so_vor' | 'sa_nach' | 'so_nach'>, 
   ['sa_nach', 'Samstag nach Ferienende'], ['so_nach', 'Sonntag nach Ferienende'],
 ];
 
-export function Trainingsplan() {
+/** Mein Bereich → Trainingsplan: nur ansehen und als PDF herunterladen */
+export function TrainingsplanAnsicht() { return <Trainingsplan ansicht />; }
+
+export function Trainingsplan({ ansicht = false }: { ansicht?: boolean }) {
   const [jahr, setJahr] = useState<number | null>(null);
   const [d, setD] = useState<Daten | null>(null);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -47,10 +52,10 @@ export function Trainingsplan() {
   const laden = useCallback(async (j: number | null) => {
     setError(null);
     try {
-      const x = await api.get<Daten>(`${TCO}/trainingsplan${j ? `?jahr=${j}` : ''}`);
+      const x = await api.get<Daten>(`${TCO}/trainingsplan?${[j ? `jahr=${j}` : '', ansicht ? 'ansicht=1' : ''].filter(Boolean).join('&')}`);
       setD(x); setPlan(x.plan ?? null); setJahr(x.jahr); setGeaendert(false);
     } catch (e) { setError((e as Error).message); }
-  }, []);
+  }, [ansicht]);
   useEffect(() => { void laden(null); }, [laden]);
 
   const aendern = (x: Partial<Plan>) => { if (plan) { setPlan({ ...plan, ...x }); setGeaendert(true); } };
@@ -84,6 +89,11 @@ export function Trainingsplan() {
   const pflege = !!d?.pflege;
   const untertitel = d ? `Jugendtraining ${d.jahr}${pflege ? (d.freigegeben ? ' · für Mitglieder freigegeben' : ' · Entwurf, noch nicht freigegeben') : ''}` : 'Jugendtraining';
   const drucken = () => d && setPdf(`${TCO}/trainingsplan/${d.jahr}/pdf?t=${Date.now()}`);
+  async function herunterladen() {
+    if (!d) return;
+    setBusy(true); setError(null);
+    try { await download(`${TCO}/trainingsplan/${d.jahr}/pdf`, `Trainingsplan ${d.jahr}.pdf`); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
 
   return (
     <AppPage title="Trainingsplan" subtitle={untertitel}
@@ -98,8 +108,10 @@ export function Trainingsplan() {
                    {d.jahre.map((j) => <Option key={j} data-j={j} selected={j === d.jahr}>{j}</Option>)}
                  </Select>
                )}
-               {d?.tage && d.ferienGeladen && <Button icon="print" design={pflege ? 'Default' : 'Emphasized'} disabled={busy || geaendert} onClick={drucken}
-                                                        tooltip={geaendert ? 'Bitte zuerst sichern' : 'Als PDF im TCO-Layout (A4 quer)'}>PDF drucken</Button>}
+               {d?.tage && d.ferienGeladen && !pflege && <Button icon="download" design="Emphasized" disabled={busy} onClick={herunterladen}
+                                                                  tooltip="Trainingsplan als PDF (A4 quer) herunterladen">PDF herunterladen</Button>}
+               {d?.tage && d.ferienGeladen && <Button icon="print" design="Default" disabled={busy || geaendert} onClick={drucken}
+                                                        tooltip={geaendert ? 'Bitte zuerst sichern' : 'PDF ansehen und drucken (A4 quer)'}>{pflege ? 'PDF drucken' : 'Ansehen und drucken'}</Button>}
                {pflege && plan && <Button design="Emphasized" icon="save" disabled={busy || !termineOk || (!geaendert && plan.gesichert)} onClick={() => sichern()}>Sichern</Button>}
                {pflege && plan && (plan.freigegeben
                  ? <Button icon="hide" disabled={busy} onClick={() => sichern(false)} tooltip="Mitglieder sehen den Plan dann nicht mehr">Freigabe zurücknehmen</Button>

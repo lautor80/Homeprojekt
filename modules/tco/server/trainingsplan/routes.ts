@@ -12,7 +12,7 @@ import { trainingsplanPdf } from './pdf.js';
  *  - tco.trainingsplan:display  freigegebene Trainingspläne ansehen und als PDF drucken (Mitglieder, Jugendliche, Eltern)
  *  - tco.trainingsplan:edit     Plan je Jahr erstellen: Vorgaben, Sondertermine, Ferien laden, freigeben (Jugendwart)
  * Endpunkte:
- *  GET  /trainingsplan?jahr=         Plan, Tage des Jahres, Zahlen; ohne Pflegerecht nur freigegebene Pläne
+ *  GET  /trainingsplan?jahr=&ansicht=1  Plan, Tage des Jahres, Zahlen; ohne Pflegerecht bzw. mit ansicht=1 nur freigegebene Pläne
  *  PUT  /trainingsplan/:jahr         Vorgaben, Hinweis, Freigabe und Sondertermine sichern
  *  POST /trainingsplan/:jahr/ferien  Schulferien und Feiertage des Jahres über n8n laden
  *  GET  /trainingsplan/:jahr/pdf     Ausdruck (A4 quer, TCO-Layout)
@@ -44,11 +44,13 @@ export async function trainingsplanRoutes(app: FastifyInstance) {
   }
 
   app.get('/trainingsplan', lesen, async (req) => {
-    const q = z.object({ jahr: jahrSchema.optional() }).parse(req.query);
-    const pflegen = can(req, P_TP.edit);
+    const q = z.object({ jahr: jahrSchema.optional(), ansicht: z.enum(['1']).optional() }).parse(req.query);
+    // ansicht=1 (Mein Bereich → Trainingsplan): nur ansehen – auch wer pflegen darf, sieht dort nur freigegebene Pläne
+    const pflegen = can(req, P_TP.edit) && !q.ansicht;
     const heuer = await aktuellesJahr();
-    const jahr = q.jahr ?? heuer;
     const freigegebene = (await DB`select jahr from tco.trainingsplan where freigegeben order by jahr`).map((r) => r.jahr as number);
+    // ohne Jahr: wer pflegt, das laufende; sonst das laufende, wenn freigegeben – sonst das nächste freigegebene, sonst das letzte
+    const jahr = q.jahr ?? (pflegen || freigegebene.includes(heuer) ? heuer : freigegebene.find((j) => j > heuer) ?? freigegebene[freigegebene.length - 1] ?? heuer);
     // Auswahl der Jahre: wer pflegt, kann auch das nächste Jahr anlegen; sonst nur die freigegebenen
     const jahre = pflegen ? [...new Set([...freigegebene, heuer - 1, heuer, heuer + 1, heuer + 2, jahr])].sort((a, b) => a - b) : freigegebene;
     let ferienFehler: string | null = null;
