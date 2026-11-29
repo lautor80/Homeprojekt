@@ -20,6 +20,7 @@ import { arbeitsvorrat } from './dashboard/arbeitsvorrat.js';
 import { clubhausRoutes, P_CH } from './clubhaus/routes.js';
 import { mitgliederRoutes, P_MG } from './mitglieder/routes.js';
 import { gruppenRoutes, P_GR } from './gruppen/routes.js';
+import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
 import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
 import { kontenRoutes, P_KONTEN } from './konten/routes.js';
 import { finanzRoutes, P_FINANZ } from './finanz/routes.js';
@@ -172,6 +173,8 @@ async function routes(app: FastifyInstance) {
   await checklistenRoutes(app);
   await vorstandRoutes(app);
   await mitgliederRoutes(app);
+  // vor den Routen mit /gruppen/:id
+  await folgejahrRoutes(app);
   await gruppenRoutes(app);
   await rundschreibenRoutes(app);
   await kontenRoutes(app);
@@ -274,6 +277,8 @@ const tco: ServerModule = {
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.display, text: 'Abrechnung Jugendtraining anzeigen' },
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.edit, text: 'Zeiten erfassen und importieren, Zeitnachweise ablegen, als bezahlt kennzeichnen' },
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.entgelte, text: 'Trainer und Trainerentgelte pflegen' },
+    { area: 'Jugend', app: 'Altersklassen Folgejahr', id: P_AK.display, text: 'Altersklassen im Folgejahr ansehen: Baum der Mitgliedergruppen nach dem Regelwerk, gerechnet mit dem Alter im gewählten Jahr – je Person Geburtsjahr und Alter' },
+    { area: 'Jugend', app: 'Altersklassen Folgejahr', id: P_AK.edit, text: 'In den Altersklassen Folgejahr Mitglieder ausnehmen und wieder berücksichtigen: Kennzeichen „Für Meldung irrelevant“ bzw. – bei gemeldeten Mitgliedern – „von der Planung ausgenommen“', requires: [P_AK.display] },
 
     { area: 'Tennishalle', app: 'Hallenpreise', id: P_HALLE.preise, text: 'Hallenpreise pflegen', requires: [P_HALLE.display] },
     { area: 'Tennishalle', app: 'Hallenabrechnung', id: P_HALLE.display, text: 'Hallenabrechnung anzeigen' },
@@ -290,6 +295,8 @@ const tco: ServerModule = {
       text: 'Hallenwart: mehrere Plätze über mehrere Stunden buchen, einmalig oder als Abo (wöchentlich, zweiwöchentlich, monatlich) – mit Verfügbarkeit und Platzvorschlägen' },
     { area: 'Tennishalle', app: 'Platzverwaltung', id: P_PLATZ.admin,
       text: 'Plätze, Gültigkeit, Buchungsdauern, Vorlauf und Stornofristen pflegen; Belegung mit Namen sehen; Abos anlegen; Benutzer den Mitgliedern zuordnen' },
+    { area: 'Tennishalle', app: 'Platzverwaltung', id: P_PLATZ.abotermine, requires: [P_PLATZ.admin],
+      text: 'Abos: einzelne Termine einer Serie stornieren, ohne das Abo zu beenden (Reiter „Abos“ → „Termine“ und aus dem Termin in der Belegung) – abgerechnete Termine nur mit Kommentar' },
     { area: 'Tennishalle', app: 'Platzverwaltung', id: P_AUSHANG, requires: [P_PLATZ.admin],
       text: 'Aushang in der Hallenbuchung pflegen: Hinweise mit Bildern (z. B. Hallenverschmutzung), die beim Aufruf von „Platz buchen“ erscheinen – Zeitraum, Zielrollen, Bestätigungspflicht, wer hat gesehen/bestätigt, als Rundschreiben übernehmen' },
     { area: 'Tennishalle', app: 'Produkte und Preise', id: P_PROD.display, text: 'Produkte anzeigen (Halle, Getränke, Speisen, Sonstiges – Preise je Zeitraum, Gästepreis, Erlöskonto)' },
@@ -396,6 +403,8 @@ const tco: ServerModule = {
   sperrObjekte: [{ type: 'PLATZZEIT', text: 'Platzzeit', permission: `${P_PLATZ.buchen}|${P_PLATZ.admin}|${P_PLATZ.serie}` }],
   registrierung: { pfad: '/api/m/tco/platz/registrierung', titel: 'Zum Vereinsportal registrieren', text: 'Zugang für Mitglieder und Hallennutzer – Mitglieder nach Prüfung durch den Verein, Hallennutzer nach Bestätigung der E-Mail-Adresse.' },
   pushArten: TCO_PUSH_ARTEN,
+  // Vereinswappen weiß auf Vereinsorange (assets/app-*.png, aus logo_weiss.png)
+  appSymbol: (groesse) => asset(`app-${groesse}.png`),
   auditObjects: [
     { type: 'TURNIER', text: 'Turnier', permission: P_TURNIER.display },
     { type: 'SPIELBERICHT', text: 'Spielbericht / Spieltag', permission: P_SB.display },
@@ -447,12 +456,14 @@ const tco: ServerModule = {
     { type: 'CL_CHECKLISTE', text: 'Checkliste (Kopf, Schritte, Veranstaltungen, Stand)', permission: P_CL.display },
     { type: 'VS_SITZUNG', text: 'Vorstandssitzung (Kopf, Teilnehmer, Tagesordnung, Beschlüsse, Aufgaben)', permission: P_VS.display },
     { type: 'VS_CFG', text: 'Einstellung Vorstandssitzungen (Vorstandsgruppe)', permission: P_VS.display },
+    { type: 'VS_THEMA', text: 'Thema im Themenparkplatz der Vorstandssitzungen', permission: P_VS.display },
     { type: 'CL_KATEGORIE', text: 'Kategorie einer Checkliste', permission: P_CL.display },
     { type: 'KAL_EINLADUNG', text: 'Einladung zu einer Veranstaltung (Versand)', permission: P_KAL.edit },
     { type: 'MITGLIED', text: 'Mitglied', permission: P_MG.display, sperrtAuch: ['SCHLUESSEL', 'KOMMPREF'] },
     { type: 'MG_FAMILIE', text: 'Familienverknüpfung zwischen zwei Personen', permission: P_MG.display },
     { type: 'RUNDSCHREIBEN', text: 'Rundschreiben an Mitglieder', permission: P_RS.display },
     { type: 'KUENDIGUNG', text: 'Kündigung durch das Mitglied (Freigabe)', permission: P_MG.display },
+    { type: 'MG_AENDERUNG', text: 'Beitragswechsel/Jugendtraining durch das Mitglied (Freigabe)', permission: P_MG.display },
     { type: 'TCO_MAILTEXT', text: 'E-Mail-Text des Vereins', permission: P.stammdaten },
     { type: 'SCHADEN', text: 'Schadensmeldung', permission: P_IH.display },
     { type: 'IH_ANLAGE', text: 'Anlage (Instandhaltung)', permission: P_IH.display },

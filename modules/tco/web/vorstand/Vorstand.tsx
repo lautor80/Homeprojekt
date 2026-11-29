@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Bar, BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Label, Link, MessageStrip, ObjectStatus, Option, RadioButton, Select, Tab, TabContainer, Text,
+  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, RadioButton, Select, Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
+import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -17,14 +18,15 @@ import {
   type AufgabeZeile, type BeschlussZeile, type SitzungZeile, type Uebersicht,
 } from './typen';
 import { FormatText } from './FormatText';
+import { ThemenParkplatz } from './Themen';
 import './vorstand.css';
 
 /**
- * Vorstandssitzungen: Übersicht der Sitzungen (Protokolle), Beschlussregister und Aufgaben aus allen Sitzungen.
+ * Vorstandssitzungen: Übersicht der Sitzungen (Protokolle), Themenparkplatz, Beschlussregister und Aufgaben aus allen Sitzungen.
  * Neue Sitzung mit Veranstaltung im Vereinskalender, Vorstandsgruppe einstellen, alte Protokolle aus Markdown importieren.
  * Die Sitzung selbst (Teilnehmer, Tagesordnung, Beschlüsse, Anlagen, Freigabe) steht in Sitzung.tsx (/tco/vorstand/:id).
  */
-type Reiter = 'sitzungen' | 'beschluesse' | 'aufgaben';
+type Reiter = 'sitzungen' | 'themen' | 'beschluesse' | 'aufgaben';
 
 export function Vorstand() {
   const navigate = useNavigate();
@@ -141,6 +143,7 @@ export function Vorstand() {
             <div className="portal-vs__kachel"><span className="portal-vs__klabel">Protokolle im Entwurf</span><span className="portal-vs__kwert">{d.sitzungen.filter((s) => s.status === 'ENTWURF').length}</span></div>
             <div className="portal-vs__kachel"><span className="portal-vs__klabel">Offene Aufgaben</span><span className="portal-vs__kwert">{d.sitzungen.reduce((n, s) => n + s.aufgaben_offen, 0)}</span></div>
             <div className="portal-vs__kachel"><span className="portal-vs__klabel">Beschlüsse{jahr ? ` ${jahr}` : ''}</span><span className="portal-vs__kwert">{d.sitzungen.reduce((n, s) => n + s.beschluesse, 0)}</span></div>
+            <ParkplatzKachel z={d.themen} onClick={() => setTab('themen')} />
           </div>
           <TabContainer onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key ?? 'sitzungen')}>
             <Tab data-key="sitzungen" text={`Sitzungen (${d.sitzungen.length})`} icon="meeting-room" selected={tab === 'sitzungen'}>
@@ -148,6 +151,9 @@ export function Vorstand() {
                 {filter}
                 <ResponsiveTable columns={spalten} data={d.sitzungen} titelSpalten={2} noDataText="Noch keine Sitzungen – „Neue Sitzung“ oder alte Protokolle importieren." visibleRows={Math.min(Math.max(d.sitzungen.length, 3), 20)} />
               </Section>
+            </Tab>
+            <Tab data-key="themen" text={`Themenparkplatz (${d.themen.geparkt})`} icon="bookmark" selected={tab === 'themen'}>
+              {tab === 'themen' && <ThemenParkplatz onFehler={setError} />}
             </Tab>
             <Tab data-key="beschluesse" text="Beschlüsse" icon="decision" selected={tab === 'beschluesse'}>
               <Section flush plain>
@@ -198,7 +204,7 @@ function NeueSitzung({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => v
 
   return (
     <Dialog open headerText="Neue Sitzung" onClose={onClose} style={{ width: 'min(44rem, 96vw)' }}
-            footer={<Bar endContent={<><Button design="Emphasized" disabled={!ok || busy} onClick={anlegen}>Anlegen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+            footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!ok || busy} onClick={anlegen}>Anlegen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
       <FormGrid>
         <FieldBox label="Titel" required><Input value={f.titel} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
@@ -230,7 +236,7 @@ function NeueSitzung({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => v
         </>)}
         <FieldBox label="Tagesordnung" wide>
           <CheckBox checked={f.vorlage} onChange={(e) => setF({ ...f, vorlage: e.target.checked })}
-                    text="vorschlagen: Begrüßung, Genehmigung des letzten Protokolls, vertagte Punkte der letzten Sitzung, Verschiedenes" wrappingType="Normal" />
+                    text="vorschlagen: Begrüßung, Genehmigung des letzten Protokolls, vertagte Punkte der letzten Sitzung, Themen aus dem Themenparkplatz, deren Zeitraum passt, Verschiedenes" wrappingType="Normal" />
         </FieldBox>
       </FormGrid>
       <Text className="portal-muted" style={{ display: 'block', marginTop: '0.75rem' }}>
@@ -252,7 +258,7 @@ function GruppeDialog({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => 
   const liste = d.gruppen.map((x) => ({ id: x.id, text: pfad(x.id) })).sort((a, b) => a.text.localeCompare(b.text, 'de'));
   return (
     <Dialog open headerText="Vorstandsgruppe" onClose={onClose} style={{ width: 'min(36rem, 96vw)' }}
-            footer={<Bar endContent={<><Button design="Emphasized" onClick={async () => {
+            footer={<FussLeiste endContent={<><Button design="Emphasized" onClick={async () => {
               try { await api.put(`${VS}/einstellungen`, { gruppe_id: g }); toast('Gesichert.'); onFertig(); } catch (e) { setFehler((e as Error).message); }
             }}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>}
@@ -360,5 +366,25 @@ function MarkdownImport({ open, onClose }: { open: boolean; onClose: () => void 
         </div>
       )}
     </ImportDialog>
+  );
+}
+
+/**
+ * Kennzahl Themenparkplatz: Anzahl geparkter Themen; Symbol rot, wenn bei einem der Besprechungszeitraum schon begonnen hat
+ * (Beginn ≤ heute), orange, wenn er in den nächsten 30 Tagen beginnt.
+ */
+export const parkplatzDesign = (z: { verspaetet: number; bald: number }) => (z.verspaetet ? 'Negative' : z.bald ? 'Critical' : 'Default') as 'Negative' | 'Critical' | 'Default';
+
+function ParkplatzKachel({ z, onClick }: { z: { geparkt: number; verspaetet: number; bald: number }; onClick: () => void }) {
+  const hinweis = [z.verspaetet && `${z.verspaetet} verspätet`, z.bald && `${z.bald} beginnt in 30 Tagen`].filter(Boolean).join(' · ');
+  return (
+    <button type="button" className="portal-vs__kachel portal-vs__kachel--knopf" onClick={onClick} title="Themenparkplatz öffnen">
+      <span className="portal-vs__klabel">Themenparkplatz</span>
+      <span className="portal-vs__kwert portal-vs__kwert--icon">
+        <Icon name="bookmark" design={parkplatzDesign(z)} accessibleName={z.verspaetet ? 'verspätet' : z.bald ? 'bald fällig' : 'geparkt'} />
+        {z.geparkt}
+      </span>
+      <span className="portal-muted">{hinweis || 'geparkte Themen'}</span>
+    </button>
   );
 }

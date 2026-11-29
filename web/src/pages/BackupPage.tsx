@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
-  AnalyticalTable, Bar, Button, Icon, CheckBox, Dialog, Input, Label, Link, MessageStrip, ObjectStatus, ProgressIndicator, RadioButton, Switch, Text, TextArea, TimePicker, Title,
+  Button, Icon, CheckBox, Dialog, Input, Label, Link, MessageStrip, ObjectStatus, ProgressIndicator, RadioButton, Switch, Text, TextArea, TimePicker, Title,
 } from '@ui5/webcomponents-react';
+import { ResponsiveTable } from '../components/ResponsiveTable';
+import { FussLeiste } from '../components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, ApiError } from '../api';
 import { AppPage } from '../components/AppPage';
@@ -251,7 +253,7 @@ export function BackupPage() {
 
       <Section title="Sicherungen im Portal" count={d?.dateien.length ?? 0} flush
                status={d ? <Text className="portal-muted portal-small">Ablage: {d.pfad}{d.dauerhaft ? '' : ' (nicht dauerhaft!)'}</Text> : undefined}>
-        <AnalyticalTable columns={columns} data={d?.dateien ?? []} loading={!d} visibleRows={Math.min(Math.max(d?.dateien.length ?? 0, 1), 12)} minRows={1}
+        <ResponsiveTable columns={columns} data={d?.dateien ?? []} loading={!d} visibleRows={Math.min(Math.max(d?.dateien.length ?? 0, 1), 12)} minRows={1}
                          noDataText="Noch keine Sicherung – oben erstellen oder eine Datei hochladen" />
       </Section>
 
@@ -262,7 +264,7 @@ export function BackupPage() {
           <>
             <div className="portal-bk__nacht">
               {d.nacht.slice(0, 14).map((n) => (
-                <div key={n.name} className="portal-row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+                <div key={n.name} className="portal-row" style={{ justifyContent: 'space-between' }}>
                   <Text>{zeit(n.geaendert)}</Text><Text className="portal-muted">{n.name} · {mb(n.groesse)}</Text>
                   <Button design="Transparent" icon="download" onClick={() => download(`/api/backup/nacht/${encodeURIComponent(n.name)}`, n.name).catch((e) => setError(e.message))} />
                 </div>
@@ -318,7 +320,7 @@ function RuecksicherungDialog({ datei, onClose, onDone }: { datei: Datei; onClos
   const fertig = !!ergebnis;
   return (
     <Dialog open headerText={`Zurücksichern – ${datei.name}`} style={{ width: 'min(48rem, 96vw)' }} onClose={fertig && ergebnis.abgemeldet ? () => window.location.reload() : onClose}
-            footer={<Bar endContent={fertig
+            footer={<FussLeiste endContent={fertig
               ? <Button design="Emphasized" onClick={() => (ergebnis.abgemeldet ? window.location.reload() : onClose())}>{ergebnis.abgemeldet ? 'Neu anmelden' : 'Schließen'}</Button>
               : <>
                   <Button design="Negative" icon="undo" disabled={busy || !p || !wahl.length || best.trim().toUpperCase() !== 'WIEDERHERSTELLEN'} onClick={ausfuehren}>Jetzt zurücksichern</Button>
@@ -382,7 +384,7 @@ function XmlDialog({ datei, onClose, laden }: { datei: Datei; onClose: () => voi
   }
   return (
     <Dialog open headerText={`Als XML (ZIP) – ${datei.name}`} style={{ width: 'min(30rem, 96vw)' }} onClose={onClose}
-            footer={<Bar endContent={<>
+            footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="download" disabled={!pw || busy} onClick={los}>Herunterladen</Button>
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>

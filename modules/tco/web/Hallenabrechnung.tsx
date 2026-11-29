@@ -3,10 +3,12 @@ import { feld } from '@core/components/Varianten';
 import { useNavigate } from 'react-router-dom';
 import { AblageDialog } from '@core/ablage';
 import {
-  AnalyticalTable, Bar, BusyIndicator, Button, DatePicker, DateRangePicker, Dialog, FlexBox, Icon, Input, Label, Link, List, ListItemCustom, Tag,
+  BusyIndicator, Button, DatePicker, DateRangePicker, Dialog, FlexBox, Icon, Input, Label, Link, List, ListItemCustom, Tag,
   ListItemGroup, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Panel, SegmentedButton, SegmentedButtonItem,
   Select, Switch, Text, Title,
 } from '@ui5/webcomponents-react';
+import { ResponsiveTable } from '@core/components/ResponsiveTable';
+import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import '@ui5/webcomponents-fiori/dist/illustrations/NoData.js';
 import '@ui5/webcomponents-fiori/dist/illustrations/SimpleEmptyList.js';
@@ -687,7 +689,7 @@ function PersonPanel(props: {
                    return { text: `Rechnung ${r.rgnr_txt} angelegt` };
                  })}>Anlegen</Button>}
                </>}>
-        <AnalyticalTable minRows={1} columns={rgCols} data={d.rechnungen} visibleRows={Math.max(d.rechnungen.length, 1)} rowHeight={48}
+        <ResponsiveTable minRows={1} columns={rgCols} data={d.rechnungen} visibleRows={Math.max(d.rechnungen.length, 1)} rowHeight={48}
                          noDataText="Keine Rechnungen in der Selektion" sortable
                          onRowClick={(e) => setRgnr(e.detail.row.original.rgnr_txt)} />
       </Section>
@@ -708,7 +710,7 @@ function PersonPanel(props: {
           {!rechnung.aenderbar && <MessageStrip hideCloseButton style={{ margin: '0.75rem 1rem 0.25rem' }}>
             Die Rechnung ist {RG_STATUS[rechnung.status].toLowerCase()} und nimmt keine Positionen mehr auf.{rechnung.status === '3' ? ' Über das Menü „Wieder eröffnen“ wird sie änderbar.' : ''}
           </MessageStrip>}
-          <AnalyticalTable minRows={1} columns={posCols} data={pos ?? []} loading={!pos} visibleRows={Math.max(pos?.length ?? 1, 1)}
+          <ResponsiveTable minRows={1} columns={posCols} data={pos ?? []} loading={!pos} visibleRows={Math.max(pos?.length ?? 1, 1)}
                            noDataText="Keine Positionen" />
           {pl && (pl.doknr || pl.fehler) && <PaperlessBlock pl={pl} />}
         </Section>
@@ -725,7 +727,7 @@ function PersonPanel(props: {
                    {rechnung?.aenderbar ? `Vergangene zu ${rechnung.rgnr_txt} (${vergangene.length})` : `Vergangene auf neue Rechnung (${vergangene.length})`}
                  </Button>
                ) : undefined}>
-        <AnalyticalTable minRows={1} columns={bCols} data={d.buchungen} visibleRows={Math.max(d.buchungen.length, 1)} rowHeight={56}
+        <ResponsiveTable minRows={1} columns={bCols} data={d.buchungen} visibleRows={Math.max(d.buchungen.length, 1)} rowHeight={56}
                          noDataText="Keine offenen Buchungen" sortable />
       </Section>
 
@@ -762,7 +764,7 @@ function ProtokollDialog({ p, onClose }: { p: Protokoll | null; onClose: () => v
   if (!p) return null;
   return (
     <Dialog open headerText={p.titel} style={{ width: 'min(52rem, 96vw)' }} onClose={onClose}
-            footer={<Bar endContent={<Button design="Emphasized" onClick={onClose}>Schließen</Button>} />}>
+            footer={<FussLeiste endContent={<Button design="Emphasized" onClick={onClose}>Schließen</Button>} />}>
       <div className="portal-tabrahmen">
       <table style={{ borderCollapse: 'collapse', width: '100%' }}>
         <thead><tr>{['Quelle', 'Ergebnis', 'Meldung'].map((h) => <th key={h} style={{ ...zelle, borderTop: 'none', textAlign: 'left' }}><Label>{h}</Label></th>)}</tr></thead>
@@ -901,7 +903,7 @@ function Ep3ImportDialog({ onClose, onStart }: { onClose: () => void; onStart: (
   const abOk = /^\d{4}-\d{2}-\d{2}$/.test(ab);
   return (
     <Dialog open headerText="Importieren: EP3-Buchungen (n8n)" style={{ width: 'min(36rem, 96vw)' }} onClose={onClose}
-            footer={<Bar endContent={<>
+            footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="download-from-cloud" disabled={modus === 'AB' && !abOk} onClick={() => onStart(modus === 'AB' ? ab : null)}>Importieren</Button>
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AnalyticalTable, Bar, Button, CheckBox, DatePicker, Dialog, FlexBox, Input, Label, Link, MessageStrip, Option, Panel, Select, Text,
+  Button, CheckBox, DatePicker, Dialog, FlexBox, Input, Label, Link, MessageStrip, Option, Panel, Select, Text,
   TextArea, Title, Toolbar, ToolbarSpacer,
 } from '@ui5/webcomponents-react';
+import { ResponsiveTable } from '@core/components/ResponsiveTable';
+import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -127,7 +129,7 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
   return createPortal(
     <Dialog open headerText={rgnr ? `Getränkerechnung ${rgnr}` : 'Neue Getränkerechnung'} onClose={() => onClose(geaendert)} resizable
             style={{ width: 'min(70rem, 96vw)' }}
-            footer={<Bar endContent={<>
+            footer={<FussLeiste endContent={<>
               {edit && rgnr && <Button design="Negative" icon="delete" onClick={() => setWeg(true)}>Löschen</Button>}
               {edit && <Button design="Emphasized" icon="save" loading={busy} onClick={speichern}>Speichern</Button>}
               <Button onClick={() => onClose(geaendert)}>{edit ? 'Abbrechen' : 'Schließen'}</Button>
@@ -159,7 +161,7 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
         <ToolbarSpacer />
         <Text style={{ fontWeight: 'bold' }}>Summe Brutto: {eur(brutto)}</Text>
       </Toolbar>
-      <AnalyticalTable minRows={1} columns={columns} data={sichtbar} visibleRows={Math.max(sichtbar.length, 1)} noDataText="Keine Positionen – „Alle Produkte anzeigen“ wählen" />
+      <ResponsiveTable minRows={1} columns={columns} data={sichtbar} visibleRows={Math.max(sichtbar.length, 1)} noDataText="Keine Positionen – „Alle Produkte anzeigen“ wählen" />
 
       {paperless && (
         <Panel headerText={`Paperless-Belege${belege.length ? ` (${belege.length})` : ''}`} style={{ marginTop: '0.75rem' }}>
@@ -170,11 +172,11 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
               {Math.abs(belegSumme - brutto) > 0.05 ? ` – Abweichung ${eur(r2(belegSumme - brutto))}` : ''}
             </MessageStrip>
           )}
-          {rgnr && belege.length > 0 && <AnalyticalTable minRows={1} columns={belegCols} data={belege} visibleRows={belege.length} />}
+          {rgnr && belege.length > 0 && <ResponsiveTable minRows={1} columns={belegCols} data={belege} visibleRows={belege.length} />}
           {rgnr && edit && (
             <FlexBox wrap="Wrap" alignItems="Center" style={{ gap: '0.5rem', marginTop: '0.5rem' }}>
               <Button icon="search" onClick={() => zuordnen('AUTO')}>Beleg ermitteln</Button>
-              <Select style={{ width: '28rem' }} onChange={(e) => setKandSel((e.detail.selectedOption as HTMLElement).dataset.k ?? '')}>
+              <Select style={{ width: '28rem', maxWidth: '100%' }} onChange={(e) => setKandSel((e.detail.selectedOption as HTMLElement).dataset.k ?? '')}>
                 <Option data-k="" selected={!kandSel}>{kand === null ? 'Belege werden geladen …' : kand.length ? 'Beleg aus der FI-Zuordnung wählen …' : 'Keine freien Belege in der Nähe des Rechnungsdatums'}</Option>
                 {(kand ?? []).map((k) => <Option key={k.doknr} data-k={k.doknr} selected={k.doknr === kandSel}>{`${k.doknr} – ${k.titel} – ${dat(k.created)} – ${eur(k.betrag)}`}</Option>)}
               </Select>

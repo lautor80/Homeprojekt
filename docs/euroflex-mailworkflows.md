@@ -34,12 +34,16 @@ Migration `011_mailworkflows.sql` gibt `transport.eingang:display/edit` allen Ro
 |---|---|---|---|
 | Eingang | `ablageziel` | `lokal` | `lokal` = im Portal bis zur Übernahme in den Ablageordner, `paperless` = Kontext `auftrag.dokument` |
 | Eingang | `schwelle` | 80 | ab diesem Trefferwert gilt der Vorschlag als sicher (grün); abgelegt wird nie automatisch – jede Ablage wird bestätigt |
-| Eingang | `ordnerZugeordnet` / `ordnerPruefen` | `Portal/Zugeordnet` / `Portal/Prüfen` | Outlook-Ordner nach der Verarbeitung |
+| Eingang | `ordnerZugeordnet` / `ordnerPruefen` | `Portal/Zugeordnet` / `Portal/Prüfen` | nicht mehr verwendet – E-Mails bleiben in ihrem Outlook-Ordner und werden nur als gelesen markiert |
 | Eingang | `mailAlsPdf` | ja | die E-Mail selbst zusätzlich als PDF ablegen |
 | Eingang | `ocr` | ja | Texterkennung lokal (pdftotext, Tesseract deu+eng) |
 | Eingang | `speicherWarnungMb` | 1024 | Warnung, wenn noch nicht übernommene Dateien mehr belegen |
 | Eingang | `aufbewahrenDauerhaft` | `true` | Inhalte zugeordneter Dateien (übernommen, Paperless, Dublette) dauerhaft behalten – jederzeit herunterladbar |
 | Eingang | `aufbewahrenTage` | 90 | nur ohne `aufbewahrenDauerhaft`: Inhalte zugeordneter Dateien so viele Tage behalten; 0 = sofort löschen |
+| Eingang | `rechnungAufteilen` | ja | PDF mit Rechnung, Ablieferbelegen und eigenem Transportauftrag aufteilen – siehe „Eingangsrechnungen“ |
+| Eingang | `firmierungPruefen` | ja | Rechnungsempfänger gegen die Firmendaten und die früheren Firmierungen prüfen |
+| Eingang | `firmierungAktion` | `markieren` | Rechnung an frühere Firmierung: `markieren` = nur Hinweis, `entwurf` = zusätzlich sofort die Reklamation als Entwurf |
+| Eingang | `fruehereFirmierungen` | leer (Migration 024 belegt „Benjamin Hartyniuk Euroflex“, DE814480003 vor) | `[{ name, ustid }]` – daran wird eine falsch adressierte Rechnung sicher erkannt |
 | Eingang | `postfaecher` | leer | Eingangspostfächer `[{ adresse, bezeichnung }]`, z. B. `info@…` „Info“ und `buchhaltung@…` „Buchhaltung“ – siehe „Mehrere Eingangspostfächer“ |
 | Versand | `T`/`L`/`R`.`vorauswahl` | T, L ja; R nein | im Dialog vorausgewählt |
 | Versand | `T`/`L`/`R`.`modus` | `entwurf` | `senden` wirkt nur mit Funktion „Automatisch senden“ und Recht |
@@ -61,7 +65,7 @@ API: `GET /api/m/transport/workflow-einstellungen` → `{ eingang, versand, rech
 Outlook 365 (Eingangspostfach, Ordner aus der n8n-Konfiguration, Standard: Posteingang)
   └─ n8n „Euroflex Maileingang“: Zeitplan 5 min · Webhook „jetzt abrufen“
        Graph: ungelesene Mails + Anhänge  →  POST /api/m/transport/eingang/mail  (Bearer pk_transport_…)
-       Antwort { aktion: { ordner } }      →  Mail in den Ordner verschieben, als gelesen markieren
+       Antwort { aktion: { ordner: null, gelesen: true } }  →  Mail bleibt in ihrem Ordner, wird nur als gelesen markiert
 Portal
   1. Idempotenz Postfach + Message-ID; Signatur-Logos, .ics, .vcf, .p7s herausfiltern
   2. OCR lokal (Einstellung ocr): PDF → pdftotext; gescanntes PDF ohne Text → pdftoppm (3 Seiten, 200 dpi) + Tesseract; Bild → Tesseract
@@ -107,8 +111,9 @@ und werden in der Prüfliste angezeigt. Liegen zwei Aufträge gleichauf, ist die
 ```
 
 Antwort: `{ "vorgang": 12, "status": "abgelegt" | "pruefen" | "ignoriert" | "doppelt", "auftragsnr": "2026_0153" | null,
-"aktion": { "ordner": "Portal/Zugeordnet" } }`. Bei `doppelt` (schon verarbeitet) ebenfalls mit `aktion`, damit n8n die Mail
-wegräumt.
+"aktion": { "ordner": null, "gelesen": true } }`. Die E-Mail wird in Outlook **nicht mehr verschoben**: n8n markiert sie nur als
+gelesen und ruft nur ungelesene ab. Bei `doppelt` (schon verarbeitet) ebenfalls mit `aktion`. Die Einstellungen
+`ordnerZugeordnet`/`ordnerPruefen` werden nicht mehr verwendet; nennt eine Antwort doch einen Ordner, verschiebt der Workflow wie früher.
 
 ### Prüfliste und Ablage (Oberfläche)
 
@@ -118,12 +123,23 @@ wegräumt.
 | GET | `/eingang/vorgaenge/:id` | display | Vorgang mit text, begruendung, kandidaten (mit Kunde/Datum), dokumente (id, art, datei, mime, groesse, status, ziel, ocr_auszug) |
 | GET | `/eingang/dokumente/:id/datei` | edit | Dateiinhalt (solange vorhanden), CSP-Sandbox |
 | POST | `/eingang/vorgaenge/:id/ablegen` | edit + auftraege:display | `{ auftragsnr, dokumente: number[] }` – legt am Auftrag ab (Ablageziel) |
+| POST | `/eingang/vorgaenge/:id/vormerken` | edit + auftraege:display | `{ auftragsnr, dokumente?: number[] }` – E-Mail bearbeiten, ohne abzulegen (Reiter „Posteingang“); `DELETE` hebt die Vormerkung auf |
+| POST | `/eingang/uebergabe` | edit + auftraege:display | `{ vorgaenge?: number[] }` – gesammelte Übergabe aller (oder der genannten) vorgemerkten E-Mails am vorgemerkten Auftrag (Ablageziel); Antwort `emails, abgelegt, wartet, dubletten, fehler, ergebnisse[], text` |
 | POST | `/eingang/vorgaenge/:id/ignorieren` | edit | Vorgang und Dokumente ignorieren, Inhalte löschen |
 | POST | `/eingang/vorgaenge/:id/neu-bewerten` | edit | Zuordnung neu berechnen |
 | POST | `/eingang/abruf` | edit | offene Vorgänge neu bewerten, n8n-Webhook „jetzt abrufen“ anstoßen (falls eingerichtet) |
+| GET | `/eingang/dokumente/:id/seiten` | edit | Einordnung je Seite `[{ art: R\|A\|T, sicher, grund }]` als Vorschlag für „Aufteilen…“ |
+| POST | `/eingang/dokumente/:id/aufteilen` | edit | `{ arten: ("R"\|"A"\|"T")[] }` – PDF nach dieser Einordnung aufteilen; `DELETE` nimmt die Aufteilung zurück |
+| POST | `/eingang/vorgaenge/:id/reklamation` | edit | Bitte um Rechnungskorrektur als Entwurf im Postfach ablegen |
 | GET | `/eingang/speicher` | display | `{ bytes, dateien, warnungMb, warnung: boolean }` – Belegung durch noch nicht übernommene Inhalte |
 | GET | `/auftraege/:nr/eingang` | auftraege:display | Eingangsdokumente am Auftrag: id, datei, mime, groesse, status, ziel, von, betreff, datum |
 | POST | `/eingang/dokumente/:id/uebernommen` | auftraege:edit | Browser hat die Datei in den Ablageordner (Unterordner `Eingang/`) geschrieben → Status `uebernommen`, Inhalt je nach Aufbewahrung |
+
+**Reiter der App Posteingang:** *Posteingang* (zuerst) und *Prüfliste* – gleiches Layout (Liste links, E-Mail rechts mit Vorschlag,
+Begründung und Kandidaten). Im Reiter *Posteingang* wird je E-Mail nur **vorgemerkt** (Auftrag und Dateien, Migration 022:
+`vorgemerkt_am/_von/_dokumente`); die Liste kennzeichnet „Vorgemerkt · Auftrag“. **Gesammelt übergeben** legt alle vorgemerkten
+E-Mails ab – jede für sich, Fehler halten die übrigen nicht auf. „Posteingang abrufen“ bewertet vorgemerkte E-Mails nicht neu;
+„Neu bewerten“ an der E-Mail hebt die Vormerkung auf. Die *Prüfliste* arbeitet wie bisher (einzeln „Ablage bestätigen“).
 
 ### Lokale Ablage und Speicher
 
@@ -153,7 +169,7 @@ wegräumt.
 
 1. Dokumentarten wählen: Transportauftrag (je Fahrt, an den Unternehmer der Fahrt), Lieferschein (an den Kunden), Rechnung mit
    ZUGFeRD (an den Rechnungsempfänger, sonst Kunde; nur bei Aufträgen mit Rechnung), optional XRechnung-XML.
-   Vorauswahl aus den Einstellungen.
+   Vorauswahl aus den Einstellungen; haben alle gewählten Aufträge eine Rechnung, ist der **Transportauftrag nicht vorausgewählt**; sonst (Versand eines Auftrags) ist die **Rechnung nie vorausgewählt**.
 2. Weitere Auftragsdateien (nur bei einem Auftrag): Paperless-Dokumente des Auftrags und Dateien aus dem Ablageordner.
 3. Vorschau: **eine E-Mail je Auftrag und Empfänger**. Mehrere Dokumentarten an denselben Empfänger desselben Auftrags werden zu
    einer E-Mail zusammengefasst (Betreff und Text der ersten Art, Anhänge aller Arten). Empfänger, CC, Betreff, Text je Mail änderbar;
@@ -212,7 +228,11 @@ Regeln im Detail:
 - Eine Rechnungsnummer (auch Sammelrechnung) geht nur einmal hinaus – mit dem ersten ausgewählten Auftrag.
 - `nur_entwurf: true` legt alle Mails als Entwurf ab, auch wenn „Senden“ erlaubt wäre.
 - Status je Mail richtet sich nach der Mail an den Empfänger; scheitert nur die Kopie an die feste zweite Adresse, nennt der Text den Fehler – erneutes Senden schickt dem Kunden nichts doppelt.
-- Zusätzliche Dateien (Ablageordner, Paperless) hängen an jeder Mail; Paperless nur bei genau einem Auftrag.
+- Zusätzliche Dateien (Ablageordner, Paperless) hängen an jeder Mail; Paperless nur bei genau einem Auftrag. Hat die Mail eine feste
+  **BCC** (z. B. DATEV-Upload, die jeden Anhang als Beleg übernimmt), geht sie mit den zusätzlichen Dateien **ohne BCC** an den
+  Empfänger, und die BCC-Adresse bekommt eine **eigene Mail nur mit den Belegen** (gleicher Betreff, Text, Absender; ohne Kopie an die
+  feste zweite Adresse). Beim EML-Download sind das zwei Dateien (zweite mit „(Belege)“ im Namen). `zusatzVerteilen` in
+  `sammelversand-logik.ts`.
 - In der Auftragsliste ersetzt bei eingeschalteter Funktion ein Menü „E-Rechnung / Paperless“ das alte Menü „Versenden“; ist die Funktion aus, bleibt das alte EML-Menü.
 
 Der Server erzeugt die PDFs selbst (wie `GET /pdf/:art/:id`) und ruft je Mail `euroflexMailSenden` aus `mailversand.ts` auf –
@@ -249,6 +269,57 @@ Stand 17.11.2026. Der Eingang kann mehrere Outlook-Postfächer abrufen, z. B. `i
   in welchem Postfach sie ankam. `GET /eingang/vorgaenge?postfach=…` filtert; die Antwort enthält `postfaecher: [{ adresse, bezeichnung }]`
   (eingetragene, dann bisher gesehene ohne Eintrag).
 - Zuordnung und Ablage arbeiten für alle Postfächer gleich.
+
+## Eingangsrechnungen
+
+Stand 28.11.2026. Rechnungen von Unternehmern kommen oft noch auf die frühere Firmierung und häufig als ein PDF, in dem Rechnung,
+Ablieferbelege und manchmal der eigene Transportauftrag zusammenhängen. Der Posteingang prüft und zerlegt sie beim Eingang – nur
+mit eingeschalteter Texterkennung, alles lokal im Container (poppler-utils: `pdfinfo`, `pdftotext`, `pdftoppm`, `pdfseparate`,
+`pdfunite`; Tesseract für gescannte Seiten).
+
+**Seiten einordnen** (`eingang/rechnungspruefung.ts`, reine Logik): Jede Seite ist Rechnung (R), Ablieferbeleg (A) oder eigener
+Transportauftrag (T).
+- *Transportauftrag:* die festen Texte, die das Portal selbst druckt („Transportauftrag“, „Transport Order“, „hiermit beauftragen
+  wir Sie …“, „Bitte immer auf der Rechnung angeben“; Folgeseiten an der Kopfzeile „Transportauftrag <Nr.> · Fortsetzung“). Eine
+  Rechnung, die den Transportauftrag nur erwähnt, bleibt Rechnung.
+- *Rechnung:* das Wort Rechnung/Invoice/Gutschrift und mindestens zwei weitere Merkmale (Rechnungsnummer, Rechnungs-/Leistungsdatum,
+  USt, Beträge, Zahlungsangaben, Bankverbindung). Folgeseiten mit Summen oder „Seite 2“ gehören dazu.
+- *Ablieferbeleg:* Schlagworte (Lieferschein, CMR, Frachtbrief, Empfangsbestätigung, POD, Stempel …) – und alles, was weder Rechnung
+  noch Transportauftrag ist, weil Belege oft Scans mit Stempel und Handschrift sind.
+- Jede Seite trägt `sicher`. Nicht sicher sind z. B. viel Text ohne Merkmal direkt nach der Rechnung (AGB des Rechnungsstellers?)
+  oder ein Beleg mit Rechnungsmerkmalen.
+
+**Aufteilen:** Stecken mehrere Arten in einem PDF und ist jede Seite sicher, entstehen „<Name> – Rechnung.pdf“ und
+„<Name> – Ablieferbelege.pdf“; die Seiten des Transportauftrags entfallen. Die Seiten werden unverändert übernommen (kein Neurendern).
+- Das **Original bleibt unverändert im Portal**: Dokument mit Rolle `original`, Status `ignoriert` – es wird nicht abgelegt, ist aber
+  im Posteingang herunterladbar; die E-Mail selbst bleibt ohnehin im Postfach. Gelöscht wird es erst, wenn keiner seiner Teile
+  mehr einen Inhalt im Portal hat (E-Mail ignoriert bzw. Aufbewahrung abgelaufen).
+- Ist die Einordnung nicht eindeutig, wird nicht geteilt; am Dokument steht der Hinweis und **Aufteilen…** öffnet den Dialog mit
+  dem Vorschlag je Seite (Seite ansehen, Art wählen). **Aufteilung ändern…** und **Aufteilung zurücknehmen** gehen, solange noch
+  kein Teil am Auftrag liegt.
+- **E-Rechnungen** (ZUGFeRD/Factur-X/XRechnung als eingebettete XML) werden nie zerlegt. PDFs über 40 Seiten oder 15 MB, geschützte
+  und defekte PDFs bleiben, wie sie sind; je PDF werden höchstens 12 gescannte Seiten per Texterkennung gelesen.
+- Ein getrenntes PDF nur mit Ablieferbelegen (Beispiel: Rechnung und Belege als zwei Anhänge) wird nicht geteilt und bekommt die
+  Kennzeichnung „Ablieferbeleg“; ein einzelner eigener Transportauftrag die Kennzeichnung „eigener Transportauftrag“.
+
+**Firmierung prüfen:** Der Text der Rechnungsseiten wird gegen *Stammdaten → Firma* (Name, PLZ, USt-IdNr.) und die früheren
+Firmierungen gehalten. Reihenfolge: USt-IdNr. einer früheren Firmierung auf der Rechnung → **alt**; aktueller Firmenname gefunden →
+**ok** (fehlt die PLZ: unklar); Name einer früheren Firmierung gefunden, der aktuelle nicht → **alt**; sonst **unklar**. Der frühere
+Name wird großzügig gesucht (andere Reihenfolge, „Inh.“, Zeilenumbruch), der aktuelle streng; der Inhaber als Ansprechpartner macht
+eine richtig adressierte Rechnung nicht falsch. Das Ergebnis steht am Dokument (`pruefung`), im Hinweis des Vorgangs
+(„Rechnungsempfänger prüfen – …“, damit auch im Arbeitsvorrat) und als Kennzeichnung in der Liste („Alte Firmierung“ rot,
+„Empfänger prüfen“ orange). Abgelegt wird wie immer nur nach Bestätigung.
+
+**Reklamation:** Bei „alt“ legt **Reklamation als Entwurf** eine E-Mail an den Absender in den Ordner „Entwürfe“ des
+Eingangspostfachs (Anbindung „Euroflex E-Mail-Versand“): Bitte um Neuausstellung mit den aktuellen Firmendaten, die beanstandete
+Rechnung im Anhang, keine Kopie an die feste zweite Adresse. Mit `firmierungAktion = entwurf` geschieht das schon beim Eingang (einmal
+je E-Mail; ein Fehler steht im Hinweis). Gesendet wird immer von Hand.
+
+Migration `024_eingangsrechnung.sql`: `eing_dokumente.teil_von`, `rolle`, `seiten`, `pruefung`; `eing_vorgaenge.reklamation_am/_von`.
+Dateien: `eingang/rechnungspruefung.ts` (Regeln), `eingang/rechnung.ts` (PDF-Werkzeuge, Reklamation), `eingang/aufteilen.ts` (von
+Hand), `server/src/lib/texterkennung.ts` (`pdfSeitenTexte`, `pdfSeitenAuswahl`, `pdfHatERechnung`), Oberfläche
+`web/eingang/AufteilenDialog.tsx`. Test `server/test/transport_eingangsrechnung.test.ts` (das Zerlegen selbst läuft nur, wo
+poppler-utils installiert ist – lokal und im Container, nicht in der CI).
 
 ## Dateien
 

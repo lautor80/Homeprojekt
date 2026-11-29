@@ -558,6 +558,24 @@ ui5-busy-indicator { max-width: 100%; }
 .portal-nowrap { white-space: nowrap; }
 .portal-stack { display: flex; flex-direction: column; gap: var(--portal-gap); }
 .portal-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+/* Telefon: Bereiche, die am Rechner nebeneinander stehen (Vorschau | Angaben, Auswahl | Formular, Beschriftung | Feld),
+   untereinander stellen – sonst bleibt für eine Seite keine Breite. Die Klassen übersteuern die Angaben am Element. */
+@media (max-width: 700px) {
+  .portal-teilung { display: flex !important; flex-direction: column !important; height: auto !important; min-height: 0 !important; }
+  .portal-teilung > * { flex: 0 0 auto !important; width: 100% !important; min-width: 0 !important; box-sizing: border-box; border-left: none !important; padding-left: 0 !important; }
+  .portal-teilung iframe { min-height: 60vh; }
+  .portal-m-einspaltig { grid-template-columns: minmax(0, 1fr) !important; }
+  /* HTML-Tabellen: Die Symbol-Aktionen der letzten Spalte bleiben beim seitlichen Rollen am rechten Rand stehen –
+     sonst sind Ändern/Löschen/QR-Code erst nach dem Wischen über alle Spalten zu sehen. */
+  :is(.portal-tabrahmen, .portal-ih__rahmen) > table > tbody > tr > td:last-child:has(ui5-button),
+  td:last-child:has(> .portal-iconakt) { position: sticky; right: 0; z-index: 1; background: var(--sapList_Background, #fff); box-shadow: -1px 0 0 var(--sapList_BorderColor); }
+  /* Text-Knöpfe („Freigeben“, „Ablehnen“ …): höchstens knapp die halbe Breite, mehrere Knöpfe untereinander */
+  :is(.portal-tabrahmen, .portal-ih__rahmen) > table > tbody > tr > td:last-child:has(ui5-button) { max-width: 46vw; white-space: normal; }
+  :is(.portal-tabrahmen, .portal-ih__rahmen) > table > tbody > tr > td:last-child:has(ui5-button) ui5-button { max-width: 100%; }
+  td:last-child > .portal-iconakt { flex-wrap: nowrap !important; }
+}
+/* Leiste über dem Vertragsbaum: eingerückt, damit die Variantenauswahl nicht am Rahmen der Karte klebt */
+.portal-vb__leiste { padding: 0.75rem 1rem 0.5rem; }
 
 /* ---------------------------------------------------------------------------
    Linke Leiste: Navigation + Bausteine der Module (z. B. Ablagefeld)
@@ -609,7 +627,8 @@ ui5-busy-indicator { max-width: 100%; }
 .portal-ablage-meldung--fehler > ui5-icon { color: var(--sapNegativeElementColor, #aa0808); }
 /* Dokumentliste am Objekt (z. B. Auftrag) */
 .portal-ad { display: flex; flex-direction: column; border: 1px solid var(--sapList_BorderColor); border-radius: var(--portal-radius, 0.75rem); overflow: hidden; }
-.portal-ad__zeile { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; }
+/* bis zu zwei Knöpfe je Zeile (In Paperless öffnen, Zuordnung lösen) – der zweite rutschte sonst in die schmale Symbolspalte */
+.portal-ad__zeile { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto auto; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; }
 .portal-ad__zeile + .portal-ad__zeile { border-top: 1px solid var(--sapList_BorderColor); }
 .portal-ad__zeile > ui5-icon { color: var(--sapContent_IconColor); }
 
@@ -658,6 +677,12 @@ ui5-busy-indicator { max-width: 100%; }
 .portal-rt__feld { display: flex; flex-direction: column; min-width: 0; }
 .portal-rt__label { font-size: 0.75rem; color: var(--sapContent_LabelColor); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .portal-rt__wert { color: var(--sapTextColor); min-width: 0; overflow-wrap: anywhere; }
+/* Spalten ohne Überschrift (Aktionen, Auswahl): eigene Zeile am Fuß der Karte, bricht um */
+.portal-rt__aktionen { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 0.5rem; margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid var(--sapList_BorderColor, #e5e5e5); min-width: 0; }
+.portal-rt__aktionen > span { display: inline-flex; flex-wrap: wrap; align-items: center; min-width: 0; max-width: 100%; }
+.portal-rt__karte--klick { cursor: pointer; }
+.portal-rt__mehr { font: inherit; padding: 0.625rem; border: 1px dashed var(--sapList_BorderColor, #e5e5e5); border-radius: var(--portal-radius, 0.75rem); background: transparent; color: var(--sapLinkColor, #0064d9); cursor: pointer; }
+.portal-rt__karte--klick:active { background: var(--sapList_Active_Background, var(--sapList_Hover_Background)); }
 
 /* Kopfzeilen mit Titel und Knöpfen, die bei wenig Platz umbrechen (Clubhausabrechnung u. a.) */
 .portal-ch__kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; padding: 0.25rem 0 0.5rem; min-width: 0; }
@@ -708,7 +733,7 @@ ui5-busy-indicator { max-width: 100%; }
   .portal-tile__kpi-value { font-size: 1.25rem; }
 
   /* iPhone: Safari zoomt beim Antippen in Eingabefelder mit Schrift unter 16px hinein */
-  ui5-input, ui5-textarea, ui5-combobox, ui5-multi-combobox { font-size: 1rem; }
+  ui5-input, ui5-textarea, ui5-combobox, ui5-multi-combobox, ui5-select, ui5-date-picker, ui5-daterange-picker, ui5-datetime-picker, ui5-time-picker, ui5-step-input { font-size: 1rem; }
 }
 @media (max-width: 480px) {
   .portal-auth { padding: 1rem; }
@@ -805,6 +830,15 @@ ui5-busy-indicator { max-width: 100%; }
 
 /* Dialog-Fußzeile mit mehreren Knöpfen: umbrechen statt abschneiden (components/DialogFuss.tsx) */
 .portal-dialogfuss { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem; width: 100%; box-sizing: border-box; padding: 0.5rem 0; }
+/* FussLeiste (Ersatz der UI5-Bar): Start links, Ende rechts – beide Gruppen und ihre Knöpfe brechen um, nichts wird abgeschnitten */
+.portal-dialogfuss__start, .portal-dialogfuss__mitte, .portal-dialogfuss__ende { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; max-width: 100%; }
+.portal-dialogfuss__start { margin-right: auto; }
+.portal-dialogfuss__ende { margin-left: auto; justify-content: flex-end; }
+.portal-dialogfuss ui5-button { max-width: 100%; }
+/* als Leiste im Inhalt (z. B. „Sichern“ unter einem Formular): dezent abgesetzt wie bisher die Bar */
+/* schwebende Fußleiste einer Seite (AppPage footer) */
+.portal-seitenfuss { width: auto; margin: 0 0.5rem 0.5rem; padding: 0.375rem 0.75rem; min-height: 2.75rem; background: var(--sapPageFooter_Background, var(--sapGroup_ContentBackground, #fff)); box-shadow: var(--sapContent_Shadow1, var(--portal-shadow-hover)); border-radius: var(--portal-radius-s); }
+.portal-dialogfuss--inhalt { padding: 0.375rem 0.5rem; min-height: 2.75rem; background: var(--sapPageHeader_Background, var(--sapGroup_ContentBackground)); border-radius: var(--portal-radius-s); }
 
 /* ---------------------------------------------------------------------------
    Fixierter Tabellenkopf (portalweit)
@@ -819,6 +853,10 @@ ui5-busy-indicator { max-width: 100%; }
 ui5-dialog { --portal-tabhoehe: calc(100vh - 20rem); }
 /* sehr niedrige Fenster (Telefon quer): kein eigener Rahmen, sonst bliebe nur ein Schlitz */
 @media (max-height: 34rem) { :root, ui5-dialog { --portal-tabhoehe: none; } }
+/* Telefon (schmal): ebenfalls kein eigener Höhenrahmen. Die für den Desktop bemessene Höhe füllte dort den ganzen
+   Bildschirm – die Tabelle rollte in sich, die Seite darunter (weitere Abschnitte, Knöpfe) wirkte blockiert.
+   Die Tabelle steht jetzt in voller Länge in der Seite; waagerecht rollt sie weiter in ihrem Rahmen. */
+@media (max-width: 700px) { :root, ui5-dialog { --portal-tabhoehe: none; } }
 .portal-tabrahmen { overflow: auto; max-width: 100%; max-height: var(--portal-tabhoehe); }
 .portal-tabrahmen > table > thead { position: sticky; top: 0; z-index: 2; }
 .portal-tabrahmen > table > thead th { background: var(--sapList_HeaderBackground, #f5f6f7); box-shadow: inset 0 -1px 0 var(--sapList_BorderColor); }
@@ -897,3 +935,7 @@ ui5-dialog { --portal-tabhoehe: calc(100vh - 20rem); }
 .portal-wca-wortregel { border-top: 1px solid var(--sapList_BorderColor); padding-top: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .portal-wca-vorgaben td { vertical-align: middle; }
 .portal-wca-hilfe p, .portal-wca-hilfe ul { margin: 0 0 0.5rem; line-height: 1.5; }
+
+/* Reiter (ui5-tab): Der gewählte Reiter vererbt die fette Schrift seiner Beschriftung („72-Bold“) an den gesamten Inhalt –
+   Texte, Beschreibungen und Dialoge darin erschienen dadurch fett. Der Inhalt bekommt die normale Portalschrift. */
+ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica, sans-serif); }

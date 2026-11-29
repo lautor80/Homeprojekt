@@ -33,6 +33,20 @@ test('Version: CI → Image → Server → Kopfzeile', () => {
   assert.match(shell, /<small className="portal-kopf__version">\{version\.text\}<\/small>/);
 });
 
+test('Version auch beim Bau auf dem Server (update.sh/install.sh → docker compose)', () => {
+  const env = lies('scripts/env.sh');
+  assert.match(env, /version_setzen\(\) \{[^]*BUILD_SHA=\$\(git rev-parse HEAD[^]*BUILD_ZEIT=\$\(git log -1 --format=%cI[^]*export BUILD_SHA BUILD_ZEIT/);
+  const compose = lies('docker-compose.yml');
+  assert.match(compose, /build:\n\s+context: \.\n[^]*?args:\n\s+BUILD_SHA: \$\{BUILD_SHA:-\}\n\s+BUILD_ZEIT: \$\{BUILD_ZEIT:-\}/);
+  for (const skript of ['update.sh', 'install.sh']) {
+    const s = lies(skript);
+    assert.ok(s.indexOf('version_setzen') > 0 && s.indexOf('version_setzen') < s.indexOf('docker compose up -d --build'), `${skript}: Version vor dem Bau setzen`);
+  }
+  // die Angaben stehen hinter den teuren Schichten, damit nicht jedes Update die Texterkennung neu installiert
+  const docker = lies('Dockerfile');
+  assert.ok(docker.indexOf('ARG BUILD_ZEIT=') > docker.indexOf('apt-get install'), 'Version am Ende des Dockerfile');
+});
+
 test('Neu laden: Knopf am Logo, index.html ohne Zwischenspeicher', () => {
   const shell = lies('web/src/shell/Shell.tsx');
   assert.match(shell, /<Button icon="refresh"[^>]*onClick=\{\(e\) => \{ e\.stopPropagation\(\); window\.location\.reload\(\); \}\} \/>/, 'Knopf lädt neu, ohne zur Startseite zu springen');

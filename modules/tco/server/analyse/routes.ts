@@ -4,7 +4,7 @@ import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { DB } from '../verein.js';
 import {
-  auswerten, csvExport, datenLesen, GRUPPEN, sichtStandard, SORTIERUNGEN, SPALTEN, varianteLesen, varianteLoeschen, varianteSichern,
+  auswerten, csvExport, datenLesen, GRUPPEN, sichtStandard, sortierfeld, SORTIERUNGEN, SPALTEN, varianteLesen, varianteLoeschen, varianteSichern,
   varianteStandard, variantenLesen, wertehilfen, type Sicht,
 } from './logik.js';
 
@@ -17,13 +17,13 @@ const filterSchema = z.object({
   geschlecht: txt, altersgruppe: txt, ort: txt, plz: txt, zahlungsart: txt, zahlweise: txt,
   eintritt_von: txt, eintritt_bis: txt, alter_von: txt, alter_bis: txt, vertragsart: txt,
   vertrag_scope: z.enum(['', 'A', 'B']).default('A'), vertragsbest: z.enum(['', 'M', 'O']).default(''),
-  sort_by: z.string().default('NACHNAME'), sort_desc: z.boolean().default(false),
+  sort_by: z.string().default('nachname'), sort_desc: z.boolean().default(false),
 });
 const sichtSchema = z.object({
   filter: filterSchema.default({}), group_by: z.string().default(''), details: z.boolean().default(true), search: z.string().default(''),
   cols: z.array(z.string()).optional(),
 }).transform((s): Sicht => ({
-  ...s, cols: (s.cols ?? sichtStandard().cols).filter((c) => SPALTEN.some((x) => x.field === c)),
+  ...s, filter: { ...s.filter, sort_by: sortierfeld(s.filter.sort_by) }, cols: (s.cols ?? sichtStandard().cols).filter((c) => SPALTEN.some((x) => x.field === c)),
 }));
 const sichtAusQuery = (q: unknown) => {
   const { s } = z.object({ s: z.string().min(1, 'Sicht fehlt') }).parse(q);

@@ -12,8 +12,10 @@ import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { dat, heute } from '../format.js';
 import type { Db } from '../verein.js';
 import { mdZaehlen, type MdProtokoll } from './markdown.js';
+import { themenZuordnen, vorschlaegeEinplanen } from './themen.js';
+import { automatischVerketten, verlaufLesen, type VerlaufPunkt } from './verlauf.js';
 import {
-  ART_TEXT, beschlussfaehig, beschlussNr, ergebnisAus, personZuordnen, sitzungNr, STATUS_TEXT, UEBERGAENGE, verantwortlicheAnzeigen,
+  ART_TEXT, beschlussfaehig, beschlussNr, ergebnisAus, personZuordnen, sitzungNr, STATUS_TEXT, UEBERGAENGE, verantwortlicheAnzeigen, verlaufTeilen,
   type Ergebnis, type Person, type Status, type Teilnahme,
 } from './regeln.js';
 
@@ -99,7 +101,13 @@ export interface Eintrag {
   nr: string | null; ja: number | null; nein: number | null; enthaltung: number | null; ergebnis: Ergebnis | null;
   verantwortlich: string | null; faellig: string | null; erledigt_am: string | null; erledigt_von: string | null;
 }
-export interface Top { id: number; pos: number; nr: number; titel: string; verantwortlich: string | null; text: string | null; status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT'; eintraege: Eintrag[] }
+export interface Top {
+  id: number; pos: number; nr: number; titel: string; verantwortlich: string | null; text: string | null; status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT'; eintraege: Eintrag[];
+  /** aus dem Themenparkplatz (Thema-Id) */
+  thema_id: number | null;
+  /** Kette zusammenhängender Punkte über mehrere Sitzungen und deren Verlauf (frühere und spätere Behandlungen) */
+  kette: number; verlauf_vorher: VerlaufPunkt[]; verlauf_nachher: VerlaufPunkt[];
+}
 /** Datei oder Verknüpfung (url gesetzt, dann ist dateiname die Bezeichnung und groesse 0) */
 export interface Anlage { id: number; top_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null }
 export interface SitzungDetail extends Sitzung {
@@ -160,9 +168,9 @@ export async function sitzungenLesen(db: Db, f: { jahr?: number | null; suche?: 
   }));
 }
 
-const EINTRAG_SQL = (db: Db) => db`
+export const EINTRAG_SQL = (db: Db) => db`
   x.id, x.top_id, x.pos, x.art, x.text, x.nr_jahr, x.nr_lfd, x.ja, x.nein, x.enthaltung, x.ergebnis, x.verantwortlich, x.faellig, x.erledigt_am, x.erledigt_von`;
-const eintragAus = (r: Record<string, unknown>): Eintrag => ({
+export const eintragAus = (r: Record<string, unknown>): Eintrag => ({
   id: Number(r.id), top_id: Number(r.top_id), pos: Number(r.pos), art: r.art as Eintrag['art'], text: r.text as string,
   nr: r.nr_jahr ? beschlussNr(Number(r.nr_jahr), Number(r.nr_lfd)) : null,
   ja: (r.ja as number) ?? null, nein: (r.nein as number) ?? null, enthaltung: (r.enthaltung as number) ?? null, ergebnis: (r.ergebnis as Ergebnis) ?? null,
@@ -181,9 +189,17 @@ export async function sitzungLesen(db: Db, id: number): Promise<SitzungDetail> {
     id: Number(t.id), adrnr: (t.adrnr as string) ?? null, name: t.name as string, rolle: (t.rolle as string) ?? null,
     art: t.art as Teilnehmer['art'], status: t.status as Teilnahme, rueckmeldung: (t.rueckmeldung as string) ?? null,
   }));
-  const tops = (await db`select id, pos, titel, verantwortlich, text, status from tco.vs_tops where sitzung_id = ${id} order by pos, id`)
+  const tops = (await db`select t.id, t.pos, t.titel, t.verantwortlich, t.text, t.status, th.id as thema_id, coalesce(t.kette, t.id) as kette
+                           from tco.vs_tops t left join tco.vs_themen th on th.top_id = t.id where t.sitzung_id = ${id} order by t.pos, t.id`)
     .map((t, i): Top => ({ id: Number(t.id), pos: Number(t.pos), nr: i + 1, titel: t.titel as string, verantwortlich: (t.verantwortlich as string) ?? null,
-      text: (t.text as string) ?? null, status: t.status as Top['status'], eintraege: [] as Eintrag[] }));
+      text: (t.text as string) ?? null, status: t.status as Top['status'], eintraege: [] as Eintrag[], thema_id: t.thema_id == null ? null : Number(t.thema_id),
+      kette: Number(t.kette), verlauf_vorher: [], verlauf_nachher: [] }));
+  const verlauf = await verlaufLesen(db, tops.map((t) => t.kette));
+  for (const t of tops) {
+    const v = verlaufTeilen(verlauf.get(t.kette) ?? [], { datum: s.datum, sitzung_id: s.id, top_id: t.id });
+    t.verlauf_vorher = v.vorher;
+    t.verlauf_nachher = v.nachher;
+  }
   const eintraege = (await db`select ${EINTRAG_SQL(db)} from tco.vs_eintraege x join tco.vs_tops t on t.id = x.top_id where t.sitzung_id = ${id} order by x.pos, x.id`).map(eintragAus);
   for (const e of eintraege) tops.find((t) => t.id === e.top_id)?.eintraege.push(e);
   // Verantwortliche immer mit Vornamen anzeigen (auch alte Kürzel wie „laub“, „kas“)
@@ -283,6 +299,26 @@ async function naechsteLfd(tx: Db, jahr: number) {
   return Number(n.n);
 }
 
+/**
+ * Nummern der Sitzungen (VS <jahr>/<lfd>) neu ordnen: je Jahr aufsteigend nach dem Datum der Sitzung (bei verknüpfter
+ * Veranstaltung deren Datum), bei gleichem Datum nach Beginn und Anlage; das Jahr ist das Jahr dieses Datums.
+ * Nach jedem Anlegen, Import, Löschen und jeder Änderung von Datum oder Veranstaltung aufrufen. Ändert nur abweichende Zeilen.
+ */
+export async function nummernOrdnen(tx: Db): Promise<number> {
+  await tx`lock table tco.vs_sitzungen in share row exclusive mode`;
+  const neu = (db: Db) => db`
+    select x.id, extract(year from x.d)::int as jahr,
+           row_number() over (partition by extract(year from x.d) order by x.d, x.beginn nulls last, x.id)::int as lfd
+      from (select s.id, s.beginn, coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) as d
+              from tco.vs_sitzungen s left join tco.kal_events e on e.id = s.event_id) x`;
+  // erst die abweichenden Nummern freimachen (eindeutig je Jahr), dann setzen
+  const weg = await tx`update tco.vs_sitzungen s set lfd = -s.id
+                         from (${neu(tx)}) n where n.id = s.id and (s.jahr, s.lfd) is distinct from (n.jahr, n.lfd) returning s.id`;
+  if (!weg.length) return 0;
+  await tx`update tco.vs_sitzungen s set jahr = n.jahr, lfd = n.lfd from (${neu(tx)}) n where n.id = s.id and s.lfd < 0`;
+  return weg.length;
+}
+
 async function naechsteBeschlussNr(tx: Db, jahr: number) {
   await tx`select pg_advisory_xact_lock(hashtext('tco.vs_beschluss'), ${jahr})`;
   const [n] = await tx`select coalesce(max(nr_lfd), 0) + 1 as n from tco.vs_eintraege where nr_jahr = ${jahr}`;
@@ -339,16 +375,27 @@ async function eventPruefen(tx: Db, eventId: number, sitzungId: number | null) {
   if (e.andere) throw new BusinessError('Diese Veranstaltung ist schon mit einer anderen Sitzung verknüpft.');
 }
 
-/** Standard-Tagesordnung einer neuen Sitzung: Begrüßung, Protokoll der letzten Sitzung, vertagte Punkte, Verschiedenes */
-async function tagesordnungVorschlagen(tx: Db, sitzungId: number, datum: string) {
+/**
+ * Standard-Tagesordnung einer neuen Sitzung: Begrüßung, Protokoll der letzten Sitzung, vertagte Punkte, Verschiedenes.
+ * Vertagte Punkte aus dem Themenparkplatz werden als Thema neu zugeordnet (samt Anlagen); danach werden die Themen
+ * eingeplant, in deren Zeitraum die Sitzung fällt.
+ */
+async function tagesordnungVorschlagen(tx: Db, sitzungId: number, datum: string, wer: string) {
   const [vor] = await tx`select id, jahr, lfd from tco.vs_sitzungen where id <> ${sitzungId} and datum < ${datum}::date order by datum desc, id desc limit 1`;
   const titel = ['Begrüßung und Feststellung der Beschlussfähigkeit'];
   if (vor) titel.push(`Genehmigung des Protokolls ${sitzungNr(Number(vor.jahr), Number(vor.lfd))}`);
-  const vertagt = vor ? await tx`select titel, verantwortlich from tco.vs_tops where sitzung_id = ${vor.id} and status = 'VERTAGT' order by pos, id` : [];
+  const vertagt = vor ? await tx`select t.titel, t.verantwortlich, coalesce(t.kette, t.id) as kette, th.id as thema_id from tco.vs_tops t left join tco.vs_themen th on th.top_id = t.id
+                                  where t.sitzung_id = ${vor.id} and t.status = 'VERTAGT' order by t.pos, t.id` : [];
   let pos = 0;
   for (const t of titel) await tx`insert into tco.vs_tops (sitzung_id, pos, titel) values (${sitzungId}, ${pos++}, ${t})`;
-  for (const t of vertagt) await tx`insert into tco.vs_tops (sitzung_id, pos, titel, verantwortlich) values (${sitzungId}, ${pos++}, ${t.titel as string}, ${(t.verantwortlich as string) ?? null})`;
+  for (const t of vertagt.filter((x) => x.thema_id == null)) {
+    // vertagter Punkt: setzt die Kette fort (Verlauf über die Sitzungen)
+    await tx`insert into tco.vs_tops (sitzung_id, pos, titel, verantwortlich, kette) values (${sitzungId}, ${pos++}, ${t.titel as string}, ${(t.verantwortlich as string) ?? null}, ${Number(t.kette)})`;
+  }
   await tx`insert into tco.vs_tops (sitzung_id, pos, titel) values (${sitzungId}, ${pos++}, 'Verschiedenes')`;
+  // Themenparkplatz: vertagte Themen der Vorsitzung, dann die Themen, in deren Zeitraum die Sitzung fällt (vor „Verschiedenes“)
+  await themenZuordnen(tx, sitzungId, vertagt.filter((x) => x.thema_id != null).map((x) => Number(x.thema_id)), wer);
+  await vorschlaegeEinplanen(tx, sitzungId, wer);
 }
 
 export async function sitzungAnlegen(tx: Db, e: KopfEingabe & { event_id?: number | null; event_anlegen?: boolean; vorlage?: boolean }, wer: string): Promise<number> {
@@ -368,9 +415,10 @@ export async function sitzungAnlegen(tx: Db, e: KopfEingabe & { event_id?: numbe
             ${leer(e.bemerkung)}, ${wer}, ${wer})
     returning id`;
   const id = Number(r.id);
+  await nummernOrdnen(tx);
   await vorstandEintragen(tx, id);
   if (eventId) await rueckmeldungenUebernehmen(tx, id);
-  if (e.vorlage !== false) await tagesordnungVorschlagen(tx, id, d.datum);
+  if (e.vorlage !== false) await tagesordnungVorschlagen(tx, id, d.datum, wer);
   return id;
 }
 
@@ -381,12 +429,14 @@ export async function sitzungAendern(tx: Db, id: number, e: KopfEingabe, wer: st
            ort = ${leer(e.ort)}, leitung = ${leer(e.leitung)}, protokoll_von = ${leer(e.protokoll_von)}, bemerkung = ${leer(e.bemerkung)},
            geaendert_am = now(), geaendert_von = ${wer}
      where id = ${id}`;
+  await nummernOrdnen(tx);
 }
 
 export async function sitzungLoeschen(tx: Db, id: number) {
   const s = await sitzungFuerAenderung(tx, id);
   if (s.status !== 'GEPLANT' && s.status !== 'ENTWURF') throw new BusinessError('Löschen geht nur bei geplanten Sitzungen und Protokollen im Entwurf.');
   await tx`delete from tco.vs_sitzungen where id = ${id}`;
+  await nummernOrdnen(tx);
 }
 
 /** Veranstaltung verknüpfen (event_id), neu anlegen (anlegen) oder lösen (beides leer) */
@@ -408,6 +458,7 @@ export async function eventSetzen(tx: Db, id: number, o: { event_id?: number | n
       from tco.kal_events e
      where s.id = ${id} and e.id = s.event_id`;
   await tx`update tco.vs_sitzungen set event_id = ${eventId}, geaendert_am = now(), geaendert_von = ${wer} where id = ${id}`;
+  await nummernOrdnen(tx);
   if (eventId) await rueckmeldungenUebernehmen(tx, id);
   return eventId;
 }
@@ -467,7 +518,11 @@ export async function teilnehmerLoeschen(tx: Db, tid: number, wer: string) {
 
 export interface TopEingabe { titel: string; verantwortlich?: string | null; text?: string | null; status?: Top['status'] }
 
-export async function topAnlegen(tx: Db, id: number, t: TopEingabe, wer: string): Promise<number> {
+/**
+ * Neuer Punkt; o.kette setzt eine bestehende Kette fort (z. B. Thema aus dem Parkplatz), sonst wird automatisch verkettet,
+ * wenn der letzte gleichnamige Punkt einer früheren Sitzung vertagt wurde.
+ */
+export async function topAnlegen(tx: Db, id: number, t: TopEingabe, wer: string, o: { kette?: number | null } = {}): Promise<number> {
   await sitzungFuerAenderung(tx, id);
   // vor „Verschiedenes“ einordnen, wenn es der letzte Punkt ist
   const [letzt] = await tx`select id, pos, titel from tco.vs_tops where sitzung_id = ${id} order by pos desc, id desc limit 1`;
@@ -476,6 +531,8 @@ export async function topAnlegen(tx: Db, id: number, t: TopEingabe, wer: string)
   if (vorVerschiedenes) await tx`update tco.vs_tops set pos = pos + 1 where id = ${letzt.id}`;
   const [r] = await tx`insert into tco.vs_tops (sitzung_id, pos, titel, verantwortlich, text, status)
                        values (${id}, ${pos}, ${t.titel.trim()}, ${await verantwortlicheNormal(tx, t.verantwortlich)}, ${leer(t.text)}, ${t.status ?? 'OFFEN'}) returning id`;
+  if (o.kette != null) await tx`update tco.vs_tops set kette = ${o.kette} where id = ${r.id}`;
+  else await automatischVerketten(tx, Number(r.id));
   await beruehren(tx, id, wer);
   return Number(r.id);
 }
@@ -490,6 +547,9 @@ export async function topAendern(tx: Db, topId: number, t: TopEingabe, wer: stri
 export async function topLoeschen(tx: Db, topId: number, wer: string) {
   const sid = await sitzungZuTop(tx, topId);
   await sitzungFuerAenderung(tx, sid);
+  // Thema aus dem Parkplatz ist danach wieder geparkt (zuletzt in dieser Sitzung)
+  await tx`update tco.vs_themen set zuletzt_sitzung_id = ${sid}, kette = coalesce(kette, (select coalesce(kette, id) from tco.vs_tops where id = ${topId}))
+            where top_id = ${topId}`;
   await tx`delete from tco.vs_tops where id = ${topId}`;
   await beruehren(tx, sid, wer);
 }
@@ -727,6 +787,8 @@ export async function importAusfuehren(tx: Db, dateien: ImportDatei[], o: { schr
     await tx`insert into tco.vs_anlagen (sitzung_id, dateiname, mime, groesse, inhalt, erstellt_von)
              values (${sid}, ${basisname(d.name)}, 'text/markdown', ${d.inhalt.length}, ${d.inhalt}, ${wer})`;
   }
+  // Nummern nach dem Datum ordnen (importierte Altprotokolle liegen meist vor bestehenden Sitzungen)
+  if (o.schreiben && zeilen.some((z) => z.sitzung_id)) await nummernOrdnen(tx);
   return zeilen;
 }
 

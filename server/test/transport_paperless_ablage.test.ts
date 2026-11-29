@@ -55,7 +55,8 @@ const NR = '2026_9301';
 // nachgestellt: Paperless
 const pl = { uploads: [] as { titel: string; datei: string; tags: string[]; correspondent: string | null }[], tags: [] as { id: number; name: string }[],
   korrespondenten: [] as { id: number; name: string }[], next: 900,
-  versionen: [] as { doc: number; label: string; datei: string }[], geloescht: new Set<number>(), aktualisiert: [] as number[] };
+  versionen: [] as { doc: number; label: string; datei: string }[], geloescht: new Set<number>(), aktualisiert: [] as number[], rechte: [] as { doc: number; patch: Record<string, unknown> }[],
+  /** so viele Abfragen des Tasks melden noch „in Arbeit“ (Paperless braucht länger, z. B. große Fotos) */ langsam: 0 };
 const server = http.createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on('data', (c) => chunks.push(c));
@@ -77,7 +78,10 @@ const server = http.createServer((req, res) => {
       pl.versionen.push({ doc: Number(m[1]), label: Buffer.from(feld('version_label')[0] ?? '', 'latin1').toString('utf8'), datei: /filename="([^"]+)"/.exec(body)?.[1] ?? '' });
       return send(200, `task-${id}`);
     }
-    if ((m = /^\/api\/tasks\/\?task_id=task-(\d+)/.exec(u))) return send(200, [{ status: 'SUCCESS', related_document: m[1] }]);
+    if ((m = /^\/api\/tasks\/\?task_id=task-(\d+)/.exec(u))) {
+      if (pl.langsam > 0) { pl.langsam--; return send(200, [{ status: 'STARTED', related_document: null }]); }
+      return send(200, [{ status: 'SUCCESS', related_document: m[1] }]);
+    }
     if (req.method === 'GET' && (m = /^\/api\/(correspondents|document_types|storage_paths|custom_fields|tags)\//.exec(u))) {
       const l: Record<string, unknown[]> = { correspondents: pl.korrespondenten, tags: pl.tags, document_types: [], storage_paths: [], custom_fields: [] };
       return send(200, { results: l[m[1]], next: null });
@@ -88,9 +92,16 @@ const server = http.createServer((req, res) => {
       return send(201, neu);
     }
     if (/^\/api\/documents\/\d+\/notes\/$/.test(u)) return send(200, []);
+    // Benutzer und Gruppen für die Berechtigungen (Eigentümer admin, Benutzer und Gruppe Euroflex)
+    if (req.method === 'GET' && u.startsWith('/api/users/')) return send(200, { results: [{ id: 3, username: 'admin' }, { id: 7, username: 'euroflex' }], next: null });
+    if (req.method === 'GET' && u.startsWith('/api/groups/')) return send(200, { results: [{ id: 5, name: 'Euroflex' }], next: null });
     if ((m = /^\/api\/documents\/(\d+)\/$/.exec(u))) {
       if (pl.geloescht.has(Number(m[1]))) return send(404, { detail: 'Not found.' });
-      if (req.method === 'PATCH') pl.aktualisiert.push(Number(m[1]));
+      if (req.method === 'PATCH') {
+        pl.aktualisiert.push(Number(m[1]));
+        const patch = JSON.parse(Buffer.from(body, 'latin1').toString('utf8') || '{}') as Record<string, unknown>;
+        if (patch.set_permissions) pl.rechte.push({ doc: Number(m[1]), patch });
+      }
       return send(200, { id: Number(m[1]), custom_fields: [], tags: [] });
     }
     send(404, { u });
@@ -103,6 +114,7 @@ if (mitDb) {
   const { activeModules } = await import('../src/modules.js');
   const { buildApp } = await import('../src/app.js');
   const { ablageFertig } = await import('../../modules/transport/server/archiv.js');
+  const { WARTEN } = await import('../../modules/transport/server/dokumente.js');
 
   let app: Awaited<ReturnType<typeof buildApp>>;
   let cookie = '';
@@ -152,6 +164,11 @@ if (mitDb) {
     // Korrespondent: Unternehmer beim Transportauftrag, Kunde beim Lieferschein; Tag „Auftrag …“
     const kName = (id: string | null) => pl.korrespondenten.find((k) => String(k.id) === id)?.name;
     assert.equal(kName(pl.uploads[0].correspondent), 'Spedition Kranich');
+    // Berechtigungen jedes Euroflex-Dokuments: Eigentümer admin, Anzeigen/Bearbeiten Benutzer und Gruppe Euroflex
+    for (const r of pl.rechte) {
+      assert.deepEqual(r.patch, { owner: 3, set_permissions: { view: { users: [7], groups: [5] }, change: { users: [7], groups: [5] } } });
+    }
+    assert.ok(pl.rechte.length >= 2, 'für beide Belege');
     assert.equal(kName(pl.uploads[1].correspondent), 'Holzhandel Amsel');
     assert.equal(pl.tags.find((t) => String(t.id) === pl.uploads[0].tags[0])?.name, `Auftrag ${NR}`);
     const docs = await sql`select doc_id, datei from transport.auftrag_dokumente where auftragsnr = ${NR} order by doc_id`;
@@ -202,5 +219,24 @@ if (mitDb) {
     const r = await call('POST', `${T}/archiv`, { belege: [{ art: 'T', kennung: NR }] });
     assert.equal(r.status, 403);
     assert.equal((await call('PUT', '/api/funktionen', { id: 'transport.paperless.automatisch', aktiv: true })).status, 200);
+  });
+
+  test('Dokument zum Auftrag: braucht Paperless länger, werden Feld „Auftrag“ und Zuordnung im Hintergrund nachgetragen', async () => {
+    WARTEN.sofort = 1; WARTEN.nachlauf = 10;
+    pl.langsam = 2;
+    const vorher = pl.uploads.length;
+    const r = await call('POST', `${T}/auftraege/${NR}/dokumente`, { datei: 'Foto_Ben.jpg', inhalt: Buffer.from('jpg').toString('base64') });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.id, null, 'noch in Arbeit');
+    assert.match(r.body.text, /automatisch nachgetragen/);
+    assert.equal(pl.uploads.length, vorher + 1);
+    let link: { doc_id: number } | undefined;
+    for (let i = 0; i < 40 && !link; i++) {
+      await new Promise((ok) => setTimeout(ok, 500));
+      [link] = await sql`select doc_id from transport.auftrag_dokumente where auftragsnr = ${NR} and datei = 'Foto_Ben.jpg'` as unknown as { doc_id: number }[];
+    }
+    assert.ok(link, 'Verknüpfung im Portal nachgetragen');
+    assert.ok(pl.aktualisiert.includes(link.doc_id), 'Felder (u. a. „Auftrag“) am Dokument gesetzt');
+    assert.ok(pl.rechte.some((x) => x.doc === link!.doc_id), 'Berechtigungen gesetzt');
   });
 }

@@ -42,7 +42,7 @@ export function FilterDialog({ init, filter, onClose }: { init: Init; filter: Fi
         <Auswahlfeld label="Sortieren nach" value={f.sort_by} optionen={init.sortierungen} onChange={s('sort_by')} />
         <CheckField label="Richtung" checked={f.sort_desc} onChange={(v) => setF({ ...f, sort_desc: v })} />
       </FormGrid>
-      <Label style={{ display: 'block', marginTop: '0.5rem' }}>Alle Kriterien wirken UND-verknüpft. Richtung angehakt = absteigend.</Label>
+      <Label style={{ display: 'block', marginTop: '0.5rem' }}>Alle Kriterien wirken UND-verknüpft. Richtung angehakt = absteigend. Sortieren geht auch per Klick auf den Spaltenkopf.</Label>
     </Dlg>
   );
 }

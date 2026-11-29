@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AnalyticalTable, Bar, Button, DatePicker, Dialog, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Select,
+  Button, DatePicker, Dialog, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Select,
   Switch, Text, Title, ToggleButton, Toolbar, ToolbarSpacer,
 } from '@ui5/webcomponents-react';
+import { ResponsiveTable } from '@core/components/ResponsiveTable';
+import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -68,7 +70,7 @@ export function FesteBelegungen({ aktion, plaetze }: { aktion: Aktion; plaetze: 
         <Button design="Transparent" icon={alte ? 'filter' : 'history'} onClick={() => setAlte(!alte)}>{alte ? 'Nur aktuelle' : 'Auch vergangene'}</Button>
         <Button design="Emphasized" icon="add" onClick={() => setForm({ bezeichnung: 'Jugendtraining', art: 'TRAINING', plaetze: [], wochentage: '1', datum_von: heute, datum_bis: `${heute.slice(0, 4)}-09-30` > heute ? `${heute.slice(0, 4)}-09-30` : `${Number(heute.slice(0, 4)) + 1}-09-30`, zeit_von: '16:00', zeit_bis: '18:00', hinweis: null, aktiv: true })}>Neue Belegung</Button>
       </Toolbar>
-      <AnalyticalTable columns={columns} data={zeilen} loading={!liste} minRows={1} visibleRows={Math.min(Math.max(zeilen.length, 1), 15)} rowHeight={44}
+      <ResponsiveTable columns={columns} data={zeilen} loading={!liste} minRows={1} visibleRows={Math.min(Math.max(zeilen.length, 1), 15)} rowHeight={44}
                        noDataText="Keine festen Belegungen – z. B. die Jugendtrainingszeiten hier anlegen" />
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
         Feste Belegungen erscheinen im Buchungskalender für alle mit ihrer Bezeichnung und blockieren Buchungen (auch Serien und Abos).
@@ -89,7 +91,7 @@ function FestDialog({ start, plaetze, onClose, onSave }: { start: Form; plaetze:
   const einmalig = f.datum_von === f.datum_bis;
   return createPortal(
     <Dialog open headerText={f.id ? `Belegung „${start.bezeichnung}“` : 'Neue feste Belegung'} style={{ width: 'min(44rem, 96vw)' }} onClose={onClose}
-            footer={<Bar endContent={<><Button design="Emphasized" disabled={!sperre.eigen || !f.bezeichnung.trim()} onClick={() => onSave(f)}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+            footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!sperre.eigen || !f.bezeichnung.trim()} onClick={() => onSave(f)}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <SperrHinweis s={sperre} />
       <FormGrid>
         <FieldBox label="Bezeichnung" required><Input style={{ width: '100%' }} value={f.bezeichnung} maxlength={80} onInput={(e) => set('bezeichnung', e.target.value)} /></FieldBox>

@@ -310,7 +310,9 @@ test('Import: prüfen schreibt nichts, übernehmen legt freigegebene Sitzungen m
   assert.equal(r.body.uebernommen, 1);
   const id = r.body.zeilen[0].sitzung_id;
   const s = (await call('GET', `${V}/sitzungen/${id}`)).body;
-  assert.deepEqual([s.nr, s.status, s.importiert, s.titel, s.datum, s.ort], ['VS 2090/02', 'FREIGEGEBEN', true, 'Vorstandssitzung März', '2090-03-04', 'Clubhaus']);
+  assert.deepEqual([s.nr, s.status, s.importiert, s.titel, s.datum, s.ort], ['VS 2090/01', 'FREIGEGEBEN', true, 'Vorstandssitzung März', '2090-03-04', 'Clubhaus']);
+  // Nummern folgen dem Datum: das importierte März-Protokoll liegt vor der November-Sitzung
+  assert.equal((await call('GET', `${V}/sitzungen/${sid}`)).body.nr, 'VS 2090/02');
   assert.ok(s.event, 'Veranstaltung angelegt');
   assert.equal((await sql`select anmeldung from tco.kal_events where id = ${s.event.id}`)[0].anmeldung, false, 'vergangene Sitzung ohne An-/Abmeldung');
   assert.deepEqual(s.teilnehmer.map((t: any) => [t.name, t.art, t.status]), [
@@ -376,4 +378,239 @@ test('Rechte: ansehen, protokollieren, freigeben', async () => {
   const f = await schreiber('POST', `${V}/sitzungen/${r.body.id}/status`, { status: 'FREIGEGEBEN' });
   assert.equal(f.status, 403, 'freigeben nur mit dem Recht zur Freigabe');
   assert.equal((await schreiber('POST', `${V}/sitzungen/${sid}/status`, { status: 'ENTWURF' })).status, 403, 'zurücknehmen auch nicht');
+});
+
+test('Nummern der Sitzungen folgen dem Datum – beim Anlegen, Verschieben ins andere Jahr und Löschen', async () => {
+  const nr = async (id: number) => (await call('GET', `${V}/sitzungen/${id}`)).body.nr as string;
+  const neu = async (titel: string, datum: string) => {
+    const r = await call('POST', `${V}/sitzungen`, { titel, datum, vorlage: false });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return r.body.id as number;
+  };
+  const c = await neu('Nr C', '2089-09-01');
+  const a = await neu('Nr A', '2089-01-15');
+  const b = await neu('Nr B', '2089-05-10');
+  assert.deepEqual([await nr(a), await nr(b), await nr(c)], ['VS 2089/01', 'VS 2089/02', 'VS 2089/03']);
+  // Datum ändern: B nach hinten
+  const kopf = (await call('GET', `${V}/sitzungen/${b}`)).body;
+  assert.equal((await call('PUT', `${V}/sitzungen/${b}`, { titel: kopf.titel, art: kopf.art, datum: '2089-12-01' })).status, 200);
+  assert.deepEqual([await nr(a), await nr(c), await nr(b)], ['VS 2089/01', 'VS 2089/02', 'VS 2089/03']);
+  // ins Vorjahr: Jahr und Nummer folgen dem Datum
+  assert.equal((await call('PUT', `${V}/sitzungen/${b}`, { titel: kopf.titel, art: kopf.art, datum: '2088-06-01' })).status, 200);
+  assert.equal(await nr(b), 'VS 2088/01');
+  assert.deepEqual([await nr(a), await nr(c)], ['VS 2089/01', 'VS 2089/02']);
+  // Löschen schließt die Lücke
+  assert.equal((await call('DELETE', `${V}/sitzungen/${a}`)).status, 200);
+  assert.equal(await nr(c), 'VS 2089/01');
+  for (const id of [b, c]) assert.equal((await call('DELETE', `${V}/sitzungen/${id}`)).status, 200);
+});
+
+test('Themenparkplatz: einreichen mit Anlagen, automatisch einplanen, wieder parken, vertagt übernehmen, besprochen, abschließen', async () => {
+  const T = `${V}/themen`;
+  const einreicher = await benutzer('themen', ['tco.vorstand:display']);
+  const andere = await benutzer('themen2', ['tco.vorstand:display']);
+  // Zeitraum ist Pflicht und vorwärts
+  assert.equal((await einreicher('POST', T, { titel: 'ohne Zeitraum', prioritaet: 2 })).status, 400);
+  assert.equal((await einreicher('POST', T, { titel: 'rückwärts', prioritaet: 2, von: '2087-03-02', bis: '2087-03-01' })).status, 400);
+  let r = await einreicher('POST', T, {
+    titel: 'Hallenpreise Winter', beschreibung: 'Vorschlag **Einzelbuchung +2 €**', prioritaet: 1, von: '2087-03-01', bis: '2087-04-30',
+    dateien: [{ name: 'Kalkulation.pdf', data: b64(PDF) }], links: [{ url: 'https://example.org/preise', bezeichnung: 'Preisliste Nachbarverein' }],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const hoch = r.body.id as number;
+  const niedrig = (await einreicher('POST', T, { titel: 'Kühlschrank', prioritaet: 3, von: '2087-03-01', bis: '2087-03-31' })).body.id as number;
+  const spaeter = (await call('POST', T, { titel: 'Sommerfest', prioritaet: 2, von: '2087-06-01', bis: '2087-06-30', einreicher: 'Erika Muster' })).body.id as number;
+  r = await einreicher('GET', `${T}/${hoch}`);
+  assert.deepEqual([r.body.stand, r.body.prioritaet_text, r.body.einreicher, r.body.eigenes, r.body.anlagen.length], ['GEPARKT', 'hoch', 'VS themen', true, 2]);
+  const pdf = r.body.anlagen.find((a: any) => !a.url);
+  const dl = await einreicher('GET', `${T}/${hoch}/anlagen/${pdf.id}`);
+  assert.deepEqual([dl.status, dl.typ], [200, 'application/pdf']);
+  // nur Einreicher oder Pflege ändern
+  assert.equal((await andere('PUT', `${T}/${hoch}`, { titel: 'x', prioritaet: 1, von: '2087-03-01', bis: '2087-04-30' })).status, 403);
+  assert.equal((await einreicher('PUT', `${T}/${hoch}`, { titel: 'Hallenpreise Winter', beschreibung: 'Vorschlag **Einzelbuchung +2 €**', prioritaet: 1, von: '2087-03-01', bis: '2087-04-30' })).status, 200);
+  // zuordnen nur mit Pflege
+  assert.equal((await einreicher('POST', `${V}/sitzungen/${sid}/themen`, { ids: [hoch] })).status, 403);
+
+  // neue Sitzung im Zeitraum mit Tagesordnungsvorschlag: Themen automatisch eingeplant (Priorität), vor „Verschiedenes“
+  r = await call('POST', `${V}/sitzungen`, { titel: 'März', datum: '2087-03-15', vorlage: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const maerz = r.body.id as number;
+  let s = (await call('GET', `${V}/sitzungen/${maerz}`)).body;
+  assert.deepEqual(s.tops.map((t: any) => [t.titel, t.thema_id]), [
+    ['Begrüßung und Feststellung der Beschlussfähigkeit', null], ['Hallenpreise Winter', hoch], ['Kühlschrank', niedrig], ['Verschiedenes', null],
+  ]);
+  const topHoch = s.tops[1];
+  assert.deepEqual([topHoch.verantwortlich, topHoch.text], ['VS themen', 'Vorschlag **Einzelbuchung +2 €**']);
+  assert.deepEqual(s.anlagen.filter((a: any) => a.top_id === topHoch.id).map((a: any) => a.dateiname).sort(), ['Kalkulation.pdf', 'Preisliste Nachbarverein']);
+  r = await call('GET', `${V}/sitzungen/${maerz}/themen`);
+  assert.deepEqual([r.body.vorgeschlagen.length, r.body.weitere.map((t: any) => t.id)], [0, [spaeter]]);
+  r = await call('GET', T);
+  assert.deepEqual(r.body.themen.filter((t: any) => [hoch, niedrig].includes(t.id)).map((t: any) => [t.stand, t.sitzung.id]), [['EINGEPLANT', maerz], ['EINGEPLANT', maerz]]);
+
+  // wieder parken: geplante Sitzung, Punkt ohne Protokoll → entfernt (samt kopierten Anlagen); nicht erneut vorgeschlagen
+  r = await call('POST', `${T}/${niedrig}/parken`);
+  assert.deepEqual([r.status, r.body.ergebnis], [200, 'ENTFERNT']);
+  s = (await call('GET', `${V}/sitzungen/${maerz}`)).body;
+  assert.ok(!s.tops.some((t: any) => t.titel === 'Kühlschrank'));
+  r = await call('GET', `${V}/sitzungen/${maerz}/themen`);
+  assert.deepEqual([r.body.vorgeschlagen.map((t: any) => t.id), r.body.weitere.map((t: any) => t.id).sort()], [[], [niedrig, spaeter].sort()]);
+  // von Hand zuordnen
+  r = await call('POST', `${V}/sitzungen/${maerz}/themen`, { ids: [spaeter, spaeter] });
+  assert.deepEqual([r.status, r.body.zugeordnet], [200, 1]);
+
+  // Sitzung läuft: parken → Punkt vertagt; die nächste Sitzung übernimmt das Thema (nicht doppelt)
+  await call('POST', `${V}/sitzungen/${maerz}/status`, { status: 'LAEUFT' });
+  r = await call('POST', `${T}/${hoch}/parken`);
+  assert.deepEqual([r.status, r.body.ergebnis], [200, 'VERTAGT']);
+  s = (await call('GET', `${V}/sitzungen/${maerz}`)).body;
+  assert.equal(s.tops.find((t: any) => t.titel === 'Hallenpreise Winter').status, 'VERTAGT');
+  r = await call('GET', `${T}/${hoch}`);
+  assert.deepEqual([r.body.stand, r.body.sitzung.id, r.body.sitzung.vertagt], ['GEPARKT', maerz, true]);
+  r = await call('POST', `${V}/sitzungen`, { titel: 'April', datum: '2087-04-20', vorlage: true });
+  const april = r.body.id as number;
+  s = (await call('GET', `${V}/sitzungen/${april}`)).body;
+  assert.deepEqual(s.tops.filter((t: any) => t.titel === 'Hallenpreise Winter').map((t: any) => t.thema_id), [hoch]);
+  assert.ok(!s.tops.some((t: any) => t.titel === 'Kühlschrank'), 'Kühlschrank: Zeitraum vorbei');
+  // besprochen: Punkt abgeschlossen → nicht mehr unter den offenen Themen
+  const tp = s.tops.find((t: any) => t.thema_id === hoch);
+  assert.equal((await call('PUT', `${V}/tops/${tp.id}`, { ...tp, status: 'ERLEDIGT' })).status, 200);
+  r = await call('GET', T);
+  assert.ok(!r.body.themen.some((t: any) => t.id === hoch));
+  assert.equal((await call('GET', `${T}?offen=0`)).body.themen.find((t: any) => t.id === hoch).stand, 'BESPROCHEN');
+  assert.equal((await call('POST', `${T}/${hoch}/parken`)).status, 400, 'abgeschlossener Punkt');
+
+  // überfällig, abschließen durch den Einreicher, löschen nur ohne Sitzung
+  r = await einreicher('GET', `${T}/${niedrig}`);
+  assert.equal(r.body.stand, 'GEPARKT');
+  assert.equal((await andere('POST', `${T}/${niedrig}/abschliessen`, { abgeschlossen: true })).status, 403);
+  assert.equal((await einreicher('POST', `${T}/${niedrig}/abschliessen`, { abgeschlossen: true, grund: 'hat sich erledigt' })).status, 200);
+  r = await einreicher('GET', `${T}/${niedrig}`);
+  assert.deepEqual([r.body.stand, r.body.abschluss_grund], ['ABGESCHLOSSEN', 'hat sich erledigt']);
+  assert.equal((await einreicher('DELETE', `${T}/${niedrig}`)).status, 400, 'war schon in einer Sitzung');
+  const weg = (await einreicher('POST', T, { titel: 'Tippfehler', prioritaet: 2, von: '2087-01-01', bis: '2087-01-02' })).body.id;
+  assert.equal((await einreicher('DELETE', `${T}/${weg}`)).status, 200);
+  // Sitzung löschen gibt eingeplante Themen frei
+  assert.equal((await call('DELETE', `${V}/sitzungen/${april}`)).status, 200);
+});
+
+test('Themenparkplatz: beliebigen Tagesordnungspunkt parken und wieder aufnehmen', async () => {
+  const s = (await call('POST', `${V}/sitzungen`, { titel: 'Mai', datum: '2086-05-05', vorlage: false })).body.id as number;
+  const leerTop = (await call('POST', `${V}/sitzungen/${s}/tops`, { titel: 'Netz in der Halle', verantwortlich: 'Erika Muster' })).body.id as number;
+  await call('POST', `${V}/sitzungen/${s}/anlagen`, { top_id: leerTop, dateien: [{ name: 'Angebot Netz.pdf', data: b64(PDF) }] });
+  const textTop = (await call('POST', `${V}/sitzungen/${s}/tops`, { titel: 'Social Media', text: 'Jeannine hat übernommen.' })).body.id as number;
+  // ohne Zeitraum kein neues Thema
+  assert.equal((await call('POST', `${V}/tops/${leerTop}/parken`, { prioritaet: 1 })).status, 400);
+  // geplante Sitzung, Punkt ohne Protokolltext: Thema entsteht (Einreicher = Verantwortlicher, Anlage übernommen), Punkt entfernt
+  let r = await call('POST', `${V}/tops/${leerTop}/parken`, { prioritaet: 1, von: '2086-05-01', bis: '2086-07-31' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.ergebnis, r.body.neu], ['ENTFERNT', true]);
+  const netz = r.body.thema_id as number;
+  let t = (await call('GET', `${V}/themen/${netz}`)).body;
+  assert.deepEqual([t.titel, t.einreicher, t.prioritaet, t.stand, t.sitzung.id, t.anlagen.map((a: any) => a.dateiname)], ['Netz in der Halle', 'Erika Muster', 1, 'GEPARKT', s, ['Angebot Netz.pdf']]);
+  let d = (await call('GET', `${V}/sitzungen/${s}`)).body;
+  assert.deepEqual(d.tops.map((x: any) => x.titel), ['Social Media']);
+  assert.equal(d.anlagen.length, 0, 'Anlage des entfernten Punkts ist im Thema');
+  // laufende Sitzung, Punkt mit Text: vertagt und verknüpft; ein Thema-Punkt lässt sich ohne Angaben erneut parken
+  await call('POST', `${V}/sitzungen/${s}/status`, { status: 'LAEUFT' });
+  r = await call('POST', `${V}/tops/${textTop}/parken`, { prioritaet: 3, von: '2086-06-01', bis: '2086-06-30' });
+  assert.deepEqual([r.status, r.body.ergebnis], [200, 'VERTAGT']);
+  t = (await call('GET', `${V}/themen/${r.body.thema_id}`)).body;
+  assert.deepEqual([t.beschreibung, t.einreicher, t.stand, t.sitzung.vertagt], ['Jeannine hat übernommen.', 'Admin', 'GEPARKT', true]);
+  d = (await call('GET', `${V}/sitzungen/${s}`)).body;
+  assert.deepEqual(d.tops.map((x: any) => [x.titel, x.status, x.thema_id]), [['Social Media', 'VERTAGT', r.body.thema_id]]);
+  // wieder aufnehmen (Auswahl „Aus dem Parkplatz“)
+  r = await call('POST', `${V}/sitzungen/${s}/themen`, { ids: [netz] });
+  assert.deepEqual([r.status, r.body.zugeordnet], [200, 1]);
+  d = (await call('GET', `${V}/sitzungen/${s}`)).body;
+  const neu = d.tops.find((x: any) => x.thema_id === netz);
+  assert.equal(neu.verantwortlich, 'Erika Muster');
+  assert.deepEqual(d.anlagen.filter((a: any) => a.top_id === neu.id).map((a: any) => a.dateiname), ['Angebot Netz.pdf']);
+  r = await call('POST', `${V}/tops/${neu.id}/parken`, {});
+  assert.deepEqual([r.status, r.body.neu, r.body.ergebnis], [200, false, 'VERTAGT']);
+});
+
+test('Verlauf: vertagt übernommen, geparkt und wieder aufgenommen, von Hand und gleichnamig verkettet, lösen', async () => {
+  const W = 'Winterhallenrunde Altenkessel';
+  const sitzung = async (titel: string, datum: string, vorlage: boolean) => (await call('POST', `${V}/sitzungen`, { titel, datum, vorlage })).body.id as number;
+  const lies = async (id: number) => (await call('GET', `${V}/sitzungen/${id}`)).body;
+  const sitzungen = (l: any[]) => l.map((v: any) => v.sitzung_id);
+
+  // 21.11.: begonnen und vertagt
+  const a = await sitzung('Verlauf November', '2085-11-21', false);
+  const topA = (await call('POST', `${V}/sitzungen/${a}/tops`, { titel: W, verantwortlich: 'Erika Muster', text: 'Anfrage aus Altenkessel: vier Plätze freitags.' })).body.id as number;
+  await call('POST', `${V}/tops/${topA}/eintraege`, { art: 'INFO', text: 'Termine noch offen' });
+  await call('POST', `${V}/sitzungen/${a}/status`, { status: 'LAEUFT' });
+  assert.equal((await call('PUT', `${V}/tops/${topA}`, { titel: W, verantwortlich: 'Erika Muster', text: 'Anfrage aus Altenkessel: vier Plätze freitags.', status: 'VERTAGT' })).status, 200);
+
+  // Folgesitzung übernimmt den vertagten Punkt – mit dem Verlauf
+  const b = await sitzung('Verlauf Dezember', '2085-12-05', true);
+  let d = await lies(b);
+  const topB = d.tops.find((t: any) => t.titel === W);
+  assert.ok(topB, 'vertagter Punkt übernommen');
+  assert.deepEqual(topB.verlauf_vorher.map((v: any) => [v.sitzung_id, v.status, v.text, v.eintraege.map((e: any) => e.text)]),
+    [[a, 'VERTAGT', 'Anfrage aus Altenkessel: vier Plätze freitags.', ['Termine noch offen']]]);
+  assert.equal(d.tops.find((t: any) => t.titel === 'Verschiedenes').verlauf_vorher.length, 0, 'nur zusammenhängende Punkte');
+  assert.deepEqual(sitzungen((await lies(a)).tops.find((t: any) => t.id === topA).verlauf_nachher), [b]);
+
+  // in den Parkplatz (Punkt ohne Protokoll wird entfernt) – das Thema behält den Verlauf
+  let r = await call('POST', `${V}/tops/${topB.id}/parken`, { prioritaet: 1, von: '2085-12-06', bis: '2086-01-31' });
+  assert.deepEqual([r.status, r.body.ergebnis], [200, 'ENTFERNT']);
+  const thema = r.body.thema_id as number;
+  let t = (await call('GET', `${V}/themen/${thema}`)).body;
+  assert.deepEqual(sitzungen(t.verlauf), [a]);
+
+  // wieder aufgenommen (Vorschlag der neuen Sitzung): der neue Punkt setzt die Kette fort
+  const c = await sitzung('Verlauf Januar', '2086-01-10', true);
+  d = await lies(c);
+  const topC = d.tops.find((x: any) => x.thema_id === thema);
+  assert.ok(topC, 'Thema eingeplant');
+  assert.deepEqual(sitzungen(topC.verlauf_vorher), [a]);
+  t = (await call('GET', `${V}/themen/${thema}`)).body;
+  assert.deepEqual(sitzungen(t.verlauf), [a, c]);
+
+  // von Hand verketten (anderer Titel): Auswahl bietet die früheren Punkte, gleichnamige zuerst
+  const dz = await sitzung('Verlauf Februar', '2086-02-07', false);
+  const topD = (await call('POST', `${V}/sitzungen/${dz}/tops`, { titel: 'Hallenrunde Altenkessel – Rückmeldung' })).body.id as number;
+  assert.equal((await lies(dz)).tops[0].verlauf_vorher.length, 0);
+  r = await call('GET', `${V}/punkte?top=${topD}&suche=Altenkessel`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(r.body.punkte.some((p: any) => p.id === topC.id) && !r.body.punkte.some((p: any) => p.sitzung_id === dz));
+  assert.equal((await call('POST', `${V}/tops/${topD}/verketten`, { mit: topD })).status, 400);
+  assert.equal((await call('POST', `${V}/tops/${topD}/verketten`, { mit: topC.id })).status, 200);
+  assert.equal((await call('POST', `${V}/tops/${topD}/verketten`, { mit: topA })).status, 400, 'schon verkettet');
+  assert.deepEqual(sitzungen((await lies(dz)).tops[0].verlauf_vorher), [a, c]);
+  assert.deepEqual(sitzungen((await lies(c)).tops.find((x: any) => x.id === topC.id).verlauf_nachher), [dz]);
+
+  // gleichnamig fortgesetzt: neuer Punkt nach einem vertagten gleichen Titels wird automatisch verkettet
+  await call('POST', `${V}/sitzungen/${dz}/status`, { status: 'LAEUFT' });
+  await call('PUT', `${V}/tops/${topD}`, { titel: 'Hallenrunde Altenkessel – Rückmeldung', status: 'VERTAGT' });
+  const e = await sitzung('Verlauf März', '2086-03-06', false);
+  const topE = (await call('POST', `${V}/sitzungen/${e}/tops`, { titel: 'hallenrunde  altenkessel – rückmeldung' })).body.id as number;
+  assert.deepEqual(sitzungen((await lies(e)).tops.find((x: any) => x.id === topE).verlauf_vorher), [a, c, dz]);
+
+  // lösen: der Punkt steht allein, die übrigen bleiben verkettet
+  assert.equal((await call('DELETE', `${V}/tops/${topD}/verketten`)).status, 200);
+  assert.deepEqual((await lies(dz)).tops[0].verlauf_vorher, []);
+  assert.deepEqual(sitzungen((await lies(e)).tops.find((x: any) => x.id === topE).verlauf_vorher), [a, c]);
+  assert.equal((await call('DELETE', `${V}/tops/${topD}/verketten`)).status, 400, 'nicht mehr verkettet');
+  t = (await call('GET', `${V}/themen/${thema}`)).body;
+  assert.deepEqual(sitzungen(t.verlauf), [a, c, e]);
+
+  // ein Thema ohne Vorgeschichte mit einem früheren Punkt verketten
+  const neu = (await call('POST', `${V}/themen`, { titel: 'Altenkessel Abrechnung', prioritaet: 2, von: '2086-04-01', bis: '2086-04-30' })).body.id as number;
+  assert.deepEqual((await call('GET', `${V}/themen/${neu}`)).body.verlauf, []);
+  assert.equal((await call('POST', `${V}/themen/${neu}/verketten`, { mit: topD })).status, 200);
+  assert.deepEqual(sitzungen((await call('GET', `${V}/themen/${neu}`)).body.verlauf), [dz]);
+  // das PDF nennt den bisherigen Verlauf
+  assert.equal((await call('GET', `${V}/sitzungen/${e}/pdf`)).status, 200);
+});
+
+test('Übersicht: Anzahl der geparkten Themen, davon verspätet und bald fällig', async () => {
+  const r = await call('GET', V);
+  assert.equal(r.status, 200);
+  const t = (await call('GET', `${V}/themen`)).body.themen.filter((x: any) => x.stand === 'GEPARKT');
+  assert.deepEqual(r.body.themen, {
+    geparkt: t.length, verspaetet: t.filter((x: any) => x.frist === 'VERSPAETET').length, bald: t.filter((x: any) => x.frist === 'BALD').length,
+  });
+  assert.ok(r.body.themen.geparkt > 0);
 });

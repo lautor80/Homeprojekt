@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Bar, Button, ComboBox, ComboBoxItem, Dialog, Input, MessageStrip, Title } from '@ui5/webcomponents-react';
+import { Button, ComboBox, ComboBoxItem, Dialog, Input, MessageStrip, Title } from '@ui5/webcomponents-react';
+import { FussLeiste } from '@core/components/DialogFuss';
 import { api, ApiError } from '@core/api';
 import { FieldBox, FormGrid, TextField } from '@core/components/FormFields';
 import { toast } from '@core/toast';
@@ -19,9 +20,11 @@ const leer: Adresse = {
  * Bearbeiten nur für die Kontakte des geöffneten Auftrags (Kunde, Unternehmer, Rechnungsempfänger – `start` wählt vor); Dublettenprüfung –
  * beim zweiten Klick wird trotzdem gespeichert.
  */
-export function KontaktDialog({ modus, auswahl, start, onClose, onSaved }: {
+export function KontaktDialog({ modus, auswahl, start, vorlage, onClose, onSaved }: {
   modus: 'NEU' | 'EDIT' | null;
   auswahl: AdrDD[];
+  /** Vorbelegung beim Anlegen (z. B. Anschrift aus einem gelesenen Beleg) – der Benutzer prüft und legt selbst an */
+  vorlage?: Partial<Adresse> | null;
   /** beim Bearbeiten vorausgewählter Kontakt (sonst der erste) */
   start?: string | null;
   onClose: () => void;
@@ -39,7 +42,7 @@ export function KontaktDialog({ modus, auswahl, start, onClose, onSaved }: {
     setForce(false);
     if (modus === 'NEU') {
       setNr('');
-      setK(leer);
+      setK(vorlage ? { ...leer, ...vorlage } : leer);
     } else if (auswahl.length) {
       setNr(start && auswahl.some((x) => x.key === start) ? start : auswahl[0].key);
     }
@@ -82,7 +85,7 @@ export function KontaktDialog({ modus, auswahl, start, onClose, onSaved }: {
   return (
     <Dialog open={!!modus} headerText={edit ? 'Kontakt bearbeiten' : 'Neuer Kontakt'} onClose={onClose}
             style={{ width: 'min(56rem, 95vw)' }}
-            footer={<Bar endContent={<>
+            footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon={edit ? 'save' : 'add-contact'} loading={busy} disabled={edit && !sperre.eigen} onClick={save}>{edit ? 'Speichern' : 'Anlegen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
@@ -152,7 +155,7 @@ export function WertDialog({ typ, onClose, onSaved }: { typ: string | null; onCl
   }
   return (
     <Dialog open={!!typ} headerText={titel} onClose={onClose}
-            footer={<Bar endContent={<>
+            footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={!text.trim()} onClick={save}>Anlegen</Button>
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>

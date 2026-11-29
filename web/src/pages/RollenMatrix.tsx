@@ -194,7 +194,7 @@ export function RollenMatrix({ ansicht, onAnsicht, roles, catalog, darfAendern, 
             <Input data-kein-autofill icon={<Icon name="search" />} placeholder="Recht, App oder Bereich suchen" value={suche} showClearIcon style={{ width: '18rem' }}
                    onInput={(e) => setSuche(e.target.value)} />
             {!fokus && (
-              <MultiComboBox data-kein-autofill placeholder="Rollen (leer = alle)" style={{ width: '22rem' }}
+              <MultiComboBox data-kein-autofill placeholder="Rollen (leer = alle)" style={{ width: '22rem', maxWidth: '100%' }}
                              onSelectionChange={(e) => setAuswahl(e.detail.items.map((i) => (i as HTMLElement).dataset.r!))}>
                 {rollen.map((r) => <MultiComboBoxItem key={r.id} data-r={r.id} text={r.id} additionalText={r.name} selected={auswahl.includes(r.id)} />)}
               </MultiComboBox>
@@ -391,9 +391,9 @@ function Verproben({ rollen, alleRollen, entwurf, geaendert, darfBenutzer, texte
                       {v.weg.length > 0 && <div><b>Fällt weg ({v.weg.length}):</b><ul>{v.weg.map((p) => <li key={p} className="portal-rm__minus">{t(p)}</li>)}</ul></div>}
                       <div><b>Rechte in der Probe ({v.allesProbe ? 'alle' : v.rechte.length}) mit Herkunft:</b>
                         {v.allesProbe ? <span> Administrator – alle Rechte.</span> : !v.rechte.length ? <span> keine</span> : (
-                          <table className="portal-rm__herkunft"><tbody>
+                          <div className="portal-tabrahmen"><table className="portal-rm__herkunft"><tbody>
                             {v.rechte.map((r) => <tr key={r.id}><td className="portal-muted">{r.app}</td><td>{r.text}</td><td>{r.rollen.join(', ')}{r.rollen.length > 1 && <span className="portal-muted"> (mehrfach)</span>}</td></tr>)}
-                          </tbody></table>
+                          </tbody></table></div>
                         )}
                       </div>
                     </td>

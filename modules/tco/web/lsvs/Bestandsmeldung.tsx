@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  AnalyticalTable, Bar, Button, CheckBox, DatePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Panel, Tab, TabContainer, Text,
+  Button, CheckBox, DatePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Panel, Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
+import { ResponsiveTable } from '@core/components/ResponsiveTable';
+import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -161,7 +163,7 @@ export function Bestandsmeldung() {
                 Fachverband {v.kopf.fachverband || '–'} (Tennis) · Software {v.kopf.schluessel || '–'}
               </Text>
             )}
-            <AnalyticalTable minRows={1} columns={SPALTEN} data={v?.zeilen ?? []} visibleRows={Math.min(Math.max(v?.zeilen.length ?? 1, 1), 15)} loading={busy}
+            <ResponsiveTable minRows={1} columns={SPALTEN} data={v?.zeilen ?? []} visibleRows={Math.min(Math.max(v?.zeilen.length ?? 1, 1), 15)} loading={busy}
                              noDataText="Keine Mitglieder zum Stichtag" />
             {v && v.hinweise.length > 0 && (
               <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.75rem' }}>
@@ -186,13 +188,13 @@ export function Bestandsmeldung() {
                 Erzeugt einen Lauf mit der XML-Datei (Download startet sofort){v?.paperless ? ' und legt den Ausdruck in Paperless ab' : ' – Paperless ist nicht eingerichtet, der Ausdruck wird nicht abgelegt'}.
                 Hochladen im LSVSnet unter Bestandserhebung, Schritt 3.
               </Text>
-              <Bar endContent={<Button design="Emphasized" icon="upload-to-cloud" loading={busy} disabled={!bereit || !geprueft} onClick={erzeugen}>Lauf erzeugen</Button>} />
+              <FussLeiste endContent={<Button design="Emphasized" icon="upload-to-cloud" loading={busy} disabled={!bereit || !geprueft} onClick={erzeugen}>Lauf erzeugen</Button>} />
             </Panel>
           )}
         </Tab>
 
         <Tab data-key="laeufe" text={`Läufe (${laeufe.length})`} icon="history" selected={tab === 'laeufe'}>
-          <AnalyticalTable minRows={1} columns={laufSpalten} data={laeufe} visibleRows={Math.min(Math.max(laeufe.length, 1), 15)} noDataText="Noch keine Läufe erzeugt" />
+          <ResponsiveTable minRows={1} columns={laufSpalten} data={laeufe} visibleRows={Math.min(Math.max(laeufe.length, 1), 15)} noDataText="Noch keine Läufe erzeugt" />
         </Tab>
       </TabContainer>
 
@@ -227,7 +229,7 @@ export function LsvsKapitel() {
           <TextField label="Software-Schlüssel" required value={c.lsvs_schluessel} onChange={s('lsvs_schluessel')} placeholder="linear" />
         </FormGrid>
       )}
-      <Bar style={{ marginTop: '1rem' }} endContent={<Button design="Emphasized" icon="save" disabled={!c} onClick={sichern}>Sichern</Button>} />
+      <FussLeiste style={{ marginTop: '1rem' }} endContent={<Button design="Emphasized" icon="save" disabled={!c} onClick={sichern}>Sichern</Button>} />
     </div>
   );
 }

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AnalyticalTable, Bar, BusyIndicator, Button, CheckBox, Dialog, Label, MessageStrip, ObjectStatus, Text, TextArea,
+  BusyIndicator, Button, CheckBox, Dialog, Label, MessageStrip, ObjectStatus, Text, TextArea,
 } from '@ui5/webcomponents-react';
+import { ResponsiveTable } from '@core/components/ResponsiveTable';
+import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { PdfDialog } from '@core/components/PdfDialog';
 import { api } from '@core/api';
@@ -42,6 +44,8 @@ interface Meine {
   vertraegeFamilie: (Vertrag & { kuendbar: boolean; endeBei: string })[]; kuendigung: { mitgliedschaft: string; jugend: string; heute: string }; gekuendigt: boolean;
   /** eingereichte Kündigungen: warten auf die Freigabe durch den Vorstand, sind freigegeben oder wurden abgelehnt (30 Tage sichtbar) */
   kuendigungen: { id: number; status: 'OFFEN' | 'FREIGEGEBEN' | 'ABGELEHNT'; text: string; eingang: string; ablehnung: string | null }[];
+  /** Beitragswechsel und Jugendtraining: warten auf die Freigabe durch den Vorstand, sind ausgeführt oder wurden abgelehnt (30 Tage sichtbar) */
+  antraege: { id: number; typ: 'BEITRAGSWECHSEL' | 'JUGENDTRAINING'; status: 'OFFEN' | 'FREIGEGEBEN' | 'ABGESCHLOSSEN' | 'ABGELEHNT'; text: string; eingang: string; ablehnung: string | null; person: string }[];
 }
 type Kontakt = { strasse: string; plz: string; ort: string; telefon: string; mobil: string; email: string; bildrechte: boolean };
 
@@ -168,6 +172,16 @@ export function MeineMitgliedschaft() {
       </Section>
 
       <Section title="Verträge" count={vertraegeBaum.filter((v) => v.laeuft).length}>
+        {d.antraege.map((a) => {
+          const was = `${a.typ === 'BEITRAGSWECHSEL' ? 'Beitragswechsel' : 'Jugendtraining'} für ${a.person} vom ${dat(a.eingang)}`;
+          return (
+            <MessageStrip key={`a${a.id}`} design={a.status === 'ABGELEHNT' ? 'Negative' : a.status === 'OFFEN' ? 'Information' : 'Positive'} hideCloseButton style={{ marginBottom: '0.5rem' }}>
+              {a.status === 'OFFEN' ? `${was} eingereicht – wartet auf die Freigabe durch den Vorstand. Bis dahin ändert sich nichts. Beantragt: ${a.text}`
+                : a.status === 'ABGELEHNT' ? `${was} wurde nicht freigegeben${a.ablehnung ? `: ${a.ablehnung}` : '.'}`
+                  : `${was} freigegeben: ${a.text} Die Mitgliederinformation kommt bzw. kam per E-Mail.`}
+            </MessageStrip>
+          );
+        })}
         {d.kuendigungen.map((k) => (
           <MessageStrip key={k.id} design={k.status === 'ABGELEHNT' ? 'Negative' : 'Information'} hideCloseButton style={{ marginBottom: '0.5rem' }}>
             {k.status === 'OFFEN' ? `Kündigung vom ${dat(k.eingang)} eingereicht – wartet auf die Freigabe durch den Vorstand. Bis dahin ändert sich nichts. Eingereicht: ${k.text}`
@@ -205,7 +219,7 @@ export function MeineMitgliedschaft() {
       <Section title="Dokumente" count={docs?.dokumente.length ?? undefined} flush>
         {!docs ? <BusyIndicator active style={{ display: 'block', padding: '1rem' }} />
           : docs.hinweis ? <Text className="portal-muted" style={{ display: 'block', padding: '0.75rem 1rem' }}>{docs.hinweis}</Text>
-            : <AnalyticalTable data={docs.dokumente} minRows={1} visibleRows={Math.min(Math.max(docs.dokumente.length, 1), 10)} rowHeight={44} noDataText="Keine Dokumente abgelegt"
+            : <ResponsiveTable data={docs.dokumente} minRows={1} visibleRows={Math.min(Math.max(docs.dokumente.length, 1), 10)} rowHeight={44} noDataText="Keine Dokumente abgelegt"
                                columns={[
                                  { Header: 'Datum', accessor: 'erstellt', width: 110, Cell: ({ value }: Cell) => dat(value) },
                                  { Header: 'Dokument', accessor: 'titel', minWidth: 220 },
@@ -250,7 +264,7 @@ function KontaktDialog({ start, busy, error, onClose, onSave }: { start: Kontakt
   const set = (f: keyof Kontakt) => (v: string) => setK({ ...k, [f]: v });
   return createPortal(
     <Dialog open headerText="Kontaktdaten ändern" style={{ width: 'min(36rem, 96vw)' }} onClose={onClose}
-            footer={<Bar endContent={<><Button design="Emphasized" disabled={busy} onClick={() => onSave(k)}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+            footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy} onClick={() => onSave(k)}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       <FormGrid>
         <TextField label="Straße und Hausnummer" required value={k.strasse} onChange={set('strasse')} wide />
@@ -271,7 +285,7 @@ function BankDialog({ busy, error, onClose, onSave }: { busy: boolean; error: st
   const [ok, setOk] = useState(false);
   return createPortal(
     <Dialog open headerText="Bankverbindung ändern" style={{ width: 'min(32rem, 96vw)' }} onClose={onClose}
-            footer={<Bar endContent={<><Button design="Emphasized" disabled={busy || !b.iban.trim() || !ok} onClick={() => onSave(b)}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+            footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy || !b.iban.trim() || !ok} onClick={() => onSave(b)}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       <FormGrid columns={1}>
         <TextField label="Neue IBAN" required value={b.iban} onChange={(v) => setB({ ...b, iban: v })} placeholder="DE.." />
@@ -293,7 +307,7 @@ function KuendigungDialog({ k, info, vertraege, busy, error, onClose, onConfirm 
   const laufende = vertraege.filter((v) => v.laeuft && !v.vertragende);
   return createPortal(
     <Dialog open headerText={k.art === 'MITGLIEDSCHAFT' ? 'Mitgliedschaft kündigen' : 'Vertrag kündigen'} style={{ width: 'min(34rem, 96vw)' }} onClose={onClose}
-            footer={<Bar endContent={<><Button design="Negative" icon="decline" disabled={busy || !ok} onClick={() => onConfirm(grund)}>Kündigung einreichen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+            footer={<FussLeiste endContent={<><Button design="Negative" icon="decline" disabled={busy || !ok} onClick={() => onConfirm(grund)}>Kündigung einreichen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       <div style={{ display: 'grid', gap: '0.75rem' }}>
         <Attributes narrow>

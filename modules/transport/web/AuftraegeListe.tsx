@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { feld } from '@core/components/Varianten';
 import { useNavigate } from 'react-router-dom';
 import {
-  AnalyticalTable, Bar, Button, CheckBox, DatePicker, Dialog, FlexBox, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton,
+  AnalyticalTable, Button, CheckBox, DatePicker, Dialog, FlexBox, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton,
   SegmentedButtonItem, Select, Text, Title,
 } from '@ui5/webcomponents-react';
+import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -15,10 +16,14 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { toast } from '@core/toast';
 import { DocsDialog, InfoDialog, MailDialog, XRechnungDialog, type Doc, type MailRow, type XRes } from './dialogs';
 import { MenuButton, T, betrag, dat, type KeyText, type ListRow } from './util';
-import { ordnerBereit } from './ordner';
+import { ordnerBereit, ordnerStatus } from './ordner';
+import { auftragAblegen } from './auftragAblage';
+import { useAblage } from '@core/ablage';
 import { nachAblegen, type NachablageArt } from './nachablage';
 import { AblageOrdnerEinstellung } from './Ablageordner';
 import { VersandDialog } from './VersandDialog';
+import { BelegNeuDialog } from './beleg/BelegNeuDialog';
+import { F_BELEG, R_BELEG } from './beleg/api';
 import { symbole, terminText, type SymbolZustand } from './termin';
 import { LEERER_STAND, standLesen, useTabellenAnsicht, type TabellenStand } from '@core/components/TabellenAnsicht';
 
@@ -221,6 +226,8 @@ export function AuftraegeListe() {
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [mails, setMails] = useState<{ art: 'T' | 'L' | 'R'; rows: MailRow[] } | null>(null);
   const [versand, setVersand] = useState<string[] | null>(null);
+  /** beim Öffnen von „Versenden…“: alle gewählten Aufträge fakturiert → Transportauftrag nicht vorausgewählt */
+  const [versandFakturiert, setVersandFakturiert] = useState(false);
   const [xr, setXr] = useState<XRes | null>(null);
   const [info, setInfo] = useState<{ title: string; text: string } | null>(null);
   // „Neu ablegen“: läuft gerade (Text des aktuellen Schritts)
@@ -309,6 +316,50 @@ export function AuftraegeListe() {
   }, [baumEbene, tree]);
 
   const [ordnerDialog, setOrdnerDialog] = useState(false);
+  // Neu → „Frachtauftrag aus Beleg…“ (Recht transport.belegerfassung:create, Funktion transport.beleg.erfassung): Dialog mit Ablagezone
+  const belegErlaubt = can(R_BELEG) && funktion(F_BELEG);
+  const [belegDialog, setBelegDialog] = useState(false);
+
+  // ---------------------------------------------------------------- Dateien auf eine Zeile ziehen
+  // Ablage beim Auftrag der Zeile wie auf der Objektseite (Paperless mit Feld „Auftrag“ und/oder Ablageordner) – Recht Aufträge ändern
+  const { ablegen: ablageStarten } = useAblage();
+  const zielZeile = useRef<HTMLElement | null>(null);
+  const markieren = (el: HTMLElement | null) => {
+    if (zielZeile.current === el) return;
+    if (zielZeile.current) { zielZeile.current.style.outline = ''; zielZeile.current.style.outlineOffset = ''; }
+    zielZeile.current = el;
+    if (el) { el.style.outline = '2px dashed var(--sapContent_DragAndDropActiveColor, var(--sapBrandColor))'; el.style.outlineOffset = '-2px'; }
+  };
+  /** Zeile unter dem Mauszeiger und ihr Auftrag (Gruppen- und Summenzeilen haben keinen) */
+  const zeileVon = (e: DragEvent): { el: HTMLElement; nr: string } | null => {
+    const el = (e.target as HTMLElement).closest?.('[role="row"]') as HTMLElement | null;
+    const nr = el?.querySelector<HTMLElement>('[data-auftrag]')?.dataset.auftrag;
+    return el && nr ? { el, nr } : null;
+  };
+  const zeilenAblage = can('transport.auftraege:edit') ? {
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes('Files')) return;
+      const z = zeileVon(e);
+      markieren(z?.el ?? null);
+      if (z) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+    },
+    onDragLeave: (e: DragEvent) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) markieren(null); },
+    onDrop: (e: DragEvent) => {
+      const z = zeileVon(e);
+      markieren(null);
+      if (!z || !e.dataTransfer.files.length) return;
+      e.preventDefault();
+      const files = Array.from(e.dataTransfer.files);
+      void ablageStarten(files, {
+        titel: `Auftrag ${z.nr}`,
+        annehmen: async (f) => {
+          const [d, o] = await Promise.all([api.get<{ paperless: boolean }>(`${T}/auftraege/${z.nr}/dokumente`), ordnerStatus().catch(() => null)]);
+          if (!d.paperless && !o) throw new Error('Weder Paperless noch ein Ablageordner ist eingerichtet.');
+          return auftragAblegen(z.nr, f, { paperless: d.paperless, ordner: !!o });
+        },
+      });
+    },
+  } : {};
 
   // ---------------------------------------------------------------- Aktionen
   async function rechnungen(sammel: boolean) {
@@ -536,7 +587,7 @@ export function AuftraegeListe() {
     { Header: 'Status', accessor: 'status', id: 'status', width: 110, disableGroupBy: false },
     {
       Header: 'Auftrag', accessor: 'auftragsnr', width: 120, disableGroupBy: true,
-      Cell: ({ row }: Cell) => row.isGrouped ? null : <div><b>{row.original.auftragsnr}</b><br /><Text>{row.original.fahrten > 1 ? `${row.original.fahrten} Fahrten` : row.original.kennzeichen}</Text></div>,
+      Cell: ({ row }: Cell) => row.isGrouped ? null : <div data-auftrag={row.original.auftragsnr}><b>{row.original.auftragsnr}</b><br /><Text>{row.original.fahrten > 1 ? `${row.original.fahrten} Fahrten` : row.original.kennzeichen}</Text></div>,
     },
     { Header: 'Art', accessor: 'art', width: 85, responsiveMinWidth: 1350 },
     { Header: 'Angelegt', accessor: 'anlagedatum', width: 95, responsiveMinWidth: 1450, Cell: ({ value }: Cell) => dat(value) },
@@ -586,7 +637,7 @@ export function AuftraegeListe() {
       Cell: ({ row }: Cell) => {
         const r = row.original as TreeRow;
         return (
-          <FlexBox alignItems="Center" style={{ gap: '0.25rem' }}>
+          <FlexBox alignItems="Center" style={{ gap: '0.25rem' }} {...(r.isPos ? { 'data-auftrag': r.auftragsnr } : {})}>
             {r.isPos && (
               <CheckBox checked={auswahl.has(r.auftragsnr!)} onChange={(e) => {
                 const s = new Set(auswahl);
@@ -667,7 +718,7 @@ export function AuftraegeListe() {
   );
 
   const toolbar = (
-    <Bar
+    <FussLeiste
       startContent={<>
         <Title level="H5">Aufträge ({liste.length.toLocaleString('de-DE')})</Title>
         {sel.length > 0 && (
@@ -691,6 +742,7 @@ export function AuftraegeListe() {
         {can('transport.auftraege:edit') && (
           <MenuButton text="Neu" icon="create" design="Emphasized" items={[
             { text: 'Frachtauftrag', icon: 'shipping-status', onClick: () => navigate('/transport/auftraege/neu/F') },
+            ...(belegErlaubt ? [{ text: 'Frachtauftrag aus Beleg…', icon: 'add-document', onClick: () => setBelegDialog(true) }] : []),
             { text: 'Holzträgerauftrag', icon: 'product', onClick: () => navigate('/transport/auftraege/neu/H') },
           ]} />
         )}
@@ -727,7 +779,7 @@ export function AuftraegeListe() {
           { text: 'Aufträge und Rechnungen', icon: 'documents', onClick: () => neuAblegen('alles') },
         ]} />
         {sammelversand && can('transport.versand:execute') && (
-          <Button icon="paper-plane" disabled={!sel.length} onClick={() => setVersand(sel.map((s) => s.auftragsnr))}
+          <Button icon="paper-plane" disabled={!sel.length} onClick={() => { setVersandFakturiert(sel.every((s) => !!s.faktura)); setVersand(sel.map((s) => s.auftragsnr)); }}
                   tooltip="Ausgewählte Dokumente als E-Mails je Auftrag und Empfänger über Outlook 365">Versenden…</Button>
         )}
         {sammelversand ? (
@@ -765,12 +817,12 @@ export function AuftraegeListe() {
       )}
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {ablage && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Neu ablegen: {ablage}</MessageStrip>}
-      <Dialog open={ordnerDialog} headerText="Ablageordner" onClose={() => setOrdnerDialog(false)} footer={<Bar endContent={<Button onClick={() => setOrdnerDialog(false)}>Schließen</Button>} />}>
+      <Dialog open={ordnerDialog} headerText="Ablageordner" onClose={() => setOrdnerDialog(false)} footer={<FussLeiste endContent={<Button onClick={() => setOrdnerDialog(false)}>Schließen</Button>} />}>
         <div style={{ width: 'min(46rem, 88vw)' }}>{ordnerDialog && <AblageOrdnerEinstellung />}</div>
       </Dialog>
       {toolbar}
       {tAktiv.leiste}
-      <div ref={rahmen.ref} style={{ height: rahmen.hoehe }}>
+      <div ref={rahmen.ref} style={{ height: rahmen.hoehe }} {...zeilenAblage}>
       {ansicht === 'LIST' ? (
         <AnalyticalTable minRows={1}
           columns={tListe.spalten}
@@ -813,16 +865,17 @@ export function AuftraegeListe() {
 
       <DocsDialog docs={docs} onClose={() => { docs?.forEach((d) => d.lokal && URL.revokeObjectURL(d.url)); setDocs(null); }} />
       <MailDialog art={mails?.art ?? 'T'} mails={mails?.rows ?? null} onClose={() => setMails(null)} />
-      <VersandDialog auftraege={versand ?? []} open={!!versand} onClose={() => setVersand(null)} />
+      <VersandDialog auftraege={versand ?? []} fakturiert={versandFakturiert} open={!!versand} onClose={() => setVersand(null)} />
       <XRechnungDialog data={xr} onClose={() => setXr(null)} />
       <InfoDialog title={info?.title ?? ''} text={info?.text ?? null} onClose={() => setInfo(null)} />
+      <BelegNeuDialog open={belegDialog} onClose={() => setBelegDialog(false)} />
       <ConfirmDialog open={!!abschliessen} title="Ohne Rechnung abschließen" confirmText="Abschließen" askReason
                      text={`${abschliessen?.length === 1 ? `Auftrag ${abschliessen[0]} bekommt` : `${abschliessen?.length ?? 0} Aufträge (${(abschliessen ?? []).join(', ')}) bekommen`} keine Rechnung und ${abschliessen?.length === 1 ? 'gilt' : 'gelten'} nicht mehr als offen. Nichts wird gelöscht – „Auftrag → Wieder öffnen“ macht es rückgängig. Der Grund steht im Änderungsbeleg und in der Liste.`}
                      onConfirm={abschliessenAusfuehren} onCancel={() => setAbschliessen(null)} />
       <ConfirmDialog open={!!zusammen} title="Aufträge zusammenführen" text={zusammen?.text ?? ''} confirmText="Zusammenführen" danger
                      onConfirm={zusammenAusfuehren} onCancel={() => setZusammen(null)} />
       <Dialog open={zahlDialog !== null} headerText="Zahlungseingang erfassen" onClose={() => setZahlDialog(null)}
-              footer={<Bar endContent={<>
+              footer={<FussLeiste endContent={<>
                 <Button design="Emphasized" disabled={!zahlDialog} onClick={() => zahlungSetzen(zahlDialog)}>Als bezahlt markieren</Button>
                 <Button onClick={() => setZahlDialog(null)}>Abbrechen</Button>
               </>} />}>

@@ -16,7 +16,7 @@ flowchart LR
       B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Schaden melden<br/>Mannschaftsmeldung"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Mitglieder-Analyse"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
-      B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Abrechnung Jugendtraining"]
+      B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
       B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenschlüssel<br/>Serienbuchung<br/>Platzverwaltung<br/>Produkte und Preise"]
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch"]
       B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände"]
@@ -98,6 +98,7 @@ flowchart LR
 | Jugend | Teilnehmer Jugendtraining | `/tco/teilnehmer` | `tco.teilnehmer:display` | Trefferliste, Mitglieder/Familienbeitrag, Trainingszeiten je Saison, E-Mail |
 | Jugend | Schnuppertraining | `/tco/schnuppertraining` | `tco.schnupper:display` | Anmeldungen, Einheiten, Beitrittslink |
 | Jugend | Abrechnung Jugendtraining | `/tco/jugendtraining` | `tco.jt:display` | Trainingszeiten, Zeitnachweise, Trainerentgelte |
+| Jugend | Altersklassen Folgejahr | `/tco/altersklassen` | `tco.altersklassen:display` | Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter |
 | Tennishalle | Hallenabrechnung | `/tco/halle` | `tco.halle:display` | EP3-Buchungen abrechnen |
 | Tennishalle | Hallen-Lastschrift | `/tco/hallen-lastschrift` | `tco.halle:lastschrift` |  |
 | Tennishalle | Hallenschlüssel | `/tco/hallenschluessel` | `tco.schluessel:display` |  |
@@ -128,7 +129,7 @@ flowchart LR
 
 | Workflow | Auslöser | Ziel | Art | Knoten | Detail |
 |---|---|---|---|---|---|
-| Euroflex Maileingang | manuell (Editor), Zeitplan alle 5 Min., Webhook /webhook/euroflex-maileingang | extern | HTTP | Mails lesen, Anhänge laden, Ordner suchen, Ordner anlegen, Verschieben, Als gelesen markieren | https://graph.microsoft.com/v1.0/users/{{ encodeURIComponent |
+| Euroflex Maileingang | manuell (Editor), Zeitplan alle 5 Min., Webhook /webhook/euroflex-maileingang | extern | HTTP | Mails lesen, Anhänge laden, Ordner suchen, Ordner anlegen, Verschieben, Als gelesen markieren, Nur als gelesen markieren | https://graph.microsoft.com/v1.0/users/{{ encodeURIComponent |
 | Euroflex Maileingang | manuell (Editor), Zeitplan alle 5 Min., Webhook /webhook/euroflex-maileingang | Vereinsportal (Modul tco) | HTTP | An Portal liefern | /api/m/transport/eingang/mail |
 | Euroflex Mailversand | Webhook /webhook/euroflex-mailversand | extern | HTTP | Postfach prüfen, Entwurf anlegen, Senden | https://graph.microsoft.com/v1.0/users/{{ encodeURIComponent |
 | TCO EP3 Import Portal | Webhook /webhook/tco-ep3-import | EP3-bs Hallenbuchung | MySQL (lesend) | EP3 Buchungen, EP3 Kunden, EP3 Texte, EP3 Events |  |
@@ -176,7 +177,7 @@ flowchart LR
 |---|---|
 | abschluss | 9 |
 | analyse | 7 |
-| antrag | 13 |
+| antrag | 15 |
 | beitraege | 8 |
 | checklisten | 20 |
 | clubhaus | 19 |
@@ -190,7 +191,7 @@ flowchart LR
 | core:jobs | 7 |
 | core:mail | 8 |
 | core:paperless | 5 |
-| core:push | 6 |
+| core:push | 7 |
 | core:settings | 3 |
 | core:setup | 2 |
 | core:sperren | 5 |
@@ -204,7 +205,7 @@ flowchart LR
 | fi | 30 |
 | finanz | 3 |
 | forecast | 1 |
-| gruppen | 9 |
+| gruppen | 11 |
 | halle | 53 |
 | haushalt | 28 |
 | index | 6 |
@@ -215,20 +216,20 @@ flowchart LR
 | lsvs | 9 |
 | mahnung | 16 |
 | mannschaftsmeldung | 10 |
-| mitglieder | 79 |
-| platz | 83 |
+| mitglieder | 84 |
+| platz | 85 |
 | praesentation | 11 |
 | produkte | 6 |
 | projekte | 15 |
 | rundschreiben | 20 |
 | schluessel | 28 |
-| schnupper | 7 |
+| schnupper | 8 |
 | soll | 12 |
 | sport | 19 |
 | teilnehmer | 7 |
 | turnier | 41 |
 | upload | 2 |
 | verzehr | 29 |
-| vorstand | 29 |
+| vorstand | 47 |
 | zaehler | 16 |
 | zuwendung | 18 |

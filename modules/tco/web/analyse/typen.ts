@@ -22,7 +22,7 @@ export interface Init {
 export interface Zeile {
   rowtype: 'D' | 'V' | 'G' | 'T'; highlight: 'None' | 'Information' | 'Critical' | 'Positive'; adrnr: string;
   gruppe: string; mitglnr: string; nachname: string; vorname: string; geschlecht: string; plz: string; ort: string; status: string;
-  zahlungsart: string; zahlweise: string; eintritt: string; austritt: string; altersgruppe: string; lebensalter: string; mitgliedsjahre: string;
+  zahlungsart: string; zahlweise: string; eintritt: string; austritt: string; altersgruppe: string; lebensalter: string; jahrgang: string; mitgliedsjahre: string;
   anzahl: string; vertraege_anzahl: string; vertraege_aktiv: string; vertraege_betrag: string;
   vertrag_art: string; vertrag_beginn: string; vertrag_ende: string; vertrag_betrag: string; vertrag_status: string;
 }
@@ -38,8 +38,15 @@ export interface Ergebnis { rows: Zeile[]; kpi: Kpi; diagramme: Diagramme; filte
 
 export const FILTER_STANDARD: Filter = {
   status: 'A', geschlecht: '', altersgruppe: '', ort: '', plz: '', zahlungsart: '', zahlweise: '', eintritt_von: '', eintritt_bis: '',
-  alter_von: '', alter_bis: '', vertragsart: '', vertrag_scope: 'A', vertragsbest: '', sort_by: 'NACHNAME', sort_desc: false,
+  alter_von: '', alter_bis: '', vertragsart: '', vertrag_scope: 'A', vertragsbest: '', sort_by: 'nachname', sort_desc: false,
 };
 export const sichtStandard = (spalten: Spalte[]): Sicht => ({
   filter: { ...FILTER_STANDARD }, group_by: '', details: true, search: '', cols: spalten.filter((s) => s.visible).map((s) => s.field),
 });
+
+/** Spalten ohne eigene Sortierung (wie NICHT_SORTIERBAR im Server) */
+export const NICHT_SORTIERBAR = ['gruppe', 'anzahl'];
+/** Klick auf einen Spaltenkopf: neue Spalte aufsteigend, dieselbe Spalte dreht die Richtung */
+export function sortKlick(f: Filter, feld: string): Filter {
+  return f.sort_by === feld ? { ...f, sort_desc: !f.sort_desc } : { ...f, sort_by: feld, sort_desc: false };
+}

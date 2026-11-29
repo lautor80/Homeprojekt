@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState, useRef } from 'react';
 import { Varianten, feld } from '@core/components/Varianten';
 import { createPortal } from 'react-dom';
 import {
-  AnalyticalTable, Bar, Button, CheckBox, ComboBox, ComboBoxItem, DatePicker, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus,
+  AnalyticalTable, Button, CheckBox, ComboBox, ComboBoxItem, DatePicker, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus,
   Option, SegmentedButton, SegmentedButtonItem, Select, StepInput, Switch, Tab, TabContainer, Text, TextArea, Title, ToggleButton, Toolbar, ToolbarSpacer,
 } from '@ui5/webcomponents-react';
+import { aktionenVorn, ResponsiveTable } from '@core/components/ResponsiveTable';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, ApiError } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -20,11 +21,13 @@ import { FEST_ARTEN, Kalender, hhmm, min, tagPlus, tagText, type AboWunschInfo, 
 import { FesteBelegungen } from './FesteBelegungen';
 import './platz.css';
 import { AuswahlBox } from '@core/components/AuswahlBox';
-import { DialogFuss } from '@core/components/DialogFuss';
+import { DialogFuss, FussLeiste } from '@core/components/DialogFuss';
 import { LEERER_STAND, standLesen, useTabellenAnsicht, type TabellenStand } from '@core/components/TabellenAnsicht';
 import { LEERER_ABO_FILTER, aboFilterAktiv, aboFilterLesen, aboPlaetze, aboTitel, abosFiltern, type AboFilter } from './aboFilter';
 import { AboSaisonVerwaltung } from './AboSaisonVerwaltung';
 import { AushangVerwaltung } from './AushangVerwaltung';
+import { AboTermineDialog } from './AboTermine';
+import { datumLesen, passtZuTagen } from './belegungDatum';
 
 /**
  * Platzverwaltung: Plätze (Freiplätze/Halle) mit Gültigkeit, Öffnungszeiten, Zeitraster, Buchungsdauern,
@@ -191,7 +194,7 @@ function Plaetze({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
         </Button>
         <Button icon="add" design="Emphasized" onClick={() => setForm({ ...NEU, sort: (plaetze?.length ?? 0) + 1 })}>Platz anlegen</Button>
       </Toolbar>
-      <AnalyticalTable minRows={1} columns={columns} data={plaetze ?? []} loading={!plaetze} visibleRows={Math.max(plaetze?.length ?? 0, 1)}
+      <AnalyticalTable minRows={1} columns={aktionenVorn(columns)} data={plaetze ?? []} loading={!plaetze} visibleRows={Math.max(plaetze?.length ?? 0, 1)}
                        selectionMode="Multiple" selectionBehavior="RowSelector"
                        reactTableOptions={{ getRowId: (r: Platz) => String(r.id), autoResetSelectedRows: false }}
                        onRowSelect={(e) => setAuswahl(Object.keys(e.detail.selectedRowIds).filter((k) => e.detail.selectedRowIds[k]).map(Number))}
@@ -204,7 +207,7 @@ function Plaetze({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
 
       {form && createPortal(
         <Dialog open headerText={form.id ? `Platz „${form.name}“` : 'Platz anlegen'} style={{ width: 'min(52rem, 96vw)' }} onClose={() => setForm(null)}
-                footer={<Bar startContent={form.id ? <>
+                footer={<FussLeiste startContent={form.id ? <>
                                <Button design="Transparent" icon="delete" disabled={!sperre.eigen} onClick={() => setWeg(true)}>Löschen</Button>
                                <Button design="Transparent" icon="copy" onClick={() => kopieren(form)}>Kopieren</Button>
                              </> : undefined}
@@ -219,7 +222,7 @@ function Plaetze({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
       )}
       {massen && createPortal(
         <Dialog open headerText={`Massenänderung – ${auswahl.length} Platz/Plätze`} style={{ width: 'min(52rem, 96vw)' }} onClose={() => setMassen(null)}
-                footer={<Bar startContent={<Text className="portal-muted">
+                footer={<FussLeiste startContent={<Text className="portal-muted">
                                {massen.geaendert.length ? `Wird gesetzt: ${massen.geaendert.map((k) => FELD_TEXT[k] ?? k).join(', ')}` : 'Noch nichts geändert'}
                              </Text>}
                              endContent={<>
@@ -373,27 +376,41 @@ function Belegung() {
   const [tage, setTage] = useState<number>(() => Number(localStorage.getItem('tco.platz.belegung.tage')) || 1);
   const [tagListe, setTagListe] = useState<{ datum: string; plaetze: TagPlatz[] }[] | null>(null);
   const [termin, setTermin] = useState<{ p: TagPlatz; b: Belegt; datum: string; modus: 'AENDERN' | 'KOPIEREN' } | null>(null);
+  // Termine der Abo-Serie (einzeln stornieren) – aus dem Termin-Dialog geöffnet
+  const [aboTermine, setAboTermine] = useState<{ bid: string; datum: string } | null>(null);
+  const darfAboTermine = useCan()('tco.platz:abotermine');
   const [eintrag, setEintrag] = useState<{ p: TagPlatz; datum: string; von: string } | null>(null);
   const [details, setDetails] = useState<{ p: TagPlatz; b: Belegt; datum: string } | null>(null);
   const daten = useMemo(() => Array.from({ length: tage }, (_, i) => tagPlus(datum, i)), [datum, tage]);
-  const laden = () => Promise.all(daten.map((d) => api.get<{ datum: string; plaetze: TagPlatz[] }>(`${PA}/tag?datum=${d}`))).then(setTagListe);
+  // Nur die Antwort auf die jüngste Anfrage zählt: Kommt die Belegung eines früher gewählten Tages später an (langsames Netz),
+  // stünde sonst der alte Tag unter dem neuen Datum – und der Termin-Dialog schlüge den falschen Tag vor.
+  const ladeNr = useRef(0);
+  const laden = () => {
+    const nr = ++ladeNr.current;
+    return Promise.all(daten.map((d) => api.get<{ datum: string; plaetze: TagPlatz[] }>(`${PA}/tag?datum=${d}`)))
+      .then((liste) => { if (nr === ladeNr.current) setTagListe(liste); });
+  };
   useEffect(() => { setTagListe(null); laden(); }, [daten]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Tag aus dem Datumsfeld übernehmen – selbst gelesen (ISO oder „Fr., 04.12.2026“), unabhängig von „valid“ des Feldes */
+  const datumWaehlen = (roh: unknown) => { const d = datumLesen(typeof roh === 'string' ? roh : ''); if (d && d !== datum) setDatum(d); };
   useEffect(() => { try { localStorage.setItem('tco.platz.belegung.tage', String(tage)); } catch { /* egal */ } }, [tage]);
 
   // mehrere Tage: je Tag und Platz eine Spalte (Spaltenkopf = Tag, bei mehreren Plätzen zusätzlich der Platz)
   const spalten = useMemo(() => {
-    if (!tagListe) return null;
+    // nur anzeigen, was zu den gewählten Tagen gehört
+    if (!tagListe || !passtZuTagen(tagListe, daten)) return null;
     const mehrerePlaetze = Math.max(...tagListe.map((t) => t.plaetze.length)) > 1;
     const zuDatum = new Map<number, { datum: string; p: TagPlatz }>();
     const plaetze: TagPlatz[] = [];
     tagListe.forEach((t, ti) => t.plaetze.forEach((p, pi) => {
       const id = ti * 1000 + pi + 1;
-      const kopf = tage === 1 ? p.name : `${tagText(t.datum).slice(0, 2)} ${dat(t.datum).slice(0, 6)}${mehrerePlaetze ? ` · ${p.name}` : ''}`;
+      // der Tag steht immer im Spaltenkopf – aus der geladenen Belegung, nicht aus dem Datumsfeld (auch bei einem Tag)
+      const kopf = `${tagText(t.datum).slice(0, 2)} ${dat(t.datum).slice(0, 6)}${mehrerePlaetze || tage === 1 ? ` · ${p.name}` : ''}`;
       zuDatum.set(id, { datum: t.datum, p });
       plaetze.push({ ...p, id, name: kopf });
     }));
     return { plaetze, zuDatum };
-  }, [tagListe, tage]);
+  }, [tagListe, tage, daten]);
 
   const bisDatum = daten[daten.length - 1];
   return (
@@ -403,7 +420,7 @@ function Belegung() {
         <div className="portal-pv-leiste__datum">
           <Button icon="navigation-left-arrow" design="Transparent" tooltip={tage > 1 ? `${tage} Tage zurück` : 'Vortag'} onClick={() => setDatum(tagPlus(datum, -tage))} />
           <DatePicker formatPattern="EEE, dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={datum} className="portal-pv-leiste__picker"
-                      onChange={(e) => e.detail.valid && e.detail.value && setDatum(e.detail.value)} />
+                      onChange={(e) => datumWaehlen(e.detail.value || (e.target as unknown as { value?: string }).value)} />
           <Button icon="navigation-right-arrow" design="Transparent" tooltip={tage > 1 ? `${tage} Tage weiter` : 'Folgetag'} onClick={() => setDatum(tagPlus(datum, tage))} />
           {datum !== isoHeute() && <Button design="Transparent" onClick={() => setDatum(isoHeute())}>Heute</Button>}
         </div>
@@ -425,6 +442,7 @@ function Belegung() {
                     if (b.fest) setTermin({ p: z.p, b, datum: z.datum, modus: 'AENDERN' }); else setDetails({ p: z.p, b, datum: z.datum });
                   }} />
       )}
+      {!spalten && <Text className="portal-muted">Belegung wird geladen …</Text>}
       {spalten && !spalten.plaetze.length && <MessageStrip hideCloseButton>Keine aktiven Plätze.</MessageStrip>}
       {details && <TerminDetails {...details} onClose={() => setDetails(null)}
                                  onAendern={(modus) => { setTermin({ ...details, modus }); setDetails(null); }} />}
@@ -433,7 +451,9 @@ function Belegung() {
       {termin && <TerminDialog key={`${termin.b.bid ?? termin.b.fest?.id}-${termin.datum}-${termin.b.von}-${termin.modus}`} {...termin}
                                onModus={(modus) => setTermin({ ...termin, modus })} onClose={() => setTermin(null)}
                                onDetails={termin.b.bid ? () => { setDetails({ p: termin.p, b: termin.b, datum: termin.datum }); setTermin(null); } : undefined}
+                               onAboTermine={darfAboTermine && termin.b.bid && termin.b.art === 'Abo' ? () => { setAboTermine({ bid: termin.b.bid!, datum: termin.datum }); setTermin(null); } : undefined}
                                onFertig={(text) => { setTermin(null); if (text) toast(text, 5000); laden(); }} />}
+      {aboTermine && <AboTermineDialog {...aboTermine} onClose={() => setAboTermine(null)} onGeaendert={() => laden()} />}
     </>
   );
 }
@@ -470,7 +490,7 @@ function EintragDialog({ p, datum, von, onClose, onFertig }: { p: TagPlatz; datu
   }
   return createPortal(
     <Dialog open headerText={`${p.name} · ${tagText(datum)}`} style={{ width: 'min(36rem, 96vw)' }} onClose={onClose}
-            footer={<Bar endContent={<>
+            footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy || !ok} onClick={speichern}>{fest ? 'Eintragen' : 'Buchen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
@@ -651,11 +671,13 @@ function TerminDetails({ p, b, datum, onClose, onAendern }: {
  * löschen; „Kopieren“ legt denselben Termin (gleiche Person/Bezeichnung) auf Platz, Tag und Uhrzeit des Ziels neu an – Vorschlag:
  * eine Woche später. Abo- und EP3-Termine werden als Einzelbuchung kopiert.
  */
-function TerminDialog({ p, b, datum, modus, onModus, onClose, onFertig, onDetails }: {
+function TerminDialog({ p, b, datum, modus, onModus, onClose, onFertig, onDetails, onAboTermine }: {
   p: TagPlatz; b: Belegt; datum: string; modus: 'AENDERN' | 'KOPIEREN';
   onModus: (m: 'AENDERN' | 'KOPIEREN') => void; onClose: () => void; onFertig: (text: string) => void;
   /** Details der Buchung anzeigen (auch ohne Doppelklick, z. B. auf dem Handy) */
   onDetails?: () => void;
+  /** Abo: andere Termine der Serie einzeln stornieren (Recht tco.platz:abotermine) */
+  onAboTermine?: () => void;
 }) {
   const kopie = modus === 'KOPIEREN';
   const [busy, setBusy] = useState(false);
@@ -738,7 +760,7 @@ function TerminDialog({ p, b, datum, modus, onModus, onClose, onFertig, onDetail
   return createPortal(
     <>
       <Dialog open={!weg} headerText={`${kopie ? 'Kopieren' : 'Termin'}: ${titel}`} style={{ width: 'min(36rem, 96vw)' }} onClose={() => { if (!wegRef.current) onClose(); }}
-              footer={<Bar endContent={<>
+              footer={<FussLeiste endContent={<>
                 {!kopie && onDetails && <Button icon="detail-view" onClick={onDetails}>Details</Button>}
                 {!kopie && <Button icon="copy" onClick={() => onModus('KOPIEREN')}>Kopieren…</Button>}
                 <Button design="Emphasized" disabled={busy || !ok || (!kopie && !aenderbar)} onClick={speichern}>{kopie ? 'Kopie anlegen' : 'Speichern'}</Button>
@@ -753,10 +775,12 @@ function TerminDialog({ p, b, datum, modus, onModus, onClose, onFertig, onDetail
           {!b.fest && b.bid && <GebuchtInfo b={b} />}
           {/* im Inhalt statt in der Fußleiste: dort ist im Hochformat kein Platz neben Kopieren/Speichern/Abbrechen */}
           {!kopie && (aenderbar || absagbar || stornierbar) && (
-            <div>
+            <div className="portal-row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
               <Button design="Negative" icon="delete" disabled={busy} onClick={() => setWeg(true)}>
-                {absagbar ? 'Diesen Termin absagen' : b.fest ? 'Löschen' : 'Stornieren'}
+                {absagbar ? 'Diesen Termin absagen' : b.fest ? 'Löschen' : b.art === 'Abo' ? 'Diesen Termin stornieren' : 'Stornieren'}
               </Button>
+              {/* Abo: ein anderer Termin der Serie (z. B. nächste Woche) – ohne erst dorthin zu blättern */}
+              {onAboTermine && <Button icon="appointment-2" disabled={busy} onClick={onAboTermine}>Andere Termine des Abos…</Button>}
             </div>
           )}
           {!kopie && !aenderbar && <MessageStrip hideCloseButton design="Information">{grund} Kopieren ist möglich.</MessageStrip>}
@@ -815,7 +839,7 @@ function TerminDialog({ p, b, datum, modus, onModus, onClose, onFertig, onDetail
       <ConfirmDialog open={weg} danger title={absagbar ? 'Termin absagen' : b.fest ? 'Belegung löschen' : 'Termin stornieren'} confirmText={absagbar ? 'Absagen' : b.fest ? 'Löschen' : 'Stornieren'}
                      askReason={!b.fest && !!b.abgerechnet}
                      text={`${p.name}, ${tagText(datum)} ${b.von}–${b.bis} Uhr (${titel}) ${absagbar ? 'absagen' : b.fest ? 'löschen' : 'stornieren'}?`
-                       + (absagbar ? ' Nur dieser Termin – die übrigen Termine der Belegung bleiben.' : b.art === 'Abo' ? ' Nur dieser Termin – die Serie beenden Sie unter „Abos“.' : '')
+                       + (absagbar ? ' Nur dieser Termin – die übrigen Termine der Belegung bleiben.' : b.art === 'Abo' ? ' Nur dieser Termin – das Abo läuft weiter (ganze Serie beenden: Reiter „Abos“).' : '')
                        + ' Die Zeit ist danach frei und zählt in den Statistiken nicht mehr als belegt.'
                        + (!b.fest && b.abgerechnet ? ' Die Buchung ist bereits abgerechnet: bitte einen Kommentar angeben und die Rechnung in der Hallenabrechnung prüfen.' : '')}
                      onCancel={() => setWeg(false)} onConfirm={entfernen} />
@@ -831,6 +855,9 @@ function Abos({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
   const navigate = useNavigate();
   const [abos, setAbos] = useState<AboZeile[] | null>(null);
   const [ende, setEnde] = useState<{ bid: string; ab: string; grund: string; abgerechnet: boolean } | null>(null);
+  // einzelne Termine der Serie stornieren (Recht tco.platz:abotermine)
+  const [termineVon, setTermineVon] = useState<string | null>(null);
+  const darfTermine = can('tco.platz:abotermine');
   // Schnellfilter und Tabellenstand (Spalten, Spaltenfilter, Sortierung) – beides wandert in die Ansichtsvariante
   const [filter, setFilter] = useState<AboFilter>({ ...LEERER_ABO_FILTER });
   const [stand, setStand] = useState<TabellenStand>({ ...LEERER_STAND });
@@ -851,11 +878,16 @@ function Abos({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
     { Header: 'Notiz', accessor: 'text', minWidth: 120 },
     { Header: 'Herkunft', accessor: 'quelle', width: 95 },
     {
-      Header: '', id: 'aktion', width: 110, disableFilters: true, disableSortBy: true,
-      Cell: ({ row }: Cell) => (row.original.kommend
-        ? <Button design="Transparent" icon="stop" onClick={() => setEnde({ bid: row.original.bid, ab: isoHeute(), grund: '', abgerechnet: (row.original.abgerechnet ?? 0) > 0 })}>Beenden</Button> : null),
+      Header: '', id: 'aktion', width: darfTermine ? 220 : 110, disableFilters: true, disableSortBy: true,
+      Cell: ({ row }: Cell) => (
+        <div className="portal-row" style={{ flexWrap: 'nowrap', gap: '0.25rem' }}>
+          {darfTermine && <Button design="Transparent" icon="appointment-2" tooltip="Einzelne Termine der Serie stornieren" onClick={() => setTermineVon(row.original.bid)}>Termine</Button>}
+          {row.original.kommend
+            ? <Button design="Transparent" icon="stop" tooltip="Ganze Serie ab einem Datum beenden" onClick={() => setEnde({ bid: row.original.bid, ab: isoHeute(), grund: '', abgerechnet: (row.original.abgerechnet ?? 0) > 0 })}>Beenden</Button> : null}
+        </div>
+      ),
     },
-  ], []);
+  ], [darfTermine]);
   const t = useTabellenAnsicht({ spalten: columns, stand, onStand: setStand, aktiv: true, pflicht: ['bid', 'aktion'], titel: 'Abo-Tabelle anpassen' });
   const tabellenOptionen = useMemo(() => ({ ...t.optionen }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const alle = useMemo(() => abos ?? [], [abos]);
@@ -900,17 +932,20 @@ function Abos({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
         {gefiltert && <Button design="Transparent" icon="clear-filter" onClick={() => setFilter({ ...LEERER_ABO_FILTER })}>Filter zurücksetzen</Button>}
       </div>
       {t.leiste}
-      <AnalyticalTable minRows={1} columns={t.spalten} data={zeilen} loading={!abos} visibleRows={Math.max(zeilen.length, 1)} {...t.tabelle} reactTableOptions={tabellenOptionen}
+      <AnalyticalTable minRows={1} columns={aktionenVorn(t.spalten)} data={zeilen} loading={!abos} visibleRows={Math.max(zeilen.length, 1)} {...t.tabelle} reactTableOptions={tabellenOptionen}
                        noDataText={gefiltert || stand.filter.length ? 'Kein Abo passt zum Filter.' : 'Keine laufenden oder kürzlich beendeten Abos'} />
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
         Laufende Abos – im Portal angelegte und aus EP3 übernommene (Herkunft) – sowie beendete der letzten 180 Tage. Neue Abos legt der Hallenwart über die Serienbuchung an
         (auch mehrere Plätze, zweiwöchentlich oder monatlich). Mitglieder sehen ihre Abos mit Preis in „Platz buchen“, können sie aber nicht ändern;
         für andere erscheinen die Termine als „belegt“. Abgerechnet wird wie bei EP3-Abos einmal je Serie über die Hallenabrechnung.
+        {darfTermine && ' Einen einzelnen Termin stornieren Sie über „Termine“ – das Abo läuft weiter; „Beenden“ storniert alle Termine ab einem Datum.'}
       </MessageStrip>
+
+      {termineVon && <AboTermineDialog bid={termineVon} onClose={() => setTermineVon(null)} onGeaendert={() => laden()} />}
 
       {ende && createPortal(
         <Dialog open headerText={`Abo ${ende.bid} beenden`} onClose={() => setEnde(null)}
-                footer={<Bar endContent={<>
+                footer={<FussLeiste endContent={<>
                   <Button design="Negative" disabled={busy} onClick={() => aktion(() => api.post(`${PA}/abos/${ende.bid}/beenden`, { ab: ende.ab, grund: ende.grund.trim() || null }), async () => { setEnde(null); await laden(); })}>Termine stornieren</Button>
                   <Button onClick={() => setEnde(null)}>Abbrechen</Button>
                 </>} />}>
@@ -973,7 +1008,7 @@ export function BenutzerZuordnung({ aktion }: { aktion: Aktion }) {
         <ToolbarSpacer />
         <Input placeholder="Suchen" value={suche} onInput={(e) => setSuche(e.target.value)} style={{ width: '14rem' }} />
       </Toolbar>
-      <AnalyticalTable minRows={1} columns={columns} data={liste} loading={!d} visibleRows={Math.min(Math.max(liste.length, 1), 15)} rowHeight={48} noDataText="Keine Benutzer" />
+      <ResponsiveTable minRows={1} columns={columns} data={liste} loading={!d} visibleRows={Math.min(Math.max(liste.length, 1), 15)} rowHeight={48} noDataText="Keine Benutzer" />
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
         Gebucht wird immer für das Mitglied, dem der angemeldete Benutzer zugeordnet ist (dieselbe Zuordnung wie bei „Meine Trainingszeiten“).
         Zusätzlich braucht der Benutzer die Berechtigung „Platz buchen“ (Rollenpflege → Tennishalle).
