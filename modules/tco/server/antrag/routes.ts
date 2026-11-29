@@ -214,10 +214,12 @@ export async function antragRoutes(app: FastifyInstance) {
 
   app.post('/mitgliedsantraege/:id/uebernehmen', { preHandler: requireAuth(P_ANTRAG.edit) }, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
-    const b = z.object({ eintritt: datum.nullish(), mail: z.boolean().default(true), unterlagen: z.boolean().default(true) }).parse(req.body ?? {});
+    const b = z.object({ eintritt: datum.nullish(), mail: z.boolean().default(true), unterlagen: z.boolean().default(true),
+      /** bisherige Mitgliedschaften bestehender Mitglieder, die trotz neuer Mitgliedschaft weiterlaufen sollen (Schlüssel aus der Antragsliste) */
+      belassen: z.array(z.string().max(60)).max(40).default([]) }).parse(req.body ?? {});
     const v = await vereinLesen();
     const wer = req.user!.displayName || req.user!.username;
-    const r = await change(req, (tx) => uebernehmen(tx, v, id, wer, { eintritt: b.eintritt ?? null, mail: b.mail }), { action: 'MITGLIEDSANTRAG_UEBERNAHME', reason: String(id) });
+    const r = await change(req, (tx) => uebernehmen(tx, v, id, wer, { eintritt: b.eintritt ?? null, mail: b.mail, belassen: b.belassen }), { action: 'MITGLIEDSANTRAG_UEBERNAHME', reason: String(id) });
     // Aufnahmebestätigung an den Antragsteller (Zugangslinks kommen je Person separat)
     const nurBestand = r.mitglieder.every((m) => m.bestand);
     if (b.mail && v.n8n_mail_url && nurBestand) {

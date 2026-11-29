@@ -3,6 +3,7 @@
  * Die bisherigen Mitgliedschaften enden bei der Übernahme am Tag vor dem Beginn der neuen, laufende Trainingsverträge bleiben,
  * Nummer und Mandat bleiben. Dazu: Zahler ohne Mitgliedschaft wird Mitglied (Mandat bleibt), Anzeige des Bestands im Angebot,
  * Hinweis auf eine Dublette (Person wird neu aufgenommen, ist unter anderem Stammsatz aber schon Mitglied).
+ * Online-Antrag einer Person, die schon Mitglied ist: Warnung statt Sperre, identischer Vertrag ohne Aktion, bisherige Mitgliedschaft beenden/belassen.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -149,4 +150,59 @@ test('Zahlerin ohne Mitgliedschaft wird Mitglied: Mandat und Mandatsreferenz ble
   assert.deepEqual([s.mandatsnr, s.status], ['981111', 'X'], 'aktives Mandat wird weiterverwendet');
   assert.deepEqual((await vertraege(ZOE)).map((v) => [v.art, v.beginn, v.betrag]), [['8', beginn, 125]]);
   assert.deepEqual((await vertraege(KIM)).map((v) => [v.art, v.ende, v.betrag, v.zahler]), [['3', bis, 30, ZOE], ['8', null, 0, ZOE]]);
+});
+
+test('Online-Antrag einer Person, die schon Mitglied ist: Warnung statt Sperre – identischer Vertrag ohne Aktion, bisherige Mitgliedschaft beenden oder belassen', async () => {
+  const NORA = '0000009831', IDA = '0000009832', OTTO = '0000009833';
+  await sql`insert into tco.mitglieder (adrnr, mitglnrn, anrede, vorname, nachname, geburtsdatum, strasse, plz, ort, eintritt) values
+            (${NORA}, '9831', 'Frau', 'Nora', 'Bestand', '1979-04-11', 'Altweg 1', '66649', 'Oberthal', '2019-01-01'),
+            (${IDA}, '9832', 'Frau', 'Ida', 'Bestand', '1981-06-12', 'Altweg 2', '66649', 'Oberthal', '2019-01-01'),
+            (${OTTO}, '9833', 'Herr', 'Otto', 'Bestand', '1975-08-13', 'Altweg 3', '66649', 'Oberthal', '2019-01-01')`;
+  await sql`insert into tco.vertraege (adrnr, vertragnr, art, artname, mitglnr, sollstellung, vertragbegin, betrag, zahler_adrnr) values
+            (${NORA}, '1', '2', 'Mitgliedsbeitrag Aktiv', '9831', 'halbjährl.', '2019-01-01', 75, null),
+            (${IDA}, '1', '8', 'Mitgliedsbeitrag Familien', '9832', 'halbjährl.', '2019-01-01', 125, null),
+            (${OTTO}, '1', '2', 'Mitgliedsbeitrag Aktiv', '9833', 'halbjährl.', '2019-01-01', 75, null)`;
+  const beginn = beginnFuer(heute(), 'MITGLIEDSCHAFT');
+  const bis = addTage(beginn, -1);
+  type Zeile = { id: number; nummer: string; hinweise: string[]; uebernahme: { neu: number; bestand: number; altvertraege: { key: string; text: string }[] } };
+  async function antrag(vorname: string, geburtsdatum: string, anrede = 'Frau') {
+    const r = await call('POST', '/api/m/tco/antrag', {
+      personen: [{ anrede, vorname, nachname: 'Bestand', geburtsdatum, art: '8' }], strasse: 'Altweg 9', plz: '66649', ort: 'Oberthal',
+      email: `${vorname.toLowerCase()}.bestand@example.org`, eintritt: heute(), satzung: true, datenschutz: true, kuendigung: true,
+      bank: { kontoinhaber: `${vorname} Bestand`, iban: 'DE02 1203 0000 0000 2020 51', sepa: true },
+    });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return ((await call('GET', M)).body as Zeile[]).find((x) => x.nummer === r.body.nummer)!;
+  }
+  const anzahl = async () => Number((await sql`select count(*)::int as n from tco.mitglieder where nachname = 'Bestand'`)[0].n);
+
+  // 1) andere Mitgliedschaft läuft: Warnung, Rückfrage – hier „belassen“
+  let a = await antrag('Nora', '1979-04-11');
+  assert.match(a.hinweise[0], /Nora Bestand: bereits Mitglied Nr\. 9831 – es wird kein neues Mitglied angelegt/);
+  assert.ok(!a.hinweise.some((h) => h.includes('gesperrt')), 'keine Sperre');
+  assert.deepEqual([a.uebernahme.neu, a.uebernahme.bestand], [0, 1]);
+  assert.deepEqual(a.uebernahme.altvertraege.map((v) => v.key), [`${NORA}:1`]);
+  assert.match(a.uebernahme.altvertraege[0].text, /bisherige Mitgliedschaft „Mitgliedsbeitrag Aktiv“ \(Vertrag 1\)/);
+  let r = await call('POST', `${M}/${a.id}/uebernehmen`, { mail: false, unterlagen: false, belassen: [`${NORA}:1`] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.mitglieder.map((m: { adrnr: string; bestand?: boolean }) => [m.adrnr, m.bestand]), [[NORA, true]]);
+  assert.match(r.body.text, /bisherige Mitgliedschaft „Mitgliedsbeitrag Aktiv“ \(Vertrag 1\) bleibt auf Wunsch bestehen/);
+  assert.deepEqual((await vertraege(NORA)).map((v) => [v.art, v.beginn, v.ende]), [['2', '2019-01-01', null], ['8', beginn, null]]);
+
+  // 2) identischer Vertrag läuft bereits: keine Aktion, keine Rückfrage
+  a = await antrag('Ida', '1981-06-12');
+  assert.match(a.hinweise.join(' '), /Ida Bestand: Mitgliedsbeitrag Familien \(Vertrag 1, seit 01\.01\.2019\) läuft bereits – keine Aktion nötig/);
+  assert.deepEqual(a.uebernahme.altvertraege, []);
+  r = await call('POST', `${M}/${a.id}/uebernehmen`, { mail: false, unterlagen: false });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /Ida Bestand: keine neuen Verträge/);
+  assert.deepEqual((await vertraege(IDA)).map((v) => [v.art, v.beginn, v.ende]), [['8', '2019-01-01', null]]);
+
+  // 3) ohne „belassen“ endet die bisherige Mitgliedschaft am Tag vor dem Beginn der neuen
+  a = await antrag('Otto', '1975-08-13', 'Herr');
+  r = await call('POST', `${M}/${a.id}/uebernehmen`, { mail: false, unterlagen: false });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual((await vertraege(OTTO)).map((v) => [v.art, v.beginn, v.ende]), [['2', '2019-01-01', bis], ['8', beginn, null]]);
+
+  assert.equal(await anzahl(), 3, 'niemand wurde doppelt angelegt');
 });
