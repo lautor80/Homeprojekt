@@ -15,8 +15,9 @@ import { GR } from './typen';
 /**
  * Altersklassen Folgejahr (Menü Jugend): der Baum der Mitgliedergruppen, gerechnet nach dem Regelwerk mit dem Alter im
  * Folgejahr – „wer spielt nächstes Jahr in welcher Gruppe?“. Hinter jeder Person stehen Geburtsjahr und Alter im Jahr.
- * Zuordnungen gibt es hier nicht; pflegbar ist nur das Kennzeichen „Für Meldung irrelevant“ (dasselbe wie in
- * Sport → Spielerdaten). Beim Start wird gefragt, für welches Jahr und ob irrelevante Mitglieder erscheinen sollen.
+ * Zuordnungen gibt es hier nicht; pflegbar ist nur „Nicht berücksichtigen“: ohne ID-Nr. das Kennzeichen „Für Meldung irrelevant“
+ * (dasselbe wie in Sport → Spielerdaten), bei Gemeldeten „von der Planung ausgenommen“. Beim Start wird gefragt, für welches
+ * Jahr und ob ausgenommene Mitglieder erscheinen sollen.
  */
 type Irrelevante = 'OHNE' | 'ALLE' | 'NUR';
 interface Mitglied { adrnr: string; name: string; geburtsjahr: number; alter: number; irrelevant: boolean; gemeldet: boolean }
@@ -27,11 +28,11 @@ interface Zeile { id: string; text: string; k: Knoten; m?: Mitglied; direkt?: bo
 type Tabelle = { toggleAllRowsExpanded?: (v: boolean) => void; toggleRowExpanded?: (id: string, v?: boolean) => void };
 
 const IRRELEVANTE: [Irrelevante, string][] = [
-  ['OHNE', 'Nein – für die Meldung irrelevante Mitglieder ausblenden'],
+  ['OHNE', 'Nein – ausgenommene Mitglieder ausblenden'],
   ['ALLE', 'Ja – alle Mitglieder anzeigen'],
-  ['NUR', 'Nur die für die Meldung irrelevanten Mitglieder'],
+  ['NUR', 'Nur die ausgenommenen Mitglieder'],
 ];
-const irrelevanteText: Record<Irrelevante, string> = { OHNE: 'ohne für die Meldung irrelevante', ALLE: 'mit für die Meldung irrelevanten', NUR: 'nur für die Meldung irrelevante' };
+const irrelevanteText: Record<Irrelevante, string> = { OHNE: 'ohne ausgenommene', ALLE: 'mit ausgenommenen', NUR: 'nur ausgenommene' };
 const zeilenId = (k: Knoten) => `g${k.id}`;
 const folgejahr = () => new Date().getFullYear() + 1;
 
@@ -123,14 +124,15 @@ export function Altersklassen() {
     { Header: 'Geburtsjahr', id: 'geburtsjahr', width: 120, hAlign: 'End', Cell: ({ row }: Cell) => { const z = row.original as Zeile; return z.m ? <Text>{z.m.geburtsjahr}</Text> : ''; } },
     { Header: `Alter ${jahr}`, id: 'alter', width: 110, hAlign: 'End', Cell: ({ row }: Cell) => { const z = row.original as Zeile; return z.m ? <Text>{z.m.alter}</Text> : ''; } },
     {
-      Header: 'Für Meldung irrelevant', id: 'irrelevant', width: 190, hAlign: 'Center',
+      Header: 'Nicht berücksichtigen', id: 'irrelevant', width: 200, headerTooltip: 'Für die Planung ausnehmen: ohne ID-Nr. das Kennzeichen „Für Meldung irrelevant“, bei Gemeldeten „von der Planung ausgenommen“', hAlign: 'Center',
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (!z.m) return '';
         const m = z.m;
-        if (m.gemeldet) return <Text className="portal-muted" title="Hat eine ID-Nr. (ist gemeldet) – das Kennzeichen lässt sich nicht setzen">gemeldet</Text>;
-        if (!pflege) return <Text>{m.irrelevant ? 'Ja' : ''}</Text>;
-        return <CheckBox checked={m.irrelevant} disabled={busy} accessibleName={`${m.name}: für Meldung irrelevant`} onChange={(e) => kennzeichnen(m, e.target.checked)} />;
+        // Gemeldete (mit ID-Nr.) lassen sich ebenfalls ausnehmen – gespeichert als „von der Planung ausgenommen“
+        const hinweis = m.gemeldet ? <span className="portal-muted portal-small" title="Hat eine ID-Nr. (ist gemeldet)">gemeldet</span> : null;
+        if (!pflege) return <Text>{m.irrelevant ? 'Ja' : ''} {hinweis}</Text>;
+        return <span className="portal-gr__zelle" style={{ justifyContent: 'center' }}><CheckBox checked={m.irrelevant} disabled={busy} accessibleName={`${m.name}: nicht berücksichtigen`} onChange={(e) => kennzeichnen(m, e.target.checked)} />{hinweis}</span>;
       },
     },
     {
@@ -151,7 +153,7 @@ export function Altersklassen() {
     <AppPage title="Altersklassen Folgejahr" subtitle={untertitel}
              actions={<Button icon="filter" design={d ? 'Default' : 'Emphasized'} onClick={() => setDialog(true)}>Auswahl ändern</Button>}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
-      {!auswahl ? <Empty>Bitte zuerst die Auswahl treffen: Jahr und ob für die Meldung irrelevante Mitglieder angezeigt werden.</Empty>
+      {!auswahl ? <Empty>Bitte zuerst die Auswahl treffen: Jahr und ob ausgenommene Mitglieder angezeigt werden.</Empty>
         : !d ? (!error && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />) : (
           <div className="portal-section">
             <div className="portal-row" style={{ marginBottom: '0.5rem' }}>
@@ -194,7 +196,7 @@ function StartDialog({ vorgabe, onClose }: { vorgabe: Auswahl; onClose: (a?: Aus
         <FieldBox label="Alter im Jahr" required>
           <Input value={jahr} maxlength={4} valueState={fehler ? 'Negative' : 'None'} style={{ width: '8rem' }} onInput={(e) => setJahr(e.target.value)} />
         </FieldBox>
-        <FieldBox label="Mitglieder mit Kennzeichen „Für Meldung irrelevant“ anzeigen">
+        <FieldBox label="Ausgenommene Mitglieder anzeigen (für Meldung irrelevant oder von der Planung ausgenommen)">
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {IRRELEVANTE.map(([wert, text]) => <RadioButton key={wert} name="ak-irrelevante" text={text} checked={irrelevante === wert} onChange={() => setIrrelevante(wert)} />)}
           </div>

@@ -97,7 +97,7 @@ test('Auswertung: Vorgabe Folgejahr, Baum nach Regelwerk mit Geburtsjahr und Alt
 test('Kennzeichen „Für Meldung irrelevant“ setzen und Abfrage beim Start', async () => {
   const setzen = await admin('POST', `${F}/irrelevant`, { adrnrs: [TEEN], irrelevant: true });
   assert.equal(setzen.status, 200, JSON.stringify(setzen.body));
-  assert.match(setzen.body.text, /1 Mitglied als „Für Meldung irrelevant“ gekennzeichnet/);
+  assert.equal(setzen.body.text, '1 Mitglied für die Planung ausgenommen.');
   assert.equal((await sql`select meldung_irrelevant from tco.mitgliedera where adrnr = ${TEEN}`)[0].meldung_irrelevant, true);
   const adrnrs = async (wahl: string) => ((await admin('GET', `${F}?irrelevante=${wahl}`)).body.knoten as Knoten[]).flatMap((x) => x.mitglieder.map((m) => m.adrnr)).sort();
   assert.deepEqual(await adrnrs('ALLE'), [KIND, TEEN, GEMELDET].sort());
@@ -105,9 +105,19 @@ test('Kennzeichen „Für Meldung irrelevant“ setzen und Abfrage beim Start', 
   assert.deepEqual(await adrnrs('NUR'), [TEEN]);
   const alle = (await admin('GET', F)).body.knoten as Knoten[];
   assert.equal(alle.find((x) => x.id === gross)!.mitglieder.find((m) => m.adrnr === TEEN)!.irrelevant, true);
-  // mit ID-Nr. (gemeldet) lässt sich das Kennzeichen nicht setzen
+  // gemeldet (mit ID-Nr.): eigenes Kennzeichen „von der Planung ausgenommen“ – „Für Meldung irrelevant“ bleibt Nein
   const gemeldet = await admin('POST', `${F}/irrelevant`, { adrnrs: [GEMELDET], irrelevant: true });
-  assert.ok(gemeldet.status >= 400 && gemeldet.status < 500, JSON.stringify(gemeldet.body));
+  assert.equal(gemeldet.status, 200, JSON.stringify(gemeldet.body));
+  const [g] = await sql`select meldung_irrelevant, planung_ausgenommen, id_nr from tco.mitgliedera where adrnr = ${GEMELDET}`;
+  assert.deepEqual([g.meldung_irrelevant, g.planung_ausgenommen, g.id_nr], [false, true, '27512345']);
+  assert.deepEqual(await adrnrs('OHNE'), [KIND]);
+  assert.deepEqual(await adrnrs('NUR'), [TEEN, GEMELDET].sort());
+  const mit = ((await admin('GET', F)).body.knoten as Knoten[]).find((x) => x.id === gross)!.mitglieder.find((m) => m.adrnr === GEMELDET)!;
+  assert.deepEqual([mit.irrelevant, mit.gemeldet], [true, true]);
+  const wieder = await admin('POST', `${F}/irrelevant`, { adrnrs: [GEMELDET], irrelevant: false });
+  assert.equal(wieder.body.text, '1 Mitglied wird wieder berücksichtigt.');
+  assert.equal((await sql`select planung_ausgenommen from tco.mitgliedera where adrnr = ${GEMELDET}`)[0].planung_ausgenommen, false);
+  assert.deepEqual(await adrnrs('NUR'), [TEEN]);
   // zurücknehmen
   assert.equal((await admin('POST', `${F}/irrelevant`, { adrnrs: [TEEN], irrelevant: false })).status, 200);
   assert.deepEqual(await adrnrs('NUR'), []);
