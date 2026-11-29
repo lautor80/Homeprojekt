@@ -45,6 +45,7 @@ import { TCO_KONTEXTE } from './paperless-kontexte.js';
 import { P_VZ, verzehrRoutes } from './verzehr/routes.js';
 import { kalenderRoutes, P_KAL } from './kalender/routes.js';
 import { checklistenRoutes, P_CL } from './checklisten/routes.js';
+import { trainingsplanRoutes, P_TP } from './trainingsplan/routes.js';
 import { P_VS, vorstandRoutes } from './vorstand/routes.js';
 import { mailFolge, mailWiederholen } from './mailwiederholen.js';
 import { mailPersonen } from './mailpersonen.js';
@@ -171,6 +172,7 @@ async function routes(app: FastifyInstance) {
   await verzehrRoutes(app);
   await kalenderRoutes(app);
   await checklistenRoutes(app);
+  await trainingsplanRoutes(app);
   await vorstandRoutes(app);
   await mitgliederRoutes(app);
   // vor den Routen mit /gruppen/:id
@@ -274,6 +276,8 @@ const tco: ServerModule = {
     { area: 'Jugend', app: 'Teilnehmer Jugendtraining', id: P_TN.edit, text: 'Trainingszeiten der Teilnehmer je Saison (Sommer/Winter) pflegen: Wochentage Mo–So mit Uhrzeit, Zeiten aus einer anderen Saison übernehmen', requires: [P_TN.display] },
     { area: 'Jugend', app: 'Schnuppertraining', id: P_SCHNUPPER.display, text: 'Anmeldungen zum Schnuppertraining ansehen (Name, Alter, Spielstärke, Kontakt, Wunschtermine) – ohne Zugriff auf den übrigen Mitgliederstamm; in „Meine Trainingszeiten“ die Übersicht der Kinder im Schnuppertraining' },
     { area: 'Jugend', app: 'Schnuppertraining', id: P_SCHNUPPER.edit, text: 'Schnuppertraining betreuen: Status, Termine der Einheiten, Trainer und Notiz pflegen, Beitrittslink (vorbelegter Mitgliedsantrag) senden; in „Meine Trainingszeiten“ die Teilnehmer einer Schnuppertraining-Einheit eintragen', requires: [P_SCHNUPPER.display] },
+    { area: 'Jugend', app: 'Trainingsplan', id: P_TP.display, text: 'Freigegebene Trainingspläne ansehen und als PDF drucken: Jahreskalender des Jugendtrainings mit Schulferien, Feiertagen und Sonderterminen' },
+    { area: 'Jugend', app: 'Trainingsplan', id: P_TP.edit, text: 'Trainingsplan je Jahr erstellen: Wochenenden vor und nach den Ferien, Sondertermine und Hinweis pflegen, Schulferien laden, Plan für Mitglieder freigeben', requires: [P_TP.display] },
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.display, text: 'Abrechnung Jugendtraining anzeigen' },
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.edit, text: 'Zeiten erfassen und importieren, Zeitnachweise ablegen, als bezahlt kennzeichnen' },
     { area: 'Jugend', app: 'Abrechnung Jugendtraining', id: P_JT.entgelte, text: 'Trainer und Trainerentgelte pflegen' },
@@ -437,6 +441,7 @@ const tco: ServerModule = {
     { type: 'ZUW_QUELLE', text: 'Zuwendungsbestätigung: Merkmale einer Spende (Spender, Verzicht, Ausschluss)', permission: P_ZUW.display },
     { type: 'ZUW_SPENDER', text: 'Spender ohne Mitgliedschaft', permission: P_ZUW.display },
     { type: 'ZUW_CFG', text: 'Einstellungen Zuwendungsbestätigungen', permission: P_ZUW.display },
+    { type: 'TRAININGSPLAN', text: 'Trainingsplan (Vorgaben, Sondertermine, Freigabe)', permission: P_TP.display },
     { type: 'JT_ZEIT', text: 'Trainingszeit Jugendtraining', permission: P_JT.display },
     { type: 'JT_NACHWEIS', text: 'Zeitnachweis Jugendtraining', permission: P_JT.display },
     { type: 'TRAINERENTGELT', text: 'Trainerentgelt', permission: P_JT.display },
