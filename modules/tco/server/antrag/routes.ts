@@ -247,7 +247,7 @@ export async function antragRoutes(app: FastifyInstance) {
         let ablage = '';
         if (plAktiv(v)) {
           try {
-            const dd = await druckdatenLesen(DB, m.adrnr);
+            const dd = await druckdatenLesen(DB, m.adrnr, { familienbeitrag: true });
             ablage = (await unterlageAblegen(v, '2', dd.m, await unterlagePdf(v, '2', dd), wer)).text;
           } catch (e) { ablage = `Paperless: ${(e as Error).message}`; }
         }
