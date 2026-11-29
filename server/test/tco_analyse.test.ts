@@ -159,6 +159,20 @@ test('Analyse: Standardsicht, Gruppierung, Filter, Varianten, CSV', async () => 
   r = await call('POST', `${A}/daten`, { ...sicht, group_by: 'VERTRAGSART', filter: { ...sicht.filter, vertragsart: 'Jugendtraining', sort_by: 'ALTER', sort_desc: true } });
   assert.equal(r.body.kpi.mitglieder, 2);
   assert.deepEqual(r.body.rows.filter((x: any) => x.rowtype === 'D').map((x: any) => x.nachname), ['Krämer', 'Gast']);
+  // Sortierung nach Spalte (Klick auf den Spaltenkopf): Jahrgang auf- und absteigend, Folgeverträge bleiben beim Mitglied
+  const init2 = await call('GET', `${A}/init`);
+  assert.ok(init2.body.sortierungen.some((x: any) => x[0] === 'jahrgang' && x[1] === 'Jahrgang'));
+  assert.ok(!init2.body.sortierungen.some((x: any) => x[0] === 'anzahl' || x[0] === 'gruppe'));
+  assert.equal(sicht.filter.sort_by, 'nachname');
+  r = await call('POST', `${A}/daten`, { ...sicht, filter: { ...sicht.filter, sort_by: 'jahrgang' } });
+  let dz = r.body.rows.filter((x: any) => x.rowtype === 'D');
+  assert.deepEqual(dz.map((x: any) => [x.nachname, x.jahrgang]), [['Müller', String(jahr - 45)], ['Krämer', String(jahr - 12)], ['Gast', String(jahr - 10)]]);
+  assert.deepEqual(r.body.rows.map((x: any) => x.rowtype).join(''), 'DDVVDT');
+  r = await call('POST', `${A}/daten`, { ...sicht, filter: { ...sicht.filter, sort_by: 'jahrgang', sort_desc: true } });
+  dz = r.body.rows.filter((x: any) => x.rowtype === 'D');
+  assert.deepEqual(dz.map((x: any) => x.nachname), ['Gast', 'Krämer', 'Müller']);
+  r = await call('POST', `${A}/daten`, { ...sicht, filter: { ...sicht.filter, sort_by: 'vertrag_betrag', sort_desc: true } });
+  assert.deepEqual(r.body.rows.filter((x: any) => x.rowtype === 'D').map((x: any) => x.nachname), ['Müller', 'Krämer', 'Gast']);
   r = await call('POST', `${A}/daten`, { ...sicht, search: 'wendel', filter: { ...sicht.filter, status: '' } });
   assert.equal(r.body.kpi.mitglieder, 1);
   r = await call('POST', `${A}/daten`, { ...sicht, filter: { ...sicht.filter, vertragsbest: 'O' } });
