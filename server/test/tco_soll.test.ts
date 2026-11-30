@@ -175,6 +175,76 @@ test('Sollstellung: Vorschlag, Lauf, Datei, Verbuchung in FI, Storno', async () 
   // ---- Juli: nur JT (Häkchen MB aus) – monatlich fällig
   r = await call('POST', `${S}/vorschlag`, { sollper: '202702', mitMb: false, mitJt: true, faellig: '2027-02-02' });
   assert.deepEqual(r.body.pos.map((p: any) => p.artname), ['Jugendtraining']);
+  assert.ok(r.body.pos.every((p: any) => !p.nachholung)); // Januar ohne gültigen Lauf (storniert) → nichts nachzuholen
+});
+
+test('Sollstellung: nicht abgerechnete Beiträge des Vormonats werden nachgeholt', async () => {
+  const { vormonat } = await import('../../modules/tco/server/soll/logik.js');
+  assert.equal(vormonat('202701'), '202612');
+  assert.equal(vormonat('202703'), '202702');
+
+  // Zweites Kind mit Jugendtraining, zahlt über den Vater; ein drittes ohne Lastschrift
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, zahlungsart, adrnrkih, einzuglastmandliegtvor, mitglnrn)
+            values ('0000000071', 'Nils', 'Müller', 'L', '0000000001', 'J', '171'), ('0000000072', 'Bea', 'Barzahler', 'B', null, 'J', '172')`;
+  await sql`insert into tco.vertraege (adrnr, vertragnr, art, artname, mitglnr, sollstellung, vertragbegin, vertragende, betrag)
+            values ('0000000071', '1', '90', 'Jugendtraining', '171', 'monatlich', '2025-01-01', '2027-02-28', 35),
+                   ('0000000072', '1', '90', 'Jugendtraining', '172', 'monatlich', '2025-01-01', null, 35)`;
+  const jt = (sollper: string, faellig: string, ohne: string[] = []) => ({ sollper, mitMb: false, mitJt: true, faellig, ohne });
+
+  // ---- Februar: Lena wird eingezogen, Nils abgewählt
+  let r = await call('POST', `${S}/laeufe`, jt('202702', '2027-02-02', ['0000000071|1']));
+  assert.equal(r.body.ok, true, JSON.stringify(r.body));
+  const laufFeb = Number(r.body.laufid);
+
+  // ---- März: Nils' Februar steht als Nachholung im Vorschlag, Lenas Februar nicht
+  r = await call('POST', `${S}/vorschlag`, jt('202703', '2027-03-02'));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const nach = r.body.pos.filter((p: any) => p.nachholung);
+  assert.deepEqual(nach.map((p: any) => [p.adrnr, p.sollper, p.key, p.artname, p.betrag]), [['0000000071', '202702', '0000000071|1|202702', 'Jugendtraining 02/2027', 35]]);
+  assert.match(nach[0].meldung, /Nachholung 02\/2027/);
+  // Vertrag endet am 28.02. – im März selbst nicht mehr fällig, der Februar wird trotzdem nachgeholt
+  assert.deepEqual(r.body.pos.filter((p: any) => !p.nachholung).map((p: any) => p.adrnr), ['0000000002']);
+  // Barzahler: nur einmal ausgeschlossen (Sollmonat), nicht zusätzlich als Nachholung
+  assert.equal(r.body.excl.filter((e: any) => e.adrnr === '0000000072').length, 1);
+  assert.equal(r.body.tx.length, 1);
+  assert.equal(r.body.tx[0].betrag, 70);
+
+  // ---- Lauf März: beide Positionen, die Nachholung mit dem Sollmonat Februar
+  r = await call('POST', `${S}/laeufe`, jt('202703', '2027-03-02'));
+  assert.equal(r.body.ok, true, JSON.stringify(r.body));
+  const laufMrz = Number(r.body.laufid);
+  const zeilen = await sql`select sollper, adrnr, artname from tco.soll_pos where laufid = ${String(laufMrz).padStart(10, '0')} order by sollper`;
+  assert.deepEqual(zeilen.map((z) => [z.sollper, z.adrnr, z.artname]), [['202702', '0000000071', 'Jugendtraining 02/2027'], ['202703', '0000000002', 'Jugendtraining']]);
+  r = await call('GET', `${S}/laeufe/${laufMrz}`);
+  assert.deepEqual(r.body.pos.map((p: any) => p.key).sort(), ['0000000002|1', '0000000071|1|202702']);
+
+  // Kein zweites Nachholen: weder im März noch im Februar erneut vorgeschlagen
+  r = await call('POST', `${S}/vorschlag`, jt('202703', '2027-03-02'));
+  assert.equal(r.body.pos.length, 0);
+  r = await call('POST', `${S}/vorschlag`, jt('202702', '2027-02-02'));
+  assert.equal(r.body.pos.length, 0);
+  assert.ok(r.body.excl.some((e: any) => e.adrnr === '0000000071' && new RegExp(`Bereits eingezogen \\(Lauf ${laufMrz}\\)`).test(e.meldung)));
+
+  // ---- Verbuchung: je Position eine Erlöszeile, auch für Vertrag und Nachholung im selben Lauf
+  const csv = 'Buchungstag;Valutadatum;Name Zahlungsbeteiligter;Buchungstext;Verwendungszweck;Betrag;Saldo nach Buchung\n' +
+    '02.03.2027;02.03.2027;TC OBERTHAL;EINR.-LASTSCHRIFT;Sammler TCO;70,00;1070,00\n';
+  r = await call('POST', '/api/m/tco/fi/bank/lesen', { konto: '1200', data: b64(csv) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const u = r.body.umsaetze[0];
+  assert.equal(Number(u.laufid), laufMrz);
+  r = await call('POST', '/api/m/tco/fi/buchen', { konto: '1200', umsaetze: [{ datum: u.datum, text: u.buchungsText, betrag: u.betrag, positionen: u.positionen, laufid: u.laufid }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const fi = await sql`select fi_posnr from tco.soll_pos where laufid = ${String(laufMrz).padStart(10, '0')} order by fi_posnr`;
+  assert.deepEqual(fi.map((z) => z.fi_posnr), [0, 1]);
+
+  // ---- April: Der März-Lauf enthielt Nils nicht als März-Position (Vertrag beendet) → nichts nachzuholen
+  r = await call('POST', `${S}/vorschlag`, jt('202704', '2027-04-02'));
+  assert.deepEqual(r.body.pos.map((p: any) => [p.adrnr, !!p.nachholung]), [['0000000002', false]]);
+
+  // ---- Ohne Lauf im Vormonat wird nichts nachgeholt (sonst zöge der erste Lauf nach einer Pause alles doppelt ein)
+  r = await call('POST', `${S}/vorschlag`, jt('202706', '2027-06-02'));
+  assert.ok(r.body.pos.every((p: any) => !p.nachholung));
+  assert.ok(laufFeb > 0);
 });
 
 /** Minimaler ZIP-Schreiber für den Test (gerade Einträge deflate, ungerade stored) */

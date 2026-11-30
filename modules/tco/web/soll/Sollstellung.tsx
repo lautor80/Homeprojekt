@@ -35,6 +35,8 @@ interface Pos {
   key: string; adrnr: string; vertragnr: string; artname: string; beitragsart: string; betrag: number; konto: string; mitglnr: string;
   mitglied_name: string; zahler_adrnr: string; zahler_name: string; iban: string; mandatsref: string; meldung?: string; state?: State;
   grund?: string; e2e_id?: string; status?: string; internenr?: string | null; fi_posnr?: number | null;
+  /** Beitrag des Vormonats, der dort in keinem Lauf steht */
+  nachholung?: boolean;
 }
 interface Tx { zahler_name: string; iban: string; mandatsref: string; e2e_id: string; anzahl: number; betrag: number; positionen: string; zweck: string }
 interface Meldung { zeile: number; zahlerNr: string; schwere: 'E' | 'W'; feld: string; text: string }
@@ -250,6 +252,7 @@ function NeueSollstellung({ init, onZurueck, onErzeugt }: { init: Init | null; o
 
   const aktiv = (v?.pos ?? []).filter((p) => !ohne.has(p.key));
   const summe = Math.round(aktiv.reduce((s, p) => s + p.betrag, 0) * 100) / 100;
+  const nachgeholt = aktiv.filter((p) => p.nachholung).length;
   const txAnz = new Set(aktiv.map((p) => `${p.zahler_adrnr}|${p.mandatsref}|${p.iban}`)).size;
   const toggle = (k: string) => setOhne((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const cols = useMemo(() => posColumns({ ohne, toggle }), [ohne]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -280,7 +283,7 @@ function NeueSollstellung({ init, onZurueck, onErzeugt }: { init: Init | null; o
         <FlexBox alignItems="Center" justifyContent="SpaceBetween" style={{ gap: '1rem', marginBottom: '0.75rem' }} wrap="Wrap">
           <MessageStrip design={aktiv.length ? 'Information' : 'Critical'} hideCloseButton style={{ flex: 1 }}>
             {aktiv.length
-              ? `${aktiv.length} Positionen in ${txAnz} Lastschriften, Summe ${eur(summe)}. ${v.excl.length} Positionen ausgeschlossen${ohne.size ? `, ${ohne.size} abgewählt` : ''}.`
+              ? `${aktiv.length} Positionen in ${txAnz} Lastschriften, Summe ${eur(summe)}.${nachgeholt ? ` Darin ${nachgeholt} Nachholung${nachgeholt === 1 ? '' : 'en'} aus dem Vormonat (dort nicht abgerechnet).` : ''} ${v.excl.length} Positionen ausgeschlossen${ohne.size ? `, ${ohne.size} abgewählt` : ''}.`
               : `Für ${monat(sollper)} sind keine Positionen fällig (${v.excl.length} ausgeschlossen).`}
           </MessageStrip>
           <Button design="Emphasized" icon="download" disabled={!aktiv.length} loading={busy} onClick={erzeugen}>Lastschriftdatei erzeugen</Button>

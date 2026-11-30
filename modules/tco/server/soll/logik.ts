@@ -120,49 +120,103 @@ export interface SollPos {
   betrag: number; konto: string; mitglnr: string; mitglied_name: string; zahler_adrnr: string; zahler_name: string;
   zahler_sort: string; fi_name: string; iban: string; bic: string; mandatsref: string; mandatsdatum: string | null;
   laufid: string | null; meldung: string; state: 'Positive' | 'Critical' | 'Negative' | 'Information'; grund: string;
+  /** Beitrag des Vormonats, der dort in keinem Lauf steht und jetzt mit eingezogen wird */
+  nachholung?: boolean;
 }
 
-/** Vorschlag (VORSCHLAG_ERMITTELN) */
+/** Vormonat eines Sollmonats (JJJJMM) */
+export function vormonat(sollper: string): string {
+  const j = Number(sollper.slice(0, 4));
+  const m = Number(sollper.slice(4, 6));
+  return m === 1 ? `${j - 1}12` : `${j}${String(m - 1).padStart(2, '0')}`;
+}
+const monatText = (sollper: string) => `${sollper.slice(4, 6)}/${sollper.slice(0, 4)}`;
+
+/**
+ * Vorschlag (VORSCHLAG_ERMITTELN).
+ * Nachholung: Bei jeder Sollstellung wird zusätzlich der Vormonat geprüft – Beiträge, die dort fällig waren und in keinem Lauf
+ * stehen (Vertrag nachträglich angelegt, Mandat oder IBAN fehlte, Position abgewählt), kommen als eigene Position
+ * „<Vertragsart> MM/JJJJ“ mit dem Sollmonat des Vormonats dazu. Voraussetzung: Für den Vormonat gibt es einen nicht stornierten
+ * Lauf derselben Beitragsart – sonst würde der erste Lauf nach der Übernahme oder nach einem ausgelassenen Monat alles doppelt einziehen.
+ */
 export async function vorschlag(db: Db, sollper: string, mitMb: boolean, mitJt: boolean, faellig: string | null, mitVz = false) {
   const stichtag = `${sollper.slice(0, 4)}-${sollper.slice(4, 6)}-01`;
-  const monat = sollper.slice(4, 6);
+  const vor = vormonat(sollper);
+  const vorStichtag = `${vor.slice(0, 4)}-${vor.slice(4, 6)}-01`;
+  const vorLaeufe = await db`select bool_or(mit_mb) as mb, bool_or(mit_jt) as jt from tco.soll_kopf
+                              where sollper = ${vor} and typ = 'BEITRAG' and status <> 'S'`;
+  const nachMb = mitMb && !!vorLaeufe[0]?.mb;
+  const nachJt = mitJt && !!vorLaeufe[0]?.jt;
   const vtr = await db`
     select adrnr, vertragnr, art, coalesce(artname, '') as artname, coalesce(mitglnr, '') as mitglnr, sollstellung,
            vertragbegin::text as beginn, vertragende::text as ende, coalesce(betrag, 0)::float8 as betrag, zahler_adrnr, betrag_indiv
       from tco.vertraege
-     where vertragbegin <= ${stichtag} and (vertragende is null or vertragende >= ${stichtag})`;
+     where vertragbegin <= ${stichtag} and (vertragende is null or vertragende >= ${nachMb || nachJt ? vorStichtag : stichtag})`;
   const mg = new Map((await db`select * from tco.mitglieder`).map((m) => [adrKey(m.adrnr), m]));
   const sepa = new Map((await db`select adrnr, mandatsnr, status, angelegtam::text as angelegtam, gueltigbis::text as gueltigbis from tco.sepa`).map((s) => [adrKey(s.adrnr), s]));
-  const done = new Map((await db`select adrnr, vertragnr, laufid from tco.soll_pos where sollper = ${sollper}`).map((d) => [`${d.adrnr}|${d.vertragnr}`, d.laufid as string]));
+  const erledigt = async (per: string) => new Map((await db`select adrnr, vertragnr, laufid from tco.soll_pos where sollper = ${per}`).map((d) => [`${d.adrnr}|${d.vertragnr}`, d.laufid as string]));
+  const done = await erledigt(sollper);
+  const doneVor = nachMb || nachJt ? await erledigt(vor) : new Map<string, string>();
   const beitraege = new Map((await db`select art, erloeskonto from tco.beitrag`).map((b) => [artNorm(b.art), b.erloeskonto as string | null]));
   const preise = await db`select art, gueltig_ab::text as ab, gueltig_bis::text as bis, betrag::float8 as betrag from tco.beitrag_pr`;
   const preis = (art: string, d: string) => preise.find((p) => artNorm(p.art) === artNorm(art) && p.ab <= d && (!p.bis || p.bis >= d));
 
   const pos: SollPos[] = [];
   const excl: SollPos[] = [];
-  for (const v of vtr) {
-    const bart = beitragsart(v.art);
-    if (bart === ART.jugend ? !mitJt : !mitMb) continue;
-    // Beitragsstamm maßgeblich, individueller Betrag nur als Ausnahme
-    const betrag = runden(v.betrag_indiv ? v.betrag : preis(v.art, stichtag)?.betrag ?? v.betrag);
-    if (betrag <= 0) continue;
-    if (!turnusFaellig(v.sollstellung, monat)) continue;
-    const p: SollPos = {
-      key: `${v.adrnr}|${v.vertragnr}`, sollper, adrnr: v.adrnr, vertragnr: v.vertragnr, art: artNorm(v.art), artname: v.artname.trim(),
-      beitragsart: bart, betrag, konto: beitraege.get(artNorm(v.art)) || kontoVorschlag(bart), mitglnr: String(v.mitglnr).replace(/^0+/, ''),
-      mitglied_name: '', zahler_adrnr: '', zahler_name: '', zahler_sort: '', fi_name: '', iban: '', bic: '', mandatsref: '',
-      mandatsdatum: null, laufid: null, meldung: '', state: 'Positive', grund: '',
-    };
-    const m = mg.get(adrKey(v.adrnr));
-    if (!m) { excl.push({ ...p, meldung: 'Mitglied nicht gefunden', state: 'Negative', grund: 'Mitglied nicht gefunden' }); continue; }
-    p.mitglied_name = `${m.nachname ?? ''}, ${m.vorname ?? ''}`;
-    if (faellig && !inLaufzeit(faellig, v.beginn, v.ende)) {
-      excl.push({ ...p, state: 'Negative', grund: 'Einzugsdatum außerhalb der Vertragslaufzeit',
-        meldung: `Einzugsdatum ${dat(faellig)} außerhalb der Vertragslaufzeit (${dat(v.beginn)} - ${v.ende ? dat(v.ende) : 'unbefristet'})` });
-      continue;
+  /** Verträge eines Sollmonats prüfen; `nach` = Nachholung des Vormonats */
+  const sammeln = (per: string, tag: string, nach: boolean) => {
+    const monat = per.slice(4, 6);
+    const p0: SollPos[] = [];
+    const e0: SollPos[] = [];
+    for (const v of vtr) {
+      if (!inLaufzeit(tag, v.beginn, v.ende)) continue;
+      const bart = beitragsart(v.art);
+      if (nach ? (bart === ART.jugend ? !nachJt : !nachMb) : (bart === ART.jugend ? !mitJt : !mitMb)) continue;
+      // Beitragsstamm maßgeblich, individueller Betrag nur als Ausnahme
+      const betrag = runden(v.betrag_indiv ? v.betrag : preis(v.art, tag)?.betrag ?? v.betrag);
+      if (betrag <= 0) continue;
+      if (!turnusFaellig(v.sollstellung, monat)) continue;
+      const schluessel = `${v.adrnr}|${v.vertragnr}`;
+      if (nach && doneVor.has(schluessel)) continue; // im Vormonat abgerechnet
+      const p: SollPos = {
+        key: nach ? `${schluessel}|${per}` : schluessel, sollper: per, adrnr: v.adrnr, vertragnr: v.vertragnr, art: artNorm(v.art),
+        artname: nach ? `${v.artname.trim()} ${monatText(per)}` : v.artname.trim(),
+        beitragsart: bart, betrag, konto: beitraege.get(artNorm(v.art)) || kontoVorschlag(bart), mitglnr: String(v.mitglnr).replace(/^0+/, ''),
+        mitglied_name: '', zahler_adrnr: '', zahler_name: '', zahler_sort: '', fi_name: '', iban: '', bic: '', mandatsref: '',
+        mandatsdatum: null, laufid: null, meldung: '', state: 'Positive', grund: '', ...(nach ? { nachholung: true } : {}),
+      };
+      const m = mg.get(adrKey(v.adrnr));
+      if (!m) { e0.push({ ...p, meldung: 'Mitglied nicht gefunden', state: 'Negative', grund: 'Mitglied nicht gefunden' }); continue; }
+      p.mitglied_name = `${m.nachname ?? ''}, ${m.vorname ?? ''}`;
+      // Nachholung: Der Beitrag ist im Vormonat entstanden – ein inzwischen beendeter Vertrag schließt ihn nicht aus
+      if (!nach && faellig && !inLaufzeit(faellig, v.beginn, v.ende)) {
+        e0.push({ ...p, state: 'Negative', grund: 'Einzugsdatum außerhalb der Vertragslaufzeit',
+          meldung: `Einzugsdatum ${dat(faellig)} außerhalb der Vertragslaufzeit (${dat(v.beginn)} - ${v.ende ? dat(v.ende) : 'unbefristet'})` });
+        continue;
+      }
+      // Austritt zählt zum Monat des Beitrags, das Mandat muss zum Einzug gelten
+      const erg = zahlerPruefen(p, m, v.zahler_adrnr, bart, { mg, sepa, done: nach ? doneVor : done, stichtag: tag, mandatStichtag: stichtag });
+      if ('excl' in erg) e0.push(erg.excl);
+      else {
+        if (nach && !erg.pos.meldung) { erg.pos.meldung = `Nachholung ${monatText(per)} – im Vormonat nicht abgerechnet`; erg.pos.state = 'Information'; }
+        p0.push(erg.pos);
+      }
     }
-    const erg = zahlerPruefen(p, m, v.zahler_adrnr, bart, { mg, sepa, done, stichtag });
-    if ('excl' in erg) excl.push(erg.excl); else pos.push(erg.pos);
+    return { p0, e0 };
+  };
+  const akt = sammeln(sollper, stichtag, false);
+  pos.push(...akt.p0);
+  excl.push(...akt.e0);
+  if (nachMb || nachJt) {
+    const nach = sammeln(vor, vorStichtag, true);
+    pos.push(...nach.p0);
+    // Nicht einziehbare Nachholungen nur zeigen, wenn der Vertrag im Sollmonat selbst nicht mehr vorkommt –
+    // sonst stünde jeder Barzahler doppelt in der Liste (der Grund steht dort schon)
+    const bekannt = new Set([...akt.p0, ...akt.e0].map((x) => `${x.adrnr}|${x.vertragnr}`));
+    for (const e of nach.e0) {
+      if (bekannt.has(`${e.adrnr}|${e.vertragnr}`)) continue;
+      excl.push({ ...e, meldung: `Nachholung ${monatText(vor)}: ${e.meldung}` });
+    }
   }
 
   // Verzehrabrechnungen Clubhaus (Sammelabrechnungen mit Zahlart Lastschrift, noch in keinem Lauf)
@@ -195,7 +249,7 @@ export async function vorschlag(db: Db, sollper: string, mitMb: boolean, mitJt: 
 
 /** Zahler, Bankverbindung und SEPA-Mandat prüfen (gemeinsam für Verträge und Verzehrabrechnungen) */
 function zahlerPruefen(p: SollPos, m: Record<string, any>, zahlerAdrnr: unknown, bart: string,
-  k: { mg: Map<string, Record<string, any>>; sepa: Map<string, Record<string, any>>; done: Map<string, string>; stichtag: string }): { pos: SollPos } | { excl: SollPos } {
+  k: { mg: Map<string, Record<string, any>>; sepa: Map<string, Record<string, any>>; done: Map<string, string>; stichtag: string; mandatStichtag?: string }): { pos: SollPos } | { excl: SollPos } {
     // Zahler: explizit am Vertrag (≠ Mitglied), sonst abweichender Zahler des Mitglieds, sonst das Mitglied.
     // Ein Vertrag, der das Mitglied selbst als Zahler nennt, gilt als „ohne abweichenden Zahler“.
     let z = m;
@@ -230,7 +284,7 @@ function zahlerPruefen(p: SollPos, m: Record<string, any>, zahlerAdrnr: unknown,
     if (s) { p.mandatsref = String(s.mandatsnr ?? '').trim(); p.mandatsdatum = s.angelegtam; }
     const zahlart = vtrZahler && z.zahlungsart ? z.zahlungsart : m.zahlungsart || z.zahlungsart;
 
-    const lauf = k.done.get(p.key);
+    const lauf = k.done.get(`${p.adrnr}|${p.vertragnr}`);
     let meldung = '';
     let state: SollPos['state'] = 'Negative';
     let grund = '';
@@ -243,7 +297,7 @@ function zahlerPruefen(p: SollPos, m: Record<string, any>, zahlerAdrnr: unknown,
     else if (!referenzGueltig(p.mandatsref)) meldung = `Mandatsreferenz ${p.mandatsref} ungültig`;
     else if (!s || !p.mandatsdatum) meldung = 'Kein SEPA-Mandat / Mandatsdatum fehlt';
     else if (!s.status) meldung = 'SEPA-Mandat ist nicht aktiv';
-    else if (s.gueltigbis && s.gueltigbis < k.stichtag) meldung = `SEPA-Mandat gültig bis ${dat(s.gueltigbis)}`;
+    else if (s.gueltigbis && s.gueltigbis < (k.mandatStichtag ?? k.stichtag)) meldung = `SEPA-Mandat gültig bis ${dat(s.gueltigbis)}`;
     else if (p.mandatsdatum > heute()) meldung = `Mandatsdatum ${dat(p.mandatsdatum)} liegt in der Zukunft`;
     else if (!['DE', 'AT', 'BE', 'BG', 'CY', 'CZ', 'DK', 'EE', 'ES', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IS', 'IT', 'LI', 'LT', 'LU', 'LV', 'MT', 'NL', 'NO', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'].includes(p.iban.slice(0, 2)) && !p.bic) {
       meldung = `BIC für Konto in ${p.iban.slice(0, 2)} (außerhalb EWR) fehlt`;
@@ -360,6 +414,8 @@ export async function laufLesen(db: Db, laufid: string) {
            status, internenr, fi_posnr
       from tco.soll_pos where laufid = ${laufid}
      order by zahler_name, zahler_adrnr, mitglied_name, beitragsart, vertragnr`;
+  // Nachholungen des Vormonats: eigener Schlüssel, damit Vertrag und Nachholung im selben Lauf unterscheidbar bleiben
+  for (const p of pos) if (p.sollper !== k.sollper) { p.key = `${p.key}|${p.sollper}`; p.nachholung = true; }
   return { kopf: k, pos, tx: lastschriften(pos as never, laufid) };
 }
 
@@ -417,12 +473,12 @@ export async function laufPositionen(db: Db, laufid: string) {
   if (!k) throw new BusinessError(`Sollstellung Lauf ${Number(laufid)} nicht gefunden`);
   if (!['E', 'Z'].includes(k.status)) throw new BusinessError(`Sollstellung Lauf ${Number(laufid)} ist bereits verbucht oder storniert`);
   const pos = await db`
-    select adrnr, vertragnr, konto, betrag::float8 as betrag, artname, fi_name, rgnr_txt from tco.soll_pos
+    select sollper, adrnr, vertragnr, konto, betrag::float8 as betrag, artname, fi_name, rgnr_txt from tco.soll_pos
      where laufid = ${laufid} and coalesce(status, '') = ''
      order by zahler_name, zahler_adrnr, mitglied_name, beitragsart, vertragnr`;
   if (!pos.length) throw new BusinessError(`Sollstellung Lauf ${Number(laufid)} hat keine offenen Positionen`);
   return pos.map((p) => ({
-    adrnr: p.adrnr as string, vertragnr: p.vertragnr as string, gkonto: p.konto as string, betrag: p.betrag as number,
+    sollper: p.sollper as string, adrnr: p.adrnr as string, vertragnr: p.vertragnr as string, gkonto: p.konto as string, betrag: p.betrag as number,
     text: `${String(p.artname ?? '').trim()}/${p.fi_name ?? ''}`.slice(0, 60), rgnr: k.typ === 'HALLE' ? (p.rgnr_txt as string | null) : null,
   }));
 }
@@ -436,7 +492,7 @@ export async function laufVerbucht(tx: Db, laufid: string, internenr: string, da
     zaehler.set(p.gkonto, n + 1);
     // Hallenrechnungen werden nach Erlöskonten aufgeteilt – die Zeile der Position ist dann nicht eindeutig
     await tx`update tco.soll_pos set status = 'V', internenr = ${internenr}, fi_posnr = ${p.rgnr ? null : n}
-              where laufid = ${laufid} and adrnr = ${p.adrnr} and vertragnr = ${p.vertragnr}`;
+              where laufid = ${laufid} and sollper = ${p.sollper} and adrnr = ${p.adrnr} and vertragnr = ${p.vertragnr}`;
   }
   await tx`update tco.soll_kopf set status = 'V', zahl_datum = ${datum}, fi_datum = current_date where laufid = ${laufid}`;
   // Verzehrabrechnungen des Laufs gelten mit der Verbuchung als bezahlt
