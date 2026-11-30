@@ -829,7 +829,9 @@ ui5-busy-indicator { max-width: 100%; }
 .portal-kopf__version { font-size: 0.7rem; line-height: 1.1; color: var(--sapShell_InteractiveTextColor, var(--sapContent_LabelColor)); white-space: nowrap; opacity: 0.85; }
 
 /* Dialog-Fußzeile mit mehreren Knöpfen: umbrechen statt abschneiden (components/DialogFuss.tsx) */
-.portal-dialogfuss { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem; width: 100%; box-sizing: border-box; padding: 0.5rem 0; }
+/* height: auto – UI5 gibt dem Element im Slot „footer“ eine feste Höhe von einer Zeile; die zweite Zeile (Sichern, Abbrechen) lag
+   dann unter dem Dialogrand und war abgeschnitten. Mit eigener Höhe wächst die Fußzeile und der Dialog mit ihr. */
+.portal-dialogfuss { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.5rem; width: 100%; height: auto; min-height: 2.75rem; box-sizing: border-box; padding: 0.5rem 0; }
 /* FussLeiste (Ersatz der UI5-Bar): Start links, Ende rechts – beide Gruppen und ihre Knöpfe brechen um, nichts wird abgeschnitten */
 .portal-dialogfuss__start, .portal-dialogfuss__mitte, .portal-dialogfuss__ende { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; max-width: 100%; }
 .portal-dialogfuss__start { margin-right: auto; }
