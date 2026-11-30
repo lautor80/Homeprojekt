@@ -16,6 +16,7 @@ import { SperrHinweis, useSperre } from '@core/sperre';
 import { AblageFlaeche } from '@core/ablage';
 import { TCO, dat, dateiLesen, eur } from '../util';
 import { Entgelte } from './Entgelte';
+import { Pruefung } from './Pruefung';
 
 export const J = `${TCO}/jt`;
 type State = 'None' | 'Information' | 'Critical' | 'Positive' | 'Negative';
@@ -143,6 +144,9 @@ export function Jugendtraining() {
           </Tab>
           <Tab data-key="woche" text="Wochenraster" icon="grid" selected={tab === 'woche'}>
             <Woche m={m} zeiten={zeiten} ferien={ferien} edit={zeitEdit} adrnr={adrnr} onSetzen={setzen} onLoeschen={loeschen} onAktion={aktion} />
+          </Tab>
+          <Tab data-key="pruef" text="Kalenderprüfung" icon="validate" selected={tab === 'pruef'}>
+            <Pruefung monat={monat} adrnr={adrnr} aktiv={tab === 'pruef'} stand={m} />
           </Tab>
           <Tab data-key="abr" text="Abrechnung" icon="receipt" selected={tab === 'abr'}>
             <Abrechnung m={m} edit={edit} onAktion={aktion} onError={setError} />

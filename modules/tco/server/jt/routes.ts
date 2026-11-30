@@ -13,6 +13,7 @@ import {
 import { nachweisAblegen, nachweisDaten, nachweisPdf } from './nachweis.js';
 import { dokuLesen } from './logik.js';
 import { monatFreigeben } from './meine.js';
+import { pruefungLesen } from './pruefung-daten.js';
 
 export const P_JT = {
   display: 'tco.jt:display',
@@ -54,6 +55,12 @@ export async function jtRoutes(app: FastifyInstance) {
       ferien: ferien.filter((f) => f.datum >= von && f.datum <= bis), ferienJahr: { ferien: ferien.filter((f) => f.ferien).length, feiertage: ferien.filter((f) => f.feiertag).length },
       ferienFehler, abrechnung: await abrechnung(DB, q.monat, zeiten, trainer), paperless: plAktiv(v),
     };
+  });
+
+  /** Kalenderprüfung: abgerechnete Stunden eines Trainers gegen die Jugendtraining-Belegungen im Buchungskalender (nur lesend) */
+  app.get('/jt/pruefung', { preHandler: requireAuth(P_JT.display) }, async (req) => {
+    const q = nm.parse(req.query);
+    return pruefungLesen(DB, q.monat, q.adrnr);
   });
 
   // ---------------------------------------------------------------- Zeiten
