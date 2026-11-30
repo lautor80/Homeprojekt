@@ -351,3 +351,38 @@ test('Freigabe durch den Trainer, Arbeitsvorrat, Zahlung mit neuer Version', asy
   const [{ n }] = await sql`select count(*)::int as n from core.change_header where action = 'JT_FREIGABE'`;
   assert.ok(n >= 3);
 });
+
+test('Kalenderprüfung: abgerechnete Stunden gegen Jugendtraining im Buchungskalender', async () => {
+  const A = '0000000281'; // vergangener Monat: sonst gälten Tage ohne Erfassung als „offen“
+  await sql`insert into tco.plaetze (name, art, aliase, wochentage, zeit_von, zeit_bis, gueltig_von) values ('Halle', 'HALLE', 'Tennishalle', '1234567', '08:00', '22:00', '2026-03-03')`;
+  await sql`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, platz) values
+    ('8870000001', '2026-03-04', '15:00', '17:00', 'JUGENDTRAINING', '3', 'Halle'),
+    ('8870000001', '2026-03-08', '15:00', '17:00', 'JUGENDTRAINING', '2', 'Halle'),
+    ('8870000002', '2026-03-04', '18:00', '19:00', 'JAN WEISSING', '3', 'Halle'),
+    ('8870000003', '2026-03-10', '15:00', '18:00', 'JUGENDTRAINING', '3', 'Halle')`;
+  await sql`insert into tco.bookingstxt (bid, text) values ('8870000003', 'Vorabreservierung Wintertraining')`;
+  await sql`insert into tco.platzbelegungen (bezeichnung, art, wochentage, datum_von, datum_bis, zeit_von, zeit_bis) values
+    ('Jugendtraining', 'TRAINING', '1234567', '2026-03-05', '2026-03-05', '14:00', '16:00'),
+    ('Herrentraining', 'TRAINING', '1234567', '2026-03-05', '2026-03-05', '18:00', '20:00')`;
+  for (const [datum, anzahl] of [['2026-03-01', 2], ['2026-03-04', 3], ['2026-03-05', 2], ['2026-03-08', 1]] as const) {
+    const z = await call('POST', `${J}/zeiten`, { adrnr: A, datum, trainingsart: 'Jugendtraining', anzahl });
+    assert.equal(z.status, 200, JSON.stringify(z.body));
+  }
+  const r = await call('GET', `${J}/pruefung?monat=202603&adrnr=${A}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.titel, 'März 2026');
+  assert.equal(r.body.kalenderAb, '2026-03-03');
+  assert.deepEqual(r.body.tage.map((t: any) => [t.datum.slice(8), t.status, t.abgerechnet, t.gebucht]), [
+    ['01', 'OHNE_KALENDER', 2, 0],   // vor Kalenderstart
+    ['04', 'MEHR', 3, 2],            // Abo 15–17, eigenes Abo des Trainers zählt nicht
+    ['05', 'OK', 2, 2],              // feste Belegung „Jugendtraining“, Herrentraining zählt nicht
+    ['08', 'OHNE_BUCHUNG', 1, 0],    // stornierter Termin
+    ['10', 'NICHT_ERFASST', 0, 3],
+  ]);
+  assert.equal(r.body.tage[1].zeiten, '15:00–17:00');
+  assert.equal(r.body.tage[4].hinweis, 'Vorabreservierung Wintertraining');
+  assert.deepEqual(r.body.summe, { abgerechnet: 8, gebucht: 7, abgerechnetPruefbar: 6, klaerung: 2, hinweise: 1, nichtPruefbar: 1, andereArten: 0 });
+  assert.equal(r.body.ergebnis.state, 'Negative');
+  assert.equal((await call('GET', `${J}/pruefung?monat=202603&adrnr=9999999999`)).status, 400);
+  assert.equal((await call('GET', `${J}/pruefung?monat=2026-3&adrnr=${A}`)).status, 400);
+});
