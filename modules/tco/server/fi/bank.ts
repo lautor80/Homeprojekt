@@ -7,6 +7,8 @@ import type { Position } from './buchen.js';
 import { laufZuZahlung, offeneLaeufe, type OffenerLauf } from '../soll/logik.js';
 import { abgleichen, namensTeile, type VorhandeneBuchung } from './abgleich.js';
 import { lsKonfigLesen, rueckKandidaten, rueckPositionen, rueckZuUmsatz } from '../halle/lastschrift.js';
+import { ERLOES_STANDARD, positionenLesen, rechnungAufteilung } from '../halle/daten.js';
+import { vorbelegung } from './vorbelegung.js';
 
 /** Bankimport (BANK_FILE_READ, BANK_MATCH_EXISTING, BANK_PROPOSE_ACCOUNTS, BANK_PROPOSE_DOCS) */
 
@@ -207,6 +209,24 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
     return true;
   };
 
+  /**
+   * Erkannte offene Hallenrechnung mit Positionen auf mehreren Erlöskonten: Aufteilung aus den Rechnungspositionen
+   * vorbelegen (Hallenmiete mit Rechnungsnummer, andere Erlöskonten mit Beschreibung und Rechnungsnummer).
+   * Nur bei Zahlung des ganzen Rechnungsbetrags – eine Teilzahlung wird beim Buchen anteilig aufgeteilt.
+   */
+  const rgAufteilen = async (x: BankUmsatz, rgnr: string) => {
+    const teile = await rechnungAufteilung(db, rgnr);
+    if (teile.length <= 1 || runden(teile.reduce((s, t) => s + t.betrag, 0)) !== runden(x.betrag)) return;
+    const fehlt = teile.filter((t) => !gk.has(t.konto)).map((t) => t.konto);
+    if (fehlt.length) {
+      x.herkunft += ` – Aufteilung nicht vorbelegt: Konto ${fehlt.join(', ')} ist ${jahr} nicht in Verwendung`;
+      return;
+    }
+    const pos = (await positionenLesen(db, rgnr)).map((p) => ({ konto: p.konto, beschreibung: p.beschreibung, betrag: p.betrag }));
+    x.positionen = vorbelegung(rgnr, teile, pos, ERLOES_STANDARD);
+    x.herkunft += ' · Aufteilung aus den Rechnungspositionen';
+  };
+
   const laufVergeben = new Set<string>();
   const rueckOffen = await rueckKandidaten(db);
   const rueckGebuehr = (await lsKonfigLesen(db)).gebuehr;
@@ -246,8 +266,9 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
       if (m) {
         const rg = rgnrDa.get(m)!;
         const offen = rg.status !== '4' && rg.status !== '6';
-        setze(x, '8003', `Regel: Hallenrechnung ${m} im Text${offen ? '' : ' (bereits abgeschlossen)'}`, 'regel', { rgnr: offen ? m : null });
+        const gesetzt = setze(x, '8003', `Regel: Hallenrechnung ${m} im Text${offen ? '' : ' (bereits abgeschlossen)'}`, 'regel', { rgnr: offen ? m : null });
         if (offen) rgVergeben.add(m);
+        if (offen && gesetzt) await rgAufteilen(x, m);
         rgZuUmsatz.set(x, m);
         continue;
       }
@@ -272,6 +293,7 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
       if (rg && setze(x, '8003', `Vorschlag: offene Hallenrechnung ${rg.rgnr_txt} (${rg.kunde}) mit gleichem Betrag${rg.name ? ' und Namen' : ' – bitte prüfen'}`, 'regel', { rgnr: rg.rgnr_txt })) {
         rgVergeben.add(rg.rgnr_txt);
         rgZuUmsatz.set(x, rg.rgnr_txt);
+        await rgAufteilen(x, rg.rgnr_txt);
         continue;
       }
     }

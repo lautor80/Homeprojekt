@@ -305,3 +305,51 @@ test('FI Bankimport: Hallenrechnung am Betrag erkennen, Rechnungs-PDF wird Beleg
   r = await call('POST', `${F}/bank/lesen`, { konto: '1200', data: b64(csv) });
   assert.equal(r.body.umsaetze.find((x: any) => x.name === 'Petra Sonne').status, 'gebucht');
 });
+
+test('FI Bankimport: Aufteilung aus den Rechnungspositionen vorbelegen', async () => {
+  // Produkte 001 (Hallenmiete → 8003) und 093 (Erlöskonto 8005) stammen aus dem Splitbuchungstest; eigene Rechnungen 2026_4xx
+  const rg = async (nr: string, kunde: string, sonst: number) => {
+    await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, betrag, status) values (${nr}, 2026, ${Number(nr.slice(5))}, ${kunde}, ${60 + 2 * sonst}, '3')`;
+    await sql`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, prod_key, preis, description) values
+              (${nr}, 1, ${`B${nr.slice(5)}`}, '2026-11-14', '10:00', '11:00', '60', '001', 60, null),
+              (${nr}, 2, null, '2026-11-14', null, null, '2', '093', ${sonst}, 'Winterhallenrunde HE40 7.11.2026')`;
+  };
+  await rg('2026_401', 'VORBELEG EINS', 17.5);
+  await rg('2026_402', 'VORBELEG ZWEI', 8.5);
+  const csv = 'Bezeichnung Auftragskonto;IBAN Auftragskonto;Bankname Auftragskonto;Buchungstag;Valutadatum;Name Zahlungsbeteiligter;IBAN Zahlungsbeteiligter;Buchungstext;Verwendungszweck;Betrag;Saldo nach Buchung\n' +
+    'Girokonto;DE02120300000000202051;Testbank;16.11.2026;16.11.2026;Vorbeleg Eins;DE66;Gutschrift;Rechnung 2026.401;95,00;\n' +
+    'Girokonto;DE02120300000000202051;Testbank;16.11.2026;16.11.2026;Vorbeleg Zwei;DE77;Gutschrift;Halle;77,00;\n';
+  let r = await call('POST', `${F}/bank/lesen`, { konto: '1200', data: b64(csv) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const u = (name: string) => r.body.umsaetze.find((x: any) => x.name === name);
+  // Rechnungsnummer im Text: Hallenmiete nur mit Rechnungsnummer, anderes Erlöskonto mit Beschreibung und Rechnungsnummer
+  const eins = u('Vorbeleg Eins');
+  assert.deepEqual(eins.positionen, [
+    { gkonto: '8003', betrag: 60, text: 'Hallenrechnung 2026_401', rgnr: '2026_401' },
+    { gkonto: '8005', betrag: 35, text: 'Winterhallenrunde HE40 7.11.2026 2026_401', rgnr: '2026_401' },
+  ]);
+  assert.match(eins.herkunft, /Hallenrechnung 2026_401 im Text · Aufteilung aus den Rechnungspositionen/);
+  // am Betrag erkannte Rechnung wird ebenso aufgeteilt
+  const zwei = u('Vorbeleg Zwei');
+  assert.deepEqual(zwei.positionen.map((p: any) => [p.gkonto, p.betrag, p.rgnr]), [['8003', 60, '2026_402'], ['8005', 17, '2026_402']]);
+
+  // Buchen übernimmt die vorbelegte Aufteilung samt Texten; Rechnung voll bezahlt, keine Teilzahlung
+  r = await call('POST', `${F}/buchen`, { konto: '1200', umsaetze: [{ datum: eins.datum, text: eins.buchungsText, betrag: eins.betrag, positionen: eins.positionen, belege: [] }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const nr = r.body.gebucht[0].internenr;
+  const z = await sql`select konto, soll::float8 as soll, haben::float8 as haben, text, rgnr_txt from tco.fibuchungen where internenr = ${nr} order by konto`;
+  assert.deepEqual(z.map((x) => [x.konto, x.soll, x.haben, x.rgnr_txt]), [['1200', 95, 0, '2026_401'], ['8003', 0, 60, '2026_401'], ['8005', 0, 35, '2026_401']]);
+  assert.deepEqual(z.slice(1).map((x) => x.text), ['Hallenrechnung 2026_401', 'Winterhallenrunde HE40 7.11.2026 2026_401']);
+  const [k] = await sql`select status from tco.rgkopf where rgnr_txt = '2026_401'`;
+  assert.equal(k.status, '4');
+  const [tz] = await sql`select count(*)::int as n from tco.rgtz where rgnr_txt = '2026_401'`;
+  assert.equal(tz.n, 0);
+
+  // von Hand verschobene Beträge passen nicht zu den Rechnungspositionen → Fehler, nichts gebucht
+  r = await call('POST', `${F}/buchen`, { konto: '1200', umsaetze: [{ datum: zwei.datum, text: zwei.buchungsText, betrag: 77,
+    positionen: [{ gkonto: '8003', betrag: 50, rgnr: '2026_402' }, { gkonto: '8005', betrag: 27, rgnr: '2026_402' }] }] });
+  assert.notEqual(r.status, 200);
+  assert.match(JSON.stringify(r.body), /passt nicht zu den Positionen der Hallenrechnung 2026_402 \(erwartet 8003: 60,00 €, 8005: 17,00 €\)/);
+  const [k2] = await sql`select status from tco.rgkopf where rgnr_txt = '2026_402'`;
+  assert.equal(k2.status, '3');
+});

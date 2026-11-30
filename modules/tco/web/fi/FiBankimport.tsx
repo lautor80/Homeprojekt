@@ -205,6 +205,9 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
                 </FlexBox>
                 {r.positionen.length > 1 && <Input value={p.text ?? ''} placeholder="Text der Position" maxlength={60} style={{ width: '100%', marginTop: '0.15rem' }}
                                                    onInput={(e) => updPos(r.uid, i, { text: e.target.value })} />}
+                {p.gkonto !== '8003' && p.rgnr && (
+                  <Label wrappingType="Normal" style={{ marginTop: '0.15rem' }}>Hallenrechnung {p.rgnr} – Anteil aus den Rechnungspositionen</Label>
+                )}
                 {p.gkonto === '8003' && (
                   <Select style={{ width: '100%', marginTop: '0.15rem' }} onChange={(e) => updPos(r.uid, i, { rgnr: (e.detail.selectedOption as HTMLElement).dataset.key || null })}>
                     <Option data-key="" selected={!p.rgnr}>Hallenrechnung wählen …</Option>
