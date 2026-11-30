@@ -55,6 +55,18 @@ test('Keine UI5-Bar mehr als Knopfleiste – überall FussLeiste (bricht um)', (
   assert.match(leiste, /slot=\{slot\}/, 'der Dialog setzt den Slot – ohne ihn stünde die Fußzeile im Inhalt');
 });
 
+/**
+ * 30.11.2026: Im Benutzer-Dialog (fünf Knöpfe) brach die Fußzeile bei schmalem Fenster um, aber UI5 hält das Element im
+ * Slot „footer“ auf einer Zeile Höhe – „Sichern“ und „Abbrechen“ lagen unter dem Dialogrand. Die Fußzeile braucht eine eigene Höhe.
+ */
+test('Dialogfuß wächst mit der zweiten Zeile (height: auto statt fester UI5-Höhe)', () => {
+  const css = readFileSync(join(wurzel, 'web/src/styles.css'), 'utf8');
+  const regel = css.match(/\.portal-dialogfuss \{([^}]*)\}/)?.[1] ?? '';
+  assert.match(regel, /flex-wrap: wrap/);
+  assert.match(regel, /(^|[; ])height: auto/, 'ohne height: auto schneidet der Dialog die zweite Knopfzeile ab');
+  assert.match(regel, /min-height: 2\.75rem/);
+});
+
 test('Kartenansicht der Tabellen (Telefon): Spalten ohne Überschrift bleiben als Aktionszeile, Zeilenklick wirkt', () => {
   const q = readFileSync(join(wurzel, 'web/src/components/ResponsiveTable.tsx'), 'utf8');
   assert.match(q, /const aktionen = mitText\.slice\(ende\)\.filter\(\(x\) => !x\.text && typeof x\.c\.Cell === 'function'\)/);
