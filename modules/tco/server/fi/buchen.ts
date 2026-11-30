@@ -5,6 +5,7 @@ import { laufPositionen, laufVerbucht, laufZuruecksetzen } from '../soll/logik.j
 import { rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
 import { periodenPruefen } from './perioden.js';
 import { rueckPositionen, rueckVerbucht, rueckZuruecksetzen } from '../halle/lastschrift.js';
+import { aufteilungPasst } from './vorbelegung.js';
 
 /** Schreibende FI-Logik: Buchen, Storno, Rechnung und Belege zuordnen, Notizen */
 
@@ -72,7 +73,6 @@ function pruefen(u: Umsatz, nr: number): string[] {
     if (!p.gkonto) f.push(`${pw}: Gegenkonto fehlt`);
     else if (p.gkonto === u.konto) f.push(`${pw}: Gegenkonto = Buchungskonto`);
     if (!p.betrag) f.push(`${pw}: Betrag ist 0`);
-    if (p.rgnr && p.gkonto !== '8003') f.push(`${pw}: Hallenrechnung nur bei Gegenkonto 8003`);
   });
   const summe = runden(u.positionen.reduce((s, p) => s + p.betrag, 0));
   if (u.positionen.length && summe !== runden(u.betrag)) {
@@ -113,18 +113,35 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
   }
   const fehler = umsaetze.flatMap((u, i) => pruefen(u, i + 1));
   if (fehler.length) throw new BusinessError(`Bitte folgende Umsätze prüfen:\n${fehler.join('\n')}`);
-  // Hallenrechnung: Zahlung nach den Erlöskonten der Rechnungspositionen aufteilen (Splitbuchung)
+  // Hallenrechnung: Zahlung nach den Erlöskonten der Rechnungspositionen aufteilen (Splitbuchung).
+  // Eine einzelne Position auf 8003 wird hier aufgeteilt; eine bereits aufgeteilte Erfassung (Vorbelegung im Bankimport:
+  // je Erlöskonto eine Position mit derselben Rechnung) bleibt mit ihren Texten stehen, muss aber zur Rechnung passen.
   let teilNr = 0;
   for (const u of umsaetze) {
-    const neu: Position[] = [];
-    for (const p of u.positionen) {
-      if (!p.rgnr) { neu.push(p); continue; }
-      const teile = await rechnungAufteilung(tx, p.rgnr);
+    const jeRechnung = new Map<string, Position[]>();
+    for (const p of u.positionen) if (p.rgnr) jeRechnung.set(p.rgnr, [...(jeRechnung.get(p.rgnr) ?? []), p]);
+    const ersatz = new Map<Position, Position[]>();
+    for (const [rgnr, pos] of jeRechnung) {
+      const teile = await rechnungAufteilung(tx, rgnr);
       const nr = ++teilNr;
-      if (teile.length <= 1) { neu.push({ ...p, gkonto: teile[0]?.konto ?? p.gkonto, rgTeil: nr }); continue; }
-      for (const t of zahlungAufteilen(p.betrag, teile)) neu.push({ ...p, gkonto: t.konto, betrag: t.betrag, rgTeil: nr });
+      const wo = `${dat(u.datum)} ${u.text.slice(0, 30)}`;
+      if (pos.length === 1 && pos[0].gkonto === '8003') {
+        const [p] = pos;
+        ersatz.set(p, teile.length <= 1
+          ? [{ ...p, gkonto: teile[0]?.konto ?? p.gkonto, rgTeil: nr }]
+          : zahlungAufteilen(p.betrag, teile).map((t) => ({ ...p, gkonto: t.konto, betrag: t.betrag, rgTeil: nr })));
+        continue;
+      }
+      const zahlung = runden(pos.reduce((s, p) => s + p.betrag, 0));
+      const soll = zahlungAufteilen(zahlung, teile.length ? teile : [{ konto: '8003', betrag: zahlung }]);
+      if (!aufteilungPasst(pos, soll)) {
+        throw new BusinessError(`${wo}: Die Aufteilung passt nicht zu den Positionen der Hallenrechnung ${rgnr} `
+          + `(erwartet ${soll.map((t) => `${t.konto}: ${t.betrag.toFixed(2).replace('.', ',')} €`).join(', ')}). `
+          + 'Bitte die Beträge anpassen oder die Rechnung nur an einer Position mit Gegenkonto 8003 wählen – dann teilt das Portal selbst auf.');
+      }
+      for (const p of pos) ersatz.set(p, [{ ...p, rgTeil: nr }]);
     }
-    u.positionen = neu;
+    u.positionen = u.positionen.flatMap((p) => ersatz.get(p) ?? [p]);
   }
   await sperren(tx);
 
