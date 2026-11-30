@@ -3,7 +3,7 @@ import { Paperless, PaperlessError, paperlessKonfiguriert } from '../../../serve
 import type { Firma } from './data.js';
 import { kontextAblegen, type Nachlauf } from '../../../server/src/lib/paperless-mapping.js';
 import { K } from './paperless-kontexte.js';
-import { auftragFeldSichern } from './paperless-auftrag.js';
+import { AUFTRAG_FELD, auftragFeldSichern, feldErgaenzen } from './paperless-auftrag.js';
 
 /**
  * Dokumente zum Auftrag: Datei (Drag & Drop, Auswahl, Screenshot) nach Paperless –
@@ -57,4 +57,31 @@ export async function dokumentAblegen(f: Firma, a: { auftragsnr: string; kunde: 
     if (x instanceof PaperlessError) throw new BusinessError(x.message);
     throw x;
   }
+}
+
+/**
+ * Paperless lehnt eine Datei als Dublette ab („… It is a duplicate of … (#65)“): Das vorhandene Dokument gilt –
+ * die Auftragsnummer wird in seinem Feld „Auftrag“ ergänzt (vorhandene Nummern bleiben). Liefert null, wenn das Dokument
+ * nicht lesbar ist (z. B. im Paperless-Papierkorb) – dann bleibt es beim Fehler.
+ */
+export async function dubletteUebernehmen(f: Firma, docId: number, auftragsnr: string, datei: string): Promise<{ id: number; titel: string; datei: string; warnungen: string[] } | null> {
+  const pl = paperlessFirma(f);
+  let doc: Record<string, any>;
+  try {
+    doc = await pl.dokument(docId);
+  } catch (x) {
+    if (x instanceof PaperlessError) return null;
+    throw x;
+  }
+  let warnungen: string[] = [];
+  try {
+    await auftragFeldSichern(pl).catch(() => undefined);
+    const wert = await pl.feldWert(doc, AUFTRAG_FELD);
+    warnungen = await pl.metadatenSetzen(docId, { customFields: { [AUFTRAG_FELD]: feldErgaenzen(wert, auftragsnr) } });
+  } catch (x) {
+    // die Verknüpfung im Portal zählt – ein nicht ergänztes Feld ist nur ein Hinweis
+    warnungen = [`Feld „${AUFTRAG_FELD}“ in Paperless nicht ergänzt: ${(x as Error).message}`];
+  }
+  const name = datei.split(/[\\/]/).pop()!.trim().slice(0, 150);
+  return { id: docId, titel: String(doc.title ?? '').trim() || name, datei: name, warnungen };
 }

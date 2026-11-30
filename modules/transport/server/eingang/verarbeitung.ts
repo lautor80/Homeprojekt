@@ -23,7 +23,8 @@ import { bildart, bildText, pdfScanText, pdfText } from '../../../../server/src/
 import { authHeader, eingerichtet, verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
 import { htmlToPdf, istPdf } from '../../../../server/src/pdf.js';
 import { auftragLesen, firmaLesen } from '../data.js';
-import { dokumentAblegen, mimeTyp } from '../dokumente.js';
+import { dokumentAblegen, dubletteUebernehmen, mimeTyp } from '../dokumente.js';
+import { duplikatVon } from '../paperless-auftrag.js';
 import { ANWENDUNG } from '../mailversand.js';
 import { workflowEinstellungen } from '../mailworkflows.js';
 import { analyseOptionen, bildAnalysieren, firmierungHinweise, pdfAnalysieren, reklamationEntwurf, type AnalyseOptionen, type Rolle, type Teil } from './rechnung.js';
@@ -293,6 +294,22 @@ export async function ablegen(vorgangId: number | string, auftragsnr: string, do
       await setzen('abgelegt', { ziel: 'paperless', paperless_id: p.id, hinweis: p.warnungen.join(' ') || null, inhaltLoeschen: !inhaltBehalten(e) });
       erg.abgelegt++;
     } catch (x) {
+      // Paperless kennt die Datei schon (z. B. der eigene Transportauftrag, den der Empfänger zurückschickt): kein Fehler –
+      // das vorhandene Dokument wird mit dem Auftrag verknüpft und der Anhang als Dublette geführt
+      const dup = duplikatVon(meldung(x));
+      const vorhanden = dup !== null && paperlessDaten
+        ? await dubletteUebernehmen(paperlessDaten.firma, dup, auftragsnr, d.datei as string).catch(() => null) : null;
+      if (vorhanden) {
+        await withChange({ userId: null, username: wer, action: 'EINGANG_ABLEGEN' }, (tx) => tx`
+          insert into transport.auftrag_dokumente (auftragsnr, doc_id, titel, datei, erstellt_von)
+          values (${auftragsnr}, ${vorhanden.id}, ${vorhanden.titel}, ${vorhanden.datei}, ${wer}) on conflict do nothing`);
+        await setzen('dublette', {
+          ziel: 'paperless', paperless_id: vorhanden.id, inhaltLoeschen: !inhaltBehalten(e),
+          hinweis: [`Liegt bereits in Paperless (Dokument ${vorhanden.id}) – mit Auftrag ${auftragsnr} verknüpft.`, ...vorhanden.warnungen].join(' '),
+        });
+        erg.dubletten++;
+        continue;
+      }
       await setzen('fehler', { hinweis: meldung(x) });
       erg.fehler.push(`${d.datei}: ${meldung(x)}`);
     }
@@ -572,7 +589,7 @@ export async function auftragAendern(id: number, auftragsnr: string, wer: string
   const teile = [
     paperless.length ? `${paperless.length} Paperless-Dokument(e) umgehängt (Felder in Paperless unverändert)` : '',
     r.wartet ? `${r.wartet} für den Ablageordner bereit` : '',
-    r.dubletten ? `${r.dubletten} lagen schon am Auftrag (Dublette)` : '',
+    r.dubletten ? `${r.dubletten} lagen schon am Auftrag bzw. in Paperless (Dublette)` : '',
     r.fehler.length ? `Fehler: ${r.fehler.join('; ')}` : '',
   ].filter(Boolean);
   return { status, auftragsnr, alt, entfernen, ...r, text: `Von Auftrag ${alt} an Auftrag ${auftragsnr}: ${teile.join(', ') || 'umgehängt'}.` };
@@ -587,7 +604,7 @@ export async function vonHandAblegen(id: number, auftragsnr: string, dokumente: 
   const teile = [
     r.abgelegt ? `${r.abgelegt} in Paperless abgelegt` : '',
     r.wartet ? `${r.wartet} warten auf die Übernahme in den Ablageordner (Unterordner Eingang/)` : '',
-    r.dubletten ? `${r.dubletten} lagen schon am Auftrag (Dublette)` : '',
+    r.dubletten ? `${r.dubletten} lagen schon am Auftrag bzw. in Paperless (Dublette)` : '',
     r.fehler.length ? `Fehler: ${r.fehler.join('; ')}` : '',
   ].filter(Boolean);
   return { status: n.status as VorgangStatus, auftragsnr, ...r, text: `Auftrag ${auftragsnr}: ${teile.join(', ') || 'nichts abgelegt'}.` };
