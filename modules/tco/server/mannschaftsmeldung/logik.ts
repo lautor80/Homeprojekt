@@ -4,22 +4,30 @@
  * Der Sportwart legt je Saison eine Abfrage an und wählt die Mannschaften (Altersklassen) aus den Mitgliedergruppen.
  * Ist die Abfrage offen, gibt jedes Mitglied – auch für die Personen seiner Familie – je Mannschaft an:
  *   1 = fest teilnehmen · 2 = als Ersatz · 3 = nicht teilnehmen  (keine Angabe = noch offen)
- * Relevant ist eine Mannschaft nur für Personen, die ihrer Gruppe (oder einer Untergruppe) zugeordnet sind – nur dort
- * könnten sie gemeldet werden. Mitglieder sehen nur diese Mannschaften; in der Anmeldematrix sind die übrigen Zellen
+ * Relevant ist eine Mannschaft nur für Personen, die dort gemeldet werden könnten. Maßgeblich ist das Alter im Jahr der
+ * Abfrage (Altersklassen-Jahr, Vorgabe: das Jahr der Saison bzw. das Folgejahr; Stichtag 31.12.), nicht das heutige: Hat die
+ * Gruppe (oder eine Untergruppe) ein aktives Regelwerk, zählt dort allein die Regel (Alter, Geschlecht), gerechnet für
+ * dieses Jahr; für Gruppen ohne Regelwerk zählt die gespeicherte Zuordnung (altersklasse.ts). Mitglieder sehen nur diese Mannschaften; in der Anmeldematrix sind die übrigen Zellen
  * ausgegraut. Bis zur Frist (einschließlich) und solange die Abfrage offen ist, lässt sich die Angabe ändern. Die
  * Anmeldematrix zeigt alle Personen mit Rückmeldung und alle Mitglieder der gewählten Gruppen.
  */
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { condense, heute } from '../format.js';
-import { gruppenLesen, personenDerGruppe } from '../gruppen/logik.js';
+import { gruppenLesen, mitUntergruppen } from '../gruppen/logik.js';
+import { regelnLesen } from '../gruppen/regeln.js';
+import { altersklassenJahr, moeglichImJahr, regelGeschlecht } from './altersklasse.js';
 import { familieLesen } from '../kalender/logik.js';
 
 export type Wahl = 1 | 2 | 3;
 export const WAHL_TEXT: Record<Wahl, string> = { 1: 'fest', 2: 'Ersatz', 3: 'nicht' };
 export type AbfrageStatus = 'entwurf' | 'offen' | 'geschlossen';
 
-export interface Abfrage { id: number; titel: string; saison: string; frist: string | null; hinweis: string; status: AbfrageStatus }
+export interface Abfrage {
+  id: number; titel: string; saison: string; frist: string | null; hinweis: string; status: AbfrageStatus;
+  /** Altersklassen-Jahr: Für die Mannschaften zählt das Alter in diesem Jahr (Stichtag 31.12.) */
+  jahr: number;
+}
 export interface Mannschaft { gruppe_id: number; name: string; pfad: string }
 
 /** Zählung je Mannschaft: fest / Ersatz / nicht / ohne Angabe – „ohne Angabe“ nur bei Personen, für die die Mannschaft möglich ist */
@@ -40,6 +48,7 @@ export const antwortMoeglich = (a: Pick<Abfrage, 'status' | 'frist'>, h = heute(
 
 const abfrageAus = (r: Record<string, unknown>): Abfrage => ({
   id: Number(r.id), titel: String(r.titel), saison: String(r.saison ?? ''), frist: (r.frist as string | null) ?? null, hinweis: String(r.hinweis ?? ''), status: r.status as AbfrageStatus,
+  jahr: Number(r.jahr),
 });
 
 async function mannschaftenLesen(db: Db, abfrageIds: number[]): Promise<Map<number, Mannschaft[]>> {
@@ -54,18 +63,27 @@ async function mannschaftenLesen(db: Db, abfrageIds: number[]): Promise<Map<numb
   return out;
 }
 
-/** je Person die Mannschaften, für die sie infrage kommt: Mitglied der Gruppe oder einer ihrer Untergruppen */
-export async function moeglicheMannschaften(db: Db, gruppen: number[]): Promise<Map<string, number[]>> {
-  const out = new Map<string, number[]>();
-  for (const g of gruppen) for (const a of await personenDerGruppe(db, g)) out.set(a, [...(out.get(a) ?? []), g]);
-  return out;
+/**
+ * je Person die Mannschaften, für die sie im Jahr der Abfrage infrage kommt: Gruppen mit Regelwerk nach der Regel mit dem
+ * Alter in diesem Jahr, Gruppen ohne Regelwerk nach der gespeicherten Zuordnung – jeweils samt Untergruppen (altersklasse.ts)
+ */
+export async function moeglicheMannschaften(db: Db, gruppen: number[], jahr: number): Promise<Map<string, number[]>> {
+  if (!gruppen.length) return new Map();
+  const zweig = await mitUntergruppen(db, gruppen);
+  const regeln = (await regelnLesen(db)).filter((r) => r.aktiv && zweig.includes(r.gruppe_id));
+  const baum = (await db`select id, parent_id from tco.kal_gruppen where id = any(${zweig})`).map((g) => ({ id: Number(g.id), parent_id: g.parent_id == null ? null : Number(g.parent_id) }));
+  const zuordnungen = (await db`select gruppe_id, adrnr from tco.kal_gruppe_mitglieder where gruppe_id = any(${zweig})`).map((z) => ({ gruppe_id: Number(z.gruppe_id), adrnr: z.adrnr as string }));
+  // Datenbasis wie das Regelwerk: aktive Mitglieder (mit Eintritt, ohne Kündigung)
+  const personen = !regeln.length ? [] : (await db`select adrnr, geburtsdatum::text as geburtsdatum, geschlecht from tco.mitglieder where eintritt is not null and austritt is null`)
+    .map((m) => ({ adrnr: m.adrnr as string, geburtsdatum: (m.geburtsdatum as string | null) ?? null, geschlecht: regelGeschlecht(m.geschlecht) }));
+  return moeglichImJahr({ gruppen: baum, regeln, personen, zuordnungen, mannschaften: gruppen, jahr });
 }
 
 // ---------------------------------------------------------------- Verwaltung (Sportwart)
 
 export async function abfragenLesen(db: Db) {
   const rows = await db`
-    select a.id, a.titel, a.saison, a.frist::text as frist, a.hinweis, a.status,
+    select a.id, a.titel, a.saison, a.frist::text as frist, a.hinweis, a.status, a.jahr,
            (select count(*)::int from tco.mm_mannschaften m where m.abfrage_id = a.id) as mannschaften,
            (select count(distinct x.adrnr)::int from tco.mm_antworten x where x.abfrage_id = a.id) as personen
       from tco.mm_abfragen a order by a.id desc`;
@@ -73,7 +91,7 @@ export async function abfragenLesen(db: Db) {
 }
 
 async function abfrage(db: Db, id: number): Promise<Abfrage> {
-  const [r] = await db`select id, titel, saison, frist::text as frist, hinweis, status from tco.mm_abfragen where id = ${id}`;
+  const [r] = await db`select id, titel, saison, frist::text as frist, hinweis, status, jahr from tco.mm_abfragen where id = ${id}`;
   if (!r) throw new BusinessError('Abfrage nicht gefunden.', 404);
   return abfrageAus(r);
 }
@@ -85,19 +103,24 @@ export async function gruppenAuswahl(db: Db) {
   return g.map((x) => ({ id: x.id, name: x.name, pfad: x.pfad, ebene: x.ebene, regel: x.regel, blatt: !eltern.has(x.id), vorschlag: !eltern.has(x.id) && /mannschaft/i.test(x.pfad.split(' › ').slice(0, -1).join(' ')) }));
 }
 
-export interface AbfrageEingabe { titel: string; saison: string; frist: string | null; hinweis: string; status: AbfrageStatus; gruppen: number[] }
+export interface AbfrageEingabe {
+  titel: string; saison: string; frist: string | null; hinweis: string; status: AbfrageStatus; gruppen: number[];
+  /** Altersklassen-Jahr; ohne Angabe aus Saison/Titel abgeleitet, sonst das Folgejahr */
+  jahr?: number;
+}
 
 export async function abfrageSpeichern(tx: Db, id: number | null, b: AbfrageEingabe): Promise<{ id: number; text: string }> {
   const gruppen = [...new Set(b.gruppen)];
   if (b.status !== 'entwurf' && !gruppen.length) throw new BusinessError('Bitte mindestens eine Mannschaft auswählen.');
   const da = await tx`select id from tco.kal_gruppen where id = any(${gruppen}::int[])`;
   if (da.length !== gruppen.length) throw new BusinessError('Mindestens eine Gruppe gibt es nicht mehr – bitte die Auswahl aktualisieren.');
+  const jahr = b.jahr ?? altersklassenJahr(b.saison, b.titel);
   let n = id;
   if (n == null) {
-    const [r] = await tx`insert into tco.mm_abfragen (titel, saison, frist, hinweis, status) values (${condense(b.titel)}, ${condense(b.saison)}, ${b.frist}, ${b.hinweis.trim()}, ${b.status}) returning id`;
+    const [r] = await tx`insert into tco.mm_abfragen (titel, saison, frist, hinweis, status, jahr) values (${condense(b.titel)}, ${condense(b.saison)}, ${b.frist}, ${b.hinweis.trim()}, ${b.status}, ${jahr}) returning id`;
     n = Number(r.id);
   } else {
-    const [r] = await tx`update tco.mm_abfragen set titel = ${condense(b.titel)}, saison = ${condense(b.saison)}, frist = ${b.frist}, hinweis = ${b.hinweis.trim()}, status = ${b.status}
+    const [r] = await tx`update tco.mm_abfragen set titel = ${condense(b.titel)}, saison = ${condense(b.saison)}, frist = ${b.frist}, hinweis = ${b.hinweis.trim()}, status = ${b.status}, jahr = ${jahr}
                           where id = ${n} returning id`;
     if (!r) throw new BusinessError('Abfrage nicht gefunden.', 404);
   }
@@ -120,9 +143,11 @@ export async function abfrageLoeschen(tx: Db, id: number): Promise<string> {
 
 export interface MatrixZeile {
   adrnr: string; name: string; geburtsjahr: number | null; geschlecht: string;
+  /** Alter im Altersklassen-Jahr der Abfrage (Jahr − Geburtsjahr) */
+  alter: number | null;
   /** Mitglied einer der gewählten Gruppen (sollte antworten) */
   inGruppe: boolean;
-  /** Mannschaften, für die die Person infrage kommt (Gruppenzuordnung); die übrigen Zellen sind ausgegraut */
+  /** Mannschaften, für die die Person im Jahr der Abfrage infrage kommt (Regelwerk bzw. Zuordnung); die übrigen Zellen sind ausgegraut */
   moeglich: number[];
   wahl: Record<number, Wahl | undefined>;
   bemerkung: string;
@@ -132,8 +157,8 @@ export interface MatrixZeile {
 export async function matrixLesen(db: Db, id: number) {
   const a = await abfrage(db, id);
   const mannschaften = (await mannschaftenLesen(db, [id])).get(id) ?? [];
-  // Mitglieder der gewählten Gruppen (samt Untergruppen) und alle mit Rückmeldung
-  const moeglich = await moeglicheMannschaften(db, mannschaften.map((m) => m.gruppe_id));
+  // wer im Jahr der Abfrage für eine der Mannschaften infrage kommt, und alle mit Rückmeldung
+  const moeglich = await moeglicheMannschaften(db, mannschaften.map((m) => m.gruppe_id), a.jahr);
   const inGruppe = new Set(moeglich.keys());
   const antworten = await db`select adrnr, gruppe_id, wahl, geaendert_am::text as am from tco.mm_antworten where abfrage_id = ${id}`;
   const bem = new Map((await db`select adrnr, text from tco.mm_bemerkungen where abfrage_id = ${id}`).map((r) => [r.adrnr as string, r.text as string]));
@@ -146,7 +171,8 @@ export async function matrixLesen(db: Db, id: number) {
     .map((p) => {
       const eigene = antworten.filter((x) => x.adrnr === p.adrnr);
       return {
-        adrnr: p.adrnr, name: condense(`${p.nachname ?? ''}, ${p.vorname ?? ''}`), geburtsjahr: p.jahr ?? null, geschlecht: String(p.geschlecht).trim(),
+        adrnr: p.adrnr, name: condense(`${p.nachname ?? ''}, ${p.vorname ?? ''}`), geburtsjahr: p.jahr ?? null, geschlecht: regelGeschlecht(p.geschlecht),
+        alter: p.jahr == null ? null : a.jahr - Number(p.jahr),
         inGruppe: inGruppe.has(p.adrnr), moeglich: moeglich.get(p.adrnr) ?? [],
         wahl: Object.fromEntries(eigene.map((x) => [Number(x.gruppe_id), Number(x.wahl) as Wahl])),
         bemerkung: bem.get(p.adrnr) ?? '',
@@ -164,9 +190,9 @@ export async function matrixLesen(db: Db, id: number) {
 export async function matrixCsv(db: Db, id: number): Promise<{ name: string; csv: string }> {
   const m = await matrixLesen(db, id);
   const q = (v: unknown) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const kopf = ['Name', 'Jahrgang', 'Mitgl.-Nr. (Adr.)', ...m.mannschaften.map((x) => x.name), 'Bemerkung'];
-  const zeilen = m.zeilen.map((z) => [z.name, z.geburtsjahr ?? '', z.adrnr, ...m.mannschaften.map((x) => z.wahl[x.gruppe_id] ?? ''), z.bemerkung]);
-  const legende = ['', '', '1 = fest, 2 = Ersatz, 3 = nicht'];
+  const kopf = ['Name', 'Jahrgang', `Alter ${m.abfrage.jahr}`, 'Mitgl.-Nr. (Adr.)', ...m.mannschaften.map((x) => x.name), 'Bemerkung'];
+  const zeilen = m.zeilen.map((z) => [z.name, z.geburtsjahr ?? '', z.alter ?? '', z.adrnr, ...m.mannschaften.map((x) => z.wahl[x.gruppe_id] ?? ''), z.bemerkung]);
+  const legende = ['', '', '', `1 = fest, 2 = Ersatz, 3 = nicht · Altersklassen nach dem Alter im Jahr ${m.abfrage.jahr}`];
   return { name: `Anmeldematrix ${m.abfrage.titel}`, csv: `﻿${[kopf, ...zeilen, legende].map((z) => z.map(q).join(';')).join('\r\n')}\r\n` };
 }
 
@@ -181,11 +207,11 @@ export async function angabeSpeichern(tx: Db, id: number, b: Angabe, wer: string
   }
   const gueltig = new Set((await tx`select gruppe_id from tco.mm_mannschaften where abfrage_id = ${id}`).map((r) => Number(r.gruppe_id)));
   for (const w of b.wahl) if (!gueltig.has(w.gruppe_id)) throw new BusinessError('Eine Mannschaft gehört nicht (mehr) zu dieser Abfrage – bitte neu laden.');
-  const moeglich = (await moeglicheMannschaften(tx, [...gueltig])).get(b.adrnr) ?? [];
+  const moeglich = (await moeglicheMannschaften(tx, [...gueltig], a.jahr)).get(b.adrnr) ?? [];
   if (!o.verwaltung) {
-    // Mitglieder geben nur für Mannschaften an, denen sie zugeordnet sind (Entfernen einer Angabe geht immer)
+    // Mitglieder geben nur für Mannschaften an, für die sie im Jahr der Abfrage infrage kommen (Entfernen einer Angabe geht immer)
     if (b.wahl.some((w) => w.wahl != null && !moeglich.includes(w.gruppe_id))) {
-      throw new BusinessError('Für eine der Mannschaften ist die Person nicht vorgesehen (keine Gruppenzuordnung) – bitte beim Sportwart melden.');
+      throw new BusinessError(`Für eine der Mannschaften ist die Person nicht vorgesehen (Altersklasse ${a.jahr} bzw. keine Gruppenzuordnung) – bitte beim Sportwart melden.`);
     }
   }
   let n = 0;
@@ -210,7 +236,7 @@ export async function angabeSpeichern(tx: Db, id: number, b: Angabe, wer: string
 /** offene Abfragen (und die abgeschlossenen der letzten Saison zum Nachsehen) mit den Angaben der Familie */
 export async function meineLesen(db: Db, adrnr: string) {
   const familie = await familieLesen(db, adrnr);
-  const abfragen = (await db`select id, titel, saison, frist::text as frist, hinweis, status from tco.mm_abfragen
+  const abfragen = (await db`select id, titel, saison, frist::text as frist, hinweis, status, jahr from tco.mm_abfragen
                               where status = 'offen' or (status = 'geschlossen' and updated_at > now() - interval '1 year') order by status desc, id desc`).map(abfrageAus);
   const ids = abfragen.map((a) => a.id), personen = familie.map((f) => f.adrnr);
   const ms = await mannschaftenLesen(db, ids);
@@ -219,7 +245,7 @@ export async function meineLesen(db: Db, adrnr: string) {
   const out = [];
   for (const a of abfragen) {
     const mannschaften = ms.get(a.id) ?? [];
-    const moeglich = await moeglicheMannschaften(db, mannschaften.map((m) => m.gruppe_id));
+    const moeglich = await moeglicheMannschaften(db, mannschaften.map((m) => m.gruppe_id), a.jahr);
     // nur Personen, die für mindestens eine Mannschaft infrage kommen – man selbst immer (mit Hinweis, falls keine)
     const leute = familie.filter((f) => f.adrnr === adrnr || moeglich.has(f.adrnr));
     out.push({
@@ -228,7 +254,7 @@ export async function meineLesen(db: Db, adrnr: string) {
         const eigene = moeglich.get(f.adrnr) ?? [];
         return {
           adrnr: f.adrnr, name: f.name,
-          /** nur die Mannschaften, für die die Person infrage kommt (Gruppenzuordnung) */
+          /** nur die Mannschaften, für die die Person im Jahr der Abfrage infrage kommt */
           mannschaften: mannschaften.filter((m) => eigene.includes(m.gruppe_id)),
           wahl: Object.fromEntries(antworten.filter((x) => Number(x.abfrage_id) === a.id && x.adrnr === f.adrnr && eigene.includes(Number(x.gruppe_id)))
             .map((x) => [Number(x.gruppe_id), Number(x.wahl) as Wahl])),
