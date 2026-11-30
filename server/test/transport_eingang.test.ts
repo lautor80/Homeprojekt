@@ -155,7 +155,7 @@ async function ext(k: string, method: string, path: string, payload?: unknown) {
   return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null };
 }
 
-const mock = { docs: [] as string[], next: 900, abruf: [] as { key: string; body: string }[] };
+const mock = { docs: [] as string[], next: 900, abruf: [] as { key: string; body: string }[], dubletten: new Map<string, number>(), dupTasks: new Map<string, string>(), patches: [] as string[] };
 const server = http.createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on('data', (c) => chunks.push(c));
@@ -172,10 +172,18 @@ const server = http.createServer((req, res) => {
     if (req.headers.authorization !== 'Token geheim') return send(401, {});
     let m: RegExpExecArray | null;
     if (u === '/api/documents/post_document/') {
-      mock.docs.push(/filename="([^"]+)"/.exec(body)?.[1] ?? '');
-      return send(200, `task-${mock.next++}`);
+      const datei = /filename="([^"]+)"/.exec(body)?.[1] ?? '';
+      mock.docs.push(datei);
+      const nr = String(mock.next++);
+      // Paperless kennt die Datei schon: die Verarbeitung scheitert als Dublette des vorhandenen Dokuments
+      if (mock.dubletten.has(datei)) mock.dupTasks.set(nr, `${datei}: Not consuming ${datei}: It is a duplicate of document #${mock.dubletten.get(datei)}.`);
+      return send(200, `task-${nr}`);
     }
-    if ((m = /^\/api\/tasks\/\?task_id=task-(\d+)/.exec(u))) return send(200, [{ status: 'SUCCESS', related_document: m[1] }]);
+    if ((m = /^\/api\/tasks\/\?task_id=task-(\d+)/.exec(u))) {
+      return send(200, [mock.dupTasks.has(m[1]) ? { status: 'FAILURE', result: mock.dupTasks.get(m[1]) } : { status: 'SUCCESS', related_document: m[1] }]);
+    }
+    if (req.method === 'PATCH' && /^\/api\/documents\/\d+\/$/.test(u)) mock.patches.push(`${u} ${body}`);
+    if (u === '/api/documents/404404/') return send(404, { detail: 'Not found.' });
     if (req.method === 'GET' && /^\/api\/\w+\/(\?|$)/.test(u)) return send(200, { results: [], next: null });
     if (req.method === 'POST' && /^\/api\/(correspondents|tags|document_types|storage_paths)\/$/.test(u)) return send(201, { id: 40 + mock.next, name: JSON.parse(body).name });
     if ((m = /^\/api\/documents\/(\d+)\/$/.exec(u))) return send(200, { id: Number(m[1]), custom_fields: [], notes: [] });
@@ -429,6 +437,35 @@ test('Ablageziel Paperless: Kontext auftrag.dokument, Verknüpfung, Inhalt bleib
   assert.deepEqual(a.body.entfernen, []);
   assert.deepEqual((await sql`select auftragsnr from transport.auftrag_dokumente where doc_id = ${d.paperless_id}`).map((x) => x.auftragsnr), ['2099_9002']);
   assert.deepEqual(mock.docs, ['pl.pdf']);
+  await einstellen({});
+});
+
+test('Ablageziel Paperless: Datei liegt schon in Paperless → Dublette mit Verknüpfung statt Fehler', ohneDb, async () => {
+  await einstellen({ ablageziel: 'paperless', mailAlsPdf: false });
+  mock.dubletten.set('Transportauftrag_2099_9002.pdf', 65);
+  mock.dubletten.set('Papierkorb.pdf', 404404);
+  const vorher = mock.docs.length;
+  // der Empfänger schickt die Rechnung zusammen mit dem eigenen Transportauftrag zurück, der schon in Paperless liegt
+  const r = await ext(key, 'POST', `${T}/eingang/mail`, mail({ message_id: '<m-dup-pl@k>', betreff: 'Invoice Order 2099_9002',
+    anhaenge: [pdf('Invoice-dup.pdf', 'Rechnung Dublettentest'), pdf('Transportauftrag_2099_9002.pdf', 'Eigener Transportauftrag')] }));
+  const a = await admin('POST', `${T}/eingang/vorgaenge/${r.body.vorgang}/ablegen`, { auftragsnr: '2099_9002' });
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  assert.equal(a.body.status, 'abgelegt', JSON.stringify(a.body));
+  assert.doesNotMatch(JSON.stringify(a.body), /Fehler/);
+  const d = await docs(r.body.vorgang);
+  assert.deepEqual(d.map((x) => [x.datei, x.status, x.ziel]), [['Invoice-dup.pdf', 'abgelegt', 'paperless'], ['Transportauftrag_2099_9002.pdf', 'dublette', 'paperless']]);
+  assert.equal(d[1].paperless_id, 65);
+  const [h] = await sql`select hinweis from transport.eing_dokumente where vorgang_id = ${r.body.vorgang} and status = 'dublette'`;
+  assert.match(h.hinweis, /Liegt bereits in Paperless \(Dokument 65\) – mit Auftrag 2099_9002 verknüpft\./);
+  assert.equal((await sql`select count(*)::int as n from transport.auftrag_dokumente where auftragsnr = '2099_9002' and doc_id = 65`)[0].n, 1);
+  assert.equal(mock.docs.length, vorher + 2);
+
+  // vorhandenes Dokument nicht lesbar (z. B. im Paperless-Papierkorb): bleibt ein Fehler mit der Meldung von Paperless
+  const p = await ext(key, 'POST', `${T}/eingang/mail`, mail({ message_id: '<m-dup-pk@k>', betreff: 'Unterlagen 2099_9002', anhaenge: [pdf('Papierkorb.pdf', 'Im Papierkorb')] }));
+  const b = await admin('POST', `${T}/eingang/vorgaenge/${p.body.vorgang}/ablegen`, { auftragsnr: '2099_9002' });
+  assert.match(JSON.stringify(b.body), /duplicate of document #404404/);
+  assert.deepEqual((await docs(p.body.vorgang)).map((x) => x.status), ['fehler']);
+  mock.dubletten.clear();
   await einstellen({});
 });
 
