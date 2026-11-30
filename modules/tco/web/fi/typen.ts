@@ -10,6 +10,8 @@ export interface Zeile {
   gkonto: string | null; gkontoName: string; kontoName: string; belnr: string; rgnr_txt: string | null; split: string | null;
   anhaenge: number; notizen: number; letzteNotiz: string | null; storniert: string | null; stornoZu: string | null;
   sammel: number; hallenmiete: boolean;
+  /** Anzahl Gegenkontierungen der Buchung; > 1 = Aufteilung auf mehrere Gegenkonten */
+  gegen: number;
 }
 export interface Salden { jahresanfang: number; quelle: string; tag: Record<string, number>; aktuell: number; aktuellDatum: string | null }
 export interface OffeneRechnung { rgnr_txt: string; kunde: string; betrag: number; gezahlt: number; offen: number; status: string }
@@ -79,4 +81,14 @@ export function zeitraum(key: string): [string, string] | null {
     }
     default: return null;
   }
+}
+
+/** T-Konten-Sicht (`GET /fi/tkonten`): Posten je Konto nach Soll und Haben */
+export interface TPosten {
+  internenr: string; posnr: number; datum: string; text: string; betrag: number; belnr: string; anhaenge: number;
+  storniert: string | null; stornoZu: string | null;
+}
+export interface TKonto {
+  konto: string; name: string; vortrag: number | null; soll: TPosten[]; haben: TPosten[];
+  summeSoll: number; summeHaben: number; saldo: number;
 }
