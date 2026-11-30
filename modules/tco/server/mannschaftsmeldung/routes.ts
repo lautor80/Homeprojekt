@@ -28,6 +28,8 @@ const abfrage = z.object({
   hinweis: z.string().max(2000).default(''),
   status: z.enum(['entwurf', 'offen', 'geschlossen']),
   gruppen: z.array(z.number().int().positive()).max(60),
+  /** Altersklassen-Jahr: für die Mannschaften zählt das Alter in diesem Jahr; ohne Angabe aus Saison/Titel bzw. Folgejahr */
+  jahr: z.number().int().min(2000, 'Bitte ein Jahr ab 2000 angeben.').max(2200).optional(),
 });
 
 async function eigeneAdrnr(req: FastifyRequest): Promise<string> {

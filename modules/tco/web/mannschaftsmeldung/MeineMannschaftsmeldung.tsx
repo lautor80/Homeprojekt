@@ -10,13 +10,13 @@ import './mannschaftsmeldung.css';
 /**
  * Mein Bereich → Mannschaftsmeldung: Für jede offene Abfrage gibt man je Mannschaft (Altersklasse) an, ob man fest spielt,
  * als Ersatz zur Verfügung steht oder nicht teilnimmt – für sich und die Personen der eigenen Familie. Jede Person sieht nur
- * die Mannschaften, deren Gruppe sie zugeordnet ist (nur dort könnte sie gemeldet werden). Gesichert wird je
+ * die Mannschaften, für die sie im Jahr der Abfrage nach Alter (Regelwerk der Gruppen) bzw. Zuordnung infrage kommt. Gesichert wird je
  * Person; bis zur Frist lässt sich alles ändern. Abgeschlossene Abfragen stehen zum Nachsehen darunter.
  */
 type Wahl = 1 | 2 | 3;
 interface Person { adrnr: string; name: string; mannschaften: { gruppe_id: number; name: string; pfad: string }[]; wahl: Record<number, Wahl>; bemerkung: string }
 interface Abfrage {
-  id: number; titel: string; saison: string; frist: string | null; hinweis: string; status: 'offen' | 'geschlossen' | 'entwurf'; bearbeitbar: boolean;
+  id: number; titel: string; saison: string; frist: string | null; hinweis: string; status: 'offen' | 'geschlossen' | 'entwurf'; bearbeitbar: boolean; jahr: number;
   mannschaften: { gruppe_id: number; name: string; pfad: string }[]; personen: Person[];
 }
 const M = `${TCO}/mannschaftsmeldung`;
@@ -52,7 +52,7 @@ function PersonKarte({ a, p, onGesichert }: { a: Abfrage; p: Person; onGesichert
       </div>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {keine && (
-        <Text className="portal-muted">Für diese Abfrage keiner Mannschaft zugeordnet. Falls das nicht stimmt, bitte beim Sportwart melden.</Text>
+        <Text className="portal-muted">Für diese Abfrage ist keine Mannschaft vorgesehen (Altersklassen {a.jahr}). Falls das nicht stimmt, bitte beim Sportwart melden.</Text>
       )}
       <div className="portal-mm__liste">
         {p.mannschaften.map((m) => (
@@ -101,6 +101,7 @@ export function MeineMannschaftsmeldung() {
                  status={a.bearbeitbar ? <ObjectStatus state="Information" inverted>{a.frist ? `offen bis ${dat(a.frist)}` : 'offen'}</ObjectStatus>
                    : <ObjectStatus state="None" inverted>{a.status === 'offen' ? 'Frist abgelaufen' : 'abgeschlossen'}</ObjectStatus>}>
           {a.hinweis && <Text style={{ display: 'block', whiteSpace: 'pre-line', marginBottom: '0.75rem' }}>{a.hinweis}</Text>}
+          <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>Angezeigt sind die Mannschaften, für die die Person {a.jahr} infrage kommt – es zählt das Alter im Jahr {a.jahr}.</Text>
           {!a.bearbeitbar && <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>Änderungen bitte direkt beim Sportwart melden.</Text>}
           <div className="portal-mm__personen">
             {a.personen.map((p) => <PersonKarte key={p.adrnr} a={a} p={p} onGesichert={laden} />)}

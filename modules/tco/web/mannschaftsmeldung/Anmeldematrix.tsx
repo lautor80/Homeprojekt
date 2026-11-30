@@ -8,20 +8,22 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
+import { altersklassenJahr } from '../../server/mannschaftsmeldung/altersklasse';
 import './mannschaftsmeldung.css';
 
 /**
  * Sport → Anmeldematrix: Abfragen der Mannschaftsmeldung anlegen (Titel, Saison, Frist, Hinweis, Mannschaften aus den
  * Mitgliedergruppen), öffnen und schließen. Die Matrix zeigt je Person (Mitglieder der gewählten Gruppen und alle mit
- * Angabe) und Mannschaft 1 = fest, 2 = Ersatz, 3 = nicht; unten die Summen je Mannschaft. Zellen von Mannschaften, deren
- * Gruppe die Person nicht zugeordnet ist, sind ausgegraut (dort kann sie nicht gemeldet werden; „ohne Angabe“ zählt sie
+ * Angabe) und Mannschaft 1 = fest, 2 = Ersatz, 3 = nicht; unten die Summen je Mannschaft. Maßgeblich ist das Alter im
+ * Altersklassen-Jahr der Abfrage (Vorgabe: Jahr der Saison bzw. Folgejahr): Gruppen mit Regelwerk nach der Regel für dieses
+ * Jahr, Gruppen ohne Regelwerk nach der Zuordnung. Zellen von Mannschaften, für die die Person danach nicht infrage kommt, sind ausgegraut (dort kann sie nicht gemeldet werden; „ohne Angabe“ zählt sie
  * nicht mit). Mit Pflegerecht lässt sich jede mögliche Zelle ändern (z. B. Angaben auf Papier), auch nach der Frist. CSV für Excel.
  */
 type Wahl = 1 | 2 | 3;
 type Status = 'entwurf' | 'offen' | 'geschlossen';
-interface AbfrageKopf { id: number; titel: string; saison: string; frist: string | null; hinweis: string; status: Status; mannschaften: number; personen: number }
+interface AbfrageKopf { id: number; titel: string; saison: string; frist: string | null; hinweis: string; status: Status; jahr: number; mannschaften: number; personen: number }
 interface Mannschaft { gruppe_id: number; name: string; pfad: string }
-interface Zeile { adrnr: string; name: string; geburtsjahr: number | null; geschlecht: string; inGruppe: boolean; moeglich: number[]; wahl: Record<number, Wahl | undefined>; bemerkung: string; geaendert: string | null }
+interface Zeile { adrnr: string; name: string; geburtsjahr: number | null; alter: number | null; geschlecht: string; inGruppe: boolean; moeglich: number[]; wahl: Record<number, Wahl | undefined>; bemerkung: string; geaendert: string | null }
 interface Matrix {
   abfrage: Omit<AbfrageKopf, 'mannschaften' | 'personen'>; mannschaften: Mannschaft[]; zeilen: Zeile[];
   summen: { gruppe_id: number; fest: number; ersatz: number; nicht: number; offen: number }[];
@@ -40,7 +42,9 @@ function naechsteSaison() {
 
 function AbfrageDialog({ alt, onClose, onDone }: { alt: AbfrageKopf | null; onClose: () => void; onDone: (id: number) => void }) {
   const [gruppen, setGruppen] = useState<GruppeWahl[] | null>(null);
-  const [f, setF] = useState({ titel: alt?.titel ?? `Mannschaftsmeldung ${naechsteSaison()}`, saison: alt?.saison ?? naechsteSaison(), frist: alt?.frist ?? '', hinweis: alt?.hinweis ?? '', status: alt?.status ?? 'entwurf' as Status });
+  const [f, setF] = useState({ titel: alt?.titel ?? `Mannschaftsmeldung ${naechsteSaison()}`, saison: alt?.saison ?? naechsteSaison(), frist: alt?.frist ?? '', hinweis: alt?.hinweis ?? '', status: alt?.status ?? 'entwurf' as Status, jahr: String(alt?.jahr ?? altersklassenJahr(naechsteSaison())) });
+  // solange das Jahr nicht von Hand geändert wurde, folgt es der Saison („Sommer 2027“ → 2027)
+  const [jahrFest, setJahrFest] = useState(!!alt);
   const [wahl, setWahl] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,7 +63,9 @@ function AbfrageDialog({ alt, onClose, onDone }: { alt: AbfrageKopf | null; onCl
     if (!gruppen) return;
     setBusy(true); setError(null);
     try {
-      const body = { ...f, frist: f.frist || null, gruppen: gruppen.filter((g) => wahl.has(g.id)).map((g) => g.id) };
+      const jahr = Number(f.jahr);
+      if (!Number.isInteger(jahr) || jahr < 2000 || jahr > 2200) throw new Error('Bitte das Jahr angeben, dessen Altersklassen gelten (z. B. 2027).');
+      const body = { ...f, jahr, frist: f.frist || null, gruppen: gruppen.filter((g) => wahl.has(g.id)).map((g) => g.id) };
       const r = alt ? await api.put<{ id: number; text: string }>(`${M}/abfragen/${alt.id}`, body) : await api.post<{ id: number; text: string }>(`${M}/abfragen`, body);
       toast(r.text, 6000); onDone(r.id);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -74,7 +80,9 @@ function AbfrageDialog({ alt, onClose, onDone }: { alt: AbfrageKopf | null; onCl
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
       <div className="portal-mm__felder">
         <div><Label for="mm-titel" showColon required>Titel</Label><Input id="mm-titel" value={f.titel} maxlength={120} onInput={(e) => setF({ ...f, titel: e.target.value })} /></div>
-        <div><Label for="mm-saison" showColon>Saison</Label><Input id="mm-saison" value={f.saison} maxlength={40} onInput={(e) => setF({ ...f, saison: e.target.value })} /></div>
+        <div><Label for="mm-saison" showColon>Saison</Label><Input id="mm-saison" value={f.saison} maxlength={40} onInput={(e) => setF({ ...f, saison: e.target.value, jahr: jahrFest ? f.jahr : String(altersklassenJahr(e.target.value, f.titel)) })} /></div>
+        <div><Label for="mm-jahr" showColon required>Altersklassen des Jahres</Label>
+          <Input id="mm-jahr" type="Number" value={f.jahr} maxlength={4} onInput={(e) => { setJahrFest(true); setF({ ...f, jahr: e.target.value }); }} /></div>
         <div><Label for="mm-frist" showColon>Rückmeldung bis</Label>
           <input id="mm-frist" type="date" className="portal-mm__feld" value={f.frist} onChange={(e) => setF({ ...f, frist: e.target.value })} /></div>
         <div><Label showColon>Status</Label>
@@ -85,7 +93,10 @@ function AbfrageDialog({ alt, onClose, onDone }: { alt: AbfrageKopf | null; onCl
       <Label for="mm-hinweis" showColon>Hinweis an die Mitglieder</Label>
       <TextArea id="mm-hinweis" rows={3} value={f.hinweis} maxlength={2000} placeholder="z. B. Termine der Spieltage, Ansprechpartner, Hinweis zu Jugend/Aktiven"
                 onInput={(e) => setF({ ...f, hinweis: e.target.value })} style={{ width: '100%', marginBottom: '0.75rem' }} />
-      <Label showColon>Mannschaften (Altersklassen) aus den Mitgliedergruppen – alle Mitglieder sehen alle gewählten</Label>
+      <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.75rem' }}>
+        Für die Mannschaften zählt das Alter im Jahr {f.jahr || '…'} (Stichtag 31.12.), nicht das heutige: Gruppen mit Regel werden nach der Regel für dieses Jahr ausgewertet, Gruppen ohne Regel nach der Zuordnung.
+      </Text>
+      <Label showColon>Mannschaften (Altersklassen) aus den Mitgliedergruppen – jede Person sieht die, für die sie infrage kommt</Label>
       {!gruppen ? <BusyIndicator active size="S" /> : (
         <div className="portal-mm__gruppen">
           {gruppen.map((g) => (
@@ -164,6 +175,7 @@ export function Anmeldematrix() {
             </Select>
             {kopf && <ObjectStatus state={STATUS[kopf.status].state} inverted>{STATUS[kopf.status].text}</ObjectStatus>}
             {kopf?.frist && <Text>Rückmeldung bis {dat(kopf.frist)}</Text>}
+            {kopf && <Text title="Gruppen mit Regel: nach der Regel für dieses Jahr (Stichtag 31.12.) · Gruppen ohne Regel: nach der Zuordnung">Altersklassen {kopf.jahr}</Text>}
             <Input placeholder="Name suchen" value={suche} showClearIcon style={{ width: '14rem' }} onInput={(e) => setSuche(e.target.value)} />
             <CheckBox text="nur mit Angabe" checked={nurMit} onChange={(e) => setNurMit(e.target.checked)} />
             <Button design="Transparent" icon="refresh" tooltip="Aktualisieren" onClick={matrixLaden} />
@@ -186,16 +198,16 @@ export function Anmeldematrix() {
                     <tr key={z.adrnr}>
                       <td className="portal-mm__name">
                         <b>{z.name}</b>
-                        <div className="portal-muted portal-small">{[z.geburtsjahr, z.geschlecht === 'W' ? 'w' : z.geschlecht === 'M' ? 'm' : '', z.inGruppe ? '' : 'nicht in den Gruppen'].filter(Boolean).join(' · ')}</div>
+                        <div className="portal-muted portal-small">{[z.geburtsjahr, z.alter != null && m ? `${z.alter} J. in ${m.abfrage.jahr}` : '', z.geschlecht === 'W' ? 'w' : z.geschlecht === 'M' ? 'm' : '', z.inGruppe ? '' : 'für keine Mannschaft vorgesehen'].filter(Boolean).join(' · ')}</div>
                       </td>
                       {m.mannschaften.map((x) => {
                         const w = z.wahl[x.gruppe_id];
                         const ok = z.moeglich.includes(x.gruppe_id);
                         // nicht zugeordnet: ausgegraut; eine trotzdem vorhandene Angabe bleibt sichtbar und lässt sich entfernen
-                        if (!ok && !w) return <td key={x.gruppe_id} className="portal-mm__zelle portal-mm__zelle--aus" title={`${x.name}: nicht zugeordnet`} aria-label={`${z.name}, ${x.name}: nicht zugeordnet`} />;
+                        if (!ok && !w) return <td key={x.gruppe_id} className="portal-mm__zelle portal-mm__zelle--aus" title={`${x.name}: ${m.abfrage.jahr} nicht vorgesehen (Altersklasse bzw. Zuordnung)`} aria-label={`${z.name}, ${x.name}: nicht vorgesehen`} />;
                         return (
                           <td key={x.gruppe_id} className={`portal-mm__zelle${w ? ` portal-mm__zelle--${w}` : ''}${ok ? '' : ' portal-mm__zelle--aus'}`}
-                              title={ok ? undefined : `${x.name}: nicht zugeordnet – Angabe nur noch entfernbar`}>
+                              title={ok ? undefined : `${x.name}: ${m.abfrage.jahr} nicht vorgesehen (Altersklasse bzw. Zuordnung) – Angabe nur noch entfernbar`}>
                             {edit ? (
                               <select value={w ?? ''} disabled={busy} aria-label={`${z.name}, ${x.name}`} onChange={(e) => zelle(z, x.gruppe_id, e.target.value)}>
                                 <option value="">–</option>
