@@ -95,6 +95,7 @@ export interface Zeile {
   storniert: string | null;   // durch Stornobeleg
   stornoZu: string | null;    // ist Storno zu
   sammel: number;             // > 0: Sammelposition mit n Belegen
+  gegen: number;              // Anzahl Gegenkontierungen der Buchung (Zeilen auf anderen Konten); > 1 = Aufteilung
   hallenmiete: boolean;       // Rechnungszuordnung möglich
 }
 
@@ -109,6 +110,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
            (select count(*)::int from tco.finotiz n where n.internenr = b.internenr) as notizen,
            (select n.notiz from tco.finotiz n where n.internenr = b.internenr order by n.erstellt_am desc limit 1) as letzte_notiz,
            (select s.internenr from tco.fibuchungen s where s.storno_zu = b.internenr limit 1) as storniert,
+           (select count(*)::int from tco.fibuchungen x where x.internenr = b.internenr and x.konto <> b.konto) as gegen,
            count(*) over (partition by b.internenr, b.konto)::int as pos_anz,
            row_number() over (partition by b.internenr, b.konto order by b.posnr)::int as pos_nr,
            (sum(coalesce(b.soll, 0) - coalesce(b.haben, 0)) over (partition by b.internenr, b.konto))::float8 as pos_summe
@@ -126,7 +128,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
     belnr: (r.belnr as string).split(',')[0], rgnr_txt: r.rgnr_txt || null,
     split: r.pos_anz > 1 ? `Split ${r.pos_nr}/${r.pos_anz} · gesamt ${runden(r.pos_summe).toFixed(2).replace('.', ',')}` : null,
     anhaenge: r.anhaenge, notizen: r.notizen, letzteNotiz: r.letzte_notiz, storniert: r.storniert, stornoZu: r.storno_zu,
-    sammel: 0, hallenmiete: r.konto === '8003' || r.gkonto === '8003',
+    sammel: 0, gegen: r.gegen, hallenmiete: r.konto === '8003' || r.gkonto === '8003',
   }));
   return sammelpositionen(zeilen);
 }
@@ -152,7 +154,7 @@ function sammelpositionen(z: Zeile[]): Zeile[] {
       ...f, key: `S|${k}`, internenr: null, posnr: 0,
       text: `Sammelposition ${f.gkontoName || f.gkonto} (${g.length} Belege)`,
       betrag: runden(g.reduce((s, x) => s + x.betrag, 0)), gkonto: null, gkontoName: '', rgnr_txt: null, split: null,
-      anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: g.length, hallenmiete: false,
+      anhaenge: 0, notizen: 0, letzteNotiz: null, storniert: null, stornoZu: null, sammel: g.length, gegen: 0, hallenmiete: false,
     });
   }
   return [...z.filter((r) => !weg.has(r.key)), ...neu]

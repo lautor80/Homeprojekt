@@ -204,7 +204,7 @@ flowchart LR
 | core:weltenwandler | 2 |
 | dashboard | 9 |
 | eingang | 29 |
-| fi | 30 |
+| fi | 31 |
 | finanz | 3 |
 | forecast | 1 |
 | gruppen | 11 |

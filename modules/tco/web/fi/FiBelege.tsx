@@ -21,12 +21,13 @@ import { BankimportDialog } from './FiBankimport';
 import { PeriodenDialog } from './FiPerioden';
 import { UeberweisungDialog } from './FiUeberweisung';
 import { GeldkontoDialog } from './FiGeldkonto';
+import { TKontenDialog, TKontenSicht } from './FiTKonten';
 import { AblageFlaeche, useAblageZiel } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
 import { F, ZEITRAEUME, betragFarbe, zeitraum, type FiInit, type Liste, type Zeile } from './typen';
 
 /** Filter bleiben beim Seitenwechsel erhalten; Start: aktueller Monat, Konto 1200 */
-const merk = { zr: 'monat', von: zeitraum('monat')![0], bis: zeitraum('monat')![1], konto: '1200', tab: 'alle' as 'alle' | 'ohne' | 'mit' };
+const merk = { zr: 'monat', von: zeitraum('monat')![0], bis: zeitraum('monat')![1], konto: '1200', tab: 'alle' as 'alle' | 'ohne' | 'mit', sicht: 'liste' as 'liste' | 'tkonten' };
 
 export function FiBelege() {
   const can = useCan();
@@ -40,6 +41,11 @@ export function FiBelege() {
   const [bis, setBis] = useState(merk.bis);
   const [konto, setKonto] = useState(merk.konto);
   const [tab, setTab] = useState(merk.tab);
+  /** Anzeigeoption: Buchungsliste oder T-Konten */
+  const [sicht, setSicht] = useState(merk.sicht);
+  /** Absprung aus der Zeile: T-Konten einer Buchung mit mehreren Gegenkontierungen */
+  const [tkNr, setTkNr] = useState<string | null>(null);
+  const [stand, setStand] = useState(0);
   const [liste, setListe] = useState<Liste | null>(null);
   const [geladen, setGeladen] = useState<{ von: string; bis: string; konto: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +67,7 @@ export function FiBelege() {
   /** #3: Datum liegt in einer abgeschlossenen Periode */
   const gesperrt = (d: string) => !!init?.abgeschlossenBis && d.slice(0, 7) <= init.abgeschlossenBis;
 
-  Object.assign(merk, { zr, von, bis, konto, tab });
+  Object.assign(merk, { zr, von, bis, konto, tab, sicht });
 
   useEffect(() => {
     api.get<FiInit>(`${F}/init${qs({ jahr: Number(bis.slice(0, 4)) })}`).then((i) => {
@@ -76,6 +82,7 @@ export function FiBelege() {
     try {
       setListe(await api.get<Liste>(`${F}/buchungen${qs(p)}`));
       setGeladen(p);
+      setStand((n) => n + 1);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -128,6 +135,7 @@ export function FiBelege() {
             <Text>{z.text}</Text>
             {(z.split || z.storniert || z.stornoZu) && <br />}
             {z.split && <Label>{z.split}</Label>}
+            {z.gegen > 1 && z.internenr && <><br /><Link onClick={() => setTkNr(z.internenr)}>{z.gegen} Gegenkontierungen · T-Konten</Link></>}
             {z.storniert && <ObjectStatus state="Negative"> storniert durch {z.storniert}</ObjectStatus>}
             {z.stornoZu && <ObjectStatus state="Critical"> Storno zu {z.stornoZu}</ObjectStatus>}
           </div>
@@ -216,6 +224,7 @@ export function FiBelege() {
           <MenuButton icon="overflow" design="Transparent" items={[
             { text: 'Beleg zuordnen', icon: 'add-document', hidden: !buchen, onClick: () => setZuordnen(ziele(z)) },
             { text: 'Belege anzeigen', icon: 'attachment', onClick: () => setBelege(z.internenr) },
+            { text: 'T-Konten der Buchung', icon: 'table-view', hidden: z.gegen < 2, onClick: () => setTkNr(z.internenr) },
             { text: 'Beleg einer früheren Zahlung übernehmen', icon: 'history', hidden: !buchen || !z.gkonto, onClick: () => setGkZ(z) },
             { text: 'Notizen', icon: 'notes', onClick: () => setNotizZ(z) },
             {
@@ -280,7 +289,7 @@ export function FiBelege() {
   </>;
 
   return (
-    <AppPage varianten={{ repid: 'tco.fi', ansicht: { zr, von, bis, konto, tab }, onAnwenden: (a) => { setZr(feld(a, 'zr', zr)); setVon(feld(a, 'von', von)); setBis(feld(a, 'bis', bis)); setKonto(feld(a, 'konto', konto)); setTab(feld(a, 'tab', tab)); } }} title="FI-Belege" subtitle="Kontobewegungen, Belege aus Paperless, Bankimport und Storno" header={header} actions={actions}>
+    <AppPage varianten={{ repid: 'tco.fi', ansicht: { zr, von, bis, konto, tab, sicht }, onAnwenden: (a) => { setSicht(feld(a, 'sicht', sicht)); setZr(feld(a, 'zr', zr)); setVon(feld(a, 'von', von)); setBis(feld(a, 'bis', bis)); setKonto(feld(a, 'konto', konto)); setTab(feld(a, 'tab', tab)); } }} title="FI-Belege" subtitle="Kontobewegungen, Belege aus Paperless, Bankimport und Storno" header={header} actions={actions}>
       {ueberweisung && <UeberweisungDialog onClose={() => setUeberweisung(false)} />}
       {geldkonto && <GeldkontoDialog onClose={(g) => { setGeldkonto(false); if (g) laden(); }} />}
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
@@ -291,20 +300,30 @@ export function FiBelege() {
 
       <FlexBox alignItems="Center" justifyContent="SpaceBetween" style={{ margin: '0.25rem 0 0.5rem', gap: '1rem' }} wrap="Wrap">
         <Title level="H5">{geladen?.konto ? `${geladen.konto} ${kontoName ?? ''}` : 'Alle Konten'} · {dat(geladen?.von)} – {dat(geladen?.bis)}</Title>
-        <SegmentedButton onSelectionChange={(e) => setTab((e.detail.selectedItems[0] as HTMLElement).dataset.key as typeof tab)}>
-          <SegmentedButtonItem data-key="alle" selected={tab === 'alle'}>Alle ({zeilen.length})</SegmentedButtonItem>
-          <SegmentedButtonItem data-key="ohne" selected={tab === 'ohne'}>Ohne Belege ({ohne})</SegmentedButtonItem>
-          <SegmentedButtonItem data-key="mit" selected={tab === 'mit'}>Mit Belegen ({zeilen.length - ohne})</SegmentedButtonItem>
-        </SegmentedButton>
+        <FlexBox wrap="Wrap" style={{ gap: '1rem' }}>
+          {sicht === 'liste' && (
+            <SegmentedButton onSelectionChange={(e) => setTab((e.detail.selectedItems[0] as HTMLElement).dataset.key as typeof tab)}>
+              <SegmentedButtonItem data-key="alle" selected={tab === 'alle'}>Alle ({zeilen.length})</SegmentedButtonItem>
+              <SegmentedButtonItem data-key="ohne" selected={tab === 'ohne'}>Ohne Belege ({ohne})</SegmentedButtonItem>
+              <SegmentedButtonItem data-key="mit" selected={tab === 'mit'}>Mit Belegen ({zeilen.length - ohne})</SegmentedButtonItem>
+            </SegmentedButton>
+          )}
+          <SegmentedButton accessibleName="Anzeige" onSelectionChange={(e) => setSicht((e.detail.selectedItems[0] as HTMLElement).dataset.key as typeof sicht)}>
+            <SegmentedButtonItem data-key="liste" icon="list" selected={sicht === 'liste'}>Liste</SegmentedButtonItem>
+            <SegmentedButtonItem data-key="tkonten" icon="table-view" selected={sicht === 'tkonten'}>T-Konten</SegmentedButtonItem>
+          </SegmentedButton>
+        </FlexBox>
       </FlexBox>
 
-      {buchen && init?.paperless && (
+      {sicht === 'tkonten' && <TKontenSicht filter={geladen} stand={stand} onBeleg={setBelege} />}
+
+      {sicht === 'liste' && buchen && init?.paperless && (
         <Label wrappingType="Normal" style={{ display: 'block', marginBottom: '0.25rem' }}>
           Belege ablegen: Datei auf die Spalte „Belege“ einer Buchung ziehen – oder Belege öffnen und Screenshot mit Strg+V einfügen.
           Ohne Buchung (Strg+V auf dieser Seite, Ablagefeld links) entsteht ein offener Beleg, den der Bankimport vorschlägt.
         </Label>
       )}
-      <AnalyticalTable minRows={1}
+      {sicht === 'liste' && <AnalyticalTable minRows={1}
         key={`${geladen?.von}|${geladen?.bis}|${geladen?.konto}|${tab}|${tage.length}`}
         columns={aktionenVorn(columns)}
         data={gefiltert}
@@ -318,7 +337,7 @@ export function FiBelege() {
         }}
         visibleRows={Math.max(gefiltert.length + tage.length, 1)}
         noDataText={geladen ? 'Keine Buchungen im Zeitraum' : 'Zeitraum und Konto wählen, dann „Go“'}
-      />
+      />}
 
       {init && (
         <BankimportDialog open={!!bank} modus={bank || 'bank'} start={konto} konten={init.konten} bankkonten={init.bankkonten} manuellKonten={init.manuellKonten}
@@ -329,6 +348,7 @@ export function FiBelege() {
       <ZuordnenDialog open={!!zuordnen} ziele={zuordnen ?? []} titel={`Dokumente zuordnen – ${zuordnen?.length ?? 0} Buchung(en) markiert`}
                       onClose={() => setZuordnen(null)} onDone={neuLaden} />
       <StornoDialog zeile={stornoZ} onClose={() => setStornoZ(null)} onDone={(t) => { toast(t); setOk(t); neuLaden(); }} />
+      <TKontenDialog internenr={tkNr} onClose={() => setTkNr(null)} onBeleg={setBelege} />
       <NotizenDialog zeile={notizZ} onClose={() => setNotizZ(null)} onChanged={neuLaden} />
       <GegenkontoDialog zeile={gkZ} onClose={() => setGkZ(null)} onDone={neuLaden} />
       <PeriodenDialog open={perioden} jahr={Number(bis.slice(0, 4)) || new Date().getFullYear()} edit={can('tco.fi:periode')}

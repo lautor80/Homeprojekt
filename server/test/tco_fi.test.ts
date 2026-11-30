@@ -255,6 +255,21 @@ test('FI Splitbuchung: Hallenrechnung nach Erlöskonten der Produkte aufteilen',
   const [tz] = await sql`select betrag::float8 as b from tco.rgtz where rgnr_txt = '2026_102' and fibeleg = ${nr}`;
   assert.equal(tz.b, 50);
 
+  // T-Konten: die Aufteilung zeigt alle Gegenkonten der Buchung; in der Liste trägt die Bankzeile die Anzahl Gegenkontierungen
+  let tk = await call('GET', `${F}/tkonten?internenr=${nr}`);
+  assert.equal(tk.status, 200, JSON.stringify(tk.body));
+  assert.deepEqual(tk.body.konten.map((x: { konto: string; summeSoll: number; summeHaben: number }) => [x.konto, x.summeSoll, x.summeHaben]),
+    [['1200', 60, 0], ['8003', 0, 33.33], ['8005', 0, 16.67], ['8100', 0, 10]]);
+  const li = await call('GET', `${F}/buchungen?von=2026-11-11&bis=2026-11-11&konto=1200`);
+  assert.equal(li.body.zeilen.find((x: { internenr: string }) => x.internenr === nr).gegen, 3);
+  tk = await call('GET', `${F}/tkonten?von=2026-11-11&bis=2026-11-11&konto=1200`);
+  assert.equal(tk.body.konten[0].konto, '1200');
+  assert.equal(typeof tk.body.konten[0].vortrag, 'number', 'Geldkonto der Auswahl trägt den Vortrag');
+  assert.equal(tk.body.konten[0].saldo, Math.round((tk.body.konten[0].vortrag + tk.body.konten[0].summeSoll - tk.body.konten[0].summeHaben) * 100) / 100);
+  assert.ok(tk.body.konten.slice(1).every((x: { vortrag: number | null }) => x.vortrag === null));
+  assert.equal((await call('GET', `${F}/tkonten?internenr=9999999`)).status, 400);
+  assert.equal((await call('GET', `${F}/tkonten?konto=1200`)).status, 400);
+
   // Storno löst die Teilzahlung wieder
   r = await call('POST', `${F}/storno`, { internenr: nr, grund: 'Test' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
