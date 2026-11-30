@@ -92,3 +92,9 @@ export interface TKonto {
   konto: string; name: string; vortrag: number | null; soll: TPosten[]; haben: TPosten[];
   summeSoll: number; summeHaben: number; saldo: number;
 }
+/** Buchungssatz einer Buchung (`GET /fi/tkonten?internenr=`): ein T für den ganzen Beleg */
+export interface SatzZeile { konto: string; name: string; posnr: number; text: string; betrag: number }
+export interface Buchungssatz {
+  internenr: string; datum: string; belnr: string; anhaenge: number; storniert: string | null; stornoZu: string | null;
+  soll: SatzZeile[]; haben: SatzZeile[]; summeSoll: number; summeHaben: number; ausgeglichen: boolean;
+}

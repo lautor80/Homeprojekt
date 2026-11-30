@@ -260,6 +260,10 @@ test('FI Splitbuchung: Hallenrechnung nach Erlöskonten der Produkte aufteilen',
   assert.equal(tk.status, 200, JSON.stringify(tk.body));
   assert.deepEqual(tk.body.konten.map((x: { konto: string; summeSoll: number; summeHaben: number }) => [x.konto, x.summeSoll, x.summeHaben]),
     [['1200', 60, 0], ['8003', 0, 33.33], ['8005', 0, 16.67], ['8100', 0, 10]]);
+  // … und als Buchungssatz: ein T für den ganzen Beleg, Soll = Haben
+  assert.deepEqual(tk.body.satz.soll.map((x: { konto: string; betrag: number }) => [x.konto, x.betrag]), [['1200', 60]]);
+  assert.deepEqual(tk.body.satz.haben.map((x: { konto: string; betrag: number }) => [x.konto, x.betrag]), [['8003', 33.33], ['8005', 16.67], ['8100', 10]]);
+  assert.deepEqual([tk.body.satz.internenr, tk.body.satz.summeSoll, tk.body.satz.summeHaben, tk.body.satz.ausgeglichen], [nr, 60, 60, true]);
   const li = await call('GET', `${F}/buchungen?von=2026-11-11&bis=2026-11-11&konto=1200`);
   assert.equal(li.body.zeilen.find((x: { internenr: string }) => x.internenr === nr).gegen, 3);
   tk = await call('GET', `${F}/tkonten?von=2026-11-11&bis=2026-11-11&konto=1200`);

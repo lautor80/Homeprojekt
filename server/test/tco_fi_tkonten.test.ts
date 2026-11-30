@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tkontenBilden, type TZeile } from '../../modules/tco/server/fi/tkonten.js';
+import { buchungssatzBilden, tkontenBilden, type TZeile } from '../../modules/tco/server/fi/tkonten.js';
 
 const z = (internenr: string, konto: string, posnr: number, soll: number, haben: number, mehr: Partial<TZeile> = {}): TZeile => ({
   internenr, konto, kontoName: `Konto ${konto}`, posnr, datum: '2026-11-11', text: `Buchung ${internenr}`, soll, haben,
@@ -45,4 +45,30 @@ test('T-Konten: mehrere Positionen auf einem Konto, Storno und Reihenfolge nach 
   assert.equal(k[0].haben[0].stornoZu, '0000000005');
   assert.equal(k[0].vortrag, null);
   assert.deepEqual(tkontenBilden([]), []);
+});
+
+test('Buchungssatz: ein T für den ganzen Beleg – jede Zeile einmal, voller Text, Soll = Haben', () => {
+  const lang = 'Winterhallenrunde HE40 7.11.2026, Winterhallenrunde HE40 21.11.2026 2026_084';
+  const satz = buchungssatzBilden(tkontenBilden([
+    z('0000036665', '8009', 0, 0, 35.62, { text: lang, belnr: '714', anhaenge: 1 }),
+    z('0000036665', '1200', 0, 107.62, 0, { text: 'Konstantin Born Rechnung 2026084', belnr: '714', anhaenge: 1 }),
+    z('0000036665', '8003', 1, 0, 12, { text: 'Hallenrechnung 2026_084 Rest', belnr: '714', anhaenge: 1 }),
+    z('0000036665', '8003', 0, 0, 60, { text: 'Hallenrechnung 2026_084', belnr: '714', anhaenge: 1 }),
+  ]))!;
+  assert.deepEqual(satz.soll, [{ konto: '1200', name: 'Konto 1200', posnr: 0, text: 'Konstantin Born Rechnung 2026084', betrag: 107.62 }]);
+  assert.deepEqual(satz.haben.map((x) => [x.konto, x.posnr, x.betrag]), [['8003', 0, 60], ['8003', 1, 12], ['8009', 0, 35.62]], 'nach Konto, dann Position');
+  assert.equal(satz.haben[2].text, lang, 'Text ungekürzt');
+  assert.deepEqual([satz.summeSoll, satz.summeHaben, satz.ausgeglichen], [107.62, 107.62, true]);
+  assert.deepEqual([satz.internenr, satz.datum, satz.belnr, satz.anhaenge, satz.storniert, satz.stornoZu], ['0000036665', '2026-11-11', '714', 1, null, null]);
+});
+
+test('Buchungssatz: Storno-Kennzeichen, unausgeglichene Zeilen und leere Buchung', () => {
+  const storno = buchungssatzBilden(tkontenBilden([
+    z('0000000006', '1200', 0, 0, 36, { stornoZu: '0000000005' }), z('0000000006', '8003', 0, 36, 0, { stornoZu: '0000000005' }),
+  ]))!;
+  assert.equal(storno.stornoZu, '0000000005');
+  assert.deepEqual([storno.soll[0].konto, storno.haben[0].konto, storno.ausgeglichen], ['8003', '1200', true]);
+  const schief = buchungssatzBilden(tkontenBilden([z('0000000007', '1200', 0, 10, 0), z('0000000007', '8003', 0, 0, 9.99)]))!;
+  assert.deepEqual([schief.summeSoll, schief.summeHaben, schief.ausgeglichen], [10, 9.99, false]);
+  assert.equal(buchungssatzBilden([]), null);
 });
