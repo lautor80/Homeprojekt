@@ -15,7 +15,7 @@ import {
   belegEntfernen, belegeZuordnen, notizAnlegen, rechnungVerknuepfen, stornieren, umsaetzeBuchen, type Umsatz,
 } from './buchen.js';
 import { bankAbgleich } from './bank.js';
-import { tkontenLesen } from './tkonten.js';
+import { buchungssatzBilden, tkontenLesen } from './tkonten.js';
 import { abgeschlossenBis, abschliessen, oeffnen, periodenLesen } from './perioden.js';
 import { P_BANK, bankSchutz } from '../bankdaten.js';
 import { belegLesen, offeneBelege, zuordnungLoesen, zuordnungMelden, type OffenerBeleg } from './belege.js';
@@ -115,13 +115,13 @@ export async function fiRoutes(app: FastifyInstance) {
     };
   });
 
-  /** T-Konten-Sicht: zu Zeitraum und Konto (wie die Liste) oder zu einer Buchung (Absprung aus der Zeile) */
+  /** T-Konten-Sicht: zu Zeitraum und Konto (wie die Liste) oder zu einer Buchung (Absprung aus der Zeile, zusätzlich als Buchungssatz) */
   app.get('/fi/tkonten', { preHandler: requireAuth(P_FI.display) }, async (req) => {
     const q = z.object({ von: datum.optional(), bis: datum.optional(), konto: z.string().optional(), internenr: nr.optional() }).parse(req.query);
     if (q.internenr) {
       const konten = await tkontenLesen(DB, { internenr: q.internenr });
       if (!konten.length) throw new BusinessError(`Buchung ${q.internenr} nicht gefunden`);
-      return { konten };
+      return { konten, satz: buchungssatzBilden(konten) };
     }
     if (!q.von || !q.bis) throw new BusinessError('Bitte einen vollständigen Zeitraum angeben');
     if (q.von > q.bis) throw new BusinessError('Der Zeitraum ist vertauscht (Von nach Bis)');

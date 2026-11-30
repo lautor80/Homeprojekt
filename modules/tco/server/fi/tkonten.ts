@@ -50,6 +50,37 @@ export function tkontenBilden(zeilen: TZeile[], vorn: string | null = null, vort
     || Number(a.konto) - Number(b.konto) || a.konto.localeCompare(b.konto));
 }
 
+/** Eine Zeile des Buchungssatzes: Konto mit Text und Betrag auf der Soll- oder Habenseite */
+export interface SatzZeile { konto: string; name: string; posnr: number; text: string; betrag: number }
+/** Buchungssatz einer einzelnen Buchung – ein T für den ganzen Beleg: links alle Sollzeilen, rechts alle Habenzeilen */
+export interface Buchungssatz {
+  internenr: string; datum: string; belnr: string; anhaenge: number; storniert: string | null; stornoZu: string | null;
+  soll: SatzZeile[]; haben: SatzZeile[]; summeSoll: number; summeHaben: number;
+  /** Soll und Haben sind gleich hoch */
+  ausgeglichen: boolean;
+}
+
+/**
+ * Buchungssatz aus den T-Konten einer Buchung: jede gebuchte Zeile genau einmal, ohne Saldo- und Summenzeilen
+ * je Konto. Die Reihenfolge je Seite folgt der Kontonummer, dann der Position. Leer = keine Buchung.
+ */
+export function buchungssatzBilden(konten: TKonto[]): Buchungssatz | null {
+  const erster = konten.flatMap((k) => [...k.soll, ...k.haben])[0];
+  if (!erster) return null;
+  const seite = (s: 'soll' | 'haben'): SatzZeile[] => konten
+    .flatMap((k) => k[s].map((p) => ({ konto: k.konto, name: k.name, posnr: p.posnr, text: p.text, betrag: p.betrag })))
+    .sort((a, b) => Number(a.konto) - Number(b.konto) || a.konto.localeCompare(b.konto) || a.posnr - b.posnr);
+  const soll = seite('soll');
+  const haben = seite('haben');
+  const summeSoll = runden(soll.reduce((s, z) => s + z.betrag, 0));
+  const summeHaben = runden(haben.reduce((s, z) => s + z.betrag, 0));
+  return {
+    internenr: erster.internenr, datum: erster.datum, belnr: erster.belnr, anhaenge: erster.anhaenge,
+    storniert: erster.storniert, stornoZu: erster.stornoZu,
+    soll, haben, summeSoll, summeHaben, ausgeglichen: summeSoll === summeHaben,
+  };
+}
+
 /**
  * T-Konten lesen – entweder zu einer Buchung (interne Nummer) oder zu Zeitraum und Konto: dann alle Zeilen der
  * Buchungen, die das Konto im Zeitraum berühren (leer = alle Buchungen des Zeitraums).

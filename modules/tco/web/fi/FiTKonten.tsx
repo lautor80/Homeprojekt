@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BusyIndicator, Button, Dialog, Icon, Label, Link, MessageStrip, Text, Title } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, Dialog, Icon, Label, Link, MessageStrip, ObjectStatus, Text, Title } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api, qs } from '@core/api';
 import { dat, eur } from '../util';
-import { F, type TKonto, type TPosten } from './typen';
+import { F, type Buchungssatz, type SatzZeile, type TKonto, type TPosten } from './typen';
 
 const rand = '2px solid var(--sapContent_ForegroundBorderColor)';
 const zeile: React.CSSProperties = { display: 'flex', gap: '0.5rem', alignItems: 'baseline', padding: '0.125rem 0', minWidth: 0 };
@@ -62,9 +62,9 @@ function TKontoBox({ k, onBeleg }: { k: TKonto; onBeleg: (internenr: string) => 
   );
 }
 
-/** T-Konten-Sicht der FI-Belege: zu Zeitraum und Konto (Anzeigeoption der Liste) oder zu einer Buchung (Absprung aus der Zeile) */
+/** T-Konten-Sicht der FI-Belege zu Zeitraum und Konto (Anzeigeoption der Liste); die einzelne Buchung zeigt der Dialog als Buchungssatz */
 export function TKontenSicht({ filter, stand, onBeleg }: {
-  filter: { von: string; bis: string; konto: string } | { internenr: string } | null;
+  filter: { von: string; bis: string; konto: string } | null;
   /** ändert sich nach jeder Aktion in der Liste – lädt die Sicht neu */
   stand?: unknown;
   onBeleg: (internenr: string) => void;
@@ -96,12 +96,73 @@ export function TKontenSicht({ filter, stand, onBeleg }: {
   );
 }
 
-/** Absprung aus einer Zeile der FI-Belege: T-Konten einer einzelnen Buchung mit allen Gegenkontierungen */
+/** Eine Seite des Buchungssatzes: je gebuchter Zeile Konto, voller Text (umbrechend) und Betrag */
+function SatzSeite({ titel, zeilen, rechts }: { titel: string; zeilen: SatzZeile[]; rechts?: boolean }) {
+  return (
+    <div style={{ padding: rechts ? '0 0.25rem 0 0.75rem' : '0 0.75rem 0 0.25rem', borderLeft: rechts ? rand : undefined, minWidth: 0 }}>
+      <div style={{ padding: '0.25rem 0', borderBottom: rand }}><Label>{titel}</Label></div>
+      {zeilen.map((z, i) => (
+        <div key={`${z.konto}|${z.posnr}`} style={{ padding: '0.5rem 0', borderTop: i ? '1px solid var(--sapList_BorderColor)' : undefined }}>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline' }}>
+            <Title level="H6" wrappingType="Normal" style={{ minWidth: 0 }}>{z.konto} {z.name}</Title>
+            <Text style={zahl}>{eur(z.betrag)}</Text>
+          </div>
+          {z.text && <Label wrappingType="Normal" style={{ display: 'block' }}>{z.text}</Label>}
+        </div>
+      ))}
+      {!zeilen.length && <Label style={{ display: 'block', padding: '0.5rem 0' }}>keine Zeile</Label>}
+    </div>
+  );
+}
+
+/** Buchungssatz einer Buchung – ein T für den ganzen Beleg: links Soll, rechts Haben, jeder Betrag genau einmal */
+function BuchungssatzSicht({ satz, onBeleg }: { satz: Buchungssatz; onBeleg: (internenr: string) => void }) {
+  const storno = !!satz.storniert || !!satz.stornoZu;
+  return (
+    <div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem 1rem', alignItems: 'center', marginBottom: '0.75rem' }}>
+        <Text>{dat(satz.datum)}</Text>
+        <Link onClick={() => onBeleg(satz.internenr)}>{satz.belnr ? `ext. ${satz.belnr}` : satz.internenr}</Link>
+        <span style={{ display: 'inline-flex', gap: '0.25rem', alignItems: 'center' }}>
+          <Icon name={satz.anhaenge ? 'attachment' : 'alert'} design={satz.anhaenge ? 'Positive' : storno ? 'NonInteractive' : 'Critical'} />
+          <Label>{satz.anhaenge ? `${satz.anhaenge} Beleg${satz.anhaenge > 1 ? 'e' : ''}` : 'ohne Beleg'}</Label>
+        </span>
+        {satz.storniert && <ObjectStatus state="Negative">storniert durch {satz.storniert}</ObjectStatus>}
+        {satz.stornoZu && <ObjectStatus state="Critical">Storno zu {satz.stornoZu}</ObjectStatus>}
+        <span style={{ marginLeft: 'auto' }}>
+          {satz.ausgeglichen
+            ? <ObjectStatus state="Positive" showDefaultIcon>Soll = Haben · {eur(satz.summeSoll)}</ObjectStatus>
+            : <ObjectStatus state="Negative" showDefaultIcon>Soll {eur(satz.summeSoll)} ≠ Haben {eur(satz.summeHaben)}</ObjectStatus>}
+        </span>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
+        <SatzSeite titel="Soll" zeilen={satz.soll} />
+        <SatzSeite titel="Haben" zeilen={satz.haben} rechts />
+      </div>
+    </div>
+  );
+}
+
+/** Absprung aus einer Zeile der FI-Belege: Buchungssatz einer einzelnen Buchung mit allen Gegenkontierungen */
 export function TKontenDialog({ internenr, onClose, onBeleg }: { internenr: string | null; onClose: () => void; onBeleg: (internenr: string) => void }) {
+  const [satz, setSatz] = useState<Buchungssatz | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
+  useEffect(() => {
+    setSatz(null);
+    setFehler(null);
+    if (!internenr) return;
+    let aktuell = true;
+    api.get<{ satz: Buchungssatz | null }>(`${F}/tkonten${qs({ internenr })}`)
+      .then((r) => { if (aktuell) { if (r.satz) setSatz(r.satz); else setFehler('Zur Buchung gibt es keine Zeilen'); } })
+      .catch((e) => { if (aktuell) setFehler((e as Error).message); });
+    return () => { aktuell = false; };
+  }, [internenr]);
   return createPortal(
-    <Dialog open={!!internenr} headerText={`T-Konten zur Buchung ${internenr ?? ''}`} onClose={onClose} style={{ width: 'min(56rem, 95vw)' }}
+    <Dialog open={!!internenr} headerText={`T-Konto zur Buchung ${internenr ?? ''}`} onClose={onClose} style={{ width: 'min(44rem, 95vw)' }}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
-      <TKontenSicht filter={internenr ? { internenr } : null} onBeleg={onBeleg} />
+      {fehler ? <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>
+        : satz ? <BuchungssatzSicht satz={satz} onBeleg={onBeleg} />
+          : internenr ? <BusyIndicator active delay={200} /> : null}
     </Dialog>,
     document.body,
   );
