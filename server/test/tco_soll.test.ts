@@ -247,6 +247,47 @@ test('Sollstellung: nicht abgerechnete Beiträge des Vormonats werden nachgeholt
   assert.ok(laufFeb > 0);
 });
 
+test('Sollstellung: Familienbeitrag wird je Familie nur einmal eingezogen', async () => {
+  // Mutter (Zahlerin) mit Kind über den Zahler und Vater über die Familienverknüpfung – alle drei mit Vertrag der Familienart;
+  // die weiteren Personen wie nach dem Mitgliedsantrag mit 0 € und ohne Kennzeichen „individuell“
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, zahlungsart, iban1, adrnrkih, einzuglastmandliegtvor, mitglnrn)
+            values ('0000000081', 'Dana', 'Familie', 'L', 'DE02120300000000202051', null, 'J', '181'),
+                   ('0000000082', 'Lio', 'Kind', 'L', null, '0000000081', 'J', '182'),
+                   ('0000000083', 'Tor', 'Partner', 'L', 'DE02500105170137075030', null, 'J', '183')`;
+  await sql`insert into tco.sepa (adrnr, mandatsnr, status, angelegtam) values ('0000000081', 'TCO-181', 'X', '2020-01-01'), ('0000000083', 'TCO-183', 'X', '2020-01-01')`;
+  await sql`insert into tco.familienverknuepfungen (adrnr_a, adrnr_b) values ('0000000081', '0000000083')`;
+  await sql`insert into tco.beitrag_pr (art, gueltig_ab, betrag) values ('05', '2020-01-01', 125)`;
+  await sql`insert into tco.vertraege (adrnr, vertragnr, art, artname, mitglnr, sollstellung, vertragbegin, betrag)
+            values ('0000000081', '1', '05', 'Mitgliedsbeitrag Familien', '181', 'halbjährlich', '2026-01-01', 125),
+                   ('0000000082', '1', '05', 'Mitgliedsbeitrag Familien', '182', 'halbjährlich', '2026-01-01', 0),
+                   ('0000000083', '1', '05', 'Mitgliedsbeitrag Familien', '183', 'halbjährlich', '2026-01-01', 0)`;
+  const fam = (x: any) => ['0000000081', '0000000082', '0000000083'].includes(x.adrnr);
+  const mb = (sollper: string, faellig: string) => ({ sollper, mitMb: true, mitJt: false, faellig, ohne: [] });
+
+  let r = await call('POST', `${S}/vorschlag`, mb('202707', '2027-07-02'));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.pos.filter(fam).map((p: any) => [p.adrnr, p.betrag]), [['0000000081', 125]]);
+  assert.deepEqual(r.body.excl.filter(fam).map((p: any) => [p.adrnr, p.grund, p.meldung]).sort(), [
+    ['0000000082', 'Im Familienbeitrag enthalten', 'Im Familienbeitrag von Dana Familie enthalten'],
+    ['0000000083', 'Im Familienbeitrag enthalten', 'Im Familienbeitrag von Dana Familie enthalten'],
+  ]);
+
+  // Lauf: nur eine Position der Familie; danach bleibt es dabei (Mutter „bereits eingezogen“, die anderen enthalten)
+  r = await call('POST', `${S}/laeufe`, mb('202707', '2027-07-02'));
+  assert.equal(r.body.ok, true, JSON.stringify(r.body));
+  const eingezogen = await sql`select adrnr from tco.soll_pos where sollper = '202707' and adrnr in ('0000000081', '0000000082', '0000000083')`;
+  assert.deepEqual(eingezogen.map((z) => z.adrnr), ['0000000081']);
+  r = await call('POST', `${S}/vorschlag`, mb('202707', '2027-07-02'));
+  assert.equal(r.body.pos.filter(fam).length, 0);
+  assert.deepEqual(r.body.excl.filter(fam).map((p: any) => [p.adrnr, p.grund]).sort(),
+    [['0000000081', 'Bereits eingezogen'], ['0000000082', 'Im Familienbeitrag enthalten'], ['0000000083', 'Im Familienbeitrag enthalten']]);
+
+  // Folgemonat: Die enthaltenen Verträge standen in keinem Lauf – nachgeholt werden sie trotzdem nicht
+  r = await call('POST', `${S}/vorschlag`, mb('202708', '2027-08-03'));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.pos.filter(fam).length, 0);
+});
+
 /** Minimaler ZIP-Schreiber für den Test (gerade Einträge deflate, ungerade stored) */
 function zipErzeugen(dateien: [string, string][]): Buffer {
   const lokal: Buffer[] = []; const zentral: Buffer[] = []; let off = 0;
