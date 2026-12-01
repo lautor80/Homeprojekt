@@ -34,6 +34,8 @@ export type FestArt = 'TRAINING' | 'SCHNUPPER' | 'SPERRE' | 'VERANSTALTUNG';
 export const FEST_ARTEN: Record<FestArt, string> = { TRAINING: 'Training', SCHNUPPER: 'Schnuppertraining', SPERRE: 'Sperrzeit', VERANSTALTUNG: 'Veranstaltung' };
 export interface Belegt {
   von: string; bis: string; eigen: boolean; reserviert?: boolean; abo?: boolean;
+  /** kein Termin, sondern die gerade gewählte Zeit (Spielpartner finden): hervorgehoben wie eine eigene Buchung, mit diesem Text */
+  auswahl?: string;
   /** id/einmalig/portal nur in der Platzverwaltung (#11): einzelne Termine ändern, alle kopieren */
   fest?: { art: FestArt; bezeichnung: string; hinweis: string | null; id?: number; einmalig?: boolean; portal?: boolean };
   bid?: string; art?: 'Einzel' | 'Abo'; betrag?: number | null; aenderbar?: boolean; kunde?: string; text?: string | null;
@@ -680,7 +682,8 @@ export function Kalender({ tag, plaetze, onFrei, onEigen, onKopieren, onDetails,
                           title={details ? (b.wunsch ? 'Klicken: Abo-Wunsch anzeigen' : 'Klicken: ändern · Doppelklick: Details') : undefined}
                           style={{ top: y(von), height: h(Math.max(bis - von, 15)) }} onClick={(ev) => blockKlick(ev, p, b, !!klickbar)}>
                     <span className="portal-pb__block-zeit">{b.von}–{b.bis}</span>
-                    {b.eigen && <span className="portal-pb__block-text">{b.art === 'Abo' ? 'Mein Abo' : 'Meine Buchung'} · {preisText(b)}</span>}
+                    {b.auswahl && <span className="portal-pb__block-text">{b.auswahl}</span>}
+                    {b.eigen && !b.auswahl && <span className="portal-pb__block-text">{b.art === 'Abo' ? 'Mein Abo' : 'Meine Buchung'} · {preisText(b)}</span>}
                     {b.fest && <span className="portal-pb__block-text" title={b.fest.hinweis ?? undefined}>{b.fest.bezeichnung}</span>}
                     {b.fest?.hinweis && <span className="portal-pb__block-text portal-pb__block-notiz">{b.fest.hinweis}</span>}
                     {b.reserviert && <span className="portal-pb__block-text">{b.abo ? 'Reserviert' : 'Wird gerade gebucht'}{admin && b.kunde ? ` · ${b.abo ? 'Abo ' : ''}${b.kunde}` : ''}</span>}

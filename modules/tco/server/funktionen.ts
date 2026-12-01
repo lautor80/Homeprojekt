@@ -219,7 +219,7 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
   },
   {
     id: F_SP_PRUEFUNG, app: 'Spielpartner finden', text: 'Platzprüfung beim Gesuch',
-    beschreibung: 'Beim Aufgeben eines Gesuchs mit festem Termin prüfen, ob in der Halle bzw. auf den Freiplätzen noch ein Platz frei ist. Abgeschaltet wird jedes Gesuch angenommen.',
+    beschreibung: 'Datum und Zeit eines Gesuchs im Tageskalender wählen: nur buchbare Plätze, Buchungszeiten, Raster und Dauer wie in „Platz buchen“, und nur wenn noch ein Platz frei ist. Abgeschaltet gibt es einfache Eingabefelder, und jedes Gesuch wird angenommen.',
     hinweis: 'Es wird in keinem Fall ein Platz reserviert oder gebucht.',
   },
 ];

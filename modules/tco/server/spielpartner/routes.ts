@@ -11,7 +11,7 @@ import { jetzt } from '../platz/logik.js';
 import { PUSH } from '../push.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
-  anfrage, gesuchAendern, gesuchAnlegen, gesuchZurueck, profilLesen, profilSichern, spielerLesen, uebersicht, verfuegbarLesen, werLesen, zusageAnlegen,
+  anfrage, gesuchAendern, gesuchAnlegen, gesuchZurueck, tagFuerGesuch, profilLesen, profilSichern, spielerLesen, uebersicht, verfuegbarLesen, werLesen, zusageAnlegen,
   zusageBeantworten, zusageZurueck, type Nachricht, type Schalter, type Wer,
 } from './logik.js';
 import { darfOrt, minuten, terminFehler } from './regeln.js';
@@ -21,8 +21,8 @@ import { darfOrt, minuten, terminFehler } from './regeln.js';
  *
  *  - Halle: Mitglieder und externe Hallennutzer (Funktion „Hallennutzer ohne Mitgliedschaft“, abschaltbar);
  *    Freiplatz und „Ort egal“: nur Mitglieder untereinander. Jugendliche und Erwachsene ohne Einschränkung.
- *  - Beim Aufgeben eines Gesuchs mit festem Termin wird geprüft, ob noch ein Platz frei ist (Funktion „Platzprüfung“,
- *    abschaltbar). Es entsteht KEINE Reservierung – gebucht wird nach der Zusage in „Platz buchen“.
+ *  - Beim Aufgeben eines Gesuchs mit festem Termin wird geprüft, ob noch ein Platz frei ist und ob der Zeitraum zu den
+ *    Einstellungen der Plätze passt – Buchungszeiten, Raster, Dauer, Vorlauf (Funktion „Platzprüfung“, abschaltbar). Es entsteht KEINE Reservierung – gebucht wird nach der Zusage in „Platz buchen“.
  *  - Eigene Gesuche lassen sich ändern (abschaltbar): Ändern sich Termin, Ort oder Spielform, sind die Zusagen zurückgesetzt.
  *  - Benachrichtigung bei Zusage, Annahme, Ablehnung, Absage und Anfrage: Push aufs Handy (abwählbar unter
  *    „Benachrichtigungen“) und E-Mail.
@@ -85,6 +85,12 @@ export async function spielpartnerRoutes(app: FastifyInstance) {
 
   app.get('/spielpartner', selbst, async (req) => uebersicht(DB, await wer(req), schalter()));
 
+  /** Tageskalender zum Aussuchen von Datum und Zeit: nur an diesem Tag buchbare Plätze, mit ihren Buchungszeiten und Einheiten */
+  app.get('/spielpartner/tag', selbst, async (req) => {
+    const q = z.object({ datum: tag }).parse(req.query);
+    return tagFuerGesuch(DB, await wer(req), q.datum, schalter());
+  });
+
   /** Ist zur gewünschten Zeit noch ein Platz frei? Reine Auskunft – reserviert nichts. */
   app.get('/spielpartner/verfuegbar', selbst, async (req) => {
     const q = z.object({ datum: tag, von: zeit, bis: zeit, ort }).parse(req.query);
@@ -93,7 +99,7 @@ export async function spielpartnerRoutes(app: FastifyInstance) {
     const j = jetzt();
     const fehler = terminFehler(q.datum, minuten(q.von), minuten(q.bis), j.datum, j.min);
     if (fehler) throw new BusinessError(fehler);
-    if (!funktionAktiv(F_SP_PRUEFUNG)) return { frei: [], eigen: [], text: '', geprueft: false };
+    if (!funktionAktiv(F_SP_PRUEFUNG)) return { frei: [], eigen: [], grund: null, text: '', geprueft: false };
     return { ...(await verfuegbarLesen(DB, w, q.datum, minuten(q.von), minuten(q.bis), q.ort)), geprueft: true };
   });
 

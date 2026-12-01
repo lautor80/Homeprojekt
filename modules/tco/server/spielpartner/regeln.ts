@@ -67,25 +67,65 @@ export function abgelaufen(g: { datum: string | null; von: number | null; guelti
 }
 
 // ---------------------------------------------------------------- Verfügbarkeit (keine Reservierung)
+/** ein Platz am gewählten Tag mit seinen Einstellungen (Buchungszeiten, Raster, Dauer, Vorlauf) und Belegungen */
 export interface TagPlatzKurz {
   name: string; art: string; zeit_von: string; zeit_bis: string; geschlossen: string | null;
+  raster: number; dauer_min: number; dauer_max: number; vorlauf_min: number; vorlauf_max: number;
   belegt: { von: string; bis: string; eigen: boolean }[];
 }
-export interface Verfuegbar { frei: string[]; eigen: string[] }
+export interface Wann { datum: string; heute: string; jetztMin: number }
+export interface Verfuegbar { frei: string[]; eigen: string[]; grund: string | null }
+
+const tageZwischen = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+const ende = (hhmm: string) => minuten(hhmm.slice(0, 5)) || 1440;
+
+/** Lässt sich der Platz an diesem Tag überhaupt buchen? Geöffnet, nicht vorbei und innerhalb des Buchungsvorlaufs. */
+export function tagBuchbar(p: Pick<TagPlatzKurz, 'geschlossen' | 'vorlauf_max'>, w: Pick<Wann, 'datum' | 'heute'>): boolean {
+  const tage = tageZwischen(w.heute, w.datum);
+  return !p.geschlossen && tage >= 0 && tage <= p.vorlauf_max;
+}
+
+/**
+ * Passt der Zeitraum zu den Einstellungen des Platzes? Gleiche Regeln wie in „Platz buchen“ (platz/logik.ts regelnPruefen):
+ * Buchungszeiten, Raster (Einheiten), Mindest- und Höchstdauer, Vorlauf. Text des Fehlers oder null.
+ */
+export function buchbarFehler(p: TagPlatzKurz, von: number, bis: number, w: Wann): string | null {
+  if (p.geschlossen) return `${p.name}: ${p.geschlossen}`;
+  const auf = minuten(p.zeit_von.slice(0, 5));
+  if (von < auf || bis > ende(p.zeit_bis)) return `${p.name} ist von ${p.zeit_von.slice(0, 5)} bis ${p.zeit_bis.slice(0, 5)} Uhr buchbar.`;
+  if (p.raster > 0 && ((von - auf) % p.raster || (bis - von) % p.raster)) return `${p.name}: Bitte im ${p.raster}-Minuten-Raster wählen.`;
+  if (bis - von < p.dauer_min) return `${p.name}: Mindestdauer ${p.dauer_min} Minuten.`;
+  if (bis - von > p.dauer_max) return `${p.name}: Höchstdauer ${p.dauer_max} Minuten.`;
+  const tage = tageZwischen(w.heute, w.datum);
+  const vor = tage * 1440 + von - w.jetztMin;
+  if (vor < 0) return 'Der Termin liegt in der Vergangenheit.';
+  if (vor < p.vorlauf_min * 60) return `${p.name} lässt sich nur bis ${p.vorlauf_min} Stunde(n) vor Beginn buchen.`;
+  if (tage > p.vorlauf_max) return `${p.name} lässt sich höchstens ${p.vorlauf_max} Tage im Voraus buchen.`;
+  return null;
+}
+
+const ueberlappt = (b: { von: string; bis: string }, von: number, bis: number) => minuten(b.von) < bis && ende(b.bis) > von;
 
 /**
  * Welche Plätze der gewünschten Art sind im Zeitraum frei, auf welchen hat man selbst schon gebucht?
- * Ein Platz gilt als frei, wenn er geöffnet ist, der Zeitraum in seinen Buchungszeiten liegt und nichts überlappt.
+ * Frei ist ein Platz, wenn der Zeitraum zu seinen Einstellungen passt (buchbarFehler) und nichts überlappt.
+ * `grund`: warum kein Platz infrage kommt, wenn es an den Einstellungen liegt (sonst ist schlicht alles belegt).
  */
-export function verfuegbar(tag: TagPlatzKurz[], ort: Ort, von: number, bis: number): Verfuegbar {
-  const r: Verfuegbar = { frei: [], eigen: [] };
+export function verfuegbar(tag: TagPlatzKurz[], ort: Ort, von: number, bis: number, w: Wann): Verfuegbar {
+  const r: Verfuegbar = { frei: [], eigen: [], grund: null };
+  const gruende: string[] = [];
+  let passend = 0;
   for (const p of tag) {
     if (ort !== 'EGAL' && p.art !== ort) continue;
-    if (p.geschlossen) continue;
-    const ueber = p.belegt.filter((b) => minuten(b.von) < bis && minuten(b.bis) > von);
-    if (ueber.some((b) => b.eigen)) { r.eigen.push(p.name); continue; }
-    if (von < minuten(p.zeit_von.slice(0, 5)) || bis > minuten(p.zeit_bis.slice(0, 5))) continue;
-    if (!ueber.length) r.frei.push(p.name);
+    if (p.belegt.some((b) => b.eigen && ueberlappt(b, von, bis))) { r.eigen.push(p.name); continue; }
+    const fehler = buchbarFehler(p, von, bis, w);
+    if (fehler) { gruende.push(fehler); continue; }
+    passend++;
+    if (!p.belegt.some((b) => ueberlappt(b, von, bis))) r.frei.push(p.name);
+  }
+  if (!r.frei.length && !r.eigen.length && !passend) {
+    const wo = ort === 'HALLE' ? 'die Halle' : ort === 'FREI' ? 'kein Freiplatz' : 'kein Platz';
+    r.grund = gruende[0] ?? `An diesem Tag ist ${wo} ${ort === 'HALLE' ? 'nicht ' : ''}buchbar.`;
   }
   return r;
 }
@@ -94,7 +134,18 @@ export function verfuegbarText(v: Verfuegbar, ort: Ort): string {
   const wo = ort === 'HALLE' ? 'in der Halle' : ort === 'FREI' ? 'auf den Freiplätzen' : 'in der Halle und auf den Freiplätzen';
   if (v.eigen.length) return `Du hast zu dieser Zeit bereits gebucht (${v.eigen.join(', ')}).`;
   if (v.frei.length) return `Noch frei ${wo}: ${v.frei.join(', ')}. Das Gesuch reserviert nichts – bitte nach der Zusage selbst buchen.`;
-  return `Zu dieser Zeit ist ${wo} kein Platz mehr frei.`;
+  return v.grund ?? `Zu dieser Zeit ist ${wo} kein Platz mehr frei.`;
+}
+
+/** Dauern, die sich auf einem Platz ab `von` wählen lassen: Mindest- bis Höchstdauer im Raster, bis zur nächsten Belegung bzw. zum Ende der Buchungszeit */
+export function moeglicheDauern(p: TagPlatzKurz, von: number): number[] {
+  const out: number[] = [];
+  const schritt = p.raster > 0 ? p.raster : 30;
+  for (let d = p.dauer_min; d <= p.dauer_max; d += schritt) {
+    if (von + d > ende(p.zeit_bis) || p.belegt.some((b) => ueberlappt(b, von, von + d))) break;
+    out.push(d);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- Spielerprofile: Wochenzeiten
