@@ -62,7 +62,7 @@ export function leererStop(): BelegStop {
 }
 export function leereErkennung(layout: BelegLayout, istFrachtauftrag = false): BelegErkennung {
   return {
-    layout, istFrachtauftrag, kunde: fehlt<BelegAnschrift>(), ordernummer: fehlt(), leistungsdatum: fehlt(), frachtpreis_vk: fehlt<number>(),
+    layout, istFrachtauftrag, kunde: fehlt<BelegAnschrift>(), ordernummer: fehlt(), leistungsdatum: fehlt(), frachtpreis_ek: fehlt<number>(),
     gewicht: fehlt<number>(), lademeter: fehlt<number>(), fahrzeugtyp: fehlt(), ladegut: fehlt(), ladeweise: fehlt(), palettentausch: fehlt(),
     besonderheiten: fehlt(), stops: [leererStop()], hinweise: [],
   };
@@ -301,6 +301,6 @@ export function genugMerkmale(e: BelegErkennung): boolean {
   const da = (f: Feld<unknown>) => f.status !== 'fehlt';
   const s = e.stops[0];
   const adresse = !!s && [s.firma, s.plzort, s.firma_e, s.plzort_e].some(da);
-  const preisOderTermin = da(e.frachtpreis_vk) || (!!s && (da(s.datum) || da(s.datum_e)));
+  const preisOderTermin = da(e.frachtpreis_ek) || (!!s && (da(s.datum) || da(s.datum_e)));
   return e.layout === 'allgemein' ? adresse && preisOderTermin : adresse || preisOderTermin;
 }

@@ -50,7 +50,9 @@ export interface BelegErkennung {
   ordernummer: Feld;
   /** = Ladedatum des ersten Stops (JJJJ-MM-TT) */
   leistungsdatum: Feld;
-  frachtpreis_vk: Feld<number>;
+  /** Preis, den der Kunde zahlt (Frachtrate, Gesamtpreis netto). Im Portal ist das „Frachtpreis EK“ – aus ihm entsteht die Rechnung;
+   *  „Frachtpreis VK“ ist der Preis an den Unternehmer und steht nie im Kundenbeleg. */
+  frachtpreis_ek: Feld<number>;
   /** in Tonnen */
   gewicht: Feld<number>;
   /** in Metern */

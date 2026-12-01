@@ -156,9 +156,9 @@ export function bestellungLesen(zeilen: string[]): BelegErkennung {
   const waren = betragZu(zeilen, /Warenwert/, true);
   const gesamtFeld = ausFunden(gesamt, 'Im Beleg stehen verschiedene Gesamtpreise.');
   const abweichend = waren.filter((w) => gesamt.length > 0 && gesamt.every((g) => g.wert !== w.wert));
-  if (gesamtFeld.status === 'eindeutig' && !abweichend.length) e.frachtpreis_vk = gesamtFeld;
-  else if (gesamt.length) e.frachtpreis_vk = ausFunden([...gesamt, ...abweichend], 'Gesamtpreis (netto) und Warenwert weichen voneinander ab.');
-  else if (waren.length) e.frachtpreis_vk = ausFunden(waren, 'Im Beleg stehen verschiedene Warenwerte.', 'Der Gesamtpreis (netto) wurde nicht gelesen; im Beleg steht nur der Warenwert.');
+  if (gesamtFeld.status === 'eindeutig' && !abweichend.length) e.frachtpreis_ek = gesamtFeld;
+  else if (gesamt.length) e.frachtpreis_ek = ausFunden([...gesamt, ...abweichend], 'Gesamtpreis (netto) und Warenwert weichen voneinander ab.');
+  else if (waren.length) e.frachtpreis_ek = ausFunden(waren, 'Im Beleg stehen verschiedene Warenwerte.', 'Der Gesamtpreis (netto) wurde nicht gelesen; im Beleg steht nur der Warenwert.');
 
   const text = zeilen.join('\n');
   const lm = lademeter(text);

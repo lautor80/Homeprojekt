@@ -70,7 +70,7 @@ export function allgemeinLesen(zeilen: string[]): BelegErkennung {
   stop.ladenummer = nr.status === 'eindeutig' && nr.wert ? textFeld(nr.wert, nr.herkunft ?? nr.wert, MAX.ladenummer, 'Ladenummer', e.hinweise) : nr;
   const o = ausFunden(order, 'Im Beleg stehen verschiedene Auftrags- bzw. Bestellnummern.');
   e.ordernummer = o.status === 'eindeutig' && o.wert ? textFeld(o.wert, o.herkunft ?? o.wert, MAX.ordernummer, 'Auftragsnummer', e.hinweise) : o;
-  e.frachtpreis_vk = ausFunden(preis, 'Im Beleg stehen verschiedene Preise.');
+  e.frachtpreis_ek = ausFunden(preis, 'Im Beleg stehen verschiedene Preise.');
 
   const text = zeilen.join('\n');
   // Gewicht: Kilogramm überall, Tonnen nur in einer Zeile mit dem Wort „Gewicht“

@@ -269,7 +269,7 @@ function kompakt(e: BelegErkennung) {
   const stop = (s: BelegStop) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, st(v as Feld)]));
   return {
     layout: e.layout, istFrachtauftrag: e.istFrachtauftrag, kunde: st(e.kunde), ordernummer: st(e.ordernummer), leistungsdatum: st(e.leistungsdatum),
-    frachtpreis_vk: st(e.frachtpreis_vk), gewicht: st(e.gewicht), lademeter: st(e.lademeter), fahrzeugtyp: st(e.fahrzeugtyp), ladegut: st(e.ladegut),
+    frachtpreis_ek: st(e.frachtpreis_ek), gewicht: st(e.gewicht), lademeter: st(e.lademeter), fahrzeugtyp: st(e.fahrzeugtyp), ladegut: st(e.ladegut),
     ladeweise: st(e.ladeweise), palettentausch: st(e.palettentausch), besonderheiten: st(e.besonderheiten), stops: e.stops.map(stop),
   };
 }
@@ -287,11 +287,11 @@ function vertragPruefen(e: BelegErkennung) {
 }
 const leer = (e: BelegErkennung) => {
   const k = kompakt(e);
-  return [k.kunde, k.ordernummer, k.leistungsdatum, k.frachtpreis_vk, k.gewicht, k.lademeter, k.fahrzeugtyp, k.besonderheiten, ...k.stops.flatMap((s) => Object.values(s))].every((x) => x === 'fehlt');
+  return [k.kunde, k.ordernummer, k.leistungsdatum, k.frachtpreis_ek, k.gewicht, k.lademeter, k.fahrzeugtyp, k.besonderheiten, ...k.stops.flatMap((s) => Object.values(s))].every((x) => x === 'fehlt');
 };
 
 const BESTELLUNG_SOLL = {
-  layout: 'bestellung', istFrachtauftrag: true, kunde: 'unklar', ordernummer: '470011', leistungsdatum: '2027-03-15', frachtpreis_vk: 480, gewicht: 1.2, lademeter: 6.2,
+  layout: 'bestellung', istFrachtauftrag: true, kunde: 'unklar', ordernummer: '470011', leistungsdatum: '2027-03-15', frachtpreis_ek: 480, gewicht: 1.2, lademeter: 6.2,
   fahrzeugtyp: 'fehlt', ladegut: 'fehlt', ladeweise: 'fehlt', palettentausch: 'fehlt',
   besonderheiten: 'Kontakt laut Beleg: +32 2 555 01 31\nLieferbedingung: frei Haus',
   stops: [{
@@ -302,7 +302,7 @@ const BESTELLUNG_SOLL = {
 const LADEAUFTRAG_SOLL = {
   layout: 'ladeauftrag', istFrachtauftrag: true,
   kunde: { name: 'Musterholz GmbH & Co. KG', strasse: 'Beispieler Strasse 109', land: null, plz: '54321', ort: 'Musterheim am See' },
-  ordernummer: '88001234', leistungsdatum: '2027-01-11', frachtpreis_vk: 1275, gewicht: 18.25, lademeter: 'fehlt', fahrzeugtyp: 'LKW mit Plane 13,6',
+  ordernummer: '88001234', leistungsdatum: '2027-01-11', frachtpreis_ek: 1275, gewicht: 18.25, lademeter: 'fehlt', fahrzeugtyp: 'LKW mit Plane 13,6',
   ladegut: 'fehlt', ladeweise: 'fehlt', palettentausch: 'fehlt',
   stops: [{
     firma: 'Musterholz GmbH & Co. KG', strasse: 'Beispieler Strasse 109', land: 'unklar', plzort: '54321 Musterheim am See', ladenummer: 'fehlt', datum: '2027-01-11', zeit: 'fehlt',
@@ -324,7 +324,7 @@ for (const [form, text] of [['pdftotext', BESTELLUNG_PDF], ['Texterkennung', BES
     ]);
     assert.match(e.kunde.hinweis ?? '', /zwei Firmen/);
     assert.ok(e.hinweise.some((h) => /verschiedene Firmen/.test(h)));
-    assert.match(e.frachtpreis_vk.herkunft ?? '', /Gesamtpreis \(netto\)/);
+    assert.match(e.frachtpreis_ek.herkunft ?? '', /Gesamtpreis \(netto\)/);
     assert.match(e.stops[0].ladenummer.herkunft ?? '', /Ladenr/);
     assert.match(e.gewicht.herkunft ?? '', /1\.200 kg/);
   });
@@ -350,15 +350,15 @@ test('Bestellung: dieselbe Firma in Briefkopf und Grußformel bzw. nur eine Firm
 
 test('Bestellung: Gesamtpreis und Warenwert weichen ab → Preis unklar mit beiden Kandidaten', () => {
   const pdf = belegErkennen(BESTELLUNG_PDF.replace('Gesamtpreis (netto)          480,00   EUR', 'Gesamtpreis (netto)          455,00   EUR'));
-  assert.equal(pdf.frachtpreis_vk.status, 'unklar');
-  assert.deepEqual(pdf.frachtpreis_vk.kandidaten.map((k) => k.wert), [455, 480]);
-  assert.match(pdf.frachtpreis_vk.hinweis ?? '', /weichen/);
+  assert.equal(pdf.frachtpreis_ek.status, 'unklar');
+  assert.deepEqual(pdf.frachtpreis_ek.kandidaten.map((k) => k.wert), [455, 480]);
+  assert.match(pdf.frachtpreis_ek.hinweis ?? '', /weichen/);
   const ocr = belegErkennen(BESTELLUNG_OCR.replace('Gesamtpreis (netto)\n\n480,00 EUR', 'Gesamtpreis (netto)\n\n1.455,50 EUR'));
-  assert.deepEqual(ocr.frachtpreis_vk.kandidaten.map((k) => k.wert), [1455.5, 480]);
+  assert.deepEqual(ocr.frachtpreis_ek.kandidaten.map((k) => k.wert), [1455.5, 480]);
   // Gesamtpreis nicht gelesen: der Warenwert wird nur vorgeschlagen, nicht übernommen
   const ohne = belegErkennen(BESTELLUNG_PDF.replace(/Gesamtpreis.*\n/, ''));
-  assert.equal(ohne.frachtpreis_vk.status, 'unklar');
-  assert.deepEqual(ohne.frachtpreis_vk.kandidaten.map((k) => k.wert), [480]);
+  assert.equal(ohne.frachtpreis_ek.status, 'unklar');
+  assert.deepEqual(ohne.frachtpreis_ek.kandidaten.map((k) => k.wert), [480]);
 });
 
 test('Bestellung (Texterkennung): Kopfwerte ohne sichere Reihenfolge werden nicht geraten', () => {
@@ -426,7 +426,7 @@ for (const [form, text] of [['pdftotext', LADEAUFTRAG_PDF], ['Texterkennung', LA
     assert.deepEqual([s.firma.wert, s.strasse.wert, s.land.wert, s.plzort.wert], ['Probe Sägewerk AG', 'Sägeweg 7', 'AT', '6020 Innsbruck']);
     assert.equal(e.kunde.wert?.name, 'Musterholz GmbH & Co. KG');
     assert.equal(s.firma_e.wert, 'Beispiel Türenwerke GmbH, Werk Probstadt');
-    assert.equal(e.frachtpreis_vk.wert, 1275);
+    assert.equal(e.frachtpreis_ek.wert, 1275);
   });
 
   test(`Ladeauftrag (${form}): zwei Anlieferadressen → zweiter Stop, Gewichte summiert`, () => {
@@ -442,7 +442,7 @@ for (const [form, text] of [['pdftotext', LADEAUFTRAG_PDF], ['Texterkennung', LA
     assert.deepEqual([s.firma.status, s.datum.status, s.datum_e.status], ['fehlt', 'fehlt', 'fehlt']);
     assert.equal(e.gewicht.wert, 18.25, '10,000 + 8,250 = Gesamtgewicht der Tour');
     assert.ok(e.hinweise.some((h) => /mehrere Anlieferadressen/.test(h)));
-    assert.equal(e.frachtpreis_vk.wert, 1275);
+    assert.equal(e.frachtpreis_ek.wert, 1275);
   });
 }
 
@@ -450,7 +450,7 @@ test('Ladeauftrag (Texterkennung): passen Beschriftungen und Werte nicht zusamme
   // das Verladedatum fehlt im Werteblock: zwei Terminbeschriftungen, ein Termin → nichts verrutscht, alles bleibt leer
   const e = belegErkennen(LADEAUFTRAG_OCR.replace('wie Auftraggeber\n11.01.2027 00:00:00\n14.01.2027 00:00:00', 'wie Auftraggeber\nnach Absprache\n14.01.2027 00:00:00'));
   vertragPruefen(e);
-  assert.deepEqual([e.kunde.status, e.stops[0].firma.status, e.stops[0].datum.status, e.stops[0].datum_e.status, e.stops[0].firma_e.status, e.frachtpreis_vk.status, e.fahrzeugtyp.status],
+  assert.deepEqual([e.kunde.status, e.stops[0].firma.status, e.stops[0].datum.status, e.stops[0].datum_e.status, e.stops[0].firma_e.status, e.frachtpreis_ek.status, e.fahrzeugtyp.status],
     ['fehlt', 'fehlt', 'fehlt', 'fehlt', 'fehlt', 'fehlt', 'fehlt']);
   assert.ok(e.hinweise.some((h) => /passen nicht zusammen/.test(h)));
   assert.equal(e.ordernummer.wert, '88001234');
@@ -497,7 +497,7 @@ test('Layout-Wahl: nur aktive Layouts; passendes Layout nicht aktiv → allgemei
   vertragPruefen(b);
   assert.equal(b.layout, 'allgemein');
   assert.equal(b.istFrachtauftrag, true);
-  assert.deepEqual([b.ordernummer.wert, b.stops[0].firma.wert, b.stops[0].plzort_e.wert, b.stops[0].datum.wert, b.stops[0].datum_e.wert, b.frachtpreis_vk.wert],
+  assert.deepEqual([b.ordernummer.wert, b.stops[0].firma.wert, b.stops[0].plzort_e.wert, b.stops[0].datum.wert, b.stops[0].datum_e.wert, b.frachtpreis_ek.wert],
     ['470011', 'Musterhalle Nord', '1000 Exempelville', '2027-03-15', '2027-03-16', 480]);
   assert.equal(b.kunde.status, 'fehlt', 'allgemein: kein beschrifteter Auftraggeber → kein Kunde');
   assert.ok(b.hinweise.some((h) => /nicht aktiv/.test(h)));
@@ -505,7 +505,7 @@ test('Layout-Wahl: nur aktive Layouts; passendes Layout nicht aktiv → allgemei
   const l = belegErkennen(LADEAUFTRAG_PDF, ['bestellung', 'allgemein']);
   assert.equal(l.layout, 'allgemein');
   assert.equal(l.istFrachtauftrag, true);
-  assert.deepEqual([l.kunde.wert?.name, l.stops[0].datum.wert, l.frachtpreis_vk.wert, l.gewicht.wert], ['Musterholz GmbH & Co. KG', '2027-01-11', 1275, 18.25]);
+  assert.deepEqual([l.kunde.wert?.name, l.stops[0].datum.wert, l.frachtpreis_ek.wert, l.gewicht.wert], ['Musterholz GmbH & Co. KG', '2027-01-11', 1275, 18.25]);
   assert.equal(l.stops[0].firma.status, 'fehlt', '„wie Auftraggeber“ kennt nur das Layout ladeauftrag');
   assert.equal(l.fahrzeugtyp.status, 'fehlt');
 
@@ -517,7 +517,7 @@ test('Layout-Wahl: nur aktive Layouts; passendes Layout nicht aktiv → allgemei
     assert.ok(leer(e));
     assert.ok(e.hinweise.length > 0);
   }
-  assert.equal(belegErkennen(LADEAUFTRAG_OCR, ['ladeauftrag']).frachtpreis_vk.wert, 1275);
+  assert.equal(belegErkennen(LADEAUFTRAG_OCR, ['ladeauftrag']).frachtpreis_ek.wert, 1275);
 });
 
 test('kein Frachtauftrag: Rechnung, Lieferschein, beliebiger Text, leerer Text', () => {
@@ -567,7 +567,7 @@ test('allgemeines Layout: beschriftete Felder werden gelesen', () => {
   assert.deepEqual(kompakt(e), {
     layout: 'allgemein', istFrachtauftrag: true,
     kunde: { name: 'Probe Handels GmbH', strasse: 'Hauptstr. 12', land: 'DE', plz: '55555', ort: 'Probhausen' },
-    ordernummer: 'TA-2027-0815', leistungsdatum: '2027-05-03', frachtpreis_vk: 890, gewicht: 4.9, lademeter: 4.8,
+    ordernummer: 'TA-2027-0815', leistungsdatum: '2027-05-03', frachtpreis_ek: 890, gewicht: 4.9, lademeter: 4.8,
     fahrzeugtyp: 'fehlt', ladegut: 'fehlt', ladeweise: 'fehlt', palettentausch: 'fehlt', besonderheiten: 'fehlt',
     stops: [{
       firma: 'Musterlager Ost', strasse: 'Industriering 5', land: 'DE', plzort: '12345 Musterstadt', ladenummer: 'REF-4711', datum: '2027-05-03', zeit: '08:00',
@@ -591,14 +591,14 @@ NL-1234 AB Voorbeeld
 Entladedatum: 04.05.2027`);
   vertragPruefen(e);
   assert.equal(e.istFrachtauftrag, true);
-  assert.deepEqual([e.stops[0].firma.status, e.stops[0].datum.status, e.frachtpreis_vk.status, e.gewicht.status, e.ordernummer.status, e.kunde.status],
+  assert.deepEqual([e.stops[0].firma.status, e.stops[0].datum.status, e.frachtpreis_ek.status, e.gewicht.status, e.ordernummer.status, e.kunde.status],
     ['fehlt', 'fehlt', 'fehlt', 'fehlt', 'fehlt', 'fehlt']);
   assert.equal(e.stops[0].datum_e.wert, '2027-05-04');
 
   // zwei verschiedene Preise bzw. Ladestellen → unklar
   const w = belegErkennen(`${ALLGEMEIN}\nFrachtrate: 950,00 EUR\nLadestelle:\nAnderes Lager\nNebenweg 2\nD-54321 Anderstadt\nLadetermin: 06.05.2027`);
   vertragPruefen(w);
-  assert.deepEqual(w.frachtpreis_vk.kandidaten.map((k) => k.wert), [890, 950]);
+  assert.deepEqual(w.frachtpreis_ek.kandidaten.map((k) => k.wert), [890, 950]);
   assert.deepEqual(w.stops[0].firma.kandidaten.map((k) => k.wert), ['Musterlager Ost', 'Anderes Lager']);
   assert.deepEqual(w.stops[0].plzort.kandidaten.map((k) => k.wert), ['12345 Musterstadt', '54321 Anderstadt']);
   assert.deepEqual(w.stops[0].datum.kandidaten.map((k) => k.wert), ['2027-05-03', '2027-05-06']);
@@ -634,5 +634,5 @@ test('Sonderfälle: unbekanntes Länderkennzeichen, vierstellige PLZ ohne Kennze
   assert.equal(e.stops[0].plzort.wert, '12345 Musterstadt');
   assert.equal(e.stops[0].land_e.status, 'fehlt');
   assert.equal(e.stops[0].plzort_e.wert, '1234 Voorbeeld');
-  assert.equal(e.frachtpreis_vk.wert, 890);
+  assert.equal(e.frachtpreis_ek.wert, 890);
 });
