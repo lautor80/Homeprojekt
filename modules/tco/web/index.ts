@@ -17,6 +17,7 @@ import { Checklisten } from './checklisten/Checklisten';
 import { Trainingsplan, TrainingsplanAnsicht } from './trainingsplan/Trainingsplan';
 import { Vorstand } from './vorstand/Vorstand';
 import { Sitzung } from './vorstand/Sitzung';
+import { Prozessplan } from './prozessplan/Prozessplan';
 import { Fanshop } from './Fanshop';
 import { Mitglieder } from './mitglieder/Mitglieder';
 import { Gruppen } from './gruppen/Gruppen';
@@ -176,9 +177,16 @@ const mod: WebModule = {
         { text: 'Präsentationen', icon: 'ppt-attachment', path: '/tco/praesentationen', permission: 'tco.praesentation:display' },
         { text: 'Vereinskalender', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
         { text: 'Checklisten', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
-        { text: 'Vorstandssitzungen', icon: 'meeting-room', path: '/tco/vorstand', permission: 'tco.vorstand:display' },
         // externer Onlineshop des Vereins: Menüpunkt und Kachel öffnen ihn in einem neuen Tab
         { text: 'Fanshop', icon: 'retail-store', path: '/tco/fanshop', extern: 'https://tc-oberthal.fan12.de/', permission: 'tco.fanshop:display' },
+        // Vorstand: eigener Ordner – Sitzungen und die Prozesslandschaft als U-Bahnplan
+        {
+          text: 'Vorstand', icon: 'leads',
+          children: [
+            { text: 'Vorstandssitzungen', icon: 'meeting-room', path: '/tco/vorstand', permission: 'tco.vorstand:display' },
+            { text: 'Prozesslandschaft', icon: 'map-2', path: '/tco/prozesslandschaft', permission: 'tco.prozessplan:display' },
+          ],
+        },
         // Mein Bereich (#232, N1): alles, was jemand für sich selbst tut – die Fachgruppen darunter enthalten nur noch Verwaltung
         {
           text: 'Mein Bereich', icon: 'person-placeholder',
@@ -305,6 +313,7 @@ const mod: WebModule = {
     { path: '/tco/checklisten', component: Checklisten, permission: 'tco.checklisten:display' },
     { path: '/tco/vorstand', component: Vorstand, permission: 'tco.vorstand:display' },
     { path: '/tco/vorstand/:id', component: Sitzung, permission: 'tco.vorstand:display' },
+    { path: '/tco/prozesslandschaft', component: Prozessplan, permission: 'tco.prozessplan:display' },
     { path: '/tco/fanshop', component: Fanshop, permission: 'tco.fanshop:display' },
     { path: '/tco/verzehr', component: MeinVerzehr, permission: 'tco.verzehr:edit' },
     { path: '/tco/theke', component: Theke, permission: 'tco.verzehr:theke' },
@@ -395,6 +404,7 @@ const mod: WebModule = {
     { text: 'Vereinskalender', subtitle: 'Veranstaltungen, Mannschaften, An- und Abmeldung', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { text: 'Checklisten', subtitle: 'Veranstaltungen vorbereiten: Schritte, Verantwortliche, Termine', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
     { text: 'Vorstandssitzungen', subtitle: 'Protokolle, Beschlüsse und Aufgaben des Vorstands', icon: 'meeting-room', path: '/tco/vorstand', permission: 'tco.vorstand:display' },
+    { text: 'Prozesslandschaft', subtitle: 'U-Bahnplan der Vereinsprozesse: Linien, Knoten, Übergaben – im Portal ergänzbar', icon: 'map-2', path: '/tco/prozesslandschaft', permission: 'tco.prozessplan:display' },
     { text: 'Fanshop', subtitle: 'Vereinskleidung und Teamausstattung im Onlineshop (öffnet in neuem Tab)', icon: 'retail-store', path: '/tco/fanshop', permission: 'tco.fanshop:display' },
     { text: 'Mein Verzehr', subtitle: 'Verzehr im Clubhaus auf das eigene Konto anschreiben', icon: 'cart', path: '/tco/verzehr', permission: 'tco.verzehr:edit' },
     { text: 'Theke', subtitle: 'Gäste kassieren, Belege senden, Mitglieder anschreiben', icon: 'payment-approval', path: '/tco/theke', permission: 'tco.verzehr:theke' },

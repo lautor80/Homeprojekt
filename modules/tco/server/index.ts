@@ -47,6 +47,7 @@ import { kalenderRoutes, P_KAL } from './kalender/routes.js';
 import { checklistenRoutes, P_CL } from './checklisten/routes.js';
 import { trainingsplanRoutes, P_TP } from './trainingsplan/routes.js';
 import { P_VS, vorstandRoutes } from './vorstand/routes.js';
+import { P_PP, prozessplanRoutes } from './prozessplan/routes.js';
 import { mailFolge, mailWiederholen } from './mailwiederholen.js';
 import { mailPersonen } from './mailpersonen.js';
 import { mailGesperrt, mailUnzustellbar } from './emailsperre.js';
@@ -175,6 +176,7 @@ async function routes(app: FastifyInstance) {
   await checklistenRoutes(app);
   await trainingsplanRoutes(app);
   await vorstandRoutes(app);
+  await prozessplanRoutes(app);
   await mitgliederRoutes(app);
   // vor den Routen mit /gruppen/:id
   await folgejahrRoutes(app);
@@ -225,10 +227,13 @@ const tco: ServerModule = {
     { area: 'Allgemein', app: 'Vereinskalender', id: P_KAL.edit, text: 'Veranstaltungen anlegen, ändern, absagen und löschen, Teilnehmerlisten (CSV), Rückmeldungen für Mitglieder setzen, Einladungen per E-Mail versenden, Gruppen/Mannschaften pflegen' },
     { area: 'Allgemein', app: 'Checklisten', id: P_CL.display, text: 'Checklisten für Veranstaltungen ansehen und als PDF drucken: Schritte, Verantwortliche, Fälligkeiten und Stand je Veranstaltung' },
     { area: 'Allgemein', app: 'Checklisten', id: P_CL.edit, text: 'Checklisten pflegen: anlegen, ändern, kopieren und löschen, Schritte und Kategorien pflegen, Veranstaltungen und Termine zuordnen, Schritte abhaken', requires: [P_CL.display] },
-    { area: 'Allgemein', app: 'Vorstandssitzungen', id: P_VS.display, text: 'Vorstandssitzungen ansehen: Protokolle mit Teilnehmern, Tagesordnung, Beschlüssen, Aufgaben und Anlagen, Beschlussregister, PDF' },
-    { area: 'Allgemein', app: 'Vorstandssitzungen', id: P_VS.edit, text: 'Vorstandssitzungen anlegen und protokollieren: Teilnahme, Tagesordnung, Beschlüsse, Aufgaben (auch abhaken), Anlagen, Veranstaltung verknüpfen oder anlegen, alte Protokolle aus Markdown importieren, Vorstandsgruppe einstellen', requires: [P_VS.display] },
-    { area: 'Allgemein', app: 'Vorstandssitzungen', id: P_VS.approve, text: 'Protokolle von Vorstandssitzungen freigeben (danach schreibgeschützt) und die Freigabe für Korrekturen zurücknehmen', requires: [P_VS.display] },
     { area: 'Allgemein', app: 'Fanshop', id: 'tco.fanshop:display', text: 'Fanshop: Kachel und Menüpunkt zum Onlineshop des Vereins (externe Seite, öffnet in neuem Tab)' },
+    // Vorstand: eigener Ordner im Menü (Sitzungen, Prozesslandschaft)
+    { area: 'Vorstand', app: 'Vorstandssitzungen', id: P_VS.display, text: 'Vorstandssitzungen ansehen: Protokolle mit Teilnehmern, Tagesordnung, Beschlüssen, Aufgaben und Anlagen, Beschlussregister, PDF' },
+    { area: 'Vorstand', app: 'Vorstandssitzungen', id: P_VS.edit, text: 'Vorstandssitzungen anlegen und protokollieren: Teilnahme, Tagesordnung, Beschlüsse, Aufgaben (auch abhaken), Anlagen, Veranstaltung verknüpfen oder anlegen, alte Protokolle aus Markdown importieren, Vorstandsgruppe einstellen', requires: [P_VS.display] },
+    { area: 'Vorstand', app: 'Vorstandssitzungen', id: P_VS.approve, text: 'Protokolle von Vorstandssitzungen freigeben (danach schreibgeschützt) und die Freigabe für Korrekturen zurücknehmen', requires: [P_VS.display] },
+    { area: 'Vorstand', app: 'Prozesslandschaft', id: P_PP.display, text: 'Prozesslandschaft als U-Bahnplan ansehen: Prozesse als Linien, Schritte als Knoten, Umsteigeknoten und Übergaben' },
+    { area: 'Vorstand', app: 'Prozesslandschaft', id: P_PP.edit, text: 'Prozesslandschaft bearbeiten: Knoten, Linien und Verbindungen einfügen, ändern, verschieben und löschen, auf den Standardplan zurücksetzen', requires: [P_PP.display] },
 
     // Mein Bereich (#232, N1): was ein Mitglied, Hallennutzer oder Trainer für sich selbst tut – im Menü an einer Stelle
     { area: 'Mein Bereich', app: 'Meine Daten', id: 'tco.meinedaten:edit', text: 'Eigene Mitgliedsdaten sehen, Kontaktdaten und Bankverbindung ändern, Mitgliedschaft/Verträge kündigen (nur das dem Benutzer zugeordnete Mitglied)' },
@@ -467,6 +472,7 @@ const tco: ServerModule = {
     { type: 'VS_SITZUNG', text: 'Vorstandssitzung (Kopf, Teilnehmer, Tagesordnung, Beschlüsse, Aufgaben)', permission: P_VS.display },
     { type: 'VS_CFG', text: 'Einstellung Vorstandssitzungen (Vorstandsgruppe)', permission: P_VS.display },
     { type: 'VS_THEMA', text: 'Thema im Themenparkplatz der Vorstandssitzungen', permission: P_VS.display },
+    { type: 'PROZESSPLAN', text: 'Prozesslandschaft (U-Bahnplan: Knoten, Linien, Verbindungen)', permission: P_PP.display },
     { type: 'CL_KATEGORIE', text: 'Kategorie einer Checkliste', permission: P_CL.display },
     { type: 'KAL_EINLADUNG', text: 'Einladung zu einer Veranstaltung (Versand)', permission: P_KAL.edit },
     { type: 'MITGLIED', text: 'Mitglied', permission: P_MG.display, sperrtAuch: ['SCHLUESSEL', 'KOMMPREF'] },

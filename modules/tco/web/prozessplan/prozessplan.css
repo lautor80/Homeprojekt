@@ -1,0 +1,51 @@
+/* Prozesslandschaft als U-Bahnplan. Der Plan selbst liegt – wie ein Netzplan – immer auf dunklem Grund, damit die Linienfarben
+   in Hell und Dunkel gleich gut zu unterscheiden sind; alles um den Plan herum nutzt die Theme-Variablen. */
+.portal-pp { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
+.portal-pp__karte { --pp-grund: #0f2231; --pp-text: #e3ebf2; --pp-leise: #a9bccd; flex: 999 1 40rem; min-width: 0; overflow-x: auto; border-radius: 0.75rem; background: var(--pp-grund); }
+.portal-pp__svg { display: block; width: 100%; min-width: 62rem; height: auto; font-family: var(--sapFontFamily); }
+.portal-pp__svg--edit { touch-action: none; }
+.portal-pp__svg--edit .portal-pp__knoten { cursor: grab; }
+.portal-pp__raster { fill: #ffffff; opacity: 0.2; }
+.portal-pp__linie { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.portal-pp__verbindung { stroke: var(--pp-leise); stroke-width: 2.5; stroke-dasharray: 7 6; }
+.portal-pp__vtext { fill: var(--pp-leise); font-size: 11px; font-style: italic; }
+.portal-pp__schild { fill: var(--pp-grund); font-size: 11px; font-weight: 700; }
+.portal-pp__knoten { cursor: pointer; outline: none; }
+.portal-pp__knoten:focus-visible .portal-pp__punkt { stroke: #ffd166; }
+.portal-pp__punkt { fill: var(--pp-grund); stroke: #ffffff; stroke-width: 3; }
+.portal-pp__punkt--fremd { fill: #f2b632; }
+.portal-pp__punkt--an { fill: #ffffff; }
+.portal-pp__auswahl { fill: none; stroke: #ffffff; stroke-width: 3; opacity: 0.45; }
+.portal-pp__name { fill: var(--pp-text); font-size: 11.5px; pointer-events: none; }
+.portal-pp__name--fett { font-weight: 700; }
+.portal-pp__konflikt { fill: none; stroke: #ff6b6b; stroke-width: 3; stroke-dasharray: 5 4; }
+
+.portal-pp__zeichen { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; padding: 0.25rem 1rem 0.75rem; color: var(--pp-leise); font-size: var(--sapFontSmallSize, 0.75rem); }
+.portal-pp__zeichen span { display: inline-flex; align-items: center; gap: 0.4rem; }
+.portal-pp__z { display: inline-block; box-sizing: border-box; width: 0.75rem; height: 0.75rem; border-radius: 50%; border: 2px solid #ffffff; }
+.portal-pp__z--portal { background: var(--pp-grund); }
+.portal-pp__z--fremd { background: #f2b632; }
+.portal-pp__z--umstieg { width: 1rem; height: 1rem; background: var(--pp-grund); }
+.portal-pp__z--verbindung { width: 1.25rem; height: 0; border: 0; border-top: 2px dashed var(--pp-leise); border-radius: 0; }
+
+.portal-pp__legende { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.75rem; }
+.portal-pp__chip {
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.75rem; border-radius: 999px; cursor: pointer;
+  font: inherit; color: var(--sapTextColor); background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapList_BorderColor);
+}
+.portal-pp__chip:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 2px; }
+.portal-pp__chip--an { border-color: var(--sapSelectedColor); background: var(--sapList_SelectionBackgroundColor); }
+.portal-pp__strich { display: inline-block; width: 1.4rem; height: 0.5rem; border-radius: 0.25rem; vertical-align: middle; }
+
+.portal-pp__seite { flex: 1 1 20rem; min-width: 0; max-width: 28rem; display: flex; flex-direction: column; gap: 1rem; }
+.portal-pp__felder { display: flex; flex-direction: column; gap: 0.75rem; }
+.portal-pp__liste { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1rem; margin: 0; }
+.portal-pp__liste dt { color: var(--sapContent_LabelColor); }
+.portal-pp__liste dd { margin: 0; overflow-wrap: anywhere; }
+.portal-pp__pfeile { display: flex; gap: 0.25rem; }
+.portal-pp__farben { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.portal-pp__farbe { width: 2rem; height: 2rem; border-radius: 50%; border: 2px solid var(--sapList_BorderColor); cursor: pointer; }
+.portal-pp__farbe--an { border-color: var(--sapTextColor); box-shadow: 0 0 0 2px var(--sapGroup_ContentBackground) inset; }
+.portal-pp__zeilen { display: flex; flex-direction: column; gap: 0.5rem; }
+.portal-pp__zeile { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.25rem; }
+.portal-pp__verb { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem 0; border-bottom: 1px solid var(--sapList_BorderColor); }
