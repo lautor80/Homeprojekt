@@ -162,7 +162,7 @@ export function FiBelege() {
     {
       Header: 'Betrag', accessor: 'betrag', width: 150, hAlign: 'End',
       Aggregated: ({ row }: Cell) => (salden && salden.tag[row.groupByVal] !== undefined
-        ? <Text style={{ fontWeight: 'bold', whiteSpace: 'nowrap' }}>Saldo {eur(salden.tag[row.groupByVal])}</Text> : null),
+        ? <Text style={{ fontWeight: 'bold', whiteSpace: 'nowrap' }}>{salden.art === 'bestand' ? 'Saldo' : 'Summe'} {eur(salden.tag[row.groupByVal])}</Text> : null),
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         return <ObjectStatus state={betragFarbe(z.konto, z.betrag)}>{eur(Math.abs(z.betrag))}</ObjectStatus>;
@@ -267,9 +267,12 @@ export function FiBelege() {
         <div style={{ flex: 1 }} />
         {salden && (
           <FlexBox style={{ gap: '2rem' }}>
-            <FlexBox direction="Column"><Label>Jahresanfang ({salden.quelle})</Label><Text>{eur(salden.jahresanfang)}</Text></FlexBox>
+            {salden.art === 'bestand' && <FlexBox direction="Column"><Label>Jahresanfang ({salden.quelle})</Label><Text>{eur(salden.jahresanfang)}</Text></FlexBox>}
             <FlexBox direction="Column">
-              <Label>Saldo aktuell{salden.aktuellDatum ? ` (${dat(salden.aktuellDatum)})` : ''}</Label>
+              {/* Geldkonten: Bestand über die Jahre – alle anderen Konten: nur die Buchungen des Zeitraums */}
+              <Label>{salden.art === 'bestand'
+                ? `Saldo aktuell${salden.aktuellDatum ? ` (${dat(salden.aktuellDatum)})` : ''}`
+                : `Summe im Zeitraum${geladen ? ` (${dat(geladen.von)} – ${dat(geladen.bis)})` : ''}`}</Label>
               <ObjectStatus state={salden.aktuell < 0 ? 'Negative' : 'Positive'}><b>{eur(salden.aktuell)}</b></ObjectStatus>
             </FlexBox>
           </FlexBox>

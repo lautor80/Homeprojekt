@@ -13,7 +13,7 @@ export interface Zeile {
   /** Anzahl Gegenkontierungen der Buchung; > 1 = Aufteilung auf mehrere Gegenkonten */
   gegen: number;
 }
-export interface Salden { jahresanfang: number; quelle: string; tag: Record<string, number>; aktuell: number; aktuellDatum: string | null }
+export interface Salden { art: 'bestand' | 'zeitraum'; jahresanfang: number; quelle: string; tag: Record<string, number>; aktuell: number; aktuellDatum: string | null }
 export interface OffeneRechnung { rgnr_txt: string; kunde: string; betrag: number; gezahlt: number; offen: number; status: string }
 export interface Liste { zeilen: Zeile[]; salden: Salden | null; rechnungen: OffeneRechnung[] }
 

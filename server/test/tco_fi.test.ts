@@ -61,6 +61,14 @@ test('FI Belege: Bankimport, Buchen, Rechnung, Storno', async () => {
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.zeilen.length, 2);
   assert.deepEqual([r.body.salden.jahresanfang, r.body.salden.aktuell], [1000, 760]);
+  assert.equal(r.body.salden.art, 'bestand');
+  // Aufwands-/Erlöskonten: kein Vortrag, nur die Buchungen des gewählten Zeitraums (Geldkonten behalten den Bestand)
+  r = await call('GET', `${F}/buchungen?von=2026-11-01&bis=2026-11-30&konto=2300`);
+  assert.deepEqual([r.body.salden.art, r.body.salden.jahresanfang, r.body.salden.aktuell, r.body.salden.aktuellDatum], ['zeitraum', 0, 120, '2026-11-02']);
+  assert.deepEqual(r.body.salden.tag, { '2026-11-02': 120 });
+  r = await call('GET', `${F}/buchungen?von=2026-10-01&bis=2026-11-30&konto=2300`);
+  assert.deepEqual([r.body.salden.aktuell, r.body.salden.tag], [240, { '2026-10-05': 120, '2026-11-02': 240 }]);
+  r = await call('GET', `${F}/buchungen?von=2026-10-01&bis=2026-11-30&konto=1200`);
   assert.equal(r.body.zeilen[0].anhaenge, 1);
 
   // ---- Bankimport: Hallenrechnung, SumUp, bereits gebucht, Historie mit Dauerbeleg, unbekannt

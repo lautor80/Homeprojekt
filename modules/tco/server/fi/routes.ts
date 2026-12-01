@@ -110,7 +110,7 @@ export async function fiRoutes(app: FastifyInstance) {
     const konto = q.konto || null;
     return {
       zeilen: await buchungenLesen(DB, q.von, q.bis, konto),
-      salden: konto ? await salden(DB, konto, Number(q.bis.slice(0, 4))) : null,
+      salden: konto ? await salden(DB, konto, q.von, q.bis) : null,
       rechnungen: await offeneRechnungen(DB),
     };
   });

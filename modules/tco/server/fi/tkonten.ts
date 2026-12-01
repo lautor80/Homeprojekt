@@ -1,6 +1,6 @@
 import type { Db } from '../verein.js';
 import { addTage, runden } from '../format.js';
-import { kontostand } from './daten.js';
+import { istGeldkonto, kontostand } from './daten.js';
 
 /**
  * T-Konten-Sicht der FI-Belege: alle Zeilen der Buchungen eines Zeitraums (bzw. einer Buchung) je Konto
@@ -114,7 +114,7 @@ export async function tkontenLesen(
   if (!('internenr' in f) && f.konto) {
     vorn = f.konto;
     const geld = rows.find((r) => r.konto === f.konto)?.kennzahl;
-    if (geld === 'BA' || geld === 'BK') vortrag = await kontostand(db, f.konto, addTage(f.von, -1));
+    if (istGeldkonto(geld)) vortrag = await kontostand(db, f.konto, addTage(f.von, -1));
   }
   return tkontenBilden(zeilen, vorn, vortrag);
 }

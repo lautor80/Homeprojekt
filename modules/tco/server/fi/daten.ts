@@ -57,22 +57,46 @@ export async function kontostand(db: Db, konto: string, stichtag: string): Promi
   return runden(ab.betrag + s.s);
 }
 
-/** Tagessalden eines Kontos im Jahr: Jahresanfang, Saldo je Tag mit Buchung, Saldo der letzten Buchung */
-export async function salden(db: Db, konto: string, jahr: number) {
+/** Geldkonten (Bank, Kasse, Kredit) führen einen Bestand über die Jahre – alle anderen Konten zählen nur im gewählten Zeitraum */
+export const istGeldkonto = (kennzahl: string | null | undefined) => kennzahl === 'BA' || kennzahl === 'BK';
+
+export interface Salden {
+  art: 'bestand' | 'zeitraum';   // bestand = Geldkonto mit Jahresanfang, zeitraum = Summe der Buchungen im Zeitraum
+  jahresanfang: number; quelle: string; tag: Record<string, number>;
+  aktuell: number; aktuellDatum: string | null;
+}
+
+/** laufende Summe je Tag ab einem Startwert (Tage aufsteigend) */
+export function saldenBilden(start: number, tage: { datum: string; s: number }[]): Pick<Salden, 'tag' | 'aktuell' | 'aktuellDatum'> {
+  const tag: Record<string, number> = {};
+  let laufend = start;
+  for (const r of tage) {
+    laufend = runden(laufend + r.s);
+    tag[r.datum] = laufend;
+  }
+  return { tag, aktuell: laufend, aktuellDatum: tage.length ? tage[tage.length - 1].datum : null };
+}
+
+/**
+ * Salden eines Kontos zur Buchungsliste.
+ * Geldkonto (Kennzahl BA/BK): Jahresanfang, Saldo je Tag mit Buchung im Jahr des Zeitraumendes, Saldo der letzten Buchung.
+ * Jedes andere Konto (Aufwand, Erlös, Anlage …): nur die Buchungen des Zeitraums – laufende Summe je Tag und Summe des Zeitraums,
+ * ohne Vortrag aus früheren Jahren.
+ */
+export async function salden(db: Db, konto: string, von: string, bis: string): Promise<Salden> {
+  const [k] = await db`select kennzahl from tco.fikonten where konto = ${konto}`;
+  if (!istGeldkonto(k?.kennzahl)) {
+    const rows = await db`
+      select datum::text as datum, sum(coalesce(soll, 0) - coalesce(haben, 0))::float8 as s from tco.fibuchungen
+       where konto = ${konto} and datum between ${von} and ${bis} group by datum order by datum`;
+    return { art: 'zeitraum', jahresanfang: 0, quelle: '', ...saldenBilden(0, rows.map((r) => ({ datum: r.datum, s: r.s }))) };
+  }
+  const jahr = Number(bis.slice(0, 4));
   const ab = await anfangsbestand(db, konto, jahr);
   const rows = await db`
     select datum::text as datum, sum(coalesce(soll, 0) - coalesce(haben, 0))::float8 as s from tco.fibuchungen
      where konto = ${konto} and jahr = ${jahr} group by datum order by datum`;
-  const tag: Record<string, number> = {};
-  let laufend = ab.betrag;
-  for (const r of rows) {
-    laufend = runden(laufend + r.s);
-    tag[r.datum] = laufend;
-  }
-  return {
-    jahresanfang: ab.betrag, quelle: ab.quelle, tag,
-    aktuell: laufend, aktuellDatum: rows.length ? rows[rows.length - 1].datum : null,
-  };
+  return { art: 'bestand', jahresanfang: ab.betrag, quelle: ab.quelle, ...saldenBilden(ab.betrag, rows.map((r) => ({ datum: r.datum, s: r.s }))) };
 }
 
 export interface Zeile {
