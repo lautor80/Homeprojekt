@@ -17,6 +17,7 @@ import { AblageFlaeche } from '@core/ablage';
 import { TCO, dat, dateiLesen, eur } from '../util';
 import { Entgelte } from './Entgelte';
 import { Pruefung } from './Pruefung';
+import { belegZeilen, zeilenHoehe } from './belegZeilen';
 
 export const J = `${TCO}/jt`;
 type State = 'None' | 'Information' | 'Critical' | 'Positive' | 'Negative';
@@ -411,7 +412,19 @@ function Abrechnung({ m, edit, onAktion, onError }: { m: Monat; edit: boolean; o
     { Header: 'Trainer', accessor: 'trainer', minWidth: 170, Cell: ({ value }: Cell) => <Text style={{ fontWeight: 'bold' }}>{value}</Text> },
     { Header: 'Stunden', accessor: 'stunden', width: 90, hAlign: 'End', Cell: ({ value }: Cell) => value.toLocaleString('de-DE') },
     { Header: 'Betrag', accessor: 'betrag', width: 110, hAlign: 'End', Cell: ({ value }: Cell) => eur(value) },
-    { Header: 'Beleg', accessor: 'status', minWidth: 260, Cell: ({ row }: Cell) => <ObjectStatus state={row.original.state}>{row.original.status}</ObjectStatus> },
+    {
+      Header: 'Beleg', accessor: 'status', minWidth: 260,
+      Cell: ({ row }: Cell) => {
+        // lange Texte (freigegeben, Nachmeldung, bezahlt …) auf zwei Zeilen – siehe belegZeilen.ts
+        const [erste, ...rest] = belegZeilen(row.original.status);
+        return (
+          <FlexBox direction="Column" style={{ gap: '0.125rem', minWidth: 0 }} title={row.original.status}>
+            <ObjectStatus state={row.original.state}>{erste}</ObjectStatus>
+            {rest.map((t) => <Text key={t} className="portal-muted portal-small">{t}</Text>)}
+          </FlexBox>
+        );
+      },
+    },
     {
       Header: 'Freigabe', id: 'frei', width: 230, disableSortBy: true,
       Cell: ({ row }: Cell) => {
@@ -479,7 +492,7 @@ function Abrechnung({ m, edit, onAktion, onError }: { m: Monat; edit: boolean; o
         <Title level="H5">Trainerübersicht {m.titel}</Title>
         <ToolbarSpacer />
       </Toolbar>
-      <ResponsiveTable minRows={1} columns={columns} data={m.abrechnung} visibleRows={Math.max(m.abrechnung.length, 1)} noDataText="Keine Trainer mit Trainer-Kennzeichen – siehe „Entgelte“" />
+      <ResponsiveTable minRows={1} columns={columns} data={m.abrechnung} rowHeight={zeilenHoehe(m.abrechnung)} visibleRows={Math.max(m.abrechnung.length, 1)} noDataText="Keine Trainer mit Trainer-Kennzeichen – siehe „Entgelte“" />
       <PdfDialog url={pdf?.url ?? null} title={pdf?.titel ?? ''} filename={`${pdf?.titel ?? 'Zeitnachweis'}.pdf`} onClose={() => setPdf(null)}
                  actions={edit && pdf?.ablage && m.paperless && <Button design="Emphasized" icon="upload-to-cloud" loading={busy} onClick={() => ablegen(pdf.ablage!)}>Nach Paperless übertragen</Button>} />
     </>
