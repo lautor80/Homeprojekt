@@ -2,14 +2,25 @@
  * Prozesslandschaft als U-Bahnplan (Menü Vorstand) – reine Rechenlogik ohne Datenbank, von Server und Oberfläche genutzt.
  *
  * Der Plan besteht aus Knoten (Haltestellen = Prozessschritte, auf einem Raster), Linien (Prozesse = Folge von Knoten) und
- * Verbindungen (gestrichelte Übergaben zwischen zwei Knoten). Ein Knoten, an dem mehrere Linien halten, ist ein Umsteigeknoten
- * (z. B. „Mitgliederstamm“, „FI-Belege“).
+ * Verbindungen (gestrichelte Übergaben zwischen zwei Knoten). Zu jedem Knoten gehören eine Erklärung und eine Checkliste (Schritte).
+ *
+ * Umsteigebahnhöfe (`bahnhof`) sind Knoten, die sich senkrecht über mehrere Zeilen erstrecken – „Mitglieder“ und „Hallenbucher“
+ * stehen so in der Mitte des Plans. Jede Linie fährt in ihrer eigenen Zeile hindurch: Die Zeile ergibt sich aus der Haltestelle
+ * davor (sonst der danach), der Bahnhof reicht von der obersten bis zur untersten Linie, die an ihm hält.
  *
  * Regel für den Verlauf: Linien dürfen sich nur an einem gemeinsamen Knoten berühren oder kreuzen. Kreuzungen auf freier
- * Strecke, Strecken übereinander und Durchfahrten durch einen fremden Knoten meldet `konflikte()`.
+ * Strecke, Strecken übereinander und Durchfahrten durch einen fremden Knoten oder Bahnhof meldet `konflikte()`.
  */
 export type LabelLage = 'u' | 'o' | 'r' | 'l' | 'or' | 'ol' | 'ur' | 'ul';
-export interface PpKnoten { id: string; name: string; x: number; y: number; akteur: string; system: string; app: string; route: string; label: LabelLage }
+export interface PpKnoten {
+  id: string; name: string; x: number; y: number; akteur: string; system: string; app: string; route: string; label: LabelLage;
+  /** Umsteigebahnhof über mehrere Zeilen (y spielt dann keine Rolle) */
+  bahnhof: boolean;
+  /** Erklärung zu diesem Punkt (Freitext) */
+  erklaerung: string;
+  /** Checkliste: was an diesem Punkt zu tun ist, in Reihenfolge */
+  schritte: string[];
+}
 export interface PpLinie {
   id: string; name: string; farbe: string; ausloeser: string; ergebnis: string;
   /** Knoten in Fahrtrichtung */
@@ -24,9 +35,10 @@ export interface Konflikt { art: 'KREUZUNG' | 'UEBERLAGERUNG' | 'DURCHFAHRT'; x:
 
 /** Größe des Rasters: Spalten 0…SPALTEN−1, Zeilen 0…ZEILEN−1 */
 export const SPALTEN = 16;
-export const ZEILEN = 12;
+export const ZEILEN = 14;
 export const MAX_KNOTEN = 200;
 export const MAX_LINIEN = 30;
+export const MAX_SCHRITTE = 30;
 export const LABEL_LAGEN: Record<LabelLage, string> = {
   u: 'unten', o: 'oben', r: 'rechts', l: 'links', or: 'oben rechts', ol: 'oben links', ur: 'unten rechts', ul: 'unten links',
 };
@@ -35,31 +47,69 @@ export const FARBEN = ['#e85a9b', '#e0a21f', '#1fae7c', '#4da6ea', '#e8743b', '#
 
 const gleich = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 const kopie = (p: Prozessplan): Prozessplan => ({
-  knoten: p.knoten.map((k) => ({ ...k })),
+  knoten: p.knoten.map((k) => ({ ...k, schritte: [...k.schritte] })),
   linien: p.linien.map((l) => ({ ...l, halte: [...l.halte], senkrecht: [...l.senkrecht] })),
   verbindungen: p.verbindungen.map((v) => ({ ...v })),
 });
 const knotenMap = (p: Prozessplan) => new Map(p.knoten.map((k) => [k.id, k]));
+
+/** Neuer Knoten mit Vorgaben */
+export function knotenNeu(id: string, name: string, x: number, y: number, wert: Partial<PpKnoten> = {}): PpKnoten {
+  return { id, name, x, y, akteur: 'VS', system: 'portal', app: '', route: '', label: 'u', bahnhof: false, erklaerung: '', schritte: [], ...wert };
+}
+
+/** Früher gespeicherte Pläne ergänzen: Felder, die es damals noch nicht gab, bekommen ihre Vorgabe */
+export function normalisieren(plan: Prozessplan): Prozessplan {
+  return {
+    knoten: (plan.knoten ?? []).map((k) => ({ ...k, bahnhof: !!k.bahnhof, erklaerung: k.erklaerung ?? '', schritte: Array.isArray(k.schritte) ? k.schritte.map(String) : [] })),
+    linien: (plan.linien ?? []).map((l) => ({ ...l, senkrecht: l.senkrecht ?? [] })),
+    verbindungen: plan.verbindungen ?? [],
+  };
+}
 
 /** Linien, die an einem Knoten halten */
 export function linienAm(plan: Prozessplan, knotenId: string): PpLinie[] {
   return plan.linien.filter((l) => l.halte.includes(knotenId));
 }
 
+/** Zeile, in der eine Linie an ihrem i-ten Halt steht: bei einem Bahnhof die der Haltestelle davor, sonst der danach */
+function haltZeile(km: Map<string, PpKnoten>, linie: PpLinie, i: number): number {
+  const k = km.get(linie.halte[i]);
+  if (!k) return 0;
+  if (!k.bahnhof) return k.y;
+  for (let j = i - 1; j >= 0; j--) { const q = km.get(linie.halte[j]); if (q && !q.bahnhof) return q.y; }
+  for (let j = i + 1; j < linie.halte.length; j++) { const q = km.get(linie.halte[j]); if (q && !q.bahnhof) return q.y; }
+  return k.y;
+}
+
+/** Punkt, an dem eine Linie an einem ihrer Knoten hält */
+export function haltPunkt(plan: Prozessplan, linie: PpLinie, knotenId: string): Punkt | null {
+  const km = knotenMap(plan);
+  const i = linie.halte.indexOf(knotenId), k = km.get(knotenId);
+  return i < 0 || !k ? null : { x: k.x, y: haltZeile(km, linie, i) };
+}
+
+/** Ausdehnung eines Bahnhofs: oberste und unterste Zeile der Linien, die an ihm halten (ohne Linie: null) */
+export function spanne(plan: Prozessplan, bahnhofId: string): { von: number; bis: number } | null {
+  const km = knotenMap(plan);
+  const zeilen: number[] = [];
+  for (const l of plan.linien) { const i = l.halte.indexOf(bahnhofId); if (i >= 0) zeilen.push(haltZeile(km, l, i)); }
+  return zeilen.length ? { von: Math.min(...zeilen), bis: Math.max(...zeilen) } : null;
+}
+
 /** Weg einer Linie als Eckpunkte: zwischen zwei Halten gerade oder mit genau einer rechtwinkligen Abbiegung */
 export function weg(plan: Prozessplan, linie: PpLinie): Punkt[] {
   const km = knotenMap(plan);
   const out: Punkt[] = [];
-  let vor: PpKnoten | undefined;
-  for (const id of linie.halte) {
+  let vor: Punkt | undefined;
+  linie.halte.forEach((id, i) => {
     const k = km.get(id);
-    if (!k) continue;
-    if (vor && !gleich(vor.x, k.x) && !gleich(vor.y, k.y)) {
-      out.push(linie.senkrecht.includes(id) ? { x: vor.x, y: k.y } : { x: k.x, y: vor.y });
-    }
-    out.push({ x: k.x, y: k.y });
-    vor = k;
-  }
+    if (!k) return;
+    const p = { x: k.x, y: haltZeile(km, linie, i) };
+    if (vor && !gleich(vor.x, p.x) && !gleich(vor.y, p.y)) out.push(linie.senkrecht.includes(id) ? { x: vor.x, y: p.y } : { x: p.x, y: vor.y });
+    out.push(p);
+    vor = p;
+  });
   return out;
 }
 
@@ -76,6 +126,19 @@ function stuecke(plan: Prozessplan, linie: PpLinie): Stueck[] {
 }
 const zwischen = (v: number, a: number, b: number) => v >= Math.min(a, b) - 1e-6 && v <= Math.max(a, b) + 1e-6;
 const liegtAuf = (p: Punkt, s: Stueck) => (s.waagerecht ? gleich(p.y, s.a.y) && zwischen(p.x, s.a.x, s.b.x) : gleich(p.x, s.a.x) && zwischen(p.y, s.a.y, s.b.y));
+
+/** Liegt ein Punkt auf der Strecke einer (anderen) Linie? – für die Lage der Linienschilder */
+export function aufStrecke(plan: Prozessplan, p: Punkt, ausser?: string): boolean {
+  return plan.linien.some((l) => l.id !== ausser && stuecke(plan, l).some((s) => liegtAuf(p, s)));
+}
+
+/** Liegt ein Punkt auf einem Knoten? Bei einem Bahnhof zählt die ganze Ausdehnung */
+function amKnoten(plan: Prozessplan, k: PpKnoten, p: Punkt): boolean {
+  if (!gleich(k.x, p.x)) return false;
+  if (!k.bahnhof) return gleich(k.y, p.y);
+  const s = spanne(plan, k.id);
+  return !!s && zwischen(p.y, s.von, s.bis);
+}
 
 /** Berührung zweier Stücke: Punkt, Überlagerung (Strecke gemeinsam) oder nichts */
 function treffen(s: Stueck, t: Stueck): { punkt?: Punkt; ueberlagert?: Punkt } | null {
@@ -98,7 +161,7 @@ function treffen(s: Stueck, t: Stueck): { punkt?: Punkt; ueberlagert?: Punkt } |
  * Verstöße gegen die Regel „Linien treffen sich nur an gemeinsamen Knoten“:
  *  - KREUZUNG: zwei Linien kreuzen oder berühren sich an einer Stelle, an der nicht beide halten
  *  - UEBERLAGERUNG: zwei Linien fahren ein Stück auf derselben Strecke
- *  - DURCHFAHRT: eine Linie fährt durch einen Knoten, an dem sie nicht hält
+ *  - DURCHFAHRT: eine Linie fährt durch einen Knoten oder Bahnhof, an dem sie nicht hält
  */
 export function konflikte(plan: Prozessplan): Konflikt[] {
   const out: Konflikt[] = [];
@@ -119,7 +182,7 @@ export function konflikte(plan: Prozessplan): Konflikt[] {
           melden({ art: 'UEBERLAGERUNG', ...r.ueberlagert, linien: [A.l.id, B.l.id], text: `${name(A.l)} und ${name(B.l)} fahren auf derselben Strecke.` });
         } else if (r.punkt) {
           const p = r.punkt;
-          const gemeinsam = plan.knoten.some((k) => gleich(k.x, p.x) && gleich(k.y, p.y) && A.l.halte.includes(k.id) && B.l.halte.includes(k.id));
+          const gemeinsam = plan.knoten.some((k) => A.l.halte.includes(k.id) && B.l.halte.includes(k.id) && amKnoten(plan, k, p));
           if (!gemeinsam) melden({ art: 'KREUZUNG', ...p, linien: [A.l.id, B.l.id], text: `${name(A.l)} und ${name(B.l)} kreuzen sich ohne gemeinsamen Knoten.` });
         }
       }
@@ -128,7 +191,17 @@ export function konflikte(plan: Prozessplan): Konflikt[] {
   for (const { l, st } of teile) {
     for (const k of plan.knoten) {
       if (l.halte.includes(k.id)) continue;
-      if (st.some((s) => liegtAuf(k, s))) melden({ art: 'DURCHFAHRT', x: k.x, y: k.y, linien: [l.id], text: `${name(l)} fährt durch „${k.name}“, ohne dort zu halten.` });
+      const sp = k.bahnhof ? spanne(plan, k.id) : null;
+      if (k.bahnhof && !sp) continue;
+      const saeule: Stueck | null = sp && !gleich(sp.von, sp.bis) ? { a: { x: k.x, y: sp.von }, b: { x: k.x, y: sp.bis }, waagerecht: false } : null;
+      const ort: Punkt = { x: k.x, y: sp ? sp.von : k.y };
+      for (const s of st) {
+        const r = saeule ? treffen(s, saeule) : liegtAuf(ort, s) ? { punkt: ort } : null;
+        if (!r) continue;
+        const p = r.punkt ?? r.ueberlagert ?? ort;
+        melden({ art: 'DURCHFAHRT', x: p.x, y: p.y, linien: [l.id], text: `${name(l)} fährt durch „${k.name}“, ohne dort zu halten.` });
+        break;
+      }
     }
   }
   return out;
@@ -146,6 +219,8 @@ export function planFehler(plan: Prozessplan): string[] {
     ids.add(k.id);
     if (!k.name.trim()) f.push(`Knoten „${k.id}“ hat keinen Namen.`);
     if (k.x < 0 || k.x > SPALTEN - 1 || k.y < 0 || k.y > ZEILEN - 1) f.push(`Knoten „${k.name}“ liegt außerhalb des Rasters.`);
+    if (k.schritte.length > MAX_SCHRITTE) f.push(`Knoten „${k.name}“: höchstens ${MAX_SCHRITTE} Schritte in der Checkliste.`);
+    if (k.bahnhof) continue;
     const ort = `${k.x}|${k.y}`;
     if (orte.has(ort)) f.push(`Zwei Knoten liegen an derselben Stelle („${k.name}“).`);
     orte.add(ort);
@@ -169,7 +244,10 @@ export function planFehler(plan: Prozessplan): string[] {
 
 // ------------------------------------------------------------------ Bearbeiten (jede Funktion liefert einen neuen Plan)
 
-const belegt = (p: Prozessplan, x: number, y: number, ausser?: string) => p.knoten.some((k) => k.id !== ausser && gleich(k.x, x) && gleich(k.y, y));
+/** Ist eine Rasterstelle belegt – von einer Haltestelle oder der Säule eines Bahnhofs? */
+function belegt(p: Prozessplan, x: number, y: number, ausser?: string): boolean {
+  return p.knoten.some((k) => k.id !== ausser && amKnoten(p, k, { x, y }));
+}
 const neueId = (p: Prozessplan) => { let n = p.knoten.length + 1; while (p.knoten.some((k) => k.id === `k${n}`)) n++; return `k${n}`; };
 
 /** Nächste freie Rasterstelle: zuerst rechts daneben in derselben Zeile, dann zeilenweise darunter */
@@ -183,7 +261,8 @@ export function freierPlatz(plan: Prozessplan, x: number, y: number): Punkt {
 
 /**
  * Neuen Knoten in eine Linie einfügen – nach dem Halt `nach` (null = am Anfang). Liegt der nächste Halt direkt daneben, rücken
- * die folgenden Knoten der Linie in derselben Zeile um eins nach rechts, solange sie nur zu dieser Linie gehören und Platz ist.
+ * die folgenden Haltestellen der Linie in derselben Zeile um eins nach rechts, solange sie nur zu dieser Linie gehören und Platz
+ * ist; Bahnhöfe bleiben stehen.
  */
 export function knotenEinfuegen(plan: Prozessplan, linieId: string, nach: string | null, name = 'Neuer Schritt'): { plan: Prozessplan; id: string } {
   const p = kopie(plan);
@@ -192,10 +271,11 @@ export function knotenEinfuegen(plan: Prozessplan, linieId: string, nach: string
   if (p.knoten.length >= MAX_KNOTEN) return { plan, id: '' };
   const km = knotenMap(p);
   const i = nach ? l.halte.indexOf(nach) : -1;
-  const vor = i >= 0 ? km.get(l.halte[i]) : undefined;
+  const vorK = i >= 0 ? km.get(l.halte[i]) : undefined;
+  const vor = vorK ? { x: vorK.x, y: haltZeile(km, l, i) } : undefined;
   let ort: Punkt;
   if (!vor) {
-    const erster = km.get(l.halte[0]);
+    const erster = l.halte.length ? { x: km.get(l.halte[0])?.x ?? 0, y: haltZeile(km, l, 0) } : undefined;
     ort = erster && erster.x >= 1 && !belegt(p, erster.x - 1, erster.y) ? { x: erster.x - 1, y: erster.y } : freierPlatz(p, 0, erster ? erster.y + 1 : 0);
   } else {
     const ziel = { x: Math.floor(vor.x) + 1, y: vor.y };
@@ -206,14 +286,14 @@ export function knotenEinfuegen(plan: Prozessplan, linieId: string, nach: string
       let x = ziel.x;
       for (let j = i + 1; j < l.halte.length; j++) {
         const k = km.get(l.halte[j]);
-        if (k && gleich(k.y, vor.y) && gleich(k.x, x) && linienAm(p, k.id).length === 1) { kette.push(k); x++; } else break;
+        if (k && !k.bahnhof && gleich(k.y, vor.y) && gleich(k.x, x) && linienAm(p, k.id).length === 1) { kette.push(k); x++; } else break;
       }
       if (kette.length && x <= SPALTEN - 1 && !belegt(p, x, vor.y)) { for (const k of kette) k.x += 1; ort = ziel; }
       else ort = freierPlatz(p, 0, vor.y + 1);
     }
   }
   const id = neueId(p);
-  p.knoten.push({ id, name, x: ort.x, y: ort.y, akteur: vor?.akteur ?? 'VS', system: 'portal', app: '', route: '', label: 'u' });
+  p.knoten.push(knotenNeu(id, name, ort.x, ort.y, { akteur: vorK && !vorK.bahnhof ? vorK.akteur : 'VS' }));
   l.halte.splice(i + 1, 0, id);
   return { plan: p, id };
 }
@@ -228,13 +308,20 @@ export function knotenLoeschen(plan: Prozessplan, id: string): Prozessplan {
   return p;
 }
 
-/** Knoten auf dem Raster versetzen – eine belegte Stelle oder eine außerhalb des Rasters lässt den Plan unverändert */
+/**
+ * Knoten auf dem Raster versetzen – eine belegte Stelle oder eine außerhalb des Rasters lässt den Plan unverändert.
+ * Ein Bahnhof wandert nur waagerecht (seine Zeilen ergeben sich aus den Linien).
+ */
 export function knotenVerschieben(plan: Prozessplan, id: string, x: number, y: number): Prozessplan {
-  if (x < 0 || y < 0 || x > SPALTEN - 1 || y > ZEILEN - 1 || belegt(plan, x, y, id)) return plan;
+  const alt = plan.knoten.find((q) => q.id === id);
+  if (!alt) return plan;
+  if (alt.bahnhof) {
+    if (x < 0 || x > SPALTEN - 1 || plan.knoten.some((k) => k.id !== id && k.bahnhof && gleich(k.x, x))) return plan;
+  } else if (x < 0 || y < 0 || x > SPALTEN - 1 || y > ZEILEN - 1 || belegt(plan, x, y, id)) return plan;
   const p = kopie(plan);
-  const k = p.knoten.find((q) => q.id === id);
-  if (!k) return plan;
-  k.x = x; k.y = y;
+  const k = p.knoten.find((q) => q.id === id)!;
+  k.x = x;
+  if (!k.bahnhof) k.y = y;
   return p;
 }
 
@@ -245,6 +332,15 @@ export function knotenAnbinden(plan: Prozessplan, knotenId: string, linieId: str
   if (!l || l.halte.includes(knotenId) || !p.knoten.some((k) => k.id === knotenId)) return plan;
   l.halte.splice(nach ? l.halte.indexOf(nach) + 1 : 0, 0, knotenId);
   return p;
+}
+
+/** Linie an einem Bahnhof halten lassen – eingeordnet nach der Lage: vor dem ersten Halt, der rechts vom Bahnhof liegt */
+export function bahnhofAnbinden(plan: Prozessplan, bahnhofId: string, linieId: string): Prozessplan {
+  const b = plan.knoten.find((k) => k.id === bahnhofId), l = plan.linien.find((x) => x.id === linieId);
+  if (!b || !l || l.halte.includes(bahnhofId)) return plan;
+  const km = knotenMap(plan);
+  const j = l.halte.findIndex((h) => (km.get(h)?.x ?? 0) > b.x);
+  return knotenAnbinden(plan, bahnhofId, linieId, j < 0 ? l.halte[l.halte.length - 1] ?? null : j === 0 ? null : l.halte[j - 1]);
 }
 
 /** Knoten aus einer Linie lösen; gehört er danach zu keiner Linie mehr, wird er gelöscht */
@@ -271,17 +367,17 @@ export function abbiegungDrehen(plan: Prozessplan, linieId: string, knotenId: st
 export function linieAnlegen(plan: Prozessplan, name = 'Neuer Prozess'): { plan: Prozessplan; id: string } {
   if (plan.linien.length >= MAX_LINIEN) return { plan, id: '' };
   const p = kopie(plan);
-  let n = p.linien.length + 1;
+  let n = p.linien.filter((l) => /^P\d+$/.test(l.id)).length + 1;
   while (p.linien.some((l) => l.id === `P${n}`)) n++;
   const id = `P${n}`;
   let y = 0;
-  while (y < ZEILEN - 1 && p.knoten.some((k) => Math.round(k.y) === y)) y++;
+  while (y < ZEILEN - 1 && p.knoten.some((k) => !k.bahnhof && Math.round(k.y) === y)) y++;
   const farbe = FARBEN.find((c) => !p.linien.some((l) => l.farbe === c)) ?? FARBEN[p.linien.length % FARBEN.length];
   const halte: string[] = [];
   for (const [i, text] of ['Start', 'Ergebnis'].entries()) {
     const ort = freierPlatz(p, i, y);
     const kid = neueId(p);
-    p.knoten.push({ id: kid, name: text, x: ort.x, y: ort.y, akteur: 'VS', system: 'portal', app: '', route: '', label: 'u' });
+    p.knoten.push(knotenNeu(kid, text, ort.x, ort.y));
     halte.push(kid);
   }
   p.linien.push({ id, name, farbe, ausloeser: '', ergebnis: '', halte, senkrecht: [] });
@@ -310,6 +406,19 @@ export function verbindungAnlegen(plan: Prozessplan, von: string, nach: string, 
 export function verbindungLoeschen(plan: Prozessplan, von: string, nach: string): Prozessplan {
   const p = kopie(plan);
   p.verbindungen = p.verbindungen.filter((v) => !((v.von === von && v.nach === nach) || (v.von === nach && v.nach === von)));
+  return p;
+}
+
+/** Checkliste eines Knotens ändern: Schritt anhängen, Text setzen, nach oben rücken oder entfernen */
+export function schrittSetzen(plan: Prozessplan, knotenId: string, was: { neu: string } | { index: number; text: string } | { index: number; hoch: true } | { index: number; weg: true }): Prozessplan {
+  const p = kopie(plan);
+  const k = p.knoten.find((q) => q.id === knotenId);
+  if (!k) return plan;
+  if ('neu' in was) { if (k.schritte.length >= MAX_SCHRITTE) return plan; k.schritte.push(was.neu); }
+  else if (was.index < 0 || was.index >= k.schritte.length) return plan;
+  else if ('text' in was) k.schritte[was.index] = was.text;
+  else if ('hoch' in was) { if (was.index === 0) return plan; [k.schritte[was.index - 1], k.schritte[was.index]] = [k.schritte[was.index], k.schritte[was.index - 1]]; }
+  else k.schritte.splice(was.index, 1);
   return p;
 }
 

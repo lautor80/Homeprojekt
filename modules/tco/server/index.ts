@@ -232,8 +232,8 @@ const tco: ServerModule = {
     { area: 'Vorstand', app: 'Vorstandssitzungen', id: P_VS.display, text: 'Vorstandssitzungen ansehen: Protokolle mit Teilnehmern, Tagesordnung, Beschlüssen, Aufgaben und Anlagen, Beschlussregister, PDF' },
     { area: 'Vorstand', app: 'Vorstandssitzungen', id: P_VS.edit, text: 'Vorstandssitzungen anlegen und protokollieren: Teilnahme, Tagesordnung, Beschlüsse, Aufgaben (auch abhaken), Anlagen, Veranstaltung verknüpfen oder anlegen, alte Protokolle aus Markdown importieren, Vorstandsgruppe einstellen', requires: [P_VS.display] },
     { area: 'Vorstand', app: 'Vorstandssitzungen', id: P_VS.approve, text: 'Protokolle von Vorstandssitzungen freigeben (danach schreibgeschützt) und die Freigabe für Korrekturen zurücknehmen', requires: [P_VS.display] },
-    { area: 'Vorstand', app: 'Prozesslandschaft', id: P_PP.display, text: 'Prozesslandschaft als U-Bahnplan ansehen: Prozesse als Linien, Schritte als Knoten, Umsteigeknoten und Übergaben' },
-    { area: 'Vorstand', app: 'Prozesslandschaft', id: P_PP.edit, text: 'Prozesslandschaft bearbeiten: Knoten, Linien und Verbindungen einfügen, ändern, verschieben und löschen, auf den Standardplan zurücksetzen', requires: [P_PP.display] },
+    { area: 'Vorstand', app: 'Prozesslandschaft', id: P_PP.display, text: 'Prozesslandschaft als U-Bahnplan ansehen: Prozesse als Linien, Schritte als Knoten mit Erklärung und Checkliste, Umsteigebahnhöfe und Übergaben' },
+    { area: 'Vorstand', app: 'Prozesslandschaft', id: P_PP.edit, text: 'Prozesslandschaft bearbeiten: Knoten, Umsteigebahnhöfe, Linien und Verbindungen einfügen, ändern, verschieben und löschen, Erklärung und Checkliste je Knoten pflegen, auf den Standardplan zurücksetzen', requires: [P_PP.display] },
 
     // Mein Bereich (#232, N1): was ein Mitglied, Hallennutzer oder Trainer für sich selbst tut – im Menü an einer Stelle
     { area: 'Mein Bereich', app: 'Meine Daten', id: 'tco.meinedaten:edit', text: 'Eigene Mitgliedsdaten sehen, Kontaktdaten und Bankverbindung ändern, Mitgliedschaft/Verträge kündigen (nur das dem Benutzer zugeordnete Mitglied)' },

@@ -1,6 +1,6 @@
 /**
  * Prozesslandschaft (Menü Vorstand): Endpunkte mit Datenbank – Standardplan ohne gespeicherte Fassung, Plan speichern
- * (Knoten, Linie und Verbindung ergänzt), Aufbaufehler ablehnen, Hinweis auf Kreuzungen, zurück zum Standardplan, Berechtigungen.
+ * (Knoten, Linie, Verbindung, Erklärung und Checkliste ergänzt), Aufbaufehler ablehnen, Hinweis auf Kreuzungen, zurück zum Standardplan, Berechtigungen.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
-const { knotenEinfuegen, knotenVerschieben, linieAnlegen, verbindungAnlegen } = await import('../../modules/tco/server/prozessplan/plan.js');
+const { bahnhofAnbinden, knotenEinfuegen, knotenVerschieben, linieAnlegen, schrittSetzen, verbindungAnlegen } = await import('../../modules/tco/server/prozessplan/plan.js');
 const { STANDARDPLAN } = await import('../../modules/tco/server/prozessplan/standard.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -56,15 +56,19 @@ test('Prozessplan: ohne gespeicherte Fassung der Standardplan mit den Umsteigekn
   assert.equal(r.body.standard, true);
   assert.equal(r.body.pflege, true);
   assert.deepEqual(r.body.konflikte, []);
-  assert.equal(r.body.plan.linien.length, 10);
-  assert.ok(r.body.plan.knoten.some((k: { name: string }) => k.name === 'Mitgliederstamm'));
+  assert.equal(r.body.plan.linien.length, 11);
+  assert.deepEqual(r.body.plan.knoten.filter((k: { bahnhof: boolean }) => k.bahnhof).map((k: { name: string }) => k.name), ['Mitglieder', 'Hallenbucher', 'FI-Belege']);
   assert.ok(r.body.akteure.KW && r.body.systeme.paperless && r.body.farben.length >= 10);
 });
 
 test('Prozessplan: Knoten, Linie und Verbindung ergänzen, speichern, wieder lesen', async () => {
   const a = knotenEinfuegen(STANDARDPLAN, 'P9', 'd1', 'Foto prüfen');
   const b = linieAnlegen(a.plan, 'Sommerfest');
-  const plan = verbindungAnlegen(b.plan, 'mg', 'c2', 'Verzehr aufs Mitgliedskonto');
+  let plan = verbindungAnlegen(b.plan, 'j1', 'hb', 'Training belegt die Halle');
+  // Erklärung und Checkliste an einem Knoten, eine weitere Linie am Bahnhof Mitglieder
+  plan = schrittSetzen(schrittSetzen(plan, 'm3', { neu: 'Dubletten prüfen' }), 'm3', { neu: 'Antrag übernehmen' });
+  plan = { ...plan, knoten: plan.knoten.map((k) => (k.id === 'm3' ? { ...k, erklaerung: 'Der Kassenwart prüft den Antrag.\nErst danach entsteht das Mitglied.' } : k)) };
+  plan = bahnhofAnbinden(plan, 'mg', 'D1');
   const s = await admin('PUT', PP, plan);
   assert.equal(s.status, 200, JSON.stringify(s.body));
   assert.equal(s.body.text, 'Plan gespeichert.');
@@ -74,12 +78,22 @@ test('Prozessplan: Knoten, Linie und Verbindung ergänzen, speichern, wieder les
   assert.deepEqual(r.body.plan, plan);
   assert.equal(r.body.plan.linien.at(-1).name, 'Sommerfest');
   assert.equal(r.body.plan.verbindungen.length, 2);
+  const m3 = r.body.plan.knoten.find((k: { id: string }) => k.id === 'm3');
+  assert.deepEqual(m3.schritte, ['Dubletten prüfen', 'Antrag übernehmen']);
+  assert.match(m3.erklaerung, /Kassenwart prüft/);
+  // leere Schritte in der Checkliste werden abgelehnt
+  const leer = await admin('PUT', PP, schrittSetzen(plan, 'm3', { neu: '  ' }));
+  assert.equal(leer.status, 400);
+  // Plan aus der ersten Fassung (ohne Bahnhof, Erklärung, Schritte) wird beim Lesen ergänzt
+  await sql`update tco.prozessplan set plan = ${sql.json({ knoten: [{ id: 'a', name: 'A', x: 0, y: 0, akteur: 'VS', system: 'portal', app: '', route: '', label: 'u' }], linien: [{ id: 'P1', name: 'L', farbe: '#ffffff', ausloeser: '', ergebnis: '', halte: ['a'], senkrecht: [] }], verbindungen: [] })} where id = 1`;
+  const alt = (await admin('GET', PP)).body.plan.knoten[0];
+  assert.deepEqual([alt.bahnhof, alt.erklaerung, alt.schritte], [false, '', []]);
   const [beleg] = await sql`select count(*)::int as n from tco.prozessplan`;
   assert.equal(beleg.n, 1);
 });
 
 test('Prozessplan: Kreuzung ohne gemeinsamen Knoten wird gespeichert, aber genannt; Aufbaufehler werden abgelehnt', async () => {
-  const gekreuzt = knotenVerschieben(STANDARDPLAN, 'k5', 11, 3);
+  const gekreuzt = knotenVerschieben(STANDARDPLAN, 'p1', 3, 3);
   const s = await admin('PUT', PP, gekreuzt);
   assert.equal(s.status, 200);
   assert.match(s.body.text, /ohne gemeinsamen Knoten/);
