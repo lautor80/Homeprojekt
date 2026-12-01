@@ -11,6 +11,7 @@ import { KontoBox, ZuordnenDialog } from './FiDialoge';
 import { AblageFlaeche } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
 import { F, betragParse, betragText, heute, type BankDatei, type Konto, type OffeneRechnung, type Position, type Rueck } from './typen';
+import { anderweitigBelegt } from './belegwahl';
 
 interface Row {
   uid: number;
@@ -329,6 +330,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
       {sichtbar.map(zeile)}
     </Dialog>
     <ZuordnenDialog open={!!belegFuer} ziele={[]} vorauswahl={belegFuer?.belege ?? []}
+                    belegt={anderweitigBelegt(rows, belegFuer?.uid)}
                     titel={belegFuer ? `Beleg zum Umsatz wählen – ${dat(belegFuer.datum)} ${belegFuer.text} ${eur(belegFuer.betrag)}` : ''}
                     onClose={() => setBelegFuer(null)}
                     onPick={(ids) => belegFuer && upd(belegFuer.uid, (x) => ({ ...x, belege: ids, belegText: '' }))} />
