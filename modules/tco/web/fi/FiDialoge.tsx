@@ -14,6 +14,7 @@ import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { dat, eur } from '../util';
 import { F, betragFarbe, type Beleg, type Konto, type Zeile } from './typen';
+import { ohneBelegte } from './belegwahl';
 
 const portal = (n: React.ReactNode) => createPortal(n, document.body);
 const meldung = (r: { text?: string; warnungen?: string[] }) => {
@@ -79,8 +80,10 @@ export function BelegVorschau({ id, hoehe = '60vh' }: { id: number | null; hoehe
 }
 
 // ---------------------------------------------------------------- Belege zuordnen (offene Paperless-Belege, per ID)
-export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], onPick, onClose, onDone }: {
+export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], belegt = [], onPick, onClose, onDone }: {
   open: boolean; ziele: string[]; titel: string; vorauswahl?: number[];
+  /** Bankimport: Belege, die andere Umsätze des Imports schon gewählt haben – nicht mehr anbieten */
+  belegt?: number[];
   /** Bankimport: Auswahl nur übernehmen, gebucht wird später */
   onPick?: (ids: number[], belege: Beleg[]) => void;
   onClose: () => void; onDone?: () => void;
@@ -99,7 +102,8 @@ export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], onPick, on
     setBelege(null); setError(null); setHinweis(null); setSuche(''); setIdEingabe('');
     setSel(new Set(vorauswahl)); setVorschau(vorauswahl[0] ?? null);
     api.get<Beleg[]>(`${F}/belege/offen`)
-      .then(async (l) => {
+      .then(async (alle) => {
+        const l = ohneBelegte(alle, belegt, vorauswahl);
         // vorausgewählte, nicht offene Belege (Dauerbeleg) ergänzen
         const fehlend = vorauswahl.filter((id) => !l.some((b) => b.id === id));
         const extra = await Promise.all(fehlend.map((id) => api.get<Beleg>(`${F}/belege/${id}`).catch(() => null)));
@@ -120,7 +124,8 @@ export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], onPick, on
       setSel((s) => new Set(s).add(id));
       setVorschau(id);
       setIdEingabe('');
-      if (b.zugeordnet?.length) setHinweis(`Dokument ${id} ist bereits zugeordnet zu ${b.zugeordnet.join(', ')}`);
+      if (belegt.includes(id) && !vorauswahl.includes(id)) setHinweis(`Dokument ${id} ist in diesem Import schon bei einem anderen Umsatz gewählt`);
+      else if (b.zugeordnet?.length) setHinweis(`Dokument ${id} ist bereits zugeordnet zu ${b.zugeordnet.join(', ')}`);
     } catch (e) {
       setHinweis((e as Error).message);
     }
