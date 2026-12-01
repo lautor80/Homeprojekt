@@ -55,7 +55,7 @@ export interface BelegVorschlag {
   ordernummer: Feld;
   /** = Ladedatum des ersten Stops (JJJJ-MM-TT) */
   leistungsdatum: Feld;
-  frachtpreis_vk: Feld<number>;
+  frachtpreis_ek: Feld<number>;
   /** in Tonnen */
   gewicht: Feld<number>;
   /** in Metern */

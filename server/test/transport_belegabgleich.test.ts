@@ -241,7 +241,7 @@ test('Vorschlag: Kunde und Wertelisten abgeglichen, alles andere unverändert du
   const e: BelegErkennung = {
     layout: 'bestellung', istFrachtauftrag: true,
     kunde: eins(firma('Beispielholz GmbH & Co. KG', '12345', 'Musterstadt')),
-    ordernummer: eins('PO-88002'), leistungsdatum: eins('2099-04-01'), frachtpreis_vk: eins(1234.5), gewicht: eins(24), lademeter: eins(13.6),
+    ordernummer: eins('PO-88002'), leistungsdatum: eins('2099-04-01'), frachtpreis_ek: eins(1234.5), gewicht: eins(24), lademeter: eins(13.6),
     fahrzeugtyp: eins('LKW mit Plane 13,6'), ladegut: eins('Schnittholz'), ladeweise: eins('Kran'), palettentausch: eins('nein'),
     besonderheiten: eins('Zeile 1\nZeile 2'), stops: [stop()], hinweise: ['Seite 2 nicht gelesen'],
   };
@@ -255,13 +255,13 @@ test('Vorschlag: Kunde und Wertelisten abgeglichen, alles andere unverändert du
   // unverändert – dieselben Objekte, Zahlen bleiben Zahlen
   assert.equal(v.ordernummer, e.ordernummer);
   assert.equal(v.leistungsdatum, e.leistungsdatum);
-  assert.equal(v.frachtpreis_vk, e.frachtpreis_vk);
+  assert.equal(v.frachtpreis_ek, e.frachtpreis_ek);
   assert.equal(v.gewicht, e.gewicht);
   assert.equal(v.lademeter, e.lademeter);
   assert.equal(v.besonderheiten, e.besonderheiten);
   assert.equal(v.stops, e.stops);
   assert.equal(v.hinweise, e.hinweise);
-  assert.equal(typeof v.frachtpreis_vk.wert, 'number');
+  assert.equal(typeof v.frachtpreis_ek.wert, 'number');
   assert.equal(typeof v.lademeter.wert, 'number');
   // die Erkennung selbst bleibt unberührt
   assert.equal(e.fahrzeugtyp.wert, 'LKW mit Plane 13,6');
@@ -269,7 +269,7 @@ test('Vorschlag: Kunde und Wertelisten abgeglichen, alles andere unverändert du
 
   // kein Frachtauftrag: leere Felder ergeben einen leeren Vorschlag, nichts wird geraten
   const kein: BelegErkennung = {
-    layout: 'allgemein', istFrachtauftrag: false, kunde: leer(), ordernummer: leer(), leistungsdatum: leer(), frachtpreis_vk: leer(), gewicht: leer(), lademeter: leer(),
+    layout: 'allgemein', istFrachtauftrag: false, kunde: leer(), ordernummer: leer(), leistungsdatum: leer(), frachtpreis_ek: leer(), gewicht: leer(), lademeter: leer(),
     fahrzeugtyp: leer(), ladegut: leer(), ladeweise: leer(), palettentausch: leer(), besonderheiten: leer(), stops: [], hinweise: [],
   };
   const k = belegAbgleichen(kein, { kontakte: KONTAKTE, werte: WERTE, auftraege: AUFTRAEGE, profil: { bezeichnung: 'Allgemein (Schlagworte)', kunde: 990101 }, text: 'Speisekarte' });

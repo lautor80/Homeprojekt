@@ -48,14 +48,14 @@ sieht nicht nach einem Frachtauftrag aus – nichts übernommen“ und die Maske
 | Kunde | Auftraggeber/Frachtzahler bzw. Firma des Belegs – abgeglichen mit den Kontakten. Eindeutig nur, wenn der Beleg genau eine Firma nennt und genau ein Kontakt mit vollem Namen und PLZ/Ort passt; ähnliche Kontakte (Teilname, andere Rechtsform, ohne Ort) werden zur Bestätigung vorgeschlagen |
 | Auftragsnr. Kunde | Bestell- bzw. Transportnummer |
 | Leistungsdatum | Ladedatum des ersten Stops |
-| Frachtpreis VK | Frachtrate bzw. Gesamtpreis netto |
+| Frachtpreis EK (Preis des Kunden, Grundlage der Rechnung) | Frachtrate bzw. Gesamtpreis netto |
 | Gewicht (t), Lademeter (m) | „900 kg“, „18,250 TO“, „5,5 LM“. Die Fahrzeuglänge in der LKW-Art ist **kein** Lademeter; eine Tonnenangabe im Freitext („nur mit 7,5 t LKW“) ist kein Gewicht |
 | Fahrzeugtyp, Ladegut, Ladeweise, Palettentausch | Text des Belegs, abgeglichen mit den Wertelisten: gleiche Bezeichnung oder gleicher Schlüssel = eindeutig, ein nur ähnlicher Wert wird zur Bestätigung vorgeschlagen. Die Neuanlage belegt diese Felder mit Standardwerten vor – steht im Beleg nichts dazu, bleibt der Standardwert stehen und wird unter „nicht gefunden“ als solcher genannt |
 | Stop: Absender, Ladenummer, Zeitvorgabe Laden | Ladestelle/Verladeadresse („wie Auftraggeber“ = Anschrift des Auftraggebers), Ladenr., Ladetermin |
 | Stop: Empfänger, Zeitvorgabe Entladen | Lieferadresse/Anlieferung, Liefertermin. „00:00:00“ gilt als „keine Uhrzeit“ |
 | Besonderheiten | Ladungssicherung, Info, Kontakt laut Beleg, Lieferbedingung |
 
-Unternehmer, Kennzeichen und Frachtpreis EK stehen nicht im Kundenbeleg und bleiben leer.
+Unternehmer, Kennzeichen und Frachtpreis VK (Preis an den Unternehmer) stehen nicht im Kundenbeleg und bleiben leer.
 
 **Land ohne Länderkennzeichen:** Steht vor der PLZ kein „D-“/„B-“ …, wird das Land nicht gesetzt, sondern als Rückfrage mit
 Vorschlag angeboten.

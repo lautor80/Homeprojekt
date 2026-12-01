@@ -222,8 +222,8 @@ export function ladeauftragLesen(zeilen: string[]): BelegErkennung {
 
   // Frachtrate
   const preis = w('frachtrate').flatMap((z) => betraege(z).map((b): Fund<number> => ({ wert: b, text: betragText(b), herkunft: h('frachtrate', z) })));
-  e.frachtpreis_vk = ausFunden(preis, 'Im Beleg stehen verschiedene Frachtraten.');
-  if (!preis.length && w('frachtrate').length) e.frachtpreis_vk = fehlt(`Die Frachtrate „${kurz(w('frachtrate').join(' '), 40)}“ ist kein Eurobetrag – bitte von Hand eintragen.`);
+  e.frachtpreis_ek = ausFunden(preis, 'Im Beleg stehen verschiedene Frachtraten.');
+  if (!preis.length && w('frachtrate').length) e.frachtpreis_ek = fehlt(`Die Frachtrate „${kurz(w('frachtrate').join(' '), 40)}“ ist kein Eurobetrag – bitte von Hand eintragen.`);
 
   // Gewicht: Gesamtgewicht der Tour und Bruttogewicht(e) der Anlieferung(en) müssen übereinstimmen
   const gesamt = w('gesamtgewicht').flatMap((z) => gewichte(z));

@@ -238,7 +238,7 @@ test('Dokument aus dem Posteingang: gespeicherter Text wird wiederverwendet, Ant
     if (f.status === 'unklar') assert.ok(f.kandidaten.length >= 1, `${name}: unklar ohne Kandidaten`);
     if (f.status === 'fehlt') assert.equal(f.kandidaten.length, 0, name);
   };
-  for (const f of ['kunde', 'ordernummer', 'leistungsdatum', 'frachtpreis_vk', 'gewicht', 'lademeter', 'fahrzeugtyp', 'ladegut', 'ladeweise', 'palettentausch', 'besonderheiten']) feldOk(f, v[f]);
+  for (const f of ['kunde', 'ordernummer', 'leistungsdatum', 'frachtpreis_ek', 'gewicht', 'lademeter', 'fahrzeugtyp', 'ladegut', 'ladeweise', 'palettentausch', 'besonderheiten']) feldOk(f, v[f]);
   assert.ok(Array.isArray(v.stops) && v.stops.length <= 2);
   assert.ok(Array.isArray(v.kundeImBeleg) && Array.isArray(v.dubletten) && Array.isArray(v.hinweise));
   // der Abgleich liefert Kontakte und Schlüssel der Wertelisten, nie den Belegtext

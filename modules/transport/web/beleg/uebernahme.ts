@@ -13,7 +13,7 @@ import type { BelegAnschrift, BelegVorschlag, Feld } from './typen';
  * („Konflikt“). Es wird nichts gespeichert – das macht der Benutzer in der Maske.
  */
 
-export const KOPF_FELDER = ['kunde', 'ordernummer', 'leistungsdatum', 'frachtpreis_vk', 'gewicht', 'lademeter', 'fahrzeugtyp', 'ladegut', 'ladeweise',
+export const KOPF_FELDER = ['kunde', 'ordernummer', 'leistungsdatum', 'frachtpreis_ek', 'gewicht', 'lademeter', 'fahrzeugtyp', 'ladegut', 'ladeweise',
   'palettentausch', 'besonderheiten'] as const;
 export type KopfFeld = typeof KOPF_FELDER[number];
 export const STOP_FELDER = ['firma', 'strasse', 'land', 'plzort', 'ladenummer', 'datum', 'zeit', 'firma_e', 'strasse_e', 'land_e', 'plzort_e', 'datum_e', 'zeit_e'] as const;
@@ -53,7 +53,7 @@ export function feldSetzen<F extends Formular>(form: F, id: FeldId, wert: Wert):
   const t = teile(id);
   if (!t) {
     // Frachtpreis ist im Formular immer eine Zahl
-    return { ...form, [id]: id === 'frachtpreis_vk' ? Number(wert ?? 0) || 0 : wert };
+    return { ...form, [id]: id === 'frachtpreis_ek' ? Number(wert ?? 0) || 0 : wert };
   }
   const stops = [...form.stops];
   for (let i = stops.length; i <= t.stop; i++) stops.push(leererStop(i + 1));
@@ -72,7 +72,7 @@ const alsZahl = (w: Wert): number => (typeof w === 'number' ? w : Number(String(
 export function formWert(id: FeldId, w: string | number): Wert {
   switch (id) {
     case 'kunde': return Number(w);
-    case 'frachtpreis_vk': return Math.round(Number(w) * 100) / 100;
+    case 'frachtpreis_ek': return Math.round(Number(w) * 100) / 100;
     case 'lademeter': return Math.round(Number(w) * 1000) / 1000;
     case 'gewicht': return typeof w === 'number' ? zahlText(w) : w.trim();
     default: return String(w).trim();
@@ -82,14 +82,14 @@ export function formWert(id: FeldId, w: string | number): Wert {
 /** leer = noch nichts eingetragen (Frachtpreis 0 und die Vorbelegung „laut LFS“ zählen als leer) */
 export function istLeer(id: FeldId, w: Wert): boolean {
   if (w === null || w === undefined) return true;
-  if (id === 'frachtpreis_vk') return !alsZahl(w);
+  if (id === 'frachtpreis_ek') return !alsZahl(w);
   const s = String(w).trim();
   if (!s) return true;
   const t = teile(id);
   return !!t && (t.feld === 'firma_e' || t.feld === 'strasse_e') && s === LAUT_LFS;
 }
 
-const ZAHLFELDER: readonly FeldId[] = ['kunde', 'frachtpreis_vk', 'lademeter', 'gewicht'];
+const ZAHLFELDER: readonly FeldId[] = ['kunde', 'frachtpreis_ek', 'lademeter', 'gewicht'];
 
 /** gleicher Inhalt? Zahlen nach Wert („13,6“ = 13.6), Texte ohne Rücksicht auf Groß-/Kleinschreibung und Leerraum */
 export function gleich(id: FeldId, a: Wert, b: Wert): boolean {
@@ -111,7 +111,7 @@ export function wertText(id: FeldId, w: Wert): string {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(w));
     return m ? `${m[3]}.${m[2]}.${m[1]}` : String(w);
   }
-  if (id === 'frachtpreis_vk') return `${alsZahl(w).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EUR`;
+  if (id === 'frachtpreis_ek') return `${alsZahl(w).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EUR`;
   if (id === 'gewicht') return `${String(w).replace('.', ',')} t`;
   if (id === 'lademeter') return `${String(w).replace('.', ',')} m`;
   if (id === 'kunde') return `Kontakt ${w}`;
@@ -121,7 +121,7 @@ export function wertText(id: FeldId, w: Wert): string {
 // ---------------------------------------------------------------------------- Bezeichnungen wie in der Maske
 
 const KOPF_TEXT: Record<KopfFeld, string> = {
-  kunde: 'Kunde', ordernummer: 'Auftragsnr. Kunde', leistungsdatum: 'Leistungsdatum', frachtpreis_vk: 'Frachtpreis VK', gewicht: 'Gewicht',
+  kunde: 'Kunde', ordernummer: 'Auftragsnr. Kunde', leistungsdatum: 'Leistungsdatum', frachtpreis_ek: 'Frachtpreis EK', gewicht: 'Gewicht',
   lademeter: 'Lademeter', fahrzeugtyp: 'Fahrzeugtyp', ladegut: 'Ladegut', ladeweise: 'Ladeweise', palettentausch: 'Palettentausch',
   besonderheiten: 'Besonderheiten',
 };

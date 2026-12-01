@@ -25,7 +25,7 @@ const stopLeer = (pos: number): Stop => ({
 });
 /** leere Neuanlage wie in AuftragDetail: Empfänger des ersten Stops mit „laut LFS“ vorbelegt */
 const leer = (): Formular => ({
-  kunde: null, ordernummer: null, leistungsdatum: null, frachtpreis_vk: 0, gewicht: null, lademeter: null, fahrzeugtyp: null, ladegut: null,
+  kunde: null, ordernummer: null, leistungsdatum: null, frachtpreis_ek: 0, gewicht: null, lademeter: null, fahrzeugtyp: null, ladegut: null,
   ladeweise: null, palettentausch: null, besonderheiten: null,
   stops: [{ ...stopLeer(1), firma_e: LAUT_LFS, strasse_e: LAUT_LFS }, stopLeer(2)],
 });
@@ -38,7 +38,7 @@ const vorschlag = (x: Partial<BelegVorschlag> = {}): BelegVorschlag => ({
   kunde: eindeutig(4711, 'Beispielholz GmbH, 12345 Musterstadt'),
   ordernummer: eindeutig('BE-2026-0815', 'Bestellnummer: BE-2026-0815'),
   leistungsdatum: eindeutig('2026-12-03', 'Ladetermin 03.12.2026'),
-  frachtpreis_vk: eindeutig(1250.5, 'Frachtpreis 1.250,50 EUR'),
+  frachtpreis_ek: eindeutig(1250.5, 'Frachtpreis 1.250,50 EUR'),
   gewicht: eindeutig(24.5, '24.500 kg'),
   lademeter: eindeutig(13.6, '13,6 ldm'),
   fahrzeugtyp: fehlt('Im Beleg steht „Jumbo mit Hebebühne“ – dazu gibt es keinen Eintrag in der Werteliste.'),
@@ -67,7 +67,7 @@ test('eindeutige Werte kommen in die leere Maske – in der Form des Formulars',
   assert.equal(u.form.kunde, 4711);
   assert.equal(u.form.ordernummer, 'BE-2026-0815');
   assert.equal(u.form.leistungsdatum, '2026-12-03');
-  assert.equal(u.form.frachtpreis_vk, 1250.5);
+  assert.equal(u.form.frachtpreis_ek, 1250.5);
   assert.equal(u.form.gewicht, '24,5', 'Gewicht als Text in t mit Komma');
   assert.equal(u.form.lademeter, 13.6);
   assert.equal(u.form.ladegut, 'HOLZ');
@@ -119,18 +119,18 @@ test('fehlt: Feld bleibt leer und steht mit Bezeichnung der Maske und Hinweis in
 });
 
 test('fehlt: zusammengehörige Felder unter der gemeinsamen Beschriftung; leerer zweiter Stop erscheint nicht', () => {
-  const v = vorschlag({ ordernummer: fehlt(), frachtpreis_vk: fehlt() });
+  const v = vorschlag({ ordernummer: fehlt(), frachtpreis_ek: fehlt() });
   v.stops[0].plzort_e = fehlt('Kein Ort beim Empfänger gefunden.');
   v.stops[0].datum_e = fehlt();
   v.stops.push(belegStopFehlt());
   const u = belegUebernehmen(v, leer());
   assert.deepEqual(u.fehlend.map((f) => f.bezeichnung), [
-    'Auftragsnr. Kunde', 'Frachtpreis VK', 'Fahrzeugtyp', 'Ladeweise',
+    'Auftragsnr. Kunde', 'Frachtpreis EK', 'Fahrzeugtyp', 'Ladeweise',
     'Erster Stop – Empfänger: Land / PLZ Ort', 'Erster Stop – Empfänger: Zeitvorgabe Entladen',
   ]);
   assert.deepEqual(u.fehlend[4].ids, ['stops.0.land_e', 'stops.0.plzort_e']);
   assert.equal(u.fehlend[4].hinweis, 'Kein Ort beim Empfänger gefunden.');
-  assert.equal(u.form.frachtpreis_vk, 0);
+  assert.equal(u.form.frachtpreis_ek, 0);
   // erster Stop ganz ohne Angaben: eine Zeile
   const w = belegUebernehmen(vorschlag({ stops: [belegStopFehlt()] }), leer());
   assert.deepEqual(w.fehlend.filter((f) => f.bezeichnung.includes('Stop')).map((f) => f.bezeichnung), ['Erster Stop – Absender und Empfänger']);
@@ -150,18 +150,18 @@ test('zweiter Stop: eindeutige Werte kommen in den zweiten Stop, fehlende werden
 test('schon Eingetragenes wird nicht still überschrieben: Konflikt als Rückfrage, Gleiches gilt als übernommen', () => {
   const f = leer();
   f.ordernummer = 'VON-HAND-1';
-  f.frachtpreis_vk = 999;
+  f.frachtpreis_ek = 999;
   f.lademeter = '13,6';
   f.gewicht = '24,5';
   f.stops[0].firma = 'sägewerk  beispiel';
   f.fahrzeugtyp = 'PLANE';
   const u = belegUebernehmen(vorschlag({ fahrzeugtyp: unklar([['PLANE', 'Plane', 'Zeile 3'], ['KOFFER', 'Koffer', 'Zeile 9']]) }), f);
   assert.equal(u.form.ordernummer, 'VON-HAND-1');
-  assert.equal(u.form.frachtpreis_vk, 999);
+  assert.equal(u.form.frachtpreis_ek, 999);
   assert.equal(u.form.fahrzeugtyp, 'PLANE');
   assert.equal(u.form.stops[0].firma, 'sägewerk  beispiel');
   const konflikte = u.rueckfragen.filter((r) => r.grund === 'konflikt');
-  assert.deepEqual(konflikte.map((r) => [r.id, r.vorhanden]), [['ordernummer', 'VON-HAND-1'], ['frachtpreis_vk', 999], ['fahrzeugtyp', 'PLANE']]);
+  assert.deepEqual(konflikte.map((r) => [r.id, r.vorhanden]), [['ordernummer', 'VON-HAND-1'], ['frachtpreis_ek', 999], ['fahrzeugtyp', 'PLANE']]);
   assert.deepEqual(konflikte[1].kandidaten, [{ wert: 1250.5, text: '1.250,50 EUR', herkunft: 'Frachtpreis 1.250,50 EUR' }]);
   assert.equal(konflikte[2].kandidaten.length, 2, 'unklar im Beleg + eigene Eingabe: alle Kandidaten zur Wahl');
   for (const id of ['lademeter', 'gewicht', 'stops.0.firma'] as FeldId[]) {
@@ -211,7 +211,7 @@ test('Kennzeichnung der Felder: Rückfrage, aus Beleg, nach Änderung von Hand k
   assert.equal(belegMarke(u, u.form, keine, ['stops.0.land', 'stops.0.plzort']), 'beleg');
   assert.equal(belegMarke(u, u.form, keine, ['fahrzeugtyp']), null, 'fehlend: keine Kennzeichnung');
   assert.equal(belegMarke(u, feldSetzen(u.form, 'ordernummer', 'ANDERS'), keine, ['ordernummer']), null);
-  assert.equal(belegMarke(u, feldSetzen(u.form, 'frachtpreis_vk', 0), keine, ['frachtpreis_vk']), null);
+  assert.equal(belegMarke(u, feldSetzen(u.form, 'frachtpreis_ek', 0), keine, ['frachtpreis_ek']), null);
 });
 
 test('Hilfen: Feldzugriff, Formate, Bezeichnungen', () => {
@@ -219,18 +219,18 @@ test('Hilfen: Feldzugriff, Formate, Bezeichnungen', () => {
   assert.equal(feldLesen(f, 'stops.0.firma_e'), LAUT_LFS);
   assert.equal(feldLesen(f, 'stops.5.firma'), null);
   assert.equal(feldLesen(feldSetzen(f, 'stops.1.zeit_e', ''), 'stops.1.zeit_e'), null);
-  assert.equal(feldSetzen(f, 'frachtpreis_vk', null).frachtpreis_vk, 0);
+  assert.equal(feldSetzen(f, 'frachtpreis_ek', null).frachtpreis_ek, 0);
   assert.equal(istLeer('stops.0.firma_e', LAUT_LFS), true);
   assert.equal(istLeer('stops.0.firma', LAUT_LFS), false);
-  assert.equal(istLeer('frachtpreis_vk', 0), true);
+  assert.equal(istLeer('frachtpreis_ek', 0), true);
   assert.equal(istLeer('ordernummer', '  '), true);
   assert.equal(istLeer('lademeter', 0), false);
   assert.deepEqual([zahlText(24), zahlText(24.5), zahlText(0.75), zahlText(13.6000001)], ['24', '24,5', '0,75', '13,6']);
   assert.equal(formWert('gewicht', 22), '22');
-  assert.equal(formWert('frachtpreis_vk', 1250.499), 1250.5);
+  assert.equal(formWert('frachtpreis_ek', 1250.499), 1250.5);
   assert.equal(formWert('ordernummer', '  A 1 '), 'A 1');
   assert.equal(gleich('lademeter', '13,60', 13.6), true);
-  assert.equal(gleich('frachtpreis_vk', '1.250,50', 1250.5), true);
+  assert.equal(gleich('frachtpreis_ek', '1.250,50', 1250.5), true);
   assert.equal(gleich('ordernummer', 'a-1', 'A-1 '), true);
   assert.equal(gleich('ordernummer', 'a-1', 'a-2'), false);
   assert.equal(wertText('leistungsdatum', '2026-12-03'), '03.12.2026');
@@ -238,7 +238,7 @@ test('Hilfen: Feldzugriff, Formate, Bezeichnungen', () => {
   assert.equal(wertText('gewicht', '24,5'), '24,5 t');
   assert.equal(wertText('lademeter', 13.6), '13,6 m');
   assert.equal(feldBezeichnung('ordernummer'), 'Auftragsnr. Kunde');
-  assert.equal(feldBezeichnung('frachtpreis_vk'), 'Frachtpreis VK');
+  assert.equal(feldBezeichnung('frachtpreis_ek'), 'Frachtpreis EK');
   assert.equal(feldBezeichnung('stops.0.plzort_e'), 'Erster Stop – Empfänger: PLZ Ort');
   assert.equal(feldBezeichnung('stops.1.ladenummer'), 'Zweiter Stop – Absender: Ladenummer');
 });
