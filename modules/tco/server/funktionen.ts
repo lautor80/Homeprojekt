@@ -16,6 +16,8 @@ export const F_MANUELL = 'tco.fi.manuell';
 export const F_JT_IMPORT = 'tco.jt.import';
 export const F_ZAEHLER_IMPORT = 'tco.zaehler.import';
 export const F_ROLLENABGLEICH = 'tco.benutzer.rollenabgleich';
+export const F_SP_EXTERN = 'tco.spielpartner.extern';
+export const F_SP_PRUEFUNG = 'tco.spielpartner.platzpruefung';
 
 export const TCO_FUNKTIONEN: FunktionDef[] = [
   // ---------------------------------------------------------------- öffentliche Formulare (ohne Anmeldung, also ohne Recht)
@@ -196,5 +198,22 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
     id: 'tco.zuwendung.mail', app: 'Zuwendungsbestätigungen', text: 'Versand per E-Mail',
     beschreibung: 'Zuwendungsbestätigungen als PDF per E-Mail an den Spender senden. Abgeschaltet bleibt der Druck.',
     routen: ['POST /zuwendung/bestaetigungen/:nr/senden'],
+  },
+  // ---------------------------------------------------------------- Mein Bereich → Spielpartner finden
+  {
+    id: 'tco.spielpartner.profile', app: 'Spielpartner finden', text: 'Spielerprofile',
+    beschreibung: 'Reiter „Spieler“: eigene Wochenzeiten hinterlegen, passende Spieler sehen und anfragen. Abgeschaltet bleiben nur die Gesuche.',
+    routen: ['GET /spielpartner/profil', 'PUT /spielpartner/profil', 'POST /spielpartner/spieler/:benutzer/anfrage'],
+    hinweis: 'Hinterlegte Profile bleiben gespeichert und erscheinen wieder, sobald die Funktion an ist.',
+  },
+  {
+    id: F_SP_EXTERN, app: 'Spielpartner finden', text: 'Hallennutzer ohne Mitgliedschaft',
+    beschreibung: 'Externe Hallennutzer nehmen an Gesuchen und Profilen für die Halle teil. Abgeschaltet finden nur Mitglieder untereinander Spielpartner.',
+    hinweis: 'Freiplätze sind unabhängig davon immer nur für Mitglieder untereinander. Gesuche von Hallennutzern werden ausgeblendet, nicht gelöscht.',
+  },
+  {
+    id: F_SP_PRUEFUNG, app: 'Spielpartner finden', text: 'Platzprüfung beim Gesuch',
+    beschreibung: 'Beim Aufgeben eines Gesuchs mit festem Termin prüfen, ob in der Halle bzw. auf den Freiplätzen noch ein Platz frei ist. Abgeschaltet wird jedes Gesuch angenommen.',
+    hinweis: 'Es wird in keinem Fall ein Platz reserviert oder gebucht.',
   },
 ];

@@ -93,8 +93,8 @@ test('Einstellungen: nur angemeldet; Schlüssel bleibt gleich; Arten je nach Rec
   for (const id of ['core:PAPERLESS', 'tco:KAL_EINLADUNG', 'tco:MITGLIEDSANTRAG', 'tco:MG_BANK', 'core:HINWEIS']) assert.ok(ids(a).includes(id), id);
   assert.equal(ids(a).at(-1), 'core:HINWEIS');
   assert.ok(a.body.arten.every((x: { an: boolean }) => x.an), 'ohne Abwahl ist alles eingeschaltet');
-  // Mitglied: nur die Arten des Vereinskalenders – nichts aus Verwaltung und Arbeitsvorrat
-  assert.deepEqual(ids(await mia('GET', '/api/push')), ['tco:KAL_EINLADUNG', 'tco:KAL_ABSAGE']);
+  // Mitglied: nur die Arten des Vereinskalenders und „Spielpartner finden“ – nichts aus Verwaltung und Arbeitsvorrat
+  assert.deepEqual(ids(await mia('GET', '/api/push')), ['tco:KAL_EINLADUNG', 'tco:KAL_ABSAGE', 'tco:SPIELPARTNER']);
   assert.deepEqual(ids(await leser('GET', '/api/push')), []);
 });
 
@@ -158,6 +158,7 @@ test('Abwahl je Art: abgeschaltete Arten kommen nicht an; nur eigene, sichtbare 
   assert.deepEqual(r.body.arten, [
     { id: 'tco:KAL_EINLADUNG', gruppe: 'Vereinskalender', text: 'Einladung zu einer Veranstaltung', an: true },
     { id: 'tco:KAL_ABSAGE', gruppe: 'Vereinskalender', text: 'Veranstaltung abgesagt', an: false },
+    { id: 'tco:SPIELPARTNER', gruppe: 'Mein Bereich', text: 'Spielpartner: Zusage, Annahme, Absage oder Anfrage', an: true },
   ]);
   assert.equal((await sql`select count(*)::int as n from core.push_abwahl`)[0].n, 3);
 
