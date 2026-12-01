@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AnalyticalTable, Button, CheckBox, DatePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Panel, Tab, TabContainer,
+  AnalyticalTable, Button, CheckBox, DatePicker, FlexBox, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Panel, Tab, TabContainer,
   Text, Title,
 } from '@ui5/webcomponents-react';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
@@ -45,6 +45,25 @@ interface Init { cfg: Cfg; fehlt: string[]; laeufe: Lauf[]; vorschlag: { sollper
 const monat = (sp: string) => `${sp.slice(4, 6)}/${sp.slice(0, 4)}`;
 const maske = (iban: string) => (iban && iban.length > 6 ? `${iban.slice(0, 2)}•• •••• ${iban.slice(-4)}` : iban);
 const artenText = (l: Pick<Lauf, 'mit_mb' | 'mit_jt'>) => [l.mit_mb && 'Beiträge/Spenden', l.mit_jt && 'Jugendtraining'].filter(Boolean).join(', ');
+
+/** Live-Filter der Positionen: jedes Wort muss in Mitglied, Zahler, Mitgliedsnummer oder Vertragsart vorkommen */
+export function posFiltern<T extends Pick<Pos, 'mitglied_name' | 'zahler_name' | 'mitglnr' | 'artname'>>(pos: T[], suche: string): T[] {
+  const worte = suche.toLocaleLowerCase('de').split(/[\s,]+/).filter(Boolean);
+  if (!worte.length) return pos;
+  return pos.filter((p) => {
+    const text = `${p.mitglied_name} ${p.zahler_name} ${p.mitglnr} ${p.artname}`.toLocaleLowerCase('de');
+    return worte.every((w) => text.includes(w));
+  });
+}
+function Suchfeld({ value, onChange, treffer }: { value: string; onChange: (v: string) => void; treffer: string }) {
+  return (
+    <FlexBox alignItems="Center" style={{ gap: '0.75rem', margin: '0.5rem 0' }} wrap="Wrap">
+      <Input icon={<Icon name="search" />} placeholder="Mitglied filtern (Name, Zahler, Mitgliedsnr.)" accessibleName="Positionen nach Mitglied filtern" showClearIcon
+             value={value} onInput={(e) => onChange(e.target.value)} style={{ width: '20rem', maxWidth: '100%' }} />
+      {value.trim() && <Label>{treffer}</Label>}
+    </FlexBox>
+  );
+}
 
 /** Tabelle ohne Scrollen, gruppiert, alle Gruppen offen */
 function Gruppiert({ columns, data, by, noData }: { columns: AnalyticalTableColumnDefinition[]; data: Pos[]; by: string; noData: string }) {
@@ -220,6 +239,7 @@ function NeueSollstellung({ init, onZurueck, onErzeugt }: { init: Init | null; o
   const [ohne, setOhne] = useState<Set<string>>(new Set());
   const [meldungen, setMeldungen] = useState<Meldung[]>([]);
   const [tab, setTab] = useState('pos');
+  const [suche, setSuche] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -257,6 +277,9 @@ function NeueSollstellung({ init, onZurueck, onErzeugt }: { init: Init | null; o
   const toggle = (k: string) => setOhne((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const cols = useMemo(() => posColumns({ ohne, toggle }), [ohne]); // eslint-disable-line react-hooks/exhaustive-deps
   const exclCols = useMemo(() => [{ Header: 'Grund', accessor: 'grund', id: 'grund', width: 220 } as AnalyticalTableColumnDefinition, ...posColumns()], []);
+  // Der Filter wirkt nur auf die Anzeige – Summe und Lastschriftdatei umfassen weiter alle nicht abgewählten Positionen
+  const posSicht = useMemo(() => posFiltern(v?.pos ?? [], suche), [v, suche]);
+  const exclSicht = useMemo(() => posFiltern(v?.excl ?? [], suche), [v, suche]);
 
   return (
     <AppPage title="Neue Sollstellung" actions={<Button icon="nav-back" onClick={onZurueck}>Zurück</Button>}>
@@ -290,16 +313,17 @@ function NeueSollstellung({ init, onZurueck, onErzeugt }: { init: Init | null; o
         </FlexBox>
       )}
 
+      {v && <Suchfeld value={suche} onChange={setSuche} treffer={`${posSicht.length} von ${v.pos.length} Positionen, ${exclSicht.length} von ${v.excl.length} ausgeschlossenen`} />}
       {v && (
         <TabContainer onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key!)}>
           <Tab data-key="pos" text={`Positionen (${v.pos.length})`} selected={tab === 'pos'}>
-            <Gruppiert columns={cols} data={v.pos} by="zahler_name" noData="Keine Positionen fällig" />
+            <Gruppiert columns={cols} data={posSicht} by="zahler_name" noData={suche.trim() ? 'Kein Treffer für den Filter' : 'Keine Positionen fällig'} />
           </Tab>
           <Tab data-key="tx" text={`Lastschriften (${txAnz})`} selected={tab === 'tx'}>
             <ResponsiveTable minRows={1} columns={txColumns} data={v.tx} visibleRows={Math.max(v.tx.length, 1)} noDataText="Keine Lastschriften" />
           </Tab>
           <Tab data-key="excl" text={`Ausgeschlossen (${v.excl.length})`} selected={tab === 'excl'}>
-            <Gruppiert columns={exclCols} data={v.excl} by="grund" noData="Nichts ausgeschlossen" />
+            <Gruppiert columns={exclCols} data={exclSicht} by="grund" noData={suche.trim() ? 'Kein Treffer für den Filter' : 'Nichts ausgeschlossen'} />
           </Tab>
           {meldungen.length > 0 && <Tab data-key="msg" text={`Prüfmeldungen (${meldungen.length})`} selected={tab === 'msg'}><Meldungen m={meldungen} /></Tab>}
         </TabContainer>
@@ -319,11 +343,13 @@ function LaufDetail({ laufid, onZurueck }: { laufid: string; onZurueck: () => vo
   const [storno, setStorno] = useState(false);
   const [pdf, setPdf] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [suche, setSuche] = useState('');
   const nr = Number(laufid);
   const laden = () => api.get<typeof l>(`${S}/laeufe/${nr}`).then(setL).catch((e) => setError(e.message));
   useEffect(() => { laden(); }, [laufid]); // eslint-disable-line react-hooks/exhaustive-deps
   const k = l?.kopf;
   const cols = useMemo(() => posColumns(undefined, true), []);
+  const posSicht = useMemo(() => posFiltern(l?.pos ?? [], suche), [l, suche]);
 
   async function paperless() {
     setBusy(true);
@@ -358,10 +384,11 @@ function LaufDetail({ laufid, onZurueck }: { laufid: string; onZurueck: () => vo
           {k.pl_doc_id && <Label>In Paperless: DOKID {k.pl_doc_id}</Label>}
         </FlexBox>
       )}
+      {l && l.pos.length > 0 && <Suchfeld value={suche} onChange={setSuche} treffer={`${posSicht.length} von ${l.pos.length} Positionen`} />}
       {l && (
         <TabContainer>
           <Tab text={`Positionen (${l.pos.length})`} selected>
-            <Gruppiert columns={cols} data={l.pos} by="zahler_name" noData={k?.status === 'S' ? 'Lauf storniert – keine Positionen' : 'Keine Positionen'} />
+            <Gruppiert columns={cols} data={posSicht} by="zahler_name" noData={suche.trim() ? 'Kein Treffer für den Filter' : k?.status === 'S' ? 'Lauf storniert – keine Positionen' : 'Keine Positionen'} />
           </Tab>
           <Tab text={`Lastschriften (${l.tx.length})`}>
             <ResponsiveTable minRows={1} columns={txColumns} data={l.tx} visibleRows={Math.max(l.tx.length, 1)} noDataText="Keine Lastschriften" />

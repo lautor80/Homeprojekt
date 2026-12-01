@@ -115,6 +115,71 @@ function sortName(inhaber: string, nachname: string, vorname: string): string {
   return `${t.slice(idx).join(' ')}, ${t.slice(0, idx).join(' ')}`;
 }
 
+/** Familienbeitrag: deckt die Mitgliedschaft der ganzen Familie ab (wie im Mitgliedsantrag am Namen der Beitragsart erkannt) */
+export const istFamilienbeitrag = (name: string | null | undefined) => /famil/i.test(String(name ?? ''));
+
+/**
+ * Familien als zusammenhängende Gruppen – dieselbe Regel wie mitglieder/familie.ts: verbunden über den abweichenden
+ * Zahler und über die Familienverknüpfung, auch über mehrere Schritte. Liefert je Adressnummer einen Schlüssel der Familie.
+ */
+export function familienGruppen(kanten: [unknown, unknown][]): (adrnr: unknown) => string {
+  const eltern = new Map<string, string>();
+  const wurzel = (a: string): string => {
+    let w = a;
+    while (eltern.has(w) && eltern.get(w) !== w) w = eltern.get(w)!;
+    for (let x = a; x !== w;) { const n = eltern.get(x)!; eltern.set(x, w); x = n; }
+    return w;
+  };
+  for (const [a0, b0] of kanten) {
+    const a = adrKey(a0);
+    const b = adrKey(b0);
+    if (!a || !b || a === b) continue;
+    const wa = wurzel(a);
+    const wb = wurzel(b);
+    if (wa !== wb) eltern.set(wa < wb ? wb : wa, wa < wb ? wa : wb);
+  }
+  return (adrnr) => { const a = adrKey(adrnr); return a ? wurzel(a) : ''; };
+}
+
+/** ein im Sollmonat fälliger Familienbeitrag (Betrag > 0) */
+export interface FamilienVertrag {
+  key: string; familie: string;
+  /** individueller Betrag am Vertrag – bewusst gepflegte Ausnahme, wird immer eingezogen */
+  indiv: boolean;
+  /** Betrag, der am Vertrag steht (0 = „über den Familienbeitrag“, der Preis käme sonst aus dem Beitragsstamm) */
+  vertragBetrag: number;
+  /** das Mitglied zahlt selbst (kein abweichender Zahler) */
+  selbstzahler: boolean; beginn: string;
+  /** steht für diesen Sollmonat schon in einem Lauf */
+  erledigt: boolean;
+}
+
+/**
+ * Je Familie wird der Familienbeitrag nur einmal eingezogen. Haben mehrere Personen einer Familie einen Vertrag der
+ * Familienart (so legen Mitgliedsantrag und Vertragsangebot die weiteren Personen an), trägt genau einer den Beitrag:
+ * ein schon eingezogener oder individuell bepreister Vertrag, sonst der mit Betrag am Vertrag, sonst der des Selbstzahlers,
+ * sonst der älteste. Rückgabe: Schlüssel der enthaltenen Verträge → Schlüssel des tragenden Vertrags.
+ */
+export function familienbeitragEnthalten(vertraege: FamilienVertrag[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const gruppen = new Map<string, FamilienVertrag[]>();
+  for (const v of vertraege) if (v.familie) gruppen.set(v.familie, [...(gruppen.get(v.familie) ?? []), v]);
+  for (const g of gruppen.values()) {
+    if (g.length < 2) continue;
+    const rang = (v: FamilienVertrag) => [v.erledigt ? 0 : 1, v.indiv ? 0 : 1, v.vertragBetrag > 0 ? 0 : 1, v.selbstzahler ? 0 : 1];
+    const sortiert = [...g].sort((a, b) => {
+      const ra = rang(a);
+      const rb = rang(b);
+      for (let i = 0; i < ra.length; i++) if (ra[i] !== rb[i]) return ra[i] - rb[i];
+      return a.beginn.localeCompare(b.beginn) || a.key.localeCompare(b.key);
+    });
+    const traeger = sortiert[0];
+    // schon eingezogene und individuell bepreiste Verträge bleiben, wie sie sind
+    for (const v of sortiert.slice(1)) if (!v.erledigt && !v.indiv) out.set(v.key, traeger.key);
+  }
+  return out;
+}
+
 export interface SollPos {
   key: string; sollper: string; adrnr: string; vertragnr: string; art: string; artname: string; beitragsart: string;
   betrag: number; konto: string; mitglnr: string; mitglied_name: string; zahler_adrnr: string; zahler_name: string;
@@ -138,6 +203,8 @@ const monatText = (sollper: string) => `${sollper.slice(4, 6)}/${sollper.slice(0
  * stehen (Vertrag nachträglich angelegt, Mandat oder IBAN fehlte, Position abgewählt), kommen als eigene Position
  * „<Vertragsart> MM/JJJJ“ mit dem Sollmonat des Vormonats dazu. Voraussetzung: Für den Vormonat gibt es einen nicht stornierten
  * Lauf derselben Beitragsart – sonst würde der erste Lauf nach der Übernahme oder nach einem ausgelassenen Monat alles doppelt einziehen.
+ * Familienbeitrag: je Familie nur einmal (familienbeitragEnthalten) – die Verträge der weiteren Personen stehen unter
+ * „Ausgeschlossen“ mit dem Grund „Im Familienbeitrag enthalten“ und werden auch nicht nachgeholt.
  */
 export async function vorschlag(db: Db, sollper: string, mitMb: boolean, mitJt: boolean, faellig: string | null, mitVz = false) {
   const stichtag = `${sollper.slice(0, 4)}-${sollper.slice(4, 6)}-01`;
@@ -154,6 +221,10 @@ export async function vorschlag(db: Db, sollper: string, mitMb: boolean, mitJt: 
      where vertragbegin <= ${stichtag} and (vertragende is null or vertragende >= ${nachMb || nachJt ? vorStichtag : stichtag})`;
   const mg = new Map((await db`select * from tco.mitglieder`).map((m) => [adrKey(m.adrnr), m]));
   const sepa = new Map((await db`select adrnr, mandatsnr, status, angelegtam::text as angelegtam, gueltigbis::text as gueltigbis from tco.sepa`).map((s) => [adrKey(s.adrnr), s]));
+  const familie = familienGruppen([
+    ...[...mg.values()].map((m): [unknown, unknown] => [m.adrnr, m.adrnrkih]),
+    ...(await db`select adrnr_a, adrnr_b from tco.familienverknuepfungen`).map((f): [unknown, unknown] => [f.adrnr_a, f.adrnr_b]),
+  ]);
   const erledigt = async (per: string) => new Map((await db`select adrnr, vertragnr, laufid from tco.soll_pos where sollper = ${per}`).map((d) => [`${d.adrnr}|${d.vertragnr}`, d.laufid as string]));
   const done = await erledigt(sollper);
   const doneVor = nachMb || nachJt ? await erledigt(vor) : new Map<string, string>();
@@ -168,15 +239,27 @@ export async function vorschlag(db: Db, sollper: string, mitMb: boolean, mitJt: 
     const monat = per.slice(4, 6);
     const p0: SollPos[] = [];
     const e0: SollPos[] = [];
-    for (const v of vtr) {
-      if (!inLaufzeit(tag, v.beginn, v.ende)) continue;
+    const erl = nach ? doneVor : done;
+    /** im Sollmonat fällige Verträge mit ihrem Betrag (Beitragsstamm maßgeblich, individueller Betrag nur als Ausnahme) */
+    const faellige = vtr.flatMap((v) => {
+      if (!inLaufzeit(tag, v.beginn, v.ende)) return [];
       const bart = beitragsart(v.art);
-      if (nach ? (bart === ART.jugend ? !nachJt : !nachMb) : (bart === ART.jugend ? !mitJt : !mitMb)) continue;
-      // Beitragsstamm maßgeblich, individueller Betrag nur als Ausnahme
+      if (nach ? (bart === ART.jugend ? !nachJt : !nachMb) : (bart === ART.jugend ? !mitJt : !mitMb)) return [];
       const betrag = runden(v.betrag_indiv ? v.betrag : preis(v.art, tag)?.betrag ?? v.betrag);
-      if (betrag <= 0) continue;
-      if (!turnusFaellig(v.sollstellung, monat)) continue;
-      const schluessel = `${v.adrnr}|${v.vertragnr}`;
+      if (betrag <= 0 || !turnusFaellig(v.sollstellung, monat)) return [];
+      return [{ v, bart, betrag, schluessel: `${v.adrnr}|${v.vertragnr}` }];
+    });
+    // Familienbeitrag nur einmal je Familie
+    const enthalten = familienbeitragEnthalten(faellige.filter((f) => f.bart === ART.mitglied && istFamilienbeitrag(f.v.artname)).map((f) => {
+      const m = mg.get(adrKey(f.v.adrnr));
+      const selbst = adrKey(f.v.adrnr);
+      return {
+        key: f.schluessel, familie: familie(f.v.adrnr), indiv: !!f.v.betrag_indiv, vertragBetrag: Number(f.v.betrag) || 0, beginn: f.v.beginn ?? '',
+        selbstzahler: !!m && [adrKey(f.v.zahler_adrnr), adrKey(m.adrnrkih)].every((z) => !z || z === selbst), erledigt: erl.has(f.schluessel),
+      };
+    }));
+    const nameVon = new Map(faellige.map((f) => { const m = mg.get(adrKey(f.v.adrnr)); return [f.schluessel, m ? `${m.vorname ?? ''} ${m.nachname ?? ''}`.trim() : '']; }));
+    for (const { v, bart, betrag, schluessel } of faellige) {
       if (nach && doneVor.has(schluessel)) continue; // im Vormonat abgerechnet
       const p: SollPos = {
         key: nach ? `${schluessel}|${per}` : schluessel, sollper: per, adrnr: v.adrnr, vertragnr: v.vertragnr, art: artNorm(v.art),
@@ -188,6 +271,12 @@ export async function vorschlag(db: Db, sollper: string, mitMb: boolean, mitJt: 
       const m = mg.get(adrKey(v.adrnr));
       if (!m) { e0.push({ ...p, meldung: 'Mitglied nicht gefunden', state: 'Negative', grund: 'Mitglied nicht gefunden' }); continue; }
       p.mitglied_name = `${m.nachname ?? ''}, ${m.vorname ?? ''}`;
+      const traeger = enthalten.get(schluessel);
+      if (traeger) {
+        // nichts geschuldet – bei der Nachholung deshalb auch kein Eintrag
+        if (!nach) e0.push({ ...p, state: 'Information', grund: 'Im Familienbeitrag enthalten', meldung: `Im Familienbeitrag von ${nameVon.get(traeger) || 'der Familie'} enthalten` });
+        continue;
+      }
       // Nachholung: Der Beitrag ist im Vormonat entstanden – ein inzwischen beendeter Vertrag schließt ihn nicht aus
       if (!nach && faellig && !inLaufzeit(faellig, v.beginn, v.ende)) {
         e0.push({ ...p, state: 'Negative', grund: 'Einzugsdatum außerhalb der Vertragslaufzeit',
