@@ -8,7 +8,7 @@ import { kontaktLesen } from '../kommunikation.js';
 import { ichLesen, jetzt, tagLesen, type Ich } from '../platz/logik.js';
 import type { Db } from '../verein.js';
 import {
-  abgelaufen, darfOrt, gemeinsameZeiten, gesuchtBegrenzen, kurzName, ORT_TEXT, SPIELFORM_TEXT, terminFehler, uhrzeit, verfuegbar, verfuegbarText,
+  abgelaufen, darfOrt, gemeinsameZeiten, gesuchtBegrenzen, kurzName, ORT_TEXT, SPIELFORM_TEXT, terminFehler, uhrzeit, verfuegbar, verfuegbarText, wesentlichGeaendert,
   zeitenAusText, zeitenOrdnen, zeitenText, type Ort, type Spielform, type Verfuegbar,
 } from './regeln.js';
 
@@ -132,38 +132,83 @@ export interface GesuchEingabe {
 }
 const min = (hhmm: string | null) => { const [h, m] = (hhmm ?? '').split(':'); return Number(h) * 60 + Number(m); };
 
-export async function gesuchAnlegen(tx: Db, wer: Wer, e: GesuchEingabe, s: Schalter): Promise<{ id: number; text: string }> {
+interface Geprueft { datum: string | null; von: number | null; bis: number | null; gueltig: string; hinweis: string }
+
+/** Eingabe eines Gesuchs prüfen: Ort, LK, Termin – und bei festem Termin (sofern verlangt), ob noch ein Platz frei ist */
+async function gesuchPruefen(tx: Db, wer: Wer, e: GesuchEingabe, s: Schalter, platzPruefen: boolean): Promise<Geprueft> {
   if (!darfOrt(e.ort, wer.mitglied, s.extern)) {
     throw new BusinessError(wer.mitglied ? 'Dieser Ort ist nicht möglich.' : 'Als Hallennutzer ohne Mitgliedschaft sind nur Gesuche für die Halle möglich – die Freiplätze sind den Mitgliedern vorbehalten.', 403);
   }
   if (e.lk_von != null && e.lk_bis != null && e.lk_von > e.lk_bis) throw new BusinessError('„LK von“ darf nicht größer sein als „LK bis“.');
   const j = jetzt();
-  const [{ n }] = await tx`select count(*)::int as n from tco.sp_gesuche where benutzer_id = ${wer.benutzerId} and status = 'OFFEN' and gueltig_bis >= ${j.datum}`;
-  if (n >= MAX_OFFEN) throw new BusinessError(`Es sind höchstens ${MAX_OFFEN} offene Gesuche gleichzeitig möglich – bitte erst eines zurückziehen.`);
-
-  let datum: string | null = null, von: number | null = null, bis: number | null = null, gueltig: string, hinweis = '';
   if (e.datum) {
-    datum = e.datum; von = min(e.von); bis = min(e.bis);
-    const fehler = terminFehler(datum, von, bis, j.datum, j.min);
+    const von = min(e.von), bis = min(e.bis);
+    const fehler = terminFehler(e.datum, von, bis, j.datum, j.min);
     if (fehler) throw new BusinessError(fehler);
-    gueltig = datum;
-    if (s.pruefung) {
-      const v = await verfuegbarLesen(tx, wer, datum, von, bis, e.ort);
+    let hinweis = '';
+    if (s.pruefung && platzPruefen) {
+      const v = await verfuegbarLesen(tx, wer, e.datum, von, bis, e.ort);
       if (!v.frei.length && !v.eigen.length) throw new BusinessError(`${v.text} Bitte eine andere Zeit oder einen anderen Ort wählen.`);
       hinweis = ` ${v.text}`;
     }
-  } else {
-    if (!e.zeit_text.trim()) throw new BusinessError('Bitte angeben, wann es ungefähr passt (z. B. „abends unter der Woche“).');
-    gueltig = e.gueltig_bis ?? addTage(j.datum, FLEX_TAGE);
-    if (gueltig < j.datum) throw new BusinessError('„Gültig bis“ liegt in der Vergangenheit.');
-    if (gueltig > addTage(j.datum, FLEX_MAX)) throw new BusinessError(`Ein Gesuch ohne festen Termin bleibt höchstens ${FLEX_MAX} Tage sichtbar.`);
+    return { datum: e.datum, von, bis, gueltig: e.datum, hinweis };
   }
+  if (!e.zeit_text.trim()) throw new BusinessError('Bitte angeben, wann es ungefähr passt (z. B. „abends unter der Woche“).');
+  const gueltig = e.gueltig_bis ?? addTage(j.datum, FLEX_TAGE);
+  if (gueltig < j.datum) throw new BusinessError('„Gültig bis“ liegt in der Vergangenheit.');
+  if (gueltig > addTage(j.datum, FLEX_MAX)) throw new BusinessError(`Ein Gesuch ohne festen Termin bleibt höchstens ${FLEX_MAX} Tage sichtbar.`);
+  return { datum: null, von: null, bis: null, gueltig, hinweis: '' };
+}
+
+export async function gesuchAnlegen(tx: Db, wer: Wer, e: GesuchEingabe, s: Schalter): Promise<{ id: number; text: string }> {
+  const j = jetzt();
+  const [{ n }] = await tx`select count(*)::int as n from tco.sp_gesuche where benutzer_id = ${wer.benutzerId} and status = 'OFFEN' and gueltig_bis >= ${j.datum}`;
+  if (n >= MAX_OFFEN) throw new BusinessError(`Es sind höchstens ${MAX_OFFEN} offene Gesuche gleichzeitig möglich – bitte erst eines zurückziehen.`);
+  const p = await gesuchPruefen(tx, wer, e, s, true);
   const [r] = await tx`
     insert into tco.sp_gesuche (benutzer_id, adrnr, name, mitglied, spielform, gesucht, datum, von, bis, zeit_text, gueltig_bis, ort, lk_von, lk_bis, nachricht, kontakt_zeigen)
-    values (${wer.benutzerId}, ${wer.adrnr}, ${wer.name}, ${wer.mitglied}, ${e.spielform}, ${gesuchtBegrenzen(e.spielform, e.gesucht)}, ${datum}, ${von}, ${bis},
-            ${datum ? '' : e.zeit_text.trim()}, ${gueltig}, ${e.ort}, ${e.lk_von}, ${e.lk_bis}, ${e.nachricht.trim()}, ${e.kontakt_zeigen})
+    values (${wer.benutzerId}, ${wer.adrnr}, ${wer.name}, ${wer.mitglied}, ${e.spielform}, ${gesuchtBegrenzen(e.spielform, e.gesucht)}, ${p.datum}, ${p.von}, ${p.bis},
+            ${p.datum ? '' : e.zeit_text.trim()}, ${p.gueltig}, ${e.ort}, ${e.lk_von}, ${e.lk_bis}, ${e.nachricht.trim()}, ${e.kontakt_zeigen})
     returning id::int as id`;
-  return { id: r.id, text: `Gesuch veröffentlicht.${hinweis}` };
+  return { id: r.id, text: `Gesuch veröffentlicht.${p.hinweis}` };
+}
+
+/**
+ * Eigenes Gesuch ändern. Nachricht, LK-Wunsch und Kontaktfreigabe jederzeit; ändern sich Termin, Ort oder Spielform
+ * (samt Zahl der gesuchten Mitspieler), wird der Platz neu geprüft, und offene wie angenommene Zusagen sind zurückgesetzt –
+ * die Betroffenen bekommen Bescheid und sagen neu zu. Abgelehnte Zusagen bleiben abgelehnt.
+ */
+export async function gesuchAendern(tx: Db, wer: Wer, id: number, e: GesuchEingabe, s: Schalter): Promise<{ text: string; nachrichten: Nachricht[] }> {
+  const g = await gesuchSperren(tx, id);
+  const j = jetzt();
+  if (g.benutzer_id !== wer.benutzerId) throw new BusinessError('Das ist nicht Ihr Gesuch.', 403);
+  if (g.status === 'ZURUECK' || abgelaufen(g, j.datum, j.min)) throw new BusinessError('Das Gesuch ist zurückgezogen oder abgelaufen – bitte ein neues aufgeben.');
+  const gesucht = gesuchtBegrenzen(e.spielform, e.gesucht);
+  const zeitText = e.datum ? '' : e.zeit_text.trim();
+  const terminNeu = (e.datum ?? null) !== g.datum || (e.datum ? min(e.von) !== g.von || min(e.bis) !== g.bis : zeitText !== g.zeit_text);
+  const wesentlich = wesentlichGeaendert(
+    { spielform: g.spielform, gesucht: g.gesucht, ort: g.ort, termin: false },
+    { spielform: e.spielform, gesucht, ort: e.ort, termin: terminNeu },
+  );
+  // unveränderter Termin und Ort: keine neue Platzprüfung (der Platz kann inzwischen von den Mitspielern gebucht sein)
+  const p = await gesuchPruefen(tx, wer, e.datum || terminNeu ? e : { ...e, gueltig_bis: e.gueltig_bis ?? g.gueltig_bis }, s, terminNeu || e.ort !== g.ort);
+  const betroffen = wesentlich ? await zusagenLesen(tx, tx`z.gesuch_id = ${id} and z.status in ('OFFEN', 'ANGENOMMEN')`) : [];
+  if (betroffen.length) await tx`update tco.sp_zusagen set status = 'ZURUECK' where gesuch_id = ${id} and status in ('OFFEN', 'ANGENOMMEN')`;
+  await tx`
+    update tco.sp_gesuche
+       set spielform = ${e.spielform}, gesucht = ${gesucht}, datum = ${p.datum}, von = ${p.von}, bis = ${p.bis}, zeit_text = ${zeitText}, gueltig_bis = ${p.gueltig},
+           ort = ${e.ort}, lk_von = ${e.lk_von}, lk_bis = ${e.lk_bis}, nachricht = ${e.nachricht.trim()}, kontakt_zeigen = ${e.kontakt_zeigen},
+           status = ${wesentlich ? 'OFFEN' : g.status}
+     where id = ${id}`;
+  const [neu] = await gesucheLesen(tx, tx`g.id = ${id}`);
+  const zurueck = betroffen.length ? ` ${betroffen.length === 1 ? 'Die Zusage wurde' : `${betroffen.length} Zusagen wurden`} zurückgesetzt und ${betroffen.length === 1 ? 'muss' : 'müssen'} neu gegeben werden.` : '';
+  return {
+    text: `Gesuch geändert.${zurueck}${p.hinweis}`,
+    nachrichten: betroffen.map((z) => ({
+      benutzerId: z.benutzer_id, adrnr: z.adrnr, betreff: 'Spielpartner: Gesuch geändert',
+      text: `${g.name} hat das Gesuch geändert – neu: ${gesuchText(neu)} (bisher: ${gesuchText(g)}). Deine Zusage gilt dafür nicht mehr. Wenn es weiterhin passt, bitte im Portal neu zusagen.`,
+    })),
+  };
 }
 
 async function gesuchSperren(tx: Db, id: number): Promise<GesuchZeile> {

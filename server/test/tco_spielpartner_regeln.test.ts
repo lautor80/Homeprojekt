@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   abgelaufen, darfOrt, gemeinsameZeiten, gesuchtBegrenzen, kurzName, lkPasst, minuten, terminFehler, uhrzeit, verfuegbar, verfuegbarText,
-  zeitenAusText, zeitenOrdnen, zeitenText, type TagPlatzKurz,
+  wesentlichGeaendert, zeitenAusText, zeitenOrdnen, zeitenText, type TagPlatzKurz,
 } from '../../modules/tco/server/spielpartner/regeln.js';
 
 test('Halle für alle, Freiplatz und „egal“ nur für Mitglieder; Hallennutzer nur bei eingeschalteter Funktion', () => {
@@ -98,4 +98,13 @@ test('Wochenzeiten der Profile: ordnen, gemeinsame Zeiten, lesbarer Text', () =>
   assert.equal(zeitenText(['6V', '7V']), 'Sa und So vormittags');
   assert.equal(zeitenText(['1A', '2A', '4A']), 'Mo, Di und Do abends');
   assert.equal(zeitenText([]), '');
+});
+
+test('Gesuch ändern: Termin, Ort, Spielform und Zahl der Mitspieler setzen Zusagen zurück – sonst nichts', () => {
+  const alt = { spielform: 'DOPPEL', gesucht: 3, ort: 'HALLE', termin: false } as const;
+  assert.equal(wesentlichGeaendert(alt, { ...alt }), false, 'nur Nachricht, LK-Wunsch oder Kontaktfreigabe geändert');
+  assert.equal(wesentlichGeaendert(alt, { ...alt, termin: true }), true);
+  assert.equal(wesentlichGeaendert(alt, { ...alt, ort: 'FREI' }), true);
+  assert.equal(wesentlichGeaendert(alt, { ...alt, spielform: 'MIXED' }), true);
+  assert.equal(wesentlichGeaendert(alt, { ...alt, gesucht: 2 }), true);
 });

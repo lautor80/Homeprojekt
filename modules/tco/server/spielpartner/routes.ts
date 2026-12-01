@@ -11,7 +11,7 @@ import { jetzt } from '../platz/logik.js';
 import { PUSH } from '../push.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
-  anfrage, gesuchAnlegen, gesuchZurueck, profilLesen, profilSichern, spielerLesen, uebersicht, verfuegbarLesen, werLesen, zusageAnlegen,
+  anfrage, gesuchAendern, gesuchAnlegen, gesuchZurueck, profilLesen, profilSichern, spielerLesen, uebersicht, verfuegbarLesen, werLesen, zusageAnlegen,
   zusageBeantworten, zusageZurueck, type Nachricht, type Schalter, type Wer,
 } from './logik.js';
 import { darfOrt, minuten, terminFehler } from './regeln.js';
@@ -23,6 +23,7 @@ import { darfOrt, minuten, terminFehler } from './regeln.js';
  *    Freiplatz und „Ort egal“: nur Mitglieder untereinander. Jugendliche und Erwachsene ohne Einschränkung.
  *  - Beim Aufgeben eines Gesuchs mit festem Termin wird geprüft, ob noch ein Platz frei ist (Funktion „Platzprüfung“,
  *    abschaltbar). Es entsteht KEINE Reservierung – gebucht wird nach der Zusage in „Platz buchen“.
+ *  - Eigene Gesuche lassen sich ändern (abschaltbar): Ändern sich Termin, Ort oder Spielform, sind die Zusagen zurückgesetzt.
  *  - Benachrichtigung bei Zusage, Annahme, Ablehnung, Absage und Anfrage: Push aufs Handy (abwählbar unter
  *    „Benachrichtigungen“) und E-Mail.
  */
@@ -100,6 +101,16 @@ export async function spielpartnerRoutes(app: FastifyInstance) {
     const b = gesuch.parse(req.body);
     const w = await wer(req);
     return change(req, (tx) => gesuchAnlegen(tx, w, b, schalter()), { action: 'SP_GESUCH' });
+  });
+
+  /** eigenes Gesuch ändern (Funktion tco.spielpartner.aendern): Termin/Ort/Spielform neu → Zusagen zurückgesetzt */
+  app.put('/spielpartner/gesuche/:id', selbst, async (req) => {
+    const { id: n } = id.parse(req.params);
+    const b = gesuch.parse(req.body);
+    const w = await wer(req);
+    const r = await change(req, (tx) => gesuchAendern(tx, w, n, b, schalter()), { action: 'SP_GESUCH_AENDERN' });
+    await benachrichtigen(r.nachrichten, name(req));
+    return { text: r.text };
   });
 
   /** zurückziehen (eigenes Gesuch) bzw. entfernen (Verwaltung) */

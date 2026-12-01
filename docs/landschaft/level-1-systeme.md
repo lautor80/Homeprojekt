@@ -228,7 +228,7 @@ flowchart LR
 | schluessel | 28 |
 | schnupper | 8 |
 | soll | 12 |
-| spielpartner | 10 |
+| spielpartner | 11 |
 | sport | 19 |
 | teilnehmer | 7 |
 | trainingsplan | 4 |

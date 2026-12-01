@@ -26,6 +26,7 @@ const SP = `${TCO}/spielpartner`;
 const F_PROFILE = 'tco.spielpartner.profile';
 const F_EXTERN = 'tco.spielpartner.extern';
 const F_PRUEFUNG = 'tco.spielpartner.platzpruefung';
+const F_AENDERN = 'tco.spielpartner.aendern';
 
 interface Kontakt { telefon: string; email: string }
 interface Gesuch {
@@ -89,20 +90,26 @@ function Kopf({ g }: { g: Gesuch }) {
 }
 
 // ---------------------------------------------------------------- Gesuch aufgeben
-function GesuchFormular({ ich, onFertig, onAbbruch }: { ich: Daten['ich']; onFertig: () => void; onAbbruch: () => void }) {
+/** `gesuch` gesetzt = eigenes Gesuch ändern: Ändern sich Termin, Ort oder Spielform, sind die Zusagen zurückgesetzt */
+function GesuchFormular({ ich, gesuch: g, onFertig, onAbbruch }: { ich: Daten['ich']; gesuch?: Daten['meine'][number]; onFertig: () => void; onAbbruch: () => void }) {
   const an = useFunktion();
-  const [spielform, setSpielform] = useState<Spielform>('EINZEL');
-  const [gesucht, setGesucht] = useState(3);
-  const [fest, setFest] = useState(true);
-  const [datum, setDatum] = useState('');
-  const [von, setVon] = useState('18:00');
-  const [bis, setBis] = useState('19:00');
-  const [zeitText, setZeitText] = useState('');
-  const [ort, setOrt] = useState<Ort>('HALLE');
-  const [lkVon, setLkVon] = useState(ich.lk == null ? '' : String(Math.max(1, Math.floor(ich.lk - 3))));
-  const [lkBis, setLkBis] = useState(ich.lk == null ? '' : String(Math.min(25, Math.ceil(ich.lk + 3))));
-  const [nachricht, setNachricht] = useState('');
-  const [kontakt, setKontakt] = useState(true);
+  const lkAlt = (n: number | null) => (n == null ? '' : String(n).replace('.', ','));
+  const [spielform, setSpielform] = useState<Spielform>(g?.spielform ?? 'EINZEL');
+  const [gesucht, setGesucht] = useState(g && g.spielform !== 'EINZEL' ? g.gesucht : 3);
+  const [fest, setFest] = useState(g ? !!g.datum : true);
+  const [datum, setDatum] = useState(g?.datum ?? '');
+  const [von, setVon] = useState(g?.von ?? '18:00');
+  const [bis, setBis] = useState(g?.bis ?? '19:00');
+  const [zeitText, setZeitText] = useState(g?.zeit_text ?? '');
+  const [ort, setOrt] = useState<Ort>(g?.ort ?? 'HALLE');
+  const [lkVon, setLkVon] = useState(g ? lkAlt(g.lk_von) : ich.lk == null ? '' : String(Math.max(1, Math.floor(ich.lk - 3))));
+  const [lkBis, setLkBis] = useState(g ? lkAlt(g.lk_bis) : ich.lk == null ? '' : String(Math.min(25, Math.ceil(ich.lk + 3))));
+  const [nachricht, setNachricht] = useState(g?.nachricht ?? '');
+  const [kontakt, setKontakt] = useState(g?.kontakt_zeigen ?? true);
+  // worauf sich Zusagen beziehen: Termin, Ort, Spielform, Zahl der Mitspieler
+  const terminNeu = !!g && (fest ? datum !== (g.datum ?? '') || von !== g.von || bis !== g.bis : !!g.datum || zeitText.trim() !== g.zeit_text);
+  const wesentlich = !!g && (terminNeu || ort !== g.ort || spielform !== g.spielform || (spielform === 'EINZEL' ? 1 : gesucht) !== g.gesucht);
+  const aktiveZusagen = g ? g.zusagen.filter((z) => z.status === 'OFFEN' || z.status === 'ANGENOMMEN').length : 0;
   const [frei, setFrei] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +117,8 @@ function GesuchFormular({ ich, onFertig, onAbbruch }: { ich: Daten['ich']; onFer
   // Auskunft, ob zur gewünschten Zeit noch ein Platz frei ist – reserviert nichts
   useEffect(() => {
     setFrei(null);
-    if (!an(F_PRUEFUNG) || !fest || !datum || !von || !bis || bis <= von) return undefined;
+    // beim Ändern nur prüfen, wenn sich Termin oder Ort ändern – sonst ist der Platz womöglich schon von den Mitspielern gebucht
+    if (!an(F_PRUEFUNG) || !fest || !datum || !von || !bis || bis <= von || (g && !terminNeu && ort === g.ort)) return undefined;
     const t = setTimeout(() => {
       api.get<{ frei: string[]; eigen: string[]; text: string; geprueft: boolean }>(`${SP}/verfuegbar?datum=${datum}&von=${von}&bis=${bis}&ort=${ort}`)
         .then((r) => { if (r.geprueft) setFrei({ text: r.text, ok: r.frei.length + r.eigen.length > 0 }); })
@@ -118,22 +126,31 @@ function GesuchFormular({ ich, onFertig, onAbbruch }: { ich: Daten['ich']; onFer
     }, 400);
     return () => clearTimeout(t);
   }, [fest, datum, von, bis, ort]);
+  // (terminNeu hängt nur von fest/datum/von/bis ab – deshalb nicht eigens in der Liste)
 
   const zahl = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')));
   async function senden() {
     setBusy(true); setError(null);
     try {
-      const r = await api.post<{ text: string }>(`${SP}/gesuche`, {
+      const eingabe = {
         spielform, gesucht: spielform === 'EINZEL' ? 1 : gesucht, datum: fest ? datum || null : null, von: fest ? von : null, bis: fest ? bis : null,
         zeit_text: fest ? '' : zeitText, ort, lk_von: zahl(lkVon), lk_bis: zahl(lkBis), nachricht, kontakt_zeigen: kontakt,
-      });
+      };
+      const r = g ? await api.put<{ text: string }>(`${SP}/gesuche/${g.id}`, eingabe) : await api.post<{ text: string }>(`${SP}/gesuche`, eingabe);
       toast(r.text, 6000); onFertig();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const orte: [Ort, string][] = ich.mitglied ? [['HALLE', 'Halle'], ['FREI', 'Freiplatz'], ['EGAL', 'Egal']] : [['HALLE', 'Halle']];
 
   return (
-    <Section title="Gesuch aufgeben">
+    <Section title={g ? 'Gesuch ändern' : 'Gesuch aufgeben'}>
+      {g && aktiveZusagen > 0 && (
+        <MessageStrip design={wesentlich ? 'Critical' : 'Information'} hideCloseButton style={{ marginBottom: '0.75rem' }}>
+          {wesentlich
+            ? `Du änderst Termin, Ort oder Spielform: ${aktiveZusagen === 1 ? 'Die Zusage wird' : `Die ${aktiveZusagen} Zusagen werden`} zurückgesetzt, die Betroffenen bekommen eine Nachricht und müssen neu zusagen.`
+            : `Zu diesem Gesuch ${aktiveZusagen === 1 ? 'gibt es eine Zusage' : `gibt es ${aktiveZusagen} Zusagen`}. Nachricht, LK-Wunsch und Kontaktfreigabe kannst du ändern, ohne dass sie verloren ${aktiveZusagen === 1 ? 'geht' : 'gehen'} – bei Termin, Ort oder Spielform ${aktiveZusagen === 1 ? 'wird sie' : 'werden sie'} zurückgesetzt.`}
+        </MessageStrip>
+      )}
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       <div className="portal-sp__form">
         <div><span>Spielform</span>
@@ -181,7 +198,7 @@ function GesuchFormular({ ich, onFertig, onAbbruch }: { ich: Daten['ich']; onFer
       </Text>
       <div className="portal-sp__zeile" style={{ justifyContent: 'flex-end', marginTop: '0.75rem' }}>
         <Button design="Transparent" disabled={busy} onClick={onAbbruch}>Abbrechen</Button>
-        <Button design="Emphasized" disabled={busy || (fest && !datum)} onClick={senden}>Veröffentlichen</Button>
+        <Button design="Emphasized" disabled={busy || (fest && !datum)} onClick={senden}>{g ? 'Sichern' : 'Veröffentlichen'}</Button>
       </div>
     </Section>
   );
@@ -229,6 +246,9 @@ function GesuchKarte({ g, onFertig }: { g: Daten['gesuche'][number]; onFertig: (
 // ---------------------------------------------------------------- Meine Gesuche und Zusagen
 function Meine({ d, onFertig }: { d: Daten; onFertig: () => void }) {
   const can = useCan();
+  const an = useFunktion();
+  const [aendern, setAendern] = useState<number | null>(null);
+  const inArbeit = d.meine.find((g) => g.id === aendern);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -241,6 +261,7 @@ function Meine({ d, onFertig }: { d: Daten; onFertig: () => void }) {
   return (
     <>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
+      {inArbeit && <GesuchFormular key={inArbeit.id} ich={d.ich} gesuch={inArbeit} onAbbruch={() => setAendern(null)} onFertig={() => { setAendern(null); onFertig(); }} />}
       <Section title="Meine Gesuche" count={d.meine.length}>
         {!d.meine.length ? <Text className="portal-muted">Du hast kein offenes Gesuch.</Text> : (
           <div className="portal-sp__liste">
@@ -251,7 +272,10 @@ function Meine({ d, onFertig }: { d: Daten; onFertig: () => void }) {
                   <ObjectStatus state={g.status === 'VERGEBEN' ? 'Positive' : g.abgelaufen ? 'None' : 'Information'}>
                     {g.status === 'VERGEBEN' ? 'vergeben' : g.abgelaufen ? 'abgelaufen' : 'offen'}
                   </ObjectStatus>
-                  <Button design="Transparent" disabled={busy} onClick={() => tun(() => api.del<{ text: string }>(`${SP}/gesuche/${g.id}`))}>Zurückziehen</Button>
+                  <div className="portal-sp__zeile">
+                    {an(F_AENDERN) && !g.abgelaufen && <Button design="Transparent" icon="edit" disabled={busy || aendern === g.id} onClick={() => setAendern(g.id)}>Ändern</Button>}
+                    <Button design="Transparent" disabled={busy} onClick={() => tun(() => api.del<{ text: string }>(`${SP}/gesuche/${g.id}`))}>Zurückziehen</Button>
+                  </div>
                 </div>
                 {!g.zusagen.length && <Text className="portal-muted portal-small">Noch keine Zusage. Du bekommst eine Nachricht, sobald jemand zusagt.</Text>}
                 {g.zusagen.map((z) => (

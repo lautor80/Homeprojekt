@@ -212,6 +212,53 @@ test('Doppel: vergeben erst, wenn alle gesuchten Mitspieler gefunden sind; Zurü
   assert.equal(r.body.text, 'Gesuch entfernt.');
 });
 
+test('Gesuch ändern: Nachricht/LK ohne Folgen; Termin, Ort oder Spielform setzen Zusagen zurück; abschaltbar', async () => {
+  const meine = async () => ((await anna('GET', S)).body.meine as (G & { nachricht: string; datum: string; von: string })[]).find((g) => g.id === annaHalle)!;
+  // Ausgangslage aus dem Zusage-Test: Ben hat (erneut) zugesagt, Erik ist abgelehnt
+  assert.deepEqual((await meine()).zusagen.map((z) => [z.name, z.status]), [['Ben N.', 'OFFEN'], ['Erik E.', 'ABGELEHNT']]);
+
+  let r = await anna('PUT', `${S}/gesuche/${annaHalle}`, fest(3, 'HALLE', { nachricht: 'Bringe neue Bälle mit.', lk_von: 10, lk_bis: 18, kontakt_zeigen: false }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.text, 'Gesuch geändert.', 'gleicher Termin und Ort: keine neue Platzprüfung, keine Zusage verloren');
+  let g = await meine();
+  assert.equal(g.nachricht, 'Bringe neue Bälle mit.');
+  assert.deepEqual(g.zusagen.map((z) => [z.name, z.status]), [['Ben N.', 'OFFEN'], ['Erik E.', 'ABGELEHNT']]);
+
+  assert.equal((await ben('PUT', `${S}/gesuche/${annaHalle}`, fest(3))).status, 403, 'nur das eigene Gesuch');
+  // neuer Termin in der gesperrten Zeit (Tag 4): Platzprüfung greift, nichts wird geändert
+  r = await anna('PUT', `${S}/gesuche/${annaHalle}`, fest(4));
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /kein Platz mehr frei/);
+  assert.equal((await meine()).datum, tag(3));
+
+  // neue Uhrzeit: Zusage von Ben zurückgesetzt, er darf neu zusagen; die abgelehnte bleibt abgelehnt
+  r = await anna('PUT', `${S}/gesuche/${annaHalle}`, fest(3, 'HALLE', { von: '19:00', bis: '20:00' }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /Gesuch geändert\. Die Zusage wurde zurückgesetzt.*Noch frei in der Halle/);
+  g = await meine();
+  assert.equal(g.von, '19:00');
+  assert.deepEqual(g.zusagen.map((z) => [z.name, z.status]), [['Erik E.', 'ABGELEHNT']]);
+  assert.equal((await ben('GET', S)).body.zugesagt.length, 0);
+  assert.equal((await ben('POST', `${S}/gesuche/${annaHalle}/zusage`, {})).status, 200, 'neu zusagen');
+  assert.equal((await erik('POST', `${S}/gesuche/${annaHalle}/zusage`, {})).status, 400, 'abgelehnt bleibt abgelehnt');
+
+  // angenommen und vergeben → Ort geändert: wieder offen, Zusage zurückgesetzt
+  const [zBen] = (await meine()).zusagen.filter((z) => z.name === 'Ben N.').map((z) => z.id);
+  assert.equal((await anna('POST', `${S}/zusagen/${zBen}/antwort`, { annehmen: true })).status, 200);
+  assert.equal((await meine()).status, 'VERGEBEN');
+  r = await anna('PUT', `${S}/gesuche/${annaHalle}`, fest(3, 'FREI', { von: '19:00', bis: '20:00' }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  g = await meine();
+  assert.deepEqual([g.status, g.ort, g.zusagen.filter((z) => z.name === 'Ben N.').length], ['OFFEN', 'FREI', 0]);
+
+  await schalten('tco.spielpartner.aendern', false);
+  assert.notEqual((await anna('PUT', `${S}/gesuche/${annaHalle}`, fest(3, 'FREI'))).status, 200);
+  await schalten('tco.spielpartner.aendern', true);
+  // zurückgezogen: nicht mehr änderbar
+  assert.equal((await anna('DELETE', `${S}/gesuche/${annaHalle}`)).status, 200);
+  assert.equal((await anna('PUT', `${S}/gesuche/${annaHalle}`, fest(3))).status, 400);
+});
+
 test('Spielerprofile: sichtbar nur mit eigenem Profil, gemeinsame Zeiten, Anfrage höchstens einmal am Tag, abschaltbar', async () => {
   const profil = (zeiten: string[], mehr: object = {}) => ({ aktiv: true, zeiten, einzel: true, doppel: true, halle: true, frei: true, ...mehr });
   let r = await anna('GET', `${S}/profil`);
