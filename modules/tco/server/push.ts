@@ -4,6 +4,7 @@
  *
  *  - Mitglieder: Einladung zu einer Veranstaltung, abgesagte Veranstaltung – an die Betroffenen und ihre Familie
  *    (mitglieder/familie.ts), damit Eltern von den Terminen ihrer Kinder erfahren.
+ *  - Spielpartner finden: Zusage auf das eigene Gesuch, Annahme/Ablehnung/Absage, Anfrage aus der Spielerliste – an den Benutzer selbst.
  *  - Vorstand, Kassenwart, Administration: neue Mitgliedsanträge und Kündigungen sowie die Hinweise im Arbeitsvorrat
  *    (hinweise.ts) – Art „tco:<Quelle des Hinweises>“.
  */
@@ -12,12 +13,14 @@ import type { Db } from './verein.js';
 
 export const PUSH = {
   einladung: 'tco:KAL_EINLADUNG', absage: 'tco:KAL_ABSAGE', antrag: 'tco:MITGLIEDSANTRAG', kuendigung: 'tco:KUENDIGUNG', aenderung: 'tco:MG_AENDERUNG',
+  spielpartner: 'tco:SPIELPARTNER',
 } as const;
 
 const KAL = 'tco.kalender:anmelden', MG = 'tco.mitglieder:display', HALLE = 'tco.platz:admin';
 export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.einladung, gruppe: 'Vereinskalender', text: 'Einladung zu einer Veranstaltung', recht: KAL },
   { id: PUSH.absage, gruppe: 'Vereinskalender', text: 'Veranstaltung abgesagt', recht: KAL },
+  { id: PUSH.spielpartner, gruppe: 'Mein Bereich', text: 'Spielpartner: Zusage, Annahme, Absage oder Anfrage', recht: 'tco.spielpartner:edit' },
   { id: PUSH.antrag, gruppe: 'Mitglieder', text: 'Neuer Mitgliedsantrag oder Vertragswechsel', recht: 'tco.antraege:display' },
   { id: PUSH.kuendigung, gruppe: 'Mitglieder', text: 'Kündigung eingereicht', recht: 'tco.mitglieder:edit' },
   { id: PUSH.aenderung, gruppe: 'Mitglieder', text: 'Beitragswechsel oder Jugendtraining eingereicht (Freigabe)', recht: 'tco.mitglieder:edit' },

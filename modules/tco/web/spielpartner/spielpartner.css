@@ -1,0 +1,31 @@
+/* Mein Bereich → Spielpartner finden: Karten für Gesuche, Zusagen und Spieler; auf dem Telefon einspaltig */
+.portal-sp__reiter { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--sapList_BorderColor, #e5e5e5); margin-bottom: 0.75rem; overflow-x: auto; }
+.portal-sp__reiter button { min-height: 2.75rem; padding: 0 1rem; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; cursor: pointer;
+  color: var(--sapContent_LabelColor); white-space: nowrap; }
+.portal-sp__reiter button[aria-selected="true"] { border-bottom-color: var(--sapBrandColor, #0070f2); color: var(--sapBrandColor, #0070f2); font-weight: 600; }
+.portal-sp__filter { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+.portal-sp__chip { min-height: 2.25rem; padding: 0 0.8rem; border: 1px solid var(--sapButton_BorderColor, #bcc3ca); border-radius: 1.125rem; background: var(--sapButton_Background, #fff);
+  font: inherit; font-size: 0.875rem; cursor: pointer; color: var(--sapTextColor); }
+.portal-sp__chip[aria-pressed="true"] { background: #e8f1fd; border-color: #0064d9; color: #00449e; font-weight: 600; }
+.portal-sp__liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); gap: 0.75rem; }
+.portal-sp__karte { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.9rem; border: 1px solid var(--sapList_BorderColor, #e5e5e5);
+  border-radius: var(--portal-radius, 0.75rem); background: var(--sapList_Background, #fff); }
+.portal-sp__kopf { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.portal-sp__termin { font-weight: 700; }
+.portal-sp__fuss { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.portal-sp__zeile { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.portal-sp__zitat { white-space: pre-line; }
+.portal-sp__form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: 0.75rem 1rem; }
+.portal-sp__form > div, .portal-sp__form > label { display: flex; flex-direction: column; gap: 0.25rem; }
+.portal-sp__breit { grid-column: 1 / -1; }
+.portal-sp__feld { min-height: 2.5rem; font: inherit; font-size: 16px; padding: 0 0.5rem; border: 1px solid var(--sapField_BorderColor, #89919a); border-radius: 0.25rem;
+  background: var(--sapField_Background, #fff); color: var(--sapTextColor); box-sizing: border-box; width: 100%; }
+textarea.portal-sp__feld { padding: 0.5rem; min-height: 4rem; resize: vertical; }
+.portal-sp__wahl { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.portal-sp__haken { display: flex; align-items: flex-start; gap: 0.5rem; min-height: 2.25rem; cursor: pointer; }
+.portal-sp__haken input { width: 1.25rem; height: 1.25rem; margin: 0.1rem 0 0; flex: none; }
+.portal-sp__zeiten { display: grid; grid-template-columns: 6rem repeat(7, minmax(0, 1fr)); gap: 0.25rem; align-items: center; text-align: center; max-width: 30rem; }
+.portal-sp__zeiten > span:first-child, .portal-sp__zeiten .portal-sp__tz { text-align: left; }
+.portal-sp__zeit { min-height: 2.25rem; border: 1px solid var(--sapButton_BorderColor, #bcc3ca); border-radius: 0.4rem; background: var(--sapButton_Background, #fff); cursor: pointer; padding: 0; }
+.portal-sp__zeit[aria-pressed="true"] { background: #0064d9; border-color: #0064d9; }
+.portal-sp__zeit:disabled { cursor: default; opacity: 0.7; }
