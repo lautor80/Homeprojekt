@@ -6,13 +6,22 @@ Euroflex-Auftragsverwaltung – **nur für Euroflex**. Der Verein liest seine Po
 Fachliche Beschreibung (Zuordnung, Prüfliste, Ablage): [../euroflex-mailworkflows.md](../euroflex-mailworkflows.md).
 
 - **Ein Postfach:** Es gibt praktisch nur ein Eingangspostfach; dessen Adresse steht im Knoten *Konfiguration*.
-- **Nur ungelesene Mails** aus dem Quellordner (Standard: Posteingang), höchstens 50 je Lauf – der Rest folgt im nächsten Lauf.
+- **Nur ungelesene Mails** aus dem Quellordner (Standard: Posteingang); gelesen werden die 50 neuesten je Postfach und Lauf (`MAX`).
+- **Absenderregeln je Postfach** (`ABSENDER` im Knoten *Konfiguration*): `nur` lädt ausschließlich Mails der genannten
+  Absender-Domains, `ausser` lädt alles außer diesen; ohne Eintrag kommen alle Mails. Es zählt die Domain des Absenders,
+  Subdomains zählen mit (`mail.kunde.de` passt zu `kunde.de`). **Aussortierte Mails werden nicht geladen und bleiben unverändert
+  ungelesen in Outlook** – sie erscheinen weder im Portal noch in Paperless. Bei Euroflex: `info@` nur Homanit.de, Meiser.de,
+  polyoptfilms.com, hack-duenger.de, jw.org (Hauptauftraggeber); `buchhaltung@` alles außer `uploadmail.datev.de`.
+- **Paperless schonen:** Je Lauf gehen höchstens `MAX_LIEFERN` Mails (Standard 20, älteste zuerst) **einzeln** ans Portal, mit
+  **30 Sekunden Pause** zwischen zwei Mails (Knoten *An Portal liefern* → Options → Batching: 1 je Stapel, 30000 ms). Der Rest
+  bleibt ungelesen und folgt im nächsten Lauf. 20 Mails dauern rund 10 Minuten – passend zum Lauf **alle 15 Minuten**; wer
+  `MAX_LIEFERN` oder die Pause erhöht, muss den Takt mitziehen, sonst überlappen sich Läufe.
 - **Kein Verschieben:** Das Portal antwortet mit `aktion { ordner: null, gelesen: true }`. Die Mail **bleibt in ihrem Outlook-Ordner**
   und wird nur **als gelesen markiert** (Zweig *Gelesen aufteilen → Nur als gelesen markieren → Ergebnis gelesen*). Weil nur
   ungelesene Mails abgerufen werden, kommt sie nicht erneut. Die Ordnerschleife (*Ordner planen* … *Verschieben*) bleibt für
   Antworten mit Ordner (ältere Portalversion) im Workflow, läuft aber leer.
   **Nach einem Portal-Update muss diese Workflow-Datei in n8n neu importiert werden** – der ältere Workflow lässt Mails ohne
-  Ordner ungelesen liegen und liefert sie alle 5 Minuten erneut (das Portal antwortet „doppelt“).
+  Ordner ungelesen liegen und liefert sie bei jedem Lauf erneut (das Portal antwortet „doppelt“).
 - **Keine Antwort, keine Änderung:** Lehnt das Portal ab oder ist es nicht erreichbar, bleibt die Mail ungelesen liegen und kommt im
   nächsten Lauf erneut. Doppelt verarbeitet wird nichts – das Portal erkennt bekannte Mails (Postfach + Message-ID) und antwortet
   mit `doppelt` samt Ordner.
@@ -30,9 +39,10 @@ Fachliche Beschreibung (Zuordnung, Prüfliste, Ablage): [../euroflex-mailworkflo
 
 ```
 Manuell starten ─┐
-Alle 5 Minuten ──┼─> Konfiguration ─> Mails lesen (Graph, ungelesen, $top=50) ─> Mails aufteilen ─> Anhänge laden (Graph, je Mail)
+Alle 15 Minuten ─┼─> Konfiguration ─> Mails lesen (Graph, ungelesen, $top=50) ─> Mails aufteilen ─> Anhänge laden (Graph, je Mail)
 Webhook Portal ──┘   (POSTFACH,        GET /users/{p}/mailFolders/{ordner}/messages            GET /users/{p}/messages/{id}/attachments
-                      QUELLORDNER, MAX)
+                      QUELLORDNER, MAX,                                                        (Absenderregeln, MAX_LIEFERN)
+                      ABSENDER, MAX_LIEFERN)
   ─> Für Portal packen ─> Lieferbar? ─> An Portal liefern ─> Antwort auswerten ─> Ordner planen ─> Ordner fehlt?
                                         POST /api/m/transport/                         ▲               │ ja        │ nein
                                         eingang/mail (API-Schlüssel)                   │               ▼           ▼
@@ -95,7 +105,11 @@ Geheimnis (z. B. `openssl rand -hex 32`) – **nicht** der API-Schlüssel des Po
    (eine ältere Konfiguration mit `POSTFACH` gilt weiter). Jede Adresse ist Teil des Schlüssels im Portal (Postfach +
    Message-ID) – **später nicht mehr ändern**. Jedes Postfach wird bei jedem Lauf gelesen; die App braucht für jedes Mail.ReadWrite
    (Abschnitt 1). Bezeichnungen für den Posteingang: im Portal unter *Einstellungen → Mail-Workflows → Eingang → Eingangspostfächer*. Bei Bedarf `QUELLORDNER` (Standard `Inbox`; bekannter Ordnername oder Ordner-ID aus
-   Graph), `ZIELWURZEL` (unter diesem Ordner liegen die Zielordner, Standard `Inbox`) und `MAX` (Mails je Lauf, Standard 50).
+   Graph), `ZIELWURZEL` (unter diesem Ordner liegen die Zielordner, Standard `Inbox`) und `MAX` (gelesene Mails je Postfach und Lauf, Standard 50).
+   **Absenderregeln** unter `ABSENDER`, z. B.
+   `{ 'info@euro-flex.de': { nur: ['homanit.de', 'meiser.de', 'polyoptfilms.com', 'hack-duenger.de', 'jw.org'] }, 'buchhaltung@euro-flex.de': { ausser: ['uploadmail.datev.de'] } }`
+   (leer = alle Mails), und `MAX_LIEFERN` (Mails je Lauf ans Portal, Standard 20). **Diese Einträge gehen bei einem
+   Neuimport der Datei verloren und müssen wieder eingetragen werden** – die Datei im Repository enthält keine Adressen.
 3. Knoten **Mails lesen**, **Anhänge laden**, **Ordner suchen**, **Ordner anlegen**, **Verschieben**, **Als gelesen markieren**:
    unter *OAuth2 API* jeweils „Euroflex Microsoft Graph“ wählen.
 4. Knoten **An Portal liefern**: unter *Header Auth* „Euroflex Portal API-Schlüssel“ wählen. `http://app:8080` gilt nur, wenn n8n im
@@ -116,7 +130,7 @@ Nach jedem erneuten Import sind die Schritte 2 bis 5 zu wiederholen.
 | Wert / Geheimnis | derselbe Wert wie in der n8n-Zugangsdatei „Euroflex Maileingang Webhook“ |
 
 Die Anbindung ist nur für den Knopf **„Posteingang abrufen“** in der App *Posteingang* nötig; ohne sie läuft der Eingang trotzdem
-alle 5 Minuten. Ein Aufruf startet einen echten Abruf (keine reine Verbindungsprüfung).
+alle 15 Minuten. Ein Aufruf startet einen echten Abruf (keine reine Verbindungsprüfung).
 
 ## 5 Funktionsschalter und Rechte
 
@@ -185,12 +199,12 @@ Cloud-Verweise (`referenceAttachment`). Solche Mails kommen ohne diese Anlage an
 
 | Knoten | Aufgabe |
 |---|---|
-| Manuell starten · Alle 5 Minuten · Webhook Portal | drei Auslöser, alle mit demselben Ablauf; der Webhook antwortet sofort |
-| Konfiguration | `POSTFAECHER` (oder `POSTFACH`), `QUELLORDNER`, `ZIELWURZEL`, `MAX`; je Postfach ein Element; ohne Postfach bricht der Lauf mit Hinweis ab |
-| Mails lesen · Mails aufteilen | ungelesene Mails des Quellordners; lehnt Graph ab, endet der Lauf mit Klartext (Executions) |
+| Manuell starten · Alle 15 Minuten · Webhook Portal | drei Auslöser, alle mit demselben Ablauf; der Webhook antwortet sofort |
+| Konfiguration | `POSTFAECHER` (oder `POSTFACH`), `QUELLORDNER`, `ZIELWURZEL`, `MAX`, `ABSENDER`, `MAX_LIEFERN`; je Postfach ein Element; ohne Postfach bricht der Lauf mit Hinweis ab |
+| Mails lesen · Mails aufteilen | ungelesene Mails des Quellordners; *Mails aufteilen* wendet die Absenderregeln an, sortiert nach Eingang (älteste zuerst) und kürzt auf `MAX_LIEFERN`; lehnt Graph ab, endet der Lauf mit Klartext (Executions) |
 | Anhänge laden | je Mail `GET …/messages/{id}/attachments` |
 | Für Portal packen · Lieferbar? | Lieferung bauen; Mails, deren Anhänge nicht ladbar oder zu viele/zu groß sind, werden ausgefiltert und bleiben ungelesen |
-| An Portal liefern | `POST /api/m/transport/eingang/mail`; Ablehnungen brechen nicht ab („Never Error“) |
+| An Portal liefern | `POST /api/m/transport/eingang/mail`, eine Mail je Aufruf mit 30 s Pause dazwischen (Batching); Ablehnungen brechen nicht ab („Never Error“) |
 | Antwort auswerten | genau **ein** Element mit allen Ergebnissen; verschoben wird nur bei `aktion.ordner`. Wurde keine einzige Mail angenommen, endet der Lauf als Fehler |
 | Ordner planen · Ordner fehlt? · Ordner suchen · Suche auswerten · Anlegen? · Ordner anlegen · Anlage auswerten | Schleife: Zielpfad Ebene für Ebene unter `ZIELWURZEL` auflösen (`childFolders?$filter=displayName eq '…'`), Fehlendes anlegen; höchstens 30 Schritte je Lauf |
 | Verschieben aufteilen · Verschieben | `POST …/messages/{id}/move` je Mail |
@@ -217,7 +231,7 @@ Cloud-Verweise (`referenceAttachment`). Solche Mails kommen ohne diese Anlage an
 | „… (HTTP 403)“ | Schlüssel ohne `transport.eingang:execute` oder Funktion „E-Mail-Eingang über n8n“ aus |
 | „… (HTTP 404)“ / Verbindungsfehler | Portal-Adresse in *An Portal liefern* falsch oder Modul `transport` nicht aktiv |
 | Mail bleibt dauerhaft ungelesen im Posteingang | *Für Portal packen* meldet zu viele (> 40) oder zu große (> 80 MB) Anhänge, oder das Portal lehnt sie ab. Mail in Outlook selbst bearbeiten und verschieben |
-| Mail erscheint nie im Portal | Sie wurde in Outlook gelesen, bevor n8n sie abgeholt hat (nur **ungelesene** Mails werden geholt) – in Outlook wieder als ungelesen markieren |
+| Mail erscheint nie im Portal | Der Absender passt nicht zu den Absenderregeln des Postfachs (`ABSENDER` im Knoten *Konfiguration*) – die Mail bleibt dann ungelesen in Outlook; Domain dort ergänzen. Oder: Sie wurde in Outlook gelesen, bevor n8n sie abgeholt hat (nur **ungelesene** Mails werden geholt) – in Outlook wieder als ungelesen markieren |
 | „Posteingang abrufen“ meldet einen Fehler | Anbindung „Euroflex Maileingang“: URL (Production) oder Header-Wert passt nicht zur Zugangsdatei des Webhooks, oder Workflow nicht aktiv |
 
 In n8n zeigt *Executions* jeden Lauf mit den Antworten von Graph und Portal. Die Läufe enthalten Text und Anhänge der Mails; wer das

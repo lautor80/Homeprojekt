@@ -122,12 +122,12 @@ test('Workflow-Datei: Knoten, Verbindungen, Auslöser, keine Zugangsdaten', () =
     assert.ok(namen.includes(von), `Verbindung ab unbekanntem Knoten ${von}`);
     for (const ziel of c.main.flat()) assert.ok(namen.includes(ziel.node), `Verbindung zu unbekanntem Knoten ${ziel.node}`);
   }
-  const ausloeser = ['Manuell starten', 'Alle 5 Minuten', 'Webhook Portal'];
+  const ausloeser = ['Manuell starten', 'Alle 15 Minuten', 'Webhook Portal'];
   const mitEingang = new Set(Object.values(wf.connections).flatMap((c) => c.main.flat().map((z) => z.node)));
   for (const n of wf.nodes) if (![...ausloeser, 'Hinweis'].includes(n.name)) assert.ok(mitEingang.has(n.name), `${n.name} hat keinen Eingang`);
   for (const a of ausloeser) assert.deepEqual(ziele(a), [['Konfiguration']]);
   assert.equal(knoten('Manuell starten').type, 'n8n-nodes-base.manualTrigger');
-  assert.deepEqual(knoten('Alle 5 Minuten').parameters.rule, { interval: [{ field: 'minutes', minutesInterval: 5 }] });
+  assert.deepEqual(knoten('Alle 15 Minuten').parameters.rule, { interval: [{ field: 'minutes', minutesInterval: 15 }] });
   const w = knoten('Webhook Portal');
   assert.equal(w.type, 'n8n-nodes-base.webhook');
   assert.equal(w.parameters.path, 'euroflex-maileingang');
@@ -194,6 +194,8 @@ test('Workflow-Datei: Knoten, Verbindungen, Auslöser, keine Zugangsdaten', () =
   assert.equal(p.parameters.sendHeaders, undefined, 'keine eigenen Header – der Schlüssel kommt aus der Zugangsdatei');
   assert.equal(p.onError, 'continueRegularOutput');
   assert.equal(p.parameters.jsonBody, '={{ JSON.stringify($json.payload) }}');
+  // Paperless schonen: Mails einzeln ans Portal, 30 s Pause zwischen zwei Mails
+  assert.deepEqual(p.parameters.options.batching, { batch: { batchSize: 1, batchInterval: 30000 } });
 });
 
 test('Konfiguration: ohne Postfach Abbruch mit Hinweis, sonst je Postfach ein Element', () => {
@@ -201,7 +203,7 @@ test('Konfiguration: ohne Postfach Abbruch mit Hinweis, sonst je Postfach ein El
   assert.throws(() => ausfuehren('Konfiguration', [], {}), /POSTFAECHER/);
   // ältere Fassung: einzelnes POSTFACH
   const einzeln = roh.replace("const POSTFACH = '';", `const POSTFACH = '${POSTFACH}';`);
-  assert.deepEqual(ausfuehren('Konfiguration', [], {}, einzeln).map((e) => e.json), [{ postfach: POSTFACH, quellordner: 'Inbox', zielwurzel: 'Inbox', max: 50 }]);
+  assert.deepEqual(ausfuehren('Konfiguration', [], {}, einzeln).map((e) => e.json), [{ postfach: POSTFACH, quellordner: 'Inbox', zielwurzel: 'Inbox', max: 50, max_liefern: 20, absender: {} }]);
   // mehrere Postfächer (info@ und buchhaltung@): bereinigt, ohne Doppelte, POSTFACH kommt dazu
   const mehrere = roh.replace('const POSTFAECHER = [];', "const POSTFAECHER = [' Info@example.org ', 'buchhaltung@example.org', 'info@example.org'];")
     .replace("const POSTFACH = '';", `const POSTFACH = '${POSTFACH}';`);
@@ -218,6 +220,51 @@ test('Mehrere Postfächer: Mails tragen ihr Postfach, ein gestörtes Postfach h�
   assert.deepEqual(teil.map((e) => e.json.postfach), [INFO]);
   assert.match(teil[0].json.lesefehler[0], /Mails lesen aus auftraege@example\.org\/Inbox fehlgeschlagen \(HTTP 403\)/);
   assert.throws(() => ausfuehren('Mails aufteilen', [{ json: { statusCode: 403, body: {} } }, { json: { statusCode: 200, body: { value: [] } } }], aus), /HTTP 403/);
+});
+
+test('Absenderregeln: je Postfach nur bestimmte Absender bzw. alles außer bestimmten; Rest bleibt liegen', () => {
+  const roh = knoten('Konfiguration').parameters.jsCode as string;
+  const INFO = 'info@example.org';
+  const BUHA = 'buchhaltung@example.org';
+  const code = roh.replace('const POSTFAECHER = [];', `const POSTFAECHER = ['${INFO}', '${BUHA}'];`)
+    .replace('const ABSENDER = {};', `const ABSENDER = { ' Info@Example.org ': { nur: ['Kunde.example', '@partner.example'] }, '${BUHA}': { ausser: ['uploadmail.steuer.example'] } };`);
+  const konf = ausfuehren('Konfiguration', [], {}, code);
+  assert.deepEqual(konf[0].json.absender, {
+    [INFO]: { nur: ['kunde.example', 'partner.example'], ausser: [] },
+    [BUHA]: { nur: [], ausser: ['uploadmail.steuer.example'] },
+  });
+  assert.equal(konf[0].json.max_liefern, 20);
+  const von = (id: string, adresse: string | null, extra: Record<string, unknown> = {}) =>
+    graphMail(id, { from: adresse ? { emailAddress: { address: adresse } } : undefined, ...extra });
+  const m = ausfuehren('Mails aufteilen', [
+    { json: { statusCode: 200, body: { value: [
+      von('I-kunde', 'Einkauf@KUNDE.example'), von('I-sub', 'dispo@mail.kunde.example'), von('I-partner', 'a@partner.example'),
+      von('I-fremd', 'werbung@anders.example'), von('I-aehnlich', 'x@nichtkunde.example'), von('I-ohne', null),
+      von('I-sender', null, { sender: { emailAddress: { address: 'b@partner.example' } } }),
+    ] } } },
+    { json: { statusCode: 200, body: { value: [
+      von('B-rechnung', 'rechnung@lieferant.example'), von('B-datev', 'noreply@uploadmail.steuer.example'), von('B-ohne', null),
+    ] } } },
+  ], { Konfiguration: konf });
+  assert.deepEqual(m.map((e) => e.json.graph_id), ['I-kunde', 'I-sub', 'I-partner', 'I-sender', 'B-rechnung', 'B-ohne']);
+  // Postfach ohne Regel: alle Mails
+  const ohne = ausfuehren('Mails aufteilen', [{ json: { statusCode: 200, body: { value: [von('X1', 'werbung@anders.example')] } } }],
+    { Konfiguration: [{ json: { ...KONF.json, absender: konf[0].json.absender } }] });
+  assert.deepEqual(ohne.map((e) => e.json.graph_id), ['X1']);
+  // nur aussortierte Mails: nichts zu tun, kein Fehler
+  assert.deepEqual(ausfuehren('Mails aufteilen', [{ json: { statusCode: 200, body: { value: [von('I-fremd', 'werbung@anders.example')] } } }, { json: { statusCode: 200, body: { value: [] } } }], { Konfiguration: konf }), []);
+});
+
+test('Höchstens MAX_LIEFERN Mails je Lauf, älteste zuerst', () => {
+  const konf: Element[] = [{ json: { ...KONF.json, max_liefern: 3 } }];
+  const tag = (t: number) => `2026-12-01T06:${String(t).padStart(2, '0')}:00Z`;
+  // Graph liefert die neuesten zuerst
+  const liste = [5, 4, 3, 2, 1].map((t) => graphMail(`M${t}`, { receivedDateTime: tag(t) }));
+  const m = ausfuehren('Mails aufteilen', [{ json: { statusCode: 200, body: { value: liste } } }], { Konfiguration: konf });
+  assert.deepEqual(m.map((e) => e.json.graph_id), ['M1', 'M2', 'M3']);
+  // ohne Angabe (ältere Konfiguration): 20
+  const viele = Array.from({ length: 25 }, (_, i) => graphMail(`V${i}`));
+  assert.equal(ausfuehren('Mails aufteilen', [{ json: { statusCode: 200, body: { value: viele } } }], { Konfiguration: [KONF] }).length, 20);
 });
 
 test('Mails lesen abgelehnt: Lauf bricht mit Klartext ab', () => {
