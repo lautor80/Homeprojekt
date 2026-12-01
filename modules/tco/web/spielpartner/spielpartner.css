@@ -29,3 +29,7 @@ textarea.portal-sp__feld { padding: 0.5rem; min-height: 4rem; resize: vertical; 
 .portal-sp__zeit { min-height: 2.25rem; border: 1px solid var(--sapButton_BorderColor, #bcc3ca); border-radius: 0.4rem; background: var(--sapButton_Background, #fff); cursor: pointer; padding: 0; }
 .portal-sp__zeit[aria-pressed="true"] { background: #0064d9; border-color: #0064d9; }
 .portal-sp__zeit:disabled { cursor: default; opacity: 0.7; }
+/* Terminwahl wie in „Platz buchen“: Datumsleiste, gewählte Zeit mit Dauer, Tageskalender */
+.portal-sp__termin-wahl { gap: 0.75rem !important; min-width: 0; }
+.portal-sp__gewaehlt { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.6rem 0.8rem; border-radius: 0.5rem;
+  background: var(--sapInformationBackground, #e8f1fd); }

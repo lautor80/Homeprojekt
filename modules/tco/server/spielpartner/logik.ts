@@ -9,7 +9,7 @@ import { ichLesen, jetzt, tagLesen, type Ich } from '../platz/logik.js';
 import type { Db } from '../verein.js';
 import {
   abgelaufen, darfOrt, gemeinsameZeiten, gesuchtBegrenzen, kurzName, ORT_TEXT, SPIELFORM_TEXT, terminFehler, uhrzeit, verfuegbar, verfuegbarText, wesentlichGeaendert,
-  zeitenAusText, zeitenOrdnen, zeitenText, type Ort, type Spielform, type Verfuegbar,
+  tagBuchbar, zeitenAusText, zeitenOrdnen, zeitenText, type Ort, type Spielform, type Verfuegbar,
 } from './regeln.js';
 
 /** SQL-Baustein (Bedingung) für die Lesefunktionen */
@@ -120,9 +120,24 @@ export async function uebersicht(db: Db, wer: Wer, s: Schalter) {
 
 // ---------------------------------------------------------------- Verfügbarkeit (keine Reservierung)
 export async function verfuegbarLesen(db: Db, wer: Wer, datum: string, von: number, bis: number, ort: Ort): Promise<Verfuegbar & { text: string }> {
-  const tag = await tagLesen(db, datum, wer.ich);
-  const v = verfuegbar(tag, ort, von, bis);
+  const j = jetzt();
+  const v = verfuegbar(await tagLesen(db, datum, wer.ich), ort, von, bis, { datum, heute: j.datum, jetztMin: j.min });
   return { ...v, text: verfuegbarText(v, ort) };
+}
+
+/**
+ * Tageskalender für das Gesuch (wie „Platz buchen“): nur Plätze, die an diesem Tag buchbar sind – geöffnet, im
+ * Buchungsvorlauf – und die die Person nutzen darf (Hallennutzer: nur Halle). Fremde Buchungen ohne Namen.
+ */
+export async function tagFuerGesuch(db: Db, wer: Wer, datum: string, s: Schalter) {
+  const j = jetzt();
+  const alle = (await tagLesen(db, datum, wer.ich)).filter((p) => darfOrt(p.art as Ort, wer.mitglied, s.extern));
+  const plaetze = alle.filter((p) => tagBuchbar(p, { datum, heute: j.datum }));
+  const hinweis = plaetze.length ? null
+    : datum < j.datum ? 'Der Tag liegt in der Vergangenheit.'
+      : alle.length ? `An diesem Tag ist noch kein Platz buchbar – Buchungen sind höchstens ${Math.max(...alle.map((p) => p.vorlauf_max))} Tage im Voraus möglich.`
+        : 'An diesem Tag ist kein Platz buchbar.';
+  return { datum, heute: j.datum, jetzt: uhrzeit(j.min), plaetze, hinweis };
 }
 
 // ---------------------------------------------------------------- Gesuch

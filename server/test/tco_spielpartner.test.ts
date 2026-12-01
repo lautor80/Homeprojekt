@@ -120,6 +120,36 @@ test('Gesuch aufgeben: Platzprüfung ohne Reservierung; ist nichts frei, wird da
   assert.equal(r.body.text, 'Gesuch veröffentlicht.');
   await schalten('tco.spielpartner.platzpruefung', true);
 
+  // Einstellungen der Plätze: Raster 60 Minuten, Dauer 60–120 Minuten, höchstens 14 Tage im Voraus
+  const abgewiesen = async (eingabe: object, grund: RegExp) => {
+    const x = await anna('POST', `${S}/gesuche`, eingabe);
+    assert.equal(x.status, 400, JSON.stringify(x.body));
+    assert.match(x.body.message, grund);
+  };
+  await abgewiesen(fest(3, 'HALLE', { von: '18:30', bis: '19:30' }), /SP-Halle: Bitte im 60-Minuten-Raster/);
+  await abgewiesen(fest(3, 'HALLE', { von: '18:00', bis: '21:00' }), /Höchstdauer 120 Minuten/);
+  await abgewiesen(fest(3, 'HALLE', { von: '06:00', bis: '07:00' }), /SP-Halle ist von 08:00 bis 22:00 Uhr buchbar/);
+  await abgewiesen(fest(20), /höchstens 14 Tage im Voraus/);
+
+  // Tageskalender für die Terminwahl: nur an dem Tag buchbare Plätze, Hallennutzer nur die Halle
+  const tagPlaetze = async (c: Client, n: number) => {
+    const x = await c('GET', `${S}/tag?datum=${tag(n)}`);
+    assert.equal(x.status, 200, JSON.stringify(x.body));
+    return x.body as { plaetze: { name: string; raster: number; dauer_min: number; belegt: { von: string; bis: string; eigen: boolean; kunde?: string }[] }[]; hinweis: string | null };
+  };
+  let t = await tagPlaetze(anna, 4);
+  assert.deepEqual(t.plaetze.map((p) => [p.name, p.raster, p.dauer_min]), [['SP-Halle', 60, 60], ['SP-Platz 1', 60, 60]]);
+  assert.deepEqual(t.plaetze[0].belegt.map((b) => [b.von, b.bis, b.eigen]), [['17:00', '20:00', false]], 'Sperrzeit als belegt');
+  assert.deepEqual((await tagPlaetze(erik, 4)).plaetze.map((p) => p.name), ['SP-Halle']);
+  t = await tagPlaetze(anna, 20);
+  assert.deepEqual(t.plaetze, []);
+  assert.match(t.hinweis!, /höchstens 14 Tage im Voraus/);
+  // ein Platz, der an dem Tag nicht geöffnet ist, fehlt
+  await sql`update tco.plaetze set gueltig_bis = ${tag(5)} where name = 'SP-Platz 1'`;
+  assert.deepEqual((await tagPlaetze(anna, 6)).plaetze.map((p) => p.name), ['SP-Halle']);
+  await abgewiesen(fest(6, 'FREI'), /kein Freiplatz buchbar/);
+  await sql`update tco.plaetze set gueltig_bis = '9999-12-31' where name = 'SP-Platz 1'`;
+
   // Eingabefehler
   assert.equal((await anna('POST', `${S}/gesuche`, fest(-1))).status, 400, 'Vergangenheit');
   assert.equal((await anna('POST', `${S}/gesuche`, fest(3, 'HALLE', { von: '19:00', bis: '18:00' }))).status, 400);

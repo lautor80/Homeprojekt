@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BusyIndicator, Button, MessageStrip, ObjectStatus, Text } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, DatePicker, MessageStrip, ObjectStatus, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { Section } from '@core/components/Section';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
+import { hhmm, Kalender, min, tagPlus, tagText, type TagPlatz } from '../platz/PlatzBuchen';
 import {
-  lkPasst, ORT_TEXT, SPIELFORM_TEXT, TAGE, TAGESZEITEN, type Ort, type Spielform,
+  lkPasst, moeglicheDauern, ORT_TEXT, SPIELFORM_TEXT, TAGE, TAGESZEITEN, type Ort, type Spielform,
 } from '../../server/spielpartner/regeln';
 import './spielpartner.css';
 
@@ -21,6 +22,10 @@ import './spielpartner.css';
  *
  * Halle: Mitglieder und Hallennutzer; Freiplatz: nur Mitglieder untereinander. Ein Gesuch reserviert keinen Platz – beim
  * Aufgeben wird nur geprüft, ob noch einer frei ist; gebucht wird nach der Zusage in „Platz buchen“.
+ *
+ * Datum und Zeit eines festen Termins wählt man wie in „Platz buchen“ im Tageskalender: Angezeigt sind nur die Plätze, die
+ * an dem Tag buchbar sind, mit ihren Buchungszeiten und Einheiten (Raster, Mindest-/Höchstdauer) – eine freie Zeit antippen,
+ * dann die Dauer wählen. Ist die Platzprüfung abgeschaltet, gibt es stattdessen einfache Eingabefelder.
  */
 const SP = `${TCO}/spielpartner`;
 const F_PROFILE = 'tco.spielpartner.profile';
@@ -42,6 +47,8 @@ interface Daten {
   meine: (Gesuch & { abgelaufen: boolean; kontakt_zeigen: boolean; zusagen: Zusage[] })[];
   zugesagt: { id: number; status: ZStatus; nachricht: string; gesuch: Gesuch; kontakt: Kontakt | null }[];
 }
+interface Tag { datum: string; heute: string; jetzt: string; plaetze: TagPlatz[]; hinweis: string | null }
+const dauerText = (m: number) => (m % 60 ? (m < 60 ? `${m} Min.` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} Std.`) : `${m / 60} Std.`);
 interface Profil { aktiv: boolean; zeiten: string[]; einzel: boolean; doppel: boolean; halle: boolean; frei: boolean }
 interface Spieler { benutzer: string; name: string; lk: number | null; mitglied: boolean; gemeinsam: string; anzahl: number; zeiten: string; einzel: boolean; doppel: boolean; halle: boolean; frei: boolean }
 
@@ -96,10 +103,15 @@ function GesuchFormular({ ich, gesuch: g, onFertig, onAbbruch }: { ich: Daten['i
   const lkAlt = (n: number | null) => (n == null ? '' : String(n).replace('.', ','));
   const [spielform, setSpielform] = useState<Spielform>(g?.spielform ?? 'EINZEL');
   const [gesucht, setGesucht] = useState(g && g.spielform !== 'EINZEL' ? g.gesucht : 3);
+  const kalender = an(F_PRUEFUNG);
   const [fest, setFest] = useState(g ? !!g.datum : true);
-  const [datum, setDatum] = useState(g?.datum ?? '');
-  const [von, setVon] = useState(g?.von ?? '18:00');
-  const [bis, setBis] = useState(g?.bis ?? '19:00');
+  const [datum, setDatum] = useState(g?.datum ?? (kalender ? heute() : ''));
+  // mit Tageskalender: leer, bis eine freie Zeit angetippt ist (beim Ändern: die bisherige Zeit)
+  const [von, setVon] = useState(g?.von ?? (kalender ? '' : '18:00'));
+  const [bis, setBis] = useState(g?.bis ?? (kalender ? '' : '19:00'));
+  const [tag, setTag] = useState<Tag | null>(null);
+  /** Platz, auf dem die Zeit angetippt wurde – seine Einstellungen bestimmen die wählbaren Dauern */
+  const [platzId, setPlatzId] = useState<number | null>(null);
   const [zeitText, setZeitText] = useState(g?.zeit_text ?? '');
   const [ort, setOrt] = useState<Ort>(g?.ort ?? 'HALLE');
   const [lkVon, setLkVon] = useState(g ? lkAlt(g.lk_von) : ich.lk == null ? '' : String(Math.max(1, Math.floor(ich.lk - 3))));
@@ -114,19 +126,36 @@ function GesuchFormular({ ich, gesuch: g, onFertig, onAbbruch }: { ich: Daten['i
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Auskunft, ob zur gewünschten Zeit noch ein Platz frei ist – reserviert nichts
+  // Tageskalender: Plätze, die an dem Tag buchbar sind, mit Belegung – wie in „Platz buchen“
+  useEffect(() => {
+    setTag(null);
+    if (!kalender || !fest || !datum) return undefined;
+    let aktuell = true;
+    api.get<Tag>(`${SP}/tag?datum=${datum}`).then((r) => { if (aktuell) setTag(r); }).catch((e) => { if (aktuell) setError((e as Error).message); });
+    return () => { aktuell = false; };
+  }, [kalender, fest, datum]);
+  const zeitLeeren = () => { setVon(''); setBis(''); setPlatzId(null); };
+  const tagWechseln = (d: string) => { if (d !== datum) { setDatum(d); if (kalender) zeitLeeren(); } };
+  const ortWechseln = (o: Ort) => { setOrt(o); if (kalender && o !== 'EGAL' && platz && platz.art !== o) zeitLeeren(); };
+  const sichtbar = (tag?.plaetze ?? []).filter((p) => ort === 'EGAL' || p.art === ort);
+  const platz = sichtbar.find((p) => p.id === platzId) ?? null;
+  // die gewählte Zeit erscheint im Kalender wie eine eigene Buchung („Dein Gesuch“); sie belegt nichts
+  const mitAuswahl = sichtbar.map((p) => (platz && p.id === platz.id && von && bis
+    ? { ...p, belegt: [...p.belegt, { von, bis, eigen: true, auswahl: 'Dein Gesuch' }] } : p));
+  const dauern = platz && von ? moeglicheDauern(platz, min(von)) : [];
+  const waehlen = (p: TagPlatz, start: string) => { setPlatzId(p.id); setVon(start); setBis(hhmm(min(start) + p.dauer_min)); };
+
+  // ohne Tageskalender (beim Ändern mit unverändertem Termin nie): Auskunft, ob zur gewünschten Zeit noch ein Platz frei ist
   useEffect(() => {
     setFrei(null);
-    // beim Ändern nur prüfen, wenn sich Termin oder Ort ändern – sonst ist der Platz womöglich schon von den Mitspielern gebucht
-    if (!an(F_PRUEFUNG) || !fest || !datum || !von || !bis || bis <= von || (g && !terminNeu && ort === g.ort)) return undefined;
+    if (kalender || !an(F_PRUEFUNG) || !fest || !datum || !von || !bis || bis <= von || (g && !terminNeu && ort === g.ort)) return undefined;
     const t = setTimeout(() => {
       api.get<{ frei: string[]; eigen: string[]; text: string; geprueft: boolean }>(`${SP}/verfuegbar?datum=${datum}&von=${von}&bis=${bis}&ort=${ort}`)
         .then((r) => { if (r.geprueft) setFrei({ text: r.text, ok: r.frei.length + r.eigen.length > 0 }); })
         .catch((e) => setFrei({ text: (e as Error).message, ok: false }));
     }, 400);
     return () => clearTimeout(t);
-  }, [fest, datum, von, bis, ort]);
-  // (terminNeu hängt nur von fest/datum/von/bis ab – deshalb nicht eigens in der Liste)
+  }, [fest, datum, von, bis, ort]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const zahl = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')));
   async function senden() {
@@ -162,19 +191,67 @@ function GesuchFormular({ ich, gesuch: g, onFertig, onAbbruch }: { ich: Daten['i
         <div><span>Wann</span>
           <Wahl name="Wann" wert={fest ? 'F' : 'X'} werte={[['F', 'Fester Termin'], ['X', 'Flexibel']]} onWahl={(w) => setFest(w === 'F')} /></div>
         <div><span>Ort</span>
-          <Wahl name="Ort" wert={ort} werte={orte} onWahl={setOrt} />
+          <Wahl name="Ort" wert={ort} werte={orte} onWahl={ortWechseln} />
           <Text className="portal-muted portal-small">
             {ich.mitglied
               ? (an(F_EXTERN) ? 'Halle: auch für Hallennutzer ohne Mitgliedschaft sichtbar. Freiplatz und „Egal“: nur Mitglieder.' : 'Sichtbar für Mitglieder.')
               : 'Als Hallennutzer sind Gesuche für die Halle möglich.'}
           </Text></div>
-        {fest ? (
+        {fest && kalender && (
+          <div className="portal-sp__breit portal-sp__termin-wahl">
+            <div className="portal-mz__monat">
+              <Button icon="navigation-left-arrow" design="Transparent" tooltip="Vortag" disabled={datum <= heute()} onClick={() => tagWechseln(tagPlus(datum, -1))} />
+              <div>
+                <div className="portal-mz__monat-titel">{tagText(datum)}</div>
+                <div className="portal-row" style={{ justifyContent: 'center' }}>
+                  <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={datum} minDate={heute()} style={{ width: '9.5rem' }}
+                              onChange={(e) => e.detail.valid && e.detail.value && tagWechseln(e.detail.value)} />
+                  {datum !== heute() && <Button design="Transparent" onClick={() => tagWechseln(heute())}>Heute</Button>}
+                </div>
+              </div>
+              <Button icon="navigation-right-arrow" design="Transparent" tooltip="Folgetag" onClick={() => tagWechseln(tagPlus(datum, 1))} />
+            </div>
+            <div className="portal-sp__gewaehlt" aria-live="polite">
+              {von && bis ? (
+                <>
+                  <b>{tagText(datum)} · {von}–{bis} Uhr</b>
+                  {platz && dauern.length > 0 && (
+                    <div className="portal-sp__wahl" role="group" aria-label="Dauer">
+                      {dauern.map((d) => (
+                        <button key={d} type="button" className="portal-sp__chip" aria-pressed={min(bis) - min(von) === d} onClick={() => setBis(hhmm(min(von) + d))}>{dauerText(d)}</button>
+                      ))}
+                    </div>
+                  )}
+                  {!platz && g && <Text className="portal-muted portal-small">Bisheriger Termin. Für eine andere Zeit unten eine freie Zeit antippen.</Text>}
+                </>
+              ) : <Text className="portal-muted">Unten eine freie Zeit antippen – danach lässt sich die Dauer wählen.</Text>}
+            </div>
+            {!tag && !error && <BusyIndicator active style={{ display: 'block', padding: '1.5rem 0' }} />}
+            {tag?.hinweis && <MessageStrip design="Critical" hideCloseButton>{tag.hinweis}</MessageStrip>}
+            {tag && !tag.hinweis && !sichtbar.length && (
+              <MessageStrip design="Critical" hideCloseButton>{ort === 'HALLE' ? 'Die Halle ist' : 'Die Freiplätze sind'} an diesem Tag nicht buchbar.</MessageStrip>
+            )}
+            {tag && sichtbar.length > 0 && (
+              <>
+                <div className="portal-pb__legende">
+                  <span><i className="portal-pb__punkt portal-pb__punkt--frei" />frei – antippen zum Auswählen</span>
+                  <span><i className="portal-pb__punkt portal-pb__punkt--eigen" />dein Gesuch / meine Buchung</span>
+                  <span><i className="portal-pb__punkt portal-pb__punkt--belegt" />belegt / Training / Sperrzeit</span>
+                  <span><i className="portal-pb__punkt portal-pb__punkt--vorbei" />vorbei / nicht buchbar</span>
+                </div>
+                <Kalender tag={tag} plaetze={mitAuswahl} onFrei={waehlen} />
+              </>
+            )}
+          </div>
+        )}
+        {fest && !kalender && (
           <>
             <label>Datum<input className="portal-sp__feld" type="date" min={heute()} value={datum} onChange={(e) => setDatum(e.target.value)} /></label>
             <label>von<input className="portal-sp__feld" type="time" step={900} value={von} onChange={(e) => setVon(e.target.value)} /></label>
             <label>bis<input className="portal-sp__feld" type="time" step={900} value={bis} onChange={(e) => setBis(e.target.value)} /></label>
           </>
-        ) : (
+        )}
+        {!fest && (
           <label className="portal-sp__breit">Wann passt es ungefähr?
             <input className="portal-sp__feld" maxLength={120} value={zeitText} placeholder="z. B. abends unter der Woche" onChange={(e) => setZeitText(e.target.value)} />
             <Text className="portal-muted portal-small">Bleibt 14 Tage sichtbar.</Text></label>
@@ -198,7 +275,7 @@ function GesuchFormular({ ich, gesuch: g, onFertig, onAbbruch }: { ich: Daten['i
       </Text>
       <div className="portal-sp__zeile" style={{ justifyContent: 'flex-end', marginTop: '0.75rem' }}>
         <Button design="Transparent" disabled={busy} onClick={onAbbruch}>Abbrechen</Button>
-        <Button design="Emphasized" disabled={busy || (fest && !datum)} onClick={senden}>{g ? 'Sichern' : 'Veröffentlichen'}</Button>
+        <Button design="Emphasized" disabled={busy || (fest && (!datum || !von || !bis))} onClick={senden}>{g ? 'Sichern' : 'Veröffentlichen'}</Button>
       </div>
     </Section>
   );

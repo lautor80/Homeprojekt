@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  abgelaufen, darfOrt, gemeinsameZeiten, gesuchtBegrenzen, kurzName, lkPasst, minuten, terminFehler, uhrzeit, verfuegbar, verfuegbarText,
+  abgelaufen, buchbarFehler, darfOrt, gemeinsameZeiten, gesuchtBegrenzen, kurzName, lkPasst, minuten, moeglicheDauern, tagBuchbar, terminFehler, uhrzeit,
+  verfuegbar, verfuegbarText,
   wesentlichGeaendert, zeitenAusText, zeitenOrdnen, zeitenText, type TagPlatzKurz,
 } from '../../modules/tco/server/spielpartner/regeln.js';
 
@@ -64,29 +65,73 @@ test('LK-Wunsch: ohne Wunsch oder ohne eigene LK passt alles', () => {
 });
 
 const platz = (name: string, art: string, belegt: TagPlatzKurz['belegt'] = [], rest: Partial<TagPlatzKurz> = {}): TagPlatzKurz =>
-  ({ name, art, zeit_von: '08:00', zeit_bis: '22:00', geschlossen: null, belegt, ...rest });
+  ({ name, art, zeit_von: '08:00', zeit_bis: '22:00', geschlossen: null, raster: 30, dauer_min: 60, dauer_max: 120, vorlauf_min: 1, vorlauf_max: 14, belegt, ...rest });
+const WANN = { datum: '2026-12-03', heute: '2026-12-01', jetztMin: minuten('12:00') };
 
-test('Verfügbarkeit: frei ist ein Platz der gewünschten Art ohne Überschneidung, innerhalb der Buchungszeiten und geöffnet', () => {
+test('Einstellungen des Platzes: Buchungszeiten, Raster (Einheiten), Mindest-/Höchstdauer und Vorlauf wie in „Platz buchen“', () => {
+  const halle = platz('Halle', 'HALLE', [], { raster: 60 });
+  const m = minuten;
+  assert.equal(buchbarFehler(halle, m('18:00'), m('19:00'), WANN), null);
+  assert.equal(buchbarFehler(halle, m('20:00'), m('22:00'), WANN), null, 'bis zum Ende der Buchungszeit');
+  assert.match(buchbarFehler(halle, m('07:00'), m('08:00'), WANN)!, /von 08:00 bis 22:00 Uhr buchbar/);
+  assert.match(buchbarFehler(halle, m('21:00'), m('23:00'), WANN)!, /von 08:00 bis 22:00 Uhr buchbar/);
+  assert.match(buchbarFehler(halle, m('18:30'), m('19:30'), WANN)!, /60-Minuten-Raster/, 'Beginn nicht im Raster');
+  assert.match(buchbarFehler(halle, m('18:00'), m('19:30'), WANN)!, /60-Minuten-Raster/, 'Dauer nicht im Raster');
+  assert.match(buchbarFehler(platz('P1', 'FREI'), m('18:00'), m('18:30'), WANN)!, /Mindestdauer 60/);
+  assert.match(buchbarFehler(halle, m('18:00'), m('21:00'), WANN)!, /Höchstdauer 120/);
+  assert.match(buchbarFehler(platz('Zu', 'FREI', [], { geschlossen: 'buchbar ab 01.04.2027' }), m('18:00'), m('19:00'), WANN)!, /Zu: buchbar ab 01\.04\.2027/);
+  // Vorlauf: heute 12:00 – bis eine Stunde vor Beginn, höchstens 14 Tage im Voraus
+  const heute = { ...WANN, datum: WANN.heute };
+  assert.match(buchbarFehler(halle, m('11:00'), m('12:00'), heute)!, /Vergangenheit/);
+  assert.match(buchbarFehler(halle, m('12:00'), m('13:00'), heute)!, /nur bis 1 Stunde\(n\) vor Beginn/);
+  assert.equal(buchbarFehler(halle, m('13:00'), m('14:00'), heute), null);
+  assert.equal(buchbarFehler(halle, m('18:00'), m('19:00'), { ...WANN, datum: '2026-12-15' }), null, 'Tag 14');
+  assert.match(buchbarFehler(halle, m('18:00'), m('19:00'), { ...WANN, datum: '2026-12-16' })!, /höchstens 14 Tage im Voraus/);
+
+  assert.equal(tagBuchbar(halle, WANN), true);
+  assert.equal(tagBuchbar(halle, { datum: '2026-12-16', heute: WANN.heute }), false, 'außerhalb des Vorlaufs');
+  assert.equal(tagBuchbar(halle, { datum: '2026-11-30', heute: WANN.heute }), false, 'vorbei');
+  assert.equal(tagBuchbar({ geschlossen: 'Montags geschlossen', vorlauf_max: 14 }, WANN), false);
+});
+
+test('Verfügbarkeit: frei ist ein Platz der gewünschten Art, wenn der Zeitraum zu seinen Einstellungen passt und nichts überlappt', () => {
   const tag = [
     platz('Halle 1', 'HALLE', [{ von: '17:00', bis: '18:30', eigen: false }]),
     platz('Halle 2', 'HALLE', [{ von: '16:00', bis: '18:00', eigen: false }, { von: '19:30', bis: '20:30', eigen: false }]),
-    platz('Platz 1', 'FREI', [], { geschlossen: 'buchbar ab 01.04.2027' }),
     platz('Platz 2', 'FREI', [], { zeit_von: '08:00:00', zeit_bis: '19:00:00' }),
   ];
   const von = minuten('18:00'), bis = minuten('19:30');
-  assert.deepEqual(verfuegbar(tag, 'HALLE', von, bis), { frei: ['Halle 2'], eigen: [] }, 'angrenzende Buchungen stören nicht');
-  assert.deepEqual(verfuegbar(tag, 'FREI', von, bis), { frei: [], eigen: [] }, 'geschlossen bzw. außerhalb der Buchungszeit');
-  assert.deepEqual(verfuegbar(tag, 'FREI', minuten('17:00'), minuten('19:00')), { frei: ['Platz 2'], eigen: [] });
-  assert.deepEqual(verfuegbar(tag, 'EGAL', minuten('17:00'), minuten('18:00')), { frei: ['Platz 2'], eigen: [] });
-  assert.match(verfuegbarText({ frei: [], eigen: [] }, 'HALLE'), /in der Halle kein Platz mehr frei/);
-  assert.match(verfuegbarText({ frei: ['Halle 2'], eigen: [] }, 'HALLE'), /Noch frei in der Halle: Halle 2.*reserviert nichts/);
+  assert.deepEqual(verfuegbar(tag, 'HALLE', von, bis, WANN), { frei: ['Halle 2'], eigen: [], grund: null }, 'angrenzende Buchungen stören nicht');
+  assert.deepEqual(verfuegbar(tag, 'FREI', minuten('17:00'), minuten('19:00'), WANN), { frei: ['Platz 2'], eigen: [], grund: null });
+  assert.deepEqual(verfuegbar(tag, 'EGAL', minuten('17:00'), minuten('18:00'), WANN), { frei: ['Platz 2'], eigen: [], grund: null });
+  // alles belegt: kein Grund aus den Einstellungen
+  const voll = verfuegbar(tag, 'HALLE', minuten('17:00'), minuten('18:00'), WANN);
+  assert.deepEqual(voll, { frei: [], eigen: [], grund: null });
+  assert.match(verfuegbarText(voll, 'HALLE'), /in der Halle kein Platz mehr frei/);
+  // liegt es an den Einstellungen, steht der Grund im Text
+  const spaet = verfuegbar(tag, 'FREI', von, bis, WANN);
+  assert.deepEqual([spaet.frei, spaet.eigen], [[], []]);
+  assert.match(verfuegbarText(spaet, 'FREI'), /Platz 2 ist von 08:00 bis 19:00 Uhr buchbar/);
+  // an dem Tag gibt es die Art gar nicht (geschlossene Plätze liefert der Tageskalender nicht)
+  assert.match(verfuegbarText(verfuegbar([tag[0]], 'FREI', von, bis, WANN), 'FREI'), /kein Freiplatz buchbar/);
+  assert.match(verfuegbarText(verfuegbar([tag[2]], 'HALLE', von, bis, WANN), 'HALLE'), /die Halle nicht buchbar/);
+  assert.match(verfuegbarText({ frei: ['Halle 2'], eigen: [], grund: null }, 'HALLE'), /Noch frei in der Halle: Halle 2.*reserviert nichts/);
 });
 
 test('Verfügbarkeit: eine eigene Buchung zur gleichen Zeit zählt – das Gesuch ist dann möglich', () => {
   const tag = [platz('Halle 1', 'HALLE', [{ von: '18:00', bis: '19:00', eigen: true }]), platz('Halle 2', 'HALLE', [{ von: '18:00', bis: '19:00', eigen: false }])];
-  const v = verfuegbar(tag, 'HALLE', minuten('18:00'), minuten('19:00'));
-  assert.deepEqual(v, { frei: [], eigen: ['Halle 1'] });
+  const v = verfuegbar(tag, 'HALLE', minuten('18:00'), minuten('19:00'), WANN);
+  assert.deepEqual(v, { frei: [], eigen: ['Halle 1'], grund: null });
   assert.match(verfuegbarText(v, 'HALLE'), /bereits gebucht \(Halle 1\)/);
+});
+
+test('Wählbare Dauern: Mindest- bis Höchstdauer im Raster, bis zur nächsten Belegung bzw. zum Ende der Buchungszeit', () => {
+  const p = platz('Halle', 'HALLE', [{ von: '19:30', bis: '20:30', eigen: false }]);
+  assert.deepEqual(moeglicheDauern(p, minuten('17:00')), [60, 90, 120]);
+  assert.deepEqual(moeglicheDauern(p, minuten('18:00')), [60, 90], 'bis zur nächsten Belegung');
+  assert.deepEqual(moeglicheDauern(p, minuten('19:00')), [], 'Mindestdauer passt nicht mehr');
+  assert.deepEqual(moeglicheDauern(p, minuten('20:30')), [60, 90], 'bis zum Ende der Buchungszeit');
+  assert.deepEqual(moeglicheDauern(platz('H', 'HALLE', [], { raster: 60 }), minuten('10:00')), [60, 120]);
 });
 
 test('Wochenzeiten der Profile: ordnen, gemeinsame Zeiten, lesbarer Text', () => {
