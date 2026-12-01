@@ -207,6 +207,12 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
     hinweis: 'Hinterlegte Profile bleiben gespeichert und erscheinen wieder, sobald die Funktion an ist.',
   },
   {
+    id: 'tco.spielpartner.aendern', app: 'Spielpartner finden', text: 'Gesuch ändern',
+    beschreibung: 'Eigene Gesuche nachträglich ändern. Abgeschaltet bleibt nur: zurückziehen und neu aufgeben.',
+    routen: ['PUT /spielpartner/gesuche/:id'],
+    hinweis: 'Ändern sich Termin, Ort oder Spielform, werden offene und angenommene Zusagen zurückgesetzt; die Betroffenen bekommen eine Nachricht.',
+  },
+  {
     id: F_SP_EXTERN, app: 'Spielpartner finden', text: 'Hallennutzer ohne Mitgliedschaft',
     beschreibung: 'Externe Hallennutzer nehmen an Gesuchen und Profilen für die Halle teil. Abgeschaltet finden nur Mitglieder untereinander Spielpartner.',
     hinweis: 'Freiplätze sind unabhängig davon immer nur für Mitglieder untereinander. Gesuche von Hallennutzern werden ausgeblendet, nicht gelöscht.',

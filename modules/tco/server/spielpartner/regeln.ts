@@ -44,6 +44,14 @@ export function terminFehler(datum: string, von: number, bis: number, heute: str
   return null;
 }
 
+/**
+ * Ändert sich an einem Gesuch etwas, worauf sich eine Zusage bezieht? Termin, Ort, Spielform oder die Zahl der gesuchten
+ * Mitspieler – dann gelten bisherige Zusagen nicht mehr. Nachricht, LK-Wunsch und Kontaktfreigabe zählen nicht dazu.
+ */
+export interface Wesentlich { spielform: Spielform; gesucht: number; ort: Ort; termin: boolean }
+export const wesentlichGeaendert = (alt: Wesentlich, neu: Wesentlich): boolean =>
+  neu.termin !== alt.termin || neu.spielform !== alt.spielform || neu.gesucht !== alt.gesucht || neu.ort !== alt.ort;
+
 /** LK-Wunsch eines Gesuchs passt zur eigenen LK? Ohne Wunsch oder ohne eigene LK: passt. */
 export function lkPasst(lk: number | null | undefined, von: number | null | undefined, bis: number | null | undefined): boolean {
   if (lk == null) return true;
