@@ -221,19 +221,19 @@ const tco: ServerModule = {
     // Bereiche und Apps in der Reihenfolge des Menüs (modules/tco/web/index.ts) – geprüft in server/test/menue_rollenpflege.test.ts (#232, N6)
     { area: 'Allgemein', app: 'Vereinsübersicht', id: P_DASH.display, text: 'Vereinsübersicht (Dashboard) anzeigen' },
     { area: 'Allgemein', app: 'Vereinsübersicht', id: P_DASH.edit, text: 'Beitragsstufenwechsel Jugendliche → Erwachsene ausführen' },
-    { area: 'Allgemein', app: 'Präsentationen', id: P_PRAES.display, text: 'Präsentationen erstellen: Sammelkorb aus Kennzahlen, Diagrammen und Tabellen, PowerPoint aus den hinterlegten Vorlagen', requires: [P_DASH.display] },
-    { area: 'Allgemein', app: 'Präsentationen', id: P_PRAES.edit, text: 'PowerPoint-Vorlagen für Präsentationen hochladen und löschen', requires: [P_PRAES.display] },
     { area: 'Allgemein', app: 'Vereinskalender', id: P_KAL.anmelden, text: 'Vereinskalender anzeigen und sich selbst zu Veranstaltungen an- bzw. abmelden (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Allgemein', app: 'Vereinskalender', id: P_KAL.edit, text: 'Veranstaltungen anlegen, ändern, absagen und löschen, Teilnehmerlisten (CSV), Rückmeldungen für Mitglieder setzen, Einladungen per E-Mail versenden, Gruppen/Mannschaften pflegen' },
-    { area: 'Allgemein', app: 'Checklisten', id: P_CL.display, text: 'Checklisten für Veranstaltungen ansehen und als PDF drucken: Schritte, Verantwortliche, Fälligkeiten und Stand je Veranstaltung' },
-    { area: 'Allgemein', app: 'Checklisten', id: P_CL.edit, text: 'Checklisten pflegen: anlegen, ändern, kopieren und löschen, Schritte und Kategorien pflegen, Veranstaltungen und Termine zuordnen, Schritte abhaken', requires: [P_CL.display] },
     { area: 'Allgemein', app: 'Fanshop', id: 'tco.fanshop:display', text: 'Fanshop: Kachel und Menüpunkt zum Onlineshop des Vereins (externe Seite, öffnet in neuem Tab)' },
-    // Vorstand: eigener Ordner im Menü (Sitzungen, Prozesslandschaft)
+    // Vorstand: eigener Ordner im Menü (Sitzungen, Prozesslandschaft, Präsentationen, Checklisten)
     { area: 'Vorstand', app: 'Vorstandssitzungen', id: P_VS.display, text: 'Vorstandssitzungen ansehen: Protokolle mit Teilnehmern, Tagesordnung, Beschlüssen, Aufgaben und Anlagen, Beschlussregister, PDF' },
     { area: 'Vorstand', app: 'Vorstandssitzungen', id: P_VS.edit, text: 'Vorstandssitzungen anlegen und protokollieren: Teilnahme, Tagesordnung, Beschlüsse, Aufgaben (auch abhaken), Anlagen, Veranstaltung verknüpfen oder anlegen, alte Protokolle aus Markdown importieren, Vorstandsgruppe einstellen', requires: [P_VS.display] },
     { area: 'Vorstand', app: 'Vorstandssitzungen', id: P_VS.approve, text: 'Protokolle von Vorstandssitzungen freigeben (danach schreibgeschützt) und die Freigabe für Korrekturen zurücknehmen', requires: [P_VS.display] },
     { area: 'Vorstand', app: 'Prozesslandschaft', id: P_PP.display, text: 'Prozesslandschaft als U-Bahnplan ansehen: Prozesse als Linien, Schritte als Knoten mit Erklärung und Checkliste, Umsteigebahnhöfe und Übergaben' },
     { area: 'Vorstand', app: 'Prozesslandschaft', id: P_PP.edit, text: 'Prozesslandschaft bearbeiten: Knoten, Umsteigebahnhöfe, Linien und Verbindungen einfügen, ändern, verschieben und löschen, Erklärung und Checkliste je Knoten pflegen, auf den Standardplan zurücksetzen', requires: [P_PP.display] },
+    { area: 'Vorstand', app: 'Präsentationen', id: P_PRAES.display, text: 'Präsentationen erstellen: Sammelkorb aus Kennzahlen, Diagrammen und Tabellen, PowerPoint aus den hinterlegten Vorlagen', requires: [P_DASH.display] },
+    { area: 'Vorstand', app: 'Präsentationen', id: P_PRAES.edit, text: 'PowerPoint-Vorlagen für Präsentationen hochladen und löschen', requires: [P_PRAES.display] },
+    { area: 'Vorstand', app: 'Checklisten', id: P_CL.display, text: 'Checklisten für Veranstaltungen ansehen und als PDF drucken: Schritte, Verantwortliche, Fälligkeiten und Stand je Veranstaltung' },
+    { area: 'Vorstand', app: 'Checklisten', id: P_CL.edit, text: 'Checklisten pflegen: anlegen, ändern, kopieren und löschen, Schritte und Kategorien pflegen, Veranstaltungen und Termine zuordnen, Schritte abhaken', requires: [P_CL.display] },
 
     // Mein Bereich (#232, N1): was ein Mitglied, Hallennutzer oder Trainer für sich selbst tut – im Menü an einer Stelle
     { area: 'Mein Bereich', app: 'Meine Daten', id: 'tco.meinedaten:edit', text: 'Eigene Mitgliedsdaten sehen, Kontaktdaten und Bankverbindung ändern, Mitgliedschaft/Verträge kündigen (nur das dem Benutzer zugeordnete Mitglied)' },

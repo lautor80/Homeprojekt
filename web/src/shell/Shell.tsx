@@ -100,7 +100,7 @@ export function Shell() {
   const eingerueckt = collapsed ? undefined : { display: 'block', marginInlineStart: '1.5rem' };
   const sub = (e: NavEntry) => (
     <SideNavigationSubItem key={e.path ?? e.text} text={e.text} icon={e.icon} {...tag(e)} selected={isSelected(e.path)}
-                           style={eingerueckt}
+                           style={eingerueckt} className={e.trenner ? 'portal-side__trenner' : undefined}
                            onClick={() => oeffne(e)} />
   );
   // Stufe-2-Gruppen sind eingeklappt; nur die Gruppe mit der geöffneten Seite klappt automatisch auf.

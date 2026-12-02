@@ -18,6 +18,8 @@ export interface NavEntry {
   /** Eintrag nur sichtbar mit dieser Berechtigung */
   permission?: string;
   children?: NavEntry[];
+  /** Trennlinie in der Seitenleiste über diesem Eintrag (Stufe 3) – entfällt von selbst, wenn darüber nichts sichtbar ist */
+  trenner?: boolean;
   /** Stufe 1: Einträge darunter in der Seitenleiste einrücken */
   einruecken?: boolean;
 }
