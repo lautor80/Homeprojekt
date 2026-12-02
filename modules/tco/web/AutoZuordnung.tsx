@@ -7,11 +7,13 @@ import {
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { H, RG_STATUS, dat, eur, wtag, zeit, type Buchung } from './util';
+import { auswahlAbweichend, summen, type Summen } from './autoSummen';
 import './halle.css';
 
 /**
  * Automatische Zuordnung offener Hallenbuchungen zu Rechnungen.
  * Aufbau: Kennzahlen · Filterleiste · je Tag eine aufklappbare Karte, darin je Person (Ziel-Rechnung, Summe) die Buchungen.
+ * Summen je Tag und Person: erwarteter Betrag aller angezeigten Buchungen (auch künftige), darunter der gewählte Anteil.
  */
 type AutoBuchung = Buchung & { auswahl: boolean; hinweis: string; ziel?: string; platz?: string | null };
 interface ZielInfo { rgnr: string; status: string; positionen: number }
@@ -20,6 +22,16 @@ type Filter = 'ALLE' | 'FEHLER' | 'ABO' | 'EINZEL';
 
 const key = (b: { bid: string; datum: string }) => `${b.bid}|${b.datum}`;
 const klein = () => window.matchMedia?.('(max-width: 700px)').matches ?? false;
+
+/** Summe einer Tages- bzw. Personenzeile: erwarteter Betrag, darunter der gewählte Anteil, wenn er abweicht */
+function SummenZelle({ s }: { s: Summen }) {
+  return (
+    <div className="portal-az__summe" title="Erwarteter Betrag aller angezeigten Buchungen">
+      {eur(s.erwartet)}
+      {auswahlAbweichend(s) && <span className="portal-az__summe-gew">gewählt {eur(s.gewaehlt)}</span>}
+    </div>
+  );
+}
 
 export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (t: string) => void }) {
   const [daten, setDaten] = useState<AutoKunde[] | null>(null);
@@ -83,6 +95,7 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
     return {
       anzahl: gewaehlt.length,
       gesamt: alle.reduce((s, k) => s + k.buchungen.filter((b) => zukunft || !b.zukunft).length, 0),
+      erwartet: summen(alle.flatMap((k) => k.buchungen.filter((b) => zukunft || !b.zukunft))).erwartet,
       summe: gewaehlt.reduce((s, x) => s + x.b.betrag, 0),
       kunden: kundenMit.length,
       neu: kundenMit.filter((k) => k.ziel === 'NEU').length,
@@ -119,7 +132,7 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
         {/* Kennzahlen */}
         <div className="portal-az__kpis">
           <div className="portal-az__kpi"><span>Ausgewählt</span><b>{kz.anzahl} <small>von {kz.gesamt}</small></b></div>
-          <div className="portal-az__kpi"><span>Summe</span><b>{eur(kz.summe)}</b></div>
+          <div className="portal-az__kpi"><span>Summe</span><b>{eur(kz.summe)} <small>von {eur(kz.erwartet)}</small></b></div>
           <div className="portal-az__kpi"><span>Rechnungen</span><b>{kz.neu} <small>neu</small> · {kz.ergaenzt} <small>ergänzt</small></b></div>
           <div className={`portal-az__kpi${kz.fehler ? ' portal-az__kpi--warn' : ''}`}>
             <span>Preisfehler</span><b>{kz.fehler}{kz.fehlerGewaehlt ? <small> ({kz.fehlerGewaehlt} gewählt)</small> : null}</b>
@@ -180,7 +193,7 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
                       </span>
                     </span>
                   </button>
-                  <div className="portal-az__summe">{eur(gew.reduce((t, b) => t + b.betrag, 0))}</div>
+                  <SummenZelle s={summen(alle)} />
                 </div>
 
                 {auf && personen.map(({ k, b: s }) => {
@@ -212,7 +225,7 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
                             })}
                           </Select>
                         </div>
-                        <div className="portal-az__summe">{eur(pg.reduce((t, b) => t + b.betrag, 0))}</div>
+                        <SummenZelle s={summen(s)} />
                       </div>
                       <div className="portal-az__buchungen" role="list">
                         {s.map((b) => (
@@ -242,7 +255,7 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
         </div>
 
         <Text className="portal-muted portal-small">
-          Gruppiert nach Tag, darin nach Person. Vorschlag: alle Buchungen bis heute ohne Preisfehler. Ziel je Person (gilt für alle Tage):
+          Gruppiert nach Tag, darin nach Person. Rechts steht je Tag und Person der erwartete Betrag aller angezeigten Buchungen, darunter der gewählte Anteil. Vorschlag: alle Buchungen bis heute ohne Preisfehler. Ziel je Person (gilt für alle Tage):
           jüngste Rechnung „In Bearbeitung“, sonst eine neue Rechnung.
           Abos werden einmal je Serie abgerechnet.
         </Text>
