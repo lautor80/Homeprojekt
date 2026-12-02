@@ -19,7 +19,7 @@ export interface Liste { zeilen: Zeile[]; salden: Salden | null; rechnungen: Off
 
 export interface Beleg { id: number; titel: string; korrespondent: string; datum: string | null; betrag: number | null; zugeordnet?: string[] }
 
-export interface Position { gkonto: string; betrag: number; text?: string | null; rgnr?: string | null }
+export interface Position { gkonto: string; betrag: number; text?: string | null; rgnr?: string | null; /** Vorbelegung: Betrag wird positiv erfasst und vom Erlös abgezogen (SumUp-Gebühren) */ abzug?: boolean }
 export interface BankUmsatz {
   id: number; datum: string; valuta: string | null; name: string; zweck: string; buchungstext: string; betrag: number;
   saldo: number | null; status: 'neu' | 'gebucht'; statusText: string; positionen: Position[]; herkunft: string;

@@ -274,7 +274,8 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
       }
       if (/sumup/i.test(nz)) {
         if (setze(x, '8005', 'Regel: SumUp-Auszahlung – Gebühren bitte eintragen', 'regel')) {
-          x.positionen.push({ gkonto: '4970', betrag: 0, text: 'SumUp Gebühren', rgnr: null });
+          // Gebühr wird positiv erfasst und abgezogen: Einzahlung = Clubheimerträge (8005) − Kosten des Geldverkehrs (4970)
+          x.positionen.push({ gkonto: '4970', betrag: 0, text: 'SumUp Gebühren', rgnr: null, abzug: true });
         }
         continue;
       }

@@ -12,6 +12,7 @@ import { AblageFlaeche } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
 import { F, betragParse, betragText, heute, type BankDatei, type Konto, type OffeneRechnung, type Position, type Rueck } from './typen';
 import { anderweitigBelegt } from './belegwahl';
+import { aufteilen } from './positionen';
 
 interface Row {
   uid: number;
@@ -36,18 +37,11 @@ interface Row {
 }
 
 let uid = 1;
-const pos = (gkonto = '', betrag = 0, text = '', rgnr: string | null = null) => ({ gkonto, betrag, text, rgnr, eingabe: betrag ? betragText(betrag) : '' });
+const pos = (gkonto = '', betrag = 0, text = '', rgnr: string | null = null, abzug = false) => ({ gkonto, betrag, text, rgnr, abzug, eingabe: betrag ? betragText(abzug ? Math.abs(betrag) : betrag) : '' });
 
-/** Positionen mit berechnetem Restbetrag (Position 1 = Rest) bzw. Kopfbetrag im Summenmodus */
+/** Positionen mit berechnetem Restbetrag (Position 1 = Rest) bzw. Kopfbetrag im Summenmodus; Abzüge (SumUp-Gebühren) siehe positionen.ts */
 function berechnet(r: Row): { betrag: number; positionen: Position[] } {
-  if (r.summenmodus) {
-    const p = r.positionen.map((x) => ({ gkonto: x.gkonto, betrag: betragParse(x.eingabe) ?? 0, text: x.text || null, rgnr: x.rgnr }));
-    return { betrag: Math.round(p.reduce((s, x) => s + x.betrag, 0) * 100) / 100, positionen: p };
-  }
-  const weitere = r.positionen.slice(1).map((x) => ({ gkonto: x.gkonto, betrag: betragParse(x.eingabe) ?? 0, text: x.text || null, rgnr: x.rgnr }));
-  const rest = Math.round((r.betrag - weitere.reduce((s, x) => s + x.betrag, 0)) * 100) / 100;
-  const erste = r.positionen[0];
-  return { betrag: r.betrag, positionen: erste ? [{ gkonto: erste.gkonto, betrag: rest, text: erste.text || null, rgnr: erste.rgnr }, ...weitere] : [] };
+  return aufteilen(r.betrag, r.positionen.map((x) => ({ gkonto: x.gkonto, betrag: betragParse(x.eingabe) ?? 0, text: x.text || null, rgnr: x.rgnr ?? null, abzug: x.abzug })), r.summenmodus);
 }
 
 /**
@@ -93,7 +87,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
       setRows(d.umsaetze.map((u) => ({
         uid: uid++, sel: u.status === 'neu', neu: u.status === 'neu', datum: u.datum, text: u.buchungsText, name: u.name, zweck: u.zweck,
         betrag: u.betrag, betragEingabe: betragText(u.betrag), statusText: u.statusText, herkunft: u.herkunft, art: u.art,
-        positionen: u.positionen.length ? u.positionen.map((p, i) => pos(p.gkonto, i === 0 ? 0 : p.betrag, p.text ?? '', p.rgnr ?? null)) : [pos()],
+        positionen: u.positionen.length ? u.positionen.map((p, i) => pos(p.gkonto, i === 0 ? 0 : p.betrag, p.text ?? '', p.rgnr ?? null, i > 0 && !!p.abzug)) : [pos()],
         summenmodus: false, belege: u.belegVorschlag?.doks ?? [], belegText: u.belegVorschlag?.text ?? '', notiz: '', laufid: u.laufid,
         rueck: u.rueck ?? null,
       })));
@@ -195,7 +189,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
               <div key={i} style={{ marginBottom: '0.35rem' }}>
                 <FlexBox style={{ gap: '0.25rem' }} alignItems="Center">
                   <KontoBox konten={konten} value={p.gkonto} ohne={konto} style={{ flex: 1 }} placeholder="Gegenkonto wählen …"
-                            onChange={(k) => updPos(r.uid, i, { gkonto: k, rgnr: k === '8003' ? p.rgnr : null })} />
+                            onChange={(k) => updPos(r.uid, i, { gkonto: k, rgnr: k === '8003' ? p.rgnr : null, abzug: k === p.gkonto && p.abzug })} />
                   {p.gkonto && !konten.some((x) => x.konto === p.gkonto && x.aktiv) && (
                     <ObjectStatus state="Negative" showDefaultIcon>{konten.some((x) => x.konto === p.gkonto) ? 'nicht in Verwendung' : 'nicht im Kontenstamm'}</ObjectStatus>
                   )}
@@ -206,6 +200,11 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
                 </FlexBox>
                 {r.positionen.length > 1 && <Input value={p.text ?? ''} placeholder="Text der Position" maxlength={60} style={{ width: '100%', marginTop: '0.15rem' }}
                                                    onInput={(e) => updPos(r.uid, i, { text: e.target.value })} />}
+                {i > 0 && p.abzug && (
+                  <Label wrappingType="Normal" style={{ marginTop: '0.15rem' }}>
+                    Gebühr wird abgezogen: Einzahlung {betragText(r.betrag)} = {betragText(b.positionen[0]?.betrag ?? 0)} − {betragText(Math.abs(b.positionen[i]?.betrag ?? 0))}
+                  </Label>
+                )}
                 {p.gkonto !== '8003' && p.rgnr && (
                   <Label wrappingType="Normal" style={{ marginTop: '0.15rem' }}>Hallenrechnung {p.rgnr} – Anteil aus den Rechnungspositionen</Label>
                 )}
