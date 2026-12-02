@@ -174,17 +174,18 @@ const mod: WebModule = {
       text: 'TC Oberthal',
       children: [
         { text: 'Vereinsübersicht', icon: 'business-objects-experience', path: '/tco/uebersicht', permission: 'tco.dashboard:display' },
-        { text: 'Präsentationen', icon: 'ppt-attachment', path: '/tco/praesentationen', permission: 'tco.praesentation:display' },
         { text: 'Vereinskalender', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
-        { text: 'Checklisten', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
         // externer Onlineshop des Vereins: Menüpunkt und Kachel öffnen ihn in einem neuen Tab
         { text: 'Fanshop', icon: 'retail-store', path: '/tco/fanshop', extern: 'https://tc-oberthal.fan12.de/', permission: 'tco.fanshop:display' },
-        // Vorstand: eigener Ordner – Sitzungen und die Prozesslandschaft als U-Bahnplan
+        // Vorstand: eigener Ordner – Sitzungen und die Prozesslandschaft als U-Bahnplan, darunter (mit Trennlinie abgesetzt)
+        // die Werkzeuge des Vorstands: Präsentationen und Checklisten
         {
           text: 'Vorstand', icon: 'leads',
           children: [
             { text: 'Vorstandssitzungen', icon: 'meeting-room', path: '/tco/vorstand', permission: 'tco.vorstand:display' },
             { text: 'Prozesslandschaft', icon: 'map-2', path: '/tco/prozesslandschaft', permission: 'tco.prozessplan:display' },
+            { text: 'Präsentationen', icon: 'ppt-attachment', path: '/tco/praesentationen', permission: 'tco.praesentation:display', trenner: true },
+            { text: 'Checklisten', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
           ],
         },
         // Mein Bereich (#232, N1): alles, was jemand für sich selbst tut – die Fachgruppen darunter enthalten nur noch Verwaltung

@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const lesen = (rel: string) => readFileSync(path.join(ROOT, rel), 'utf8');
 
-interface Eintrag { text: string; icon?: string; path?: string; permission?: string; children?: Eintrag[] }
+interface Eintrag { text: string; icon?: string; path?: string; permission?: string; trenner?: boolean; children?: Eintrag[] }
 
 /** Klammerausdruck ab Position i (dort steht „[“ oder „{“) bis zur passenden schließenden Klammer – Zeichenketten und Zeilenkommentare zählen nicht */
 function klammer(text: string, i: number): string {
@@ -142,3 +142,16 @@ for (const m of MODULE) {
     }
   });
 }
+
+test('TC Oberthal: Präsentationen und Checklisten stehen im Ordner Vorstand, mit Trennlinie abgesetzt', () => {
+  const tco = MODULE.find((m) => m.name === 'TC Oberthal')!;
+  const vorstand = tco.menue.children!.find((e) => e.text === 'Vorstand')!;
+  assert.deepEqual(vorstand.children!.map((e) => e.text), ['Vorstandssitzungen', 'Prozesslandschaft', 'Präsentationen', 'Checklisten']);
+  assert.deepEqual(vorstand.children!.filter((e) => e.trenner).map((e) => e.text), ['Präsentationen'], 'genau eine Trennlinie, über den Präsentationen');
+  const lose = tco.menue.children!.filter((e) => !e.children).map((e) => e.text);
+  assert.ok(!lose.includes('Präsentationen') && !lose.includes('Checklisten'), 'nicht mehr lose unter TC Oberthal');
+  // die Seitenleiste zeichnet die Linie und lässt sie am ersten sichtbaren Eintrag weg
+  assert.ok(lesen('web/src/shell/Shell.tsx').includes("e.trenner ? 'portal-side__trenner'"));
+  assert.ok(lesen('web/src/styles.css').includes('.portal-side__trenner'));
+  assert.ok(lesen('web/src/shell/nav.ts').includes('e.trenner && i === 0'));
+});

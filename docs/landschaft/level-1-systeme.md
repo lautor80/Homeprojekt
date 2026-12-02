@@ -12,8 +12,8 @@ flowchart LR
   end
   subgraph STACK["Heimserver · Docker-Stack (Portainer)"]
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
-      B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Präsentationen<br/>Vereinskalender<br/>Checklisten<br/>Fanshop"]
-      B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft"]
+      B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Vereinskalender<br/>Fanshop"]
+      B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Checklisten"]
       B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Spielpartner finden"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Mitglieder-Analyse"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
@@ -73,12 +73,12 @@ flowchart LR
 | Bereich | App | Pfad | Berechtigung | Zweck |
 |---|---|---|---|---|
 | Allgemein | Vereinsübersicht | `/tco/uebersicht` | `tco.dashboard:display` | Kennzahlen Mitglieder, Clubhaus, Finanzen, Jugend, Halle, Instandhaltung |
-| Allgemein | Präsentationen | `/tco/praesentationen` | `tco.praesentation:display` |  |
 | Allgemein | Vereinskalender | `/tco/kalender` | `tco.kalender:anmelden\|tco.kalender:edit` | Veranstaltungen, Mannschaften, An- und Abmeldung |
-| Allgemein | Checklisten | `/tco/checklisten` | `tco.checklisten:display` | Veranstaltungen vorbereiten: Schritte, Verantwortliche, Termine |
 | Allgemein | Fanshop | `/tco/fanshop` | `` | Vereinskleidung und Teamausstattung im Onlineshop (öffnet in neuem Tab) |
 | Vorstand | Vorstandssitzungen | `/tco/vorstand` | `tco.vorstand:display` | Protokolle, Beschlüsse und Aufgaben des Vorstands |
 | Vorstand | Prozesslandschaft | `/tco/prozesslandschaft` | `tco.prozessplan:display` | U-Bahnplan der Vereinsprozesse: Linien, Knoten, Übergaben – im Portal ergänzbar |
+| Vorstand | Präsentationen | `/tco/praesentationen` | `tco.praesentation:display` |  |
+| Vorstand | Checklisten | `/tco/checklisten` | `tco.checklisten:display` | Veranstaltungen vorbereiten: Schritte, Verantwortliche, Termine |
 | Mein Bereich | Meine Daten | `/tco/meine-daten` | `tco.meinedaten:edit\|tco.meinkonto:edit` | Kontakt, Bankverbindung, Verträge, Kündigung |
 | Mein Bereich | Platz buchen | `/tco/platz-buchen` | `tco.platzbuchung:edit` | Freiplätze und Halle – eigene Buchungen mit Preisen |
 | Mein Bereich | Mein Verzehr | `/tco/verzehr` | `tco.verzehr:edit` | Verzehr im Clubhaus auf das eigene Konto anschreiben |

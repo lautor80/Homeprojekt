@@ -20,7 +20,9 @@ export function navAufbauen(modules: WebModule[], can: (p?: string) => boolean, 
       .filter((e) => (e.path === EINSTELLUNGEN_PFAD ? kapitelGruppen(modules, can).length > 0 : e.path === SCHNITTSTELLEN_PFAD ? schnittstellenSichtbar(modules, can) : can(e.permission))
         && (!e.path || an(appId(modul, e.text))))
       .map((e) => (e.children ? { ...e, children: filter(e.children, modul) } : e))
-      .filter((e) => !e.children || e.children.length > 0);
+      .filter((e) => !e.children || e.children.length > 0)
+      // Trennlinie nur zwischen zwei sichtbaren Einträgen: am ersten Eintrag einer Liste entfällt sie
+      .map((e, i) => (e.trenner && i === 0 ? { ...e, trenner: false } : e));
   return [...filter([coreNav.home], 'core'), ...modules.flatMap((m) => filter(m.nav, m.id)), ...filter([coreNav.admin], 'core')];
 }
 
