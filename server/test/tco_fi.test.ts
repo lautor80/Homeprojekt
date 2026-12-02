@@ -89,6 +89,7 @@ test('FI Belege: Bankimport, Buchen, Rechnung, Storno', async () => {
   assert.deepEqual([u('Erika Muster').positionen[0].gkonto, u('Erika Muster').positionen[0].rgnr], ['8003', '2026_014']);
   assert.match(u('Allianz Versicherung', 'Beitrag').statusText, /bereits gebucht \(intern 0000000101\)/);
   assert.deepEqual(u('SumUp Payments').positionen.map((p: any) => p.gkonto), ['8005', '4970']);
+  assert.equal(u('SumUp Payments').positionen[1].abzug, true, 'SumUp-Gebühr wird abgezogen');
   const allianz = u('Allianz Versicherung', 'Beitrag Dezember');
   assert.equal(allianz.status, 'neu');
   assert.equal(allianz.positionen[0].gkonto, '2300');

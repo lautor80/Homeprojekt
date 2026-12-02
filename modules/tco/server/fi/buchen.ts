@@ -14,6 +14,8 @@ export interface Position {
   betrag: number;          // vorzeichenbehaftet wie der Umsatz: + = Eingang auf dem Geldkonto
   text?: string | null;
   rgnr?: string | null;    // Hallenrechnung (Erfassung mit Gegenkonto 8003; beim Buchen Aufteilung auf die Erlöskonten der Rechnung)
+  /** nur Vorbelegung im Bankimport: Betrag wird positiv erfasst und vom Erlös abgezogen (SumUp-Gebühren) */
+  abzug?: boolean;
   /** intern: Teil einer nach Erlöskonten aufgeteilten Rechnungszahlung (gleiche Nummer = eine Zahlung) */
   rgTeil?: number;
 }
