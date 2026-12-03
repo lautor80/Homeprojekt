@@ -39,7 +39,7 @@ const JAHR = new Date().getFullYear();
 
 interface Abschnitt { id: string; titel: string; anzahl: number; gekuerzt: boolean; felder: { spalte: string }[]; zeilen: Record<string, string | number | boolean | null>[] }
 interface Auskunft {
-  art: string; bankdaten_klar: boolean; person: { adrnr: string; name: string }; verantwortlicher: { name: string }; texte: { zwecke: string; hinweis: string };
+  art: string; bankdaten_klar: boolean; person: { adrnr: string; name: string }; verantwortlicher: { name: string; anschrift: string }; texte: { zwecke: string; hinweis: string };
   summe: { quellen: number; mit_daten: number; zeilen: number }; abschnitte: Abschnitt[]; nicht_enthalten: string[]; auf_anfrage: string[];
 }
 const abschnitt = (a: Auskunft, id: string) => {
