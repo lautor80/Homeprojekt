@@ -66,6 +66,7 @@ import { P_PROJ, P_PZ, projekteRoutes } from './projekte/routes.js';
 import { zuwendungRoutes } from './zuwendung/routes.js';
 import { P_ZUW } from './zuwendung/logik.js';
 import { mahnungRoutes, P_MAHN } from './mahnung/routes.js';
+import { datenauskunftRoutes, P_DA } from './datenauskunft/routes.js';
 
 const P = {
   stammdaten: 'tco.stammdaten:edit',
@@ -209,6 +210,7 @@ async function routes(app: FastifyInstance) {
   await haushaltRoutes(app);
   await projekteRoutes(app);
   await mahnungRoutes(app);
+  await datenauskunftRoutes(app);
 }
 
 import { TCO_PUSH_ARTEN } from './push.js';
@@ -238,6 +240,7 @@ const tco: ServerModule = {
     // Mein Bereich (#232, N1): was ein Mitglied, Hallennutzer oder Trainer für sich selbst tut – im Menü an einer Stelle
     { area: 'Mein Bereich', app: 'Meine Daten', id: 'tco.meinedaten:edit', text: 'Eigene Mitgliedsdaten sehen, Kontaktdaten und Bankverbindung ändern, Mitgliedschaft/Verträge kündigen (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Mein Bereich', app: 'Meine Daten', id: P_MEINKONTO, text: 'Eigene Kontaktdaten als externer Hallennutzer ansehen und ändern (Anrede, Name, Anschrift, E-Mail, Telefon – nur der dem Benutzer zugeordnete Kundenstammsatz)' },
+    { area: 'Mein Bereich', app: 'Meine Daten', id: P_DA.selbst, text: 'Selbstauskunft: die über die eigene Person gespeicherten Daten als PDF oder JSON abrufen (nur das dem Benutzer zugeordnete Mitglied; Bankdaten maskiert, sofern nicht „Bankdaten im Klartext“ vergeben ist)' },
     { area: 'Mein Bereich', app: 'Platz buchen', id: P_PLATZ.buchen,
       text: 'Freiplätze und Halle buchen: eigene Buchungen mit Preisen anzeigen, anlegen, ändern und stornieren – fremde Buchungen nur als „belegt“' },
     { area: 'Mein Bereich', app: 'Platz buchen', id: P_PLATZ.verwalten, requires: [P_PLATZ.buchen],
@@ -268,6 +271,8 @@ const tco: ServerModule = {
     { area: 'Mitglieder', app: 'Mitgliedsbeiträge', id: P_BEITRAEGE.display, text: 'Mitgliedsbeiträge (Beitragsstamm) anzeigen' },
     { area: 'Mitglieder', app: 'Mitgliedsbeiträge', id: P_BEITRAEGE.edit, text: 'Mitgliedsbeiträge pflegen: Beitragsarten, Beträge je Zeitraum, aktiv/inaktiv, Erstbefüllung aus Verträgen' },
     { area: 'Mitglieder', app: 'Mitglieder-Analyse', id: P_AN.display, text: 'Mitglieder-Analyse anzeigen (Auswertungen, Diagramme, CSV, Anzeigevarianten)' },
+    { area: 'Mitglieder', app: 'Datenauskunft', id: P_DA.display, text: 'Datenauskunft (Art. 15 DSGVO) zu einem Mitglied erzeugen: alle zur Person gespeicherten Daten als Ansicht, PDF und JSON (Bankdaten nur mit der Bankdaten-Berechtigung im Klartext), Protokoll der Auskünfte; Übersicht der Löschfristen ausgetretener Mitglieder mit CSV – reine Auswertung, es wird nichts gelöscht' },
+    { area: 'Mitglieder', app: 'Datenauskunft', id: P_DA.admin, text: 'Einstellungen der Datenauskunft pflegen: Aufbewahrungsfrist in Jahren, Texte des Deckblatts (Zwecke, Empfänger, Speicherdauer, Hinweis) – Administration → Einstellungen → TC Oberthal', requires: [P_DA.display] },
 
     { area: 'Sport', app: 'Spielerdaten (nuLiga)', id: P_SPORT.display, text: 'Spielerdaten anzeigen: ID-Nr. und LK der Mitglieder' },
     { area: 'Sport', app: 'Spielerdaten (nuLiga)', id: P_SPORT.edit, text: 'nuLiga-Mitgliederdaten ablegen und ID-Nr./LK in die Mitglieder übernehmen', requires: [P_SPORT.display] },
@@ -424,6 +429,8 @@ const tco: ServerModule = {
     { type: 'MELDELISTE', text: 'Meldeliste', permission: P_SB.display },
     { type: 'MANNSCHAFTSMELDUNG', text: 'Mannschaftsmeldung', permission: P_MM.display },
     { type: 'SPIELPARTNER', text: 'Spielpartner finden', permission: P_SP.verwalten },
+    { type: 'DATENAUSKUNFT', text: 'Datenauskunft (Protokoll der erzeugten Auskünfte)', permission: P_DA.display },
+    { type: 'DA_CFG', text: 'Einstellungen Datenauskunft', permission: P_DA.display },
     { type: 'REGISTRIERUNG', text: 'Registrierung Hallennutzer', permission: P_PLATZ.admin },
     { type: 'RECHNUNG', text: 'Hallenrechnung', permission: P_HALLE.display },
     { type: 'BUCHUNG', text: 'Hallenbuchung', permission: P_HALLE.display },

@@ -1,0 +1,23 @@
+/* Datenauskunft und Löschfristen: einfache Tabellen, die auf dem Telefon zu Karten werden (Beschriftung vor jedem Wert) */
+.portal-da__kopf { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; margin-bottom: 0.75rem; }
+.portal-da__kopf > .portal-da__wahl { flex: 1 1 18rem; min-width: 0; max-width: 32rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.portal-da__knoepfe { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.portal-da__gruppe { margin: 1.25rem 0 0.5rem; font-size: 1rem; font-weight: 700; color: var(--sapTextColor); }
+.portal-da__tabelle { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.portal-da__tabelle th { text-align: left; font-weight: 600; color: var(--sapContent_LabelColor); padding: 0.4rem 0.6rem; white-space: nowrap;
+  border-bottom: 1px solid var(--sapList_BorderColor, #e5e5e5); background: var(--sapList_HeaderBackground, transparent); }
+.portal-da__tabelle td { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--sapList_BorderColor, #e5e5e5); vertical-align: top; overflow-wrap: anywhere; }
+.portal-da__tabelle td.portal-da__rechts, .portal-da__tabelle th.portal-da__rechts { text-align: right; white-space: nowrap; }
+.portal-da__liste { margin: 0; padding-left: 1.1rem; }
+.portal-da__liste li { margin: 0.15rem 0; }
+.portal-da__text { white-space: pre-line; margin: 0 0 0.5rem; }
+.portal-da__form { display: flex; flex-direction: column; gap: 0.5rem; }
+@media (max-width: 600px) {
+  .portal-da__tabelle thead { display: none; }
+  .portal-da__tabelle, .portal-da__tabelle tbody, .portal-da__tabelle tr, .portal-da__tabelle td { display: block; width: 100%; box-sizing: border-box; }
+  .portal-da__tabelle tr { padding: 0.5rem 0; border-bottom: 1px solid var(--sapList_BorderColor, #e5e5e5); }
+  .portal-da__tabelle td { border: 0; padding: 0.15rem 0.75rem; text-align: left !important; white-space: normal !important; }
+  .portal-da__tabelle td:empty { display: none; }
+  .portal-da__tabelle td::before { content: attr(data-label) ': '; color: var(--sapContent_LabelColor); }
+  .portal-da__knoepfe > * { flex: 1 1 auto; }
+}
