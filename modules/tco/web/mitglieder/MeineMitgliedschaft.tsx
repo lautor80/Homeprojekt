@@ -20,6 +20,8 @@ import type { Person, Vertrag } from './typen';
 import { GruppenAuswahl, type BaumGruppe } from './GruppenTab';
 import { VertragsBaum } from './VertragsBaum';
 import { MEIN_TITEL, MeinVorgangDialog, type MeinTyp } from './MeinVorgang';
+import { useCan } from '@core/session';
+import { SelbstauskunftAbschnitt } from '../datenauskunft/Datenauskunft';
 
 /**
  * „Meine Mitgliedschaft“: eigene Stammdaten sehen, Kontaktdaten und (bei Lastschrift) die eigene Bankverbindung ändern,
@@ -51,6 +53,7 @@ type Kontakt = { strasse: string; plz: string; ort: string; telefon: string; mob
 
 export function MeineMitgliedschaft() {
   const [d, setD] = useState<Meine | null>(null);
+  const darf = useCan();
   const [error, setError] = useState<string | null>(null);
   const [kein, setKein] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -238,6 +241,9 @@ export function MeineMitgliedschaft() {
           </Attributes>
         </Section>
       )}
+
+      {/* Selbstauskunft nach Art. 15 DSGVO: nur die eigene Person, als PDF oder JSON */}
+      {darf('tco.selbstauskunft:display') && <SelbstauskunftAbschnitt />}
 
       {dlg === 'kontakt' && <KontaktDialog start={m} busy={busy || gesperrt || sperre.zustand === 'laden'} error={gesperrt ? sperre.text : error} onClose={() => setDlg(null)} onSave={(k) => aktion(() => api.put(`${MG}/kontakt`, k))} />}
       {dlg === 'bank' && <BankDialog busy={busy || gesperrt || sperre.zustand === 'laden'} error={gesperrt ? sperre.text : error} onClose={() => setDlg(null)} onSave={(b) => aktion(() => api.put(`${MG}/bank`, b))} />}
