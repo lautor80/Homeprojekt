@@ -74,6 +74,7 @@ import { Instandhaltung, InstandhaltungKapitel, InstandhaltungPaperless } from '
 import { Zaehlerstaende } from './zaehler/Zaehlerstaende';
 import { ZaehlerDetail } from './zaehler/ZaehlerDetail';
 import { ZaehlerErfassen } from './zaehler/ZaehlerErfassen';
+import { Inventar } from './inventar/Inventar';
 import { Hallenschluessel, SchluesselKapitel } from './schluessel/Hallenschluessel';
 import { SchluesselQuittung } from './schluessel/SchluesselQuittung';
 import { MahnKapitel, Mahnwesen } from './mahnung/Mahnwesen';
@@ -263,6 +264,7 @@ const mod: WebModule = {
           children: [
             { text: 'Schadensmeldungen', icon: 'wrench', path: '/tco/instandhaltung', permission: 'tco.instandhaltung:display' },
             { text: 'Zählerstände', icon: 'measuring-point', path: '/tco/zaehler', permission: 'tco.zaehler:display' },
+            { text: 'Inventar', icon: 'inventory', path: '/tco/inventar', permission: 'tco.inventar:display' },
           ],
         },
         {
@@ -358,6 +360,7 @@ const mod: WebModule = {
     // QR-Code am Zähler; feste Pfade gehen im Router ohnehin vor „:id“ – steht trotzdem davor
     { path: '/tco/zaehler/erfassen', component: ZaehlerErfassen, permission: 'tco.zaehler:edit' },
     { path: '/tco/zaehler/:id', component: ZaehlerDetail, permission: 'tco.zaehler:display' },
+    { path: '/tco/inventar', component: Inventar, permission: 'tco.inventar:display' },
     { path: '/tco/hallenschluessel', component: Hallenschluessel, permission: 'tco.schluessel:display' },
     { path: '/tco/mahnwesen', component: Mahnwesen, permission: 'tco.mahnung:display' },
   ],
@@ -416,6 +419,7 @@ const mod: WebModule = {
     { text: 'Spielpartner finden', subtitle: 'Gesuch aufgeben, zusagen, passende Spieler für Einzel und Doppel finden', icon: 'collaborate', path: '/tco/spielpartner', permission: 'tco.spielpartner:edit' },
     { text: 'Schadensmeldungen', subtitle: 'Meldungen bearbeiten, Plätze sperren', icon: 'wrench', path: '/tco/instandhaltung', permission: 'tco.instandhaltung:display', kpi: kpiSchaden },
     { text: 'Zählerstände', subtitle: 'Strom, Gas, Wasser erfassen und auswerten', icon: 'measuring-point', path: '/tco/zaehler', permission: 'tco.zaehler:display', kpi: kpiZaehler },
+    { text: 'Inventar', subtitle: 'Geräte und Material: Standort, Zustand, Ausleihe, Prüfungen', icon: 'inventory', path: '/tco/inventar', permission: 'tco.inventar:display' },
     { text: 'Sollstellungen', subtitle: 'Beitragseinzug per SEPA-Lastschrift', icon: 'collections-insight', path: '/tco/sollstellung', permission: 'tco.soll:display' },
     { text: 'FI-Belege', subtitle: 'Bankimport, Belege, Storno', icon: 'accounting-document-verification', path: '/tco/fi', permission: 'tco.fi:display' },
     { text: 'Mahnwesen', subtitle: 'Zahlungserinnerungen und Mahnungen, Vorschlag und Läufe, Mahnsperren', icon: 'monitor-payments', path: '/tco/mahnwesen', permission: 'tco.mahnung:display' },

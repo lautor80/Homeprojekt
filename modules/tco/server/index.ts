@@ -55,6 +55,7 @@ import { P_PROD, produkteRoutes } from './produkte/routes.js';
 import { eingangRoutes, P_EING } from './eingang/routes.js';
 import { instandhaltungRoutes, P_IH } from './instandhaltung/routes.js';
 import { P_ZAEHLER, zaehlerRoutes } from './zaehler/routes.js';
+import { inventarRoutes, P_INV } from './inventar/routes.js';
 import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
 import { lsvsRoutes, P_LSVS } from './lsvs/routes.js';
 import { P_TURNIER, turnierRoutes } from './turnier/routes.js';
@@ -205,6 +206,7 @@ async function routes(app: FastifyInstance) {
   await eingangRoutes(app);
   await instandhaltungRoutes(app);
   await zaehlerRoutes(app);
+  await inventarRoutes(app);
   await schluesselRoutes(app);
   await haushaltRoutes(app);
   await projekteRoutes(app);
@@ -327,6 +329,8 @@ const tco: ServerModule = {
     { area: 'Instandhaltung', app: 'Zählerstände', id: P_ZAEHLER.display, text: 'Zählerstände ansehen: Zähler (Strom, Gas, Wasser, Wärme, PV …) mit Ablesungen, Verbrauch, Hochrechnung und Kosten, Auswertung je Monat/Jahr, Jahresvergleich, CSV-Export, Ablesebogen und QR-Codes; überschrittene Jahresziele im Arbeitsvorrat' },
     { area: 'Instandhaltung', app: 'Zählerstände', id: P_ZAEHLER.edit, text: 'Zählerstände erfassen (mit Foto und Plausibilitätsprüfung, auch per QR-Code am Zähler), ändern, löschen und per CSV importieren; fällige Ablesungen im Arbeitsvorrat', requires: [P_ZAEHLER.display] },
     { area: 'Instandhaltung', app: 'Zählerstände', id: P_ZAEHLER.admin, text: 'Zähler pflegen: anlegen, Bezeichnung/Standort/Zählernummer, Faktor, Stellen, Ableseintervall, Preise und Jahresziel ändern, deaktivieren, Zähler ohne Ablesungen löschen', requires: [P_ZAEHLER.display] },
+    { area: 'Instandhaltung', app: 'Inventar', id: P_INV.display, text: 'Inventar ansehen: Gegenstände des Vereins mit Inventarnummer, Kategorie, Standort, Anzahl, Zustand, Anschaffungswert, nächster Prüfung/Wartung und Verlauf der Ausleihen, CSV-Export; überfällige Rückgaben und fällige Prüfungen im Arbeitsvorrat' },
+    { area: 'Instandhaltung', app: 'Inventar', id: P_INV.edit, text: 'Inventar pflegen: Gegenstände anlegen und ändern, aussondern (mit Datum und Grund) und wieder aufnehmen, an Mitglieder oder Dritte ausgeben (auch Teilmengen) und die Rückgabe mit Zustand erfassen', requires: [P_INV.display] },
 
     { area: 'Finanzen', app: 'Sollstellungen', id: P_SOLL.display, text: 'Sollstellungen anzeigen' },
     { area: 'Finanzen', app: 'Sollstellungen', id: P_SOLL.edit, text: 'Lastschriftlauf erzeugen, herunterladen, stornieren' },
@@ -489,6 +493,8 @@ const tco: ServerModule = {
     { type: 'IH_ZUSTAENDIG', text: 'Zuständigkeit (Instandhaltung)', permission: P_IH.display },
     { type: 'ZAEHLER', text: 'Zähler (Stammdaten)', permission: P_ZAEHLER.display },
     { type: 'ZAEHLERSTAND', text: 'Zählerstand (Ablesung)', permission: P_ZAEHLER.display },
+    { type: 'INVENTAR', text: 'Inventar: Gegenstand', permission: P_INV.display },
+    { type: 'INVENTAR_AUSLEIHE', text: 'Inventar: Ausleihe/Rückgabe', permission: P_INV.display },
     { type: 'EING_REGEL', text: 'Regel Dokumenteneingang', permission: P_EING.display },
     { type: 'EING_KORRESPONDENT', text: 'Korrespondent Dokumenteneingang', permission: P_EING.display },
   ],
