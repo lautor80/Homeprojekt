@@ -49,6 +49,7 @@ services:
       GOTENBERG_URL: http://gotenberg:3000
       SECURE_COOKIES: ${SECURE_COOKIES:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
+      CSP: ${CSP:-true}
       SESSION_HOURS: ${SESSION_HOURS:-12}
       PORTAL_URL: ${PORTAL_URL:-}
       BACKUP_DIR: /app/data/sicherungen

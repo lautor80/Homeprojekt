@@ -43,6 +43,11 @@ export const config = {
    * einträgt, nicht was der Besucher mitschickt. Eine Zahl = so viele Stationen (siehe sicherheit.ts).
    */
   trustProxy: proxyVertrauen(process.env.TRUST_PROXY),
+  /**
+   * Notschalter: CSP=false nimmt die Content-Security-Policy weg, falls die Oberfläche ihretwegen gar nicht mehr lädt
+   * (dann ließe sich auch der Schalter in der Administration nicht mehr erreichen). Normalfall: nicht setzen.
+   */
+  csp: process.env.CSP !== 'false',
   webDist: path.join(APP_ROOT, 'web', 'dist'),
   logLevel: process.env.LOG_LEVEL ?? 'info',
 };

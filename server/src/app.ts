@@ -52,7 +52,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     const typ = String(reply.getHeader('content-type') ?? '');
     const kopf = sicherheitsHeader({
       https: config.secureCookies || req.protocol === 'https', html: typ.startsWith('text/html'),
-      csp: funktionAktiv(F_CSP), vorhanden: reply.hasHeader('content-security-policy'),
+      csp: config.csp && funktionAktiv(F_CSP), vorhanden: reply.hasHeader('content-security-policy'),
     });
     for (const [name, wert] of Object.entries(kopf)) if (!reply.hasHeader(name)) reply.header(name, wert);
     return payload;
