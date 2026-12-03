@@ -100,6 +100,8 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'meldung:transport POST /eingang/mail': { hinweis: ['EINGANG_PRUEFEN', 'EINGANG_SPEICHER'] },
 
   // ---------------------------------------------------------------- Selbstbedienung
+  'meldung:tco POST /arbeitsstunden/meine': { aufgabe: 'ARBEITSSTUNDEN' },
+  'meldung:tco POST /arbeitsstunden/meine/:id/loeschen': { ohne: 'das Mitglied zieht die eigene, noch nicht bestätigte Meldung zurück – der Eintrag im Arbeitsvorrat entfällt damit' },
   'selbst:tco POST /jt/meine/freigeben': { aufgabe: 'JT' },
   'selbst:tco POST /jt/meine/oeffnung': { aufgabe: 'JT' },
   'selbst:tco POST /jt/meine/zeiten': { ohne: 'Erfassung der eigenen Zeiten – das Ereignis ist die Freigabe des Monats' },
