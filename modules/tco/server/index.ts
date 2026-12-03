@@ -55,17 +55,22 @@ import { P_PROD, produkteRoutes } from './produkte/routes.js';
 import { eingangRoutes, P_EING } from './eingang/routes.js';
 import { instandhaltungRoutes, P_IH } from './instandhaltung/routes.js';
 import { P_ZAEHLER, zaehlerRoutes } from './zaehler/routes.js';
+import { inventarRoutes, P_INV } from './inventar/routes.js';
 import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
 import { lsvsRoutes, P_LSVS } from './lsvs/routes.js';
 import { P_TURNIER, turnierRoutes } from './turnier/routes.js';
 import { P_SB, spielberichtRoutes } from './sport/spielbericht-routes.js';
 import { mannschaftsmeldungRoutes, P_MM } from './mannschaftsmeldung/routes.js';
 import { P_SP, spielpartnerRoutes } from './spielpartner/routes.js';
+import { jubilaeenRoutes, P_JUB } from './jubilaeen/routes.js';
+import { arbeitsstundenRoutes, P_AS } from './arbeitsstunden/routes.js';
 import { haushaltRoutes, P_HH } from './haushalt/routes.js';
 import { P_PROJ, P_PZ, projekteRoutes } from './projekte/routes.js';
 import { zuwendungRoutes } from './zuwendung/routes.js';
 import { P_ZUW } from './zuwendung/logik.js';
 import { mahnungRoutes, P_MAHN } from './mahnung/routes.js';
+import { P_SPO, sponsorenRoutes } from './sponsoren/routes.js';
+import { datenauskunftRoutes, P_DA } from './datenauskunft/routes.js';
 
 const P = {
   stammdaten: 'tco.stammdaten:edit',
@@ -196,7 +201,9 @@ async function routes(app: FastifyInstance) {
   await spielberichtRoutes(app);
   await mannschaftsmeldungRoutes(app);
   await spielpartnerRoutes(app);
+  await arbeitsstundenRoutes(app);
   await analyseRoutes(app);
+  await jubilaeenRoutes(app);
   await lsvsRoutes(app);
   await turnierRoutes(app);
   await zuwendungRoutes(app);
@@ -205,10 +212,13 @@ async function routes(app: FastifyInstance) {
   await eingangRoutes(app);
   await instandhaltungRoutes(app);
   await zaehlerRoutes(app);
+  await inventarRoutes(app);
   await schluesselRoutes(app);
   await haushaltRoutes(app);
   await projekteRoutes(app);
   await mahnungRoutes(app);
+  await sponsorenRoutes(app);
+  await datenauskunftRoutes(app);
 }
 
 import { TCO_PUSH_ARTEN } from './push.js';
@@ -238,6 +248,7 @@ const tco: ServerModule = {
     // Mein Bereich (#232, N1): was ein Mitglied, Hallennutzer oder Trainer für sich selbst tut – im Menü an einer Stelle
     { area: 'Mein Bereich', app: 'Meine Daten', id: 'tco.meinedaten:edit', text: 'Eigene Mitgliedsdaten sehen, Kontaktdaten und Bankverbindung ändern, Mitgliedschaft/Verträge kündigen (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Mein Bereich', app: 'Meine Daten', id: P_MEINKONTO, text: 'Eigene Kontaktdaten als externer Hallennutzer ansehen und ändern (Anrede, Name, Anschrift, E-Mail, Telefon – nur der dem Benutzer zugeordnete Kundenstammsatz)' },
+    { area: 'Mein Bereich', app: 'Meine Daten', id: P_DA.selbst, text: 'Selbstauskunft: die über die eigene Person gespeicherten Daten als PDF oder JSON abrufen (nur das dem Benutzer zugeordnete Mitglied; Bankdaten maskiert, sofern nicht „Bankdaten im Klartext“ vergeben ist)' },
     { area: 'Mein Bereich', app: 'Platz buchen', id: P_PLATZ.buchen,
       text: 'Freiplätze und Halle buchen: eigene Buchungen mit Preisen anzeigen, anlegen, ändern und stornieren – fremde Buchungen nur als „belegt“' },
     { area: 'Mein Bereich', app: 'Platz buchen', id: P_PLATZ.verwalten, requires: [P_PLATZ.buchen],
@@ -247,6 +258,8 @@ const tco: ServerModule = {
       text: 'Training: eigene Trainingszeiten zurückmelden und eigene Zeitnachweise ansehen – nur für den Trainer, dem der eigene Benutzer zugeordnet ist' },
     { area: 'Mein Bereich', app: 'Meine Zeiten', id: P_PZ.edit,
       text: 'Projekt: eigene, unbezahlte Arbeitsstunden auf Projekte melden, in denen das eigene Mitglied eingeplant ist (oder die für alle offen sind); eigene Meldungen ansehen und zurückziehen' },
+    { area: 'Mein Bereich', app: 'Meine Arbeitsstunden', id: P_AS.melden,
+      text: 'Eigene Pflicht-Arbeitsstunden: Stand des Jahres sehen (Soll, geleistet, Fehlstunden, voraussichtlicher Betrag), eigene Stunden melden und unbestätigte Meldungen zurückziehen (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Mein Bereich', app: 'Schaden melden', id: P_IH.melden, text: 'Schäden an der Anlage melden (mit Fotos, auch per QR-Code an der Anlage) und den Stand der eigenen Meldungen sehen' },
     { area: 'Mein Bereich', app: 'Mannschaftsmeldung', id: P_MM.melden, text: 'An der Mannschaftsmeldung teilnehmen: je Mannschaft (Altersklasse) fest, Ersatz oder nicht angeben – für sich und die eigene Familie, solange die Abfrage offen ist' },
     { area: 'Mein Bereich', app: 'Trainingsplan', id: P_TP.display, text: 'Freigegebene Trainingspläne des Jugendtrainings ansehen und als PDF herunterladen: Jahreskalender mit Schulferien, Feiertagen und Sonderterminen' },
@@ -267,7 +280,13 @@ const tco: ServerModule = {
     { area: 'Mitglieder', app: 'Zugänge', id: P_REG, text: 'Registrierungen von Mitgliedern prüfen (Abgleich Geburtsdatum/Mitgliedsnummer), freigeben (Rolle Mitglied) oder ablehnen – Aufgabe des Kassenwarts' },
     { area: 'Mitglieder', app: 'Mitgliedsbeiträge', id: P_BEITRAEGE.display, text: 'Mitgliedsbeiträge (Beitragsstamm) anzeigen' },
     { area: 'Mitglieder', app: 'Mitgliedsbeiträge', id: P_BEITRAEGE.edit, text: 'Mitgliedsbeiträge pflegen: Beitragsarten, Beträge je Zeitraum, aktiv/inaktiv, Erstbefüllung aus Verträgen' },
+    { area: 'Mitglieder', app: 'Arbeitsstunden', id: P_AS.display, text: 'Pflicht-Arbeitsstunden ansehen: Jahresübersicht je Mitglied mit Soll, Ist (eigene Stunden und angerechnete Projektstunden), Fehlstunden und Betrag, Befreiungen mit Grund, CSV – reine Auswertung, keine Buchung' },
+    { area: 'Mitglieder', app: 'Arbeitsstunden', id: P_AS.edit, text: 'Pflicht-Arbeitsstunden pflegen: Einstellungen je Jahr (Soll, Betrag je Fehlstunde, Altersgrenzen, Anrechnung der Projektstunden), Befreiungen, Stunden für Mitglieder erfassen, Meldungen bestätigen oder ablehnen', requires: [P_AS.display] },
     { area: 'Mitglieder', app: 'Mitglieder-Analyse', id: P_AN.display, text: 'Mitglieder-Analyse anzeigen (Auswertungen, Diagramme, CSV, Anzeigevarianten)' },
+    { area: 'Mitglieder', app: 'Geburtstage und Jubiläen', id: P_JUB.display, text: 'Geburtstage und Jubiläen ansehen: Vereinsjubiläen nach Eintrittsdatum, Ehrungen, CSV und Druckliste – runde Geburtstage, die Geburtstage der nächsten 30 Tage und Ehrungen zu Geburtstagen nur zusammen mit „Mitglieder anzeigen“', requires: [P_MG.display] },
+    { area: 'Mitglieder', app: 'Geburtstage und Jubiläen', id: P_JUB.edit, text: 'Ehrungen festhalten, ändern und zurücknehmen (geehrt am, durch wen, Notiz), sonstige Ehrungen erfassen; Stufen der runden Geburtstage und der Vereinsjubiläen pflegen – Administration → Einstellungen → TC Oberthal', requires: [P_JUB.display] },
+    { area: 'Mitglieder', app: 'Datenauskunft', id: P_DA.display, text: 'Datenauskunft (Art. 15 DSGVO) zu einem Mitglied erzeugen: alle zur Person gespeicherten Daten als Ansicht, PDF und JSON (Bankdaten nur mit der Bankdaten-Berechtigung im Klartext), Protokoll der Auskünfte; Übersicht der Löschfristen ausgetretener Mitglieder mit CSV – reine Auswertung, es wird nichts gelöscht' },
+    { area: 'Mitglieder', app: 'Datenauskunft', id: P_DA.admin, text: 'Einstellungen der Datenauskunft pflegen: Aufbewahrungsfrist in Jahren, Texte des Deckblatts (Zwecke, Empfänger, Speicherdauer, Hinweis) – Administration → Einstellungen → TC Oberthal', requires: [P_DA.display] },
 
     { area: 'Sport', app: 'Spielerdaten (nuLiga)', id: P_SPORT.display, text: 'Spielerdaten anzeigen: ID-Nr. und LK der Mitglieder' },
     { area: 'Sport', app: 'Spielerdaten (nuLiga)', id: P_SPORT.edit, text: 'nuLiga-Mitgliederdaten ablegen und ID-Nr./LK in die Mitglieder übernehmen', requires: [P_SPORT.display] },
@@ -327,6 +346,8 @@ const tco: ServerModule = {
     { area: 'Instandhaltung', app: 'Zählerstände', id: P_ZAEHLER.display, text: 'Zählerstände ansehen: Zähler (Strom, Gas, Wasser, Wärme, PV …) mit Ablesungen, Verbrauch, Hochrechnung und Kosten, Auswertung je Monat/Jahr, Jahresvergleich, CSV-Export, Ablesebogen und QR-Codes; überschrittene Jahresziele im Arbeitsvorrat' },
     { area: 'Instandhaltung', app: 'Zählerstände', id: P_ZAEHLER.edit, text: 'Zählerstände erfassen (mit Foto und Plausibilitätsprüfung, auch per QR-Code am Zähler), ändern, löschen und per CSV importieren; fällige Ablesungen im Arbeitsvorrat', requires: [P_ZAEHLER.display] },
     { area: 'Instandhaltung', app: 'Zählerstände', id: P_ZAEHLER.admin, text: 'Zähler pflegen: anlegen, Bezeichnung/Standort/Zählernummer, Faktor, Stellen, Ableseintervall, Preise und Jahresziel ändern, deaktivieren, Zähler ohne Ablesungen löschen', requires: [P_ZAEHLER.display] },
+    { area: 'Instandhaltung', app: 'Inventar', id: P_INV.display, text: 'Inventar ansehen: Gegenstände des Vereins mit Inventarnummer, Kategorie, Standort, Anzahl, Zustand, Anschaffungswert, nächster Prüfung/Wartung und Verlauf der Ausleihen, CSV-Export; überfällige Rückgaben und fällige Prüfungen im Arbeitsvorrat' },
+    { area: 'Instandhaltung', app: 'Inventar', id: P_INV.edit, text: 'Inventar pflegen: Gegenstände anlegen und ändern, aussondern (mit Datum und Grund) und wieder aufnehmen, an Mitglieder oder Dritte ausgeben (auch Teilmengen) und die Rückgabe mit Zustand erfassen', requires: [P_INV.display] },
 
     { area: 'Finanzen', app: 'Sollstellungen', id: P_SOLL.display, text: 'Sollstellungen anzeigen' },
     { area: 'Finanzen', app: 'Sollstellungen', id: P_SOLL.edit, text: 'Lastschriftlauf erzeugen, herunterladen, stornieren' },
@@ -352,6 +373,8 @@ const tco: ServerModule = {
     { area: 'Finanzen', app: 'Zuwendungsbestätigungen', id: P_ZUW.display, text: 'Zuwendungsbestätigungen ansehen: Vorschlagsliste der Spenden je Jahr und Spender (mit Name und Anschrift), Vorschau, ausgestellte Bestätigungen und ihr PDF' },
     { area: 'Finanzen', app: 'Zuwendungsbestätigungen', id: P_ZUW.execute, text: 'Zuwendungsbestätigungen ausstellen (einzeln, Sammelbestätigung, Jahreslauf), Spender zuordnen und erfassen, in Paperless ablegen, per E-Mail senden bzw. als gedruckt vermerken, stornieren', requires: [P_ZUW.display] },
     { area: 'Finanzen', app: 'Zuwendungsbestätigungen', id: P_ZUW.admin, text: 'Einstellungen der Zuwendungsbestätigungen pflegen (Bescheid des Finanzamts, Unterzeichner, Spendenkonten und -Beitragsarten, Textbausteine) – Administration → Einstellungen → TC Oberthal', requires: [P_ZUW.display] },
+    { area: 'Finanzen', app: 'Sponsoren', id: P_SPO.display, text: 'Sponsoren ansehen: Sponsoren mit ihren Verträgen (Bandenwerbung, Trikot, Anzeige, Sachleistung), Laufzeit, Kündigungstermin, Jahressummen, Merkliste der Abrechnung, CSV; auslaufende Verträge und fällige Abrechnungen im Arbeitsvorrat' },
+    { area: 'Finanzen', app: 'Sponsoren', id: P_SPO.edit, text: 'Sponsoren und Verträge pflegen: anlegen, ändern, löschen, Status setzen; in der Merkliste „abgerechnet am“ und „bezahlt am“ je Vertrag und Jahr eintragen (keine Rechnung, keine Buchung)', requires: [P_SPO.display] },
     { area: 'Finanzen', app: 'Kontenstamm', id: P_KONTEN.display, text: 'Kontenstamm anzeigen (Konten, Kontenverwendung, Anfangsbestände)' },
     { area: 'Finanzen', app: 'Kontenstamm', id: P_KONTEN.edit, text: 'Konten anlegen und ändern, Kontenverwendung je Jahr, Anfangsbestände der Geldkonten' },
 
@@ -424,6 +447,8 @@ const tco: ServerModule = {
     { type: 'MELDELISTE', text: 'Meldeliste', permission: P_SB.display },
     { type: 'MANNSCHAFTSMELDUNG', text: 'Mannschaftsmeldung', permission: P_MM.display },
     { type: 'SPIELPARTNER', text: 'Spielpartner finden', permission: P_SP.verwalten },
+    { type: 'DATENAUSKUNFT', text: 'Datenauskunft (Protokoll der erzeugten Auskünfte)', permission: P_DA.display },
+    { type: 'DA_CFG', text: 'Einstellungen Datenauskunft', permission: P_DA.display },
     { type: 'REGISTRIERUNG', text: 'Registrierung Hallennutzer', permission: P_PLATZ.admin },
     { type: 'RECHNUNG', text: 'Hallenrechnung', permission: P_HALLE.display },
     { type: 'BUCHUNG', text: 'Hallenbuchung', permission: P_HALLE.display },
@@ -474,12 +499,19 @@ const tco: ServerModule = {
     { type: 'VS_THEMA', text: 'Thema im Themenparkplatz der Vorstandssitzungen', permission: P_VS.display },
     { type: 'PROZESSPLAN', text: 'Prozesslandschaft (U-Bahnplan: Knoten, Linien, Verbindungen)', permission: P_PP.display },
     { type: 'CL_KATEGORIE', text: 'Kategorie einer Checkliste', permission: P_CL.display },
+    { type: 'SPONSOR', text: 'Sponsor (Stammdaten)', permission: P_SPO.display },
+    { type: 'SPO_VERTRAG', text: 'Sponsorenvertrag', permission: P_SPO.display },
+    { type: 'SPO_ABRECHNUNG', text: 'Sponsorenvertrag: Merkliste der Abrechnung (abgerechnet am, bezahlt am)', permission: P_SPO.display },
     { type: 'KAL_EINLADUNG', text: 'Einladung zu einer Veranstaltung (Versand)', permission: P_KAL.edit },
+    { type: 'ARBEITSSTUNDEN', text: 'Arbeitsstunden eines Mitglieds (Stunden, Befreiungen)', permission: P_AS.display },
+    { type: 'AS_CFG', text: 'Einstellungen Arbeitsstunden (je Jahr)', permission: P_AS.display },
     { type: 'MITGLIED', text: 'Mitglied', permission: P_MG.display, sperrtAuch: ['SCHLUESSEL', 'KOMMPREF'] },
     { type: 'MG_FAMILIE', text: 'Familienverknüpfung zwischen zwei Personen', permission: P_MG.display },
     { type: 'RUNDSCHREIBEN', text: 'Rundschreiben an Mitglieder', permission: P_RS.display },
     { type: 'KUENDIGUNG', text: 'Kündigung durch das Mitglied (Freigabe)', permission: P_MG.display },
     { type: 'MG_AENDERUNG', text: 'Beitragswechsel/Jugendtraining durch das Mitglied (Freigabe)', permission: P_MG.display },
+    { type: 'EHRUNG', text: 'Ehrung eines Mitglieds (Geburtstag, Vereinsjubiläum, Sonstiges)', permission: P_MG.display },
+    { type: 'JUBILAEEN_CFG', text: 'Einstellungen Geburtstage und Jubiläen (Stufen)', permission: P_JUB.display },
     { type: 'TCO_MAILTEXT', text: 'E-Mail-Text des Vereins', permission: P.stammdaten },
     { type: 'SCHADEN', text: 'Schadensmeldung', permission: P_IH.display },
     { type: 'IH_ANLAGE', text: 'Anlage (Instandhaltung)', permission: P_IH.display },
@@ -489,6 +521,8 @@ const tco: ServerModule = {
     { type: 'IH_ZUSTAENDIG', text: 'Zuständigkeit (Instandhaltung)', permission: P_IH.display },
     { type: 'ZAEHLER', text: 'Zähler (Stammdaten)', permission: P_ZAEHLER.display },
     { type: 'ZAEHLERSTAND', text: 'Zählerstand (Ablesung)', permission: P_ZAEHLER.display },
+    { type: 'INVENTAR', text: 'Inventar: Gegenstand', permission: P_INV.display },
+    { type: 'INVENTAR_AUSLEIHE', text: 'Inventar: Ausleihe/Rückgabe', permission: P_INV.display },
     { type: 'EING_REGEL', text: 'Regel Dokumenteneingang', permission: P_EING.display },
     { type: 'EING_KORRESPONDENT', text: 'Korrespondent Dokumenteneingang', permission: P_EING.display },
   ],

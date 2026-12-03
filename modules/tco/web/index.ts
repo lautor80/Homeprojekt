@@ -31,6 +31,9 @@ import { Spielbericht } from './sport/Spielbericht';
 import { MeineMannschaftsmeldung } from './mannschaftsmeldung/MeineMannschaftsmeldung';
 import { Anmeldematrix } from './mannschaftsmeldung/Anmeldematrix';
 import { SpielpartnerFinden } from './spielpartner/SpielpartnerFinden';
+import { Jubilaeen, JubilaeenKapitel } from './jubilaeen/Jubilaeen';
+import { Arbeitsstunden } from './arbeitsstunden/Arbeitsstunden';
+import { MeineArbeitsstunden } from './arbeitsstunden/MeineArbeitsstunden';
 import { Turniere } from './turnier/Turniere';
 import { TurnierDetail } from './turnier/TurnierDetail';
 import { TurnierAnmeldung } from './turnier/TurnierAnmeldung';
@@ -74,9 +77,12 @@ import { Instandhaltung, InstandhaltungKapitel, InstandhaltungPaperless } from '
 import { Zaehlerstaende } from './zaehler/Zaehlerstaende';
 import { ZaehlerDetail } from './zaehler/ZaehlerDetail';
 import { ZaehlerErfassen } from './zaehler/ZaehlerErfassen';
+import { Inventar } from './inventar/Inventar';
 import { Hallenschluessel, SchluesselKapitel } from './schluessel/Hallenschluessel';
 import { SchluesselQuittung } from './schluessel/SchluesselQuittung';
 import { MahnKapitel, Mahnwesen } from './mahnung/Mahnwesen';
+import { Sponsoren } from './sponsoren/Sponsoren';
+import { Datenauskunft, DatenauskunftKapitel } from './datenauskunft/Datenauskunft';
 import { api } from '@core/api';
 import type { TileKpi } from '@core/platform';
 import { H, TCO, eur } from './util';
@@ -165,6 +171,8 @@ const mod: WebModule = {
     { id: 'lsvs', text: 'LSVS-Bestandsmeldung', icon: 'official-service', permission: 'tco.lsvs:admin', component: LsvsKapitel },
     { id: 'zuwendung', text: 'Zuwendungsbestätigungen', icon: 'signature', permission: 'tco.zuwendung:admin', component: ZuwendungKapitel },
     { id: 'mahnwesen', text: 'Mahnwesen', icon: 'monitor-payments', permission: 'tco.mahnung:admin', component: MahnKapitel },
+    { id: 'jubilaeen', text: 'Geburtstage und Jubiläen', icon: 'favorite', permission: 'tco.jubilaeen:edit', component: JubilaeenKapitel },
+    { id: 'datenauskunft', text: 'Datenauskunft', icon: 'shield', permission: 'tco.datenauskunft:admin', component: DatenauskunftKapitel },
   ],
   // Stufe 1: TC Oberthal · Stufe 2: Bereiche · Stufe 3: Apps – Gliederung wie die Rollenpflege (Rechtekatalog in
   // modules/tco/server/index.ts; lose Apps der Stufe 2 stehen dort im Bereich „Allgemein“), geprüft in
@@ -198,6 +206,8 @@ const mod: WebModule = {
             { text: 'Mein Verzehr', icon: 'cart', path: '/tco/verzehr', permission: 'tco.verzehr:edit' },
             // eigene Zeiterfassung: Trainingszeiten (Trainer) und Projektstunden (Mitglieder) in einer App
             { text: 'Meine Zeiten', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
+            // Pflicht-Arbeitsstunden: eigener Stand und eigene Meldungen (die Verwaltung steht unter Mitglieder → Arbeitsstunden)
+            { text: 'Meine Arbeitsstunden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },
             { text: 'Schaden melden', icon: 'camera', path: '/tco/schaden', permission: 'tco.schaden:melden' },
             { text: 'Mannschaftsmeldung', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
             { text: 'Trainingsplan', icon: 'appointment-2', path: '/tco/mein-trainingsplan', permission: 'tco.trainingsplan:display' },
@@ -214,7 +224,13 @@ const mod: WebModule = {
             // Zugänge (#232, N3): Registrierungen von Mitgliedern und Hallennutzern, Zuordnung, EP3-Abgleich an einer Stelle
             { text: 'Zugänge', icon: 'add-employee', path: '/tco/zugaenge', permission: 'tco.registrierung:mitglied|tco.platz:admin' },
             { text: 'Mitgliedsbeiträge', icon: 'money-bills', path: '/tco/beitraege', permission: 'tco.beitraege:display' },
+            // Pflicht-Arbeitsstunden je Jahr: Soll, Ist, Fehlstunden und Betrag – reine Auswertung, keine Buchung
+            { text: 'Arbeitsstunden', icon: 'time-account', path: '/tco/arbeitsstunden', permission: 'tco.arbeitsstunden:display' },
             { text: 'Mitglieder-Analyse', icon: 'pie-chart', path: '/tco/analyse', permission: 'tco.analyse:display' },
+            // runde Geburtstage, Vereinsjubiläen und Ehrungen – Geburtsdaten nur mit „Mitglieder anzeigen“
+            { text: 'Geburtstage und Jubiläen', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
+            // Auskunft nach Art. 15 DSGVO und Löschfristen – reine Auswertung, es wird nichts gelöscht
+            { text: 'Datenauskunft', icon: 'shield', path: '/tco/datenauskunft', permission: 'tco.datenauskunft:display' },
           ],
         },
         {
@@ -263,6 +279,7 @@ const mod: WebModule = {
           children: [
             { text: 'Schadensmeldungen', icon: 'wrench', path: '/tco/instandhaltung', permission: 'tco.instandhaltung:display' },
             { text: 'Zählerstände', icon: 'measuring-point', path: '/tco/zaehler', permission: 'tco.zaehler:display' },
+            { text: 'Inventar', icon: 'inventory', path: '/tco/inventar', permission: 'tco.inventar:display' },
           ],
         },
         {
@@ -277,6 +294,8 @@ const mod: WebModule = {
             { text: 'Haushaltsplan', icon: 'simulate', path: '/tco/haushalt', permission: 'tco.haushalt:display' },
             { text: 'Projekte', icon: 'gantt-bars', path: '/tco/projekte', permission: 'tco.projekte:display' },
             { text: 'Zuwendungsbestätigungen', icon: 'signature', path: '/tco/zuwendung', permission: 'tco.zuwendung:display' },
+            // Sponsoren und Bandenwerbung: Verträge mit Laufzeit, Merkliste der Abrechnung (keine Rechnung, keine Buchung)
+            { text: 'Sponsoren', icon: 'customer-financial-fact-sheet', path: '/tco/sponsoren', permission: 'tco.sponsoren:display' },
             { text: 'Kontenstamm', icon: 'list', path: '/tco/konten', permission: 'tco.konten:display' },
           ],
         },
@@ -326,6 +345,7 @@ const mod: WebModule = {
     { path: '/tco/praesentationen', component: Praesentationen, permission: 'tco.praesentation:display' },
     { path: '/tco/spielerdaten', component: Spielerdaten, permission: 'tco.sport:display' },
     { path: '/tco/analyse', component: Analyse, permission: 'tco.analyse:display' },
+    { path: '/tco/jubilaeen', component: Jubilaeen, permission: 'tco.jubilaeen:display' },
     { path: '/tco/lsvs', component: Bestandsmeldung, permission: 'tco.lsvs:display' },
     { path: '/tco/turniere', component: Turniere, permission: 'tco.turnier:display' },
     { path: '/tco/turniere/:id', component: TurnierDetail, permission: 'tco.turnier:display' },
@@ -333,6 +353,8 @@ const mod: WebModule = {
     { path: '/tco/spielberichte/:id', component: Spielbericht, permission: 'tco.spielbericht:display' },
     { path: '/tco/mannschaftsmeldung', component: MeineMannschaftsmeldung, permission: 'tco.mannschaftsmeldung:melden' },
     { path: '/tco/spielpartner', component: SpielpartnerFinden, permission: 'tco.spielpartner:edit' },
+    { path: '/tco/arbeitsstunden', component: Arbeitsstunden, permission: 'tco.arbeitsstunden:display' },
+    { path: '/tco/meine-arbeitsstunden', component: MeineArbeitsstunden, permission: 'tco.arbeitsstunden:melden' },
     { path: '/tco/anmeldematrix', component: Anmeldematrix, permission: 'tco.anmeldematrix:display' },
     { path: '/tco/teilnehmer', component: Teilnehmer, permission: 'tco.teilnehmer:display' },
     { path: '/tco/upload', component: Upload, permission: 'tco.upload:execute' },
@@ -358,8 +380,11 @@ const mod: WebModule = {
     // QR-Code am Zähler; feste Pfade gehen im Router ohnehin vor „:id“ – steht trotzdem davor
     { path: '/tco/zaehler/erfassen', component: ZaehlerErfassen, permission: 'tco.zaehler:edit' },
     { path: '/tco/zaehler/:id', component: ZaehlerDetail, permission: 'tco.zaehler:display' },
+    { path: '/tco/inventar', component: Inventar, permission: 'tco.inventar:display' },
     { path: '/tco/hallenschluessel', component: Hallenschluessel, permission: 'tco.schluessel:display' },
     { path: '/tco/mahnwesen', component: Mahnwesen, permission: 'tco.mahnung:display' },
+    { path: '/tco/sponsoren', component: Sponsoren, permission: 'tco.sponsoren:display' },
+    { path: '/tco/datenauskunft', component: Datenauskunft, permission: 'tco.datenauskunft:display' },
   ],
   // QR-Code an der Anlage: nach der Anmeldung direkt zum vorbelegten Formular
   // Einladungslink einer Veranstaltung (/tco/kalender?veranstaltung=…): nach der Anmeldung direkt dorthin
@@ -385,6 +410,7 @@ const mod: WebModule = {
     { text: 'Rundschreiben', subtitle: 'E-Mails an alle Mitglieder oder Gruppen, Versandprotokoll', icon: 'email', path: '/tco/rundschreiben', permission: 'tco.rundschreiben:display' },
     { text: 'Mitgliedsbeiträge', subtitle: 'Beitragsarten und Beträge je Zeitraum', icon: 'money-bills', path: '/tco/beitraege', permission: 'tco.beitraege:display' },
     { text: 'Mitglieder-Analyse', subtitle: 'Altersstruktur, Ein-/Austritte, Beiträge, Varianten', icon: 'pie-chart', path: '/tco/analyse', permission: 'tco.analyse:display' },
+    { text: 'Datenauskunft', subtitle: 'Auskunft über gespeicherte Daten (Art. 15 DSGVO), Löschfristen ausgetretener Mitglieder', icon: 'shield', path: '/tco/datenauskunft', permission: 'tco.datenauskunft:display' },
     { text: 'Spielerdaten (nuLiga)', subtitle: 'ID-Nr. und LK aus der Verbandsliste abgleichen', icon: 'competitor', path: '/tco/spielerdaten', permission: 'tco.sport:display' },
     { text: 'LSVS-Bestandsmeldung', subtitle: 'Mitgliedermeldung an den Landessportverband: Übersicht, XML für das LSVSnet, Läufe', icon: 'official-service', path: '/tco/lsvs', permission: 'tco.lsvs:display' },
     { text: 'Turniere', subtitle: 'KO mit Nebenrunde, Monatsliga, Spaßturnier – Anmeldung und Live-Ergebnisse', icon: 'org-chart', path: '/tco/turniere', permission: 'tco.turnier:display' },
@@ -414,8 +440,12 @@ const mod: WebModule = {
     { text: 'Mannschaftsmeldung', subtitle: 'Für die nächste Saison angeben, in welchen Mannschaften du spielst', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
     { text: 'Trainingsplan', subtitle: 'Wann ist Jugendtraining? Ferien, Feiertage, Sondertermine – als PDF', icon: 'appointment-2', path: '/tco/mein-trainingsplan', permission: 'tco.trainingsplan:display' },
     { text: 'Spielpartner finden', subtitle: 'Gesuch aufgeben, zusagen, passende Spieler für Einzel und Doppel finden', icon: 'collaborate', path: '/tco/spielpartner', permission: 'tco.spielpartner:edit' },
+    { text: 'Geburtstage und Jubiläen', subtitle: 'Runde Geburtstage, Vereinsjubiläen, Ehrungen – Liste, CSV, Druck', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
+    { text: 'Meine Arbeitsstunden', subtitle: 'Stand des Jahres sehen und geleistete Stunden melden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },
+    { text: 'Arbeitsstunden', subtitle: 'Pflichtstunden je Jahr: Soll, Ist, Fehlstunden, Befreiungen, CSV', icon: 'time-account', path: '/tco/arbeitsstunden', permission: 'tco.arbeitsstunden:display' },
     { text: 'Schadensmeldungen', subtitle: 'Meldungen bearbeiten, Plätze sperren', icon: 'wrench', path: '/tco/instandhaltung', permission: 'tco.instandhaltung:display', kpi: kpiSchaden },
     { text: 'Zählerstände', subtitle: 'Strom, Gas, Wasser erfassen und auswerten', icon: 'measuring-point', path: '/tco/zaehler', permission: 'tco.zaehler:display', kpi: kpiZaehler },
+    { text: 'Inventar', subtitle: 'Geräte und Material: Standort, Zustand, Ausleihe, Prüfungen', icon: 'inventory', path: '/tco/inventar', permission: 'tco.inventar:display' },
     { text: 'Sollstellungen', subtitle: 'Beitragseinzug per SEPA-Lastschrift', icon: 'collections-insight', path: '/tco/sollstellung', permission: 'tco.soll:display' },
     { text: 'FI-Belege', subtitle: 'Bankimport, Belege, Storno', icon: 'accounting-document-verification', path: '/tco/fi', permission: 'tco.fi:display' },
     { text: 'Mahnwesen', subtitle: 'Zahlungserinnerungen und Mahnungen, Vorschlag und Läufe, Mahnsperren', icon: 'monitor-payments', path: '/tco/mahnwesen', permission: 'tco.mahnung:display' },
@@ -425,6 +455,7 @@ const mod: WebModule = {
     { text: 'Haushaltsplan', subtitle: 'Budget je Konto, Soll-Ist, Liquidität, Vorhaben', icon: 'simulate', path: '/tco/haushalt', permission: 'tco.haushalt:display', kpi: kpiHaushalt },
     { text: 'Projekte', subtitle: 'Kosten, Termine (Gantt), Arbeitseinsatz, Material, Projektantrag', icon: 'gantt-bars', path: '/tco/projekte', permission: 'tco.projekte:display' },
     { text: 'Zuwendungsbestätigungen', subtitle: 'Spendenbescheinigungen: Einzel, Sammel, Jahreslauf', icon: 'signature', path: '/tco/zuwendung', permission: 'tco.zuwendung:display' },
+    { text: 'Sponsoren', subtitle: 'Bandenwerbung und Sponsorenverträge: Laufzeit, Kündigungstermin, Abrechnung', icon: 'customer-financial-fact-sheet', path: '/tco/sponsoren', permission: 'tco.sponsoren:display' },
     { text: 'Dokumenten-Upload', subtitle: 'Belege gesammelt nach Paperless', icon: 'upload-to-cloud', path: '/tco/upload', permission: 'tco.upload:execute' },
     { text: 'Dokumenteneingang', subtitle: 'E-Mails und Anhänge nach Regeln ablegen, Prüfliste', icon: 'inbox', path: '/tco/dokumenteneingang', permission: 'tco.eingang:display', kpi: kpiEingang },
   ],

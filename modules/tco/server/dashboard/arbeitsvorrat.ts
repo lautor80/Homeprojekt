@@ -8,9 +8,11 @@
  *  - Kassenwart:  Mitglieder, deren E-Mail-Adresse als unzustellbar vermerkt ist (ein Eintrag mit der Anzahl),
  *                 heute erfasste Hallenbuchungen (mit den einzelnen Buchungen darunter), freigegebene Zeitnachweise der Trainer,
  *                 neue Mitgliedsanträge und Vertragswechsel – je Antrag
- *  - Vorstand:    neue Registrierungen und deren Freigabe; Kündigungen der Mitglieder freigeben, Bestätigung prüfen und senden (#232)
+ *  - Vorstand:    neue Registrierungen und deren Freigabe; Kündigungen der Mitglieder freigeben, Bestätigung prüfen und senden (#232);
+ *                 Sponsorenverträge, die auslaufen oder deren Kündigungsfrist abläuft (fällige Abrechnungen: Kassenwart)
  *  - Hallenwart:  Halle aufsperren (Buchungen ohne Hallenschlüssel)
- *  - Instandhaltung: jede offene Schadensmeldung einzeln (#205), farbig nach Auswirkung; Zähler ablesen (überfällig) und überschrittene Jahresziele
+ *  - Instandhaltung: jede offene Schadensmeldung einzeln (#205), farbig nach Auswirkung; Zähler ablesen (überfällig) und überschrittene Jahresziele;
+ *                 Inventar: überfällige Rückgaben ausgeliehener Gegenstände, fällige und überfällige Prüfungen/Wartungen
  *  - Dokumente:   Dokumenteneingang – Vorgänge mit Fehler und zu prüfende
  *  - Clubhaus: wie bisher (Einträge der Administration liefert der Kern)
  *  - dazu gemeldete Ereignisse (Hinweise, server/src/lib/hinweise.ts) unter der Zuständigkeit, die die meldende Stelle nennt
@@ -22,15 +24,18 @@ import { monatsname } from '../jt/logik.js';
 import { ADRNR_ZU_BENUTZER, HALLENWART } from '../platz/schluessel.js';
 import { aufgaben as ihAufgaben, P_IH } from '../instandhaltung/logik.js';
 import { aufgaben as zaehlerAufgaben, P_ZAEHLER } from '../zaehler/daten.js';
+import { aufgaben as inventarAufgaben, P_INV } from '../inventar/logik.js';
 import { heute } from '../format.js';
 import { aufgaben as schluesselAufgaben, P_SCHL } from '../schluessel/logik.js';
 import { aufgaben as haushaltAufgaben, cfgLesen as haushaltCfg, F_UEBERWACHUNG } from '../haushalt/logik.js';
 import { projektAufgaben } from '../haushalt/projekte.js';
 import { aufgaben as projektzeitAufgaben } from '../projekte/zeiten.js';
+import { aufgaben as arbeitsstundenAufgaben } from '../arbeitsstunden/logik.js';
 import { funktionAktiv } from '../../../../server/src/funktionsschalter.js';
 import { aufgaben as mahnAufgaben } from '../mahnung/lauf.js';
 import { P_MAHN } from '../mahnung/logik.js';
 import { aufgaben as vorstandAufgaben, P_VS } from '../vorstand/logik.js';
+import { aufgaben as sponsorenAufgaben, P_SPO } from '../sponsoren/logik.js';
 
 // Der Typ gehört seit #232 (V2) dem Kern – der Arbeitsvorrat steht auf der Startseite für alle Anwendungen
 export type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
@@ -49,6 +54,8 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   if (can(req, P_IH.display)) out.push(...await ihAufgaben(db));
   // Zählerstände: überfällige Ablesungen (wer erfassen darf) und Hochrechnungen über dem Jahresziel (wer ansehen darf)
   if (can(req, P_ZAEHLER.display)) out.push(...await zaehlerAufgaben(db, { ablesen: can(req, P_ZAEHLER.edit), ziel: true }, heute()));
+  // Inventar: überfällige Rückgaben und fällige Prüfungen/Wartungen (aus dem aktuellen Stand – verschwinden mit Rückgabe bzw. neuem Termin)
+  if (can(req, P_INV.display)) out.push(...await inventarAufgaben(db, heute()));
 
   // Hallenschlüssel (#215): Ausgaben ohne Quittung nach der Frist, unbestätigte Rückgaben, Ausgetretene mit Schlüssel
   if (can(req, P_SCHL.display)) out.push(...await schluesselAufgaben(db));
@@ -61,10 +68,14 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   }
   // Projekte: von Mitgliedern gemeldete Stunden, die der Planer noch bestätigen muss
   if (can(req, 'tco.projekte:edit')) out.push(...await projektzeitAufgaben(db));
+  // Pflicht-Arbeitsstunden: von Mitgliedern gemeldete Stunden, die die Verwaltung noch bestätigen oder ablehnen muss
+  if (can(req, 'tco.arbeitsstunden:edit')) out.push(...await arbeitsstundenAufgaben(db));
   // Mahnwesen: Vorschlag freigeben, Forderung nach der letzten Stufe manuell klären, nicht per E-Mail erreichbare Schuldner, fehlgeschlagener Lauf
   if (can(req, P_MAHN.display)) out.push(...await mahnAufgaben(db));
   // Vorstandssitzungen: fällige und überfällige Aufgaben aus den Protokollen, Protokolle im Entwurf für die Freigabe
   if (can(req, P_VS.edit) || can(req, P_VS.approve)) out.push(...await vorstandAufgaben(db, { aufgaben: can(req, P_VS.edit), freigabe: can(req, P_VS.approve) }));
+  // Sponsoren: auslaufende Verträge, ablaufende Kündigungsfristen (Vorstand) und fällige Abrechnungen (Kassenwart) – je Art ein Eintrag
+  if (can(req, P_SPO.display)) out.push(...await sponsorenAufgaben(db, heute()));
 
   // Kassenwart (#232, E3): aus der Zeit der doppelten Pflege steht in den Gläubigerdaten noch eine andere IBAN als beim Verein –
   // einmalige Entscheidung, bis dahin zieht die Lastschrift weiter über das bisherige Konto ein

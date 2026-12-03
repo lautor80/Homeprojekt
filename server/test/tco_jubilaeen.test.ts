@@ -1,0 +1,298 @@
+/**
+ * Integrationstest „Geburtstage und Jubiläen“ (Mitglieder): Rechte aus der Migration, runde Geburtstage und Vereinsjubiläen
+ * im Jahr (nur aktive Mitglieder), „Demnächst“, Geburtsdaten nur mit „Mitglieder anzeigen“, Ehrungen festhalten, ändern und
+ * zurücknehmen mit Änderungsbeleg, sonstige Ehrungen, Filter „noch nicht geehrt“ in CSV und Druckliste, Stufen einstellen.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
+process.env.DATABASE_URL = url;
+process.env.PORTAL_MODULES = 'tco';
+
+const { sql } = await import('../src/db.js');
+const { migrate } = await import('../src/migrate.js');
+const { activeModules } = await import('../src/modules.js');
+const { buildApp } = await import('../src/app.js');
+const { heute } = await import('../../modules/tco/server/format.js');
+const { addTage } = await import('../../modules/tco/server/jubilaeen/regeln.js');
+
+let app: Awaited<ReturnType<typeof buildApp>>;
+function client() {
+  let cookie = '';
+  return async (method: string, path: string, payload?: unknown) => {
+    const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { cookie, 'x-portal-request': '1' } });
+    const set = res.headers['set-cookie'];
+    if (set) cookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).join('; ');
+    const ct = String(res.headers['content-type'] ?? '');
+    return { status: res.statusCode, body: ct.includes('json') ? JSON.parse(res.body) : res.body, roh: res.rawPayload };
+  };
+}
+type Client = ReturnType<typeof client>;
+const admin = client();
+let leser: Client, pflege: Client, vorstand: Client;
+const J = '/api/m/tco/jubilaeen';
+const H = heute();
+const JAHR = Number(H.slice(0, 4));
+// eigene Adressnummern 0000009261 ff.
+const SIEBZIG = '0000009261', SILBER = '0000009262', WEG = '0000009263', KUNDE = '0000009264', BALD = '0000009265', UNRUND = '0000009266', GEHT = '0000009267';
+const BALD_TAG = addTage(H, 5);
+// Schaltjahr rund 30 Jahre zurück: dort gibt es jeden Kalendertag (auch den 29.02.), das Alter ist nie eine Stufe
+const BALD_JAHR = JAHR - 30 - ((JAHR - 30) % 4);
+let belegeMitglieder = 0;
+type Z = { adrnr: string; name: string; zahl: number; datum: string; basis: string; tage: number; rund: boolean; ehrung: { id: number; geehrt_am: string; geehrt_von: string; notiz: string } | null };
+const namen = (l: Z[]) => l.map((z) => z.name);
+
+async function anmelden(name: string) {
+  const c = client();
+  assert.equal((await c('POST', '/api/auth/login', { username: name, password: 'start-passwort' })).status, 200);
+  assert.equal((await c('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
+  return c;
+}
+
+before(async () => {
+  await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
+                    drop table if exists public.schema_migrations;`);
+  await migrate(activeModules(), () => {});
+  app = await buildApp({ logger: false });
+  await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  for (const [id, permissions] of [
+    ['JUB_MGLESER', ['tco.mitglieder:display']], ['JUB_MGPFLEGE', ['tco.mitglieder:display', 'tco.mitglieder:edit']], ['JUB_FREMD', ['tco.kalender:anmelden']],
+  ] as const) {
+    assert.equal((await admin('POST', '/api/admin/roles', { id, name: id, permissions })).status, 200, id);
+  }
+  // Migration 126 noch einmal gegen einen Bestand mit Rollen: sie gibt die Rechte den Rollen der Mitgliederverwaltung
+  await sql.unsafe(`drop table tco.ehrungen; drop table tco.jubilaeen_cfg; delete from public.schema_migrations where id = 'tco/126_jubilaeen.sql';`);
+  await migrate(activeModules(), () => {});
+
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, mitglnrn, eintritt, austritt, geburtsdatum) values
+    (${SIEBZIG}, 'Sieglinde', 'Siebzig', '9261', ${`${JAHR - 36}-05-01`}, null, ${`${JAHR - 70}-01-10`}),
+    (${SILBER}, 'Silvio', 'Silber', '9262', ${`${JAHR - 25}-03-15`}, null, ${`${JAHR - 41}-08-08`}),
+    (${WEG}, 'Walter', 'Weg', '9263', ${`${JAHR - 25}-04-01`}, ${`${JAHR - 1}-12-31`}, ${`${JAHR - 70}-02-02`}),
+    (${KUNDE}, 'Konrad', 'Kunde', null, null, null, ${`${JAHR - 70}-03-03`}),
+    (${BALD}, 'Berta', 'Bald', '9265', ${`${JAHR - 11}-06-01`}, null, ${`${BALD_JAHR}-${BALD_TAG.slice(5)}`}),
+    (${UNRUND}, 'Uwe', 'Unrund', '9266', ${`${JAHR - 12}-06-01`}, null, ${`${JAHR - 71}-01-11`}),
+    (${GEHT}, 'Gerda', 'Geht', '9267', ${`${JAHR - 10}-02-01`}, ${`${JAHR}-01-31`}, ${`${JAHR - 46}-07-07`})`;
+  belegeMitglieder = (await sql`select count(*)::int as n from core.change_header where object_type = 'MITGLIED'`)[0].n;
+  assert.equal((await admin('POST', '/api/admin/roles', { id: 'JUB_LESER', name: 'Jubiläen lesen', permissions: ['tco.jubilaeen:display'] })).status, 200);
+  assert.equal((await admin('POST', '/api/admin/roles', { id: 'JUB_PFLEGE', name: 'Jubiläen pflegen', permissions: ['tco.jubilaeen:display', 'tco.jubilaeen:edit'] })).status, 200);
+  for (const [u, rolle] of [['jub-leser', 'JUB_LESER'], ['jub-pflege', 'JUB_PFLEGE'], ['jub-vorstand', 'JUB_MGPFLEGE']]) {
+    assert.equal((await admin('POST', '/api/admin/users', { username: u, displayName: u === 'jub-vorstand' ? 'Vera Vorstand' : u, password: 'start-passwort', roles: [rolle] })).status, 200);
+  }
+  leser = await anmelden('jub-leser'); pflege = await anmelden('jub-pflege'); vorstand = await anmelden('jub-vorstand');
+});
+after(async () => { await app?.close(); await sql.end(); });
+
+test('Rechte: die Migration gibt Anzeigen den Rollen mit „Mitglieder anzeigen“, Pflegen denen mit „Mitglieder pflegen“ – sonst niemandem', async () => {
+  const rechte = async (rolle: string) => (await sql`select permission from core.role_permissions where role_id = ${rolle} and permission like 'tco.jubilaeen:%' order by 1`).map((x) => x.permission);
+  assert.deepEqual(await rechte('JUB_MGLESER'), ['tco.jubilaeen:display']);
+  assert.deepEqual(await rechte('JUB_MGPFLEGE'), ['tco.jubilaeen:display', 'tco.jubilaeen:edit']);
+  for (const rolle of ['JUB_FREMD', 'MITGLIED', 'HALLENNUTZER']) assert.deepEqual(await rechte(rolle), [], rolle);
+  const ohne = client();
+  assert.equal((await ohne('GET', J)).status, 401);
+});
+
+test('Jahr: runde Geburtstage und Vereinsjubiläen der aktiven Mitglieder, nach Datum; Vorgabe ist das laufende Jahr', async () => {
+  const r = await admin('GET', J);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.jahr, r.body.heute, r.body.geburtsdatum, r.body.pflege, r.body.tage], [JAHR, H, true, true, 30]);
+  assert.deepEqual(r.body.stufen, { geburtstage: [18, 50, 60, 65, 70, 75, 80, 85, 90], ab_jaehrlich: 90, jubilaeen: [10, 15, 20, 25, 30, 40, 50, 60, 70] });
+  // Walter (ausgetreten), Konrad (Kunde ohne Eintritt) und Uwe (71) fehlen
+  assert.deepEqual(r.body.geburtstage.map((z: Z) => [z.name, z.zahl, z.datum, z.basis, z.ehrung]), [['Sieglinde Siebzig', 70, `${JAHR}-01-10`, `${JAHR - 70}-01-10`, null]]);
+  // Gerda: 10 Jahre am 01.02., aber zum 31.01. ausgetreten – am Jubiläum kein Mitglied mehr
+  assert.deepEqual(r.body.jubilaeen.map((z: Z) => [z.name, z.zahl, z.datum, z.basis]), [['Silvio Silber', 25, `${JAHR}-03-15`, `${JAHR - 25}-03-15`]]);
+  assert.deepEqual(r.body.ehrungen, []);
+
+  // Folgejahr: Uwe wird 72 (nicht rund), Sieglinde 71; Jubiläen: keine Stufe 26
+  const n = await admin('GET', `${J}?jahr=${JAHR + 1}`);
+  assert.deepEqual([n.body.jahr, namen(n.body.geburtstage), namen(n.body.jubilaeen)], [JAHR + 1, [], []]);
+  // in drei Jahren: Uwe 15 Jahre Mitglied
+  assert.deepEqual(namen((await admin('GET', `${J}?jahr=${JAHR + 3}`)).body.jubilaeen), ['Uwe Unrund']);
+  assert.equal((await admin('GET', `${J}?jahr=1800`)).status, 400);
+});
+
+test('Demnächst: alle Geburtstage der nächsten 30 Tage, auch die nicht runden – unabhängig vom gewählten Jahr', async () => {
+  const r = await admin('GET', `${J}?jahr=${JAHR - 2}`);
+  const berta = r.body.demnaechst.find((z: Z) => z.adrnr === BALD) as Z;
+  assert.ok(berta, JSON.stringify(r.body.demnaechst));
+  assert.deepEqual([berta.name, berta.datum, berta.tage, berta.zahl], ['Berta Bald', BALD_TAG, 5, Number(BALD_TAG.slice(0, 4)) - BALD_JAHR]);
+  for (const z of r.body.demnaechst as Z[]) assert.ok(z.tage >= 0 && z.tage <= 30 && ![WEG, KUNDE].includes(z.adrnr), JSON.stringify(z));
+  assert.deepEqual([...r.body.demnaechst].sort((a: Z, b: Z) => a.datum.localeCompare(b.datum)), r.body.demnaechst, 'nach Datum');
+});
+
+test('Geburtsdaten nur mit „Mitglieder anzeigen“: ohne das Recht bleiben die Vereinsjubiläen – auch in CSV und Druckliste', async () => {
+  const r = await leser('GET', J);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.geburtsdatum, r.body.pflege, r.body.geburtstage, r.body.demnaechst], [false, false, [], []]);
+  assert.deepEqual(namen(r.body.jubilaeen), ['Silvio Silber']);
+  assert.ok(!JSON.stringify(r.body).includes(`${JAHR - 70}-01-10`), 'kein Geburtsdatum in der Antwort');
+  for (const liste of ['geburtstage', 'demnaechst']) {
+    for (const art of ['csv', 'pdf']) {
+      const x = await leser('GET', `${J}/${art}?liste=${liste}`);
+      assert.equal(x.status, 403, `${art} ${liste}`);
+      assert.match(x.body.message, /Mitglieder anzeigen/);
+    }
+  }
+  assert.equal((await leser('GET', `${J}/csv?liste=jubilaeen`)).status, 200);
+  // Lesen heißt nicht pflegen
+  assert.equal((await leser('POST', `${J}/ehrungen`, { adrnr: SILBER, art: 'JUBILAEUM', zahl: 25, geehrt_am: H })).status, 403);
+  assert.equal((await leser('GET', `${J}/einstellungen`)).status, 403);
+  assert.equal((await leser('GET', `${J}/mitglieder`)).status, 403);
+  // mit „Mitglieder anzeigen“ aus der Migration: alles zu sehen
+  const v = await vorstand('GET', J);
+  assert.deepEqual([v.body.geburtsdatum, v.body.pflege, namen(v.body.geburtstage)], [true, true, ['Sieglinde Siebzig']]);
+});
+
+let ehrungGeb = 0, ehrungJub = 0;
+
+test('Ehrung festhalten: je Mitglied und Anlass einmal, mit Datum, „durch wen“ und Notiz – in der Liste als erledigt', async () => {
+  let r = await vorstand('POST', `${J}/ehrungen`, { adrnr: SIEBZIG, art: 'GEBURTSTAG', zahl: 70, geehrt_am: H, notiz: ' Präsentkorb ' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /Ehrung festgehalten: Sieglinde Siebzig, 70\. Geburtstag/);
+  ehrungGeb = r.body.id;
+  const [e] = await sql`select adrnr, art, zahl, jahr, geehrt_am, geehrt_von, notiz, erfasst_von from tco.ehrungen where id = ${ehrungGeb}`;
+  assert.deepEqual({ ...e }, { adrnr: SIEBZIG, art: 'GEBURTSTAG', zahl: 70, jahr: JAHR, geehrt_am: H, geehrt_von: 'Vera Vorstand', notiz: 'Präsentkorb', erfasst_von: 'Vera Vorstand' });
+
+  // zweimal derselbe Anlass geht nicht
+  r = await vorstand('POST', `${J}/ehrungen`, { adrnr: SIEBZIG, art: 'GEBURTSTAG', zahl: 70, geehrt_am: H });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /schon festgehalten/);
+  // Zukunft, unbekanntes Mitglied, fehlende Zahl, fehlendes Geburtsdatum
+  assert.match((await vorstand('POST', `${J}/ehrungen`, { adrnr: SILBER, art: 'JUBILAEUM', zahl: 25, geehrt_am: addTage(H, 2) })).body.message, /in der Zukunft/);
+  assert.match((await vorstand('POST', `${J}/ehrungen`, { adrnr: '0000009299', art: 'JUBILAEUM', zahl: 25, geehrt_am: H })).body.message, /gibt es nicht/);
+  assert.match((await vorstand('POST', `${J}/ehrungen`, { adrnr: SILBER, art: 'JUBILAEUM', geehrt_am: H })).body.message, /Mitgliedsjahre angeben/);
+  assert.match((await vorstand('POST', `${J}/ehrungen`, { adrnr: KUNDE, art: 'JUBILAEUM', zahl: 10, geehrt_am: H })).body.message, /kein Eintrittsdatum/);
+  assert.equal((await vorstand('POST', `${J}/ehrungen`, { adrnr: SILBER, art: 'ORDEN', zahl: 25, geehrt_am: H })).status, 400);
+
+  // Jubiläum: „durch wen“ frei, Jahr des Anlasses aus dem Eintritt
+  r = await pflege('POST', `${J}/ehrungen`, { adrnr: SILBER, art: 'JUBILAEUM', zahl: 25, geehrt_am: `${JAHR}-01-01`, geehrt_von: '1. Vorsitzender', notiz: 'Ehrennadel in Silber, Urkunde' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  ehrungJub = r.body.id;
+
+  const l = await vorstand('GET', J);
+  assert.deepEqual(l.body.geburtstage[0].ehrung, { id: ehrungGeb, geehrt_am: H, geehrt_von: 'Vera Vorstand', notiz: 'Präsentkorb' });
+  assert.deepEqual([l.body.jubilaeen[0].ehrung.geehrt_von, l.body.jubilaeen[0].ehrung.notiz], ['1. Vorsitzender', 'Ehrennadel in Silber, Urkunde']);
+  assert.deepEqual(l.body.ehrungen.map((x: { name: string; text: string }) => [x.name, x.text]).sort(), [['Sieglinde Siebzig', '70. Geburtstag'], ['Silvio Silber', '25 Jahre Mitglied']]);
+});
+
+test('Ehrungen zu Geburtstagen (das Alter verrät das Geburtsjahr) sieht und pflegt nur, wer Mitglieder anzeigen darf', async () => {
+  const l = await pflege('GET', J);
+  assert.deepEqual(l.body.ehrungen.map((x: { text: string }) => x.text), ['25 Jahre Mitglied']);
+  assert.ok(!JSON.stringify(l.body).includes('Geburtstag'));
+  let r = await pflege('POST', `${J}/ehrungen`, { adrnr: UNRUND, art: 'GEBURTSTAG', zahl: 71, geehrt_am: H });
+  assert.equal(r.status, 403, JSON.stringify(r.body));
+  r = await pflege('PUT', `${J}/ehrungen/${ehrungGeb}`, { geehrt_am: H, geehrt_von: 'x', notiz: 'x' });
+  assert.equal(r.status, 403);
+  assert.equal((await pflege('DELETE', `${J}/ehrungen/${ehrungGeb}`)).status, 403);
+  assert.equal((await sql`select notiz from tco.ehrungen where id = ${ehrungGeb}`)[0].notiz, 'Präsentkorb');
+  // Änderungshistorie der Ehrung: Recht „Mitglieder anzeigen“
+  assert.equal((await pflege('GET', `/api/audit/object/EHRUNG/${ehrungGeb}`)).status, 403);
+});
+
+test('CSV und Druckliste: Suche und Filter „noch nicht geehrt“ wirken wie in der Liste', async () => {
+  let r = await vorstand('GET', `${J}/csv?liste=jubilaeen&jahr=${JAHR}`);
+  assert.equal(r.status, 200);
+  const zeilen = String(r.body).replace(/^﻿/, '').trim().split('\r\n');
+  assert.equal(zeilen[0], 'Datum;Name;Mitgl.-Nr.;Adr.-Nr.;Mitgliedsjahre;Anlass;Eintritt;Stand;Geehrt am;Geehrt durch;Notiz');
+  assert.equal(zeilen.length, 2);
+  assert.match(zeilen[1], new RegExp(`^15\\.03\\.${JAHR};Silvio Silber;9262;${SILBER};25;25 Jahre Mitglied;15\\.03\\.${JAHR - 25};geehrt;.*;1\\. Vorsitzender;Ehrennadel in Silber, Urkunde$`));
+  // noch nicht geehrt: Silvio fällt heraus
+  r = await vorstand('GET', `${J}/csv?liste=jubilaeen&offen=1`);
+  assert.equal(String(r.body).trim().split('\r\n').length, 1);
+  // in drei Jahren ist Uwes Jubiläum offen; Suche nach Mitgliedsnummer
+  r = await vorstand('GET', `${J}/csv?liste=jubilaeen&jahr=${JAHR + 3}&offen=1&suche=9266`);
+  assert.match(String(r.body), /Uwe Unrund;9266;.*;15;15 Jahre Mitglied;.*;offen;;;/);
+  assert.equal(String((await vorstand('GET', `${J}/csv?liste=jubilaeen&jahr=${JAHR + 3}&suche=niemand`)).body).trim().split('\r\n').length, 1);
+  r = await vorstand('GET', `${J}/csv?liste=geburtstage`);
+  assert.match(String(r.body), /Datum;Name;Mitgl\.-Nr\.;Adr\.-Nr\.;Alter;Anlass;Geburtsdatum;Stand/);
+  assert.match(String(r.body), /Sieglinde Siebzig;9261;.*;70;70\. Geburtstag;.*;geehrt;/);
+  assert.equal((await vorstand('GET', `${J}/csv?liste=alles`)).status, 400);
+
+  for (const liste of ['geburtstage', 'jubilaeen', 'demnaechst']) {
+    const p = await vorstand('GET', `${J}/pdf?liste=${liste}`);
+    assert.equal(p.status, 200, liste);
+    assert.equal(p.roh.subarray(0, 5).toString('latin1'), '%PDF-', liste);
+  }
+});
+
+test('Ehrung ändern und zurücknehmen – mit Änderungsbeleg; danach ist der Anlass wieder offen', async () => {
+  let r = await pflege('PUT', `${J}/ehrungen/${ehrungJub}`, { geehrt_am: H, geehrt_von: '2. Vorsitzende', notiz: 'Ehrennadel in Silber' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [e] = await sql`select geehrt_am, geehrt_von, notiz, jahr, zahl from tco.ehrungen where id = ${ehrungJub}`;
+  assert.deepEqual({ ...e }, { geehrt_am: H, geehrt_von: '2. Vorsitzende', notiz: 'Ehrennadel in Silber', jahr: JAHR, zahl: 25 });
+  assert.match((await pflege('PUT', `${J}/ehrungen/${ehrungJub}`, { geehrt_am: addTage(H, 1), geehrt_von: '', notiz: '' })).body.message, /in der Zukunft/);
+  assert.equal((await pflege('PUT', `${J}/ehrungen/999999`, { geehrt_am: H })).status, 404);
+
+  const belege = await vorstand('GET', `/api/audit/object/EHRUNG/${ehrungJub}`);
+  assert.equal(belege.status, 200, JSON.stringify(belege.body));
+  assert.ok(belege.body.length >= 2, 'Anlage und Änderung');
+  assert.match(JSON.stringify(belege.body), /2\. Vorsitzende/);
+
+  r = await pflege('DELETE', `${J}/ehrungen/${ehrungJub}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /wieder offen/);
+  assert.equal((await pflege('DELETE', `${J}/ehrungen/${ehrungJub}`)).status, 404);
+  assert.equal((await pflege('GET', J)).body.jubilaeen[0].ehrung, null);
+  const [{ n }] = await sql`select count(*)::int as n from tco.ehrungen where id = ${ehrungJub}`;
+  assert.equal(n, 0);
+});
+
+test('Sonstige Ehrung: frei mit Anlass, zählt zum Jahr der Ehrung; Auswahl nur aktive Mitglieder', async () => {
+  const m = await pflege('GET', `${J}/mitglieder`);
+  assert.equal(m.status, 200);
+  const adr = m.body.map((x: { adrnr: string }) => x.adrnr);
+  for (const a of [SIEBZIG, SILBER, BALD, UNRUND]) assert.ok(adr.includes(a), a);
+  for (const a of [WEG, KUNDE, GEHT]) assert.ok(!adr.includes(a), a);
+  assert.deepEqual(Object.keys(m.body[0]).sort(), ['adrnr', 'mitglnrn', 'name'], 'nur Name und Nummer – kein Geburtsdatum');
+
+  assert.match((await pflege('POST', `${J}/ehrungen`, { adrnr: UNRUND, art: 'SONSTIGES', geehrt_am: H })).body.message, /Anlass der Ehrung angeben/);
+  let r = await pflege('POST', `${J}/ehrungen`, { adrnr: UNRUND, art: 'SONSTIGES', zahl: 5, anlass: ' Ehrenmitgliedschaft ', geehrt_am: H, notiz: 'Beschluss der Mitgliederversammlung' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const sonst = r.body.id;
+  // eine zweite sonstige Ehrung desselben Mitglieds ist möglich
+  assert.equal((await pflege('POST', `${J}/ehrungen`, { adrnr: UNRUND, art: 'SONSTIGES', anlass: 'Verdienstnadel', geehrt_am: H })).status, 200);
+  const [e] = await sql`select zahl, jahr, anlass from tco.ehrungen where id = ${sonst}`;
+  assert.deepEqual({ ...e }, { zahl: null, jahr: JAHR, anlass: 'Ehrenmitgliedschaft' });
+  const l = await pflege('GET', J);
+  assert.deepEqual(l.body.ehrungen.map((x: { name: string; text: string }) => `${x.name}: ${x.text}`).sort(), ['Uwe Unrund: Ehrenmitgliedschaft', 'Uwe Unrund: Verdienstnadel']);
+  assert.deepEqual((await pflege('GET', `${J}?jahr=${JAHR + 1}`)).body.ehrungen, []);
+  r = await pflege('PUT', `${J}/ehrungen/${sonst}`, { anlass: '', geehrt_am: H });
+  assert.match(r.body.message, /Anlass der Ehrung angeben/);
+  assert.equal((await pflege('PUT', `${J}/ehrungen/${sonst}`, { anlass: 'Ehrenmitglied', geehrt_am: H })).status, 200);
+  assert.equal((await sql`select anlass from tco.ehrungen where id = ${sonst}`)[0].anlass, 'Ehrenmitglied');
+});
+
+test('Einstellungen: Stufen der Geburtstage und Jubiläen ändern – die Listen folgen, festgehaltene Ehrungen bleiben', async () => {
+  let r = await pflege('GET', `${J}/einstellungen`);
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.body.geburtstage, r.body.ab_jaehrlich, r.body.jubilaeen, r.body.max], [[18, 50, 60, 65, 70, 75, 80, 85, 90], 90, [10, 15, 20, 25, 30, 40, 50, 60, 70], 130]);
+  assert.deepEqual(r.body.vorgabe.jubilaeen, [10, 15, 20, 25, 30, 40, 50, 60, 70]);
+
+  assert.equal((await pflege('PUT', `${J}/einstellungen`, { geburtstage: [71, 0], ab_jaehrlich: null, jubilaeen: [12] })).status, 400);
+  assert.match((await pflege('PUT', `${J}/einstellungen`, { geburtstage: [71], ab_jaehrlich: null, jubilaeen: [] })).body.message, /mindestens eine Stufe für die Vereinsjubiläen/);
+  assert.match((await pflege('PUT', `${J}/einstellungen`, { geburtstage: [], ab_jaehrlich: null, jubilaeen: [12] })).body.message, /mindestens eine Stufe für die Geburtstage/);
+  r = await pflege('PUT', `${J}/einstellungen`, { geburtstage: [71, 18, 71], ab_jaehrlich: null, jubilaeen: [12] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /Geburtstage 18, 71 · Jubiläen 12 Jahre/);
+
+  const l = await vorstand('GET', J);
+  assert.deepEqual(l.body.stufen, { geburtstage: [18, 71], ab_jaehrlich: null, jubilaeen: [12] });
+  assert.deepEqual(namen(l.body.geburtstage), ['Uwe Unrund'], '71 ist jetzt eine Stufe, 70 nicht mehr');
+  assert.deepEqual(namen(l.body.jubilaeen), ['Uwe Unrund'], '12 Jahre Mitglied');
+  // Sieglindes Ehrung zum 70. bleibt festgehalten
+  assert.ok(l.body.ehrungen.some((x: { id: number }) => x.id === ehrungGeb));
+  // nur „danach jedes Jahr“ ohne einzelne Stufen
+  assert.equal((await pflege('PUT', `${J}/einstellungen`, { geburtstage: [], ab_jaehrlich: 70, jubilaeen: [25] })).status, 200);
+  assert.deepEqual(namen((await vorstand('GET', J)).body.geburtstage), ['Sieglinde Siebzig', 'Uwe Unrund']);
+  const belege = await pflege('GET', '/api/audit/object/JUBILAEEN_CFG/1');
+  assert.equal(belege.status, 200, JSON.stringify(belege.body));
+  assert.ok(belege.body.length >= 2);
+});
+
+test('Die App ändert keine Mitgliederdaten', async () => {
+  const [m] = await sql`select count(*)::int as n, count(geburtsdatum)::int as geb, count(austritt)::int as aus from tco.mitglieder`;
+  assert.deepEqual({ ...m }, { n: 7, geb: 7, aus: 2 });
+  const [b] = await sql`select count(*)::int as n from core.change_header where object_type = 'MITGLIED'`;
+  assert.equal(b.n, belegeMitglieder, 'kein weiterer Änderungsbeleg an Mitgliedern');
+});
