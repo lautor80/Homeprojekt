@@ -1,0 +1,293 @@
+import { useEffect, useState } from 'react';
+import { BusyIndicator, Button, Input, Label, MessageStrip, ObjectStatus, Tab, TabContainer, Text, TextArea } from '@ui5/webcomponents-react';
+import { api } from '@core/api';
+import { AppPage } from '@core/components/AppPage';
+import { AuswahlBox } from '@core/components/AuswahlBox';
+import { FussLeiste } from '@core/components/DialogFuss';
+import { Filters, HeaderKpi } from '@core/components/Filters';
+import { PdfDialog, download } from '@core/components/PdfDialog';
+import { Empty, Section } from '@core/components/Section';
+import { toast } from '@core/toast';
+import { TCO } from '../util';
+import { anzeige, datText } from '../../server/datenauskunft/anzeige';
+import type { Abschnitt, Auskunft, FristStatus, FristZeile, Texte } from '../../server/datenauskunft/regeln';
+import './datenauskunft.css';
+
+/**
+ * Mitglieder → Datenauskunft: Auskunft nach Art. 15 DSGVO zu einem Mitglied (Ansicht, PDF, JSON), Übersicht der Löschfristen
+ * ausgetretener Mitglieder (CSV) und Protokoll der erzeugten Auskünfte. Reine Auswertung – hier wird nichts gelöscht.
+ */
+const D = `${TCO}/datenauskunft`;
+type Reiter = 'auskunft' | 'fristen' | 'protokoll';
+interface Kopf { mitglieder: { adrnr: string; name: string; info: string }[]; frist_jahre: number; darf: { admin: boolean; bankdaten: boolean } }
+interface Fristen { heute: string; frist_jahre: number; zeilen: FristZeile[]; anzahl: { gesamt: number; abgelaufen: number; hindernis: number; laeuft: number } }
+interface Protokoll { id: number; zeit: string; benutzer: string; adrnr: string; name: string; art: string; format: string; bankdaten_klar: boolean; quellen: number; zeilen: number }
+const FRIST_STATE: Record<FristStatus, 'Positive' | 'Critical' | 'Negative'> = { LAEUFT: 'Positive', HINDERNIS: 'Critical', ABGELAUFEN: 'Negative' };
+const FORMAT_TEXT: Record<string, string> = { ANSICHT: 'Ansicht im Portal', JSON: 'JSON-Datei', PDF: 'PDF' };
+const meldung = (e: unknown) => (e as Error).message;
+
+export function Datenauskunft() {
+  const [kopf, setKopf] = useState<Kopf | null>(null);
+  const [tab, setTab] = useState<Reiter>('auskunft');
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { api.get<Kopf>(D).then(setKopf).catch((e) => setError(meldung(e))); }, []);
+  return (
+    <AppPage title="Datenauskunft" subtitle="Auskunft über gespeicherte Daten (Art. 15 DSGVO) und Löschfristen"
+             header={<Filters><HeaderKpi label="Aufbewahrung nach Austritt" value={kopf ? `Jahresende + ${kopf.frist_jahre} Jahre` : '–'} /></Filters>}>
+      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      {!kopf ? (!error && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />) : (
+        <TabContainer contentBackgroundDesign="Transparent" onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key as Reiter)}>
+          <Tab data-key="auskunft" text="Auskunft" selected={tab === 'auskunft'}>
+            {tab === 'auskunft' && <AuskunftTab kopf={kopf} onError={setError} />}
+          </Tab>
+          <Tab data-key="fristen" text="Löschfristen" selected={tab === 'fristen'}>
+            {tab === 'fristen' && <FristenTab onError={setError} />}
+          </Tab>
+          <Tab data-key="protokoll" text="Protokoll" selected={tab === 'protokoll'}>
+            {tab === 'protokoll' && <ProtokollTab onError={setError} />}
+          </Tab>
+        </TabContainer>
+      )}
+    </AppPage>
+  );
+}
+
+function AuskunftTab({ kopf, onError }: { kopf: Kopf; onError: (t: string | null) => void }) {
+  const [adrnr, setAdrnr] = useState<string | null>(null);
+  const [a, setA] = useState<Auskunft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [pdf, setPdf] = useState<string | null>(null);
+  async function erzeugen() {
+    if (!adrnr) return;
+    setBusy(true); onError(null); setA(null);
+    try { setA(await api.get<Auskunft>(`${D}/auskunft/${encodeURIComponent(adrnr)}`)); } catch (e) { onError(meldung(e)); }
+    setBusy(false);
+  }
+  const datei = (endung: string) => `Datenauskunft_${adrnr}.${endung}`;
+  return (
+    <>
+      <div className="portal-da__kopf">
+        <div className="portal-da__wahl">
+          <Label showColon>Mitglied</Label>
+          <AuswahlBox eintraege={kopf.mitglieder.map((m) => ({ key: m.adrnr, text: m.name, zusatz: m.info }))} wert={adrnr ?? ''} max={50}
+                      placeholder="Name eingeben" style={{ width: '100%' }} onWaehle={(k) => { setAdrnr(k); setA(null); }} />
+        </div>
+        <div className="portal-da__knoepfe">
+          <Button design="Emphasized" icon="show" disabled={!adrnr || busy} onClick={erzeugen}>Auskunft anzeigen</Button>
+          <Button icon="pdf-attachment" disabled={!adrnr} onClick={() => setPdf(`${D}/auskunft/${encodeURIComponent(adrnr!)}/datei.pdf`)}>PDF</Button>
+          <Button icon="download" disabled={!adrnr} tooltip="Alle Daten maschinenlesbar als JSON-Datei"
+                  onClick={() => download(`${D}/auskunft/${encodeURIComponent(adrnr!)}/datei.json`, datei('json')).catch((e) => onError(meldung(e)))}>JSON</Button>
+        </div>
+      </div>
+      <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+        Jede erzeugte Auskunft (Ansicht, PDF, JSON) wird protokolliert.{' '}
+        {kopf.darf.bankdaten ? 'Bankdaten stehen im Klartext in der Auskunft.' : 'Bankdaten sind maskiert – eine Auskunft mit vollständiger IBAN erzeugt, wer das Recht „Bankdaten im Klartext“ hat.'}
+      </MessageStrip>
+      {busy && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}
+      {!a && !busy && <Empty>Mitglied wählen und „Auskunft anzeigen“ – oder direkt als PDF bzw. JSON abrufen.</Empty>}
+      {a && <AuskunftAnsicht a={a} />}
+      {pdf && <PdfDialog url={pdf} title="Datenauskunft" filename={datei('pdf')} onClose={() => setPdf(null)} />}
+    </>
+  );
+}
+
+/** Auskunft als Abschnitte je Quelle – auch für die Selbstauskunft in „Meine Daten“ */
+export function AuskunftAnsicht({ a }: { a: Auskunft }) {
+  const mitDaten = a.abschnitte.filter((s) => s.anzahl > 0);
+  const ohne = a.abschnitte.filter((s) => s.anzahl === 0);
+  const gruppen = mitDaten.map((s) => s.gruppe).filter((g, i, l) => l.indexOf(g) === i);
+  return (
+    <>
+      <Section title={a.person.name} status={<ObjectStatus state="Information">{a.summe.mit_daten} von {a.summe.quellen} Quellen mit Daten · {a.summe.zeilen} Datensätze</ObjectStatus>}>
+        <Text className="portal-muted portal-small">
+          Adressnummer {a.person.adrnr}{a.person.geburtsdatum ? ` · geboren am ${datText(a.person.geburtsdatum)}` : ''}{a.person.anschrift ? ` · ${a.person.anschrift}` : ''}
+          {' · '}Verantwortlicher: {a.verantwortlicher.name}{a.bankdaten_klar ? '' : ' · Bankdaten maskiert'}
+        </Text>
+      </Section>
+      {gruppen.map((g) => (
+        <div key={g}>
+          <h3 className="portal-da__gruppe">{g}</h3>
+          {mitDaten.filter((s) => s.gruppe === g).map((s) => <AbschnittKarte key={s.id} s={s} />)}
+        </div>
+      ))}
+      <Section title="Quellen ohne Daten zu dieser Person" count={ohne.length}>
+        <Text className="portal-muted">{ohne.length ? ohne.map((s) => s.titel).join(' · ') : '–'}</Text>
+      </Section>
+      {a.auf_anfrage.length > 0 && (
+        <Section title="Auf Anfrage beim Vorstand">
+          <Text>Folgende Angaben gibt der Vorstand nach Sichtung heraus: {a.auf_anfrage.join(' · ')}.</Text>
+        </Section>
+      )}
+      <Section title="In dieser Auskunft nicht enthalten">
+        <ul className="portal-da__liste">{a.nicht_enthalten.map((n) => <li key={n}>{n}</li>)}</ul>
+      </Section>
+    </>
+  );
+}
+
+function AbschnittKarte({ s }: { s: Abschnitt }) {
+  const [alle, setAlle] = useState(false);
+  const GRENZE = 50;
+  const zeilen = alle ? s.zeilen : s.zeilen.slice(0, GRENZE);
+  // nur Spalten zeigen, die in mindestens einer Zeile gefüllt sind
+  const felder = s.felder.filter((f) => s.zeilen.some((z) => z[f.spalte] !== null && z[f.spalte] !== undefined));
+  const rechts = (art: string) => (art === 'betrag' || art === 'zahl' ? 'portal-da__rechts' : undefined);
+  return (
+    <Section title={s.titel} count={`${s.anzahl}${s.gekuerzt ? '+' : ''}`} flush>
+      <div className="portal-tabrahmen">
+        <table className="portal-da__tabelle">
+          <thead><tr>{felder.map((f) => <th key={f.spalte} className={rechts(f.art)}>{f.titel}</th>)}</tr></thead>
+          <tbody>
+            {zeilen.map((z, i) => (
+              <tr key={i}>{felder.map((f) => <td key={f.spalte} data-label={f.titel} className={rechts(f.art)}>{anzeige(z[f.spalte], f.art)}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {(s.zeilen.length > GRENZE || s.gekuerzt || s.hinweis) && (
+        <div style={{ padding: '0.5rem 0.75rem' }}>
+          {s.zeilen.length > GRENZE && <Button design="Transparent" onClick={() => setAlle(!alle)}>{alle ? 'Weniger zeigen' : `Alle ${s.zeilen.length} Zeilen zeigen`}</Button>}
+          {s.gekuerzt && <Text className="portal-muted portal-small" style={{ display: 'block' }}>Es gibt mehr Datensätze als hier ausgegeben; die Liste wurde gekürzt.</Text>}
+          {s.hinweis && <Text className="portal-muted portal-small" style={{ display: 'block' }}>{s.hinweis}</Text>}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function FristenTab({ onError }: { onError: (t: string | null) => void }) {
+  const [f, setF] = useState<Fristen | null>(null);
+  const [nur, setNur] = useState<'alle' | 'abgelaufen'>('abgelaufen');
+  useEffect(() => { api.get<Fristen>(`${D}/fristen`).then(setF).catch((e) => onError(meldung(e))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!f) return <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />;
+  const zeilen = nur === 'alle' ? f.zeilen : f.zeilen.filter((z) => z.abgelaufen);
+  return (
+    <>
+      <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+        Reine Auswertung: Hier wird nichts gelöscht oder anonymisiert. Aufbewahrt wird bis zum Ende des Austrittsjahres + {f.frist_jahre} Jahre;
+        ob und wie Daten danach gelöscht werden, entscheidet der Vorstand in einem eigenen Schritt.
+      </MessageStrip>
+      <Section title={nur === 'alle' ? 'Ausgetretene Mitglieder' : 'Frist abgelaufen'} count={zeilen.length} flush
+               status={<ObjectStatus state={f.anzahl.abgelaufen ? 'Negative' : 'Positive'}>{f.anzahl.abgelaufen} abgelaufen · {f.anzahl.hindernis} mit Hinderungsgrund · {f.anzahl.laeuft} laufend</ObjectStatus>}
+               actions={<>
+                 <Button design="Transparent" onClick={() => setNur(nur === 'alle' ? 'abgelaufen' : 'alle')}>{nur === 'alle' ? 'Nur abgelaufene' : `Alle ${f.anzahl.gesamt} zeigen`}</Button>
+                 <Button icon="excel-attachment" tooltip="Alle ausgetretenen Mitglieder mit Frist als CSV-Datei (Excel)"
+                         onClick={() => download(`${D}/fristen.csv`, `loeschfristen_${f.heute}.csv`).catch((e) => onError(meldung(e)))}>CSV-Export</Button>
+               </>}>
+        {!zeilen.length ? <Empty>{nur === 'alle' ? 'Es gibt keine ausgetretenen Mitglieder.' : 'Bei keinem ausgetretenen Mitglied ist die Aufbewahrungsfrist abgelaufen.'}</Empty> : (
+          <div className="portal-tabrahmen">
+            <table className="portal-da__tabelle">
+              <thead><tr><th>Mitglied</th><th>Austritt</th><th>Aufbewahren bis</th><th>Abgelaufen ab</th><th>Status</th><th>Hinderungsgründe</th></tr></thead>
+              <tbody>
+                {zeilen.map((z) => (
+                  <tr key={z.adrnr}>
+                    <td data-label="Mitglied"><strong>{z.name}</strong>{z.mitglnrn ? ` · ${z.mitglnrn}` : ''}</td>
+                    <td data-label="Austritt">{datText(z.austritt)}</td>
+                    <td data-label="Aufbewahren bis">{datText(z.aufbewahren_bis)}</td>
+                    <td data-label="Abgelaufen ab">{datText(z.abgelaufen_ab)}</td>
+                    <td data-label="Status"><ObjectStatus state={FRIST_STATE[z.status]}>{z.status_txt}</ObjectStatus></td>
+                    <td data-label="Hinderungsgründe">{z.hindernisse.join(', ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
+    </>
+  );
+}
+
+function ProtokollTab({ onError }: { onError: (t: string | null) => void }) {
+  const [p, setP] = useState<Protokoll[] | null>(null);
+  useEffect(() => { api.get<Protokoll[]>(`${D}/protokoll`).then(setP).catch((e) => onError(meldung(e))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!p) return <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />;
+  return (
+    <Section title="Erzeugte Auskünfte" count={p.length} flush>
+      {!p.length ? <Empty>Bisher wurde keine Auskunft erzeugt.</Empty> : (
+        <div className="portal-tabrahmen">
+          <table className="portal-da__tabelle">
+            <thead><tr><th>Zeitpunkt</th><th>Erzeugt von</th><th>Für</th><th>Art</th><th>Format</th><th>Bankdaten</th><th className="portal-da__rechts">Datensätze</th></tr></thead>
+            <tbody>
+              {p.map((z) => (
+                <tr key={z.id}>
+                  <td data-label="Zeitpunkt">{anzeige(z.zeit, 'zeitpunkt')}</td>
+                  <td data-label="Erzeugt von">{z.benutzer}</td>
+                  <td data-label="Für">{z.name} ({z.adrnr})</td>
+                  <td data-label="Art">{z.art === 'SELBST' ? 'Selbstauskunft' : 'Verwaltung'}</td>
+                  <td data-label="Format">{FORMAT_TEXT[z.format] ?? z.format}</td>
+                  <td data-label="Bankdaten">{z.bankdaten_klar ? 'Klartext' : 'maskiert'}</td>
+                  <td data-label="Datensätze" className="portal-da__rechts">{z.zeilen}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/** Abschnitt „Selbstauskunft“ in Mein Bereich → Meine Daten: die eigenen Daten als PDF oder JSON (nur die eigene Person) */
+export function SelbstauskunftAbschnitt() {
+  const [pdf, setPdf] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Section title="Selbstauskunft (Art. 15 DSGVO)"
+             actions={<>
+               <Button icon="pdf-attachment" onClick={() => { setError(null); setPdf(`${D}/meine/datei.pdf`); }}>PDF</Button>
+               <Button icon="download" tooltip="Alle Daten maschinenlesbar als JSON-Datei"
+                       onClick={() => { setError(null); download(`${D}/meine/datei.json`, 'Datenauskunft.json').catch((e) => setError(meldung(e))); }}>JSON</Button>
+             </>}>
+      {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      <Text>
+        Hier rufen Sie ab, welche Daten das Vereinsportal über Sie gespeichert hat. Bankdaten sind in dieser Fassung maskiert; eine Auskunft mit
+        vollständiger IBAN sowie weitere Angaben (z. B. Dokumente im Archiv) erhalten Sie auf Anfrage beim Vorstand. Der Abruf wird protokolliert.
+      </Text>
+      {pdf && <PdfDialog url={pdf} title="Selbstauskunft" filename="Datenauskunft.pdf" onClose={() => setPdf(null)} />}
+    </Section>
+  );
+}
+
+/** Kapitel „Datenauskunft“ der App Einstellungen: Aufbewahrungsfrist und Texte des Deckblatts */
+export function DatenauskunftKapitel() {
+  interface Cfg extends Texte { frist_jahre: number; standard: Texte }
+  const [c, setC] = useState<Cfg | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { api.get<Cfg>(`${D}/einstellungen/daten`).then(setC).catch((e) => setError(meldung(e))); }, []);
+  async function sichern() {
+    if (!c) return;
+    setError(null);
+    try {
+      toast((await api.put<{ text: string }>(`${D}/einstellungen/daten`, {
+        frist_jahre: Number(c.frist_jahre), zwecke: c.zwecke, empfaenger: c.empfaenger, speicherdauer: c.speicherdauer, hinweis: c.hinweis,
+      })).text);
+    } catch (e) { setError(meldung(e)); }
+  }
+  const FELDER: [keyof Texte, string][] = [
+    ['zwecke', 'Zwecke der Verarbeitung'], ['empfaenger', 'Empfänger'], ['speicherdauer', 'Speicherdauer'], ['hinweis', 'Hinweise'],
+  ];
+  return (
+    <div style={{ maxWidth: '44rem' }}>
+      {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
+      {!c ? <BusyIndicator active /> : (
+        <div className="portal-da__form">
+          <MessageStrip design="Information" hideCloseButton>
+            Die Texte stehen auf dem Deckblatt jeder Datenauskunft. Die Vorgaben sind allgemein gehalten und ersetzen keine rechtliche Prüfung – bitte an den Verein anpassen.
+          </MessageStrip>
+          <Label showColon>Aufbewahrung nach dem Austritt: Ende des Austrittsjahres + … Jahre</Label>
+          <Input type="Number" value={String(c.frist_jahre)} onInput={(e) => setC({ ...c, frist_jahre: Number(e.target.value) })} />
+          <Text className="portal-muted portal-small">Vorgabe 10 Jahre (Buchungsbelege). Gilt für die Übersicht der Löschfristen – gelöscht wird dadurch nichts.</Text>
+          {FELDER.map(([k, titel]) => (
+            <div key={k} className="portal-da__form">
+              <Label showColon>{titel}</Label>
+              <TextArea rows={5} maxlength={3000} value={c[k]} placeholder={c.standard[k]} onInput={(e) => setC({ ...c, [k]: e.target.value })} />
+            </div>
+          ))}
+          <Text className="portal-muted portal-small">Leer = Vorgabetext (wird als Platzhalter angezeigt).</Text>
+        </div>
+      )}
+      <FussLeiste style={{ marginTop: '1rem' }} endContent={<Button design="Emphasized" icon="save" disabled={!c} onClick={sichern}>Sichern</Button>} />
+    </div>
+  );
+}
