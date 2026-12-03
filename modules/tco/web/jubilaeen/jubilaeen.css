@@ -1,0 +1,17 @@
+/* Geburtstage und Jubiläen: Listen mit Datum, Name, Anlass und Stand der Ehrung */
+.portal-jub__rahmen { border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: var(--portal-radius, 0.75rem); background: var(--sapList_Background, #fff); }
+.portal-jub__tabelle { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--sapFontSize); }
+.portal-jub__tabelle th, .portal-jub__tabelle td { padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--sapList_BorderColor, #e5e5e5); text-align: left; vertical-align: middle; }
+.portal-jub__tabelle th { white-space: nowrap; font-weight: 600; color: var(--sapContent_LabelColor); }
+.portal-jub__tabelle tbody tr:last-child td { border-bottom: 0; }
+.portal-jub__datum { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.portal-jub__aktion { text-align: right !important; white-space: nowrap; }
+.portal-jub__zusatz { display: none; }
+.portal-jub__stufen { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.75rem 0 0; }
+.portal-jub__felder { display: flex; flex-direction: column; gap: 0.5rem; }
+/* Telefon: Geburts-/Eintrittsdatum und Anlass rücken unter den Namen, die Tabelle bleibt dreispaltig */
+@media (max-width: 700px) {
+  .portal-jub__tabelle th, .portal-jub__tabelle td { padding: 0.45rem 0.5rem; }
+  .portal-jub__breit { display: none; }
+  .portal-jub__zusatz { display: block; }
+}
