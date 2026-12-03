@@ -61,6 +61,8 @@ before(async () => {
   await migrate(activeModules(), () => {});
   app = await buildApp({ logger: false });
   await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  // Verantwortlicher der Auskunft = Vereinsstammdaten (tco.verein), nicht der Organisationsname der Einrichtung
+  await sql`update tco.verein set name = 'TC Auskunft e. V.', strasse = 'Am Platz 1', plz_ort = '66649 Oberthal' where id = 1`;
 
   await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, austritt, geburtsdatum, geschlecht, email, telefon, strasse, plz, ort, iban1, bic1, abwkontoinh, adrnrkih) values
     (${ANNA}, 'Anna', 'Auskunft', '2010-01-01', null, '1980-05-01', 'W', 'Anna@DA.example', '06851 931', 'Am Platz 1', '66649', 'Oberthal', ${IBAN_ANNA}, 'COBADEFFXXX', 'Maria Auskunft', ''),
@@ -152,7 +154,8 @@ test('Auskunft der Verwaltung: Daten aus mehreren Quellen, keine Daten anderer P
   r = await admin('GET', `${D}/auskunft/${ANNA}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const a = r.body as Auskunft;
-  assert.deepEqual([a.art, a.person.adrnr, a.person.name, a.bankdaten_klar, a.verantwortlicher.name], ['VERWALTUNG', ANNA, 'Anna Auskunft', true, 'TC Test']);
+  assert.deepEqual([a.art, a.person.adrnr, a.person.name, a.bankdaten_klar, a.verantwortlicher.name], ['VERWALTUNG', ANNA, 'Anna Auskunft', true, 'TC Auskunft e. V.']);
+  assert.equal(a.verantwortlicher.anschrift, 'Am Platz 1, 66649 Oberthal');
   assert.equal(a.abschnitte.length, QUELLEN.length, 'jede Quelle des Registers wurde gelesen');
   // mehrere Quellen
   assert.equal(abschnitt(a, 'mitglied').zeilen[0].nachname, 'Auskunft');
