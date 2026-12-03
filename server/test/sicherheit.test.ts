@@ -1,7 +1,7 @@
 /** Härtung nach außen – reine Logik (ohne Datenbank): Header, Proxy-Vertrauen, Zähler der Sperren */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CSP, HSTS, Zaehler, proxyOhneVertrauen, proxyVertrauen, sicherheitsHeader } from '../src/sicherheit.js';
+import { CSP, HSTS, Zaehler, proxyEinstellung, proxyOhneVertrauen, proxyVertrauen, sicherheitsHeader } from '../src/sicherheit.js';
 
 test('Sicherheits-Header: Grundschutz immer, HSTS nur über HTTPS, CSP nur für HTML und nur eingeschaltet', () => {
   const daten = sicherheitsHeader({ https: false, html: false, csp: true });
@@ -37,6 +37,9 @@ test('TRUST_PROXY: „true“ heißt genau eine Station, eine Zahl so viele, all
   assert.equal(proxyVertrauen(' TRUE '), 1);
   assert.equal(proxyVertrauen('2'), 2);
   for (const v of [undefined, '', 'false', '0', 'ja', '-1', '1.5', '999']) assert.equal(proxyVertrauen(v), false, String(v));
+  assert.equal(proxyEinstellung(false), false);
+  const eine = proxyEinstellung(1) as (a: string, i: number) => boolean;
+  assert.deepEqual([eine('x', 0), eine('x', 1)], [true, false], 'nur die Verbindung selbst (der Proxy) ist vertrauenswürdig');
 });
 
 test('Proxy ohne Vertrauen: X-Forwarded-For vorhanden, aber TRUST_PROXY aus', () => {

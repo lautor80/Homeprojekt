@@ -19,7 +19,7 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
-const { CSP, F_CSP, proxyVertrauen } = await import('../src/sicherheit.js');
+const { CSP, F_CSP, proxyEinstellung, proxyVertrauen } = await import('../src/sicherheit.js');
 const { schalterSetzen, schalterZustand } = await import('../src/funktionsschalter.js');
 const { MAX_JE_IP, MAX_JE_KONTO } = await import('../src/routes/auth.js');
 
@@ -126,14 +126,19 @@ test('Anmeldung: überlange Eingaben werden abgewiesen', async () => {
 });
 
 test('TRUST_PROXY=true: es zählt die Adresse, die der Proxy einträgt – nicht, was der Besucher mitschickt', async () => {
-  const f = Fastify({ trustProxy: proxyVertrauen('true') });
+  const f = Fastify({ trustProxy: proxyEinstellung(proxyVertrauen('true')) });
   f.get('/ip', async (req) => ({ ip: req.ip }));
   // Besucher schickt „1.2.3.4“ mit, der Proxy (Verbindung von 10.0.0.2) hängt die echte Adresse an
   const r = await f.inject({ method: 'GET', url: '/ip', remoteAddress: '10.0.0.2', headers: { 'x-forwarded-for': '1.2.3.4, 203.0.113.77' } });
   assert.equal(r.json().ip, '203.0.113.77');
-  const ohne = Fastify({ trustProxy: proxyVertrauen('false') });
+  const ohne = Fastify({ trustProxy: proxyEinstellung(proxyVertrauen('false')) });
   ohne.get('/ip', async (req) => ({ ip: req.ip }));
   const r2 = await ohne.inject({ method: 'GET', url: '/ip', remoteAddress: '10.0.0.2', headers: { 'x-forwarded-for': '1.2.3.4' } });
   assert.equal(r2.json().ip, '10.0.0.2');
-  await f.close(); await ohne.close();
+  // zwei Stationen (z. B. CDN + Proxy)
+  const zwei = Fastify({ trustProxy: proxyEinstellung(proxyVertrauen('2')) });
+  zwei.get('/ip', async (req) => ({ ip: req.ip }));
+  const r3 = await zwei.inject({ method: 'GET', url: '/ip', remoteAddress: '10.0.0.2', headers: { 'x-forwarded-for': '1.2.3.4, 203.0.113.77, 10.0.0.9' } });
+  assert.equal(r3.json().ip, '203.0.113.77');
+  await f.close(); await ohne.close(); await zwei.close();
 });

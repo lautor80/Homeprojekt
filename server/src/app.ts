@@ -34,13 +34,13 @@ import { laeuft, stoerungMelden } from './lib/hinweise.js';
 import { paperlessMelder } from './lib/paperless.js';
 import { schalterLaden } from './lib/funktionen.js';
 import { GesperrtError } from './sperren.js';
-import { F_CSP, sicherheitsHeader } from './sicherheit.js';
+import { F_CSP, proxyEinstellung, sicherheitsHeader } from './sicherheit.js';
 import { funktionAktiv } from './funktionsschalter.js';
 
 export async function buildApp(opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger === false ? false : { level: config.logLevel },
-    trustProxy: config.trustProxy,
+    trustProxy: proxyEinstellung(config.trustProxy),
     bodyLimit: 5 * 1024 * 1024,
   });
 

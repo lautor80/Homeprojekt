@@ -65,6 +65,14 @@ export function proxyVertrauen(v: string | undefined): false | number {
 }
 
 /**
+ * Dasselbe als Einstellung „trustProxy“ für Fastify: false oder eine Prüfung je Station (0 = die Verbindung selbst,
+ * 1 = der Eintrag davor …) – vertraut wird den ersten n Stationen.
+ */
+export function proxyEinstellung(v: false | number): false | ((adresse: string, station: number) => boolean) {
+  return v === false ? false : (_adresse, station) => station < v;
+}
+
+/**
  * Steht ein Proxy davor, dem das Portal nicht vertraut (TRUST_PROXY nicht gesetzt)? Dann ist die „IP“ die des Proxys und
  * für alle Besucher gleich – Sperren je IP über alle Konten würden jeden treffen und unterbleiben deshalb.
  */
