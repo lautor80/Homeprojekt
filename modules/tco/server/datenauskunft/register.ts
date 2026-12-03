@@ -434,6 +434,46 @@ export const QUELLEN: Quelle[] = [
       { spalte: 'taetigkeit', titel: 'Tätigkeit' }, { spalte: 'status', titel: 'Status' }, { spalte: 'grund', titel: 'Grund' },
     ],
   },
+  {
+    id: 'arbeitsstunden', gruppe: G.verein, titel: 'Pflicht-Arbeitsstunden', tabelle: 'tco.as_stunden', bezug: 'adrnr', art: 'adrnr', sortierung: 't.datum, t.id',
+    felder: [
+      { spalte: 'datum', titel: 'Datum', art: 'datum' }, { spalte: 'stunden', titel: 'Stunden', art: 'zahl' }, { spalte: 'taetigkeit', titel: 'Tätigkeit' },
+      { spalte: 'quelle', titel: 'Erfasst durch' }, { spalte: 'status', titel: 'Status' }, { spalte: 'grund', titel: 'Grund der Ablehnung' },
+      { spalte: 'erfasst_am', titel: 'Erfasst am', art: 'zeitpunkt' }, { spalte: 'entschieden_am', titel: 'Entschieden am', art: 'zeitpunkt' },
+    ],
+  },
+  {
+    id: 'arbeitsstunden_befreiung', gruppe: G.verein, titel: 'Pflicht-Arbeitsstunden: Befreiungen', tabelle: 'tco.as_befreiungen', bezug: 'adrnr', art: 'adrnr',
+    sortierung: 't.jahr',
+    felder: [{ spalte: 'jahr', titel: 'Jahr', art: 'zahl' }, { spalte: 'grund', titel: 'Grund' }, { spalte: 'erfasst_am', titel: 'Erfasst am', art: 'zeitpunkt' }],
+  },
+  {
+    id: 'ehrungen', gruppe: G.verein, titel: 'Ehrungen', tabelle: 'tco.ehrungen', bezug: 'adrnr', art: 'adrnr', sortierung: 't.geehrt_am, t.id',
+    felder: [
+      { spalte: 'art', titel: 'Art' }, { spalte: 'zahl', titel: 'Jahre/Alter', art: 'zahl' }, { spalte: 'jahr', titel: 'Jahr', art: 'zahl' },
+      { spalte: 'anlass', titel: 'Anlass' }, { spalte: 'geehrt_am', titel: 'Geehrt am', art: 'datum' }, { spalte: 'geehrt_von', titel: 'Geehrt durch' },
+      { spalte: 'notiz', titel: 'Notiz' },
+    ],
+  },
+  {
+    id: 'inventar_ausleihe', gruppe: G.verein, titel: 'Inventar: Ausleihen', tabelle: 'tco.inv_ausleihe', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.inv_gegenstand g on g.id = t.gegenstand_id', sortierung: 't.ausgegeben_am, t.id',
+    felder: [
+      { spalte: 'inventarnummer', titel: 'Inventarnummer', sql: 'g.nummer' }, { spalte: 'gegenstand', titel: 'Gegenstand', sql: 'g.bezeichnung' },
+      { spalte: 'menge', titel: 'Menge', art: 'zahl' },
+      { spalte: 'ausgegeben_am', titel: 'Ausgegeben am', art: 'datum' }, { spalte: 'rueckgabe_geplant', titel: 'Rückgabe geplant', art: 'datum' },
+      { spalte: 'zurueck_am', titel: 'Zurück am', art: 'datum' }, { spalte: 'zurueck_zustand', titel: 'Zustand bei Rückgabe' }, { spalte: 'notiz', titel: 'Notiz' },
+    ],
+  },
+  {
+    id: 'sponsor', gruppe: G.verein, titel: 'Sponsor (verknüpfte Adresse)', tabelle: 'tco.spo_sponsoren', bezug: 'adrnr', art: 'adrnr', sortierung: 't.id',
+    nurVerwaltung: true, hinweis: 'Sponsorendaten mit Bezug zum Mitglied; die Notiz ist intern – vor der Herausgabe sichten.',
+    felder: [
+      { spalte: 'name', titel: 'Name/Firma' }, { spalte: 'ansprechpartner', titel: 'Ansprechpartner' }, { spalte: 'strasse', titel: 'Straße' },
+      { spalte: 'plz', titel: 'PLZ' }, { spalte: 'ort', titel: 'Ort' }, { spalte: 'telefon', titel: 'Telefon' }, { spalte: 'email', titel: 'E-Mail' },
+      { spalte: 'aktiv', titel: 'Aktiv', art: 'janein' }, { spalte: 'notiz', titel: 'Notiz' },
+    ],
+  },
 
   // ---------------------------------------------------------------- Kommunikation
   {
