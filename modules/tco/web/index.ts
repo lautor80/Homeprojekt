@@ -32,6 +32,8 @@ import { MeineMannschaftsmeldung } from './mannschaftsmeldung/MeineMannschaftsme
 import { Anmeldematrix } from './mannschaftsmeldung/Anmeldematrix';
 import { SpielpartnerFinden } from './spielpartner/SpielpartnerFinden';
 import { Jubilaeen, JubilaeenKapitel } from './jubilaeen/Jubilaeen';
+import { Arbeitsstunden } from './arbeitsstunden/Arbeitsstunden';
+import { MeineArbeitsstunden } from './arbeitsstunden/MeineArbeitsstunden';
 import { Turniere } from './turnier/Turniere';
 import { TurnierDetail } from './turnier/TurnierDetail';
 import { TurnierAnmeldung } from './turnier/TurnierAnmeldung';
@@ -202,6 +204,8 @@ const mod: WebModule = {
             { text: 'Mein Verzehr', icon: 'cart', path: '/tco/verzehr', permission: 'tco.verzehr:edit' },
             // eigene Zeiterfassung: Trainingszeiten (Trainer) und Projektstunden (Mitglieder) in einer App
             { text: 'Meine Zeiten', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
+            // Pflicht-Arbeitsstunden: eigener Stand und eigene Meldungen (die Verwaltung steht unter Mitglieder → Arbeitsstunden)
+            { text: 'Meine Arbeitsstunden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },
             { text: 'Schaden melden', icon: 'camera', path: '/tco/schaden', permission: 'tco.schaden:melden' },
             { text: 'Mannschaftsmeldung', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
             { text: 'Trainingsplan', icon: 'appointment-2', path: '/tco/mein-trainingsplan', permission: 'tco.trainingsplan:display' },
@@ -218,6 +222,8 @@ const mod: WebModule = {
             // Zugänge (#232, N3): Registrierungen von Mitgliedern und Hallennutzern, Zuordnung, EP3-Abgleich an einer Stelle
             { text: 'Zugänge', icon: 'add-employee', path: '/tco/zugaenge', permission: 'tco.registrierung:mitglied|tco.platz:admin' },
             { text: 'Mitgliedsbeiträge', icon: 'money-bills', path: '/tco/beitraege', permission: 'tco.beitraege:display' },
+            // Pflicht-Arbeitsstunden je Jahr: Soll, Ist, Fehlstunden und Betrag – reine Auswertung, keine Buchung
+            { text: 'Arbeitsstunden', icon: 'time-account', path: '/tco/arbeitsstunden', permission: 'tco.arbeitsstunden:display' },
             { text: 'Mitglieder-Analyse', icon: 'pie-chart', path: '/tco/analyse', permission: 'tco.analyse:display' },
             // runde Geburtstage, Vereinsjubiläen und Ehrungen – Geburtsdaten nur mit „Mitglieder anzeigen“
             { text: 'Geburtstage und Jubiläen', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
@@ -343,6 +349,8 @@ const mod: WebModule = {
     { path: '/tco/spielberichte/:id', component: Spielbericht, permission: 'tco.spielbericht:display' },
     { path: '/tco/mannschaftsmeldung', component: MeineMannschaftsmeldung, permission: 'tco.mannschaftsmeldung:melden' },
     { path: '/tco/spielpartner', component: SpielpartnerFinden, permission: 'tco.spielpartner:edit' },
+    { path: '/tco/arbeitsstunden', component: Arbeitsstunden, permission: 'tco.arbeitsstunden:display' },
+    { path: '/tco/meine-arbeitsstunden', component: MeineArbeitsstunden, permission: 'tco.arbeitsstunden:melden' },
     { path: '/tco/anmeldematrix', component: Anmeldematrix, permission: 'tco.anmeldematrix:display' },
     { path: '/tco/teilnehmer', component: Teilnehmer, permission: 'tco.teilnehmer:display' },
     { path: '/tco/upload', component: Upload, permission: 'tco.upload:execute' },
@@ -427,6 +435,8 @@ const mod: WebModule = {
     { text: 'Trainingsplan', subtitle: 'Wann ist Jugendtraining? Ferien, Feiertage, Sondertermine – als PDF', icon: 'appointment-2', path: '/tco/mein-trainingsplan', permission: 'tco.trainingsplan:display' },
     { text: 'Spielpartner finden', subtitle: 'Gesuch aufgeben, zusagen, passende Spieler für Einzel und Doppel finden', icon: 'collaborate', path: '/tco/spielpartner', permission: 'tco.spielpartner:edit' },
     { text: 'Geburtstage und Jubiläen', subtitle: 'Runde Geburtstage, Vereinsjubiläen, Ehrungen – Liste, CSV, Druck', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
+    { text: 'Meine Arbeitsstunden', subtitle: 'Stand des Jahres sehen und geleistete Stunden melden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },
+    { text: 'Arbeitsstunden', subtitle: 'Pflichtstunden je Jahr: Soll, Ist, Fehlstunden, Befreiungen, CSV', icon: 'time-account', path: '/tco/arbeitsstunden', permission: 'tco.arbeitsstunden:display' },
     { text: 'Schadensmeldungen', subtitle: 'Meldungen bearbeiten, Plätze sperren', icon: 'wrench', path: '/tco/instandhaltung', permission: 'tco.instandhaltung:display', kpi: kpiSchaden },
     { text: 'Zählerstände', subtitle: 'Strom, Gas, Wasser erfassen und auswerten', icon: 'measuring-point', path: '/tco/zaehler', permission: 'tco.zaehler:display', kpi: kpiZaehler },
     { text: 'Inventar', subtitle: 'Geräte und Material: Standort, Zustand, Ausleihe, Prüfungen', icon: 'inventory', path: '/tco/inventar', permission: 'tco.inventar:display' },
