@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  abgelaufen, buchbarFehler, darfOrt, gemeinsameZeiten, gesuchtBegrenzen, kurzName, lkPasst, minuten, moeglicheDauern, tagBuchbar, terminFehler, uhrzeit,
+  abgelaufen, buchbarFehler, darfOrt, endeFehler, spaetestesEnde, gemeinsameZeiten, gesuchtBegrenzen, kurzName, lkPasst, minuten, moeglicheDauern, tagBuchbar, terminFehler, uhrzeit,
   verfuegbar, verfuegbarText,
   wesentlichGeaendert, zeitenAusText, zeitenOrdnen, zeitenText, type TagPlatzKurz,
 } from '../../modules/tco/server/spielpartner/regeln.js';
@@ -152,4 +152,17 @@ test('Gesuch ändern: Termin, Ort, Spielform und Zahl der Mitspieler setzen Zusa
   assert.equal(wesentlichGeaendert(alt, { ...alt, ort: 'FREI' }), true);
   assert.equal(wesentlichGeaendert(alt, { ...alt, spielform: 'MIXED' }), true);
   assert.equal(wesentlichGeaendert(alt, { ...alt, gesucht: 2 }), true);
+});
+
+test('Enddatum eines Gesuchs ohne festen Termin: frei wählbar, höchstens 6 Monate in der Zukunft', () => {
+  assert.equal(spaetestesEnde('2026-12-03'), '2027-06-03');
+  assert.equal(spaetestesEnde('2026-08-31'), '2027-02-28', 'den 31. gibt es im Februar nicht → Monatsletzter');
+  assert.equal(spaetestesEnde('2027-08-31'), '2028-02-29', 'Schaltjahr');
+  assert.equal(spaetestesEnde('2026-06-30'), '2026-12-30');
+  const heute = '2026-12-03';
+  assert.equal(endeFehler('2026-12-03', heute), null, 'heute');
+  assert.equal(endeFehler('2027-06-03', heute), null, 'genau 6 Monate');
+  assert.match(endeFehler('2027-06-04', heute)!, /höchstens 6 Monate in der Zukunft.*bis 03\.06\.2027/);
+  assert.match(endeFehler('2026-12-02', heute)!, /Vergangenheit/);
+  assert.match(endeFehler('', heute)!, /Enddatum angeben/);
 });
