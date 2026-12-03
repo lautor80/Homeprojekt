@@ -31,6 +31,7 @@ import { Spielbericht } from './sport/Spielbericht';
 import { MeineMannschaftsmeldung } from './mannschaftsmeldung/MeineMannschaftsmeldung';
 import { Anmeldematrix } from './mannschaftsmeldung/Anmeldematrix';
 import { SpielpartnerFinden } from './spielpartner/SpielpartnerFinden';
+import { Jubilaeen, JubilaeenKapitel } from './jubilaeen/Jubilaeen';
 import { Turniere } from './turnier/Turniere';
 import { TurnierDetail } from './turnier/TurnierDetail';
 import { TurnierAnmeldung } from './turnier/TurnierAnmeldung';
@@ -165,6 +166,7 @@ const mod: WebModule = {
     { id: 'lsvs', text: 'LSVS-Bestandsmeldung', icon: 'official-service', permission: 'tco.lsvs:admin', component: LsvsKapitel },
     { id: 'zuwendung', text: 'Zuwendungsbestätigungen', icon: 'signature', permission: 'tco.zuwendung:admin', component: ZuwendungKapitel },
     { id: 'mahnwesen', text: 'Mahnwesen', icon: 'monitor-payments', permission: 'tco.mahnung:admin', component: MahnKapitel },
+    { id: 'jubilaeen', text: 'Geburtstage und Jubiläen', icon: 'favorite', permission: 'tco.jubilaeen:edit', component: JubilaeenKapitel },
   ],
   // Stufe 1: TC Oberthal · Stufe 2: Bereiche · Stufe 3: Apps – Gliederung wie die Rollenpflege (Rechtekatalog in
   // modules/tco/server/index.ts; lose Apps der Stufe 2 stehen dort im Bereich „Allgemein“), geprüft in
@@ -215,6 +217,8 @@ const mod: WebModule = {
             { text: 'Zugänge', icon: 'add-employee', path: '/tco/zugaenge', permission: 'tco.registrierung:mitglied|tco.platz:admin' },
             { text: 'Mitgliedsbeiträge', icon: 'money-bills', path: '/tco/beitraege', permission: 'tco.beitraege:display' },
             { text: 'Mitglieder-Analyse', icon: 'pie-chart', path: '/tco/analyse', permission: 'tco.analyse:display' },
+            // runde Geburtstage, Vereinsjubiläen und Ehrungen – Geburtsdaten nur mit „Mitglieder anzeigen“
+            { text: 'Geburtstage und Jubiläen', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
           ],
         },
         {
@@ -326,6 +330,7 @@ const mod: WebModule = {
     { path: '/tco/praesentationen', component: Praesentationen, permission: 'tco.praesentation:display' },
     { path: '/tco/spielerdaten', component: Spielerdaten, permission: 'tco.sport:display' },
     { path: '/tco/analyse', component: Analyse, permission: 'tco.analyse:display' },
+    { path: '/tco/jubilaeen', component: Jubilaeen, permission: 'tco.jubilaeen:display' },
     { path: '/tco/lsvs', component: Bestandsmeldung, permission: 'tco.lsvs:display' },
     { path: '/tco/turniere', component: Turniere, permission: 'tco.turnier:display' },
     { path: '/tco/turniere/:id', component: TurnierDetail, permission: 'tco.turnier:display' },
@@ -414,6 +419,7 @@ const mod: WebModule = {
     { text: 'Mannschaftsmeldung', subtitle: 'Für die nächste Saison angeben, in welchen Mannschaften du spielst', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
     { text: 'Trainingsplan', subtitle: 'Wann ist Jugendtraining? Ferien, Feiertage, Sondertermine – als PDF', icon: 'appointment-2', path: '/tco/mein-trainingsplan', permission: 'tco.trainingsplan:display' },
     { text: 'Spielpartner finden', subtitle: 'Gesuch aufgeben, zusagen, passende Spieler für Einzel und Doppel finden', icon: 'collaborate', path: '/tco/spielpartner', permission: 'tco.spielpartner:edit' },
+    { text: 'Geburtstage und Jubiläen', subtitle: 'Runde Geburtstage, Vereinsjubiläen, Ehrungen – Liste, CSV, Druck', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
     { text: 'Schadensmeldungen', subtitle: 'Meldungen bearbeiten, Plätze sperren', icon: 'wrench', path: '/tco/instandhaltung', permission: 'tco.instandhaltung:display', kpi: kpiSchaden },
     { text: 'Zählerstände', subtitle: 'Strom, Gas, Wasser erfassen und auswerten', icon: 'measuring-point', path: '/tco/zaehler', permission: 'tco.zaehler:display', kpi: kpiZaehler },
     { text: 'Sollstellungen', subtitle: 'Beitragseinzug per SEPA-Lastschrift', icon: 'collections-insight', path: '/tco/sollstellung', permission: 'tco.soll:display' },

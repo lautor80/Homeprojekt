@@ -61,6 +61,7 @@ import { P_TURNIER, turnierRoutes } from './turnier/routes.js';
 import { P_SB, spielberichtRoutes } from './sport/spielbericht-routes.js';
 import { mannschaftsmeldungRoutes, P_MM } from './mannschaftsmeldung/routes.js';
 import { P_SP, spielpartnerRoutes } from './spielpartner/routes.js';
+import { jubilaeenRoutes, P_JUB } from './jubilaeen/routes.js';
 import { haushaltRoutes, P_HH } from './haushalt/routes.js';
 import { P_PROJ, P_PZ, projekteRoutes } from './projekte/routes.js';
 import { zuwendungRoutes } from './zuwendung/routes.js';
@@ -197,6 +198,7 @@ async function routes(app: FastifyInstance) {
   await mannschaftsmeldungRoutes(app);
   await spielpartnerRoutes(app);
   await analyseRoutes(app);
+  await jubilaeenRoutes(app);
   await lsvsRoutes(app);
   await turnierRoutes(app);
   await zuwendungRoutes(app);
@@ -268,6 +270,8 @@ const tco: ServerModule = {
     { area: 'Mitglieder', app: 'Mitgliedsbeiträge', id: P_BEITRAEGE.display, text: 'Mitgliedsbeiträge (Beitragsstamm) anzeigen' },
     { area: 'Mitglieder', app: 'Mitgliedsbeiträge', id: P_BEITRAEGE.edit, text: 'Mitgliedsbeiträge pflegen: Beitragsarten, Beträge je Zeitraum, aktiv/inaktiv, Erstbefüllung aus Verträgen' },
     { area: 'Mitglieder', app: 'Mitglieder-Analyse', id: P_AN.display, text: 'Mitglieder-Analyse anzeigen (Auswertungen, Diagramme, CSV, Anzeigevarianten)' },
+    { area: 'Mitglieder', app: 'Geburtstage und Jubiläen', id: P_JUB.display, text: 'Geburtstage und Jubiläen ansehen: Vereinsjubiläen nach Eintrittsdatum, Ehrungen, CSV und Druckliste – runde Geburtstage, die Geburtstage der nächsten 30 Tage und Ehrungen zu Geburtstagen nur zusammen mit „Mitglieder anzeigen“', requires: [P_MG.display] },
+    { area: 'Mitglieder', app: 'Geburtstage und Jubiläen', id: P_JUB.edit, text: 'Ehrungen festhalten, ändern und zurücknehmen (geehrt am, durch wen, Notiz), sonstige Ehrungen erfassen; Stufen der runden Geburtstage und der Vereinsjubiläen pflegen – Administration → Einstellungen → TC Oberthal', requires: [P_JUB.display] },
 
     { area: 'Sport', app: 'Spielerdaten (nuLiga)', id: P_SPORT.display, text: 'Spielerdaten anzeigen: ID-Nr. und LK der Mitglieder' },
     { area: 'Sport', app: 'Spielerdaten (nuLiga)', id: P_SPORT.edit, text: 'nuLiga-Mitgliederdaten ablegen und ID-Nr./LK in die Mitglieder übernehmen', requires: [P_SPORT.display] },
@@ -480,6 +484,8 @@ const tco: ServerModule = {
     { type: 'RUNDSCHREIBEN', text: 'Rundschreiben an Mitglieder', permission: P_RS.display },
     { type: 'KUENDIGUNG', text: 'Kündigung durch das Mitglied (Freigabe)', permission: P_MG.display },
     { type: 'MG_AENDERUNG', text: 'Beitragswechsel/Jugendtraining durch das Mitglied (Freigabe)', permission: P_MG.display },
+    { type: 'EHRUNG', text: 'Ehrung eines Mitglieds (Geburtstag, Vereinsjubiläum, Sonstiges)', permission: P_MG.display },
+    { type: 'JUBILAEEN_CFG', text: 'Einstellungen Geburtstage und Jubiläen (Stufen)', permission: P_JUB.display },
     { type: 'TCO_MAILTEXT', text: 'E-Mail-Text des Vereins', permission: P.stammdaten },
     { type: 'SCHADEN', text: 'Schadensmeldung', permission: P_IH.display },
     { type: 'IH_ANLAGE', text: 'Anlage (Instandhaltung)', permission: P_IH.display },
