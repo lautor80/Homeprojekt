@@ -69,6 +69,7 @@ before(async () => {
     (${CARO}, 'Caro', 'Neu', ${`${J}-07-01`}, null, '1990-02-01', '853'),
     (${DORA}, 'Dora', 'Weg', '2015-01-01', ${`${J - 1}-12-31`}, '1985-02-01', '854'),
     (${EMIL}, 'Emil', 'Alt', '2000-01-01', null, ${`${J - 70}-02-01`}, '855')`;
+  await sql`insert into tco.mitgliedera (adrnr) values (${ANNA}), (${BEN}), (${CARO}), (${DORA}), (${EMIL}) on conflict do nothing`;
   for (const [u, a] of [['as-anna', ANNA], ['as-caro', CARO]]) {
     assert.equal((await admin('POST', '/api/admin/users', { username: u, displayName: u, password: 'start-passwort', roles: ['MITGLIED'] })).status, 200);
     await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) select id, ${a} from core.users where username = ${u}`;
