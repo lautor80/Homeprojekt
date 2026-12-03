@@ -14,9 +14,13 @@ export function QrDialog({ id, nummer, bezeichnung, standort, onClose }: { id: n
     const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR-Code ${esc(nummer)}</title>
       <style>body{font-family:Arial,Helvetica,sans-serif;text-align:center;margin:2rem}img{width:6cm;height:6cm}h1{font-size:16pt;margin:.5rem 0 0}p{margin:.25rem 0;font-size:11pt}</style>
-      </head><body><img src="${esc(new URL(QR_URL(id), window.location.origin).href)}" alt="QR-Code" onload="setTimeout(function(){window.print()},200)">
+      </head><body><img src="${esc(new URL(QR_URL(id), window.location.origin).href)}" alt="QR-Code">
       <h1>${esc(nummer)} · ${esc(bezeichnung)}</h1>${standort ? `<p>${esc(standort)}</p>` : ''}<p>Zählerstand erfassen: QR-Code scannen</p></body></html>`);
     w.document.close();
+    // Drucken, sobald das Bild da ist – von hier aus angestoßen (ein Skript im Dokument selbst ließe die Content-Security-Policy nicht zu)
+    const bild = w.document.querySelector('img');
+    const druck = () => setTimeout(() => w.print(), 200);
+    if (bild?.complete) druck(); else bild?.addEventListener('load', druck);
   }
   return (
     <Dialog open headerText={`QR-Code ${nummer}`} onClose={onClose} style={{ width: 'min(26rem, 96vw)' }}

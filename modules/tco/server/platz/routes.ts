@@ -219,6 +219,7 @@ export async function platzRoutes(app: FastifyInstance) {
     };
   });
   app.get('/platz/registrierung/frei', async (req) => {
+    regLimit(`${req.ip}|frei`, 120);   // Tippen im Formular fragt mehrfach – aber kein Durchprobieren von Benutzernamen
     const { benutzername } = z.object({ benutzername: z.string().trim().min(3).max(50) }).parse(req.query);
     return { frei: await benutzernameFrei(DB, benutzername) };
   });
@@ -237,7 +238,10 @@ export async function platzRoutes(app: FastifyInstance) {
     if (b.art === 'MITGLIED' && !b.geburtsdatum) throw new BusinessError('Bitte das Geburtsdatum angeben.');
     const t = await bestandFinden(DB, b.art, b.email, b.geburtsdatum);
     // kein Vorschlag für den Benutzernamen: er wird frei gewählt (und verriete sonst, ob die E-Mail schon als Anmeldename vergeben ist)
-    return t ? { treffer: true, name: `${t.vorname} ${t.nachname.slice(0, 1)}.`.trim() } : { treffer: false };
+    // Name nur bei Mitgliedern (E-Mail UND Geburtsdatum bekannt). Bei Hallenkunden genügt die E-Mail-Adresse für den
+    // Treffer – wem sie gehört, verrät die Antwort nicht.
+    if (!t) return { treffer: false };
+    return b.art === 'MITGLIED' ? { treffer: true, name: `${t.vorname} ${t.nachname.slice(0, 1)}.`.trim() } : { treffer: true };
   });
   app.post('/platz/registrierung', async (req) => {
     regLimit(req.ip, 15);

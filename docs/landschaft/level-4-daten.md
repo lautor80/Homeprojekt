@@ -13,7 +13,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `core.roles` | ● |  | ● |  |  |  |  |  | ● |  | ● |  | ● | ● |
 | `core.sessions` | ● |  |  |  |  |  |  |  |  |  | ● | ● | ● |  |
 | `core.settings` |  |  |  |  |  |  |  |  |  |  | ● | ● |  |  |
-| `core.sperren` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
+| `core.sperren` |  |  | ● |  |  |  |  |  |  |  | ● | ● |  | ● |
 | `core.user_roles` | ● |  | ● |  |  |  |  | ● | ● |  | ● | ● | ● | ● |
 | `core.users` | ● |  | ● | ● |  |  |  | ● | ● | ● | ● | ● | ● | ● |
 | `tco.abo_saison` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |

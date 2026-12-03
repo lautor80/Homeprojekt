@@ -1,0 +1,78 @@
+/** Härtung nach außen – reine Logik (ohne Datenbank): Header, Proxy-Vertrauen, Zähler der Sperren */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CSP, HSTS, Zaehler, proxyOhneVertrauen, proxyVertrauen, sicherheitsHeader } from '../src/sicherheit.js';
+
+test('Sicherheits-Header: Grundschutz immer, HSTS nur über HTTPS, CSP nur für HTML und nur eingeschaltet', () => {
+  const daten = sicherheitsHeader({ https: false, html: false, csp: true });
+  assert.equal(daten['x-content-type-options'], 'nosniff');
+  assert.equal(daten['x-frame-options'], 'SAMEORIGIN');
+  assert.equal(daten['referrer-policy'], 'same-origin');
+  assert.ok(daten['permissions-policy']);
+  assert.equal(daten['strict-transport-security'], undefined, 'kein HSTS über HTTP');
+  assert.equal(daten['content-security-policy'], undefined, 'keine CSP für Daten und PDFs');
+
+  const seite = sicherheitsHeader({ https: true, html: true, csp: true });
+  assert.equal(seite['strict-transport-security'], HSTS);
+  assert.equal(seite['content-security-policy'], CSP);
+
+  assert.equal(sicherheitsHeader({ https: true, html: true, csp: false })['content-security-policy'], undefined, 'Schalter aus');
+  assert.equal(sicherheitsHeader({ https: true, html: true, csp: true, vorhanden: true })['content-security-policy'], undefined, 'eigene CSP der Route bleibt');
+});
+
+test('CSP: Skripte nur vom Portal, kein Einbetten in fremde Seiten, PDF-Vorschau und eingebettete Bilder bleiben möglich', () => {
+  const teile = Object.fromEntries(CSP.split('; ').map((t) => [t.split(' ')[0], t.split(' ').slice(1)]));
+  assert.deepEqual(teile['script-src'], ["'self'"], 'weder eingebettete Skripte noch eval noch fremde Quellen');
+  assert.deepEqual(teile['frame-ancestors'], ["'self'"]);
+  assert.deepEqual(teile['base-uri'], ["'self'"]);
+  assert.deepEqual(teile['form-action'], ["'self'"]);
+  assert.ok(teile['frame-src'].includes('blob:'), 'PDF-Vorschau im Dialog');
+  assert.ok(teile['img-src'].includes('data:') && teile['img-src'].includes('blob:'), 'Logo und QR-Codes');
+  assert.ok(teile['style-src'].includes("'unsafe-inline'"), 'UI5 setzt Formatvorlagen zur Laufzeit');
+  assert.ok(!CSP.includes('*') && !CSP.includes('http'), 'keine fremden Adressen');
+});
+
+test('TRUST_PROXY: „true“ heißt genau eine Station, eine Zahl so viele, alles andere kein Vertrauen', () => {
+  assert.equal(proxyVertrauen('true'), 1);
+  assert.equal(proxyVertrauen(' TRUE '), 1);
+  assert.equal(proxyVertrauen('2'), 2);
+  for (const v of [undefined, '', 'false', '0', 'ja', '-1', '1.5', '999']) assert.equal(proxyVertrauen(v), false, String(v));
+});
+
+test('Proxy ohne Vertrauen: X-Forwarded-For vorhanden, aber TRUST_PROXY aus', () => {
+  assert.equal(proxyOhneVertrauen(false, { 'x-forwarded-for': '203.0.113.5' }), true);
+  assert.equal(proxyOhneVertrauen(false, {}), false);
+  assert.equal(proxyOhneVertrauen(1, { 'x-forwarded-for': '203.0.113.5' }), false);
+});
+
+test('Zähler: zählt je Schlüssel im Zeitfenster und beginnt danach neu', () => {
+  let t = 1_000_000;
+  const z = new Zaehler(1000, 100, () => t);
+  assert.equal(z.stand('a'), 0);
+  assert.equal(z.zaehlen('a'), 1);
+  assert.equal(z.zaehlen('a'), 2);
+  assert.equal(z.zaehlen('b'), 1);
+  assert.equal(z.voll('a', 2), true);
+  assert.equal(z.voll('a', 3), false);
+  t += 999;
+  assert.equal(z.stand('a'), 2, 'Fenster läuft ab dem ersten Vorgang');
+  t += 1;
+  assert.equal(z.stand('a'), 0, 'abgelaufen');
+  assert.equal(z.zaehlen('a'), 1);
+  z.loeschen('a');
+  assert.equal(z.stand('a'), 0);
+});
+
+test('Zähler: Speicher ist gedeckelt – erfundene Schlüssel verdrängen die ältesten, abgelaufene verschwinden', () => {
+  let t = 5_000_000;
+  const z = new Zaehler(10_000, 50, () => t);
+  for (let i = 0; i < 49; i++) z.zaehlen(`alt${i}`);
+  z.zaehlen('alt0');                       // wieder benutzt: zählt als jüngster
+  for (let i = 0; i < 500; i++) z.zaehlen(`neu${i}`);
+  assert.ok(z.groesse <= 50, `höchstens 50 Einträge, sind ${z.groesse}`);
+  assert.equal(z.stand('neu499'), 1, 'der jüngste bleibt');
+  assert.equal(z.stand('alt1'), 0, 'der älteste ist verdrängt');
+  t += 70_000;                             // alles abgelaufen, Putzen nach einer Minute
+  z.zaehlen('frisch');
+  assert.equal(z.groesse, 1);
+});

@@ -1,0 +1,114 @@
+/**
+ * Härtung nach außen – reine Funktionen ohne weitere Importe (Tests: server/test/sicherheit.test.ts).
+ *
+ *  - Sicherheits-Header für jede Antwort (app.ts): HSTS, Schutz gegen Einbetten in fremde Seiten, kein Typ-Raten,
+ *    Referrer nur innerhalb des Portals (Einmal-Links stehen in der Adresse), Content-Security-Policy für die Oberfläche
+ *  - Vertrauen in den Reverse Proxy (config.ts): wie viele Stationen X-Forwarded-For setzen dürfen
+ *  - Zähler für Sperren (Anmeldung, API-Schlüssel, „Passwort vergessen“): begrenzter Speicher, abgelaufene Einträge
+ *    werden entfernt – sonst ließe sich der Server mit erfundenen Benutzernamen füllen
+ */
+
+/** Funktionsschalter (Administration → Einstellungen → Funktionen): Content-Security-Policy der Oberfläche */
+export const F_CSP = 'core.sicherheit.csp';
+
+/**
+ * Content-Security-Policy der Oberfläche: Skripte nur vom Portal selbst (eingeschleustes Skript läuft nicht),
+ * Bilder/Schriften auch eingebettet (Logo, QR-Codes), PDF-Vorschau über blob:, keine fremden Ziele, kein Einbetten
+ * des Portals in fremde Seiten. Formatvorlagen dürfen eingebettet sein (UI5 setzt sie zur Laufzeit).
+ */
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "frame-src 'self' blob: data:",
+  "object-src 'self' blob:",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+
+/** HSTS: ein halbes Jahr, ohne Subdomains (andere Dienste der Domain bleiben unberührt) */
+export const HSTS = 'max-age=15552000';
+
+/**
+ * Header für eine Antwort. `https`: Anfrage kam verschlüsselt (bzw. SECURE_COOKIES=true) – nur dann HSTS.
+ * `html`: Antwort ist eine HTML-Seite – nur dort wirkt die CSP (PDFs und Daten bleiben unberührt).
+ * `csp`: Funktionsschalter an. `vorhanden`: Die Route hat schon eine eigene CSP gesetzt (z. B. Vorschau fremder Dateien).
+ */
+export function sicherheitsHeader(o: { https: boolean; html: boolean; csp: boolean; vorhanden?: boolean }): Record<string, string> {
+  const h: Record<string, string> = {
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'SAMEORIGIN',
+    'referrer-policy': 'same-origin',
+    'permissions-policy': 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()',
+  };
+  if (o.https) h['strict-transport-security'] = HSTS;
+  if (o.html && o.csp && !o.vorhanden) h['content-security-policy'] = CSP;
+  return h;
+}
+
+/**
+ * TRUST_PROXY → Einstellung für Fastify. „true“ heißt: genau EINE Station davor (Caddy, Nginx Proxy Manager, Pangolin/
+ * Traefik) – es zählt der Eintrag, den dieser Proxy selbst an X-Forwarded-For angehängt hat; was der Besucher mitschickt,
+ * bleibt wirkungslos. Eine Zahl nennt die Anzahl der Stationen (z. B. 2 bei CDN + Proxy). Alles andere: kein Vertrauen.
+ */
+export function proxyVertrauen(v: string | undefined): false | number {
+  const s = (v ?? '').trim().toLowerCase();
+  if (s === 'true') return 1;
+  if (/^\d{1,2}$/.test(s) && Number(s) > 0) return Number(s);
+  return false;
+}
+
+/**
+ * Steht ein Proxy davor, dem das Portal nicht vertraut (TRUST_PROXY nicht gesetzt)? Dann ist die „IP“ die des Proxys und
+ * für alle Besucher gleich – Sperren je IP über alle Konten würden jeden treffen und unterbleiben deshalb.
+ */
+export const proxyOhneVertrauen = (trustProxy: false | number, headers: Record<string, unknown>): boolean =>
+  trustProxy === false && !!headers['x-forwarded-for'];
+
+/**
+ * Zähler je Schlüssel in einem Zeitfenster (im Speicher). Abgelaufene Einträge werden beim Schreiben entfernt, die
+ * Anzahl der Einträge ist gedeckelt (die ältesten fallen heraus).
+ */
+export class Zaehler {
+  private readonly m = new Map<string, { n: number; bis: number }>();
+  private geputzt = 0;
+  constructor(private readonly fensterMs: number, private readonly maxEintraege = 20_000, private readonly jetzt: () => number = Date.now) {}
+
+  /** Stand im laufenden Fenster (0 = nichts oder abgelaufen) */
+  stand(key: string): number {
+    const v = this.m.get(key);
+    return v && v.bis > this.jetzt() ? v.n : 0;
+  }
+  /** Ist die Grenze erreicht? (zählt nicht) */
+  voll(key: string, max: number): boolean { return this.stand(key) >= max; }
+  /** zählt einen Vorgang und liefert den neuen Stand */
+  zaehlen(key: string): number {
+    const t = this.jetzt();
+    this.putzen(t);
+    const v = this.m.get(key);
+    const cur = v && v.bis > t ? v : { n: 0, bis: t + this.fensterMs };
+    cur.n++;
+    this.m.delete(key);   // ans Ende: Reihenfolge = zuletzt benutzt
+    this.m.set(key, cur);
+    return cur.n;
+  }
+  loeschen(key: string): void { this.m.delete(key); }
+  get groesse(): number { return this.m.size; }
+
+  private putzen(t: number): void {
+    if (this.m.size < this.maxEintraege && t - this.geputzt < 60_000) return;
+    this.geputzt = t;
+    for (const [k, v] of this.m) if (v.bis <= t) this.m.delete(k);
+    // immer noch zu viele (Angriff mit erfundenen Schlüsseln): die am längsten unbenutzten entfernen
+    for (const k of this.m.keys()) {
+      if (this.m.size < this.maxEintraege) break;
+      this.m.delete(k);
+    }
+  }
+}

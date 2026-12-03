@@ -34,6 +34,8 @@ import { laeuft, stoerungMelden } from './lib/hinweise.js';
 import { paperlessMelder } from './lib/paperless.js';
 import { schalterLaden } from './lib/funktionen.js';
 import { GesperrtError } from './sperren.js';
+import { F_CSP, sicherheitsHeader } from './sicherheit.js';
+import { funktionAktiv } from './funktionsschalter.js';
 
 export async function buildApp(opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({
@@ -43,6 +45,18 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   });
 
   await app.register(cookie);
+
+  // Sicherheits-Header für jede Antwort (sicherheit.ts): HSTS nur über HTTPS, CSP nur für HTML-Seiten und nur,
+  // wenn der Schalter „Content-Security-Policy“ an ist (Administration → Einstellungen → Funktionen)
+  app.addHook('onSend', async (req, reply, payload) => {
+    const typ = String(reply.getHeader('content-type') ?? '');
+    const kopf = sicherheitsHeader({
+      https: config.secureCookies || req.protocol === 'https', html: typ.startsWith('text/html'),
+      csp: funktionAktiv(F_CSP), vorhanden: reply.hasHeader('content-security-policy'),
+    });
+    for (const [name, wert] of Object.entries(kopf)) if (!reply.hasHeader(name)) reply.header(name, wert);
+    return payload;
+  });
   registerKontext(app);
   registerAuth(app);
   registerFunktionen(app);
