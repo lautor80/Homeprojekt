@@ -320,6 +320,30 @@ test('Spielerprofile: sichtbar nur mit eigenem Profil, gemeinsame Zeiten, Anfrag
   assert.equal((await anna('GET', `${S}/profil`)).status, 200);
 });
 
+test('Gesuch ohne festen Termin: Enddatum frei wählbar, höchstens 6 Monate im Voraus, ohne Angabe 14 Tage', async () => {
+  const flex = (mehr: object = {}) => ({ spielform: 'EINZEL', ort: 'HALLE', zeit_text: 'am Wochenende', ...mehr });
+  const ende = async (id: number) => (await sql`select gueltig_bis::text as g from tco.sp_gesuche where id = ${id}`)[0].g;
+  let r = await caro('POST', `${S}/gesuche`, flex({ gueltig_bis: tag(200) }));
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /höchstens 6 Monate in der Zukunft/);
+  assert.equal((await caro('POST', `${S}/gesuche`, flex({ gueltig_bis: tag(-1) }))).status, 400);
+  r = await caro('POST', `${S}/gesuche`, flex({ gueltig_bis: tag(150) }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.id as number;
+  assert.equal(await ende(id), tag(150));
+  assert.ok(((await ben('GET', S)).body.gesuche as (G & { gueltig_bis: string })[]).some((g) => g.id === id && g.gueltig_bis === tag(150)), 'steht mit Enddatum am Brett');
+  // ändern: Enddatum verkürzen ist möglich, über 6 Monate nicht
+  r = await caro('PUT', `${S}/gesuche/${id}`, flex({ gueltig_bis: tag(30) }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.text, 'Gesuch geändert.');
+  assert.equal(await ende(id), tag(30));
+  assert.equal((await caro('PUT', `${S}/gesuche/${id}`, flex({ gueltig_bis: tag(200) }))).status, 400);
+  // ohne Angabe: 14 Tage
+  r = await caro('POST', `${S}/gesuche`, flex({ zeit_text: 'vormittags' }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(await ende(r.body.id), tag(14));
+});
+
 test('höchstens fünf offene Gesuche je Person', async () => {
   const [{ n }] = await sql`select count(*)::int as n from tco.sp_gesuche g join core.users u on u.id = g.benutzer_id where u.username = 'sp-erik' and g.status = 'OFFEN'`;
   for (let i = n; i < 5; i++) assert.equal((await erik('POST', `${S}/gesuche`, fest(7 + i))).status, 200);

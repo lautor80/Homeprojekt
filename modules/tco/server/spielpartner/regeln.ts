@@ -60,6 +60,27 @@ export function lkPasst(lk: number | null | undefined, von: number | null | unde
   return true;
 }
 
+/** Gesuch ohne festen Termin: „gültig bis“ ist frei wählbar, ohne Angabe 14 Tage, höchstens 6 Monate im Voraus */
+export const ENDE_TAGE = 14;
+export const ENDE_MONATE = 6;
+
+/** spätestes „gültig bis“: heute + 6 Monate; gibt es den Tag im Zielmonat nicht (31.08. → Februar), der Monatsletzte */
+export function spaetestesEnde(heute: string): string {
+  const [j, m, t] = heute.split('-').map(Number);
+  const ziel = new Date(Date.UTC(j, m - 1 + ENDE_MONATE, 1));
+  const letzter = new Date(Date.UTC(ziel.getUTCFullYear(), ziel.getUTCMonth() + 1, 0)).getUTCDate();
+  return `${ziel.getUTCFullYear()}-${String(ziel.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(t, letzter)).padStart(2, '0')}`;
+}
+
+/** „gültig bis“ prüfen – Text des Fehlers oder null */
+export function endeFehler(gueltigBis: string, heute: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(gueltigBis)) return 'Bitte ein Enddatum angeben.';
+  if (gueltigBis < heute) return 'Das Enddatum liegt in der Vergangenheit.';
+  const max = spaetestesEnde(heute);
+  if (gueltigBis > max) return `Das Enddatum darf höchstens ${ENDE_MONATE} Monate in der Zukunft liegen (bis ${max.slice(8)}.${max.slice(5, 7)}.${max.slice(0, 4)}).`;
+  return null;
+}
+
 /** Abgelaufen: fester Termin nach seinem Beginn, flexibles Gesuch nach „gültig bis“ */
 export function abgelaufen(g: { datum: string | null; von: number | null; gueltig_bis: string }, heute: string, jetztMin: number): boolean {
   if (g.datum) return g.datum < heute || (g.datum === heute && (g.von ?? 0) <= jetztMin);

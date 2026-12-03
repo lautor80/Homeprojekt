@@ -8,7 +8,7 @@ import { kontaktLesen } from '../kommunikation.js';
 import { ichLesen, jetzt, tagLesen, type Ich } from '../platz/logik.js';
 import type { Db } from '../verein.js';
 import {
-  abgelaufen, darfOrt, gemeinsameZeiten, gesuchtBegrenzen, kurzName, ORT_TEXT, SPIELFORM_TEXT, terminFehler, uhrzeit, verfuegbar, verfuegbarText, wesentlichGeaendert,
+  abgelaufen, darfOrt, ENDE_TAGE, endeFehler, gemeinsameZeiten, gesuchtBegrenzen, kurzName, ORT_TEXT, SPIELFORM_TEXT, terminFehler, uhrzeit, verfuegbar, verfuegbarText, wesentlichGeaendert,
   tagBuchbar, zeitenAusText, zeitenOrdnen, zeitenText, type Ort, type Spielform, type Verfuegbar,
 } from './regeln.js';
 
@@ -16,8 +16,6 @@ import {
 type Teil = ReturnType<Db['unsafe']>;
 
 export const MAX_OFFEN = 5;
-export const FLEX_TAGE = 14;
-export const FLEX_MAX = 60;
 
 export interface Wer { benutzerId: string; adrnr: string; name: string; mitglied: boolean; lk: number | null; ich: Ich }
 /** Nachricht an einen Benutzer (Push und E-Mail) – verschickt wird nach der Transaktion */
@@ -169,9 +167,10 @@ async function gesuchPruefen(tx: Db, wer: Wer, e: GesuchEingabe, s: Schalter, pl
     return { datum: e.datum, von, bis, gueltig: e.datum, hinweis };
   }
   if (!e.zeit_text.trim()) throw new BusinessError('Bitte angeben, wann es ungefähr passt (z. B. „abends unter der Woche“).');
-  const gueltig = e.gueltig_bis ?? addTage(j.datum, FLEX_TAGE);
-  if (gueltig < j.datum) throw new BusinessError('„Gültig bis“ liegt in der Vergangenheit.');
-  if (gueltig > addTage(j.datum, FLEX_MAX)) throw new BusinessError(`Ein Gesuch ohne festen Termin bleibt höchstens ${FLEX_MAX} Tage sichtbar.`);
+  // Enddatum frei wählbar, ohne Angabe 14 Tage, höchstens 6 Monate im Voraus
+  const gueltig = e.gueltig_bis ?? addTage(j.datum, ENDE_TAGE);
+  const ende = endeFehler(gueltig, j.datum);
+  if (ende) throw new BusinessError(ende);
   return { datum: null, von: null, bis: null, gueltig, hinweis: '' };
 }
 

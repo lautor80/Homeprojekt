@@ -9,7 +9,7 @@ import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { hhmm, Kalender, min, tagPlus, tagText, type TagPlatz } from '../platz/PlatzBuchen';
 import {
-  lkPasst, moeglicheDauern, ORT_TEXT, SPIELFORM_TEXT, TAGE, TAGESZEITEN, type Ort, type Spielform,
+  ENDE_MONATE, ENDE_TAGE, lkPasst, moeglicheDauern, spaetestesEnde, ORT_TEXT, SPIELFORM_TEXT, TAGE, TAGESZEITEN, type Ort, type Spielform,
 } from '../../server/spielpartner/regeln';
 import './spielpartner.css';
 
@@ -113,6 +113,8 @@ function GesuchFormular({ ich, gesuch: g, onFertig, onAbbruch }: { ich: Daten['i
   /** Platz, auf dem die Zeit angetippt wurde – seine Einstellungen bestimmen die wählbaren Dauern */
   const [platzId, setPlatzId] = useState<number | null>(null);
   const [zeitText, setZeitText] = useState(g?.zeit_text ?? '');
+  // Gesuch ohne festen Termin: Enddatum frei wählbar, höchstens 6 Monate im Voraus
+  const [gueltigBis, setGueltigBis] = useState(g && !g.datum && g.gueltig_bis >= heute() ? g.gueltig_bis : tagPlus(heute(), ENDE_TAGE));
   const [ort, setOrt] = useState<Ort>(g?.ort ?? 'HALLE');
   const [lkVon, setLkVon] = useState(g ? lkAlt(g.lk_von) : ich.lk == null ? '' : String(Math.max(1, Math.floor(ich.lk - 3))));
   const [lkBis, setLkBis] = useState(g ? lkAlt(g.lk_bis) : ich.lk == null ? '' : String(Math.min(25, Math.ceil(ich.lk + 3))));
@@ -163,7 +165,7 @@ function GesuchFormular({ ich, gesuch: g, onFertig, onAbbruch }: { ich: Daten['i
     try {
       const eingabe = {
         spielform, gesucht: spielform === 'EINZEL' ? 1 : gesucht, datum: fest ? datum || null : null, von: fest ? von : null, bis: fest ? bis : null,
-        zeit_text: fest ? '' : zeitText, ort, lk_von: zahl(lkVon), lk_bis: zahl(lkBis), nachricht, kontakt_zeigen: kontakt,
+        zeit_text: fest ? '' : zeitText, gueltig_bis: fest ? null : gueltigBis, ort, lk_von: zahl(lkVon), lk_bis: zahl(lkBis), nachricht, kontakt_zeigen: kontakt,
       };
       const r = g ? await api.put<{ text: string }>(`${SP}/gesuche/${g.id}`, eingabe) : await api.post<{ text: string }>(`${SP}/gesuche`, eingabe);
       toast(r.text, 6000); onFertig();
@@ -254,7 +256,19 @@ function GesuchFormular({ ich, gesuch: g, onFertig, onAbbruch }: { ich: Daten['i
         {!fest && (
           <label className="portal-sp__breit">Wann passt es ungefähr?
             <input className="portal-sp__feld" maxLength={120} value={zeitText} placeholder="z. B. abends unter der Woche" onChange={(e) => setZeitText(e.target.value)} />
-            <Text className="portal-muted portal-small">Bleibt 14 Tage sichtbar.</Text></label>
+          </label>
+        )}
+        {!fest && (
+          <div className="portal-sp__breit"><span>Gültig bis</span>
+            <div className="portal-sp__zeile">
+              <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={gueltigBis} minDate={heute()} maxDate={spaetestesEnde(heute())} style={{ width: '9.5rem' }}
+                          accessibleName="Gültig bis" onChange={(e) => e.detail.valid && e.detail.value && setGueltigBis(e.detail.value)} />
+              <Wahl name="Gültig bis – Vorschläge" wert={gueltigBis}
+                    werte={[[tagPlus(heute(), ENDE_TAGE), '2 Wochen'], [tagPlus(heute(), 30), '1 Monat'], [tagPlus(heute(), 91), '3 Monate'], [spaetestesEnde(heute()), `${ENDE_MONATE} Monate`]]}
+                    onWahl={setGueltigBis} />
+            </div>
+            <Text className="portal-muted portal-small">Bis einschließlich diesem Tag steht das Gesuch am Brett – höchstens {ENDE_MONATE} Monate im Voraus (bis {dat(spaetestesEnde(heute()))}).</Text>
+          </div>
         )}
         {ich.mitglied && (
           <>
@@ -275,7 +289,7 @@ function GesuchFormular({ ich, gesuch: g, onFertig, onAbbruch }: { ich: Daten['i
       </Text>
       <div className="portal-sp__zeile" style={{ justifyContent: 'flex-end', marginTop: '0.75rem' }}>
         <Button design="Transparent" disabled={busy} onClick={onAbbruch}>Abbrechen</Button>
-        <Button design="Emphasized" disabled={busy || (fest && (!datum || !von || !bis))} onClick={senden}>{g ? 'Sichern' : 'Veröffentlichen'}</Button>
+        <Button design="Emphasized" disabled={busy || (fest ? !datum || !von || !bis : !gueltigBis)} onClick={senden}>{g ? 'Sichern' : 'Veröffentlichen'}</Button>
       </div>
     </Section>
   );
