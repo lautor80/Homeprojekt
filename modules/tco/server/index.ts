@@ -61,6 +61,7 @@ import { P_TURNIER, turnierRoutes } from './turnier/routes.js';
 import { P_SB, spielberichtRoutes } from './sport/spielbericht-routes.js';
 import { mannschaftsmeldungRoutes, P_MM } from './mannschaftsmeldung/routes.js';
 import { P_SP, spielpartnerRoutes } from './spielpartner/routes.js';
+import { arbeitsstundenRoutes, P_AS } from './arbeitsstunden/routes.js';
 import { haushaltRoutes, P_HH } from './haushalt/routes.js';
 import { P_PROJ, P_PZ, projekteRoutes } from './projekte/routes.js';
 import { zuwendungRoutes } from './zuwendung/routes.js';
@@ -196,6 +197,7 @@ async function routes(app: FastifyInstance) {
   await spielberichtRoutes(app);
   await mannschaftsmeldungRoutes(app);
   await spielpartnerRoutes(app);
+  await arbeitsstundenRoutes(app);
   await analyseRoutes(app);
   await lsvsRoutes(app);
   await turnierRoutes(app);
@@ -247,6 +249,8 @@ const tco: ServerModule = {
       text: 'Training: eigene Trainingszeiten zurückmelden und eigene Zeitnachweise ansehen – nur für den Trainer, dem der eigene Benutzer zugeordnet ist' },
     { area: 'Mein Bereich', app: 'Meine Zeiten', id: P_PZ.edit,
       text: 'Projekt: eigene, unbezahlte Arbeitsstunden auf Projekte melden, in denen das eigene Mitglied eingeplant ist (oder die für alle offen sind); eigene Meldungen ansehen und zurückziehen' },
+    { area: 'Mein Bereich', app: 'Meine Arbeitsstunden', id: P_AS.melden,
+      text: 'Eigene Pflicht-Arbeitsstunden: Stand des Jahres sehen (Soll, geleistet, Fehlstunden, voraussichtlicher Betrag), eigene Stunden melden und unbestätigte Meldungen zurückziehen (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Mein Bereich', app: 'Schaden melden', id: P_IH.melden, text: 'Schäden an der Anlage melden (mit Fotos, auch per QR-Code an der Anlage) und den Stand der eigenen Meldungen sehen' },
     { area: 'Mein Bereich', app: 'Mannschaftsmeldung', id: P_MM.melden, text: 'An der Mannschaftsmeldung teilnehmen: je Mannschaft (Altersklasse) fest, Ersatz oder nicht angeben – für sich und die eigene Familie, solange die Abfrage offen ist' },
     { area: 'Mein Bereich', app: 'Trainingsplan', id: P_TP.display, text: 'Freigegebene Trainingspläne des Jugendtrainings ansehen und als PDF herunterladen: Jahreskalender mit Schulferien, Feiertagen und Sonderterminen' },
@@ -267,6 +271,8 @@ const tco: ServerModule = {
     { area: 'Mitglieder', app: 'Zugänge', id: P_REG, text: 'Registrierungen von Mitgliedern prüfen (Abgleich Geburtsdatum/Mitgliedsnummer), freigeben (Rolle Mitglied) oder ablehnen – Aufgabe des Kassenwarts' },
     { area: 'Mitglieder', app: 'Mitgliedsbeiträge', id: P_BEITRAEGE.display, text: 'Mitgliedsbeiträge (Beitragsstamm) anzeigen' },
     { area: 'Mitglieder', app: 'Mitgliedsbeiträge', id: P_BEITRAEGE.edit, text: 'Mitgliedsbeiträge pflegen: Beitragsarten, Beträge je Zeitraum, aktiv/inaktiv, Erstbefüllung aus Verträgen' },
+    { area: 'Mitglieder', app: 'Arbeitsstunden', id: P_AS.display, text: 'Pflicht-Arbeitsstunden ansehen: Jahresübersicht je Mitglied mit Soll, Ist (eigene Stunden und angerechnete Projektstunden), Fehlstunden und Betrag, Befreiungen mit Grund, CSV – reine Auswertung, keine Buchung' },
+    { area: 'Mitglieder', app: 'Arbeitsstunden', id: P_AS.edit, text: 'Pflicht-Arbeitsstunden pflegen: Einstellungen je Jahr (Soll, Betrag je Fehlstunde, Altersgrenzen, Anrechnung der Projektstunden), Befreiungen, Stunden für Mitglieder erfassen, Meldungen bestätigen oder ablehnen', requires: [P_AS.display] },
     { area: 'Mitglieder', app: 'Mitglieder-Analyse', id: P_AN.display, text: 'Mitglieder-Analyse anzeigen (Auswertungen, Diagramme, CSV, Anzeigevarianten)' },
 
     { area: 'Sport', app: 'Spielerdaten (nuLiga)', id: P_SPORT.display, text: 'Spielerdaten anzeigen: ID-Nr. und LK der Mitglieder' },
@@ -475,6 +481,8 @@ const tco: ServerModule = {
     { type: 'PROZESSPLAN', text: 'Prozesslandschaft (U-Bahnplan: Knoten, Linien, Verbindungen)', permission: P_PP.display },
     { type: 'CL_KATEGORIE', text: 'Kategorie einer Checkliste', permission: P_CL.display },
     { type: 'KAL_EINLADUNG', text: 'Einladung zu einer Veranstaltung (Versand)', permission: P_KAL.edit },
+    { type: 'ARBEITSSTUNDEN', text: 'Arbeitsstunden eines Mitglieds (Stunden, Befreiungen)', permission: P_AS.display },
+    { type: 'AS_CFG', text: 'Einstellungen Arbeitsstunden (je Jahr)', permission: P_AS.display },
     { type: 'MITGLIED', text: 'Mitglied', permission: P_MG.display, sperrtAuch: ['SCHLUESSEL', 'KOMMPREF'] },
     { type: 'MG_FAMILIE', text: 'Familienverknüpfung zwischen zwei Personen', permission: P_MG.display },
     { type: 'RUNDSCHREIBEN', text: 'Rundschreiben an Mitglieder', permission: P_RS.display },

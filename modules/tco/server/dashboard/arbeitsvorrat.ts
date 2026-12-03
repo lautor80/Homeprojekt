@@ -27,6 +27,7 @@ import { aufgaben as schluesselAufgaben, P_SCHL } from '../schluessel/logik.js';
 import { aufgaben as haushaltAufgaben, cfgLesen as haushaltCfg, F_UEBERWACHUNG } from '../haushalt/logik.js';
 import { projektAufgaben } from '../haushalt/projekte.js';
 import { aufgaben as projektzeitAufgaben } from '../projekte/zeiten.js';
+import { aufgaben as arbeitsstundenAufgaben } from '../arbeitsstunden/logik.js';
 import { funktionAktiv } from '../../../../server/src/funktionsschalter.js';
 import { aufgaben as mahnAufgaben } from '../mahnung/lauf.js';
 import { P_MAHN } from '../mahnung/logik.js';
@@ -61,6 +62,8 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   }
   // Projekte: von Mitgliedern gemeldete Stunden, die der Planer noch bestätigen muss
   if (can(req, 'tco.projekte:edit')) out.push(...await projektzeitAufgaben(db));
+  // Pflicht-Arbeitsstunden: von Mitgliedern gemeldete Stunden, die die Verwaltung noch bestätigen oder ablehnen muss
+  if (can(req, 'tco.arbeitsstunden:edit')) out.push(...await arbeitsstundenAufgaben(db));
   // Mahnwesen: Vorschlag freigeben, Forderung nach der letzten Stufe manuell klären, nicht per E-Mail erreichbare Schuldner, fehlgeschlagener Lauf
   if (can(req, P_MAHN.display)) out.push(...await mahnAufgaben(db));
   // Vorstandssitzungen: fällige und überfällige Aufgaben aus den Protokollen, Protokolle im Entwurf für die Freigabe
