@@ -14,14 +14,14 @@ flowchart LR
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
       B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Vereinskalender<br/>Fanshop"]
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Checklisten"]
-      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Spielpartner finden"]
-      B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Mitglieder-Analyse"]
+      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Arbeitsstunden<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Spielpartner finden"]
+      B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
       B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenschlüssel<br/>Serienbuchung<br/>Platzverwaltung<br/>Produkte und Preise"]
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch"]
-      B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände"]
-      B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Kontenstamm"]
+      B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände<br/>Inventar"]
+      B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
       B_Dokumente["<b>Dokumente</b><br/>Dokumenteneingang<br/>Dokumenten-Upload"]
     end
     AUTH["1 · Anmeldung & Rollen<br/>core.users · Sessions"]
@@ -83,6 +83,7 @@ flowchart LR
 | Mein Bereich | Platz buchen | `/tco/platz-buchen` | `tco.platzbuchung:edit` | Freiplätze und Halle – eigene Buchungen mit Preisen |
 | Mein Bereich | Mein Verzehr | `/tco/verzehr` | `tco.verzehr:edit` | Verzehr im Clubhaus auf das eigene Konto anschreiben |
 | Mein Bereich | Meine Zeiten | `/tco/meine-zeiten` | `tco.jtmeine:edit\|tco.projektzeiten:edit` | Trainingszeiten und Projektstunden zurückmelden |
+| Mein Bereich | Meine Arbeitsstunden | `/tco/meine-arbeitsstunden` | `tco.arbeitsstunden:melden` | Stand des Jahres sehen und geleistete Stunden melden |
 | Mein Bereich | Schaden melden | `/tco/schaden` | `tco.schaden:melden` | Etwas kaputt auf der Anlage? Mit Foto melden |
 | Mein Bereich | Mannschaftsmeldung | `/tco/mannschaftsmeldung` | `tco.mannschaftsmeldung:melden` | Für die nächste Saison angeben, in welchen Mannschaften du spielst |
 | Mein Bereich | Trainingsplan | `/tco/mein-trainingsplan` | `tco.trainingsplan:display` | Wann ist Jugendtraining? Ferien, Feiertage, Sondertermine – als PDF |
@@ -93,7 +94,10 @@ flowchart LR
 | Mitglieder | Mitgliedsanträge | `/tco/mitgliedsantraege` | `tco.antraege:display` |  |
 | Mitglieder | Zugänge | `/tco/zugaenge` | `tco.registrierung:mitglied\|tco.platz:admin` |  |
 | Mitglieder | Mitgliedsbeiträge | `/tco/beitraege` | `tco.beitraege:display` | Beitragsarten und Beträge je Zeitraum |
+| Mitglieder | Arbeitsstunden | `/tco/arbeitsstunden` | `tco.arbeitsstunden:display` | Pflichtstunden je Jahr: Soll, Ist, Fehlstunden, Befreiungen, CSV |
 | Mitglieder | Mitglieder-Analyse | `/tco/analyse` | `tco.analyse:display` | Altersstruktur, Ein-/Austritte, Beiträge, Varianten |
+| Mitglieder | Geburtstage und Jubiläen | `/tco/jubilaeen` | `tco.jubilaeen:display` | Runde Geburtstage, Vereinsjubiläen, Ehrungen – Liste, CSV, Druck |
+| Mitglieder | Datenauskunft | `/tco/datenauskunft` | `tco.datenauskunft:display` | Auskunft über gespeicherte Daten (Art. 15 DSGVO), Löschfristen ausgetretener Mitglieder |
 | Sport | Spielerdaten (nuLiga) | `/tco/spielerdaten` | `tco.sport:display` | ID-Nr. und LK aus der Verbandsliste abgleichen |
 | Sport | LSVS-Bestandsmeldung | `/tco/lsvs` | `tco.lsvs:display` | Mitgliedermeldung an den Landessportverband: Übersicht, XML für das LSVSnet, Läufe |
 | Sport | Turniere | `/tco/turniere` | `tco.turnier:display` | KO mit Nebenrunde, Monatsliga, Spaßturnier – Anmeldung und Live-Ergebnisse |
@@ -115,6 +119,7 @@ flowchart LR
 | Clubhaus | Verzehrbuch | `/tco/verzehrbuch` | `tco.verzehr:display` | Alle Positionen, Belege, Monatsabschluss, Preisliste |
 | Instandhaltung | Schadensmeldungen | `/tco/instandhaltung` | `tco.instandhaltung:display` | Meldungen bearbeiten, Plätze sperren |
 | Instandhaltung | Zählerstände | `/tco/zaehler` | `tco.zaehler:display` | Strom, Gas, Wasser erfassen und auswerten |
+| Instandhaltung | Inventar | `/tco/inventar` | `tco.inventar:display` | Geräte und Material: Standort, Zustand, Ausleihe, Prüfungen |
 | Finanzen | Sollstellungen | `/tco/sollstellung` | `tco.soll:display` | Beitragseinzug per SEPA-Lastschrift |
 | Finanzen | FI-Belege | `/tco/fi` | `tco.fi:display` | Bankimport, Belege, Storno |
 | Finanzen | Mahnwesen | `/tco/mahnwesen` | `tco.mahnung:display` | Zahlungserinnerungen und Mahnungen, Vorschlag und Läufe, Mahnsperren |
@@ -124,6 +129,7 @@ flowchart LR
 | Finanzen | Haushaltsplan | `/tco/haushalt` | `tco.haushalt:display` | Budget je Konto, Soll-Ist, Liquidität, Vorhaben |
 | Finanzen | Projekte | `/tco/projekte` | `tco.projekte:display` | Kosten, Termine (Gantt), Arbeitseinsatz, Material, Projektantrag |
 | Finanzen | Zuwendungsbestätigungen | `/tco/zuwendung` | `tco.zuwendung:display` | Spendenbescheinigungen: Einzel, Sammel, Jahreslauf |
+| Finanzen | Sponsoren | `/tco/sponsoren` | `tco.sponsoren:display` | Bandenwerbung und Sponsorenverträge: Laufzeit, Kündigungstermin, Abrechnung |
 | Finanzen | Kontenstamm | `/tco/konten` | `tco.konten:display` | Konten, Verwendung je Jahr, Anfangsbestände |
 | Dokumente | Dokumenteneingang | `/tco/dokumenteneingang` | `tco.eingang:display` | E-Mails und Anhänge nach Regeln ablegen, Prüfliste |
 | Dokumente | Dokumenten-Upload | `/tco/upload` | `tco.upload:execute` | Belege gesammelt nach Paperless |
@@ -183,6 +189,7 @@ flowchart LR
 | abschluss | 9 |
 | analyse | 7 |
 | antrag | 15 |
+| arbeitsstunden | 12 |
 | beitraege | 8 |
 | checklisten | 20 |
 | clubhaus | 19 |
@@ -206,6 +213,7 @@ flowchart LR
 | core:verbindungen | 3 |
 | core:weltenwandler | 2 |
 | dashboard | 9 |
+| datenauskunft | 12 |
 | eingang | 29 |
 | fi | 31 |
 | finanz | 3 |
@@ -215,7 +223,9 @@ flowchart LR
 | haushalt | 28 |
 | index | 6 |
 | instandhaltung | 34 |
+| inventar | 10 |
 | jt | 31 |
+| jubilaeen | 9 |
 | kalender | 23 |
 | konten | 5 |
 | lsvs | 9 |
@@ -232,6 +242,7 @@ flowchart LR
 | schnupper | 8 |
 | soll | 12 |
 | spielpartner | 12 |
+| sponsoren | 10 |
 | sport | 19 |
 | teilnehmer | 7 |
 | trainingsplan | 4 |
