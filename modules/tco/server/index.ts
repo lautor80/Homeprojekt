@@ -68,6 +68,7 @@ import { P_PROJ, P_PZ, projekteRoutes } from './projekte/routes.js';
 import { zuwendungRoutes } from './zuwendung/routes.js';
 import { P_ZUW } from './zuwendung/logik.js';
 import { mahnungRoutes, P_MAHN } from './mahnung/routes.js';
+import { P_SPO, sponsorenRoutes } from './sponsoren/routes.js';
 
 const P = {
   stammdaten: 'tco.stammdaten:edit',
@@ -213,6 +214,7 @@ async function routes(app: FastifyInstance) {
   await haushaltRoutes(app);
   await projekteRoutes(app);
   await mahnungRoutes(app);
+  await sponsorenRoutes(app);
 }
 
 import { TCO_PUSH_ARTEN } from './push.js';
@@ -360,6 +362,8 @@ const tco: ServerModule = {
     { area: 'Finanzen', app: 'Zuwendungsbestätigungen', id: P_ZUW.display, text: 'Zuwendungsbestätigungen ansehen: Vorschlagsliste der Spenden je Jahr und Spender (mit Name und Anschrift), Vorschau, ausgestellte Bestätigungen und ihr PDF' },
     { area: 'Finanzen', app: 'Zuwendungsbestätigungen', id: P_ZUW.execute, text: 'Zuwendungsbestätigungen ausstellen (einzeln, Sammelbestätigung, Jahreslauf), Spender zuordnen und erfassen, in Paperless ablegen, per E-Mail senden bzw. als gedruckt vermerken, stornieren', requires: [P_ZUW.display] },
     { area: 'Finanzen', app: 'Zuwendungsbestätigungen', id: P_ZUW.admin, text: 'Einstellungen der Zuwendungsbestätigungen pflegen (Bescheid des Finanzamts, Unterzeichner, Spendenkonten und -Beitragsarten, Textbausteine) – Administration → Einstellungen → TC Oberthal', requires: [P_ZUW.display] },
+    { area: 'Finanzen', app: 'Sponsoren', id: P_SPO.display, text: 'Sponsoren ansehen: Sponsoren mit ihren Verträgen (Bandenwerbung, Trikot, Anzeige, Sachleistung), Laufzeit, Kündigungstermin, Jahressummen, Merkliste der Abrechnung, CSV; auslaufende Verträge und fällige Abrechnungen im Arbeitsvorrat' },
+    { area: 'Finanzen', app: 'Sponsoren', id: P_SPO.edit, text: 'Sponsoren und Verträge pflegen: anlegen, ändern, löschen, Status setzen; in der Merkliste „abgerechnet am“ und „bezahlt am“ je Vertrag und Jahr eintragen (keine Rechnung, keine Buchung)', requires: [P_SPO.display] },
     { area: 'Finanzen', app: 'Kontenstamm', id: P_KONTEN.display, text: 'Kontenstamm anzeigen (Konten, Kontenverwendung, Anfangsbestände)' },
     { area: 'Finanzen', app: 'Kontenstamm', id: P_KONTEN.edit, text: 'Konten anlegen und ändern, Kontenverwendung je Jahr, Anfangsbestände der Geldkonten' },
 
@@ -482,6 +486,9 @@ const tco: ServerModule = {
     { type: 'VS_THEMA', text: 'Thema im Themenparkplatz der Vorstandssitzungen', permission: P_VS.display },
     { type: 'PROZESSPLAN', text: 'Prozesslandschaft (U-Bahnplan: Knoten, Linien, Verbindungen)', permission: P_PP.display },
     { type: 'CL_KATEGORIE', text: 'Kategorie einer Checkliste', permission: P_CL.display },
+    { type: 'SPONSOR', text: 'Sponsor (Stammdaten)', permission: P_SPO.display },
+    { type: 'SPO_VERTRAG', text: 'Sponsorenvertrag', permission: P_SPO.display },
+    { type: 'SPO_ABRECHNUNG', text: 'Sponsorenvertrag: Merkliste der Abrechnung (abgerechnet am, bezahlt am)', permission: P_SPO.display },
     { type: 'KAL_EINLADUNG', text: 'Einladung zu einer Veranstaltung (Versand)', permission: P_KAL.edit },
     { type: 'MITGLIED', text: 'Mitglied', permission: P_MG.display, sperrtAuch: ['SCHLUESSEL', 'KOMMPREF'] },
     { type: 'MG_FAMILIE', text: 'Familienverknüpfung zwischen zwei Personen', permission: P_MG.display },
