@@ -6,6 +6,7 @@ import { config, modulAktiv } from './config.js';
 import { hasPermission } from './permissions.js';
 import { FUNKTION_AUS, funktionAusText, rechtAbgeschaltet } from './funktionsschalter.js';
 import { compareSync as bcryptVergleich } from './vendor/bcryptjs/index.js';
+import { Zaehler } from './sicherheit.js';
 
 export const SESSION_COOKIE = 'portal_sid';
 
@@ -135,11 +136,10 @@ export function registerAuth(app: FastifyInstance): void {
 }
 
 const API_KEY_RE = /^pk_([a-z0-9_]+?)_[A-Za-z0-9_-]{32,}$/;
-const keyFailures = new Map<string, { count: number; until: number }>();
+const keyFailures = new Zaehler(15 * 60_000);
 
 async function apiKeyAuth(req: FastifyRequest, reply: FastifyReply, key: string) {
-  const f = keyFailures.get(req.ip);
-  if (f && f.count >= 20 && f.until > Date.now()) {
+  if (keyFailures.voll(req.ip, 20)) {
     return reply.code(429).send({ message: 'Zu viele ungültige API-Schlüssel. Bitte später erneut versuchen.' });
   }
   const [k] = API_KEY_RE.test(key)
@@ -148,8 +148,7 @@ async function apiKeyAuth(req: FastifyRequest, reply: FastifyReply, key: string)
                    and (expires_on is null or expires_on >= current_date)`
     : [];
   if (!k || !modulAktiv(k.module)) {
-    const n = f && f.until > Date.now() ? f.count + 1 : 1;
-    keyFailures.set(req.ip, { count: n, until: Date.now() + 15 * 60_000 });
+    keyFailures.zaehlen(req.ip);
     return reply.code(401).send({ message: 'Ungültiger, gesperrter oder abgelaufener API-Schlüssel.' });
   }
   const path = req.url.split('?')[0];

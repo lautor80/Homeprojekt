@@ -9,27 +9,37 @@ import { loginErfassen } from './statistik.js';
 import { activeModuleIds, activeModules } from '../modules.js';
 import { schalterZustand } from '../funktionsschalter.js';
 import { kennwortLinkSenden, tokenLesen } from '../kennwort.js';
+import { proxyOhneVertrauen, Zaehler } from '../sicherheit.js';
+import { config } from '../config.js';
 
-// einfacher Schutz gegen Passwort-Raten: max. 10 Fehlversuche je Benutzer/IP in 15 Minuten
-const failures = new Map<string, { count: number; until: number }>();
+// Schutz gegen Passwort-Raten: max. 10 Fehlversuche je Benutzer/IP und 30 je IP (über alle Benutzernamen – Durchprobieren
+// vieler Konten mit einem Kennwort) in 15 Minuten. Bewusst keine Sperre je Konto über alle IPs: damit ließe sich jedes
+// Konto von außen aussperren. Die Zähler sind gedeckelt (sicherheit.ts), erfundene Benutzernamen füllen den Speicher nicht.
 const WINDOW = 15 * 60_000;
+export const MAX_JE_KONTO = 10;
+export const MAX_JE_IP = 30;
+const failures = new Zaehler(WINDOW);
 // „Passwort vergessen“: höchstens 10 Anfragen je IP und 3 je Konto in der Stunde
-const vergessen = new Map<string, { n: number; bis: number }>();
-function vergessenZaehlen(key: string, max: number): boolean {
-  const jetzt = Date.now();
-  const v = vergessen.get(key);
-  const cur = v && v.bis > jetzt ? v : { n: 0, bis: jetzt + 60 * 60_000 };
-  cur.n++;
-  vergessen.set(key, cur);
-  return cur.n <= max;
-}
+const vergessen = new Zaehler(60 * 60_000);
+const vergessenZaehlen = (key: string, max: number): boolean => vergessen.zaehlen(key) <= max;
+
+// Gibt es den Benutzer nicht, wird trotzdem ein Kennwort geprüft – sonst verriete die Antwortzeit, welche Konten es gibt
+let proxyGemeldet = false;
+let leerHash: Promise<string> | null = null;
+const scheinPruefung = async (pw: string) => { await verifyPassword(await (leerHash ??= hashPassword('kein-konto-' + Math.random())), pw); return false; };
 
 export async function authRoutes(app: FastifyInstance) {
   app.post('/api/auth/login', async (req, reply) => {
-    const body = z.object({ username: z.string().min(1), password: z.string().min(1) }).parse(req.body);
+    const body = z.object({ username: z.string().min(1).max(200), password: z.string().min(1).max(1000) }).parse(req.body);
     const key = `${body.username.toLowerCase()}|${req.ip}`;
-    const f = failures.get(key);
-    if (f && f.count >= 10 && f.until > Date.now()) {
+    const ipKey = `ip|${req.ip}`;
+    // hinter einem Proxy ohne TRUST_PROXY haben alle Besucher dieselbe Adresse: dann keine Sperre je IP (träfe alle)
+    const ipZaehlt = !proxyOhneVertrauen(config.trustProxy, req.headers);
+    if (!ipZaehlt && !proxyGemeldet) {
+      proxyGemeldet = true;
+      req.log.warn('Anfragen kommen über einen Reverse Proxy, aber TRUST_PROXY ist nicht gesetzt – Sperren gelten für alle Besucher gemeinsam. Bitte TRUST_PROXY=true setzen.');
+    }
+    if (failures.voll(key, MAX_JE_KONTO) || (ipZaehlt && failures.voll(ipKey, MAX_JE_IP))) {
       return reply.code(429).send({ message: 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.' });
     }
 
@@ -39,14 +49,13 @@ export async function authRoutes(app: FastifyInstance) {
       const treffer = await sql`select id, password_hash, active from core.users where lower(email) = lower(${body.username.trim()}) and active`;
       if (treffer.length === 1) u = treffer[0];
     }
-    const ok = u && u.active && (await verifyPassword(u.password_hash, body.password));
+    const ok = u && u.active ? await verifyPassword(u.password_hash, body.password) : await scheinPruefung(body.password);
     if (!ok) {
-      const cur = f && f.until > Date.now() ? f : { count: 0, until: Date.now() + WINDOW };
-      cur.count++;
-      failures.set(key, cur);
+      failures.zaehlen(key);
+      if (ipZaehlt && failures.zaehlen(ipKey) === MAX_JE_IP) req.log.warn({ ip: req.ip }, 'Anmeldung: viele Fehlversuche von einer Adresse – gesperrt für 15 Minuten');
       return reply.code(401).send({ message: 'Benutzername oder Passwort falsch.' });
     }
-    failures.delete(key);
+    failures.loeschen(key);
     await sql`update core.users set last_login_at = now() where id = ${u.id}`;
     // übernommenes EP3-Kennwort: jetzt im aktuellen Verfahren speichern
     if (istAltesHashformat(u.password_hash)) await sql`update core.users set password_hash = ${await hashPassword(body.password)} where id = ${u.id}`;
@@ -147,8 +156,12 @@ export async function authRoutes(app: FastifyInstance) {
     const err = validatePassword(body.next);
     if (err) return reply.code(400).send({ message: err });
     const h = await hashPassword(body.next);
-    await withChange(changeCtx(req, { action: 'PASSWORT_AENDERN' }), (tx) =>
-      tx`update core.users set password_hash = ${h}, must_change_password = false where id = ${req.user!.id}`);
+    // alle anderen Sitzungen des Benutzers enden (anderes Gerät, evtl. fremder Zugriff) – diese bleibt angemeldet
+    await withChange(changeCtx(req, { action: 'PASSWORT_AENDERN' }), async (tx) => {
+      await tx`update core.users set password_hash = ${h}, must_change_password = false where id = ${req.user!.id}`;
+      const weg = await tx`delete from core.sessions where user_id = ${req.user!.id} and token_hash <> ${req.sitzung ?? ''} returning token_hash`;
+      if (weg.length) await tx`delete from core.sperren where sitzung = any(${weg.map((s) => s.token_hash as string)})`;
+    });
     return { ok: true };
   });
 }

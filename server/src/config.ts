@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { proxyVertrauen } from './sicherheit.js';
 
 /** Sucht ab dem Ort dieser Datei aufwärts das Verzeichnis mit server/migrations. */
 function findRoot(): string {
@@ -38,8 +39,15 @@ export const config = {
    * X-Forwarded-For des vorgeschalteten Proxys vertrauen. Nur einschalten, wenn der App-Port
    * ausschließlich über einen Reverse Proxy erreichbar ist – sonst lassen sich die IP-basierten
    * Sperren (Login, API-Schlüssel) mit gefälschten Headern umgehen.
+   * „true“ = genau eine Station (Caddy, Nginx Proxy Manager, Pangolin): es zählt die Adresse, die der Proxy selbst
+   * einträgt, nicht was der Besucher mitschickt. Eine Zahl = so viele Stationen (siehe sicherheit.ts).
    */
-  trustProxy: process.env.TRUST_PROXY === 'true',
+  trustProxy: proxyVertrauen(process.env.TRUST_PROXY),
+  /**
+   * Notschalter: CSP=false nimmt die Content-Security-Policy weg, falls die Oberfläche ihretwegen gar nicht mehr lädt
+   * (dann ließe sich auch der Schalter in der Administration nicht mehr erreichen). Normalfall: nicht setzen.
+   */
+  csp: process.env.CSP !== 'false',
   webDist: path.join(APP_ROOT, 'web', 'dist'),
   logLevel: process.env.LOG_LEVEL ?? 'info',
 };

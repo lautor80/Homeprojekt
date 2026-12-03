@@ -524,7 +524,7 @@ test('Registrierung in Schritten: Suche im Bestand, Übernahme von Name und Ansc
 
   // externer Hallennutzer: bisheriges Kundenkonto über die E-Mail; verknüpft wird erst mit dem Bestätigungslink
   r = await gast('POST', `${R}/pruefen`, { art: 'EXTERN', email: 'erwin@example.org' });
-  assert.deepEqual(r.body, { treffer: true, name: 'Erwin A.' });
+  assert.deepEqual(r.body, { treffer: true }, 'allein zur E-Mail-Adresse verrät die Antwort keinen Namen');
   assert.equal((await gast('POST', `${R}/pruefen`, { art: 'EXTERN', email: 'niemand@example.org' })).body.treffer, false);
   r = await gast('POST', R, { ...basis, art: 'EXTERN', email: 'erwin@example.org', benutzername: 'erwin@example.org', passwort: 'erwins-kennwort-1' });
   assert.equal(r.status, 200, JSON.stringify(r.body));

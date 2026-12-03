@@ -5,7 +5,7 @@ import { api } from '../../api';
 import { useLoad } from '../../components/useLoad';
 import { FieldBox, FormGrid, TextField } from '../../components/FormFields';
 import { ChangeHistoryButton } from '../../components/ChangeHistory';
-import { useCan, useSession } from '../../session';
+import { useCan, useFunktion, useSession } from '../../session';
 import { enabledModules } from '../../modules';
 import { logoVerwendungen } from '../../einstellungen';
 import { applyBranding } from '../../branding';
@@ -78,9 +78,16 @@ export function PortalAllgemein() {
   const e = useEinstellungen(['org.name', 'portal.url'], (s) => ({
     'org.name': s['org.name'] ?? '', 'portal.url': s['portal.url'] ?? '',
   }));
+  const an = useFunktion();
   return (
     <>
       {e.kopf}
+      {!an('core.sicherheit.csp') && (
+        <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '1rem' }}>
+          Die Content-Security-Policy ist abgeschaltet – der Schutz des Browsers gegen eingeschleuste Skripte fehlt. Einschalten unter
+          Administration → Einstellungen → Funktionen („Content-Security-Policy“).
+        </MessageStrip>
+      )}
       <Panel headerText="Organisation" fixed>
         <FormGrid>
           <TextField label="Name" required value={e.s['org.name']} onChange={e.set('org.name')} />
