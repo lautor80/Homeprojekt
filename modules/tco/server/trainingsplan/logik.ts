@@ -7,7 +7,8 @@ import type { Db } from '../verein.js';
  *  - Schulferien des Saarlands: nie Training
  *  - gesetzliche Feiertage des Saarlands: nie Training
  *  - wählbar: Samstag bzw. Sonntag vor Ferienbeginn und nach Ferienende ohne Training
- *  - Sondertermine (z. B. Weihnachtsfeier) mit Datum, wahlweise „an diesem Tag kein Training“
+ *  - Sondertermine (z. B. Weihnachtsfeier) mit Datum, wahlweise „an diesem Tag kein Training“; ein Sondertermin mit
+ *    Training hebt das freie Wochenende vor/nach den Ferien auf (nicht aber Ferien und Feiertage)
  * Ferien und Feiertage kommen aus tco.ferien (n8n-Webhook „Schulferien“, wie in der Abrechnung Jugendtraining).
  * Hier die reine Rechnung (ohne Datenbank testbar) und das Lesen/Sichern; Druck in pdf.ts, Endpunkte in routes.ts.
  */
@@ -108,7 +109,10 @@ export function planBerechnen(jahr: number, ferien: Ferientag[], o: Optionen, te
     const f = je.get(d);
     const s = sonder.get(d) ?? [];
     const wt = wochentag(d);
-    const frei = wochenende.get(d) ?? null;
+    // Sondertermin ohne „kein Training“ hebt das Wochenende vor/nach den Ferien auf (z. B. Training am Samstag vor
+    // den Weihnachtsferien); Ferien und Feiertage bleiben immer ohne Training
+    const mitTraining = s.length > 0 && !s.some((x) => x.kein_training);
+    const frei = mitTraining ? null : wochenende.get(d) ?? null;
     let art: Tagart = 'NORMAL';
     let text: string | null = null;
     // Ferien: der Tag selbst oder ein Tag (Wochenende) innerhalb eines Ferienblocks
