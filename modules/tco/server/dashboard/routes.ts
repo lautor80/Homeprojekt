@@ -149,7 +149,8 @@ export async function dashboardRoutes(app: FastifyInstance) {
   });
   /**
    * Kassenwart: Zahlungsdaten zu einem Upload „Überweisung an Einreicher“ – Empfänger und Bankverbindung des Einreichers aus dem
-   * Mitgliederstamm, QR-Code für die Banking-App (EPC/GiroCode). Betrag und Verwendungszweck kommen aus dem Popup.
+   * Mitgliederstamm, QR-Code für die Banking-App (EPC/GiroCode). Der Betrag kommt aus dem Popup, sonst aus dem Betragsfeld des
+   * Paperless-Dokuments; der Verwendungszweck aus dem Popup.
    */
   app.get('/dashboard/arbeitsvorrat/upload-zahlung/:id', { preHandler: requireAuth('tco.fi:buchen') }, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
@@ -161,7 +162,9 @@ export async function dashboardRoutes(app: FastifyInstance) {
     }).parse(req.query);
     if (!can(req, P_BANK.display)) throw new BusinessError('Für die Zahlungsdaten ist die Berechtigung „Bankdaten anzeigen“ nötig (tco.bankdaten:display).', 403);
     const { zahlungLesen } = await import('../upload/zahlung.js');
-    return zahlungLesen(DB, id, q.betrag === null ? null : Math.round(q.betrag * 100) / 100, q.zweck || null, q.adrnr || null);
+    const v = await vereinLesen();
+    const dokBetrag = plAktiv(v) ? async (dok: number) => (await (await import('../fi/belege.js')).belegLesen(v, dok)).betrag : undefined;
+    return zahlungLesen(DB, id, q.betrag === null ? null : Math.round(q.betrag * 100) / 100, q.zweck || null, q.adrnr || null, dokBetrag);
   });
   /** registrierte Benutzer über die Zeit (#30): TAG (30 Tage), WOCHE (26), MONAT (24), JAHR, GESAMT */
   app.get('/dashboard/benutzer', { preHandler: requireAuth(P_DASH.display) }, async (req) => {

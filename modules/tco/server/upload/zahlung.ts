@@ -1,13 +1,14 @@
 /**
  * Dokumenten-Upload mit Folgeaktion „Überweisung an Einreicher“: Zahlungsdaten für den Kassenwart im Arbeitsvorrat –
  * Empfänger und Bankverbindung des Einreichers aus dem Mitgliederstamm, dazu ein QR-Code für die Banking-App
- * (EPC-QR-Code „GiroCode“, SEPA-Überweisung). Der Betrag steht nicht am Upload; er wird im Popup eingegeben und
- * in den Code übernommen – ohne Betrag fragt die Banking-App danach.
+ * (EPC-QR-Code „GiroCode“, SEPA-Überweisung). Der Betrag kommt aus dem Betragsfeld des Paperless-Dokuments, sofern dort
+ * eingetragen; im Popup lässt er sich überschreiben – ohne Betrag fragt die Banking-App danach.
  */
 import QRCode from 'qrcode';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { ibanGueltig, normalisieren } from '../../../../server/src/lib/sepa.js';
 import { epcText, feldText } from './epc.js';
+import { betragVorschlag } from '../fi/ueberweisung-regeln.js';
 import type { Db } from '../verein.js';
 import { condense, ibanFormat } from '../format.js';
 
@@ -68,11 +69,16 @@ export interface ZahlungDaten {
   inhalt: { label: string; wert: string }[];
 }
 
-/** Zahlungsdaten zu einem offenen Upload „Überweisung an Einreicher“ */
-export async function zahlungLesen(db: Db, id: number, betrag: number | null, zweck: string | null, adrnr: string | null = null): Promise<ZahlungDaten> {
+/**
+ * Zahlungsdaten zu einem offenen Upload „Überweisung an Einreicher“. Ohne eingegebenen Betrag gilt der Wert aus dem Betragsfeld
+ * des Paperless-Dokuments (`dokBetrag` liest ihn; fehlt Paperless oder das Feld, bleibt der Betrag leer).
+ */
+export async function zahlungLesen(db: Db, id: number, betrag: number | null, zweck: string | null, adrnr: string | null = null,
+  dokBetrag?: (dokId: number) => Promise<number | null>): Promise<ZahlungDaten> {
   const [f] = await db`select id, dok_id, titel, einreicher, benutzer_id, to_char(am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as am
                          from tco.upload_folge where id = ${id} and folgeaktion ~* 'überweisung[[:space:]]+an[[:space:]]+einreicher'`;
   if (!f) throw new BusinessError('Den Eintrag gibt es nicht (mehr).', 404);
+  if (betrag == null && f.dok_id != null && dokBetrag) betrag = betragVorschlag(null, await dokBetrag(Number(f.dok_id)).catch(() => null));
   return zahlungBauen(db, { id: Number(f.id), titel: f.titel as string, einreicher: f.einreicher as string, benutzer_id: (f.benutzer_id as string | null) ?? null,
     dok_id: (f.dok_id as number | null) ?? null, am: f.am as string }, betrag, zweck, adrnr);
 }

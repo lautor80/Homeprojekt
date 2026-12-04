@@ -24,3 +24,14 @@ export function optionWert(optionen: Option[], label: string): string | number |
 }
 /** Status „Offen“ (Groß-/Kleinschreibung egal) */
 export const statusOffen = (text: string): boolean => text.trim().toLowerCase() === 'offen';
+
+/**
+ * Betrag für den QR-Code aus dem Betragsfeld des Belegs: ausdrücklich eingegebener Betrag geht vor; sonst der Feldwert als
+ * positiver Betrag auf Cent gerundet (Gutschriften/negative Werte zählen mit ihrem Betrag). Leer oder 0 → kein Betrag.
+ */
+export function betragVorschlag(eingabe: number | null, feld: number | null): number | null {
+  if (eingabe != null) return eingabe;
+  if (feld == null || !Number.isFinite(feld)) return null;
+  const b = Math.round(Math.abs(feld) * 100) / 100;
+  return b >= 0.01 ? b : null;
+}

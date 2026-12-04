@@ -77,6 +77,8 @@ interface Zahlung {
 function ZahlungDialog({ id, onClose, onUeberwiesen }: { id: number; onClose: () => void; onUeberwiesen?: () => void }) {
   const [d, setD] = useState<Zahlung | null>(null);
   const [betrag, setBetrag] = useState('');
+  // Betrag aus dem Betragsfeld des Paperless-Dokuments einmalig ins Eingabefeld übernehmen (überschreibbar)
+  const [vorbelegt, setVorbelegt] = useState(false);
   const [zweck, setZweck] = useState<string | null>(null);
   const [adrnr, setAdrnr] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +89,10 @@ function ZahlungDialog({ id, onClose, onUeberwiesen }: { id: number; onClose: ()
       if (betrag.trim()) q.set('betrag', betrag.trim());
       if (zweck !== null) q.set('zweck', zweck);
       if (adrnr) q.set('adrnr', adrnr);
-      api.get<Zahlung>(`${DASH}/arbeitsvorrat/upload-zahlung/${id}${q.size ? `?${q}` : ''}`).then((r) => { setD(r); setError(null); }).catch((e) => setError((e as Error).message));
+      api.get<Zahlung>(`${DASH}/arbeitsvorrat/upload-zahlung/${id}${q.size ? `?${q}` : ''}`).then((r) => {
+        setD(r); setError(null);
+        if (!vorbelegt) { setVorbelegt(true); if (r.betrag != null && !betrag.trim()) setBetrag(r.betrag.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); }
+      }).catch((e) => setError((e as Error).message));
     }, d ? 400 : 0);
     return () => clearTimeout(t);
   }, [id, betrag, zweck, adrnr]); // eslint-disable-line react-hooks/exhaustive-deps
