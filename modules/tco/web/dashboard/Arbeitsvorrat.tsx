@@ -79,6 +79,12 @@ function ZahlungDialog({ id, onClose, onUeberwiesen }: { id: number; onClose: ()
   const [betrag, setBetrag] = useState('');
   // Betrag aus dem Betragsfeld des Paperless-Dokuments einmalig ins Eingabefeld übernehmen (überschreibbar)
   const [vorbelegt, setVorbelegt] = useState(false);
+  // nach „Betrag ermitteln“: Zahlungsdaten zweimal neu lesen, bis n8n den Betrag in Paperless eingetragen hat
+  const [neu, setNeu] = useState(0);
+  const [ermittelt, setErmittelt] = useState(false);
+  const ermitteln = () => api.post<{ text: string }>(`${DASH}/arbeitsvorrat/upload-zahlung/${id}/betrag-ermitteln`, {})
+    .then((r) => { toast(r.text); setErmittelt(true); setVorbelegt(false); [20_000, 45_000].forEach((ms) => setTimeout(() => setNeu((n) => n + 1), ms)); })
+    .catch((e) => setError((e as Error).message));
   const [zweck, setZweck] = useState<string | null>(null);
   const [adrnr, setAdrnr] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +101,7 @@ function ZahlungDialog({ id, onClose, onUeberwiesen }: { id: number; onClose: ()
       }).catch((e) => setError((e as Error).message));
     }, d ? 400 : 0);
     return () => clearTimeout(t);
-  }, [id, betrag, zweck, adrnr]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, betrag, zweck, adrnr, neu]); // eslint-disable-line react-hooks/exhaustive-deps
   const kopieren = (text: string, was: string) => navigator.clipboard?.writeText(text).then(() => toast(`${was} kopiert.`)).catch(() => undefined);
   const zeile = (label: string, wert: string | null, kopie?: string) => (
     <>
@@ -124,7 +130,14 @@ function ZahlungDialog({ id, onClose, onUeberwiesen }: { id: number; onClose: ()
             {zeile('BIC', d.bic)}
             {d.bank ? zeile('Bank', d.bank) : null}
             <Label showColon>Betrag (Euro)</Label>
-            <Input style={{ width: '10rem' }} placeholder="z. B. 49,90" value={betrag} onInput={(e) => setBetrag(e.target.value)} />
+            <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <Input style={{ width: '10rem' }} placeholder="z. B. 49,90" value={betrag} onInput={(e) => setBetrag(e.target.value)} />
+              {d.betrag == null && d.dok_id && !betrag.trim() && (
+                <Button design="Transparent" icon="synchronize" disabled={ermittelt} tooltip="Betrag per n8n aus dem Beleg lesen und in Paperless eintragen lassen" onClick={ermitteln}>
+                  {ermittelt ? 'Wird ermittelt …' : 'Betrag ermitteln'}
+                </Button>
+              )}
+            </span>
             <Label showColon>Verwendungszweck</Label>
             <Input maxlength={140} value={zweck ?? d.zweck} onInput={(e) => setZweck(e.target.value)} />
           </div>

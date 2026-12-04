@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { epcText } from '../../modules/tco/server/upload/epc.js';
+import { qualifizierungAuftrag } from '../../modules/tco/server/upload/qualifizierung-auftrag.js';
 import { betragVorschlag, folgeText, optionWert, sapLeer, statusOffen } from '../../modules/tco/server/fi/ueberweisung-regeln.js';
 
 test('EPC-QR-Code: Aufbau, Betrag, optionale Felder, Längen', () => {
@@ -43,4 +44,9 @@ test('Betrag für den QR-Code: Eingabe vor Betragsfeld des Paperless-Dokuments, 
   assert.equal(betragVorschlag(null, 87.134), 87.13);
   assert.equal(betragVorschlag(null, -23.4), 23.4, 'Gutschrift mit ihrem Betrag');
   assert.deepEqual([betragVorschlag(null, null), betragVorschlag(null, 0), betragVorschlag(null, 0.004), betragVorschlag(null, NaN)], [null, null, null, null]);
+});
+
+test('Paperless-Qualifizierung: Aufruf an den n8n-Webhook mit Dokumentnummer (Format laut docs/n8n/QUALIFIZIERUNG.md)', () => {
+  assert.deepEqual(qualifizierungAuftrag(3330, false, 'Portal-Upload (Vera)'), { dokument_id: 3330, erneut: false, quelle: 'Portal-Upload (Vera)' });
+  assert.equal(qualifizierungAuftrag(7, true, 'x').erneut, true, 'aus den Zahlungsdaten: auch Dokumente mit DOKID');
 });

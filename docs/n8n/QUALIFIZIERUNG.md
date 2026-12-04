@@ -51,6 +51,21 @@ Es stehen **keine Schlüssel in den Knoten**. Alle Geheimnisse liegen in n8n-Zug
 6. Test: ein Dokument in Paperless hochladen – nach kurzer Zeit sind DOKID, Betrag und Datum gesetzt. Ein Dokument erneut qualifizieren:
    `POST …/webhook/tco-paperless-qualifizieren` mit `{"dokument_id": 123, "erneut": true}`.
 
+## Anstoß aus dem Portal (Dokumenten-Upload, Zahlungsdaten)
+
+Damit der Betrag nicht davon abhängt, ob der Paperless-Workflow aus Schritt 4 eingerichtet ist, ruft das Portal den Webhook selbst auf:
+
+- **Dokumenten-Upload:** direkt nachdem Paperless die Dokumentnummer meldet, mit `{"dokument_id": …, "erneut": false}`. Der Upload wartet
+  nicht darauf. Hatte Paperless das Dokument nach 30 Sekunden noch nicht fertig, holt der Zeitplan (alle 30 Minuten) es nach.
+- **Arbeitsvorrat → Zahlungsdaten (Überweisung an Einreicher):** Fehlt der Betrag, startet **„Betrag ermitteln“** die Analyse mit
+  `"erneut": true` (es werden weiterhin nur leere Felder gefüllt); das Popup liest die Daten nach 20 und 45 Sekunden neu.
+
+Einrichten: **Administration → Schnittstellen → Paperless → „Paperless-Qualifizierung (n8n)“** – Production-URL
+`…/webhook/tco-paperless-qualifizieren`, Anmeldung per Header `Authorization` mit `Bearer <geheimer Wert>` (derselbe Wert wie in den
+Zugangsdaten des Webhook-Knotens). Scheitert ein Aufruf, steht die Störung im Arbeitsvorrat unter „Administration“.
+Ist zusätzlich der Paperless-Workflow aktiv, können beide fast gleichzeitig starten; dann wird das Dokument ggf. zweimal analysiert
+(nur Kosten, keine doppelten Werte – gefüllt werden nur leere Felder).
+
 ## Zusammenspiel mit dem Dokumenteneingang
 
 Das Portal legt Dokumente mit Titel, Korrespondent, Tags und – je Regel – Custom Fields ab und fasst bei Bedarf mehrere Anhänge zu

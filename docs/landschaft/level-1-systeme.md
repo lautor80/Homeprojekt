@@ -25,7 +25,7 @@ flowchart LR
       B_Dokumente["<b>Dokumente</b><br/>Dokumenteneingang<br/>Dokumenten-Upload"]
     end
     AUTH["1 · Anmeldung & Rollen<br/>core.users · Sessions"]
-    ANB["2 · Anbindungen<br/>Rückmeldungen Jugendtraining (n8n)<br/>Schulferien Saarland (n8n)<br/>EP3-Export Hallenbuchungen (n8n)<br/>Maileingang jetzt abrufen (n8n)<br/>Paperless-ngx TC Oberthal<br/>E-Mail-Versand (n8n)<br/>Nextcloud<br/>Euroflex E-Mail-Versand (Outlook 365, n8n)<br/>Paperless-ngx Euroflex"]
+    ANB["2 · Anbindungen<br/>Rückmeldungen Jugendtraining (n8n)<br/>Schulferien Saarland (n8n)<br/>EP3-Export Hallenbuchungen (n8n)<br/>Maileingang jetzt abrufen (n8n)<br/>Paperless-Qualifizierung (n8n)<br/>Paperless-ngx TC Oberthal<br/>E-Mail-Versand (n8n)<br/>Nextcloud<br/>Euroflex E-Mail-Versand (Outlook 365, n8n)<br/>Paperless-ngx Euroflex"]
     RT["5 · Laufzeit<br/>db · gotenberg · backup · caddy · paperless-db · paperless-redis · paperless-tika · paperless · n8n"]
     N8N["n8n<br/>Euroflex Maileingang<br/>Euroflex Mailversand<br/>TCO EP3 Import Portal<br/>TCO Maileingang<br/>TCO Mailversand<br/>TCO Paperless Qualifizierung"]
     PL[("Paperless-ngx")]
@@ -159,6 +159,7 @@ flowchart LR
 | `tco.ferien` | Schulferien Saarland (n8n) |  | Ferien und Feiertage je Jahr über den n8n-Webhook ferien-saarland. Anmeldung wie bei den Rückmeldungen. | `modules/tco/server/verbindung.ts` |
 | `tco.ep3` | EP3-Export Hallenbuchungen (n8n) | TCO EP3 Import Portal | Übernahme der Hallenbuchungen und Kunden aus dem EP3-Buchungssystem über n8n. Der Test ruft den Export ab, übernimmt aber nichts. | `modules/tco/server/verbindung.ts` |
 | `tco.mailabruf` | Maileingang jetzt abrufen (n8n) | TCO Maileingang | Startet im Dokumenteneingang über „Posteingang abrufen“ den n8n-Workflow „TCO Maileingang“ (Webhook-Knoten „Alle Mails jetzt (Webhook)“,  | `modules/tco/server/verbindung.ts` |
+| `tco.qualifizierung` | Paperless-Qualifizierung (n8n) | TCO Paperless Qualifizierung | Startet direkt nach jedem Dokumenten-Upload den n8n-Workflow „TCO Paperless Qualifizierung“ für das neue Dokument (Betrag, Ausstellungsdatum per Bildanalyse)  | `modules/tco/server/verbindung.ts` |
 | `paperless` | Paperless-ngx TC Oberthal |  | Dokumentenablage für TC Oberthal – ein eigenes Paperless je Bereich, nie dieselbe Adresse wie ein anderer Bereich. | `modules/tco/server/verbindung.ts` |
 | `mail` | E-Mail-Versand (n8n) | TCO Mailversand | Generischer n8n-Workflow „TCO Mailversand“ für alle E-Mails des Portals (Kennwort-Links, Registrierung, Rechnungen, Mitglieder …).  | `server/src/lib/mail.ts` |
 | `nextcloud` | Nextcloud |  | Ein Zugang für alles, was das Portal in der Nextcloud ablegt (WebDAV): die tägliche Sicherung (Administration → System → Sicherung) und die Arbeitsablage des Dokumenteneingangs.  | `server/src/lib/nextcloud.ts` |
@@ -212,7 +213,7 @@ flowchart LR
 | core:varianten | 3 |
 | core:verbindungen | 3 |
 | core:weltenwandler | 2 |
-| dashboard | 9 |
+| dashboard | 10 |
 | datenauskunft | 12 |
 | eingang | 29 |
 | fi | 31 |
