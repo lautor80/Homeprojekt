@@ -98,7 +98,7 @@ export function zeitraumPruefen(von: string, bis: string) {
 const THEMA_SQL = (db: Db) => db`
   th.*, t.status as top_status, t.sitzung_id as top_sitzung, coalesce(th.kette, t.kette, t.id) as kette_k,
   coalesce(t.sitzung_id, th.zuletzt_sitzung_id) as s_id,
-  s.jahr as s_jahr, s.lfd as s_lfd, s.status as s_status,
+  s.jahr as s_jahr, s.lfd as s_lfd, s.reihe as s_reihe, s.status as s_status,
   coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum)::text as s_datum`;
 const THEMA_FROM = (db: Db) => db`
   tco.vs_themen th
@@ -116,7 +116,7 @@ function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: st
     einreicher: r.einreicher as string, eigenes: !!userId && r.einreicher_user === userId, von: r.von as string, bis,
     stand, stand_text: STAND_TEXT[stand], ueberfaellig: stand === 'GEPARKT' && bis < stichtag, frist: themaFrist({ stand, von: r.von as string }, stichtag),
     sitzung: r.s_id ? {
-      id: Number(r.s_id), nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd)), datum: r.s_datum as string, status: r.s_status as string,
+      id: Number(r.s_id), nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd), r.s_reihe as string), datum: r.s_datum as string, status: r.s_status as string,
       top_id: r.top_sitzung ? Number(r.top_id) : null, vertagt: topStatus === 'VERTAGT' || !r.top_id,
     } : null,
     abgeschlossen_am: zeit(r.abgeschlossen_am), abgeschlossen_von: (r.abgeschlossen_von as string) ?? null, abschluss_grund: (r.abschluss_grund as string) ?? null,

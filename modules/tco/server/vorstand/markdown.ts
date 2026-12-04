@@ -28,7 +28,7 @@ export interface MdTop { titel: string; text: string; verantwortlich: string | n
 export interface MdProtokoll {
   datei: string;
   titel: string | null;
-  art: 'VORSTAND' | 'ERWEITERT';
+  art: 'VORSTAND' | 'ERWEITERT' | 'GV' | 'AO_GV';
   datum: string | null;
   beginn: string | null; ende: string | null; ort: string | null;
   leitung: string | null; protokoll: string | null;
@@ -244,6 +244,9 @@ export function markdownLesen(inhalt: string, datei: string): MdProtokoll {
   const erst = (f: Feld) => (roh[f] ?? []).map((x) => x.trim()).find(Boolean) ?? null;
   p.titel = erst('titel') ?? p.titel;
   if (/erweitert/i.test(erst('art') ?? '') || /erweitert/i.test(p.titel ?? '')) p.art = 'ERWEITERT';
+  // Generalversammlung bzw. Mitgliederversammlung (außerordentlich, wenn so bezeichnet)
+  const gvText = `${erst('art') ?? ''} ${p.titel ?? ''}`;
+  if (/(general|mitglieder)versammlung|\bGV\b/i.test(gvText)) p.art = /au(ß|ss)erordentlich/i.test(gvText) ? 'AO_GV' : 'GV';
   p.datum = datumLesen(erst('datum') ?? '') ?? datumLesen(p.titel ?? '') ?? datumLesen(datei.replace(/_/g, ' '));
   if (!p.datum) p.hinweise.push('Datum nicht erkannt');
   const zeit = zeitenLesen([erst('zeit'), erst('datum')].filter(Boolean).join(' '));

@@ -13,12 +13,19 @@ import {
 } from './logik.js';
 import { markdownLesen } from './markdown.js';
 import { protokollPdf } from './pdf.js';
-import { STATUS_TEXT, TEILNAHME_TEXT } from './regeln.js';
+import { ARTEN, istGv, STATUS_TEXT, TEILNAHME_TEXT } from './regeln.js';
 import {
   themaAbschliessen, themaAendern, themaAnlageAnlegen, themaAnlageLoeschen, themaAnlegen, themaLesen, themaLoeschen, themaParken, themenFuerSitzung,
   themenLesen, themenZaehlen, themenZuordnen, topParken,
 } from './themen.js';
 import { heute } from '../format.js';
+import { P_JUB } from '../jubilaeen/routes.js';
+import { P_RS } from '../rundschreiben/routes.js';
+import { versandStarten } from '../rundschreiben/versand.js';
+import {
+  ehrungenInTop, ehrungenLesen, ehrungenVermerken, einladungLesen, einladungPlanAufheben, einladungSpeichern, sitzungChecklisteLesen,
+  sitzungChecklisteZuordnen, sitzungSchrittAbhaken,
+} from './gv.js';
 import { ketteVonTop, punkteZurAuswahl, themaVerketten, topLoesen, topVerketten } from './verlauf.js';
 
 /**
@@ -40,7 +47,7 @@ const teilnahme = z.enum(['OFFEN', 'ANWESEND', 'ENTSCHULDIGT', 'FEHLT']);
 const anzahl = z.coerce.number().int().min(0).max(999).nullish();
 
 const kopfSchema = z.object({
-  titel: z.string().trim().min(1, 'Bitte einen Titel angeben.').max(160), art: z.enum(['VORSTAND', 'ERWEITERT']).default('VORSTAND'),
+  titel: z.string().trim().min(1, 'Bitte einen Titel angeben.').max(160), art: z.enum(ARTEN).default('VORSTAND'),
   datum, beginn: uhr, ende: uhr, ort: text(120), leitung: text(120), protokoll_von: text(120), bemerkung: text(20_000),
 });
 const topSchema = z.object({
@@ -103,8 +110,14 @@ export async function vorstandRoutes(app: FastifyInstance) {
   });
 
   app.put('/vorstand/einstellungen', pflege, async (req) => {
-    const b = z.object({ gruppe_id: nr.nullable() }).parse(req.body);
-    await change(req, (tx) => cfgSpeichern(tx, b.gruppe_id), { action: 'VS_CFG' });
+    const b = z.object({
+      gruppe_id: nr.nullable(),
+      // Generalversammlung: Jahr der letzten Wahl, Wahlturnus, Einladungsfrist, Checkliste
+      wahl_letzte: z.coerce.number().int().min(1900).max(2999).optional(), wahl_turnus: z.coerce.number().int().min(1).max(10).optional(),
+      gv_frist_tage: z.coerce.number().int().min(0).max(120).optional(), gv_checkliste_id: nr.nullable().optional(),
+    }).parse(req.body);
+    const { gruppe_id, ...gv } = b;
+    await change(req, (tx) => cfgSpeichern(tx, gruppe_id, gv), { action: 'VS_CFG' });
     return { text: 'Gesichert.' };
   });
 
@@ -145,6 +158,71 @@ export async function vorstandRoutes(app: FastifyInstance) {
     const b = z.object({ event_id: nr.nullish(), anlegen: z.boolean().default(false) }).parse(req.body);
     const ev = await change(req, (tx) => eventSetzen(tx, id, b, wer(req)), { action: 'VS_VERANSTALTUNG' });
     return { event_id: ev, text: ev ? (b.anlegen ? 'Veranstaltung im Vereinskalender angelegt und verknüpft.' : 'Veranstaltung verknüpft.') : 'Verknüpfung gelöst.' };
+  });
+
+  // ---------------------------------------------------------------- Generalversammlung und Einladung
+  const absender = (req: FastifyRequest) => ({ name: wer(req), email: (req.user?.email ?? '').trim() || null });
+
+  /** Ehrungsvorschläge (nur Generalversammlung), Checkliste und Einladung der Sitzung samt Rechten für die Knöpfe */
+  app.get('/vorstand/sitzungen/:id/gv', lesen, async (req) => {
+    const { id } = pId.parse(req.params);
+    const [s] = await DB`select art from tco.vs_sitzungen where id = ${id}`;
+    if (!s) throw new BusinessError('Die Sitzung gibt es nicht (mehr).', 404);
+    const h = heute();
+    return {
+      gv: istGv(s.art as string),
+      ehrungen: istGv(s.art as string) ? await ehrungenLesen(DB, id, h) : null,
+      checkliste: await sitzungChecklisteLesen(DB, id),
+      einladung: await einladungLesen(DB, id),
+      darf: { ehren: can(req, P_JUB.edit), einladen: can(req, P_RS.edit), senden: can(req, P_RS.execute), rundschreiben: can(req, P_RS.display) },
+    };
+  });
+
+  app.post('/vorstand/sitzungen/:id/ehrungen/top', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const r = await change(req, (tx) => ehrungenInTop(tx, id, heute(), wer(req)), { action: 'VS_EHRUNGEN' });
+    return { ...r, text: `${r.anzahl} zu ehrende Person${r.anzahl === 1 ? '' : 'en'} in den Tagesordnungspunkt übernommen.` };
+  });
+
+  app.post('/vorstand/sitzungen/:id/ehrungen/vermerken', pflege, async (req) => {
+    if (!can(req, P_JUB.edit)) throw new BusinessError('Ehrungen festhalten dürfen nur Benutzer mit dem Recht „Ehrungen pflegen“ (Geburtstage und Jubiläen).', 403);
+    const { id } = pId.parse(req.params);
+    const b = z.object({ adrnrs: z.array(z.string().min(1).max(20)).min(1, 'Bitte mindestens eine Person wählen.').max(500) }).parse(req.body);
+    const n = await change(req, (tx) => ehrungenVermerken(tx, id, b.adrnrs, heute(), wer(req)), { action: 'VS_EHRUNGEN' });
+    return { text: `${n} Ehrung${n === 1 ? '' : 'en'} festgehalten.` };
+  });
+
+  app.post('/vorstand/sitzungen/:id/checkliste', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    await change(req, (tx) => sitzungChecklisteZuordnen(tx, id, wer(req)), { action: 'VS_CHECKLISTE' });
+    return { text: 'Checkliste zugeordnet.' };
+  });
+
+  app.post('/vorstand/sitzungen/:id/checkliste/:schritt', pflege, async (req) => {
+    const p = z.object({ id: nr, schritt: nr }).parse(req.params);
+    const b = z.object({ erledigt: z.boolean() }).parse(req.body);
+    await change(req, (tx) => sitzungSchrittAbhaken(tx, p.id, p.schritt, b.erledigt, wer(req)), { action: 'CL_ABHAKEN' });
+    return { text: b.erledigt ? 'Erledigt.' : 'Wieder offen.' };
+  });
+
+  app.post('/vorstand/sitzungen/:id/einladung', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({
+      an: z.enum(['MITGLIEDER', 'TEILNEHMER']), betreff: z.string().max(300), text: z.string().max(100_000),
+      versand: z.enum(['ENTWURF', 'SOFORT', 'GEPLANT']), zeitpunkt: z.string().datetime({ offset: true }).nullish(),
+    }).parse(req.body);
+    if (!can(req, P_RS.edit)) throw new BusinessError('Einladungen entstehen als Rundschreiben – dazu fehlt das Recht „Rundschreiben verfassen“.', 403);
+    if (b.versand !== 'ENTWURF' && !can(req, P_RS.execute)) throw new BusinessError('Zum Senden bzw. Terminieren fehlt das Recht „Rundschreiben senden“.', 403);
+    const r = await change(req, (tx) => einladungSpeichern(tx, id, b, absender(req), heute()), { action: 'VS_EINLADUNG' });
+    if (b.versand === 'SOFORT') void versandStarten(r.rs_id, app.log);
+    return r;
+  });
+
+  app.delete('/vorstand/sitzungen/:id/einladung/plan', pflege, async (req) => {
+    if (!can(req, P_RS.execute)) throw new BusinessError('Dazu fehlt das Recht „Rundschreiben senden“.', 403);
+    const { id } = pId.parse(req.params);
+    await change(req, (tx) => einladungPlanAufheben(tx, id, absender(req)), { action: 'VS_EINLADUNG' });
+    return { text: 'Terminierung aufgehoben – die Einladung bleibt als Entwurf.' };
   });
 
   // ---------------------------------------------------------------- Teilnehmer

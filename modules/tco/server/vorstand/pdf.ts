@@ -3,11 +3,11 @@ import { C, LEFT, umbruch } from '../pdf/layout.js';
 import type { Db, Verein } from '../verein.js';
 import { Abschlussdruck } from '../abschluss/pdf.js';
 import { sitzungLesen, type SitzungDetail } from './logik.js';
-import { abstimmungText, ART_TEXT, verlaufKurz } from './regeln.js';
+import { abstimmungText, ART_TEXT, istGv, verlaufKurz } from './regeln.js';
 import { textLesen, type Farbe, type Stueck } from './format.js';
 
 /**
- * Protokoll einer Vorstandssitzung als PDF – im Layout der übrigen Vereinsdrucke (Kopfband, Karten, Folgekopf, Fußzeile).
+ * Protokoll einer Vorstandssitzung bzw. Generalversammlung als PDF – im Layout der übrigen Vereinsdrucke (Kopfband, Karten, Folgekopf, Fußzeile).
  * Kopf mit Datum, Zeit, Ort und Stand; Teilnehmer; je Tagesordnungspunkt Text, Beschlüsse mit Nummer und Abstimmung,
  * Aufgaben mit Verantwortlichen und Frist; Anlagen; Freigabevermerk bzw. Zeilen für die Unterschriften.
  * Protokolltexte erscheinen formatiert (fett, kursiv, durchgestrichen, Listen, anklickbare Verknüpfungen – format.ts).
@@ -105,7 +105,8 @@ class Protokolldruck extends Abschlussdruck {
       this.y += teile.length * 4 + 1;
     }
     const bf = s.beschlussfaehig;
-    if (bf.ok != null) {
+    // Generalversammlung: Beschlussfähigkeit richtet sich nach der Satzung, nicht nach dem anwesenden Vorstand
+    if (bf.ok != null && !istGv(s.art)) {
       this.txt(LEFT + 32, `${bf.anwesend} von ${bf.gesamt} Vorstandsmitgliedern anwesend – ${bf.ok ? 'beschlussfähig' : 'nicht beschlussfähig'}`,
         { size: 8, color: bf.ok ? GRUEN : ROT });
       this.y += 5;

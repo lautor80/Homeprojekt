@@ -14,8 +14,8 @@ import { Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat, dateiLesen } from '../util';
 import {
-  abstimmung, STAND_STATE, STAND_TEXT, STATUS_STATE, tagIso, uhrzeit, VS,
-  type AufgabeZeile, type BeschlussZeile, type SitzungZeile, type Uebersicht,
+  abstimmung, ART_TEXT, istGv, STAND_STATE, STAND_TEXT, STATUS_STATE, tagIso, uhrzeit, VS, wahljahr,
+  type Art, type AufgabeZeile, type BeschlussZeile, type SitzungZeile, type Uebersicht,
 } from './typen';
 import { FormatText } from './FormatText';
 import { ThemenParkplatz } from './Themen';
@@ -121,7 +121,7 @@ export function Vorstand() {
   return (
     <AppPage title="Vorstandssitzungen" subtitle={d ? `Vorstand: ${d.cfg.gruppe ?? 'keine Gruppe gefunden'} · ${d.vorstand.length} Mitglieder` : undefined}
              actions={<>
-               {d?.pflege && <Button icon="group" onClick={() => setEinst(true)}>Vorstandsgruppe</Button>}
+               {d?.pflege && <Button icon="action-settings" onClick={() => setEinst(true)}>Einstellungen</Button>}
                {d?.pflege && <ImportKnopf tooltip="Alte Protokolle als Markdown-Dateien (.md) oder ZIP mit Anlagen übernehmen" onClick={() => setImp(true)} />}
                {d?.pflege && <Button design="Emphasized" icon="add" onClick={() => setNeu(true)}>Neue Sitzung</Button>}
              </>}>
@@ -182,7 +182,7 @@ export function Vorstand() {
 function NeueSitzung({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => void; onFertig: (id: number) => void }) {
   const frei = d.events.filter((e) => !e.sitzung_id);
   const [f, setF] = useState({
-    titel: 'Vorstandssitzung', art: 'VORSTAND' as 'VORSTAND' | 'ERWEITERT', datum: '', beginn: '19:30', ende: '', ort: 'Clubhaus',
+    titel: 'Vorstandssitzung', art: 'VORSTAND' as Art, datum: '', beginn: '19:30', ende: '', ort: 'Clubhaus',
     kal: 'NEU' as 'NEU' | 'VORHANDEN' | 'OHNE', event_id: frei.find((e) => e.kategorie === 'SITZUNG')?.id ?? frei[0]?.id ?? null, vorlage: true,
   });
   const [busy, setBusy] = useState(false);
@@ -209,9 +209,13 @@ function NeueSitzung({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => v
       <FormGrid>
         <FieldBox label="Titel" required><Input value={f.titel} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
         <FieldBox label="Art">
-          <Select onChange={(e) => setF({ ...f, art: (e.detail.selectedOption as HTMLElement).dataset.a as typeof f.art })}>
-            <Option data-a="VORSTAND" selected={f.art === 'VORSTAND'}>Vorstandssitzung</Option>
-            <Option data-a="ERWEITERT" selected={f.art === 'ERWEITERT'}>Erweiterte Vorstandssitzung</Option>
+          <Select onChange={(e) => {
+            const art = (e.detail.selectedOption as HTMLElement).dataset.a as Art;
+            // Titel folgt der Art, solange er nicht von Hand geändert wurde
+            const standard = (Object.values(ART_TEXT) as string[]).includes(f.titel.trim());
+            setF({ ...f, art, titel: standard ? ART_TEXT[art] : f.titel, beginn: istGv(art) && f.beginn === '19:30' ? '19:00' : f.beginn });
+          }}>
+            {(Object.keys(ART_TEXT) as Art[]).map((a) => <Option key={a} data-a={a} selected={f.art === a}>{ART_TEXT[a]}</Option>)}
           </Select>
         </FieldBox>
         <FieldBox label="Veranstaltung im Vereinskalender" wide>
@@ -236,11 +240,17 @@ function NeueSitzung({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => v
         </>)}
         <FieldBox label="Tagesordnung" wide>
           <CheckBox checked={f.vorlage} onChange={(e) => setF({ ...f, vorlage: e.target.checked })}
-                    text="vorschlagen: Begrüßung, Genehmigung des letzten Protokolls, vertagte Punkte der letzten Sitzung, Themen aus dem Themenparkplatz, deren Zeitraum passt, Verschiedenes" wrappingType="Normal" />
+                    text={f.art === 'GV'
+                      ? `Tagesordnung der Generalversammlung: Begrüßung, Berichte (Präsident, Kassenwart, Kassenprüfer, Sportwart, Jugendwart), Entlastung, ${
+                        f.datum && wahljahr(Number(f.datum.slice(0, 4)), d.cfg) ? 'Neuwahlen (Wahljahr), ' : `Neuwahlen erst ${wahljahr.naechstes(Number((f.datum || tagIso(new Date().toISOString())).slice(0, 4)), d.cfg)}, `}Ehrungen, Verschiedenes, Wünsche, Anträge`
+                      : f.art === 'AO_GV' ? 'Rahmen der außerordentlichen Generalversammlung: Begrüßung, Verschiedenes – Anlass als eigene Punkte ergänzen'
+                      : 'vorschlagen: Begrüßung, Genehmigung des letzten Protokolls, vertagte Punkte der letzten Sitzung, Themen aus dem Themenparkplatz, deren Zeitraum passt, Verschiedenes'}
+                    wrappingType="Normal" />
         </FieldBox>
       </FormGrid>
       <Text className="portal-muted" style={{ display: 'block', marginTop: '0.75rem' }}>
         Teilnehmer: {d.vorstand.length ? d.vorstand.map((m) => m.name).join('; ') : 'keine – Vorstandsgruppe prüfen'}
+        {istGv(f.art) && ' · Generalversammlung: Veranstaltung für alle Mitglieder; Checkliste, Ehrungsvorschläge und Einladung per E-Mail in der Sitzung.'}
       </Text>
     </Dialog>
   );
@@ -250,6 +260,7 @@ function NeueSitzung({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => v
 
 function GruppeDialog({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => void; onFertig: () => void }) {
   const [g, setG] = useState<number | null>(d.cfg.automatisch ? null : d.cfg.gruppe_id);
+  const [gv, setGv] = useState({ wahl_letzte: String(d.cfg.wahl_letzte), wahl_turnus: String(d.cfg.wahl_turnus), gv_frist_tage: String(d.cfg.gv_frist_tage) });
   const [fehler, setFehler] = useState<string | null>(null);
   const pfad = (id: number): string => {
     const x = d.gruppen.find((y) => y.id === id);
@@ -257,9 +268,12 @@ function GruppeDialog({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => 
   };
   const liste = d.gruppen.map((x) => ({ id: x.id, text: pfad(x.id) })).sort((a, b) => a.text.localeCompare(b.text, 'de'));
   return (
-    <Dialog open headerText="Vorstandsgruppe" onClose={onClose} style={{ width: 'min(36rem, 96vw)' }}
+    <Dialog open headerText="Einstellungen" onClose={onClose} style={{ width: 'min(36rem, 96vw)' }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" onClick={async () => {
-              try { await api.put(`${VS}/einstellungen`, { gruppe_id: g }); toast('Gesichert.'); onFertig(); } catch (e) { setFehler((e as Error).message); }
+              try {
+                await api.put(`${VS}/einstellungen`, { gruppe_id: g, wahl_letzte: Number(gv.wahl_letzte), wahl_turnus: Number(gv.wahl_turnus), gv_frist_tage: Number(gv.gv_frist_tage) });
+                toast('Gesichert.'); onFertig();
+              } catch (e) { setFehler((e as Error).message); }
             }}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>}
       <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
@@ -269,6 +283,16 @@ function GruppeDialog({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => 
         <Option data-g="" selected={g === null}>automatisch: Gruppe „Vorstand“</Option>
         {liste.map((x) => <Option key={x.id} data-g={x.id} selected={g === x.id}>{x.text}</Option>)}
       </Select>
+      <Text style={{ display: 'block', margin: '1rem 0 0.5rem' }}><b>Generalversammlung</b></Text>
+      <FormGrid>
+        <FieldBox label="Zuletzt gewählt (Jahr)"><Input type="Number" value={gv.wahl_letzte} onInput={(e) => setGv({ ...gv, wahl_letzte: e.target.value })} /></FieldBox>
+        <FieldBox label="Neuwahlen alle … Jahre"><Input type="Number" value={gv.wahl_turnus} onInput={(e) => setGv({ ...gv, wahl_turnus: e.target.value })} /></FieldBox>
+        <FieldBox label="Einladungsfrist (Tage)"><Input type="Number" value={gv.gv_frist_tage} onInput={(e) => setGv({ ...gv, gv_frist_tage: e.target.value })} /></FieldBox>
+      </FormGrid>
+      <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>
+        Der Punkt „Neuwahlen“ kommt nur im Wahljahr in die Tagesordnung (nächstes: {wahljahr.naechstes(new Date().getFullYear(), { wahl_letzte: Number(gv.wahl_letzte) || d.cfg.wahl_letzte, wahl_turnus: Number(gv.wahl_turnus) || d.cfg.wahl_turnus })}).
+        Die Einladungsfrist laut Satzung prüft der Einladungsdialog. Checkliste: „Generalversammlung vorbereiten“ in der App Checklisten.
+      </Text>
     </Dialog>
   );
 }

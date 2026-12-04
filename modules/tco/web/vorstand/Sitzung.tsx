@@ -15,12 +15,13 @@ import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat, dateiLesen } from '../util';
 import {
-  abstimmung, tagIso, uhrzeit, VS,
-  type Eintrag, type EventWahl, type SitzungDetail, type Status, type Teilnahme, type Top, type Uebersicht,
+  abstimmung, ART_TEXT, istGv, tagIso, uhrzeit, VS,
+  type Art, type Eintrag, type EventWahl, type SitzungDetail, type Status, type Teilnahme, type Top, type Uebersicht,
 } from './typen';
 import { FormatEditor, FormatText } from './FormatText';
 import { ThemenAuswahlDialog, ThemenInSitzung, TopParkenDialog } from './Themen';
 import { TopVerlauf, VerkettenDialog } from './Verlauf';
+import { SitzungZusatz } from './Generalversammlung';
 import './vorstand.css';
 
 /**
@@ -38,7 +39,7 @@ const linkZiel = (u: string) => { try { return new URL(u).hostname.replace(/^www
 const groesse = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const initialen = (n: string) => n.split(/[,\s]+/).filter(Boolean).slice(0, 2).reverse().map((x) => x[0]?.toUpperCase()).join('');
 
-type KopfForm = { titel: string; art: 'VORSTAND' | 'ERWEITERT'; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string };
+type KopfForm = { titel: string; art: Art; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string };
 type TopForm = { id?: number; titel: string; verantwortlich: string; text: string; status: Top['status'] };
 type EintragForm = { id?: number; top_id: number; art: Eintrag['art']; text: string; ja: string; nein: string; enthaltung: string; ergebnis: '' | 'ANGENOMMEN' | 'ABGELEHNT'; verantwortlich: string; faellig: string };
 const zahlOderNull = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -198,7 +199,7 @@ export function Sitzung() {
 
           {/* ---- Teilnehmer */}
           <Section title="Teilnehmer" count={s.teilnehmer.length}
-                   status={bf.ok == null ? undefined : <ObjectStatus state={bf.ok ? 'Positive' : 'Negative'} inverted style={{ marginLeft: '0.5rem' }}>{bf.ok ? 'beschlussfähig' : 'nicht beschlussfähig'} {bf.anwesend}/{bf.gesamt}</ObjectStatus>}
+                   status={bf.ok == null || istGv(s.art) ? undefined : <ObjectStatus state={bf.ok ? 'Positive' : 'Negative'} inverted style={{ marginLeft: '0.5rem' }}>{bf.ok ? 'beschlussfähig' : 'nicht beschlussfähig'} {bf.anwesend}/{bf.gesamt}</ObjectStatus>}
                    actions={rw ? <>
                      {offen > 0 && <Button design="Transparent" onClick={() => tun(() => api.post(`${VS}/sitzungen/${s.id}/teilnahme`, { status: 'ANWESEND' }))}>Offene: alle da</Button>}
                      <Button design="Transparent" icon="synchronize" tooltip="Vorstand neu einlesen, Absagen aus dem Kalender übernehmen" onClick={() => tun(() => api.post(`${VS}/sitzungen/${s.id}/vorstand`))} />
@@ -226,6 +227,9 @@ export function Sitzung() {
             <div className="portal-muted portal-vs__klein">Protokoll: {s.protokoll_von ?? '–'} · Leitung: {s.leitung ?? '–'}</div>
           </Section>
 
+          {/* ---- Einladung per E-Mail; Generalversammlung: Checkliste und Ehrungsvorschläge */}
+          <SitzungZusatz s={s} onGeaendert={laden} />
+
           {/* ---- Anlagen zur Sitzung */}
           <Section title="Anlagen" count={s.anlagen.length} actions={s.pflege && s.status !== 'FREIGEGEBEN' ? <>
             <Button design="Transparent" icon="attachment" onClick={() => anlageWaehlen(null)}>Datei</Button>
@@ -243,7 +247,7 @@ export function Sitzung() {
           </Section>
 
           {/* ---- Themenparkplatz: Vorschläge (Sitzung im Zeitraum) und weitere geparkte Themen */}
-          {s.status !== 'FREIGEGEBEN' && <ThemenInSitzung s={s} rw={rw} stand={s.geaendert_am} onGeaendert={laden} />}
+          {s.status !== 'FREIGEGEBEN' && !istGv(s.art) && <ThemenInSitzung s={s} rw={rw} stand={s.geaendert_am} onGeaendert={laden} />}
         </div>
 
         {/* ---- Tagesordnung und Protokoll */}
@@ -334,8 +338,7 @@ export function Sitzung() {
             <FieldBox label="Titel" required><Input value={kopf.titel} onInput={(e) => setKopf({ ...kopf, titel: e.target.value })} /></FieldBox>
             <FieldBox label="Art">
               <Select onChange={(e) => setKopf({ ...kopf, art: (e.detail.selectedOption as HTMLElement).dataset.a as KopfForm['art'] })}>
-                <Option data-a="VORSTAND" selected={kopf.art === 'VORSTAND'}>Vorstandssitzung</Option>
-                <Option data-a="ERWEITERT" selected={kopf.art === 'ERWEITERT'}>Erweiterte Vorstandssitzung</Option>
+                {(Object.keys(ART_TEXT) as Art[]).map((a) => <Option key={a} data-a={a} selected={kopf.art === a}>{ART_TEXT[a]}</Option>)}
               </Select>
             </FieldBox>
             {s.event && <MessageStrip design="Information" hideCloseButton style={{ gridColumn: '1 / -1' }}>Datum, Zeit und Ort kommen aus der verknüpften Veranstaltung – im Vereinskalender ändern.</MessageStrip>}

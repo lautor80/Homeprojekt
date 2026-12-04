@@ -65,7 +65,7 @@ async function kopfLesen(db: Db, id: number) {
   const [k] = await db`
     select id, betreff, text, antwort_an, auswahl, status, hinweis, kopie_von, erstellt_am::text as erstellt_am, erstellt_von,
            geaendert_am::text as geaendert_am, geaendert_von, gesendet_am::text as gesendet_am, gesendet_von, absender,
-           fertig_am::text as fertig_am, paperless_id, paperless_am::text as paperless_am
+           fertig_am::text as fertig_am, paperless_id, paperless_am::text as paperless_am, geplant_am::text as geplant_am, geplant_von
       from tco.rundschreiben where id = ${id}`;
   if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
   return { ...k, id: Number(k.id), auswahl: auswahlAus(k.auswahl) } as Record<string, unknown> & { id: number; status: string; betreff: string; text: string; antwort_an: string | null; auswahl: Auswahl };
@@ -88,7 +88,7 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
 
   app.get('/rundschreiben', lesen, async () => {
     const liste = await DB`select id, betreff, status, hinweis, erstellt_am::text as erstellt_am, erstellt_von, geaendert_am::text as geaendert_am,
-                                  gesendet_am::text as gesendet_am, gesendet_von, paperless_id
+                                  gesendet_am::text as gesendet_am, gesendet_von, paperless_id, geplant_am::text as geplant_am, geplant_von
                              from tco.rundschreiben order by (status = 'ENTWURF') desc, coalesce(gesendet_am, geaendert_am) desc, id desc`;
     const zaehler = await zaehlerLesen(DB, liste.map((r) => Number(r.id)));
     const v = await vereinLesen();

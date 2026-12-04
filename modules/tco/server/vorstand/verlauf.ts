@@ -37,7 +37,7 @@ export async function verlaufLesen(db: Db, ketten: number[], o: { auchEinzeln?: 
   const k = [...new Set(ketten)];
   if (!k.length) return m;
   const rows = await db`
-    select coalesce(t.kette, t.id) as k, t.id, t.titel, t.status, t.verantwortlich, t.text, s.id as sid, s.jahr, s.lfd, s.titel as s_titel, s.status as s_status,
+    select coalesce(t.kette, t.id) as k, t.id, t.titel, t.status, t.verantwortlich, t.text, s.id as sid, s.jahr, s.lfd, s.reihe, s.titel as s_titel, s.status as s_status,
            ${DATUM(db)}::text as datum
       from tco.vs_tops t join tco.vs_sitzungen s on s.id = t.sitzung_id left join tco.kal_events e on e.id = s.event_id
      where coalesce(t.kette, t.id) = any(${k})
@@ -50,7 +50,7 @@ export async function verlaufLesen(db: Db, ketten: number[], o: { auchEinzeln?: 
   for (const r of rows) {
     const status = r.s_status as Status;
     const p: VerlaufPunkt = {
-      top_id: Number(r.id), sitzung_id: Number(r.sid), sitzung_nr: sitzungNr(Number(r.jahr), Number(r.lfd)), sitzung_titel: r.s_titel as string,
+      top_id: Number(r.id), sitzung_id: Number(r.sid), sitzung_nr: sitzungNr(Number(r.jahr), Number(r.lfd), r.reihe as string), sitzung_titel: r.s_titel as string,
       sitzung_status: status, sitzung_status_text: STATUS_TEXT[status], datum: r.datum as string, titel: r.titel as string,
       status: r.status as VerlaufPunkt['status'], verantwortlich: verantwortlicheAnzeigen((r.verantwortlich as string) ?? null, personen),
       text: (r.text as string) ?? null,
@@ -147,7 +147,7 @@ export async function punkteZurAuswahl(db: Db, o: { titel?: string | null; suche
   const q = o.suche?.trim() ? `%${o.suche.trim()}%` : null;
   const titel = o.titel?.trim() ? o.titel : null;
   const rows = await db`
-    select t.id, t.titel, t.status, coalesce(t.kette, t.id) as k, s.id as sid, s.jahr, s.lfd, ${DATUM(db)}::text as datum,
+    select t.id, t.titel, t.status, coalesce(t.kette, t.id) as k, s.id as sid, s.jahr, s.lfd, s.reihe, ${DATUM(db)}::text as datum,
            (${titel}::text is not null and ${TITEL(db, 't')} = lower(regexp_replace(btrim(${titel}::text), '\\s+', ' ', 'g'))) as gleich
       from tco.vs_tops t join tco.vs_sitzungen s on s.id = t.sitzung_id left join tco.kal_events e on e.id = s.event_id
      where (${o.ohneSitzung ?? null}::int is null or t.sitzung_id <> ${o.ohneSitzung ?? null}::int)
@@ -158,6 +158,6 @@ export async function punkteZurAuswahl(db: Db, o: { titel?: string | null; suche
      limit 60`;
   return rows.map((r) => ({
     id: Number(r.id), titel: r.titel as string, status: r.status as VerlaufPunkt['status'], kette: Number(r.k), gleichnamig: !!r.gleich,
-    sitzung_id: Number(r.sid), sitzung_nr: sitzungNr(Number(r.jahr), Number(r.lfd)), datum: r.datum as string,
+    sitzung_id: Number(r.sid), sitzung_nr: sitzungNr(Number(r.jahr), Number(r.lfd), r.reihe as string), datum: r.datum as string,
   }));
 }

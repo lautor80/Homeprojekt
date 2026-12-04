@@ -60,7 +60,9 @@ let sid = 0;
 test('Vorstand: Gruppe „Vorstand“ samt Untergruppen, ohne Ausgetretene; Rolle aus Gruppe oder Untergruppe', async () => {
   const r = await call('GET', V);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body.cfg, { gruppe_id: gruppe, gruppe: 'Vorstand', automatisch: true });
+  // Einstellungen der Generalversammlung (Migration 130): eigene Prüfung in tco_vorstand_gv.test.ts
+  const { wahl_letzte: _w, wahl_turnus: _t, gv_frist_tage: _f, gv_checkliste_id: _c, ...vorstandCfg } = r.body.cfg;
+  assert.deepEqual(vorstandCfg, { gruppe_id: gruppe, gruppe: 'Vorstand', automatisch: true });
   assert.deepEqual(r.body.vorstand.map((m: any) => [m.adrnr, m.name, m.rolle]), [
     ['VST-3', 'Beispiel, Hans', 'Kassenwart'], ['VST-1', 'Laub, Torsten', 'Schriftführer'], ['VST-2', 'Muster, Erika', null],
   ]);
