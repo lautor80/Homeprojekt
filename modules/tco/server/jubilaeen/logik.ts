@@ -163,10 +163,10 @@ export function listeCsv(u: Uebersicht, a: Auswahl): { name: string; csv: string
   const q = (v: unknown) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const jub = a.liste === 'jubilaeen';
   const kopf = ['Datum', 'Name', 'Mitgl.-Nr.', 'Adr.-Nr.', jub ? 'Mitgliedsjahre' : 'Alter', 'Anlass', jub ? 'Eintritt' : 'Geburtsdatum', 'Stand', 'Geehrt am', 'Geehrt durch', 'Notiz',
-    'Glückwunsch gesendet am', 'Glückwunsch von', 'Glückwunsch erwünscht'];
+    'Glückwunsch gesendet am', 'Glückwunsch von', ...(jub ? [] : ['Glückwunsch erwünscht'])];
   const daten = zeilen.map((z) => [dat(z.datum), z.name, z.mitglnrn, z.adrnr, z.zahl, anlassText(z.art, z.zahl), dat(z.basis), z.ehrung ? 'geehrt' : 'offen',
     z.ehrung ? dat(z.ehrung.geehrt_am) : '', z.ehrung?.geehrt_von ?? '', z.ehrung?.notiz ?? '', z.gruss ? dat(z.gruss.gesendet_am.slice(0, 10)) : '', z.gruss?.gesendet_von ?? '',
-    z.art === 'GEBURTSTAG' ? (z.keinGruss ? 'nein' : 'ja') : '']);
+    ...(jub ? [] : [z.keinGruss ? 'nein' : 'ja'])]);
   return { name: titel, csv: `﻿${[kopf, ...daten].map((z) => z.map(q).join(';')).join('\r\n')}\r\n` };
 }
 

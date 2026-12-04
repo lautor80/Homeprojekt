@@ -259,7 +259,7 @@ export function Jubilaeen() {
   const grussStand = (z: Zeile) => (z.gruss
     ? <ObjectStatus state="Positive" title={`an ${z.gruss.an}`}>gratuliert {dat(z.gruss.gesendet_am)}</ObjectStatus>
     : z.keinGruss
-      ? <ObjectStatus state="Information" icon="decline">nicht erwünscht</ObjectStatus>
+      ? <ObjectStatus state="Information">nicht erwünscht</ObjectStatus>
       : <ObjectStatus state={z.tage === 0 ? 'Critical' : 'None'}>{z.email ? 'offen' : 'keine E-Mail'}</ObjectStatus>);
   /** je Mitglied: Geburtstagsglückwunsch erwünscht oder nicht – direkt in der Liste */
   async function wunschSetzen(z: Zeile, gratulieren: boolean) {
