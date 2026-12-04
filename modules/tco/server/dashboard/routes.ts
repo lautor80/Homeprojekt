@@ -166,6 +166,19 @@ export async function dashboardRoutes(app: FastifyInstance) {
     const dokBetrag = plAktiv(v) ? async (dok: number) => (await (await import('../fi/belege.js')).belegLesen(v, dok)).betrag : undefined;
     return zahlungLesen(DB, id, q.betrag === null ? null : Math.round(q.betrag * 100) / 100, q.zweck || null, q.adrnr || null, dokBetrag);
   });
+  /** Kassenwart: Betrag fehlt im Paperless-Dokument – n8n-Qualifizierung für dieses Dokument erneut starten (füllt nur leere Felder) */
+  app.post('/dashboard/arbeitsvorrat/upload-zahlung/:id/betrag-ermitteln', { preHandler: requireAuth('tco.fi:buchen') }, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const [f] = await DB`select dok_id from tco.upload_folge where id = ${id}`;
+    if (!f) throw new BusinessError('Den Eintrag gibt es nicht (mehr).', 404);
+    if (f.dok_id == null) throw new BusinessError('Paperless hatte das Dokument beim Upload noch nicht fertig – der Betrag lässt sich erst ermitteln, wenn die Dokumentnummer bekannt ist.');
+    const { qualifizierungStarten } = await import('../upload/qualifizierung.js');
+    const r = await qualifizierungStarten(Number(f.dok_id), true, `Zahlungsdaten (${req.user?.displayName ?? 'Portal'})`).catch((e) => {
+      throw new BusinessError(`Paperless-Qualifizierung nicht gestartet: ${(e as Error).message}`);
+    });
+    if (!r.angestossen) throw new BusinessError(r.text);
+    return { text: r.text };
+  });
   /** registrierte Benutzer über die Zeit (#30): TAG (30 Tage), WOCHE (26), MONAT (24), JAHR, GESAMT */
   app.get('/dashboard/benutzer', { preHandler: requireAuth(P_DASH.display) }, async (req) => {
     const q = z.object({ zeitraum: z.enum(Object.keys(BENUTZER_ZEITRAEUME) as [BenutzerZeitraum, ...BenutzerZeitraum[]]).default('MONAT') }).parse(req.query);

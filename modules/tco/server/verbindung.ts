@@ -1,4 +1,5 @@
 import { heute } from './format.js';
+import { qualifizierungAuftrag } from './upload/qualifizierung-auftrag.js';
 import { authHeader, paperlessDef, type Verbindung, type VerbindungDef } from '../../../server/src/lib/verbindungen.js';
 
 /**
@@ -14,6 +15,7 @@ export const V_FERIEN = 'tco.ferien';
 // der eine Zugang des Portals zur Nextcloud (#232, S2 – server/src/lib/nextcloud.ts); bisher eigene Anbindung „tco.nextcloud“
 export const V_NEXTCLOUD = 'nextcloud';
 export const V_MAILABRUF = 'tco.mailabruf';
+export const V_QUALIFIZIERUNG = 'tco.qualifizierung';
 
 async function abrufen(url: string, init: RequestInit, timeout = 30_000): Promise<{ res: Response; text: string }> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeout) });
@@ -41,6 +43,19 @@ export async function mailabrufAnstossen(v: Verbindung, quelle: string): Promise
   });
   if (!res.ok) throw new Error(httpFehler(res.status, text, mitAnmeldung(v)));
   return 'n8n liest den Posteingang jetzt ein; neue und bisher regellose E-Mails erscheinen in wenigen Minuten.';
+}
+
+/**
+ * Paperless-Qualifizierung: n8n-Workflow „TCO Paperless Qualifizierung“ für ein Dokument sofort starten (Betrag, Ausstellungsdatum,
+ * ggf. Titel/Korrespondent per Bildanalyse). n8n füllt nur leere Felder; `erneut` analysiert auch Dokumente mit gesetzter DOKID.
+ * Der Webhook antwortet sofort, die Analyse läuft in n8n weiter.
+ */
+export async function qualifizierungAnstossen(v: Verbindung, dokumentId: number, erneut: boolean, quelle: string): Promise<string> {
+  const { res, text } = await abrufen(v.url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeader(v) }, body: JSON.stringify(qualifizierungAuftrag(dokumentId, erneut, quelle)),
+  }, 15_000);
+  if (!res.ok) throw new Error(httpFehler(res.status, text, mitAnmeldung(v)));
+  return `Paperless-Qualifizierung für Dokument ${dokumentId} gestartet – Betrag und Datum stehen in der Regel nach weniger als einer Minute im Dokument.`;
 }
 
 export const TCO_VERBINDUNGEN: VerbindungDef[] = [
@@ -117,5 +132,15 @@ export const TCO_VERBINDUNGEN: VerbindungDef[] = [
     auth: ['header', 'basic', 'keine'],
     header_name: 'Authorization',
     felder: { url: 'Webhook-URL (z. B. http://n8n:5678/webhook/tco-dokumenteneingang-alle)' },
+  },
+  {
+    id: V_QUALIFIZIERUNG, text: 'Paperless-Qualifizierung (n8n)', reiter: 'Paperless',
+    beschreibung: 'Startet direkt nach jedem Dokumenten-Upload den n8n-Workflow „TCO Paperless Qualifizierung“ für das neue Dokument (Betrag, Ausstellungsdatum per Bildanalyse) '
+      + '– unabhängig davon, ob der Paperless-Workflow „Dokument hinzugefügt“ eingerichtet ist; ebenso der Knopf „Betrag ermitteln“ in den Zahlungsdaten. '
+      + 'Production-URL …/webhook/tco-paperless-qualifizieren; Anmeldung per Header, Name Authorization, Wert „Bearer <geheimer Wert>“ wie in den Zugangsdaten des Webhook-Knotens. '
+      + 'Ohne Verbindungstest, weil jeder Aufruf eine Analyse startet.',
+    auth: ['header', 'basic', 'keine'],
+    header_name: 'Authorization',
+    felder: { url: 'Webhook-URL (z. B. http://n8n:5678/webhook/tco-paperless-qualifizieren)' },
   },
 ];

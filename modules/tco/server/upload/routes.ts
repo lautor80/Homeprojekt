@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { vereinLesen } from '../verein.js';
+import { qualifizierungStarten } from './qualifizierung.js';
 import { DATEITYPEN, groesseText, hochladen, stammLesen, uploadMerken, zielBereich } from './logik.js';
 
 export const P_UP = { execute: 'tco.upload:execute' };
@@ -31,6 +32,9 @@ export async function uploadRoutes(app: FastifyInstance) {
     if (r.state !== 'Negative' && b.meta.folgeaktion) {
       await change(req, (tx) => uploadMerken(tx, { dok_id: r.id, titel: b.meta.titel, datei: b.datei, folgeaktion: b.meta.folgeaktion, einreicher: benutzer(req), benutzer_id: req.user?.id || null }), { action: 'UPLOAD', reason: b.meta.folgeaktion });
     }
+    // Betrag und Datum sofort per n8n ermitteln lassen – nicht erst über den Paperless-Workflow; der Upload wartet nicht darauf,
+    // eine Störung steht im Arbeitsvorrat (überwachte Schnittstelle)
+    if (r.id) void qualifizierungStarten(r.id, false, `Portal-Upload (${benutzer(req)})`).catch((e) => req.log.warn({ err: e, dok: r.id }, 'Paperless-Qualifizierung nicht gestartet'));
     return { ...r, datei: b.datei, groesse: groesseText(bytes), bereich: zielBereich(b.datei) };
   });
 }
