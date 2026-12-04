@@ -8,7 +8,7 @@
  *  - der Text des Absenders (Absätze, erste Zeile als Anrede hervorgehoben), Fußband mit Vereinsname und Portal
  * Logo und Motive liegen öffentlich im Portal (/api/m/tco/jubilaeen/bild/<name>.png) – ohne persönliche Daten.
  *
- * Standardtexte je Anlass (Kinder und Jugend, 18., runder, sonstiger Geburtstag, Vereinsjubiläum) stehen im Verzeichnis der
+ * Standardtexte je Anlass (Kinder und Jugend, 18., 19–29, 30–59, ab 60, runder Geburtstag bis 69 bzw. ab 70, Vereinsjubiläum) stehen im Verzeichnis der
  * E-Mail-Texte (mailtexte.ts) und sind dort änderbar.
  */
 
@@ -28,18 +28,24 @@ export const bildUrl = (basis: string, name: string) => `${basis.replace(/\/+$/,
 
 // ---------------------------------------------------------------- Vorlagen
 
-export type VorlageArt = 'jugend' | 'volljaehrig' | 'rund' | 'geburtstag' | 'jubilaeum';
+export type VorlageArt = 'jugend' | 'volljaehrig' | 'jung' | 'geburtstag' | 'senioren' | 'rund' | 'rund70' | 'jubilaeum';
 export const VORLAGE_SCHLUESSEL: Record<VorlageArt, string> = {
-  jugend: 'gruss.geburtstag.jugend', volljaehrig: 'gruss.geburtstag.18', rund: 'gruss.geburtstag.rund',
-  geburtstag: 'gruss.geburtstag', jubilaeum: 'gruss.jubilaeum',
+  jugend: 'gruss.geburtstag.jugend', volljaehrig: 'gruss.geburtstag.18', jung: 'gruss.geburtstag.jung',
+  geburtstag: 'gruss.geburtstag', senioren: 'gruss.geburtstag.60', rund: 'gruss.geburtstag.rund', rund70: 'gruss.geburtstag.rund70',
+  jubilaeum: 'gruss.jubilaeum',
 };
 
-/** welche Vorlage passt: Jubiläum; unter 18 Jugend; genau 18; runder Geburtstag (Stufe); sonst allgemein */
+/**
+ * welche Vorlage passt: Jubiläum; unter 18 Jugend; genau 18; runder Geburtstag (Stufe) bis 69 bzw. ab 70;
+ * sonst nach Alter 19–29 (junge Erwachsene), 30–59 (Erwachsene), ab 60
+ */
 export function vorlageArt(art: GrussArt, zahl: number, rund: boolean): VorlageArt {
   if (art === 'JUBILAEUM') return 'jubilaeum';
   if (zahl < 18) return 'jugend';
   if (zahl === 18) return 'volljaehrig';
-  return rund ? 'rund' : 'geburtstag';
+  if (rund) return zahl >= 70 ? 'rund70' : 'rund';
+  if (zahl < 30) return 'jung';
+  return zahl < 60 ? 'geburtstag' : 'senioren';
 }
 
 export const GRUSS_PLATZHALTER: Record<string, string> = {
@@ -52,7 +58,7 @@ export const GRUSS_PLATZHALTER: Record<string, string> = {
   Absender: 'Name des Benutzers, der die E-Mail sendet',
 };
 
-const GRUSS = (v: string) => `Herzliche und sportliche Grüße\n{Absender}\nfür den Vorstand und alle Mitglieder – ${v}`;
+const GRUSS = (v: string) => `Herzliche Grüße\n{Absender}\nfür den Vorstand und alle Mitglieder – ${v}`;
 
 export const GRUSS_VORLAGEN: Record<VorlageArt, { name: string; standard: (verein: string) => { betreff: string; text: string } }> = {
   jugend: {
@@ -79,28 +85,59 @@ export const GRUSS_VORLAGEN: Record<VorlageArt, { name: string; standard: (verei
         + GRUSS(v),
     }),
   },
-  rund: {
-    name: 'Glückwunsch zum runden Geburtstag',
+  jung: {
+    name: 'Glückwunsch zum Geburtstag – junge Erwachsene (19 bis 29)',
     standard: (v) => ({
-      betreff: 'Herzlichen Glückwunsch zum {Alter}. Geburtstag, {Vorname}!',
-      text: '{Anrede},\n\n{Alter} – das ist ein ganz besonderer Geburtstag, und dazu gratuliert dir der ganze TC Oberthal von Herzen!\n\n'
-        + '{Seit} Wir denken gern an die vielen gemeinsamen Stunden im TCO: an spannende Medenspiele und Turniere, an Vereinsfeste '
-        + 'und an die Abende, an denen nach dem letzten Satz noch lange auf der Terrasse erzählt wurde. Dass du all das mit uns teilst, '
-        + 'ist für unseren Verein ein echtes Geschenk.\n\n'
-        + 'Für die kommenden Jahre wünschen wir dir Gesundheit, Glück und Zufriedenheit – und noch viele schöne Stunden mit uns auf und neben dem Platz. '
-        + 'Lass dich heute richtig feiern!\n\n'
+      betreff: 'Happy Birthday, {Vorname}!',
+      text: '{Anrede},\n\nalles Gute zum {Alter}. Geburtstag – der TCO gratuliert dir herzlich!\n\n'
+        + '{Seit} Schön, dass du dabei bist – ob auf dem Platz, beim Feiern im Clubhaus oder einfach mal auf ein Getränk auf der Terrasse.\n\n'
+        + 'Für dein neues Lebensjahr wünschen wir dir viel Glück, Gesundheit und Erfolg bei allem, was du dir vorgenommen hast. '
+        + 'Feier schön – wir freuen uns auf viele weitere gemeinsame Stunden mit dir im TCO.\n\n'
         + GRUSS(v),
     }),
   },
   geburtstag: {
-    name: 'Glückwunsch zum Geburtstag',
+    name: 'Glückwunsch zum Geburtstag – Erwachsene (30 bis 59)',
     standard: (v) => ({
       betreff: 'Alles Gute zum Geburtstag, {Vorname}!',
-      text: '{Anrede},\n\nheute ist dein Tag – und der ganze TC Oberthal denkt an dich! Herzlichen Glückwunsch zum {Alter}. Geburtstag!\n\n'
-        + '{Seit} Ob beim Training, in der Medenrunde, beim Doppel am Wochenende oder danach gemütlich auf der Terrasse: '
-        + 'Die gemeinsamen Stunden mit dir machen den TCO zu dem, was er ist.\n\n'
-        + 'Für dein neues Lebensjahr wünschen wir dir vor allem Gesundheit, viele sonnige Stunden auf der Anlage, gute Bälle und Matches, '
-        + 'von denen man noch lange erzählt. Wir freuen uns schon darauf, mit dir auf dem Platz und im Clubhaus anzustoßen!\n\n'
+      text: '{Anrede},\n\nherzlichen Glückwunsch zum {Alter}. Geburtstag! Der TC Oberthal wünscht dir alles Gute.\n\n'
+        + '{Seit} Schön, dass du zu unserem Verein gehörst – ob du regelmäßig spielst, ab und zu vorbeischaust oder uns einfach als Mitglied die Treue hältst.\n\n'
+        + 'Für das neue Lebensjahr wünschen wir dir Gesundheit, Glück und Zufriedenheit. '
+        + 'Wir freuen uns auf weitere gemeinsame Stunden mit dir im TCO – auf dem Platz oder daneben.\n\n'
+        + GRUSS(v),
+    }),
+  },
+  senioren: {
+    name: 'Glückwunsch zum Geburtstag – ab 60',
+    standard: (v) => ({
+      betreff: 'Herzlichen Glückwunsch zum Geburtstag, {Vorname}!',
+      text: '{Anrede},\n\nzu deinem {Alter}. Geburtstag gratuliert dir der TC Oberthal ganz herzlich.\n\n'
+        + '{Seit} Schön, dass du zu unserem Verein gehörst – danke für deine Treue.\n\n'
+        + 'Für das neue Lebensjahr wünschen wir dir vor allem Gesundheit, Zufriedenheit und viele schöne Momente mit Familie und Freunden. '
+        + 'Schau gern auf der Anlage vorbei – wir freuen uns immer auf gemeinsame Stunden mit dir im TCO.\n\n'
+        + GRUSS(v),
+    }),
+  },
+  rund: {
+    name: 'Glückwunsch zum runden Geburtstag (bis 69)',
+    standard: (v) => ({
+      betreff: 'Herzlichen Glückwunsch zum {Alter}. Geburtstag, {Vorname}!',
+      text: '{Anrede},\n\n{Alter} – herzlichen Glückwunsch zu diesem runden Geburtstag! Der ganze TC Oberthal gratuliert dir von Herzen.\n\n'
+        + '{Seit} Schön, dass du zu unserem Verein gehörst – ob auf dem Platz, beim Vereinsfest oder bei einem Gespräch auf der Terrasse.\n\n'
+        + 'Für die kommenden Jahre wünschen wir dir Gesundheit, Glück und Zufriedenheit und noch viele gemeinsame Stunden mit uns im TCO. '
+        + 'Lass dich heute schön feiern!\n\n'
+        + GRUSS(v),
+    }),
+  },
+  rund70: {
+    name: 'Glückwunsch zum runden Geburtstag – ab 70',
+    standard: (v) => ({
+      betreff: 'Herzlichen Glückwunsch zum {Alter}. Geburtstag, {Vorname}!',
+      text: '{Anrede},\n\nzu deinem {Alter}. Geburtstag gratulieren wir dir im Namen des ganzen TC Oberthal ganz herzlich.\n\n'
+        + '{Seit} Wir danken dir für deine Treue zu unserem Verein und freuen uns über jede Begegnung mit dir – '
+        + 'ob auf der Anlage, beim Vereinsfest oder bei der Generalversammlung.\n\n'
+        + 'Für das neue Lebensjahr wünschen wir dir vor allem Gesundheit, Zufriedenheit und viele schöne Stunden im Kreis deiner Familie '
+        + 'und Freunde – und natürlich auch im TCO.\n\n'
         + GRUSS(v),
     }),
   },
@@ -109,10 +146,9 @@ export const GRUSS_VORLAGEN: Record<VorlageArt, { name: string; standard: (verei
     standard: (v) => ({
       betreff: '{Jahre} Jahre TCO – danke, {Vorname}!',
       text: '{Anrede},\n\n{Jahre} Jahre bist du jetzt Mitglied im TC Oberthal – dazu gratulieren wir dir herzlich, und vor allem sagen wir: Danke!\n\n'
-        + 'Seit {Eintrittsjahr} gehörst du zur TCO-Familie. Das sind unzählige gemeinsame Stunden: Training und Medenspiele, Turniere, '
-        + 'Arbeitseinsätze und Vereinsfeste, gewonnene und verlorene Sätze und viele gute Gespräche danach. '
-        + 'Mitglieder wie du machen unseren Verein lebendig und halten ihn zusammen.\n\n'
-        + 'Wir freuen uns auf viele weitere Jahre mit dir – auf und neben dem Platz.\n\n'
+        + 'Seit {Eintrittsjahr} gehörst du zu unserem Verein. Ob auf dem Platz, bei Vereinsfesten, beim Arbeitseinsatz oder einfach als treues Mitglied – '
+        + 'Mitglieder wie du halten den TCO zusammen.\n\n'
+        + 'Wir freuen uns auf viele weitere Jahre und gemeinsame Stunden mit dir.\n\n'
         + GRUSS(v),
     }),
   },
@@ -135,10 +171,10 @@ export function anredeText(vorname: string, geschlecht = '', anrede = ''): strin
 export function seitSatz(eintrittsjahr: number | null, jahr: number): string {
   if (!eintrittsjahr) return '';
   const jahre = jahr - eintrittsjahr;
-  if (jahre <= 0) return `Schön, dass du seit diesem Jahr zum TCO gehörst – wir freuen uns auf viele gemeinsame Stunden mit dir.`;
-  if (jahre === 1) return `Seit ${eintrittsjahr} gehörst du zur TCO-Familie – schön, dass du dabei bist, und auf viele weitere gemeinsame Jahre!`;
-  if (jahre < 5) return `Seit ${eintrittsjahr} gehörst du zur TCO-Familie – schön, dass du dabei bist.`;
-  return `Seit ${eintrittsjahr} gehörst du zur TCO-Familie – das sind schon ${jahre} Jahre voller Ballwechsel, Siege, knapper Niederlagen und guter Gespräche.`;
+  // nüchtern – das „Schön, dass du dabei bist“ steht in den Vorlagen
+  if (jahre <= 0) return 'Seit diesem Jahr bist du Mitglied im TCO.';
+  if (jahre < 5) return `Seit ${eintrittsjahr} bist du Mitglied im TCO.`;
+  return `Seit ${eintrittsjahr} gehörst du zur TCO-Familie – das sind schon ${jahre} Jahre.`;
 }
 
 /** Platzhalter {Name} ersetzen (unbekannte bleiben stehen), überzählige Leerzeilen weg */
