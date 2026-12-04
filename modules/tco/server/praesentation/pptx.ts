@@ -468,3 +468,18 @@ export function bildSetzen(t: Teile, folie: string, name: string, daten: Buffer)
 }
 
 export { setze as teilSetzen, txt as teilText };
+
+/** Diagramm-Teile einer Folie entfernen, auf die kein Rahmen mehr verweist (z. B. nach formenEntfernen) */
+export function verwaisteDiagrammeEntfernen(t: Teile, folie: string): void {
+  const xml = txt(t, folie);
+  let relXml = txt(t, relsPfad(folie));
+  for (const r of rels(t, folie)) {
+    if (r.typ !== REL_CHART || xml.includes(`r:id="${r.id}"`)) continue;
+    relXml = relXml.replace(new RegExp(`<Relationship\\b[^>]*\\bId="${r.id}"[^>]*/>`), '');
+    const sonst = [...t.keys()].filter((k) => /^ppt\/(slides|charts)\/_rels\/.*\.rels$/.test(k) && k !== relsPfad(folie) && k !== relsPfad(r.ziel)).map((k) => txt(t, k)).join('');
+    if (sonst.includes(`/${r.ziel.split('/').pop()!}"`)) continue;
+    for (const e of rels(t, r.ziel)) if (e.ziel && e.ziel.startsWith('ppt/embeddings/') && !sonst.includes(`/${e.ziel.split('/').pop()!}"`)) { t.delete(e.ziel); contentTypeWeg(t, e.ziel); }
+    t.delete(r.ziel); t.delete(relsPfad(r.ziel)); contentTypeWeg(t, r.ziel);
+  }
+  setze(t, relsPfad(folie), relXml);
+}

@@ -5,7 +5,7 @@
 import { layoutVon, LAYOUTS, type BereichTyp, type FolieDiagrammDaten } from './layouts.js';
 import { reihenTyp, stilVorgabe } from './stil.js';
 import {
-  bildSetzen, diagrammTeil, folieKlonen, formenEntfernen, fuellen, reihenFarben, schriftFarbe, teilSetzen, teilText, texteErsetzen,
+  bildSetzen, diagrammTeil, folieKlonen, formenEntfernen, fuellen, reihenFarben, schriftFarbe, teilSetzen, verwaisteDiagrammeEntfernen, teilText, texteErsetzen,
   type Diagramm, type Tabelle,
 } from './pptx.js';
 
@@ -83,6 +83,7 @@ export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: Folie
     }
   }
   formenEntfernen(t, neu, weg);
+  verwaisteDiagrammeEntfernen(t, neu);
   fuellen(t, {
     werte: (k) => werte.get(k) ?? (/^[A-Z]\.\w+$/.test(k) ? '' : undefined),
     // Typ je Reihe aus der Voransicht, falls die Daten keinen tragen (Kombi: Säulen-/Linienblock passend zu den Farben)

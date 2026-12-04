@@ -113,6 +113,8 @@ test('Folie einsetzen: je Layout gefüllt, unbenutzte Varianten entfernt, Farben
   assert.match(notizen, /Notiz L10/);
   assert.ok([...fertig.keys()].some((k) => /^ppt\/media\/folienbild\d+\.png$/.test(k)), 'Bild fehlt');
   const charts = [...fertig.keys()].filter((k) => /^ppt\/charts\/chart\d+\.xml$/.test(k)).map((k) => fertig.get(k)!.toString('utf8')).join('');
+  const diagrammBereiche = LAYOUTS.flatMap((l) => l.bereiche).filter((b) => b.vorgabe === 'DIAGRAMM').length;
+  assert.equal([...fertig.keys()].filter((k) => /^ppt\/charts\/chart\d+\.xml$/.test(k)).length, diagrammBereiche, 'nur die verwendeten Diagramme bleiben');
   assert.match(charts, /0070F2/);
   assert.match(charts, /prstDash val="dash"/);
 });
