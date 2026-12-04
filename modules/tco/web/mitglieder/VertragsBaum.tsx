@@ -5,6 +5,7 @@ import { aktionenVorn } from '@core/components/ResponsiveTable';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { dat, eur } from '../util';
 import type { Person, Vertrag } from './typen';
+import { baumEbenen } from './baumEbene';
 import '../gruppen/gruppen.css';
 
 /**
@@ -57,6 +58,9 @@ export function VertragsBaum<V extends Vertrag>({
   const tabelle = useRef<Tabelle | null>(null);
   const such = suche.trim().toLowerCase();
   const namen = useMemo(() => new Map(personen.map((p) => [p.adrnr, p.name])), [personen]);
+  // Ebene je Person: abweichender Zahler, sonst Zahler an einem laufenden Vertrag (z. B. Familienbeitrag über die Mutter)
+  const ebenen = useMemo(() => baumEbenen(personen, vertraege), [personen, vertraege]);
+  const ueber = (p: Person) => ebenen.get(p.adrnr)?.ueber ?? '';
 
   const baum = useMemo(() => {
     const passt = (...t: (string | null | undefined)[]) => !such || such.split(/\s+/).every((w) => t.some((x) => !!x && x.toLowerCase().includes(w)));
@@ -64,7 +68,7 @@ export function VertragsBaum<V extends Vertrag>({
     const besucht = new Set<string>();
     const bauen = (p: Person): Zeile<V> | null => {
       besucht.add(p.adrnr);
-      const kinder = personen.filter((k) => k.zahlt_ueber === p.adrnr && !besucht.has(k.adrnr)).map(bauen).filter((z): z is Zeile<V> => !!z);
+      const kinder = personen.filter((k) => ueber(k) === p.adrnr && !besucht.has(k.adrnr)).map(bauen).filter((z): z is Zeile<V> => !!z);
       const eigeneVt = vertraege.filter((v) => v.adrnr === p.adrnr);
       const personPasst = passt(p.name, p.mitglnrn, p.rolle);
       const vt = eigeneVt.filter((v) => (alle || v.laeuft) && (personPasst || passt(v.art, v.artname, v.vertragnr, v.zahler, v.sollstellung, status(v))));
@@ -77,10 +81,10 @@ export function VertragsBaum<V extends Vertrag>({
       };
     };
     // oberste Ebene: wer selbst zahlt oder über eine Person zahlt, die nicht zur Familie gehört
-    const wurzeln = personen.filter((p) => !p.zahlt_ueber || !ids.has(p.zahlt_ueber) || p.zahlt_ueber === p.adrnr);
+    const wurzeln = personen.filter((p) => !ueber(p) || !ids.has(ueber(p)) || ueber(p) === p.adrnr);
     const z = [...wurzeln, ...personen].flatMap((p) => (besucht.has(p.adrnr) ? [] : [bauen(p)])).filter((x): x is Zeile<V> => !!x);
     return z;
-  }, [personen, vertraege, such, alle]);
+  }, [personen, vertraege, such, alle, ebenen]);
   const anzahlZeilen = (z: Zeile<V>[]): number => z.reduce((n, x) => n + 1 + (x.subRows ? anzahlZeilen(x.subRows) : 0), 0);
 
   // Beim Laden, bei Suche und beim Umschalten „Auch beendete“ alles aufklappen
@@ -109,7 +113,7 @@ export function VertragsBaum<V extends Vertrag>({
         const selbst = p.adrnr === ich;
         return (
           <div className="portal-gr__zelle">
-            <Icon name={personen.some((k) => k.zahlt_ueber === p.adrnr && k.adrnr !== p.adrnr) ? 'family-care' : 'employee'} />
+            <Icon name={personen.some((k) => ueber(k) === p.adrnr && k.adrnr !== p.adrnr) ? 'family-care' : 'employee'} />
             {selbst || !onPerson ? <Text><b>{selbst && ichText ? ichText : p.name}</b></Text> : <Link onClick={() => onPerson(p.adrnr)}><b>{p.name}</b></Link>}
             {p.mitglnrn && <span className="portal-muted portal-small">Nr. {p.mitglnrn}</span>}
             {!selbst && <span className="portal-muted portal-small">{p.rolle}</span>}
@@ -146,7 +150,11 @@ export function VertragsBaum<V extends Vertrag>({
         const z = row.original as Zeile<V>;
         if (z.v) return zahlerZelle?.(z.v) ?? <Text>{z.v.zahler}</Text>;
         const p = z.p!;
-        return <Text className="portal-muted">{p.zahlt_ueber ? `zahlt über ${namen.get(p.zahlt_ueber) ?? Number(p.zahlt_ueber)}` : 'zahlt selbst'}</Text>;
+        const e = ebenen.get(p.adrnr);
+        const name = (a: string) => namen.get(a) ?? Number(a);
+        if (p.zahlt_ueber) return <Text className="portal-muted">zahlt über {name(p.zahlt_ueber)}</Text>;
+        // zahlt laut Stammdaten selbst, ein laufender Vertrag (z. B. Familienbeitrag) läuft aber über eine andere Person
+        return <Text className="portal-muted">{e?.perVertrag ? `zahlt selbst · Vertrag über ${name(e.ueber)}` : 'zahlt selbst'}</Text>;
       },
     },
     {
