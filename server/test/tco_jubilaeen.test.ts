@@ -362,7 +362,7 @@ test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich
     assert.equal(v.body.betreff, 'Alles Gute zum Geburtstag, Hanna!');
     assert.ok(v.body.text.startsWith('Liebe Hanna,\n\n'), v.body.text);
     assert.match(v.body.text, new RegExp(`Seit ${JAHR - 10} gehörst du zur TCO-Familie – das sind schon 10 Jahre`));
-    assert.match(v.body.text, /gemeinsamen Stunden/);
+    assert.match(v.body.text, /gemeinsame Stunden/);
     assert.match(v.body.text, /Vera Vorstand/);
     assert.ok(!/\{[A-Za-z]+\}/.test(v.body.text));
     assert.equal((await vorstand('GET', `${J}/gruss?adrnr=0000000000&art=GEBURTSTAG&zahl=40`)).status, 404);
@@ -401,8 +401,8 @@ test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich
 
     // runder Geburtstag (Stufen jetzt: ab 70 jedes Jahr): Uwe 71 – zugleich als Ehrung festhalten
     const u = await vorstand('GET', `${J}/gruss?adrnr=${UNRUND}&art=GEBURTSTAG&zahl=71`);
-    assert.deepEqual([u.body.rund, u.body.vorlage, u.body.ehrungMoeglich, u.body.an], [true, 'rund', true, '']);
-    assert.ok(u.body.text.startsWith('Hallo Uwe,\n\n71 – das ist ein ganz besonderer Geburtstag'), u.body.text);
+    assert.deepEqual([u.body.rund, u.body.vorlage, u.body.ehrungMoeglich, u.body.an], [true, 'rund70', true, '']);
+    assert.ok(u.body.text.startsWith('Hallo Uwe,\n\nzu deinem 71. Geburtstag gratulieren wir dir'), u.body.text);
     r = await vorstand('POST', `${J}/gruss`, { adrnr: UNRUND, art: 'GEBURTSTAG', zahl: 71, an: 'uwe@example.org', betreff: u.body.betreff, text: u.body.text, motiv: '', ehrung: true });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.match(r.body.text, /Ehrung festgehalten: Uwe Unrund, 71\. Geburtstag/);
@@ -430,7 +430,7 @@ test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich
     // Standardtexte stehen unter Einstellungen → E-Mail-Texte; ein eigener Text gilt für die Vorbelegung
     const t = await admin('GET', '/api/m/tco/mailtexte');
     assert.equal(t.status, 200);
-    assert.equal(t.body.filter((x: { bereich: string }) => x.bereich === 'Glückwünsche').length, 5);
+    assert.equal(t.body.filter((x: { bereich: string }) => x.bereich === 'Glückwünsche').length, 8);
     assert.equal((await admin('PUT', '/api/m/tco/mailtexte/gruss.geburtstag', { betreff: 'Alles Gute, {Vorname}', text: '{Anrede},\n\nkurz und herzlich.\n\n{Absender}' })).status, 200);
     const eigen = await vorstand('GET', `${J}/gruss?adrnr=${HANNA}&art=GEBURTSTAG&zahl=${JAHR - GJ}`);
     assert.deepEqual([eigen.body.betreff, eigen.body.text], ['Alles Gute, Hanna', 'Liebe Hanna,\n\nkurz und herzlich.\n\nVera Vorstand']);

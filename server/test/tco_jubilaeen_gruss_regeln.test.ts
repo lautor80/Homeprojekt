@@ -40,14 +40,32 @@ test('Filter: Monat und „noch nicht gratuliert“ zusammen mit der Suche', () 
   assert.equal(filtern(z, { monat: null }).length, 3);
 });
 
-test('Vorlage je Anlass: Jubiläum, Jugend bis 17, der 18., runder und sonstiger Geburtstag', () => {
+test('Vorlage je Anlass und Alter: Jubiläum, Jugend bis 17, der 18., 19–29, 30–59, ab 60, rund bis 69 bzw. ab 70', () => {
   assert.equal(vorlageArt('JUBILAEUM', 25, true), 'jubilaeum');
   assert.equal(vorlageArt('GEBURTSTAG', 9, false), 'jugend');
   assert.equal(vorlageArt('GEBURTSTAG', 17, false), 'jugend');
   assert.equal(vorlageArt('GEBURTSTAG', 18, true), 'volljaehrig');
-  assert.equal(vorlageArt('GEBURTSTAG', 60, true), 'rund');
+  assert.equal(vorlageArt('GEBURTSTAG', 19, false), 'jung');
+  assert.equal(vorlageArt('GEBURTSTAG', 29, false), 'jung');
+  assert.equal(vorlageArt('GEBURTSTAG', 30, false), 'geburtstag');
   assert.equal(vorlageArt('GEBURTSTAG', 43, false), 'geburtstag');
-  assert.equal(new Set(Object.values(VORLAGE_SCHLUESSEL)).size, 5);
+  assert.equal(vorlageArt('GEBURTSTAG', 59, false), 'geburtstag');
+  assert.equal(vorlageArt('GEBURTSTAG', 61, false), 'senioren');
+  assert.equal(vorlageArt('GEBURTSTAG', 79, false), 'senioren');
+  assert.equal(vorlageArt('GEBURTSTAG', 50, true), 'rund');
+  assert.equal(vorlageArt('GEBURTSTAG', 65, true), 'rund');
+  assert.equal(vorlageArt('GEBURTSTAG', 70, true), 'rund70');
+  assert.equal(vorlageArt('GEBURTSTAG', 91, true), 'rund70');
+  assert.equal(new Set(Object.values(VORLAGE_SCHLUESSEL)).size, 8);
+  // bisherige Schlüssel bleiben – eigene Texte des Vereins gelten weiter
+  assert.deepEqual([VORLAGE_SCHLUESSEL.geburtstag, VORLAGE_SCHLUESSEL.rund], ['gruss.geburtstag', 'gruss.geburtstag.rund']);
+});
+
+test('Erwachsene: schlichte Ansprache ohne Annahme, dass jemand Mannschaft spielt', () => {
+  for (const k of ['jung', 'geburtstag', 'senioren', 'rund', 'rund70', 'jubilaeum'] as VorlageArt[]) {
+    const t = GRUSS_VORLAGEN[k].standard('Tennisclub Oberthal').text;
+    assert.ok(!/Medenrunde|Medenspiel|Mannschaft|\bAsse\b|Matches|sportliche Grüße/.test(t), `${k}: ${t}`);
+  }
 });
 
 test('Anrede nach Geschlecht (SAP 1/2, M/W) oder Anrede, sonst „Hallo“', () => {
@@ -61,9 +79,9 @@ test('Anrede nach Geschlecht (SAP 1/2, M/W) oder Anrede, sonst „Hallo“', () 
 
 test('Satz zur Mitgliedschaft passt zur Dauer', () => {
   assert.equal(seitSatz(null, 2026), '');
-  assert.match(seitSatz(2026, 2026), /seit diesem Jahr/);
-  assert.match(seitSatz(2023, 2026), /^Seit 2023 gehörst du zur TCO-Familie – schön/);
-  assert.match(seitSatz(1998, 2026), /^Seit 1998 gehörst du zur TCO-Familie – das sind schon 28 Jahre voller Ballwechsel/);
+  assert.equal(seitSatz(2026, 2026), 'Seit diesem Jahr bist du Mitglied im TCO.');
+  assert.equal(seitSatz(2023, 2026), 'Seit 2023 bist du Mitglied im TCO.');
+  assert.equal(seitSatz(1998, 2026), 'Seit 1998 gehörst du zur TCO-Familie – das sind schon 28 Jahre.');
 });
 
 test('Vorlagen: persönlich mit gemeinsamen Stunden im TCO, nur beschriebene Platzhalter, gefüllt ohne Reste', () => {
@@ -80,7 +98,7 @@ test('Vorlagen: persönlich mit gemeinsamen Stunden im TCO, nur beschriebene Pla
   const t = GRUSS_VORLAGEN.rund.standard('Tennisclub Oberthal');
   const werte = { Anrede: 'Lieber Paul', Vorname: 'Paul', Alter: '60', Jahre: '28', Eintrittsjahr: '1998', Seit: seitSatz(1998, 2026), Absender: 'Torsten Laub' };
   const text = einsetzen(t.text, werte);
-  assert.ok(text.startsWith('Lieber Paul,\n\n60 – das ist ein ganz besonderer Geburtstag'), text);
+  assert.ok(text.startsWith('Lieber Paul,\n\n60 – herzlichen Glückwunsch zu diesem runden Geburtstag!'), text);
   assert.match(text, /Seit 1998 gehörst du zur TCO-Familie/);
   assert.ok(!/\{[A-Za-z]+\}/.test(text) && !/\n{3,}/.test(text));
   assert.equal(einsetzen(t.betreff, werte), 'Herzlichen Glückwunsch zum 60. Geburtstag, Paul!');
