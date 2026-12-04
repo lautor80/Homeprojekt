@@ -1,0 +1,228 @@
+/**
+ * „Zur Folie“ (Vertrag Teil 2, Abschnitt 4): kleiner Knopf an jedem Diagramm des Vereinsmoduls. Er legt im gewählten
+ * Tagesordnungspunkt einer offenen Vorstandssitzung eine Folie (Eintragsart FOLIE) mit diesem Diagramm an –
+ * als Katalog-Diagramm (`schluessel`, Live-Daten zum Sitzungsjahr) oder mit den Festwerten der Grafik (`daten`, Stand heute).
+ *
+ * Sichtbar nur mit tco.vorstand:folie und tco.vorstand:edit (Funktionsschalter „Folien in Sitzungen“ wirkt über die Rechte).
+ * `FolienEcke` setzt den Knopf absolut in die rechte obere Ecke einer Grafik, ohne deren Layout zu verschieben;
+ * `festwerte` baut die Festwerte aus den Daten einer Grafik (Grenzen wie der Server: 120 Kategorien, 8 Reihen).
+ */
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
+import { BusyIndicator, Button, Dialog, Input, MessageStrip, Option, Select, Text } from '@ui5/webcomponents-react';
+import { api } from '@core/api';
+import { FussLeiste } from '@core/components/DialogFuss';
+import { FieldBox, FormGrid } from '@core/components/FormFields';
+import { useCan } from '@core/session';
+import { toast } from '@core/toast';
+import {
+  DIAGRAMM_LAYOUTS, FESTWERTE_MAX, folienUrl, layoutVon,
+  type BereichTyp, type DiagrammArt, type FolieBereich, type Layout, type FolieDiagrammDaten, type FolienZiel, type ReihenTyp,
+} from './folien';
+import { LayoutMini } from './FolieVoransicht';
+import './vorstand.css';
+
+/** Festwerte direkt oder erst beim Klick gebaut (spart die Arbeit bei jedem Zeichnen der Grafik) */
+export type FestwerteQuelle = FolieDiagrammDaten | (() => FolieDiagrammDaten | null);
+/** Angaben einer Grafik für „Zur Folie“: Katalog-Diagramm (`schluessel`) oder Festwerte (`daten`); Titel, App (`quelle`) */
+export interface ZurFolieInfo { schluessel?: string; daten?: FestwerteQuelle; titel?: string; quelle?: string }
+
+/** Farben der Vorlage (wie die Vereinsübersicht) – Festwerte brauchen Hex-Farben statt Theme-Variablen */
+export const FOLIEN_FARBE = { blau: '#0070F2', orange: '#E76500', gruen: '#188918', rot: '#BB0000', lila: '#7800A4' } as const;
+/** Ersatzfarben der Theme-Reihenfarben sapChart_OrderedColor_1…11 */
+export const REIHEN_FARBEN = ['#0070F2', '#E76500', '#188918', '#7800A4', '#E04F81', '#00A3A3', '#A93E00', '#5D36FF', '#4C6F00', '#C0399F', '#0057D2'];
+
+const kuerzen = (t: string, max: number) => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
+
+export interface FestReihe { name: string; werte: readonly (number | null | undefined)[]; typ?: ReihenTyp; farbe?: string; gestrichelt?: boolean }
+
+/**
+ * Festwerte aus den Daten einer Grafik: Kategorien = x-Beschriftungen, je Reihe die Werte. Lücken am Ende fallen weg
+ * (Linie endet), Lücken davor zählen 0. Mehr als 120 Kategorien: die letzten 120; mehr als 8 Reihen: die ersten 8.
+ * Texte werden auf die Längen des Route-Schemas gekürzt (FESTWERTE_MAX in layouts.ts).
+ */
+export function festwerte(titel: string, art: DiagrammArt, kategorien: readonly string[], reihen: readonly FestReihe[]): FolieDiagrammDaten {
+  const ab = Math.max(0, kategorien.length - FESTWERTE_MAX.kategorien);
+  const werte = (w: FestReihe['werte']) => {
+    const x = w.slice(ab, kategorien.length);
+    let ende = x.length;
+    while (ende > 0 && (x[ende - 1] === null || x[ende - 1] === undefined || Number.isNaN(x[ende - 1]))) ende--;
+    return x.slice(0, ende).map((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10_000) / 10_000 : 0));
+  };
+  return {
+    titel: kuerzen(titel, FESTWERTE_MAX.titel), art,
+    kategorien: kategorien.slice(ab).map((k) => kuerzen(String(k), FESTWERTE_MAX.kategorie)),
+    serien: reihen.slice(0, FESTWERTE_MAX.serien).map((r) => ({
+      name: kuerzen(r.name, FESTWERTE_MAX.name), werte: werte(r.werte),
+      ...(r.typ ? { typ: r.typ } : {}), ...(r.farbe ? { farbe: r.farbe } : {}), ...(r.gestrichelt ? { gestrichelt: true } : {}),
+    })),
+  };
+}
+
+/** Eigene Angaben des Aufrufers über die Vorgaben der Grafik legen; `false` = kein Knopf */
+export function folieInfo(eigen: ZurFolieInfo | false | undefined, vorgabe: ZurFolieInfo): ZurFolieInfo | null {
+  if (eigen === false) return null;
+  return { ...vorgabe, ...eigen, titel: eigen?.titel || vorgabe.titel, quelle: eigen?.quelle ?? vorgabe.quelle };
+}
+
+/** „Zur Folie“-Knopf in der rechten oberen Ecke einer Grafik (Rahmen position: relative, Knopf absolut) */
+export function FolienEcke({ zurFolie, maxWidth, children }: { zurFolie: ZurFolieInfo | null | undefined; maxWidth?: number | string; children: ReactNode }) {
+  if (!zurFolie) return <>{children}</>;
+  return (
+    <div className="portal-vs__zf-rahmen" style={maxWidth !== undefined ? { maxWidth } : undefined}>
+      {children}
+      <ZurFolie {...zurFolie} titel={zurFolie.titel || 'Diagramm'} className="portal-vs__zf-ecke" />
+    </div>
+  );
+}
+
+/** Typ je Bereich für die Miniatur: der erste Diagrammbereich als Diagramm, die übrigen mit ihrer Vorgabe */
+function diagrammTypen(l: Layout): Partial<Record<string, BereichTyp>> {
+  const z = l.bereiche.find((b) => b.typen.includes('DIAGRAMM'))?.z;
+  return Object.fromEntries(l.bereiche.map((b) => [b.z, b.z === z ? 'DIAGRAMM' : b.vorgabe]));
+}
+
+const heuteIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+/** heute als TT.MM.JJJJ (Stand der Festwerte) */
+const heuteText = () => new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });
+const datumText = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : iso);
+
+/** Knopf „Zur Folie“ – nur mit tco.vorstand:folie und tco.vorstand:edit */
+export function ZurFolie({ className, ...info }: ZurFolieInfo & { titel: string; className?: string }) {
+  const can = useCan();
+  const [offen, setOffen] = useState(false);
+  if (!can('tco.vorstand:folie') || !can('tco.vorstand:edit')) return null;
+  return (
+    <>
+      <Button design="Transparent" icon="add-coursebook" tooltip="Zur Folie" accessibleName={`Zur Folie: ${info.titel}`}
+              className={`portal-vs__zf-knopf${className ? ` ${className}` : ''}`}
+              onClick={(e) => { e.stopPropagation(); setOffen(true); }} />
+      {offen && createPortal(<ZurFolieDialog info={info} onClose={() => setOffen(false)} />, document.body)}
+    </>
+  );
+}
+
+function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: string }; onClose: () => void }) {
+  const navigate = useNavigate();
+  const [ziele, setZiele] = useState<FolienZiel[] | null>(null);
+  const [sitzungId, setSitzungId] = useState<number | null>(null);
+  const [topId, setTopId] = useState<number | null>(null);
+  const [layout, setLayout] = useState<string>(DIAGRAMM_LAYOUTS[0]);
+  const [titel, setTitel] = useState(info.titel);
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [fertig, setFertig] = useState<{ sitzung: FolienZiel; text: string } | null>(null);
+
+  useEffect(() => {
+    let aktiv = true;
+    api.get<{ sitzungen: FolienZiel[] }>(folienUrl.ziele).then((r) => {
+      if (!aktiv) return;
+      const liste = r.sitzungen ?? [];
+      setZiele(liste);
+      // Vorgabe: nächste anstehende Sitzung (ab heute, früheste), sonst die neueste
+      const heute = heuteIso();
+      const naechste = liste.filter((s) => s.datum.slice(0, 10) >= heute).sort((a, b) => a.datum.localeCompare(b.datum))[0] ?? liste[0];
+      if (naechste) { setSitzungId(naechste.id); setTopId(naechste.tops[0]?.id ?? null); }
+    }).catch((e: Error) => { if (aktiv) { setZiele([]); setFehler(e.message); } });
+    return () => { aktiv = false; };
+  }, []);
+
+  const sitzung = ziele?.find((s) => s.id === sitzungId) ?? null;
+  const top = sitzung?.tops.find((t) => t.id === topId) ?? null;
+  const layouts = useMemo(() => DIAGRAMM_LAYOUTS.map((c) => layoutVon(c)), []);
+  const art = info.schluessel ? 'Katalog-Diagramm (aktuelle Daten zum Sitzungsjahr)' : `Festwerte der Grafik, Stand ${heuteText()}`;
+
+  async function anlegen() {
+    if (!sitzung || !top) return;
+    setBusy(true); setFehler(null);
+    try {
+      const l = layoutVon(layout);
+      const z = l.bereiche.find((b) => b.typen.includes('DIAGRAMM'))?.z;
+      if (!z) throw new Error(`Layout ${l.code} hat keinen Bereich für Diagramme.`);
+      let bereich: FolieBereich;
+      if (info.schluessel) bereich = { z, typ: 'DIAGRAMM', schluessel: info.schluessel };
+      else {
+        const d = typeof info.daten === 'function' ? info.daten() : info.daten;
+        if (!d || !d.kategorien.length || !d.serien.length) throw new Error('Die Grafik hat keine Werte für eine Folie.');
+        bereich = { z, typ: 'DIAGRAMM', schluessel: null, daten: { ...d, stand: heuteText(), quelle: kuerzen(info.quelle ?? d.quelle ?? '', FESTWERTE_MAX.quelle) || null } };
+      }
+      const t = titel.trim();
+      await api.post(folienUrl.eintraege(top.id), {
+        art: 'FOLIE', text: t,
+        folie: { layout: l.code, titel: t, kopf: `TOP ${top.nr} · ${top.titel}`, bereiche: [bereich] },
+      });
+      const text = `Folie „${t}“ in ${sitzung.nr}, TOP ${top.nr} ${top.titel} angelegt.`;
+      toast(`${text} Weiter mit „Zur Sitzung“.`, 5000);
+      setFertig({ sitzung, text });
+    } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
+
+  const zurSitzung = () => { const id = fertig?.sitzung.id; onClose(); if (id) navigate(`/tco/vorstand/${id}`); };
+
+  return (
+    <Dialog open headerText={`Zur Folie – ${info.titel}`} onClose={onClose} style={{ width: 'min(40rem, 96vw)' }}
+            footer={<FussLeiste endContent={fertig ? <>
+              <Button design="Emphasized" icon="meeting-room" onClick={zurSitzung}>Zur Sitzung</Button>
+              <Button onClick={onClose}>Schließen</Button>
+            </> : <>
+              <Button design="Emphasized" disabled={busy || !top || !titel.trim()} onClick={anlegen}>Folie anlegen</Button>
+              <Button onClick={onClose}>Abbrechen</Button>
+            </>} />}>
+      {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
+      {fertig ? (
+        <MessageStrip design="Positive" hideCloseButton>{fertig.text} Die Folie lässt sich in der Sitzung bearbeiten, als Voransicht zeigen und herunterladen.</MessageStrip>
+      ) : !ziele ? (
+        <BusyIndicator active size="S" style={{ display: 'block' }} />
+      ) : !ziele.length ? (
+        <MessageStrip design="Information" hideCloseButton>
+          Keine offene Sitzung – Folien lassen sich nur in Sitzungen anlegen, die noch nicht freigegeben sind. Bitte zuerst unter
+          „Vorstandssitzungen“ eine Sitzung mit Tagesordnung anlegen.
+        </MessageStrip>
+      ) : (
+        <div className="portal-vs__zf-dialog">
+          <Text className="portal-muted portal-vs__folie-hilfe">
+            Diagramm: {info.titel} · {art}{info.quelle ? ` · aus „${info.quelle}“` : ''}
+          </Text>
+          <FormGrid>
+            <FieldBox label="Sitzung" required>
+              <Select accessibleName="Sitzung" onChange={(e) => {
+                const id = Number((e.detail.selectedOption as HTMLElement).dataset.id);
+                setSitzungId(id);
+                setTopId(ziele.find((s) => s.id === id)?.tops[0]?.id ?? null);
+              }}>
+                {ziele.map((s) => <Option key={s.id} data-id={String(s.id)} selected={s.id === sitzungId}>{`${s.nr} · ${datumText(s.datum)} · ${s.titel}`}</Option>)}
+              </Select>
+            </FieldBox>
+            <FieldBox label="Tagesordnungspunkt" required>
+              {sitzung && sitzung.tops.length ? (
+                <Select accessibleName="Tagesordnungspunkt" onChange={(e) => setTopId(Number((e.detail.selectedOption as HTMLElement).dataset.id))}>
+                  {sitzung.tops.map((t) => <Option key={t.id} data-id={String(t.id)} selected={t.id === topId}>{`TOP ${t.nr} · ${t.titel}`}</Option>)}
+                </Select>
+              ) : <Text className="portal-muted">Die Sitzung hat noch keine Tagesordnungspunkte.</Text>}
+            </FieldBox>
+            <FieldBox label="Titel der Folie" required wide>
+              <Input value={titel} maxlength={200} placeholder="Überschrift der Folie" valueState={titel.trim() ? 'None' : 'Negative'}
+                     onInput={(e) => setTitel(e.target.value)} />
+            </FieldBox>
+          </FormGrid>
+          <div className="portal-vs__folie-abschnitt">Layout</div>
+          <div className="portal-vs__folie-layouts" role="radiogroup" aria-label="Layout">
+            {layouts.map((l) => (
+              <button key={l.code} type="button" role="radio" aria-checked={l.code === layout}
+                      className={`portal-vs__folie-lwahl${l.code === layout ? ' portal-vs__folie-lwahl--an' : ''}`}
+                      title={l.beschreibung} onClick={() => setLayout(l.code)}>
+                <LayoutMini layout={l} typen={diagrammTypen(l)} breite={96} />
+                <span className="portal-vs__folie-lcode">{l.code}</span>
+                <span className="portal-vs__folie-lname">{l.name}</span>
+              </button>
+            ))}
+          </div>
+          <Text className="portal-muted portal-vs__folie-hilfe">
+            Das Diagramm kommt in den ersten Diagrammbereich; weitere Bereiche (Kennzahlen, Text) bleiben leer und lassen sich in der Sitzung füllen.
+          </Text>
+        </div>
+      )}
+    </Dialog>
+  );
+}

@@ -50,7 +50,8 @@ export function HalleEinzel({ neu, jahr: gj }: { neu: number; jahr: number }) {
       {d && (d.summe.anzahl
         ? <BarChart title={d.raster === 'JAHR' ? 'Einzelbuchungen der Halle je Jahr' : `Einzelbuchungen der Halle ${d.jahr} ${je}`} name="Einzelbuchungen"
                     achse={d.raster === 'TAG' ? (b) => (b.key.endsWith('-01') ? MONATE[Number(b.key.slice(5, 7)) - 1] : null) : undefined}
-                    data={p.map((x) => ({ key: x.key, label: x.label, titel: x.titel, wert: x.anzahl, zusatz: `${std(x.stunden)} Std`, blass: x.zukunft, hervor: d.raster === 'JAHR' && x.key === String(d.jahr) }))} />
+                    data={p.map((x) => ({ key: x.key, label: x.label, titel: x.titel, wert: x.anzahl, zusatz: `${std(x.stunden)} Std`, blass: x.zukunft, hervor: d.raster === 'JAHR' && x.key === String(d.jahr) }))}
+                    zurFolie={{ quelle: 'Vereinsübersicht' }} />
         : <Text className="portal-muted">Keine Einzelbuchungen {d.raster === 'JAHR' ? '' : `im Jahr ${d.jahr}`}.</Text>)}
     </div>
   );

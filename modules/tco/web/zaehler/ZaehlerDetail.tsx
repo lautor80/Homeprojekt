@@ -106,7 +106,7 @@ export function ZaehlerDetail() {
 
       <Section title="Zählerstand-Verlauf">
         {aufsteigend.length < 2 ? <Empty>Für einen Verlauf sind mindestens zwei Ablesungen nötig.</Empty> : (
-          <StandVerlauf titel={`Zählerstand ${z.bezeichnung}`} fmt={(v) => `${standText(v)} ${z.einheit}`}
+          <StandVerlauf titel={`Zählerstand ${z.bezeichnung}`} fmt={(v) => `${standText(v)} ${z.einheit}`} zurFolie={{ quelle: 'Zählerstände' }}
                         punkte={aufsteigend.map((s) => ({ datum: s.datum, stand: s.stand, art: s.art, text: `${dat(s.datum)} (${ART_KURZ[s.art]})` }))} />
         )}
       </Section>
@@ -116,7 +116,7 @@ export function ZaehlerDetail() {
           <Empty>Noch kein Verbrauch in diesem Zeitraum.</Empty>
         ) : (
           <SaeulenDiagramm titel={`Monatsverbrauch ${z.bezeichnung} in ${ve}`} kategorien={mv.data.perioden} kategorieText={(p, schmal) => (schmal ? periodeText(p).slice(0, 3) : periodeText(p))}
-                           fmt={(v) => mitEinheit(v, ve)}
+                           fmt={(v) => mitEinheit(v, ve)} zurFolie={{ quelle: 'Zählerstände' }}
                            reihen={[{ name: z.bezeichnung, farbe: 1, werte: mv.data.reihen[0].verbrauch, geschaetzt: mv.data.perioden.map((p) => monatGeschaetzt(p, aufsteigend)) }]} />
         )}
       </Section>
@@ -127,6 +127,7 @@ export function ZaehlerDetail() {
         ) : (
           <>
             <KategorieLinien titel={`Monatsverbrauch je Jahr in ${ve}`} kategorien={MONATE} fmt={(v) => mitEinheit(v, ve)}
+                             zurFolie={{ titel: `Monatsverbrauch ${z.bezeichnung} je Jahr in ${ve}`, quelle: 'Zählerstände' }}
                              reihen={jv.data.jahre.map((j) => ({ name: String(j.jahr), werte: j.monate, farbe: (j.jahr % 5) + 1 }))} />
             <Text className="portal-muted portal-small">
               {jv.data.jahre.map((j) => `${j.jahr}: ${mitEinheit(j.summe, ve)}`).join(' · ')}

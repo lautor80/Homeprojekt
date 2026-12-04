@@ -1,6 +1,6 @@
 /**
  * Vorstandssitzungen: Eintragsart „Folie“ – anlegen, ändern, Kurztext, Voransicht, Download je Folie/TOP/Sitzung,
- * Bild aus den Anlagen, Übernahme aus der letzten Sitzung derselben Art, Rechte.
+ * Bild aus den Anlagen, Übernahme aus der letzten Sitzung derselben Art, Rechte, Kombidiagramme und Festwerte.
  *
  * Eigene Testdaten: Sitzungen im Jahr 2091.
  */
@@ -81,6 +81,8 @@ test('Katalog: 10 Layouts und Inhalte der Präsentationen', async () => {
   assert.equal(r.body.layouts.length, 10);
   assert.ok(r.body.kpis.some((k: { key: string }) => k.key === 'PORTAL_BENUTZER'));
   assert.ok(r.body.diagramme.some((k: { key: string; art: string }) => k.key === 'FIN_MONATE' && k.art === 'SAEULEN'));
+  assert.ok(r.body.diagramme.some((k: { key: string; art: string }) => k.key === 'MTG_KOMBI' && k.art === 'KOMBI'));
+  assert.ok(r.body.diagramme.some((k: { key: string; art: string }) => k.key === 'FIN_KOMBI' && k.art === 'KOMBI'));
 });
 
 test('Folie als Eintrag: anlegen, Kurztext, Voransicht, Download, ändern, Bild, Vorjahr', async () => {
@@ -161,4 +163,114 @@ test('Folie als Eintrag: anlegen, Kurztext, Voransicht, Download, ändern, Bild,
   assert.equal((await admin('POST', `${V}/tops/${t1}/eintraege`, { art: 'FOLIE', text: 'x' })).status, 200, 'Folie ohne Angaben bekommt das Vorgabe-Layout');
   assert.equal((await admin('POST', `${V}/eintraege/999999/pptx`)).status, 404);
   assert.equal((await anonym('POST', `${V}/tops/${t1}/folien/pptx`)).status, 401);
+});
+
+/** Diagramm-Teile einer erzeugten Datei */
+const diagrammXml = (t: Map<string, Buffer>) => [...t.keys()].filter((k) => /^ppt\/charts\/chart\d+\.xml$/.test(k)).map((k) => t.get(k)!.toString('utf8'));
+const block = (xml: string, tag: string) => new RegExp(`<c:${tag}>[\\s\\S]*?</c:${tag}>`).exec(xml)?.[0] ?? '';
+
+test('Kombidiagramm aus dem Katalog: Voransicht mit Art KOMBI und Reihentyp, Download mit Säulen- und Linienblock', async () => {
+  const s1 = await sitzung('Folientest Kombi', '2091-05-01');
+  const t1 = await top(s1, 'Mitglieder');
+  const folie = { layout: 'L04', titel: 'Mitglieder im Jahr', bereiche: [{ z: 'A', typ: 'DIAGRAMM', schluessel: 'MTG_KOMBI' }] };
+  let r = await admin('POST', `${V}/folien/voransicht`, { top_id: t1, folie });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const d = r.body.bereiche[0].diagramm;
+  assert.equal(d.art, 'KOMBI');
+  assert.equal(d.titel, 'Mitglieder je Monat: Bestand, Eintritte, Austritte');
+  assert.deepEqual(d.serien.map((x: { name: string; typ: string; farbe: string }) => [x.name, x.typ, x.farbe]),
+    [['Eintritte', 'saeulen', '#188918'], ['Austritte', 'saeulen', '#BB0000'], ['Mitglieder', 'linie', '#0070F2']]);
+  assert.equal(d.kategorien.length, 12);
+  assert.ok(d.serien.every((x: { werte: number[] }) => x.werte.length === 12));
+  assert.ok(d.serien[1].werte.every((v: number) => v <= 0), 'Austritte negativ');
+  assert.deepEqual(r.body.hinweise, []);
+
+  // Linien- und Säulendiagramme tragen den Typ ebenfalls
+  r = await admin('POST', `${V}/folien/voransicht`, { top_id: t1, folie: { ...folie, bereiche: [{ z: 'A', typ: 'DIAGRAMM', schluessel: 'FIN_MONATE' }] } });
+  assert.equal(r.body.bereiche[0].diagramm.art, 'SAEULEN');
+  assert.ok(r.body.bereiche[0].diagramm.serien.every((x: { typ: string }) => x.typ === 'saeulen'));
+
+  // FIN_KOMBI: Säulen Einnahmen/Ausgaben, Linie Kontostand (inkl. offener Rechnungen nur bei offenen Rechnungen)
+  r = await admin('POST', `${V}/folien/voransicht`, { top_id: t1, folie: { ...folie, bereiche: [{ z: 'A', typ: 'DIAGRAMM', schluessel: 'FIN_KOMBI' }] } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const fk = r.body.bereiche[0].diagramm;
+  assert.equal(fk.art, 'KOMBI');
+  assert.deepEqual(fk.serien.slice(0, 3).map((x: { name: string; typ: string }) => [x.name, x.typ]), [['Einnahmen', 'saeulen'], ['Ausgaben', 'saeulen'], ['Kontostand', 'linie']]);
+
+  // gesicherte Folie herunterladen: Kombi bleibt, Säulen im barChart, Linie im lineChart
+  r = await admin('POST', `${V}/tops/${t1}/eintraege`, { art: 'FOLIE', text: 'Mitglieder im Jahr', folie });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await admin('POST', `${V}/eintraege/${r.body.id}/pptx`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const p = pptx(r.body.datei);
+  const xml = p.t.get(p.pfade[0])!.toString('utf8');
+  assert.match(xml, /A Diagramm Kombi /);
+  assert.doesNotMatch(xml, /A Diagramm (Linie|Saeulen) /);
+  const charts = diagrammXml(p.t);
+  assert.equal(charts.length, 1);
+  assert.match(block(charts[0], 'barChart'), /Eintritte[\s\S]*Austritte/);
+  assert.doesNotMatch(block(charts[0], 'barChart'), /<c:v>Mitglieder<\/c:v>/);
+  assert.match(block(charts[0], 'lineChart'), /<c:v>Mitglieder<\/c:v>[\s\S]*0070F2/);
+  assert.match(block(charts[0], 'barChart'), /BB0000/);
+});
+
+test('Festwerte: Folie mit daten anlegen, Kurztext, Voransicht mit Stand, Download mit beiden Blöcken, Grenzen', async () => {
+  const s1 = await sitzung('Folientest Festwerte', '2091-06-01');
+  const t1 = await top(s1, 'Finanzen');
+  const daten = {
+    titel: 'Beiträge je Monat', art: 'KOMBI', kategorien: ['Jan', 'Feb', 'Mär'], stand: '04.12.2091', quelle: 'Finanzanalyse',
+    serien: [
+      { name: 'Ist', werte: [100, 200, 150], typ: 'saeulen' },
+      { name: 'Plan', werte: [120, 180, 160], typ: 'saeulen', farbe: '#bb0000' },
+      { name: 'kumuliert', werte: [100, 300, 450], typ: 'linie', gestrichelt: true },
+    ],
+  };
+  const folie = { layout: 'L05', titel: 'Beiträge', bereiche: [{ z: 'A', typ: 'DIAGRAMM', daten }, { z: 'B', typ: 'TEXT', text: 'im Plan' }] };
+  let r = await admin('POST', `${V}/tops/${t1}/eintraege`, { art: 'FOLIE', text: 'Beiträge', folie });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const eid = r.body.id;
+  const e = (await admin('GET', `${V}/sitzungen/${s1}`)).body.tops[0].eintraege.find((x: { id: number }) => x.id === eid);
+  assert.equal(e.folie.bereiche[0].daten.titel, 'Beiträge je Monat');
+  assert.equal(e.folie.bereiche[0].daten.serien[1].farbe, '#BB0000');
+  assert.equal(e.folie_kurz, 'L05 · Diagramm + Kommentar · A Beiträge je Monat · B Text');
+
+  r = await admin('POST', `${V}/folien/voransicht`, { top_id: t1, folie });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const d = r.body.bereiche[0].diagramm;
+  assert.equal(r.body.bereiche[0].leer, false);
+  assert.equal(d.titel, 'Beiträge je Monat (Stand 04.12.2091)');
+  assert.equal(d.art, 'KOMBI');
+  assert.deepEqual(d.serien.map((x: { typ: string; farbe: string; gestrichelt: boolean }) => [x.typ, x.farbe, x.gestrichelt]),
+    [['saeulen', '#188918', false], ['saeulen', '#BB0000', false], ['linie', '#0070F2', true]]);
+  assert.deepEqual(r.body.hinweise, []);
+
+  // Schlüssel hat Vorrang vor Festwerten
+  r = await admin('POST', `${V}/folien/voransicht`, { top_id: t1, folie: { ...folie, bereiche: [{ z: 'A', typ: 'DIAGRAMM', schluessel: 'MTG_JAHRE', daten }] } });
+  assert.equal(r.body.bereiche[0].diagramm.titel, 'Mitglieder der letzten Jahre');
+
+  r = await admin('POST', `${V}/eintraege/${eid}/pptx`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const p = pptx(r.body.datei);
+  assert.match(p.text, /Beiträge je Monat \(Stand 04\.12\.2091\)/);
+  const charts = diagrammXml(p.t);
+  assert.equal(charts.length, 1);
+  assert.match(block(charts[0], 'barChart'), /<c:v>Ist<\/c:v>[\s\S]*<c:v>Plan<\/c:v>/);
+  assert.match(block(charts[0], 'lineChart'), /<c:v>kumuliert<\/c:v>[\s\S]*prstDash val="dash"/);
+  assert.match(block(charts[0], 'lineChart'), /<c:v>450<\/c:v>/);
+
+  // Festwerte als Linie: Linienvariante, keine Kombi
+  r = await admin('POST', `${V}/folien/pptx`, { top_id: t1, folie: { ...folie, bereiche: [{ z: 'A', typ: 'DIAGRAMM', daten: { ...daten, art: 'LINIE', stand: null } }] } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const p2 = pptx(r.body.datei);
+  assert.match(p2.t.get(p2.pfade[0])!.toString('utf8'), /A Diagramm Linie /);
+  assert.doesNotMatch(p2.t.get(p2.pfade[0])!.toString('utf8'), /A Diagramm Kombi /);
+  assert.match(p2.text, /Beiträge je Monat/);
+  assert.doesNotMatch(p2.text, /Stand 04\.12\.2091/);
+
+  // Grenzen: 121 Kategorien, 9 Reihen, Text statt Zahl
+  const zuViel = (x: object) => admin('POST', `${V}/folien/voransicht`, { top_id: t1, folie: { ...folie, bereiche: [{ z: 'A', typ: 'DIAGRAMM', daten: { ...daten, ...x } }] } });
+  assert.equal((await zuViel({ kategorien: Array.from({ length: 121 }, (_x, i) => `K${i}`) })).status, 400);
+  assert.equal((await zuViel({ serien: Array.from({ length: 9 }, () => ({ name: 'a', werte: [1, 2, 3] })) })).status, 400);
+  assert.equal((await zuViel({ serien: [{ name: 'a', werte: ['x', 2, 3] }] })).status, 400);
+  assert.equal((await zuViel({ art: 'TORTE' })).status, 400);
 });

@@ -1,6 +1,6 @@
 /**
  * Folien in Vorstandssitzungen: Layouts, Normalisierung, Kurztext, Vorlage (alle Bereiche als benannte Objekte),
- * Diagrammfarben und Bildgröße – ohne Datenbank.
+ * Diagrammfarben und Bildgröße, Kombidiagramme und Festwerte – ohne Datenbank.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { folieKurztext, folieNormalisieren, layoutVon, LAYOUTS, leereBereiche } from '../../modules/tco/server/praesentation/layouts.js';
-import { bildMasse, folienPfade, lesen, reihenFarben } from '../../modules/tco/server/praesentation/pptx.js';
+import { bildMasse, diagrammFuellen, folienPfade, lesen, reihenFarben } from '../../modules/tco/server/praesentation/pptx.js';
 
 const ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../modules/tco/server/assets');
 
@@ -32,7 +32,7 @@ test('Normalisieren: unbekannte Bereiche weg, fehlende dazu, falscher Typ → Vo
   });
   assert.deepEqual(f, {
     layout: 'L05', titel: 'Mitglieder', kopf: null, jahr: 2026, notizen: null,
-    bereiche: [{ z: 'A', typ: 'DIAGRAMM', schluessel: 'MTG_JAHRE', text: null, anlage_id: null }, { z: 'B', typ: 'TEXT', schluessel: null, text: null, anlage_id: null }],
+    bereiche: [{ z: 'A', typ: 'DIAGRAMM', schluessel: 'MTG_JAHRE', daten: null, text: null, anlage_id: null }, { z: 'B', typ: 'TEXT', schluessel: null, daten: null, text: null, anlage_id: null }],
   });
   assert.deepEqual(leereBereiche(f), ['B']);
   // Layoutwechsel behält gleichnamige Bereiche, wenn der Typ passt
@@ -45,7 +45,7 @@ test('Vorlage: Folie n = Layout n, je Bereich und erlaubtem Typ die benannten Ob
   const t = lesen(readFileSync(path.join(ASSETS, 'praesentation_folien.pptx')));
   const folien = folienPfade(t);
   assert.equal(folien.length, LAYOUTS.length);
-  const PRAEFIX = { KENNZAHL: ['Kachel Wert', 'Kachel Titel', 'Kachel Rahmen'], DIAGRAMM: ['Diagramm Linie', 'Diagramm Saeulen', 'Diagramm Titel'], TABELLE: ['Tabelle'], TEXT: ['Text'], BILD: ['Bild'] };
+  const PRAEFIX = { KENNZAHL: ['Kachel Wert', 'Kachel Titel', 'Kachel Rahmen'], DIAGRAMM: ['Diagramm Linie', 'Diagramm Saeulen', 'Diagramm Kombi', 'Diagramm Titel'], TABELLE: ['Tabelle'], TEXT: ['Text'], BILD: ['Bild'] };
   for (const [i, l] of LAYOUTS.entries()) {
     const xml = t.get(folien[i])!.toString('utf8');
     const namen = [...xml.matchAll(/<p:cNvPr\b[^>]*\bname="([^"]*)"/g)].map((m) => m[1]);
@@ -101,7 +101,7 @@ test('Folie einsetzen: je Layout gefüllt, unbenutzte Varianten entfernt, Farben
     const xml = t.get(r.pfad)!.toString('utf8');
     assert.doesNotMatch(xml, /\{\{(?!DIAGRAMM|TABELLE)/, `${l.code}: Platzhalter übrig`);
     assert.match(xml, new RegExp(`Titel ${l.code}`));
-    if (l.bereiche.some((b) => b.vorgabe === 'DIAGRAMM')) assert.doesNotMatch(xml, / Diagramm Saeulen /, `${l.code}: Säulenvariante nicht entfernt`);
+    if (l.bereiche.some((b) => b.vorgabe === 'DIAGRAMM')) assert.doesNotMatch(xml, / Diagramm (Saeulen|Kombi) /, `${l.code}: Säulen-/Kombivariante nicht entfernt`);
     if (l.bereiche.some((b) => b.vorgabe === 'KENNZAHL')) assert.match(xml, /BB0000/, `${l.code}: Wert nicht rot (Negative)`);
     reihe.push(r.pfad);
   }
@@ -115,4 +115,131 @@ test('Folie einsetzen: je Layout gefüllt, unbenutzte Varianten entfernt, Farben
   const charts = [...fertig.keys()].filter((k) => /^ppt\/charts\/chart\d+\.xml$/.test(k)).map((k) => fertig.get(k)!.toString('utf8')).join('');
   assert.match(charts, /0070F2/);
   assert.match(charts, /prstDash val="dash"/);
+});
+
+test('Normalisieren mit Festwerten: nur bei DIAGRAMM ohne Schlüssel, Grenzen, Zahlen, Kurztext, leere Bereiche', async () => {
+  const { festwerteNormalisieren, FESTWERTE_MAX } = await import('../../modules/tco/server/praesentation/layouts.js');
+  const daten = {
+    titel: ' Beiträge je Monat ', art: 'KOMBI' as const, kategorien: ['Jan', 'Feb', 'Mär'], stand: '04.12.2026', quelle: 'Finanzen',
+    serien: [
+      { name: 'Ist', werte: [1, '2', null, 4] as unknown as number[], typ: 'saeulen' as const, farbe: '188918' },
+      { name: 'Plan', werte: [3, Number.NaN, 5], typ: 'linie' as const, farbe: 'rot', gestrichelt: true },
+    ],
+  };
+  const f = folieNormalisieren({
+    layout: 'L07', titel: 'Fest',
+    bereiche: [{ z: 'A', typ: 'DIAGRAMM', daten }, { z: 'B', typ: 'TEXT', daten, text: 'x' } as never],
+  });
+  assert.deepEqual(f.bereiche[0].daten, {
+    titel: 'Beiträge je Monat', art: 'KOMBI', kategorien: ['Jan', 'Feb', 'Mär'], stand: '04.12.2026', quelle: 'Finanzen',
+    serien: [{ name: 'Ist', werte: [1, 2, 0], typ: 'saeulen', farbe: '#188918' }, { name: 'Plan', werte: [3, 0, 5], typ: 'linie', gestrichelt: true }],
+  });
+  assert.equal(f.bereiche[1].daten, null, 'Festwerte nur bei Typ DIAGRAMM');
+  assert.deepEqual(leereBereiche(f), [], 'Festwerte zählen als Inhalt');
+  assert.equal(folieKurztext(f), 'L07 · Zwei Spalten · A Beiträge je Monat · B Text');
+  assert.equal(folieKurztext(f, () => null), 'L07 · Zwei Spalten · A Beiträge je Monat · B Text');
+  // Schlüssel hat Vorrang: Festwerte fallen weg
+  const g = folieNormalisieren({ layout: 'L04', bereiche: [{ z: 'A', typ: 'DIAGRAMM', schluessel: 'mtg_kombi', daten }] });
+  assert.deepEqual([g.bereiche[0].schluessel, g.bereiche[0].daten], ['MTG_KOMBI', null]);
+  // Grenzen: 120 Kategorien, 8 Reihen, Werte auf Kategorien gekürzt; ohne Reihen/Kategorien keine Festwerte
+  const viel = festwerteNormalisieren({
+    titel: 'x', art: 'GIBTSNICHT', kategorien: Array.from({ length: 200 }, (_x, i) => i),
+    serien: Array.from({ length: 12 }, () => ({ name: '', werte: Array.from({ length: 200 }, () => 1) })),
+  })!;
+  assert.equal(viel.art, 'LINIE');
+  assert.equal(viel.kategorien.length, FESTWERTE_MAX.kategorien);
+  assert.equal(viel.kategorien[5], '5');
+  assert.equal(viel.serien.length, FESTWERTE_MAX.serien);
+  assert.equal(viel.serien[0].werte.length, FESTWERTE_MAX.kategorien);
+  assert.equal(viel.serien[3].name, 'Reihe 4');
+  assert.equal(festwerteNormalisieren({ titel: 'x', art: 'LINIE', kategorien: [], serien: [{ name: 'a', werte: [] }] }), null);
+  assert.equal(festwerteNormalisieren('kaputt'), null);
+});
+
+test('Kombi füllen: Säulenreihen in den Säulenblock, Linienreihen in den Linienblock, je Block richtig gefärbt', () => {
+  const t = lesen(readFileSync(path.join(ASSETS, 'praesentation_folien.pptx')));
+  const charts = [...t.keys()].filter((k) => /^ppt\/charts\/chart\d+\.xml$/.test(k)).map((k) => t.get(k)!.toString('utf8'));
+  const vorlage = charts.find((x) => /<c:barChart>/.test(x) && /<c:lineChart>/.test(x));
+  assert.ok(vorlage, 'Vorlage ohne Kombidiagramm');
+  assert.equal((/<c:barChart>[\s\S]*?<\/c:barChart>/.exec(vorlage!)![0].match(/<c:ser>/g) ?? []).length, 2);
+  assert.equal((/<c:lineChart>[\s\S]*?<\/c:lineChart>/.exec(vorlage!)![0].match(/<c:ser>/g) ?? []).length, 2);
+  const block = (xml: string, tag: string) => /<c:(?:barChart|lineChart)>/.test(xml) ? new RegExp(`<c:${tag}>[\\s\\S]*?</c:${tag}>`).exec(xml)![0] : '';
+  const namen = (xml: string) => [...xml.matchAll(/<c:tx><c:strRef>(?:<c:f>[^<]*<\/c:f>)?<c:strCache><c:ptCount val="1"\/><c:pt idx="0"><c:v>([^<]*)<\/c:v>/g)].map((m) => m[1]);
+  // 3 Säulen (eine mehr als die Vorlage) + 1 Linie (eine weniger); Reihen gemischt angegeben
+  const d = {
+    kategorien: ['Jan', 'Feb'], serien: [
+      { name: 'Kontostand', werte: [100, 120], typ: 'linie' as const }, { name: 'Einnahmen', werte: [5, 6], typ: 'saeulen' as const },
+      { name: 'Ausgaben', werte: [-3, -4] }, { name: 'Sonder', werte: [1, 1], typ: 'saeulen' as const },
+    ],
+  };
+  const x = diagrammFuellen(vorlage!, d);
+  assert.deepEqual(namen(block(x, 'barChart')), ['Einnahmen', 'Ausgaben', 'Sonder']);
+  assert.deepEqual(namen(block(x, 'lineChart')), ['Kontostand']);
+  assert.deepEqual([...x.matchAll(/<c:ser>\s*<c:idx val="(\d+)"\/>\s*<c:order val="(\d+)"\/>/g)].map((m) => `${m[1]}/${m[2]}`), ['0/0', '1/1', '2/2', '3/3']);
+  assert.match(block(x, 'lineChart'), /<c:v>120<\/c:v>/);
+  assert.doesNotMatch(x, /externalData/);
+  // Achsen bleiben: Linie auf der Sekundärachse
+  assert.equal((x.match(/<c:valAx>/g) ?? []).length, 2);
+  const farbig = reihenFarben(x, [
+    { farbe: '#0070F2', typ: 'linie', gestrichelt: true }, { farbe: '#188918', typ: 'saeulen' }, { farbe: '#E76500' }, { farbe: '#BB0000', typ: 'saeulen' },
+  ]);
+  const saeulen = block(farbig, 'barChart'), linie = block(farbig, 'lineChart');
+  assert.deepEqual([...saeulen.matchAll(/<\/c:tx><c:spPr><a:solidFill><a:srgbClr val="(\w+)"\/><\/a:solidFill><a:ln><a:noFill\/><\/a:ln><\/c:spPr>/g)].map((m) => m[1]), ['188918', 'E76500', 'BB0000']);
+  assert.doesNotMatch(saeulen, /prstDash val="dash"|<c:marker>/);
+  assert.match(linie, /<\/c:tx><c:spPr><a:ln w="25400" cap="rnd"><a:solidFill><a:srgbClr val="0070F2"\/><\/a:solidFill><a:prstDash val="dash"\/>/);
+  assert.match(linie, /<c:marker><c:symbol val="circle"\/><c:size val="5"\/><c:spPr><a:solidFill><a:srgbClr val="0070F2"/);
+  // einfaches Diagramm bleibt wie bisher (alle Reihen in den ersten Block, Typ egal)
+  const einfach = charts.find((c) => /<c:lineChart>/.test(c) && !/<c:barChart>/.test(c))!;
+  assert.deepEqual(namen(diagrammFuellen(einfach, d)), ['Kontostand', 'Einnahmen', 'Ausgaben', 'Sonder']);
+});
+
+test('Folie einsetzen mit Kombi und Festwerten: Kombi bleibt, andere Varianten weg; Stand im Titel', async () => {
+  const { festwerteAufloesen, folieEinsetzen } = await import('../../modules/tco/server/praesentation/folien-bau.js');
+  const { folieEntfernen, ordnen, schreiben, diagrammTeil } = await import('../../modules/tco/server/praesentation/pptx.js');
+  const t = lesen(readFileSync(path.join(ASSETS, 'praesentation_folien.pptx')));
+  const basis = folienPfade(t);
+  const MON = ['Jan', 'Feb', 'Mär'];
+  const kombi = {
+    titel: 'Mitglieder je Monat', art: 'KOMBI', kategorien: MON, serien: [
+      { name: 'Eintritte', werte: [3, 1, 2], farbe: '#188918', gestrichelt: false, typ: 'saeulen' },
+      { name: 'Austritte', werte: [-1, 0, -2], farbe: '#BB0000', gestrichelt: false, typ: 'saeulen' },
+      { name: 'Mitglieder', werte: [330, 331, 331], farbe: '#0070F2', gestrichelt: false, typ: 'linie' },
+    ],
+  };
+  const r = folieEinsetzen(t, basis, {
+    layout: 'L04', titel: 'Kombi', kopf: 'TOP 1', fuss: 'GV', notizen: '', hinweise: [],
+    bereiche: [{ z: 'A', typ: 'DIAGRAMM', leer: false, diagramm: kombi }],
+  } as never, new Map([['A', { kategorien: MON, serien: kombi.serien.map((s) => ({ name: s.name, werte: s.werte })) }]]), new Map(), 'TC Oberthal');
+  const xml = t.get(r.pfad)!.toString('utf8');
+  assert.match(xml, /A Diagramm Kombi /);
+  assert.doesNotMatch(xml, /A Diagramm Linie |A Diagramm Saeulen /);
+  const ch = t.get(diagrammTeil(t, r.pfad, 'A')!)!.toString('utf8');
+  assert.match(/<c:barChart>[\s\S]*?<\/c:barChart>/.exec(ch)![0], /Austritte[\s\S]*BB0000|BB0000[\s\S]*Austritte/);
+  assert.match(/<c:lineChart>[\s\S]*?<\/c:lineChart>/.exec(ch)![0], /Mitglieder[\s\S]*0070F2/);
+  assert.doesNotMatch(/<c:lineChart>[\s\S]*?<\/c:lineChart>/.exec(ch)![0], /Eintritte/);
+
+  // Festwerte (Linie) auf L07: Stand im Titel, Vorgabefarben nach Art; Kombi- und Säulenvariante entfernt
+  const fw = festwerteAufloesen({ titel: 'Beiträge', art: 'LINIE', kategorien: MON, stand: '04.12.2026', quelle: 'Finanzen',
+    serien: [{ name: 'Ist', werte: [1, 2, 3] }, { name: 'Plan', werte: [2, 2, 2] }, { name: 'Eigen', werte: [0, 1, 0], farbe: '#123456', gestrichelt: true }] });
+  assert.equal(fw.vorschau.titel, 'Beiträge (Stand 04.12.2026)');
+  assert.deepEqual(fw.vorschau.serien.map((s) => [s.farbe, s.gestrichelt, s.typ]), [['#0070F2', false, 'linie'], ['#E76500', true, 'linie'], ['#123456', true, 'linie']]);
+  const r2 = folieEinsetzen(t, basis, {
+    layout: 'L07', titel: 'Linie', kopf: '', fuss: '', notizen: '', hinweise: [],
+    bereiche: [{ z: 'A', typ: 'DIAGRAMM', leer: false, diagramm: fw.vorschau }, { z: 'B', typ: 'TEXT', leer: false, text: 'x' }],
+  } as never, new Map([['A', fw.diagramm]]), new Map(), 'TC Oberthal');
+  const xml2 = t.get(r2.pfad)!.toString('utf8');
+  assert.match(xml2, /A Diagramm Linie /);
+  assert.match(xml2, /Beiträge \(Stand 04\.12\.2026\)/);
+  assert.doesNotMatch(xml2, /A Diagramm Kombi |A Diagramm Saeulen |B Diagramm /);
+  const ch2 = t.get(diagrammTeil(t, r2.pfad, 'A')!)!.toString('utf8');
+  assert.match(ch2, /123456"\/><\/a:solidFill><a:prstDash val="dash"/);
+
+  // Festwerte Kombi ohne Typ/Farbe: ohne Typ Säule; Säulen Grün/Orange, Linie Blau
+  const fk = festwerteAufloesen({ titel: 'K', art: 'KOMBI', kategorien: MON, serien: [{ name: 'a', werte: [1, 2, 3] }, { name: 'b', werte: [1, 1, 1], typ: 'linie' }, { name: 'c', werte: [3, 2, 1] }] });
+  assert.equal(fk.vorschau.titel, 'K');
+  assert.deepEqual(fk.vorschau.serien.map((s) => [s.typ, s.farbe]), [['saeulen', '#188918'], ['linie', '#0070F2'], ['saeulen', '#E76500']]);
+  assert.deepEqual(fk.diagramm.serien.map((s) => s.typ), ['saeulen', 'linie', 'saeulen']);
+  for (const b of basis) folieEntfernen(t, b);
+  ordnen(t, [r.pfad, r2.pfad]);
+  assert.equal(folienPfade(lesen(schreiben(t))).length, 2);
 });

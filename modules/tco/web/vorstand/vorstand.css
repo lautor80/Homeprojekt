@@ -290,3 +290,15 @@
 .portal-vs__folie-tabelle th { color: var(--sapContent_LabelColor); font-weight: 700; border-bottom-width: 2px; }
 .portal-vs__folie-tabelle td:not(:first-child), .portal-vs__folie-tabelle th:not(:first-child) { text-align: right; }
 .portal-vs__folie-busy { position: absolute; right: 0.5rem; bottom: 0.5rem; }
+
+/* „Zur Folie“ (ZurFolie.tsx): Knopf in der rechten oberen Ecke jeder Grafik – absolut, verschiebt das Layout nicht */
+.portal-vs__zf-rahmen { position: relative; width: 100%; min-width: 0; }
+.portal-vs__zf-ecke { position: absolute; top: 0.25rem; right: 0.25rem; z-index: 1; }
+.portal-vs__zf-knopf.portal-vs__zf-ecke {
+  background: var(--sapGroup_ContentBackground, var(--sapBaseColor, #fff));
+  border-radius: var(--sapButton_BorderCornerRadius, 0.5rem);
+  opacity: 0.75;
+}
+.portal-vs__zf-rahmen:hover > .portal-vs__zf-ecke, .portal-vs__zf-ecke:focus-within, .portal-vs__zf-ecke:focus { opacity: 1; }
+@media (hover: none) { .portal-vs__zf-knopf.portal-vs__zf-ecke { opacity: 1; } }
+.portal-vs__zf-dialog { display: flex; flex-direction: column; gap: 0.5rem; }

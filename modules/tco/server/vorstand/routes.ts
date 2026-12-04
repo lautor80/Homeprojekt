@@ -9,7 +9,7 @@ import {
   anlageAnlegen, anlageLoeschen, linkAnlegen, aufgabeErledigt, aufgabenLesen, beschluesseLesen, cfgLesen, cfgSpeichern, eintragAendern, eintragAnlegen,
   eintragLoeschen, eventSetzen, eventsZurAuswahl, gastAnlegen, importAusfuehren, P_VS, rueckmeldungenUebernehmen, sitzungAendern, sitzungAnlegen,
   sitzungenLesen, sitzungLesen, sitzungLoeschen, statusSetzen, teilnahmeAlle, teilnahmeSetzen, teilnehmerLoeschen, topAendern, topAnlegen,
-  topLoeschen, topsOrdnen, vorstandEintragen, vorstandLesen, folienAusVorjahr,
+  topLoeschen, topsOrdnen, vorstandEintragen, vorstandLesen, folienAusVorjahr, folieVerschieben, folienZiele,
 } from './logik.js';
 import { markdownLesen } from './markdown.js';
 import { protokollPdf } from './pdf.js';
@@ -33,7 +33,7 @@ import { DIAGRAMME, katalog, TABELLEN } from '../praesentation/bausteine.js';
 import { ausKorb, folienplan } from '../praesentation/erzeugen.js';
 import { folienAusTop } from '../praesentation/folie.js';
 import { folieAufloesen, folienKontext, folienPptx, type FolienKontext } from '../praesentation/folien.js';
-import { LAYOUTS, type FolieDaten } from '../praesentation/layouts.js';
+import { FESTWERTE_MAX, LAYOUTS, type FolieDaten } from '../praesentation/layouts.js';
 
 /**
  * Berechtigungsobjekte Vorstandssitzungen:
@@ -66,12 +66,25 @@ const topSchema = z.object({
   titel: z.string().trim().min(1, 'Bitte den Tagesordnungspunkt benennen.').max(200), verantwortlich: text(120), text: text(100_000),
   status: z.enum(['OFFEN', 'ERLEDIGT', 'VERTAGT']).default('OFFEN'),
 });
+/** Festwerte eines Diagramms, das nicht im Katalog steht (praesentation/layouts.ts FolieDiagrammDaten, Grenzen FESTWERTE_MAX) */
+const festwerteSchema = z.object({
+  titel: z.string().max(FESTWERTE_MAX.titel).default(''), art: z.enum(['LINIE', 'SAEULEN', 'KOMBI']).default('LINIE'),
+  kategorien: z.array(z.coerce.string().max(FESTWERTE_MAX.kategorie)).max(FESTWERTE_MAX.kategorien, `Höchstens ${FESTWERTE_MAX.kategorien} Kategorien.`),
+  serien: z.array(z.object({
+    name: z.string().max(FESTWERTE_MAX.name).default(''), werte: z.array(z.number().finite()).max(FESTWERTE_MAX.kategorien),
+    typ: z.enum(['linie', 'saeulen']).nullish().transform((x) => x ?? undefined),
+    farbe: z.string().regex(/^#?[0-9a-fA-F]{6}$/, 'Farbe als #RRGGBB').nullish().transform((x) => x ?? undefined),
+    gestrichelt: z.boolean().nullish().transform((x) => x ?? undefined),
+  })).max(FESTWERTE_MAX.serien, `Höchstens ${FESTWERTE_MAX.serien} Reihen.`),
+  stand: z.string().max(FESTWERTE_MAX.stand).nullish(), quelle: z.string().max(FESTWERTE_MAX.quelle).nullish(),
+});
 /** Folie (Eintragsart FOLIE): Layout und Inhalt je Bereich (praesentation/layouts.ts) */
 const folieSchema = z.object({
   layout: z.string().max(10), titel: z.string().max(200).default(''), kopf: z.string().max(200).nullish(),
   jahr: z.coerce.number().int().min(2000).max(2100).nullish(), notizen: z.string().max(10_000).nullish(),
   bereiche: z.array(z.object({
     z: z.string().max(2), typ: z.enum(['KENNZAHL', 'DIAGRAMM', 'TABELLE', 'TEXT', 'BILD']), schluessel: z.string().max(60).nullish(),
+    daten: festwerteSchema.nullish(),
     text: z.string().max(10_000).nullish(), anlage_id: z.coerce.number().int().positive().nullish(),
   })).max(10).default([]),
 });
@@ -346,6 +359,19 @@ export async function vorstandRoutes(app: FastifyInstance) {
     }
     return out;
   };
+
+  /** Folie im TOP nach oben/unten schieben */
+  app.post('/vorstand/eintraege/:id/verschieben', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ richtung: z.union([z.literal(-1), z.literal(1)]) }).parse(req.body);
+    const ok = await change(req, (tx) => folieVerschieben(tx, id, b.richtung, wer(req)), { action: 'VS_EINTRAG' });
+    return { verschoben: ok };
+  });
+  /** „Zur Folie“ (aus jedem Diagramm): Sitzungen mit offenem Protokoll und ihre Tagesordnungspunkte */
+  app.get('/vorstand/folien/ziele', { preHandler: requireAuth(P_VS.folie) }, async (req) => {
+    if (!can(req, P_VS.edit)) return { sitzungen: [] };
+    return { sitzungen: await folienZiele(DB) };
+  });
 
   /** Layouts und Inhalte zur Auswahl (Katalog der Präsentationen) */
   app.get('/vorstand/folien/katalog', folieRechte, async (req) => {

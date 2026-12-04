@@ -108,7 +108,8 @@ export function Forecast() {
       {d && (
         <>
           <Section title="Verlauf">
-            <BalkenDiagramm titel={`Beiträge je Monat – ${j1} gegen ${j2}`} name1={String(j1)} name2={`${j2} (Forecast)`} punkte={d.chart} />
+            <BalkenDiagramm titel={`Beiträge je Monat – ${j1} gegen ${j2}`} name1={String(j1)} name2={`${j2} (Forecast)`} punkte={d.chart}
+                            zurFolie={{ quelle: 'Beitragsforecast' }} />
           </Section>
 
           <Section title="Beiträge je Monat" flush>

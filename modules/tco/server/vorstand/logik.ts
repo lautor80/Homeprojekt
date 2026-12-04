@@ -691,6 +691,44 @@ export async function eintragLoeschen(tx: Db, eid: number, wer: string) {
   await beruehren(tx, alt.sid, wer);
 }
 
+/**
+ * Folie im TOP nach oben (-1) bzw. unten (+1) schieben: tauscht die Stelle mit der benachbarten Folie desselben TOP
+ * (andere Einträge behalten ihre Stelle). Liefert false, wenn es keine Nachbarfolie gibt.
+ */
+export async function folieVerschieben(tx: Db, eid: number, richtung: -1 | 1, wer: string): Promise<boolean> {
+  const alt = await eintragSitzung(tx, eid);
+  if (alt.art !== 'FOLIE') throw new BusinessError('Nur Folien lassen sich hier verschieben.');
+  await sitzungFuerAenderung(tx, alt.sid);
+  const [x] = await tx`select top_id from tco.vs_eintraege where id = ${eid}`;
+  const l = await tx`select id, pos from tco.vs_eintraege where top_id = ${x.top_id} and art = 'FOLIE' order by pos, id`;
+  // Stellen eindeutig machen (ältere Einträge können dieselbe Stelle haben)
+  const alle = await tx`select id from tco.vs_eintraege where top_id = ${x.top_id} order by pos, id`;
+  for (const [i, r] of alle.entries()) await tx`update tco.vs_eintraege set pos = ${i} where id = ${r.id}`;
+  const pos = new Map(alle.map((r, i) => [Number(r.id), i]));
+  const i = l.findIndex((r) => Number(r.id) === eid);
+  const n = l[i + richtung];
+  if (!n) return false;
+  const a = pos.get(eid)!, b = pos.get(Number(n.id))!;
+  await tx`update tco.vs_eintraege set pos = ${b} where id = ${eid}`;
+  await tx`update tco.vs_eintraege set pos = ${a} where id = ${n.id}`;
+  await beruehren(tx, alt.sid, wer);
+  return true;
+}
+
+/** Ziele für „Zur Folie“: Sitzungen, deren Protokoll noch nicht freigegeben ist, mit ihren Tagesordnungspunkten */
+export async function folienZiele(db: Db) {
+  const s = await db`
+    select s.id, s.titel, s.art, s.jahr, s.lfd, s.reihe, coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum)::text as datum
+      from tco.vs_sitzungen s left join tco.kal_events e on e.id = s.event_id
+     where s.status <> 'FREIGEGEBEN' order by 7 desc, s.id desc limit 30`;
+  const ids = s.map((r) => Number(r.id));
+  const tops = ids.length ? await db`select id, sitzung_id, titel from tco.vs_tops where sitzung_id = any(${ids}) order by pos, id` : [];
+  return s.map((r) => ({
+    id: Number(r.id), nr: sitzungNr(Number(r.jahr), Number(r.lfd), r.reihe as string), titel: r.titel as string, art: r.art as string, datum: r.datum as string,
+    tops: tops.filter((t) => Number(t.sitzung_id) === Number(r.id)).map((t, i) => ({ id: Number(t.id), nr: i + 1, titel: t.titel as string })),
+  }));
+}
+
 /** Aufgabe erledigt / wieder offen – geht auch nach der Freigabe des Protokolls */
 export async function aufgabeErledigt(tx: Db, eid: number, erledigt: boolean, wer: string) {
   const alt = await eintragSitzung(tx, eid);

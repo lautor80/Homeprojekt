@@ -353,6 +353,12 @@ export function Sitzung() {
                     </span>
                     {darfFolie && (
                       <span className="portal-vs__folie-eknoepfe">
+                        {rw && folien.length > 1 && <>
+                          <Button design="Transparent" icon="navigation-up-arrow" tooltip="Folie nach oben" disabled={busy || folien.indexOf(e) === 0}
+                                  onClick={() => tun(() => api.post(`${VS}/eintraege/${e.id}/verschieben`, { richtung: -1 }))} />
+                          <Button design="Transparent" icon="navigation-down-arrow" tooltip="Folie nach unten" disabled={busy || folien.indexOf(e) === folien.length - 1}
+                                  onClick={() => tun(() => api.post(`${VS}/eintraege/${e.id}/verschieben`, { richtung: 1 }))} />
+                        </>}
                         <Button design="Transparent" icon="show" tooltip="Voransicht" onClick={() => setFolieSicht({ e, nr: folien.indexOf(e) + 1 })} />
                         <Button design="Transparent" icon="download" tooltip="Folie herunterladen (PowerPoint)" disabled={busy} onClick={() => folienLaden(folienUrl.eintrag(e.id))} />
                         {rw && <Button design="Transparent" icon="edit" tooltip="Folie bearbeiten" onClick={() => folieAendern(e)} />}

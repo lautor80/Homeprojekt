@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { useKlein } from '@core/components/ResponsiveTable';
+import { FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../vorstand/ZurFolie';
 import { MONATE, zahl } from './format';
 import './zaehler.css';
 
@@ -7,10 +8,13 @@ import './zaehler.css';
  * SVG-Diagramme der App „Zählerstände“ ohne Zusatzbibliothek (Vorbild: haushalt/Diagramm.tsx, finanz/Diagramme.tsx):
  * Farben ausschließlich aus den Theme-Variablen `--sapChart_OrderedColor_1…11` (hell/dunkel), eine gemeinsame Achse,
  * Raster, Achsenbeschriftung, Legende (ab zwei Reihen) und Werte als Tooltip (<title>). Größe über viewBox → responsiv.
+ * Rechts oben „Zur Folie“ mit den Festwerten der Grafik (nicht an der Sparkline der Übersichtstabelle).
  */
 const ERSATZ = ['#0070F2', '#E76500', '#188918', '#7800A4', '#E04F81', '#00A3A3', '#A93E00', '#5D36FF', '#4C6F00', '#C0399F', '#0057D2'];
 /** Farbe n (1…11) der geordneten Diagrammfarben; Reihe 12 ff. beginnt wieder vorn (kommt bei Zählern praktisch nicht vor) */
 export const FARBE = (n: number) => { const i = ((n - 1) % 11) + 1; return `var(--sapChart_OrderedColor_${i}, ${ERSATZ[i - 1]})`; };
+/** Hex-Farbe n für die Folie */
+const HEX = (n: number) => ERSATZ[(n - 1) % 11];
 const GRID = 'var(--sapList_BorderColor, #D5DAE0)';
 const TEXT = 'var(--sapContent_LabelColor, #556B82)';
 const FLAECHE = 'var(--sapGroup_ContentBackground, #fff)';
@@ -54,8 +58,9 @@ const useSvgId = () => `zs${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
  * Gruppierte Säulen: je Kategorie (Monat/Jahr) eine Säule je Reihe (Zähler). Geschätzte Werte werden schraffiert und
  * heller gezeichnet. `fmt` formatiert den Wert für den Tooltip (Einheit bzw. €).
  */
-export function SaeulenDiagramm({ titel, kategorien, reihen, fmt, kategorieText = (k) => k }: {
+export function SaeulenDiagramm({ titel, kategorien, reihen, fmt, kategorieText = (k) => k, zurFolie }: {
   titel: string; kategorien: string[]; reihen: Reihe[]; fmt: (v: number) => string; kategorieText?: (k: string, schmal: boolean) => string;
+  zurFolie?: ZurFolieInfo | false;
 }) {
   const schmal = useKlein();
   const id = useSvgId();
@@ -69,7 +74,13 @@ export function SaeulenDiagramm({ titel, kategorien, reihen, fmt, kategorieText 
   const y0 = y(0);
   const jede = Math.max(1, Math.ceil(kategorien.length / (schmal ? 6 : 14)));
   const mitSchaetzung = reihen.some((r) => r.geschaetzt?.some(Boolean));
+  const folie = folieInfo(zurFolie, {
+    titel,
+    daten: () => festwerte(titel, 'SAEULEN', kategorien.map((k) => kategorieText(k, false)),
+      reihen.map((r) => ({ name: r.name, werte: r.werte, farbe: HEX(r.farbe) }))),
+  });
   return (
+    <FolienEcke zurFolie={folie} maxWidth="60.5rem">
     <div className="zs-chart">
       <Legende reihen={reihen} mitSchaetzung={mitSchaetzung} />
       <svg viewBox={`0 0 ${W} ${H}`} fontFamily="var(--sapFontFamily)" role="img" aria-label={titel}>
@@ -110,19 +121,25 @@ export function SaeulenDiagramm({ titel, kategorien, reihen, fmt, kategorieText 
         })}
       </svg>
     </div>
+    </FolienEcke>
   );
 }
 
 /** Linien je Reihe über feste Kategorien (z. B. Jahresvergleich Jan–Dez: eine Linie je Jahr) */
-export function KategorieLinien({ titel, kategorien = MONATE, reihen, fmt }: { titel: string; kategorien?: string[]; reihen: Reihe[]; fmt: (v: number) => string }) {
+export function KategorieLinien({ titel, kategorien = MONATE, reihen, fmt, zurFolie }: { titel: string; kategorien?: string[]; reihen: Reihe[]; fmt: (v: number) => string; zurFolie?: ZurFolieInfo | false }) {
   const schmal = useKlein();
   const alle = reihen.flatMap((r) => r.werte.filter((x): x is number => x !== null));
   if (!alle.length) return null;
+  const folie = folieInfo(zurFolie, {
+    titel,
+    daten: () => festwerte(titel, 'LINIE', kategorien, reihen.map((r) => ({ name: r.name, werte: r.werte, farbe: HEX(r.farbe), gestrichelt: r.gestrichelt }))),
+  });
   const W = schmal ? 420 : 800, H = schmal ? 250 : 300, L = schmal ? 40 : 56, R = 14, T = 12, B = 28;
   const a = achse(Math.min(0, ...alle), Math.max(1e-9, ...alle));
   const x = (i: number) => L + ((W - L - R) * (i + 0.5)) / kategorien.length;
   const y = (v: number) => T + (H - T - B) * (1 - (v - a.lo) / (a.hi - a.lo || 1));
   return (
+    <FolienEcke zurFolie={folie} maxWidth="60.5rem">
     <div className="zs-chart">
       <Legende reihen={reihen} />
       <svg viewBox={`0 0 ${W} ${H}`} fontFamily="var(--sapFontFamily)" role="img" aria-label={titel}>
@@ -153,6 +170,7 @@ export function KategorieLinien({ titel, kategorien = MONATE, reihen, fmt }: { t
         })}
       </svg>
     </div>
+    </FolienEcke>
   );
 }
 
@@ -162,7 +180,7 @@ export interface StandPunkt { datum: string; stand: number; art: string; text: s
  * Zählerstand über die Zeit (zeitlich skaliert). Ein Zählerwechsel (EINBAU) unterbricht die Linie und ist als
  * gestrichelte senkrechte Linie mit Beschriftung markiert; Schätzungen als hohle Punkte.
  */
-export function StandVerlauf({ titel, punkte, fmt }: { titel: string; punkte: StandPunkt[]; fmt: (v: number) => string }) {
+export function StandVerlauf({ titel, punkte, fmt, zurFolie }: { titel: string; punkte: StandPunkt[]; fmt: (v: number) => string; zurFolie?: ZurFolieInfo | false }) {
   const schmal = useKlein();
   if (punkte.length < 1) return null;
   const p = [...punkte].sort((u, v) => u.datum.localeCompare(v.datum));
@@ -179,7 +197,14 @@ export function StandVerlauf({ titel, punkte, fmt }: { titel: string; punkte: St
   const jahre: number[] = [];
   for (let j = new Date(t0).getFullYear() + 1; j <= new Date(t1).getFullYear(); j++) jahre.push(j);
   const ersteJahr = new Date(t0).getFullYear();
+  // Folie: Ablesungen als Kategorien (Datum), eine Linie Zählerstand – ohne zeitliche Skalierung
+  const folie = folieInfo(zurFolie, {
+    titel,
+    daten: () => festwerte(titel, 'LINIE', p.map((q) => `${q.datum.slice(8, 10)}.${q.datum.slice(5, 7)}.${q.datum.slice(0, 4)}`),
+      [{ name: 'Zählerstand', werte: p.map((q) => q.stand), farbe: HEX(1) }]),
+  });
   return (
+    <FolienEcke zurFolie={folie} maxWidth="60.5rem">
     <div className="zs-chart">
       <svg viewBox={`0 0 ${W} ${H}`} fontFamily="var(--sapFontFamily)" role="img" aria-label={titel}>
         <title>{titel}</title>
@@ -212,6 +237,7 @@ export function StandVerlauf({ titel, punkte, fmt }: { titel: string; punkte: St
         ))}
       </svg>
     </div>
+    </FolienEcke>
   );
 }
 

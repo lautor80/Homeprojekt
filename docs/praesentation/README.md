@@ -95,12 +95,42 @@ Je Tagesordnungspunkt lassen sich Folien als Einträge anlegen (Pflegemaske mit 
 Voransicht, Download). Die 10 Layouts und ihre Bereiche stehen in `modules/tco/server/praesentation/layouts.ts`
 (Prozentlage im Inhaltsbereich 0,6…12,73″ × 1,55…6,65″, erlaubte Typen). Die Vorlage
 `assets/praesentation_folien.pptx` enthält je Layout eine Folie (Folie n = Layout n) mit allen Varianten je Bereich
-übereinander – Objektnamen „Z Kachel …“, „Z Diagramm Linie/Saeulen {{DIAGRAMM:Z}}“, „Z Tabelle {{TABELLE:Z}}“,
+übereinander – Objektnamen „Z Kachel …“, „Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}“, „Z Tabelle {{TABELLE:Z}}“,
 „Z Text“, „Z Bild“; `folien-bau.ts` klont die Folie, entfernt die nicht gewählten Varianten, füllt Texte, Diagramme
 (Farben/Strichart je Reihe wie in der Vereinsübersicht, `reihenStil` in `bausteine.ts`) und Tabellen, setzt die
 Statusfarbe des Kachelwerts, ersetzt das Bild (eingepasst) und füllt die Notizen. Neue Kennzahlen, Diagramme und
 Tabellen kommen über den Katalog (`bausteine.ts`) automatisch in die Auswahl; ein neues Layout braucht einen Eintrag in
 `layouts.ts` und eine Folie in `folien-erzeugen.cjs` (gleiche Reihenfolge).
+
+**Kombidiagramme** (Art `KOMBI`, wie ComboChart/FinChart der Vereinsübersicht): Säulen an der linken Achse, Linien an der
+rechten. Jede Reihe trägt ihren Typ (`Diagramm.serien[].typ` `'saeulen' | 'linie'`, in der Voransicht immer gesetzt).
+Katalog: `MTG_KOMBI` (Eintritte grün, Austritte rot und negativ, Mitglieder blau als Linie) und `FIN_KOMBI` (Einnahmen
+grün, Ausgaben orange, Kontostand blau, „inkl. offener Rechnungen“ blau gestrichelt – nur wenn es offene Rechnungen gibt;
+nur Monate bis heute). Die Vorlage hat je Diagrammbereich die Variante „Z Diagramm Kombi {{DIAGRAMM:Z}}“ (2 Säulen- +
+2 Linienreihen, Linien auf der Sekundärachse); sie bleibt nur bei Art KOMBI. `pptx.ts` füllt Säulenreihen in den
+`<c:barChart>`-, Linienreihen in den `<c:lineChart>`-Block (je Block überzählige Reihen weg, fehlende angehängt) und färbt
+je Block. Im **Sammelkorb** (Standardvorlage ohne Kombidiagramm) kommt ein KOMBI-Diagramm auf den Säulen-Baustein – alle
+Reihen als Säulen; eigene Vorlagen (Option B) mit einem Kombidiagramm werden wie oben gefüllt.
+
+**Festwerte**: Diagramme, die nicht im Katalog stehen (z. B. über „Zur Folie“ aus einer App), stehen als
+`FolieBereich.daten` (`FolieDiagrammDaten`: Titel, Art, Kategorien, Reihen mit Werten und optional Typ/Farbe/Strichart,
+`stand`, `quelle`) in der Folie – nur bei Typ DIAGRAMM; ein Schlüssel aus dem Katalog hat Vorrang (die Festwerte fallen
+dann beim Normalisieren weg). Grenzen: 120 Kategorien, 8 Reihen, Werte nur Zahlen (`folieNormalisieren` und das Schema der
+Route). Der Kurztext nennt den Diagrammtitel; mit `stand` heißt der Titel „… (Stand 04.12.2026)“. Fehlende Farben nach
+Art (`stilVorgabe` in `praesentation/stil.ts`): Linie Blau/Orange gestrichelt/Grün/Rot, Säulen Blau/Orange/Grün/Rot,
+Kombi-Säulen Grün/Orange/Rot/Blau und Kombi-Linien wie Linie; eine Kombi-Reihe ohne Typ ist eine Säule.
+
+### „Zur Folie“ an jedem Diagramm
+
+`web/vorstand/ZurFolie.tsx` (`ZurFolie`, `FolienEcke`): Knopf oben rechts an jeder Grafik (nur mit `tco.vorstand:folie`
+und `tco.vorstand:edit`). Dialog: Sitzung (nicht freigegeben, `GET /vorstand/folien/ziele`), TOP, Layout mit
+Diagrammbereich, Titel → `POST /vorstand/tops/:id/eintraege` mit einer Folie. Zuordnung zum Katalog (Live-Daten):
+Mitglieder je Monat → `MTG_KOMBI`, Mitglieder Jahre → `MTG_JAHRE`, Clubhaus → `CLUBHAUS`, Halle Jahre → `HAL_JAHRE`,
+Finanzen (ein Jahr, alle Konten) → `FIN_KOMBI`, Portal-Benutzer (Monate) → `BENUTZER`, Haushalt Soll-Ist Ausgaben →
+`HH_SOLLIST`, Geldbestand → `HH_LIQ`. Alle anderen Grafiken (Jugend, Halle Monate/Einzelbuchungen, Clubhaus-Details,
+Forecast, Mitglieder-Analyse, Finanzen, Zähler) übergeben ihre Werte als Festwerte (`daten`, Stand = Tag des Anlegens).
+Gestapelte Säulen: eine Reihe je Segment (über 8 → „Übrige“). Ausgenommen: Gantt, Prozessplan, Fortschrittsbalken,
+Sparklines in Tabellen.
 
 ## Schnittstellen (`/api/m/tco/praesentation/…`)
 
@@ -133,7 +163,7 @@ PPTXGENJS=<pfad>/node_modules/pptxgenjs node docs/praesentation/folien-erzeugen.
 `folien-erzeugen.cjs` erzeugt die Vorlage für **Folien in Vorstandssitzungen** (`praesentation_folien.pptx`, ohne
 apply_theme): Folie n = Layout L01 … L10 aus `modules/tco/server/praesentation/layouts.ts` (die Layout-Daten stehen als
 Kopie im Skript und müssen mit `layouts.ts` übereinstimmen), je Bereich alle erlaubten Typen übereinander mit den
-Objektnamen aus dem Vertrag (`Z Kachel …`, `Z Diagramm Linie/Saeulen {{DIAGRAMM:Z}}`, `Z Tabelle {{TABELLE:Z}}`, `Z Text`, `Z Bild`).
+Objektnamen aus dem Vertrag (`Z Kachel …`, `Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}`, `Z Tabelle {{TABELLE:Z}}`, `Z Text`, `Z Bild`).
 
 Die Standardvorlage enthält je Folienart eine Musterfolie (Titel, Kennzahlen, Linie, Säulen, Tabelle, Text, Kapitel,
 Ende), die beim Erzeugen geklont wird; die Formnamen (`Kachel n …`, `Kommentar`, `{{DIAGRAMM}}`, `{{TABELLE}}`) dürfen

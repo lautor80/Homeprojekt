@@ -45,12 +45,59 @@ export const LAYOUTS: Layout[] = [
 
 export const layoutVon = (code: string | null | undefined): Layout => LAYOUTS.find((l) => l.code === code) ?? LAYOUTS[0];
 
-/** Inhalt eines Bereichs: Schlüssel aus dem Katalog (Kennzahl, Diagramm, Tabelle), Text oder Anlage (Bild) */
-export interface FolieBereich { z: string; typ: BereichTyp; schluessel?: string | null; text?: string | null; anlage_id?: number | null }
+/**
+ * Festwerte eines Diagramms, das nicht im Katalog steht (z. B. aus einer App über „Zur Folie“). Nur bei Typ DIAGRAMM;
+ * ein Schlüssel aus dem Katalog hat Vorrang. Fehlende Farben/Typen: Vorgabe nach Art (bausteine.ts stilVorgabe).
+ */
+export type FolieDiagrammArt = 'LINIE' | 'SAEULEN' | 'KOMBI';
+export interface FolieDiagrammDaten {
+  titel: string; art: FolieDiagrammArt; kategorien: string[];
+  serien: { name: string; werte: number[]; typ?: 'linie' | 'saeulen'; farbe?: string; gestrichelt?: boolean }[];
+  /** z. B. „04.12.2026“ – erscheint im Diagrammtitel „… (Stand …)“ */
+  stand?: string | null;
+  /** App, aus der das Diagramm kommt, z. B. „Mitglieder-Analyse“ */
+  quelle?: string | null;
+}
+/** Grenzen der Festwerte (auch im Schema der Route) */
+export const FESTWERTE_MAX = { kategorien: 120, serien: 8, titel: 200, name: 120, kategorie: 60, stand: 40, quelle: 120 } as const;
+
+/** Inhalt eines Bereichs: Schlüssel aus dem Katalog (Kennzahl, Diagramm, Tabelle), Festwerte (Diagramm), Text oder Anlage (Bild) */
+export interface FolieBereich { z: string; typ: BereichTyp; schluessel?: string | null; daten?: FolieDiagrammDaten | null; text?: string | null; anlage_id?: number | null }
 /** Gespeicherte Folie (Spalte `folie` der Eintragsart FOLIE); jahr leer = Jahr der Sitzung */
 export interface FolieDaten { layout: string; titel: string; kopf?: string | null; jahr?: number | null; notizen?: string | null; bereiche: FolieBereich[] }
 
-/** Folie an ihr Layout anpassen: unbekannte Bereiche fallen weg, fehlende kommen mit der Vorgabe dazu, falscher Typ → Vorgabe */
+const kurz = (s: unknown, max: number) => (typeof s === 'string' || typeof s === 'number' ? String(s).trim().slice(0, max) : '');
+
+/**
+ * Festwerte prüfen und begrenzen: höchstens 120 Kategorien und 8 Reihen, Werte als Zahlen (ungültig → 0, auf die Zahl
+ * der Kategorien gekürzt), Farbe nur als #RRGGBB, Typ nur 'linie'/'saeulen'. Ohne Kategorien oder Reihen → null.
+ */
+export function festwerteNormalisieren(d: unknown): FolieDiagrammDaten | null {
+  if (!d || typeof d !== 'object') return null;
+  const x = d as Partial<FolieDiagrammDaten>;
+  const kategorien = (Array.isArray(x.kategorien) ? x.kategorien : []).slice(0, FESTWERTE_MAX.kategorien).map((k) => kurz(k, FESTWERTE_MAX.kategorie));
+  const serien = (Array.isArray(x.serien) ? x.serien : []).filter((r) => r && typeof r === 'object').slice(0, FESTWERTE_MAX.serien).map((r, i) => {
+    const fr = typeof r.farbe === 'string' ? r.farbe.trim() : '';
+    const farbe = /^#?[0-9a-f]{6}$/i.test(fr) ? `#${fr.replace('#', '').toUpperCase()}` : null;
+    return {
+      name: kurz(r.name, FESTWERTE_MAX.name) || `Reihe ${i + 1}`,
+      werte: ((Array.isArray(r.werte) ? r.werte : []) as unknown[]).slice(0, kategorien.length).map((v) => { const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN; return Number.isFinite(n) ? n : 0; }),
+      ...(r.typ === 'linie' || r.typ === 'saeulen' ? { typ: r.typ } : {}),
+      ...(farbe ? { farbe } : {}),
+      ...(typeof r.gestrichelt === 'boolean' ? { gestrichelt: r.gestrichelt } : {}),
+    };
+  });
+  if (!kategorien.length || !serien.length) return null;
+  return {
+    titel: kurz(x.titel, FESTWERTE_MAX.titel), art: x.art === 'SAEULEN' || x.art === 'KOMBI' ? x.art : 'LINIE', kategorien, serien,
+    stand: kurz(x.stand, FESTWERTE_MAX.stand) || null, quelle: kurz(x.quelle, FESTWERTE_MAX.quelle) || null,
+  };
+}
+
+/**
+ * Folie an ihr Layout anpassen: unbekannte Bereiche fallen weg, fehlende kommen mit der Vorgabe dazu, falscher Typ → Vorgabe.
+ * Festwerte (daten) bleiben nur bei Typ DIAGRAMM ohne Schlüssel (der Schlüssel hat Vorrang).
+ */
 export function folieNormalisieren(d: Partial<FolieDaten> & { titel?: string }): FolieDaten {
   const l = layoutVon(d.layout);
   const alt = new Map((d.bereiche ?? []).map((x) => [x.z, x]));
@@ -65,9 +112,10 @@ export function folieNormalisieren(d: Partial<FolieDaten> & { titel?: string }):
       const x = alt.get(lb.z);
       const typ = x && lb.typen.includes(x.typ) ? x.typ : lb.vorgabe;
       const gleich = x && x.typ === typ;
+      const schluessel = gleich && (typ === 'KENNZAHL' || typ === 'DIAGRAMM' || typ === 'TABELLE') ? leer(x!.schluessel)?.toUpperCase() ?? null : null;
       return {
-        z: lb.z, typ,
-        schluessel: gleich && (typ === 'KENNZAHL' || typ === 'DIAGRAMM' || typ === 'TABELLE') ? leer(x!.schluessel)?.toUpperCase() ?? null : null,
+        z: lb.z, typ, schluessel,
+        daten: gleich && typ === 'DIAGRAMM' && !schluessel ? festwerteNormalisieren(x!.daten) : null,
         text: gleich && typ === 'TEXT' ? (x!.text ?? '').replace(/\s+$/, '') || null : null,
         anlage_id: gleich && typ === 'BILD' && x!.anlage_id ? Number(x!.anlage_id) : null,
       };
@@ -75,15 +123,17 @@ export function folieNormalisieren(d: Partial<FolieDaten> & { titel?: string }):
   };
 }
 
-/** Kurzbeschreibung für die Zeile im TOP: „L06 · 3 Kennzahlen + Diagramm · A Mitglieder gesamt · D …“ (titel je Schlüssel) */
+/** Kurzbeschreibung für die Zeile im TOP: „L06 · 3 Kennzahlen + Diagramm · A Mitglieder gesamt · D …“ (titel je Schlüssel; Festwerte: Titel des Diagramms) */
 export function folieKurztext(d: FolieDaten, titel: (b: FolieBereich) => string | null = (b) => b.schluessel ?? null): string {
   const l = layoutVon(d.layout);
   const teile = d.bereiche.map((b) => {
-    const t = b.typ === 'TEXT' ? (b.text ? 'Text' : null) : b.typ === 'BILD' ? (b.anlage_id ? 'Bild' : null) : titel(b);
+    const t = b.typ === 'TEXT' ? (b.text ? 'Text' : null) : b.typ === 'BILD' ? (b.anlage_id ? 'Bild' : null)
+      : titel(b) ?? (b.typ === 'DIAGRAMM' && !b.schluessel && b.daten ? b.daten.titel || 'Diagramm' : null);
     return t ? `${b.z} ${t}` : null;
   }).filter(Boolean);
   return [`${l.code} · ${l.name}`, ...teile].join(' · ');
 }
 
 /** Bereiche ohne Inhalt (für Hinweise in der Pflegemaske) */
-export const leereBereiche = (d: FolieDaten) => d.bereiche.filter((b) => (b.typ === 'TEXT' ? !b.text : b.typ === 'BILD' ? !b.anlage_id : !b.schluessel)).map((b) => b.z);
+export const leereBereiche = (d: FolieDaten) => d.bereiche.filter((b) => (b.typ === 'TEXT' ? !b.text : b.typ === 'BILD' ? !b.anlage_id
+  : !b.schluessel && !(b.typ === 'DIAGRAMM' && b.daten))).map((b) => b.z);

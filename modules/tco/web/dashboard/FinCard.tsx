@@ -77,7 +77,10 @@ export function FinCard({ kpi, fin, onJahre, onKonten }: Props) {
             {fin.konten.map((k) => <MultiComboBoxItem key={k.key} data-key={k.key} text={k.text} selected={fin.kontenSel.includes(k.key)} />)}
           </MultiComboBox>
         </div>
-        <FinChart title={`Einnahmen und Ausgaben je Monat, Entwicklung ${fin.kontenText} - ${fin.jahreText}`} data={fin.verlauf} mehrjahr={fin.mehrjahr} />
+        {/* Zur Folie: ein Jahr mit allen Geldkonten = Katalog-Diagramm FIN_KOMBI (Jahr der Sitzung), sonst die Festwerte der Auswahl */}
+        <FinChart title={`Einnahmen und Ausgaben je Monat, Entwicklung ${fin.kontenText} - ${fin.jahreText}`} data={fin.verlauf} mehrjahr={fin.mehrjahr}
+                  zurFolie={!fin.mehrjahr && (!fin.kontenSel.length || fin.kontenSel.length === fin.konten.length)
+                    ? { schluessel: 'FIN_KOMBI', quelle: 'Vereinsübersicht' } : { quelle: 'Vereinsübersicht' }} />
       </div>
     </div>
   );

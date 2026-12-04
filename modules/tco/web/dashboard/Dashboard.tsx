@@ -22,6 +22,9 @@ import './dashboard.css';
 
 type Display = 'TILE' | 'CARD';
 
+/** Herkunft der Diagramme auf Folien („Zur Folie“) */
+const QUELLE = 'Vereinsübersicht';
+
 const AUSWAHL_LEER: Auswahl = { mtgJahr: '', jugJahre: [], halJahre: [], finJahre: [], finKonten: [], jugAnsicht: 'TRAINER', halZeitraum: 'SAISON' };
 
 /** Mehrfachauswahl der Jahre für ein Diagramm */
@@ -99,12 +102,14 @@ export function Dashboard({ ohneTitel }: { ohneTitel?: boolean } = {}) {
                 {c.mitgliederMonate.jahre.map((j) => <Option key={j.key} data-j={j.key} selected={j.key === c.mitgliederMonate.jahrSel}>{j.text}</Option>)}
               </Select>
             </div>
-            <ComboChart title={c.mitgliederMonate.title} nameLine={c.mitgliederMonate.nameLine} namePos={c.mitgliederMonate.namePos} nameNeg={c.mitgliederMonate.nameNeg} data={c.mitgliederMonate.data} />
-            <ComboChart {...c.mitgliederJahre} />
+            <ComboChart title={c.mitgliederMonate.title} nameLine={c.mitgliederMonate.nameLine} namePos={c.mitgliederMonate.namePos} nameNeg={c.mitgliederMonate.nameNeg} data={c.mitgliederMonate.data}
+                        zurFolie={{ schluessel: 'MTG_KOMBI', quelle: QUELLE }} />
+            <ComboChart {...c.mitgliederJahre} zurFolie={{ schluessel: 'MTG_JAHRE', quelle: QUELLE }} />
           </div>
         );
       case 'CLUBHAUS':
-        return <div className="portal-chartbox"><LineChart title={c.clubhaus.title} name1={c.clubhaus.name1} name2={c.clubhaus.name2} data={c.clubhaus.data} /></div>;
+        return <div className="portal-chartbox"><LineChart title={c.clubhaus.title} name1={c.clubhaus.name1} name2={c.clubhaus.name2} data={c.clubhaus.data}
+                                                           zurFolie={{ schluessel: 'CLUBHAUS', quelle: QUELLE }} /></div>;
       case 'JUGEND':
         return (
           <div className="portal-chartbox">
@@ -116,7 +121,7 @@ export function Dashboard({ ohneTitel }: { ohneTitel?: boolean } = {}) {
                 <SegmentedButtonItem data-a="TRAINER" selected={c.jugend.ansicht === 'TRAINER'}>je Trainer</SegmentedButtonItem>
               </SegmentedButton>
             </div>
-            <StackedBarChart {...c.jugend} />
+            <StackedBarChart {...c.jugend} zurFolie={{ quelle: QUELLE }} />
           </div>
         );
       case 'HALLE':
@@ -126,8 +131,9 @@ export function Dashboard({ ohneTitel }: { ohneTitel?: boolean } = {}) {
               <Label>Jahre:</Label>
               <JahreWahl jahre={c.halle.jahre} sel={c.halle.jahreSel} onChange={(s) => setAuswahl({ ...auswahl, halJahre: s })} />
             </div>
-            <StackedBarChart {...c.halle} />
-            <LineChart title={c.halle.jahreVerlauf.title} name1={c.halle.jahreVerlauf.name1} data={c.halle.jahreVerlauf.data} values />
+            <StackedBarChart {...c.halle} zurFolie={{ quelle: QUELLE }} />
+            <LineChart title={c.halle.jahreVerlauf.title} name1={c.halle.jahreVerlauf.name1} data={c.halle.jahreVerlauf.data} values
+                       zurFolie={{ schluessel: 'HAL_JAHRE', quelle: QUELLE }} />
             <HalleEinzel neu={neu} jahr={d.jahr} />
           </div>
         );

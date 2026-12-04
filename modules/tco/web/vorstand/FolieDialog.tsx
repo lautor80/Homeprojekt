@@ -2,6 +2,8 @@
  * Pflegemaske einer Folie (Eintragsart FOLIE im Tagesordnungspunkt): Titel, Kopfzeile, Jahr, Layout (10 Layouts als
  * Miniaturen), Inhalt je Bereich (Kennzahl, Diagramm, Tabelle aus dem Katalog der Präsentationen, Text, Bild aus den
  * Anlagen) und Sprechernotizen – rechts die Voransicht, wie sie in PowerPoint erscheint.
+ * Diagramm-Bereiche können Festwerte tragen („Zur Folie“ aus einem Diagramm ohne Katalog-Eintrag, `daten`): Sie stehen als
+ * erste Auswahl „Festwerte: …“ im Inhalt; die Wahl eines Katalog-Diagramms ersetzt sie.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Dialog, Input, MessageStrip, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
@@ -12,7 +14,7 @@ import { toast } from '@core/toast';
 import { herunterladen } from '../praesentation/Praesentationen';
 import {
   BEREICH_TYPEN, LAYOUTS, downloadText, folieNormalisieren, folienUrl, layoutVon, leereBereiche,
-  type BereichTyp, type FolieBereich, type FolieDaten, type FolienDownload, type FolienKatalog, type KatalogEintrag,
+  type BereichTyp, type DiagrammArt, type FolieBereich, type FolieDaten, type FolienDownload, type FolienKatalog, type KatalogEintrag,
 } from './folien';
 import { FolieVoransicht, LayoutMini, useFolienVoransicht } from './FolieVoransicht';
 import { VS, type Anlage, type Eintrag, type SitzungDetail, type Top } from './typen';
@@ -20,6 +22,9 @@ import './vorstand.css';
 
 const KATALOG_ART: Partial<Record<BereichTyp, keyof Omit<FolienKatalog, 'layouts'>>> = { KENNZAHL: 'kpis', DIAGRAMM: 'diagramme', TABELLE: 'tabellen' };
 const leerBereich = (z: string, typ: BereichTyp): FolieBereich => ({ z, typ, schluessel: null, text: null, anlage_id: null });
+const ART_TEXT: Record<DiagrammArt, string> = { LINIE: 'Linie', SAEULEN: 'Säulen', KOMBI: 'Kombi' };
+/** Wert der Auswahl „Festwerte“ im Inhalt eines Diagramm-Bereichs */
+const FEST = '__FESTWERTE__';
 
 export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
   s: SitzungDetail; top: Top;
@@ -136,6 +141,7 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
               const lb = lay.bereiche.find((x) => x.z === b.z);
               const typen = lb?.typen ?? [b.typ];
               const liste = katalogListe(b.typ);
+              const fest = b.typ === 'DIAGRAMM' && !b.schluessel && b.daten ? b.daten : null;
               return (
                 <div key={b.z} className="portal-vs__folie-zeile">
                   <span className={`portal-vs__folie-buchstabe portal-vs__folie-typ--${b.typ.toLowerCase()}`} aria-label={`Bereich ${b.z}`}>{b.z}</span>
@@ -153,12 +159,21 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
                     {KATALOG_ART[b.typ] && (
                       <Select accessibleName={`${BEREICH_TYPEN[b.typ]} Bereich ${b.z}`} disabled={!katalog}
                               valueState={b.schluessel && katalog && !liste.some((k) => k.key === b.schluessel) ? 'Critical' : 'None'}
-                              onChange={(e) => bereichSetzen(b.z, { schluessel: (e.detail.selectedOption as HTMLElement).dataset.k || null })}>
-                        <Option data-k="" selected={!b.schluessel}>{katalog ? '– bitte wählen –' : 'Katalog wird geladen …'}</Option>
+                              onChange={(e) => {
+                                const k = (e.detail.selectedOption as HTMLElement).dataset.k || null;
+                                // Festwerte bleiben nur, solange sie gewählt sind; ein Katalog-Eintrag (oder „bitte wählen“) ersetzt sie
+                                if (k !== FEST) bereichSetzen(b.z, { schluessel: k, daten: null });
+                              }}>
+                        {fest && (
+                          <Option data-k={FEST} selected title={fest.quelle ? `aus „${fest.quelle}“` : undefined}>
+                            {`Festwerte: ${fest.titel}${fest.stand ? ` (Stand ${fest.stand})` : ''}`}
+                          </Option>
+                        )}
+                        <Option data-k="" selected={!b.schluessel && !fest}>{katalog ? '– bitte wählen –' : 'Katalog wird geladen …'}</Option>
                         {b.schluessel && katalog && !liste.some((k) => k.key === b.schluessel) && <Option data-k={b.schluessel} selected>{b.schluessel} (nicht im Katalog)</Option>}
                         {liste.map((k) => (
                           <Option key={k.key} data-k={k.key} selected={b.schluessel === k.key}>
-                            {k.bereich ? `${k.bereich} · ${k.titel}` : k.titel}{'art' in k ? ` (${(k as KatalogEintrag & { art: string }).art === 'SAEULEN' ? 'Säulen' : 'Linie'})` : ''}
+                            {k.bereich ? `${k.bereich} · ${k.titel}` : k.titel}{'art' in k ? ` (${ART_TEXT[(k as KatalogEintrag & { art: DiagrammArt }).art] ?? 'Linie'})` : ''}
                           </Option>
                         ))}
                       </Select>

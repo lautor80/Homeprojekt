@@ -10,10 +10,10 @@ import type { Db } from '../verein.js';
 import { asset, vereinLesen } from '../verein.js';
 import { dat, heute } from '../format.js';
 import { sitzungNr } from '../vorstand/regeln.js';
-import { datenLaden, diagrammLaden, DIAGRAMME, reihenStil, tabelleLaden, TABELLEN, type Daten } from './bausteine.js';
+import { datenLaden, diagrammLaden, DIAGRAMME, reihenStil, reihenTyp, tabelleLaden, TABELLEN, type Daten } from './bausteine.js';
 import { BEREICH_TYPEN, layoutVon, LAYOUTS, type FolieDaten, folieNormalisieren } from './layouts.js';
 import { folieEntfernen, folienPfade, lesen, ordnen, schreiben, type Diagramm } from './pptx.js';
-import { folieEinsetzen, textZeilen, type FolieVoransicht, type VorschauBereich } from './folien-bau.js';
+import { festwerteAufloesen, folieEinsetzen, textZeilen, type FolieVoransicht, type VorschauBereich } from './folien-bau.js';
 
 export type { FolieVoransicht, VorschauBereich } from './folien-bau.js';
 
@@ -62,12 +62,18 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
       const def = DIAGRAMME[b.schluessel];
       const dia = def ? await diagrammLaden(db, b.schluessel, jahr) : undefined;
       if (def && dia) {
-        diagramme.set(b.z, dia);
+        const typen = dia.serien.map((s, i) => reihenTyp(def.art, s.typ ?? def.stil?.[i]?.typ));
         v.diagramm = {
           titel: def.titel, art: def.art, kategorien: dia.kategorien,
-          serien: dia.serien.map((s, i) => { const st = reihenStil(b.schluessel!, i); return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt }; }),
+          serien: dia.serien.map((s, i) => { const st = reihenStil(b.schluessel!, i, typen); return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt, typ: typen[i] }; }),
         };
+        diagramme.set(b.z, { ...dia, serien: dia.serien.map((s, i) => ({ ...s, typ: typen[i] })) });
       } else hinweise.push(`Bereich ${b.z}: Diagramm ${b.schluessel} gibt es nicht.`);
+    } else if (b.typ === 'DIAGRAMM' && b.daten) {
+      // Festwerte (nur ohne Schlüssel – der Schlüssel hat Vorrang, siehe folieNormalisieren)
+      const fw = festwerteAufloesen(b.daten);
+      diagramme.set(b.z, fw.diagramm);
+      v.diagramm = fw.vorschau;
     } else if (b.typ === 'TABELLE' && b.schluessel) {
       const def = TABELLEN[b.schluessel];
       if (def) v.tabelle = { titel: def.titel, ...((await tabelleLaden(db, b.schluessel, jahr)) ?? { kopf: ['Hinweis'], zeilen: [['Keine Daten']] }) };
