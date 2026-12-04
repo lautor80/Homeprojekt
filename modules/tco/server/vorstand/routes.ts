@@ -9,7 +9,7 @@ import {
   anlageAnlegen, anlageLoeschen, linkAnlegen, aufgabeErledigt, aufgabenLesen, beschluesseLesen, cfgLesen, cfgSpeichern, eintragAendern, eintragAnlegen,
   eintragLoeschen, eventSetzen, eventsZurAuswahl, gastAnlegen, importAusfuehren, P_VS, rueckmeldungenUebernehmen, sitzungAendern, sitzungAnlegen,
   sitzungenLesen, sitzungLesen, sitzungLoeschen, statusSetzen, teilnahmeAlle, teilnahmeSetzen, teilnehmerLoeschen, topAendern, topAnlegen,
-  topLoeschen, topsOrdnen, vorstandEintragen, vorstandLesen,
+  topLoeschen, topsOrdnen, vorstandEintragen, vorstandLesen, folienAusVorjahr,
 } from './logik.js';
 import { markdownLesen } from './markdown.js';
 import { protokollPdf } from './pdf.js';
@@ -32,6 +32,8 @@ import { portalUrl } from '../../../../server/src/kennwort.js';
 import { DIAGRAMME, katalog, TABELLEN } from '../praesentation/bausteine.js';
 import { ausKorb, folienplan } from '../praesentation/erzeugen.js';
 import { folienAusTop } from '../praesentation/folie.js';
+import { folieAufloesen, folienKontext, folienPptx, type FolienKontext } from '../praesentation/folien.js';
+import { LAYOUTS, type FolieDaten } from '../praesentation/layouts.js';
 
 /**
  * Berechtigungsobjekte Vorstandssitzungen:
@@ -43,6 +45,10 @@ import { folienAusTop } from '../praesentation/folie.js';
  */
 export { P_VS };
 
+/** Folien anlegen und ändern: zusätzlich das Recht „Folien“ (abschaltbar als Funktion „Folien in Sitzungen“) */
+function folieRecht(req: FastifyRequest, art: string) {
+  if (art === 'FOLIE' && !can(req, P_VS.folie)) throw new BusinessError('Für Folien fehlt die Berechtigung (tco.vorstand:folie).', 403);
+}
 const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
 const nr = z.coerce.number().int().positive();
 const pId = z.object({ id: nr });
@@ -60,8 +66,17 @@ const topSchema = z.object({
   titel: z.string().trim().min(1, 'Bitte den Tagesordnungspunkt benennen.').max(200), verantwortlich: text(120), text: text(100_000),
   status: z.enum(['OFFEN', 'ERLEDIGT', 'VERTAGT']).default('OFFEN'),
 });
+/** Folie (Eintragsart FOLIE): Layout und Inhalt je Bereich (praesentation/layouts.ts) */
+const folieSchema = z.object({
+  layout: z.string().max(10), titel: z.string().max(200).default(''), kopf: z.string().max(200).nullish(),
+  jahr: z.coerce.number().int().min(2000).max(2100).nullish(), notizen: z.string().max(10_000).nullish(),
+  bereiche: z.array(z.object({
+    z: z.string().max(2), typ: z.enum(['KENNZAHL', 'DIAGRAMM', 'TABELLE', 'TEXT', 'BILD']), schluessel: z.string().max(60).nullish(),
+    text: z.string().max(10_000).nullish(), anlage_id: z.coerce.number().int().positive().nullish(),
+  })).max(10).default([]),
+});
 const eintragSchema = z.object({
-  art: z.enum(['BESCHLUSS', 'AUFGABE', 'INFO']), text: z.string().trim().min(1, 'Bitte einen Text angeben.').max(20_000),
+  art: z.enum(['BESCHLUSS', 'AUFGABE', 'INFO', 'FOLIE']), folie: folieSchema.nullish(), text: z.string().trim().min(1, 'Bitte einen Text angeben.').max(20_000),
   ja: anzahl, nein: anzahl, enthaltung: anzahl, ergebnis: z.enum(['ANGENOMMEN', 'ABGELEHNT']).nullish(),
   verantwortlich: text(120), faellig: datum.nullish().or(z.literal('').transform(() => null)), erledigt: z.boolean().optional(),
 });
@@ -304,6 +319,75 @@ export async function vorstandRoutes(app: FastifyInstance) {
     return { name, datei: datei.toString('base64'), folien: folienplan(r.eintraege).length, thema: r.thema, quelle: r.quelle, hinweise: r.hinweise };
   });
 
+  // ---------------------------------------------------------------- Folien (Eintragsart FOLIE, praesentation/folien.ts)
+  const folieRechte = { preHandler: requireAuth(P_VS.folie) };
+  const folieAntwort = (name: string, r: { datei: Buffer; hinweise: string[]; anzahl: number }) =>
+    ({ name: `${name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Folien'}.pptx`, datei: r.datei.toString('base64'), folien: r.anzahl, hinweise: r.hinweise });
+  const kontext = async (topId: number) => {
+    const k = await folienKontext(DB, topId);
+    if (!k) throw new BusinessError('Den Tagesordnungspunkt gibt es nicht (mehr).', 404);
+    return k;
+  };
+  /** gesicherte Folien (Einträge) mit Kontext, Reihenfolge TOP, dann Eintrag */
+  const gesicherte = async (wo: { eintrag?: number; top?: number; sitzung?: number }) => {
+    const rows = await DB`
+      select x.id, x.top_id, x.text, x.folie from tco.vs_eintraege x join tco.vs_tops t on t.id = x.top_id
+       where x.art = 'FOLIE'
+         and (${wo.eintrag ?? null}::int is null or x.id = ${wo.eintrag ?? null}::int)
+         and (${wo.top ?? null}::int is null or x.top_id = ${wo.top ?? null}::int)
+         and (${wo.sitzung ?? null}::int is null or t.sitzung_id = ${wo.sitzung ?? null}::int)
+       order by t.pos, t.id, x.pos, x.id`;
+    const k = new Map<number, FolienKontext>();
+    const out: { folie: Partial<FolieDaten>; kontext: FolienKontext }[] = [];
+    for (const r of rows) {
+      const tid = Number(r.top_id);
+      if (!k.has(tid)) k.set(tid, await kontext(tid));
+      out.push({ folie: { ...(r.folie as FolieDaten), titel: r.text as string }, kontext: k.get(tid)! });
+    }
+    return out;
+  };
+
+  /** Layouts und Inhalte zur Auswahl (Katalog der Präsentationen) */
+  app.get('/vorstand/folien/katalog', folieRechte, async (req) => {
+    const q = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(() => Number(heute().slice(0, 4))) }).parse(req.query);
+    return { layouts: LAYOUTS, ...(await katalog(DB, q.jahr)) };
+  });
+  /** Voransicht einer (auch ungesicherten) Folie: Inhalte je Bereich mit den Daten von heute */
+  app.post('/vorstand/folien/voransicht', folieRechte, async (req) => {
+    const b = z.object({ top_id: nr, folie: folieSchema }).parse(req.body);
+    return (await folieAufloesen(DB, b.folie, await kontext(b.top_id))).vorschau;
+  });
+  /** ungesicherte Folie aus der Pflegemaske herunterladen */
+  app.post('/vorstand/folien/pptx', folieRechte, async (req) => {
+    const b = z.object({ top_id: nr, folie: folieSchema }).parse(req.body);
+    return folieAntwort(b.folie.titel || 'Folie', await folienPptx(DB, [{ folie: b.folie, kontext: await kontext(b.top_id) }]));
+  });
+  app.post('/vorstand/eintraege/:id/pptx', folieRechte, async (req) => {
+    const { id } = pId.parse(req.params);
+    const l = await gesicherte({ eintrag: id });
+    if (!l.length) throw new BusinessError('Die Folie gibt es nicht (mehr).', 404);
+    return folieAntwort(l[0].folie.titel || 'Folie', await folienPptx(DB, l));
+  });
+  app.post('/vorstand/tops/:id/folien/pptx', folieRechte, async (req) => {
+    const { id } = pId.parse(req.params);
+    const l = await gesicherte({ top: id });
+    if (!l.length) throw new BusinessError('Dieser Tagesordnungspunkt hat keine Folien.');
+    return folieAntwort(`Folien TOP ${l[0].kontext.top_nr} ${l[0].kontext.top_titel}`, await folienPptx(DB, l));
+  });
+  app.post('/vorstand/sitzungen/:id/folien/pptx', folieRechte, async (req) => {
+    const { id } = pId.parse(req.params);
+    const l = await gesicherte({ sitzung: id });
+    if (!l.length) throw new BusinessError('Diese Sitzung hat keine Folien.');
+    return folieAntwort(`Folien ${l[0].kontext.sitzung_nr} ${l[0].kontext.sitzung_titel}`, await folienPptx(DB, l));
+  });
+  /** Folien des gleichnamigen bzw. verketteten TOP der letzten früheren Sitzung derselben Art übernehmen */
+  app.post('/vorstand/tops/:id/folien/vorjahr', { preHandler: requireAuth(P_VS.edit) }, async (req) => {
+    const { id } = pId.parse(req.params);
+    folieRecht(req, 'FOLIE');
+    const n = await change(req, (tx) => folienAusVorjahr(tx, id, wer(req)), { action: 'VS_EINTRAG' });
+    return { anzahl: n, text: n ? `${n} ${n === 1 ? 'Folie' : 'Folien'} aus der letzten Sitzung übernommen.` : 'In der letzten Sitzung dieser Art gab es zu diesem Punkt keine Folien.' };
+  });
+
   app.delete('/vorstand/tops/:id', pflege, async (req) => {
     const { id } = pId.parse(req.params);
     await change(req, (tx) => topLoeschen(tx, id, wer(req)), { action: 'VS_TOP' });
@@ -321,12 +405,14 @@ export async function vorstandRoutes(app: FastifyInstance) {
   app.post('/vorstand/tops/:id/eintraege', pflege, async (req) => {
     const { id } = pId.parse(req.params);
     const b = eintragSchema.parse(req.body);
+    folieRecht(req, b.art);
     return { id: await change(req, (tx) => eintragAnlegen(tx, id, b, wer(req)), { action: 'VS_EINTRAG' }) };
   });
 
   app.put('/vorstand/eintraege/:id', pflege, async (req) => {
     const { id } = pId.parse(req.params);
     const b = eintragSchema.parse(req.body);
+    folieRecht(req, b.art);
     await change(req, (tx) => eintragAendern(tx, id, b, wer(req)), { action: 'VS_EINTRAG' });
     return { text: 'Gesichert.' };
   });

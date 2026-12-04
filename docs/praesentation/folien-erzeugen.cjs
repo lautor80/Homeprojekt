@@ -1,0 +1,191 @@
+// Vorlage „Folien“ für Vorstandssitzungen (Eintragsart „Folie“ im TOP): 10 Folien = 10 Layouts L01 … L10.
+// Der Server (modules/tco/server/praesentation) nimmt Folie n für LAYOUTS[n-1], entfernt je Bereich die Objekte der nicht
+// gewählten Typen und füllt Platzhalter, Diagramme ({{DIAGRAMM:Z}}) und Tabellen ({{TABELLE:Z}}).
+// Objektnamen je Bereich Z (siehe Vertrag): „Z Kachel Rahmen/Titel/Untertitel/Wert/Delta/Fuss/Einheit“,
+// „Z Diagramm Rahmen/Titel“, „Z Diagramm Linie {{DIAGRAMM:Z}}“, „Z Diagramm Saeulen {{DIAGRAMM:Z}}“,
+// „Z Tabelle Titel“, „Z Tabelle {{TABELLE:Z}}“, „Z Text“, „Z Bild“. Diese Namen dürfen nicht umbenannt werden.
+//
+// Aufruf (aus dem Repo-Wurzelverzeichnis):
+//   PPTXGENJS=<pfad>/node_modules/pptxgenjs [SHARP=<pfad>/node_modules/sharp] node docs/praesentation/folien-erzeugen.cjs [ziel.pptx]
+// Ohne Ziel: modules/tco/server/assets/praesentation_folien.pptx
+const fs = require('fs');
+const path = require('path');
+const pptxgen = require(process.env.PPTXGENJS || 'pptxgenjs');
+
+const ASSETS = process.env.ASSETS || path.join(__dirname, '..', '..', 'modules', 'tco', 'server', 'assets');
+const ZIEL = process.argv[2] || path.join(ASSETS, 'praesentation_folien.pptx');
+
+// ---------------------------------------------------------------------------------------------------------------
+// Layouts – KOPIE aus modules/tco/server/praesentation/layouts.ts (LAYOUTS). Muss mit layouts.ts übereinstimmen!
+// Lage in Prozent des Inhaltsbereichs, typen = erlaubte Bereichstypen.
+// ---------------------------------------------------------------------------------------------------------------
+const FREI = ['DIAGRAMM', 'TABELLE', 'TEXT', 'KENNZAHL', 'BILD'];
+const b = (z, x, y, w, h, typen) => ({ z, x, y, w, h, typen });
+const LAYOUTS = [
+  { code: 'L01', name: 'Text', bereiche: [b('A', 0, 0, 100, 100, ['TEXT'])] },
+  { code: 'L02', name: 'Kapitel', dunkel: true, bereiche: [b('A', 0, 30, 70, 40, ['TEXT'])] },
+  { code: 'L03', name: '4 Kennzahlen + Text', bereiche: [
+    b('A', 0, 0, 23.5, 38, ['KENNZAHL']), b('B', 25.5, 0, 23.5, 38, ['KENNZAHL']), b('C', 51, 0, 23.5, 38, ['KENNZAHL']),
+    b('D', 76.5, 0, 23.5, 38, ['KENNZAHL']), b('E', 0, 46, 100, 54, ['TEXT'])] },
+  { code: 'L04', name: 'Diagramm groß', bereiche: [b('A', 0, 0, 100, 100, ['DIAGRAMM', 'TABELLE'])] },
+  { code: 'L05', name: 'Diagramm + Kommentar', bereiche: [b('A', 0, 0, 66, 100, ['DIAGRAMM', 'TABELLE']), b('B', 69, 0, 31, 100, ['TEXT'])] },
+  { code: 'L06', name: '3 Kennzahlen + Diagramm', bereiche: [
+    b('A', 0, 0, 32, 32, ['KENNZAHL']), b('B', 34, 0, 32, 32, ['KENNZAHL']), b('C', 68, 0, 32, 32, ['KENNZAHL']),
+    b('D', 0, 38, 100, 62, ['DIAGRAMM', 'TABELLE'])] },
+  { code: 'L07', name: 'Zwei Spalten', bereiche: [b('A', 0, 0, 48.5, 100, FREI), b('B', 51.5, 0, 48.5, 100, FREI)] },
+  { code: 'L08', name: 'Tabelle', bereiche: [b('A', 0, 0, 100, 100, ['TABELLE'])] },
+  { code: 'L09', name: '2 Kennzahlen + Diagramm', bereiche: [
+    b('A', 0, 0, 30, 47, ['KENNZAHL']), b('B', 0, 53, 30, 47, ['KENNZAHL']), b('C', 33, 0, 67, 100, ['DIAGRAMM', 'TABELLE'])] },
+  { code: 'L10', name: 'Bild + Text', bereiche: [b('A', 0, 0, 50, 100, ['BILD']), b('B', 53, 0, 47, 100, ['TEXT'])] },
+];
+
+// Inhaltsbereich der Folie (13,333″ × 7,5″) – wie im Kommentar von layouts.ts
+const X0 = 0.6, X1 = 12.73, Y0 = 1.55, Y1 = 6.65;
+const lage = (bb) => ({
+  x: X0 + ((X1 - X0) * bb.x) / 100, y: Y0 + ((Y1 - Y0) * bb.y) / 100,
+  w: ((X1 - X0) * bb.w) / 100, h: ((Y1 - Y0) * bb.h) / 100,
+});
+
+// Farben (Vereinsübersicht / SAP Fiori) und TCO
+const F = {
+  blau: '0070F2', orange: 'E76500', gruen: '188918', gitter: 'E5E5E5', text: '32363A', grau: '6A6D70',
+  kopf: 'A84E0E', titel: '1E1B18', fussLinie: 'E4DDD5', fussText: '5F5852', dunkel: '1E1B18', hellOrange: 'F2A66B',
+  tabKopf: '4A4440', weiss: 'FFFFFF',
+};
+const FONT = 'Arial';
+
+const img = (f) => 'image/png;base64,' + fs.readFileSync(path.join(ASSETS, f)).toString('base64');
+const LOGO_O = img('logo_orange.png'), LOGO_W = img('logo_weiss.png');
+const LR = 487 / 800;
+
+// Bild-Platzhalter (hellgrau mit Rahmen und stilisiertem Bildsymbol) – mit sharp aus SVG, sonst Logo
+async function bildPlatzhalter() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600">
+    <rect x="2" y="2" width="796" height="596" fill="#F2F2F2" stroke="#C8C8C8" stroke-width="4"/>
+    <g fill="none" stroke="#A9A9A9" stroke-width="10" stroke-linejoin="round">
+      <rect x="300" y="215" width="200" height="150" rx="12"/>
+      <polyline points="310,350 370,285 420,330 450,300 490,350"/>
+    </g><circle cx="455" cy="255" r="16" fill="#A9A9A9"/></svg>`;
+  // sharp: SHARP, sonst normal, sonst neben pptxgenjs (globale Installation)
+  const kandidaten = [process.env.SHARP, 'sharp', process.env.PPTXGENJS && path.join(path.dirname(process.env.PPTXGENJS), 'sharp')].filter(Boolean);
+  let sharp = null, fehler = null;
+  for (const k of kandidaten) { try { sharp = require(k); break; } catch (e) { fehler = e; } }
+  try {
+    if (!sharp) throw fehler;
+    const buf = await sharp(Buffer.from(svg)).png().toBuffer();
+    return 'image/png;base64,' + buf.toString('base64');
+  } catch (e) {
+    console.warn('sharp nicht verfügbar – Logo als Bild-Platzhalter:', e.message);
+    return LOGO_O;
+  }
+}
+
+const monate = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const reihen = (a, b2) => [
+  { name: 'Reihe 1', labels: monate, values: a },
+  { name: 'Reihe 2', labels: monate, values: b2 },
+];
+const LINIE = reihen([312, 314, 318, 325, 331, 333, 334, 333, 336, 338, 340, 341], [300, 301, 303, 306, 310, 312, 313, 313, 314, 316, 318, 319]);
+const SAEULEN = reihen([9800, 4200, 3900, 5200, 4800, 3600, 7100, 2900, 3300, 4100, 3800, 5600], [5100, 4600, 3800, 4400, 5200, 3900, 4100, 3500, 3700, 4900, 4300, 6100]);
+const chartBasis = {
+  showTitle: false, showLegend: true, legendPos: 't', legendFontFace: FONT, legendFontSize: 10, legendColor: F.grau,
+  catAxisLabelColor: F.grau, valAxisLabelColor: F.grau, catAxisLabelFontFace: FONT, valAxisLabelFontFace: FONT,
+  catAxisLabelFontSize: 10, valAxisLabelFontSize: 10, valGridLine: { color: F.gitter, size: 1 }, catGridLine: { style: 'none' },
+  catAxisLineColor: F.gitter, valAxisLineShow: false, valAxisLabelFormatCode: '#,##0',
+};
+
+const text = (s, t, o) => s.addText(t, { fontFace: FONT, margin: 0, isTextBox: true, ...o });
+const rahmen = (s, pres, o, name, schatten) => s.addShape(pres.shapes.ROUNDED_RECTANGLE, {
+  ...o, fill: { color: F.weiss }, line: { color: F.gitter, width: 0.75 }, rectRadius: 0.1, objectName: name,
+  ...(schatten ? { shadow: { type: 'outer', blur: 4, offset: 1, angle: 90, color: '000000', opacity: 0.12 } } : {}),
+});
+
+// ---- Bereichstypen ---------------------------------------------------------------------------------------------
+function kennzahl(s, pres, z, r) {
+  rahmen(s, pres, r, `${z} Kachel Rahmen`, true);
+  const p = r.h < 2 ? 0.14 : 0.2;
+  const klein = r.h < 2.1 || r.w < 3.2;
+  const iw = r.w - 2 * p;
+  text(s, `{{${z}.titel}}`, { x: r.x + p, y: r.y + p, w: iw, h: 0.3, fontSize: 14, bold: true, color: F.text, valign: 'top', objectName: `${z} Kachel Titel` });
+  text(s, `{{${z}.untertitel}}`, { x: r.x + p, y: r.y + p + 0.3, w: iw, h: 0.25, fontSize: 11, color: F.grau, valign: 'top', objectName: `${z} Kachel Untertitel` });
+  const fussY = r.y + r.h - p - 0.25;
+  const wertY = r.y + p + 0.6, wertH = fussY - wertY - 0.05;
+  const wertW = iw * 0.62;
+  text(s, `{{${z}.wert}}`, { x: r.x + p, y: wertY, w: wertW, h: wertH, fontSize: klein ? 24 : r.h > 3 ? 36 : 32, color: F.text, valign: 'middle', fit: 'shrink', objectName: `${z} Kachel Wert` });
+  text(s, `{{${z}.delta}}`, { x: r.x + p + wertW + 0.05, y: wertY, w: iw - wertW - 0.05, h: wertH, fontSize: 11, color: F.grau, valign: 'middle', objectName: `${z} Kachel Delta` });
+  text(s, `{{${z}.fuss}}`, { x: r.x + p, y: fussY, w: iw * 0.65, h: 0.25, fontSize: 10, color: F.grau, valign: 'bottom', objectName: `${z} Kachel Fuss` });
+  text(s, `{{${z}.einheit}}`, { x: r.x + p + iw * 0.65, y: fussY, w: iw * 0.35, h: 0.25, fontSize: 10, color: F.grau, align: 'right', valign: 'bottom', objectName: `${z} Kachel Einheit` });
+}
+
+function diagramm(s, pres, z, r) {
+  rahmen(s, pres, r, `${z} Diagramm Rahmen`, false);
+  const p = 0.2;
+  text(s, `{{${z}.titel}}`, { x: r.x + p, y: r.y + 0.15, w: r.w - 2 * p, h: 0.35, fontSize: 13, bold: true, color: F.text, valign: 'middle', objectName: `${z} Diagramm Titel` });
+  const c = { x: r.x + 0.1, y: r.y + 0.55, w: r.w - 0.2, h: r.h - 0.65 };
+  s.addChart(pres.charts.LINE, LINIE, { ...c, ...chartBasis, chartColors: [F.blau, F.orange], lineSize: 2, lineDataSymbol: 'circle', lineDataSymbolSize: 6, objectName: `${z} Diagramm Linie {{DIAGRAMM:${z}}}` });
+  s.addChart(pres.charts.BAR, SAEULEN, { ...c, ...chartBasis, barDir: 'col', barGapWidthPct: 60, chartColors: [F.gruen, F.orange], objectName: `${z} Diagramm Saeulen {{DIAGRAMM:${z}}}` });
+}
+
+function tabelle(s, pres, z, r) {
+  text(s, `{{${z}.titel}}`, { x: r.x, y: r.y, w: r.w, h: 0.35, fontSize: 13, bold: true, color: F.text, valign: 'middle', objectName: `${z} Tabelle Titel` });
+  const kopf = (t) => ({ text: t, options: { bold: true, color: F.weiss, fill: { color: F.tabKopf } } });
+  const cw = r.w / 3;
+  s.addTable([[kopf('Spalte 1'), kopf('Spalte 2'), kopf('Spalte 3')], ['Wert', 'Wert', 'Wert']], {
+    x: r.x, y: r.y + 0.45, w: r.w, colW: [cw, cw, cw], rowH: 0.34, fontFace: FONT, fontSize: 11, color: F.text,
+    border: { type: 'solid', pt: 0.75, color: F.gitter }, valign: 'middle', margin: 0.06, objectName: `${z} Tabelle {{TABELLE:${z}}}`,
+  });
+}
+
+function textBereich(s, z, r, dunkel) {
+  text(s, `{{${z}.text}}`, {
+    ...r, fontSize: dunkel ? 22 : r.w < 4.5 ? 14 : 16, color: dunkel ? F.hellOrange : F.text, valign: 'top', objectName: `${z} Text`,
+  });
+}
+
+const bild = (s, z, r, data) => s.addImage({ data, ...r, objectName: `${z} Bild` });
+
+// ---- Folien ------------------------------------------------------------------------------------------------------
+(async () => {
+  const BILD = await bildPlatzhalter();
+  const pres = new pptxgen();
+  pres.layout = 'LAYOUT_WIDE';
+  pres.theme = { headFontFace: FONT, bodyFontFace: FONT };
+  pres.title = 'TC Oberthal – Folien (Vorstandssitzung)';
+  pres.author = 'TC Oberthal';
+  pres.company = 'TC Oberthal';
+
+  for (const l of LAYOUTS) {
+    const d = !!l.dunkel;
+    const s = pres.addSlide();
+    s.background = { color: d ? F.dunkel : F.weiss };
+    text(s, '{{folie.kopf}}', { x: 0.6, y: 0.45, w: 11, h: 0.28, fontSize: 12, bold: true, color: d ? F.hellOrange : F.kopf, valign: 'middle', objectName: 'Kopf' });
+    if (d) text(s, '{{folie.titel}}', { x: 0.6, y: 1.55, w: 11.5, h: 1.35, fontSize: 40, bold: true, color: F.weiss, valign: 'bottom', objectName: 'Titel' });
+    else text(s, '{{folie.titel}}', { x: 0.6, y: 0.75, w: 11.5, h: 0.6, fontSize: 28, bold: true, color: F.titel, valign: 'middle', objectName: 'Titel' });
+
+    for (const bb of l.bereiche) {
+      const r = lage(bb);
+      for (const t of bb.typen) {
+        if (t === 'KENNZAHL') kennzahl(s, pres, bb.z, r);
+        else if (t === 'DIAGRAMM') diagramm(s, pres, bb.z, r);
+        else if (t === 'TABELLE') tabelle(s, pres, bb.z, r);
+        else if (t === 'TEXT') textBereich(s, bb.z, r, d);
+        else if (t === 'BILD') bild(s, bb.z, r, BILD);
+      }
+    }
+
+    s.addShape(pres.shapes.LINE, { x: 0.6, y: 6.9, w: 12.13, h: 0, line: { color: d ? '4A4440' : F.fussLinie, width: 0.75 }, objectName: 'Fusslinie' });
+    text(s, '{{verein.name}} · {{folie.fuss}}', { x: 0.6, y: 6.98, w: 10, h: 0.3, fontSize: 10, color: d ? 'D9D2CB' : F.fussText, valign: 'middle', objectName: 'Fuss' });
+    s.addImage({ data: d ? LOGO_W : LOGO_O, x: 11.98, y: 6.98, w: 0.75, h: 0.75 * LR, objectName: 'Logo' });
+    s.addNotes('{{folie.notizen}}');
+  }
+  // pptxgenjs vergibt Tabellen-IDs als „Tabellen-Nr. × Folien-Nr. + 1“ – das kollidiert mit Form-IDs. Daher je Folie
+  // alle <p:cNvPr id> fortlaufend neu nummerieren (JSZip ist eine Abhängigkeit von pptxgenjs).
+  const JSZip = require('module').createRequire(require.resolve(process.env.PPTXGENJS || 'pptxgenjs'))('jszip');
+  const zip = await JSZip.loadAsync(await pres.write({ outputType: 'nodebuffer' }));
+  for (const n of Object.keys(zip.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))) {
+    let id = 0;
+    zip.file(n, (await zip.file(n).async('string')).replace(/<p:cNvPr id="\d+"/g, () => `<p:cNvPr id="${++id}"`));
+  }
+  fs.writeFileSync(ZIEL, await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
+  console.log('geschrieben:', ZIEL);
+})();

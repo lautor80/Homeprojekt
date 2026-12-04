@@ -1,0 +1,184 @@
+/**
+ * Folien in Vorstandssitzungen: Voransicht einer Folie (16:9, wie die PowerPoint-Vorlage), Miniatur eines Layouts
+ * (LayoutMini) und ein kleiner Dialog nur mit der Voransicht einer gesicherten Folie.
+ * Die Voransicht rechnet der Server (POST /vorstand/folien/voransicht) – Kennzahlen als Kachel und Diagramme wie in
+ * der Vereinsübersicht (KpiTile, Diagramm im Stil von LineChart/BarChart).
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { BusyIndicator, Button, Dialog, MessageStrip } from '@ui5/webcomponents-react';
+import { api } from '@core/api';
+import { FussLeiste } from '@core/components/DialogFuss';
+import { KpiTile } from '../dashboard/KpiTile';
+import type { Kpi } from '../dashboard/typen';
+import {
+  BEREICH_TYPEN, INHALT, folienUrl, layoutVon,
+  type BereichTyp, type FolieAnfrage, type FolieVoransicht as Voransicht, type Layout, type VorschauBereich,
+} from './folien';
+import { FolienDiagramm } from './FolienDiagramm';
+import type { Eintrag } from './typen';
+import '../dashboard/dashboard.css';
+import './vorstand.css';
+
+/** Folie wird in 1280 × 720 px gezeichnet (1″ = 96 px) und per CSS auf die verfügbare Breite skaliert */
+const FW = 1280, FH = 720;
+const IX = (INHALT.left / 100) * FW, IY = (INHALT.top / 100) * FH, IW = (INHALT.width / 100) * FW, IH = (INHALT.height / 100) * FH;
+
+// ---------------------------------------------------------------- Miniatur eines Layouts
+
+/** Kleine Skizze des Layouts: Bereiche als Kästen in der Farbe ihres Typs mit Buchstaben (A, B, …) */
+export function LayoutMini({ layout, typen, breite = 96, className }: {
+  layout: Layout;
+  /** Typ je Bereich (z. B. aus der gesicherten Folie); sonst die Vorgabe des Layouts */
+  typen?: Partial<Record<string, BereichTyp>>;
+  breite?: number;
+  className?: string;
+}) {
+  const hoehe = Math.round((breite * 9) / 16);
+  const typText = layout.bereiche.map((b) => `${b.z} ${BEREICH_TYPEN[typen?.[b.z] ?? b.vorgabe]}`).join(', ');
+  return (
+    <span className={`portal-vs__folie-mini${layout.dunkel ? ' portal-vs__folie-mini--dunkel' : ''}${className ? ` ${className}` : ''}`}
+          style={{ width: breite, height: hoehe, fontSize: Math.max(8, Math.round(breite / 11)) }}
+          role="img" aria-label={`Layout ${layout.code} ${layout.name}: ${typText}`} title={`${layout.code} · ${layout.name} – ${layout.beschreibung}`}>
+      <span className="portal-vs__folie-mini-titel" />
+      <span className="portal-vs__folie-mini-inhalt" style={{ left: `${INHALT.left}%`, top: `${INHALT.top}%`, width: `${INHALT.width}%`, height: `${INHALT.height}%` }}>
+        {layout.bereiche.map((b) => {
+          const typ = typen?.[b.z] ?? b.vorgabe;
+          return (
+            <span key={b.z} className={`portal-vs__folie-mini-bereich portal-vs__folie-typ--${typ.toLowerCase()}`}
+                  style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }}>{b.z}</span>
+          );
+        })}
+      </span>
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------- Voransicht laden (entprellt)
+
+/** Voransicht vom Server holen; bei Änderungen erst nach `verzoegerung` ms (neuere Anfragen ersetzen ältere) */
+export function useFolienVoransicht(anfrage: FolieAnfrage | null, verzoegerung = 400) {
+  const [v, setV] = useState<Voransicht | null>(null);
+  const [laedt, setLaedt] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const zaehler = useRef(0);
+  const schluessel = anfrage ? JSON.stringify(anfrage) : '';
+  useEffect(() => {
+    if (!schluessel) return;
+    const nr = ++zaehler.current;
+    setLaedt(true);
+    const t = window.setTimeout(() => {
+      api.post<Voransicht>(folienUrl.voransicht, JSON.parse(schluessel) as FolieAnfrage)
+        .then((r) => { if (nr === zaehler.current) { setV(r); setFehler(null); } })
+        .catch((e: Error) => { if (nr === zaehler.current) setFehler(e.message); })
+        .finally(() => { if (nr === zaehler.current) setLaedt(false); });
+    }, verzoegerung);
+    return () => window.clearTimeout(t);
+  }, [schluessel, verzoegerung]);
+  return { v, laedt, fehler };
+}
+
+// ---------------------------------------------------------------- Voransicht
+
+const kpiAus = (k: NonNullable<VorschauBereich['kpi']>): Kpi => ({
+  key: k.key, title: k.title, subtitle: k.subtitle, value: k.value, unit: k.unit, delta: k.delta, trend: k.trend, state: k.state,
+  details: k.details, icon: '', hasDetail: false, todo: false,
+});
+
+/** Text der Folie: Zeilen mit „• “ (bzw. „- “) als Aufzählung, sonst Absätze */
+function FolienText({ text }: { text: string }) {
+  const teile: ReactNode[] = [];
+  let punkte: string[] = [];
+  const liste = () => { if (punkte.length) { teile.push(<ul key={`u${teile.length}`}>{punkte.map((p, i) => <li key={i}>{p}</li>)}</ul>); punkte = []; } };
+  for (const zeile of text.split('\n')) {
+    const m = /^\s*(?:•|-|\*)\s+(.*)$/.exec(zeile);
+    if (m) { punkte.push(m[1]); continue; }
+    liste();
+    if (zeile.trim()) teile.push(<p key={`p${teile.length}`}>{zeile}</p>);
+  }
+  liste();
+  return <div className="portal-vs__folie-text">{teile}</div>;
+}
+
+function BereichInhalt({ b, breite, hoehe }: { b: VorschauBereich; breite: number; hoehe: number }) {
+  if (b.leer) {
+    return <div className="portal-vs__folie-leer"><b>Bereich {b.z} leer</b><span>{BEREICH_TYPEN[b.typ]}</span></div>;
+  }
+  if (b.typ === 'KENNZAHL' && b.kpi) return <div className="portal-vs__folie-kpi"><KpiTile kpi={kpiAus(b.kpi)} /></div>;
+  if (b.typ === 'DIAGRAMM' && b.diagramm) return <FolienDiagramm d={b.diagramm} breite={breite} hoehe={hoehe} />;
+  if (b.typ === 'TABELLE' && b.tabelle) {
+    return (
+      <div className="portal-vs__folie-tabelle">
+        {b.tabelle.titel && <div className="portal-vs__folie-btitel">{b.tabelle.titel}</div>}
+        <table>
+          {b.tabelle.kopf.length > 0 && <thead><tr>{b.tabelle.kopf.map((k, i) => <th key={i}>{k}</th>)}</tr></thead>}
+          <tbody>{b.tabelle.zeilen.map((z, i) => <tr key={i}>{z.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    );
+  }
+  if (b.typ === 'TEXT' && b.text != null) return <FolienText text={b.text} />;
+  if (b.typ === 'BILD' && b.bild) return <img className="portal-vs__folie-bild" src={b.bild.url} alt={b.bild.dateiname} />;
+  return <div className="portal-vs__folie-leer"><b>Bereich {b.z}</b><span>{BEREICH_TYPEN[b.typ]} – keine Daten</span></div>;
+}
+
+/** Folie 16:9 mit Kopfzeile, Titel, Bereichen an ihrer Lage und Fußzeile; darunter die Hinweise des Servers */
+export function FolieVoransicht({ v, laedt, fehler, layout: layoutCode }: {
+  v: Voransicht | null; laedt?: boolean; fehler?: string | null;
+  /** Layout, solange noch keine Voransicht da ist */
+  layout?: string;
+}) {
+  const buehne = useRef<HTMLDivElement>(null);
+  const [faktor, setFaktor] = useState(0.5);
+  useLayoutEffect(() => {
+    const el = buehne.current;
+    if (!el) return;
+    const messen = () => setFaktor(el.clientWidth / FW || 0.5);
+    messen();
+    const ro = new ResizeObserver(messen);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const layout = layoutVon(v?.layout ?? layoutCode);
+  const bereiche = new Map((v?.bereiche ?? []).map((b) => [b.z, b]));
+  return (
+    <div className="portal-vs__folie-vorschau">
+      <div ref={buehne} className="portal-vs__folie-buehne" aria-busy={laedt || undefined}>
+        <div className={`portal-vs__folie${layout.dunkel ? ' portal-vs__folie--dunkel' : ''}`} style={{ width: FW, height: FH, transform: `scale(${faktor})` }}>
+          <div className="portal-vs__folie-kopf" style={{ left: IX, width: IW }}>{v?.kopf ?? ''}</div>
+          <div className="portal-vs__folie-titel" style={{ left: IX, width: IW }}>{v?.titel || <span className="portal-vs__folie-ohne">Titel der Folie</span>}</div>
+          <div className="portal-vs__folie-strich" style={{ left: IX }} />
+          {layout.bereiche.map((lb) => {
+            const b = bereiche.get(lb.z);
+            const breite = (lb.w / 100) * IW, hoehe = (lb.h / 100) * IH;
+            return (
+              <div key={lb.z} className="portal-vs__folie-bereich"
+                   style={{ left: IX + (lb.x / 100) * IW, top: IY + (lb.y / 100) * IH, width: breite, height: hoehe }}>
+                {b ? <BereichInhalt b={b} breite={breite} hoehe={hoehe} /> : <div className="portal-vs__folie-leer"><b>Bereich {lb.z}</b><span>{BEREICH_TYPEN[lb.vorgabe]}</span></div>}
+              </div>
+            );
+          })}
+          <div className="portal-vs__folie-fuss" style={{ left: IX, width: IW }}>{v?.fuss ?? ''}</div>
+        </div>
+        {laedt && <BusyIndicator active delay={300} className="portal-vs__folie-busy" />}
+      </div>
+      {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>}
+      {v?.hinweise.map((h, i) => <MessageStrip key={i} design="Critical" hideCloseButton>{h}</MessageStrip>)}
+    </div>
+  );
+}
+
+/** Kleiner Dialog nur mit der Voransicht einer gesicherten Folie */
+export function FolieVoransichtDialog({ eintrag, nr, onClose, onHerunterladen }: { eintrag: Eintrag; nr?: number; onClose: () => void; onHerunterladen?: () => void }) {
+  const { v, laedt, fehler } = useFolienVoransicht(eintrag.folie ? { top_id: eintrag.top_id, folie: eintrag.folie } : null, 0);
+  return (
+    <Dialog open headerText={`${nr ? `Folie ${nr}: ` : ''}${eintrag.text}`} onClose={onClose} style={{ width: 'min(60rem, 96vw)' }}
+            footer={<FussLeiste endContent={<>
+              {onHerunterladen && <Button icon="download" onClick={onHerunterladen}>Herunterladen (.pptx)</Button>}
+              <Button design="Emphasized" onClick={onClose}>Schließen</Button>
+            </>} />}>
+      {eintrag.folie
+        ? <FolieVoransicht v={v} laedt={laedt} fehler={fehler} layout={eintrag.folie.layout} />
+        : <MessageStrip design="Critical" hideCloseButton>Zu diesem Eintrag ist keine Folie gespeichert.</MessageStrip>}
+    </Dialog>
+  );
+}

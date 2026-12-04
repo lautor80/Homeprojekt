@@ -89,6 +89,19 @@ Am Tagesordnungspunkt einer Sitzung (und an Aufgaben mit Verantwortlich „Präs
 
 Die Kennzahlen `PORTAL_*` stehen auch im Katalog (Bereich *Portal*) für Sammelkorb und eigene Vorlagen.
 
+## Folien in Vorstandssitzungen (Eintragsart „Folie“)
+
+Je Tagesordnungspunkt lassen sich Folien als Einträge anlegen (Pflegemaske mit Layout-Auswahl und Inhalt je Bereich,
+Voransicht, Download). Die 10 Layouts und ihre Bereiche stehen in `modules/tco/server/praesentation/layouts.ts`
+(Prozentlage im Inhaltsbereich 0,6…12,73″ × 1,55…6,65″, erlaubte Typen). Die Vorlage
+`assets/praesentation_folien.pptx` enthält je Layout eine Folie (Folie n = Layout n) mit allen Varianten je Bereich
+übereinander – Objektnamen „Z Kachel …“, „Z Diagramm Linie/Saeulen {{DIAGRAMM:Z}}“, „Z Tabelle {{TABELLE:Z}}“,
+„Z Text“, „Z Bild“; `folien-bau.ts` klont die Folie, entfernt die nicht gewählten Varianten, füllt Texte, Diagramme
+(Farben/Strichart je Reihe wie in der Vereinsübersicht, `reihenStil` in `bausteine.ts`) und Tabellen, setzt die
+Statusfarbe des Kachelwerts, ersetzt das Bild (eingepasst) und füllt die Notizen. Neue Kennzahlen, Diagramme und
+Tabellen kommen über den Katalog (`bausteine.ts`) automatisch in die Auswahl; ein neues Layout braucht einen Eintrag in
+`layouts.ts` und eine Folie in `folien-erzeugen.cjs` (gleiche Reihenfolge).
+
 ## Schnittstellen (`/api/m/tco/praesentation/…`)
 
 | Methode | Pfad | Zweck |
@@ -114,7 +127,13 @@ APPLY_THEME=<pfad>/apply_theme.js ASSETS=modules/tco/server/assets \
   node docs/praesentation/standard-erzeugen.cjs modules/tco/server/assets/praesentation_standard.pptx
 APPLY_THEME=<pfad>/apply_theme.js ASSETS=modules/tco/server/assets \
   node docs/praesentation/beispiel-erzeugen.cjs modules/tco/server/assets/praesentation_beispiel.pptx
+PPTXGENJS=<pfad>/node_modules/pptxgenjs node docs/praesentation/folien-erzeugen.cjs   # → praesentation_folien.pptx
 ```
+
+`folien-erzeugen.cjs` erzeugt die Vorlage für **Folien in Vorstandssitzungen** (`praesentation_folien.pptx`, ohne
+apply_theme): Folie n = Layout L01 … L10 aus `modules/tco/server/praesentation/layouts.ts` (die Layout-Daten stehen als
+Kopie im Skript und müssen mit `layouts.ts` übereinstimmen), je Bereich alle erlaubten Typen übereinander mit den
+Objektnamen aus dem Vertrag (`Z Kachel …`, `Z Diagramm Linie/Saeulen {{DIAGRAMM:Z}}`, `Z Tabelle {{TABELLE:Z}}`, `Z Text`, `Z Bild`).
 
 Die Standardvorlage enthält je Folienart eine Musterfolie (Titel, Kennzahlen, Linie, Säulen, Tabelle, Text, Kapitel,
 Ende), die beim Erzeugen geklont wird; die Formnamen (`Kachel n …`, `Kommentar`, `{{DIAGRAMM}}`, `{{TABELLE}}`) dürfen

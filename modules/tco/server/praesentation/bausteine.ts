@@ -20,6 +20,7 @@ import { liquiditaet, monatsverlauf } from '../dashboard/finanzen.js';
 import { benutzerVerlauf } from '../dashboard/benutzer.js';
 import type { Diagramm, Tabelle } from './pptx.js';
 import { portalKpis } from './folie.js';
+import { titelMerken } from './titel.js';
 import { gueltigerPlan, planLesen, sollIst } from '../haushalt/logik.js';
 
 export type DiagrammArt = 'LINIE' | 'SAEULEN';
@@ -31,13 +32,27 @@ const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Ok
 const OHNE_PLAN = [{ name: 'kein Haushaltsplan', werte: Array.from({ length: 12 }, () => 0) }];
 const de = (v: number, nk = 2) => v.toLocaleString('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk });
 
-interface DiagrammDef { titel: string; bereich: string; art: DiagrammArt; laden: (db: Db, jahr: number) => Promise<Diagramm> }
+/** Farbe und Strichart je Reihe wie in der Vereinsübersicht (dashboard/Chart.tsx) */
+export interface ReihenStil { farbe: string; gestrichelt?: boolean }
+interface DiagrammDef { titel: string; bereich: string; art: DiagrammArt; laden: (db: Db, jahr: number) => Promise<Diagramm>; stil?: ReihenStil[] }
+
+/** Farben der Vereinsübersicht (SAP Horizon): Blau, Orange, Grün (gut), Rot (schlecht) */
+export const FARBE = { blau: '#0070F2', orange: '#E76500', gruen: '#188918', rot: '#BB0000' } as const;
+const STIL_LINIE: ReihenStil[] = [{ farbe: FARBE.blau }, { farbe: FARBE.orange, gestrichelt: true }, { farbe: FARBE.gruen }, { farbe: FARBE.rot }];
+const STIL_SAEULEN: ReihenStil[] = [{ farbe: FARBE.blau }, { farbe: FARBE.orange }, { farbe: FARBE.gruen }, { farbe: FARBE.rot }];
+/** Stil der Reihe i eines Diagramms (eigener Stil des Diagramms, sonst Vorgabe nach Art) */
+export function reihenStil(key: string, i: number): ReihenStil {
+  const d = DIAGRAMME[key];
+  const l = d?.stil ?? (d?.art === 'SAEULEN' ? STIL_SAEULEN : STIL_LINIE);
+  return l[i] ?? (d?.art === 'SAEULEN' ? STIL_SAEULEN : STIL_LINIE)[i % 4];
+}
 export const DIAGRAMME: Record<string, DiagrammDef> = {
   MTG_MONATE: {
     titel: 'Mitgliederentwicklung je Monat', bereich: 'Mitglieder', art: 'LINIE',
     laden: async (db, j) => { const d = await chartMtgMonate(db, j); return { kategorien: MON, serien: [{ name: 'Mitglieder', werte: d.map((x) => x.val_line) }] }; },
   },
   MTG_EIN_AUS: {
+    stil: [{ farbe: FARBE.gruen }, { farbe: FARBE.rot }],
     titel: 'Eintritte und Austritte je Monat', bereich: 'Mitglieder', art: 'SAEULEN',
     laden: async (db, j) => { const d = await chartMtgMonate(db, j); return { kategorien: MON, serien: [{ name: 'Eintritte', werte: d.map((x) => x.bar_pos) }, { name: 'Austritte', werte: d.map((x) => -x.bar_neg) }] }; },
   },
@@ -46,10 +61,12 @@ export const DIAGRAMME: Record<string, DiagrammDef> = {
     laden: async (db) => { const d = await chartMtgJahre(db); return { kategorien: d.map((x) => x.label), serien: [{ name: 'Mitglieder zum Jahresende', werte: d.map((x) => x.val_line) }] }; },
   },
   FIN_MONATE: {
+    stil: [{ farbe: FARBE.gruen }, { farbe: FARBE.orange }],
     titel: 'Einnahmen und Ausgaben je Monat', bereich: 'Finanzen', art: 'SAEULEN',
     laden: async (db, j) => { const v = (await monatsverlauf(db, [j])).verlauf; return { kategorien: MON, serien: [{ name: 'Einnahmen', werte: v.map((x) => x.einnahmen) }, { name: 'Ausgaben', werte: v.map((x) => x.ausgaben) }] }; },
   },
   FIN_BESTAND: {
+    stil: [{ farbe: FARBE.blau }, { farbe: FARBE.blau, gestrichelt: true }],
     titel: 'Kontostand je Monatsende', bereich: 'Finanzen', art: 'LINIE',
     laden: async (db, j) => {
       const v = (await monatsverlauf(db, [j])).verlauf.filter((x) => !x.zukunft);
@@ -74,6 +91,7 @@ export const DIAGRAMME: Record<string, DiagrammDef> = {
     },
   },
   HH_LIQ: {
+    stil: [{ farbe: FARBE.blau }, { farbe: FARBE.rot, gestrichelt: true }],
     titel: 'Haushaltsplan: Geldbestand je Monatsende laut Plan', bereich: 'Finanzen', art: 'LINIE',
     laden: async (db, j) => {
       const p = await gueltigerPlan(db, j);
@@ -109,13 +127,18 @@ async function collectPortal(db: Db, mitglieder: Kpi[]): Promise<Kpi[]> {
     anzahl, dat(heute()));
 }
 
+for (const [k, d] of Object.entries(DIAGRAMME)) titelMerken(k, d.titel);
+for (const [k, d] of Object.entries(TABELLEN)) titelMerken(k, d.titel);
+
 async function alleKpis(db: Db, jahr: number): Promise<(Kpi & { bereich: string })[]> {
   const mtg = await collectMitglieder(db, jahr);
   const b: [string, Kpi[]][] = [
     ['Mitglieder', mtg], ['Finanzen', await collectFinanzen(db, jahr)], ['Clubhaus', await collectClubhaus(db, jahr)],
     ['Jugend', await collectJugend(db, jahr)], ['Halle', await collectHalle(db)], ['Portal', await collectPortal(db, mtg)],
   ];
-  return b.flatMap(([bereich, l]) => l.filter((k) => !k.todo).map((k) => ({ ...k, bereich })));
+  const alle = b.flatMap(([bereich, l]) => l.filter((k) => !k.todo).map((k) => ({ ...k, bereich })));
+  for (const k of alle) titelMerken(k.key, k.title);
+  return alle;
 }
 
 export async function katalog(db: Db, jahr: number): Promise<Katalog> {

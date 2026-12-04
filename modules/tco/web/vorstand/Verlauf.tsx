@@ -5,7 +5,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api, qs } from '@core/api';
 import { toast } from '@core/toast';
 import { dat } from '../util';
-import { abstimmung, TOP_STATUS_TEXT, VS, type PunktWahl, type VerlaufPunkt } from './typen';
+import { abstimmung, EINTRAG_ART_TEXT, TOP_STATUS_TEXT, VS, type PunktWahl, type VerlaufPunkt } from './typen';
 import { FormatText } from './FormatText';
 
 /**
@@ -31,7 +31,7 @@ function VerlaufEintrag({ v, onSitzung, aktuell, titel }: { v: VerlaufPunkt; onS
       {v.text && <FormatText text={v.text} kompakt className="portal-vs__vtext" />}
       {v.eintraege.map((e) => (
         <div key={e.id} className="portal-vs__vzeile">
-          <span className="portal-vs__art">{e.art === 'BESCHLUSS' ? `Beschluss ${e.nr}` : e.art === 'AUFGABE' ? 'Aufgabe' : 'Info'}</span>
+          <span className="portal-vs__art">{e.art === 'BESCHLUSS' ? `Beschluss ${e.nr}` : EINTRAG_ART_TEXT[e.art] ?? 'Info'}</span>
           <span>
             <FormatText text={e.text} kompakt className={e.erledigt_am ? 'portal-vs__erledigt' : undefined} />
             {e.art === 'BESCHLUSS' && (abstimmung(e) || e.ergebnis) && <span className="portal-muted"> {abstimmung(e)}{e.ergebnis ? ` · ${e.ergebnis === 'ANGENOMMEN' ? 'angenommen' : 'abgelehnt'}` : ''}</span>}

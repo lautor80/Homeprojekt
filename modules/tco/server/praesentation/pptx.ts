@@ -20,6 +20,8 @@ const REL_SLIDE = 'http://schemas.openxmlformats.org/officeDocument/2006/relatio
 const REL_NOTES = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide';
 const CT_SLIDE = 'application/vnd.openxmlformats-officedocument.presentationml.slide+xml';
 const CT_CHART = 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml';
+const CT_NOTES = 'application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml';
+const REL_BILD = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
 
 export const TOKEN = /\{\{\s*([^{}]+?)\s*\}\}/g;
 
@@ -223,7 +225,8 @@ export function fuellen(t: Teile, f: Fuellung, nurFolie?: string): void {
 /** Formen (p:sp) einer Folie entfernen, deren Name mit einem der Präfixe beginnt (z. B. leere Kacheln) */
 export function formenEntfernen(t: Teile, folie: string, praefixe: string[]): void {
   if (!praefixe.length) return;
-  setze(t, folie, txt(t, folie).replace(/<p:sp>[\s\S]*?<\/p:sp>/g, (sp) => {
+  // Formen, Diagramm-/Tabellenrahmen und Bilder
+  setze(t, folie, txt(t, folie).replace(/<p:sp>[\s\S]*?<\/p:sp>|<p:graphicFrame>[\s\S]*?<\/p:graphicFrame>|<p:pic>[\s\S]*?<\/p:pic>/g, (sp) => {
     const name = unesc(/<p:cNvPr\b[^>]*\bname="([^"]*)"/.exec(sp)?.[1] ?? '');
     return praefixe.some((p) => name === p || name.startsWith(`${p} `)) ? '' : sp;
   }));
@@ -257,12 +260,26 @@ function neueRelId(xml: string): string {
 }
 
 /** Folie kopieren (mit eigenen Diagramm-Teilen, ohne Notizen) und hinten anfügen; liefert den Pfad der neuen Folie */
-export function folieKlonen(t: Teile, quelle: string): string {
+export function folieKlonen(t: Teile, quelle: string, mitNotizen = false): string {
   const { pfad, nr } = naechste(t, 'ppt/slides/slide', '.xml');
   setze(t, pfad, txt(t, quelle));
   let relXml = txt(t, relsPfad(quelle));
   for (const r of rels(t, quelle)) {
-    if (r.typ === REL_NOTES) {
+    if (r.typ === REL_NOTES && mitNotizen && t.has(r.ziel)) {
+      // Notizen mitnehmen: eigene Notizfolie, die auf die neue Folie zeigt
+      const n = naechste(t, 'ppt/notesSlides/notesSlide', '.xml');
+      setze(t, n.pfad, txt(t, r.ziel));
+      const nRels = rels(t, r.ziel);
+      let nRelXml = txt(t, relsPfad(r.ziel));
+      for (const x of nRels) {
+        if (x.typ === REL_SLIDE) nRelXml = nRelXml.replace(new RegExp(`(<Relationship\\b[^>]*\\bId="${x.id}"[^>]*\\bTarget=")[^"]*(")`), `$1../slides/slide${nr}.xml$2`)
+          .replace(new RegExp(`(<Relationship\\b[^>]*\\bTarget=")[^"]*("[^>]*\\bId="${x.id}")`), `$1../slides/slide${nr}.xml$2`);
+      }
+      setze(t, relsPfad(n.pfad), nRelXml);
+      contentType(t, n.pfad, CT_NOTES);
+      relXml = relXml.replace(new RegExp(`(<Relationship\\b[^>]*\\bId="${r.id}"[^>]*\\bTarget=")[^"]*(")`), `$1/${n.pfad}$2`)
+        .replace(new RegExp(`(<Relationship\\b[^>]*\\bTarget=")[^"]*("[^>]*\\bId="${r.id}")`), `$1/${n.pfad}$2`);
+    } else if (r.typ === REL_NOTES) {
       relXml = relXml.replace(new RegExp(`<Relationship\\b[^>]*\\bId="${r.id}"[^>]*/>`), '');
     } else if (r.typ === REL_CHART && t.has(r.ziel)) {
       const c = naechste(t, 'ppt/charts/chart', '.xml');
@@ -317,3 +334,94 @@ export function ordnen(t: Teile, folien: string[]): void {
   const sortiert = [...folien.map((f) => eintraege.find((e) => e.ziel === f)!).filter(Boolean), ...eintraege.filter((e) => !folien.includes(e.ziel))];
   setze(t, 'ppt/presentation.xml', pr.replace(/<p:sldIdLst>[\s\S]*?<\/p:sldIdLst>/, `<p:sldIdLst>${sortiert.map((e) => e.xml).join('')}</p:sldIdLst>`));
 }
+
+// ---------------------------------------------------------------- Farben, Bilder (Folien in Vorstandssitzungen)
+
+/** Diagramm einer Folie über seinen Marker finden: Pfad des Diagramm-Teils zum Rahmen mit {{DIAGRAMM:key}} */
+export function diagrammTeil(t: Teile, folie: string, key: string): string | null {
+  const g = rahmen(txt(t, folie)).find((x) => x.diagramm === key && x.rid);
+  return g ? rels(t, folie).find((r) => r.id === g.rid && r.typ === REL_CHART)?.ziel ?? null : null;
+}
+
+/** Farbe und Strichart je Reihe setzen (Linie: Linie und Punkte; Säulen: Füllung), wie in der Vereinsübersicht */
+export function reihenFarben(xml: string, stile: { farbe: string; gestrichelt?: boolean }[]): string {
+  const linie = /<c:lineChart>/.test(xml);
+  let i = 0;
+  return xml.replace(/<c:ser>[\s\S]*?<\/c:ser>/g, (ser) => {
+    const st = stile[i++] ?? stile[stile.length - 1];
+    if (!st) return ser;
+    const f = st.farbe.replace('#', '').toUpperCase();
+    const fill = `<a:solidFill><a:srgbClr val="${f}"/></a:solidFill>`;
+    const sp = linie
+      ? `<c:spPr><a:ln w="25400" cap="rnd">${fill}${st.gestrichelt ? '<a:prstDash val="dash"/>' : ''}<a:round/></a:ln></c:spPr>`
+      : `<c:spPr>${fill}<a:ln><a:noFill/></a:ln></c:spPr>`;
+    // Reihen-spPr (direkt nach c:tx) ersetzen bzw. einfügen
+    let s = ser.replace(/(<\/c:tx>)\s*<c:spPr>[\s\S]*?<\/c:spPr>/, '$1');
+    s = s.replace(/<\/c:tx>/, `</c:tx>${sp}`);
+    if (linie) {
+      const marker = `<c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr>${fill}<a:ln w="9525">${fill}</a:ln></c:spPr></c:marker>`;
+      s = /<c:marker>[\s\S]*?<\/c:marker>/.test(s) ? s.replace(/<c:marker>[\s\S]*?<\/c:marker>/, marker) : s.replace(/(<\/c:spPr>)/, `$1${marker}`);
+    }
+    return s;
+  });
+}
+
+/** Schriftfarbe aller Textläufe einer Form (Name) setzen, z. B. Wert einer Kachel nach Status */
+export function schriftFarbe(t: Teile, folie: string, name: string, farbe: string): void {
+  const f = farbe.replace('#', '').toUpperCase();
+  setze(t, folie, txt(t, folie).replace(/<p:sp>[\s\S]*?<\/p:sp>/g, (sp) => {
+    if (unesc(/<p:cNvPr\b[^>]*\bname="([^"]*)"/.exec(sp)?.[1] ?? '') !== name) return sp;
+    return sp.replace(/<a:rPr\b([^>]*?)\/>/g, `<a:rPr$1><a:solidFill><a:srgbClr val="${f}"/></a:solidFill></a:rPr>`)
+      .replace(/(<a:rPr\b[^>]*[^/]>)([\s\S]*?)(<\/a:rPr>)/g, (_m, a: string, innen: string, z: string) =>
+        `${a}<a:solidFill><a:srgbClr val="${f}"/></a:solidFill>${innen.replace(/<a:solidFill>[\s\S]*?<\/a:solidFill>/, '')}${z}`);
+  }));
+}
+
+/** Breite und Höhe eines PNG-, JPEG- oder GIF-Bilds (Pixel) – sonst null */
+export function bildMasse(b: Buffer): { w: number; h: number; ext: 'png' | 'jpeg' | 'gif' } | null {
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), ext: 'png' };
+  if (b.length > 10 && b.toString('ascii', 0, 3) === 'GIF') return { w: b.readUInt16LE(6), h: b.readUInt16LE(8), ext: 'gif' };
+  if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8) {
+    let o = 2;
+    while (o + 9 < b.length) {
+      if (b[o] !== 0xff) { o++; continue; }
+      const m = b[o + 1];
+      const len = b.readUInt16BE(o + 2);
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: b.readUInt16BE(o + 7), h: b.readUInt16BE(o + 5), ext: 'jpeg' };
+      o += 2 + len;
+    }
+  }
+  return null;
+}
+
+/** Bild (p:pic mit Namen) durch eigene Bilddaten ersetzen; eingepasst in den bisherigen Rahmen (Seitenverhältnis bleibt) */
+export function bildSetzen(t: Teile, folie: string, name: string, daten: Buffer): boolean {
+  const m = bildMasse(daten);
+  if (!m || !m.w || !m.h) return false;
+  let xml = txt(t, folie);
+  const pic = [...xml.matchAll(/<p:pic>[\s\S]*?<\/p:pic>/g)].find((x) => unesc(/<p:cNvPr\b[^>]*\bname="([^"]*)"/.exec(x[0])?.[1] ?? '') === name);
+  if (!pic) return false;
+  const ext = m.ext === 'jpeg' ? 'jpeg' : m.ext;
+  const { pfad } = naechste(t, 'ppt/media/folienbild', `.${ext}`);
+  t.set(pfad, daten);
+  const ct = txt(t, '[Content_Types].xml');
+  if (!new RegExp(`<Default Extension="${ext}"`, 'i').test(ct)) setze(t, '[Content_Types].xml', ct.replace('<Override', `<Default Extension="${ext}" ContentType="image/${m.ext}"/><Override`));
+  const relXml = txt(t, relsPfad(folie));
+  const rid = neueRelId(relXml);
+  setze(t, relsPfad(folie), relXml.replace('</Relationships>', `<Relationship Id="${rid}" Type="${REL_BILD}" Target="../media/${pfad.split('/').pop()}"/></Relationships>`));
+  let neu = pic[0].replace(/(<a:blip\b[^>]*\br:embed=")[^"]*(")/, `$1${rid}$2`);
+  // einpassen: Rahmen bleibt Obergrenze, mittig
+  const off = /<a:off x="(\d+)" y="(\d+)"\/>/.exec(neu), ex = /<a:ext cx="(\d+)" cy="(\d+)"\/>/.exec(neu);
+  if (off && ex) {
+    const [x, y, cx, cy] = [Number(off[1]), Number(off[2]), Number(ex[1]), Number(ex[2])];
+    const f = Math.min(cx / m.w, cy / m.h);
+    const w = Math.round(m.w * f), h = Math.round(m.h * f);
+    neu = neu.replace(off[0], `<a:off x="${x + Math.round((cx - w) / 2)}" y="${y + Math.round((cy - h) / 2)}"/>`).replace(ex[0], `<a:ext cx="${w}" cy="${h}"/>`);
+    neu = neu.replace(/<a:srcRect\b[^>]*\/>/, '');
+  }
+  xml = xml.slice(0, pic.index!) + neu + xml.slice(pic.index! + pic[0].length);
+  setze(t, folie, xml);
+  return true;
+}
+
+export { setze as teilSetzen, txt as teilText };

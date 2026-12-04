@@ -5,6 +5,8 @@
  * Der Vorstand ist die Mitgliedergruppe aus der Einstellung (tco.vs_cfg) – ohne Einstellung die Gruppe mit dem Namen
  * „Vorstand“ –, samt ihrer Untergruppen. Die Rolle eines Mitglieds ist seine Rolle in der Gruppe, sonst der Name der Untergruppe.
  */
+import { folieKurztext, folieNormalisieren, type FolieDaten } from '../praesentation/layouts.js';
+import { katalogTitel } from '../praesentation/titel.js';
 import { linkPruefen } from './format.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { dateityp } from '../../../../server/src/lib/dateityp.js';
@@ -115,9 +117,11 @@ export interface Sitzung {
 }
 export interface Teilnehmer { id: number; adrnr: string | null; name: string; rolle: string | null; art: 'VORSTAND' | 'GAST'; status: Teilnahme; rueckmeldung: string | null }
 export interface Eintrag {
-  id: number; top_id: number; pos: number; art: 'BESCHLUSS' | 'AUFGABE' | 'INFO'; text: string;
+  id: number; top_id: number; pos: number; art: 'BESCHLUSS' | 'AUFGABE' | 'INFO' | 'FOLIE'; text: string;
   nr: string | null; ja: number | null; nein: number | null; enthaltung: number | null; ergebnis: Ergebnis | null;
   verantwortlich: string | null; faellig: string | null; erledigt_am: string | null; erledigt_von: string | null;
+  /** Eintragsart FOLIE: Layout und Inhalt je Bereich (praesentation/layouts.ts), Kurztext für die Zeile im TOP */
+  folie: FolieDaten | null; folie_kurz: string | null;
 }
 export interface Top {
   id: number; pos: number; nr: number; titel: string; verantwortlich: string | null; text: string | null; status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT'; eintraege: Eintrag[];
@@ -187,13 +191,15 @@ export async function sitzungenLesen(db: Db, f: { jahr?: number | null; suche?: 
 }
 
 export const EINTRAG_SQL = (db: Db) => db`
-  x.id, x.top_id, x.pos, x.art, x.text, x.nr_jahr, x.nr_lfd, x.ja, x.nein, x.enthaltung, x.ergebnis, x.verantwortlich, x.faellig, x.erledigt_am, x.erledigt_von`;
+  x.id, x.top_id, x.pos, x.art, x.text, x.nr_jahr, x.nr_lfd, x.ja, x.nein, x.enthaltung, x.ergebnis, x.verantwortlich, x.faellig, x.erledigt_am, x.erledigt_von, x.folie`;
 export const eintragAus = (r: Record<string, unknown>): Eintrag => ({
   id: Number(r.id), top_id: Number(r.top_id), pos: Number(r.pos), art: r.art as Eintrag['art'], text: r.text as string,
   nr: r.nr_jahr ? beschlussNr(Number(r.nr_jahr), Number(r.nr_lfd)) : null,
   ja: (r.ja as number) ?? null, nein: (r.nein as number) ?? null, enthaltung: (r.enthaltung as number) ?? null, ergebnis: (r.ergebnis as Ergebnis) ?? null,
   verantwortlich: (r.verantwortlich as string) ?? null, faellig: (r.faellig as string) ?? null,
   erledigt_am: tagZeit(r.erledigt_am), erledigt_von: (r.erledigt_von as string) ?? null,
+  folie: r.folie ? folieNormalisieren(r.folie as FolieDaten) : null,
+  folie_kurz: r.folie ? folieKurztext(folieNormalisieren(r.folie as FolieDaten), (b) => (b.schluessel ? katalogTitel(b.schluessel) : null)) : null,
 });
 
 export async function sitzungLesen(db: Db, id: number): Promise<SitzungDetail> {
@@ -624,7 +630,9 @@ export async function topsOrdnen(tx: Db, id: number, ids: number[], wer: string)
 // ---------------------------------------------------------------- Einträge (Beschluss, Aufgabe, Info)
 
 export interface EintragEingabe {
-  art: 'BESCHLUSS' | 'AUFGABE' | 'INFO'; text: string;
+  art: 'BESCHLUSS' | 'AUFGABE' | 'INFO' | 'FOLIE'; text: string;
+  /** nur FOLIE */
+  folie?: Partial<FolieDaten> | null;
   ja?: number | null; nein?: number | null; enthaltung?: number | null; ergebnis?: Ergebnis | null;
   verantwortlich?: string | null; faellig?: string | null; erledigt?: boolean;
 }
@@ -635,6 +643,7 @@ function eintragWerte(e: EintragEingabe) {
     ja: b ? e.ja ?? null : null, nein: b ? e.nein ?? null : null, enthaltung: b ? e.enthaltung ?? null : null,
     ergebnis: b ? e.ergebnis ?? ergebnisAus(e.ja, e.nein) : null,
     verantwortlich: a ? leer(e.verantwortlich) : null, faellig: a ? e.faellig || null : null,
+    folie: e.art === 'FOLIE' ? folieNormalisieren({ ...(e.folie ?? {}), titel: e.text }) : null,
   };
 }
 
@@ -646,9 +655,10 @@ export async function eintragAnlegen(tx: Db, topId: number, e: EintragEingabe, w
   const nr = e.art === 'BESCHLUSS' ? await naechsteBeschlussNr(tx, s.jahr) : null;
   const [p] = await tx`select coalesce(max(pos), -1) + 1 as p from tco.vs_eintraege where top_id = ${topId}`;
   const [r] = await tx`
-    insert into tco.vs_eintraege (top_id, pos, art, text, nr_jahr, nr_lfd, ja, nein, enthaltung, ergebnis, verantwortlich, faellig, erledigt_am, erledigt_von)
+    insert into tco.vs_eintraege (top_id, pos, art, text, nr_jahr, nr_lfd, ja, nein, enthaltung, ergebnis, verantwortlich, faellig, erledigt_am, erledigt_von, folie)
     values (${topId}, ${Number(p.p)}, ${e.art}, ${e.text.trim()}, ${nr ? s.jahr : null}, ${nr}, ${w.ja}, ${w.nein}, ${w.enthaltung}, ${w.ergebnis},
-            ${w.verantwortlich}, ${w.faellig}, ${e.art === 'AUFGABE' && e.erledigt ? new Date() : null}, ${e.art === 'AUFGABE' && e.erledigt ? o.erledigtVon ?? wer : null})
+            ${w.verantwortlich}, ${w.faellig}, ${e.art === 'AUFGABE' && e.erledigt ? new Date() : null}, ${e.art === 'AUFGABE' && e.erledigt ? o.erledigtVon ?? wer : null},
+            ${w.folie ? tx.json(w.folie as never) : null})
     returning id`;
   await beruehren(tx, sid, wer);
   return Number(r.id);
@@ -669,7 +679,8 @@ export async function eintragAendern(tx: Db, eid: number, e: EintragEingabe, wer
   const w = eintragWerte(e);
   w.verantwortlich = await verantwortlicheNormal(tx, w.verantwortlich);
   await tx`update tco.vs_eintraege set art = ${e.art}, text = ${e.text.trim()}, ja = ${w.ja}, nein = ${w.nein}, enthaltung = ${w.enthaltung},
-             ergebnis = ${w.ergebnis}, verantwortlich = ${w.verantwortlich}, faellig = ${w.faellig} where id = ${eid}`;
+             ergebnis = ${w.ergebnis}, verantwortlich = ${w.verantwortlich}, faellig = ${w.faellig},
+             folie = ${w.folie ? tx.json(w.folie as never) : null} where id = ${eid}`;
   await beruehren(tx, alt.sid, wer);
 }
 
@@ -878,4 +889,31 @@ export async function aufgaben(db: Db, o: { aufgaben: boolean; freigabe: boolean
     }
   }
   return out;
+}
+
+/**
+ * Folien aus der letzten früheren Sitzung derselben Art übernehmen (z. B. letzte Generalversammlung): Folien des
+ * gleichnamigen (Groß-/Kleinschreibung und Leerraum egal) oder verketteten Tagesordnungspunkts werden hinten angehängt;
+ * Jahr und Kopfzeile werden zurückgesetzt (gelten dann für die neue Sitzung). Liefert die Anzahl.
+ */
+export async function folienAusVorjahr(tx: Db, topId: number, wer: string): Promise<number> {
+  const [t] = await tx`
+    select t.id, t.titel, t.kette, t.sitzung_id, s.art, coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) as datum
+      from tco.vs_tops t join tco.vs_sitzungen s on s.id = t.sitzung_id left join tco.kal_events e on e.id = s.event_id where t.id = ${topId}`;
+  if (!t) throw new BusinessError('Den Tagesordnungspunkt gibt es nicht (mehr).', 404);
+  await sitzungFuerAenderung(tx, Number(t.sitzung_id));
+  const [v] = await tx`
+    select t2.id from tco.vs_tops t2 join tco.vs_sitzungen s2 on s2.id = t2.sitzung_id left join tco.kal_events e2 on e2.id = s2.event_id
+     where s2.art = ${t.art} and s2.id <> ${t.sitzung_id}
+       and coalesce((e2.beginn at time zone 'Europe/Berlin')::date, s2.datum) < ${t.datum}
+       and (lower(regexp_replace(trim(t2.titel), '\\s+', ' ', 'g')) = lower(regexp_replace(trim(${t.titel as string}), '\\s+', ' ', 'g'))
+            or (${t.kette ?? null}::int is not null and t2.kette = ${t.kette ?? null}::int))
+       and exists (select 1 from tco.vs_eintraege x where x.top_id = t2.id and x.art = 'FOLIE')
+     order by coalesce((e2.beginn at time zone 'Europe/Berlin')::date, s2.datum) desc, s2.id desc limit 1`;
+  if (!v) return 0;
+  const folien = await tx`select text, folie from tco.vs_eintraege where top_id = ${v.id} and art = 'FOLIE' order by pos, id`;
+  for (const f of folien) {
+    await eintragAnlegen(tx, topId, { art: 'FOLIE', text: f.text as string, folie: { ...(f.folie as FolieDaten), jahr: null, kopf: null } }, wer);
+  }
+  return folien.length;
 }
