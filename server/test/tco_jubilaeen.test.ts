@@ -196,7 +196,7 @@ test('CSV und Druckliste: Suche und Filter „noch nicht geehrt“ wirken wie in
   const zeilen = String(r.body).replace(/^﻿/, '').trim().split('\r\n');
   assert.equal(zeilen[0], 'Datum;Name;Mitgl.-Nr.;Adr.-Nr.;Mitgliedsjahre;Anlass;Eintritt;Stand;Geehrt am;Geehrt durch;Notiz;Glückwunsch gesendet am;Glückwunsch von');
   assert.equal(zeilen.length, 2);
-  assert.match(zeilen[1], new RegExp(`^15\\.03\\.${JAHR};Silvio Silber;9262;${SILBER};25;25 Jahre Mitglied;15\\.03\\.${JAHR - 25};geehrt;.*;1\\. Vorsitzender;Ehrennadel in Silber, Urkunde$`));
+  assert.match(zeilen[1], new RegExp(`^15\\.03\\.${JAHR};Silvio Silber;9262;${SILBER};25;25 Jahre Mitglied;15\\.03\\.${JAHR - 25};geehrt;.*;1\\. Vorsitzender;Ehrennadel in Silber, Urkunde;;$`));
   // noch nicht geehrt: Silvio fällt heraus
   r = await vorstand('GET', `${J}/csv?liste=jubilaeen&offen=1`);
   assert.equal(String(r.body).trim().split('\r\n').length, 1);
