@@ -225,7 +225,7 @@ flowchart LR
 | instandhaltung | 34 |
 | inventar | 10 |
 | jt | 31 |
-| jubilaeen | 9 |
+| jubilaeen | 13 |
 | kalender | 23 |
 | konten | 5 |
 | lsvs | 9 |

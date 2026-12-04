@@ -2,7 +2,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { condense, dat } from '../format.js';
 import type { Db } from '../verein.js';
 import {
-  anlassJahr, anlassSchluessel, anlassText, filtern, geburtstageDemnaechst, gueltigesDatum, MAX_STUFE, rundeGeburtstage, stufenText, vereinsjubilaeen, VORGABE,
+  alleGeburtstage, anlassJahr, anlassSchluessel, anlassText, filtern, geburtstageDemnaechst, gueltigesDatum, MAX_STUFE, rundeGeburtstage, stufenText, vereinsjubilaeen, VORGABE,
   type Anlass, type Art, type Person, type Stufen,
 } from './regeln.js';
 
@@ -15,19 +15,26 @@ import {
  */
 
 export const TAGE_DEMNAECHST = 30;
-export const LISTEN = ['geburtstage', 'jubilaeen', 'demnaechst'] as const;
+export const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+export const LISTEN = ['alle', 'geburtstage', 'jubilaeen', 'demnaechst'] as const;
 export type Liste = typeof LISTEN[number];
-export const LISTE_TEXT: Record<Liste, string> = { geburtstage: 'Runde Geburtstage', jubilaeen: 'Vereinsjubiläen', demnaechst: `Geburtstage der nächsten ${TAGE_DEMNAECHST} Tage` };
+export const LISTE_TEXT: Record<Liste, string> = { alle: 'Alle Geburtstage', geburtstage: 'Runde Geburtstage', jubilaeen: 'Vereinsjubiläen', demnaechst: `Geburtstage der nächsten ${TAGE_DEMNAECHST} Tage` };
 
 export interface EhrungKurz { id: number; geehrt_am: string; geehrt_von: string; notiz: string }
 export interface Ehrung extends EhrungKurz { adrnr: string; name: string; art: Art; zahl: number | null; jahr: number; anlass: string; text: string; erfasst_von: string }
-export type Zeile = Anlass & { ehrung: EhrungKurz | null };
+export interface GrussKurz { id: number; gesendet_am: string; gesendet_von: string; an: string }
+/** ehrung: festgehaltene Ehrung; gruss: letzter Glückwunsch per E-Mail; email: Adresse im Mitgliederstamm (nur mit Geburtsdaten-Recht) */
+export type Zeile = Anlass & { ehrung: EhrungKurz | null; gruss: GrussKurz | null; email: string };
 export interface Uebersicht {
   jahr: number; heute: string; stufen: Stufen; tage: number;
   /** false = Geburtsdaten ausgeblendet (Recht „Mitglieder anzeigen“ fehlt) */
   geburtsdatum: boolean;
+  alle: Zeile[];
   geburtstage: Zeile[]; jubilaeen: Zeile[]; demnaechst: Zeile[]; ehrungen: Ehrung[];
+  /** im Jahr gesendete Glückwünsche (nach dem Jahr des Anlasses) – nur mit Geburtsdaten-Recht */
+  glueckwuensche: Glueckwunsch[];
 }
+export interface Glueckwunsch { id: number; adrnr: string; name: string; art: 'GEBURTSTAG' | 'JUBILAEUM'; zahl: number; an: string; betreff: string; gesendet_am: string; gesendet_von: string }
 
 const leer = (s: unknown) => (s == null ? '' : String(s).trim());
 const nameVon = (r: { vorname?: unknown; nachname?: unknown; adrnr?: unknown }) => condense(`${leer(r.vorname)} ${leer(r.nachname)}`) || leer(r.adrnr);
@@ -57,8 +64,8 @@ export async function cfgSichern(tx: Db, s: Stufen): Promise<string> {
 
 /** alle Personen mit Eintrittsdatum (Kunden, Eltern und Schnupperkinder haben keines) */
 export async function personenLesen(db: Db): Promise<Person[]> {
-  const rows = await db`select adrnr, vorname, nachname, mitglnrn, geburtsdatum, eintritt, austritt from tco.mitglieder where eintritt is not null`;
-  return rows.map((r) => ({ adrnr: r.adrnr, name: nameVon(r), mitglnrn: leer(r.mitglnrn), geburtsdatum: r.geburtsdatum, eintritt: r.eintritt, austritt: r.austritt }));
+  const rows = await db`select adrnr, vorname, nachname, mitglnrn, geburtsdatum, eintritt, austritt, email from tco.mitglieder where eintritt is not null`;
+  return rows.map((r) => ({ adrnr: r.adrnr, name: nameVon(r), mitglnrn: leer(r.mitglnrn), geburtsdatum: r.geburtsdatum, eintritt: r.eintritt, austritt: r.austritt, email: leer(r.email) }));
 }
 
 async function ehrungenLesen(db: Db): Promise<Ehrung[]> {
@@ -69,19 +76,41 @@ async function ehrungenLesen(db: Db): Promise<Ehrung[]> {
   }));
 }
 
+/** letzter Glückwunsch je Anlass (Schlüssel wie bei den Ehrungen) */
+export async function gruesseLesen(db: Db): Promise<Map<string, GrussKurz>> {
+  const rows = await db`select distinct on (adrnr, art, zahl) id, adrnr, art, zahl, gesendet_von, an,
+                               to_char(gesendet_am at time zone 'Europe/Berlin', 'YYYY-MM-DD"T"HH24:MI') as gesendet_am
+                        from tco.glueckwuensche order by adrnr, art, zahl, glueckwuensche.gesendet_am desc, id desc`;
+  return new Map(rows.map((r) => [anlassSchluessel(r.adrnr, r.art as Art, Number(r.zahl)),
+    { id: Number(r.id), gesendet_am: r.gesendet_am, gesendet_von: r.gesendet_von, an: r.an }]));
+}
+
+async function glueckwuenscheLesen(db: Db, jahr: number): Promise<Glueckwunsch[]> {
+  const rows = await db`select g.id, g.adrnr, g.art, g.zahl, g.an, g.betreff, g.gesendet_von, m.vorname, m.nachname,
+                               to_char(g.gesendet_am at time zone 'Europe/Berlin', 'YYYY-MM-DD"T"HH24:MI') as gesendet_am_text from tco.glueckwuensche g left join tco.mitglieder m on m.adrnr = g.adrnr
+                        where g.jahr = ${jahr} order by g.gesendet_am desc, g.id desc`;
+  return rows.map((r) => ({ id: Number(r.id), adrnr: r.adrnr, name: nameVon(r), art: r.art, zahl: Number(r.zahl), an: r.an, betreff: r.betreff,
+    gesendet_am: r.gesendet_am_text, gesendet_von: r.gesendet_von }));
+}
+
 export async function uebersicht(db: Db, jahr: number, heute: string, mitGeburtsdatum: boolean): Promise<Uebersicht> {
-  const [stufen, personen, ehrungen] = [await cfgLesen(db), await personenLesen(db), await ehrungenLesen(db)];
+  const [stufen, personen, ehrungen, gruesse] = [await cfgLesen(db), await personenLesen(db), await ehrungenLesen(db), await gruesseLesen(db)];
   const zu = new Map(ehrungen.map((e) => [anlassSchluessel(e.adrnr, e.art, e.zahl), e]));
+  const mail = new Map(personen.map((p) => [p.adrnr, p.email ?? '']));
   const mit = (l: Anlass[]): Zeile[] => l.map((a) => {
-    const e = zu.get(anlassSchluessel(a.adrnr, a.art, a.zahl));
-    return { ...a, ehrung: e ? { id: e.id, geehrt_am: e.geehrt_am, geehrt_von: e.geehrt_von, notiz: e.notiz } : null };
+    const k = anlassSchluessel(a.adrnr, a.art, a.zahl);
+    const e = zu.get(k);
+    return { ...a, ehrung: e ? { id: e.id, geehrt_am: e.geehrt_am, geehrt_von: e.geehrt_von, notiz: e.notiz } : null,
+      gruss: gruesse.get(k) ?? null, email: mitGeburtsdatum ? mail.get(a.adrnr) ?? '' : '' };
   });
   return {
     jahr, heute, stufen, tage: TAGE_DEMNAECHST, geburtsdatum: mitGeburtsdatum,
+    alle: mitGeburtsdatum ? mit(alleGeburtstage(personen, jahr, stufen, heute)) : [],
     geburtstage: mitGeburtsdatum ? mit(rundeGeburtstage(personen, jahr, stufen, heute)) : [],
     jubilaeen: mit(vereinsjubilaeen(personen, jahr, stufen, heute)),
     demnaechst: mitGeburtsdatum ? mit(geburtstageDemnaechst(personen, heute, stufen, TAGE_DEMNAECHST)) : [],
     ehrungen: ehrungen.filter((e) => e.jahr === jahr && (mitGeburtsdatum || e.art !== 'GEBURTSTAG')),
+    glueckwuensche: mitGeburtsdatum ? await glueckwuenscheLesen(db, jahr) : [],
   };
 }
 
@@ -94,21 +123,24 @@ export async function mitgliederAuswahl(db: Db): Promise<{ adrnr: string; name: 
 
 // ---------------------------------------------------------------- Listen für CSV und Druck
 
-export interface Auswahl { liste: Liste; suche?: string; offen?: boolean }
+export interface Auswahl { liste: Liste; suche?: string; offen?: boolean; ungratuliert?: boolean; monat?: number | null }
 
 export function listeWaehlen(u: Uebersicht, a: Auswahl): { titel: string; zeilen: Zeile[] } {
   if (a.liste !== 'jubilaeen' && !u.geburtsdatum) throw new BusinessError('Geburtsdaten sehen nur Benutzer mit dem Recht „Mitglieder anzeigen“.', 403);
-  const titel = a.liste === 'demnaechst' ? `${LISTE_TEXT.demnaechst} ab ${dat(u.heute)}` : `${LISTE_TEXT[a.liste]} ${u.jahr}`;
-  return { titel: a.offen ? `${titel} – noch nicht geehrt` : titel, zeilen: filtern(u[a.liste], a) };
+  const monat = a.monat && a.liste !== 'demnaechst' ? `${MONATE[a.monat - 1]} ` : '';
+  const titel = a.liste === 'demnaechst' ? `${LISTE_TEXT.demnaechst} ab ${dat(u.heute)}` : `${LISTE_TEXT[a.liste]} ${monat}${u.jahr}`;
+  const zusatz = [a.offen ? 'noch nicht geehrt' : '', a.ungratuliert ? 'noch nicht gratuliert' : ''].filter(Boolean).join(', ');
+  return { titel: zusatz ? `${titel} – ${zusatz}` : titel, zeilen: filtern(u[a.liste], { ...a, monat: a.liste === 'demnaechst' ? null : a.monat }) };
 }
 
 export function listeCsv(u: Uebersicht, a: Auswahl): { name: string; csv: string } {
   const { titel, zeilen } = listeWaehlen(u, a);
   const q = (v: unknown) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const jub = a.liste === 'jubilaeen';
-  const kopf = ['Datum', 'Name', 'Mitgl.-Nr.', 'Adr.-Nr.', jub ? 'Mitgliedsjahre' : 'Alter', 'Anlass', jub ? 'Eintritt' : 'Geburtsdatum', 'Stand', 'Geehrt am', 'Geehrt durch', 'Notiz'];
+  const kopf = ['Datum', 'Name', 'Mitgl.-Nr.', 'Adr.-Nr.', jub ? 'Mitgliedsjahre' : 'Alter', 'Anlass', jub ? 'Eintritt' : 'Geburtsdatum', 'Stand', 'Geehrt am', 'Geehrt durch', 'Notiz',
+    'Glückwunsch gesendet am', 'Glückwunsch von'];
   const daten = zeilen.map((z) => [dat(z.datum), z.name, z.mitglnrn, z.adrnr, z.zahl, anlassText(z.art, z.zahl), dat(z.basis), z.ehrung ? 'geehrt' : 'offen',
-    z.ehrung ? dat(z.ehrung.geehrt_am) : '', z.ehrung?.geehrt_von ?? '', z.ehrung?.notiz ?? '']);
+    z.ehrung ? dat(z.ehrung.geehrt_am) : '', z.ehrung?.geehrt_von ?? '', z.ehrung?.notiz ?? '', z.gruss ? dat(z.gruss.gesendet_am.slice(0, 10)) : '', z.gruss?.gesendet_von ?? '']);
   return { name: titel, csv: `﻿${[kopf, ...daten].map((z) => z.map(q).join(';')).join('\r\n')}\r\n` };
 }
 

@@ -290,6 +290,156 @@ test('Einstellungen: Stufen der Geburtstage und Jubiläen ändern – die Listen
   assert.ok(belege.body.length >= 2);
 });
 
+test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich, Vorbelegung, Testmail, Versand als HTML, Ehrung, „Allen heute gratulieren“', async () => {
+  // Migration 130 noch einmal gegen den Bestand mit Rollen: „Gratulieren“ bekommt, wer Ehrungen pflegt
+  await sql.unsafe(`drop table tco.glueckwuensche; delete from public.schema_migrations where id = 'tco/130_glueckwuensche.sql';`);
+  await migrate(activeModules(), () => {});
+  const recht = async (rolle: string) => (await sql`select 1 from core.role_permissions where role_id = ${rolle} and permission = 'tco.jubilaeen:gratulieren'`).length;
+  assert.deepEqual([await recht('JUB_MGPFLEGE'), await recht('JUB_PFLEGE'), await recht('JUB_LESER'), await recht('JUB_MGLESER')], [1, 1, 0, 0]);
+
+  // Logo und Motive ohne Anmeldung (für den Mailclient), sonst nichts
+  const ohne = client();
+  const logo = await ohne('GET', `${J}/bild/logo.png`);
+  assert.equal(logo.status, 200);
+  assert.deepEqual([...logo.roh.subarray(1, 4)], [0x50, 0x4e, 0x47], 'PNG');
+  for (const m of ['sandplatz', 'konfetti', 'netz']) assert.equal((await ohne('GET', `${J}/bild/${m}.png`)).status, 200, m);
+  assert.equal((await ohne('GET', `${J}/bild/geheim.png`)).status, 404);
+  assert.equal((await ohne('GET', `${J}/bild/logo.jpg`)).status, 400);
+  assert.equal((await ohne('GET', `${J}/gruss?adrnr=${UNRUND}&art=GEBURTSTAG&zahl=71`)).status, 401);
+
+  // heute Geburtstag: Hanna (mit E-Mail), Theo (mit E-Mail), Olaf (ohne) – Alter nie eine Stufe (Schaltjahr, damit es den Tag gibt)
+  const HANNA = '0000009268', THEO = '0000009269', OLAF = '0000009270';
+  const GJ = JAHR - 41 - ((JAHR - 41) % 4);
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, mitglnrn, eintritt, austritt, geburtsdatum, email, geschlecht) values
+    (${HANNA}, 'Hanna', 'Heute', '9268', ${`${JAHR - 10}-03-01`}, null, ${`${GJ}-${H.slice(5)}`}, 'hanna@example.org', '2'),
+    (${THEO}, 'Theo', 'Heute', '9269', ${`${JAHR - 3}-03-01`}, null, ${`${GJ + 4}-${H.slice(5)}`}, 'theo@example.org', '1'),
+    (${OLAF}, 'Olaf', 'Ohnemail', '9270', ${`${JAHR - 3}-03-01`}, null, ${`${GJ - 4}-${H.slice(5)}`}, null, '1')`;
+  const http = await import('node:http');
+  const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
+  const mails: { an: string; betreff: string; text: string; text_format: string; anwendung: string; benutzer: string }[] = [];
+  const server = http.createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      mails.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ status: 'gesendet', message_id: `gruss${mails.length}` }));
+    });
+  });
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', () => ok()));
+  const port = (server.address() as { port: number }).port;
+  try {
+    await sql`insert into core.verbindungen (id, url, auth_art, header_name, geheimnis) values ('mail', ${`http://127.0.0.1:${port}/webhook/mail`}, 'header', 'X-TCO-Key', 'k')
+              on conflict (id) do update set url = excluded.url, auth_art = excluded.auth_art, header_name = excluded.header_name, geheimnis = excluded.geheimnis`;
+    verbindungenCacheLeeren();
+    assert.equal((await admin('PUT', '/api/settings', { 'portal.url': 'https://portal.example.org/' })).status, 200);
+
+    // Liste „Alle Geburtstage“: jedes Alter, mit E-Mail und Stand; Leser ohne Mitglieder-Recht sehen sie nicht
+    const l = await vorstand('GET', J);
+    assert.equal(l.body.gratulieren, true);
+    const hanna = (l.body.alle as (Z & { email: string; gruss: unknown })[]).find((z) => z.adrnr === HANNA)!;
+    assert.deepEqual([hanna.zahl, hanna.tage, hanna.rund, hanna.email, hanna.gruss], [JAHR - GJ, 0, false, 'hanna@example.org', null]);
+    assert.ok(l.body.alle.some((z: Z) => z.adrnr === UNRUND) && !l.body.alle.some((z: Z) => [WEG, KUNDE].includes(z.adrnr)));
+    const le = await leser('GET', J);
+    assert.deepEqual([le.body.alle, le.body.glueckwuensche, le.body.gratulieren], [[], [], false]);
+    // CSV „Alle Geburtstage“ mit Monat
+    const csv = await vorstand('GET', `${J}/csv?liste=alle&monat=${Number(H.slice(5, 7))}`);
+    assert.equal(csv.status, 200);
+    assert.match(csv.body, /Hanna Heute/);
+    assert.match(csv.body, /Glückwunsch gesendet am/);
+    assert.equal((await vorstand('GET', `${J}/pdf?liste=alle`)).status, 200);
+
+    // ohne „Mitglieder anzeigen“ kein Gratulieren – auch mit dem Recht
+    const ohneMg = await pflege('GET', `${J}/gruss?adrnr=${HANNA}&art=GEBURTSTAG&zahl=${JAHR - GJ}`);
+    assert.equal(ohneMg.status, 403);
+    assert.match(ohneMg.body.message, /Mitglieder anzeigen/);
+    assert.equal((await leser('GET', `${J}/gruss?adrnr=${HANNA}&art=GEBURTSTAG&zahl=${JAHR - GJ}`)).status, 403);
+
+    // Vorbelegung: Vorlage „Geburtstag“, Anrede nach Geschlecht, Mitgliedschaft, Absender
+    const v = await vorstand('GET', `${J}/gruss?adrnr=${HANNA}&art=GEBURTSTAG&zahl=${JAHR - GJ}`);
+    assert.equal(v.status, 200, JSON.stringify(v.body));
+    assert.deepEqual([v.body.an, v.body.vorlage, v.body.portal, v.body.ehrungMoeglich, v.body.gruss], ['hanna@example.org', 'geburtstag', 'https://portal.example.org', false, null]);
+    assert.equal(v.body.betreff, 'Alles Gute zum Geburtstag, Hanna!');
+    assert.ok(v.body.text.startsWith('Liebe Hanna,\n\n'), v.body.text);
+    assert.match(v.body.text, new RegExp(`Seit ${JAHR - 10} gehörst du zur TCO-Familie – das sind schon 10 Jahre`));
+    assert.match(v.body.text, /gemeinsamen Stunden/);
+    assert.match(v.body.text, /Vera Vorstand/);
+    assert.ok(!/\{[A-Za-z]+\}/.test(v.body.text));
+    assert.equal((await vorstand('GET', `${J}/gruss?adrnr=0000000000&art=GEBURTSTAG&zahl=40`)).status, 404);
+
+    const eingabe = { adrnr: HANNA, art: 'GEBURTSTAG', zahl: JAHR - GJ, an: v.body.an, betreff: v.body.betreff, text: `${v.body.text}\n\n<script>x</script>`, motiv: 'konfetti' };
+    // Testmail: an die Adresse des Benutzers, nichts festgehalten
+    assert.match((await vorstand('POST', `${J}/gruss`, { ...eingabe, test: true })).body.message, /keine E-Mail-Adresse hinterlegt/);
+    await sql`update core.users set email = 'vera@example.org' where username = 'jub-vorstand'`;
+    let r = await vorstand('POST', `${J}/gruss`, { ...eingabe, test: true });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.match(r.body.text, /Testmail an vera@example.org/);
+    assert.deepEqual([mails.length, mails[0].an, mails[0].betreff, mails[0].text_format, mails[0].anwendung], [1, 'vera@example.org', '[Test] Alles Gute zum Geburtstag, Hanna!', 'html', 'Glückwunsch']);
+    assert.equal((await sql`select count(*)::int as n from tco.glueckwuensche`)[0].n, 0);
+
+    // ungültige Adresse, unbekanntes Bild
+    assert.match((await vorstand('POST', `${J}/gruss`, { ...eingabe, an: 'kein-at' })).body.message, /Keine gültige E-Mail-Adresse/);
+    assert.equal((await vorstand('POST', `${J}/gruss`, { ...eingabe, motiv: 'fremd' })).status, 400);
+
+    // Versand: HTML mit Vereinslogo und Motiv über die Portal-Adresse, Text geschützt; festgehalten
+    r = await vorstand('POST', `${J}/gruss`, eingabe);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.match(r.body.text, /Glückwunsch an Hanna Heute gesendet \(hanna@example.org\)/);
+    const m = mails[1];
+    assert.deepEqual([m.an, m.text_format, m.benutzer], ['hanna@example.org', 'html', 'Vera Vorstand']);
+    assert.ok(m.text.includes('src="https://portal.example.org/api/m/tco/jubilaeen/bild/logo.png"'));
+    assert.ok(m.text.includes('/bild/konfetti.png'));
+    assert.match(m.text, />Liebe Hanna,</);
+    assert.ok(m.text.includes('&lt;script&gt;') && !m.text.includes('<script>'));
+    const [g] = await sql`select * from tco.glueckwuensche`;
+    assert.deepEqual([g.adrnr, g.art, g.zahl, g.jahr, g.an, g.motiv, g.gesendet_von], [HANNA, 'GEBURTSTAG', JAHR - GJ, JAHR, 'hanna@example.org', 'konfetti', 'Vera Vorstand']);
+    assert.ok(Number(g.protokoll) > 0, 'Eintrag im E-Mail-Protokoll');
+    const n = await vorstand('GET', J);
+    assert.equal(n.body.alle.find((z: Z) => z.adrnr === HANNA).gruss.gesendet_von, 'Vera Vorstand');
+    assert.deepEqual(n.body.glueckwuensche.map((x: { name: string; zahl: number }) => [x.name, x.zahl]), [['Hanna Heute', JAHR - GJ]]);
+    assert.equal((await vorstand('GET', `${J}/gruss?adrnr=${HANNA}&art=GEBURTSTAG&zahl=${JAHR - GJ}`)).body.gruss.an, 'hanna@example.org');
+
+    // runder Geburtstag (Stufen jetzt: ab 70 jedes Jahr): Uwe 71 – zugleich als Ehrung festhalten
+    const u = await vorstand('GET', `${J}/gruss?adrnr=${UNRUND}&art=GEBURTSTAG&zahl=71`);
+    assert.deepEqual([u.body.rund, u.body.vorlage, u.body.ehrungMoeglich, u.body.an], [true, 'rund', true, '']);
+    assert.ok(u.body.text.startsWith('Hallo Uwe,\n\n71 – das ist ein ganz besonderer Geburtstag'), u.body.text);
+    r = await vorstand('POST', `${J}/gruss`, { adrnr: UNRUND, art: 'GEBURTSTAG', zahl: 71, an: 'uwe@example.org', betreff: u.body.betreff, text: u.body.text, motiv: '', ehrung: true });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.match(r.body.text, /Ehrung festgehalten: Uwe Unrund, 71\. Geburtstag/);
+    const [e] = await sql`select notiz, geehrt_von from tco.ehrungen where adrnr = ${UNRUND} and art = 'GEBURTSTAG' and zahl = 71`;
+    assert.deepEqual([e.notiz, e.geehrt_von], ['Glückwunsch per E-Mail', 'Vera Vorstand']);
+    assert.ok(!mails[2].text.includes('/bild/sandplatz') && mails[2].text.includes('/bild/logo.png'), 'ohne Motiv nur das Logo');
+    assert.equal((await vorstand('GET', `${J}/gruss?adrnr=${UNRUND}&art=GEBURTSTAG&zahl=71`)).body.ehrungMoeglich, false, 'Ehrung steht schon');
+
+    // Vereinsjubiläum: eigene Vorlage
+    const s = await vorstand('GET', `${J}/gruss?adrnr=${SILBER}&art=JUBILAEUM&zahl=25`);
+    assert.deepEqual([s.body.vorlage, s.body.betreff], ['jubilaeum', '25 Jahre TCO – danke, Silvio!']);
+    assert.match(s.body.text, new RegExp(`Seit ${JAHR - 25} gehörst du zur TCO-Familie`));
+
+    // Allen heute gratulieren: Theo bekommt die Vorlage, Hanna hat schon, Olaf ohne Adresse
+    r = await vorstand('POST', `${J}/gruss/heute`, { motiv: 'netz' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual([r.body.gesendet, r.body.schon, r.body.ohneMail, r.body.fehler], [['Theo Heute'], ['Hanna Heute'], ['Olaf Ohnemail'], []]);
+    const theo = mails.find((x) => x.an === 'theo@example.org')!;
+    assert.match(theo.text, />Lieber Theo,</);
+    assert.match(theo.text, /bild\/netz\.png/);
+    r = await vorstand('POST', `${J}/gruss/heute`, { motiv: 'netz' });
+    assert.deepEqual([r.body.gesendet, r.body.schon.sort()], [[], ['Hanna Heute', 'Theo Heute']]);
+    assert.equal((await pflege('POST', `${J}/gruss/heute`, { motiv: 'netz' })).status, 403);
+
+    // Standardtexte stehen unter Einstellungen → E-Mail-Texte; ein eigener Text gilt für die Vorbelegung
+    const t = await admin('GET', '/api/m/tco/mailtexte');
+    assert.equal(t.status, 200);
+    assert.equal(t.body.filter((x: { bereich: string }) => x.bereich === 'Glückwünsche').length, 5);
+    assert.equal((await admin('PUT', '/api/m/tco/mailtexte/gruss.geburtstag', { betreff: 'Alles Gute, {Vorname}', text: '{Anrede},\n\nkurz und herzlich.\n\n{Absender}' })).status, 200);
+    const eigen = await vorstand('GET', `${J}/gruss?adrnr=${HANNA}&art=GEBURTSTAG&zahl=${JAHR - GJ}`);
+    assert.deepEqual([eigen.body.betreff, eigen.body.text], ['Alles Gute, Hanna', 'Liebe Hanna,\n\nkurz und herzlich.\n\nVera Vorstand']);
+  } finally {
+    server.close();
+    await sql`delete from tco.mitglieder where adrnr in (${HANNA}, ${THEO}, ${OLAF})`;
+  }
+});
+
 test('Die App ändert keine Mitgliederdaten', async () => {
   const [m] = await sql`select count(*)::int as n, count(geburtsdatum)::int as geb, count(austritt)::int as aus from tco.mitglieder`;
   assert.deepEqual({ ...m }, { n: 7, geb: 7, aus: 2 });

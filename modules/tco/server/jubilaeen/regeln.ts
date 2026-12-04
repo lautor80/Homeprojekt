@@ -26,7 +26,7 @@ export const VORGABE: Stufen = { geburtstage: [18, 50, 60, 65, 70, 75, 80, 85, 9
 /** höchste zulässige Stufe (Alter bzw. Mitgliedsjahre) */
 export const MAX_STUFE = 130;
 
-export interface Person { adrnr: string; name: string; mitglnrn?: string; geburtsdatum: string | null; eintritt: string | null; austritt: string | null }
+export interface Person { adrnr: string; name: string; mitglnrn?: string; geburtsdatum: string | null; eintritt: string | null; austritt: string | null; email?: string }
 export interface Anlass {
   adrnr: string; name: string; mitglnrn: string; art: 'GEBURTSTAG' | 'JUBILAEUM';
   /** Alter bzw. Mitgliedsjahre am Tag des Anlasses */
@@ -128,6 +128,20 @@ export function geburtstageDemnaechst(personen: Person[], heute: string, s: Stuf
   return out.sort(ordnen);
 }
 
+/** alle Geburtstage der aktiven Mitglieder im Jahr (jedes Alter ab 1), nach Datum; runde markiert */
+export function alleGeburtstage(personen: Person[], jahr: number, s: Stufen, heute: string): Anlass[] {
+  const out: Anlass[] = [];
+  for (const p of personen) {
+    if (!gueltigesDatum(p.geburtsdatum)) continue;
+    const alter = jahr - jahrVon(p.geburtsdatum);
+    if (alter < 1) continue;
+    const datum = jahrestag(p.geburtsdatum, jahr);
+    if (!mitgliedAm(p, datum, heute)) continue;
+    out.push({ adrnr: p.adrnr, name: p.name, mitglnrn: p.mitglnrn ?? '', art: 'GEBURTSTAG', zahl: alter, datum, basis: p.geburtsdatum, tage: tageZwischen(heute, datum), rund: istRund(alter, s) });
+  }
+  return out.sort(ordnen);
+}
+
 /** „70. Geburtstag“ bzw. „25 Jahre Mitglied“ */
 export const anlassText = (art: Art, zahl: number | null, anlass = '') =>
   art === 'GEBURTSTAG' ? `${zahl}. Geburtstag` : art === 'JUBILAEUM' ? `${zahl} Jahre Mitglied` : anlass || ART_TEXT.SONSTIGES;
@@ -135,10 +149,17 @@ export const anlassText = (art: Art, zahl: number | null, anlass = '') =>
 /** Schlüssel, unter dem eine Ehrung zu einem Anlass gehört */
 export const anlassSchluessel = (adrnr: string, art: Art, zahl: number | null) => `${adrnr}|${art}|${zahl ?? ''}`;
 
-/** Suche (alle Wörter im Namen oder in der Mitgliedsnummer) und Filter „noch nicht geehrt“ – für Liste, CSV und Druck gleich */
-export function filtern<T extends { name: string; mitglnrn?: string; ehrung?: unknown }>(zeilen: T[], f: { suche?: string; offen?: boolean }): T[] {
+/**
+ * Suche (alle Wörter im Namen oder in der Mitgliedsnummer), Filter „noch nicht geehrt“, „noch nicht gratuliert“ und Monat
+ * (1–12, nach dem Tag des Anlasses) – für Liste, CSV und Druck gleich
+ */
+export function filtern<T extends { name: string; mitglnrn?: string; ehrung?: unknown; gruss?: unknown; datum?: string }>(
+  zeilen: T[], f: { suche?: string; offen?: boolean; ungratuliert?: boolean; monat?: number | null },
+): T[] {
   const worte = (f.suche ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-  return zeilen.filter((z) => (!f.offen || !z.ehrung) && worte.every((w) => `${z.name} ${z.mitglnrn ?? ''}`.toLowerCase().includes(w)));
+  const mm = f.monat ? String(f.monat).padStart(2, '0') : null;
+  return zeilen.filter((z) => (!f.offen || !z.ehrung) && (!f.ungratuliert || !z.gruss) && (!mm || z.datum?.slice(5, 7) === mm)
+    && worte.every((w) => `${z.name} ${z.mitglnrn ?? ''}`.toLowerCase().includes(w)));
 }
 
 /**

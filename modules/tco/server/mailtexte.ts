@@ -16,6 +16,7 @@ import { einladungVorlage } from './mitglieder/einladung.js';
 import { vorlage as zugangVorlage } from './mitglieder/zugangslink.js';
 import { mailTexte as hallenrechnungText } from './halle/versand.js';
 import { MAHN_MAILTEXTE } from './mahnung/logik.js';
+import { GRUSS_PLATZHALTER, GRUSS_VORLAGEN, VORLAGE_SCHLUESSEL, type VorlageArt } from './jubilaeen/grusskarte.js';
 
 export interface MailVorlage { betreff: string; text: string }
 export interface MailtextDef {
@@ -287,6 +288,12 @@ export const MAILTEXTE: MailtextDef[] = [
     },
     pflicht: ['Link'], standard: (v) => kalenderEinladungVorlage(v),
   },
+  // ---- Glückwünsche (jubilaeen/gruss.ts): je Anlass ein Text, Vorbelegung im Dialog „Gratulieren“ (dort noch änderbar)
+  ...(Object.keys(GRUSS_VORLAGEN) as VorlageArt[]).map((k): MailtextDef => ({
+    schluessel: VORLAGE_SCHLUESSEL[k], bereich: 'Glückwünsche', name: GRUSS_VORLAGEN[k].name,
+    wann: 'Mitglieder → Geburtstage und Jubiläen → Gratulieren bzw. „Allen heute gratulieren“ (HTML-E-Mail mit Vereinslogo; im Dialog noch änderbar)',
+    platzhalter: GRUSS_PLATZHALTER, standard: (v) => GRUSS_VORLAGEN[k].standard(v.name),
+  })),
   // ---- Mahnwesen (mahnung/lauf.ts): je Stufe ein Text
   ...MAHN_MAILTEXTE,
 ];
