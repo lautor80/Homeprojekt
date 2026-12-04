@@ -109,10 +109,12 @@ function BereichInhalt({ b, breite, hoehe }: { b: VorschauBereich; breite: numbe
     return (
       <div className="portal-vs__folie-tabelle">
         {b.tabelle.titel && <div className="portal-vs__folie-btitel">{b.tabelle.titel}</div>}
-        <table>
-          {b.tabelle.kopf.length > 0 && <thead><tr>{b.tabelle.kopf.map((k, i) => <th key={i}>{k}</th>)}</tr></thead>}
-          <tbody>{b.tabelle.zeilen.map((z, i) => <tr key={i}>{z.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
-        </table>
+        <div className="portal-tabrahmen">
+          <table>
+            {b.tabelle.kopf.length > 0 && <thead><tr>{b.tabelle.kopf.map((k, i) => <th key={i}>{k}</th>)}</tr></thead>}
+            <tbody>{b.tabelle.zeilen.map((z, i) => <tr key={i}>{z.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
       </div>
     );
   }
