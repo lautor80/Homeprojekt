@@ -53,6 +53,11 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
 
   // ---------------------------------------------------------------- Funktionen innerhalb der Apps
   {
+    id: 'tco.vorstand.folie', app: 'Vorstandssitzungen', text: 'Folie generieren',
+    beschreibung: 'Knopf „Folie generieren“ am Tagesordnungspunkt: PowerPoint-Folien aus den Aufgaben mit Verantwortlich „Präsentation“ bzw. dem Protokolltext.',
+    permissions: ['tco.vorstand:folie'],
+  },
+  {
     id: 'tco.dashboard.stufenwechsel', app: 'Vereinsübersicht', text: 'Beitragsstufenwechsel Jugend → Erwachsene',
     beschreibung: 'In der Vereinsübersicht den Wechsel der Beitragsstufe von Jugendlichen zu Erwachsenen ausführen.',
     permissions: ['tco.dashboard:edit'],

@@ -69,6 +69,26 @@ Das Portal tauscht Kategorien und Reihen bzw. die Zeilen aus; Gestaltung, Farben
 
 Die Liste der verfügbaren Kennzahlen/Diagramme/Tabellen liefert `GET /api/m/tco/praesentation/katalog?jahr=`.
 
+## Folie generieren (Vorstandssitzungen)
+
+Am Tagesordnungspunkt einer Sitzung (und an Aufgaben mit Verantwortlich „Präsentation“) erzeugt der Knopf
+**Folie generieren** PowerPoint-Folien in der Standardvorlage – nur die Inhaltsfolien, ohne Titel- und Schlussfolie
+(`ausKorb(…, { rahmen: false })`). Route `POST /api/m/tco/vorstand/tops/:id/folie`, Regeln in
+`modules/tco/server/praesentation/folie.ts`.
+
+- **Beschreibung:** Texte der Aufgaben des TOP mit Verantwortlich „Präsentation“, sonst der Protokolltext, sonst nur der Titel.
+- **Anweisungen** (je Zeile): `Folie: <Titel>` · `Kennzahlen: KEY, KEY` · `Diagramm: KEY` · `Tabelle: KEY`.
+  Übrige Zeilen sind Text der aktuellen Folie bzw. Kommentar neben dem Diagramm; `- `, `* `, `1. ` werden Aufzählungspunkte.
+  Unbekannte Schlüssel → Hinweis in der Meldung.
+- **Thema „Vereinsportal“** (Titel oder Beschreibung, ohne eigene Anweisungen): Kennzahlen `PORTAL_BENUTZER`,
+  `PORTAL_MITGLIEDER`, `PORTAL_QUOTE` (Anteil der Mitglieder mit Zugang), `PORTAL_HALLE` · Diagramm `BENUTZER` mit den
+  Zeilen der Beschreibung als Meilensteine · Textfolie mit den Funktionen aus *Mein Bereich* (nur eingeschaltete Apps)
+  und der Registrierung (Portal-Adresse aus den Einstellungen).
+- **Recht** `tco.vorstand:folie` (setzt `tco.vorstand:display` und `tco.praesentation:display` voraus),
+  **Funktionsschalter** `tco.vorstand.folie` („Folie generieren“, Administration → Einstellungen → Funktionen).
+
+Die Kennzahlen `PORTAL_*` stehen auch im Katalog (Bereich *Portal*) für Sammelkorb und eigene Vorlagen.
+
 ## Schnittstellen (`/api/m/tco/praesentation/…`)
 
 | Methode | Pfad | Zweck |

@@ -13,6 +13,8 @@ import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { PdfDialog } from '@core/components/PdfDialog';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
+import { useCan } from '@core/session';
+import { herunterladen } from '../praesentation/Praesentationen';
 import { dat, dateiLesen } from '../util';
 import {
   abstimmung, ART_TEXT, istGv, tagIso, uhrzeit, VS,
@@ -42,6 +44,8 @@ const initialen = (n: string) => n.split(/[,\s]+/).filter(Boolean).slice(0, 2).r
 type KopfForm = { titel: string; art: Art; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string };
 type TopForm = { id?: number; titel: string; verantwortlich: string; text: string; status: Top['status'] };
 type EintragForm = { id?: number; top_id: number; art: Eintrag['art']; text: string; ja: string; nein: string; enthaltung: string; ergebnis: '' | 'ANGENOMMEN' | 'ABGELEHNT'; verantwortlich: string; faellig: string };
+/** Verantwortlich „Präsentation“ – die Aufgabe beschreibt eine Folie (wie istPraesentation in praesentation/folie.ts) */
+const istPraesentation = (v: string | null) => !!v && /^\s*pr(ä|ae)sentation\b/i.test(v);
 const zahlOderNull = (s: string) => (s.trim() === '' ? null : Number(s));
 
 export function Sitzung() {
@@ -65,6 +69,9 @@ export function Sitzung() {
   /** Verlauf: Tagesordnungspunkt mit einem Punkt einer anderen Sitzung verketten */
   const [verketten, setVerketten] = useState<number | null>(null);
   const datei = useRef<HTMLInputElement>(null);
+  const can = useCan();
+  /** „Folie generieren“ (eigenes Recht, abschaltbar unter Administration → Einstellungen → Funktionen) */
+  const darfFolie = can('tco.vorstand:folie');
   const anlageZiel = useRef<number | null>(null);
 
   const laden = useCallback(() => api.get<SitzungDetail>(`${VS}/sitzungen/${id}`).then(setS).catch((e) => setError(e.message)), [id]);
@@ -98,6 +105,16 @@ export function Sitzung() {
       await laden();
       return true;
     } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
+  }
+
+  /** Folien aus dem Tagesordnungspunkt erzeugen und herunterladen (Beschreibung: Aufgaben mit Verantwortlich „Präsentation“, sonst Protokolltext) */
+  async function folie(t: Top) {
+    setBusy(true); setError(null);
+    try {
+      const r = await api.post<{ name: string; datei: string; folien: number; thema: string | null; hinweise: string[] }>(`${VS}/tops/${t.id}/folie`);
+      herunterladen(r.name, r.datei);
+      toast(`${r.folien} ${r.folien === 1 ? 'Folie' : 'Folien'} erzeugt${r.thema ? ` (Vorlage „${r.thema}“)` : ''}.${r.hinweise.length ? ` ${r.hinweise.join(' ')}` : ''}`);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
   if (!s) {
@@ -268,8 +285,14 @@ export function Sitzung() {
                   {t.verlauf_vorher.length > 0 && <ObjectStatus state="Information" icon={<Icon name="history" />} title="wurde schon in früheren Sitzungen behandelt">fortgesetzt</ObjectStatus>}
                   {t.verantwortlich && <span className="portal-muted">{t.verantwortlich}</span>}
                   {t.status !== 'OFFEN' && <ObjectStatus state={t.status === 'ERLEDIGT' ? 'Positive' : 'Critical'} inverted>{t.status === 'ERLEDIGT' ? 'erledigt' : 'vertagt'}</ObjectStatus>}
+                  {darfFolie && !rw && (
+                    <span className="portal-vs__tknoepfe">
+                      <Button design="Transparent" icon="ppt-attachment" tooltip="Folie generieren (PowerPoint)" disabled={busy} onClick={() => folie(t)} />
+                    </span>
+                  )}
                   {rw && (
                     <span className="portal-vs__tknoepfe">
+                      {darfFolie && <Button design="Transparent" icon="ppt-attachment" tooltip="Folie generieren (PowerPoint)" disabled={busy} onClick={() => folie(t)} />}
                       <Button design="Transparent" icon="navigation-up-arrow" tooltip="nach oben" disabled={i === 0 || busy} onClick={() => schieben(i, -1)} />
                       <Button design="Transparent" icon="navigation-down-arrow" tooltip="nach unten" disabled={i === s.tops.length - 1 || busy} onClick={() => schieben(i, 1)} />
                       <Button design="Transparent" icon="edit" tooltip="Ändern / Protokolltext" onClick={() => setTop({ id: t.id, titel: t.titel, verantwortlich: t.verantwortlich ?? '', text: t.text ?? '', status: t.status })} />
@@ -297,6 +320,9 @@ export function Sitzung() {
                         <span className="portal-muted">{[e.verantwortlich, e.faellig && `bis ${dat(e.faellig)}`, e.erledigt_am && `erledigt ${dat(tagIso(e.erledigt_am))}${e.erledigt_von ? ` (${e.erledigt_von})` : ''}`].filter(Boolean).join(' · ') || ' '}</span>
                       )}
                     </span>
+                    {e.art === 'AUFGABE' && darfFolie && istPraesentation(e.verantwortlich) && (
+                      <Button design="Transparent" icon="ppt-attachment" tooltip="Folie generieren" disabled={busy} onClick={() => folie(t)} />
+                    )}
                     {e.art === 'AUFGABE' && s.pflege && (
                       <Button design="Transparent" icon={e.erledigt_am ? 'undo' : 'accept'} tooltip={e.erledigt_am ? 'wieder öffnen' : 'erledigt'}
                               onClick={() => tun(() => api.post(`${VS}/aufgaben/${e.id}/erledigt`, { erledigt: !e.erledigt_am }))} />

@@ -70,13 +70,17 @@ export function folienplan(eintraege: KorbEintrag[]): Folie[] {
   return out;
 }
 
-/** Option C: Sammelkorb als Präsentation in der Standardvorlage */
-export async function ausKorb(db: Db, eintraege: KorbEintrag[], e: Eingaben): Promise<Buffer> {
+/**
+ * Option C: Sammelkorb als Präsentation in der Standardvorlage.
+ * rahmen = false: nur die Inhaltsfolien, ohne Titel- und Abschlussfolie („Folie generieren“ in den Vorstandssitzungen).
+ */
+export async function ausKorb(db: Db, eintraege: KorbEintrag[], e: Eingaben, opt: { rahmen?: boolean } = {}): Promise<Buffer> {
+  const rahmen = opt.rahmen ?? true;
   const t = lesen(asset('praesentation_standard.pptx'));
   const daten = await datenLaden(db, e.jahr, e);
   const basis = folienPfade(t);
   const plan = folienplan(eintraege);
-  const reihe: string[] = [basis[B.TITEL - 1]];
+  const reihe: string[] = rahmen ? [basis[B.TITEL - 1]] : [];
   for (const f of plan) {
     const neu = folieKlonen(t, basis[f.baustein - 1]);
     const lokal = new Map<string, string>([['folie.titel', f.titel], ['folie.text', f.text]]);
@@ -95,8 +99,8 @@ export async function ausKorb(db: Db, eintraege: KorbEintrag[], e: Eingaben): Pr
     if (f.diagramm && !f.text) rahmenBreite(t, neu, 11_064_240);
     reihe.push(neu);
   }
-  reihe.push(basis[B.ENDE - 1]);
-  for (let i = B.KENNZAHLEN; i < B.ENDE; i++) folieEntfernen(t, basis[i - 1]);
+  if (rahmen) reihe.push(basis[B.ENDE - 1]);
+  for (let i = rahmen ? B.KENNZAHLEN : B.TITEL; i <= (rahmen ? B.ENDE - 1 : B.ENDE); i++) folieEntfernen(t, basis[i - 1]);
   ordnen(t, reihe);
   // Titelfolie, Abschluss und Fußzeilen (Layouts)
   fuellen(t, { werte: (k) => daten.werte.get(k) });

@@ -19,6 +19,7 @@ import { chartClubhaus, chartHalleJahre, chartMtgJahre, chartMtgMonate } from '.
 import { liquiditaet, monatsverlauf } from '../dashboard/finanzen.js';
 import { benutzerVerlauf } from '../dashboard/benutzer.js';
 import type { Diagramm, Tabelle } from './pptx.js';
+import { portalKpis } from './folie.js';
 import { gueltigerPlan, planLesen, sollIst } from '../haushalt/logik.js';
 
 export type DiagrammArt = 'LINIE' | 'SAEULEN';
@@ -99,10 +100,20 @@ export const TABELLEN: Record<string, { titel: string; bereich: string }> = {
   HH_PLAN: { titel: 'Haushaltsplan nach Tätigkeitsbereichen', bereich: 'Finanzen' },
 };
 
+async function collectPortal(db: Db, mitglieder: Kpi[]): Promise<Kpi[]> {
+  const v = await benutzerVerlauf(db, 'MONAT', heute());
+  const letzt = v.punkte[v.punkte.length - 1];
+  const vor12 = v.punkte[Math.max(0, v.punkte.length - 13)];
+  const anzahl = Number((mitglieder.find((k) => k.key === 'MTG_GESAMT')?.value ?? '0').replace(/\./g, '')) || 0;
+  return portalKpis({ gesamt: letzt?.gesamt ?? 0, mitglieder: letzt?.mitglieder ?? 0, hallennutzer: letzt?.hallennutzer ?? 0, neu12: (letzt?.gesamt ?? 0) - (vor12?.gesamt ?? 0) },
+    anzahl, dat(heute()));
+}
+
 async function alleKpis(db: Db, jahr: number): Promise<(Kpi & { bereich: string })[]> {
+  const mtg = await collectMitglieder(db, jahr);
   const b: [string, Kpi[]][] = [
-    ['Mitglieder', await collectMitglieder(db, jahr)], ['Finanzen', await collectFinanzen(db, jahr)], ['Clubhaus', await collectClubhaus(db, jahr)],
-    ['Jugend', await collectJugend(db, jahr)], ['Halle', await collectHalle(db)],
+    ['Mitglieder', mtg], ['Finanzen', await collectFinanzen(db, jahr)], ['Clubhaus', await collectClubhaus(db, jahr)],
+    ['Jugend', await collectJugend(db, jahr)], ['Halle', await collectHalle(db)], ['Portal', await collectPortal(db, mtg)],
   ];
   return b.flatMap(([bereich, l]) => l.filter((k) => !k.todo).map((k) => ({ ...k, bereich })));
 }

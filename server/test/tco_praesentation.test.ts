@@ -122,3 +122,42 @@ test('Vorlagen (Option B): Beispielvorlage hochladen, Platzhalter erkennen, fül
   assert.equal((await admin('DELETE', `${P}/vorlagen/${id}`)).status, 200);
   assert.equal((await admin('GET', `${P}/vorlagen`)).body.length, 0);
 });
+
+test('Vorstandssitzungen „Folie generieren“: Folien aus dem TOP, Vorlage „Vereinsportal“, nur Inhaltsfolien', async () => {
+  const V = '/api/m/tco/vorstand';
+  let r = await admin('POST', `${V}/sitzungen`, { titel: 'Folientest', art: 'VORSTAND', datum: `${J}-11-20`, vorlage: false });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const sid = r.body.id;
+  r = await admin('POST', `${V}/sitzungen/${sid}/tops`, { titel: 'Vereinsportal', text: 'Protokolltext', status: 'OFFEN' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const top = (await admin('GET', `${V}/sitzungen/${sid}`)).body.tops.find((t: { titel: string }) => t.titel === 'Vereinsportal');
+  r = await admin('POST', `${V}/tops/${top.id}/eintraege`, { art: 'AUFGABE', text: '- Hallenbuchung im Portal\n- Spielpartnerbörse', verantwortlich: 'Präsentation' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+
+  r = await admin('POST', `${V}/tops/${top.id}/folie`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.name, 'Vereinsportal.pptx');
+  assert.equal(r.body.thema, 'Vereinsportal');
+  assert.equal(r.body.quelle, 'AUFGABE');
+  assert.equal(r.body.folien, 3);
+  const { pfade, text } = folienText(r.body.datei);
+  assert.equal(pfade.length, 3, 'ohne Titel- und Schlussfolie');
+  assert.match(text, /Das Vereinsportal/);
+  assert.match(text, /Registrierte Benutzer/);
+  assert.match(text, /Spielpartnerbörse/);
+  assert.match(text, /Was ihr im Portal selbst erledigt/);
+  assert.doesNotMatch(text, /Vielen Dank/);
+  assert.doesNotMatch(text, /\{\{/, 'alle Platzhalter gefüllt');
+
+  // eigener TOP ohne Aufgabe: Protokolltext mit Anweisungen
+  r = await admin('POST', `${V}/sitzungen/${sid}/tops`, { titel: 'Mitglieder', text: 'Kennzahlen: MTG_GESAMT, GIBTSNICHT\nDiagramm: MTG_JAHRE\nWir wachsen.', status: 'OFFEN' });
+  const t2 = (await admin('GET', `${V}/sitzungen/${sid}`)).body.tops.find((t: { titel: string }) => t.titel === 'Mitglieder');
+  r = await admin('POST', `${V}/tops/${t2.id}/folie`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.folien, 2);
+  assert.deepEqual(r.body.hinweise, ['Kennzahl GIBTSNICHT gibt es nicht.']);
+  assert.match(folienText(r.body.datei).text, /Wir wachsen\./);
+
+  assert.equal((await admin('POST', `${V}/tops/999999/folie`)).status, 404);
+  assert.equal((await anonym('POST', `${V}/tops/${t2.id}/folie`)).status, 401);
+});

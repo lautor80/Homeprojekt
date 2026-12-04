@@ -27,12 +27,18 @@ import {
   sitzungChecklisteZuordnen, sitzungSchrittAbhaken,
 } from './gv.js';
 import { ketteVonTop, punkteZurAuswahl, themaVerketten, topLoesen, topVerketten } from './verlauf.js';
+import { appAktiv } from '../../../../server/src/funktionsschalter.js';
+import { portalUrl } from '../../../../server/src/kennwort.js';
+import { DIAGRAMME, katalog, TABELLEN } from '../praesentation/bausteine.js';
+import { ausKorb, folienplan } from '../praesentation/erzeugen.js';
+import { folienAusTop } from '../praesentation/folie.js';
 
 /**
  * Berechtigungsobjekte Vorstandssitzungen:
  *  - tco.vorstand:display  Sitzungen, Protokolle, Beschlüsse, Aufgaben und Anlagen ansehen, PDF
  *  - tco.vorstand:edit     Sitzungen anlegen und protokollieren, Veranstaltung verknüpfen, Anlagen, Aufgaben abhaken, Import
  *  - tco.vorstand:approve  Protokolle freigeben und die Freigabe zurücknehmen
+ *  - tco.vorstand:folie    „Folie generieren“: PowerPoint-Folien aus einem Tagesordnungspunkt (praesentation/folie.ts)
  * Themenparkplatz: Themen einreichen und eigene ändern mit display; fremde ändern, zuordnen und wieder parken mit edit.
  */
 export { P_VS };
@@ -275,6 +281,27 @@ export async function vorstandRoutes(app: FastifyInstance) {
     const b = topSchema.parse(req.body);
     await change(req, (tx) => topAendern(tx, id, b, wer(req)), { action: 'VS_TOP' });
     return { text: 'Gesichert.' };
+  });
+
+  /**
+   * „Folie generieren“: Folien aus dem TOP – Beschreibung aus den Aufgaben mit Verantwortlich „Präsentation“, sonst aus dem
+   * Protokolltext (Regeln in praesentation/folie.ts). Nur die Inhaltsfolien in der TCO-Standardvorlage, ohne Titel- und Schlussfolie.
+   */
+  app.post('/vorstand/tops/:id/folie', { preHandler: requireAuth(P_VS.folie) }, async (req) => {
+    const { id } = pId.parse(req.params);
+    const [t] = await DB`select t.id, t.titel, t.text, s.jahr, coalesce(s.datum, current_date)::text as datum
+                           from tco.vs_tops t join tco.vs_sitzungen s on s.id = t.sitzung_id where t.id = ${id}`;
+    if (!t) throw new BusinessError('Den Tagesordnungspunkt gibt es nicht (mehr).', 404);
+    const aufgaben = await DB`select text, verantwortlich from tco.vs_eintraege where top_id = ${id} and art = 'AUFGABE' order by pos, id`;
+    const jahr = Number(t.jahr) || Number(heute().slice(0, 4));
+    const kpis = new Set((await katalog(DB, jahr)).kpis.map((k) => k.key));
+    const adresse = (await portalUrl())?.replace(/^https?:\/\//, '') ?? '';
+    const r = folienAusTop({ titel: t.titel as string, text: (t.text as string) ?? null, aufgaben: aufgaben.map((a) => ({ text: a.text as string, verantwortlich: (a.verantwortlich as string) ?? null })) },
+      { kpi: (k) => kpis.has(k), diagramm: (k) => !!DIAGRAMME[k], tabelle: (k) => !!TABELLEN[k] },
+      { aktiv: (app) => appAktiv('tco', app), adresse });
+    const datei = await ausKorb(DB, r.eintraege, { jahr, titel: t.titel as string }, { rahmen: false });
+    const name = `${(t.titel as string).replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Folie'}.pptx`;
+    return { name, datei: datei.toString('base64'), folien: folienplan(r.eintraege).length, thema: r.thema, quelle: r.quelle, hinweise: r.hinweise };
   });
 
   app.delete('/vorstand/tops/:id', pflege, async (req) => {
