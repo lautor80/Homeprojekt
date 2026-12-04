@@ -109,6 +109,23 @@ test('Sondertermine: eigene Farbe an normalen Tagen, „kein Training“ wählba
   assert.equal(planZahlen(tage).sonder, 3);
 });
 
+test('Sondertermin mit Training hebt das freie Wochenende vor den Ferien auf, „kein Training“ nicht', () => {
+  const o = { ...OPTIONEN_STANDARD, sa_vor: true, so_vor: true };
+  const tage = planBerechnen(2026, F2026, o, [
+    { datum: '2026-12-19', titel: 'Training', kein_training: false },
+    { datum: '2026-12-20', titel: 'Ausflug', kein_training: true },
+    { datum: '2026-02-14', titel: 'Turnier', kein_training: false },
+    { datum: '2026-02-14', titel: 'Fastnachtsumzug', kein_training: true },
+  ]);
+  assert.deepEqual([tag(tage, '2026-12-19').art, tag(tage, '2026-12-19').training, tag(tage, '2026-12-19').text], ['SONDER', true, 'Training']);
+  assert.deepEqual([tag(tage, '2026-12-20').art, tag(tage, '2026-12-20').training], ['FREI', false]);
+  // einer der Termine ohne Training: das Wochenende bleibt frei
+  assert.deepEqual([tag(tage, '2026-02-14').art, tag(tage, '2026-02-14').training], ['FREI', false]);
+  // Ferien bleiben ohne Training
+  const ferientag = planBerechnen(2026, F2026, o, [{ datum: '2026-12-22', titel: 'Training', kein_training: false }]);
+  assert.deepEqual([tag(ferientag, '2026-12-22').art, tag(ferientag, '2026-12-22').training], ['FERIEN', false]);
+});
+
 test('Ohne geladene Ferien: nur Sonntage und Sondertermine; Schaltjahr hat 366 Tage', () => {
   const tage = planBerechnen(2028, [], { sa_vor: true, so_vor: true, sa_nach: true, so_nach: true }, []);
   assert.equal(tage.length, 366);
