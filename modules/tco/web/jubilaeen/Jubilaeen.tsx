@@ -23,14 +23,15 @@ import './jubilaeen.css';
  * Geburtsdaten zeigt der Server nur mit dem Recht „Mitglieder anzeigen“ – ohne es bleiben die Vereinsjubiläen.
  *
  * Reiter „Alle Geburtstage“ (Monat oder ganzes Jahr) und „Glückwünsche“; mit dem Recht „Gratulieren“ je Zeile der Dialog
- * „Gratulieren“ (HTML-E-Mail mit Vereinslogo, Motiv, änderbarem Text, Vorschau, Testmail) und „Allen heute gratulieren“.
+ * „Gratulieren“ (HTML-E-Mail mit Vereinslogo, Motiv, änderbarem Text, Vorschau, Testmail) und „Allen heute gratulieren“;
+ * in der Spalte „Glückwunsch“ je Mitglied „erwünscht“ (abwählen, wenn jemand keinen Geburtstagsglückwunsch möchte).
  */
 type Liste = 'alle' | 'geburtstage' | 'jubilaeen' | 'demnaechst';
 type Reiter = Liste | 'ehrungen' | 'gruesse';
 interface GrussKurz { id: number; gesendet_am: string; gesendet_von: string; an: string }
 interface Glueckwunsch { id: number; adrnr: string; name: string; art: 'GEBURTSTAG' | 'JUBILAEUM'; zahl: number; an: string; betreff: string; gesendet_am: string; gesendet_von: string }
 interface EhrungKurz { id: number; geehrt_am: string; geehrt_von: string; notiz: string }
-interface Zeile { adrnr: string; name: string; mitglnrn: string; art: 'GEBURTSTAG' | 'JUBILAEUM'; zahl: number; datum: string; basis: string; tage: number; rund: boolean; ehrung: EhrungKurz | null; gruss: GrussKurz | null; email: string }
+interface Zeile { adrnr: string; name: string; mitglnrn: string; art: 'GEBURTSTAG' | 'JUBILAEUM'; zahl: number; datum: string; basis: string; tage: number; rund: boolean; ehrung: EhrungKurz | null; gruss: GrussKurz | null; email: string; keinGruss: boolean }
 interface Ehrung extends EhrungKurz { adrnr: string; name: string; art: Art; zahl: number | null; jahr: number; anlass: string; text: string; erfasst_von: string }
 interface Daten {
   jahr: number; heute: string; stufen: Stufen; tage: number; geburtsdatum: boolean; pflege: boolean; gratulieren: boolean;
@@ -46,7 +47,7 @@ const zeitpunkt = (t: string) => `${dat(t)}${t.length > 10 ? ` ${t.slice(11, 16)
 interface GrussZiel { adrnr: string; name: string; art: 'GEBURTSTAG' | 'JUBILAEUM'; zahl: number }
 interface GrussVorlage {
   adrnr: string; name: string; art: 'GEBURTSTAG' | 'JUBILAEUM'; zahl: number; datum: string; tage: number; rund: boolean; an: string; betreff: string; text: string;
-  gruss: GrussKurz | null; ich: string | null; verein: string; portal: string | null; ehrungMoeglich: boolean;
+  gruss: GrussKurz | null; ich: string | null; verein: string; portal: string | null; ehrungMoeglich: boolean; keinGruss: boolean;
 }
 
 /** Gratulieren: Adresse, Bild, Betreff und Text (vorbelegt, änderbar), Vorschau der E-Mail, Testmail an sich selbst */
@@ -71,7 +72,7 @@ function GrussDialog({ ziel, onClose, onDone }: { ziel: GrussZiel; onClose: () =
       if (!test) onDone();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  const bereit = !!v && !!f.an.trim() && !!f.betreff.trim() && !!f.text.trim();
+  const bereit = !!v && !v.keinGruss && !!f.an.trim() && !!f.betreff.trim() && !!f.text.trim();
 
   return (
     <Dialog open headerText={`Gratulieren: ${ziel.name}`} onClose={onClose} style={{ width: 'min(64rem, 98vw)' }}
@@ -85,6 +86,7 @@ function GrussDialog({ ziel, onClose, onDone }: { ziel: GrussZiel; onClose: () =
           <div className="portal-jub__felder">
             <Text className="portal-muted">{anlassText(v.art, v.zahl)} am {dat(v.datum)} ({wann(v.tage)}){v.rund ? ' · rund' : ''}</Text>
             {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
+            {v.keinGruss && <MessageStrip design="Critical" hideCloseButton>{v.name} möchte keinen Geburtstagsglückwunsch – senden geht nicht (Testmail schon). Umstellen in der Liste unter „Glückwunsch“.</MessageStrip>}
             {v.gruss && <MessageStrip design="Information" hideCloseButton>Bereits gratuliert am {zeitpunkt(v.gruss.gesendet_am)} von {v.gruss.gesendet_von} ({v.gruss.an}).</MessageStrip>}
             {!v.portal && <MessageStrip design="Critical" hideCloseButton>Die Portal-Adresse ist nicht eingerichtet (Administration → Einstellungen) – die E-Mail geht ohne Logo und Bild.</MessageStrip>}
             <Label for="gruss-an" showColon required>An</Label>
@@ -120,7 +122,7 @@ function HeuteDialog({ zeilen, onClose, onDone }: { zeilen: Zeile[]; onClose: ()
   const [motiv, setMotiv] = useState('sandplatz');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const offen = zeilen.filter((z) => !z.gruss);
+  const offen = zeilen.filter((z) => !z.gruss && !z.keinGruss);
   async function los() {
     setBusy(true); setError(null);
     try { toast((await api.post<{ text: string }>(`${J}/gruss/heute`, { motiv })).text, 9000); onDone(); }
@@ -134,10 +136,10 @@ function HeuteDialog({ zeilen, onClose, onDone }: { zeilen: Zeile[]; onClose: ()
             </>} />}>
       <div className="portal-jub__felder">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
-        <Text>Jeder bekommt den Text seiner Vorlage (Jugend, 18., runder oder sonstiger Geburtstag) mit dir als Absender. Für eigene Worte einzeln gratulieren.</Text>
+        <Text>Jeder bekommt den Text seiner Vorlage (passend zum Alter) mit dir als Absender – außer wer keinen Glückwunsch möchte. Für eigene Worte einzeln gratulieren.</Text>
         <ul className="portal-jub__liste">
           {zeilen.map((z) => (
-            <li key={z.adrnr}><b>{z.name}</b> ({z.zahl}) – {z.gruss ? `schon gratuliert (${z.gruss.gesendet_von})` : z.email || 'keine E-Mail-Adresse'}</li>
+            <li key={z.adrnr}><b>{z.name}</b> ({z.zahl}) – {z.keinGruss ? 'möchte keinen Glückwunsch' : z.gruss ? `schon gratuliert (${z.gruss.gesendet_von})` : z.email || 'keine E-Mail-Adresse'}</li>
           ))}
         </ul>
         <Label showColon>Bild</Label>
@@ -230,6 +232,7 @@ export function Jubilaeen() {
   const [ziel, setZiel] = useState<Ziel | null>(null);
   const [gruss, setGruss] = useState<GrussZiel | null>(null);
   const [heuteOffen, setHeuteOffen] = useState(false);
+  const [wunschBusy, setWunschBusy] = useState<string | null>(null);
   const [pdf, setPdf] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -255,7 +258,15 @@ export function Jubilaeen() {
   const heutige = (d?.demnaechst ?? []).filter((z) => z.tage === 0);
   const grussStand = (z: Zeile) => (z.gruss
     ? <ObjectStatus state="Positive" title={`an ${z.gruss.an}`}>gratuliert {dat(z.gruss.gesendet_am)}</ObjectStatus>
-    : <ObjectStatus state={z.tage === 0 ? 'Critical' : 'None'}>{z.email ? 'offen' : 'keine E-Mail'}</ObjectStatus>);
+    : z.keinGruss
+      ? <ObjectStatus state="Information" icon="decline">nicht erwünscht</ObjectStatus>
+      : <ObjectStatus state={z.tage === 0 ? 'Critical' : 'None'}>{z.email ? 'offen' : 'keine E-Mail'}</ObjectStatus>);
+  /** je Mitglied: Geburtstagsglückwunsch erwünscht oder nicht – direkt in der Liste */
+  async function wunschSetzen(z: Zeile, gratulieren: boolean) {
+    setWunschBusy(z.adrnr); setError(null);
+    try { toast((await api.put<{ text: string }>(`${J}/wunsch`, { adrnr: z.adrnr, gratulieren })).text); await laden(); }
+    catch (e) { setError((e as Error).message); } finally { setWunschBusy(null); }
+  }
 
   const stand = (z: Zeile) => (z.ehrung
     ? <ObjectStatus state="Positive" title={[z.ehrung.geehrt_von, z.ehrung.notiz].filter(Boolean).join(' · ')}>geehrt am {dat(z.ehrung.geehrt_am)}</ObjectStatus>
@@ -296,9 +307,18 @@ export function Jubilaeen() {
                 <td className="portal-jub__breit portal-jub__datum">{dat(z.basis)}</td>
                 {d.geburtsdatum && <td className="portal-jub__breit portal-small">{z.email || <span className="portal-muted">keine</span>}</td>}
                 {l !== 'alle' && <td>{stand(z)}{z.ehrung && (z.ehrung.geehrt_von || z.ehrung.notiz) && <div className="portal-muted portal-small">{[z.ehrung.geehrt_von, z.ehrung.notiz].filter(Boolean).join(' · ')}</div>}</td>}
-                {d.geburtsdatum && <td>{grussStand(z)}{z.gruss && <div className="portal-muted portal-small">{z.gruss.gesendet_von}</div>}</td>}
+                {d.geburtsdatum && (
+                  <td>
+                    {grussStand(z)}{z.gruss && <div className="portal-muted portal-small">{z.gruss.gesendet_von}</div>}
+                    {d.gratulieren && z.art === 'GEBURTSTAG' && (
+                      <div><CheckBox text="erwünscht" checked={!z.keinGruss} disabled={wunschBusy === z.adrnr}
+                                     accessibleName={`Geburtstagsglückwunsch für ${z.name} erwünscht`} title="Abwählen, wenn das Mitglied keinen Geburtstagsglückwunsch möchte"
+                                     onChange={(e) => wunschSetzen(z, e.target.checked)} /></div>
+                    )}
+                  </td>
+                )}
                 <td className="portal-jub__aktion">
-                  {d.gratulieren && (
+                  {d.gratulieren && !z.keinGruss && (
                     <Button design={z.gruss || !z.email ? 'Transparent' : 'Default'} icon="email" tooltip={z.gruss ? 'Erneut gratulieren' : 'Glückwunsch per E-Mail'}
                             accessibleName={`${z.name} gratulieren`} onClick={() => setGruss({ adrnr: z.adrnr, name: z.name, art: z.art, zahl: z.zahl })}>{z.gruss ? '' : 'Gratulieren'}</Button>
                   )}
@@ -405,7 +425,7 @@ export function Jubilaeen() {
           {d.gratulieren && heutige.length > 0 && (tab === 'alle' || tab === 'demnaechst' || tab === 'geburtstage') && (
             <MessageStrip design="Information" hideCloseButton className="portal-jub__hinweis">
               <b>Heute {heutige.length === 1 ? 'hat 1 Mitglied' : `haben ${heutige.length} Mitglieder`} Geburtstag</b> – {heutige.map((z) => `${z.name} (${z.zahl})`).join(', ')}.
-              {' '}{heutige.some((z) => !z.gruss)
+              {' '}{heutige.some((z) => !z.gruss && !z.keinGruss)
                 ? <Button design="Emphasized" icon="email" onClick={() => setHeuteOffen(true)}>Allen heute gratulieren …</Button>
                 : 'Allen ist schon gratuliert.'}
             </MessageStrip>

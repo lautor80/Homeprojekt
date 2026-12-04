@@ -38,6 +38,10 @@ test('Filter: Monat und „noch nicht gratuliert“ zusammen mit der Suche', () 
   assert.deepEqual(filtern(z, { monat: 12, ungratuliert: true }).map((x) => x.name), ['Anna A']);
   assert.deepEqual(filtern(z, { ungratuliert: true, suche: 'carla' }).map((x) => x.name), ['Carla C']);
   assert.equal(filtern(z, { monat: null }).length, 3);
+  // wer keinen Glückwunsch möchte, ist nie „noch nicht gratuliert“ – steht aber weiter in der Liste
+  const k = [{ name: 'Dora D', datum: '2026-12-05', gruss: null, keinGruss: true }, { name: 'Emil E', datum: '2026-12-06', gruss: null, keinGruss: false }];
+  assert.deepEqual(filtern(k, { ungratuliert: true }).map((x) => x.name), ['Emil E']);
+  assert.equal(filtern(k, {}).length, 2);
 });
 
 test('Vorlage je Anlass und Alter: Jubiläum, Jugend bis 17, der 18., 19–29, 30–59, ab 60, rund bis 69 bzw. ab 70', () => {

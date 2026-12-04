@@ -5,13 +5,14 @@ import { kontaktLesen, mailSenden } from '../kommunikation.js';
 import { mailtextVorlage } from '../mailtexte.js';
 import type { Db, Verein } from '../verein.js';
 import { anredeText, einsetzen, grussHtml, motivGueltig, seitSatz, VORLAGE_SCHLUESSEL, vorlageArt, type GrussArt, type VorlageArt } from './grusskarte.js';
-import { cfgLesen, gruesseLesen, personenLesen } from './logik.js';
+import { cfgLesen, gruesseLesen, keinGruss, keinGrussLesen, personenLesen } from './logik.js';
 import { alleGeburtstage, anlassJahr, anlassSchluessel, anlassText, gueltigesDatum, istJubilaeum, istRund, jahrestag, tageZwischen } from './regeln.js';
 
 /**
  * Gratulieren per E-Mail (Mitglieder → Geburtstage und Jubiläen): Vorbelegung je Anlass (Standardtext bzw. eigener Text aus
  * Einstellungen → E-Mail-Texte, mit den Werten des Mitglieds gefüllt), Versand als HTML-E-Mail im Vereinslayout (grusskarte.ts)
- * mit dem angemeldeten Benutzer als Absender, Testmail an sich selbst und „Allen heute gratulieren“. Jeder Glückwunsch steht
+ * mit dem angemeldeten Benutzer als Absender, Testmail an sich selbst und „Allen heute gratulieren“. Wer keinen
+ * Geburtstagsglückwunsch möchte (tco.kein_glueckwunsch, in der Liste umschaltbar), bekommt keinen – auch nicht über „Allen heute“. Jeder Glückwunsch steht
  * in tco.glueckwuensche (wer, wann, an welche Adresse) und im E-Mail-Protokoll.
  */
 
@@ -22,6 +23,8 @@ export interface Absender { name: string; email: string | null }
 export interface GrussAnlass {
   adrnr: string; name: string; vorname: string; art: GrussArt; zahl: number; datum: string; tage: number; rund: boolean;
   an: string; vorlage: VorlageArt; betreff: string; text: string;
+  /** das Mitglied möchte keinen Geburtstagsglückwunsch – senden geht dann nicht (Testmail schon) */
+  keinGruss: boolean;
 }
 
 /** Mitglied und Anlass prüfen und die Vorbelegung füllen */
@@ -48,6 +51,7 @@ export async function grussVorbereiten(db: Db, v: Verein, adrnr: string, art: Gr
   return {
     adrnr, name: condense(`${vorname} ${m.nachname ?? ''}`) || adrnr, vorname, art, zahl, datum, tage: tageZwischen(heute, datum), rund,
     an: k?.email ?? '', vorlage, betreff: einsetzen(t.betreff, werte), text: einsetzen(t.text, werte),
+    keinGruss: art === 'GEBURTSTAG' && await keinGruss(db, adrnr),
   };
 }
 
@@ -74,6 +78,9 @@ export async function grussSenden(db: Db, v: Verein, b: GrussEingabe, wer: Absen
   if (!b.betreff.trim()) throw new BusinessError('Bitte einen Betreff angeben.');
   if (!b.text.trim()) throw new BusinessError('Bitte einen Text angeben.');
   const a = await grussVorbereiten(db, v, b.adrnr, b.art, b.zahl, wer.name, heute);
+  if (a.keinGruss && !b.test) {
+    throw new BusinessError(`${a.name} möchte keinen Geburtstagsglückwunsch. Wenn sich das geändert hat, in der Liste „Glückwunsch erwünscht“ wieder einschalten.`);
+  }
   let an: string;
   if (b.test) {
     if (!wer.email) throw new BusinessError('Zu deinem Benutzer ist keine E-Mail-Adresse hinterlegt – die Testmail geht an sie.');
@@ -93,7 +100,7 @@ export async function grussSenden(db: Db, v: Verein, b: GrussEingabe, wer: Absen
   return { name: a.name, protokoll, text: b.test ? `Testmail an ${an} gesendet.${hinweis}` : `Glückwunsch an ${a.name} gesendet (${an}).${hinweis}` };
 }
 
-export interface HeuteErgebnis { gesendet: string[]; ohneMail: string[]; schon: string[]; fehler: string[]; text: string }
+export interface HeuteErgebnis { gesendet: string[]; ohneMail: string[]; schon: string[]; keinGruss: string[]; fehler: string[]; text: string }
 
 /** „Allen heute gratulieren“: Geburtstage von heute, denen noch niemand gratuliert hat – jeweils mit der Vorbelegung */
 export async function grussHeute(db: Db, v: Verein, wer: Absender, heute: string, motiv: string): Promise<HeuteErgebnis> {
@@ -101,8 +108,10 @@ export async function grussHeute(db: Db, v: Verein, wer: Absender, heute: string
   const jahr = Number(heute.slice(0, 4));
   const heutige = alleGeburtstage(await personenLesen(db), jahr, await cfgLesen(db), heute).filter((z) => z.tage === 0);
   const gruesse = await gruesseLesen(db);
-  const e: HeuteErgebnis = { gesendet: [], ohneMail: [], schon: [], fehler: [], text: '' };
+  const ohne = await keinGrussLesen(db);
+  const e: HeuteErgebnis = { gesendet: [], ohneMail: [], schon: [], keinGruss: [], fehler: [], text: '' };
   for (const z of heutige) {
+    if (ohne.has(z.adrnr)) { e.keinGruss.push(z.name); continue; }
     if (gruesse.has(anlassSchluessel(z.adrnr, z.art, z.zahl))) { e.schon.push(z.name); continue; }
     const a = await grussVorbereiten(db, v, z.adrnr, 'GEBURTSTAG', z.zahl, wer.name, heute);
     if (!a.an) { e.ohneMail.push(z.name); continue; }
@@ -115,6 +124,7 @@ export async function grussHeute(db: Db, v: Verein, wer: Absender, heute: string
     e.gesendet.length ? `Glückwunsch gesendet an ${e.gesendet.join(', ')}.` : 'Kein Glückwunsch gesendet.',
     e.schon.length ? `Schon gratuliert: ${e.schon.join(', ')}.` : '',
     e.ohneMail.length ? `Ohne E-Mail-Adresse: ${e.ohneMail.join(', ')}.` : '',
+    e.keinGruss.length ? `Möchte keinen Glückwunsch: ${e.keinGruss.join(', ')}.` : '',
     e.fehler.length ? `Nicht gesendet: ${e.fehler.join('; ')}` : '',
   ].filter(Boolean).join(' ');
   return e;
