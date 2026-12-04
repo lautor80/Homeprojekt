@@ -362,7 +362,7 @@ test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich
     assert.equal(v.body.betreff, 'Alles Gute zum Geburtstag, Hanna!');
     assert.ok(v.body.text.startsWith('Liebe Hanna,\n\n'), v.body.text);
     assert.match(v.body.text, new RegExp(`Seit ${JAHR - 10} gehörst du zur TCO-Familie – das sind schon 10 Jahre`));
-    assert.match(v.body.text, /gemeinsamen Stunden/);
+    assert.match(v.body.text, /gemeinsame Stunden/);
     assert.match(v.body.text, /Vera Vorstand/);
     assert.ok(!/\{[A-Za-z]+\}/.test(v.body.text));
     assert.equal((await vorstand('GET', `${J}/gruss?adrnr=0000000000&art=GEBURTSTAG&zahl=40`)).status, 404);
