@@ -153,12 +153,13 @@ export const anlassSchluessel = (adrnr: string, art: Art, zahl: number | null) =
  * Suche (alle Wörter im Namen oder in der Mitgliedsnummer), Filter „noch nicht geehrt“, „noch nicht gratuliert“ und Monat
  * (1–12, nach dem Tag des Anlasses) – für Liste, CSV und Druck gleich
  */
-export function filtern<T extends { name: string; mitglnrn?: string; ehrung?: unknown; gruss?: unknown; datum?: string }>(
+/** „noch nicht gratuliert“ zeigt nur, wem noch gratuliert werden kann – nicht, wer keinen Glückwunsch möchte (keinGruss) */
+export function filtern<T extends { name: string; mitglnrn?: string; ehrung?: unknown; gruss?: unknown; keinGruss?: boolean; datum?: string }>(
   zeilen: T[], f: { suche?: string; offen?: boolean; ungratuliert?: boolean; monat?: number | null },
 ): T[] {
   const worte = (f.suche ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   const mm = f.monat ? String(f.monat).padStart(2, '0') : null;
-  return zeilen.filter((z) => (!f.offen || !z.ehrung) && (!f.ungratuliert || !z.gruss) && (!mm || z.datum?.slice(5, 7) === mm)
+  return zeilen.filter((z) => (!f.offen || !z.ehrung) && (!f.ungratuliert || (!z.gruss && !z.keinGruss)) && (!mm || z.datum?.slice(5, 7) === mm)
     && worte.every((w) => `${z.name} ${z.mitglnrn ?? ''}`.toLowerCase().includes(w)));
 }
 

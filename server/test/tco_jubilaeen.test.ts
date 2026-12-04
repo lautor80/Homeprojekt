@@ -416,6 +416,38 @@ test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich
     assert.deepEqual([s.body.vorlage, s.body.betreff], ['jubilaeum', '25 Jahre TCO – danke, Silvio!']);
     assert.match(s.body.text, new RegExp(`Seit ${JAHR - 25} gehörst du zur TCO-Familie`));
 
+    // kein Geburtstagsglückwunsch: in der Liste umschalten (Recht „Gratulieren“ mit „Mitglieder anzeigen“), mit Änderungsbeleg
+    const THEO_ALTER = JAHR - GJ - 4;
+    assert.equal((await pflege('PUT', `${J}/wunsch`, { adrnr: THEO, gratulieren: false })).status, 403);
+    assert.equal((await vorstand('PUT', `${J}/wunsch`, { adrnr: '0000000000', gratulieren: false })).status, 404);
+    r = await vorstand('PUT', `${J}/wunsch`, { adrnr: THEO, gratulieren: false });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.text, 'Theo Heute möchte keinen Geburtstagsglückwunsch – vermerkt.');
+    assert.equal((await vorstand('PUT', `${J}/wunsch`, { adrnr: THEO, gratulieren: false })).status, 200, 'zweimal schadet nicht');
+    const [kg] = await sql`select geaendert_von from tco.kein_glueckwunsch where adrnr = ${THEO}`;
+    assert.equal(kg.geaendert_von, 'Vera Vorstand');
+    assert.ok((await sql`select 1 from core.change_header where object_type = 'KEIN_GLUECKWUNSCH' and object_key = ${THEO}`).length >= 1, 'Änderungsbeleg');
+    const ue = await vorstand('GET', J);
+    const zeile = (a: string) => (ue.body.alle as { adrnr: string; keinGruss: boolean }[]).find((x) => x.adrnr === a)!;
+    assert.deepEqual([zeile(THEO).keinGruss, zeile(HANNA).keinGruss], [true, false]);
+    assert.ok((ue.body.jubilaeen as { keinGruss: boolean }[]).every((x) => !x.keinGruss), 'nur Geburtstage');
+    const csvK = await vorstand('GET', `${J}/csv?liste=alle`);
+    assert.match(csvK.body, /Glückwunsch erwünscht/);
+    assert.match(csvK.body, /Theo Heute;[^\r\n]*;nein\r\n/);
+    const vt = await vorstand('GET', `${J}/gruss?adrnr=${THEO}&art=GEBURTSTAG&zahl=${THEO_ALTER}`);
+    assert.equal(vt.body.keinGruss, true);
+    const nein = await vorstand('POST', `${J}/gruss`, { adrnr: THEO, art: 'GEBURTSTAG', zahl: THEO_ALTER, an: 'theo@example.org', betreff: 'x', text: 'y', motiv: '' });
+    assert.equal(nein.status, 400);
+    assert.match(nein.body.message, /Theo Heute möchte keinen Geburtstagsglückwunsch/);
+    const vorher = mails.length;
+    r = await vorstand('POST', `${J}/gruss/heute`, { motiv: 'netz' });
+    assert.deepEqual([r.body.gesendet, r.body.keinGruss], [[], ['Theo Heute']]);
+    assert.match(r.body.text, /Möchte keinen Glückwunsch: Theo Heute/);
+    assert.equal(mails.length, vorher, 'keine Mail an Theo');
+    r = await vorstand('PUT', `${J}/wunsch`, { adrnr: THEO, gratulieren: true });
+    assert.equal(r.body.text, 'Theo Heute bekommt wieder Geburtstagsglückwünsche.');
+    assert.equal((await sql`select 1 from tco.kein_glueckwunsch where adrnr = ${THEO}`).length, 0);
+
     // Allen heute gratulieren: Theo bekommt die Vorlage, Hanna hat schon, Olaf ohne Adresse
     r = await vorstand('POST', `${J}/gruss/heute`, { motiv: 'netz' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -437,6 +469,7 @@ test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich
   } finally {
     server.close();
     await sql`delete from tco.mitglieder where adrnr in (${HANNA}, ${THEO}, ${OLAF})`;
+    await sql`delete from tco.kein_glueckwunsch where adrnr in (${HANNA}, ${THEO}, ${OLAF})`;
     // Anlegen und Löschen der Testmitglieder (Testdaten, nicht die App) erzeugen Änderungsbelege – nur diese zählen hier nicht
     belegeMitglieder += (await sql`select count(*)::int as n from core.change_header where object_type = 'MITGLIED' and object_key in (${HANNA}, ${THEO}, ${OLAF})`)[0].n;
   }

@@ -23,8 +23,11 @@ export const LISTE_TEXT: Record<Liste, string> = { alle: 'Alle Geburtstage', geb
 export interface EhrungKurz { id: number; geehrt_am: string; geehrt_von: string; notiz: string }
 export interface Ehrung extends EhrungKurz { adrnr: string; name: string; art: Art; zahl: number | null; jahr: number; anlass: string; text: string; erfasst_von: string }
 export interface GrussKurz { id: number; gesendet_am: string; gesendet_von: string; an: string }
-/** ehrung: festgehaltene Ehrung; gruss: letzter Glückwunsch per E-Mail; email: Adresse im Mitgliederstamm (nur mit Geburtsdaten-Recht) */
-export type Zeile = Anlass & { ehrung: EhrungKurz | null; gruss: GrussKurz | null; email: string };
+/**
+ * ehrung: festgehaltene Ehrung; gruss: letzter Glückwunsch per E-Mail; email: Adresse im Mitgliederstamm (nur mit Geburtsdaten-Recht);
+ * keinGruss: das Mitglied möchte keinen Geburtstagsglückwunsch (tco.kein_glueckwunsch, nur bei Geburtstagen)
+ */
+export type Zeile = Anlass & { ehrung: EhrungKurz | null; gruss: GrussKurz | null; email: string; keinGruss: boolean };
 export interface Uebersicht {
   jahr: number; heute: string; stufen: Stufen; tage: number;
   /** false = Geburtsdaten ausgeblendet (Recht „Mitglieder anzeigen“ fehlt) */
@@ -85,6 +88,28 @@ export async function gruesseLesen(db: Db): Promise<Map<string, GrussKurz>> {
     { id: Number(r.id), gesendet_am: r.gesendet_am, gesendet_von: r.gesendet_von, an: r.an }]));
 }
 
+/** Mitglieder, die keinen Geburtstagsglückwunsch möchten */
+export async function keinGrussLesen(db: Db): Promise<Set<string>> {
+  return new Set((await db`select adrnr from tco.kein_glueckwunsch`).map((r) => r.adrnr as string));
+}
+
+/** möchte keinen Geburtstagsglückwunsch? */
+export async function keinGruss(db: Db, adrnr: string): Promise<boolean> {
+  return (await db`select 1 from tco.kein_glueckwunsch where adrnr = ${adrnr}`).length > 0;
+}
+
+/** in der Liste umschalten: gratulieren erwünscht (Eintrag weg) oder nicht (Eintrag mit Benutzer und Zeitpunkt) */
+export async function grussWunschSetzen(tx: Db, adrnr: string, gratulieren: boolean, wer: string): Promise<string> {
+  const [m] = await tx`select adrnr, vorname, nachname from tco.mitglieder where adrnr = ${adrnr}`;
+  if (!m) throw new BusinessError('Dieses Mitglied gibt es nicht.', 404);
+  if (gratulieren) await tx`delete from tco.kein_glueckwunsch where adrnr = ${adrnr}`;
+  else {
+    await tx`insert into tco.kein_glueckwunsch (adrnr, geaendert_von) values (${adrnr}, ${wer})
+             on conflict (adrnr) do nothing`;
+  }
+  return gratulieren ? `${nameVon(m)} bekommt wieder Geburtstagsglückwünsche.` : `${nameVon(m)} möchte keinen Geburtstagsglückwunsch – vermerkt.`;
+}
+
 async function glueckwuenscheLesen(db: Db, jahr: number): Promise<Glueckwunsch[]> {
   const rows = await db`select g.id, g.adrnr, g.art, g.zahl, g.an, g.betreff, g.gesendet_von, m.vorname, m.nachname,
                                to_char(g.gesendet_am at time zone 'Europe/Berlin', 'YYYY-MM-DD"T"HH24:MI') as gesendet_am_text from tco.glueckwuensche g left join tco.mitglieder m on m.adrnr = g.adrnr
@@ -94,14 +119,14 @@ async function glueckwuenscheLesen(db: Db, jahr: number): Promise<Glueckwunsch[]
 }
 
 export async function uebersicht(db: Db, jahr: number, heute: string, mitGeburtsdatum: boolean): Promise<Uebersicht> {
-  const [stufen, personen, ehrungen, gruesse] = [await cfgLesen(db), await personenLesen(db), await ehrungenLesen(db), await gruesseLesen(db)];
+  const [stufen, personen, ehrungen, gruesse, ohne] = [await cfgLesen(db), await personenLesen(db), await ehrungenLesen(db), await gruesseLesen(db), await keinGrussLesen(db)];
   const zu = new Map(ehrungen.map((e) => [anlassSchluessel(e.adrnr, e.art, e.zahl), e]));
   const mail = new Map(personen.map((p) => [p.adrnr, p.email ?? '']));
   const mit = (l: Anlass[]): Zeile[] => l.map((a) => {
     const k = anlassSchluessel(a.adrnr, a.art, a.zahl);
     const e = zu.get(k);
     return { ...a, ehrung: e ? { id: e.id, geehrt_am: e.geehrt_am, geehrt_von: e.geehrt_von, notiz: e.notiz } : null,
-      gruss: gruesse.get(k) ?? null, email: mitGeburtsdatum ? mail.get(a.adrnr) ?? '' : '' };
+      gruss: gruesse.get(k) ?? null, email: mitGeburtsdatum ? mail.get(a.adrnr) ?? '' : '', keinGruss: a.art === 'GEBURTSTAG' && ohne.has(a.adrnr) };
   });
   return {
     jahr, heute, stufen, tage: TAGE_DEMNAECHST, geburtsdatum: mitGeburtsdatum,
@@ -138,9 +163,10 @@ export function listeCsv(u: Uebersicht, a: Auswahl): { name: string; csv: string
   const q = (v: unknown) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const jub = a.liste === 'jubilaeen';
   const kopf = ['Datum', 'Name', 'Mitgl.-Nr.', 'Adr.-Nr.', jub ? 'Mitgliedsjahre' : 'Alter', 'Anlass', jub ? 'Eintritt' : 'Geburtsdatum', 'Stand', 'Geehrt am', 'Geehrt durch', 'Notiz',
-    'Glückwunsch gesendet am', 'Glückwunsch von'];
+    'Glückwunsch gesendet am', 'Glückwunsch von', ...(jub ? [] : ['Glückwunsch erwünscht'])];
   const daten = zeilen.map((z) => [dat(z.datum), z.name, z.mitglnrn, z.adrnr, z.zahl, anlassText(z.art, z.zahl), dat(z.basis), z.ehrung ? 'geehrt' : 'offen',
-    z.ehrung ? dat(z.ehrung.geehrt_am) : '', z.ehrung?.geehrt_von ?? '', z.ehrung?.notiz ?? '', z.gruss ? dat(z.gruss.gesendet_am.slice(0, 10)) : '', z.gruss?.gesendet_von ?? '']);
+    z.ehrung ? dat(z.ehrung.geehrt_am) : '', z.ehrung?.geehrt_von ?? '', z.ehrung?.notiz ?? '', z.gruss ? dat(z.gruss.gesendet_am.slice(0, 10)) : '', z.gruss?.gesendet_von ?? '',
+    ...(jub ? [] : [z.keinGruss ? 'nein' : 'ja'])]);
   return { name: titel, csv: `﻿${[kopf, ...daten].map((z) => z.map(q).join(';')).join('\r\n')}\r\n` };
 }
 

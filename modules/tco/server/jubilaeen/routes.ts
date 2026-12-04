@@ -7,7 +7,7 @@ import { asset, DB, vereinLesen } from '../verein.js';
 import { grussHeute, grussSenden, grussVorbereiten } from './gruss.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { MOTIVE } from './grusskarte.js';
-import { cfgLesen, cfgSichern, ehrungAendern, ehrungAnlegen, gruesseLesen, ehrungLoeschen, LISTEN, listeCsv, listeWaehlen, mitgliederAuswahl, uebersicht } from './logik.js';
+import { cfgLesen, cfgSichern, ehrungAendern, ehrungAnlegen, gruesseLesen, grussWunschSetzen, ehrungLoeschen, LISTEN, listeCsv, listeWaehlen, mitgliederAuswahl, uebersicht } from './logik.js';
 import { jubilaeenPdf } from './pdf.js';
 import { MAX_STUFE, VORGABE } from './regeln.js';
 
@@ -17,7 +17,8 @@ import { MAX_STUFE, VORGABE } from './regeln.js';
  *
  *  - tco.jubilaeen:display  Listen, CSV und Druckliste ansehen
  *  - tco.jubilaeen:edit     Ehrungen festhalten, ändern und zurücknehmen; Stufen pflegen (Einstellungen → TC Oberthal)
- *  - tco.jubilaeen:gratulieren  Glückwunsch per E-Mail zu Geburtstag und Vereinsjubiläum (gruss.ts) – nur zusammen mit „Mitglieder anzeigen“
+ *  - tco.jubilaeen:gratulieren  Glückwunsch per E-Mail zu Geburtstag und Vereinsjubiläum (gruss.ts) – nur zusammen mit „Mitglieder anzeigen“;
+ *                               auch je Mitglied festlegen, ob es zum Geburtstag gratuliert werden möchte (PUT /jubilaeen/wunsch)
  *
  * Öffentlich (ohne Anmeldung, für die E-Mail): GET /jubilaeen/bild/<logo|sandplatz|konfetti|netz>.png – Vereinslogo und Motive, ohne persönliche Daten.
  *
@@ -141,6 +142,12 @@ export async function jubilaeenRoutes(app: FastifyInstance) {
       }
     }
     return { text, protokoll: r.protokoll };
+  });
+
+  /** je Mitglied: Geburtstagsglückwunsch erwünscht oder nicht (in der Liste umschaltbar) */
+  app.put('/jubilaeen/wunsch', gratulieren, async (req) => {
+    const b = z.object({ adrnr: z.string().trim().min(1).max(20), gratulieren: z.boolean() }).parse(req.body);
+    return { text: await change(req, (tx) => grussWunschSetzen(tx, b.adrnr, b.gratulieren, wer(req)), { action: 'KEIN_GLUECKWUNSCH' }) };
   });
 
   /** „Allen heute gratulieren“: Geburtstage von heute ohne Glückwunsch, jeweils mit der Vorbelegung */

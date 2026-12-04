@@ -463,6 +463,10 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'kein_glueckwunsch', gruppe: G.verein, titel: 'Kein Geburtstagsglückwunsch gewünscht', tabelle: 'tco.kein_glueckwunsch', bezug: 'adrnr', art: 'adrnr',
+    felder: [{ spalte: 'geaendert_am', titel: 'Vermerkt am', art: 'zeitpunkt' }, { spalte: 'geaendert_von', titel: 'Vermerkt von' }],
+  },
+  {
     id: 'inventar_ausleihe', gruppe: G.verein, titel: 'Inventar: Ausleihen', tabelle: 'tco.inv_ausleihe', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.inv_gegenstand g on g.id = t.gegenstand_id', sortierung: 't.ausgegeben_am, t.id',
     felder: [

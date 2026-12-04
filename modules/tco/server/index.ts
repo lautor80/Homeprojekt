@@ -513,6 +513,7 @@ const tco: ServerModule = {
     { type: 'MG_AENDERUNG', text: 'Beitragswechsel/Jugendtraining durch das Mitglied (Freigabe)', permission: P_MG.display },
     { type: 'EHRUNG', text: 'Ehrung eines Mitglieds (Geburtstag, Vereinsjubiläum, Sonstiges)', permission: P_MG.display },
     { type: 'JUBILAEEN_CFG', text: 'Einstellungen Geburtstage und Jubiläen (Stufen)', permission: P_JUB.display },
+    { type: 'KEIN_GLUECKWUNSCH', text: 'Mitglied möchte keinen Geburtstagsglückwunsch', permission: P_MG.display },
     { type: 'TCO_MAILTEXT', text: 'E-Mail-Text des Vereins', permission: P.stammdaten },
     { type: 'SCHADEN', text: 'Schadensmeldung', permission: P_IH.display },
     { type: 'IH_ANLAGE', text: 'Anlage (Instandhaltung)', permission: P_IH.display },
