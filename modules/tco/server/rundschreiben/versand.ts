@@ -165,6 +165,54 @@ export async function versandWiederaufnehmen(
   return offen;
 }
 
+// ---------------------------------------------------------------- Terminierter Versand
+/**
+ * Rundschreiben mit Versandzeitpunkt (geplant_am, z. B. Einladung zur Generalversammlung aus den Vorstandssitzungen):
+ * Ist der Zeitpunkt erreicht und das Rundschreiben noch ein Entwurf, wird der Versand ausgelöst – mit der Empfängerliste
+ * dieses Augenblicks und dem Absender, der den Versand geplant hat. Gelingt das nicht (z. B. kein Empfänger, Mailversand
+ * nicht eingerichtet), bleibt es Entwurf, der Zeitpunkt wird gelöscht und der Grund steht als Hinweis daran.
+ * Job „tco.rundschreiben.wiederaufnahme“ (regelmäßig).
+ */
+export async function geplanteAusloesen(log?: { warn: (o: unknown, t: string) => void; info: (o: unknown, t: string) => void }): Promise<{ ids: number[]; fehler: string[] }> {
+  const faellig = await DB`select id, betreff, geplant_von, geplant_email from tco.rundschreiben
+                            where status = 'ENTWURF' and geplant_am is not null and geplant_am <= now() order by geplant_am, id`;
+  const ids: number[] = [];
+  const fehler: string[] = [];
+  for (const r of faellig) {
+    const id = Number(r.id);
+    const wer = { name: (r.geplant_von as string) || 'system', email: (r.geplant_email as string) || null };
+    try {
+      await withChange({ ...SYSTEM, username: wer.name, action: 'RUNDSCHREIBEN_GEPLANT' }, async (tx) => {
+        const erg = await empfaengerLesen(tx, auswahlAus((await tx`select auswahl from tco.rundschreiben where id = ${id}`)[0]?.auswahl));
+        await versandAusloesen(tx, id, wer, erg.empfaenger.length);
+        await tx`update tco.rundschreiben set geplant_am = null where id = ${id}`;
+      });
+      ids.push(id);
+      log?.info({ rundschreiben: id }, 'Rundschreiben: terminierter Versand ausgelöst');
+      void versandStarten(id, log);
+    } catch (e) {
+      const grund = (e as Error).message;
+      fehler.push(`Rundschreiben ${id} („${r.betreff as string}“): ${grund}`);
+      await withChange({ ...SYSTEM, action: 'RUNDSCHREIBEN_GEPLANT' }, (tx) => tx`
+        update tco.rundschreiben set geplant_am = null, hinweis = ${`Terminierter Versand nicht ausgelöst: ${grund}`}, geaendert_am = now()
+         where id = ${id} and status = 'ENTWURF'`);
+      log?.warn({ rundschreiben: id, err: grund }, 'Rundschreiben: terminierter Versand nicht ausgelöst');
+    }
+  }
+  return { ids, fehler };
+}
+
+/** Versand zu einem Zeitpunkt planen bzw. (zeitpunkt null) die Planung aufheben – nur für Entwürfe */
+export async function versandPlanen(tx: Db, id: number, zeitpunkt: string | null, wer: Ausloeser): Promise<void> {
+  const [rs] = await tx`select status from tco.rundschreiben where id = ${id} for update`;
+  if (!rs) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
+  if (rs.status !== 'ENTWURF') throw new BusinessError('Dieses Rundschreiben wurde bereits gesendet.', 409);
+  if (zeitpunkt && Date.parse(zeitpunkt) <= Date.now()) throw new BusinessError('Der Versandzeitpunkt liegt in der Vergangenheit.');
+  await tx`update tco.rundschreiben set geplant_am = ${zeitpunkt}, geplant_von = ${zeitpunkt ? wer.name : null}, geplant_email = ${zeitpunkt ? wer.email : null},
+                                        hinweis = null, geaendert_am = now(), geaendert_von = ${wer.name}
+            where id = ${id}`;
+}
+
 // ---------------------------------------------------------------- Auslösen, Fortsetzen, Wiederholen
 export interface Ausloeser { name: string; email: string | null }
 

@@ -11,7 +11,15 @@ export const STATUS_TEXT: Record<Status, string> = {
   GEPLANT: 'Geplant', LAEUFT: 'Sitzung läuft', ENTWURF: 'Protokoll im Entwurf', FREIGEGEBEN: 'Freigegeben',
 };
 export const TEILNAHME_TEXT: Record<Teilnahme, string> = { OFFEN: 'offen', ANWESEND: 'anwesend', ENTSCHULDIGT: 'entschuldigt', FEHLT: 'fehlt' };
-export const ART_TEXT = { VORSTAND: 'Vorstandssitzung', ERWEITERT: 'Erweiterte Vorstandssitzung' } as const;
+export const ARTEN = ['VORSTAND', 'ERWEITERT', 'GV', 'AO_GV'] as const;
+export type Art = (typeof ARTEN)[number];
+export const ART_TEXT: Record<Art, string> = {
+  VORSTAND: 'Vorstandssitzung', ERWEITERT: 'Erweiterte Vorstandssitzung', GV: 'Generalversammlung', AO_GV: 'Außerordentliche Generalversammlung',
+};
+/** Nummernreihe: Vorstandssitzungen „VS <jahr>/<lfd>“, Generalversammlungen „GV <jahr>“ */
+export type Reihe = 'VS' | 'GV';
+export const istGv = (art: string | null | undefined) => art === 'GV' || art === 'AO_GV';
+export const reiheVon = (art: string | null | undefined): Reihe => (istGv(art) ? 'GV' : 'VS');
 
 /** erlaubte Statuswechsel; zurück aus „Freigegeben“ nur mit dem Recht zur Freigabe (prüft die Route) */
 export const UEBERGAENGE: Record<Status, Status[]> = {
@@ -21,7 +29,9 @@ export const UEBERGAENGE: Record<Status, Status[]> = {
   FREIGEGEBEN: ['ENTWURF'],
 };
 
-export const sitzungNr = (jahr: number, lfd: number) => `VS ${jahr}/${String(lfd).padStart(2, '0')}`;
+/** Nummer der Sitzung; Generalversammlungen: „GV 2027“, eine weitere im selben Jahr „GV 2027/2“ */
+export const sitzungNr = (jahr: number, lfd: number, reihe: string | null = 'VS') =>
+  reihe === 'GV' ? `GV ${jahr}${lfd > 1 ? `/${lfd}` : ''}` : `VS ${jahr}/${String(lfd).padStart(2, '0')}`;
 export const beschlussNr = (jahr: number, lfd: number) => `B ${jahr}/${String(lfd).padStart(3, '0')}`;
 
 /**
@@ -219,4 +229,121 @@ export const TOP_STATUS_TEXT = { OFFEN: 'offen', ERLEDIGT: 'abgeschlossen', VERT
 export function verlaufKurz(l: { sitzung_nr: string; datum: string; status: keyof typeof TOP_STATUS_TEXT }[]): string {
   const d = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
   return l.map((v) => `${v.sitzung_nr} vom ${d(v.datum)} (${TOP_STATUS_TEXT[v.status]})`).join('; ');
+}
+
+// ---------------------------------------------------------------- Generalversammlung
+
+export interface Wahlturnus { wahl_letzte: number; wahl_turnus: number }
+
+/** Wahljahr: im Turnus ab dem Jahr der letzten Wahl (zuletzt 2026, alle 3 Jahre → 2029, 2032 …) */
+export function istWahljahr(jahr: number, w: Wahlturnus): boolean {
+  const t = Math.max(1, Math.trunc(w.wahl_turnus));
+  return (((jahr - w.wahl_letzte) % t) + t) % t === 0;
+}
+
+/** nächstes Wahljahr ab `jahr` (dieses Jahr eingeschlossen) */
+export function naechstesWahljahr(jahr: number, w: Wahlturnus): number {
+  let j = jahr;
+  while (!istWahljahr(j, w)) j++;
+  return j;
+}
+
+export const TOP_NEUWAHLEN = 'Neuwahlen';
+export const TOP_EHRUNGEN = 'Ehrungen, Verschiedenes, Wünsche, Anträge';
+
+/** Tagesordnung einer Generalversammlung; „Neuwahlen“ nur im Wahljahr. Außerordentliche: nur Rahmen, Punkte nach Anlass. */
+export function gvTagesordnung(art: 'GV' | 'AO_GV', jahr: number, w: Wahlturnus): { titel: string; verantwortlich: string | null }[] {
+  const eroeffnung = { titel: 'Begrüßung, Eröffnung und Genehmigung der Tagesordnung', verantwortlich: 'Präsident' };
+  if (art === 'AO_GV') return [eroeffnung, { titel: 'Verschiedenes, Wünsche, Anträge', verantwortlich: null }];
+  return [
+    eroeffnung,
+    { titel: 'Bericht des Präsidenten / Vizepräsidenten', verantwortlich: 'Präsident / Vizepräsident' },
+    { titel: 'Bericht des Kassenwartes', verantwortlich: 'Kassenwart' },
+    { titel: 'Bericht des Kassenprüfers', verantwortlich: 'Kassenprüfer' },
+    { titel: 'Bericht des Sportwartes', verantwortlich: 'Sportwart' },
+    { titel: 'Bericht des Jugendwartes', verantwortlich: 'Jugendwart' },
+    { titel: 'Antrag auf Entlastung des Vorstandes', verantwortlich: null },
+    ...(istWahljahr(jahr, w) ? [{ titel: TOP_NEUWAHLEN, verantwortlich: 'Wahlleiter' }] : []),
+    { titel: TOP_EHRUNGEN, verantwortlich: 'Präsident' },
+  ];
+}
+
+/** Tagesordnungspunkt für die Ehrungen (erster, dessen Titel mit „Ehrung“ beginnt) */
+export const istEhrungsTop = (titel: string) => /^\s*ehrung/i.test(titel);
+
+/**
+ * Zeitraum für die Ehrungsvorschläge: Jubiläen nach der letzten Generalversammlung bis einschließlich dieser.
+ * Ohne frühere Generalversammlung im Portal: das Jahr vor dieser (Vortag des Vorjahrestags + 1).
+ */
+export function ehrungsZeitraum(datum: string, letzteGv: string | null): { von: string; bis: string } {
+  if (letzteGv && letzteGv < datum) return { von: tagDanach(letzteGv), bis: datum };
+  const vj = Number(datum.slice(0, 4)) - 1;
+  const vorjahr = datum.slice(5) === '02-29' ? `${vj}-02-28` : `${vj}${datum.slice(4)}`;
+  return { von: tagDanach(vorjahr), bis: datum };
+}
+
+function tagDanach(iso: string): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+export interface EhrungVorschlag { adrnr: string; name: string; mitglnrn: string; jahre: number; datum: string; eintritt: string; geehrt_am: string | null }
+
+const datText = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
+export const EHRUNG_ANFANG = '<!-- Ehrungsvorschlag -->';
+export const EHRUNG_ENDE = '<!-- /Ehrungsvorschlag -->';
+
+/** Block mit den zu Ehrenden für den Protokolltext (zwischen Markierungen, damit er sich erneuern lässt) */
+export function ehrungsBlock(l: EhrungVorschlag[], z: { von: string; bis: string }): string {
+  const kopf = `**Ehrungen – Vereinsjubiläen vom ${datText(z.von)} bis ${datText(z.bis)}:**`;
+  const zeilen = l.length
+    ? [...l].sort((a, b) => b.jahre - a.jahre || a.name.localeCompare(b.name, 'de')).map((e) => `- ${e.name} – ${e.jahre} Jahre Mitglied (seit ${datText(e.eintritt)})`)
+    : ['- keine Vereinsjubiläen in diesem Zeitraum'];
+  return [EHRUNG_ANFANG, kopf, '', ...zeilen, EHRUNG_ENDE].join('\n');
+}
+
+/** Block im Text ersetzen bzw. vorn einfügen – übriger Protokolltext bleibt */
+export function blockEinsetzen(text: string | null | undefined, block: string): string {
+  const t = text ?? '';
+  const a = t.indexOf(EHRUNG_ANFANG);
+  const e = t.indexOf(EHRUNG_ENDE);
+  if (a >= 0 && e > a) return `${t.slice(0, a)}${block}${t.slice(e + EHRUNG_ENDE.length)}`;
+  return t.trim() ? `${block}\n\n${t}` : block;
+}
+
+const WOCHENTAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+export const wochentag = (iso: string) => WOCHENTAG[new Date(`${iso}T12:00:00Z`).getUTCDay()];
+
+/** Vorschlag für Betreff und Text der Einladung (Platzhalter {Anrede}, {Verein} setzt das Rundschreiben je Empfänger ein) */
+export function einladungVorschlag(s: { art: Art; datum: string; beginn: string | null; ort: string | null; titel: string }, tops: string[]): { betreff: string; text: string } {
+  const gv = istGv(s.art);
+  const was = ART_TEXT[s.art];
+  const wann = `${wochentag(s.datum)}, ${datText(s.datum)}${s.beginn ? `, ${s.beginn} Uhr` : ''}`;
+  const zeilen = [
+    '{Anrede},',
+    '',
+    gv ? `hiermit laden wir Sie herzlich zur ${s.art === 'AO_GV' ? 'außerordentlichen' : 'ordentlichen'} Generalversammlung des {Verein} ein.`
+      : `hiermit lade ich Dich herzlich zur ${was} ein.`,
+    '',
+    `Termin: ${wann}`,
+    ...(s.ort ? [`Ort: ${s.ort}`] : []),
+    '',
+    'Tagesordnung:',
+    ...tops.map((t, i) => `${i + 1}. ${t}`),
+    '',
+    ...(gv ? ['Anträge zur Generalversammlung bitten wir rechtzeitig vor der Versammlung schriftlich beim Vorstand einzureichen.', '', 'Mit sportlichen Grüßen', 'Der Vorstand']
+      : ['Viele Grüße']),
+  ];
+  return { betreff: `Einladung: ${gv ? was : s.titel} am ${datText(s.datum)}`, text: zeilen.join('\n') };
+}
+
+/** Prüft den Versandzeitpunkt der Einladung: Warnung, wenn die Einladungsfrist vor einer Generalversammlung unterschritten wird */
+export function fristHinweis(art: Art, datum: string, versand: string, fristTage: number): string | null {
+  if (!istGv(art) || fristTage <= 0) return null;
+  const tage = Math.round((Date.parse(`${datum}T12:00:00Z`) - Date.parse(`${versand.slice(0, 10)}T12:00:00Z`)) / 86_400_000);
+  return tage < fristTage
+    ? `Zwischen Versand (${datText(versand.slice(0, 10))}) und Versammlung liegen nur ${tage} Tag${tage === 1 ? '' : 'e'} – die Einladungsfrist beträgt ${fristTage} Tage (Einstellungen).`
+    : null;
 }

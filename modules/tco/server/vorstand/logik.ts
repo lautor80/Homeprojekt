@@ -15,8 +15,8 @@ import { mdZaehlen, type MdProtokoll } from './markdown.js';
 import { themenZuordnen, vorschlaegeEinplanen } from './themen.js';
 import { automatischVerketten, verlaufLesen, type VerlaufPunkt } from './verlauf.js';
 import {
-  ART_TEXT, beschlussfaehig, beschlussNr, ergebnisAus, personZuordnen, sitzungNr, STATUS_TEXT, UEBERGAENGE, verantwortlicheAnzeigen, verlaufTeilen,
-  type Ergebnis, type Person, type Status, type Teilnahme,
+  ART_TEXT, beschlussfaehig, beschlussNr, ergebnisAus, gvTagesordnung, istGv, personZuordnen, reiheVon, sitzungNr, STATUS_TEXT, UEBERGAENGE,
+  verantwortlicheAnzeigen, verlaufTeilen, type Art, type Ergebnis, type Person, type Reihe, type Status, type Teilnahme,
 } from './regeln.js';
 
 export const P_VS = { display: 'tco.vorstand:display', edit: 'tco.vorstand:edit', approve: 'tco.vorstand:approve' };
@@ -30,11 +30,20 @@ const tagZeit = (z: unknown) => (z ? new Date(z as string).toISOString() : null)
 
 // ---------------------------------------------------------------- Vorstand (Mitgliedergruppe)
 
-export async function cfgLesen(db: Db): Promise<{ gruppe_id: number | null; gruppe: string | null; automatisch: boolean }> {
-  const [c] = await db`select c.gruppe_id, g.name from tco.vs_cfg c left join tco.kal_gruppen g on g.id = c.gruppe_id where c.id = 1`;
-  if (c?.gruppe_id) return { gruppe_id: Number(c.gruppe_id), gruppe: c.name as string, automatisch: false };
+/** Generalversammlung: Wahlturnus, Einladungsfrist und Checkliste (Einstellungen der App) */
+export interface GvCfg { wahl_letzte: number; wahl_turnus: number; gv_frist_tage: number; gv_checkliste_id: number | null }
+export interface Cfg extends GvCfg { gruppe_id: number | null; gruppe: string | null; automatisch: boolean }
+
+export async function cfgLesen(db: Db): Promise<Cfg> {
+  const [c] = await db`select c.gruppe_id, g.name, c.wahl_letzte, c.wahl_turnus, c.gv_frist_tage, c.gv_checkliste_id
+                         from tco.vs_cfg c left join tco.kal_gruppen g on g.id = c.gruppe_id where c.id = 1`;
+  const gv: GvCfg = {
+    wahl_letzte: Number(c?.wahl_letzte ?? 2026), wahl_turnus: Number(c?.wahl_turnus ?? 3), gv_frist_tage: Number(c?.gv_frist_tage ?? 14),
+    gv_checkliste_id: c?.gv_checkliste_id == null ? null : Number(c.gv_checkliste_id),
+  };
+  if (c?.gruppe_id) return { gruppe_id: Number(c.gruppe_id), gruppe: c.name as string, automatisch: false, ...gv };
   const [g] = await db`select id, name from tco.kal_gruppen where lower(trim(name)) = 'vorstand' order by (parent_id is null) desc, id limit 1`;
-  return { gruppe_id: g ? Number(g.id) : null, gruppe: (g?.name as string) ?? null, automatisch: true };
+  return { gruppe_id: g ? Number(g.id) : null, gruppe: (g?.name as string) ?? null, automatisch: true, ...gv };
 }
 
 /**
@@ -57,12 +66,21 @@ async function verantwortlicheNormal(db: Db, v: string | null | undefined): Prom
   return t ? verantwortlicheAnzeigen(t, await namensPersonen(db)) : null;
 }
 
-export async function cfgSpeichern(tx: Db, gruppeId: number | null) {
+export async function cfgSpeichern(tx: Db, gruppeId: number | null, gv?: Partial<GvCfg>) {
   if (gruppeId != null) {
     const [g] = await tx`select 1 from tco.kal_gruppen where id = ${gruppeId}`;
     if (!g) throw new BusinessError('Die Mitgliedergruppe gibt es nicht (mehr).');
   }
   await tx`insert into tco.vs_cfg (id, gruppe_id) values (1, ${gruppeId}) on conflict (id) do update set gruppe_id = excluded.gruppe_id`;
+  if (!gv) return;
+  if (gv.gv_checkliste_id != null) {
+    const [c] = await tx`select 1 from tco.cl_checklisten where id = ${gv.gv_checkliste_id}`;
+    if (!c) throw new BusinessError('Die Checkliste gibt es nicht (mehr).');
+  }
+  await tx`update tco.vs_cfg set wahl_letzte = coalesce(${gv.wahl_letzte ?? null}::int, wahl_letzte), wahl_turnus = coalesce(${gv.wahl_turnus ?? null}::int, wahl_turnus),
+                                 gv_frist_tage = coalesce(${gv.gv_frist_tage ?? null}::int, gv_frist_tage),
+                                 gv_checkliste_id = ${gv.gv_checkliste_id === undefined ? tx`gv_checkliste_id` : gv.gv_checkliste_id}
+            where id = 1`;
 }
 
 export interface VorstandMitglied extends Person { name: string; rolle: string | null }
@@ -89,7 +107,7 @@ export async function vorstandLesen(db: Db, gruppeId: number | null): Promise<Vo
 // ---------------------------------------------------------------- Lesen
 
 export interface Sitzung {
-  id: number; nr: string; jahr: number; lfd: number; titel: string; art: 'VORSTAND' | 'ERWEITERT'; art_text: string;
+  id: number; nr: string; jahr: number; lfd: number; titel: string; art: Art; art_text: string; reihe: Reihe;
   datum: string; beginn: string | null; ende: string | null; ort: string | null;
   status: Status; status_text: string; leitung: string | null; protokoll_von: string | null; bemerkung: string | null; importiert: boolean;
   freigegeben_am: string | null; freigegeben_von: string | null; geaendert_am: string; geaendert_von: string | null;
@@ -118,7 +136,7 @@ export interface SitzungDetail extends Sitzung {
 }
 
 const SITZUNG_SQL = (db: Db) => db`
-  s.id, s.jahr, s.lfd, s.titel, s.art, s.status, s.leitung, s.protokoll_von, s.bemerkung, s.importiert, s.freigegeben_am, s.freigegeben_von,
+  s.id, s.jahr, s.lfd, s.reihe, s.titel, s.art, s.status, s.leitung, s.protokoll_von, s.bemerkung, s.importiert, s.freigegeben_am, s.freigegeben_von,
   s.geaendert_am, s.geaendert_von, s.event_id,
   coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) as datum,
   to_char(case when e.id is not null and not e.ganztags then (e.beginn at time zone 'Europe/Berlin')::time else s.beginn end, 'HH24:MI') as beginn,
@@ -129,10 +147,10 @@ const SITZUNG_SQL = (db: Db) => db`
   (select count(*) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'ABSAGE')::int as e_absagen`;
 
 function sitzungAus(r: Record<string, unknown>): Sitzung {
-  const status = r.status as Status, art = r.art as 'VORSTAND' | 'ERWEITERT';
+  const status = r.status as Status, art = r.art as Art;
   return {
-    id: Number(r.id), nr: sitzungNr(Number(r.jahr), Number(r.lfd)), jahr: Number(r.jahr), lfd: Number(r.lfd), titel: r.titel as string,
-    art, art_text: ART_TEXT[art], datum: r.datum as string, beginn: (r.beginn as string) ?? null, ende: (r.ende as string) ?? null, ort: (r.ort as string) ?? null,
+    id: Number(r.id), nr: sitzungNr(Number(r.jahr), Number(r.lfd), r.reihe as string), jahr: Number(r.jahr), lfd: Number(r.lfd), titel: r.titel as string,
+    art, art_text: ART_TEXT[art], reihe: reiheVon(art), datum: r.datum as string, beginn: (r.beginn as string) ?? null, ende: (r.ende as string) ?? null, ort: (r.ort as string) ?? null,
     status, status_text: STATUS_TEXT[status], leitung: (r.leitung as string) ?? null, protokoll_von: (r.protokoll_von as string) ?? null,
     bemerkung: (r.bemerkung as string) ?? null, importiert: !!r.importiert,
     freigegeben_am: tagZeit(r.freigegeben_am), freigegeben_von: (r.freigegeben_von as string) ?? null,
@@ -220,14 +238,14 @@ export interface BeschlussZeile extends Eintrag { sitzung_id: number; sitzung_nr
 export async function beschluesseLesen(db: Db, f: { jahr?: number | null; suche?: string | null } = {}): Promise<BeschlussZeile[]> {
   const q = leer(f.suche) ? `%${f.suche!.trim()}%` : null;
   const rows = await db`
-    select ${EINTRAG_SQL(db)}, s.id as sitzung_id, s.jahr as s_jahr, s.lfd as s_lfd, s.titel as s_titel, t.titel as t_titel,
+    select ${EINTRAG_SQL(db)}, s.id as sitzung_id, s.jahr as s_jahr, s.lfd as s_lfd, s.reihe as s_reihe, s.titel as s_titel, t.titel as t_titel,
            coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) as s_datum
       from tco.vs_eintraege x join tco.vs_tops t on t.id = x.top_id join tco.vs_sitzungen s on s.id = t.sitzung_id
       left join tco.kal_events e on e.id = s.event_id
      where x.art = 'BESCHLUSS' and (${f.jahr ?? null}::int is null or x.nr_jahr = ${f.jahr ?? null}::int)
        and (${q}::text is null or x.text ilike ${q} or t.titel ilike ${q})
      order by x.nr_jahr desc, x.nr_lfd desc`;
-  return rows.map((r) => ({ ...eintragAus(r), sitzung_id: Number(r.sitzung_id), sitzung_nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd)),
+  return rows.map((r) => ({ ...eintragAus(r), sitzung_id: Number(r.sitzung_id), sitzung_nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd), r.s_reihe as string),
     sitzung_titel: r.s_titel as string, datum: r.s_datum as string, top: r.t_titel as string }));
 }
 
@@ -244,7 +262,7 @@ export function aufgabeStand(erledigt: boolean, faellig: string | null, stichtag
 /** Aufgaben aus allen Sitzungen; offen = nur nicht erledigte */
 export async function aufgabenLesen(db: Db, f: { offen?: boolean } = {}): Promise<AufgabeZeile[]> {
   const rows = await db`
-    select ${EINTRAG_SQL(db)}, s.id as sitzung_id, s.jahr as s_jahr, s.lfd as s_lfd, t.titel as t_titel,
+    select ${EINTRAG_SQL(db)}, s.id as sitzung_id, s.jahr as s_jahr, s.lfd as s_lfd, s.reihe as s_reihe, t.titel as t_titel,
            coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) as s_datum
       from tco.vs_eintraege x join tco.vs_tops t on t.id = x.top_id join tco.vs_sitzungen s on s.id = t.sitzung_id
       left join tco.kal_events e on e.id = s.event_id
@@ -255,7 +273,7 @@ export async function aufgabenLesen(db: Db, f: { offen?: boolean } = {}): Promis
   return rows.map((r) => {
     const e = eintragAus(r);
     e.verantwortlich = verantwortlicheAnzeigen(e.verantwortlich, personen);
-    return { ...e, sitzung_id: Number(r.sitzung_id), sitzung_nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd)), datum: r.s_datum as string,
+    return { ...e, sitzung_id: Number(r.sitzung_id), sitzung_nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd), r.s_reihe as string), datum: r.s_datum as string,
       top: r.t_titel as string, stand: aufgabeStand(!!e.erledigt_am, e.faellig, h) };
   });
 }
@@ -273,7 +291,7 @@ export async function eventsZurAuswahl(db: Db) {
 
 // ---------------------------------------------------------------- Schreiben: Sitzung
 
-async function sitzungFuerAenderung(tx: Db, id: number, o: { auchFreigegeben?: boolean } = {}) {
+export async function sitzungFuerAenderung(tx: Db, id: number, o: { auchFreigegeben?: boolean } = {}) {
   const [s] = await tx`select id, status, jahr from tco.vs_sitzungen where id = ${id} for update`;
   if (!s) throw new BusinessError('Die Sitzung gibt es nicht (mehr).', 404);
   if (s.status === 'FREIGEGEBEN' && !o.auchFreigegeben) {
@@ -292,15 +310,15 @@ async function sitzungZuTop(tx: Db, topId: number) {
   return Number(t.sitzung_id);
 }
 
-async function naechsteLfd(tx: Db, jahr: number) {
+async function naechsteLfd(tx: Db, jahr: number, reihe: Reihe) {
   // gegen gleichzeitiges Anlegen: Sperre je Jahr
   await tx`select pg_advisory_xact_lock(hashtext('tco.vs_sitzungen'), ${jahr})`;
-  const [n] = await tx`select coalesce(max(lfd), 0) + 1 as n from tco.vs_sitzungen where jahr = ${jahr}`;
+  const [n] = await tx`select coalesce(max(lfd), 0) + 1 as n from tco.vs_sitzungen where jahr = ${jahr} and reihe = ${reihe}`;
   return Number(n.n);
 }
 
 /**
- * Nummern der Sitzungen (VS <jahr>/<lfd>) neu ordnen: je Jahr aufsteigend nach dem Datum der Sitzung (bei verknüpfter
+ * Nummern der Sitzungen (VS <jahr>/<lfd>, GV <jahr>) neu ordnen: je Reihe und Jahr aufsteigend nach dem Datum der Sitzung (bei verknüpfter
  * Veranstaltung deren Datum), bei gleichem Datum nach Beginn und Anlage; das Jahr ist das Jahr dieses Datums.
  * Nach jedem Anlegen, Import, Löschen und jeder Änderung von Datum oder Veranstaltung aufrufen. Ändert nur abweichende Zeilen.
  */
@@ -308,8 +326,8 @@ export async function nummernOrdnen(tx: Db): Promise<number> {
   await tx`lock table tco.vs_sitzungen in share row exclusive mode`;
   const neu = (db: Db) => db`
     select x.id, extract(year from x.d)::int as jahr,
-           row_number() over (partition by extract(year from x.d) order by x.d, x.beginn nulls last, x.id)::int as lfd
-      from (select s.id, s.beginn, coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) as d
+           row_number() over (partition by x.reihe, extract(year from x.d) order by x.d, x.beginn nulls last, x.id)::int as lfd
+      from (select s.id, s.reihe, s.beginn, coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) as d
               from tco.vs_sitzungen s left join tco.kal_events e on e.id = s.event_id) x`;
   // erst die abweichenden Nummern freimachen (eindeutig je Jahr), dann setzen
   const weg = await tx`update tco.vs_sitzungen s set lfd = -s.id
@@ -351,19 +369,21 @@ export async function rueckmeldungenUebernehmen(tx: Db, sitzungId: number): Prom
 }
 
 export interface KopfEingabe {
-  titel: string; art: 'VORSTAND' | 'ERWEITERT'; datum: string; beginn?: string | null; ende?: string | null; ort?: string | null;
+  titel: string; art: Art; datum: string; beginn?: string | null; ende?: string | null; ort?: string | null;
   leitung?: string | null; protokoll_von?: string | null; bemerkung?: string | null;
 }
 
 /** Veranstaltung im Vereinskalender für die Sitzung anlegen (Kategorie Sitzung, Gruppe Vorstand, An-/Abmeldung) */
-export async function eventFuerSitzung(tx: Db, s: { titel: string; datum: string; beginn: string | null; ende: string | null; ort: string | null }, wer: string, vergangen = false): Promise<number> {
+export async function eventFuerSitzung(tx: Db, s: { titel: string; datum: string; beginn: string | null; ende: string | null; ort: string | null; art?: Art }, wer: string, vergangen = false): Promise<number> {
   const cfg = await cfgLesen(tx);
+  // Generalversammlung: Veranstaltung für alle Mitglieder (keine Gruppe), Vorstandssitzung: Gruppe Vorstand
+  const gruppe = istGv(s.art) ? null : cfg.gruppe_id;
   const beginn = s.beginn ?? '19:00';
   const [n] = await tx`
     insert into tco.kal_events (titel, ort, kategorie, beginn, ende, ganztags, anmeldung, gruppen, teilnehmer_sichtbar, erstellt_von)
     values (${s.titel}, ${s.ort}, 'SITZUNG', (${s.datum}::date + ${beginn}::time) at time zone 'Europe/Berlin',
             case when ${s.ende}::text is null then null else (${s.datum}::date + ${s.ende}::time) at time zone 'Europe/Berlin' end,
-            ${!s.beginn}, ${!vergangen}, ${cfg.gruppe_id ? `{${cfg.gruppe_id}}` : '{}'}::int[], true, ${wer})
+            ${!s.beginn}, ${!vergangen}, ${gruppe ? `{${gruppe}}` : '{}'}::int[], true, ${wer})
     returning id`;
   return Number(n.id);
 }
@@ -380,8 +400,17 @@ async function eventPruefen(tx: Db, eventId: number, sitzungId: number | null) {
  * Vertagte Punkte aus dem Themenparkplatz werden als Thema neu zugeordnet (samt Anlagen); danach werden die Themen
  * eingeplant, in deren Zeitraum die Sitzung fällt.
  */
-async function tagesordnungVorschlagen(tx: Db, sitzungId: number, datum: string, wer: string) {
-  const [vor] = await tx`select id, jahr, lfd from tco.vs_sitzungen where id <> ${sitzungId} and datum < ${datum}::date order by datum desc, id desc limit 1`;
+async function tagesordnungVorschlagen(tx: Db, sitzungId: number, datum: string, wer: string, art: Art = 'VORSTAND') {
+  if (istGv(art)) {
+    // Generalversammlung: feste Tagesordnung, „Neuwahlen“ nur im Wahljahr – ohne Themenparkplatz und vertagte Punkte des Vorstands
+    const cfg = await cfgLesen(tx);
+    let p = 0;
+    for (const t of gvTagesordnung(art as 'GV' | 'AO_GV', Number(datum.slice(0, 4)), cfg)) {
+      await tx`insert into tco.vs_tops (sitzung_id, pos, titel, verantwortlich) values (${sitzungId}, ${p++}, ${t.titel}, ${t.verantwortlich})`;
+    }
+    return;
+  }
+  const [vor] = await tx`select id, jahr, lfd from tco.vs_sitzungen where id <> ${sitzungId} and reihe = 'VS' and datum < ${datum}::date order by datum desc, id desc limit 1`;
   const titel = ['Begrüßung und Feststellung der Beschlussfähigkeit'];
   if (vor) titel.push(`Genehmigung des Protokolls ${sitzungNr(Number(vor.jahr), Number(vor.lfd))}`);
   const vertagt = vor ? await tx`select t.titel, t.verantwortlich, coalesce(t.kette, t.id) as kette, th.id as thema_id from tco.vs_tops t left join tco.vs_themen th on th.top_id = t.id
@@ -407,8 +436,8 @@ export async function sitzungAnlegen(tx: Db, e: KopfEingabe & { event_id?: numbe
     d = { datum: ev.datum as string, beginn: ev.ganztags ? d.beginn : (ev.beginn as string), ende: ev.ganztags ? d.ende : ((ev.ende as string) ?? d.ende), ort: (ev.ort as string) ?? d.ort };
   }
   const jahr = Number(d.datum.slice(0, 4));
-  const lfd = await naechsteLfd(tx, jahr);
-  const eventId = e.event_id ?? (e.event_anlegen ? await eventFuerSitzung(tx, { titel: e.titel.trim(), ...d }, wer) : null);
+  const lfd = await naechsteLfd(tx, jahr, reiheVon(e.art));
+  const eventId = e.event_id ?? (e.event_anlegen ? await eventFuerSitzung(tx, { titel: e.titel.trim(), ...d, art: e.art }, wer) : null);
   const [r] = await tx`
     insert into tco.vs_sitzungen (jahr, lfd, titel, art, datum, beginn, ende, ort, event_id, leitung, protokoll_von, bemerkung, erstellt_von, geaendert_von)
     values (${jahr}, ${lfd}, ${e.titel.trim()}, ${e.art}, ${d.datum}, ${d.beginn}, ${d.ende}, ${d.ort}, ${eventId}, ${leer(e.leitung)}, ${leer(e.protokoll_von) ?? wer},
@@ -418,24 +447,52 @@ export async function sitzungAnlegen(tx: Db, e: KopfEingabe & { event_id?: numbe
   await nummernOrdnen(tx);
   await vorstandEintragen(tx, id);
   if (eventId) await rueckmeldungenUebernehmen(tx, id);
-  if (e.vorlage !== false) await tagesordnungVorschlagen(tx, id, d.datum, wer);
+  if (e.vorlage !== false) await tagesordnungVorschlagen(tx, id, d.datum, wer, e.art);
+  await checklisteAbgleichen(tx, id, wer);
   return id;
+}
+
+/**
+ * Generalversammlung: Checkliste aus den Einstellungen mit dem Tag der Versammlung zuordnen (cl_bezuege mit Termin) bzw.
+ * Termin und Bezeichnung nachziehen. Andere Sitzungsarten: eine vorhandene Zuordnung bleibt (Erledigtes geht nicht verloren).
+ */
+export async function checklisteAbgleichen(tx: Db, id: number, wer: string): Promise<void> {
+  const [s] = await tx`select s.art, s.titel, s.checkliste_bezug_id, coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum)::text as datum
+                         from tco.vs_sitzungen s left join tco.kal_events e on e.id = s.event_id where s.id = ${id}`;
+  if (!s) return;
+  const bezeichnung = `${s.titel as string}`.slice(0, 200);
+  if (s.checkliste_bezug_id) {
+    await tx`update tco.cl_bezuege set termin = ${s.datum as string}, bezeichnung = ${bezeichnung} where id = ${s.checkliste_bezug_id} and termin is not null`;
+    return;
+  }
+  if (!istGv(s.art as string)) return;
+  const cfg = await cfgLesen(tx);
+  if (!cfg.gv_checkliste_id) return;
+  const [b] = await tx`insert into tco.cl_bezuege (checkliste_id, termin, bezeichnung) values (${cfg.gv_checkliste_id}, ${s.datum as string}, ${bezeichnung}) returning id`;
+  await tx`update tco.vs_sitzungen set checkliste_bezug_id = ${b.id} where id = ${id}`;
+  await tx`update tco.cl_checklisten set geaendert_am = now(), geaendert_von = ${wer} where id = ${cfg.gv_checkliste_id}`;
 }
 
 export async function sitzungAendern(tx: Db, id: number, e: KopfEingabe, wer: string) {
   await sitzungFuerAenderung(tx, id);
   await tx`
-    update tco.vs_sitzungen set titel = ${e.titel.trim()}, art = ${e.art}, datum = ${e.datum}, beginn = ${leer(e.beginn)}, ende = ${leer(e.ende)},
+    update tco.vs_sitzungen set titel = ${e.titel.trim()}, art = ${e.art}, datum = ${e.datum},
+           -- andere Nummernreihe (Vorstandssitzung ↔ Generalversammlung): Nummer freimachen, nummernOrdnen vergibt sie neu
+           lfd = case when reihe is distinct from ${reiheVon(e.art)} then -id else lfd end, beginn = ${leer(e.beginn)}, ende = ${leer(e.ende)},
            ort = ${leer(e.ort)}, leitung = ${leer(e.leitung)}, protokoll_von = ${leer(e.protokoll_von)}, bemerkung = ${leer(e.bemerkung)},
            geaendert_am = now(), geaendert_von = ${wer}
      where id = ${id}`;
   await nummernOrdnen(tx);
+  await checklisteAbgleichen(tx, id, wer);
 }
 
 export async function sitzungLoeschen(tx: Db, id: number) {
   const s = await sitzungFuerAenderung(tx, id);
   if (s.status !== 'GEPLANT' && s.status !== 'ENTWURF') throw new BusinessError('Löschen geht nur bei geplanten Sitzungen und Protokollen im Entwurf.');
+  const [b] = await tx`select checkliste_bezug_id as id from tco.vs_sitzungen where id = ${id}`;
   await tx`delete from tco.vs_sitzungen where id = ${id}`;
+  // Checklisten-Zuordnung der Sitzung mit entfernen, solange darin nichts abgehakt ist (sonst bleibt sie in der App Checklisten)
+  if (b?.id) await tx`delete from tco.cl_bezuege x where x.id = ${b.id} and not exists (select 1 from tco.cl_erledigt e where e.bezug_id = x.id)`;
   await nummernOrdnen(tx);
 }
 
@@ -445,8 +502,8 @@ export async function eventSetzen(tx: Db, id: number, o: { event_id?: number | n
   let eventId = o.event_id ?? null;
   if (eventId) await eventPruefen(tx, eventId, id);
   else if (o.anlegen) {
-    const [s] = await tx`select titel, datum, to_char(beginn, 'HH24:MI') as beginn, to_char(ende, 'HH24:MI') as ende, ort from tco.vs_sitzungen where id = ${id}`;
-    eventId = await eventFuerSitzung(tx, { titel: s.titel as string, datum: s.datum as string, beginn: (s.beginn as string) ?? null, ende: (s.ende as string) ?? null, ort: (s.ort as string) ?? null }, wer);
+    const [s] = await tx`select titel, art, datum, to_char(beginn, 'HH24:MI') as beginn, to_char(ende, 'HH24:MI') as ende, ort from tco.vs_sitzungen where id = ${id}`;
+    eventId = await eventFuerSitzung(tx, { titel: s.titel as string, datum: s.datum as string, beginn: (s.beginn as string) ?? null, ende: (s.ende as string) ?? null, ort: (s.ort as string) ?? null, art: s.art as Art }, wer);
   }
   // beim Lösen die Daten der Veranstaltung in die Sitzung übernehmen, damit Datum und Ort erhalten bleiben
   await tx`
@@ -459,6 +516,7 @@ export async function eventSetzen(tx: Db, id: number, o: { event_id?: number | n
      where s.id = ${id} and e.id = s.event_id`;
   await tx`update tco.vs_sitzungen set event_id = ${eventId}, geaendert_am = now(), geaendert_von = ${wer} where id = ${id}`;
   await nummernOrdnen(tx);
+  await checklisteAbgleichen(tx, id, wer);
   if (eventId) await rueckmeldungenUebernehmen(tx, id);
   return eventId;
 }
@@ -709,9 +767,9 @@ export async function importAusfuehren(tx: Db, dateien: ImportDatei[], o: { schr
     let veranstaltung: ImportZeile['veranstaltung'] = null;
     if (!p.datum) status = 'FEHLER';
     else {
-      const [dup] = await tx`select s.id, s.jahr, s.lfd from tco.vs_sitzungen s left join tco.kal_events e on e.id = s.event_id
+      const [dup] = await tx`select s.id, s.jahr, s.lfd, s.reihe from tco.vs_sitzungen s left join tco.kal_events e on e.id = s.event_id
                               where s.art = ${p.art} and coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) = ${p.datum}::date limit 1`;
-      if (dup) { status = 'DUPLIKAT'; hinweise.push(`Sitzung ${sitzungNr(Number(dup.jahr), Number(dup.lfd))} am selben Tag ist schon vorhanden`); }
+      if (dup) { status = 'DUPLIKAT'; hinweise.push(`Sitzung ${sitzungNr(Number(dup.jahr), Number(dup.lfd), dup.reihe as string)} am selben Tag ist schon vorhanden`); }
       else if (gesehen.has(`${p.datum}|${p.art}`)) { status = 'DUPLIKAT'; hinweise.push('Eine andere Datei dieses Imports hat dasselbe Datum'); }
       const [ev] = await tx`select e.id, e.titel from tco.kal_events e
                              where (e.beginn at time zone 'Europe/Berlin')::date = ${p.datum ?? null}::date
@@ -737,8 +795,8 @@ export async function importAusfuehren(tx: Db, dateien: ImportDatei[], o: { schr
     // ---- übernehmen
     const datum = p.datum!;
     const jahr = Number(datum.slice(0, 4));
-    const lfd = await naechsteLfd(tx, jahr);
-    const eventId = veranstaltung?.id ?? (o.veranstaltung ? await eventFuerSitzung(tx, { titel, datum, beginn: p.beginn, ende: p.ende, ort: p.ort }, wer, true) : null);
+    const lfd = await naechsteLfd(tx, jahr, reiheVon(p.art));
+    const eventId = veranstaltung?.id ?? (o.veranstaltung ? await eventFuerSitzung(tx, { titel, datum, beginn: p.beginn, ende: p.ende, ort: p.ort, art: p.art }, wer, true) : null);
     const [s] = await tx`
       insert into tco.vs_sitzungen (jahr, lfd, titel, art, datum, beginn, ende, ort, event_id, status, leitung, protokoll_von, bemerkung, importiert,
                                     freigegeben_am, freigegeben_von, erstellt_von, geaendert_von)
@@ -810,11 +868,11 @@ export async function aufgaben(db: Db, o: { aufgaben: boolean; freigabe: boolean
     }
   }
   if (o.freigabe) {
-    const rows = await db`select s.id, s.jahr, s.lfd, s.titel, s.datum, s.geaendert_am from tco.vs_sitzungen s where s.status = 'ENTWURF' order by s.datum`;
+    const rows = await db`select s.id, s.jahr, s.lfd, s.reihe, s.titel, s.datum, s.geaendert_am from tco.vs_sitzungen s where s.status = 'ENTWURF' order by s.datum`;
     for (const r of rows) {
       out.push({
         key: `VS_FREIGABE:${r.id}`, bereich: 'Vorstand', icon: 'approvals', state: 'Information',
-        titel: `Protokoll freigeben: ${sitzungNr(Number(r.jahr), Number(r.lfd))}`, text: `${r.titel} vom ${dat(r.datum as string)} wartet auf die Freigabe.`,
+        titel: `Protokoll freigeben: ${sitzungNr(Number(r.jahr), Number(r.lfd), r.reihe as string)}`, text: `${r.titel} vom ${dat(r.datum as string)} wartet auf die Freigabe.`,
         datum: r.datum as string, pfad: `/tco/vorstand?sitzung=${r.id}`,
       });
     }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Button, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, ProgressIndicator,
   Select, Text, TextArea,
@@ -30,12 +31,14 @@ type Status = 'ENTWURF' | 'VERSAND' | 'ANGEHALTEN' | 'FERTIG';
 interface Zaehler { gesamt: number; offen: number; gesendet: number; fehler: number; ohne_mail: number }
 interface Auswahl { alle: boolean; gruppen: number[]; alter: '' | 'ERWACHSENE' | 'JUGEND'; arten: string[]; dazu: string[]; ohne: string[]; rollen: string[] }
 type Modus = 'ALLE' | 'GRUPPEN' | 'ROLLEN';
-interface ListenZeile { id: number; betreff: string; status: Status; erstellt_von: string | null; geaendert_am: string; gesendet_am: string | null; gesendet_von: string | null; zaehler: Zaehler }
+interface ListenZeile { id: number; betreff: string; status: Status; erstellt_von: string | null; geaendert_am: string; gesendet_am: string | null; gesendet_von: string | null; zaehler: Zaehler; geplant_am?: string | null }
 interface Anhang { id: number; dateiname: string; mime: string; groesse: number }
 interface Kopf {
   id: number; betreff: string; text: string; antwort_an: string | null; auswahl: Auswahl; status: Status; hinweis: string | null; kopie_von: number | null;
   erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null; gesendet_am: string | null; gesendet_von: string | null;
   absender: string | null; fertig_am: string | null; paperless_id: number | null; anhaenge: Anhang[]; zaehler: Zaehler;
+  /** terminierter Versand (z. B. Einladung aus den Vorstandssitzungen) */
+  geplant_am?: string | null; geplant_von?: string | null;
 }
 interface Werte {
   gruppen: { id: number; name: string; pfad: string; ebene: number; gesamt: number }[]; arten: { art: string; text: string; anzahl: number }[];
@@ -69,7 +72,9 @@ export function Rundschreiben() {
   const [liste, setListe] = useState<ListenZeile[] | null>(null);
   const [paperless, setPaperless] = useState(false);
   const [mail, setMail] = useState(true);
-  const [id, setId] = useState<number | null>(null);
+  // Direktlink ?id=<Nr.> (z. B. Einladung aus den Vorstandssitzungen)
+  const [params] = useSearchParams();
+  const [id, setId] = useState<number | null>(() => Number(params.get('id')) || null);
   const [error, setError] = useState<string | null>(null);
 
   const laden = useCallback(() => api.get<{ liste: ListenZeile[]; mail: boolean; paperless: boolean }>(RS)
@@ -105,7 +110,7 @@ export function Rundschreiben() {
             {liste?.map((z) => (
               <ListItemStandard key={z.id} data-id={z.id} type="Active" selected={z.id === id}
                                 icon={z.status === 'ENTWURF' ? 'edit' : z.status === 'FERTIG' ? 'email' : 'paper-plane'}
-                                description={z.status === 'ENTWURF' ? `Entwurf · geändert ${zeit(z.geaendert_am)}` : `${zeit(z.gesendet_am)} · ${z.gesendet_von ?? ''}`}
+                                description={z.status === 'ENTWURF' ? (z.geplant_am ? `Entwurf · terminiert für ${zeit(z.geplant_am)}` : `Entwurf · geändert ${zeit(z.geaendert_am)}`) : `${zeit(z.gesendet_am)} · ${z.gesendet_von ?? ''}`}
                                 additionalText={z.status === 'ENTWURF' ? '' : z.status === 'FERTIG' ? (z.zaehler.fehler ? mehrzahl(z.zaehler.fehler, 'Fehler', 'Fehler') : `${z.zaehler.gesendet} gesendet`) : STATUS[z.status].text}
                                 additionalTextState={z.status === 'ENTWURF' ? 'None' : z.zaehler.fehler || z.status === 'ANGEHALTEN' ? 'Critical' : z.status === 'FERTIG' ? 'Positive' : 'Information'}>
                 {z.betreff || '(ohne Betreff)'}
@@ -226,7 +231,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
     <>
       <ObjectHeader title={k.betreff || 'Neues Rundschreiben'} icon="edit"
                     subtitle={`Entwurf · angelegt von ${k.erstellt_von ?? '–'}${k.kopie_von ? ` · Vorlage: Rundschreiben ${k.kopie_von}` : ''}`}
-                    status={<><ObjectStatus state="None">Entwurf</ObjectStatus>{geaendert && <ObjectStatus state="Critical">nicht gesichert</ObjectStatus>}</>}
+                    status={<><ObjectStatus state="None">Entwurf</ObjectStatus>{k.geplant_am && <ObjectStatus state="Information">terminiert für {zeit(k.geplant_am)}{k.geplant_von ? ` (${k.geplant_von})` : ''}</ObjectStatus>}{geaendert && <ObjectStatus state="Critical">nicht gesichert</ObjectStatus>}</>}
                     actions={<ChangeHistoryButton objectType="RUNDSCHREIBEN" objectKey={String(id)} />} />
       {edit && (
         <FlexBox wrap="Wrap" style={{ gap: '0.5rem', margin: '0.5rem 0' }}>

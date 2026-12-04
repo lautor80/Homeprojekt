@@ -170,8 +170,9 @@ export const TCO_JOBS: JobDef[] = [
   },
   {
     id: 'tco.rundschreiben.wiederaufnahme',
-    text: 'Rundschreiben: unterbrochenen Versand fortsetzen',
-    beschreibung: 'Setzt den Versand von Rundschreiben fort, an denen seit 10 Minuten niemand mehr arbeitet (Neustart oder Absturz des Portals). '
+    text: 'Rundschreiben: terminierten Versand auslösen, unterbrochenen fortsetzen',
+    beschreibung: 'Löst Rundschreiben aus, deren Versandzeitpunkt erreicht ist (z. B. Einladung zur Generalversammlung, terminiert in den Vorstandssitzungen). '
+      + 'Setzt außerdem den Versand von Rundschreiben fort, an denen seit 10 Minuten niemand mehr arbeitet (Neustart oder Absturz des Portals). '
       + 'Die beim Abbruch gerade bearbeitete E-Mail wird nicht erneut gesendet, sondern als Fehler gezeigt. Der Versand selbst läuft im Hintergrund weiter.',
     bereich: 'Mitglieder → Rundschreiben',
     standardPlan: { art: 'intervall', minuten: 5 },
@@ -179,12 +180,18 @@ export const TCO_JOBS: JobDef[] = [
     ausfuehren: async (ctx) => {
       const aus = abgeschaltet(ctx, appAus('Rundschreiben') ?? funktionAus('tco.rundschreiben.versand', 'Rundschreiben senden'));
       if (aus) return aus;
-      const { versandWiederaufnehmen } = await import('./rundschreiben/versand.js');
+      const { geplanteAusloesen, versandWiederaufnehmen } = await import('./rundschreiben/versand.js');
       const log = protokoll(ctx);
+      const geplant = await geplanteAusloesen(log);
+      for (const f of geplant.fehler) ctx.log(f, 'warnung');
       const ids = await versandWiederaufnehmen(log, { ruheMinuten: 10 });
       log.ende();
-      if (!ids.length) return nichts(ctx, 'Kein unterbrochener Versand.');
-      return `Versand fortgesetzt: Rundschreiben ${ids.join(', ')}.`;
+      if (!ids.length && !geplant.ids.length && !geplant.fehler.length) return nichts(ctx, 'Kein terminierter oder unterbrochener Versand.');
+      return [
+        geplant.ids.length ? `Terminierter Versand ausgelöst: Rundschreiben ${geplant.ids.join(', ')}.` : '',
+        geplant.fehler.length ? `${geplant.fehler.length} terminierter Versand nicht ausgelöst.` : '',
+        ids.length ? `Versand fortgesetzt: Rundschreiben ${ids.join(', ')}.` : '',
+      ].filter(Boolean).join(' ');
     },
   },
 

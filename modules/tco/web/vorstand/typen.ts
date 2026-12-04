@@ -8,8 +8,15 @@ export type Ergebnis = 'ANGENOMMEN' | 'ABGELEHNT';
 export type Stand = 'ERLEDIGT' | 'UEBERFAELLIG' | 'BALD' | 'OFFEN';
 
 export interface EventKurz { id: number; titel: string; beginn: string; ende: string | null; ort: string | null; abgesagt: boolean; zusagen: number; absagen: number }
+/** Sitzungsarten: Vorstandssitzung, erweiterte Vorstandssitzung, (außerordentliche) Generalversammlung */
+export type Art = 'VORSTAND' | 'ERWEITERT' | 'GV' | 'AO_GV';
+export const ART_TEXT: Record<Art, string> = {
+  VORSTAND: 'Vorstandssitzung', ERWEITERT: 'Erweiterte Vorstandssitzung', GV: 'Generalversammlung', AO_GV: 'Außerordentliche Generalversammlung',
+};
+export const istGv = (a: Art | string | null | undefined) => a === 'GV' || a === 'AO_GV';
+
 export interface Sitzung {
-  id: number; nr: string; jahr: number; lfd: number; titel: string; art: 'VORSTAND' | 'ERWEITERT'; art_text: string;
+  id: number; nr: string; jahr: number; lfd: number; titel: string; art: Art; art_text: string; reihe: 'VS' | 'GV';
   datum: string; beginn: string | null; ende: string | null; ort: string | null;
   status: Status; status_text: string; leitung: string | null; protokoll_von: string | null; bemerkung: string | null; importiert: boolean;
   freigegeben_am: string | null; freigegeben_von: string | null; geaendert_am: string; geaendert_von: string | null; event: EventKurz | null;
@@ -45,7 +52,7 @@ export interface SitzungDetail extends Sitzung {
 export interface EventWahl { id: number; titel: string; kategorie: string; beginn: string; ort: string | null; abgesagt: boolean; sitzung_id: number | null }
 export interface Uebersicht {
   sitzungen: SitzungZeile[]; jahre: number[];
-  cfg: { gruppe_id: number | null; gruppe: string | null; automatisch: boolean };
+  cfg: { gruppe_id: number | null; gruppe: string | null; automatisch: boolean; wahl_letzte: number; wahl_turnus: number; gv_frist_tage: number; gv_checkliste_id: number | null };
   vorstand: { adrnr: string; name: string; rolle: string | null }[];
   events: EventWahl[]; gruppen: { id: number; name: string; parent_id: number | null }[];
   status_text: Record<Status, string>; teilnahme_text: Record<Teilnahme, string>; pflege: boolean; freigabe: boolean;
@@ -89,3 +96,29 @@ export const abstimmung = (e: { ja: number | null; nein: number | null; enthaltu
   const z = [e.ja != null && `Ja ${e.ja}`, e.nein != null && `Nein ${e.nein}`, e.enthaltung != null && `Enth. ${e.enthaltung}`].filter(Boolean).join(' · ');
   return z;
 };
+
+// ---------------------------------------------------------------- Generalversammlung und Einladung
+export interface EhrungVorschlag { adrnr: string; name: string; mitglnrn: string; jahre: number; datum: string; eintritt: string; geehrt_am: string | null }
+export interface ChecklistenSchritt {
+  id: number; titel: string; beschreibung: string | null; verantwortlich: string | null; termin_text: string; ebene: number; nr: string; blatt: boolean;
+  faellig: string | null; stand: 'ERLEDIGT' | 'UEBERFAELLIG' | 'BALD' | 'OFFEN' | string; erledigt: { am: string; von: string | null; notiz: string | null } | null;
+}
+export interface EinladungStand {
+  id: number; betreff: string; status: string; hinweis: string | null; geplant_am: string | null; geplant_von: string | null;
+  gesendet_am: string | null; gesendet_von: string | null;
+  zaehler: { gesamt: number; gesendet: number; offen: number; fehler: number; ohne_mail: number } | null;
+}
+export interface GvDaten {
+  gv: boolean;
+  ehrungen: { zeitraum: { von: string; bis: string }; letzte_gv: { id: number; nr: string; datum: string } | null; vorschlaege: EhrungVorschlag[]; vermerkbar: boolean } | null;
+  checkliste: { checkliste_id: number; titel: string; bezug_id: number; schritte: ChecklistenSchritt[]; fortschritt: { erledigt: number; gesamt: number } } | null;
+  einladung: { vorschlag: { betreff: string; text: string; an: 'MITGLIEDER' | 'TEILNEHMER' }; rundschreiben: EinladungStand | null; frist_tage: number; datum: string };
+  darf: { ehren: boolean; einladen: boolean; senden: boolean; rundschreiben: boolean };
+}
+
+/** Wahljahr im Turnus ab der letzten Wahl (wie server/vorstand/regeln.ts) */
+type Turnus = { wahl_letzte: number; wahl_turnus: number };
+const istWahljahr = (jahr: number, w: Turnus) => { const t = Math.max(1, w.wahl_turnus); return (((jahr - w.wahl_letzte) % t) + t) % t === 0; };
+export const wahljahr = Object.assign(istWahljahr, {
+  naechstes: (jahr: number, w: Turnus) => { let j = jahr; while (!istWahljahr(j, w)) j++; return j; },
+});
