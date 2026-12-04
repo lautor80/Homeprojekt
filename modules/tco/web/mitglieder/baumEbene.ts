@@ -8,7 +8,7 @@
  *    Vertrag ändert daran nichts.
  * Ringe (A unter B und B unter A) werden aufgelöst: die vertragsbezogene Ebene entfällt dann.
  */
-export interface EbenePerson { adrnr: string; zahlt_ueber: string }
+export interface EbenePerson { adrnr: string; zahlt_ueber?: string }
 export interface EbeneVertrag { adrnr: string; zahler_adrnr: string; laeuft: boolean; vertragende: string | null; vertragbegin: string | null }
 
 export interface Ebene {
