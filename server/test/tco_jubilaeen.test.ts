@@ -194,7 +194,7 @@ test('CSV und Druckliste: Suche und Filter „noch nicht geehrt“ wirken wie in
   let r = await vorstand('GET', `${J}/csv?liste=jubilaeen&jahr=${JAHR}`);
   assert.equal(r.status, 200);
   const zeilen = String(r.body).replace(/^﻿/, '').trim().split('\r\n');
-  assert.equal(zeilen[0], 'Datum;Name;Mitgl.-Nr.;Adr.-Nr.;Mitgliedsjahre;Anlass;Eintritt;Stand;Geehrt am;Geehrt durch;Notiz');
+  assert.equal(zeilen[0], 'Datum;Name;Mitgl.-Nr.;Adr.-Nr.;Mitgliedsjahre;Anlass;Eintritt;Stand;Geehrt am;Geehrt durch;Notiz;Glückwunsch gesendet am;Glückwunsch von');
   assert.equal(zeilen.length, 2);
   assert.match(zeilen[1], new RegExp(`^15\\.03\\.${JAHR};Silvio Silber;9262;${SILBER};25;25 Jahre Mitglied;15\\.03\\.${JAHR - 25};geehrt;.*;1\\. Vorsitzender;Ehrennadel in Silber, Urkunde$`));
   // noch nicht geehrt: Silvio fällt heraus
@@ -437,6 +437,8 @@ test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich
   } finally {
     server.close();
     await sql`delete from tco.mitglieder where adrnr in (${HANNA}, ${THEO}, ${OLAF})`;
+    // Anlegen und Löschen der Testmitglieder (Testdaten, nicht die App) erzeugen Änderungsbelege – nur diese zählen hier nicht
+    belegeMitglieder += (await sql`select count(*)::int as n from core.change_header where object_type = 'MITGLIED' and object_key in (${HANNA}, ${THEO}, ${OLAF})`)[0].n;
   }
 });
 
