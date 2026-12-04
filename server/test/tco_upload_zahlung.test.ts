@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { epcText } from '../../modules/tco/server/upload/epc.js';
-import { folgeText, optionWert, sapLeer, statusOffen } from '../../modules/tco/server/fi/ueberweisung-regeln.js';
+import { betragVorschlag, folgeText, optionWert, sapLeer, statusOffen } from '../../modules/tco/server/fi/ueberweisung-regeln.js';
 
 test('EPC-QR-Code: Aufbau, Betrag, optionale Felder, Längen', () => {
   const z = { empfaenger: 'Vera Vorstand', iban: 'DE89 3704 0044 0532 0130 00', bic: 'cobadeffxxx', betrag: 49.9, zweck: 'Erstattung Bälle' };
@@ -36,4 +36,11 @@ test('Überweisung an Einreicher: Status „Offen“ in der Selektion, „gezahl
   assert.equal(optionWert(opts, 'gezahlt'), 's2', 'Auswahlfeld: Kennung der Option, Schreibweise egal');
   assert.equal(optionWert(['Offen', 'gezahlt'], 'gezahlt'), 1, 'ältere Auswahlfelder: Index');
   assert.equal(optionWert(opts, 'storniert'), null);
+});
+
+test('Betrag für den QR-Code: Eingabe vor Betragsfeld des Paperless-Dokuments, gerundet, 0/leer ohne Betrag', () => {
+  assert.equal(betragVorschlag(12.5, 87.13), 12.5, 'eingegebener Betrag geht vor');
+  assert.equal(betragVorschlag(null, 87.134), 87.13);
+  assert.equal(betragVorschlag(null, -23.4), 23.4, 'Gutschrift mit ihrem Betrag');
+  assert.deepEqual([betragVorschlag(null, null), betragVorschlag(null, 0), betragVorschlag(null, 0.004), betragVorschlag(null, NaN)], [null, null, null, null]);
 });
