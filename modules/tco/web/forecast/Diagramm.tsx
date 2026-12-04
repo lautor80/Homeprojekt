@@ -1,4 +1,5 @@
-/** Säulendiagramm Basisjahr gegen Forecast je Monat – wie BUILD_BARS_SVG der SAP-App, ohne Zusatzbibliothek */
+/** Säulendiagramm Basisjahr gegen Forecast je Monat – wie BUILD_BARS_SVG der SAP-App, ohne Zusatzbibliothek; rechts oben „Zur Folie“ */
+import { FOLIEN_FARBE, FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../vorstand/ZurFolie';
 
 const C1 = 'var(--sapChart_OrderedColor_1, #0070F2)';
 const C2 = 'var(--sapChart_OrderedColor_2, #E76500)';
@@ -11,8 +12,15 @@ const kurz = (v: number) => (Math.abs(v) >= 1000 ? `${(v / 1000).toLocaleString(
 
 export interface Punkt { label: string; val1: number; val2: number }
 
-export function BalkenDiagramm({ titel, name1, name2, punkte }: { titel: string; name1: string; name2: string; punkte: Punkt[] }) {
+export function BalkenDiagramm({ titel, name1, name2, punkte, zurFolie }: { titel: string; name1: string; name2: string; punkte: Punkt[]; zurFolie?: ZurFolieInfo | false }) {
   if (!punkte.length) return null;
+  const folie = folieInfo(zurFolie, {
+    titel,
+    daten: () => festwerte(titel, 'SAEULEN', punkte.map((p) => p.label), [
+      { name: name1, werte: punkte.map((p) => p.val1), farbe: FOLIEN_FARBE.blau },
+      { name: name2, werte: punkte.map((p) => p.val2), farbe: FOLIEN_FARBE.orange },
+    ]),
+  });
   const w = 800, h = 300, ml = 66, mr = 20, mt = 52, mb = 40;
   const pw = w - ml - mr, ph = h - mt - mb, y0 = mt + ph;
   const max = Math.max(1, ...punkte.flatMap((p) => [p.val1, p.val2]));
@@ -21,6 +29,7 @@ export function BalkenDiagramm({ titel, name1, name2, punkte }: { titel: string;
   const x = (i: number) => ml + (pw * (2 * i + 1)) / (2 * n);
   const hgt = (v: number) => (v > 0 ? (v / max) * ph : 0);
   return (
+    <FolienEcke zurFolie={folie} maxWidth={900}>
     <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', maxWidth: 900 }} fontFamily="var(--sapFontFamily)" role="img" aria-label={titel}>
       {[0, 1, 2, 3, 4].map((k) => {
         const y = mt + (ph * k) / 4;
@@ -46,5 +55,6 @@ export function BalkenDiagramm({ titel, name1, name2, punkte }: { titel: string;
       <rect x={ml + 140} y={28} width={14} height={9} fill={C2} rx={2} />
       <text x={ml + 160} y={36} fontSize={11} fill={TEXT}>{name2}</text>
     </svg>
+    </FolienEcke>
   );
 }

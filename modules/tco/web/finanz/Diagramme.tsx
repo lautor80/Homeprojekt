@@ -1,4 +1,5 @@
-/** SVG-Diagramme für Einnahmen & Ausgaben – nach BUILD_BARS_SVG der SAP-App, ohne Zusatzbibliothek */
+/** SVG-Diagramme für Einnahmen & Ausgaben – nach BUILD_BARS_SVG der SAP-App, ohne Zusatzbibliothek; rechts oben „Zur Folie“ (Festwerte) */
+import { FOLIEN_FARBE, FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../vorstand/ZurFolie';
 
 const C1 = 'var(--sapChart_OrderedColor_1, #0070F2)';
 const C2 = 'var(--sapChart_OrderedColor_2, #E76500)';
@@ -14,8 +15,15 @@ const kurz = (v: number) => (Math.abs(v) >= 1000 ? `${fmt(v / 1000, 1)}k` : fmt(
 export interface BalkenPunkt { label: string; val1: number; val2: number }
 
 /** Zwei Säulen je Punkt (z. B. Einnahmen und Ausgaben je Monat) mit Raster, Achsen und Legende */
-export function BalkenDiagramm({ titel, name1, name2, punkte, schmal = false }: { titel: string; name1: string; name2: string; punkte: BalkenPunkt[]; schmal?: boolean }) {
+export function BalkenDiagramm({ titel, name1, name2, punkte, schmal = false, zurFolie }: { titel: string; name1: string; name2: string; punkte: BalkenPunkt[]; schmal?: boolean; zurFolie?: ZurFolieInfo | false }) {
   if (!punkte.length) return null;
+  const folie = folieInfo(zurFolie, {
+    titel,
+    daten: () => festwerte(titel, 'SAEULEN', punkte.map((p) => p.label), [
+      { name: name1, werte: punkte.map((p) => p.val1), farbe: FOLIEN_FARBE.blau },
+      { name: name2, werte: punkte.map((p) => p.val2), farbe: FOLIEN_FARBE.orange },
+    ]),
+  });
   // schmal (Handy): kleinere Zeichenfläche → Schrift wird beim Skalieren nicht winzig
   const W = schmal ? 420 : 800, H = schmal ? 260 : 300, ML = schmal ? 44 : 66, MR = schmal ? 8 : 20, MT = 52, MB = 40;
   const pw = W - ML - MR, ph = H - MT - MB, y0 = MT + ph;
@@ -24,6 +32,7 @@ export function BalkenDiagramm({ titel, name1, name2, punkte, schmal = false }: 
   const x = (i: number) => ML + (pw * (2 * i + 1)) / (2 * punkte.length);
   const h = (v: number) => (v > 0 ? (v / max) * ph : 0);
   return (
+    <FolienEcke zurFolie={folie} maxWidth={820}>
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxWidth: 820 }} fontFamily="var(--sapFontFamily)" role="img" aria-label={titel}>
       {[0, 1, 2, 3, 4].map((k) => {
         const y = MT + (ph * k) / 4;
@@ -44,6 +53,7 @@ export function BalkenDiagramm({ titel, name1, name2, punkte, schmal = false }: 
       <rect x={ML + 120} y={28} width={14} height={9} fill={C2} rx={2} />
       <text x={ML + 140} y={36} fontSize={11} fill={TEXT}>{name2}</text>
     </svg>
+    </FolienEcke>
   );
 }
 
@@ -54,7 +64,7 @@ export interface VerlaufPunkt { label: string; einnahmen: number; ausgaben: numb
  * Monatsverlauf über mehrere Jahre: Säulen Einnahmen/Ausgaben (linke Achse) und Linie Kontostand
  * der gewählten Geldkonten zum Monatsende (rechte Achse). Zukünftige Monate werden blass gezeichnet.
  */
-export function VerlaufDiagramm({ punkte, schmal = false }: { punkte: VerlaufPunkt[]; schmal?: boolean }) {
+export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: VerlaufPunkt[]; schmal?: boolean; zurFolie?: ZurFolieInfo | false }) {
   if (!punkte.length) return null;
   const W = schmal ? 420 : 800, H = schmal ? 300 : 320, ML = schmal ? 42 : 66, MR = schmal ? 44 : 70, MT = schmal ? 60 : 52, MB = 44;
   const pw = W - ML - MR, ph = H - MT - MB, y0 = MT + ph;
@@ -70,7 +80,18 @@ export function VerlaufDiagramm({ punkte, schmal = false }: { punkte: VerlaufPun
   // Jahresgrenzen beschriften (Label „MM/JJJJ“ → Jahr)
   const jahre = punkte.map((p, i) => ({ i, jahr: p.label.slice(-4) })).filter((p, i, a) => i === 0 || a[i - 1].jahr !== p.jahr);
   const dicht = punkte.length > (schmal ? 12 : 24);
+  const titel = (zurFolie && zurFolie.titel) || 'Monatsverlauf Geldkonten';
+  const folie = folieInfo(zurFolie, {
+    titel,
+    daten: () => festwerte(titel, 'KOMBI', punkte.map((p) => p.label), [
+      { name: 'Einnahmen', typ: 'saeulen', werte: punkte.map((p) => p.einnahmen), farbe: FOLIEN_FARBE.blau },
+      { name: 'Ausgaben', typ: 'saeulen', werte: punkte.map((p) => p.ausgaben), farbe: FOLIEN_FARBE.orange },
+      { name: 'Kontostand Monatsende', typ: 'linie', werte: punkte.map((p) => p.bestand), farbe: FOLIEN_FARBE.gruen },
+      ...(mitOffen ? [{ name: 'inkl. offener Rechnungen', typ: 'linie' as const, werte: punkte.map((p) => (p.zukunft ? null : p.bestand + (p.offen ?? 0))), farbe: FOLIEN_FARBE.gruen, gestrichelt: true }] : []),
+    ]),
+  });
   return (
+    <FolienEcke zurFolie={folie} maxWidth={820}>
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxWidth: 820 }} fontFamily="var(--sapFontFamily)" role="img" aria-label="Monatsverlauf">
       {[0, 1, 2, 3, 4].map((k) => {
         const y = MT + (ph * k) / 4;
@@ -121,6 +142,7 @@ export function VerlaufDiagramm({ punkte, schmal = false }: { punkte: VerlaufPun
         <text x={schmal ? ML + 230 : ML + 500} y={schmal ? 40 : 36} fontSize={11} fill={TEXT}>{schmal ? 'inkl. offen' : 'inkl. offener Rechnungen'}</text>
       </>}
     </svg>
+    </FolienEcke>
   );
 }
 
@@ -130,8 +152,16 @@ export interface ErgebnisPunkt { label: string; ergebnis: number; vorjahr: numbe
  * Ergebnis je Profit-Center als waagerechte Balken um die Nulllinie: Gewinn grün nach rechts,
  * Verlust rot nach links; der Strich markiert das Ergebnis des Vorjahres.
  */
-export function ErgebnisDiagramm({ titel, punkte, jahr, schmal = false }: { titel: string; punkte: ErgebnisPunkt[]; jahr: number; schmal?: boolean }) {
+export function ErgebnisDiagramm({ titel, punkte, jahr, schmal = false, zurFolie }: { titel: string; punkte: ErgebnisPunkt[]; jahr: number; schmal?: boolean; zurFolie?: ZurFolieInfo | false }) {
   if (!punkte.length) return null;
+  // Folie: waagerechte Balken als Säulen um die Nulllinie, Vorjahr als zweite Reihe
+  const folie = folieInfo(zurFolie, {
+    titel,
+    daten: () => festwerte(titel, 'SAEULEN', punkte.map((p) => p.label), [
+      { name: `Ergebnis ${jahr}`, werte: punkte.map((p) => p.ergebnis), farbe: FOLIEN_FARBE.gruen },
+      { name: `Vorjahr ${jahr - 1}`, werte: punkte.map((p) => p.vorjahr), farbe: '#6A6D70' },
+    ]),
+  });
   const POS = 'var(--sapPositiveColor, #188918)', NEG = 'var(--sapNegativeColor, #D20A0A)';
   const zeile = schmal ? 30 : 34;
   const W = schmal ? 420 : 800, ML = schmal ? 104 : 160, MR = schmal ? 12 : 24, MT = 52, MB = 26;
@@ -145,6 +175,7 @@ export function ErgebnisDiagramm({ titel, punkte, jahr, schmal = false }: { tite
   const bh = zeile * 0.5;
   const ticks = [0, 1, 2, 3, 4].map((k) => lo + (span * k) / 4);
   return (
+    <FolienEcke zurFolie={folie} maxWidth={820}>
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxWidth: 820 }} fontFamily="var(--sapFontFamily)" role="img" aria-label={titel}>
       {ticks.map((t, k) => (
         <g key={k}>
@@ -179,5 +210,6 @@ export function ErgebnisDiagramm({ titel, punkte, jahr, schmal = false }: { tite
       <line x1={ML + 225} y1={26} x2={ML + 225} y2={39} stroke={TITLE} strokeWidth={2} />
       <text x={ML + 232} y={36} fontSize={11} fill={TEXT}>Vorjahr {jahr - 1}</text>
     </svg>
+    </FolienEcke>
   );
 }

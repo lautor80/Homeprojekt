@@ -319,6 +319,7 @@ function AuswertungTab({ zeilen, a, setA, onError }: { zeilen: ZaehlerZeile[]; a
           {[...gruppen.entries()].map(([einheit, reihen]) => (
             <Section key={einheit} title={kosten ? `Kosten je ${raster === 'monat' ? 'Monat' : 'Jahr'}` : `Verbrauch je ${raster === 'monat' ? 'Monat' : 'Jahr'} in ${einheit}`}>
               <SaeulenDiagramm titel={kosten ? 'Kosten in €' : `Verbrauch in ${einheit}`} kategorien={daten.perioden} fmt={fmt(einheit)}
+                               zurFolie={{ titel: kosten ? `Kosten je ${raster === 'monat' ? 'Monat' : 'Jahr'} in €` : `Verbrauch je ${raster === 'monat' ? 'Monat' : 'Jahr'} in ${einheit}`, quelle: 'Zählerstände' }}
                                kategorieText={(p, schmal) => (schmal && p.length > 4 ? periodeText(p).slice(0, 3) : periodeText(p))}
                                reihen={reihen.map((r) => ({ name: r.bezeichnung, farbe: farbeVon(zeilen, r.zaehlerId), werte: kosten ? r.kosten : r.verbrauch }))} />
               <div className="portal-tabrahmen">

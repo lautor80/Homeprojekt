@@ -2,22 +2,46 @@
  * Folien in Vorstandssitzungen: eine Folie aus der Vorlage `praesentation_folien.pptx` klonen und mit aufgelösten Inhalten
  * füllen – ohne Datenbank (Daten lädt folien.ts). Varianten eines Bereichs, die nicht gewählt sind, werden entfernt.
  */
-import { layoutVon, LAYOUTS, type BereichTyp } from './layouts.js';
+import { layoutVon, LAYOUTS, type BereichTyp, type FolieDiagrammDaten } from './layouts.js';
+import { reihenTyp, stilVorgabe } from './stil.js';
 import {
-  bildSetzen, diagrammTeil, folieKlonen, formenEntfernen, fuellen, reihenFarben, schriftFarbe, teilSetzen, teilText, texteErsetzen,
+  bildSetzen, diagrammTeil, folieKlonen, formenEntfernen, fuellen, reihenFarben, schriftFarbe, teilSetzen, verwaisteDiagrammeEntfernen, teilText, texteErsetzen,
   type Diagramm, type Tabelle,
 } from './pptx.js';
 
 export const STATUS_FARBE: Record<string, string> = { Positive: '#188918', Negative: '#BB0000', Critical: '#E76500', None: '#32363A' };
 
 export interface KachelDaten { key: string; title: string; subtitle: string; value: string; unit: string; delta?: string; state: string; trend: string; details: string }
-export interface DiagrammDaten { titel: string; art: 'LINIE' | 'SAEULEN'; kategorien: string[]; serien: { name: string; werte: number[]; farbe: string; gestrichelt: boolean }[] }
+/** Diagramm der Voransicht; typ je Reihe immer gesetzt (bei KOMBI: Säulen links, Linien rechts) */
+export interface DiagrammDaten {
+  titel: string; art: 'LINIE' | 'SAEULEN' | 'KOMBI'; kategorien: string[];
+  serien: { name: string; werte: number[]; farbe: string; gestrichelt: boolean; typ: 'linie' | 'saeulen' }[];
+}
+/** Diagrammvarianten der Vorlage je Bereich („Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}“) – die zur Art bleibt */
+const VARIANTE: Record<DiagrammDaten['art'], string> = { LINIE: 'Linie', SAEULEN: 'Saeulen', KOMBI: 'Kombi' };
 export interface VorschauBereich {
   z: string; typ: BereichTyp; leer: boolean;
   kpi?: KachelDaten; diagramm?: DiagrammDaten; tabelle?: Tabelle & { titel: string }; text?: string;
   bild?: { anlage_id: number; dateiname: string; url: string };
 }
 export interface FolieVoransicht { layout: string; titel: string; kopf: string; fuss: string; notizen: string; hinweise: string[]; bereiche: VorschauBereich[] }
+
+/**
+ * Festwerte (Diagramm, das nicht im Katalog steht) → Daten fürs Füllen und Voransicht. Titel mit „ (Stand …)“, wenn
+ * stand gesetzt; fehlende Farbe/Strichart/Typ nach Art (stilVorgabe).
+ */
+export function festwerteAufloesen(f: FolieDiagrammDaten): { diagramm: Diagramm; vorschau: DiagrammDaten } {
+  const typen = f.serien.map((s) => reihenTyp(f.art, s.typ));
+  const serien = f.serien.map((s, i) => {
+    const st = stilVorgabe(f.art, i, typen);
+    return { name: s.name, werte: s.werte, farbe: s.farbe ?? st.farbe, gestrichelt: s.gestrichelt ?? !!st.gestrichelt, typ: typen[i] };
+  });
+  const titel = `${f.titel || 'Diagramm'}${f.stand ? ` (Stand ${f.stand})` : ''}`;
+  return {
+    diagramm: { kategorien: f.kategorien, serien: serien.map((s) => ({ name: s.name, werte: s.werte, typ: s.typ })) },
+    vorschau: { titel, art: f.art, kategorien: f.kategorien, serien },
+  };
+}
 
 /** Textzeilen: „- “, „* “, „1. “ werden zu Punkten „• “ */
 export const textZeilen = (s: string) => s.split(/\r?\n/).map((z) => z.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '• ').replace(/\*\*(.+?)\*\*/g, '$1').trimEnd()).join('\n').trim();
@@ -50,7 +74,8 @@ export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: Folie
       werte.set(`${b.z}.delta`, b.kpi.delta ?? ''); werte.set(`${b.z}.fuss`, b.kpi.details); werte.set(`${b.z}.einheit`, b.kpi.unit);
     } else if (b.diagramm) {
       werte.set(`${b.z}.titel`, b.diagramm.titel);
-      weg.push(`${b.z} Diagramm ${b.diagramm.art === 'LINIE' ? 'Saeulen' : 'Linie'}`);
+      // nur die Variante zur Art bleibt; ältere Vorlagen ohne Kombi: dann bleibt keine (Bereich ohne Diagramm)
+      for (const [art, name] of Object.entries(VARIANTE)) if (art !== b.diagramm.art) weg.push(`${b.z} Diagramm ${name}`);
     } else if (b.tabelle) {
       werte.set(`${b.z}.titel`, b.tabelle.titel);
     } else if (b.text) {
@@ -58,16 +83,21 @@ export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: Folie
     }
   }
   formenEntfernen(t, neu, weg);
+  verwaisteDiagrammeEntfernen(t, neu);
   fuellen(t, {
     werte: (k) => werte.get(k) ?? (/^[A-Z]\.\w+$/.test(k) ? '' : undefined),
-    diagramm: (z) => diagramme.get(z),
+    // Typ je Reihe aus der Voransicht, falls die Daten keinen tragen (Kombi: Säulen-/Linienblock passend zu den Farben)
+    diagramm: (z) => {
+      const d = diagramme.get(z), vd = v.bereiche.find((b) => b.z === z)?.diagramm;
+      return d && vd ? { ...d, serien: d.serien.map((s, i) => ({ ...s, typ: s.typ ?? vd.serien[i]?.typ })) } : d;
+    },
     tabelle: (z) => { const tb = v.bereiche.find((b) => b.z === z)?.tabelle; return tb ? { kopf: tb.kopf, zeilen: tb.zeilen } : undefined; },
   }, neu);
   for (const b of v.bereiche) {
     if (b.kpi) schriftFarbe(t, neu, `${b.z} Kachel Wert`, STATUS_FARBE[b.kpi.state] ?? STATUS_FARBE.None);
     if (b.diagramm) {
       const ch = diagrammTeil(t, neu, b.z);
-      if (ch) teilSetzen(t, ch, reihenFarben(teilText(t, ch), b.diagramm.serien.map((s) => ({ farbe: s.farbe, gestrichelt: s.gestrichelt }))));
+      if (ch) teilSetzen(t, ch, reihenFarben(teilText(t, ch), b.diagramm.serien.map((s) => ({ farbe: s.farbe, gestrichelt: s.gestrichelt, typ: s.typ }))));
     }
     const bild = bilder.get(b.z);
     if (bild && !bildSetzen(t, neu, `${b.z} Bild`, bild)) {

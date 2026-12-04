@@ -18,12 +18,15 @@ import {
 import { chartClubhaus, chartHalleJahre, chartMtgJahre, chartMtgMonate } from '../dashboard/charts.js';
 import { liquiditaet, monatsverlauf } from '../dashboard/finanzen.js';
 import { benutzerVerlauf } from '../dashboard/benutzer.js';
-import type { Diagramm, Tabelle } from './pptx.js';
+import type { Diagramm, ReihenTyp, Tabelle } from './pptx.js';
 import { portalKpis } from './folie.js';
 import { titelMerken } from './titel.js';
 import { gueltigerPlan, planLesen, sollIst } from '../haushalt/logik.js';
+import { FARBE, reihenTyp, stilVorgabe, type DiagrammArt, type ReihenStil } from './stil.js';
 
-export type DiagrammArt = 'LINIE' | 'SAEULEN';
+/** Art der Diagramme (KOMBI: Säulen links + Linien rechts) und Stil der Reihen: stil.ts (ohne Datenbank) */
+export { FARBE, reihenTyp, stilVorgabe, type DiagrammArt, type ReihenStil } from './stil.js';
+
 export interface KatalogEintrag { key: string; titel: string; bereich: string; art?: DiagrammArt }
 export interface Katalog { kpis: KatalogEintrag[]; diagramme: KatalogEintrag[]; tabellen: KatalogEintrag[] }
 
@@ -32,19 +35,14 @@ const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Ok
 const OHNE_PLAN = [{ name: 'kein Haushaltsplan', werte: Array.from({ length: 12 }, () => 0) }];
 const de = (v: number, nk = 2) => v.toLocaleString('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk });
 
-/** Farbe und Strichart je Reihe wie in der Vereinsübersicht (dashboard/Chart.tsx) */
-export interface ReihenStil { farbe: string; gestrichelt?: boolean }
 interface DiagrammDef { titel: string; bereich: string; art: DiagrammArt; laden: (db: Db, jahr: number) => Promise<Diagramm>; stil?: ReihenStil[] }
 
-/** Farben der Vereinsübersicht (SAP Horizon): Blau, Orange, Grün (gut), Rot (schlecht) */
-export const FARBE = { blau: '#0070F2', orange: '#E76500', gruen: '#188918', rot: '#BB0000' } as const;
-const STIL_LINIE: ReihenStil[] = [{ farbe: FARBE.blau }, { farbe: FARBE.orange, gestrichelt: true }, { farbe: FARBE.gruen }, { farbe: FARBE.rot }];
-const STIL_SAEULEN: ReihenStil[] = [{ farbe: FARBE.blau }, { farbe: FARBE.orange }, { farbe: FARBE.gruen }, { farbe: FARBE.rot }];
-/** Stil der Reihe i eines Diagramms (eigener Stil des Diagramms, sonst Vorgabe nach Art) */
-export function reihenStil(key: string, i: number): ReihenStil {
+/** Stil der Reihe i eines Katalog-Diagramms (eigener Stil des Diagramms, sonst Vorgabe nach Art); typ immer gesetzt */
+export function reihenStil(key: string, i: number, typen: ReihenTyp[] = []): ReihenStil {
   const d = DIAGRAMME[key];
-  const l = d?.stil ?? (d?.art === 'SAEULEN' ? STIL_SAEULEN : STIL_LINIE);
-  return l[i] ?? (d?.art === 'SAEULEN' ? STIL_SAEULEN : STIL_LINIE)[i % 4];
+  const art = d?.art ?? 'LINIE';
+  const st = d?.stil?.[i];
+  return st ? { ...st, typ: reihenTyp(art, typen[i] ?? st.typ) } : stilVorgabe(art, i, typen.length ? typen : d?.stil?.map((x) => x.typ ?? 'saeulen'));
 }
 export const DIAGRAMME: Record<string, DiagrammDef> = {
   MTG_MONATE: {
@@ -55,6 +53,18 @@ export const DIAGRAMME: Record<string, DiagrammDef> = {
     stil: [{ farbe: FARBE.gruen }, { farbe: FARBE.rot }],
     titel: 'Eintritte und Austritte je Monat', bereich: 'Mitglieder', art: 'SAEULEN',
     laden: async (db, j) => { const d = await chartMtgMonate(db, j); return { kategorien: MON, serien: [{ name: 'Eintritte', werte: d.map((x) => x.bar_pos) }, { name: 'Austritte', werte: d.map((x) => -x.bar_neg) }] }; },
+  },
+  // Kombi wie ComboChart der Übersicht: Eintritte/Austritte (Austritte negativ) als Säulen, Bestand als Linie rechts
+  MTG_KOMBI: {
+    stil: [{ farbe: FARBE.gruen, typ: 'saeulen' }, { farbe: FARBE.rot, typ: 'saeulen' }, { farbe: FARBE.blau, typ: 'linie' }],
+    titel: 'Mitglieder je Monat: Bestand, Eintritte, Austritte', bereich: 'Mitglieder', art: 'KOMBI',
+    laden: async (db, j) => {
+      const d = await chartMtgMonate(db, j);
+      return { kategorien: MON, serien: [
+        { name: 'Eintritte', werte: d.map((x) => x.bar_pos), typ: 'saeulen' }, { name: 'Austritte', werte: d.map((x) => x.bar_neg), typ: 'saeulen' },
+        { name: 'Mitglieder', werte: d.map((x) => x.val_line), typ: 'linie' },
+      ] };
+    },
   },
   MTG_JAHRE: {
     titel: 'Mitglieder der letzten Jahre', bereich: 'Mitglieder', art: 'LINIE',
@@ -71,6 +81,21 @@ export const DIAGRAMME: Record<string, DiagrammDef> = {
     laden: async (db, j) => {
       const v = (await monatsverlauf(db, [j])).verlauf.filter((x) => !x.zukunft);
       return { kategorien: v.map((x) => MON[x.monat - 1]), serien: [{ name: 'Kontostand', werte: v.map((x) => x.bestand) }, { name: 'inkl. offener Rechnungen', werte: v.map((x) => x.bestand + x.offen) }] };
+    },
+  },
+  // Kombi wie FinChart der Übersicht: Einnahmen/Ausgaben als Säulen, Kontostand (und – nur wenn es offene Rechnungen
+  // gibt – inkl. offener Rechnungen, gestrichelt) als Linie rechts. Nur Monate bis heute, wie FIN_BESTAND (Linien ohne Lücken).
+  FIN_KOMBI: {
+    stil: [{ farbe: FARBE.gruen, typ: 'saeulen' }, { farbe: FARBE.orange, typ: 'saeulen' }, { farbe: FARBE.blau, typ: 'linie' }, { farbe: FARBE.blau, gestrichelt: true, typ: 'linie' }],
+    titel: 'Einnahmen, Ausgaben und Kontostand je Monat', bereich: 'Finanzen', art: 'KOMBI',
+    laden: async (db, j) => {
+      const v = (await monatsverlauf(db, [j])).verlauf.filter((x) => !x.zukunft);
+      const offen = v.some((x) => (x.offen ?? 0) !== 0);
+      return { kategorien: v.map((x) => MON[x.monat - 1]), serien: [
+        { name: 'Einnahmen', werte: v.map((x) => x.einnahmen), typ: 'saeulen' }, { name: 'Ausgaben', werte: v.map((x) => x.ausgaben), typ: 'saeulen' },
+        { name: 'Kontostand', werte: v.map((x) => x.bestand), typ: 'linie' },
+        ...(offen ? [{ name: 'inkl. offener Rechnungen', werte: v.map((x) => x.bestand + x.offen), typ: 'linie' as const }] : []),
+      ] };
     },
   },
   CLUBHAUS: {

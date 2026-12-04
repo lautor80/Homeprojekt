@@ -330,6 +330,7 @@ export function Haushaltsplan() {
                   {si.vorlaeufig && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>Der Plan {si.jahr} ist noch ein Entwurf – der Vergleich ist eine Vorschau. Überschreitungen erscheinen erst nach dem Beschluss im Arbeitsvorrat.</MessageStrip>}
                   <Section title={`${siArt === 'A' ? 'Ausgaben' : 'Einnahmen'} ${si.jahr}: Plan und Ist, aufgelaufen`} status={<Text className="portal-muted portal-small">{si.stand_text}</Text>}>
                     <LinienDiagramm titel={`${siArt === 'A' ? 'Ausgaben' : 'Einnahmen'} ${si.jahr} aufgelaufen, Plan und Ist`} schmal={klein}
+                                    zurFolie={siArt === 'A' ? { schluessel: 'HH_SOLLIST', quelle: 'Haushaltsplan' } : { quelle: 'Haushaltsplan' }}
                                     serien={[{ name: 'Plan', farbe: 2, gestrichelt: true, werte: si.verlauf[siArt].plan }, { name: 'Ist', farbe: 1, werte: si.verlauf[siArt].ist }]} />
                   </Section>
                   <Section title="Abweichungen je Konto" flush
@@ -401,7 +402,7 @@ export function Haushaltsplan() {
                   </div>
                   <Section title={`Geldbestand ${s.plan.jahr} je Monatsende`}
                            status={<Text className="portal-muted portal-small">Anfangsbestand {euro(liq.anfang)} · Tilgung {euro(liq.tilgung.summe)} im Jahr{liq.tilgung.quelle === 'DARLEHEN' ? ' (aus den Darlehenskonten)' : ''}{mitProjekten ? ' · mit den eingerechneten Projekten (Darlehen als Zufluss, Tilgung als Abfluss)' : ''}</Text>}>
-                    <LinienDiagramm titel={`Geldbestand ${s.plan.jahr} je Monatsende`} schmal={klein} serien={[
+                    <LinienDiagramm titel={`Geldbestand ${s.plan.jahr} je Monatsende`} schmal={klein} zurFolie={{ schluessel: 'HH_LIQ', quelle: 'Haushaltsplan' }} serien={[
                       { name: 'Geldbestand laut Plan', farbe: 1, werte: liq.monate.map((m) => m.bestand) },
                       ...(liq.ist.some((x) => x !== null) ? [{ name: 'Geldbestand Ist', farbe: 3 as const, werte: liq.ist }] : []),
                       ...(liq.mindestreserve !== null ? [{ name: `Mindestreserve ${euro(liq.mindestreserve)}`, farbe: 2 as const, gestrichelt: true, werte: liq.monate.map(() => liq.mindestreserve) }] : []),

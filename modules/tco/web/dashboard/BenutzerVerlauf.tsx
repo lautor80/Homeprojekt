@@ -47,7 +47,8 @@ export function BenutzerVerlauf({ neu }: { neu: number }) {
       {!d && !error && <BusyIndicator active size="S" />}
       {d && (p.length
         ? <LineChart title={titel[d.zeitraum]} name1="Benutzer gesamt" name2="davon Mitglieder" anzahl
-                     data={p.map((x) => ({ label: x.label, val1: x.gesamt, val2: x.mitglieder }))} />
+                     data={p.map((x) => ({ label: x.label, val1: x.gesamt, val2: x.mitglieder }))}
+                     zurFolie={d.zeitraum === 'MONAT' ? { schluessel: 'BENUTZER', quelle: 'Vereinsübersicht' } : { quelle: 'Vereinsübersicht' }} />
         : <Text className="portal-muted">Noch keine Benutzer.</Text>)}
     </div>
   );

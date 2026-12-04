@@ -12,6 +12,9 @@ import { ResponsiveTable, useKlein } from '@core/components/ResponsiveTable';
 import { TCO, dat, eur } from '../util';
 import { BalkenDiagramm, ErgebnisDiagramm, VerlaufDiagramm } from './Diagramme';
 
+/** Herkunft der Diagramme auf Folien („Zur Folie“) */
+const Q = 'Einnahmen und Ausgaben';
+
 /**
  * Einnahmen & Ausgaben – Port von Z2UI5_CL_TCO_FINANZUEBERSICHT (Fachlogik ZCL_TCO_FINANZEN im Server).
  * Einnahmen/Ausgaben je Monat und je Geschäftsjahr, Kontostände aller Geldkonten, Gewinn und
@@ -149,7 +152,7 @@ export function Finanz() {
               <GeldKarte d={d} />
               {/* Grafik (RENDER_CHART) */}
               <Section title="Verlauf">
-                <BalkenDiagramm schmal={klein} titel={`Einnahmen und Ausgaben je Monat ${jahr}`} name1="Einnahmen" name2="Ausgaben"
+                <BalkenDiagramm schmal={klein} titel={`Einnahmen und Ausgaben je Monat ${jahr}`} name1="Einnahmen" name2="Ausgaben" zurFolie={{ quelle: Q }}
                                 punkte={d.monate.map((m) => ({ label: MON_KURZ[m.monat - 1], val1: m.einnahmen, val2: m.ausgaben }))} />
               </Section>
             </div>
@@ -282,7 +285,8 @@ function Monatsverlauf({ jahr, auswahl, klein }: { jahr: number; auswahl: Auswah
           )}
         </Attributes>
       )}
-      {punkte.length ? <VerlaufDiagramm punkte={punkte} schmal={klein} /> : <div className="portal-empty">Bitte mindestens ein Jahr wählen.</div>}
+      {punkte.length ? <VerlaufDiagramm punkte={punkte} schmal={klein}
+                                           zurFolie={{ titel: `Monatsverlauf Geldkonten ${[...jahre].sort((a, b) => a - b).join(', ')}`, quelle: Q }} /> : <div className="portal-empty">Bitte mindestens ein Jahr wählen.</div>}
       <div className="portal-muted portal-small" style={{ marginTop: '0.5rem' }}>
         Einnahmen und Ausgaben werden über das Gegenkonto den gewählten Geldkonten zugeordnet; der Kontostand ist der Stand der gewählten Geldkonten zum Monatsende. Zukünftige Monate sind blass dargestellt.
       </div>
@@ -323,9 +327,9 @@ function ProfitCenterBericht({ jahr, zeilen, klein }: { jahr: number; zeilen: Pr
   return (
     <Section title={`Ergebnis je Profit-Center ${jahr}`} count={zeilen.length}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))', gap: 'var(--portal-gap, 1rem)', alignItems: 'start', marginBottom: '0.75rem' }}>
-        <ErgebnisDiagramm titel={`Ergebnis je Profit-Center ${jahr}`} jahr={jahr} schmal={klein}
+        <ErgebnisDiagramm titel={`Ergebnis je Profit-Center ${jahr}`} jahr={jahr} schmal={klein} zurFolie={{ quelle: Q }}
                           punkte={zeilen.map((z) => ({ label: z.text, ergebnis: z.ergebnis, vorjahr: z.ergebnis_vj }))} />
-        <BalkenDiagramm schmal={klein} titel={`Einnahmen und Ausgaben je Profit-Center ${jahr}`} name1="Einnahmen" name2="Ausgaben"
+        <BalkenDiagramm schmal={klein} titel={`Einnahmen und Ausgaben je Profit-Center ${jahr}`} name1="Einnahmen" name2="Ausgaben" zurFolie={{ quelle: Q }}
                         punkte={zeilen.map((z) => ({ label: z.text, val1: z.einnahmen, val2: z.ausgaben }))} />
       </div>
       <ResponsiveTable columns={spalten} data={daten} isTreeTable visibleRows={daten.length} hervorheben={(r) => !!r.gesamt}

@@ -2,20 +2,25 @@
  * Folien in Vorstandssitzungen (Eintragsart FOLIE): Typen der Server-Antworten (Katalog, Voransicht, Download) und
  * Abmessungen der Folie. Layouts, Bereiche und Regeln kommen aus server/praesentation/layouts.ts (ohne Datenbank).
  */
-import type { BereichTyp, FolieDaten, Layout } from '../../server/praesentation/layouts';
+import type { BereichTyp, FolieDaten, FolieDiagrammArt, Layout } from '../../server/praesentation/layouts';
 import { VS } from './typen';
 
 export {
-  BEREICH_TYPEN, LAYOUTS, layoutVon, folieNormalisieren, leereBereiche,
-  type BereichTyp, type FolieBereich, type FolieDaten, type Layout, type LayoutBereich,
+  BEREICH_TYPEN, FESTWERTE_MAX, LAYOUTS, layoutVon, folieNormalisieren, leereBereiche,
+  type BereichTyp, type FolieBereich, type FolieDaten, type FolieDiagrammArt, type FolieDiagrammDaten, type Layout, type LayoutBereich,
 } from '../../server/praesentation/layouts';
+
+/** Art eines Diagramms: Linien, Säulen oder Kombi (Säulen an der linken Achse + Linien an der rechten Achse) */
+export type DiagrammArt = FolieDiagrammArt;
+/** Typ einer Reihe; fehlt er, gilt die Art des Diagramms (KOMBI: Säulen) */
+export type ReihenTyp = 'linie' | 'saeulen';
 
 /** Eintrag im Katalog der Präsentationen; `bereich` gruppiert (z. B. „Mitglieder“) */
 export interface KatalogEintrag { key: string; titel: string; bereich: string }
 export interface FolienKatalog {
   layouts: Layout[];
   kpis: KatalogEintrag[];
-  diagramme: (KatalogEintrag & { art: 'LINIE' | 'SAEULEN' })[];
+  diagramme: (KatalogEintrag & { art: DiagrammArt })[];
   tabellen: KatalogEintrag[];
 }
 
@@ -23,8 +28,9 @@ export interface VorschauKpi {
   key: string; title: string; subtitle: string; value: string; unit: string; delta?: string;
   state: 'Positive' | 'Critical' | 'Negative' | 'None'; trend: 'Up' | 'Down' | 'None'; details: string;
 }
-export interface VorschauSerie { name: string; werte: number[]; farbe: string; gestrichelt: boolean }
-export interface VorschauDiagramm { titel: string; art: 'LINIE' | 'SAEULEN'; kategorien: string[]; serien: VorschauSerie[] }
+/** `typ` setzt der Server immer (Vertrag Teil 2); fehlt er (ältere Antwort), gilt die Art des Diagramms */
+export interface VorschauSerie { name: string; werte: number[]; farbe: string; gestrichelt: boolean; typ?: ReihenTyp }
+export interface VorschauDiagramm { titel: string; art: DiagrammArt; kategorien: string[]; serien: VorschauSerie[] }
 export interface VorschauTabelle { titel: string; kopf: string[]; zeilen: string[][] }
 export type VorschauBereich = { z: string; typ: BereichTyp; leer: boolean } & {
   kpi?: VorschauKpi;
@@ -59,7 +65,16 @@ export const folienUrl = {
   top: (id: number) => `${VS}/tops/${id}/folien/pptx`,
   sitzung: (id: number) => `${VS}/sitzungen/${id}/folien/pptx`,
   vorjahr: (id: number) => `${VS}/tops/${id}/folien/vorjahr`,
+  /** „Zur Folie“: offene Sitzungen mit ihren TOP */
+  ziele: `${VS}/folien/ziele`,
+  /** neuen Eintrag (Folie) im TOP anlegen */
+  eintraege: (topId: number) => `${VS}/tops/${topId}/eintraege`,
 };
+
+/** Antwort von GET /vorstand/folien/ziele: nicht freigegebene Sitzungen (neueste zuerst) mit ihren TOP */
+export interface FolienZiel { id: number; nr: string; titel: string; art: string; datum: string; tops: { id: number; nr: number; titel: string }[] }
+/** Layouts mit Diagrammbereich (für „Zur Folie“); Vorgabe L04 */
+export const DIAGRAMM_LAYOUTS = ['L04', 'L05', 'L06', 'L07', 'L09'] as const;
 
 /** Meldung nach einem Download: „2 Folien heruntergeladen.“ und Hinweise des Servers */
 export const downloadText = (r: FolienDownload) =>

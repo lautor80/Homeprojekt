@@ -58,6 +58,9 @@ export function folienplan(eintraege: KorbEintrag[]): Folie[] {
     gruppe = null;
     if (e.art === 'DIAGRAMM' && e.schluessel && DIAGRAMME[e.schluessel]) {
       const d = DIAGRAMME[e.schluessel];
+      // Kombidiagramme (KOMBI) gibt es in der Standardvorlage nicht: sie kommen auf den Säulen-Baustein. diagrammFuellen
+      // füllt dort alle Reihen (auch die Linienreihen) als Säulen – keine Daten gehen verloren, nichts bricht. Wer die
+      // Kombidarstellung möchte, nutzt die Folien der Vorstandssitzungen oder eine eigene Vorlage mit Kombidiagramm.
       out.push({ baustein: d.art === 'LINIE' ? B.LINIE : B.SAEULEN, titel: e.titel?.trim() || d.titel, text: e.text?.trim() ?? '', diagramm: e.schluessel });
     } else if (e.art === 'TABELLE' && e.schluessel && TABELLEN[e.schluessel]) {
       out.push({ baustein: B.TABELLE, titel: e.titel?.trim() || TABELLEN[e.schluessel].titel, text: e.text?.trim() ?? '', tabelle: e.schluessel });

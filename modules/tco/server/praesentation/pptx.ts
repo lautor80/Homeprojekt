@@ -5,6 +5,8 @@
  *                  hinweg (PowerPoint teilt Text beim Tippen auf). Unbekannte Platzhalter bleiben stehen.
  *   Diagramme      Objekt (Name oder Alternativtext) mit {{DIAGRAMM}} bzw. {{DIAGRAMM:SCHLUESSEL}}: Kategorien,
  *                  Reihennamen und Werte werden ersetzt, überzählige Reihen entfernt bzw. zusätzliche angehängt.
+ *                  Kombidiagramm (Säulen- und Linienblock in einem Diagramm): Reihen mit typ 'linie' kommen in den
+ *                  Linienblock, die übrigen in den Säulenblock.
  *   Tabellen       Objekt mit {{TABELLE}} bzw. {{TABELLE:SCHLUESSEL}}: Kopfzeile und Zeilen aus den Daten, Format der
  *                  ersten (Kopf) und zweiten Zeile (Daten) der Vorlage.
  *   Folien         klonen (inkl. Diagrammen), entfernen, Reihenfolge – für den Sammelkorb.
@@ -12,7 +14,9 @@
 import { entpacken, packen } from '../../../../server/src/lib/zip.js';
 
 export type Teile = Map<string, Buffer>;
-export interface Diagramm { kategorien: string[]; serien: { name: string; werte: number[] }[] }
+/** Reihentyp: nur für Kombidiagramme von Bedeutung (fehlt = nach Art des Diagramms, im Kombidiagramm Säulen) */
+export type ReihenTyp = 'linie' | 'saeulen';
+export interface Diagramm { kategorien: string[]; serien: { name: string; werte: number[]; typ?: ReihenTyp }[] }
 export interface Tabelle { kopf: string[]; zeilen: string[][] }
 
 const REL_CHART = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart';
@@ -137,31 +141,55 @@ function cache(werte: string[], num: boolean, formatCode = 'General'): string {
     : `<c:strCache><c:ptCount val="${werte.length}"/>${pts}</c:strCache>`;
 }
 
-/** Diagramm-XML mit neuen Daten: Reihe i der Vorlage bekommt Reihe i der Daten (Format bleibt), Rest entfernt bzw. angehängt */
-export function diagrammFuellen(xml: string, d: Diagramm): string {
+/**
+ * Reihen eines Diagrammblocks (bzw. des ganzen Diagramms) ersetzen: Reihe i der Vorlage bekommt Reihe i der Daten
+ * (Format bleibt), Rest entfernt bzw. angehängt; idx/order ab `start` (im Kombidiagramm fortlaufend über beide Blöcke).
+ */
+function serienErsetzen(xml: string, kategorien: string[], daten: Diagramm['serien'], start = 0): string {
   const serien = [...xml.matchAll(/<c:ser>[\s\S]*?<\/c:ser>/g)];
   if (!serien.length) return xml;
   const f = (s: string, tag: string) => /<c:f>([^<]*)<\/c:f>/.exec(/<c:${tag}>[\s\S]*?<\/c:${tag}>/.exec(s)?.[0] ?? '')?.[1];
-  const neu = d.serien.map((r, i) => {
+  const neu = daten.map((r, i) => {
+    const nr = start + i;
     let s = serien[Math.min(i, serien.length - 1)][0];
-    s = s.replace(/<c:idx val="\d+"\/>/, `<c:idx val="${i}"/>`).replace(/<c:order val="\d+"\/>/, `<c:order val="${i}"/>`);
+    s = s.replace(/<c:idx val="\d+"\/>/, `<c:idx val="${nr}"/>`).replace(/<c:order val="\d+"\/>/, `<c:order val="${nr}"/>`);
     const fTx = f(s, 'tx'), fCat = f(s, 'cat'), fVal = f(s, 'val');
     const format = /<c:formatCode>([^<]*)<\/c:formatCode>/.exec(/<c:val>[\s\S]*?<\/c:val>/.exec(s)?.[0] ?? '')?.[1] ?? 'General';
     s = s.replace(/<c:tx>[\s\S]*?<\/c:tx>/, `<c:tx><c:strRef>${fTx ? `<c:f>${fTx}</c:f>` : ''}${cache([r.name], false)}</c:strRef></c:tx>`);
-    s = s.replace(/<c:cat>[\s\S]*?<\/c:cat>/, `<c:cat><c:strRef>${fCat ? `<c:f>${fCat}</c:f>` : ''}${cache(d.kategorien, false)}</c:strRef></c:cat>`);
+    s = s.replace(/<c:cat>[\s\S]*?<\/c:cat>/, `<c:cat><c:strRef>${fCat ? `<c:f>${fCat}</c:f>` : ''}${cache(kategorien, false)}</c:strRef></c:cat>`);
     s = s.replace(/<c:val>[\s\S]*?<\/c:val>/, `<c:val><c:numRef>${fVal ? `<c:f>${fVal}</c:f>` : ''}${cache(r.werte.map(zahl), true, format)}</c:numRef></c:val>`);
-    // zusätzliche Reihe ohne eigene Vorlage: Farbe aus dem Design (Akzent i+1)
-    if (i >= serien.length) s = s.replace(/<c:spPr>[\s\S]*?<\/c:spPr>/, `<c:spPr><a:solidFill><a:schemeClr val="accent${(i % 6) + 1}"/></a:solidFill><a:ln w="28575"><a:solidFill><a:schemeClr val="accent${(i % 6) + 1}"/></a:solidFill></a:ln></c:spPr>`);
+    // zusätzliche Reihe ohne eigene Vorlage: Farbe aus dem Design (Akzent nr+1)
+    if (i >= serien.length) s = s.replace(/<c:spPr>[\s\S]*?<\/c:spPr>/, `<c:spPr><a:solidFill><a:schemeClr val="accent${(nr % 6) + 1}"/></a:solidFill><a:ln w="28575"><a:solidFill><a:schemeClr val="accent${(nr % 6) + 1}"/></a:solidFill></a:ln></c:spPr>`);
     return s;
   }).join('');
   const erste = serien[0].index!;
   const letzte = serien[serien.length - 1];
-  const ende = letzte.index! + letzte[0].length;
-  // nur die Reihen eines Diagrammtyps (der erste Block) ersetzen; dazwischenliegende Elemente bleiben
-  let out = xml.slice(0, erste) + neu + xml.slice(ende);
+  // dazwischenliegende Elemente bleiben
+  return xml.slice(0, erste) + neu + xml.slice(letzte.index! + letzte[0].length);
+}
+
+const BLOCK_SAEULEN = /<c:barChart>[\s\S]*?<\/c:barChart>/;
+const BLOCK_LINIE = /<c:lineChart>[\s\S]*?<\/c:lineChart>/;
+/** Kombidiagramm: ein Säulen- und ein Linienblock, beide mit mindestens einer Vorlagenreihe */
+const istKombi = (xml: string) => [BLOCK_SAEULEN, BLOCK_LINIE].every((r) => /<c:ser>/.test(r.exec(xml)?.[0] ?? ''));
+
+/**
+ * Diagramm-XML mit neuen Daten. Einfaches Diagramm: nur die Reihen des ersten Blocks werden ersetzt.
+ * Kombidiagramm: Säulenreihen (typ fehlt oder 'saeulen') in den <c:barChart>-, Linienreihen ('linie') in den
+ * <c:lineChart>-Block – je Block überzählige Vorlagenreihen entfernt, fehlende angehängt; idx/order fortlaufend
+ * (erst Säulen, dann Linien), damit sie im ganzen Diagramm eindeutig bleiben.
+ */
+export function diagrammFuellen(xml: string, d: Diagramm): string {
+  if (!/<c:ser>/.test(xml)) return xml;
+  let out: string;
+  if (istKombi(xml)) {
+    const saeulen = d.serien.filter((s) => s.typ !== 'linie');
+    const linien = d.serien.filter((s) => s.typ === 'linie');
+    out = xml.replace(BLOCK_SAEULEN, (b) => serienErsetzen(b, d.kategorien, saeulen, 0))
+      .replace(BLOCK_LINIE, (b) => serienErsetzen(b, d.kategorien, linien, saeulen.length));
+  } else out = serienErsetzen(xml, d.kategorien, d.serien);
   // eingebettete Tabelle hätte die alten Werte – ohne Verknüpfung zeigt PowerPoint die neuen Werte
-  out = out.replace(/<c:externalData\b[^>]*\/>|<c:externalData\b[^>]*>[\s\S]*?<\/c:externalData>/, '');
-  return out;
+  return out.replace(/<c:externalData\b[^>]*\/>|<c:externalData\b[^>]*>[\s\S]*?<\/c:externalData>/, '');
 }
 
 /** Zelle mit neuem Text (Format des ersten Textlaufs bzw. des Absatzendes bleibt) */
@@ -343,9 +371,10 @@ export function diagrammTeil(t: Teile, folie: string, key: string): string | nul
   return g ? rels(t, folie).find((r) => r.id === g.rid && r.typ === REL_CHART)?.ziel ?? null : null;
 }
 
-/** Farbe und Strichart je Reihe setzen (Linie: Linie und Punkte; Säulen: Füllung), wie in der Vereinsübersicht */
-export function reihenFarben(xml: string, stile: { farbe: string; gestrichelt?: boolean }[]): string {
-  const linie = /<c:lineChart>/.test(xml);
+export interface ReihenFarbe { farbe: string; gestrichelt?: boolean; typ?: ReihenTyp }
+
+/** Farben eines Blocks: Linie (Linie, Strichart und Punkte) oder Säulen (Füllung) */
+function blockFarben(xml: string, stile: ReihenFarbe[], linie: boolean): string {
   let i = 0;
   return xml.replace(/<c:ser>[\s\S]*?<\/c:ser>/g, (ser) => {
     const st = stile[i++] ?? stile[stile.length - 1];
@@ -364,6 +393,20 @@ export function reihenFarben(xml: string, stile: { farbe: string; gestrichelt?: 
     }
     return s;
   });
+}
+
+/**
+ * Farbe und Strichart je Reihe setzen (Linie: Linie und Punkte; Säulen: Füllung), wie in der Vereinsübersicht.
+ * stile in der Reihenfolge der Daten. Kombidiagramm: Säulenblock bekommt die Stile ohne typ 'linie', Linienblock die
+ * mit typ 'linie' (je in ihrer Reihenfolge) – passend zu diagrammFuellen.
+ */
+export function reihenFarben(xml: string, stile: ReihenFarbe[]): string {
+  if (istKombi(xml)) {
+    return xml.replace(BLOCK_SAEULEN, (b) => blockFarben(b, stile.filter((s) => s.typ !== 'linie'), false))
+      .replace(BLOCK_LINIE, (b) => blockFarben(b, stile.filter((s) => s.typ === 'linie'), true));
+  }
+  // Liniendiagramm, auch ein Kombidiagramm, dessen Säulenblock keine Reihen mehr hat
+  return blockFarben(xml, stile, /<c:ser>/.test(BLOCK_LINIE.exec(xml)?.[0] ?? ''));
 }
 
 /** Schriftfarbe aller Textläufe einer Form (Name) setzen, z. B. Wert einer Kachel nach Status */
@@ -425,3 +468,18 @@ export function bildSetzen(t: Teile, folie: string, name: string, daten: Buffer)
 }
 
 export { setze as teilSetzen, txt as teilText };
+
+/** Diagramm-Teile einer Folie entfernen, auf die kein Rahmen mehr verweist (z. B. nach formenEntfernen) */
+export function verwaisteDiagrammeEntfernen(t: Teile, folie: string): void {
+  const xml = txt(t, folie);
+  let relXml = txt(t, relsPfad(folie));
+  for (const r of rels(t, folie)) {
+    if (r.typ !== REL_CHART || xml.includes(`r:id="${r.id}"`)) continue;
+    relXml = relXml.replace(new RegExp(`<Relationship\\b[^>]*\\bId="${r.id}"[^>]*/>`), '');
+    const sonst = [...t.keys()].filter((k) => /^ppt\/(slides|charts)\/_rels\/.*\.rels$/.test(k) && k !== relsPfad(folie) && k !== relsPfad(r.ziel)).map((k) => txt(t, k)).join('');
+    if (sonst.includes(`/${r.ziel.split('/').pop()!}"`)) continue;
+    for (const e of rels(t, r.ziel)) if (e.ziel && e.ziel.startsWith('ppt/embeddings/') && !sonst.includes(`/${e.ziel.split('/').pop()!}"`)) { t.delete(e.ziel); contentTypeWeg(t, e.ziel); }
+    t.delete(r.ziel); t.delete(relsPfad(r.ziel)); contentTypeWeg(t, r.ziel);
+  }
+  setze(t, relsPfad(folie), relXml);
+}

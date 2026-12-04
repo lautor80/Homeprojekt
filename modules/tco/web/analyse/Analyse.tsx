@@ -170,25 +170,28 @@ function Kennzahl({ label, value, state = 'None' }: { label: string; value: stri
   );
 }
 
+/** Herkunft der Diagramme auf Folien („Zur Folie“) */
+const Q = 'Mitglieder-Analyse';
+
 function Diagramme({ erg }: { erg: Ergebnis }) {
   const d = erg.diagramme;
   const n = erg.kpi.mitglieder;
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(28rem, 100%), 1fr))', gap: 'var(--portal-gap, 1rem)' }}>
       <Section title="Altersstruktur" count={n}>
-        <Saeulen punkte={d.alter} />
+        <Saeulen punkte={d.alter} zurFolie={{ titel: 'Altersstruktur', quelle: Q }} />
       </Section>
       <Section title="Geschlecht" count={n}>
-        <Saeulen punkte={d.geschlecht} hoehe={260} />
+        <Saeulen punkte={d.geschlecht} hoehe={260} zurFolie={{ titel: 'Geschlecht', quelle: Q }} />
       </Section>
       <Section title="Eintritte und Austritte je Jahr" status={<Text className="portal-muted">letzte {d.jahre.length} Jahre mit Bewegung</Text>}>
-        {d.jahre.length ? <EinAustritte punkte={d.jahre} /> : <Text>Keine Daten</Text>}
+        {d.jahre.length ? <EinAustritte punkte={d.jahre} zurFolie={{ titel: 'Eintritte und Austritte je Jahr', quelle: Q }} /> : <Text>Keine Daten</Text>}
       </Section>
       <Section title="Beitragsarten (sichtbare Verträge)" count={erg.kpi.vertraege}>
-        {d.vertragsarten.length ? <Balken punkte={d.vertragsarten.map((v) => ({ label: v.label, wert: v.anzahl, zusatz: `· ${eur(v.betrag)}` }))} /> : <Text>Keine Verträge in der Auswahl</Text>}
+        {d.vertragsarten.length ? <Balken punkte={d.vertragsarten.map((v) => ({ label: v.label, wert: v.anzahl, zusatz: `· ${eur(v.betrag)}` }))} zurFolie={{ titel: 'Beitragsarten (sichtbare Verträge)', quelle: Q }} /> : <Text>Keine Verträge in der Auswahl</Text>}
       </Section>
       <Section title="Orte" status={<Text className="portal-muted">die zehn häufigsten</Text>}>
-        {d.orte.length ? <Balken punkte={d.orte} /> : <Text>Keine Daten</Text>}
+        {d.orte.length ? <Balken punkte={d.orte} zurFolie={{ titel: 'Orte (die zehn häufigsten)', quelle: Q }} /> : <Text>Keine Daten</Text>}
       </Section>
     </div>
   );

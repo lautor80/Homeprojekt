@@ -1,4 +1,5 @@
 import { MON } from './typen';
+import { FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../vorstand/ZurFolie';
 
 /**
  * Liniendiagramm über zwölf Monate mit EINER gemeinsamen Achse (kein Zweitachsen-Diagramm): Raster, Legende,
@@ -6,7 +7,8 @@ import { MON } from './typen';
  */
 export interface Serie { name: string; werte: (number | null)[]; farbe: 1 | 2 | 3 | 4; gestrichelt?: boolean }
 
-const FARBE = (n: number) => `var(--sapChart_OrderedColor_${n}, ${['#0070F2', '#E76500', '#188918', '#7800A4'][n - 1]})`;
+const ERSATZ = ['#0070F2', '#E76500', '#188918', '#7800A4'];
+const FARBE = (n: number) => `var(--sapChart_OrderedColor_${n}, ${ERSATZ[n - 1]})`;
 const GRID = 'var(--sapList_BorderColor, #D5DAE0)';
 const TEXT = 'var(--sapContent_LabelColor, #556B82)';
 const fmt = (v: number) => `${Math.round(v).toLocaleString('de-DE')} €`;
@@ -19,9 +21,14 @@ function achse(lo: number, hi: number): { lo: number; hi: number; schritt: numbe
   return { lo: Math.floor(lo / schritt) * schritt, hi: Math.ceil(hi / schritt) * schritt, schritt };
 }
 
-export function LinienDiagramm({ titel, serien, schmal = false }: { titel: string; serien: Serie[]; schmal?: boolean }) {
+/** `zurFolie`: rechts oben „Zur Folie“ – Katalog-Diagramm (schluessel) oder die Festwerte dieser Linien */
+export function LinienDiagramm({ titel, serien, schmal = false, zurFolie }: { titel: string; serien: Serie[]; schmal?: boolean; zurFolie?: ZurFolieInfo | false }) {
   const alle = serien.flatMap((s) => s.werte.filter((x): x is number => x !== null));
   if (!alle.length) return null;
+  const folie = folieInfo(zurFolie, {
+    titel,
+    daten: () => festwerte(titel, 'LINIE', MON, serien.map((s) => ({ name: s.name, werte: s.werte, farbe: ERSATZ[s.farbe - 1], gestrichelt: s.gestrichelt }))),
+  });
   const W = schmal ? 420 : 800, H = schmal ? 250 : 300, L = schmal ? 44 : 62, R = schmal ? 12 : 20, T = 14, B = 28;
   const a = achse(Math.min(0, ...alle), Math.max(...alle, 1));
   const x = (i: number) => L + ((W - L - R) * i) / 11;
@@ -29,6 +36,7 @@ export function LinienDiagramm({ titel, serien, schmal = false }: { titel: strin
   const linien: number[] = [];
   for (let v = a.lo; v <= a.hi + a.schritt / 2; v += a.schritt) linien.push(v);
   return (
+    <FolienEcke zurFolie={folie} maxWidth="61rem">
     <div className="hh-chart">
       <div className="hh-legende">
         {serien.map((s) => <span key={s.name}><i className={s.gestrichelt ? 'gestrichelt' : ''} style={{ borderTopColor: FARBE(s.farbe) }} />{s.name}</span>)}
@@ -57,5 +65,6 @@ export function LinienDiagramm({ titel, serien, schmal = false }: { titel: strin
         })}
       </svg>
     </div>
+    </FolienEcke>
   );
 }

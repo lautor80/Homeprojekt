@@ -3,6 +3,7 @@
 // gewählten Typen und füllt Platzhalter, Diagramme ({{DIAGRAMM:Z}}) und Tabellen ({{TABELLE:Z}}).
 // Objektnamen je Bereich Z (siehe Vertrag): „Z Kachel Rahmen/Titel/Untertitel/Wert/Delta/Fuss/Einheit“,
 // „Z Diagramm Rahmen/Titel“, „Z Diagramm Linie {{DIAGRAMM:Z}}“, „Z Diagramm Saeulen {{DIAGRAMM:Z}}“,
+// „Z Diagramm Kombi {{DIAGRAMM:Z}}“ (Säulen links, Linien auf der rechten Achse),
 // „Z Tabelle Titel“, „Z Tabelle {{TABELLE:Z}}“, „Z Text“, „Z Bild“. Diese Namen dürfen nicht umbenannt werden.
 //
 // Aufruf (aus dem Repo-Wurzelverzeichnis):
@@ -87,6 +88,9 @@ const reihen = (a, b2) => [
 ];
 const LINIE = reihen([312, 314, 318, 325, 331, 333, 334, 333, 336, 338, 340, 341], [300, 301, 303, 306, 310, 312, 313, 313, 314, 316, 318, 319]);
 const SAEULEN = reihen([9800, 4200, 3900, 5200, 4800, 3600, 7100, 2900, 3300, 4100, 3800, 5600], [5100, 4600, 3800, 4400, 5200, 3900, 4100, 3500, 3700, 4900, 4300, 6100]);
+// Kombi: 2 Säulenreihen (linke Achse) + 2 Linienreihen (rechte Achse), wie ComboChart/FinChart der Vereinsübersicht
+const KOMBI_SAEULEN = reihen([4200, 3900, 5200, 4800, 3600, 7100, 2900, 3300, 4100, 3800, 5600, 6100], [-3100, -4600, -3800, -4400, -5200, -3900, -4100, -3500, -3700, -4900, -4300, -6100]);
+const KOMBI_LINIE = reihen([21000, 20300, 21700, 22100, 20500, 23700, 22500, 22300, 22700, 21600, 22900, 22900], [19000, 18800, 20100, 20900, 19500, 22000, 21300, 21000, 21800, 20300, 21700, 22000]);
 const chartBasis = {
   showTitle: false, showLegend: true, legendPos: 't', legendFontFace: FONT, legendFontSize: 10, legendColor: F.grau,
   catAxisLabelColor: F.grau, valAxisLabelColor: F.grau, catAxisLabelFontFace: FONT, valAxisLabelFontFace: FONT,
@@ -124,6 +128,17 @@ function diagramm(s, pres, z, r) {
   const c = { x: r.x + 0.1, y: r.y + 0.55, w: r.w - 0.2, h: r.h - 0.65 };
   s.addChart(pres.charts.LINE, LINIE, { ...c, ...chartBasis, chartColors: [F.blau, F.orange], lineSize: 2, lineDataSymbol: 'circle', lineDataSymbolSize: 6, objectName: `${z} Diagramm Linie {{DIAGRAMM:${z}}}` });
   s.addChart(pres.charts.BAR, SAEULEN, { ...c, ...chartBasis, barDir: 'col', barGapWidthPct: 60, chartColors: [F.gruen, F.orange], objectName: `${z} Diagramm Saeulen {{DIAGRAMM:${z}}}` });
+  // Kombi: Säulen (Gruppe, linke Achse) und Linien (rechte Achse); zweite Kategorienachse ausgeblendet
+  const achse = { valAxisLabelColor: F.grau, valAxisLabelFontFace: FONT, valAxisLabelFontSize: 10, valAxisLabelFormatCode: '#,##0', valAxisLineShow: false };
+  s.addChart([
+    { type: pres.charts.BAR, data: KOMBI_SAEULEN, options: { barDir: 'col', barGrouping: 'clustered', barGapWidthPct: 60, chartColors: [F.gruen, F.orange] } },
+    { type: pres.charts.LINE, data: KOMBI_LINIE, options: { chartColors: [F.blau, F.blau], lineSize: 2, lineDataSymbol: 'circle', lineDataSymbolSize: 6, secondaryValAxis: true, secondaryCatAxis: true } },
+  ], {
+    ...c, ...chartBasis,
+    valAxes: [{ ...achse, valGridLine: { color: F.gitter, size: 1 } }, { ...achse, valGridLine: { style: 'none' } }],
+    catAxes: [{ catAxisLabelColor: F.grau, catAxisLabelFontFace: FONT, catAxisLabelFontSize: 10, catAxisLineColor: F.gitter }, { catAxisHidden: true }],
+    objectName: `${z} Diagramm Kombi {{DIAGRAMM:${z}}}`,
+  });
 }
 
 function tabelle(s, pres, z, r) {

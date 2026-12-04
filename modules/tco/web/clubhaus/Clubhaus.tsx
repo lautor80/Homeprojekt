@@ -164,7 +164,7 @@ function Forderungen({ d, edit, onAktion, onError }: { d: Init; edit: boolean; o
         Nach dem Speichern einer Rechnung wird automatisch nachgerechnet; nach neuen Einzahlungen in FI bitte „berechnen“.
       </MessageStrip>
       <Panel headerText={`Einnahmen und offene Posten ${d.jahr}`} style={{ marginTop: '0.5rem' }}>
-        <EinnahmenDiagramm punkte={punkte} />
+        <EinnahmenDiagramm punkte={punkte} zurFolie={{ titel: `Einnahmen und offene Posten ${d.jahr}`, quelle: 'Clubhausabrechnung' }} />
       </Panel>
       <PdfDialog url={pdf ? `${CH}/pdf?jahr=${d.jahr}&monat=${monat}` : null} title={`Clubhausabrechnung bis ${MONATE[monat - 1]} ${d.jahr}`}
                  filename={`Clubhausabrechnung_${d.jahr}_${String(monat).padStart(2, '0')}.pdf`} onClose={() => setPdf(false)}
@@ -235,7 +235,7 @@ function Absatz() {
       <ResponsiveTable minRows={1} columns={columns} data={tabelle} visibleRows={Math.max(tabelle.length, 1)} noDataText="Keine Getränkerechnungen"
                        withRowHighlight highlightField={(r: Record<string, any>) => (r.gesamtzeile ? 'Information' : 'None')} />
       <Panel headerText="Entwicklung Absatz und durchschnittlicher EK-Preis" style={{ marginTop: '0.75rem' }}>
-        <AbsatzDiagramm punkte={punkte} einheit={einheit === 'KISTE' ? 'Kisten' : 'Flaschen'} />
+        <AbsatzDiagramm punkte={punkte} einheit={einheit === 'KISTE' ? 'Kisten' : 'Flaschen'} zurFolie={{ quelle: 'Clubhausabrechnung' }} />
       </Panel>
     </>
   );
