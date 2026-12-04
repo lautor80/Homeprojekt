@@ -1,9 +1,13 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { BusinessError } from '../../../../server/src/errors.js';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { heute } from '../format.js';
-import { DB, vereinLesen } from '../verein.js';
-import { cfgLesen, cfgSichern, ehrungAendern, ehrungAnlegen, ehrungLoeschen, LISTEN, listeCsv, listeWaehlen, mitgliederAuswahl, uebersicht } from './logik.js';
+import { asset, DB, vereinLesen } from '../verein.js';
+import { grussHeute, grussSenden, grussVorbereiten } from './gruss.js';
+import { portalUrl } from '../../../../server/src/kennwort.js';
+import { MOTIVE } from './grusskarte.js';
+import { cfgLesen, cfgSichern, ehrungAendern, ehrungAnlegen, gruesseLesen, ehrungLoeschen, LISTEN, listeCsv, listeWaehlen, mitgliederAuswahl, uebersicht } from './logik.js';
 import { jubilaeenPdf } from './pdf.js';
 import { MAX_STUFE, VORGABE } from './regeln.js';
 
@@ -13,13 +17,16 @@ import { MAX_STUFE, VORGABE } from './regeln.js';
  *
  *  - tco.jubilaeen:display  Listen, CSV und Druckliste ansehen
  *  - tco.jubilaeen:edit     Ehrungen festhalten, ändern und zurücknehmen; Stufen pflegen (Einstellungen → TC Oberthal)
+ *  - tco.jubilaeen:gratulieren  Glückwunsch per E-Mail zu Geburtstag und Vereinsjubiläum (gruss.ts) – nur zusammen mit „Mitglieder anzeigen“
+ *
+ * Öffentlich (ohne Anmeldung, für die E-Mail): GET /jubilaeen/bild/<logo|sandplatz|konfetti|netz>.png – Vereinslogo und Motive, ohne persönliche Daten.
  *
  * Geburtsdaten sind Daten der Mitgliederverwaltung: Die Listen „Runde Geburtstage“ und „Demnächst“ sowie Ehrungen zu
  * Geburtstagen (das Alter verrät das Geburtsjahr) verlassen den Server nur mit dem Recht „Mitglieder anzeigen“
  * (tco.mitglieder:display) – auch in CSV und Druckliste. Ohne dieses Recht bleiben die Vereinsjubiläen.
  * Die App bucht nichts und ändert keine Mitgliederdaten.
  */
-export const P_JUB = { display: 'tco.jubilaeen:display', edit: 'tco.jubilaeen:edit' };
+export const P_JUB = { display: 'tco.jubilaeen:display', edit: 'tco.jubilaeen:edit', gruss: 'tco.jubilaeen:gratulieren' };
 const P_MITGLIEDER = 'tco.mitglieder:display';
 
 const id = z.object({ id: z.coerce.number().int().positive() });
@@ -27,7 +34,14 @@ const tag = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte ein Datum angeben.');
 const jahrFeld = z.coerce.number().int().min(1950, 'Bitte ein Jahr ab 1950 angeben.').max(2200);
 const stufe = z.number().int().min(1).max(MAX_STUFE);
 const wahr = z.enum(['0', '1', 'true', 'false']).optional().transform((v) => v === '1' || v === 'true');
-const auswahl = z.object({ jahr: jahrFeld.optional(), liste: z.enum(LISTEN), suche: z.string().max(80).optional(), offen: wahr });
+const auswahl = z.object({ jahr: jahrFeld.optional(), liste: z.enum(LISTEN), suche: z.string().max(80).optional(), offen: wahr, ungratuliert: wahr, monat: z.coerce.number().int().min(1).max(12).optional() });
+const motiv = z.enum(MOTIVE.map((m) => m.id) as [string, ...string[]]);
+const grussArt = z.enum(['GEBURTSTAG', 'JUBILAEUM']);
+const gruss = z.object({
+  adrnr: z.string().trim().min(1).max(20), art: grussArt, zahl: stufe, an: z.string().max(300).default(''),
+  betreff: z.string().max(200), text: z.string().max(5000), motiv, test: z.boolean().default(false), ehrung: z.boolean().default(false),
+});
+const BILDER: Record<string, string> = { logo: 'logo_weiss.png', sandplatz: 'gruss_sandplatz.png', konfetti: 'gruss_konfetti.png', netz: 'gruss_netz.png' };
 const ehrung = z.object({
   adrnr: z.string().trim().min(1).max(20),
   art: z.enum(['GEBURTSTAG', 'JUBILAEUM', 'SONSTIGES']),
@@ -46,11 +60,16 @@ export async function jubilaeenRoutes(app: FastifyInstance) {
   const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
   const mitGeb = (req: FastifyRequest) => can(req, P_MITGLIEDER);
   const dateiname = (t: string) => t.replace(/[^\wäöüÄÖÜß .()-]/g, '_');
+  const darfGratulieren = (req: FastifyRequest) => can(req, P_JUB.gruss) && mitGeb(req);
+  const gratulieren = { preHandler: [requireAuth(P_JUB.gruss), async (req: FastifyRequest) => {
+    if (!mitGeb(req)) throw new BusinessError('Gratulieren können nur Benutzer, die auch das Recht „Mitglieder anzeigen“ haben.', 403);
+  }] };
+  const absender = (req: FastifyRequest) => ({ name: wer(req), email: req.user?.email ?? null });
 
   app.get('/jubilaeen', lesen, async (req) => {
     const q = z.object({ jahr: jahrFeld.optional() }).parse(req.query);
     const h = heute();
-    return { ...(await uebersicht(DB, q.jahr ?? Number(h.slice(0, 4)), h, mitGeb(req))), pflege: can(req, P_JUB.edit) };
+    return { ...(await uebersicht(DB, q.jahr ?? Number(h.slice(0, 4)), h, mitGeb(req))), pflege: can(req, P_JUB.edit), gratulieren: darfGratulieren(req) };
   });
 
   app.get('/jubilaeen/csv', lesen, async (req, reply) => {
@@ -85,6 +104,49 @@ export async function jubilaeenRoutes(app: FastifyInstance) {
   app.delete('/jubilaeen/ehrungen/:id', pflege, async (req) => {
     const { id: n } = id.parse(req.params);
     return { text: await change(req, (tx) => ehrungLoeschen(tx, n, mitGeb(req)), { action: 'EHRUNG_ZURUECK' }) };
+  });
+
+  // ---------------------------------------------------------------- Glückwünsche per E-Mail
+  /** Logo und Motive für die E-Mail – öffentlich, damit der Mailclient des Empfängers sie laden kann (keine persönlichen Daten) */
+  app.get('/jubilaeen/bild/:name', async (req, reply) => {
+    const { name } = z.object({ name: z.string().regex(/^[a-z]+\.png$/) }).parse(req.params);
+    const datei = BILDER[name.slice(0, -4)];
+    if (!datei) return reply.code(404).send({ message: 'Dieses Bild gibt es nicht.' });
+    return reply.type('image/png').header('cache-control', 'public, max-age=604800').send(asset(datei));
+  });
+
+  /** Vorbelegung für den Dialog „Gratulieren“: Adresse, Betreff und Text mit den Werten des Mitglieds */
+  app.get('/jubilaeen/gruss', gratulieren, async (req) => {
+    const q = z.object({ adrnr: z.string().trim().min(1).max(20), art: grussArt, zahl: z.coerce.number().int().min(1).max(MAX_STUFE) }).parse(req.query);
+    const v = await vereinLesen();
+    const a = await grussVorbereiten(DB, v, q.adrnr, q.art, q.zahl, wer(req), heute());
+    const g = (await gruesseLesen(DB)).get(`${q.adrnr}|${q.art}|${q.zahl}`) ?? null;
+    const [e] = await DB`select id from tco.ehrungen where adrnr = ${q.adrnr} and art = ${q.art} and zahl = ${q.zahl}`;
+    // portal: ohne Portal-Adresse gehen keine Bilder mit (der Mailclient braucht eine öffentliche Adresse)
+    return { ...a, gruss: g, motive: MOTIVE, ich: req.user?.email ?? null, verein: v.name, portal: await portalUrl(), ehrungMoeglich: can(req, P_JUB.edit) && a.rund && !e };
+  });
+
+  /** senden (bzw. Testmail an sich selbst); auf Wunsch zugleich die Ehrung festhalten (Recht „Ehrungen pflegen“) */
+  app.post('/jubilaeen/gruss', gratulieren, async (req) => {
+    const b = gruss.parse(req.body);
+    const h = heute();
+    const r = await grussSenden(DB, await vereinLesen(), b, absender(req), h);
+    let text = r.text;
+    if (b.ehrung && !b.test) {
+      if (!can(req, P_JUB.edit)) throw new BusinessError('Ehrungen festhalten dürfen nur Benutzer mit dem Recht „Ehrungen pflegen“.', 403);
+      const [da] = await DB`select id from tco.ehrungen where adrnr = ${b.adrnr} and art = ${b.art} and zahl = ${b.zahl}`;
+      if (!da) {
+        const e = await change(req, (tx) => ehrungAnlegen(tx, { adrnr: b.adrnr, art: b.art, zahl: b.zahl, anlass: '', geehrt_am: h, geehrt_von: wer(req), notiz: 'Glückwunsch per E-Mail' }, wer(req), h, true), { action: 'EHRUNG' });
+        text = `${text} ${e.text}`;
+      }
+    }
+    return { text, protokoll: r.protokoll };
+  });
+
+  /** „Allen heute gratulieren“: Geburtstage von heute ohne Glückwunsch, jeweils mit der Vorbelegung */
+  app.post('/jubilaeen/gruss/heute', gratulieren, async (req) => {
+    const b = z.object({ motiv }).parse(req.body);
+    return grussHeute(DB, await vereinLesen(), absender(req), heute(), b.motiv);
   });
 
   // ---------------------------------------------------------------- Einstellungen (Administration → Einstellungen → TC Oberthal)

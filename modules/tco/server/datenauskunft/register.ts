@@ -456,6 +456,13 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'glueckwuensche', gruppe: G.verein, titel: 'Glückwünsche per E-Mail', tabelle: 'tco.glueckwuensche', bezug: 'adrnr', art: 'adrnr', sortierung: 't.gesendet_am, t.id',
+    felder: [
+      { spalte: 'art', titel: 'Anlass' }, { spalte: 'zahl', titel: 'Jahre/Alter', art: 'zahl' }, { spalte: 'an', titel: 'An' },
+      { spalte: 'betreff', titel: 'Betreff' }, { spalte: 'gesendet_am', titel: 'Gesendet am', art: 'zeitpunkt' }, { spalte: 'gesendet_von', titel: 'Gesendet von' },
+    ],
+  },
+  {
     id: 'inventar_ausleihe', gruppe: G.verein, titel: 'Inventar: Ausleihen', tabelle: 'tco.inv_ausleihe', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.inv_gegenstand g on g.id = t.gegenstand_id', sortierung: 't.ausgegeben_am, t.id',
     felder: [

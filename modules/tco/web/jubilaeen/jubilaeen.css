@@ -9,6 +9,21 @@
 .portal-jub__zusatz { display: none; }
 .portal-jub__stufen { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.75rem 0 0; }
 .portal-jub__felder { display: flex; flex-direction: column; gap: 0.5rem; }
+/* heutige Geburtstage hervorheben, Hinweis „Allen heute gratulieren“ */
+.portal-jub__heute td { background: var(--sapInformationBackgroundColor, #fff8e6); }
+.portal-jub__hinweis { margin-bottom: 0.5rem; }
+.portal-jub__liste { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.2rem; }
+/* Dialog „Gratulieren“: Eingaben links, Vorschau der E-Mail rechts */
+.portal-jub__gruss { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; }
+.portal-jub__vorschau { display: flex; flex-direction: column; gap: 0.25rem; }
+.portal-jub__vorschau iframe { width: 100%; min-height: 34rem; flex: 1; border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: 0.5rem; background: #eef0f2; }
+.portal-jub__motive { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.portal-jub__motiv { display: flex; flex-direction: column; gap: 0.25rem; padding: 0 0 0.3rem; border: 1px solid var(--sapList_BorderColor, #d5dadd); border-radius: 0.5rem;
+  background: var(--sapList_Background, #fff); color: var(--sapTextColor); font: inherit; font-size: var(--sapFontSmallSize); cursor: pointer; overflow: hidden; min-height: 44px; }
+.portal-jub__motiv img, .portal-jub__ohne { display: block; width: 100%; aspect-ratio: 600 / 160; object-fit: cover; }
+.portal-jub__ohne { display: flex; align-items: center; justify-content: center; background: #E2701F; color: #fff; font-weight: 600; }
+.portal-jub__motiv--an { outline: 2px solid var(--sapContent_FocusColor, #0a6ed1); outline-offset: -1px; }
+@media (max-width: 900px) { .portal-jub__gruss { grid-template-columns: minmax(0, 1fr); } .portal-jub__vorschau iframe { min-height: 26rem; } }
 /* Telefon: Geburts-/Eintrittsdatum und Anlass rücken unter den Namen, die Tabelle bleibt dreispaltig */
 @media (max-width: 700px) {
   .portal-jub__tabelle th, .portal-jub__tabelle td { padding: 0.45rem 0.5rem; }
