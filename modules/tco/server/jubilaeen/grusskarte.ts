@@ -146,7 +146,7 @@ export const GRUSS_VORLAGEN: Record<VorlageArt, { name: string; standard: (verei
     standard: (v) => ({
       betreff: '{Jahre} Jahre TCO – danke, {Vorname}!',
       text: '{Anrede},\n\n{Jahre} Jahre bist du jetzt Mitglied im TC Oberthal – dazu gratulieren wir dir herzlich, und vor allem sagen wir: Danke!\n\n'
-        + 'Seit {Eintrittsjahr} gehörst du zu unserem Verein. Ob auf dem Platz, bei Vereinsfesten, beim Arbeitseinsatz oder einfach als treues Mitglied – '
+        + 'Seit {Eintrittsjahr} gehörst du zur TCO-Familie. Ob auf dem Platz, bei Vereinsfesten, beim Arbeitseinsatz oder einfach als treues Mitglied – '
         + 'Mitglieder wie du halten den TCO zusammen.\n\n'
         + 'Wir freuen uns auf viele weitere Jahre und gemeinsame Stunden mit dir.\n\n'
         + GRUSS(v),
