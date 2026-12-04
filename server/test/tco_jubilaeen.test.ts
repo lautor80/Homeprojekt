@@ -401,7 +401,7 @@ test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich
 
     // runder Geburtstag (Stufen jetzt: ab 70 jedes Jahr): Uwe 71 – zugleich als Ehrung festhalten
     const u = await vorstand('GET', `${J}/gruss?adrnr=${UNRUND}&art=GEBURTSTAG&zahl=71`);
-    assert.deepEqual([u.body.rund, u.body.vorlage, u.body.ehrungMoeglich, u.body.an], [true, 'rund', true, '']);
+    assert.deepEqual([u.body.rund, u.body.vorlage, u.body.ehrungMoeglich, u.body.an], [true, 'rund70', true, '']);
     assert.ok(u.body.text.startsWith('Hallo Uwe,\n\n71 – das ist ein ganz besonderer Geburtstag'), u.body.text);
     r = await vorstand('POST', `${J}/gruss`, { adrnr: UNRUND, art: 'GEBURTSTAG', zahl: 71, an: 'uwe@example.org', betreff: u.body.betreff, text: u.body.text, motiv: '', ehrung: true });
     assert.equal(r.status, 200, JSON.stringify(r.body));
