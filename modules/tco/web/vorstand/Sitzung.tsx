@@ -24,6 +24,9 @@ import { FormatEditor, FormatText } from './FormatText';
 import { ThemenAuswahlDialog, ThemenInSitzung, TopParkenDialog } from './Themen';
 import { TopVerlauf, VerkettenDialog } from './Verlauf';
 import { SitzungZusatz } from './Generalversammlung';
+import { FolieDialog } from './FolieDialog';
+import { FolieVoransichtDialog, LayoutMini } from './FolieVoransicht';
+import { downloadText, folienUrl, layoutVon, type FolienDownload } from './folien';
 import './vorstand.css';
 
 /**
@@ -68,6 +71,9 @@ export function Sitzung() {
   const [parkTop, setParkTop] = useState<Top | null>(null);
   /** Verlauf: Tagesordnungspunkt mit einem Punkt einer anderen Sitzung verketten */
   const [verketten, setVerketten] = useState<number | null>(null);
+  /** Folien (Eintragsart FOLIE): Pflegemaske (neu bzw. bearbeiten) und Voransicht einer gesicherten Folie */
+  const [folieDlg, setFolieDlg] = useState<{ top: Top; eintrag?: Eintrag } | null>(null);
+  const [folieSicht, setFolieSicht] = useState<{ e: Eintrag; nr: number } | null>(null);
   const datei = useRef<HTMLInputElement>(null);
   const can = useCan();
   /** „Folie generieren“ (eigenes Recht, abschaltbar unter Administration → Einstellungen → Funktionen) */
@@ -117,6 +123,16 @@ export function Sitzung() {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
+  /** Folien als PowerPoint herunterladen (eine Folie, alle des TOP oder der Sitzung) */
+  async function folienLaden(url: string) {
+    setBusy(true); setError(null);
+    try {
+      const r = await api.post<FolienDownload>(url);
+      herunterladen(r.name, r.datei);
+      toast(downloadText(r));
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+
   if (!s) {
     return (
       <AppPage title="Vorstandssitzung" actions={<Button icon="nav-back" design="Transparent" onClick={() => navigate('/tco/vorstand')}>Zur Übersicht</Button>}>
@@ -156,15 +172,25 @@ export function Sitzung() {
     protokoll_von: s.protokoll_von ?? '', bemerkung: s.bemerkung ?? '',
   });
   const eintragNeu = (t: Top, art: Eintrag['art']) => setEintrag({ top_id: t.id, art, text: '', ja: '', nein: '', enthaltung: '', ergebnis: '', verantwortlich: art === 'AUFGABE' ? t.verantwortlich ?? '' : '', faellig: '' });
-  const eintragAendern = (e: Eintrag) => setEintrag({
+  const eintragAendern = (e: Eintrag) => (e.art === 'FOLIE' ? folieAendern(e) : setEintrag({
     id: e.id, top_id: e.top_id, art: e.art, text: e.text, ja: e.ja == null ? '' : String(e.ja), nein: e.nein == null ? '' : String(e.nein),
     enthaltung: e.enthaltung == null ? '' : String(e.enthaltung), ergebnis: e.ergebnis ?? '', verantwortlich: e.verantwortlich ?? '', faellig: e.faellig ?? '',
-  });
+  }));
+  /** Folie bearbeiten: eigene Pflegemaske statt des Eintragsdialogs */
+  function folieAendern(e: Eintrag) {
+    const t = s?.tops.find((x) => x.id === e.top_id);
+    if (t) setFolieDlg({ top: t, eintrag: e });
+  }
+  const anzahlFolien = s.tops.reduce((n, t) => n + t.eintraege.filter((e) => e.art === 'FOLIE').length, 0);
 
   const aktionen = (
     <>
       <Button icon="nav-back" design="Transparent" onClick={() => navigate('/tco/vorstand')}>Zur Übersicht</Button>
       <Button icon="pdf-attachment" onClick={() => setPdf(`${VS}/sitzungen/${s.id}/pdf`)}>Protokoll (PDF)</Button>
+      {darfFolie && anzahlFolien > 0 && (
+        <Button icon="ppt-attachment" disabled={busy} tooltip="Alle Folien der Sitzung als PowerPoint herunterladen (Reihenfolge der Tagesordnung)"
+                onClick={() => folienLaden(folienUrl.sitzung(s.id))}>Alle Folien ({anzahlFolien})</Button>
+      )}
       {rw && <Button icon="edit" onClick={kopfOeffnen}>Kopfdaten</Button>}
       {s.pflege && s.status === 'GEPLANT' && <Button design="Emphasized" icon="media-play" disabled={busy} onClick={() => status('LAEUFT')}>Sitzung beginnen</Button>}
       {s.pflege && s.status === 'LAEUFT' && <Button design="Emphasized" icon="stop" disabled={busy} onClick={() => status('ENTWURF')}>Sitzung beenden</Button>}
@@ -276,7 +302,10 @@ export function Sitzung() {
                      <Button design="Transparent" icon="add" onClick={() => setTop({ titel: '', verantwortlich: '', text: '', status: 'OFFEN' })}>Tagesordnungspunkt</Button>
                    </> : undefined}>
             {!s.tops.length && <Empty>Noch keine Tagesordnungspunkte.</Empty>}
-            {s.tops.map((t, i) => (
+            {s.tops.map((t, i) => {
+              const folien = t.eintraege.filter((e) => e.art === 'FOLIE');
+              const hatFolien = folien.length > 0;
+              return (
               <article key={t.id} className={`portal-vs__top portal-vs__top--${t.status.toLowerCase()}`}>
                 <header className="portal-vs__tkopf">
                   <span className="portal-vs__tnr">TOP {t.nr}</span>
@@ -288,11 +317,17 @@ export function Sitzung() {
                   {darfFolie && !rw && (
                     <span className="portal-vs__tknoepfe">
                       <Button design="Transparent" icon="ppt-attachment" tooltip="Folie generieren (PowerPoint)" disabled={busy} onClick={() => folie(t)} />
+                      {hatFolien && <Button design="Transparent" icon="download" tooltip="Folien des TOP herunterladen" disabled={busy} onClick={() => folienLaden(folienUrl.top(t.id))} />}
                     </span>
                   )}
                   {rw && (
                     <span className="portal-vs__tknoepfe">
                       {darfFolie && <Button design="Transparent" icon="ppt-attachment" tooltip="Folie generieren (PowerPoint)" disabled={busy} onClick={() => folie(t)} />}
+                      {darfFolie && hatFolien && <Button design="Transparent" icon="download" tooltip="Folien des TOP herunterladen" disabled={busy} onClick={() => folienLaden(folienUrl.top(t.id))} />}
+                      {darfFolie && istGv(s.art) && (
+                        <Button design="Transparent" icon="copy" tooltip="Folien aus Vorjahr: Folien des gleichnamigen bzw. verketteten Punkts der letzten Generalversammlung übernehmen" disabled={busy}
+                                onClick={() => tun(() => api.post<{ anzahl: number; text: string }>(folienUrl.vorjahr(t.id)))} />
+                      )}
                       <Button design="Transparent" icon="navigation-up-arrow" tooltip="nach oben" disabled={i === 0 || busy} onClick={() => schieben(i, -1)} />
                       <Button design="Transparent" icon="navigation-down-arrow" tooltip="nach unten" disabled={i === s.tops.length - 1 || busy} onClick={() => schieben(i, 1)} />
                       <Button design="Transparent" icon="edit" tooltip="Ändern / Protokolltext" onClick={() => setTop({ id: t.id, titel: t.titel, verantwortlich: t.verantwortlich ?? '', text: t.text ?? '', status: t.status })} />
@@ -308,7 +343,24 @@ export function Sitzung() {
                 <TopVerlauf titel={t.titel} vorher={t.verlauf_vorher} nachher={t.verlauf_nachher} rw={rw}
                             onLoesen={() => setFrage({ titel: 'Verkettung lösen', text: `TOP ${t.nr} „${t.titel}“ aus dem Verlauf lösen? Die übrigen Punkte bleiben untereinander verkettet.`, tun: () => tun(() => api.del(`${VS}/tops/${t.id}/verketten`)) })} />
                 {t.text ? <FormatText text={t.text} className="portal-vs__text" /> : rw ? <Link className="portal-vs__klein" onClick={() => setTop({ id: t.id, titel: t.titel, verantwortlich: t.verantwortlich ?? '', text: '', status: t.status })}>Protokolltext erfassen …</Link> : null}
-                {t.eintraege.map((e) => (
+                {t.eintraege.map((e) => (e.art === 'FOLIE' ? (
+                  <div key={e.id} className="portal-vs__eintrag portal-vs__eintrag--folie">
+                    <span className="portal-vs__art">Folie {folien.indexOf(e) + 1}</span>
+                    <LayoutMini layout={layoutVon(e.folie?.layout)} typen={Object.fromEntries((e.folie?.bereiche ?? []).map((b) => [b.z, b.typ]))} breite={112} />
+                    <span className="portal-vs__etext">
+                      <span>{e.text}</span>
+                      {e.folie_kurz && <span className="portal-muted">{e.folie_kurz}</span>}
+                    </span>
+                    {darfFolie && (
+                      <span className="portal-vs__folie-eknoepfe">
+                        <Button design="Transparent" icon="show" tooltip="Voransicht" onClick={() => setFolieSicht({ e, nr: folien.indexOf(e) + 1 })} />
+                        <Button design="Transparent" icon="download" tooltip="Folie herunterladen (PowerPoint)" disabled={busy} onClick={() => folienLaden(folienUrl.eintrag(e.id))} />
+                        {rw && <Button design="Transparent" icon="edit" tooltip="Folie bearbeiten" onClick={() => folieAendern(e)} />}
+                      </span>
+                    )}
+                    {rw && <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={() => setFrage({ titel: 'Folie löschen', danger: true, text: `Folie „${e.text}“ löschen?`, tun: () => tun(() => api.del(`${VS}/eintraege/${e.id}`)) })} />}
+                  </div>
+                ) : (
                   <div key={e.id} className={`portal-vs__eintrag portal-vs__eintrag--${e.art.toLowerCase()}`}>
                     <span className="portal-vs__art">{e.art === 'BESCHLUSS' ? `Beschluss ${e.nr}` : e.art === 'AUFGABE' ? 'Aufgabe' : 'Info'}</span>
                     <span className="portal-vs__etext">
@@ -330,7 +382,7 @@ export function Sitzung() {
                     {rw && <Button design="Transparent" icon="edit" tooltip="Ändern" onClick={() => eintragAendern(e)} />}
                     {rw && <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={() => setFrage({ titel: 'Eintrag löschen', danger: true, text: `${e.art === 'BESCHLUSS' ? `Beschluss ${e.nr} löschen? Die Nummer wird nicht neu vergeben.` : 'Eintrag löschen?'}`, tun: () => tun(() => api.del(`${VS}/eintraege/${e.id}`)) })} />}
                   </div>
-                ))}
+                )))}
                 {s.anlagen.some((a) => a.top_id === t.id) && (
                   <div className="portal-vs__tanlagen"><Icon name="attachment" /> {s.anlagen.filter((a) => a.top_id === t.id).map(anlageLink)}</div>
                 )}
@@ -339,6 +391,7 @@ export function Sitzung() {
                     <Button design="Transparent" icon="add" onClick={() => eintragNeu(t, 'BESCHLUSS')}>Beschluss</Button>
                     <Button design="Transparent" icon="add" onClick={() => eintragNeu(t, 'AUFGABE')}>Aufgabe</Button>
                     <Button design="Transparent" icon="add" onClick={() => eintragNeu(t, 'INFO')}>Info</Button>
+                    {darfFolie && <Button design="Transparent" icon="add" tooltip="Folie für die Präsentation in der Sitzung (PowerPoint)" onClick={() => setFolieDlg({ top: t })}>Folie</Button>}
                     <Button design="Transparent" icon="attachment" onClick={() => anlageWaehlen(t.id)}>Anlage</Button>
                     <Button design="Transparent" icon="chain-link" onClick={() => setLink({ top_id: t.id, url: '', bezeichnung: '' })}>Link</Button>
                     <span style={{ flex: 1 }} />
@@ -351,7 +404,8 @@ export function Sitzung() {
                   </div>
                 )}
               </article>
-            ))}
+              );
+            })}
           </Section>
         </div>
       </div>
@@ -453,6 +507,14 @@ export function Sitzung() {
 
       {ausPark && <ThemenAuswahlDialog sitzungId={s.id} onClose={() => setAusPark(false)} onFertig={() => { setAusPark(false); laden(); }} />}
       {parkTop && <TopParkenDialog top={parkTop} onClose={() => setParkTop(null)} onFertig={() => { setParkTop(null); laden(); }} />}
+      {folieDlg && (
+        <FolieDialog s={s} top={folieDlg.top} eintrag={folieDlg.eintrag} onClose={() => setFolieDlg(null)}
+                     onGesichert={() => { setFolieDlg(null); laden(); }} />
+      )}
+      {folieSicht && (
+        <FolieVoransichtDialog eintrag={folieSicht.e} nr={folieSicht.nr} onClose={() => setFolieSicht(null)}
+                               onHerunterladen={() => folienLaden(folienUrl.eintrag(folieSicht.e.id))} />
+      )}
       {verketten && <VerkettenDialog ziel={{ top: verketten }} onClose={() => setVerketten(null)} onFertig={() => { setVerketten(null); laden(); }} />}
       <ConfirmDialog open={!!frage} title={frage?.titel ?? ''} text={frage?.text ?? ''} askReason={frage?.grund} danger={frage?.danger}
                      confirmText={frage?.danger ? 'Löschen' : 'OK'} onCancel={() => setFrage(null)}

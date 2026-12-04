@@ -141,6 +141,8 @@ class Protokolldruck extends Abschlussdruck {
         } else if (e.art === 'AUFGABE') {
           const wer = [e.verantwortlich, e.faellig && `bis ${dat(e.faellig)}`].filter(Boolean).join(', ');
           this.formatiert(`Aufgabe: ${e.text}${wer ? ` (${wer})` : ''}${e.erledigt_am ? ` – erledigt ${dat(e.erledigt_am.slice(0, 10))}` : ''}`, { einzug: 2 });
+        } else if (e.art === 'FOLIE') {
+          this.formatiert(`Folie: ${e.text}${e.folie_kurz ? ` (${e.folie_kurz})` : ''}`, { einzug: 2, size: 8, color: C.grau });
         } else {
           this.formatiert(`Info: ${e.text}`, { einzug: 2, color: C.grau });
         }

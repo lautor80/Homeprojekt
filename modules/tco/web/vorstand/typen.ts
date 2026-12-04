@@ -1,4 +1,5 @@
 import { TCO } from '../util';
+import type { FolieDaten } from '../../server/praesentation/layouts';
 
 export const VS = `${TCO}/vorstand`;
 
@@ -24,10 +25,15 @@ export interface Sitzung {
 export interface SitzungZeile extends Sitzung { tops: number; beschluesse: number; aufgaben_offen: number; anlagen: number; anwesend: number; vorstand: number }
 export interface Teilnehmer { id: number; adrnr: string | null; name: string; rolle: string | null; art: 'VORSTAND' | 'GAST'; status: Teilnahme; rueckmeldung: string | null }
 export interface Eintrag {
-  id: number; top_id: number; pos: number; art: 'BESCHLUSS' | 'AUFGABE' | 'INFO'; text: string;
+  /** FOLIE: Folie für die Präsentation in der Sitzung – `text` ist der Folientitel, Inhalt in `folie` */
+  id: number; top_id: number; pos: number; art: 'BESCHLUSS' | 'AUFGABE' | 'INFO' | 'FOLIE'; text: string;
   nr: string | null; ja: number | null; nein: number | null; enthaltung: number | null; ergebnis: Ergebnis | null;
   verantwortlich: string | null; faellig: string | null; erledigt_am: string | null; erledigt_von: string | null;
+  folie: FolieDaten | null;
+  /** Kurztext der Folie mit Titeln aus dem Katalog („L06 · 3 Kennzahlen + Diagramm · A Mitglieder gesamt · …“) */
+  folie_kurz: string | null;
 }
+export const EINTRAG_ART_TEXT: Record<Eintrag['art'], string> = { BESCHLUSS: 'Beschluss', AUFGABE: 'Aufgabe', INFO: 'Info', FOLIE: 'Folie' };
 export interface Top {
   id: number; pos: number; nr: number; titel: string; verantwortlich: string | null; text: string | null; status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT'; eintraege: Eintrag[];
   /** aus dem Themenparkplatz */
