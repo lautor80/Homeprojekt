@@ -22,7 +22,7 @@ test('Auftrag: Ablageziel hängt am Recht zum Ändern, nicht am Bearbeitungsmodu
 
 test('Auftragsliste: Dateien auf eine Zeile ziehen legt beim Auftrag der Zeile ab (gleiche Ablage wie im Auftrag)', () => {
   const liste = lesen('modules/transport/web/AuftraegeListe.tsx');
-  assert.ok(liste.includes('<div data-auftrag={row.original.auftragsnr}>'), 'Zeile der Liste trägt die Auftragsnummer');
+  assert.ok(liste.includes('<div data-auftrag={r.auftragsnr}>') && liste.includes('<AuftragZelle r={row.original} />'), 'Zeile der Liste trägt die Auftragsnummer');
   assert.ok(liste.includes("{...(r.isPos ? { 'data-auftrag': r.auftragsnr } : {})}"), 'Auftragszeile im Baum');
   assert.ok(liste.includes("closest?.('[role=\"row\"]')") && liste.includes("querySelector<HTMLElement>('[data-auftrag]')"), 'Zeile unter dem Mauszeiger');
   assert.ok(liste.includes("const zeilenAblage = can('transport.auftraege:edit') ?"), 'nur mit Recht zum Ändern');
