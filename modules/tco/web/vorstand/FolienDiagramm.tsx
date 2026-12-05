@@ -6,8 +6,12 @@
  *
  * Kombi (art KOMBI oder Reihen mit gemischtem `typ`): wie ComboChart/FinChart der Übersicht – Säulenreihen gruppiert an
  * der linken Achse (negative Werte nach unten, Nulllinie), Linienreihen an der rechten Achse.
+ *
+ * Diagramm-Baukasten (Reihen mit `achse`): Säulen links (gruppiert oder gestapelt), Linien links oder rechts, Vorjahr und
+ * Ziellinie gestrichelt, Werte an Punkten/Säulen (`werteZeigen`), Lücken (`leer`); Klick auf die Legende blendet eine Reihe
+ * aus und wieder ein, Tooltip mit dem Wert – wie PowerPoint (praesentation/pptx.ts aufbauFuellen).
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { kurz, std } from '../dashboard/typen';
 import type { ReihenTyp, VorschauDiagramm, VorschauSerie } from './folien';
 
@@ -57,6 +61,7 @@ export function FolienDiagramm({ d, breite, hoehe }: { d: VorschauDiagramm; brei
   if (!n || !serien.length) {
     return <Frame w={W} h={H}><text x={W / 2} y={H / 2} textAnchor="middle" fontSize={13} fill={TXT}>{d.titel}: keine Daten</text></Frame>;
   }
+  if (serien.some((s) => s.achse)) return <BaukastenDiagramm d={d} serien={serien} W={W} H={H} />;
   // gemischte Reihen (Säulen + Linien) → Kombi; nur eine Sorte → wie bisher Linie bzw. Säulen
   const typen = new Set(serien.map((s) => typVon(s, d.art)));
   if (typen.size > 1) return <KombiDiagramm d={d} serien={serien} W={W} H={H} />;
@@ -244,6 +249,164 @@ function KombiDiagramm({ d, serien, W, H }: { d: VorschauDiagramm; serien: Vorsc
       })}
       <text x={ML} y={20} fontSize={13} fontWeight="bold" fill={DARK}>{d.titel}</text>
       {legende}
+    </Frame>
+  );
+}
+
+// ---------------------------------------------------------------- Diagramm-Baukasten (Achsen je Reihe, Stapeln, Werte, Lücken)
+
+function BaukastenDiagramm({ d, serien, W, H }: { d: VorschauDiagramm; serien: VorschauSerie[]; W: number; H: number }) {
+  const [aus, setAus] = useState<Set<number>>(new Set());
+  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  const n = d.kategorien.length;
+  const sicht = serien.map((s, i) => ({ s, i })).filter((x) => !aus.has(x.i));
+  const istLeer = (s: VorschauSerie, j: number) => !!s.leer?.includes(j);
+  const saeulen = sicht.filter((x) => typVon(x.s, d.art) === 'saeulen');
+  const linienL = sicht.filter((x) => typVon(x.s, d.art) === 'linie' && x.s.achse !== 'R');
+  const linienR = sicht.filter((x) => typVon(x.s, d.art) === 'linie' && x.s.achse === 'R');
+  const gestapelt = !!d.gestapelt && saeulen.length > 1;
+  // linke Achse: Säulen (gestapelt: Summen je Kategorie, positiv und negativ getrennt) und linke Linien, immer mit 0
+  const links: number[] = [0];
+  for (let j = 0; j < n; j++) {
+    if (gestapelt) {
+      links.push(saeulen.reduce((a, x) => a + Math.max(0, istLeer(x.s, j) ? 0 : x.s.werte[j] ?? 0), 0));
+      links.push(saeulen.reduce((a, x) => a + Math.min(0, istLeer(x.s, j) ? 0 : x.s.werte[j] ?? 0), 0));
+    } else for (const x of saeulen) if (!istLeer(x.s, j)) links.push(x.s.werte[j] ?? 0);
+    for (const x of linienL) if (!istLeer(x.s, j)) links.push(x.s.werte[j] ?? 0);
+  }
+  const rechts = linienR.flatMap((x) => x.s.werte.slice(0, n).filter((_v, j) => !istLeer(x.s, j)));
+  const ganzL = links.every((v) => Number.isInteger(v)), ganzR = rechts.every((v) => Number.isInteger(v));
+  const L = skala(Math.min(...links), Math.max(...links), ganzL);
+  const K = L.schritte;
+  let R: { lo: number; hi: number } | null = null;
+  if (rechts.length) {
+    let lo = Math.min(...rechts), hi = Math.max(...rechts);
+    const span = hi - lo || Math.abs(hi) || 1;
+    lo -= span / 8; hi += span / 8;
+    if (Math.min(...rechts) >= 0 && lo < 0) lo = 0;
+    if (hi <= lo) hi = lo + 1;
+    R = { lo, hi };
+  }
+  const wert = (v: number, ganz: boolean) => (ganz ? v.toLocaleString('de-DE') : std(v));
+
+  // Legende (klickbar): Säulen als Kästchen, Linien als Strich; rechte Achse mit Zusatz
+  const legende: ReactNode[] = [];
+  const ML = 56, MR = R ? 56 : 20, MB = 32;
+  let lx = ML, ly = 40;
+  serien.forEach((s, i) => {
+    const linie = typVon(s, d.art) === 'linie';
+    const text = linie && s.achse === 'R' ? `${s.name} (rechte Achse)` : s.name;
+    const iw = 26 + text.length * 6.2 + 18;
+    if (lx + iw > W - MR && lx > ML) { lx = ML; ly += 16; }
+    const c = farbe(s.farbe), x0 = lx;
+    legende.push(
+      <g key={i} style={{ cursor: 'pointer' }} opacity={aus.has(i) ? 0.35 : 1} role="button" aria-pressed={!aus.has(i)}
+         onClick={() => setAus((a) => { const b = new Set(a); if (b.has(i)) b.delete(i); else b.add(i); return b; })}>
+        <title>{aus.has(i) ? `${s.name} einblenden` : `${s.name} ausblenden`}</title>
+        <rect x={x0 - 2} y={ly - 12} width={iw - 14} height={16} fill="transparent" />
+        {linie
+          ? <line x1={x0} y1={ly - 4} x2={x0 + 18} y2={ly - 4} stroke={c} strokeWidth={3} strokeDasharray={s.gestrichelt ? '6 3' : undefined} />
+          : <rect x={x0} y={ly - 9} width={12} height={10} fill={c} rx={2} />}
+        <text x={x0 + (linie ? 24 : 18)} y={ly} fontSize={11} fill={TXT} textDecoration={aus.has(i) ? 'line-through' : undefined}>{text}</text>
+      </g>,
+    );
+    lx += iw;
+  });
+  const MT = ly + 16, y0 = H - MB, ph = Math.max(40, y0 - MT), pw = W - ML - MR;
+  const ly_ = (v: number) => y0 - ((v - L.lo) / (L.hi - L.lo)) * ph;
+  const ry = (v: number) => (R ? y0 - ((v - R.lo) / (R.hi - R.lo)) * ph : ly_(v));
+  const slot = pw / Math.max(1, n);
+  const xm = (j: number) => ML + slot * j + slot / 2;
+  const step = Math.max(1, Math.ceil(n / Math.max(4, Math.floor(pw / 60))));
+  const gruppe = slot * 0.75, bw = gestapelt ? gruppe : gruppe / Math.max(1, saeulen.length);
+  const luecke = gestapelt || n * saeulen.length > 120 ? 0 : Math.min(4, bw * 0.15);
+  const zeige = (x: number, y: number, text: string) => setTip({ x, y, text });
+
+  // Säulen
+  const balken: ReactNode[] = [];
+  for (let j = 0; j < n; j++) {
+    let pos = 0, neg = 0;
+    saeulen.forEach((x, si) => {
+      if (istLeer(x.s, j)) return;
+      const v = x.s.werte[j] ?? 0;
+      if (!v) return;
+      let a: number, b: number, bx: number;
+      if (gestapelt) { const basis = v >= 0 ? pos : neg; a = basis; b = basis + v; if (v >= 0) pos += v; else neg += v; bx = xm(j) - gruppe / 2; }
+      else { a = 0; b = v; bx = ML + slot * j + (slot - gruppe) / 2 + bw * si + luecke / 2; }
+      const top = Math.min(ly_(a), ly_(b)), h = Math.max(1, Math.abs(ly_(a) - ly_(b))), w = Math.max(0.6, bw - luecke);
+      const text = `${x.s.name} ${d.kategorien[j]}: ${wert(v, ganzL)}`;
+      balken.push(
+        <g key={`b${x.i}-${j}`}>
+          <rect x={bx} y={top} width={w} height={h} fill={farbe(x.s.farbe)} rx={n > 60 || gestapelt ? 0 : 2}
+                onMouseEnter={() => zeige(bx + w / 2, top, text)} onMouseLeave={() => setTip(null)}><title>{text}</title></rect>
+          {d.werteZeigen && (gestapelt
+            ? h >= 12 && <text x={bx + w / 2} y={top + h / 2 + 3.5} textAnchor="middle" fontSize={9} fill="#fff" pointerEvents="none">{kurz(v)}</text>
+            : <text x={bx + w / 2} y={v >= 0 ? top - 4 : top + h + 11} textAnchor="middle" fontSize={9} fill={DARK} pointerEvents="none">{kurz(v)}</text>)}
+        </g>,
+      );
+    });
+  }
+
+  // Linien (Lücken trennen die Linie)
+  const linie = ({ s, i }: { s: VorschauSerie; i: number }, y: (v: number) => number, ganz: boolean) => {
+    const c = farbe(s.farbe), ziel = s.rolle === 'ziel';
+    const stuecke: string[][] = [];
+    let akt: string[] = [];
+    for (let j = 0; j < n; j++) {
+      if (istLeer(s, j)) { if (akt.length) stuecke.push(akt); akt = []; continue; }
+      akt.push(`${xm(j)},${y(s.werte[j] ?? 0)}`);
+    }
+    if (akt.length) stuecke.push(akt);
+    return (
+      <g key={`l${i}`}>
+        {stuecke.map((p, k) => p.length > 1
+          ? <polyline key={k} points={p.join(' ')} fill="none" stroke={c} strokeWidth={ziel ? 1.5 : 2.5} strokeDasharray={s.gestrichelt ? '6 4' : undefined} strokeLinejoin="round" strokeLinecap="round" />
+          : null)}
+        {!ziel && n <= 60 && s.werte.slice(0, n).map((v, j) => {
+          if (istLeer(s, j)) return null;
+          const text = `${s.name} ${d.kategorien[j]}: ${wert(v, ganz)}`;
+          return (
+            <g key={j}>
+              <circle cx={xm(j)} cy={y(v)} r={3} fill={s.gestrichelt ? c : BG} stroke={c} strokeWidth={2}
+                      onMouseEnter={() => zeige(xm(j), y(v), text)} onMouseLeave={() => setTip(null)}><title>{text}</title></circle>
+              {d.werteZeigen && <text x={xm(j)} y={y(v) - 8} textAnchor="middle" fontSize={9} fill={c} pointerEvents="none">{kurz(v)}</text>}
+            </g>
+          );
+        })}
+        {ziel && <text x={W - MR - 4} y={y(s.werte[0] ?? 0) - 4} textAnchor="end" fontSize={10} fill={c}>{s.name}</text>}
+      </g>
+    );
+  };
+
+  const tw = tip ? Math.min(260, tip.text.length * 6 + 12) : 0;
+  return (
+    <Frame w={W} h={H}>
+      {Array.from({ length: K + 1 }, (_, k) => {
+        const yy = y0 - (ph * k) / K;
+        return (
+          <g key={k}>
+            <line x1={ML} y1={yy} x2={W - MR} y2={yy} stroke={GRID} />
+            <text x={ML - 8} y={yy + 4} textAnchor="end" fontSize={10} fill={TXT}>{kurz(L.lo + ((L.hi - L.lo) * k) / K)}</text>
+            {R && <text x={W - MR + 8} y={yy + 4} textAnchor="start" fontSize={10} fill={farbe(linienR[0]?.s.farbe ?? '')}>{kurz(R.lo + ((R.hi - R.lo) * k) / K)}</text>}
+          </g>
+        );
+      })}
+      {d.kategorien.map((k, j) => ((j % step === 0 || j === n - 1)
+        ? <text key={j} x={xm(j)} y={y0 + 18} textAnchor="middle" fontSize={10} fill={TXT}>{k}</text> : null))}
+      {balken}
+      <line x1={ML} y1={y0} x2={W - MR} y2={y0} stroke={TXT} />
+      <line x1={ML} y1={MT} x2={ML} y2={y0} stroke={TXT} />
+      {L.lo < 0 && <line x1={ML} y1={ly_(0)} x2={W - MR} y2={ly_(0)} stroke={TXT} />}
+      {linienL.map((x) => linie(x, ly_, ganzL))}
+      {linienR.map((x) => linie(x, ry, ganzR))}
+      <text x={ML} y={20} fontSize={13} fontWeight="bold" fill={DARK}>{d.titel}</text>
+      {legende}
+      {tip && (
+        <g pointerEvents="none" transform={`translate(${Math.min(Math.max(tip.x - tw / 2, 2), W - tw - 2)},${Math.max(tip.y - 30, 2)})`}>
+          <rect width={tw} height={20} rx={4} fill={DARK} opacity={0.92} />
+          <text x={tw / 2} y={14} textAnchor="middle" fontSize={11} fill="#fff">{tip.text}</text>
+        </g>
+      )}
     </Frame>
   );
 }

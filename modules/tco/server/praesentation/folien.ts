@@ -92,9 +92,17 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
       const dia = def ? await diagrammLaden(db, b.schluessel, jahr) : undefined;
       if (def && dia) {
         const typen = dia.serien.map((s, i) => reihenTyp(def.art, s.typ ?? def.stil?.[i]?.typ));
+        // Eigene Diagramme (Baukasten) bringen Farbe, Strichart, Achse und Lücken je Reihe mit (dia.aufbau)
+        const ab = dia.aufbau;
         v.diagramm = {
           titel: mj(def.titel), art: def.art, kategorien: dia.kategorien,
-          serien: dia.serien.map((s, i) => { const st = reihenStil(b.schluessel!, i, typen, def); return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt, typ: typen[i] }; }),
+          serien: dia.serien.map((s, i) => {
+            const a = ab?.reihen[i];
+            if (a) return { name: s.name, werte: s.werte, farbe: a.farbe, gestrichelt: a.gestrichelt, typ: typen[i], achse: a.achse, leer: a.leer ?? [], rolle: a.ziel ? 'ziel' as const : 'reihe' as const };
+            const st = reihenStil(b.schluessel!, i, typen, def);
+            return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt, typ: typen[i] };
+          }),
+          ...(ab ? { gestapelt: ab.gestapelt, werteZeigen: ab.werte } : {}),
         };
         diagramme.set(b.z, { ...dia, serien: dia.serien.map((s, i) => ({ ...s, typ: typen[i] })) });
       } else hinweise.push(`Bereich ${b.z}: Diagramm ${b.schluessel} gibt es nicht.`);

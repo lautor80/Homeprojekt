@@ -100,16 +100,16 @@ const heuteIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europ
 const heuteText = () => new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });
 const datumText = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : iso);
 
-/** Knopf „Zur Folie“ – nur mit tco.vorstand:folie und tco.vorstand:edit */
-export function ZurFolie({ className, ...info }: ZurFolieInfo & { titel: string; className?: string }) {
+/** Knopf „Zur Folie“ – nur mit tco.vorstand:folie und tco.vorstand:edit; mit `text` als beschrifteter Knopf (z. B. „Auf Folie“) */
+export function ZurFolie({ className, text, disabled, ...info }: ZurFolieInfo & { titel: string; className?: string; text?: string; disabled?: boolean }) {
   const can = useCan();
   const [offen, setOffen] = useState(false);
   if (!can('tco.vorstand:folie') || !can('tco.vorstand:edit')) return null;
   return (
     <>
-      <Button design="Transparent" icon="add-coursebook" tooltip="Zur Folie" accessibleName={`Zur Folie: ${info.titel}`}
-              className={`portal-vs__zf-knopf${className ? ` ${className}` : ''}`}
-              onClick={(e) => { e.stopPropagation(); setOffen(true); }} />
+      <Button design={text ? 'Default' : 'Transparent'} icon="add-coursebook" tooltip="Zur Folie" accessibleName={`Zur Folie: ${info.titel}`}
+              className={text ? className : `portal-vs__zf-knopf${className ? ` ${className}` : ''}`} disabled={disabled}
+              onClick={(e) => { e.stopPropagation(); setOffen(true); }}>{text}</Button>
       {offen && createPortal(<ZurFolieDialog info={info} onClose={() => setOffen(false)} />, document.body)}
     </>
   );

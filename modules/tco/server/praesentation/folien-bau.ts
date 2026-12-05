@@ -15,7 +15,10 @@ export interface KachelDaten { key: string; title: string; subtitle: string; val
 /** Diagramm der Voransicht; typ je Reihe immer gesetzt (bei KOMBI: Säulen links, Linien rechts) */
 export interface DiagrammDaten {
   titel: string; art: 'LINIE' | 'SAEULEN' | 'KOMBI'; kategorien: string[];
-  serien: { name: string; werte: number[]; farbe: string; gestrichelt: boolean; typ: 'linie' | 'saeulen' }[];
+  /** achse/leer/rolle nur bei Baukasten-Diagrammen (ED_<id>): Achse L/R, Indizes ohne Wert, Vorjahr/Ziellinie */
+  serien: { name: string; werte: number[]; farbe: string; gestrichelt: boolean; typ: 'linie' | 'saeulen'; achse?: 'L' | 'R'; leer?: number[]; rolle?: 'reihe' | 'vorjahr' | 'ziel' }[];
+  /** Baukasten: Säulen gestapelt, Werte an den Punkten */
+  gestapelt?: boolean; werteZeigen?: boolean;
 }
 /** Diagrammvarianten der Vorlage je Bereich („Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}“) – die zur Art bleibt */
 const VARIANTE: Record<DiagrammDaten['art'], string> = { LINIE: 'Linie', SAEULEN: 'Saeulen', KOMBI: 'Kombi' };
@@ -206,7 +209,8 @@ export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: Folie
       const w = ((INHALT_X1 - INHALT_X0) * lb.w) / 100, n = b.zeitstrahl.length;
       for (let i = 1; i <= n; i++) formenVerschieben(t, neu, `${b.z} Zeit ${i}`, Math.round(w * ((i - 0.5) / n - (i - 0.5) / ZEITSTRAHL_MAX) * EMU));
     }
-    if (b.diagramm) {
+    // Baukasten-Diagramme (Aufbau) bringen Farben, Achsen und Strichart selbst mit (aufbauFuellen)
+    if (b.diagramm && !diagramme.get(b.z)?.aufbau) {
       const ch = diagrammTeil(t, neu, b.z);
       if (ch) teilSetzen(t, ch, reihenFarben(teilText(t, ch), b.diagramm.serien.map((s) => ({ farbe: s.farbe, gestrichelt: s.gestrichelt, typ: s.typ }))));
     }

@@ -112,6 +112,10 @@ nur Monate bis heute). Die Vorlage hat je Diagrammbereich die Variante „Z Diag
 je Block. Im **Sammelkorb** (Standardvorlage ohne Kombidiagramm) kommt ein KOMBI-Diagramm auf den Säulen-Baustein – alle
 Reihen als Säulen; eigene Vorlagen (Option B) mit einem Kombidiagramm werden wie oben gefüllt.
 
+**Eigene Diagramme** (`ED_<id>`, Diagramm-Baukasten, [docs/baukasten/README.md](../baukasten/README.md)): Reihen mit Achse L/R,
+gestapelte Säulen, Datenbeschriftungen, Vorjahr und Ziellinie – `Diagramm.aufbau`; `pptx.ts` (`aufbauFuellen`) baut dafür die
+Zeichenfläche der Vorlage neu auf (Säulenblock, Linienblöcke links/rechts, Sekundärachse bei Bedarf aus den Hauptachsen).
+
 **Festwerte**: Diagramme, die nicht im Katalog stehen (z. B. über „Zur Folie“ aus einer App), stehen als
 `FolieBereich.daten` (`FolieDiagrammDaten`: Titel, Art, Kategorien, Reihen mit Werten und optional Typ/Farbe/Strichart,
 `stand`, `quelle`) in der Folie – nur bei Typ DIAGRAMM; ein Schlüssel aus dem Katalog hat Vorrang (die Festwerte fallen

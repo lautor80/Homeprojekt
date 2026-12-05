@@ -19,6 +19,7 @@ export const F_ROLLENABGLEICH = 'tco.benutzer.rollenabgleich';
 export const F_SP_EXTERN = 'tco.spielpartner.extern';
 export const F_SP_PRUEFUNG = 'tco.spielpartner.platzpruefung';
 export const F_WERTE_PRAES = 'tco.werte.praesentation';
+export const F_BK_PRAES = 'tco.baukasten.praesentation';
 
 export const TCO_FUNKTIONEN: FunktionDef[] = [
   // ---------------------------------------------------------------- öffentliche Formulare (ohne Anmeldung, also ohne Recht)
@@ -74,6 +75,21 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
     beschreibung: 'Kapitel „Eigene Werte: Datenquellen“ der Einstellungen: Tabellen freigeben oder sperren, Leserecht, Felder sperren, Feldtexte.',
     permissions: ['tco.werte:admin'],
     hinweis: 'Abgeschaltet bleiben die bisherigen Freigaben wirksam; ändern lassen sie sich dann nicht.',
+  },
+  {
+    id: F_BK_PRAES, app: 'Diagramm-Baukasten', text: 'Eigene Diagramme in Präsentationen und Folien',
+    beschreibung: 'Gesicherte Diagramme des Baukastens erscheinen im Katalog der Präsentationen (Bereich „Eigene Diagramme“, ED_<id>): Folien-Pflegemaske, Sammelkorb, „Zur Folie“, eigene Vorlagen.',
+    hinweis: 'Abgeschaltet bleiben die Diagramme erhalten; vorhandene Folien zeigen „gibt es nicht“ statt des Diagramms. Die App selbst (Baukasten, Voransicht) bleibt nutzbar.',
+  },
+  {
+    id: 'tco.baukasten.definieren', app: 'Diagramm-Baukasten', text: 'Eigene Diagramme anlegen',
+    beschreibung: 'Diagramme im Baukasten anlegen, ändern und löschen. Abgeschaltet lassen sich gesicherte Diagramme nur noch ansehen.',
+    permissions: ['tco.baukasten:edit'],
+  },
+  {
+    id: 'tco.baukasten.excel', app: 'Diagramm-Baukasten', text: 'Aus Excel einfügen',
+    beschreibung: 'Kopierte Tabelle (Tab-getrennt, z. B. aus Excel) als Diagramm mit festen Werten direkt auf eine Folie einer Vorstandssitzung bringen.',
+    permissions: ['tco.baukasten:excel'],
   },
   {
     id: 'tco.dashboard.stufenwechsel', app: 'Vereinsübersicht', text: 'Beitragsstufenwechsel Jugend → Erwachsene',
