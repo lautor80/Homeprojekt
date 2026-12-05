@@ -78,6 +78,7 @@ const festwerteSchema = z.object({
     gestrichelt: z.boolean().nullish().transform((x) => x ?? undefined),
   })).max(FESTWERTE_MAX.serien, `Höchstens ${FESTWERTE_MAX.serien} Reihen.`),
   stand: z.string().max(FESTWERTE_MAX.stand).nullish(), quelle: z.string().max(FESTWERTE_MAX.quelle).nullish(),
+  gestapelt: z.boolean().nullish().transform((x) => x ?? undefined),
 });
 /** Folie (Eintragsart FOLIE): Layout und Inhalt je Bereich (praesentation/layouts.ts) */
 const folieSchema = z.object({

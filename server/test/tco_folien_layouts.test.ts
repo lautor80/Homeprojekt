@@ -180,6 +180,9 @@ test('Normalisieren mit Festwerten: nur bei DIAGRAMM ohne Schlüssel, Grenzen, Z
   assert.equal(viel.serien[3].name, 'Reihe 4');
   assert.equal(festwerteNormalisieren({ titel: 'x', art: 'LINIE', kategorien: [], serien: [{ name: 'a', werte: [] }] }), null);
   assert.equal(festwerteNormalisieren('kaputt'), null);
+  // gestapelt bleibt nur als true erhalten (alte Festwerte ohne Angabe unverändert)
+  assert.equal(festwerteNormalisieren({ titel: 'x', art: 'SAEULEN', kategorien: ['a'], serien: [{ name: 'a', werte: [1] }], gestapelt: true })?.gestapelt, true);
+  assert.equal('gestapelt' in festwerteNormalisieren({ titel: 'x', art: 'SAEULEN', kategorien: ['a'], serien: [{ name: 'a', werte: [1] }], gestapelt: 'ja' })!, false);
 });
 
 test('Kombi füllen: Säulenreihen in den Säulenblock, Linienreihen in den Linienblock, je Block richtig gefärbt', () => {
@@ -265,9 +268,24 @@ test('Folie einsetzen mit Kombi und Festwerten: Kombi bleibt, andere Varianten w
   assert.equal(fk.vorschau.titel, 'K');
   assert.deepEqual(fk.vorschau.serien.map((s) => [s.typ, s.farbe]), [['saeulen', '#188918'], ['linie', '#0070F2'], ['saeulen', '#E76500']]);
   assert.deepEqual(fk.diagramm.serien.map((s) => s.typ), ['saeulen', 'linie', 'saeulen']);
+  // Festwerte gestapelt: Aufbau mit grouping „stacked“, Voransicht gestapelt auf der linken Achse; eine Säulenreihe → normal
+  const fs = festwerteAufloesen({ titel: 'Halle', art: 'SAEULEN', kategorien: MON, gestapelt: true, serien: [{ name: 'Abo', werte: [5, 6, 7] }, { name: 'Einzel', werte: [1, 2, 3] }] });
+  assert.equal(fs.vorschau.gestapelt, true);
+  assert.deepEqual(fs.vorschau.serien.map((s) => s.achse), ['L', 'L']);
+  assert.deepEqual(fs.diagramm.aufbau?.reihen.map((x) => x.farbe), fs.vorschau.serien.map((s) => s.farbe));
+  const r3 = folieEinsetzen(t, basis, {
+    layout: 'L07', titel: 'Gestapelt', kopf: '', fuss: '', notizen: '', hinweise: [],
+    bereiche: [{ z: 'A', typ: 'DIAGRAMM', leer: false, diagramm: fs.vorschau }, { z: 'B', typ: 'TEXT', leer: false, text: 'x' }],
+  } as never, new Map([['A', fs.diagramm]]), new Map(), 'TC Oberthal');
+  const ch3 = t.get(diagrammTeil(t, r3.pfad, 'A')!)!.toString('utf8');
+  assert.match(ch3, /<c:grouping val="stacked"\/>/);
+  assert.match(ch3, /<c:overlap val="100"\/>/);
+  const f1 = festwerteAufloesen({ titel: 'Eine', art: 'SAEULEN', kategorien: MON, gestapelt: true, serien: [{ name: 'a', werte: [1, 2, 3] }] });
+  assert.equal(f1.diagramm.aufbau, undefined);
+  assert.equal(f1.vorschau.gestapelt, undefined);
   for (const b of basis) folieEntfernen(t, b);
-  ordnen(t, [r.pfad, r2.pfad]);
-  assert.equal(folienPfade(lesen(schreiben(t))).length, 2);
+  ordnen(t, [r.pfad, r2.pfad, r3.pfad]);
+  assert.equal(folienPfade(lesen(schreiben(t))).length, 3);
 });
 
 test('Neue Bereichstypen: Normalisieren mit versatz, eintrag_id, quelle; gespeicherte L01–L10 bleiben unverändert', () => {

@@ -4,7 +4,8 @@
  * Schalter „Vorjahr“ –, Text, Bild aus den Anlagen, Beschluss des TOP, Quelle für Personen/Zeitstrahl/Aufgaben,
  * Tagesordnung automatisch) und Sprechernotizen – rechts die Voransicht, wie sie in PowerPoint erscheint.
  * Diagramm-Bereiche können Festwerte tragen („Zur Folie“ aus einem Diagramm ohne Katalog-Eintrag, `daten`): Sie stehen als
- * erste Auswahl „Festwerte: …“ im Inhalt; die Wahl eines Katalog-Diagramms ersetzt sie.
+ * erste Auswahl „Festwerte: …“ im Inhalt; die Wahl eines Katalog-Diagramms ersetzt sie. Ab zwei Säulenreihen schaltet
+ * „Säulen gestapelt“ zwischen nebeneinander und übereinander um.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Button, CheckBox, Dialog, Input, MessageStrip, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
@@ -197,6 +198,10 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
                           </Option>
                         ))}
                       </Select>
+                    )}
+                    {fest && fest.art !== 'LINIE' && fest.serien.filter((r) => fest.art === 'SAEULEN' || (r.typ ?? 'saeulen') === 'saeulen').length > 1 && (
+                      <CheckBox text="Säulen gestapelt" checked={!!fest.gestapelt} accessibleName={`Säulen gestapelt Bereich ${b.z}`}
+                                onChange={(e) => bereichSetzen(b.z, { daten: { ...fest, gestapelt: e.target.checked } })} />
                     )}
                     {KATALOG_TYPEN.includes(b.typ) && !fest && (
                       <CheckBox text={`Vorjahr (${katalogJahr - 1})`} checked={nb?.versatz === -1} accessibleName={`Vorjahr Bereich ${b.z}`}
