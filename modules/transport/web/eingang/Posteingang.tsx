@@ -19,6 +19,7 @@ import { entfernenUnterordner, ordnerMoeglich, UNTERORDNER_EINGANG } from '../or
 import { eingangName } from '../ordner-schluessel';
 import { F_BELEG_EINGANG, KEIN_FRACHTAUFTRAG, R_BELEG_EINGANG, belegAusEingang, istBelegDatei } from '../beleg/api';
 import { belegMerken, type BelegState } from '../beleg/vormerkung';
+import { ladeZaehler, nachAktion, naechsteAuswahl, statusAus } from './listenstand';
 import { OHNE_ADRESSE, absenderFiltern, filterGueltig, gleicherFilter, postfachBaum, type AbsenderFilter, type PostfachKnoten } from './absenderbaum';
 import {
   EING, FIRMIERUNG_KOPF, ROLLE_TEXT, SCHWELLE_STANDARD, STATUS_TEXT, absender, antwortText, automatischAbgelegt, dateiUrl, groesse, istPdf, liste, treffer, zeitText,
@@ -73,6 +74,8 @@ export function Posteingang() {
   const [postfach, setPostfach] = useState('');
   const [postfaecher, setPostfaecher] = useState<EingangsPostfach[]>([]);
   const [zeilen, setZeilen] = useState<VorgangZeile[] | null>(null);
+  const zeilenRef = useRef<VorgangZeile[] | null>(null);
+  zeilenRef.current = zeilen;
   const [anzahl, setAnzahl] = useState<{ pruefen: number | null; fehler: number | null }>({ pruefen: null, fehler: null });
   const [letzterAbruf, setLetzterAbruf] = useState<string | null>(null);
   const [schwelle, setSchwelle] = useState(SCHWELLE_STANDARD);
@@ -89,11 +92,15 @@ export function Posteingang() {
   // Aufträge für die Auswahl und den Kundennamen – nur wer ablegen darf, braucht sie
   const auftraege = useAuftraege(edit && can('transport.auftraege:display'));
 
+  // nur die Antwort des zuletzt gestarteten Ladens zählt (eine langsame, ältere Antwort darf verarbeitete E-Mails nicht zurückbringen)
+  const zaehler = useRef(ladeZaehler()).current;
   const laden = useCallback(async () => {
+    const nr = zaehler.start();
     try {
       // Zähler für „Zu prüfen“ und „Fehler“ immer; die gewählte Liste ist oft eine der beiden
       const [p, f] = await Promise.all([listeLaden('pruefen', postfach), listeLaden('fehler', postfach)]);
       const akt = status === 'pruefen' ? p : status === 'fehler' ? f : await listeLaden(status, postfach);
+      if (!zaehler.aktuell(nr)) return;
       setPostfaecher(p.postfaecher);
       setAnzahl({ pruefen: p.zeilen.length, fehler: f.zeilen.length });
       setVorgemerkt([...p.zeilen, ...f.zeilen].filter((z) => z.vorgemerkt).length);
@@ -104,9 +111,32 @@ export function Posteingang() {
       const s = akt.schwelle ?? p.schwelle;
       if (s) setSchwelle(s);
       setGewaehlt((g) => (g && akt.zeilen.some((z) => z.id === g) ? g : klein ? null : akt.zeilen[0]?.id ?? null));
-    } catch (e) { setError((e as Error).message); setZeilen((z) => z ?? []); }
-  }, [status, klein, postfach]);
+    } catch (e) { if (zaehler.aktuell(nr)) { setError((e as Error).message); setZeilen((z) => z ?? []); } }
+  }, [status, klein, postfach, zaehler]);
   useEffect(() => { setZeilen(null); laden(); }, [laden]);
+  // zurück im Fenster (z. B. nach „Auftrag daraus anlegen“ in einem anderen Tab oder aus Outlook): Liste sofort neu laden
+  useEffect(() => {
+    const sichtbar = () => { if (document.visibilityState === 'visible') void laden(); };
+    document.addEventListener('visibilitychange', sichtbar);
+    window.addEventListener('focus', sichtbar);
+    return () => { document.removeEventListener('visibilitychange', sichtbar); window.removeEventListener('focus', sichtbar); };
+  }, [laden]);
+
+  /**
+   * Nach einer Aktion in der E-Mail: passt der neue Status (Antwort des Servers) nicht mehr zur Ansicht, verschwindet die E-Mail
+   * sofort aus der Liste und die nächste wird gewählt; direkt danach wird die Liste neu geladen.
+   */
+  const geaendert = useCallback(async (id?: number, neuerStatus?: string | null) => {
+    const z = zeilenRef.current;
+    const neu = id != null ? nachAktion(z, id, neuerStatus, status) : z;
+    if (neu !== z) {
+      zaehler.start(); // ein noch laufendes, älteres Laden darf die bereinigte Liste nicht überschreiben
+      setZeilen(neu);
+      setGewaehlt((g) => naechsteAuswahl(z, neu, g, klein));
+      if (status === 'pruefen' || status === 'fehler') setAnzahl((a) => ({ ...a, [status]: a[status] != null ? Math.max(0, (a[status] as number) - 1) : a[status] }));
+    }
+    await laden();
+  }, [laden, status, klein, zaehler]);
 
   async function abrufen() {
     setBusy(true); setError(null);
@@ -202,7 +232,7 @@ export function Posteingang() {
           {gewaehlt ? (
             <Detail key={`${gewaehlt}-${stand}-${reiter}`} id={gewaehlt} edit={edit} schwelle={schwelle} auftraege={auftraege} sammel={sammel}
                     darfAblegen={edit && can('transport.auftraege:display')}
-                    onGeaendert={() => { laden(); }} onFehler={setError} />
+                    onGeaendert={geaendert} onFehler={setError} />
           ) : !klein && zeilen && zeilen.length > 0 ? (
             <Section><Empty>Links eine E-Mail auswählen.</Empty></Section>
           ) : null}
@@ -369,7 +399,8 @@ function Liste({ zeilen, status, schwelle, gewaehlt, onWaehlen, postfaecher }: {
 
 function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftraege, onGeaendert, onFehler }: {
   id: number; edit: boolean; darfAblegen: boolean; /** Reiter „Posteingang“: vormerken statt sofort ablegen */ sammel: boolean; schwelle: number; auftraege: ReturnType<typeof useAuftraege>;
-  onGeaendert: () => void; onFehler: (t: string) => void;
+  /** nach einer Aktion: neuer Status der E-Mail laut Server (falls bekannt) – die Liste nimmt sie dann sofort heraus */
+  onGeaendert: (id?: number, status?: string | null) => void; onFehler: (t: string) => void;
 }) {
   const [v, setV] = useState<Vorgang | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -425,8 +456,9 @@ function Detail({ id, edit, darfAblegen, sammel, schwelle: schwelleListe, auftra
   async function aktion(f: () => Promise<unknown>, sonst: string, danach: 'neu' | 'liste'): Promise<boolean> {
     setBusy(true); setError(null);
     try {
-      toast(antwortText(await f(), sonst), 5000);
-      onGeaendert();
+      const r = await f();
+      toast(antwortText(r, sonst), 5000);
+      onGeaendert(v!.id, statusAus(r));
       if (danach === 'neu') await laden();
       return true;
     } catch (e) { onFehler((e as Error).message); return false; } finally { setBusy(false); }
