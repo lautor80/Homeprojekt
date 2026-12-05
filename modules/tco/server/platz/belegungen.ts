@@ -110,7 +110,8 @@ export async function festeSpeichern(tx: Db, id: number | null, e: BelegungEinga
     }
     // aus EP3 übernommen: EP3 gibt es nicht mehr – beim Ändern wird die Belegung ins Portal übernommen (quelle PORTAL,
     // ext_id bleibt; ein erneuter EP3-Import legt sie dann nicht noch einmal an)
-    await tx`update tco.platzbelegungen set ${tx({ ...werte, quelle: 'PORTAL' })} where id = ${id}`;
+    // Medenspiel-Sperren aus nuLiga bleiben beim Job (geänderte Plätze bleiben erhalten, solange sie passen)
+    await tx`update tco.platzbelegungen set ${tx({ ...werte, quelle: alt.quelle === 'NULIGA' ? 'NULIGA' : 'PORTAL' })} where id = ${id}`;
     return { id, text: `„${werte.bezeichnung}“ gesichert.` };
   }
   const [r] = await tx`insert into tco.platzbelegungen ${tx(werte)} returning id`;

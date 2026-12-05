@@ -63,6 +63,8 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.jt.ferien': { ohne: 'Abruf überwacht (V_FERIEN, Schnittstelle „Schulferien“): Störungen stehen im Arbeitsvorrat; fehlende Ferien zeigt die Abrechnung Jugendtraining' },
   'job:tco.halle.ep3import': { ohne: 'Abruf überwacht (V_EP3): Störungen stehen im Arbeitsvorrat; das Ergebnis je Datei steht im Laufprotokoll, offene Buchungen in der Hallenabrechnung' },
   'job:tco.eingang.mailabruf': { ohne: 'Anstoß überwacht (V_MAILABRUF): Störungen stehen im Arbeitsvorrat; was n8n danach liefert, meldet der Dokumenteneingang selbst (Prüfliste)' },
+  // Medenspiele aus nuLiga: Abruf und Konflikte im Laufprotokoll; ein fehlgeschlagener Planlauf meldet der Planer (Quelle JOB)
+  'job:tco.kalender.nuliga': { ohne: 'Ergebnis und Platzkonflikte je Spiel stehen im Laufprotokoll; scheitert der Abruf, meldet der Planer die Störung (Quelle JOB) – Buchungen werden nie storniert' },
 
   // ---------------------------------------------------------------- Eingänge ohne Anmeldung: Kern
   'eingang:core POST /api/auth/login': { ohne: VERLAUF },
