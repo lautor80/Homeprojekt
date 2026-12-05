@@ -1,0 +1,247 @@
+/**
+ * Eigene Werte: aus den Zeilen der Datenbank das Ergebnis bauen – Gruppen in Reihenfolge (Zeiträume lückenlos),
+ * Mindestgruppe, Gesamtwerte, berechnete Felder (vektoriell, mit Vorjahr) und die Ausgaben Kachel, Diagramm, Tabelle.
+ * Ohne Datenbank.
+ */
+import { AbfrageFehler, type Abfrage, periodenLabel } from './abfrage.js';
+import { brauchtVorjahr, FormelFehler, namensAufloesung, parsen, rechnen, referenzen, type Kontext, type Reihe } from './formel.js';
+import { gesamtErlaubt, KLEIN_KEY, kleinLabel, mindestgruppe } from './mindestgruppe.js';
+import { MAX_GRUPPEN, spaltenVon, type Definition } from './modell.js';
+
+/** Zeile der Datenbank: g = Gruppe, gesamt = Gesamtzeile, w_<id> = Kennzahl, personen = Personen (personenbezogen) */
+export type Zeile = Record<string, unknown>;
+
+export interface Gruppe { key: string; label: string; verborgen?: boolean; sammel?: boolean }
+export interface SpalteInfo { id: string; name: string; einheit: string; stellen: number; berechnet: boolean }
+export interface Ergebnis {
+  gruppen: Gruppe[];
+  spalten: SpalteInfo[];
+  werte: Record<string, Reihe>;
+  gesamt: Record<string, number | null>;
+  /** Gesamtwerte des Vorjahrs (null = nicht berechnet) */
+  vorjahr: Record<string, number | null> | null;
+  hinweise: string[];
+  gekuerzt: boolean;
+  zeitraumText: string;
+  personenbezogen: boolean;
+  gruppiert: boolean;
+}
+
+const zahl = (x: unknown): number | null => (x === null || x === undefined ? null : Number.isFinite(Number(x)) ? Number(x) : null);
+/** Ohne Datenzeile: Anzahl/Summe 0, sonst kein Wert */
+const nullwert = (d: Definition, id: string) => (['ANZAHL', 'SUMME', 'EINDEUTIG'].includes(d.kennzahlen.find((k) => k.id === id)?.funktion ?? '') ? 0 : null);
+
+/** Braucht die Definition das Vorjahr (Kachel mit Vorjahr oder VORJAHR in einer Formel)? */
+export function vorjahrNoetig(d: Definition): boolean {
+  if (d.zeitraum.art === 'ALLE') return false;
+  if (d.ausgabe.art === 'KACHEL') return true;
+  const namen = namensAufloesung(spaltenVon(d));
+  return d.berechnet.some((b) => { try { return brauchtVorjahr(parsen(b.formel, namen)); } catch { return false; } });
+}
+
+/** Formeln prüfen: Syntax, Bezüge nur auf Kennzahlen und vorher stehende berechnete Felder */
+export function formelnPruefen(d: Definition): void {
+  const alle = spaltenVon(d);
+  const namen = namensAufloesung(alle);
+  const ids = new Set(alle.map((s) => s.id));
+  if (ids.size !== alle.length) throw new AbfrageFehler('Jede Kennzahl braucht eine eigene Id.');
+  const bekannt = new Set(d.kennzahlen.map((k) => k.id));
+  for (const b of d.berechnet) {
+    let k;
+    try { k = parsen(b.formel, namen); } catch (e) { throw new AbfrageFehler(`Berechnetes Feld „${b.name}“: ${(e as Error).message}.`); }
+    for (const r of referenzen(k)) if (!bekannt.has(r)) throw new AbfrageFehler(`Berechnetes Feld „${b.name}“: „${alle.find((s) => s.id === r)?.name ?? r}“ steht erst weiter unten (oder ist das Feld selbst).`);
+    bekannt.add(b.id);
+  }
+  for (const id of [...d.ausgabe.reihen, ...d.ausgabe.linien, ...d.ausgabe.ampel.map((a) => a.kennzahl)]) {
+    if (!ids.has(id)) throw new AbfrageFehler(`Ausgabe: Kennzahl „${id}“ gibt es nicht.`);
+  }
+}
+
+/** Schlüssel im Vorjahr zu einem Schlüssel (Zeit: Jahr − 1, Feld: gleich) */
+export const vorjahrKey = (key: string, zeit: boolean) => (zeit && /^\d{4}/.test(key) ? `${Number(key.slice(0, 4)) - 1}${key.slice(4)}` : key);
+
+/**
+ * Ergebnis aus den Zeilen. sammel = Zeile der zusammengefassten kleinen Gruppen (Mindestgruppe); vor = Ergebnis des Vorjahrs.
+ */
+export function ergebnisBauen(d: Definition, a: Abfrage, zeilen: Zeile[], sammel: Zeile | null = null, vor: Ergebnis | null = null): Ergebnis {
+  const hinweise: string[] = [];
+  const spalten = spaltenVon(d);
+  const ids = d.kennzahlen.map((k) => k.id);
+  const zeit = d.gruppierung.art === 'ZEIT';
+  let gesamtZeile = zeilen.find((z) => z.gesamt === true) ?? null;
+  let gz = zeilen.filter((z) => z.gesamt !== true);
+  if (!a.gruppiert) { gesamtZeile = zeilen[0] ?? null; gz = []; }
+  let gekuerzt = false;
+  if (gz.length > MAX_GRUPPEN) { gekuerzt = true; gz = gz.slice(0, MAX_GRUPPEN); hinweise.push(`Mehr als ${MAX_GRUPPEN} Gruppen – nur die ersten ${MAX_GRUPPEN} sind berechnet.`); }
+  const nachKey = new Map(gz.map((z) => [String(z.g ?? ''), z]));
+
+  // Gruppen in Reihenfolge
+  let gruppen: Gruppe[];
+  if (!a.gruppiert) gruppen = [];
+  else if (a.perioden) gruppen = a.perioden.map((p) => ({ key: p.key, label: p.label }));
+  else {
+    const keys = [...nachKey.keys()];
+    const numerisch = keys.length > 0 && keys.every((k) => k !== '' && Number.isFinite(Number(k)));
+    keys.sort(numerisch ? (x, y) => Number(x) - Number(y) : (x, y) => x.localeCompare(y, 'de'));
+    const mehrere = new Set(keys.map((k) => k.slice(0, 4))).size > 1;
+    gruppen = keys.map((k) => ({ key: k, label: zeit ? periodenLabel(k, mehrere) : k === '' ? '(leer)' : k }));
+  }
+
+  // Mindestgruppe
+  let entfallen = 0;
+  if (a.personenbezogen && gruppen.length) {
+    const m = mindestgruppe(gruppen.map((g) => ({ key: g.key, personen: zahl(nachKey.get(g.key)?.personen) ?? 0 })), zeit ? 'ZEIT' : 'FELD');
+    if (m.verborgen.size) {
+      if (zeit) {
+        for (const g of gruppen) if (m.verborgen.has(g.key)) g.verborgen = true;
+        entfallen = m.verborgen.size;
+        hinweise.push(`${m.verborgen.size} Zeitr${m.verborgen.size === 1 ? 'aum' : 'äume'} mit weniger als 3 Personen ausgeblendet.`);
+      } else {
+        gruppen = gruppen.filter((g) => !m.verborgen.has(g.key));
+        const sp = zahl(sammel?.personen) ?? 0;
+        if (sammel && sp >= 3) {
+          gruppen.push({ key: KLEIN_KEY, label: kleinLabel(m.zusammenfassen.length), sammel: true });
+          nachKey.set(KLEIN_KEY, sammel);
+          hinweise.push(`${m.zusammenfassen.length} Gruppe${m.zusammenfassen.length === 1 ? '' : 'n'} mit weniger als 3 Personen zusammengefasst.`);
+        } else {
+          entfallen = m.zusammenfassen.length;
+          hinweise.push(`${m.zusammenfassen.length} Gruppe${m.zusammenfassen.length === 1 ? '' : 'n'} mit weniger als 3 Personen nicht angezeigt.`);
+        }
+      }
+    }
+  }
+
+  // Werte der Kennzahlen
+  const werte: Record<string, Reihe> = {};
+  for (const id of ids) {
+    werte[id] = gruppen.map((g) => {
+      if (g.verborgen) return null;
+      const z = nachKey.get(g.key);
+      return z ? zahl(z[`w_${id}`]) : nullwert(d, id);
+    });
+  }
+  // Gesamtwert
+  const gesamt: Record<string, number | null> = {};
+  let gesamtPersonen = zahl(gesamtZeile?.personen) ?? 0;
+  if (a.bestand) {
+    const letzte = gruppen.length - 1;
+    for (const id of ids) gesamt[id] = letzte >= 0 ? werte[id][letzte] : null;
+    gesamtPersonen = letzte >= 0 && !gruppen[letzte].verborgen ? (zahl(nachKey.get(gruppen[letzte].key)?.personen) ?? 0) : 1;
+    entfallen = letzte >= 0 && gruppen[letzte].verborgen ? 1 : 0;
+  } else for (const id of ids) gesamt[id] = gesamtZeile ? zahl(gesamtZeile[`w_${id}`]) : nullwert(d, id);
+  const gesamtOk = !a.personenbezogen || gesamtErlaubt(gesamtPersonen, entfallen);
+  if (!gesamtOk) {
+    for (const id of ids) gesamt[id] = null;
+    hinweise.push(a.gruppiert ? 'Gesamtwert ausgeblendet (sonst ließen sich Gruppen mit weniger als 3 Personen errechnen).' : 'Weniger als 3 Personen – Wert ausgeblendet.');
+  }
+
+  // berechnete Felder
+  const namen = namensAufloesung(spalten);
+  const vorG: Kontext | undefined = vor ? {
+    n: gruppen.length,
+    wert: (id) => {
+      if (!vor.werte[id]) return undefined;
+      if (!a.gruppiert) return [vor.gesamt[id] ?? null];
+      const idx = new Map(vor.gruppen.map((g, i) => [g.key, i]));
+      return gruppen.map((g) => { const i = idx.get(g.sammel ? KLEIN_KEY : vorjahrKey(g.key, zeit)); return i === undefined ? null : vor.werte[id][i]; });
+    },
+  } : undefined;
+  const vorT: Kontext | undefined = vor ? { n: 1, wert: (id) => (id in vor.gesamt ? [vor.gesamt[id]] : undefined) } : undefined;
+  const ctxG: Kontext = { n: gruppen.length, wert: (id) => werte[id], vorjahr: vorG };
+  const ctxT: Kontext = { n: 1, wert: (id) => (id in gesamt ? [gesamt[id]] : undefined), vorjahr: vorT };
+  for (const b of d.berechnet) {
+    try {
+      const k = parsen(b.formel, namen);
+      werte[b.id] = rechnen(k, ctxG).map((x, i) => (gruppen[i]?.verborgen ? null : x));
+      gesamt[b.id] = gesamtOk ? rechnen(k, ctxT)[0] ?? null : null;
+    } catch (e) {
+      if (e instanceof FormelFehler) throw new AbfrageFehler(`Berechnetes Feld „${b.name}“: ${e.message}.`);
+      throw e;
+    }
+  }
+  if (!a.gruppiert) for (const s of spalten) werte[s.id] = [];
+  return {
+    gruppen, spalten, werte, gesamt, vorjahr: vor ? vor.gesamt : null, hinweise, gekuerzt,
+    zeitraumText: a.zeitraumText, personenbezogen: a.personenbezogen, gruppiert: a.gruppiert,
+  };
+}
+
+// ---------------------------------------------------------------- Ausgaben
+
+export const zahlText = (v: number | null | undefined, stellen = 0) =>
+  v === null || v === undefined ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+
+export type Status = 'Positive' | 'Critical' | 'Negative' | 'None';
+/** Kachel – Felder wie die Kennzahlen der Vereinsübersicht (dashboard/kpi.ts) */
+export interface Kachel {
+  key: string; title: string; subtitle: string; value: string; unit: string; delta?: string;
+  trend: 'Up' | 'Down' | 'None'; state: Status; details: string; icon: string; hasDetail: boolean; todo: boolean;
+  wert: number | null; vorjahr: number | null;
+}
+
+/** Ampel: gut ≥ schlecht → höher ist besser (≥ gut grün, ≤ schlecht rot), sonst umgekehrt; dazwischen gelb */
+export function ampel(v: number | null, a?: { gut: number; schlecht: number }): Status {
+  if (v === null || !a) return 'None';
+  if (a.gut >= a.schlecht) return v >= a.gut ? 'Positive' : v <= a.schlecht ? 'Negative' : 'Critical';
+  return v <= a.gut ? 'Positive' : v >= a.schlecht ? 'Negative' : 'Critical';
+}
+
+/** Kacheln je Kennzahl (n = 1 … in der Reihenfolge Kennzahlen, berechnete Felder) */
+export function kacheln(d: Definition, e: Ergebnis, schluessel = ''): Kachel[] {
+  return e.spalten.map((s, i) => {
+    const v = e.gesamt[s.id] ?? null;
+    const vj = e.vorjahr ? e.vorjahr[s.id] ?? null : null;
+    const diff = v !== null && vj !== null ? v - vj : null;
+    const delta = diff === null ? undefined : `(${diff > 0 ? '+' : ''}${zahlText(diff, s.stellen)})`;
+    return {
+      key: schluessel ? `${schluessel}_${i + 1}` : s.id, title: s.name, subtitle: e.zeitraumText, value: zahlText(v, s.stellen), unit: s.einheit,
+      delta, trend: diff === null || diff === 0 ? 'None' : diff > 0 ? 'Up' : 'Down', state: ampel(v, d.ausgabe.ampel.find((a) => a.kennzahl === s.id)),
+      details: e.vorjahr ? `Vorjahr: ${zahlText(vj, s.stellen)}${s.einheit ? ` ${s.einheit}` : ''}` : e.hinweise[0] ?? '',
+      icon: '', hasDetail: false, todo: false, wert: v, vorjahr: vj,
+    };
+  });
+}
+
+const gezeigt = (d: Definition, e: Ergebnis) => (d.ausgabe.reihen.length ? e.spalten.filter((s) => d.ausgabe.reihen.includes(s.id)) : e.spalten);
+
+/** Diagramm (Reihen je Kennzahl, Kategorien = Gruppen); fehlende Werte als 0 */
+export function diagramm(d: Definition, e: Ergebnis): { kategorien: string[]; serien: { name: string; werte: number[]; typ?: 'linie' | 'saeulen' }[] } {
+  const reihen = gezeigt(d, e);
+  const typ = (id: string) => (d.ausgabe.diagramm === 'KOMBI' ? (d.ausgabe.linien.includes(id) ? 'linie' as const : 'saeulen' as const) : undefined);
+  if (!e.gruppiert) return { kategorien: [e.zeitraumText], serien: reihen.map((s) => ({ name: s.name, werte: [e.gesamt[s.id] ?? 0], typ: typ(s.id) })) };
+  return { kategorien: e.gruppen.map((g) => g.label), serien: reihen.map((s) => ({ name: s.name, werte: e.werte[s.id].map((x) => x ?? 0), typ: typ(s.id) })) };
+}
+
+/** Tabelle: Gruppen × Kennzahlen, auf Wunsch mit Anteil je Kennzahl und Gesamtzeile */
+export function tabelle(d: Definition, e: Ergebnis, gruppeText = 'Gruppe'): { kopf: string[]; zeilen: string[][] } {
+  const reihen = gezeigt(d, e);
+  const kopf = [e.gruppiert ? gruppeText : 'Zeitraum'];
+  for (const s of reihen) {
+    kopf.push(`${s.name}${s.einheit ? ` (${s.einheit})` : ''}`);
+    if (d.ausgabe.anteil && e.gruppiert) kopf.push(`Anteil ${s.name}`);
+  }
+  const anteil = (id: string, v: number | null) => {
+    const summe = e.werte[id].reduce<number>((t, x) => t + (x ?? 0), 0);
+    return v === null || summe === 0 ? '–' : `${zahlText((v / summe) * 100, 1)} %`;
+  };
+  const zeilen: string[][] = [];
+  if (!e.gruppiert) zeilen.push([e.zeitraumText, ...reihen.map((s) => zahlText(e.gesamt[s.id], s.stellen))]);
+  else {
+    e.gruppen.forEach((g, i) => {
+      const z = [g.label];
+      for (const s of reihen) {
+        const v = e.werte[s.id][i];
+        z.push(zahlText(v, s.stellen));
+        if (d.ausgabe.anteil) z.push(anteil(s.id, v));
+      }
+      zeilen.push(z);
+    });
+    if (d.ausgabe.summe) {
+      const z = ['Gesamt'];
+      for (const s of reihen) { z.push(zahlText(e.gesamt[s.id], s.stellen)); if (d.ausgabe.anteil) z.push(e.gesamt[s.id] === null ? '–' : '100,0 %'); }
+      zeilen.push(z);
+    }
+  }
+  if (!zeilen.length || (e.gruppiert && !e.gruppen.length)) zeilen.push([e.hinweise[0] ?? 'Keine Daten', ...reihen.flatMap(() => (d.ausgabe.anteil && e.gruppiert ? ['', ''] : ['']))]);
+  return { kopf, zeilen };
+}

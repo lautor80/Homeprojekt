@@ -1,0 +1,117 @@
+/**
+ * Eigene Werte: Datenmodell der Definitionen und Datenquellen – reine Typen, ohne Abhängigkeiten
+ * (Parser, Rechner, Abfragebau und Mindestgruppe sind ohne Datenbank testbar; die Prüfung der Eingaben steht in schema.ts).
+ */
+
+/** Feldtyp aus Sicht der Berechnung */
+export type FeldTyp = 'ZAHL' | 'DATUM' | 'TEXT' | 'JANEIN';
+export type Funktion = 'ANZAHL' | 'SUMME' | 'MITTEL' | 'MIN' | 'MAX' | 'EINDEUTIG';
+export type Operator = '=' | '<>' | '<' | '<=' | '>' | '>=' | 'ENTHAELT' | 'BEGINNT' | 'LEER' | 'NICHT_LEER' | 'LISTE' | 'RELATIV';
+export type Einheit = 'TAG' | 'MONAT' | 'JAHR';
+export type ZeitEinheit = 'MONAT' | 'QUARTAL' | 'JAHR';
+export type DiagrammArt = 'LINIE' | 'SAEULEN' | 'KOMBI';
+export type AusgabeArt = 'KACHEL' | 'DIAGRAMM' | 'TABELLE';
+
+export const FUNKTION_TEXT: Record<Funktion, string> = {
+  ANZAHL: 'Anzahl', SUMME: 'Summe', MITTEL: 'Mittelwert', MIN: 'Minimum', MAX: 'Maximum', EINDEUTIG: 'Anzahl eindeutig',
+};
+export const OPERATOR_TEXT: Record<Operator, string> = {
+  '=': 'gleich', '<>': 'ungleich', '<': 'kleiner', '<=': 'kleiner gleich', '>': 'größer', '>=': 'größer gleich', ENTHAELT: 'enthält',
+  BEGINNT: 'beginnt mit', LEER: 'ist leer', NICHT_LEER: 'ist nicht leer', LISTE: 'ist einer von (;-getrennt)', RELATIV: 'in den letzten …',
+};
+
+/**
+ * Bezug auf ein Feld: „spalte“ der Quelle oder „verknuepfung.spalte“ – verknuepfung ist die Spalte der Quelle, über
+ * deren Fremdschlüssel die verknüpfte Tabelle erreicht wird (z. B. „adrnr.geschlecht“ = Geschlecht des Mitglieds).
+ */
+export type FeldRef = string;
+
+export interface Filter { feld: FeldRef; op: Operator; wert: string; einheit?: Einheit }
+export interface Kennzahl { id: string; name: string; funktion: Funktion; feld?: FeldRef | null; filter: Filter[]; einheit: string; stellen: number }
+export interface Berechnet { id: string; name: string; formel: string; einheit: string; stellen: number }
+export interface Zeitraum {
+  /** ALLE ohne Einschränkung; JAHR = Jahr der Sitzung bzw. übergebenes Jahr; LETZTE12 = die letzten 12 Monate bis heute; STICHTAG = Bestand an einem Tag */
+  art: 'ALLE' | 'JAHR' | 'LETZTE12' | 'STICHTAG';
+  /** Datumsfeld (bei JAHR auch eine Jahreszahl); leer = Vorgabe der Quelle */
+  feld?: FeldRef | null;
+  /** STICHTAG: Feld „gültig bis“ (z. B. Austritt) – leer = Vorgabe der Quelle */
+  bisFeld?: FeldRef | null;
+  stichtag: 'JAHRESENDE' | 'HEUTE' | 'DATUM';
+  datum?: string | null;
+}
+export interface Gruppierung { art: 'KEINE' | 'ZEIT' | 'FELD'; feld?: FeldRef | null; einheit: ZeitEinheit }
+export interface Ampel { kennzahl: string; gut: number; schlecht: number }
+export interface Ausgabe {
+  art: AusgabeArt;
+  diagramm: DiagrammArt;
+  /** gezeigte Kennzahlen (Ids); leer = alle */
+  reihen: string[];
+  /** bei KOMBI: Kennzahlen, die als Linie (rechte Achse) erscheinen */
+  linien: string[];
+  anteil: boolean;
+  summe: boolean;
+  ampel: Ampel[];
+}
+export interface Definition {
+  quelle: string;
+  kennzahlen: Kennzahl[];
+  filter: Filter[];
+  zeitraum: Zeitraum;
+  gruppierung: Gruppierung;
+  berechnet: Berechnet[];
+  ausgabe: Ausgabe;
+}
+
+// ---------------------------------------------------------------- Datenquellen
+
+export interface Spalte {
+  name: string;
+  typ: FeldTyp;
+  /** Text in der Oberfläche (Feldtext der Administration, sonst Vorgabe, sonst der Name) */
+  text: string;
+  /** Zeitstempel: wird für Vergleiche und Gruppierung auf den Tag gekürzt */
+  zeitstempel?: boolean;
+  /** berechnete Spalte der Quelle (fest im Code): SQL mit Platzhalter „$A“ für den Tabellenalias und „$B“ für den Bezugstag */
+  sql?: string;
+  /** in der Administration gesperrt (nicht verwendbar) */
+  gesperrt: boolean;
+  /** nie freigebbar (Bankdaten, Kennwörter, Schlüssel …) */
+  immerGesperrt: boolean;
+}
+
+export interface Verknuepfung {
+  /** Spalte der Quelle */
+  feld: string;
+  /** Zieltabelle (Schema tco) und Spalte */
+  tabelle: string;
+  ziel: string;
+  /** FK = Fremdschlüssel der Datenbank, BEKANNT = im Code hinterlegt (SAP-Tabellen ohne Fremdschlüssel) */
+  herkunft: 'FK' | 'BEKANNT';
+}
+
+export interface Quelle {
+  tabelle: string;
+  name: string;
+  beschreibung: string;
+  freigegeben: boolean;
+  /** Leserecht: wer es hat, darf Werte aus dieser Quelle sehen und berechnen */
+  leserecht: string | null;
+  /** Spalte, die eine Person kennzeichnet – gesetzt = personenbezogen (Mindestgruppe) */
+  person: string | null;
+  zeitfeld: string | null;
+  bisfeld: string | null;
+  spalten: Spalte[];
+  verknuepfungen: Verknuepfung[];
+  /** im Code bekannt (sprechende Namen) oder nur automatisch erkannt */
+  bekannt: boolean;
+}
+
+/** Mindestgröße einer Gruppe in personenbezogenen Quellen */
+export const MINDESTGRUPPE = 3;
+/** höchstens so viele Gruppen je Ergebnis */
+export const MAX_GRUPPEN = 500;
+
+/** Kennzahlen und berechnete Felder in Reihenfolge (n = 1 … für die Kachel-Schlüssel EW_<id>_<n>) */
+export const spaltenVon = (d: Pick<Definition, 'kennzahlen' | 'berechnet'>) =>
+  [...d.kennzahlen.map((k) => ({ id: k.id, name: k.name, einheit: k.einheit, stellen: k.stellen, berechnet: false })),
+    ...d.berechnet.map((b) => ({ id: b.id, name: b.name, einheit: b.einheit, stellen: b.stellen, berechnet: true }))];

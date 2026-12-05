@@ -83,6 +83,8 @@ import { SchluesselQuittung } from './schluessel/SchluesselQuittung';
 import { MahnKapitel, Mahnwesen } from './mahnung/Mahnwesen';
 import { Sponsoren } from './sponsoren/Sponsoren';
 import { Datenauskunft, DatenauskunftKapitel } from './datenauskunft/Datenauskunft';
+import { EigeneWerte } from './werte/EigeneWerte';
+import { Datenquellen } from './werte/Datenquellen';
 import { api } from '@core/api';
 import type { TileKpi } from '@core/platform';
 import { H, TCO, eur } from './util';
@@ -173,6 +175,8 @@ const mod: WebModule = {
     { id: 'mahnwesen', text: 'Mahnwesen', icon: 'monitor-payments', permission: 'tco.mahnung:admin', component: MahnKapitel },
     { id: 'jubilaeen', text: 'Geburtstage und Jubiläen', icon: 'favorite', permission: 'tco.jubilaeen:edit', component: JubilaeenKapitel },
     { id: 'datenauskunft', text: 'Datenauskunft', icon: 'shield', permission: 'tco.datenauskunft:admin', component: DatenauskunftKapitel },
+    // Eigene Werte: Tabellen freigeben/sperren, Leserecht, Felder sperren, Feldtexte
+    { id: 'werte', text: 'Eigene Werte: Datenquellen', icon: 'database', permission: 'tco.werte:admin', component: Datenquellen },
   ],
   // Stufe 1: TC Oberthal · Stufe 2: Bereiche · Stufe 3: Apps – Gliederung wie die Rollenpflege (Rechtekatalog in
   // modules/tco/server/index.ts; lose Apps der Stufe 2 stehen dort im Bereich „Allgemein“), geprüft in
@@ -193,6 +197,8 @@ const mod: WebModule = {
             { text: 'Vorstandssitzungen', icon: 'meeting-room', path: '/tco/vorstand', permission: 'tco.vorstand:display' },
             { text: 'Prozesslandschaft', icon: 'map-2', path: '/tco/prozesslandschaft', permission: 'tco.prozessplan:display' },
             { text: 'Präsentationen', icon: 'ppt-attachment', path: '/tco/praesentationen', permission: 'tco.praesentation:display', trenner: true },
+            // eigene Kennzahlen, Diagramme und Tabellen aus freigegebenen Tabellen – für Präsentationen und Folien
+            { text: 'Eigene Werte', icon: 'sum', path: '/tco/eigene-werte', permission: 'tco.werte:display' },
             { text: 'Checklisten', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
           ],
         },
@@ -343,6 +349,7 @@ const mod: WebModule = {
     { path: '/tco/stammdaten', component: ZuVereinEinstellungen, permission: 'tco.stammdaten:edit' },
     { path: '/tco/uebersicht', component: DashboardPage, permission: 'tco.dashboard:display' },
     { path: '/tco/praesentationen', component: Praesentationen, permission: 'tco.praesentation:display' },
+    { path: '/tco/eigene-werte', component: EigeneWerte, permission: 'tco.werte:display' },
     { path: '/tco/spielerdaten', component: Spielerdaten, permission: 'tco.sport:display' },
     { path: '/tco/analyse', component: Analyse, permission: 'tco.analyse:display' },
     { path: '/tco/jubilaeen', component: Jubilaeen, permission: 'tco.jubilaeen:display' },
@@ -430,6 +437,7 @@ const mod: WebModule = {
     { text: 'Clubhausabrechnung', subtitle: 'Getränkerechnungen, Forderungsliste, Absatz', icon: 'meal', path: '/tco/clubhaus', permission: 'tco.clubhaus:display', kpi: kpiClubhaus },
     { text: 'Vereinskalender', subtitle: 'Veranstaltungen, Mannschaften, An- und Abmeldung', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { text: 'Checklisten', subtitle: 'Veranstaltungen vorbereiten: Schritte, Verantwortliche, Termine', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
+    { text: 'Eigene Werte', subtitle: 'Kennzahlen, Diagramme und Tabellen selbst definieren – für Präsentationen und Folien', icon: 'sum', path: '/tco/eigene-werte', permission: 'tco.werte:display' },
     { text: 'Vorstandssitzungen', subtitle: 'Protokolle, Beschlüsse und Aufgaben des Vorstands', icon: 'meeting-room', path: '/tco/vorstand', permission: 'tco.vorstand:display' },
     { text: 'Prozesslandschaft', subtitle: 'U-Bahnplan der Vereinsprozesse: Linien, Knoten, Übergaben – im Portal ergänzbar', icon: 'map-2', path: '/tco/prozesslandschaft', permission: 'tco.prozessplan:display' },
     { text: 'Fanshop', subtitle: 'Vereinskleidung und Teamausstattung im Onlineshop (öffnet in neuem Tab)', icon: 'retail-store', path: '/tco/fanshop', permission: 'tco.fanshop:display' },

@@ -14,7 +14,7 @@ import { dat, heute } from '../format.js';
 import { beschlussNr, sitzungNr } from '../vorstand/regeln.js';
 import { cfgLesen, vorstandLesen } from '../vorstand/logik.js';
 import { jubilareSeitGv } from '../vorstand/gv.js';
-import { datenLaden, diagrammLaden, DIAGRAMME, reihenStil, reihenTyp, tabelleLaden, TABELLEN, type Daten } from './bausteine.js';
+import { datenLaden, diagrammDef, diagrammLaden, reihenStil, reihenTyp, tabelleDef, tabelleLaden, type Daten } from './bausteine.js';
 import { AUTO_TEXT, BEREICH_TYPEN, layoutVon, LAYOUTS, PERSONEN_MAX, ZEITSTRAHL_MAX, type FolieDaten, folieNormalisieren } from './layouts.js';
 import { folieEntfernen, folienPfade, lesen, ordnen, schreiben, type Diagramm } from './pptx.js';
 import {
@@ -88,13 +88,13 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
       if (kpi) v[b.typ === 'ZAHL' ? 'zahl' : 'kpi'] = kachel(kpi, jahr);
       else hinweise.push(`Bereich ${b.z}: Kennzahl ${b.schluessel} gibt es nicht.`);
     } else if (b.typ === 'DIAGRAMM' && b.schluessel) {
-      const def = DIAGRAMME[b.schluessel];
+      const def = await diagrammDef(db, b.schluessel);
       const dia = def ? await diagrammLaden(db, b.schluessel, jahr) : undefined;
       if (def && dia) {
         const typen = dia.serien.map((s, i) => reihenTyp(def.art, s.typ ?? def.stil?.[i]?.typ));
         v.diagramm = {
           titel: mj(def.titel), art: def.art, kategorien: dia.kategorien,
-          serien: dia.serien.map((s, i) => { const st = reihenStil(b.schluessel!, i, typen); return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt, typ: typen[i] }; }),
+          serien: dia.serien.map((s, i) => { const st = reihenStil(b.schluessel!, i, typen, def); return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt, typ: typen[i] }; }),
         };
         diagramme.set(b.z, { ...dia, serien: dia.serien.map((s, i) => ({ ...s, typ: typen[i] })) });
       } else hinweise.push(`Bereich ${b.z}: Diagramm ${b.schluessel} gibt es nicht.`);
@@ -104,7 +104,7 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
       diagramme.set(b.z, fw.diagramm);
       v.diagramm = fw.vorschau;
     } else if (b.typ === 'TABELLE' && b.schluessel) {
-      const def = TABELLEN[b.schluessel];
+      const def = await tabelleDef(db, b.schluessel);
       if (def) v.tabelle = { titel: mj(def.titel), ...((await tabelleLaden(db, b.schluessel, jahr)) ?? { kopf: ['Hinweis'], zeilen: [['Keine Daten']] }) };
       else hinweise.push(`Bereich ${b.z}: Tabelle ${b.schluessel} gibt es nicht.`);
     } else if (b.typ === 'TEXT') {

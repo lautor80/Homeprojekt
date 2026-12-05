@@ -1,0 +1,73 @@
+/**
+ * Eigene Werte: Prüfung der Eingaben (zod) – Definition, Freigabe einer Datenquelle.
+ */
+import { z } from 'zod';
+import type { Definition } from './modell.js';
+
+const feldRef = z.string().trim().max(130).regex(/^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/, 'Ungültiger Feldbezug');
+const id = (p: 'k' | 'b') => z.string().regex(p === 'k' ? /^k\d{1,3}$/ : /^b\d{1,3}$/, 'Ungültige Id');
+const text = (max: number) => z.string().trim().max(max);
+
+const filter = z.object({
+  feld: feldRef,
+  op: z.enum(['=', '<>', '<', '<=', '>', '>=', 'ENTHAELT', 'BEGINNT', 'LEER', 'NICHT_LEER', 'LISTE', 'RELATIV']),
+  wert: z.string().max(500).default(''),
+  einheit: z.enum(['TAG', 'MONAT', 'JAHR']).optional(),
+});
+
+export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.object({
+  quelle: z.string().trim().max(63).regex(/^[a-z_][a-z0-9_]*$/, 'Ungültige Datenquelle'),
+  kennzahlen: z.array(z.object({
+    id: id('k'),
+    name: text(80).min(1, 'Bitte jeder Kennzahl einen Namen geben'),
+    funktion: z.enum(['ANZAHL', 'SUMME', 'MITTEL', 'MIN', 'MAX', 'EINDEUTIG']),
+    feld: feldRef.nullish().or(z.literal('').transform(() => null)),
+    filter: z.array(filter).max(10).default([]),
+    einheit: text(12).default(''),
+    stellen: z.coerce.number().int().min(0).max(4).default(0),
+  })).min(1, 'Mindestens eine Kennzahl').max(12),
+  filter: z.array(filter).max(20).default([]),
+  zeitraum: z.object({
+    art: z.enum(['ALLE', 'JAHR', 'LETZTE12', 'STICHTAG']),
+    feld: feldRef.nullish().or(z.literal('').transform(() => null)),
+    bisFeld: feldRef.nullish().or(z.literal('').transform(() => null)),
+    stichtag: z.enum(['JAHRESENDE', 'HEUTE', 'DATUM']).default('JAHRESENDE'),
+    datum: z.string().max(10).nullish(),
+  }).default({ art: 'JAHR', stichtag: 'JAHRESENDE' }),
+  gruppierung: z.object({
+    art: z.enum(['KEINE', 'ZEIT', 'FELD']),
+    feld: feldRef.nullish().or(z.literal('').transform(() => null)),
+    einheit: z.enum(['MONAT', 'QUARTAL', 'JAHR']).default('MONAT'),
+  }).default({ art: 'KEINE', einheit: 'MONAT' }),
+  berechnet: z.array(z.object({
+    id: id('b'),
+    name: text(80).min(1, 'Bitte jedem berechneten Feld einen Namen geben'),
+    formel: z.string().max(500),
+    einheit: text(12).default(''),
+    stellen: z.coerce.number().int().min(0).max(4).default(0),
+  })).max(12).default([]),
+  ausgabe: z.object({
+    art: z.enum(['KACHEL', 'DIAGRAMM', 'TABELLE']).default('KACHEL'),
+    diagramm: z.enum(['LINIE', 'SAEULEN', 'KOMBI']).default('SAEULEN'),
+    reihen: z.array(z.string().max(5)).max(24).default([]),
+    linien: z.array(z.string().max(5)).max(24).default([]),
+    anteil: z.boolean().default(false),
+    summe: z.boolean().default(true),
+    ampel: z.array(z.object({ kennzahl: z.string().max(5), gut: z.coerce.number(), schlecht: z.coerce.number() })).max(24).default([]),
+  }).default({}),
+}) as unknown as z.ZodType<Definition, z.ZodTypeDef, unknown>;
+
+export const definitionKopf = z.object({
+  name: text(120).min(1, 'Bitte einen Namen angeben'),
+  beschreibung: z.string().trim().max(1000).nullish().transform((x) => x || null),
+  definition: definitionSchema,
+});
+
+export const freigabeSchema = z.object({
+  name: z.string().trim().max(120).nullish().transform((x) => x || null),
+  freigegeben: z.boolean(),
+  leserecht: z.string().trim().max(80).regex(/^[a-z0-9_.]+:[a-z0-9_]+$/, 'Ungültiges Leserecht').nullish().or(z.literal('').transform(() => null)),
+  /** gesperrte Spalten; null = Vorgabe */
+  gesperrt: z.array(z.string().max(63).regex(/^[a-z_][a-z0-9_]*$/)).max(500).nullable(),
+  feldtexte: z.record(z.string().max(63).regex(/^[a-z_][a-z0-9_]*$/), z.string().trim().max(80)).default({}),
+});

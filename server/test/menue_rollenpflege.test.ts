@@ -146,7 +146,7 @@ for (const m of MODULE) {
 test('TC Oberthal: Präsentationen und Checklisten stehen im Ordner Vorstand, mit Trennlinie abgesetzt', () => {
   const tco = MODULE.find((m) => m.name === 'TC Oberthal')!;
   const vorstand = tco.menue.children!.find((e) => e.text === 'Vorstand')!;
-  assert.deepEqual(vorstand.children!.map((e) => e.text), ['Vorstandssitzungen', 'Prozesslandschaft', 'Präsentationen', 'Checklisten']);
+  assert.deepEqual(vorstand.children!.map((e) => e.text), ['Vorstandssitzungen', 'Prozesslandschaft', 'Präsentationen', 'Eigene Werte', 'Checklisten']);
   assert.deepEqual(vorstand.children!.filter((e) => e.trenner).map((e) => e.text), ['Präsentationen'], 'genau eine Trennlinie, über den Präsentationen');
   const lose = tco.menue.children!.filter((e) => !e.children).map((e) => e.text);
   assert.ok(!lose.includes('Präsentationen') && !lose.includes('Checklisten'), 'nicht mehr lose unter TC Oberthal');
