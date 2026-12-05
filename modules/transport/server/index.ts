@@ -13,6 +13,7 @@ import {
 import { fahrtenBereinigen, routenSchluessel, unternehmerText, zusammenfuehrenPruefen, type Kandidat } from './fahrten.js';
 import { condense, heute } from './format.js';
 import { abrechnungsStatus, ladeTermine } from './abrechnung.js';
+import { belegeJeAuftrag } from './belege.js';
 import { rechnungPdf } from './pdf/rechnung.js';
 import { dokumentPdf } from './pdf/erzeugen.js';
 import { xrechnungErzeugen } from './xrechnung.js';
@@ -47,6 +48,8 @@ export const P = {
   ladezeiten: 'transport.ladezeiten:display',
   /** Auftragsliste: Spalte „Abrechnung“ (angelegt · abgerechnet · bezahlt) */
   abrechnung: 'transport.abrechnung:display',
+  /** Auftragsliste: Belege in Paperless je Auftrag (Posteingang / eigene Ablage) in der Spalte „Auftrag“ */
+  belege: 'transport.belege:display',
   /** Zahlungseingang erfassen / zurücknehmen */
   zahlung: 'transport.zahlungen:edit',
   /** Tabellen anpassen: Spalten ein-/ausblenden, Spaltenfilter, Sortierung – mit der Variante gespeichert */
@@ -278,6 +281,15 @@ async function routes(app: FastifyInstance) {
     const mitZeiten = can(req, P.ladezeiten);
     const mitAbrechnung = can(req, P.abrechnung);
     const ziel = mitAbrechnung ? (await firmaLesen()).zahlungsziel_tage : 0;
+    // Belege in Paperless je Auftrag: aus dem Posteingang (Dokument kam aus einer E-Mail) bzw. eigene Ablage (alles andere)
+    const belege = can(req, P.belege) && rows.length ? belegeJeAuftrag(await sql`
+      select ad.auftragsnr,
+             count(*) filter (where e.doc_id is not null)::int as eingang,
+             count(*) filter (where e.doc_id is null)::int as eigen
+        from transport.auftrag_dokumente ad
+        left join (select distinct paperless_id as doc_id from transport.eing_dokumente where paperless_id is not null) e on e.doc_id = ad.doc_id
+       where ad.auftragsnr = any(${rows.map((r) => r.auftragsnr as string)})
+       group by ad.auftragsnr` as unknown as { auftragsnr: string; eingang: number; eigen: number }[]) : null;
     const tag = heute();
     return rows.map((r) => {
       const w = weitere.get(r.auftragsnr);
@@ -314,6 +326,7 @@ async function routes(app: FastifyInstance) {
         abgeschlossenGrund: r.abgeschlossen_grund ?? null,
         dokFehlen: r.dok_fehlen,
         ...(termine ? { laden: termine.laden, entladen: termine.entladen } : {}),
+        ...(belege ? { belege: belege.get(r.auftragsnr) ?? { eingang: 0, eigen: 0 } } : {}),
         ...(mitAbrechnung ? {
           abrechnung: abrechnungsStatus({
             faktura: r.faktura, fakturadatum: isoDate(r.fakturadatum), abgeschlossenAm: isoDate(r.abgeschlossen_am), bezahltAm: isoDate(r.bezahlt_am),
@@ -1246,6 +1259,7 @@ const mod: ServerModule = {
     { area: 'Euroflex', app: 'Aufträge', id: P.rechnungEntfernen, text: 'Rechnungen entfernen (Aufträge wieder offen)', requires: [P.display] },
     { area: 'Euroflex', app: 'Aufträge', id: P.ladezeiten, text: 'Lade- und Entladezeiten in der Auftragsliste sehen', requires: [P.display] },
     { area: 'Euroflex', app: 'Aufträge', id: P.abrechnung, text: 'Abrechnungsstatus in der Auftragsliste sehen (angelegt, abgerechnet, bezahlt, überfällig)', requires: [P.display] },
+    { area: 'Euroflex', app: 'Aufträge', id: P.belege, text: 'Belege in Paperless je Auftrag in der Auftragsliste sehen (Posteingang und eigene Ablage)', requires: [P.display] },
     { area: 'Euroflex', app: 'Aufträge', id: P.zahlung, text: 'Zahlungseingang erfassen und zurücknehmen', requires: [P.abrechnung] },
     { area: 'Euroflex', app: 'Aufträge', id: P.tabellen, text: 'Tabellen anpassen (Auftragsliste, Aufträge und Dokumente im Kontakt): Spalten ein-/ausblenden, Filter, Sortierung – in Varianten speichern' },
     { area: 'Euroflex', app: 'Aufträge', id: P.dialoge, text: 'Versand- und Druckdialoge schließen sich nach dem Auslösen sofort (ohne Recht bleiben sie offen)' },

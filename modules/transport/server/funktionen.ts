@@ -25,6 +25,12 @@ export const TRANSPORT_FUNKTIONEN: FunktionDef[] = [
     hinweis: 'Schaltet auch „Zahlungseingang erfassen“ ab.',
   },
   {
+    id: 'transport.liste.belege', app: 'Aufträge', text: 'Belege in Paperless in der Auftragsliste',
+    beschreibung: 'Spalte „Auftrag“ zeigt je Auftrag, wie viele Dokumente in Paperless am Auftrag liegen – getrennt nach Posteingang (aus E-Mails abgelegt) und eigener Ablage (gedruckte/versendete Belege, von Hand abgelegte Dokumente).',
+    permissions: ['transport.belege:display'],
+    hinweis: 'Abgeschaltet zeigt die Spalte nur Auftragsnummer und Kennzeichen.',
+  },
+  {
     id: 'transport.zahlungen', app: 'Aufträge', text: 'Zahlungseingang erfassen',
     beschreibung: 'Menü „Zahlung“ in der Auftragsliste: Rechnungen als bezahlt markieren oder die Zahlung zurücknehmen.',
     permissions: ['transport.zahlungen:edit'],
