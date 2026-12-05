@@ -17,3 +17,8 @@ export function aktuellerBenutzer(): { id: string; username: string; displayName
   const u = als.getStore()?.req.user;
   return u ? { id: u.id, username: u.username, displayName: u.displayName, email: u.email } : null;
 }
+
+/** laufende Anfrage (mit req.user) – z. B. für Rechteprüfungen tief im Aufrufbaum; null bei Hintergrundläufen */
+export function aktuelleAnfrage(): FastifyRequest | null {
+  return als.getStore()?.req ?? null;
+}

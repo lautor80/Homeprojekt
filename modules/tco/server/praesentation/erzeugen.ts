@@ -7,7 +7,7 @@
  */
 import type { Db } from '../verein.js';
 import { asset } from '../verein.js';
-import { datenLaden, diagrammLaden, DIAGRAMME, tabelleLaden, TABELLEN, type Daten } from './bausteine.js';
+import { datenLaden, diagrammDef, diagrammLaden, DIAGRAMME, ewKoepfe, tabelleDef, tabelleLaden, TABELLEN, type Daten, type DiagrammKopf } from './bausteine.js';
 import { folieEntfernen, folieKlonen, folienPfade, formenEntfernen, fuellen, lesen, ordnen, platzhalter, rahmenBreite, schreiben, type Diagramm, type Tabelle } from './pptx.js';
 
 export interface Eingaben { jahr: number; titel?: string; untertitel?: string; texte?: Record<string, string> }
@@ -21,8 +21,8 @@ async function objekteLaden(db: Db, pl: string[], jahr: number) {
   for (const p of pl) {
     const m = /^(DIAGRAMM|TABELLE):(.+)$/.exec(p);
     if (!m) continue;
-    if (m[1] === 'DIAGRAMM' && DIAGRAMME[m[2]] && !dia.has(m[2])) dia.set(m[2], (await diagrammLaden(db, m[2], jahr))!);
-    if (m[1] === 'TABELLE' && TABELLEN[m[2]] && !tab.has(m[2])) { const t = await tabelleLaden(db, m[2], jahr); if (t) tab.set(m[2], t); }
+    if (m[1] === 'DIAGRAMM' && !dia.has(m[2]) && await diagrammDef(db, m[2])) dia.set(m[2], (await diagrammLaden(db, m[2], jahr))!);
+    if (m[1] === 'TABELLE' && !tab.has(m[2]) && await tabelleDef(db, m[2])) { const t = await tabelleLaden(db, m[2], jahr); if (t) tab.set(m[2], t); }
   }
   return { dia, tab };
 }
@@ -41,8 +41,8 @@ const B = { TITEL: 1, KENNZAHLEN: 2, LINIE: 3, SAEULEN: 4, TABELLE: 5, TEXT: 6, 
 
 interface Folie { baustein: number; titel: string; text: string; kpis?: string[]; diagramm?: string; tabelle?: string }
 
-/** Korb → Folienplan; Kennzahlen in Vierergruppen */
-export function folienplan(eintraege: KorbEintrag[]): Folie[] {
+/** Korb → Folienplan; Kennzahlen in Vierergruppen. ew: Eigene Werte (EW_<id>) aus ewKoepfe – stehen nicht in DIAGRAMME/TABELLEN */
+export function folienplan(eintraege: KorbEintrag[], ew: Map<string, DiagrammKopf> = new Map()): Folie[] {
   const out: Folie[] = [];
   let gruppe: Folie | null = null;
   for (const e of eintraege) {
@@ -56,14 +56,14 @@ export function folienplan(eintraege: KorbEintrag[]): Folie[] {
       continue;
     }
     gruppe = null;
-    if (e.art === 'DIAGRAMM' && e.schluessel && DIAGRAMME[e.schluessel]) {
-      const d = DIAGRAMME[e.schluessel];
+    if (e.art === 'DIAGRAMM' && e.schluessel && (DIAGRAMME[e.schluessel] ?? ew.get(e.schluessel))) {
+      const d = DIAGRAMME[e.schluessel] ?? ew.get(e.schluessel)!;
       // Kombidiagramme (KOMBI) gibt es in der Standardvorlage nicht: sie kommen auf den Säulen-Baustein. diagrammFuellen
       // füllt dort alle Reihen (auch die Linienreihen) als Säulen – keine Daten gehen verloren, nichts bricht. Wer die
       // Kombidarstellung möchte, nutzt die Folien der Vorstandssitzungen oder eine eigene Vorlage mit Kombidiagramm.
       out.push({ baustein: d.art === 'LINIE' ? B.LINIE : B.SAEULEN, titel: e.titel?.trim() || d.titel, text: e.text?.trim() ?? '', diagramm: e.schluessel });
-    } else if (e.art === 'TABELLE' && e.schluessel && TABELLEN[e.schluessel]) {
-      out.push({ baustein: B.TABELLE, titel: e.titel?.trim() || TABELLEN[e.schluessel].titel, text: e.text?.trim() ?? '', tabelle: e.schluessel });
+    } else if (e.art === 'TABELLE' && e.schluessel && (TABELLEN[e.schluessel] ?? ew.get(e.schluessel))) {
+      out.push({ baustein: B.TABELLE, titel: e.titel?.trim() || (TABELLEN[e.schluessel] ?? ew.get(e.schluessel)!).titel, text: e.text?.trim() ?? '', tabelle: e.schluessel });
     } else if (e.art === 'TEXT') {
       out.push({ baustein: B.TEXT, titel: e.titel?.trim() || '', text: e.text?.trim() ?? '' });
     } else if (e.art === 'KAPITEL') {
@@ -82,7 +82,7 @@ export async function ausKorb(db: Db, eintraege: KorbEintrag[], e: Eingaben, opt
   const t = lesen(asset('praesentation_standard.pptx'));
   const daten = await datenLaden(db, e.jahr, e);
   const basis = folienPfade(t);
-  const plan = folienplan(eintraege);
+  const plan = folienplan(eintraege, await ewKoepfe(db, eintraege.map((x) => x.schluessel)));
   const reihe: string[] = rahmen ? [basis[B.TITEL - 1]] : [];
   for (const f of plan) {
     const neu = folieKlonen(t, basis[f.baustein - 1]);

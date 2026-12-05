@@ -9,7 +9,7 @@ import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { asset, DB } from '../verein.js';
 import { heute } from '../format.js';
-import { bekannt, datenLaden, katalog } from './bausteine.js';
+import { bekannt, datenLaden, ewKoepfe, katalog } from './bausteine.js';
 import { ausKorb, ausVorlage, folienplan, type KorbEintrag } from './erzeugen.js';
 import { lesen, platzhalter } from './pptx.js';
 
@@ -75,7 +75,7 @@ export async function praesentationRoutes(app: FastifyInstance) {
     const l = await korbLesen(userId(req));
     if (!l.length) throw new BusinessError('Der Sammelkorb ist leer – bitte zuerst Inhalte hinzufügen.');
     const datei = await ausKorb(DB, l, e);
-    return { name: dateiname(e.titel || `Praesentation ${e.jahr}`), folien: folienplan(l).length + 2, datei: datei.toString('base64') };
+    return { name: dateiname(e.titel || `Praesentation ${e.jahr}`), folien: folienplan(l, await ewKoepfe(DB, l.map((x) => x.schluessel))).length + 2, datei: datei.toString('base64') };
   });
 
   // ---------------------------------------------------------------- Vorlagen (Option B)

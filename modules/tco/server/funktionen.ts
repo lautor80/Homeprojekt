@@ -18,6 +18,7 @@ export const F_ZAEHLER_IMPORT = 'tco.zaehler.import';
 export const F_ROLLENABGLEICH = 'tco.benutzer.rollenabgleich';
 export const F_SP_EXTERN = 'tco.spielpartner.extern';
 export const F_SP_PRUEFUNG = 'tco.spielpartner.platzpruefung';
+export const F_WERTE_PRAES = 'tco.werte.praesentation';
 
 export const TCO_FUNKTIONEN: FunktionDef[] = [
   // ---------------------------------------------------------------- öffentliche Formulare (ohne Anmeldung, also ohne Recht)
@@ -57,6 +58,22 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
     beschreibung: 'Eintragsart „Folie“ im Tagesordnungspunkt mit 24 Layouts, Pflegemaske, Voransicht und PowerPoint-Download (je Folie, TOP, Sitzung, Übernahme aus der letzten Sitzung) sowie „Folie generieren“ aus Aufgaben mit Verantwortlich „Präsentation“.',
     hinweis: 'Gesicherte Folien bleiben als Einträge erhalten und stehen weiter im Protokoll.',
     permissions: ['tco.vorstand:folie'],
+  },
+  {
+    id: F_WERTE_PRAES, app: 'Eigene Werte', text: 'Eigene Werte in Präsentationen und Folien',
+    beschreibung: 'Gesicherte Eigene Werte erscheinen im Katalog der Präsentationen (Bereich „Eigene Werte“): Folien-Pflegemaske, Sammelkorb, eigene Vorlagen.',
+    hinweis: 'Abgeschaltet bleiben die Definitionen erhalten; vorhandene Folien zeigen „gibt es nicht“ statt der Werte. Die App selbst (Designer, Vorschau) bleibt nutzbar.',
+  },
+  {
+    id: 'tco.werte.definieren', app: 'Eigene Werte', text: 'Eigene Werte definieren',
+    beschreibung: 'Definitionen anlegen, ändern und löschen. Abgeschaltet lassen sich gesicherte Eigene Werte nur noch ansehen und berechnen.',
+    permissions: ['tco.werte:edit'],
+  },
+  {
+    id: 'tco.werte.datenquellen', app: 'Eigene Werte', text: 'Datenquellen freigeben',
+    beschreibung: 'Kapitel „Eigene Werte: Datenquellen“ der Einstellungen: Tabellen freigeben oder sperren, Leserecht, Felder sperren, Feldtexte.',
+    permissions: ['tco.werte:admin'],
+    hinweis: 'Abgeschaltet bleiben die bisherigen Freigaben wirksam; ändern lassen sie sich dann nicht.',
   },
   {
     id: 'tco.dashboard.stufenwechsel', app: 'Vereinsübersicht', text: 'Beitragsstufenwechsel Jugend → Erwachsene',

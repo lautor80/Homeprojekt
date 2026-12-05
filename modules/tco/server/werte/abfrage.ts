@@ -1,0 +1,310 @@
+/**
+ * Eigene Werte: sicherer Abfragebau – Definition → SQL-Text mit Parametern, ohne Datenbank.
+ *
+ * Sicherheit:
+ *   - Tabellen und Felder nur aus dem Verzeichnis (verzeichnis.ts) und nur, wenn freigegeben bzw. nicht gesperrt; Bezeichner
+ *     stammen aus dem Systemkatalog und werden zusätzlich als Bezeichner gequotet (wie postgres.js `sql(name)`).
+ *   - Werte (Filter, Zeitraum, Stichtag) gehen ausschließlich als Parameter ($n) mit festem Typ an die Datenbank.
+ *   - Verknüpfungen nur entlang erkannter Fremdschlüssel bzw. der im Code hinterlegten Verknüpfungen (n:1).
+ *   - Operatoren, Funktionen und Zeiteinheiten aus festen Listen; berechnete Spalten sind fest im Code (quellen.ts).
+ * Ausgeführt wird in rechnen.ts in einer lesenden Transaktion mit Zeitlimit.
+ */
+import { MAX_GRUPPEN, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
+
+export class AbfrageFehler extends Error {}
+
+export interface Periode { key: string; label: string; ende?: string }
+export interface Abfrage {
+  text: string;
+  params: unknown[];
+  /** verwendete Tabellen (Quelle und verknüpfte) – für die Rechteprüfung */
+  tabellen: string[];
+  personenbezogen: boolean;
+  /** Gruppierung nach Zeit: alle Zeiträume in Reihenfolge (auch ohne Daten); null = nur vorhandene Gruppen */
+  perioden: Periode[] | null;
+  /** Bestand je Zeitraum (Stichtag + Gruppierung nach Zeit): Gesamtwert = letzter Zeitraum */
+  bestand: boolean;
+  gruppiert: boolean;
+  zeitraumText: string;
+}
+
+export interface BauOptionen {
+  /** Jahr der Sitzung bzw. übergebenes Jahr */
+  jahr: number;
+  /** heutiges Datum JJJJ-MM-TT */
+  heute: string;
+  /** Werte des Vorjahrs (Zeitraum um ein Jahr zurück) */
+  vorjahr?: boolean;
+  /** nur diese Gruppen – zu einer zusammengefasst (Mindestgruppe) */
+  zusammen?: string[];
+}
+
+/** {"a","b"} – Anführungszeichen und Backslash maskiert */
+export const arrayLiteral = (l: string[]) => `{${l.map((w) => `"${w.replace(/["\\]/g, '\\$&')}"`).join(',')}}`;
+const ident = (s: string) => `"${s.replace(/"/g, '""')}"`;
+const CAST: Record<FeldTyp, string> = { ZAHL: 'numeric', DATUM: 'date', TEXT: 'text', JANEIN: 'boolean' };
+const INTERVALL: Record<Einheit, string> = { TAG: 'day', MONAT: 'month', JAHR: 'year' };
+const VERGLEICH = new Set(['=', '<>', '<', '<=', '>', '>=']);
+export const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+
+// ---------------------------------------------------------------- Datum (ohne Zeitzonen: reine Kalenderrechnung)
+const pad = (n: number) => String(n).padStart(2, '0');
+const iso = (j: number, m: number, t: number) => `${j}-${pad(m)}-${pad(t)}`;
+const teile = (d: string) => d.split('-').map(Number) as [number, number, number];
+const monatsEnde = (j: number, m: number) => new Date(Date.UTC(j, m, 0)).getUTCDate();
+/** Datum minus n Jahre (29.02. → 28.02.) */
+export function jahreZurueck(d: string, n: number): string {
+  const [j, m, t] = teile(d);
+  return iso(j - n, m, Math.min(t, monatsEnde(j - n, m)));
+}
+const kleiner = (a: string, b: string) => (a < b ? a : b);
+export const datumDe = (d: string) => { const [j, m, t] = teile(d); return `${pad(t)}.${pad(m)}.${j}`; };
+
+/** Eingabe eines Datums: JJJJ-MM-TT oder TT.MM.JJJJ */
+export function datumLesen(s: string): string | null {
+  const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.trim());
+  const b = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s.trim());
+  const [j, m, t] = a ? [Number(a[1]), Number(a[2]), Number(a[3])] : b ? [Number(b[3]), Number(b[2]), Number(b[1])] : [0, 0, 0];
+  if (!j || m < 1 || m > 12 || t < 1 || t > monatsEnde(j, m)) return null;
+  return iso(j, m, t);
+}
+/** Zahl in deutscher oder englischer Schreibweise: 1.234,5 / 1234.5 */
+export function zahlLesen(s: string): number | null {
+  const t = s.trim().replace(/\s/g, '');
+  if (!t) return null;
+  const n = /,/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Schlüssel eines Zeitraums: 2026-03, 2026-Q1, 2026 */
+export function periodenKey(d: string, e: ZeitEinheit): string {
+  const [j, m] = teile(d);
+  return e === 'JAHR' ? String(j) : e === 'QUARTAL' ? `${j}-Q${Math.floor((m - 1) / 3) + 1}` : `${j}-${pad(m)}`;
+}
+/** Beschriftung: „Mär“ bzw. „Mär 26“ (über mehrere Jahre), „Q1“ bzw. „Q1 26“, „2026“ */
+export function periodenLabel(key: string, mehrereJahre: boolean): string {
+  const j = key.slice(0, 4), r = key.slice(5);
+  if (!r) return j;
+  const t = r.startsWith('Q') ? r : MONATE[Number(r) - 1] ?? r;
+  return mehrereJahre ? `${t} ${j.slice(2)}` : t;
+}
+/** Zeiträume von … bis (je Einheit), Ende eines Zeitraums höchstens „bis“ */
+export function perioden(von: string, bis: string, e: ZeitEinheit): Periode[] {
+  const out: Periode[] = [];
+  let [j, m] = teile(von);
+  if (e === 'QUARTAL') m = Math.floor((m - 1) / 3) * 3 + 1;
+  if (e === 'JAHR') m = 1;
+  const schritt = e === 'JAHR' ? 12 : e === 'QUARTAL' ? 3 : 1;
+  for (let i = 0; i < 1000; i++) {
+    const start = iso(j, m, 1);
+    if (start > bis) break;
+    let ej = j, em = m + schritt - 1;
+    while (em > 12) { em -= 12; ej++; }
+    out.push({ key: periodenKey(start, e), label: '', ende: kleiner(iso(ej, em, monatsEnde(ej, em)), bis) });
+    m += schritt;
+    while (m > 12) { m -= 12; j++; }
+  }
+  const mehrere = new Set(out.map((p) => p.key.slice(0, 4))).size > 1;
+  for (const p of out) p.label = periodenLabel(p.key, mehrere);
+  return out;
+}
+
+/** Zeitraum der Berechnung (mit Vorjahr) */
+export function zeitraumVon(d: Definition, o: BauOptionen): { von: string | null; bis: string | null; stichtag: string | null; bezug: string; text: string } {
+  const n = o.vorjahr ? 1 : 0;
+  const jahr = o.jahr - n;
+  const heute = jahreZurueck(o.heute, n);
+  const z = d.zeitraum;
+  if (z.art === 'JAHR') return { von: `${jahr}-01-01`, bis: `${jahr}-12-31`, stichtag: null, bezug: `${jahr}-12-31`, text: String(jahr) };
+  if (z.art === 'LETZTE12') {
+    const [j, m] = teile(heute);
+    const vm = m - 11 <= 0 ? m + 1 : m - 11, vj = m - 11 <= 0 ? j - 1 : j;
+    return { von: iso(vj, vm, 1), bis: heute, stichtag: null, bezug: heute, text: `letzte 12 Monate bis ${datumDe(heute)}` };
+  }
+  if (z.art === 'STICHTAG') {
+    const basis = z.stichtag === 'HEUTE' ? heute : z.stichtag === 'DATUM' && z.datum ? jahreZurueck(datumLesen(z.datum) ?? `${o.jahr}-12-31`, n) : `${jahr}-12-31`;
+    return { von: null, bis: null, stichtag: basis, bezug: basis, text: `Stichtag ${datumDe(basis)}` };
+  }
+  return { von: null, bis: null, stichtag: null, bezug: heute, text: 'gesamt' };
+}
+
+/** Feldbezug zerlegen; erlaubt sind „spalte“ und „verknuepfung.spalte“ */
+const REF = /^([a-z_][a-z0-9_]*)(?:\.([a-z_][a-z0-9_]*))?$/;
+
+/**
+ * Definition → SQL-Text und Parameter. quellen: Verzeichnis (alle Tabellen); wirft AbfrageFehler mit verständlicher Meldung.
+ */
+export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: BauOptionen): Abfrage {
+  const q = quellen.get(d.quelle);
+  if (!q) throw new AbfrageFehler(`Die Datenquelle „${d.quelle}“ gibt es nicht.`);
+  if (!q.freigegeben) throw new AbfrageFehler(`Die Datenquelle „${q.name}“ ist nicht freigegeben.`);
+  const params: unknown[] = [];
+  // Listen als Array-Literal in einem Textparameter (wie die Tabellenansicht) – die Werte bleiben Parameter
+  const p = (v: unknown, cast: string) => { params.push(Array.isArray(v) ? arrayLiteral(v.map(String)) : v); return `$${params.length}::${cast}`; };
+  const zr = zeitraumVon(d, o);
+  const bestand = d.zeitraum.art === 'STICHTAG' && d.gruppierung.art === 'ZEIT';
+  let bezugSql: string | null = bestand ? 'p.d' : null;
+  const bezug = () => (bezugSql ??= p(zr.bezug, 'date'));
+  const heuteSql = (() => { let s: string | null = null; return () => (s ??= p(jahreZurueck(o.heute, o.vorjahr ? 1 : 0), 'date')); })();
+
+  const joins = new Map<string, { alias: string; quelle: Quelle; ziel: string }>();
+  interface Feld { sql: string; typ: FeldTyp; text: string; tabelle: string }
+  function feld(ref: string): Feld {
+    const m = REF.exec(ref ?? '');
+    if (!m) throw new AbfrageFehler(`Ungültiger Feldbezug „${String(ref).slice(0, 60)}“.`);
+    let qq = q!, alias = 't', name = m[1];
+    if (m[2]) {
+      const v = q!.verknuepfungen.find((x) => x.feld === m[1]);
+      if (!v) throw new AbfrageFehler(`„${m[1]}“ ist keine Verknüpfung der Datenquelle „${q!.name}“.`);
+      const z = quellen.get(v.tabelle);
+      if (!z || !z.freigegeben) throw new AbfrageFehler(`Die verknüpfte Tabelle „${z?.name ?? v.tabelle}“ ist nicht freigegeben.`);
+      if (!q!.spalten.some((s) => s.name === v.feld && !s.sql)) throw new AbfrageFehler(`Verknüpfungsfeld „${v.feld}“ gibt es nicht.`);
+      if (!z.spalten.some((s) => s.name === v.ziel && !s.sql)) throw new AbfrageFehler(`Zielfeld „${v.ziel}“ gibt es nicht.`);
+      let j = joins.get(v.feld);
+      if (!j) { j = { alias: `j${joins.size + 1}`, quelle: z, ziel: v.ziel }; joins.set(v.feld, j); }
+      qq = z; alias = j.alias; name = m[2];
+    }
+    const s = qq.spalten.find((x) => x.name === name);
+    if (!s) throw new AbfrageFehler(`Das Feld „${ref}“ gibt es in „${qq.name}“ nicht.`);
+    if (s.gesperrt) throw new AbfrageFehler(`Das Feld „${s.text}“ (${qq.name}) ist gesperrt.`);
+    let sql = s.sql ? `(${s.sql.replace(/\$A/g, alias).replace(/\$B/g, () => bezug())})` : `${alias}.${ident(s.name)}`;
+    if (s.zeitstempel) sql = `(${sql})::date`;
+    return { sql, typ: s.typ, text: s.text, tabelle: qq.tabelle };
+  }
+
+  function wert(typ: FeldTyp, w: string, text: string): unknown {
+    if (typ === 'ZAHL') { const n = zahlLesen(w); if (n === null) throw new AbfrageFehler(`Filter „${text}“: „${w}“ ist keine Zahl.`); return String(n); }
+    if (typ === 'DATUM') { const x = datumLesen(w); if (!x) throw new AbfrageFehler(`Filter „${text}“: „${w}“ ist kein Datum (TT.MM.JJJJ).`); return x; }
+    if (typ === 'JANEIN') {
+      const t = w.trim().toLowerCase();
+      if (['ja', 'true', '1', 'wahr', 'x'].includes(t)) return 'true';
+      if (['nein', 'false', '0', 'falsch', ''].includes(t)) return 'false';
+      throw new AbfrageFehler(`Filter „${text}“: bitte „ja“ oder „nein“.`);
+    }
+    return w;
+  }
+
+  function bedingung(f: Filter): string {
+    const x = feld(f.feld);
+    const w = f.wert ?? '';
+    switch (f.op) {
+      case 'LEER': return `(${x.sql} is null${x.typ === 'TEXT' ? ` or ${x.sql} = ''` : ''})`;
+      case 'NICHT_LEER': return `(${x.sql} is not null${x.typ === 'TEXT' ? ` and ${x.sql} <> ''` : ''})`;
+      case 'ENTHAELT': return `strpos(lower(${x.sql}::text), lower(${p(w, 'text')})) > 0`;
+      case 'BEGINNT': { const v = p(w, 'text'); return `left(lower(${x.sql}::text), length(${v})) = lower(${v})`; }
+      case 'LISTE': {
+        const l = w.split(';').map((s) => s.trim()).filter(Boolean);
+        if (!l.length || l.length > 100) throw new AbfrageFehler(`Filter „${x.text}“: 1 bis 100 Werte, getrennt mit „;“.`);
+        return `${x.sql}::text = any(${p(l.map((s) => String(wert(x.typ, s, x.text))), 'text[]')})`;
+      }
+      case 'RELATIV': {
+        if (x.typ !== 'DATUM') throw new AbfrageFehler(`Filter „${x.text}“: „in den letzten …“ geht nur mit einem Datumsfeld.`);
+        const n = zahlLesen(w);
+        if (n === null || n < 0 || n > 1000 || !Number.isInteger(n)) throw new AbfrageFehler(`Filter „${x.text}“: Anzahl als ganze Zahl angeben.`);
+        const e = INTERVALL[f.einheit ?? 'MONAT'];
+        return `(${x.sql} >= (${heuteSql()} - ${p(n, 'int')} * interval '1 ${e}')::date and ${x.sql} <= ${heuteSql()})`;
+      }
+      default:
+        if (!VERGLEICH.has(f.op)) throw new AbfrageFehler(`Unbekannter Operator „${String(f.op).slice(0, 20)}“.`);
+        return `${x.sql} ${f.op} ${p(wert(x.typ, w, x.text), CAST[x.typ])}`;
+    }
+  }
+
+  // ---------------------------------------------------------------- Zeitraum
+  const wo: string[] = [];
+  let periodenListe: Periode[] | null = null;
+  let von: string | null = null;
+  if (d.zeitraum.art !== 'ALLE') {
+    const zfRef = d.zeitraum.feld || q.zeitfeld;
+    if (!zfRef) throw new AbfrageFehler(`Für den Zeitraum bitte ein Datumsfeld wählen – „${q.name}“ hat keins vorgegeben.`);
+    const zf = feld(zfRef);
+    if (d.zeitraum.art === 'JAHR' && zf.typ === 'ZAHL') {
+      wo.push(`${zf.sql} = ${p(o.jahr - (o.vorjahr ? 1 : 0), 'int')}`);
+    } else if (zf.typ !== 'DATUM') {
+      throw new AbfrageFehler(`Zeitraum: „${zf.text}“ ist kein Datumsfeld.`);
+    } else if (d.zeitraum.art === 'STICHTAG') {
+      const bfRef = d.zeitraum.bisFeld || q.bisfeld;
+      const bf = bfRef ? feld(bfRef) : null;
+      if (bf && bf.typ !== 'DATUM') throw new AbfrageFehler(`Stichtag: „${bf.text}“ ist kein Datumsfeld.`);
+      const s = bestand ? 'p.d' : p(zr.stichtag, 'date');
+      wo.push(`${zf.sql} <= ${s}`);
+      if (bf) wo.push(`(${bf.sql} is null or ${bf.sql} > ${s})`);
+      if (bestand) {
+        const st = zr.stichtag!;
+        const [sj] = teile(st);
+        von = d.gruppierung.einheit === 'JAHR' ? `${sj - 9}-01-01` : `${sj}-01-01`;
+        periodenListe = perioden(von, st, d.gruppierung.einheit);
+      }
+    } else {
+      wo.push(`${zf.sql} >= ${p(zr.von, 'date')}`, `${zf.sql} <= ${p(zr.bis, 'date')}`);
+    }
+  }
+  for (const f of d.filter) wo.push(bedingung(f));
+
+  // ---------------------------------------------------------------- Kennzahlen
+  const aggs: string[] = [];
+  for (const k of d.kennzahlen) {
+    if (!/^k\d{1,3}$/.test(k.id)) throw new AbfrageFehler(`Ungültige Id „${String(k.id).slice(0, 10)}“.`);
+    const f = k.feld ? feld(k.feld) : null;
+    const fil = k.filter.length ? ` filter (where ${k.filter.map(bedingung).join(' and ')})` : '';
+    const zahl = () => { if (!f || f.typ !== 'ZAHL') throw new AbfrageFehler(`„${k.name}“: ${k.funktion === 'SUMME' ? 'Summe' : k.funktion === 'MITTEL' ? 'Mittelwert' : 'Minimum/Maximum'} braucht ein Zahlenfeld.`); return f.sql; };
+    let a: string;
+    switch (k.funktion) {
+      case 'ANZAHL': a = `coalesce(count(${f ? f.sql : '*'})${fil}, 0)`; break;
+      case 'SUMME': a = `coalesce(sum(${zahl()})${fil}, 0)`; break;
+      case 'MITTEL': a = `avg(${zahl()})${fil}`; break;
+      case 'MIN': a = `min(${zahl()})${fil}`; break;
+      case 'MAX': a = `max(${zahl()})${fil}`; break;
+      case 'EINDEUTIG':
+        if (!f) throw new AbfrageFehler(`„${k.name}“: „Anzahl eindeutig“ braucht ein Feld.`);
+        a = `coalesce(count(distinct ${f.sql})${fil}, 0)`; break;
+      default: throw new AbfrageFehler(`Unbekannte Berechnung „${String(k.funktion).slice(0, 20)}“.`);
+    }
+    aggs.push(`(${a})::float8 as ${ident(`w_${k.id}`)}`);
+  }
+
+  // ---------------------------------------------------------------- Gruppierung
+  let gexpr: string | null = null;
+  if (d.gruppierung.art === 'ZEIT' && !bestand) {
+    const gRef = d.gruppierung.feld || d.zeitraum.feld || q.zeitfeld;
+    if (!gRef) throw new AbfrageFehler('Für die Gruppierung nach Zeit bitte ein Datumsfeld wählen.');
+    const g = feld(gRef);
+    if (g.typ !== 'DATUM') throw new AbfrageFehler(`Gruppierung nach Zeit: „${g.text}“ ist kein Datumsfeld.`);
+    const fmt = d.gruppierung.einheit === 'JAHR' ? 'YYYY' : d.gruppierung.einheit === 'QUARTAL' ? 'YYYY-"Q"Q' : 'YYYY-MM';
+    gexpr = `to_char(${g.sql}, '${fmt}')`;
+    if (zr.von && zr.bis) periodenListe = perioden(zr.von, zr.bis, d.gruppierung.einheit);
+  } else if (d.gruppierung.art === 'FELD') {
+    if (!d.gruppierung.feld) throw new AbfrageFehler('Für die Gruppierung bitte ein Feld wählen.');
+    const g = feld(d.gruppierung.feld);
+    gexpr = g.typ === 'JANEIN' ? `case when ${g.sql} then 'Ja' when not ${g.sql} then 'Nein' else '' end`
+      : g.typ === 'DATUM' ? `coalesce(to_char(${g.sql}, 'YYYY-MM-DD'), '')` : `coalesce(${g.sql}::text, '')`;
+  }
+
+  // ---------------------------------------------------------------- Personenbezug (Mindestgruppe)
+  const tabellen = [q.tabelle, ...[...joins.values()].map((j) => j.quelle.tabelle)];
+  let person: string | null = q.person ? `t.${ident(q.person)}` : null;
+  if (!person) for (const j of joins.values()) if (j.quelle.person) { person = `${j.alias}.${ident(j.quelle.person)}`; break; }
+  if (person) aggs.push(`count(distinct ${person})::int as personen`);
+
+  const vonSql = [...joins.entries()].reduce((s, [feldName, j]) =>
+    `${s} left join tco.${ident(j.quelle.tabelle)} ${j.alias} on ${j.alias}.${ident(j.ziel)} = t.${ident(feldName)}`, `tco.${ident(q.tabelle)} t`);
+  const wobei = wo.length ? ` where ${wo.join(' and ')}` : '';
+  let text: string;
+  if (bestand) {
+    const pl = periodenListe!;
+    text = `select p.k as g, false as gesamt, ${aggs.join(', ')} from unnest(${p(pl.map((x) => x.key), 'text[]')}, ${p(pl.map((x) => x.ende), 'date[]')}) as p(k, d)`
+      + ` cross join ${vonSql}${wobei} group by p.k order by p.k`;
+    // je Zeitraum die Sätze, die am Ende des Zeitraums (p.d) gelten – die Bedingungen stehen im where
+  } else if (gexpr && o.zusammen) {
+    text = `select ${aggs.join(', ')} from ${vonSql}${wobei}${wobei ? ' and' : ' where'} ${gexpr} = any(${p(o.zusammen, 'text[]')})`;
+  } else if (gexpr) {
+    text = `select ${gexpr} as g, grouping(${gexpr}) = 1 as gesamt, ${aggs.join(', ')} from ${vonSql}${wobei}`
+      + ` group by grouping sets ((${gexpr}), ()) order by 2 desc, 1 limit ${MAX_GRUPPEN + 2}`;
+  } else {
+    text = `select null::text as g, true as gesamt, ${aggs.join(', ')} from ${vonSql}${wobei}`;
+  }
+  return {
+    text, params, tabellen: [...new Set(tabellen)], personenbezogen: !!person,
+    perioden: periodenListe, bestand, gruppiert: d.gruppierung.art !== 'KEINE', zeitraumText: zr.text,
+  };
+}

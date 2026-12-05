@@ -13,7 +13,7 @@ flowchart LR
   subgraph STACK["Heimserver · Docker-Stack (Portainer)"]
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
       B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Vereinskalender<br/>Fanshop"]
-      B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Checklisten"]
+      B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Eigene Werte<br/>Checklisten"]
       B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Arbeitsstunden<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Spielpartner finden"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
@@ -78,6 +78,7 @@ flowchart LR
 | Vorstand | Vorstandssitzungen | `/tco/vorstand` | `tco.vorstand:display` | Protokolle, Beschlüsse und Aufgaben des Vorstands |
 | Vorstand | Prozesslandschaft | `/tco/prozesslandschaft` | `tco.prozessplan:display` | U-Bahnplan der Vereinsprozesse: Linien, Knoten, Übergaben – im Portal ergänzbar |
 | Vorstand | Präsentationen | `/tco/praesentationen` | `tco.praesentation:display` |  |
+| Vorstand | Eigene Werte | `/tco/eigene-werte` | `tco.werte:display` | Kennzahlen, Diagramme und Tabellen selbst definieren – für Präsentationen und Folien |
 | Vorstand | Checklisten | `/tco/checklisten` | `tco.checklisten:display` | Veranstaltungen vorbereiten: Schritte, Verantwortliche, Termine |
 | Mein Bereich | Meine Daten | `/tco/meine-daten` | `tco.meinedaten:edit\|tco.meinkonto:edit` | Kontakt, Bankverbindung, Verträge, Kündigung |
 | Mein Bereich | Platz buchen | `/tco/platz-buchen` | `tco.platzbuchung:edit` | Freiplätze und Halle – eigene Buchungen mit Preisen |
@@ -251,5 +252,6 @@ flowchart LR
 | upload | 2 |
 | verzehr | 29 |
 | vorstand | 64 |
+| werte | 11 |
 | zaehler | 16 |
 | zuwendung | 18 |

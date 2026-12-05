@@ -71,6 +71,7 @@ import { P_ZUW } from './zuwendung/logik.js';
 import { mahnungRoutes, P_MAHN } from './mahnung/routes.js';
 import { P_SPO, sponsorenRoutes } from './sponsoren/routes.js';
 import { datenauskunftRoutes, P_DA } from './datenauskunft/routes.js';
+import { P_WERTE, werteRoutes } from './werte/routes.js';
 
 const P = {
   stammdaten: 'tco.stammdaten:edit',
@@ -219,6 +220,7 @@ async function routes(app: FastifyInstance) {
   await mahnungRoutes(app);
   await sponsorenRoutes(app);
   await datenauskunftRoutes(app);
+  await werteRoutes(app);
 }
 
 import { TCO_PUSH_ARTEN } from './push.js';
@@ -243,6 +245,10 @@ const tco: ServerModule = {
     { area: 'Vorstand', app: 'Prozesslandschaft', id: P_PP.edit, text: 'Prozesslandschaft bearbeiten: Knoten, Umsteigebahnhöfe, Linien und Verbindungen einfügen, ändern, verschieben und löschen, Erklärung und Checkliste je Knoten pflegen, auf den Standardplan zurücksetzen', requires: [P_PP.display] },
     { area: 'Vorstand', app: 'Präsentationen', id: P_PRAES.display, text: 'Präsentationen erstellen: Sammelkorb aus Kennzahlen, Diagrammen und Tabellen, PowerPoint aus den hinterlegten Vorlagen', requires: [P_DASH.display] },
     { area: 'Vorstand', app: 'Präsentationen', id: P_PRAES.edit, text: 'PowerPoint-Vorlagen für Präsentationen hochladen und löschen', requires: [P_PRAES.display] },
+    // Eigene Werte: Ansehen/Berechnen zusätzlich nur mit dem Leserecht der Datenquelle (z. B. tco.mitglieder:display)
+    { area: 'Vorstand', app: 'Eigene Werte', id: P_WERTE.display, text: 'Eigene Werte ansehen und berechnen (Kachel, Diagramm, Tabelle) – nur Werte aus Datenquellen, deren Leserecht man hat (z. B. Mitglieder nur mit „Mitglieder anzeigen“); in Präsentationen und Folien genügt das Leserecht der Quelle' },
+    { area: 'Vorstand', app: 'Eigene Werte', id: P_WERTE.edit, text: 'Eigene Werte definieren: Datenquelle, Kennzahlen, Filter, Zeitraum, Gruppierung, berechnete Felder und Ausgabe anlegen, ändern und löschen – erscheinen im Katalog der Präsentationen (Bereich „Eigene Werte“)', requires: [P_WERTE.display] },
+    { area: 'Vorstand', app: 'Eigene Werte', id: P_WERTE.admin, text: 'Datenquellen der Eigenen Werte verwalten: Tabellen freigeben und sperren, Leserecht festlegen, Felder sperren, Feldtexte pflegen – Administration → Einstellungen → Eigene Werte: Datenquellen', requires: [P_WERTE.display] },
     { area: 'Vorstand', app: 'Checklisten', id: P_CL.display, text: 'Checklisten für Veranstaltungen ansehen und als PDF drucken: Schritte, Verantwortliche, Fälligkeiten und Stand je Veranstaltung' },
     { area: 'Vorstand', app: 'Checklisten', id: P_CL.edit, text: 'Checklisten pflegen: anlegen, ändern, kopieren und löschen, Schritte und Kategorien pflegen, Veranstaltungen und Termine zuordnen, Schritte abhaken', requires: [P_CL.display] },
 
@@ -528,6 +534,8 @@ const tco: ServerModule = {
     { type: 'INVENTAR_AUSLEIHE', text: 'Inventar: Ausleihe/Rückgabe', permission: P_INV.display },
     { type: 'EING_REGEL', text: 'Regel Dokumenteneingang', permission: P_EING.display },
     { type: 'EING_KORRESPONDENT', text: 'Korrespondent Dokumenteneingang', permission: P_EING.display },
+    { type: 'WERTE_DEF', text: 'Eigener Wert (Definition)', permission: P_WERTE.display },
+    { type: 'WERTE_QUELLE', text: 'Eigene Werte: Freigabe einer Datenquelle', permission: P_WERTE.admin },
   ],
   migrationsDir: path.join(APP_ROOT, 'modules', 'tco', 'server', 'migrations'),
   routes,

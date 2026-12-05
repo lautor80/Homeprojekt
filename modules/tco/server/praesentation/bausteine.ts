@@ -23,6 +23,7 @@ import { portalKpis } from './folie.js';
 import { titelMerken } from './titel.js';
 import { gueltigerPlan, planLesen, sollIst } from '../haushalt/logik.js';
 import { FARBE, reihenTyp, stilVorgabe, type DiagrammArt, type ReihenStil } from './stil.js';
+import { ewDef, ewDiagramm, ewKatalog, ewKpis, ewTabelle, istEw } from '../werte/katalog.js';
 
 /** Art der Diagramme (KOMBI: Säulen links + Linien rechts) und Stil der Reihen: stil.ts (ohne Datenbank) */
 export { FARBE, reihenTyp, stilVorgabe, type DiagrammArt, type ReihenStil } from './stil.js';
@@ -36,10 +37,13 @@ const OHNE_PLAN = [{ name: 'kein Haushaltsplan', werte: Array.from({ length: 12 
 const de = (v: number, nk = 2) => v.toLocaleString('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk });
 
 interface DiagrammDef { titel: string; bereich: string; art: DiagrammArt; laden: (db: Db, jahr: number) => Promise<Diagramm>; stil?: ReihenStil[] }
+/** Beschreibung eines Diagramms ohne Ladefunktion (Katalog-Diagramm oder Eigener Wert) */
+export type DiagrammKopf = Pick<DiagrammDef, 'titel' | 'bereich' | 'art' | 'stil'>;
 
-/** Stil der Reihe i eines Katalog-Diagramms (eigener Stil des Diagramms, sonst Vorgabe nach Art); typ immer gesetzt */
-export function reihenStil(key: string, i: number, typen: ReihenTyp[] = []): ReihenStil {
-  const d = DIAGRAMME[key];
+/** Stil der Reihe i eines Katalog-Diagramms (eigener Stil des Diagramms, sonst Vorgabe nach Art); typ immer gesetzt.
+ *  def: Beschreibung aus diagrammDef (Eigene Werte stehen nicht in DIAGRAMME) */
+export function reihenStil(key: string, i: number, typen: ReihenTyp[] = [], def: DiagrammKopf | undefined = DIAGRAMME[key]): ReihenStil {
+  const d = def;
   const art = d?.art ?? 'LINIE';
   const st = d?.stil?.[i];
   return st ? { ...st, typ: reihenTyp(art, typen[i] ?? st.typ) } : stilVorgabe(art, i, typen.length ? typen : d?.stil?.map((x) => x.typ ?? 'saeulen'));
@@ -167,11 +171,28 @@ async function alleKpis(db: Db, jahr: number): Promise<(Kpi & { bereich: string 
 }
 
 export async function katalog(db: Db, jahr: number): Promise<Katalog> {
+  // Eigene Werte (Bereich „Eigene Werte“): nur, was der Betrachter lesen darf – werte/katalog.ts
+  const ew = await ewKatalog(db);
   return {
-    kpis: (await alleKpis(db, jahr)).map((k) => ({ key: k.key, titel: k.title, bereich: k.bereich })),
-    diagramme: Object.entries(DIAGRAMME).map(([key, d]) => ({ key, titel: d.titel, bereich: d.bereich, art: d.art })),
-    tabellen: Object.entries(TABELLEN).map(([key, t]) => ({ key, titel: t.titel, bereich: t.bereich })),
+    kpis: [...(await alleKpis(db, jahr)).map((k) => ({ key: k.key, titel: k.title, bereich: k.bereich })), ...ew.kpis],
+    diagramme: [...Object.entries(DIAGRAMME).map(([key, d]) => ({ key, titel: d.titel, bereich: d.bereich, art: d.art })), ...ew.diagramme],
+    tabellen: [...Object.entries(TABELLEN).map(([key, t]) => ({ key, titel: t.titel, bereich: t.bereich })), ...ew.tabellen],
   };
+}
+
+/** Diagramm zum Schlüssel nachschlagen – Katalog oder Eigener Wert (EW_<id>); undefined = gibt es nicht */
+export async function diagrammDef(db: Db, key: string): Promise<DiagrammKopf | undefined> {
+  return DIAGRAMME[key] ?? (istEw(key) ? ewDef(db, key) : undefined);
+}
+/** Tabelle zum Schlüssel nachschlagen – Katalog oder Eigener Wert (EW_<id>) */
+export async function tabelleDef(db: Db, key: string): Promise<{ titel: string; bereich: string } | undefined> {
+  return TABELLEN[key] ?? (istEw(key) ? ewDef(db, key) : undefined);
+}
+/** Titel und Art der Eigenen Werte unter den Schlüsseln (für den synchronen Folienplan des Sammelkorbs) */
+export async function ewKoepfe(db: Db, keys: (string | null | undefined)[]): Promise<Map<string, DiagrammKopf>> {
+  const out = new Map<string, DiagrammKopf>();
+  for (const k of new Set(keys)) if (k && istEw(k)) { const d = await ewDef(db, k); if (d) out.set(k, d); }
+  return out;
 }
 
 /** Haushaltsplan des Jahres (gültige Fassung): Einnahmen, Ausgaben und Ergebnis je Tätigkeitsbereich, Vorhaben, Summe */
@@ -191,6 +212,7 @@ async function tabelleHaushalt(db: Db, jahr: number): Promise<Tabelle> {
 }
 
 export async function tabelleLaden(db: Db, key: string, jahr: number): Promise<Tabelle | undefined> {
+  if (istEw(key)) return ewTabelle(db, key, jahr);
   if (key === 'HH_PLAN') return tabelleHaushalt(db, jahr);
   const d = key === 'HAL_ABR' ? await detailHalleOffen(db) : key === 'CLUB_OP' ? await detailClubhausOp(db, jahr)
     : key === 'CLUB_UMSATZ' ? await detailClubhausUmsatz(db, jahr) : key === 'MTG_JUBILAEUM' ? await detailBeitragswechsel(db) : null;
@@ -199,6 +221,7 @@ export async function tabelleLaden(db: Db, key: string, jahr: number): Promise<T
 }
 
 export async function diagrammLaden(db: Db, key: string, jahr: number): Promise<Diagramm | undefined> {
+  if (istEw(key)) return ewDiagramm(db, key, jahr);
   return DIAGRAMME[key]?.laden(db, jahr);
 }
 
@@ -216,8 +239,10 @@ export async function datenLaden(db: Db, jahr: number, eingaben: { titel?: strin
     ['praesentation.titel', eingaben.titel?.trim() || `${v.name} ${jahr}`], ['praesentation.untertitel', eingaben.untertitel?.trim() ?? ''],
   ]);
   const kpis = new Map<string, Kpi & { bereich: string }>();
-  for (const k of await alleKpis(db, jahr)) {
+  for (const k of [...await alleKpis(db, jahr), ...await ewKpis(db, jahr)]) {
     kpis.set(k.key, k);
+    // Eigene Werte: Diagramm/Tabelle EW_<id> bekannt machen (bekannt())
+    if (istEw(k.key)) werte.set(`${k.key.replace(/_\d+$/, '')}.titel`, k.title);
     werte.set(k.key, k.value); werte.set(`${k.key}.einheit`, k.unit === 'EUR' ? '€' : k.unit); werte.set(`${k.key}.titel`, k.title); werte.set(`${k.key}.text`, k.subtitle);
   }
   const l = await liquiditaet(db, Number(h.slice(0, 4)), Number(h.slice(5, 7)));
@@ -230,6 +255,6 @@ export async function datenLaden(db: Db, jahr: number, eingaben: { titel?: strin
 /** bekannte Platzhalter (für die Anzeige „wird gefüllt / bitte eintragen“) */
 export function bekannt(p: string, d: Daten): boolean {
   const m = /^(DIAGRAMM|TABELLE)(?::(.+))?$/.exec(p);
-  if (m) return m[1] === 'DIAGRAMM' ? !!DIAGRAMME[m[2] ?? ''] : !!TABELLEN[m[2] ?? ''];
+  if (m) return (m[1] === 'DIAGRAMM' ? !!DIAGRAMME[m[2] ?? ''] : !!TABELLEN[m[2] ?? '']) || (istEw(m[2] ?? '') && d.werte.has(`${m[2]}.titel`));
   return d.werte.has(p);
 }
