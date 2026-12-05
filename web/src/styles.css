@@ -395,6 +395,17 @@
   color: var(--sapContent_LabelColor);
   white-space: nowrap;
 }
+/* Felder füllen genau die Breite ihres Filters – UI5-Select & Co. haben sonst eine feste Mindestbreite und ragen ins Nachbarfeld */
+.portal-filter > :is(ui5-select, ui5-input, ui5-combobox, ui5-multi-combobox, ui5-date-picker, ui5-daterange-picker, ui5-step-input) {
+  width: 100%;
+  min-width: 0;
+}
+/* Checkbox ohne eigenen Innenabstand links: fluchtet mit der Beschriftung und hat die Höhe der übrigen Felder */
+.portal-filter > ui5-checkbox {
+  margin-inline-start: calc(-1 * var(--_ui5_checkbox_wrapper_padding, 0.6875rem));
+  height: 2.25rem;
+  width: max-content;
+}
 .portal-filter--end { margin-left: auto; text-align: right; }
 .portal-filter--end .portal-filter__label { text-align: right; }
 
