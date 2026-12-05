@@ -15,6 +15,7 @@ import { beschlussNr, sitzungNr } from '../vorstand/regeln.js';
 import { cfgLesen, vorstandLesen } from '../vorstand/logik.js';
 import { jubilareSeitGv } from '../vorstand/gv.js';
 import { datenLaden, diagrammDef, diagrammLaden, reihenStil, reihenTyp, tabelleDef, tabelleLaden, type Daten } from './bausteine.js';
+import { deckblattTexte } from './deckblatt.js';
 import { AUTO_TEXT, BEREICH_TYPEN, layoutVon, LAYOUTS, PERSONEN_MAX, ZEITSTRAHL_MAX, type FolieDaten, folieNormalisieren } from './layouts.js';
 import { folieEntfernen, folienPfade, lesen, ordnen, schreiben, type Diagramm } from './pptx.js';
 import {
@@ -23,16 +24,19 @@ import {
 
 export type { FolieVoransicht, VorschauBereich } from './folien-bau.js';
 
-/** Sitzung und TOP, zu denen eine Folie gehört; datum, beginn, ort bei verknüpfter Veranstaltung von dort */
+/**
+ * Sitzung und TOP, zu denen eine Folie gehört; datum, beginn, ort bei verknüpfter Veranstaltung von dort.
+ * Deckblatt ohne Folien (sitzungKontext): top_id 0, top_nr 0, top_titel leer.
+ */
 export interface FolienKontext {
   sitzung_id: number; sitzung_nr: string; sitzung_titel: string; art: string; jahr: number; datum: string;
   top_id: number; top_nr: number; top_titel: string;
-  beginn?: string | null; ort?: string | null;
+  beginn?: string | null; ort?: string | null; leitung?: string | null;
 }
 
 export async function folienKontext(db: Db, topId: number): Promise<FolienKontext | null> {
   const [r] = await db`
-    select t.id as top_id, t.titel as top_titel, s.id as sitzung_id, s.titel as s_titel, s.art, s.jahr, s.lfd, s.reihe,
+    select t.id as top_id, t.titel as top_titel, s.id as sitzung_id, s.titel as s_titel, s.art, s.jahr, s.lfd, s.reihe, s.leitung,
            coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum, current_date)::text as datum,
            to_char(case when e.id is not null and not e.ganztags then (e.beginn at time zone 'Europe/Berlin')::time else s.beginn end, 'HH24:MI') as beginn,
            coalesce(e.ort, s.ort) as ort,
@@ -42,7 +46,23 @@ export async function folienKontext(db: Db, topId: number): Promise<FolienKontex
   return {
     sitzung_id: Number(r.sitzung_id), sitzung_nr: sitzungNr(Number(r.jahr), Number(r.lfd), r.reihe as string), sitzung_titel: r.s_titel as string,
     art: r.art as string, jahr: Number(r.jahr), datum: r.datum as string, top_id: Number(r.top_id), top_nr: Number(r.nr), top_titel: r.top_titel as string,
-    beginn: (r.beginn as string) ?? null, ort: (r.ort as string) ?? null,
+    beginn: (r.beginn as string) ?? null, ort: (r.ort as string) ?? null, leitung: (r.leitung as string) ?? null,
+  };
+}
+
+/** Kontext einer Sitzung ohne TOP (Deckblatt, auch wenn die Sitzung keine Folien hat) */
+export async function sitzungKontext(db: Db, sitzungId: number): Promise<FolienKontext | null> {
+  const [r] = await db`
+    select s.id as sitzung_id, s.titel as s_titel, s.art, s.jahr, s.lfd, s.reihe, s.leitung,
+           coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum, current_date)::text as datum,
+           to_char(case when e.id is not null and not e.ganztags then (e.beginn at time zone 'Europe/Berlin')::time else s.beginn end, 'HH24:MI') as beginn,
+           coalesce(e.ort, s.ort) as ort
+      from tco.vs_sitzungen s left join tco.kal_events e on e.id = s.event_id where s.id = ${sitzungId}`;
+  if (!r) return null;
+  return {
+    sitzung_id: Number(r.sitzung_id), sitzung_nr: sitzungNr(Number(r.jahr), Number(r.lfd), r.reihe as string), sitzung_titel: r.s_titel as string,
+    art: r.art as string, jahr: Number(r.jahr), datum: r.datum as string, top_id: 0, top_nr: 0, top_titel: '',
+    beginn: (r.beginn as string) ?? null, ort: (r.ort as string) ?? null, leitung: (r.leitung as string) ?? null,
   };
 }
 
@@ -118,6 +138,7 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
     } else if (b.typ === 'TEXT') {
       const auto = l.bereiche.find((x) => x.z === b.z)?.auto;
       if (b.text) v.text = textZeilen(b.text);
+      else if (l.deckblatt) v.text = deckblattTexte(k)[b.z as 'A' | 'B' | 'C'] || undefined;
       else if (auto === AUTO_TEXT.TERMIN) v.text = terminText(k);
       else if (auto) v.text = auto;
     } else if (b.typ === 'BILD' && b.anlage_id) {
@@ -177,13 +198,15 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
       }
     }
     v.leer = !(v.kpi || v.zahl || v.diagramm || v.tabelle || v.text || v.bild || v.agenda || v.aufgaben || v.beschluss || v.personen || v.zeitstrahl);
-    if (v.leer && !hinweise.some((h) => h.startsWith(`Bereich ${b.z}:`))) hinweise.push(`Bereich ${b.z} (${BEREICH_TYPEN[b.typ]}) ist leer.`);
+    // automatische Bereiche ohne Inhalt (z. B. Deckblatt ohne Berichtszeitraum und Leitung) sind kein Fehler
+    if (v.leer && !(b.typ === 'TEXT' && l.bereiche.find((x) => x.z === b.z)?.auto) && !hinweise.some((h) => h.startsWith(`Bereich ${b.z}:`))) hinweise.push(`Bereich ${b.z} (${BEREICH_TYPEN[b.typ]}) ist leer.`);
     bereiche.push(v);
   }
-  const titel = f.titel || (l.code === 'L11' ? k.sitzung_titel : k.top_titel);
+  const sitzungsTitel = l.code === 'L11' || !!l.deckblatt;
+  const titel = f.titel || (sitzungsTitel ? k.sitzung_titel : k.top_titel);
   return {
     vorschau: {
-      layout: l.code, titel, kopf: f.kopf ?? (l.code === 'L11' ? k.sitzung_nr : `TOP ${k.top_nr} · ${k.top_titel}`),
+      layout: l.code, titel, kopf: f.kopf ?? (sitzungsTitel ? k.sitzung_nr : `TOP ${k.top_nr} · ${k.top_titel}`),
       fuss: `${k.sitzung_nr} ${k.sitzung_titel} · Stand ${dat(heute())}`, notizen: f.notizen ?? '', hinweise, bereiche,
     },
     bilder, diagramme,

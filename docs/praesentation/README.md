@@ -92,7 +92,7 @@ Die Kennzahlen `PORTAL_*` stehen auch im Katalog (Bereich *Portal*) für Sammelk
 ## Folien in Vorstandssitzungen (Eintragsart „Folie“)
 
 Je Tagesordnungspunkt lassen sich Folien als Einträge anlegen (Pflegemaske mit Layout-Auswahl und Inhalt je Bereich,
-Voransicht, Download). Die 24 Layouts und ihre Bereiche stehen in `modules/tco/server/praesentation/layouts.ts`
+Voransicht, Download). Die 25 Layouts und ihre Bereiche stehen in `modules/tco/server/praesentation/layouts.ts`
 (Prozentlage im Inhaltsbereich 0,6…12,73″ × 1,55…6,65″, erlaubte Typen). Die Vorlage
 `assets/praesentation_folien.pptx` enthält je Layout eine Folie (Folie n = Layout n) mit allen Varianten je Bereich
 übereinander – Objektnamen „Z Kachel …“, „Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}“, „Z Tabelle {{TABELLE:Z}}“,
@@ -124,7 +124,7 @@ Route). Der Kurztext nennt den Diagrammtitel; mit `stand` heißt der Titel „�
 Art (`stilVorgabe` in `praesentation/stil.ts`): Linie Blau/Orange gestrichelt/Grün/Rot, Säulen Blau/Orange/Grün/Rot,
 Kombi-Säulen Grün/Orange/Rot/Blau und Kombi-Linien wie Linie; eine Kombi-Reihe ohne Typ ist eine Säule.
 
-### Layouts L01–L24
+### Layouts L01–L25
 
 | Code | Name | Bereiche (Typen) |
 |---|---|---|
@@ -152,6 +152,7 @@ Kombi-Säulen Grün/Orange/Rot/Blau und Kombi-Linien wie Linie; eine Kombi-Reihe
 | L22 | Aufgaben | A Aufgaben |
 | L23 | Tabelle + Kennzahlen | A Tabelle, B, C Kennzahl |
 | L24 | Schluss (dunkel) | A Text – leer = „Vielen Dank für die Aufmerksamkeit!“, B Bild (z. B. QR-Code als Anlage) |
+| L25 | Deckblatt (Vereinsorange) | Titel leer = Sitzungstitel; A Text – leer = Art der Sitzung in Großbuchstaben, B Text – leer = „Fr., 19. März 2027 · 19:30 Uhr · Ort“, C Text – leer = „Berichtszeitraum 01.01.–31.12.<Vorjahr>“ (nur GV) · „Versammlungsleitung: …“ |
 
 **Bereichstypen** (`BEREICH_TYPEN`) und Angaben in `FolieBereich`:
 
@@ -177,6 +178,28 @@ gehört zum alten TOP). Objektnamen der neuen Typen in der Vorlage: „Z Zahl Ra
 „Z Agenda“ (+ „Z Agenda Linie“), „Z Aufgaben Titel“, „Z Aufgaben {{TABELLE:Z}}“ (Spaltenbreiten der Vorlage bleiben),
 „Z Beschluss Rahmen/Akzent/Nr/Text/Ja/Nein/Enthaltung/Ergebnis“, „Z Personen Titel“, „Z Personen 1/2/3“, „Z Zeit Linie“,
 „Z Zeit i Punkt/Datum/Text“ (i = 1 … 6; unbenutzte entfernt, übrige verschoben).
+
+### Deckblatt (L25) beim Export der Sitzung
+
+Regeln in `modules/tco/server/praesentation/deckblatt.ts` (ohne Datenbank). Aussehen (16:9): ganze Folie TCO-Orange
+`E2701F`, oben links das weiße Vereinslogo, oben rechts zwei angeschnittene weiße Kreisringe (Linie 25 % bzw. 18 % Deckkraft),
+unten links in Weiß:
+
+- **A** Kopfzeile in Großbuchstaben, gesperrt (14 pt fett) – leer = Art der Sitzung: „ORDENTLICHE MITGLIEDERVERSAMMLUNG“ (GV),
+  „AUSSERORDENTLICHE MITGLIEDERVERSAMMLUNG“, „VORSTANDSSITZUNG“, „ERWEITERTE VORSTANDSSITZUNG“; die Vorlage setzt
+  `cap="all"`, auch eigener Text erscheint in Großbuchstaben.
+- **Titel** 54 pt fett (Arial wie die übrigen Titel) – leer = Sitzungstitel.
+- **B** „Fr., 19. März 2027 · 19:30 Uhr · Clubhaus TC Oberthal“ (getrennt durch Geviertleerzeichen; Datum, Uhrzeit, Ort wie bei
+  L11 aus der Sitzung bzw. der verknüpften Veranstaltung).
+- **C** klein: „Berichtszeitraum 01.01.–31.12.<Sitzungsjahr − 1>“ (nur ordentliche GV) · „Versammlungsleitung: <Leitung>“
+  (Feld *Leitung* der Sitzung, „Nachname, Vorname“ wird umgedreht; bei Vorstandssitzungen „Sitzungsleitung“). Ohne beides
+  bleibt C leer und wird entfernt (kein Hinweis).
+
+Download **Alle Folien der Sitzung** (`POST /api/m/tco/vorstand/sitzungen/:id/folien/pptx`): Das Deckblatt kommt automatisch an
+den Anfang, wenn die erste Folie nicht schon L11 oder L25 ist. Abschalten mit `{"deckblatt": false}` im Body oder
+`?deckblatt=false`. Hat die Sitzung keine Folien, entsteht nur das Deckblatt (mit `deckblatt: false` wie bisher der Fehler
+„Diese Sitzung hat keine Folien.“). In der Sitzung öffnet **Alle Folien (n)** eine kleine Auswahl „mit Deckblatt“ (vorausgewählt).
+Je TOP und je Folie gibt es kein Deckblatt. L25 lässt sich auch als normale Folie im TOP anlegen.
 
 ### „Zur Folie“ an jedem Diagramm
 
@@ -220,10 +243,12 @@ PPTXGENJS=<pfad>/node_modules/pptxgenjs node docs/praesentation/folien-erzeugen.
 ```
 
 `folien-erzeugen.cjs` erzeugt die Vorlage für **Folien in Vorstandssitzungen** (`praesentation_folien.pptx`, ohne
-apply_theme): Folie n = Layout L01 … L24 aus `modules/tco/server/praesentation/layouts.ts` (die Layout-Daten stehen als
+apply_theme): Folie n = Layout L01 … L25 aus `modules/tco/server/praesentation/layouts.ts` (die Layout-Daten stehen als
 Kopie im Skript und müssen mit `layouts.ts` übereinstimmen), je Bereich alle erlaubten Typen übereinander mit den
 Objektnamen aus dem Vertrag (`Z Kachel …`, `Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}`, `Z Tabelle {{TABELLE:Z}}`, `Z Text`, `Z Bild`,
-`Z Zahl …`, `Z Agenda`, `Z Aufgaben …`, `Z Beschluss …`, `Z Personen …`, `Z Zeit …`).
+`Z Zahl …`, `Z Agenda`, `Z Aufgaben …`, `Z Beschluss …`, `Z Personen …`, `Z Zeit …`). Das Deckblatt (L25) hat eigene Objekte:
+`Logo`, `Ring 1`, `Ring 2`, `A Text`, `Titel`, `B Text`, `C Text` (ohne Kopf- und Fußzeile); das Skript setzt dort `cap="all"`
+für A und `<a:noFill/>` für die Ringe nach.
 
 Die Standardvorlage enthält je Folienart eine Musterfolie (Titel, Kennzahlen, Linie, Säulen, Tabelle, Text, Kapitel,
 Ende), die beim Erzeugen geklont wird; die Formnamen (`Kachel n …`, `Kommentar`, `{{DIAGRAMM}}`, `{{TABELLE}}`) dürfen

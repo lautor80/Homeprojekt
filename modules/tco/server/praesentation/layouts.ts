@@ -1,5 +1,6 @@
 /**
- * Folien in Vorstandssitzungen (Eintragsart „Folie“ im Tagesordnungspunkt): 24 Layouts mit festen Bereichen A, B, C …
+ * Folien in Vorstandssitzungen (Eintragsart „Folie“ im Tagesordnungspunkt): 25 Layouts mit festen Bereichen A, B, C …
+ * (L25 „Deckblatt“ setzt der Export „Alle Folien der Sitzung“ auch automatisch an den Anfang, siehe deckblatt.ts).
  * Je Bereich wählt die Pflegemaske Typ und Inhalt (Kennzahl, Große Zahl, Diagramm, Tabelle aus dem Katalog der
  * Präsentationen, Text, Bild aus den Anlagen des TOP) oder einen automatischen Inhalt aus der Sitzung (Tagesordnung,
  * offene Aufgaben, Beschluss, Personen, Zeitstrahl). Reine Daten und Regeln ohne Datenbank – auch von der Oberfläche genutzt.
@@ -30,10 +31,12 @@ export const PERSONEN_MAX = 24;
 
 /**
  * Bereich eines Layouts. `versatz` −1: Kennzahl/Diagramm/Tabelle zeigen standardmäßig das Vorjahr (L15).
- * `auto`: ein leerer Text wird automatisch gefüllt (Termin der Sitzung bei L11, Dank bei L24) und gilt als gefüllt.
+ * `auto`: ein leerer Text wird automatisch gefüllt (Termin der Sitzung bei L11, Dank bei L24, Kopfzeile/Termin/Berichtszeitraum
+ * beim Deckblatt L25) und gilt als gefüllt.
  */
 export interface LayoutBereich { z: string; x: number; y: number; w: number; h: number; typen: BereichTyp[]; vorgabe: BereichTyp; versatz?: -1; auto?: string }
-export interface Layout { code: string; name: string; beschreibung: string; dunkel?: boolean; bereiche: LayoutBereich[] }
+/** `deckblatt`: ganze Folie TCO-Orange mit weißem Logo, ohne Kopf- und Fußzeile (L25) */
+export interface Layout { code: string; name: string; beschreibung: string; dunkel?: boolean; deckblatt?: boolean; bereiche: LayoutBereich[] }
 
 const FREI: BereichTyp[] = ['DIAGRAMM', 'TABELLE', 'TEXT', 'KENNZAHL', 'BILD'];
 /** frei mit Großer Zahl (L19, L20) */
@@ -42,8 +45,14 @@ const VERGLEICH: BereichTyp[] = ['DIAGRAMM', 'KENNZAHL', 'TABELLE'];
 const b = (z: string, x: number, y: number, w: number, h: number, typen: BereichTyp[], vorgabe = typen[0], mehr: Partial<LayoutBereich> = {}): LayoutBereich =>
   ({ z, x, y, w, h, typen, vorgabe, ...mehr });
 
-/** Text für leere automatische Textbereiche (L11, L24) */
-export const AUTO_TEXT = { TERMIN: 'Datum · Uhrzeit · Ort der Sitzung', DANK: 'Vielen Dank für die Aufmerksamkeit!' } as const;
+/** Text für leere automatische Textbereiche (L11, L24, L25) */
+export const AUTO_TEXT = {
+  TERMIN: 'Datum · Uhrzeit · Ort der Sitzung', DANK: 'Vielen Dank für die Aufmerksamkeit!',
+  ART: 'Art der Sitzung in Großbuchstaben (z. B. ORDENTLICHE MITGLIEDERVERSAMMLUNG)', ZEILE: 'Datum, Uhrzeit und Ort der Sitzung',
+  BERICHT: 'Berichtszeitraum (nur Generalversammlung) · Versammlungsleitung',
+} as const;
+/** Deckblatt (Titelfolie, die der Export der Sitzung bei Bedarf voranstellt) */
+export const DECKBLATT = 'L25';
 
 export const LAYOUTS: Layout[] = [
   { code: 'L01', name: 'Text', beschreibung: 'Aufzählung oder Fließtext', bereiche: [b('A', 0, 0, 100, 100, ['TEXT'])] },
@@ -109,6 +118,13 @@ export const LAYOUTS: Layout[] = [
   {
     code: 'L24', name: 'Schluss', beschreibung: 'Dank und Bild (z. B. QR-Code), dunkel', dunkel: true, bereiche: [
       b('A', 0, 32, 60, 40, ['TEXT'], 'TEXT', { auto: AUTO_TEXT.DANK }), b('B', 68, 0, 32, 100, ['BILD']),
+    ],
+  },
+  {
+    // Titel liegt zwischen A und B (Vorlage: y 4,25″, 54 pt); Titel leer = Sitzungstitel
+    code: 'L25', name: 'Deckblatt', beschreibung: 'Titelfolie in Vereinsorange; Art, Termin, Berichtszeitraum automatisch', deckblatt: true, bereiche: [
+      b('A', 0, 45, 85, 7, ['TEXT'], 'TEXT', { auto: AUTO_TEXT.ART }), b('B', 0, 80, 85, 9, ['TEXT'], 'TEXT', { auto: AUTO_TEXT.ZEILE }),
+      b('C', 0, 91, 85, 7, ['TEXT'], 'TEXT', { auto: AUTO_TEXT.BERICHT }),
     ],
   },
 ];

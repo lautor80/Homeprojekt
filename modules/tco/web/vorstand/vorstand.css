@@ -214,6 +214,10 @@
   border: 1px solid var(--sapList_BorderColor); border-radius: 0.25rem; background: var(--sapGroup_ContentBackground);
 }
 .portal-vs__folie-mini--dunkel { background: var(--sapShell_Background, #1d2d3e); }
+.portal-vs__folie-mini--deckblatt { background: #e2701f; border-color: #e2701f; }
+.portal-vs__folie-mini--deckblatt .portal-vs__folie-mini-titel { top: 63%; width: 55%; height: 9%; background: #fff; opacity: 0.9; }
+.portal-vs__folie-mini--deckblatt .portal-vs__folie-mini-bereich { background: rgba(255, 255, 255, 0.25); color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+.portal-vs__folie-mini-logo { position: absolute; left: 4.5%; top: 7%; width: 13%; height: 14%; border-radius: 2px; background: #fff; opacity: 0.85; }
 .portal-vs__folie-mini-titel { position: absolute; left: 4.5%; top: 9%; width: 45%; height: 6%; border-radius: 1px; background: var(--sapContent_LabelColor); opacity: 0.55; }
 .portal-vs__folie-mini-inhalt { position: absolute; }
 .portal-vs__folie-mini-bereich {
@@ -273,6 +277,23 @@
 .portal-vs__folie-strich { position: absolute; top: 118px; width: 64px; height: 4px; border-radius: 2px; background: var(--sapChart_OrderedColor_1, #0070f2); }
 .portal-vs__folie-fuss { position: absolute; top: 676px; font-size: 13px; color: var(--sapContent_LabelColor); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .portal-vs__folie--dunkel .portal-vs__folie-kopf, .portal-vs__folie--dunkel .portal-vs__folie-fuss { color: inherit; opacity: 0.75; }
+/* Deckblatt (L25) wie die Vorlage: Vereinsorange, Logo, Kreisringe, Titel bei 4,25″ (54 pt), Texte A/B/C in Weiß */
+.portal-vs__folie--deckblatt { background: #e2701f; color: #fff; }
+.portal-vs__folie--deckblatt .portal-vs__folie-kopf, .portal-vs__folie--deckblatt .portal-vs__folie-strich, .portal-vs__folie--deckblatt .portal-vs__folie-fuss { display: none; }
+.portal-vs__folie--deckblatt .portal-vs__folie-titel { top: 408px; height: 125px; display: flex; align-items: center; font-size: 72px; font-family: Arial, sans-serif; }
+.portal-vs__folie--deckblatt .portal-vs__folie-ohne { color: inherit; opacity: 0.7; }
+.portal-vs__folie--deckblatt .portal-vs__folie-text { font-family: Arial, sans-serif; line-height: 1.2; }
+.portal-vs__folie--deckblatt .portal-vs__folie-text p { margin: 0; }
+.portal-vs__folie--deckblatt .portal-vs__folie-bereich--a { align-items: flex-end; }
+.portal-vs__folie--deckblatt .portal-vs__folie-bereich--a .portal-vs__folie-text { flex: none; width: 100%; font-size: 19px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; }
+.portal-vs__folie--deckblatt .portal-vs__folie-bereich--b { align-items: center; }
+.portal-vs__folie--deckblatt .portal-vs__folie-bereich--b .portal-vs__folie-text { flex: none; width: 100%; font-size: 27px; white-space: pre; }
+.portal-vs__folie--deckblatt .portal-vs__folie-bereich--c .portal-vs__folie-text { font-size: 17px; color: #fbe3d2; }
+.portal-vs__folie--deckblatt .portal-vs__folie-leer { border-color: rgba(255, 255, 255, 0.6); color: #fff; }
+.portal-vs__folie-deck-logo { position: absolute; left: 58px; top: 48px; width: 168px; height: auto; }
+.portal-vs__folie-deck-ring { position: absolute; border-radius: 50%; border: 2.7px solid #fff; box-sizing: border-box; pointer-events: none; }
+.portal-vs__folie-deck-ring--1 { left: 854px; top: -298px; width: 634px; height: 634px; opacity: 0.25; }
+.portal-vs__folie-deck-ring--2 { left: 1027px; top: -134px; width: 422px; height: 422px; opacity: 0.18; }
 .portal-vs__folie-bereich { position: absolute; box-sizing: border-box; display: flex; }
 .portal-vs__folie-bereich > * { flex: 1; min-width: 0; min-height: 0; }
 .portal-vs__folie-bereich .portal-chart.portal-vs__folie-chart { width: 100%; height: 100%; max-width: none; }

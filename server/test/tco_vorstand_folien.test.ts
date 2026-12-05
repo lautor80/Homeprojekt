@@ -75,10 +75,10 @@ test('Folien: ohne Anmeldung kein Zugriff', async () => {
   assert.equal((await anonym('GET', `${V}/folien/katalog`)).status, 401);
 });
 
-test('Katalog: 24 Layouts und Inhalte der Präsentationen', async () => {
+test('Katalog: 25 Layouts und Inhalte der Präsentationen', async () => {
   const r = await admin('GET', `${V}/folien/katalog?jahr=2091`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.layouts.length, 24);
+  assert.equal(r.body.layouts.length, 25);
   assert.ok(r.body.kpis.some((k: { key: string }) => k.key === 'PORTAL_BENUTZER'));
   assert.ok(r.body.diagramme.some((k: { key: string; art: string }) => k.key === 'FIN_MONATE' && k.art === 'SAEULEN'));
   assert.ok(r.body.diagramme.some((k: { key: string; art: string }) => k.key === 'MTG_KOMBI' && k.art === 'KOMBI'));
@@ -145,6 +145,8 @@ test('Folie als Eintrag: anlegen, Kurztext, Voransicht, Download, ändern, Bild,
   assert.equal(r.body.folien, 2);
   assert.match(pptx(r.body.datei).text, /Platz 2091[\s\S]*Nur Text/);
   r = await admin('POST', `${V}/sitzungen/${s1}/folien/pptx`);
+  assert.equal(r.body.folien, 3, 'mit Deckblatt vorn');
+  r = await admin('POST', `${V}/sitzungen/${s1}/folien/pptx`, { deckblatt: false });
   assert.equal(r.body.folien, 2);
 
   // Folien aus der letzten Sitzung derselben Art übernehmen (gleichnamiger TOP)

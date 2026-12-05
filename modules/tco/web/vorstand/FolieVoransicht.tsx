@@ -25,6 +25,9 @@ const IX = (INHALT.left / 100) * FW, IY = (INHALT.top / 100) * FH, IW = (INHALT.
 
 // ---------------------------------------------------------------- Miniatur eines Layouts
 
+/** Klasse der Folie nach Layout: dunkel (L02, L11, L24) oder Deckblatt in Vereinsorange (L25) */
+const folienArt = (l: Layout, basis: string) => (l.deckblatt ? ` ${basis}--deckblatt` : l.dunkel ? ` ${basis}--dunkel` : '');
+
 /** Kleine Skizze des Layouts: Bereiche als Kästen in der Farbe ihres Typs mit Buchstaben (A, B, …) */
 export function LayoutMini({ layout, typen, breite = 96, className }: {
   layout: Layout;
@@ -36,9 +39,10 @@ export function LayoutMini({ layout, typen, breite = 96, className }: {
   const hoehe = Math.round((breite * 9) / 16);
   const typText = layout.bereiche.map((b) => `${b.z} ${BEREICH_TYPEN[typen?.[b.z] ?? b.vorgabe]}`).join(', ');
   return (
-    <span className={`portal-vs__folie-mini${layout.dunkel ? ' portal-vs__folie-mini--dunkel' : ''}${className ? ` ${className}` : ''}`}
+    <span className={`portal-vs__folie-mini${folienArt(layout, 'portal-vs__folie-mini')}${className ? ` ${className}` : ''}`}
           style={{ width: breite, height: hoehe, fontSize: Math.max(8, Math.round(breite / 11)) }}
           role="img" aria-label={`Layout ${layout.code} ${layout.name}: ${typText}`} title={`${layout.code} · ${layout.name} – ${layout.beschreibung}`}>
+      {layout.deckblatt && <span className="portal-vs__folie-mini-logo" />}
       <span className="portal-vs__folie-mini-titel" />
       <span className="portal-vs__folie-mini-inhalt" style={{ left: `${INHALT.left}%`, top: `${INHALT.top}%`, width: `${INHALT.width}%`, height: `${INHALT.height}%` }}>
         {layout.bereiche.map((b) => {
@@ -231,7 +235,13 @@ export function FolieVoransicht({ v, laedt, fehler, layout: layoutCode }: {
   return (
     <div className="portal-vs__folie-vorschau">
       <div ref={buehne} className="portal-vs__folie-buehne" aria-busy={laedt || undefined}>
-        <div className={`portal-vs__folie${layout.dunkel ? ' portal-vs__folie--dunkel' : ''}`} style={{ width: FW, height: FH, transform: `scale(${faktor})` }}>
+        <div className={`portal-vs__folie${folienArt(layout, 'portal-vs__folie')}`} style={{ width: FW, height: FH, transform: `scale(${faktor})` }}>
+          {layout.deckblatt && <>
+            {/* Deckblatt wie die Vorlage: Logo oben links, zwei angeschnittene Kreisringe oben rechts, Titel bei 4,25″ */}
+            <img className="portal-vs__folie-deck-logo" src="/api/m/tco/logo" alt="" />
+            <span className="portal-vs__folie-deck-ring portal-vs__folie-deck-ring--1" />
+            <span className="portal-vs__folie-deck-ring portal-vs__folie-deck-ring--2" />
+          </>}
           <div className="portal-vs__folie-kopf" style={{ left: IX, width: IW }}>{v?.kopf ?? ''}</div>
           <div className="portal-vs__folie-titel" style={{ left: IX, width: IW }}>{v?.titel || <span className="portal-vs__folie-ohne">Titel der Folie</span>}</div>
           <div className="portal-vs__folie-strich" style={{ left: IX }} />
@@ -239,9 +249,9 @@ export function FolieVoransicht({ v, laedt, fehler, layout: layoutCode }: {
             const b = bereiche.get(lb.z);
             const breite = (lb.w / 100) * IW, hoehe = (lb.h / 100) * IH;
             return (
-              <div key={lb.z} className="portal-vs__folie-bereich"
+              <div key={lb.z} className={`portal-vs__folie-bereich portal-vs__folie-bereich--${lb.z.toLowerCase()}`}
                    style={{ left: IX + (lb.x / 100) * IW, top: IY + (lb.y / 100) * IH, width: breite, height: hoehe }}>
-                {b ? <BereichInhalt b={b} breite={breite} hoehe={hoehe} /> : <div className="portal-vs__folie-leer"><b>Bereich {lb.z}</b><span>{BEREICH_TYPEN[lb.vorgabe]}</span></div>}
+                {b ? (layout.deckblatt && b.leer ? null : <BereichInhalt b={b} breite={breite} hoehe={hoehe} />) : <div className="portal-vs__folie-leer"><b>Bereich {lb.z}</b><span>{BEREICH_TYPEN[lb.vorgabe]}</span></div>}
               </div>
             );
           })}

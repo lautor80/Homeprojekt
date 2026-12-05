@@ -74,10 +74,10 @@ const voransicht = async (topId: number, folie: object) => {
   return r.body;
 };
 
-test('Katalog: 24 Layouts mit den neuen Bereichstypen', async () => {
+test('Katalog: 25 Layouts mit den neuen Bereichstypen', async () => {
   const r = await admin('GET', `${V}/folien/katalog?jahr=2093`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.layouts.length, 24);
+  assert.equal(r.body.layouts.length, 25);
   const l15 = r.body.layouts.find((l: { code: string }) => l.code === 'L15');
   assert.equal(l15.bereiche[0].versatz, -1);
   assert.deepEqual(r.body.layouts.find((l: { code: string }) => l.code === 'L19').bereiche[0].typen.sort(), ['BILD', 'DIAGRAMM', 'KENNZAHL', 'TABELLE', 'TEXT', 'ZAHL']);
