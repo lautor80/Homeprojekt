@@ -54,7 +54,7 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
   // ---------------------------------------------------------------- Funktionen innerhalb der Apps
   {
     id: 'tco.vorstand.folie', app: 'Vorstandssitzungen', text: 'Folien in Sitzungen',
-    beschreibung: 'Eintragsart „Folie“ im Tagesordnungspunkt mit 10 Layouts, Pflegemaske, Voransicht und PowerPoint-Download (je Folie, TOP, Sitzung, Übernahme aus der letzten Sitzung) sowie „Folie generieren“ aus Aufgaben mit Verantwortlich „Präsentation“.',
+    beschreibung: 'Eintragsart „Folie“ im Tagesordnungspunkt mit 24 Layouts, Pflegemaske, Voransicht und PowerPoint-Download (je Folie, TOP, Sitzung, Übernahme aus der letzten Sitzung) sowie „Folie generieren“ aus Aufgaben mit Verantwortlich „Präsentation“.',
     hinweis: 'Gesicherte Folien bleiben als Einträge erhalten und stehen weiter im Protokoll.',
     permissions: ['tco.vorstand:folie'],
   },

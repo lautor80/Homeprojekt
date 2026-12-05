@@ -951,7 +951,10 @@ export async function folienAusVorjahr(tx: Db, topId: number, wer: string): Prom
   if (!v) return 0;
   const folien = await tx`select text, folie from tco.vs_eintraege where top_id = ${v.id} and art = 'FOLIE' order by pos, id`;
   for (const f of folien) {
-    await eintragAnlegen(tx, topId, { art: 'FOLIE', text: f.text as string, folie: { ...(f.folie as FolieDaten), jahr: null, kopf: null } }, wer);
+    // Beschlüsse gehören zum alten TOP: die Auswahl fällt weg
+    const alt = f.folie as FolieDaten;
+    const bereiche = (alt.bereiche ?? []).map((b) => (b.typ === 'BESCHLUSS' ? { ...b, eintrag_id: null } : b));
+    await eintragAnlegen(tx, topId, { art: 'FOLIE', text: f.text as string, folie: { ...alt, bereiche, jahr: null, kopf: null } }, wer);
   }
   return folien.length;
 }

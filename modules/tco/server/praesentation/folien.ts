@@ -2,61 +2,90 @@
  * Folien in Vorstandssitzungen (Eintragsart „Folie“): Inhalte je Bereich laden (Voransicht) und PowerPoint erzeugen.
  *
  * Vorlage `assets/praesentation_folien.pptx`: Folie n = LAYOUTS[n-1]. Je Bereich Z liegen alle erlaubten Varianten
- * übereinander (Objektnamen „Z Kachel …“, „Z Diagramm …“, „Z Tabelle …“, „Z Text“, „Z Bild“); die gewählte bleibt,
- * die übrigen werden entfernt. Diagramme bekommen Farben und Strichart wie in der Vereinsübersicht.
- * Es wird nur gelesen.
+ * übereinander (Objektnamen „Z Kachel …“, „Z Zahl …“, „Z Diagramm …“, „Z Tabelle …“, „Z Text“, „Z Bild“, „Z Agenda“,
+ * „Z Aufgaben …“, „Z Beschluss …“, „Z Personen …“, „Z Zeit …“); die gewählte bleibt, die übrigen werden entfernt.
+ * Diagramme bekommen Farben und Strichart wie in der Vereinsübersicht. Automatische Inhalte kommen aus der Sitzung
+ * (Tagesordnung, offene Aufgaben, Beschlüsse des TOP), dem Vereinskalender (Termine der nächsten 6 Monate), den
+ * Vereinsjubiläen seit der letzten Generalversammlung (vorstand/gv.ts) und der Vorstandsgruppe. Es wird nur gelesen.
  */
 import type { Db } from '../verein.js';
 import { asset, vereinLesen } from '../verein.js';
 import { dat, heute } from '../format.js';
-import { sitzungNr } from '../vorstand/regeln.js';
+import { beschlussNr, sitzungNr } from '../vorstand/regeln.js';
+import { cfgLesen, vorstandLesen } from '../vorstand/logik.js';
+import { jubilareSeitGv } from '../vorstand/gv.js';
 import { datenLaden, diagrammLaden, DIAGRAMME, reihenStil, reihenTyp, tabelleLaden, TABELLEN, type Daten } from './bausteine.js';
-import { BEREICH_TYPEN, layoutVon, LAYOUTS, type FolieDaten, folieNormalisieren } from './layouts.js';
+import { AUTO_TEXT, BEREICH_TYPEN, layoutVon, LAYOUTS, PERSONEN_MAX, ZEITSTRAHL_MAX, type FolieDaten, folieNormalisieren } from './layouts.js';
 import { folieEntfernen, folienPfade, lesen, ordnen, schreiben, type Diagramm } from './pptx.js';
-import { festwerteAufloesen, folieEinsetzen, textZeilen, type FolieVoransicht, type VorschauBereich } from './folien-bau.js';
+import {
+  festwerteAufloesen, folieEinsetzen, personenAusText, textZeilen, zeitstrahlAusText, type FolieVoransicht, type KachelDaten, type VorschauBereich,
+} from './folien-bau.js';
 
 export type { FolieVoransicht, VorschauBereich } from './folien-bau.js';
 
-/** Sitzung und TOP, zu denen eine Folie gehört */
+/** Sitzung und TOP, zu denen eine Folie gehört; datum, beginn, ort bei verknüpfter Veranstaltung von dort */
 export interface FolienKontext {
   sitzung_id: number; sitzung_nr: string; sitzung_titel: string; art: string; jahr: number; datum: string;
   top_id: number; top_nr: number; top_titel: string;
+  beginn?: string | null; ort?: string | null;
 }
 
 export async function folienKontext(db: Db, topId: number): Promise<FolienKontext | null> {
   const [r] = await db`
     select t.id as top_id, t.titel as top_titel, s.id as sitzung_id, s.titel as s_titel, s.art, s.jahr, s.lfd, s.reihe,
-           coalesce(s.datum, current_date)::text as datum,
+           coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum, current_date)::text as datum,
+           to_char(case when e.id is not null and not e.ganztags then (e.beginn at time zone 'Europe/Berlin')::time else s.beginn end, 'HH24:MI') as beginn,
+           coalesce(e.ort, s.ort) as ort,
            (select count(*) from tco.vs_tops x where x.sitzung_id = t.sitzung_id and (x.pos < t.pos or (x.pos = t.pos and x.id <= t.id)))::int as nr
-      from tco.vs_tops t join tco.vs_sitzungen s on s.id = t.sitzung_id where t.id = ${topId}`;
+      from tco.vs_tops t join tco.vs_sitzungen s on s.id = t.sitzung_id left join tco.kal_events e on e.id = s.event_id where t.id = ${topId}`;
   if (!r) return null;
   return {
     sitzung_id: Number(r.sitzung_id), sitzung_nr: sitzungNr(Number(r.jahr), Number(r.lfd), r.reihe as string), sitzung_titel: r.s_titel as string,
     art: r.art as string, jahr: Number(r.jahr), datum: r.datum as string, top_id: Number(r.top_id), top_nr: Number(r.nr), top_titel: r.top_titel as string,
+    beginn: (r.beginn as string) ?? null, ort: (r.ort as string) ?? null,
   };
 }
+
+const WOCHENTAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+/** „Dienstag, 01.03.2093 · 19:30 Uhr · Clubhaus“ (Titelfolie L11, wenn der Text leer ist) */
+export function terminText(k: Pick<FolienKontext, 'datum' | 'beginn' | 'ort'>): string {
+  const tag = /^\d{4}-\d{2}-\d{2}/.test(k.datum) ? WOCHENTAG[new Date(`${k.datum.slice(0, 10)}T12:00:00Z`).getUTCDay()] : '';
+  return [`${tag ? `${tag}, ` : ''}${dat(k.datum)}`, k.beginn ? `${k.beginn} Uhr` : null, k.ort?.trim() || null].filter(Boolean).join(' · ');
+}
+/** „Nachname, Vorname“ → „Vorname Nachname“ */
+const anzeigeName = (n: string) => n.replace(/^\s*([^,]+?),\s*(.+?)\s*$/, '$2 $1');
 
 /** Daten je Jahr nur einmal laden (alle Kennzahlen sind teuer) */
 type Cache = Map<number, Promise<Daten>>;
 const daten = (db: Db, c: Cache, jahr: number) => { if (!c.has(jahr)) c.set(jahr, datenLaden(db, jahr, {})); return c.get(jahr)!; };
 
+type KpiZeile = Daten['kpis'] extends Map<string, infer K> ? K : never;
+
 interface Aufgeloest { vorschau: FolieVoransicht; bilder: Map<string, Buffer>; diagramme: Map<string, Diagramm> }
 
-/** Inhalte einer Folie auflösen (Kennzahlen, Diagramme, Tabellen, Texte, Bilder) */
+/** Inhalte einer Folie auflösen (Kennzahlen, Diagramme, Tabellen, Texte, Bilder und automatische Inhalte der Sitzung) */
 export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: FolienKontext, c: Cache = new Map()): Promise<Aufgeloest> {
   const f = folieNormalisieren(roh);
   const l = layoutVon(f.layout);
-  const jahr = f.jahr ?? k.jahr;
-  const d = await daten(db, c, jahr);
+  const basisJahr = f.jahr ?? k.jahr;
+  // zeigt ein Bereich das Vorjahr, tragen alle Katalog-Inhalte der Folie ihr Jahr im Titel
+  const mitJahr = f.bereiche.some((b) => b.versatz === -1);
   const hinweise: string[] = [];
   const bilder = new Map<string, Buffer>();
   const diagramme = new Map<string, Diagramm>();
   const bereiche: VorschauBereich[] = [];
+  const kachel = (kpi: KpiZeile, jahr: number): KachelDaten => ({
+    key: kpi.key, title: mitJahr ? `${kpi.title} · ${jahr}` : kpi.title, subtitle: kpi.subtitle, value: kpi.value, unit: kpi.unit === 'EUR' ? '€' : kpi.unit,
+    delta: kpi.delta, state: kpi.state, trend: kpi.trend, details: kpi.details,
+  });
   for (const b of f.bereiche) {
     const v: VorschauBereich = { z: b.z, typ: b.typ, leer: true };
-    if (b.typ === 'KENNZAHL' && b.schluessel) {
-      const kpi = d.kpis.get(b.schluessel);
-      if (kpi) v.kpi = { key: kpi.key, title: kpi.title, subtitle: kpi.subtitle, value: kpi.value, unit: kpi.unit === 'EUR' ? '€' : kpi.unit, delta: kpi.delta, state: kpi.state, trend: kpi.trend, details: kpi.details };
+    const jahr = basisJahr + (b.versatz ?? 0);
+    if (jahr !== basisJahr) v.jahr = jahr;
+    const mj = (t: string) => (mitJahr ? `${t} · ${jahr}` : t);
+    if ((b.typ === 'KENNZAHL' || b.typ === 'ZAHL') && b.schluessel) {
+      const kpi = (await daten(db, c, jahr)).kpis.get(b.schluessel);
+      if (kpi) v[b.typ === 'ZAHL' ? 'zahl' : 'kpi'] = kachel(kpi, jahr);
       else hinweise.push(`Bereich ${b.z}: Kennzahl ${b.schluessel} gibt es nicht.`);
     } else if (b.typ === 'DIAGRAMM' && b.schluessel) {
       const def = DIAGRAMME[b.schluessel];
@@ -64,36 +93,89 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
       if (def && dia) {
         const typen = dia.serien.map((s, i) => reihenTyp(def.art, s.typ ?? def.stil?.[i]?.typ));
         v.diagramm = {
-          titel: def.titel, art: def.art, kategorien: dia.kategorien,
+          titel: mj(def.titel), art: def.art, kategorien: dia.kategorien,
           serien: dia.serien.map((s, i) => { const st = reihenStil(b.schluessel!, i, typen); return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt, typ: typen[i] }; }),
         };
         diagramme.set(b.z, { ...dia, serien: dia.serien.map((s, i) => ({ ...s, typ: typen[i] })) });
       } else hinweise.push(`Bereich ${b.z}: Diagramm ${b.schluessel} gibt es nicht.`);
     } else if (b.typ === 'DIAGRAMM' && b.daten) {
-      // Festwerte (nur ohne Schlüssel – der Schlüssel hat Vorrang, siehe folieNormalisieren)
+      // Festwerte (nur ohne Schlüssel – der Schlüssel hat Vorrang, siehe folieNormalisieren); Festwerte haben kein Jahr
       const fw = festwerteAufloesen(b.daten);
       diagramme.set(b.z, fw.diagramm);
       v.diagramm = fw.vorschau;
     } else if (b.typ === 'TABELLE' && b.schluessel) {
       const def = TABELLEN[b.schluessel];
-      if (def) v.tabelle = { titel: def.titel, ...((await tabelleLaden(db, b.schluessel, jahr)) ?? { kopf: ['Hinweis'], zeilen: [['Keine Daten']] }) };
+      if (def) v.tabelle = { titel: mj(def.titel), ...((await tabelleLaden(db, b.schluessel, jahr)) ?? { kopf: ['Hinweis'], zeilen: [['Keine Daten']] }) };
       else hinweise.push(`Bereich ${b.z}: Tabelle ${b.schluessel} gibt es nicht.`);
-    } else if (b.typ === 'TEXT' && b.text) {
-      v.text = textZeilen(b.text);
+    } else if (b.typ === 'TEXT') {
+      const auto = l.bereiche.find((x) => x.z === b.z)?.auto;
+      if (b.text) v.text = textZeilen(b.text);
+      else if (auto === AUTO_TEXT.TERMIN) v.text = terminText(k);
+      else if (auto) v.text = auto;
     } else if (b.typ === 'BILD' && b.anlage_id) {
       const [a] = await db`select id, dateiname, mime, inhalt from tco.vs_anlagen where id = ${b.anlage_id} and sitzung_id = ${k.sitzung_id} and url is null`;
       if (a && String(a.mime).startsWith('image/')) {
         v.bild = { anlage_id: Number(a.id), dateiname: a.dateiname as string, url: `/api/m/tco/vorstand/sitzungen/${k.sitzung_id}/anlagen/${a.id}` };
         bilder.set(b.z, Buffer.from(a.inhalt as Uint8Array));
       } else hinweise.push(`Bereich ${b.z}: Das Bild gibt es nicht (mehr) in den Anlagen der Sitzung.`);
+    } else if (b.typ === 'AGENDA') {
+      const tops = await db`select id, titel from tco.vs_tops where sitzung_id = ${k.sitzung_id} order by pos, id`;
+      v.agenda = tops.map((t, i) => ({ nr: i + 1, titel: t.titel as string, aktiv: Number(t.id) === k.top_id }));
+    } else if (b.typ === 'AUFGABEN') {
+      const sitzung = b.quelle === 'SITZUNG';
+      const rows = await db`
+        select x.text, x.verantwortlich, x.faellig::text as faellig, t.id as top_id
+          from tco.vs_eintraege x join tco.vs_tops t on t.id = x.top_id
+         where x.art = 'AUFGABE' and x.erledigt_am is null and ${sitzung ? db`t.sitzung_id = ${k.sitzung_id}` : db`t.id = ${k.top_id}`}
+         order by t.pos, t.id, x.faellig nulls last, x.pos, x.id`;
+      const nrn = sitzung ? new Map((await db`select id from tco.vs_tops where sitzung_id = ${k.sitzung_id} order by pos, id`).map((t, i) => [Number(t.id), i + 1])) : null;
+      v.aufgaben = {
+        titel: sitzung ? 'Offene Aufgaben der Sitzung' : 'Offene Aufgaben',
+        zeilen: rows.map((r) => ({ text: r.text as string, verantwortlich: (r.verantwortlich as string) ?? '', faellig: dat(r.faellig as string | null), top_nr: nrn?.get(Number(r.top_id)) ?? null })),
+      };
+    } else if (b.typ === 'BESCHLUSS' && b.eintrag_id) {
+      const [x] = await db`select text, nr_jahr, nr_lfd, ja, nein, enthaltung, ergebnis from tco.vs_eintraege
+                            where id = ${b.eintrag_id} and top_id = ${k.top_id} and art = 'BESCHLUSS'`;
+      const n = (z: unknown) => (z == null ? null : Number(z));
+      if (x) v.beschluss = { nr: beschlussNr(Number(x.nr_jahr), Number(x.nr_lfd)), text: textZeilen(x.text as string), ja: n(x.ja), nein: n(x.nein), enthaltung: n(x.enthaltung), ergebnis: (x.ergebnis as 'ANGENOMMEN' | 'ABGELEHNT') ?? null };
+      else hinweise.push(`Bereich ${b.z}: Den Beschluss gibt es in diesem Tagesordnungspunkt nicht (mehr).`);
+    } else if (b.typ === 'PERSONEN') {
+      let titel = 'Personen', liste: { name: string; zusatz: string }[] = [];
+      if (b.quelle === 'JUBILARE') {
+        const j = await jubilareSeitGv(db, k.sitzung_id, heute());
+        titel = `Jubilare ${j.letzte_gv ? 'seit der letzten Generalversammlung' : 'der letzten 12 Monate'} (${dat(j.zeitraum.von)} – ${dat(j.zeitraum.bis)})`;
+        liste = [...j.anlaesse].sort((a, z) => z.zahl - a.zahl || a.name.localeCompare(z.name, 'de'))
+          .map((a) => ({ name: anzeigeName(a.name), zusatz: `${a.zahl} Jahre · ${dat(a.datum)}` }));
+      } else if (b.quelle === 'VORSTAND') {
+        titel = 'Vorstand';
+        liste = (await vorstandLesen(db, (await cfgLesen(db)).gruppe_id)).map((p) => ({ name: `${p.vorname} ${p.nachname}`.trim(), zusatz: p.rolle ?? '' }));
+      } else liste = personenAusText(b.text);
+      // höchstens 24 Zeilen: bei mehr Personen 23 und „… und n weitere“
+      const max = liste.length > PERSONEN_MAX ? PERSONEN_MAX - 1 : PERSONEN_MAX;
+      if (b.quelle !== 'TEXT' || liste.length) v.personen = { titel, liste: liste.slice(0, max), weitere: liste.length - Math.min(liste.length, max) };
+    } else if (b.typ === 'ZEITSTRAHL') {
+      if (b.quelle === 'KALENDER') {
+        const rows = await db`
+          select e.titel, (e.beginn at time zone 'Europe/Berlin')::date::text as datum from tco.kal_events e
+           where not e.abgesagt and e.kategorie not in ('TRAINING', 'MANNSCHAFT')
+             and (e.beginn at time zone 'Europe/Berlin')::date >= ${k.datum}::date
+             and (e.beginn at time zone 'Europe/Berlin')::date <= (${k.datum}::date + interval '6 months')::date
+             and e.id is distinct from (select event_id from tco.vs_sitzungen where id = ${k.sitzung_id})
+           order by e.beginn, e.id limit ${ZEITSTRAHL_MAX}`;
+        v.zeitstrahl = rows.length ? rows.map((r) => ({ datum: dat(r.datum as string), text: r.titel as string })) : [{ datum: '', text: 'Keine Termine in den nächsten 6 Monaten' }];
+      } else {
+        const m = zeitstrahlAusText(b.text);
+        if (m.length) v.zeitstrahl = m;
+      }
     }
-    v.leer = !(v.kpi || v.diagramm || v.tabelle || v.text || v.bild);
+    v.leer = !(v.kpi || v.zahl || v.diagramm || v.tabelle || v.text || v.bild || v.agenda || v.aufgaben || v.beschluss || v.personen || v.zeitstrahl);
     if (v.leer && !hinweise.some((h) => h.startsWith(`Bereich ${b.z}:`))) hinweise.push(`Bereich ${b.z} (${BEREICH_TYPEN[b.typ]}) ist leer.`);
     bereiche.push(v);
   }
+  const titel = f.titel || (l.code === 'L11' ? k.sitzung_titel : k.top_titel);
   return {
     vorschau: {
-      layout: l.code, titel: f.titel || k.top_titel, kopf: f.kopf ?? `TOP ${k.top_nr} · ${k.top_titel}`,
+      layout: l.code, titel, kopf: f.kopf ?? (l.code === 'L11' ? k.sitzung_nr : `TOP ${k.top_nr} · ${k.top_titel}`),
       fuss: `${k.sitzung_nr} ${k.sitzung_titel} · Stand ${dat(heute())}`, notizen: f.notizen ?? '', hinweise, bereiche,
     },
     bilder, diagramme,

@@ -1,10 +1,15 @@
-// Vorlage „Folien“ für Vorstandssitzungen (Eintragsart „Folie“ im TOP): 10 Folien = 10 Layouts L01 … L10.
+// Vorlage „Folien“ für Vorstandssitzungen (Eintragsart „Folie“ im TOP): 24 Folien = 24 Layouts L01 … L24.
 // Der Server (modules/tco/server/praesentation) nimmt Folie n für LAYOUTS[n-1], entfernt je Bereich die Objekte der nicht
 // gewählten Typen und füllt Platzhalter, Diagramme ({{DIAGRAMM:Z}}) und Tabellen ({{TABELLE:Z}}).
 // Objektnamen je Bereich Z (siehe Vertrag): „Z Kachel Rahmen/Titel/Untertitel/Wert/Delta/Fuss/Einheit“,
 // „Z Diagramm Rahmen/Titel“, „Z Diagramm Linie {{DIAGRAMM:Z}}“, „Z Diagramm Saeulen {{DIAGRAMM:Z}}“,
 // „Z Diagramm Kombi {{DIAGRAMM:Z}}“ (Säulen links, Linien auf der rechten Achse),
-// „Z Tabelle Titel“, „Z Tabelle {{TABELLE:Z}}“, „Z Text“, „Z Bild“. Diese Namen dürfen nicht umbenannt werden.
+// „Z Tabelle Titel“, „Z Tabelle {{TABELLE:Z}}“, „Z Text“, „Z Bild“,
+// „Z Zahl Rahmen/Akzent/Titel/Untertitel/Wert/Einheit/Delta/Fuss“ (Große Zahl), „Z Agenda“ (+ „Z Agenda Linie“),
+// „Z Aufgaben Titel“, „Z Aufgaben {{TABELLE:Z}}“, „Z Beschluss Rahmen/Akzent/Nr/Text/Ja/Nein/Enthaltung/Ergebnis“,
+// „Z Personen Titel“, „Z Personen 1/2/3“, „Z Zeit Linie“ und je Meilenstein i = 1 … 6 „Z Zeit i Punkt/Datum/Text“
+// (unbenutzte Meilensteine entfernt der Server, die übrigen verteilt er gleichmäßig).
+// Diese Namen dürfen nicht umbenannt werden.
 //
 // Aufruf (aus dem Repo-Wurzelverzeichnis):
 //   PPTXGENJS=<pfad>/node_modules/pptxgenjs [SHARP=<pfad>/node_modules/sharp] node docs/praesentation/folien-erzeugen.cjs [ziel.pptx]
@@ -21,6 +26,8 @@ const ZIEL = process.argv[2] || path.join(ASSETS, 'praesentation_folien.pptx');
 // Lage in Prozent des Inhaltsbereichs, typen = erlaubte Bereichstypen.
 // ---------------------------------------------------------------------------------------------------------------
 const FREI = ['DIAGRAMM', 'TABELLE', 'TEXT', 'KENNZAHL', 'BILD'];
+const FREI_ZAHL = ['DIAGRAMM', 'TABELLE', 'TEXT', 'KENNZAHL', 'ZAHL', 'BILD'];
+const VERGLEICH = ['DIAGRAMM', 'KENNZAHL', 'TABELLE'];
 const b = (z, x, y, w, h, typen) => ({ z, x, y, w, h, typen });
 const LAYOUTS = [
   { code: 'L01', name: 'Text', bereiche: [b('A', 0, 0, 100, 100, ['TEXT'])] },
@@ -38,6 +45,24 @@ const LAYOUTS = [
   { code: 'L09', name: '2 Kennzahlen + Diagramm', bereiche: [
     b('A', 0, 0, 30, 47, ['KENNZAHL']), b('B', 0, 53, 30, 47, ['KENNZAHL']), b('C', 33, 0, 67, 100, ['DIAGRAMM', 'TABELLE'])] },
   { code: 'L10', name: 'Bild + Text', bereiche: [b('A', 0, 0, 50, 100, ['BILD']), b('B', 53, 0, 47, 100, ['TEXT'])] },
+  { code: 'L11', name: 'Titel', dunkel: true, bereiche: [b('A', 0, 32, 80, 22, ['TEXT'])] },
+  { code: 'L12', name: 'Tagesordnung', bereiche: [b('A', 0, 0, 100, 100, ['AGENDA'])] },
+  { code: 'L13', name: 'Große Zahl', bereiche: [b('A', 0, 0, 46, 100, ['ZAHL']), b('B', 50, 0, 50, 100, ['TEXT'])] },
+  { code: 'L14', name: 'Zahl + Trend', bereiche: [b('A', 0, 0, 32, 100, ['ZAHL', 'KENNZAHL']), b('B', 35, 0, 65, 100, ['DIAGRAMM'])] },
+  { code: 'L15', name: 'Vorjahresvergleich', bereiche: [b('A', 0, 0, 48.5, 100, VERGLEICH), b('B', 51.5, 0, 48.5, 100, VERGLEICH)] },
+  { code: 'L16', name: 'Zeitstrahl', bereiche: [b('A', 0, 0, 100, 100, ['ZEITSTRAHL'])] },
+  { code: 'L17', name: 'Personen', bereiche: [b('A', 0, 0, 100, 100, ['PERSONEN'])] },
+  { code: 'L18', name: 'Beschluss', bereiche: [b('A', 0, 0, 60, 100, ['BESCHLUSS']), b('B', 63, 0, 37, 100, ['TEXT', 'TABELLE'])] },
+  { code: 'L19', name: 'Drei Spalten', bereiche: [
+    b('A', 0, 0, 32, 100, FREI_ZAHL), b('B', 34, 0, 32, 100, FREI_ZAHL), b('C', 68, 0, 32, 100, FREI_ZAHL)] },
+  { code: 'L20', name: 'Vier Quadranten', bereiche: [
+    b('A', 0, 0, 49, 48, FREI_ZAHL), b('B', 51, 0, 49, 48, FREI_ZAHL), b('C', 0, 52, 49, 48, FREI_ZAHL), b('D', 51, 52, 49, 48, FREI_ZAHL)] },
+  { code: 'L21', name: 'Bildergalerie', bereiche: [
+    b('A', 0, 0, 49, 48, ['BILD']), b('B', 51, 0, 49, 48, ['BILD']), b('C', 0, 52, 49, 48, ['BILD']), b('D', 51, 52, 49, 48, ['BILD'])] },
+  { code: 'L22', name: 'Aufgaben', bereiche: [b('A', 0, 0, 100, 100, ['AUFGABEN'])] },
+  { code: 'L23', name: 'Tabelle + Kennzahlen', bereiche: [
+    b('A', 0, 0, 66, 100, ['TABELLE']), b('B', 69, 0, 31, 47, ['KENNZAHL']), b('C', 69, 53, 31, 47, ['KENNZAHL'])] },
+  { code: 'L24', name: 'Schluss', dunkel: true, bereiche: [b('A', 0, 32, 60, 40, ['TEXT']), b('B', 68, 0, 32, 100, ['BILD'])] },
 ];
 
 // Inhaltsbereich der Folie (13,333″ × 7,5″) – wie im Kommentar von layouts.ts
@@ -51,7 +76,7 @@ const lage = (bb) => ({
 const F = {
   blau: '0070F2', orange: 'E76500', gruen: '188918', gitter: 'E5E5E5', text: '32363A', grau: '6A6D70',
   kopf: 'A84E0E', titel: '1E1B18', fussLinie: 'E4DDD5', fussText: '5F5852', dunkel: '1E1B18', hellOrange: 'F2A66B',
-  tabKopf: '4A4440', weiss: 'FFFFFF',
+  tabKopf: '4A4440', weiss: 'FFFFFF', tco: 'E2701F', rot: 'BB0000', hell: 'F6F4F2',
 };
 const FONT = 'Arial';
 
@@ -159,6 +184,80 @@ function textBereich(s, z, r, dunkel) {
 
 const bild = (s, z, r, data) => s.addImage({ data, ...r, objectName: `${z} Bild` });
 
+// Große Zahl: eine Kennzahl riesig (Titel oben, Wert, Einheit, Veränderung, Fußtext), orangener Akzent links
+function zahl(s, pres, z, r) {
+  rahmen(s, pres, r, `${z} Zahl Rahmen`, true);
+  s.addShape(pres.shapes.RECTANGLE, { x: r.x, y: r.y + 0.25, w: 0.08, h: r.h - 0.5, fill: { color: F.tco }, line: { type: 'none' }, objectName: `${z} Zahl Akzent` });
+  const p = 0.3, iw = r.w - 2 * p;
+  text(s, `{{${z}.titel}}`, { x: r.x + p, y: r.y + 0.25, w: iw, h: 0.42, fontSize: r.w < 4.5 ? 16 : 20, bold: true, color: F.text, valign: 'top', fit: 'shrink', objectName: `${z} Zahl Titel` });
+  text(s, `{{${z}.untertitel}}`, { x: r.x + p, y: r.y + 0.67, w: iw, h: 0.32, fontSize: 12, color: F.grau, valign: 'top', objectName: `${z} Zahl Untertitel` });
+  const groesse = Math.round(Math.max(36, Math.min(96, r.w * 16, (r.h - 1.9) * 72)));
+  const wertY = r.y + 1.05, unten = r.y + r.h - 0.3;
+  const wertH = Math.max(0.7, unten - wertY - 1.0);
+  text(s, `{{${z}.wert}}`, { x: r.x + p, y: wertY, w: iw, h: wertH, fontSize: groesse, bold: true, color: F.text, align: 'center', valign: 'middle', fit: 'shrink', objectName: `${z} Zahl Wert` });
+  text(s, `{{${z}.einheit}}`, { x: r.x + p, y: wertY + wertH, w: iw, h: 0.35, fontSize: 16, color: F.grau, align: 'center', valign: 'top', objectName: `${z} Zahl Einheit` });
+  text(s, `{{${z}.delta}}`, { x: r.x + p, y: wertY + wertH + 0.35, w: iw, h: 0.35, fontSize: 16, bold: true, color: F.kopf, align: 'center', valign: 'top', objectName: `${z} Zahl Delta` });
+  text(s, `{{${z}.fuss}}`, { x: r.x + p, y: unten - 0.28, w: iw, h: 0.28, fontSize: 10, color: F.grau, align: 'center', valign: 'bottom', objectName: `${z} Zahl Fuss` });
+}
+
+// Tagesordnung: ein Absatz je TOP („1  Begrüßung“); der Server hebt den TOP der Folie hervor und passt die Größe an
+function agenda(s, pres, z, r) {
+  s.addShape(pres.shapes.RECTANGLE, { x: r.x, y: r.y, w: 0.08, h: r.h, fill: { color: F.tco }, line: { type: 'none' }, objectName: `${z} Agenda Linie` });
+  text(s, `{{${z}.agenda}}`, { x: r.x + 0.35, y: r.y, w: r.w - 0.35, h: r.h, fontSize: 20, color: F.text, valign: 'top', lineSpacingMultiple: 1.25, fit: 'shrink', objectName: `${z} Agenda` });
+}
+
+// offene Aufgaben: Tabelle Aufgabe / Verantwortlich / Fällig (Spaltenbreiten bleiben beim Füllen)
+function aufgaben(s, pres, z, r) {
+  text(s, `{{${z}.titel}}`, { x: r.x, y: r.y, w: r.w, h: 0.35, fontSize: 13, bold: true, color: F.text, valign: 'middle', objectName: `${z} Aufgaben Titel` });
+  const kopf = (t) => ({ text: t, options: { bold: true, color: F.weiss, fill: { color: F.tabKopf } } });
+  s.addTable([[kopf('Aufgabe'), kopf('Verantwortlich'), kopf('Fällig')], ['Aufgabe', 'Name', '01.01.2027']], {
+    x: r.x, y: r.y + 0.45, w: r.w, colW: [r.w * 0.6, r.w * 0.25, r.w * 0.15], rowH: 0.34, fontFace: FONT, fontSize: 12, color: F.text,
+    border: { type: 'solid', pt: 0.75, color: F.gitter }, valign: 'middle', margin: 0.06, objectName: `${z} Aufgaben {{TABELLE:${z}}}`,
+  });
+}
+
+// Beschluss: Nummer, Text, Abstimmung (Ja/Nein/Enthaltung) und Ergebnis (grün/rot setzt der Server)
+function beschluss(s, pres, z, r) {
+  rahmen(s, pres, r, `${z} Beschluss Rahmen`, true);
+  s.addShape(pres.shapes.RECTANGLE, { x: r.x, y: r.y + 0.25, w: 0.08, h: r.h - 0.5, fill: { color: F.tco }, line: { type: 'none' }, objectName: `${z} Beschluss Akzent` });
+  const p = 0.35, iw = r.w - 2 * p;
+  text(s, `{{${z}.nr}}`, { x: r.x + p, y: r.y + 0.25, w: iw, h: 0.35, fontSize: 14, bold: true, color: F.kopf, valign: 'top', objectName: `${z} Beschluss Nr` });
+  const bandH = 1.15, bandY = r.y + r.h - 0.3 - bandH;
+  text(s, `{{${z}.text}}`, { x: r.x + p, y: r.y + 0.7, w: iw, h: bandY - r.y - 0.85, fontSize: 20, color: F.text, valign: 'top', fit: 'shrink', objectName: `${z} Beschluss Text` });
+  const bw = Math.min(1.2, (iw - 2.4) / 3);
+  [['Ja', 'ja', F.gruen], ['Nein', 'nein', F.rot], ['Enthaltung', 'enthaltung', F.grau]].forEach(([label, k, farbe], i) => {
+    const x = r.x + p + i * (bw + 0.15);
+    s.addText([
+      { text: `{{${z}.${k}}}`, options: { fontSize: 30, bold: true, color: farbe, breakLine: true } },
+      { text: label, options: { fontSize: 11, color: F.grau } },
+    ], { x, y: bandY, w: bw, h: bandH, fontFace: FONT, margin: 0.05, align: 'center', valign: 'middle', fill: { color: F.hell }, rectRadius: 0.08, shape: pres.shapes.ROUNDED_RECTANGLE, objectName: `${z} Beschluss ${label}` });
+  });
+  const ex = r.x + p + 3 * (bw + 0.15) + 0.1;
+  text(s, `{{${z}.ergebnis}}`, { x: ex, y: bandY, w: r.x + r.w - p - ex, h: bandH, fontSize: 18, bold: true, color: F.text, align: 'right', valign: 'middle', fit: 'shrink', objectName: `${z} Beschluss Ergebnis` });
+}
+
+// Personen: Überschrift, bis zu 3 Spalten (je Person Name fett und Zusatz grau – setzt der Server)
+function personen(s, pres, z, r) {
+  text(s, `{{${z}.titel}}`, { x: r.x, y: r.y, w: r.w, h: 0.4, fontSize: 14, bold: true, color: F.kopf, valign: 'top', objectName: `${z} Personen Titel` });
+  const sw = r.w / 3;
+  for (let i = 1; i <= 3; i++) {
+    text(s, `{{${z}.personen${i}}}`, { x: r.x + (i - 1) * sw, y: r.y + 0.55, w: sw - 0.2, h: r.h - 0.55, fontSize: 16, color: F.text, valign: 'top', fit: 'shrink', paraSpaceAfter: 2, objectName: `${z} Personen ${i}` });
+  }
+}
+
+// Zeitstrahl: Linie mit 6 Meilensteinen (Punkt, Datum darüber, Text darunter)
+function zeitstrahl(s, pres, z, r) {
+  const ly = r.y + r.h * 0.4;
+  s.addShape(pres.shapes.LINE, { x: r.x, y: ly, w: r.w, h: 0, line: { color: F.fussLinie, width: 4 }, objectName: `${z} Zeit Linie` });
+  const n = 6, sw = r.w / n, d = 0.34;
+  for (let i = 1; i <= n; i++) {
+    const cx = r.x + sw * (i - 0.5);
+    s.addShape(pres.shapes.OVAL, { x: cx - d / 2, y: ly - d / 2, w: d, h: d, fill: { color: F.tco }, line: { color: F.weiss, width: 2.5 }, objectName: `${z} Zeit ${i} Punkt` });
+    text(s, `{{${z}.datum${i}}}`, { x: cx - sw / 2 + 0.05, y: ly - 0.95, w: sw - 0.1, h: 0.6, fontSize: 16, bold: true, color: F.kopf, align: 'center', valign: 'bottom', objectName: `${z} Zeit ${i} Datum` });
+    text(s, `{{${z}.text${i}}}`, { x: cx - sw / 2 + 0.05, y: ly + 0.35, w: sw - 0.1, h: r.y + r.h - ly - 0.35, fontSize: 14, color: F.text, align: 'center', valign: 'top', fit: 'shrink', objectName: `${z} Zeit ${i} Text` });
+  }
+}
+
 // ---- Folien ------------------------------------------------------------------------------------------------------
 (async () => {
   const BILD = await bildPlatzhalter();
@@ -174,7 +273,9 @@ const bild = (s, z, r, data) => s.addImage({ data, ...r, objectName: `${z} Bild`
     const s = pres.addSlide();
     s.background = { color: d ? F.dunkel : F.weiss };
     text(s, '{{folie.kopf}}', { x: 0.6, y: 0.45, w: 11, h: 0.28, fontSize: 12, bold: true, color: d ? F.hellOrange : F.kopf, valign: 'middle', objectName: 'Kopf' });
-    if (d) text(s, '{{folie.titel}}', { x: 0.6, y: 1.55, w: 11.5, h: 1.35, fontSize: 40, bold: true, color: F.weiss, valign: 'bottom', objectName: 'Titel' });
+    // dunkel: Titel groß; rechts liegende Bereiche (z. B. Bild in L24) begrenzen seine Breite
+    const rechts = l.bereiche.filter((bb) => bb.x >= 50).map((bb) => lage(bb).x - 0.3);
+    if (d) text(s, '{{folie.titel}}', { x: 0.6, y: 1.55, w: Math.min(11.5, ...rechts.map((x) => x - 0.6)), h: 1.35, fontSize: 40, bold: true, color: F.weiss, valign: 'bottom', fit: 'shrink', objectName: 'Titel' });
     else text(s, '{{folie.titel}}', { x: 0.6, y: 0.75, w: 11.5, h: 0.6, fontSize: 28, bold: true, color: F.titel, valign: 'middle', objectName: 'Titel' });
 
     for (const bb of l.bereiche) {
@@ -185,6 +286,13 @@ const bild = (s, z, r, data) => s.addImage({ data, ...r, objectName: `${z} Bild`
         else if (t === 'TABELLE') tabelle(s, pres, bb.z, r);
         else if (t === 'TEXT') textBereich(s, bb.z, r, d);
         else if (t === 'BILD') bild(s, bb.z, r, BILD);
+        else if (t === 'ZAHL') zahl(s, pres, bb.z, r);
+        else if (t === 'AGENDA') agenda(s, pres, bb.z, r);
+        else if (t === 'AUFGABEN') aufgaben(s, pres, bb.z, r);
+        else if (t === 'BESCHLUSS') beschluss(s, pres, bb.z, r);
+        else if (t === 'PERSONEN') personen(s, pres, bb.z, r);
+        else if (t === 'ZEITSTRAHL') zeitstrahl(s, pres, bb.z, r);
+        else throw new Error(`unbekannter Bereichstyp ${t}`);
       }
     }
 

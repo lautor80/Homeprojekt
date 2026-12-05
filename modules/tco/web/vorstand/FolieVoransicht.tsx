@@ -120,6 +120,92 @@ function BereichInhalt({ b, breite, hoehe }: { b: VorschauBereich; breite: numbe
   }
   if (b.typ === 'TEXT' && b.text != null) return <FolienText text={b.text} />;
   if (b.typ === 'BILD' && b.bild) return <img className="portal-vs__folie-bild" src={b.bild.url} alt={b.bild.dateiname} />;
+  if (b.typ === 'ZAHL' && b.zahl) {
+    const z = b.zahl;
+    return (
+      <div className="portal-vs__folie-zahl">
+        <div className="portal-vs__folie-zahl-titel">{z.title}</div>
+        {z.subtitle && <div className="portal-vs__folie-zahl-unter">{z.subtitle}</div>}
+        <div className={`portal-vs__folie-zahl-wert portal-vs__folie-status--${z.state.toLowerCase()}`} style={{ fontSize: Math.max(40, Math.min(128, breite / 4.2, (hoehe - 150) * 0.9)) }}>{z.value}</div>
+        {z.unit && <div className="portal-vs__folie-zahl-einheit">{z.unit}</div>}
+        {z.delta && <div className="portal-vs__folie-zahl-delta">{z.delta}</div>}
+        {z.details && <div className="portal-vs__folie-zahl-fuss">{z.details}</div>}
+      </div>
+    );
+  }
+  if (b.typ === 'AGENDA' && b.agenda) {
+    const n = b.agenda.length;
+    return (
+      <ol className="portal-vs__folie-agenda" style={{ fontSize: n <= 7 ? 30 : n <= 10 ? 25 : n <= 14 ? 20 : 16 }}>
+        {b.agenda.map((p) => (
+          <li key={p.nr} className={p.aktiv ? 'portal-vs__folie-agenda--aktiv' : undefined} aria-current={p.aktiv || undefined}>
+            <span className="portal-vs__folie-agenda-nr">{p.nr}</span>{p.titel}
+          </li>
+        ))}
+        {!n && <li>Keine Tagesordnungspunkte</li>}
+      </ol>
+    );
+  }
+  if (b.typ === 'AUFGABEN' && b.aufgaben) {
+    return (
+      <div className="portal-vs__folie-tabelle">
+        <div className="portal-vs__folie-btitel">{b.aufgaben.titel}</div>
+        <div className="portal-tabrahmen">
+          <table className="portal-vs__folie-aufgaben">
+            <thead><tr><th>Aufgabe</th><th>Verantwortlich</th><th>Fällig</th></tr></thead>
+            <tbody>
+              {b.aufgaben.zeilen.map((z, i) => <tr key={i}><td>{z.top_nr ? `TOP ${z.top_nr}: ${z.text}` : z.text}</td><td>{z.verantwortlich}</td><td>{z.faellig}</td></tr>)}
+              {!b.aufgaben.zeilen.length && <tr><td colSpan={3}>Keine offenen Aufgaben</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+  if (b.typ === 'BESCHLUSS' && b.beschluss) {
+    const x = b.beschluss, zahl = (n: number | null) => (n == null ? '–' : n);
+    return (
+      <div className="portal-vs__folie-beschluss">
+        <div className="portal-vs__folie-beschluss-nr">{x.nr}</div>
+        <FolienText text={x.text} />
+        <div className="portal-vs__folie-beschluss-band">
+          <span className="portal-vs__folie-stimme portal-vs__folie-status--positive"><b>{zahl(x.ja)}</b>Ja</span>
+          <span className="portal-vs__folie-stimme portal-vs__folie-status--negative"><b>{zahl(x.nein)}</b>Nein</span>
+          <span className="portal-vs__folie-stimme"><b>{zahl(x.enthaltung)}</b>Enthaltung</span>
+          <span className={`portal-vs__folie-ergebnis${x.ergebnis ? ` portal-vs__folie-status--${x.ergebnis === 'ANGENOMMEN' ? 'positive' : 'negative'}` : ''}`}>
+            {x.ergebnis === 'ANGENOMMEN' ? 'angenommen' : x.ergebnis === 'ABGELEHNT' ? 'abgelehnt' : 'ohne Ergebnis'}
+          </span>
+        </div>
+      </div>
+    );
+  }
+  if (b.typ === 'PERSONEN' && b.personen) {
+    const liste = b.personen.weitere ? [...b.personen.liste, { name: `… und ${b.personen.weitere} weitere`, zusatz: '' }] : b.personen.liste;
+    const spalten = Math.max(1, Math.min(3, Math.ceil(liste.length / 8)));
+    return (
+      <div className="portal-vs__folie-personen">
+        <div className="portal-vs__folie-personen-titel">{b.personen.titel}</div>
+        <ul style={{ columnCount: spalten }}>
+          {liste.map((p, i) => <li key={i}><b>{p.name}</b>{p.zusatz && <span>{p.zusatz}</span>}</li>)}
+          {!liste.length && <li>Keine Personen</li>}
+        </ul>
+      </div>
+    );
+  }
+  if (b.typ === 'ZEITSTRAHL' && b.zeitstrahl) {
+    return (
+      <div className="portal-vs__folie-zeit">
+        <div className="portal-vs__folie-zeit-linie" />
+        {b.zeitstrahl.map((m, i) => (
+          <div key={i} className="portal-vs__folie-zeit-punkt" style={{ left: `${((i + 0.5) / b.zeitstrahl!.length) * 100}%`, width: `${100 / b.zeitstrahl!.length}%` }}>
+            <span className="portal-vs__folie-zeit-datum">{m.datum}</span>
+            <span className="portal-vs__folie-zeit-kreis" />
+            <span className="portal-vs__folie-zeit-text">{m.text}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return <div className="portal-vs__folie-leer"><b>Bereich {b.z}</b><span>{BEREICH_TYPEN[b.typ]} – keine Daten</span></div>;
 }
 

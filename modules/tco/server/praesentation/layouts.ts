@@ -1,21 +1,49 @@
 /**
- * Folien in Vorstandssitzungen (Eintragsart „Folie“ im Tagesordnungspunkt): 10 Layouts mit festen Bereichen A, B, C …
- * Je Bereich wählt die Pflegemaske Typ und Inhalt (Kennzahl, Diagramm, Tabelle aus dem Katalog der Präsentationen,
- * Text, Bild aus den Anlagen des TOP). Reine Daten und Regeln ohne Datenbank – auch von der Oberfläche genutzt.
+ * Folien in Vorstandssitzungen (Eintragsart „Folie“ im Tagesordnungspunkt): 24 Layouts mit festen Bereichen A, B, C …
+ * Je Bereich wählt die Pflegemaske Typ und Inhalt (Kennzahl, Große Zahl, Diagramm, Tabelle aus dem Katalog der
+ * Präsentationen, Text, Bild aus den Anlagen des TOP) oder einen automatischen Inhalt aus der Sitzung (Tagesordnung,
+ * offene Aufgaben, Beschluss, Personen, Zeitstrahl). Reine Daten und Regeln ohne Datenbank – auch von der Oberfläche genutzt.
  *
  * Lage der Bereiche in Prozent des Inhaltsbereichs der Folie. In der PowerPoint-Vorlage
  * (`assets/praesentation_folien.pptx`, erzeugt von `docs/praesentation/folien-erzeugen.cjs`) ist der Inhaltsbereich
  * x 0,6″ … 12,73″, y 1,55″ … 6,65″ (Folie 13,333″ × 7,5″); Folie n der Vorlage = LAYOUTS[n-1].
  */
 
-export type BereichTyp = 'KENNZAHL' | 'DIAGRAMM' | 'TABELLE' | 'TEXT' | 'BILD';
-export const BEREICH_TYPEN: Record<BereichTyp, string> = { KENNZAHL: 'Kennzahl', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle', TEXT: 'Text', BILD: 'Bild' };
+export type BereichTyp = 'KENNZAHL' | 'DIAGRAMM' | 'TABELLE' | 'TEXT' | 'BILD' | 'ZAHL' | 'AGENDA' | 'AUFGABEN' | 'BESCHLUSS' | 'PERSONEN' | 'ZEITSTRAHL';
+export const BEREICH_TYPEN: Record<BereichTyp, string> = {
+  KENNZAHL: 'Kennzahl', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle', TEXT: 'Text', BILD: 'Bild',
+  ZAHL: 'Große Zahl', AGENDA: 'Tagesordnung', AUFGABEN: 'Aufgaben', BESCHLUSS: 'Beschluss', PERSONEN: 'Personen', ZEITSTRAHL: 'Zeitstrahl',
+};
+/** Typen mit Inhalt aus dem Katalog (Schlüssel) – sie können das Vorjahr zeigen (versatz −1) */
+export const KATALOG_TYPEN: BereichTyp[] = ['KENNZAHL', 'ZAHL', 'DIAGRAMM', 'TABELLE'];
+/** Quellen automatischer Inhalte; die erste ist die Vorgabe */
+export const QUELLEN = {
+  PERSONEN: { JUBILARE: 'Jubilare seit der letzten Generalversammlung', VORSTAND: 'Vorstand', TEXT: 'eigene Liste' },
+  ZEITSTRAHL: { KALENDER: 'Termine der nächsten 6 Monate (Vereinskalender)', TEXT: 'eigene Termine' },
+  AUFGABEN: { TOP: 'offene Aufgaben dieses Tagesordnungspunkts', SITZUNG: 'offene Aufgaben der ganzen Sitzung' },
+} as const;
+export type QuelleTyp = keyof typeof QUELLEN;
+export type Quelle = { [K in QuelleTyp]: keyof (typeof QUELLEN)[K] }[QuelleTyp];
+/** höchstens 6 Meilensteine im Zeitstrahl, 24 Personen */
+export const ZEITSTRAHL_MAX = 6;
+export const PERSONEN_MAX = 24;
 
-export interface LayoutBereich { z: string; x: number; y: number; w: number; h: number; typen: BereichTyp[]; vorgabe: BereichTyp }
+/**
+ * Bereich eines Layouts. `versatz` −1: Kennzahl/Diagramm/Tabelle zeigen standardmäßig das Vorjahr (L15).
+ * `auto`: ein leerer Text wird automatisch gefüllt (Termin der Sitzung bei L11, Dank bei L24) und gilt als gefüllt.
+ */
+export interface LayoutBereich { z: string; x: number; y: number; w: number; h: number; typen: BereichTyp[]; vorgabe: BereichTyp; versatz?: -1; auto?: string }
 export interface Layout { code: string; name: string; beschreibung: string; dunkel?: boolean; bereiche: LayoutBereich[] }
 
 const FREI: BereichTyp[] = ['DIAGRAMM', 'TABELLE', 'TEXT', 'KENNZAHL', 'BILD'];
-const b = (z: string, x: number, y: number, w: number, h: number, typen: BereichTyp[], vorgabe = typen[0]): LayoutBereich => ({ z, x, y, w, h, typen, vorgabe });
+/** frei mit Großer Zahl (L19, L20) */
+const FREI_ZAHL: BereichTyp[] = ['DIAGRAMM', 'TABELLE', 'TEXT', 'KENNZAHL', 'ZAHL', 'BILD'];
+const VERGLEICH: BereichTyp[] = ['DIAGRAMM', 'KENNZAHL', 'TABELLE'];
+const b = (z: string, x: number, y: number, w: number, h: number, typen: BereichTyp[], vorgabe = typen[0], mehr: Partial<LayoutBereich> = {}): LayoutBereich =>
+  ({ z, x, y, w, h, typen, vorgabe, ...mehr });
+
+/** Text für leere automatische Textbereiche (L11, L24) */
+export const AUTO_TEXT = { TERMIN: 'Datum · Uhrzeit · Ort der Sitzung', DANK: 'Vielen Dank für die Aufmerksamkeit!' } as const;
 
 export const LAYOUTS: Layout[] = [
   { code: 'L01', name: 'Text', beschreibung: 'Aufzählung oder Fließtext', bereiche: [b('A', 0, 0, 100, 100, ['TEXT'])] },
@@ -41,6 +69,48 @@ export const LAYOUTS: Layout[] = [
     ],
   },
   { code: 'L10', name: 'Bild + Text', beschreibung: 'Bild aus den Anlagen des TOP', bereiche: [b('A', 0, 0, 50, 100, ['BILD']), b('B', 53, 0, 47, 100, ['TEXT'])] },
+  {
+    code: 'L11', name: 'Titel', beschreibung: 'Titelfolie, dunkel; Termin automatisch aus der Sitzung', dunkel: true,
+    bereiche: [b('A', 0, 32, 80, 22, ['TEXT'], 'TEXT', { auto: AUTO_TEXT.TERMIN })],
+  },
+  { code: 'L12', name: 'Tagesordnung', beschreibung: 'alle TOPs der Sitzung, dieser hervorgehoben', bereiche: [b('A', 0, 0, 100, 100, ['AGENDA'])] },
+  { code: 'L13', name: 'Große Zahl', beschreibung: 'eine Kennzahl riesig, Text daneben', bereiche: [b('A', 0, 0, 46, 100, ['ZAHL']), b('B', 50, 0, 50, 100, ['TEXT'])] },
+  { code: 'L14', name: 'Zahl + Trend', beschreibung: 'Zahl links, Verlauf rechts', bereiche: [b('A', 0, 0, 32, 100, ['ZAHL', 'KENNZAHL']), b('B', 35, 0, 65, 100, ['DIAGRAMM'])] },
+  {
+    code: 'L15', name: 'Vorjahresvergleich', beschreibung: 'links Vorjahr, rechts aktuelles Jahr', bereiche: [
+      b('A', 0, 0, 48.5, 100, VERGLEICH, 'DIAGRAMM', { versatz: -1 }), b('B', 51.5, 0, 48.5, 100, VERGLEICH, 'DIAGRAMM'),
+    ],
+  },
+  { code: 'L16', name: 'Zeitstrahl', beschreibung: 'bis 6 Termine aus dem Kalender oder eigene', bereiche: [b('A', 0, 0, 100, 100, ['ZEITSTRAHL'])] },
+  { code: 'L17', name: 'Personen', beschreibung: 'Jubilare, Vorstand oder eigene Liste', bereiche: [b('A', 0, 0, 100, 100, ['PERSONEN'])] },
+  { code: 'L18', name: 'Beschluss', beschreibung: 'Beschluss des TOP mit Abstimmung', bereiche: [b('A', 0, 0, 60, 100, ['BESCHLUSS']), b('B', 63, 0, 37, 100, ['TEXT', 'TABELLE'])] },
+  {
+    code: 'L19', name: 'Drei Spalten', beschreibung: 'drei frei belegbare Bereiche', bereiche: [
+      b('A', 0, 0, 32, 100, FREI_ZAHL, 'ZAHL'), b('B', 34, 0, 32, 100, FREI_ZAHL, 'DIAGRAMM'), b('C', 68, 0, 32, 100, FREI_ZAHL, 'TEXT'),
+    ],
+  },
+  {
+    code: 'L20', name: 'Vier Quadranten', beschreibung: 'vier frei belegbare Bereiche (2 × 2)', bereiche: [
+      b('A', 0, 0, 49, 48, FREI_ZAHL, 'KENNZAHL'), b('B', 51, 0, 49, 48, FREI_ZAHL, 'DIAGRAMM'),
+      b('C', 0, 52, 49, 48, FREI_ZAHL, 'DIAGRAMM'), b('D', 51, 52, 49, 48, FREI_ZAHL, 'TEXT'),
+    ],
+  },
+  {
+    code: 'L21', name: 'Bildergalerie', beschreibung: 'vier Bilder aus den Anlagen', bereiche: [
+      b('A', 0, 0, 49, 48, ['BILD']), b('B', 51, 0, 49, 48, ['BILD']), b('C', 0, 52, 49, 48, ['BILD']), b('D', 51, 52, 49, 48, ['BILD']),
+    ],
+  },
+  { code: 'L22', name: 'Aufgaben', beschreibung: 'offene Aufgaben als Tabelle', bereiche: [b('A', 0, 0, 100, 100, ['AUFGABEN'])] },
+  {
+    code: 'L23', name: 'Tabelle + Kennzahlen', beschreibung: 'Tabelle links, zwei Kacheln rechts', bereiche: [
+      b('A', 0, 0, 66, 100, ['TABELLE']), b('B', 69, 0, 31, 47, ['KENNZAHL']), b('C', 69, 53, 31, 47, ['KENNZAHL']),
+    ],
+  },
+  {
+    code: 'L24', name: 'Schluss', beschreibung: 'Dank und Bild (z. B. QR-Code), dunkel', dunkel: true, bereiche: [
+      b('A', 0, 32, 60, 40, ['TEXT'], 'TEXT', { auto: AUTO_TEXT.DANK }), b('B', 68, 0, 32, 100, ['BILD']),
+    ],
+  },
 ];
 
 export const layoutVon = (code: string | null | undefined): Layout => LAYOUTS.find((l) => l.code === code) ?? LAYOUTS[0];
@@ -61,8 +131,16 @@ export interface FolieDiagrammDaten {
 /** Grenzen der Festwerte (auch im Schema der Route) */
 export const FESTWERTE_MAX = { kategorien: 120, serien: 8, titel: 200, name: 120, kategorie: 60, stand: 40, quelle: 120 } as const;
 
-/** Inhalt eines Bereichs: Schlüssel aus dem Katalog (Kennzahl, Diagramm, Tabelle), Festwerte (Diagramm), Text oder Anlage (Bild) */
-export interface FolieBereich { z: string; typ: BereichTyp; schluessel?: string | null; daten?: FolieDiagrammDaten | null; text?: string | null; anlage_id?: number | null }
+/**
+ * Inhalt eines Bereichs: Schlüssel aus dem Katalog (Kennzahl, Große Zahl, Diagramm, Tabelle), Festwerte (Diagramm), Text
+ * oder Anlage (Bild). `versatz` −1 = Zahlen des Vorjahres (nur Katalog-Typen; gespeichert nur, wenn er vom Layout abweicht
+ * oder −1 ist). `eintrag_id`: Beschluss-Eintrag des TOP (BESCHLUSS). `quelle`: Herkunft automatischer Inhalte
+ * (PERSONEN JUBILARE/VORSTAND/TEXT, ZEITSTRAHL KALENDER/TEXT, AUFGABEN TOP/SITZUNG); bei Quelle TEXT steht die Liste in `text`.
+ */
+export interface FolieBereich {
+  z: string; typ: BereichTyp; schluessel?: string | null; daten?: FolieDiagrammDaten | null; text?: string | null; anlage_id?: number | null;
+  versatz?: 0 | -1; eintrag_id?: number | null; quelle?: Quelle | null;
+}
 /** Gespeicherte Folie (Spalte `folie` der Eintragsart FOLIE); jahr leer = Jahr der Sitzung */
 export interface FolieDaten { layout: string; titel: string; kopf?: string | null; jahr?: number | null; notizen?: string | null; bereiche: FolieBereich[] }
 
@@ -94,9 +172,17 @@ export function festwerteNormalisieren(d: unknown): FolieDiagrammDaten | null {
   };
 }
 
+/** Quelle eines automatischen Bereichs (Vorgabe: die erste der Liste) */
+export function quelleVon(typ: BereichTyp, q: unknown): Quelle | null {
+  if (typ !== 'PERSONEN' && typ !== 'ZEITSTRAHL' && typ !== 'AUFGABEN') return null;
+  const erlaubt = Object.keys(QUELLEN[typ]);
+  return (typeof q === 'string' && erlaubt.includes(q) ? q : erlaubt[0]) as Quelle;
+}
+
 /**
  * Folie an ihr Layout anpassen: unbekannte Bereiche fallen weg, fehlende kommen mit der Vorgabe dazu, falscher Typ → Vorgabe.
- * Festwerte (daten) bleiben nur bei Typ DIAGRAMM ohne Schlüssel (der Schlüssel hat Vorrang).
+ * Festwerte (daten) bleiben nur bei Typ DIAGRAMM ohne Schlüssel (der Schlüssel hat Vorrang). Neue Angaben (versatz,
+ * eintrag_id, quelle) erscheinen nur bei den Typen, die sie nutzen – gespeicherte Folien L01–L10 bleiben unverändert.
  */
 export function folieNormalisieren(d: Partial<FolieDaten> & { titel?: string }): FolieDaten {
   const l = layoutVon(d.layout);
@@ -112,13 +198,22 @@ export function folieNormalisieren(d: Partial<FolieDaten> & { titel?: string }):
       const x = alt.get(lb.z);
       const typ = x && lb.typen.includes(x.typ) ? x.typ : lb.vorgabe;
       const gleich = x && x.typ === typ;
-      const schluessel = gleich && (typ === 'KENNZAHL' || typ === 'DIAGRAMM' || typ === 'TABELLE') ? leer(x!.schluessel)?.toUpperCase() ?? null : null;
-      return {
+      const schluessel = gleich && KATALOG_TYPEN.includes(typ) ? leer(x!.schluessel)?.toUpperCase() ?? null : null;
+      const quelle = quelleVon(typ, gleich ? x!.quelle : null);
+      const mitText = typ === 'TEXT' || quelle === 'TEXT';
+      const r: FolieBereich = {
         z: lb.z, typ, schluessel,
         daten: gleich && typ === 'DIAGRAMM' && !schluessel ? festwerteNormalisieren(x!.daten) : null,
-        text: gleich && typ === 'TEXT' ? (x!.text ?? '').replace(/\s+$/, '') || null : null,
+        text: gleich && mitText ? (x!.text ?? '').replace(/\s+$/, '') || null : null,
         anlage_id: gleich && typ === 'BILD' && x!.anlage_id ? Number(x!.anlage_id) : null,
       };
+      if (KATALOG_TYPEN.includes(typ)) {
+        const v = x && (Number(x.versatz) === -1 || Number(x.versatz) === 0) && x.versatz != null ? (Number(x.versatz) as 0 | -1) : (lb.versatz ?? 0);
+        if (v === -1 || lb.versatz === -1) r.versatz = v;
+      }
+      if (typ === 'BESCHLUSS') r.eintrag_id = gleich && Number(x!.eintrag_id) > 0 ? Number(x!.eintrag_id) : null;
+      if (quelle) r.quelle = quelle;
+      return r;
     }),
   };
 }
@@ -126,14 +221,30 @@ export function folieNormalisieren(d: Partial<FolieDaten> & { titel?: string }):
 /** Kurzbeschreibung für die Zeile im TOP: „L06 · 3 Kennzahlen + Diagramm · A Mitglieder gesamt · D …“ (titel je Schlüssel; Festwerte: Titel des Diagramms) */
 export function folieKurztext(d: FolieDaten, titel: (b: FolieBereich) => string | null = (b) => b.schluessel ?? null): string {
   const l = layoutVon(d.layout);
+  const AUTO: Partial<Record<BereichTyp, (b: FolieBereich) => string | null>> = {
+    AGENDA: () => 'Tagesordnung',
+    AUFGABEN: (b) => (b.quelle === 'SITZUNG' ? 'Aufgaben der Sitzung' : 'Aufgaben'),
+    BESCHLUSS: (b) => (b.eintrag_id ? 'Beschluss' : null),
+    PERSONEN: (b) => (b.quelle === 'VORSTAND' ? 'Vorstand' : b.quelle === 'TEXT' ? (b.text ? 'Personen' : null) : 'Jubilare'),
+    ZEITSTRAHL: (b) => (b.quelle === 'TEXT' ? (b.text ? 'Zeitstrahl' : null) : 'Termine'),
+  };
   const teile = d.bereiche.map((b) => {
-    const t = b.typ === 'TEXT' ? (b.text ? 'Text' : null) : b.typ === 'BILD' ? (b.anlage_id ? 'Bild' : null)
+    const t = b.typ === 'TEXT' ? (b.text ? 'Text' : null) : b.typ === 'BILD' ? (b.anlage_id ? 'Bild' : null) : AUTO[b.typ] ? AUTO[b.typ]!(b)
       : titel(b) ?? (b.typ === 'DIAGRAMM' && !b.schluessel && b.daten ? b.daten.titel || 'Diagramm' : null);
-    return t ? `${b.z} ${t}` : null;
+    return t ? `${b.z} ${t}${b.versatz === -1 ? ' (Vorjahr)' : ''}` : null;
   }).filter(Boolean);
   return [`${l.code} · ${l.name}`, ...teile].join(' · ');
 }
 
-/** Bereiche ohne Inhalt (für Hinweise in der Pflegemaske) */
-export const leereBereiche = (d: FolieDaten) => d.bereiche.filter((b) => (b.typ === 'TEXT' ? !b.text : b.typ === 'BILD' ? !b.anlage_id
-  : !b.schluessel && !(b.typ === 'DIAGRAMM' && b.daten))).map((b) => b.z);
+/** Bereiche ohne Inhalt (für Hinweise in der Pflegemaske); automatische Inhalte (Tagesordnung, Aufgaben, Kalender, Jubilare, Vorstand, Termin/Dank) gelten als gefüllt */
+export function leereBereiche(d: FolieDaten): string[] {
+  const l = layoutVon(d.layout);
+  return d.bereiche.filter((b) => {
+    if (b.typ === 'AGENDA' || b.typ === 'AUFGABEN') return false;
+    if (b.typ === 'PERSONEN' || b.typ === 'ZEITSTRAHL') return (b.quelle ?? 'TEXT') === 'TEXT' && !b.text;
+    if (b.typ === 'BESCHLUSS') return !b.eintrag_id;
+    if (b.typ === 'TEXT') return !b.text && !l.bereiche.find((x) => x.z === b.z)?.auto;
+    if (b.typ === 'BILD') return !b.anlage_id;
+    return !b.schluessel && !(b.typ === 'DIAGRAMM' && b.daten);
+  }).map((b) => b.z);
+}

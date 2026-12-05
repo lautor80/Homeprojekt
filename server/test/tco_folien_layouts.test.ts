@@ -12,9 +12,9 @@ import { bildMasse, diagrammFuellen, folienPfade, lesen, reihenFarben } from '..
 
 const ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../modules/tco/server/assets');
 
-test('10 Layouts mit eindeutigen Codes; Bereiche im Inhaltsbereich, Vorgabe erlaubt', () => {
-  assert.equal(LAYOUTS.length, 10);
-  assert.deepEqual(LAYOUTS.map((l) => l.code), ['L01', 'L02', 'L03', 'L04', 'L05', 'L06', 'L07', 'L08', 'L09', 'L10']);
+test('24 Layouts mit eindeutigen Codes; Bereiche im Inhaltsbereich, Vorgabe erlaubt', () => {
+  assert.equal(LAYOUTS.length, 24);
+  assert.deepEqual(LAYOUTS.map((l) => l.code), Array.from({ length: 24 }, (_x, i) => `L${String(i + 1).padStart(2, '0')}`));
   for (const l of LAYOUTS) {
     for (const b of l.bereiche) {
       assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= 100.001 && b.y + b.h <= 100.001, `${l.code} ${b.z} liegt außerhalb`);
@@ -45,12 +45,18 @@ test('Vorlage: Folie n = Layout n, je Bereich und erlaubtem Typ die benannten Ob
   const t = lesen(readFileSync(path.join(ASSETS, 'praesentation_folien.pptx')));
   const folien = folienPfade(t);
   assert.equal(folien.length, LAYOUTS.length);
-  const PRAEFIX = { KENNZAHL: ['Kachel Wert', 'Kachel Titel', 'Kachel Rahmen'], DIAGRAMM: ['Diagramm Linie', 'Diagramm Saeulen', 'Diagramm Kombi', 'Diagramm Titel'], TABELLE: ['Tabelle'], TEXT: ['Text'], BILD: ['Bild'] };
+  const PRAEFIX = {
+    KENNZAHL: ['Kachel Wert', 'Kachel Titel', 'Kachel Rahmen'], DIAGRAMM: ['Diagramm Linie', 'Diagramm Saeulen', 'Diagramm Kombi', 'Diagramm Titel'], TABELLE: ['Tabelle'], TEXT: ['Text'], BILD: ['Bild'],
+    ZAHL: ['Zahl Wert', 'Zahl Titel', 'Zahl Delta', 'Zahl Einheit'], AGENDA: ['Agenda'], AUFGABEN: ['Aufgaben Titel', 'Aufgaben {{TABELLE'],
+    BESCHLUSS: ['Beschluss Text', 'Beschluss Nr', 'Beschluss Ja', 'Beschluss Nein', 'Beschluss Enthaltung', 'Beschluss Ergebnis'],
+    PERSONEN: ['Personen Titel', 'Personen 1', 'Personen 2', 'Personen 3'],
+    ZEITSTRAHL: ['Zeit Linie', ...[1, 2, 3, 4, 5, 6].flatMap((i) => [`Zeit ${i} Punkt`, `Zeit ${i} Datum`, `Zeit ${i} Text`])],
+  };
   for (const [i, l] of LAYOUTS.entries()) {
     const xml = t.get(folien[i])!.toString('utf8');
     const namen = [...xml.matchAll(/<p:cNvPr\b[^>]*\bname="([^"]*)"/g)].map((m) => m[1]);
     for (const b of l.bereiche) for (const typ of b.typen) for (const p of PRAEFIX[typ]) {
-      assert.ok(namen.some((n) => n === `${b.z} ${p}` || n.startsWith(`${b.z} ${p} `)), `${l.code}: Objekt „${b.z} ${p}“ fehlt`);
+      assert.ok(namen.some((n) => n === `${b.z} ${p}` || n.startsWith(`${b.z} ${p} `) || (p.endsWith('{{TABELLE') && n === `${b.z} ${p}:${b.z}}}`)), `${l.code}: Objekt „${b.z} ${p}“ fehlt`);
     }
     assert.match(xml, /\{\{folie\.titel\}\}/);
     assert.match(xml, /\{\{folie\.kopf\}\}/);
@@ -94,6 +100,12 @@ test('Folie einsetzen: je Layout gefüllt, unbenutzte Varianten entfernt, Farben
       if (b.vorgabe === 'TABELLE') v.tabelle = { titel: 'Tab', kopf: ['A', 'B'], zeilen: [['1', '2'], ['3', '4']] };
       if (b.vorgabe === 'TEXT') v.text = '• eins\n• zwei';
       if (b.vorgabe === 'BILD') { v.bild = { anlage_id: 1, dateiname: 'x.png', url: '' }; bilder.set(b.z, readFileSync(path.join(ASSETS, 'logo_orange.png'))); }
+      if (b.vorgabe === 'ZAHL') v.zahl = { key: 'K', title: 'Mitglieder gesamt', subtitle: 'Stand', value: '1.284', unit: 'Personen', delta: '+12', state: 'Negative', trend: 'Up', details: 'Vorjahr' };
+      if (b.vorgabe === 'AGENDA') v.agenda = [{ nr: 1, titel: 'Begrüßung', aktiv: false }, { nr: 2, titel: 'Finanzen', aktiv: true }];
+      if (b.vorgabe === 'AUFGABEN') v.aufgaben = { titel: 'Offene Aufgaben', zeilen: [{ text: 'Angebot einholen', verantwortlich: 'Torsten Laub', faellig: '15.03.2093', top_nr: null }] };
+      if (b.vorgabe === 'BESCHLUSS') v.beschluss = { nr: 'B 2093/004', text: 'Ballmaschine kaufen', ja: 6, nein: 1, enthaltung: null, ergebnis: 'ANGENOMMEN' };
+      if (b.vorgabe === 'PERSONEN') v.personen = { titel: 'Jubilare', liste: [{ name: 'Fiona Folie', zusatz: '25 Jahre · 01.03.2093' }], weitere: 0 };
+      if (b.vorgabe === 'ZEITSTRAHL') v.zeitstrahl = [{ datum: '15.03.2093', text: 'Saisoneröffnung' }, { datum: '01.04.2093', text: 'Arbeitseinsatz' }];
       return v;
     });
     const r = folieEinsetzen(t, basis, { layout: l.code, titel: `Titel ${l.code}`, kopf: 'TOP 1', fuss: 'GV 2027', notizen: `Notiz ${l.code}`, hinweise: [], bereiche } as never, diagramme, bilder, 'TC Oberthal');
@@ -102,13 +114,19 @@ test('Folie einsetzen: je Layout gefüllt, unbenutzte Varianten entfernt, Farben
     assert.doesNotMatch(xml, /\{\{(?!DIAGRAMM|TABELLE)/, `${l.code}: Platzhalter übrig`);
     assert.match(xml, new RegExp(`Titel ${l.code}`));
     if (l.bereiche.some((b) => b.vorgabe === 'DIAGRAMM')) assert.doesNotMatch(xml, / Diagramm (Saeulen|Kombi) /, `${l.code}: Säulen-/Kombivariante nicht entfernt`);
-    if (l.bereiche.some((b) => b.vorgabe === 'KENNZAHL')) assert.match(xml, /BB0000/, `${l.code}: Wert nicht rot (Negative)`);
+    if (l.bereiche.some((b) => b.vorgabe === 'KENNZAHL' || b.vorgabe === 'ZAHL')) assert.match(xml, /BB0000/, `${l.code}: Wert nicht rot (Negative)`);
+    // nicht gewählte Typen sind weg: je Bereich nur Objekte des gewählten Typs
+    const namen = [...xml.matchAll(/<p:cNvPr\b[^>]*\bname="([^"]*)"/g)].map((m) => m[1]);
+    for (const b of l.bereiche) for (const typ of b.typen.filter((x) => x !== b.vorgabe)) {
+      const p = { KENNZAHL: 'Kachel', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle', TEXT: 'Text', BILD: 'Bild', ZAHL: 'Zahl', AGENDA: 'Agenda', AUFGABEN: 'Aufgaben', BESCHLUSS: 'Beschluss', PERSONEN: 'Personen', ZEITSTRAHL: 'Zeit' }[typ];
+      assert.ok(!namen.some((n) => n === `${b.z} ${p}` || n.startsWith(`${b.z} ${p} `)), `${l.code}: ${b.z} ${p} nicht entfernt`);
+    }
     reihe.push(r.pfad);
   }
   for (const b of basis) folieEntfernen(t, b);
   ordnen(t, reihe);
   const fertig = lesen(schreiben(t));
-  assert.equal(folienPfade(fertig).length, 10);
+  assert.equal(folienPfade(fertig).length, 24);
   const notizen = [...fertig.keys()].filter((k) => /^ppt\/notesSlides\/notesSlide\d+\.xml$/.test(k)).map((k) => fertig.get(k)!.toString('utf8')).join('');
   assert.match(notizen, /Notiz L10/);
   assert.ok([...fertig.keys()].some((k) => /^ppt\/media\/folienbild\d+\.png$/.test(k)), 'Bild fehlt');
@@ -244,4 +262,117 @@ test('Folie einsetzen mit Kombi und Festwerten: Kombi bleibt, andere Varianten w
   for (const b of basis) folieEntfernen(t, b);
   ordnen(t, [r.pfad, r2.pfad]);
   assert.equal(folienPfade(lesen(schreiben(t))).length, 2);
+});
+
+test('Neue Bereichstypen: Normalisieren mit versatz, eintrag_id, quelle; gespeicherte L01–L10 bleiben unverändert', () => {
+  // rückwärtskompatibel: alte Folie ohne neue Angaben → keine neuen Schlüssel
+  const alt = { layout: 'L06', titel: 'Alt', bereiche: [{ z: 'A', typ: 'KENNZAHL' as const, schluessel: 'MTG_GESAMT' }, { z: 'D', typ: 'DIAGRAMM' as const, schluessel: 'MTG_JAHRE' }] };
+  const n = folieNormalisieren(alt);
+  for (const b of n.bereiche) assert.deepEqual(Object.keys(b).sort(), ['anlage_id', 'daten', 'schluessel', 'text', 'typ', 'z']);
+  // L15: A standardmäßig Vorjahr, B aktuelles Jahr; ausdrücklich 0 bleibt gespeichert
+  const v = folieNormalisieren({ layout: 'L15', bereiche: [] });
+  assert.deepEqual(v.bereiche.map((b) => [b.z, b.typ, b.versatz]), [['A', 'DIAGRAMM', -1], ['B', 'DIAGRAMM', undefined]]);
+  const v0 = folieNormalisieren({ layout: 'L15', bereiche: [{ z: 'A', typ: 'KENNZAHL', schluessel: 'mtg_gesamt', versatz: 0 }, { z: 'B', typ: 'TABELLE', versatz: -1 }] });
+  assert.deepEqual(v0.bereiche.map((b) => [b.typ, b.schluessel, b.versatz]), [['KENNZAHL', 'MTG_GESAMT', 0], ['TABELLE', null, -1]]);
+  // versatz nur bei Katalog-Typen; Layoutwechsel L15 → L07 nimmt die Vorgabe −1 nicht mit
+  assert.equal(folieNormalisieren({ layout: 'L07', bereiche: [{ z: 'B', typ: 'TEXT', versatz: -1, text: 'x' }] }).bereiche[1].versatz, undefined);
+  assert.equal(folieNormalisieren({ ...v, layout: 'L07' }).bereiche[0].versatz, -1, 'ausdrücklich Vorjahr bleibt');
+  // Quellen: Vorgabe, ungültig → Vorgabe, Text nur bei Quelle TEXT
+  const q = folieNormalisieren({ layout: 'L17', bereiche: [{ z: 'A', typ: 'PERSONEN', quelle: 'GIBTSNICHT' as never, text: 'weg' }] });
+  assert.deepEqual([q.bereiche[0].quelle, q.bereiche[0].text], ['JUBILARE', null]);
+  const qt = folieNormalisieren({ layout: 'L16', bereiche: [{ z: 'A', typ: 'ZEITSTRAHL', quelle: 'TEXT', text: '01.05.2093 Fest  ' }] });
+  assert.deepEqual([qt.bereiche[0].quelle, qt.bereiche[0].text], ['TEXT', '01.05.2093 Fest']);
+  assert.equal(folieNormalisieren({ layout: 'L22', bereiche: [] }).bereiche[0].quelle, 'TOP');
+  const be = folieNormalisieren({ layout: 'L18', bereiche: [{ z: 'A', typ: 'BESCHLUSS', eintrag_id: '17' as never }] });
+  assert.equal(be.bereiche[0].eintrag_id, 17);
+  assert.equal(be.bereiche[0].quelle, undefined);
+
+  // leere Bereiche: automatische Typen gelten als gefüllt; L11/L24-Text automatisch
+  assert.deepEqual(leereBereiche(folieNormalisieren({ layout: 'L12' })), []);
+  assert.deepEqual(leereBereiche(folieNormalisieren({ layout: 'L22' })), []);
+  assert.deepEqual(leereBereiche(folieNormalisieren({ layout: 'L17' })), []);
+  assert.deepEqual(leereBereiche(folieNormalisieren({ layout: 'L17', bereiche: [{ z: 'A', typ: 'PERSONEN', quelle: 'TEXT' }] })), ['A']);
+  assert.deepEqual(leereBereiche(folieNormalisieren({ layout: 'L16' })), []);
+  assert.deepEqual(leereBereiche(folieNormalisieren({ layout: 'L11' })), []);
+  assert.deepEqual(leereBereiche(folieNormalisieren({ layout: 'L24' })), ['B']);
+  assert.deepEqual(leereBereiche(folieNormalisieren({ layout: 'L18' })), ['A', 'B']);
+  assert.deepEqual(leereBereiche(folieNormalisieren({ layout: 'L13' })), ['A', 'B']);
+
+  // Kurztext
+  assert.equal(folieKurztext(folieNormalisieren({ layout: 'L12' })), 'L12 · Tagesordnung · A Tagesordnung');
+  assert.equal(folieKurztext(be), 'L18 · Beschluss · A Beschluss');
+  assert.equal(folieKurztext(v0, (b) => (b.schluessel === 'MTG_GESAMT' ? 'Mitglieder gesamt' : null)), 'L15 · Vorjahresvergleich · A Mitglieder gesamt');
+  assert.equal(folieKurztext(folieNormalisieren({ layout: 'L15', bereiche: [{ z: 'A', typ: 'DIAGRAMM', schluessel: 'MTG_JAHRE' }] })), 'L15 · Vorjahresvergleich · A MTG_JAHRE (Vorjahr)');
+  assert.equal(folieKurztext(folieNormalisieren({ layout: 'L22', bereiche: [{ z: 'A', typ: 'AUFGABEN', quelle: 'SITZUNG' }] })), 'L22 · Aufgaben · A Aufgaben der Sitzung');
+  assert.equal(folieKurztext(folieNormalisieren({ layout: 'L17', bereiche: [{ z: 'A', typ: 'PERSONEN', quelle: 'VORSTAND' }] })), 'L17 · Personen · A Vorstand');
+  assert.equal(folieKurztext(q), 'L17 · Personen · A Jubilare');
+  assert.equal(folieKurztext(qt), 'L16 · Zeitstrahl · A Zeitstrahl');
+});
+
+test('Zeitstrahl und Personen aus Text', async () => {
+  const { zeitstrahlAusText, personenAusText, aufgabenTabelle } = await import('../../modules/tco/server/praesentation/folien-bau.js');
+  assert.deepEqual(zeitstrahlAusText('15.03.2093 Saisoneröffnung\n\n01.04. – Arbeitseinsatz\nohne Datum\n1.5.93: Fest\n2\n3\n4'), [
+    { datum: '15.03.2093', text: 'Saisoneröffnung' }, { datum: '01.04.', text: 'Arbeitseinsatz' }, { datum: '', text: 'ohne Datum' },
+    { datum: '1.5.93', text: 'Fest' }, { datum: '', text: '2' }, { datum: '', text: '3' },
+  ]);
+  assert.deepEqual(zeitstrahlAusText(null), []);
+  assert.deepEqual(personenAusText('- Fiona Folie – 25 Jahre\nHans Huber; Kassenwart\nAnna-Lena Meier\nMax: Platzwart'), [
+    { name: 'Fiona Folie', zusatz: '25 Jahre' }, { name: 'Hans Huber', zusatz: 'Kassenwart' }, { name: 'Anna-Lena Meier', zusatz: '' }, { name: 'Max', zusatz: 'Platzwart' },
+  ]);
+  assert.deepEqual(aufgabenTabelle({ titel: 'x', zeilen: [] }).zeilen, [['Keine offenen Aufgaben', '', '']]);
+  assert.deepEqual(aufgabenTabelle({ titel: 'x', zeilen: [{ text: 'A', verantwortlich: 'B', faellig: '01.01.2093', top_nr: 3 }] }),
+    { kopf: ['Aufgabe', 'Verantwortlich', 'Fällig'], zeilen: [['TOP 3: A', 'B', '01.01.2093']] });
+});
+
+test('Folie einsetzen – neue Typen: Agenda hervorgehoben, Zeitstrahl verteilt, Personen in Spalten, Beschluss farbig, Aufgaben-Spaltenbreiten', async () => {
+  const { folieEinsetzen } = await import('../../modules/tco/server/praesentation/folien-bau.js');
+  const t = lesen(readFileSync(path.join(ASSETS, 'praesentation_folien.pptx')));
+  const basis = folienPfade(t);
+  const xmlVon = (v: object) => t.get(folieEinsetzen(t, basis, { titel: 'T', kopf: 'K', fuss: 'F', notizen: '', hinweise: [], ...v } as never, new Map(), new Map(), 'TC Oberthal').pfad)!.toString('utf8');
+  const form = (xml: string, name: string) => [...xml.matchAll(/<p:sp>[\s\S]*?<\/p:sp>/g)].map((m) => m[0]).find((sp) => sp.includes(`name="${name}"`)) ?? '';
+  const offX = (xml: string, name: string) => Number(/<a:off x="(-?\d+)"/.exec(form(xml, name))?.[1]);
+
+  // Agenda: Punkt 2 fett und orange, alle in derselben Größe
+  let xml = xmlVon({ layout: 'L12', bereiche: [{ z: 'A', typ: 'AGENDA', leer: false, agenda: [{ nr: 1, titel: 'Begrüßung', aktiv: false }, { nr: 2, titel: 'Finanzen', aktiv: true }, { nr: 3, titel: 'Verschiedenes', aktiv: false }] }] });
+  const absaetze = [...form(xml, 'A Agenda').matchAll(/<a:p>[\s\S]*?<\/a:p>|<a:p [\s\S]*?<\/a:p>/g)].map((m) => m[0]);
+  assert.equal(absaetze.length, 3);
+  assert.match(absaetze[1], /Finanzen/);
+  assert.match(absaetze[1], /b="1"[\s\S]*E2701F/);
+  assert.doesNotMatch(absaetze[0], /E2701F|b="1"/);
+  assert.ok(absaetze.every((p) => /sz="2400"/.test(p)));
+
+  // Zeitstrahl: 2 von 6 Meilensteinen; 3–6 entfernt, 1 und 2 auf 1/4 und 3/4 der Breite verschoben
+  const vorlage = t.get(basis[15])!.toString('utf8');
+  xml = xmlVon({ layout: 'L16', bereiche: [{ z: 'A', typ: 'ZEITSTRAHL', leer: false, zeitstrahl: [{ datum: '15.03.2093', text: 'Saisoneröffnung' }, { datum: '01.04.2093', text: 'Arbeitseinsatz' }] }] });
+  assert.match(xml, /A Zeit 2 Datum/);
+  assert.doesNotMatch(xml, /A Zeit [3-6] /);
+  assert.match(xml, /A Zeit Linie/);
+  assert.match(xml, /Saisoneröffnung[\s\S]*Arbeitseinsatz/);
+  const w = (12.73 - 0.6) * 914400;
+  assert.ok(Math.abs(offX(xml, 'A Zeit 1 Punkt') - offX(vorlage, 'A Zeit 1 Punkt') - w * (1 / 4 - 1 / 12)) < 2);
+  assert.ok(Math.abs(offX(xml, 'A Zeit 2 Datum') - offX(vorlage, 'A Zeit 2 Datum') - w * (3 / 4 - 3 / 12)) < 2);
+
+  // Personen: 10 Personen → 2 Spalten (Spalte 3 entfernt); Name fett, Zusatz grau
+  const liste = Array.from({ length: 10 }, (_x, i) => ({ name: `Person ${i + 1}`, zusatz: `${25 + i} Jahre` }));
+  xml = xmlVon({ layout: 'L17', bereiche: [{ z: 'A', typ: 'PERSONEN', leer: false, personen: { titel: 'Jubilare', liste, weitere: 0 } }] });
+  assert.match(form(xml, 'A Personen 1'), /Person 1<[\s\S]*Person 5</);
+  assert.match(form(xml, 'A Personen 2'), /Person 6<[\s\S]*Person 10</);
+  assert.doesNotMatch(xml, /A Personen 3/);
+  assert.match(form(xml, 'A Personen 1'), /b="1"[^>]*>(?:<a:solidFill>[\s\S]*?<\/a:solidFill>)?[\s\S]*?<a:t>Person 1</);
+  assert.match(form(xml, 'A Personen 1'), /6A6D70[\s\S]*?<a:t>25 Jahre</);
+
+  // Beschluss: Ergebnis rot bei „abgelehnt“, fehlende Stimmen als „–“
+  xml = xmlVon({ layout: 'L18', bereiche: [{ z: 'A', typ: 'BESCHLUSS', leer: false, beschluss: { nr: 'B 2093/001', text: 'Antrag', ja: 1, nein: 5, enthaltung: null, ergebnis: 'ABGELEHNT' } }, { z: 'B', typ: 'TEXT', leer: true }] });
+  assert.match(form(xml, 'A Beschluss Ergebnis'), /BB0000[\s\S]*abgelehnt/);
+  assert.match(form(xml, 'A Beschluss Enthaltung'), /<a:t>–<\/a:t>/);
+  assert.match(xml, /B 2093\/001/);
+  assert.doesNotMatch(xml, /B Text|B Tabelle/);
+
+  // Aufgaben: Tabelle mit drei Spalten in den Breiten der Vorlage (Aufgabe breit)
+  xml = xmlVon({ layout: 'L22', bereiche: [{ z: 'A', typ: 'AUFGABEN', leer: false, aufgaben: { titel: 'Offene Aufgaben', zeilen: [{ text: 'Angebot', verantwortlich: 'Torsten', faellig: '15.03.2093', top_nr: null }] } }] });
+  const spalten = [...xml.matchAll(/<a:gridCol w="(\d+)"/g)].map((m) => Number(m[1]));
+  assert.equal(spalten.length, 3);
+  assert.ok(spalten[0] > 3 * spalten[2], 'Aufgabe breiter als Fällig');
+  assert.match(xml, /Angebot[\s\S]*Torsten[\s\S]*15\.03\.2093/);
+  assert.doesNotMatch(xml, /\{\{(?!TABELLE)/);
 });

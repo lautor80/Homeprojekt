@@ -77,10 +77,22 @@ export function FolienEcke({ zurFolie, maxWidth, children }: { zurFolie: ZurFoli
   );
 }
 
-/** Typ je Bereich für die Miniatur: der erste Diagrammbereich als Diagramm, die übrigen mit ihrer Vorgabe */
-function diagrammTypen(l: Layout): Partial<Record<string, BereichTyp>> {
-  const z = l.bereiche.find((b) => b.typen.includes('DIAGRAMM'))?.z;
-  return Object.fromEntries(l.bereiche.map((b) => [b.z, b.z === z ? 'DIAGRAMM' : b.vorgabe]));
+/**
+ * Bereiche, die das Diagramm bekommen: der erste Diagrammbereich, der das aktuelle Jahr zeigt (L15: rechts); bei einem
+ * Katalog-Diagramm im Vorjahresvergleich (L15) zusätzlich der Vorjahresbereich mit demselben Schlüssel.
+ */
+export function diagrammZiele(l: Layout, katalog: boolean): string[] {
+  const moeglich = l.bereiche.filter((b) => b.typen.includes('DIAGRAMM'));
+  const aktuell = moeglich.find((b) => b.versatz !== -1) ?? moeglich[0];
+  if (!aktuell) return [];
+  const vorjahr = katalog ? moeglich.filter((b) => b.versatz === -1 && b.z !== aktuell.z).map((b) => b.z) : [];
+  return [...vorjahr, aktuell.z];
+}
+
+/** Typ je Bereich für die Miniatur: die Diagrammbereiche als Diagramm, die übrigen mit ihrer Vorgabe */
+function diagrammTypen(l: Layout, katalog: boolean): Partial<Record<string, BereichTyp>> {
+  const z = diagrammZiele(l, katalog);
+  return Object.fromEntries(l.bereiche.map((b) => [b.z, z.includes(b.z) ? 'DIAGRAMM' : b.vorgabe]));
 }
 
 const heuteIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
@@ -138,19 +150,20 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
     setBusy(true); setFehler(null);
     try {
       const l = layoutVon(layout);
-      const z = l.bereiche.find((b) => b.typen.includes('DIAGRAMM'))?.z;
-      if (!z) throw new Error(`Layout ${l.code} hat keinen Bereich für Diagramme.`);
-      let bereich: FolieBereich;
-      if (info.schluessel) bereich = { z, typ: 'DIAGRAMM', schluessel: info.schluessel };
+      const ziele = diagrammZiele(l, !!info.schluessel);
+      if (!ziele.length) throw new Error(`Layout ${l.code} hat keinen Bereich für Diagramme.`);
+      let bereiche: FolieBereich[];
+      if (info.schluessel) bereiche = ziele.map((z) => ({ z, typ: 'DIAGRAMM', schluessel: info.schluessel }));
       else {
+        const z = ziele[ziele.length - 1];
         const d = typeof info.daten === 'function' ? info.daten() : info.daten;
         if (!d || !d.kategorien.length || !d.serien.length) throw new Error('Die Grafik hat keine Werte für eine Folie.');
-        bereich = { z, typ: 'DIAGRAMM', schluessel: null, daten: { ...d, stand: heuteText(), quelle: kuerzen(info.quelle ?? d.quelle ?? '', FESTWERTE_MAX.quelle) || null } };
+        bereiche = [{ z, typ: 'DIAGRAMM', schluessel: null, daten: { ...d, stand: heuteText(), quelle: kuerzen(info.quelle ?? d.quelle ?? '', FESTWERTE_MAX.quelle) || null } }];
       }
       const t = titel.trim();
       await api.post(folienUrl.eintraege(top.id), {
         art: 'FOLIE', text: t,
-        folie: { layout: l.code, titel: t, kopf: `TOP ${top.nr} · ${top.titel}`, bereiche: [bereich] },
+        folie: { layout: l.code, titel: t, kopf: `TOP ${top.nr} · ${top.titel}`, bereiche },
       });
       const text = `Folie „${t}“ in ${sitzung.nr}, TOP ${top.nr} ${top.titel} angelegt.`;
       toast(`${text} Weiter mit „Zur Sitzung“.`, 5000);
@@ -212,14 +225,14 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
               <button key={l.code} type="button" role="radio" aria-checked={l.code === layout}
                       className={`portal-vs__folie-lwahl${l.code === layout ? ' portal-vs__folie-lwahl--an' : ''}`}
                       title={l.beschreibung} onClick={() => setLayout(l.code)}>
-                <LayoutMini layout={l} typen={diagrammTypen(l)} breite={96} />
+                <LayoutMini layout={l} typen={diagrammTypen(l, !!info.schluessel)} breite={96} />
                 <span className="portal-vs__folie-lcode">{l.code}</span>
                 <span className="portal-vs__folie-lname">{l.name}</span>
               </button>
             ))}
           </div>
           <Text className="portal-muted portal-vs__folie-hilfe">
-            Das Diagramm kommt in den ersten Diagrammbereich; weitere Bereiche (Kennzahlen, Text) bleiben leer und lassen sich in der Sitzung füllen.
+            Das Diagramm kommt in den ersten Diagrammbereich (Vorjahresvergleich L15: rechts, ein Katalog-Diagramm links zusätzlich als Vorjahr); weitere Bereiche (Kennzahlen, Text) bleiben leer und lassen sich in der Sitzung füllen.
           </Text>
         </div>
       )}

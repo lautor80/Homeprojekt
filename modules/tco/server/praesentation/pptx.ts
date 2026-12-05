@@ -215,7 +215,9 @@ export function tabelleFuellen(rahmenXml: string, d: Tabelle, maxZeilen = 14): s
   if (!trs.length) return rahmenXml;
   const kopfTr = trs[0], datenTr = trs[1] ?? trs[0];
   const zeilen = d.zeilen.length > maxZeilen ? [...d.zeilen.slice(0, maxZeilen - 1), [`… und ${d.zeilen.length - maxZeilen + 1} weitere`]] : d.zeilen;
-  const grid = `<a:tblGrid>${Array.from({ length: spalten }, () => `<a:gridCol w="${Math.floor(gesamt / spalten)}"/>`).join('')}</a:tblGrid>`;
+  // gleiche Spaltenzahl wie die Vorlage: deren Breiten bleiben (z. B. Aufgaben breit, Fällig schmal), sonst gleichmäßig
+  const w = breiten.length === spalten ? breiten : Array.from({ length: spalten }, () => Math.floor(gesamt / spalten));
+  const grid = `<a:tblGrid>${w.map((x) => `<a:gridCol w="${x}"/>`).join('')}</a:tblGrid>`;
   const rows = [zeile(kopfTr, d.kopf), ...zeilen.map((z) => zeile(datenTr, Array.from({ length: spalten }, (_x, i) => z[i] ?? '')))].join('');
   return rahmenXml.replace(/<a:tblGrid>[\s\S]*?<\/a:tblGrid>/, grid).replace(/(<a:tblGrid>[\s\S]*?<\/a:tblGrid>)[\s\S]*(<\/a:tbl>)/, `$1${rows}$2`);
 }
@@ -248,6 +250,25 @@ function folieObjekte(t: Teile, folie: string, f: Fuellung): void {
 export function fuellen(t: Teile, f: Fuellung, nurFolie?: string): void {
   for (const folie of nurFolie ? [nurFolie] : reihenfolge(t)) folieObjekte(t, folie, f);
   for (const p of nurFolie ? [nurFolie] : textTeile(t)) setze(t, p, texteErsetzen(txt(t, p), f.werte));
+}
+
+const formName = (sp: string) => unesc(/<p:cNvPr\b[^>]*\bname="([^"]*)"/.exec(sp)?.[1] ?? '');
+const passt = (name: string, praefix: string) => name === praefix || name.startsWith(`${praefix} `);
+
+/** Formen einer Folie, deren Name mit dem Präfix beginnt, waagrecht um dx EMU verschieben */
+export function formenVerschieben(t: Teile, folie: string, praefix: string, dx: number): void {
+  if (!dx) return;
+  setze(t, folie, txt(t, folie).replace(/<p:sp>[\s\S]*?<\/p:sp>|<p:cxnSp>[\s\S]*?<\/p:cxnSp>|<p:pic>[\s\S]*?<\/p:pic>/g, (sp) =>
+    (passt(formName(sp), praefix) ? sp.replace(/<a:off x="(-?\d+)"/, (_m, x: string) => `<a:off x="${Number(x) + dx}"`) : sp)));
+}
+
+/** Absätze einer benannten Form ändern (z. B. einen Punkt hervorheben); fn bekommt den Absatz und seine Nummer ab 0 */
+export function absaetzeAendern(t: Teile, folie: string, name: string, fn: (p: string, i: number) => string): void {
+  setze(t, folie, txt(t, folie).replace(/<p:sp>[\s\S]*?<\/p:sp>/g, (sp) => {
+    if (formName(sp) !== name) return sp;
+    let i = 0;
+    return sp.replace(/<a:p>[\s\S]*?<\/a:p>|<a:p [\s\S]*?<\/a:p>/g, (p) => fn(p, i++));
+  }));
 }
 
 /** Formen (p:sp) einer Folie entfernen, deren Name mit einem der Präfixe beginnt (z. B. leere Kacheln) */
