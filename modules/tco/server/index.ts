@@ -72,6 +72,7 @@ import { mahnungRoutes, P_MAHN } from './mahnung/routes.js';
 import { P_SPO, sponsorenRoutes } from './sponsoren/routes.js';
 import { datenauskunftRoutes, P_DA } from './datenauskunft/routes.js';
 import { P_WERTE, werteRoutes } from './werte/routes.js';
+import { baukastenRoutes, P_BK } from './baukasten/routes.js';
 
 const P = {
   stammdaten: 'tco.stammdaten:edit',
@@ -221,6 +222,7 @@ async function routes(app: FastifyInstance) {
   await sponsorenRoutes(app);
   await datenauskunftRoutes(app);
   await werteRoutes(app);
+  await baukastenRoutes(app);
 }
 
 import { TCO_PUSH_ARTEN } from './push.js';
@@ -249,6 +251,10 @@ const tco: ServerModule = {
     { area: 'Vorstand', app: 'Eigene Werte', id: P_WERTE.display, text: 'Eigene Werte ansehen und berechnen (Kachel, Diagramm, Tabelle) – nur Werte aus Datenquellen, deren Leserecht man hat (z. B. Mitglieder nur mit „Mitglieder anzeigen“); in Präsentationen und Folien genügt das Leserecht der Quelle' },
     { area: 'Vorstand', app: 'Eigene Werte', id: P_WERTE.edit, text: 'Eigene Werte definieren: Datenquelle, Kennzahlen, Filter, Zeitraum, Gruppierung, berechnete Felder und Ausgabe anlegen, ändern und löschen – erscheinen im Katalog der Präsentationen (Bereich „Eigene Werte“)', requires: [P_WERTE.display] },
     { area: 'Vorstand', app: 'Eigene Werte', id: P_WERTE.admin, text: 'Datenquellen der Eigenen Werte verwalten: Tabellen freigeben und sperren, Leserecht festlegen, Felder sperren, Feldtexte pflegen – Administration → Einstellungen → Eigene Werte: Datenquellen', requires: [P_WERTE.display] },
+    // Diagramm-Baukasten: Reihen nur aus Quellen, deren Leserecht man hat (Eigene Werte: Leserecht der Datenquelle)
+    { area: 'Vorstand', app: 'Diagramm-Baukasten', id: P_BK.display, text: 'Diagramm-Baukasten öffnen: gesicherte eigene Diagramme ansehen und mit Live-Voransicht berechnen – nur Reihen aus Quellen, deren Leserecht man hat (z. B. Mitglieder nur mit „Mitglieder anzeigen“); in Präsentationen und Folien genügt das Leserecht der Reihen' },
+    { area: 'Vorstand', app: 'Diagramm-Baukasten', id: P_BK.edit, text: 'Eigene Diagramme anlegen, ändern und löschen: Reihen aus Eigenen Werten und dem Katalog, Linie/Säule, Achse, Farbe, Zeitraum, Raster, Vorjahr, Ziellinie – erscheinen im Katalog der Präsentationen (Bereich „Eigene Diagramme“, ED_<id>)', requires: [P_BK.display] },
+    { area: 'Vorstand', app: 'Diagramm-Baukasten', id: P_BK.excel, text: 'Aus Excel einfügen: kopierte Tabelle als Diagramm mit festen Werten auf eine Folie bringen (Folie anlegen zusätzlich mit „Folien in Sitzungen“ und „Vorstandssitzungen protokollieren“)', requires: [P_BK.display] },
     { area: 'Vorstand', app: 'Checklisten', id: P_CL.display, text: 'Checklisten für Veranstaltungen ansehen und als PDF drucken: Schritte, Verantwortliche, Fälligkeiten und Stand je Veranstaltung' },
     { area: 'Vorstand', app: 'Checklisten', id: P_CL.edit, text: 'Checklisten pflegen: anlegen, ändern, kopieren und löschen, Schritte und Kategorien pflegen, Veranstaltungen und Termine zuordnen, Schritte abhaken', requires: [P_CL.display] },
 
@@ -536,6 +542,7 @@ const tco: ServerModule = {
     { type: 'EING_KORRESPONDENT', text: 'Korrespondent Dokumenteneingang', permission: P_EING.display },
     { type: 'WERTE_DEF', text: 'Eigener Wert (Definition)', permission: P_WERTE.display },
     { type: 'WERTE_QUELLE', text: 'Eigene Werte: Freigabe einer Datenquelle', permission: P_WERTE.admin },
+    { type: 'BAUKASTEN_DIA', text: 'Diagramm-Baukasten: eigenes Diagramm', permission: P_BK.display },
   ],
   migrationsDir: path.join(APP_ROOT, 'modules', 'tco', 'server', 'migrations'),
   routes,

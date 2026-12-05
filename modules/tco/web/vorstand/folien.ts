@@ -30,8 +30,13 @@ export interface VorschauKpi {
   state: 'Positive' | 'Critical' | 'Negative' | 'None'; trend: 'Up' | 'Down' | 'None'; details: string;
 }
 /** `typ` setzt der Server immer (Vertrag Teil 2); fehlt er (ältere Antwort), gilt die Art des Diagramms */
-export interface VorschauSerie { name: string; werte: number[]; farbe: string; gestrichelt: boolean; typ?: ReihenTyp }
-export interface VorschauDiagramm { titel: string; art: DiagrammArt; kategorien: string[]; serien: VorschauSerie[] }
+export interface VorschauSerie {
+  name: string; werte: number[]; farbe: string; gestrichelt: boolean; typ?: ReihenTyp;
+  /** Diagramm-Baukasten: Achse (L/R), Indizes ohne Wert, Rolle (Vorjahr/Ziellinie) */
+  achse?: 'L' | 'R'; leer?: number[]; rolle?: 'reihe' | 'vorjahr' | 'ziel';
+}
+/** gestapelt/werteZeigen: Diagramm-Baukasten (Säulen stapeln, Werte an Punkten und Säulen) */
+export interface VorschauDiagramm { titel: string; art: DiagrammArt; kategorien: string[]; serien: VorschauSerie[]; gestapelt?: boolean; werteZeigen?: boolean }
 export interface VorschauTabelle { titel: string; kopf: string[]; zeilen: string[][] }
 export type VorschauBereich = { z: string; typ: BereichTyp; leer: boolean } & {
   kpi?: VorschauKpi;

@@ -85,6 +85,7 @@ import { Sponsoren } from './sponsoren/Sponsoren';
 import { Datenauskunft, DatenauskunftKapitel } from './datenauskunft/Datenauskunft';
 import { EigeneWerte } from './werte/EigeneWerte';
 import { Datenquellen } from './werte/Datenquellen';
+import { DiagrammBaukasten } from './baukasten/DiagrammBaukasten';
 import { api } from '@core/api';
 import type { TileKpi } from '@core/platform';
 import { H, TCO, eur } from './util';
@@ -199,6 +200,8 @@ const mod: WebModule = {
             { text: 'Präsentationen', icon: 'ppt-attachment', path: '/tco/praesentationen', permission: 'tco.praesentation:display', trenner: true },
             // eigene Kennzahlen, Diagramme und Tabellen aus freigegebenen Tabellen – für Präsentationen und Folien
             { text: 'Eigene Werte', icon: 'sum', path: '/tco/eigene-werte', permission: 'tco.werte:display' },
+            // eigene Diagramme aus Reihen der Eigenen Werte und der Vereinsübersicht; „Aus Excel einfügen“ direkt auf eine Folie
+            { text: 'Diagramm-Baukasten', icon: 'line-chart-dual-axis', path: '/tco/diagramm-baukasten', permission: 'tco.baukasten:display' },
             { text: 'Checklisten', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
           ],
         },
@@ -350,6 +353,7 @@ const mod: WebModule = {
     { path: '/tco/uebersicht', component: DashboardPage, permission: 'tco.dashboard:display' },
     { path: '/tco/praesentationen', component: Praesentationen, permission: 'tco.praesentation:display' },
     { path: '/tco/eigene-werte', component: EigeneWerte, permission: 'tco.werte:display' },
+    { path: '/tco/diagramm-baukasten', component: DiagrammBaukasten, permission: 'tco.baukasten:display' },
     { path: '/tco/spielerdaten', component: Spielerdaten, permission: 'tco.sport:display' },
     { path: '/tco/analyse', component: Analyse, permission: 'tco.analyse:display' },
     { path: '/tco/jubilaeen', component: Jubilaeen, permission: 'tco.jubilaeen:display' },
@@ -438,6 +442,7 @@ const mod: WebModule = {
     { text: 'Vereinskalender', subtitle: 'Veranstaltungen, Mannschaften, An- und Abmeldung', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { text: 'Checklisten', subtitle: 'Veranstaltungen vorbereiten: Schritte, Verantwortliche, Termine', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
     { text: 'Eigene Werte', subtitle: 'Kennzahlen, Diagramme und Tabellen selbst definieren – für Präsentationen und Folien', icon: 'sum', path: '/tco/eigene-werte', permission: 'tco.werte:display' },
+    { text: 'Diagramm-Baukasten', subtitle: 'Eigene Diagramme aus Reihen zusammenstellen, aus Excel einfügen – für Präsentationen und Folien', icon: 'line-chart-dual-axis', path: '/tco/diagramm-baukasten', permission: 'tco.baukasten:display' },
     { text: 'Vorstandssitzungen', subtitle: 'Protokolle, Beschlüsse und Aufgaben des Vorstands', icon: 'meeting-room', path: '/tco/vorstand', permission: 'tco.vorstand:display' },
     { text: 'Prozesslandschaft', subtitle: 'U-Bahnplan der Vereinsprozesse: Linien, Knoten, Übergaben – im Portal ergänzbar', icon: 'map-2', path: '/tco/prozesslandschaft', permission: 'tco.prozessplan:display' },
     { text: 'Fanshop', subtitle: 'Vereinskleidung und Teamausstattung im Onlineshop (öffnet in neuem Tab)', icon: 'retail-store', path: '/tco/fanshop', permission: 'tco.fanshop:display' },

@@ -16,7 +16,17 @@ import { entpacken, packen } from '../../../../server/src/lib/zip.js';
 export type Teile = Map<string, Buffer>;
 /** Reihentyp: nur für Kombidiagramme von Bedeutung (fehlt = nach Art des Diagramms, im Kombidiagramm Säulen) */
 export type ReihenTyp = 'linie' | 'saeulen';
-export interface Diagramm { kategorien: string[]; serien: { name: string; werte: number[]; typ?: ReihenTyp }[] }
+/**
+ * Aufbau eines frei zusammengestellten Diagramms (Diagramm-Baukasten): je Reihe (parallel zu `serien`) Farbe, Strichart,
+ * Achse (L/R), Ziellinie, Lücken (Indizes ohne Wert); dazu gestapelte Säulen und Datenbeschriftungen. Mit Aufbau baut
+ * diagrammFuellen die Zeichenfläche der Vorlage neu auf (aufbauFuellen) – Farben setzt dann nicht mehr reihenFarben.
+ */
+export interface DiagrammAufbau {
+  gestapelt: boolean;
+  werte: boolean;
+  reihen: { farbe: string; gestrichelt: boolean; achse: 'L' | 'R'; ziel?: boolean; leer?: number[] }[];
+}
+export interface Diagramm { kategorien: string[]; serien: { name: string; werte: number[]; typ?: ReihenTyp }[]; aufbau?: DiagrammAufbau }
 export interface Tabelle { kopf: string[]; zeilen: string[][] }
 
 const REL_CHART = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart';
@@ -182,7 +192,8 @@ const istKombi = (xml: string) => [BLOCK_SAEULEN, BLOCK_LINIE].every((r) => /<c:
 export function diagrammFuellen(xml: string, d: Diagramm): string {
   if (!/<c:ser>/.test(xml)) return xml;
   let out: string;
-  if (istKombi(xml)) {
+  if (d.aufbau) out = aufbauFuellen(xml, d);
+  else if (istKombi(xml)) {
     const saeulen = d.serien.filter((s) => s.typ !== 'linie');
     const linien = d.serien.filter((s) => s.typ === 'linie');
     out = xml.replace(BLOCK_SAEULEN, (b) => serienErsetzen(b, d.kategorien, saeulen, 0))
@@ -190,6 +201,99 @@ export function diagrammFuellen(xml: string, d: Diagramm): string {
   } else out = serienErsetzen(xml, d.kategorien, d.serien);
   // eingebettete Tabelle hätte die alten Werte – ohne Verknüpfung zeigt PowerPoint die neuen Werte
   return out.replace(/<c:externalData\b[^>]*\/>|<c:externalData\b[^>]*>[\s\S]*?<\/c:externalData>/, '');
+}
+
+/** Spaltenbuchstabe der eingebetteten Tabelle (0 = A, 26 = AA) */
+const spaltenName = (i: number): string => (i >= 26 ? spaltenName(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
+const achsenId = (x: string) => /<c:axId val="(\d+)"\/>/.exec(x)?.[1] ?? '';
+const kreuzt = (x: string) => /<c:crossAx val="(\d+)"\/>/.exec(x)?.[1] ?? '';
+const achsenLage = (x: string) => /<c:axPos val="(\w)"\/>/.exec(x)?.[1] ?? '';
+
+/**
+ * Diagramm-Baukasten: Zeichenfläche der Vorlage neu aufbauen (beliebige Vorlage mit Kategorien- und Werteachse).
+ *   Säulen (linke Achse)    <c:barChart> – gestapelt: grouping „stacked“, overlap 100; sonst gruppiert
+ *   Linien linke Achse      <c:lineChart> auf den Hauptachsen
+ *   Linien rechte Achse     <c:lineChart> auf der Sekundärachse (Werteachse rechts, Kategorienachse ausgeblendet) –
+ *                           aus der Vorlage (Kombidiagramm) oder, wenn sie fehlt, aus den Hauptachsen abgeleitet.
+ *                           Säulen mit Achse R kommen ebenfalls hierher (als Linie). Liegt nichts links, rückt alles nach links.
+ *   Datenbeschriftungen     „Werte zeigen“: <c:dLbls> mit showVal je Reihe (Säulen außen bzw. mittig im Stapel, Linien oben);
+ *                           die Ziellinie ohne Beschriftung und ohne Punkte.
+ *   Lücken                  Indizes ohne Wert bekommen keinen Punkt; das Diagramm zeigt sie als Lücke (dispBlanksAs gap).
+ * Achsen, die keine Reihe mehr nutzt, entfallen. Vorlagenformat von Achsen, Legende und Zeichenfläche bleibt.
+ */
+export function aufbauFuellen(xml: string, d: Diagramm): string {
+  const a = d.aufbau!;
+  const pa = /<c:plotArea>[\s\S]*<\/c:plotArea>/.exec(xml);
+  if (!pa || !d.serien.length) return xml;
+  const plot = pa[0];
+  const achsen = [...plot.matchAll(/<c:(catAx|valAx|dateAx|serAx)>[\s\S]*?<\/c:\1>/g)];
+  const cats = achsen.filter((m) => m[1] === 'catAx' || m[1] === 'dateAx').map((m) => m[0]);
+  const vals = achsen.filter((m) => m[1] === 'valAx').map((m) => m[0]);
+  if (!cats.length || !vals.length) return xml;
+  const pVal = vals.find((v) => achsenLage(v) !== 'r') ?? vals[0];
+  const pCat = cats.find((c) => achsenId(c) === kreuzt(pVal)) ?? cats[0];
+
+  // Reihen einteilen: Säulen links, Linien links, Linien rechts
+  const stil = (i: number) => a.reihen[i] ?? { farbe: '#0070F2', gestrichelt: false, achse: 'L' as const };
+  const idx = d.serien.map((_s, i) => i);
+  let rechts = idx.filter((i) => stil(i).achse === 'R');
+  if (rechts.length === idx.length) rechts = [];
+  const saeulen = idx.filter((i) => !rechts.includes(i) && d.serien[i].typ === 'saeulen');
+  const linksLinie = idx.filter((i) => !rechts.includes(i) && d.serien[i].typ !== 'saeulen');
+
+  let sVal = vals.find((v) => v !== pVal && achsenLage(v) === 'r');
+  let sCat = sVal ? cats.find((c) => achsenId(c) === kreuzt(sVal!)) : undefined;
+  if (rechts.length && (!sVal || !sCat)) {
+    const max = Math.max(1000, ...[...xml.matchAll(/<c:(?:axId|crossAx) val="(\d+)"\/>/g)].map((m) => Number(m[1])));
+    const n1 = String(max + 1), n2 = String(max + 2);
+    sCat = pCat.replace(/<c:axId val="\d+"\/>/, `<c:axId val="${n1}"/>`).replace(/<c:crossAx val="\d+"\/>/, `<c:crossAx val="${n2}"/>`)
+      .replace(/<c:delete val="[01]"\/>/, '<c:delete val="1"/>');
+    sVal = pVal.replace(/<c:axId val="\d+"\/>/, `<c:axId val="${n2}"/>`).replace(/<c:crossAx val="\d+"\/>/, `<c:crossAx val="${n1}"/>`)
+      .replace(/<c:axPos val="\w"\/>/, '<c:axPos val="r"/>').replace(/<c:majorGridlines\/>|<c:majorGridlines>[\s\S]*?<\/c:majorGridlines>/, '')
+      .replace(/<c:crosses val="\w+"\/>|<c:crossesAt val="[^"]*"\/>/, '<c:crosses val="max"/>');
+  }
+
+  const n = d.kategorien.length;
+  const catXml = `<c:cat><c:strRef><c:f>Sheet1!$A$2:$A$${n + 1}</c:f>${cache(d.kategorien, false)}</c:strRef></c:cat>`;
+  const format = (w: number[]) => (w.every((v) => Number.isInteger(v)) ? '#,##0' : '#,##0.0#');
+  const txPr = (farbe: string) => `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="900" b="0"><a:solidFill><a:srgbClr val="${farbe}"/></a:solidFill><a:latin typeface="Arial"/></a:defRPr></a:pPr><a:endParaRPr lang="de-DE"/></a:p></c:txPr>`;
+  const beschriftung = (lage: string, fmt: string, farbe: string) => `<c:dLbls><c:numFmt formatCode="${esc(`${fmt};-${fmt};;`)}" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${txPr(farbe)}`
+    + `<c:dLblPos val="${lage}"/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>`;
+  let nr = 0;
+  const ser = (i: number, linie: boolean) => {
+    const s = d.serien[i], r = stil(i), k = nr++, col = spaltenName(k + 1);
+    const f = r.farbe.replace('#', '').toUpperCase();
+    const fill = `<a:solidFill><a:srgbClr val="${f}"/></a:solidFill>`;
+    const fmt = format(s.werte);
+    const leer = new Set(r.leer ?? []);
+    const pts = s.werte.map((v, j) => (leer.has(j) || !Number.isFinite(v) ? '' : `<c:pt idx="${j}"><c:v>${zahl(v)}</c:v></c:pt>`)).join('');
+    const sp = linie
+      ? `<c:spPr><a:ln w="${r.ziel ? 19050 : 28575}" cap="rnd">${fill}${r.gestrichelt ? '<a:prstDash val="dash"/>' : ''}<a:round/></a:ln></c:spPr>`
+      : `<c:spPr>${fill}<a:ln><a:noFill/></a:ln></c:spPr>`;
+    const marker = r.ziel ? '<c:marker><c:symbol val="none"/></c:marker>'
+      : `<c:marker><c:symbol val="circle"/><c:size val="5"/><c:spPr>${fill}<a:ln w="9525">${fill}</a:ln></c:spPr></c:marker>`;
+    const dl = !a.werte ? '' : r.ziel ? '<c:dLbls><c:delete val="1"/></c:dLbls>'
+      : linie ? beschriftung('t', fmt, f) : beschriftung(a.gestapelt ? 'ctr' : 'outEnd', fmt, a.gestapelt ? 'FFFFFF' : '32363A');
+    return `<c:ser><c:idx val="${k}"/><c:order val="${k}"/><c:tx><c:strRef><c:f>Sheet1!$${col}$1</c:f>${cache([s.name], false)}</c:strRef></c:tx>${sp}`
+      + `${linie ? marker : '<c:invertIfNegative val="0"/>'}${dl}${catXml}`
+      + `<c:val><c:numRef><c:f>Sheet1!$${col}$2:$${col}$${n + 1}</c:f><c:numCache><c:formatCode>${esc(fmt)}</c:formatCode><c:ptCount val="${n}"/>${pts}</c:numCache></c:numRef></c:val>`
+      + `${linie ? '<c:smooth val="0"/>' : ''}</c:ser>`;
+  };
+  const achsenPaar = (c: string, v: string) => `<c:axId val="${achsenId(c)}"/><c:axId val="${achsenId(v)}"/>`;
+  const bloecke = [
+    saeulen.length ? `<c:barChart><c:barDir val="col"/><c:grouping val="${a.gestapelt ? 'stacked' : 'clustered'}"/><c:varyColors val="0"/>${saeulen.map((i) => ser(i, false)).join('')}`
+      + `<c:gapWidth val="${a.gestapelt ? 50 : 60}"/><c:overlap val="${a.gestapelt ? 100 : 0}"/>${achsenPaar(pCat, pVal)}</c:barChart>` : '',
+    linksLinie.length ? `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${linksLinie.map((i) => ser(i, true)).join('')}<c:marker val="1"/>${achsenPaar(pCat, pVal)}</c:lineChart>` : '',
+    rechts.length ? `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${rechts.map((i) => ser(i, true)).join('')}<c:marker val="1"/>${achsenPaar(sCat!, sVal!)}</c:lineChart>` : '',
+  ].join('');
+
+  const layout = /^<c:plotArea>\s*(<c:layout\/>|<c:layout>[\s\S]*?<\/c:layout>)?/.exec(plot)?.[1] ?? '<c:layout/>';
+  const letzte = achsen[achsen.length - 1];
+  const rest = plot.slice(letzte.index! + letzte[0].length, plot.length - '</c:plotArea>'.length);
+  const neu = `<c:plotArea>${layout}${bloecke}${pCat}${pVal}${rechts.length ? `${sVal}${sCat}` : ''}${rest}</c:plotArea>`;
+  let out = xml.slice(0, pa.index!) + neu + xml.slice(pa.index! + plot.length);
+  if (a.reihen.some((r) => r.leer?.length)) out = out.replace(/<c:dispBlanksAs val="\w+"\/>/, '<c:dispBlanksAs val="gap"/>');
+  return out;
 }
 
 /** Zelle mit neuem Text (Format des ersten Textlaufs bzw. des Absatzendes bleibt) */

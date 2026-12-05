@@ -64,6 +64,10 @@ mit dem Jahr der Sitzung bzw. dem gewählten Jahr und **mit den Rechten des Betr
 `server/src/kontext.ts`): Wer die Datenquelle nicht lesen darf, sieht den Wert nicht im Katalog; in einer vorhandenen Folie steht statt
 der Werte „Keine Berechtigung für die Datenquelle …“.
 
+Kennzahlen und berechnete Felder von Eigenen Werten **mit Gruppierung nach Zeit** stehen außerdem als Reihen im
+**Diagramm-Baukasten** zur Verfügung (eigene Diagramme mit mehreren Reihen, Achsen, Vorjahr, Ziellinie – Schlüssel `ED_<id>`,
+siehe [docs/baukasten/README.md](../baukasten/README.md)).
+
 Technik: Wo bisher `DIAGRAMME[key]`/`TABELLEN[key]` synchron nachgeschlagen wurden, gibt es die asynchronen Nachschlagefunktionen
 `diagrammDef(db, key)` und `tabelleDef(db, key)` (Folien) bzw. `ewKoepfe(db, keys)` (Folienplan des Sammelkorbs); `reihenStil` nimmt die
 Beschreibung als viertes Argument. Die Brücke zu den Eigenen Werten steht in `werte/katalog.ts`.

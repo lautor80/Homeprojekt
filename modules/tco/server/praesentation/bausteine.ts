@@ -24,6 +24,7 @@ import { titelMerken } from './titel.js';
 import { gueltigerPlan, planLesen, sollIst } from '../haushalt/logik.js';
 import { FARBE, reihenTyp, stilVorgabe, type DiagrammArt, type ReihenStil } from './stil.js';
 import { ewDef, ewDiagramm, ewKatalog, ewKpis, ewTabelle, istEw } from '../werte/katalog.js';
+import { edDef, edDiagramm, edKatalog, edTitel, istEd } from '../baukasten/katalog.js';
 
 /** Art der Diagramme (KOMBI: Säulen links + Linien rechts) und Stil der Reihen: stil.ts (ohne Datenbank) */
 export { FARBE, reihenTyp, stilVorgabe, type DiagrammArt, type ReihenStil } from './stil.js';
@@ -173,25 +174,30 @@ async function alleKpis(db: Db, jahr: number): Promise<(Kpi & { bereich: string 
 export async function katalog(db: Db, jahr: number): Promise<Katalog> {
   // Eigene Werte (Bereich „Eigene Werte“): nur, was der Betrachter lesen darf – werte/katalog.ts
   const ew = await ewKatalog(db);
+  // Eigene Diagramme (Bereich „Eigene Diagramme“, ED_<id>): nur, wenn der Betrachter alle Reihen lesen darf – baukasten/katalog.ts
+  const ed = await edKatalog(db);
   return {
     kpis: [...(await alleKpis(db, jahr)).map((k) => ({ key: k.key, titel: k.title, bereich: k.bereich })), ...ew.kpis],
-    diagramme: [...Object.entries(DIAGRAMME).map(([key, d]) => ({ key, titel: d.titel, bereich: d.bereich, art: d.art })), ...ew.diagramme],
+    diagramme: [...Object.entries(DIAGRAMME).map(([key, d]) => ({ key, titel: d.titel, bereich: d.bereich, art: d.art })), ...ew.diagramme, ...ed],
     tabellen: [...Object.entries(TABELLEN).map(([key, t]) => ({ key, titel: t.titel, bereich: t.bereich })), ...ew.tabellen],
   };
 }
 
-/** Diagramm zum Schlüssel nachschlagen – Katalog oder Eigener Wert (EW_<id>); undefined = gibt es nicht */
+/** Diagramm zum Schlüssel nachschlagen – Katalog, Eigener Wert (EW_<id>) oder Eigenes Diagramm (ED_<id>); undefined = gibt es nicht */
 export async function diagrammDef(db: Db, key: string): Promise<DiagrammKopf | undefined> {
-  return DIAGRAMME[key] ?? (istEw(key) ? ewDef(db, key) : undefined);
+  return DIAGRAMME[key] ?? (istEw(key) ? ewDef(db, key) : istEd(key) ? edDef(db, key) : undefined);
 }
 /** Tabelle zum Schlüssel nachschlagen – Katalog oder Eigener Wert (EW_<id>) */
 export async function tabelleDef(db: Db, key: string): Promise<{ titel: string; bereich: string } | undefined> {
   return TABELLEN[key] ?? (istEw(key) ? ewDef(db, key) : undefined);
 }
-/** Titel und Art der Eigenen Werte unter den Schlüsseln (für den synchronen Folienplan des Sammelkorbs) */
+/** Titel und Art der Eigenen Werte und Eigenen Diagramme unter den Schlüsseln (für den synchronen Folienplan des Sammelkorbs) */
 export async function ewKoepfe(db: Db, keys: (string | null | undefined)[]): Promise<Map<string, DiagrammKopf>> {
   const out = new Map<string, DiagrammKopf>();
-  for (const k of new Set(keys)) if (k && istEw(k)) { const d = await ewDef(db, k); if (d) out.set(k, d); }
+  for (const k of new Set(keys)) {
+    if (k && istEw(k)) { const d = await ewDef(db, k); if (d) out.set(k, d); }
+    if (k && istEd(k)) { const d = await edDef(db, k); if (d) out.set(k, d); }
+  }
   return out;
 }
 
@@ -222,6 +228,7 @@ export async function tabelleLaden(db: Db, key: string, jahr: number): Promise<T
 
 export async function diagrammLaden(db: Db, key: string, jahr: number): Promise<Diagramm | undefined> {
   if (istEw(key)) return ewDiagramm(db, key, jahr);
+  if (istEd(key)) return edDiagramm(db, key, jahr);
   return DIAGRAMME[key]?.laden(db, jahr);
 }
 
@@ -245,6 +252,8 @@ export async function datenLaden(db: Db, jahr: number, eingaben: { titel?: strin
     if (istEw(k.key)) werte.set(`${k.key.replace(/_\d+$/, '')}.titel`, k.title);
     werte.set(k.key, k.value); werte.set(`${k.key}.einheit`, k.unit === 'EUR' ? '€' : k.unit); werte.set(`${k.key}.titel`, k.title); werte.set(`${k.key}.text`, k.subtitle);
   }
+  // Eigene Diagramme: Titel bekannt machen (bekannt(), Platzhalter {{DIAGRAMM:ED_<id>}})
+  for (const [k, t] of await edTitel(db)) werte.set(`${k}.titel`, t);
   const l = await liquiditaet(db, Number(h.slice(0, 4)), Number(h.slice(5, 7)));
   for (const [k, x] of [['geld', l.geld], ['forderung', l.forderung], ['rechnungen', l.rechnungen.summe], ['kredit', l.kredit], ['summe', l.liquiditaet]] as const) werte.set(`liq.${k}`, de(x));
   werte.set('liq.monat', `${String(l.monat).padStart(2, '0')}/${l.jahr}`);
@@ -255,6 +264,6 @@ export async function datenLaden(db: Db, jahr: number, eingaben: { titel?: strin
 /** bekannte Platzhalter (für die Anzeige „wird gefüllt / bitte eintragen“) */
 export function bekannt(p: string, d: Daten): boolean {
   const m = /^(DIAGRAMM|TABELLE)(?::(.+))?$/.exec(p);
-  if (m) return (m[1] === 'DIAGRAMM' ? !!DIAGRAMME[m[2] ?? ''] : !!TABELLEN[m[2] ?? '']) || (istEw(m[2] ?? '') && d.werte.has(`${m[2]}.titel`));
+  if (m) return (m[1] === 'DIAGRAMM' ? !!DIAGRAMME[m[2] ?? ''] : !!TABELLEN[m[2] ?? '']) || ((istEw(m[2] ?? '') || (m[1] === 'DIAGRAMM' && istEd(m[2] ?? ''))) && d.werte.has(`${m[2]}.titel`));
   return d.werte.has(p);
 }
