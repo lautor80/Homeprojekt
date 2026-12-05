@@ -66,8 +66,68 @@ Das Portal tauscht Kategorien und Reihen bzw. die Zeilen aus; Gestaltung, Farben
 | `CLUB_OP` | offene Posten Clubhaus |
 | `CLUB_UMSATZ` | Clubhausumsatz je Monat |
 | `MTG_JUBILAEUM` | Beitragsstufenwechsel (Jugendliche → Erwachsene) |
+| `FIN_GELDKARTE` | Karte „Kontostände Geldkonten“ aus „Einnahmen und Ausgaben“ (siehe unten) |
+| `FIN_TOP5`, `FIN_TOP5_EIN`, `FIN_TOP5_AUS` | Top 5 Einnahmen- und Ausgabenkonten mit Vorjahr und Veränderung (beide Blöcke bzw. einzeln) |
 
 Die Liste der verfügbaren Kennzahlen/Diagramme/Tabellen liefert `GET /api/m/tco/praesentation/katalog?jahr=`.
+
+## Einnahmen und Ausgaben (Bereich „Einnahmen und Ausgaben“)
+
+Die Werte der App **Einnahmen und Ausgaben** (`/tco/finanz`) stehen im Katalog unter eigenen Schlüsseln – berechnet mit
+derselben Server-Logik wie die App (`uebersicht()` in `modules/tco/server/finanz/logik.ts`), Jahr = Jahr der Folie bzw. der
+Präsentation. Code `modules/tco/server/finanz/praesentation.ts` (Katalog, Rechte), Regeln ohne Datenbank in
+`modules/tco/server/finanz/folien-logik.ts` (auch von der App genutzt).
+
+| Kennzahl | Titel · Untertitel · Fußzeile (Status) |
+|---|---|
+| `FIN_EINNAHMEN` | Einnahmen · Geschäftsjahr JJJJ · Konten 8001 – 8999 (grün), Veränderung zum Vorjahr |
+| `FIN_AUSGABEN` | Ausgaben · Geschäftsjahr JJJJ · Konten 2001 – 7999 (orange), Veränderung zum Vorjahr |
+| `FIN_GEWINN_JAHR` | Gewinn · Einnahmen − Ausgaben JJJJ · Buchungen bis … (grün, negativ rot), Veränderung zum Vorjahr |
+| `FIN_GELDBESTAND` | Geldbestand · Summe Geldkonten · Veränderung … |
+| `FIN_GELD_AB` | Anfangsbestand der Geldkonten zum 01.01. |
+| `FIN_GELD_DELTA` | Veränderung Geldbestand (Anfangsbestand → Kontostand), Fußzeile Gewinn und Differenz |
+| `FIN_LIQUIDITAET` | Liquidität · Stand MM/JJJJ (grün, negativ rot) |
+| `FIN_OFFEN` | Offene Rechnungen · Anzahl und Stand · Halle · Verzehr · Beitragsläufe |
+| `FIN_FORDERUNG` | Forderungen Clubhaus (Stand MM/JJJJ) |
+| `FIN_KREDIT` | Kredite (Darlehen), Saldo der Kreditkonten (negativ rot) |
+
+`FIN_GEWINN` und `FIN_SALDO` (Bereich *Finanzen*, Vereinsübersicht) bleiben unverändert – sie rechnen nach den Regeln der
+Vereinsübersicht; die neuen Schlüssel zeigen genau die Kacheln der App. Der Vorjahresvergleich („(+1.234,56 € zu 2025)“)
+entfällt, wenn das Vorjahr keine Buchungen hat.
+
+Tabellen: `FIN_GELDKARTE` – die Karte „Kontostände Geldkonten“ der App: Kopfstatus „Buchungen bis …“, alle Geldkonten mit
+Endbestand (negativ rot), Trennlinie, **Gesamt**; + Forderungen Clubhaus (Stand), + Offene Rechnungen (Anzahl) mit kleiner
+grauer Zeile Halle · Verzehr · Beitragsläufe (blau), + Kredite; Trennlinie, **Liquidität MM/JJJJ** (Betrag grün/rot); klein
+grau „Anfangsbestand JJJJ: …“. Ohne Kopfzeile, randlos, Beträge rechtsbündig – in PowerPoint sieht sie aus wie die Karte.
+`FIN_TOP5` – je fünf Einnahmen- und Ausgabenkonten nach Betrag (Zwischenzeilen „Einnahmen“/„Ausgaben“ fett): Konto,
+Bezeichnung, Jahr, Vorjahr, Veränderung €, Veränderung % (Vorzeichen; Einnahmen mehr = grün, Ausgaben mehr = rot; Vorjahr 0 =
+„neu“); `FIN_TOP5_EIN`/`FIN_TOP5_AUS` je ein Block. Dieselbe Tabelle zeigt die App als Abschnitt **Top 5 Konten**.
+Geeignete Layouts: L08 Tabelle, L05, L07, L19, L20, L23 (Bereiche mit Typ Tabelle).
+
+**Rechte:** nur mit dem Leserecht der App (`tco.finanz:display`) des Betrachters (Anfragekontext `aktuelleAnfrage()`). Ohne
+Recht stehen die Schlüssel nicht im Katalog; vorhandene Folien zeigen „–“ bzw. „Keine Berechtigung für „Einnahmen und
+Ausgaben““ statt der Werte. **Funktionsschalter** `tco.finanz.praesentation` („Einnahmen und Ausgaben in Präsentationen und
+Folien“, App *Einnahmen und Ausgaben*): abgeschaltet keine Schlüssel und keine Knöpfe „Zur Folie“/„Zur Präsentation“ in der App.
+
+**In der App:** „Zur Folie“ an den vier Kacheln (Kennzahl), an der Karte „Kontostände Geldkonten“ und an „Top 5 Konten“
+(Tabelle), „Zur Präsentation“ im Kopf der Seite (Sammelkorb, Bereich „Einnahmen und Ausgaben“).
+
+## Zeilenstile in Tabellen
+
+`Tabelle` (`pptx.ts`) trägt optional die `TabellenForm` aus `praesentation/tabelle-stil.ts` (ohne Datenbank, auch von der
+Voransicht genutzt). `tabelleFuellen` setzt sie in PowerPoint um, `FolieVoransicht.tsx` in der Voransicht; der Sammelkorb und
+eigene Vorlagen nutzen dieselbe Funktion.
+
+| Angabe | Wirkung |
+|---|---|
+| `stile[i]` | Stil der Datenzeile i: `fett`, `farbe` (RRGGBB), `klein` (≈ 80 %), `grau`, `linieOben` (Trennlinie), `einzug`, `spannen` (erste Zelle über alle Spalten: `gridSpan`/`hMerge`), `zellen[j]` (je Zelle, überschreibt die Zeile) |
+| `ohneKopf` | keine Kopfzeile (`kopf` bestimmt nur die Spaltenzahl) |
+| `karte` | randlose Zeilen (Linien der Vorlage entfernt, keine Füllung), etwas niedrigere Zeilen |
+| `rechts` | rechtsbündige Spalten (sonst Ausrichtung der Vorlage) |
+| `breiten` | Anteile der Spaltenbreiten (z. B. `[68, 32]`) |
+| `maxZeilen` | statt 14 Zeilen höchstens so viele (darüber „… und n weitere“) |
+
+Tabellen ohne diese Angaben sehen aus wie bisher.
 
 ## Folie generieren (Vorstandssitzungen)
 
@@ -214,6 +274,11 @@ Forecast, Mitglieder-Analyse, Finanzen, Zähler) übergeben ihre Werte als Festw
 Gestapelte Säulen: eine Reihe je Segment (über 8 → „Übrige“). Ausgenommen: Gantt, Prozessplan, Fortschrittsbalken,
 Sparklines in Tabellen.
 
+**Kennzahlen und Tabellen:** `ZurFolie`/`FolienEcke` mit `typ` `KENNZAHL` bzw. `TABELLE` (immer mit Katalog-Schlüssel) –
+Layouts Kennzahl L13 (als Große Zahl), L03, L06, L09; Tabelle L08, L05, L07, L23; der Inhalt kommt in den ersten passenden
+Bereich. Genutzt in „Einnahmen und Ausgaben“ (Kacheln `FIN_EINNAHMEN`, `FIN_AUSGABEN`, `FIN_GEWINN_JAHR`, `FIN_GELDBESTAND`,
+Karte `FIN_GELDKARTE`, Tabelle `FIN_TOP5`). `FolienEcke fuellen` lässt die Karte die Höhe der Rasterzelle füllen.
+
 ## Schnittstellen (`/api/m/tco/praesentation/…`)
 
 | Methode | Pfad | Zweck |
@@ -257,4 +322,4 @@ bei Änderungen nicht umbenannt werden.
 ## Weitere Ideen
 
 Vergleich mit dem Vorjahr als zweite Datenreihe, Jahresabschluss (EAR) als Tabellenfolie, Ablage der fertigen
-Präsentation in Paperless, Versand an den Vorstand, „Zur Präsentation“ auch an Berichten wie Einnahmen & Ausgaben.
+Präsentation in Paperless, Versand an den Vorstand.

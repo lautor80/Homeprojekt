@@ -9,8 +9,12 @@ import { AppPage } from '@core/components/AppPage';
 import { Attribute, Attributes } from '@core/components/Attributes';
 import { Section } from '@core/components/Section';
 import { ResponsiveTable, useKlein } from '@core/components/ResponsiveTable';
+import { useFunktion } from '@core/session';
 import { TCO, dat, eur } from '../util';
 import { BalkenDiagramm, ErgebnisDiagramm, VerlaufDiagramm } from './Diagramme';
+import { FolienEcke, type ZurFolieInfo } from '../vorstand/ZurFolie';
+import { ZurPraesentation } from '../praesentation/ZurPraesentation';
+import { FIN_BEREICH, TOP5_KOPF, eurVz, prozentText, top5, veraenderungFarbe, type TopKonto } from '../../server/finanz/folien-logik';
 
 /** Herkunft der Diagramme auf Folien („Zur Folie“) */
 const Q = 'Einnahmen und Ausgaben';
@@ -66,6 +70,9 @@ export function Finanz() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const klein = useKlein();
+  // „Zur Folie“ an Kacheln, Karte und Top-5-Tabelle: Katalog-Inhalte (Live-Daten zum Sitzungsjahr), nur mit eingeschalteter Funktion
+  const folienAn = useFunktion()('tco.finanz.praesentation');
+  const zf = (typ: 'KENNZAHL' | 'TABELLE', schluessel: string, titel: string): ZurFolieInfo | null => (folienAn ? { typ, schluessel, titel, quelle: Q } : null);
 
   const jahreLaden = () => api.get<Auswahl>(`${FZ}/jahre`).then(setAw).catch((e) => setError(e.message));
   const laden = async (j = jahr) => {
@@ -128,6 +135,7 @@ export function Finanz() {
                  {(aw?.jahre ?? [jahr]).map((j) => <Option key={j} data-j={j} selected={j === jahr}>{j}</Option>)}
                </Select>
                <Button icon="refresh" design="Transparent" tooltip="Aktualisieren" disabled={busy} onClick={() => { jahreLaden(); laden(); }} />
+               {folienAn && <ZurPraesentation bereich={FIN_BEREICH} />}
              </>}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {d?.info && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>{d.info}</MessageStrip>}
@@ -136,10 +144,18 @@ export function Finanz() {
           <div className="portal-stack">
             {/* Kacheln (RENDER_TILE) */}
             <div style={{ display: 'grid', gridTemplateColumns: klein ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(13rem, 1fr))', gap: klein ? '0.5rem' : 'var(--portal-gap, 1rem)' }}>
-              <Kpi titel="Einnahmen" sub={`Geschäftsjahr ${jahr}`} wert={e.einnahmen} state="Positive" fuss="Konten 8001 – 8999" />
-              <Kpi titel="Ausgaben" sub={`Geschäftsjahr ${jahr}`} wert={e.ausgaben} state="Critical" fuss="Konten 2001 – 7999" />
-              <Kpi titel="Gewinn" sub={`Einnahmen − Ausgaben ${jahr}`} wert={e.gewinn} state={kpiFarbe(e.gewinn)} fuss={stand} />
-              <Kpi titel="Geldbestand" sub="Summe Geldkonten" wert={e.geld_eb} state="None" fuss={`Veränderung ${eur(e.geld_delta)}`} />
+              <FolienEcke fuellen zurFolie={zf('KENNZAHL', 'FIN_EINNAHMEN', 'Einnahmen')}>
+                <Kpi titel="Einnahmen" sub={`Geschäftsjahr ${jahr}`} wert={e.einnahmen} state="Positive" fuss="Konten 8001 – 8999" />
+              </FolienEcke>
+              <FolienEcke fuellen zurFolie={zf('KENNZAHL', 'FIN_AUSGABEN', 'Ausgaben')}>
+                <Kpi titel="Ausgaben" sub={`Geschäftsjahr ${jahr}`} wert={e.ausgaben} state="Critical" fuss="Konten 2001 – 7999" />
+              </FolienEcke>
+              <FolienEcke fuellen zurFolie={zf('KENNZAHL', 'FIN_GEWINN_JAHR', 'Gewinn')}>
+                <Kpi titel="Gewinn" sub={`Einnahmen − Ausgaben ${jahr}`} wert={e.gewinn} state={kpiFarbe(e.gewinn)} fuss={stand} />
+              </FolienEcke>
+              <FolienEcke fuellen zurFolie={zf('KENNZAHL', 'FIN_GELDBESTAND', 'Geldbestand')}>
+                <Kpi titel="Geldbestand" sub="Summe Geldkonten" wert={e.geld_eb} state="None" fuss={`Veränderung ${eur(e.geld_delta)}`} />
+              </FolienEcke>
             </div>
 
             <MessageStrip design="Information" hideCloseButton>
@@ -149,7 +165,9 @@ export function Finanz() {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))', gap: 'var(--portal-gap, 1rem)', alignItems: 'start' }}>
               {/* Kontostände Geldkonten + Liquidität (RENDER_GELD_CARD) */}
-              <GeldKarte d={d} />
+              <FolienEcke zurFolie={zf('TABELLE', 'FIN_GELDKARTE', 'Kontostände Geldkonten')}>
+                <GeldKarte d={d} />
+              </FolienEcke>
               {/* Grafik (RENDER_CHART) */}
               <Section title="Verlauf">
                 <BalkenDiagramm schmal={klein} titel={`Einnahmen und Ausgaben je Monat ${jahr}`} name1="Einnahmen" name2="Ausgaben" zurFolie={{ quelle: Q }}
@@ -171,6 +189,10 @@ export function Finanz() {
             <Section title={`Geldkonten ${jahr}`} count={d.geldkonten.length} flush>
               <ResponsiveTable titelSpalten={2} columns={geldSpalten} data={d.geldkonten} visibleRows={Math.max(d.geldkonten.length, 1)} noDataText="Keine Geldkonten mit Bestand oder Bewegung" />
             </Section>
+
+            <FolienEcke zurFolie={zf('TABELLE', 'FIN_TOP5', 'Top 5 Einnahmen- und Ausgabenkonten')}>
+              <Top5Konten jahr={jahr} einnahmen={d.einnahmen} ausgaben={d.ausgaben} />
+            </FolienEcke>
 
             {d.profitcenter && <ProfitCenterBericht jahr={jahr} zeilen={d.profitcenter} klein={klein} />}
 
@@ -232,6 +254,45 @@ function GeldKarte({ d }: { d: Uebersicht }) {
         {zeile(`Liquidität ${String(l.monat).padStart(2, '0')}/${l.jahr}`, l.liquiditaet, l.liquiditaet < 0 ? 'Negative' : 'Positive', true)}
       </div>
       <div className="portal-muted portal-small" style={{ marginTop: '0.5rem' }}>Anfangsbestand {d.jahr}: {eur(e.geld_ab)}</div>
+    </Section>
+  );
+}
+
+interface Top5Zeile extends Partial<TopKonto> { gruppe?: string; leer?: string }
+
+/**
+ * Top 5 Einnahmen- und Ausgabenkonten nach Betrag mit Veränderung zum Vorjahr (Regeln wie die Tabelle FIN_TOP5 der
+ * Präsentationen, server/finanz/folien-logik.ts): bei Einnahmen mehr = grün, bei Ausgaben mehr = rot; Vorjahr 0 → „neu“.
+ */
+function Top5Konten({ jahr, einnahmen, ausgaben }: { jahr: number; einnahmen: KontoWert[]; ausgaben: KontoWert[] }) {
+  const daten = useMemo(() => {
+    const block = (art: 'E' | 'A', name: string): Top5Zeile[] => {
+      const liste = top5([...einnahmen, ...ausgaben], art);
+      return [{ gruppe: name, art }, ...(liste.length ? liste : [{ leer: `Keine ${name} in ${jahr - 1}/${jahr}`, art } as Top5Zeile])];
+    };
+    return [...block('E', 'Einnahmen'), ...block('A', 'Ausgaben')];
+  }, [jahr, einnahmen, ausgaben]);
+  const kopf = TOP5_KOPF(jahr);
+  const farbe = (r: Top5Zeile): State => {
+    const f = r.art && r.delta !== undefined ? veraenderungFarbe(r.art, r.delta) : undefined;
+    return f === '188918' ? 'Positive' : f ? 'Negative' : 'None';
+  };
+  const konto = (r: Top5Zeile) => r.konto !== undefined;
+  const spalten: AnalyticalTableColumnDefinition[] = [
+    { Header: kopf[0], accessor: 'konto', width: 90, Cell: ({ row }: Cell) => {
+      const r = row.original as Top5Zeile;
+      return r.gruppe ? <Text style={{ fontWeight: 'bold' }}>{r.gruppe}</Text> : r.leer ? <span className="portal-muted">{r.leer}</span> : <Text>{r.konto}</Text>;
+    } },
+    { Header: kopf[1], accessor: 'name', minWidth: 180, Cell: ({ row }: Cell) => <Text>{(row.original as Top5Zeile).name ?? ''}</Text> },
+    spalte(kopf[2], 'wert', (r) => (konto(r) ? <Betrag v={r.wert} fett /> : null)),
+    spalte(kopf[3], 'wert_vj', (r) => (konto(r) ? <Betrag v={r.wert_vj} /> : null)),
+    spalte(kopf[4], 'delta', (r) => (konto(r) ? <ObjectStatus state={farbe(r)} style={{ whiteSpace: 'nowrap' }}>{eurVz(r.delta)}</ObjectStatus> : null), { minWidth: 130 }),
+    spalte(kopf[5], 'prozent', (r) => (konto(r) ? <ObjectStatus state={farbe(r)} style={{ whiteSpace: 'nowrap' }}>{prozentText(r as TopKonto)}</ObjectStatus> : null), { minWidth: 120 }),
+  ];
+  return (
+    <Section title="Top 5 Konten" flush>
+      <ResponsiveTable titelSpalten={2} columns={spalten} data={daten} visibleRows={daten.length} hervorheben={(r) => !!r.gruppe}
+                       withRowHighlight highlightField={(r: Record<string, any>) => (r.gruppe ? 'Information' : 'None')} />
     </Section>
   );
 }

@@ -20,6 +20,7 @@ export const F_SP_EXTERN = 'tco.spielpartner.extern';
 export const F_SP_PRUEFUNG = 'tco.spielpartner.platzpruefung';
 export const F_WERTE_PRAES = 'tco.werte.praesentation';
 export const F_BK_PRAES = 'tco.baukasten.praesentation';
+export const F_FIN_PRAES = 'tco.finanz.praesentation';
 
 export const TCO_FUNKTIONEN: FunktionDef[] = [
   // ---------------------------------------------------------------- öffentliche Formulare (ohne Anmeldung, also ohne Recht)
@@ -59,6 +60,11 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
     beschreibung: 'Eintragsart „Folie“ im Tagesordnungspunkt mit 25 Layouts (L25 Deckblatt), Pflegemaske, Voransicht und PowerPoint-Download (je Folie, TOP, Sitzung, Übernahme aus der letzten Sitzung) sowie „Folie generieren“ aus Aufgaben mit Verantwortlich „Präsentation“.',
     hinweis: 'Gesicherte Folien bleiben als Einträge erhalten und stehen weiter im Protokoll.',
     permissions: ['tco.vorstand:folie'],
+  },
+  {
+    id: F_FIN_PRAES, app: 'Einnahmen und Ausgaben', text: 'Einnahmen und Ausgaben in Präsentationen und Folien',
+    beschreibung: 'Kennzahlen (Einnahmen, Ausgaben, Gewinn, Geldbestand, Liquidität …), die Karte „Kontostände Geldkonten“ und die Top-5-Konten im Katalog der Präsentationen (Bereich „Einnahmen und Ausgaben“) sowie „Zur Folie“ an Kacheln, Karte und Tabelle der App.',
+    hinweis: 'Abgeschaltet zeigen vorhandene Folien „gibt es nicht“ statt der Werte. Die App selbst bleibt nutzbar.',
   },
   {
     id: F_WERTE_PRAES, app: 'Eigene Werte', text: 'Eigene Werte in Präsentationen und Folien',

@@ -3,6 +3,7 @@
  * Abmessungen der Folie. Layouts, Bereiche und Regeln kommen aus server/praesentation/layouts.ts (ohne Datenbank).
  */
 import type { BereichTyp, FolieDaten, FolieDiagrammArt, Layout } from '../../server/praesentation/layouts';
+import type { TabellenForm } from '../../server/praesentation/tabelle-stil';
 import { VS } from './typen';
 
 export {
@@ -37,7 +38,8 @@ export interface VorschauSerie {
 }
 /** gestapelt/werteZeigen: Diagramm-Baukasten (Säulen stapeln, Werte an Punkten und Säulen) */
 export interface VorschauDiagramm { titel: string; art: DiagrammArt; kategorien: string[]; serien: VorschauSerie[]; gestapelt?: boolean; werteZeigen?: boolean }
-export interface VorschauTabelle { titel: string; kopf: string[]; zeilen: string[][] }
+/** Tabelle der Voransicht; Zeilenstile, ohne Kopfzeile, Karte, Ausrichtung, Breiten wie in PowerPoint (TabellenForm) */
+export interface VorschauTabelle extends TabellenForm { titel: string; kopf: string[]; zeilen: string[][] }
 export type VorschauBereich = { z: string; typ: BereichTyp; leer: boolean } & {
   kpi?: VorschauKpi;
   diagramm?: VorschauDiagramm;

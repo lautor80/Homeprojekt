@@ -4,7 +4,7 @@
  * Die Voransicht rechnet der Server (POST /vorstand/folien/voransicht) – Kennzahlen als Kachel und Diagramme wie in
  * der Vereinsübersicht (KpiTile, Diagramm im Stil von LineChart/BarChart).
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { BusyIndicator, Button, Dialog, MessageStrip } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -15,6 +15,7 @@ import {
   type BereichTyp, type FolieAnfrage, type FolieVoransicht as Voransicht, type Layout, type VorschauBereich,
 } from './folien';
 import { FolienDiagramm } from './FolienDiagramm';
+import { zellFarbe, zellStil, type ZeilenStil } from '../../server/praesentation/tabelle-stil';
 import type { Eintrag } from './typen';
 import '../dashboard/dashboard.css';
 import './vorstand.css';
@@ -103,25 +104,54 @@ function FolienText({ text }: { text: string }) {
   return <div className="portal-vs__folie-text">{teile}</div>;
 }
 
+/**
+ * Tabelle der Folie wie in PowerPoint: Zeilenstile (fett, Farbe, klein/grau, Trennlinie, über alle Spalten, Einzug),
+ * ohne Kopfzeile, randlos als Karte, rechtsbündige Spalten und Spaltenbreiten (TabellenForm aus tabelle-stil.ts).
+ */
+function FolienTabelle({ t }: { t: NonNullable<VorschauBereich['tabelle']> }) {
+  const spalten = Math.max(1, t.kopf.length);
+  const max = t.maxZeilen ?? 14;
+  const gekuerzt = t.zeilen.length > max;
+  const zeilen = gekuerzt ? [...t.zeilen.slice(0, max - 1), [`… und ${t.zeilen.length - max + 1} weitere`]] : t.zeilen;
+  const stile = gekuerzt ? [...(t.stile ?? []).slice(0, max - 1), { grau: true, spannen: true }] : t.stile ?? [];
+  const summe = t.breiten?.length === spalten ? t.breiten.reduce((s, x) => s + x, 0) : 0;
+  // mit Ausrichtungsangabe: nur diese Spalten rechts (sonst wie bisher alle außer der ersten)
+  const ausrichtung = (j: number): CSSProperties | undefined => (t.rechts ? { textAlign: t.rechts.includes(j) ? 'right' : 'left' } : undefined);
+  const zelle = (s: ZeilenStil | null | undefined, j: number): CSSProperties => {
+    const z = zellStil(s, j), farbe = zellFarbe(z);
+    return {
+      ...ausrichtung(j),
+      ...(z.fett ? { fontWeight: 700 } : {}), ...(farbe ? { color: `#${farbe}` } : {}), ...(z.klein ? { fontSize: '0.8em' } : {}),
+      ...(s?.linieOben ? { borderTop: '1px solid #A9A9A9' } : {}), ...(s?.einzug && j === 0 ? { paddingLeft: 28 } : {}),
+    };
+  };
+  return (
+    <div className={`portal-vs__folie-tabelle${t.karte ? ' portal-vs__folie-tabelle--karte' : ''}`}>
+      {t.titel && <div className="portal-vs__folie-btitel">{t.titel}</div>}
+      <div className="portal-tabrahmen">
+        <table>
+          {summe > 0 && <colgroup>{t.breiten!.map((x, i) => <col key={i} style={{ width: `${(x / summe) * 100}%` }} />)}</colgroup>}
+          {!t.ohneKopf && t.kopf.length > 0 && <thead><tr>{t.kopf.map((k, i) => <th key={i} style={ausrichtung(i)}>{k}</th>)}</tr></thead>}
+          <tbody>
+            {zeilen.map((z, i) => {
+              const s = stile[i];
+              if (s?.spannen) return <tr key={i}><td colSpan={spalten} style={{ ...zelle(s, 0), textAlign: 'left' }}>{z[0] ?? ''}</td></tr>;
+              return <tr key={i}>{Array.from({ length: spalten }, (_x, j) => <td key={j} style={zelle(s, j)}>{z[j] ?? ''}</td>)}</tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function BereichInhalt({ b, breite, hoehe }: { b: VorschauBereich; breite: number; hoehe: number }) {
   if (b.leer) {
     return <div className="portal-vs__folie-leer"><b>Bereich {b.z} leer</b><span>{BEREICH_TYPEN[b.typ]}</span></div>;
   }
   if (b.typ === 'KENNZAHL' && b.kpi) return <div className="portal-vs__folie-kpi"><KpiTile kpi={kpiAus(b.kpi)} /></div>;
   if (b.typ === 'DIAGRAMM' && b.diagramm) return <FolienDiagramm d={b.diagramm} breite={breite} hoehe={hoehe} />;
-  if (b.typ === 'TABELLE' && b.tabelle) {
-    return (
-      <div className="portal-vs__folie-tabelle">
-        {b.tabelle.titel && <div className="portal-vs__folie-btitel">{b.tabelle.titel}</div>}
-        <div className="portal-tabrahmen">
-          <table>
-            {b.tabelle.kopf.length > 0 && <thead><tr>{b.tabelle.kopf.map((k, i) => <th key={i}>{k}</th>)}</tr></thead>}
-            <tbody>{b.tabelle.zeilen.map((z, i) => <tr key={i}>{z.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
-          </table>
-        </div>
-      </div>
-    );
-  }
+  if (b.typ === 'TABELLE' && b.tabelle) return <FolienTabelle t={b.tabelle} />;
   if (b.typ === 'TEXT' && b.text != null) return <FolienText text={b.text} />;
   if (b.typ === 'BILD' && b.bild) return <img className="portal-vs__folie-bild" src={b.bild.url} alt={b.bild.dateiname} />;
   if (b.typ === 'ZAHL' && b.zahl) {

@@ -25,6 +25,7 @@ import { gueltigerPlan, planLesen, sollIst } from '../haushalt/logik.js';
 import { FARBE, reihenTyp, stilVorgabe, type DiagrammArt, type ReihenStil } from './stil.js';
 import { ewDef, ewDiagramm, ewKatalog, ewKpis, ewTabelle, istEw } from '../werte/katalog.js';
 import { edDef, edDiagramm, edKatalog, edTitel, istEd } from '../baukasten/katalog.js';
+import { FIN_BEREICH, FIN_TABELLEN_TITEL, finAktiv, finDarf, finKpis, finTabelle, istFin } from '../finanz/praesentation.js';
 
 /** Art der Diagramme (KOMBI: Säulen links + Linien rechts) und Stil der Reihen: stil.ts (ohne Datenbank) */
 export { FARBE, reihenTyp, stilVorgabe, type DiagrammArt, type ReihenStil } from './stil.js';
@@ -146,6 +147,8 @@ export const TABELLEN: Record<string, { titel: string; bereich: string }> = {
   CLUB_UMSATZ: { titel: 'Clubhaus: Umsatz je Monat', bereich: 'Clubhaus' },
   MTG_JUBILAEUM: { titel: 'Beitragsstufenwechsel', bereich: 'Mitglieder' },
   HH_PLAN: { titel: 'Haushaltsplan nach Tätigkeitsbereichen', bereich: 'Finanzen' },
+  // App „Einnahmen und Ausgaben“ (finanz/praesentation.ts): nur mit Leserecht der App im Katalog
+  ...Object.fromEntries(Object.entries(FIN_TABELLEN_TITEL).map(([k, titel]) => [k, { titel, bereich: FIN_BEREICH }])),
 };
 
 async function collectPortal(db: Db, mitglieder: Kpi[]): Promise<Kpi[]> {
@@ -165,6 +168,8 @@ async function alleKpis(db: Db, jahr: number): Promise<(Kpi & { bereich: string 
   const b: [string, Kpi[]][] = [
     ['Mitglieder', mtg], ['Finanzen', await collectFinanzen(db, jahr)], ['Clubhaus', await collectClubhaus(db, jahr)],
     ['Jugend', await collectJugend(db, jahr)], ['Halle', await collectHalle(db)], ['Portal', await collectPortal(db, mtg)],
+    // Werte der App „Einnahmen und Ausgaben“ – ohne Leserecht mit Hinweis statt Wert (finanz/praesentation.ts)
+    [FIN_BEREICH, await finKpis(db, jahr)],
   ];
   const alle = b.flatMap(([bereich, l]) => l.filter((k) => !k.todo).map((k) => ({ ...k, bereich })));
   for (const k of alle) titelMerken(k.key, k.title);
@@ -176,10 +181,12 @@ export async function katalog(db: Db, jahr: number): Promise<Katalog> {
   const ew = await ewKatalog(db);
   // Eigene Diagramme (Bereich „Eigene Diagramme“, ED_<id>): nur, wenn der Betrachter alle Reihen lesen darf – baukasten/katalog.ts
   const ed = await edKatalog(db);
+  // Einnahmen und Ausgaben: nur mit Leserecht der App und eingeschalteter Funktion
+  const fin = finAktiv() && finDarf();
   return {
-    kpis: [...(await alleKpis(db, jahr)).map((k) => ({ key: k.key, titel: k.title, bereich: k.bereich })), ...ew.kpis],
+    kpis: [...(await alleKpis(db, jahr)).filter((k) => fin || k.bereich !== FIN_BEREICH).map((k) => ({ key: k.key, titel: k.title, bereich: k.bereich })), ...ew.kpis],
     diagramme: [...Object.entries(DIAGRAMME).map(([key, d]) => ({ key, titel: d.titel, bereich: d.bereich, art: d.art })), ...ew.diagramme, ...ed],
-    tabellen: [...Object.entries(TABELLEN).map(([key, t]) => ({ key, titel: t.titel, bereich: t.bereich })), ...ew.tabellen],
+    tabellen: [...Object.entries(TABELLEN).filter(([key]) => fin || !istFin(key)).map(([key, t]) => ({ key, titel: t.titel, bereich: t.bereich })), ...ew.tabellen],
   };
 }
 
@@ -189,6 +196,7 @@ export async function diagrammDef(db: Db, key: string): Promise<DiagrammKopf | u
 }
 /** Tabelle zum Schlüssel nachschlagen – Katalog oder Eigener Wert (EW_<id>) */
 export async function tabelleDef(db: Db, key: string): Promise<{ titel: string; bereich: string } | undefined> {
+  if (istFin(key) && !finAktiv()) return undefined;
   return TABELLEN[key] ?? (istEw(key) ? ewDef(db, key) : undefined);
 }
 /** Titel und Art der Eigenen Werte und Eigenen Diagramme unter den Schlüsseln (für den synchronen Folienplan des Sammelkorbs) */
@@ -220,6 +228,7 @@ async function tabelleHaushalt(db: Db, jahr: number): Promise<Tabelle> {
 export async function tabelleLaden(db: Db, key: string, jahr: number): Promise<Tabelle | undefined> {
   if (istEw(key)) return ewTabelle(db, key, jahr);
   if (key === 'HH_PLAN') return tabelleHaushalt(db, jahr);
+  if (istFin(key)) return finTabelle(db, key, jahr);
   const d = key === 'HAL_ABR' ? await detailHalleOffen(db) : key === 'CLUB_OP' ? await detailClubhausOp(db, jahr)
     : key === 'CLUB_UMSATZ' ? await detailClubhausUmsatz(db, jahr) : key === 'MTG_JUBILAEUM' ? await detailBeitragswechsel(db) : null;
   if (!d) return undefined;
