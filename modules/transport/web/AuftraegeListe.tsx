@@ -11,6 +11,7 @@ import { api, qs } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
 import { einstellungLink } from '@core/einstellungen';
+import { belegeText } from './belege';
 import { useCan, useFunktion } from '@core/session';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { toast } from '@core/toast';
@@ -77,6 +78,32 @@ function AbrechnungZelle({ r }: { r: ListRow }) {
       </FlexBox>
       <span style={{ fontSize: 'var(--sapFontSmallSize)', color: HINWEIS_FARBE[s.symbole[2].zustand] ?? 'var(--sapContent_LabelColor)', whiteSpace: 'nowrap' }}>{s.hinweis}</span>
     </FlexBox>
+  );
+}
+
+/** Belege in Paperless (Recht transport.belege:display): kleine Marken neben der Auftragsnummer, nur wenn etwas da ist */
+function BelegMarke({ icon, anzahl, text }: { icon: string; anzahl: number; text: string }) {
+  if (!anzahl) return null;
+  return (
+    <span role="img" aria-label={text} title={text}
+          style={{ ...SYMBOL_STIL.erledigt, display: 'inline-flex', alignItems: 'center', gap: 2, height: 18, padding: '0 4px', borderRadius: 6, boxSizing: 'border-box', fontSize: 'var(--sapFontSmallSize)', lineHeight: 1 }}>
+      <Icon name={icon} aria-hidden="true" style={{ width: 12, height: 12, color: 'inherit' }} />{anzahl}
+    </span>
+  );
+}
+
+/** Zelle „Auftrag“: Nummer (mit Belegen in Paperless: Posteingang · eigene Ablage), darunter Fahrten bzw. Kennzeichen */
+function AuftragZelle({ r }: { r: ListRow }) {
+  const b = r.belege;
+  return (
+    <div data-auftrag={r.auftragsnr}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }} title={b ? belegeText(b) : undefined}>
+        <b>{r.auftragsnr}</b>
+        {b && <BelegMarke icon="inbox" anzahl={b.eingang} text={`Posteingang: ${b.eingang} ${b.eingang === 1 ? 'Beleg' : 'Belege'} in Paperless`} />}
+        {b && <BelegMarke icon="documents" anzahl={b.eigen} text={`Eigene Ablage: ${b.eigen} ${b.eigen === 1 ? 'Beleg' : 'Belege'} in Paperless`} />}
+      </span>
+      <br /><Text>{r.fahrten > 1 ? `${r.fahrten} Fahrten` : r.kennzeichen}</Text>
+    </div>
   );
 }
 
@@ -216,6 +243,8 @@ export function AuftraegeListe() {
   // Spalte „Abrechnung“, Filter „Zahlung“ und Lade-/Entladezeiten: Recht + Funktionsschalter (Funktion aus = Recht nicht vorhanden)
   const mitAbrechnung = can('transport.abrechnung:display');
   const mitZeiten = can('transport.ladezeiten:display');
+  // Belege in Paperless je Auftrag in der Spalte „Auftrag“ (Recht + Funktion transport.liste.belege)
+  const mitBelege = can('transport.belege:display');
   const [basis, setBasis] = useState<ListRow[]>([]);
   const [auswahl, setAuswahlState] = useState<Set<string>>(merk.auswahl);
   const [loading, setLoading] = useState(true);
@@ -586,8 +615,9 @@ export function AuftraegeListe() {
   const columns: AnalyticalTableColumnDefinition[] = useMemo(() => [
     { Header: 'Status', accessor: 'status', id: 'status', width: 110, disableGroupBy: false },
     {
-      Header: 'Auftrag', accessor: 'auftragsnr', width: 120, disableGroupBy: true,
-      Cell: ({ row }: Cell) => row.isGrouped ? null : <div data-auftrag={row.original.auftragsnr}><b>{row.original.auftragsnr}</b><br /><Text>{row.original.fahrten > 1 ? `${row.original.fahrten} Fahrten` : row.original.kennzeichen}</Text></div>,
+      Header: 'Auftrag', accessor: 'auftragsnr', width: mitBelege ? 150 : 120, disableGroupBy: true,
+      ...(mitBelege ? { headerTooltip: 'Belege in Paperless: Posteingang (Eingangskorb) · eigene Ablage (Dokumente)' } : {}),
+      Cell: ({ row }: Cell) => row.isGrouped ? null : <AuftragZelle r={row.original} />,
     },
     { Header: 'Art', accessor: 'art', width: 85, responsiveMinWidth: 1350 },
     { Header: 'Angelegt', accessor: 'anlagedatum', width: 95, responsiveMinWidth: 1450, Cell: ({ value }: Cell) => dat(value) },
@@ -621,7 +651,7 @@ export function AuftraegeListe() {
       headerTooltip: 'angelegt · abgerechnet · bezahlt – überfällig erst 3 Tage nach Fälligkeit; ohne Rechnung abgeschlossen gilt als bezahlt',
       Cell: ({ row }: Cell) => row.isGrouped ? null : <AbrechnungZelle r={row.original} />,
     }] : []),
-  ], [mitZeiten, mitAbrechnung]);
+  ], [mitZeiten, mitAbrechnung, mitBelege]);
 
   const groupBy = useMemo(() => ['status'], []);
   const selectedRowIds = useMemo(() => Object.fromEntries([...auswahl].map((k) => [k, true])), [auswahl]);

@@ -53,6 +53,8 @@ export interface ListRow {
   laden?: Termin | null; entladen?: Termin | null;
   /** nur mit Recht transport.abrechnung:display: angelegt · abgerechnet · bezahlt (überfällig 3 Tage nach Fälligkeit) */
   abrechnung?: Abrechnung;
+  /** nur mit Recht transport.belege:display: Belege in Paperless – aus dem Posteingang bzw. eigene Ablage */
+  belege?: { eingang: number; eigen: number };
 }
 export interface KeyText { key: string; text: string; aktiv?: boolean }
 export interface AdrDD { key: string; text: string; zusatz: string }

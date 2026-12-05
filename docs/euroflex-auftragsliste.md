@@ -8,6 +8,7 @@ Stand: 17.11.2026 · Modul `modules/transport` · Migration `012_abrechnungsstat
 |---|---|
 | Spalte **Route · Laden / Entladen** | Zeile 1: Orte wie bisher (Ladestelle → Entladestelle 1 → Entladestelle 2). Zeile 2: **Laden** = Datum und Zeit des ersten Stops, **Entladen** = Datum und Zeit der letzten Entladestelle, z. B. `↑ Mi 18.11. 07:00–08:30 · ↓ Mi 18.11. 12:30`. Die Zeit ist das freie Zeitfeld des Stops (Uhrzeit oder Zeitfenster). Die eigene Spalte „Ladedatum“ entfällt dann. |
 | Spalte **Abrechnung** | Drei Symbole in einer Zelle: **angelegt · abgerechnet · bezahlt**, darunter ein kurzer Hinweis („fällig 01.12.“, „bezahlt 16.11.“, „5 Tage überfällig“, „ohne Rechnung“). Der Tooltip nennt Datum bzw. Rechnungsnummer. |
+| Spalte **Auftrag** – Belege | Neben der Auftragsnummer kleine Marken, **nur wenn Belege da sind**: Eingangskorb + Zahl = Dokumente in Paperless, die aus dem **Posteingang** (E-Mails) am Auftrag abgelegt wurden; Dokumente-Symbol + Zahl = **eigene Ablage** in Paperless (gedruckte/versendete Transportaufträge, Lieferscheine, Rechnungen, von Hand abgelegte Dokumente). Tooltip mit beiden Zahlen. Der lokale Ablageordner zählt nicht – Ziel ist Paperless; Altaufträge mit lokaler Ablage bleiben ohne Marke. |
 | Filter **Zahlung** | Alle · Nur angelegt · Abgerechnet, nicht bezahlt · Zahlung überfällig · Bezahlt. Wird in Varianten gespeichert. |
 | Menü **Zahlung** | *Als bezahlt markieren …* (Datum wählen, Vorgabe heute) und *Zahlung zurücknehmen* für die ausgewählten fakturierten Aufträge. |
 
@@ -45,6 +46,17 @@ Abschaltbar unter *Administration → Einstellungen → Funktionen → Euroflex 
 |---|---|---|
 | `transport.liste.ladezeiten` Lade- und Entladezeiten in der Auftragsliste | `transport.ladezeiten:display` | Spalte Route nur mit Orten, Spalte „Ladedatum“ wie bisher |
 | `transport.liste.abrechnung` Abrechnungsstatus in der Auftragsliste | `transport.abrechnung:display` | keine Spalte „Abrechnung“, kein Filter „Zahlung“; schaltet auch die Zahlungserfassung ab |
+| `transport.liste.belege` Belege in Paperless in der Auftragsliste | `transport.belege:display` (Migration `transport/025` → alle Rollen mit „Aufträge anzeigen“) | Spalte „Auftrag“ nur mit Nummer und Kennzeichen |
 | `transport.zahlungen` Zahlungseingang erfassen | `transport.zahlungen:edit` (setzt `transport.abrechnung:display` voraus) | kein Menü „Zahlung“, `POST /zahlungen` antwortet mit 403 |
 
 Migration 012 gibt die beiden Anzeigerechte jeder Rolle, die Aufträge sieht, und `transport.zahlungen:edit` jeder Rolle, die Rechnungen erstellen darf – niemand verliert etwas.
+
+## Belege in Paperless (Spalte „Auftrag“)
+
+- Quelle ist die Verknüpfung Auftrag ↔ Paperless-Dokument im Portal (`transport.auftrag_dokumente`). Ein Dokument zählt als
+  **Posteingang**, wenn es aus einer E-Mail abgelegt wurde (`transport.eing_dokumente.paperless_id`), sonst als **eigene Ablage**.
+- Gezählt wird beim Laden der Liste in einer Abfrage für alle angezeigten Aufträge – kein Aufruf von Paperless je Zeile.
+- Dokumente, die nur direkt in Paperless über das Feld „Auftrag“ zugeordnet wurden (ohne Verknüpfung im Portal), zählen nicht.
+  Sie erscheinen weiterhin im Auftrag unter „Dokumente“.
+- Code: `modules/transport/server/belege.ts`, `modules/transport/web/belege.ts`, Test `transport_auftragsliste_belege`.
+
