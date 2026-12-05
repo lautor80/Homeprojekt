@@ -141,6 +141,12 @@ Begründung und Kandidaten). Im Reiter *Posteingang* wird je E-Mail nur **vorgem
 E-Mails ab – jede für sich, Fehler halten die übrigen nicht auf. „Posteingang abrufen“ bewertet vorgemerkte E-Mails nicht neu;
 „Neu bewerten“ an der E-Mail hebt die Vormerkung auf. Die *Prüfliste* arbeitet wie bisher (einzeln „Ablage bestätigen“).
 
+**Verarbeitete E-Mails verschwinden sofort** (`web/eingang/listenstand.ts`): Nach jeder Aktion an einer E-Mail nimmt die Liste sie
+anhand des Status aus der Antwort des Servers gleich heraus, wenn er nicht mehr zur gewählten Ansicht passt (z. B. *Zu prüfen* →
+abgelegt oder ignoriert), wählt die nächste E-Mail und lädt die Liste direkt danach neu. Vormerken und Teilablage (Status bleibt
+„prüfen“) lassen die E-Mail stehen. Antworten älterer Ladevorgänge werden verworfen, damit sie eine verarbeitete E-Mail nicht
+zurückbringen. Kehrt man in das Fenster zurück (z. B. nach „Auftrag daraus anlegen“ in einem anderen Tab), lädt die Liste ebenfalls neu.
+
 ### Lokale Ablage und Speicher
 
 - Ablageziel `lokal`: Dokumente erhalten Status `wartet`, Inhalt bleibt in `transport.eing_dokumente.inhalt`.
