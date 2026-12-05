@@ -93,14 +93,14 @@ export function Posteingang() {
   const auftraege = useAuftraege(edit && can('transport.auftraege:display'));
 
   // nur die Antwort des zuletzt gestarteten Ladens zählt (eine langsame, ältere Antwort darf verarbeitete E-Mails nicht zurückbringen)
-  const zaehler = useRef(ladeZaehler()).current;
+  const ladeNr = useRef(ladeZaehler()).current;
   const laden = useCallback(async () => {
-    const nr = zaehler.start();
+    const nr = ladeNr.start();
     try {
       // Zähler für „Zu prüfen“ und „Fehler“ immer; die gewählte Liste ist oft eine der beiden
       const [p, f] = await Promise.all([listeLaden('pruefen', postfach), listeLaden('fehler', postfach)]);
       const akt = status === 'pruefen' ? p : status === 'fehler' ? f : await listeLaden(status, postfach);
-      if (!zaehler.aktuell(nr)) return;
+      if (!ladeNr.aktuell(nr)) return;
       setPostfaecher(p.postfaecher);
       setAnzahl({ pruefen: p.zeilen.length, fehler: f.zeilen.length });
       setVorgemerkt([...p.zeilen, ...f.zeilen].filter((z) => z.vorgemerkt).length);
@@ -111,8 +111,8 @@ export function Posteingang() {
       const s = akt.schwelle ?? p.schwelle;
       if (s) setSchwelle(s);
       setGewaehlt((g) => (g && akt.zeilen.some((z) => z.id === g) ? g : klein ? null : akt.zeilen[0]?.id ?? null));
-    } catch (e) { if (zaehler.aktuell(nr)) { setError((e as Error).message); setZeilen((z) => z ?? []); } }
-  }, [status, klein, postfach, zaehler]);
+    } catch (e) { if (ladeNr.aktuell(nr)) { setError((e as Error).message); setZeilen((z) => z ?? []); } }
+  }, [status, klein, postfach, ladeNr]);
   useEffect(() => { setZeilen(null); laden(); }, [laden]);
   // zurück im Fenster (z. B. nach „Auftrag daraus anlegen“ in einem anderen Tab oder aus Outlook): Liste sofort neu laden
   useEffect(() => {
@@ -130,13 +130,13 @@ export function Posteingang() {
     const z = zeilenRef.current;
     const neu = id != null ? nachAktion(z, id, neuerStatus, status) : z;
     if (neu !== z) {
-      zaehler.start(); // ein noch laufendes, älteres Laden darf die bereinigte Liste nicht überschreiben
+      ladeNr.start(); // ein noch laufendes, älteres Laden darf die bereinigte Liste nicht überschreiben
       setZeilen(neu);
       setGewaehlt((g) => naechsteAuswahl(z, neu, g, klein));
       if (status === 'pruefen' || status === 'fehler') setAnzahl((a) => ({ ...a, [status]: a[status] != null ? Math.max(0, (a[status] as number) - 1) : a[status] }));
     }
     await laden();
-  }, [laden, status, klein, zaehler]);
+  }, [laden, status, klein, ladeNr]);
 
   async function abrufen() {
     setBusy(true); setError(null);
