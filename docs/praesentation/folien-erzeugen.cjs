@@ -1,4 +1,4 @@
-// Vorlage „Folien“ für Vorstandssitzungen (Eintragsart „Folie“ im TOP): 24 Folien = 24 Layouts L01 … L24.
+// Vorlage „Folien“ für Vorstandssitzungen (Eintragsart „Folie“ im TOP): 25 Folien = 25 Layouts L01 … L25.
 // Der Server (modules/tco/server/praesentation) nimmt Folie n für LAYOUTS[n-1], entfernt je Bereich die Objekte der nicht
 // gewählten Typen und füllt Platzhalter, Diagramme ({{DIAGRAMM:Z}}) und Tabellen ({{TABELLE:Z}}).
 // Objektnamen je Bereich Z (siehe Vertrag): „Z Kachel Rahmen/Titel/Untertitel/Wert/Delta/Fuss/Einheit“,
@@ -9,6 +9,9 @@
 // „Z Aufgaben Titel“, „Z Aufgaben {{TABELLE:Z}}“, „Z Beschluss Rahmen/Akzent/Nr/Text/Ja/Nein/Enthaltung/Ergebnis“,
 // „Z Personen Titel“, „Z Personen 1/2/3“, „Z Zeit Linie“ und je Meilenstein i = 1 … 6 „Z Zeit i Punkt/Datum/Text“
 // (unbenutzte Meilensteine entfernt der Server, die übrigen verteilt er gleichmäßig).
+// Deckblatt L25: ganze Folie TCO-Orange, „Logo“ (weiß) oben links, „Ring 1/2“ (angeschnittene weiße Kreisringe) oben
+// rechts, „A Text“ (Kopfzeile, Großbuchstaben gesperrt), „Titel“, „B Text“ (Datum · Uhrzeit · Ort), „C Text“ (Berichtszeitraum ·
+// Leitung) – ohne Kopf- und Fußzeile.
 // Diese Namen dürfen nicht umbenannt werden.
 //
 // Aufruf (aus dem Repo-Wurzelverzeichnis):
@@ -63,6 +66,7 @@ const LAYOUTS = [
   { code: 'L23', name: 'Tabelle + Kennzahlen', bereiche: [
     b('A', 0, 0, 66, 100, ['TABELLE']), b('B', 69, 0, 31, 47, ['KENNZAHL']), b('C', 69, 53, 31, 47, ['KENNZAHL'])] },
   { code: 'L24', name: 'Schluss', dunkel: true, bereiche: [b('A', 0, 32, 60, 40, ['TEXT']), b('B', 68, 0, 32, 100, ['BILD'])] },
+  { code: 'L25', name: 'Deckblatt', deckblatt: true, bereiche: [b('A', 0, 45, 85, 7, ['TEXT']), b('B', 0, 80, 85, 9, ['TEXT']), b('C', 0, 91, 85, 7, ['TEXT'])] },
 ];
 
 // Inhaltsbereich der Folie (13,333″ × 7,5″) – wie im Kommentar von layouts.ts
@@ -258,6 +262,23 @@ function zeitstrahl(s, pres, z, r) {
   }
 }
 
+// Deckblatt (L25): Vereinsorange, weißes Logo oben links, zwei dezente angeschnittene Kreisringe oben rechts, unten links
+// Kopfzeile (gesperrt), großer Titel, Termin und Berichtszeitraum/Leitung in Weiß
+function deckblatt(pres, l) {
+  const s = pres.addSlide();
+  s.background = { color: F.tco };
+  s.addImage({ data: LOGO_W, x: 0.6, y: 0.5, w: 1.75, h: 1.75 * LR, objectName: 'Logo' });
+  const ring = { fill: { type: 'none' }, line: { color: F.weiss, width: 2 } };
+  s.addShape(pres.shapes.OVAL, { x: 8.9, y: -3.1, w: 6.6, h: 6.6, ...ring, line: { ...ring.line, transparency: 75 }, objectName: 'Ring 1' });
+  s.addShape(pres.shapes.OVAL, { x: 10.7, y: -1.4, w: 4.4, h: 4.4, ...ring, line: { ...ring.line, transparency: 82 }, objectName: 'Ring 2' });
+  const [a, bb, c] = l.bereiche.map(lage);
+  text(s, '{{A.text}}', { ...a, fontSize: 14, bold: true, color: F.weiss, charSpacing: 3, valign: 'bottom', objectName: 'A Text' });
+  text(s, '{{folie.titel}}', { x: 0.6, y: 4.25, w: a.w, h: 1.3, fontSize: 54, bold: true, color: F.weiss, valign: 'middle', fit: 'shrink', objectName: 'Titel' });
+  text(s, '{{B.text}}', { ...bb, fontSize: 20, color: F.weiss, valign: 'middle', objectName: 'B Text' });
+  text(s, '{{C.text}}', { ...c, fontSize: 13, color: 'FBE3D2', valign: 'top', objectName: 'C Text' });
+  s.addNotes('{{folie.notizen}}');
+}
+
 // ---- Folien ------------------------------------------------------------------------------------------------------
 (async () => {
   const BILD = await bildPlatzhalter();
@@ -269,6 +290,7 @@ function zeitstrahl(s, pres, z, r) {
   pres.company = 'TC Oberthal';
 
   for (const l of LAYOUTS) {
+    if (l.deckblatt) { deckblatt(pres, l); continue; }
     const d = !!l.dunkel;
     const s = pres.addSlide();
     s.background = { color: d ? F.dunkel : F.weiss };
@@ -307,7 +329,12 @@ function zeitstrahl(s, pres, z, r) {
   const zip = await JSZip.loadAsync(await pres.write({ outputType: 'nodebuffer' }));
   for (const n of Object.keys(zip.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))) {
     let id = 0;
-    zip.file(n, (await zip.file(n).async('string')).replace(/<p:cNvPr id="\d+"/g, () => `<p:cNvPr id="${++id}"`));
+    let xml = (await zip.file(n).async('string')).replace(/<p:cNvPr id="\d+"/g, () => `<p:cNvPr id="${++id}"`);
+    // Deckblatt: Kopfzeile immer in Großbuchstaben (auch eigener Text) – pptxgenjs kennt kein cap="all"
+    xml = xml.replace(/(<p:sp>(?:(?!<\/p:sp>)[\s\S])*?name="A Text"(?:(?!<\/p:sp>)[\s\S])*?<\/p:sp>)/g, (sp) => (/name="Ring 1"/.test(xml) ? sp.replace(/<a:(rPr|endParaRPr) /g, '<a:$1 cap="all" ') : sp));
+    // Kreisringe ohne Füllung (pptxgenjs schreibt bei fill none gar keine Füllung)
+    xml = xml.replace(/(name="Ring \d"(?:(?!<\/p:sp>)[\s\S])*?<\/a:prstGeom>)<a:ln /g, '$1<a:noFill/><a:ln ');
+    zip.file(n, xml);
   }
   fs.writeFileSync(ZIEL, await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
   console.log('geschrieben:', ZIEL);

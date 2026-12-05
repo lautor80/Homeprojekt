@@ -12,9 +12,9 @@ import { bildMasse, diagrammFuellen, folienPfade, lesen, reihenFarben } from '..
 
 const ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../modules/tco/server/assets');
 
-test('24 Layouts mit eindeutigen Codes; Bereiche im Inhaltsbereich, Vorgabe erlaubt', () => {
-  assert.equal(LAYOUTS.length, 24);
-  assert.deepEqual(LAYOUTS.map((l) => l.code), Array.from({ length: 24 }, (_x, i) => `L${String(i + 1).padStart(2, '0')}`));
+test('25 Layouts mit eindeutigen Codes; Bereiche im Inhaltsbereich, Vorgabe erlaubt', () => {
+  assert.equal(LAYOUTS.length, 25);
+  assert.deepEqual(LAYOUTS.map((l) => l.code), Array.from({ length: 25 }, (_x, i) => `L${String(i + 1).padStart(2, '0')}`));
   for (const l of LAYOUTS) {
     for (const b of l.bereiche) {
       assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= 100.001 && b.y + b.h <= 100.001, `${l.code} ${b.z} liegt außerhalb`);
@@ -59,7 +59,13 @@ test('Vorlage: Folie n = Layout n, je Bereich und erlaubtem Typ die benannten Ob
       assert.ok(namen.some((n) => n === `${b.z} ${p}` || n.startsWith(`${b.z} ${p} `) || (p.endsWith('{{TABELLE') && n === `${b.z} ${p}:${b.z}}}`)), `${l.code}: Objekt „${b.z} ${p}“ fehlt`);
     }
     assert.match(xml, /\{\{folie\.titel\}\}/);
-    assert.match(xml, /\{\{folie\.kopf\}\}/);
+    // Deckblatt ohne Kopfzeile, dafür Logo und Kreisringe; Kopfzeile A in Großbuchstaben, Ringe ohne Füllung
+    if (l.deckblatt) {
+      for (const n of ['Logo', 'Ring 1', 'Ring 2', 'Titel', 'A Text', 'B Text', 'C Text']) assert.ok(namen.includes(n), `${l.code}: Objekt „${n}“ fehlt`);
+      assert.match(xml, /<p:bg><p:bgPr><a:solidFill><a:srgbClr val="E2701F"/);
+      assert.match(xml, /cap="all"[^>]*spc="300"/);
+      assert.equal((xml.match(/<a:noFill\/><a:ln w="\d+"><a:solidFill><a:srgbClr val="FFFFFF"><a:alpha val="(25000|18000)"/g) ?? []).length, 2);
+    } else assert.match(xml, /\{\{folie\.kopf\}\}/);
   }
 });
 
@@ -126,7 +132,7 @@ test('Folie einsetzen: je Layout gefüllt, unbenutzte Varianten entfernt, Farben
   for (const b of basis) folieEntfernen(t, b);
   ordnen(t, reihe);
   const fertig = lesen(schreiben(t));
-  assert.equal(folienPfade(fertig).length, 24);
+  assert.equal(folienPfade(fertig).length, LAYOUTS.length);
   const notizen = [...fertig.keys()].filter((k) => /^ppt\/notesSlides\/notesSlide\d+\.xml$/.test(k)).map((k) => fertig.get(k)!.toString('utf8')).join('');
   assert.match(notizen, /Notiz L10/);
   assert.ok([...fertig.keys()].some((k) => /^ppt\/media\/folienbild\d+\.png$/.test(k)), 'Bild fehlt');

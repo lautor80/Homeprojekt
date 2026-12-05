@@ -1,5 +1,5 @@
 /**
- * Pflegemaske einer Folie (Eintragsart FOLIE im Tagesordnungspunkt): Titel, Kopfzeile, Jahr, Layout (24 Layouts als
+ * Pflegemaske einer Folie (Eintragsart FOLIE im Tagesordnungspunkt): Titel, Kopfzeile, Jahr, Layout (25 Layouts als
  * Miniaturen), Inhalt je Bereich (Kennzahl, Große Zahl, Diagramm, Tabelle aus dem Katalog der Präsentationen – je mit
  * Schalter „Vorjahr“ –, Text, Bild aus den Anlagen, Beschluss des TOP, Quelle für Personen/Zeitstrahl/Aufgaben,
  * Tagesordnung automatisch) und Sprechernotizen – rechts die Voransicht, wie sie in PowerPoint erscheint.

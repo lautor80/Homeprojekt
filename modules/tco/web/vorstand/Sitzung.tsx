@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  BusyIndicator, Button, DatePicker, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, RadioButton, SegmentedButton, SegmentedButtonItem,
+  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, RadioButton, SegmentedButton, SegmentedButtonItem,
   Select, SuggestionItem, Text,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -74,6 +74,8 @@ export function Sitzung() {
   /** Folien (Eintragsart FOLIE): Pflegemaske (neu bzw. bearbeiten) und Voransicht einer gesicherten Folie */
   const [folieDlg, setFolieDlg] = useState<{ top: Top; eintrag?: Eintrag } | null>(null);
   const [folieSicht, setFolieSicht] = useState<{ e: Eintrag; nr: number } | null>(null);
+  /** „Alle Folien“: Auswahl „mit Deckblatt“ (vorausgewählt) vor dem Download */
+  const [alleFolien, setAlleFolien] = useState<{ deckblatt: boolean } | null>(null);
   const datei = useRef<HTMLInputElement>(null);
   const can = useCan();
   /** „Folie generieren“ (eigenes Recht, abschaltbar unter Administration → Einstellungen → Funktionen) */
@@ -123,11 +125,11 @@ export function Sitzung() {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
-  /** Folien als PowerPoint herunterladen (eine Folie, alle des TOP oder der Sitzung) */
-  async function folienLaden(url: string) {
+  /** Folien als PowerPoint herunterladen (eine Folie, alle des TOP oder der Sitzung; bei der Sitzung mit/ohne Deckblatt) */
+  async function folienLaden(url: string, body?: { deckblatt: boolean }) {
     setBusy(true); setError(null);
     try {
-      const r = await api.post<FolienDownload>(url);
+      const r = await api.post<FolienDownload>(url, body);
       herunterladen(r.name, r.datei);
       toast(downloadText(r));
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -182,14 +184,17 @@ export function Sitzung() {
     if (t) setFolieDlg({ top: t, eintrag: e });
   }
   const anzahlFolien = s.tops.reduce((n, t) => n + t.eintraege.filter((e) => e.art === 'FOLIE').length, 0);
+  /** beginnt die Sitzung schon mit einer Titelfolie (L11) oder einem Deckblatt (L25), kommt kein weiteres dazu */
+  const ersteFolie = s.tops.flatMap((t) => t.eintraege.filter((e) => e.art === 'FOLIE'))[0];
+  const mitTitelfolie = !!ersteFolie?.folie && ['L11', 'L25'].includes(layoutVon(ersteFolie.folie.layout).code);
 
   const aktionen = (
     <>
       <Button icon="nav-back" design="Transparent" onClick={() => navigate('/tco/vorstand')}>Zur Übersicht</Button>
       <Button icon="pdf-attachment" onClick={() => setPdf(`${VS}/sitzungen/${s.id}/pdf`)}>Protokoll (PDF)</Button>
-      {darfFolie && anzahlFolien > 0 && (
-        <Button icon="ppt-attachment" disabled={busy} tooltip="Alle Folien der Sitzung als PowerPoint herunterladen (Reihenfolge der Tagesordnung)"
-                onClick={() => folienLaden(folienUrl.sitzung(s.id))}>Alle Folien ({anzahlFolien})</Button>
+      {darfFolie && (
+        <Button icon="ppt-attachment" disabled={busy} tooltip="Alle Folien der Sitzung als PowerPoint herunterladen (Reihenfolge der Tagesordnung, wahlweise mit Deckblatt)"
+                onClick={() => setAlleFolien({ deckblatt: true })}>Alle Folien ({anzahlFolien})</Button>
       )}
       {rw && <Button icon="edit" onClick={kopfOeffnen}>Kopfdaten</Button>}
       {s.pflege && s.status === 'GEPLANT' && <Button design="Emphasized" icon="media-play" disabled={busy} onClick={() => status('LAEUFT')}>Sitzung beginnen</Button>}
@@ -520,6 +525,22 @@ export function Sitzung() {
       {folieSicht && (
         <FolieVoransichtDialog eintrag={folieSicht.e} nr={folieSicht.nr} onClose={() => setFolieSicht(null)}
                                onHerunterladen={() => folienLaden(folienUrl.eintrag(folieSicht.e.id))} />
+      )}
+      {alleFolien && (
+        <Dialog open headerText="Alle Folien der Sitzung" onClose={() => setAlleFolien(null)} style={{ width: 'min(32rem, 96vw)' }}
+                footer={<FussLeiste endContent={<>
+                  <Button design="Emphasized" icon="download" disabled={busy || (!anzahlFolien && !alleFolien.deckblatt)}
+                          onClick={() => { const b = alleFolien; setAlleFolien(null); folienLaden(folienUrl.sitzung(s.id), b); }}>Herunterladen (.pptx)</Button>
+                  <Button onClick={() => setAlleFolien(null)}>Abbrechen</Button>
+                </>} />}>
+          <CheckBox text="mit Deckblatt" checked={alleFolien.deckblatt} onChange={(e) => setAlleFolien({ deckblatt: e.target.checked })} />
+          <Label style={{ display: 'block', marginTop: '0.5rem' }} wrappingType="Normal">
+            {anzahlFolien ? `${anzahlFolien} ${anzahlFolien === 1 ? 'Folie' : 'Folien'} in der Reihenfolge der Tagesordnung. ` : 'Die Sitzung hat noch keine Folien – es entsteht nur das Deckblatt. '}
+            Das Deckblatt (Layout L25, Vereinsorange) zeigt Art, Titel, Datum, Uhrzeit und Ort der Sitzung
+            {s.art === 'GV' ? ', Berichtszeitraum' : ''}{s.leitung ? ' und die Leitung' : ''}.
+            {mitTitelfolie ? ' Die erste Folie ist schon eine Titelfolie – es kommt kein weiteres Deckblatt dazu.' : ''}
+          </Label>
+        </Dialog>
       )}
       {verketten && <VerkettenDialog ziel={{ top: verketten }} onClose={() => setVerketten(null)} onFertig={() => { setVerketten(null); laden(); }} />}
       <ConfirmDialog open={!!frage} title={frage?.titel ?? ''} text={frage?.text ?? ''} askReason={frage?.grund} danger={frage?.danger}

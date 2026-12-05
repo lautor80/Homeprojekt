@@ -32,7 +32,8 @@ import { portalUrl } from '../../../../server/src/kennwort.js';
 import { DIAGRAMME, katalog, TABELLEN } from '../praesentation/bausteine.js';
 import { ausKorb, folienplan } from '../praesentation/erzeugen.js';
 import { folienAusTop } from '../praesentation/folie.js';
-import { folieAufloesen, folienKontext, folienPptx, type FolienKontext } from '../praesentation/folien.js';
+import { folieAufloesen, folienKontext, folienPptx, sitzungKontext, type FolienKontext } from '../praesentation/folien.js';
+import { deckblattFolie, deckblattGewuenscht, deckblattNoetig } from '../praesentation/deckblatt.js';
 import { FESTWERTE_MAX, LAYOUTS, type FolieDaten } from '../praesentation/layouts.js';
 
 /**
@@ -404,11 +405,19 @@ export async function vorstandRoutes(app: FastifyInstance) {
     if (!l.length) throw new BusinessError('Dieser Tagesordnungspunkt hat keine Folien.');
     return folieAntwort(`Folien TOP ${l[0].kontext.top_nr} ${l[0].kontext.top_titel}`, await folienPptx(DB, l));
   });
+  /**
+   * Alle Folien der Sitzung; vorn ein Deckblatt (L25), wenn die erste Folie keine Titelfolie (L11/L25) ist.
+   * `deckblatt: false` (Body oder Query) schaltet es ab. Ohne Folien: nur das Deckblatt (sonst Fehler).
+   */
   app.post('/vorstand/sitzungen/:id/folien/pptx', folieRechte, async (req) => {
     const { id } = pId.parse(req.params);
     const l = await gesicherte({ sitzung: id });
-    if (!l.length) throw new BusinessError('Diese Sitzung hat keine Folien.');
-    return folieAntwort(`Folien ${l[0].kontext.sitzung_nr} ${l[0].kontext.sitzung_titel}`, await folienPptx(DB, l));
+    const deck = deckblattNoetig(deckblattGewuenscht(req.body, req.query), l);
+    if (!l.length && !deck) throw new BusinessError('Diese Sitzung hat keine Folien.');
+    const sk = await sitzungKontext(DB, id);
+    if (!sk) throw new BusinessError('Die Sitzung gibt es nicht (mehr).', 404);
+    const liste = deck ? [{ folie: deckblattFolie(), kontext: sk }, ...l] : l;
+    return folieAntwort(`Folien ${sk.sitzung_nr} ${sk.sitzung_titel}`, await folienPptx(DB, liste));
   });
   /** Folien des gleichnamigen bzw. verketteten TOP der letzten früheren Sitzung derselben Art übernehmen */
   app.post('/vorstand/tops/:id/folien/vorjahr', { preHandler: requireAuth(P_VS.edit) }, async (req) => {
