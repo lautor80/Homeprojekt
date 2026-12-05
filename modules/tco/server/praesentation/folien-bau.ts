@@ -45,7 +45,8 @@ export interface FolieVoransicht { layout: string; titel: string; kopf: string; 
 
 /**
  * Festwerte (Diagramm, das nicht im Katalog steht) → Daten fürs Füllen und Voransicht. Titel mit „ (Stand …)“, wenn
- * stand gesetzt; fehlende Farbe/Strichart/Typ nach Art (stilVorgabe).
+ * stand gesetzt; fehlende Farbe/Strichart/Typ nach Art (stilVorgabe). Gestapelt (ab zwei Säulenreihen): als Aufbau wie
+ * im Diagramm-Baukasten – alle Reihen auf der linken Achse, Säulen übereinander (PowerPoint grouping „stacked“).
  */
 export function festwerteAufloesen(f: FolieDiagrammDaten): { diagramm: Diagramm; vorschau: DiagrammDaten } {
   const typen = f.serien.map((s) => reihenTyp(f.art, s.typ));
@@ -54,6 +55,15 @@ export function festwerteAufloesen(f: FolieDiagrammDaten): { diagramm: Diagramm;
     return { name: s.name, werte: s.werte, farbe: s.farbe ?? st.farbe, gestrichelt: s.gestrichelt ?? !!st.gestrichelt, typ: typen[i] };
   });
   const titel = `${f.titel || 'Diagramm'}${f.stand ? ` (Stand ${f.stand})` : ''}`;
+  if (f.gestapelt && f.art !== 'LINIE' && typen.filter((t) => t === 'saeulen').length > 1) {
+    return {
+      diagramm: {
+        kategorien: f.kategorien, serien: serien.map((s) => ({ name: s.name, werte: s.werte, typ: s.typ })),
+        aufbau: { gestapelt: true, werte: false, reihen: serien.map((s) => ({ farbe: s.farbe, gestrichelt: s.gestrichelt, achse: 'L' as const })) },
+      },
+      vorschau: { titel, art: f.art, kategorien: f.kategorien, serien: serien.map((s) => ({ ...s, achse: 'L' as const, leer: [], rolle: 'reihe' as const })), gestapelt: true, werteZeigen: false },
+    };
+  }
   return {
     diagramm: { kategorien: f.kategorien, serien: serien.map((s) => ({ name: s.name, werte: s.werte, typ: s.typ })) },
     vorschau: { titel, art: f.art, kategorien: f.kategorien, serien },

@@ -183,6 +183,11 @@ dann beim Normalisieren weg). Grenzen: 120 Kategorien, 8 Reihen, Werte nur Zahle
 Route). Der Kurztext nennt den Diagrammtitel; mit `stand` heißt der Titel „… (Stand 04.12.2026)“. Fehlende Farben nach
 Art (`stilVorgabe` in `praesentation/stil.ts`): Linie Blau/Orange gestrichelt/Grün/Rot, Säulen Blau/Orange/Grün/Rot,
 Kombi-Säulen Grün/Orange/Rot/Blau und Kombi-Linien wie Linie; eine Kombi-Reihe ohne Typ ist eine Säule.
+**Gestapelte Festwerte** (`FolieDiagrammDaten.gestapelt`): Säulen übereinander statt nebeneinander – wirksam bei Säulen
+und Kombi ab zwei Säulenreihen. `festwerteAufloesen` baut dann einen Aufbau wie der Diagramm-Baukasten (alle Reihen linke
+Achse; PowerPoint `grouping="stacked"`, `overlap=100`), die Voransicht stapelt ebenso. „Zur Folie“ aus gestapelten Balken
+der Vereinsübersicht (Hallenbuchungen, Jugendtraining mit einem Jahr) setzt es von selbst; in der Pflegemaske schaltet
+**Säulen gestapelt** am Festwerte-Diagramm um (auch für bestehende Folien).
 
 ### Layouts L01–L25
 

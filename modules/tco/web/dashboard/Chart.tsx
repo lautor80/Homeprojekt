@@ -266,7 +266,7 @@ export function StackedBarChart({ groups, bars, stacks, values, mainBar, title, 
     });
   }
   const MT = ly + 30, y0 = MT + PH, ylab = y0 + (nb > 1 ? 26 : 18), H = ylab + 16, pw = W - ML - MR;
-  // Folie: gestapelte Säulen als Säulen mit mehreren Reihen – ein Balken je Gruppe: Reihe je Segment, sonst Reihe je Balken (Summe)
+  // Folie: ein Balken je Gruppe → Reihe je Segment, gestapelt wie hier; sonst Reihe je Balken (Summe), nebeneinander
   const folie = folieInfo(zurFolie, {
     titel: title,
     daten: () => {
@@ -283,7 +283,7 @@ export function StackedBarChart({ groups, bars, stacks, values, mainBar, title, 
       } else {
         reihen = bars.map((b, i) => ({ name: b.text, werte: groups.map((_, gi) => wert(gi, b.key, null)), farbe: REIHEN_FARBEN[i % REIHEN_FARBEN.length] }));
       }
-      return festwerte(unit ? `${title} (${unit})` : title, 'SAEULEN', groups, reihen.filter((r) => r.werte.some((v) => v)));
+      return festwerte(unit ? `${title} (${unit})` : title, 'SAEULEN', groups, reihen.filter((r) => r.werte.some((v) => v)), { gestapelt: nb === 1 });
     },
   });
   const fs = nb > 2 ? 8 : 9;

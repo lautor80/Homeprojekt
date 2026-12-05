@@ -143,6 +143,8 @@ export interface FolieDiagrammDaten {
   stand?: string | null;
   /** App, aus der das Diagramm kommt, z. B. „Mitglieder-Analyse“ */
   quelle?: string | null;
+  /** Säulen gestapelt statt nebeneinander (nur Säulen/Kombi mit mindestens zwei Säulenreihen wirksam) */
+  gestapelt?: boolean;
 }
 /** Grenzen der Festwerte (auch im Schema der Route) */
 export const FESTWERTE_MAX = { kategorien: 120, serien: 8, titel: 200, name: 120, kategorie: 60, stand: 40, quelle: 120 } as const;
@@ -185,6 +187,7 @@ export function festwerteNormalisieren(d: unknown): FolieDiagrammDaten | null {
   return {
     titel: kurz(x.titel, FESTWERTE_MAX.titel), art: x.art === 'SAEULEN' || x.art === 'KOMBI' ? x.art : 'LINIE', kategorien, serien,
     stand: kurz(x.stand, FESTWERTE_MAX.stand) || null, quelle: kurz(x.quelle, FESTWERTE_MAX.quelle) || null,
+    ...(x.gestapelt === true ? { gestapelt: true } : {}),
   };
 }
 

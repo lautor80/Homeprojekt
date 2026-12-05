@@ -55,9 +55,9 @@ export interface FestReihe { name: string; werte: readonly (number | null | unde
 /**
  * Festwerte aus den Daten einer Grafik: Kategorien = x-Beschriftungen, je Reihe die Werte. Lücken am Ende fallen weg
  * (Linie endet), Lücken davor zählen 0. Mehr als 120 Kategorien: die letzten 120; mehr als 8 Reihen: die ersten 8.
- * Texte werden auf die Längen des Route-Schemas gekürzt (FESTWERTE_MAX in layouts.ts).
+ * Texte werden auf die Längen des Route-Schemas gekürzt (FESTWERTE_MAX in layouts.ts). `gestapelt`: Säulen übereinander.
  */
-export function festwerte(titel: string, art: DiagrammArt, kategorien: readonly string[], reihen: readonly FestReihe[]): FolieDiagrammDaten {
+export function festwerte(titel: string, art: DiagrammArt, kategorien: readonly string[], reihen: readonly FestReihe[], optionen?: { gestapelt?: boolean }): FolieDiagrammDaten {
   const ab = Math.max(0, kategorien.length - FESTWERTE_MAX.kategorien);
   const werte = (w: FestReihe['werte']) => {
     const x = w.slice(ab, kategorien.length);
@@ -72,6 +72,7 @@ export function festwerte(titel: string, art: DiagrammArt, kategorien: readonly 
       name: kuerzen(r.name, FESTWERTE_MAX.name), werte: werte(r.werte),
       ...(r.typ ? { typ: r.typ } : {}), ...(r.farbe ? { farbe: r.farbe } : {}), ...(r.gestrichelt ? { gestrichelt: true } : {}),
     })),
+    ...(optionen?.gestapelt ? { gestapelt: true } : {}),
   };
 }
 
