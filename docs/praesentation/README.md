@@ -92,7 +92,7 @@ Die Kennzahlen `PORTAL_*` stehen auch im Katalog (Bereich *Portal*) für Sammelk
 ## Folien in Vorstandssitzungen (Eintragsart „Folie“)
 
 Je Tagesordnungspunkt lassen sich Folien als Einträge anlegen (Pflegemaske mit Layout-Auswahl und Inhalt je Bereich,
-Voransicht, Download). Die 10 Layouts und ihre Bereiche stehen in `modules/tco/server/praesentation/layouts.ts`
+Voransicht, Download). Die 24 Layouts und ihre Bereiche stehen in `modules/tco/server/praesentation/layouts.ts`
 (Prozentlage im Inhaltsbereich 0,6…12,73″ × 1,55…6,65″, erlaubte Typen). Die Vorlage
 `assets/praesentation_folien.pptx` enthält je Layout eine Folie (Folie n = Layout n) mit allen Varianten je Bereich
 übereinander – Objektnamen „Z Kachel …“, „Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}“, „Z Tabelle {{TABELLE:Z}}“,
@@ -120,11 +120,66 @@ Route). Der Kurztext nennt den Diagrammtitel; mit `stand` heißt der Titel „�
 Art (`stilVorgabe` in `praesentation/stil.ts`): Linie Blau/Orange gestrichelt/Grün/Rot, Säulen Blau/Orange/Grün/Rot,
 Kombi-Säulen Grün/Orange/Rot/Blau und Kombi-Linien wie Linie; eine Kombi-Reihe ohne Typ ist eine Säule.
 
+### Layouts L01–L24
+
+| Code | Name | Bereiche (Typen) |
+|---|---|---|
+| L01 | Text | A Text |
+| L02 | Kapitel (dunkel) | A Text |
+| L03 | 4 Kennzahlen + Text | A–D Kennzahl, E Text |
+| L04 | Diagramm groß | A Diagramm/Tabelle |
+| L05 | Diagramm + Kommentar | A Diagramm/Tabelle, B Text |
+| L06 | 3 Kennzahlen + Diagramm | A–C Kennzahl, D Diagramm/Tabelle |
+| L07 | Zwei Spalten | A, B frei (Diagramm, Tabelle, Text, Kennzahl, Bild) |
+| L08 | Tabelle | A Tabelle |
+| L09 | 2 Kennzahlen + Diagramm | A, B Kennzahl, C Diagramm/Tabelle |
+| L10 | Bild + Text | A Bild, B Text |
+| L11 | Titel (dunkel) | Titel leer = Sitzungstitel, Kopf = Sitzungsnummer; A Text – leer = „Wochentag, Datum · Uhrzeit · Ort“ der Sitzung (bei verknüpfter Veranstaltung von dort) |
+| L12 | Tagesordnung | A Tagesordnung (alle TOPs der Sitzung, der TOP der Folie fett/orange, Schriftgröße nach Anzahl) |
+| L13 | Große Zahl | A Große Zahl, B Text |
+| L14 | Zahl + Trend | A Große Zahl/Kennzahl, B Diagramm |
+| L15 | Vorjahresvergleich | A, B Diagramm/Kennzahl/Tabelle – A standardmäßig Vorjahr (`versatz` −1) |
+| L16 | Zeitstrahl | A Zeitstrahl (bis 6 Meilensteine) |
+| L17 | Personen | A Personen (bis 24, in bis zu 3 Spalten) |
+| L18 | Beschluss | A Beschluss, B Text/Tabelle |
+| L19 | Drei Spalten | A, B, C frei (Kennzahl, Große Zahl, Diagramm, Tabelle, Text, Bild) |
+| L20 | Vier Quadranten | A–D frei wie L19 (2 × 2) |
+| L21 | Bildergalerie | A–D Bild |
+| L22 | Aufgaben | A Aufgaben |
+| L23 | Tabelle + Kennzahlen | A Tabelle, B, C Kennzahl |
+| L24 | Schluss (dunkel) | A Text – leer = „Vielen Dank für die Aufmerksamkeit!“, B Bild (z. B. QR-Code als Anlage) |
+
+**Bereichstypen** (`BEREICH_TYPEN`) und Angaben in `FolieBereich`:
+
+| Typ | Inhalt | Angaben |
+|---|---|---|
+| `KENNZAHL` | Kachel aus dem Katalog | `schluessel`, `versatz` |
+| `ZAHL` | Große Zahl: Kennzahl aus dem Katalog riesig mit Titel, Einheit, Veränderung | `schluessel`, `versatz` |
+| `DIAGRAMM` | Katalog-Diagramm oder Festwerte | `schluessel` bzw. `daten`, `versatz` |
+| `TABELLE` | Katalog-Tabelle | `schluessel`, `versatz` |
+| `TEXT` / `BILD` | Text bzw. Bild aus den Anlagen | `text` / `anlage_id` |
+| `AGENDA` | Tagesordnung der Sitzung (automatisch) | – |
+| `AUFGABEN` | offene Aufgaben als Tabelle Aufgabe · Verantwortlich · Fällig | `quelle` `TOP` (Vorgabe) oder `SITZUNG` (mit „TOP n:“) |
+| `BESCHLUSS` | ein Beschluss des TOP: Nummer, Text, Ja/Nein/Enthaltung, Ergebnis (grün/rot) | `eintrag_id` (nur Beschlüsse dieses TOP) |
+| `PERSONEN` | Name und Zusatz je Person | `quelle` `JUBILARE` (Vereinsjubiläen seit der letzten GV bis zum Sitzungstag, `jubilareSeitGv` in `vorstand/gv.ts`), `VORSTAND` (Vorstandsgruppe mit Rolle) oder `TEXT` (Zeilen „Name – Zusatz“) |
+| `ZEITSTRAHL` | bis 6 Meilensteine, gleichmäßig verteilt | `quelle` `KALENDER` (Termine des Vereinskalenders ab dem Sitzungstag für 6 Monate, ohne Training, Mannschaftsspiele, Abgesagtes und die Sitzung selbst) oder `TEXT` (Zeilen „TT.MM.JJJJ Text“) |
+
+`versatz` −1 zeigt die Zahlen des Vorjahres (Jahr der Folie − 1). Zeigt ein Bereich der Folie das Vorjahr, tragen alle
+Katalog-Inhalte der Folie ihr Jahr im Titel („Mitglieder gesamt · 2092“). Gespeichert wird `versatz` nur, wenn er −1 ist
+oder vom Layout abweicht; `eintrag_id` und `quelle` nur bei den Typen, die sie nutzen – gespeicherte Folien L01–L10
+bleiben unverändert. Automatische Inhalte (Tagesordnung, Aufgaben, Jubilare, Vorstand, Kalender, Termin/Dank bei
+L11/L24) gelten als gefüllt (`leereBereiche`). „Folien aus Vorjahr“ übernimmt Folien ohne Beschluss-Auswahl (der Beschluss
+gehört zum alten TOP). Objektnamen der neuen Typen in der Vorlage: „Z Zahl Rahmen/Akzent/Titel/Untertitel/Wert/Einheit/Delta/Fuss“,
+„Z Agenda“ (+ „Z Agenda Linie“), „Z Aufgaben Titel“, „Z Aufgaben {{TABELLE:Z}}“ (Spaltenbreiten der Vorlage bleiben),
+„Z Beschluss Rahmen/Akzent/Nr/Text/Ja/Nein/Enthaltung/Ergebnis“, „Z Personen Titel“, „Z Personen 1/2/3“, „Z Zeit Linie“,
+„Z Zeit i Punkt/Datum/Text“ (i = 1 … 6; unbenutzte entfernt, übrige verschoben).
+
 ### „Zur Folie“ an jedem Diagramm
 
 `web/vorstand/ZurFolie.tsx` (`ZurFolie`, `FolienEcke`): Knopf oben rechts an jeder Grafik (nur mit `tco.vorstand:folie`
 und `tco.vorstand:edit`). Dialog: Sitzung (nicht freigegeben, `GET /vorstand/folien/ziele`), TOP, Layout mit
-Diagrammbereich, Titel → `POST /vorstand/tops/:id/eintraege` mit einer Folie. Zuordnung zum Katalog (Live-Daten):
+Diagrammbereich (L04, L05, L06, L07, L09, L14, L15, L19, L20; bei L15 kommt ein Katalog-Diagramm links als Vorjahr und
+rechts aktuell, Festwerte nur rechts), Titel → `POST /vorstand/tops/:id/eintraege` mit einer Folie. Zuordnung zum Katalog (Live-Daten):
 Mitglieder je Monat → `MTG_KOMBI`, Mitglieder Jahre → `MTG_JAHRE`, Clubhaus → `CLUBHAUS`, Halle Jahre → `HAL_JAHRE`,
 Finanzen (ein Jahr, alle Konten) → `FIN_KOMBI`, Portal-Benutzer (Monate) → `BENUTZER`, Haushalt Soll-Ist Ausgaben →
 `HH_SOLLIST`, Geldbestand → `HH_LIQ`. Alle anderen Grafiken (Jugend, Halle Monate/Einzelbuchungen, Clubhaus-Details,
@@ -161,9 +216,10 @@ PPTXGENJS=<pfad>/node_modules/pptxgenjs node docs/praesentation/folien-erzeugen.
 ```
 
 `folien-erzeugen.cjs` erzeugt die Vorlage für **Folien in Vorstandssitzungen** (`praesentation_folien.pptx`, ohne
-apply_theme): Folie n = Layout L01 … L10 aus `modules/tco/server/praesentation/layouts.ts` (die Layout-Daten stehen als
+apply_theme): Folie n = Layout L01 … L24 aus `modules/tco/server/praesentation/layouts.ts` (die Layout-Daten stehen als
 Kopie im Skript und müssen mit `layouts.ts` übereinstimmen), je Bereich alle erlaubten Typen übereinander mit den
-Objektnamen aus dem Vertrag (`Z Kachel …`, `Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}`, `Z Tabelle {{TABELLE:Z}}`, `Z Text`, `Z Bild`).
+Objektnamen aus dem Vertrag (`Z Kachel …`, `Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}`, `Z Tabelle {{TABELLE:Z}}`, `Z Text`, `Z Bild`,
+`Z Zahl …`, `Z Agenda`, `Z Aufgaben …`, `Z Beschluss …`, `Z Personen …`, `Z Zeit …`).
 
 Die Standardvorlage enthält je Folienart eine Musterfolie (Titel, Kennzahlen, Linie, Säulen, Tabelle, Text, Kapitel,
 Ende), die beim Erzeugen geklont wird; die Formnamen (`Kachel n …`, `Kommentar`, `{{DIAGRAMM}}`, `{{TABELLE}}`) dürfen

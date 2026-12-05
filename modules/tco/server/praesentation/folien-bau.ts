@@ -2,10 +2,10 @@
  * Folien in Vorstandssitzungen: eine Folie aus der Vorlage `praesentation_folien.pptx` klonen und mit aufgelösten Inhalten
  * füllen – ohne Datenbank (Daten lädt folien.ts). Varianten eines Bereichs, die nicht gewählt sind, werden entfernt.
  */
-import { layoutVon, LAYOUTS, type BereichTyp, type FolieDiagrammDaten } from './layouts.js';
+import { layoutVon, LAYOUTS, PERSONEN_MAX, ZEITSTRAHL_MAX, type BereichTyp, type FolieDiagrammDaten } from './layouts.js';
 import { reihenTyp, stilVorgabe } from './stil.js';
 import {
-  bildSetzen, diagrammTeil, folieKlonen, formenEntfernen, fuellen, reihenFarben, schriftFarbe, teilSetzen, verwaisteDiagrammeEntfernen, teilText, texteErsetzen,
+  absaetzeAendern, bildSetzen, diagrammTeil, folieKlonen, formenEntfernen, formenVerschieben, fuellen, reihenFarben, schriftFarbe, teilSetzen, verwaisteDiagrammeEntfernen, teilText, texteErsetzen,
   type Diagramm, type Tabelle,
 } from './pptx.js';
 
@@ -19,10 +19,24 @@ export interface DiagrammDaten {
 }
 /** Diagrammvarianten der Vorlage je Bereich („Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}“) – die zur Art bleibt */
 const VARIANTE: Record<DiagrammDaten['art'], string> = { LINIE: 'Linie', SAEULEN: 'Saeulen', KOMBI: 'Kombi' };
+/** Tagesordnungspunkt der Sitzung; aktiv = der TOP der Folie */
+export interface AgendaPunkt { nr: number; titel: string; aktiv: boolean }
+/** offene Aufgaben (TOP oder ganze Sitzung; top_nr nur bei der ganzen Sitzung) */
+export interface AufgabenDaten { titel: string; zeilen: { text: string; verantwortlich: string; faellig: string; top_nr: number | null }[] }
+export interface BeschlussDaten { nr: string; text: string; ja: number | null; nein: number | null; enthaltung: number | null; ergebnis: 'ANGENOMMEN' | 'ABGELEHNT' | null }
+/** Personen (Jubilare, Vorstand, eigene Liste); zusatz z. B. „25 Jahre · 01.03.2093“ oder die Rolle */
+export interface PersonenDaten { titel: string; liste: { name: string; zusatz: string }[]; weitere: number }
+/** Meilenstein des Zeitstrahls; datum als TT.MM.JJJJ (kann leer sein) */
+export interface Meilenstein { datum: string; text: string }
 export interface VorschauBereich {
   z: string; typ: BereichTyp; leer: boolean;
   kpi?: KachelDaten; diagramm?: DiagrammDaten; tabelle?: Tabelle & { titel: string }; text?: string;
   bild?: { anlage_id: number; dateiname: string; url: string };
+  /** Große Zahl (Kennzahl aus dem Katalog) */
+  zahl?: KachelDaten;
+  agenda?: AgendaPunkt[]; aufgaben?: AufgabenDaten; beschluss?: BeschlussDaten; personen?: PersonenDaten; zeitstrahl?: Meilenstein[];
+  /** Jahr der Zahlen, wenn es vom Jahr der Folie abweicht (Vorjahr) */
+  jahr?: number;
 }
 export interface FolieVoransicht { layout: string; titel: string; kopf: string; fuss: string; notizen: string; hinweise: string[]; bereiche: VorschauBereich[] }
 
@@ -46,7 +60,51 @@ export function festwerteAufloesen(f: FolieDiagrammDaten): { diagramm: Diagramm;
 /** Textzeilen: „- “, „* “, „1. “ werden zu Punkten „• “ */
 export const textZeilen = (s: string) => s.split(/\r?\n/).map((z) => z.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '• ').replace(/\*\*(.+?)\*\*/g, '$1').trimEnd()).join('\n').trim();
 
-const PRAEFIX: Record<BereichTyp, string> = { KENNZAHL: 'Kachel', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle', TEXT: 'Text', BILD: 'Bild' };
+/** Objektnamen je Typ in der Vorlage: „Z <Präfix> …“ */
+export const PRAEFIX: Record<BereichTyp, string> = {
+  KENNZAHL: 'Kachel', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle', TEXT: 'Text', BILD: 'Bild',
+  ZAHL: 'Zahl', AGENDA: 'Agenda', AUFGABEN: 'Aufgaben', BESCHLUSS: 'Beschluss', PERSONEN: 'Personen', ZEITSTRAHL: 'Zeit',
+};
+export const ERGEBNIS_TEXT = { ANGENOMMEN: 'angenommen', ABGELEHNT: 'abgelehnt' } as const;
+/** Spalten der Aufgabentabelle */
+export const AUFGABEN_KOPF = ['Aufgabe', 'Verantwortlich', 'Fällig'];
+/** Personen je Spalte in der Vorlage („Z Personen 1/2/3“) */
+const PERSONEN_SPALTE = PERSONEN_MAX / 3;
+
+/** Zeitstrahl aus Textzeilen „TT.MM.JJJJ Text“ (auch „TT.MM.“ oder „TT.MM.JJ“; ohne Datum: nur Text), höchstens 6 */
+export function zeitstrahlAusText(text: string | null | undefined): Meilenstein[] {
+  return (text ?? '').split(/\r?\n/).map((z) => z.trim()).filter(Boolean).slice(0, ZEITSTRAHL_MAX).map((z) => {
+    const m = /^(\d{1,2}\.\d{1,2}\.(?:\d{2,4})?)\s*[-–:·]?\s*(.*)$/.exec(z);
+    return m ? { datum: m[1], text: m[2].trim() } : { datum: '', text: z };
+  });
+}
+/** Personen aus Textzeilen „Name – Zusatz“ (auch „Name; Zusatz“ oder „Name: Zusatz“) */
+export function personenAusText(text: string | null | undefined): { name: string; zusatz: string }[] {
+  return (text ?? '').split(/\r?\n/).map((z) => z.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean).map((z) => {
+    const m = /^(.+?)\s*(?:\s[–-]\s|;|:)\s*(.+)$/.exec(z);
+    return m ? { name: m[1].trim(), zusatz: m[2].trim() } : { name: z, zusatz: '' };
+  });
+}
+/** Aufgaben als Tabelle (Aufgabe / Verantwortlich / Fällig); ohne Aufgaben eine Hinweiszeile */
+export function aufgabenTabelle(a: AufgabenDaten): Tabelle {
+  return {
+    kopf: AUFGABEN_KOPF,
+    zeilen: a.zeilen.length ? a.zeilen.map((x) => [x.top_nr ? `TOP ${x.top_nr}: ${x.text}` : x.text, x.verantwortlich, x.faellig]) : [['Keine offenen Aufgaben', '', '']],
+  };
+}
+/** Schriftgröße (1/100 pt) der Tagesordnung nach Zahl der Punkte */
+const agendaGroesse = (n: number) => (n <= 7 ? 2400 : n <= 10 ? 2000 : n <= 14 ? 1600 : 1300);
+/** Zeichenformat eines Absatzes setzen: Größe, fett, Farbe (RRGGBB) */
+function absatzFormat(p: string, f: { sz?: number; fett?: boolean; farbe?: string }): string {
+  return p.replace(/<a:(rPr|endParaRPr)\b([^>]*?)(\/?)>/g, (_m, tag: string, attr: string, zu: string) => {
+    let a = attr;
+    if (f.sz) a = `${a.replace(/\s+sz="\d+"/, '')} sz="${f.sz}"`;
+    if (f.fett !== undefined) a = `${a.replace(/\s+b="[01]"/, '')} b="${f.fett ? 1 : 0}"`;
+    if (!f.farbe || tag !== 'rPr') return `<a:${tag}${a}${zu}>`;
+    const fill = `<a:solidFill><a:srgbClr val="${f.farbe}"/></a:solidFill>`;
+    return zu ? `<a:${tag}${a}>${fill}</a:${tag}>` : `<a:${tag}${a}>${fill}`;
+  }).replace(/(<a:rPr\b[^>]*[^/]>)(<a:solidFill><a:srgbClr val="\w+"\/><\/a:solidFill>)<a:solidFill>[\s\S]*?<\/a:solidFill>/g, '$1$2');
+}
 
 /** Pfad der Notizfolie zu einer Folie (falls vorhanden) */
 function notizPfad(t: Map<string, Buffer>, folie: string): string | null {
@@ -57,6 +115,11 @@ function notizPfad(t: Map<string, Buffer>, folie: string): string | null {
   return n.startsWith('ppt/') ? n : `ppt/slides/${n}`;
 }
 
+/** Inhaltsbereich der Vorlage (Zoll) wie in layouts.ts; 1″ = 914400 EMU */
+const INHALT_X0 = 0.6, INHALT_X1 = 12.73, EMU = 914400;
+/** Farben der Vorlage: Orange (hervorgehoben), Grau (Zusätze) */
+const HERVOR = 'E2701F', GRAU = '6A6D70';
+
 /** Eine Folie aus der Vorlage (Folie des Layouts) klonen und füllen – ohne Datenbank */
 export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: FolieVoransicht, diagramme: Map<string, Diagramm>, bilder: Map<string, Buffer>, verein: string): { pfad: string; hinweise: string[] } {
   const hinweise: string[] = [];
@@ -66,13 +129,16 @@ export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: Folie
     ['verein.name', verein], ['folie.titel', v.titel], ['folie.kopf', v.kopf], ['folie.fuss', v.fuss], ['folie.notizen', v.notizen],
   ]);
   const weg: string[] = [];
+  const kachel = (z: string, k: KachelDaten) => {
+    werte.set(`${z}.titel`, k.title); werte.set(`${z}.untertitel`, k.subtitle); werte.set(`${z}.wert`, k.value);
+    werte.set(`${z}.delta`, k.delta ?? ''); werte.set(`${z}.fuss`, k.details); werte.set(`${z}.einheit`, k.unit);
+  };
   for (const b of v.bereiche) {
     const lb = l.bereiche.find((y) => y.z === b.z)!;
     for (const typ of lb.typen) if (typ !== b.typ || b.leer) weg.push(`${b.z} ${PRAEFIX[typ]}`);
-    if (b.kpi) {
-      werte.set(`${b.z}.titel`, b.kpi.title); werte.set(`${b.z}.untertitel`, b.kpi.subtitle); werte.set(`${b.z}.wert`, b.kpi.value);
-      werte.set(`${b.z}.delta`, b.kpi.delta ?? ''); werte.set(`${b.z}.fuss`, b.kpi.details); werte.set(`${b.z}.einheit`, b.kpi.unit);
-    } else if (b.diagramm) {
+    if (b.kpi) kachel(b.z, b.kpi);
+    else if (b.zahl) kachel(b.z, b.zahl);
+    else if (b.diagramm) {
       werte.set(`${b.z}.titel`, b.diagramm.titel);
       // nur die Variante zur Art bleibt; ältere Vorlagen ohne Kombi: dann bleibt keine (Bereich ohne Diagramm)
       for (const [art, name] of Object.entries(VARIANTE)) if (art !== b.diagramm.art) weg.push(`${b.z} Diagramm ${name}`);
@@ -80,6 +146,30 @@ export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: Folie
       werte.set(`${b.z}.titel`, b.tabelle.titel);
     } else if (b.text) {
       werte.set(`${b.z}.text`, b.text);
+    } else if (b.agenda) {
+      werte.set(`${b.z}.agenda`, b.agenda.map((x) => `${x.nr}\u2003${x.titel}`).join('\n') || 'Keine Tagesordnungspunkte');
+    } else if (b.aufgaben) {
+      werte.set(`${b.z}.titel`, b.aufgaben.titel);
+    } else if (b.beschluss) {
+      const x = b.beschluss, zahl = (n: number | null) => (n == null ? '–' : String(n));
+      werte.set(`${b.z}.nr`, x.nr); werte.set(`${b.z}.text`, x.text); werte.set(`${b.z}.ja`, zahl(x.ja)); werte.set(`${b.z}.nein`, zahl(x.nein));
+      werte.set(`${b.z}.enthaltung`, zahl(x.enthaltung)); werte.set(`${b.z}.ergebnis`, x.ergebnis ? ERGEBNIS_TEXT[x.ergebnis] : 'ohne Ergebnis');
+    } else if (b.personen) {
+      werte.set(`${b.z}.titel`, b.personen.titel);
+      const liste = b.personen.weitere ? [...b.personen.liste, { name: `… und ${b.personen.weitere} weitere`, zusatz: '' }] : b.personen.liste;
+      // gleichmäßig auf bis zu 3 Spalten verteilen (je Person zwei Absätze: Name, Zusatz)
+      const spalten = Math.max(1, Math.min(3, Math.ceil(liste.length / PERSONEN_SPALTE)));
+      const je = Math.ceil(liste.length / spalten) || 1;
+      for (let i = 1; i <= 3; i++) {
+        const teil = liste.slice((i - 1) * je, i * je);
+        if (!teil.length && i > 1) weg.push(`${b.z} Personen ${i}`);
+        werte.set(`${b.z}.personen${i}`, teil.length ? teil.map((p) => `${p.name}\n${p.zusatz || ' '}`).join('\n') : (i === 1 ? 'Keine Personen' : ''));
+      }
+    } else if (b.zeitstrahl) {
+      const n = b.zeitstrahl.length;
+      b.zeitstrahl.forEach((m, i) => { werte.set(`${b.z}.datum${i + 1}`, m.datum); werte.set(`${b.z}.text${i + 1}`, m.text); });
+      for (let i = n + 1; i <= ZEITSTRAHL_MAX; i++) weg.push(`${b.z} Zeit ${i}`);
+      if (!n) weg.push(`${b.z} Zeit`);
     }
   }
   formenEntfernen(t, neu, weg);
@@ -91,10 +181,31 @@ export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: Folie
       const d = diagramme.get(z), vd = v.bereiche.find((b) => b.z === z)?.diagramm;
       return d && vd ? { ...d, serien: d.serien.map((s, i) => ({ ...s, typ: s.typ ?? vd.serien[i]?.typ })) } : d;
     },
-    tabelle: (z) => { const tb = v.bereiche.find((b) => b.z === z)?.tabelle; return tb ? { kopf: tb.kopf, zeilen: tb.zeilen } : undefined; },
+    tabelle: (z) => {
+      const b = v.bereiche.find((x) => x.z === z);
+      if (b?.aufgaben) return aufgabenTabelle(b.aufgaben);
+      return b?.tabelle ? { kopf: b.tabelle.kopf, zeilen: b.tabelle.zeilen } : undefined;
+    },
   }, neu);
   for (const b of v.bereiche) {
     if (b.kpi) schriftFarbe(t, neu, `${b.z} Kachel Wert`, STATUS_FARBE[b.kpi.state] ?? STATUS_FARBE.None);
+    if (b.zahl) schriftFarbe(t, neu, `${b.z} Zahl Wert`, STATUS_FARBE[b.zahl.state] ?? STATUS_FARBE.None);
+    if (b.beschluss?.ergebnis) schriftFarbe(t, neu, `${b.z} Beschluss Ergebnis`, b.beschluss.ergebnis === 'ANGENOMMEN' ? STATUS_FARBE.Positive : STATUS_FARBE.Negative);
+    if (b.agenda) {
+      // dieser TOP fett und orange; Schriftgröße nach Zahl der Punkte
+      const sz = agendaGroesse(b.agenda.length), aktiv = b.agenda.findIndex((x) => x.aktiv);
+      absaetzeAendern(t, neu, `${b.z} Agenda`, (p, i) => absatzFormat(p, i === aktiv ? { sz, fett: true, farbe: HERVOR } : { sz }));
+    }
+    if (b.personen) {
+      // Name fett, Zusatz klein und grau
+      for (let s = 1; s <= 3; s++) absaetzeAendern(t, neu, `${b.z} Personen ${s}`, (p, i) => absatzFormat(p, i % 2 ? { sz: 1200, fett: false, farbe: GRAU } : { fett: true }));
+    }
+    if (b.zeitstrahl && b.zeitstrahl.length && b.zeitstrahl.length < ZEITSTRAHL_MAX) {
+      // Meilensteine gleichmäßig über die Breite des Bereichs verteilen (Vorlage: 6 Plätze)
+      const lb = l.bereiche.find((y) => y.z === b.z)!;
+      const w = ((INHALT_X1 - INHALT_X0) * lb.w) / 100, n = b.zeitstrahl.length;
+      for (let i = 1; i <= n; i++) formenVerschieben(t, neu, `${b.z} Zeit ${i}`, Math.round(w * ((i - 0.5) / n - (i - 0.5) / ZEITSTRAHL_MAX) * EMU));
+    }
     if (b.diagramm) {
       const ch = diagrammTeil(t, neu, b.z);
       if (ch) teilSetzen(t, ch, reihenFarben(teilText(t, ch), b.diagramm.serien.map((s) => ({ farbe: s.farbe, gestrichelt: s.gestrichelt, typ: s.typ }))));
@@ -109,4 +220,3 @@ export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: Folie
   if (np && t.has(np)) teilSetzen(t, np, texteErsetzen(teilText(t, np), (k) => werte.get(k)));
   return { pfad: neu, hinweise };
 }
-

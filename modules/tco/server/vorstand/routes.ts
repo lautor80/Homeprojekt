@@ -83,9 +83,13 @@ const folieSchema = z.object({
   layout: z.string().max(10), titel: z.string().max(200).default(''), kopf: z.string().max(200).nullish(),
   jahr: z.coerce.number().int().min(2000).max(2100).nullish(), notizen: z.string().max(10_000).nullish(),
   bereiche: z.array(z.object({
-    z: z.string().max(2), typ: z.enum(['KENNZAHL', 'DIAGRAMM', 'TABELLE', 'TEXT', 'BILD']), schluessel: z.string().max(60).nullish(),
-    daten: festwerteSchema.nullish(),
+    z: z.string().max(2), typ: z.enum(['KENNZAHL', 'DIAGRAMM', 'TABELLE', 'TEXT', 'BILD', 'ZAHL', 'AGENDA', 'AUFGABEN', 'BESCHLUSS', 'PERSONEN', 'ZEITSTRAHL']),
+    schluessel: z.string().max(60).nullish(), daten: festwerteSchema.nullish(),
     text: z.string().max(10_000).nullish(), anlage_id: z.coerce.number().int().positive().nullish(),
+    // Vorjahr (Katalog-Typen), Beschluss-Eintrag des TOP, Quelle automatischer Inhalte (praesentation/layouts.ts QUELLEN)
+    versatz: z.union([z.literal(0), z.literal(-1)]).nullish().transform((x) => x ?? undefined),
+    eintrag_id: z.coerce.number().int().positive().nullish(),
+    quelle: z.enum(['JUBILARE', 'VORSTAND', 'TEXT', 'KALENDER', 'TOP', 'SITZUNG']).nullish(),
   })).max(10).default([]),
 });
 const eintragSchema = z.object({

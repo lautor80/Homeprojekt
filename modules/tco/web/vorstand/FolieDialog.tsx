@@ -1,26 +1,42 @@
 /**
- * Pflegemaske einer Folie (Eintragsart FOLIE im Tagesordnungspunkt): Titel, Kopfzeile, Jahr, Layout (10 Layouts als
- * Miniaturen), Inhalt je Bereich (Kennzahl, Diagramm, Tabelle aus dem Katalog der Präsentationen, Text, Bild aus den
- * Anlagen) und Sprechernotizen – rechts die Voransicht, wie sie in PowerPoint erscheint.
+ * Pflegemaske einer Folie (Eintragsart FOLIE im Tagesordnungspunkt): Titel, Kopfzeile, Jahr, Layout (24 Layouts als
+ * Miniaturen), Inhalt je Bereich (Kennzahl, Große Zahl, Diagramm, Tabelle aus dem Katalog der Präsentationen – je mit
+ * Schalter „Vorjahr“ –, Text, Bild aus den Anlagen, Beschluss des TOP, Quelle für Personen/Zeitstrahl/Aufgaben,
+ * Tagesordnung automatisch) und Sprechernotizen – rechts die Voransicht, wie sie in PowerPoint erscheint.
  * Diagramm-Bereiche können Festwerte tragen („Zur Folie“ aus einem Diagramm ohne Katalog-Eintrag, `daten`): Sie stehen als
  * erste Auswahl „Festwerte: …“ im Inhalt; die Wahl eines Katalog-Diagramms ersetzt sie.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Dialog, Input, MessageStrip, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
+import { Button, CheckBox, Dialog, Input, MessageStrip, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { toast } from '@core/toast';
 import { herunterladen } from '../praesentation/Praesentationen';
 import {
-  BEREICH_TYPEN, LAYOUTS, downloadText, folieNormalisieren, folienUrl, layoutVon, leereBereiche,
+  BEREICH_TYPEN, KATALOG_TYPEN, LAYOUTS, QUELLEN, downloadText, folieNormalisieren, folienUrl, layoutVon, leereBereiche, quelleVon,
   type BereichTyp, type DiagrammArt, type FolieBereich, type FolieDaten, type FolienDownload, type FolienKatalog, type KatalogEintrag,
+  type Quelle, type QuelleTyp,
 } from './folien';
 import { FolieVoransicht, LayoutMini, useFolienVoransicht } from './FolieVoransicht';
 import { VS, type Anlage, type Eintrag, type SitzungDetail, type Top } from './typen';
 import './vorstand.css';
 
-const KATALOG_ART: Partial<Record<BereichTyp, keyof Omit<FolienKatalog, 'layouts'>>> = { KENNZAHL: 'kpis', DIAGRAMM: 'diagramme', TABELLE: 'tabellen' };
+const KATALOG_ART: Partial<Record<BereichTyp, keyof Omit<FolienKatalog, 'layouts'>>> = { KENNZAHL: 'kpis', ZAHL: 'kpis', DIAGRAMM: 'diagramme', TABELLE: 'tabellen' };
+/** Hinweise unter automatischen Inhalten */
+const AUTO_HILFE: Partial<Record<Quelle | 'AGENDA', string>> = {
+  AGENDA: 'Automatisch: alle Tagesordnungspunkte der Sitzung, dieser Punkt hervorgehoben.',
+  JUBILARE: 'Vereinsjubiläen seit der letzten Generalversammlung bis zum Tag dieser Sitzung (ohne frühere GV: 12 Monate).',
+  VORSTAND: 'Mitglieder der Vorstandsgruppe mit Rolle.',
+  KALENDER: 'Bis zu 6 Termine des Vereinskalenders ab dem Sitzungstag für 6 Monate (ohne Training, Mannschaftsspiele und Abgesagtes).',
+  TOP: 'Nicht erledigte Aufgaben dieses Tagesordnungspunkts als Tabelle Aufgabe · Verantwortlich · Fällig.',
+  SITZUNG: 'Nicht erledigte Aufgaben aller Tagesordnungspunkte der Sitzung (mit TOP-Nummer).',
+};
+/** Eingabehilfe für eigene Listen */
+const TEXT_HILFE: Partial<Record<QuelleTyp, string>> = {
+  PERSONEN: 'Je Zeile eine Person: „Name – Zusatz“ (z. B. Rolle), höchstens 24.',
+  ZEITSTRAHL: 'Je Zeile ein Termin: „TT.MM.JJJJ Text“, höchstens 6.',
+};
 const leerBereich = (z: string, typ: BereichTyp): FolieBereich => ({ z, typ, schluessel: null, text: null, anlage_id: null });
 const ART_TEXT: Record<DiagrammArt, string> = { LINIE: 'Linie', SAEULEN: 'Säulen', KOMBI: 'Kombi' };
 /** Wert der Auswahl „Festwerte“ im Inhalt eines Diagramm-Bereichs */
@@ -62,6 +78,9 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
   const vorschau = useFolienVoransicht(anfrage, 400);
   const lay = layoutVon(layout);
   const leer = leereBereiche(folie);
+
+  /** Beschlüsse dieses TOP (Auswahl für den Bereich „Beschluss“) */
+  const beschluesse = useMemo(() => top.eintraege.filter((e) => e.art === 'BESCHLUSS'), [top.eintraege]);
 
   /** Bilder: Anlagen dieses TOP, dann der Sitzung (nur hochgeladene Bilder, keine Verknüpfungen) */
   const bilder = useMemo(() => {
@@ -142,6 +161,7 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
               const typen = lb?.typen ?? [b.typ];
               const liste = katalogListe(b.typ);
               const fest = b.typ === 'DIAGRAMM' && !b.schluessel && b.daten ? b.daten : null;
+              const nb = folie.bereiche.find((x) => x.z === b.z);
               return (
                 <div key={b.z} className="portal-vs__folie-zeile">
                   <span className={`portal-vs__folie-buchstabe portal-vs__folie-typ--${b.typ.toLowerCase()}`} aria-label={`Bereich ${b.z}`}>{b.z}</span>
@@ -178,13 +198,46 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
                         ))}
                       </Select>
                     )}
+                    {KATALOG_TYPEN.includes(b.typ) && !fest && (
+                      <CheckBox text={`Vorjahr (${katalogJahr - 1})`} checked={nb?.versatz === -1} accessibleName={`Vorjahr Bereich ${b.z}`}
+                                onChange={(e) => bereichSetzen(b.z, { versatz: e.target.checked ? -1 : 0 })} />
+                    )}
                     {b.typ === 'TEXT' && (
                       <>
                         <TextArea rows={lb && lb.h >= 60 ? 5 : 3} value={b.text ?? ''} growing growingMaxRows={14} accessibleName={`Text Bereich ${b.z}`}
+                                  placeholder={lb?.auto ? `leer = ${lb.auto}` : undefined}
                                   onInput={(e) => bereichSetzen(b.z, { text: e.target.value })} />
-                        <span className="portal-muted portal-vs__folie-hilfe">Zeilen mit „- “ werden Aufzählungspunkte.</span>
+                        <span className="portal-muted portal-vs__folie-hilfe">Zeilen mit „- “ werden Aufzählungspunkte.{lb?.auto ? ` Leer: ${lb.auto}.` : ''}</span>
                       </>
                     )}
+                    {b.typ === 'AGENDA' && <span className="portal-muted portal-vs__folie-hilfe">{AUTO_HILFE.AGENDA}</span>}
+                    {b.typ === 'BESCHLUSS' && (
+                      beschluesse.length ? (
+                        <Select accessibleName={`Beschluss Bereich ${b.z}`} onChange={(e) => { const id = Number((e.detail.selectedOption as HTMLElement).dataset.e); bereichSetzen(b.z, { eintrag_id: id || null }); }}>
+                          <Option data-e="" selected={!b.eintrag_id}>– Beschluss wählen –</Option>
+                          {b.eintrag_id && !beschluesse.some((x) => x.id === b.eintrag_id) && <Option data-e={String(b.eintrag_id)} selected>Beschluss {b.eintrag_id} (nicht in diesem TOP)</Option>}
+                          {beschluesse.map((x) => <Option key={x.id} data-e={String(x.id)} selected={b.eintrag_id === x.id}>{`${x.nr ?? 'Beschluss'} · ${x.text.replace(/[*_~]/g, '').slice(0, 80)}`}</Option>)}
+                        </Select>
+                      ) : <span className="portal-muted portal-vs__folie-hilfe">Dieser Tagesordnungspunkt hat noch keinen Beschluss – zuerst einen Beschluss erfassen.</span>
+                    )}
+                    {(b.typ === 'PERSONEN' || b.typ === 'ZEITSTRAHL' || b.typ === 'AUFGABEN') && (() => {
+                      const typ = b.typ as QuelleTyp;
+                      const q = quelleVon(typ, b.quelle) as Quelle;
+                      return (
+                        <>
+                          <Select accessibleName={`Quelle Bereich ${b.z}`} onChange={(e) => bereichSetzen(b.z, { quelle: (e.detail.selectedOption as HTMLElement).dataset.q as Quelle })}>
+                            {Object.entries(QUELLEN[typ]).map(([k, t]) => <Option key={k} data-q={k} selected={q === k}>{t}</Option>)}
+                          </Select>
+                          {q === 'TEXT' ? (
+                            <>
+                              <TextArea rows={4} value={b.text ?? ''} growing growingMaxRows={14} accessibleName={`Liste Bereich ${b.z}`}
+                                        onInput={(e) => bereichSetzen(b.z, { text: e.target.value })} />
+                              <span className="portal-muted portal-vs__folie-hilfe">{TEXT_HILFE[typ]}</span>
+                            </>
+                          ) : <span className="portal-muted portal-vs__folie-hilfe">{AUTO_HILFE[q]}</span>}
+                        </>
+                      );
+                    })()}
                     {b.typ === 'BILD' && (
                       bilder.length ? (
                         <Select accessibleName={`Bild Bereich ${b.z}`} onChange={(e) => { const a = Number((e.detail.selectedOption as HTMLElement).dataset.a); bereichSetzen(b.z, { anlage_id: a || null }); }}>

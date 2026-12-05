@@ -50,9 +50,12 @@ export interface Ehrungen {
   vermerkbar: boolean;
 }
 
-export async function ehrungenLesen(db: Db, id: number, heute: string): Promise<Ehrungen> {
+/**
+ * Vereinsjubiläen seit der letzten (ordentlichen) Generalversammlung vor dieser Sitzung bis einschließlich ihres Tages –
+ * für jede Sitzungsart (auch Folien „Personen“ in Vorstandssitzungen). Ohne frühere GV: ein Jahr zurück.
+ */
+export async function jubilareSeitGv(db: Db, id: number, heute: string) {
   const s = await sitzungKurz(db, id);
-  if (!istGv(s.art)) throw new BusinessError('Ehrungsvorschläge gibt es nur für Generalversammlungen.');
   const [vor] = await db`
     select x.id, x.jahr, x.lfd, x.reihe, x.d::text as datum from (
       select s.id, s.jahr, s.lfd, s.reihe, coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) as d
@@ -65,11 +68,19 @@ export async function ehrungenLesen(db: Db, id: number, heute: string): Promise<
   for (let j = Number(zeitraum.von.slice(0, 4)); j <= Number(zeitraum.bis.slice(0, 4)); j++) {
     anlaesse.push(...vereinsjubilaeen(personen, j, stufen, heute).filter((a) => a.datum >= zeitraum.von && a.datum <= zeitraum.bis));
   }
+  return {
+    sitzung: s, zeitraum, anlaesse,
+    letzte_gv: vor ? { id: Number(vor.id), nr: sitzungNr(Number(vor.jahr), Number(vor.lfd), vor.reihe as string), datum: vor.datum as string } : null,
+  };
+}
+
+export async function ehrungenLesen(db: Db, id: number, heute: string): Promise<Ehrungen> {
+  const { sitzung: s, zeitraum, anlaesse, letzte_gv } = await jubilareSeitGv(db, id, heute);
+  if (!istGv(s.art)) throw new BusinessError('Ehrungsvorschläge gibt es nur für Generalversammlungen.');
   const geehrt = new Map((await db`select adrnr, zahl, geehrt_am::text as geehrt_am from tco.ehrungen where art = 'JUBILAEUM'`)
     .map((r) => [`${r.adrnr}|${r.zahl}`, r.geehrt_am as string]));
   return {
-    zeitraum,
-    letzte_gv: vor ? { id: Number(vor.id), nr: sitzungNr(Number(vor.jahr), Number(vor.lfd), vor.reihe as string), datum: vor.datum as string } : null,
+    zeitraum, letzte_gv,
     vorschlaege: anlaesse.map((a) => ({
       adrnr: a.adrnr, name: a.name, mitglnrn: a.mitglnrn, jahre: a.zahl, datum: a.datum, eintritt: a.basis, geehrt_am: geehrt.get(`${a.adrnr}|${a.zahl}`) ?? null,
     })),

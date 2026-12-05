@@ -6,8 +6,9 @@ import type { BereichTyp, FolieDaten, FolieDiagrammArt, Layout } from '../../ser
 import { VS } from './typen';
 
 export {
-  BEREICH_TYPEN, FESTWERTE_MAX, LAYOUTS, layoutVon, folieNormalisieren, leereBereiche,
+  AUTO_TEXT, BEREICH_TYPEN, FESTWERTE_MAX, KATALOG_TYPEN, LAYOUTS, QUELLEN, layoutVon, folieNormalisieren, leereBereiche, quelleVon,
   type BereichTyp, type FolieBereich, type FolieDaten, type FolieDiagrammArt, type FolieDiagrammDaten, type Layout, type LayoutBereich,
+  type Quelle, type QuelleTyp,
 } from '../../server/praesentation/layouts';
 
 /** Art eines Diagramms: Linien, Säulen oder Kombi (Säulen an der linken Achse + Linien an der rechten Achse) */
@@ -39,6 +40,17 @@ export type VorschauBereich = { z: string; typ: BereichTyp; leer: boolean } & {
   /** Zeilen mit „• “ sind Aufzählungspunkte */
   text?: string;
   bild?: { anlage_id: number; dateiname: string; url: string };
+  /** Große Zahl (Kennzahl aus dem Katalog) */
+  zahl?: VorschauKpi;
+  /** alle TOPs der Sitzung; aktiv = TOP der Folie */
+  agenda?: { nr: number; titel: string; aktiv: boolean }[];
+  /** offene Aufgaben; top_nr nur bei Quelle „ganze Sitzung“ */
+  aufgaben?: { titel: string; zeilen: { text: string; verantwortlich: string; faellig: string; top_nr: number | null }[] };
+  beschluss?: { nr: string; text: string; ja: number | null; nein: number | null; enthaltung: number | null; ergebnis: 'ANGENOMMEN' | 'ABGELEHNT' | null };
+  personen?: { titel: string; liste: { name: string; zusatz: string }[]; weitere: number };
+  zeitstrahl?: { datum: string; text: string }[];
+  /** Jahr der Zahlen, wenn es vom Jahr der Folie abweicht (Vorjahr) */
+  jahr?: number;
 };
 export interface FolieVoransicht {
   layout: string; titel: string; kopf: string; fuss: string; hinweise: string[];
@@ -73,8 +85,8 @@ export const folienUrl = {
 
 /** Antwort von GET /vorstand/folien/ziele: nicht freigegebene Sitzungen (neueste zuerst) mit ihren TOP */
 export interface FolienZiel { id: number; nr: string; titel: string; art: string; datum: string; tops: { id: number; nr: number; titel: string }[] }
-/** Layouts mit Diagrammbereich (für „Zur Folie“); Vorgabe L04 */
-export const DIAGRAMM_LAYOUTS = ['L04', 'L05', 'L06', 'L07', 'L09'] as const;
+/** Layouts mit Diagrammbereich (für „Zur Folie“); Vorgabe L04. L15: Katalog-Diagramm links als Vorjahr, rechts aktuell */
+export const DIAGRAMM_LAYOUTS = ['L04', 'L05', 'L06', 'L07', 'L09', 'L14', 'L15', 'L19', 'L20'] as const;
 
 /** Meldung nach einem Download: „2 Folien heruntergeladen.“ und Hinweise des Servers */
 export const downloadText = (r: FolienDownload) =>
