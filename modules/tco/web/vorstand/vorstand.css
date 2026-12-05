@@ -378,3 +378,10 @@
 .portal-vs__zf-rahmen:hover > .portal-vs__zf-ecke, .portal-vs__zf-ecke:focus-within, .portal-vs__zf-ecke:focus { opacity: 1; }
 @media (hover: none) { .portal-vs__zf-knopf.portal-vs__zf-ecke { opacity: 1; } }
 .portal-vs__zf-dialog { display: flex; flex-direction: column; gap: 0.5rem; }
+
+/* Tabelle als Karte (z. B. „Kontostände Geldkonten“, TabellenForm.karte): randlose Zeilen, nur Trennlinien aus den Zeilenstilen */
+.portal-vs__folie-tabelle--karte th, .portal-vs__folie-tabelle--karte td { border-bottom: 0; padding-top: 4px; padding-bottom: 4px; }
+.portal-vs__folie-tabelle td[colspan] { max-width: none; }
+/* „Zur Folie“ an einer Kachel/Karte im Raster: Rahmen und Karte füllen die Zelle (gleich hohe Kacheln) */
+.portal-vs__zf-rahmen--fuellen { display: flex; flex-direction: column; }
+.portal-vs__zf-rahmen--fuellen > .portal-section { flex: 1 1 auto; }

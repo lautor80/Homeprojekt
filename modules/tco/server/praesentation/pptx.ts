@@ -8,10 +8,14 @@
  *                  Kombidiagramm (Säulen- und Linienblock in einem Diagramm): Reihen mit typ 'linie' kommen in den
  *                  Linienblock, die übrigen in den Säulenblock.
  *   Tabellen       Objekt mit {{TABELLE}} bzw. {{TABELLE:SCHLUESSEL}}: Kopfzeile und Zeilen aus den Daten, Format der
- *                  ersten (Kopf) und zweiten Zeile (Daten) der Vorlage.
+ *                  ersten (Kopf) und zweiten Zeile (Daten) der Vorlage; dazu optional Zeilenstile (fett, Farbe, klein/grau,
+ *                  Trennlinie, über alle Spalten), ohne Kopfzeile, randlos als Karte, rechtsbündige Spalten, Breiten.
  *   Folien         klonen (inkl. Diagrammen), entfernen, Reihenfolge – für den Sammelkorb.
  */
 import { entpacken, packen } from '../../../../server/src/lib/zip.js';
+import { breitenAus, zellFarbe, zellStil, type TabellenForm, type ZellStil, type ZeilenStil } from './tabelle-stil.js';
+
+export type { TabellenForm, ZellStil, ZeilenStil } from './tabelle-stil.js';
 
 export type Teile = Map<string, Buffer>;
 /** Reihentyp: nur für Kombidiagramme von Bedeutung (fehlt = nach Art des Diagramms, im Kombidiagramm Säulen) */
@@ -27,7 +31,8 @@ export interface DiagrammAufbau {
   reihen: { farbe: string; gestrichelt: boolean; achse: 'L' | 'R'; ziel?: boolean; leer?: number[] }[];
 }
 export interface Diagramm { kategorien: string[]; serien: { name: string; werte: number[]; typ?: ReihenTyp }[]; aufbau?: DiagrammAufbau }
-export interface Tabelle { kopf: string[]; zeilen: string[][] }
+/** Tabelle; Zeilenstile, ohne Kopfzeile, Kartenform, Ausrichtung, Breiten: TabellenForm (tabelle-stil.ts) */
+export interface Tabelle extends TabellenForm { kopf: string[]; zeilen: string[][] }
 
 const REL_CHART = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart';
 const REL_SLIDE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide';
@@ -305,12 +310,92 @@ function zelle(tc: string, text: string): string {
   const neuP = `<a:p>${ppr}<a:r>${rpr}<a:t>${esc(text)}</a:t></a:r></a:p>`;
   return tc.replace(/(<a:txBody>[\s\S]*?)(<a:p>[\s\S]*<\/a:p>|<a:p [\s\S]*<\/a:p>)([\s\S]*?<\/a:txBody>)/, (_m, a, _b, c) => `${a}${neuP}${c}`);
 }
-function zeile(tr: string, werte: string[]): string {
-  const tcs = [...tr.matchAll(/<a:tc\b[^>]*>[\s\S]*?<\/a:tc>/g)].map((m) => m[0]);
-  const kopf = /^<a:tr\b[^>]*>/.exec(tr)![0];
-  return `${kopf}${werte.map((w, i) => zelle(tcs[Math.min(i, tcs.length - 1)], w)).join('')}</a:tr>`;
+/** Rahmenlinie einer Zelle (lnL/lnR/lnT/lnB): ohne (noFill) oder durchgezogen in Farbe und Stärke */
+const linie = (tag: string, farbe?: string, w = 12700) => (farbe
+  ? `<a:${tag} w="${w}" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:srgbClr val="${farbe}"/></a:solidFill><a:prstDash val="solid"/></a:${tag}>`
+  : `<a:${tag} w="0"><a:noFill/></a:${tag}>`);
+/** Farbe der Trennlinien (wie sapList_BorderColor, etwas kräftiger) */
+const TRENNLINIE = 'A9A9A9';
+
+interface ZellForm { stil: ZellStil; rechts: boolean; karte: boolean; linieOben: boolean; einzug: boolean }
+
+/** Format einer Zelle setzen: Schrift (fett, Farbe, klein), Ausrichtung, Einzug, Rahmen (Karte randlos, Trennlinie oben) */
+function zelleFormat(tc: string, f: ZellForm): string {
+  let x = tc;
+  const s = f.stil;
+  const farbe = zellFarbe(s);
+  if (s.fett !== undefined || s.klein || farbe) {
+    x = x.replace(/<a:rPr\b([^>]*?)(\/>|>([\s\S]*?)<\/a:rPr>)/, (_m, attr: string, _zu: string, inhalt: string | undefined) => {
+      let a = attr;
+      if (s.fett !== undefined) a = `${a.replace(/\s+b="[01]"/, '')} b="${s.fett ? 1 : 0}"`;
+      if (s.klein) {
+        const sz = Number(/\bsz="(\d+)"/.exec(a)?.[1] ?? 1100);
+        a = `${a.replace(/\s+sz="\d+"/, '')} sz="${Math.max(700, Math.round((sz * 0.8) / 50) * 50)}"`;
+      }
+      let kinder = inhalt ?? '';
+      if (farbe) kinder = `<a:solidFill><a:srgbClr val="${farbe}"/></a:solidFill>${kinder.replace(/<a:solidFill>[\s\S]*?<\/a:solidFill>/, '')}`;
+      return kinder ? `<a:rPr${a}>${kinder}</a:rPr>` : `<a:rPr${a}/>`;
+    });
+  }
+  if (f.rechts || f.einzug) {
+    const setz = (attr: string) => {
+      let a = attr;
+      if (f.rechts) a = `${a.replace(/\s+algn="\w+"/, '')} algn="r"`;
+      if (f.einzug) a = `${a.replace(/\s+marL="-?\d+"/, '')} marL="182880"`;
+      return a;
+    };
+    x = /<a:pPr\b/.test(x)
+      ? x.replace(/<a:pPr\b([^>]*?)(\/?)>/, (_m, attr: string, zu: string) => `<a:pPr${setz(attr)}${zu}>`)
+      : x.replace(/<a:p>/, `<a:p><a:pPr${setz('')}/>`);
+  }
+  if (f.karte || f.linieOben) {
+    const oben = f.linieOben ? linie('lnT', TRENNLINIE) : undefined;
+    x = x.replace(/<a:tcPr\b([^>]*?)(\/>|>([\s\S]*?)<\/a:tcPr>)/, (_m, attr: string, _zu: string, inhalt: string | undefined) => {
+      let kinder = inhalt ?? '';
+      if (f.karte) {
+        // randlos: alle Linien weg, nur die Trennlinie oben (falls gewünscht); keine Füllung
+        kinder = kinder.replace(/<a:ln[LRTB]\b[^>]*\/>|<a:ln([LRTB])\b[^>]*>[\s\S]*?<\/a:ln\1>/g, '').replace(/<a:solidFill>[\s\S]*?<\/a:solidFill>/g, '');
+        kinder = `${linie('lnL')}${linie('lnR')}${oben ?? linie('lnT')}${linie('lnB')}${kinder}`;
+      } else if (oben) {
+        kinder = /<a:lnT\b/.test(kinder)
+          ? kinder.replace(/<a:lnT\b[^>]*\/>|<a:lnT\b[^>]*>[\s\S]*?<\/a:lnT>/, oben)
+          : kinder.replace(/^(\s*(?:<a:lnL\b[^>]*\/>|<a:lnL\b[^>]*>[\s\S]*?<\/a:lnL>)?\s*(?:<a:lnR\b[^>]*\/>|<a:lnR\b[^>]*>[\s\S]*?<\/a:lnR>)?)/, `$1${oben}`);
+      }
+      return `<a:tcPr${attr}>${kinder}</a:tcPr>`;
+    });
+  }
+  return x;
 }
-/** Tabelle (a:tbl) aus Daten: Spaltenbreite gleichmäßig über die bisherige Gesamtbreite */
+
+interface ZeilenForm { stil?: ZeilenStil | null; rechts?: number[]; karte?: boolean; spalten: number }
+
+/** Zeile aus der Vorlagenzeile: Zelle i bekommt das Format der Vorlagenzelle i (überzählige: der letzten) und den Stil */
+function zeile(tr: string, werte: string[], form?: ZeilenForm): string {
+  const tcs = [...tr.matchAll(/<a:tc\b[^>]*>[\s\S]*?<\/a:tc>/g)].map((m) => m[0]);
+  let kopf = /^<a:tr\b[^>]*>/.exec(tr)![0];
+  if (!form) return `${kopf}${werte.map((w, i) => zelle(tcs[Math.min(i, tcs.length - 1)], w)).join('')}</a:tr>`;
+  const st = form.stil ?? undefined;
+  // Karte: etwas niedrigere Zeilen (kleine Zeilen noch niedriger) – PowerPoint vergrößert bei Bedarf
+  if (form.karte) kopf = kopf.replace(/\bh="\d+"/, `h="${st?.klein ? 201168 : 265176}"`);
+  const zellen = werte.map((w, i) => {
+    let tc = zelle(tcs[Math.min(i, tcs.length - 1)], st?.spannen && i > 0 ? '' : w);
+    const hatForm = !!(st || form.rechts?.length || form.karte);
+    if (hatForm) {
+      tc = zelleFormat(tc, {
+        stil: zellStil(st, i), rechts: !(st?.spannen) && !!form.rechts?.includes(i), karte: !!form.karte,
+        linieOben: !!st?.linieOben, einzug: !!st?.einzug && i === 0,
+      });
+    }
+    // über alle Spalten: erste Zelle gridSpan, die übrigen hMerge
+    if (st?.spannen && form.spalten > 1) tc = tc.replace(/^<a:tc\b[^>]*>/, i === 0 ? `<a:tc gridSpan="${form.spalten}">` : '<a:tc hMerge="1">');
+    return tc;
+  });
+  return `${kopf}${zellen.join('')}</a:tr>`;
+}
+/**
+ * Tabelle (a:tbl) aus Daten: Spaltenbreite gleichmäßig über die bisherige Gesamtbreite (bzw. nach `breiten`);
+ * Zeilenstile, ohne Kopfzeile, Karte und rechtsbündige Spalten aus der TabellenForm.
+ */
 export function tabelleFuellen(rahmenXml: string, d: Tabelle, maxZeilen = 14): string {
   const spalten = Math.max(1, d.kopf.length);
   const breiten = [...rahmenXml.matchAll(/<a:gridCol w="(\d+)"/g)].map((m) => Number(m[1]));
@@ -318,12 +403,24 @@ export function tabelleFuellen(rahmenXml: string, d: Tabelle, maxZeilen = 14): s
   const trs = [...rahmenXml.matchAll(/<a:tr\b[^>]*>[\s\S]*?<\/a:tr>/g)].map((m) => m[0]);
   if (!trs.length) return rahmenXml;
   const kopfTr = trs[0], datenTr = trs[1] ?? trs[0];
-  const zeilen = d.zeilen.length > maxZeilen ? [...d.zeilen.slice(0, maxZeilen - 1), [`… und ${d.zeilen.length - maxZeilen + 1} weitere`]] : d.zeilen;
+  const max = d.maxZeilen ?? maxZeilen;
+  const gekuerzt = d.zeilen.length > max;
+  const zeilen = gekuerzt ? [...d.zeilen.slice(0, max - 1), [`… und ${d.zeilen.length - max + 1} weitere`]] : d.zeilen;
   // gleiche Spaltenzahl wie die Vorlage: deren Breiten bleiben (z. B. Aufgaben breit, Fällig schmal), sonst gleichmäßig
-  const w = breiten.length === spalten ? breiten : Array.from({ length: spalten }, () => Math.floor(gesamt / spalten));
+  const w = breitenAus(d.breiten, spalten, gesamt) ?? (breiten.length === spalten ? breiten : Array.from({ length: spalten }, () => Math.floor(gesamt / spalten)));
   const grid = `<a:tblGrid>${w.map((x) => `<a:gridCol w="${x}"/>`).join('')}</a:tblGrid>`;
-  const rows = [zeile(kopfTr, d.kopf), ...zeilen.map((z) => zeile(datenTr, Array.from({ length: spalten }, (_x, i) => z[i] ?? '')))].join('');
-  return rahmenXml.replace(/<a:tblGrid>[\s\S]*?<\/a:tblGrid>/, grid).replace(/(<a:tblGrid>[\s\S]*?<\/a:tblGrid>)[\s\S]*(<\/a:tbl>)/, `$1${rows}$2`);
+  const mitForm = !!(d.stile?.length || d.rechts?.length || d.karte);
+  const form = (i: number): ZeilenForm | undefined => (mitForm
+    ? { stil: gekuerzt && i === zeilen.length - 1 ? { grau: true, spannen: true } : d.stile?.[i], rechts: d.rechts, karte: d.karte, spalten }
+    : undefined);
+  const rows = [
+    ...(d.ohneKopf ? [] : [zeile(kopfTr, d.kopf, mitForm ? { rechts: d.rechts, spalten } : undefined)]),
+    ...zeilen.map((z, i) => zeile(datenTr, Array.from({ length: spalten }, (_x, j) => z[j] ?? ''), form(i))),
+  ].join('');
+  let out = rahmenXml.replace(/<a:tblGrid>[\s\S]*?<\/a:tblGrid>/, grid).replace(/(<a:tblGrid>[\s\S]*?<\/a:tblGrid>)[\s\S]*(<\/a:tbl>)/, `$1${rows}$2`);
+  // ohne Kopfzeile: die erste Zeile nicht als Kopf hervorheben (Tabellenformat der Vorlage)
+  if (d.ohneKopf) out = out.replace(/<a:tblPr\b([^>]*?)\bfirstRow="1"/, '<a:tblPr$1firstRow="0"');
+  return out;
 }
 
 export interface Fuellung {

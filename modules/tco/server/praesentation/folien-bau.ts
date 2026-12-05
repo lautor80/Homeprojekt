@@ -187,7 +187,10 @@ export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: Folie
     tabelle: (z) => {
       const b = v.bereiche.find((x) => x.z === z);
       if (b?.aufgaben) return aufgabenTabelle(b.aufgaben);
-      return b?.tabelle ? { kopf: b.tabelle.kopf, zeilen: b.tabelle.zeilen } : undefined;
+      // mit Zeilenstilen, ohne Kopfzeile, Karte, Ausrichtung, Breiten (TabellenForm)
+      if (!b?.tabelle) return undefined;
+      const { titel: _titel, ...tab } = b.tabelle;
+      return tab;
     },
   }, neu);
   for (const b of v.bereiche) {

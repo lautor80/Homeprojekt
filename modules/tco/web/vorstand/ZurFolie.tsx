@@ -2,6 +2,8 @@
  * „Zur Folie“ (Vertrag Teil 2, Abschnitt 4): kleiner Knopf an jedem Diagramm des Vereinsmoduls. Er legt im gewählten
  * Tagesordnungspunkt einer offenen Vorstandssitzung eine Folie (Eintragsart FOLIE) mit diesem Diagramm an –
  * als Katalog-Diagramm (`schluessel`, Live-Daten zum Sitzungsjahr) oder mit den Festwerten der Grafik (`daten`, Stand heute).
+ * Mit `typ` KENNZAHL bzw. TABELLE auch für Kacheln und Tabellen aus dem Katalog (immer mit `schluessel`): Layouts mit
+ * passendem Bereich (Kennzahl: L13 Große Zahl, L03, L06, L09; Tabelle: L08, L05, L07, L23), Bereich = der erste passende.
  *
  * Sichtbar nur mit tco.vorstand:folie und tco.vorstand:edit (Funktionsschalter „Folien in Sitzungen“ wirkt über die Rechte).
  * `FolienEcke` setzt den Knopf absolut in die rechte obere Ecke einer Grafik, ohne deren Layout zu verschieben;
@@ -26,7 +28,20 @@ import './vorstand.css';
 /** Festwerte direkt oder erst beim Klick gebaut (spart die Arbeit bei jedem Zeichnen der Grafik) */
 export type FestwerteQuelle = FolieDiagrammDaten | (() => FolieDiagrammDaten | null);
 /** Angaben einer Grafik für „Zur Folie“: Katalog-Diagramm (`schluessel`) oder Festwerte (`daten`); Titel, App (`quelle`) */
-export interface ZurFolieInfo { schluessel?: string; daten?: FestwerteQuelle; titel?: string; quelle?: string }
+export interface ZurFolieInfo {
+  schluessel?: string; daten?: FestwerteQuelle; titel?: string; quelle?: string;
+  /** Art des Inhalts (Vorgabe DIAGRAMM); KENNZAHL und TABELLE nur aus dem Katalog (`schluessel`) */
+  typ?: ZielTyp;
+}
+/** Art des Inhalts, den „Zur Folie“ anlegt */
+export type ZielTyp = 'DIAGRAMM' | 'KENNZAHL' | 'TABELLE';
+/** Layouts je Art (die erste ist die Vorgabe) */
+export const ZIEL_LAYOUTS: Record<ZielTyp, readonly string[]> = {
+  DIAGRAMM: DIAGRAMM_LAYOUTS,
+  KENNZAHL: ['L13', 'L03', 'L06', 'L09'],
+  TABELLE: ['L08', 'L05', 'L07', 'L23'],
+};
+const ZIEL_TEXT: Record<ZielTyp, string> = { DIAGRAMM: 'Diagramm', KENNZAHL: 'Kennzahl', TABELLE: 'Tabelle' };
 
 /** Farben der Vorlage (wie die Vereinsübersicht) – Festwerte brauchen Hex-Farben statt Theme-Variablen */
 export const FOLIEN_FARBE = { blau: '#0070F2', orange: '#E76500', gruen: '#188918', rot: '#BB0000', lila: '#7800A4' } as const;
@@ -67,12 +82,17 @@ export function folieInfo(eigen: ZurFolieInfo | false | undefined, vorgabe: ZurF
 }
 
 /** „Zur Folie“-Knopf in der rechten oberen Ecke einer Grafik (Rahmen position: relative, Knopf absolut) */
-export function FolienEcke({ zurFolie, maxWidth, children }: { zurFolie: ZurFolieInfo | null | undefined; maxWidth?: number | string; children: ReactNode }) {
+export function FolienEcke({ zurFolie, maxWidth, fuellen, children }: {
+  zurFolie: ZurFolieInfo | null | undefined; maxWidth?: number | string;
+  /** Inhalt (Karte) füllt die Höhe des Rahmens – z. B. Kacheln in einem Raster mit gleich hohen Zeilen */
+  fuellen?: boolean;
+  children: ReactNode;
+}) {
   if (!zurFolie) return <>{children}</>;
   return (
-    <div className="portal-vs__zf-rahmen" style={maxWidth !== undefined ? { maxWidth } : undefined}>
+    <div className={`portal-vs__zf-rahmen${fuellen ? ' portal-vs__zf-rahmen--fuellen' : ''}`} style={maxWidth !== undefined ? { maxWidth } : undefined}>
       {children}
-      <ZurFolie {...zurFolie} titel={zurFolie.titel || 'Diagramm'} className="portal-vs__zf-ecke" />
+      <ZurFolie {...zurFolie} titel={zurFolie.titel || ZIEL_TEXT[zurFolie.typ ?? 'DIAGRAMM']} className="portal-vs__zf-ecke" />
     </div>
   );
 }
@@ -89,8 +109,30 @@ export function diagrammZiele(l: Layout, katalog: boolean): string[] {
   return [...vorjahr, aktuell.z];
 }
 
-/** Typ je Bereich für die Miniatur: die Diagrammbereiche als Diagramm, die übrigen mit ihrer Vorgabe */
-function diagrammTypen(l: Layout, katalog: boolean): Partial<Record<string, BereichTyp>> {
+/**
+ * Bereich und Bereichstyp für eine Kennzahl bzw. Tabelle: der erste Bereich, der den Typ erlaubt (Kennzahl auch als
+ * Große Zahl, z. B. L13); null = das Layout hat keinen passenden Bereich.
+ */
+export function inhaltZiel(l: Layout, typ: 'KENNZAHL' | 'TABELLE'): { z: string; typ: BereichTyp } | null {
+  const erlaubt: BereichTyp[] = typ === 'KENNZAHL' ? ['KENNZAHL', 'ZAHL'] : ['TABELLE'];
+  const b = l.bereiche.find((x) => x.versatz !== -1 && erlaubt.some((t) => x.typen.includes(t))) ?? l.bereiche.find((x) => erlaubt.some((t) => x.typen.includes(t)));
+  if (!b) return null;
+  return { z: b.z, typ: erlaubt.find((t) => b.typen.includes(t))! };
+}
+
+/** Bereiche der neuen Folie für einen Katalog-Inhalt (Kennzahl, Tabelle oder Diagramm) */
+export function katalogBereiche(l: Layout, typ: ZielTyp, schluessel: string): FolieBereich[] {
+  if (typ === 'DIAGRAMM') return diagrammZiele(l, true).map((z) => ({ z, typ: 'DIAGRAMM', schluessel }));
+  const z = inhaltZiel(l, typ);
+  return z ? [{ z: z.z, typ: z.typ, schluessel }] : [];
+}
+
+/** Typ je Bereich für die Miniatur: die Zielbereiche mit dem Typ des Inhalts, die übrigen mit ihrer Vorgabe */
+function zielTypen(l: Layout, typ: ZielTyp, katalog: boolean): Partial<Record<string, BereichTyp>> {
+  if (typ !== 'DIAGRAMM') {
+    const z = inhaltZiel(l, typ);
+    return Object.fromEntries(l.bereiche.map((b) => [b.z, z && b.z === z.z ? z.typ : b.vorgabe]));
+  }
   const z = diagrammZiele(l, katalog);
   return Object.fromEntries(l.bereiche.map((b) => [b.z, z.includes(b.z) ? 'DIAGRAMM' : b.vorgabe]));
 }
@@ -120,7 +162,8 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
   const [ziele, setZiele] = useState<FolienZiel[] | null>(null);
   const [sitzungId, setSitzungId] = useState<number | null>(null);
   const [topId, setTopId] = useState<number | null>(null);
-  const [layout, setLayout] = useState<string>(DIAGRAMM_LAYOUTS[0]);
+  const typ: ZielTyp = info.schluessel ? info.typ ?? 'DIAGRAMM' : 'DIAGRAMM';
+  const [layout, setLayout] = useState<string>(ZIEL_LAYOUTS[typ][0]);
   const [titel, setTitel] = useState(info.titel);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -142,8 +185,8 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
 
   const sitzung = ziele?.find((s) => s.id === sitzungId) ?? null;
   const top = sitzung?.tops.find((t) => t.id === topId) ?? null;
-  const layouts = useMemo(() => DIAGRAMM_LAYOUTS.map((c) => layoutVon(c)), []);
-  const art = info.schluessel ? 'Katalog-Diagramm (aktuelle Daten zum Sitzungsjahr)' : `Festwerte der Grafik, Stand ${heuteText()}`;
+  const layouts = useMemo(() => ZIEL_LAYOUTS[typ].map((c) => layoutVon(c)), [typ]);
+  const art = info.schluessel ? `Katalog-${ZIEL_TEXT[typ]} (aktuelle Daten zum Sitzungsjahr)` : `Festwerte der Grafik, Stand ${heuteText()}`;
 
   async function anlegen() {
     if (!sitzung || !top) return;
@@ -151,10 +194,12 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
     try {
       const l = layoutVon(layout);
       const ziele = diagrammZiele(l, !!info.schluessel);
-      if (!ziele.length) throw new Error(`Layout ${l.code} hat keinen Bereich für Diagramme.`);
       let bereiche: FolieBereich[];
-      if (info.schluessel) bereiche = ziele.map((z) => ({ z, typ: 'DIAGRAMM', schluessel: info.schluessel }));
-      else {
+      if (info.schluessel) {
+        bereiche = katalogBereiche(l, typ, info.schluessel);
+        if (!bereiche.length) throw new Error(`Layout ${l.code} hat keinen Bereich für ${typ === 'KENNZAHL' ? 'Kennzahlen' : 'Tabellen'}.`);
+      } else {
+        if (!ziele.length) throw new Error(`Layout ${l.code} hat keinen Bereich für Diagramme.`);
         const z = ziele[ziele.length - 1];
         const d = typeof info.daten === 'function' ? info.daten() : info.daten;
         if (!d || !d.kategorien.length || !d.serien.length) throw new Error('Die Grafik hat keine Werte für eine Folie.');
@@ -195,7 +240,7 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
       ) : (
         <div className="portal-vs__zf-dialog">
           <Text className="portal-muted portal-vs__folie-hilfe">
-            Diagramm: {info.titel} · {art}{info.quelle ? ` · aus „${info.quelle}“` : ''}
+            {ZIEL_TEXT[typ]}: {info.titel} · {art}{info.quelle ? ` · aus „${info.quelle}“` : ''}
           </Text>
           <FormGrid>
             <FieldBox label="Sitzung" required>
@@ -225,14 +270,16 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
               <button key={l.code} type="button" role="radio" aria-checked={l.code === layout}
                       className={`portal-vs__folie-lwahl${l.code === layout ? ' portal-vs__folie-lwahl--an' : ''}`}
                       title={l.beschreibung} onClick={() => setLayout(l.code)}>
-                <LayoutMini layout={l} typen={diagrammTypen(l, !!info.schluessel)} breite={96} />
+                <LayoutMini layout={l} typen={zielTypen(l, typ, !!info.schluessel)} breite={96} />
                 <span className="portal-vs__folie-lcode">{l.code}</span>
                 <span className="portal-vs__folie-lname">{l.name}</span>
               </button>
             ))}
           </div>
           <Text className="portal-muted portal-vs__folie-hilfe">
-            Das Diagramm kommt in den ersten Diagrammbereich (Vorjahresvergleich L15: rechts, ein Katalog-Diagramm links zusätzlich als Vorjahr); weitere Bereiche (Kennzahlen, Text) bleiben leer und lassen sich in der Sitzung füllen.
+            {typ === 'DIAGRAMM'
+              ? 'Das Diagramm kommt in den ersten Diagrammbereich (Vorjahresvergleich L15: rechts, ein Katalog-Diagramm links zusätzlich als Vorjahr); weitere Bereiche (Kennzahlen, Text) bleiben leer und lassen sich in der Sitzung füllen.'
+              : `Die ${ZIEL_TEXT[typ]} kommt in den ersten passenden Bereich${typ === 'KENNZAHL' ? ' (L13: als Große Zahl)' : ''}; weitere Bereiche bleiben leer und lassen sich in der Sitzung füllen.`}
           </Text>
         </div>
       )}
