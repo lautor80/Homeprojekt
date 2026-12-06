@@ -12,6 +12,9 @@
  * = längster Listenname, der in der Liga vorkommt („Herren 40“ in „Herren 40 Verbandsliga“).
  */
 import { createHash, randomBytes } from 'node:crypto';
+import type { FastifyRequest } from 'fastify';
+import { can } from '../../../../server/src/auth.js';
+import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { sql, withChange } from '../../../../server/src/db.js';
 import type { Db } from '../verein.js';
@@ -440,4 +443,61 @@ export async function rueckmeldungVerarbeiten(token: string, id: number, ergebni
     await tx`update tco.sb_berichte set nuliga_hinweis = ${hinweis} where spieltag_id = ${id} and status = 'geprueft'`;
     return 'vermerkt';
   });
+}
+
+
+// ---------------------------------------------------------------- Arbeitsvorrat
+
+const datDe = (iso: string) => iso.split('-').reverse().join('.');
+/**
+ * Arbeitsvorrat: Sportwart – jeder eingereichte Bericht einzeln (prüfen) und ein Sammelpunkt für geprüfte, die noch nach
+ * nuLiga müssen (mit dem Hinweis des letzten Sammellaufs); Mannschaftsführer – zurückgegebene Berichte ihrer Mannschaft.
+ * Aus dem aktuellen Stand berechnet: die Einträge verschwinden mit der Prüfung, der Übertragung bzw. dem Einreichen.
+ */
+export async function aufgaben(db: Db, req: FastifyRequest): Promise<Aufgabe[]> {
+  const pruefen = can(req, 'tco.spielbericht:pruefen'), alle = can(req, 'tco.spielbericht:edit'), eigene = can(req, 'tco.spielbericht:eigene');
+  if (!pruefen && !alle && !eigene) return [];
+  const rows = await db`
+    select s.id, s.saison, s.datum::text as datum, s.liga, s.heim, s.gast, b.status, b.eingereicht_von, b.nuliga_hinweis, b.rueckgabe_text, b.rueckgabe_von,
+           to_char(b.eingereicht_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as eingereicht, to_char(b.rueckgabe_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as zurueck
+      from tco.sb_berichte b join tco.sb_spieltage s on s.id = b.spieltag_id
+     where b.status in ('eingereicht', 'geprueft') or (b.status = 'entwurf' and b.rueckgabe_text is not null)
+     order by s.datum, s.id`;
+  const out: Aufgabe[] = [];
+  if (pruefen) {
+    for (const r of rows.filter((x) => x.status === 'eingereicht')) {
+      out.push({
+        key: `SPIELBERICHT:${r.id}`, bereich: 'Sportwart', icon: 'form', state: 'Critical',
+        titel: `Spielbericht prüfen: ${r.heim} – ${r.gast}`,
+        text: [`${datDe(r.datum)} · ${r.liga}`, r.eingereicht_von ? `eingereicht von ${r.eingereicht_von}` : ''].filter(Boolean).join(' · '),
+        datum: r.eingereicht ?? r.datum, pfad: `/tco/spielberichte?id=${r.id}`,
+      });
+    }
+    const g = rows.filter((x) => x.status === 'geprueft');
+    if (g.length) {
+      const probleme = g.filter((x) => x.nuliga_hinweis);
+      out.push({
+        key: 'SPIELBERICHT_NULIGA', bereich: 'Sportwart', icon: 'upload', state: probleme.length ? 'Critical' : 'Information',
+        titel: `${g.length} geprüfte${g.length === 1 ? 'r' : ''} Spielbericht${g.length === 1 ? '' : 'e'} nach nuLiga übertragen`,
+        text: probleme.length
+          ? `Letzter Sammellauf: ${probleme.slice(0, 3).map((x) => `${datDe(x.datum)} ${x.gast}: ${x.nuliga_hinweis}`).join(' · ')}`
+          : 'Spielberichte → Prüfung → „Geprüfte für nuLiga kopieren“, dann in nuLiga den Sammellauf starten.',
+        datum: g[0].datum, pfad: '/tco/spielberichte?tab=pruefung',
+      });
+    }
+  }
+  // zurückgegebene Berichte: an die, die sie bearbeiten (der Sportwart hat sie selbst zurückgegeben)
+  const zurueck = rows.filter((x) => x.status === 'entwurf');
+  if (!pruefen && zurueck.length) {
+    const k = await rechteKontext(db, req.user?.id || null, alle, eigene);
+    for (const r of zurueck.filter((x) => k.darf(x as never))) {
+      out.push({
+        key: `SPIELBERICHT_RUECKGABE:${r.id}`, bereich: 'Mannschaftsführer', icon: 'response', state: 'Critical',
+        titel: `Spielbericht zurückgegeben: ${r.heim} – ${r.gast}`,
+        text: `${datDe(r.datum)} · ${r.rueckgabe_von ?? 'Sportwart'}: ${String(r.rueckgabe_text).slice(0, 160)}`,
+        datum: r.zurueck ?? r.datum, pfad: `/tco/spielberichte?id=${r.id}`,
+      });
+    }
+  }
+  return out;
 }

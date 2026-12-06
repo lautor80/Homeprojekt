@@ -256,6 +256,10 @@ test('Ablauf: Mannschaftsführer nur eigene Mannschaft, Sportwart prüft/gibt zu
   assert.equal(l.body.zeilen.find((x: { id: number }) => x.id === spieltag).rueckgabe, 'Doppel 2 bitte prüfen');
   assert.equal((await mf('POST', `${B}/${spieltag}/einreichen`)).status, 200);
   assert.equal((await mf('GET', `${B}/${spieltag}`)).body.rueckgabe, null);
+  const { aufgaben: av0 } = await import('../../modules/tco/server/sport/spielbericht.js');
+  const pruefer = await av0(sql as never, { user: { id: '', permissions: new Set(['tco.spielbericht:pruefen']) } } as never);
+  assert.deepEqual(pruefer.map((a) => a.key), [`SPIELBERICHT:${spieltag}`]);
+  assert.equal(pruefer[0].pfad, `/tco/spielberichte?id=${spieltag}`);
 
   // geprüft: gesperrt, Mannschaftsführer kann nicht mehr zurücknehmen
   assert.equal((await call('POST', `${B}/${spieltag}/pruefen`)).status, 200);
@@ -264,6 +268,13 @@ test('Ablauf: Mannschaftsführer nur eigene Mannschaft, Sportwart prüft/gibt zu
   assert.equal(z.status, 400);
   assert.match(z.body.message, /nur noch der Sportwart/);
   assert.match((await call('PUT', `${B}/${spieltag}`, { daten })).body.message, /vom Sportwart geprüft/);
+
+  // Arbeitsvorrat: Sportwart sieht „nach nuLiga übertragen“; vor der Prüfung den Bericht selbst
+  const { aufgaben } = await import('../../modules/tco/server/sport/spielbericht.js');
+  const sportwart = { user: { id: '', permissions: new Set(['*']) } } as never;
+  let av = await aufgaben(sql as never, sportwart);
+  assert.deepEqual(av.map((a) => a.key), ['SPIELBERICHT_NULIGA']);
+  assert.equal(av[0].pfad, '/tco/spielberichte?tab=pruefung');
 
   // Sammellauf: braucht die Portal-Adresse
   await sql`delete from core.settings where key = 'portal.url'`;

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BusyIndicator, Button, CheckBox, Input, Label, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer, Text, TextArea } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -216,7 +216,10 @@ export function Spielberichte() {
   const darfPruefen = can('tco.spielbericht:pruefen');
   const [nurMeine, setNurMeine] = useState<boolean | null>(null);
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Reiter>('spieltage');
+  const [suche] = useSearchParams();
+  const [tab, setTab] = useState<Reiter>((['pruefung', 'mannschaften', 'meldelisten'].includes(suche.get('tab') ?? '') ? suche.get('tab') : 'spieltage') as Reiter);
+  // Absprung aus dem Arbeitsvorrat: ?id= öffnet den Spielbericht
+  useEffect(() => { const id = suche.get('id'); if (id && /^\d+$/.test(id)) navigate(`/tco/spielberichte/${id}`, { replace: true }); }, [suche]);
   const [sp, setSp] = useState<Spieltage | null>(null);
   const [listen, setListen] = useState<ListeKopf[] | null>(null);
   const [saison, setSaison] = useState('');
