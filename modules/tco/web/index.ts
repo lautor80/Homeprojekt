@@ -26,6 +26,7 @@ import { Rundschreiben } from './rundschreiben/Rundschreiben';
 import { Dashboard, DashboardPage } from './dashboard/Dashboard';
 import { Praesentationen } from './praesentation/Praesentationen';
 import { Spielerdaten } from './sport/Spielerdaten';
+import { NuligaAustritte } from './sport/NuligaAustritte';
 import { Spielberichte } from './sport/Spielberichte';
 import { Spielbericht } from './sport/Spielbericht';
 import { MeineMannschaftsmeldung } from './mannschaftsmeldung/MeineMannschaftsmeldung';
@@ -246,6 +247,7 @@ const mod: WebModule = {
           text: 'Sport', icon: 'competitor',
           children: [
             { text: 'Spielerdaten (nuLiga)', icon: 'competitor', path: '/tco/spielerdaten', permission: 'tco.sport:display' },
+            { text: 'nuLiga-Austritte', icon: 'employee-rejections', path: '/tco/nuliga-austritte', permission: 'tco.nuligaaustritt:display' },
             { text: 'LSVS-Bestandsmeldung', icon: 'official-service', path: '/tco/lsvs', permission: 'tco.lsvs:display' },
             { text: 'Turniere', icon: 'org-chart', path: '/tco/turniere', permission: 'tco.turnier:display' },
             { text: 'Spielberichte', icon: 'form', path: '/tco/spielberichte', permission: 'tco.spielbericht:display' },
@@ -355,6 +357,7 @@ const mod: WebModule = {
     { path: '/tco/eigene-werte', component: EigeneWerte, permission: 'tco.werte:display' },
     { path: '/tco/diagramm-baukasten', component: DiagrammBaukasten, permission: 'tco.baukasten:display' },
     { path: '/tco/spielerdaten', component: Spielerdaten, permission: 'tco.sport:display' },
+    { path: '/tco/nuliga-austritte', component: NuligaAustritte, permission: 'tco.nuligaaustritt:display' },
     { path: '/tco/analyse', component: Analyse, permission: 'tco.analyse:display' },
     { path: '/tco/jubilaeen', component: Jubilaeen, permission: 'tco.jubilaeen:display' },
     { path: '/tco/lsvs', component: Bestandsmeldung, permission: 'tco.lsvs:display' },
@@ -423,6 +426,7 @@ const mod: WebModule = {
     { text: 'Mitglieder-Analyse', subtitle: 'Altersstruktur, Ein-/Austritte, Beiträge, Varianten', icon: 'pie-chart', path: '/tco/analyse', permission: 'tco.analyse:display' },
     { text: 'Datenauskunft', subtitle: 'Auskunft über gespeicherte Daten (Art. 15 DSGVO), Löschfristen ausgetretener Mitglieder', icon: 'shield', path: '/tco/datenauskunft', permission: 'tco.datenauskunft:display' },
     { text: 'Spielerdaten (nuLiga)', subtitle: 'ID-Nr. und LK aus der Verbandsliste abgleichen', icon: 'competitor', path: '/tco/spielerdaten', permission: 'tco.sport:display' },
+    { text: 'nuLiga-Austritte', subtitle: 'Ausgetretene einmal im Jahr (Januar) gesammelt in nuLiga entfernen – Meldungen geprüft', icon: 'employee-rejections', path: '/tco/nuliga-austritte', permission: 'tco.nuligaaustritt:display' },
     { text: 'LSVS-Bestandsmeldung', subtitle: 'Mitgliedermeldung an den Landessportverband: Übersicht, XML für das LSVSnet, Läufe', icon: 'official-service', path: '/tco/lsvs', permission: 'tco.lsvs:display' },
     { text: 'Turniere', subtitle: 'KO mit Nebenrunde, Monatsliga, Spaßturnier – Anmeldung und Live-Ergebnisse', icon: 'org-chart', path: '/tco/turniere', permission: 'tco.turnier:display' },
     { text: 'Spielberichte', subtitle: 'Mannschaftsspieltage und Meldelisten aus STB.LIGA.NU, Spielbericht erfassen, freigeben, einreichen', icon: 'form', path: '/tco/spielberichte', permission: 'tco.spielbericht:display' },

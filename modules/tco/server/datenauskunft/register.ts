@@ -94,6 +94,14 @@ export const QUELLEN: Quelle[] = [
     felder: [{ spalte: 'jahr', titel: 'Jahr', art: 'zahl' }, { spalte: 'lk', titel: 'Leistungsklasse', art: 'zahl' }, { spalte: 'stand', titel: 'Stand', art: 'datum' }],
   },
   {
+    id: 'nuliga_austritt', gruppe: G.sport, titel: 'Austritt in nuLiga (Verbandsportal)', tabelle: 'tco.nuliga_austritte', bezug: 'adrnr', art: 'adrnr',
+    hinweis: 'Ergebnis des jährlichen Austrittslaufs: ob die Mitgliedschaft und Spiellizenz im Verbandsportal nuLiga entfernt wurden.',
+    felder: [
+      { spalte: 'ergebnis', titel: 'Ergebnis' }, { spalte: 'lizenz', titel: 'Spiellizenz' }, { spalte: 'text', titel: 'Hinweis' },
+      { spalte: 'am', titel: 'Am', art: 'zeitpunkt' }, { spalte: 'von', titel: 'Von' },
+    ],
+  },
+  {
     id: 'notizen', gruppe: G.stamm, titel: 'Notizen zum Mitglied', tabelle: 'tco.mgnotiz', bezug: 'adrnr', art: 'adrnr', sortierung: 't.erstellt_am',
     nurVerwaltung: true, hinweis: 'Interne Notizen der Verwaltung – vor der Herausgabe sichten (Angaben über Dritte).',
     felder: [{ spalte: 'erstellt_am', titel: 'Erstellt am', art: 'zeitpunkt' }, { spalte: 'erstellt_von', titel: 'Erstellt von' }, { spalte: 'notiz', titel: 'Notiz' }],
@@ -588,6 +596,7 @@ export const QUELLEN: Quelle[] = [
 export const AUSNAHMEN: Record<string, string> = {
   'tco.familienverknuepfungen.adrnr_b': 'von der Quelle „Familienverknüpfungen“ über die Bedingung (adrnr_a oder adrnr_b) erfasst',
   'tco.da_protokoll.adrnr': 'Protokoll der Datenauskünfte selbst – erscheint in der App „Datenauskunft“ (Reiter Protokoll), nicht in der Auskunft',
+  'tco.nuliga_austritt_laeufe.adrnrs': 'technischer Einmal-Schlüssel des nuLiga-Austrittslaufs (Liste der freigegebenen Adressnummern, nach spätestens neun Tagen gelöscht) – das Ergebnis je Person steht in der Quelle „Austritt in nuLiga“',
 };
 
 /** Daten, die die Auskunft bewusst nicht enthält – stehen als Hinweis in Ansicht, PDF und JSON */

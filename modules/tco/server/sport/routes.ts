@@ -1,11 +1,20 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
+import { BusinessError } from '../../../../server/src/errors.js';
+import { portalUrl } from '../../../../server/src/kennwort.js';
 import { DB } from '../verein.js';
 import { abgleich, irrelevantSetzen, standLesen, uebernehmen } from './nuliga.js';
+import { kandidatenLesen, laufAnlegen, markieren, protokollLesen, rueckmeldungVerarbeiten, vorschau } from './nuliga-austritt.js';
+import { imLoeschzeitraum } from './nuliga-austritt-logik.js';
+import { austrittslaufSkript } from './nuliga-austrittslauf.js';
+import { heute } from '../format.js';
 
 /** Sport (#162): Spielerdaten aus nuLiga – ID-Nr. und LK mit den Mitgliedern abgleichen */
 export const P_SPORT = { display: 'tco.sport:display', edit: 'tco.sport:edit' };
+/** nuLiga-Austritte (Sportwart, einmal im Jahr): ansehen bzw. prüfen, freigeben, Browser-Skript, erledigt markieren */
+export const P_NA = { display: 'tco.nuligaaustritt:display', execute: 'tco.nuligaaustritt:execute' };
+const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
 
 export async function sportRoutes(app: FastifyInstance) {
   const datei = z.string().min(1, 'Bitte die Datei aus nuLiga ablegen.').max(7_000_000).transform((s) => Buffer.from(s, 'base64'));
@@ -23,5 +32,42 @@ export async function sportRoutes(app: FastifyInstance) {
   app.post('/sport/spielerdaten/irrelevant', { preHandler: requireAuth(P_SPORT.edit) }, async (req) => {
     const b = z.object({ adrnrs: z.array(z.string().min(1).max(20)).min(1, 'Bitte mindestens ein Mitglied auswählen.').max(5000), irrelevant: z.boolean() }).parse(req.body);
     return { text: await change(req, (tx) => irrelevantSetzen(tx, b.adrnrs, b.irrelevant), { action: 'MELDUNG_IRRELEVANT' }) };
+  });
+
+  // ---------------------------------------------------------------- nuLiga-Austritte (einmal im Jahr, Januar)
+  const adrnrs = z.array(z.string().min(1).max(20)).min(1, 'Bitte mindestens ein Mitglied auswählen.').max(500);
+  /** Kandidaten und Protokoll aus dem Portal – ohne Abruf von nuLiga */
+  app.get('/sport/nuliga-austritte', { preHandler: requireAuth(P_NA.display) }, async () => {
+    const h = heute();
+    return { heute: h, zeitraum: imLoeschzeitraum(h), kandidaten: await kandidatenLesen(DB), protokoll: await protokollLesen(DB) };
+  });
+  /** Prüfen: Meldelisten aus nuLiga lesen und je Kandidat bewerten – schreibt nichts */
+  app.post('/sport/nuliga-austritte/pruefen', { preHandler: requireAuth(P_NA.execute) }, async () => vorschau(DB));
+  /** Freigabe: Lauf für das Browser-Skript (Einmal-Schlüssel, zwei Tage gültig); prüft die Meldelisten erneut */
+  app.post('/sport/nuliga-austritte/lauf', { preHandler: requireAuth(P_NA.execute) }, async (req) => {
+    const b = z.object({ adrnrs }).parse(req.body);
+    const url = await portalUrl();
+    if (!url) throw new BusinessError('Für den Austrittslauf fehlt die Portal-Adresse (Administration → Einstellungen) – dorthin meldet das Skript die Ergebnisse.');
+    const v = await vorschau(DB);
+    return change(req, (tx) => laufAnlegen(tx, v, b.adrnrs, { id: req.user?.id || null, name: wer(req) }, url), { action: 'NULIGA_AUSTRITT_LAUF', reason: `${b.adrnrs.length} Personen` });
+  });
+  /** von Hand als erledigt markieren bzw. zurücksetzen */
+  app.post('/sport/nuliga-austritte/markieren', { preHandler: requireAuth(P_NA.execute) }, async (req) => {
+    const b = z.object({ adrnrs, erledigt: z.boolean() }).parse(req.body);
+    return { text: await change(req, (tx) => markieren(tx, b.adrnrs, b.erledigt, wer(req)), { action: 'NULIGA_AUSTRITT' }) };
+  });
+  /** Browser-Skript (Tampermonkey) für den Austrittslauf in nuLiga */
+  app.get('/sport/nuliga-austritte/austrittslauf.user.js', { preHandler: requireAuth(P_NA.execute) }, async (_req, reply) => {
+    const url = await portalUrl();
+    return reply.type('text/javascript; charset=utf-8').header('cache-control', 'no-store').send(austrittslaufSkript(url));
+  });
+  /** Rückmeldung des Skripts – ohne Anmeldung, nur mit dem Einmal-Schlüssel des Laufs */
+  app.post('/sport/nuliga-austritte/rueckmeldung', { bodyLimit: 16 * 1024 }, async (req) => {
+    const b = z.object({
+      token: z.string().min(20).max(100), adrnr: z.string().min(1).max(20),
+      ergebnis: z.enum(['geloescht', 'vorgemerkt', 'gemeldet', 'nicht_gefunden', 'uebersprungen', 'fehler']),
+      lizenz: z.enum(['geloescht', 'keine', 'offen']).nullable().default(null), text: z.string().max(500).default(''),
+    }).parse(req.body);
+    return { ergebnis: await rueckmeldungVerarbeiten(b.token, b.adrnr, b.ergebnis, b.lizenz, b.text) };
   });
 }
