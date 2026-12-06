@@ -158,7 +158,7 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
   },
   {
     id: F_ROLLENABGLEICH, app: 'Zugänge', text: 'Rollenabgleich der Vereinsbenutzer',
-    beschreibung: 'Prüft regelmäßig (alle 6 Stunden) und auf Knopfdruck in der Benutzerverwaltung: Mitglieder haben die Rollen „Mitglied“ und „Hallennutzer“, Nichtmitglieder nur „Hallennutzer“.',
+    beschreibung: 'Prüft regelmäßig (alle 6 Stunden) und auf Knopfdruck in der Benutzerverwaltung: Mitglieder haben die Rollen „Mitglied“ und „Hallennutzer“, Nichtmitglieder nur „Hallennutzer“; die Rolle „Mannschaftsführer“ haben genau die Benutzer, deren Mitglied in einer Mitgliedergruppe als Mannschaftsführer(in) eingetragen ist.',
     routen: ['GET /benutzer/rollenabgleich', 'POST /benutzer/rollenabgleich'],
     hinweis: 'Abgeschaltet ruhen der regelmäßige Lauf und der Knopf „Rollen prüfen“; Rollen vergibt dann nur noch der Administrator.',
   },

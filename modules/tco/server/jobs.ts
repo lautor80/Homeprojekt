@@ -131,7 +131,7 @@ export const TCO_JOBS: JobDef[] = [
   {
     id: 'tco.benutzer.rollenabgleich',
     text: 'Rollenabgleich der Vereinsbenutzer',
-    beschreibung: 'Mitglieder erhalten die Rollen „Mitglied“ und „Hallennutzer“, Nichtmitglieder verlieren „Mitglied“. Wie der Knopf „Rollen prüfen“ '
+    beschreibung: 'Mitglieder erhalten die Rollen „Mitglied“ und „Hallennutzer“, Nichtmitglieder verlieren „Mitglied“; Mannschaftsführer laut Gruppenzuordnung erhalten „Mannschaftsführer“, alle anderen verlieren sie. Wie der Knopf „Rollen prüfen“ '
       + 'in der Benutzerverwaltung; ruht, wenn die Funktion „Rollenabgleich der Vereinsbenutzer“ abgeschaltet ist (auch von Hand).',
     bereich: 'Mitglieder → Zugänge',
     standardPlan: { art: 'intervall', minuten: 360 },

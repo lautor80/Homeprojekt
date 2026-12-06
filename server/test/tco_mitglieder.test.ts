@@ -456,7 +456,7 @@ test('Rollenabgleich: Mitglieder „Mitglied“ + „Hallennutzer“, Nichtmitgl
     'rg.eva': ['Hallennutzer', 'Mitglied'], 'rg.hans': ['Mitglied+Hallennutzer', ''], 'rg.kai': ['Hallennutzer', ''],
     'rg.mia': ['Hallennutzer', ''], 'rg.peter': ['', 'Mitglied'],
   });
-  assert.match(r.body.text, /Benutzer erhalten fehlende Rollen, \d+ Nichtmitglieder verlieren die Rolle „Mitglied“\./);
+  assert.match(r.body.text, /Benutzer erhalten fehlende Rollen, \d+ Nichtmitglieder verlieren die Rolle „Mitglied“/);
   assert.deepEqual(await rollen(hans), []);
 
   // Ausführen
@@ -479,6 +479,65 @@ test('Rollenabgleich: Mitglieder „Mitglied“ + „Hallennutzer“, Nichtmitgl
   await sql`delete from tco.mitglied_benutzer where adrnr in ('0000000101', '0000000102', '0000000103', '0000000104')`;
   for (const v of vorher) await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) values (${v.benutzer_id}, '0000000101') on conflict do nothing`;
   await sql`delete from core.users where username like 'rg.%'`;
+});
+
+test('Rollenabgleich: Rolle „Mannschaftsführer“ folgt der Gruppenzuordnung (setzen und entziehen)', async () => {
+  const MF = 'MANNSCHAFTSFUEHRER';
+  await call('POST', '/api/m/tco/benutzer/rollenabgleich'); // Systemrollen anlegen, Altbestand angleichen
+  await sql`insert into core.roles (id, name, system) values (${MF}, 'Mannschaftsführer', false) on conflict (id) do nothing`;
+  const benutzer = async (username: string, rollen: string[]) => {
+    const [u] = await sql`insert into core.users (username, display_name, password_hash) values (${username}, ${username}, 'x') returning id`;
+    for (const r of rollen) await sql`insert into core.user_roles (user_id, role_id) values (${u.id}, ${r})`;
+    return u.id as string;
+  };
+  const rollen = async (id: string) => (await sql`select role_id from core.user_roles where user_id = ${id} order by role_id`).map((r) => r.role_id as string);
+  // Lena: Mannschaftsführerin ohne Rolle · Tom: hat die Rolle, ist aber nur Spieler · Ute: Rolle, keine Gruppe · Rolf: Rolle ohne Vereinszuordnung
+  for (const [adrnr, vorname] of [['0000009811', 'Lena'], ['0000009812', 'Tom'], ['0000009813', 'Ute']]) {
+    await sql`insert into tco.mitglieder (adrnr, vorname, nachname, mitglnrn, eintritt) values (${adrnr}, ${vorname}, 'Rollenabgleich', ${adrnr.slice(-4)}, '2020-01-01') on conflict do nothing`;
+    await sql`insert into tco.mitgliedera (adrnr) values (${adrnr}) on conflict (adrnr) do nothing`;
+  }
+  const lena = await benutzer('mf.lena', ['MITGLIED', 'HALLENNUTZER']);
+  const tom = await benutzer('mf.tom', ['MITGLIED', 'HALLENNUTZER', MF]);
+  const ute = await benutzer('mf.ute', ['MITGLIED', 'HALLENNUTZER', MF]);
+  const rolf = await benutzer('mf.rolf', [MF]);
+  for (const [adrnr, id] of [['0000009811', lena], ['0000009812', tom], ['0000009813', ute]] as const) {
+    await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) values (${id}, ${adrnr})`;
+  }
+  const [g] = await sql`insert into tco.kal_gruppen (name) values ('Damen 30 (Rollenabgleich-Test)') returning id`;
+  await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${g.id}, '0000009811', 'Mannschaftsführerin'), (${g.id}, '0000009812', 'Spieler')`;
+
+  // Vorschau
+  let r = await call('GET', '/api/m/tco/benutzer/rollenabgleich');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const plan = Object.fromEntries((r.body.aenderungen as { username: string; ergaenzt: string[]; entzogen: string[] }[])
+    .filter((a) => a.username.startsWith('mf.')).map((a) => [a.username, [a.ergaenzt.join('+'), a.entzogen.join('+')]]));
+  assert.deepEqual(plan, { 'mf.lena': ['Mannschaftsführer', ''], 'mf.tom': ['', 'Mannschaftsführer'], 'mf.ute': ['', 'Mannschaftsführer'] });
+  assert.match(r.body.text, /Benutzer verlieren die Rolle „Mannschaftsführer“/);
+  assert.deepEqual(await rollen(lena), ['HALLENNUTZER', 'MITGLIED'], 'Vorschau ändert nichts');
+
+  // Ausführen
+  r = await call('POST', '/api/m/tco/benutzer/rollenabgleich');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(await rollen(lena), ['HALLENNUTZER', MF, 'MITGLIED']);
+  assert.deepEqual(await rollen(tom), ['HALLENNUTZER', 'MITGLIED']);
+  assert.deepEqual(await rollen(ute), ['HALLENNUTZER', 'MITGLIED']);
+  assert.deepEqual(await rollen(rolf), [MF], 'ohne Vereinszuordnung unberührt');
+
+  // Wechsel: Tom wird Mannschaftsführer, Lena nur noch Spielerin
+  await sql`update tco.kal_gruppe_mitglieder set rolle = case adrnr when '0000009811' then 'Spielerin' else 'Mannschaftsführer' end where gruppe_id = ${g.id}`;
+  r = await call('POST', '/api/m/tco/benutzer/rollenabgleich');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(await rollen(lena), ['HALLENNUTZER', 'MITGLIED']);
+  assert.deepEqual(await rollen(tom), ['HALLENNUTZER', MF, 'MITGLIED']);
+  r = await call('GET', '/api/m/tco/benutzer/rollenabgleich');
+  assert.deepEqual((r.body.aenderungen as { username: string }[]).filter((a) => a.username.startsWith('mf.')), []);
+
+  // aufräumen
+  await sql`delete from tco.kal_gruppen where id = ${g.id}`;
+  await sql`delete from tco.mitglied_benutzer where adrnr in ('0000009811', '0000009812', '0000009813')`;
+  await sql`delete from core.users where username like 'mf.%'`;
+  await sql`delete from tco.mitgliedera where adrnr in ('0000009811', '0000009812', '0000009813')`;
+  await sql`delete from tco.mitglieder where adrnr in ('0000009811', '0000009812', '0000009813')`;
 });
 
 test('Ausdruck „Verträge der Familie“: alle Verträge mit Zahler je Vertrag, Summe je Zahler, als PDF', async () => {

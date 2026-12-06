@@ -60,7 +60,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.kal_event_regeln` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_events` | ● |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_gruppe_ausschluesse` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| `tco.kal_gruppe_mitglieder` | ● |  |  |  |  |  | ● |  |  |  |  |  |  |  |
+| `tco.kal_gruppe_mitglieder` | ● |  |  |  |  |  | ● |  |  |  |  |  | ● |  |
 | `tco.kal_gruppen` | ● |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_gruppen_regeln` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.kommpref` | ● |  | ● |  |  |  |  |  |  |  |  |  | ● | ● |
