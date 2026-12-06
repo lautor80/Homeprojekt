@@ -5,7 +5,8 @@
  * Diese Datei hat bewusst keine Importe aus Datenbank oder Routen – reine Text- und Planungslogik (Tests ohne Datenbank).
  *
  * Regeln (Vorgabe Vorstand):
- *  - nur Heimspiele auf der eigenen Anlage, nur im Sommer (1. Mai bis 30. September); Wintertermine werden nicht angefasst,
+ *  - Kalender: alle Heimspiele des ganzen Jahres (Sommer und Winter),
+ *  - Platzsperre nur auf der eigenen Anlage, nur im Sommer (1. Mai bis 30. September) und nur auf den Freiplätzen (nie die Halle),
  *  - 4er-Mannschaft: 2 Plätze für 5 Stunden, 6er-Mannschaft: 3 Plätze für 6 Stunden,
  *  - Sperre mit der Altersklasse als Text („Medenspiel Damen 40“), der Kalendereintrag zeigt die Platzzuordnung.
  */
@@ -259,7 +260,7 @@ export function medenTexte(b: NuBegegnung, m: Pick<NuMannschaft, 'altersklasse' 
   const platzZeile = plaetze ? `Plätze: ${plaetze}${sperre ? ` (gesperrt ${sperre.von}–${sperre.bis} Uhr)` : ''}` : '';
   return {
     titel: `Medenspiel ${m.altersklasse}: ${begegnung}`.slice(0, 120),
-    ort: (plaetze ? `TC Oberthal | ${plaetze}` : b.ort || 'TC Oberthal').slice(0, 120),
+    ort: (plaetze ? `TC Oberthal | ${plaetze}` : `${b.ort || 'TC Oberthal'}${b.platz ? ` | Plätze ${b.platz}` : ''}`).slice(0, 120),
     beschreibung: [
       platzZeile, `${m.name} (${m.groesse}er) · ${b.liga} · Spiel-Nr. ${b.nr}`, b.bemerkung ? `nuLiga: ${b.bemerkung}` : '',
       'Automatisch aus nuLiga übernommen.',
@@ -269,7 +270,7 @@ export function medenTexte(b: NuBegegnung, m: Pick<NuMannschaft, 'altersklasse' 
   };
 }
 
-/** Suchzeitraum: ab heute bis 30.09. des Folgejahres, nur sommerliche Termine werden verarbeitet */
+/** Suchzeitraum: ab heute bis 30.09. des Folgejahres (ganzes Jahr; gesperrt wird nur im Sommer) */
 export function suchzeitraum(heute: string): { von: string; bis: string } {
   const j = Number(heute.slice(0, 4));
   return { von: heute, bis: `${j + 1}-09-30` };
