@@ -7,7 +7,7 @@ import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { dat } from '../format.js';
 import { C, kuerzen } from '../pdf/layout.js';
 import type { Verein } from '../verein.js';
-import { berichtWerten, type MatchErgebnis, type SbMatch, type SbSpieler } from './spielbericht-logik.js';
+import { berichtWerten, doppelSumme, type MatchErgebnis, type SbMatch, type SbSpieler } from './spielbericht-logik.js';
 import type { berichtLesen } from './spielbericht.js';
 
 type Bericht = Awaited<ReturnType<typeof berichtLesen>>;
@@ -95,7 +95,8 @@ export async function berichtPdf(b: Bericht, v: Verein): Promise<Buffer> {
     p.text(X.nr, y, String(i + 1), { size: 8.5, bold: true, color: C.ink });
     for (const [s, xPos, xName] of [['a', X.hPos, X.hName], ['b', X.gPos, X.gName]] as const) {
       const [a, c] = m[s];
-      const pos = a?.rang != null && c?.rang != null ? `${a.rang}+${c.rang}=${a.rang + c.rang}` : '';
+      const ds = doppelSumme(d, s, m);
+      const pos = ds.summe != null ? `${ds.pos[0]}+${ds.pos[1]}=${ds.summe}` : '';
       p.text(xPos, y, pos, { size: 8, color: C.ink });
       p.text(xName, y, kuerzen(p, [a?.name, c?.name].filter(Boolean).join(' / '), 8.5, 63), { size: 8.5, color: C.ink });
       p.text(xName, y + 4, [a?.id_nr, c?.id_nr].filter(Boolean).join(' / '), { size: 6.5, color: C.grau });

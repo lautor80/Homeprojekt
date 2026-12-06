@@ -52,6 +52,9 @@ services:
       CSP: ${CSP:-true}
       SESSION_HOURS: ${SESSION_HOURS:-12}
       PORTAL_URL: ${PORTAL_URL:-}
+      # optional: Foto-Erkennung des Spielberichts mit KI (TC Oberthal, Sport → Spielberichte); leer = nur Texterkennung
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SPIELBERICHT_KI_MODELL: ${SPIELBERICHT_KI_MODELL:-}
       BACKUP_DIR: /app/data/sicherungen
       DUMP_DIR: /app/data/backups
       TZ: ${TZ:-Europe/Berlin}

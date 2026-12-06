@@ -10,9 +10,10 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, wtag } from '../util';
 import {
-  berichtWerten, FORMATE, formatAnpassen, type MatchErgebnis, type SbDaten, type SbFormat, type SbMatch, type SbSpieler, type SbWertung,
+  berichtWerten, doppelSumme, FORMATE, formatAnpassen, type MatchErgebnis, type SbDaten, type SbFormat, type SbMatch, type SbSpieler, type SbWertung,
 } from '../../server/sport/spielbericht-logik';
 import { BERICHT_STATUS, SB, lkText, zeitpunkt, type BerichtAntwort, type Seite } from './spielbericht-api';
+import { FotoUebernehmen, NuligaUebertragung } from './SpielberichtWerkzeuge';
 import './spielerdaten.css';
 import './spielbericht.css';
 
@@ -213,6 +214,21 @@ export function Spielbericht() {
         </div>
       </Section>
 
+      <Section title="Foto und nuLiga">
+        <div className="portal-spb__drei portal-spb__werkzeuge">
+          <div>
+            <div className="portal-spb__label">Aus Foto übernehmen</div>
+            <FotoUebernehmen id={String(id)} daten={d} ki={!!r.ki} gesperrt={gesperrt}
+                             onUebernehmen={(n) => { setD(n); setDirty(true); }} />
+          </div>
+          <div>
+            <div className="portal-spb__label">Nach nuLiga übertragen</div>
+            <NuligaUebertragung id={String(id)} bereit={r.gespeichert && !dirty}
+                                grund={!r.gespeichert || dirty ? 'Erst sichern, dann kopieren.' : !w.vollstaendig ? 'Hinweis: Noch nicht alle Prüfungen erfüllt – nuLiga zeigt die Lücken auf der Kontrollseite.' : null} />
+          </div>
+        </div>
+      </Section>
+
       <Section title={`Einzel (${w.summeEinzel.punkte[0]}:${w.summeEinzel.punkte[1]})`}>
         {hinweise(w.hinweiseEinzel)}
         <div className="portal-sd__rahmen portal-tabrahmen">
@@ -250,7 +266,7 @@ export function Spielbericht() {
         {hinweise(w.hinweiseDoppel)}
         <div className="portal-sd__rahmen portal-tabrahmen">
           <table className="portal-sd__tabelle portal-spb__tabelle">
-            {kopf('Pos. + Pos.')}
+            {kopf('Melde-Pos.')}
             <tbody>
               {d.doppel.map((m, i) => {
                 const t = `Doppel ${i + 1}`;
@@ -267,9 +283,9 @@ export function Spielbericht() {
                               <SpielerWahl key={k} seite={seite} wert={m[s][k]} ohne gesperrt={gesperrt} label={`${t}, ${SEITE[s]} Spieler ${k + 1}`}
                                            onChange={(p) => aendern((z) => { z.doppel[i][s][k] = p; })} />
                             ))}
-                            <span className="portal-spb__summe-pos">= {x?.rang != null && y?.rang != null ? x.rang + y.rang : '–'}</span>
+                            <span className="portal-spb__summe-pos" title="Summe der Einzelpositionen (wie nuLiga)">= {doppelSumme(d, s, m).summe ?? '–'}</span>
                           </div>
-                          <div className="portal-muted portal-small">{x && y ? `${x.name} / ${y.name}` : 'Paarung unvollständig'}</div>
+                          <div className="portal-muted portal-small">{x && y ? `${x.name} / ${y.name} · Einzel-Pos. ${doppelSumme(d, s, m).pos.map((v) => v ?? '–').join(' + ')}` : 'Paarung unvollständig'}</div>
                         </td>
                       );
                     })}

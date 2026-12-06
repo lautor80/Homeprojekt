@@ -1,12 +1,19 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { BusinessError } from '../../../../server/src/errors.js';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
   berichtLesen, berichtSpeichern, einreichen, freigeben, listeLesen, listeLoeschen, listenLesen, listeSpeichern, listeVorschau,
   spieltageImportieren, spieltageLesen, spieltageVorschau, spieltagLoeschen, zuruecknehmen,
 } from './spielbericht.js';
+import type { SbDaten } from './spielbericht-logik.js';
 import { berichtPdf, berichtTitel } from './spielbericht-pdf.js';
+import { portalUrl } from '../../../../server/src/kennwort.js';
+import { bildAusText, fotoKi, fotoTexterkennung, kiVerfuegbar } from './bogen-lesen.js';
+import type { ListenSpieler } from './bogen-erkennung.js';
+import { bogenTitel, erfassungsbogenPdf } from './erfassungsbogen-pdf.js';
+import { lesezeichen, nuligaDaten } from './nuliga-uebertragung.js';
 
 /**
  * Spielberichte (Sport → Spielberichte): Mannschaftsspieltage, Meldelisten (Import aus STB.LIGA.NU) und Spielbericht je
@@ -77,7 +84,7 @@ export async function spielberichtRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- Spielbericht
-  app.get('/sport/spielberichte/:id', ansehen, async (req) => berichtLesen(DB, id.parse(req.params).id));
+  app.get('/sport/spielberichte/:id', ansehen, async (req) => ({ ...(await berichtLesen(DB, id.parse(req.params).id)), ki: kiVerfuegbar() }));
   app.put('/sport/spielberichte/:id', pflege, async (req) => {
     const { id: n } = id.parse(req.params);
     const { daten } = z.object({ daten: datenSchema }).parse(req.body);
@@ -97,6 +104,42 @@ export async function spielberichtRoutes(app: FastifyInstance) {
     const { id: n } = id.parse(req.params);
     return { text: await change(req, (tx) => zuruecknehmen(tx, n), { action: 'SB_ZURUECKNEHMEN' }) };
   });
+  // ---------------------------------------------------------------- nuLiga, Erfassungsbogen, Foto
+  /** gesicherter Bericht als JSON für das nuLiga-Lesezeichen (Zwischenablage) */
+  app.get('/sport/spielberichte/:id/nuliga', ansehen, async (req) => {
+    const b = await berichtLesen(DB, id.parse(req.params).id);
+    if (!b.gespeichert) throw new BusinessError('Bitte den Spielbericht zuerst sichern.');
+    return nuligaDaten(b.spieltag, b.daten);
+  });
+  app.get('/sport/spielberichte/nuliga/lesezeichen', ansehen, async () => ({ url: lesezeichen() }));
+  /** Erfassungsbogen zum Ausdrucken (nur Zahlen, Meldelisten, QR-Code zum Spielbericht) */
+  app.get('/sport/spielberichte/:id/bogen', ansehen, async (req, reply) => {
+    const { id: n } = id.parse(req.params);
+    const { format } = z.object({ format: z.enum(['6er', '4er']).optional() }).parse(req.query);
+    const b = await berichtLesen(DB, n);
+    const url = await portalUrl();
+    const pdf = await erfassungsbogenPdf(b, await vereinLesen(DB), format ?? b.daten.format, url ? `${url}/tco/spielberichte/${n}` : null);
+    return reply.type('application/pdf').header('content-disposition', `inline; filename="${bogenTitel(b).replace(/[^\wäöüÄÖÜß .()-]/g, '_')}.pdf"`).send(pdf);
+  });
+  /**
+   * Foto eines Spielberichts lesen (Texterkennung oder – falls eingerichtet – KI) und einen Vorschlag zurückgeben.
+   * Schreibt nichts: `daten` ist der aktuelle Stand der Maske, der Vorschlag wird dort geprüft und gesichert.
+   */
+  app.post('/sport/spielberichte/:id/foto', { ...pflege, bodyLimit: 25 * 1024 * 1024 }, async (req) => {
+    const { id: n } = id.parse(req.params);
+    const body = z.object({ bild: z.string().min(100).max(24 * 1024 * 1024), ki: z.boolean().default(false), daten: datenSchema }).parse(req.body);
+    const b = await berichtLesen(DB, n);
+    if (b.status === 'eingereicht') throw new BusinessError('Der Spielbericht ist eingereicht – zum Übernehmen eines Fotos zuerst die Einreichung zurücknehmen.');
+    const liste = (s: typeof b.heim): ListenSpieler[] => s.spieler.filter((p) => p.rang != null)
+      .map((p) => ({ rang: p.rang!, vorname: p.vorname, nachname: p.nachname, id_nr: p.id_nr, mannschaft: p.mannschaft ?? null }));
+    if (!b.heim.spieler.length && !b.gast.spieler.length) throw new BusinessError('Für diese Begegnung gibt es keine Meldelisten – ohne sie können die Namen nicht zugeordnet werden. Bitte zuerst die Meldelisten importieren.');
+    const bild = bildAusText(body.bild);
+    const daten = body.daten as SbDaten;
+    return body.ki
+      ? fotoKi(bild, { heim: b.spieltag.heim, gast: b.spieltag.gast }, liste(b.heim), liste(b.gast), daten)
+      : fotoTexterkennung(bild, liste(b.heim), liste(b.gast), daten);
+  });
+
   app.get('/sport/spielberichte/:id/pdf', ansehen, async (req, reply) => {
     const b = await berichtLesen(DB, id.parse(req.params).id);
     const pdf = await berichtPdf(b, await vereinLesen(DB));
