@@ -403,7 +403,7 @@ const mod: WebModule = {
   // QR-Code an der Anlage: nach der Anmeldung direkt zum vorbelegten Formular
   // Einladungslink einer Veranstaltung (/tco/kalender?veranstaltung=…): nach der Anmeldung direkt dorthin
   // QR-Code am Zähler (/tco/zaehler/erfassen?zaehler=…): nach der Anmeldung direkt zur Erfassung
-  nachAnmeldung: ['/tco/schaden', '/tco/kalender', '/tco/zaehler/erfassen'],
+  nachAnmeldung: ['/tco/schaden', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id'],
   oeffentlich: [
     { pfad: '/beitritt', component: Beitritt },
     { pfad: '/schnuppertraining', component: Schnuppertraining },

@@ -34,6 +34,24 @@ test('Ziel nach der Registrierung: nur freigegebene Pfade im Portal, nur begrenz
   assert.equal(zielPruefen(null, erlaubt, jetzt), null);
 });
 
+test('QR-Code auf dem Erfassungsbogen: der Spielbericht bleibt nach der Anmeldung offen', async () => {
+  const { pfadErlaubt, zielPruefen } = await import('../../web/src/anmeldeziel.js');
+  const erlaubt = ['/tco/kalender', '/tco/spielberichte/:id'];
+  assert.ok(pfadErlaubt('/tco/spielberichte/123', erlaubt));
+  assert.ok(pfadErlaubt('/tco/spielberichte/123/', erlaubt));
+  assert.ok(pfadErlaubt('/tco/kalender', erlaubt));
+  for (const nein of ['/tco/spielberichte', '/tco/spielberichte/abc', '/tco/spielberichte/12/pdf', '/tco/spielberichte/1x', '/xtco/spielberichte/1']) {
+    assert.equal(pfadErlaubt(nein, erlaubt), false, nein);
+  }
+  const jetzt = Date.UTC(2027, 4, 1);
+  assert.equal(zielPruefen(JSON.stringify({ pfad: '/tco/spielberichte/77', zeit: jetzt - 1000 }), erlaubt, jetzt), '/tco/spielberichte/77');
+  // Bogen, Modul und Route meinen dieselbe Adresse
+  assert.ok(lies('modules/tco/server/sport/spielbericht-routes.ts').includes('/tco/spielberichte/${n}'), 'QR-Link des Erfassungsbogens');
+  const modul = lies('modules/tco/web/index.ts');
+  assert.match(modul, /path: '\/tco\/spielberichte\/:id', component: Spielbericht/);
+  assert.match(modul, /nachAnmeldung: \[[^\]]*'\/tco\/spielberichte\/:id'/);
+});
+
 test('Einladungslink: Server, Kalender-Seite und Modul meinen dieselbe Adresse', () => {
   const server = lies('modules/tco/server/kalender/einladung.ts');
   const dialog = lies('modules/tco/web/kalender/Einladung.tsx');

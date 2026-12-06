@@ -120,7 +120,8 @@ export interface WebModule {
   oeffentlich?: { pfad: string; component: ComponentType<OeffentlichProps> }[];
   /**
    * Pfade, die nach der Anmeldung erhalten bleiben (sonst landet man immer auf der Startseite) – z. B. Links aus
-   * QR-Codes an der Anlage (/tco/schaden?anlage=…). Vergleich mit dem Pfad ohne Query-String.
+   * QR-Codes an der Anlage (/tco/schaden?anlage=…). Vergleich mit dem Pfad ohne Query-String; „:id“ steht für eine Nummer
+   * (/tco/spielberichte/:id – QR-Code auf dem Erfassungsbogen).
    */
   nachAnmeldung?: string[];
   /** Kapitel dieser Anwendung in der App „Einstellungen“ (Administration → Einstellungen, #232 E1), in der Reihenfolge der Anzeige */

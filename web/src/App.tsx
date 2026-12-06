@@ -8,7 +8,7 @@ import { allModules, enabledModules } from './modules';
 import { Shell } from './shell/Shell';
 import { applyBranding } from './branding';
 import { pushBeiAbmeldung } from './push';
-import { zielAbholen, zielMerken, zielVergessen } from './anmeldeziel';
+import { pfadErlaubt, zielAbholen, zielMerken, zielVergessen } from './anmeldeziel';
 
 type State =
   | { kind: 'loading' }
@@ -134,7 +134,7 @@ export function App() {
       // außer bei Pfaden, die ein Modul ausdrücklich erhält (z. B. QR-Code-Links „Schaden melden“)
       const pfad = window.location.pathname.replace(/\/+$/, '');
       const ids = (state.settings.module as string[] | undefined) ?? [];
-      const bleiben = enabledModules(ids).some((m) => m.nachAnmeldung?.includes(pfad));
+      const bleiben = enabledModules(ids).some((m) => pfadErlaubt(pfad, m.nachAnmeldung ?? []));
       return <LoginPage orgName={(state.settings['org.name'] as string) ?? 'Portal'} logo={state.settings['org.logo'] as string | undefined}
                         hinweis={bleiben ? 'Nach der Anmeldung geht es direkt zur aufgerufenen Seite weiter.' : undefined}
                         onRegistrierung={bleiben ? () => zielMerken(`${pfad}${window.location.search}`) : undefined}
