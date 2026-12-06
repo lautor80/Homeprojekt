@@ -364,7 +364,7 @@ test('Mitglieder zur Aufnahme: Geschlecht, Jahrgang und Alter für die Filter', 
   await sql`update tco.mitglieder set austritt = null where adrnr = ${DORA}`;
 });
 
-test('Regelwerk: Mitglieder nach Alter zuordnen, Kalenderjahr zählt, Vorschau, andere entfernen (#16)', async () => {
+test('Regelwerk: Mitglieder nach Alter zuordnen, Kalenderjahr zählt, Vorschau, manuelle Zuordnung bleibt (#16)', async () => {
   const { passtZurRegel } = await import('../../modules/tco/server/gruppen/alter.js');
   // reine Rechenlogik: 6–7 Jahre am 10.11.2026
   const k = { alter_von: 6, alter_bis: 7, jahrgang: false }, kj = { ...k, jahrgang: true };
@@ -421,14 +421,19 @@ test('Regelwerk: Mitglieder nach Alter zuordnen, Kalenderjahr zählt, Vorschau, 
   assert.deepEqual(erg(kleinfeld).entfernt.map((p: any) => p.name), ['Kim Klein']);
   assert.deepEqual(await direkt(kleinfeld), [ANNA, K2]);
 
-  // „Andere entfernen“: auch Anna (ohne passendes Alter) entfällt; inaktive Regel wirkt nicht
+  // früher „Andere entfernen“: wirkt nicht mehr – die von Hand zugeordnete Anna bleibt (manuelle Pflege hat Vorrang); inaktive Regel wirkt nicht
   r = await admin('PUT', R, { regeln: [regel({ gruppe_id: kleinfeld, alter_von: 6, alter_bis: 7, jahrgang: true, andere_entfernen: true }), regel({ gruppe_id: midfeld, alter_von: 30, aktiv: false })] });
   assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.regeln[0].andere_entfernen, false);
   r = await admin('POST', `${R}/anwenden`, {});
   assert.deepEqual(r.body.gruppen.map((g: any) => g.gruppe_id), [kleinfeld]);
-  assert.deepEqual(erg(kleinfeld).entfernt.map((p: any) => p.adrnr), [ANNA]);
-  assert.deepEqual(await direkt(kleinfeld), [K2]);
+  assert.deepEqual(erg(kleinfeld).entfernt, []);
+  assert.deepEqual(erg(kleinfeld).manuellBehalten.map((p: any) => p.adrnr), [ANNA]);
+  assert.deepEqual(await direkt(kleinfeld), [ANNA, K2]);
   assert.deepEqual(await direkt(midfeld), [K2, K3]);
+  // Anna für die folgenden Prüfungen wieder heraus (von Hand)
+  assert.equal((await admin('POST', `${G}/${kleinfeld}/mitglieder`, { adrnrs: [ANNA], entfernen: true })).status, 200);
+  assert.deepEqual(await direkt(kleinfeld), [K2]);
 
   // Geschlecht als Kriterium je Regel: männlich, weiblich oder alle (gemischte Mannschaften)
   assert.deepEqual([passtZurRegel('2018-06-15', { ...kj, geschlecht: 'W' }, '2026-11-10', 'W'), passtZurRegel('2018-06-15', { ...kj, geschlecht: 'W' }, '2026-11-10', 'M'),
@@ -683,4 +688,88 @@ test('Geschützte Gruppe: „Vorstand“ nur durch Kassenwart oder Präsident �
   assert.equal((await admin('POST', `${G}/${vorstand}/mitglieder`, { adrnrs: [ANNA, BEN], entfernen: true })).status, 200);
   for (const gid of [beisitzer, vorstand, frei]) assert.equal((await admin('DELETE', `${G}/${gid}`)).status, 200);
   await sql`delete from core.user_roles where role_id in ('GRSKASSE', 'GRSPRAES')`;
+});
+
+test('Regelwerk: manuelle Pflege hat immer Vorrang – Selbstzuordnung, Austragen und Gruppe darüber werden nicht überschrieben', async () => {
+  const jahr = Number((await sql`select extract(year from current_date)::int as j`)[0].j);
+  const V1 = '0000000651', V2 = '0000000652', V3 = '0000000653', V4 = '0000000654';
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, geburtsdatum) values
+            (${V1}, 'Vera', 'Vorrang', '2024-01-01', ${`${jahr - 7}-03-01`}), (${V2}, 'Valentin', 'Vorrang', '2024-01-01', ${`${jahr - 7}-04-01`}),
+            (${V3}, 'Viktor', 'Vorrang', '2024-01-01', ${`${jahr - 12}-04-01`}), (${V4}, 'Vivien', 'Vorrang', '2024-01-01', ${`${jahr - 6}-05-01`})`;
+  await sql`insert into tco.mitgliedera (adrnr) values (${V1}), (${V2}) on conflict (adrnr) do nothing`;
+  for (const [u, a] of [['vorrang-vera', V1], ['vorrang-valentin', V2]] as const) {
+    assert.equal((await admin('POST', '/api/admin/users', { username: u, displayName: u, password: 'start-passwort', roles: ['MITGLIED'] })).status, 200);
+    await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) select id, ${a} from core.users where username = ${u}`;
+  }
+  const vera = await anmelden('vorrang-vera'), valentin = await anmelden('vorrang-valentin');
+  const nachwuchs = await neu('Nachwuchs Vorrang');
+  const mini = await neu('Mini Vorrang', nachwuchs);
+  const maxi = await neu('Maxi Vorrang', nachwuchs);
+  const R = `${G}/regeln`;
+  const direkt = async (id: number) => (await baum()).find((g) => g.id === id)!.mitglieder.map((m) => m.adrnr).sort();
+  const regelKz = async (gid: number, a: string) => (await sql`select regel from tco.kal_gruppe_mitglieder where gruppe_id = ${gid} and adrnr = ${a}`)[0]?.regel as boolean | undefined;
+  const ausschluss = async (gid: number, a: string) => (await sql`select 1 from tco.kal_gruppe_ausschluesse where gruppe_id = ${gid} and adrnr = ${a}`).length > 0;
+  // auch mit dem früheren Kennzeichen „andere entfernen“
+  for (const [gid, von, bis] of [[mini, 6, 7], [maxi, 8, 10]] as const) {
+    const r = await admin('PUT', R, { gruppe_id: gid, regeln: [{ gruppe_id: gid, alter_von: von, alter_bis: bis, jahrgang: true, andere_entfernen: true, aktiv: true }] });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+  }
+  const lauf = async () => {
+    const r = await admin('POST', `${R}/anwenden`, { gruppe_id: nachwuchs });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return (id: number) => r.body.gruppen.find((g: any) => g.gruppe_id === id);
+  };
+
+  // Viktor (12) von Hand in „Mini“, Vivien (6) von Hand in „Nachwuchs“ (Gruppe darüber)
+  assert.equal((await admin('POST', `${G}/${mini}/mitglieder`, { adrnrs: [V3] })).status, 200);
+  assert.equal((await admin('POST', `${G}/${nachwuchs}/mitglieder`, { adrnrs: [V4] })).status, 200);
+  let erg = await lauf();
+  assert.deepEqual(erg(mini).aufgenommen.map((p: any) => p.adrnr).sort(), [V1, V2], 'Vera und Valentin über das Regelwerk');
+  assert.deepEqual(erg(mini).entfernt, [], 'Viktor passt nicht, bleibt aber – von Hand zugeordnet');
+  assert.deepEqual(erg(mini).manuellBehalten.map((p: any) => p.adrnr).sort(), [V3]);
+  assert.deepEqual(erg(mini).manuellNichtAufgenommen.map((p: any) => p.adrnr).sort(), [V4], 'Vivien steht von Hand in der Gruppe darüber');
+  assert.deepEqual(await direkt(mini), [V1, V2, V3]);
+  assert.deepEqual(await direkt(nachwuchs), [V4]);
+  assert.equal(await regelKz(mini, V1), true);
+
+  // Vera trägt sich selbst in „Mini“ ein (stand schon über das Regelwerk drin): ab jetzt selbst gepflegt
+  assert.equal((await vera('POST', `${M}/meine/gruppen`, { gruppe: mini })).status, 200);
+  assert.equal(await regelKz(mini, V1), false);
+  // … und bleibt, auch wenn das Alter nicht mehr passt
+  await sql`update tco.mitglieder set geburtsdatum = ${`${jahr - 12}-03-01`} where adrnr = ${V1}`;
+  erg = await lauf();
+  assert.deepEqual(erg(mini).entfernt, []);
+  assert.deepEqual(erg(mini).manuellBehalten.map((p: any) => p.adrnr).sort(), [V1, V3].sort());
+  assert.deepEqual(await direkt(mini), [V1, V2, V3]);
+
+  // Valentin trägt sich selbst aus „Mini“ aus und in „Maxi“ ein (passt dort nicht): das Regelwerk ändert daran nichts
+  assert.equal((await valentin('POST', `${M}/meine/gruppen`, { gruppe: mini, entfernen: true })).status, 200);
+  assert.equal((await valentin('POST', `${M}/meine/gruppen`, { gruppe: maxi })).status, 200);
+  assert.ok(await ausschluss(mini, V2));
+  erg = await lauf();
+  assert.deepEqual(erg(mini).aufgenommen, []);
+  assert.deepEqual(erg(mini).manuellNichtAufgenommen.map((p: any) => p.adrnr).sort(), [V2, V4].sort());
+  assert.deepEqual(erg(maxi).entfernt, []);
+  assert.deepEqual(erg(maxi).manuellBehalten.map((p: any) => p.adrnr).sort(), [V2]);
+  assert.deepEqual(await direkt(mini), [V1, V3]);
+  assert.deepEqual(await direkt(maxi), [V2]);
+  // ein zweiter Lauf ändert ebenfalls nichts
+  erg = await lauf();
+  assert.deepEqual([erg(mini).aufgenommen, erg(mini).entfernt, erg(maxi).aufgenommen, erg(maxi).entfernt], [[], [], [], []]);
+
+  // erneute Zuordnung von Hand hebt den Ausschluss auf
+  assert.equal((await admin('POST', `${G}/${mini}/mitglieder`, { adrnrs: [V2] })).status, 200);
+  assert.equal(await ausschluss(mini, V2), false);
+  // Verschieben in eine Untergruppe: kein Ausschluss für die Gruppe darüber; aus der Gruppe heraus: Ausschluss
+  assert.equal((await admin('POST', `${G}/${mini}/mitglieder/verschieben`, { adrnr: V4, von: nachwuchs })).status, 200);
+  assert.equal(await ausschluss(nachwuchs, V4), false);
+  assert.equal(await regelKz(mini, V4), false);
+  assert.equal((await admin('POST', `${G}/${maxi}/mitglieder/verschieben`, { adrnr: V4, von: mini })).status, 200);
+  assert.ok(await ausschluss(mini, V4));
+  erg = await lauf();
+  assert.ok(!erg(mini).aufgenommen.some((p: any) => p.adrnr === V4), 'Vivien bleibt in „Maxi“, wohin sie verschoben wurde');
+  assert.deepEqual(await direkt(maxi), [V2, V4].sort());
+
+  // aufräumen: Regeln der Testgruppen entfernen
+  for (const gid of [mini, maxi]) assert.equal((await admin('PUT', R, { gruppe_id: gid, regeln: [] })).status, 200);
 });
