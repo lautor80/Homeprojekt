@@ -69,6 +69,7 @@ before(async () => {
   await migrate(activeModules(), () => {});
   app = await buildApp({ logger: false });
   await call('POST', '/api/setup', { orgName: 'TC Oberthal', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  await sql`update tco.verein set name = 'TC Oberthal' where id = 1`;
   // Mitglieder 88001–88006 (Herren 55) und 88201–88204 (Midcourt) mit ID-Nr.
   const ids = [...Array.from({ length: 6 }, (_, i) => 88001 + i), ...Array.from({ length: 4 }, (_, i) => 88201 + i)];
   for (const i of ids) {

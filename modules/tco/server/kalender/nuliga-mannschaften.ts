@@ -96,11 +96,15 @@ export function mitgliedZumNamen<T extends MitgliedName>(name: string, mitgliede
   return treffer.size === 1 ? [...treffer.values()][0] : null;
 }
 
-/** eigener Verein aus den Begegnungen (er spielt in jeder mit) */
-export function eigenerVerein(spiele: Pick<NuBegegnung, 'heim' | 'gast'>[]): string | null {
+/**
+ * eigener Verein aus den Begegnungen (er spielt in jeder mit); bei Gleichstand (wenige Spiele gegen denselben Gegner)
+ * entscheidet der Vereinsname aus den Stammdaten
+ */
+export function eigenerVerein(spiele: Pick<NuBegegnung, 'heim' | 'gast'>[], name?: string | null): string | null {
   const n = new Map<string, number>();
   for (const b of spiele) for (const t of [b.heim, b.gast]) { const v = vereinUndNummer(t).verein.toLowerCase(); n.set(v, (n.get(v) ?? 0) + 1); }
-  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
+  const eigen = name ? name.replace(/\s+/g, ' ').trim().toLowerCase() : '';
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || Number(b[0] === eigen) - Number(a[0] === eigen) || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
 }
 
 /** Heimspiel aus Sicht des eigenen Vereins (Vereinsduell zählt als Heimspiel; ohne erkannten Verein: Heim) */

@@ -306,7 +306,8 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
   const gruppen = (await gruppenLesen(tx)).filter((g) => g.aktiv);
   const gesehen = new Set<string>();
   const spiele = [...stand.spiele].sort((a, b) => `${a.b.datum}${a.b.uhrzeit}`.localeCompare(`${b.b.datum}${b.b.uhrzeit}`));
-  const verein = eigenerVerein(stand.spiele.map((x) => x.b));
+  const [stamm] = await tx`select name from tco.verein where id = 1`;
+  const verein = eigenerVerein(stand.spiele.map((x) => x.b), (stamm?.name ?? null) as string | null);
 
   // Spielberichte: Spieltage und Spieler (Meldelisten) aller beteiligten Mannschaften – vor dem Lernen der Gruppen
   if (stand.portraits?.size) {

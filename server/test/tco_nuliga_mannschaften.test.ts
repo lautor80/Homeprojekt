@@ -81,6 +81,10 @@ test('Heim oder auswärts aus Sicht des eigenen Vereins; Texte für Auswärtsspi
   assert.equal(istHeimspiel(sp[0], v), true);
   assert.equal(istHeimspiel(sp[1], v), false);
   assert.equal(istHeimspiel({ heim: 'TC Oberthal 1', gast: 'TC Oberthal 2' }, v), true, 'Vereinsduell');
+  // Gleichstand (Hin- und Rückspiel gegen denselben Gegner): Vereinsname aus den Stammdaten entscheidet
+  const zwei = [{ heim: 'TC Oberthal 1', gast: 'TC Lernstadt 1' }, { heim: 'TC Lernstadt 1', gast: 'TC Oberthal 1' }];
+  assert.equal(eigenerVerein(zwei, 'TC Oberthal'), 'tc oberthal');
+  assert.equal(eigenerVerein(zwei, 'tc  oberthal '), 'tc oberthal');
   const b: NuBegegnung = { datum: '2027-05-16', uhrzeit: '10:00', nr: '2201', ort: '', platz: '', liga: 'Herren 40 Verbandsliga', heim: 'TC Theley 2', gast: 'TC Oberthal 2', bemerkung: '', entfaellt: false };
   const t = medenTexte(b, { altersklasse: 'Herren 40', name: 'Herren 40 2', groesse: 6 }, '', null, false);
   assert.equal(t.titel, 'Medenspiel Herren 40 (auswärts): TC Theley 2 – TC Oberthal 2');
