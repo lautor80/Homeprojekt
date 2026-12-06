@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { BusyIndicator, Button, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
 import { createPortal } from 'react-dom';
 import { FussLeiste } from '@core/components/DialogFuss';
+import { PdfDialog } from '@core/components/PdfDialog';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
@@ -75,6 +76,7 @@ export function Spielbericht() {
   const [r, setR] = useState<BerichtAntwort | null>(null);
   const [d, setD] = useState<SbDaten | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [pdf, setPdf] = useState(false);
   const [namen, setNamen] = useState({ heim: '', gast: '', osr: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -179,7 +181,7 @@ export function Spielbericht() {
              actions={<>
                <ObjectStatus state={status.state} inverted>{status.text}</ObjectStatus>
                <Button icon="nav-back" design="Transparent" onClick={() => navigate('/tco/spielberichte')}>Übersicht</Button>
-               <Button icon="pdf-attachment" disabled={!r.gespeichert} tooltip={r.gespeichert ? 'Spielbericht als PDF' : 'Erst sichern'} onClick={() => window.open(`${SB}/${id}/pdf`, '_blank')}>PDF</Button>
+               <Button icon="pdf-attachment" disabled={!r.gespeichert} tooltip={r.gespeichert ? 'Spielbericht als PDF' : 'Erst sichern'} onClick={() => setPdf(true)}>PDF</Button>
                {r.gespeichert && <ChangeHistoryButton objectType="SPIELBERICHT" objectKey={String(st.id)} />}
              </>}
              footer={edit && !eingereicht ? <>
@@ -444,6 +446,7 @@ export function Spielbericht() {
       <ConfirmDialog open={frage === 'zuruecknehmen'} title="Einreichung zurücknehmen" confirmText="Zurücknehmen" danger
                      text="Der Bericht wird wieder ein Entwurf und kann geändert werden. Ein bereits weitergegebenes PDF bitte ersetzen."
                      onConfirm={() => { setFrage(null); aktion(() => api.post<{ text: string }>(`${SB}/${id}/zuruecknehmen`)); }} onCancel={() => setFrage(null)} />
+      {pdf && <PdfDialog url={`${SB}/${id}/pdf`} title="Spielbericht" filename={`Spielbericht ${st.heim} - ${st.gast}.pdf`} onClose={() => setPdf(false)} />}
     </AppPage>
   );
 }

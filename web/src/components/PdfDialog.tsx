@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, MessageStrip } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
 import { createPortal } from 'react-dom';
@@ -51,21 +51,56 @@ export async function download(url: string, filename: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-/** PDF in einem Dialog anzeigen; weitere Knöpfe über "actions" */
+/**
+ * Teilen mit dem Gerät (Handy/Tablet): Teilen-Menü des Systems mit der PDF-Datei – dort stehen Drucken, Sichern in Dateien,
+ * Mail usw. Nur wenn der Browser Dateien teilen kann (navigator.canShare).
+ */
+export function kannTeilen(): boolean {
+  try {
+    const n = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+    return typeof n.share === 'function' && typeof n.canShare === 'function'
+      && n.canShare({ files: [new File(['%PDF-'], 'x.pdf', { type: 'application/pdf' })] });
+  } catch { return false; }
+}
+
+/** PDF der Blob-Adresse drucken: über den Rahmen im Dialog; geht das nicht (Handy, Sperre), in einem neuen Fenster öffnen */
+export function pdfDrucken(rahmen: HTMLIFrameElement | null, blobUrl: string): void {
+  try {
+    const w = rahmen?.contentWindow;
+    if (w) { w.focus(); w.print(); return; }
+  } catch { /* fremder Inhalt oder kein Druck im Rahmen */ }
+  window.open(blobUrl, '_blank');
+}
+
+/**
+ * PDF in einem Dialog anzeigen – mit Drucken, Teilen (Handy), Herunterladen und Schließen, damit man aus der installierten
+ * App nie in einer PDF-Ansicht ohne Rückweg landet; weitere Knöpfe über "actions"
+ */
 export function PdfDialog({ url, title, filename, actions, onClose }: {
   url: string | null; title: string; filename: string; actions?: ReactNode; onClose: () => void;
 }) {
   const { blobUrl, error } = usePdf(url);
   const [dlError, setDlError] = useState<string | null>(null);
+  const rahmen = useRef<HTMLIFrameElement>(null);
+  const teilen = async () => {
+    if (!blobUrl) return;
+    try {
+      const datei = new File([await (await fetch(blobUrl)).blob()], filename, { type: 'application/pdf' });
+      await navigator.share({ files: [datei], title });
+    } catch (e) { if ((e as Error).name !== 'AbortError') setDlError((e as Error).message); }
+  };
   return createPortal(
-    <Dialog open={!!url} headerText={title} onClose={onClose} resizable style={{ width: 'min(72rem, 96vw)', height: '88vh' }}
+    <Dialog open={!!url} headerText={title} onClose={onClose} resizable stretch={window.innerWidth < 600}
+            style={window.innerWidth < 600 ? undefined : { width: 'min(72rem, 96vw)', height: '88vh' }}
             footer={<FussLeiste endContent={<>
               {actions}
+              <Button icon="print" disabled={!blobUrl} onClick={() => blobUrl && pdfDrucken(rahmen.current, blobUrl)}>Drucken</Button>
+              {kannTeilen() && <Button icon="share-2" disabled={!blobUrl} onClick={teilen}>Teilen</Button>}
               <Button icon="download" disabled={!url} onClick={() => url && download(url, filename).catch((e) => setDlError(e.message))}>Herunterladen</Button>
-              <Button onClick={onClose}>Schließen</Button>
+              <Button design="Emphasized" onClick={onClose}>Schließen</Button>
             </>} />}>
       {(error || dlError) && <MessageStrip design="Negative" hideCloseButton>{error ?? dlError}</MessageStrip>}
-      {blobUrl && <iframe title="PDF" src={blobUrl} style={{ width: '100%', height: '100%', border: 'none' }} />}
+      {blobUrl && <iframe ref={rahmen} title="PDF" src={blobUrl} style={{ width: '100%', height: '100%', border: 'none' }} />}
     </Dialog>,
     document.body,
   );
