@@ -14,6 +14,8 @@ import {
 import { einladungSenden, einladungVermerken, einladungVorschau, terminText } from './einladung.js';
 import { PUSH, pushAnMitglieder } from '../push.js';
 import { gruppeZurLiga, spielplanEvent, spielplanLesen } from './spielplan.js';
+import { berichtLesen } from '../sport/spielbericht.js';
+import { meldelistenPdf, meldelistenTitel } from '../sport/meldelisten-pdf.js';
 import { eventRegelnAnwenden, eventRegelnLesen, eventRegelnSpeichern, eventsMasseAendern, gruppeNachRegeln, REGEL_FELDER, type RegelFeld } from './zuordnung.js';
 
 /**
@@ -50,6 +52,16 @@ const eventSchema = z.object({
   begleitung: z.boolean().default(false), teilnehmer_sichtbar: z.boolean().default(true), gruppen: z.array(z.number().int()).default([]), abgesagt: z.boolean().default(false),
 });
 
+/** Spieltag (Spielberichte) zu einem nuLiga-Termin: gleicher Tag und Spiel-Nr.; bei mehreren der, dessen Heimmannschaft im Titel steht */
+export async function spieltagZumTermin(db: Db, eventId: number): Promise<number | null> {
+  const [e] = await db`select titel, nuliga_id, (beginn at time zone 'Europe/Berlin')::date::text as datum from tco.kal_events where id = ${eventId}`;
+  if (!e?.nuliga_id) return null;
+  const nr = String(e.nuliga_id).split('#').pop() ?? '';
+  const st = await db`select id, heim from tco.sb_spieltage where datum = ${e.datum}::date and nr = ${nr} order by id`;
+  const t = String(e.titel).toLowerCase();
+  return Number((st.find((x) => t.includes(String(x.heim).toLowerCase())) ?? st[0])?.id ?? 0) || null;
+}
+
 export async function kalenderRoutes(app: FastifyInstance) {
   const lesen = { preHandler: eine(P_KAL.anmelden, P_KAL.edit) };
   const pflege = { preHandler: requireAuth(P_KAL.edit) };
@@ -84,6 +96,25 @@ export async function kalenderRoutes(app: FastifyInstance) {
     const sichtbar = (await eventsLesen(DB, { von: addTage(e.beginn.slice(0, 10), -1), bis: addTage((e.ende ?? e.beginn).slice(0, 10), 1) }, { adrnr, alles, familie: fam })).find((x) => x.id === eid);
     if (!sichtbar) throw new BusinessError('Veranstaltung nicht gefunden.', 404);
     return { event: sichtbar, teilnehmer: await teilnehmer(DB, e, { alles }), ich: adrnr };
+  });
+
+  /**
+   * Medenspiel (aus nuLiga): Meldelisten von Heim- und Gastmannschaft als PDF – für alle, die den Termin sehen
+   * (die Meldelisten sind in nuLiga öffentlich). Zuordnung Termin → Spieltag über Datum und Spiel-Nr.
+   */
+  app.get('/kalender/:id/meldelisten', lesen, async (req, reply) => {
+    const { id: eid } = id.parse(req.params);
+    const adrnr = await eigeneAdrnr(req);
+    const e = await eventLesen(DB, eid);
+    const familie = await familieLesen(DB, adrnr);
+    const fam = familie.length > 1 ? familie : undefined;
+    const sichtbar = (await eventsLesen(DB, { von: addTage(e.beginn.slice(0, 10), -1), bis: addTage((e.ende ?? e.beginn).slice(0, 10), 1) }, { adrnr, alles: can(req, P_KAL.edit), familie: fam })).find((x) => x.id === eid);
+    if (!sichtbar) throw new BusinessError('Veranstaltung nicht gefunden.', 404);
+    const st = await spieltagZumTermin(DB, eid);
+    if (st == null) throw new BusinessError('Zu diesem Termin gibt es (noch) keine Meldelisten – sie kommen mit dem nächtlichen nuLiga-Abgleich.', 404);
+    const b = await berichtLesen(DB, st);
+    const pdf = await meldelistenPdf(b, await vereinLesen(DB));
+    return reply.type('application/pdf').header('content-disposition', `inline; filename="${meldelistenTitel(b).replace(/[^\wäöüÄÖÜß .()-]/g, '_')}.pdf"`).send(pdf);
   });
 
   /** eigene Rückmeldung (nur für das dem Benutzer zugeordnete Mitglied) */

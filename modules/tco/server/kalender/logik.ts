@@ -28,12 +28,14 @@ export interface Event {
   id: number; titel: string; beschreibung: string | null; ort: string | null; kategorie: Kategorie; beginn: string; ende: string | null; ganztags: boolean;
   anmeldung: boolean; anmeldeschluss: string | null; max_teilnehmer: number | null; begleitung: boolean; teilnehmer_sichtbar: boolean;
   gruppen: number[]; abgesagt: boolean; erstellt_von: string | null;
+  /** Medenspiel aus nuLiga (Meldelisten als PDF abrufbar) */
+  medenspiel?: boolean;
 }
 export interface EventDaten extends Omit<Event, 'id' | 'erstellt_von'> { }
 
 const EVENT_FELDER = (db: Db) => db`
   e.id, e.titel, e.beschreibung, e.ort, e.kategorie, e.beginn, e.ende, e.ganztags, e.anmeldung, e.anmeldeschluss, e.max_teilnehmer,
-  e.begleitung, e.teilnehmer_sichtbar, e.gruppen, e.abgesagt, e.erstellt_von`;
+  e.begleitung, e.teilnehmer_sichtbar, e.gruppen, e.abgesagt, e.erstellt_von, (e.nuliga_id is not null) as medenspiel`;
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const eventAus = (r: Record<string, unknown>): Event => ({
   ...(r as unknown as Event), beginn: iso(r.beginn)!, ende: iso(r.ende), anmeldeschluss: iso(r.anmeldeschluss), gruppen: (r.gruppen as number[]) ?? [],
