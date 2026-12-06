@@ -196,7 +196,8 @@ const SEITE = { a: 'Heim', b: 'Gast' } as const;
 /**
  * Position eines Spielers für die Doppel-Summe (wie nuLiga): seine Position im Einzel dieser Begegnung. Spieler, die
  * kein Einzel gespielt haben, bekommen die Position, die sie nach ihrem Meldelisten-Rang unter den Einzelspielern
- * hätten – höchstens die letzte Einzelposition (4er: Rang hinter allen Einzelspielern → 4). Ohne Rang: null.
+ * hätten – mitgezählt werden auch die übrigen Doppelspieler ohne Einzel mit besserem Rang; höchstens die letzte
+ * Einzelposition (4er: Rang hinter allen Einzelspielern → 4). Ohne Rang: null.
  */
 export function doppelPosition(d: SbDaten, seite: SbSeite, p: SbSpieler | null): number | null {
   if (!p) return null;
@@ -205,8 +206,22 @@ export function doppelPosition(d: SbDaten, seite: SbSeite, p: SbSpieler | null):
   const i = einzel.findIndex((x) => x && schluessel(x) === k);
   if (i >= 0) return i + 1;
   if (p.rang == null) return null;
-  const besser = einzel.filter((x) => x?.rang != null && x.rang < p.rang!).length;
+  // eingereiht wird unter die Einzelspieler und die übrigen Doppelspieler ohne Einzel (jeder nur einmal): spielen
+  // Rang 20 und 22 kein Einzel und liegen beide hinter Einzel 1 (Rang 19), bekommen sie 2 und 3 – nicht beide 2
+  const imEinzel = new Set(einzel.filter((x): x is SbSpieler => !!x).map(schluessel));
+  const ohneEinzel = new Map<string, number>();
+  for (const m of d.doppel) for (const x of m[seite]) if (x?.rang != null && !imEinzel.has(schluessel(x))) ohneEinzel.set(schluessel(x), x.rang);
+  ohneEinzel.delete(k);
+  const besser = einzel.filter((x) => x?.rang != null && x.rang < p.rang!).length + [...ohneEinzel.values()].filter((r) => r < p.rang!).length;
   return Math.min(besser + 1, d.einzel.length);
+}
+
+/** Passt ein Spieler zur Suche? Jedes Wort muss im Namen vorkommen (Reihenfolge egal), eine Zahl ist die Melde-Pos. */
+export function spielerPasst(suche: string, p: { rang: number | null; name: string }): boolean {
+  const t = suche.replace(/[·,]/g, ' ').trim().toLowerCase();
+  if (!t) return true;
+  const name = p.name.toLowerCase();
+  return t.split(/\s+/).every((w) => (/^\d+$/.test(w) ? String(p.rang ?? '') === w : name.includes(w)));
 }
 /** Schlüssel eines Spielers für den Vergleich: Melde-Pos., ohne Meldeliste der Name */
 export const spielerKey = (p: SbSpieler) => (p.rang != null ? `r${p.rang}` : `n${p.name.trim().toLowerCase()}`);

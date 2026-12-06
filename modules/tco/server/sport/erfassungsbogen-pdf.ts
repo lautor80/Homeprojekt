@@ -3,7 +3,7 @@
  * (`bogen-erkennung.ts`). Damit die Texterkennung ohne KI sicher lesen kann, werden nur Zahlen eingetragen:
  * je Zeile „E1“…„E6“ bzw. „D1“…„D3“ die Melde-Positionen (Rang aus den rechts gedruckten Meldelisten) und die
  * Satzergebnisse. Die Felder sind helle Linien ohne Kästchen und ohne Doppelpunkt (Striche würden sonst als „1“ gelesen).
- * Der QR-Code öffnet den Spielbericht im Portal, dort „Foto übernehmen“.
+ * Der QR-Code öffnet den Spielbericht im Portal, dort „Foto/PDF übernehmen“.
  */
 import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { dat } from '../format.js';
@@ -39,11 +39,11 @@ export async function erfassungsbogenPdf(b: Bericht, v: Verein, format: SbFormat
   if (link) {
     p.rect(258, 2, 36, 36, { fill: 'FFFFFF', stroke: C.rand, lw: 0.2 });
     p.qr(link, 260, 4, 32);
-    p.text(276, 41.5, 'QR scannen: Foto übernehmen', { size: 6, color: C.grau, align: 'C' });
+    p.text(276, 41.5, 'QR scannen: Foto/PDF übernehmen', { size: 6, color: C.grau, align: 'C' });
   }
 
   p.textBlock(L, 28, 178, 'Nur Zahlen eintragen, deutlich, auf die hellen Linien. Pos. = Rang aus der Meldeliste (rechts). '
-    + 'Sätze: links Heim, rechts Gast. Match-Tiebreak nur bei 1:1 Sätzen. Danach im Portal beim Spielbericht „Foto übernehmen“ '
+    + 'Sätze: links Heim, rechts Gast. Match-Tiebreak nur bei 1:1 Sätzen. Danach im Portal beim Spielbericht „Foto/PDF übernehmen“ '
     + 'und alles prüfen – rot markierte Felder bitte von Hand eintragen.', { size: 7.5, color: C.grau });
 
   // Tabelle

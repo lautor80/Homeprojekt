@@ -259,3 +259,30 @@ test('Spieltage: kommende zuerst (nächster oben), danach vergangene (letzter ob
     '2026-12-06 18:00', '2027-01-09 18:00', '2027-01-10 14:00', '2026-12-05 17:00', '2026-12-05 16:30', '2026-11-07 17:00',
   ]);
 });
+
+test('Doppel-Position: zwei Doppelspieler ohne Einzel werden nacheinander eingereiht (Oberthal – Riegelsberg 05.12.2026)', () => {
+  const sp = (rang: number, name: string): SbSpieler => ({ rang, name, id_nr: `RB${rang}`, mannschaft: 2 });
+  const d = leererBericht('4er');
+  // Gast-Einzel: Rang 19, 31, 37, 44 – Klatt (20) und Mura (22) spielen nur Doppel
+  [sp(19, 'Annik Bernardi'), sp(31, 'Erika Einzel'), sp(37, 'Frida Einzel'), sp(44, 'Lina Luksic')].forEach((p, i) => { d.einzel[i].b = [p]; });
+  d.doppel[0].b = [sp(19, 'Annik Bernardi'), sp(44, 'Lina Luksic')];
+  d.doppel[1].b = [sp(20, 'Nicole Klatt'), sp(22, 'Manuela Mura')];
+  assert.deepEqual(sb.doppelSumme(d, 'b', d.doppel[0]), { pos: [1, 4], summe: 5 });
+  assert.deepEqual(sb.doppelSumme(d, 'b', d.doppel[1]), { pos: [2, 3], summe: 5 }, 'Mura hinter Klatt → 3, nicht 2');
+  // 5 → 5 ist in Ordnung: kein Hinweis zur Gast-Reihenfolge
+  assert.ok(!berichtWerten(d).hinweiseDoppel.some((h) => h.startsWith('Gast:')));
+  // ein Spieler ohne Rang hinter allen bleibt bei der letzten Position
+  assert.equal(sb.doppelPosition(d, 'b', sp(60, 'Hanna Hinten')), 4);
+});
+
+test('Spielerauswahl: Live-Filter über Namensteile in beliebiger Reihenfolge oder Melde-Pos.', () => {
+  const p = { rang: 22, name: 'Manuela Mura' };
+  assert.ok(sb.spielerPasst('', p));
+  assert.ok(sb.spielerPasst('mur', p));
+  assert.ok(sb.spielerPasst('Mura Manu', p));
+  assert.ok(sb.spielerPasst('Mura, Manuela', p));
+  assert.ok(sb.spielerPasst('22', p));
+  assert.ok(sb.spielerPasst('22 · Manuela Mura', p));
+  assert.ok(!sb.spielerPasst('2', p), 'Zahl ist die ganze Melde-Pos.');
+  assert.ok(!sb.spielerPasst('klatt', p));
+});

@@ -10,20 +10,34 @@
  * In beiden Fällen wird nichts gespeichert – die Oberfläche zeigt den Vorschlag zum Prüfen und Sichern.
  */
 import { BusinessError } from '../../../../server/src/errors.js';
-import { bildart, formularLesen } from '../../../../server/src/lib/texterkennung.js';
+import { bildart, formularLesen, pdfErsteSeiteAlsBild } from '../../../../server/src/lib/texterkennung.js';
 import type { SbDaten } from './spielbericht-logik.js';
 import { vorschlagAusKi, vorschlagAusTexten, type KiAntwort, type ListenSpieler, type Vorschlag } from './bogen-erkennung.js';
 
 export const KI_MODELL_STANDARD = 'claude-sonnet-5-5';
 export const kiVerfuegbar = () => !!process.env.ANTHROPIC_API_KEY?.trim();
 
+/** Datei aus der Anfrage: Data-URL oder reines Base64; JPEG, PNG oder PDF */
+export function dateiAusText(t: string): { art: 'bild' | 'pdf'; inhalt: Buffer } {
+  const b64 = t.replace(/^data:(image\/[a-z+.-]+|application\/pdf);base64,/i, '').replace(/\s+/g, '');
+  const inhalt = Buffer.from(b64, 'base64');
+  if (!inhalt.length) throw new BusinessError('Es wurde keine Datei übertragen.');
+  if (inhalt.subarray(0, 5).toString('latin1') === '%PDF-') return { art: 'pdf', inhalt };
+  if (!bildart(inhalt)) throw new BusinessError('Die Datei muss ein Foto (JPEG oder PNG) oder ein PDF sein.');
+  return { art: 'bild', inhalt };
+}
+
 /** Bild aus der Anfrage: Data-URL oder reines Base64; nur JPEG und PNG */
 export function bildAusText(t: string): Buffer {
-  const b64 = t.replace(/^data:image\/[a-z+.-]+;base64,/i, '').replace(/\s+/g, '');
-  const bild = Buffer.from(b64, 'base64');
-  if (!bild.length) throw new BusinessError('Es wurde kein Foto übertragen.');
-  if (!bildart(bild)) throw new BusinessError('Das Foto muss ein JPEG oder PNG sein.');
-  return bild;
+  const d = dateiAusText(t);
+  if (d.art !== 'bild') throw new BusinessError('Das Foto muss ein JPEG oder PNG sein.');
+  return d.inhalt;
+}
+
+/** Foto oder PDF (erste Seite) als Bild zum Lesen */
+export async function bogenBild(t: string): Promise<Buffer> {
+  const d = dateiAusText(t);
+  return d.art === 'pdf' ? pdfErsteSeiteAlsBild(d.inhalt) : d.inhalt;
 }
 
 export async function fotoTexterkennung(bild: Buffer, heim: ListenSpieler[], gast: ListenSpieler[], aktuell: SbDaten): Promise<Vorschlag> {

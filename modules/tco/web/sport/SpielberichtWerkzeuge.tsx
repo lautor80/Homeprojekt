@@ -11,7 +11,7 @@ import { SB } from './spielbericht-api';
 /**
  * Werkzeuge im Spielbericht (/tco/spielberichte/:id):
  *  - Erfassungsbogen (PDF zum Ausdrucken, nur Zahlen, Meldelisten, QR-Code zurück zu diesem Bericht)
- *  - Foto übernehmen: Foto des Bogens (Erfassungsbogen oder beliebiger Bogen mit Namen) lesen – Texterkennung ohne KI,
+ *  - Foto/PDF übernehmen: Foto oder PDF (erste Seite) des Bogens (Erfassungsbogen oder beliebiger Bogen mit Namen) lesen – Texterkennung ohne KI,
  *    optional mit KI (nur wenn auf dem Server eingerichtet). Das Ergebnis landet ungesichert in der Maske; Hinweise
  *    zeigen, was geprüft oder von Hand eingetragen werden muss. „Rückgängig“ stellt den Stand vor dem Foto wieder her.
  *  - Für nuLiga kopieren + Lesezeichen: füllt die nuLiga-Ergebniserfassung im eigenen Browser (Speichern in nuLiga
@@ -24,9 +24,21 @@ interface Vorschlag {
 }
 
 /** Foto im Browser drehen (EXIF) und verkleinern: längste Kante 2400 px, JPEG – reicht für die Texterkennung */
+/** PDF unverändert als Data-URL (der Server liest die erste Seite) */
+function pdfLesen(f: File): Promise<string> {
+  return new Promise((ok, err) => {
+    if (f.size > 18 * 1024 * 1024) { err(new Error(`„${f.name}“ ist zu groß (höchstens 18 MB).`)); return; }
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).replace(/^data:[^;]*;/, 'data:application/pdf;'));
+    r.onerror = () => err(new Error(`„${f.name}“ konnte nicht gelesen werden.`));
+    r.readAsDataURL(f);
+  });
+}
+const istPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+
 function fotoVorbereiten(f: File): Promise<string> {
   return new Promise((ok, err) => {
-    if (!f.type.startsWith('image/')) { err(new Error(`„${f.name}“ ist kein Foto.`)); return; }
+    if (!f.type.startsWith('image/')) { err(new Error(`„${f.name}“ ist weder ein Foto noch ein PDF.`)); return; }
     const url = URL.createObjectURL(f);
     const img = new Image();
     img.onload = () => {
@@ -61,14 +73,14 @@ export function FotoUebernehmen({ id, daten, ki, gesperrt, onUebernehmen }: {
   async function lesen(f: File) {
     setFehler(null); setErgebnis(null);
     try {
-      setBusy('Foto wird vorbereitet …');
-      const bild = await fotoVorbereiten(f);
+      setBusy(istPdf(f) ? 'PDF wird hochgeladen …' : 'Foto wird vorbereitet …');
+      const bild = istPdf(f) ? await pdfLesen(f) : await fotoVorbereiten(f);
       const ki2 = mitKi.current;
       setBusy(ki2 ? 'Die KI liest den Spielbericht (bis zu einer Minute) …' : 'Texterkennung läuft in mehreren Durchgängen (etwa 10–30 Sekunden) …');
       const v = await api.post<Vorschlag>(`${SB}/${id}/foto`, { bild, ki: ki2, daten });
       setErgebnis({ v, vorher: daten });
       onUebernehmen(v.daten);
-      toast(`Aus dem Foto übernommen – bitte prüfen und sichern.`, 6000);
+      toast(`Aus ${istPdf(f) ? 'dem PDF' : 'dem Foto'} übernommen – bitte prüfen und sichern.`, 6000);
     } catch (e) {
       setFehler((e as Error).message);
     } finally {
@@ -80,13 +92,14 @@ export function FotoUebernehmen({ id, daten, ki, gesperrt, onUebernehmen }: {
   const e = ergebnis?.v.erkannt;
   return (
     <div>
-      <input ref={datei} type="file" accept="image/*" capture="environment" hidden onChange={(ev) => { const f = ev.target.files?.[0]; if (f) lesen(f); }} />
+      {/* ohne capture: Tablet und Handy bieten Kamera, Fotomediathek und Dateien (PDF) zur Auswahl */}
+      <input ref={datei} type="file" accept="image/*,application/pdf,.pdf" hidden onChange={(ev) => { const f = ev.target.files?.[0]; if (f) lesen(f); }} />
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
         <Button icon="camera" disabled={gesperrt || !!busy} onClick={() => waehlen(false)}
-                tooltip="Foto des ausgefüllten Bogens lesen (Texterkennung im Portal, ohne KI)">Foto übernehmen</Button>
+                tooltip="Foto aufnehmen oder Bild/PDF des ausgefüllten Bogens hochladen (Texterkennung im Portal, ohne KI)">Foto/PDF übernehmen</Button>
         {ki && (
           <Button icon="lightbulb" design="Transparent" disabled={gesperrt || !!busy} onClick={() => waehlen(true)}
-                  tooltip="Foto und Meldelisten-Namen gehen an die KI (Anthropic) – besser bei Handschrift">Foto mit KI lesen</Button>
+                  tooltip="Foto/PDF und Meldelisten-Namen gehen an die KI (Anthropic) – besser bei Handschrift">Mit KI lesen</Button>
         )}
         <Button icon="print" design="Transparent" onClick={() => setBogen(true)}
                 tooltip="Bogen zum Ausdrucken – nur Zahlen, wird vom Foto am sichersten gelesen">Erfassungsbogen</Button>
