@@ -718,6 +718,7 @@ test('Rollen in Gruppen: Werteliste lesen, ergänzen, umsortieren; benutzte Wert
   r = await admin('PUT', W, { werte: ['ERSATZ', ...liste] });
   assert.equal(r.status, 200);
   assert.deepEqual((await admin('GET', `${M}/m/${DORA}`)).body.gruppen.find((g: any) => g.id === h40), { id: h40, rolle: 'ERSATZ' });
+});
 
 test('Regelwerk: manuelle Pflege hat immer Vorrang – Selbstzuordnung, Austragen und Gruppe darüber werden nicht überschrieben', async () => {
   const jahr = Number((await sql`select extract(year from current_date)::int as j`)[0].j);
