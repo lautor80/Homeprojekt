@@ -270,9 +270,16 @@ export function medenTexte(b: NuBegegnung, m: Pick<NuMannschaft, 'altersklasse' 
   };
 }
 
-/** Suchzeitraum: ab heute bis 30.09. des Folgejahres (ganzes Jahr; gesperrt wird nur im Sommer) */
+/**
+ * Suchzeitraum bis 30.09. des Folgejahres (ganzes Jahr; gesperrt wird nur im Sommer). Beginn mit Rückblick: ab dem
+ * Monatsersten, mindestens aber 14 Tage zurück – damit die Spiele des laufenden Monats (Spielberichte) dabei sind.
+ */
 export function suchzeitraum(heute: string): { von: string; bis: string } {
   const j = Number(heute.slice(0, 4));
-  return { von: heute, bis: `${j + 1}-09-30` };
+  const vor14 = new Date(`${heute}T12:00:00Z`);
+  vor14.setUTCDate(vor14.getUTCDate() - 14);
+  const v = vor14.toISOString().slice(0, 10);
+  const monat = `${heute.slice(0, 8)}01`;
+  return { von: v < monat ? v : monat, bis: `${j + 1}-09-30` };
 }
 export const deDatum = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;

@@ -16,7 +16,7 @@ interface Regel { gruppe_id: number; alter_von: number | null; alter_bis: number
 interface Zeile { key: number; gruppe_id: number; von: string; bis: string; jahrgang: boolean; geschlecht: Geschlecht; andere_entfernen: boolean; aktiv: boolean }
 export interface Ergebnis {
   simulation: boolean; text: string;
-  gruppen: { gruppe_id: number; gruppe: string; regel: string; aufgenommen: { adrnr: string; name: string }[]; entfernt: { adrnr: string; name: string }[]; ueberUntergruppe: number; mitglieder: number }[];
+  gruppen: { gruppe_id: number; gruppe: string; regel: string; aufgenommen: { adrnr: string; name: string }[]; entfernt: { adrnr: string; name: string }[]; ueberUntergruppe: number; manuellNichtAufgenommen?: { adrnr: string; name: string }[]; manuellBehalten?: { adrnr: string; name: string }[]; mitglieder: number }[];
 }
 
 let lfd = 0;
@@ -46,8 +46,9 @@ export function ErgebnisTabelle({ ergebnis }: { ergebnis: Ergebnis }) {
                 <tr key={g.gruppe_id}>
                   <td><Text>{g.gruppe}</Text></td>
                   <td><Text>{g.regel}</Text></td>
-                  <td><Text>{namen(g.aufgenommen)}</Text>{g.ueberUntergruppe > 0 && <div><Text className="portal-muted portal-small">{g.ueberUntergruppe} bereits über eine Untergruppe enthalten</Text></div>}</td>
-                  <td><Text>{namen(g.entfernt)}</Text></td>
+                  <td><Text>{namen(g.aufgenommen)}</Text>{g.ueberUntergruppe > 0 && <div><Text className="portal-muted portal-small">{g.ueberUntergruppe} bereits über eine Untergruppe enthalten</Text></div>}
+                    {(g.manuellNichtAufgenommen?.length ?? 0) > 0 && <div><Text className="portal-muted portal-small">Nicht aufgenommen (manuell gepflegt): {namen(g.manuellNichtAufgenommen!)}</Text></div>}</td>
+                  <td><Text>{namen(g.entfernt)}</Text>{(g.manuellBehalten?.length ?? 0) > 0 && <div><Text className="portal-muted portal-small">Bleiben (manuell gepflegt): {namen(g.manuellBehalten!)}</Text></div>}</td>
                   <td className="portal-sv__zahl"><Text>{g.mitglieder}</Text></td>
                 </tr>
               ))}
@@ -131,7 +132,7 @@ export function RegelwerkDialog({ gruppen, gruppe, onClose }: { gruppen: Gruppe[
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
         <MessageStrip design="Information" hideCloseButton>
           Jede Regel ordnet aktive Mitglieder nach Alter und Geschlecht einer Gruppe zu, z. B. Kleinfeld 6–7 Jahre oder Juniorinnen U15 weiblich. Beim Neuberechnen werden passende Mitglieder
-          aufgenommen. Zuordnungen aus dem Regelwerk, die nicht mehr passen, entfallen. Von Hand Zugeordnete bleiben, außer bei „Andere entfernen“.
+          aufgenommen. Zuordnungen aus dem Regelwerk, die nicht mehr passen, entfallen. Die manuelle Pflege hat immer Vorrang: Von Hand oder selbst Zugeordnete bleiben, und wer von Hand oder selbst ausgetragen wurde, wird nicht wieder aufgenommen.
         </MessageStrip>
         {!zeilen && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}
         {zeilen && (
@@ -140,7 +141,7 @@ export function RegelwerkDialog({ gruppen, gruppe, onClose }: { gruppen: Gruppe[
               <thead>
                 <tr>
                   {!gruppe && <th><Label>Gruppe</Label></th>}<th><Label>Geschlecht</Label></th><th><Label>Alter von</Label></th><th><Label>Alter bis</Label></th>
-                  <th><Label>Kalenderjahr zählt</Label></th><th><Label>Andere entfernen</Label></th><th><Label>Aktiv</Label></th><th />
+                  <th><Label>Kalenderjahr zählt</Label></th><th><Label>Aktiv</Label></th><th />
                 </tr>
               </thead>
               <tbody>
@@ -163,12 +164,11 @@ export function RegelwerkDialog({ gruppen, gruppe, onClose }: { gruppen: Gruppe[
                     <td><Input value={z.von} accessibleName="Alter von" valueState={zahlFehler(z.von) ? 'Negative' : 'None'} style={{ width: '5.5rem' }} onInput={(e) => setze(z.key, { von: e.target.value })} /></td>
                     <td><Input value={z.bis} accessibleName="Alter bis" valueState={zahlFehler(z.bis) ? 'Negative' : 'None'} style={{ width: '5.5rem' }} onInput={(e) => setze(z.key, { bis: e.target.value })} /></td>
                     <td><CheckBox checked={z.jahrgang} accessibleName="Kalenderjahr zählt" onChange={(e) => setze(z.key, { jahrgang: e.target.checked })} /></td>
-                    <td><CheckBox checked={z.andere_entfernen} accessibleName="Andere entfernen" onChange={(e) => setze(z.key, { andere_entfernen: e.target.checked })} /></td>
                     <td><CheckBox checked={z.aktiv} accessibleName="Aktiv" onChange={(e) => setze(z.key, { aktiv: e.target.checked })} /></td>
                     <td><Button icon="delete" design="Transparent" tooltip="Regel löschen" onClick={() => { setZeilen(liste.filter((x) => x.key !== z.key)); setErgebnis(null); }} /></td>
                   </tr>
                 ))}
-                {!liste.length && <tr><td colSpan={8}><Text className="portal-muted">{gruppe ? 'Noch keine Regel für diese Gruppe – z. B. Alter 6 bis 7.' : 'Noch keine Regel – z. B. Gruppe „Kleinfeld“, Alter 6 bis 7.'}</Text></td></tr>}
+                {!liste.length && <tr><td colSpan={7}><Text className="portal-muted">{gruppe ? 'Noch keine Regel für diese Gruppe – z. B. Alter 6 bis 7.' : 'Noch keine Regel – z. B. Gruppe „Kleinfeld“, Alter 6 bis 7.'}</Text></td></tr>}
               </tbody>
             </table>
           </div>
@@ -182,7 +182,9 @@ export function RegelwerkDialog({ gruppen, gruppe, onClose }: { gruppen: Gruppe[
           bei denen dieses Geschlecht im Mitgliedsstamm gepflegt ist.{' '}
           <b>Kalenderjahr zählt:</b> Das ganze Jahr zählt, in dem das Alter erreicht wird oder noch erreicht war. Bei 6–7 Jahren: Wer im Dezember 6 wird,
           gehört ab Januar dazu. Wer im März 8 wird, bleibt bis Jahresende. Ohne das Kennzeichen gilt das Alter am Tag der Ausführung.{' '}
-          <b>Andere entfernen:</b> Auch von Hand oder selbst Zugeordnete, die nicht zur Regel passen, werden entfernt.{' '}
+          <b>Vorrang der manuellen Pflege:</b> Ordnet sich ein Mitglied selbst einer Gruppe zu oder wird es von Hand zugeordnet, nimmt das Regelwerk diese
+          Zuordnung nie zurück – auch wenn das Alter nicht passt. Wer sich selbst austrägt, von Hand entfernt oder in eine andere Gruppe verschoben wird, wird
+          dort nicht wieder aufgenommen; eine erneute Zuordnung von Hand hebt das auf.{' '}
           <b>Job:</b> Für die regelmäßige Ausführung ruft ein Job (z. B. n8n, täglich) <code>POST /api/m/tco/gruppen/regeln/anwenden</code> mit einem
           API-Schlüssel mit der Berechtigung <code>tco.gruppen:edit</code> auf.
         </Text>
