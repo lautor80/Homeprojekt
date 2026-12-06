@@ -119,7 +119,7 @@ test('Mitglieder zuordnen: mehrere Gruppen je Mitglied, Rolle, Zählung mit Unte
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.text, /2 Mitglieder/);
   // erneut aufnehmen ändert nichts, die Rolle bleibt
-  assert.equal((await admin('POST', `${G}/${h40}/mitglieder`, { adrnrs: [BEN], rolle: 'Mannschaftsführer' })).status, 200);
+  assert.equal((await admin('POST', `${G}/${h40}/mitglieder`, { adrnrs: [BEN], rolle: 'MannschaftsführerIn' })).status, 200);
   r = await admin('POST', `${G}/${h40}/mitglieder`, { adrnrs: [BEN, CARL] });
   assert.match(r.body.text, /0 Mitglieder/);
   // Hierarchie: Ben gehört über „Herren 40“ schon zu den Mannschaftsspielern und wird dort nicht noch einmal aufgenommen
@@ -135,7 +135,7 @@ test('Mitglieder zuordnen: mehrere Gruppen je Mitglied, Rolle, Zählung mit Unte
 
   const b = await baum();
   const g = (id: number) => b.find((x) => x.id === id)!;
-  assert.deepEqual(g(h40).mitglieder.map((m) => [m.adrnr, m.rolle]), [[CARL, null], [BEN, 'Mannschaftsführer']]);
+  assert.deepEqual(g(h40).mitglieder.map((m) => [m.adrnr, m.rolle]), [[CARL, null], [BEN, 'MannschaftsführerIn']]);
   assert.equal(g(h40).gesamt, 2);
   assert.deepEqual(g(mannschaften).mitglieder.map((m) => m.adrnr), [DORA]);
   assert.equal(g(mannschaften).gesamt, 3, 'Mitglieder der Untergruppe gehören zur Gruppe darüber');
@@ -152,7 +152,7 @@ test('Mitgliedsstamm: Gruppen des Mitglieds, Zuordnung und Filter der Liste', as
   let r = await admin('GET', `${M}/m/${BEN}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body.gruppen.map((x: any) => x.id).sort(), [h40, halle].sort());
-  assert.equal(r.body.gruppen.find((x: any) => x.id === h40).rolle, 'Mannschaftsführer');
+  assert.equal(r.body.gruppen.find((x: any) => x.id === h40).rolle, 'MannschaftsführerIn');
 
   // Rolle nur aus der Werteliste (Dropdown): unbekannter Wert wird abgelehnt, Schreibweise wird angeglichen
   const unbekannt = await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: h40, rolle: ' Ersatz ' });
@@ -160,7 +160,7 @@ test('Mitgliedsstamm: Gruppen des Mitglieds, Zuordnung und Filter der Liste', as
   assert.match(unbekannt.body.message, /„Ersatz“ ist nicht vorgesehen/);
   assert.deepEqual((await admin('GET', `${M}/m/${DORA}`)).body.gruppen, [], 'nicht aufgenommen');
   assert.equal((await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: h40, rolle: ' stellv.  mannschaftsführer ' })).status, 200);
-  assert.deepEqual((await admin('GET', `${M}/m/${DORA}`)).body.gruppen, [{ id: h40, rolle: 'Stellv. Mannschaftsführer' }]);
+  assert.deepEqual((await admin('GET', `${M}/m/${DORA}`)).body.gruppen, [{ id: h40, rolle: 'Stellv. MannschaftsführerIn' }]);
   assert.equal((await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: h40, rolle: '' })).status, 200);
   assert.deepEqual((await admin('GET', `${M}/m/${DORA}`)).body.gruppen, [{ id: h40, rolle: null }]);
   assert.equal((await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: 99999 })).status, 404);
@@ -193,7 +193,7 @@ test('Hierarchie: je Linie nur eine Zuordnung, parallele Gruppen mehrfach', asyn
   assert.deepEqual([r.body.neu, r.body.ueberUntergruppe], [0, 3]);
   assert.deepEqual(await direkt(BEN), [h40, halle].sort());
   // die Rolle in der eigenen Gruppe bleibt änderbar
-  assert.equal((await admin('POST', `${M}/m/${BEN}/gruppen`, { gruppe: h40, rolle: 'Mannschaftsführer' })).status, 200);
+  assert.equal((await admin('POST', `${M}/m/${BEN}/gruppen`, { gruppe: h40, rolle: 'MannschaftsführerIn' })).status, 200);
 
   // parallel: Ben zusätzlich in einer Schwestergruppe
   assert.equal((await admin('POST', `${M}/m/${BEN}/gruppen`, { gruppe: damen })).status, 200);
@@ -224,7 +224,7 @@ test('Hierarchie: je Linie nur eine Zuordnung, parallele Gruppen mehrfach', asyn
   assert.equal(b.find((x) => x.id === h40)!.gesamt, 2);
   // zurück auf die oberste Ebene und Ausgangslage wiederherstellen
   assert.equal((await admin('POST', G, { id: halle, name: 'Reine Hallennutzer', parent_id: null })).status, 200);
-  assert.equal((await admin('POST', `${M}/m/${BEN}/gruppen`, { gruppe: h40, rolle: 'Mannschaftsführer' })).status, 200);
+  assert.equal((await admin('POST', `${M}/m/${BEN}/gruppen`, { gruppe: h40, rolle: 'MannschaftsführerIn' })).status, 200);
   assert.equal((await admin('POST', `${G}/${damen}/mitglieder`, { adrnrs: [DORA], entfernen: true })).status, 200);
   assert.equal((await admin('DELETE', `${G}/${damen}`)).status, 200);
   assert.deepEqual(await direkt(BEN), [h40, halle].sort());
@@ -238,14 +238,14 @@ test('Verschieben (Ziehen und Ablegen): Mitglied wandert mit seiner Rolle', asyn
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.text, /Ohne Teilnahme am Spielbetrieb/);
   assert.deepEqual(await in_(h40), [[CARL, null]]);
-  assert.deepEqual(await in_(ohne), [[ANNA, null], [BEN, 'Mannschaftsführer']]);
+  assert.deepEqual(await in_(ohne), [[ANNA, null], [BEN, 'MannschaftsführerIn']]);
   // in eine Gruppe über der bisherigen und wieder zurück in die Untergruppe
   assert.equal((await admin('POST', `${G}/${h40}/mitglieder/verschieben`, { adrnr: BEN, von: ohne })).status, 200);
   assert.equal((await admin('POST', `${G}/${mannschaften}/mitglieder/verschieben`, { adrnr: BEN, von: h40 })).status, 200);
-  assert.deepEqual(await in_(mannschaften), [[BEN, 'Mannschaftsführer']]);
+  assert.deepEqual(await in_(mannschaften), [[BEN, 'MannschaftsführerIn']]);
   assert.equal((await admin('POST', `${G}/${h40}/mitglieder/verschieben`, { adrnr: BEN, von: mannschaften })).status, 200);
   assert.deepEqual(await in_(mannschaften), []);
-  assert.deepEqual(await in_(h40), [[CARL, null], [BEN, 'Mannschaftsführer']]);
+  assert.deepEqual(await in_(h40), [[CARL, null], [BEN, 'MannschaftsführerIn']]);
   // nicht zugeordnet, unbekannte Gruppe, ohne Pflegerecht
   assert.equal((await admin('POST', `${G}/${ohne}/mitglieder/verschieben`, { adrnr: DORA, von: h40 })).status, 400);
   assert.equal((await admin('POST', `${G}/99999/mitglieder/verschieben`, { adrnr: BEN, von: h40 })).status, 404);
@@ -320,7 +320,7 @@ test('Meine Mitgliedschaft: eigene Gruppen sehen und ändern, Kalender kennt mei
   assert.ok(r.body.gruppen.length >= 4 && r.body.gruppen.every((g: any) => !('mitglieder' in g) && !('gesamt' in g)), 'Baum ohne die Mitglieder der Gruppen');
 
   // sich selbst in eine parallele Gruppe eintragen; eine mitgeschickte Rolle oder fremde Adressnummer zählt nicht
-  r = await anna('POST', `${M}/meine/gruppen`, { gruppe: h40, rolle: 'Mannschaftsführer', adrnr: BEN });
+  r = await anna('POST', `${M}/meine/gruppen`, { gruppe: h40, rolle: 'MannschaftsführerIn', adrnr: BEN });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   r = await anna('GET', `${M}/meine/gruppen`);
   assert.deepEqual(r.body.meine.map((x: any) => [x.id, x.rolle]).sort(), [[h40, null], [ohne, null]].sort());
@@ -541,12 +541,12 @@ test('Vereinskalender-Reiter „Gruppen / Mannschaften“: Baum mit tco.kalender
   const mixed = r.body.id as number;
   assert.equal((await kal('GET', `${G}/mitglieder`)).status, 200);
   assert.equal((await kal('POST', `${G}/${mixed}/mitglieder`, { adrnrs: [DORA] })).status, 200);
-  assert.equal((await kal('POST', `${G}/${mixed}/mitglieder`, { adrnrs: [DORA], rolle: 'Mannschaftsführerin' })).status, 200);
+  assert.equal((await kal('POST', `${G}/${mixed}/mitglieder`, { adrnrs: [DORA], rolle: 'MannschaftsführerIn' })).status, 200);
   r = await kal('POST', G, { name: 'Mixed Kalender 2', parent_id: mannschaften });
   const mixed2 = r.body.id as number;
   assert.equal((await kal('POST', `${G}/${mixed2}/mitglieder/verschieben`, { adrnr: DORA, von: mixed })).status, 200);
   const g = (await baum()).find((x) => x.id === mixed2)!;
-  assert.deepEqual(g.mitglieder.map((m) => [m.adrnr, m.rolle]), [[DORA, 'Mannschaftsführerin']]);
+  assert.deepEqual(g.mitglieder.map((m) => [m.adrnr, m.rolle]), [[DORA, 'MannschaftsführerIn']]);
   assert.equal((await kal('POST', `${G}/${mixed2}/mitglieder`, { adrnrs: [DORA], entfernen: true })).status, 200);
   assert.equal((await kal('DELETE', `${G}/${mixed}`)).status, 200);
   assert.equal((await kal('DELETE', `${G}/${mixed2}`)).status, 200);
@@ -669,15 +669,15 @@ test('Geschützte Gruppe: „Vorstand“ nur durch Kassenwart oder Präsident �
   assert.equal(r.body.gruppen.find((x: any) => x.id === vorstand).gesperrt, false);
   assert.equal(r.body.zuordnenAendern, false);
   assert.equal((await kal('POST', `${G}/${vorstand}/mitglieder`, { adrnrs: [ANNA, BEN] })).status, 200);
-  assert.equal((await kal('POST', `${G}/${vorstand}/mitglieder`, { adrnrs: [ANNA], rolle: 'Sportwart' })).status, 200);
+  assert.equal((await kal('POST', `${G}/${vorstand}/mitglieder`, { adrnrs: [ANNA], rolle: 'SportwartIn' })).status, 200);
   assert.equal((await kal('POST', `${G}/${beisitzer}/mitglieder/verschieben`, { adrnr: BEN, von: vorstand })).status, 200);
   // … für alle anderen bleibt die Gruppe gesperrt: weder austragen noch herausziehen noch die Rolle ändern
   assert.equal((await anna('POST', `${M}/meine/gruppen`, { gruppe: vorstand, entfernen: true })).status, 403);
   assert.equal((await mgpflege('POST', `${M}/m/${ANNA}/gruppen`, { gruppe: vorstand, entfernen: true })).status, 403);
-  assert.equal((await mgpflege('POST', `${M}/m/${ANNA}/gruppen`, { gruppe: vorstand, rolle: 'Präsident' })).status, 403);
+  assert.equal((await mgpflege('POST', `${M}/m/${ANNA}/gruppen`, { gruppe: vorstand, rolle: 'PräsidentIn' })).status, 403);
   assert.equal((await admin('POST', `${G}/${frei}/mitglieder/verschieben`, { adrnr: ANNA, von: vorstand })).status, 403);
   assert.equal((await admin('POST', `${G}/${vorstand}/mitglieder`, { adrnrs: [ANNA], entfernen: true })).status, 403);
-  assert.deepEqual((await baum()).find((x) => x.id === vorstand)!.mitglieder.map((m) => [m.adrnr, m.rolle]), [[ANNA, 'Sportwart']]);
+  assert.deepEqual((await baum()).find((x) => x.id === vorstand)!.mitglieder.map((m) => [m.adrnr, m.rolle]), [[ANNA, 'SportwartIn']]);
   assert.deepEqual((await baum()).find((x) => x.id === beisitzer)!.mitglieder.map((m) => m.adrnr), [BEN]);
   // Präsident ohne Pflegerecht: darf sich in „Meine Mitgliedschaft“ selbst austragen und eintragen
   await sql`insert into core.user_roles (user_id, role_id) select id, 'GRSPRAES' from core.users where username = 'ben'`;
@@ -699,15 +699,28 @@ test('Rollen in Gruppen: Werteliste lesen, ergänzen, umsortieren; benutzte Wert
   const W = `${G}/rollenwerte`;
   let r = await admin('GET', W);
   assert.equal(r.status, 200);
-  assert.ok(r.body.includes('Mannschaftsführer') && r.body.includes('Kassenwartin'));
-  assert.equal(r.body[0], 'Mannschaftsführer');
+  assert.ok(r.body.includes('MannschaftsführerIn') && r.body.includes('KassenwartIn'));
+  assert.equal(r.body[0], 'MannschaftsführerIn');
   const liste: string[] = r.body;
+  // geschlechtsneutral (Migration 143): je Funktion genau eine Form, keine Dopplung männlich/weiblich
+  const neutral = ['MannschaftsführerIn', 'Stellv. MannschaftsführerIn', 'TrainerIn', 'BetreuerIn', 'PräsidentIn', 'VizepräsidentIn',
+    'KassenwartIn', 'SportwartIn', 'JugendwartIn', 'SchriftführerIn', 'KassenprüferIn', 'BeisitzerIn'];
+  assert.deepEqual(liste.filter((x) => neutral.includes(x)), neutral, 'alle neutralen Formen in dieser Reihenfolge');
+  for (const alt of ['Mannschaftsführer', 'Stellv. Mannschaftsführer', 'Trainer', 'Präsident', 'Kassenwart', 'Beisitzer']) {
+    assert.ok(!liste.includes(alt), `„${alt}“ entfällt`);
+  }
+  const altMF = await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: h40, rolle: 'Mannschaftsführer' });
+  assert.equal(altMF.status, 400, 'männliche Form wird nicht mehr angenommen');
+  assert.match(altMF.body.message, /„Mannschaftsführer“ ist nicht vorgesehen/);
+  assert.equal((await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: h40, rolle: 'Mannschaftsführerin' })).status, 200);
+  assert.deepEqual((await admin('GET', `${M}/m/${DORA}`)).body.gruppen.find((g: any) => g.id === h40), { id: h40, rolle: 'MannschaftsführerIn' },
+    'gleiche Schreibweise ohne Groß-/Kleinunterschied wird angeglichen');
   // ein vergebener Wert lässt sich nicht entfernen
-  assert.equal((await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: h40, rolle: 'Betreuerin' })).status, 200);
-  const weg = await admin('PUT', W, { werte: liste.filter((x) => x !== 'Betreuerin') });
+  assert.equal((await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: h40, rolle: 'BetreuerIn' })).status, 200);
+  const weg = await admin('PUT', W, { werte: liste.filter((x) => x !== 'BetreuerIn') });
   assert.equal(weg.status, 400);
-  assert.match(weg.body.message, /Noch in Verwendung.*„Betreuerin“ \(1×\)/);
-  assert.ok((await admin('GET', W)).body.includes('Betreuerin'), 'Liste unverändert');
+  assert.match(weg.body.message, /Noch in Verwendung.*„BetreuerIn“ \(1×\)/);
+  assert.ok((await admin('GET', W)).body.includes('BetreuerIn'), 'Liste unverändert');
   assert.equal((await admin('PUT', W, { werte: [...liste, 'Ersatz', 'ersatz'] })).status, 400, 'doppelt');
   r = await admin('PUT', W, { werte: ['Ersatz', ...liste] });
   assert.equal(r.status, 200, JSON.stringify(r.body));
