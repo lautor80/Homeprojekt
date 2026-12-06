@@ -15,7 +15,10 @@ import { H, RG_STATUS, eur } from './util';
  */
 interface Kandidat { key: string; art: 'M' | 'K'; name: string; info: string }
 interface Treffer { zeile: string; vorschlaege: (Kandidat & { punkte: number })[]; vorname: string; nachname: string }
-interface Produkt { prod_key: string; text: string; preis: number; valid_from: string; valid_to: string }
+interface Produkt { prod_key: string; text: string; preis: number | null; valid_from: string; valid_to: string }
+/** Sonstige Produkte (Schlüssel ab 400): Preis bzw. Gesamtbetrag vorbelegt, aber änderbar */
+const istSonstigesProdukt = (key: string) => /^\d{3}$/.test(key) && Number(key) >= 400;
+const komma = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
 /**
  * Entscheidung je Zeile: Schlüssel eines Kandidaten, NEU (Kunde anlegen) oder AUS (auslassen);
  * Ziel-Rechnung (null = noch nicht geprüft, NEU = neue Rechnung) und optional abweichender Betrag.
@@ -55,7 +58,8 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
     setModus('JE'); setGesamt(''); setRgs({});
     const h = new Date().toLocaleDateString('sv-SE');
     api.get<Kandidat[]>(`${H}/sammel/kandidaten`).then(setKand).catch((e) => setError(e.message));
-    api.get<{ produkte: Produkt[] }>(`${H}/preise`).then((r) => setProdukte(r.produkte.filter((p) => p.valid_from <= h && p.valid_to >= h))).catch(() => undefined);
+    api.get<{ produkte: Produkt[]; sonstige?: Produkt[] }>(`${H}/preise`)
+      .then((r) => setProdukte([...r.produkte, ...(r.sonstige ?? [])].filter((p) => p.valid_from <= h && p.valid_to >= h))).catch(() => undefined);
   }, [open]);
 
   // nach Auswahl der Person: bestehende Rechnungen laden und – falls änderbar – als Ziel vorschlagen
@@ -78,8 +82,11 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   const schliessen = () => { verwerfen(); onClose(); };
 
   const frei = pos.prod_key === '093';
+  /** Sonstiges Produkt: Preis aus dem Produkt vorbelegt, aber änderbar (je Person bzw. als Gesamtbetrag) */
+  const sonstiges = istSonstigesProdukt(pos.prod_key);
+  const preisFrei = frei || sonstiges;
   const produkt = produkte.find((p) => p.prod_key === pos.prod_key);
-  const einzel = frei ? Number(pos.preis.replace(',', '.')) : produkt?.preis ?? 0;
+  const einzel = preisFrei ? Number(pos.preis.replace(',', '.')) : produkt?.preis ?? 0;
   const menge = Number(pos.menge.replace(',', '.')) || 0;
   const aktiv = zeilen.filter((z) => z.wahl !== 'AUS');
   const fehlerNeu = aktiv.some((z) => z.wahl === 'NEU' && !z.nachname.trim());
@@ -101,7 +108,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   const summe = Math.round(aktiv.reduce((x, z) => x + (anteile.get(z.id) ?? 0), 0) * 100) / 100;
   const splitFehler = modus === 'SPLIT' && (gesamtCent <= 0 ? 'Bitte den Gesamtbetrag angeben.' : Math.round(summe * 100) !== gesamtCent ? `Die Beträge ergeben ${eur(summe)} statt ${eur(gesamtCent / 100)}.` : null);
   const posOk = !!pos.prod_key && (modus === 'SPLIT' || menge > 0) && (!frei || (pos.beschreibung.trim() && (modus === 'SPLIT' || Number.isFinite(einzel))));
-  const preisFehlt = frei && modus === 'JE' && (!pos.preis.trim() || !Number.isFinite(einzel));
+  const preisFehlt = preisFrei && modus === 'JE' && (!pos.preis.trim() || !Number.isFinite(einzel));
   const betragFalsch = aktiv.some((z) => z.betrag.trim() !== '' && !manuell(z));
   const pruefung = aktiv.some((z) => z.rgnr === null && z.wahl !== 'NEU');
   /** Gründe, warum (noch) nicht gesichert werden kann – stehen sichtbar über der Fußzeile (#29) */
@@ -161,7 +168,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
                                    tooltip={sperren.length ? sperren.join(' ') : 'Positionen auf neue bzw. die gewählten bestehenden Rechnungen buchen'}
                                    onClick={() => lauf('anlegen', async () => {
                                      const r = await api.post<{ text: string }>(`${H}/sammel`, {
-                                       position: { prod_key: pos.prod_key, beschreibung: pos.beschreibung || null, menge: modus === 'SPLIT' ? '1' : pos.menge, preis: frei && modus === 'JE' ? pos.preis : null },
+                                       position: { prod_key: pos.prod_key, beschreibung: pos.beschreibung || null, menge: modus === 'SPLIT' ? '1' : pos.menge, preis: preisFrei && modus === 'JE' ? pos.preis : null },
                                        anhaengen: false, belegDocId: beleg?.id ?? null,
                                        empfaenger: aktiv.map((z) => ({
                                          ...(z.wahl === 'NEU' ? { neu: { vorname: z.vorname, nachname: z.nachname, email: z.email || null } } : { key: z.wahl }),
@@ -180,7 +187,12 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
         <section>
           <FlexBox alignItems="Center" wrap="Wrap" style={{ gap: '0.5rem 1rem' }}>
             <Label showColon>1 · Rechnungsposition</Label>
-            <SegmentedButton onSelectionChange={(e) => setModus((e.detail.selectedItems[0] as HTMLElement).dataset.m as 'JE' | 'SPLIT')}>
+            <SegmentedButton onSelectionChange={(e) => {
+              const m = (e.detail.selectedItems[0] as HTMLElement).dataset.m as 'JE' | 'SPLIT';
+              setModus(m);
+              // Splitbuchung mit sonstigem Produkt: Gesamtbetrag aus dem (ggf. angepassten) Preis vorbelegen
+              if (m === 'SPLIT' && sonstiges && !gesamt.trim() && Number.isFinite(einzel) && einzel > 0) setGesamt(komma(Math.round(einzel * (menge || 1) * 100) / 100));
+            }}>
               <SegmentedButtonItem data-m="JE" selected={modus === 'JE'}>Betrag je Person</SegmentedButtonItem>
               <SegmentedButtonItem data-m="SPLIT" selected={modus === 'SPLIT'}>Gesamtbetrag aufteilen</SegmentedButtonItem>
             </SegmentedButton>
@@ -190,19 +202,23 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
             <Select style={{ width: '100%' }} valueState={zeilen.length > 0 && !pos.prod_key ? 'Negative' : 'None'} accessibleName="Produkt" onChange={(e) => {
               const k = (e.detail.selectedOption as HTMLElement).dataset.k!;
               const p = produkte.find((x) => x.prod_key === k);
-              setPos({ ...pos, prod_key: k, beschreibung: k === '093' ? pos.beschreibung : p?.text ?? '', preis: p ? String(p.preis).replace('.', ',') : '' });
+              setPos({ ...pos, prod_key: k, beschreibung: k === '093' ? pos.beschreibung : p?.text ?? '', preis: komma(p?.preis) });
+              // Sonstiges Produkt: Produktpreis als Gesamtbetrag vorbelegen – er wird anschließend auf die Personen aufgeteilt
+              if (istSonstigesProdukt(k) && p?.preis) setGesamt(komma(p.preis));
             }}>
               <Option data-k="" selected={!pos.prod_key}>Produkt wählen …</Option>
-              {produkte.map((p) => <Option key={p.prod_key} data-k={p.prod_key} selected={p.prod_key === pos.prod_key}>{p.prod_key} – {p.text} ({eur(p.preis)})</Option>)}
+              {produkte.map((p) => <Option key={p.prod_key} data-k={p.prod_key} selected={p.prod_key === pos.prod_key}>{p.prod_key} – {p.text} ({p.preis === null ? 'ohne Preis' : eur(p.preis)}){istSonstigesProdukt(p.prod_key) ? ' · Sonstige Produkte' : ''}</Option>)}
             </Select>
             <Input value={pos.beschreibung} maxlength={40} valueState={zeilen.length > 0 && frei && !pos.beschreibung.trim() ? 'Negative' : 'None'} placeholder="Text auf der Rechnung, z. B. Teilnahme Winterhallenrunde 2026/27" onInput={(e) => setPos({ ...pos, beschreibung: e.target.value })} />
             <Input value={modus === 'SPLIT' ? '1' : pos.menge} readonly={modus === 'SPLIT'} placeholder="Menge" onInput={(e) => setPos({ ...pos, menge: e.target.value })} />
-            <Input value={modus === 'SPLIT' ? '' : pos.preis} readonly={!frei || modus === 'SPLIT'} valueState={zeilen.length > 0 && preisFehlt ? 'Negative' : 'None'} placeholder={modus === 'SPLIT' ? 'Anteil' : 'Preis €'} onInput={(e) => setPos({ ...pos, preis: e.target.value })} />
+            <Input value={modus === 'SPLIT' ? '' : pos.preis} readonly={!preisFrei || modus === 'SPLIT'} valueState={zeilen.length > 0 && preisFehlt ? 'Negative' : 'None'} placeholder={modus === 'SPLIT' ? 'Anteil' : 'Preis €'} onInput={(e) => setPos({ ...pos, preis: e.target.value })} />
           </div>
           <Text className="portal-muted portal-small">
             {modus === 'SPLIT'
               ? 'Splitbuchung: Der Gesamtbetrag wird gleichmäßig auf die Personen verteilt (Cent-Rest auf die ersten). Einzelne Beträge lassen sich unten anpassen – der Rest verteilt sich auf die übrigen.'
-              : 'Für freie Texte und Beträge das Produkt „093 – Sonstiges“ wählen; feste Produkte (z. B. Winterhallenrunde) unter Hallenpreise anlegen. Abweichende Beträge je Person unten eintragen.'}
+              : sonstiges
+                ? 'Sonstiges Produkt: Preis aus dem Produkt vorbelegt und änderbar. Mit „Gesamtbetrag aufteilen“ wird der Betrag auf die Personen verteilt.'
+                : 'Für freie Texte und Beträge das Produkt „093 – Sonstiges“ wählen oder ein sonstiges Produkt (ab 400) – dessen Preis ist vorbelegt und änderbar. Abweichende Beträge je Person unten eintragen.'}
           </Text>
         </section>
 

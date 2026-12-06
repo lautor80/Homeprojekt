@@ -888,3 +888,46 @@ test('Sammelversand: Vorschlag „In Bearbeitung“, E-Mail-Adresse je Empfänge
   r = await call('GET', `${H}/sammelversand`);
   assert.ok(!r.body.some((x: any) => ['2026_951', '2026_952'].includes(x.rgnr)));
 });
+
+test('Sonstige Produkte (ab 400) in manueller Position und Belegerfassung: Preis vorbelegt, änderbar, Gesamtbetrag aufteilen', async () => {
+  const { istSonstigesProdukt } = await import('../../modules/tco/server/halle/preis.js');
+  assert.deepEqual(['093', '399', '400', '487', '999', '1000', 'X40'].map(istSonstigesProdukt), [false, false, true, true, true, false, false]);
+  await sql`insert into tco.produkte (prod_key, valid_from, valid_to, text, preis) values
+    ('487', '2020-01-01', '9999-12-31', 'Ballmaschine Miete', 12), ('488', '2020-01-01', '9999-12-31', 'Sonderumlage', null)`;
+  // Auswahl: eigene Liste „sonstige“, die Hallenpreispflege (produkte) bleibt unberührt
+  let r = await call('GET', `${H}/preise`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(r.body.sonstige.some((p: any) => p.prod_key === '487' && p.preis === 12 && p.text === 'Ballmaschine Miete'));
+  assert.ok(!r.body.produkte.some((p: any) => p.prod_key >= '400'));
+
+  await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, betrag, status) values ('2026_987', 2026, 987, 'SONSTIGE TEST', 0, '1')`;
+  // ohne Preis: Produktpreis und -text
+  r = await call('POST', `${H}/rechnungen/2026_987/positionen`, { prod_key: '487', menge: 2 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.betrag, 24);
+  // abweichender Preis wird übernommen
+  r = await call('POST', `${H}/rechnungen/2026_987/positionen`, { prod_key: '487', menge: 1, preis: '9,50', beschreibung: 'Ballmaschine halbe Stunde' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.betrag, 9.5);
+  r = await call('GET', `${H}/rechnungen/2026_987`);
+  assert.deepEqual(r.body.positionen.map((p: any) => [p.beschreibung, p.betrag]), [['Ballmaschine Miete', 24], ['Ballmaschine halbe Stunde', 9.5]]);
+  // Produkt ohne Preis braucht einen Einzelpreis
+  r = await call('POST', `${H}/rechnungen/2026_987/positionen`, { prod_key: '488', menge: 1 });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /Einzelpreis/);
+
+  // Belegerfassung (Rechnungen ohne Hallenbuchung): Preis je Person angepasst …
+  r = await call('POST', `${H}/sammel`, {
+    position: { prod_key: '487', beschreibung: null, menge: '1', preis: '15' }, anhaengen: false,
+    empfaenger: [{ key: 'M:0000000704', rgnr: 'NEU' }],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.rechnungen[0].betrag, 15);
+  // … und vorbelegter Gesamtbetrag aufgeteilt (Splitbuchung)
+  r = await call('POST', `${H}/sammel`, {
+    position: { prod_key: '488', beschreibung: null, menge: '1', preis: null }, anhaengen: false,
+    empfaenger: [{ key: 'M:0000000703', rgnr: 'NEU', preis: 50.01 }, { key: 'M:0000000704', rgnr: 'NEU', preis: 50 }],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.rechnungen.map((x: any) => x.betrag), [50.01, 50]);
+});

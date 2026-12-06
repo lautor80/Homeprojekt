@@ -4,7 +4,7 @@ import { condense, dat, heute, nameSchoen, runden, wochentag, WOCHENTAG_TEXT, ze
 import { adrnrAusZuid, kanalLesen, kontaktLesen, type Kontakt } from '../kommunikation.js';
 import { protokoll, vorgangAnlegen } from '../schluessel/vorgang.js';
 import {
-  KEY_ABO, KEY_EINZEL, KEY_SCHLUESSEL_AUSGABE, KEY_SCHLUESSEL_RUECKNAHME, KEY_SONSTIGES,
+  KEY_ABO, KEY_EINZEL, KEY_SCHLUESSEL_AUSGABE, KEY_SCHLUESSEL_RUECKNAHME, KEY_SONSTIGES, istSonstigesProdukt,
   positionAufteilen, preisBerechnen, preiseLesen, type PositionsTeil, type Preise,
 } from './preis.js';
 
@@ -559,17 +559,20 @@ export async function manuellePosition(tx: Db, rgnr: string, d: { prod_key: stri
   if (!pr) throw new BusinessError(`Produkt ${d.prod_key} ist heute nicht gültig`);
   const gutschrift = istGutschrift(pr.text);
   const frei = d.prod_key === KEY_SONSTIGES || gutschrift;
+  // Sonstige Produkte (ab 400): Produktpreis vorbelegt, abweichender Einzelpreis und Konto erlaubt
+  const sonstiges = istSonstigesProdukt(d.prod_key);
+  const vorgabe = d.preis !== null && d.preis !== undefined;
   // Preisvorgabe (Splitbuchung der Sammelrechnung): Anteil je Person statt Produktpreis
-  let preis = frei || (o.preisVorgabe && d.preis !== null && d.preis !== undefined) ? Number(d.preis) : pr.preis;
-  if (d.preis === null || d.preis === undefined || !Number.isFinite(preis)) {
-    if (frei) throw new BusinessError('Bitte einen Einzelpreis erfassen');
+  let preis = frei || ((o.preisVorgabe || sonstiges) && vorgabe) ? Number(d.preis) : pr.preis;
+  if (!vorgabe || !Number.isFinite(preis)) {
+    if (frei || (sonstiges && pr.preis === null)) throw new BusinessError('Bitte einen Einzelpreis erfassen');
     preis = pr.preis;
   }
   if (!Number.isFinite(preis)) throw new BusinessError('Bitte einen Preis als Zahl erfassen');
   // Gutschrift mindert die Rechnung – auch wenn der Preis ohne Minus erfasst wurde
   if (gutschrift) preis = -Math.abs(preis);
-  // abweichendes Erlöskonto nur bei freien Positionen (Gutschrift, Sonstiges)
-  const konto = frei ? (d.erloeskonto ?? '').trim() || null : null;
+  // abweichendes Erlöskonto nur bei freien Positionen (Gutschrift, Sonstiges, Sonstige Produkte)
+  const konto = frei || sonstiges ? (d.erloeskonto ?? '').trim() || null : null;
   if (konto) {
     const [kt] = await tx`select 1 from tco.fikonten where konto = ${konto}`;
     if (!kt) throw new BusinessError(`Konto ${konto} ist nicht im Kontenstamm.`);
