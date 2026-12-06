@@ -702,7 +702,7 @@ test('Rollen in Gruppen: Werteliste lesen, ergänzen, umsortieren; benutzte Wert
   assert.ok(r.body.includes('MannschaftsführerIn') && r.body.includes('KassenwartIn'));
   assert.equal(r.body[0], 'MannschaftsführerIn');
   const liste: string[] = r.body;
-  // geschlechtsneutral (Migration 143): je Funktion genau eine Form, keine Dopplung männlich/weiblich
+  // geschlechtsneutral (Migration 144): je Funktion genau eine Form, keine Dopplung männlich/weiblich
   const neutral = ['MannschaftsführerIn', 'Stellv. MannschaftsführerIn', 'TrainerIn', 'BetreuerIn', 'PräsidentIn', 'VizepräsidentIn',
     'KassenwartIn', 'SportwartIn', 'JugendwartIn', 'SchriftführerIn', 'KassenprüferIn', 'BeisitzerIn'];
   assert.deepEqual(liste.filter((x) => neutral.includes(x)), neutral, 'alle neutralen Formen in dieser Reihenfolge');
