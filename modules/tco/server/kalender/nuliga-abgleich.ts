@@ -123,8 +123,9 @@ export async function spielberichtDaten(tx: Db, stand: NuligaStand, heute: strin
   let spieltage = 0;
   const gesehen = new Set<string>();
   const listen = new Map<string, { saison: string; verein: string; p: NuPortrait }>();
-  for (const { b } of stand.spiele) {
+  for (const { m, b } of stand.spiele) {
     if (!relevant(b, heute)) continue;
+    const format = `${m.groesse}er`;
     const ph = b.heimTeam ? stand.portraits?.get(b.heimTeam.team) : undefined;
     const pg = b.gastTeam ? stand.portraits?.get(b.gastTeam.team) : undefined;
     const heim = condense(b.heim), gast = condense(b.gast);
@@ -137,14 +138,14 @@ export async function spielberichtDaten(tx: Db, stand: NuligaStand, heute: strin
       const p0 = ph ?? pg;
       const liga = condense(p0 ? ligaMitKonkurrenz(p0.liga || b.liga, p0.konkurrenz) : b.liga);
       if (da) {
-        await tx`update tco.sb_spieltage set uhrzeit = ${b.uhrzeit}, nr = ${b.nr}, halle = ${b.ort} where id = ${da.id}`;
+        await tx`update tco.sb_spieltage set uhrzeit = ${b.uhrzeit}, nr = ${b.nr}, halle = ${b.ort}, format = ${format} where id = ${da.id}`;
         // Liga ohne erkennbare Konkurrenz (ältere Läufe): nachziehen, sofern kein gleicher Spieltag entsteht
         if (p0) await tx`update tco.sb_spieltage s set liga = ${liga} where s.id = ${da.id} and s.liga <> ${liga}
                            and s.liga = ${condense(p0.liga || '')}
                            and not exists (select 1 from tco.sb_spieltage x where x.datum = s.datum and x.liga = ${liga} and x.heim = s.heim and x.gast = s.gast)`;
       } else {
-        await tx`insert into tco.sb_spieltage (saison, datum, uhrzeit, nr, halle, platz, liga, heim, gast)
-                 values (${saisonZu(b.datum)}, ${b.datum}, ${b.uhrzeit}, ${b.nr}, ${b.ort}, '', ${liga}, ${heim}, ${gast})
+        await tx`insert into tco.sb_spieltage (saison, datum, uhrzeit, nr, halle, platz, liga, heim, gast, format)
+                 values (${saisonZu(b.datum)}, ${b.datum}, ${b.uhrzeit}, ${b.nr}, ${b.ort}, '', ${liga}, ${heim}, ${gast}, ${format})
                  on conflict (datum, liga, heim, gast) do nothing`;
         protokoll.push(`Spielberichte: Spieltag ${deDatum(b.datum)} ${heim} – ${gast} angelegt`);
       }

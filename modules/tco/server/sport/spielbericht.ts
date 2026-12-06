@@ -22,7 +22,7 @@ import type { Db } from '../verein.js';
 import { condense } from '../format.js';
 import { spielplanLesen } from '../kalender/spielplan.js';
 import { konkurrenzZurLiga, meldelisteLesen } from './meldeliste.js';
-import { berichtWerten, leererBericht, saisonZu, vereinUndNummer, type SbDaten, type SbSpieler } from './spielbericht-logik.js';
+import { berichtWerten, datenMitFormat, saisonZu, vereinUndNummer, type SbDaten, type SbSpieler } from './spielbericht-logik.js';
 import { nuligaDaten, type NuDaten } from './nuliga-uebertragung.js';
 
 export type BerichtStatus = 'entwurf' | 'eingereicht' | 'geprueft' | 'uebertragen';
@@ -170,10 +170,14 @@ export interface Freigabe { name: string; am: string; von: string }
 const freigabe = (r: Record<string, unknown>, k: 'heim' | 'gast' | 'osr'): Freigabe | null =>
   (r[`${k}_name`] ? { name: String(r[`${k}_name`]), am: String(r[`${k}_am`]), von: String(r[`${k}_von`] ?? '') } : null);
 
-export interface SpieltagDaten { id: number; saison: string; datum: string; uhrzeit: string | null; nr: string; halle: string; platz: string; liga: string; heim: string; gast: string }
+export interface SpieltagDaten {
+  id: number; saison: string; datum: string; uhrzeit: string | null; nr: string; halle: string; platz: string; liga: string; heim: string; gast: string;
+  /** Mannschaftsgröße aus der nuLiga-Mannschaftsmeldung; null = unbekannt */
+  format?: string | null;
+}
 
 async function spieltag(db: Db, id: number): Promise<SpieltagDaten> {
-  const [s] = await db`select id, saison, datum::text as datum, uhrzeit, nr, halle, platz, liga, heim, gast from tco.sb_spieltage where id = ${id}`;
+  const [s] = await db`select id, saison, datum::text as datum, uhrzeit, nr, halle, platz, liga, heim, gast, format from tco.sb_spieltage where id = ${id}`;
   if (!s) throw new BusinessError('Spieltag nicht gefunden.', 404);
   return { ...(s as unknown as SpieltagDaten), uhrzeit: zeitText(s.uhrzeit) };
 }
@@ -203,7 +207,8 @@ export async function berichtLesen(db: Db, id: number) {
   return {
     spieltag: s,
     heim: await seite(s.heim), gast: await seite(s.gast),
-    daten: (b?.daten as SbDaten | undefined) ?? leererBericht(),
+    // ohne Bericht: Mannschaftsgröße aus der nuLiga-Mannschaftsmeldung (4er/6er), sonst 6er
+    daten: datenMitFormat(b?.daten as SbDaten | undefined, s.format),
     gespeichert: !!b, status: (b?.status ?? 'entwurf') as BerichtStatus, stand: b?.stand ?? null,
     freigaben: { heim: b ? freigabe(b, 'heim') : null, gast: b ? freigabe(b, 'gast') : null, osr: b ? freigabe(b, 'osr') : null },
     /** Pflicht-Freigaben: die eigene(n) Mannschaft(en); ohne erkannten eigenen Verein die Heimmannschaft */
@@ -356,8 +361,9 @@ export async function rechteKontext(db: Db, userId: string | null, alle: boolean
     ? (await db`select g.gruppe_id from tco.kal_gruppe_mitglieder g join tco.mitglied_benutzer b on b.adrnr = g.adrnr
                  where b.benutzer_id = ${userId} and g.rolle ilike '%mannschaftsf%'`).map((r) => r.gruppe_id as number)
     : []);
+  // Zuordnung über die Konkurrenz der Meldeliste; ältere Zuordnungen über den Liganamen (ohne gefundene Meldeliste) gelten weiter
   const meine = (st: { saison: string; liga: string; heim: string; gast: string }) => eigeneMannschaften(st, verein, listen)
-    .filter((m) => { const g = zuordnung.get(mKey(m)); return g != null && gruppen.has(g); });
+    .filter((m) => [mKey(m), mKey({ konkurrenz: st.liga, nr: m.nr })].some((k) => { const g = zuordnung.get(k); return g != null && gruppen.has(g); }));
   return {
     verein, listen, zuordnung,
     darf: (st: { saison: string; liga: string; heim: string; gast: string }) => alle || (eigene && meine(st).length > 0),
