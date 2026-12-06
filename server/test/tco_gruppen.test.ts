@@ -706,7 +706,9 @@ test('Regelwerk: manuelle Pflege hat immer Vorrang – Selbstzuordnung, Austrage
   const mini = await neu('Mini Vorrang', nachwuchs);
   const maxi = await neu('Maxi Vorrang', nachwuchs);
   const R = `${G}/regeln`;
-  const direkt = async (id: number) => (await baum()).find((g) => g.id === id)!.mitglieder.map((m) => m.adrnr).sort();
+  // nur die eigenen Testpersonen betrachten (andere Tests legen Kinder an, die ebenfalls zu den Regeln passen)
+  const eigen = (a: string) => [V1, V2, V3, V4].includes(a);
+  const direkt = async (id: number) => (await baum()).find((g) => g.id === id)!.mitglieder.map((m) => m.adrnr).filter(eigen).sort();
   const regelKz = async (gid: number, a: string) => (await sql`select regel from tco.kal_gruppe_mitglieder where gruppe_id = ${gid} and adrnr = ${a}`)[0]?.regel as boolean | undefined;
   const ausschluss = async (gid: number, a: string) => (await sql`select 1 from tco.kal_gruppe_ausschluesse where gruppe_id = ${gid} and adrnr = ${a}`).length > 0;
   // auch mit dem früheren Kennzeichen „andere entfernen“
@@ -724,10 +726,10 @@ test('Regelwerk: manuelle Pflege hat immer Vorrang – Selbstzuordnung, Austrage
   assert.equal((await admin('POST', `${G}/${mini}/mitglieder`, { adrnrs: [V3] })).status, 200);
   assert.equal((await admin('POST', `${G}/${nachwuchs}/mitglieder`, { adrnrs: [V4] })).status, 200);
   let erg = await lauf();
-  assert.deepEqual(erg(mini).aufgenommen.map((p: any) => p.adrnr).sort(), [V1, V2], 'Vera und Valentin über das Regelwerk');
-  assert.deepEqual(erg(mini).entfernt, [], 'Viktor passt nicht, bleibt aber – von Hand zugeordnet');
-  assert.deepEqual(erg(mini).manuellBehalten.map((p: any) => p.adrnr).sort(), [V3]);
-  assert.deepEqual(erg(mini).manuellNichtAufgenommen.map((p: any) => p.adrnr).sort(), [V4], 'Vivien steht von Hand in der Gruppe darüber');
+  assert.deepEqual(erg(mini).aufgenommen.map((p: any) => p.adrnr).filter(eigen).sort(), [V1, V2], 'Vera und Valentin über das Regelwerk');
+  assert.deepEqual(erg(mini).entfernt.map((p: any) => p.adrnr).filter(eigen), [], 'Viktor passt nicht, bleibt aber – von Hand zugeordnet');
+  assert.deepEqual(erg(mini).manuellBehalten.map((p: any) => p.adrnr).filter(eigen).sort(), [V3]);
+  assert.deepEqual(erg(mini).manuellNichtAufgenommen.map((p: any) => p.adrnr).filter(eigen).sort(), [V4], 'Vivien steht von Hand in der Gruppe darüber');
   assert.deepEqual(await direkt(mini), [V1, V2, V3]);
   assert.deepEqual(await direkt(nachwuchs), [V4]);
   assert.equal(await regelKz(mini, V1), true);
@@ -738,8 +740,8 @@ test('Regelwerk: manuelle Pflege hat immer Vorrang – Selbstzuordnung, Austrage
   // … und bleibt, auch wenn das Alter nicht mehr passt
   await sql`update tco.mitglieder set geburtsdatum = ${`${jahr - 12}-03-01`} where adrnr = ${V1}`;
   erg = await lauf();
-  assert.deepEqual(erg(mini).entfernt, []);
-  assert.deepEqual(erg(mini).manuellBehalten.map((p: any) => p.adrnr).sort(), [V1, V3].sort());
+  assert.deepEqual(erg(mini).entfernt.map((p: any) => p.adrnr).filter(eigen), []);
+  assert.deepEqual(erg(mini).manuellBehalten.map((p: any) => p.adrnr).filter(eigen).sort(), [V1, V3].sort());
   assert.deepEqual(await direkt(mini), [V1, V2, V3]);
 
   // Valentin trägt sich selbst aus „Mini“ aus und in „Maxi“ ein (passt dort nicht): das Regelwerk ändert daran nichts
@@ -747,15 +749,15 @@ test('Regelwerk: manuelle Pflege hat immer Vorrang – Selbstzuordnung, Austrage
   assert.equal((await valentin('POST', `${M}/meine/gruppen`, { gruppe: maxi })).status, 200);
   assert.ok(await ausschluss(mini, V2));
   erg = await lauf();
-  assert.deepEqual(erg(mini).aufgenommen, []);
-  assert.deepEqual(erg(mini).manuellNichtAufgenommen.map((p: any) => p.adrnr).sort(), [V2, V4].sort());
-  assert.deepEqual(erg(maxi).entfernt, []);
-  assert.deepEqual(erg(maxi).manuellBehalten.map((p: any) => p.adrnr).sort(), [V2]);
+  assert.deepEqual(erg(mini).aufgenommen.map((p: any) => p.adrnr).filter(eigen), []);
+  assert.deepEqual(erg(mini).manuellNichtAufgenommen.map((p: any) => p.adrnr).filter(eigen).sort(), [V2, V4].sort());
+  assert.deepEqual(erg(maxi).entfernt.map((p: any) => p.adrnr).filter(eigen), []);
+  assert.deepEqual(erg(maxi).manuellBehalten.map((p: any) => p.adrnr).filter(eigen).sort(), [V2]);
   assert.deepEqual(await direkt(mini), [V1, V3]);
   assert.deepEqual(await direkt(maxi), [V2]);
   // ein zweiter Lauf ändert ebenfalls nichts
   erg = await lauf();
-  assert.deepEqual([erg(mini).aufgenommen, erg(mini).entfernt, erg(maxi).aufgenommen, erg(maxi).entfernt], [[], [], [], []]);
+  assert.deepEqual([erg(mini).aufgenommen, erg(mini).entfernt, erg(maxi).aufgenommen, erg(maxi).entfernt].map((l) => l.map((p: any) => p.adrnr).filter(eigen)), [[], [], [], []]);
 
   // erneute Zuordnung von Hand hebt den Ausschluss auf
   assert.equal((await admin('POST', `${G}/${mini}/mitglieder`, { adrnrs: [V2] })).status, 200);
