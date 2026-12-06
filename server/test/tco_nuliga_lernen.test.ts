@@ -104,7 +104,7 @@ test('Abgleich: Heim- und Auswärtsspiele im Kalender, Gruppen gelernt, Mannscha
   const m = await sql`select konkurrenz, nr, gruppe_id, auto, nuliga_mf from tco.sb_mannschaften order by konkurrenz`;
   assert.deepEqual(m.map((x) => [x.konkurrenz, x.gruppe_id, x.auto, x.nuliga_mf]), [['Herren 55', gH55, true, 'Lern88003 Paul'], ['Midcourt U10', gMid, true, 'Lern88201 Paul']]);
   const mf = await sql`select gruppe_id, adrnr, rolle from tco.kal_gruppe_mitglieder where rolle is not null order by gruppe_id`;
-  assert.deepEqual(mf.map((x) => [x.gruppe_id, x.adrnr, x.rolle]), [[gH55, 'L88003', 'Mannschaftsführer'], [gMid, 'L88201', 'Mannschaftsführer']]);
+  assert.deepEqual(mf.map((x) => [x.gruppe_id, x.adrnr, x.rolle]), [[gH55, 'L88003', 'MannschaftsführerIn'], [gMid, 'L88201', 'MannschaftsführerIn']]);
   // Spieltage für alle Spiele (auch auswärts)
   assert.equal((await sql`select count(*)::int as n from tco.sb_spieltage`)[0].n, 3);
 });
@@ -114,7 +114,7 @@ test('Handzuordnung und vorhandener Mannschaftsführer bleiben beim nächsten La
   const put = await call('PUT', '/api/m/tco/sport/spielberichte/mannschaften', { konkurrenz: 'Midcourt U10', nr: 1, gruppe_id: gAndere });
   assert.equal(put.status, 200, JSON.stringify(put.body));
   await sql`update tco.kal_gruppe_mitglieder set rolle = null where gruppe_id = ${gH55}`;
-  await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${gH55}, 'L88005', 'Mannschaftsführer')`;
+  await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${gH55}, 'L88005', 'MannschaftsführerIn')`;
   const r = await sql.begin((tx) => medenspieleAbgleichen(tx as never, stand(), HEUTE, 'Test', HEUTE));
   const [mid] = await sql`select gruppe_id, auto from tco.sb_mannschaften where konkurrenz = 'Midcourt U10'`;
   assert.deepEqual([mid.gruppe_id, mid.auto], [gAndere, false]);

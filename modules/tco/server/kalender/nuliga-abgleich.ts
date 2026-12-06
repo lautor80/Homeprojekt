@@ -209,7 +209,9 @@ export async function spielberichtDaten(tx: Db, stand: NuligaStand, heute: strin
 }
 
 const mKey = (konkurrenz: string, nr: number) => `${condense(konkurrenz).toLowerCase()}|${nr}`;
-const MF_ROLLEN = ['Mannschaftsführer', 'Mannschaftsführerin'];
+/** Gruppenrolle des Mannschaftsführers – geschlechtsneutral, eine Form (Migration 144); frühere Formen zählen beim Lesen mit */
+export const MF_ROLLE = 'MannschaftsführerIn';
+const MF_ROLLEN_KLEIN = ['mannschaftsführerin', 'mannschaftsführer'];
 
 /** eigene Mannschaft einer Begegnung: Konkurrenz aus dem Portrait der eigenen Seite, sonst die Altersklasse aus nuLiga */
 function eigeneMannschaft(stand: NuligaStand, m: NuMannschaft, b: NuBegegnung, verein: string | null): { konkurrenz: string; nr: number } {
@@ -278,7 +280,7 @@ export async function mannschaftenLernen(tx: Db, stand: NuligaStand, verein: str
       const g = zuordnung.get(k);
       if (g == null) continue;
       const da = await tx`select m.vorname, m.nachname from tco.kal_gruppe_mitglieder x join tco.mitglieder m on m.adrnr = x.adrnr
-                           where x.gruppe_id = ${g} and x.rolle = any(${MF_ROLLEN})`;
+                           where x.gruppe_id = ${g} and lower(x.rolle) = any(${MF_ROLLEN_KLEIN})`;
       const p = mitgliedZumNamen(f.name, mitglieder);
       if (da.length) {
         if (p && !da.some((d) => condense(`${d.vorname} ${d.nachname}`).toLowerCase() === condense(`${p.vorname} ${p.nachname}`).toLowerCase())) {
@@ -289,7 +291,7 @@ export async function mannschaftenLernen(tx: Db, stand: NuligaStand, verein: str
       if (!p) { warnungen.push(`Mannschaft ${f.konkurrenz} ${f.nr}: Mannschaftsführer „${f.name}“ aus nuLiga ist keinem Mitglied eindeutig zuzuordnen.`); continue; }
       const [aus] = await tx`select 1 from tco.kal_gruppe_ausschluesse where gruppe_id = ${g} and adrnr = ${p.adrnr}`;
       if (aus) { warnungen.push(`Mannschaft ${f.konkurrenz} ${f.nr}: ${f.name} wurde aus der Gruppe „${gName.get(g)}“ ausgetragen – Rolle nicht vergeben.`); continue; }
-      const rolle = p.geschlecht === '2' || p.geschlecht === 'W' ? 'Mannschaftsführerin' : 'Mannschaftsführer';
+      const rolle = MF_ROLLE;
       await tx`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${g}, ${p.adrnr}, ${rolle})
                on conflict (gruppe_id, adrnr) do update set rolle = excluded.rolle`;
       protokoll.push(`Mannschaft ${f.konkurrenz} ${f.nr}: ${condense(`${p.vorname} ${p.nachname}`)} als ${rolle} der Gruppe „${gName.get(g)}“ eingetragen (aus nuLiga)`);
