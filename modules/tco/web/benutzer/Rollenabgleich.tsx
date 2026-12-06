@@ -7,7 +7,8 @@ import { toast } from '@core/toast';
 
 /**
  * Rollenabgleich der Vereinsbenutzer (modules/tco/server/mitglieder/rollen.ts): Mitglieder haben „Mitglied“ und
- * „Hallennutzer“, Nichtmitglieder nur „Hallennutzer“. Zeigt zuerst, was sich ändern würde, und passt erst auf Knopfdruck an.
+ * „Hallennutzer“, Nichtmitglieder nur „Hallennutzer“; wer in einer Mitgliedergruppe als
+ * Mannschaftsführer(in) eingetragen ist, hat die Rolle „Mannschaftsführer“, alle anderen verlieren sie. Zeigt zuerst, was sich ändern würde, und passt erst auf Knopfdruck an.
  * Derselbe Abgleich läuft regelmäßig im Hintergrund (alle 6 Stunden).
  */
 interface Aenderung { username: string; name: string; mitglied: boolean; ergaenzt: string[]; entzogen: string[] }
@@ -21,7 +22,7 @@ export function RollenabgleichKnopf({ onGeaendert }: { onGeaendert: () => void }
   if (!an) return null;
   return (
     <>
-      <Button icon="role" tooltip="Mitglieder: Rollen „Mitglied“ und „Hallennutzer“ – Nichtmitglieder: nur „Hallennutzer“" onClick={() => setOffen(true)}>Rollen prüfen</Button>
+      <Button icon="role" tooltip="Mitglieder: Rollen „Mitglied“ und „Hallennutzer“ – Nichtmitglieder: nur „Hallennutzer“ – Mannschaftsführer laut Gruppenzuordnung: „Mannschaftsführer“" onClick={() => setOffen(true)}>Rollen prüfen</Button>
       {offen && <RollenabgleichDialog onClose={() => setOffen(false)} onGeaendert={onGeaendert} />}
     </>
   );
@@ -48,6 +49,7 @@ function RollenabgleichDialog({ onClose, onGeaendert }: { onClose: () => void; o
             </>} />}>
       <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
         Mitglieder haben die Rollen „Mitglied“ und „Hallennutzer“, Nichtmitglieder (Hallenkunden, ausgetretene Mitglieder) nur „Hallennutzer“.
+        Wer in einer Mitgliedergruppe die Rolle „Mannschaftsführer(in)“ hat, erhält die Rolle „Mannschaftsführer“; ohne solche Gruppenzuordnung wird sie entzogen.
         Weitere Rollen bleiben unverändert. Der Abgleich läuft zusätzlich alle 6 Stunden von selbst.
       </Text>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
