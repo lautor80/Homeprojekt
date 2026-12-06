@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BusyIndicator, CheckBox, Input, MessageStrip, Text, Title, Toolbar, ToolbarSpacer } from '@ui5/webcomponents-react';
+import { BusyIndicator, CheckBox, MessageStrip, Text, Title, Toolbar, ToolbarSpacer } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { Empty } from '@core/components/Section';
 import { GR, type Gruppe, type GruppenDaten } from '../gruppen/typen';
+import { RolleAuswahl, useRollenwerte } from '../gruppen/RolleAuswahl';
+import '../gruppen/gruppen.css';
 import { MG, type Detail } from './typen';
 
 /**
@@ -29,6 +31,7 @@ export function GruppenAuswahl({ baum, zugeordnet: liste, edit, rolleAenderbar, 
   leer: string;
 }) {
   const zugeordnet = useMemo(() => new Map(liste.map((g) => [g.id, g.rolle])), [liste]);
+  const [rollenwerte] = useRollenwerte();
   // Gruppen, zu denen das Mitglied über eine Untergruppe gehört
   const ueber = useMemo(() => {
     const s = new Set<number>();
@@ -56,8 +59,9 @@ export function GruppenAuswahl({ baum, zugeordnet: liste, edit, rolleAenderbar, 
             {geerbt && <span className="portal-muted portal-small">über Untergruppe</span>}
             <div style={{ flex: 1 }} />
             {drin && (edit && rolleAenderbar && !g.gesperrt
-              ? <Input value={rolle} placeholder="Rolle, z. B. Mannschaftsführer" maxlength={60} style={{ width: 'min(16rem, 45%)' }}
-                       onChange={(e) => { const v = e.target.value.trim(); if (v !== rolle) setzen(g.id, { rolle: v }); }} />
+              ? <div style={{ width: 'min(16rem, 45%)' }}>
+                  <RolleAuswahl wert={rolle || null} werte={rollenwerte} label={`Rolle in ${g.name}`} onWahl={(v) => setzen(g.id, { rolle: v })} />
+                </div>
               : <Text>{rolle}</Text>)}
           </div>
         );

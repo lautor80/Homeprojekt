@@ -15,6 +15,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { Dlg } from '../mitglieder/Dialoge';
 import { BerechnenDialog, RegelwerkDialog } from './Regelwerk';
+import { RolleAuswahl, RollenPflegen, useRollenwerte } from './RolleAuswahl';
 import './gruppen.css';
 import { GR, mitUntergruppen, type AufnahmeMitglied, type Gruppe, type GruppenDaten, type GruppenMitglied } from './typen';
 
@@ -52,6 +53,8 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
   const [suche, setSuche] = useState('');
   const [mitZeigen, setMitZeigen] = useState(true);
   const [form, setForm] = useState<Form | null>(null);
+  const [rollenDlg, setRollenDlg] = useState(false);
+  const [rollenwerte, rollenNeu] = useRollenwerte();
   const [aufnehmen, setAufnehmen] = useState<Gruppe | null>(null);
   const [weg, setWeg] = useState<Gruppe | null>(null);
   // Regelwerk: true = gesamtes Regelwerk, Gruppe = Regelwerk dieser Gruppe; Neu berechnen: 'ALLE' oder ein Knoten
@@ -207,8 +210,8 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
         const m = z.m;
         if (!pflege || z.g.gesperrt) return <Text>{m.rolle ?? ''}</Text>;
         return (
-          <Input value={m.rolle ?? ''} placeholder="z. B. Mannschaftsführer" maxlength={60} style={{ width: '100%' }} disabled={busy}
-                 onChange={(e) => { const v = e.target.value.trim(); if (v !== (m.rolle ?? '')) lauf(() => api.post(`${GR}/${z.g.id}/mitglieder`, { adrnrs: [m.adrnr], rolle: v })); }} />
+          <RolleAuswahl wert={m.rolle} werte={rollenwerte} disabled={busy} label={`Rolle von ${m.name}`}
+                        onWahl={(v) => lauf(() => api.post(`${GR}/${z.g.id}/mitglieder`, { adrnrs: [m.adrnr], rolle: v }))} />
         );
       },
     },
@@ -251,7 +254,7 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
         );
       },
     }] : []),
-  ], [pflege, mitRegelwerk, busy, zumMitglied, gruppen, rollenName]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [pflege, mitRegelwerk, busy, zumMitglied, gruppen, rollenName, rollenwerte]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tabellenOptionen = useMemo(() => ({ autoResetExpanded: false, getRowId: (r: Zeile) => r.id }), []);
 
@@ -261,6 +264,7 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
       <Button icon="activities" tooltip="Regeln, nach denen Mitglieder ihren Gruppen zugeordnet werden (z. B. nach Alter)" onClick={() => setRegelwerk(true)}>Regelwerk</Button>
       <Button icon="synchronize" tooltip="Regelwerk auf den gesamten Baum anwenden: Gruppenzuordnung aller Mitglieder nach Alter und Geschlecht neu berechnen" disabled={busy} onClick={() => setBerechnen('ALLE')}>Neu berechnen</Button>
     </>}
+    {mitRegelwerk && <Button icon="list" tooltip="Werte für die Rolle in der Gruppe (Auswahlliste), z. B. Mannschaftsführer, Kassenwart" onClick={() => setRollenDlg(true)}>Rollen pflegen</Button>}
     <Button icon="add" design="Emphasized" onClick={() => setForm({ id: null, parent_id: null, name: '', beschreibung: '', aktiv: true, position: '', nur_rollen: [] })}>Neue Gruppe</Button>
   </> : undefined;
 
@@ -299,6 +303,7 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
         </div>
       )}
 
+      {rollenDlg && <RollenPflegen onClose={() => setRollenDlg(false)} onDone={rollenNeu} />}
       {regelwerk && <RegelwerkDialog gruppen={gruppen} gruppe={regelwerk === true ? null : regelwerk} onClose={(geaendert) => { setRegelwerk(null); if (geaendert) lauf(async () => undefined); }} />}
       {berechnen && <BerechnenDialog gruppe={berechnen === 'ALLE' ? null : berechnen} onClose={() => { setBerechnen(null); lauf(async () => undefined); }} />}
       {form && <GruppeDialog form={form} gruppen={gruppen} rollen={d?.rollen ?? []} zuordnenAendern={!!d?.zuordnenAendern} onClose={(text) => { setForm(null); if (text) lauf(async () => ({ text })); }} />}

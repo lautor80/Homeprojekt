@@ -1,4 +1,5 @@
 import { BusinessError } from '../../../../server/src/errors.js';
+import { rolleNormieren } from './rollenwerte.js';
 import type { Db } from '../verein.js';
 import { condense, dat } from '../format.js';
 import { regelText, type RegelGeschlecht } from './alter.js';
@@ -360,8 +361,9 @@ export async function gruppenMitgliedSetzen(tx: Db, gruppeId: number, adrnr: str
     const unter = (await ueberUntergruppe(tx, gruppeId, [adrnr])).get(adrnr);
     if (unter) throw new BusinessError(`Das Mitglied gehört über die Untergruppe „${unter}“ bereits zu „${g.name}“ und wird dort nicht noch einmal aufgenommen.`);
   }
+  const r = await rolleNormieren(tx, rolle);   // nur Werte aus der Liste (gruppen/rollenwerte.ts)
   // von Hand bzw. selbst gesetzt: auch eine Zuordnung aus dem Regelwerk wird damit zur manuellen (Vorrang vor dem Regelwerk)
-  await tx`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${gruppeId}, ${adrnr}, ${condense(rolle ?? '') || null})
+  await tx`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${gruppeId}, ${adrnr}, ${r})
            on conflict (gruppe_id, adrnr) do update set rolle = excluded.rolle, regel = false`;
   await ausschlussAufheben(tx, gruppeId, [adrnr]);
   return ausUebergeordnetenEntfernen(tx, gruppeId, [adrnr]);
