@@ -159,7 +159,7 @@ test('Mitgliedsstamm: Gruppen des Mitglieds, Zuordnung und Filter der Liste', as
   assert.equal(unbekannt.status, 400);
   assert.match(unbekannt.body.message, /„Ersatz“ ist nicht vorgesehen/);
   assert.deepEqual((await admin('GET', `${M}/m/${DORA}`)).body.gruppen, [], 'nicht aufgenommen');
-  assert.equal((await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: h40, rolle: ' stellv.  mannschaftsführer ' })).status, 200);
+  assert.equal((await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: h40, rolle: ' stellv.  mannschaftsführerin ' })).status, 200);
   assert.deepEqual((await admin('GET', `${M}/m/${DORA}`)).body.gruppen, [{ id: h40, rolle: 'Stellv. MannschaftsführerIn' }]);
   assert.equal((await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: h40, rolle: '' })).status, 200);
   assert.deepEqual((await admin('GET', `${M}/m/${DORA}`)).body.gruppen, [{ id: h40, rolle: null }]);
