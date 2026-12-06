@@ -164,7 +164,7 @@ export async function spielberichtDaten(tx: Db, stand: NuligaStand, heute: strin
       const ms = mannschaftenZuRang([...listen.values()].filter((x) => x.saison === saison && x.verein.toLowerCase() === verein.toLowerCase()
         && x.p.konkurrenz.toLowerCase() === p.konkurrenz.toLowerCase()).map((x) => x.p));
       const bisher = new Map<number, number | null>((await tx`select rang, mannschaft from tco.sb_meldespieler where liste_id = ${l.id}`)
-        .map((r: { rang: number; mannschaft: number | null }) => [r.rang, r.mannschaft] as [number, number | null]));
+        .map((r) => [Number(r.rang), r.mannschaft == null ? null : Number(r.mannschaft)] as [number, number | null]));
       s = alle.map((x) => ({ ...x, ms: ms.get(x.rang) ?? x.mannschaft ?? bisher.get(x.rang) ?? null }));
       await tx`delete from tco.sb_meldespieler where liste_id = ${l.id}`;
     } else {
