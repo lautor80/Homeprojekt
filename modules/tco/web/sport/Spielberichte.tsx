@@ -288,7 +288,7 @@ export function Spielberichte() {
                         <td>{z.heim}</td><td>{z.gast}</td>
                         <td className="portal-muted">{[z.halle, z.platz].filter(Boolean).join(', ')}</td>
                         <td className="portal-small">{z.listeHeim ? 'Heim ✓' : 'Heim –'} · {z.listeGast ? 'Gast ✓' : 'Gast –'}</td>
-                        <td><ObjectStatus state={st.state}>{st.text}</ObjectStatus>{z.status === 'entwurf' && <div className="portal-muted portal-small">{z.freigaben}/2 Freigaben</div>}
+                        <td><ObjectStatus state={st.state}>{st.text}</ObjectStatus>{z.status === 'entwurf' && <div className="portal-muted portal-small">{z.freigaben ? `${z.freigaben} Freigabe${z.freigaben === 1 ? '' : 'n'}` : 'noch keine Freigabe'}</div>}
                           {z.status === 'entwurf' && z.rueckgabe && <div className="portal-small" style={{ color: 'var(--sapCriticalTextColor)' }}>zurückgegeben: {z.rueckgabe}</div>}</td>
                         <td><b>{ergebnis(z)}</b></td>
                         <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: 'nowrap' }}>

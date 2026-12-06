@@ -47,6 +47,8 @@ export interface BerichtAntwort {
   heim: Seite; gast: Seite;
   daten: SbDaten; gespeichert: boolean; status: BerichtStatus; stand: string | null;
   freigaben: { heim: Freigabe | null; gast: Freigabe | null; osr: Freigabe | null };
+  /** Pflicht-Freigaben (eigene Mannschaft); die des Gegners ist freiwillig */
+  freigabePflicht?: ('heim' | 'gast')[];
   eingereicht: { am: string; von: string } | null;
   geprueft: { am: string; von: string } | null;
   nuliga: { am: string | null; von: string | null; hinweis: string | null } | null;
