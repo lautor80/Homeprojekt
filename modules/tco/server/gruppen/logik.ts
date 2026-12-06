@@ -360,8 +360,10 @@ export async function gruppenMitgliedSetzen(tx: Db, gruppeId: number, adrnr: str
     const unter = (await ueberUntergruppe(tx, gruppeId, [adrnr])).get(adrnr);
     if (unter) throw new BusinessError(`Das Mitglied gehört über die Untergruppe „${unter}“ bereits zu „${g.name}“ und wird dort nicht noch einmal aufgenommen.`);
   }
+  // von Hand bzw. selbst gesetzt: auch eine Zuordnung aus dem Regelwerk wird damit zur manuellen (Vorrang vor dem Regelwerk)
   await tx`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${gruppeId}, ${adrnr}, ${condense(rolle ?? '') || null})
-           on conflict (gruppe_id, adrnr) do update set rolle = excluded.rolle`;
+           on conflict (gruppe_id, adrnr) do update set rolle = excluded.rolle, regel = false`;
+  await ausschlussAufheben(tx, gruppeId, [adrnr]);
   return ausUebergeordnetenEntfernen(tx, gruppeId, [adrnr]);
 }
 
@@ -383,6 +385,9 @@ export async function gruppenMitgliederAufnehmen(tx: Db, gruppeId: number, adrnr
     const r = await tx`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr) values (${gruppeId}, ${a}) on conflict do nothing returning adrnr`;
     neu += r.length;
   }
+  // schon (über das Regelwerk) zugeordnet: jetzt von Hand bestätigt – das Regelwerk nimmt die Zuordnung nicht mehr zurück
+  if (rest.length) await tx`update tco.kal_gruppe_mitglieder set regel = false where gruppe_id = ${gruppeId} and adrnr = any(${rest}) and regel`;
+  await ausschlussAufheben(tx, gruppeId, rest);
   return { neu, ueberUntergruppe: unter.size, ausUebergeordneter: await ausUebergeordnetenEntfernen(tx, gruppeId, rest) };
 }
 
@@ -395,11 +400,54 @@ export async function gruppenMitgliedVerschieben(tx: Db, von: number, nach: numb
   if (von === nach) return ziel.name;
   const [alt] = await tx`delete from tco.kal_gruppe_mitglieder where gruppe_id = ${von} and adrnr = ${adrnr} returning rolle`;
   if (!alt) throw new BusinessError('Das Mitglied ist der bisherigen Gruppe nicht mehr zugeordnet – bitte die Ansicht aktualisieren.');
+  // aus der bisherigen Gruppe herausgenommen: das Regelwerk nimmt es dort nicht wieder auf – außer es wandert nur in eine
+  // Untergruppe (dann gehört es weiter dazu)
+  if (!(await mitUntergruppen(tx, [von])).includes(nach)) await ausschlussMerken(tx, von, adrnr);
   const [da] = await tx`select 1 from tco.kal_gruppe_mitglieder where gruppe_id = ${nach} and adrnr = ${adrnr}`;
   if (!da) await gruppenMitgliedSetzen(tx, nach, adrnr, (alt.rolle as string | null) ?? null);
+  else await manuellBestaetigen(tx, nach, adrnr);
   return ziel.name;
 }
 
+/** Von Hand oder selbst austragen; das Regelwerk nimmt das Mitglied in diese Gruppe (und ihre Untergruppen) nicht wieder auf */
 export async function gruppenMitgliedEntfernen(tx: Db, gruppeId: number, adrnr: string) {
   await tx`delete from tco.kal_gruppe_mitglieder where gruppe_id = ${gruppeId} and adrnr = ${adrnr}`;
+  await ausschlussMerken(tx, gruppeId, adrnr);
+}
+
+// ---------------------------------------------------------------- Vorrang der manuellen Pflege
+// Von Hand oder selbst Gepflegtes hat immer Vorrang vor dem Regelwerk (gruppen/regeln.ts, Migration 140):
+//  - manuelle Zuordnungen (regel = false) entfernt das Regelwerk nie;
+//  - wer von Hand oder selbst ausgetragen wurde, steht in tco.kal_gruppe_ausschluesse und wird vom Regelwerk in diese
+//    Gruppe und ihre Untergruppen nicht wieder aufgenommen; eine erneute manuelle Zuordnung hebt den Ausschluss auf.
+
+/** Bestehende Zuordnung als manuell kennzeichnen (z. B. das Mitglied trägt sich selbst in eine Gruppe ein, in die es das Regelwerk schon aufgenommen hat) */
+export async function manuellBestaetigen(tx: Db, gruppeId: number, adrnr: string): Promise<void> {
+  await tx`update tco.kal_gruppe_mitglieder set regel = false where gruppe_id = ${gruppeId} and adrnr = ${adrnr} and regel`;
+  await ausschlussAufheben(tx, gruppeId, [adrnr]);
+}
+
+async function ausschlussMerken(tx: Db, gruppeId: number, adrnr: string): Promise<void> {
+  await tx`insert into tco.kal_gruppe_ausschluesse (gruppe_id, adrnr) values (${gruppeId}, ${adrnr}) on conflict (gruppe_id, adrnr) do update set am = now()`;
+}
+
+/** Ausschlüsse aufheben: in der Gruppe und in allen Gruppen darüber (wer in der Gruppe ist, gehört auch zu ihnen) */
+async function ausschlussAufheben(tx: Db, gruppeId: number, adrnrs: string[]): Promise<void> {
+  if (!adrnrs.length) return;
+  const linie = [gruppeId, ...(await vorfahren(tx, gruppeId))];
+  await tx`delete from tco.kal_gruppe_ausschluesse where gruppe_id = any(${linie}) and adrnr = any(${adrnrs})`;
+}
+
+/**
+ * Für das Regelwerk: Personen, die es in die Gruppe nicht aufnehmen darf, weil die manuelle Pflege Vorrang hat –
+ * ausgetragen aus der Gruppe oder einer Gruppe darüber, oder von Hand bzw. selbst einer Gruppe darüber zugeordnet.
+ */
+export async function manuellGesperrt(db: Db, gruppeId: number, adrnrs: string[]): Promise<Set<string>> {
+  if (!adrnrs.length) return new Set();
+  const ueber = await vorfahren(db, gruppeId);
+  const linie = [gruppeId, ...ueber];
+  const r = await db`select adrnr from tco.kal_gruppe_ausschluesse where gruppe_id = any(${linie}) and adrnr = any(${adrnrs})
+                     union
+                     select adrnr from tco.kal_gruppe_mitglieder where gruppe_id = any(${ueber}) and adrnr = any(${adrnrs}) and not regel`;
+  return new Set(r.map((x) => x.adrnr as string));
 }

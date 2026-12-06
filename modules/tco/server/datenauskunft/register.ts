@@ -413,6 +413,11 @@ export const QUELLEN: Quelle[] = [
     felder: [{ spalte: 'gruppe', titel: 'Gruppe', sql: 'g.name' }, { spalte: 'rolle', titel: 'Rolle' }, { spalte: 'regel', titel: 'Über Regelwerk zugeordnet', art: 'janein' }],
   },
   {
+    id: 'gruppen_ausschluesse', gruppe: G.verein, titel: 'Mitgliedergruppen: von Hand oder selbst ausgetragen', tabelle: 'tco.kal_gruppe_ausschluesse', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.kal_gruppen g on g.id = t.gruppe_id', sortierung: 'g.name',
+    felder: [{ spalte: 'gruppe', titel: 'Gruppe (Regelwerk nimmt nicht wieder auf)', sql: 'g.name' }, { spalte: 'am', titel: 'Ausgetragen am', art: 'zeitpunkt' }],
+  },
+  {
     id: 'kalender', gruppe: G.verein, titel: 'Vereinskalender: An- und Abmeldungen', tabelle: 'tco.kal_anmeldungen', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.kal_events e on e.id = t.event_id', sortierung: 'e.beginn',
     felder: [
