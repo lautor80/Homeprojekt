@@ -83,6 +83,23 @@ test('Bericht: Summen, Sieger und Prüfungen', () => {
   assert.equal(r.fertig, 9);
 });
 
+test('Bericht: falsche Aufstellungsreihenfolge ist nur ein Hinweis, Einreichen bleibt möglich', () => {
+  const d = bericht();
+  [d.einzel[0].a[0], d.einzel[1].a[0]] = [d.einzel[1].a[0], d.einzel[0].a[0]];
+  d.doppel.reverse();
+  const r = berichtWerten(d);
+  const p = Object.fromEntries(r.pruefungen.map((x) => [x.id, x]));
+  assert.equal(p.einzel_reihe.ok, false);
+  assert.equal(p.einzel_reihe.hinweis, true);
+  assert.equal(p.doppel_reihe.ok, false);
+  assert.equal(p.doppel_reihe.hinweis, true);
+  assert.equal(r.vollstaendig, true, JSON.stringify(r.pruefungen.filter((x) => !x.ok && !x.hinweis)));
+  assert.ok(r.hinweiseEinzel.some((h) => h.includes('Reihenfolge')));
+  // fehlende Spieler und Ergebnisse blockieren weiter
+  d.doppel[0].a = [null, null];
+  assert.equal(berichtWerten(d).vollstaendig, false);
+});
+
 test('Bericht: Reihenfolge, doppelte Spieler, Doppel-Summen, Mannschaft', () => {
   const d = bericht();
   [d.einzel[0].a[0], d.einzel[1].a[0]] = [d.einzel[1].a[0], d.einzel[0].a[0]];
