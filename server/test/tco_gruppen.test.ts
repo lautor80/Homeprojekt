@@ -697,10 +697,12 @@ test('Rollen in Gruppen: Werteliste lesen, ergänzen, umsortieren; benutzte Wert
   assert.ok(r.body.includes('Mannschaftsführer') && r.body.includes('Kassenwartin'));
   assert.equal(r.body[0], 'Mannschaftsführer');
   const liste: string[] = r.body;
-  // „Sportwart“ ist (oben) einem Mitglied des Vorstands zugeordnet – entfernen geht nicht
-  const weg = await admin('PUT', W, { werte: liste.filter((x) => x !== 'Sportwart') });
+  // ein vergebener Wert lässt sich nicht entfernen
+  assert.equal((await admin('POST', `${M}/m/${DORA}/gruppen`, { gruppe: h40, rolle: 'Betreuerin' })).status, 200);
+  const weg = await admin('PUT', W, { werte: liste.filter((x) => x !== 'Betreuerin') });
   assert.equal(weg.status, 400);
-  assert.match(weg.body.message, /Noch in Verwendung.*„Sportwart“ \(1×\)/);
+  assert.match(weg.body.message, /Noch in Verwendung.*„Betreuerin“ \(1×\)/);
+  assert.ok((await admin('GET', W)).body.includes('Betreuerin'), 'Liste unverändert');
   assert.equal((await admin('PUT', W, { werte: [...liste, 'Ersatz', 'ersatz'] })).status, 400, 'doppelt');
   r = await admin('PUT', W, { werte: ['Ersatz', ...liste] });
   assert.equal(r.status, 200, JSON.stringify(r.body));
