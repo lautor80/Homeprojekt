@@ -306,7 +306,8 @@ export const TCO_JOBS: JobDef[] = [
     beschreibung: 'Liest die Heimspiele der Sommer-Mannschaften von der öffentlichen nuLiga-Seite „Begegnungen“ (stb.liga.nu, ohne Anmeldung), '
       + 'trägt sie in den Vereinskalender ein (Art „Mannschaft / Spieltag“, mit Platzzuordnung) und sperrt die Freiplätze als '
       + '„Medenspiel <Altersklasse>“: 4er-Mannschaft 2 Plätze für 5 Stunden, 6er-Mannschaft 3 Plätze für 6 Stunden. Nur 1. Mai bis '
-      + '30. September; Wintertermine bleiben unberührt. Verlegungen werden nachgeführt, Buchungen nie storniert (Konflikte im Protokoll).',
+      + '30. September; Wintertermine bleiben unberührt. Verlegungen werden nachgeführt, Buchungen nie storniert (Konflikte im Protokoll). '
+      + 'Für die App Spielberichte: Spieltag je Begegnung und die Spieler aller beteiligten Mannschaften (auch der Gäste) aus den nuLiga-Mannschaftsportraits in die Meldelisten.',
     bereich: 'Allgemein → Vereinskalender',
     standardPlan: { art: 'taeglich', uhrzeit: '04:20', wochentage: [] },
     recht: 'tco.kalender:edit',
