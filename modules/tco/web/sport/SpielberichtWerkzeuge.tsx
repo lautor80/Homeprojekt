@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { BusyIndicator, Button, Dialog, MessageStrip, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
+import { MenuButton } from '@core/components/MenuButton';
 import { PdfDialog } from '@core/components/PdfDialog';
 import { toast } from '@core/toast';
 import type { SbDaten } from '../../server/sport/spielbericht-logik';
@@ -11,7 +12,8 @@ import { SB } from './spielbericht-api';
 /**
  * Werkzeuge im Spielbericht (/tco/spielberichte/:id):
  *  - Erfassungsbogen (PDF zum Ausdrucken, nur Zahlen, Meldelisten, QR-Code zurück zu diesem Bericht)
- *  - Foto/PDF übernehmen: Foto oder PDF (erste Seite) des Bogens (Erfassungsbogen oder beliebiger Bogen mit Namen) lesen – Texterkennung ohne KI,
+ *  - Vorlage Erfassungsbogen / Handschriftlicher Bericht einlesen: je Knopf Auswahl „Kamera“ oder „Galerie / Datei“.
+ *    Foto oder PDF (erste Seite) des Bogens (Erfassungsbogen oder beliebiger Bogen mit Namen) lesen – Texterkennung ohne KI,
  *    optional mit KI (nur wenn auf dem Server eingerichtet). Das Ergebnis landet ungesichert in der Maske; Hinweise
  *    zeigen, was geprüft oder von Hand eingetragen werden muss. „Rückgängig“ stellt den Stand vor dem Foto wieder her.
  *  - Für nuLiga kopieren + Lesezeichen: füllt die nuLiga-Ergebniserfassung im eigenen Browser (Speichern in nuLiga
@@ -63,13 +65,21 @@ export function FotoUebernehmen({ id, daten, ki, gesperrt, onUebernehmen }: {
   id: string; daten: SbDaten; ki: boolean; gesperrt: boolean; onUebernehmen: (d: SbDaten) => void;
 }) {
   const datei = useRef<HTMLInputElement>(null);
+  const kamera = useRef<HTMLInputElement>(null);
   const mitKi = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [bogen, setBogen] = useState(false);
   const [ergebnis, setErgebnis] = useState<{ v: Vorschlag; vorher: SbDaten } | null>(null);
 
-  const waehlen = (k: boolean) => { mitKi.current = k; datei.current?.click(); };
+  const waehlen = (k: boolean, quelle: 'kamera' | 'datei') => {
+    mitKi.current = k;
+    (quelle === 'kamera' ? kamera : datei).current?.click();
+  };
+  const quellen = (k: boolean) => [
+    { text: 'Kamera', icon: 'camera', onClick: () => waehlen(k, 'kamera') },
+    { text: 'Galerie / Datei', icon: 'attachment-photo', onClick: () => waehlen(k, 'datei') },
+  ];
   async function lesen(f: File) {
     setFehler(null); setErgebnis(null);
     try {
@@ -86,20 +96,25 @@ export function FotoUebernehmen({ id, daten, ki, gesperrt, onUebernehmen }: {
     } finally {
       setBusy(null);
       if (datei.current) datei.current.value = '';
+      if (kamera.current) kamera.current.value = '';
     }
   }
 
   const e = ergebnis?.v.erkannt;
   return (
     <div>
-      {/* ohne capture: Tablet und Handy bieten Kamera, Fotomediathek und Dateien (PDF) zur Auswahl */}
+      {/* Kamera: capture öffnet direkt die Kamera. Galerie / Datei: ohne capture – Fotomediathek, Dateien und PDF
+          (Android bietet bei gemischtem accept sonst oft keine Kamera an, deshalb zwei getrennte Felder) */}
+      <input ref={kamera} type="file" accept="image/*" capture="environment" hidden onChange={(ev) => { const f = ev.target.files?.[0]; if (f) lesen(f); }} />
       <input ref={datei} type="file" accept="image/*,application/pdf,.pdf" hidden onChange={(ev) => { const f = ev.target.files?.[0]; if (f) lesen(f); }} />
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <Button icon="camera" disabled={gesperrt || !!busy} onClick={() => waehlen(false)}
-                tooltip="Foto aufnehmen oder Bild/PDF des ausgefüllten Bogens hochladen (Texterkennung im Portal, ohne KI)">Foto/PDF übernehmen</Button>
+        <span title="Ausgefüllten Erfassungsbogen fotografieren oder Bild/PDF hochladen (Texterkennung im Portal, ohne KI)">
+          <MenuButton text="Vorlage Erfassungsbogen" icon="camera" disabled={gesperrt || !!busy} items={quellen(false)} />
+        </span>
         {ki && (
-          <Button icon="lightbulb" design="Transparent" disabled={gesperrt || !!busy} onClick={() => waehlen(true)}
-                  tooltip="Foto/PDF und Meldelisten-Namen gehen an die KI (Anthropic) – besser bei Handschrift">Mit KI lesen</Button>
+          <span title="Handschriftlichen Bericht fotografieren oder Bild/PDF hochladen – Foto und Meldelisten-Namen gehen an die KI (Anthropic)">
+            <MenuButton text="Handschriftlicher Bericht einlesen" icon="lightbulb" design="Transparent" disabled={gesperrt || !!busy} items={quellen(true)} />
+          </span>
         )}
         <Button icon="print" design="Transparent" onClick={() => setBogen(true)}
                 tooltip="Bogen zum Ausdrucken – nur Zahlen, wird vom Foto am sichersten gelesen">Erfassungsbogen</Button>
