@@ -14,6 +14,7 @@ import { vereinUndNummer } from '../../server/sport/spielbericht-logik';
 import {
   BERICHT_STATUS, SB, lkText, saisonHeute, type ListeDetail, type ListeKopf, type ListeVorschau, type Spieltage, type SpieltagZeile, type VorschauSpieltag,
 } from './spielbericht-api';
+import { MannschaftenReiter, PruefungReiter } from './SpielberichtePruefung';
 import './spielerdaten.css';
 import './spielbericht.css';
 
@@ -23,7 +24,7 @@ import './spielbericht.css';
  * Dialog „Importieren“ einfügen (Spielplan bzw. namentliche Mannschaftsmeldung). Ein Klick auf einen Spieltag öffnet
  * den Spielbericht (/tco/spielberichte/:id).
  */
-type Reiter = 'spieltage' | 'meldelisten';
+type Reiter = 'spieltage' | 'pruefung' | 'mannschaften' | 'meldelisten';
 
 /** Textfeld, das eine aus dem Browser kopierte Tabelle (HTML) als Tabulator-Text übernimmt */
 function Einfuegen({ text, setText, platzhalter }: { text: string; setText: (t: string) => void; platzhalter: string }) {
@@ -212,6 +213,8 @@ function MeldelisteImport({ vereine, onClose, onDone }: { vereine: string[]; onC
 export function Spielberichte() {
   const can = useCan();
   const darfImport = can('tco.spielbericht:import');
+  const darfPruefen = can('tco.spielbericht:pruefen');
+  const [nurMeine, setNurMeine] = useState<boolean | null>(null);
   const navigate = useNavigate();
   const [tab, setTab] = useState<Reiter>('spieltage');
   const [sp, setSp] = useState<Spieltage | null>(null);
@@ -228,7 +231,9 @@ export function Spielberichte() {
   ]).catch((e) => setError(e.message));
   useEffect(() => { laden(); }, []);
 
-  const zeilen = (sp?.zeilen ?? []).filter((z) => !saison || z.saison === saison);
+  // Mannschaftsführer ohne Recht für alle Berichte sehen zuerst nur ihre Mannschaften
+  const meineZuerst = nurMeine ?? (!!sp?.mannschaftsfuehrer && !can('tco.spielbericht:edit'));
+  const zeilen = (sp?.zeilen ?? []).filter((z) => (!saison || z.saison === saison) && (!meineZuerst || z.darf));
   // Vereine aus den Spieltagen: eigener (kommt am häufigsten vor) zuerst
   const vereine = useMemo(() => {
     const n = new Map<string, number>();
@@ -252,7 +257,7 @@ export function Spielberichte() {
 
   return (
     <AppPage title="Spielberichte" subtitle="Mannschaftsspieltage, Meldelisten und Spielberichte nach dem DTB-Formular"
-             actions={darfImport ? <ImportKnopf tooltip={tab === 'spieltage' ? 'Spieltage aus STB.LIGA.NU einfügen' : 'Meldeliste aus STB.LIGA.NU einfügen'} onClick={() => setDialog(tab)} /> : undefined}>
+             actions={darfImport && (tab === 'spieltage' || tab === 'meldelisten') ? <ImportKnopf tooltip={tab === 'spieltage' ? 'Spieltage aus STB.LIGA.NU einfügen' : 'Meldeliste aus STB.LIGA.NU einfügen'} onClick={() => setDialog(tab)} /> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
       {!sp || !listen ? <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} /> : (
         <TabContainer tabLayout="Inline" contentBackgroundDesign="Transparent" onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key as Reiter)}>
@@ -262,6 +267,9 @@ export function Spielberichte() {
                 <Option data-s="" selected={!saison}>Alle Saisons</Option>
                 {sp.saisons.map((s) => <Option key={s} data-s={s} selected={s === saison}>{s}</Option>)}
               </Select>
+              {sp.mannschaftsfuehrer && (
+                <CheckBox text="nur meine Mannschaften" checked={meineZuerst} onChange={(e) => setNurMeine(e.target.checked)} />
+              )}
               <Button design="Transparent" icon="refresh" tooltip="Aktualisieren" onClick={laden} />
             </div>
             <div className="portal-sd__rahmen portal-tabrahmen">
@@ -277,7 +285,8 @@ export function Spielberichte() {
                         <td>{z.heim}</td><td>{z.gast}</td>
                         <td className="portal-muted">{[z.halle, z.platz].filter(Boolean).join(', ')}</td>
                         <td className="portal-small">{z.listeHeim ? 'Heim ✓' : 'Heim –'} · {z.listeGast ? 'Gast ✓' : 'Gast –'}</td>
-                        <td><ObjectStatus state={st.state}>{st.text}</ObjectStatus>{z.status === 'entwurf' && <div className="portal-muted portal-small">{z.freigaben}/2 Freigaben</div>}</td>
+                        <td><ObjectStatus state={st.state}>{st.text}</ObjectStatus>{z.status === 'entwurf' && <div className="portal-muted portal-small">{z.freigaben}/2 Freigaben</div>}
+                          {z.status === 'entwurf' && z.rueckgabe && <div className="portal-small" style={{ color: 'var(--sapCriticalTextColor)' }}>zurückgegeben: {z.rueckgabe}</div>}</td>
                         <td><b>{ergebnis(z)}</b></td>
                         <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: 'nowrap' }}>
                           <Button design="Transparent" icon="navigation-right-arrow" tooltip="Spielbericht öffnen" onClick={() => navigate(`/tco/spielberichte/${z.id}`)} />
@@ -296,6 +305,14 @@ export function Spielberichte() {
                 </Text>
               )}
             </div>
+          </Tab>
+          {darfPruefen && (
+            <Tab data-key="pruefung" text="Prüfung" icon="survey" additionalText={String(sp.zeilen.filter((z) => z.status === 'eingereicht').length)} selected={tab === 'pruefung'}>
+              <PruefungReiter zeilen={sp.zeilen} onAktualisieren={laden} />
+            </Tab>
+          )}
+          <Tab data-key="mannschaften" text="Mannschaften" icon="group" selected={tab === 'mannschaften'}>
+            {tab === 'mannschaften' && <MannschaftenReiter darf={darfPruefen} />}
           </Tab>
           <Tab data-key="meldelisten" text="Meldelisten" icon="list" additionalText={String(listen.length)} selected={tab === 'meldelisten'}>
             <Text className="portal-muted portal-small" style={{ display: 'block', padding: '0.5rem 0' }}>

@@ -6,15 +6,27 @@ export const SB = `${TCO}/sport/spielberichte`;
 export const BERICHT_STATUS: Record<string, { text: string; state: 'None' | 'Information' | 'Positive' | 'Critical' }> = {
   kein: { text: 'kein Bericht', state: 'None' },
   entwurf: { text: 'Entwurf', state: 'Critical' },
-  eingereicht: { text: 'eingereicht', state: 'Positive' },
+  eingereicht: { text: 'eingereicht', state: 'Information' },
+  geprueft: { text: 'geprüft', state: 'Positive' },
+  uebertragen: { text: 'in nuLiga', state: 'Positive' },
 };
+export type BerichtStatus = 'entwurf' | 'eingereicht' | 'geprueft' | 'uebertragen';
 
 export interface SpieltagZeile {
   id: number; saison: string; datum: string; uhrzeit: string | null; nr: string; halle: string; platz: string; liga: string; heim: string; gast: string;
-  status: 'kein' | 'entwurf' | 'eingereicht'; punkte: [number, number] | null; fertig: number; anzahl: number; freigaben: number;
+  status: 'kein' | BerichtStatus; punkte: [number, number] | null; fertig: number; anzahl: number; freigaben: number;
+  /** nicht erfüllte Prüfungen des Berichts */
+  offen: string[]; rueckgabe: string | null; nuliga_hinweis: string | null; eingereicht: { am: string; von: string } | null;
+  /** der angemeldete Benutzer darf den Bericht bearbeiten (alle Mannschaften oder eigene als Mannschaftsführer) */
+  darf: boolean;
   listeHeim: number | null; listeGast: number | null;
 }
-export interface Spieltage { saisons: string[]; zeilen: SpieltagZeile[] }
+export interface Spieltage { saisons: string[]; zeilen: SpieltagZeile[]; mannschaftsfuehrer: boolean }
+export interface Mannschaften {
+  verein: string | null;
+  gruppen: { id: number; name: string }[];
+  mannschaften: { konkurrenz: string; nr: number; team: string; spieltage: number; saisons: string[]; gruppe_id: number | null; mannschaftsfuehrer: string[] }[];
+}
 export interface VorschauSpieltag {
   zeile: number; tag: string; datum: string; uhrzeit: string | null; nr: string; halle: string; platz: string; liga: string; heim: string; gast: string;
   fehler: string | null; saison: string; status: 'neu' | 'vorhanden' | 'fehler';
@@ -33,11 +45,18 @@ export interface Seite {
 export interface BerichtAntwort {
   spieltag: { id: number; saison: string; datum: string; uhrzeit: string | null; nr: string; halle: string; platz: string; liga: string; heim: string; gast: string };
   heim: Seite; gast: Seite;
-  daten: SbDaten; gespeichert: boolean; status: 'entwurf' | 'eingereicht'; stand: string | null;
+  daten: SbDaten; gespeichert: boolean; status: BerichtStatus; stand: string | null;
   freigaben: { heim: Freigabe | null; gast: Freigabe | null; osr: Freigabe | null };
   eingereicht: { am: string; von: string } | null;
+  geprueft: { am: string; von: string } | null;
+  nuliga: { am: string | null; von: string | null; hinweis: string | null } | null;
+  rueckgabe: { text: string; am: string; von: string } | null;
   /** Foto-Erkennung mit KI auf dem Server eingerichtet (ANTHROPIC_API_KEY) */
   ki?: boolean;
+  /** darf bearbeiten (Recht „erfassen“ oder Mannschaftsführer dieser Mannschaft) */
+  darf: boolean;
+  /** darf prüfen, zurückgeben, nach nuLiga übertragen (Sportwart) */
+  pruefen: boolean;
 }
 
 export const lkText = (v: number | null | undefined) => (v == null ? '' : `LK ${v.toFixed(1).replace('.', ',')}`);

@@ -26,7 +26,7 @@ export interface NuMatch {
 export interface NuDaten {
   typ: 'tco-spielbericht';
   v: 1;
-  spieltag: { datum: string; nr: string; heim: string; gast: string; liga: string };
+  spieltag: { datum: string; nr: string; heim: string; gast: string; liga: string; saison?: string };
   einzel: NuMatch[];
   doppel: NuMatch[];
 }
@@ -41,10 +41,10 @@ const match = (m: SbMatch): NuMatch => ({
 });
 
 /** Daten für die Zwischenablage */
-export function nuligaDaten(st: { datum: string; nr: string; heim: string; gast: string; liga: string }, d: SbDaten): NuDaten {
+export function nuligaDaten(st: { datum: string; nr: string; heim: string; gast: string; liga: string; saison?: string }, d: SbDaten): NuDaten {
   return {
     typ: 'tco-spielbericht', v: 1,
-    spieltag: { datum: st.datum, nr: st.nr, heim: st.heim, gast: st.gast, liga: st.liga },
+    spieltag: { datum: st.datum, nr: st.nr, heim: st.heim, gast: st.gast, liga: st.liga, saison: st.saison ?? '' },
     einzel: d.einzel.map(match), doppel: d.doppel.map(match),
   };
 }

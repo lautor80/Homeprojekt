@@ -29,7 +29,7 @@ export async function berichtPdf(b: Bericht, v: Verein): Promise<Buffer> {
   p.text(L, 18.5, `${b.spieltag.liga} · Saison ${b.spieltag.saison}`, { size: 9.5, color: 'FFFFFF' });
   p.text(R, 11, `${dat(b.spieltag.datum)}${b.spieltag.uhrzeit ? `, ${b.spieltag.uhrzeit} Uhr` : ''}`, { size: 11, bold: true, color: 'FFFFFF', align: 'R' });
   p.text(R, 18.5, [b.spieltag.nr ? `Spiel-Nr. ${b.spieltag.nr}` : '', [b.spieltag.halle, b.spieltag.platz].filter(Boolean).join(', ')].filter(Boolean).join(' · '), { size: 9, color: 'FFFFFF', align: 'R' });
-  if (b.status !== 'eingereicht') p.text(148.5, 18.5, 'ENTWURF – NICHT EINGEREICHT', { size: 9, bold: true, color: 'FFFFFF', align: 'C' });
+  if (b.status === 'entwurf') p.text(148.5, 18.5, 'ENTWURF – NICHT EINGEREICHT', { size: 9, bold: true, color: 'FFFFFF', align: 'C' });
 
   let y = 33;
   p.text(L, y, 'HEIM (Mannschaft A, Gastgeber)', { size: 7, bold: true, color: C.grau });

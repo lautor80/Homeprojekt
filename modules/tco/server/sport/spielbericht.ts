@@ -11,12 +11,17 @@
  * Zuordnung Spieltag → Meldeliste: Verein und Mannschaftsnummer aus dem Mannschaftsnamen („TC Oberthal 2“), Konkurrenz
  * = längster Listenname, der in der Liga vorkommt („Herren 40“ in „Herren 40 Verbandsliga“).
  */
+import { createHash, randomBytes } from 'node:crypto';
 import { BusinessError } from '../../../../server/src/errors.js';
+import { sql, withChange } from '../../../../server/src/db.js';
 import type { Db } from '../verein.js';
 import { condense } from '../format.js';
 import { spielplanLesen } from '../kalender/spielplan.js';
 import { konkurrenzZurLiga, meldelisteLesen } from './meldeliste.js';
 import { berichtWerten, leererBericht, saisonZu, vereinUndNummer, type SbDaten, type SbSpieler } from './spielbericht-logik.js';
+import { nuligaDaten, type NuDaten } from './nuliga-uebertragung.js';
+
+export type BerichtStatus = 'entwurf' | 'eingereicht' | 'geprueft' | 'uebertragen';
 
 const zeitText = (v: unknown) => (v == null ? null : String(v));
 
@@ -78,7 +83,7 @@ function listeZu<T extends ListeKopf>(listen: T[], saison: string, team: string,
 export async function spieltageLesen(db: Db) {
   const rows = await db`
     select s.id, s.saison, s.datum::text as datum, s.uhrzeit, s.nr, s.halle, s.platz, s.liga, s.heim, s.gast,
-           b.status, b.daten, b.heim_name, b.gast_name
+           b.status, b.daten, b.heim_name, b.gast_name, b.rueckgabe_text, b.nuliga_hinweis, b.eingereicht_am::text, b.eingereicht_von
       from tco.sb_spieltage s left join tco.sb_berichte b on b.spieltag_id = s.id
      order by s.datum desc, s.uhrzeit nulls last, s.id`;
   const listen = await listenLesen(db);
@@ -88,7 +93,10 @@ export async function spieltageLesen(db: Db) {
       const w = r.daten ? berichtWerten(r.daten as SbDaten) : null;
       return {
         id: r.id, saison: r.saison, datum: r.datum, uhrzeit: zeitText(r.uhrzeit), nr: r.nr, halle: r.halle, platz: r.platz, liga: r.liga, heim: r.heim, gast: r.gast,
-        status: (r.status ?? 'kein') as 'kein' | 'entwurf' | 'eingereicht',
+        status: (r.status ?? 'kein') as 'kein' | BerichtStatus,
+        offen: w ? w.pruefungen.filter((p) => !p.ok).map((p) => p.text) : [],
+        rueckgabe: (r.rueckgabe_text ?? null) as string | null, nuliga_hinweis: (r.nuliga_hinweis ?? null) as string | null,
+        eingereicht: r.eingereicht_am ? { am: r.eingereicht_am as string, von: r.eingereicht_von as string } : null,
         punkte: w && w.fertig ? w.summe.punkte : null, fertig: w?.fertig ?? 0, anzahl: w?.anzahl ?? 0,
         freigaben: (r.heim_name ? 1 : 0) + (r.gast_name ? 1 : 0),
         listeHeim: listeZu(listen, r.saison, r.heim, r.liga)?.id ?? null, listeGast: listeZu(listen, r.saison, r.gast, r.liga)?.id ?? null,
@@ -169,7 +177,9 @@ async function spieltag(db: Db, id: number): Promise<SpieltagDaten> {
 export async function berichtLesen(db: Db, id: number) {
   const s = await spieltag(db, id);
   const [b] = await db`select daten, status, heim_name, heim_am::text, heim_von, gast_name, gast_am::text, gast_von, osr_name, osr_am::text, osr_von,
-                              eingereicht_am::text, eingereicht_von, updated_at::text as stand
+                              eingereicht_am::text, eingereicht_von, updated_at::text as stand,
+                              geprueft_am::text, geprueft_von, nuliga_am::text, nuliga_von, nuliga_hinweis,
+                              rueckgabe_text, rueckgabe_am::text, rueckgabe_von
                          from tco.sb_berichte where spieltag_id = ${id}`;
   const listen = await listenLesen(db);
   const seite = async (team: string) => {
@@ -184,15 +194,20 @@ export async function berichtLesen(db: Db, id: number) {
     spieltag: s,
     heim: await seite(s.heim), gast: await seite(s.gast),
     daten: (b?.daten as SbDaten | undefined) ?? leererBericht(),
-    gespeichert: !!b, status: (b?.status ?? 'entwurf') as 'entwurf' | 'eingereicht', stand: b?.stand ?? null,
+    gespeichert: !!b, status: (b?.status ?? 'entwurf') as BerichtStatus, stand: b?.stand ?? null,
     freigaben: { heim: b ? freigabe(b, 'heim') : null, gast: b ? freigabe(b, 'gast') : null, osr: b ? freigabe(b, 'osr') : null },
     eingereicht: b?.eingereicht_am ? { am: b.eingereicht_am, von: b.eingereicht_von } : null,
+    geprueft: b?.geprueft_am ? { am: b.geprueft_am as string, von: b.geprueft_von as string } : null,
+    nuliga: b?.nuliga_am || b?.nuliga_hinweis ? { am: (b.nuliga_am ?? null) as string | null, von: (b.nuliga_von ?? null) as string | null, hinweis: (b.nuliga_hinweis ?? null) as string | null } : null,
+    rueckgabe: b?.rueckgabe_text ? { text: b.rueckgabe_text as string, am: b.rueckgabe_am as string, von: b.rueckgabe_von as string } : null,
   };
 }
 
 async function sperreEingereicht(tx: Db, id: number) {
   const [b] = await tx`select status, daten, heim_name, gast_name, osr_name from tco.sb_berichte where spieltag_id = ${id} for update`;
   if (b?.status === 'eingereicht') throw new BusinessError('Der Spielbericht ist eingereicht und kann nicht mehr geändert werden. Zum Korrigieren zuerst die Einreichung zurücknehmen.');
+  if (b?.status === 'geprueft') throw new BusinessError('Der Spielbericht ist vom Sportwart geprüft und kann nicht mehr geändert werden. Für eine Korrektur gibt ihn der Sportwart zurück.');
+  if (b?.status === 'uebertragen') throw new BusinessError('Der Spielbericht ist bereits in nuLiga übertragen. Korrekturen bitte in nuLiga und danach hier über den Sportwart.');
   return b;
 }
 
@@ -236,7 +251,8 @@ export async function einreichen(tx: Db, id: number, wer: string): Promise<strin
   if (!f.heim_name || !f.gast_name) offen.push('Freigabe durch beide Mannschaftsführer');
   if ((b.daten as SbDaten).osr?.trim() && !f.osr_name) offen.push('Freigabe durch den Oberschiedsrichter');
   if (offen.length) throw new BusinessError(`Der Spielbericht kann noch nicht eingereicht werden:\n– ${offen.join('\n– ')}`);
-  await tx`update tco.sb_berichte set status = 'eingereicht', eingereicht_am = now(), eingereicht_von = ${wer} where spieltag_id = ${id}`;
+  await tx`update tco.sb_berichte set status = 'eingereicht', eingereicht_am = now(), eingereicht_von = ${wer},
+                   rueckgabe_text = null, rueckgabe_am = null, rueckgabe_von = null where spieltag_id = ${id}`;
   const p = w.summe.punkte;
   return `Spielbericht ${s.spieltag.heim} – ${s.spieltag.gast} (${p[0]}:${p[1]}) eingereicht.`;
 }
@@ -244,6 +260,184 @@ export async function einreichen(tx: Db, id: number, wer: string): Promise<strin
 export async function zuruecknehmen(tx: Db, id: number): Promise<string> {
   const [r] = await tx`update tco.sb_berichte set status = 'entwurf', eingereicht_am = null, eingereicht_von = null
                         where spieltag_id = ${id} and status = 'eingereicht' returning spieltag_id`;
-  if (!r) throw new BusinessError('Der Spielbericht ist nicht eingereicht.');
+  if (!r) {
+    const [b] = await tx`select status from tco.sb_berichte where spieltag_id = ${id}`;
+    if (b?.status === 'geprueft' || b?.status === 'uebertragen') throw new BusinessError('Der Sportwart hat den Spielbericht schon geprüft – zurückgeben kann ihn nur noch der Sportwart.');
+    throw new BusinessError('Der Spielbericht ist nicht eingereicht.');
+  }
   return 'Einreichung zurückgenommen – der Spielbericht ist wieder ein Entwurf.';
+}
+
+
+// ---------------------------------------------------------------- Ablauf: Prüfung durch den Sportwart, nuLiga
+
+/** Sportwart: eingereichten Bericht als geprüft markieren (danach nuLiga) */
+export async function pruefen(tx: Db, id: number, wer: string): Promise<string> {
+  const [r] = await tx`update tco.sb_berichte set status = 'geprueft', geprueft_am = now(), geprueft_von = ${wer}, nuliga_hinweis = null
+                        where spieltag_id = ${id} and status = 'eingereicht' returning spieltag_id`;
+  if (!r) throw new BusinessError('Geprüft werden können nur eingereichte Spielberichte.');
+  return 'Spielbericht geprüft – er ist jetzt für die Übertragung nach nuLiga vorgemerkt.';
+}
+
+/** Sportwart: eingereichten oder geprüften Bericht mit Kommentar an den Mannschaftsführer zurückgeben */
+export async function zurueckgeben(tx: Db, id: number, text: string, wer: string): Promise<string> {
+  const [r] = await tx`update tco.sb_berichte set status = 'entwurf', rueckgabe_text = ${condense(text)}, rueckgabe_am = now(), rueckgabe_von = ${wer},
+                              eingereicht_am = null, eingereicht_von = null, geprueft_am = null, geprueft_von = null
+                        where spieltag_id = ${id} and status in ('eingereicht', 'geprueft') returning spieltag_id`;
+  if (!r) throw new BusinessError('Zurückgeben lassen sich nur eingereichte oder geprüfte Spielberichte, die noch nicht in nuLiga stehen.');
+  return 'Spielbericht an den Mannschaftsführer zurückgegeben.';
+}
+
+/** Übertragung nach nuLiga von Hand setzen oder zurücknehmen (z. B. selbst in nuLiga eingetragen) */
+export async function uebertragenSetzen(tx: Db, id: number, ja: boolean, wer: string): Promise<string> {
+  const [r] = ja
+    ? await tx`update tco.sb_berichte set status = 'uebertragen', nuliga_am = now(), nuliga_von = ${wer}, nuliga_hinweis = null
+                where spieltag_id = ${id} and status = 'geprueft' returning spieltag_id`
+    : await tx`update tco.sb_berichte set status = 'geprueft', nuliga_am = null, nuliga_von = null
+                where spieltag_id = ${id} and status = 'uebertragen' returning spieltag_id`;
+  if (!r) throw new BusinessError(ja ? 'Als übertragen markiert werden können nur geprüfte Spielberichte.' : 'Der Spielbericht ist nicht als übertragen markiert.');
+  return ja ? 'Als in nuLiga übertragen markiert.' : 'Markierung „in nuLiga übertragen“ zurückgenommen.';
+}
+
+// ---------------------------------------------------------------- Mannschaften und Mannschaftsführer
+
+export interface Mannschaft { konkurrenz: string; nr: number }
+const mKey = (m: Mannschaft) => `${m.konkurrenz.toLowerCase()}|${m.nr}`;
+
+/** eigener Verein: der Verein, der in den meisten Spieltagen vorkommt */
+export function eigenerVereinAus(teams: string[]): string | null {
+  const n = new Map<string, number>();
+  for (const t of teams) { const v = vereinUndNummer(t).verein; n.set(v, (n.get(v) ?? 0) + 1); }
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'de'))[0]?.[0] ?? null;
+}
+
+/** eigene Mannschaft(en) eines Spieltags: Konkurrenz aus der eigenen Meldeliste, sonst die Liga */
+export function eigeneMannschaften<T extends ListeKopf>(st: { saison: string; liga: string; heim: string; gast: string }, verein: string | null, listen: T[]):
+  (Mannschaft & { team: string })[] {
+  if (!verein) return [];
+  return [st.heim, st.gast].filter((t) => vereinUndNummer(t).verein.toLowerCase() === verein.toLowerCase())
+    .map((team) => ({ team, nr: vereinUndNummer(team).nr, konkurrenz: listeZu(listen, st.saison, team, st.liga)?.konkurrenz ?? st.liga }));
+}
+
+/**
+ * Rechte-Kontext für die Spielberichte: `alle` (Recht „erfassen“) darf jeden Bericht bearbeiten; mit dem Recht
+ * „eigene Mannschaft“ nur Berichte der Mannschaften, deren Mitgliedergruppe (Spielberichte → Mannschaften) den
+ * Benutzer – über sein Mitglied – mit der Rolle „Mannschaftsführer“ enthält.
+ */
+export async function rechteKontext(db: Db, userId: string | null, alle: boolean, eigene: boolean) {
+  const listen = await listenLesen(db);
+  const teams = await db`select heim, gast from tco.sb_spieltage`;
+  const verein = eigenerVereinAus(teams.flatMap((t) => [t.heim as string, t.gast as string]));
+  const zuordnung = new Map<string, number | null>((await db`select konkurrenz, nr, gruppe_id from tco.sb_mannschaften`)
+    .map((r) => [mKey({ konkurrenz: String(r.konkurrenz), nr: Number(r.nr) }), r.gruppe_id == null ? null : Number(r.gruppe_id)] as [string, number | null]));
+  const gruppen = new Set<number>(eigene && userId
+    ? (await db`select g.gruppe_id from tco.kal_gruppe_mitglieder g join tco.mitglied_benutzer b on b.adrnr = g.adrnr
+                 where b.benutzer_id = ${userId} and g.rolle ilike '%mannschaftsf%'`).map((r) => r.gruppe_id as number)
+    : []);
+  const meine = (st: { saison: string; liga: string; heim: string; gast: string }) => eigeneMannschaften(st, verein, listen)
+    .filter((m) => { const g = zuordnung.get(mKey(m)); return g != null && gruppen.has(g); });
+  return {
+    verein, listen, zuordnung,
+    darf: (st: { saison: string; liga: string; heim: string; gast: string }) => alle || (eigene && meine(st).length > 0),
+    istMannschaftsfuehrer: gruppen.size > 0,
+  };
+}
+
+export async function erfassenPruefen(db: Db, id: number, k: Awaited<ReturnType<typeof rechteKontext>>) {
+  const st = await spieltag(db, id);
+  if (!k.darf(st)) throw new BusinessError('Diesen Spielbericht darf nur der Mannschaftsführer der Mannschaft oder der Sportwart bearbeiten.', 403);
+}
+
+/** eigene Mannschaften aus den Spieltagen mit ihrer Gruppe und den Mannschaftsführern */
+export async function mannschaftenLesen(db: Db) {
+  const k = await rechteKontext(db, null, false, false);
+  const st = await db`select saison, liga, heim, gast from tco.sb_spieltage order by datum desc`;
+  const m = new Map<string, Mannschaft & { team: string; spieltage: number; saisons: Set<string> }>();
+  for (const s of st) {
+    for (const x of eigeneMannschaften(s as never, k.verein, k.listen)) {
+      const e = m.get(mKey(x)) ?? { ...x, spieltage: 0, saisons: new Set<string>() };
+      e.spieltage++; e.saisons.add(s.saison as string);
+      m.set(mKey(x), e);
+    }
+  }
+  // zugeordnete Mannschaften ohne aktuelle Spieltage bleiben sichtbar
+  for (const r of await db`select konkurrenz, nr from tco.sb_mannschaften`) {
+    const x = { konkurrenz: String(r.konkurrenz), nr: Number(r.nr) };
+    if (!m.has(mKey(x))) m.set(mKey(x), { ...x, team: `${k.verein ?? ''} ${x.nr}`.trim(), spieltage: 0, saisons: new Set<string>() });
+  }
+  const gruppen = await db`select id, name from tco.kal_gruppen where aktiv order by name`;
+  const fuehrer = await db`select g.gruppe_id, g.rolle, m.vorname, m.nachname
+                             from tco.kal_gruppe_mitglieder g join tco.mitglieder m on m.adrnr = g.adrnr
+                            where g.rolle ilike '%mannschaftsf%' order by m.nachname, m.vorname`;
+  return {
+    verein: k.verein,
+    gruppen: gruppen.map((g) => ({ id: g.id as number, name: g.name as string })),
+    mannschaften: [...m.values()].sort((a, b) => a.konkurrenz.localeCompare(b.konkurrenz, 'de') || a.nr - b.nr).map((x) => {
+      const g = k.zuordnung.get(mKey(x)) ?? null;
+      return {
+        konkurrenz: x.konkurrenz, nr: x.nr, team: x.team, spieltage: x.spieltage, saisons: [...x.saisons],
+        gruppe_id: g, mannschaftsfuehrer: g == null ? [] : fuehrer.filter((f) => f.gruppe_id === g).map((f) => condense(`${f.vorname} ${f.nachname}`)),
+      };
+    }),
+  };
+}
+
+export async function mannschaftSetzen(tx: Db, m: Mannschaft, gruppeId: number | null): Promise<string> {
+  if (gruppeId != null) {
+    const [g] = await tx`select name from tco.kal_gruppen where id = ${gruppeId}`;
+    if (!g) throw new BusinessError('Mitgliedergruppe nicht gefunden.', 404);
+  }
+  await tx`insert into tco.sb_mannschaften (konkurrenz, nr, gruppe_id) values (${condense(m.konkurrenz)}, ${m.nr}, ${gruppeId})
+           on conflict (konkurrenz, nr) do update set gruppe_id = excluded.gruppe_id`;
+  return gruppeId == null ? `${m.konkurrenz} ${m.nr}: Zuordnung entfernt.` : `${m.konkurrenz} ${m.nr}: Mitgliedergruppe gesichert.`;
+}
+
+// ---------------------------------------------------------------- nuLiga-Sammellauf
+
+export const sha256 = (t: string) => createHash('sha256').update(t).digest('hex');
+export interface SammelDaten { typ: 'tco-sammellauf'; v: 1; token: string; rueckmeldung: string; gueltig_bis: string; berichte: (NuDaten & { id: number })[] }
+
+/** Sammellauf anlegen: alle geprüften Berichte (oder die gewählten) mit Einmal-Schlüssel für die Rückmeldung (2 Tage gültig) */
+export async function laufAnlegen(tx: Db, ids: number[] | null, wer: { id: string | null; name: string }, portal: string): Promise<SammelDaten> {
+  const rows = ids?.length
+    ? await tx`select b.spieltag_id from tco.sb_berichte b join tco.sb_spieltage s on s.id = b.spieltag_id
+                where b.status = 'geprueft' and b.spieltag_id = any(${ids}::int[]) order by s.datum, s.uhrzeit nulls last, s.id`
+    : await tx`select b.spieltag_id from tco.sb_berichte b join tco.sb_spieltage s on s.id = b.spieltag_id
+                where b.status = 'geprueft' order by s.datum, s.uhrzeit nulls last, s.id`;
+  if (!rows.length) throw new BusinessError('Es gibt keine geprüften Spielberichte, die noch nach nuLiga müssen.');
+  if (rows.length > 40) throw new BusinessError(`${rows.length} Berichte auf einmal sind zu viele – bitte höchstens 40 je Sammellauf auswählen.`);
+  const token = randomBytes(24).toString('base64url');
+  const spieltage = rows.map((r) => r.spieltag_id as number);
+  const [l] = await tx`insert into tco.sb_nuliga_laeufe (token_hash, spieltage, erstellt_von_id, erstellt_von, gueltig_bis)
+                       values (${sha256(token)}, ${spieltage}::int[], ${wer.id}, ${wer.name}, now() + interval '2 days') returning gueltig_bis::text`;
+  await tx`delete from tco.sb_nuliga_laeufe where gueltig_bis < now() - interval '7 days'`;
+  const berichte: SammelDaten['berichte'] = [];
+  for (const id of spieltage) {
+    const b = await berichtLesen(tx, id);
+    berichte.push({ id, ...nuligaDaten(b.spieltag, b.daten) });
+  }
+  return { typ: 'tco-sammellauf', v: 1, token, rueckmeldung: `${portal}/api/m/tco/sport/spielberichte/nuliga/rueckmeldung`, gueltig_bis: l.gueltig_bis, berichte };
+}
+
+export type Rueckmeldung = 'gespeichert' | 'nicht_gefunden' | 'uebersprungen';
+/**
+ * Rückmeldung des Browser-Skripts (ohne Anmeldung, nur mit dem Einmal-Schlüssel des Laufs): „gespeichert“ setzt den
+ * Bericht auf „in nuLiga übertragen“ – im Namen dessen, der den Lauf angelegt hat; sonst wird der Hinweis vermerkt.
+ */
+export async function rueckmeldungVerarbeiten(token: string, id: number, ergebnis: Rueckmeldung, text: string): Promise<string> {
+  const [l] = await sql`
+    select erstellt_von_id::text as uid, erstellt_von from tco.sb_nuliga_laeufe
+     where token_hash = ${sha256(token)} and gueltig_bis > now() and ${id} = any(spieltage)`;
+  if (!l) throw new BusinessError('Der Sammellauf ist abgelaufen oder gehört nicht zu diesem Spielbericht – bitte im Portal neu kopieren.', 403);
+  const wer = `${l.erstellt_von} (nuLiga-Sammellauf)`;
+  return withChange({ userId: l.uid ?? null, username: wer, sitzung: null, action: 'SB_NULIGA', reason: ergebnis }, async (tx) => {
+    if (ergebnis === 'gespeichert') {
+      const [r] = await tx`update tco.sb_berichte set status = 'uebertragen', nuliga_am = now(), nuliga_von = ${wer}, nuliga_hinweis = null
+                            where spieltag_id = ${id} and status = 'geprueft' returning spieltag_id`;
+      return r ? 'übertragen' : 'unverändert';
+    }
+    const hinweis = condense(`${ergebnis === 'nicht_gefunden' ? 'Begegnung in nuLiga nicht gefunden' : 'im Sammellauf übersprungen'}${text ? `: ${text}` : ''}`).slice(0, 300);
+    await tx`update tco.sb_berichte set nuliga_hinweis = ${hinweis} where spieltag_id = ${id} and status = 'geprueft'`;
+    return 'vermerkt';
+  });
 }
