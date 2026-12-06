@@ -260,19 +260,21 @@ test('Spieltage: kommende zuerst (nächster oben), danach vergangene (letzter ob
   ]);
 });
 
-test('Doppel-Position: zwei Doppelspieler ohne Einzel werden nacheinander eingereiht (Oberthal – Riegelsberg 05.12.2026)', () => {
+test('Doppel-Position: Doppel-Ersatz schiebt schlechtere Einzelspieler nach hinten (Oberthal – Riegelsberg 05.12.2026)', () => {
   const sp = (rang: number, name: string): SbSpieler => ({ rang, name, id_nr: `RB${rang}`, mannschaft: 2 });
   const d = leererBericht('4er');
-  // Gast-Einzel: Rang 19, 31, 37, 44 – Klatt (20) und Mura (22) spielen nur Doppel
-  [sp(19, 'Annik Bernardi'), sp(31, 'Erika Einzel'), sp(37, 'Frida Einzel'), sp(44, 'Lina Luksic')].forEach((p, i) => { d.einzel[i].b = [p]; });
+  // Gast-Einzel laut Bogen: Bernardi 19, Mura 22, C. Klein 23, V. Klein 24; Doppel: Bernardi/Luksic (44), Klatt (20)/Mura
+  [sp(19, 'Annik Bernardi'), sp(22, 'Manuela Mura'), sp(23, 'Chiara Klein'), sp(24, 'Vanessa Klein')].forEach((p, i) => { d.einzel[i].b = [p]; });
   d.doppel[0].b = [sp(19, 'Annik Bernardi'), sp(44, 'Lina Luksic')];
   d.doppel[1].b = [sp(20, 'Nicole Klatt'), sp(22, 'Manuela Mura')];
   assert.deepEqual(sb.doppelSumme(d, 'b', d.doppel[0]), { pos: [1, 4], summe: 5 });
-  assert.deepEqual(sb.doppelSumme(d, 'b', d.doppel[1]), { pos: [2, 3], summe: 5 }, 'Mura hinter Klatt → 3, nicht 2');
-  // 5 → 5 ist in Ordnung: kein Hinweis zur Gast-Reihenfolge
+  assert.deepEqual(sb.doppelSumme(d, 'b', d.doppel[1]), { pos: [2, 3], summe: 5 }, 'wie auf dem Bogen: 2 + 3 = 5');
   assert.ok(!berichtWerten(d).hinweiseDoppel.some((h) => h.startsWith('Gast:')));
-  // ein Spieler ohne Rang hinter allen bleibt bei der letzten Position
-  assert.equal(sb.doppelPosition(d, 'b', sp(60, 'Hanna Hinten')), 4);
+  // zwei Ersatzspieler ohne Einzel werden nacheinander eingereiht
+  const e = leererBericht('4er');
+  [sp(19, 'A'), sp(31, 'B'), sp(37, 'C'), sp(44, 'D')].forEach((p, i) => { e.einzel[i].b = [p]; });
+  e.doppel[1].b = [sp(20, 'E'), sp(22, 'F')];
+  assert.deepEqual(sb.doppelSumme(e, 'b', e.doppel[1]).pos, [2, 3]);
 });
 
 test('Spielerauswahl: Live-Filter über Namensteile in beliebiger Reihenfolge oder Melde-Pos.', () => {

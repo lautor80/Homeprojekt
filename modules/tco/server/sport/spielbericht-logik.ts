@@ -194,25 +194,23 @@ const schluessel = (p: SbSpieler) => (p.id_nr ? `id:${p.id_nr}` : `n:${p.name.tr
 const SEITE = { a: 'Heim', b: 'Gast' } as const;
 
 /**
- * Position eines Spielers für die Doppel-Summe (wie nuLiga): seine Position im Einzel dieser Begegnung. Spieler, die
- * kein Einzel gespielt haben, bekommen die Position, die sie nach ihrem Meldelisten-Rang unter den Einzelspielern
- * hätten – mitgezählt werden auch die übrigen Doppelspieler ohne Einzel mit besserem Rang; höchstens die letzte
- * Einzelposition (4er: Rang hinter allen Einzelspielern → 4). Ohne Rang: null.
+ * Position eines Spielers für die Doppel-Summe (wie auf dem STB-Bogen): sein Platz nach Meldelisten-Rang unter allen
+ * Spielern dieser Seite in der Begegnung (Einzel- und Doppelspieler, jeder einmal), höchstens die letzte Einzelposition
+ * (4er → 4). Ohne Doppel-Ersatz ist das genau die Position im Einzel. Ohne Rang: die Einzelposition, sonst null.
  */
 export function doppelPosition(d: SbDaten, seite: SbSeite, p: SbSpieler | null): number | null {
   if (!p) return null;
   const einzel = d.einzel.map((m) => m[seite][0]);
   const k = schluessel(p);
   const i = einzel.findIndex((x) => x && schluessel(x) === k);
-  if (i >= 0) return i + 1;
-  if (p.rang == null) return null;
-  // eingereiht wird unter die Einzelspieler und die übrigen Doppelspieler ohne Einzel (jeder nur einmal): spielen
-  // Rang 20 und 22 kein Einzel und liegen beide hinter Einzel 1 (Rang 19), bekommen sie 2 und 3 – nicht beide 2
-  const imEinzel = new Set(einzel.filter((x): x is SbSpieler => !!x).map(schluessel));
-  const ohneEinzel = new Map<string, number>();
-  for (const m of d.doppel) for (const x of m[seite]) if (x?.rang != null && !imEinzel.has(schluessel(x))) ohneEinzel.set(schluessel(x), x.rang);
-  ohneEinzel.delete(k);
-  const besser = einzel.filter((x) => x?.rang != null && x.rang < p.rang!).length + [...ohneEinzel.values()].filter((r) => r < p.rang!).length;
+  if (p.rang == null) return i >= 0 ? i + 1 : null;
+  // Rang unter allen Spielern dieser Seite (Einzel und Doppel, jeder einmal): wer nur Doppel spielt, schiebt die
+  // Einzelspieler mit schlechterem Rang eine Position nach hinten – Einzel 19, 22, 23, 24 und Doppel-Ersatz 20
+  // → 20 zählt 2, die 22 (Einzel 2) zählt 3
+  const raenge = new Map<string, number>();
+  for (const x of [...einzel, ...d.doppel.flatMap((m) => m[seite])]) if (x?.rang != null) raenge.set(schluessel(x), x.rang);
+  raenge.set(k, p.rang);
+  const besser = [...raenge.entries()].filter(([s, r]) => s !== k && r < p.rang!).length;
   return Math.min(besser + 1, d.einzel.length);
 }
 
