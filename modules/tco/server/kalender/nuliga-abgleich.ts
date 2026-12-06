@@ -16,6 +16,7 @@ import { gruppenLesen } from './logik.js';
 import { gruppeZurLiga } from './spielplan.js';
 import { saisonZu, vereinUndNummer } from '../sport/spielbericht-logik.js';
 import { condense } from '../format.js';
+import { ligaMitKonkurrenz } from '../sport/meldeliste.js';
 import {
   NULIGA_BASIS, mannschaftenZuRang, meldungLesen, meldungUrl, portraitLesen, portraitUrl, type NuPortrait, type NuSpieler, type NuTeamLink, NULIGA_CLUB, bedarf, begegnungSchluessel, begegnungenLesen, deDatum, eigeneAnlage, imSommer, mannschaftenLesen, medenTexte,
   plaetzeZuordnen, platzText, sperrEnde, suchzeitraum, type NuBegegnung, type NuMannschaft,
@@ -131,10 +132,17 @@ export async function spielberichtDaten(tx: Db, stand: NuligaStand, heute: strin
     if (!gesehen.has(key)) {
       gesehen.add(key);
       const [da] = await tx`select id from tco.sb_spieltage where datum = ${b.datum} and lower(heim) = lower(${heim}) and lower(gast) = lower(${gast}) limit 1`;
-      if (da) await tx`update tco.sb_spieltage set uhrzeit = ${b.uhrzeit}, nr = ${b.nr}, halle = ${b.ort} where id = ${da.id}`;
-      else {
-        // lange Liganame aus dem Portrait („Herren 40 Verbandsliga VL 2“), damit die Meldeliste („Herren 40“) gefunden wird
-        const liga = condense(ph?.liga || pg?.liga || b.liga);
+      // lange Liganame aus dem Portrait („Herren 40 Verbandsliga VL 2“), damit die Meldeliste („Herren 40“) gefunden wird;
+      // bei Jugend nennt das Portrait nur den Bezirk („Neunkirchen/Sulzbach“) – dann die Konkurrenz voranstellen
+      const p0 = ph ?? pg;
+      const liga = condense(p0 ? ligaMitKonkurrenz(p0.liga || b.liga, p0.konkurrenz) : b.liga);
+      if (da) {
+        await tx`update tco.sb_spieltage set uhrzeit = ${b.uhrzeit}, nr = ${b.nr}, halle = ${b.ort} where id = ${da.id}`;
+        // Liga ohne erkennbare Konkurrenz (ältere Läufe): nachziehen, sofern kein gleicher Spieltag entsteht
+        if (p0) await tx`update tco.sb_spieltage s set liga = ${liga} where s.id = ${da.id} and s.liga <> ${liga}
+                           and s.liga = ${condense(p0.liga || '')}
+                           and not exists (select 1 from tco.sb_spieltage x where x.datum = s.datum and x.liga = ${liga} and x.heim = s.heim and x.gast = s.gast)`;
+      } else {
         await tx`insert into tco.sb_spieltage (saison, datum, uhrzeit, nr, halle, platz, liga, heim, gast)
                  values (${saisonZu(b.datum)}, ${b.datum}, ${b.uhrzeit}, ${b.nr}, ${b.ort}, '', ${liga}, ${heim}, ${gast})
                  on conflict (datum, liga, heim, gast) do nothing`;

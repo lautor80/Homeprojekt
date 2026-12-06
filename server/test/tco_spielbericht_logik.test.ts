@@ -10,7 +10,7 @@ import {
 } from '../../modules/tco/server/sport/spielbericht-logik.js';
 import * as wertung from '../../modules/tco/server/turnier/wertung.js';
 import * as sb from '../../modules/tco/server/sport/spielbericht-logik.js';
-import { konkurrenzZurLiga, lkAus, meldelisteLesen } from '../../modules/tco/server/sport/meldeliste.js';
+import { konkurrenzZurLiga, ligaAusgeschrieben, ligaMitKonkurrenz, lkAus, meldelisteLesen } from '../../modules/tco/server/sport/meldeliste.js';
 
 type Satz = [number | null, number | null];
 const LEER: Satz = [null, null];
@@ -177,4 +177,20 @@ test('Match-Punkte: Einzel 2, Doppel 3 – die Doppel können das Spiel drehen',
   assert.deepEqual(r3.summe.punkte, [11, 0]);
   assert.equal(r3.entschieden, true);
   assert.equal(r3.sieger, 'a');
+});
+
+
+test('Meldeliste zur Liga: nuLiga-Kürzel und Jugend-Liga ohne Konkurrenz', () => {
+  const listen = [{ konkurrenz: 'Junioren U15' }, { konkurrenz: 'Mixed Aktive' }, { konkurrenz: 'Herren 40' }, { konkurrenz: 'Damen' }];
+  assert.equal(ligaAusgeschrieben('Ju U15'), 'Junioren U15');
+  assert.equal(konkurrenzZurLiga('Ju U15', listen)?.konkurrenz, 'Junioren U15');
+  assert.equal(konkurrenzZurLiga('Mixed A LL', listen)?.konkurrenz, 'Mixed Aktive');
+  assert.equal(konkurrenzZurLiga('Herren 40 VL', listen)?.konkurrenz, 'Herren 40');
+  assert.equal(konkurrenzZurLiga('H40 VL', listen)?.konkurrenz, 'Herren 40');
+  assert.equal(konkurrenzZurLiga('Damen LL', listen)?.konkurrenz, 'Damen');
+  // Portrait der Jugend nennt nur den Bezirk
+  assert.equal(konkurrenzZurLiga('Neunkirchen/Sulzbach', listen), null);
+  assert.equal(ligaMitKonkurrenz('Neunkirchen/Sulzbach', 'Junioren U15'), 'Junioren U15 Neunkirchen/Sulzbach');
+  assert.equal(konkurrenzZurLiga(ligaMitKonkurrenz('Neunkirchen/Sulzbach', 'Junioren U15'), listen)?.konkurrenz, 'Junioren U15');
+  assert.equal(ligaMitKonkurrenz('Herren 40 Verbandsliga VL 2', 'Herren 40'), 'Herren 40 Verbandsliga VL 2', 'schon enthalten');
 });
