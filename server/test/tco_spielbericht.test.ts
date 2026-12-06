@@ -322,6 +322,41 @@ test('Ablauf: Mannschaftsführer nur eigene Mannschaft, Sportwart prüft/gibt zu
   if (alt) process.env.PORTAL_URL = alt;
 });
 
+test('Spielbericht an den Gegner: E-Mail eintragen, Vorschlag beim nächsten Spiel, Versand mit Fehler ohne Mailversand', async () => {
+  let b = await call('GET', `${B}/${spieltag}`);
+  assert.equal(b.body.gegner, 'gast', 'Heimspiel: der Gast bekommt den Bericht');
+  assert.deepEqual([b.body.gegnerMail.email, b.body.gegnerMail.vorschlag, b.body.gegnerMail.gesendet], [null, null, null]);
+  assert.equal((await call('POST', `${B}/${spieltag}/gegner-senden`)).status, 400, 'ohne Adresse');
+  const falsch = await call('POST', `${B}/${spieltag}/gegner-email`, { email: 'kein-mail' });
+  assert.equal(falsch.status, 400);
+  assert.match(falsch.body.message, /keine gültige E-Mail-Adresse/);
+  const ok = await call('POST', `${B}/${spieltag}/gegner-email`, { email: ' Kapitaen@Spielstadt.example ' });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  b = await call('GET', `${B}/${spieltag}`);
+  assert.equal(b.body.gegnerMail.email, 'kapitaen@spielstadt.example');
+  assert.equal(b.body.freigaben.gast, null, 'Freigaben bleiben unberührt');
+  // Mailversand ist im Test nicht eingerichtet: Fehler am Bericht und im Mailprotokoll, keine Ausnahme
+  const s = await call('POST', `${B}/${spieltag}/gegner-senden`);
+  assert.equal(s.status, 200, JSON.stringify(s.body));
+  assert.match(s.body.text, /nicht gesendet: .*nicht eingerichtet/);
+  b = await call('GET', `${B}/${spieltag}`);
+  assert.match(b.body.gegnerMail.fehler, /nicht eingerichtet/);
+  assert.equal(b.body.gegnerMail.gesendet, null);
+  const [p] = await sql`select count(*)::int as n from core.mail_protokoll where anwendung = 'Spielbericht' and objekt = ${`SB-${spieltag}`}`;
+  assert.equal(p.n, 1);
+  const [beleg] = await sql`select username from core.change_header where action = 'SB_GEGNER_VERSAND' order by id desc limit 1`;
+  assert.equal(beleg.username, 'admin', 'Änderungsbeleg im Namen des Benutzers');
+  // nächstes Spiel gegen dieselbe Mannschaft (dort Heim): Adresse wird vorgeschlagen
+  const l = await call('GET', `${B}/spieltage`);
+  const rueck = l.body.zeilen.find((z: { heim: string }) => z.heim === 'TC Spielstadt 2');
+  const r2 = await call('GET', `${B}/${rueck.id}`);
+  assert.equal(r2.body.gegner, 'heim');
+  assert.equal(r2.body.gegnerMail.vorschlag, 'kapitaen@spielstadt.example');
+  assert.equal((await call('POST', `${B}/${rueck.id}/gegner-email`, { email: 'x@y.example' })).status, 400, 'erst sichern');
+  // entfernen
+  assert.match((await call('POST', `${B}/${spieltag}/gegner-email`, { email: null })).body.text, /entfernt/);
+});
+
 test('Rechte: Sportwart bekommt alle Rechte der App, Mannschaftsführer ansehen und eigene', async () => {
   const [r] = await sql`select count(*)::int as n from core.role_permissions where role_id = 'SPORTWART' and permission like 'tco.spielbericht:%'`;
   assert.equal(r.n, 4);
