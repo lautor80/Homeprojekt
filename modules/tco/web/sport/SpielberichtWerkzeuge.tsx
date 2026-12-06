@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { BusyIndicator, Button, Dialog, MessageStrip, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
+import { PdfDialog } from '@core/components/PdfDialog';
 import { toast } from '@core/toast';
 import type { SbDaten } from '../../server/sport/spielbericht-logik';
 import { SB } from './spielbericht-api';
@@ -53,6 +54,7 @@ export function FotoUebernehmen({ id, daten, ki, gesperrt, onUebernehmen }: {
   const mitKi = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+  const [bogen, setBogen] = useState(false);
   const [ergebnis, setErgebnis] = useState<{ v: Vorschlag; vorher: SbDaten } | null>(null);
 
   const waehlen = (k: boolean) => { mitKi.current = k; datei.current?.click(); };
@@ -86,9 +88,10 @@ export function FotoUebernehmen({ id, daten, ki, gesperrt, onUebernehmen }: {
           <Button icon="lightbulb" design="Transparent" disabled={gesperrt || !!busy} onClick={() => waehlen(true)}
                   tooltip="Foto und Meldelisten-Namen gehen an die KI (Anthropic) – besser bei Handschrift">Foto mit KI lesen</Button>
         )}
-        <Button icon="print" design="Transparent" onClick={() => window.open(`${SB}/${id}/bogen?format=${daten.format}`, '_blank')}
+        <Button icon="print" design="Transparent" onClick={() => setBogen(true)}
                 tooltip="Bogen zum Ausdrucken – nur Zahlen, wird vom Foto am sichersten gelesen">Erfassungsbogen</Button>
       </div>
+      {bogen && <PdfDialog url={`${SB}/${id}/bogen?format=${daten.format}`} title="Erfassungsbogen" filename={`Erfassungsbogen ${id}.pdf`} onClose={() => setBogen(false)} />}
       {busy && <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.5rem' }}><BusyIndicator active size="S" /><Text>{busy}</Text></div>}
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ marginTop: '0.5rem' }}>{fehler}</MessageStrip>}
       {ergebnis && e && (
