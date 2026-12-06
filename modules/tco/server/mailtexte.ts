@@ -296,6 +296,21 @@ export const MAILTEXTE: MailtextDef[] = [
   })),
   // ---- Mahnwesen (mahnung/lauf.ts): je Stufe ein Text
   ...MAHN_MAILTEXTE,
+  // ---- Sport (sport/spielbericht.ts): Spielbericht als PDF an den Gegner
+  {
+    schluessel: 'spielbericht.gegner', bereich: 'Sport', name: 'Spielbericht an den Gegner',
+    wann: 'Sport → Spielberichte: beim Einreichen bzw. „Jetzt senden“, wenn eine E-Mail-Adresse des Gegners eingetragen ist (PDF im Anhang)',
+    platzhalter: {
+      Heim: 'Heimmannschaft', Gast: 'Gastmannschaft', Datum: 'Spieltag (TT.MM.JJJJ)', Liga: 'Liga bzw. Wettbewerb',
+      Ergebnis: 'Match-Punkte, Sätze und Spiele, z. B. „6:0 (Sätze 12:0, Spiele 72:22)“', Sieger: 'siegreiche Mannschaft oder „Unentschieden“',
+    },
+    standard: (v) => ({
+      betreff: `Spielbericht {Datum}: {Heim} – {Gast}`,
+      text: 'Hallo,\n\nvielen Dank für das Spiel. Im Anhang der Spielbericht der Begegnung {Heim} – {Gast} ({Liga}) vom {Datum}.\n\n'
+        + 'Ergebnis: {Ergebnis}\nSieger: {Sieger}\n\nDer Bericht wird in nuLiga eingetragen. Falls etwas nicht stimmt, antworten Sie bitte einfach auf diese E-Mail.\n\n'
+        + `Sportliche Grüße\n${v.name}`,
+    }),
+  },
 ];
 
 const def = (schluessel: string): MailtextDef => {

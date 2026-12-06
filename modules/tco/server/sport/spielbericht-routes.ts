@@ -4,11 +4,13 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
-  berichtLesen, berichtSpeichern, einreichen, erfassenPruefen, freigeben, laufAnlegen, listeLesen, listeLoeschen, listenLesen, listeSpeichern,
+  anGegnerSenden, berichtLesen, berichtSpeichern, einreichen, erfassenPruefen, gegnerMailSetzen, freigeben, laufAnlegen, listeLesen, listeLoeschen, listenLesen, listeSpeichern,
   listeVorschau, mannschaftenLesen, mannschaftSetzen, pruefen, rechteKontext, rueckmeldungVerarbeiten, spieltageImportieren, spieltageLesen,
   spieltageVorschau, spieltagLoeschen, uebertragenSetzen, zurueckgeben, zuruecknehmen,
 } from './spielbericht.js';
 import { sammellaufSkript } from './nuliga-sammellauf.js';
+import { mailSenden } from '../kommunikation.js';
+import { mailtextFuellen } from '../mailtexte.js';
 import type { SbDaten } from './spielbericht-logik.js';
 import { berichtPdf, berichtTitel } from './spielbericht-pdf.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
@@ -28,6 +30,19 @@ export const P_SB = {
 /** Rechte-Kontext der Anfrage: alle Berichte (erfassen) oder nur die der eigenen Mannschaft (Mannschaftsführer) */
 const kontext = (req: FastifyRequest) => rechteKontext(DB, req.user?.id || null, can(req, P_SB.edit), can(req, P_SB.eigene));
 /** Bearbeiten nur mit Recht „erfassen“ oder als Mannschaftsführer dieser Mannschaft */
+/** Bericht als PDF an den Gegner (eingetragene E-Mail-Adresse) – null, wenn keine Adresse eingetragen ist */
+async function gegnerSenden(req: FastifyRequest, id: number): Promise<string | null> {
+  const v = await vereinLesen(DB);
+  const name = req.user?.displayName || req.user?.username || 'unbekannt';
+  return anGegnerSenden(DB, id, name,
+    (m) => mailSenden(v, {
+      modus: 'senden', anwendung: 'Spielbericht', objekt: m.objekt, an: m.an, benutzer: name, betreff: m.betreff, text: m.text,
+      anhaenge: [{ dateiname: m.dateiname, inhalt: m.pdf, mime: 'application/pdf' }],
+    }),
+    (werte) => mailtextFuellen(DB, v, 'spielbericht.gegner', werte),
+    (b) => berichtPdf(b, v),
+    (fn) => change(req, fn, { action: 'SB_GEGNER_VERSAND' }));
+}
 async function erfassenErlaubt(req: FastifyRequest, spieltagId: number) {
   if (!can(req, P_SB.edit) && !can(req, P_SB.eigene)) throw new BusinessError(`Keine Berechtigung (${P_SB.edit}).`, 403);
   await erfassenPruefen(DB, spieltagId, await kontext(req));
@@ -121,13 +136,33 @@ export async function spielberichtRoutes(app: FastifyInstance) {
   app.post('/sport/spielberichte/:id/einreichen', pflege, async (req) => {
     const { id: n } = id.parse(req.params);
     await erfassenErlaubt(req, n);
-    return { text: await change(req, (tx) => einreichen(tx, n, wer(req)), { action: 'SB_EINREICHEN' }) };
+    const text = await change(req, (tx) => einreichen(tx, n, wer(req)), { action: 'SB_EINREICHEN' });
+    // danach (außerhalb der Transaktion): PDF an den Gegner, falls eine Adresse eingetragen ist
+    const versand = await gegnerSenden(req, n);
+    return { text: versand ? `${text} ${versand}` : text };
   });
   app.post('/sport/spielberichte/:id/zuruecknehmen', pflege, async (req) => {
     const { id: n } = id.parse(req.params);
     await erfassenErlaubt(req, n);
     return { text: await change(req, (tx) => zuruecknehmen(tx, n), { action: 'SB_ZURUECKNEHMEN' }) };
   });
+  // ---------------------------------------------------------------- Spielbericht an den Gegner (E-Mail mit PDF)
+  /** wer den Bericht bearbeiten darf oder der Sportwart */
+  const gegnerRecht = async (req: FastifyRequest, n: number) => { if (!can(req, P_SB.pruefen)) await erfassenErlaubt(req, n); };
+  app.post('/sport/spielberichte/:id/gegner-email', pflege, async (req) => {
+    const { id: n } = id.parse(req.params);
+    await gegnerRecht(req, n);
+    const b = z.object({ email: z.string().trim().max(200).nullable() }).parse(req.body);
+    return { text: await change(req, (tx) => gegnerMailSetzen(tx, n, b.email), { action: 'SB_GEGNER_EMAIL' }) };
+  });
+  app.post('/sport/spielberichte/:id/gegner-senden', pflege, async (req) => {
+    const { id: n } = id.parse(req.params);
+    await gegnerRecht(req, n);
+    const t = await gegnerSenden(req, n);
+    if (!t) throw new BusinessError('Bitte zuerst die E-Mail-Adresse des Gegners eintragen.');
+    return { text: t };
+  });
+
   // ---------------------------------------------------------------- Prüfung durch den Sportwart
   app.post('/sport/spielberichte/:id/pruefen', pruef, async (req) => {
     const { id: n } = id.parse(req.params);
