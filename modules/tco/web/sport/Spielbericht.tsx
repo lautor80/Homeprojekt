@@ -334,7 +334,7 @@ export function Spielbericht() {
                             ))}
                             <span className="portal-spb__summe-pos" title="Summe der Einzelpositionen (wie nuLiga)">= {doppelSumme(d, s, m).summe ?? '–'}</span>
                           </div>
-                          <div className="portal-muted portal-small">{x && y ? `${x.name} / ${y.name} · Einzel-Pos. ${doppelSumme(d, s, m).pos.map((v) => v ?? '–').join(' + ')}` : 'Paarung unvollständig'}</div>
+                          <div className="portal-muted portal-small">{x && y ? `Einzel-Pos. ${doppelSumme(d, s, m).pos.map((v) => v ?? '–').join(' + ')}` : 'Paarung unvollständig'}</div>
                         </td>
                       );
                     })}
