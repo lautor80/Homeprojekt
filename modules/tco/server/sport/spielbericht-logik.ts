@@ -8,7 +8,8 @@
  *
  * Aufstellung: Einzel in der Reihenfolge der Meldeliste (Rang aufsteigend), kein Spieler doppelt; Doppel aus zwei
  * verschiedenen Spielern, jeder Spieler höchstens in einem Doppel, Positionssumme von Doppel 1 an gleichbleibend oder
- * steigend. Sieger: Match-Punkte, dann Sätze, dann Spiele.
+ * steigend – gezählt wird die Position im Einzel dieser Begegnung, nicht der Meldelisten-Rang (`doppelPosition`).
+ * Sieger: Match-Punkte, dann Sätze, dann Spiele.
  */
 
 // Satzprüfung wie in turnier/wertung.ts (satzSieger, tiebreakSieger) – hier ohne Import, damit die Oberfläche die Datei
@@ -189,6 +190,27 @@ export interface BerichtAuswertung {
 const schluessel = (p: SbSpieler) => (p.id_nr ? `id:${p.id_nr}` : `n:${p.name.trim().toLowerCase()}`);
 const SEITE = { a: 'Heim', b: 'Gast' } as const;
 
+/**
+ * Position eines Spielers für die Doppel-Summe (wie nuLiga): seine Position im Einzel dieser Begegnung. Spieler, die
+ * kein Einzel gespielt haben, bekommen die Position, die sie nach ihrem Meldelisten-Rang unter den Einzelspielern
+ * hätten – höchstens die letzte Einzelposition (4er: Rang hinter allen Einzelspielern → 4). Ohne Rang: null.
+ */
+export function doppelPosition(d: SbDaten, seite: SbSeite, p: SbSpieler | null): number | null {
+  if (!p) return null;
+  const einzel = d.einzel.map((m) => m[seite][0]);
+  const k = schluessel(p);
+  const i = einzel.findIndex((x) => x && schluessel(x) === k);
+  if (i >= 0) return i + 1;
+  if (p.rang == null) return null;
+  const besser = einzel.filter((x) => x?.rang != null && x.rang < p.rang!).length;
+  return Math.min(besser + 1, d.einzel.length);
+}
+/** Positionssumme eines Doppels (null, solange ein Spieler oder eine Position fehlt) */
+export function doppelSumme(d: SbDaten, seite: SbSeite, m: SbMatch): { pos: [number | null, number | null]; summe: number | null } {
+  const pos: [number | null, number | null] = [doppelPosition(d, seite, m[seite][0]), doppelPosition(d, seite, m[seite][1])];
+  return { pos, summe: pos[0] != null && pos[1] != null ? pos[0] + pos[1] : null };
+}
+
 /** mannschaft: Nummer der Mannschaft je Seite (1 = erste), für den Hinweis auf Spieler höherer Mannschaften */
 export function berichtWerten(d: SbDaten, mannschaft: { a?: number | null; b?: number | null } = {}): BerichtAuswertung {
   const einzel = d.einzel.map(matchWerten), doppel = d.doppel.map(matchWerten);
@@ -228,7 +250,7 @@ export function berichtWerten(d: SbDaten, mannschaft: { a?: number | null; b?: n
         if (gesehen.has(schluessel(p)) && !(x && y && schluessel(x) === schluessel(y))) { doppelDoppelt = true; hinweiseDoppel.push(`${SEITE[s]}: ${p.name} spielt in mehr als einem Doppel.`); }
         gesehen.add(schluessel(p));
       }
-      summen.push(x?.rang != null && y?.rang != null ? x.rang + y.rang : null);
+      summen.push(doppelSumme(d, s, m).summe);
     });
     let letzte = -1;
     for (const z of summen) {

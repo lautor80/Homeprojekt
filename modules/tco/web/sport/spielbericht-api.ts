@@ -36,6 +36,8 @@ export interface BerichtAntwort {
   daten: SbDaten; gespeichert: boolean; status: 'entwurf' | 'eingereicht'; stand: string | null;
   freigaben: { heim: Freigabe | null; gast: Freigabe | null; osr: Freigabe | null };
   eingereicht: { am: string; von: string } | null;
+  /** Foto-Erkennung mit KI auf dem Server eingerichtet (ANTHROPIC_API_KEY) */
+  ki?: boolean;
 }
 
 export const lkText = (v: number | null | undefined) => (v == null ? '' : `LK ${v.toFixed(1).replace('.', ',')}`);

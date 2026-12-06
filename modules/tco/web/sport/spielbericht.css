@@ -54,3 +54,10 @@
 .portal-spb__pruefung li { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; color: var(--sapContent_LabelColor); }
 .portal-spb__pruefung li.ok { color: var(--sapTextColor); }
 .portal-spb__pruefung li.ok ui5-icon { color: var(--sapPositiveColor, #1e7a46); }
+/* Foto und nuLiga */
+.portal-spb__werkzeuge { gap: 1rem 1.5rem; }
+.portal-spb__werkzeuge .portal-spb__label { margin-bottom: 0.35rem; }
+.portal-spb__lesezeichen {
+  display: inline-block; padding: 0.2rem 0.65rem; border-radius: 1rem; background: var(--sapButton_Emphasized_Background, #0a6ed1);
+  color: var(--sapButton_Emphasized_TextColor, #fff); font-weight: 600; text-decoration: none; cursor: grab;
+}

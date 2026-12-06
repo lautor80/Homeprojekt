@@ -198,3 +198,119 @@ export async function pdfHatERechnung(pdf: Buffer): Promise<boolean> {
     try { return muster.test(await aufruf('pdfdetach', ['-list', pfad], 20_000)); } catch { return false; }
   });
 }
+
+/** Graustufenbild (8 Bit, Zeile für Zeile) */
+export interface Grau { breite: number; hoehe: number; px: Uint8Array }
+
+/** PGM (P5, 8 Bit) lesen – das Format, das pdftoppm mit -gray ohne -png schreibt */
+export function pgmLesen(b: Buffer): Grau {
+  let pos = 0;
+  const wort = () => {
+    for (;;) {
+      while (pos < b.length && /\s/.test(String.fromCharCode(b[pos]))) pos++;
+      if (b[pos] === 0x23) { while (pos < b.length && b[pos] !== 0x0a) pos++; continue; }   // Kommentar
+      break;
+    }
+    const start = pos;
+    while (pos < b.length && !/\s/.test(String.fromCharCode(b[pos]))) pos++;
+    return b.subarray(start, pos).toString('latin1');
+  };
+  if (wort() !== 'P5') throw new Error('kein PGM (P5)');
+  const breite = Number(wort()), hoehe = Number(wort()), max = Number(wort());
+  pos++;   // genau ein Trennzeichen vor den Daten
+  if (!(breite > 0 && hoehe > 0) || max !== 255 || b.length - pos < breite * hoehe) throw new Error('PGM unvollständig');
+  return { breite, hoehe, px: new Uint8Array(b.subarray(pos, pos + breite * hoehe)) };
+}
+export const pgmSchreiben = (g: Grau): Buffer => Buffer.concat([Buffer.from(`P5\n${g.breite} ${g.hoehe}\n255\n`, 'latin1'), Buffer.from(g.px)]);
+
+/**
+ * Bikubisch vergrößern (Catmull-Rom, erst waagerecht, dann senkrecht). Tesseract liest kleine Ziffern deutlich besser,
+ * wenn sie weich vergrößert sind – pdftoppm skaliert Bilder dagegen fast ohne Glättung.
+ */
+export function vergroessern(g: Grau, faktor: number): Grau {
+  const nb = Math.max(1, Math.round(g.breite * faktor)), nh = Math.max(1, Math.round(g.hoehe * faktor));
+  const kern = (x: number) => {
+    const a = Math.abs(x);
+    return a <= 1 ? 1.5 * a ** 3 - 2.5 * a ** 2 + 1 : a < 2 ? -0.5 * a ** 3 + 2.5 * a ** 2 - 4 * a + 2 : 0;
+  };
+  // Gewichte je Zielspalte/-zeile einmal berechnen
+  const plan = (n: number, alt: number) => Array.from({ length: n }, (_, i) => {
+    const q = (i + 0.5) / faktor - 0.5, b0 = Math.floor(q);
+    const idx: number[] = [], w: number[] = [];
+    for (let k = -1; k <= 2; k++) { idx.push(Math.min(alt - 1, Math.max(0, b0 + k))); w.push(kern(q - (b0 + k))); }
+    return { idx, w };
+  });
+  const px = plan(nb, g.breite), py = plan(nh, g.hoehe);
+  const zw = new Float32Array(nb * g.hoehe);
+  for (let y = 0; y < g.hoehe; y++) {
+    const z = y * g.breite, o = y * nb;
+    for (let x = 0; x < nb; x++) {
+      const { idx, w } = px[x];
+      zw[o + x] = g.px[z + idx[0]] * w[0] + g.px[z + idx[1]] * w[1] + g.px[z + idx[2]] * w[2] + g.px[z + idx[3]] * w[3];
+    }
+  }
+  const aus = new Uint8Array(nb * nh);
+  for (let y = 0; y < nh; y++) {
+    const { idx, w } = py[y];
+    const r0 = idx[0] * nb, r1 = idx[1] * nb, r2 = idx[2] * nb, r3 = idx[3] * nb, o = y * nb;
+    for (let x = 0; x < nb; x++) {
+      const v = zw[r0 + x] * w[0] + zw[r1 + x] * w[1] + zw[r2 + x] * w[2] + zw[r3 + x] * w[3];
+      aus[o + x] = v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+    }
+  }
+  return { breite: nb, hoehe: nh, px: aus };
+}
+
+/** Zielbreiten der Leseläufe (Pixel) – jede Stufe liest andere Ziffern sicher, die Abstimmung macht der Aufrufer */
+export const FORMULAR_BREITEN = [2300, 2850, 3400, 3950, 4500] as const;
+
+/**
+ * Foto eines Formulars lesen (Spielbericht-Erfassungsbogen): ohne Bildbibliothek – Bild mit pdfkit in ein PDF legen
+ * (eine Seite in Bildgröße), mit pdftoppm als Graustufen-PGM in Originalgröße ausgeben, selbst bikubisch vergrößern
+ * und mit tesseract lesen (psm 6: ein Textblock, Zeilen bleiben Zeilen). Liefert je Zielbreite einen Text
+ * (`FORMULAR_BREITEN`, höchstens 4-fach, gleiche Stufen nur einmal).
+ */
+export async function formularLesen(bild: Buffer, o: { breiten?: readonly number[]; sprachen?: string } = {}): Promise<string[]> {
+  const art = bildart(bild);
+  if (!art) throw new BusinessError('Das Foto kann nicht gelesen werden – bitte als JPEG oder PNG hochladen.');
+  const { default: PDFDocument } = await import('pdfkit');
+  const pdf = await new Promise<Buffer>((ok, fehler) => {
+    try {
+      const doc = new PDFDocument({ autoFirstPage: false, margin: 0 });
+      const teile: Buffer[] = [];
+      // openImage liefert Breite und Höhe in Pixeln (nicht in allen Typdefinitionen enthalten)
+      const img = (doc as unknown as { openImage(b: Buffer): { width: number; height: number } }).openImage(bild);
+      doc.on('data', (c: Buffer) => teile.push(c));
+      doc.on('end', () => ok(Buffer.concat(teile)));
+      doc.addPage({ size: [img.width, img.height], margin: 0 });
+      doc.image(img as never, 0, 0, { width: img.width, height: img.height });
+      doc.end();
+    } catch (e) { fehler(e); }
+  }).catch(() => { throw new BusinessError('Das Foto ist beschädigt oder hat ein unbekanntes Format.'); });
+  return mitDatei('foto.pdf', pdf, async (pfad) => {
+    const ordner = pfad.slice(0, pfad.lastIndexOf('/'));
+    try {
+      await aufruf('pdftoppm', ['-r', '72', '-gray', '-singlefile', pfad, join(ordner, 'grau')], 60_000);
+    } catch (e) {
+      if (fehlt(e)) throw new BusinessError('Fotos können auf dem Server nicht gelesen werden (pdftoppm fehlt).');
+      throw new BusinessError('Das Foto konnte nicht aufbereitet werden.');
+    }
+    const grau = pgmLesen(await readFile(join(ordner, 'grau.pgm')));
+    const faktoren = [...new Set((o.breiten ?? FORMULAR_BREITEN).map((b) => Math.round(Math.min(4, Math.max(1, b / grau.breite)) * 10) / 10))];
+    const sprachen = o.sprachen ?? 'deu';
+    const texte: string[] = [];
+    for (const [i, f] of faktoren.entries()) {
+      const datei = join(ordner, `stufe${i}.pgm`);
+      await writeFile(datei, pgmSchreiben(f === 1 ? grau : vergroessern(grau, f)), { mode: 0o600 });
+      const lesen = (l: string) => aufruf('tesseract', [datei, 'stdout', '-l', l, '--psm', '6', '-c', 'preserve_interword_spaces=1'], 90_000);
+      try {
+        texte.push(await lesen(sprachen));
+      } catch (e) {
+        if (fehlt(e)) throw new BusinessError('Die Texterkennung ist auf dem Server nicht installiert (tesseract fehlt).');
+        if (/Failed loading language|Error opening data file/i.test((e as { stderr?: string }).stderr ?? '') && sprachen !== 'eng') texte.push(await lesen('eng'));
+        else throw new BusinessError('Das Foto konnte nicht gelesen werden – bitte gerade, scharf und vollständig aufnehmen.');
+      }
+    }
+    return texte;
+  });
+}

@@ -9,7 +9,8 @@
 # In Portainer unter „Environment variables“ mindestens setzen:
 #   POSTGRES_PASSWORD   langes Zufallspasswort (später nicht mehr ändern)
 # Optional: PORTAL_PORT (8080), PORTAL_MODULES (*), SECURE_COOKIES (false), TRUST_PROXY (false; true hinter Reverse Proxy/Pangolin),
-#           BACKUP_TIME (02:30), BACKUP_KEEP_DAYS (30), PORTAL_IMAGE, PORTAL_URL
+#           BACKUP_TIME (02:30), BACKUP_KEEP_DAYS (30), PORTAL_IMAGE, PORTAL_URL,
+#           ANTHROPIC_API_KEY (nur für die KI-Erkennung von Spielbericht-Fotos; ohne ihn liest das Portal Fotos per Texterkennung)
 # Ablageorte: SICHERUNG_PFAD (Portal-Sicherungen) und BACKUP_PFAD (nächtliche Datenbank-Backups).
 #           Standard sind die Volumes portal_sicherungen/portal_backups; ein absoluter Host-Pfad
 #           (z. B. /mnt/nas/portal/sicherungen) bindet stattdessen einen Ordner ein (Besitzer UID 1000).
@@ -58,6 +59,9 @@ services:
       CSP: ${CSP:-true}
       SESSION_HOURS: ${SESSION_HOURS:-12}
       PORTAL_URL: ${PORTAL_URL:-}
+      # optional: Foto-Erkennung des Spielberichts mit KI (TC Oberthal, Sport → Spielberichte); leer = nur Texterkennung
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SPIELBERICHT_KI_MODELL: ${SPIELBERICHT_KI_MODELL:-}
       BACKUP_DIR: /app/data/sicherungen
       DUMP_DIR: /app/data/backups
       TZ: Europe/Berlin

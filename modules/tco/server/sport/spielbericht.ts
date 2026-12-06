@@ -174,9 +174,9 @@ export async function berichtLesen(db: Db, id: number) {
   const listen = await listenLesen(db);
   const seite = async (team: string) => {
     const l = listeZu(listen, s.saison, team, s.liga);
-    const spieler: (SbSpieler & { lk: number | null })[] = l
+    const spieler: (SbSpieler & { lk: number | null; vorname: string; nachname: string })[] = l
       ? (await db`select rang, mannschaft, nachname, vorname, id_nr, lk::float8 as lk from tco.sb_meldespieler where liste_id = ${l.id} order by rang`)
-        .map((p) => ({ rang: p.rang, mannschaft: p.mannschaft, name: condense(`${p.vorname} ${p.nachname}`), id_nr: p.id_nr, lk: p.lk }))
+        .map((p) => ({ rang: p.rang, mannschaft: p.mannschaft, name: condense(`${p.vorname} ${p.nachname}`), id_nr: p.id_nr, lk: p.lk, vorname: p.vorname, nachname: p.nachname }))
       : [];
     return { team, ...vereinUndNummer(team), liste: l ? { id: l.id, konkurrenz: l.konkurrenz, verein: l.verein } : null, spieler };
   };

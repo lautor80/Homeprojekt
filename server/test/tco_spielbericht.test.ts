@@ -164,6 +164,41 @@ test('Spielbericht: erfassen, freigeben, Änderung setzt Freigaben zurück, einr
   assert.ok(beleg.n > 0, 'Änderungsbelege geschrieben');
 });
 
+test('Spielbericht: nuLiga-Daten, Lesezeichen, Erfassungsbogen, Foto-Route', async () => {
+  const n = await call('GET', `${B}/${spieltag}/nuliga`);
+  assert.equal(n.status, 200, JSON.stringify(n.body));
+  assert.equal(n.body.typ, 'tco-spielbericht');
+  assert.equal(n.body.einzel.length, 6);
+  assert.equal(n.body.einzel[0].a[0].name, 'Spieler Heim1');
+  assert.deepEqual(n.body.einzel[5].saetze, [[6, 3], [3, 6], [10, 8]]);
+  const l = await call('GET', `${B}/nuliga/lesezeichen`);
+  assert.equal(l.status, 200);
+  assert.match(l.body.url, /^javascript:/);
+
+  for (const format of ['6er', '4er']) {
+    const pdf = await call('GET', `${B}/${spieltag}/bogen?format=${format}`);
+    assert.equal(pdf.status, 200, `Erfassungsbogen ${format}`);
+    assert.equal(pdf.raw.subarray(0, 4).toString(), '%PDF');
+  }
+  assert.equal((await call('GET', `${B}/${spieltag}/bogen?format=8er`)).status, 400);
+
+  const g = await call('GET', `${B}/${spieltag}`);
+  assert.equal(typeof g.body.ki, 'boolean');
+  assert.equal(g.body.heim.spieler[0].nachname, 'Heim1');
+  const daten = g.body.daten;
+  const kaputt = await call('POST', `${B}/${spieltag}/foto`, { bild: Buffer.from('kein Bild '.repeat(20)).toString('base64'), daten });
+  assert.equal(kaputt.status, 400);
+  assert.match(kaputt.body.message, /JPEG oder PNG/);
+  // 1×1-PNG: ohne Schlüssel keine KI
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const alt = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  const ki = await call('POST', `${B}/${spieltag}/foto`, { bild: `data:image/png;base64,${png}`.padEnd(120, '='), ki: true, daten });
+  if (alt) process.env.ANTHROPIC_API_KEY = alt;
+  assert.equal(ki.status, 400);
+  assert.match(ki.body.message, /nicht eingerichtet|JPEG oder PNG/);
+});
+
 test('Rechte: Sportwart bekommt alle drei Rechte der App', async () => {
   const [r] = await sql`select count(*)::int as n from core.role_permissions where role_id = 'SPORTWART' and permission like 'tco.spielbericht:%'`;
   assert.equal(r.n, 3);
