@@ -115,7 +115,6 @@ function SpieltageImport({ onClose, onDone }: { onClose: () => void; onDone: () 
   );
 }
 
-const heuteIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // ---------------------------------------------------------------- Import Meldeliste
 function MeldelisteImport({ vereine, onClose, onDone }: { vereine: string[]; onClose: () => void; onDone: () => void }) {
@@ -238,7 +237,7 @@ export function Spielberichte() {
 
   // Vorgabe: alle Spieltage aller Saisons; „nur meine Mannschaften“ schaltet der Mannschaftsführer selbst ein
   const meineZuerst = nurMeine ?? false;
-  const zeilen = spieltageOrdnen((sp?.zeilen ?? []).filter((z) => (!saison || z.saison === saison) && (!meineZuerst || z.darf)), heuteIso());
+  const zeilen = spieltageOrdnen((sp?.zeilen ?? []).filter((z) => (!saison || z.saison === saison) && (!meineZuerst || z.darf)));
   // Vereine aus den Spieltagen: eigener (kommt am häufigsten vor) zuerst
   const vereine = useMemo(() => {
     const n = new Map<string, number>();
