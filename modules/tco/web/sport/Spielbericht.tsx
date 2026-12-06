@@ -443,7 +443,7 @@ export function Spielbericht() {
         </>}>
           <Text className="portal-muted portal-small">
             {r.status === 'eingereicht' ? 'Bericht mit dem Bogen vergleichen. „Geprüft“ merkt ihn für den nuLiga-Sammellauf vor (Spielberichte → Prüfung); „Zurückgeben“ schickt ihn mit Kommentar an den Mannschaftsführer.'
-              : r.status === 'geprueft' ? 'Wartet auf den nuLiga-Sammellauf (Spielberichte → Prüfung → „Geprüfte für nuLiga kopieren“) – oder einzeln über „Für nuLiga kopieren“ oben.'
+              : r.status === 'geprueft' ? 'Wartet auf den nuLiga-Sammellauf (in nuLiga im Feld „TC-Vereinsportal → nuLiga“ auf „Sammellauf starten“) – oder einzeln über „Für nuLiga kopieren“ oben.'
               : 'Der Bericht steht in nuLiga.'}
           </Text>
         </Section>

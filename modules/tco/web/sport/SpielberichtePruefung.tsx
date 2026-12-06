@@ -70,7 +70,8 @@ export function PruefungReiter({ zeilen, onAktualisieren }: { zeilen: SpieltagZe
         <Button design="Emphasized" icon="survey" disabled={!eingereicht.length} onClick={() => navigate(`/tco/spielberichte/${eingereicht[0].id}`)}>
           Prüfung starten ({eingereicht.length})
         </Button>
-        <Button icon="copy" disabled={busy || !geprueft.length} onClick={kopieren}>Geprüfte für nuLiga kopieren ({geprueft.length})</Button>
+        <Button icon="copy" design="Transparent" disabled={busy || !geprueft.length} onClick={kopieren}
+                tooltip="Nur nötig ohne aktuelles Browser-Skript: Liste in die Zwischenablage, in nuLiga dann „Aus Zwischenablage“">Geprüfte für nuLiga kopieren ({geprueft.length})</Button>
         <Button design="Transparent" icon="sys-help" onClick={() => setHilfe(true)}>nuLiga-Sammellauf einrichten</Button>
         <Button design="Transparent" icon="refresh" tooltip="Aktualisieren" onClick={onAktualisieren} />
         {busy && <BusyIndicator active size="S" />}
@@ -95,15 +96,18 @@ function SammellaufHilfe({ onClose }: { onClose: () => void }) {
         <li><b>Einmalig:</b> In Chrome die Erweiterung <b>Tampermonkey</b> installieren (Chrome Web Store); in den Erweiterungs-Einstellungen
           „Nutzerskripts zulassen“ bzw. den Entwicklermodus einschalten, falls Chrome danach fragt.</li>
         <li><b>Einmalig:</b> <Button design="Transparent" icon="download" onClick={() => window.open(`${SB}/nuliga/sammellauf.user.js`, '_blank')}>Browser-Skript installieren</Button>
-          – Tampermonkey zeigt das Skript an, dort „Installieren“. Beim ersten Melden ans Portal fragt Tampermonkey, ob das Skript die Portal-Adresse erreichen darf: „Immer erlauben“.</li>
-        <li>Im Portal <b>Geprüfte für nuLiga kopieren</b> (Liste und ein Einmal-Schlüssel, zwei Tage gültig).</li>
-        <li>In nuLiga (stb.liga.nu) anmelden und <b>Ergebniserfassung</b> öffnen. Unten rechts erscheint das Feld „TC-Vereinsportal → nuLiga“: <b>Sammellauf starten</b>.</li>
+          – Tampermonkey zeigt das Skript an, dort „Installieren“. Beim ersten Start fragt Tampermonkey, ob das Skript die Portal-Adresse erreichen darf: „Immer erlauben“.
+          Ist schon eine ältere Fassung installiert, genauso aktualisieren.</li>
+        <li>Im selben Browser im Portal angemeldet sein (wie jetzt).</li>
+        <li>In nuLiga (stb.liga.nu) anmelden und <b>Ergebniserfassung</b> öffnen. Unten rechts erscheint das Feld „TC-Vereinsportal → nuLiga“: <b>Sammellauf starten</b> –
+          das Skript holt alle geprüften Spielberichte (höchstens 40) selbst aus dem Portal. Kopieren ist nicht mehr nötig.</li>
         <li>Das Skript sucht jede Begegnung, trägt sie ein und klickt „Weiter“. <b>Auf jeder Kontrollseite hält es an:</b> nuLiga-Hinweise prüfen und selbst
           <b> Speichern</b> klicken – oder „Überspringen“. Danach geht es mit der nächsten Begegnung weiter.</li>
         <li>Gespeicherte Berichte stehen im Portal automatisch auf „in nuLiga“; nicht gefundene oder übersprungene behalten ihren Hinweis und bleiben „geprüft“.</li>
       </ol>
       <Text className="portal-muted portal-small">
         Das Skript läuft nur in deinem Browser auf stb.liga.nu. Das Portal kennt kein nuLiga-Kennwort; speichern kann nur, wer in nuLiga angemeldet ist und selbst klickt.
+        Ausweichweg (z. B. Portal aus nuLiga nicht erreichbar): <b>Geprüfte für nuLiga kopieren</b>, dann im Feld in nuLiga „Aus Zwischenablage“.
         Für einzelne Berichte gibt es weiter das Lesezeichen im Spielbericht.
       </Text>
     </Dialog>,

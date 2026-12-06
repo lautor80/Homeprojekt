@@ -152,7 +152,7 @@ test('nuLiga: Lesezeichen ist gültiges JavaScript und enthält die Füllfunktio
 
 // ---------------------------------------------------------------- Sammellauf (Browser-Skript)
 
-import { SAMMELLAUF_JS, sammellaufSkript } from '../../modules/tco/server/sport/nuliga-sammellauf.js';
+import { HOLEN_JS, SAMMELLAUF_JS, sammellaufSkript } from '../../modules/tco/server/sport/nuliga-sammellauf.js';
 
 class El {
   geklickt = 0;
@@ -315,4 +315,26 @@ test('Sammellauf: überspringen, abbrechen, falsche Zwischenablage, Benutzerskri
   assert.match(skript, /GM_xmlhttpRequest/);
   assert.doesNotThrow(() => new Function(skript.replace(/^\/\/ .*$/gm, '')), 'Benutzerskript lässt sich übersetzen');
   assert.match(sammellaufSkript(null), /@connect {6}\*/);
+});
+
+test('Sammellauf: Berichte direkt aus dem Portal holen (Antwort auswerten, Benutzerskript)', () => {
+  const holen = new Function(`return ${HOLEN_JS}`)() as (a: { status: number; text: string }) => { art: string; text?: string; daten?: { berichte: unknown[] } };
+  const lauf = { typ: 'tco-sammellauf', v: 1, token: 'x'.repeat(32), rueckmeldung: 'https://p/r', berichte: [{ id: 7 }] };
+  const ok = holen({ status: 200, text: JSON.stringify(lauf) });
+  assert.equal(ok.art, 'lauf');
+  assert.equal(ok.daten!.berichte.length, 1);
+  assert.equal(holen({ status: 401, text: '{"message":"Nicht angemeldet"}' }).art, 'anmelden');
+  assert.match(holen({ status: 400, text: '{"message":"Es gibt keine geprüften Spielberichte, die noch nach nuLiga müssen."}' }).text!, /keine geprüften/);
+  assert.match(holen({ status: 403, text: '{"message":"Ungültige Anfrage (CSRF-Schutz)."}' }).text!, /Recht „Spielberichte prüfen“/);
+  assert.match(holen({ status: 0, text: '' }).text!, /nicht erreichbar.*Zwischenablage/);
+  assert.equal(holen({ status: 200, text: '<html>' }).art, 'fehler', 'keine JSON-Antwort ist kein Lauf');
+
+  const skript = sammellaufSkript('https://portal.tc-oberthal.de/');
+  assert.match(skript, /@version {6}2/);
+  assert.ok(skript.includes('var PORTAL = "https://portal.tc-oberthal.de";'), 'Portal-Adresse ohne Schrägstrich am Ende');
+  assert.ok(skript.includes("PORTAL + '/api/m/tco/sport/spielberichte/nuliga/lauf'"));
+  assert.ok(skript.includes("'x-portal-request': '1'"));
+  assert.ok(skript.includes("zwischenablage: 'Aus Zwischenablage'"), 'Zwischenablage bleibt Ausweichweg');
+  assert.doesNotThrow(() => new Function(skript.replace(/^\/\/ .*$/gm, '')));
+  assert.ok(sammellaufSkript(null).includes('var PORTAL = null;'));
 });
