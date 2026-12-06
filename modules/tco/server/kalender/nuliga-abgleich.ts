@@ -13,15 +13,17 @@ import type { Db } from '../verein.js';
 import { belegungLesen, plaetzeLesen } from '../platz/logik.js';
 import { gruppenLesen } from './logik.js';
 import { gruppeZurLiga } from './spielplan.js';
+import { saisonZu, vereinUndNummer } from '../sport/spielbericht-logik.js';
+import { condense } from '../format.js';
 import {
-  NULIGA_BASIS, NULIGA_CLUB, bedarf, begegnungSchluessel, begegnungenLesen, deDatum, eigeneAnlage, imSommer, mannschaftenLesen, medenTexte,
+  NULIGA_BASIS, portraitLesen, portraitUrl, type NuPortrait, type NuTeamLink, NULIGA_CLUB, bedarf, begegnungSchluessel, begegnungenLesen, deDatum, eigeneAnlage, imSommer, mannschaftenLesen, medenTexte,
   plaetzeZuordnen, platzText, sperrEnde, suchzeitraum, type NuBegegnung, type NuMannschaft,
 } from './nuliga-spielplan.js';
 
 export const QUELLE_NULIGA = 'NULIGA';
 
-async function holen(init?: { method?: string; body?: URLSearchParams; headers?: Record<string, string> }): Promise<string> {
-  const res = await fetch(`${NULIGA_BASIS}?club=${NULIGA_CLUB}`, {
+async function holen(init?: { method?: string; body?: URLSearchParams; headers?: Record<string, string> }, url = `${NULIGA_BASIS}?club=${NULIGA_CLUB}`): Promise<string> {
+  const res = await fetch(url, {
     ...init, headers: { 'User-Agent': 'TC-Oberthal-Vereinsportal', ...(init?.headers ?? {}) }, signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw new Error(`nuLiga antwortet mit HTTP ${res.status}.`);
@@ -30,7 +32,34 @@ async function holen(init?: { method?: string; body?: URLSearchParams; headers?:
   return new TextDecoder(/8859|latin|1252/.test(charset) ? 'windows-1252' : 'utf-8').decode(buf);
 }
 
-export interface NuligaStand { mannschaften: NuMannschaft[]; spiele: { m: NuMannschaft; b: NuBegegnung }[]; vollstaendig: boolean; fehler: string[] }
+export interface NuligaStand {
+  mannschaften: NuMannschaft[]; spiele: { m: NuMannschaft; b: NuBegegnung }[]; vollstaendig: boolean; fehler: string[];
+  /** Mannschaftsportraits (Spieler) je Team-Id – eigene und Gegner */
+  portraits?: Map<string, NuPortrait>;
+}
+
+/** relevante Begegnungen: Sommer, ab heute, nicht zurückgezogen */
+const relevant = (b: NuBegegnung, heute: string) => b.datum >= heute && imSommer(b.datum) && !b.entfaellt;
+
+/** Spielerlisten aller beteiligten Mannschaften (Heim und Gast) der relevanten Begegnungen lesen */
+export async function portraitsAbrufen(stand: NuligaStand, heute: string, log: (t: string) => void = () => {}): Promise<void> {
+  const teams = new Map<string, NuTeamLink>();
+  for (const { b } of stand.spiele) {
+    if (!relevant(b, heute)) continue;
+    for (const t of [b.heimTeam, b.gastTeam]) if (t && !teams.has(t.team)) teams.set(t.team, t);
+  }
+  stand.portraits = new Map();
+  for (const t of [...teams.values()].slice(0, 120)) {
+    try {
+      const p = portraitLesen(await holen(undefined, portraitUrl(t)));
+      if (p) { stand.portraits.set(t.team, p); log(`Spieler ${p.verein} ${p.konkurrenz} ${p.nr}: ${p.spieler.length}`); }
+      else stand.fehler.push(`Mannschaftsportrait ${t.team}: Seite nicht lesbar`);
+    } catch (e) {
+      stand.fehler.push(`Mannschaftsportrait ${t.team}: ${(e as Error).message}`);
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}
 
 /** Sommer-Mannschaften und ihre Heimspiele im Zeitraum abrufen (je Mannschaft eine Anfrage, kurze Pause dazwischen) */
 export async function nuligaAbrufen(von: string, bis: string, log: (t: string) => void = () => {}): Promise<NuligaStand> {
@@ -60,6 +89,65 @@ const minuten = (hhmm: string) => (hhmm === '24:00' ? 1440 : Number(hhmm.slice(0
 
 export interface AbgleichErgebnis {
   neu: number; geaendert: number; unveraendert: number; abgesagt: number; gesperrt: number; ohneSperre: number; warnungen: string[]; protokoll: string[];
+  /** Spielberichte: angelegte/aktualisierte Spieltage und Meldelisten (Mannschaften) */
+  spieltage?: number; meldelisten?: number;
+}
+
+/**
+ * Für die App Spielberichte: je relevanter Begegnung ein Spieltag (vorhanden = gleicher Tag, Heim und Gast – Liga bleibt,
+ * wie sie ist), und je beteiligter Mannschaft deren Spieler in die Meldeliste (Saison, Verein, Konkurrenz) mit der
+ * Mannschaftsnummer. Spieler anderer Mannschaften derselben Liste bleiben; Spielberichte behalten ihre Aufstellung.
+ */
+export async function spielberichtDaten(tx: Db, stand: NuligaStand, heute: string): Promise<{ spieltage: number; listen: number; protokoll: string[] }> {
+  const protokoll: string[] = [];
+  let spieltage = 0;
+  const gesehen = new Set<string>();
+  const listen = new Map<string, { saison: string; verein: string; p: NuPortrait }>();
+  for (const { b } of stand.spiele) {
+    if (!relevant(b, heute)) continue;
+    const ph = b.heimTeam ? stand.portraits?.get(b.heimTeam.team) : undefined;
+    const pg = b.gastTeam ? stand.portraits?.get(b.gastTeam.team) : undefined;
+    const heim = condense(b.heim), gast = condense(b.gast);
+    const key = `${b.datum}|${heim}|${gast}`.toLowerCase();
+    if (!gesehen.has(key)) {
+      gesehen.add(key);
+      const [da] = await tx`select id from tco.sb_spieltage where datum = ${b.datum} and lower(heim) = lower(${heim}) and lower(gast) = lower(${gast}) limit 1`;
+      if (da) await tx`update tco.sb_spieltage set uhrzeit = ${b.uhrzeit}, nr = ${b.nr}, halle = ${b.ort} where id = ${da.id}`;
+      else {
+        // lange Liganame aus dem Portrait („Herren 40 Verbandsliga VL 2“), damit die Meldeliste („Herren 40“) gefunden wird
+        const liga = condense(ph?.liga || pg?.liga || b.liga);
+        await tx`insert into tco.sb_spieltage (saison, datum, uhrzeit, nr, halle, platz, liga, heim, gast)
+                 values (${saisonZu(b.datum)}, ${b.datum}, ${b.uhrzeit}, ${b.nr}, ${b.ort}, '', ${liga}, ${heim}, ${gast})
+                 on conflict (datum, liga, heim, gast) do nothing`;
+        protokoll.push(`Spielberichte: Spieltag ${deDatum(b.datum)} ${heim} – ${gast} angelegt`);
+      }
+      spieltage++;
+    }
+    for (const [team, p] of [[heim, ph], [gast, pg]] as const) {
+      if (!p) continue;
+      const saison = saisonZu(b.datum), verein = vereinUndNummer(team).verein;
+      listen.set(`${saison}|${verein}|${p.konkurrenz}|${p.nr}`.toLowerCase(), { saison, verein, p });
+    }
+  }
+  for (const { saison, verein, p } of listen.values()) {
+    if (!p.spieler.length) continue;
+    const [l] = await tx`
+      insert into tco.sb_meldelisten (saison, verein, konkurrenz) values (${saison}, ${condense(verein)}, ${condense(p.konkurrenz)})
+      on conflict (saison, verein, konkurrenz) do update set updated_at = now() returning id`;
+    const s = p.spieler;
+    const raenge = s.map((x) => x.rang);
+    await tx`delete from tco.sb_meldespieler where liste_id = ${l.id} and (mannschaft = ${p.nr} or rang = any(${raenge}::int[]))`;
+    const t = (v: unknown) => (v == null ? '' : String(v));
+    await tx`
+      insert into tco.sb_meldespieler (liste_id, rang, mannschaft, nachname, vorname, id_nr, lk, nation)
+      select ${l.id}, u.r, ${p.nr}::int, u.n, u.v, nullif(u.i, ''), nullif(u.l, '')::numeric, u.na
+        from unnest(${raenge}::int[], ${s.map((x) => x.nachname)}::text[], ${s.map((x) => x.vorname)}::text[], ${s.map((x) => t(x.id_nr))}::text[],
+                    ${s.map((x) => t(x.lk))}::text[], ${s.map((x) => x.nation)}::text[]) as u(r, n, v, i, l, na)
+      on conflict (liste_id, rang) do update set mannschaft = excluded.mannschaft, nachname = excluded.nachname, vorname = excluded.vorname,
+        id_nr = excluded.id_nr, lk = excluded.lk, nation = excluded.nation`;
+  }
+  if (listen.size) protokoll.push(`Spielberichte: Spieler von ${listen.size} Mannschaft(en) übernommen`);
+  return { spieltage, listen: listen.size, protokoll };
 }
 
 /** Begegnungen in Kalender und Platzverwaltung übernehmen */
@@ -149,6 +237,14 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
     }
   }
 
+  // Spielberichte: Spieltage und Spieler (Meldelisten) aller beteiligten Mannschaften
+  if (stand.portraits?.size) {
+    const sb = await spielberichtDaten(tx, stand, heute);
+    r.spieltage = sb.spieltage;
+    r.meldelisten = sb.listen;
+    r.protokoll.push(...sb.protokoll);
+  }
+
   // nicht mehr im Spielplan (nur wenn alle Mannschaften gelesen wurden): künftige Einträge absagen, Sperren lösen
   if (stand.vollstaendig) {
     const weg = await tx`select id, ext_id from tco.platzbelegungen where quelle = ${QUELLE_NULIGA} and aktiv and datum_von >= ${heute}
@@ -169,11 +265,16 @@ export async function nuligaLauf(
   const z = suchzeitraum(heute);
   const stand = await nuligaAbrufen(z.von, z.bis, (t) => log(t));
   if (!stand.mannschaften.length) throw new Error('In nuLiga wurden keine Sommer-Mannschaften des TC Oberthal gefunden (Seite geändert?).');
+  const vollstaendig = stand.vollstaendig;
+  await portraitsAbrufen(stand, heute, (t) => log(t));
+  stand.vollstaendig = vollstaendig;   // fehlende Spielerlisten sagen keine Spiele ab
   for (const f of stand.fehler) log(`Abruf fehlgeschlagen – ${f}`, 'warnung');
   const r = await imTx((tx) => medenspieleAbgleichen(tx, stand, heute, wer));
   for (const p of r.protokoll) log(p);
   for (const w of r.warnungen) log(w, 'warnung');
   const sommer = stand.spiele.filter((s) => imSommer(s.b.datum) && s.b.datum >= heute).length;
   return `${sommer} Sommer-Heimspiel(e) in nuLiga: ${r.neu} neu, ${r.geaendert} geändert, ${r.unveraendert} unverändert, ${r.abgesagt} abgesagt; `
-    + `${r.gesperrt} mit Platzsperre${r.ohneSperre ? `, ${r.ohneSperre} ohne` : ''}${r.warnungen.length ? ` – ${r.warnungen.length} Hinweis(e) im Protokoll` : ''}.`;
+    + `${r.gesperrt} mit Platzsperre${r.ohneSperre ? `, ${r.ohneSperre} ohne` : ''}`
+    + `${r.meldelisten ? `; Spielberichte: ${r.spieltage} Spieltag(e), Spieler von ${r.meldelisten} Mannschaft(en)` : ''}`
+    + `${r.warnungen.length ? ` – ${r.warnungen.length} Hinweis(e) im Protokoll` : ''}.`;
 }

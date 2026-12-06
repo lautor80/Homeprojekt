@@ -41,7 +41,12 @@ export interface NuBegegnung {
   bemerkung: string;
   /** zurückgezogen / abgesetzt */
   entfaellt: boolean;
+  /** Mannschaftsportrait in nuLiga (Team-Id und Runde aus dem Link der Mannschaft), sonst null */
+  heimTeam?: NuTeamLink | null;
+  gastTeam?: NuTeamLink | null;
 }
+
+export interface NuTeamLink { team: string; championship: string }
 
 const ENTITAETEN: Record<string, string> = {
   nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß',
@@ -88,7 +93,7 @@ export function begegnungenLesen(html: string): NuBegegnung[] {
   const tab = /<table[^>]*class="[^"]*result-set[^"]*"[^>]*>([\s\S]*?)<\/table>/i.exec(html);
   if (!tab) return [];
   const zeilen = [...tab[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((r) => [...r[1].matchAll(/<t([hd])([^>]*)>([\s\S]*?)<\/t[hd]>/gi)]
-    .map((c) => ({ kopf: c[1].toLowerCase() === 'h', span: Number(/colspan="?(\d+)/i.exec(c[2])?.[1] ?? 1), text: htmlText(c[3]) })));
+    .map((c) => ({ kopf: c[1].toLowerCase() === 'h', span: Number(/colspan="?(\d+)/i.exec(c[2])?.[1] ?? 1), text: htmlText(c[3]), html: c[3] })));
   const kopf = zeilen.find((z) => z.length && z.every((c) => c.kopf));
   if (!kopf) return [];
   const pos = new Map<string, number>();
@@ -103,6 +108,7 @@ export function begegnungenLesen(html: string): NuBegegnung[] {
   for (const z of zeilen) {
     if (z === kopf || z.every((c) => c.kopf) || z.length < 6) continue;
     const w = (f: string) => (pos.has(f) ? z[pos.get(f)!]?.text ?? '' : '');
+    const link = (f: string) => (pos.has(f) ? teamLink(z[pos.get(f)!]?.html ?? '') : null);
     const d = /(\d{2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/.exec(w('datum'));
     if (d) { datum = `${d[3]}-${d[2]}-${d[1]}`; uhrzeit = d[4] ? `${d[4].padStart(2, '0')}:${d[5]}` : null; }
     if (!datum) continue;
@@ -113,9 +119,82 @@ export function begegnungenLesen(html: string): NuBegegnung[] {
     out.push({
       datum, uhrzeit, nr, ort: w('ort'), platz: w('platz'), liga: w('liga'), heim: ohneRoute(w('heim')), gast: ohneRoute(w('gast')),
       bemerkung: w('bemerkung'), entfaellt: /zurückgezogen|abgesetzt|annulliert|ausgefallen/i.test(ganz),
+      heimTeam: link('heim'), gastTeam: link('gast'),
     });
   }
   return out;
+}
+
+/** Team-Id und Runde aus dem Link „teamPortrait?…team=…&championship=…“ einer Zelle */
+export function teamLink(html: string): NuTeamLink | null {
+  for (const a of html.matchAll(/href="([^"]*teamPortrait[^"]*)"/gi)) {
+    const q = a[1].replace(/&amp;/g, '&');
+    const p = new URLSearchParams(q.slice(q.indexOf('?') + 1));
+    const team = p.get('team'), championship = p.get('championship');
+    if (team && /^\d+$/.test(team) && championship) return { team, championship };
+  }
+  return null;
+}
+
+/** Adresse des Mannschaftsportraits – immer selbst gebaut (nie einer Adresse aus der Seite folgen) */
+export const portraitUrl = (t: NuTeamLink) =>
+  `${NULIGA_BASIS.replace(/clubMeetings$/, 'teamPortrait')}?federation=STB&region=DE.SW.STB&team=${encodeURIComponent(t.team)}&championship=${encodeURIComponent(t.championship)}`;
+
+export interface NuSpieler { rang: number; lk: number | null; id_nr: string | null; nachname: string; vorname: string; nation: string }
+export interface NuPortrait {
+  /** „SG Niedtal“ (ohne Vereinsnummer) */
+  verein: string;
+  /** „Damen“, „Herren 40“ */
+  konkurrenz: string;
+  nr: number;
+  /** „Winter 2026/2027“ */
+  saison: string;
+  /** „Damen Landesliga LL 2“ */
+  liga: string;
+  spieler: NuSpieler[];
+}
+
+const lkWert = (v: string): number | null => {
+  const m = /(\d{1,2})(?:[.,](\d))?/.exec(v.replace(/\s/g, ''));
+  if (!m) return null;
+  const n = Number(`${m[1]}.${m[2] ?? '0'}`);
+  return n >= 1 && n <= 25 ? n : null;
+};
+
+/**
+ * Mannschaftsportrait lesen: Überschrift „SG Niedtal (800) Damen 1, Winter 2026/2027“, Zeile „Liga“ und die Tabelle
+ * „Spieler“ (Rang | LK | ID-Nummer | Name, Vorname | Nation | …). In der Namenszelle zählt nur der erste Link (Name);
+ * Profil-Links und Jahrgang werden weggelassen.
+ */
+export function portraitLesen(html: string): NuPortrait | null {
+  const h1 = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
+  const t = h1 ? /^(.+?)\s*\(\d+\)\s+(.+?)\s+(\d{1,2}),\s*(.+)$/.exec(htmlText(h1[1])) : null;
+  if (!t) return null;
+  const ligaZelle = /<t[hd][^>]*>\s*(?:<[^>]+>\s*)*Liga\s*(?:<\/[^>]+>\s*)*<\/t[hd]>\s*<td[^>]*>([\s\S]*?)<\/td>/i.exec(html);
+  const spieler: NuSpieler[] = [];
+  for (const tab of html.matchAll(/<table[^>]*>([\s\S]*?)<\/table>/gi)) {
+    const zeilen = [...tab[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map((r) => [...r[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((c) => c[1]));
+    const kopf = zeilen.findIndex((z) => z.some((c) => /^rang$/i.test(htmlText(c))) && z.some((c) => /^name/i.test(htmlText(c))));
+    if (kopf < 0) continue;
+    const k = zeilen[kopf].map((c) => htmlText(c).toLowerCase());
+    const i = { rang: k.indexOf('rang'), lk: k.indexOf('lk'), id: k.findIndex((x) => x.startsWith('id')), name: k.findIndex((x) => x.startsWith('name')), nation: k.indexOf('nation') };
+    for (const z of zeilen.slice(kopf + 1)) {
+      const rang = Number(htmlText(z[i.rang] ?? ''));
+      if (!Number.isInteger(rang) || rang < 1 || rang > 999) continue;
+      const zelle = z[i.name] ?? '';
+      const erster = /<a[^>]*>([\s\S]*?)<\/a>/i.exec(zelle);
+      const name = (erster ? htmlText(erster[1]) : htmlText(zelle)).replace(/https?:\S+/g, '').replace(/\(\d{4}\)/g, '').trim();
+      if (!name) continue;
+      const [nachname, ...vor] = name.split(',');
+      const id = htmlText(z[i.id] ?? '').replace(/\s/g, '');
+      spieler.push({
+        rang, lk: i.lk >= 0 ? lkWert(htmlText(z[i.lk] ?? '')) : null, id_nr: /^\d{5,12}$/.test(id) ? id : null,
+        nachname: nachname.trim(), vorname: vor.join(',').trim(), nation: i.nation >= 0 ? htmlText(z[i.nation] ?? '').slice(0, 10) : '',
+      });
+    }
+    break;
+  }
+  return { verein: t[1].trim(), konkurrenz: t[2].trim(), nr: Number(t[3]), saison: t[4].trim(), liga: ligaZelle ? htmlText(ligaZelle[1]) : '', spieler };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------- Planung

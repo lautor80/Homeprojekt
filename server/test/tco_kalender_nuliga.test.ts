@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bedarf, begegnungSchluessel, begegnungenLesen, eigeneAnlage, imSommer, mannschaftenLesen, medenTexte, plaetzeZuordnen, platzText,
+  bedarf, begegnungSchluessel, portraitLesen, portraitUrl, teamLink, begegnungenLesen, eigeneAnlage, imSommer, mannschaftenLesen, medenTexte, plaetzeZuordnen, platzText,
   sperrEnde, suchzeitraum,
 } from '../../modules/tco/server/kalender/nuliga-spielplan.js';
 
@@ -21,7 +21,8 @@ const SOMMER_HTML = `<html><body><table cellspacing="0" class="result-set" borde
 <tr><th colspan="3">Datum</th><th>Nr.</th><th>Spielort</th><th>Liga</th><th>Heimmannschaft</th><th>Gastmannschaft</th>
 <th class="center">Matches</th><th class="center">S&auml;tze</th><th class="center">Games</th><th>Bem.</th><th class="center">Spielbericht</th></tr>
 <tr><td>Sa</td><td nowrap="nowrap"> 08.05.2027 13:00 </td><td>&nbsp;</td><td>881</td><td>&nbsp;</td><td>H40 A-Kl</td>
-  <td><a href="/x?a=1">TC Oberthal 2</a></td><td><a>TC Blau-Wei&szlig; Ottweiler 1</a></td><td></td><td></td><td></td><td>&nbsp;</td><td></td></tr>
+  <td><a href="/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/teamPortrait?federation=STB&amp;region=DE.SW.STB&amp;team=3791347&amp;championship=Verband+2027">TC Oberthal 2</a></td>
+  <td><a href="/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/teamPortrait?federation=STB&amp;team=3799001&amp;championship=Verband+2027">TC Blau-Wei&szlig; Ottweiler 1</a></td><td></td><td></td><td></td><td>&nbsp;</td><td></td></tr>
 <tr><td class="tabelle-rowspan">&nbsp;</td><td class="tabelle-rowspan">&nbsp;</td><td class="tabelle-rowspan">&nbsp;</td><td>2161</td><td>&nbsp;</td>
   <td>Damen 40 LL</td><td>TC Oberthal 1</td><td>TC Theley 1</td><td></td><td></td><td></td><td></td><td></td></tr>
 <tr><td>Sa</td><td> 14.08.2027 13:00 </td><td></td><td>489</td><td>TC Oberthal</td><td>Herren 30 LL</td>
@@ -51,7 +52,9 @@ test('nuLiga: Begegnungen im Sommer – Folgezeile, Entitäten, Routenplan, zur�
   assert.deepEqual(b[0], {
     datum: '2027-05-08', uhrzeit: '13:00', nr: '881', ort: '', platz: '', liga: 'H40 A-Kl', heim: 'TC Oberthal 2', gast: 'TC Blau-Weiß Ottweiler 1',
     bemerkung: '', entfaellt: false,
+    heimTeam: { team: '3791347', championship: 'Verband 2027' }, gastTeam: { team: '3799001', championship: 'Verband 2027' },
   });
+  assert.equal(b[1].heimTeam, null, 'ohne Link kein Portrait');
   assert.equal(b[1].datum, '2027-05-08', 'Folgezeile übernimmt Datum und Uhrzeit');
   assert.equal(b[1].uhrzeit, '13:00');
   assert.equal(b[1].nr, '2161');
@@ -115,4 +118,38 @@ test('Texte: Sperre mit Altersklasse, Kalender mit Platzzuordnung', () => {
   assert.match(t.beschreibung, /^Plätze: Platz 1, Platz 2, Platz 3 \(gesperrt 13:00–19:00 Uhr\)\n/);
   assert.match(t.beschreibung, /Spiel-Nr\. 2161/);
   assert.match(t.hinweis, /TC Oberthal 1 – TC Theley 1/);
+});
+
+const PORTRAIT = `<html><body><h1>SG Niedtal (800)<br/>Damen 1, Winter 2026/2027</h1>
+<table class="team-shortinfo"><tr><td><b>Verein</b></td><td><a href="/x">SG Niedtal (800)</a><br/>66780 Rehlingen</td></tr>
+<tr><td><b>Mannschaft</b></td><td>SG Niedtal 1</td></tr>
+<tr><td><b>Liga</b></td><td><a href="/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/groupPage?group=28">Damen Landesliga LL 2</a></td></tr></table>
+<h2>Spieler - Winter 2026/2027</h2>
+<table class="result-set"><tr><th>Rang</th><th>LK</th><th>ID-Nummer</th><th>Name, Vorname</th><th>Nation</th><th>Info</th><th>SG</th><th>Einzel</th><th>Doppel</th><th>gesamt</th></tr>
+<tr><td>1</td><td>LK10,4</td><td>28402486</td><td><a href="#e_0_1">Huber, Katrin</a><br/><a href="https://www.tennis.de/spielen/spielerprofil.html#id=RP1">https://www.tennis.de/spielen/spielerprofil.html#id=RP1</a><br/>(1984)</td><td></td><td></td><td>437</td><td>-</td><td>-</td><td>-</td></tr>
+<tr><td>2</td><td>LK 21</td><td>&nbsp;</td><td><a href="#e_0_2">M&uuml;ller-Schmidt, Anna Lena</a></td><td>AUT</td><td></td><td></td><td>1</td><td>0</td><td>1</td></tr>
+</table></body></html>`;
+
+test('nuLiga: Mannschaftsportrait mit Spielern (auch Gegner)', () => {
+  const p = portraitLesen(PORTRAIT);
+  assert.ok(p);
+  assert.equal(p.verein, 'SG Niedtal');
+  assert.equal(p.konkurrenz, 'Damen');
+  assert.equal(p.nr, 1);
+  assert.equal(p.saison, 'Winter 2026/2027');
+  assert.equal(p.liga, 'Damen Landesliga LL 2');
+  assert.deepEqual(p.spieler, [
+    { rang: 1, lk: 10.4, id_nr: '28402486', nachname: 'Huber', vorname: 'Katrin', nation: '' },
+    { rang: 2, lk: 21, id_nr: null, nachname: 'Müller-Schmidt', vorname: 'Anna Lena', nation: 'AUT' },
+  ]);
+  assert.equal(portraitLesen('<h1>Irgendwas</h1>'), null);
+});
+
+test('nuLiga: Team-Link und selbst gebaute Portrait-Adresse', () => {
+  assert.deepEqual(teamLink('<a href="https://evil.example/teamPortrait?team=12345&amp;championship=STB+Winter+2026%2F2027">X</a>'),
+    { team: '12345', championship: 'STB Winter 2026/2027' });
+  assert.equal(teamLink('<a href="/teamPortrait?team=abc&championship=x">X</a>'), null);
+  const u = portraitUrl({ team: '12345', championship: 'STB Winter 2026/2027' });
+  assert.ok(u.startsWith('https://stb.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/teamPortrait?'), 'immer stb.liga.nu, nie die Adresse aus der Seite');
+  assert.match(u, /team=12345&championship=STB%20Winter%202026%2F2027$/);
 });
