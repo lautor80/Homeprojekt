@@ -333,3 +333,19 @@ export function vereinUndNummer(team: string): { verein: string; nr: number } {
   }
   return { verein: t, nr: 1 };
 }
+
+/** Daten des Berichts; ohne Bericht oder bei noch leerem Bericht im Format der Mannschaftsmeldung (4er/6er, sonst 6er) */
+export function datenMitFormat(d: SbDaten | undefined, format: string | null | undefined): SbDaten {
+  const f = format === '4er' || format === '6er' ? format : null;
+  if (!d) return leererBericht(f ?? '6er');
+  const leer = [...d.einzel, ...d.doppel].every((m) => !m.a.some(Boolean) && !m.b.some(Boolean) && m.saetze.every(([x, y]) => x == null && y == null));
+  return f && leer && d.format !== f ? formatAnpassen(d, f) : d;
+}
+
+/** Reihenfolge der Spieltage: kommende zuerst (der nächste oben), danach die vergangenen (der letzte oben) */
+export function spieltageOrdnen<T extends { datum: string; uhrzeit: string | null }>(z: T[], heute: string): T[] {
+  const k = (x: T) => `${x.datum} ${x.uhrzeit ?? ''}`;
+  const kommend = z.filter((x) => x.datum >= heute).sort((a, b) => k(a).localeCompare(k(b)));
+  const vorbei = z.filter((x) => x.datum < heute).sort((a, b) => k(b).localeCompare(k(a)));
+  return [...kommend, ...vorbei];
+}

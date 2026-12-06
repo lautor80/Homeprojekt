@@ -10,7 +10,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, wtag } from '../util';
 import { htmlTabelle } from '../kalender/Massenanlage';
-import { vereinUndNummer } from '../../server/sport/spielbericht-logik';
+import { spieltageOrdnen, vereinUndNummer } from '../../server/sport/spielbericht-logik';
 import {
   BERICHT_STATUS, SB, lkText, saisonHeute, type ListeDetail, type ListeKopf, type ListeVorschau, type Spieltage, type SpieltagZeile, type VorschauSpieltag,
 } from './spielbericht-api';
@@ -114,6 +114,8 @@ function SpieltageImport({ onClose, onDone }: { onClose: () => void; onDone: () 
     </ImportDialog>
   );
 }
+
+const heuteIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 // ---------------------------------------------------------------- Import Meldeliste
 function MeldelisteImport({ vereine, onClose, onDone }: { vereine: string[]; onClose: () => void; onDone: () => void }) {
@@ -229,14 +231,14 @@ export function Spielberichte() {
   const [error, setError] = useState<string | null>(null);
 
   const laden = () => Promise.all([
-    api.get<Spieltage>(`${SB}/spieltage`).then((r) => { setSp(r); setSaison((s) => s || r.saisons[0] || ''); }),
+    api.get<Spieltage>(`${SB}/spieltage`).then(setSp),
     api.get<ListeKopf[]>(`${SB}/meldelisten`).then(setListen),
   ]).catch((e) => setError(e.message));
   useEffect(() => { laden(); }, []);
 
-  // Mannschaftsführer ohne Recht für alle Berichte sehen zuerst nur ihre Mannschaften
-  const meineZuerst = nurMeine ?? (!!sp?.mannschaftsfuehrer && !can('tco.spielbericht:edit'));
-  const zeilen = (sp?.zeilen ?? []).filter((z) => (!saison || z.saison === saison) && (!meineZuerst || z.darf));
+  // Vorgabe: alle Spieltage aller Saisons; „nur meine Mannschaften“ schaltet der Mannschaftsführer selbst ein
+  const meineZuerst = nurMeine ?? false;
+  const zeilen = spieltageOrdnen((sp?.zeilen ?? []).filter((z) => (!saison || z.saison === saison) && (!meineZuerst || z.darf)), heuteIso());
   // Vereine aus den Spieltagen: eigener (kommt am häufigsten vor) zuerst
   const vereine = useMemo(() => {
     const n = new Map<string, number>();

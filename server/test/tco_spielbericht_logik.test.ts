@@ -220,3 +220,25 @@ test('Spielerauswahl: vergebene Spieler und Suche über den Namen', () => {
   assert.equal(sb.spielerZuText('ors', liste), null, 'mehrdeutig');
   assert.equal(sb.spielerZuText('', liste), null);
 });
+
+test('Format aus der Mannschaftsmeldung: neuer und leerer Bericht übernehmen es, erfasste nicht', () => {
+  assert.equal(sb.datenMitFormat(undefined, '4er').format, '4er');
+  assert.equal(sb.datenMitFormat(undefined, '4er').einzel.length, 4);
+  assert.equal(sb.datenMitFormat(undefined, null).format, '6er');
+  const leer = leererBericht('6er');
+  assert.equal(sb.datenMitFormat(leer, '4er').einzel.length, 4, 'leerer 6er-Entwurf wird 4er');
+  const erfasst = leererBericht('6er');
+  erfasst.einzel[0].a = [sp(1, 'Alexander Gross')];
+  assert.equal(sb.datenMitFormat(erfasst, '4er').format, '6er', 'Erfasstes bleibt');
+  assert.equal(sb.datenMitFormat(leer, 'x').format, '6er');
+});
+
+test('Spieltage: kommende zuerst (nächster oben), danach vergangene (letzter oben)', () => {
+  const z = [
+    { datum: '2026-11-07', uhrzeit: '17:00' }, { datum: '2027-01-10', uhrzeit: '14:00' }, { datum: '2026-12-06', uhrzeit: '18:00' },
+    { datum: '2027-01-09', uhrzeit: '18:00' }, { datum: '2026-12-05', uhrzeit: '17:00' }, { datum: '2026-12-05', uhrzeit: '16:30' },
+  ];
+  assert.deepEqual(sb.spieltageOrdnen(z, '2026-12-06').map((x) => `${x.datum} ${x.uhrzeit}`), [
+    '2026-12-06 18:00', '2027-01-09 18:00', '2027-01-10 14:00', '2026-12-05 17:00', '2026-12-05 16:30', '2026-11-07 17:00',
+  ]);
+});
