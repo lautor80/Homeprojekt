@@ -115,7 +115,7 @@ export function Spielbericht() {
   const eingereicht = r.status !== 'entwurf';
   const gesperrt = !edit || eingereicht || busy;
   const aendern = (fn: (x: SbDaten) => void) => { const n = structuredClone(d); fn(n); setD(n); setDirty(true); };
-  const fehlt = w.pruefungen.filter((p) => !p.ok);
+  const fehlt = w.pruefungen.filter((p) => !p.ok && !p.hinweis);
   // Pflicht ist nur die Freigabe der eigenen Mannschaft (vom Server); die des Gegners ist freiwillig
   const pflicht = r.freigabePflicht ?? ['heim'];
   const freigabeFehlt = pflicht.some((p) => !r.freigaben[p]) || (!!d.osr.trim() && !r.freigaben.osr);
@@ -417,12 +417,12 @@ export function Spielbericht() {
         ? <Button icon="undo" disabled={busy} onClick={() => setFrage('zuruecknehmen')}>Einreichung zurücknehmen</Button>
         : r.status === 'entwurf' ? <Button design="Emphasized" icon="paper-plane" disabled={busy || !bereit} onClick={() => setFrage('einreichen')}>Beim Sportwart einreichen</Button> : undefined) : undefined}>
         <ul className="portal-spb__pruefung">
-          {w.pruefungen.map((p) => <li key={p.id} className={p.ok ? 'ok' : ''}><Icon name={p.ok ? 'accept' : 'circle-task'} />{p.text}</li>)}
+          {w.pruefungen.map((p) => <li key={p.id} className={p.ok ? 'ok' : p.hinweis ? 'hinweis' : ''}><Icon name={p.ok ? 'accept' : p.hinweis ? 'alert' : 'circle-task'} />{p.text}{!p.ok && p.hinweis ? ' – nur Hinweis, Einreichen trotzdem möglich; der Sportwart prüft die Aufstellung' : ''}</li>)}
           <li className={!freigabeFehlt ? 'ok' : ''}><Icon name={!freigabeFehlt ? 'accept' : 'circle-task'} />Freigabe durch den Mannschaftsführer von {pflichtText}{d.osr.trim() ? ' und den OSR' : ''}</li>
           {dirty && <li><Icon name="circle-task" />Änderungen sichern</li>}
         </ul>
         {!eingereicht && fehlt.length === 0 && !freigabeFehlt && !dirty && (
-          <Text className="portal-muted portal-small">Alles erfüllt. Nach dem Einreichen prüft der Sportwart den Bericht und überträgt ihn nach nuLiga; bis dahin ist er gesperrt.</Text>
+          <Text className="portal-muted portal-small">{w.pruefungen.some((p) => !p.ok && p.hinweis) ? 'Einreichen möglich – die Hinweise zur Aufstellung sieht der Sportwart bei der Prüfung.' : 'Alles erfüllt.'} Nach dem Einreichen prüft der Sportwart den Bericht und überträgt ihn nach nuLiga; bis dahin ist er gesperrt.</Text>
         )}
       </Section>
 

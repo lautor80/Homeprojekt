@@ -168,7 +168,8 @@ function addieren(t: Summe, e: MatchErgebnis, gewicht: number) {
   if (e.status !== 'fehler') for (const i of [0, 1]) { t.saetze[i] += e.saetze[i]; t.spiele[i] += e.spiele[i]; }
 }
 
-export interface Pruefung { id: string; ok: boolean; text: string }
+/** hinweis = nicht erfüllt ist nur ein Hinweis und hält das Einreichen nicht auf (z. B. falsche Aufstellungsreihenfolge – der Sportwart klärt das) */
+export interface Pruefung { id: string; ok: boolean; text: string; hinweis?: boolean }
 export interface BerichtAuswertung {
   einzel: MatchErgebnis[];
   doppel: MatchErgebnis[];
@@ -290,9 +291,9 @@ export function berichtWerten(d: SbDaten, mannschaft: { a?: number | null; b?: n
 
   const pruefungen: Pruefung[] = [
     { id: 'einzel_voll', ok: einzelVoll && !einzelDoppelt, text: 'Einzel-Aufstellung vollständig, kein Spieler doppelt' },
-    { id: 'einzel_reihe', ok: einzelReihe, text: 'Einzel in der Reihenfolge der Meldeliste' },
+    { id: 'einzel_reihe', ok: einzelReihe, text: 'Einzel in der Reihenfolge der Meldeliste', hinweis: true },
     { id: 'doppel_voll', ok: doppelVoll && !doppelDoppelt, text: `${d.doppel.length} Doppel gebildet, kein Spieler doppelt` },
-    { id: 'doppel_reihe', ok: doppelReihe, text: 'Doppel-Reihenfolge nach Positionssumme' },
+    { id: 'doppel_reihe', ok: doppelReihe, text: 'Doppel-Reihenfolge nach Positionssumme', hinweis: true },
     { id: 'ergebnisse', ok: fertig === anzahl && !fehlerhaft, text: `Alle ${anzahl} Ergebnisse gültig eingetragen (${fertig}/${anzahl})` },
     { id: 'zeiten', ok: /^\d{2}:\d{2}$/.test(d.beginn) && /^\d{2}:\d{2}$/.test(d.ende), text: 'Beginn und Ende eingetragen' },
   ];
@@ -303,7 +304,8 @@ export function berichtWerten(d: SbDaten, mannschaft: { a?: number | null; b?: n
   const sieger = fertig === anzahl || entschieden ? (vergleich > 0 ? 'a' : vergleich < 0 ? 'b' : 'x') : null;
   return {
     einzel, doppel, summe, summeEinzel, summeDoppel, fertig, anzahl, sieger, entschieden, pruefungen, hinweiseEinzel, hinweiseDoppel,
-    vollstaendig: pruefungen.every((p) => p.ok),
+    // Hinweise (Aufstellungsreihenfolge) halten das Einreichen nicht auf
+    vollstaendig: pruefungen.every((p) => p.ok || p.hinweis),
   };
 }
 

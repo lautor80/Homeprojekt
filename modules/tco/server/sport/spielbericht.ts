@@ -273,7 +273,9 @@ export async function einreichen(tx: Db, id: number, wer: string): Promise<strin
   const f = b;
   const s = await berichtLesen(tx, id);
   const w = berichtWerten(b.daten as SbDaten, { a: s.heim.nr, b: s.gast.nr });
-  const offen = w.pruefungen.filter((p) => !p.ok).map((p) => p.text);
+  // Aufstellungsfehler (Reihenfolge) sind nur Hinweise – der Bericht geht trotzdem an den Sportwart
+  const offen = w.pruefungen.filter((p) => !p.ok && !p.hinweis).map((p) => p.text);
+  const hinweise = w.pruefungen.filter((p) => !p.ok && p.hinweis).map((p) => p.text);
   // Pflicht ist nur die Freigabe der eigenen Mannschaft; die des Gegners ist freiwillig
   for (const r of s.freigabePflicht) if (!(r === 'heim' ? f.heim_name : f.gast_name)) offen.push(`Freigabe durch den Mannschaftsführer von ${r === 'heim' ? s.spieltag.heim : s.spieltag.gast}`);
   if ((b.daten as SbDaten).osr?.trim() && !f.osr_name) offen.push('Freigabe durch den Oberschiedsrichter');
@@ -281,7 +283,7 @@ export async function einreichen(tx: Db, id: number, wer: string): Promise<strin
   await tx`update tco.sb_berichte set status = 'eingereicht', eingereicht_am = now(), eingereicht_von = ${wer},
                    rueckgabe_text = null, rueckgabe_am = null, rueckgabe_von = null where spieltag_id = ${id}`;
   const p = w.summe.punkte;
-  return `Spielbericht ${s.spieltag.heim} – ${s.spieltag.gast} (${p[0]}:${p[1]}) eingereicht.`;
+  return `Spielbericht ${s.spieltag.heim} – ${s.spieltag.gast} (${p[0]}:${p[1]}) eingereicht.${hinweise.length ? ` Hinweis an den Sportwart – nicht erfüllt: ${hinweise.join(', ')}.` : ''}`;
 }
 
 export async function zuruecknehmen(tx: Db, id: number): Promise<string> {

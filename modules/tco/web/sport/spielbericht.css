@@ -57,6 +57,8 @@
 .portal-spb__pruefung li { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; color: var(--sapContent_LabelColor); }
 .portal-spb__pruefung li.ok { color: var(--sapTextColor); }
 .portal-spb__pruefung li.ok ui5-icon { color: var(--sapPositiveColor, #1e7a46); }
+.portal-spb__pruefung li.hinweis { color: var(--sapCriticalTextColor, #b44f00); }
+.portal-spb__pruefung li.hinweis ui5-icon { color: var(--sapCriticalColor, #e76500); }
 /* Foto und nuLiga */
 .portal-spb__werkzeuge { gap: 1rem 1.5rem; }
 .portal-spb__werkzeuge .portal-spb__label { margin-bottom: 0.35rem; }
