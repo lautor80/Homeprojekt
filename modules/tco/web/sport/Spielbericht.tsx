@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BusyIndicator, Button, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, ComboBox, ComboBoxItem, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
 import { createPortal } from 'react-dom';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { PdfDialog } from '@core/components/PdfDialog';
@@ -12,7 +12,7 @@ import { Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat, wtag } from '../util';
 import {
-  berichtWerten, doppelSumme, FORMATE, MATCHPUNKTE, formatAnpassen, type MatchErgebnis, type SbDaten, type SbFormat, type SbMatch, type SbSpieler, type SbWertung,
+  berichtWerten, doppelSumme, FORMATE, spielerKey, spielerZuText, vergebeneSpieler, MATCHPUNKTE, formatAnpassen, type MatchErgebnis, type SbDaten, type SbFormat, type SbMatch, type SbSpieler, type SbWertung,
 } from '../../server/sport/spielbericht-logik';
 import { BERICHT_STATUS, SB, lkText, zeitpunkt, type BerichtAntwort, type Seite, type Spieltage } from './spielbericht-api';
 import { FotoUebernehmen, NuligaUebertragung } from './SpielberichtWerkzeuge';
@@ -39,29 +39,45 @@ function Pill({ e, gewicht }: { e: MatchErgebnis; gewicht: number }) {
   return <span className={`portal-spb__pill ${PILL[e.status]}`}>{e.status === 'fehler' ? 'Prüfen' : e.status === 'laeuft' ? 'läuft' : 'offen'}</span>;
 }
 
-/** Spielerauswahl aus der Meldeliste; ohne Liste freie Eingabe des Namens */
-function SpielerWahl({ seite, wert, ohne, gesperrt, label, onChange }: {
-  seite: Seite; wert: SbSpieler | null; ohne?: boolean; gesperrt: boolean; label: string; onChange: (p: SbSpieler | null) => void;
+/**
+ * Spielerauswahl aus der Meldeliste: Namen tippen (Suche im Namen) oder aus der Liste wählen. Spieler, die im selben
+ * Abschnitt schon an anderer Position stehen, werden nicht mehr angeboten. Ohne Liste freie Eingabe des Namens.
+ */
+function SpielerWahl({ seite, wert, ohne, gesperrt, label, vergeben, onChange }: {
+  seite: Seite; wert: SbSpieler | null; ohne?: boolean; gesperrt: boolean; label: string; vergeben: Set<string>; onChange: (p: SbSpieler | null) => void;
 }) {
+  const [neu, setNeu] = useState(0);
   if (!seite.spieler.length) {
     return (
       <input className="portal-spb__feld" disabled={gesperrt} aria-label={label} placeholder="Name (keine Meldeliste)" value={wert?.name ?? ''}
              onChange={(e) => onChange(e.target.value.trim() ? { rang: null, name: e.target.value, id_nr: null, mannschaft: null } : null)} />
     );
   }
+  const frei = seite.spieler.filter((p) => !vergeben.has(spielerKey(p)));
   const fremd = wert && !seite.spieler.some((p) => p.rang === wert.rang && p.name === wert.name);
+  const text = (p: { rang: number | null; name: string }) => `${p.rang ?? '–'} · ${p.name}`;
+  const setzen = (p: (typeof seite.spieler)[number] | null) => onChange(p ? { rang: p.rang, name: p.name, id_nr: p.id_nr, mannschaft: p.mannschaft ?? null } : null);
   return (
-    <select className="portal-spb__feld" disabled={gesperrt} aria-label={label} value={wert ? String(wert.rang ?? 'x') : ''}
-            onChange={(e) => {
-              const p = seite.spieler.find((x) => String(x.rang) === e.target.value);
-              onChange(p ? { rang: p.rang, name: p.name, id_nr: p.id_nr, mannschaft: p.mannschaft ?? null } : null);
-            }}>
-      <option value="">{ohne ? 'Pos.' : '– Spieler wählen –'}</option>
-      {fremd && <option value={String(wert!.rang ?? 'x')}>{wert!.rang ?? '–'} · {wert!.name} (nicht mehr in der Liste)</option>}
-      {seite.spieler.map((p) => (
-        <option key={p.rang} value={String(p.rang)}>{p.rang} · {ohne ? p.name.split(' ').slice(-1)[0] : p.name}{p.mannschaft && p.mannschaft !== seite.nr ? ` (M${p.mannschaft})` : ''}</option>
+    <ComboBox key={neu} className="portal-spb__wahl" disabled={gesperrt} accessibleName={label} filter="Contains"
+              placeholder={ohne ? 'Pos./Name' : 'Name oder Pos. …'} value={wert ? text(wert) : ''}
+              onSelectionChange={(e) => {
+                const t = (e.detail.item as HTMLElement & { text?: string } | null)?.text ?? '';
+                setzen(frei.find((p) => text(p) === t) ?? null);
+              }}
+              onChange={(e) => {
+                const t = (e.target as unknown as { value: string }).value;
+                if (!t.trim()) { onChange(null); return; }
+                if (wert && t === text(wert)) return;
+                const p = spielerZuText(t, frei);
+                if (p) setzen(p);
+                else setNeu((n) => n + 1);   // nicht eindeutig: Eingabe verwerfen, bisherige Auswahl bleibt
+              }}>
+      {fremd && <ComboBoxItem text={text(wert!)} additionalText="nicht mehr in der Liste" />}
+      {frei.map((p) => (
+        <ComboBoxItem key={p.rang} text={text(p)}
+                      additionalText={[p.mannschaft && p.mannschaft !== seite.nr ? `M${p.mannschaft}` : '', p.lk != null ? lkText(p.lk) : ''].filter(Boolean).join(' · ')} />
       ))}
-    </select>
+    </ComboBox>
   );
 }
 const meta = (p: SbSpieler | null, seite: Seite) => {
@@ -277,7 +293,7 @@ export function Spielbericht() {
                       const seite = s === 'a' ? r.heim : r.gast;
                       return (
                         <td key={s} className="portal-spb__spieler">
-                          <SpielerWahl seite={seite} wert={m[s][0]} gesperrt={gesperrt} label={`${t}, Spieler ${SEITE[s]}`}
+                          <SpielerWahl seite={seite} wert={m[s][0]} gesperrt={gesperrt} label={`${t}, Spieler ${SEITE[s]}`} vergeben={vergebeneSpieler(d, 'einzel', s, i)}
                                        onChange={(p) => aendern((x) => { x.einzel[i][s] = [p]; })} />
                           <div className="portal-muted portal-small">{meta(m[s][0], seite)}</div>
                         </td>
@@ -313,7 +329,7 @@ export function Spielbericht() {
                         <td key={s} className="portal-spb__spieler">
                           <div className="portal-spb__paar">
                             {[0, 1].map((k) => (
-                              <SpielerWahl key={k} seite={seite} wert={m[s][k]} ohne gesperrt={gesperrt} label={`${t}, ${SEITE[s]} Spieler ${k + 1}`}
+                              <SpielerWahl key={k} seite={seite} wert={m[s][k]} ohne gesperrt={gesperrt} label={`${t}, ${SEITE[s]} Spieler ${k + 1}`} vergeben={vergebeneSpieler(d, 'doppel', s, i, k)}
                                            onChange={(p) => aendern((z) => { z.doppel[i][s][k] = p; })} />
                             ))}
                             <span className="portal-spb__summe-pos" title="Summe der Einzelpositionen (wie nuLiga)">= {doppelSumme(d, s, m).summe ?? '–'}</span>
