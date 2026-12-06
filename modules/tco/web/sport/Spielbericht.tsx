@@ -12,7 +12,7 @@ import { Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat, wtag } from '../util';
 import {
-  berichtWerten, doppelSumme, FORMATE, spielerKey, spielerZuText, vergebeneSpieler, MATCHPUNKTE, formatAnpassen, type MatchErgebnis, type SbDaten, type SbFormat, type SbMatch, type SbSpieler, type SbWertung,
+  berichtWerten, doppelSumme, FORMATE, spielerKey, spielerPasst, spielerZuText, vergebeneSpieler, MATCHPUNKTE, formatAnpassen, type MatchErgebnis, type SbDaten, type SbFormat, type SbMatch, type SbSpieler, type SbWertung,
 } from '../../server/sport/spielbericht-logik';
 import { BERICHT_STATUS, SB, lkText, zeitpunkt, type BerichtAntwort, type Seite, type Spieltage } from './spielbericht-api';
 import { FotoUebernehmen, NuligaUebertragung } from './SpielberichtWerkzeuge';
@@ -47,6 +47,7 @@ function SpielerWahl({ seite, wert, ohne, gesperrt, label, vergeben, onChange }:
   seite: Seite; wert: SbSpieler | null; ohne?: boolean; gesperrt: boolean; label: string; vergeben: Set<string>; onChange: (p: SbSpieler | null) => void;
 }) {
   const [neu, setNeu] = useState(0);
+  const [suche, setSuche] = useState('');
   if (!seite.spieler.length) {
     return (
       <input className="portal-spb__feld" disabled={gesperrt} aria-label={label} placeholder="Name (keine Meldeliste)" value={wert?.name ?? ''}
@@ -54,17 +55,22 @@ function SpielerWahl({ seite, wert, ohne, gesperrt, label, vergeben, onChange }:
     );
   }
   const frei = seite.spieler.filter((p) => !vergeben.has(spielerKey(p)));
+  // Live-Filter beim Tippen: jedes Wort im Namen (Vor-/Nachname, beliebige Reihenfolge) oder die Melde-Pos.
+  const treffer = suche && (!wert || suche !== `${wert.rang ?? '–'} · ${wert.name}`) ? frei.filter((p) => spielerPasst(suche, p)) : frei;
   const fremd = wert && !seite.spieler.some((p) => p.rang === wert.rang && p.name === wert.name);
   const text = (p: { rang: number | null; name: string }) => `${p.rang ?? '–'} · ${p.name}`;
   const setzen = (p: (typeof seite.spieler)[number] | null) => onChange(p ? { rang: p.rang, name: p.name, id_nr: p.id_nr, mannschaft: p.mannschaft ?? null } : null);
   return (
-    <ComboBox key={neu} className="portal-spb__wahl" disabled={gesperrt} accessibleName={label} filter="Contains"
-              placeholder={ohne ? 'Pos./Name' : 'Name oder Pos. …'} value={wert ? text(wert) : ''}
+    <ComboBox key={neu} className="portal-spb__wahl" disabled={gesperrt} accessibleName={label} filter="None"
+              placeholder={ohne ? 'Name suchen …' : 'Name oder Pos. suchen …'} value={wert ? text(wert) : ''}
+              onInput={(e) => setSuche((e.target as unknown as { value: string }).value ?? '')}
               onSelectionChange={(e) => {
+                setSuche('');
                 const t = (e.detail.item as HTMLElement & { text?: string } | null)?.text ?? '';
                 setzen(frei.find((p) => text(p) === t) ?? null);
               }}
               onChange={(e) => {
+                setSuche('');
                 const t = (e.target as unknown as { value: string }).value;
                 if (!t.trim()) { onChange(null); return; }
                 if (wert && t === text(wert)) return;
@@ -73,7 +79,7 @@ function SpielerWahl({ seite, wert, ohne, gesperrt, label, vergeben, onChange }:
                 else setNeu((n) => n + 1);   // nicht eindeutig: Eingabe verwerfen, bisherige Auswahl bleibt
               }}>
       {fremd && <ComboBoxItem text={text(wert!)} additionalText="nicht mehr in der Liste" />}
-      {frei.map((p) => (
+      {treffer.map((p) => (
         <ComboBoxItem key={p.rang} text={text(p)}
                       additionalText={[p.mannschaft && p.mannschaft !== seite.nr ? `M${p.mannschaft}` : '', p.lk != null ? lkText(p.lk) : ''].filter(Boolean).join(' · ')} />
       ))}
@@ -266,7 +272,7 @@ export function Spielbericht() {
       <Section title="Foto und nuLiga">
         <div className="portal-spb__drei portal-spb__werkzeuge">
           <div>
-            <div className="portal-spb__label">Aus Foto übernehmen</div>
+            <div className="portal-spb__label">Aus Foto oder PDF übernehmen</div>
             <FotoUebernehmen id={String(id)} daten={d} ki={!!r.ki} gesperrt={gesperrt}
                              onUebernehmen={(n) => { setD(n); setDirty(true); }} />
           </div>

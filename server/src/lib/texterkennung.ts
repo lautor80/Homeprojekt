@@ -100,6 +100,24 @@ export async function pdfScanText(pdf: Buffer, seiten = 3, sprachen = 'deu+eng')
   });
 }
 
+/**
+ * Erste Seite eines PDFs als JPEG (pdftoppm, 200 dpi) – z. B. ein eingescannter oder per Mail erhaltener Spielbericht,
+ * der danach wie ein Foto gelesen wird.
+ */
+export async function pdfErsteSeiteAlsBild(pdf: Buffer, dpi = 200): Promise<Buffer> {
+  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new BusinessError('Die Datei ist kein PDF.');
+  return mitDatei('datei.pdf', pdf, async (pfad) => {
+    const ordner = pfad.slice(0, pfad.lastIndexOf('/'));
+    try {
+      await aufruf('pdftoppm', ['-r', String(dpi), '-jpeg', '-jpegopt', 'quality=90', '-f', '1', '-l', '1', '-singlefile', pfad, join(ordner, 'seite')], 60_000);
+    } catch (e) {
+      if (fehlt(e)) throw new BusinessError('PDFs können auf dem Server nicht gelesen werden (pdftoppm fehlt) – bitte ein Foto hochladen.');
+      throw new BusinessError('Das PDF konnte nicht gelesen werden (beschädigt oder verschlüsselt?).');
+    }
+    return readFile(join(ordner, 'seite.jpg'));
+  });
+}
+
 // ---------------------------------------------------------------- seitenweise lesen und PDFs zerlegen (Euroflex Eingangsrechnungen)
 
 const istPdfInhalt = (pdf: Buffer) => pdf.subarray(0, 5).toString('latin1') === '%PDF-';

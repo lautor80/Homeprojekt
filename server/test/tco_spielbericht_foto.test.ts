@@ -197,3 +197,13 @@ test('Bild: PGM lesen und schreiben, bikubisch vergrößern', () => {
   const flach = vergroessern({ breite: 4, hoehe: 4, px: new Uint8Array(16).fill(200) }, 2.5);
   assert.ok([...flach.px].every((x) => x === 200), 'gleichmäßige Fläche bleibt gleich');
 });
+
+test('Foto/PDF-Upload: Dateiart aus Data-URL oder Inhalt', async () => {
+  const { dateiAusText } = await import('../../modules/tco/server/sport/bogen-lesen.js');
+  const pdf = Buffer.from('%PDF-1.4\n% Testinhalt für den Spielbericht-Upload\n%%EOF\n'.padEnd(200, ' '));
+  assert.equal(dateiAusText(`data:application/pdf;base64,${pdf.toString('base64')}`).art, 'pdf');
+  assert.equal(dateiAusText(pdf.toString('base64')).art, 'pdf');
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200)]);
+  assert.equal(dateiAusText(`data:image/jpeg;base64,${jpg.toString('base64')}`).art, 'bild');
+  assert.throws(() => dateiAusText(Buffer.from('GIF89a'.padEnd(200, 'x')).toString('base64')), /Foto \(JPEG oder PNG\) oder ein PDF/);
+});

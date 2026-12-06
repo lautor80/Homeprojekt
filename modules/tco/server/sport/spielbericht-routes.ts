@@ -14,7 +14,7 @@ import { mailtextFuellen } from '../mailtexte.js';
 import type { SbDaten } from './spielbericht-logik.js';
 import { berichtPdf, berichtTitel } from './spielbericht-pdf.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
-import { bildAusText, fotoKi, fotoTexterkennung, kiVerfuegbar } from './bogen-lesen.js';
+import { bogenBild, fotoKi, fotoTexterkennung, kiVerfuegbar } from './bogen-lesen.js';
 import type { ListenSpieler } from './bogen-erkennung.js';
 import { bogenTitel, erfassungsbogenPdf } from './erfassungsbogen-pdf.js';
 import { lesezeichen, nuligaDaten } from './nuliga-uebertragung.js';
@@ -226,7 +226,7 @@ export async function spielberichtRoutes(app: FastifyInstance) {
     return reply.type('application/pdf').header('content-disposition', `inline; filename="${bogenTitel(b).replace(/[^\wäöüÄÖÜß .()-]/g, '_')}.pdf"`).send(pdf);
   });
   /**
-   * Foto eines Spielberichts lesen (Texterkennung oder – falls eingerichtet – KI) und einen Vorschlag zurückgeben.
+   * Foto oder PDF eines Spielberichts lesen (Texterkennung oder – falls eingerichtet – KI) und einen Vorschlag zurückgeben.
    * Schreibt nichts: `daten` ist der aktuelle Stand der Maske, der Vorschlag wird dort geprüft und gesichert.
    */
   app.post('/sport/spielberichte/:id/foto', { ...pflege, bodyLimit: 25 * 1024 * 1024 }, async (req) => {
@@ -238,7 +238,7 @@ export async function spielberichtRoutes(app: FastifyInstance) {
     const liste = (s: typeof b.heim): ListenSpieler[] => s.spieler.filter((p) => p.rang != null)
       .map((p) => ({ rang: p.rang!, vorname: p.vorname, nachname: p.nachname, id_nr: p.id_nr, mannschaft: p.mannschaft ?? null }));
     if (!b.heim.spieler.length && !b.gast.spieler.length) throw new BusinessError('Für diese Begegnung gibt es keine Meldelisten – ohne sie können die Namen nicht zugeordnet werden. Bitte zuerst die Meldelisten importieren.');
-    const bild = bildAusText(body.bild);
+    const bild = await bogenBild(body.bild);   // Foto oder PDF (erste Seite)
     const daten = body.daten as SbDaten;
     return body.ki
       ? fotoKi(bild, { heim: b.spieltag.heim, gast: b.spieltag.gast }, liste(b.heim), liste(b.gast), daten)
