@@ -89,7 +89,10 @@ test('Sommerregel, Plätze und Dauer je Spielstärke', () => {
   assert.equal(sperrEnde('13:00', 5), '18:00');
   assert.equal(sperrEnde('09:30', 6), '15:30');
   assert.equal(sperrEnde('20:00', 6), '24:00', 'höchstens bis Mitternacht');
-  assert.deepEqual(suchzeitraum('2026-12-05'), { von: '2026-12-05', bis: '2027-09-30' });
+  // Rückblick: ab Monatsersten, mindestens 14 Tage zurück (Spielberichte des laufenden Monats)
+  assert.deepEqual(suchzeitraum('2026-12-20'), { von: '2026-12-01', bis: '2027-09-30' });
+  assert.deepEqual(suchzeitraum('2026-12-06'), { von: '2026-11-22', bis: '2027-09-30' });
+  assert.deepEqual(suchzeitraum('2027-01-03'), { von: '2026-12-20', bis: '2028-09-30' });
 });
 
 test('Platzzuordnung: freie Plätze zuerst, bisherige bleiben, Konflikte und Mangel', () => {

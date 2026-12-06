@@ -39,7 +39,7 @@ export interface NuligaStand {
   portraits?: Map<string, NuPortrait>;
 }
 
-/** relevante Begegnungen: ab heute, nicht zurückgezogen (ganzes Jahr) */
+/** relevante Begegnungen: ab Beginn des Suchzeitraums (Monatserster), nicht zurückgezogen (ganzes Jahr) */
 const relevant = (b: NuBegegnung, heute: string) => b.datum >= heute && !b.entfaellt;
 
 /** Spielerlisten aller beteiligten Mannschaften (Heim und Gast) der relevanten Begegnungen lesen */
@@ -152,7 +152,7 @@ export async function spielberichtDaten(tx: Db, stand: NuligaStand, heute: strin
 }
 
 /** Begegnungen in Kalender und Platzverwaltung übernehmen */
-export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: string, wer: string): Promise<AbgleichErgebnis> {
+export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: string, wer: string, ab = heute): Promise<AbgleichErgebnis> {
   const r: AbgleichErgebnis = { neu: 0, geaendert: 0, unveraendert: 0, abgesagt: 0, gesperrt: 0, ohneSperre: 0, warnungen: [], protokoll: [] };
   const alle = await plaetzeLesen(tx, true);
   const frei = alle.filter((p) => p.art === 'FREI');   // nur Freiplätze (Plätze 1–5), nie die Halle
@@ -161,7 +161,7 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
   const spiele = [...stand.spiele].sort((a, b) => `${a.b.datum}${a.b.uhrzeit}`.localeCompare(`${b.b.datum}${b.b.uhrzeit}`));
 
   for (const { m, b } of spiele) {
-    if (b.datum < heute) continue;                                   // Vergangenes nicht anfassen
+    if (b.datum < ab) continue;                                      // vor dem Rückblick nicht anfassen
     const key = begegnungSchluessel(b);
     if (gesehen.has(key)) continue;
     gesehen.add(key);
@@ -180,7 +180,7 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
     const n = bedarf(m.groesse);
     let sperre: { von: string; bis: string } | null = null;
     let zuordnung: number[] = [];
-    if (imSommer(b.datum) && eigeneAnlage(b) && b.uhrzeit && frei.length) {   // Sperre nur Mai–September, nur Freiplätze
+    if (b.datum >= heute && imSommer(b.datum) && eigeneAnlage(b) && b.uhrzeit && frei.length) {   // Sperre nur Mai–September, nur Freiplätze
       sperre = { von: b.uhrzeit, bis: sperrEnde(b.uhrzeit, n.stunden) };
       const belegt = (await belegungLesen(tx, frei, b.datum, b.datum))
         .filter((x) => !x.reserviert && x.datum === b.datum)
@@ -201,9 +201,10 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
       else await tx`insert into tco.platzbelegungen ${tx(werte as never)}`;
       r.gesperrt++;
     } else {
-      r.ohneSperre++;
-      if (block?.aktiv) await tx`update tco.platzbelegungen set aktiv = false where id = ${block.id}`;
-      if (imSommer(b.datum) && eigeneAnlage(b) && !b.uhrzeit) r.warnungen.push(`${tag}: keine Uhrzeit in nuLiga – Plätze nicht gesperrt.`);
+      if (b.datum >= heute) r.ohneSperre++;
+      // vergangene Spiele (Rückblick): bestehende Sperre bleiben lassen
+      if (block?.aktiv && b.datum >= heute) await tx`update tco.platzbelegungen set aktiv = false where id = ${block.id}`;
+      if (b.datum >= heute && imSommer(b.datum) && eigeneAnlage(b) && !b.uhrzeit) r.warnungen.push(`${tag}: keine Uhrzeit in nuLiga – Plätze nicht gesperrt.`);
     }
 
     // Kalendereintrag
@@ -240,7 +241,7 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
 
   // Spielberichte: Spieltage und Spieler (Meldelisten) aller beteiligten Mannschaften
   if (stand.portraits?.size) {
-    const sb = await spielberichtDaten(tx, stand, heute);
+    const sb = await spielberichtDaten(tx, stand, ab);
     r.spieltage = sb.spieltage;
     r.meldelisten = sb.listen;
     r.protokoll.push(...sb.protokoll);
@@ -267,13 +268,13 @@ export async function nuligaLauf(
   const stand = await nuligaAbrufen(z.von, z.bis, (t) => log(t));
   if (!stand.mannschaften.length) throw new Error('In nuLiga wurden keine Mannschaften des TC Oberthal gefunden (Seite geändert?).');
   const vollstaendig = stand.vollstaendig;
-  await portraitsAbrufen(stand, heute, (t) => log(t));
+  await portraitsAbrufen(stand, z.von, (t) => log(t));
   stand.vollstaendig = vollstaendig;   // fehlende Spielerlisten sagen keine Spiele ab
   for (const f of stand.fehler) log(`Abruf fehlgeschlagen – ${f}`, 'warnung');
-  const r = await imTx((tx) => medenspieleAbgleichen(tx, stand, heute, wer));
+  const r = await imTx((tx) => medenspieleAbgleichen(tx, stand, heute, wer, z.von));
   for (const p of r.protokoll) log(p);
   for (const w of r.warnungen) log(w, 'warnung');
-  const anzahl = stand.spiele.filter((s) => s.b.datum >= heute).length;
+  const anzahl = stand.spiele.filter((s) => s.b.datum >= z.von).length;
   return `${anzahl} Heimspiel(e) in nuLiga: ${r.neu} neu, ${r.geaendert} geändert, ${r.unveraendert} unverändert, ${r.abgesagt} abgesagt; `
     + `${r.gesperrt} mit Platzsperre${r.ohneSperre ? `, ${r.ohneSperre} ohne` : ''}`
     + `${r.meldelisten ? `; Spielberichte: ${r.spieltage} Spieltag(e), Spieler von ${r.meldelisten} Mannschaft(en)` : ''}`
