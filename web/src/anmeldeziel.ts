@@ -12,6 +12,15 @@ export const ZIEL_TAGE = 30;
 
 export interface Ziel { pfad: string; zeit: number }
 
+/**
+ * Pfad (ohne Query-String) gegen die freigegebenen Pfade der Module: genau gleich, oder ein Muster mit „:id“ für eine
+ * Nummer (z. B. '/tco/spielberichte/:id' für den QR-Code auf dem Erfassungsbogen). Schrägstrich am Ende zählt nicht.
+ */
+export function pfadErlaubt(pfad: string, erlaubt: string[]): boolean {
+  const p = pfad.split(/[?#]/)[0].replace(/\/+$/, '');
+  return erlaubt.some((e) => e === p || (e.includes(':id') && new RegExp(`^${e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(':id', '\\d{1,9}')}$`).test(p)));
+}
+
 /** gemerktes Ziel prüfen: nur Pfade im Portal, die ein Modul nach der Anmeldung erhält, und nur ZIEL_TAGE lang */
 export function zielPruefen(roh: string | null, erlaubt: string[], jetzt = Date.now()): string | null {
   if (!roh) return null;
@@ -21,8 +30,7 @@ export function zielPruefen(roh: string | null, erlaubt: string[], jetzt = Date.
   if (jetzt - z.zeit > ZIEL_TAGE * 86_400_000 || z.zeit > jetzt + 60_000) return null;
   // nur eine Adresse im Portal: genau ein führender Schrägstrich, kein Schema, kein Rückstrich
   if (!/^\/[^/\\]/.test(z.pfad) || z.pfad.includes('://') || z.pfad.includes('\\')) return null;
-  const pfad = z.pfad.split(/[?#]/)[0].replace(/\/+$/, '');
-  return erlaubt.includes(pfad) ? z.pfad : null;
+  return pfadErlaubt(z.pfad, erlaubt) ? z.pfad : null;
 }
 
 export function zielMerken(pfadMitZusatz: string): void {
