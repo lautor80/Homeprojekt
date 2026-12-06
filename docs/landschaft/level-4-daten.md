@@ -43,6 +43,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.fipapermap` |  | ● | ● |  | ● | ● |  | ● | ● | ● |  |  |  |  |
 | `tco.fiperioden` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.forderungen` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
+| `tco.gruppen_rollen` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.halle_geklaert` |  |  |  |  |  |  |  | ● | ● |  |  |  |  |  |
 | `tco.ih_anhang` |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |
 | `tco.ih_anlage` |  | ● | ● |  |  | ● |  | ● | ● |  |  |  |  |  |

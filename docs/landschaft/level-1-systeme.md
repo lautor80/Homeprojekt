@@ -223,7 +223,7 @@ flowchart LR
 | fi | 31 |
 | finanz | 3 |
 | forecast | 1 |
-| gruppen | 11 |
+| gruppen | 13 |
 | halle | 53 |
 | haushalt | 28 |
 | index | 6 |

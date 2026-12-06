@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { rollenwerteLesen, rollenwerteSpeichern } from './rollenwerte.js';
 import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { DB } from '../verein.js';
@@ -141,6 +142,13 @@ export async function gruppenRoutes(app: FastifyInstance) {
     await zuordnenPruefen(DB, [b.von, gid], rollenVon(req));
     const name = await change(req, (tx) => gruppenMitgliedVerschieben(tx, b.von, gid, b.adrnr), { action: 'GRUPPE', reason: 'verschoben' });
     return { text: `Nach „${name}“ verschoben.` };
+  });
+
+  /** Werteliste „Rolle in der Gruppe“ (Dropdown statt Freitext) */
+  app.get('/gruppen/rollenwerte', lesen, async () => rollenwerteLesen(DB));
+  app.put('/gruppen/rollenwerte', regelwerk, async (req) => {
+    const b = z.object({ werte: z.array(z.string().max(200)).max(100) }).parse(req.body);
+    return { text: await change(req, (tx) => rollenwerteSpeichern(tx, b.werte), { action: 'GRUPPE_ROLLEN' }), werte: await rollenwerteLesen(DB) };
   });
 
   /** Mitglieder aufnehmen (mehrere), Rolle eines Mitglieds setzen oder Mitglied entfernen */
