@@ -19,6 +19,12 @@ export const KEY_SCHLUESSEL_AUSGABE = '008';
 export const KEY_SCHLUESSEL_RUECKNAHME = '009';
 export const KEY_SONSTIGES = '093';
 
+/**
+ * „Sonstige Produkte“ (Schlüssel 400–999, Einstellungen → Produkte) dürfen manuell auf Hallenrechnungen:
+ * Produktpreis und -text werden vorbelegt, Einzelpreis (bzw. Gesamtbetrag der Splitbuchung) und Konto sind änderbar.
+ */
+export const istSonstigesProdukt = (key: string | null | undefined) => /^\d{3}$/.test(key ?? '') && Number(key) >= 400;
+
 export function gruppeVon(key: string): Gruppe | null {
   return PREISGRUPPEN.find((g) => g.keys.includes(key))?.gruppe ?? null;
 }

@@ -457,7 +457,10 @@ export async function halleRoutes(app: FastifyInstance) {
                              where coalesce(kennzahl, '') not in ('BA', 'BK') order by konto`;
     const fenster = await DB`select prod_key, valid_from::text, tag, to_char(zeit_von, 'HH24:MI') as zeit_von, to_char(zeit_bis, 'HH24:MI') as zeit_bis
                                from tco.prmatrix where prod_key < '100' order by prod_key, valid_from, tag, zeit_von`;
-    return { produkte, fenster, gruppen: PREISGRUPPEN, konten };
+    // Sonstige Produkte (400–999) für manuelle Positionen und „Rechnungen ohne Hallenbuchung“ – nicht Teil der Hallenpreispflege
+    const sonstige = await DB`select prod_key, valid_from::text, valid_to::text, coalesce(text, '') as text, preis::float8 as preis, typ, erloeskonto
+                                from tco.produkte where prod_key ~ '^[4-9][0-9][0-9]$' order by prod_key, valid_from`;
+    return { produkte, fenster, gruppen: PREISGRUPPEN, konten, sonstige };
   });
 
   const pflegeSchema = z.object({
