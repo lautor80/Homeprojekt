@@ -42,7 +42,7 @@ import { PUSH } from '../push.js';
 import { ablehnen, ablehnungMitteilen, abschliessen, bestaetigungPdf, bestaetigungSenden, einreichen, freigeben, kuendigungLesen } from './kuendigung.js';
 import { emailUnzustellbarAufheben, emailUnzustellbarSetzen } from '../emailsperre.js';
 import * as aenderung from './aenderung.js';
-import { gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, mitgliedGruppen, personenDerGruppe, selbstSperre, zuordnenPruefen, zuordnenSperre, zuordnenText } from '../gruppen/logik.js';
+import { gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, manuellBestaetigen, mitgliedGruppen, personenDerGruppe, selbstSperre, zuordnenPruefen, zuordnenSperre, zuordnenText } from '../gruppen/logik.js';
 
 export const P_MG = { display: 'tco.mitglieder:display', edit: 'tco.mitglieder:edit' };
 
@@ -248,8 +248,10 @@ export async function mitgliederRoutes(app: FastifyInstance) {
       throw new BusinessError(`In die Gruppe „${g.name}“ können sich nur Mitglieder der Berechtigungsgruppe ${await rollenNamen(sperre.nur_rollen)} eintragen`
         + (sperre.id === g.id ? '.' : ` (Beschränkung der Gruppe „${sperre.name}“).`), 403);
     }
-    // bereits zugeordnet: nichts ändern (die Rolle bleibt)
-    if (!g.mitglieder.some((m) => m.adrnr === a)) {
+    // bereits zugeordnet: die Rolle bleibt; stammt die Zuordnung aus dem Regelwerk, wird sie jetzt zur selbst gepflegten –
+    // die manuelle Pflege hat Vorrang, das Regelwerk nimmt sie nicht mehr zurück
+    if (g.mitglieder.some((m) => m.adrnr === a)) await change(req, (tx) => manuellBestaetigen(tx, b.gruppe, a), { action: 'SELBSTAUSKUNFT', reason: 'Gruppe' });
+    else {
       await change(req, async (tx) => {
         await gruppenMitgliedSetzen(tx, b.gruppe, a, null);
         await selbstHinweis(tx, req, { quelle: 'MG_GRUPPE', objekt: `${a}:${b.gruppe}`, art: 'Gruppe: Mitglied trägt sich ein oder aus', text: `In die Gruppe „${g.name}“ eingetragen.` });
