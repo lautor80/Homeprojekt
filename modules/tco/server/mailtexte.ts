@@ -302,7 +302,7 @@ export const MAILTEXTE: MailtextDef[] = [
     wann: 'Sport → Spielberichte: beim Einreichen bzw. „Jetzt senden“, wenn eine E-Mail-Adresse des Gegners eingetragen ist (PDF im Anhang)',
     platzhalter: {
       Heim: 'Heimmannschaft', Gast: 'Gastmannschaft', Datum: 'Spieltag (TT.MM.JJJJ)', Liga: 'Liga bzw. Wettbewerb',
-      Ergebnis: 'Match-Punkte, Sätze und Spiele, z. B. „6:0 (Sätze 12:0, Spiele 72:22)“', Sieger: 'siegreiche Mannschaft oder „Unentschieden“',
+      Ergebnis: 'Match-Punkte, Sätze und Spiele, z. B. „14:0 (Sätze 12:0, Spiele 72:22)“', Sieger: 'siegreiche Mannschaft oder „Unentschieden“',
     },
     standard: (v) => ({
       betreff: `Spielbericht {Datum}: {Heim} – {Gast}`,

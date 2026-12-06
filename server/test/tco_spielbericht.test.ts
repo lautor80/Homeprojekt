@@ -145,7 +145,7 @@ test('Spielbericht: erfassen, freigeben, Änderung setzt Freigaben zurück, einr
   await call('POST', `${B}/${spieltag}/freigabe`, { rolle: 'gast', name: 'Gerd Gast' });
   const e2 = await call('POST', `${B}/${spieltag}/einreichen`);
   assert.equal(e2.status, 200, JSON.stringify(e2.body));
-  assert.match(e2.body.text, /\(6:3\) eingereicht/);
+  assert.match(e2.body.text, /\(12:9\) eingereicht/);
 
   b = await call('GET', `${B}/${spieltag}`);
   assert.equal(b.body.status, 'eingereicht');
@@ -153,7 +153,7 @@ test('Spielbericht: erfassen, freigeben, Änderung setzt Freigaben zurück, einr
   assert.equal((await call('PUT', `${B}/${spieltag}`, { daten: d })).status, 400, 'eingereicht = gesperrt');
   const liste2 = await call('GET', `${B}/spieltage`);
   const z = liste2.body.zeilen.find((x: { id: number }) => x.id === spieltag);
-  assert.deepEqual([z.status, z.punkte], ['eingereicht', [6, 3]]);
+  assert.deepEqual([z.status, z.punkte], ['eingereicht', [12, 9]], '6 Einzel × 2 : 3 Doppel × 3');
 
   const pdf = await call('GET', `${B}/${spieltag}/pdf`);
   assert.equal(pdf.status, 200);
