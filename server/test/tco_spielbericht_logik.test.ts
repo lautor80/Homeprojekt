@@ -250,13 +250,13 @@ test('Format aus der Mannschaftsmeldung: neuer und leerer Bericht übernehmen es
   assert.equal(sb.datenMitFormat(leer, 'x').format, '6er');
 });
 
-test('Spieltage: kommende zuerst (nächster oben), danach vergangene (letzter oben)', () => {
+test('Spieltage: aufsteigend nach Datum und Uhrzeit (frühester oben, spätester am Ende)', () => {
   const z = [
     { datum: '2026-11-07', uhrzeit: '17:00' }, { datum: '2027-01-10', uhrzeit: '14:00' }, { datum: '2026-12-06', uhrzeit: '18:00' },
     { datum: '2027-01-09', uhrzeit: '18:00' }, { datum: '2026-12-05', uhrzeit: '17:00' }, { datum: '2026-12-05', uhrzeit: '16:30' },
   ];
-  assert.deepEqual(sb.spieltageOrdnen(z, '2026-12-06').map((x) => `${x.datum} ${x.uhrzeit}`), [
-    '2026-12-06 18:00', '2027-01-09 18:00', '2027-01-10 14:00', '2026-12-05 17:00', '2026-12-05 16:30', '2026-11-07 17:00',
+  assert.deepEqual(sb.spieltageOrdnen(z).map((x) => `${x.datum} ${x.uhrzeit}`), [
+    '2026-11-07 17:00', '2026-12-05 16:30', '2026-12-05 17:00', '2026-12-06 18:00', '2027-01-09 18:00', '2027-01-10 14:00',
   ]);
 });
 

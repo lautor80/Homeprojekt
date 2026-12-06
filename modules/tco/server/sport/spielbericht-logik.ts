@@ -357,10 +357,8 @@ export function datenMitFormat(d: SbDaten | undefined, format: string | null | u
   return f && leer && d.format !== f ? formatAnpassen(d, f) : d;
 }
 
-/** Reihenfolge der Spieltage: kommende zuerst (der nächste oben), danach die vergangenen (der letzte oben) */
-export function spieltageOrdnen<T extends { datum: string; uhrzeit: string | null }>(z: T[], heute: string): T[] {
+/** Reihenfolge der Spieltage: aufsteigend nach Datum und Uhrzeit – der früheste oben, der späteste am Ende */
+export function spieltageOrdnen<T extends { datum: string; uhrzeit: string | null }>(z: T[]): T[] {
   const k = (x: T) => `${x.datum} ${x.uhrzeit ?? ''}`;
-  const kommend = z.filter((x) => x.datum >= heute).sort((a, b) => k(a).localeCompare(k(b)));
-  const vorbei = z.filter((x) => x.datum < heute).sort((a, b) => k(b).localeCompare(k(a)));
-  return [...kommend, ...vorbei];
+  return [...z].sort((a, b) => k(a).localeCompare(k(b)));
 }
