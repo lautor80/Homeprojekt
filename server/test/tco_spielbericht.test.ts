@@ -119,7 +119,9 @@ test('Spielbericht: erfassen, freigeben, Änderung setzt Freigaben zurück, einr
   // einreichen ohne Freigaben → Liste der offenen Punkte
   const e1 = await call('POST', `${B}/${spieltag}/einreichen`);
   assert.equal(e1.status, 400);
-  assert.match(e1.body.message, /beide Mannschaftsführer/);
+  assert.match(e1.body.message, /Freigabe durch den Mannschaftsführer von TC Oberthal 1/);
+  assert.doesNotMatch(e1.body.message, /TC Spielstadt/, 'die Freigabe des Gegners ist freiwillig');
+  assert.deepEqual((await call('GET', `${B}/${spieltag}`)).body.freigabePflicht, ['heim']);
 
   assert.equal((await call('POST', `${B}/${spieltag}/freigabe`, { rolle: 'heim', name: 'Max Muster' })).status, 200);
   assert.equal((await call('POST', `${B}/${spieltag}/freigabe`, { rolle: 'gast', name: 'Gerd Gast' })).status, 200);
@@ -241,7 +243,10 @@ test('Ablauf: Mannschaftsführer nur eigene Mannschaft, Sportwart prüft/gibt zu
   assert.equal(l.body.zeilen.find((x: { id: number }) => x.id === spieltag).darf, true);
   assert.equal((await mf('GET', `${B}/${spieltag}`)).body.darf, true);
   assert.equal((await mf('PUT', `${B}/${spieltag}`, { daten })).status, 200);
-  for (const rolle of ['heim', 'gast']) assert.equal((await mf('POST', `${B}/${spieltag}/freigabe`, { rolle, name: 'Max Kapitän' })).status, 200);
+  assert.equal((await mf('POST', `${B}/${spieltag}/freigabe`, { rolle: 'heim', name: 'Max Kapitän' })).status, 200);
+  // ohne Freigabe des Gegners (Gast) einreichen
+  assert.equal((await mf('POST', `${B}/${spieltag}/freigabe`, { rolle: 'gast', name: null })).status, 200);
+  assert.equal((await mf('GET', `${B}/${spieltag}`)).body.freigaben.gast, null);
   const e = await mf('POST', `${B}/${spieltag}/einreichen`);
   assert.equal(e.status, 200, JSON.stringify(e.body));
   assert.equal((await mf('POST', `${B}/${spieltag}/pruefen`)).status, 403);

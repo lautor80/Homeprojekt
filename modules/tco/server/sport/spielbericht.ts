@@ -1,6 +1,7 @@
 /**
  * Spielberichte (Sport → Spielberichte): Mannschaftsspieltage und Meldelisten aus STB.LIGA.NU übernehmen, je Spieltag
- * den Spielbericht nach dem DTB-Formular erfassen, von beiden Mannschaftsführern freigeben lassen und einreichen.
+ * den Spielbericht nach dem DTB-Formular erfassen, vom Mannschaftsführer der eigenen Mannschaft freigeben lassen (die Freigabe
+ * des Gegners ist freiwillig) und einreichen.
  *
  * Unterkapitel Import (eingefügte Tabelle, wie die Massenanlage im Vereinskalender):
  *  - Spieltage: Spielplan Tag | Datum | Uhrzeit | Nr. | Halle | Platz | Liga | Heim | Gast (`kalender/spielplan.ts`);
@@ -185,6 +186,9 @@ export async function berichtLesen(db: Db, id: number) {
                               rueckgabe_text, rueckgabe_am::text, rueckgabe_von
                          from tco.sb_berichte where spieltag_id = ${id}`;
   const listen = await listenLesen(db);
+  const teams = await db`select heim, gast from tco.sb_spieltage`;
+  const verein = eigenerVereinAus(teams.flatMap((t) => [t.heim as string, t.gast as string]));
+  const eigen = eigeneMannschaften(s, verein, listen).map((m) => (m.team === s.heim ? 'heim' : 'gast') as 'heim' | 'gast');
   const seite = async (team: string) => {
     const l = listeZu(listen, s.saison, team, s.liga);
     const spieler: (SbSpieler & { lk: number | null; vorname: string; nachname: string })[] = l
@@ -199,6 +203,8 @@ export async function berichtLesen(db: Db, id: number) {
     daten: (b?.daten as SbDaten | undefined) ?? leererBericht(),
     gespeichert: !!b, status: (b?.status ?? 'entwurf') as BerichtStatus, stand: b?.stand ?? null,
     freigaben: { heim: b ? freigabe(b, 'heim') : null, gast: b ? freigabe(b, 'gast') : null, osr: b ? freigabe(b, 'osr') : null },
+    /** Pflicht-Freigaben: die eigene(n) Mannschaft(en); ohne erkannten eigenen Verein die Heimmannschaft */
+    freigabePflicht: (eigen.length ? [...new Set(eigen)] : ['heim']) as ('heim' | 'gast')[],
     eingereicht: b?.eingereicht_am ? { am: b.eingereicht_am, von: b.eingereicht_von } : null,
     geprueft: b?.geprueft_am ? { am: b.geprueft_am as string, von: b.geprueft_von as string } : null,
     nuliga: b?.nuliga_am || b?.nuliga_hinweis ? { am: (b.nuliga_am ?? null) as string | null, von: (b.nuliga_von ?? null) as string | null, hinweis: (b.nuliga_hinweis ?? null) as string | null } : null,
@@ -251,7 +257,8 @@ export async function einreichen(tx: Db, id: number, wer: string): Promise<strin
   const s = await berichtLesen(tx, id);
   const w = berichtWerten(b.daten as SbDaten, { a: s.heim.nr, b: s.gast.nr });
   const offen = w.pruefungen.filter((p) => !p.ok).map((p) => p.text);
-  if (!f.heim_name || !f.gast_name) offen.push('Freigabe durch beide Mannschaftsführer');
+  // Pflicht ist nur die Freigabe der eigenen Mannschaft; die des Gegners ist freiwillig
+  for (const r of s.freigabePflicht) if (!(r === 'heim' ? f.heim_name : f.gast_name)) offen.push(`Freigabe durch den Mannschaftsführer von ${r === 'heim' ? s.spieltag.heim : s.spieltag.gast}`);
   if ((b.daten as SbDaten).osr?.trim() && !f.osr_name) offen.push('Freigabe durch den Oberschiedsrichter');
   if (offen.length) throw new BusinessError(`Der Spielbericht kann noch nicht eingereicht werden:\n– ${offen.join('\n– ')}`);
   await tx`update tco.sb_berichte set status = 'eingereicht', eingereicht_am = now(), eingereicht_von = ${wer},
