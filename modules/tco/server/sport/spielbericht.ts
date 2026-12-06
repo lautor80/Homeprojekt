@@ -511,7 +511,7 @@ export async function aufgaben(db: Db, req: FastifyRequest): Promise<Aufgabe[]> 
         titel: `${g.length} geprüfte${g.length === 1 ? 'r' : ''} Spielbericht${g.length === 1 ? '' : 'e'} nach nuLiga übertragen`,
         text: probleme.length
           ? `Letzter Sammellauf: ${probleme.slice(0, 3).map((x) => `${datDe(x.datum)} ${x.gast}: ${x.nuliga_hinweis}`).join(' · ')}`
-          : 'Spielberichte → Prüfung → „Geprüfte für nuLiga kopieren“, dann in nuLiga den Sammellauf starten.',
+          : 'In nuLiga die Ergebniserfassung öffnen und im Feld „TC-Vereinsportal → nuLiga“ den Sammellauf starten.',
         datum: g[0].datum, pfad: '/tco/spielberichte?tab=pruefung',
       });
     }
