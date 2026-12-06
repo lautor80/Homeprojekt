@@ -149,3 +149,170 @@ test('nuLiga: Lesezeichen ist gültiges JavaScript und enthält die Füllfunktio
   assert.equal(f(nuligaDaten(ST, scheidt()), doc).gesetzt, 16);
   assert.equal(felder.find((x) => x.name === 'd0g2')!.text, 'Müller Frank (21)');
 });
+
+// ---------------------------------------------------------------- Sammellauf (Browser-Skript)
+
+import { SAMMELLAUF_JS, sammellaufSkript } from '../../modules/tco/server/sport/nuliga-sammellauf.js';
+
+class El {
+  geklickt = 0;
+  checked = false;
+  events: string[] = [];
+  kinder: El[] = [];
+  constructor(public tagName: string, public o: { type?: string; name?: string; value?: string; text?: string; options?: { text: string; value: string }[] } = {}) {}
+  get type() { return this.o.type ?? ''; }
+  get name() { return this.o.name ?? ''; }
+  get value() { return this.o.value ?? ''; }
+  set value(v: string) { this.o.value = v; }
+  get options() { return this.o.options; }
+  get textContent(): string { return this.o.text ?? this.kinder.map((k) => k.textContent).join(' '); }
+  click() { this.geklickt++; }
+  dispatchEvent(e: Ereignis) { this.events.push(e.type); return true; }
+  querySelectorAll(sel: string) { return finden(this.kinder, sel); }
+}
+function finden(l: (El | Feld)[], sel: string): (El | Feld)[] {
+  const tags = sel.split(',').map((x) => x.trim().toUpperCase());
+  const aus: (El | Feld)[] = [];
+  const lauf = (x: (El | Feld)[]) => x.forEach((e) => { if (tags.includes(e.tagName)) aus.push(e); if (e instanceof El) lauf(e.kinder); });
+  lauf(l);
+  return aus;
+}
+const seiteAus = (els: (El | Feld)[], text: string) => ({
+  querySelectorAll: (sel: string) => finden(els, sel), body: { textContent: text }, defaultView: { Event: Ereignis },
+});
+const knopf = (t: string) => new El('INPUT', { type: 'submit', value: t });
+const link = (t: string) => new El('A', { text: t });
+const zeile = (zellen: string[], verknuepfung = 'erfassen') => {
+  const tr = new El('TR');
+  tr.kinder = [...zellen.map((z) => new El('TD', { text: z })), Object.assign(new El('TD'), { kinder: [link('Halle Homburg'), link(verknuepfung)] })];
+  return tr;
+};
+const nav = () => link('Ergebniserfassung');
+function liste(zeilen: El[]) {
+  const els = [nav(),
+    new El('SELECT', { name: 'm', value: 'x', options: [{ text: 'alle', value: 'a' }, { text: 'Winter 2026/2027: Herren 40 1 (4er)', value: 'x' }] }),
+    new El('INPUT', { type: 'radio', name: 'r' }),
+    new El('SELECT', { name: 'z', value: '0', options: [{ text: 'Letzte 14 Tage', value: '0' }, { text: 'Winter 2026/2027', value: '7' }, { text: 'Sommer 2027', value: '8' }, { text: 'Padel Winter 2027', value: '9' }] }),
+    knopf('Suchen'), ...zeilen];
+  return { els, doc: seiteAus(els, `Ergebniserfassung TC Oberthal Spielberichte suchen Mannschaft Zeitraum ${zeilen.map((z) => z.textContent).join(' ')}`) };
+}
+function erfassung(st: { heim: string; gast: string; datum: string }) {
+  const { felder } = nuligaSeite(4, 2);
+  const els = [nav(), knopf('Abbrechen'), knopf('Weiter >>'), ...felder];
+  return { els, felder, doc: seiteAus(els, `Herren 40 Verbandsliga VL 2 ${st.heim} - ${st.gast}, Termin: Sa. ${st.datum} 17:00 1. Erfassung Einzelspiele`) };
+}
+const kontrolle = (st: { heim: string; gast: string; datum: string }) => {
+  const els = [nav(), knopf('<< Zurück'), knopf('Speichern')];
+  return { els, doc: seiteAus(els, `${st.heim} - ${st.gast}, Termin: Sa. ${st.datum} 17:00 2. Kontrolle Hinweise und Status Falsche Doppel-Aufstellung`) };
+};
+const fertig = () => { const els = [nav(), link('Vollständiger Spielbericht (pdf)'), link('Weitere Spielberichte erfassen...')]; return { els, doc: seiteAus(els, 'Druckbare Fassung Einzelaufstellung (pdf) Weitere Spielberichte erfassen...') }; };
+
+function umgebung() {
+  let zustand: unknown = null;
+  const gesendet: { url: string; body: { id: number; ergebnis: string; text: string; token: string } }[] = [];
+  const anzeigen: { text: string; knoepfe: string[] }[] = [];
+  const env = (doc: unknown) => ({
+    doc, fuellen: nuligaFuellen,
+    speicher: { lesen: () => (zustand == null ? null : JSON.parse(JSON.stringify(zustand))), schreiben: (s: unknown) => { zustand = s == null ? null : JSON.parse(JSON.stringify(s)); } },
+    senden: (url: string, body: never) => { gesendet.push({ url, body }); return Promise.resolve(true); },
+    zeigen: (z: { text: string; knoepfe: string[] }) => { anzeigen.push(z); },
+  });
+  const fabrik = new Function(`return ${SAMMELLAUF_JS}`)() as (e: unknown) => {
+    starten(d: unknown): string; schritt(): string; fortsetzen(): string; ueberspringen(): string; abbrechen(): string; zustand(): { i: number; phase: string; protokoll: { ergebnis: string }[] } | null;
+  };
+  return { auf: (doc: unknown) => fabrik(env(doc)), gesendet, anzeigen, zustand: () => zustand as { i: number; phase: string } | null };
+}
+
+test('Sammellauf: gefunden, erst nach Suche gefunden, nicht gefunden – hält vor jedem Speichern an', async () => {
+  const s1 = { ...ST, saison: 'Winter 2026/27' };
+  const s2 = { ...ST, saison: 'Winter 2026/27', datum: '2027-01-16', nr: '167', gast: 'SG Bübingen/RCS SB 1' };
+  const s3 = { ...ST, saison: 'Winter 2026/27', datum: '2027-02-20', nr: '170', gast: 'TC Irgendwo 1' };
+  const daten = {
+    typ: 'tco-sammellauf', v: 1, token: 'geheim-geheim-geheim-geheim', rueckmeldung: 'https://portal.example/api/m/tco/sport/spielberichte/nuliga/rueckmeldung',
+    berichte: [{ id: 11, ...nuligaDaten(s1, scheidt()) }, { id: 12, ...nuligaDaten(s2, scheidt()) }, { id: 13, ...nuligaDaten(s3, scheidt()) }],
+  };
+  const u = umgebung();
+  const de = (iso: string) => iso.split('-').reverse().join('.');
+  const st = (x: typeof s1) => ({ heim: x.heim, gast: x.gast, datum: de(x.datum) });
+
+  // 1. Liste: Begegnung 164 steht schon da → „erfassen“ (nicht die Halle)
+  let l = liste([zeile(['Sa.', '05.12.2026', '17:00', '164', 'Herren 40 VL', 'TC Oberthal 1', 'TV Scheidt , Abt. Tennis 1'])]);
+  assert.equal(u.auf(l.doc).starten(daten), 'oeffnen');
+  const tr = l.els[l.els.length - 1] as El;
+  assert.equal((tr.kinder[tr.kinder.length - 1].kinder[1]).geklickt, 1);
+  assert.equal((tr.kinder[tr.kinder.length - 1].kinder[0]).geklickt, 0, 'nicht die Halle');
+  // 2. Erfassung: füllen, Weiter
+  const e = erfassung(st(s1));
+  assert.equal(u.auf(e.doc).schritt(), 'gefuellt');
+  assert.equal(e.felder.find((x) => x.name === 'singleGuest3')!.text, 'Müller Frank (21)');
+  assert.equal((e.els[2] as El).geklickt, 1, 'Weiter geklickt');
+  // 3. Kontrolle: anhalten, NICHT speichern
+  const k = kontrolle(st(s1));
+  assert.equal(u.auf(k.doc).schritt(), 'warten');
+  assert.equal((k.els[2] as El).geklickt, 0, 'Speichern macht der Mensch');
+  assert.match(u.anzeigen.at(-1)!.text, /selbst „Speichern“/);
+  assert.deepEqual(u.anzeigen.at(-1)!.knoepfe, ['ueberspringen', 'pause', 'abbrechen']);
+  assert.equal(u.gesendet.length, 0);
+  // 4. Druckbare Fassung nach dem Speichern: Rückmeldung, weiter
+  let f = fertig();
+  assert.equal(u.auf(f.doc).schritt(), 'weiter');
+  assert.deepEqual([u.gesendet[0].body.id, u.gesendet[0].body.ergebnis, u.gesendet[0].body.token], [11, 'gespeichert', 'geheim-geheim-geheim-geheim']);
+  assert.equal((f.els[2] as El).geklickt, 1, 'Weitere Spielberichte erfassen');
+  // 5. Liste ohne 167: Saison wählen, Mannschaft „alle“, Suchen
+  l = liste([zeile(['Sa.', '05.12.2026', '17:00', '164', 'Herren 40 VL', 'TC Oberthal 1', 'TV Scheidt'], 'Spielbericht (pdf)')]);
+  assert.equal(u.auf(l.doc).schritt(), 'suchen');
+  assert.equal((l.els[1] as El).value, 'a', 'Mannschaft alle');
+  assert.equal((l.els[3] as El).value, '7', 'Winter 2026/2027, nicht Padel');
+  assert.equal((l.els[2] as El).checked, true);
+  assert.equal((l.els[4] as El).geklickt, 1);
+  // 6. nach der Suche: 167 da
+  l = liste([zeile(['Sa.', '16.01.2027', '17:00', '167', 'Herren 40 VL', 'TC Oberthal 1', 'SG Bübingen/RCS SB 1'])]);
+  assert.equal(u.auf(l.doc).schritt(), 'oeffnen');
+  // falsche Begegnung geöffnet → anhalten
+  assert.equal(u.auf(erfassung(st(s1)).doc).schritt(), 'pause');
+  assert.match(u.anzeigen.at(-1)!.text, /gehört nicht zu dieser Begegnung/);
+  assert.equal(u.auf(erfassung(st(s2)).doc).fortsetzen(), 'gefuellt');
+  // nuLiga nimmt die Eingaben nicht an (wieder Erfassungsseite) → anhalten statt erneut füllen
+  assert.equal(u.auf(erfassung(st(s2)).doc).schritt(), 'pause');
+  assert.match(u.anzeigen.at(-1)!.text, /nicht angenommen/);
+  // Mensch korrigiert und klickt Weiter → Kontrolle → Fortsetzen → warten auf Speichern
+  assert.equal(u.auf(kontrolle(st(s2)).doc).fortsetzen(), 'warten');
+  // Anmeldung abgelaufen
+  assert.equal(u.auf(seiteAus([new El('INPUT', { type: 'password' })], 'Anmelden')).schritt(), 'anmeldung');
+  f = fertig();
+  assert.equal(u.auf(f.doc).schritt(), 'weiter');
+  assert.equal(u.gesendet[1].body.id, 12);
+  // 7. 170 weder vorher noch nach der Suche → nicht gefunden → Ende mit Zusammenfassung
+  l = liste([]);
+  assert.equal(u.auf(l.doc).schritt(), 'suchen');
+  assert.equal(u.auf(liste([]).doc).schritt(), 'ende');
+  assert.deepEqual([u.gesendet[2].body.id, u.gesendet[2].body.ergebnis], [13, 'nicht_gefunden']);
+  assert.match(u.gesendet[2].body.text, /20\.02\.2027, Spiel-Nr\. 170/);
+  assert.match(u.anzeigen.at(-1)!.text, /2 gespeichert, 0 übersprungen, 1 nicht gefunden/);
+  assert.equal(u.zustand(), null, 'Lauf beendet');
+  // ohne Lauf: Startknopf
+  assert.equal(u.auf(liste([]).doc).schritt(), 'ruhe');
+  assert.deepEqual(u.anzeigen.at(-1)!.knoepfe, ['starten']);
+});
+
+test('Sammellauf: überspringen, abbrechen, falsche Zwischenablage, Benutzerskript', () => {
+  const u = umgebung();
+  const daten = { typ: 'tco-sammellauf', v: 1, token: 't'.repeat(30), rueckmeldung: 'https://p/x', berichte: [{ id: 1, ...nuligaDaten(ST, scheidt()) }, { id: 2, ...nuligaDaten(ST, scheidt()) }] };
+  assert.equal(u.auf(liste([]).doc).starten({ typ: 'tco-spielbericht' }), 'fehler');
+  u.auf(kontrolle({ heim: ST.heim, gast: ST.gast, datum: '05.12.2026' }).doc).starten(daten);
+  const k = kontrolle({ heim: ST.heim, gast: ST.gast, datum: '05.12.2026' });
+  assert.equal(u.auf(k.doc).ueberspringen(), 'navigieren');
+  assert.equal((k.els[0] as El).geklickt, 1, 'zurück zur Ergebniserfassung');
+  assert.deepEqual([u.gesendet[0].body.id, u.gesendet[0].body.ergebnis], [1, 'uebersprungen']);
+  assert.equal(u.zustand()!.i, 1);
+  assert.equal(u.auf(liste([]).doc).abbrechen(), 'abgebrochen');
+  assert.equal(u.zustand(), null);
+  assert.match(u.anzeigen.at(-1)!.text, /abgebrochen/);
+
+  const skript = sammellaufSkript('https://portal.tc-oberthal.de');
+  assert.match(skript, /\/\/ @match {8}https:\/\/stb\.liga\.nu\/\*/);
+  assert.match(skript, /\/\/ @connect {6}portal\.tc-oberthal\.de/);
+  assert.match(skript, /GM_xmlhttpRequest/);
+  assert.doesNotThrow(() => new Function(skript.replace(/^\/\/ .*$/gm, '')), 'Benutzerskript lässt sich übersetzen');
+  assert.match(sammellaufSkript(null), /@connect {6}\*/);
+});

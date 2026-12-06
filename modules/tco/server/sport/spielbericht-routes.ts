@@ -1,12 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { BusinessError } from '../../../../server/src/errors.js';
-import { change, requireAuth } from '../../../../server/src/auth.js';
+import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
-  berichtLesen, berichtSpeichern, einreichen, freigeben, listeLesen, listeLoeschen, listenLesen, listeSpeichern, listeVorschau,
-  spieltageImportieren, spieltageLesen, spieltageVorschau, spieltagLoeschen, zuruecknehmen,
+  berichtLesen, berichtSpeichern, einreichen, erfassenPruefen, freigeben, laufAnlegen, listeLesen, listeLoeschen, listenLesen, listeSpeichern,
+  listeVorschau, mannschaftenLesen, mannschaftSetzen, pruefen, rechteKontext, rueckmeldungVerarbeiten, spieltageImportieren, spieltageLesen,
+  spieltageVorschau, spieltagLoeschen, uebertragenSetzen, zurueckgeben, zuruecknehmen,
 } from './spielbericht.js';
+import { sammellaufSkript } from './nuliga-sammellauf.js';
 import type { SbDaten } from './spielbericht-logik.js';
 import { berichtPdf, berichtTitel } from './spielbericht-pdf.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
@@ -19,7 +21,17 @@ import { lesezeichen, nuligaDaten } from './nuliga-uebertragung.js';
  * Spielberichte (Sport → Spielberichte): Mannschaftsspieltage, Meldelisten (Import aus STB.LIGA.NU) und Spielbericht je
  * Spieltag nach dem DTB-Formular. Ansehen · Erfassen/Freigeben/Einreichen · Spieltage und Meldelisten importieren.
  */
-export const P_SB = { display: 'tco.spielbericht:display', edit: 'tco.spielbericht:edit', import: 'tco.spielbericht:import' };
+export const P_SB = {
+  display: 'tco.spielbericht:display', edit: 'tco.spielbericht:edit', eigene: 'tco.spielbericht:eigene',
+  pruefen: 'tco.spielbericht:pruefen', import: 'tco.spielbericht:import',
+};
+/** Rechte-Kontext der Anfrage: alle Berichte (erfassen) oder nur die der eigenen Mannschaft (Mannschaftsführer) */
+const kontext = (req: FastifyRequest) => rechteKontext(DB, req.user?.id || null, can(req, P_SB.edit), can(req, P_SB.eigene));
+/** Bearbeiten nur mit Recht „erfassen“ oder als Mannschaftsführer dieser Mannschaft */
+async function erfassenErlaubt(req: FastifyRequest, spieltagId: number) {
+  if (!can(req, P_SB.edit) && !can(req, P_SB.eigene)) throw new BusinessError(`Keine Berechtigung (${P_SB.edit}).`, 403);
+  await erfassenPruefen(DB, spieltagId, await kontext(req));
+}
 
 const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
 const id = z.object({ id: z.coerce.number().int().positive() });
@@ -53,11 +65,15 @@ const spieltagZeile = z.object({
 
 export async function spielberichtRoutes(app: FastifyInstance) {
   const ansehen = { preHandler: requireAuth(P_SB.display) };
-  const pflege = { preHandler: requireAuth(P_SB.edit) };
+  const pflege = { preHandler: requireAuth(P_SB.display) };   // erfassen oder eigene Mannschaft – geprüft in erfassenErlaubt
+  const pruef = { preHandler: requireAuth(P_SB.pruefen) };
   const imp = { preHandler: requireAuth(P_SB.import) };
 
   // ---------------------------------------------------------------- Spieltage
-  app.get('/sport/spielberichte/spieltage', ansehen, async () => spieltageLesen(DB));
+  app.get('/sport/spielberichte/spieltage', ansehen, async (req) => {
+    const [r, k] = await Promise.all([spieltageLesen(DB), kontext(req)]);
+    return { ...r, mannschaftsfuehrer: k.istMannschaftsfuehrer, zeilen: r.zeilen.map((z) => ({ ...z, darf: k.darf(z) })) };
+  });
   /** eingefügten Spielplan aus STB.LIGA.NU lesen – schreibt nichts */
   app.post('/sport/spielberichte/spieltage/vorschau', imp, async (req) => spieltageVorschau(DB, z.object({ text }).parse(req.body).text));
   app.post('/sport/spielberichte/spieltage', imp, async (req) => {
@@ -84,26 +100,79 @@ export async function spielberichtRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- Spielbericht
-  app.get('/sport/spielberichte/:id', ansehen, async (req) => ({ ...(await berichtLesen(DB, id.parse(req.params).id)), ki: kiVerfuegbar() }));
+  app.get('/sport/spielberichte/:id', ansehen, async (req) => {
+    const b = await berichtLesen(DB, id.parse(req.params).id);
+    const k = await kontext(req);
+    return { ...b, ki: kiVerfuegbar(), darf: k.darf(b.spieltag), pruefen: can(req, P_SB.pruefen) };
+  });
   app.put('/sport/spielberichte/:id', pflege, async (req) => {
     const { id: n } = id.parse(req.params);
+    await erfassenErlaubt(req, n);
     const { daten } = z.object({ daten: datenSchema }).parse(req.body);
     return { text: await change(req, (tx) => berichtSpeichern(tx, n, daten), { action: 'SB_BERICHT' }) };
   });
   /** Freigabe statt Unterschrift: name = null nimmt sie zurück */
   app.post('/sport/spielberichte/:id/freigabe', pflege, async (req) => {
     const { id: n } = id.parse(req.params);
+    await erfassenErlaubt(req, n);
     const b = z.object({ rolle: z.enum(['heim', 'gast', 'osr']), name: z.string().trim().min(2, 'Bitte den Namen angeben.').max(120).nullable() }).parse(req.body);
     return { text: await change(req, (tx) => freigeben(tx, n, b.rolle, b.name, wer(req)), { action: 'SB_FREIGABE', reason: b.rolle }) };
   });
   app.post('/sport/spielberichte/:id/einreichen', pflege, async (req) => {
     const { id: n } = id.parse(req.params);
+    await erfassenErlaubt(req, n);
     return { text: await change(req, (tx) => einreichen(tx, n, wer(req)), { action: 'SB_EINREICHEN' }) };
   });
   app.post('/sport/spielberichte/:id/zuruecknehmen', pflege, async (req) => {
     const { id: n } = id.parse(req.params);
+    await erfassenErlaubt(req, n);
     return { text: await change(req, (tx) => zuruecknehmen(tx, n), { action: 'SB_ZURUECKNEHMEN' }) };
   });
+  // ---------------------------------------------------------------- Prüfung durch den Sportwart
+  app.post('/sport/spielberichte/:id/pruefen', pruef, async (req) => {
+    const { id: n } = id.parse(req.params);
+    return { text: await change(req, (tx) => pruefen(tx, n, wer(req)), { action: 'SB_PRUEFEN' }) };
+  });
+  app.post('/sport/spielberichte/:id/zurueckgeben', pruef, async (req) => {
+    const { id: n } = id.parse(req.params);
+    const b = z.object({ text: z.string().trim().min(3, 'Bitte kurz schreiben, was zu korrigieren ist.').max(1000) }).parse(req.body);
+    return { text: await change(req, (tx) => zurueckgeben(tx, n, b.text, wer(req)), { action: 'SB_ZURUECKGEBEN', reason: b.text.slice(0, 200) }) };
+  });
+  app.post('/sport/spielberichte/:id/uebertragen', pruef, async (req) => {
+    const { id: n } = id.parse(req.params);
+    const b = z.object({ uebertragen: z.boolean() }).parse(req.body);
+    return { text: await change(req, (tx) => uebertragenSetzen(tx, n, b.uebertragen, wer(req)), { action: 'SB_NULIGA' }) };
+  });
+
+  // ---------------------------------------------------------------- Mannschaften (Mannschaftsführer über Mitgliedergruppen)
+  app.get('/sport/spielberichte/mannschaften', ansehen, async () => mannschaftenLesen(DB));
+  app.put('/sport/spielberichte/mannschaften', pruef, async (req) => {
+    const b = z.object({ konkurrenz: kurz(120, 'Konkurrenz fehlt'), nr: z.number().int().min(1).max(99), gruppe_id: z.number().int().positive().nullable() }).parse(req.body);
+    return { text: await change(req, (tx) => mannschaftSetzen(tx, b, b.gruppe_id), { action: 'SB_MANNSCHAFT', reason: `${b.konkurrenz} ${b.nr}` }) };
+  });
+
+  // ---------------------------------------------------------------- nuLiga-Sammellauf
+  /** geprüfte Berichte (alle oder gewählte) für das Browser-Skript; der Einmal-Schlüssel gilt zwei Tage */
+  app.post('/sport/spielberichte/nuliga/lauf', pruef, async (req) => {
+    const b = z.object({ ids: z.array(z.number().int().positive()).max(200).optional() }).parse(req.body ?? {});
+    const url = await portalUrl();
+    if (!url) throw new BusinessError('Für den Sammellauf fehlt die Portal-Adresse (Administration → Einstellungen) – dorthin meldet das Skript gespeicherte Berichte.');
+    return change(req, (tx) => laufAnlegen(tx, b.ids ?? null, { id: req.user?.id || null, name: wer(req) }, url), { action: 'SB_NULIGA_LAUF' });
+  });
+  /** Browser-Skript (Tampermonkey) für den Sammellauf in nuLiga */
+  app.get('/sport/spielberichte/nuliga/sammellauf.user.js', pruef, async (_req, reply) => {
+    const url = await portalUrl();
+    return reply.type('text/javascript; charset=utf-8').header('cache-control', 'no-store').send(sammellaufSkript(url));
+  });
+  /** Rückmeldung des Skripts – ohne Anmeldung, nur mit dem Einmal-Schlüssel des Laufs */
+  app.post('/sport/spielberichte/nuliga/rueckmeldung', { bodyLimit: 16 * 1024 }, async (req) => {
+    const b = z.object({
+      token: z.string().min(20).max(100), id: z.number().int().positive(),
+      ergebnis: z.enum(['gespeichert', 'nicht_gefunden', 'uebersprungen']), text: z.string().max(500).default(''),
+    }).parse(req.body);
+    return { ergebnis: await rueckmeldungVerarbeiten(b.token, b.id, b.ergebnis, b.text) };
+  });
+
   // ---------------------------------------------------------------- nuLiga, Erfassungsbogen, Foto
   /** gesicherter Bericht als JSON für das nuLiga-Lesezeichen (Zwischenablage) */
   app.get('/sport/spielberichte/:id/nuliga', ansehen, async (req) => {
@@ -127,9 +196,10 @@ export async function spielberichtRoutes(app: FastifyInstance) {
    */
   app.post('/sport/spielberichte/:id/foto', { ...pflege, bodyLimit: 25 * 1024 * 1024 }, async (req) => {
     const { id: n } = id.parse(req.params);
+    await erfassenErlaubt(req, n);
     const body = z.object({ bild: z.string().min(100).max(24 * 1024 * 1024), ki: z.boolean().default(false), daten: datenSchema }).parse(req.body);
     const b = await berichtLesen(DB, n);
-    if (b.status === 'eingereicht') throw new BusinessError('Der Spielbericht ist eingereicht – zum Übernehmen eines Fotos zuerst die Einreichung zurücknehmen.');
+    if (b.status !== 'entwurf') throw new BusinessError('Ein Foto lässt sich nur in einen Entwurf übernehmen – der Spielbericht ist schon eingereicht.');
     const liste = (s: typeof b.heim): ListenSpieler[] => s.spieler.filter((p) => p.rang != null)
       .map((p) => ({ rang: p.rang!, vorname: p.vorname, nachname: p.nachname, id_nr: p.id_nr, mannschaft: p.mannschaft ?? null }));
     if (!b.heim.spieler.length && !b.gast.spieler.length) throw new BusinessError('Für diese Begegnung gibt es keine Meldelisten – ohne sie können die Namen nicht zugeordnet werden. Bitte zuerst die Meldelisten importieren.');

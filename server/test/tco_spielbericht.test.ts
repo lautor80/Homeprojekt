@@ -199,7 +199,127 @@ test('Spielbericht: nuLiga-Daten, Lesezeichen, Erfassungsbogen, Foto-Route', asy
   assert.match(ki.body.message, /nicht eingerichtet|JPEG oder PNG/);
 });
 
-test('Rechte: Sportwart bekommt alle drei Rechte der App', async () => {
+test('Ablauf: Mannschaftsführer nur eigene Mannschaft, Sportwart prüft/gibt zurück, nuLiga-Sammellauf mit Rückmeldung', async () => {
+  // Mitglied mit Benutzer, Gruppe „Herren 40“ mit Rolle Mannschaftsführer
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, mitglnrn) values ('0000009901', 'Max', 'Kapitän', '9901') on conflict do nothing`;
+  await sql`insert into tco.mitgliedera (adrnr) values ('0000009901') on conflict (adrnr) do nothing`;
+  const [g] = await sql`insert into tco.kal_gruppen (name) values ('Herren 40 (Spielbericht-Test)') returning id`;
+  await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${g.id}, '0000009901', 'Mannschaftsführer')`;
+  assert.equal((await call('POST', '/api/admin/users', { username: 'kapitaen', displayName: 'Max Kapitän', password: 'start-passwort', roles: ['MANNSCHAFTSFUEHRER'] })).status, 200);
+  await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) select id, '0000009901' from core.users where username = 'kapitaen'`;
+  await sql`update core.users set must_change_password = false where username = 'kapitaen'`;
+  let mfCookie = '';
+  const mf = async (method: string, path: string, payload?: unknown) => {
+    const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { cookie: mfCookie, 'x-portal-request': '1' } });
+    const set = res.headers['set-cookie'];
+    if (set) mfCookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).join('; ');
+    return { status: res.statusCode, body: (res.headers['content-type'] ?? '').includes('json') && res.body ? JSON.parse(res.body) : res.body };
+  };
+  assert.equal((await mf('POST', '/api/auth/login', { username: 'kapitaen', password: 'start-passwort' })).status, 200);
+
+  // ohne Zuordnung: ansehen ja, bearbeiten nein
+  let l = await mf('GET', `${B}/spieltage`);
+  assert.equal(l.status, 200);
+  assert.equal(l.body.zeilen.find((x: { id: number }) => x.id === spieltag).darf, false);
+  assert.equal(l.body.mannschaftsfuehrer, true);
+  const daten = (await mf('GET', `${B}/${spieltag}`)).body.daten;
+  const nein = await mf('PUT', `${B}/${spieltag}`, { daten });
+  assert.equal(nein.status, 403);
+  assert.match(nein.body.message, /Mannschaftsführer der Mannschaft/);
+
+  // Sportwart ordnet die Mannschaft der Gruppe zu
+  let m = await call('GET', `${B}/mannschaften`);
+  assert.equal(m.body.verein, 'TC Oberthal');
+  assert.deepEqual(m.body.mannschaften.map((x: { konkurrenz: string; nr: number }) => `${x.konkurrenz} ${x.nr}`), ['Herren 40 1']);
+  assert.equal((await mf('PUT', `${B}/mannschaften`, { konkurrenz: 'Herren 40', nr: 1, gruppe_id: g.id })).status, 403, 'nur mit Recht prüfen');
+  assert.equal((await call('PUT', `${B}/mannschaften`, { konkurrenz: 'Herren 40', nr: 1, gruppe_id: g.id })).status, 200);
+  m = await call('GET', `${B}/mannschaften`);
+  assert.deepEqual(m.body.mannschaften[0].mannschaftsfuehrer, ['Max Kapitän']);
+
+  // jetzt darf der Mannschaftsführer erfassen und einreichen, aber nicht prüfen
+  l = await mf('GET', `${B}/spieltage`);
+  assert.equal(l.body.zeilen.find((x: { id: number }) => x.id === spieltag).darf, true);
+  assert.equal((await mf('GET', `${B}/${spieltag}`)).body.darf, true);
+  assert.equal((await mf('PUT', `${B}/${spieltag}`, { daten })).status, 200);
+  for (const rolle of ['heim', 'gast']) assert.equal((await mf('POST', `${B}/${spieltag}/freigabe`, { rolle, name: 'Max Kapitän' })).status, 200);
+  const e = await mf('POST', `${B}/${spieltag}/einreichen`);
+  assert.equal(e.status, 200, JSON.stringify(e.body));
+  assert.equal((await mf('POST', `${B}/${spieltag}/pruefen`)).status, 403);
+
+  // Sportwart gibt zurück → Entwurf mit Kommentar; erneut einreichen löscht den Kommentar
+  assert.equal((await call('POST', `${B}/${spieltag}/zurueckgeben`, { text: 'x' })).status, 400, 'Kommentar zu kurz');
+  assert.equal((await call('POST', `${B}/${spieltag}/zurueckgeben`, { text: 'Doppel 2 bitte prüfen' })).status, 200);
+  let b = await mf('GET', `${B}/${spieltag}`);
+  assert.equal(b.body.status, 'entwurf');
+  assert.equal(b.body.rueckgabe.text, 'Doppel 2 bitte prüfen');
+  l = await call('GET', `${B}/spieltage`);
+  assert.equal(l.body.zeilen.find((x: { id: number }) => x.id === spieltag).rueckgabe, 'Doppel 2 bitte prüfen');
+  assert.equal((await mf('POST', `${B}/${spieltag}/einreichen`)).status, 200);
+  assert.equal((await mf('GET', `${B}/${spieltag}`)).body.rueckgabe, null);
+  const { aufgaben: av0 } = await import('../../modules/tco/server/sport/spielbericht.js');
+  const pruefer = await av0(sql as never, { user: { id: '', permissions: new Set(['tco.spielbericht:pruefen']) } } as never);
+  assert.deepEqual(pruefer.map((a) => a.key), [`SPIELBERICHT:${spieltag}`]);
+  assert.equal(pruefer[0].pfad, `/tco/spielberichte?id=${spieltag}`);
+
+  // geprüft: gesperrt, Mannschaftsführer kann nicht mehr zurücknehmen
+  assert.equal((await call('POST', `${B}/${spieltag}/pruefen`)).status, 200);
+  assert.equal((await call('POST', `${B}/${spieltag}/pruefen`)).status, 400);
+  const z = await mf('POST', `${B}/${spieltag}/zuruecknehmen`);
+  assert.equal(z.status, 400);
+  assert.match(z.body.message, /nur noch der Sportwart/);
+  assert.match((await call('PUT', `${B}/${spieltag}`, { daten })).body.message, /vom Sportwart geprüft/);
+
+  // Arbeitsvorrat: Sportwart sieht „nach nuLiga übertragen“; vor der Prüfung den Bericht selbst
+  const { aufgaben } = await import('../../modules/tco/server/sport/spielbericht.js');
+  const sportwart = { user: { id: '', permissions: new Set(['*']) } } as never;
+  let av = await aufgaben(sql as never, sportwart);
+  assert.deepEqual(av.map((a) => a.key), ['SPIELBERICHT_NULIGA']);
+  assert.equal(av[0].pfad, '/tco/spielberichte?tab=pruefung');
+
+  // Sammellauf: braucht die Portal-Adresse
+  await sql`delete from core.settings where key = 'portal.url'`;
+  const alt = process.env.PORTAL_URL;
+  delete process.env.PORTAL_URL;
+  assert.match((await call('POST', `${B}/nuliga/lauf`, {})).body.message, /Portal-Adresse/);
+  await sql`insert into core.settings (key, value) values ('portal.url', ${sql.json('https://portal.example')})`;
+  assert.equal((await mf('POST', `${B}/nuliga/lauf`, {})).status, 403);
+  const lauf = await call('POST', `${B}/nuliga/lauf`, {});
+  assert.equal(lauf.status, 200, JSON.stringify(lauf.body));
+  assert.equal(lauf.body.typ, 'tco-sammellauf');
+  assert.deepEqual(lauf.body.berichte.map((x: { id: number }) => x.id), [spieltag]);
+  assert.equal(lauf.body.berichte[0].spieltag.saison, 'Sommer 2026');
+  assert.equal(lauf.body.rueckmeldung, 'https://portal.example/api/m/tco/sport/spielberichte/nuliga/rueckmeldung');
+  const skript = await call('GET', `${B}/nuliga/sammellauf.user.js`);
+  assert.equal(skript.status, 200);
+  assert.match(String(skript.body), /@connect {6}portal\.example/);
+
+  // Rückmeldung ohne Anmeldung, nur mit dem Schlüssel
+  const rm = async (payload: unknown) => {
+    const res = await app.inject({ method: 'POST', url: `${B}/nuliga/rueckmeldung`, payload: payload as object, headers: { 'x-portal-request': '1' } });
+    return { status: res.statusCode, body: JSON.parse(res.body) };
+  };
+  assert.equal((await rm({ token: 'falsch-falsch-falsch-falsch', id: spieltag, ergebnis: 'gespeichert' })).status, 403);
+  assert.equal((await rm({ token: lauf.body.token, id: spieltag + 999, ergebnis: 'gespeichert' })).status, 403, 'nur Berichte des Laufs');
+  assert.equal((await rm({ token: lauf.body.token, id: spieltag, ergebnis: 'nicht_gefunden', text: 'Datum fehlt' })).body.ergebnis, 'vermerkt');
+  assert.match((await call('GET', `${B}/${spieltag}`)).body.nuliga.hinweis, /nicht gefunden: Datum fehlt/);
+  assert.equal((await rm({ token: lauf.body.token, id: spieltag, ergebnis: 'gespeichert' })).body.ergebnis, 'übertragen');
+  b = await call('GET', `${B}/${spieltag}`);
+  assert.equal(b.body.status, 'uebertragen');
+  assert.match(b.body.nuliga.von, /Admin \(nuLiga-Sammellauf\)/);
+  assert.equal(b.body.nuliga.hinweis, null);
+  const [beleg] = await sql`select count(*)::int as n from core.change_header where action = 'SB_NULIGA'`;
+  assert.ok(beleg.n > 0, 'Änderungsbeleg der Rückmeldung');
+  // von Hand zurück auf geprüft und wieder übertragen
+  assert.equal((await call('POST', `${B}/${spieltag}/uebertragen`, { uebertragen: false })).status, 200);
+  assert.equal((await call('GET', `${B}/${spieltag}`)).body.status, 'geprueft');
+  assert.equal((await call('POST', `${B}/${spieltag}/uebertragen`, { uebertragen: true })).status, 200);
+  assert.match((await call('POST', `${B}/nuliga/lauf`, {})).body.message, /keine geprüften/);
+  if (alt) process.env.PORTAL_URL = alt;
+});
+
+test('Rechte: Sportwart bekommt alle Rechte der App, Mannschaftsführer ansehen und eigene', async () => {
   const [r] = await sql`select count(*)::int as n from core.role_permissions where role_id = 'SPORTWART' and permission like 'tco.spielbericht:%'`;
-  assert.equal(r.n, 3);
+  assert.equal(r.n, 4);
+  const mf = await sql`select permission from core.role_permissions where role_id = 'MANNSCHAFTSFUEHRER' order by permission`;
+  assert.deepEqual(mf.map((x) => x.permission), ['tco.spielbericht:display', 'tco.spielbericht:eigene']);
 });

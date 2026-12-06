@@ -1,18 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BusyIndicator, Button, Icon, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
+import { createPortal } from 'react-dom';
+import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { Section } from '@core/components/Section';
-import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, wtag } from '../util';
 import {
   berichtWerten, doppelSumme, FORMATE, formatAnpassen, type MatchErgebnis, type SbDaten, type SbFormat, type SbMatch, type SbSpieler, type SbWertung,
 } from '../../server/sport/spielbericht-logik';
-import { BERICHT_STATUS, SB, lkText, zeitpunkt, type BerichtAntwort, type Seite } from './spielbericht-api';
+import { BERICHT_STATUS, SB, lkText, zeitpunkt, type BerichtAntwort, type Seite, type Spieltage } from './spielbericht-api';
 import { FotoUebernehmen, NuligaUebertragung } from './SpielberichtWerkzeuge';
 import './spielerdaten.css';
 import './spielbericht.css';
@@ -71,7 +72,6 @@ const meta = (p: SbSpieler | null, seite: Seite) => {
 export function Spielbericht() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const edit = useCan()('tco.spielbericht:edit');
   const [r, setR] = useState<BerichtAntwort | null>(null);
   const [d, setD] = useState<SbDaten | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -79,6 +79,7 @@ export function Spielbericht() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [frage, setFrage] = useState<'einreichen' | 'zuruecknehmen' | null>(null);
+  const [rueckgabe, setRueckgabe] = useState<string | null>(null);
 
   const laden = () => api.get<BerichtAntwort>(`${SB}/${id}`).then((x) => { setR(x); setD(x.daten); setDirty(false); }).catch((e) => setError(e.message));
   useEffect(() => { laden(); }, [id]);
@@ -92,16 +93,27 @@ export function Spielbericht() {
   }
   const st = r.spieltag;
   const w = berichtWerten(d, { a: r.heim.nr, b: r.gast.nr });
-  const eingereicht = r.status === 'eingereicht';
+  const edit = r.darf;
+  const eingereicht = r.status !== 'entwurf';
   const gesperrt = !edit || eingereicht || busy;
   const aendern = (fn: (x: SbDaten) => void) => { const n = structuredClone(d); fn(n); setD(n); setDirty(true); };
   const fehlt = w.pruefungen.filter((p) => !p.ok);
   const freigabeFehlt = !r.freigaben.heim || !r.freigaben.gast || (!!d.osr.trim() && !r.freigaben.osr);
   const bereit = w.vollstaendig && !freigabeFehlt && !dirty && r.gespeichert;
 
-  async function aktion(fn: () => Promise<{ text: string }>) {
+  async function aktion(fn: () => Promise<{ text: string }>, naechster = false) {
     setBusy(true); setError(null);
-    try { const x = await fn(); toast(x.text, 6000); await laden(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try {
+      const x = await fn(); toast(x.text, 6000);
+      if (naechster) {
+        // Sammelprüfung: weiter zum nächsten eingereichten Bericht (älteste zuerst)
+        const l = await api.get<Spieltage>(`${SB}/spieltage`);
+        const n = l.zeilen.filter((z) => z.status === 'eingereicht' && z.id !== Number(id)).sort((a, b) => a.datum.localeCompare(b.datum))[0];
+        if (n) { navigate(`/tco/spielberichte/${n.id}`); return; }
+        toast('Alle eingereichten Spielberichte sind geprüft.', 6000);
+      }
+      await laden();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const sichern = () => aktion(() => api.put<{ text: string }>(`${SB}/${id}`, { daten: d }));
   const freigeben = (rolle: 'heim' | 'gast' | 'osr', name: string | null) => aktion(async () => {
@@ -173,9 +185,25 @@ export function Spielbericht() {
                <Button design="Transparent" disabled={busy || !dirty} onClick={() => { setD(r.daten); setDirty(false); }}>Verwerfen</Button>
              </> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
-      {eingereicht && r.eingereicht && (
+      {r.rueckgabe && r.status === 'entwurf' && (
+        <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+          <b>Vom Sportwart zurückgegeben</b> ({r.rueckgabe.von}, {zeitpunkt(r.rueckgabe.am)}): {r.rueckgabe.text} – bitte korrigieren, sichern, freigeben lassen und erneut einreichen.
+        </MessageStrip>
+      )}
+      {r.status === 'eingereicht' && r.eingereicht && (
+        <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+          Eingereicht am {zeitpunkt(r.eingereicht.am)} von {r.eingereicht.von} – wartet auf die Prüfung durch den Sportwart. Der Bericht ist schreibgeschützt.
+        </MessageStrip>
+      )}
+      {r.status === 'geprueft' && r.geprueft && (
         <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-          Eingereicht am {zeitpunkt(r.eingereicht.am)} von {r.eingereicht.von}. Der Bericht ist schreibgeschützt.
+          Geprüft am {zeitpunkt(r.geprueft.am)} von {r.geprueft.von} – vorgemerkt für die Übertragung nach nuLiga.
+          {r.nuliga?.hinweis && <> <b>Letzter Sammellauf:</b> {r.nuliga.hinweis}</>}
+        </MessageStrip>
+      )}
+      {r.status === 'uebertragen' && r.nuliga && (
+        <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+          In nuLiga übertragen am {zeitpunkt(r.nuliga.am)} von {r.nuliga.von}.
         </MessageStrip>
       )}
 
@@ -358,21 +386,51 @@ export function Spielbericht() {
         </div>
       </Section>
 
-      <Section title="Einreichen" actions={edit ? (eingereicht
+      <Section title="Einreichen" actions={edit ? (r.status === 'eingereicht'
         ? <Button icon="undo" disabled={busy} onClick={() => setFrage('zuruecknehmen')}>Einreichung zurücknehmen</Button>
-        : <Button design="Emphasized" icon="paper-plane" disabled={busy || !bereit} onClick={() => setFrage('einreichen')}>Spielbericht einreichen</Button>) : undefined}>
+        : r.status === 'entwurf' ? <Button design="Emphasized" icon="paper-plane" disabled={busy || !bereit} onClick={() => setFrage('einreichen')}>Beim Sportwart einreichen</Button> : undefined) : undefined}>
         <ul className="portal-spb__pruefung">
           {w.pruefungen.map((p) => <li key={p.id} className={p.ok ? 'ok' : ''}><Icon name={p.ok ? 'accept' : 'circle-task'} />{p.text}</li>)}
           <li className={!freigabeFehlt ? 'ok' : ''}><Icon name={!freigabeFehlt ? 'accept' : 'circle-task'} />Freigabe durch beide Mannschaftsführer{d.osr.trim() ? ' und den OSR' : ''}</li>
           {dirty && <li><Icon name="circle-task" />Änderungen sichern</li>}
         </ul>
         {!eingereicht && fehlt.length === 0 && !freigabeFehlt && !dirty && (
-          <Text className="portal-muted portal-small">Alles erfüllt. Nach dem Einreichen ist der Bericht gesperrt; das PDF kann an Spielleiter und Gegner gehen.</Text>
+          <Text className="portal-muted portal-small">Alles erfüllt. Nach dem Einreichen prüft der Sportwart den Bericht und überträgt ihn nach nuLiga; bis dahin ist er gesperrt.</Text>
         )}
       </Section>
 
+      {r.pruefen && r.status !== 'entwurf' && (
+        <Section title="Prüfung (Sportwart)" actions={<>
+          {r.status === 'eingereicht' && <Button design="Emphasized" icon="accept" disabled={busy} onClick={() => aktion(() => api.post<{ text: string }>(`${SB}/${id}/pruefen`), true)}
+                                                 tooltip="Als geprüft markieren und zum nächsten eingereichten Bericht">Geprüft &amp; nächster</Button>}
+          {(r.status === 'eingereicht' || r.status === 'geprueft') && <Button icon="response" disabled={busy} onClick={() => setRueckgabe('')}>Zurückgeben …</Button>}
+          {r.status === 'geprueft' && <Button design="Transparent" icon="complete" disabled={busy} onClick={() => aktion(() => api.post<{ text: string }>(`${SB}/${id}/uebertragen`, { uebertragen: true }))}
+                                              tooltip="Selbst in nuLiga eingetragen">Als in nuLiga übertragen markieren</Button>}
+          {r.status === 'uebertragen' && <Button design="Transparent" icon="undo" disabled={busy} onClick={() => aktion(() => api.post<{ text: string }>(`${SB}/${id}/uebertragen`, { uebertragen: false }))}>Markierung zurücknehmen</Button>}
+        </>}>
+          <Text className="portal-muted portal-small">
+            {r.status === 'eingereicht' ? 'Bericht mit dem Bogen vergleichen. „Geprüft“ merkt ihn für den nuLiga-Sammellauf vor (Spielberichte → Prüfung); „Zurückgeben“ schickt ihn mit Kommentar an den Mannschaftsführer.'
+              : r.status === 'geprueft' ? 'Wartet auf den nuLiga-Sammellauf (Spielberichte → Prüfung → „Geprüfte für nuLiga kopieren“) – oder einzeln über „Für nuLiga kopieren“ oben.'
+              : 'Der Bericht steht in nuLiga.'}
+          </Text>
+        </Section>
+      )}
+      {rueckgabe !== null && createPortal(
+        <Dialog open headerText="An den Mannschaftsführer zurückgeben" onClose={() => setRueckgabe(null)} style={{ width: 'min(32rem, 96vw)' }}
+                footer={<FussLeiste endContent={<>
+                  <Button design="Emphasized" disabled={busy || rueckgabe.trim().length < 3}
+                          onClick={() => { const t = rueckgabe; setRueckgabe(null); aktion(() => api.post<{ text: string }>(`${SB}/${id}/zurueckgeben`, { text: t }), true); }}>Zurückgeben</Button>
+                  <Button design="Transparent" onClick={() => setRueckgabe(null)}>Abbrechen</Button>
+                </>} />}>
+          <Label for="sb-rueck" showColon>Was ist zu korrigieren?</Label>
+          <TextArea id="sb-rueck" rows={4} maxlength={1000} value={rueckgabe} placeholder="z. B. Doppel 2: Sätze vertauscht" onInput={(e) => setRueckgabe(e.target.value)} style={{ width: '100%' }} />
+          <Text className="portal-muted portal-small">Der Bericht wird wieder ein Entwurf; der Mannschaftsführer sieht den Kommentar oben im Bericht.</Text>
+        </Dialog>,
+        document.body,
+      )}
+
       <ConfirmDialog open={frage === 'einreichen'} title="Spielbericht einreichen" confirmText="Einreichen"
-                     text={`${st.heim} – ${st.gast}: ${w.summe.punkte[0]}:${w.summe.punkte[1]} Match-Punkte, Sieger ${sieger}. Danach ist der Bericht gesperrt.`}
+                     text={`${st.heim} – ${st.gast}: ${w.summe.punkte[0]}:${w.summe.punkte[1]} Match-Punkte, Sieger ${sieger}. Der Bericht geht zur Prüfung an den Sportwart und ist bis dahin gesperrt.`}
                      onConfirm={() => { setFrage(null); aktion(() => api.post<{ text: string }>(`${SB}/${id}/einreichen`)); }} onCancel={() => setFrage(null)} />
       <ConfirmDialog open={frage === 'zuruecknehmen'} title="Einreichung zurücknehmen" confirmText="Zurücknehmen" danger
                      text="Der Bericht wird wieder ein Entwurf und kann geändert werden. Ein bereits weitergegebenes PDF bitte ersetzen."
