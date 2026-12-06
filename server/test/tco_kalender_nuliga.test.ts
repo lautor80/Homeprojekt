@@ -160,3 +160,41 @@ test('nuLiga: Team-Link und selbst gebaute Portrait-Adresse', () => {
   assert.ok(u.startsWith('https://stb.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/teamPortrait?'), 'immer stb.liga.nu, nie die Adresse aus der Seite');
   assert.match(u, /team=12345&championship=STB%20Winter%202026%2F2027$/);
 });
+
+// Vereinsmeldeliste (namentliche Mannschaftsmeldung): alle Spieler des Vereins, nicht nur die 15 der Mannschaft
+const MELDUNG = `<h1>TC Oberthal Namentliche Mannschaftsmeldung</h1><h2>Winter 2026/2027</h2><h2>Herren 40</h2>
+<table class="result-set"><tr><th>Rang</th><th>LK</th><th>ID-Nummer</th><th>Name, Vorname (Jahrgang)</th><th>Nation</th><th>Spieler-Nr.</th><th>Info</th><th>SG</th><th>MF</th></tr>
+${Array.from({ length: 22 }, (_, i) => `<tr><td>${i + 1}</td><td>LK${5 + i},${i % 10}</td><td>${18000000 + i}</td><td><a href="https://www.tennis.de/x#${i}">Spieler${i + 1}, Vor${i + 1}</a> https://www.tennis.de/x (1980)</td><td></td><td>${70000 + i}</td><td></td><td></td><td>${i === 1 ? 'MF' : ''}</td></tr>`).join('\n')}
+</table>`;
+
+test('nuLiga: Vereinsmeldeliste mit allen Spielern (mehr als 15)', async () => {
+  const { meldungLesen, meldungLink, meldungUrl } = await import('../../modules/tco/server/kalender/nuliga-spielplan.js');
+  const s = meldungLesen(MELDUNG);
+  assert.equal(s.length, 22);
+  assert.deepEqual(s[0], { rang: 1, lk: 5, id_nr: '18000000', nachname: 'Spieler1', vorname: 'Vor1', nation: '' });
+  assert.equal(s[21].rang, 22);
+  assert.equal(s[21].nachname, 'Spieler22');
+
+  const link = meldungLink(`${PORTRAIT}<a href="https://evil.example/clubPools?federation=STB&amp;club=4516&amp;seasonName=Winter+2026%2F2027&amp;contestType=Junioren+U15">Meldung</a>`);
+  assert.deepEqual(link, { club: '4516', saison: 'Winter 2026/2027', konkurrenz: 'Junioren U15' });
+  assert.equal(meldungLink('<a href="/clubPools?club=abc&seasonName=x&contestType=y">x</a>'), null);
+  const u = meldungUrl(link!);
+  assert.ok(u.startsWith('https://stb.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubPools?'), 'immer stb.liga.nu');
+  assert.match(u, /club=4516&seasonName=Winter%202026%2F2027&contestType=Junioren%20U15$/);
+  // das Portrait trägt den Link mit
+  assert.deepEqual(portraitLesen(PORTRAIT.replace('</body>', '<a href="/clubPools?club=800&amp;seasonName=Winter+2026%2F2027&amp;contestType=Damen">x</a></body>'))!.meldung,
+    { club: '800', saison: 'Winter 2026/2027', konkurrenz: 'Damen' });
+  assert.equal(portraitLesen(PORTRAIT)!.meldung, null);
+});
+
+test('nuLiga: Spalte Mannschaft und Mannschaft je Rang aus den Portraits', async () => {
+  const { mannschaftenZuRang, meldungLesen } = await import('../../modules/tco/server/kalender/nuliga-spielplan.js');
+  const mitMs = meldungLesen('<table><tr><th>Rang</th><th>Mannschaft</th><th>Name, Vorname</th></tr><tr><td>7</td><td>2</td><td>Roth, Udo</td></tr><tr><td>30</td><td></td><td>Frei, Max</td></tr></table>');
+  assert.deepEqual(mitMs.map((x) => [x.rang, x.mannschaft]), [[7, 2], [30, null]]);
+  const sp = (r: number[]) => r.map((rang) => ({ rang, lk: null, id_nr: null, nachname: 'X', vorname: '', nation: '' }));
+  const m = mannschaftenZuRang([{ nr: 2, spieler: sp([7, 8, 9]) }, { nr: 1, spieler: sp([1, 2, 3, 7]) }]);
+  assert.equal(m.get(1), 1);
+  assert.equal(m.get(7), 1, 'Rang in zwei Portraits: die niedrigere Mannschaft');
+  assert.equal(m.get(9), 2);
+  assert.equal(m.get(20), undefined);
+});

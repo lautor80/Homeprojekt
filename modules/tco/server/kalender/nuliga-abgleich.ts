@@ -17,7 +17,7 @@ import { gruppeZurLiga } from './spielplan.js';
 import { saisonZu, vereinUndNummer } from '../sport/spielbericht-logik.js';
 import { condense } from '../format.js';
 import {
-  NULIGA_BASIS, portraitLesen, portraitUrl, type NuPortrait, type NuTeamLink, NULIGA_CLUB, bedarf, begegnungSchluessel, begegnungenLesen, deDatum, eigeneAnlage, imSommer, mannschaftenLesen, medenTexte,
+  NULIGA_BASIS, mannschaftenZuRang, meldungLesen, meldungUrl, portraitLesen, portraitUrl, type NuPortrait, type NuSpieler, type NuTeamLink, NULIGA_CLUB, bedarf, begegnungSchluessel, begegnungenLesen, deDatum, eigeneAnlage, imSommer, mannschaftenLesen, medenTexte,
   plaetzeZuordnen, platzText, sperrEnde, suchzeitraum, type NuBegegnung, type NuMannschaft,
 } from './nuliga-spielplan.js';
 
@@ -37,6 +37,8 @@ export interface NuligaStand {
   mannschaften: NuMannschaft[]; spiele: { m: NuMannschaft; b: NuBegegnung }[]; vollstaendig: boolean; fehler: string[];
   /** Mannschaftsportraits (Spieler) je Team-Id – eigene und Gegner */
   portraits?: Map<string, NuPortrait>;
+  /** Vereinsmeldelisten (alle Spieler eines Vereins je Konkurrenz) je Adresse (meldungUrl) */
+  meldungen?: Map<string, NuSpieler[]>;
 }
 
 /** relevante Begegnungen: ab Beginn des Suchzeitraums (Monatserster), nicht zurückgezogen (ganzes Jahr) */
@@ -57,6 +59,20 @@ export async function portraitsAbrufen(stand: NuligaStand, heute: string, log: (
       else stand.fehler.push(`Mannschaftsportrait ${t.team}: Seite nicht lesbar`);
     } catch (e) {
       stand.fehler.push(`Mannschaftsportrait ${t.team}: ${(e as Error).message}`);
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  // Vereinsmeldelisten: das Portrait zeigt nur die Spieler der Mannschaft (oft nur 15) – im Spielbericht stehen alle
+  // Spieler des Vereins dieser Konkurrenz zur Wahl (Ersatz aus anderen Mannschaften)
+  stand.meldungen = new Map();
+  const urls = [...new Set([...stand.portraits.values()].flatMap((p) => (p.meldung ? [meldungUrl(p.meldung)] : [])))];
+  for (const u of urls.slice(0, 120)) {
+    try {
+      const s = meldungLesen(await holen(undefined, u));
+      if (s.length) { stand.meldungen.set(u, s); log(`Vereinsmeldeliste ${decodeURIComponent(u.replace(/.*contestType=/, '').replace(/\+/g, ' '))}: ${s.length}`); }
+      else stand.fehler.push(`Vereinsmeldeliste ${u}: keine Spieler lesbar – nur die Mannschaftsspieler übernommen`);
+    } catch (e) {
+      stand.fehler.push(`Vereinsmeldeliste: ${(e as Error).message} – nur die Mannschaftsspieler übernommen`);
     }
     await new Promise((r) => setTimeout(r, 300));
   }
@@ -97,7 +113,9 @@ export interface AbgleichErgebnis {
 /**
  * Für die App Spielberichte: je relevanter Begegnung ein Spieltag (vorhanden = gleicher Tag, Heim und Gast – Liga bleibt,
  * wie sie ist), und je beteiligter Mannschaft deren Spieler in die Meldeliste (Saison, Verein, Konkurrenz) mit der
- * Mannschaftsnummer. Spieler anderer Mannschaften derselben Liste bleiben; Spielberichte behalten ihre Aufstellung.
+ * Mannschaftsnummer. Gibt es die Vereinsmeldeliste (namentliche Mannschaftsmeldung der Konkurrenz), ersetzt sie die Liste
+ * ganz – mit allen Spielern des Vereins, nicht nur denen der Mannschaft; sonst bleiben Spieler anderer Mannschaften derselben
+ * Liste. Spielberichte behalten ihre Aufstellung.
  */
 export async function spielberichtDaten(tx: Db, stand: NuligaStand, heute: string): Promise<{ spieltage: number; listen: number; protokoll: string[] }> {
   const protokoll: string[] = [];
@@ -130,20 +148,34 @@ export async function spielberichtDaten(tx: Db, stand: NuligaStand, heute: strin
       listen.set(`${saison}|${verein}|${p.konkurrenz}|${p.nr}`.toLowerCase(), { saison, verein, p });
     }
   }
+  const t = (v: unknown) => (v == null ? '' : String(v));
+  const erledigt = new Set<string>();
   for (const { saison, verein, p } of listen.values()) {
     if (!p.spieler.length) continue;
     const [l] = await tx`
       insert into tco.sb_meldelisten (saison, verein, konkurrenz) values (${saison}, ${condense(verein)}, ${condense(p.konkurrenz)})
       on conflict (saison, verein, konkurrenz) do update set updated_at = now() returning id`;
-    const s = p.spieler;
-    const raenge = s.map((x) => x.rang);
-    await tx`delete from tco.sb_meldespieler where liste_id = ${l.id} and (mannschaft = ${p.nr} or rang = any(${raenge}::int[]))`;
-    const t = (v: unknown) => (v == null ? '' : String(v));
+    const alle = p.meldung ? stand.meldungen?.get(meldungUrl(p.meldung)) : undefined;
+    let s: (NuSpieler & { ms: number | null })[];
+    if (alle?.length) {
+      // ganze Vereinsmeldeliste ersetzt die Liste; Mannschaft aus den Portraits (dieser Lauf), sonst aus der Tabelle oder wie bisher
+      if (erledigt.has(String(l.id))) continue;
+      erledigt.add(String(l.id));
+      const ms = mannschaftenZuRang([...listen.values()].filter((x) => x.saison === saison && x.verein.toLowerCase() === verein.toLowerCase()
+        && x.p.konkurrenz.toLowerCase() === p.konkurrenz.toLowerCase()).map((x) => x.p));
+      const bisher = new Map<number, number | null>((await tx`select rang, mannschaft from tco.sb_meldespieler where liste_id = ${l.id}`)
+        .map((r: { rang: number; mannschaft: number | null }) => [r.rang, r.mannschaft] as [number, number | null]));
+      s = alle.map((x) => ({ ...x, ms: ms.get(x.rang) ?? x.mannschaft ?? bisher.get(x.rang) ?? null }));
+      await tx`delete from tco.sb_meldespieler where liste_id = ${l.id}`;
+    } else {
+      s = p.spieler.map((x) => ({ ...x, ms: p.nr }));
+      await tx`delete from tco.sb_meldespieler where liste_id = ${l.id} and (mannschaft = ${p.nr} or rang = any(${s.map((x) => x.rang)}::int[]))`;
+    }
     await tx`
       insert into tco.sb_meldespieler (liste_id, rang, mannschaft, nachname, vorname, id_nr, lk, nation)
-      select ${l.id}, u.r, ${p.nr}::int, u.n, u.v, nullif(u.i, ''), nullif(u.l, '')::numeric, u.na
-        from unnest(${raenge}::int[], ${s.map((x) => x.nachname)}::text[], ${s.map((x) => x.vorname)}::text[], ${s.map((x) => t(x.id_nr))}::text[],
-                    ${s.map((x) => t(x.lk))}::text[], ${s.map((x) => x.nation)}::text[]) as u(r, n, v, i, l, na)
+      select ${l.id}, u.r, nullif(u.m, '')::int, u.n, u.v, nullif(u.i, ''), nullif(u.l, '')::numeric, u.na
+        from unnest(${s.map((x) => x.rang)}::int[], ${s.map((x) => t(x.ms))}::text[], ${s.map((x) => x.nachname)}::text[], ${s.map((x) => x.vorname)}::text[],
+                    ${s.map((x) => t(x.id_nr))}::text[], ${s.map((x) => t(x.lk))}::text[], ${s.map((x) => x.nation)}::text[]) as u(r, m, n, v, i, l, na)
       on conflict (liste_id, rang) do update set mannschaft = excluded.mannschaft, nachname = excluded.nachname, vorname = excluded.vorname,
         id_nr = excluded.id_nr, lk = excluded.lk, nation = excluded.nation`;
   }

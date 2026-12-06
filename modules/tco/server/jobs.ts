@@ -307,7 +307,7 @@ export const TCO_JOBS: JobDef[] = [
       + 'trägt sie in den Vereinskalender ein (Art „Mannschaft / Spieltag“, mit Platzzuordnung) und sperrt die Freiplätze als '
       + '„Medenspiel <Altersklasse>“ – nur vom 1. Mai bis 30. September und nur die Freiplätze 1–5, nie die Halle: '
       + '4er-Mannschaft 2 Plätze für 5 Stunden, 6er-Mannschaft 3 Plätze für 6 Stunden. Verlegungen werden nachgeführt, Buchungen nie storniert (Konflikte im Protokoll). '
-      + 'Für die App Spielberichte: Spieltag je Begegnung und die Spieler aller beteiligten Mannschaften (auch der Gäste) aus den nuLiga-Mannschaftsportraits in die Meldelisten.',
+      + 'Für die App Spielberichte: Spieltag je Begegnung und die Spieler aller beteiligten Vereine (auch der Gäste) aus der nuLiga-Vereinsmeldeliste der Konkurrenz (alle Spieler, Mannschaft aus den Mannschaftsportraits) in die Meldelisten.',
     bereich: 'Allgemein → Vereinskalender',
     standardPlan: { art: 'taeglich', uhrzeit: '04:20', wochentage: [] },
     recht: 'tco.kalender:edit',
