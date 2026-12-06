@@ -129,7 +129,8 @@ export function MannschaftenReiter({ darf }: { darf: boolean }) {
       <Text className="portal-muted portal-small" style={{ display: 'block', paddingBottom: '0.5rem' }}>
         Mannschaften von {m.verein ?? '–'} aus den Spieltagen (Konkurrenz aus der eigenen Meldeliste, sonst die Liga). Wer in der zugeordneten
         Mitgliedergruppe die Rolle „Mannschaftsführer“ hat und die Benutzerrolle <i>Mannschaftsführer</i> besitzt, erfasst die Spielberichte dieser Mannschaft.
-        Die Rolle in der Gruppe vergibt man unter Mitglieder → Gruppen.
+        Die Rolle in der Gruppe vergibt man unter Mitglieder → Gruppen. Der nächtliche nuLiga-Abgleich ordnet Mannschaften ohne Handzuordnung selbst zu
+        („automatisch“) und trägt den Mannschaftsführer aus nuLiga ein, wenn die Gruppe noch keinen hat. Eine Auswahl hier gilt als Handzuordnung und bleibt.
       </Text>
       <div className="portal-sd__rahmen portal-tabrahmen">
         <table className="portal-sd__tabelle">
@@ -146,9 +147,11 @@ export function MannschaftenReiter({ darf }: { darf: boolean }) {
                     <option value="">– keine –</option>
                     {m.gruppen.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                   </select>
+                  {x.auto && x.gruppe_id != null && <div className="portal-muted portal-small">automatisch aus nuLiga</div>}
                 </td>
                 <td>{x.mannschaftsfuehrer.length ? x.mannschaftsfuehrer.join(', ')
-                  : <span style={{ color: x.gruppe_id ? 'var(--sapCriticalTextColor)' : undefined }} className="portal-muted">{x.gruppe_id ? 'niemand mit Rolle „Mannschaftsführer“ in der Gruppe' : '–'}</span>}</td>
+                  : <span style={{ color: x.gruppe_id ? 'var(--sapCriticalTextColor)' : undefined }} className="portal-muted">{x.gruppe_id ? 'niemand mit Rolle „Mannschaftsführer“ in der Gruppe' : '–'}</span>}
+                  {x.nuliga_mf && <div className="portal-muted portal-small">nuLiga: {x.nuliga_mf}</div>}</td>
               </tr>
             ))}
           </tbody>

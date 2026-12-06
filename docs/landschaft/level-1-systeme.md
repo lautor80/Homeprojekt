@@ -231,7 +231,7 @@ flowchart LR
 | inventar | 10 |
 | jt | 31 |
 | jubilaeen | 14 |
-| kalender | 23 |
+| kalender | 24 |
 | konten | 5 |
 | lsvs | 9 |
 | mahnung | 16 |

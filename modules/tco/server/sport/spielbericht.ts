@@ -391,7 +391,9 @@ export async function mannschaftenLesen(db: Db) {
     }
   }
   // zugeordnete Mannschaften ohne aktuelle Spieltage bleiben sichtbar
-  for (const r of await db`select konkurrenz, nr from tco.sb_mannschaften`) {
+  const zusatz = new Map<string, { auto: boolean; nuliga_mf: string | null }>();
+  for (const r of await db`select konkurrenz, nr, auto, nuliga_mf from tco.sb_mannschaften`) {
+    zusatz.set(mKey({ konkurrenz: String(r.konkurrenz), nr: Number(r.nr) }), { auto: !!r.auto, nuliga_mf: (r.nuliga_mf ?? null) as string | null });
     const x = { konkurrenz: String(r.konkurrenz), nr: Number(r.nr) };
     if (!m.has(mKey(x))) m.set(mKey(x), { ...x, team: `${k.verein ?? ''} ${x.nr}`.trim(), spieltage: 0, saisons: new Set<string>() });
   }
@@ -406,7 +408,7 @@ export async function mannschaftenLesen(db: Db) {
       const g = k.zuordnung.get(mKey(x)) ?? null;
       return {
         konkurrenz: x.konkurrenz, nr: x.nr, team: x.team, spieltage: x.spieltage, saisons: [...x.saisons],
-        gruppe_id: g, mannschaftsfuehrer: g == null ? [] : fuehrer.filter((f) => f.gruppe_id === g).map((f) => condense(`${f.vorname} ${f.nachname}`)),
+        gruppe_id: g, auto: zusatz.get(mKey(x))?.auto ?? false, nuliga_mf: zusatz.get(mKey(x))?.nuliga_mf ?? null, mannschaftsfuehrer: g == null ? [] : fuehrer.filter((f) => f.gruppe_id === g).map((f) => condense(`${f.vorname} ${f.nachname}`)),
       };
     }),
   };
@@ -417,8 +419,9 @@ export async function mannschaftSetzen(tx: Db, m: Mannschaft, gruppeId: number |
     const [g] = await tx`select name from tco.kal_gruppen where id = ${gruppeId}`;
     if (!g) throw new BusinessError('Mitgliedergruppe nicht gefunden.', 404);
   }
-  await tx`insert into tco.sb_mannschaften (konkurrenz, nr, gruppe_id) values (${condense(m.konkurrenz)}, ${m.nr}, ${gruppeId})
-           on conflict (konkurrenz, nr) do update set gruppe_id = excluded.gruppe_id`;
+  // von Hand gesetzt: der nuLiga-Abgleich überschreibt diese Zuordnung nicht mehr (auto = false)
+  await tx`insert into tco.sb_mannschaften (konkurrenz, nr, gruppe_id, auto) values (${condense(m.konkurrenz)}, ${m.nr}, ${gruppeId}, false)
+           on conflict (konkurrenz, nr) do update set gruppe_id = excluded.gruppe_id, auto = false`;
   return gruppeId == null ? `${m.konkurrenz} ${m.nr}: Zuordnung entfernt.` : `${m.konkurrenz} ${m.nr}: Mitgliedergruppe gesichert.`;
 }
 

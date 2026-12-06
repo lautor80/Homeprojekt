@@ -25,7 +25,8 @@ export interface Spieltage { saisons: string[]; zeilen: SpieltagZeile[]; mannsch
 export interface Mannschaften {
   verein: string | null;
   gruppen: { id: number; name: string }[];
-  mannschaften: { konkurrenz: string; nr: number; team: string; spieltage: number; saisons: string[]; gruppe_id: number | null; mannschaftsfuehrer: string[] }[];
+  mannschaften: { konkurrenz: string; nr: number; team: string; spieltage: number; saisons: string[]; gruppe_id: number | null; mannschaftsfuehrer: string[];
+    /** Zuordnung vom nuLiga-Abgleich gelernt (sonst von Hand) */ auto: boolean; /** Mannschaftsführer laut nuLiga */ nuliga_mf: string | null }[];
 }
 export interface VorschauSpieltag {
   zeile: number; tag: string; datum: string; uhrzeit: string | null; nr: string; halle: string; platz: string; liga: string; heim: string; gast: string;

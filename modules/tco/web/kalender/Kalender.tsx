@@ -12,7 +12,7 @@ import { AppPage } from '@core/components/AppPage';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { Empty, Section } from '@core/components/Section';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
-import { download } from '@core/components/PdfDialog';
+import { download, PdfDialog } from '@core/components/PdfDialog';
 import { toast } from '@core/toast';
 import { useCan } from '@core/session';
 import { TCO } from '../util';
@@ -32,6 +32,8 @@ interface Ev {
   id: number; titel: string; beschreibung: string | null; ort: string | null; kategorie: string; beginn: string; ende: string | null; ganztags: boolean;
   anmeldung: boolean; anmeldeschluss: string | null; max_teilnehmer: number | null; begleitung: boolean; teilnehmer_sichtbar: boolean;
   gruppen: number[]; gruppen_namen: string[]; abgesagt: boolean; erstellt_von: string | null;
+  /** Medenspiel aus nuLiga: Meldelisten beider Mannschaften als PDF */
+  medenspiel?: boolean;
   /** weitere Personen anmeldbar (Veranstaltung/Arbeitseinsatz immer, sonst nur mit Schalter „Begleitpersonen erfassen“) */
   begleitung_moeglich: boolean;
   zusagen: number; begleitpersonen: number; absagen: number; vielleicht: number;
@@ -371,6 +373,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
   const [busy, setBusy] = useState(false);
   const [loeschen, setLoeschen] = useState(false);
   const [einladen, setEinladen] = useState(false);
+  const [meldelisten, setMeldelisten] = useState(false);
   const laden = () => api.get<Detail>(`${K}/${id}`).then((v) => { setX(v); setR({ status: v.event.mein_status ?? 'ZUSAGE', begleitung: String(v.event.meine_begleitung ?? 0), kommentar: v.event.mein_kommentar ?? '' }); }).catch((e) => { onError(e.message); onClose(); });
   useEffect(() => { laden(); if (pflege) api.get<typeof mitglieder>(`${K}/pflege/mitglieder?event=${id}`).then(setMitglieder).catch(() => undefined); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function lauf(fn: () => Promise<{ text?: string }>) {
@@ -389,8 +392,13 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
                            <Button icon="excel-attachment" onClick={() => download(`${K}/${id}/csv`, `Teilnehmer_${e.titel.replace(/[^\wäöüÄÖÜß-]+/g, '_')}.csv`)}>Teilnehmerliste</Button>
                            <Button icon="delete" design="Transparent" disabled={busy} onClick={() => setLoeschen(true)}>Löschen</Button>
                          </> : undefined}
-                         endContent={<Button onClick={onClose}>Schließen</Button>} />}>
+                         endContent={<>
+                           {e.medenspiel && <Button icon="pdf-attachment" onClick={() => setMeldelisten(true)}>Meldelisten</Button>}
+                           <Button onClick={onClose}>Schließen</Button>
+                         </>} />}>
       {einladen && <EinladungDialog id={id} titel={e.titel} onClose={() => setEinladen(false)} />}
+      {meldelisten && <PdfDialog url={`${K}/${id}/meldelisten`} title={`Meldelisten – ${e.titel}`}
+                                 filename={`Meldelisten_${e.titel.replace(/[^\wäöüÄÖÜß-]+/g, '_')}.pdf`} onClose={() => setMeldelisten(false)} />}
       <ConfirmDialog open={loeschen} danger title="Veranstaltung löschen" confirmText="Löschen"
                      text={`„${e.titel}“ endgültig löschen? Das geht nur, solange niemand angemeldet ist, und lässt sich nicht rückgängig machen.`}
                      onCancel={() => setLoeschen(false)}
