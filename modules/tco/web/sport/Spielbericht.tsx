@@ -11,7 +11,7 @@ import { Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat, wtag } from '../util';
 import {
-  berichtWerten, doppelSumme, FORMATE, formatAnpassen, type MatchErgebnis, type SbDaten, type SbFormat, type SbMatch, type SbSpieler, type SbWertung,
+  berichtWerten, doppelSumme, FORMATE, MATCHPUNKTE, formatAnpassen, type MatchErgebnis, type SbDaten, type SbFormat, type SbMatch, type SbSpieler, type SbWertung,
 } from '../../server/sport/spielbericht-logik';
 import { BERICHT_STATUS, SB, lkText, zeitpunkt, type BerichtAntwort, type Seite, type Spieltage } from './spielbericht-api';
 import { FotoUebernehmen, NuligaUebertragung } from './SpielberichtWerkzeuge';
@@ -31,9 +31,9 @@ const WERTUNG: Record<SbWertung, string> = { gespielt: 'gespielt', aufgabe: 'Auf
 const zahlOderNull = (v: string): number | null => { const t = v.replace(/\D/g, '').slice(0, 2); return t === '' ? null : Number(t); };
 const PILL: Record<string, string> = { fertig: '', laeuft: 'portal-spb__pill--laeuft', offen: 'portal-spb__pill--offen', fehler: 'portal-spb__pill--fehler' };
 
-function Pill({ e }: { e: MatchErgebnis }) {
+function Pill({ e, gewicht }: { e: MatchErgebnis; gewicht: number }) {
   if (e.status === 'fertig') {
-    return <span className={`portal-spb__pill ${e.sieger === 'a' ? 'portal-spb__pill--heim' : 'portal-spb__pill--gast'}`}>{SEITE[e.sieger!]} {e.sieger === 'a' ? '1:0' : '0:1'}</span>;
+    return <span className={`portal-spb__pill ${e.sieger === 'a' ? 'portal-spb__pill--heim' : 'portal-spb__pill--gast'}`}>{SEITE[e.sieger!]} {e.sieger === 'a' ? `${gewicht}:0` : `0:${gewicht}`}</span>;
   }
   return <span className={`portal-spb__pill ${PILL[e.status]}`}>{e.status === 'fehler' ? 'Prüfen' : e.status === 'laeuft' ? 'läuft' : 'offen'}</span>;
 }
@@ -149,11 +149,11 @@ export function Spielbericht() {
       )}
     </td>
   );
-  const ergebnisZellen = (e: MatchErgebnis) => (
+  const ergebnisZellen = (e: MatchErgebnis, gewicht: number) => (
     <>
       <td className="portal-spb__num">{e.status === 'offen' ? '–' : `${e.spiele[0]}:${e.spiele[1]}`}</td>
       <td className="portal-spb__num">{e.status === 'offen' ? '–' : `${e.saetze[0]}:${e.saetze[1]}`}</td>
-      <td><Pill e={e} /></td>
+      <td><Pill e={e} gewicht={gewicht} /></td>
     </>
   );
   const kopf = (titel: ReactNode) => (
@@ -215,7 +215,7 @@ export function Spielbericht() {
         <div><div className="portal-spb__label">Heim · Gastgeber</div><div className="portal-spb__team portal-spb__heim">{st.heim}</div></div>
         <div className="portal-spb__mitte">
           <div className="portal-spb__gross">{w.summe.punkte[0]} : {w.summe.punkte[1]}</div>
-          <div className="portal-muted portal-small">Match-Punkte · Sätze {w.summe.saetze[0]}:{w.summe.saetze[1]} · Spiele {w.summe.spiele[0]}:{w.summe.spiele[1]}</div>
+          <div className="portal-muted portal-small">Match-Punkte (Einzel 2, Doppel 3) · Sätze {w.summe.saetze[0]}:{w.summe.saetze[1]} · Spiele {w.summe.spiele[0]}:{w.summe.spiele[1]}</div>
           <div className="portal-muted portal-small">Einzel {w.summeEinzel.punkte[0]}:{w.summeEinzel.punkte[1]} · Doppel {w.summeDoppel.punkte[0]}:{w.summeDoppel.punkte[1]} · {w.fertig}/{w.anzahl} Spiele</div>
         </div>
         <div style={{ textAlign: 'right' }}><div className="portal-spb__label">Gast</div><div className="portal-spb__team portal-spb__gast">{st.gast}</div></div>
@@ -283,7 +283,7 @@ export function Spielbericht() {
                     })}
                     {saetze(m, w.einzel[i], 'einzel', i, t)}
                     {wertung(m, 'einzel', i, t)}
-                    {ergebnisZellen(w.einzel[i])}
+                    {ergebnisZellen(w.einzel[i], MATCHPUNKTE.einzel)}
                   </tr>
                 );
               })}
@@ -322,7 +322,7 @@ export function Spielbericht() {
                     })}
                     {saetze(m, w.doppel[i], 'doppel', i, t)}
                     {wertung(m, 'doppel', i, t)}
-                    {ergebnisZellen(w.doppel[i])}
+                    {ergebnisZellen(w.doppel[i], MATCHPUNKTE.doppel)}
                   </tr>
                 );
               })}

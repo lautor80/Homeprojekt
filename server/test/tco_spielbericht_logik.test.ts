@@ -74,8 +74,10 @@ function bericht(): SbDaten {
 
 test('Bericht: Summen, Sieger und Prüfungen', () => {
   const r = berichtWerten(bericht());
-  assert.deepEqual(r.summeEinzel.punkte, [4, 2]);
-  assert.deepEqual(r.summe.punkte, [7, 2]);
+  // Einzel 2 Punkte, Doppel 3 Punkte (wie nuLiga)
+  assert.deepEqual(r.summeEinzel.punkte, [8, 4]);
+  assert.deepEqual(r.summeDoppel.punkte, [9, 0]);
+  assert.deepEqual(r.summe.punkte, [17, 4]);
   assert.equal(r.sieger, 'a');
   assert.equal(r.vollstaendig, true, JSON.stringify(r.pruefungen.filter((p) => !p.ok)));
   assert.equal(r.fertig, 9);
@@ -150,4 +152,29 @@ test('Satzprüfung entspricht den Turnieren (turnier/wertung.ts)', () => {
     assert.equal(sb.satzSieger([x, y]), wertung.satzSieger([x, y]), `Satz ${x}:${y}`);
     assert.equal(sb.tiebreakSieger([x, y]), wertung.tiebreakSieger([x, y]), `MTB ${x}:${y}`);
   }
+});
+
+test('Match-Punkte: Einzel 2, Doppel 3 – die Doppel können das Spiel drehen', () => {
+  // 4er: Heim gewinnt 3 Einzel (6), Gast 1 Einzel und beide Doppel (2 + 6 = 8) → Gast gewinnt 6:8 (nach Spielen gezählt wäre es 3:3)
+  const d = leererBericht('4er');
+  d.einzel.forEach((x, i) => { x.saetze = i < 3 ? [[6, 0], [6, 0], [null, null]] : [[0, 6], [0, 6], [null, null]]; });
+  d.doppel.forEach((x) => { x.saetze = [[3, 6], [4, 6], [null, null]]; });
+  const r = berichtWerten(d);
+  assert.deepEqual(r.summe.punkte, [6, 8]);
+  assert.equal(r.sieger, 'b');
+  // nach den Einzeln 6:2 – noch nicht entschieden (14 möglich, Mehrheit erst ab 8)
+  const e = leererBericht('4er');
+  e.einzel.forEach((x, i) => { x.saetze = i < 3 ? [[6, 0], [6, 0], [null, null]] : [[0, 6], [0, 6], [null, null]]; });
+  const r2 = berichtWerten(e);
+  assert.deepEqual(r2.summe.punkte, [6, 2]);
+  assert.equal(r2.entschieden, false);
+  assert.equal(r2.sieger, null);
+  // 6er: 21 Punkte möglich, 11 entscheiden
+  const f = leererBericht('6er');
+  f.einzel.forEach((x, i) => { if (i < 4) x.saetze = [[6, 0], [6, 0], [null, null]]; });
+  f.doppel[0].saetze = [[6, 0], [6, 0], [null, null]];
+  const r3 = berichtWerten(f);
+  assert.deepEqual(r3.summe.punkte, [11, 0]);
+  assert.equal(r3.entschieden, true);
+  assert.equal(r3.sieger, 'a');
 });

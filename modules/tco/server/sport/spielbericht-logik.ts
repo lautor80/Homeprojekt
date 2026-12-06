@@ -9,7 +9,7 @@
  * Aufstellung: Einzel in der Reihenfolge der Meldeliste (Rang aufsteigend), kein Spieler doppelt; Doppel aus zwei
  * verschiedenen Spielern, jeder Spieler höchstens in einem Doppel, Positionssumme von Doppel 1 an gleichbleibend oder
  * steigend – gezählt wird die Position im Einzel dieser Begegnung, nicht der Meldelisten-Rang (`doppelPosition`).
- * Sieger: Match-Punkte, dann Sätze, dann Spiele.
+ * Sieger: Match-Punkte (Einzel 2, Doppel 3 – wie nuLiga), dann Sätze, dann Spiele.
  */
 
 // Satzprüfung wie in turnier/wertung.ts (satzSieger, tiebreakSieger) – hier ohne Import, damit die Oberfläche die Datei
@@ -159,10 +159,12 @@ export function matchWerten(m: SbMatch): MatchErgebnis {
   return { ...r, saetze: gew, status: 'fertig', sieger: m.sieger };
 }
 
+/** Match-Punkte je gewonnenem Spiel (wie nuLiga): Einzel 2, Doppel 3 – z. B. 4er: 4 Einzel + 2 Doppel = 14 Punkte */
+export const MATCHPUNKTE = { einzel: 2, doppel: 3 } as const;
 export interface Summe { punkte: [number, number]; saetze: [number, number]; spiele: [number, number] }
 const nullSumme = (): Summe => ({ punkte: [0, 0], saetze: [0, 0], spiele: [0, 0] });
-function addieren(t: Summe, e: MatchErgebnis) {
-  if (e.status === 'fertig' && e.sieger) t.punkte[e.sieger === 'a' ? 0 : 1]++;
+function addieren(t: Summe, e: MatchErgebnis, gewicht: number) {
+  if (e.status === 'fertig' && e.sieger) t.punkte[e.sieger === 'a' ? 0 : 1] += gewicht;
   if (e.status !== 'fehler') for (const i of [0, 1]) { t.saetze[i] += e.saetze[i]; t.spiele[i] += e.spiele[i]; }
 }
 
@@ -215,8 +217,8 @@ export function doppelSumme(d: SbDaten, seite: SbSeite, m: SbMatch): { pos: [num
 export function berichtWerten(d: SbDaten, mannschaft: { a?: number | null; b?: number | null } = {}): BerichtAuswertung {
   const einzel = d.einzel.map(matchWerten), doppel = d.doppel.map(matchWerten);
   const summe = nullSumme(), summeEinzel = nullSumme(), summeDoppel = nullSumme();
-  einzel.forEach((e) => { addieren(summe, e); addieren(summeEinzel, e); });
-  doppel.forEach((e) => { addieren(summe, e); addieren(summeDoppel, e); });
+  einzel.forEach((e) => { addieren(summe, e, MATCHPUNKTE.einzel); addieren(summeEinzel, e, MATCHPUNKTE.einzel); });
+  doppel.forEach((e) => { addieren(summe, e, MATCHPUNKTE.doppel); addieren(summeDoppel, e, MATCHPUNKTE.doppel); });
   const alle = [...einzel, ...doppel];
   const fertig = alle.filter((e) => e.status === 'fertig').length, anzahl = alle.length;
   const hinweiseEinzel: string[] = [], hinweiseDoppel: string[] = [];
@@ -271,7 +273,9 @@ export function berichtWerten(d: SbDaten, mannschaft: { a?: number | null; b?: n
     { id: 'zeiten', ok: /^\d{2}:\d{2}$/.test(d.beginn) && /^\d{2}:\d{2}$/.test(d.ende), text: 'Beginn und Ende eingetragen' },
   ];
   const vergleich = (summe.punkte[0] - summe.punkte[1]) || (summe.saetze[0] - summe.saetze[1]) || (summe.spiele[0] - summe.spiele[1]);
-  const entschieden = summe.punkte[0] * 2 > anzahl || summe.punkte[1] * 2 > anzahl;
+  // vorzeitig entschieden: eine Seite hat mehr als die Hälfte aller möglichen Match-Punkte
+  const moeglich = einzel.length * MATCHPUNKTE.einzel + doppel.length * MATCHPUNKTE.doppel;
+  const entschieden = summe.punkte[0] * 2 > moeglich || summe.punkte[1] * 2 > moeglich;
   const sieger = fertig === anzahl || entschieden ? (vergleich > 0 ? 'a' : vergleich < 0 ? 'b' : 'x') : null;
   return {
     einzel, doppel, summe, summeEinzel, summeDoppel, fertig, anzahl, sieger, entschieden, pruefungen, hinweiseEinzel, hinweiseDoppel,

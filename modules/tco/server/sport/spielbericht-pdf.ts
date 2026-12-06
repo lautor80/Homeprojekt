@@ -7,7 +7,7 @@ import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { dat } from '../format.js';
 import { C, kuerzen } from '../pdf/layout.js';
 import type { Verein } from '../verein.js';
-import { berichtWerten, doppelSumme, type MatchErgebnis, type SbMatch, type SbSpieler } from './spielbericht-logik.js';
+import { berichtWerten, doppelSumme, MATCHPUNKTE, type MatchErgebnis, type SbMatch, type SbSpieler } from './spielbericht-logik.js';
 import type { berichtLesen } from './spielbericht.js';
 
 type Bericht = Awaited<ReturnType<typeof berichtLesen>>;
@@ -57,13 +57,13 @@ export async function berichtPdf(b: Bericht, v: Verein): Promise<Buffer> {
     const s = m.saetze[j];
     return s && s[0] != null && s[1] != null ? `${s[0]}:${s[1]}` : '';
   };
-  const werte = (m: SbMatch, e: MatchErgebnis, yy: number) => {
+  const werte = (m: SbMatch, e: MatchErgebnis, yy: number, gewicht: number) => {
     const t = { size: 8.5, color: C.ink, align: 'C' as const };
     p.text(X.s1, yy, satz(m, 0), t); p.text(X.s2, yy, satz(m, 1), t); p.text(X.s3, yy, satz(m, 2), t);
     const fertig = e.status === 'fertig';
     p.text(X.sp, yy, fertig ? `${e.spiele[0]}:${e.spiele[1]}` : '', t);
     p.text(X.sa, yy, fertig ? `${e.saetze[0]}:${e.saetze[1]}` : '', t);
-    p.text(X.pu, yy, fertig ? (e.sieger === 'a' ? '1:0' : '0:1') : '', { ...t, bold: true });
+    p.text(X.pu, yy, fertig ? (e.sieger === 'a' ? `${gewicht}:0` : `0:${gewicht}`) : '', { ...t, bold: true });
     if (m.wertung === 'aufgabe') p.text(X.s3 + 6, yy, 'Aufg.', { size: 6.5, color: C.grau });
   };
   const spieler = (s: SbSpieler | null, xPos: number, xId: number, xName: number, breite: number, yy: number) => {
@@ -84,7 +84,7 @@ export async function berichtPdf(b: Bericht, v: Verein): Promise<Buffer> {
     p.text(X.nr, y, String(i + 1), { size: 8.5, bold: true, color: C.ink });
     spieler(m.a[0], X.hPos, X.hId, X.hName, 63, y);
     spieler(m.b[0], X.gPos, X.gId, X.gName, 63, y);
-    werte(m, w.einzel[i], y);
+    werte(m, w.einzel[i], y, MATCHPUNKTE.einzel);
     p.line(L, y + 2, R, y + 2, C.linie, 0.15);
     y += 6.5;
   });
@@ -101,7 +101,7 @@ export async function berichtPdf(b: Bericht, v: Verein): Promise<Buffer> {
       p.text(xName, y, kuerzen(p, [a?.name, c?.name].filter(Boolean).join(' / '), 8.5, 63), { size: 8.5, color: C.ink });
       p.text(xName, y + 4, [a?.id_nr, c?.id_nr].filter(Boolean).join(' / '), { size: 6.5, color: C.grau });
     }
-    werte(m, w.doppel[i], y);
+    werte(m, w.doppel[i], y, MATCHPUNKTE.doppel);
     p.line(L, y + 6, R, y + 6, C.linie, 0.15);
     y += 10;
   });

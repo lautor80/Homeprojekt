@@ -93,7 +93,7 @@ test('Arbeitsbogen mit Namen: alle Spieler, Sätze, Format 4er, Beginn', () => {
   assert.equal(v.daten.beginn, '17:00');
   assert.equal(v.daten.einzel[0].a[0]!.name, 'Alexander Strauß');
   const w = berichtWerten(v.daten);
-  assert.deepEqual(w.summe.punkte, [6, 0]);
+  assert.deepEqual(w.summe.punkte, [14, 0], 'wie nuLiga: 4 Einzel × 2 + 2 Doppel × 3');
   assert.deepEqual(w.summe.spiele, [72, 22]);
   // Gast-Doppel falsch aufgestellt (Positionen 2+4 vor 1+3) – wie in nuLiga
   assert.equal(w.pruefungen.find((p) => p.id === 'doppel_reihe')!.ok, false);
