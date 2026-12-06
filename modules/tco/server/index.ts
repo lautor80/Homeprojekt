@@ -29,7 +29,7 @@ import { forecastRoutes, P_FORECAST } from './forecast/routes.js';
 import { abschlussRoutes, P_ABSCHLUSS } from './abschluss/routes.js';
 import { dashboardRoutes, P_DASH } from './dashboard/routes.js';
 import { praesentationRoutes, P_PRAES } from './praesentation/routes.js';
-import { sportRoutes, P_SPORT } from './sport/routes.js';
+import { sportRoutes, P_SPORT, P_NA } from './sport/routes.js';
 import { analyseRoutes, P_AN } from './analyse/routes.js';
 import { P_TN, teilnehmerRoutes } from './teilnehmer/routes.js';
 import { P_UP, uploadRoutes } from './upload/routes.js';
@@ -304,6 +304,8 @@ const tco: ServerModule = {
 
     { area: 'Sport', app: 'Spielerdaten (nuLiga)', id: P_SPORT.display, text: 'Spielerdaten anzeigen: ID-Nr. und LK der Mitglieder' },
     { area: 'Sport', app: 'Spielerdaten (nuLiga)', id: P_SPORT.edit, text: 'nuLiga-Mitgliederdaten ablegen und ID-Nr./LK in die Mitglieder übernehmen', requires: [P_SPORT.display] },
+    { area: 'Sport', app: 'nuLiga-Austritte', id: P_NA.display, text: 'nuLiga-Austritte ansehen: ausgetretene Mitglieder, die noch in nuLiga stehen, und Protokoll der Austrittsläufe' },
+    { area: 'Sport', app: 'nuLiga-Austritte', id: P_NA.execute, text: 'nuLiga-Austritte ausführen (Sportwart, einmal im Jahr): Meldelisten prüfen, Ausgetretene freigeben und mit dem Browser-Skript in nuLiga entfernen (Spiellizenz löschen, Mitgliedschaft beenden), von Hand als erledigt markieren', requires: [P_NA.display] },
     { area: 'Sport', app: 'LSVS-Bestandsmeldung', id: P_LSVS.display, text: 'LSVS-Bestandsmeldung ansehen: Übersicht zum Stichtag, Voransicht, Läufe mit Austauschdatei (XML) und Ausdruck herunterladen' },
     { area: 'Sport', app: 'LSVS-Bestandsmeldung', id: P_LSVS.execute, text: 'LSVS-Bestandsmeldung erzeugen: Übersicht bestätigen, Lauf mit Austauschdatei für das LSVSnet anlegen, Ausdruck in Paperless ablegen', requires: [P_LSVS.display] },
     { area: 'Sport', app: 'LSVS-Bestandsmeldung', id: P_LSVS.admin, text: 'Einstellungen der LSVS-Bestandsmeldung pflegen (Vereinsnummer, Ansprechpartner, Fachverbandscode, Software-Schlüssel) – Administration → Einstellungen → TC Oberthal', requires: [P_LSVS.display] },

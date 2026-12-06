@@ -37,6 +37,7 @@ import { P_MAHN } from '../mahnung/logik.js';
 import { aufgaben as vorstandAufgaben, P_VS } from '../vorstand/logik.js';
 import { aufgaben as sponsorenAufgaben, P_SPO } from '../sponsoren/logik.js';
 import { aufgaben as spielberichtAufgaben } from '../sport/spielbericht.js';
+import { aufgaben as nuligaAustrittAufgaben } from '../sport/nuliga-austritt.js';
 
 // Der Typ gehört seit #232 (V2) dem Kern – der Arbeitsvorrat steht auf der Startseite für alle Anwendungen
 export type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
@@ -55,6 +56,8 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   if (can(req, P_IH.display)) out.push(...await ihAufgaben(db));
   // Spielberichte: eingereichte prüfen, geprüfte nach nuLiga (Sportwart); zurückgegebene (Mannschaftsführer)
   out.push(...await spielberichtAufgaben(db, req));
+  // nuLiga-Austritte (Sportwart, 1.1.–15.3.): ausgetretene Mitglieder gesammelt in nuLiga entfernen
+  out.push(...await nuligaAustrittAufgaben(db, req));
   // Zählerstände: überfällige Ablesungen (wer erfassen darf) und Hochrechnungen über dem Jahresziel (wer ansehen darf)
   if (can(req, P_ZAEHLER.display)) out.push(...await zaehlerAufgaben(db, { ablesen: can(req, P_ZAEHLER.edit), ziel: true }, heute()));
   // Inventar: überfällige Rückgaben und fällige Prüfungen/Wartungen (aus dem aktuellen Stand – verschwinden mit Rückgabe bzw. neuem Termin)
