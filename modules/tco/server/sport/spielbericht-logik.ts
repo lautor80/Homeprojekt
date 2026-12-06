@@ -207,6 +207,30 @@ export function doppelPosition(d: SbDaten, seite: SbSeite, p: SbSpieler | null):
   const besser = einzel.filter((x) => x?.rang != null && x.rang < p.rang!).length;
   return Math.min(besser + 1, d.einzel.length);
 }
+/** Schlüssel eines Spielers für den Vergleich: Melde-Pos., ohne Meldeliste der Name */
+export const spielerKey = (p: SbSpieler) => (p.rang != null ? `r${p.rang}` : `n${p.name.trim().toLowerCase()}`);
+
+/**
+ * Bereits vergebene Spieler einer Seite im selben Abschnitt – ohne die Position (i, k) selbst. Im Einzel spielt jeder nur
+ * einmal, im Doppel steht jeder nur in einer Paarung; Einzel und Doppel sind unabhängig (Einzelspieler spielen auch Doppel).
+ */
+export function vergebeneSpieler(d: SbDaten, art: 'einzel' | 'doppel', seite: SbSeite, i: number, k = 0): Set<string> {
+  const out = new Set<string>();
+  d[art].forEach((m, mi) => m[seite].forEach((p, pk) => { if (p && !(mi === i && pk === k)) out.add(spielerKey(p)); }));
+  return out;
+}
+
+/** Spieler zu einem eingegebenen Text: genau „Pos. · Name“, sonst eindeutig über Name oder Melde-Pos. */
+export function spielerZuText<T extends { rang: number | null; name: string }>(text: string, spieler: T[]): T | null {
+  const t = text.trim().toLowerCase();
+  if (!t) return null;
+  const genau = spieler.find((p) => `${p.rang} · ${p.name}`.toLowerCase() === t);
+  if (genau) return genau;
+  if (/^\d{1,3}$/.test(t)) return spieler.find((p) => String(p.rang) === t) ?? null;
+  const treffer = spieler.filter((p) => t.split(/\s+/).every((w) => p.name.toLowerCase().includes(w)));
+  return treffer.length === 1 ? treffer[0] : null;
+}
+
 /** Positionssumme eines Doppels (null, solange ein Spieler oder eine Position fehlt) */
 export function doppelSumme(d: SbDaten, seite: SbSeite, m: SbMatch): { pos: [number | null, number | null]; summe: number | null } {
   const pos: [number | null, number | null] = [doppelPosition(d, seite, m[seite][0]), doppelPosition(d, seite, m[seite][1])];

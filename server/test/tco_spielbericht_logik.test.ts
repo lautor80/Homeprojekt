@@ -194,3 +194,29 @@ test('Meldeliste zur Liga: nuLiga-Kürzel und Jugend-Liga ohne Konkurrenz', () =
   assert.equal(konkurrenzZurLiga(ligaMitKonkurrenz('Neunkirchen/Sulzbach', 'Junioren U15'), listen)?.konkurrenz, 'Junioren U15');
   assert.equal(ligaMitKonkurrenz('Herren 40 Verbandsliga VL 2', 'Herren 40'), 'Herren 40 Verbandsliga VL 2', 'schon enthalten');
 });
+
+test('Spielerauswahl: vergebene Spieler und Suche über den Namen', () => {
+  const d = leererBericht('6er');
+  d.einzel[0].a = [sp(1, 'Alexander Gross')];
+  d.einzel[1].a = [sp(2, 'Torsten Laub')];
+  d.einzel[2].b = [sp(3, 'Gast Drei')];
+  d.einzel[3].a = [{ rang: null, name: 'Freier Name', id_nr: null }];
+  d.doppel[0].a = [sp(1, 'Alexander Gross'), sp(4, 'Timo Hinsberger')];
+  // Einzel 3, Heim: Pos. 1 und 2 sind vergeben, der Gast zählt nicht, das Doppel auch nicht
+  const v = sb.vergebeneSpieler(d, 'einzel', 'a', 2);
+  assert.deepEqual([...v].sort(), ['nfreier name', 'r1', 'r2']);
+  // die eigene Position bleibt wählbar
+  assert.ok(!sb.vergebeneSpieler(d, 'einzel', 'a', 0).has('r1'));
+  assert.ok(sb.vergebeneSpieler(d, 'einzel', 'b', 0).has('r3'));
+  // Doppel: Partner und andere Paarungen, nicht die Einzel
+  assert.deepEqual([...sb.vergebeneSpieler(d, 'doppel', 'a', 0, 1)], ['r1']);
+  assert.deepEqual([...sb.vergebeneSpieler(d, 'doppel', 'a', 1, 0)].sort(), ['r1', 'r4']);
+
+  const liste = [{ rang: 1, name: 'Alexander Gross' }, { rang: 2, name: 'Torsten Laub' }, { rang: 12, name: 'Thorsten Ludwig' }];
+  assert.equal(sb.spielerZuText('2 · Torsten Laub', liste)?.rang, 2);
+  assert.equal(sb.spielerZuText('laub', liste)?.rang, 2);
+  assert.equal(sb.spielerZuText('12', liste)?.rang, 12);
+  assert.equal(sb.spielerZuText('thorsten lud', liste)?.rang, 12);
+  assert.equal(sb.spielerZuText('ors', liste), null, 'mehrdeutig');
+  assert.equal(sb.spielerZuText('', liste), null);
+});
