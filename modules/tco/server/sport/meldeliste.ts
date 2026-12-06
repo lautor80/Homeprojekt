@@ -123,9 +123,32 @@ export function meldelisteLesen(text: string): MeldelisteGelesen {
   return { spieler, fehler, ignoriert, konkurrenz };
 }
 
-/** Konkurrenz zur Liga: die längste Konkurrenz, deren Name in der Liga vorkommt („Herren 40“ in „Herren 40 Verbandsliga“) */
+/**
+ * Kürzel der nuLiga-Spielpläne ausschreiben, damit die Konkurrenz erkannt wird: „Ju U15“ → „Junioren U15“,
+ * „Mä U14“ → „Juniorinnen U14“, „Mixed A LL“ → „Mixed Aktive LL“, „H40“/„D50“ → „Herren 40“/„Damen 50“
+ */
+export function ligaAusgeschrieben(liga: string): string {
+  return sauber(liga)
+    .replace(/\bJu(?:n)?\.?\s*(U\d{1,2})\b/gi, 'Junioren $1')
+    .replace(/\bM(?:ä|ae)(?:d)?\.?\s*(U\d{1,2})\b/gi, 'Juniorinnen $1')
+    .replace(/\bMixed\s+A\b/gi, 'Mixed Aktive')
+    .replace(/\bH\s?(\d{2})\b/g, 'Herren $1')
+    .replace(/\bD\s?(\d{2})\b/g, 'Damen $1');
+}
+
+/** Liga mit Konkurrenz: das Portrait nennt bei Jugend nur den Bezirk („Neunkirchen/Sulzbach“) – Konkurrenz voranstellen */
+export function ligaMitKonkurrenz(liga: string, konkurrenz: string): string {
+  const l = sauber(liga), k = sauber(konkurrenz);
+  if (!k) return l;
+  return konkurrenzZurLiga(l, [{ konkurrenz: k }]) ? l : sauber(`${k} ${l}`);
+}
+
+/**
+ * Konkurrenz zur Liga: die längste Konkurrenz, deren Name in der Liga vorkommt („Herren 40“ in „Herren 40 Verbandsliga“);
+ * Kürzel wie „Ju U15“ oder „Mixed A“ werden vorher ausgeschrieben
+ */
 export function konkurrenzZurLiga<T extends { konkurrenz: string }>(liga: string, listen: T[]): T | null {
-  const l = sauber(liga).toLowerCase();
+  const l = ligaAusgeschrieben(liga).toLowerCase();
   let beste: T | null = null;
   for (const x of listen) {
     const n = sauber(x.konkurrenz).toLowerCase();
