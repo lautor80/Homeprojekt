@@ -1,6 +1,7 @@
 /**
  * Spielberichte (Sport → Spielberichte): Mannschaftsspieltage und Meldelisten aus STB.LIGA.NU übernehmen, je Spieltag
- * den Spielbericht nach dem DTB-Formular erfassen, von beiden Mannschaftsführern freigeben lassen und einreichen.
+ * den Spielbericht nach dem DTB-Formular erfassen, vom Mannschaftsführer der eigenen Mannschaft freigeben lassen (die Freigabe
+ * des Gegners ist freiwillig) und einreichen.
  *
  * Unterkapitel Import (eingefügte Tabelle, wie die Massenanlage im Vereinskalender):
  *  - Spieltage: Spielplan Tag | Datum | Uhrzeit | Nr. | Halle | Platz | Liga | Heim | Gast (`kalender/spielplan.ts`);
@@ -182,9 +183,15 @@ export async function berichtLesen(db: Db, id: number) {
   const [b] = await db`select daten, status, heim_name, heim_am::text, heim_von, gast_name, gast_am::text, gast_von, osr_name, osr_am::text, osr_von,
                               eingereicht_am::text, eingereicht_von, updated_at::text as stand,
                               geprueft_am::text, geprueft_von, nuliga_am::text, nuliga_von, nuliga_hinweis,
-                              rueckgabe_text, rueckgabe_am::text, rueckgabe_von
+                              rueckgabe_text, rueckgabe_am::text, rueckgabe_von,
+                              gegner_email, versand_am::text, versand_an, versand_von, versand_fehler
                          from tco.sb_berichte where spieltag_id = ${id}`;
   const listen = await listenLesen(db);
+  const teams = await db`select heim, gast from tco.sb_spieltage`;
+  const verein = eigenerVereinAus(teams.flatMap((t) => [t.heim as string, t.gast as string]));
+  const eigen = eigeneMannschaften(s, verein, listen).map((m) => (m.team === s.heim ? 'heim' : 'gast') as 'heim' | 'gast');
+  const pflichtSeiten = eigen.length ? eigen : ['heim'];
+  const gegnerSeite = (['heim', 'gast'] as const).find((x) => !pflichtSeiten.includes(x)) ?? null;
   const seite = async (team: string) => {
     const l = listeZu(listen, s.saison, team, s.liga);
     const spieler: (SbSpieler & { lk: number | null; vorname: string; nachname: string })[] = l
@@ -199,6 +206,17 @@ export async function berichtLesen(db: Db, id: number) {
     daten: (b?.daten as SbDaten | undefined) ?? leererBericht(),
     gespeichert: !!b, status: (b?.status ?? 'entwurf') as BerichtStatus, stand: b?.stand ?? null,
     freigaben: { heim: b ? freigabe(b, 'heim') : null, gast: b ? freigabe(b, 'gast') : null, osr: b ? freigabe(b, 'osr') : null },
+    /** Pflicht-Freigaben: die eigene(n) Mannschaft(en); ohne erkannten eigenen Verein die Heimmannschaft */
+    freigabePflicht: (eigen.length ? [...new Set(eigen)] : ['heim']) as ('heim' | 'gast')[],
+    /** Gegner (bekommt den Bericht per E-Mail): die Seite, die nicht zum eigenen Verein gehört; null bei Vereinsduell */
+    gegner: gegnerSeite,
+    gegnerMail: gegnerSeite ? {
+      email: (b?.gegner_email ?? null) as string | null,
+      /** letzte Adresse dieser Gegnermannschaft (Vorschlag) */
+      vorschlag: b?.gegner_email ? null : ((await db`select email from tco.sb_gegner_kontakte where team = ${gegnerSeite === 'heim' ? s.heim : s.gast}`)[0]?.email ?? null) as string | null,
+      gesendet: b?.versand_am ? { am: b.versand_am as string, an: b.versand_an as string, von: (b.versand_von ?? '') as string } : null,
+      fehler: (b?.versand_fehler ?? null) as string | null,
+    } : null,
     eingereicht: b?.eingereicht_am ? { am: b.eingereicht_am, von: b.eingereicht_von } : null,
     geprueft: b?.geprueft_am ? { am: b.geprueft_am as string, von: b.geprueft_von as string } : null,
     nuliga: b?.nuliga_am || b?.nuliga_hinweis ? { am: (b.nuliga_am ?? null) as string | null, von: (b.nuliga_von ?? null) as string | null, hinweis: (b.nuliga_hinweis ?? null) as string | null } : null,
@@ -251,7 +269,8 @@ export async function einreichen(tx: Db, id: number, wer: string): Promise<strin
   const s = await berichtLesen(tx, id);
   const w = berichtWerten(b.daten as SbDaten, { a: s.heim.nr, b: s.gast.nr });
   const offen = w.pruefungen.filter((p) => !p.ok).map((p) => p.text);
-  if (!f.heim_name || !f.gast_name) offen.push('Freigabe durch beide Mannschaftsführer');
+  // Pflicht ist nur die Freigabe der eigenen Mannschaft; die des Gegners ist freiwillig
+  for (const r of s.freigabePflicht) if (!(r === 'heim' ? f.heim_name : f.gast_name)) offen.push(`Freigabe durch den Mannschaftsführer von ${r === 'heim' ? s.spieltag.heim : s.spieltag.gast}`);
   if ((b.daten as SbDaten).osr?.trim() && !f.osr_name) offen.push('Freigabe durch den Oberschiedsrichter');
   if (offen.length) throw new BusinessError(`Der Spielbericht kann noch nicht eingereicht werden:\n– ${offen.join('\n– ')}`);
   await tx`update tco.sb_berichte set status = 'eingereicht', eingereicht_am = now(), eingereicht_von = ${wer},
@@ -500,4 +519,64 @@ export async function aufgaben(db: Db, req: FastifyRequest): Promise<Aufgabe[]> 
     }
   }
   return out;
+}
+
+
+// ---------------------------------------------------------------- Spielbericht an den Gegner (E-Mail mit PDF)
+
+const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+/** E-Mail-Adresse des Gegners setzen oder löschen (auch nach dem Einreichen, solange nicht gesendet werden muss) */
+export async function gegnerMailSetzen(tx: Db, id: number, email: string | null): Promise<string> {
+  const b = await berichtLesen(tx, id);
+  if (!b.gespeichert) throw new BusinessError('Bitte den Spielbericht zuerst sichern.');
+  if (!b.gegner) throw new BusinessError('Bei einem Vereinsduell gibt es keinen Gegner, an den der Bericht geht.');
+  const e = email?.trim().toLowerCase() || null;
+  if (e && !EMAIL.test(e)) throw new BusinessError(`„${email}“ ist keine gültige E-Mail-Adresse.`);
+  await tx`update tco.sb_berichte set gegner_email = ${e}, versand_fehler = null where spieltag_id = ${id}`;
+  if (e) {
+    const team = b.gegner === 'heim' ? b.spieltag.heim : b.spieltag.gast;
+    await tx`insert into tco.sb_gegner_kontakte (team, email) values (${team}, ${e}) on conflict (team) do update set email = excluded.email`;
+  }
+  return e ? (b.status === 'entwurf' ? `E-Mail-Adresse gesichert – der Bericht geht beim Einreichen als PDF an ${e}.` : `E-Mail-Adresse gesichert (${e}).`) : 'E-Mail-Adresse entfernt.';
+}
+
+/**
+ * Bericht als PDF an den Gegner senden (nach dem Einreichen automatisch, sonst „Jetzt senden“). Der Versand läuft nach
+ * der Transaktion; ein Fehler hält das Einreichen nicht auf, steht am Bericht und – über das Mailprotokoll – im
+ * Arbeitsvorrat der Administration. Liefert einen Satz für die Rückmeldung oder null, wenn keine Adresse eingetragen ist.
+ */
+export async function anGegnerSenden(db: Db, id: number, wer: string, senden: (m: {
+  an: string; betreff: string; text: string; dateiname: string; pdf: Buffer; objekt: string;
+}) => Promise<{ status: string; fehler?: string }>, texte: (werte: Record<string, string>) => Promise<{ betreff: string; text: string }>,
+pdf: (b: Awaited<ReturnType<typeof berichtLesen>>) => Promise<Buffer>,
+/** Versandergebnis speichern – mit Änderungsbeleg im Namen des Benutzers (Aufrufer: change()) */
+merken: (fn: (tx: Db) => Promise<unknown>) => Promise<unknown> = (fn) => fn(db)): Promise<string | null> {
+  const b = await berichtLesen(db, id);
+  const an = b.gegnerMail?.email;
+  if (!an) return null;
+  if (b.status === 'entwurf') throw new BusinessError('Gesendet wird der eingereichte Bericht – bitte zuerst einreichen.');
+  const w = berichtWerten(b.daten);
+  const p = w.summe;
+  const datum = b.spieltag.datum.split('-').reverse().join('.');
+  const t = await texte({
+    Heim: b.spieltag.heim, Gast: b.spieltag.gast, Datum: datum, Liga: b.spieltag.liga,
+    Ergebnis: `${p.punkte[0]}:${p.punkte[1]} (Sätze ${p.saetze[0]}:${p.saetze[1]}, Spiele ${p.spiele[0]}:${p.spiele[1]})`,
+    Sieger: w.sieger === 'a' ? b.spieltag.heim : w.sieger === 'b' ? b.spieltag.gast : w.sieger === 'x' ? 'Unentschieden' : 'noch offen',
+  });
+  let fehler: string | null = null;
+  try {
+    const r = await senden({
+      an, betreff: t.betreff, text: t.text, objekt: `SB-${id}`, pdf: await pdf(b),
+      dateiname: `Spielbericht ${datum} ${b.spieltag.heim} - ${b.spieltag.gast}.pdf`.replace(/[^\wäöüÄÖÜß .()-]/g, '_'),
+    });
+    if (r.status !== 'gesendet') fehler = r.fehler || `Status ${r.status}`;
+  } catch (e) { fehler = (e as Error).message; }
+  if (fehler) {
+    const f = fehler.slice(0, 500);
+    await merken((tx) => tx`update tco.sb_berichte set versand_fehler = ${f} where spieltag_id = ${id}`);
+    return `Die E-Mail an ${an} wurde nicht gesendet: ${fehler}`;
+  }
+  await merken((tx) => tx`update tco.sb_berichte set versand_am = now(), versand_an = ${an}, versand_von = ${wer}, versand_fehler = null where spieltag_id = ${id}`);
+  return `Spielbericht als PDF an ${an} gesendet.`;
 }

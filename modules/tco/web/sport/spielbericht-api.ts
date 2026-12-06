@@ -47,6 +47,11 @@ export interface BerichtAntwort {
   heim: Seite; gast: Seite;
   daten: SbDaten; gespeichert: boolean; status: BerichtStatus; stand: string | null;
   freigaben: { heim: Freigabe | null; gast: Freigabe | null; osr: Freigabe | null };
+  /** Pflicht-Freigaben (eigene Mannschaft); die des Gegners ist freiwillig */
+  freigabePflicht?: ('heim' | 'gast')[];
+  /** Gegner (bekommt den Bericht als PDF per E-Mail); null bei Vereinsduell */
+  gegner?: 'heim' | 'gast' | null;
+  gegnerMail?: { email: string | null; vorschlag: string | null; gesendet: { am: string; an: string; von: string } | null; fehler: string | null } | null;
   eingereicht: { am: string; von: string } | null;
   geprueft: { am: string; von: string } | null;
   nuliga: { am: string | null; von: string | null; hinweis: string | null } | null;

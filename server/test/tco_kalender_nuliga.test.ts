@@ -73,6 +73,10 @@ test('nuLiga: Wintertabelle mit Halle und Platz', () => {
   assert.equal(b.bemerkung, 'ursprünglich am 24.10. 18:00');
   assert.equal(eigeneAnlage(b), false);
   assert.equal(imSommer(b.datum), false);
+  // Winter: Kalender ja, ohne Sperre – Ort mit Halle und Hallenplätzen
+  const t = medenTexte(b, { altersklasse: 'Damen', name: 'Damen 1', groesse: 4 }, '', null);
+  assert.equal(t.ort, 'Halle Illingen | Plätze 1+2');
+  assert.doesNotMatch(t.beschreibung, /^Plätze:/);
 });
 
 test('Sommerregel, Plätze und Dauer je Spielstärke', () => {

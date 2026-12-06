@@ -1,10 +1,11 @@
 /**
- * Medenspiele aus nuLiga übernehmen (Job „tco.kalender.nuliga“): Heimspiele im Sommer werden als Vereinskalender-Einträge
- * (Art „Mannschaft / Spieltag“) angelegt bzw. nachgeführt und die nötigen Freiplätze als Sperrzeit „Medenspiel <Altersklasse>“
- * in der Platzverwaltung geblockt (feste Belegung, Quelle NULIGA, Schlüssel = Liga + Spiel-Nr.).
+ * Medenspiele aus nuLiga übernehmen (Job „tco.kalender.nuliga“): alle Heimspiele des ganzen Jahres (Sommer und Winter)
+ * werden als Vereinskalender-Einträge (Art „Mannschaft / Spieltag“) angelegt bzw. nachgeführt. Nur vom 1. Mai bis
+ * 30. September und nur auf der eigenen Anlage werden die nötigen Freiplätze (Plätze 1–5, nie die Halle) als Sperrzeit
+ * „Medenspiel <Altersklasse>“ in der Platzverwaltung geblockt (feste Belegung, Quelle NULIGA, Schlüssel = Liga + Spiel-Nr.).
  *
- * - Abruf ohne Anmeldung von der öffentlichen Seite „Begegnungen“ (je Sommer-Mannschaft, nur Heimspiele).
- * - Wintertermine werden nicht angefasst (sie werden von Hand gepflegt).
+ * - Abruf ohne Anmeldung von der öffentlichen Seite „Begegnungen“ (je Mannschaft aller Runden, nur Heimspiele).
+ * - Von Hand angelegte Einträge (Massenanlage: gleicher Beginn, „Spiel-Nr. …“) werden übernommen statt doppelt angelegt.
  * - Verlegt: Kalendereintrag und Sperre wandern mit. Zurückgezogen oder nicht mehr im Spielplan: Eintrag abgesagt, Sperre inaktiv.
  * - Von Hand geänderte Plätze einer Sperre bleiben, solange es genug sind und sie nicht anderweitig belegt sind.
  * - Bestehende Buchungen werden nie storniert – Konflikte stehen im Laufprotokoll.
@@ -38,8 +39,8 @@ export interface NuligaStand {
   portraits?: Map<string, NuPortrait>;
 }
 
-/** relevante Begegnungen: Sommer, ab heute, nicht zurückgezogen */
-const relevant = (b: NuBegegnung, heute: string) => b.datum >= heute && imSommer(b.datum) && !b.entfaellt;
+/** relevante Begegnungen: ab heute, nicht zurückgezogen (ganzes Jahr) */
+const relevant = (b: NuBegegnung, heute: string) => b.datum >= heute && !b.entfaellt;
 
 /** Spielerlisten aller beteiligten Mannschaften (Heim und Gast) der relevanten Begegnungen lesen */
 export async function portraitsAbrufen(stand: NuligaStand, heute: string, log: (t: string) => void = () => {}): Promise<void> {
@@ -63,7 +64,7 @@ export async function portraitsAbrufen(stand: NuligaStand, heute: string, log: (
 
 /** Sommer-Mannschaften und ihre Heimspiele im Zeitraum abrufen (je Mannschaft eine Anfrage, kurze Pause dazwischen) */
 export async function nuligaAbrufen(von: string, bis: string, log: (t: string) => void = () => {}): Promise<NuligaStand> {
-  const mannschaften = mannschaftenLesen(await holen()).filter((m) => /^sommer/i.test(m.saison));
+  const mannschaften = mannschaftenLesen(await holen());   // alle Runden (Sommer und Winter)
   const spiele: NuligaStand['spiele'] = [];
   const fehler: string[] = [];
   for (const m of mannschaften) {
@@ -154,13 +155,13 @@ export async function spielberichtDaten(tx: Db, stand: NuligaStand, heute: strin
 export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: string, wer: string): Promise<AbgleichErgebnis> {
   const r: AbgleichErgebnis = { neu: 0, geaendert: 0, unveraendert: 0, abgesagt: 0, gesperrt: 0, ohneSperre: 0, warnungen: [], protokoll: [] };
   const alle = await plaetzeLesen(tx, true);
-  const frei = alle.filter((p) => p.art === 'FREI');
+  const frei = alle.filter((p) => p.art === 'FREI');   // nur Freiplätze (Plätze 1–5), nie die Halle
   const gruppen = (await gruppenLesen(tx)).filter((g) => g.aktiv);
   const gesehen = new Set<string>();
   const spiele = [...stand.spiele].sort((a, b) => `${a.b.datum}${a.b.uhrzeit}`.localeCompare(`${b.b.datum}${b.b.uhrzeit}`));
 
   for (const { m, b } of spiele) {
-    if (b.datum < heute || !imSommer(b.datum)) continue;           // Winter und Vergangenes: nicht anfassen
+    if (b.datum < heute) continue;                                   // Vergangenes nicht anfassen
     const key = begegnungSchluessel(b);
     if (gesehen.has(key)) continue;
     gesehen.add(key);
@@ -179,7 +180,7 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
     const n = bedarf(m.groesse);
     let sperre: { von: string; bis: string } | null = null;
     let zuordnung: number[] = [];
-    if (eigeneAnlage(b) && b.uhrzeit && frei.length) {
+    if (imSommer(b.datum) && eigeneAnlage(b) && b.uhrzeit && frei.length) {   // Sperre nur Mai–September, nur Freiplätze
       sperre = { von: b.uhrzeit, bis: sperrEnde(b.uhrzeit, n.stunden) };
       const belegt = (await belegungLesen(tx, frei, b.datum, b.datum))
         .filter((x) => !x.reserviert && x.datum === b.datum)
@@ -202,7 +203,7 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
     } else {
       r.ohneSperre++;
       if (block?.aktiv) await tx`update tco.platzbelegungen set aktiv = false where id = ${block.id}`;
-      if (eigeneAnlage(b) && !b.uhrzeit) r.warnungen.push(`${tag}: keine Uhrzeit in nuLiga – Plätze nicht gesperrt.`);
+      if (imSommer(b.datum) && eigeneAnlage(b) && !b.uhrzeit) r.warnungen.push(`${tag}: keine Uhrzeit in nuLiga – Plätze nicht gesperrt.`);
     }
 
     // Kalendereintrag
@@ -264,7 +265,7 @@ export async function nuligaLauf(
 ): Promise<string> {
   const z = suchzeitraum(heute);
   const stand = await nuligaAbrufen(z.von, z.bis, (t) => log(t));
-  if (!stand.mannschaften.length) throw new Error('In nuLiga wurden keine Sommer-Mannschaften des TC Oberthal gefunden (Seite geändert?).');
+  if (!stand.mannschaften.length) throw new Error('In nuLiga wurden keine Mannschaften des TC Oberthal gefunden (Seite geändert?).');
   const vollstaendig = stand.vollstaendig;
   await portraitsAbrufen(stand, heute, (t) => log(t));
   stand.vollstaendig = vollstaendig;   // fehlende Spielerlisten sagen keine Spiele ab
@@ -272,8 +273,8 @@ export async function nuligaLauf(
   const r = await imTx((tx) => medenspieleAbgleichen(tx, stand, heute, wer));
   for (const p of r.protokoll) log(p);
   for (const w of r.warnungen) log(w, 'warnung');
-  const sommer = stand.spiele.filter((s) => imSommer(s.b.datum) && s.b.datum >= heute).length;
-  return `${sommer} Sommer-Heimspiel(e) in nuLiga: ${r.neu} neu, ${r.geaendert} geändert, ${r.unveraendert} unverändert, ${r.abgesagt} abgesagt; `
+  const anzahl = stand.spiele.filter((s) => s.b.datum >= heute).length;
+  return `${anzahl} Heimspiel(e) in nuLiga: ${r.neu} neu, ${r.geaendert} geändert, ${r.unveraendert} unverändert, ${r.abgesagt} abgesagt; `
     + `${r.gesperrt} mit Platzsperre${r.ohneSperre ? `, ${r.ohneSperre} ohne` : ''}`
     + `${r.meldelisten ? `; Spielberichte: ${r.spieltage} Spieltag(e), Spieler von ${r.meldelisten} Mannschaft(en)` : ''}`
     + `${r.warnungen.length ? ` – ${r.warnungen.length} Hinweis(e) im Protokoll` : ''}.`;

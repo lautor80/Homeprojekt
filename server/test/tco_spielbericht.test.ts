@@ -119,7 +119,9 @@ test('Spielbericht: erfassen, freigeben, Änderung setzt Freigaben zurück, einr
   // einreichen ohne Freigaben → Liste der offenen Punkte
   const e1 = await call('POST', `${B}/${spieltag}/einreichen`);
   assert.equal(e1.status, 400);
-  assert.match(e1.body.message, /beide Mannschaftsführer/);
+  assert.match(e1.body.message, /Freigabe durch den Mannschaftsführer von TC Oberthal 1/);
+  assert.doesNotMatch(e1.body.message, /TC Spielstadt/, 'die Freigabe des Gegners ist freiwillig');
+  assert.deepEqual((await call('GET', `${B}/${spieltag}`)).body.freigabePflicht, ['heim']);
 
   assert.equal((await call('POST', `${B}/${spieltag}/freigabe`, { rolle: 'heim', name: 'Max Muster' })).status, 200);
   assert.equal((await call('POST', `${B}/${spieltag}/freigabe`, { rolle: 'gast', name: 'Gerd Gast' })).status, 200);
@@ -241,7 +243,10 @@ test('Ablauf: Mannschaftsführer nur eigene Mannschaft, Sportwart prüft/gibt zu
   assert.equal(l.body.zeilen.find((x: { id: number }) => x.id === spieltag).darf, true);
   assert.equal((await mf('GET', `${B}/${spieltag}`)).body.darf, true);
   assert.equal((await mf('PUT', `${B}/${spieltag}`, { daten })).status, 200);
-  for (const rolle of ['heim', 'gast']) assert.equal((await mf('POST', `${B}/${spieltag}/freigabe`, { rolle, name: 'Max Kapitän' })).status, 200);
+  assert.equal((await mf('POST', `${B}/${spieltag}/freigabe`, { rolle: 'heim', name: 'Max Kapitän' })).status, 200);
+  // ohne Freigabe des Gegners (Gast) einreichen
+  assert.equal((await mf('POST', `${B}/${spieltag}/freigabe`, { rolle: 'gast', name: null })).status, 200);
+  assert.equal((await mf('GET', `${B}/${spieltag}`)).body.freigaben.gast, null);
   const e = await mf('POST', `${B}/${spieltag}/einreichen`);
   assert.equal(e.status, 200, JSON.stringify(e.body));
   assert.equal((await mf('POST', `${B}/${spieltag}/pruefen`)).status, 403);
@@ -315,6 +320,41 @@ test('Ablauf: Mannschaftsführer nur eigene Mannschaft, Sportwart prüft/gibt zu
   assert.equal((await call('POST', `${B}/${spieltag}/uebertragen`, { uebertragen: true })).status, 200);
   assert.match((await call('POST', `${B}/nuliga/lauf`, {})).body.message, /keine geprüften/);
   if (alt) process.env.PORTAL_URL = alt;
+});
+
+test('Spielbericht an den Gegner: E-Mail eintragen, Vorschlag beim nächsten Spiel, Versand mit Fehler ohne Mailversand', async () => {
+  let b = await call('GET', `${B}/${spieltag}`);
+  assert.equal(b.body.gegner, 'gast', 'Heimspiel: der Gast bekommt den Bericht');
+  assert.deepEqual([b.body.gegnerMail.email, b.body.gegnerMail.vorschlag, b.body.gegnerMail.gesendet], [null, null, null]);
+  assert.equal((await call('POST', `${B}/${spieltag}/gegner-senden`)).status, 400, 'ohne Adresse');
+  const falsch = await call('POST', `${B}/${spieltag}/gegner-email`, { email: 'kein-mail' });
+  assert.equal(falsch.status, 400);
+  assert.match(falsch.body.message, /keine gültige E-Mail-Adresse/);
+  const ok = await call('POST', `${B}/${spieltag}/gegner-email`, { email: ' Kapitaen@Spielstadt.example ' });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  b = await call('GET', `${B}/${spieltag}`);
+  assert.equal(b.body.gegnerMail.email, 'kapitaen@spielstadt.example');
+  assert.equal(b.body.freigaben.gast, null, 'Freigaben bleiben unberührt');
+  // Mailversand ist im Test nicht eingerichtet: Fehler am Bericht und im Mailprotokoll, keine Ausnahme
+  const s = await call('POST', `${B}/${spieltag}/gegner-senden`);
+  assert.equal(s.status, 200, JSON.stringify(s.body));
+  assert.match(s.body.text, /nicht gesendet: .*nicht eingerichtet/);
+  b = await call('GET', `${B}/${spieltag}`);
+  assert.match(b.body.gegnerMail.fehler, /nicht eingerichtet/);
+  assert.equal(b.body.gegnerMail.gesendet, null);
+  const [p] = await sql`select count(*)::int as n from core.mail_protokoll where anwendung = 'Spielbericht' and objekt = ${`SB-${spieltag}`}`;
+  assert.equal(p.n, 1);
+  const [beleg] = await sql`select username from core.change_header where action = 'SB_GEGNER_VERSAND' order by id desc limit 1`;
+  assert.equal(beleg.username, 'admin', 'Änderungsbeleg im Namen des Benutzers');
+  // nächstes Spiel gegen dieselbe Mannschaft (dort Heim): Adresse wird vorgeschlagen
+  const l = await call('GET', `${B}/spieltage`);
+  const rueck = l.body.zeilen.find((z: { heim: string }) => z.heim === 'TC Spielstadt 2');
+  const r2 = await call('GET', `${B}/${rueck.id}`);
+  assert.equal(r2.body.gegner, 'heim');
+  assert.equal(r2.body.gegnerMail.vorschlag, 'kapitaen@spielstadt.example');
+  assert.equal((await call('POST', `${B}/${rueck.id}/gegner-email`, { email: 'x@y.example' })).status, 400, 'erst sichern');
+  // entfernen
+  assert.match((await call('POST', `${B}/${spieltag}/gegner-email`, { email: null })).body.text, /entfernt/);
 });
 
 test('Rechte: Sportwart bekommt alle Rechte der App, Mannschaftsführer ansehen und eigene', async () => {

@@ -98,7 +98,10 @@ export function Spielbericht() {
   const gesperrt = !edit || eingereicht || busy;
   const aendern = (fn: (x: SbDaten) => void) => { const n = structuredClone(d); fn(n); setD(n); setDirty(true); };
   const fehlt = w.pruefungen.filter((p) => !p.ok);
-  const freigabeFehlt = !r.freigaben.heim || !r.freigaben.gast || (!!d.osr.trim() && !r.freigaben.osr);
+  // Pflicht ist nur die Freigabe der eigenen Mannschaft (vom Server); die des Gegners ist freiwillig
+  const pflicht = r.freigabePflicht ?? ['heim'];
+  const freigabeFehlt = pflicht.some((p) => !r.freigaben[p]) || (!!d.osr.trim() && !r.freigaben.osr);
+  const pflichtText = pflicht.map((p) => (p === 'heim' ? st.heim : st.gast)).join(' und ');
   const bereit = w.vollstaendig && !freigabeFehlt && !dirty && r.gespeichert;
 
   async function aktion(fn: () => Promise<{ text: string }>, naechster = false) {
@@ -355,16 +358,17 @@ export function Spielbericht() {
 
       <Section title="Freigabe statt Unterschrift">
         <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>
-          Den gesicherten Bericht bestätigen beide Mannschaftsführer mit ihrem Namen – der Gast z. B. hier am Gerät. Wird danach etwas geändert,
-          werden die Freigaben zurückgesetzt. Der Oberschiedsrichter gibt nur frei, wenn einer eingetragen ist.
+          Den gesicherten Bericht bestätigt der Mannschaftsführer der eigenen Mannschaft mit seinem Namen. Die Freigabe des Gegners ist freiwillig
+          (z. B. hier am Gerät). Wird danach etwas geändert, werden die Freigaben zurückgesetzt. Der Oberschiedsrichter gibt nur frei, wenn einer eingetragen ist.
         </Text>
         <div className="portal-spb__drei">
           {([['heim', 'Mannschaftsführer Heim', st.heim], ['gast', 'Mannschaftsführer Gast', st.gast], ['osr', 'Oberschiedsrichter', d.osr || 'nicht angesetzt']] as const).map(([rolle, titel, unter]) => {
             const f = r.freigaben[rolle];
             const unnoetig = rolle === 'osr' && !d.osr.trim() && !f;
+            const freiwillig = rolle !== 'osr' && !pflicht.includes(rolle);
             return (
               <div key={rolle} className={`portal-spb__karte${f ? ' portal-spb__karte--ok' : ''}`}>
-                <div className="portal-spb__label">{titel}</div>
+                <div className="portal-spb__label">{titel}{freiwillig ? ' · freiwillig' : rolle !== 'osr' ? ' · Pflicht' : ''}</div>
                 <div className="portal-muted portal-small">{unter}</div>
                 {f ? (
                   <>
@@ -386,12 +390,17 @@ export function Spielbericht() {
         </div>
       </Section>
 
+      {r.gegner && r.gegnerMail && (
+        <GegnerMail id={String(id)} r={r} team={r.gegner === 'heim' ? st.heim : st.gast} gast={r.gegner === 'gast'}
+                    darf={(edit || r.pruefen) && r.gespeichert} busy={busy} aktion={aktion} />
+      )}
+
       <Section title="Einreichen" actions={edit ? (r.status === 'eingereicht'
         ? <Button icon="undo" disabled={busy} onClick={() => setFrage('zuruecknehmen')}>Einreichung zurücknehmen</Button>
         : r.status === 'entwurf' ? <Button design="Emphasized" icon="paper-plane" disabled={busy || !bereit} onClick={() => setFrage('einreichen')}>Beim Sportwart einreichen</Button> : undefined) : undefined}>
         <ul className="portal-spb__pruefung">
           {w.pruefungen.map((p) => <li key={p.id} className={p.ok ? 'ok' : ''}><Icon name={p.ok ? 'accept' : 'circle-task'} />{p.text}</li>)}
-          <li className={!freigabeFehlt ? 'ok' : ''}><Icon name={!freigabeFehlt ? 'accept' : 'circle-task'} />Freigabe durch beide Mannschaftsführer{d.osr.trim() ? ' und den OSR' : ''}</li>
+          <li className={!freigabeFehlt ? 'ok' : ''}><Icon name={!freigabeFehlt ? 'accept' : 'circle-task'} />Freigabe durch den Mannschaftsführer von {pflichtText}{d.osr.trim() ? ' und den OSR' : ''}</li>
           {dirty && <li><Icon name="circle-task" />Änderungen sichern</li>}
         </ul>
         {!eingereicht && fehlt.length === 0 && !freigabeFehlt && !dirty && (
@@ -436,5 +445,38 @@ export function Spielbericht() {
                      text="Der Bericht wird wieder ein Entwurf und kann geändert werden. Ein bereits weitergegebenes PDF bitte ersetzen."
                      onConfirm={() => { setFrage(null); aktion(() => api.post<{ text: string }>(`${SB}/${id}/zuruecknehmen`)); }} onCancel={() => setFrage(null)} />
     </AppPage>
+  );
+}
+
+/** Spielbericht an den Gegner: E-Mail-Adresse nach Spielende eintragen, beim Einreichen geht das PDF dorthin */
+function GegnerMail({ id, r, team, gast, darf, busy, aktion }: {
+  id: string; r: BerichtAntwort; team: string; gast: boolean; darf: boolean; busy: boolean;
+  aktion: (fn: () => Promise<{ text: string }>) => Promise<void>;
+}) {
+  const g = r.gegnerMail!;
+  const [email, setEmail] = useState(g.email ?? g.vorschlag ?? '');
+  useEffect(() => { setEmail(g.email ?? g.vorschlag ?? ''); }, [g.email, g.vorschlag]);
+  const geaendert = (email.trim().toLowerCase() || null) !== (g.email ?? null);
+  const speichern = () => aktion(() => api.post<{ text: string }>(`${SB}/${id}/gegner-email`, { email: email.trim() || null }));
+  return (
+    <Section title={gast ? 'Spielbericht an den Gast' : 'Spielbericht an den Gegner'}>
+      <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>
+        Nach Spielende die E-Mail-Adresse von {team} eintragen (z. B. des Mannschaftsführers). Beim Einreichen geht der Spielbericht
+        als PDF dorthin – eine Freigabe durch {gast ? 'die Gäste' : 'den Gegner'} ist dafür nicht nötig.
+      </Text>
+      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <Input type="Email" value={email} disabled={!darf || busy} placeholder="name@beispiel.de" accessibleName={`E-Mail-Adresse ${team}`}
+               onInput={(e) => setEmail(e.target.value)} style={{ width: 'min(24rem, 100%)' }} />
+        <Button disabled={!darf || busy || !geaendert} onClick={speichern}>{email.trim() ? 'Adresse sichern' : 'Adresse entfernen'}</Button>
+        {g.email && r.status !== 'entwurf' && (
+          <Button icon="email" design={g.gesendet ? 'Transparent' : 'Emphasized'} disabled={!darf || busy || geaendert}
+                  onClick={() => aktion(() => api.post<{ text: string }>(`${SB}/${id}/gegner-senden`))}>{g.gesendet ? 'Erneut senden' : 'Jetzt senden'}</Button>
+        )}
+      </div>
+      {!g.email && g.vorschlag && <Text className="portal-muted portal-small">Vorschlag aus dem letzten Spiel gegen {team} – mit „Adresse sichern“ übernehmen.</Text>}
+      {g.gesendet && <MessageStrip design="Positive" hideCloseButton style={{ marginTop: '0.5rem' }}>Gesendet am {zeitpunkt(g.gesendet.am)} an {g.gesendet.an}{g.gesendet.von ? ` (von ${g.gesendet.von})` : ''}.</MessageStrip>}
+      {g.fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginTop: '0.5rem' }}>Nicht gesendet: {g.fehler}</MessageStrip>}
+      {g.email && r.status === 'entwurf' && !g.fehler && <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.35rem' }}>Wird beim Einreichen an {g.email} gesendet.</Text>}
+    </Section>
   );
 }

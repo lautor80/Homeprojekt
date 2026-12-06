@@ -106,6 +106,6 @@ export async function erfassungsbogenPdf(b: Bericht, v: Verein, format: SbFormat
   liste(b.heim, 196, 'MELDELISTE HEIM');
   liste(b.gast, 243, 'MELDELISTE GAST');
 
-  p.text(L, 204, `${v.name} · Erfassungsbogen – kein amtlicher Spielbericht. Der Spielbericht entsteht im Portal und wird von beiden Mannschaftsführern freigegeben.`, { size: 6.5, color: C.grau });
+  p.text(L, 204, `${v.name} · Erfassungsbogen – kein amtlicher Spielbericht. Der Spielbericht entsteht im Portal und wird vom eigenen Mannschaftsführer freigegeben.`, { size: 6.5, color: C.grau });
   return p.render();
 }
