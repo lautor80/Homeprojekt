@@ -1,0 +1,9 @@
+# Diagramm-Baukasten
+
+fertig (Menü TC Oberthal → Vorstand → **Diagramm-Baukasten**, `/tco/diagramm-baukasten`; Rechte `tco.baukasten:display` ansehen/Voransicht, `tco.baukasten:edit` anlegen, `tco.baukasten:excel` aus Excel einfügen; Funktionsschalter *Eigene Diagramme in Präsentationen und Folien*, *Eigene Diagramme anlegen*, *Aus Excel einfügen*; Migration `135_diagramm_baukasten.sql`, Code `modules/tco/server/baukasten` und `modules/tco/web/baukasten`, Doku [docs/baukasten/README.md](../baukasten/README.md)): eigene Diagramme aus bis zu 8 **Reihen** – Kennzahlen/berechnete Felder der **Eigenen Werte** mit Gruppierung nach Zeit und Monatsreihen der Vereinsübersicht (Mitglieder, Finanzen, Clubhaus, Haushaltsplan); nur Reihen, deren Quelle man lesen darf.
+
+Je Reihe an/aus, **Linie oder Säule**, **linke oder rechte Achse**, Farbe aus der Palette der Vereinsübersicht, gestrichelt; **Zeitraum** Jahr (der Sitzung) bzw. letzte 12/24 Monate, **Raster** Monat/Quartal/Jahr (Bestand: letzter Wert, Fluss: Summe), Optionen **Werte zeigen**, **Vorjahr gestrichelt**, **Säulen stapeln**, **Ziellinie**. Live-Voransicht (Legende klickbar, Tooltip), *Werte als Tabelle*, *Sichern*, *Auf Folie*. Gesichert wird nur die Definition; im **Katalog der Präsentationen** Bereich „Eigene Diagramme“ (`ED_<id>`) – Folien-Pflegemaske, Sammelkorb, „Zur Folie“, Platzhalter –, Werte beim Erzeugen frisch und mit den Rechten des Betrachters.
+
+PowerPoint: Kombidiagramm mit Sekundärachse, gestapelten Säulen, Datenbeschriftungen, gestrichelter Ziellinie und Vorjahr; Säulen an der rechten Achse werden als Linie gezeichnet.
+
+**Aus Excel einfügen:** kopierte Tabelle (Tab-getrennt, deutsche Zahlen) → Diagramm mit festen Werten direkt auf eine Folie. Tests `server/test/tco_diagramm_baukasten_logik.test.ts` (ohne Datenbank) und `server/test/tco_diagramm_baukasten.test.ts`

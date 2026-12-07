@@ -1,0 +1,7 @@
+# Sicherung: Überwachung und geprüfte Datenbank-Sicherung (Prüfung 07.12.2026)
+
+**Arbeitsvorrat nennt die Ursache** (`exportHinweis` in `server/src/backup-export.ts`): Ist der Nextcloud-Export eingerichtet, der Job *Nextcloud-Export der Sicherung* aber **nicht eingeplant**, steht dort „Täglicher Nextcloud-Export ist nicht eingeplant“ mit dem Datum der letzten erfolgreichen Sicherung und Sprung zu *Administration → System → Jobs* – bisher erschien das nur als „Keine aktuelle Sicherung“ mit dem Text „läuft …“.
+
+**Hängender Lauf:** Ein von Hand gestarteter Export, den ein Neustart unterbricht, blieb ohne eingeplanten Job für immer auf „läuft …“; der Server vermerkt ihn jetzt beim Start als abgebrochen (`abbruchBeimStart`, `server/src/index.ts`) – mit eingeplantem Job erkennt und wiederholt der Job ihn wie bisher. **Nächtliche Datenbank-Sicherung** (`backup/backup.sh`, ebenso die eingebetteten Skripte in `portainer-stack*.yml`): Die fertige Sicherung wird vor dem Ablegen geprüft (`pg_restore --list` liest das Inhaltsverzeichnis, leere Datei = Fehler); eine unlesbare Sicherung wird verworfen und gemeldet, **alte Sicherungen werden nur nach einer gelungenen neuen aufgeräumt**, `backup.sh now` meldet den Fehlschlag über den Rückgabewert (ein Update über `update.sh` bricht dann vor dem Umbau ab).
+
+Bleibt die nächtliche Sicherung aus (jüngste Datei älter als 36 Stunden), steht „Nächtliche Datenbank-Sicherung ist ausgeblieben“ im Arbeitsvorrat (Administration). Tests `server/test/backup_export.test.ts`, `server/test/backup_skript.test.ts`.

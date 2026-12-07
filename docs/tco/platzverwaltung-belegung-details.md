@@ -1,0 +1,5 @@
+# Platzverwaltung → Belegung: Details
+
+**Doppelklick auf eine Buchung = Details** (einfacher Klick öffnet wie bisher „ändern“, der Dialog hat dazu den Knopf *Details*): Termin, Buchungsnummer, Art (Einzel/Abo), Notiz; Kunde, Spieler, Mitglied mit Nummer und Kontakt (über den Benutzer der Buchung, sonst über den EP3-Kunden), Benutzer; Preis, abgerechnet, Hallenrechnung(en) mit Status; bei Abos die Serie (Zeitraum, aktive/kommende/abgerechnete/stornierte Termine); gebucht wann und von wem, geändert, Storno mit Grund. Von dort *Bearbeiten* und *Kopieren…* (Termin-Dialog). **Abo-Reservierungen** („Reserviert · Abo …“: Stunde mit offenem Abo-Wunsch der laufenden Abo-Saison, noch kein Abo) sind jetzt anklickbar und zeigen den Abo-Wunsch – für wen, Bestätigung oder Bewerbung, Stand, Saison, Eingang, Angebot, Vorjahres-Abo – mit *Zur Abo-Saison* (Reiter *Abo-Saison* der Platzverwaltung); Reservierungen „wird gerade gebucht“ (fremde Sitzung) bleiben ohne Details.
+
+Code `platz/details.ts`, `GET /platz/admin/buchung/:bid?datum=` (`tco.platz:admin`), Abo-Wunsch im Feld `wunsch` von `GET /platz/admin/tag`. Test `server/test/tco_platz.test.ts`

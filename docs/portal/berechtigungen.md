@@ -1,0 +1,3 @@
+# Berechtigungen
+
+Rollen aus Berechtigungen „Objekt:Aktivität“, Module bringen ihre Berechtigungen selbst mit; Seitenleiste, Startseite und Seiten zeigen nur, wofür der Benutzer berechtigt ist – Rollenänderungen wirken in offenen Sitzungen ohne Neuanmeldung (Abgleich bei „Keine Berechtigung“, beim Zurückkehren in den Tab und jede Minute); Rollen lassen sich für einen **Zeitraum deaktivieren** (von/bis, bis leer = unbefristet, mit Grund) – dann gewähren sie keinem Benutzer Berechtigungen, die Zuordnungen bleiben erhalten und wirken nach Ablauf automatisch wieder (Administratorrolle ausgenommen)

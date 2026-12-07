@@ -1,0 +1,3 @@
+# Platz buchen → Meine Rechnungen
+
+*Meine Buchungen → Rechnungen*: Die **aktuelle Rechnung** (noch nicht versendet oder offen) zeigt alle Positionen als aufklappbaren **Baum** – Gruppen *Abo*, *Einzelbuchungen*, *Weitere Positionen* mit Anzahl und Summe, darunter je Position Wochentag/Datum/Uhrzeit, Menge × Einzelpreis und Betrag; stornierte Positionen durchgestrichen. So ist die Rechnung schon vor dem Versand nachvollziehbar, auch wenn es noch kein Dokument gibt. Frühere Rechnungen bleiben nach Jahren gegliedert. Ohne Kontierung; nur eigene Rechnungen (`GET /platz/rechnungen`, `modules/tco/server/platz/rechnungsbaum.ts`).

@@ -1,0 +1,9 @@
+# Platzverwaltung → Abos
+
+Der Reiter **Abos** listet alle laufenden Abos – im Portal angelegte **und aus EP3 übernommene** (Spalte *Herkunft*; bisher nur Portal-Abos, daher „Abos (0)“) – laufende zuerst, beendete nur bis 180 Tage nach dem letzten Termin. *Beenden* geht auch bei EP3-Abos; die Stornos bleiben bei einem erneuten EP3-Import erhalten (`storno_portal`). `abosLesen`/`aboBeenden` in `platz/logik.ts`, Test `server/test/tco_platz.test.ts`.
+
+**Filter und Varianten:** Filterleiste über der Tabelle – Suche (Mitglied, Abo-Nr., Notiz), *Status* (alle / laufend = noch kommende Termine / beendet), *Herkunft* (Portal/EP3), *Platz* (aus den Daten), *Abrechnung* (abgerechnet/offen), *Filter zurücksetzen*; die Titelzeile zeigt dann „Abos (12 von 40)“. Knopf *Spalten* (Tabelle anpassen): Spalten ein-/ausblenden, Spaltenfilter, Sortierung (auch im Spaltenkopf). Schnellfilter und Tabellenstand lassen sich über die Variantenauswahl rechts in der Titelzeile des Reiters sichern und laden (eigene Liste `tco.platzverwaltung.abos`, unabhängig von der Seitenvariante oben, optional als Standard oder für alle).
+
+Filterlogik `modules/tco/web/platz/aboFilter.ts`, Test `server/test/tco_abo_filter.test.ts`. **Eigener Reiter *Abo-Saison* rechts neben *Abos*:** *Abo-Saison verwalten (Kassenwart)* – Saison eröffnen, Fristen, Freigabe, Warteliste (siehe Abo-Bewerbung Halle #11; früher unter Platz buchen → Abo-Bewerbung, danach kurz unter der Abo-Tabelle), Quelltext-Test `server/test/tco_abo_saison_ort.test.ts`
+
+**Beenden auch bei abgerechneten Abos:** EP3-Abos sind als ganze Serie abgerechnet (alle Termine gekennzeichnet) – *Beenden* storniert dann alle Termine ab dem Datum, verlangt aber wie der einzelne Storno einen **Kommentar** (`storno_grund`); die Rechnung bleibt unverändert (bei Bedarf Gutschrift in der Hallenabrechnung). Bisher kam hier „Keine offenen Abo-Termine“.

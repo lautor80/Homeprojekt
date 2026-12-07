@@ -1,0 +1,3 @@
+# Paperless: Berechtigungen der Euroflex-Dokumente
+
+Jedes Dokument, das Euroflex nach Paperless bringt (Belege, Rechnungen, Dokumente zum Auftrag oder Kontakt, Migration), bekommt nach der Ablage die **Berechtigungen**: Eigentümer **admin**, *Anzeigen* und *Bearbeiten* für Benutzer **Euroflex** und Gruppe **Euroflex**. Einstellbar je Ablagekontext unter *Administration → Paperless-Zuordnung*, Reiter **Berechtigungen** (Eigentümer, Anzeigen/Bearbeiten je Benutzer und Gruppen, Namen durch Komma); alle Felder leer = Paperless-Standard. Gilt für neue Ablagen und für Belege, die eine neue Version bekommen. Der API-Token muss Eigentümer setzen dürfen (z. B. Token des Benutzers admin).

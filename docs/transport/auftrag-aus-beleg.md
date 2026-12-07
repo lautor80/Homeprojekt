@@ -1,0 +1,3 @@
+# Auftrag aus Beleg
+
+Frachtauftrag des Kunden als PDF oder Bild einlesen: *Neu → Frachtauftrag aus Beleg…* in der Auftragsliste, Ablagezone in der leeren Neuanlage oder **„Auftrag daraus anlegen“** im Posteingang. Die Maske wird vorbefüllt – nur eindeutig gelesene Werte; bei mehreren Möglichkeiten fragt das Band oben nach, Fehlendes bleibt leer. Gespeichert wird erst von Hand, danach hängt der Beleg am Auftrag bzw. ist die E-Mail zugeordnet. Leseprofile unter *Einstellungen → Euroflex*. Funktionsschalter `transport.beleg.erfassung`, `transport.beleg.eingang`, `transport.beleg.profile` (Rechte `transport.belegerfassung:create`, `transport.belegeingang:create`, `transport.leseprofile:edit`). Siehe [docs/euroflex-belegerfassung.md](../euroflex-belegerfassung.md)

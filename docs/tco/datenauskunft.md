@@ -1,0 +1,15 @@
+# Datenauskunft
+
+fertig (**Mitglieder → Datenauskunft** `/tco/datenauskunft`, Selbstauskunft in **Mein Bereich → Meine Daten**; Rechte `tco.datenauskunft:display` Auskunft, Protokoll und Löschfristen – vorbelegt für alle Rollen mit `tco.mitglieder:edit` –, `tco.datenauskunft:admin` Einstellungen – vorbelegt für Rollen, die zusätzlich `tco.stammdaten:edit` haben –, `tco.selbstauskunft:display` Selbstauskunft – vorbelegt für die Rolle *Mitglied* und jede Rolle mit *Meine Daten*; Änderungsbelege unter *Datenauskunft*).
+
+**Auskunft nach Art. 15 DSGVO:** Mitglied wählen → alle im Portal zur Person gespeicherten Daten, gegliedert nach Quelle mit Anzahl und Zeilen (Stammdaten, Bankverbindung und Mandate, Verträge und Beiträge, Rechnungen und Verzehr, Halle und Plätze, Sport und Jugendtraining, Vereinsleben, Kommunikation, Benutzerkonto) – als Ansicht, **PDF** im Vereinslayout mit Deckblatt (Verantwortlicher aus den Vereinsdaten, betroffene Person, Datum, Zwecke/Empfänger/Speicherdauer) und **JSON**. Grundlage ist ein **Register der Quellen** (`register.ts`: Titel, Tabelle, Bezugsspalte, Felder, ggf. eigene Bedingung); gelesen wird über die Adressnummer, die zugeordneten Portal-Benutzer und – nur für das E-Mail-Protokoll – die E-Mail-Adresse.
+
+Der Datenbanktest schlägt fehl, wenn eine Tabelle des Schemas `tco` eine Spalte mit „adrnr“ im Namen bekommt, die weder Quelle noch in `AUSNAHMEN` begründet ist – neue Tabellen also im Register ergänzen. **Bankdaten** stehen nur mit `tco.bankdaten:display` im Klartext in der Auskunft, sonst maskiert (auch in der Selbstauskunft – wie in „Meine Daten“); Kennwort-Prüfwerte und Schlüssel werden nie ausgegeben.
+
+**Selbstauskunft:** nur die eigene Person, als PDF oder JSON; interne Notizen, E-Mail-Protokoll und Dokumenteneingang gibt die Verwaltung nach Sichtung heraus.
+
+**Protokoll:** jede erzeugte Auskunft (wer, wann, für wen, Ansicht/PDF/JSON, Bankdaten Klartext oder maskiert) in `tco.da_protokoll` mit Änderungsbeleg.
+
+**Löschfristen:** ausgetretene Mitglieder mit Austritt, „aufbewahren bis“ (Ende des Austrittsjahres + 10 Jahre wegen der Buchungsbelege, einstellbar) und „abgelaufen ab“, Kennzeichen *Frist abgelaufen*, Hinderungsgründe (offene Posten, laufende Verträge, nicht zurückgegebener Hallenschlüssel), CSV-Export. **Reine Auswertung – es wird nichts gelöscht oder anonymisiert**, es gibt keinen Löschknopf und keinen Job; Löschen/Anonymisieren wäre ein eigener, mit dem Vorstand abzustimmender Schritt. Nicht enthalten (steht auch in jeder Auskunft): Dokumente in Paperless, E-Mail-Postfächer, Datensicherungen, namentlich geführte Buchungen des externen Buchungssystems, nicht verknüpfte Online-Anträge.
+
+Kein Rechtsrat: Die Texte sind allgemein gehalten und in **Administration → Einstellungen → TC Oberthal → Datenauskunft** pflegbar; die Auskunft sichert keine rechtliche Vollständigkeit zu. Migration `129_datenauskunft.sql`; Code `modules/tco/server/datenauskunft/`, `modules/tco/web/datenauskunft/`; Tests `server/test/tco_datenauskunft.test.ts`, `server/test/tco_datenauskunft_regeln.test.ts`)

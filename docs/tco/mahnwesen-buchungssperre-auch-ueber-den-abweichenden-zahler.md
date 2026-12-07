@@ -1,0 +1,5 @@
+# Mahnwesen → Buchungssperre: auch über den abweichenden Zahler (Prüfung 07.12.2026)
+
+Die Hallenrechnung einer Buchung geht an den **abweichenden Zahler** der Person, für die gebucht wird. Die Buchungssperre prüfte bisher nur den Buchenden und diese Person – Partner und Kinder eines bis zur Sperrstufe gemahnten Zahlers buchten weiter auf dessen Rechnung. **Jetzt** ist auch gesperrt, wessen Rechnung an einen gesperrten Zahler ginge (`hallenSperre` in `platz/routes.ts`, `zahlerVon` in `platz/logik.ts`): neue Hallenbuchung, Prüfung im Buchungsdialog, Hinweis in *Platz buchen* und Abo-Bewerbung. Die Meldung nennt den Zahler, aber **keine Rechnungsnummern und Beträge** („Die Rechnung ginge an …, und dort sind angemahnte Rechnungen offen“, `sperrTextZahler` in `mahnung/logik.ts`); der Hinweis nach der Anmeldung bleibt den eigenen Rechnungen vorbehalten.
+
+Freiplätze, Ändern und Stornieren bleiben möglich; nach dem Zahlungseingang ist die Sperre von selbst aufgehoben. Keine neue Funktion – gehört zur Buchungssperre des Mahnwesens (Kennzeichen an der Mahnstufe, `tco.mahnung:admin`). Test `server/test/tco_buchungssperre.test.ts`.

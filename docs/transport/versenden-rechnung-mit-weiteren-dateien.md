@@ -1,0 +1,3 @@
+# Versenden: Rechnung mit weiteren Dateien
+
+Im Dialog **„Versenden…“** ist der **Transportauftrag nicht vorausgewählt**, wenn alle gewählten Aufträge eine Rechnung haben; beim Versand eines Auftrags (sonst) ist die **Rechnung nie vorausgewählt**. **Weitere Auftragsdateien** hängen jetzt auch an Rechnungs-Mails mit festem Absender/BCC – beim Outlook-Versand und bei *Als EML herunterladen*: Die Mail an den Empfänger bekommt Rechnung und weitere Dateien **ohne BCC**, die BCC-Adresse (DATEV-Upload) eine eigene Mail nur mit den Belegen (beim EML eine zweite Datei „… (Belege).eml“). So landen die weiteren Dateien nicht als Belege in DATEV.

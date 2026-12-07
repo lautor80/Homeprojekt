@@ -1,0 +1,3 @@
+# Auftragsliste: Lade-/Entladezeiten und Abrechnung
+
+Spalte **Route** mit zweiter Zeile *Laden* (erster Stop) und *Entladen* (letzte Entladestelle), jeweils Datum und Zeit. Spalte **Abrechnung** mit drei Symbolen angelegt · abgerechnet · bezahlt (überfällig erst 3 Tage nach Fälligkeit; ohne Rechnung abgeschlossen gilt als bezahlt), Filter **Zahlung**, Menü **Zahlung** zum Erfassen und Zurücknehmen des Zahlungseingangs (je Rechnung). Funktionsschalter `transport.liste.ladezeiten` (Recht `transport.ladezeiten:display`), `transport.liste.abrechnung` (`transport.abrechnung:display`), `transport.zahlungen` (`transport.zahlungen:edit`). Siehe [docs/euroflex-auftragsliste.md](../euroflex-auftragsliste.md)

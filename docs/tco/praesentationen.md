@@ -1,0 +1,5 @@
+# Präsentationen
+
+fertig (#146; Menü TC Oberthal → Vorstand → **Präsentationen**; im Ordner *Vorstand* stehen Präsentationen und Checklisten unter einer **Trennlinie** nach Vorstandssitzungen und Prozesslandschaft – `trenner` an `NavEntry` in `web/src/platform.ts`, Rollenpflege entsprechend im Bereich *Vorstand*): PowerPoint im TCO-Branding mit aktuellen Portaldaten – **Sammelkorb** (Knopf „Zur Präsentation“ je Bereich der Vereinsübersicht: Kennzahlen, Diagramme, Tabellen; dazu Text- und Kapitelfolien, Reihenfolge, Kommentare) wird zur Präsentation in der Standardvorlage; **eigene Vorlagen** hochladen (Platzhalter `{{KEY}}`, `{{KEY.einheit/.titel/.text}}`, `{{liq.*}}`, eigene Texte, native Diagramme/Tabellen über `{{DIAGRAMM:KEY}}`/`{{TABELLE:KEY}}` im Alternativtext), erkannte Platzhalter mit Status, Beispielvorlage.
+
+Tabellen können **Zeilenstile** tragen (fett, Farbe, klein/grau, Trennlinie, über alle Spalten, ohne Kopfzeile, randlos als Karte, rechtsbündige Beträge) – z. B. die Karte „Kontostände Geldkonten“ aus „Einnahmen und Ausgaben“. Details: `docs/praesentation/README.md`
