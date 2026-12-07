@@ -9,7 +9,7 @@ import { DB } from '../verein.js';
 import { V_MAILABRUF, V_NEXTCLOUD, mailabrufAnstossen } from '../verbindung.js';
 import { tcoSchnittstelle } from '../hinweise.js';
 import {
-  FELDER, FELD_IDS, OPERATOREN, OPERATOR_IDS, PLATZHALTER, QUELLEN, QUELLE_IDS, bedingungPasst, extrahieren, musterFehler, platzhalter, regelPasst,
+  FELDER, FELD_IDS, OPERATOREN, OPERATOR_IDS, PLATZHALTER, QUELLEN, QUELLE_IDS, bedingungPasst, extrahieren, musterFehler, platzhalter, regelPasst, spamRegel,
 } from './logik.js';
 import {
   abgleich, ausstehendeAktionen, dokumentAblegen, mailAktionAendern, offeneNeuBewerten, regelZuordnen, regelnFuerVorgang, dokumentIgnorieren, mailKontext, mailVerarbeiten, neuBewerten, regelnLesen, korrespondentenLesen, vorgangAntwort, vorgangIgnorieren,
@@ -312,6 +312,16 @@ export async function eingangRoutes(app: FastifyInstance) {
     const { id } = idParam.parse(req.params);
     const { regel_id, anhaenge_ignorieren } = z.object({ regel_id: z.number().int().positive(), anhaenge_ignorieren: z.boolean().optional() }).parse(req.body);
     return regelZuordnen(id, regel_id, wer(req), { anhaengeIgnorieren: anhaenge_ignorieren });
+  });
+  /**
+   * Prüfliste „Spam“: die E-Mail in einem Schritt der Regel „SPAM“ zuordnen. Die E-Mail wird wie in dieser Regel behandelt
+   * (üblich: Papierkorb, gelesen); alle offenen Dokumente des Vorgangs werden als „nicht abgelegt“ geschlossen.
+   */
+  app.post('/eingang/vorgaenge/:id/spam', pflegen, async (req) => {
+    const { id } = idParam.parse(req.params);
+    const regel = spamRegel(await regelnLesen());
+    if (!regel) throw new BusinessError('Es gibt keine aktive Regel „SPAM“ für die E-Mail – bitte im Reiter „Regeln“ anlegen (Gilt: E-Mail, Status: aktiv).');
+    return regelZuordnen(id, regel.id, wer(req), { alleSchliessen: true });
   });
   /** ausstehende Behandlung der E-Mail ändern (null = E-Mail unverändert lassen) */
   app.put('/eingang/vorgaenge/:id/mail', pflegen, async (req) => {

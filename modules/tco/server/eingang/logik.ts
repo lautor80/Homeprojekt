@@ -147,6 +147,14 @@ export function waehlen(regeln: RegelDef[], k: Kontext, art: 'anhang' | 'mail'):
   return sortiert(regeln).find((r) => r.status !== 'aus' && r.gilt_fuer === art && regelPasst(r, k)) ?? null;
 }
 
+/**
+ * Regel hinter dem Knopf „Spam“ der Prüfliste: die aktive Regel für die E-Mail mit dem Namen „SPAM“ (Schreibweise egal).
+ * Gibt es mehrere, gewinnt wie im Regelwerk die mit der kleinsten Priorität.
+ */
+export function spamRegel<T extends Pick<RegelDef, 'id' | 'name' | 'status' | 'gilt_fuer' | 'prioritaet'>>(regeln: T[]): T | null {
+  return sortiert(regeln).find((r) => r.gilt_fuer === 'mail' && r.status === 'aktiv' && r.name.trim().toLowerCase() === 'spam') ?? null;
+}
+
 /** Felder laut Extraktion lesen; `fehlend` = Pflichtfelder ohne Treffer */
 export function extrahieren(ex: Extraktion[], k: Kontext): { felder: Record<string, string>; fehlend: string[] } {
   const felder: Record<string, string> = {};

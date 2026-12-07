@@ -52,10 +52,24 @@ Zuordnung und Paperless-Nummer.
 
 | Reiter | Inhalt |
 |---|---|
-| Prüfliste | Offene Vorgänge: Mailtext und Dokument ansehen, mit einer Regel oder von Hand ablegen, ignorieren, „Regel erstellen“ (Absender und Dateiendung vorbelegt), „Neu bewerten“ nach einer Regeländerung, Vorgang verwerfen (wird mit „Posteingang abrufen“ neu eingelesen), „Posteingang abrufen“. |
+| Prüfliste | Offene Vorgänge: Mailtext und Dokument ansehen, mit einer Regel oder von Hand ablegen, ignorieren, „Regel erstellen“ (Absender und Dateiendung vorbelegt), „Neu bewerten“ nach einer Regeländerung, „Regel zuordnen“, **„Spam“** (siehe unten), Vorgang verwerfen (wird mit „Posteingang abrufen“ neu eingelesen), „Posteingang abrufen“. |
 | Protokoll | Alle Vorgänge mit Regel, Ablageort und Behandlung der E-Mail – ohne Inhalte. |
 | Regeln | Regelwerk nach Priorität, Treffer der letzten 30 Tage, anlegen/ändern/kopieren/löschen, Probe gegen eine Beispiel-E-Mail. |
 | Korrespondenten | Partner mit ihren Adressen und Domains; Regeln prüfen „Korrespondent ist …“. |
+
+### Knopf „Spam“
+
+Offene Vorgänge und E-Mails „ohne Regel“ lassen sich in Prüfliste und Protokoll mit einem Klick als Spam behandeln
+(`POST /eingang/vorgaenge/:id/spam`, Recht `tco.eingang:edit`). Der Knopf ordnet die **Regel mit dem Namen „SPAM“** zu
+(Gilt: E-Mail, Status: aktiv; Schreibweise des Namens egal) – unabhängig davon, ob ihre Bedingungen passen:
+
+- Die E-Mail wird so behandelt, wie es in der Regel steht (üblich: in den Papierkorb, als gelesen markieren); n8n führt das beim nächsten Lauf aus.
+  Bis dahin lässt sich die Behandlung über „Behandlung ändern“ zurücknehmen.
+- **Alle** offenen Dokumente des Vorgangs werden als „nicht abgelegt“ geschlossen – auch Anhänge mit dem Vorschlag einer anderen Regel.
+- Am Vorgang steht danach „Regel „SPAM“ von Hand zugeordnet (Name)“.
+
+Gibt es keine solche Regel, erscheint der Knopf nicht. Die Bedingungen der Regel ändert der Knopf nicht: Soll ein Absender künftig
+von selbst als Spam behandelt werden, ihn in der Regel „SPAM“ ergänzen (mehrere Absender mit `;` getrennt).
 
 ### Regel
 
