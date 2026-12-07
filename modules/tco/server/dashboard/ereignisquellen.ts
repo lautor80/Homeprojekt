@@ -52,6 +52,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   // ---------------------------------------------------------------- Jobs (Administration → System → Jobs)
   'job:core.backup.nextcloud': { aufgabe: 'BACKUP_EXPORT' },
   'job:core.jobs.aufraeumen': { ohne: 'technisches Aufräumen alter Laufprotokolle – scheitert es, meldet der Planer die Störung (Quelle JOB)' },
+  'job:core.kiverbrauch.abruf': { ohne: 'nur Anzeige des Claude-Verbrauchs – Fehler stehen im Lauf (Status WARNUNG, Störung über den Planer, Quelle JOB) und im Kapitel „Claude-Verbrauch“ der Anwendung' },
   // TC Oberthal (modules/tco/server/jobs.ts) – bisher setInterval in den Routen
   'job:tco.platz.abolauf': { aufgabe: ['ABO_FREIGABE', 'ABO_MAIL', 'ABO_BEWERBUNG'] },
   'job:tco.instandhaltung.lauf': { aufgabe: 'SCHADEN' },
