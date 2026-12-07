@@ -102,9 +102,11 @@ export interface Speicher {
   bytes: number; dateien: number; warnungMb: number; warnung: boolean; aufbewahrtBytes?: number; aufbewahrtDateien?: number; aufbewahrenTage?: number; aufbewahrenDauerhaft?: boolean;
   /** davon liegen auch in Paperless – mit „In Paperless abgelegte Dateien im Portal löschen“ werden sie im Portal gelöscht */
   paperlessBytes?: number; paperlessDateien?: number; paperlessLoeschen?: boolean;
+  /** Originale aufgeteilter PDFs, die noch im Portal liegen */
+  originalBytes?: number; originalDateien?: number;
 }
 /** POST /eingang/speicher/aufraeumen */
-export interface AufraeumErgebnis { geloescht: number; offen: number; text: string; speicher: Speicher }
+export interface AufraeumErgebnis { geloescht: number; originale?: number; offen: number; text: string; speicher: Speicher }
 
 /** Die Datei liegt in Paperless (dort abgelegt oder Dublette eines Paperless-Dokuments) – ohne Inhalt im Portal lädt der Server sie von dort */
 export const inPaperless = (d: { status: string; ziel?: string | null; paperless_id?: number | null }) =>

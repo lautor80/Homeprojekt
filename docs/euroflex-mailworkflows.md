@@ -133,7 +133,7 @@ gelesen und ruft nur ungelesene ab. Bei `doppelt` (schon verarbeitet) ebenfalls 
 | POST | `/eingang/dokumente/:id/aufteilen` | edit | `{ arten: ("R"\|"A"\|"T")[] }` – PDF nach dieser Einordnung aufteilen; `DELETE` nimmt die Aufteilung zurück |
 | POST | `/eingang/vorgaenge/:id/reklamation` | edit | Bitte um Rechnungskorrektur als Entwurf im Postfach ablegen |
 | GET | `/eingang/speicher` | display | `{ bytes, dateien, warnungMb, warnung: boolean }` – Belegung durch noch nicht übernommene Inhalte; dazu `aufbewahrt*` (zugeordnet und aufbewahrt) und `paperlessBytes/paperlessDateien/paperlessLoeschen` (davon auch in Paperless) |
-| POST | `/eingang/speicher/aufraeumen` | edit | Aufbewahrung sofort anwenden: `{ geloescht, offen, text, speicher }` – mit `paperlessLoeschen` wird der Bestand geprüft und gelöscht, was Paperless bestätigt; `offen` = von Paperless nicht bestätigt, bleibt im Portal. Die Einstellungsseite ruft das nach dem Sichern auf |
+| POST | `/eingang/speicher/aufraeumen` | edit | Aufbewahrung sofort anwenden: `{ geloescht, originale, offen, text, speicher }` – mit `paperlessLoeschen` wird der Bestand geprüft und gelöscht, was Paperless bestätigt, danach die Originale aufgeteilter PDFs ohne Teil im Portal (`originale`); `offen` = von Paperless nicht bestätigt, bleibt im Portal. Die Einstellungsseite ruft das nach dem Sichern auf |
 | GET | `/auftraege/:nr/eingang` | auftraege:display | Eingangsdokumente am Auftrag: id, datei, mime, groesse, status, ziel, von, betreff, datum |
 | POST | `/eingang/dokumente/:id/uebernommen` | auftraege:edit | Browser hat die Datei in den Ablageordner (Unterordner `Eingang/`) geschrieben → Status `uebernommen`, Inhalt je nach Aufbewahrung |
 
@@ -171,9 +171,12 @@ zurückbringen. Kehrt man in das Fenster zurück (z. B. nach „Auftrag daraus a
   - Abruf: `GET /eingang/dokumente/:id/datei` liefert ohne Inhalt im Portal das **Original aus Paperless** (`dokumentInhalt`,
     `inhalt.ts`) – Vorschau, Herunterladen und der Anhang der Reklamation funktionieren unverändert. Eine erneute Lieferung der
     E-Mail füllt solche Inhalte nicht wieder auf.
-  - Nicht betroffen ist alles, was nicht in Paperless liegt: Dateien im Ablageordner (`wartet`, `uebernommen`), Dubletten im
-    Portal und die **Originale aufgeteilter PDFs** – ein Teil in Paperless hält sein Original so lange, wie die Aufbewahrung
-    den Teil selbst gehalten hätte (dauerhaft: immer).
+  - **Originale aufgeteilter PDFs** gehen mit: Liegt keiner der Teile mehr im Portal (alle in Paperless abgelegt und bestätigt
+    bzw. ignoriert), wird auch das Original gelöscht (`originaleAufraeumen`). Solange ein Teil noch im Portal liegt – offen oder
+    von Paperless nicht bestätigt –, bleibt es.
+  - Nicht betroffen ist, was nicht in Paperless liegt: Dateien, die mit Ablageziel `lokal` in den Ablageordner des PCs
+    geschrieben wurden bzw. darauf warten (`uebernommen`, `wartet`), und Dubletten im Portal – für sie gilt weiter
+    `aufbewahrenDauerhaft`/`aufbewahrenTage`.
   - **Auftrag ändern:** Eine Dublette eines Paperless-Dokuments ohne Inhalt im Portal wird nicht erneut abgelegt, sondern das
     vorhandene Paperless-Dokument zusätzlich mit dem neuen Auftrag verknüpft.
 - Nicht übernommene Inhalte werden **nie** automatisch gelöscht. Die Belegung zeigt die Einstellungsseite; ab
@@ -316,8 +319,9 @@ Transportauftrag (T).
 „<Name> – Ablieferbelege.pdf“; die Seiten des Transportauftrags entfallen. Die Seiten werden unverändert übernommen (kein Neurendern).
 - Das **Original bleibt unverändert im Portal**: Dokument mit Rolle `original`, Status `ignoriert` – es wird nicht abgelegt, ist aber
   im Posteingang herunterladbar; die E-Mail selbst bleibt ohnehin im Postfach. Gelöscht wird es erst, wenn keiner seiner Teile
-  mehr einen Inhalt im Portal hat (E-Mail ignoriert bzw. Aufbewahrung abgelaufen). Teile, deren Inhalt nur wegen
-  `paperlessLoeschen` fehlt, zählen dabei nicht – das Original selbst liegt nicht in Paperless.
+  mehr einen Inhalt im Portal hat (E-Mail ignoriert, Aufbewahrung abgelaufen oder – mit `paperlessLoeschen` – alle Teile in
+  Paperless abgelegt und im Portal gelöscht). Die Einstellungsseite weist die noch vorhandenen Originale aus
+  (`originalBytes/originalDateien` in `GET /eingang/speicher`).
 - Ist die Einordnung nicht eindeutig, wird nicht geteilt; am Dokument steht der Hinweis und **Aufteilen…** öffnet den Dialog mit
   dem Vorschlag je Seite (Seite ansehen, Art wählen). **Aufteilung ändern…** und **Aufteilung zurücknehmen** gehen, solange noch
   kein Teil am Auftrag liegt.

@@ -8,7 +8,8 @@
  *
  * „paperlessLoeschen“ (unabhängig davon): Liegt eine Datei in Paperless, braucht das Portal keine zweite Kopie – ihr Inhalt wird
  * im Portal gelöscht, sobald Paperless das Dokument bestätigt. Herunterladen und Vorschau holen die Datei dann aus Paperless.
- * Alles, was nicht in Paperless liegt (Ablageordner, Originale aufgeteilter PDFs), bleibt davon unberührt.
+ * Das Original eines aufgeteilten PDFs geht mit, sobald keiner seiner Teile mehr im Portal liegt (alle abgelegt und bestätigt).
+ * Was nicht in Paperless liegt (Ablageziel „lokal“: Ablageordner des PCs; Dubletten im Portal), bleibt davon unberührt.
  */
 
 /** Status, in denen ein Dokument einem Auftrag zugeordnet und erledigt ist – deren Inhalt fällt unter die Aufbewahrung */
