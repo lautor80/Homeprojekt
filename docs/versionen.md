@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 27 | 7 | 0 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 28 | 7 | 0 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 07.12.2026 · KW 50 · 27 Änderungen
+07.12.2026 – 07.12.2026 · KW 50 · 28 Änderungen
 
-Schwerpunkte: TC Oberthal 18 · Euroflex 2 · Portalbasis 7
+Schwerpunkte: TC Oberthal 18 · Euroflex 2 · Portalbasis 8
 
 ### TC Oberthal
 
@@ -64,6 +64,7 @@ Schwerpunkte: TC Oberthal 18 · Euroflex 2 · Portalbasis 7
 - 07.12.2026 [#540](https://github.com/lautor80/Homeprojekt/pull/540) Versionsübersicht seit Start (docs/versionen.md) und Version in der Kopfzeile
 - 07.12.2026 [#542](https://github.com/lautor80/Homeprojekt/pull/542) Versionshistorie automatisch nachführen
 - 07.12.2026 [#544](https://github.com/lautor80/Homeprojekt/pull/544) Benutzermenü: Version immer anzeigen, Dialog „Versionen“ mit neuen Apps
+- 07.12.2026 [#546](https://github.com/lautor80/Homeprojekt/pull/546) Jobs nach Kategorien Finanzen, Mitglieder und System gliedern
 
 **Fehlerbehebung**
 
