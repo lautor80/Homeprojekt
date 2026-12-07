@@ -427,8 +427,10 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
                          and coalesce(beschreibung, '') ~ ${`Spiel-Nr\\.? ${b.nr}\\y`} limit 1`;
       if (ev) await tx`update tco.kal_events set nuliga_id = ${key} where id = ${ev.id}`;
     }
+    // eigene Mannschaft am Termin: nur deren gemeldete Spieler melden sich an (kalender/logik.ts, medenSpieler)
     const werte = (s: Db) => s`
       titel = ${t.titel}, ort = ${t.ort}, beschreibung = ${t.beschreibung}, ganztags = ${!b.uhrzeit}, abgesagt = false,
+      nuliga_konkurrenz = ${condense(em.konkurrenz)}, nuliga_nr = ${em.nr}, nuliga_verein = ${verein}, nuliga_saison = ${saisonZu(b.datum)},
       beginn = (${b.datum}::date + ${zeit}::time) at time zone 'Europe/Berlin',
       ende = case when ${ende}::int > 0 then ((${b.datum}::date + ${zeit}::time) at time zone 'Europe/Berlin') + make_interval(mins => ${ende}::int) end`;
     if (ev) {
@@ -441,10 +443,12 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
       else { r.geaendert++; r.protokoll.push(`${tag}: aktualisiert${t.ort ? ` (${t.ort})` : ''}`); }
     } else {
       const gruppe = gruppeId != null ? { id: gruppeId } : gruppeZurLiga(m.name, gruppen) ?? gruppeZurLiga(m.altersklasse, gruppen);
-      await tx`insert into tco.kal_events (titel, ort, beschreibung, kategorie, beginn, ende, ganztags, anmeldung, gruppen, erstellt_von, nuliga_id)
+      await tx`insert into tco.kal_events (titel, ort, beschreibung, kategorie, beginn, ende, ganztags, anmeldung, gruppen, erstellt_von, nuliga_id,
+                                           nuliga_konkurrenz, nuliga_nr, nuliga_verein, nuliga_saison)
                values (${t.titel}, ${t.ort}, ${t.beschreibung}, 'MANNSCHAFT', (${b.datum}::date + ${zeit}::time) at time zone 'Europe/Berlin',
                        case when ${ende}::int > 0 then ((${b.datum}::date + ${zeit}::time) at time zone 'Europe/Berlin') + make_interval(mins => ${ende}::int) end,
-                       ${!b.uhrzeit}, true, ${gruppe ? [gruppe.id] : []}::int[], ${wer}, ${key})`;
+                       ${!b.uhrzeit}, true, ${gruppe ? [gruppe.id] : []}::int[], ${wer}, ${key},
+                       ${condense(em.konkurrenz)}, ${em.nr}, ${verein}, ${saisonZu(b.datum)})`;
       r.neu++;
       r.protokoll.push(`${tag}: angelegt${t.ort ? ` (${t.ort})` : ''}`);
     }
