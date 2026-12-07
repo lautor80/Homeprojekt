@@ -11,13 +11,15 @@ import { DASH } from './typen';
 type Zeitraum = 'TAG' | 'WOCHE' | 'MONAT' | 'JAHR' | 'GESAMT';
 const ZEITRAEUME: [Zeitraum, string][] = [['TAG', 'Tage'], ['WOCHE', 'Wochen'], ['MONAT', 'Monate'], ['JAHR', 'Jahre'], ['GESAMT', 'Gesamt']];
 interface Punkt { label: string; bis: string; gesamt: number; mitglieder: number; hallennutzer: number; neu: number }
-interface Verlauf { zeitraum: Zeitraum; punkte: Punkt[]; gesamt: number; seit: string | null }
+interface Verlauf { zeitraum: Zeitraum; punkte: Punkt[]; gesamt: number; seit: string | null; gekuerzt?: boolean }
 
 const datum = (s: string | null) => (s ? s.split('-').reverse().join('.') : '');
 const titel: Record<Zeitraum, string> = {
   TAG: 'Registrierte Benutzer – letzte 30 Tage', WOCHE: 'Registrierte Benutzer – letzte 26 Wochen', MONAT: 'Registrierte Benutzer – letzte 24 Monate',
   JAHR: 'Registrierte Benutzer je Jahr', GESAMT: 'Registrierte Benutzer – gesamte Laufzeit',
 };
+/** Fenster beginnt erst beim ersten Benutzer (junges Portal): Titel ohne „letzte n …“ */
+const titelGekuerzt: Partial<Record<Zeitraum, string>> = { TAG: 'Registrierte Benutzer je Tag', WOCHE: 'Registrierte Benutzer je Woche', MONAT: 'Registrierte Benutzer je Monat' };
 
 export function BenutzerVerlauf({ neu }: { neu: number }) {
   const [zeitraum, setZeitraum] = useState<Zeitraum>('MONAT');
@@ -46,7 +48,7 @@ export function BenutzerVerlauf({ neu }: { neu: number }) {
       {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
       {!d && !error && <BusyIndicator active size="S" />}
       {d && (p.length
-        ? <LineChart title={titel[d.zeitraum]} name1="Benutzer gesamt" name2="davon Mitglieder" anzahl
+        ? <LineChart title={d.gekuerzt && titelGekuerzt[d.zeitraum] ? `${titelGekuerzt[d.zeitraum]} seit ${datum(d.seit)}` : titel[d.zeitraum]} name1="Benutzer gesamt" name2="davon Mitglieder" anzahl
                      data={p.map((x) => ({ label: x.label, val1: x.gesamt, val2: x.mitglieder }))}
                      zurFolie={d.zeitraum === 'MONAT' ? { schluessel: 'BENUTZER', quelle: 'Vereinsübersicht' } : { quelle: 'Vereinsübersicht' }} />
         : <Text className="portal-muted">Noch keine Benutzer.</Text>)}

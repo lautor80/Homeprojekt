@@ -19,7 +19,7 @@ import { KEY_SCHLUESSEL_AUSGABE, KEY_SCHLUESSEL_RUECKNAHME } from '../halle/prei
 import { kandidatLesen } from '../halle/sammel.js';
 import { umsaetzeBuchen } from '../fi/buchen.js';
 import {
-  ART, BEDINGUNGEN_STANDARD, QUITTUNG, STATUS, ZUSTAND, altdatenLesen, nameImText, quittungUeberfaellig, type AltZeile, type Art, type Status, type Zustand,
+  ART, BEDINGUNGEN_STANDARD, QUITTUNG, STATUS, ZUSTAND, altdatenLesen, nameImText, quittungUeberfaellig, rueckforderungNoetig, type AltZeile, type Art, type Status, type Zustand,
 } from './regeln.js';
 import { protokoll, vorgangAnlegen, type Ich } from './vorgang.js';
 
@@ -87,7 +87,7 @@ function mitTexten<T extends Record<string, unknown>>(z: T, tage: number) {
     /** Schlüssel ist derzeit bei dieser Person */
     ausgegeben: aktiv,
     ueberfaellig: quittungUeberfaellig({ art: String(z.art), status: String(z.status), datum: String(z.datum) }, heute(), tage),
-    ausgetreten: aktiv && !!z.austritt && String(z.austritt) < heute(),
+    ausgetreten: rueckforderungNoetig({ ausgegeben: aktiv, austritt: z.austritt as string | null, ausgabe: String(z.datum) }, heute()),
   };
 }
 

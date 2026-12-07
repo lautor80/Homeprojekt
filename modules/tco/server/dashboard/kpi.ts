@@ -83,6 +83,13 @@ export async function collectMitglieder(db: Db, jahr: number): Promise<Kpi[]> {
 
 // ---------------------------------------------------------------- Clubhaus
 
+/**
+ * Rohertrag des Clubhauses: VK abzüglich EK, Reinigung und Provision. Reinigung und Provision stehen in der Forderungsliste
+ * als Abzug mit negativem Vorzeichen (`clubhaus/logik.ts`), ältere Jahre teils positiv – gerechnet wird deshalb mit dem Betrag.
+ */
+export const clubRohertrag = (x: { vkbrutto: number; ekbrutto: number; reinigung: number; provision: number }) =>
+  runden(x.vkbrutto - x.ekbrutto - Math.abs(x.reinigung) - Math.abs(x.provision));
+
 interface ClubSumme { ekbrutto: number; vkbrutto: number; reinigung: number; provision: number; forderung: number; einzahlungen: number; offene_posten: number; anzahl: number; waers: string }
 
 async function clubhausSumme(db: Db, jahr: number): Promise<ClubSumme> {
@@ -96,15 +103,17 @@ async function clubhausSumme(db: Db, jahr: number): Promise<ClubSumme> {
 
 export async function collectClubhaus(db: Db, jahr: number): Promise<Kpi[]> {
   const s = await clubhausSumme(db, jahr);
-  const quote = s.forderung > 0 ? `${Math.trunc((s.einzahlungen * 100) / s.forderung)} % der Forderungen` : 'keine Forderungen im Zeitraum';
-  const roh = runden(s.vkbrutto - s.ekbrutto - s.reinigung - s.provision);
+  // Einzahlungen stehen in der Forderungsliste negativ (sie mindern die Forderung) – die Kachel zeigt den eingegangenen Betrag
+  const einz = Math.abs(s.einzahlungen);
+  const quote = s.forderung > 0 ? `${Math.trunc((einz * 100) / s.forderung)} % der Forderungen` : 'keine Forderungen im Zeitraum';
+  const roh = clubRohertrag(s);
   return [
     kpi({ key: 'CLUB_FORD', title: 'Forderungen', subtitle: `gestellt ${jahr}`, value: betrag(s.forderung), unit: s.waers, state: 'None', details: `${s.anzahl} Rechnungen`, icon: 'sales-document' }),
-    kpi({ key: 'CLUB_EINZ', title: 'Einzahlungen', subtitle: `eingegangen ${jahr}`, value: betrag(s.einzahlungen), unit: s.waers, state: 'Positive', details: quote, icon: 'payment-approval' }),
+    kpi({ key: 'CLUB_EINZ', title: 'Einzahlungen', subtitle: `eingegangen ${jahr}`, value: betrag(einz), unit: s.waers, state: 'Positive', details: quote, icon: 'payment-approval' }),
     kpi({
       key: 'CLUB_UMSATZ', title: 'Rohertrag', subtitle: 'VK abzgl. EK, Reinigung, Provision', value: betrag(roh), unit: s.waers,
       state: roh < 0 ? 'Negative' : 'Positive', trend: roh < 0 ? 'Down' : 'Up',
-      details: `VK ${betrag(s.vkbrutto)} / EK ${betrag(s.ekbrutto)}`, icon: 'line-chart', hasDetail: true,
+      details: `VK ${betrag(s.vkbrutto)} / EK ${betrag(s.ekbrutto)} / Reinigung, Provision ${betrag(Math.abs(s.reinigung) + Math.abs(s.provision))}`, icon: 'line-chart', hasDetail: true,
     }),
   ];
 }
@@ -164,7 +173,7 @@ export async function collectJugend(db: Db, jahr: number): Promise<Kpi[]> {
       key: 'JUG_TRAINING', title: 'Trainingsstunden', subtitle: `laufender Monat (${h.slice(5, 7)}/${h.slice(0, 4)})`, value: stunden(stdMonat), unit: 'Std',
       details: `${stunden(stdJahr)} Std im Jahr ${jahr}`, icon: 'sports-target',
     }),
-    kpi({ key: 'JUG_ZUSCHUSS', title: 'Offene Zuschüsse', subtitle: 'Anträge in Bearbeitung', value: '0', unit: 'EUR', details: 'noch nicht angebunden', icon: 'request', todo: true }),
+    // „Offene Zuschüsse“ war ein Platzhalter ohne Datenquelle (immer 0) und ist entfallen – die Kachel kommt wieder, sobald Zuschussanträge im Portal geführt werden
   ];
 }
 
@@ -407,9 +416,9 @@ export async function detailClubhausUmsatz(db: Db, jahr: number): Promise<Detail
                               coalesce(sum(reinigung), 0)::float8 as reinigung, coalesce(sum(provision), 0)::float8 as provision
                          from tco.forderungen where jahr = ${jahr} group by jahr, monat order by monat`;
   const zeilen: DetailZeile[] = mon.map((m) => {
-    const roh = runden(m.vkbrutto - m.ekbrutto - m.reinigung - m.provision);
+    const roh = clubRohertrag(m as never);
     return {
-      cols: [`${String(m.monat).padStart(2, '0')}/${m.jahr}`, betrag(m.vkbrutto), betrag(m.ekbrutto), betrag(m.reinigung + m.provision), betrag(roh)],
+      cols: [`${String(m.monat).padStart(2, '0')}/${m.jahr}`, betrag(m.vkbrutto), betrag(m.ekbrutto), betrag(Math.abs(m.reinigung) + Math.abs(m.provision)), betrag(roh)],
       state: roh < 0 ? 'Negative' : 'Positive',
     };
   });

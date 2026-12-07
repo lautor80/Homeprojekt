@@ -37,6 +37,7 @@ import { schalterLaden } from './lib/funktionen.js';
 import { GesperrtError } from './sperren.js';
 import { F_CSP, proxyEinstellung, sicherheitsHeader } from './sicherheit.js';
 import { funktionAktiv } from './funktionsschalter.js';
+import { registerKompression } from './kompression.js';
 
 export async function buildApp(opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({
@@ -46,6 +47,9 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   });
 
   await app.register(cookie);
+
+  // gepackte Auslieferung (kompression.ts): vorab gepackte Dateien der Oberfläche, API-Antworten ab 1 KB
+  registerKompression(app, { aktiv: config.kompression, webDist: fs.existsSync(config.webDist) ? config.webDist : undefined });
 
   // Sicherheits-Header für jede Antwort (sicherheit.ts): HSTS nur über HTTPS, CSP nur für HTML-Seiten und nur,
   // wenn der Schalter „Content-Security-Policy“ an ist (Administration → Einstellungen → Funktionen)
@@ -126,7 +130,9 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     // die übrigen Dateien tragen eine Prüfsumme im Namen und dürfen lange gespeichert werden
     const ohneCache = (p: string) => p.endsWith('index.html') || p.endsWith('sw.js');
     await app.register(fastifyStatic, {
-      root: config.webDist, wildcard: false,
+      // cacheControl: false – sonst überschreibt die Vorgabe des Plugins („public, max-age=0“) die Kopfzeilen aus setHeaders:
+      // die Dateien mit Prüfsumme wurden deshalb bei jedem Aufruf neu angefragt, index.html trug nicht „no-cache“
+      root: config.webDist, wildcard: false, cacheControl: false,
       setHeaders: (res, p) => {
         if (ohneCache(p)) res.setHeader('Cache-Control', 'no-cache, must-revalidate');
         else if (p.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

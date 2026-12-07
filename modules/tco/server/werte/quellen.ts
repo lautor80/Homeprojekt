@@ -75,7 +75,7 @@ export const BEKANNT: Record<string, QuelleVorgabe> = {
     },
     virtuell: [
       { name: 'periode', typ: 'DATUM', text: 'Monat (Datum)', sql: 'make_date($A."jahr", $A."monat", 1)' },
-      { name: 'rohertrag', typ: 'ZAHL', text: 'Rohertrag', sql: '(coalesce($A."vkbrutto", 0) - coalesce($A."ekbrutto", 0) - coalesce($A."reinigung", 0) - coalesce($A."provision", 0))' },
+      { name: 'rohertrag', typ: 'ZAHL', text: 'Rohertrag', sql: '(coalesce($A."vkbrutto", 0) - coalesce($A."ekbrutto", 0) - abs(coalesce($A."reinigung", 0)) - abs(coalesce($A."provision", 0)))' },
     ],
   },
   vz_posten: {

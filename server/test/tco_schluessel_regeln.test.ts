@@ -1,7 +1,7 @@
 /** Hallenschlüssel (#215): Regeln ohne Datenbank – Altdaten aus der Zwischenablage, Datum/Betrag, Fristen */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abgleichEindeutig, abgleichTreffer, altdatenLesen, betragLesen, datumLesen, dokLesen, nameImText, normText, quittungUeberfaellig, vorgangsNummer } from '../../modules/tco/server/schluessel/regeln.js';
+import { abgleichEindeutig, abgleichTreffer, altdatenLesen, betragLesen, datumLesen, dokLesen, nameImText, normText, quittungUeberfaellig, rueckforderungNoetig, vorgangsNummer } from '../../modules/tco/server/schluessel/regeln.js';
 
 test('Datum, Betrag, Dokumentnummer, Vorgangsnummer', () => {
   assert.equal(datumLesen('03.11.2019'), '2019-11-03');
@@ -76,4 +76,14 @@ test('Strg+V: Text in ein Eingabefeld einfügen legt das von Excel mitkopierte B
   assert.equal(einfuegenAblegen(1, '', true), true, 'Screenshot (ohne Text) wird abgelegt, auch aus einem Feld heraus');
   assert.equal(einfuegenAblegen(1, 'Text', false), true, 'außerhalb eines Feldes wie bisher');
   assert.equal(einfuegenAblegen(0, 'Text', true), false);
+});
+
+test('Schlüssel zurückfordern: nur bei Austritt nach der Ausgabe', () => {
+  const heute = '2026-12-07';
+  assert.equal(rueckforderungNoetig({ ausgegeben: true, austritt: '2026-11-30', ausgabe: '2026-11-13' }, heute), true, 'als Mitglied erhalten, danach ausgetreten');
+  assert.equal(rueckforderungNoetig({ ausgegeben: true, austritt: '2026-11-13', ausgabe: '2026-11-13' }, heute), true, 'Ausgabe am Austrittstag zählt noch als Mitglied');
+  assert.equal(rueckforderungNoetig({ ausgegeben: true, austritt: '2009-12-31', ausgabe: '2026-11-13' }, heute), false, 'ehemaliges Mitglied, Schlüssel als Hallenkunde erhalten');
+  assert.equal(rueckforderungNoetig({ ausgegeben: true, austritt: '2026-12-31', ausgabe: '2026-11-13' }, heute), false, 'Austritt noch nicht erreicht');
+  assert.equal(rueckforderungNoetig({ ausgegeben: true, austritt: null, ausgabe: '2026-11-13' }, heute), false);
+  assert.equal(rueckforderungNoetig({ ausgegeben: false, austritt: '2026-11-30', ausgabe: '2026-11-13' }, heute), false, 'Schlüssel ist schon zurück');
 });

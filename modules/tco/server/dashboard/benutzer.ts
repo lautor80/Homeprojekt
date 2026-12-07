@@ -10,7 +10,8 @@ export type BenutzerZeitraum = keyof typeof BENUTZER_ZEITRAEUME;
 type Raster = 'day' | 'week' | 'month' | 'year';
 
 export interface BenutzerPunkt { label: string; bis: string; gesamt: number; mitglieder: number; hallennutzer: number; neu: number }
-export interface BenutzerVerlauf { zeitraum: BenutzerZeitraum; raster: Raster; punkte: BenutzerPunkt[]; gesamt: number; seit: string | null }
+/** `gekuerzt`: das Fenster (30 Tage, 26 Wochen, 24 Monate) beginnt erst kurz vor dem ersten Benutzer */
+export interface BenutzerVerlauf { zeitraum: BenutzerZeitraum; raster: Raster; punkte: BenutzerPunkt[]; gesamt: number; seit: string | null; gekuerzt: boolean }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const tag = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -53,10 +54,17 @@ export async function benutzerVerlauf(db: Db, zeitraum: BenutzerZeitraum, heute:
   // Raster und Anzahl Punkte je Zeitraum; „gesamt“ wählt das Raster nach der Laufzeit (höchstens etwa 60 Punkte)
   let raster: Raster;
   let von: Date;
-  if (zeitraum === 'TAG') { raster = 'day'; von = plus(h, -29, 'day'); }
-  else if (zeitraum === 'WOCHE') { raster = 'week'; von = plus(start(h, 'week'), -25, 'week'); }
-  else if (zeitraum === 'MONAT') { raster = 'month'; von = plus(start(h, 'month'), -23, 'month'); }
-  else {
+  let gekuerzt = false;
+  const fenster: Partial<Record<BenutzerZeitraum, [Raster, number]>> = { TAG: ['day', 29], WOCHE: ['week', 25], MONAT: ['month', 23] };
+  const f = fenster[zeitraum];
+  if (f) {
+    raster = f[0];
+    von = plus(start(h, raster), -f[1], raster);
+    // nicht vor dem ersten Benutzer beginnen: sonst besteht das Diagramm bei einem jungen Portal fast nur aus leeren Perioden.
+    // Eine Periode davor bleibt, damit die Linie bei 0 beginnt.
+    const fruehestens = seit ? plus(start(tag(seit), raster), -1, raster) : null;
+    if (fruehestens && fruehestens > von) { von = fruehestens; gekuerzt = true; }
+  } else {
     const erst = seit ? tag(seit) : h;
     const tage = (h.getTime() - erst.getTime()) / 86400000;
     raster = zeitraum === 'JAHR' ? 'year' : tage <= 60 ? 'day' : tage <= 420 ? 'week' : tage <= 365 * 5 ? 'month' : 'year';
@@ -80,5 +88,5 @@ export async function benutzerVerlauf(db: Db, zeitraum: BenutzerZeitraum, heute:
     i++;
     if (i > 400) break;
   }
-  return { zeitraum, raster, punkte, gesamt: liste.length, seit };
+  return { zeitraum, raster, punkte, gesamt: liste.length, seit, gekuerzt };
 }
