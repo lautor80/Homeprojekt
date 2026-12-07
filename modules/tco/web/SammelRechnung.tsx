@@ -7,14 +7,20 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { H, RG_STATUS, eur } from './util';
+import { EINSATZ_ARTEN, anteileVerteilen, type EinsatzArt } from '../server/halle/spieltag-anteile';
 
 /**
  * Rechnungen ohne Hallenbuchung (z. B. „Teilnahme Winterhallenrunde“): eine Position, je Person eine Rechnung.
  * Personen einzeln suchen, als Namensliste einfügen oder per Bild aus der Zwischenablage (Texterkennung über Paperless).
  * Jede erkannte Zeile wird zur Entscheidung vorgelegt: Mitglied/Kunde aus den Vorschlägen, neuer Kunde oder auslassen.
+ * „Aus Spielbericht“: Spieler eines Spieltags der Winterhallenrunde (TC Oberthal bzw. SG) übernehmen; der Gesamtbetrag
+ * wird anteilig ihrer Einsätze (Einzel und Doppel bzw. nur eines) verteilt.
  */
 interface Kandidat { key: string; art: 'M' | 'K'; name: string; info: string }
-interface Treffer { zeile: string; vorschlaege: (Kandidat & { punkte: number })[]; vorname: string; nachname: string }
+interface Treffer { zeile: string; vorschlaege: (Kandidat & { punkte: number })[]; vorname: string; nachname: string; gewicht?: number }
+/** Spieltag der Winterhallenrunde mit Spielbericht (eigene Mannschaft bzw. SG) */
+interface Spieltag { id: number; datum: string; uhrzeit: string | null; liga: string; heim: string; gast: string; status: string; eigene: string[]; spieler: number; einzel: number; doppel: number }
+const datumKurz = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
 interface Produkt { prod_key: string; text: string; preis: number | null; valid_from: string; valid_to: string }
 /** Sonstige Produkte (Schlüssel ab 400): Preis bzw. Gesamtbetrag vorbelegt, aber änderbar */
 const istSonstigesProdukt = (key: string) => /^\d{3}$/.test(key) && Number(key) >= 400;
@@ -23,14 +29,18 @@ const komma = (n: number | null | undefined) => (n === null || n === undefined ?
  * Entscheidung je Zeile: Schlüssel eines Kandidaten, NEU (Kunde anlegen) oder AUS (auslassen);
  * Ziel-Rechnung (null = noch nicht geprüft, NEU = neue Rechnung) und optional abweichender Betrag.
  */
-interface Zeile { id: string; zeile: string; wahl: string; vorschlaege: Treffer['vorschlaege']; vorname: string; nachname: string; email: string; rgnr: string | null; betrag: string }
+interface Zeile {
+  id: string; zeile: string; wahl: string; vorschlaege: Treffer['vorschlaege']; vorname: string; nachname: string; email: string; rgnr: string | null; betrag: string;
+  /** Anteil an der Splitbuchung (Einsätze aus dem Spielbericht; sonst 1) und Herkunft SB = aus Spielbericht */
+  gewicht: number; quelle?: 'SB';
+}
 /** bestehende Rechnung einer Person */
 interface PersonRechnung { rgnr: string; status: string; betrag: number; angelegt_am: string | null; versendet: string | null; aenderbar: boolean }
 const zahl = (v: string) => Number(v.replace(/\./g, (m, i, t: string) => (t.includes(',') ? '' : m)).replace(',', '.'));
 
 let lfd = 0;
 const zeileAus = (t: Treffer): Zeile => ({
-  id: `z${++lfd}`, zeile: t.zeile, vorschlaege: t.vorschlaege, vorname: t.vorname, nachname: t.nachname, email: '', rgnr: null, betrag: '',
+  id: `z${++lfd}`, zeile: t.zeile, vorschlaege: t.vorschlaege, vorname: t.vorname, nachname: t.nachname, email: '', rgnr: null, betrag: '', gewicht: t.gewicht ?? 1,
   wahl: t.vorschlaege[0] && t.vorschlaege[0].punkte >= 90 ? t.vorschlaege[0].key : t.vorschlaege[0]?.key ?? 'NEU',
 });
 
@@ -51,11 +61,17 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   /** Paperless-Beleg der Namensliste (Screenshot) – wird beim Sichern mit den Positionen verknüpft */
   const [beleg, setBeleg] = useState<{ id: number; eigen: boolean; titel?: string } | null>(null);
   const [dokid, setDokid] = useState('');
+  /** aus Spielbericht: Spieltage der Winterhallenrunde, gewählter Spieltag und Einsatzart */
+  const [spieltage, setSpieltage] = useState<Spieltag[]>([]);
+  const [spieltagId, setSpieltagId] = useState('');
+  const [einsatz, setEinsatz] = useState<EinsatzArt>('beide');
+  const [sbText, setSbText] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setZeilen([]); setText(''); setError(null); setOcrText(null); setPos({ prod_key: '', beschreibung: '', menge: '1', preis: '' }); setBeleg(null); setDokid('');
-    setModus('JE'); setGesamt(''); setRgs({});
+    setModus('JE'); setGesamt(''); setRgs({}); setSpieltagId(''); setEinsatz('beide'); setSbText(null);
+    api.get<Spieltag[]>(`${H}/sammel/spieltage`).then(setSpieltage).catch(() => setSpieltage([]));
     const h = new Date().toLocaleDateString('sv-SE');
     api.get<Kandidat[]>(`${H}/sammel/kandidaten`).then(setKand).catch((e) => setError(e.message));
     api.get<{ produkte: Produkt[]; sonstige?: Produkt[] }>(`${H}/preise`)
@@ -100,9 +116,9 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
     const frei = aktiv.filter((z) => !manuell(z));
     const rest = gesamtCent - fest.reduce((x, z) => x + Math.round(zahl(z.betrag) * 100), 0);
     fest.forEach((z) => m.set(z.id, zahl(z.betrag)));
-    const basis = frei.length ? Math.floor(rest / frei.length) : 0;
-    const extra = rest - basis * frei.length;              // Cent-Rest auf die ersten Personen
-    frei.forEach((z, i) => m.set(z.id, (basis + (i < extra ? 1 : 0)) / 100));
+    // im Verhältnis der Gewichte (Einsätze aus dem Spielbericht, sonst gleichmäßig); Cent-Rest nach größtem Rest
+    const cent = anteileVerteilen(rest, frei.map((z) => z.gewicht));
+    frei.forEach((z, i) => m.set(z.id, cent[i] / 100));
     return m;
   })();
   const summe = Math.round(aktiv.reduce((x, z) => x + (anteile.get(z.id) ?? 0), 0) * 100) / 100;
@@ -157,6 +173,20 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
     if (!r.treffer.length) throw new Error('Im Beleg wurden keine Namen erkannt.');
     setZeilen([]);
     hinzu(r.treffer);
+  });
+  /** Spieler des Spieltags übernehmen (ersetzt zuvor übernommene) und Kosten anteilig der Einsätze aufteilen */
+  const spieltagLaden = () => lauf('spieltag', async () => {
+    const r = await api.post<{ titel: string; datum: string; treffer: (Treffer & { gewicht: number })[] }>(`${H}/sammel/spieltag`, { id: spieltagId, art: einsatz });
+    setZeilen((alt) => {
+      const rest = alt.filter((z) => z.quelle !== 'SB');
+      const da = new Set(rest.filter((z) => z.wahl !== 'NEU' && z.wahl !== 'AUS').map((z) => z.wahl));
+      return [...rest, ...r.treffer.map((t) => ({ ...zeileAus(t), quelle: 'SB' as const })).map((z) => (da.has(z.wahl) ? { ...z, wahl: 'AUS' } : z))];
+    });
+    setModus('SPLIT');
+    if (!gesamt.trim() && Number.isFinite(einzel) && einzel > 0) setGesamt(komma(Math.round(einzel * (menge || 1) * 100) / 100));
+    if (!pos.beschreibung.trim() && pos.prod_key === '093') setPos({ ...pos, beschreibung: `Spieltag ${datumKurz(r.datum)}`.slice(0, 40) });
+    const n = r.treffer.reduce((x, t) => x + t.gewicht, 0);
+    setSbText(`${r.titel} am ${datumKurz(r.datum)}: ${r.treffer.length} Spieler, ${n} Einsätze (${EINSATZ_ARTEN[einsatz]}) – Kosten werden anteilig verteilt.`);
   });
   const setze = (id: string, x: Partial<Zeile>) => setZeilen((l) => l.map((z) => (z.id === id ? { ...z, ...x } : z)));
 
@@ -215,7 +245,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
           </div>
           <Text className="portal-muted portal-small">
             {modus === 'SPLIT'
-              ? 'Splitbuchung: Der Gesamtbetrag wird gleichmäßig auf die Personen verteilt (Cent-Rest auf die ersten). Einzelne Beträge lassen sich unten anpassen – der Rest verteilt sich auf die übrigen.'
+              ? (zeilen.some((z) => z.gewicht !== 1) ? 'Splitbuchung anteilig der Einsätze: Der Gesamtbetrag wird im Verhältnis der Einsätze aus dem Spielbericht verteilt.' : 'Splitbuchung: Der Gesamtbetrag wird gleichmäßig auf die Personen verteilt (Cent-Rest auf die ersten).') + ' Einzelne Beträge lassen sich unten anpassen – der Rest verteilt sich auf die übrigen.'
               : sonstiges
                 ? 'Sonstiges Produkt: Preis aus dem Produkt vorbelegt und änderbar. Mit „Gesamtbetrag aufteilen“ wird der Betrag auf die Personen verteilt.'
                 : 'Für freie Texte und Beträge das Produkt „093 – Sonstiges“ wählen oder ein sonstiges Produkt (ab 400) – dessen Preis ist vorbelegt und änderbar. Abweichende Beträge je Person unten eintragen.'}
@@ -227,8 +257,26 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
           <FlexBox wrap="Wrap" style={{ gap: '0.5rem' }} alignItems="Center">
             <AuswahlBox eintraege={kand.map((k) => ({ key: k.key, text: k.name, zusatz: k.info }))} wert="" placeholder="Mitglied oder Kunde suchen …" style={{ width: '22rem' }}
                         onWaehle={(k) => { const c = kand.find((x) => x.key === k); if (c) hinzu([{ zeile: c.name, vorschlaege: [{ ...c, punkte: 100 }], vorname: '', nachname: '' }]); }} />
-            <Button icon="add-employee" onClick={() => setZeilen((l) => [...l, { id: `z${++lfd}`, zeile: 'Neuer Kunde', wahl: 'NEU', vorschlaege: [], vorname: '', nachname: '', email: '', rgnr: 'NEU', betrag: '' }])}>Neuer Kunde</Button>
+            <Button icon="add-employee" onClick={() => setZeilen((l) => [...l, { id: `z${++lfd}`, zeile: 'Neuer Kunde', wahl: 'NEU', vorschlaege: [], vorname: '', nachname: '', email: '', rgnr: 'NEU', betrag: '', gewicht: 1 }])}>Neuer Kunde</Button>
           </FlexBox>
+          <FlexBox wrap="Wrap" alignItems="Center" style={{ gap: '0.5rem' }}>
+            <Label>Aus Spielbericht (Winterhallenrunde)</Label>
+            <Select style={{ width: '24rem' }} accessibleName="Spieltag" disabled={!spieltage.length}
+                    onChange={(e) => setSpieltagId((e.detail.selectedOption as HTMLElement).dataset.k!)}>
+              <Option data-k="" selected={!spieltagId}>{spieltage.length ? 'Spieltag wählen …' : 'kein Spieltag mit Spielbericht (1.10.–30.4.)'}</Option>
+              {spieltage.map((s) => (
+                <Option key={s.id} data-k={String(s.id)} selected={String(s.id) === spieltagId}>
+                  {datumKurz(s.datum)} · {s.heim} – {s.gast} · {s.spieler} Spieler ({s.einzel} E / {s.doppel} D)
+                </Option>
+              ))}
+            </Select>
+            <Select style={{ width: '11rem' }} accessibleName="Einsätze" onChange={(e) => setEinsatz((e.detail.selectedOption as HTMLElement).dataset.k as EinsatzArt)}>
+              {(Object.keys(EINSATZ_ARTEN) as EinsatzArt[]).map((k) => <Option key={k} data-k={k} selected={einsatz === k}>{EINSATZ_ARTEN[k]}</Option>)}
+            </Select>
+            <Button icon="group" disabled={!spieltagId || !!busy} onClick={spieltagLaden}
+                    tooltip="Spieler der eigenen Mannschaft (TC Oberthal bzw. SG) übernehmen – Gesamtbetrag anteilig ihrer Einsätze aufteilen">Spieler übernehmen</Button>
+          </FlexBox>
+          {sbText && <Text className="portal-muted portal-small">{sbText}</Text>}
           <div className="portal-sr__einfuegen">
             <TextArea rows={3} value={text} placeholder={'Namen einfügen – eine Person je Zeile (auch „Nachname, Vorname“).\nOder ein Bild mit Namen hier mit Strg+V einfügen.'} onInput={(e) => setText(e.target.value)} />
             <Button icon="synchronize" disabled={!text.trim() || !!busy} onClick={abgleichen}>Abgleichen</Button>
