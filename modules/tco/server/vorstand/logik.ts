@@ -134,6 +134,8 @@ export interface Top {
 export interface Anlage { id: number; top_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null }
 export interface SitzungDetail extends Sitzung {
   teilnehmer: Teilnehmer[]; tops: Top[]; anlagen: Anlage[];
+  /** anwesende Mitglieder laut Anwesenheitsliste (QR-Code oder von Hand eingetragen, siehe anwesenheit.ts) – Namen, alphabetisch */
+  anwesende: string[];
   beschlussfaehig: ReturnType<typeof beschlussfaehig>;
   /** Folgestatus, die von hier aus erreichbar sind */
   naechste: Status[];
@@ -235,7 +237,10 @@ export async function sitzungLesen(db: Db, id: number): Promise<SitzungDetail> {
   const anlagen = (await db`select id, top_id, dateiname, mime, groesse, url, erstellt_am, erstellt_von from tco.vs_anlagen where sitzung_id = ${id} order by id`)
     .map((a) => ({ id: Number(a.id), top_id: a.top_id == null ? null : Number(a.top_id), dateiname: a.dateiname as string, mime: a.mime as string,
       groesse: Number(a.groesse), url: (a.url as string) ?? null, erstellt_am: tagZeit(a.erstellt_am)!, erstellt_von: (a.erstellt_von as string) ?? null }));
-  return { ...s, teilnehmer, tops, anlagen, beschlussfaehig: beschlussfaehig(teilnehmer), naechste: UEBERGAENGE[s.status] };
+  const anwesende = (await db`select coalesce(nullif(trim(concat_ws(' ', m.vorname, m.nachname)), ''), a.adrnr) as name
+                                from tco.vs_anwesenheit a left join tco.mitglieder m on m.adrnr = a.adrnr
+                               where a.sitzung_id = ${id} order by lower(m.nachname), lower(m.vorname), a.adrnr`).map((a) => a.name as string);
+  return { ...s, teilnehmer, tops, anlagen, anwesende, beschlussfaehig: beschlussfaehig(teilnehmer), naechste: UEBERGAENGE[s.status] };
 }
 
 export interface BeschlussZeile extends Eintrag { sitzung_id: number; sitzung_nr: string; sitzung_titel: string; datum: string; top: string }

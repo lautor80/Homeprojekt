@@ -13,6 +13,7 @@ import {
 } from './logik.js';
 import { markdownLesen } from './markdown.js';
 import { protokollPdf } from './pdf.js';
+import { anwesenheitLesen, anwesenheitSetzen, einchecken, erfassungSetzen, sitzungZumCode } from './anwesenheit.js';
 import { ARTEN, istGv, STATUS_TEXT, TEILNAHME_TEXT } from './regeln.js';
 import {
   themaAbschliessen, themaAendern, themaAnlageAnlegen, themaAnlageLoeschen, themaAnlegen, themaLesen, themaLoeschen, themaParken, themenFuerSitzung,
@@ -658,6 +659,54 @@ export async function vorstandRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- PDF
+  // ---------------------------------------------------------------- Anwesenheit der Mitglieder per QR-Code (anwesenheit.ts)
+  app.get('/vorstand/sitzungen/:id/anwesenheit', lesen, async (req) => {
+    const { id } = pId.parse(req.params);
+    await sitzungLesen(DB, id);
+    const pflegt = can(req, P_VS.edit);
+    // Mitglieder zur Auswahl für den Eintrag von Hand – nur mit Pflegerecht
+    const mitglieder = pflegt
+      ? (await DB`select adrnr, vorname, nachname from tco.mitglieder where austritt is null or austritt >= current_date order by lower(nachname), lower(vorname)`)
+        .map((m) => ({ adrnr: m.adrnr as string, name: `${m.nachname ?? ''}, ${m.vorname ?? ''}`.replace(/^, |, $/g, '') }))
+      : [];
+    return { ...(await anwesenheitLesen(DB, id, { mitCode: pflegt, portal: await portalUrl() })), pflege: pflegt, mitglieder };
+  });
+  /** Erfassung öffnen/schließen, neuen Code vergeben */
+  app.post('/vorstand/sitzungen/:id/anwesenheit/erfassung', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ offen: z.boolean(), neu: z.boolean().default(false) }).parse(req.body);
+    return { text: await change(req, (tx) => erfassungSetzen(tx, id, b.offen, b.neu, wer(req)), { action: 'VS_ANWESENHEIT', reason: b.offen ? 'geöffnet' : 'geschlossen' }) };
+  });
+  /** von Hand eintragen oder Eintrag entfernen */
+  app.post('/vorstand/sitzungen/:id/anwesenheit', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ adrnr: z.string().trim().min(1).max(20), dabei: z.boolean() }).parse(req.body);
+    return { text: await change(req, (tx) => anwesenheitSetzen(tx, id, b.adrnr, b.dabei, wer(req)), { action: 'VS_ANWESENHEIT', reason: 'von Hand' }) };
+  });
+  /**
+   * Seite nach dem Scannen (jedes angemeldete Mitglied, kein Vorstandsrecht): Sitzung zum Code anzeigen und die eigene
+   * Anwesenheit bestätigen. Die Person kommt allein aus der Anmeldung (tco.mitglied_benutzer).
+   */
+  const scan = z.object({ s: z.coerce.number().int().positive(), c: z.string().min(12).max(64) });
+  const eigenesMitglied = async (req: FastifyRequest) => {
+    const [m] = req.user?.id ? await DB`select m.adrnr, m.vorname, m.nachname from tco.mitglied_benutzer a join tco.mitglieder m on m.adrnr = a.adrnr where a.benutzer_id = ${req.user.id}` : [];
+    return m ? { adrnr: m.adrnr as string, name: `${m.vorname ?? ''} ${m.nachname ?? ''}`.trim() } : null;
+  };
+  app.get('/vorstand/anwesenheit/scan', { preHandler: requireAuth() }, async (req) => {
+    const q = scan.parse(req.query);
+    const s = await sitzungZumCode(DB, q.s, q.c);
+    const m = await eigenesMitglied(req);
+    const [da] = m ? await DB`select 1 from tco.vs_anwesenheit where sitzung_id = ${q.s} and adrnr = ${m.adrnr}` : [];
+    return { sitzung: s, mitglied: m?.name ?? null, eingetragen: !!da };
+  });
+  app.post('/vorstand/anwesenheit/scan', { preHandler: requireAuth() }, async (req) => {
+    const b = scan.parse(req.body);
+    const m = await eigenesMitglied(req);
+    if (!m) throw new BusinessError('Ihr Benutzer ist keinem Mitglied zugeordnet – die Anwesenheit bestätigen nur Mitglieder. Bitte bei der Sitzungsleitung melden.', 403);
+    const r = await change(req, (tx) => einchecken(tx, b.s, b.c, m.adrnr, m.name || wer(req)), { action: 'VS_ANWESENHEIT', reason: 'QR-Code' });
+    return { eingetragen: true, text: r.neu ? `Danke, ${m.name} – Ihre Anwesenheit bei „${r.titel}“ ist eingetragen.` : `Sie stehen bereits auf der Anwesenheitsliste von „${r.titel}“.` };
+  });
+
   app.get('/vorstand/sitzungen/:id/pdf', lesen, async (req, reply) => {
     const { id } = pId.parse(req.params);
     const { pdf, titel } = await protokollPdf(DB, await vereinLesen(), id);
