@@ -97,13 +97,12 @@ export function Clubhaus() {
               </Tab>
               <Tab data-key="getr" text="Getränke und Preise" icon="lab" selected={tab === 'getr'}>
                 {tab === 'getr' && <>
-                  {edit && (
-                    <MessageStrip design="Information" hideCloseButton style={{ margin: '0.75rem 0' }}>
-                      Preise werden an einer Stelle gepflegt:{' '}
-                      <Link onClick={() => { window.location.assign('/tco/produkte?sicht=getraenke'); }}>Produkte und Preise → Getränke</Link>.
-                    </MessageStrip>
-                  )}
-                  <Getraenke edit={false} />
+                  {/* Getränke und Preise direkt hier pflegen (Recht tco.clubhaus:edit) – dieselbe Liste wie in Produkte und Preise → Getränke */}
+                  <Getraenke edit={edit} />
+                  <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
+                    Dieselben Preise stehen auch in{' '}
+                    <Link onClick={() => { window.location.assign('/tco/produkte?sicht=getraenke'); }}>Produkte und Preise → Getränke</Link>.
+                  </Text>
                 </>}
               </Tab>
             </TabContainer>
