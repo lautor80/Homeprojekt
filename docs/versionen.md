@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 30 | 7 | 0 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 31 | 7 | 0 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 07.12.2026 · KW 50 · 30 Änderungen
+07.12.2026 – 07.12.2026 · KW 50 · 31 Änderungen
 
-Schwerpunkte: TC Oberthal 20 · Euroflex 2 · Portalbasis 8
+Schwerpunkte: TC Oberthal 20 · Euroflex 2 · Vermietung 1 · Portalbasis 8
 
 ### TC Oberthal
 
@@ -55,6 +55,12 @@ Schwerpunkte: TC Oberthal 20 · Euroflex 2 · Portalbasis 8
 
 - 07.12.2026 [#523](https://github.com/lautor80/Homeprojekt/pull/523) Posteingang: in Paperless abgelegte Dateien im Portal löschen
 - 07.12.2026 [#525](https://github.com/lautor80/Homeprojekt/pull/525) Posteingang: Originale aufgeteilter PDFs mit den Teilen im Portal löschen
+
+### Vermietung
+
+**Neu und geändert**
+
+- 07.12.2026 [#549](https://github.com/lautor80/Homeprojekt/pull/549) Vermietung: Kostenbeleg per Drag&Drop nach Paperless
 
 ### Portalbasis
 
