@@ -5,8 +5,8 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { betragOpt } from '../haushalt/routes.js';
 import { DB } from '../verein.js';
 import {
-  aktuellesJahr, befreiungLoeschen, befreiungSichern, csvBilden, einsaetzeLesen, einstellungLesen, einstellungSichern, meinMitglied, mitgliedLesen,
-  stundenEntscheiden, stundenErfassen, stundenLoeschen, stundenMelden, stundenZurueckziehen, uebersicht, zeilenLesen,
+  aktuellesJahr, befreiungLoeschen, befreiungSichern, csvBilden, einsaetzeLesen, einstellungLesen, einstellungSichern, einzugLesen, einzugStellen,
+  forderungBezahlt, forderungZuruecknehmen, meinMitglied, mitgliedLesen, stundenEntscheiden, stundenErfassen, stundenLoeschen, stundenMelden, stundenZurueckziehen, uebersicht, zeilenLesen,
 } from './logik.js';
 import { summenBilden } from './regeln.js';
 
@@ -19,9 +19,12 @@ import { summenBilden } from './regeln.js';
  *  - Mein Bereich → Meine Arbeitsstunden (tco.arbeitsstunden:melden): eigener Stand, eigene Stunden melden und zurückziehen.
  *    Die Person kommt allein aus der Anmeldung (tco.mitglied_benutzer), nie aus der Anfrage.
  *
- * KEINE Buchung: Die Fehlstunden-Beträge sind eine Auswertung. Es entsteht keine Sollstellung und kein FI-Beleg.
+ *  - Fehlbeträge einziehen (tco.arbeitsstunden:abrechnen, Kassenwart): die Beträge eines Jahres als Forderungen stellen,
+ *    zurücknehmen oder als anders bezahlt vermerken. Eingezogen und gebucht wird erst mit dem Lauf der Sollstellung.
+ *
+ * Die Jahresübersicht selbst bucht nichts: Ohne „Fehlbeträge einziehen“ entsteht keine Sollstellung und kein FI-Beleg.
  */
-export const P_AS = { display: 'tco.arbeitsstunden:display', edit: 'tco.arbeitsstunden:edit', melden: 'tco.arbeitsstunden:melden' };
+export const P_AS = { display: 'tco.arbeitsstunden:display', edit: 'tco.arbeitsstunden:edit', abrechnen: 'tco.arbeitsstunden:abrechnen', melden: 'tco.arbeitsstunden:melden' };
 
 const KEIN_MITGLIED = 'Ihr Benutzer ist keinem Mitglied zugeordnet – Arbeitsstunden melden nur Mitglieder.';
 const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
@@ -39,12 +42,14 @@ const stunden = z.object({
 const einstellung = z.object({
   soll: zahl('Bitte die Soll-Stunden angeben (0 = keine Pflicht).'), betrag: zahl('Bitte den Betrag je Stunde angeben (0 = kein Betrag).'),
   alter_von: z.coerce.number().int().min(0).max(120), alter_bis: z.coerce.number().int().min(0).max(120), projektzeiten: z.boolean().default(true),
+  konto: z.string().trim().max(20).nullish(),
 });
 
 export async function arbeitsstundenRoutes(app: FastifyInstance) {
   const ansehen = { preHandler: requireAuth(P_AS.display) };
   const pflege = { preHandler: requireAuth(P_AS.edit) };
   const melden = { preHandler: requireAuth(P_AS.melden) };
+  const abrechnen = { preHandler: requireAuth(P_AS.abrechnen) };
   const gewaehlt = (req: FastifyRequest) => jahrWahl.parse(req.query).jahr ?? aktuellesJahr();
 
   // ---------------------------------------------------------------- Mein Bereich (Person nur aus der Anmeldung)
@@ -73,7 +78,26 @@ export async function arbeitsstundenRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- Verwaltung: Jahresübersicht
-  app.get('/arbeitsstunden', ansehen, async (req) => ({ ...(await uebersicht(DB, gewaehlt(req))), pflege: can(req, P_AS.edit) }));
+  app.get('/arbeitsstunden', ansehen, async (req) => ({ ...(await uebersicht(DB, gewaehlt(req))), pflege: can(req, P_AS.edit), abrechnen: can(req, P_AS.abrechnen) }));
+
+  // ---------------------------------------------------------------- Fehlbeträge einziehen (Forderungen für die Sollstellung)
+  app.get('/arbeitsstunden/einzug', ansehen, async (req) => ({ ...(await einzugLesen(DB, gewaehlt(req))), abrechnen: can(req, P_AS.abrechnen) }));
+
+  /** Fehlbeträge des Jahres stellen; `laufend`: ausdrückliche Bestätigung für das noch laufende Jahr */
+  app.post('/arbeitsstunden/einzug', abrechnen, async (req) => {
+    const b = z.object({ jahr, ohne: z.array(adrnr).max(5000).default([]), laufend: z.boolean().default(false) }).parse(req.body);
+    return change(req, (tx) => einzugStellen(tx, b, benutzer(req)), { action: 'AS_EINZUG' });
+  });
+  app.post('/arbeitsstunden/einzug/:id/zuruecknehmen', abrechnen, async (req) => {
+    const { id } = pId.parse(req.params);
+    return { text: await change(req, (tx) => forderungZuruecknehmen(tx, id), { action: 'AS_EINZUG_ZURUECK' }) };
+  });
+  /** Zahlung außerhalb der Lastschrift vermerken; `datum: null` nimmt den Vermerk zurück */
+  app.post('/arbeitsstunden/einzug/:id/bezahlt', abrechnen, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ datum: datum.nullable() }).parse(req.body);
+    return { text: await change(req, (tx) => forderungBezahlt(tx, id, b.datum), { action: 'AS_EINZUG_BEZAHLT' }) };
+  });
 
   /** Jahresübersicht als CSV – reine Auswertung, es wird nichts gebucht */
   app.get('/arbeitsstunden/csv', ansehen, async (req, reply) => {

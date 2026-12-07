@@ -99,6 +99,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.schnupper_einheiten` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.sepa` | ● | ● |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.soll_cfg` | ● | ● |  |  |  |  |  | ● | ● |  |  |  | ● |  |
+| `tco.soll_forderungen` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.soll_kopf` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.soll_pos` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.trentgelt` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |

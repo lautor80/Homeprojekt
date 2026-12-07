@@ -192,7 +192,7 @@ flowchart LR
 | abschluss | 9 |
 | analyse | 7 |
 | antrag | 15 |
-| arbeitsstunden | 12 |
+| arbeitsstunden | 16 |
 | baukasten | 7 |
 | beitraege | 8 |
 | checklisten | 20 |

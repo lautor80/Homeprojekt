@@ -3,20 +3,22 @@ import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { condense, heute, zahl } from '../format.js';
 import type { Db } from '../verein.js';
 import {
-  PFLICHT_TEXT, VORGABE, eingabeFehler, einstellungFehler, standErmitteln, summenBilden, type Einstellung, type Ist, type Stand, type Summen,
+  EINZUG_TEXT, PFLICHT_TEXT, VORGABE, cent, eingabeFehler, einstellungFehler, einzugJahrFehler, einzugPlanen, einzugSummen, standErmitteln, summenBilden,
+  type Einstellung, type Forderung, type Ist, type Stand, type Summen,
 } from './regeln.js';
 
 /**
  * Pflicht-Arbeitsstunden – Datenbankzugriffe. Gerechnet wird in regeln.ts.
  *
- * Wichtig: Diese App bucht nichts. Die Fehlstunden-Beträge sind eine Auswertung (Anzeige, CSV) – es entsteht keine
- * Sollstellung und kein FI-Beleg. Projektstunden (tco.hh_projekt_zeit) werden nur gelesen.
+ * Die Jahresübersicht (Anzeige, CSV) ist eine Auswertung. Erst „Fehlbeträge einziehen“ (einzugStellen) macht aus dem
+ * Betrag eine Forderung (tco.soll_forderungen); eingezogen und gebucht wird sie mit dem nächsten Lauf der Sollstellung
+ * (soll/logik.ts, Haken „Sonstige Forderungen“). Projektstunden (tco.hh_projekt_zeit) werden nur gelesen.
  */
 
 export type StundenStatus = 'GEMELDET' | 'BESTAETIGT' | 'ABGELEHNT';
 export const STATUS_TEXT: Record<StundenStatus, string> = { GEMELDET: 'gemeldet', BESTAETIGT: 'bestätigt', ABGELEHNT: 'abgelehnt' };
 
-export interface JahrEinstellung extends Einstellung { jahr: number; /** false = noch nicht gepflegt (Werte des Vorjahres bzw. Vorgabe) */ gepflegt: boolean }
+export interface JahrEinstellung extends Einstellung { jahr: number; /** false = noch nicht gepflegt (Werte des Vorjahres bzw. Vorgabe) */ gepflegt: boolean; /** Erlöskonto der Fehlbeträge; null = nicht festgelegt */ konto: string | null }
 export interface Zeile extends Stand { adrnr: string; name: string; mitglnr: string; eintritt: string | null; austritt: string | null; pflicht_text: string; grund: string | null }
 export interface Stunde {
   id: number; adrnr: string; name: string; datum: string; stunden: number; taetigkeit: string; event_id: number | null; event: string | null;
@@ -31,17 +33,23 @@ export const aktuellesJahr = () => Number(heute().slice(0, 4));
 
 /** Einstellungen des Jahres; nicht gepflegt → Werte des letzten gepflegten Vorjahres, sonst die Vorgabe */
 export async function einstellungLesen(db: Db, jahr: number): Promise<JahrEinstellung> {
-  const [r] = await db`select jahr, soll::float8 as soll, betrag::float8 as betrag, alter_von, alter_bis, projektzeiten from tco.as_jahre where jahr <= ${jahr} order by jahr desc limit 1`;
-  if (!r) return { ...VORGABE, jahr, gepflegt: false };
-  return { soll: Number(r.soll), betrag: Number(r.betrag), alter_von: Number(r.alter_von), alter_bis: Number(r.alter_bis), projektzeiten: !!r.projektzeiten, jahr, gepflegt: Number(r.jahr) === jahr };
+  const [r] = await db`select jahr, soll::float8 as soll, betrag::float8 as betrag, alter_von, alter_bis, projektzeiten, konto from tco.as_jahre where jahr <= ${jahr} order by jahr desc limit 1`;
+  if (!r) return { ...VORGABE, jahr, gepflegt: false, konto: null };
+  return { soll: Number(r.soll), betrag: Number(r.betrag), alter_von: Number(r.alter_von), alter_bis: Number(r.alter_bis), projektzeiten: !!r.projektzeiten, jahr,
+    gepflegt: Number(r.jahr) === jahr, konto: condense(r.konto ?? '') || null };
 }
 
-export async function einstellungSichern(tx: Db, jahr: number, e: Einstellung): Promise<string> {
+export async function einstellungSichern(tx: Db, jahr: number, e: Einstellung & { konto?: string | null }): Promise<string> {
   const fehler = einstellungFehler(e);
   if (fehler) throw new BusinessError(fehler);
-  await tx`insert into tco.as_jahre (jahr, soll, betrag, alter_von, alter_bis, projektzeiten) values (${jahr}, ${e.soll}, ${e.betrag}, ${e.alter_von}, ${e.alter_bis}, ${e.projektzeiten})
+  const konto = condense(e.konto ?? '') || null;
+  if (konto) {
+    const [k] = await tx`select 1 from tco.fikonten where konto = ${konto}`;
+    if (!k) throw new BusinessError(`Das Erlöskonto ${konto} gibt es im Kontenstamm nicht.`);
+  }
+  await tx`insert into tco.as_jahre (jahr, soll, betrag, alter_von, alter_bis, projektzeiten, konto) values (${jahr}, ${e.soll}, ${e.betrag}, ${e.alter_von}, ${e.alter_bis}, ${e.projektzeiten}, ${konto})
            on conflict (jahr) do update set soll = excluded.soll, betrag = excluded.betrag, alter_von = excluded.alter_von, alter_bis = excluded.alter_bis,
-                                            projektzeiten = excluded.projektzeiten, updated_at = now()`;
+                                            projektzeiten = excluded.projektzeiten, konto = excluded.konto, updated_at = now()`;
   return e.soll > 0 ? `Einstellungen ${jahr} gesichert: ${zahl(e.soll)} Stunden je Mitglied.` : `Einstellungen ${jahr} gesichert – ohne Pflichtstunden.`;
 }
 
@@ -139,6 +147,82 @@ export async function mitgliedLesen(db: Db, jahr: number, adrnr: string) {
     jahr, einstellung, zeile: zeile ?? null, stunden: await stundenLesen(db, { jahr, adrnr }),
     projektzeiten: einstellung.projektzeiten ? await projektzeitenLesen(db, jahr, adrnr) : [],
   };
+}
+
+// ---------------------------------------------------------------- Einzug der Fehlbeträge
+
+const QUELLE = 'ARBEITSSTUNDEN';
+/** kurz, weil der Text auch im Verwendungszweck der Lastschrift steht */
+const forderungText = (jahr: number) => `Arbeitsstunden ${jahr}`;
+
+async function forderungenLesen(db: Db, jahr: number): Promise<Forderung[]> {
+  const rows = await db`select id, adrnr, betrag::float8 as betrag, status, laufid, zahlweg from tco.soll_forderungen
+                         where quelle = ${QUELLE} and bezug = ${String(jahr)} and status <> 'STORNIERT'`;
+  return rows.map((r) => ({ id: Number(r.id), adrnr: r.adrnr as string, betrag: Number(r.betrag), status: r.status as Forderung['status'], laufid: (r.laufid as string | null) ?? null, zahlweg: r.zahlweg ?? null }));
+}
+
+/** Stand des Einzugs eines Jahres: wer gestellt werden kann, wer schon gestellt, im Lauf oder bezahlt ist */
+export async function einzugLesen(db: Db, jahr: number) {
+  const einstellung = await einstellungLesen(db, jahr);
+  const zeilen = einzugPlanen(await zeilenLesen(db, jahr, einstellung), await forderungenLesen(db, jahr));
+  const namen = new Map((await db`select adrnr, vorname, nachname from tco.mitglieder where adrnr = any(${zeilen.filter((z) => z.name === z.adrnr).map((z) => z.adrnr)})`).map((m) => [m.adrnr as string, name(m)]));
+  const [k] = einstellung.konto ? await db`select name from tco.fikonten where konto = ${einstellung.konto}` : [];
+  return {
+    jahr, laeuft: jahr >= aktuellesJahr(), konto: einstellung.konto, konto_text: (k?.name as string | undefined) ?? null, betrag_je_stunde: einstellung.betrag,
+    zeilen: zeilen.map((z) => ({ ...z, name: namen.get(z.adrnr) ?? z.name, status_text: EINZUG_TEXT[z.status] })), summen: einzugSummen(zeilen),
+  };
+}
+
+/**
+ * Fehlbeträge des Jahres als Forderungen stellen – nur Personen mit Status NEU, ohne die abgewählten (`ohne`).
+ * Es wird nichts eingezogen und nichts gebucht: Die Forderungen stehen danach im Vorschlag der nächsten Sollstellung.
+ */
+export async function einzugStellen(tx: Db, p: { jahr: number; ohne: string[]; laufend: boolean }, benutzer: string): Promise<{ anzahl: number; summe: number; text: string }> {
+  const fehler = einzugJahrFehler(p.jahr, aktuellesJahr(), p.laufend);
+  if (fehler) throw new BusinessError(fehler);
+  await tx`select pg_advisory_xact_lock(hashtext('tco.soll_forderungen'))`;
+  const e = await einstellungLesen(tx, p.jahr);
+  if (!(e.soll > 0) || !(e.betrag > 0)) throw new BusinessError(`Für ${p.jahr} ist kein Betrag je nicht geleisteter Stunde festgelegt – es gibt nichts zu stellen.`);
+  if (!e.konto) throw new BusinessError(`Bitte zuerst unter „Einstellungen ${p.jahr}“ das Erlöskonto für die Fehlbeträge festlegen.`);
+  const [k] = await tx`select 1 from tco.fikonten where konto = ${e.konto}`;
+  if (!k) throw new BusinessError(`Das Erlöskonto ${e.konto} gibt es im Kontenstamm nicht.`);
+  const plan = einzugPlanen(await zeilenLesen(tx, p.jahr, e), await forderungenLesen(tx, p.jahr)).filter((z) => z.status === 'NEU' && !p.ohne.includes(z.adrnr));
+  if (!plan.length) throw new BusinessError('Es gibt keine Fehlbeträge, die noch gestellt werden können.');
+  for (const z of plan) {
+    await tx`insert into tco.soll_forderungen (adrnr, quelle, bezug, text, betrag, konto, erfasst_von)
+             values (${z.adrnr}, ${QUELLE}, ${String(p.jahr)}, ${forderungText(p.jahr)}, ${z.betrag}, ${e.konto}, ${benutzer})`;
+  }
+  const summe = cent(plan.reduce((s, z) => s + z.betrag, 0));
+  return { anzahl: plan.length, summe, text: `${plan.length} Forderung${plan.length === 1 ? '' : 'en'} über zusammen ${zahl(summe)} € gestellt – sie stehen im Vorschlag der nächsten Sollstellung („Sonstige Forderungen“).` };
+}
+
+async function forderungSperren(tx: Db, id: number) {
+  const [f] = await tx`select id, status, laufid from tco.soll_forderungen where id = ${id} and quelle = ${QUELLE} for update`;
+  if (!f || f.status === 'STORNIERT') throw new BusinessError('Forderung nicht gefunden.', 404);
+  if (f.laufid) throw new BusinessError(`Die Forderung steht im Lastschriftlauf ${Number(f.laufid)} – bitte zuerst den Lauf in der Sollstellung stornieren.`);
+  return f;
+}
+
+/** Gestellte Forderung zurücknehmen – nur, solange sie in keinem Lauf steht und nicht bezahlt ist */
+export async function forderungZuruecknehmen(tx: Db, id: number): Promise<string> {
+  const f = await forderungSperren(tx, id);
+  if (f.status === 'BEZAHLT') throw new BusinessError('Die Forderung ist bereits bezahlt.');
+  await tx`update tco.soll_forderungen set status = 'STORNIERT', geaendert_am = now() where id = ${id}`;
+  return 'Forderung zurückgenommen – der Betrag kann neu gestellt werden.';
+}
+
+/** Zahlung außerhalb der Lastschrift vermerken (bar, Überweisung) bzw. den Vermerk zurücknehmen – gebucht wird in FI von Hand */
+export async function forderungBezahlt(tx: Db, id: number, datum: string | null): Promise<string> {
+  const f = await forderungSperren(tx, id);
+  if (datum === null) {
+    if (f.status !== 'BEZAHLT') throw new BusinessError('Die Forderung ist nicht als bezahlt vermerkt.');
+    await tx`update tco.soll_forderungen set status = 'OFFEN', bezahlt_am = null, zahlweg = null, geaendert_am = now() where id = ${id}`;
+    return 'Vermerk zurückgenommen – die Forderung ist wieder offen.';
+  }
+  if (f.status === 'BEZAHLT') throw new BusinessError('Die Forderung ist bereits bezahlt.');
+  if (datum > heute()) throw new BusinessError('Das Zahlungsdatum liegt in der Zukunft.');
+  await tx`update tco.soll_forderungen set status = 'BEZAHLT', bezahlt_am = ${datum}, zahlweg = 'MANUELL', geaendert_am = now() where id = ${id}`;
+  return 'Als bezahlt vermerkt. Die Buchung in FI bitte von Hand vornehmen.';
 }
 
 // ---------------------------------------------------------------- CSV
