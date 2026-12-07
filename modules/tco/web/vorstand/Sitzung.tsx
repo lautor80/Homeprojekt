@@ -24,6 +24,7 @@ import { FormatEditor, FormatText } from './FormatText';
 import { ThemenAuswahlDialog, ThemenInSitzung, TopParkenDialog } from './Themen';
 import { TopVerlauf, VerkettenDialog } from './Verlauf';
 import { SitzungZusatz } from './Generalversammlung';
+import { AnwesenheitAbschnitt } from './Anwesenheit';
 import { FolieDialog } from './FolieDialog';
 import { FolieVoransichtDialog, LayoutMini } from './FolieVoransicht';
 import { downloadText, folienUrl, layoutVon, type FolienDownload } from './folien';
@@ -277,6 +278,9 @@ export function Sitzung() {
 
           {/* ---- Einladung per E-Mail; Generalversammlung: Checkliste und Ehrungsvorschläge */}
           <SitzungZusatz s={s} onGeaendert={laden} />
+
+          {/* ---- Anwesenheit der Mitglieder per QR-Code (vor allem Generalversammlung) */}
+          <AnwesenheitAbschnitt sitzungId={s.id} titel={s.titel} />
 
           {/* ---- Anlagen zur Sitzung */}
           <Section title="Anlagen" count={s.anlagen.length} actions={s.pflege && s.status !== 'FREIGEGEBEN' ? <>

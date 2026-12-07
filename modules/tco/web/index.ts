@@ -48,6 +48,7 @@ const Trainingsplan = nachSeite(() => import('./trainingsplan/Trainingsplan'), '
 const TrainingsplanAnsicht = nachSeite(() => import('./trainingsplan/Trainingsplan'), 'TrainingsplanAnsicht');
 const Vorstand = nachSeite(() => import('./vorstand/Vorstand'), 'Vorstand');
 const Sitzung = nachSeite(() => import('./vorstand/Sitzung'), 'Sitzung');
+const AnwesenheitScan = nachSeite(() => import('./vorstand/Anwesenheit'), 'AnwesenheitScan');
 const Prozessplan = nachSeite(() => import('./prozessplan/Prozessplan'), 'Prozessplan');
 const Fanshop = nachSeite(() => import('./Fanshop'), 'Fanshop');
 const Mitglieder = nachSeite(() => import('./mitglieder/Mitglieder'), 'Mitglieder');
@@ -351,6 +352,8 @@ const mod: WebModule = {
     { path: '/tco/checklisten', component: Checklisten, permission: 'tco.checklisten:display' },
     { path: '/tco/vorstand', component: Vorstand, permission: 'tco.vorstand:display' },
     { path: '/tco/vorstand/:id', component: Sitzung, permission: 'tco.vorstand:display' },
+    // Seite nach dem Scannen des QR-Codes einer Sitzung: jedes angemeldete Mitglied, ohne eigenes Recht
+    { path: '/tco/anwesenheit', component: AnwesenheitScan },
     { path: '/tco/prozesslandschaft', component: Prozessplan, permission: 'tco.prozessplan:display' },
     { path: '/tco/fanshop', component: Fanshop, permission: 'tco.fanshop:display' },
     { path: '/tco/verzehr', component: MeinVerzehr, permission: 'tco.verzehr:edit' },
@@ -410,7 +413,7 @@ const mod: WebModule = {
   // QR-Code an der Anlage: nach der Anmeldung direkt zum vorbelegten Formular
   // Einladungslink einer Veranstaltung (/tco/kalender?veranstaltung=…): nach der Anmeldung direkt dorthin
   // QR-Code am Zähler (/tco/zaehler/erfassen?zaehler=…): nach der Anmeldung direkt zur Erfassung
-  nachAnmeldung: ['/tco/schaden', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id'],
+  nachAnmeldung: ['/tco/schaden', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit'],
   oeffentlich: [
     { pfad: '/beitritt', component: Beitritt },
     { pfad: '/schnuppertraining', component: Schnuppertraining },

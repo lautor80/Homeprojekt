@@ -450,6 +450,14 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'vorstand_anwesenheit', gruppe: G.verein, titel: 'Sitzungen und Generalversammlung: Anwesenheitsliste', tabelle: 'tco.vs_anwesenheit', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.vs_sitzungen vs on vs.id = t.sitzung_id', sortierung: 'vs.datum',
+    felder: [
+      { spalte: 'sitzung', titel: 'Sitzung', sql: 'vs.titel' }, { spalte: 'datum', titel: 'Datum', art: 'datum', sql: 'vs.datum' },
+      { spalte: 'weg', titel: 'Erfasst über' }, { spalte: 'erfasst_am', titel: 'Erfasst am', art: 'zeitpunkt' }, { spalte: 'erfasst_von', titel: 'Erfasst von' },
+    ],
+  },
+  {
     id: 'projekt_arbeit', gruppe: G.verein, titel: 'Projekte: geplanter Arbeitseinsatz', tabelle: 'tco.hh_projekt_arbeit', bezug: 'adrnr', art: 'adrnr', sortierung: 't.id',
     felder: [
       { spalte: 'projekt_id', titel: 'Projekt', art: 'zahl' }, { spalte: 'name', titel: 'Name' }, { spalte: 'taetigkeit', titel: 'Tätigkeit' },

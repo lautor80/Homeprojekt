@@ -93,6 +93,8 @@ class Protokolldruck extends Abschlussdruck {
     const zeilen: [string, string][] = [
       ['Anwesend', gruppe('ANWESEND')], ['Entschuldigt', gruppe('ENTSCHULDIGT')], ['Es fehlten', gruppe('FEHLT')],
       ['Gäste', s.teilnehmer.filter((t) => t.art === 'GAST' && t.status === 'ANWESEND').map((t) => `${t.name}${t.rolle ? ` (${t.rolle})` : ''}`).join('; ')],
+      // Anwesenheitsliste der Mitglieder (QR-Code oder von Hand) – vor allem für die Generalversammlung
+      [`Mitglieder (${s.anwesende.length})`, s.anwesende.join('; ')],
       ['Sitzungsleitung', s.leitung ?? ''], ['Protokoll', s.protokoll_von ?? ''],
     ];
     this.txt(LEFT, 'Teilnehmer', { bold: true, color: C.orangeDk });
