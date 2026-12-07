@@ -25,6 +25,7 @@ import { TKontenDialog, TKontenSicht } from './FiTKonten';
 import { AblageFlaeche, useAblageZiel } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
 import { F, ZEITRAEUME, betragFarbe, erloes, zeitraum, type FiInit, type Liste, type Zeile } from './typen';
+import { zeitraumAusWert } from './zeitraumwert';
 
 /** Filter bleiben beim Seitenwechsel erhalten; Start: aktueller Monat, Konto 1200 */
 const merk = { zr: 'monat', von: zeitraum('monat')![0], bis: zeitraum('monat')![1], konto: '1200', tab: 'alle' as 'alle' | 'ohne' | 'mit', sicht: 'liste' as 'liste' | 'tkonten' };
@@ -255,8 +256,8 @@ export function FiBelege() {
             <DateRangePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" delimiter=" – " placeholder="Von – Bis" style={{ width: '15rem', maxWidth: '100%' }}
                              value={von && bis ? `${von} – ${bis}` : ''} readonly={zr !== 'frei'}
                              onChange={(e) => {
-                               const [a, b] = e.detail.value.split(' – ');
-                               if (a && b) { setVon(a); setBis(b); } else { setVon(''); setBis(''); }
+                               const z = zeitraumAusWert(e.detail.value);
+                               if (z) { setVon(z[0]); setBis(z[1]); } else { setVon(''); setBis(''); }
                              }} />
           </FlexBox>
         </FlexBox>
