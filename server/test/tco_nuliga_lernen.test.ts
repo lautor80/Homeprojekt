@@ -1,7 +1,7 @@
 /**
  * Integrationstest nuLiga-Abgleich ohne Netz (Stand von Hand gebaut): Heim- und Auswärtsspiele im Vereinskalender,
  * Mannschaft → Mitgliedergruppe gelernt (Name bzw. Spieler der Meldeliste), Handzuordnung bleibt, Mannschaftsführer aus
- * nuLiga bekommt die Gruppenrolle nur ohne vorhandenen, Meldelisten als PDF am Kalendertermin.
+ * nuLiga bekommt die Gruppenrolle nur ohne vorhandenen, Meldelisten als PDF am Kalendertermin, Anmeldung zum Medenspiel nur für gemeldete Spieler.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -178,4 +178,40 @@ test('Einstellung nuLiga-Vereine: lesen und speichern (normalisiert), leer abgel
   assert.equal(p.body.text, '223, 42232, 9999');
   assert.equal((await sql`select nuliga_vereine from tco.verein where id = 1`)[0].nuliga_vereine, '223, 42232, 9999');
   assert.equal((await call('PUT', '/api/m/tco/kalender/nuliga-vereine', { text: '  ' })).status, 400);
+});
+
+test('Medenspiel: an- und abmelden nur, wer in nuLiga für die Mannschaft gemeldet ist – andere Gruppenmitglieder ignoriert', async () => {
+  const { medenSpieler, rueckmelden, teilnehmer, eventsLesen, eventLesen, NUR_GEMELDETE } = await import('../../modules/tco/server/kalender/logik.js');
+  // Mitglied in der Gruppe Herren 55, aber nicht auf der Meldeliste
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, geschlecht) values ('L88999', 'Otto', 'Lernfremd', '2020-01-01', '1')`;
+  await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr) values (${gH55}, 'L88999')`;
+  const [ev] = await sql`select id, nuliga_konkurrenz, nuliga_nr, nuliga_verein from tco.kal_events
+                          where nuliga_id is not null and titel like 'Medenspiel Herren 55:%' order by beginn limit 1`;
+  assert.deepEqual([ev.nuliga_konkurrenz, ev.nuliga_nr, ev.nuliga_verein], ['Herren 55', 1, 'tc oberthal']);
+  const ms = await medenSpieler(sql as never, ev.id);
+  assert.ok(ms?.has('L88002') && ms.has('L88006'), 'gemeldete Spieler (Mannschaft 1)');
+  assert.ok(!ms.has('L88999') && !ms.has('L88201'), 'Gruppenmitglied ohne Meldung und Spieler anderer Konkurrenz nicht');
+
+  // Termin in die Zukunft legen, damit die Anmeldung unabhängig vom Testdatum offen ist
+  await sql`update tco.kal_events set beginn = now() + interval '5 days', ende = null, anmeldeschluss = null where id = ${ev.id}`;
+  const e = await eventLesen(sql as never, ev.id);
+  await assert.rejects(sql.begin((tx) => rueckmelden(tx as never, e, 'L88999', { status: 'ZUSAGE' }, 'Test', false)), /nur Spieler, die in nuLiga/);
+  await assert.rejects(sql.begin((tx) => rueckmelden(tx as never, e, 'L88999', { status: 'ABSAGE' }, 'Test', true)), /nicht für diese Mannschaft gemeldet/);
+  await sql.begin((tx) => rueckmelden(tx as never, e, 'L88002', { status: 'ZUSAGE' }, 'Test', false));
+
+  const t = await teilnehmer(sql as never, e, { alles: true });
+  assert.ok(!t.offen.some((x) => x.adrnr === 'L88999'), 'nicht Gemeldete stehen nicht unter „Noch keine Rückmeldung“');
+  assert.ok(t.offen.some((x) => x.adrnr === 'L88003'));
+  assert.ok(!t.offen.some((x) => x.adrnr === 'L88002'), 'schon zugesagt');
+
+  const z = { von: '2026-01-01', bis: '2032-12-31' };
+  const fremd = (await eventsLesen(sql as never, z, { adrnr: 'L88999', alles: false })).find((x) => x.id === ev.id);
+  assert.equal(fremd?.offen, NUR_GEMELDETE);
+  const gemeldet = (await eventsLesen(sql as never, z, { adrnr: 'L88003', alles: false })).find((x) => x.id === ev.id);
+  assert.equal(gemeldet?.offen, null);
+
+  // gewöhnliche Termine (ohne Mannschaft aus nuLiga) bleiben ohne Einschränkung
+  const [{ id: frei }] = await sql`insert into tco.kal_events (titel, kategorie, beginn, gruppen) values ('Lern-Training', 'TRAINING', now() + interval '2 days', ${[gH55]}::int[]) returning id`;
+  assert.equal(await medenSpieler(sql as never, frei), null);
+  await sql.begin(async (tx) => rueckmelden(tx as never, await eventLesen(tx as never, frei), 'L88999', { status: 'ZUSAGE' }, 'Test', false));
 });
