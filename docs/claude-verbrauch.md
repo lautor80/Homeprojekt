@@ -12,8 +12,13 @@ Anwendung, damit z. B. der Vorstand des Vereins nur den Verbrauch des Vereins si
 
 Usage-API von Anthropic (Admin-API):
 
-- `GET https://api.anthropic.com/v1/organizations/usage_report/messages` mit `bucket_width=1d`,
-  `group_by[]=api_key_id`, `group_by[]=model`, seitenweise über `page`/`next_page`.
+- `GET https://api.anthropic.com/v1/organizations/usage_report/messages` mit `group_by[]=api_key_id`,
+  `group_by[]=model`, seitenweise über `page`/`next_page`.
+- **Bucket-Breite:** Anthropic liefert einen Bucket erst, wenn er zu Ende ist – Tagesbuckets (`bucket_width=1d`) reichen
+  also nur bis gestern. Darum holt ein Abruf (`abrufPlan`) drei Abschnitte und summiert sie je Tag: abgeschlossene Tage
+  als `1d`, den heutigen UTC-Tag bis zur letzten vollen Stunde als `1h`, die laufende Stunde bis zur letzten vollen Minute
+  als `1m`. So zählt der heutige Tag wie in der Console und beim Guthaben mit. Anthropic meldet Verbrauch mit etwa
+  30 Minuten Verzögerung; der nächste Abruf ersetzt den Tag vollständig.
 - `GET https://api.anthropic.com/v1/organizations/api_keys` für die Namen der Schlüssel (seitenweise über `after_id`).
 - Anmeldung mit Header `x-api-key: <Admin-Schlüssel>` und `anthropic-version: 2023-06-01`.
 
@@ -76,6 +81,9 @@ Ohne solche Anwendung endet der Lauf leer (wird nicht aufbewahrt). Fehler einer 
   abziehen; erreicht der Stand die Schwelle, wird auf den Zielbetrag aufgefüllt (Betrag = Ziel − Stand, Tag wird angezeigt).
   Ohne Aufladung kann der Stand negativ werden. Die Admin-API von Anthropic liefert **kein** Guthaben (auch nicht die
   Spend-Limits-API) – die Zahl ist eine Schätzung; bei Abweichung zur Console Startdatum und Betrag neu eintragen.
+  Übliche Gründe für kleine Abweichungen: Verbrauch der letzten ~30 Minuten fehlt noch, der letzte Abruf ist älter
+  („Stand …“ – der Job läuft nur einmal täglich, sonst „Jetzt abrufen“), Kosten außerhalb der Tokens (Websuche,
+  Code-Ausführung) und Zuschläge, die die Listenpreise nicht abbilden.
   Spalten in `core.ki_zugang` (Migration `022_ki_guthaben.sql`), `PUT /api/kiverbrauch/:modul/guthaben`.
 - Beispiel TC Oberthal: Start 20 $ am 06.12.2026, Aufladung bei 5 $ auf 20 $.
 
@@ -87,6 +95,12 @@ Ohne solche Anwendung endet der Lauf leer (wird nicht aufbewahrt). Fehler einer 
 | „Anthropic lehnt den Admin-Schlüssel ab …“ | HTTP 401: Schlüssel ungültig oder gelöscht |
 | „Kein Zugriff auf die Verbrauchsdaten … nur für Organisationen …“ | HTTP 403 |
 | „Anthropic meldet zu viele Anfragen …“ | HTTP 429 – später erneut abrufen |
+
+## Fall 07.12.2026: Guthaben im Portal höher als bei Anthropic
+
+Portal 19,92 $, Anthropic 19,84 $; die Console zeigte für den 06.12. rund 34.400 und für den 07.12. rund 21.600 Tokens,
+das Portal nur den 06.12. Ursache: Der Abruf fragte nur Tagesbuckets ab, und den laufenden Tag liefert Anthropic so erst
+am Folgetag. Behoben mit den Stunden- und Minutenbuckets für heute (siehe Datenquelle).
 
 ## Technik
 

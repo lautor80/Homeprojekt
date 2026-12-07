@@ -3,8 +3,8 @@ import { BusinessError } from '../errors.js';
 import { activeModules } from '../modules.js';
 import { rechtAbgeschaltet } from '../funktionsschalter.js';
 import {
-  abrufZeitraum, adminSchluesselFehler, apiFehlerText, guthabenBerechnen, guthabenFehler, kiRecht, kostenUsd, tokens, zeilenAusBericht,
-  type BerichtBucket, type GuthabenEinstellung, type GuthabenStand, type VerbrauchZeile,
+  abrufPlan, abrufZeitraum, adminSchluesselFehler, apiFehlerText, guthabenBerechnen, guthabenFehler, kiRecht, kostenUsd, tokens, zeilenAusBericht,
+  type BerichtBucket, type BucketBreite, type GuthabenEinstellung, type GuthabenStand, type VerbrauchZeile,
 } from './kiverbrauch-logik.js';
 
 /**
@@ -110,14 +110,14 @@ export async function schluesselNamen(key: string): Promise<Map<string, string>>
   return out;
 }
 
-/** Tagesbuckets des Verbrauchs, gruppiert nach API-Schlüssel und Modell */
-export async function bericht(key: string, von: Date, bis: Date): Promise<BerichtBucket[]> {
+/** Buckets des Verbrauchs in der Breite `breite` (Tag, Stunde, Minute), gruppiert nach API-Schlüssel und Modell */
+export async function bericht(key: string, von: Date, bis: Date, breite: BucketBreite = '1d', limit = 31): Promise<BerichtBucket[]> {
   const out: BerichtBucket[] = [];
   let seite: string | null = null;
   for (let i = 0; i < 50; i++) {
     const p: [string, string][] = [
-      ['starting_at', von.toISOString()], ['ending_at', bis.toISOString()], ['bucket_width', '1d'],
-      ['group_by[]', 'api_key_id'], ['group_by[]', 'model'], ['limit', '31'],
+      ['starting_at', von.toISOString()], ['ending_at', bis.toISOString()], ['bucket_width', breite],
+      ['group_by[]', 'api_key_id'], ['group_by[]', 'model'], ['limit', String(limit)],
     ];
     if (seite) p.push(['page', seite]);
     const r = await adminGet<{ data: BerichtBucket[]; has_more: boolean; next_page: string | null }>(key, '/v1/organizations/usage_report/messages', p);
@@ -131,15 +131,21 @@ export async function bericht(key: string, von: Date, bis: Date): Promise<Berich
 /**
  * Verbrauch der letzten `tage` Tage von Anthropic holen und für die Anwendung speichern (ersetzt den Zeitraum ganz –
  * so wirkt auch eine geänderte Auswahl der API-Schlüssel). Fehler stehen danach am Zugang (Anzeige im Kapitel).
+ * Der laufende UTC-Tag kommt aus Stunden- und Minutenbuckets (abrufPlan) – Tagesbuckets liefert Anthropic erst am Folgetag.
  */
 export async function abrufen(modul: string, tage: number): Promise<{ zeilen: number; summe: number; text: string }> {
   const z = await zugangLesen(modul);
   if (!z.admin_secret) throw new BusinessError('Bitte zuerst den Admin-Schlüssel eintragen und sichern.');
-  const { von, bis } = abrufZeitraum(tage);
+  const jetzt = new Date();
+  const { von } = abrufZeitraum(tage, jetzt);
+  const key = z.admin_secret;
   let zeilen: VerbrauchZeile[];
   try {
-    const [namen, buckets] = await Promise.all([schluesselNamen(z.admin_secret), bericht(z.admin_secret, von, bis)]);
-    zeilen = zeilenAusBericht(buckets, namen, z.api_keys ?? []);
+    const [namen, ...teile] = await Promise.all([
+      schluesselNamen(key),
+      ...abrufPlan(tage, jetzt).map((t) => bericht(key, t.von, t.bis, t.breite, t.limit)),
+    ]);
+    zeilen = zeilenAusBericht(teile.flat(), namen, z.api_keys ?? []);
   } catch (e) {
     await sql`update core.ki_zugang set abruf_fehler = ${(e as Error).message} where modul = ${modul}`;
     throw e;
