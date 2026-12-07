@@ -425,6 +425,23 @@ test('Hallenabrechnung: Import, Zuordnung, Rechnung, Druck, Versand', async () =
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.text, /2 Buchung\(en\) zugeordnet: 1 neue Rechnung\(en\), 1 bestehende ergänzt/);
 
+  // ---- abgerechnet wird erst nach dem Spieltermin: eine Buchung von heute, die noch nicht gespielt ist, wird weder
+  //      vorgeschlagen noch zugeordnet – auch nicht über die automatische Zuordnung (früher: „bis heute“)
+  const jetztLokal = new Date();
+  if (jetztLokal.getHours() < 23 || jetztLokal.getMinutes() < 55) {
+    const heuteIso = `${jetztLokal.getFullYear()}-${String(jetztLokal.getMonth() + 1).padStart(2, '0')}-${String(jetztLokal.getDate()).padStart(2, '0')}`;
+    await sql`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, assigned) values ('0000007300', ${heuteIso}, '23:00', '23:59', 'HEUTE SPIELER', '1', '')`;
+    r = await call('GET', `${H}/auto`);
+    const hb = r.body.find((x: any) => x.kunde === 'HEUTE SPIELER').buchungen.find((b: any) => b.bid === '0000007300');
+    assert.deepEqual([hb.vergangen, hb.zukunft, hb.auswahl], [false, false, false], JSON.stringify(hb));
+    r = await call('POST', `${H}/auto`, { kunden: [{ kunde: 'HEUTE SPIELER', ziel: 'NEU', buchungen: [{ bid: '0000007300', datum: heuteIso }] }] });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.match(r.body.text, /^0 Buchung\(en\) zugeordnet.*1 Buchung\(en\) übersprungen/);
+    assert.equal((await sql`select coalesce(assigned, '') as a from tco.bookings where bid = '0000007300'`)[0].a, '', 'bleibt offen');
+    await sql`delete from tco.rgkopf where kunde = 'HEUTE SPIELER'`;
+    await sql`delete from tco.bookings where bid = '0000007300'`;
+  }
+
   // ---- gezahlt, Zahlungen, Änderungsbelege
   r = await call('POST', `${H}/rechnungen/${rg2}/status`, { aktion: 'bezahlt' });
   assert.equal(r.status, 200);

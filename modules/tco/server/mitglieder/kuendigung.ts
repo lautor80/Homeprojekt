@@ -106,8 +106,8 @@ export async function kuendigungLesen(db: Db, id: number) {
 export async function freigeben(tx: Db, id: number, v: Verein, wer: string): Promise<{ text: string }> {
   const k = await zeile(tx, id, true);
   if (k.status !== 'OFFEN') throw new BusinessError(k.status === 'ABGELEHNT' ? 'Diese Kündigung wurde abgelehnt.' : 'Diese Kündigung ist bereits freigegeben.', 409);
-  // Gruppenzuordnungen: Mit der Freigabe steht die Kündigung der Mitgliedschaft fest (Austritt gesetzt) – austrittSichern
-  // trägt das Mitglied dabei aus allen Gruppen aus. Das Einreichen allein ändert nichts (die Kündigung kann abgelehnt werden).
+  // Gruppenzuordnungen: Die Mitgliedschaft läuft bis zum Austritt – bis dahin bleibt das Mitglied in seinen Gruppen. Ausgetragen
+  // wird hier nur, wenn der Austritt schon vorbei ist (austrittSichern); sonst nach dem Austrittsdatum der Lauf „tco.mitglieder.austritt“.
   const vorher = (await mitgliedGruppen(tx, k.adrnr)).length;
   const r = await ausfuehren(tx, { adrnr: k.adrnr, vertraege: k.vertraege, mehrfach: k.mehrfach, grund: k.grund, stichtag: k.eingang }, v, `${k.benutzer}, freigegeben von ${wer}`);
   const ausgetragen = vorher - (await mitgliedGruppen(tx, k.adrnr)).length;

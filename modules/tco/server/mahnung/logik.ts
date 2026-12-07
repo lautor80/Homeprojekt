@@ -421,6 +421,14 @@ export function sperrPosten(stand: PostenStand[], cfg: Pick<MahnCfg, 'stufen'>):
     .sort((a, b) => a.faellig.localeCompare(b.faellig) || a.nr.localeCompare(b.nr));
 }
 
+/**
+ * Meldung, wenn nicht der Buchende selbst, sondern sein abweichender Zahler (Rechnungsempfänger) gesperrt ist – ohne
+ * Rechnungsnummern und Beträge, die gehören dem Zahler.
+ */
+export const sperrTextZahler = (zahler: string): string =>
+  `Neue Hallenstunden können derzeit nicht gebucht werden: Die Rechnung ginge an ${zahler}, und dort sind angemahnte Rechnungen offen. `
+  + 'Nach dem Zahlungseingang wird die Buchung automatisch wieder freigegeben.';
+
 /** Meldung an das Mitglied (Anmeldung, Platz buchen) – null ohne Sperre */
 export function sperrText(posten: Pick<SperrPosten, 'nr' | 'betrag'>[]): string | null {
   if (!posten.length) return null;

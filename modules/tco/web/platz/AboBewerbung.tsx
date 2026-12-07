@@ -85,7 +85,7 @@ export function AboBewerbung() {
           <MessageStrip hideCloseButton style={{ marginBottom: '0.75rem' }}>
             Saison {s.name} ({dat(s.von)} bis {dat(s.bis)}): Bisherige Abonnenten bestätigen bis {dat(s.bestaetigen_bis)}. Ab {dat(s.nachruecken_ab)} werden freie Stunden der Warteliste angeboten –
             Mitglieder zuerst, sonst nach Eingang. Eine Bewerbung bucht nichts; das Abo gilt erst nach der Freigabe durch den Kassenwart.
-            {r.unterjaehrig ? ` Die Saison läuft bereits: Freie Stunden können weiterhin als Abo beworben werden – berechnet werden die Einheiten bis ${dat(s.bis)} zum Einzelpreis der jeweiligen Stunde.` : ''}
+            {r.unterjaehrig ? ` Die Saison läuft bereits: Freie Stunden können weiterhin als Abo beworben werden – berechnet werden die Einheiten bis ${dat(s.bis)} zum Einzelpreis der jeweiligen Stunde. Dieser Betrag steht mit der Freigabe fest und wird einmalig in einer Rechnung abgerechnet; einzelne Termine lassen sich danach nicht stornieren.` : ''}
           </MessageStrip>
           {r.meine.length > 0 && (
             <Section title="Meine Abos und Bewerbungen" count={r.meine.length} flush>

@@ -64,7 +64,7 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
   const alleSetzen = (an: boolean | 'vorschlag') => setDaten((d) => d!.map((k) => {
     const s = new Set(sichtbar(k).map(key));
     if (!kunden.some((x) => x.kunde === k.kunde)) return k;
-    return { ...k, buchungen: k.buchungen.map((b) => (s.has(key(b)) ? { ...b, auswahl: an === 'vorschlag' ? !b.zukunft && !b.fehler : an } : b)) };
+    return { ...k, buchungen: k.buchungen.map((b) => (s.has(key(b)) ? { ...b, auswahl: an === 'vorschlag' ? b.vergangen && !b.fehler : an } : b)) };
   }));
   // erste Stufe: Tag, zweite Stufe: Person (Ziel-Rechnung bleibt je Person)
   const tage = useMemo(() => {
@@ -153,7 +153,7 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
           </SegmentedButton>
           <Input placeholder="Kunde suchen" value={suche} onInput={(e) => setSuche(e.target.value)} className="portal-az__suche" showClearIcon />
           <div className="portal-az__leiste-rechts">
-            <Button design="Transparent" icon="favorite" tooltip="Vorschlag: alle Buchungen bis heute ohne Preisfehler" onClick={() => alleSetzen('vorschlag')}>Vorschlag</Button>
+            <Button design="Transparent" icon="favorite" tooltip="Vorschlag: alle bereits gespielten Buchungen ohne Preisfehler" onClick={() => alleSetzen('vorschlag')}>Vorschlag</Button>
             <Button design="Transparent" icon="multiselect-all" onClick={() => alleSetzen(true)}>Alle</Button>
             <Button design="Transparent" icon="multiselect-none" onClick={() => alleSetzen(false)}>Keine</Button>
             <Button design="Transparent" icon={offen.size ? 'collapse-all' : 'expand-all'} tooltip={offen.size ? 'Alle zuklappen' : 'Alle aufklappen'}
@@ -240,6 +240,7 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
                             <span className="portal-az__art">
                               <ObjectStatus state={b.art === 'Abo' ? 'Information' : 'None'} inverted={b.art === 'Abo'}>{b.art}</ObjectStatus>
                               {b.zukunft && <ObjectStatus state="Critical">Zukunft</ObjectStatus>}
+                              {!b.zukunft && !b.vergangen && <ObjectStatus state="Critical">Heute – noch nicht gespielt</ObjectStatus>}
                             </span>
                             <span className="portal-az__hinweis" title={b.hinweis}>{b.hinweis || b.text || ''}</span>
                             <span className="portal-az__betrag">{b.fehler ? '–' : eur(b.betrag)}</span>
@@ -255,7 +256,7 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
         </div>
 
         <Text className="portal-muted portal-small">
-          Gruppiert nach Tag, darin nach Person. Rechts steht je Tag und Person der erwartete Betrag aller angezeigten Buchungen, darunter der gewählte Anteil. Vorschlag: alle Buchungen bis heute ohne Preisfehler. Ziel je Person (gilt für alle Tage):
+          Gruppiert nach Tag, darin nach Person. Rechts steht je Tag und Person der erwartete Betrag aller angezeigten Buchungen, darunter der gewählte Anteil. Vorschlag: alle bereits gespielten Buchungen ohne Preisfehler – abgerechnet wird erst nach dem Spieltermin. Ziel je Person (gilt für alle Tage):
           jüngste Rechnung „In Bearbeitung“, sonst eine neue Rechnung.
           Abos werden einmal je Serie abgerechnet.
         </Text>

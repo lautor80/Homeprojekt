@@ -53,6 +53,8 @@ export interface Buchung {
   fehler: string | null;
   vergangen: boolean;
   zukunft: boolean;        // Datum nach heute (für automatische Zuordnung)
+  /** Abo zum festen Betrag (Rest der Saison): eine Position für die ganze Serie */
+  fest?: boolean;
   platz?: string | null;
 }
 
@@ -193,6 +195,21 @@ export const istHalle = (platz: string | null | undefined, v: Verein) =>
     .some((h) => platz.trim().toUpperCase() === h || (h.length > 2 && platz.trim().toUpperCase().includes(h)));
 
 /**
+ * Abo mit festem Betrag (tco.bookings_ch.festpreis – Rest der Saison aus der Abo-Saison, platz/abowunsch.ts): Die ganze Serie
+ * wird wie jedes Abo in EINER Position abgerechnet, aber zum festen Betrag statt zum Abo-Preis. Produkt (Text, Erlöskonto) ist
+ * das Abo-Produkt der Stunde; ist dafür kein Abo-Preis hinterlegt, das der Einzelbuchung.
+ */
+export function festAboPreis(b: { datum: string; time_start: string | null; time_ende: string | null }, p: Preise, festpreis: number) {
+  const abo = preisBerechnen({ ...b, status: '3' }, p);
+  const pr = abo.fehler || !abo.prodKey ? preisBerechnen({ ...b, status: '1' }, p) : abo;
+  return { betrag: runden(festpreis), dauer: pr.dauer, prodKey: pr.prodKey, fehler: pr.prodKey ? null : pr.fehler };
+}
+
+/** Positionstext eines Abos zum festen Betrag – Spalten wie bei jeder Buchung: Art / Wochentag / Datum / Uhrzeit (Tabulator) */
+export const festAboText = (datum: string, start: string | null, ende: string | null, termine: number) =>
+  `Abo (Rest)\t${WOCHENTAG_TEXT[wochentag(datum)]}\t${termine} Termin${termine === 1 ? '' : 'e'}\t${zeit(start)} - ${zeit(ende)} Uhr`;
+
+/**
  * offene Buchungen (ASSIGNED leer), bepreist; Abos einmal je BID.
  * Abo-Termine vom 01.05. bis 30.09. entfallen, sofern nicht in der Halle gebucht (auch „Abo als Einzel“).
  */
@@ -201,7 +218,7 @@ export async function offeneBuchungen(db: Db, v: Verein, preise?: Preise, kunde?
   const ausschluss = v.halle_ausschluss.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
   const rows = await db`
     select b.bid, b.datum::text, b.time_start::text, b.time_ende::text, b.kunde, b.status, b.platz,
-           coalesce(t.text, b.text) as text, c.status_abw
+           coalesce(t.text, b.text) as text, c.status_abw, c.festpreis::float8 as festpreis
       from tco.bookings b
       left join tco.bookingstxt t on t.bid = b.bid
       left join tco.bookings_ch c on c.bid = b.bid
@@ -220,12 +237,15 @@ export async function offeneBuchungen(db: Db, v: Verein, preise?: Preise, kunde?
       const a = abo.get(r.bid);
       if (a) { a.termine++; continue; }
     }
-    const pr = preisBerechnen({ datum: r.datum, time_start: r.time_start, time_ende: r.time_ende, status }, p);
+    const pr = status === '3' && r.festpreis != null
+      ? festAboPreis({ datum: r.datum, time_start: r.time_start, time_ende: r.time_ende }, p, Number(r.festpreis))
+      : preisBerechnen({ datum: r.datum, time_start: r.time_start, time_ende: r.time_ende, status }, p);
     const b: Buchung = {
       bid: r.bid, datum: r.datum, time_start: r.time_start, time_ende: r.time_ende, kunde: r.kunde ?? '', status,
       art: status === '3' ? 'Abo' : 'Einzel', text: r.text, termine: 1,
       betrag: pr.betrag, dauer: pr.dauer, prodKey: pr.prodKey, fehler: pr.fehler,
       vergangen: vergangen(r.datum, r.time_ende), zukunft: r.datum > heute(), platz: r.platz ?? null,
+      ...(status === '3' && r.festpreis != null ? { fest: true } : {}),
     };
     if (status === '3') abo.set(r.bid, b);
     out.push(b);
@@ -477,7 +497,7 @@ export async function rechnungAnlegen(tx: Db, kunde: string): Promise<string> {
  * Zukünftige Termine werden nie zugeordnet; ein Abo ergibt eine Position für die ganze Serie
  * und sperrt alle Termine der BID (auch später importierte, siehe Import).
  */
-export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: string; datum: string }[], opt: { bisHeute?: boolean } = {}) {
+export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: string; datum: string }[]) {
   const k = await kopfLesen(tx, rgnr);
   if (!rgAenderbar(k)) throw new BusinessError(`Rechnung ${rgnr} nimmt keine Positionen mehr auf`);
   const preise = await preiseLesen(tx);
@@ -487,18 +507,29 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
   let pos = await naechstePos(tx, rgnr);
   for (const { bid, datum } of liste) {
     const [b] = await tx`
-      select b.bid, b.datum::text, b.time_start::text, b.time_ende::text, b.status, b.kunde, b.assigned, c.status_abw
+      select b.bid, b.datum::text, b.time_start::text, b.time_ende::text, b.status, b.kunde, b.assigned, c.status_abw,
+             c.festpreis::float8 as festpreis
         from tco.bookings b left join tco.bookings_ch c on c.bid = b.bid
        where b.bid = ${bid} and b.datum = ${datum} for update of b`;
     if (!b || (b.assigned ?? '') !== '') continue;
-    const fertig = opt.bisHeute ? b.datum <= heute() : vergangen(b.datum, b.time_ende);
-    if (!fertig) { zukunft++; continue; }
+    // Abgerechnet wird erst nach dem Spieltermin (Ende der Buchung erreicht) – auch in der automatischen Zuordnung und auch
+    // am Tag selbst. Bei einem Abo zählt der erste offene Termin der Serie.
+    if (!vergangen(b.datum, b.time_ende)) { zukunft++; continue; }
     const status = b.status === '3' && b.status_abw === '1' ? '1' : b.status;
-    const pr = preisBerechnen({ datum: b.datum, time_start: b.time_start, time_ende: b.time_ende, status }, preise);
+    const fest = status === '3' && b.festpreis != null;
+    const pr = fest
+      ? festAboPreis({ datum: b.datum, time_start: b.time_start, time_ende: b.time_ende }, preise, Number(b.festpreis))
+      : preisBerechnen({ datum: b.datum, time_start: b.time_start, time_ende: b.time_ende, status }, preise);
     if (pr.fehler) preisfehler++;
-    await tx`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, prod_key, preis)
+    // Abo zum festen Betrag: Die Position nennt, dass es der Rest der Saison ist, und die Zahl der Termine
+    let text: string | null = null;
+    if (fest) {
+      const [{ n }] = await tx`select count(*)::int as n from tco.bookings where bid = ${bid} and status = '3'`;
+      text = festAboText(b.datum, b.time_start, b.time_ende, n);
+    }
+    await tx`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, prod_key, preis, description)
              values (${rgnr}, ${pos++}, ${b.bid}, ${b.datum}, ${b.time_start}, ${b.time_ende}, ${String(pr.dauer)},
-                     ${pr.prodKey}, ${pr.betrag})`;
+                     ${pr.prodKey}, ${pr.betrag}, ${text})`;
     if (status === '3') await tx`update tco.bookings set assigned = 'Y' where bid = ${bid} and coalesce(assigned, '') = ''`;
     else await tx`update tco.bookings set assigned = 'Y' where bid = ${bid} and datum = ${datum}`;
     anzahl++;
@@ -685,6 +716,8 @@ async function schluesselFortschreiben(tx: Db, adrnr: string, key: string, rgnr:
 
 /** Abo einer Serie als Einzelbuchungen abrechnen (ACT_BOOK_SINGLE) */
 export async function aboEinzeln(tx: Db, bid: string) {
+  const [f] = await tx`select 1 from tco.bookings_ch where bid = ${bid} and festpreis is not null`;
+  if (f) throw new BusinessError('Dieses Abo gilt zum festen Betrag für den Rest der Saison und wird einmalig abgerechnet – eine Einzelabrechnung ist nicht möglich');
   await tx`insert into tco.bookings_ch (bid, status_abw) values (${bid}, '1')
            on conflict (bid) do update set status_abw = '1'`;
 }
@@ -693,7 +726,9 @@ export async function aboEinzeln(tx: Db, bid: string) {
 export async function aboSerie(tx: Db, bid: string) {
   const [z] = await tx`select 1 from tco.bookings where bid = ${bid} and assigned = 'Y' limit 1`;
   if (z) throw new BusinessError('Einzelne Termine dieser Serie sind schon abgerechnet – Umstellen nicht möglich');
-  await tx`delete from tco.bookings_ch where bid = ${bid}`;
+  // ein fester Betrag der Serie (Abo für den Rest der Saison) bleibt erhalten
+  await tx`delete from tco.bookings_ch where bid = ${bid} and festpreis is null`;
+  await tx`update tco.bookings_ch set status_abw = null where bid = ${bid}`;
 }
 
 /** Buchung irrelevant (ACT_BOOK_IRRELEVANT): Abo → alle Termine */
@@ -764,8 +799,11 @@ export async function autoVorschau(db: Db, v: Verein) {
       ziel: vorschlag,
       buchungen: buchungen.filter((b) => b.kunde === k).map((b) => ({
         ...b,
-        auswahl: !b.zukunft && !b.fehler,
-        hinweis: b.fehler ? `Preisfehler: ${b.fehler}` : b.art === 'Abo' ? `Abo – gesamte Serie (${b.termine} Termine)` : '',
+        // vorgeschlagen wird nur, was sich abrechnen lässt: der Spieltermin ist vorbei (bei Abos der erste offene Termin)
+        auswahl: b.vergangen && !b.fehler,
+        hinweis: b.fehler ? `Preisfehler: ${b.fehler}`
+          : b.art === 'Abo' ? `Abo – gesamte Serie (${b.termine} Termine)${b.fest ? ', fester Betrag für den Rest der Saison' : ''}`
+          : !b.vergangen && !b.zukunft ? 'Heute – abrechenbar erst nach dem Spieltermin' : '',
       })),
     };
   });
@@ -793,13 +831,13 @@ export async function autoBuchen(tx: Db, v: Verein, kunden: { kunde: string; zie
         if (!r || !rgAenderbar(r as never)) { gesperrt.push(ziel); uebersprungen += liste.length; continue; }
         ergaenzt++;
       }
-      const e = await zuordnen(tx, v, rgnr, liste, { bisHeute: true });
+      const e = await zuordnen(tx, v, rgnr, liste);
       anzahl += e.anzahl;
       uebersprungen += liste.length - e.anzahl;
     }
   }
   let text = `${anzahl} Buchung(en) zugeordnet: ${neu} neue Rechnung(en), ${ergaenzt} bestehende ergänzt.`;
-  if (uebersprungen) text += ` ${uebersprungen} Buchung(en) übersprungen (nicht mehr offen, zukünftig oder Ziel gesperrt).`;
+  if (uebersprungen) text += ` ${uebersprungen} Buchung(en) übersprungen (nicht mehr offen, noch nicht gespielt oder Ziel gesperrt).`;
   if (gesperrt.length) text += ` Gesperrte Zielrechnungen: ${gesperrt.join(', ')}.`;
   return { anzahl, neu, ergaenzt, text };
 }

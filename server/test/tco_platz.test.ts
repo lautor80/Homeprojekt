@@ -1378,11 +1378,66 @@ test('Abo-Bewerbung (#11): Bestätigung, Warteliste mit Position, Erinnerung, Na
   assert.match(r.body.text, /Beginn erst am .* weil bis .* noch Einzelbuchungen bestehen/);
   assert.equal((await sql`select min(datum)::text as d from tco.bookings where status = '3' and kunde = 'BERT SPIELER'`)[0].d, termine[1], 'Beginn in der Woche nach der Einzelbuchung');
   await sql`delete from tco.bookings where bid = '9770000009'`;
-  assert.match(r.body.text, /Unterjährig: \d+ Einheit(en)? zum Einzelpreis = /);
-  const neu = await sql`select b.datum::text as datum, b.preis::float8 as preis, c.status_abw from tco.bookings b left join tco.bookings_ch c on c.bid = b.bid
+  assert.match(r.body.text, /Unterjährig: \d+ Einheit(en)? zum Einzelpreis = .*fester Betrag, einmalige Abrechnung/);
+  const neu = await sql`select b.bid, b.datum::text as datum, b.preis::float8 as preis, c.status_abw, c.festpreis::float8 as festpreis
+                          from tco.bookings b left join tco.bookings_ch c on c.bid = b.bid
                          where b.status = '3' and b.kunde = 'BERT SPIELER' order by b.datum`;
   assert.ok(neu.length >= 1 && neu.length <= 7, String(neu.length));
-  assert.ok(neu.every((x) => x.preis === 20 && x.status_abw === '1' && x.datum <= tag(45) && x.datum >= tag(0)), JSON.stringify(neu));
+  // Rest der Saison: fester Betrag der ganzen Serie (Termine × Einzelpreis) – kein „Abo mit Einzelabrechnung“
+  const fest = neu.length * 20;
+  assert.ok(neu.every((x) => x.preis === 20 && x.status_abw === null && x.festpreis === fest && x.datum <= tag(45) && x.datum >= tag(0)), JSON.stringify(neu));
+  const restBid = neu[0].bid as string;
+  const meinRest = async () => (await bert('GET', `${P}/meine`)).body.abos.find((x: { bid: string }) => x.bid === restBid);
+  let mr = await meinRest();
+  assert.deepEqual([mr.einzelabrechnung, mr.festpreis, mr.preis.betrag, mr.kommende_termine.length], [false, true, fest, 0]);
+  // das Mitglied storniert keine einzelnen Termine
+  r = await bert('DELETE', `${P}/buchungen/${restBid}/termine/${neu[0].datum}`);
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.match(r.body.message, /mit dem Abo abgerechnet/);
+  // Altbestand (früher als „Abo mit Einzelabrechnung“ freigegeben): auch dort kein Selbst-Storno
+  await sql`update tco.bookings_ch set status_abw = '1', festpreis = null where bid = ${restBid}`;
+  r = await bert('DELETE', `${P}/buchungen/${restBid}/termine/${neu[0].datum}`);
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.match(r.body.message, /gilt fest für die Saison/);
+  mr = await meinRest();
+  assert.ok(mr.einzelabrechnung && mr.kommende_termine.length === neu.length && mr.kommende_termine.every((t: { stornierbar: boolean }) => !t.stornierbar), JSON.stringify(mr));
+  await sql`update tco.bookings_ch set status_abw = null, festpreis = ${fest} where bid = ${restBid}`;
+  assert.equal((await sql`select count(*)::int as n from tco.bookings where bid = ${restBid} and status = '3'`)[0].n, neu.length, 'kein Termin storniert');
+
+  // Hallenabrechnung: die ganze Serie in EINER Position zum festen Betrag – abrechenbar erst nach dem (ersten) Spieltermin
+  const HA = '/api/m/tco/halle';
+  const offenRest = async () => (await admin('GET', `${HA}/person?kunde=${encodeURIComponent('BERT SPIELER')}`)).body.buchungen.filter((x: { bid: string }) => x.bid === restBid);
+  assert.deepEqual((await offenRest()).map((x: any) => [x.art, x.termine, x.betrag, x.fest]), [['Abo', neu.length, fest, true]]);
+  r = await admin('POST', `${HA}/zuordnen`, { rgnr: 'NEU', kunde: 'BERT SPIELER', buchungen: [{ bid: restBid, datum: neu[0].datum }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.anzahl, r.body.zukunft], [0, 1], 'vor dem Spieltermin wird nicht abgerechnet');
+  const rgRest = r.body.rgnr_txt as string;
+  // der erste Termin ist gespielt (zehn Wochen zurückverlegt): jetzt einmalig die ganze Serie
+  const [{ d: gespielt }] = await sql`select (${neu[0].datum}::date - 70)::text as d`;
+  await sql`update tco.bookings set datum = ${gespielt} where bid = ${restBid} and datum = ${neu[0].datum}`;
+  r = await admin('GET', `${HA}/auto`);
+  const autoRest = r.body.find((x: { kunde: string }) => x.kunde === 'BERT SPIELER').buchungen.find((x: { bid: string }) => x.bid === restBid);
+  assert.equal(autoRest.auswahl, true, 'Vorschlag der automatischen Zuordnung: Spieltermin vorbei');
+  assert.match(autoRest.hinweis, /fester Betrag für den Rest der Saison/);
+  r = await admin('POST', `${HA}/zuordnen`, { rgnr: rgRest, kunde: 'BERT SPIELER', buchungen: [{ bid: restBid, datum: gespielt }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.anzahl, 1, JSON.stringify(r.body));
+  const pos = await sql`select preis::float8 as preis, description from tco.rgpos where rgnr_txt = ${rgRest}`;
+  assert.equal(pos.length, 1, 'eine Position für die ganze Serie');
+  assert.equal(pos[0].preis, fest);
+  assert.ok(String(pos[0].description).startsWith('Abo (Rest)\t') && String(pos[0].description).includes(`\t${neu.length} Termin`), String(pos[0].description));
+  assert.equal((await sql`select betrag::float8 as b from tco.rgkopf where rgnr_txt = ${rgRest}`)[0].b, fest);
+  assert.equal((await sql`select count(*)::int as n from tco.bookings where bid = ${restBid} and coalesce(assigned, '') <> 'Y'`)[0].n, 0, 'alle Termine der Serie abgerechnet');
+  assert.deepEqual(await offenRest(), []);
+  // eine Einzelabrechnung lässt sich für dieses Abo nicht einschalten; „wieder als Serie“ lässt den festen Betrag stehen
+  r = await admin('POST', `${HA}/buchungen/aktion`, { bid: restBid, datum: gespielt, aktion: 'einzel' });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.match(r.body.message, /festen Betrag für den Rest der Saison/);
+  await sql`update tco.bookings set assigned = '' where bid = ${restBid}`;
+  await sql`delete from tco.rgpos where rgnr_txt = ${rgRest}`;
+  await sql`delete from tco.rgkopf where rgnr_txt = ${rgRest}`;
+  assert.equal((await admin('POST', `${HA}/buchungen/aktion`, { bid: restBid, datum: gespielt, aktion: 'serie' })).status, 200);
+  assert.equal((await sql`select festpreis::float8 as f from tco.bookings_ch where bid = ${restBid}`)[0].f, fest);
   await sql`delete from tco.bookings_ch where bid in (select bid from tco.bookings where kunde = 'BERT SPIELER' and status = '3')`;
   await sql`delete from tco.bookings where bid = '9770000003' or (status = '3' and kunde = 'BERT SPIELER')`;
   await sql`delete from tco.abo_saison`;

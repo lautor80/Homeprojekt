@@ -361,11 +361,14 @@ test('Mitglieder zur Aufnahme: Geschlecht, Jahrgang und Alter für die Filter', 
   assert.deepEqual(je.get(ANNA), { adrnr: ANNA, name: 'Aufschlag, Anna', geschlecht: 'W', jahrgang: jahr - 30, alter: 30 });
   // ohne Geburtsdatum und Geschlecht: leer statt 0
   assert.deepEqual(je.get(CARL), { adrnr: CARL, name: 'Linie, Carl', geschlecht: '', jahrgang: null, alter: null });
-  // nur aktive Mitglieder: nicht mit Austritt (auch künftigem) und nicht ohne Eintritt (z. B. Zahler)
+  // nur aktive Mitglieder: nicht ohne Eintritt (z. B. Zahler) und nicht nach dem Austritt – wer gekündigt hat, bleibt bis zum
+  // Austrittsdatum Mitglied und damit wählbar
   await sql`update tco.mitglieder set austritt = current_date + 30 where adrnr = ${DORA}`;
   await sql`insert into tco.mitglieder (adrnr, vorname, nachname) values ('0000000699', 'Zita', 'Zahler')`;
-  assert.deepEqual((await admin('GET', `${G}/mitglieder`)).body.map((m: any) => m.adrnr).sort(), [ANNA, BEN, CARL]);
-  // Kündigung zurückgenommen: Dora ist wieder aktiv (gekündigte Mitglieder lassen sich keiner Gruppe zuordnen)
+  assert.deepEqual((await admin('GET', `${G}/mitglieder`)).body.map((m: any) => m.adrnr).sort(), [ANNA, BEN, CARL, DORA].sort());
+  await sql`update tco.mitglieder set austritt = current_date - 1 where adrnr = ${DORA}`;
+  assert.deepEqual((await admin('GET', `${G}/mitglieder`)).body.map((m: any) => m.adrnr).sort(), [ANNA, BEN, CARL].sort(), 'nach dem Austritt nicht mehr');
+  // Austritt entfernt: Dora ist wieder aktiv
   await sql`update tco.mitglieder set austritt = null where adrnr = ${DORA}`;
 });
 

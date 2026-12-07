@@ -98,6 +98,7 @@ function ersterTermin(s: Saison, wochentag: number, heute = jetzt().datum): stri
 }
 /**
  * Unterjährig (Saison läuft schon): Einheiten bis zum Saisonende × Einzelpreis der jeweiligen Stunde.
+ * Der Betrag steht mit der Freigabe fest (tco.bookings_ch.festpreis) und wird einmalig abgerechnet – kein Abo mit Einzelabrechnung.
  * Vor Saisonbeginn gilt der Abo-Preis der Hallenabrechnung – dann null.
  */
 type Einzel = { platzId: number; datum: string; von: number; bis: number }[];
@@ -337,7 +338,7 @@ export async function aboLauf(db: Db, heute = jetzt().datum, o: { mail?: boolean
     r.angeboten++;
     const k = kostenText(unterjaehrig(s, w, plaetze.find((p) => p.id === w.platz_id), preise, heute, einzel));
     await benachrichtigen(db, w, `Hallenabo ${s.name}: ${zeitText(w)} ist für dich frei`,
-      `die Stunde ${zeitText(w)} wird dir als Abo ${k ? `für den Rest der Saison ${s.name} angeboten (${k})` : `für die ganze Saison ${s.name} (${dat(s.von)} bis ${dat(s.bis)}) angeboten`}. Bitte nimm das Angebot bis zum ${dat(addTage(heute, s.annahme_tage))} im Portal unter „Platz buchen → Abo“ an – sonst geht es an den nächsten Interessenten. Das Abo gilt erst nach der Freigabe durch den Kassenwart.`, mail);
+      `die Stunde ${zeitText(w)} wird dir als Abo ${k ? `für den Rest der Saison ${s.name} angeboten (${k} – fester Betrag, einmalig per Rechnung; einzelne Termine lassen sich nicht stornieren)` : `für die ganze Saison ${s.name} (${dat(s.von)} bis ${dat(s.bis)}) angeboten`}. Bitte nimm das Angebot bis zum ${dat(addTage(heute, s.annahme_tage))} im Portal unter „Platz buchen → Abo“ an – sonst geht es an den nächsten Interessenten. Das Abo gilt erst nach der Freigabe durch den Kassenwart.`, mail);
   }
   return r;
 }
@@ -385,16 +386,19 @@ export async function freigeben(tx: Db, id: number): Promise<string> {
   const r0 = await aboAnlegen(tx, { platz_id: w.platz_id, adrnr: w.adrnr, kunde: w.name, ab, bis_datum: s.bis, von: hhmm(w.von), bis: hhmm(w.bis), text: `Abo ${s.name}` }, true);
   const r = { ...r0, text: r0.text + spaeter };
   await tx`update tco.abo_wunsch set abo_bid = ${r.bid} where id = ${id}`;
-  // unterjährig: jede Einheit bis zum Saisonende zum Einzelpreis der jeweiligen Stunde (Abo mit Einzelabrechnung)
+  // unterjährig: Rest der Saison zum festen Betrag = Summe der Einzelpreise der Termine. Abgerechnet wird die Serie einmalig in
+  // EINER Position (tco.bookings_ch.festpreis, halle/daten.ts) – keine Einzelabrechnung, kein Storno einzelner Termine durch das Mitglied.
   const k = unterjaehrig(s, w as unknown as Zeit, (await plaetzeLesen(tx)).find((p) => p.id === w.platz_id), await preiseLesen(tx));
   if (!k) return r.text;
-  await tx`insert into tco.bookings_ch (bid, status_abw) values (${r.bid}, '1') on conflict (bid) do update set status_abw = '1'`;
   let summe = 0, n = 0;
   for (const t of k.termine) {
     const u = await tx`update tco.bookings set preis = ${t.preis} where bid = ${r.bid} and datum = ${t.datum} returning bid`;
     if (u.length) { summe += t.preis; n++; }
   }
-  return `${r.text} Unterjährig: ${n} Einheit${n === 1 ? '' : 'en'} zum Einzelpreis = ${(Math.round(summe * 100) / 100).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €.`;
+  summe = Math.round(summe * 100) / 100;
+  await tx`insert into tco.bookings_ch (bid, status_abw, festpreis) values (${r.bid}, null, ${summe})
+           on conflict (bid) do update set status_abw = null, festpreis = excluded.festpreis`;
+  return `${r.text} Unterjährig: ${n} Einheit${n === 1 ? '' : 'en'} zum Einzelpreis = ${summe.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} € – fester Betrag, einmalige Abrechnung.`;
 }
 
 /** Kassenwart lehnt ab (z. B. Bestätigung trotz offener Rechnung) – die Stunde wird wieder frei */

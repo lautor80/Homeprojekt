@@ -11,7 +11,7 @@ import { addTage } from '../format.js';
 import {
   aboAnlegen, aboBeenden, aboTermineLesen, aboTerminVerwaltungStornieren, massenAendern, abosLesen, aboVorschau, belegungLesen, benutzerListe, benutzerZuordnen, buchungsPersonen, einzelAendern, einzelAnlegen,
   einzelStornieren, aboTerminStornieren, hhmm, ichLesen, jetzt, meineLesen, platzLesen, platzLoeschen, plaetzeLesen, platzSpeichern, preisVon, regelnPruefen,
-  tagLesen, verwaltungAendern, verwaltungKopieren, verwaltungStornieren, ARTEN, type Ich,
+  tagLesen, verwaltungAendern, verwaltungKopieren, verwaltungStornieren, zahlerVon, ARTEN, type Ich,
 } from './logik.js';
 import { minuten, preiseLesen, preiswoche, preiszonen } from '../halle/preis.js';
 import { RHYTHMEN, serieBuchen, verfuegbarkeit } from './serie.js';
@@ -43,7 +43,7 @@ import { positionenLesen } from '../halle/daten.js';
 import { rechnungsBaum } from './rechnungsbaum.js';
 import { buchungDetails } from './details.js';
 import { buchungssperreLesen } from '../mahnung/lauf.js';
-import { sperrText } from '../mahnung/logik.js';
+import { sperrText, sperrTextZahler } from '../mahnung/logik.js';
 
 export const P_PLATZ = { buchen: 'tco.platzbuchung:edit', admin: 'tco.platz:admin', abotermine: 'tco.platz:abotermine', serie: 'tco.platz:serie', verwalten: 'tco.platzbuchung:verwalten' };
 
@@ -87,6 +87,7 @@ async function ich(req: FastifyRequest): Promise<Ich> {
 /**
  * Buchungssperre aus dem Mahnwesen: Wer (bzw. für wen gebucht wird) angemahnte Rechnungen ab der Stufe mit dem Kennzeichen
  * „Buchungssperre“ offen hat, bucht keine neuen Hallenstunden – Freiplätze, Ändern und Stornieren bleiben möglich.
+ * Dasselbe gilt, wenn der abweichende Zahler (Rechnungsempfänger) der Person gesperrt ist, für die gebucht wird.
  * platzId = null: Hallenbuchung ohne bestimmten Platz (Abo-Bewerbung). Ergebnis: Meldung bzw. null = darf buchen.
  */
 async function hallenSperre(i: Ich, platzId: number | null, fuer?: string | null): Promise<string | null> {
@@ -94,7 +95,13 @@ async function hallenSperre(i: Ich, platzId: number | null, fuer?: string | null
     const [pl] = await DB`select art from tco.plaetze where id = ${platzId}`;
     if (pl?.art !== 'HALLE') return null;
   }
-  return sperrText(await buchungssperreLesen(DB, [i.adrnr, fuer ?? '']));
+  const eigen = sperrText(await buchungssperreLesen(DB, [i.adrnr, fuer ?? '']));
+  if (eigen) return eigen;
+  // Die Rechnung geht an den abweichenden Zahler der Person, für die gebucht wird: Ist er gesperrt, wird auch auf seine
+  // Rechnung nicht mehr gebucht (sonst buchen Partner und Kinder eines gesperrten Zahlers weiter)
+  const zahler = await zahlerVon(DB, fuer || i.adrnr);
+  if (zahler && (await buchungssperreLesen(DB, [zahler.adrnr])).length) return sperrTextZahler(zahler.name);
+  return null;
 }
 async function hallenSperrePruefen(i: Ich, platzId: number | null, fuer?: string | null): Promise<void> {
   const t = await hallenSperre(i, platzId, fuer);
