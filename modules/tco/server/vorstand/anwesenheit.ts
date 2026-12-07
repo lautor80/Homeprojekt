@@ -1,8 +1,8 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
 import QRCode from 'qrcode';
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { condense } from '../format.js';
+import { checkinLink, codeGleich, neuerCode } from './anwesenheit-code.js';
 
 /**
  * Anwesenheit der Mitglieder bei Sitzungen und Generalversammlungen – per QR-Code mit dem eigenen Handy.
@@ -18,18 +18,6 @@ import { condense } from '../format.js';
 
 export type Weg = 'QR' | 'HAND';
 export interface Anwesender { adrnr: string; name: string; weg: Weg; erfasst_am: string; erfasst_von: string | null }
-
-/** zufälliger Code für den QR-Code (URL-sicher, 16 Zeichen) */
-export const neuerCode = () => randomBytes(12).toString('base64url');
-
-/** Adresse im QR-Code */
-export const checkinLink = (url: string, sitzungId: number, code: string) => `${url.replace(/\/+$/, '')}/tco/anwesenheit?s=${sitzungId}&c=${encodeURIComponent(code)}`;
-
-/** Codes vergleichen, ohne über die Laufzeit etwas zu verraten */
-export function codeGleich(a: string, b: string): boolean {
-  const x = Buffer.from(a), y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
-}
 
 const personName = (m: { vorname?: string | null; nachname?: string | null }) => condense(`${m.vorname ?? ''} ${m.nachname ?? ''}`);
 
