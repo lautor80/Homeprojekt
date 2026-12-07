@@ -57,5 +57,5 @@ test('Neu laden: Knopf am Logo, index.html ohne Zwischenspeicher', () => {
 
 test('Version auch in /api/health und im Benutzermenü', () => {
   assert.match(lies('server/src/app.ts'), /return \{ status: 'ok', version: \{ zeit: process\.env\.PORTAL_VERSION_ZEIT \|\| null, sha: /);
-  assert.match(lies('web/src/shell/Shell.tsx'), /\{version && <UserMenuItem icon="history" text=\{version\.text\}/);
+  assert.match(lies('web/src/shell/Shell.tsx'), /<UserMenuItem icon="history" text=\{versionImMenue\.text\} additionalText=\{versionImMenue\.zusatz\}/);
 });

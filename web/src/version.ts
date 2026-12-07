@@ -21,3 +21,18 @@ export function versionText(v?: { zeit: string | null; sha: string | null }, zon
   const v_ = versionNummer(d.toLocaleDateString('sv-SE', { timeZone: zone }));
   return { text: `v${v_} · Stand ${tag} ${uhr}`, titel: `Aktive Version ${v_}: Code vom ${d.toLocaleString('de-DE', { timeZone: zone })}${v.sha ? ` (${v.sha})` : ''}` };
 }
+
+/**
+ * Menüeintrag „Version 0.6“ im Benutzermenü – immer sichtbar: Nummer aus der Uhrzeit des Commits (CI-Bau), sonst aus
+ * web/src/version-stand.json (beim Bau erzeugt von scripts/versionen.mjs). Zusatz: „Stand 07.12. 12:51“ bzw. „Stand 07.12.2026“.
+ */
+export function versionMenue(v: { zeit: string | null; sha: string | null } | undefined, stand: { version: string; stand: string }, zone = 'Europe/Berlin'):
+  { nummer: string; text: string; zusatz: string; titel: string } {
+  const bau = versionText(v, zone);
+  if (bau) {
+    const nummer = bau.text.slice(1, bau.text.indexOf(' '));
+    return { nummer, text: `Version ${nummer}`, zusatz: bau.text.slice(bau.text.indexOf('Stand')), titel: bau.titel };
+  }
+  const [j, m, t] = stand.stand.split('-');
+  return { nummer: stand.version, text: `Version ${stand.version}`, zusatz: `Stand ${t}.${m}.${j}`, titel: `Aktive Version ${stand.version} – letzte Änderung vom ${t}.${m}.${j}` };
+}

@@ -5,7 +5,9 @@ import {
   SideNavigation, SideNavigationGroup, SideNavigationItem, SideNavigationSubItem, UserMenu, UserMenuAccount, UserMenuItem,
 } from '@ui5/webcomponents-react';
 import { useSession, useCan, useFunktion } from '../session';
-import { versionText } from '../version';
+import { versionMenue, versionText } from '../version';
+import versionStand from '../version-stand.json';
+import { VersionenDialog } from './VersionenDialog';
 import { coreRoutes } from './core';
 import { useNavHinweise } from '../navhinweis';
 import { abgeschaltetePfade, navAufbauen, pfadAbgeschaltet } from './nav';
@@ -42,6 +44,7 @@ export function Shell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [pushOpen, setPushOpen] = useState(false);
+  const [versionenOpen, setVersionenOpen] = useState(false);
   // Push-Nachrichten: Anmeldung dieses Geräts nach dem Anmelden auffrischen (nur wenn der Benutzer sie hier eingeschaltet hat)
   useEffect(() => { void pushAuffrischen(me.user.id); }, [me.user.id]);
   const [dunkel, setDunkel] = useState(aktuelleErscheinung() === 'dunkel');
@@ -73,6 +76,8 @@ export function Shell() {
     ? `${me.user.displayName} (${me.user.username})` : me.user.username}`;
   const logo = me.settings['org.logo'] as string | undefined;
   const version = versionText(me.version);
+  // Benutzermenü: „Version 0.6“ immer sichtbar (auch ohne Bauangaben), Klick öffnet die Versionen mit neuen Apps und Änderungen
+  const versionImMenue = versionMenue(me.version, versionStand);
 
   // Navigation: Start, Fachmodule, Administration – gefiltert nach Berechtigung (gleiche Quelle wie die Startseite)
   const nav = useMemo(() => navAufbauen(modules, can, an), [me]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -205,13 +210,16 @@ export function Shell() {
         )}
         <UserMenuItem icon="bell" text="Benachrichtigungen" onClick={() => { setMenuOpen(false); setPushOpen(true); }} />
         <UserMenuItem icon="key" text="Passwort ändern" onClick={() => { setMenuOpen(false); setPwOpen(true); }} />
-        {/* aktive Version auch im Benutzermenü – falls die Kopfzeile sie neben dem Logo nicht unterbringt */}
-        {version && <UserMenuItem icon="history" text={version.text} tooltip={version.titel} onClick={() => { setMenuOpen(false); window.location.reload(); }} />}
+        {/* aktive Version im Benutzermenü – Klick zeigt alle Versionen mit neuen Apps und Änderungen (Neu laden: Knopf am Logo) */}
+        <UserMenuItem icon="history" text={versionImMenue.text} additionalText={versionImMenue.zusatz} tooltip={versionImMenue.titel}
+                      onClick={() => { setMenuOpen(false); setVersionenOpen(true); }} />
         <UserMenuItem icon={dunkel ? 'light-mode' : 'dark-mode'} text={dunkel ? 'Helles Design' : 'Dunkles Design'}
                       onClick={() => { const d = !dunkel; setDunkel(d); erscheinungSetzen(d ? 'dunkel' : 'hell'); setMenuOpen(false); }} />
       </UserMenu>
 
       {pushOpen && <PushDialog onClose={() => setPushOpen(false)} />}
+      {versionenOpen && <VersionenDialog aktiv={versionImMenue.nummer} titel={versionImMenue.titel} onClose={() => setVersionenOpen(false)}
+                                         onApp={(p) => { setVersionenOpen(false); gehe(p); }} />}
       <Dialog open={pwOpen} headerText="Passwort ändern" onClose={() => setPwOpen(false)} style={{ width: 'min(420px, 95vw)' }}>
         {pwOpen && <ChangePasswordForm onDone={() => { setPwOpen(false); toast('Passwort geändert'); }} />}
       </Dialog>

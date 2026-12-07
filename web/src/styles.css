@@ -968,3 +968,8 @@ ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica
 .portal-ki__tage { display: flex; align-items: end; gap: 2px; height: 6rem; padding: 0.25rem 0; border-bottom: 1px solid var(--sapList_BorderColor); }
 .portal-ki__tag { flex: 1 1 0; height: 100%; display: flex; align-items: end; min-width: 3px; }
 .portal-ki__tag > div { width: 100%; background: var(--sapChart_OrderedColor_1); border-radius: 2px 2px 0 0; }
+
+/* Versionen (Benutzermenü → Version): Listen der Änderungen und neuen Apps */
+.portal-versionen__liste { list-style: none; margin: 0; padding: 0; }
+.portal-versionen__liste li { padding: 0.2rem 0; border-bottom: 1px solid var(--sapList_BorderColor); line-height: 1.35; }
+.portal-versionen__liste li:last-child { border-bottom: none; }

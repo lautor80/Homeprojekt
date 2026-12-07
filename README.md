@@ -6,7 +6,12 @@ Die Basis enthält alles, was jede Anwendung braucht; die Fachlichkeit kommt als
 jede Installation schaltet nur ihre Module ein.
 
 **Versionen:** eine Version je Kalenderwoche seit dem Start (0.1 = Woche bis 08.11.2026, 0.2 = KW 46 …); die Kopfzeile zeigt
-„v0.6 · Stand TT.MM. HH:MM“. Was in welcher Version dazukam, steht nach Modul und Art in [docs/versionen.md](docs/versionen.md) –
+„v0.6 · Stand TT.MM. HH:MM“. Im **Benutzermenü** steht immer „Version 0.6 · Stand …“ (auch ohne Bauangaben, dann aus
+`web/src/version-stand.json`); ein Klick öffnet den Dialog **Versionen** (`web/src/shell/VersionenDialog.tsx`): je Version Zeitraum,
+**neue Apps** (Link öffnet die App; erkannt an neuen Menüeinträgen in `web/src/shell/core.tsx` und `modules/*/web/index.ts`) und alle
+Änderungen nach Modul mit Link auf den PR, Fehlerbehebungen markiert; Suche (Titel, App, Modul, #PR) und „Ohne Fehlerbehebungen“; die aktive
+Version ist aufgeklappt. Daten aus `web/src/versionen.json` (erst beim Öffnen geladen), erzeugt zusammen mit der Markdown-Fassung; der
+CI-Bau des Images erzeugt sie vorher neu, damit das Image seine eigene Version kennt. Was in welcher Version dazukam, steht nach Modul und Art in [docs/versionen.md](docs/versionen.md) –
 wird nach jedem Push auf `main` automatisch aus der Git-Historie nachgeführt (Workflow `.github/workflows/versionen.yml`), von Hand mit
 `npm run doku:versionen` (braucht die volle Historie, Logik in `scripts/versionen.mjs`). In Branches nicht von Hand ändern.
 

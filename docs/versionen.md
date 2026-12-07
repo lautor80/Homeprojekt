@@ -4,16 +4,16 @@
 
 Eine Version je Kalenderwoche seit dem Start am 07.11.2026: **0.1** ist die Startwoche, jede weitere Woche zählt eins hoch.
 Je Version stehen alle in `main` übernommenen Pull Requests (und frühe Änderungen ohne PR), gruppiert nach Modul und Art.
-Welcher Stand gerade läuft, zeigt das Portal in der Kopfzeile (Commit und Zeit) – das Datum ergibt die Version.
+Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer Apps.
 
-| Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen |
-| --- | --- | --- | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 25 | 7 |
-| [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 |
-| [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 |
-| [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 |
-| [0.2](#version-02) | 09.11.2026 – 15.11.2026 | KW 46 | 306 | 40 |
-| [0.1](#version-01) | 07.11.2026 – 08.11.2026 | KW 45 | 93 | 2 |
+| Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
+| --- | --- | --- | ---: | ---: | ---: |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 25 | 7 | 0 |
+| [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
+| [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
+| [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
+| [0.2](#version-02) | 09.11.2026 – 15.11.2026 | KW 46 | 306 | 40 | 25 |
+| [0.1](#version-01) | 07.11.2026 – 08.11.2026 | KW 45 | 93 | 2 | 29 |
 
 ## Version 0.6 (in Arbeit)
 
@@ -72,6 +72,8 @@ Schwerpunkte: TC Oberthal 17 · Euroflex 2 · Portalbasis 6
 30.11.2026 – 06.12.2026 · KW 49 · 75 Änderungen
 
 Schwerpunkte: TC Oberthal 65 · Euroflex 5 · Portalbasis 5
+
+**Neue Apps:** Spielpartner finden (`/tco/spielpartner`, [#446](https://github.com/lautor80/Homeprojekt/pull/446)) · Prozesslandschaft (`/tco/prozesslandschaft`, [#453](https://github.com/lautor80/Homeprojekt/pull/453)) · Meine Arbeitsstunden (`/tco/meine-arbeitsstunden`, [#467](https://github.com/lautor80/Homeprojekt/pull/467)) · Arbeitsstunden (`/tco/arbeitsstunden`, [#467](https://github.com/lautor80/Homeprojekt/pull/467)) · Geburtstage und Jubiläen (`/tco/jubilaeen`, [#467](https://github.com/lautor80/Homeprojekt/pull/467)) · Datenauskunft (`/tco/datenauskunft`, [#467](https://github.com/lautor80/Homeprojekt/pull/467)) · Inventar (`/tco/inventar`, [#467](https://github.com/lautor80/Homeprojekt/pull/467)) · Sponsoren (`/tco/sponsoren`, [#467](https://github.com/lautor80/Homeprojekt/pull/467)) · Eigene Werte (`/tco/eigene-werte`, [#481](https://github.com/lautor80/Homeprojekt/pull/481)) · Diagramm-Baukasten (`/tco/diagramm-baukasten`, [#482](https://github.com/lautor80/Homeprojekt/pull/482)) · nuLiga-Austritte (`/tco/nuliga-austritte`, [#493](https://github.com/lautor80/Homeprojekt/pull/493))
 
 ### TC Oberthal
 
@@ -178,6 +180,8 @@ Schwerpunkte: TC Oberthal 65 · Euroflex 5 · Portalbasis 5
 
 Schwerpunkte: TC Oberthal 48 · Euroflex 11 · Vermietung 1 · WCA Zeitenkontrolle 2 · Portalbasis 4
 
+**Neue Apps:** Hallen-Lastschrift (`/tco/hallen-lastschrift`, [#372](https://github.com/lautor80/Homeprojekt/pull/372)) · Spielberichte (`/tco/spielberichte`, [#375](https://github.com/lautor80/Homeprojekt/pull/375)) · Vorstandssitzungen (`/tco/vorstand`, [#377](https://github.com/lautor80/Homeprojekt/pull/377)) · Mannschaftsmeldung (`/tco/mannschaftsmeldung`, [#378](https://github.com/lautor80/Homeprojekt/pull/378)) · Anmeldematrix (`/tco/anmeldematrix`, [#378](https://github.com/lautor80/Homeprojekt/pull/378)) · Altersklassen Folgejahr (`/tco/altersklassen`, [#428](https://github.com/lautor80/Homeprojekt/pull/428)) · Trainingsplan (`/tco/trainingsplan`, [#436](https://github.com/lautor80/Homeprojekt/pull/436)) · Trainingsplan (`/tco/mein-trainingsplan`, [#437](https://github.com/lautor80/Homeprojekt/pull/437))
+
 ### TC Oberthal
 
 **Neu und geändert**
@@ -283,6 +287,8 @@ Schwerpunkte: TC Oberthal 48 · Euroflex 11 · Vermietung 1 · WCA Zeitenkontrol
 16.11.2026 – 22.11.2026 · KW 47 · 81 Änderungen
 
 Schwerpunkte: TC Oberthal 34 · Euroflex 31 · Vermietung 7 · WCA Zeitenkontrolle 4 · Portalbasis 5
+
+**Neue Apps:** Mahnwesen (`/tco/mahnwesen`, [#290](https://github.com/lautor80/Homeprojekt/pull/290)) · Rundschreiben (`/tco/rundschreiben`, [#292](https://github.com/lautor80/Homeprojekt/pull/292)) · Zuwendungsbestätigungen (`/tco/zuwendung`, [#293](https://github.com/lautor80/Homeprojekt/pull/293)) · Haushaltsplan (`/tco/haushalt`, [#294](https://github.com/lautor80/Homeprojekt/pull/294)) · Checklisten (`/tco/checklisten`, [#298](https://github.com/lautor80/Homeprojekt/pull/298)) · Projekte (`/tco/projekte`, [#299](https://github.com/lautor80/Homeprojekt/pull/299)) · Meine Zeiten (`/tco/meine-zeiten`, [#303](https://github.com/lautor80/Homeprojekt/pull/303)) · Fanshop (`/tco/fanshop`, [#307](https://github.com/lautor80/Homeprojekt/pull/307)) · Zählerstände (`/tco/zaehler`, [#308](https://github.com/lautor80/Homeprojekt/pull/308)) · Posteingang (`/transport/posteingang`, [#310](https://github.com/lautor80/Homeprojekt/pull/310)) · Übersicht (`/miete/uebersicht`, [#345](https://github.com/lautor80/Homeprojekt/pull/345)) · Mieteinnahmen (`/miete/einnahmen`, [#345](https://github.com/lautor80/Homeprojekt/pull/345)) · Laufende Kosten (`/miete/kosten`, [#345](https://github.com/lautor80/Homeprojekt/pull/345)) · Zähler (`/miete/zaehler`, [#345](https://github.com/lautor80/Homeprojekt/pull/345)) · Nebenkostenabrechnung (`/miete/abrechnung`, [#345](https://github.com/lautor80/Homeprojekt/pull/345)) · Haus und Mieter (`/miete/haus`, [#345](https://github.com/lautor80/Homeprojekt/pull/345)) · Turniere (`/tco/turniere`, [#356](https://github.com/lautor80/Homeprojekt/pull/356)) · Jobs (`/admin/jobs`, [#358](https://github.com/lautor80/Homeprojekt/pull/358)) · Zeitenkontrolle (`/wca`, [#359](https://github.com/lautor80/Homeprojekt/pull/359)) · Importe (`/wca/importe`, [#359](https://github.com/lautor80/Homeprojekt/pull/359)) · Prüfregeln (`/wca/einstellungen`, [#359](https://github.com/lautor80/Homeprojekt/pull/359))
 
 ### TC Oberthal
 
@@ -404,6 +410,8 @@ Schwerpunkte: TC Oberthal 34 · Euroflex 31 · Vermietung 7 · WCA Zeitenkontrol
 09.11.2026 – 15.11.2026 · KW 46 · 306 Änderungen
 
 Schwerpunkte: TC Oberthal 216 · Euroflex 22 · Portalbasis 68
+
+**Neue Apps:** Meine Daten (`/tco/meine-daten`) · Statistik (`/admin/statistik`) · Vereinskalender (`/tco/kalender`) · Mein Verzehr (`/tco/verzehr`) · Theke (`/tco/theke`) · Verzehrbuch (`/tco/verzehrbuch`) · Mitgliedsanträge (`/tco/mitgliedsantraege`, [#12](https://github.com/lautor80/Homeprojekt/pull/12)) · Registrierungen (`/tco/registrierungen`, [#12](https://github.com/lautor80/Homeprojekt/pull/12)) · Produkte (`/tco/produkte`, [#26](https://github.com/lautor80/Homeprojekt/pull/26)) · Tabellenansicht (`/admin/tabellen`, [#34](https://github.com/lautor80/Homeprojekt/pull/34)) · Anbindungen (`/admin/anbindungen`, [#40](https://github.com/lautor80/Homeprojekt/pull/40)) · Mitgliedergruppen (`/tco/gruppen`, [#50](https://github.com/lautor80/Homeprojekt/pull/50)) · E-Mail-Protokoll (`/admin/mailprotokoll`, [#73](https://github.com/lautor80/Homeprojekt/pull/73)) · Dokumenteneingang (`/tco/dokumenteneingang`, [#85](https://github.com/lautor80/Homeprojekt/pull/85)) · Schnuppertraining (`/tco/schnuppertraining`, [#89](https://github.com/lautor80/Homeprojekt/pull/89)) · Rollenmatrix (`/admin/rollenmatrix`, [#113](https://github.com/lautor80/Homeprojekt/pull/113)) · Präsentationen (`/tco/praesentationen`, [#150](https://github.com/lautor80/Homeprojekt/pull/150)) · Spielerdaten (nuLiga) (`/tco/spielerdaten`, [#163](https://github.com/lautor80/Homeprojekt/pull/163)) · Schaden melden (`/tco/schaden`, [#209](https://github.com/lautor80/Homeprojekt/pull/209)) · Instandhaltung (`/tco/instandhaltung`, [#209](https://github.com/lautor80/Homeprojekt/pull/209)) · Hallenschlüssel (`/tco/hallenschluessel`, [#216](https://github.com/lautor80/Homeprojekt/pull/216)) · Funktionen (`/admin/funktionen`, [#240](https://github.com/lautor80/Homeprojekt/pull/240)) · Schnittstellen (`/admin/schnittstellen`, [#250](https://github.com/lautor80/Homeprojekt/pull/250)) · Zugänge (`/tco/zugaenge`, [#264](https://github.com/lautor80/Homeprojekt/pull/264)) · LSVS-Bestandsmeldung (`/tco/lsvs`, [#282](https://github.com/lautor80/Homeprojekt/pull/282))
 
 ### TC Oberthal
 
@@ -740,6 +748,8 @@ Schwerpunkte: TC Oberthal 216 · Euroflex 22 · Portalbasis 68
 07.11.2026 – 08.11.2026 · KW 45 · 93 Änderungen
 
 Schwerpunkte: TC Oberthal 68 · Euroflex 7 · Portalbasis 18
+
+**Neue Apps:** Mitglieder (`/tco/mitglieder`) · Clubhausabrechnung (`/tco/clubhaus`) · Jugendtraining (`/tco/jugendtraining`) · Sollstellung (`/tco/sollstellung`) · FI Belege (`/tco/fi`) · Hallenabrechnung (`/tco/halle`) · Hallenpreise (`/tco/hallenpreise`) · Stammdaten (`/tco/stammdaten`) · API-Schlüssel (`/admin/api-schluessel`) · Aufträge (`/transport/auftraege`) · Stammdaten (`/transport/stammdaten`) · Meine Mitgliedschaft (`/tco/meine-mitgliedschaft`) · Sperren (`/admin/sperren`) · Sicherung (`/admin/sicherung`) · Paperless-Zuordnung (`/admin/paperless`) · Kontakte (`/transport/kontakte`) · Serienbuchung (`/tco/serienbuchung`) · Platz buchen (`/tco/platz-buchen`) · Platzverwaltung (`/tco/platzverwaltung`) · Meine Trainingszeiten (`/tco/meine-zeiten`) · Vereinsübersicht (`/tco/uebersicht`) · Mitglieder-Analyse (`/tco/analyse`) · Teilnehmer Jugendtraining (`/tco/teilnehmer`) · Beiträge (`/tco/beitraege`) · Einnahmen & Ausgaben (`/tco/finanz`) · Beitragsforecast (`/tco/forecast`) · Jahresabschluss (`/tco/abschluss`) · Kontenstamm (`/tco/konten`) · Dokumenten-Upload (`/tco/upload`)
 
 ### TC Oberthal
 
