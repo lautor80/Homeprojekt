@@ -7,19 +7,19 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { H, RG_STATUS, eur } from './util';
-import { EINSATZ_ARTEN, anteileVerteilen, type EinsatzArt } from '../server/halle/spieltag-anteile';
+import { anteileVerteilen } from '../server/halle/spieltag-anteile';
 
 /**
  * Rechnungen ohne Hallenbuchung (z. B. „Teilnahme Winterhallenrunde“): eine Position, je Person eine Rechnung.
  * Personen einzeln suchen, als Namensliste einfügen oder per Bild aus der Zwischenablage (Texterkennung über Paperless).
  * Jede erkannte Zeile wird zur Entscheidung vorgelegt: Mitglied/Kunde aus den Vorschlägen, neuer Kunde oder auslassen.
  * „Aus Spielbericht“: Spieler eines Spieltags der Winterhallenrunde (TC Oberthal bzw. SG) übernehmen; der Gesamtbetrag
- * wird anteilig ihrer Einsätze (Einzel und Doppel bzw. nur eines) verteilt.
+ * wird anteilig ihrer Einsätze (Einzel und Doppel) verteilt; der Spieltag gilt danach als verrechnet und wird nicht erneut angeboten.
  */
 interface Kandidat { key: string; art: 'M' | 'K'; name: string; info: string }
 interface Treffer { zeile: string; vorschlaege: (Kandidat & { punkte: number })[]; vorname: string; nachname: string; gewicht?: number }
 /** Spieltag der Winterhallenrunde mit Spielbericht (eigene Mannschaft bzw. SG) */
-interface Spieltag { id: number; datum: string; uhrzeit: string | null; liga: string; heim: string; gast: string; status: string; eigene: string[]; spieler: number; einzel: number; doppel: number }
+interface Spieltag { id: number; datum: string; uhrzeit: string | null; liga: string; heim: string; gast: string; status: string; mannschaft: string; eigene: string[]; spieler: number; einzel: number; doppel: number }
 const datumKurz = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
 interface Produkt { prod_key: string; text: string; preis: number | null; valid_from: string; valid_to: string }
 /** Sonstige Produkte (Schlüssel ab 400): Preis bzw. Gesamtbetrag vorbelegt, aber änderbar */
@@ -61,16 +61,16 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   /** Paperless-Beleg der Namensliste (Screenshot) – wird beim Sichern mit den Positionen verknüpft */
   const [beleg, setBeleg] = useState<{ id: number; eigen: boolean; titel?: string } | null>(null);
   const [dokid, setDokid] = useState('');
-  /** aus Spielbericht: Spieltage der Winterhallenrunde, gewählter Spieltag und Einsatzart */
+  /** aus Spielbericht: Spieltage der Winterhallenrunde (ohne verrechnete), gewählter und übernommener Spieltag */
   const [spieltage, setSpieltage] = useState<Spieltag[]>([]);
   const [spieltagId, setSpieltagId] = useState('');
-  const [einsatz, setEinsatz] = useState<EinsatzArt>('beide');
+  const [sbSpieltag, setSbSpieltag] = useState<number | null>(null);
   const [sbText, setSbText] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setZeilen([]); setText(''); setError(null); setOcrText(null); setPos({ prod_key: '', beschreibung: '', menge: '1', preis: '' }); setBeleg(null); setDokid('');
-    setModus('JE'); setGesamt(''); setRgs({}); setSpieltagId(''); setEinsatz('beide'); setSbText(null);
+    setModus('JE'); setGesamt(''); setRgs({}); setSpieltagId(''); setSbSpieltag(null); setSbText(null);
     api.get<Spieltag[]>(`${H}/sammel/spieltage`).then(setSpieltage).catch(() => setSpieltage([]));
     const h = new Date().toLocaleDateString('sv-SE');
     api.get<Kandidat[]>(`${H}/sammel/kandidaten`).then(setKand).catch((e) => setError(e.message));
@@ -176,7 +176,8 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   });
   /** Spieler des Spieltags übernehmen (ersetzt zuvor übernommene) und Kosten anteilig der Einsätze aufteilen */
   const spieltagLaden = () => lauf('spieltag', async () => {
-    const r = await api.post<{ titel: string; datum: string; treffer: (Treffer & { gewicht: number })[] }>(`${H}/sammel/spieltag`, { id: spieltagId, art: einsatz });
+    const r = await api.post<{ titel: string; datum: string; treffer: (Treffer & { gewicht: number })[] }>(`${H}/sammel/spieltag`, { id: spieltagId });
+    setSbSpieltag(Number(spieltagId));
     setZeilen((alt) => {
       const rest = alt.filter((z) => z.quelle !== 'SB');
       const da = new Set(rest.filter((z) => z.wahl !== 'NEU' && z.wahl !== 'AUS').map((z) => z.wahl));
@@ -186,7 +187,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
     if (!gesamt.trim() && Number.isFinite(einzel) && einzel > 0) setGesamt(komma(Math.round(einzel * (menge || 1) * 100) / 100));
     if (!pos.beschreibung.trim() && pos.prod_key === '093') setPos({ ...pos, beschreibung: `Spieltag ${datumKurz(r.datum)}`.slice(0, 40) });
     const n = r.treffer.reduce((x, t) => x + t.gewicht, 0);
-    setSbText(`${r.titel} am ${datumKurz(r.datum)}: ${r.treffer.length} Spieler, ${n} Einsätze (${EINSATZ_ARTEN[einsatz]}) – Kosten werden anteilig verteilt.`);
+    setSbText(`${r.titel} am ${datumKurz(r.datum)}: ${r.treffer.length} Spieler, ${n} Einsätze (Einzel und Doppel) – Kosten werden anteilig verteilt.`);
   });
   const setze = (id: string, x: Partial<Zeile>) => setZeilen((l) => l.map((z) => (z.id === id ? { ...z, ...x } : z)));
 
@@ -200,6 +201,8 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
                                      const r = await api.post<{ text: string }>(`${H}/sammel`, {
                                        position: { prod_key: pos.prod_key, beschreibung: pos.beschreibung || null, menge: modus === 'SPLIT' ? '1' : pos.menge, preis: preisFrei && modus === 'JE' ? pos.preis : null },
                                        anhaengen: false, belegDocId: beleg?.id ?? null,
+                                       // Spieler aus dem Spielbericht dabei: Spieltag als verrechnet kennzeichnen
+                                       spieltagId: aktiv.some((z) => z.quelle === 'SB') ? sbSpieltag : null,
                                        empfaenger: aktiv.map((z) => ({
                                          ...(z.wahl === 'NEU' ? { neu: { vorname: z.vorname, nachname: z.nachname, email: z.email || null } } : { key: z.wahl }),
                                          rgnr: z.wahl === 'NEU' ? 'NEU' : z.rgnr ?? 'NEU',
@@ -261,17 +264,14 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
           </FlexBox>
           <FlexBox wrap="Wrap" alignItems="Center" style={{ gap: '0.5rem' }}>
             <Label>Aus Spielbericht (Winterhallenrunde)</Label>
-            <Select style={{ width: '24rem' }} accessibleName="Spieltag" disabled={!spieltage.length}
+            <Select style={{ width: '34rem', maxWidth: '100%' }} accessibleName="Spieltag" disabled={!spieltage.length}
                     onChange={(e) => setSpieltagId((e.detail.selectedOption as HTMLElement).dataset.k!)}>
-              <Option data-k="" selected={!spieltagId}>{spieltage.length ? 'Spieltag wählen …' : 'kein Spieltag mit Spielbericht (1.10.–30.4.)'}</Option>
+              <Option data-k="" selected={!spieltagId}>{spieltage.length ? 'Spieltag wählen …' : 'kein offener Spieltag mit Spielbericht (1.10.–30.4.)'}</Option>
               {spieltage.map((s) => (
                 <Option key={s.id} data-k={String(s.id)} selected={String(s.id) === spieltagId}>
-                  {datumKurz(s.datum)} · {s.heim} – {s.gast} · {s.spieler} Spieler ({s.einzel} E / {s.doppel} D)
+                  {datumKurz(s.datum)} · {s.mannschaft} · {s.heim} – {s.gast} · {s.spieler} Spieler
                 </Option>
               ))}
-            </Select>
-            <Select style={{ width: '11rem' }} accessibleName="Einsätze" onChange={(e) => setEinsatz((e.detail.selectedOption as HTMLElement).dataset.k as EinsatzArt)}>
-              {(Object.keys(EINSATZ_ARTEN) as EinsatzArt[]).map((k) => <Option key={k} data-k={k} selected={einsatz === k}>{EINSATZ_ARTEN[k]}</Option>)}
             </Select>
             <Button icon="group" disabled={!spieltagId || !!busy} onClick={spieltagLaden}
                     tooltip="Spieler der eigenen Mannschaft (TC Oberthal bzw. SG) übernehmen – Gesamtbetrag anteilig ihrer Einsätze aufteilen">Spieler übernehmen</Button>

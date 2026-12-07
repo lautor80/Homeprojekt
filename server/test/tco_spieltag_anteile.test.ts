@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anteileVerteilen, eigeneSeiten, einsaetzeZaehlen, istEigeneMannschaft, istWinterhallenrunde } from '../../modules/tco/server/halle/spieltag-anteile.js';
+import { anteileVerteilen, eigeneSeiten, einsaetzeZaehlen, istEigeneMannschaft, istWinterhallenrunde, konkurrenzAusLiga } from '../../modules/tco/server/halle/spieltag-anteile.js';
 import type { SbDaten } from '../../modules/tco/server/sport/spielbericht-logik.js';
 
 test('Winterhallenrunde: 1. Oktober bis 30. April', () => {
@@ -51,4 +51,14 @@ test('Aufteilung: im Verhältnis der Einsätze, Summe auf den Cent, gleiche Gewi
   assert.deepEqual(anteileVerteilen(500, []), []);
   assert.deepEqual(anteileVerteilen(0, [1, 2]), [0, 0]);
   assert.deepEqual(anteileVerteilen(-301, [1, 2]), [-100, -201], 'Gutschrift');
+});
+
+test('Mannschaft aus der Liga: Konkurrenz vor Spielklasse bzw. Runde', () => {
+  assert.equal(konkurrenzAusLiga('Herren 40 Verbandsliga VL 2'), 'Herren 40');
+  assert.equal(konkurrenzAusLiga('Herren 40 Winter Bezirksliga'), 'Herren 40');
+  assert.equal(konkurrenzAusLiga('Damen  Oberliga Gr. 1'), 'Damen');
+  assert.equal(konkurrenzAusLiga('Junioren U15 Bezirksklasse'), 'Junioren U15');
+  assert.equal(konkurrenzAusLiga('Herren 50 KL 3'), 'Herren 50');
+  assert.equal(konkurrenzAusLiga('Herren Winter'), 'Herren');
+  assert.equal(konkurrenzAusLiga('Mixed'), 'Mixed', 'ohne Spielklasse die ganze Liga');
 });

@@ -237,10 +237,10 @@ export async function halleRoutes(app: FastifyInstance) {
   /** Spieltage der Winterhallenrunde mit Spielbericht (eigene Mannschaft bzw. SG) – Kosten anteilig der Einsätze verteilen */
   app.get('/halle/sammel/spieltage', { preHandler: requireAuth(P_HALLE.edit) }, async () => sammelSpieltage(DB));
 
-  /** Spieler eines Spieltags mit ihren Einsätzen (Einzel und Doppel bzw. nur eines) als Gewicht für die Aufteilung */
+  /** Spieler eines Spieltags mit ihren Einsätzen (Einzel und Doppel) als Gewicht für die Aufteilung */
   app.post('/halle/sammel/spieltag', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
-    const { id, art } = z.object({ id: z.coerce.number().int().positive('Bitte einen Spieltag wählen.'), art: z.enum(['beide', 'einzel', 'doppel']).default('beide') }).parse(req.body);
-    return spieltagPersonen(DB, id, art);
+    const { id } = z.object({ id: z.coerce.number().int().positive('Bitte einen Spieltag wählen.') }).parse(req.body);
+    return spieltagPersonen(DB, id);
   });
 
   /** Sammelrechnung verworfen: neu abgelegten, nicht verknüpften Beleg wieder löschen */
@@ -265,8 +265,9 @@ export async function halleRoutes(app: FastifyInstance) {
       }),
       anhaengen: z.boolean().default(true),
       belegDocId: z.coerce.number().int().positive().nullish(),
+      spieltagId: z.coerce.number().int().positive().nullish(),
     }).parse(req.body);
-    const r = await change(req, (tx) => sammelRechnungen(tx, b), { action: 'SAMMELRECHNUNG' });
+    const r = await change(req, (tx) => sammelRechnungen(tx, { ...b, benutzer: benutzer(req) }), { action: 'SAMMELRECHNUNG' });
     const neu = r.filter((x) => x.neu).length;
     const kunden = r.filter((x) => x.kundeNeu).length;
     // Beleg in Paperless: Notiz, für welche Rechnungen er die Grundlage ist

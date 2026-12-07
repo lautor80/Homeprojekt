@@ -5,7 +5,7 @@ import { adrnrAusZuid } from '../kommunikation.js';
 import { kopfLesen, manuellePosition, rechnungAnlegen, rgAenderbar } from './daten.js';
 import { eigenerVereinAus } from '../sport/spielbericht.js';
 import type { SbDaten } from '../sport/spielbericht-logik.js';
-import { eigeneSeiten, einsaetzeZaehlen, istWinterhallenrunde, type EinsatzArt } from './spieltag-anteile.js';
+import { eigeneSeiten, einsaetzeZaehlen, istWinterhallenrunde, konkurrenzAusLiga } from './spieltag-anteile.js';
 
 /**
  * Rechnungen ohne Hallenbuchung (z. B. „Teilnahme Winterhallenrunde“): eine Position für viele Personen,
@@ -109,16 +109,22 @@ export function namenAbgleichen(text: string, liste: Kandidat[]): Treffer[] {
 
 export interface SammelSpieltag {
   id: number; datum: string; uhrzeit: string | null; liga: string; heim: string; gast: string; status: string;
+  /** Mannschaft (Konkurrenz aus der Liga, z. B. „Herren 40“) */
+  mannschaft: string;
   /** eigene Mannschaft(en) – TC Oberthal bzw. SG mit Oberthal */
   eigene: string[]; spieler: number; einzel: number; doppel: number;
 }
 
-/** Spieltage der Winterhallenrunde (1.10.–30.4.) mit Spielbericht, in denen eine eigene Mannschaft (auch SG) gespielt hat */
+/**
+ * Spieltage der Winterhallenrunde (1.10.–30.4.) mit Spielbericht, in denen eine eigene Mannschaft (auch SG) gespielt hat –
+ * ohne bereits verrechnete (`sb_spieltage.verrechnet_am`)
+ */
 export async function sammelSpieltage(db: Db): Promise<SammelSpieltag[]> {
   const teams = await db`select heim, gast from tco.sb_spieltage`;
   const verein = eigenerVereinAus(teams.flatMap((t) => [t.heim as string, t.gast as string]));
   const rows = await db`select s.id, s.datum::text as datum, s.uhrzeit::text as uhrzeit, s.liga, s.heim, s.gast, b.status, b.daten
                           from tco.sb_spieltage s join tco.sb_berichte b on b.spieltag_id = s.id
+                         where s.verrechnet_am is null
                          order by s.datum desc, s.uhrzeit nulls last, s.id`;
   const out: SammelSpieltag[] = [];
   for (const r of rows) {
@@ -129,7 +135,7 @@ export async function sammelSpieltage(db: Db): Promise<SammelSpieltag[]> {
     if (!e.length) continue;
     out.push({
       id: r.id as number, datum: r.datum as string, uhrzeit: (r.uhrzeit ?? null) as string | null, liga: r.liga as string,
-      heim: r.heim as string, gast: r.gast as string, status: r.status as string,
+      heim: r.heim as string, gast: r.gast as string, status: r.status as string, mannschaft: konkurrenzAusLiga(r.liga as string),
       eigene: seiten.map((x) => (x === 'a' ? r.heim : r.gast) as string), spieler: e.length,
       einzel: e.reduce((x, y) => x + y.einzel, 0), doppel: e.reduce((x, y) => x + y.doppel, 0),
     });
@@ -144,16 +150,17 @@ export interface SpieltagTreffer extends Treffer { gewicht: number; einzel: numb
  * Spieler der eigenen Mannschaft(en) eines Spieltags mit ihren Einsätzen (Gewicht für die Kostenaufteilung). Zuordnung
  * zum Mitglied über die ID-Nr. aus nuLiga (Spielerdaten), sonst über den Namen wie bei der Namensliste.
  */
-export async function spieltagPersonen(db: Db, id: number, art: EinsatzArt) {
-  const [s] = await db`select s.id, s.datum::text as datum, s.heim, s.gast, b.daten
+export async function spieltagPersonen(db: Db, id: number) {
+  const [s] = await db`select s.id, s.datum::text as datum, s.liga, s.heim, s.gast, s.verrechnet_am, b.daten
                          from tco.sb_spieltage s join tco.sb_berichte b on b.spieltag_id = s.id where s.id = ${id}`;
   if (!s) throw new BusinessError('Zu diesem Spieltag gibt es keinen Spielbericht.', 404);
+  if (s.verrechnet_am) throw new BusinessError('Dieser Spieltag ist bereits verrechnet.');
   if (!istWinterhallenrunde(s.datum as string)) throw new BusinessError('Der Spieltag liegt nicht in der Winterhallenrunde (1.10. bis 30.4.).');
   const teams = await db`select heim, gast from tco.sb_spieltage`;
   const seiten = eigeneSeiten(s.heim as string, s.gast as string, eigenerVereinAus(teams.flatMap((t) => [t.heim as string, t.gast as string])));
   if (!seiten.length) throw new BusinessError('In diesem Spieltag spielt keine Mannschaft des TC Oberthal bzw. einer Spielgemeinschaft.');
-  const einsaetze = einsaetzeZaehlen(s.daten as SbDaten, seiten, art);
-  if (!einsaetze.length) throw new BusinessError(`Im Spielbericht sind für „${art === 'einzel' ? 'Einzel' : art === 'doppel' ? 'Doppel' : 'Einzel und Doppel'}“ keine Spieler eingetragen.`);
+  const einsaetze = einsaetzeZaehlen(s.daten as SbDaten, seiten);
+  if (!einsaetze.length) throw new BusinessError('Im Spielbericht sind keine Spieler eingetragen.');
   const ids = einsaetze.map((e) => e.id_nr).filter((x): x is string => !!x);
   const perId = new Map<string, string>(ids.length
     ? (await db`select a.id_nr, m.adrnr from tco.mitgliedera a join tco.mitglieder m on m.adrnr = a.adrnr where a.id_nr = any(${ids})`)
@@ -170,7 +177,7 @@ export async function spieltagPersonen(db: Db, id: number, art: EinsatzArt) {
       : { ...(namenAbgleichen(e.name, liste)[0] ?? { vorschlaege: [], vorname: '', nachname: e.name }), zeile };
     return { ...basis, gewicht: e.einsaetze, einzel: e.einzel, doppel: e.doppel };
   });
-  return { titel: `${s.heim} – ${s.gast}`, datum: s.datum as string, treffer };
+  return { titel: `${konkurrenzAusLiga(s.liga as string)}: ${s.heim} – ${s.gast}`, datum: s.datum as string, treffer };
 }
 
 export const BELEG_TITEL = 'Sammelrechnung Namensliste';
@@ -281,6 +288,9 @@ export async function sammelRechnungen(tx: Db, d: {
   empfaenger: (Empfaenger & { rgnr?: string | null; preis?: number | null })[];
   position: { prod_key: string; beschreibung?: string | null; menge: number; preis?: number | null }; anhaengen: boolean;
   belegDocId?: number | null;
+  /** Personen aus diesem Spielbericht übernommen: Spieltag als verrechnet kennzeichnen (wird nicht erneut angeboten) */
+  spieltagId?: number | null;
+  benutzer?: string;
 }) {
   if (!d.empfaenger.length) throw new BusinessError('Bitte mindestens eine Person auswählen.');
   const ergebnis: { name: string; rgnr: string; neu: boolean; kundeNeu: boolean; betrag: number }[] = [];
@@ -311,6 +321,11 @@ export async function sammelRechnungen(tx: Db, d: {
     const p = await manuellePosition(tx, rgnr, preisJe !== null ? { ...d.position, preis: preisJe } : d.position, { preisVorgabe: preisJe !== null });
     if (d.belegDocId) await tx`update tco.rgpos set beleg_doc_id = ${d.belegDocId} where rgnr_txt = ${rgnr} and rgpos = ${p.rgpos}`;
     ergebnis.push({ name: k.name, rgnr, neu, kundeNeu: !e.key, betrag: p.betrag });
+  }
+  if (d.spieltagId && ergebnis.length) {
+    const [ok] = await tx`update tco.sb_spieltage set verrechnet_am = now(), verrechnet_von = ${d.benutzer ?? null}
+                           where id = ${d.spieltagId} and verrechnet_am is null returning id`;
+    if (!ok) throw new BusinessError('Dieser Spieltag ist bereits verrechnet – bitte den Dialog neu öffnen.');
   }
   return ergebnis;
 }
