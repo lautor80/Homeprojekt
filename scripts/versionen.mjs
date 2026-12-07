@@ -3,6 +3,7 @@
  * Versionsübersicht des Portals – erzeugt docs/versionen.md aus der Git-Historie von main.
  *
  *   node scripts/versionen.mjs     docs/versionen.md neu schreiben (braucht die volle Historie, kein flacher Klon)
+ *   Automatisch nach jedem Push auf main: .github/workflows/versionen.yml
  *
  * Versionsschema: eine Version je Kalenderwoche (Montag–Sonntag) seit dem Start am 07.11.2026.
  *   0.1 = Woche des Starts (bis 08.11.2026), 0.2 = KW 46, 0.3 = KW 47 … – die laufende Woche ist „in Arbeit“.
