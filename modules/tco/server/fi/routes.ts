@@ -12,7 +12,7 @@ import {
   buchungenLesen, gegenkontoHistorie, kontenLesen, kontostand, offeneRechnungen, RG_STATUS, salden, zahlungen,
 } from './daten.js';
 import {
-  belegEntfernen, belegeZuordnen, notizAnlegen, rechnungVerknuepfen, stornieren, umsaetzeBuchen, type Umsatz,
+  belegEntfernen, belegeZuordnen, notizAnlegen, rechnungVerknuepfen, rechnungZurBuchung, stornieren, umsaetzeBuchen, type Umsatz,
 } from './buchen.js';
 import { bankAbgleich } from './bank.js';
 import { buchungssatzBilden, tkontenLesen } from './tkonten.js';
@@ -336,9 +336,13 @@ export async function fiRoutes(app: FastifyInstance) {
   });
 
   app.post('/fi/rechnung', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
-    const b = z.object({ internenr: nr, konto: z.string(), posnr: z.coerce.number().int(), rgnr: z.string().min(1) }).parse(req.body);
+    // Mit Konto/Position: genau diese Zeile (Liste eines Erlöskontos). Ohne: die ganze Buchung – unabhängig davon,
+    // auf welchen Erlöskonten sie gebucht ist (Liste eines Geldkontos).
+    const b = z.object({ internenr: nr, konto: z.string().min(1).optional(), posnr: z.coerce.number().int().default(0), rgnr: z.string().min(1) }).parse(req.body);
     const v = await vereinLesen();
-    const r = await change(req, (tx) => rechnungVerknuepfen(tx, b), { action: 'RECHNUNG_ZAHLUNG' });
+    const r = await change(req, (tx) => (b.konto
+      ? rechnungVerknuepfen(tx, { internenr: b.internenr, konto: b.konto, posnr: b.posnr, rgnr: b.rgnr })
+      : rechnungZurBuchung(tx, b.internenr, b.rgnr)), { action: 'RECHNUNG_ZAHLUNG' });
     const warnungen: string[] = r.beleg && plAktiv(v) ? await zuordnungMelden(v, [r.beleg], b.internenr) : [];
     // Nachträgliche Zuordnung bucht nicht um: bei mehreren Erlöskonten auf die Splitbuchung hinweisen
     const teile = await rechnungAufteilung(DB, b.rgnr);

@@ -5,11 +5,14 @@ export const F = `${TCO}/fi`;
 export interface Konto { konto: string; name: string; kennzahl: string | null; gruppe: string; aktiv: boolean }
 export interface FiInit { konten: Konto[]; bankkonten: string[]; manuellKonten: string[]; paperless: boolean; /** #3: letzter abgeschlossener Monat JJJJ-MM */ abgeschlossenBis: string | null }
 
+/** Erlöskonto (Kontenklasse 8: 8000–8999) – für den Rechnungsbezug ist unerheblich, welches */
+export const erloes = (konto: string | null | undefined) => /^8\d{3}$/.test(konto ?? '');
+
 export interface Zeile {
   key: string; internenr: string | null; konto: string; posnr: number; datum: string; text: string; betrag: number;
   gkonto: string | null; gkontoName: string; kontoName: string; belnr: string; rgnr_txt: string | null; split: string | null;
   anhaenge: number; notizen: number; letzteNotiz: string | null; storniert: string | null; stornoZu: string | null;
-  sammel: number; hallenmiete: boolean;
+  sammel: number; /** Rechnung zuordenbar: Zeile auf einem Erlöskonto oder mit Erlöskonto als Gegenkonto */ rechnungMoeglich: boolean;
   /** Anzahl Gegenkontierungen der Buchung; > 1 = Aufteilung auf mehrere Gegenkonten */
   gegen: number;
 }

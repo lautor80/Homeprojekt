@@ -1,9 +1,9 @@
 /**
- * Bankimport: Aufteilung einer Hallenrechnung aus den Rechnungspositionen vorbelegen (ohne Datenbank).
+ * Bankimport: Kontierungsvorschlag einer Hallenrechnung aus den Rechnungspositionen (ohne Datenbank).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aufteilungPasst, positionsText, vorbelegung } from '../../modules/tco/server/fi/vorbelegung.js';
+import { kontierungsVorschlag, positionsText, vorbelegung } from '../../modules/tco/server/fi/vorbelegung.js';
 
 test('Vorbelegung: je Erlöskonto eine Position, Hallenmiete nur mit Rechnungsnummer, sonst Beschreibung und Rechnungsnummer', () => {
   const v = vorbelegung('2026_098', [{ konto: '8003', betrag: 24 }, { konto: '8009', betrag: 11.87 }], [
@@ -24,11 +24,30 @@ test('Vorbelegung: mehrere Beschreibungen werden auf 60 Zeichen gekürzt, die Re
   assert.equal(positionsText('2026_084', '8009', '8003', []), 'Hallenrechnung 2026_084');
 });
 
-test('Aufteilung prüfen: Summe je Konto muss der Aufteilung der Rechnung entsprechen', () => {
-  const soll = [{ konto: '8003', betrag: 72 }, { konto: '8009', betrag: 35.62 }];
-  assert.ok(aufteilungPasst([{ gkonto: '8003', betrag: 72 }, { gkonto: '8009', betrag: 35.62 }], soll));
-  assert.ok(aufteilungPasst([{ gkonto: '8009', betrag: 11.87 }, { gkonto: '8003', betrag: 72 }, { gkonto: '8009', betrag: 23.75 }], soll));
-  assert.ok(!aufteilungPasst([{ gkonto: '8003', betrag: 70 }, { gkonto: '8009', betrag: 37.62 }], soll));
-  assert.ok(!aufteilungPasst([{ gkonto: '8003', betrag: 72 }, { gkonto: '8005', betrag: 35.62 }], soll));
-  assert.ok(!aufteilungPasst([{ gkonto: '8003', betrag: 107.62 }], soll));
+test('Kontierungsvorschlag: Rechnung nur auf Sonstige Erlöse → eine Position auf 8009 mit Rechnung (Gross 2026_091 wurde auf 8003 vorgeschlagen)', () => {
+  const pos = [
+    { konto: '8009', beschreibung: 'Winterhallenrunde HE40 7.11.2026', betrag: 23.75 },
+    { konto: '8009', beschreibung: 'Winterhallenrunde 05.12.2026', betrag: 23.75 },
+  ];
+  // eine Position: kein eigener Text (gebucht wird der Buchungstext des Umsatzes), Rechnung bleibt dran
+  assert.deepEqual(kontierungsVorschlag('2026_091', [{ konto: '8009', betrag: 47.5 }], pos, '8003'),
+    [{ gkonto: '8009', betrag: 47.5, text: null, rgnr: '2026_091' }]);
+  // reine Hallenmiete bleibt eine Position auf 8003
+  assert.deepEqual(kontierungsVorschlag('2026_101', [{ konto: '8003', betrag: 48 }], [], '8003'),
+    [{ gkonto: '8003', betrag: 48, text: null, rgnr: '2026_101' }]);
+});
+
+test('Kontierungsvorschlag: mehrere Erlöskonten je Konto verdichtet mit Texten; abgeschlossene Rechnung ohne Rechnungsbezug', () => {
+  const teile = [{ konto: '8003', betrag: 24 }, { konto: '8009', betrag: 35.62 }];
+  const pos = [
+    { konto: '8009', beschreibung: 'Winterhallenrunde HE40 7.11.2026', betrag: 11.87 },
+    { konto: '8003', beschreibung: 'Einzelbuchung', betrag: 24 },
+    { konto: '8009', beschreibung: 'Winterhallenrunde HE30 21.11.2026', betrag: 23.75 },
+  ];
+  assert.deepEqual(kontierungsVorschlag('2026_098', teile, pos, '8003'), [
+    { gkonto: '8003', betrag: 24, text: 'Hallenrechnung 2026_098', rgnr: '2026_098' },
+    { gkonto: '8009', betrag: 35.62, text: 'Winterhallenrunde HE40 7.11.2026, Winterhallenrund… 2026_098', rgnr: '2026_098' },
+  ]);
+  assert.deepEqual(kontierungsVorschlag('2026_098', teile, pos, '8003', false).map((p) => [p.gkonto, p.betrag, p.rgnr]),
+    [['8003', 24, null], ['8009', 35.62, null]]);
 });

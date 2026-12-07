@@ -10,7 +10,7 @@ import { dat, dateiLesen, eur } from '../util';
 import { KontoBox, ZuordnenDialog } from './FiDialoge';
 import { AblageFlaeche } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
-import { F, betragParse, betragText, heute, type BankDatei, type Konto, type OffeneRechnung, type Position, type Rueck } from './typen';
+import { F, betragParse, betragText, erloes, heute, type BankDatei, type Konto, type OffeneRechnung, type Position, type Rueck } from './typen';
 import { anderweitigBelegt } from './belegwahl';
 import { aufteilen } from './positionen';
 
@@ -189,7 +189,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
               <div key={i} style={{ marginBottom: '0.35rem' }}>
                 <FlexBox style={{ gap: '0.25rem' }} alignItems="Center">
                   <KontoBox konten={konten} value={p.gkonto} ohne={konto} style={{ flex: 1 }} placeholder="Gegenkonto wählen …"
-                            onChange={(k) => updPos(r.uid, i, { gkonto: k, rgnr: k === '8003' ? p.rgnr : null, abzug: k === p.gkonto && p.abzug })} />
+                            onChange={(k) => updPos(r.uid, i, { gkonto: k, abzug: k === p.gkonto && p.abzug })} />
                   {p.gkonto && !konten.some((x) => x.konto === p.gkonto && x.aktiv) && (
                     <ObjectStatus state="Negative" showDefaultIcon>{konten.some((x) => x.konto === p.gkonto) ? 'nicht in Verwendung' : 'nicht im Kontenstamm'}</ObjectStatus>
                   )}
@@ -205,14 +205,16 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
                     Gebühr wird abgezogen: Einzahlung {betragText(r.betrag)} = {betragText(b.positionen[0]?.betrag ?? 0)} − {betragText(Math.abs(b.positionen[i]?.betrag ?? 0))}
                   </Label>
                 )}
-                {p.gkonto !== '8003' && p.rgnr && (
-                  <Label wrappingType="Normal" style={{ marginTop: '0.15rem' }}>Hallenrechnung {p.rgnr} – Anteil aus den Rechnungspositionen</Label>
-                )}
-                {p.gkonto === '8003' && (
+                {/* Hallenrechnung: an jedem Erlöskonto wählbar; ein gesetzter Bezug bleibt bei jedem Kontowechsel, bis der Anwender ihn hier aufhebt */}
+                {(p.rgnr || erloes(p.gkonto)) && (
                   <Select style={{ width: '100%', marginTop: '0.15rem' }} onChange={(e) => updPos(r.uid, i, { rgnr: (e.detail.selectedOption as HTMLElement).dataset.key || null })}>
-                    <Option data-key="" selected={!p.rgnr}>Hallenrechnung wählen …</Option>
+                    <Option data-key="" selected={!p.rgnr}>{p.rgnr ? 'keine Hallenrechnung (Zuordnung aufheben)' : 'Hallenrechnung wählen …'}</Option>
+                    {p.rgnr && !rgOptionen.some((o) => o.key === p.rgnr) && <Option data-key={p.rgnr} selected>{p.rgnr}</Option>}
                     {rgOptionen.map((o) => <Option key={o.key} data-key={o.key} selected={o.key === p.rgnr}>{o.text}</Option>)}
                   </Select>
+                )}
+                {p.rgnr && p.gkonto && !erloes(p.gkonto) && (
+                  <Label wrappingType="Normal" style={{ marginTop: '0.15rem' }}>Hallenrechnung {p.rgnr} bleibt zugeordnet – {p.gkonto} ist kein Erlöskonto.</Label>
                 )}
               </div>
             )) : <Text>{r.statusText}</Text>}

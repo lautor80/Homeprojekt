@@ -7,8 +7,8 @@ import type { Position } from './buchen.js';
 import { laufZuZahlung, offeneLaeufe, type OffenerLauf } from '../soll/logik.js';
 import { abgleichen, namensTeile, type VorhandeneBuchung } from './abgleich.js';
 import { lsKonfigLesen, rueckKandidaten, rueckPositionen, rueckZuUmsatz } from '../halle/lastschrift.js';
-import { ERLOES_STANDARD, positionenLesen, rechnungAufteilung } from '../halle/daten.js';
-import { vorbelegung } from './vorbelegung.js';
+import { ERLOES_STANDARD, positionenLesen, rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
+import { kontierungsVorschlag } from './vorbelegung.js';
 
 /** Bankimport (BANK_FILE_READ, BANK_MATCH_EXISTING, BANK_PROPOSE_ACCOUNTS, BANK_PROPOSE_DOCS) */
 
@@ -210,21 +210,25 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
   };
 
   /**
-   * Erkannte offene Hallenrechnung mit Positionen auf mehreren Erlöskonten: Aufteilung aus den Rechnungspositionen
-   * vorbelegen (Hallenmiete mit Rechnungsnummer, andere Erlöskonten mit Beschreibung und Rechnungsnummer).
-   * Nur bei Zahlung des ganzen Rechnungsbetrags – eine Teilzahlung wird beim Buchen anteilig aufgeteilt.
+   * Kontierungsvorschlag einer erkannten Hallenrechnung: alle Rechnungspositionen lesen und je Erlöskonto verdichten –
+   * je Konto eine Position mit Summe und Rechnungsnummer. Das gilt auch für Rechnungen mit nur einem Erlöskonto, das
+   * nicht die Hallenmiete ist (Winterhallenrunde auf 8009 wurde auf 8003 vorgeschlagen). Teil- und Überzahlungen werden
+   * anteilig auf die Erlöskonten verteilt. `verknuepfen = false`: Rechnung bereits abgeschlossen – Konten ohne Rechnungsbezug.
    */
-  const rgAufteilen = async (x: BankUmsatz, rgnr: string) => {
+  const rgVorschlag = async (x: BankUmsatz, rgnr: string, herkunft: string, verknuepfen: boolean): Promise<boolean> => {
     const teile = await rechnungAufteilung(db, rgnr);
-    if (teile.length <= 1 || runden(teile.reduce((s, t) => s + t.betrag, 0)) !== runden(x.betrag)) return;
-    const fehlt = teile.filter((t) => !gk.has(t.konto)).map((t) => t.konto);
+    const ziel = zahlungAufteilen(x.betrag, teile);
+    const fehlt = ziel.filter((t) => !gk.has(t.konto)).map((t) => t.konto);
     if (fehlt.length) {
-      x.herkunft += ` – Aufteilung nicht vorbelegt: Konto ${fehlt.join(', ')} ist ${jahr} nicht in Verwendung`;
-      return;
+      x.herkunft = `${herkunft} – Konto ${fehlt.join(', ')} ist ${jahr} nicht in Verwendung`;
+      return false;
     }
-    const pos = (await positionenLesen(db, rgnr)).map((p) => ({ konto: p.konto, beschreibung: p.beschreibung, betrag: p.betrag }));
-    x.positionen = vorbelegung(rgnr, teile, pos, ERLOES_STANDARD);
-    x.herkunft += ' · Aufteilung aus den Rechnungspositionen';
+    const pos = teile.length ? (await positionenLesen(db, rgnr)).map((p) => ({ konto: p.konto, beschreibung: p.beschreibung, betrag: p.betrag })) : [];
+    x.positionen = kontierungsVorschlag(rgnr, ziel, pos, ERLOES_STANDARD, verknuepfen);
+    x.herkunft = herkunft + (ziel.length > 1 ? ' · Aufteilung aus den Rechnungspositionen'
+      : ziel[0].konto !== ERLOES_STANDARD ? ` · Erlöskonto ${ziel[0].konto} aus den Rechnungspositionen` : '');
+    x.art = 'regel';
+    return true;
   };
 
   const laufVergeben = new Set<string>();
@@ -266,9 +270,8 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
       if (m) {
         const rg = rgnrDa.get(m)!;
         const offen = rg.status !== '4' && rg.status !== '6';
-        const gesetzt = setze(x, '8003', `Regel: Hallenrechnung ${m} im Text${offen ? '' : ' (bereits abgeschlossen)'}`, 'regel', { rgnr: offen ? m : null });
+        await rgVorschlag(x, m, `Regel: Hallenrechnung ${m} im Text${offen ? '' : ' (bereits abgeschlossen)'}`, offen);
         if (offen) rgVergeben.add(m);
-        if (offen && gesetzt) await rgAufteilen(x, m);
         rgZuUmsatz.set(x, m);
         continue;
       }
@@ -291,10 +294,9 @@ export async function bankAbgleich(db: Db, konto: string, buf: Buffer,
     // Hallenrechnung am Betrag: offener Betrag gleich der Gutschrift – bei mehreren entscheidet der Name des Zahlers
     if (x.betrag > 0) {
       const rg = rechnungAmBetrag(offeneRg.filter((r) => !rgVergeben.has(r.rgnr_txt)), x.betrag, x.name);
-      if (rg && setze(x, '8003', `Vorschlag: offene Hallenrechnung ${rg.rgnr_txt} (${rg.kunde}) mit gleichem Betrag${rg.name ? ' und Namen' : ' – bitte prüfen'}`, 'regel', { rgnr: rg.rgnr_txt })) {
+      if (rg && await rgVorschlag(x, rg.rgnr_txt, `Vorschlag: offene Hallenrechnung ${rg.rgnr_txt} (${rg.kunde}) mit gleichem Betrag${rg.name ? ' und Namen' : ' – bitte prüfen'}`, true)) {
         rgVergeben.add(rg.rgnr_txt);
         rgZuUmsatz.set(x, rg.rgnr_txt);
-        await rgAufteilen(x, rg.rgnr_txt);
         continue;
       }
     }
