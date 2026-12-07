@@ -92,8 +92,13 @@ services:
         while true; do
           if [ "$$(date +%H:%M)" = "$${BACKUP_TIME}" ] && [ "$$last" != "$$(date +%F)" ]; then
             f="/backups/portal_$$(date +%Y-%m-%d_%H%M%S).dump"
-            if pg_dump -Fc -f "$$f.tmp" && mv "$$f.tmp" "$$f"; then echo "$$(date '+%F %T') Backup erstellt: $$f"; else echo "Backup FEHLGESCHLAGEN"; fi
-            find /backups -name '*.dump' -type f -mtime +"$${BACKUP_KEEP_DAYS}" -print -delete
+            # erst prüfen (pg_restore liest das Inhaltsverzeichnis), dann ablegen; alte Sicherungen nur nach einer gelungenen aufräumen
+            if pg_dump -Fc -f "$$f.tmp" && [ -s "$$f.tmp" ] && pg_restore --list "$$f.tmp" >/dev/null 2>&1 && mv "$$f.tmp" "$$f"; then
+              echo "$$(date '+%F %T') Backup erstellt und geprüft: $$f"
+              find /backups -name '*.dump' -type f -mtime +"$${BACKUP_KEEP_DAYS}" -print -delete
+            else
+              rm -f "$$f.tmp"; echo "$$(date '+%F %T') Backup FEHLGESCHLAGEN: Sicherung nicht geschrieben oder nicht lesbar"
+            fi
             last="$$(date +%F)"
           fi
           sleep 30

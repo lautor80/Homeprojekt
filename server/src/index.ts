@@ -4,6 +4,7 @@ import { migrate } from './migrate.js';
 import { activeModuleIds, activeModules } from './modules.js';
 import { sql } from './db.js';
 import { jobsBeenden, planerStarten } from './jobs.js';
+import { abbruchBeimStart } from './backup-export.js';
 
 async function waitForDb(retries = 30) {
   for (let i = 1; i <= retries; i++) {
@@ -22,6 +23,8 @@ async function main() {
   await waitForDb();
   await migrate(activeModules(), (m) => console.log(m));
   const app = await buildApp();
+  // ein Nextcloud-Export, der beim letzten Neustart mitten im Lauf war, bliebe ohne eingeplanten Job für immer auf „läuft …“
+  if (await abbruchBeimStart().catch(() => false)) app.log.warn('Nextcloud-Export: abgebrochenen Lauf vermerkt (Job nicht eingeplant).');
   await app.listen({ port: config.port, host: config.host });
   // Jobs nach Plan (Administration → System → Jobs), u. a. der tägliche Nextcloud-Export
   planerStarten(app.log);

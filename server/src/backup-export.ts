@@ -230,6 +230,55 @@ export function sofortNachAbbruch(c: ExportStatus, jetzt = Date.now()): boolean 
   return !c.letzter_erfolg || jetzt - new Date(c.letzter_erfolg).getTime() > 24 * 3600_000;
 }
 
+/** Kennung des Jobs, der den täglichen Export auslöst (server/src/jobs-kern.ts) */
+export const EXPORT_JOB = 'core.backup.nextcloud';
+const ABBRUCH_TEXT = 'Abgebrochen: Der Server wurde während des Exports neu gestartet (z. B. Update).';
+
+/**
+ * Beim Start des Servers: Steht der Status noch auf „läuft …“, kann das nur ein abgebrochener Lauf sein. Ist der Job eingeplant,
+ * erkennt er das selbst und wiederholt den Export (`exportNachPlan`). Ist er **nicht** eingeplant – der Export wurde von Hand
+ * gestartet –, bliebe der Status für immer auf „läuft …“ stehen (so geschehen im Dezember 2026: drei Tage lang, der
+ * Arbeitsvorrat zeigte nur „läuft …“). Dann wird der Lauf hier als abgebrochen vermerkt.
+ */
+export async function abbruchBeimStart(): Promise<boolean> {
+  const r = await sql`update core.backup_export set letzte_meldung = ${ABBRUCH_TEXT}, letzter_fehler = true
+                       where id = 1 and letzte_meldung = ${LAEUFT}
+                         and not exists (select 1 from core.jobs j where j.id = ${EXPORT_JOB} and j.eingeplant)
+                      returning id`;
+  return r.length > 0;
+}
+
+export interface ExportHinweis { titel: string; text: string; pfad: string }
+
+/**
+ * Eintrag im Arbeitsvorrat zum Nextcloud-Export – null, wenn alles in Ordnung ist. Reihenfolge nach Ursache:
+ * Job nicht eingeplant (dann kommt gar keine tägliche Sicherung, was vorher nur als „Keine aktuelle Sicherung“ bzw.
+ * mit dem Text „läuft …“ erschien) – Lauf gescheitert – seit über 36 Stunden keine erfolgreiche Sicherung.
+ * `erfolg`: Datum der letzten erfolgreichen Sicherung (TT.MM.JJJJ) oder null.
+ */
+export function exportHinweis(b: { aktiv: boolean; letzter_fehler: boolean; veraltet: boolean; letzte_meldung: string | null; jobEingeplant: boolean; erfolg: string | null }): ExportHinweis | null {
+  if (!b.aktiv) return null;
+  const zuletzt = b.erfolg ? ` Letzte erfolgreiche Sicherung: ${b.erfolg}.` : ' Bisher gibt es keine erfolgreiche Sicherung.';
+  if (!b.jobEingeplant) {
+    return {
+      titel: 'Täglicher Nextcloud-Export ist nicht eingeplant',
+      text: `Der Export ist eingerichtet, der Job „Nextcloud-Export der Sicherung“ ist aber nicht eingeplant – es läuft keine tägliche Sicherung. Unter Administration → System → Jobs einplanen.${zuletzt}`,
+      pfad: '/admin/jobs',
+    };
+  }
+  if (b.letzter_fehler) return { titel: 'Nextcloud-Export der Sicherung fehlgeschlagen', text: b.letzte_meldung ?? 'Der Export ist gescheitert.', pfad: '/admin/sicherung' };
+  if (!b.veraltet) return null;
+  const text = b.letzte_meldung === LAEUFT ? `Der letzte Lauf ist noch nicht beendet.${zuletzt}` : b.letzte_meldung ?? 'Der tägliche Export ist noch nicht gelaufen.';
+  return { titel: 'Keine aktuelle Sicherung in der Nextcloud', text, pfad: '/admin/sicherung' };
+}
+
+/** nächtliche Datenbank-Sicherung (Container „backup“): jüngste Datei älter als 36 Stunden? Ohne Dateien kein Hinweis (Dienst nicht eingerichtet). */
+export function dumpVeraltet(juengste: string | null | undefined, jetzt = Date.now()): boolean {
+  if (!juengste) return false;
+  const t = new Date(juengste).getTime();
+  return Number.isFinite(t) && jetzt - t > 36 * 3600_000;
+}
+
 /**
  * Prüfung nach Plan (Job „core.backup.nextcloud“, jede Minute – server/src/jobs-kern.ts): abgebrochenen Lauf erkennen,
  * Fälligkeit prüfen und den Lauf atomar beanspruchen (mehrere Instanzen: nur wer den gelesenen Stand noch vorfindet,
@@ -239,7 +288,7 @@ export async function exportNachPlan(log: (text: string, stufe?: 'info' | 'warnu
   let c = await cfgLesen();
   let sofort = false;
   if (c.aktiv && abgebrochen(c, !!laufend())) {
-    await statusSetzen({ letzte_meldung: 'Abgebrochen: Der Server wurde während des Exports neu gestartet (z. B. Update) – der Export wird wiederholt.', letzter_fehler: true });
+    await statusSetzen({ letzte_meldung: `${ABBRUCH_TEXT.slice(0, -1)} – der Export wird wiederholt.`, letzter_fehler: true });
     log('Abgebrochenen Lauf erkannt (Server während des Exports neu gestartet).', 'warnung');
     c = await cfgLesen();
     sofort = sofortNachAbbruch(c) && !cfgPruefen(c).length;
