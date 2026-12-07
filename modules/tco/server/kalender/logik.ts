@@ -59,12 +59,13 @@ export function anmeldungOffen(e: Event, jetzt = new Date()): string | null {
 
 export interface Zeitraum { von: string; bis: string }
 
-export const NUR_GEMELDETE = 'Anmelden können sich nur Spieler, die in nuLiga für diese Mannschaft gemeldet sind.';
+export const NUR_GEMELDETE = 'Anmelden können sich nur Spieler, die in nuLiga für diese Konkurrenz namentlich gemeldet sind.';
 
 /**
- * Medenspiel: wer sich an- und abmelden darf – aktive Mitglieder, die auf der Meldeliste des eigenen Vereins für die
- * Mannschaft des Termins stehen (Spalte Mannschaft = Nummer der Mannschaft, Mitglied über die ID-Nr. erkannt).
- * Alle anderen Mitglieder der Gruppe werden ignoriert. null = keine Einschränkung: kein Medenspiel, Mannschaft noch
+ * Medenspiel: wer sich an- und abmelden darf – aktive Mitglieder, die auf der namentlichen Mannschaftsmeldung des eigenen
+ * Vereins für die Konkurrenz des Termins stehen (Mitglied über die ID-Nr. erkannt). nuLiga führt dort eine Rangliste für
+ * alle Mannschaften der Konkurrenz ohne feste Zuordnung (die Portraits zeigen nur einen Auszug der ersten 15) – deshalb
+ * zählt die ganze Meldung, Ersatzspieler aus anderen Mannschaften eingeschlossen. Alle anderen Mitglieder der Gruppe werden ignoriert. null = keine Einschränkung: kein Medenspiel, Mannschaft noch
  * nicht bekannt (kommt mit dem nächsten nuLiga-Abgleich) oder keine Meldeliste bzw. kein Spieler darauf als Mitglied erkannt.
  */
 export async function medenSpieler(db: Db, eventId: number): Promise<Set<string> | null> {
@@ -72,7 +73,7 @@ export async function medenSpieler(db: Db, eventId: number): Promise<Set<string>
   if (!e?.k || e.nr == null || !e.v) return null;
   const rows = await db`
     select distinct m.adrnr from tco.sb_meldelisten l
-      join tco.sb_meldespieler s on s.liste_id = l.id and s.mannschaft = ${e.nr}
+      join tco.sb_meldespieler s on s.liste_id = l.id
       join tco.mitgliedera a on a.id_nr = s.id_nr
       join tco.mitglieder m on m.adrnr = a.adrnr
      where lower(l.verein) = lower(${e.v}) and lower(l.konkurrenz) = lower(${e.k}) and (${e.s}::text is null or l.saison = ${e.s})
@@ -109,7 +110,7 @@ export async function familieRueckmelden(tx: Db, e: Event, familie: FamilienPers
   const gemeldet = await medenSpieler(tx, e.id);
   for (const f of familie) {
     if (gemeldet && !gemeldet.has(f.adrnr)) {
-      if (dabei.includes(f.adrnr)) throw new BusinessError(`${f.name} ist in nuLiga nicht für diese Mannschaft gemeldet.`);
+      if (dabei.includes(f.adrnr)) throw new BusinessError(`${f.name} ist in nuLiga nicht namentlich gemeldet.`);
       continue;
     }
     if (e.gruppen.length && !(await meineGruppen(tx, f.adrnr)).some((g) => e.gruppen.includes(g))) {
@@ -214,7 +215,7 @@ export async function rueckmelden(tx: Db, e: Event, adrnr: string, d: { status: 
   }
   const gemeldet = await medenSpieler(tx, e.id);
   if (gemeldet && !gemeldet.has(adrnr)) {
-    throw new BusinessError(pflege ? 'Dieses Mitglied ist in nuLiga nicht für diese Mannschaft gemeldet – Rückmeldungen nur für gemeldete Spieler.' : NUR_GEMELDETE, 403);
+    throw new BusinessError(pflege ? 'Dieses Mitglied ist in nuLiga nicht namentlich gemeldet – Rückmeldungen nur für gemeldete Spieler.' : NUR_GEMELDETE, 403);
   }
   const begleitung = begleitungMoeglich(e) ? Math.max(0, Math.min(20, d.begleitung ?? 0)) : 0;
   if (d.status === 'ZUSAGE' && e.max_teilnehmer) {

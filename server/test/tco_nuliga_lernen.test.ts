@@ -180,7 +180,7 @@ test('Einstellung nuLiga-Vereine: lesen und speichern (normalisiert), leer abgel
   assert.equal((await call('PUT', '/api/m/tco/kalender/nuliga-vereine', { text: '  ' })).status, 400);
 });
 
-test('Medenspiel: an- und abmelden nur, wer in nuLiga für die Mannschaft gemeldet ist – andere Gruppenmitglieder ignoriert', async () => {
+test('Medenspiel: an- und abmelden nur, wer in nuLiga namentlich gemeldet ist (ganze Meldung der Konkurrenz) – andere Gruppenmitglieder ignoriert', async () => {
   const { medenSpieler, rueckmelden, teilnehmer, eventsLesen, eventLesen, NUR_GEMELDETE } = await import('../../modules/tco/server/kalender/logik.js');
   // Mitglied in der Gruppe Herren 55, aber nicht auf der Meldeliste
   await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, geschlecht) values ('L88999', 'Otto', 'Lernfremd', '2020-01-01', '1')`;
@@ -192,14 +192,17 @@ test('Medenspiel: an- und abmelden nur, wer in nuLiga für die Mannschaft gemeld
   assert.deepEqual([ev.nuliga_konkurrenz, ev.nuliga_nr, ev.nuliga_verein], ['Herren 55', 1, 'tc oberthal']);
   const ms = await medenSpieler(sql as never, ev.id);
   assert.ok(ms, 'Meldeliste der Mannschaft gefunden');
-  assert.ok(ms.has('L88002') && ms.has('L88006'), 'gemeldete Spieler (Mannschaft 1)');
+  assert.ok(ms.has('L88002') && ms.has('L88006'), 'gemeldete Spieler');
+  // auch ohne Zuordnung zu einer Mannschaft (nuLiga-Rangliste ohne Mannschaft) zählt die Meldung
+  await sql`update tco.sb_meldespieler set mannschaft = null where id_nr = '88004'`;
+  assert.ok((await medenSpieler(sql as never, ev.id))?.has('L88004'));
   assert.ok(!ms.has('L88999') && !ms.has('L88201'), 'Gruppenmitglied ohne Meldung und Spieler anderer Konkurrenz nicht');
 
   // Termin in die Zukunft legen, damit die Anmeldung unabhängig vom Testdatum offen ist
   await sql`update tco.kal_events set beginn = now() + interval '5 days', ende = null, anmeldeschluss = null where id = ${ev.id}`;
   const e = await eventLesen(sql as never, ev.id);
   await assert.rejects(sql.begin((tx) => rueckmelden(tx as never, e, 'L88999', { status: 'ZUSAGE' }, 'Test', false)), /nur Spieler, die in nuLiga/);
-  await assert.rejects(sql.begin((tx) => rueckmelden(tx as never, e, 'L88999', { status: 'ABSAGE' }, 'Test', true)), /nicht für diese Mannschaft gemeldet/);
+  await assert.rejects(sql.begin((tx) => rueckmelden(tx as never, e, 'L88999', { status: 'ABSAGE' }, 'Test', true)), /nicht namentlich gemeldet/);
   await sql.begin((tx) => rueckmelden(tx as never, e, 'L88002', { status: 'ZUSAGE' }, 'Test', false));
 
   const t = await teilnehmer(sql as never, e, { alles: true });
