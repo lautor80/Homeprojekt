@@ -10,7 +10,7 @@ import { dat, dateiLesen, eur } from '../util';
 import { KontoBox, ZuordnenDialog } from './FiDialoge';
 import { AblageFlaeche } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
-import { F, betragParse, betragText, erloes, heute, type BankDatei, type Konto, type OffeneRechnung, type Position, type Rueck } from './typen';
+import { F, betragParse, betragText, rechnungsKonto, heute, type BankDatei, type Konto, type OffeneRechnung, type Position, type Rueck } from './typen';
 import { anderweitigBelegt } from './belegwahl';
 import { aufteilen } from './positionen';
 
@@ -205,16 +205,13 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
                     Gebühr wird abgezogen: Einzahlung {betragText(r.betrag)} = {betragText(b.positionen[0]?.betrag ?? 0)} − {betragText(Math.abs(b.positionen[i]?.betrag ?? 0))}
                   </Label>
                 )}
-                {/* Hallenrechnung: an jedem Erlöskonto wählbar; ein gesetzter Bezug bleibt bei jedem Kontowechsel, bis der Anwender ihn hier aufhebt */}
-                {(p.rgnr || erloes(p.gkonto)) && (
+                {/* Hallenrechnung: wählbar an 8003 (Hallenmiete) und 8009 (Sonstige Erlöse); ein gesetzter Bezug bleibt bei jedem Kontowechsel, bis der Anwender ihn hier aufhebt */}
+                {(p.rgnr || rechnungsKonto(p.gkonto)) && (
                   <Select style={{ width: '100%', marginTop: '0.15rem' }} onChange={(e) => updPos(r.uid, i, { rgnr: (e.detail.selectedOption as HTMLElement).dataset.key || null })}>
                     <Option data-key="" selected={!p.rgnr}>{p.rgnr ? 'keine Hallenrechnung (Zuordnung aufheben)' : 'Hallenrechnung wählen …'}</Option>
                     {p.rgnr && !rgOptionen.some((o) => o.key === p.rgnr) && <Option data-key={p.rgnr} selected>{p.rgnr}</Option>}
                     {rgOptionen.map((o) => <Option key={o.key} data-key={o.key} selected={o.key === p.rgnr}>{o.text}</Option>)}
                   </Select>
-                )}
-                {p.rgnr && p.gkonto && !erloes(p.gkonto) && (
-                  <Label wrappingType="Normal" style={{ marginTop: '0.15rem' }}>Hallenrechnung {p.rgnr} bleibt zugeordnet – {p.gkonto} ist kein Erlöskonto.</Label>
                 )}
               </div>
             )) : <Text>{r.statusText}</Text>}

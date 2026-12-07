@@ -336,8 +336,8 @@ export async function fiRoutes(app: FastifyInstance) {
   });
 
   app.post('/fi/rechnung', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
-    // Mit Konto/Position: genau diese Zeile (Liste eines Erlöskontos). Ohne: die ganze Buchung – unabhängig davon,
-    // auf welchen Erlöskonten sie gebucht ist (Liste eines Geldkontos).
+    // Mit Konto/Position: genau diese Zeile (Liste von Konto 8003 bzw. 8009). Ohne: die ganze Buchung mit ihren Zeilen
+    // auf 8003/8009 (Liste eines Geldkontos).
     const b = z.object({ internenr: nr, konto: z.string().min(1).optional(), posnr: z.coerce.number().int().default(0), rgnr: z.string().min(1) }).parse(req.body);
     const v = await vereinLesen();
     const r = await change(req, (tx) => (b.konto

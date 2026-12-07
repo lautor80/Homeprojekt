@@ -99,8 +99,9 @@ export async function salden(db: Db, konto: string, von: string, bis: string): P
   return { art: 'bestand', jahresanfang: ab.betrag, quelle: ab.quelle, ...saldenBilden(ab.betrag, rows.map((r) => ({ datum: r.datum, s: r.s }))) };
 }
 
-/** Erlöskonto (Kontenklasse 8: 8000–8999) */
-export const istErloeskonto = (konto: string | null | undefined) => /^8\d{3}$/.test(konto ?? '');
+/** Konten, an denen eine Hallenrechnung gewählt bzw. nachträglich zugeordnet werden kann: Hallenmiete und Sonstige Erlöse */
+export const RECHNUNGS_KONTEN: string[] = ['8003', '8009'];
+export const istRechnungsKonto = (konto: string | null | undefined) => RECHNUNGS_KONTEN.includes(konto ?? '');
 
 export interface Zeile {
   key: string;
@@ -123,7 +124,7 @@ export interface Zeile {
   stornoZu: string | null;    // ist Storno zu
   sammel: number;             // > 0: Sammelposition mit n Belegen
   gegen: number;              // Anzahl Gegenkontierungen der Buchung (Zeilen auf anderen Konten); > 1 = Aufteilung
-  rechnungMoeglich: boolean;  // Rechnungszuordnung möglich: Zeile auf einem Erlöskonto oder mit Erlöskonto als Gegenkonto
+  rechnungMoeglich: boolean;  // Rechnungszuordnung möglich: Zeile auf 8003/8009 oder mit 8003/8009 als Gegenkonto
 }
 
 /** Buchungsliste für Zeitraum und Konto (leer = alle Konten) */
@@ -147,7 +148,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
      where b.datum between ${von} and ${bis} ${konto ? db`and b.konto = ${konto}` : db``}
      order by b.datum desc, b.internenr desc, b.konto, b.posnr`;
 
-  // Rechnungszuordnung: Erlöskonto (8000–8999) oder Erlöskonto als Gegenkonto (Geldkonto-Seite) – welches Erlöskonto, ist unerheblich
+  // Rechnungszuordnung: Konto 8003/8009 oder 8003/8009 als Gegenkonto (Geldkonto-Seite)
   const zeilen: Zeile[] = rows.map((r) => ({
     key: `${r.internenr}|${r.konto}|${r.posnr}`,
     internenr: r.internenr, konto: r.konto, posnr: r.posnr, datum: r.datum, text: r.text,
@@ -155,7 +156,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
     belnr: (r.belnr as string).split(',')[0], rgnr_txt: r.rgnr_txt || null,
     split: r.pos_anz > 1 ? `Split ${r.pos_nr}/${r.pos_anz} · gesamt ${runden(r.pos_summe).toFixed(2).replace('.', ',')}` : null,
     anhaenge: r.anhaenge, notizen: r.notizen, letzteNotiz: r.letzte_notiz, storniert: r.storniert, stornoZu: r.storno_zu,
-    sammel: 0, gegen: r.gegen, rechnungMoeglich: istErloeskonto(r.konto) || istErloeskonto(r.gkonto),
+    sammel: 0, gegen: r.gegen, rechnungMoeglich: istRechnungsKonto(r.konto) || istRechnungsKonto(r.gkonto),
   }));
   return sammelpositionen(zeilen);
 }

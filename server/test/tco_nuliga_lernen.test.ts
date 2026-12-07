@@ -189,7 +189,8 @@ test('Medenspiel: an- und abmelden nur, wer in nuLiga für die Mannschaft gemeld
                           where nuliga_id is not null and titel like 'Medenspiel Herren 55:%' order by beginn limit 1`;
   assert.deepEqual([ev.nuliga_konkurrenz, ev.nuliga_nr, ev.nuliga_verein], ['Herren 55', 1, 'tc oberthal']);
   const ms = await medenSpieler(sql as never, ev.id);
-  assert.ok(ms?.has('L88002') && ms.has('L88006'), 'gemeldete Spieler (Mannschaft 1)');
+  assert.ok(ms, 'Meldeliste der Mannschaft gefunden');
+  assert.ok(ms.has('L88002') && ms.has('L88006'), 'gemeldete Spieler (Mannschaft 1)');
   assert.ok(!ms.has('L88999') && !ms.has('L88201'), 'Gruppenmitglied ohne Meldung und Spieler anderer Konkurrenz nicht');
 
   // Termin in die Zukunft legen, damit die Anmeldung unabhängig vom Testdatum offen ist
