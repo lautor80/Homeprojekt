@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Dialog, Input, Icon, Link, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
+import { AblageFlaeche, useAblageZiel, type AblageZiel } from '@core/ablage';
 import { AppPage } from '@core/components/AppPage';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -11,6 +12,7 @@ import { Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
+import { BELEG_ACCEPT, belegWaehlen } from './belegDatei';
 import { jahrAufMonat, jahrAufZeitraum, monate, monatZeitraum, type JahreswertModus } from './jahreswert';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, summe, Tabelle, zahl, zahlText, ZahlFeld, type Einheit, type Kostenart } from './util';
 
@@ -91,6 +93,17 @@ function KostenDialog({ k, arten, einheiten, paperless, onClose }: { k: Partial<
   const [suche, setSuche] = useState(false);
   const [datei, setDatei] = useState<File | null>(null);
   const art = arten.find((a) => a.id === f.kostenart_id);
+  /** Beleg per Drag&Drop, Klick oder Strg+V: wird beim Sichern nach Paperless hochgeladen und verknüpft */
+  const belegZiel: AblageZiel = {
+    titel: k.id ? `Kostenbeleg (Position ${k.id})` : 'Kostenbeleg (neue Position)',
+    annehmen: (files) => {
+      const { datei: d, hinweis } = belegWaehlen(files);
+      if (!d) return hinweis ?? 'Kein Beleg übernommen.';
+      setDatei(d);
+      return `„${d.name}“ wird beim Sichern in Paperless abgelegt.${hinweis ? ` ${hinweis}` : ''}`;
+    },
+  };
+  useAblageZiel(paperless ? belegZiel : null);
   // Hilfe: Betrag aus einem Jahreswert (wird nicht gespeichert)
   const [jw, setJw] = useState('');
   const [modus, setModus] = useState<JahreswertModus>('zeitraum');
@@ -171,10 +184,19 @@ function KostenDialog({ k, arten, einheiten, paperless, onClose }: { k: Partial<
             {f.paperless_id && <Button design="Transparent" icon="decline" tooltip="Verknüpfung lösen" onClick={() => setF({ ...f, paperless_id: null })} />}
           </div>
         </FieldBox>
-        <FieldBox label="Oder Datei hochladen (beim Sichern)">
-          <input type="file" accept="application/pdf,image/*" onChange={(e) => setDatei(e.target.files?.[0] ?? null)} />
+        <FieldBox label="Neuer Beleg (wird beim Sichern hochgeladen)">
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            {datei ? <><Icon name={datei.type.startsWith('image/') ? 'picture' : 'pdf-attachment'} /><span>{datei.name}</span>
+              <Button design="Transparent" icon="decline" tooltip="Datei entfernen" onClick={() => setDatei(null)} /></>
+              : <span className="portal-muted">keine Datei</span>}
+          </div>
         </FieldBox>
       </FormGrid>}
+      {paperless && <div style={{ marginTop: '0.5rem' }}>
+        <AblageFlaeche ziel={belegZiel} accept={BELEG_ACCEPT} multiple={false} groesse="Dot" deaktiviert={busy}
+                       titel={datei ? 'Andere Datei hier ablegen' : 'Beleg hier ablegen'}
+                       text={`PDF oder Bild hierher ziehen, klicken zum Auswählen oder Screenshot mit Strg+V einfügen – Ablage beim Sichern in Paperless${f.paperless_id ? ' (ersetzt die Verknüpfung)' : ''}.`} />
+      </div>}
       {k.id && <div style={{ marginTop: '0.75rem' }}><ChangeHistoryButton objectType="MIETKOSTEN" objectKey={String(k.id)} /></div>}
       {suche && <SucheDialog onClose={() => setSuche(false)} onWahl={(d) => { setSuche(false); setF({ ...f, paperless_id: d.id, lieferant: f.lieferant || d.korrespondent, datum: k.id ? f.datum : (d.datum || f.datum) }); }} />}
     </Dialog>

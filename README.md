@@ -632,7 +632,7 @@ gemeinsamer Verbrauch je Kostenart nach Wohnfläche, Personen oder zu gleichen T
 (*Paperless-ngx Vermietung*). Privat: nur aktiv mit `PORTAL_MODULES=…,miete` (nicht bei `*`).
 
 Apps im Bereich *Vermietung*: **Übersicht** (Soll/Ist je Monat, NK-Deckung, Mietkonto), **Mieteinnahmen** (Erfassen mit
-vorgeschlagener Aufteilung, *Monat buchen*, je Zeile *In den Folgemonat kopieren* – Kaltmiete bleibt bei Abweichungen gleich), **Laufende Kosten** (Leistungszeitraum, Betrag aus Jahreswert für den Zeitraum oder einen Monat, Paperless suchen/verknüpfen/hochladen,
+vorgeschlagener Aufteilung, *Monat buchen*, je Zeile *In den Folgemonat kopieren* – Kaltmiete bleibt bei Abweichungen gleich), **Laufende Kosten** (Leistungszeitraum, Betrag aus Jahreswert für den Zeitraum oder einen Monat, Paperless suchen/verknüpfen/hochladen – Beleg per Drag&Drop, Klick oder Strg+V in die Ablagefläche, Ablage beim Sichern,
 *Aus Paperless übernehmen* per Schlagwort), **Zähler**, **Nebenkostenabrechnung** (**Abrechnungszeitraum** je Jahr mit Start- und Enddatum – Voreinstellung 01.01.–31.12., z. B. erstes Jahr ab Einzug –, Verteilung je Wohnung, Ausdruck *Kostenaufteilung* im Querformat, Abrechnung je
 Mietverhältnis, Festschreiben, PDF, Ablage in Paperless, § 35a EStG, Vorschlag neuer Abschlag), **Haus und Mieter**
 (Mietverhältnisse mit Miete/Abschlag ab Stichtag, Wohnungen, Kostenarten mit Verteilerschlüssel, Haus).
