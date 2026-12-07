@@ -9,6 +9,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { pdfHatERechnung, pdfSeitenAuswahl, pdfSeitenTexte } from '../../../../server/src/lib/texterkennung.js';
 import { firmaLesen } from '../data.js';
 import { euroflexMailSenden } from '../mailversand.js';
+import { dokumentInhalt, type InhaltQuelle } from './inhalt.js';
 import type { EingangEinstellungen } from '../mailworkflows.js';
 import {
   aufteilung, aufteilungText, firmierungPruefen, reklamationMail, seitenEinordnen, teilDateiname,
@@ -124,7 +125,7 @@ export async function reklamationEntwurf(vorgangId: number | string, wer: string
   const [v] = await sql`select id, postfach, von, betreff, auftragsnr from transport.eing_vorgaenge where id = ${vorgangId}`;
   if (!v) throw new BusinessError('Den Vorgang gibt es nicht (mehr).', 404);
   const docs = await sql`
-    select datei, mime, inhalt, pruefung from transport.eing_dokumente
+    select datei, mime, inhalt, pruefung, status, ziel, paperless_id from transport.eing_dokumente
      where vorgang_id = ${vorgangId} and rolle is distinct from 'original' and pruefung->>'ergebnis' = 'alt' order by id`;
   if (!docs.length) throw new BusinessError('In dieser E-Mail ist keine Rechnung an eine frühere Firmierung erkannt.');
   const an = String(v.von ?? '').trim();
@@ -132,7 +133,12 @@ export async function reklamationEntwurf(vorgangId: number | string, wer: string
   const firma = await firmaLesen();
   if (!firma.name.trim()) throw new BusinessError('In den Stammdaten (Firma) fehlt der Firmenname.');
   const mail = reklamationMail({ betreff: (v.betreff as string) ?? '', firma, alt: ((docs[0].pruefung as Firmierung).alt ?? null) });
-  const dateien = docs.filter((d) => d.inhalt).map((d) => ({ name: d.datei as string, mime: (d.mime as string) || 'application/pdf', daten: Buffer.from(d.inhalt as string, 'base64') }));
+  // die beanstandete Rechnung: aus dem Portal, sonst (schon in Paperless abgelegt und im Portal gelöscht) aus Paperless
+  const dateien: { name: string; mime: string; daten: Buffer }[] = [];
+  for (const d of docs) {
+    const inhalt = await dokumentInhalt(d as unknown as InhaltQuelle).catch(() => null);
+    if (inhalt) dateien.push({ name: d.datei as string, mime: (d.mime as string) || 'application/pdf', daten: inhalt.daten });
+  }
   const r = await euroflexMailSenden({
     nr: (v.auftragsnr as string | null) ?? `EINGANG-${v.id}`, modus: 'entwurf', an, cc: '', betreff: mail.betreff, text: mail.text, dateien,
     nur: ['kunde'], benutzer: wer, absender: String(v.postfach ?? '').includes('@') ? (v.postfach as string) : null,

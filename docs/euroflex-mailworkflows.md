@@ -40,6 +40,7 @@ Migration `011_mailworkflows.sql` gibt `transport.eingang:display/edit` allen Ro
 | Eingang | `speicherWarnungMb` | 1024 | Warnung, wenn noch nicht übernommene Dateien mehr belegen |
 | Eingang | `aufbewahrenDauerhaft` | `true` | Inhalte zugeordneter Dateien (übernommen, Paperless, Dublette) dauerhaft behalten – jederzeit herunterladbar |
 | Eingang | `aufbewahrenTage` | 90 | nur ohne `aufbewahrenDauerhaft`: Inhalte zugeordneter Dateien so viele Tage behalten; 0 = sofort löschen |
+| Eingang | `paperlessLoeschen` | `false` | In Paperless abgelegte Dateien (auch Dubletten eines Paperless-Dokuments) im Portal löschen, sobald Paperless das Dokument bestätigt – unabhängig von den beiden Zeilen darüber; Vorschau und Herunterladen holen das Original dann aus Paperless |
 | Eingang | `rechnungAufteilen` | ja | PDF mit Rechnung, Ablieferbelegen und eigenem Transportauftrag aufteilen – siehe „Eingangsrechnungen“ |
 | Eingang | `firmierungPruefen` | ja | Rechnungsempfänger gegen die Firmendaten und die früheren Firmierungen prüfen |
 | Eingang | `firmierungAktion` | `markieren` | Rechnung an frühere Firmierung: `markieren` = nur Hinweis, `entwurf` = zusätzlich sofort die Reklamation als Entwurf |
@@ -131,7 +132,8 @@ gelesen und ruft nur ungelesene ab. Bei `doppelt` (schon verarbeitet) ebenfalls 
 | GET | `/eingang/dokumente/:id/seiten` | edit | Einordnung je Seite `[{ art: R\|A\|T, sicher, grund }]` als Vorschlag für „Aufteilen…“ |
 | POST | `/eingang/dokumente/:id/aufteilen` | edit | `{ arten: ("R"\|"A"\|"T")[] }` – PDF nach dieser Einordnung aufteilen; `DELETE` nimmt die Aufteilung zurück |
 | POST | `/eingang/vorgaenge/:id/reklamation` | edit | Bitte um Rechnungskorrektur als Entwurf im Postfach ablegen |
-| GET | `/eingang/speicher` | display | `{ bytes, dateien, warnungMb, warnung: boolean }` – Belegung durch noch nicht übernommene Inhalte |
+| GET | `/eingang/speicher` | display | `{ bytes, dateien, warnungMb, warnung: boolean }` – Belegung durch noch nicht übernommene Inhalte; dazu `aufbewahrt*` (zugeordnet und aufbewahrt) und `paperlessBytes/paperlessDateien/paperlessLoeschen` (davon auch in Paperless) |
+| POST | `/eingang/speicher/aufraeumen` | edit | Aufbewahrung sofort anwenden: `{ geloescht, offen, text, speicher }` – mit `paperlessLoeschen` wird der Bestand geprüft und gelöscht, was Paperless bestätigt; `offen` = von Paperless nicht bestätigt, bleibt im Portal. Die Einstellungsseite ruft das nach dem Sichern auf |
 | GET | `/auftraege/:nr/eingang` | auftraege:display | Eingangsdokumente am Auftrag: id, datei, mime, groesse, status, ziel, von, betreff, datum |
 | POST | `/eingang/dokumente/:id/uebernommen` | auftraege:edit | Browser hat die Datei in den Ablageordner (Unterordner `Eingang/`) geschrieben → Status `uebernommen`, Inhalt je nach Aufbewahrung |
 
@@ -159,6 +161,21 @@ zurückbringen. Kehrt man in das Fenster zurück (z. B. nach „Auftrag daraus a
   (`inhalteNachladen`: Anhänge über Prüfsumme bzw. Dateiname, E-Mail als PDF neu erzeugt) – dazu die Mail in Outlook zurück in den
   Quellordner verschieben und als ungelesen markieren.
 - Ablageziel `paperless`: Ablage über Kontext `auftrag.dokument`, Verknüpfung in `transport.auftrag_dokumente`; der Inhalt bleibt wie oben aufbewahrt (dauerhaft herunterladbar).
+- **In Paperless abgelegte Dateien im Portal löschen** (`paperlessLoeschen`, Standard aus): Liegt eine Datei in Paperless
+  (Status `abgelegt` oder `dublette`, Ziel `paperless`, `paperless_id` gesetzt), braucht das Portal keine zweite Kopie.
+  - Neue Ablage: Hat Paperless das Dokument angenommen (Dokumentnummer liegt vor), wird der Inhalt im Portal sofort gelöscht.
+  - Bestand: `paperlessAufraeumen` fragt je Dokument bei Paperless nach (`GET /api/documents/<id>/`) und löscht nur, was dort
+    bestätigt ist. Im Papierkorb, gelöscht oder Paperless nicht erreichbar → der Inhalt **bleibt** im Portal. Der Lauf hängt wie
+    die übrige Aufbewahrung an jedem Eingang und jeder Ablage (nach einem Durchgang mit unbestätigten Dokumenten 15 Minuten
+    Pause) und sofort an `POST /eingang/speicher/aufraeumen` (nach dem Sichern der Einstellungen).
+  - Abruf: `GET /eingang/dokumente/:id/datei` liefert ohne Inhalt im Portal das **Original aus Paperless** (`dokumentInhalt`,
+    `inhalt.ts`) – Vorschau, Herunterladen und der Anhang der Reklamation funktionieren unverändert. Eine erneute Lieferung der
+    E-Mail füllt solche Inhalte nicht wieder auf.
+  - Nicht betroffen ist alles, was nicht in Paperless liegt: Dateien im Ablageordner (`wartet`, `uebernommen`), Dubletten im
+    Portal und die **Originale aufgeteilter PDFs** – ein Teil in Paperless hält sein Original so lange, wie die Aufbewahrung
+    den Teil selbst gehalten hätte (dauerhaft: immer).
+  - **Auftrag ändern:** Eine Dublette eines Paperless-Dokuments ohne Inhalt im Portal wird nicht erneut abgelegt, sondern das
+    vorhandene Paperless-Dokument zusätzlich mit dem neuen Auftrag verknüpft.
 - Nicht übernommene Inhalte werden **nie** automatisch gelöscht. Die Belegung zeigt die Einstellungsseite; ab
   `speicherWarnungMb` erscheint eine Warnung (auch im Arbeitsvorrat).
 - Übernahme im Browser: automatisch beim Öffnen des Auftrags, wenn der Ablageordner verbunden und der Zugriff schon erteilt ist
@@ -299,7 +316,8 @@ Transportauftrag (T).
 „<Name> – Ablieferbelege.pdf“; die Seiten des Transportauftrags entfallen. Die Seiten werden unverändert übernommen (kein Neurendern).
 - Das **Original bleibt unverändert im Portal**: Dokument mit Rolle `original`, Status `ignoriert` – es wird nicht abgelegt, ist aber
   im Posteingang herunterladbar; die E-Mail selbst bleibt ohnehin im Postfach. Gelöscht wird es erst, wenn keiner seiner Teile
-  mehr einen Inhalt im Portal hat (E-Mail ignoriert bzw. Aufbewahrung abgelaufen).
+  mehr einen Inhalt im Portal hat (E-Mail ignoriert bzw. Aufbewahrung abgelaufen). Teile, deren Inhalt nur wegen
+  `paperlessLoeschen` fehlt, zählen dabei nicht – das Original selbst liegt nicht in Paperless.
 - Ist die Einordnung nicht eindeutig, wird nicht geteilt; am Dokument steht der Hinweis und **Aufteilen…** öffnet den Dialog mit
   dem Vorschlag je Seite (Seite ansehen, Art wählen). **Aufteilung ändern…** und **Aufteilung zurücknehmen** gehen, solange noch
   kein Teil am Auftrag liegt.

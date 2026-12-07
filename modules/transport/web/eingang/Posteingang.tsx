@@ -22,7 +22,7 @@ import { belegMerken, type BelegState } from '../beleg/vormerkung';
 import { ladeZaehler, nachAktion, naechsteAuswahl, statusAus } from './listenstand';
 import { OHNE_ADRESSE, absenderFiltern, filterGueltig, gleicherFilter, postfachBaum, type AbsenderFilter, type PostfachKnoten } from './absenderbaum';
 import {
-  EING, FIRMIERUNG_KOPF, ROLLE_TEXT, SCHWELLE_STANDARD, STATUS_TEXT, absender, antwortText, automatischAbgelegt, dateiUrl, groesse, istPdf, liste, treffer, zeitText,
+  EING, FIRMIERUNG_KOPF, ROLLE_TEXT, SCHWELLE_STANDARD, STATUS_TEXT, absender, antwortText, automatischAbgelegt, dateiUrl, groesse, inPaperless, istPdf, liste, treffer, zeitText,
   type EingangDokument, type EingangsPostfach, type Kandidat, type Vorgang, type VorgangStatus, type VorgangZeile,
 } from './typen';
 
@@ -751,6 +751,8 @@ function DokumentKarte({ d, waehlbar, gewaehlt, onWahl, vorschau, herunterladen,
   const name = d.art === 'mail' ? `E-Mail als PDF (${d.datei})` : d.datei;
   // Inhalt liegt im Portal (Server: inhalt is not null) – zugeordnete standardmäßig dauerhaft; ignorierte nie
   const vorhanden = d.vorhanden ?? (!['ignoriert', 'uebernommen', 'dublette'].includes(d.status) && !(d.status === 'abgelegt' && d.ziel === 'paperless'));
+  // nicht (mehr) im Portal, aber in Paperless: der Server lädt die Datei von dort
+  const ausPaperless = !vorhanden && inPaperless(d);
   return (
     <div style={{
       border: `1px solid ${gewaehlt ? 'var(--sapSelectedColor)' : 'var(--sapList_BorderColor)'}`, borderRadius: 'var(--portal-radius, 0.75rem)',
@@ -789,10 +791,11 @@ function DokumentKarte({ d, waehlbar, gewaehlt, onWahl, vorschau, herunterladen,
           {ocr.length > 160 && <> <Link onClick={() => setMehr(!mehr)}>{mehr ? 'weniger' : 'mehr'}</Link></>}
         </Text>
       )}
-      {vorhanden && (vorschau || herunterladen) && (
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
+      {(vorhanden || ausPaperless) && (vorschau || herunterladen) && (
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
           {vorschau && <Link onClick={vorschau}>Vorschau</Link>}
           {herunterladen && <Link onClick={herunterladen}>Herunterladen</Link>}
+          {ausPaperless && <Text className="portal-muted portal-small">aus Paperless (Dokument {d.paperless_id})</Text>}
         </div>
       )}
       {beleg && (
@@ -803,7 +806,7 @@ function DokumentKarte({ d, waehlbar, gewaehlt, onWahl, vorschau, herunterladen,
           </Button>
         </div>
       )}
-      {!vorhanden && d.status !== 'ignoriert' && (
+      {!vorhanden && !ausPaperless && d.status !== 'ignoriert' && (
         <Text className="portal-muted portal-small">Inhalt nicht mehr im Portal – in Outlook in den Posteingang verschieben und als ungelesen markieren, dann wird er neu eingelesen.</Text>
       )}
     </div>

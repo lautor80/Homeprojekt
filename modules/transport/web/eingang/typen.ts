@@ -67,6 +67,8 @@ export interface EingangDokument {
   ocr_auszug?: string | null;
   /** Inhalt liegt (noch) im Portal */
   vorhanden?: boolean;
+  /** Nummer des Dokuments in Paperless (abgelegt bzw. Dublette eines Paperless-Dokuments) */
+  paperless_id?: number | null;
   hinweis?: string | null;
   /** Teil (Rechnung bzw. Ablieferbelege) dieses aufgeteilten Originals */
   teil_von?: number | null;
@@ -96,7 +98,17 @@ export interface Vorgang extends VorgangZeile {
 }
 
 /** GET /eingang/speicher */
-export interface Speicher { bytes: number; dateien: number; warnungMb: number; warnung: boolean; aufbewahrtBytes?: number; aufbewahrtDateien?: number; aufbewahrenTage?: number; aufbewahrenDauerhaft?: boolean }
+export interface Speicher {
+  bytes: number; dateien: number; warnungMb: number; warnung: boolean; aufbewahrtBytes?: number; aufbewahrtDateien?: number; aufbewahrenTage?: number; aufbewahrenDauerhaft?: boolean;
+  /** davon liegen auch in Paperless – mit „In Paperless abgelegte Dateien im Portal löschen“ werden sie im Portal gelöscht */
+  paperlessBytes?: number; paperlessDateien?: number; paperlessLoeschen?: boolean;
+}
+/** POST /eingang/speicher/aufraeumen */
+export interface AufraeumErgebnis { geloescht: number; offen: number; text: string; speicher: Speicher }
+
+/** Die Datei liegt in Paperless (dort abgelegt oder Dublette eines Paperless-Dokuments) – ohne Inhalt im Portal lädt der Server sie von dort */
+export const inPaperless = (d: { status: string; ziel?: string | null; paperless_id?: number | null }) =>
+  (d.status === 'abgelegt' || d.status === 'dublette') && d.ziel === 'paperless' && !!d.paperless_id;
 
 /** GET /auftraege/:nr/eingang */
 export interface AuftragEingangDokument {
