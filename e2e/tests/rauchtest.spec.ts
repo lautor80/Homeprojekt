@@ -5,7 +5,7 @@ import { seitenAusQuelltext } from './pfade';
  * Rauchtest im Browser (Prüfung 07.12.2026): Bisher gab es Tests nur für den Server – ob eine Seite im Browser überhaupt
  * aufgeht, prüfte niemand. Dieser Test meldet sich über die Oberfläche an und öffnet danach jede feste Seite des Portals
  * (aus dem Quelltext gelesen, siehe pfade.ts) mit leerer Datenbank. Eine Seite fällt durch, wenn
- *   - im Browser ein Fehler auftritt, den niemand abfängt (die Seite bliebe weiß),
+ *   - im Browser ein Fehler auftritt, den niemand abfängt, oder die Seite selbst abstürzt (Meldung des SeitenRahmens),
  *   - die Oberfläche danach nicht mehr dasteht (Kopfzeile fehlt) oder
  *   - eine Schnittstelle des Portals mit einem Serverfehler (5xx) antwortet.
  * Fachliche Abläufe prüft er nicht.
@@ -72,6 +72,10 @@ test('jede feste Seite öffnet ohne Fehler im Browser und ohne Serverfehler', as
     await page.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
     const steht = await page.locator('ui5-shellbar, ui5-illustrated-message, ui5-input[name="username"], .portal-center').first().isVisible().catch(() => false);
     if (!steht) befunde.push(`${seite}: Oberfläche steht nicht (weiße Seite)`);
+    // nachgeladene Seite: warten, bis sie da ist; ein abgefangener Fehler der Seite (SeitenRahmen) zählt wie ein Absturz
+    await expect(page.locator('.portal-seite-laedt')).toHaveCount(0, { timeout: 20_000 }).catch(() => befunde.push(`${seite}: Seite lädt nicht zu Ende`));
+    const seitenfehler = page.locator('.portal-seitenfehler');
+    if (await seitenfehler.count()) befunde.push(`${seite}: Seite zeigt „konnte nicht angezeigt werden“ – ${await seitenfehler.first().getAttribute('data-fehler')}`);
     if (await page.locator('ui5-input[name="username"]').isVisible().catch(() => false)) befunde.push(`${seite}: Anmeldung verloren`);
   }
   const eindeutig = [...new Set(befunde)];

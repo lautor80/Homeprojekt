@@ -1,11 +1,14 @@
+import { nachSeite } from '@core/nachladen';
 import { claudeVerbrauch } from '@core/pages/einstellungen/ClaudeVerbrauch';
 import type { WebModule } from '@core/platform';
-import { Uebersicht } from './Uebersicht';
-import { Einnahmen } from './Einnahmen';
-import { LaufendeKosten } from './Kosten';
-import { ZaehlerSeite } from './Zaehler';
-import { Abrechnung } from './Abrechnung';
-import { HausUndMieter } from './HausUndMieter';
+
+// Seiten der Apps: erst beim Öffnen geladen (web/src/nachladen.ts) – nur Komponenten, die ausschließlich als Route dienen
+const Uebersicht = nachSeite(() => import('./Uebersicht'), 'Uebersicht');
+const Einnahmen = nachSeite(() => import('./Einnahmen'), 'Einnahmen');
+const LaufendeKosten = nachSeite(() => import('./Kosten'), 'LaufendeKosten');
+const ZaehlerSeite = nachSeite(() => import('./Zaehler'), 'ZaehlerSeite');
+const Abrechnung = nachSeite(() => import('./Abrechnung'), 'Abrechnung');
+const HausUndMieter = nachSeite(() => import('./HausUndMieter'), 'HausUndMieter');
 
 /** Vermietung: Mieteinnahmen, laufende Kosten, Zähler und Nebenkostenabrechnung eines Hauses */
 const mod: WebModule = {

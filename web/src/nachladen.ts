@@ -1,0 +1,37 @@
+import { lazy, type ComponentType } from 'react';
+import { ladefehler, neuLadenErlaubt } from './nachladen-regel';
+
+/**
+ * Seiten der Apps erst beim Öffnen laden (Prüfung 07.12.2026): Bisher steckte jede App in der einen Startdatei der Oberfläche
+ * (über 5 MB), auch wenn ein Mitglied nur „Platz buchen“ öffnet. `nachSeite` macht aus einer Seite ein eigenes Stück, das der
+ * Browser beim ersten Öffnen holt; die Shell zeigt so lange eine Ladeanzeige (SeitenRahmen in shell/Shell.tsx).
+ *
+ *   const Kalender = nachSeite(() => import('./kalender/Kalender'), 'Kalender');
+ *
+ * Nach einem Update kennt eine noch geöffnete Oberfläche Dateinamen, die es nicht mehr gibt: Dann wird die Seite einmal neu
+ * geladen (nachladen-regel.ts); hilft das nicht, zeigt der SeitenRahmen die Meldung mit „Neu laden“.
+ */
+const MERKER = 'portal.nachladen.neuversuch';
+
+function neuLaden(): boolean {
+  try {
+    if (!neuLadenErlaubt(sessionStorage.getItem(MERKER), Date.now())) return false;
+    sessionStorage.setItem(MERKER, String(Date.now()));
+  } catch { return false; }
+  window.location.reload();
+  return true;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function nachSeite<K extends string>(laden: () => Promise<Record<K, ComponentType<any>>>, name: K): ComponentType {
+  return lazy(async () => {
+    try {
+      const m = await laden();
+      return { default: m[name] as ComponentType };
+    } catch (e) {
+      // die Seite lädt gleich neu – bis dahin nichts anzeigen (kein Fehlerbild für einen Augenblick)
+      if (ladefehler(e) && neuLaden()) return new Promise<never>(() => {});
+      throw e;
+    }
+  });
+}

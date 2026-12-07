@@ -8,6 +8,7 @@ import { useSession, useCan, useFunktion } from '../session';
 import { versionMenue, versionText } from '../version';
 import versionStand from '../version-stand.json';
 import { VersionenDialog } from './VersionenDialog';
+import { SeitenRahmen } from './SeitenRahmen';
 import { coreRoutes } from './core';
 import { useNavHinweise } from '../navhinweis';
 import { abgeschaltetePfade, navAufbauen, pfadAbgeschaltet } from './nav';
@@ -176,7 +177,7 @@ export function Shell() {
             {routes.map((r) => {
               const C = r.component;
               const el: ReactElement = pfadAbgeschaltet(r.path, ausPfade) ? <NotFound />
-                : can(r.permission) ? <><Nutzung pfad={r.path} /><C /></> : <NoAccess />;
+                : can(r.permission) ? <><Nutzung pfad={r.path} /><SeitenRahmen><C /></SeitenRahmen></> : <NoAccess />;
               return <Route key={r.path} path={r.path} element={el} />;
             })}
             <Route path="*" element={<NotFound />} />

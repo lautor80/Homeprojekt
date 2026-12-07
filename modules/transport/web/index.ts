@@ -1,14 +1,17 @@
+import { nachSeite } from '@core/nachladen';
 import { claudeVerbrauch } from '@core/pages/einstellungen/ClaudeVerbrauch';
 import type { WebModule } from '@core/platform';
-import { AuftraegeListe } from './AuftraegeListe';
-import { AuftragDetail } from './AuftragDetail';
 import { FirmaLogo, FirmaTab, MailtexteTab, Stammdaten } from './Stammdaten';
 import { Datenimport } from './Datenimport';
 import { PaperlessMigration } from './PaperlessMigration';
-import { Kontakte } from './Kontakte';
-import { Posteingang } from './eingang/Posteingang';
 import { MailWorkflowsTab } from './MailWorkflowsTab';
 import { LeseprofileTab } from './beleg/LeseprofileTab';
+
+// Seiten der Apps: erst beim Öffnen geladen (web/src/nachladen.ts) – nur Komponenten, die ausschließlich als Route dienen
+const AuftraegeListe = nachSeite(() => import('./AuftraegeListe'), 'AuftraegeListe');
+const AuftragDetail = nachSeite(() => import('./AuftragDetail'), 'AuftragDetail');
+const Kontakte = nachSeite(() => import('./Kontakte'), 'Kontakte');
+const Posteingang = nachSeite(() => import('./eingang/Posteingang'), 'Posteingang');
 
 /** Transportmodul (Euroflex Auftragsverwaltung) */
 const mod: WebModule = {

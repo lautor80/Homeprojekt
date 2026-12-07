@@ -64,6 +64,8 @@ function seiten(): Seite[] {
     const text = lesen(index);
     const importe = new Map([...text.matchAll(/import \{([^}]+)\} from '(\.[^']+)'/g)]
       .flatMap(([, namen, von]) => namen.split(',').map((n) => [n.trim().split(/\s+as\s+/).pop()!, von] as [string, string])));
+    // nachgeladene Seiten (web/src/nachladen.ts): const X = nachSeite(() => import('./pfad'), 'X');
+    for (const [, name, von] of text.matchAll(/^const (\w+) = nachSeite\(\(\) => import\('(\.[^']+)'\)/gm)) importe.set(name, von);
     for (const [, pfad, komponente] of text.matchAll(/\{ path: '([^']+)', component: (\w+)/g)) {
       const von = importe.get(komponente);
       out.push({ pfad, datei: von ? path.posix.normalize(`${path.posix.dirname(index)}/${von}.tsx`) : null });

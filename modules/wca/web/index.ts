@@ -1,9 +1,12 @@
+import { nachSeite } from '@core/nachladen';
 import type { TileKpi, WebModule } from '@core/platform';
 import { api } from '@core/api';
 import type { Auswertung } from '../server/typen';
-import { Importe } from './Importe';
-import { Pruefregeln } from './Pruefregeln';
-import { Zeitenkontrolle } from './Zeitenkontrolle';
+
+// Seiten der Apps: erst beim Öffnen geladen (web/src/nachladen.ts) – nur Komponenten, die ausschließlich als Route dienen
+const Importe = nachSeite(() => import('./Importe'), 'Importe');
+const Pruefregeln = nachSeite(() => import('./Pruefregeln'), 'Pruefregeln');
+const Zeitenkontrolle = nachSeite(() => import('./Zeitenkontrolle'), 'Zeitenkontrolle');
 
 /** Kachel-Kennzahl: vollständig gebuchte Personen im aktuellen Zeitraum */
 async function kpiVollstaendig(): Promise<TileKpi> {
