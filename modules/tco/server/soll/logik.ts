@@ -19,7 +19,7 @@ export const STATUS: Record<string, { text: string; state: 'None' | 'Information
   V: { text: 'Verbucht', state: 'Positive' },
   S: { text: 'Storniert', state: 'Negative' },
 };
-const ART = { mitglied: 'MB', jugend: 'JT', spende: 'SP', verzehr: 'VZ' } as const;
+const ART = { mitglied: 'MB', jugend: 'JT', spende: 'SP', verzehr: 'VZ', forderung: 'FO' } as const;
 
 /** Adressnummer vergleichbar machen: numerisch auf 10 Stellen, „0000000000“/leer = keine */
 export function adrKey(a: unknown): string {
@@ -28,7 +28,7 @@ export function adrKey(a: unknown): string {
   if (/^\d+$/.test(t)) return Number(t) === 0 ? '' : t.padStart(10, '0');
   return t;
 }
-export const BEITRAGSART_TEXT: Record<string, string> = { MB: 'Mitgliedsbeitrag', JT: 'Jugendtraining', SP: 'Spende', VZ: 'Verzehr Clubhaus' };
+export const BEITRAGSART_TEXT: Record<string, string> = { MB: 'Mitgliedsbeitrag', JT: 'Jugendtraining', SP: 'Spende', VZ: 'Verzehr Clubhaus', FO: 'Sonstige Forderung' };
 
 // ---------------------------------------------------------------- Gläubigerdaten
 /**
@@ -206,7 +206,7 @@ const monatText = (sollper: string) => `${sollper.slice(4, 6)}/${sollper.slice(0
  * Familienbeitrag: je Familie nur einmal (familienbeitragEnthalten) – die Verträge der weiteren Personen stehen unter
  * „Ausgeschlossen“ mit dem Grund „Im Familienbeitrag enthalten“ und werden auch nicht nachgeholt.
  */
-export async function vorschlag(db: Db, sollper: string, mitMb: boolean, mitJt: boolean, faellig: string | null, mitVz = false) {
+export async function vorschlag(db: Db, sollper: string, mitMb: boolean, mitJt: boolean, faellig: string | null, mitVz = false, mitFo = false) {
   const stichtag = `${sollper.slice(0, 4)}-${sollper.slice(4, 6)}-01`;
   const vor = vormonat(sollper);
   const vorStichtag = `${vor.slice(0, 4)}-${vor.slice(4, 6)}-01`;
@@ -329,6 +329,24 @@ export async function vorschlag(db: Db, sollper: string, mitMb: boolean, mitJt: 
       if ('excl' in erg) excl.push(erg.excl); else pos.push(erg.pos);
     }
   }
+  // Sonstige Forderungen (z. B. nicht geleistete Arbeitsstunden): offen und in keinem Lauf. Vertragsnummer „FO<id>“.
+  if (mitFo) {
+    const offene = await db`select id, adrnr, text, betrag::float8 as betrag, konto from tco.soll_forderungen where status = 'OFFEN' and laufid is null order by id`;
+    for (const f of offene) {
+      const nr = `FO${f.id}`;
+      const p: SollPos = {
+        key: `${f.adrnr}|${nr}`, sollper, adrnr: f.adrnr, vertragnr: nr, art: 'FO', artname: f.text, beitragsart: ART.forderung, betrag: runden(Number(f.betrag)),
+        konto: f.konto, mitglnr: '', mitglied_name: '', zahler_adrnr: '', zahler_name: '', zahler_sort: '', fi_name: '', iban: '', bic: '', mandatsref: '',
+        mandatsdatum: null, laufid: null, meldung: '', state: 'Positive', grund: '',
+      };
+      const m = mg.get(adrKey(f.adrnr));
+      if (!m) { excl.push({ ...p, meldung: 'Mitglied nicht gefunden', state: 'Negative', grund: 'Mitglied nicht gefunden' }); continue; }
+      p.mitglied_name = `${m.nachname ?? ''}, ${m.vorname ?? ''}`;
+      p.mitglnr = String(m.mitglnrn ?? '').replace(/^0+/, '');
+      const erg = zahlerPruefen(p, m, null, ART.forderung, { mg, sepa, done, stichtag });
+      if ('excl' in erg) excl.push(erg.excl); else pos.push(erg.pos);
+    }
+  }
   pos.sort((a, b) => a.zahler_sort.localeCompare(b.zahler_sort, 'de') || a.zahler_adrnr.localeCompare(b.zahler_adrnr)
     || a.mitglied_name.localeCompare(b.mitglied_name, 'de') || a.beitragsart.localeCompare(b.beitragsart) || a.vertragnr.localeCompare(b.vertragnr));
   excl.sort((a, b) => a.grund.localeCompare(b.grund) || a.mitglied_name.localeCompare(b.mitglied_name, 'de'));
@@ -434,11 +452,11 @@ export function lastschriften(pos: Pick<SollPos, 'zahler_adrnr' | 'zahler_name' 
  * Lauf erzeugen (LAUF_ERZEUGEN): Vorschlag wird hier neu ermittelt (aktuelle Mandate/IBAN, E10);
  * `ohne`: abgewählte Positionen (E7). Fehler der Dateiprüfung verhindern den Lauf.
  */
-export async function laufErzeugen(tx: Db, cfg: Konfig, p: { sollper: string; mitMb: boolean; mitJt: boolean; mitVz?: boolean; faellig: string; ohne: string[] }, benutzer: string) {
+export async function laufErzeugen(tx: Db, cfg: Konfig, p: { sollper: string; mitMb: boolean; mitJt: boolean; mitVz?: boolean; mitFo?: boolean; faellig: string; ohne: string[] }, benutzer: string) {
   const fehlt = konfigFehlt(cfg);
   if (fehlt.length) throw new BusinessError(`Gläubigerdaten unvollständig: ${fehlt.join(', ')}. Ohne diese Angaben kann keine Lastschriftdatei erzeugt werden.`);
   await tx`select pg_advisory_xact_lock(hashtext('tco.soll_kopf'))`;
-  const v = await vorschlag(tx, p.sollper, p.mitMb, p.mitJt, p.faellig, p.mitVz ?? false);
+  const v = await vorschlag(tx, p.sollper, p.mitMb, p.mitJt, p.faellig, p.mitVz ?? false, p.mitFo ?? false);
   const pos = v.pos.filter((x) => !p.ohne.includes(x.key));
   if (!pos.length) return { laufid: null, meldungen: [{ zeile: 0, zahlerNr: '', schwere: 'E', feld: 'Positionen', text: 'Keine Positionen für den Einzug vorhanden.' }] as Meldung[] };
 
@@ -479,6 +497,8 @@ export async function laufErzeugen(tx: Db, cfg: Konfig, p: { sollper: string; mi
   }
   const vz = pos.filter((x) => x.beitragsart === ART.verzehr).map((x) => x.vertragnr);
   if (vz.length) await tx`update tco.vz_belege set laufid = ${laufid} where rgnr = any(${vz})`;
+  const fo = pos.filter((x) => x.beitragsart === ART.forderung).map((x) => Number(x.vertragnr.slice(2)));
+  if (fo.length) await tx`update tco.soll_forderungen set laufid = ${laufid}, geaendert_am = now() where id = any(${fo}::bigint[]) and status = 'OFFEN' and laufid is null`;
   return { laufid, meldungen: r.meldungen, anzahl: pos.length, summe };
 }
 
@@ -516,6 +536,8 @@ export async function laufStornieren(tx: Db, laufid: string) {
   await tx`delete from tco.soll_pos where laufid = ${laufid}`;
   await tx`update tco.soll_kopf set status = 'S' where laufid = ${laufid}`;
   await tx`update tco.vz_belege set laufid = null where laufid = ${laufid} and status <> 'BEZAHLT'`;
+  // sonstige Forderungen (Arbeitsstunden): wieder offen für den nächsten Lauf
+  await tx`update tco.soll_forderungen set laufid = null, geaendert_am = now() where laufid = ${laufid} and status = 'OFFEN'`;
   // Hallenrechnungen (Lauf der Hallen-Lastschrift): wieder für den nächsten Lauf frei
   await tx`update tco.rgkopf set laufid = null where laufid = ${laufid}`;
 }
@@ -586,6 +608,8 @@ export async function laufVerbucht(tx: Db, laufid: string, internenr: string, da
   await tx`update tco.soll_kopf set status = 'V', zahl_datum = ${datum}, fi_datum = current_date where laufid = ${laufid}`;
   // Verzehrabrechnungen des Laufs gelten mit der Verbuchung als bezahlt
   await tx`update tco.vz_belege set status = 'BEZAHLT', bezahlt_am = ${datum} where laufid = ${laufid} and status = 'GESTELLT'`;
+  // sonstige Forderungen des Laufs ebenso
+  await tx`update tco.soll_forderungen set status = 'BEZAHLT', bezahlt_am = ${datum}, zahlweg = 'LASTSCHRIFT', geaendert_am = now() where laufid = ${laufid} and status = 'OFFEN'`;
 }
 
 /** Storno in FI: Lauf wieder offen (FI_ZUORDNUNG_AUFHEBEN) */
@@ -597,6 +621,7 @@ export async function laufZuruecksetzen(tx: Db, internenr: string): Promise<stri
   await tx`update tco.soll_pos set status = '', internenr = null, fi_posnr = null where laufid = ${p.laufid} and internenr = ${internenr}`;
   await tx`update tco.soll_kopf set status = 'E', zahl_datum = null, fi_datum = null where laufid = ${p.laufid} and status = 'V'`;
   await tx`update tco.vz_belege set status = 'GESTELLT', bezahlt_am = null where laufid = ${p.laufid} and status = 'BEZAHLT'`;
+  await tx`update tco.soll_forderungen set status = 'OFFEN', bezahlt_am = null, zahlweg = null, geaendert_am = now() where laufid = ${p.laufid} and status = 'BEZAHLT' and zahlweg = 'LASTSCHRIFT'`;
   return p.laufid;
 }
 

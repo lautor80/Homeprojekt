@@ -114,7 +114,7 @@ test('Rechte: Mitglieder melden; ansehen und pflegen bekommt per Migration, wer 
 test('Vorgabe: ohne Einstellungen keine Pflicht (Soll 0, 18–65, Projektstunden angerechnet); im Vorjahr Ausgetretene fehlen', async () => {
   const r = await admin('GET', `${A}?jahr=${J}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body.einstellung, { soll: 0, betrag: 0, alter_von: 18, alter_bis: 65, projektzeiten: true, jahr: J, gepflegt: false });
+  assert.deepEqual(r.body.einstellung, { soll: 0, betrag: 0, alter_von: 18, alter_bis: 65, projektzeiten: true, jahr: J, gepflegt: false, konto: null });
   assert.equal(r.body.pflege, true);
   assert.ok(r.body.jahre.includes(J) && r.body.jahre.includes(J - 1));
   const z = r.body.zeilen as Zeile[];
@@ -132,7 +132,7 @@ test('Einstellungen je Jahr: Soll, Betrag, Altersgrenzen; anteiliges Soll bei Ei
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.text, /10,00 Stunden/);
   r = await admin('GET', `${A}?jahr=${J}`);
-  assert.deepEqual(r.body.einstellung, { soll: 10, betrag: 15.5, alter_von: 18, alter_bis: 65, projektzeiten: true, jahr: J, gepflegt: true });
+  assert.deepEqual(r.body.einstellung, { soll: 10, betrag: 15.5, alter_von: 18, alter_bis: 65, projektzeiten: true, jahr: J, gepflegt: true, konto: null });
   const z = Object.fromEntries((r.body.zeilen as Zeile[]).map((x) => [x.adrnr, x]));
   assert.deepEqual([z[ANNA].pflicht, z[ANNA].soll, z[ANNA].monate, z[ANNA].fehl, z[ANNA].betrag], ['PFLICHT', 10, 12, 10, 155]);
   assert.deepEqual([z[BEN].pflicht, z[BEN].alter, z[BEN].soll], ['ALTER', 10, 0]);
@@ -287,4 +287,93 @@ test('CSV der Jahresübersicht und Änderungsbelege; es entsteht keine Sollstell
   assert.equal(belege.status, 200, JSON.stringify(belege.body));
   assert.ok(belege.body.length >= 4, 'Meldung, Entscheidungen, Befreiung');
   assert.ok((await admin('GET', `/api/audit/object/AS_CFG/${J}`)).body.length >= 1);
+});
+
+test('Fehlbeträge einziehen: Forderungen stellen, zurücknehmen, Einzug über die Sollstellung, Storno gibt frei, Zahlung von Hand', async () => {
+  const E = `${A}/einzug`;
+  type EZ = { adrnr: string; status: string; betrag: number; gestellt: number | null; abweichend: boolean; forderung_id: number | null; laufid: string | null };
+  const stand = async (a: string) => {
+    const r = await admin('GET', `${E}?jahr=${J}`);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    return (r.body.zeilen as EZ[]).find((z) => z.adrnr === a)!;
+  };
+  // Ausgangslage: Anna 3,5 und Caro 2 Fehlstunden; kein Erlöskonto → nichts stellbar
+  let r = await admin('GET', `${E}?jahr=${J}`);
+  assert.deepEqual([r.body.laeuft, r.body.konto, r.body.abrechnen, r.body.summen.neu, r.body.summen.neu_betrag], [true, null, true, 2, 85.25]);
+  r = await admin('POST', E, { jahr: J, laufend: true });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /Erlöskonto/);
+  r = await admin('PUT', `${A}/einstellungen/${J}`, { soll: 10, betrag: 15.5, alter_von: 18, alter_bis: 65, projektzeiten: true, konto: '8999' });
+  assert.match(r.body.message, /Kontenstamm/);
+  await sql`insert into tco.fikonten (konto, name) values ('8007', 'Arbeitsstunden'), ('1200', 'Bank') on conflict do nothing`;
+  assert.equal((await admin('PUT', `${A}/einstellungen/${J}`, { soll: 10, betrag: 15.5, alter_von: 18, alter_bis: 65, projektzeiten: true, konto: '8007' })).status, 200);
+
+  // laufendes Jahr nur mit Bestätigung, künftiges nie; Mitglieder dürfen nicht stellen
+  assert.match((await admin('POST', E, { jahr: J })).body.message, /läuft noch/);
+  assert.match((await admin('POST', E, { jahr: J + 1, laufend: true })).body.message, /noch nicht begonnen/);
+  assert.equal((await anna('POST', E, { jahr: J, laufend: true })).status, 403);
+
+  // stellen – erst ohne Caro, dann der Rest; ein zweites Mal entsteht nichts doppelt
+  r = await admin('POST', E, { jahr: J, laufend: true, ohne: [CARO] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.anzahl, r.body.summe], [1, 54.25]);
+  assert.match((await admin('POST', E, { jahr: J, laufend: true, ohne: [CARO] })).body.message, /keine Fehlbeträge/);
+  r = await admin('POST', E, { jahr: J, laufend: true });
+  assert.deepEqual([r.body.anzahl, r.body.summe], [1, 31]);
+  let a = await stand(ANNA);
+  assert.deepEqual([a.status, a.gestellt, a.abweichend], ['GESTELLT', 54.25, false]);
+  assert.deepEqual(await buchungen(), [0, 0, 0], 'Stellen bucht nichts und erzeugt keinen Lauf');
+
+  // Stunden nachträglich erfasst: gestellter Betrag weicht ab → zurücknehmen und neu stellen
+  assert.equal((await admin('POST', `${A}/stunden`, { adrnr: ANNA, datum: TAG, stunden: 1, taetigkeit: 'Nachtrag' })).status, 200);
+  a = await stand(ANNA);
+  assert.deepEqual([a.status, a.betrag, a.gestellt, a.abweichend], ['GESTELLT', 38.75, 54.25, true]);
+  assert.equal((await admin('POST', `${E}/${a.forderung_id}/zuruecknehmen`, {})).status, 200);
+  assert.equal((await stand(ANNA)).status, 'NEU');
+  r = await admin('POST', E, { jahr: J, laufend: true });
+  assert.deepEqual([r.body.anzahl, r.body.summe], [1, 38.75]);
+
+  // Sollstellung: Anna zahlt per Lastschrift, Caro nicht
+  await sql`update tco.mitglieder set zahlungsart = 'L', iban1 = 'DE89370400440532013000', bic1 = 'COBADEFFXXX', einzuglastmandliegtvor = 'J' where adrnr = ${ANNA}`;
+  await sql`insert into tco.sepa (adrnr, mandatsnr, status, angelegtam) values (${ANNA}, 'TCO-851', 'X', '2020-01-01')`;
+  const sp = new Date().toISOString().slice(0, 7).replace('-', '');
+  r = await admin('POST', '/api/m/tco/soll/vorschlag', { sollper: sp, mitMb: false, mitJt: false });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.pos.length + r.body.excl.length, 0, 'ohne den Haken „Sonstige Forderungen“ kommen sie nicht vor');
+  r = await admin('POST', '/api/m/tco/soll/vorschlag', { sollper: sp, mitMb: false, mitJt: false, mitFo: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const fo = r.body.pos.find((p: any) => p.adrnr === ANNA);
+  assert.ok(fo, JSON.stringify(r.body.excl));
+  assert.deepEqual([fo.beitragsart, fo.betrag, fo.artname, fo.konto], ['FO', 38.75, `Arbeitsstunden ${J}`, '8007']);
+  assert.match(r.body.excl.find((p: any) => p.adrnr === CARO).meldung, /Keine Lastschrift/);
+
+  await sql`update tco.verein set iban = 'DE02 1203 0000 0000 2020 51', bic = 'BYLADEM1001' where id = 1`;
+  r = await admin('PUT', '/api/m/tco/soll/cfg', { gl_name: 'TC Test', gl_id: 'DE98ZZZ09999999999', bankkonto: '1200', vorlauf: 2 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const faellig = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  r = await admin('POST', '/api/m/tco/soll/laeufe', { sollper: sp, mitMb: false, mitJt: false, mitFo: true, faellig, ohne: [] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.ok, true, JSON.stringify(r.body.meldungen));
+  const laufid = r.body.laufid as string;
+  a = await stand(ANNA);
+  assert.deepEqual([a.status, a.laufid], ['IM_LAUF', laufid]);
+  assert.match((await admin('POST', `${E}/${a.forderung_id}/zuruecknehmen`, {})).body.message, /Lastschriftlauf/);
+  assert.equal((await stand(CARO)).status, 'GESTELLT', 'Caro steht in keinem Lauf');
+
+  // Lauf stornieren gibt die Forderung wieder frei
+  assert.equal((await admin('POST', `/api/m/tco/soll/laeufe/${laufid}/storno`, { grund: 'Test' })).status, 200);
+  a = await stand(ANNA);
+  assert.deepEqual([a.status, a.laufid], ['GESTELLT', null]);
+
+  // Zahlung außerhalb der Lastschrift vermerken und zurücknehmen
+  const c = await stand(CARO);
+  assert.match((await admin('POST', `${E}/${c.forderung_id}/bezahlt`, { datum: '2999-01-01' })).body.message, /Zukunft/);
+  assert.equal((await admin('POST', `${E}/${c.forderung_id}/bezahlt`, { datum: TAG })).status, 200);
+  assert.equal((await stand(CARO)).status, 'BEZAHLT');
+  r = await admin('POST', '/api/m/tco/soll/vorschlag', { sollper: sp, mitMb: false, mitJt: false, mitFo: true });
+  assert.equal(r.body.excl.some((p: any) => p.adrnr === CARO), false, 'bezahlte Forderungen stehen nicht mehr im Vorschlag');
+  assert.equal((await admin('POST', `${E}/${c.forderung_id}/bezahlt`, { datum: null })).status, 200);
+  assert.equal((await stand(CARO)).status, 'GESTELLT');
+  const [n] = await sql`select count(*)::int as n from tco.soll_forderungen where status <> 'STORNIERT'`;
+  assert.equal(n.n, 2, 'je Person und Jahr genau eine Forderung');
 });

@@ -9,3 +9,5 @@ fertig: Gläubigerdaten mit Prüfung (IBAN, Gläubiger-ID), Vorschlag je Sollmon
 **Live-Filter:** Über den Positionen (Vorschlag und Lauf) filtert ein Textfeld während der Eingabe nach Mitglied, Zahler, Mitgliedsnummer oder Vertragsart; Summe und Lastschriftdatei bleiben davon unberührt.
 
 **Verbucht wird nur in FI Belege:** der Bankimport erkennt die Sammelgutschrift und bucht sie je Position auf die Erlöskonten; ein Storno dort öffnet den Lauf wieder
+
+**Sonstige Forderungen:** Der Haken *Sonstige Forderungen* nimmt offene Forderungen außerhalb der Verträge in den Vorschlag (Tabelle `tco.soll_forderungen`, Beitragsart `FO`, Vertragsnummer „FO<Nr.>“) – bisher die Fehlbeträge der Pflicht-Arbeitsstunden ([Arbeitsstunden](arbeitsstunden.md)). Es gelten dieselben Prüfungen wie für Beiträge; Lauf, Verbuchung und Storno führen den Status der Forderung mit.

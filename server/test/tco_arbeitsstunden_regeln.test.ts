@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  VORGABE, alterImJahr, cent, eingabeFehler, einstellungFehler, halbeStunden, monateImJahr, sollErmitteln, standErmitteln, summenBilden, type Einstellung, type Person,
+  VORGABE, alterImJahr, cent, eingabeFehler, einstellungFehler, einzugJahrFehler, einzugPlanen, einzugSummen, halbeStunden, monateImJahr, sollErmitteln, standErmitteln, summenBilden,
+  type Einstellung, type Forderung, type Person,
 } from '../../modules/tco/server/arbeitsstunden/regeln.js';
 
 const E: Einstellung = { soll: 10, betrag: 15, alter_von: 18, alter_bis: 65, projektzeiten: true };
@@ -111,4 +112,37 @@ test('Einstellungen: keine negativen Werte, Altersgrenzen in der richtigen Reihe
   assert.match(einstellungFehler({ ...E, betrag: -5 })!, /Betrag/);
   assert.match(einstellungFehler({ ...E, alter_von: 70 })!, /untere Altersgrenze/);
   assert.match(einstellungFehler({ ...E, alter_bis: 17.5 })!, /ganzen Jahren/);
+});
+
+// ---------------------------------------------------------------- Einzug der Fehlbeträge
+
+test('Einzug planen: neu, Meldung offen, gestellt, im Lauf, bezahlt; ohne Fehlbetrag keine Zeile', () => {
+  const zeilen = [
+    { adrnr: 'A', name: 'A', fehl: 3.5, betrag: 54.25, gemeldet: 0 },
+    { adrnr: 'B', name: 'B', fehl: 2, betrag: 31, gemeldet: 1.5 },
+    { adrnr: 'C', name: 'C', fehl: 0, betrag: 0, gemeldet: 0 },
+    { adrnr: 'D', name: 'D', fehl: 1, betrag: 15.5, gemeldet: 0 },
+    { adrnr: 'E', name: 'E', fehl: 1, betrag: 15.5, gemeldet: 0 },
+    { adrnr: 'F', name: 'F', fehl: 0, betrag: 0, gemeldet: 0 },
+  ];
+  const forderungen: Forderung[] = [
+    { id: 1, adrnr: 'D', betrag: 15.5, status: 'OFFEN', laufid: null },
+    { id: 2, adrnr: 'E', betrag: 15.5, status: 'OFFEN', laufid: '0000000007' },
+    { id: 3, adrnr: 'F', betrag: 31, status: 'BEZAHLT', laufid: null },
+    { id: 4, adrnr: 'X', betrag: 10, status: 'OFFEN', laufid: null },
+  ];
+  const plan = einzugPlanen(zeilen, forderungen);
+  assert.deepEqual(plan.map((z) => [z.adrnr, z.status, z.gestellt, z.abweichend]), [
+    ['A', 'NEU', null, false], ['B', 'MELDUNG_OFFEN', null, false], ['D', 'GESTELLT', 15.5, false], ['E', 'IM_LAUF', 15.5, false],
+    ['F', 'BEZAHLT', 31, true], ['X', 'GESTELLT', 10, true],
+  ]);
+  assert.equal(plan.find((z) => z.adrnr === 'C'), undefined, 'ohne Fehlbetrag und ohne Forderung keine Zeile');
+  assert.deepEqual(einzugSummen(plan), { neu: 1, neu_betrag: 54.25, meldung_offen: 1, gestellt: 3, gestellt_betrag: 41, im_lauf: 1, bezahlt: 1, bezahlt_betrag: 31, abweichend: 2 });
+});
+
+test('Einzug: künftiges Jahr nie, laufendes Jahr nur mit Bestätigung, abgeschlossenes Jahr immer', () => {
+  assert.match(einzugJahrFehler(2027, 2026, true)!, /noch nicht begonnen/);
+  assert.match(einzugJahrFehler(2026, 2026, false)!, /läuft noch/);
+  assert.equal(einzugJahrFehler(2026, 2026, true), null);
+  assert.equal(einzugJahrFehler(2025, 2026, false), null);
 });

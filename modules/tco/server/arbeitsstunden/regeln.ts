@@ -7,7 +7,9 @@
  *    Soll = Jahres-Soll × Monate / 12, auf halbe Stunden gerundet.
  *  - Befreiung: Soll 0 für das ganze Jahr. Geleistete Stunden bleiben sichtbar.
  *  - Ist: bestätigte eigene Stunden, dazu – wenn eingeschaltet – bestätigte Projektstunden (getrennt ausgewiesen).
- *  - Fehlstunden = max(0, Soll − Ist); Betrag = Fehlstunden × Betrag je Stunde. Reine Auswertung, keine Buchung.
+ *  - Fehlstunden = max(0, Soll − Ist); Betrag = Fehlstunden × Betrag je Stunde. Die Übersicht ist eine Auswertung.
+ *  - Einzug (einzugPlanen): Der Betrag wird erst zur Forderung, wenn er für das Jahr „gestellt“ wird – je Person und Jahr
+ *    höchstens einmal. Wer noch unentschiedene Meldungen hat, wird nicht gestellt (erst bestätigen oder ablehnen).
  */
 
 export interface Einstellung {
@@ -117,5 +119,77 @@ export function einstellungFehler(e: Einstellung): string | null {
   if (!(e.betrag >= 0) || e.betrag > 10000) return 'Bitte den Betrag je nicht geleisteter Stunde angeben (0 = kein Betrag).';
   if (!Number.isInteger(e.alter_von) || !Number.isInteger(e.alter_bis) || e.alter_von < 0 || e.alter_bis > 120) return 'Bitte die Altersgrenzen in ganzen Jahren angeben (0 bis 120).';
   if (e.alter_von > e.alter_bis) return 'Die untere Altersgrenze liegt über der oberen.';
+  return null;
+}
+
+// ---------------------------------------------------------------- Einzug der Fehlbeträge
+
+/** Forderung, die für das Jahr schon gestellt ist (nicht storniert) */
+export interface Forderung { id: number; adrnr: string; betrag: number; status: 'OFFEN' | 'BEZAHLT'; laufid: string | null; zahlweg?: string | null }
+export type EinzugStatus = 'NEU' | 'MELDUNG_OFFEN' | 'GESTELLT' | 'IM_LAUF' | 'BEZAHLT';
+export const EINZUG_TEXT: Record<EinzugStatus, string> = {
+  NEU: 'noch nicht gestellt', MELDUNG_OFFEN: 'Meldung noch nicht entschieden', GESTELLT: 'gestellt – wartet auf die Sollstellung',
+  IM_LAUF: 'im Lastschriftlauf', BEZAHLT: 'bezahlt',
+};
+export interface EinzugZeile {
+  adrnr: string; name: string; fehl: number;
+  /** Betrag nach dem heutigen Stand der Stunden */
+  betrag: number;
+  status: EinzugStatus;
+  forderung_id: number | null;
+  /** gestellter Betrag; null = noch nichts gestellt */
+  gestellt: number | null;
+  laufid: string | null;
+  /** der gestellte Betrag weicht vom heutigen Stand ab (Stunden nachträglich bestätigt, gelöscht oder Befreiung geändert) */
+  abweichend: boolean;
+}
+
+/**
+ * Plan für den Einzug eines Jahres: je Person mit Fehlbetrag oder gestellter Forderung eine Zeile.
+ * NEU = stellbar; MELDUNG_OFFEN = erst die gemeldeten Stunden entscheiden; die übrigen sind schon gestellt.
+ */
+export function einzugPlanen(zeilen: { adrnr: string; name: string; fehl: number; betrag: number; gemeldet: number }[], forderungen: Forderung[]): EinzugZeile[] {
+  const fo = new Map(forderungen.map((f) => [f.adrnr, f]));
+  const out: EinzugZeile[] = [];
+  const bekannt = new Set<string>();
+  for (const z of zeilen) {
+    bekannt.add(z.adrnr);
+    const f = fo.get(z.adrnr);
+    if (!f) {
+      if (!(z.betrag > 0)) continue;
+      out.push({ adrnr: z.adrnr, name: z.name, fehl: z.fehl, betrag: z.betrag, status: z.gemeldet > 0 ? 'MELDUNG_OFFEN' : 'NEU', forderung_id: null, gestellt: null, laufid: null, abweichend: false });
+      continue;
+    }
+    out.push({
+      adrnr: z.adrnr, name: z.name, fehl: z.fehl, betrag: z.betrag, status: f.status === 'BEZAHLT' ? 'BEZAHLT' : f.laufid ? 'IM_LAUF' : 'GESTELLT',
+      forderung_id: f.id, gestellt: cent(f.betrag), laufid: f.laufid, abweichend: cent(f.betrag) !== cent(z.betrag),
+    });
+  }
+  // Forderungen an Personen, die in der Jahresübersicht nicht mehr vorkommen (Eintrittsdatum nachträglich geändert)
+  for (const f of forderungen) {
+    if (bekannt.has(f.adrnr)) continue;
+    out.push({ adrnr: f.adrnr, name: f.adrnr, fehl: 0, betrag: 0, status: f.status === 'BEZAHLT' ? 'BEZAHLT' : f.laufid ? 'IM_LAUF' : 'GESTELLT',
+      forderung_id: f.id, gestellt: cent(f.betrag), laufid: f.laufid, abweichend: true });
+  }
+  return out;
+}
+
+export interface EinzugSummen { neu: number; neu_betrag: number; meldung_offen: number; gestellt: number; gestellt_betrag: number; im_lauf: number; bezahlt: number; bezahlt_betrag: number; abweichend: number }
+export function einzugSummen(z: EinzugZeile[]): EinzugSummen {
+  const s: EinzugSummen = { neu: 0, neu_betrag: 0, meldung_offen: 0, gestellt: 0, gestellt_betrag: 0, im_lauf: 0, bezahlt: 0, bezahlt_betrag: 0, abweichend: 0 };
+  for (const x of z) {
+    if (x.status === 'NEU') { s.neu++; s.neu_betrag = cent(s.neu_betrag + x.betrag); }
+    else if (x.status === 'MELDUNG_OFFEN') s.meldung_offen++;
+    else if (x.status === 'BEZAHLT') { s.bezahlt++; s.bezahlt_betrag = cent(s.bezahlt_betrag + (x.gestellt ?? 0)); }
+    else { s.gestellt++; s.gestellt_betrag = cent(s.gestellt_betrag + (x.gestellt ?? 0)); if (x.status === 'IM_LAUF') s.im_lauf++; }
+    if (x.abweichend) s.abweichend++;
+  }
+  return s;
+}
+
+/** Darf das Jahr gestellt werden? Ein künftiges nie, das laufende nur mit ausdrücklicher Bestätigung. null = in Ordnung */
+export function einzugJahrFehler(jahr: number, aktuell: number, laufendBestaetigt: boolean): string | null {
+  if (jahr > aktuell) return `Das Jahr ${jahr} hat noch nicht begonnen.`;
+  if (jahr === aktuell && !laufendBestaetigt) return `Das Jahr ${jahr} läuft noch – Stunden können noch geleistet werden. Bitte ausdrücklich bestätigen, dass trotzdem gestellt werden soll.`;
   return null;
 }

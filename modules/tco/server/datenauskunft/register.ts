@@ -213,6 +213,14 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'soll_forderungen', gruppe: G.vertrag, titel: 'Sonstige Forderungen (z. B. nicht geleistete Arbeitsstunden)', tabelle: 'tco.soll_forderungen', bezug: 'adrnr', art: 'adrnr',
+    sortierung: 't.erfasst_am, t.id',
+    felder: [
+      { spalte: 'text', titel: 'Forderung' }, { spalte: 'betrag', titel: 'Betrag', art: 'betrag' }, { spalte: 'status', titel: 'Status' },
+      { spalte: 'bezahlt_am', titel: 'Bezahlt am', art: 'datum' }, { spalte: 'zahlweg', titel: 'Zahlweg' }, { spalte: 'erfasst_am', titel: 'Gestellt am', art: 'zeitpunkt' },
+    ],
+  },
+  {
     id: 'zuwendung', gruppe: G.vertrag, titel: 'Zuwendungsbestätigungen', tabelle: 'tco.zuw_kopf', bezug: 'adrnr', art: 'adrnr', sortierung: 't.jahr, t.lfdnr',
     felder: [
       { spalte: 'zbnr', titel: 'Nummer' }, { spalte: 'jahr', titel: 'Jahr', art: 'zahl' }, { spalte: 'art', titel: 'Art' }, { spalte: 'status', titel: 'Status' },
