@@ -70,3 +70,13 @@ test('Versionen: Übersicht liegt vor und ist im README verlinkt', () => {
   assert.match(lies('README.md'), /\[docs\/versionen\.md\]\(docs\/versionen\.md\)/);
   assert.match(lies('package.json'), /"doku:versionen": "node scripts\/versionen\.mjs"/);
 });
+
+test('Versionen: Workflow führt die Übersicht nach jedem Push auf main nach', () => {
+  const wf = lies('.github/workflows/versionen.yml');
+  assert.match(wf, /push:\n\s+branches: \[main\]/);
+  assert.match(wf, /fetch-depth: 0/, 'volle Historie');
+  assert.match(wf, /run: node scripts\/versionen\.mjs/);
+  assert.match(wf, /git add docs\/versionen\.md/);
+  assert.match(wf, /\[skip ci\]/, 'Bot-Commit löst keine CI aus und zählt nicht als Änderung');
+  assert.match(lies('README.md'), /\.github\/workflows\/versionen\.yml/);
+});

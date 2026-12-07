@@ -1,0 +1,40 @@
+name: Versionen
+
+# Versionshistorie (docs/versionen.md): nach jedem Push auf main aus der Git-Historie neu erzeugen (scripts/versionen.mjs)
+# und committen, wenn sich etwas geändert hat. Eigene Commits des Bots ([skip ci]) zählen in der Übersicht nicht.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: versionen
+  cancel-in-progress: false
+
+jobs:
+  aktualisieren:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # volle Historie – das Skript bricht bei flachem Klon ab
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/versionen.mjs
+      - name: Geänderte Übersicht committen
+        run: |
+          if git diff --quiet -- docs/versionen.md; then echo "Versionen sind aktuell."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/versionen.md
+          git commit -m "docs(versionen): Versionshistorie aktualisiert [skip ci]"
+          # parallel kann der Landschaft-Workflow pushen – dann neu aufsetzen und erneut versuchen
+          for i in 1 2 3; do
+            git push && exit 0
+            git pull --rebase origin main
+          done
+          exit 1

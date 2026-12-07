@@ -7,7 +7,8 @@ jede Installation schaltet nur ihre Module ein.
 
 **Versionen:** eine Version je Kalenderwoche seit dem Start (0.1 = Woche bis 08.11.2026, 0.2 = KW 46 …); die Kopfzeile zeigt
 „v0.6 · Stand TT.MM. HH:MM“. Was in welcher Version dazukam, steht nach Modul und Art in [docs/versionen.md](docs/versionen.md) –
-erzeugt aus der Git-Historie mit `npm run doku:versionen` (braucht die volle Historie, Logik in `scripts/versionen.mjs`).
+wird nach jedem Push auf `main` automatisch aus der Git-Historie nachgeführt (Workflow `.github/workflows/versionen.yml`), von Hand mit
+`npm run doku:versionen` (braucht die volle Historie, Logik in `scripts/versionen.mjs`). In Branches nicht von Hand ändern.
 
 | Bereich | Inhalt |
 |---|---|
