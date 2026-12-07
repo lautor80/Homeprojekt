@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 41 | 10 | 0 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 42 | 10 | 0 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 07.12.2026 · KW 50 · 41 Änderungen
+07.12.2026 – 07.12.2026 · KW 50 · 42 Änderungen
 
-Schwerpunkte: TC Oberthal 24 · Euroflex 2 · Vermietung 1 · Portalbasis 14
+Schwerpunkte: TC Oberthal 25 · Euroflex 2 · Vermietung 1 · Portalbasis 14
 
 ### TC Oberthal
 
@@ -42,6 +42,7 @@ Schwerpunkte: TC Oberthal 24 · Euroflex 2 · Vermietung 1 · Portalbasis 14
 - 07.12.2026 [#553](https://github.com/lautor80/Homeprojekt/pull/553) Clubhausabrechnung: Job „Aus Belegen anlegen“, Produktliste für n8n, Originaltext im PDF (#521)
 - 07.12.2026 [#555](https://github.com/lautor80/Homeprojekt/pull/555) Halle verschlossen: Push an den Hallenwart bei Hallenbuchung ohne Hallenschlüssel
 - 07.12.2026 [#559](https://github.com/lautor80/Homeprojekt/pull/559) Arbeitsstunden: Fehlbeträge einziehen (Forderungen in der Sollstellung)
+- 07.12.2026 [#561](https://github.com/lautor80/Homeprojekt/pull/561) Vereinskalender: Warteliste mit Nachrücken, Helferplan und Teilnahmegebühr
 
 **Fehlerbehebung**
 
