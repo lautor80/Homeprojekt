@@ -5,6 +5,7 @@
  *  - Mitglieder: Einladung zu einer Veranstaltung, abgesagte Veranstaltung – an die Betroffenen und ihre Familie
  *    (mitglieder/familie.ts), damit Eltern von den Terminen ihrer Kinder erfahren.
  *  - Spielpartner finden: Zusage auf das eigene Gesuch, Annahme/Ablehnung/Absage, Anfrage aus der Spielerliste – an den Benutzer selbst.
+ *  - Hallenwart (tco.platzbuchung:verwalten): Hallen-Einzelbuchung einer Person ohne Hallenschlüssel – sofort beim Buchen.
  *  - Vorstand, Kassenwart, Administration: neue Mitgliedsanträge und Kündigungen sowie die Hinweise im Arbeitsvorrat
  *    (hinweise.ts) – Art „tco:<Quelle des Hinweises>“.
  */
@@ -13,7 +14,7 @@ import type { Db } from './verein.js';
 
 export const PUSH = {
   einladung: 'tco:KAL_EINLADUNG', absage: 'tco:KAL_ABSAGE', antrag: 'tco:MITGLIEDSANTRAG', kuendigung: 'tco:KUENDIGUNG', aenderung: 'tco:MG_AENDERUNG',
-  spielpartner: 'tco:SPIELPARTNER',
+  spielpartner: 'tco:SPIELPARTNER', aufsperren: 'tco:HALLE_AUFSPERREN',
 } as const;
 
 const KAL = 'tco.kalender:anmelden', MG = 'tco.mitglieder:display', HALLE = 'tco.platz:admin';
@@ -30,6 +31,7 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: 'tco:MG_KONTAKT', gruppe: 'Mitglieder', text: 'Kontaktdaten geändert', recht: MG, hinweis: true },
   { id: 'tco:MG_GRUPPE', gruppe: 'Mitglieder', text: 'Mitglied trägt sich in eine Gruppe ein oder aus', recht: MG, hinweis: true },
   { id: 'tco:MG_ZUGANG', gruppe: 'Mitglieder', text: 'Mitglied hat seinen Zugang eingerichtet', recht: MG, hinweis: true },
+  { id: PUSH.aufsperren, gruppe: 'Halle', text: 'Hallenbuchung ohne Hallenschlüssel (Halle aufsperren)', recht: 'tco.platzbuchung:verwalten' },
   { id: 'tco:HN_NEU', gruppe: 'Halle', text: 'Neuer Hallennutzer', recht: HALLE, hinweis: true },
   { id: 'tco:HN_KONTAKT', gruppe: 'Halle', text: 'Hallennutzer: Kontaktdaten geändert', recht: HALLE, hinweis: true },
   { id: 'tco:MG_SPERRE', gruppe: 'Administration', text: 'Benutzer nach Austritt gesperrt', recht: 'core.users:display', hinweis: true },

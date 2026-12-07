@@ -1,7 +1,7 @@
 /**
  * Hallenschlüssel (#11): Die Halle ist grundsätzlich verschlossen. Wer am Buchungstag keinen ausgegebenen Hallenschlüssel hat
  * (tco.schluessel: Ausgabe am/vor dem Tag, nicht zurückgenommen), bekommt den Hinweis, den Hallenwart zum Aufsperren anzurufen;
- * der Hallenwart sieht diese Buchungen im Arbeitsvorrat.
+ * der Hallenwart sieht diese Buchungen im Arbeitsvorrat und bekommt beim Buchen sofort eine Push-Nachricht aufs Handy.
  */
 import type { Db } from '../verein.js';
 
@@ -20,3 +20,10 @@ export async function hatSchluessel(db: Db, adrnr: string | null | undefined, da
                          and (ruecknahme is null or ruecknahme > ${datum}::date)`;
   return !!r;
 }
+
+/** Push an den Hallenwart: Hallen-Einzelbuchung einer Person ohne Hallenschlüssel am Buchungstag (Art „tco:HALLE_AUFSPERREN“) */
+export const aufsperrenNachricht = (name: string, datum: string, von: string, bis: string) => ({
+  titel: 'Halle aufsperren',
+  text: `${name} · ${datum.slice(8, 10)}.${datum.slice(5, 7)}.${datum.slice(0, 4)} ${von}–${bis} Uhr · kein Hallenschlüssel`,
+  pfad: `/tco/platz-buchen?datum=${datum}`,
+});
