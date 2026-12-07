@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 35 | 9 | 0 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 36 | 9 | 0 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 07.12.2026 · KW 50 · 35 Änderungen
+07.12.2026 – 07.12.2026 · KW 50 · 36 Änderungen
 
-Schwerpunkte: TC Oberthal 22 · Euroflex 2 · Vermietung 1 · Portalbasis 10
+Schwerpunkte: TC Oberthal 22 · Euroflex 2 · Vermietung 1 · Portalbasis 11
 
 ### TC Oberthal
 
@@ -76,6 +76,7 @@ Schwerpunkte: TC Oberthal 22 · Euroflex 2 · Vermietung 1 · Portalbasis 10
 - 07.12.2026 [#544](https://github.com/lautor80/Homeprojekt/pull/544) Benutzermenü: Version immer anzeigen, Dialog „Versionen“ mit neuen Apps
 - 07.12.2026 [#546](https://github.com/lautor80/Homeprojekt/pull/546) Jobs nach Kategorien Finanzen, Mitglieder und System gliedern
 - 07.12.2026 [#551](https://github.com/lautor80/Homeprojekt/pull/551) Auslieferung gepackt, Zwischenspeicher der Oberfläche berichtigt
+- 07.12.2026 [#554](https://github.com/lautor80/Homeprojekt/pull/554) Browser-Tests in der CI: Anmeldung und jede feste Seite im Browser öffnen
 
 **Fehlerbehebung**
 
