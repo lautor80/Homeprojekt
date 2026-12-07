@@ -185,6 +185,8 @@ test('Medenspiel: an- und abmelden nur, wer in nuLiga für die Mannschaft gemeld
   // Mitglied in der Gruppe Herren 55, aber nicht auf der Meldeliste
   await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, geschlecht) values ('L88999', 'Otto', 'Lernfremd', '2020-01-01', '1')`;
   await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr) values (${gH55}, 'L88999')`;
+  // die gemeldeten Spieler stehen ebenfalls in der Gruppe
+  for (let i = 88001; i <= 88006; i++) await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr) values (${gH55}, ${`L${i}`}) on conflict do nothing`;
   const [ev] = await sql`select id, nuliga_konkurrenz, nuliga_nr, nuliga_verein from tco.kal_events
                           where nuliga_id is not null and titel like 'Medenspiel Herren 55:%' order by beginn limit 1`;
   assert.deepEqual([ev.nuliga_konkurrenz, ev.nuliga_nr, ev.nuliga_verein], ['Herren 55', 1, 'tc oberthal']);
