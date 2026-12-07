@@ -100,6 +100,11 @@ test('die Oberfläche kommt vorab gepackt: Brotli, sonst gzip, sonst im Original
   // die gepackte Fassung lässt sich nicht über einen zusammengesetzten Pfad aus dem Ordner herauslesen
   assert.notEqual((await hol('/assets/../index.html', { 'accept-encoding': 'br' })).headers['content-encoding'], 'br');
   assert.equal((await hol('/assets/gibt-es-nicht.js', { 'accept-encoding': 'br' })).headers['content-encoding'], undefined);
+  // Datei einer alten Fassung (nach einem Update): 404 statt index.html – der Browser bekäme sonst HTML als Skript
+  const alt = await hol('/assets/index-altefassung.js');
+  assert.equal(alt.statusCode, 404);
+  assert.ok(!/<title>/.test(alt.body) && !String(alt.headers['content-type']).includes('html'), 'kein HTML für ein fehlendes Skript');
+  assert.equal(alt.headers['cache-control'], 'no-store');
 });
 
 test('API-Antworten ab 1 KB werden gepackt, kleine und schon gepackte Formate nicht', async () => {

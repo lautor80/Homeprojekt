@@ -140,6 +140,9 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     });
     app.setNotFoundHandler((req, reply) => {
       if (req.url.startsWith('/api/')) return reply.code(404).send({ message: 'Nicht gefunden.' });
+      // fehlende Datei der Oberfläche (nach einem Update fragt eine noch geöffnete Seite nach Dateien der alten Fassung): 404 statt
+      // index.html – sonst bekäme der Browser HTML als Skript und die Seite bliebe weiß, statt einmal neu zu laden (web/src/nachladen.ts)
+      if (req.url.split('?')[0].startsWith('/assets/')) return reply.code(404).header('Cache-Control', 'no-store').type('text/plain; charset=utf-8').send('Nicht gefunden.');
       reply.header('Cache-Control', 'no-cache, must-revalidate');
       return reply.sendFile('index.html');
     });
