@@ -9,7 +9,7 @@ import { DB, vereinLesen, type Db } from '../verein.js';
 import { addTage } from '../format.js';
 import {
   eventLesen, eventSpeichern, eventsLesen, familieLesen, familieRueckmelden, gruppeLoeschen, gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, gruppeSpeichern,
-  KATEGORIEN, meineGruppen, mitgliederAuswahl, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Kategorie,
+  KATEGORIEN, meineGruppen, medenSpieler, mitgliederAuswahl, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Kategorie,
 } from './logik.js';
 import { einladungSenden, einladungVermerken, einladungVorschau, terminText } from './einladung.js';
 import { PUSH, pushAnMitglieder } from '../push.js';
@@ -317,7 +317,8 @@ export async function kalenderRoutes(app: FastifyInstance) {
   /** Auswahl zum Eintragen einer Rückmeldung; mit ?event=<id> nur die Mitglieder der Gruppen dieser Veranstaltung */
   app.get('/kalender/pflege/mitglieder', pflege, async (req) => {
     const { event } = z.object({ event: z.coerce.number().int().positive().optional() }).parse(req.query);
-    return mitgliederAuswahl(DB, event ? (await eventLesen(DB, event)).gruppen : []);
+    // Medenspiel: nur die in nuLiga namentlich gemeldeten Spieler
+    return mitgliederAuswahl(DB, event ? (await eventLesen(DB, event)).gruppen : [], event ? await medenSpieler(DB, event) : null);
   });
   app.get('/kalender/pflege/gruppen', pflege, async () => gruppenLesen(DB));
 
