@@ -1,0 +1,11 @@
+{
+  "name": "portal-browser-tests",
+  "private": true,
+  "description": "Browser-Tests des Portals (Playwright). Eigenes Paket, damit das Lockfile des Portals unberührt bleibt.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

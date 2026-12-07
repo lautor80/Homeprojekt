@@ -32,6 +32,62 @@ jobs:
           TEST_DATABASE_URL: postgres://portal:portal@localhost:5432/portal_test
       - run: npm run build
 
+  # Browser-Tests (e2e/, Playwright): gebautes Portal gegen eine leere Datenbank starten, über die Oberfläche anmelden
+  # und jede feste Seite öffnen – fällt durch bei Fehlern im Browser, weißer Seite oder Serverfehlern (5xx).
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: portal
+          POSTGRES_PASSWORD: portal
+          POSTGRES_DB: portal_e2e
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U portal" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Portal starten
+        env:
+          DATABASE_URL: postgres://portal:portal@localhost:5432/portal_e2e
+          PORTAL_MODULES: tco,transport,miete,wca
+          APP_ROOT: ${{ github.workspace }}
+          LOG_LEVEL: warn
+          TZ: Europe/Berlin
+        run: |
+          nohup node dist/server.js > portal.log 2>&1 &
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8080/api/health > /dev/null 2>&1; then echo "Portal läuft"; exit 0; fi
+            sleep 2
+          done
+          echo "Portal antwortet nicht:"; cat portal.log; exit 1
+      - name: Browser-Tests
+        working-directory: e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Protokoll des Portals
+        if: failure()
+        run: tail -n 200 portal.log || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-bericht
+          path: |
+            e2e/bericht
+            e2e/test-results
+            portal.log
+          retention-days: 7
+
   # Fertiges Image nach GitHub Container Registry (ghcr.io/<owner>/<repo>)
   image:
     needs: test
