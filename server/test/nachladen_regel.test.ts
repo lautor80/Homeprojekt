@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NEUVERSUCH_ABSTAND_MS, ladefehler, neuLadenErlaubt } from '../../web/src/nachladen-regel.js';
+import { NEUVERSUCH_ABSTAND_MS, UPDATE_HINWEIS, ladefehler, ladefehlerText, neuLadenErlaubt } from '../../web/src/nachladen-regel.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -40,4 +40,27 @@ test('Seiten der Module werden nachgeladen; Menü, Kapitel und öffentliche Seit
   }
   const shell = fs.readFileSync(path.join(ROOT, 'web/src/shell/Shell.tsx'), 'utf8');
   assert.match(shell, /<SeitenRahmen><C \/><\/SeitenRahmen>/, 'jede Seite steht im Rahmen (Ladeanzeige, Fehler abfangen)');
+});
+
+test('Dialog „Versionen“ nach einem Update: neu laden statt „Failed to fetch dynamically imported module“', () => {
+  // so stand es am 07.12.2026 im Dialog einer seit Stunden geöffneten Oberfläche
+  const e = new TypeError('Failed to fetch dynamically imported module: https://portal.tc-oberthal.de/assets/versionen-Ch5R9Mo-.js');
+  assert.equal(ladefehler(e), true);
+  assert.equal(ladefehlerText(e), UPDATE_HINWEIS);
+  assert.match(UPDATE_HINWEIS, /aktualisiert.*neu laden/);
+  assert.equal(ladefehlerText(new Error('Zeitüberschreitung')), 'Zeitüberschreitung', 'andere Fehler bleiben, wie sie sind');
+  const dialog = fs.readFileSync(path.join(ROOT, 'web/src/shell/VersionenDialog.tsx'), 'utf8');
+  assert.match(dialog, /nachgeladen\(\(\) => import\('\.\.\/versionen\.json'\)\)/, 'Daten des Dialogs über nachgeladen() holen');
+  // kein weiteres ungeschütztes Nachladen in der Oberfläche
+  const quellen = ['web/src', 'modules'].flatMap((d) => fs.readdirSync(path.join(ROOT, d), { recursive: true, encoding: 'utf8' })
+    .filter((f) => /\.tsx?$/.test(f) && !f.includes('node_modules') && !f.includes(`${path.sep}server${path.sep}`)).map((f) => path.join(d, f)));
+  const offen: string[] = [];
+  for (const q of quellen) {
+    const text = fs.readFileSync(path.join(ROOT, q), 'utf8');
+    for (const z of text.split('\n')) {
+      if (!/(^|[^.\w])import\(/.test(z) || /^\s*(\/\/|\*)/.test(z) || /typeof import\(|: import\(|<import\(|\?: import\(/.test(z)) continue;
+      if (!/nachSeite\(|nachgeladen\(/.test(z)) offen.push(`${q}: ${z.trim().slice(0, 90)}`);
+    }
+  }
+  assert.deepEqual(offen, [], 'import() ohne nachSeite()/nachgeladen() – nach einem Update bliebe die Stelle mit einer Fehlermeldung stehen');
 });

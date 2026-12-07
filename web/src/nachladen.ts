@@ -1,5 +1,5 @@
 import { lazy, type ComponentType } from 'react';
-import { ladefehler, neuLadenErlaubt } from './nachladen-regel';
+import { ladefehler, ladefehlerText, neuLadenErlaubt } from './nachladen-regel';
 
 /**
  * Seiten der Apps erst beim Öffnen laden (Prüfung 07.12.2026): Bisher steckte jede App in der einen Startdatei der Oberfläche
@@ -34,4 +34,17 @@ export function nachSeite<K extends string>(laden: () => Promise<Record<K, Compo
       throw e;
     }
   });
+}
+
+/**
+ * Dasselbe für alles andere, das erst bei Bedarf geholt wird (z. B. die Daten des Dialogs „Versionen“): Fehlt die Datei nach
+ * einem Update, lädt die Seite einmal neu; sonst kommt ein Fehler mit verständlichem Text (nachladen-regel.ts).
+ */
+export async function nachgeladen<T>(laden: () => Promise<T>): Promise<T> {
+  try {
+    return await laden();
+  } catch (e) {
+    if (ladefehler(e) && neuLaden()) return new Promise<never>(() => {});
+    throw new Error(ladefehlerText(e));
+  }
 }
