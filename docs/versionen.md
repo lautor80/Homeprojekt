@@ -8,7 +8,7 @@ Welcher Stand gerade läuft, zeigt das Portal in der Kopfzeile (Commit und Zeit)
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen |
 | --- | --- | --- | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 19 | 6 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 25 | 7 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 |
@@ -17,9 +17,9 @@ Welcher Stand gerade läuft, zeigt das Portal in der Kopfzeile (Commit und Zeit)
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 07.12.2026 · KW 50 · 19 Änderungen
+07.12.2026 – 07.12.2026 · KW 50 · 25 Änderungen
 
-Schwerpunkte: TC Oberthal 13 · Euroflex 2 · Portalbasis 4
+Schwerpunkte: TC Oberthal 17 · Euroflex 2 · Portalbasis 6
 
 ### TC Oberthal
 
@@ -33,6 +33,9 @@ Schwerpunkte: TC Oberthal 13 · Euroflex 2 · Portalbasis 4
 - 07.12.2026 [#535](https://github.com/lautor80/Homeprojekt/pull/535) Kalender: Medenspiel-Anmeldung nur für gemeldete Spieler
 - 07.12.2026 [#536](https://github.com/lautor80/Homeprojekt/pull/536) Rechnung ohne Hallenbuchung aus Spielbericht; Job „Automatisch zuordnen“
 - 07.12.2026 [#537](https://github.com/lautor80/Homeprojekt/pull/537) Aus Spielbericht: Mannschaft anzeigen, verrechnete Spieltage ausblenden, ohne Einzel/Doppel-Auswahl
+- 07.12.2026 [#539](https://github.com/lautor80/Homeprojekt/pull/539) Aus Spielbericht: Text des Spielberichts als Positionstext
+- 07.12.2026 [#541](https://github.com/lautor80/Homeprojekt/pull/541) Medenspiel: Teilnehmerlisten nach LK sortiert
+- 07.12.2026 [#543](https://github.com/lautor80/Homeprojekt/pull/543) Spielerdaten: Mitgliederliste per Browser-Skript direkt aus nuLiga holen
 
 **Fehlerbehebung**
 
@@ -41,6 +44,7 @@ Schwerpunkte: TC Oberthal 13 · Euroflex 2 · Portalbasis 4
 - 07.12.2026 [#528](https://github.com/lautor80/Homeprojekt/pull/528) FI-Belege: freier Zeitraum – „Datum im Format JJJJ-MM-TT“ behoben
 - 07.12.2026 [#529](https://github.com/lautor80/Homeprojekt/pull/529) FI: Rechnungsbezug unabhängig vom Erlöskonto, Kontierungsvorschlag je Erlöskonto
 - 07.12.2026 [#533](https://github.com/lautor80/Homeprojekt/pull/533) FI: Hallenrechnung nur an 8003 und 8009 anbieten
+- 07.12.2026 [#538](https://github.com/lautor80/Homeprojekt/pull/538) Medenspiel-Anmeldung: namentliche Meldung der Konkurrenz
 
 ### Euroflex
 
@@ -56,6 +60,8 @@ Schwerpunkte: TC Oberthal 13 · Euroflex 2 · Portalbasis 4
 - 07.12.2026 [#518](https://github.com/lautor80/Homeprojekt/pull/518) Claude-Verbrauch je API-Schlüssel in den Einstellungen (je Anwendung getrennt)
 - 07.12.2026 [#519](https://github.com/lautor80/Homeprojekt/pull/519) Claude-Verbrauch: Kosten in USD und geschätztes Guthaben
 - 07.12.2026 [#534](https://github.com/lautor80/Homeprojekt/pull/534) Kalender: Links in der Beschreibung anklickbar
+- 07.12.2026 [#540](https://github.com/lautor80/Homeprojekt/pull/540) Versionsübersicht seit Start (docs/versionen.md) und Version in der Kopfzeile
+- 07.12.2026 [#542](https://github.com/lautor80/Homeprojekt/pull/542) Versionshistorie automatisch nachführen
 
 **Fehlerbehebung**
 
