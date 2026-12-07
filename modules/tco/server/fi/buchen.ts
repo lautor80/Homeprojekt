@@ -5,7 +5,6 @@ import { laufPositionen, laufVerbucht, laufZuruecksetzen } from '../soll/logik.j
 import { rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
 import { periodenPruefen } from './perioden.js';
 import { rueckPositionen, rueckVerbucht, rueckZuruecksetzen } from '../halle/lastschrift.js';
-import { aufteilungPasst } from './vorbelegung.js';
 
 /** Schreibende FI-Logik: Buchen, Storno, Rechnung und Belege zuordnen, Notizen */
 
@@ -13,7 +12,8 @@ export interface Position {
   gkonto: string;
   betrag: number;          // vorzeichenbehaftet wie der Umsatz: + = Eingang auf dem Geldkonto
   text?: string | null;
-  rgnr?: string | null;    // Hallenrechnung (Erfassung mit Gegenkonto 8003; beim Buchen Aufteilung auf die Erlöskonten der Rechnung)
+  /** Hallenrechnung, die diese Position bezahlt – unabhängig vom Erlöskonto. Nur eine einzelne Position auf 8003 teilt das Buchen selbst auf die Erlöskonten der Rechnung auf. */
+  rgnr?: string | null;
   /** nur Vorbelegung im Bankimport: Betrag wird positiv erfasst und vom Erlös abgezogen (SumUp-Gebühren) */
   abzug?: boolean;
   /** intern: Teil einer nach Erlöskonten aufgeteilten Rechnungszahlung (gleiche Nummer = eine Zahlung) */
@@ -115,31 +115,25 @@ export async function umsaetzeBuchen(tx: Db, umsaetze: Umsatz[], benutzer: strin
   }
   const fehler = umsaetze.flatMap((u, i) => pruefen(u, i + 1));
   if (fehler.length) throw new BusinessError(`Bitte folgende Umsätze prüfen:\n${fehler.join('\n')}`);
-  // Hallenrechnung: Zahlung nach den Erlöskonten der Rechnungspositionen aufteilen (Splitbuchung).
-  // Eine einzelne Position auf 8003 wird hier aufgeteilt; eine bereits aufgeteilte Erfassung (Vorbelegung im Bankimport:
-  // je Erlöskonto eine Position mit derselben Rechnung) bleibt mit ihren Texten stehen, muss aber zur Rechnung passen.
+  // Hallenrechnung: Für den Rechnungsbezug ist unerheblich, welche Erlöskonten angesprochen werden – die Rechnung wird
+  // mit der Summe ihrer Positionen ausgeglichen, die Konten bleiben wie erfasst (Vorschlag des Bankimports: je Erlöskonto
+  // der Rechnung eine Position; der Anwender darf Konten und Beträge ändern, der Bezug bleibt).
+  // Einzige Automatik: eine einzelne Position auf 8003 (Erfassung von Hand, „Rechnung wählen“) wird nach den Erlöskonten
+  // der Rechnungspositionen aufgeteilt (Splitbuchung).
   let teilNr = 0;
   for (const u of umsaetze) {
     const jeRechnung = new Map<string, Position[]>();
     for (const p of u.positionen) if (p.rgnr) jeRechnung.set(p.rgnr, [...(jeRechnung.get(p.rgnr) ?? []), p]);
     const ersatz = new Map<Position, Position[]>();
     for (const [rgnr, pos] of jeRechnung) {
-      const teile = await rechnungAufteilung(tx, rgnr);
       const nr = ++teilNr;
-      const wo = `${dat(u.datum)} ${u.text.slice(0, 30)}`;
       if (pos.length === 1 && pos[0].gkonto === '8003') {
         const [p] = pos;
+        const teile = await rechnungAufteilung(tx, rgnr);
         ersatz.set(p, teile.length <= 1
           ? [{ ...p, gkonto: teile[0]?.konto ?? p.gkonto, rgTeil: nr }]
           : zahlungAufteilen(p.betrag, teile).map((t) => ({ ...p, gkonto: t.konto, betrag: t.betrag, rgTeil: nr })));
         continue;
-      }
-      const zahlung = runden(pos.reduce((s, p) => s + p.betrag, 0));
-      const soll = zahlungAufteilen(zahlung, teile.length ? teile : [{ konto: '8003', betrag: zahlung }]);
-      if (!aufteilungPasst(pos, soll)) {
-        throw new BusinessError(`${wo}: Die Aufteilung passt nicht zu den Positionen der Hallenrechnung ${rgnr} `
-          + `(erwartet ${soll.map((t) => `${t.konto}: ${t.betrag.toFixed(2).replace('.', ',')} €`).join(', ')}). `
-          + 'Bitte die Beträge anpassen oder die Rechnung nur an einer Position mit Gegenkonto 8003 wählen – dann teilt das Portal selbst auf.');
       }
       for (const p of pos) ersatz.set(p, [{ ...p, rgTeil: nr }]);
     }
@@ -282,6 +276,26 @@ export async function rechnungVerknuepfen(tx: Db, z: {
       + (rest > 0 ? `, offen ${rest.toFixed(2).replace('.', ',')} €` : rest < 0 ? `, Überzahlung ${(-rest).toFixed(2).replace('.', ',')} €` : '')
       + (beleg ? `, Rechnungs-PDF ${beleg} als Beleg verknüpft` : ''),
   };
+}
+
+/**
+ * Rechnung nachträglich der ganzen Buchung zuordnen – unabhängig davon, auf welchen Erlöskonten (8000–8999) sie gebucht ist.
+ * Zahlbetrag = Summe der Erlöszeilen, die noch keine Rechnung tragen. Trägt noch keine Erlöszeile eine Rechnung, bekommt
+ * die ganze Buchung (auch die Geldkonto-Zeile) den Bezug, sonst nur die freien Erlöszeilen.
+ */
+export async function rechnungZurBuchung(tx: Db, internenr: string, rgnr: string) {
+  const erloes = await tx`
+    select konto, posnr, (coalesce(haben, 0) - coalesce(soll, 0))::float8 as betrag, rgnr_txt from tco.fibuchungen
+     where internenr = ${internenr} and konto ~ '^8[0-9]{3}$' order by konto, posnr`;
+  if (!erloes.length) throw new BusinessError(`Buchung ${internenr} hat keine Zeile auf einem Erlöskonto – eine Rechnung kann nur einem Zahlungseingang zugeordnet werden`);
+  const frei = erloes.filter((z) => !z.rgnr_txt);
+  if (!frei.length) throw new BusinessError(`Buchung ${internenr} ist bereits Rechnung ${[...new Set(erloes.map((z) => z.rgnr_txt))].join(', ')} zugeordnet`);
+  const betrag = runden(frei.reduce((s, z) => s + z.betrag, 0));
+  if (betrag <= 0) throw new BusinessError(`Buchung ${internenr} ist kein Zahlungseingang – eine Rechnung kann nur einem Zahlungseingang zugeordnet werden`);
+  return rechnungVerknuepfen(tx, {
+    internenr, konto: frei[0].konto, posnr: frei[0].posnr, rgnr, betrag,
+    zeilen: frei.length === erloes.length ? null : frei.map((z) => ({ konto: z.konto as string, posnr: z.posnr as number })),
+  });
 }
 
 /** Rechnungszuordnung einer Buchung zurücknehmen (Teilzahlung entfernen, Status neu bestimmen) */

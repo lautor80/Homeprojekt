@@ -1,11 +1,12 @@
 import { runden } from '../format.js';
 
 /**
- * Bankimport: Aufteilung einer Hallenrechnung aus ihren Rechnungspositionen vorbelegen – ohne Datenbank, damit testbar.
+ * Bankimport: Kontierungsvorschlag einer Hallenrechnung aus ihren Rechnungspositionen – ohne Datenbank, damit testbar.
  *
- * Je Erlöskonto der Rechnung eine Position mit der Rechnungsnummer. Hallenmiete (Standard-Erlöskonto) trägt als Text nur
- * die Rechnungsnummer, alle anderen Erlöskonten (z. B. Sonstige Erlöse) die Beschreibung der Rechnungspositionen und die
- * Rechnungsnummer.
+ * Alle Rechnungszeilen werden je Erlöskonto verdichtet: je Konto eine Position mit der Summe und der Rechnungsnummer –
+ * auch wenn die Rechnung nur ein Erlöskonto anspricht und das nicht die Hallenmiete ist (Winterhallenrunde auf 8009).
+ * Hallenmiete (Standard-Erlöskonto) trägt als Text nur die Rechnungsnummer, alle anderen Erlöskonten (z. B. Sonstige
+ * Erlöse) die Beschreibung der Rechnungspositionen und die Rechnungsnummer. Der Rechnungsbezug hängt nicht am Erlöskonto.
  */
 
 export const TEXT_MAX = 60;
@@ -31,11 +32,13 @@ export function vorbelegung(rgnr: string, teile: RechnungsTeil[], positionen: Re
   }));
 }
 
-/** Entspricht eine erfasste Aufteilung (Summe je Konto) der erwarteten Aufteilung der Zahlung? */
-export function aufteilungPasst(positionen: { gkonto: string; betrag: number }[], erwartet: RechnungsTeil[]): boolean {
-  const ist = new Map<string, number>();
-  for (const p of positionen) ist.set(p.gkonto, runden((ist.get(p.gkonto) ?? 0) + p.betrag));
-  const soll = new Map<string, number>();
-  for (const t of erwartet) soll.set(t.konto, runden((soll.get(t.konto) ?? 0) + t.betrag));
-  return ist.size === soll.size && [...soll].every(([k, b]) => ist.get(k) === b);
+/**
+ * Kontierungsvorschlag im Bankimport: je Erlöskonto der Rechnung eine Position (`teile` = Zahlung, bereits auf die
+ * Erlöskonten verteilt). Eine einzelne Position trägt keinen eigenen Text – gebucht wird der Buchungstext des Umsatzes.
+ * `verknuepfen = false` (Rechnung bereits abgeschlossen): Konten aus der Rechnung, aber ohne Rechnungsbezug.
+ */
+export function kontierungsVorschlag(rgnr: string, teile: RechnungsTeil[], positionen: RechnungsPosition[], standard: string,
+  verknuepfen = true): { gkonto: string; betrag: number; text: string | null; rgnr: string | null }[] {
+  const v = vorbelegung(rgnr, teile, positionen, standard);
+  return v.map((p) => ({ gkonto: p.gkonto, betrag: p.betrag, text: v.length > 1 ? p.text : null, rgnr: verknuepfen ? rgnr : null }));
 }

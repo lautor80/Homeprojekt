@@ -24,7 +24,7 @@ import { GeldkontoDialog } from './FiGeldkonto';
 import { TKontenDialog, TKontenSicht } from './FiTKonten';
 import { AblageFlaeche, useAblageZiel } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
-import { F, ZEITRAEUME, betragFarbe, zeitraum, type FiInit, type Liste, type Zeile } from './typen';
+import { F, ZEITRAEUME, betragFarbe, erloes, zeitraum, type FiInit, type Liste, type Zeile } from './typen';
 
 /** Filter bleiben beim Seitenwechsel erhalten; Start: aktueller Monat, Konto 1200 */
 const merk = { zr: 'monat', von: zeitraum('monat')![0], bis: zeitraum('monat')![1], konto: '1200', tab: 'alle' as 'alle' | 'ohne' | 'mit', sicht: 'liste' as 'liste' | 'tkonten' };
@@ -102,7 +102,8 @@ export function FiBelege() {
   async function rechnungWaehlen(z: Zeile, rgnr: string) {
     if (!rgnr || !z.internenr) return;
     try {
-      const r = await api.post<{ text: string; warnungen: string[] }>(`${F}/rechnung`, { internenr: z.internenr, konto: z.konto === '8003' ? z.konto : '8003', posnr: z.konto === '8003' ? z.posnr : 0, rgnr });
+      // Liste eines Erlöskontos: genau diese Zeile. Sonst (Geldkonto): die ganze Buchung – gleich, auf welchen Erlöskonten sie steht
+      const r = await api.post<{ text: string; warnungen: string[] }>(`${F}/rechnung`, erloes(z.konto) ? { internenr: z.internenr, konto: z.konto, posnr: z.posnr, rgnr } : { internenr: z.internenr, rgnr });
       setOk(r.text);
       if (r.warnungen.length) setError(r.warnungen.join('\n'));
       neuLaden();
@@ -190,8 +191,8 @@ export function FiBelege() {
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (z.rgnr_txt) return <Link onClick={() => setZahlRg(z.rgnr_txt)}>{z.rgnr_txt}</Link>;
-        if (!z.hallenmiete || !z.internenr || z.storniert || z.stornoZu || !buchen || z.betrag === 0) return '';
-        if ((z.konto === '8003' ? z.betrag > 0 : z.betrag < 0)) return ''; // nur Zahlungseingänge
+        if (!z.rechnungMoeglich || !z.internenr || z.storniert || z.stornoZu || !buchen || z.betrag === 0) return '';
+        if ((erloes(z.konto) ? z.betrag > 0 : z.betrag < 0)) return ''; // nur Zahlungseingänge
         return (
           <Select style={{ width: '100%' }} onChange={(e) => rechnungWaehlen(z, (e.detail.selectedOption as HTMLElement).dataset.key ?? '')}>
             <Option data-key="" selected>Rechnung zuordnen …</Option>
