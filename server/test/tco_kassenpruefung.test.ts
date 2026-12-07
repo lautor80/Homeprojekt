@@ -1,0 +1,172 @@
+/**
+ * Integrationstest „Kassenprüfung“ (Finanzen): Prüfung je Geschäftsjahr, Salden der Geldkonten festhalten und abgleichen,
+ * Stichprobe (größte Beträge, Zufall, von Hand), Belege prüfen und beanstanden, Feststellungen mit Stellungnahme, Abschluss
+ * nur bei vollständiger Prüfung, Sperre nach dem Abschluss, Prüfbericht als PDF, Rechte – und: die Buchhaltung bleibt unverändert.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
+process.env.DATABASE_URL = url;
+process.env.PORTAL_MODULES = 'tco';
+
+const { sql } = await import('../src/db.js');
+const { migrate } = await import('../src/migrate.js');
+const { activeModules } = await import('../src/modules.js');
+const { buildApp } = await import('../src/app.js');
+
+let app: Awaited<ReturnType<typeof buildApp>>;
+function client() {
+  let cookie = '';
+  const c = async (method: string, path: string, payload?: unknown) => {
+    const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { cookie, 'x-portal-request': '1' } });
+    const set = res.headers['set-cookie'];
+    if (set) cookie = (Array.isArray(set) ? set : [set]).map((x) => x.split(';')[0]).join('; ');
+    const ct = String(res.headers['content-type'] ?? '');
+    return { status: res.statusCode, body: ct.includes('json') ? JSON.parse(res.body) : res.body, roh: res.rawPayload };
+  };
+  return c;
+}
+const admin = client();
+const KP = '/api/m/tco/kassenpruefung';
+/** geprüft wird das Vorjahr */
+const J = new Date().getFullYear() - 1;
+let id = 0;
+type Beleg = { id: number; internenr: string; betrag: number; grund_text: string; ergebnis: string };
+const lesen = async () => { const r = await admin('GET', `${KP}/${id}`); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
+const buchungen = async () => (await sql`select count(*)::int as n, coalesce(sum(coalesce(soll, 0) - coalesce(haben, 0)), 0)::float8 as s from tco.fibuchungen`)[0];
+
+before(async () => {
+  await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
+                    drop table if exists public.schema_migrations;`);
+  await migrate(activeModules(), () => {});
+  app = await buildApp({ logger: false });
+  await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1200', 'Bank', 'BA'), ('1000', 'Kasse', 'BK'), ('8003', 'Hallenmiete', null), ('4970', 'Kosten des Geldverkehrs', null)`;
+  const b = (nr: string, konto: string, pos: number, tag: string, text: string, soll: number | null, haben: number | null) =>
+    sql`insert into tco.fibuchungen (internenr, konto, posnr, jahr, monat, datum, text, betrag, soll, haben)
+        values (${nr}, ${konto}, ${pos}, ${J}, ${Number(tag.slice(0, 2))}, ${`${J}-${tag}`}, ${text}, ${soll ?? haben}, ${soll}, ${haben})`;
+  await b('KP001', '1200', 1, '02-10', 'Hallenmiete Februar', 500, null); await b('KP001', '8003', 2, '02-10', 'Hallenmiete Februar', null, 500);
+  await b('KP002', '1200', 1, '03-05', 'Kontoführung', null, 120.5); await b('KP002', '4970', 2, '03-05', 'Kontoführung', 120.5, null);
+  await b('KP003', '1000', 1, '04-01', 'Barverkauf', 30, null); await b('KP003', '8003', 2, '04-01', 'Barverkauf', null, 30);
+  await b('KP004', '1200', 1, '06-15', 'Kleinbetrag', 20, null); await b('KP004', '8003', 2, '06-15', 'Kleinbetrag', null, 20);
+  await b('KP005', '1200', 1, '09-30', 'Sandlieferung', null, 900); await b('KP005', '4970', 2, '09-30', 'Sandlieferung', 900, null);
+});
+after(async () => { await app?.close(); await sql.end(); });
+
+test('Prüfung anlegen: je Jahr eine, Salden der Geldkonten zum 31.12. festgehalten; Rechte', async () => {
+  let r = await admin('GET', KP);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.pruefungen, r.body.jahre, r.body.darf_pruefen], [[], [J], true]);
+  assert.match((await admin('POST', KP, { jahr: J + 2 })).body.message, /noch nicht begonnen/);
+  r = await admin('POST', KP, { jahr: J, pruefer: '' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  id = r.body.id;
+  assert.match((await admin('POST', KP, { jahr: J })).body.message, /schon eine Kassenprüfung/);
+  const d = await lesen();
+  assert.deepEqual(d.bestaende.map((x: any) => [x.konto, x.name, x.saldo_portal, x.saldo_beleg, x.stimmt]), [['1000', 'Kasse', 30, null, null], ['1200', 'Bank', -500.5, null, null]]);
+  assert.deepEqual([d.status, d.belege_im_jahr, d.belege.length, d.fortschritt.bestaende_offen], ['OFFEN', 5, 0, 2]);
+  assert.deepEqual((await admin('GET', KP)).body.jahre, [], 'das Jahr hat jetzt eine Prüfung');
+
+  // Mitglied ohne Recht sieht nichts
+  assert.equal((await admin('POST', '/api/admin/users', { username: 'kp-mitglied', displayName: 'kp', password: 'start-passwort', roles: ['MITGLIED'] })).status, 200);
+  const m = client();
+  assert.equal((await m('POST', '/api/auth/login', { username: 'kp-mitglied', password: 'start-passwort' })).status, 200);
+  assert.equal((await m('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
+  assert.equal((await m('GET', KP)).status, 403);
+  assert.equal((await m('GET', `${KP}/${id}`)).status, 403);
+  assert.equal((await m('POST', `${KP}/${id}/stichprobe`, { groesste: 1, zufall: 1 })).status, 403);
+});
+
+test('Bestände abgleichen: stimmt auf den Cent, Abweichung mit Differenz und Bemerkung', async () => {
+  assert.equal((await admin('PUT', `${KP}/${id}/bestaende/1200`, { saldo_beleg: '-500,50' })).status, 200);
+  assert.equal((await admin('PUT', `${KP}/${id}/bestaende/1000`, { saldo_beleg: 25, bemerkung: 'Kasse gezählt' })).status, 200);
+  assert.equal((await admin('PUT', `${KP}/${id}/bestaende/9999`, { saldo_beleg: 1 })).status, 404);
+  const d = await lesen();
+  assert.deepEqual(d.bestaende.map((x: any) => [x.konto, x.saldo_beleg, x.stimmt, x.differenz, x.bemerkung]), [['1000', 25, false, -5, 'Kasse gezählt'], ['1200', -500.5, true, 0, null]]);
+  assert.deepEqual([d.fortschritt.bestaende_offen, d.fortschritt.bestaende_abweichend], [0, 1]);
+});
+
+test('Stichprobe: größte Beträge und Zufall, Beleg von Hand, nichts doppelt', async () => {
+  let r = await admin('POST', `${KP}/${id}/stichprobe`, { groesste: 0, zufall: 0 });
+  assert.equal(r.status, 400);
+  r = await admin('POST', `${KP}/${id}/stichprobe`, { groesste: 2, zufall: 1 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /3 Belege in die Stichprobe genommen \(5 Belege im Jahr\)/);
+  let d = await lesen();
+  const gross = (d.belege as Beleg[]).filter((b) => b.grund_text === 'hoher Betrag').map((b) => [b.internenr, b.betrag]).sort();
+  assert.deepEqual(gross, [['KP001', 500], ['KP005', -900]]);
+  assert.equal((d.belege as Beleg[]).filter((b) => b.grund_text === 'Zufall').length, 1);
+  const fehlt = ['KP002', 'KP003', 'KP004'].filter((n) => !(d.belege as Beleg[]).some((b) => b.internenr === n));
+  assert.equal(fehlt.length, 2);
+  assert.match((await admin('POST', `${KP}/${id}/belege`, { internenr: fehlt[0] })).body.text, /in die Stichprobe genommen/);
+  assert.match((await admin('POST', `${KP}/${id}/belege`, { internenr: fehlt[0] })).body.text, /schon in der Stichprobe/);
+  assert.equal((await admin('POST', `${KP}/${id}/belege`, { internenr: 'GIBTSNICHT' })).status, 404);
+  d = await lesen();
+  assert.equal(d.belege.length, 4);
+  assert.equal(new Set((d.belege as Beleg[]).map((b) => b.internenr)).size, 4);
+  // ein ungeprüfter Beleg lässt sich wieder herausnehmen
+  const hand = (d.belege as Beleg[]).find((b) => b.internenr === fehlt[0])!;
+  assert.equal((await admin('DELETE', `${KP}/belege/${hand.id}`)).status, 200);
+  assert.equal((await lesen()).belege.length, 3);
+});
+
+test('Prüfen, Feststellungen, Abschluss nur bei vollständiger Prüfung; danach gesperrt; Bericht als PDF', async () => {
+  const vorher = await buchungen();
+  let r = await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'OHNE', entlastung: true });
+  assert.match(r.body.message, /Namen der Kassenprüfer/);
+  assert.equal((await admin('PUT', `${KP}/${id}`, { pruefer: 'P. Rüfer, K. Ontrolle', datum: `${J + 1}-02-01`, bericht: 'Die Belege lagen vollständig vor.' })).status, 200);
+  assert.match((await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'OHNE', entlastung: true })).body.message, /noch nicht geprüft/);
+
+  const belege = (await lesen()).belege as Beleg[];
+  const [erster, ...rest] = belege;
+  for (const b of rest) assert.equal((await admin('PUT', `${KP}/belege/${b.id}`, { ergebnis: 'OK' })).status, 200);
+  assert.match((await admin('PUT', `${KP}/belege/${erster.id}`, { ergebnis: 'BEANSTANDET' })).body.message, /was beanstandet wird/);
+  assert.equal((await admin('PUT', `${KP}/belege/${erster.id}`, { ergebnis: 'BEANSTANDET', bemerkung: 'Rechnung fehlt' })).status, 200);
+  assert.match((await admin('DELETE', `${KP}/belege/${erster.id}`)).body.message, /Geprüfte Belege bleiben/);
+
+  r = await admin('POST', `${KP}/${id}/feststellungen`, { text: 'Zu KP-Beleg fehlt die Rechnung', schwere: 'MANGEL' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const fid = r.body.id as number;
+  let d = await lesen();
+  assert.deepEqual([d.fortschritt.belege_offen, d.fortschritt.belege_beanstandet, d.fortschritt.maengel_offen], [0, 1, 1]);
+
+  assert.match((await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'OHNE', entlastung: true })).body.message, /passt nicht/);
+  r = await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'MIT', entlastung: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  d = await lesen();
+  assert.deepEqual([d.status, d.ergebnis, d.entlastung, d.abgeschlossen_von], ['ABGESCHLOSSEN', 'MIT', true, 'Admin']);
+
+  // abgeschlossen: Prüfer ändern nichts mehr, der Kassenwart nimmt weiter Stellung
+  assert.match((await admin('PUT', `${KP}/belege/${erster.id}`, { ergebnis: 'OK' })).body.message, /abgeschlossen/);
+  assert.match((await admin('POST', `${KP}/${id}/stichprobe`, { groesste: 1, zufall: 0 })).body.message, /abgeschlossen/);
+  assert.equal((await admin('PUT', `${KP}/feststellungen/${fid}/stellungnahme`, { stellungnahme: 'Rechnung nachgereicht am 10.02.' })).status, 200);
+  assert.equal((await lesen()).feststellungen[0].stellungnahme, 'Rechnung nachgereicht am 10.02.');
+
+  const pdf = await admin('GET', `${KP}/${id}/pdf`);
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.roh.subarray(0, 4).toString(), '%PDF');
+
+  // wieder öffnen; löschen geht nicht mehr, sobald Belege geprüft sind
+  assert.equal((await admin('POST', `${KP}/${id}/oeffnen`, {})).status, 200);
+  assert.equal((await lesen()).status, 'OFFEN');
+  assert.match((await admin('DELETE', `${KP}/${id}`)).body.message, /schon Belege geprüft/);
+  assert.ok((await admin('GET', `/api/audit/object/KASSENPRUEFUNG/${id}`)).body.length >= 5, 'Änderungsbelege');
+  assert.deepEqual(await buchungen(), vorher, 'die Buchhaltung bleibt unverändert');
+});
+
+test('Funktionstrennung: Buchen bzw. Einziehen und Prüfen in einer Rolle meldet die Rollenprüfung', async () => {
+  const { permissionCatalog } = await import('../src/modules.js');
+  const { coreKonflikte, rollenPruefen } = await import('../src/rollenpruefung.js');
+  const konflikte = [...coreKonflikte, ...activeModules().flatMap((m) => m.rechteKonflikte ?? [])];
+  const rolle = (id: string, permissions: string[]) => ({ id, name: id, permissions, userCount: 1 });
+  const befunde = rollenPruefen([
+    rolle('ALLES', ['tco.kassenpruefung:display', 'tco.kassenpruefung:pruefen', 'tco.fi:display', 'tco.fi:buchen']),
+    rolle('PRUEFER', ['tco.kassenpruefung:display', 'tco.kassenpruefung:pruefen']),
+  ], permissionCatalog(), konflikte, []);
+  const trennung = befunde.filter((b) => b.art === 'TRENNUNG');
+  assert.equal(trennung.length, 1, JSON.stringify(befunde));
+  assert.deepEqual(trennung[0].rollen, ['ALLES']);
+  assert.match(trennung[0].text, /buchen und die Kasse selbst prüfen/);
+});

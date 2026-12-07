@@ -21,7 +21,7 @@ flowchart LR
       B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenschlüssel<br/>Serienbuchung<br/>Platzverwaltung<br/>Produkte und Preise"]
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch"]
       B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände<br/>Inventar"]
-      B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
+      B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Kassenprüfung<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
       B_Dokumente["<b>Dokumente</b><br/>Dokumenteneingang<br/>Dokumenten-Upload"]
     end
     AUTH["1 · Anmeldung & Rollen<br/>core.users · Sessions"]
@@ -128,6 +128,7 @@ flowchart LR
 | Finanzen | Beitragsforecast | `/tco/forecast` | `tco.forecast:display` | Hochrechnung der Beitragseinnahmen |
 | Finanzen | Einnahmen und Ausgaben | `/tco/finanz` | `tco.finanz:display` | Jahresübersicht, Geldkonten, Liquidität |
 | Finanzen | Jahresabschluss | `/tco/abschluss` | `tco.abschluss:display` | EAR, Vermögensübersicht, Anlagevermögen |
+| Finanzen | Kassenprüfung | `/tco/kassenpruefung` | `tco.kassenpruefung:display` | Bestände, Stichprobe der Belege, Feststellungen und Prüfbericht |
 | Finanzen | Haushaltsplan | `/tco/haushalt` | `tco.haushalt:display` | Budget je Konto, Soll-Ist, Liquidität, Vorhaben |
 | Finanzen | Projekte | `/tco/projekte` | `tco.projekte:display` | Kosten, Termine (Gantt), Arbeitseinsatz, Material, Projektantrag |
 | Finanzen | Zuwendungsbestätigungen | `/tco/zuwendung` | `tco.zuwendung:display` | Spendenbescheinigungen: Einzel, Sammel, Jahreslauf |
@@ -232,6 +233,7 @@ flowchart LR
 | jt | 31 |
 | jubilaeen | 14 |
 | kalender | 32 |
+| kassenpruefung | 18 |
 | konten | 5 |
 | lsvs | 9 |
 | mahnung | 16 |

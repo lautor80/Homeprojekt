@@ -83,6 +83,7 @@ const ZugaengeApp = nachSeite(() => import('./platz/ZugaengeApp'), 'ZugaengeApp'
 const MeineDatenApp = nachSeite(() => import('./platz/MeineDaten'), 'MeineDatenApp');
 const MeineZeitenApp = nachSeite(() => import('./projekte/MeineZeitenApp'), 'MeineZeitenApp');
 const Jahresabschluss = nachSeite(() => import('./abschluss/Jahresabschluss'), 'Jahresabschluss');
+const Kassenpruefung = nachSeite(() => import('./kassenpruefung/Kassenpruefung'), 'Kassenpruefung');
 const Haushaltsplan = nachSeite(() => import('./haushalt/Haushaltsplan'), 'Haushaltsplan');
 const Projektplanung = nachSeite(() => import('./projekte/Projektplanung'), 'Projektplanung');
 const PlatzBuchen = nachSeite(() => import('./platz/PlatzBuchen'), 'PlatzBuchen');
@@ -310,6 +311,7 @@ const mod: WebModule = {
             { text: 'Beitragsforecast', icon: 'trend-up', path: '/tco/forecast', permission: 'tco.forecast:display' },
             { text: 'Einnahmen und Ausgaben', icon: 'bar-chart', path: '/tco/finanz', permission: 'tco.finanz:display' },
             { text: 'Jahresabschluss', icon: 'expense-report', path: '/tco/abschluss', permission: 'tco.abschluss:display' },
+            { text: 'Kassenprüfung', icon: 'validate', path: '/tco/kassenpruefung', permission: 'tco.kassenpruefung:display' },
             { text: 'Haushaltsplan', icon: 'simulate', path: '/tco/haushalt', permission: 'tco.haushalt:display' },
             { text: 'Projekte', icon: 'gantt-bars', path: '/tco/projekte', permission: 'tco.projekte:display' },
             { text: 'Zuwendungsbestätigungen', icon: 'signature', path: '/tco/zuwendung', permission: 'tco.zuwendung:display' },
@@ -393,6 +395,7 @@ const mod: WebModule = {
     // alte Adresse (Arbeitsvorrat, Lesezeichen): dieselbe App, Reiter Registrierungen → Mitglieder
     { path: '/tco/registrierungen', component: ZugaengeApp, permission: 'tco.registrierung:mitglied' },
     { path: '/tco/abschluss', component: Jahresabschluss, permission: 'tco.abschluss:display' },
+    { path: '/tco/kassenpruefung', component: Kassenpruefung, permission: 'tco.kassenpruefung:display' },
     { path: '/tco/haushalt', component: Haushaltsplan, permission: 'tco.haushalt:display' },
     { path: '/tco/projekte', component: Projektplanung, permission: 'tco.projekte:display' },
     { path: '/tco/zuwendung', component: Zuwendung, permission: 'tco.zuwendung:display' },
@@ -478,6 +481,7 @@ const mod: WebModule = {
     { text: 'Beitragsforecast', subtitle: 'Hochrechnung der Beitragseinnahmen', icon: 'trend-up', path: '/tco/forecast', permission: 'tco.forecast:display' },
     { text: 'Einnahmen und Ausgaben', subtitle: 'Jahresübersicht, Geldkonten, Liquidität', icon: 'bar-chart', path: '/tco/finanz', permission: 'tco.finanz:display' },
     { text: 'Jahresabschluss', subtitle: 'EAR, Vermögensübersicht, Anlagevermögen', icon: 'expense-report', path: '/tco/abschluss', permission: 'tco.abschluss:display' },
+    { text: 'Kassenprüfung', subtitle: 'Bestände, Stichprobe der Belege, Feststellungen und Prüfbericht', icon: 'validate', path: '/tco/kassenpruefung', permission: 'tco.kassenpruefung:display' },
     { text: 'Haushaltsplan', subtitle: 'Budget je Konto, Soll-Ist, Liquidität, Vorhaben', icon: 'simulate', path: '/tco/haushalt', permission: 'tco.haushalt:display', kpi: kpiHaushalt },
     { text: 'Projekte', subtitle: 'Kosten, Termine (Gantt), Arbeitseinsatz, Material, Projektantrag', icon: 'gantt-bars', path: '/tco/projekte', permission: 'tco.projekte:display' },
     { text: 'Zuwendungsbestätigungen', subtitle: 'Spendenbescheinigungen: Einzel, Sammel, Jahreslauf', icon: 'signature', path: '/tco/zuwendung', permission: 'tco.zuwendung:display' },
