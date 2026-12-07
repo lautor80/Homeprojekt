@@ -3,8 +3,8 @@ import { BusinessError } from '../errors.js';
 import { activeModules } from '../modules.js';
 import { rechtAbgeschaltet } from '../funktionsschalter.js';
 import {
-  abrufZeitraum, adminSchluesselFehler, apiFehlerText, kiRecht, tokens, zeilenAusBericht,
-  type BerichtBucket, type VerbrauchZeile,
+  abrufZeitraum, adminSchluesselFehler, apiFehlerText, guthabenBerechnen, guthabenFehler, kiRecht, kostenUsd, tokens, zeilenAusBericht,
+  type BerichtBucket, type GuthabenEinstellung, type GuthabenStand, type VerbrauchZeile,
 } from './kiverbrauch-logik.js';
 
 /**
@@ -30,11 +30,36 @@ export function kiModulPruefen(modul: string) {
   return m;
 }
 
-export interface Zugang { modul: string; admin_secret: string | null; api_keys: string[]; abgerufen_am: Date | null; abruf_fehler: string | null }
+export interface Zugang {
+  modul: string; admin_secret: string | null; api_keys: string[]; abgerufen_am: Date | null; abruf_fehler: string | null;
+  guthaben: GuthabenEinstellung;
+}
 
 export async function zugangLesen(modul: string, db: Tx = sql as unknown as Tx): Promise<Zugang> {
-  const [r] = await db`select modul, admin_secret, api_keys, abgerufen_am, abruf_fehler from core.ki_zugang where modul = ${modul}`;
-  return r ? (r as unknown as Zugang) : { modul, admin_secret: null, api_keys: [], abgerufen_am: null, abruf_fehler: null };
+  const [zeile] = await db`select modul, admin_secret, api_keys, abgerufen_am, abruf_fehler,
+                              to_char(guthaben_start_datum, 'YYYY-MM-DD') as start_datum, guthaben_start_usd::float8 as start_betrag,
+                              aufladung_schwelle_usd::float8 as schwelle, aufladung_ziel_usd::float8 as ziel
+                       from core.ki_zugang where modul = ${modul}`;
+  const r = zeile as Record<string, any> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (!r) {
+    return { modul, admin_secret: null, api_keys: [], abgerufen_am: null, abruf_fehler: null,
+      guthaben: { startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null } };
+  }
+  return {
+    modul, admin_secret: r.admin_secret, api_keys: r.api_keys, abgerufen_am: r.abgerufen_am, abruf_fehler: r.abruf_fehler,
+    guthaben: { startDatum: r.start_datum ?? null, startBetrag: r.start_betrag ?? null, aufladungSchwelle: r.schwelle ?? null, aufladungZiel: r.ziel ?? null },
+  };
+}
+
+/** Startguthaben und automatische Aufladung sichern (alles leer = kein Guthaben führen) */
+export async function guthabenSpeichern(tx: Tx, modul: string, g: GuthabenEinstellung, wer: string): Promise<void> {
+  const f = guthabenFehler(g);
+  if (f) throw new BusinessError(f);
+  await tx`insert into core.ki_zugang (modul, guthaben_start_datum, guthaben_start_usd, aufladung_schwelle_usd, aufladung_ziel_usd, geaendert_am, geaendert_von)
+           values (${modul}, ${g.startDatum}::date, ${g.startBetrag}, ${g.aufladungSchwelle}, ${g.aufladungZiel}, now(), ${wer})
+           on conflict (modul) do update set guthaben_start_datum = excluded.guthaben_start_datum, guthaben_start_usd = excluded.guthaben_start_usd,
+             aufladung_schwelle_usd = excluded.aufladung_schwelle_usd, aufladung_ziel_usd = excluded.aufladung_ziel_usd,
+             geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
 }
 
 export async function zugangSpeichern(tx: Tx, modul: string, e: { adminKey?: string | null; apiKeys: string[] }, wer: string): Promise<void> {
@@ -141,24 +166,63 @@ export async function automatischAbrufbar(): Promise<string[]> {
   return kiModule().filter((m) => mit.has(m.id) && (m.kiAbrufAktiv?.() ?? true) && !rechtAbgeschaltet(kiRecht(m.id, 'edit'))).map((m) => m.id);
 }
 
+type Summen = { input: number; output: number; cache_schreiben: number; cache_lesen: number; summe: number };
+/** kosten: USD zu Listenpreisen (null = kein Modell mit Preis); ohnePreis: Tokens von Modellen ohne Preis (nicht in den Kosten) */
+type MitKosten = { kosten: number | null; ohnePreis: number };
+
 export interface Auswertung {
-  schluessel: { api_key_id: string; api_key_name: string | null; input: number; output: number; cache_schreiben: number; cache_lesen: number; summe: number }[];
-  modelle: { modell: string; input: number; output: number; cache_schreiben: number; cache_lesen: number; summe: number }[];
-  tage: { tag: string; summe: number }[];
+  schluessel: (Summen & MitKosten & { api_key_id: string; api_key_name: string | null })[];
+  modelle: (Summen & MitKosten & { modell: string })[];
+  tage: { tag: string; summe: number; kosten: number }[];
+  kosten: number;
+  ohnePreis: string[];
+  guthaben: GuthabenStand | null;
 }
 
-/** Verbrauch der Anwendung im Zeitraum [von, bis] (Tage einschließlich) – je Schlüssel, je Modell und je Tag */
-export async function auswerten(modul: string, von: string, bis: string): Promise<Auswertung> {
-  const summe = sql`sum(input + output + cache_schreiben + cache_lesen)::float8`;
-  const basis = sql`from core.ki_verbrauch where modul = ${modul} and tag between ${von}::date and ${bis}::date`;
-  const [schluessel, modelle, tage] = await Promise.all([
-    sql`select api_key_id, max(api_key_name) as api_key_name, sum(input)::float8 as input, sum(output)::float8 as output,
-               sum(cache_schreiben)::float8 as cache_schreiben, sum(cache_lesen)::float8 as cache_lesen, ${summe} as summe
-        ${basis} group by api_key_id order by summe desc`,
-    sql`select modell, sum(input)::float8 as input, sum(output)::float8 as output,
-               sum(cache_schreiben)::float8 as cache_schreiben, sum(cache_lesen)::float8 as cache_lesen, ${summe} as summe
-        ${basis} group by modell order by summe desc`,
-    sql`select to_char(tag, 'YYYY-MM-DD') as tag, ${summe} as summe ${basis} group by tag order by tag`,
+interface Roh { tag: string; api_key_id: string; api_key_name: string | null; modell: string; input: number; output: number; cache_schreiben: number; cache_lesen: number }
+
+/** Summen und Kosten je Gruppe aus Rohzeilen (Tag × Schlüssel × Modell) */
+function gruppieren<K extends string>(zeilen: Roh[], schluessel: (z: Roh) => K) {
+  const out = new Map<K, Summen & MitKosten & { erste: Roh }>();
+  for (const z of zeilen) {
+    const k = schluessel(z);
+    const g = out.get(k) ?? { input: 0, output: 0, cache_schreiben: 0, cache_lesen: 0, summe: 0, kosten: null, ohnePreis: 0, erste: z };
+    const summe = z.input + z.output + z.cache_schreiben + z.cache_lesen;
+    g.input += z.input; g.output += z.output; g.cache_schreiben += z.cache_schreiben; g.cache_lesen += z.cache_lesen; g.summe += summe;
+    if (!g.erste.api_key_name && z.api_key_name) g.erste = z;
+    const k$ = kostenUsd(z.modell, z);
+    if (k$ == null) g.ohnePreis += summe; else g.kosten = (g.kosten ?? 0) + k$;
+    out.set(k, g);
+  }
+  return [...out.values()];
+}
+
+const rohLesen = (modul: string, von: string, bis: string) => sql`
+  select to_char(tag, 'YYYY-MM-DD') as tag, api_key_id, api_key_name, modell, input::float8 as input, output::float8 as output,
+         cache_schreiben::float8 as cache_schreiben, cache_lesen::float8 as cache_lesen
+  from core.ki_verbrauch where modul = ${modul} and tag between ${von}::date and ${bis}::date order by tag` as unknown as Promise<Roh[]>;
+
+/**
+ * Verbrauch der Anwendung im Zeitraum [von, bis] (Tage einschließlich) – je Schlüssel, je Modell und je Tag, jeweils mit
+ * Kosten in USD zu Listenpreisen. Dazu das geschätzte Guthaben (unabhängig vom Zeitraum: vom Startdatum bis heute).
+ */
+export async function auswerten(modul: string, von: string, bis: string, heute = new Date().toISOString().slice(0, 10)): Promise<Auswertung> {
+  const z = await zugangLesen(modul);
+  const [roh, seitStart] = await Promise.all([
+    rohLesen(modul, von, bis),
+    z.guthaben.startDatum ? rohLesen(modul, z.guthaben.startDatum, heute > z.guthaben.startDatum ? heute : z.guthaben.startDatum) : Promise.resolve([] as Roh[]),
   ]);
-  return { schluessel, modelle, tage } as unknown as Auswertung;
+  const ohne = ({ erste: _e, ...r }: Summen & MitKosten & { erste: Roh }) => r;
+  const schluessel = gruppieren(roh, (x) => x.api_key_id)
+    .map((g) => ({ api_key_id: g.erste.api_key_id, api_key_name: g.erste.api_key_name, ...ohne(g) }))
+    .sort((a, b) => b.summe - a.summe);
+  const modelle = gruppieren(roh, (x) => x.modell).map((g) => ({ modell: g.erste.modell, ...ohne(g) })).sort((a, b) => b.summe - a.summe);
+  const tage = gruppieren(roh, (x) => x.tag).map((g) => ({ tag: g.erste.tag, summe: g.summe, kosten: g.kosten ?? 0 }));
+  const kostenJeTag = gruppieren(seitStart, (x) => x.tag).map((g) => ({ tag: g.erste.tag, kosten: g.kosten ?? 0 }));
+  return {
+    schluessel, modelle, tage,
+    kosten: modelle.reduce((s, m) => s + (m.kosten ?? 0), 0),
+    ohnePreis: modelle.filter((m) => m.ohnePreis > 0).map((m) => m.modell),
+    guthaben: guthabenBerechnen(z.guthaben, kostenJeTag),
+  };
 }
