@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 33 | 8 | 0 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 34 | 8 | 0 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 07.12.2026 · KW 50 · 33 Änderungen
+07.12.2026 – 07.12.2026 · KW 50 · 34 Änderungen
 
-Schwerpunkte: TC Oberthal 21 · Euroflex 2 · Vermietung 1 · Portalbasis 9
+Schwerpunkte: TC Oberthal 22 · Euroflex 2 · Vermietung 1 · Portalbasis 9
 
 ### TC Oberthal
 
@@ -39,6 +39,7 @@ Schwerpunkte: TC Oberthal 21 · Euroflex 2 · Vermietung 1 · Portalbasis 9
 - 07.12.2026 [#545](https://github.com/lautor80/Homeprojekt/pull/545) Clubhausabrechnung: Getränke und Preise direkt pflegen
 - 07.12.2026 [#547](https://github.com/lautor80/Homeprojekt/pull/547) Spielberichte: alte Spieltage ohne Ergebnis ausblenden
 - 07.12.2026 [#548](https://github.com/lautor80/Homeprojekt/pull/548) Job „Geburtstagsglückwünsche per E-Mail“ unter Mitglieder
+- 07.12.2026 [#553](https://github.com/lautor80/Homeprojekt/pull/553) Clubhausabrechnung: Job „Aus Belegen anlegen“, Produktliste für n8n, Originaltext im PDF (#521)
 
 **Fehlerbehebung**
 
