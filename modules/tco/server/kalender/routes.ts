@@ -14,6 +14,7 @@ import {
 import { einladungSenden, einladungVermerken, einladungVorschau, terminText } from './einladung.js';
 import { PUSH, pushAnMitglieder } from '../push.js';
 import { gruppeZurLiga, spielplanEvent, spielplanLesen } from './spielplan.js';
+import { nuligaVereine } from './nuliga-spielplan.js';
 import { berichtLesen } from '../sport/spielbericht.js';
 import { meldelistenPdf, meldelistenTitel } from '../sport/meldelisten-pdf.js';
 import { eventRegelnAnwenden, eventRegelnLesen, eventRegelnSpeichern, eventsMasseAendern, gruppeNachRegeln, REGEL_FELDER, type RegelFeld } from './zuordnung.js';
@@ -65,6 +66,20 @@ export async function spieltagZumTermin(db: Db, eventId: number): Promise<number
 export async function kalenderRoutes(app: FastifyInstance) {
   const lesen = { preHandler: eine(P_KAL.anmelden, P_KAL.edit) };
   const pflege = { preHandler: requireAuth(P_KAL.edit) };
+
+  // nuLiga-Vereine, deren Spielpläne der Job „Medenspiele aus nuLiga übernehmen“ liest (TC Oberthal, SG …)
+  app.get('/kalender/nuliga-vereine', pflege, async () => {
+    const [v] = await DB`select nuliga_vereine from tco.verein where id = 1`;
+    return { text: String(v?.nuliga_vereine ?? ''), vereine: nuligaVereine(v?.nuliga_vereine as string | null) };
+  });
+  app.put('/kalender/nuliga-vereine', pflege, async (req) => {
+    const d = z.object({ text: z.string().max(2000) }).parse(req.body);
+    if (!d.text.trim()) throw new BusinessError('Bitte mindestens eine nuLiga-Vereinsnummer eintragen (TC Oberthal: 223).');
+    const vereine = nuligaVereine(d.text);
+    const text = vereine.join(', ');
+    await change(req, (tx) => tx`update tco.verein set nuliga_vereine = ${text}, updated_at = now() where id = 1`);
+    return { text, vereine };
+  });
 
   app.get('/kalender', lesen, async (req) => {
     // `familie` wird noch angenommen (alte Lesezeichen), wirkt aber nicht mehr: die Familie ist immer dabei

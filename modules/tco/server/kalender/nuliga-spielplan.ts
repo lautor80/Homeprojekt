@@ -15,6 +15,20 @@ export const NULIGA_BASIS = 'https://stb.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.
 /** interne nuLiga-Nummer des TC Oberthal (nicht die Vereinsnummer 128) */
 export const NULIGA_CLUB = '223';
 
+/**
+ * Zu lesende nuLiga-Vereine aus der Einstellung (Vereinskalender → „nuLiga-Vereine“): interne nuLiga-Nummern (club=…),
+ * getrennt durch Komma, Semikolon, Leerzeichen oder Zeilenumbruch; eine eingefügte nuLiga-Adresse zählt mit ihrer
+ * club-Nummer. Doppelte fallen weg. Leer oder nichts Lesbares: nur der TC Oberthal.
+ */
+export function nuligaVereine(text: string | null | undefined): string[] {
+  const out: string[] = [];
+  for (const t of String(text ?? '').split(/[\s,;]+/)) {
+    const nr = /[?&]club=(\d+)/i.exec(t)?.[1] ?? (/^\d{1,9}$/.test(t) ? t : null);
+    if (nr && !out.includes(String(Number(nr)))) out.push(String(Number(nr)));
+  }
+  return out.length ? out : [NULIGA_CLUB];
+}
+
 export interface NuMannschaft {
   /** nuLiga-Id der Mannschaft (selectedTeamId) */
   id: string;

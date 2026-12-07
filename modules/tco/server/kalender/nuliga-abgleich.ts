@@ -12,6 +12,10 @@
  * - Verlegt: Kalendereintrag und Sperre wandern mit. Zurückgezogen oder nicht mehr im Spielplan: Eintrag abgesagt, Sperre inaktiv.
  * - Von Hand geänderte Plätze einer Sperre bleiben, solange es genug sind und sie nicht anderweitig belegt sind.
  * - Bestehende Buchungen werden nie storniert – Konflikte stehen im Laufprotokoll.
+ * - Mehrere nuLiga-Vereine (Einstellung „nuLiga-Vereine“, z. B. die SG Altenkessel/Oberthal): je Verein wird dessen
+ *   eigene Seite gelesen und der eigene Verein der Begegnungen getrennt erkannt (Heim/auswärts). Plätze auf der eigenen
+ *   Anlage sperren nur Spiele, deren Spielort ausdrücklich „Oberthal“ nennt (ein leerer Spielort ist bei einer SG die
+ *   Anlage des Partners).
  */
 import type { Db } from '../verein.js';
 import { belegungLesen, plaetzeLesen } from '../platz/logik.js';
@@ -38,15 +42,46 @@ async function holen(init?: { method?: string; body?: URLSearchParams; headers?:
   return new TextDecoder(/8859|latin|1252/.test(charset) ? 'windows-1252' : 'utf-8').decode(buf);
 }
 
+/** eine Begegnung einer Mannschaft; club = nuLiga-Verein, von dessen Seite sie stammt (fehlt: TC Oberthal) */
+export interface NuSpiel { m: NuMannschaft; b: NuBegegnung; club?: string }
+
 export interface NuligaStand {
-  mannschaften: NuMannschaft[]; spiele: { m: NuMannschaft; b: NuBegegnung }[]; vollstaendig: boolean; fehler: string[];
+  mannschaften: NuMannschaft[]; spiele: NuSpiel[]; vollstaendig: boolean; fehler: string[];
   /** Mannschaftsportraits (Spieler) je Team-Id – eigene und Gegner */
   portraits?: Map<string, NuPortrait>;
   /** Vereinsmeldelisten (alle Spieler eines Vereins je Konkurrenz) je Adresse (meldungUrl) */
   meldungen?: Map<string, NuSpieler[]>;
   /** Mannschaftsführer von der Vereinsseite „Mannschaften“ (laufende Runde) */
-  fuehrer?: NuFuehrer[];
+  fuehrer?: (NuFuehrer & { club?: string })[];
 }
+
+const clubVon = (x: { club?: string }) => x.club ?? NULIGA_CLUB;
+
+/** Stände mehrerer nuLiga-Vereine zu einem zusammenführen (vollständig nur, wenn jeder vollständig ist) */
+export function staendeZusammen(staende: NuligaStand[]): NuligaStand {
+  return {
+    mannschaften: staende.flatMap((s) => s.mannschaften),
+    spiele: staende.flatMap((s) => s.spiele),
+    vollstaendig: staende.every((s) => s.vollstaendig),
+    fehler: staende.flatMap((s) => s.fehler),
+    fuehrer: staende.flatMap((s) => s.fuehrer ?? []),
+  };
+}
+
+/**
+ * eigener Verein je nuLiga-Verein (er spielt in jeder seiner Begegnungen mit); beim TC Oberthal entscheidet bei Gleichstand
+ * der Name aus den Stammdaten
+ */
+export function vereineJeClub(spiele: NuSpiel[], stammName: string | null): Map<string, string | null> {
+  const out = new Map<string, string | null>();
+  for (const c of new Set(spiele.map(clubVon))) {
+    out.set(c, eigenerVerein(spiele.filter((x) => clubVon(x) === c).map((x) => x.b), c === NULIGA_CLUB ? stammName : null));
+  }
+  return out;
+}
+
+/** Sperre auf der eigenen Anlage: beim TC Oberthal leerer Spielort oder „Oberthal“, bei weiteren Vereinen (SG) nur „Oberthal“ */
+export const aufEigenerAnlage = (x: NuSpiel) => (clubVon(x) === NULIGA_CLUB ? eigeneAnlage(x.b) : /oberthal/i.test(x.b.ort));
 
 /** relevante Begegnungen: ab Beginn des Suchzeitraums (Monatserster), nicht zurückgezogen (ganzes Jahr) */
 const relevant = (b: NuBegegnung, heute: string) => b.datum >= heute && !b.entfaellt;
@@ -86,19 +121,20 @@ export async function portraitsAbrufen(stand: NuligaStand, heute: string, log: (
 }
 
 /** Mannschaften und alle ihre Spiele (Heim und auswärts) im Zeitraum abrufen (je Mannschaft eine Anfrage, kurze Pause dazwischen) */
-export async function nuligaAbrufen(von: string, bis: string, log: (t: string) => void = () => {}): Promise<NuligaStand> {
-  const mannschaften = mannschaftenLesen(await holen());   // alle Runden (Sommer und Winter)
+export async function nuligaAbrufen(von: string, bis: string, log: (t: string) => void = () => {}, club = NULIGA_CLUB): Promise<NuligaStand> {
+  const seite = `${NULIGA_BASIS}?club=${encodeURIComponent(club)}`;
+  const mannschaften = mannschaftenLesen(await holen(undefined, seite));   // alle Runden (Sommer und Winter)
   const spiele: NuligaStand['spiele'] = [];
   const fehler: string[] = [];
   for (const m of mannschaften) {
     const body = new URLSearchParams({
-      club: NULIGA_CLUB, searchType: '1', searchTimeRangeFrom: deDatum(von), searchTimeRangeTo: deDatum(bis), selectedTeamId: m.id,
+      club, searchType: '1', searchTimeRangeFrom: deDatum(von), searchTimeRangeTo: deDatum(bis), selectedTeamId: m.id,
       searchMeetings: 'Suchen',
     });
     try {
-      const html = await holen({ method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      const html = await holen({ method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, seite);
       const bs = begegnungenLesen(html);
-      for (const b of bs) spiele.push({ m, b });
+      for (const b of bs) spiele.push({ m, b, club });
       log(`${m.saison}: ${m.name} (${m.groesse}er) – ${bs.length} Spiel(e)`);
     } catch (e) {
       fehler.push(`${m.name}: ${(e as Error).message}`);
@@ -106,9 +142,10 @@ export async function nuligaAbrufen(von: string, bis: string, log: (t: string) =
     await new Promise((r) => setTimeout(r, 300));
   }
   // Mannschaftsführer (Seite „Mannschaften“); ein Fehler hier hält den Abgleich nicht auf
-  let fuehrer: NuFuehrer[] = [];
+  let fuehrer: NonNullable<NuligaStand['fuehrer']> = [];
   try {
-    fuehrer = mannschaftsfuehrerLesen(await holen(undefined, `${NULIGA_BASIS.replace(/clubMeetings$/, 'clubTeams')}?club=${NULIGA_CLUB}`));
+    fuehrer = mannschaftsfuehrerLesen(await holen(undefined, `${NULIGA_BASIS.replace(/clubMeetings$/, 'clubTeams')}?club=${encodeURIComponent(club)}`))
+      .map((f) => ({ ...f, club }));
     log(`Mannschaftsführer in nuLiga: ${fuehrer.map((f) => `${f.konkurrenz} ${f.nr}: ${f.name}`).join(', ') || 'keine'}`);
   } catch (e) {
     fehler.push(`Mannschaften (Mannschaftsführer): ${(e as Error).message}`);
@@ -225,15 +262,19 @@ function eigeneMannschaft(stand: NuligaStand, m: NuMannschaft, b: NuBegegnung, v
  * übernehmen. Handzuordnungen (auto = false) bleiben; die Gruppenrolle wird nur vergeben, wenn die Gruppe noch keinen
  * Mannschaftsführer hat. Rückgabe: Gruppe je Mannschaft (Schlüssel mKey).
  */
-export async function mannschaftenLernen(tx: Db, stand: NuligaStand, verein: string | null, heute: string): Promise<{ zuordnung: Map<string, number>; protokoll: string[]; warnungen: string[] }> {
+export async function mannschaftenLernen(tx: Db, stand: NuligaStand, vereine: string | null | Map<string, string | null>, heute: string): Promise<{ zuordnung: Map<string, number>; protokoll: string[]; warnungen: string[] }> {
   const protokoll: string[] = [], warnungen: string[] = [];
-  const teams = new Map<string, { konkurrenz: string; nr: number; saison: string | null }>();
-  for (const { m, b } of stand.spiele) {
+  const vereinVon = (x: { club?: string }) => (vereine instanceof Map ? vereine.get(clubVon(x)) ?? null : vereine);
+  const teams = new Map<string, { konkurrenz: string; nr: number; saison: string | null; verein: string | null }>();
+  for (const x of stand.spiele) {
+    const { m, b } = x;
     if (!relevant(b, heute)) continue;
-    const e = eigeneMannschaft(stand, m, b, verein);
-    if (!teams.has(mKey(e.konkurrenz, e.nr))) teams.set(mKey(e.konkurrenz, e.nr), { ...e, saison: saisonZu(b.datum) });
+    const e = eigeneMannschaft(stand, m, b, vereinVon(x));
+    if (!teams.has(mKey(e.konkurrenz, e.nr))) teams.set(mKey(e.konkurrenz, e.nr), { ...e, saison: saisonZu(b.datum), verein: vereinVon(x) });
   }
-  for (const f of stand.fuehrer ?? []) if (!teams.has(mKey(f.konkurrenz, f.nr))) teams.set(mKey(f.konkurrenz, f.nr), { konkurrenz: f.konkurrenz, nr: f.nr, saison: null });
+  for (const f of stand.fuehrer ?? []) {
+    if (!teams.has(mKey(f.konkurrenz, f.nr))) teams.set(mKey(f.konkurrenz, f.nr), { konkurrenz: f.konkurrenz, nr: f.nr, saison: null, verein: vereinVon(f) });
+  }
 
   const gruppen = (await tx`select g.id, g.name, (select count(*) from tco.kal_gruppe_mitglieder x where x.gruppe_id = g.id)::int as groesse
                               from tco.kal_gruppen g where g.aktiv`).map((g) => ({ id: Number(g.id), name: String(g.name), groesse: Number(g.groesse) }));
@@ -250,7 +291,7 @@ export async function mannschaftenLernen(tx: Db, stand: NuligaStand, verein: str
       select distinct a.adrnr from tco.sb_meldelisten l
         join tco.sb_meldespieler s on s.liste_id = l.id and s.mannschaft = ${t.nr}
         join tco.mitgliedera a on a.id_nr = s.id_nr
-       where lower(l.verein) = ${verein ?? ''} and lower(l.konkurrenz) = lower(${condense(t.konkurrenz)})
+       where lower(l.verein) = ${t.verein ?? ''} and lower(l.konkurrenz) = lower(${condense(t.konkurrenz)})
          and (${t.saison}::text is null or l.saison = ${t.saison})`).map((r) => String(r.adrnr));
     const abdeckung = new Map<number, number>(spieler.length
       ? (await tx`select gruppe_id, count(*)::int as n from tco.kal_gruppe_mitglieder where adrnr = any(${spieler}) group by gruppe_id`)
@@ -309,7 +350,7 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
   const gesehen = new Set<string>();
   const spiele = [...stand.spiele].sort((a, b) => `${a.b.datum}${a.b.uhrzeit}`.localeCompare(`${b.b.datum}${b.b.uhrzeit}`));
   const [stamm] = await tx`select name from tco.verein where id = 1`;
-  const verein = eigenerVerein(stand.spiele.map((x) => x.b), (stamm?.name ?? null) as string | null);
+  const vereine = vereineJeClub(stand.spiele, (stamm?.name ?? null) as string | null);
 
   // Spielberichte: Spieltage und Spieler (Meldelisten) aller beteiligten Mannschaften – vor dem Lernen der Gruppen
   if (stand.portraits?.size) {
@@ -318,11 +359,13 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
     r.meldelisten = sb.listen;
     r.protokoll.push(...sb.protokoll);
   }
-  const gelernt = await mannschaftenLernen(tx, stand, verein, ab);
+  const gelernt = await mannschaftenLernen(tx, stand, vereine, ab);
   r.protokoll.push(...gelernt.protokoll);
   r.warnungen.push(...gelernt.warnungen);
 
-  for (const { m, b } of spiele) {
+  for (const x of spiele) {
+    const { m, b } = x;
+    const verein = vereine.get(clubVon(x)) ?? null;
     if (b.datum < ab) continue;                                      // vor dem Rückblick nicht anfassen
     const key = begegnungSchluessel(b);
     if (gesehen.has(key)) continue;
@@ -344,7 +387,7 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
     const n = bedarf(m.groesse);
     let sperre: { von: string; bis: string } | null = null;
     let zuordnung: number[] = [];
-    if (heim && b.datum >= heute && imSommer(b.datum) && eigeneAnlage(b) && b.uhrzeit && frei.length) {   // Sperre nur Mai–September, nur Freiplätze
+    if (heim && b.datum >= heute && imSommer(b.datum) && aufEigenerAnlage(x) && b.uhrzeit && frei.length) {   // Sperre nur Mai–September, nur Freiplätze
       sperre = { von: b.uhrzeit, bis: sperrEnde(b.uhrzeit, n.stunden) };
       const belegt = (await belegungLesen(tx, frei, b.datum, b.datum))
         .filter((x) => !x.reserviert && x.datum === b.datum)
@@ -368,7 +411,7 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
       if (heim && b.datum >= heute) r.ohneSperre++;
       // vergangene Spiele (Rückblick): bestehende Sperre bleiben lassen
       if (block?.aktiv && b.datum >= heute) await tx`update tco.platzbelegungen set aktiv = false where id = ${block.id}`;
-      if (heim && b.datum >= heute && imSommer(b.datum) && eigeneAnlage(b) && !b.uhrzeit) r.warnungen.push(`${tag}: keine Uhrzeit in nuLiga – Plätze nicht gesperrt.`);
+      if (heim && b.datum >= heute && imSommer(b.datum) && aufEigenerAnlage(x) && !b.uhrzeit) r.warnungen.push(`${tag}: keine Uhrzeit in nuLiga – Plätze nicht gesperrt.`);
     }
 
     // Kalendereintrag
@@ -423,10 +466,22 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
 /** Job: abrufen und übernehmen; Text fürs Laufprotokoll */
 export async function nuligaLauf(
   heute: string, wer: string, imTx: <T>(fn: (tx: Db) => Promise<T>) => Promise<T>, log: (t: string, stufe?: 'info' | 'warnung') => void,
+  clubs: string[] = [NULIGA_CLUB],
 ): Promise<string> {
   const z = suchzeitraum(heute);
-  const stand = await nuligaAbrufen(z.von, z.bis, (t) => log(t));
-  if (!stand.mannschaften.length) throw new Error('In nuLiga wurden keine Mannschaften des TC Oberthal gefunden (Seite geändert?).');
+  const staende: NuligaStand[] = [];
+  for (const club of clubs) {
+    if (clubs.length > 1) log(`nuLiga-Verein ${club}`);
+    try {
+      const s = await nuligaAbrufen(z.von, z.bis, (t) => log(t), club);
+      if (!s.mannschaften.length) { s.vollstaendig = false; s.fehler.push(`nuLiga-Verein ${club}: keine Mannschaften gefunden (Nummer falsch oder Seite geändert?)`); }
+      staende.push(s);
+    } catch (e) {
+      staende.push({ mannschaften: [], spiele: [], vollstaendig: false, fehler: [`nuLiga-Verein ${club}: ${(e as Error).message}`] });
+    }
+  }
+  const stand = staendeZusammen(staende);
+  if (!stand.mannschaften.length) throw new Error(`In nuLiga wurden keine Mannschaften gefunden (Vereine ${clubs.join(', ')}; Seite geändert?). ${stand.fehler.join(' ')}`.trim());
   const vollstaendig = stand.vollstaendig;
   await portraitsAbrufen(stand, z.von, (t) => log(t));
   stand.vollstaendig = vollstaendig;   // fehlende Spielerlisten sagen keine Spiele ab
