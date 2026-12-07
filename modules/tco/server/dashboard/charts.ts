@@ -154,7 +154,7 @@ export async function chartClubhaus(db: Db, jahr: number): Promise<Point[]> {
   const out: Point[] = [];
   for (let m = 1; m <= 12; m++) {
     const r = mon.find((x) => Number(x.monat) === m);
-    out.push({ label: String(m).padStart(2, '0'), val1: r ? runden(r.vkbrutto) : 0, val2: r ? runden(r.vkbrutto - r.ekbrutto - r.reinigung - r.provision) : 0 });
+    out.push({ label: String(m).padStart(2, '0'), val1: r ? runden(r.vkbrutto) : 0, val2: r ? runden(r.vkbrutto - r.ekbrutto - Math.abs(r.reinigung) - Math.abs(r.provision)) : 0 });
   }
   return out;
 }
