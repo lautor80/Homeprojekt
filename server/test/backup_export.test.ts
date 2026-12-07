@@ -22,7 +22,7 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
-const { abgebrochen, faellig, LAEUFT, naechsterVersuch, sofortNachAbbruch } = await import('../src/backup-export.js');
+const { abbruchBeimStart, abgebrochen, dumpVeraltet, EXPORT_JOB, exportHinweis, faellig, LAEUFT, naechsterVersuch, sofortNachAbbruch } = await import('../src/backup-export.js');
 const { davAntwort, davBasis, netzUrsache, WebDav } = await import('../src/lib/webdav.js');
 const { bereichsUebersicht, entpacken: lesen, fehlendeTabellen, sollTabellen } = await import('../src/backup.js');
 const { zipSchreiben } = await import('../src/backup-xml.js');
@@ -385,4 +385,54 @@ test('Abgebrochener Lauf (Server-Neustart während des Exports) wird erkannt und
   assert.equal(abgebrochen({ ...st, letzte_meldung: 'Ordner … übertragen' }, false, neustart), false);
   assert.equal(sofortNachAbbruch(st, Date.parse('2026-11-18T08:00:00Z')), true, 'letzter Erfolg älter als ein Tag');
   assert.equal(sofortNachAbbruch({ ...st, letzter_erfolg: '2026-11-17T21:00:00Z' }, Date.parse('2026-11-18T08:00:00Z')), false);
+});
+
+test('Arbeitsvorrat nennt die Ursache: Job nicht eingeplant, Lauf gescheitert, Sicherung veraltet', () => {
+  const b = { aktiv: true, letzter_fehler: false, veraltet: false, letzte_meldung: 'Ordner … übertragen', jobEingeplant: true, erfolg: '02.12.2026' };
+  assert.equal(exportHinweis(b), null, 'alles in Ordnung');
+  assert.equal(exportHinweis({ ...b, aktiv: false, jobEingeplant: false, veraltet: true }), null, 'Export nicht eingerichtet');
+  const ohneJob = exportHinweis({ ...b, jobEingeplant: false })!;
+  assert.equal(ohneJob.titel, 'Täglicher Nextcloud-Export ist nicht eingeplant', 'auch wenn die letzte Sicherung noch frisch ist');
+  assert.equal(ohneJob.pfad, '/admin/jobs');
+  assert.match(ohneJob.text, /Letzte erfolgreiche Sicherung: 02\.12\.2026\./);
+  assert.match(exportHinweis({ ...b, jobEingeplant: false, erfolg: null })!.text, /Bisher gibt es keine erfolgreiche Sicherung/);
+  const fehler = exportHinweis({ ...b, letzter_fehler: true, letzte_meldung: 'Kein Speicherplatz' })!;
+  assert.deepEqual([fehler.titel, fehler.text, fehler.pfad], ['Nextcloud-Export der Sicherung fehlgeschlagen', 'Kein Speicherplatz', '/admin/sicherung']);
+  const alt = exportHinweis({ ...b, veraltet: true, letzte_meldung: LAEUFT })!;
+  assert.equal(alt.titel, 'Keine aktuelle Sicherung in der Nextcloud');
+  assert.match(alt.text, /noch nicht beendet\. Letzte erfolgreiche Sicherung: 02\.12\.2026\./, 'statt nur „läuft …“');
+  assert.equal(exportHinweis({ ...b, veraltet: true, letzte_meldung: null })!.text, 'Der tägliche Export ist noch nicht gelaufen.');
+
+  // nächtliche Datenbank-Sicherung: Hinweis erst, wenn es schon Sicherungen gab und die jüngste älter als 36 Stunden ist
+  const jetzt = Date.parse('2026-12-07T20:00:00Z');
+  assert.equal(dumpVeraltet(null, jetzt), false, 'Dienst nicht eingerichtet: kein Hinweis');
+  assert.equal(dumpVeraltet('2026-12-07T01:30:00Z', jetzt), false);
+  assert.equal(dumpVeraltet('2026-12-05T01:30:00Z', jetzt), true);
+  assert.equal(dumpVeraltet('kein Datum', jetzt), false);
+});
+
+test('Export von Hand, Job nicht eingeplant: hängender Lauf wird beim Start vermerkt, Arbeitsvorrat nennt den Job', async () => {
+  const status = async () => (await sql`select letzter_fehler, letzte_meldung from core.backup_export where id = 1`)[0];
+  const haengt = () => sql`update core.backup_export set aktiv = true, letzter_fehler = false, letzte_meldung = ${LAEUFT},
+                                  letzter_lauf = now() - interval '3 days', letzter_erfolg = now() - interval '5 days' where id = 1`;
+  // eingeplanter Job: er erkennt den Abbruch selbst und wiederholt den Export – der Start lässt den Status in Ruhe
+  await sql`update core.jobs set eingeplant = true where id = ${EXPORT_JOB}`;
+  await haengt();
+  assert.equal(await abbruchBeimStart(), false);
+  assert.equal((await status()).letzte_meldung, LAEUFT);
+  // nicht eingeplant (wie im Dezember 2026): ohne den Vermerk stünde der Status für immer auf „läuft …“
+  await sql`update core.jobs set eingeplant = false, naechster_lauf = null where id = ${EXPORT_JOB}`;
+  assert.equal(await abbruchBeimStart(), true);
+  const st = await status();
+  assert.equal(st.letzter_fehler, true);
+  assert.match(st.letzte_meldung, /^Abgebrochen: Der Server wurde während des Exports neu gestartet/);
+  assert.equal(await abbruchBeimStart(), false, 'nur einmal');
+
+  const r = await call('GET', '/api/arbeitsvorrat');
+  const av = r.body.gruppen.find((g: any) => g.modul === 'core')?.aufgaben.find((a: any) => a.key === 'BACKUP_EXPORT');
+  assert.ok(av, JSON.stringify(r.body));
+  assert.equal(av.titel, 'Täglicher Nextcloud-Export ist nicht eingeplant');
+  assert.equal(av.pfad, '/admin/jobs');
+  assert.match(av.text, /Letzte erfolgreiche Sicherung: \d{2}\.\d{2}\.\d{4}\./);
+  await sql`update core.jobs set eingeplant = true where id = ${EXPORT_JOB}`;
 });

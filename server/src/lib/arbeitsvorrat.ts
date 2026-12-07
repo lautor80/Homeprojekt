@@ -12,6 +12,8 @@ import type { FastifyRequest } from 'fastify';
 import { can } from '../auth.js';
 import { sql } from '../db.js';
 import { activeModules } from '../modules.js';
+import { EXPORT_JOB, dumpVeraltet, exportHinweis } from '../backup-export.js';
+import { dumps } from '../backup.js';
 import { hinweisAufgaben } from './hinweise.js';
 
 export interface Aufgabe {
@@ -43,16 +45,22 @@ export interface AufgabenGruppe { modul: string; name: string; aufgaben: Aufgabe
 /** Einträge der Administration */
 export async function kernAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
   const out: Aufgabe[] = [];
-  // tägliche Sicherung in die Nextcloud: fehlgeschlagen oder seit über 36 Stunden keine erfolgreiche
+  // tägliche Sicherung in die Nextcloud: Job nicht eingeplant, fehlgeschlagen oder seit über 36 Stunden keine erfolgreiche
   if (can(req, 'core.backup:create')) {
     const [b] = await sql`select aktiv, letzter_fehler, letzte_meldung, to_char(letzter_lauf at time zone 'Europe/Berlin', 'YYYY-MM-DD') as lauf,
-                                 (letzter_erfolg is null or letzter_erfolg < now() - interval '36 hours') as veraltet
+                                 (letzter_erfolg is null or letzter_erfolg < now() - interval '36 hours') as veraltet,
+                                 to_char(letzter_erfolg at time zone 'Europe/Berlin', 'DD.MM.YYYY') as erfolg,
+                                 coalesce((select j.eingeplant from core.jobs j where j.id = ${EXPORT_JOB}), true) as job
                             from core.backup_export where id = 1`;
-    if (b?.aktiv && (b.letzter_fehler || b.veraltet)) {
+    const h = b ? exportHinweis({ aktiv: !!b.aktiv, letzter_fehler: !!b.letzter_fehler, veraltet: !!b.veraltet, letzte_meldung: b.letzte_meldung, jobEingeplant: !!b.job, erfolg: b.erfolg }) : null;
+    if (h) out.push({ key: 'BACKUP_EXPORT', bereich: 'Administration', icon: 'cloud', state: 'Negative', titel: h.titel, text: h.text, datum: b.lauf, pfad: h.pfad });
+    // nächtliche Datenbank-Sicherung (pg_dump im Container „backup“): es gab schon Sicherungen, die jüngste ist aber älter als 36 Stunden
+    const [juengste] = await dumps();
+    if (dumpVeraltet(juengste?.geaendert)) {
       out.push({
-        key: 'BACKUP_EXPORT', bereich: 'Administration', icon: 'cloud', state: 'Negative',
-        titel: b.letzter_fehler ? 'Nextcloud-Export der Sicherung fehlgeschlagen' : 'Keine aktuelle Sicherung in der Nextcloud',
-        text: b.letzte_meldung ?? 'Der tägliche Export ist noch nicht gelaufen.', datum: b.lauf, pfad: '/admin/sicherung',
+        key: 'BACKUP_NACHT', bereich: 'Administration', icon: 'history', state: 'Negative', titel: 'Nächtliche Datenbank-Sicherung ist ausgeblieben',
+        text: `Die jüngste Sicherung (${juengste.name}) ist älter als 36 Stunden – läuft der Container „backup“ noch? Sein Protokoll nennt den Grund.`,
+        datum: juengste.geaendert.slice(0, 10), pfad: '/admin/sicherung',
       });
     }
   }
