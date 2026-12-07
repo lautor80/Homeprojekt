@@ -53,10 +53,11 @@ before(async () => {
             ('2', '1', '1', 'Erwachsene', 'J', ${`${J - 1}-03-01`}, null, 120),
             ('3', '1', '3', 'Jugendliche', 'J', ${`${J}-02-01`}, null, 40),
             ('3', '2', '90', 'Jugendtraining', 'M', ${`${J}-02-01`}, null, 15)`;
-  // Clubhaus: zwei Monate Forderungen
+  // Clubhaus: zwei Monate Forderungen – Vorzeichen wie in der Forderungsliste (clubhaus/logik.ts): Reinigung, Provision und
+  // Einzahlungen negativ. Mit positiven Testwerten blieb unbemerkt, dass der Rohertrag die Abzüge dazuzählte.
   await sql`insert into tco.forderungen (jahr, monat, rechnung, ekbrutto, vkbrutto, reinigung, provision, forderung, einzahlungen, offene_posten, waers) values
-            (${J}, 1, 'R1', 100, 300, 20, 30, 150, 150, 0, 'EUR'),
-            (${J}, 2, 'R2', 200, 500, 20, 50, 230, 100, 130, 'EUR')`;
+            (${J}, 1, 'R1', 100, 300, -20, -30, 150, -150, 0, 'EUR'),
+            (${J}, 2, 'R2', 200, 500, -20, -50, 230, -100, 130, 'EUR')`;
   // Finanzen: Bank 1000 (Geld) mit Anfangsbestand, Einnahme 8005, Ausgabe 3200, Darlehen 1500 (BK)
   await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1000', 'Bank', 'BA'), ('8005', 'Beiträge', null), ('3200', 'Getränke', null), ('1500', 'Darlehen', 'BK')`;
   await sql`insert into tco.fibankab (jahr, konto, anfangsbestand) values (${J}, '1000', 1000), (${J}, '1500', -5000)`;
@@ -99,6 +100,9 @@ test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
   assert.equal(kpi('CLUB_FORD').value, '380,00');
   assert.equal(kpi('CLUB_FORD').details, '2 Rechnungen');
   assert.equal(kpi('CLUB_EINZ').details, '65 % der Forderungen');
+  assert.equal(kpi('CLUB_EINZ').value, '250,00', 'eingegangener Betrag ohne Minuszeichen');
+  assert.match(kpi('CLUB_UMSATZ').details, /Reinigung, Provision 120,00/);
+  assert.equal(kpi('JUG_ZUSCHUSS'), undefined, 'Platzhalter „Offene Zuschüsse“ ist entfallen');
   assert.equal(kpi('CLUB_UMSATZ').value, '380,00');
   assert.equal(kpi('CLUB_UMSATZ').state, 'Positive');
 
@@ -300,10 +304,13 @@ test('Dashboard: registrierte Benutzer über die Zeit (#30)', async () => {
   const mitglieder = Number((await sql`select count(distinct user_id)::int as n from core.user_roles where role_id = 'MITGLIED'`)[0].n);
   // ein Benutzer mit älterem Anlagedatum für die Gesamt-/Jahresansicht
   await sql`update core.users set created_at = now() - interval '400 days' where username = 'leser'`;
+  // 800 Tage: älter als das längste Fenster (24 Monate), die Fenster bleiben also vollständig
+  await sql`update core.users set created_at = now() - interval '800 days' where username = 'leser'`;
   for (const [z, n] of [['TAG', 30], ['WOCHE', 26], ['MONAT', 24]] as const) {
     const r = await admin('GET', `${D}/benutzer?zeitraum=${z}`);
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(r.body.punkte.length, n, z);
+    assert.equal(r.body.gekuerzt, false, z);
     const letzter = r.body.punkte.at(-1);
     assert.equal(letzter.gesamt, anzahl, `${z}: letzter Punkt = alle Benutzer`);
     assert.equal(letzter.mitglieder, mitglieder);
@@ -318,6 +325,14 @@ test('Dashboard: registrierte Benutzer über die Zeit (#30)', async () => {
   assert.equal(g.punkte.at(-1).gesamt, anzahl);
   assert.equal(g.gesamt, anzahl);
   assert.match((await admin('GET', `${D}/benutzer?zeitraum=WOCHE`)).body.punkte[0].label, /^KW \d{1,2}\/\d{2}$/);
+  // junges Portal: erster Benutzer vor 40 Tagen – „Monate“ beginnt eine Periode davor statt 22 leere Monate zu zeigen
+  await sql`update core.users set created_at = now() - interval '40 days' where username = 'leser'`;
+  const jung = (await admin('GET', `${D}/benutzer?zeitraum=MONAT`)).body;
+  assert.equal(jung.gekuerzt, true);
+  assert.ok(jung.punkte.length >= 3 && jung.punkte.length <= 4, JSON.stringify(jung.punkte.map((x: { label: string }) => x.label)));
+  assert.equal(jung.punkte[0].gesamt, 0, 'beginnt bei 0 vor dem ersten Benutzer');
+  assert.equal(jung.punkte.at(-1).gesamt, anzahl);
+  assert.equal((await admin('GET', `${D}/benutzer?zeitraum=TAG`)).body.gekuerzt, false, '30 Tage liegen innerhalb der Laufzeit');
   assert.equal((await admin('GET', `${D}/benutzer?zeitraum=XYZ`)).status, 400);
 });
 

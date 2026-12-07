@@ -129,6 +129,17 @@ export function quittungUeberfaellig(v: { art: string; status: string; datum: st
   return (new Date(`${heute}T00:00:00Z`).getTime() - new Date(`${v.datum}T00:00:00Z`).getTime()) / 86_400_000 > tage;
 }
 
+/**
+ * Schlüssel zurückfordern: nur wenn die Person **nach** der Ausgabe ausgetreten ist (Austritt erreicht, Schlüssel noch bei ihr).
+ * Wer den Schlüssel erst nach dem Austritt bekommen hat – ehemalige Mitglieder, die als Hallenkunden weiter buchen –,
+ * hat ihn bewusst als Nichtmitglied erhalten und wird nicht gemeldet.
+ */
+export function rueckforderungNoetig(v: { ausgegeben: boolean; austritt: string | null | undefined; ausgabe: string }, heute: string): boolean {
+  if (!v.ausgegeben || !v.austritt) return false;
+  const austritt = String(v.austritt).slice(0, 10);
+  return austritt < heute && austritt >= String(v.ausgabe).slice(0, 10);
+}
+
 // ---------------------------------------------------------------- Abgleich mit FI-Buchungen
 
 /** Namen und Buchungstexte vergleichbar machen: Großschreibung, Umlaute/ß aufgelöst, nur Buchstaben und Ziffern */
