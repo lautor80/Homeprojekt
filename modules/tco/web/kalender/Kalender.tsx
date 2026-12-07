@@ -7,6 +7,7 @@ import {
   ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, StepInput, Tab, TabContainer, Text, TextArea, Title,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
+import { LinkText } from '@core/components/LinkText';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { AuswahlBox } from '@core/components/AuswahlBox';
@@ -416,7 +417,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
           {e.gruppen_namen.length > 0 && <span><Icon name="group" className="portal-kal__ico" />nur für {e.gruppen_namen.join(', ')}</span>}
           {e.anmeldeschluss && <span><Icon name="lateness" className="portal-kal__ico" />Anmeldeschluss {datum(e.anmeldeschluss)} {uhr(e.anmeldeschluss)}</span>}
         </div>
-        {e.beschreibung && <div className="portal-kal__beschreibung">{e.beschreibung}</div>}
+        {e.beschreibung && <div className="portal-kal__beschreibung"><LinkText text={e.beschreibung} /></div>}
         {/* im Inhalt statt in der Fußleiste: dort ist auf dem Handy kein Platz für einen weiteren Knopf */}
         {pflege && !e.abgesagt && (
           <div><Button icon="email" tooltip="Einladungslink kopieren, teilen oder per E-Mail an die Mitglieder senden" onClick={() => setEinladen(true)}>Einladen</Button></div>
