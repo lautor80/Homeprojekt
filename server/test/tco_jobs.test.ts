@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TCO_JOBS, autoErlaubt, geburtstagCfgFehler } from '../../modules/tco/server/jobs.js';
+import { TCO_JOBS, autoErlaubt, belegJahre, geburtstagCfgFehler } from '../../modules/tco/server/jobs.js';
 import { appId, modulId, schalterSetzen, schalterZustand } from '../src/funktionsschalter.js';
 import type { JobKontext, JobStufe } from '../src/job-typen.js';
 
@@ -58,7 +58,7 @@ test('tco-Jobs: Ausführungsrecht ist ein vorhandenes Recht, die bisherigen Läu
   }
   assert.equal(TCO_JOBS.find((x) => x.id === 'tco.mahnung.automatik')!.recht, 'tco.mahnung:execute');
   // neu angemeldete Knopf-Funktionen ändern den Betrieb nicht: nicht eingeplant
-  for (const id of ['tco.jt.ferien', 'tco.halle.ep3import', 'tco.eingang.mailabruf', 'tco.halle.autozuordnung']) {
+  for (const id of ['tco.jt.ferien', 'tco.halle.ep3import', 'tco.eingang.mailabruf', 'tco.halle.autozuordnung', 'tco.clubhaus.belege']) {
     assert.equal(TCO_JOBS.find((x) => x.id === id)?.standardEingeplant, false, `${id}: nur von Hand bzw. bewusst einplanen`);
   }
 });
@@ -97,6 +97,7 @@ test('Funktionsschalter: abgeschaltete App läuft nach Plan nicht (Lauf verworfe
     ['tco.halle.autozuordnung', ['tco.halle.auto']],
     ['tco.halle.autozuordnung', [appId('tco', 'Hallenabrechnung')]],
     ['tco.eingang.mailabruf', [appId('tco', 'Dokumenteneingang')]],
+    ['tco.clubhaus.belege', [appId('tco', 'Clubhausabrechnung')]],
   ];
   for (const [id, ids] of faelle) {
     aus(ids);
@@ -138,4 +139,17 @@ test('Geburtstagsglückwünsche: unter Mitglieder, nicht eingeplant, Recht „gr
   assert.match(geburtstagCfgFehler('') ?? '', /Keine Unterschrift/);
   assert.match(geburtstagCfgFehler('   ') ?? '', /nichts gesendet/);
   assert.equal(geburtstagCfgFehler('Torsten Laub'), null);
+});
+
+test('Job „Getränkerechnungen aus neuen Belegen anlegen“ (#521): unter Clubhaus, nicht eingeplant, im ersten Quartal auch das Vorjahr', () => {
+  const j = TCO_JOBS.find((x) => x.id === 'tco.clubhaus.belege');
+  assert.ok(j, 'Job fehlt');
+  assert.equal(j!.bereich, 'Clubhaus → Clubhausabrechnung');
+  assert.equal(j!.recht, 'tco.clubhaus:edit');
+  assert.equal(j!.standardEingeplant, false, 'legt Rechnungen an – erst bewusst einplanen');
+  assert.deepEqual(j!.standardPlan, { art: 'taeglich', uhrzeit: '06:20', wochentage: [] });
+  assert.deepEqual(belegJahre('2026-12-07'), [2026]);
+  assert.deepEqual(belegJahre('2027-01-02'), [2026, 2027], 'Belege vom Dezember kommen im Januar');
+  assert.deepEqual(belegJahre('2027-03-31'), [2026, 2027]);
+  assert.deepEqual(belegJahre('2027-04-01'), [2027]);
 });

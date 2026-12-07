@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { auftragsnummerLesen, flaschenAusGebinde, musterPasst, zeileZuordnen, zuordnungFinden, type Zuordnung } from '../../modules/tco/server/clubhaus/zuordnung.js';
+import { auftragsnummerLesen, flaschenAusGebinde, musterPasst, zeileZuordnen, zuordnungFinden, type Zuordnung, abweichendAbgerechnet } from '../../modules/tco/server/clubhaus/zuordnung.js';
 
 const flaschen = new Map<string, number>([
   ['FRANZISKANER HEFE-TRÜB', 20], ['KARLSBERG URPILS', 20], ['KARLSBERG GRÜNDELS GRAPEFRUIT', 24], ['PAULANER WEIZENBIER', 20],
@@ -89,4 +89,22 @@ test('Auftragsnummer: als Text, als Zahl und aus beschädigtem JSON', () => {
   assert.equal(auftragsnummerLesen('{"auftragsnummer":"349","datum"'), '349');
   assert.equal(auftragsnummerLesen('{"datum": "2026-09-25"}'), '');
   assert.equal(auftragsnummerLesen(null), '');
+});
+
+test('Abrechnung nennt, was abweichend abgerechnet wurde: Originaltext des Belegs → Produkt der Preisliste', () => {
+  const z = (text: string, produkt: string | null, art: 'hand' | 'gemerkt' | 'typ' | 'regel' | 'ki' | 'offen', uebernommen = true) =>
+    ({ text, menge: 2, preis: 17.5, produkt, art, anzahl: 2, ekpreis: 17.5, hinweis: '', uebernommen });
+  assert.deepEqual(abweichendAbgerechnet([
+    z('Karlsberg UrPils 20x0,5', 'KARLSBERG URPILS', 'regel'),                  // steht in der Preisliste: nicht aufführen
+    z(' KB Helles 0,5 l ', 'FRANZISKANER HEFE-TRÜB', 'gemerkt'),                // gemerkte Zuordnung (Stichwort „KB “ ergäbe Grapefruit)
+    z('Flötzinger Hell 20x0,5', 'FRANZISKANER HEFE-TRÜB', 'hand'),              // im Dialog gewählt
+    z('Franziskaner Weissbier', 'FRANZISKANER HEFE-TRÜB', 'hand'),              // von Hand bestätigt, Text nennt das Produkt ohnehin
+    z('Craft IPA 0,33', 'MALZBIER', 'ki', false),                               // nur ein Vorschlag, nicht übernommen
+    z('Unbekannt', null, 'offen', false),
+    z('Leergut', 'PFANDRÜCKGABE', 'typ'),
+  ]), [
+    { text: 'KB Helles 0,5 l', produkt: 'FRANZISKANER HEFE-TRÜB', anzahl: 2 },
+    { text: 'Flötzinger Hell 20x0,5', produkt: 'FRANZISKANER HEFE-TRÜB', anzahl: 2 },
+  ]);
+  assert.deepEqual(abweichendAbgerechnet([]), []);
 });

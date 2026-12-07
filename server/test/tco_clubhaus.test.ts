@@ -258,6 +258,25 @@ test('Clubhaus #521: gemerkte Zuordnung „abrechnen als“, Rechnung aus dem Be
   assert.deepEqual(r.body.info.quelle.map((z: any) => z.text)[1], 'KB Helles 0,5 l');
   assert.equal((await call('GET', `${C}/init?jahr=2026`)).body.rechnungen.find((x: any) => x.rgnr === '29420').pruefen, false);
 
+  // PDF der Abrechnung nennt abweichend abgerechnete Getränke im Originaltext des Belegs (Rechnung 29420 vom 01.03.)
+  const { abweichendLesen } = await import('../../modules/tco/server/clubhaus/logik.js');
+  assert.deepEqual((await abweichendLesen(sql as never, 2026, 3)).map((a) => [a.rgnr, a.datum, a.text, a.produkt, a.anzahl]),
+    [['29420', '2026-03-01', 'KB Helles 0,5 l', 'FRANZISKANER HEFE-TRÜB', 2], ['29420', '2026-03-01', 'Flens Pilsener 20x0,33', 'MALZBIER', 1]]);
+  assert.deepEqual(await abweichendLesen(sql as never, 2026, 2), [], 'bis Februar: die Rechnung vom März zählt noch nicht');
+  assert.deepEqual(await abweichendLesen(sql as never, 2025, 12), []);
+  r = await call('GET', `${C}/pdf?jahr=2026&monat=3`);
+  assert.equal(r.ct, 'application/pdf', JSON.stringify(r.body));
+
+  // Produktliste für den KI-Pfad in n8n: gültige Preisliste und gemerkte Zuordnungen, ohne Einkaufspreise
+  r = await call('GET', `${C}/produktliste`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.stand, /^\d{4}-\d{2}-\d{2}$/);
+  const fr = r.body.produkte.find((p: any) => p.produkt === 'FRANZISKANER HEFE-TRÜB');
+  assert.deepEqual(fr, { produkt: 'FRANZISKANER HEFE-TRÜB', flaschen_je_kiste: 20, vk_preis: 2 });
+  assert.ok(r.body.produkte.every((p: any) => Object.keys(p).join() === 'produkt,flaschen_je_kiste,vk_preis'), 'keine Einkaufspreise');
+  assert.ok(r.body.zuordnungen.some((x: any) => x.muster === 'HELLES 0,5' && x.produkt === 'FRANZISKANER HEFE-TRÜB'));
+  assert.match(r.body.hinweis, /produkte/);
+
   // Pflege der Zuordnungen: ändern, unbekanntes Produkt abgelehnt, löschen
   const zs = (await call('GET', `${C}/zuordnungen`)).body;
   const flens = zs.find((z: any) => z.muster === 'FLENS PILSENER 20X0,33');
