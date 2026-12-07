@@ -84,6 +84,8 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'eingang:tco POST /sport/spielberichte/nuliga/rueckmeldung': { aufgabe: 'SPIELBERICHT_NULIGA' },
   // nuLiga-Austrittslauf (Browser-Skript): nicht gelöschte Personen bleiben Kandidaten und stehen im Sammelpunkt (1.1.–15.3.)
   'eingang:tco POST /sport/nuliga-austritte/rueckmeldung': { aufgabe: 'NULIGA_AUSTRITT' },
+  // Spielerdaten: Mitgliederliste vom Browser-Skript – nur eine Datei für die Vorschau, übernommen wird erst nach Prüfung im Portal
+  'eingang:tco POST /sport/spielerdaten/eingang': { ohne: 'liefert nur die CSV-Datei für die Vorschau; das wartende Portal-Fenster zeigt sie an, übernommen wird erst nach Prüfung' },
   'eingang:tco POST /schluessel/quittung': { aufgabe: 'SCHLUESSEL' },
   'eingang:tco POST /platz/registrierung': { aufgabe: ['REG_MITGLIED', 'REGISTRIERUNG'] },
   'eingang:tco POST /platz/registrierung/pruefen': { ohne: 'nur Suche im Bestand, es wird nichts angelegt' },

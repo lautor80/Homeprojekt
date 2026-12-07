@@ -205,7 +205,7 @@ export const AUSTRITTSLAUF_JS = String.raw`function (env) {
   function ruhe() {
     var st = lesen();
     if (st) zeigenLauf(st, 'Unterbrochen – „Fortsetzen“ macht mit dieser Person weiter.', ['fortsetzen', 'abbrechen']);
-    else env.zeigen({ text: 'Ausgetretene aus dem Portal: dort „Freigegebene für nuLiga kopieren“, dann hier starten.', knoepfe: ['starten'] });
+    else env.zeigen({ text: 'Mitgliederliste: im Portal unter Spielerdaten → Importieren „Aus nuLiga holen“, dann hier senden.\nAusgetretene: im Portal „Freigegebene für nuLiga kopieren“, dann hier den Austrittslauf starten.', knoepfe: ['starten'] });
   }
   function pausieren() { lauf.pause = true; }
   function fortsetzen() { return laufen(); }
@@ -217,15 +217,95 @@ export const AUSTRITTSLAUF_JS = String.raw`function (env) {
     hilfen: { zeilen: zeilen, zeileFinden: zeileFinden, gemeldet: gemeldet, auswerten: auswerten, norm: norm } };
 }`;
 
+/**
+ * Mitgliederliste ans Portal senden (Spielerdaten, Sicht „ID-Nr. und LK“): die HTML-Seiten von nuLiga zeigen keine LK, nur der
+ * Export „Download Mitgliederdaten (Excel, csv)“ enthält sie. Ablauf, wie im Dezember 2026 an stb.liga.nu erprobt:
+ *
+ *   Reiter „Mitglieder“ (Link von der aktuellen Seite) → Link „Download Mitgliederdaten“ → Seite „Export wird vorbereitet“
+ *   mit Refresh-Header (WOMetaRefresh, ~3 s) → … → Seite „Export ist abgeschlossen“ mit Link auf die CSV (nur kurz gültig) → CSV laden.
+ *
+ * Jeder nuLiga-Link gilt nur einmal (danach „backtracked too far“) – deshalb jedes Mal frisch über „Mitglieder“ und sofort laden.
+ * `env` = { doc, holen(url, binaer) → Promise<{ status, typ, refresh, text, base64 }>, senden(url, body) → Promise<{ ok, text }>,
+ *          warten(ms), zeigen({ text, knoepfe }) }. Rein textbasiert (kein DOMParser), damit der Test ohne Browser läuft.
+ */
+export const LISTE_JS = String.raw`function (env) {
+  var ent = function (s) { return String(s).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'"); };
+  var txt = function (s) { return String(s).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); };
+  /** href des ersten Links, dessen Text passt */
+  function linkIn(html, muster) {
+    var re = /<a\b[^>]*href\s*=\s*"([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, m;
+    while ((m = re.exec(html))) { if (muster.test(txt(m[2]))) return ent(m[1]); }
+    return null;
+  }
+  function absolut(u) { try { return new URL(u, env.basis || 'https://stb.liga.nu/').href; } catch (e) { return u; } }
+  function refreshZiel(r) {
+    var h = r.refresh || '';
+    if (!h && r.text) { var m = /<meta[^>]+http-equiv\s*=\s*"?refresh"?[^>]+content\s*=\s*"([^"]*)"/i.exec(r.text); if (m) h = ent(m[1]); }
+    var u = /url\s*=\s*(.+)$/i.exec(h);
+    return u ? u[1].trim().replace(/^['"]|['"]$/g, '') : null;
+  }
+  function kaputt(r) { return /backtracked too far|Missing Page/i.test(r.text || ''); }
+
+  async function holen(auftrag) {
+    var a = Array.prototype.slice.call(env.doc.querySelectorAll('a')).filter(function (x) { return String(x.textContent || '').replace(/\s+/g, ' ').trim() === 'Mitglieder'; })[0];
+    if (!a) throw new Error('Reiter „Mitglieder“ nicht gefunden – bitte in nuLiga im Vereinsbereich anmelden.');
+    var r = await env.holen(a.href, false);
+    if (kaputt(r)) throw new Error('nuLiga hat die Seite verworfen – bitte die Seite neu laden und noch einmal senden.');
+    var dl = linkIn(r.text, /Download Mitgliederdaten/i);
+    if (!dl) throw new Error('Link „Download Mitgliederdaten“ nicht gefunden – fehlt das Recht in nuLiga?');
+    env.zeigen({ text: 'nuLiga bereitet den Export vor …', knoepfe: [] });
+    r = await env.holen(absolut(dl), false);
+    for (var i = 0; i < 20; i++) {
+      if (kaputt(r)) throw new Error('nuLiga hat die Seite verworfen – bitte die Seite neu laden und noch einmal senden.');
+      var weiter = refreshZiel(r);
+      if (!weiter) break;
+      await env.warten(3000);
+      r = await env.holen(absolut(weiter), false);
+    }
+    var csv = linkIn(r.text || '', /\.csv\s*$/i);
+    if (!csv) throw new Error('Der Export aus nuLiga ist nicht fertig geworden (' + (txt(r.text || '').slice(0, 120) || 'leere Seite') + ').');
+    var name = (/([\w.\-]+\.csv)/i.exec(txt(r.text)) || [])[1] || 'Mitgliederdaten.csv';
+    var d = await env.holen(absolut(csv), true);
+    if (d.status !== 200 || !d.base64) throw new Error('Die CSV-Datei ließ sich nicht laden (Status ' + d.status + ').');
+    return { name: name, datei: d.base64 };
+  }
+
+  async function senden(auftrag) {
+    if (!auftrag || auftrag.typ !== 'tco-mitgliederliste' || !auftrag.token || !auftrag.ziel) {
+      env.zeigen({ text: 'In der Zwischenablage ist kein Abruf aus dem Portal (Spielerdaten → Importieren → „Aus nuLiga holen“).', knoepfe: [] });
+      return 'fehler';
+    }
+    try {
+      env.zeigen({ text: 'Mitgliederliste wird aus nuLiga geholt …', knoepfe: [] });
+      var f = await holen(auftrag);
+      env.zeigen({ text: 'Sende ' + f.name + ' ans Portal …', knoepfe: [] });
+      var r = await env.senden(auftrag.ziel, { token: auftrag.token, name: f.name, datei: f.datei });
+      if (!r.ok) throw new Error('Das Portal hat die Liste nicht angenommen: ' + (r.text || 'keine Antwort'));
+      env.zeigen({ text: 'Mitgliederliste ans Portal gesendet (' + f.name + '). Im Portal erscheint jetzt die Vorschau – dort prüfen und übernehmen.', knoepfe: [] });
+      return 'ende';
+    } catch (e) {
+      env.zeigen({ text: 'Mitgliederliste nicht gesendet: ' + (e && e.message ? e.message : e), knoepfe: [] });
+      return 'fehler';
+    }
+  }
+  return { senden: senden, hilfen: { linkIn: linkIn, refreshZiel: refreshZiel } };
+}`;
+
+/** Grobe Prüfung, dass es die Mitgliederdaten aus nuLiga sind (Kopfzeile mit Nachname und ID-Nr) – kein beliebiger Upload */
+export function istMitgliederliste(datei: Buffer): boolean {
+  const kopf = datei.subarray(0, 2000).toString('latin1').split(/\r?\n/)[0] ?? '';
+  return /nachname/i.test(kopf) && /id-?nr/i.test(kopf);
+}
+
 /** Benutzerskript für Tampermonkey/Violentmonkey: Kopf, Speicher, Rahmen, Rückmeldung per GM_xmlhttpRequest, Bedienfeld */
 export function austrittslaufSkript(portal: string | null): string {
   let host = '*';
   try { if (portal) host = new URL(portal).hostname; } catch { /* Portal-Adresse ungültig */ }
   return `// ==UserScript==
-// @name         TCO Austritte → nuLiga (Austrittslauf)
+// @name         TCO Vereinsportal → nuLiga (Mitgliederliste, Austrittslauf)
 // @namespace    tco-vereinsportal
-// @version      1
-// @description  Entfernt die im Vereinsportal freigegebenen ausgetretenen Mitglieder in nuLiga: Spiellizenz löschen, Mitgliedschaft beenden.
+// @version      2
+// @description  Schickt die nuLiga-Mitgliederliste (mit LK) ans Vereinsportal und entfernt die dort freigegebenen ausgetretenen Mitglieder in nuLiga.
 // @match        https://stb.liga.nu/*
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -239,6 +319,7 @@ export function austrittslaufSkript(portal: string | null): string {
   'use strict';
   if (window.top !== window.self) return;
   var fabrik = ${AUSTRITTSLAUF_JS};
+  var listeFabrik = ${LISTE_JS};
   var KEY = 'tco-austrittslauf';
   var speicher = {
     lesen: function () { try { return JSON.parse(GM_getValue(KEY, 'null')); } catch (e) { return null; } },
@@ -263,22 +344,59 @@ export function austrittslaufSkript(portal: string | null): string {
       try { aktion(rahmen); } catch (e) { clearTimeout(t); fehler(e); }
     });
   };
+  // Mitgliederliste: nuLiga-Seiten in derselben Sitzung abrufen (kein Rahmen nötig – es wird nur gelesen)
+  var holen = function (url, binaer) {
+    return fetch(url, { credentials: 'include' }).then(function (r) {
+      var kopf = { status: r.status, typ: (r.headers.get('content-type') || '').split(';')[0], refresh: r.headers.get('refresh') || '' };
+      if (!binaer) return r.text().then(function (t) { kopf.text = t; return kopf; });
+      return r.arrayBuffer().then(function (b) {
+        var u = new Uint8Array(b), s = '';
+        for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+        kopf.base64 = btoa(s); return kopf;
+      });
+    });
+  };
+  var sendenAntwort = function (url, body) {
+    return new Promise(function (ok) {
+      GM_xmlhttpRequest({ method: 'POST', url: url, data: JSON.stringify(body), timeout: 60000,
+        headers: { 'content-type': 'application/json', 'x-portal-request': '1' },
+        onload: function (r) { var t = ''; try { t = JSON.parse(r.responseText).message || ''; } catch (e) { t = String(r.responseText || '').slice(0, 200); } ok({ ok: r.status >= 200 && r.status < 300, text: t }); },
+        onerror: function () { ok({ ok: false, text: 'Portal nicht erreichbar' }); }, ontimeout: function () { ok({ ok: false, text: 'Zeitüberschreitung' }); } });
+    });
+  };
   var feld = document.createElement('div');
   feld.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;max-width:400px;max-height:60vh;overflow:auto;background:#fff;border:2px solid #E2701F;'
     + 'border-radius:8px;padding:10px 12px;font:13px/1.4 system-ui,sans-serif;color:#1f1f1f;box-shadow:0 4px 16px rgba(0,0,0,.2);white-space:pre-line';
   document.body.appendChild(feld);
   var lauf;
-  var TEXT = { starten: 'Austrittslauf starten', fortsetzen: 'Fortsetzen', pause: 'Anhalten', abbrechen: 'Abbrechen' };
+  var TEXT = { starten: 'Austrittslauf starten', liste: 'Mitgliederliste ans Portal senden', fortsetzen: 'Fortsetzen', pause: 'Anhalten', abbrechen: 'Abbrechen' };
+  var listeAktiv = false;
   var zeigen = function (z) {
     feld.textContent = '';
-    var k = document.createElement('div'); k.style.cssText = 'font-weight:600;color:#B9561A;margin-bottom:4px'; k.textContent = 'TC-Vereinsportal → nuLiga-Austritte';
-    var t = document.createElement('div'); t.textContent = z.text;
+    var kn = (z.knoepfe || []).slice();
+    // „Mitgliederliste senden“ steht immer bereit, solange kein Austrittslauf und keine Übertragung läuft
+    if (!listeAktiv && (!kn.length || kn.indexOf('starten') >= 0)) kn.unshift('liste');
+    z = { text: z.text, knoepfe: kn };
+    var k = document.createElement('div'); k.style.cssText = 'font-weight:600;color:#B9561A;margin-bottom:4px'; k.textContent = 'TC-Vereinsportal → nuLiga';
+    var t = document.createElement('div'); t.textContent = z.text; feld.lastText = z.text;
     feld.appendChild(k); feld.appendChild(t);
     var leiste = document.createElement('div'); leiste.style.cssText = 'margin-top:8px;display:flex;gap:6px;flex-wrap:wrap';
     (z.knoepfe || []).forEach(function (n) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = TEXT[n] || n;
-      b.style.cssText = 'padding:3px 9px;border-radius:4px;border:1px solid #B9561A;background:' + (n === 'starten' || n === 'fortsetzen' ? '#E2701F;color:#fff' : '#fff;color:#B9561A') + ';cursor:pointer';
+      b.style.cssText = 'padding:3px 9px;border-radius:4px;border:1px solid #B9561A;background:' + (n === 'starten' || n === 'fortsetzen' || n === 'liste' ? '#E2701F;color:#fff' : '#fff;color:#B9561A') + ';cursor:pointer';
       b.addEventListener('click', function () {
+        if (n === 'liste') {
+          (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject())
+            .catch(function () { return ''; })
+            .then(function (t2) {
+              if (!/tco-mitgliederliste/.test(t2 || '')) t2 = prompt('Abruf aus dem Portal hier einfügen (Spielerdaten → Importieren → „Aus nuLiga holen“, dann Strg+V):') || '';
+              if (!t2) return;
+              var auftrag; try { auftrag = JSON.parse(t2); } catch (e) { auftrag = null; }
+              listeAktiv = true;
+              liste.senden(auftrag).then(function () { listeAktiv = false; zeigen({ text: feld.lastText || '', knoepfe: lauf.zustand() ? ['fortsetzen', 'abbrechen'] : ['starten'] }); });
+            });
+          return;
+        }
         if (n === 'starten') {
           (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject())
             .catch(function () { return ''; })
@@ -298,6 +416,8 @@ export function austrittslaufSkript(portal: string | null): string {
     feld.appendChild(leiste);
   };
   lauf = fabrik({ doc: document, laden: laden, speicher: speicher, senden: senden, zeigen: zeigen });
+  var liste = listeFabrik({ doc: document, basis: location.href, holen: holen, senden: sendenAntwort, zeigen: zeigen,
+    warten: function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); } });
   setTimeout(function () { lauf.ruhe(); }, 400);
 })();
 `;
