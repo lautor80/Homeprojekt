@@ -155,6 +155,38 @@ export function spamRegel<T extends Pick<RegelDef, 'id' | 'name' | 'status' | 'g
   return sortiert(regeln).find((r) => r.gilt_fuer === 'mail' && r.status === 'aktiv' && r.name.trim().toLowerCase() === 'spam') ?? null;
 }
 
+/** Grenzen einer Regel (Eingabeprüfung und Knopf „Spam“) */
+export const MAX_BEDINGUNGEN = 30;
+export const MAX_WERT = 2000;
+
+/**
+ * Knopf „Spam“: den Absender in die Bedingungen der Spam-Regel aufnehmen, damit seine E-Mails künftig von selbst als Spam
+ * behandelt werden. Die Adressen sammeln sich in einer Bedingung „Absender-Adresse ist a@x.de; b@y.de“ (ist sie voll, in
+ * einer weiteren). Unverändert bleibt die Regel, wenn der Absender schon erfasst ist (Adresse oder Domain) oder wenn sie
+ * mehrere Bedingungen mit UND verknüpft – dort würde eine weitere Adresse die Regel verändern statt erweitern.
+ */
+export function spamAbsenderErgaenzen(regel: Pick<RegelDef, 'bedingungen' | 'verknuepfung'>, adresse: string):
+  { ok: true; bedingungen: Bedingung[]; verknuepfung: 'oder' } | { ok: false; grund: string } {
+  const a = adresse.trim().toLowerCase();
+  if (!/^[^\s;,<>"']+@[^\s;,<>"']+$/.test(a)) return { ok: false, grund: 'Die E-Mail hat keine auswertbare Absenderadresse – die Regel bleibt unverändert.' };
+  const k: Kontext = { von: a, domain: a.split('@')[1] ?? '' };
+  if (regel.bedingungen.some((b) => (b.feld === 'von' || b.feld === 'domain') && !b.nicht && bedingungPasst(b, k))) {
+    return { ok: false, grund: `Der Absender ${a} steht schon in der Regel.` };
+  }
+  if (regel.verknuepfung === 'und' && regel.bedingungen.length > 1) {
+    return { ok: false, grund: `Absender ${a} nicht in die Regel aufgenommen: Sie verknüpft mehrere Bedingungen mit UND – bitte von Hand ergänzen.` };
+  }
+  const kuerzen = (w: string) => w.replace(/[;\s]+$/, '');
+  const i = regel.bedingungen.findIndex((b) => b.feld === 'von' && b.op === 'ist' && !b.nicht && kuerzen(b.wert) !== '' && `${kuerzen(b.wert)}; ${a}`.length <= MAX_WERT);
+  if (i >= 0) {
+    return { ok: true, verknuepfung: 'oder', bedingungen: regel.bedingungen.map((b, j) => (j === i ? { ...b, wert: `${kuerzen(b.wert)}; ${a}` } : b)) };
+  }
+  if (regel.bedingungen.length >= MAX_BEDINGUNGEN) {
+    return { ok: false, grund: `Absender ${a} nicht in die Regel aufgenommen: Sie hat schon ${MAX_BEDINGUNGEN} Bedingungen – bitte Absender in einer Bedingung zusammenfassen.` };
+  }
+  return { ok: true, verknuepfung: 'oder', bedingungen: [...regel.bedingungen, { feld: 'von', op: 'ist', wert: a }] };
+}
+
 /** Felder laut Extraktion lesen; `fehlend` = Pflichtfelder ohne Treffer */
 export function extrahieren(ex: Extraktion[], k: Kontext): { felder: Record<string, string>; fehlend: string[] } {
   const felder: Record<string, string> = {};

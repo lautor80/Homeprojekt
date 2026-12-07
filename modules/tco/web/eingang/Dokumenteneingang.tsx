@@ -81,11 +81,11 @@ export function Dokumenteneingang() {
         <TabContainer tabLayout="Inline" contentBackgroundDesign="Transparent" onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key!)}>
           {edit ? (
             <Tab data-key="pruef" text="Prüfliste" icon="inbox" selected={tab === 'pruef'}>
-              {tab === 'pruef' && <Vorgaenge key={`p${stand}`} offen edit regeln={regeln} stamm={stamm} onRegelAus={regelAus} onRegelBearbeiten={regelBearbeiten} />}
+              {tab === 'pruef' && <Vorgaenge key={`p${stand}`} offen edit regeln={regeln} stamm={stamm} onRegelAus={regelAus} onRegelBearbeiten={regelBearbeiten} onRegelnGeaendert={regelnLaden} />}
             </Tab>
           ) : null}
           <Tab data-key="proto" text="Protokoll" icon="history" selected={tab === 'proto'}>
-            {tab === 'proto' && <Vorgaenge key={`a${stand}`} offen={false} edit={edit} regeln={regeln} stamm={stamm} onRegelAus={regelAus} onRegelBearbeiten={regelBearbeiten} />}
+            {tab === 'proto' && <Vorgaenge key={`a${stand}`} offen={false} edit={edit} regeln={regeln} stamm={stamm} onRegelAus={regelAus} onRegelBearbeiten={regelBearbeiten} onRegelnGeaendert={regelnLaden} />}
           </Tab>
           <Tab data-key="regeln" text="Regeln" icon="decision" selected={tab === 'regeln'}>
             {tab === 'regeln' && <Regeln regeln={regeln} edit={edit} onOeffnen={(id, start) => setDialog({ id, start })} onGeaendert={regelnLaden} />}
@@ -105,9 +105,11 @@ export function Dokumenteneingang() {
 
 // ---------------------------------------------------------------------------- Prüfliste / Protokoll
 
-function Vorgaenge({ offen, edit, regeln, stamm, onRegelAus, onRegelBearbeiten }: {
+function Vorgaenge({ offen, edit, regeln, stamm, onRegelAus, onRegelBearbeiten, onRegelnGeaendert }: {
   offen: boolean; edit: boolean; regeln: Regel[]; stamm: Stamm; onRegelAus: (v: Vorgang, d: Dokument | null) => void;
   onRegelBearbeiten: (v: Vorgang, regelId: number) => void;
+  /** „Spam“ nimmt den Absender in die Regel auf – das Regelwerk neu laden */
+  onRegelnGeaendert: () => void;
 }) {
   const [d, setD] = useState<VorgangListe | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -201,8 +203,8 @@ function Vorgaenge({ offen, edit, regeln, stamm, onRegelAus, onRegelBearbeiten }
                                                                         onClick={() => setZuordnen(v)}>Regel zuordnen</Button>}
                      {spam && (istOffen || v.status === 'ohne_regel') && (
                        <Button design="Transparent" icon="cancel" disabled={busy}
-                               tooltip={`Regel „${spam.name}“ zuordnen – E-Mail: ${mailText(spam.aktionen.mail)}; offene Dokumente werden nicht abgelegt`}
-                               onClick={() => aktion(() => api.post<{ text: string }>(`${EING}/vorgaenge/${v.id}/spam`))}>Spam</Button>
+                               tooltip={`Regel „${spam.name}“ zuordnen – E-Mail: ${mailText(spam.aktionen.mail)}; offene Dokumente werden nicht abgelegt. Der Absender wird in die Regel aufgenommen (nicht bei Mitgliedern).`}
+                               onClick={() => aktion(() => api.post<{ text: string }>(`${EING}/vorgaenge/${v.id}/spam`)).then(onRegelnGeaendert)}>Spam</Button>
                      )}
                      {(istOffen || v.status === 'ohne_regel') && <Button design="Transparent" icon="decline" disabled={busy} onClick={() => setFrage({ v, art: 'schliessen' })}>Ohne Ablage schließen</Button>}
                      {v.status !== 'abgelegt' && <Button design="Transparent" icon="delete" disabled={busy} tooltip="Vorgang verwerfen – die E-Mail wird neu eingelesen" onClick={() => setFrage({ v, art: 'verwerfen' })} />}
