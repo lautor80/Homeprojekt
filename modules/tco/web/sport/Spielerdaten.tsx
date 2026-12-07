@@ -94,15 +94,47 @@ export function Spielerdaten() {
     if (f.size > 5_000_000) { setError('Die Datei ist zu groß.'); return; }
     setBusy(true);
     try {
-      const inhalt = (await dateiLesen(f)).replace(/^data:[^,]*,/, '');
-      const r = await api.post<Abgleich>(`${S}/abgleich`, { datei: inhalt });
-      setDatei({ name: f.name, inhalt });
-      setA(r);
-      setHand(new Map());
-      // vorausgewählt: sichere Treffer mit Änderung; unsichere müssen bewusst angehakt werden
-      setWahl(new Set(r.treffer.filter((t) => t.sicher && t.aenderung).map(schluessel)));
+      await abgleichen(f.name, (await dateiLesen(f)).replace(/^data:[^,]*,/, ''));
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
+  /** Vorschau zu einer Datei (abgelegt oder vom Browser-Skript geholt) – schreibt nichts */
+  async function abgleichen(name: string, inhalt: string) {
+    const r = await api.post<Abgleich>(`${S}/abgleich`, { datei: inhalt });
+    setDatei({ name, inhalt });
+    setA(r);
+    setHand(new Map());
+    // vorausgewählt: sichere Treffer mit Änderung; unsichere müssen bewusst angehakt werden
+    setWahl(new Set(r.treffer.filter((t) => t.sicher && t.aenderung).map(schluessel)));
+  }
+
+  /** Aus nuLiga holen: Abruf mit Einmal-Schlüssel in die Zwischenablage, dann warten, bis das Browser-Skript die Liste schickt */
+  const [abruf, setAbruf] = useState<{ id: string; bis: string } | null>(null);
+  async function abrufStarten() {
+    setError(null); setBusy(true);
+    try {
+      const r = await api.post<{ id: string; auftrag: { gueltig_bis: string } }>(`${S}/abruf`, {});
+      await navigator.clipboard.writeText(JSON.stringify(r.auftrag));
+      setAbruf({ id: r.id, bis: r.auftrag.gueltig_bis });
+      toast('Abruf kopiert – jetzt in nuLiga unten rechts „Mitgliederliste ans Portal senden“.', 9000);
+    } catch (e) { setError((e as Error).message || 'Die Zwischenablage ist nicht erreichbar.'); } finally { setBusy(false); }
+  }
+  useEffect(() => {
+    if (!abruf) return;
+    let aus = false;
+    const t = setInterval(async () => {
+      try {
+        const r = await api.get<{ eingegangen: boolean; abgelaufen: boolean; name: string | null; datei: string | null }>(`${S}/abruf/${abruf.id}`);
+        if (aus) return;
+        if (r.abgelaufen) { setAbruf(null); setError('Der Abruf ist abgelaufen – bitte erneut „Aus nuLiga holen“.'); return; }
+        if (r.eingegangen && r.datei) {
+          setAbruf(null); setBusy(true);
+          try { await abgleichen(r.name || 'Mitgliederdaten.csv', r.datei); toast('Mitgliederliste aus nuLiga angekommen – bitte prüfen und übernehmen.', 6000); }
+          catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+        }
+      } catch { /* kurz nicht erreichbar – weiter warten */ }
+    }, 3000);
+    return () => { aus = true; clearInterval(t); };
+  }, [abruf]);
   // Ablagefeld des Portals und Strg+V: Datei landet ebenfalls hier
   useAblageZiel(edit ? { titel: 'Spielerdaten (nuLiga)', annehmen: (files) => { ablegen(files[0]); } } : null);
 
@@ -252,7 +284,7 @@ export function Spielerdaten() {
         </TabContainer>
       )}
       {/* Abgleich mit nuLiga (#232, S4): Knopf „Importieren“ oben rechts, gemeinsamer Dialog – bisher ein eigener Reiter */}
-      <ImportDialog open={edit && imp} was="Spielerdaten aus nuLiga (ID-Nr. und LK)" schritt={a ? 2 : 1} breit onClose={() => setImp(false)}>
+      <ImportDialog open={edit && imp} was="Spielerdaten aus nuLiga (ID-Nr. und LK)" schritt={a ? 2 : 1} breit onClose={() => { setImp(false); setAbruf(null); }}>
         {/* die Meldung der Seite läge hinter dem Dialog */}
         {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
         <Section title="Abgleich mit nuLiga">
@@ -272,6 +304,20 @@ export function Spielerdaten() {
             {busy && <BusyIndicator active size="S" />}
           </div>
           <input ref={eingabe} type="file" hidden accept=".csv,.txt,text/csv" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; ablegen(f); }} />
+        </Section>
+        <Section title="Oder direkt aus nuLiga holen (Browser-Skript)">
+          <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.5rem' }}>
+            Ohne Herunterladen: <b>Aus nuLiga holen</b> kopiert einen Abruf (zwei Stunden gültig). Dann in nuLiga im Vereinsbereich unten rechts
+            {' '}<b>Mitgliederliste ans Portal senden</b> – das Skript löst dort „Download Mitgliederdaten“ aus und schickt die Datei hierher.
+            {' '}Dieses Fenster zeigt danach die Vorschau; übernommen wird erst nach deiner Prüfung. Einmalig: Erweiterung <b>Tampermonkey</b> und das
+            {' '}<Button design="Transparent" icon="download" onClick={() => window.open(`${TCO}/sport/nuliga-austritte/austrittslauf.user.js`, '_blank')}>Browser-Skript installieren</Button>
+            {' '}(ab Version 2; eine ältere Fassung bitte damit ersetzen).
+          </Text>
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <Button icon="download-from-cloud" disabled={busy} onClick={abrufStarten}>{abruf ? 'Neuen Abruf kopieren' : 'Aus nuLiga holen'}</Button>
+            {abruf && <><BusyIndicator active size="S" /><Text>Warte auf die Liste aus nuLiga …</Text>
+              <Button design="Transparent" onClick={() => setAbruf(null)}>Nicht mehr warten</Button></>}
+          </div>
         </Section>
 
       {a && (

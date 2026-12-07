@@ -248,7 +248,7 @@ flowchart LR
 | soll | 12 |
 | spielpartner | 12 |
 | sponsoren | 10 |
-| sport | 39 |
+| sport | 42 |
 | teilnehmer | 7 |
 | trainingsplan | 4 |
 | turnier | 41 |
