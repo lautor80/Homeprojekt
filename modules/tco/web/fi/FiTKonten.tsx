@@ -4,6 +4,7 @@ import { BusyIndicator, Button, Dialog, Icon, Label, Link, MessageStrip, ObjectS
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api, qs } from '@core/api';
 import { dat, eur } from '../util';
+import { tkontoAbschluss } from './tkontoabschluss';
 import { F, type Buchungssatz, type SatzZeile, type TKonto, type TPosten } from './typen';
 
 const rand = '2px solid var(--sapContent_ForegroundBorderColor)';
@@ -31,11 +32,14 @@ function Zusatz({ text, betrag, fett }: { text: string; betrag: number; fett?: b
   );
 }
 
-/** Ein T-Konto: links Soll, rechts Haben; der Saldo gleicht die kleinere Seite aus, darunter die gleiche Summe */
+/**
+ * Ein T-Konto: links Soll, rechts Haben. Die Summen beider Seiten (Vortrag + Buchungen, ohne Saldo) stehen auf
+ * gleicher Höhe, darunter der Saldo auf der Seite, die er ausgleicht.
+ */
 function TKontoBox({ k, onBeleg }: { k: TKonto; onBeleg: (internenr: string) => void }) {
-  const vs = Math.max(k.vortrag ?? 0, 0);
-  const vh = Math.max(-(k.vortrag ?? 0), 0);
-  const summe = Math.max(k.summeSoll + vs, k.summeHaben + vh);
+  const a = tkontoAbschluss(k);
+  const links: React.CSSProperties = { padding: '0 0.5rem 0 0.25rem', minWidth: 0 };
+  const rechts: React.CSSProperties = { padding: '0 0.25rem 0 0.5rem', borderLeft: rand, minWidth: 0 };
   return (
     <section style={{ marginBottom: '1.5rem', breakInside: 'avoid' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '1rem', padding: '0 0.25rem 0.25rem', borderBottom: rand }}>
@@ -43,20 +47,23 @@ function TKontoBox({ k, onBeleg }: { k: TKonto; onBeleg: (internenr: string) => 
         <Label>Saldo {eur(Math.abs(k.saldo))} {k.saldo === 0 ? '' : k.saldo > 0 ? 'S' : 'H'}</Label>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' }}>
-        <div style={{ padding: '0.25rem 0.5rem 0.25rem 0.25rem' }}>
+        <div style={{ ...links, paddingTop: '0.25rem' }}>
           <Label>Soll</Label>
-          {k.vortrag !== null && vs > 0 && <Zusatz text="Vortrag" betrag={vs} />}
+          {a.vortragSoll > 0 && <Zusatz text="Vortrag" betrag={a.vortragSoll} />}
           {k.soll.map((p) => <Posten key={`${p.internenr}|${p.posnr}`} p={p} onBeleg={onBeleg} />)}
-          {k.saldo < 0 && <Zusatz text="Saldo" betrag={-k.saldo} />}
-          <Zusatz text="Summe" betrag={summe} fett />
         </div>
-        <div style={{ padding: '0.25rem 0.25rem 0.25rem 0.5rem', borderLeft: rand }}>
+        <div style={{ ...rechts, paddingTop: '0.25rem' }}>
           <Label>Haben</Label>
-          {k.vortrag !== null && vh > 0 && <Zusatz text="Vortrag" betrag={vh} />}
+          {a.vortragHaben > 0 && <Zusatz text="Vortrag" betrag={a.vortragHaben} />}
           {k.haben.map((p) => <Posten key={`${p.internenr}|${p.posnr}`} p={p} onBeleg={onBeleg} />)}
-          {k.saldo > 0 && <Zusatz text="Saldo" betrag={k.saldo} />}
-          <Zusatz text="Summe" betrag={summe} fett />
         </div>
+        {/* eigene Gitterzeile: beide Summen stehen auf einer Linie, auch wenn eine Seite weniger Posten hat */}
+        <div style={links}><Zusatz text="Summe" betrag={a.summeSoll} fett /></div>
+        <div style={rechts}><Zusatz text="Summe" betrag={a.summeHaben} fett /></div>
+        {a.saldo && <>
+          <div style={{ ...links, paddingBottom: '0.25rem' }}>{a.saldo.seite === 'soll' && <Zusatz text="Saldo" betrag={a.saldo.betrag} />}</div>
+          <div style={{ ...rechts, paddingBottom: '0.25rem' }}>{a.saldo.seite === 'haben' && <Zusatz text="Saldo" betrag={a.saldo.betrag} />}</div>
+        </>}
       </div>
     </section>
   );
