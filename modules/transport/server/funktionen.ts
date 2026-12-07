@@ -124,4 +124,9 @@ export const TRANSPORT_FUNKTIONEN: FunktionDef[] = [
     beschreibung: 'Reiter „Datenimport“ in den Stammdaten: Kontakte, Produkte und Aufträge als CSV aus SAP einlesen.',
     permissions: ['transport.import:execute'],
   },
+  {
+    id: 'transport.kiverbrauch.abruf', app: 'Claude-Verbrauch', text: 'Täglicher Abruf',
+    beschreibung: 'Der Job „Claude-Verbrauch abrufen“ holt den Verbrauch von Euroflex jede Nacht von Anthropic. Abgeschaltet nur noch von Hand („Jetzt abrufen“).',
+    hinweis: 'Den ganzen Claude-Verbrauch von Euroflex schaltet die App „Claude-Verbrauch“ ab.',
+  },
 ];

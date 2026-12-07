@@ -45,6 +45,8 @@ const coreAuditObjects: AuditObjectDef[] = [
   { type: 'FUNKTION', text: 'Funktionsschalter', permission: 'core.funktionen:edit' },
   { type: 'BACKUP_EXPORT', text: 'Nextcloud-Export der Sicherung', permission: 'core.backup:create' },
   { type: 'JOB', text: 'Job (Plan)', permission: 'core.jobs:display' },
+  // Claude-Verbrauch je Anwendung (Schlüssel = Modul); der Admin-Schlüssel ist im Beleg maskiert
+  { type: 'KI_ZUGANG', text: 'Claude-Verbrauch: Zugang', permission: 'core.settings:edit' },
 ];
 
 export function auditObjects(): AuditObjectDef[] {

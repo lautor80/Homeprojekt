@@ -1,3 +1,4 @@
+import { claudeVerbrauch } from '@core/pages/einstellungen/ClaudeVerbrauch';
 import type { WebModule } from '@core/platform';
 import { Uebersicht } from './Uebersicht';
 import { Einnahmen } from './Einnahmen';
@@ -23,6 +24,10 @@ const mod: WebModule = {
         { text: 'Haus und Mieter', icon: 'home', path: '/miete/haus', permission: 'miete.stammdaten:display' },
       ],
     },
+  ],
+  // Kapitel „Vermietung“ der App Einstellungen (Administration → Einstellungen)
+  einstellungen: [
+    { id: 'claude', text: 'Claude-Verbrauch', icon: 'line-chart', permission: 'miete.kiverbrauch:display', component: claudeVerbrauch('miete', 'miete.kiverbrauch.abruf') },
   ],
   routes: [
     { path: '/miete/uebersicht', component: Uebersicht, permission: 'miete.uebersicht:display' },

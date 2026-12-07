@@ -1,3 +1,4 @@
+import { claudeVerbrauch } from '@core/pages/einstellungen/ClaudeVerbrauch';
 import type { WebModule } from '@core/platform';
 import { AuftraegeListe } from './AuftraegeListe';
 import { AuftragDetail } from './AuftragDetail';
@@ -39,6 +40,7 @@ const mod: WebModule = {
     { id: 'mailworkflows', text: 'Mail-Workflows (Eingang und Versand)', icon: 'email-read', permission: 'transport.stammdaten:edit', component: MailWorkflowsTab },
     // Auftrag aus Beleg: Funktion transport.beleg.profile aus = Recht nicht vorhanden = Kapitel nicht sichtbar
     { id: 'leseprofile', text: 'Leseprofile (Auftrag aus Beleg)', icon: 'add-document', permission: 'transport.leseprofile:edit', component: LeseprofileTab },
+    { id: 'claude', text: 'Claude-Verbrauch', icon: 'line-chart', permission: 'transport.kiverbrauch:display', component: claudeVerbrauch('transport', 'transport.kiverbrauch.abruf') },
   ],
   routes: [
     { path: '/transport/auftraege', component: AuftraegeListe, permission: 'transport.auftraege:display' },

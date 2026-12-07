@@ -1,3 +1,4 @@
+import { claudeVerbrauch } from '@core/pages/einstellungen/ClaudeVerbrauch';
 import type { WebModule } from '@core/platform';
 import { Hallenabrechnung } from './Hallenabrechnung';
 import { HallenLastschrift } from './halle/HallenLastschrift';
@@ -179,6 +180,7 @@ const mod: WebModule = {
     { id: 'datenauskunft', text: 'Datenauskunft', icon: 'shield', permission: 'tco.datenauskunft:admin', component: DatenauskunftKapitel },
     // Eigene Werte: Tabellen freigeben/sperren, Leserecht, Felder sperren, Feldtexte
     { id: 'werte', text: 'Eigene Werte: Datenquellen', icon: 'database', permission: 'tco.werte:admin', component: Datenquellen },
+    { id: 'claude', text: 'Claude-Verbrauch', icon: 'line-chart', permission: 'tco.kiverbrauch:display', component: claudeVerbrauch('tco', 'tco.kiverbrauch.abruf') },
   ],
   // Stufe 1: TC Oberthal · Stufe 2: Bereiche · Stufe 3: Apps – Gliederung wie die Rollenpflege (Rechtekatalog in
   // modules/tco/server/index.ts; lose Apps der Stufe 2 stehen dort im Bereich „Allgemein“), geprüft in

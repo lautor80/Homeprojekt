@@ -2,6 +2,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ServerModule } from '../../../server/src/module.js';
+import { funktionAktiv } from '../../../server/src/funktionsschalter.js';
 import { APP_ROOT } from '../../../server/src/config.js';
 import { sql, withChange, type Tx } from '../../../server/src/db.js';
 import { can, change, changeCtx, requireAuth } from '../../../server/src/auth.js';
@@ -1252,6 +1253,8 @@ const mod: ServerModule = {
     const rows = await db`select lower(email) as email, kundenname, kundenname2 from transport.adressen where lower(email) = any(${emails}::text[])`;
     return rows.map((r) => ({ email: r.email, name: condense(`${r.kundenname ?? ''} ${r.kundenname2 ?? ''}`), art: 'Kontakt Euroflex' }));
   },
+  // Claude-Verbrauch: Job „Claude-Verbrauch abrufen“ nur mit der Funktion „Täglicher Abruf“
+  kiAbrufAktiv: () => funktionAktiv('transport.kiverbrauch.abruf'),
   permissions: [
     { area: 'Euroflex', app: 'Aufträge', id: P.display, text: 'Aufträge anzeigen und drucken' },
     { area: 'Euroflex', app: 'Aufträge', id: P.edit, text: 'Aufträge anlegen und ändern' },
@@ -1276,6 +1279,8 @@ const mod: ServerModule = {
     { area: 'Euroflex', app: 'Produkte und Wertelisten', id: P.stammdaten, text: 'Stammdaten pflegen (Produkte, Wertelisten) und die Einstellungen von Euroflex: Firma und Bank, Auftragsbedingungen, E-Mail-Texte (Administration → Einstellungen → Euroflex)' },
     { area: 'Euroflex', app: 'Produkte und Wertelisten', id: P.leseprofile, text: 'Leseprofile für „Auftrag aus Beleg“ pflegen (Bezeichnung, aktiv, bevorzugter Kunde)', requires: [P.stammdaten] },
     { area: 'Euroflex', app: 'Produkte und Wertelisten', id: P.import, text: 'CSV-Import aus SAP', requires: [P.stammdaten] },
+    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'transport.kiverbrauch:display', text: 'Claude-Verbrauch von Euroflex ansehen: verbrauchte Tokens je API-Schlüssel, Modell und Tag (Administration → Einstellungen → Euroflex)' },
+    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'transport.kiverbrauch:edit', text: 'Claude-Verbrauch von Euroflex: Admin-Schlüssel von Anthropic und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
   ],
   auditObjects: [
     { type: 'AUFTRAG', text: 'Auftrag', permission: P.display },

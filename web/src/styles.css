@@ -958,3 +958,13 @@ ui5-dialog { --portal-tabhoehe: calc(100vh - 20rem); }
 /* Reiter (ui5-tab): Der gewählte Reiter vererbt die fette Schrift seiner Beschriftung („72-Bold“) an den gesamten Inhalt –
    Texte, Beschreibungen und Dialoge darin erschienen dadurch fett. Der Inhalt bekommt die normale Portalschrift. */
 ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica, sans-serif); }
+
+/* Einstellungen → <Anwendung> → Claude-Verbrauch: Kennzahlen und Tagesbalken */
+.portal-ki__kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.portal-ki__kachel { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem 1rem; border-radius: 0.5rem;
+  background: var(--sapTile_Background); border: 1px solid var(--sapTile_BorderColor); }
+.portal-ki__kachel span { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); }
+.portal-ki__kachel b { font-size: 1.375rem; }
+.portal-ki__tage { display: flex; align-items: end; gap: 2px; height: 6rem; padding: 0.25rem 0; border-bottom: 1px solid var(--sapList_BorderColor); }
+.portal-ki__tag { flex: 1 1 0; height: 100%; display: flex; align-items: end; min-width: 3px; }
+.portal-ki__tag > div { width: 100%; background: var(--sapChart_OrderedColor_1); border-radius: 2px 2px 0 0; }

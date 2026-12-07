@@ -88,9 +88,13 @@ const MODULE: Modul[] = [
   },
   {
     name: 'Euroflex', menue: menue('modules/transport/web/index.ts', 'nav: ['), katalog: katalog('modules/transport/server/index.ts'),
+    // Einstellungen: Rechte für das Kapitel „Claude-Verbrauch“ in Administration → Einstellungen – kein Menüpunkt im Fachbaum
+    nurKatalogBereiche: ['Einstellungen'],
   },
   {
     name: 'Vermietung', menue: menue('modules/miete/web/index.ts', 'nav: ['), katalog: katalog('modules/miete/server/index.ts'),
+    // Einstellungen: Rechte für das Kapitel „Claude-Verbrauch“ in Administration → Einstellungen – kein Menüpunkt im Fachbaum
+    nurKatalogBereiche: ['Einstellungen'],
   },
 ];
 

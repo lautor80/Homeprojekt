@@ -64,4 +64,28 @@ export const KERN_JOBS: JobDef[] = [
       return weg.length ? `${weg.length} alte(r) Lauf/Läufe gelöscht` : 'nichts zu löschen';
     },
   },
+  {
+    id: 'core.kiverbrauch.abruf',
+    text: 'Claude-Verbrauch abrufen',
+    beschreibung: 'Holt für jede Anwendung mit eingetragenem Admin-Schlüssel den Token-Verbrauch der letzten 7 Tage je API-Schlüssel von Anthropic (Administration → Einstellungen → <Anwendung> → Claude-Verbrauch). Anwendungen, deren Funktion „Täglicher Abruf“ abgeschaltet ist, werden übersprungen.',
+    bereich: 'Einstellungen → Claude-Verbrauch',
+    standardPlan: { art: 'taeglich', uhrzeit: '04:47', wochentage: [] },
+    async ausfuehren(ctx) {
+      // spät geladen: lib/kiverbrauch.ts liest die Module (modules.ts) – kein Importkreis beim Start
+      const { abrufen, automatischAbrufbar } = await import('./lib/kiverbrauch.js');
+      const module = await automatischAbrufbar();
+      if (!module.length) return ctx.leer();
+      const fehler: string[] = [];
+      for (const m of module) {
+        try {
+          const r = await abrufen(m, 7);
+          ctx.log(`${m}: ${r.text}`);
+        } catch (e) {
+          fehler.push(m);
+          ctx.log(`${m}: ${(e as Error).message}`, 'warnung');
+        }
+      }
+      return fehler.length ? `${module.length - fehler.length} von ${module.length} Anwendung(en) abgerufen, Fehler: ${fehler.join(', ')}` : `${module.length} Anwendung(en) abgerufen`;
+    },
+  },
 ];

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { z } from 'zod';
 import type { ServerModule } from '../../../server/src/module.js';
+import { funktionAktiv } from '../../../server/src/funktionsschalter.js';
 import { APP_ROOT } from '../../../server/src/config.js';
 import { sql } from '../../../server/src/db.js';
 import { can, change, requireAuth } from '../../../server/src/auth.js';
@@ -56,6 +57,8 @@ const mod: ServerModule = {
   migrationsDir: path.join(APP_ROOT, 'modules', 'miete', 'server', 'migrations'),
   paperlessKontexte: MIETE_KONTEXTE,
   verbindungen: [MIETE_PAPERLESS],
+  // Claude-Verbrauch: Job „Claude-Verbrauch abrufen“ nur mit der Funktion „Täglicher Abruf“
+  kiAbrufAktiv: () => funktionAktiv('miete.kiverbrauch.abruf'),
   permissions: [
     { area: 'Vermietung', app: 'Übersicht', id: P.uebersicht, text: 'Monatsübersicht anzeigen: Mieteinnahmen (Kaltmiete und Abschläge) gegen laufende Kosten, offene Mieten' },
     { area: 'Vermietung', app: 'Mieteinnahmen', id: P.zahlungenDisplay, text: 'Mieteingänge anzeigen' },
@@ -68,6 +71,16 @@ const mod: ServerModule = {
     { area: 'Vermietung', app: 'Nebenkostenabrechnung', id: P.abrechnungEdit, text: 'Abrechnungszeitraum (Start- und Enddatum) festlegen, Abrechnung festschreiben, wieder öffnen, als PDF erzeugen und in Paperless ablegen', requires: [P.abrechnungDisplay] },
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammDisplay, text: 'Haus, Wohnungen, Mietverhältnisse und Kostenarten anzeigen' },
     { area: 'Vermietung', app: 'Haus und Mieter', id: P.stammEdit, text: 'Haus, Wohnungen, Mietverhältnisse (Miete und Abschlag) und Kostenarten (Verteilerschlüssel) pflegen', requires: [P.stammDisplay] },
+    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'miete.kiverbrauch:display', text: 'Claude-Verbrauch der Vermietung ansehen: verbrauchte Tokens je API-Schlüssel, Modell und Tag (Administration → Einstellungen → Vermietung)' },
+    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'miete.kiverbrauch:edit', text: 'Claude-Verbrauch der Vermietung: Admin-Schlüssel von Anthropic und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
+  ],
+  // Einzelne abschaltbare Funktionen (Administration → Einstellungen → Funktionen)
+  funktionen: [
+    {
+      id: 'miete.kiverbrauch.abruf', app: 'Claude-Verbrauch', text: 'Täglicher Abruf',
+      beschreibung: 'Der Job „Claude-Verbrauch abrufen“ holt den Verbrauch der Vermietung jede Nacht von Anthropic. Abgeschaltet nur noch von Hand („Jetzt abrufen“).',
+      hinweis: 'Den ganzen Claude-Verbrauch der Vermietung schaltet die App „Claude-Verbrauch“ ab.',
+    },
   ],
   auditObjects: [
     { type: 'MIETOBJEKT', text: 'Haus (Vermietung)', permission: P.stammDisplay },

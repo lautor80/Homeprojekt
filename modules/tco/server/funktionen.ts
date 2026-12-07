@@ -267,4 +267,9 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
     beschreibung: 'Datum und Zeit eines Gesuchs im Tageskalender wählen: nur buchbare Plätze, Buchungszeiten, Raster und Dauer wie in „Platz buchen“, und nur wenn noch ein Platz frei ist. Abgeschaltet gibt es einfache Eingabefelder, und jedes Gesuch wird angenommen.',
     hinweis: 'Es wird in keinem Fall ein Platz reserviert oder gebucht.',
   },
+  {
+    id: 'tco.kiverbrauch.abruf', app: 'Claude-Verbrauch', text: 'Täglicher Abruf',
+    beschreibung: 'Der Job „Claude-Verbrauch abrufen“ holt den Verbrauch von TC Oberthal jede Nacht von Anthropic. Abgeschaltet nur noch von Hand („Jetzt abrufen“).',
+    hinweis: 'Den ganzen Claude-Verbrauch von TC Oberthal schaltet die App „Claude-Verbrauch“ ab.',
+  },
 ];
