@@ -1,0 +1,3 @@
+# Platz buchen → Abo mit Einzelabrechnung (#83)
+
+Abos, die in der Hallenabrechnung „als Einzelbuchungen“ abgerechnet werden (`tco.bookings_ch.status_abw = '1'`), zeigen unter **Meine Buchungen → Abo** den Hinweis „Einzelabrechnung“, den Einzelpreis „je Termin“ und die Liste der kommenden Termine; der Nutzer storniert dort **einzelne Termine selbst** (`DELETE /platz/buchungen/:bid/termine/:datum`, Stornofrist des Platzes, nicht abgerechnet). Das Abo bleibt bestehen, der Termin bekommt Status 2 und `storno_portal`; der EP3-Import setzt solche Termine nicht wieder auf Abo zurück. Stornierte Abo-Termine erscheinen beim Abo (durchgestrichen), nicht bei den Einzelbuchungen. Abos mit Abo-Abrechnung storniert weiterhin die Platzverwaltung

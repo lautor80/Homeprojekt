@@ -54,11 +54,14 @@ export const MODULE = [
 ];
 export const BASIS = 'Portalbasis';
 
-/** Modul einer Änderung: das Modul mit den meisten geänderten Dateien; README und erzeugte Doku zählen nicht */
+/** Beschreibungen der Funktionen (je Thema eine Datei, vormals Tabellenzeilen im README) – zählen wie das README nicht */
+const DOKU_ORDNER = /^docs\/(portal|tco|transport|miete|wca)\//;
+
+/** Modul einer Änderung: das Modul mit den meisten geänderten Dateien; README, Funktionsbeschreibungen und erzeugte Doku zählen nicht */
 export function modulZuDateien(dateien) {
   const zaehler = new Map();
   for (const d of dateien) {
-    if (d === 'README.md' || d.startsWith('docs/landschaft/') || d === 'docs/versionen.md') continue;
+    if (d === 'README.md' || DOKU_ORDNER.test(d) || d.startsWith('docs/landschaft/') || d === 'docs/versionen.md') continue;
     let name = BASIS;
     for (const [pfad, m] of MODULE) if (d.startsWith(pfad)) { name = m; break; }
     // Tests und Doku liegen zentral – am Dateinamen erkennen

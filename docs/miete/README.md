@@ -1,0 +1,15 @@
+# Modul `miete` (Vermietung)
+
+Mieteinnahmen eines Hauses je Monat in **Kaltmiete** und **Nebenkosten-Abschlag** aufteilen, mit den **laufenden Kosten**
+vergleichen und die **Nebenkosten jährlich abrechnen** – für Häuser mit mehreren Parteien, die sich Heizstrom und Teile des
+Haushaltsstroms teilen (Haupt- und Unterzähler, Gemeinschaftszähler wie Waschküche/Keller/Heizungsstrom – auch im Zähler einer Partei, dort abgezogen –,
+gemeinsamer Verbrauch je Kostenart nach Wohnfläche, Personen oder zu gleichen Teilen – Haushaltsstrom (gemeinsam) nach Personen, auch ohne Zähler). Belege in einem eigenen Paperless
+(*Paperless-ngx Vermietung*). Privat: nur aktiv mit `PORTAL_MODULES=…,miete` (nicht bei `*`).
+
+Apps im Bereich *Vermietung*: **Übersicht** (Soll/Ist je Monat, NK-Deckung, Mietkonto), **Mieteinnahmen** (Erfassen mit
+vorgeschlagener Aufteilung, *Monat buchen*, je Zeile *In den Folgemonat kopieren* – Kaltmiete bleibt bei Abweichungen gleich), **Laufende Kosten** (Leistungszeitraum, Betrag aus Jahreswert für den Zeitraum oder einen Monat, Paperless suchen/verknüpfen/hochladen – Beleg per Drag&Drop, Klick oder Strg+V in die Ablagefläche, Ablage beim Sichern,
+*Aus Paperless übernehmen* per Schlagwort), **Zähler**, **Nebenkostenabrechnung** (**Abrechnungszeitraum** je Jahr mit Start- und Enddatum – Voreinstellung 01.01.–31.12., z. B. erstes Jahr ab Einzug –, Verteilung je Wohnung, Ausdruck *Kostenaufteilung* im Querformat, Abrechnung je
+Mietverhältnis, Festschreiben, PDF, Ablage in Paperless, § 35a EStG, Vorschlag neuer Abschlag), **Haus und Mieter**
+(Mietverhältnisse mit Miete/Abschlag ab Stichtag, Wohnungen, Kostenarten mit Verteilerschlüssel, Haus).
+Arbeitsvorrat: offene Miete, fällige Abrechnung (Frist § 556 Abs. 3 BGB), fehlende Ablesung zum Jahreswechsel.
+Entwurf, Rechenregeln und Ausbaustufen: [docs/vermietung.md](../vermietung.md).

@@ -1,0 +1,5 @@
+# Tabellenansicht
+
+wie SE16: alle Tabellen von `core` und den aktiven Modulen mit Struktur und Inhalt, Selektion (Bedingungen, Felder, Sortierung), Gruppierung mit Kennzahlen, CSV – nur lesend, Geheimnisse nie sichtbar, siehe [Tabellenansicht](tabellenansicht-administration.md) **Werte ändern** (Recht `core.tabellen:edit`, Rollenpflege → Administration → System → Tabellenansicht; `POST /api/admin/tabellen/:schema/:tabelle/aendern`): Im geöffneten Eintrag *Werte ändern* – einzelne Felder eines Satzes überschreiben oder leeren (NULL). Für diese Änderungen wird **kein Änderungsbeleg** geschrieben (der Beleg-Trigger der Tabelle ist nur für diese eine Änderung abgeschaltet; im Server-Protokoll steht Tabelle, Schlüssel, Felder und Benutzer, ohne Werte).
+
+Nicht änderbar: Schlüsselspalten, Geheimnisse (Hashes, Tokens, Passwörter), Binärdaten, Sichten, Tabellen ohne Primärschlüssel, Papierkorb und Änderungsbelege sowie Benutzer, Rollen, Sitzungen, API-Schlüssel, Kennwort-Tokens und Sperren; Bankdaten nur mit der Bankdaten-Berechtigung. Ein zwischenzeitlich geänderter Wert wird nicht überschrieben (409). Die fachlichen Prüfungen der Apps greifen dabei nicht

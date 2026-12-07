@@ -1,0 +1,11 @@
+# Eigene Werte
+
+fertig (Menü TC Oberthal → Vorstand → **Eigene Werte**, `/tco/eigene-werte`; Rechte `tco.werte:display` ansehen/berechnen, `tco.werte:edit` definieren, `tco.werte:admin` Datenquellen; Funktionsschalter *Eigene Werte in Präsentationen und Folien*, *Eigene Werte definieren*, *Datenquellen freigeben*; Migration `134_eigene_werte.sql`, Code `modules/tco/server/werte` und `modules/tco/web/werte`, Doku [docs/werte/README.md](../werte/README.md)): Kennzahlen, Diagramme und Tabellen aus **freigegebenen Tabellen** selbst definieren – in drei Schritten: **Datenquelle** (Felder mit Typ, verknüpfte Tabellen über Fremdschlüssel), **Wert** (Kennzahlen Anzahl/Summe/Mittelwert/Min/Max/Anzahl eindeutig über ein Feld, Filter auch relativ „in den letzten n Monaten“, Zeitraum Jahr/letzte 12 Monate/Stichtag, Gruppierung nach Monat/Quartal/Jahr oder Feld, **berechnete Felder** per Formel mit WENN, RUNDEN, ABS, MIN, MAX, VORJAHR, KUMULIERT, ANTEIL) und **Ausgabe** als Kachel (Gesamtwert, Vorjahr, Ampel), Diagramm (Säulen, Linie, Kombi) oder Tabelle (Anteil, Gesamtzeile) mit Live-Vorschau.
+
+Gesicherte Werte stehen im **Katalog der Präsentationen** im Bereich „Eigene Werte“ (`EW_<id>` Diagramm/Tabelle, `EW_<id>_<n>` Kachel je Kennzahl) – also in der Folien-Pflegemaske, im Sammelkorb und als Platzhalter eigener Vorlagen.
+
+**Rechte:** sehen darf nur, wer das Leserecht der Quelle hat (z. B. Mitglieder nur mit `tco.mitglieder:display`), auch in Folien – sonst steht dort ein Hinweis statt der Werte.
+
+**Datenschutz:** anfangs freigegeben sind Mitglieder (ohne Bank- und Kontaktdaten), Hallenbuchungen, Finanzbuchungen, Clubhaus (Umsätze je Monat, Verkäufe) und Trainingsstunden; alle anderen Tabellen erscheinen unter *Einstellungen → Eigene Werte: Datenquellen* als „gesperrt“ und lassen sich dort freigeben (Leserecht, Felder sperren, Feldtexte); Bankdaten, Kennwörter und Schlüssel sind immer gesperrt. Personenbezogene Quellen zeigen nur Gruppen mit mindestens 3 Personen (kleinere werden zusammengefasst bzw. ausgeblendet), nie Einzelzeilen.
+
+**Sicherheit:** nur Tabellen/Felder aus dem Verzeichnis, Werte als Parameter, lesende Transaktion mit 5 s Zeitlimit, höchstens 500 Gruppen. Tests `server/test/tco_eigene_werte_logik.test.ts` (ohne Datenbank) und `server/test/tco_eigene_werte.test.ts`

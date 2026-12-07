@@ -1,0 +1,5 @@
+# Versenden über Outlook 365 (Sammelversand)
+
+**„Versenden…“** neben „Drucken“ in der Auftragsliste (mehrere Aufträge) und im Auftrag: Transportauftrag (je Fahrt), Lieferschein, Rechnung mit ZUGFeRD, optional XRechnung – eine E-Mail je Auftrag und Empfänger, Vorschau mit änderbaren Empfängern und Texten, Ergebnis je Mail, Rückfallweg „Als EML herunterladen“. Gesendet wird über denselben n8n-Workflow wie die E-Mail zum Auftrag ([docs/n8n/EUROFLEX-MAILVERSAND.md](../n8n/EUROFLEX-MAILVERSAND.md)); Standard ist der Entwurf in Outlook. Absender ist immer das angefragte Postfach (`from`), damit Outlook einen Entwurf aus z. B. `buchhaltung@` nicht mit dem eigenen Konto sendet (Rechte „Vollzugriff“ und „Senden als“ für Outlook-Benutzer: siehe Doku).
+
+Funktionsschalter `transport.versand.sammel` (Recht `transport.versand:execute`) und `transport.versand.automatisch` – „Automatisch senden“ (zusätzlich Recht `transport.versandsenden:execute`). Siehe [docs/euroflex-mailworkflows.md](../euroflex-mailworkflows.md)

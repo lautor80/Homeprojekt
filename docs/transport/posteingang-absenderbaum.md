@@ -1,0 +1,3 @@
+# Posteingang: Absenderbaum
+
+Über der Liste der App *Posteingang* steht der aufklappbare Baum **Absender**: Gibt es E-Mails aus mehreren eigenen Eingangspostfächern (z. B. Info und Buchhaltung, Bezeichnung und Reihenfolge aus *Mail-Workflows → Eingang*), ist die oberste Ebene das **Postfach**, darunter je Domain (`@spedition.de`) die Absenderadressen mit Namen – jeweils mit der Zahl der E-Mails in der aktuellen Ansicht. Ein Klick auf *Alle*, ein Postfach, eine Domain oder eine Adresse filtert die Liste (Pfad, z. B. nur `@spedition.de` im Postfach Buchhaltung), *Filter aufheben* nimmt ihn zurück; auf dem Handy ist der Baum anfangs zugeklappt. Logik `modules/transport/web/eingang/absenderbaum.ts`, Test `server/test/transport_absenderbaum.test.ts`

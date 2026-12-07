@@ -1,0 +1,3 @@
+# Mitglieder → Unterlage → Aufnahmebestätigung
+
+**Familie vollständig aufgeführt:** Zahlt das Mitglied einen Familienbeitrag, nennt die Aufnahmebestätigung unter *Verknüpfte Personen* und *Vertragsdaten* jetzt – wie schon die Mitgliederinformation – auch die Familienmitglieder, die nur über die **Familienverknüpfung** (ohne Zahlerbezug) dazugehören und über diesen Familienbeitrag Mitglied sind (Vertrag derselben Beitragsart ohne Betrag). Gilt für Voransicht, Ablage und Versand nach einem Vorgang (`mitFamilienbeitrag` in `mitglieder/pdf.ts`); Mitgliedschafts- und Kündigungsbestätigung sowie SEPA-Mandat bleiben unverändert.

@@ -1,0 +1,3 @@
+# Tabellen anpassen und in Varianten speichern
+
+Knopf **„Spalten“** an der Auftragsliste (Liste und Baum) und an den Tabellen *Aufträge* und *Dokumente* im Kontakt: Spalten ein-/ausblenden, Filter setzen, Sortierung – gespeichert und geladen über die bestehenden Ansichtsvarianten. Baustein im Kern `useTabellenAnsicht` (`web/src/components/TabellenAnsicht.tsx`); Sortierung und Filter aus dem Spaltenkopf liest ein Plugin der Tabelle (`tableHooks`) mit, damit sie sicher in der Variante landen. Funktionsschalter `transport.tabellen` (Recht `transport.tabellen:edit`). Siehe [docs/euroflex-tabellen.md](../euroflex-tabellen.md)
