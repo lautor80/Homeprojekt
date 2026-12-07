@@ -118,7 +118,7 @@ export const TCO_JOBS: JobDef[] = [
     text: 'Benutzer ausgetretener Mitglieder sperren',
     beschreibung: 'Sperrt die Benutzer ausgetretener Mitglieder bzw. entzieht ihnen die Rolle „Mitglied“, wenn sie weitere Rollen haben; jede '
       + 'Sperre steht als Hinweis im Arbeitsvorrat. Trägt außerdem ausgetretene Mitglieder nach Ablauf der Mitgliedschaft aus allen Gruppen aus (bis zum Austrittsdatum bleiben Gekündigte in ihren Gruppen). Schutzfunktion: läuft auch, wenn nur die App „Mitglieder“ abgeschaltet ist, und von Hand immer.',
-    bereich: 'Mitglieder → Mitglieder',
+    bereich: 'Mitglieder → Ausgetretene Mitglieder',
     standardPlan: { art: 'intervall', minuten: 360 },
     recht: 'core.users:edit',
     ausfuehren: async (ctx) => {
@@ -244,7 +244,7 @@ export const TCO_JOBS: JobDef[] = [
     text: 'EP3-Import über n8n',
     beschreibung: 'Holt Kunden, Texte, Buchungen und Events aus EP3 über n8n (Standardzeitraum des Workflows) und übernimmt sie in die '
       + 'Hallenabrechnung – wie „Import über n8n“ dort. Ruht, wenn die Funktion „EP3-Import“ abgeschaltet ist.',
-    bereich: 'Tennishalle → Hallenabrechnung',
+    bereich: 'Finanzen → Hallenabrechnung',
     standardPlan: { art: 'taeglich', uhrzeit: '05:40', wochentage: [] },
     standardEingeplant: false,
     recht: 'tco.halle:edit',
@@ -281,7 +281,7 @@ export const TCO_JOBS: JobDef[] = [
     beschreibung: 'Ordnet alle erlaubten offenen Hallenbuchungen den Rechnungen zu – wie „Automatisch zuordnen“ in der Hallenabrechnung mit der '
       + 'Vorauswahl dort: nur bereits gespielte Termine ohne Preisfehler, Ziel ist die offene Rechnung „In Bearbeitung“ des Kunden, sonst eine '
       + 'neue Rechnung. Ruht, wenn die Funktion „Automatisch zuordnen“ abgeschaltet ist.',
-    bereich: 'Tennishalle → Hallenabrechnung',
+    bereich: 'Finanzen → Hallenabrechnung',
     standardPlan: { art: 'taeglich', uhrzeit: '06:05', wochentage: [] },
     standardEingeplant: false,
     recht: 'tco.halle:edit',

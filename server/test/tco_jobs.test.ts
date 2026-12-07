@@ -125,5 +125,5 @@ test('Job „Hallenbuchungen automatisch zuordnen“: nur erlaubte Buchungen (Vo
   ]);
   const j = TCO_JOBS.find((x) => x.id === 'tco.halle.autozuordnung');
   assert.equal(j?.recht, 'tco.halle:edit');
-  assert.equal(j?.bereich, 'Tennishalle → Hallenabrechnung');
+  assert.equal(j?.bereich, 'Finanzen → Hallenabrechnung');
 });
