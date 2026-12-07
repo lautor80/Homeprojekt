@@ -28,7 +28,8 @@ export function ArbeitsvorratWaechter() {
       } catch { /* offline – kein Hinweis */ }
     };
     pruefen();
-    const t = setInterval(pruefen, 120_000);
+    // nur im sichtbaren Fenster abfragen – ein Tab im Hintergrund holt den Stand, sobald er wieder nach vorn kommt
+    const t = setInterval(() => { if (document.visibilityState === 'visible') pruefen(); }, 120_000);
     const sichtbar = () => { if (document.visibilityState === 'visible') pruefen(); };
     document.addEventListener('visibilitychange', sichtbar);
     window.addEventListener(EREIGNIS, pruefen);
@@ -46,7 +47,7 @@ export function StartArbeitsvorrat() {
   // immer aktuell: beim Öffnen, nach jeder Bestätigung, jede Minute und wenn das Fenster wieder nach vorn kommt
   useEffect(() => {
     laden();
-    const t = setInterval(laden, 60_000);
+    const t = setInterval(() => { if (document.visibilityState === 'visible') laden(); }, 60_000);
     const sichtbar = () => { if (document.visibilityState === 'visible') laden(); };
     document.addEventListener('visibilitychange', sichtbar);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', sichtbar); };
