@@ -22,6 +22,7 @@ import { NuligaVereineDialog } from './NuligaVereine';
 import { EventTabelle } from './EventTabelle';
 import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
 import { GruppenBaum } from '../gruppen/Gruppen';
+import { Gebuehren, Helferplan } from './Extras';
 import './kalender.css';
 
 /**
@@ -29,7 +30,7 @@ import './kalender.css';
  * Gruppen (Mannschaften) schränken Veranstaltungen ein und zeigen offene Rückmeldungen (Mannschaftsplanung).
  */
 const K = `${TCO}/kalender`;
-type Status = 'ZUSAGE' | 'ABSAGE' | 'VIELLEICHT';
+type Status = 'ZUSAGE' | 'ABSAGE' | 'VIELLEICHT' | 'WARTELISTE';
 interface Ev {
   id: number; titel: string; beschreibung: string | null; ort: string | null; kategorie: string; beginn: string; ende: string | null; ganztags: boolean;
   anmeldung: boolean; anmeldeschluss: string | null; max_teilnehmer: number | null; begleitung: boolean; teilnehmer_sichtbar: boolean;
@@ -42,6 +43,10 @@ interface Ev {
   /** Familiensicht: Personen der Familie, für die die Veranstaltung gilt, mit ihrer Rückmeldung */
   familie?: FamPerson[];
   mein_status: Status | null; meine_begleitung: number; mein_kommentar: string | null; offen: string | null; voll: boolean;
+  /** Personen auf der Warteliste; mein Platz darauf (0 = ich warte nicht) */
+  warteliste?: number; mein_platz?: number;
+  /** Teilnahmegebühr je Person und ihr Erlöskonto */
+  gebuehr?: number | null; gebuehr_konto?: string | null;
 }
 interface FamPerson { adrnr: string; name: string; status?: Status | null }
 interface Daten { familie?: FamPerson[]; familiensicht?: boolean; events: Ev[]; kategorien: Record<string, string>; mitglied: boolean; pflege: boolean; /** eigene Gruppen samt den Gruppen darüber */ meineGruppen: number[]; gruppen: { id: number; name: string; aktiv: boolean }[] }
@@ -50,8 +55,9 @@ interface Tn { adrnr: string; name: string; status: Status; begleitung: number; 
 const lkText = (lk?: number | null) => (lk == null ? null : <span className="portal-muted"> · LK {lk.toFixed(1).replace('.', ',')}</span>);
 interface Detail { /** Adressnummer des angemeldeten Mitglieds – Familienauswahl, sobald die Veranstaltung für weitere Personen gilt */ ich?: string | null; event: Ev; teilnehmer: { zusagen: { name: string; begleitung: number; lk?: number | null }[]; liste: Tn[]; offen: { adrnr: string; name: string; lk?: number | null }[] } }
 
-const STATUS_TEXT: Record<Status, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'Vielleicht' };
-const STATUS_STATE: Record<Status, 'Positive' | 'Negative' | 'Critical'> = { ZUSAGE: 'Positive', ABSAGE: 'Negative', VIELLEICHT: 'Critical' };
+const STATUS_TEXT: Record<Status, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'Vielleicht', WARTELISTE: 'Warteliste' };
+const STATUS_STATE: Record<Status, 'Positive' | 'Negative' | 'Critical' | 'Information'> = { ZUSAGE: 'Positive', ABSAGE: 'Negative', VIELLEICHT: 'Critical', WARTELISTE: 'Information' };
+const euro = (v: number) => `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 /** muss zu BEGLEITUNG_IMMER im Server passen */
 const BEGLEITUNG_IMMER = ['VERANSTALTUNG', 'ARBEITSEINSATZ'];
 /** Teilnehmer gesamt: Zusagen plus mitgebrachte weitere Personen */
@@ -263,7 +269,8 @@ function Liste({ d, onOeffnen, onMelden, onFamilie, onKopieren, busy, leer }: {
                       <span className="portal-kal__info">
                         <span><strong>{e.zusagen + e.begleitpersonen}</strong>{e.max_teilnehmer ? ` / ${e.max_teilnehmer}` : ''} Teilnehmer{gesamtText(e)}</span>
                         {e.anmeldeschluss && !e.offen && <span>Anmeldung bis {datum(e.anmeldeschluss)}</span>}
-                        {e.voll && <ObjectStatus state="Critical">ausgebucht</ObjectStatus>}
+                        {e.voll && <ObjectStatus state="Critical">ausgebucht{e.warteliste ? ` · ${e.warteliste} auf der Warteliste` : ''}</ObjectStatus>}
+                        {e.gebuehr ? <span>{euro(e.gebuehr)} je Person</span> : null}
                       </span>
                     )}
                   </button>
@@ -329,7 +336,10 @@ function ListeMelden({ e, busy, onMelden }: { e: Ev; busy: boolean; onMelden: (e
                    }} />
       )}
       {e.begleitung_moeglich && <Text className="portal-muted portal-small">weitere</Text>}
-      <Button design={e.mein_status === 'ZUSAGE' ? 'Positive' : 'Default'} icon="accept" disabled={busy || (e.voll && e.mein_status !== 'ZUSAGE')} onClick={() => onMelden(e, 'ZUSAGE', e.begleitung_moeglich ? weitere : 0)}>Dabei</Button>
+      <Button design={e.mein_status === 'ZUSAGE' ? 'Positive' : e.mein_status === 'WARTELISTE' ? 'Attention' : 'Default'} icon="accept" disabled={busy || e.mein_status === 'WARTELISTE'}
+              tooltip={e.mein_status === 'WARTELISTE' ? `Du stehst auf der Warteliste (Platz ${e.mein_platz ?? 1}) und rückst nach, sobald ein Platz frei wird` : undefined}
+              onClick={() => onMelden(e, 'ZUSAGE', e.begleitung_moeglich ? weitere : 0)}>
+        {e.mein_status === 'WARTELISTE' ? `Warteliste (Platz ${e.mein_platz ?? 1})` : e.voll && e.mein_status !== 'ZUSAGE' ? 'Auf die Warteliste' : 'Dabei'}</Button>
       <Button design={e.mein_status === 'ABSAGE' ? 'Negative' : 'Default'} icon="decline" disabled={busy} onClick={() => onMelden(e, 'ABSAGE', 0)}>Nicht dabei</Button>
     </FlexBox>
   );
@@ -381,7 +391,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
   const [loeschen, setLoeschen] = useState(false);
   const [einladen, setEinladen] = useState(false);
   const [meldelisten, setMeldelisten] = useState(false);
-  const laden = () => api.get<Detail>(`${K}/${id}`).then((v) => { setX(v); setR({ status: v.event.mein_status ?? 'ZUSAGE', begleitung: String(v.event.meine_begleitung ?? 0), kommentar: v.event.mein_kommentar ?? '' }); }).catch((e) => { onError(e.message); onClose(); });
+  const laden = () => api.get<Detail>(`${K}/${id}`).then((v) => { setX(v); setR({ status: v.event.mein_status === 'WARTELISTE' ? 'ZUSAGE' : v.event.mein_status ?? 'ZUSAGE', begleitung: String(v.event.meine_begleitung ?? 0), kommentar: v.event.mein_kommentar ?? '' }); }).catch((e) => { onError(e.message); onClose(); });
   useEffect(() => { laden(); if (pflege) api.get<typeof mitglieder>(`${K}/pflege/mitglieder?event=${id}`).then(setMitglieder).catch(() => undefined); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function lauf(fn: () => Promise<{ text?: string }>) {
     setBusy(true);
@@ -437,9 +447,12 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
             )}
           </section>
         )}
+        {e.gebuehr ? <Text>Teilnahmegebühr: <strong>{euro(e.gebuehr)}</strong> je Person – der Verein rechnet sie nach der Veranstaltung ab.</Text> : null}
         {e.anmeldung && mitglied && !familieMelden && (
           <section className="portal-kal__rm">
             <Label showColon>Meine Rückmeldung</Label>
+            {e.mein_status === 'WARTELISTE' && <MessageStrip design="Information" hideCloseButton>Du stehst auf der Warteliste (Platz {e.mein_platz ?? 1}) und rückst automatisch nach, sobald ein Platz frei wird.</MessageStrip>}
+            {!e.offen && e.voll && e.mein_status !== 'ZUSAGE' && e.mein_status !== 'WARTELISTE' && <Text className="portal-muted">Ausgebucht – mit einer Zusage kommst du auf die Warteliste.</Text>}
             {e.offen ? <Text className="portal-muted">{e.offen}{e.mein_status ? ` Deine Rückmeldung: ${STATUS_TEXT[e.mein_status]}.` : ''}</Text> : (
               <>
                 <SegmentedButton onSelectionChange={(ev) => setR({ ...r, status: (ev.detail.selectedItems[0] as HTMLElement).dataset.s as Status })}>
@@ -454,7 +467,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
                     </FlexBox>
                   )}
                   <Input value={r.kommentar} maxlength={300} onInput={(ev) => setR({ ...r, kommentar: ev.target.value })} placeholder="Kommentar (optional)" style={{ flex: 1 }} />
-                  <Button design="Emphasized" disabled={busy || (e.voll && r.status === 'ZUSAGE' && e.mein_status !== 'ZUSAGE')}
+                  <Button design="Emphasized" disabled={busy}
                           onClick={() => lauf(() => api.post(`${K}/${id}/rueckmeldung`, { status: r.status, begleitung: Number(r.begleitung) || 0, kommentar: r.kommentar || null }))}>Speichern</Button>
                 </div>
               </>
@@ -465,7 +478,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
         {e.anmeldung && (
           <section>
             <Label showColon>
-              {e.zusagen + e.begleitpersonen} Teilnehmer{gesamtText(e)}{e.max_teilnehmer ? ` von ${e.max_teilnehmer} Plätzen` : ''}{pflege ? ` · ${e.absagen} Absage(n) · ${e.vielleicht} vielleicht` : ''}
+              {e.zusagen + e.begleitpersonen} Teilnehmer{gesamtText(e)}{e.max_teilnehmer ? ` von ${e.max_teilnehmer} Plätzen` : ''}{e.warteliste ? ` · ${e.warteliste} auf der Warteliste` : ''}{pflege ? ` · ${e.absagen} Absage(n) · ${e.vielleicht} vielleicht` : ''}
             </Label>
             {!pflege && (x.teilnehmer.zusagen.length
               ? <div className="portal-kal__namen">{x.teilnehmer.zusagen.map((z) => <span key={z.name}>{z.name}{z.begleitung ? ` +${z.begleitung}` : ''}{lkText(z.lk)}</span>)}</div>
@@ -476,7 +489,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
                   <div key={t.adrnr} className="portal-kal__tn">
                     <span>{t.name}{t.begleitung ? ` +${t.begleitung}` : ''}{lkText(t.lk)}{t.kommentar && <span className="portal-muted"> – {t.kommentar}</span>}</span>
                     <Select style={{ width: '9rem' }} disabled={busy} onChange={(ev) => { const s = (ev.detail.selectedOption as HTMLElement).dataset.s; setzeFuer(t.adrnr, s === 'X' ? null : s as Status); }}>
-                      {(['ZUSAGE', 'VIELLEICHT', 'ABSAGE'] as Status[]).map((s) => <Option key={s} data-s={s} selected={t.status === s}>{STATUS_TEXT[s]}</Option>)}
+                      {(['ZUSAGE', 'VIELLEICHT', 'ABSAGE', 'WARTELISTE'] as Status[]).map((s) => <Option key={s} data-s={s} selected={t.status === s}>{STATUS_TEXT[s]}</Option>)}
                       <Option data-s="X">entfernen</Option>
                     </Select>
                   </div>
@@ -499,6 +512,8 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
             )}
           </section>
         )}
+        <Helferplan id={id} onError={onError} />
+        {pflege && e.gebuehr ? <Gebuehren id={id} onError={onError} /> : null}
       </div>
     </Dialog>,
     document.body,
@@ -511,6 +526,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
     beginn: lokal(e.beginn ?? null), ende: lokal(e.ende ?? null), ganztags: !!e.ganztags, anmeldung: e.anmeldung ?? true,
     anmeldeschluss: lokal(e.anmeldeschluss ?? null), max: e.max_teilnehmer ? String(e.max_teilnehmer) : '', begleitung: !!e.begleitung,
     sichtbar: e.teilnehmer_sichtbar ?? true, gruppen: e.gruppen ?? [], abgesagt: !!e.abgesagt,
+    gebuehr: e.gebuehr ? String(e.gebuehr).replace('.', ',') : '', konto: e.gebuehr_konto ?? '',
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -521,6 +537,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
         titel: f.titel, beschreibung: f.beschreibung || null, ort: f.ort || null, kategorie: f.kategorie, beginn: ausLokal(f.beginn), ende: ausLokal(f.ende),
         ganztags: f.ganztags, anmeldung: f.anmeldung, anmeldeschluss: f.anmeldung ? ausLokal(f.anmeldeschluss) : null, max_teilnehmer: f.max ? Number(f.max) : null,
         begleitung: f.begleitung, teilnehmer_sichtbar: f.sichtbar, gruppen: f.gruppen, abgesagt: f.abgesagt,
+        gebuehr: f.anmeldung && f.gebuehr.trim() ? Number(f.gebuehr.trim().replace(',', '.')) : null, gebuehr_konto: f.anmeldung && f.gebuehr.trim() ? f.konto.trim() || null : null,
       };
       const r = e.id ? await api.put<{ text: string }>(`${K}/${e.id}`, body) : await api.post<{ text: string }>(K, body);
       onGespeichert(r.text);
@@ -562,6 +579,10 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
             {BEGLEITUNG_IMMER.includes(f.kategorie)
               ? <CheckBox text="Weitere Personen anmeldbar (bei dieser Art immer)" checked disabled />
               : <CheckBox text="Weitere Personen anmeldbar (Begleitpersonen)" checked={f.begleitung} onChange={(x) => setF({ ...f, begleitung: x.target.checked })} />}
+            <div className="portal-kal__zwei">
+              <div><Label>Teilnahmegebühr je Person (€)</Label><Input value={f.gebuehr} onInput={(x) => setF({ ...f, gebuehr: x.target.value })} style={{ width: '100%' }} placeholder="keine" /></div>
+              <div><Label>Erlöskonto der Gebühr</Label><Input value={f.konto} maxlength={20} disabled={!f.gebuehr.trim()} onInput={(x) => setF({ ...f, konto: x.target.value })} style={{ width: '100%' }} placeholder="aus dem Kontenstamm" /></div>
+            </div>
             <CheckBox text="Mitglieder sehen, wer zugesagt hat" checked={f.sichtbar} onChange={(x) => setF({ ...f, sichtbar: x.target.checked })} />
           </>
         )}

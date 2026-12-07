@@ -112,8 +112,9 @@ test('Mitglieder: nur eigene An-/Abmeldung, Gruppen-Sichtbarkeit, Begrenzung', a
   assert.deepEqual(r.body.events.map((e: any) => e.titel), ['Medenspiel H40', 'Sommerfest']);
   assert.equal((await ben('POST', `${K}/${spiel}/rueckmeldung`, { status: 'ZUSAGE' })).status, 200);
   r = await ben('POST', `${K}/${fest}/rueckmeldung`, { status: 'ZUSAGE', begleitung: 1 });
-  assert.equal(r.status, 400, 'Anna + 1 + Ben + 1 > 3');
-  assert.match(r.body.message, /ausgebucht/);
+  assert.equal(r.status, 200, 'Anna + 1 + Ben + 1 > 3: Ben kommt auf die Warteliste');
+  assert.equal(r.body.status, 'WARTELISTE');
+  assert.match(r.body.text, /ausgebucht.*Warteliste/);
   assert.equal((await ben('POST', `${K}/${fest}/rueckmeldung`, { status: 'ZUSAGE' })).status, 200);
   r = await ben('GET', `${K}/${fest}`);
   assert.deepEqual(r.body.teilnehmer.zusagen.map((z: any) => [z.name, z.begleitung]), [['Anna Aufschlag', 1], ['Ben Netz', 0]]);
@@ -341,8 +342,8 @@ test('Weitere Personen: bei Veranstaltung und Arbeitseinsatz immer, sonst nur mi
   assert.deepEqual(je, { Platzaufbau: [true, 1, 2], Konditionstraining: [false, 1, 0] });
   // Gesamtzahl inkl. weiterer Personen gegen die Höchstzahl (4): Anna + 4 weitere = 5
   const r2 = await anna('POST', `${K}/${einsatz}/rueckmeldung`, { status: 'ZUSAGE', begleitung: 4 });
-  assert.equal(r2.status, 400);
-  assert.match(r2.body.message, /ausgebucht/);
+  assert.equal(r2.status, 400, 'wer schon dabei ist, verliert seinen Platz nicht – mehr Begleitpersonen werden abgelehnt');
+  assert.match(r2.body.message, /nicht mehr frei/);
   await sql`delete from tco.kal_events where id in (${einsatz}, ${training})`;
 });
 
@@ -585,4 +586,82 @@ test('Einladungslink: Vorschau, Versand je E-Mail-Adresse, Hinweis für Empfäng
   } finally {
     await new Promise<void>((ok) => server.close(() => ok()));
   }
+});
+
+test('Warteliste mit Nachrücken, Helferplan und Teilnahmegebühr als Forderung für die Sollstellung', async () => {
+  const daten = { titel: 'Grillabend', beginn: tage(300), ende: tage(300.2) };
+  const anna = client(), ben = client();
+  assert.equal((await anna('POST', '/api/auth/login', { username: 'anna', password: 'neues-passwort' })).status, 200);
+  assert.equal((await ben('POST', '/api/auth/login', { username: 'ben', password: 'neues-passwort' })).status, 200);
+  let r = await admin('POST', K, { ...daten, max_teilnehmer: 1, gebuehr: 12.5 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const ev = r.body.id as number;
+
+  // Warteliste: Anna hat den Platz, Ben wartet; Anna sagt ab → Ben rückt nach
+  assert.equal((await anna('POST', `${K}/${ev}/rueckmeldung`, { status: 'ZUSAGE' })).body.status, 'ZUSAGE');
+  r = await ben('POST', `${K}/${ev}/rueckmeldung`, { status: 'ZUSAGE' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.status, 'WARTELISTE');
+  r = await ben('GET', `${K}/${ev}`);
+  assert.deepEqual([r.body.event.mein_status, r.body.event.mein_platz, r.body.event.warteliste, r.body.event.zusagen, r.body.event.gebuehr], ['WARTELISTE', 1, 1, 1, 12.5]);
+  assert.equal((await anna('POST', `${K}/${ev}/rueckmeldung`, { status: 'ABSAGE' })).status, 200);
+  assert.deepEqual((await sql`select adrnr, status, wartet_seit from tco.kal_anmeldungen where event_id = ${ev} order by adrnr`).map((x) => [x.adrnr, x.status, x.wartet_seit]),
+    [[ANNA, 'ABSAGE', null], [BEN, 'ZUSAGE', null]]);
+  // Pflege setzt Carl auf die Warteliste; mehr Plätze → Carl rückt nach, die Gebühr bleibt unverändert
+  assert.equal((await admin('POST', `${K}/${ev}/teilnehmer`, { adrnr: CARL, status: 'WARTELISTE' })).status, 200);
+  r = await admin('PUT', `${K}/${ev}`, { ...daten, max_teilnehmer: 2 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await sql`select status from tco.kal_anmeldungen where event_id = ${ev} and adrnr = ${CARL}`)[0].status, 'ZUSAGE');
+  assert.equal(Number((await sql`select gebuehr from tco.kal_events where id = ${ev}`)[0].gebuehr), 12.5, 'Gebühr bleibt, wenn die Anfrage sie nicht nennt');
+
+  // Helferplan: Aufgaben anlegen, selbst eintragen, besetzt, Pflege trägt andere ein
+  r = await admin('PUT', `${K}/${ev}/helfer`, { aufgaben: [{ titel: 'Grill', zeit: '18–20 Uhr', anzahl: 1 }, { titel: 'Abbau', anzahl: 2 }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await anna('GET', `${K}/${ev}/helfer`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.aufgaben.map((a: any) => [a.titel, a.zeit, a.anzahl, a.besetzt, a.ich]), [['Grill', '18–20 Uhr', 1, 0, false], ['Abbau', null, 2, 0, false]]);
+  const [grill, abbau] = r.body.aufgaben.map((a: any) => a.id as number);
+  assert.equal((await anna('POST', `${K}/${ev}/helfer/${grill}`, { dabei: true })).status, 200);
+  r = await ben('POST', `${K}/${ev}/helfer/${grill}`, { dabei: true });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /schon besetzt/);
+  assert.equal((await ben('POST', `${K}/${ev}/helfer/${grill}`, { dabei: true, adrnr: CARL })).status, 403, 'andere trägt nur die Pflege ein');
+  assert.equal((await admin('POST', `${K}/${ev}/helfer/${abbau}`, { dabei: true, adrnr: CARL })).status, 200);
+  r = await ben('GET', `${K}/${ev}/helfer`);
+  assert.deepEqual(r.body.aufgaben.map((a: any) => [a.besetzt, a.namen, a.ich, a.helfer]), [[1, ['Anna Aufschlag'], false, []], [1, ['Carl Linie'], false, []]]);
+  assert.equal((await anna('POST', `${K}/${ev}/helfer/${grill}`, { dabei: false })).status, 200);
+  assert.equal((await admin('PUT', `${K}/${ev}/helfer`, { aufgaben: [{ id: abbau, titel: 'Abbau und Kehren', anzahl: 3 }] })).status, 200);
+  r = await admin('GET', `${K}/${ev}/helfer`);
+  assert.deepEqual(r.body.aufgaben.map((a: any) => [a.titel, a.anzahl, a.helfer.map((h: any) => h.adrnr)]), [['Abbau und Kehren', 3, [CARL]]]);
+
+  // Teilnahmegebühr: Ben und Carl haben zugesagt
+  r = await admin('GET', `${K}/${ev}/gebuehren`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.gebuehr, r.body.konto, r.body.neu, r.body.neu_betrag, r.body.anmeldung_laeuft], [12.5, null, 2, 25, true]);
+  assert.match((await admin('POST', `${K}/${ev}/gebuehren`, { bestaetigt: true })).body.message, /Erlöskonto/);
+  assert.match((await admin('PUT', `${K}/${ev}`, { ...daten, max_teilnehmer: 2, gebuehr: 12.5, gebuehr_konto: '8999' })).body.message, /Kontenstamm/);
+  await sql`insert into tco.fikonten (konto, name) values ('8010', 'Veranstaltungen') on conflict do nothing`;
+  r = await admin('PUT', `${K}/${ev}`, { ...daten, max_teilnehmer: 2, gebuehr: 12.5, gebuehr_konto: '8010' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match((await admin('POST', `${K}/${ev}/gebuehren`, {})).body.message, /Anmeldung läuft noch/);
+  assert.equal((await anna('POST', `${K}/${ev}/gebuehren`, { bestaetigt: true })).status, 403);
+  r = await admin('POST', `${K}/${ev}/gebuehren`, { bestaetigt: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.anzahl, r.body.summe], [2, 25]);
+  assert.match((await admin('POST', `${K}/${ev}/gebuehren`, { bestaetigt: true })).body.message, /keine Teilnahmegebühren/);
+  // die Forderungen stehen im Vorschlag der Sollstellung (hier ohne Lastschrift: unter „Ausgeschlossen“)
+  const sp = new Date().toISOString().slice(0, 7).replace('-', '');
+  r = await admin('POST', '/api/m/tco/soll/vorschlag', { sollper: sp, mitMb: false, mitJt: false, mitFo: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const fo = [...r.body.pos, ...r.body.excl].filter((p: any) => p.beitragsart === 'FO');
+  assert.deepEqual(fo.map((p: any) => [p.adrnr, p.betrag, p.artname, p.konto]).sort(), [[BEN, 12.5, 'Teilnahme Grillabend', '8010'], [CARL, 12.5, 'Teilnahme Grillabend', '8010']]);
+  // Ben sagt ab: seine Gebühr ist „entfallen“ und lässt sich zurücknehmen
+  assert.equal((await ben('POST', `${K}/${ev}/rueckmeldung`, { status: 'ABSAGE' })).status, 200);
+  r = await admin('GET', `${K}/${ev}/gebuehren`);
+  const b = r.body.zeilen.find((z: any) => z.adrnr === BEN);
+  assert.deepEqual([b.status, b.gestellt, b.abweichend], ['ENTFAELLT', 12.5, true]);
+  assert.equal((await admin('POST', `${K}/${ev}/gebuehren/${b.forderung_id}/zuruecknehmen`, {})).status, 200);
+  r = await admin('GET', `${K}/${ev}/gebuehren`);
+  assert.deepEqual(r.body.zeilen.map((z: any) => [z.adrnr, z.status]), [[CARL, 'GESTELLT']]);
+  await sql`delete from tco.kal_events where id = ${ev}`;
 });
