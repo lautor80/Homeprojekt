@@ -117,4 +117,10 @@ export interface ServerModule {
    * selbst, ob der Benutzer die zugehörige App bedienen darf (can). Siehe server/src/lib/arbeitsvorrat.ts.
    */
   arbeitsvorrat?: (req: import('fastify').FastifyRequest) => Promise<import('./lib/arbeitsvorrat.js').Aufgabe[]>;
+  /**
+   * Claude-Verbrauch (Administration → Einstellungen → <Anwendung> → Claude-Verbrauch, server/src/lib/kiverbrauch.ts):
+   * Darf der Job „Claude-Verbrauch abrufen“ für diese Anwendung laufen? Üblich: funktionAktiv('<modul>.kiverbrauch.abruf').
+   * Ohne Angabe läuft er, solange die App „Claude-Verbrauch“ an ist.
+   */
+  kiAbrufAktiv?: () => boolean;
 }

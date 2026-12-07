@@ -2,6 +2,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { ServerModule } from '../../../server/src/module.js';
+import { funktionAktiv } from '../../../server/src/funktionsschalter.js';
 import { APP_ROOT } from '../../../server/src/config.js';
 import { can, change, requireAuth } from '../../../server/src/auth.js';
 import { asset, DB, vereinLesen, type Db, type Verein } from './verein.js';
@@ -230,6 +231,8 @@ import { TCO_PUSH_ARTEN } from './push.js';
 const tco: ServerModule = {
   id: 'tco',
   name: 'TC Oberthal',
+  // Claude-Verbrauch: Job „Claude-Verbrauch abrufen“ nur mit der Funktion „Täglicher Abruf“
+  kiAbrufAktiv: () => funktionAktiv('tco.kiverbrauch.abruf'),
   // Reihenfolge und Gliederung wie die Navigation (modules/tco/web/index.ts): Bereich (Stufe 2) → App (Stufe 3) → Aktivität
   permissions: [
     // Bereiche und Apps in der Reihenfolge des Menüs (modules/tco/web/index.ts) – geprüft in server/test/menue_rollenpflege.test.ts (#232, N6)
@@ -280,6 +283,8 @@ const tco: ServerModule = {
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.verwalten, requires: [P_SP.nutzen], text: 'Verwaltung in „Spielpartner finden“: unpassende Gesuche anderer entfernen' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.stammdaten, text: 'Vereinsdaten und Einstellungen des Vereins pflegen (Rechnungssteller, Bank, Logo, Hallenabrechnung, FI-Belege) – Administration → Einstellungen → TC Oberthal' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.import, text: 'Übernahme der SAP-Tabellen (CSV)', requires: [P.stammdaten] },
+    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'tco.kiverbrauch:display', text: 'Claude-Verbrauch von TC Oberthal ansehen: verbrauchte Tokens je API-Schlüssel, Modell und Tag (Administration → Einstellungen → TC Oberthal)' },
+    { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'tco.kiverbrauch:edit', text: 'Claude-Verbrauch von TC Oberthal: Admin-Schlüssel von Anthropic und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
 
     { area: 'Mitglieder', app: 'Mitglieder', id: P_MG.display, text: 'Mitglieder anzeigen (Stammdaten, Verträge, SEPA, Dokumente)' },
     { area: 'Mitglieder', app: 'Mitglieder', id: P_MG.edit, text: 'Mitglieder pflegen: Neuanlage, Stammdaten, Verträge, Austritt, Gruppen zuordnen, Unterlagen ablegen und versenden (Bankverbindung ändern: siehe Datenschutz)' },

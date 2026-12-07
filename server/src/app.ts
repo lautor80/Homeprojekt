@@ -29,6 +29,7 @@ import { funktionenRoutes, registerFunktionen } from './routes/funktionen.js';
 import { arbeitsvorratRoutes } from './routes/arbeitsvorrat.js';
 import { pushRoutes } from './routes/push.js';
 import { jobRoutes } from './routes/jobs.js';
+import { kiVerbrauchRoutes } from './routes/kiverbrauch.js';
 import { jobsAnlegen } from './jobs.js';
 import { laeuft, stoerungMelden } from './lib/hinweise.js';
 import { paperlessMelder } from './lib/paperless.js';
@@ -102,6 +103,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(arbeitsvorratRoutes);
   await app.register(pushRoutes);
   await app.register(jobRoutes);
+  await app.register(kiVerbrauchRoutes);
   // Arbeitsvorrat (#232, V1): Störungen von Paperless melden – je Zugang (Rechnername) ein Hinweis, der sich nach dem nächsten Erfolg schließt
   paperlessMelder({
     stoerung: (wo, text) => stoerungMelden({

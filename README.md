@@ -352,6 +352,30 @@ Funktionsschalter: Ein abgeschalteter Bereich läuft nach Plan nicht (der Job pr
 soweit fachlich sicher. Tests: `server/test/jobs.test.ts` (mit Datenbank, Testjobs über `testJobRegistrieren`),
 `server/test/jobs_plan.test.ts` (Pläne ohne Datenbank).
 
+## Claude-Verbrauch je API-Schlüssel (Einstellungen)
+
+Administration → Einstellungen → *Anwendung* → **Claude-Verbrauch** zeigt die bei Anthropic verbrauchten Tokens je
+API-Schlüssel, je Modell und je Tag – **für jede Anwendung getrennt** (TC Oberthal, Euroflex, Vermietung): eigener
+Admin-Schlüssel, eigene Auswahl der API-Schlüssel, eigene Daten, eigene Rechte. Ausführlich: `docs/claude-verbrauch.md`.
+
+- **Einrichten:** In der Claude Console (Organisation, Admin-Rolle) unter *Settings → Admin Keys* einen Admin-Schlüssel
+  (`sk-ant-admin…`) anlegen und im Kapitel unter „Zugang zu Anthropic“ eintragen. Normale API-Schlüssel (`sk-ant-api…`)
+  werden abgelehnt – die Usage-API gibt es nur mit Admin-Schlüssel und nur für Organisationen. Optional „Nur diese
+  API-Schlüssel“ (Name oder Id, durch Komma): Nutzen mehrere Anwendungen dieselbe Organisation, zählt so jede nur ihre Schlüssel.
+- **Anzeige:** Zeitraum (dieser/letzter Monat, 7/30 Tage, Jahr; Tage in UTC wie bei Anthropic), Kennzahlen Gesamt/Input/
+  Output/Cache, Tagesbalken, Tabellen je API-Schlüssel und je Modell. **Jetzt abrufen** holt die letzten 62 Tage (beim Jahr 366).
+- **Täglicher Abruf:** Job `core.kiverbrauch.abruf` (Administration → System → Jobs, täglich 04:47) holt für jede Anwendung
+  mit Admin-Schlüssel die letzten 7 Tage. Fehler stehen im Lauf und im Kapitel („Letzter Abruf fehlgeschlagen“).
+- **Rechte je Anwendung** (Bereich „Einstellungen“, App „Claude-Verbrauch“): `<modul>.kiverbrauch:display` (ansehen),
+  `<modul>.kiverbrauch:edit` (Zugang pflegen, abrufen) – z. B. `tco.kiverbrauch:display`, `transport.kiverbrauch:edit`.
+- **Ein-/ausschalten** (Administration → Einstellungen → Funktionen): die App „Claude-Verbrauch“ je Anwendung (ganz aus) und
+  die Funktion „Täglicher Abruf“ (`<modul>.kiverbrauch.abruf`; aus = nur noch „Jetzt abrufen“).
+- **Sicherheit:** Der Admin-Schlüssel verlässt den Server nie (Oberfläche maskiert, Änderungsbeleg „Claude-Verbrauch: Zugang“
+  maskiert, Tabellenansicht maskiert). Tabellen `core.ki_zugang`, `core.ki_verbrauch` (Migration `021_ki_verbrauch.sql`).
+- **Code:** `server/src/lib/kiverbrauch.ts` (Abruf, Speicherung), `server/src/lib/kiverbrauch-logik.ts` (reine Logik),
+  `server/src/routes/kiverbrauch.ts`, `web/src/pages/einstellungen/ClaudeVerbrauch.tsx`; Test `server/test/kiverbrauch.test.ts`.
+  Weitere Anwendung anschließen: Rechte und Funktion im Modul anmelden, `kiAbrufAktiv` setzen, Kapitel mit `claudeVerbrauch('<modul>', '<modul>.kiverbrauch.abruf')`.
+
 ## Neues Modul anlegen (z. B. `transport`)
 
 Vorlage ist `modules/beispiel` (Kontakte mit Liste, Objektseite, Löschen mit Begründung, PDF, Historie).

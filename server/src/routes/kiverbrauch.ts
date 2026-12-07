@@ -1,0 +1,59 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { can, change, requireAuth } from '../auth.js';
+import { BusinessError } from '../errors.js';
+import { funktionAusText, rechtAbgeschaltet } from '../funktionsschalter.js';
+import { abrufen, auswerten, kiModulPruefen, MASKE, zugangLesen, zugangSpeichern } from '../lib/kiverbrauch.js';
+import { auswahlLesen, kiRecht } from '../lib/kiverbrauch-logik.js';
+
+/**
+ * Claude-Verbrauch je Anwendung (Administration → Einstellungen → <Anwendung> → Claude-Verbrauch), siehe lib/kiverbrauch.ts.
+ * Jede Route prüft das Recht der Anwendung: <modul>.kiverbrauch:display bzw. :edit.
+ */
+const modulParam = z.object({ modul: z.string().regex(/^[a-z][a-z0-9]*$/) });
+const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum JJJJ-MM-TT');
+
+function pruefen(req: FastifyRequest, art: 'display' | 'edit'): string {
+  const { modul } = modulParam.parse(req.params);
+  kiModulPruefen(modul);
+  const recht = kiRecht(modul, art);
+  if (rechtAbgeschaltet(recht)) throw new BusinessError(funktionAusText('Claude-Verbrauch'), 403);
+  if (!can(req, recht)) throw new BusinessError(`Keine Berechtigung (${recht}).`, 403);
+  return modul;
+}
+
+export async function kiVerbrauchRoutes(app: FastifyInstance) {
+  /** Zugang (Admin-Schlüssel maskiert) und Verbrauch im Zeitraum */
+  app.get('/api/kiverbrauch/:modul', { preHandler: requireAuth() }, async (req) => {
+    const modul = pruefen(req, 'display');
+    const heute = new Date().toISOString().slice(0, 10);
+    const q = z.object({ von: datum.default(`${heute.slice(0, 8)}01`), bis: datum.default(heute) }).parse(req.query);
+    if (q.von > q.bis) throw new BusinessError('Das Ende des Zeitraums liegt vor dem Anfang.');
+    const zg = await zugangLesen(modul);
+    return {
+      zugang: {
+        adminKey: zg.admin_secret ? MASKE : '', apiKeys: zg.api_keys ?? [],
+        abgerufenAm: zg.abgerufen_am, fehler: zg.abruf_fehler,
+      },
+      darfPflegen: can(req, kiRecht(modul, 'edit')) && !rechtAbgeschaltet(kiRecht(modul, 'edit')),
+      von: q.von, bis: q.bis,
+      ...(await auswerten(modul, q.von, q.bis)),
+    };
+  });
+
+  /** Admin-Schlüssel (MASKE = unverändert, leer = entfernen) und Auswahl der API-Schlüssel sichern */
+  app.put('/api/kiverbrauch/:modul/zugang', { preHandler: requireAuth() }, async (req) => {
+    const modul = pruefen(req, 'edit');
+    const b = z.object({ adminKey: z.string().max(500).nullish(), apiKeys: z.union([z.string().max(5000), z.array(z.string().max(200)).max(100)]).nullish() }).parse(req.body);
+    await change(req, (tx) => zugangSpeichern(tx, modul, { adminKey: b.adminKey, apiKeys: auswahlLesen(b.apiKeys) }, req.user?.username ?? 'system'),
+      { reason: `Claude-Verbrauch ${modul}` });
+    return { ok: true };
+  });
+
+  /** Verbrauch jetzt von Anthropic holen (Vorgabe: letzte 31 Tage, höchstens ein Jahr) */
+  app.post('/api/kiverbrauch/:modul/abrufen', { preHandler: requireAuth() }, async (req) => {
+    const modul = pruefen(req, 'edit');
+    const b = z.object({ tage: z.coerce.number().int().min(1).max(366).default(31) }).parse(req.body ?? {});
+    return abrufen(modul, b.tage);
+  });
+}
