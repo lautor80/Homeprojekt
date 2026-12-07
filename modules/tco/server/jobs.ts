@@ -53,6 +53,11 @@ function nichts(ctx: JobKontext, t: string): string {
   ctx.log(t);
   return t;
 }
+/** Jahre, für die der Job Getränkebelege sucht: das laufende, bis Ende März auch das Vorjahr (Belege vom Dezember kommen im Januar) */
+export const belegJahre = (heute: string): number[] => {
+  const j = Number(heute.slice(0, 4));
+  return Number(heute.slice(5, 7)) <= 3 ? [j - 1, j] : [j];
+};
 const db = () => import('../../../server/src/db.js');
 const aenderung = (ctx: JobKontext, action: string, reason?: string) => ({ userId: ctx.von.id, username: ctx.von.name, action, reason });
 const n = (z: number, eins: string, mehr: string) => `${z} ${z === 1 ? eins : mehr}`;
@@ -335,6 +340,37 @@ export const TCO_JOBS: JobDef[] = [
       for (const k of liste) ctx.log(`${k.kunde}: ${n(k.buchungen.length, 'Buchung', 'Buchungen')} → ${k.ziel === 'NEU' ? 'neue Rechnung' : k.ziel}`);
       ctx.log(r.text, /übersprungen|Gesperrte/.test(r.text) ? 'warnung' : 'info');
       return r.text;
+    },
+  },
+  {
+    id: 'tco.clubhaus.belege',
+    text: 'Getränkerechnungen aus neuen Belegen anlegen',
+    beschreibung: 'Legt für jeden Getränkebeleg in Paperless mit gefülltem Feld „JSON“, der noch keiner Rechnung zugeordnet ist, die '
+      + 'Getränkerechnung an und ordnet den Beleg zu – wie „Aus Belegen anlegen“ in der Clubhausabrechnung. Die Rechnungen stehen als '
+      + '„zu prüfen“ im Arbeitsvorrat (Clubhaus), bis sie jemand im Dialog sichert. Im ersten Quartal auch für das Vorjahr.',
+    bereich: 'Clubhaus → Clubhausabrechnung',
+    standardPlan: { art: 'taeglich', uhrzeit: '06:20', wochentage: [] },
+    standardEingeplant: false,
+    recht: 'tco.clubhaus:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Clubhausabrechnung'));
+      if (aus) return aus;
+      const { vereinLesen, plAktiv } = await import('./verein.js');
+      const { ausBelegenAnlegen } = await import('./clubhaus/routes.js');
+      const { withChange } = await db();
+      const { heute } = await import('./format.js');
+      const v = await vereinLesen();
+      if (!plAktiv(v)) return nichts(ctx, 'Paperless ist nicht eingerichtet – nichts zu tun.');
+      const neu: string[] = [];
+      for (const jahr of belegJahre(heute())) {
+        if (ctx.signal.aborted) { ctx.log('Abgebrochen.', 'warnung'); break; }
+        const r = await ausBelegenAnlegen(v, jahr, (fn) => withChange(aenderung(ctx, 'GETRAENKERECHNUNG', 'Job'), fn));
+        neu.push(...r.angelegt);
+        for (const rg of r.angelegt) ctx.log(`${jahr}: Rechnung ${rg} angelegt – zu prüfen`);
+        for (const a of r.ausgelassen) ctx.log(`${jahr}: nicht angelegt – ${a}`, 'warnung');
+      }
+      if (!neu.length) return nichts(ctx, 'Keine neuen Getränkebelege mit Positionen gefunden.');
+      return `${n(neu.length, 'Rechnung', 'Rechnungen')} aus Belegen angelegt (${neu.join(', ')}) – bitte prüfen und sichern.`;
     },
   },
   {

@@ -151,3 +151,14 @@ export function auftragsnummerLesen(json: string | null | undefined): string {
 export const ART_TEXT: Record<ZeilenArt, string> = {
   hand: 'von Hand', gemerkt: 'gemerkte Zuordnung', typ: 'Zeilenart', regel: 'Stichwort', ki: 'Vorschlag', offen: 'nicht zugeordnet',
 };
+
+/**
+ * Belegzeilen, die als ein **anderes** Produkt abgerechnet werden, als ihr Text nennt (#521): gemerkte Zuordnung, Auswahl im
+ * Dialog oder bestätigter KI-Vorschlag, bei denen die feste Stichwortliste zu einem anderen (oder keinem) Produkt käme –
+ * z. B. „KB Helles 0,5 l“ → FRANZISKANER HEFE-TRÜB. Für die Clubhausabrechnung (PDF), damit nachvollziehbar bleibt, was gekauft wurde.
+ */
+export function abweichendAbgerechnet(zeilen: ZeileErgebnis[]): { text: string; produkt: string; anzahl: number }[] {
+  return zeilen
+    .filter((x) => x.uebernommen && !!x.produkt && (x.art === 'gemerkt' || x.art === 'hand' || x.art === 'ki') && produktZuText(x.text) !== x.produkt)
+    .map((x) => ({ text: x.text.trim(), produkt: x.produkt!, anzahl: x.anzahl }));
+}

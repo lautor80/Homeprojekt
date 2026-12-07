@@ -6,7 +6,7 @@ import { heute } from '../format.js';
 import { DB, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import {
   absatzLesen, belegtextUebernehmen, chCfg, forderungBerechnen, forderungenLesen, getraenkeLesen, getraenkSpeichern, infoLesen, infoSichern, kandidatenIds,
-  rechnen, rechnungenLesen, rechnungLesen, rechnungLoeschen, rechnungSpeichern, saldoAktuell, treffer, zuordnungenLesen, zuordnungKontext, zuordnungSpeichern,
+  produktlisteExtern, rechnen, rechnungenLesen, rechnungLesen, rechnungLoeschen, rechnungSpeichern, saldoAktuell, treffer, zuordnungenLesen, zuordnungKontext, zuordnungSpeichern,
   NAH_TAGE, type PlDoc,
 } from './logik.js';
 import { auftragsnummerLesen, type ZeileErgebnis } from './zuordnung.js';
@@ -91,6 +91,57 @@ async function belegSichern(tx: Parameters<typeof forderungBerechnen>[0], rgnr: 
            values (${rgnr}, ${d.doknr}, ${d.internenr}, ${art}, ${d.titel}, ${d.created}, ${d.betrag}, current_date)
            on conflict (rgnr, doknr) do update set internenr = excluded.internenr, zuord_art = excluded.zuord_art, titel = excluded.titel,
              belegdatum = excluded.belegdatum, betrag = excluded.betrag, erdat = excluded.erdat`;
+}
+
+type Schreiben = (fn: (tx: Parameters<typeof forderungBerechnen>[0]) => Promise<void>) => Promise<unknown>;
+
+/**
+ * Getränkerechnungen direkt aus neuen Belegen anlegen (#521): je Paperless-Beleg mit JSON, der noch keiner Rechnung
+ * zugeordnet ist, entsteht die Rechnung mit Nummer, Datum und Positionen – „zu prüfen“, bis sie von Hand gesichert wird.
+ * `schreiben` führt die Änderungen mit Änderungsbeleg aus (Route: angemeldeter Benutzer, Job: Benutzer des Laufs).
+ */
+export async function ausBelegenAnlegen(v: Verein, jahr: number, schreiben: Schreiben): Promise<{ text: string; angelegt: string[]; ausgelassen: string[] }> {
+  if (!plAktiv(v)) throw new BusinessError('Paperless ist nicht eingerichtet.');
+  const verg = await vergeben();
+  const docs = (await alleBelege(v, jahr)).filter((d) => d.json && !verg.has(d.doknr));
+  const kontext = await zuordnungKontext(DB);
+  const vorlage = (await rechnungLesen(DB, null)).pos;
+  const neu: string[] = [], aus: string[] = [];
+  let pruefen = 0;
+  if (!docs.length) return { text: 'Keine neuen Belege mit Positionen gefunden.', angelegt: neu, ausgelassen: aus };
+  await schreiben(async (tx) => {
+    const monate: string[] = [];
+    for (const d of docs) {
+      const r = belegtextUebernehmen(d.json!, vorlage, { rgnr: '', datum: d.created ?? '' }, kontext);
+      const art = /"belegart"\s*:\s*"(gutschrift|lieferschein)"/i.exec(d.json!)?.[1]?.toLowerCase();
+      if (r.kopf.datum.slice(0, 4) !== String(jahr)) continue;
+      if (art) { aus.push(`${d.doknr}: ${art === 'gutschrift' ? 'Gutschrift' : 'Lieferschein'} – bitte von Hand erfassen`); continue; }
+      if (!r.kopf.rgnr) { aus.push(`${d.doknr}: ohne Auftragsnummer`); continue; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(r.kopf.datum)) { aus.push(`${d.doknr}: ohne Belegdatum`); continue; }
+      const [da] = await tx`select 1 from tco.werg where rgnr = ${r.kopf.rgnr}`;
+      if (da) { aus.push(`${d.doknr}: Rechnung ${r.kopf.rgnr} gibt es schon – mit „Belege zuordnen“ verknüpfen`); continue; }
+      const pos = r.pos.filter((p) => p.anzahl > 0);
+      if (!pos.length || pos.some((p) => !Number.isInteger(p.anzahl))) { aus.push(`${d.doknr}: keine Position zuordenbar – bitte von Hand erfassen`); continue; }
+      const s = await rechnungSpeichern(tx, { rgnrAlt: null, rgnr: r.kopf.rgnr, datum: r.kopf.datum, pos });
+      await belegSichern(tx, r.kopf.rgnr, d, 'J');
+      const offen = r.zeilen.filter((x) => !x.uebernommen).length;
+      const hinweise = [
+        offen ? `${offen} Belegzeile(n) nicht zugeordnet` : '',
+        r.pruefung && r.pruefung !== 'ok' ? `Belegerkennung: ${r.pruefung}` : '',
+        r.zeilen.some((x) => x.uebernommen && /Gebinde/.test(x.hinweis)) ? 'Gebinde prüfen' : '',
+      ].filter(Boolean);
+      // aus einem Beleg angelegt = immer zu prüfen, bis die Rechnung im Dialog gesichert wird
+      await infoSichern(tx, r.kopf.rgnr, { pruefen: true, hinweis: hinweise.join(' · ') || 'aus dem Beleg angelegt', quelle: r.zeilen, doknr: d.doknr });
+      monate.push(...s.monate);
+      neu.push(r.kopf.rgnr);
+      if (hinweise.length) pruefen++;
+    }
+    if (monate.length) await nachrechnen(tx, v, monate);
+  });
+  const text = neu.length
+    ? `${neu.length} Rechnung(en) aus Belegen angelegt (${neu.join(', ')})${pruefen ? `, ${pruefen} mit Hinweisen` : ''} – bitte prüfen und sichern.`
+    : 'Keine neuen Belege mit Positionen gefunden.';
+  return { text: aus.length ? `${text}\nNicht angelegt: ${aus.join(' · ')}` : text, angelegt: neu, ausgelassen: aus };
 }
 
 export async function clubhausRoutes(app: FastifyInstance) {
@@ -246,52 +297,15 @@ export async function clubhausRoutes(app: FastifyInstance) {
     return { text: `${neu} Rechnung(en) neu zugeordnet, ${offen} ohne passenden Beleg.` };
   });
 
-  // Getränkerechnungen direkt aus neuen Belegen anlegen (#521): je Paperless-Beleg mit JSON, der noch keiner Rechnung
-  // zugeordnet ist, entsteht die Rechnung mit Nummer, Datum und Positionen – „zu prüfen“, bis sie von Hand gesichert wird.
+  // Getränkerechnungen direkt aus neuen Belegen anlegen (#521) – dieselbe Funktion führt der Job „tco.clubhaus.belege“ aus
   app.post('/clubhaus/belege/anlegen', { preHandler: requireAuth(P_CH.edit) }, async (req) => {
     const b = z.object({ jahr }).parse(req.body);
-    const v = await vereinLesen();
-    if (!plAktiv(v)) throw new BusinessError('Paperless ist nicht eingerichtet.');
-    const verg = await vergeben();
-    const docs = (await alleBelege(v, b.jahr)).filter((d) => d.json && !verg.has(d.doknr));
-    const kontext = await zuordnungKontext(DB);
-    const vorlage = (await rechnungLesen(DB, null)).pos;
-    const neu: string[] = [], aus: string[] = [];
-    let pruefen = 0;
-    await change(req, async (tx) => {
-      const monate: string[] = [];
-      for (const d of docs) {
-        const r = belegtextUebernehmen(d.json!, vorlage, { rgnr: '', datum: d.created ?? '' }, kontext);
-        const art = /"belegart"\s*:\s*"(gutschrift|lieferschein)"/i.exec(d.json!)?.[1]?.toLowerCase();
-        if (r.kopf.datum.slice(0, 4) !== String(b.jahr)) continue;
-        if (art) { aus.push(`${d.doknr}: ${art === 'gutschrift' ? 'Gutschrift' : 'Lieferschein'} – bitte von Hand erfassen`); continue; }
-        if (!r.kopf.rgnr) { aus.push(`${d.doknr}: ohne Auftragsnummer`); continue; }
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(r.kopf.datum)) { aus.push(`${d.doknr}: ohne Belegdatum`); continue; }
-        const [da] = await tx`select 1 from tco.werg where rgnr = ${r.kopf.rgnr}`;
-        if (da) { aus.push(`${d.doknr}: Rechnung ${r.kopf.rgnr} gibt es schon – mit „Belege zuordnen“ verknüpfen`); continue; }
-        const pos = r.pos.filter((p) => p.anzahl > 0);
-        if (!pos.length || pos.some((p) => !Number.isInteger(p.anzahl))) { aus.push(`${d.doknr}: keine Position zuordenbar – bitte von Hand erfassen`); continue; }
-        const s = await rechnungSpeichern(tx, { rgnrAlt: null, rgnr: r.kopf.rgnr, datum: r.kopf.datum, pos });
-        await belegSichern(tx, r.kopf.rgnr, d, 'J');
-        const offen = r.zeilen.filter((x) => !x.uebernommen).length;
-        const hinweise = [
-          offen ? `${offen} Belegzeile(n) nicht zugeordnet` : '',
-          r.pruefung && r.pruefung !== 'ok' ? `Belegerkennung: ${r.pruefung}` : '',
-          r.zeilen.some((x) => x.uebernommen && /Gebinde/.test(x.hinweis)) ? 'Gebinde prüfen' : '',
-        ].filter(Boolean);
-        // aus einem Beleg angelegt = immer zu prüfen, bis die Rechnung im Dialog gesichert wird
-        await infoSichern(tx, r.kopf.rgnr, { pruefen: true, hinweis: hinweise.join(' · ') || 'aus dem Beleg angelegt', quelle: r.zeilen, doknr: d.doknr });
-        monate.push(...s.monate);
-        neu.push(r.kopf.rgnr);
-        if (hinweise.length) pruefen++;
-      }
-      if (monate.length) await nachrechnen(tx, v, monate);
-    }, { action: 'GETRAENKERECHNUNG' });
-    const text = neu.length
-      ? `${neu.length} Rechnung(en) aus Belegen angelegt (${neu.join(', ')})${pruefen ? `, ${pruefen} mit Hinweisen` : ''} – bitte prüfen und sichern.`
-      : 'Keine neuen Belege mit Positionen gefunden.';
-    return { text: aus.length ? `${text}\nNicht angelegt: ${aus.join(' · ')}` : text, angelegt: neu, ausgelassen: aus };
+    return ausBelegenAnlegen(await vereinLesen(), b.jahr, (fn) => change(req, fn, { action: 'GETRAENKERECHNUNG' }));
   });
+
+  // Produktliste für den KI-Pfad in n8n (#521): gültige Getränke-Preisliste und gemerkte Zuordnungen – per API-Schlüssel
+  // mit dem Recht „Clubhausabrechnung anzeigen“ (Authorization: Bearer pk_tco_…)
+  app.get('/clubhaus/produktliste', { preHandler: requireAuth(P_CH.display) }, async () => produktlisteExtern(DB, heute()));
 
   // ---------------------------------------------------------------- Gemerkte Zuordnungen „abrechnen als“
   app.get('/clubhaus/zuordnungen', { preHandler: requireAuth(P_CH.display) }, async () => zuordnungenLesen(DB));

@@ -3,7 +3,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { dat, heute, zahl } from '../format.js';
 import { betragText, C, LEFT, RIGHT, alleFusszeilen } from '../pdf/layout.js';
 import { logoWeiss, paperless, plAktiv, type Db, type Verein } from '../verein.js';
-import { einzahlungenLesen, forderungenLesen, MONATE, type Ford } from './logik.js';
+import { abweichendLesen, einzahlungenLesen, forderungenLesen, MONATE, type Ford } from './logik.js';
 import { kontextAblegen, kontextAktualisieren } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
 
@@ -20,6 +20,7 @@ export async function clubhausPdf(db: Db, v: Verein, jahr: number, monat: number
   }
   const op = ford.filter((f) => f.monat <= monat).at(-1)?.offene_posten ?? 0;
   const ein = await einzahlungenLesen(db, v, jahr, monat);
+  const abw = await abweichendLesen(db, jahr, monat);
 
   const p = new Pdf({ title: chTitel(jahr, monat), author: v.name, creator: 'TCO Vereinsportal' });
   p.newPage();
@@ -100,7 +101,31 @@ export async function clubhausPdf(db: Db, v: Verein, jahr: number, monat: number
   y += 7;
   block('Bar (Kasse)', ein.filter((e) => e.bar));
   block('Überweisung', ein.filter((e) => !e.bar));
-  if (!ein.length) p.text(LEFT, y, 'Keine Einzahlungen im Zeitraum.', { size: 8.5, color: C.grau });
+  if (!ein.length) { p.text(LEFT, y, 'Keine Einzahlungen im Zeitraum.', { size: 8.5, color: C.grau }); y += 9; }
+
+  // Getränke, die nicht in der Preisliste stehen und wie ein anderes Produkt abgerechnet wurden (#521): Originaltext des Belegs
+  if (abw.length) {
+    if (y > 245) { p.newPage(); y = 20; }
+    y += 3;
+    p.text(LEFT, y, 'ABWEICHEND ABGERECHNETE GETRÄNKE', { size: 8, bold: true, color: C.orangeDk });
+    y += 5;
+    p.text(LEFT, y, 'Gekauft laut Beleg, nicht in der Preisliste – abgerechnet zum Preis des genannten Produkts.', { size: 7.5, color: C.grau });
+    y += 6;
+    const kopf: [number, string, 'L' | 'R'][] = [[LEFT, 'Datum', 'L'], [LEFT + 22, 'Rechnung', 'L'], [LEFT + 50, 'laut Beleg', 'L'], [LEFT + 112, 'abgerechnet als', 'L'], [RIGHT, 'Kisten', 'R']];
+    kopf.forEach(([x, t, a]) => p.text(x, y, t, { size: 7.5, bold: true, color: C.grau, align: a }));
+    y += 2;
+    p.line(LEFT, y, RIGHT, y, C.linie, 0.3);
+    y += 4.5;
+    for (const a of abw) {
+      if (y > 270) { p.newPage(); y = 20; }
+      p.text(LEFT, y, dat(a.datum), { size: 8, color: C.ink });
+      p.text(LEFT + 22, y, a.rgnr.slice(0, 16), { size: 8, color: C.ink });
+      p.text(LEFT + 50, y, a.text.slice(0, 38), { size: 8, color: C.ink });
+      p.text(LEFT + 112, y, a.produkt.slice(0, 30), { size: 8, color: C.ink });
+      p.text(RIGHT, y, zahl(a.anzahl).replace(/,00$/, ''), { size: 8, color: C.ink, align: 'R' });
+      y += 4.8;
+    }
+  }
 
   alleFusszeilen(p, v);
   return { pdf: await p.render(), op };
