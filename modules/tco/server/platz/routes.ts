@@ -37,7 +37,9 @@ import { mailFehlerErledigen, abweisen, aboLauf, aktion, bewerben, freigeben, ra
  * „Platz buchen“ für Admin/Hallenwart (tco.platzbuchung:verwalten, #11): Namen der Buchenden sehen, für ein anderes
  * Mitglied bzw. vereinsintern buchen und Training, Schnuppertraining, Sperrzeiten, Veranstaltungen direkt im Kalender eintragen.
  */
-import { hatSchluessel, HALLE_HINWEIS } from './schluessel.js';
+import { aufsperrenNachricht, hatSchluessel, HALLE_HINWEIS } from './schluessel.js';
+import { pushAnRecht, pushStill } from '../../../../server/src/lib/push.js';
+import { PUSH } from '../push.js';
 import { paperless, plAktiv } from '../verein.js';
 import { positionenLesen } from '../halle/daten.js';
 import { rechnungsBaum } from './rechnungsbaum.js';
@@ -653,7 +655,11 @@ export async function platzRoutes(app: FastifyInstance) {
     const r = await change(req, (tx) => einzelAnlegen(tx, i, e), { action: 'PLATZ_BUCHEN', reason: `${e.datum} ${e.von}–${e.bis}${e.fuer && e.fuer !== i.adrnr ? ` für ${e.fuer}` : ''}` });
     // Halle verschlossen (#11): ohne Hallenschlüssel am Tag den Hinweis an die Bestätigung hängen
     const [pl] = await DB`select art from tco.plaetze where id = ${e.platz_id}`;
-    if (pl?.art === 'HALLE' && !(await hatSchluessel(DB, i.adrnr, e.datum))) return { ...r, hinweis: HALLE_HINWEIS };
+    if (pl?.art === 'HALLE' && !(await hatSchluessel(DB, i.adrnr, e.datum))) {
+      // … und der Hallenwart erfährt es sofort aufs Handy (nicht der Buchende selbst, falls er das Recht hat)
+      pushStill(() => pushAnRecht(P_PLATZ.verwalten, PUSH.aufsperren, aufsperrenNachricht(i.name, e.datum, e.von, e.bis), req.user?.id));
+      return { ...r, hinweis: HALLE_HINWEIS };
+    }
     return r;
   });
 
