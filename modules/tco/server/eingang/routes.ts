@@ -9,7 +9,8 @@ import { DB } from '../verein.js';
 import { V_MAILABRUF, V_NEXTCLOUD, mailabrufAnstossen } from '../verbindung.js';
 import { tcoSchnittstelle } from '../hinweise.js';
 import {
-  FELDER, FELD_IDS, OPERATOREN, OPERATOR_IDS, PLATZHALTER, QUELLEN, QUELLE_IDS, bedingungPasst, extrahieren, musterFehler, platzhalter, regelPasst, spamRegel,
+  FELDER, FELD_IDS, MAX_BEDINGUNGEN, MAX_WERT, OPERATOREN, OPERATOR_IDS, PLATZHALTER, QUELLEN, QUELLE_IDS, absender, bedingungPasst, extrahieren, musterFehler, platzhalter, regelPasst,
+  spamAbsenderErgaenzen, spamRegel,
 } from './logik.js';
 import {
   abgleich, ausstehendeAktionen, dokumentAblegen, mailAktionAendern, offeneNeuBewerten, regelZuordnen, regelnFuerVorgang, dokumentIgnorieren, mailKontext, mailVerarbeiten, neuBewerten, regelnLesen, korrespondentenLesen, vorgangAntwort, vorgangIgnorieren,
@@ -64,8 +65,8 @@ const regelBody = z.object({
   prioritaet: z.coerce.number().int().min(0).max(9999),
   gilt_fuer: z.enum(['anhang', 'mail']),
   verknuepfung: z.enum(['und', 'oder']),
-  bedingungen: z.array(z.object({ feld: z.enum(FELD_IDS), op: z.enum(OPERATOR_IDS), wert: z.string().max(2000), nicht: z.boolean().optional() }))
-    .min(1, 'Bitte mindestens eine Bedingung angeben.').max(30),
+  bedingungen: z.array(z.object({ feld: z.enum(FELD_IDS), op: z.enum(OPERATOR_IDS), wert: z.string().max(MAX_WERT), nicht: z.boolean().optional() }))
+    .min(1, 'Bitte mindestens eine Bedingung angeben.').max(MAX_BEDINGUNGEN),
   extraktion: z.array(z.object({
     name: z.string().trim().regex(/^[A-Za-z_][A-Za-z0-9_]*$/, 'Feldname: nur Buchstaben, Ziffern und Unterstrich').max(40),
     quelle: z.enum(QUELLE_IDS), muster: z.string().min(1, 'Bitte ein Muster angeben.').max(500), pflicht: z.boolean().optional(),
@@ -316,12 +317,31 @@ export async function eingangRoutes(app: FastifyInstance) {
   /**
    * Prüfliste „Spam“: die E-Mail in einem Schritt der Regel „SPAM“ zuordnen. Die E-Mail wird wie in dieser Regel behandelt
    * (üblich: Papierkorb, gelesen); alle offenen Dokumente des Vorgangs werden als „nicht abgelegt“ geschlossen.
+   * Der Absender kommt gleich in die Bedingungen der Regel, damit seine E-Mails künftig von selbst als Spam behandelt
+   * werden – außer er ist Mitglied: Post von Mitgliedern soll nie durch einen Klick dauerhaft im Papierkorb landen.
    */
   app.post('/eingang/vorgaenge/:id/spam', pflegen, async (req) => {
     const { id } = idParam.parse(req.params);
     const regel = spamRegel(await regelnLesen());
     if (!regel) throw new BusinessError('Es gibt keine aktive Regel „SPAM“ für die E-Mail – bitte im Reiter „Regeln“ anlegen (Gilt: E-Mail, Status: aktiv).');
-    return regelZuordnen(id, regel.id, wer(req), { alleSchliessen: true });
+    const [v] = await DB`select von, mitglied_adrnr from tco.eing_vorgaenge where id = ${id}`;
+    if (!v) throw new BusinessError('Den Vorgang gibt es nicht (mehr).', 404);
+    const r = await regelZuordnen(id, regel.id, wer(req), { alleSchliessen: true });
+    let zusatz = 'Der Absender ist Mitglied und wurde deshalb nicht in die Regel aufgenommen.';
+    let regelGeaendert = false;
+    if (!v.mitglied_adrnr) {
+      const adresse = absender(v.von as string | null).adresse;
+      const e = spamAbsenderErgaenzen(regel, adresse);
+      if (e.ok) {
+        await change(req, (tx) => tx`
+          update tco.eing_regeln set bedingungen = ${tx.json(e.bedingungen as never)}, verknuepfung = ${e.verknuepfung},
+                 version = version + 1, geaendert_am = now(), geaendert_von = ${wer(req)}
+           where id = ${regel.id}`, { action: 'EINGANG_REGEL_AENDERN' });
+        regelGeaendert = true;
+      }
+      zusatz = e.ok ? `Absender ${adresse} in die Regel „${regel.name}“ aufgenommen.` : e.grund;
+    }
+    return { ...r, regel_geaendert: regelGeaendert, text: `${r.text} ${zusatz}` };
   });
   /** ausstehende Behandlung der E-Mail ändern (null = E-Mail unverändert lassen) */
   app.put('/eingang/vorgaenge/:id/mail', pflegen, async (req) => {

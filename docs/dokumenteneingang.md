@@ -67,9 +67,18 @@ Offene Vorgänge und E-Mails „ohne Regel“ lassen sich in Prüfliste und Prot
   Bis dahin lässt sich die Behandlung über „Behandlung ändern“ zurücknehmen.
 - **Alle** offenen Dokumente des Vorgangs werden als „nicht abgelegt“ geschlossen – auch Anhänge mit dem Vorschlag einer anderen Regel.
 - Am Vorgang steht danach „Regel „SPAM“ von Hand zugeordnet (Name)“.
+- Der **Absender kommt in die Regel**: Seine nächsten E-Mails werden von selbst als Spam behandelt. Die Adressen sammeln sich in
+  einer Bedingung „Absender-Adresse ist a@x.de; b@y.de“ (ist sie voll, entsteht eine weitere); die Meldung nach dem Klick nennt die
+  Adresse, die Regel bekommt einen Änderungsbeleg. Aufgenommen wird die Adresse, nicht die Domain.
 
-Gibt es keine solche Regel, erscheint der Knopf nicht. Die Bedingungen der Regel ändert der Knopf nicht: Soll ein Absender künftig
-von selbst als Spam behandelt werden, ihn in der Regel „SPAM“ ergänzen (mehrere Absender mit `;` getrennt).
+Die Regel bleibt unverändert, wenn
+
+- der Absender **Mitglied** ist – Post von Mitgliedern soll nie durch einen Klick dauerhaft im Papierkorb landen (die eine E-Mail wird trotzdem als Spam behandelt),
+- der Absender schon erfasst ist (Adresse oder Domain) oder die E-Mail keine auswertbare Absenderadresse hat,
+- die Regel mehrere Bedingungen mit UND verknüpft oder ihre Höchstzahl an Bedingungen erreicht hat – dann sagt die Meldung, dass von Hand zu ergänzen ist.
+
+Gibt es keine Regel „SPAM“, erscheint der Knopf nicht. Einen Absender wieder herausnehmen: Regel „SPAM“ bearbeiten und die Adresse löschen.
+Bereits eingegangene E-Mails desselben Absenders „ohne Regel“ bewertet „Posteingang abrufen“ danach neu.
 
 ### Regel
 

@@ -662,7 +662,7 @@ test('Prüfliste: bestehende Regel zuordnen (je Anhang mit Zusammenfassen, E-Mai
 });
 
 
-test('Prüfliste: Knopf „Spam“ ordnet die Regel „SPAM“ zu und schließt alle offenen Dokumente', async () => {
+test('Prüfliste: Knopf „Spam“ ordnet die Regel „SPAM“ zu, schließt alle offenen Dokumente und nimmt den Absender in die Regel auf', async () => {
   // Anhang mit Vorschlag einer Testlauf-Regel: bliebe bei „Regel zuordnen“ offen, „Spam“ schließt ihn mit
   let r: { status: number; body: any } = await admin('POST', `${E}/regeln`, regel({
     name: 'Kataloge', status: 'testlauf', prioritaet: 40, bedingungen: [bed('domain', 'ist', 'spam-knopf.example')],
@@ -691,7 +691,8 @@ test('Prüfliste: Knopf „Spam“ ordnet die Regel „SPAM“ zu und schließt 
   r = await admin('POST', `${E}/vorgaenge/${vs}/spam`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.status, 'abgelegt');
-  assert.match(r.body.text, /Regel „Spam“ zugeordnet: Behandlung der E-Mail angewendet\. 1 Dokument nicht abgelegt\./);
+  assert.match(r.body.text, /Regel „Spam“ zugeordnet: Behandlung der E-Mail angewendet\. 1 Dokument nicht abgelegt\. Absender angebote@spam-knopf\.example in die Regel „Spam“ aufgenommen\./);
+  assert.equal(r.body.regel_geaendert, true);
   assert.equal(mock.docs.size, vorher, 'nichts nach Paperless');
   r = await admin('GET', `${E}/vorgaenge?suche=${encodeURIComponent('Fahrzeugkatalog Winter')}`);
   const v = r.body.vorgaenge.find((x: any) => x.id === vs);
@@ -702,6 +703,16 @@ test('Prüfliste: Knopf „Spam“ ordnet die Regel „SPAM“ zu und schließt 
   r = await ext(key, 'GET', `${E}/mailaktionen`);
   assert.deepEqual(r.body.filter((a: any) => a.vorgang === vs).map((a: any) => [a.art, a.gelesen, a.uid]), [['loeschen', true, '81']]);
 
+  // der Absender steht jetzt in der Regel (eine einzige Bedingung: aus UND wird ODER) – mit Änderungsstand
+  assert.match(v.hinweis, /Regel „Spam“ von Hand zugeordnet/);
+  const spamRegel = async () => (await admin('GET', `${E}/regeln`)).body.find((x: any) => x.id === spamId);
+  let sr = await spamRegel();
+  assert.deepEqual([sr.verknuepfung, sr.version, sr.bedingungen], ['oder', 3, [bed('von', 'ist', 'niemand@spam-knopf.example; angebote@spam-knopf.example')]]);
+  // seine nächste E-Mail wird von selbst als Spam behandelt
+  r = await ext(key, 'POST', `${E}/mail`, mail({ von: 'Autohaus <angebote@spam-knopf.example>', betreff: 'Fahrzeugkatalog Frühjahr', message_id: '<s3@spam>', uid: 83 }));
+  assert.equal(r.body.status, 'abgelegt', JSON.stringify(r.body));
+  assert.deepEqual(r.body.mail, { art: 'loeschen', ordner: '', gelesen: true, quelle: 'INBOX', uid: '83' });
+
   // E-Mail ohne Regel und ohne Anhang
   r = await ext(key, 'POST', `${E}/mail`, mail({ von: 'news@reklame-knopf.example', betreff: 'Nur heute 50 %', message_id: '<s2@spam>', uid: 82 }));
   assert.equal(r.body.status, 'ohne_regel');
@@ -711,7 +722,22 @@ test('Prüfliste: Knopf „Spam“ ordnet die Regel „SPAM“ zu und schließt 
   assert.equal(r.body.status, 'abgelegt');
   r = await ext(key, 'GET', `${E}/mailaktionen`);
   assert.deepEqual(r.body.filter((a: any) => a.vorgang === vo).map((a: any) => [a.art, a.gelesen, a.uid]), [['loeschen', true, '82']]);
+  sr = await spamRegel();
+  assert.deepEqual([sr.version, sr.bedingungen.map((x: any) => x.wert)], [4, ['niemand@spam-knopf.example; angebote@spam-knopf.example; news@reklame-knopf.example']]);
+
+  // Absender ist Mitglied: die E-Mail wird als Spam behandelt, die Regel bleibt, wie sie ist
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, email) values ('0000008461', 'Mia', 'Spamknopf', 'mia@spam-mitglied.example')`;
+  r = await ext(key, 'POST', `${E}/mail`, mail({ von: 'Mia Spamknopf <mia@spam-mitglied.example>', betreff: 'Kettenbrief', message_id: '<s4@spam>', uid: 84 }));
+  assert.equal(r.body.status, 'ohne_regel', JSON.stringify(r.body));
+  const vm = r.body.vorgang as number;
+  r = await admin('POST', `${E}/vorgaenge/${vm}/spam`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.status, r.body.regel_geaendert], ['abgelegt', false]);
+  assert.match(r.body.text, /Der Absender ist Mitglied und wurde deshalb nicht in die Regel aufgenommen\./);
+  assert.equal((await spamRegel()).version, 4);
+  // unbekannter Vorgang: Meldung, Regel unverändert
   assert.equal((await admin('POST', `${E}/vorgaenge/999999/spam`)).status, 404);
+  assert.equal((await spamRegel()).version, 4);
 });
 
 test('E-Mail ansehen: Text zu jeder E-Mail, gesamter Inhalt als PDF, als PDF in Paperless ablegen', async () => {
