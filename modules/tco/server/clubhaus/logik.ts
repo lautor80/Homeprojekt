@@ -1,7 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, runden } from '../format.js';
 import type { Db, Verein } from '../verein.js';
-import { produktZuText, zeileZuordnen, zuordnungFinden, norm, type Zuordnung, type ZeileErgebnis, type ZuordnungKontext } from './zuordnung.js';
+import { abweichendAbgerechnet, produktZuText, zeileZuordnen, zuordnungFinden, norm, type Zuordnung, type ZeileErgebnis, type ZuordnungKontext } from './zuordnung.js';
 
 /**
  * Clubhausabrechnung – Port von Z2UI5_CL_TCO_CLUBHAUSABR / ZCL_TCO_CLUBHAUS.
@@ -225,6 +225,42 @@ export async function infoSichern(tx: Db, rgnr: string, d: { pruefen: boolean; h
   await tx`insert into tco.werg_info (rgnr, pruefen, hinweis, quelle, doknr) values (${rgnr}, ${d.pruefen}, ${d.hinweis ?? null}, ${q}::jsonb, ${d.doknr ?? null})
            on conflict (rgnr) do update set pruefen = excluded.pruefen, hinweis = excluded.hinweis,
              quelle = coalesce(excluded.quelle, tco.werg_info.quelle), doknr = coalesce(excluded.doknr, tco.werg_info.doknr)`;
+}
+
+export interface Abweichend { rgnr: string; datum: string; text: string; produkt: string; anzahl: number }
+
+/** Abweichend abgerechnete Belegzeilen der Getränkerechnungen eines Jahres bis einschließlich Monat (für das PDF der Abrechnung) */
+export async function abweichendLesen(db: Db, jahr: number, monat: number): Promise<Abweichend[]> {
+  const bis = new Date(Date.UTC(jahr, monat, 0)).toISOString().slice(0, 10);
+  const r = await db`select i.rgnr, i.quelle, (select to_char(max(w.datum), 'YYYY-MM-DD') from tco.werg w where w.rgnr = i.rgnr) as datum
+                       from tco.werg_info i where i.quelle is not null`;
+  const out: Abweichend[] = [];
+  for (const x of r) {
+    if (!x.datum || x.datum < `${jahr}-01-01` || x.datum > bis) continue;
+    const q = typeof x.quelle === 'string' ? JSON.parse(x.quelle) : x.quelle;
+    if (!Array.isArray(q)) continue;
+    for (const a of abweichendAbgerechnet(q as ZeileErgebnis[])) out.push({ rgnr: x.rgnr, datum: x.datum, ...a });
+  }
+  return out.sort((a, b) => a.datum.localeCompare(b.datum) || a.rgnr.localeCompare(b.rgnr));
+}
+
+/**
+ * Produktliste für den KI-Pfad in n8n (#521): die heute gültige Getränke-Preisliste und die gemerkten Zuordnungen
+ * „abrechnen als“ – damit der Prompt die Liste nicht doppelt pflegen muss. Ohne Einkaufspreise.
+ */
+export async function produktlisteExtern(db: Db, stichtag: string) {
+  const g = await getraenkeLesen(db);
+  const je = new Map<string, Getraenk>();
+  for (const x of g) {
+    if (!x.text || x.valid_from > stichtag || x.valid_to < stichtag) continue;
+    je.set(x.text, x);
+  }
+  return {
+    stand: stichtag,
+    produkte: [...je.values()].sort((a, b) => Number(a.prod_key) - Number(b.prod_key)).map((x) => ({ produkt: x.text, flaschen_je_kiste: x.menge, vk_preis: x.preis })),
+    zuordnungen: (await zuordnungenLesen(db)).map((x) => ({ muster: x.muster, produkt: x.produkt, flaschen_je_kiste: x.flaschen })),
+    hinweis: 'produkt im JSON nur mit einem Namen aus „produkte“ füllen. Passt ein Muster aus „zuordnungen“ auf den Belegtext (jedes Wort kommt vor), gilt dessen Produkt.',
+  };
 }
 
 // ---------------------------------------------------------------------------

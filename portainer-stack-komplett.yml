@@ -99,10 +99,16 @@ services:
         while true; do
           if [ "$$(date +%H:%M)" = "$${BACKUP_TIME}" ] && [ "$$last" != "$$(date +%F)" ]; then
             f="/backups/portal_$$(date +%Y-%m-%d_%H%M%S).dump"
-            if pg_dump -Fc -f "$$f.tmp" && mv "$$f.tmp" "$$f"; then echo "$$(date '+%F %T') Backup erstellt: $$f"; else echo "Backup FEHLGESCHLAGEN"; fi
+            # erst prüfen (pg_restore liest das Inhaltsverzeichnis), dann ablegen; alte Sicherungen nur nach einer gelungenen aufräumen
+            ok=0
+            if pg_dump -Fc -f "$$f.tmp" && [ -s "$$f.tmp" ] && pg_restore --list "$$f.tmp" >/dev/null 2>&1 && mv "$$f.tmp" "$$f"; then
+              ok=1; echo "$$(date '+%F %T') Backup erstellt und geprüft: $$f"
+            else
+              rm -f "$$f.tmp"; echo "$$(date '+%F %T') Backup FEHLGESCHLAGEN: Sicherung nicht geschrieben oder nicht lesbar"
+            fi
             p="/backups/paperless_$$(date +%Y-%m-%d_%H%M%S).dump"
-            if PGPASSWORD="$${PAPERLESS_DB_PASSWORD}" pg_dump -Fc -h paperless-db -U paperless -d paperless -f "$$p.tmp" && mv "$$p.tmp" "$$p"; then echo "Paperless-Backup erstellt: $$p"; else rm -f "$$p.tmp"; echo "Paperless-Backup FEHLGESCHLAGEN"; fi
-            find /backups -name '*.dump' -type f -mtime +"$${BACKUP_KEEP_DAYS}" -print -delete
+            if PGPASSWORD="$${PAPERLESS_DB_PASSWORD}" pg_dump -Fc -h paperless-db -U paperless -d paperless -f "$$p.tmp" && pg_restore --list "$$p.tmp" >/dev/null 2>&1 && mv "$$p.tmp" "$$p"; then echo "Paperless-Backup erstellt: $$p"; else rm -f "$$p.tmp"; echo "Paperless-Backup FEHLGESCHLAGEN"; fi
+            if [ "$$ok" = 1 ]; then find /backups -name '*.dump' -type f -mtime +"$${BACKUP_KEEP_DAYS}" -print -delete; fi
             last="$$(date +%F)"
           fi
           sleep 30
