@@ -1,6 +1,6 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import { paperless, plAktiv, type Db, type Verein } from '../verein.js';
-import { condense } from '../format.js';
+import { condense, dat } from '../format.js';
 import { adrnrAusZuid } from '../kommunikation.js';
 import { kopfLesen, manuellePosition, rechnungAnlegen, rgAenderbar } from './daten.js';
 import { eigenerVereinAus } from '../sport/spielbericht.js';
@@ -144,6 +144,9 @@ export async function sammelSpieltage(db: Db): Promise<SammelSpieltag[]> {
   return out;
 }
 
+/** Text des Spielberichts (wie Titel des Spielbericht-PDFs) – Positionstext der Rechnung, höchstens 80 Zeichen */
+export const spielberichtText = (datum: string, heim: string, gast: string) => `Spielbericht ${dat(datum)} ${heim} - ${gast}`.slice(0, 80);
+
 export interface SpieltagTreffer extends Treffer { gewicht: number; einzel: number; doppel: number }
 
 /**
@@ -177,7 +180,7 @@ export async function spieltagPersonen(db: Db, id: number) {
       : { ...(namenAbgleichen(e.name, liste)[0] ?? { vorschlaege: [], vorname: '', nachname: e.name }), zeile };
     return { ...basis, gewicht: e.einsaetze, einzel: e.einzel, doppel: e.doppel };
   });
-  return { titel: `${konkurrenzAusLiga(s.liga as string)}: ${s.heim} – ${s.gast}`, datum: s.datum as string, treffer };
+  return { titel: `${konkurrenzAusLiga(s.liga as string)}: ${s.heim} – ${s.gast}`, datum: s.datum as string, positionstext: spielberichtText(s.datum as string, s.heim as string, s.gast as string), treffer };
 }
 
 export const BELEG_TITEL = 'Sammelrechnung Namensliste';

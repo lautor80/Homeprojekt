@@ -259,7 +259,7 @@ export async function halleRoutes(app: FastifyInstance) {
         neu: z.object({ vorname: z.string().max(60).default(''), nachname: z.string().max(60), email: z.string().max(120).nullish(), strasse: z.string().max(80).nullish(), plz: z.string().max(10).nullish(), ort: z.string().max(60).nullish() }).nullish(),
       })).min(1, 'Bitte mindestens eine Person auswählen.').max(300),
       position: z.object({
-        prod_key: z.string().min(1, 'Bitte ein Produkt auswählen'), beschreibung: z.string().max(40).nullish(),
+        prod_key: z.string().min(1, 'Bitte ein Produkt auswählen'), beschreibung: z.string().max(80).nullish(),
         menge: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte eine Menge als Zahl erfassen' })),
         preis: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte einen Preis als Zahl erfassen' }).nullish()),
       }),
@@ -303,7 +303,7 @@ export async function halleRoutes(app: FastifyInstance) {
     const { rgnr } = z.object({ rgnr: z.string() }).parse(req.params);
     const d = z.object({
       prod_key: z.string().min(1, 'Bitte ein Produkt auswählen'),
-      beschreibung: z.string().max(40).nullish(),
+      beschreibung: z.string().max(80).nullish(),
       menge: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte eine Menge als Zahl erfassen' })),
       preis: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte einen Preis als Zahl erfassen' }).nullish()),
       erloeskonto: z.string().trim().max(10).nullish(),
@@ -319,7 +319,7 @@ export async function halleRoutes(app: FastifyInstance) {
   app.put('/halle/rechnungen/:rgnr/positionen/:pos', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
     const p = z.object({ rgnr: z.string(), pos: z.coerce.number().int() }).parse(req.params);
     const d = z.object({
-      beschreibung: z.string().max(40, 'Die Beschreibung darf höchstens 40 Zeichen lang sein').nullish(),
+      beschreibung: z.string().max(80, 'Die Beschreibung darf höchstens 80 Zeichen lang sein').nullish(),
       menge: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte eine Menge als Zahl erfassen' }).nullish()),
       preis: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte einen Preis als Zahl erfassen' }).nullish()),
       erloeskonto: z.string().trim().max(10).nullish(),

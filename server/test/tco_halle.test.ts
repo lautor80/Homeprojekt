@@ -676,6 +676,7 @@ test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Ma
   r = await call('POST', `${H}/sammel/spieltag`, { id: w.id });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.titel, 'Herren 40: SG Altenkessel/Oberthal 1 – TV Musterdorf 1');
+  assert.equal(r.body.positionstext, 'Spielbericht 14.11.2026 SG Altenkessel/Oberthal 1 - TV Musterdorf 1');
   assert.deepEqual(r.body.treffer.map((x: any) => [x.vorschlaege[0]?.key ?? null, x.gewicht, x.einzel, x.doppel]), [
     ['M:0000000721', 2, 1, 1],     // über die ID-Nr.
     ['M:0000000722', 2, 1, 1],
@@ -690,12 +691,14 @@ test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Ma
 
   // Rechnungen erzeugen → Spieltag gilt als verrechnet und wird nicht erneut angeboten
   r = await call('POST', `${H}/sammel`, {
-    position: { prod_key: '093', beschreibung: 'Spieltag 14.11.2026', menge: '1', preis: null }, anhaengen: false, spieltagId: w.id,
+    position: { prod_key: '093', beschreibung: 'Spielbericht 14.11.2026 SG Altenkessel/Oberthal 1 - TV Musterdorf 1', menge: '1', preis: null }, anhaengen: false, spieltagId: w.id,
     empfaenger: [{ key: 'M:0000000721', rgnr: 'NEU', preis: 6 }, { key: 'M:0000000722', rgnr: 'NEU', preis: 6 }],
   });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const [v] = await sql`select verrechnet_am, verrechnet_von from tco.sb_spieltage where id = ${w.id}`;
   assert.ok(v.verrechnet_am, 'Spieltag als verrechnet gekennzeichnet');
+  const [pt] = await sql`select description from tco.rgpos where rgnr_txt = ${r.body.rechnungen[0].rgnr} order by rgpos desc limit 1`;
+  assert.equal(pt.description, 'Spielbericht 14.11.2026 SG Altenkessel/Oberthal 1 - TV Musterdorf 1', 'Positionstext = Text des Spielberichts (über 40 Zeichen)');
   r = await call('GET', `${H}/sammel/spieltage`);
   assert.ok(!r.body.some((x: any) => x.id === w.id), 'verrechneter Spieltag wird nicht mehr angeboten');
   r = await call('POST', `${H}/sammel/spieltag`, { id: w.id });

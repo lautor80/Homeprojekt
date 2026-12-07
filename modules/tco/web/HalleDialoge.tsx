@@ -98,7 +98,7 @@ export function PositionAendernDialog({ rgnr, position, onClose, onSaved }: { rg
             </>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       <Feld label="Beschreibung (erscheint auf der Rechnung)">
-        <Input value={text} maxlength={40} onInput={(e) => setText(e.target.value)} style={{ width: '100%' }} />
+        <Input value={text} maxlength={80} onInput={(e) => setText(e.target.value)} style={{ width: '100%' }} />
       </Feld>
       <FlexBox style={{ gap: '1rem' }}>
         <Feld label="Menge" required><Input value={menge} onInput={(e) => setMenge(e.target.value)} style={{ width: '8rem' }} /></Feld>
@@ -184,7 +184,7 @@ export function PositionDialog({ open, rgnr, onClose, onSaved }: { open: boolean
         </Select>
       </Feld>
       <Feld label="Beschreibung (erscheint auf der Rechnung)" required={frei}>
-        <Input value={text} maxlength={40} onInput={(e) => setText(e.target.value)} />
+        <Input value={text} maxlength={80} onInput={(e) => setText(e.target.value)} />
       </Feld>
       <FlexBox style={{ gap: '1rem' }}>
         <Feld label="Menge" required><Input value={menge} onInput={(e) => setMenge(e.target.value)} style={{ width: '8rem' }} /></Feld>

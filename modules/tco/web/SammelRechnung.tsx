@@ -176,7 +176,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   });
   /** Spieler des Spieltags übernehmen (ersetzt zuvor übernommene) und Kosten anteilig der Einsätze aufteilen */
   const spieltagLaden = () => lauf('spieltag', async () => {
-    const r = await api.post<{ titel: string; datum: string; treffer: (Treffer & { gewicht: number })[] }>(`${H}/sammel/spieltag`, { id: spieltagId });
+    const r = await api.post<{ titel: string; datum: string; positionstext: string; treffer: (Treffer & { gewicht: number })[] }>(`${H}/sammel/spieltag`, { id: spieltagId });
     setSbSpieltag(Number(spieltagId));
     setZeilen((alt) => {
       const rest = alt.filter((z) => z.quelle !== 'SB');
@@ -185,7 +185,8 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
     });
     setModus('SPLIT');
     if (!gesamt.trim() && Number.isFinite(einzel) && einzel > 0) setGesamt(komma(Math.round(einzel * (menge || 1) * 100) / 100));
-    if (!pos.beschreibung.trim() && pos.prod_key === '093') setPos({ ...pos, beschreibung: `Spieltag ${datumKurz(r.datum)}`.slice(0, 40) });
+    // Winterhallenrunde: Text des Spielberichts als Positionstext übernehmen
+    setPos((p) => ({ ...p, beschreibung: r.positionstext }));
     const n = r.treffer.reduce((x, t) => x + t.gewicht, 0);
     setSbText(`${r.titel} am ${datumKurz(r.datum)}: ${r.treffer.length} Spieler, ${n} Einsätze (Einzel und Doppel) – Kosten werden anteilig verteilt.`);
   });
@@ -235,14 +236,16 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
             <Select style={{ width: '100%' }} valueState={zeilen.length > 0 && !pos.prod_key ? 'Negative' : 'None'} accessibleName="Produkt" onChange={(e) => {
               const k = (e.detail.selectedOption as HTMLElement).dataset.k!;
               const p = produkte.find((x) => x.prod_key === k);
-              setPos({ ...pos, prod_key: k, beschreibung: k === '093' ? pos.beschreibung : p?.text ?? '', preis: komma(p?.preis) });
+              // Spieler aus dem Spielbericht übernommen: Text des Spielberichts bleibt Positionstext
+              const sb = zeilen.some((z) => z.quelle === 'SB') && !!pos.beschreibung.trim();
+              setPos({ ...pos, prod_key: k, beschreibung: k === '093' || sb ? pos.beschreibung : p?.text ?? '', preis: komma(p?.preis) });
               // Sonstiges Produkt: Produktpreis als Gesamtbetrag vorbelegen – er wird anschließend auf die Personen aufgeteilt
               if (istSonstigesProdukt(k) && p?.preis) setGesamt(komma(p.preis));
             }}>
               <Option data-k="" selected={!pos.prod_key}>Produkt wählen …</Option>
               {produkte.map((p) => <Option key={p.prod_key} data-k={p.prod_key} selected={p.prod_key === pos.prod_key}>{p.prod_key} – {p.text} ({p.preis === null ? 'ohne Preis' : eur(p.preis)}){istSonstigesProdukt(p.prod_key) ? ' · Sonstige Produkte' : ''}</Option>)}
             </Select>
-            <Input value={pos.beschreibung} maxlength={40} valueState={zeilen.length > 0 && frei && !pos.beschreibung.trim() ? 'Negative' : 'None'} placeholder="Text auf der Rechnung, z. B. Teilnahme Winterhallenrunde 2026/27" onInput={(e) => setPos({ ...pos, beschreibung: e.target.value })} />
+            <Input value={pos.beschreibung} maxlength={80} valueState={zeilen.length > 0 && frei && !pos.beschreibung.trim() ? 'Negative' : 'None'} placeholder="Text auf der Rechnung, z. B. Teilnahme Winterhallenrunde 2026/27" onInput={(e) => setPos({ ...pos, beschreibung: e.target.value })} />
             <Input value={modus === 'SPLIT' ? '1' : pos.menge} readonly={modus === 'SPLIT'} placeholder="Menge" onInput={(e) => setPos({ ...pos, menge: e.target.value })} />
             <Input value={modus === 'SPLIT' ? '' : pos.preis} readonly={!preisFrei || modus === 'SPLIT'} valueState={zeilen.length > 0 && preisFehlt ? 'Negative' : 'None'} placeholder={modus === 'SPLIT' ? 'Anteil' : 'Preis €'} onInput={(e) => setPos({ ...pos, preis: e.target.value })} />
           </div>
