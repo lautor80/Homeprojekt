@@ -1,0 +1,110 @@
+import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
+import { logoWeiss, type Verein } from '../verein.js';
+import { dat } from '../format.js';
+import { betragText, C, kuerzen, LEFT, RIGHT, umbruch } from '../pdf/layout.js';
+import type { pruefungLesen } from './logik.js';
+
+/** Bericht der Kassenprüfer im Vereinslayout – für die Generalversammlung */
+
+type Daten = Awaited<ReturnType<typeof pruefungLesen>>;
+export const berichtTitel = (d: Pick<Daten, 'jahr'>) => `Bericht der Kassenprüfer ${d.jahr}`;
+
+export async function berichtPdf(v: Verein, d: Daten): Promise<Buffer> {
+  const p = new Pdf({ title: berichtTitel(d), author: v.name, creator: 'TCO Vereinsportal' });
+  p.newPage();
+  const grau = { size: 7, color: C.grau };
+  let y = 0;
+  const platz = (h: number) => { if (y + h > 272) { p.newPage(); y = 18; } };
+  const titel = (t: string) => { platz(14); p.text(LEFT, y, t, { size: 8, bold: true, color: C.orangeDk }); y += 6; };
+  const absatz = (t: string, o: { size?: number; color?: string; einzug?: number } = {}) => {
+    const size = o.size ?? 9, x = LEFT + (o.einzug ?? 0);
+    for (const z of umbruch(p, t, size, RIGHT - x)) { platz(5); p.text(x, y, z, { size, color: o.color ?? C.ink }); y += size * 0.5; }
+  };
+
+  // Kopfband
+  p.rect(0, 0, 210, 46, { fill: C.orange });
+  p.text(LEFT, 31, 'KASSENPRÜFUNG', { size: 24, color: 'FFFFFF' });
+  p.text(LEFT, 38.5, `Geschäftsjahr ${d.jahr}`, { size: 10, color: 'FFFFFF' });
+  p.image(logoWeiss(v), 137, 5.6, 57, 34.7);
+
+  const kopf: [string, string][] = [
+    ['GESCHÄFTSJAHR', String(d.jahr)], ['GEPRÜFT AM', d.datum ? dat(d.datum) : '–'],
+    ['STAND', d.status === 'ABGESCHLOSSEN' ? 'abgeschlossen' : 'Entwurf'],
+    ['ERGEBNIS', d.ergebnis === 'OHNE' ? 'ohne Beanstandungen' : d.ergebnis === 'MIT' ? 'mit Beanstandungen' : '–'],
+  ];
+  kopf.forEach(([l, w], i) => { p.text(LEFT + i * 44, 58, l, grau); p.text(LEFT + i * 44, 63, w, { size: 9.5, bold: true, color: C.ink }); });
+  p.text(LEFT, 70, 'KASSENPRÜFER', grau);
+  p.text(LEFT, 75, kuerzen(p, d.pruefer || '–', 8.5, 170), { size: 8.5, color: C.ink });
+  y = 86;
+
+  // Bestände
+  titel('BESTÄNDE DER GELDKONTEN ZUM 31.12.');
+  const sp: [number, string, 'L' | 'R'][] = [[LEFT, 'KONTO', 'L'], [LEFT + 104, 'LAUT PORTAL', 'R'], [LEFT + 138, 'LAUT AUSZUG', 'R'], [RIGHT, 'DIFFERENZ', 'R']];
+  for (const [x, t, a] of sp) p.text(x, y, t, { ...grau, align: a });
+  y += 2; p.line(LEFT, y, RIGHT, y, C.linie, 0.3); y += 4.5;
+  for (const b of d.bestaende) {
+    platz(6);
+    p.text(LEFT, y, kuerzen(p, `${b.konto} ${b.name}`, 8.5, 70), { size: 8.5, color: C.ink });
+    p.text(LEFT + 104, y, betragText(b.saldo_portal), { size: 8.5, color: C.ink, align: 'R' });
+    p.text(LEFT + 138, y, b.saldo_beleg === null ? 'nicht abgeglichen' : betragText(b.saldo_beleg), { size: 8.5, color: C.ink, align: 'R' });
+    p.text(RIGHT, y, b.differenz === null ? '' : b.differenz === 0 ? 'stimmt' : betragText(b.differenz), { size: 8.5, bold: b.differenz !== 0, color: C.ink, align: 'R' });
+    y += 4.8;
+    if (b.bemerkung) absatz(b.bemerkung, { size: 7.5, color: C.grau, einzug: 4 });
+  }
+  y += 5;
+
+  // Stichprobe
+  const f = d.fortschritt;
+  titel('STICHPROBE DER BELEGE');
+  absatz(`${f.belege} von ${d.belege_im_jahr} Belegen des Jahres geprüft: ${f.belege - f.belege_offen - f.belege_beanstandet} in Ordnung, ${f.belege_beanstandet} beanstandet${f.belege_offen ? `, ${f.belege_offen} noch offen` : ''}.`);
+  y += 2;
+  const sb: [number, string, 'L' | 'R'][] = [[LEFT, 'BELEG', 'L'], [LEFT + 22, 'DATUM', 'L'], [LEFT + 42, 'TEXT', 'L'], [LEFT + 138, 'BETRAG', 'R'], [RIGHT, 'ERGEBNIS', 'R']];
+  for (const [x, t, a] of sb) p.text(x, y, t, { ...grau, align: a });
+  y += 2; p.line(LEFT, y, RIGHT, y, C.linie, 0.3); y += 4.5;
+  for (const b of d.belege) {
+    platz(6);
+    p.text(LEFT, y, kuerzen(p, b.internenr, 8, 20), { size: 8, color: C.ink });
+    p.text(LEFT + 22, y, b.datum ? dat(b.datum) : '', { size: 8, color: C.ink });
+    p.text(LEFT + 42, y, kuerzen(p, b.text, 8, 70), { size: 8, color: C.ink });
+    p.text(LEFT + 138, y, betragText(b.betrag), { size: 8, color: C.ink, align: 'R' });
+    p.text(RIGHT, y, b.ergebnis_text, { size: 8, bold: b.ergebnis === 'BEANSTANDET', color: C.ink, align: 'R' });
+    y += 4.4;
+    if (b.bemerkung) absatz(b.bemerkung, { size: 7.5, color: C.grau, einzug: 22 });
+  }
+  y += 5;
+
+  // Feststellungen
+  if (d.feststellungen.length) {
+    titel('FESTSTELLUNGEN');
+    d.feststellungen.forEach((x, i) => {
+      absatz(`${i + 1}. ${x.schwere === 'MANGEL' ? 'Mangel' : 'Hinweis'}${x.erledigt ? ' (erledigt)' : ''}: ${x.text}`);
+      if (x.stellungnahme) absatz(`Stellungnahme: ${x.stellungnahme}`, { size: 8, color: C.grau, einzug: 4 });
+      y += 1.5;
+    });
+    y += 4;
+  }
+
+  // Bericht und Empfehlung
+  if (d.bericht) { titel('BERICHT'); for (const a of d.bericht.split(/\n+/)) { absatz(a); y += 1.5; } y += 4; }
+  titel('EMPFEHLUNG');
+  absatz(d.entlastung === true ? 'Die Kassenprüfer empfehlen der Generalversammlung, den Vorstand zu entlasten.'
+    : d.entlastung === false ? 'Die Kassenprüfer empfehlen der Generalversammlung nicht, den Vorstand zu entlasten.'
+      : 'Die Prüfung ist noch nicht abgeschlossen – eine Empfehlung liegt noch nicht vor.');
+  y += 14;
+  platz(22);
+  // Unterschriften
+  p.line(LEFT, y, LEFT + 70, y, C.linie, 0.3);
+  p.line(LEFT + 96, y, LEFT + 166, y, C.linie, 0.3);
+  p.text(LEFT, y + 4, 'Ort, Datum', grau);
+  p.text(LEFT + 96, y + 4, 'Unterschriften der Kassenprüfer', grau);
+
+  const n = p.pageCount();
+  for (let i = 0; i < n; i++) {
+    p.setPage(i);
+    p.rect(0, 282, 210, 15, { fill: C.fuss });
+    p.rect(0, 281.2, 210, 1, { fill: C.orange });
+    p.text(LEFT, 290.5, `${v.name} · ${berichtTitel(d)}`, { size: 7, color: C.grau });
+    p.text(RIGHT, 290.5, `Seite ${i + 1} von ${n}`, { size: 7, color: C.grau, align: 'R' });
+  }
+  return p.render();
+}

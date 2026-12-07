@@ -28,6 +28,7 @@ import { finanzRoutes, P_FINANZ } from './finanz/routes.js';
 import { beitraegeRoutes, P_BEITRAEGE } from './beitraege/routes.js';
 import { forecastRoutes, P_FORECAST } from './forecast/routes.js';
 import { abschlussRoutes, P_ABSCHLUSS } from './abschluss/routes.js';
+import { kassenpruefungRoutes, P_KP } from './kassenpruefung/routes.js';
 import { dashboardRoutes, P_DASH } from './dashboard/routes.js';
 import { praesentationRoutes, P_PRAES } from './praesentation/routes.js';
 import { sportRoutes, P_SPORT, P_NA } from './sport/routes.js';
@@ -198,6 +199,7 @@ async function routes(app: FastifyInstance) {
   await beitraegeRoutes(app);
   await forecastRoutes(app);
   await abschlussRoutes(app);
+  await kassenpruefungRoutes(app);
   await dashboardRoutes(app);
   await praesentationRoutes(app);
   await sportRoutes(app);
@@ -388,6 +390,9 @@ const tco: ServerModule = {
     { area: 'Finanzen', app: 'Einnahmen und Ausgaben', id: P_FINANZ.display, text: 'Einnahmen und Ausgaben anzeigen' },
     { area: 'Finanzen', app: 'Jahresabschluss', id: P_ABSCHLUSS.display, text: 'Jahresabschluss anzeigen (EAR, Vermögensübersicht, Anlagenspiegel, PDF)' },
     { area: 'Finanzen', app: 'Jahresabschluss', id: P_ABSCHLUSS.edit, text: 'Anlagevermögen pflegen, Abschluss in Paperless ablegen' },
+    { area: 'Finanzen', app: 'Kassenprüfung', id: P_KP.display, text: 'Kassenprüfungen ansehen: Bestände der Geldkonten, Stichprobe der Belege, Feststellungen mit Stellungnahme, Prüfbericht als PDF' },
+    { area: 'Finanzen', app: 'Kassenprüfung', id: P_KP.pruefen, text: 'Kasse prüfen (Kassenprüfer): Prüfung je Geschäftsjahr anlegen, Bestände mit Kontoauszug bzw. Zählung abgleichen, Stichprobe ziehen und prüfen, Feststellungen erfassen, abschließen und wieder öffnen – nicht zusammen mit dem Buchen vergeben', requires: [P_KP.display] },
+    { area: 'Finanzen', app: 'Kassenprüfung', id: P_KP.stellung, text: 'Stellung nehmen zu Feststellungen der Kassenprüfer (Kassenwart)', requires: [P_KP.display] },
     { area: 'Finanzen', app: 'Haushaltsplan', id: P_HH.display, text: 'Haushaltsplan ansehen: Planwerte je Konto, Soll-Ist-Vergleich, Liquiditätsvorschau, Vorhaben, PDF; überschrittene Budgets im Arbeitsvorrat' },
     { area: 'Finanzen', app: 'Haushaltsplan', id: P_HH.edit, text: 'Haushaltsplan planen: Plan anlegen, Methode und Planwerte ändern, Sondereffekte, Monatsverlauf, einmalige Vorhaben, Ablage in Paperless', requires: [P_HH.display] },
     { area: 'Finanzen', app: 'Haushaltsplan', id: P_HH.admin, text: 'Haushaltsplan beschließen und genehmigen, Nachtrag anlegen, Entwurf löschen, Einstellungen pflegen (Toleranzen, Mindestreserve, Grundlage) – Administration → Einstellungen → TC Oberthal', requires: [P_HH.display] },
@@ -429,6 +434,10 @@ const tco: ServerModule = {
     { a: 'tco.jtmeine:edit', b: 'tco.jt:entgelte', text: 'eigene Trainingszeiten melden und das eigene Entgelt festlegen' },
     { a: 'tco.bankdaten:edit', b: 'tco.soll:edit', text: 'Bankverbindung ändern und Lastschriften einziehen' },
     { a: 'tco.verzehr:theke', b: 'tco.verzehr:admin', text: 'an der Theke kassieren und Verzehr stornieren bzw. abschließen' },
+    // Kassenprüfung: wer die Kasse führt, prüft sie nicht selbst
+    { a: P_KP.pruefen, b: 'tco.fi:buchen', text: 'in FI buchen und die Kasse selbst prüfen' },
+    { a: P_KP.pruefen, b: 'tco.soll:edit', text: 'Lastschriften einziehen und die Kasse selbst prüfen' },
+    { a: P_KP.pruefen, b: P_KP.stellung, text: 'Feststellungen der Kassenprüfung treffen und selbst dazu Stellung nehmen' },
   ],
   // Rollen „Mitglied“/„Hallennutzer“ nach einer Rücksicherung (ältere Sicherung) wieder herstellen
   nachRuecksicherung: async () => { await rolleSicherstellen(DB); },
@@ -492,6 +501,7 @@ const tco: ServerModule = {
     { type: 'HH_SONDEREFFEKT', text: 'Haushaltsplan: Sondereffekt / Vorgängerkonto eines Kontos', permission: P_HH.display },
     { type: 'HH_CFG', text: 'Einstellungen Haushaltsplan', permission: P_HH.display },
     { type: 'SOLLSTELLUNG', text: 'Sollstellung', permission: P_SOLL.display },
+    { type: 'KASSENPRUEFUNG', text: 'Kassenprüfung (Prüfung, Bestände, Stichprobe, Feststellungen)', permission: P_KP.display },
     { type: 'MAHNUNG', text: 'Mahnung (Posten eines Mahnlaufs)', permission: P_MAHN.display },
     { type: 'MAHN_SPERRE', text: 'Mahnsperre', permission: P_MAHN.display },
     { type: 'MAHN_CFG', text: 'Einstellungen Mahnwesen', permission: P_MAHN.display },

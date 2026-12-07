@@ -1,0 +1,74 @@
+/**
+ * Kassenprüfung – Regeln ohne Datenbank (Test: server/test/tco_kassenpruefung_regeln.test.ts).
+ *
+ *  - Stichprobe: zuerst die Belege mit den größten Beträgen (risikoorientiert), dazu eine Zufallsauswahl aus dem Rest.
+ *    Belege, die schon in der Stichprobe sind, werden nicht noch einmal gezogen.
+ *  - Bestand: stimmt, wenn der Saldo laut Auszug bzw. Zählung auf den Cent dem Saldo laut Portal entspricht.
+ *  - Abschluss: erst, wenn jeder Bestand eingetragen und jeder Beleg der Stichprobe geprüft ist. Das Ergebnis „ohne
+ *    Beanstandungen“ verträgt keinen beanstandeten Beleg, keinen abweichenden Bestand und keinen offenen Mangel.
+ */
+
+export const cent = (v: number) => Math.round(Number((v * 100).toPrecision(12))) / 100;
+
+export type Grund = 'ZUFALL' | 'BETRAG' | 'HAND';
+export const GRUND_TEXT: Record<Grund, string> = { ZUFALL: 'Zufall', BETRAG: 'hoher Betrag', HAND: 'von Hand gewählt' };
+export type Ergebnis = 'OFFEN' | 'OK' | 'BEANSTANDET';
+export const ERGEBNIS_TEXT: Record<Ergebnis, string> = { OFFEN: 'offen', OK: 'in Ordnung', BEANSTANDET: 'beanstandet' };
+
+export interface BelegKurz { internenr: string; betrag: number }
+
+/**
+ * Stichprobe wählen: die `groesste` Belege mit dem höchsten Betrag (ohne Vorzeichen), dazu `zufall` zufällige aus dem Rest.
+ * `vorhanden`: schon gezogene Belege. `rnd`: Zufallszahl 0 ≤ x < 1 (für den Test austauschbar).
+ */
+export function stichprobeWaehlen(belege: BelegKurz[], vorhanden: string[], groesste: number, zufall: number, rnd: () => number = Math.random): { internenr: string; grund: Grund }[] {
+  const weg = new Set(vorhanden);
+  const frei = belege.filter((b) => !weg.has(b.internenr));
+  const nachBetrag = [...frei].sort((a, b) => Math.abs(b.betrag) - Math.abs(a.betrag) || a.internenr.localeCompare(b.internenr));
+  const gross = nachBetrag.slice(0, Math.max(0, groesste));
+  const rest = nachBetrag.slice(gross.length);
+  // Fisher-Yates mit der übergebenen Zufallsquelle
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(rnd() * (i + 1)));
+    [rest[i], rest[j]] = [rest[j], rest[i]];
+  }
+  return [
+    ...gross.map((b) => ({ internenr: b.internenr, grund: 'BETRAG' as Grund })),
+    ...rest.slice(0, Math.max(0, zufall)).map((b) => ({ internenr: b.internenr, grund: 'ZUFALL' as Grund })),
+  ];
+}
+
+export interface Bestand { saldo_portal: number; saldo_beleg: number | null }
+/** null = noch nicht eingetragen */
+export const bestandStimmt = (b: Bestand): boolean | null => (b.saldo_beleg === null ? null : cent(b.saldo_beleg) === cent(b.saldo_portal));
+export const bestandDifferenz = (b: Bestand): number | null => (b.saldo_beleg === null ? null : cent(b.saldo_beleg - b.saldo_portal));
+
+export interface Stand {
+  bestaende: Bestand[]; belege: { ergebnis: Ergebnis }[]; feststellungen: { schwere: 'HINWEIS' | 'MANGEL'; erledigt: boolean }[];
+}
+export interface Fortschritt { bestaende: number; bestaende_offen: number; bestaende_abweichend: number; belege: number; belege_offen: number; belege_beanstandet: number; maengel_offen: number; hinweise: number }
+
+export function fortschritt(s: Stand): Fortschritt {
+  return {
+    bestaende: s.bestaende.length, bestaende_offen: s.bestaende.filter((b) => bestandStimmt(b) === null).length,
+    bestaende_abweichend: s.bestaende.filter((b) => bestandStimmt(b) === false).length,
+    belege: s.belege.length, belege_offen: s.belege.filter((b) => b.ergebnis === 'OFFEN').length,
+    belege_beanstandet: s.belege.filter((b) => b.ergebnis === 'BEANSTANDET').length,
+    maengel_offen: s.feststellungen.filter((f) => f.schwere === 'MANGEL' && !f.erledigt).length,
+    hinweise: s.feststellungen.filter((f) => f.schwere === 'HINWEIS').length,
+  };
+}
+
+/** Darf die Prüfung mit diesem Ergebnis abgeschlossen werden? null = ja */
+export function abschlussFehler(s: Stand, a: { pruefer: string; datum: string | null; ergebnis: 'OHNE' | 'MIT' }): string | null {
+  const f = fortschritt(s);
+  if (!a.pruefer.trim()) return 'Bitte die Namen der Kassenprüfer angeben.';
+  if (!a.datum) return 'Bitte den Tag der Prüfung angeben.';
+  if (!f.belege) return 'Die Stichprobe ist leer – bitte zuerst Belege ziehen und prüfen.';
+  if (f.bestaende_offen) return `${f.bestaende_offen} Bestand${f.bestaende_offen === 1 ? ' ist' : 'e sind'} noch nicht mit dem Kontoauszug bzw. der Zählung abgeglichen.`;
+  if (f.belege_offen) return `${f.belege_offen} Beleg${f.belege_offen === 1 ? ' der Stichprobe ist' : 'e der Stichprobe sind'} noch nicht geprüft.`;
+  if (a.ergebnis === 'OHNE' && (f.belege_beanstandet || f.bestaende_abweichend || f.maengel_offen)) {
+    return 'Das Ergebnis „ohne Beanstandungen“ passt nicht: Es gibt beanstandete Belege, abweichende Bestände oder offene Mängel.';
+  }
+  return null;
+}
