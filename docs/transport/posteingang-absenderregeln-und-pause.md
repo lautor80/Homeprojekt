@@ -1,0 +1,3 @@
+# Posteingang: Absenderregeln und Pause
+
+Der n8n-Workflow „Euroflex Maileingang“ lädt je Postfach nur Mails bestimmter Absender (`ABSENDER` im Knoten *Konfiguration*: `nur` bzw. `ausser`, nach Absender-Domain; bei Euroflex `info@` nur die Hauptauftraggeber, `buchhaltung@` alles außer `uploadmail.datev.de`). Aussortierte Mails bleiben ungelesen in Outlook und erscheinen weder im Portal noch in Paperless. Je Lauf höchstens 20 Mails (`MAX_LIEFERN`, älteste zuerst), einzeln mit 30 s Pause – Paperless wird nicht überladen; Lauf alle 15 Minuten. Siehe [docs/n8n/EUROFLEX-MAILEINGANG.md](../n8n/EUROFLEX-MAILEINGANG.md)

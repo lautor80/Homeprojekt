@@ -1,0 +1,5 @@
+# Paperless: Feld „Auftrag“ und Migration lokaler Ordner
+
+**Dokumente zum Auftrag** zeigen neben den im Portal verknüpften alle Paperless-Dokumente, deren Custom Field **„Auftrag“** die Auftragsnummer nennt (mehrere Nummern kommagetrennt, z. B. Sammelrechnungen – Rechnungen und Dokumente zum Auftrag setzen das Feld jetzt selbst; das Feld wird bei Bedarf angelegt). Klick auf ein Dokument öffnet ein **Popup mit Vorschau und Kommentaren** (Paperless-Notizen lesen und schreiben), der Pfeil daneben das Dokument **in Paperless**.
+
+**Migration:** Administration → Schnittstellen → Paperless → *Euroflex: Migration lokaler Auftragsordner* – Ordner am PC wählen, alle Unterordner werden durchsucht; jede Datei unter einem nach der Auftragsnummer benannten Ordner geht mit Feld „Auftrag“ und dem Datum der Datei als Dokumentdatum nach Paperless; *Testlauf: 1 Datei*, Übertragen je Zeile oder gefiltert je Auftrag, Dubletten ergänzen nur die Nummer. Details: [docs/euroflex-paperless-migration.md](../euroflex-paperless-migration.md)

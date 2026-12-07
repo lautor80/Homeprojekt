@@ -1,0 +1,5 @@
+# Schnuppertraining: Bericht drucken
+
+In der App *Schnuppertraining* je Anmeldung **Drucken** und oben **Alle Einzelberichte** (alle angezeigten, offen bzw. auch erledigte): PDF im TCO-Layout (orangefarbenes Kopfband mit Logo, Kennzahlen Anmeldung/Eingang/Status/Einheiten, Karten, Fußzeile), je Anmeldung eine Seite mit allen Angaben des Schnupperantrags in Tabellenform – Anmeldung (Nummer, Eingang, Status, Einwilligung), Person und Kontakt (Name, Alter, Erziehungsberechtigte/r, E-Mail, Handy), Tennis (gespielt, Spielstärke), mögliche Termine (Tage, Tageszeiten, Hinweis), Mitteilung, Betreuung (Trainer, 1./2. Einheit, geschnuppert laut Trainingszeiten, Notiz, zuletzt bearbeitet), Beitritt (Mitgliedsantrag, Mitgliedsnummer) – sowie die eingetragenen Einheiten.
+
+Leere Angaben stehen als „–“. Recht `tco.schnupper:display`. `GET /schnuppertraining/pdf?filter=OFFEN|ALLE&adrnrs=…`, Inhalt `schnupper/bericht.ts`, Zeichnen `schnupper/pdf.ts`; Tests `server/test/tco_schnupper_bericht.test.ts`, `server/test/tco_zugang.test.ts`

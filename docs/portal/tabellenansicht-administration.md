@@ -1,0 +1,39 @@
+# Tabellenansicht (Administration)
+
+Administration → System → **Tabellenansicht** (Berechtigung `core.tabellen:display`) zeigt alle Tabellen und Sichten der
+Schemas `core` und der aktiven Module – wie SE16; Löschen nur mit eigener Berechtigung und Papierkorb (siehe unten).
+Die Übersicht ist ein **Baum nach Schema** (je Schema Anzahl Tabellen, Zeilen und Größe; Klick klappt auf, bei einer Suche sind
+alle Schemas mit Treffern aufgeklappt); der Umschalter *Liste* zeigt die bisherige flache Tabelle mit Filtern und Gruppierung.
+
+- **Übersicht**: Schema, Tabelle, Art, Beschreibung (Tabellenkommentar), Zeilen (geschätzt), Spalten, Größe – suchbar,
+  filter-, sortier- und gruppierbar; Klick oder Auswahlfeld oben öffnet die Tabelle.
+- **Struktur**: Spalte, Datentyp, Primärschlüssel (Position), Pflichtfeld, Vorschlagswert, Schutz, Spaltenkommentar.
+- **Selektion** (serverseitig, Auswahl je Tabelle für die Sitzung gemerkt; Ausführen auch mit F8/Strg+Enter):
+  - Bedingungen je Spalte, UND-verknüpft: `=`, `≠`, `<`, `≤`, `>`, `≥`, von–bis, enthält/Muster (`*` beliebig, `+` ein
+    Zeichen, ohne Platzhalter „enthält“, Groß-/Kleinschreibung egal), enthält nicht, Liste (`;`-getrennt), leer, nicht leer.
+    Datum als `JJJJ-MM-TT`, Dezimalzahlen mit Punkt; ungültige Eingaben ergeben eine verständliche Meldung.
+  - Feldauswahl, bis zu 5 Sortierfelder (ohne Angabe: Primärschlüssel), max. Trefferzahl 100/500/1.000/5.000 mit „Weitere laden“.
+  - **Gruppierung** nach bis zu 5 Feldern mit Anzahl und Kennzahlen je Gruppe (Summe, Durchschnitt, Minimum, Maximum,
+    Anzahl verschiedene; Summe/Durchschnitt nur über Zahlenfelder).
+- **Ergebnis**: zusätzlich Spaltenfilter, Sortierung und Gruppierung in der Tabelle, Klick auf eine Zeile zeigt alle
+  Felder untereinander, Export als CSV (Excel, Semikolon, UTF-8).
+
+**Schutz**: Spalten mit Kennwort-Hashes, Tokens, Zugangsschlüsseln und Passwörtern (`*hash*`, `*token*`, `passw*`,
+`kennw*`, `*secret*`, `*_auth`, `n8n_*_key`, `core.sperren.sitzung`) kommen immer als `•••` – auch Filter, Sortierung
+und Gruppierung arbeiten auf dem maskierten Wert, damit nichts erraten werden kann. Felder aus `sensitiveFields`
+(Bankdaten) sind ohne die jeweilige Berechtigung maskiert wie im Rest des Portals, auch in `core.change_item`.
+Jede Abfrage läuft in einer lesenden Transaktion mit 20 Sekunden Zeitlimit; Zellen werden nach 2.000 Zeichen gekürzt,
+`bytea` erscheint als `[n Bytes]`. Tabellen- und Spaltennamen werden gegen den Systemkatalog geprüft.
+
+**Löschen mit Papierkorb** (Berechtigung `core.tabellen:delete`, #34): Im Ergebnis (ungruppiert) lassen sich Zeilen markieren und
+mit „Löschen“ samt Begründung entfernen. Jeder gelöschte Satz wird vorher vollständig in `core.tabellen_papierkorb` gesichert
+(Migration `012_tabellen_papierkorb.sql`) und ist **7 Tage** über **Papierkorb** (oben rechts) wiederherstellbar – genau so, wie er
+gelöscht wurde; danach entfernt das Portal die Einträge automatisch. Grenzen: nur echte Tabellen mit Primärschlüssel (keine Sichten,
+kein Schlüssel mit Geheimnis wie `core.sessions`), nicht `core.change_header`/`core.change_item` und der Papierkorb selbst,
+höchstens 1.000 Sätze je Vorgang.
+
+Sätze mit abhängigen Einträgen, die per `ON DELETE CASCADE/SET NULL` still mitgeändert würden,
+werden **nicht** gelöscht – die Meldung nennt die Tabellen. Löschen und Wiederherstellen erzeugen Änderungsbelege
+(`TABELLE_LOESCHEN`, `TABELLE_WIEDERHERSTELLEN`). Die gesicherte Zeile ist in der Tabellenansicht maskiert. Endpunkte:
+`POST /api/admin/tabellen/:schema/:tabelle/loeschen`, `GET /api/admin/tabellen/papierkorb`,
+`POST /api/admin/tabellen/papierkorb/wiederherstellen`, `POST /api/admin/tabellen/papierkorb/entfernen`.

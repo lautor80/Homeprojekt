@@ -1,0 +1,3 @@
+# Dateien bleiben lesbar (Dateityp)
+
+Anhänge kommen von Mailservern oft als `application/octet-stream` (z. B. `…-POD-….PDF` einer Spedition) – damit blieb die PDF-Vorschau leer und der Browser lud eine namenlose Datei herunter. Der Typ wird jetzt **aus dem Inhalt** bestimmt (Signatur: PDF, PNG, JPEG, GIF, WebP, TIFF; sonst gelieferter Typ, sonst Endung; `server/src/lib/dateityp.ts`) – beim Eingang (Euroflex-Posteingang und TCO-Dokumenteneingang) und bei jeder Auslieferung, so dass auch ältere Dokumente richtig angezeigt werden; Migration `transport/018` korrigiert gespeicherte Typen. Die PDF-Vorschau (`PdfDialog`) erkennt PDFs zusätzlich am Inhalt und meldet sonst „kein PDF – bitte herunterladen“ statt einer leeren Fläche. Tests `dateityp`, `transport_eingang`

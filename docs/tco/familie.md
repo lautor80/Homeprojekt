@@ -1,0 +1,7 @@
+# Familie (Mitglieder, Vereinskalender, Meine Mitgliedschaft)
+
+**Familie unabhängig vom Zahler:** Eine Familie sind alle Personen, die miteinander verbunden sind – über den abweichenden Zahler (in beide Richtungen: wer am selben Zahler hängt, gehört zusammen; auch wer selbst über jemanden zahlt, handelt für dessen Kinder) und über die neue **Familienverknüpfung** (Mitglied → *Familie & Schlüssel* → **Person verknüpfen** bzw. *Lösen*; zwei Personen ohne Zahlungsbezug, z. B. Vater und Mutter mit getrennten Konten und je einem Kind – eine Verknüpfung genügt, die Kinder kommen über ihren Zahler dazu). Tabelle `tco.familienverknuepfungen` (Migration `082_familienverknuepfung.sql`), gemeinsame Funktion `modules/tco/server/mitglieder/familie.ts`.
+
+**Wirkung:** *Vereinskalender* – Familiensicht, Einladungslink und An-/Abmelden für die ganze Familie, jeder für jeden; *Meine Mitgliedschaft → Jugendtraining abschließen* – auch für Kinder der Familie, die nicht über einen selbst zahlen (der Vertrag läuft über den Zahler der Person, die Unterlage geht an ihn).
+
+**Unverändert:** Zahler, Sollstellung, SEPA, Bankdaten; Verträge sieht in *Meine Mitgliedschaft* weiterhin nur, wem sie zugeordnet sind (Beitragswechsel und Kündigung nur für sich und Personen, die über einen zahlen). Die Mitgliederverwaltung zeigt die ganze Familie im Reiter und im Vertragsbaum (Rolle „Familienverknüpfung“). Platzbuchungen bleiben persönlich (Rechnung an den Buchenden).

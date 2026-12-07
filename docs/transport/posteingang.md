@@ -1,0 +1,5 @@
+# Posteingang (Outlook 365)
+
+App **Posteingang**: der n8n-Workflow „Euroflex Maileingang“ holt alle 15 Minuten (oder sofort über „Posteingang abrufen“) ungelesene E-Mails samt Anhängen aus dem gemeinsamen Eingangspostfach (Microsoft Graph) und liefert sie an `POST /api/m/transport/eingang/mail`. Das Portal liest Anhänge lokal per OCR, ordnet die Mail einem Auftrag zu (Antwort auf eigene Mail, Auftrags-, Order-, Lade- oder Rechnungsnummer, Absender) und stellt sie mit Zuordnungsvorschlag in die Prüfliste – **abgelegt wird nie automatisch, jede Ablage bestätigt jemand** („Ablage bestätigen“); n8n verschiebt die Mail danach in Outlook nach `Portal/Prüfen` (bei erneuter Lieferung einer bestätigten Mail nach `Portal/Zugeordnet`).
+
+Funktionsschalter `transport.eingang` (Rechte `transport.eingang:display|edit`), `transport.eingang.n8n` (API-Schlüssel mit `transport.eingang:execute`) (der frühere Schalter `transport.eingang.automatik` entfällt). Einstellungen unter *Einstellungen → Euroflex → Mail-Workflows*. Siehe [docs/euroflex-mailworkflows.md](../euroflex-mailworkflows.md) und [docs/n8n/EUROFLEX-MAILEINGANG.md](../n8n/EUROFLEX-MAILEINGANG.md)

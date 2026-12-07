@@ -43,6 +43,10 @@ test('Versionen: Merge-Betreff, Art und Modul', async () => {
   assert.equal(modulZuDateien(['server/test/tco_x.test.ts', 'docs/landschaft/README.md', 'README.md']), 'TC Oberthal', 'Test am Namen erkannt, erzeugte Doku zählt nicht');
   assert.equal(modulZuDateien(['web/src/shell/Shell.tsx', 'server/src/app.ts']), 'Portalbasis');
   assert.equal(modulZuDateien(['README.md']), 'Portalbasis', 'nur Doku');
+  // Funktionsbeschreibungen unter docs/<modul>/ zählen wie früher die Zeile im README nicht mit
+  assert.equal(modulZuDateien(['server/src/app.ts', 'server/src/kompression.ts', 'docs/tco/hallenschluessel.md', 'docs/tco/mitglieder.md', 'docs/tco/README.md']), 'Portalbasis');
+  assert.equal(modulZuDateien(['modules/transport/server/index.ts', 'docs/portal/jobs.md', 'docs/portal/sicherheit.md']), 'Euroflex');
+  assert.equal(modulZuDateien(['docs/tco/hallenschluessel.md']), 'Portalbasis', 'nur Doku');
 });
 
 test('Versionen: Markdown – neueste Version oben, laufende Woche „in Arbeit“, Links auf die PRs', async () => {

@@ -1,0 +1,5 @@
+# Posteingang: Eingangsrechnungen prüfen und aufteilen
+
+Rechnungen von Unternehmern werden beim Eingang geprüft: Ist der **Rechnungsempfänger** noch eine frühere Firmierung (Name oder USt-IdNr., *Einstellungen → Euroflex → Mail-Workflows → Eingang → Rechnung an frühere Firmierung*; „Benjamin Hartyniuk Euroflex“ ist vorbelegt), steht die E-Mail mit **Alte Firmierung** in der Liste – wahlweise nur markiert oder mit sofort vorbereiteter **Reklamation als Entwurf** im Eingangspostfach (im Posteingang jederzeit von Hand). Ein PDF, in dem **Rechnung, Ablieferbelege und der eigene Transportauftrag** zusammenhängen, wird in „… – Rechnung.pdf“ und „… – Ablieferbelege.pdf“ aufgeteilt, der Transportauftrag entfällt; das Original bleibt unverändert im Portal.
+
+Ohne Rückfrage nur, wenn jede Seite eindeutig ist – sonst **Aufteilen…** mit Vorschlag je Seite; E-Rechnungen werden nie zerlegt. Migration `transport/024`. Siehe [docs/euroflex-mailworkflows.md](../euroflex-mailworkflows.md#eingangsrechnungen). Test `transport_eingangsrechnung`

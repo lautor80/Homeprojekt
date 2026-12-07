@@ -1,0 +1,3 @@
+# Tabellen (portalweit)
+
+**Fixierter Tabellenkopf:** Jede Tabelle rollt in ihrem eigenen Rahmen, der höchstens so hoch ist wie der sichtbare Seitenbereich; die Kopfzeile bleibt darin stehen. HTML-Tabellen stehen dazu in `<div className="portal-tabrahmen">` und haben ihre Kopfzeile in `<thead>`; bei `AnalyticalTable` ist der Tabellenkörper zentral begrenzt (kein Zutun je Seite). Die Höhe steuert `--portal-tabhoehe` (`web/src/styles.css`, Abschnitt „Fixierter Tabellenkopf“; in Dialogen kleiner, je Bereich überschreibbar). Unter 34rem Fensterhöhe (Telefon quer) ist die Begrenzung aus; der Buchungskalender rollt auf dem Telefon weiter mit der Seite. Tabellen ohne Spaltenkopf (Schlüssel-Wert) bleiben ohne Rahmen. **Neue Tabellen** bitte nach demselben Muster anlegen
