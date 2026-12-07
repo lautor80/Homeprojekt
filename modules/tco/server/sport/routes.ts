@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { change, requireAuth } from '../../../../server/src/auth.js';
+import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { DB } from '../verein.js';
@@ -8,6 +8,7 @@ import { abgleich, irrelevantSetzen, standLesen, uebernehmen } from './nuliga.js
 import { kandidatenLesen, laufAnlegen, markieren, protokollLesen, rueckmeldungVerarbeiten, vorschau } from './nuliga-austritt.js';
 import { imLoeschzeitraum } from './nuliga-austritt-logik.js';
 import { austrittslaufSkript } from './nuliga-austrittslauf.js';
+import { abrufAnlegen, abrufLesen, eingangSpeichern } from './nuliga-listenabruf.js';
 import { heute } from '../format.js';
 
 /** Sport (#162): Spielerdaten aus nuLiga – ID-Nr. und LK mit den Mitgliedern abgleichen */
@@ -28,6 +29,19 @@ export async function sportRoutes(app: FastifyInstance) {
     const b = z.object({ datei, name: z.string().max(200).default(''), auswahl: z.array(z.object({ adrnr: z.string().min(1), zeile: z.number().int().min(2), manuell: z.boolean().optional() })).max(5000) }).parse(req.body);
     // ohne Auswahl wird nur die Liste als Stand gespeichert (für die Austritte); ID-Nr. und LK ändern sich nur für ausgewählte Treffer
     return { text: await change(req, (tx) => uebernehmen(tx, b.datei, b.auswahl, { datei: b.name, von: wer(req) }), { action: 'NULIGA_ABGLEICH', reason: b.name || 'nuLiga-Mitgliederdaten' }) };
+  });
+  /** Mitgliederliste über das Browser-Skript holen: Abruf mit Einmal-Schlüssel (2 h) für die Zwischenablage */
+  app.post('/sport/spielerdaten/abruf', { preHandler: requireAuth(P_SPORT.edit) }, async (req) => {
+    const url = await portalUrl();
+    if (!url) throw new BusinessError('Für den Abruf fehlt die Portal-Adresse (Administration → Einstellungen) – dorthin schickt das Skript die Liste.');
+    return abrufAnlegen(DB, wer(req), url);
+  });
+  /** wartendes Portal-Fenster: ist die Liste angekommen? (Datei als Base64 wie beim Ablegen) */
+  app.get('/sport/spielerdaten/abruf/:id', { preHandler: requireAuth(P_SPORT.edit) }, async (req) => abrufLesen((req.params as { id: string }).id));
+  /** Eingang vom Browser-Skript – ohne Anmeldung, nur mit dem Einmal-Schlüssel; schreibt keine Mitglieder (Übernahme erst nach Prüfung) */
+  app.post('/sport/spielerdaten/eingang', { bodyLimit: 8 * 1024 * 1024 }, async (req) => {
+    const b = z.object({ token: z.string().min(20).max(100), name: z.string().max(200).default(''), datei }).parse(req.body);
+    return { text: await eingangSpeichern(b.token, b.datei, b.name) };
   });
   /** Kennzeichen „Für Meldung irrelevant“ gesammelt setzen/zurücknehmen */
   app.post('/sport/spielerdaten/irrelevant', { preHandler: requireAuth(P_SPORT.edit) }, async (req) => {
@@ -58,7 +72,9 @@ export async function sportRoutes(app: FastifyInstance) {
     return { text: await change(req, (tx) => markieren(tx, b.adrnrs, b.erledigt, wer(req)), { action: 'NULIGA_AUSTRITT' }) };
   });
   /** Browser-Skript (Tampermonkey) für den Austrittslauf in nuLiga */
-  app.get('/sport/nuliga-austritte/austrittslauf.user.js', { preHandler: requireAuth(P_NA.execute) }, async (_req, reply) => {
+  // ein Skript für beide Sichten: Austrittslauf (tco.nuligaaustritt:execute) und Mitgliederliste senden (tco.sport:edit)
+  app.get('/sport/nuliga-austritte/austrittslauf.user.js', { preHandler: requireAuth() }, async (req, reply) => {
+    if (!can(req, P_NA.execute) && !can(req, P_SPORT.edit)) return reply.code(403).send({ message: `Keine Berechtigung (${P_NA.execute} oder ${P_SPORT.edit}).` });
     const url = await portalUrl();
     return reply.type('text/javascript; charset=utf-8').header('cache-control', 'no-store').send(austrittslaufSkript(url));
   });

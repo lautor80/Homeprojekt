@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {
   bewerten, gleichePerson, imLoeschzeitraum, inListeSuchen, listeAktuell, meldungenAbrufen, poolLesen, poolUebersichtLesen, saisonAktuell, type Kandidat,
 } from '../../modules/tco/server/sport/nuliga-austritt-logik.js';
-import { AUSTRITTSLAUF_JS, austrittslaufSkript } from '../../modules/tco/server/sport/nuliga-austrittslauf.js';
+import { AUSTRITTSLAUF_JS, LISTE_JS, austrittslaufSkript, istMitgliederliste } from '../../modules/tco/server/sport/nuliga-austrittslauf.js';
 
 // ---------------------------------------------------------------- Zeitraum und Saisons
 
@@ -274,5 +274,82 @@ test('Austrittslauf: falsche Zwischenablage, nicht im Vereinsbereich, Benutzersk
   assert.match(code, /@connect {6}portal\.tc-oberthal\.de/);
   assert.match(code, /sandbox', 'allow-forms allow-same-origin'/);
   assert.ok(!/allow-scripts/.test(code), 'Rahmen ohne Skripte – keine blockierenden nuLiga-Meldungen');
+  assert.doesNotThrow(() => new Function(code.replace(/^\/\/.*$/gm, '')));
+});
+
+// ---------------------------------------------------------------- Mitgliederliste ans Portal senden (Spielerdaten)
+
+const CSV = 'Nachname;Vorname;Geburtsname;Geburtsort;GebDatum;LK;ID-Nr;SB\r\nAhrens;Mila;;;01.02.1990;LK12,4;29900001;ja\r\n';
+
+/** nachgebaute nuLiga: jeder Link gilt nur einmal, der Export braucht zwei Refresh-Runden */
+function nuListe(opt: { mitDownload?: boolean; runden?: number } = {}) {
+  const benutzt = new Set<string>();
+  const abgerufen: string[] = [];
+  let runde = 0;
+  const holen = async (url: string, binaer: boolean) => {
+    abgerufen.push(url);
+    if (benutzt.has(url)) return { status: 200, typ: 'text/html', refresh: '', text: '<h1>Missing Page Error</h1> You backtracked too far.' };
+    benutzt.add(url);
+    const pfad = new URL(url).pathname;
+    if (pfad === '/wo/mitglieder') {
+      return { status: 200, typ: 'text/html', refresh: '', text: `<a href="/wo/neu">Neues Mitglied hinzufügen...</a>${opt.mitDownload === false ? '' : '<a href="/wo/5.1?a=1&amp;x=1">Download Mitgliederdaten (Excel, csv)</a>'}` };
+    }
+    if (pfad.startsWith('/wo/5.1') || pfad.startsWith('/wo/meta')) {
+      runde++;
+      if (runde <= (opt.runden ?? 2)) return { status: 200, typ: 'text/html', refresh: `3;url=/wo/meta${runde}.WOMetaRefresh`, text: '<h2>Der gewünschte Export wird vorbereitet. Bitte warten ...</h2>' };
+      return { status: 200, typ: 'text/html', refresh: '', text: '<p>Der Export ist abgeschlossen. <a href="/download/abc">Mitgliederdaten_20261207131042.csv</a></p>' };
+    }
+    if (pfad === '/download/abc' && binaer) return { status: 200, typ: 'text/csv', refresh: '', base64: Buffer.from(CSV, 'latin1').toString('base64') };
+    return { status: 404, typ: 'text/html', refresh: '', text: '' };
+  };
+  const gesendet: Record<string, unknown>[] = [];
+  const anzeige: string[] = [];
+  const fabrik = new Function(`return ${LISTE_JS}`)() as (e: unknown) => { senden(a: unknown): Promise<string>; hilfen: { refreshZiel(r: unknown): string | null } };
+  const liste = fabrik({
+    doc: { querySelectorAll: () => [{ textContent: ' Mitglieder ', href: 'https://stb.liga.nu/wo/mitglieder' }, { textContent: 'Meldung', href: 'https://stb.liga.nu/wo/meldung' }] },
+    basis: 'https://stb.liga.nu/wo/start',
+    holen, warten: async () => {}, zeigen: (z: { text: string }) => { anzeige.push(z.text); },
+    senden: async (_url: string, body: Record<string, unknown>) => { gesendet.push(body); return { ok: true, text: '' }; },
+  });
+  return { liste, abgerufen, gesendet, anzeige };
+}
+const AUFTRAG = { typ: 'tco-mitgliederliste', v: 1, token: 't'.repeat(32), ziel: 'https://portal/api/m/tco/sport/spielerdaten/eingang' };
+
+test('Mitgliederliste: Export in nuLiga auslösen, Refresh folgen, CSV mit LK ans Portal senden', async () => {
+  const { liste, abgerufen, gesendet, anzeige } = nuListe();
+  assert.equal(await liste.senden(AUFTRAG), 'ende');
+  assert.deepEqual(abgerufen.map((u) => new URL(u).pathname), ['/wo/mitglieder', '/wo/5.1', '/wo/meta1.WOMetaRefresh', '/wo/meta2.WOMetaRefresh', '/download/abc']);
+  assert.equal(new Set(abgerufen).size, abgerufen.length, 'jeder nuLiga-Link nur einmal');
+  assert.equal(gesendet.length, 1);
+  assert.equal(gesendet[0].token, AUFTRAG.token);
+  assert.equal(gesendet[0].name, 'Mitgliederdaten_20261207131042.csv');
+  const datei = Buffer.from(String(gesendet[0].datei), 'base64');
+  assert.equal(datei.toString('latin1'), CSV, 'Datei unverändert (Bytes wie beim Download)');
+  assert.ok(istMitgliederliste(datei));
+  assert.match(anzeige.at(-1)!, /ans Portal gesendet/);
+});
+
+test('Mitgliederliste: falscher Abruf, fehlender Download-Link, Export wird nicht fertig, Kopfzeile', async () => {
+  let x = nuListe();
+  assert.equal(await x.liste.senden({ typ: 'tco-austrittslauf' }), 'fehler');
+  assert.match(x.anzeige.at(-1)!, /kein Abruf aus dem Portal/);
+  assert.equal(x.abgerufen.length, 0);
+  x = nuListe({ mitDownload: false });
+  assert.equal(await x.liste.senden(AUFTRAG), 'fehler');
+  assert.match(x.anzeige.at(-1)!, /Download Mitgliederdaten“ nicht gefunden/);
+  x = nuListe({ runden: 50 });
+  assert.equal(await x.liste.senden(AUFTRAG), 'fehler');
+  assert.match(x.anzeige.at(-1)!, /nicht fertig geworden/);
+  assert.equal(x.gesendet.length, 0);
+  assert.equal(x.liste.hilfen.refreshZiel({ refresh: '', text: '<meta http-equiv="refresh" content="3;url=/wo/7.WOMetaRefresh">' }), '/wo/7.WOMetaRefresh');
+  assert.equal(istMitgliederliste(Buffer.from('Name;Betrag\n')), false);
+  assert.equal(istMitgliederliste(Buffer.from('"Nachname","Vorname","LK","ID-Nr"\n')), true);
+});
+
+test('Benutzerskript enthält beide Aktionen', () => {
+  const code = austrittslaufSkript('https://portal.tc-oberthal.de');
+  assert.match(code, /Mitgliederliste ans Portal senden/);
+  assert.match(code, /Austrittslauf starten/);
+  assert.match(code, /@version {6}2/);
   assert.doesNotThrow(() => new Function(code.replace(/^\/\/.*$/gm, '')));
 });

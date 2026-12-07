@@ -225,7 +225,7 @@ function Hilfe({ onClose }: { onClose: () => void }) {
         <li><b>Einmalig:</b> In Chrome die Erweiterung <b>Tampermonkey</b> installieren, dann
           {' '}<Button design="Transparent" icon="download" onClick={() => window.open(`${A}/austrittslauf.user.js`, '_blank')}>Browser-Skript installieren</Button>
           – beim ersten Melden ans Portal „Immer erlauben“.</li>
-        <li>In nuLiga (stb.liga.nu) im Vereinsbereich anmelden. Unten rechts erscheint „TC-Vereinsportal → nuLiga-Austritte“: <b>Austrittslauf starten</b>.
+        <li>In nuLiga (stb.liga.nu) im Vereinsbereich anmelden. Unten rechts erscheint „TC-Vereinsportal → nuLiga“: <b>Austrittslauf starten</b>.
           Je Person: Spiellizenz löschen, dann Mitgliedschaft beenden. Rückfragen von nuLiga beantwortet das Skript selbst – die Freigabe hast du im Portal erteilt.</li>
         <li>Das Ergebnis steht danach im Protokoll. <b>Nur vorgemerkt</b> heißt: nuLiga sieht noch eine Spielberechtigung, die der Verein nicht löschen kann
           (Lizenz beim Verband oder einem anderen Verein) – das klärt der STB. Sie bleiben Kandidaten und lassen sich im nächsten Jahr erneut versuchen.</li>
