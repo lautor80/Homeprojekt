@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 43 | 10 | 0 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 44 | 10 | 1 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,11 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 07.12.2026 · KW 50 · 43 Änderungen
+07.12.2026 – 07.12.2026 · KW 50 · 44 Änderungen
 
-Schwerpunkte: TC Oberthal 26 · Euroflex 2 · Vermietung 1 · Portalbasis 14
+Schwerpunkte: TC Oberthal 27 · Euroflex 2 · Vermietung 1 · Portalbasis 14
+
+**Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563))
 
 ### TC Oberthal
 
@@ -44,6 +46,7 @@ Schwerpunkte: TC Oberthal 26 · Euroflex 2 · Vermietung 1 · Portalbasis 14
 - 07.12.2026 [#559](https://github.com/lautor80/Homeprojekt/pull/559) Arbeitsstunden: Fehlbeträge einziehen (Forderungen in der Sollstellung)
 - 07.12.2026 [#561](https://github.com/lautor80/Homeprojekt/pull/561) Vereinskalender: Warteliste mit Nachrücken, Helferplan und Teilnahmegebühr
 - 07.12.2026 [#562](https://github.com/lautor80/Homeprojekt/pull/562) Sitzungen und Generalversammlung: Anwesenheit der Mitglieder per QR-Code
+- 07.12.2026 [#563](https://github.com/lautor80/Homeprojekt/pull/563) Kassenprüfung als eigener Ablauf (Bestände, Stichprobe, Feststellungen, Prüfbericht)
 
 **Fehlerbehebung**
 
