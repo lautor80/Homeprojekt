@@ -14,11 +14,11 @@ flowchart LR
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
       B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Vereinskalender<br/>Fanshop"]
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Eigene Werte<br/>Diagramm-Baukasten<br/>Checklisten"]
-      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Arbeitsstunden<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Spielpartner finden"]
+      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Arbeitsstunden<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Meine Gutscheine<br/>Spielpartner finden"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
-      B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenschlüssel<br/>Serienbuchung<br/>Platzverwaltung<br/>Produkte und Preise"]
+      B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenschlüssel<br/>Gutscheine<br/>Serienbuchung<br/>Platzverwaltung<br/>Produkte und Preise"]
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch"]
       B_Instandhaltung["<b>Instandhaltung</b><br/>Schadensmeldungen<br/>Zählerstände<br/>Inventar"]
       B_Finanzen["<b>Finanzen</b><br/>Sollstellungen<br/>FI-Belege<br/>Mahnwesen<br/>Beitragsforecast<br/>Einnahmen und Ausgaben<br/>Jahresabschluss<br/>Kassenprüfung<br/>Haushaltsplan<br/>Projekte<br/>Zuwendungsbestätigungen<br/>Sponsoren<br/>Kontenstamm"]
@@ -89,6 +89,7 @@ flowchart LR
 | Mein Bereich | Schaden melden | `/tco/schaden` | `tco.schaden:melden` | Etwas kaputt auf der Anlage? Mit Foto melden |
 | Mein Bereich | Mannschaftsmeldung | `/tco/mannschaftsmeldung` | `tco.mannschaftsmeldung:melden` | Für die nächste Saison angeben, in welchen Mannschaften du spielst |
 | Mein Bereich | Trainingsplan | `/tco/mein-trainingsplan` | `tco.trainingsplan:display` | Wann ist Jugendtraining? Ferien, Feiertage, Sondertermine – als PDF |
+| Mein Bereich | Meine Gutscheine | `/tco/meine-gutscheine` | `tco.gutschein:einloesen` | Guthaben sehen und Gutscheine einlösen |
 | Mein Bereich | Spielpartner finden | `/tco/spielpartner` | `tco.spielpartner:edit` | Gesuch aufgeben, zusagen, passende Spieler für Einzel und Doppel finden |
 | Mitglieder | Mitglieder | `/tco/mitglieder` | `tco.mitglieder:display` | Stammdaten, Verträge, SEPA, Unterlagen |
 | Mitglieder | Mitgliedergruppen | `/tco/gruppen` | `tco.gruppen:display` | Kategorien, Gruppen und Mannschaften im Baum |
@@ -113,6 +114,7 @@ flowchart LR
 | Tennishalle | Hallenabrechnung | `/tco/halle` | `tco.halle:display` | EP3-Buchungen abrechnen |
 | Tennishalle | Hallen-Lastschrift | `/tco/hallen-lastschrift` | `tco.halle:lastschrift` |  |
 | Tennishalle | Hallenschlüssel | `/tco/hallenschluessel` | `tco.schluessel:display` |  |
+| Tennishalle | Gutscheine | `/tco/gutscheine` | `tco.gutschein:display` | Gutscheine und Zehnerkarten für die Halle ausstellen |
 | Tennishalle | Serienbuchung | `/tco/serienbuchung` | `tco.platz:serie` | Hallenwart: mehrere Plätze, Stunden, Abos |
 | Tennishalle | Platzverwaltung | `/tco/platzverwaltung` | `tco.platz:admin` | Plätze, Buchungsregeln, Belegung, Abos |
 | Tennishalle | Produkte und Preise | `/tco/produkte` | `tco.produkte:display\|tco.halle:display\|tco.clubhaus:display\|tco.verzehr:display` | Alle Preise: Halle, Getränke, Speisen – je Zeitraum, mit Erlöskonten |
@@ -225,6 +227,7 @@ flowchart LR
 | finanz | 3 |
 | forecast | 1 |
 | gruppen | 13 |
+| gutschein | 10 |
 | halle | 55 |
 | haushalt | 28 |
 | index | 6 |

@@ -65,6 +65,8 @@ const Anmeldematrix = nachSeite(() => import('./mannschaftsmeldung/Anmeldematrix
 const SpielpartnerFinden = nachSeite(() => import('./spielpartner/SpielpartnerFinden'), 'SpielpartnerFinden');
 const Arbeitsstunden = nachSeite(() => import('./arbeitsstunden/Arbeitsstunden'), 'Arbeitsstunden');
 const MeineArbeitsstunden = nachSeite(() => import('./arbeitsstunden/MeineArbeitsstunden'), 'MeineArbeitsstunden');
+const Gutscheine = nachSeite(() => import('./gutschein/Gutscheine'), 'Gutscheine');
+const MeineGutscheine = nachSeite(() => import('./gutschein/MeineGutscheine'), 'MeineGutscheine');
 const Turniere = nachSeite(() => import('./turnier/Turniere'), 'Turniere');
 const TurnierDetail = nachSeite(() => import('./turnier/TurnierDetail'), 'TurnierDetail');
 const Analyse = nachSeite(() => import('./analyse/Analyse'), 'Analyse');
@@ -230,6 +232,7 @@ const mod: WebModule = {
             { text: 'Schaden melden', icon: 'camera', path: '/tco/schaden', permission: 'tco.schaden:melden' },
             { text: 'Mannschaftsmeldung', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
             { text: 'Trainingsplan', icon: 'appointment-2', path: '/tco/mein-trainingsplan', permission: 'tco.trainingsplan:display' },
+            { text: 'Meine Gutscheine', icon: 'wallet', path: '/tco/meine-gutscheine', permission: 'tco.gutschein:einloesen' },
             { text: 'Spielpartner finden', icon: 'collaborate', path: '/tco/spielpartner', permission: 'tco.spielpartner:edit' },
           ],
         },
@@ -279,6 +282,7 @@ const mod: WebModule = {
             { text: 'Hallenabrechnung', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display' },
             { text: 'Hallen-Lastschrift', icon: 'batch-payments', path: '/tco/hallen-lastschrift', permission: 'tco.halle:lastschrift' },
             { text: 'Hallenschlüssel', icon: 'key', path: '/tco/hallenschluessel', permission: 'tco.schluessel:display' },
+            { text: 'Gutscheine', icon: 'tags', path: '/tco/gutscheine', permission: 'tco.gutschein:display' },
             { text: 'Serienbuchung', icon: 'repost', path: '/tco/serienbuchung', permission: 'tco.platz:serie' },
             { text: 'Platzverwaltung', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },
             // Stammdaten stehen als letzte App ihres Fachbereichs (#232, E5) – eine Menügruppe „Einstellungen“ gibt es im Fachbaum nicht mehr
@@ -409,6 +413,8 @@ const mod: WebModule = {
     { path: '/tco/zaehler/:id', component: ZaehlerDetail, permission: 'tco.zaehler:display' },
     { path: '/tco/inventar', component: Inventar, permission: 'tco.inventar:display' },
     { path: '/tco/hallenschluessel', component: Hallenschluessel, permission: 'tco.schluessel:display' },
+    { path: '/tco/gutscheine', component: Gutscheine, permission: 'tco.gutschein:display' },
+    { path: '/tco/meine-gutscheine', component: MeineGutscheine, permission: 'tco.gutschein:einloesen' },
     { path: '/tco/mahnwesen', component: Mahnwesen, permission: 'tco.mahnung:display' },
     { path: '/tco/sponsoren', component: Sponsoren, permission: 'tco.sponsoren:display' },
     { path: '/tco/datenauskunft', component: Datenauskunft, permission: 'tco.datenauskunft:display' },
@@ -416,7 +422,7 @@ const mod: WebModule = {
   // QR-Code an der Anlage: nach der Anmeldung direkt zum vorbelegten Formular
   // Einladungslink einer Veranstaltung (/tco/kalender?veranstaltung=…): nach der Anmeldung direkt dorthin
   // QR-Code am Zähler (/tco/zaehler/erfassen?zaehler=…): nach der Anmeldung direkt zur Erfassung
-  nachAnmeldung: ['/tco/schaden', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit'],
+  nachAnmeldung: ['/tco/schaden', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit', '/tco/meine-gutscheine'],
   oeffentlich: [
     { pfad: '/beitritt', component: Beitritt },
     { pfad: '/schnuppertraining', component: Schnuppertraining },
@@ -471,6 +477,8 @@ const mod: WebModule = {
     { text: 'Spielpartner finden', subtitle: 'Gesuch aufgeben, zusagen, passende Spieler für Einzel und Doppel finden', icon: 'collaborate', path: '/tco/spielpartner', permission: 'tco.spielpartner:edit' },
     { text: 'Geburtstage und Jubiläen', subtitle: 'Runde Geburtstage, Vereinsjubiläen, Ehrungen – Liste, CSV, Druck', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
     { text: 'Meine Arbeitsstunden', subtitle: 'Stand des Jahres sehen und geleistete Stunden melden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },
+    { text: 'Meine Gutscheine', subtitle: 'Guthaben sehen und Gutscheine einlösen', icon: 'wallet', path: '/tco/meine-gutscheine', permission: 'tco.gutschein:einloesen' },
+    { text: 'Gutscheine', subtitle: 'Gutscheine und Zehnerkarten für die Halle ausstellen', icon: 'tags', path: '/tco/gutscheine', permission: 'tco.gutschein:display' },
     { text: 'Arbeitsstunden', subtitle: 'Pflichtstunden je Jahr: Soll, Ist, Fehlstunden, Befreiungen, CSV', icon: 'time-account', path: '/tco/arbeitsstunden', permission: 'tco.arbeitsstunden:display' },
     { text: 'Schadensmeldungen', subtitle: 'Meldungen bearbeiten, Plätze sperren', icon: 'wrench', path: '/tco/instandhaltung', permission: 'tco.instandhaltung:display', kpi: kpiSchaden },
     { text: 'Zählerstände', subtitle: 'Strom, Gas, Wasser erfassen und auswerten', icon: 'measuring-point', path: '/tco/zaehler', permission: 'tco.zaehler:display', kpi: kpiZaehler },

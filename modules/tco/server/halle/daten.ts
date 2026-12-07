@@ -7,6 +7,7 @@ import {
   KEY_ABO, KEY_EINZEL, KEY_SCHLUESSEL_AUSGABE, KEY_SCHLUESSEL_RUECKNAHME, KEY_SONSTIGES, istSonstigesProdukt,
   positionAufteilen, preisBerechnen, preiseLesen, type PositionsTeil, type Preise,
 } from './preis.js';
+import { verrechnen as gutscheinPlan } from '../gutschein/regeln.js';
 
 // ---------------------------------------------------------------------------
 // Typen
@@ -534,8 +535,50 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
     else await tx`update tco.bookings set assigned = 'Y' where bid = ${bid} and datum = ${datum}`;
     anzahl++;
   }
-  if (anzahl) await betragNeu(tx, rgnr);
+  // Guthaben der Person (Gutscheine, Zehnerkarten) gegen die Buchungen der Rechnung verrechnen – setzt auch den Betrag neu
+  if (anzahl) await gutscheineVerrechnen(tx, rgnr);
   return { anzahl, preisfehler, zukunft };
+}
+
+/**
+ * Gutscheine und Zehnerkarten der Person gegen die Buchungspositionen der Rechnung verrechnen (Regeln: gutschein/regeln.ts).
+ * Die bisherige Verrechnung dieser Rechnung wird zurückgenommen und neu gebildet – so stimmt sie nach jeder Änderung der
+ * Positionen. Je Gutschein entsteht eine eigene Position mit negativem Betrag auf dem Erlöskonto des Gutscheins; der
+ * Rechnungsbetrag ist danach die Summe aller Positionen. Versendete oder bezahlte Rechnungen bleiben, wie sie sind.
+ */
+export async function gutscheineVerrechnen(tx: Db, rgnr: string): Promise<number> {
+  const k = await kopfLesen(tx, rgnr);
+  if (!rgAenderbar(k)) return k.betrag;
+  await tx`delete from tco.gs_bewegungen where rgnr_txt = ${rgnr}`;
+  await tx`delete from tco.rgpos where rgnr_txt = ${rgnr} and gutschein_id is not null`;
+  if (k.adrnr) {
+    const gs = await tx`
+      select g.id, g.nummer, g.art, g.wert::float8 as wert, g.gueltig_bis::text as gueltig_bis, g.konto,
+             coalesce((select sum(b.menge) from tco.gs_bewegungen b where b.gutschein_id = g.id), 0)::float8 as verbraucht
+        from tco.gs_gutscheine g where g.adrnr = ${k.adrnr} and g.status = 'EINGELOEST' order by g.gueltig_bis, g.id for update of g`;
+    if (gs.length) {
+      const pos = await tx`select rgpos, datum::text as datum, dauer, prod_key, preis::float8 as preis from tco.rgpos where rgnr_txt = ${rgnr} and bid is not null`;
+      const plan = gutscheinPlan(
+        pos.map((p) => ({ rgpos: Number(p.rgpos), datum: (p.datum as string | null) ?? null, minuten: menge(p.dauer), betrag: runden(Number(p.preis ?? 0)), abo: KEY_ABO.includes(p.prod_key ?? '') })),
+        gs.map((g) => ({ id: Number(g.id), nummer: g.nummer as string, art: g.art as 'WERT' | 'STUNDEN', wert: Number(g.wert), rest: runden(Number(g.wert) - Number(g.verbraucht)), gueltig_bis: g.gueltig_bis as string })));
+      let nr = await naechstePos(tx, rgnr);
+      for (const z of plan) {
+        const konto = (gs.find((g) => Number(g.id) === z.gutschein_id)!.konto as string).trim();
+        // ohne Datum: die Einlösung steht im Ausdruck am Ende, nach den Buchungen
+        await tx`insert into tco.rgpos (rgnr_txt, rgpos, dauer, preis, description, erloeskonto, gutschein_id)
+                 values (${rgnr}, ${nr++}, '1', ${-z.betrag}, ${z.text}, ${konto}, ${z.gutschein_id})`;
+        await tx`insert into tco.gs_bewegungen (gutschein_id, rgnr_txt, menge, betrag) values (${z.gutschein_id}, ${rgnr}, ${z.menge}, ${z.betrag})`;
+      }
+    }
+  }
+  return betragNeu(tx, rgnr);
+}
+
+/** Nach dem Einlösen, Zuordnen oder Stornieren eines Gutscheins: die Rechnungen der Person „in Bearbeitung“ neu verrechnen */
+export async function offeneRechnungenVerrechnen(tx: Db, adrnr: string): Promise<number> {
+  const rg = await tx`select rgnr_txt from tco.rgkopf where adrnr = ${adrnr} and status = '1' order by rgnr_txt`;
+  for (const r of rg) await gutscheineVerrechnen(tx, r.rgnr_txt as string);
+  return rg.length;
 }
 
 /** Position entfernen (UNASSIGN_RG); Buchungsposition gibt die Buchung wieder frei */
@@ -545,8 +588,9 @@ export async function positionEntfernen(tx: Db, rgnr: string, rgpos: number, beg
   if (k.versendet && !begruendung?.trim()) {
     throw new BusinessError('Die Rechnung war bereits versendet – bitte eine Begründung angeben');
   }
-  const [p] = await tx`select bid, datum::text, prod_key from tco.rgpos where rgnr_txt = ${rgnr} and rgpos = ${rgpos}`;
+  const [p] = await tx`select bid, datum::text, prod_key, gutschein_id from tco.rgpos where rgnr_txt = ${rgnr} and rgpos = ${rgpos}`;
   if (!p) throw new BusinessError(`Position ${rgpos} nicht gefunden`);
+  if (p.gutschein_id) throw new BusinessError('Die Einlösung eines Gutscheins entsteht automatisch aus dem Guthaben der Person – sie lässt sich nicht einzeln entfernen. Soll der Gutschein nicht gelten, bitte unter „Gutscheine“ stornieren.');
   await tx`delete from tco.rgpos where rgnr_txt = ${rgnr} and rgpos = ${rgpos}`;
   if (p.bid) {
     const [b] = await tx`select status, (select status_abw from tco.bookings_ch c where c.bid = ${p.bid}) as abw
@@ -558,7 +602,8 @@ export async function positionEntfernen(tx: Db, rgnr: string, rgpos: number, beg
       if (!weitere) await tx`update tco.bookings set assigned = '' where bid = ${p.bid}`;
     } else await tx`update tco.bookings set assigned = '' where bid = ${p.bid} and datum = ${p.datum}`;
   }
-  await betragNeu(tx, rgnr);
+  // Buchung entfernt: das Guthaben kommt zurück bzw. verteilt sich neu
+  await gutscheineVerrechnen(tx, rgnr);
   return { kopf: k, position: p };
 }
 
@@ -629,9 +674,10 @@ export async function positionAendern(tx: Db, rgnr: string, rgpos: number,
   d: { beschreibung?: string | null; menge?: number | null; preis?: number | null; erloeskonto?: string | null }) {
   const k = await kopfLesen(tx, rgnr);
   if (!rgAenderbar(k)) throw new BusinessError(`Rechnung ${rgnr} ist bereits versendet oder gezahlt – keine Änderung möglich`);
-  const [p] = await tx`select bid, prod_key, description, dauer, preis::float8 as preis, erloeskonto
+  const [p] = await tx`select bid, prod_key, description, dauer, preis::float8 as preis, erloeskonto, gutschein_id
                          from tco.rgpos where rgnr_txt = ${rgnr} and rgpos = ${rgpos} for update`;
   if (!p) throw new BusinessError(`Position ${rgpos} nicht gefunden`);
+  if (p.gutschein_id) throw new BusinessError('Die Einlösung eines Gutscheins entsteht automatisch aus dem Guthaben der Person und lässt sich nicht ändern.');
   if (p.bid) throw new BusinessError('Nur manuelle Positionen sind änderbar – Buchungspositionen behalten Text, Menge und Preis aus der Buchung');
   const [pr] = await tx`select text from tco.produkte where prod_key = ${p.prod_key} order by valid_to desc limit 1`;
   const prodText: string = pr?.text ?? '';

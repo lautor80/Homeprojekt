@@ -713,7 +713,7 @@ test('Registrierung: Freigabe mit Mitgliedszuordnung, Rolle Hallennutzer nur Ein
   // genau eine Rolle mit genau einer Berechtigung
   const [u] = await sql`select id from core.users where username = 'carla.neu'`;
   assert.deepEqual((await sql`select role_id from core.user_roles where user_id = ${u.id}`).map((x) => x.role_id), ['HALLENNUTZER']);
-  assert.deepEqual((await sql`select permission from core.role_permissions where role_id = 'HALLENNUTZER' order by 1`).map((x) => x.permission), ['tco.meinkonto:edit', 'tco.platzbuchung:edit', 'tco.spielpartner:edit']);
+  assert.deepEqual((await sql`select permission from core.role_permissions where role_id = 'HALLENNUTZER' order by 1`).map((x) => x.permission), ['tco.gutschein:einloesen', 'tco.meinkonto:edit', 'tco.platzbuchung:edit', 'tco.spielpartner:edit']);
   // Rolle „nur Admin“: der Administrator kann die Rechte ändern (aber keine Administrationsrechte), löschen geht nicht
   r = await admin('PUT', '/api/admin/roles/HALLENNUTZER', { name: 'Hallennutzer', permissions: ['tco.meinkonto:edit', 'tco.platzbuchung:edit', 'tco.mitglieder:display'] });
   assert.equal(r.status, 200, JSON.stringify(r.body));

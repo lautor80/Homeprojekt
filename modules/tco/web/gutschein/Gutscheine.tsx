@@ -1,0 +1,194 @@
+import { useEffect, useState } from 'react';
+import { BusyIndicator, Button, DatePicker, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
+import { api } from '@core/api';
+import { AppPage } from '@core/components/AppPage';
+import { AuswahlBox } from '@core/components/AuswahlBox';
+import { ChangeHistoryButton } from '@core/components/ChangeHistory';
+import { ConfirmDialog } from '@core/components/ConfirmDialog';
+import { FussLeiste } from '@core/components/DialogFuss';
+import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
+import { PdfDialog } from '@core/components/PdfDialog';
+import { Empty, Section } from '@core/components/Section';
+import { toast } from '@core/toast';
+import { dat, eur } from '../util';
+import { GS, ZAHLART_TEXT, menge, type Art, type Gutschein } from './typen';
+import '../haushalt/haushalt.css';
+import '../arbeitsstunden/arbeitsstunden.css';
+
+/**
+ * Tennishalle → Gutscheine: Gutscheine (Wert in Euro) und Zehnerkarten (Stunden) ausstellen – mit Nummer, Einlösecode und
+ * Gutschein als PDF im Vereinslayout –, einer Person zuordnen, Zahlung vermerken, stornieren. Die Liste zeigt Rest, Inhaber
+ * und Gültigkeit; im Detail steht der Verbrauch je Rechnung. Verrechnet wird automatisch in der Hallenabrechnung.
+ */
+interface Daten { gutscheine: Gutschein[]; einstellung: { konto: string | null }; pflege: boolean; zahlarten: string[]; gueltig_bis: string; personen: { adrnr: string; name: string }[] }
+interface Detail extends Gutschein { code: string | null; bewegungen: { rgnr: string; menge: number; betrag: number; am: string; rg_status: string }[] }
+const STATE: Record<string, 'None' | 'Positive' | 'Negative' | 'Information'> = { AUSGESTELLT: 'Information', EINGELOEST: 'Positive', STORNIERT: 'Negative' };
+const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+export function Gutscheine() {
+  const [d, setD] = useState<Daten | null>(null);
+  const [suche, setSuche] = useState('');
+  const [neu, setNeu] = useState<null | { art: Art; wert: string; preis: string; fuer: string; von: string; widmung: string; gueltig_bis: string; konto: string; bezahlt: boolean; zahlart: string; adrnr: string }>(null);
+  const [offen, setOffen] = useState<Detail | null>(null);
+  const [pdf, setPdf] = useState<{ id: number; titel: string } | null>(null);
+  const [storno, setStorno] = useState<Gutschein | null>(null);
+  const [konto, setKonto] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const laden = () => api.get<Daten>(GS).then(setD).catch((e) => setError((e as Error).message));
+  useEffect(() => { laden(); }, []);
+  const oeffnen = (id: number) => api.get<Detail>(`${GS}/${id}`).then(setOffen).catch((e) => setError((e as Error).message));
+  async function lauf<T extends { text?: string }>(fn: () => Promise<T>, danach?: (r: T) => void) {
+    setBusy(true); setError(null);
+    try { const r = await fn(); if (r?.text) toast(r.text, 6000); danach?.(r); await laden(); if (offen) await oeffnen(offen.id); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const neuOeffnen = (art: Art) => d && setNeu({
+    art, wert: art === 'WERT' ? '' : '10', preis: '', fuer: '', von: '', widmung: '', gueltig_bis: d.gueltig_bis, konto: d.einstellung.konto ?? '', bezahlt: false, zahlart: 'BAR', adrnr: '',
+  });
+  const ausstellen = () => neu && lauf(() => api.post<{ text: string; id: number; nummer: string }>(GS, {
+    art: neu.art, wert: neu.wert, preis: neu.preis || '0', fuer: neu.fuer || null, von: neu.von || null, widmung: neu.widmung || null, gueltig_bis: neu.gueltig_bis || null,
+    konto: neu.konto || null, bezahlt_am: neu.bezahlt ? heute() : null, zahlart: neu.bezahlt ? neu.zahlart : null, adrnr: neu.adrnr || null,
+  }), (r) => { setNeu(null); setPdf({ id: r.id, titel: r.nummer }); });
+
+  const worte = suche.toLowerCase().split(/\s+/).filter(Boolean);
+  const liste = (d?.gutscheine ?? []).filter((g) => worte.every((w) => `${g.nummer} ${g.inhaber ?? ''} ${g.fuer ?? ''} ${g.von ?? ''}`.toLowerCase().includes(w)));
+  const aktiv = (d?.gutscheine ?? []).filter((g) => g.status !== 'STORNIERT' && !g.abgelaufen);
+  const restEuro = aktiv.filter((g) => g.art === 'WERT').reduce((s, g) => s + g.rest, 0);
+  const restStd = aktiv.filter((g) => g.art === 'STUNDEN').reduce((s, g) => s + g.rest, 0);
+
+  return (
+    <AppPage title="Gutscheine" subtitle="Gutscheine und Zehnerkarten für die Halle – verrechnet werden sie automatisch als eigene Position der Hallenrechnung"
+             actions={d?.pflege ? <>
+               <Button design="Emphasized" icon="add" onClick={() => neuOeffnen('WERT')}>Gutschein</Button>
+               <Button icon="add" onClick={() => neuOeffnen('STUNDEN')}>Zehnerkarte</Button>
+               <Button design="Transparent" icon="settings" tooltip="Erlöskonto, das beim Ausstellen vorgeschlagen wird" onClick={() => setKonto(d.einstellung.konto ?? '')}>Erlöskonto</Button>
+             </> : undefined}
+             header={d ? (
+               <Filters>
+                 <Filter label="Suche" width="16rem"><Input style={{ width: '100%' }} placeholder="Nummer, Inhaber, für, von" value={suche} showClearIcon onInput={(x) => setSuche(x.target.value)} /></Filter>
+                 <HeaderKpi label="Offenes Guthaben" value={eur(restEuro)} />
+                 <HeaderKpi label="Offene Stunden" value={`${restStd.toLocaleString('de-DE', { maximumFractionDigits: 2 })} Std.`} />
+               </Filters>
+             ) : undefined}>
+      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      {!d ? (error ? null : <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />) : (
+        <>
+          {d.pflege && !d.einstellung.konto && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>Es ist noch kein Erlöskonto für Gutscheine festgelegt – bitte über „Erlöskonto“ eintragen.</MessageStrip>}
+          <Section title="Gutscheine und Zehnerkarten" count={liste.length === d.gutscheine.length ? liste.length : `${liste.length} von ${d.gutscheine.length}`} flush>
+            {liste.length === 0 ? <Empty>{d.gutscheine.length ? 'Kein Gutschein zu dieser Suche.' : 'Noch kein Gutschein ausgestellt.'}</Empty> : (
+              <div className="hh-roll">
+                <table className="hh-tab">
+                  <thead><tr><th>Nummer</th><th>Für / Inhaber</th><th className="z">Wert</th><th className="z">Rest</th><th className="z">Preis</th><th>Gültig bis</th><th>Stand</th><th /></tr></thead>
+                  <tbody>
+                    {liste.map((g) => (
+                      <tr key={g.id} className="as-klick" title="Verbrauch und Einzelheiten anzeigen" onClick={() => oeffnen(g.id)}>
+                        <td className="name"><b>{g.nummer}</b><small>{g.art_text} · {dat(g.ausgestellt_am.slice(0, 10))}</small></td>
+                        <td className="name">{g.inhaber ?? g.fuer ?? '–'}{g.inhaber && g.fuer && g.fuer !== g.inhaber ? <small>für {g.fuer}</small> : g.von ? <small>von {g.von}</small> : null}</td>
+                        <td className="z">{menge(g.art, g.wert)}</td><td className="z"><b>{menge(g.art, g.rest)}</b></td>
+                        <td className="z">{eur(g.preis)}<small>{g.bezahlt_am ? `bezahlt ${dat(g.bezahlt_am)}` : 'nicht als bezahlt vermerkt'}</small></td>
+                        <td>{dat(g.gueltig_bis)}</td>
+                        <td><ObjectStatus state={g.abgelaufen && g.status !== 'STORNIERT' ? 'Negative' : STATE[g.status]}>{g.abgelaufen && g.status !== 'STORNIERT' ? 'abgelaufen' : g.status_text}</ObjectStatus></td>
+                        <td>{d.pflege && g.status !== 'STORNIERT' && <Button design="Transparent" icon="pdf-attachment" tooltip="Gutschein als PDF" accessibleName="Gutschein als PDF"
+                                                                               onClick={(e) => { e.stopPropagation(); setPdf({ id: g.id, titel: g.nummer }); }} />}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
+        </>
+      )}
+
+      {neu && d && (
+        <Dialog open headerText={neu.art === 'WERT' ? 'Gutschein ausstellen' : 'Zehnerkarte ausstellen'} onClose={() => setNeu(null)} style={{ width: 'min(42rem, 96vw)' }}
+                footer={<FussLeiste endContent={<>
+                  <Button design="Emphasized" disabled={busy || !neu.wert.trim()} onClick={ausstellen}>Ausstellen</Button>
+                  <Button design="Transparent" onClick={() => setNeu(null)}>Abbrechen</Button>
+                </>} />}>
+          <div className="as-felder">
+            <label><span>{neu.art === 'WERT' ? 'Wert (€)' : 'Stunden'}</span><Input value={neu.wert} accessibleName="Wert" onInput={(x) => setNeu({ ...neu, wert: x.target.value })} /></label>
+            <label><span>Verkaufspreis (€, 0 = verschenkt)</span><Input value={neu.preis} accessibleName="Verkaufspreis" placeholder="0" onInput={(x) => setNeu({ ...neu, preis: x.target.value })} /></label>
+            <label><span>Für (steht auf dem Gutschein)</span><Input value={neu.fuer} maxlength={120} onInput={(x) => setNeu({ ...neu, fuer: x.target.value })} /></label>
+            <label><span>Von</span><Input value={neu.von} maxlength={120} onInput={(x) => setNeu({ ...neu, von: x.target.value })} /></label>
+            <label className="as-breit"><span>Widmung (optional)</span><TextArea rows={3} value={neu.widmung} maxlength={400} onInput={(x) => setNeu({ ...neu, widmung: x.target.value })} /></label>
+            <label><span>Gültig bis</span><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={neu.gueltig_bis} onChange={(x) => setNeu({ ...neu, gueltig_bis: x.detail.value })} /></label>
+            <label><span>Erlöskonto</span><Input value={neu.konto} maxlength={20} onInput={(x) => setNeu({ ...neu, konto: x.target.value })} /></label>
+            <label><span>Zahlung</span>
+              <Select onChange={(x) => { const z = (x.detail.selectedOption as HTMLElement).dataset.z ?? ''; setNeu({ ...neu, bezahlt: !!z, zahlart: z || 'BAR' }); }}>
+                <Option data-z="" selected={!neu.bezahlt}>noch offen</Option>
+                {d.zahlarten.map((z) => <Option key={z} data-z={z} selected={neu.bezahlt && neu.zahlart === z}>heute – {ZAHLART_TEXT[z] ?? z}</Option>)}
+              </Select></label>
+            <label><span>Gleich zuordnen (sonst löst die Person den Code selbst ein)</span>
+              <AuswahlBox eintraege={d.personen.map((p) => ({ key: p.adrnr, text: p.name }))} wert={neu.adrnr} max={60} placeholder="Person suchen" style={{ width: '100%' }} onWaehle={(k) => setNeu({ ...neu, adrnr: k ?? '' })} /></label>
+          </div>
+          <Text className="portal-muted portal-small">
+            {neu.art === 'STUNDEN' ? 'Eine Stunde der Karte gilt für eine gespielte Hallenstunde – egal zu welcher Tageszeit; Abos zählen nicht. ' : 'Der Wert wird gegen die Hallenbuchungen der Person verrechnet. '}
+            Der Verkauf wird hier nur vermerkt; gebucht wird er in FI auf das Erlöskonto.
+          </Text>
+        </Dialog>
+      )}
+
+      {offen && d && (
+        <Dialog open headerText={`${offen.art_text} ${offen.nummer}`} onClose={() => setOffen(null)} style={{ width: 'min(48rem, 96vw)' }}
+                footer={<FussLeiste startContent={<ChangeHistoryButton objectType="GUTSCHEIN" objectKey={String(offen.id)} />} endContent={<>
+                  {d.pflege && offen.status !== 'STORNIERT' && <Button icon="pdf-attachment" onClick={() => setPdf({ id: offen.id, titel: offen.nummer })}>Gutschein (PDF)</Button>}
+                  {d.pflege && offen.status !== 'STORNIERT' && <Button design="Transparent" disabled={busy} onClick={() => setStorno(offen)}>Stornieren</Button>}
+                  <Button design="Transparent" onClick={() => setOffen(null)}>Schließen</Button>
+                </>} />}>
+          <div className="as-kpis" style={{ marginBottom: '1rem' }}>
+            <div className="as-kpi"><span>Wert</span><b>{menge(offen.art, offen.wert)}</b><small>Preis {eur(offen.preis)}</small></div>
+            <div className="as-kpi"><span>Rest</span><b>{menge(offen.art, offen.rest)}</b><small>verbraucht {menge(offen.art, offen.verbraucht)}</small></div>
+            <div className="as-kpi"><span>Gültig bis</span><b>{dat(offen.gueltig_bis)}</b><small>{offen.abgelaufen ? 'abgelaufen' : offen.status_text}</small></div>
+            <div className="as-kpi"><span>Inhaber</span><b>{offen.inhaber ?? '–'}</b><small>{offen.eingeloest_am ? `eingelöst ${dat(offen.eingeloest_am.slice(0, 10))}` : 'noch nicht eingelöst'}</small></div>
+          </div>
+          {offen.code && offen.status === 'AUSGESTELLT' && <Text style={{ display: 'block', marginBottom: '0.5rem' }}>Einlösecode: <strong>{offen.code}</strong></Text>}
+          <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.5rem' }}>
+            {[offen.fuer && `für ${offen.fuer}`, offen.von && `von ${offen.von}`, `Erlöskonto ${offen.konto}`, offen.bezahlt_am ? `bezahlt am ${dat(offen.bezahlt_am)} (${ZAHLART_TEXT[offen.zahlart ?? ''] ?? '–'})` : 'Zahlung nicht vermerkt'].filter(Boolean).join(' · ')}
+          </Text>
+          {d.pflege && offen.status !== 'STORNIERT' && (
+            <div className="hh-leiste" style={{ alignItems: 'flex-end' }}>
+              <label className="hh-feld" style={{ flex: '1 1 16rem' }}><span>{offen.adrnr ? 'Anderer Person zuordnen' : 'Einer Person zuordnen'}</span>
+                <AuswahlBox eintraege={d.personen.filter((p) => p.adrnr !== offen.adrnr).map((p) => ({ key: p.adrnr, text: p.name }))} wert="" max={60} placeholder="Person suchen" style={{ width: '100%' }}
+                            onWaehle={(k) => { if (k) lauf(() => api.post<{ text: string }>(`${GS}/${offen.id}/zuordnen`, { adrnr: k })); }} /></label>
+              {offen.bezahlt_am
+                ? <Button design="Transparent" disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${GS}/${offen.id}/zahlung`, { bezahlt_am: null, zahlart: null }))}>Zahlungsvermerk zurücknehmen</Button>
+                : <Button disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${GS}/${offen.id}/zahlung`, { bezahlt_am: heute(), zahlart: 'BAR' }))}>Heute bar bezahlt</Button>}
+            </div>
+          )}
+          <Section title="Verbrauch je Rechnung" count={offen.bewegungen.length} flush>
+            {offen.bewegungen.length === 0 ? <Empty>Noch nichts verrechnet.</Empty> : (
+              <div className="hh-roll">
+                <table className="hh-tab">
+                  <thead><tr><th>Rechnung</th><th className="z">Verbraucht</th><th className="z">Gutschrift</th><th>Stand der Rechnung</th></tr></thead>
+                  <tbody>
+                    {offen.bewegungen.map((b) => (
+                      <tr key={b.rgnr}><td>{b.rgnr}</td><td className="z">{menge(offen.art, b.menge)}</td><td className="z">{eur(b.betrag)}</td>
+                        <td>{b.rg_status === '1' ? 'in Bearbeitung – ändert sich noch mit der Rechnung' : 'fest'}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
+        </Dialog>
+      )}
+
+      {konto !== null && (
+        <Dialog open headerText="Erlöskonto für Gutscheine" onClose={() => setKonto(null)} style={{ width: 'min(28rem, 96vw)' }}
+                footer={<FussLeiste endContent={<>
+                  <Button design="Emphasized" disabled={busy || !konto.trim()} onClick={() => lauf(() => api.put<{ text: string }>(`${GS}/einstellung`, { konto }), () => setKonto(null))}>Sichern</Button>
+                  <Button design="Transparent" onClick={() => setKonto(null)}>Abbrechen</Button>
+                </>} />}>
+          <label className="hh-feld"><span>Konto aus dem Kontenstamm</span><Input style={{ width: '100%' }} value={konto} maxlength={20} onInput={(x) => setKonto(x.target.value)} /></label>
+          <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>Der Verkauf ist die Einnahme auf diesem Konto; die Einlösung steht als Minuszeile auf demselben Konto. So wird nichts doppelt als Erlös gezählt.</Text>
+        </Dialog>
+      )}
+      <ConfirmDialog open={!!storno} title="Gutschein stornieren" askReason confirmText="Stornieren" danger
+                     text={storno ? `${storno.art_text} ${storno.nummer} stornieren? Der Rest (${menge(storno.art, storno.rest)}) verfällt; was auf festen Rechnungen schon verrechnet ist, bleibt.` : ''}
+                     onConfirm={(g) => { const s = storno!; setStorno(null); lauf(() => api.post<{ text: string }>(`${GS}/${s.id}/storno`, { grund: g })); }} onCancel={() => setStorno(null)} />
+      {pdf && <PdfDialog url={`${GS}/${pdf.id}/pdf`} title={`Gutschein ${pdf.titel}`} filename={`Gutschein ${pdf.titel}.pdf`} onClose={() => setPdf(null)} />}
+    </AppPage>
+  );
+}

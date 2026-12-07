@@ -261,6 +261,14 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'gutscheine', gruppe: G.rechnung, titel: 'Gutscheine und Zehnerkarten (eingelöstes Guthaben)', tabelle: 'tco.gs_gutscheine', bezug: 'adrnr', art: 'adrnr', sortierung: 't.id',
+    hinweis: 'Der Einlösecode wird nicht ausgegeben. Der Verbrauch steht als eigene Position auf den Hallenrechnungen.',
+    felder: [
+      { spalte: 'nummer', titel: 'Nummer' }, { spalte: 'art', titel: 'Art' }, { spalte: 'wert', titel: 'Wert (Euro bzw. Stunden)', art: 'zahl' },
+      { spalte: 'gueltig_bis', titel: 'Gültig bis', art: 'datum' }, { spalte: 'status', titel: 'Status' }, { spalte: 'eingeloest_am', titel: 'Eingelöst am', art: 'zeitpunkt' },
+    ],
+  },
+  {
     id: 'verzehr_posten', gruppe: G.rechnung, titel: 'Verzehrpositionen (Clubhaus)', tabelle: 'tco.vz_posten', bezug: 'adrnr', art: 'adrnr', sortierung: 't.datum, t.id',
     felder: [
       { spalte: 'datum', titel: 'Datum', art: 'datum' }, { spalte: 'text', titel: 'Artikel' }, { spalte: 'anzahl', titel: 'Anzahl', art: 'zahl' },
