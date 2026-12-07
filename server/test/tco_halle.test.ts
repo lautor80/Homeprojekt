@@ -664,7 +664,7 @@ test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Ma
   const [s] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
     ('Sommer 2026', '2026-06-06', 'Herren 40 Bezirksliga', 'TC Oberthal 1', 'TV Xdorf 1') returning id`;
   await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values ('Winter 2026/27', '2026-12-05', 'Herren Winter', 'TC Oberthal 2', 'TV Ydorf 1')`;
-  await sql`insert into tco.sb_berichte (spieltag_id, daten) values (${w.id}, ${sql.json(daten)}), (${s.id}, ${sql.json(daten)})`;
+  await sql`insert into tco.sb_berichte (spieltag_id, daten) values (${w.id}, ${sql.json(daten as never)}), (${s.id}, ${sql.json(daten as never)})`;
 
   let r = await call('GET', `${H}/sammel/spieltage`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
