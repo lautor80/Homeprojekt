@@ -17,7 +17,8 @@
     "start": "node dist/server.js",
     "test": "node --test --test-concurrency=1 --import tsx server/test/*.test.ts",
     "doku:landschaft": "node scripts/landschaft.mjs",
-    "doku:pruefen": "node scripts/landschaft.mjs --pruefen"
+    "doku:pruefen": "node scripts/landschaft.mjs --pruefen",
+    "doku:versionen": "node scripts/versionen.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

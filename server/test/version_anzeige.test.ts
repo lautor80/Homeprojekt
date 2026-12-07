@@ -12,8 +12,8 @@ const lies = (p: string) => readFileSync(fileURLToPath(new URL(`../../${p}`, imp
 test('Version: Text und Titel aus der Uhrzeit des Commits (deutsche Zeit)', async () => {
   const { versionText } = await import('../../web/src/version.js');
   assert.deepEqual(versionText({ zeit: '2026-11-14T19:03:20Z', sha: 'a1b2c3d' }),
-    { text: 'Stand 14.11. 20:03', titel: 'Aktive Version: Code vom 14.11.2026, 20:03:20 (a1b2c3d)' });
-  assert.equal(versionText({ zeit: '2026-07-01T22:30:00+02:00', sha: null })?.text, 'Stand 01.07. 22:30', 'Sommerzeit');
+    { text: 'v0.2 · Stand 14.11. 20:03', titel: 'Aktive Version 0.2: Code vom 14.11.2026, 20:03:20 (a1b2c3d)' });
+  assert.equal(versionText({ zeit: '2026-07-01T22:30:00+02:00', sha: null })?.text, 'v0.1 · Stand 01.07. 22:30', 'Sommerzeit (vor dem Start: 0.1)');
   assert.equal(versionText({ zeit: null, sha: null }), null, 'lokaler Start: keine Anzeige');
   assert.equal(versionText({ zeit: 'kaputt', sha: null }), null);
   assert.equal(versionText(undefined), null);
