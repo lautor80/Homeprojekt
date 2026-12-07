@@ -5,12 +5,28 @@
  * (Standard) im Portal und sind im Posteingang und am Auftrag jederzeit wieder herunterladbar. Ohne den Schalter werden sie
  * nach „aufbewahrenTage“ gelöscht (0 = sofort). Fehlt ein Inhalt (vor dieser Änderung gelöscht), füllt eine erneut gelieferte
  * E-Mail ihn wieder auf (nachladenZuordnen).
+ *
+ * „paperlessLoeschen“ (unabhängig davon): Liegt eine Datei in Paperless, braucht das Portal keine zweite Kopie – ihr Inhalt wird
+ * im Portal gelöscht, sobald Paperless das Dokument bestätigt. Herunterladen und Vorschau holen die Datei dann aus Paperless.
+ * Alles, was nicht in Paperless liegt (Ablageordner, Originale aufgeteilter PDFs), bleibt davon unberührt.
  */
 
 /** Status, in denen ein Dokument einem Auftrag zugeordnet und erledigt ist – deren Inhalt fällt unter die Aufbewahrung */
 export const ZUGEORDNET_ERLEDIGT = ['uebernommen', 'abgelegt', 'dublette'] as const;
 
-export interface Aufbewahrung { aufbewahrenDauerhaft: boolean; aufbewahrenTage: number }
+export interface Aufbewahrung { aufbewahrenDauerhaft: boolean; aufbewahrenTage: number; paperlessLoeschen?: boolean }
+
+/** Status, in denen ein Dokument in Paperless liegen kann: dort abgelegt oder als Dublette mit dem vorhandenen Paperless-Dokument verknüpft */
+export const IN_PAPERLESS_STATUS = ['abgelegt', 'dublette'] as const;
+
+export interface PaperlessBezug { status: string; ziel?: string | null; paperless_id?: number | null }
+
+/** Liegt das Dokument in Paperless? Abgelegt (bzw. Dublette) mit Ziel Paperless und bekannter Dokumentnummer. */
+export const inPaperless = (d: PaperlessBezug): boolean =>
+  (IN_PAPERLESS_STATUS as readonly string[]).includes(d.status) && d.ziel === 'paperless' && d.paperless_id != null && Number(d.paperless_id) > 0;
+
+/** Inhalt nach der Ablage in Paperless im Portal lassen? Mit „paperlessLoeschen“ nie – sonst gilt die allgemeine Aufbewahrung. */
+export const inhaltBehaltenPaperless = (e: Aufbewahrung): boolean => !e.paperlessLoeschen && inhaltBehalten(e);
 
 /** Inhalt beim Erledigen (Übernahme, Paperless, Dublette) im Portal lassen? */
 export const inhaltBehalten = (e: Aufbewahrung): boolean => e.aufbewahrenDauerhaft || e.aufbewahrenTage > 0;
@@ -19,9 +35,18 @@ export const inhaltBehalten = (e: Aufbewahrung): boolean => e.aufbewahrenDauerha
 export const loeschenNachTagen = (e: Aufbewahrung): number | null => (e.aufbewahrenDauerhaft ? null : e.aufbewahrenTage);
 
 export function aufbewahrungText(e: Aufbewahrung): string {
-  if (e.aufbewahrenDauerhaft) return 'Zugeordnete Dateien bleiben dauerhaft im Portal und können jederzeit wieder heruntergeladen werden.';
-  if (e.aufbewahrenTage <= 0) return 'Zugeordnete Dateien werden nach der Ablage sofort aus dem Portal gelöscht.';
-  return `Zugeordnete Dateien bleiben ${e.aufbewahrenTage} Tage im Portal und werden danach gelöscht.`;
+  const pl = e.paperlessLoeschen ? ' In Paperless abgelegte Dateien werden im Portal gelöscht und bei Bedarf aus Paperless geladen.' : '';
+  if (e.aufbewahrenDauerhaft) return `Zugeordnete Dateien bleiben dauerhaft im Portal und können jederzeit wieder heruntergeladen werden.${pl}`;
+  if (e.aufbewahrenTage <= 0) return `Zugeordnete Dateien werden nach der Ablage sofort aus dem Portal gelöscht.${pl}`;
+  return `Zugeordnete Dateien bleiben ${e.aufbewahrenTage} Tage im Portal und werden danach gelöscht.${pl}`;
+}
+
+/**
+ * Welche Inhalte dürfen gelöscht werden, weil Paperless das Dokument bestätigt hat? kandidaten = Dokumente mit Inhalt im Portal,
+ * bestaetigt = Paperless-Nummern, die es dort gibt. Nicht bestätigte (Papierkorb, gelöscht, Paperless nicht erreichbar) bleiben.
+ */
+export function paperlessLoeschbar(kandidaten: ({ id: number } & PaperlessBezug)[], bestaetigt: ReadonlySet<number>): number[] {
+  return kandidaten.filter((d) => inPaperless(d) && bestaetigt.has(Number(d.paperless_id))).map((d) => d.id);
 }
 
 export interface FehlendesDokument { id: number; art: 'anhang' | 'mail'; datei: string; sha256: string | null }

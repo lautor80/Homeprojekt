@@ -155,7 +155,11 @@ async function ext(k: string, method: string, path: string, payload?: unknown) {
   return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null };
 }
 
-const mock = { docs: [] as string[], next: 900, abruf: [] as { key: string; body: string }[], dubletten: new Map<string, number>(), dupTasks: new Map<string, string>(), patches: [] as string[] };
+const mock = {
+  docs: [] as string[], next: 900, abruf: [] as { key: string; body: string }[], dubletten: new Map<string, number>(), dupTasks: new Map<string, string>(), patches: [] as string[],
+  /** Dokumente, die Paperless nicht (mehr) kennt – gelöscht bzw. im Papierkorb */
+  weg: new Set<number>(),
+};
 const server = http.createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on('data', (c) => chunks.push(c));
@@ -184,6 +188,12 @@ const server = http.createServer((req, res) => {
     }
     if (req.method === 'PATCH' && /^\/api\/documents\/\d+\/$/.test(u)) mock.patches.push(`${u} ${body}`);
     if (u === '/api/documents/404404/') return send(404, { detail: 'Not found.' });
+    if ((m = /^\/api\/documents\/(\d+)\/(download\/.*)?$/.exec(u)) && mock.weg.has(Number(m[1]))) return send(404, { detail: 'Not found.' });
+    // Original aus Paperless (Herunterladen, wenn der Inhalt im Portal gelöscht ist)
+    if (req.method === 'GET' && (m = /^\/api\/documents\/(\d+)\/download\/\?original=true$/.exec(u))) {
+      res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="paperless_${m[1]}.pdf"` });
+      return res.end(`%PDF-1.4 aus Paperless ${m[1]}`);
+    }
     if (req.method === 'GET' && /^\/api\/\w+\/(\?|$)/.test(u)) return send(200, { results: [], next: null });
     if (req.method === 'POST' && /^\/api\/(correspondents|tags|document_types|storage_paths)\/$/.test(u)) return send(201, { id: 40 + mock.next, name: JSON.parse(body).name });
     if ((m = /^\/api\/documents\/(\d+)\/$/.exec(u))) return send(200, { id: Number(m[1]), custom_fields: [], notes: [] });
@@ -601,4 +611,103 @@ test('Nummernsuche zuerst: Rechnungsnummer mit Fundstellen, Vorrang vor dem Abse
   }));
   [v] = await sql`select auftragsnr, kandidaten from transport.eing_vorgaenge where id = ${r.body.vorgang}`;
   assert.deepEqual([v.auftragsnr, v.kandidaten], [null, []]);
+});
+
+test('Paperless: abgelegte Dateien im Portal löschen – erst nach Bestätigung, Abruf aus Paperless, Bestand, Auftrag ändern, Original bleibt', ohneDb, async () => {
+  const V = await import('../../modules/transport/server/eingang/verarbeitung.js');
+  const ablegen = (vorgang: number, auftragsnr: string) => admin('POST', `${T}/eingang/vorgaenge/${vorgang}/ablegen`, { auftragsnr });
+  const zeilen = (vorgang: number) => sql`select id::int as id, datei, status, inhalt is not null as inhalt, paperless_id from transport.eing_dokumente where vorgang_id = ${vorgang} order by id`;
+
+  // Schalter aus (Standard): die Datei liegt in Paperless UND bleibt im Portal
+  await einstellen({ ablageziel: 'paperless', mailAlsPdf: false });
+  const a = await ext(key, 'POST', `${T}/eingang/mail`, mail({ message_id: '<m-plx-1@k>', betreff: 'Lieferschein 2099_9001', anhaenge: [pdf('Bestand-plx.pdf', 'Bestand in Paperless')] }));
+  assert.equal((await ablegen(a.body.vorgang, '2099_9001')).body.status, 'abgelegt');
+  const b = await ext(key, 'POST', `${T}/eingang/mail`, mail({ message_id: '<m-plx-2@k>', betreff: 'Lieferschein 2099_9001', anhaenge: [pdf('Papierkorb-plx.pdf', 'Später im Papierkorb')] }));
+  assert.equal((await ablegen(b.body.vorgang, '2099_9001')).body.status, 'abgelegt');
+  let [da] = await zeilen(a.body.vorgang);
+  let [db] = await zeilen(b.body.vorgang);
+  assert.deepEqual([da.status, da.inhalt, db.status, db.inhalt], ['abgelegt', true, 'abgelegt', true]);
+  const s0 = (await admin('GET', `${T}/eingang/speicher`)).body;
+  assert.equal(s0.paperlessLoeschen, false);
+  assert.ok(s0.paperlessDateien >= 2, 'Bestand in Paperless wird ausgewiesen');
+  // ohne den Schalter löscht das Aufräumen nichts
+  assert.equal((await admin('POST', `${T}/eingang/speicher/aufraeumen`)).body.geloescht, 0);
+  assert.equal((await zeilen(a.body.vorgang))[0].inhalt, true);
+
+  // Schalter an: der Bestand wird gelöscht, soweit Paperless das Dokument bestätigt – das Dokument im Papierkorb bleibt im Portal
+  mock.weg.add(db.paperless_id as number);
+  await einstellen({ ablageziel: 'paperless', mailAlsPdf: false, paperlessLoeschen: true });
+  const r = await admin('POST', `${T}/eingang/speicher/aufraeumen`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.geloescht, s0.paperlessDateien - 1);
+  assert.equal(r.body.offen, 1);
+  assert.match(r.body.text, /liegen in Paperless/);
+  assert.match(r.body.text, /1 Datei\(en\) bleiben im Portal/);
+  assert.deepEqual([r.body.speicher.paperlessDateien, r.body.speicher.paperlessLoeschen], [1, true]);
+  [da] = await zeilen(a.body.vorgang);
+  [db] = await zeilen(b.body.vorgang);
+  assert.deepEqual([da.inhalt, db.inhalt], [false, true], 'nur das bestätigte Dokument ist im Portal gelöscht');
+
+  // Herunterladen: ohne Inhalt im Portal kommt das Original aus Paperless
+  const f = await admin('GET', `${T}/eingang/dokumente/${da.id}/datei`);
+  assert.equal(f.status, 200);
+  assert.equal(f.body, `%PDF-1.4 aus Paperless ${da.paperless_id}`);
+  assert.match(String(f.headers['content-type']), /application\/pdf/);
+  assert.equal((await admin('GET', `${T}/eingang/dokumente/${db.id}/datei`)).body, '%PDF-1.4 Später im Papierkorb', 'liegt noch im Portal');
+  // am Auftrag: weiter gelistet, nur nicht mehr „vorhanden“ (die Oberfläche lädt dann über dieselbe Route aus Paperless)
+  const liste = (await admin('GET', `${T}/auftraege/2099_9001/eingang`)).body as { id: number; vorhanden: boolean; paperless_id: number }[];
+  assert.deepEqual(liste.filter((x) => x.id === da.id).map((x) => [x.vorhanden, x.paperless_id]), [[false, da.paperless_id]]);
+
+  // neue Ablage mit Schalter: Paperless nimmt das Dokument an → Inhalt sofort gelöscht; erneute Lieferung füllt ihn nicht wieder auf
+  const m3 = mail({ message_id: '<m-plx-3@k>', betreff: 'Lieferschein 2099_9001', anhaenge: [pdf('Neu-plx.pdf', 'Neu mit Schalter')] });
+  const c = await ext(key, 'POST', `${T}/eingang/mail`, m3);
+  assert.equal((await zeilen(c.body.vorgang))[0].inhalt, true, 'vor der Ablage liegt der Inhalt im Portal');
+  assert.equal((await ablegen(c.body.vorgang, '2099_9001')).body.status, 'abgelegt');
+  let [dc] = await zeilen(c.body.vorgang);
+  assert.deepEqual([dc.status, dc.inhalt, typeof dc.paperless_id], ['abgelegt', false, 'number']);
+  assert.equal((await ext(key, 'POST', `${T}/eingang/mail`, m3)).body.status, 'doppelt');
+  [dc] = await zeilen(c.body.vorgang);
+  assert.equal(dc.inhalt, false, 'kein Nachladen – die Datei liegt in Paperless');
+  assert.equal((await admin('GET', `${T}/eingang/dokumente/${dc.id}/datei`)).body, `%PDF-1.4 aus Paperless ${dc.paperless_id}`);
+  // Paperless kennt das Dokument nicht mehr: weder im Portal noch in Paperless → 404 wie bisher
+  mock.weg.add(dc.paperless_id as number);
+  assert.equal((await admin('GET', `${T}/eingang/dokumente/${dc.id}/datei`)).status, 404);
+  mock.weg.delete(dc.paperless_id as number);
+
+  // Dublette eines Paperless-Dokuments: Inhalt ebenfalls gelöscht; „Auftrag ändern“ verknüpft das vorhandene Dokument zusätzlich
+  mock.dubletten.set('TA-plx.pdf', 66);
+  const e = await ext(key, 'POST', `${T}/eingang/mail`, mail({ message_id: '<m-plx-4@k>', betreff: 'Unterlagen 2099_9001',
+    anhaenge: [pdf('Beleg-plx.pdf', 'Beleg plx'), pdf('TA-plx.pdf', 'Eigener Transportauftrag plx')] }));
+  assert.equal((await ablegen(e.body.vorgang, '2099_9001')).body.status, 'abgelegt');
+  assert.deepEqual((await zeilen(e.body.vorgang)).map((x) => [x.datei, x.status, x.inhalt, x.datei === 'TA-plx.pdf' ? x.paperless_id : null]),
+    [['Beleg-plx.pdf', 'abgelegt', false, null], ['TA-plx.pdf', 'dublette', false, 66]]);
+  const u = await admin('POST', `${T}/eingang/vorgaenge/${e.body.vorgang}/auftrag`, { auftragsnr: '2099_9002' });
+  assert.equal(u.status, 200, JSON.stringify(u.body));
+  assert.match(u.body.text, /zusätzlich verknüpft/);
+  assert.deepEqual((await sql`select auftragsnr from transport.auftrag_dokumente where doc_id = 66 order by auftragsnr`).map((x) => x.auftragsnr), ['2099_9001', '2099_9002']);
+  assert.deepEqual((await zeilen(e.body.vorgang)).map((x) => x.status), ['abgelegt', 'dublette']);
+  const [hw] = await sql`select hinweis from transport.eing_dokumente where vorgang_id = ${e.body.vorgang} and status = 'dublette'`;
+  assert.match(hw.hinweis, /Liegt bereits in Paperless \(Dokument 66\) – mit Auftrag 2099_9002 verknüpft\./);
+
+  // Original eines aufgeteilten PDFs liegt nicht in Paperless: es bleibt, auch wenn seine Teile nur noch in Paperless liegen
+  const [o] = await sql`insert into transport.eing_dokumente (vorgang_id, datei, mime, groesse, inhalt, status, rolle)
+                        values (${a.body.vorgang}, 'Original-plx.pdf', 'application/pdf', 10, ${b64('%PDF-1.4 Original plx')}, 'ignoriert', 'original') returning id::int as id`;
+  const [teil] = await sql`insert into transport.eing_dokumente (vorgang_id, datei, mime, groesse, status, ziel, paperless_id, rolle, teil_von, bearbeitet_am)
+                           values (${a.body.vorgang}, 'Original-plx – Rechnung.pdf', 'application/pdf', 5, 'abgelegt', 'paperless', 77, 'rechnung', ${o.id}, now()) returning id::int as id`;
+  const original = async () => (await sql`select inhalt is not null as inhalt from transport.eing_dokumente where id = ${o.id}`)[0].inhalt;
+  const g = await ext(key, 'POST', `${T}/eingang/mail`, mail({ message_id: '<m-plx-5@k>', betreff: 'Newsletter plx', anhaenge: [pdf('werbung-plx.pdf', 'Werbung plx')] }));
+  assert.equal((await admin('POST', `${T}/eingang/vorgaenge/${g.body.vorgang}/ignorieren`)).status, 200);
+  assert.equal(await original(), true, 'dauerhaft: Teil in Paperless hält das Original');
+  // Aufbewahrung nach Tagen: das Original geht erst, wenn die Frist des Teils abgelaufen ist (wie ohne den Schalter)
+  await einstellen({ ablageziel: 'paperless', mailAlsPdf: false, paperlessLoeschen: true, aufbewahrenDauerhaft: false, aufbewahrenTage: 30 });
+  await V.aufbewahrungAufraeumen();
+  assert.equal(await original(), true, 'Frist läuft noch');
+  await sql`update transport.eing_dokumente set bearbeitet_am = now() - interval '40 days' where id = ${teil.id}`;
+  await V.aufbewahrungAufraeumen();
+  assert.equal(await original(), false, 'Frist abgelaufen');
+
+  mock.weg.clear();
+  mock.dubletten.clear();
+  await sql`delete from transport.eing_dokumente where id in (${o.id}, ${teil.id})`;
+  await einstellen({});
 });

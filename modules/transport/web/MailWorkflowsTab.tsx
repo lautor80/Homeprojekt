@@ -8,7 +8,7 @@ import { useCan, useFunktion } from '@core/session';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { toast } from '@core/toast';
 import { T } from './util';
-import { mb, type Speicher } from './eingang/typen';
+import { mb, type AufraeumErgebnis, type Speicher } from './eingang/typen';
 
 /**
  * Administration → Einstellungen → Euroflex → Mail-Workflows: Eingang (Posteingang über n8n, Eingangspostfächer) und Versand
@@ -24,6 +24,8 @@ interface Eingang {
   aufbewahrenTage?: number;
   /** zugeordnete Dateien dauerhaft im Portal behalten (Standard) – jederzeit wieder herunterladbar; aus = nach aufbewahrenTage löschen */
   aufbewahrenDauerhaft?: boolean;
+  /** in Paperless abgelegte Dateien nicht zusätzlich im Portal behalten – sie werden bei Bedarf aus Paperless geladen (Standard aus) */
+  paperlessLoeschen?: boolean;
   /** Eingangspostfächer mit Bezeichnung (Anzeige und Filter im Posteingang) */
   postfaecher: Postfach[];
   /** Eingangsrechnungen: PDF mit Rechnung, Ablieferbelegen und eigenem Transportauftrag aufteilen */
@@ -80,6 +82,7 @@ export function MailWorkflowsTab() {
   const warnOk = zahl(warnMb) >= 10 && zahl(warnMb) <= 100_000;
   const dauerhaft = e.eingang.aufbewahrenDauerhaft ?? true;
   const tageOk = dauerhaft || (zahl(tage) >= 0 && zahl(tage) <= 3650);
+  const paperlessLoeschen = e.eingang.paperlessLoeschen ?? false;
   const automatischSenden = funktion('transport.versand.automatisch');
   const absenderFunktion = funktion('transport.versand.rechnung');
   const postfaecher = e.eingang.postfaecher ?? [];
@@ -96,11 +99,18 @@ export function MailWorkflowsTab() {
     if (!e || !schwelleOk || !warnOk || !tageOk || !postfaecherOk || !firmierungenOk || !versandOk) return;
     setBusy(true); setError(null);
     try {
-      const body: Einstellungen = { ...e, eingang: { ...e.eingang, schwelle: zahl(schwelle), speicherWarnungMb: zahl(warnMb), aufbewahrenTage: Number.isFinite(zahl(tage)) ? zahl(tage) : 90, aufbewahrenDauerhaft: dauerhaft } };
+      const body: Einstellungen = { ...e, eingang: { ...e.eingang, schwelle: zahl(schwelle), speicherWarnungMb: zahl(warnMb), aufbewahrenTage: Number.isFinite(zahl(tage)) ? zahl(tage) : 90, aufbewahrenDauerhaft: dauerhaft, paperlessLoeschen } };
       await api.put(`${T}/workflow-einstellungen`, body);
       setE(body);
       toast('Einstellungen der Mail-Workflows gesichert');
-      if (can('transport.eingang:display')) speicherLaden();
+      // „In Paperless abgelegte Dateien im Portal löschen“ sofort auf den Bestand anwenden (sonst erst mit der nächsten E-Mail)
+      if (paperlessLoeschen && can('transport.eingang:edit')) {
+        try {
+          const r = await api.post<AufraeumErgebnis>(`${T}/eingang/speicher/aufraeumen`);
+          setSpeicher(r.speicher);
+          if (r.geloescht || r.offen) toast(r.text, 8000);
+        } catch (x) { setError(`Gesichert – das Aufräumen ist aber gescheitert: ${(x as Error).message}`); if (can('transport.eingang:display')) speicherLaden(); }
+      } else if (can('transport.eingang:display')) speicherLaden();
     } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   }
 
@@ -212,6 +222,12 @@ export function MailWorkflowsTab() {
                   <Text>Tage, danach löschen</Text>
                 </FlexBox>
               )}
+              <CheckBox text="In Paperless abgelegte Dateien im Portal löschen" checked={paperlessLoeschen} readonly={ro}
+                        onChange={(x) => ein('paperlessLoeschen')(x.target.checked)} />
+              <Text className="portal-muted portal-small">
+                Gelöscht wird erst, wenn Paperless das Dokument bestätigt. Vorschau und Herunterladen holen die Datei danach aus Paperless.
+                Dateien im Ablageordner und die Originale aufgeteilter PDFs liegen nicht in Paperless und bleiben.
+              </Text>
             </FlexBox>
           </FieldBox>
         </FormGrid>
@@ -235,6 +251,14 @@ export function MailWorkflowsTab() {
               <Text className="portal-muted" style={{ display: 'block' }}>
                 Zugeordnet und aufbewahrt (Herunterladen, „Erneut ablegen“): {mb(speicher.aufbewahrtBytes ?? 0)} MB in {speicher.aufbewahrtDateien} Datei(en)
                 {speicher.aufbewahrenDauerhaft === false ? ` – werden nach ${speicher.aufbewahrenTage ?? 90} Tagen gelöscht.` : ' – dauerhaft.'}
+              </Text>
+            )}
+            {!!speicher.paperlessDateien && (
+              <Text className="portal-muted" style={{ display: 'block' }}>
+                Davon liegen auch in Paperless: {mb(speicher.paperlessBytes ?? 0)} MB in {speicher.paperlessDateien} Datei(en)
+                {speicher.paperlessLoeschen
+                  ? ' – von Paperless noch nicht bestätigt (Papierkorb, gelöscht oder nicht erreichbar), deshalb weiter im Portal.'
+                  : ' – mit „In Paperless abgelegte Dateien im Portal löschen“ werden sie hier gelöscht.'}
               </Text>
             )}
           </div>

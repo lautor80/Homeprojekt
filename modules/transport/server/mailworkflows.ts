@@ -58,6 +58,12 @@ export interface EingangEinstellungen {
    */
   aufbewahrenDauerhaft: boolean;
   /**
+   * In Paperless abgelegte Dateien (auch Dubletten eines Paperless-Dokuments) nicht zusätzlich im Portal behalten: Der Inhalt wird
+   * gelöscht, sobald Paperless das Dokument bestätigt – Herunterladen und Vorschau holen die Datei dann aus Paperless. Gilt
+   * unabhängig von „aufbewahrenDauerhaft“/„aufbewahrenTage“; Standard aus.
+   */
+  paperlessLoeschen: boolean;
+  /**
    * Eingangspostfächer (z. B. info@ und buchhaltung@) mit Bezeichnung für die App „Posteingang“ (Anzeige und Filter). Abgerufen
    * werden die Postfächer, die im n8n-Workflow unter POSTFAECHER stehen; Mails aus einem hier nicht eingetragenen Postfach
    * werden trotzdem angenommen und mit ihrer Adresse angezeigt.
@@ -91,7 +97,7 @@ export type VersandEinstellungen = Record<Dokumentart, VersandArtEinstellung>;
 
 export const EINGANG_STANDARD: EingangEinstellungen = {
   ablageziel: 'lokal', schwelle: 80, ordnerZugeordnet: 'Portal/Zugeordnet', ordnerPruefen: 'Portal/Prüfen',
-  mailAlsPdf: true, ocr: true, speicherWarnungMb: 1024, aufbewahrenTage: 90, aufbewahrenDauerhaft: true, postfaecher: [],
+  mailAlsPdf: true, ocr: true, speicherWarnungMb: 1024, aufbewahrenTage: 90, aufbewahrenDauerhaft: true, paperlessLoeschen: false, postfaecher: [],
   rechnungAufteilen: true, firmierungPruefen: true, firmierungAktion: 'markieren', fruehereFirmierungen: [],
 };
 export const VERSAND_STANDARD: VersandEinstellungen = {
@@ -134,6 +140,7 @@ const eingangSchema = z.object({
   speicherWarnungMb: z.coerce.number().int().min(10).max(100_000),
   aufbewahrenTage: z.coerce.number().int().min(0).max(3650).default(90),
   aufbewahrenDauerhaft: z.boolean().default(true),
+  paperlessLoeschen: z.boolean().default(false),
   postfaecher: z.array(postfachSchema).max(20).default([])
     .refine((l) => new Set(l.map((x) => x.adresse)).size === l.length, 'Eingangspostfach doppelt eingetragen.'),
   rechnungAufteilen: z.boolean().default(true),

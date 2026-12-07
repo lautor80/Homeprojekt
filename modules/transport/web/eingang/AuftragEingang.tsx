@@ -10,7 +10,7 @@ import { dateiLesenUnterordner, ordnerMoeglich, ordnerStatus, ordnerWaehlen, UNT
 import { eingangName } from '../ordner-schluessel';
 import { OrdnerDialog } from '../Ablageordner';
 import { eingangInOrdner } from './uebernahme';
-import { STATUS_TEXT, dateiUrl, groesse, istPdf, liste, zeitText, type AuftragEingangDokument } from './typen';
+import { STATUS_TEXT, dateiUrl, groesse, inPaperless, istPdf, liste, zeitText, type AuftragEingangDokument } from './typen';
 
 /**
  * Auftrag → Dokumente, Abschnitt „Aus dem Posteingang“ (nur mit Funktion „Posteingang“): Dateien, die der Posteingang an
@@ -78,6 +78,8 @@ export function AuftragEingang({ nr, onUebernommen }: { nr: string; onUebernomme
 
   /** Inhalt liegt im Portal und darf geladen werden (zugeordnete Dateien standardmäßig dauerhaft) */
   const portal = (d: AuftragEingangDokument) => !!d.vorhanden && darfOeffnen;
+  /** nicht (mehr) im Portal, aber in Paperless abgelegt: die Portal-Route lädt das Original von dort */
+  const ausPaperless = (d: AuftragEingangDokument) => !d.vorhanden && inPaperless(d) && darfOeffnen;
   const ausPortal = (d: AuftragEingangDokument) => (istPdf(d) ? setPdf(d) : window.open(dateiUrl(d.id), '_blank', 'noopener'));
   const herunterladen = (d: AuftragEingangDokument) => download(dateiUrl(d.id), d.datei || `Dokument_${d.id}`).catch((e) => setError((e as Error).message));
 
@@ -149,13 +151,15 @@ export function AuftragEingang({ nr, onUebernommen }: { nr: string; onUebernomme
                   ? <Link onClick={() => ausPortal(d)} title="Aus dem Portal öffnen">{d.datei}</Link>
                   : d.status === 'abgelegt' && d.paperless_id && istPdf(d)
                     ? <Link onClick={() => setPdf(d)} title="Aus Paperless öffnen">{d.datei}</Link>
-                    : <Text>{d.datei}</Text>}
+                    : ausPaperless(d)
+                      ? <Link onClick={() => herunterladen(d)} title="Aus Paperless herunterladen">{d.datei}</Link>
+                      : <Text>{d.datei}</Text>}
               <div className="portal-muted portal-small" style={{ overflowWrap: 'anywhere' }}>
                 {[STATUS_TEXT[d.status] ?? d.status, d.status === 'uebernommen' ? `Unterordner „${UNTERORDNER_EINGANG}“` : '', groesse(d.groesse),
                   zeitText(d.datum), d.von ?? '', d.betreff ? `„${d.betreff}“` : ''].filter(Boolean).join(' · ')}
               </div>
             </div>
-            {portal(d)
+            {portal(d) || ausPaperless(d)
               ? <Button design="Transparent" icon="download" tooltip="Herunterladen" accessibleName={`${d.datei} herunterladen`} onClick={() => herunterladen(d)} />
               : <span />}
           </div>

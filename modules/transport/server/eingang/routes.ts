@@ -7,10 +7,11 @@ import { dateityp } from '../../../../server/src/lib/dateityp.js';
 import { P_MW, workflowEinstellungen } from '../mailworkflows.js';
 import { postfachListe, type Grund, type Kandidat } from './logik.js';
 import { ZUGEORDNET_ERLEDIGT } from './aufbewahrung.js';
+import { dokumentInhalt, type InhaltQuelle } from './inhalt.js';
 import { aufteilungZuruecknehmen, seitenVorschlag, vonHandAufteilen } from './aufteilen.js';
 import { reklamationEntwurf } from './rechnung.js';
 import {
-  abrufAnstossen, auftragAendern, firmierungMelden, letzterAbrufLesen, mailVerarbeiten, neuBewerten, offeneNeuBewerten, sammelUebergabe, speicherStand, uebernommen, vonHandAblegen,
+  abrufAnstossen, auftragAendern, firmierungMelden, jetztAufraeumen, letzterAbrufLesen, mailVerarbeiten, neuBewerten, offeneNeuBewerten, sammelUebergabe, speicherStand, uebernommen, vonHandAblegen,
   vorgangIgnorieren, vormerken, vormerkungAufheben,
 } from './verarbeitung.js';
 
@@ -129,19 +130,22 @@ export async function eingangRoutes(app: FastifyInstance) {
   });
 
   /**
-   * Datei eines Dokuments, solange der Inhalt im Portal liegt (zugeordnete standardmäßig dauerhaft). Posteingang bearbeiten –
+   * Datei eines Dokuments, solange der Inhalt im Portal liegt (zugeordnete standardmäßig dauerhaft) – in Paperless abgelegte
+   * ohne Inhalt im Portal werden aus Paperless geladen. Posteingang bearbeiten –
    * oder Aufträge ansehen, wenn das Dokument einem Auftrag zugeordnet ist (wartet, übernommen, in Paperless abgelegt, Dublette):
    * Herunterladen am Auftrag, Übernahme in den Ablageordner und „Erneut ablegen“.
    */
   app.get('/eingang/dokumente/:id/datei', { preHandler: requireAuth() }, async (req, reply) => {
     const { id } = idParam.parse(req.params);
-    const [d] = await sql`select datei, mime, status, inhalt from transport.eing_dokumente where id = ${id}`;
+    const [d] = await sql`select datei, mime, status, ziel, paperless_id, inhalt from transport.eing_dokumente where id = ${id}`;
     // zugeordnete Inhalte darf auch laden, wer Aufträge ansehen darf
     const zugeordnet = d?.status === 'wartet' || (ZUGEORDNET_ERLEDIGT as readonly string[]).includes(d?.status as string);
     const darf = can(req, P_MW.eingangEdit) || (zugeordnet && can(req, P_AUFTRAG.display));
     if (!darf) return reply.code(403).send({ message: `Keine Berechtigung (${P_MW.eingangEdit}).` });
-    if (!d?.inhalt) throw new BusinessError('Die Datei liegt nicht (mehr) im Portal.', 404);
-    const daten = Buffer.from(d.inhalt as string, 'base64');
+    // Inhalt im Portal gelöscht, weil die Datei in Paperless liegt („paperlessLoeschen“): das Original von dort
+    const inhalt = d ? await dokumentInhalt(d as unknown as InhaltQuelle) : null;
+    if (!inhalt) throw new BusinessError('Die Datei liegt nicht (mehr) im Portal.', 404);
+    const daten = inhalt.daten;
     // Typ aus dem Inhalt: auch ältere Dokumente mit „application/octet-stream“ werden als PDF/Bild angezeigt
     const mime = dateityp(d.datei as string, d.mime as string | null, daten);
     const anzeigen = ANZEIGBAR.test(mime);
@@ -231,6 +235,11 @@ export async function eingangRoutes(app: FastifyInstance) {
 
   /** Belegung durch noch nicht übernommene Inhalte */
   app.get('/eingang/speicher', sehen, async () => speicherStand());
+  /**
+   * Aufbewahrung sofort anwenden (Einstellungen → Mail-Workflows, nach dem Sichern): mit „In Paperless abgelegte Dateien im
+   * Portal löschen“ den Bestand prüfen und löschen, was Paperless bestätigt. Sonst läuft das mit der nächsten E-Mail bzw. Ablage.
+   */
+  app.post('/eingang/speicher/aufraeumen', pflegen, async () => ({ ...(await jetztAufraeumen()), speicher: await speicherStand() }));
 
   // ---------------------------------------------------------------- am Auftrag (Ablageordner)
   app.get('/auftraege/:nr/eingang', { preHandler: requireAuth(P_AUFTRAG.display) }, async (req) => {
