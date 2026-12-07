@@ -17,6 +17,7 @@ import { toast } from '@core/toast';
 import { useCan } from '@core/session';
 import { TCO } from '../util';
 import { MassenanlageDialog } from './Massenanlage';
+import { NuligaVereineDialog } from './NuligaVereine';
 import { EventTabelle } from './EventTabelle';
 import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
 import { GruppenBaum } from '../gruppen/Gruppen';
@@ -92,6 +93,7 @@ export function Kalender() {
   };
   const [form, setForm] = useState<Partial<Ev> | null>(null);
   const [masse, setMasse] = useState(false);
+  const [nuligaVereine, setNuligaVereine] = useState(false);
   // Filter der Liste: vergangene Veranstaltungen, Gruppe, Art (#33)
   const [vergangene, setVergangene] = useState(false);
   const [fGruppe, setFGruppe] = useState('');
@@ -151,6 +153,7 @@ export function Kalender() {
           <SegmentedButtonItem data-a="MONAT" icon="appointment-2" selected={ansicht === 'MONAT'}>Monat</SegmentedButtonItem>
         </SegmentedButton>
         <span style={{ flex: 1 }} />
+        {d?.pflege && <Button design="Transparent" icon="chain-link" tooltip="nuLiga-Vereine, deren Spieltermine automatisch übernommen werden (TC Oberthal, SG …)" onClick={() => setNuligaVereine(true)}>nuLiga-Vereine</Button>}
         {d?.pflege && <Button icon="paste" tooltip="Mehrere Veranstaltungen aus eingefügtem Text anlegen (z. B. Spielplan)" onClick={() => setMasse(true)}>Mehrere anlegen</Button>}
         {einfach && <Button design="Transparent" icon="collapse-group" tooltip="Zurück zur Liste der nächsten 12 Monate" onClick={() => { setKompakt(true); setAnsicht('LISTE'); setFGruppe(''); setFArt(''); setVergangene(false); }}>Einklappen</Button>}
         {d?.pflege && <Button design="Emphasized" icon="add" onClick={() => setForm({ kategorie: 'VERANSTALTUNG', anmeldung: true, teilnehmer_sichtbar: true, gruppen: [], ganztags: false, begleitung: false })}>Neue Veranstaltung</Button>}
@@ -213,6 +216,7 @@ export function Kalender() {
                                              onBearbeiten={(e) => { detailZu(); setForm(e); }} onKopieren={kopieren} onError={setError} />}
       {masse && d && <MassenanlageDialog kategorien={d.kategorien} gruppen={d.gruppen} onClose={() => setMasse(false)}
                                          onDone={(t) => { setMasse(false); if (t) toast(t, 5000); laden(); }} />}
+      {nuligaVereine && <NuligaVereineDialog onClose={() => setNuligaVereine(false)} onGespeichert={(t) => { setNuligaVereine(false); toast(t, 6000); }} />}
       {form && d && <EventDialog e={form} d={d} onClose={() => setForm(null)} onGespeichert={(t) => { setForm(null); toast(t, 5000); laden(); }} />}
     </AppPage>
   );

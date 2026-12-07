@@ -198,3 +198,13 @@ test('nuLiga: Spalte Mannschaft und Mannschaft je Rang aus den Portraits', async
   assert.equal(m.get(9), 2);
   assert.equal(m.get(20), undefined);
 });
+
+test('nuLiga-Vereine: Nummern, kopierte Adressen, Dubletten, leer = TC Oberthal', async () => {
+  const { nuligaVereine, NULIGA_CLUB } = await import('../../modules/tco/server/kalender/nuliga-spielplan.js');
+  assert.deepEqual(nuligaVereine('223, 42232'), ['223', '42232']);
+  assert.deepEqual(nuligaVereine('223;42232\n042232 https://stb.liga.nu/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/clubInfoDisplay?federation=STB&club=42232'), ['223', '42232']);
+  assert.deepEqual(nuligaVereine('https://stb.liga.nu/x/clubMeetings?club=7777&searchType=1'), ['7777']);
+  assert.deepEqual(nuligaVereine(''), [NULIGA_CLUB]);
+  assert.deepEqual(nuligaVereine(null), [NULIGA_CLUB]);
+  assert.deepEqual(nuligaVereine('SG Altenkessel'), [NULIGA_CLUB]);
+});

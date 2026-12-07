@@ -303,7 +303,8 @@ export const TCO_JOBS: JobDef[] = [
   {
     id: 'tco.kalender.nuliga',
     text: 'Medenspiele aus nuLiga übernehmen',
-    beschreibung: 'Liest die Heimspiele aller Mannschaften (Sommer und Winter, ganzes Jahr) von der öffentlichen nuLiga-Seite „Begegnungen“ (stb.liga.nu, ohne Anmeldung), '
+    beschreibung: 'Liest die Spiele aller Mannschaften (Sommer und Winter, ganzes Jahr) von der öffentlichen nuLiga-Seite „Begegnungen“ (stb.liga.nu, ohne Anmeldung) '
+      + 'aller unter Vereinskalender → „nuLiga-Vereine“ eingetragenen Vereine (TC Oberthal und z. B. die SG Altenkessel/Oberthal), '
       + 'trägt sie in den Vereinskalender ein (Art „Mannschaft / Spieltag“, mit Platzzuordnung) und sperrt die Freiplätze als '
       + '„Medenspiel <Altersklasse>“ – nur vom 1. Mai bis 30. September und nur die Freiplätze 1–5, nie die Halle: '
       + '4er-Mannschaft 2 Plätze für 5 Stunden, 6er-Mannschaft 3 Plätze für 6 Stunden. Verlegungen werden nachgeführt, Buchungen nie storniert (Konflikte im Protokoll). '
@@ -315,9 +316,12 @@ export const TCO_JOBS: JobDef[] = [
       const aus = abgeschaltet(ctx, appAus('Vereinskalender'));
       if (aus) return aus;
       const { nuligaLauf } = await import('./kalender/nuliga-abgleich.js');
+      const { nuligaVereine } = await import('./kalender/nuliga-spielplan.js');
       const { heute } = await import('./format.js');
-      const { withChange } = await db();
-      return nuligaLauf(heute(), ctx.von.name, (fn) => withChange(aenderung(ctx, 'KAL_EVENT', 'nuLiga-Medenspiele'), fn), (t, stufe) => ctx.log(t, stufe ?? 'info'));
+      const { withChange, sql } = await db();
+      const [v] = await sql`select nuliga_vereine from tco.verein where id = 1`;
+      return nuligaLauf(heute(), ctx.von.name, (fn) => withChange(aenderung(ctx, 'KAL_EVENT', 'nuLiga-Medenspiele'), fn), (t, stufe) => ctx.log(t, stufe ?? 'info'),
+        nuligaVereine(v?.nuliga_vereine as string | null));
     },
   },
 ];

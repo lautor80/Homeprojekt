@@ -136,3 +136,46 @@ test('Kalender: Meldelisten beider Mannschaften als PDF am Medenspiel-Termin', a
   assert.equal((await call('GET', `/api/m/tco/kalender/${eigen}`)).body.event.medenspiel, false);
   assert.equal((await call('GET', `/api/m/tco/kalender/${eigen}/meldelisten`)).status, 404);
 });
+
+test('Weitere nuLiga-Vereine (SG): eigener Verein je Verein, Heim/auswärts, keine Sperre ohne Spielort Oberthal, Handeintrag übernommen', async () => {
+  const sg = { id: '951', saison: 'Winter 2026/2027', name: 'Herren 30 2', altersklasse: 'Herren 30', groesse: 4 as const };
+  const sgSo = { id: '952', saison: 'Sommer 2027', name: 'Herren 1', altersklasse: 'Herren', groesse: 6 as const };
+  const b = (nr: string, datum: string, ort: string, liga: string, heim: string, gast: string) => ({
+    datum, uhrzeit: '16:30', nr, ort, platz: '', liga, heim, gast, bemerkung: '', entfaellt: false, heimTeam: null, gastTeam: null,
+  });
+  // von Hand angelegter Eintrag mit Spiel-Nr. (wie die bisherigen „Winterhallenrunde …“-Einträge)
+  const [{ id: hand }] = await sql`insert into tco.kal_events (titel, ort, beschreibung, kategorie, beginn, erstellt_von)
+    values ('Winterhallenrunde Herren 30 VL', 'Halle Illingen | 1+2', 'SG Lernk./Oberthal 2 – TC Morscholz 1
+Spiel-Nr. 9108', 'MANNSCHAFT', ('2027-01-09'::date + '16:30'::time) at time zone 'Europe/Berlin', 'Torsten') returning id`;
+  const s = stand();
+  s.mannschaften.push(sg, sgSo);
+  s.spiele.push(
+    { m: sg, b: b('9108', '2027-01-09', 'Halle Illingen', 'Herren 30 VL', 'SG Lernk./Oberthal 2', 'TC Morscholz 1'), club: '42232' },
+    { m: sg, b: b('9109', '2027-02-13', 'Halle Illingen', 'Herren 30 VL', 'TC Rotenlern 1', 'SG Lernk./Oberthal 2'), club: '42232' },
+    { m: sgSo, b: b('9110', '2027-06-12', '', 'Herren SL', 'SG Lernk./Oberthal 1', 'TC Sommerlern 1'), club: '42232' },
+  );
+  const r = await sql.begin((tx) => medenspieleAbgleichen(tx as never, s, HEUTE, 'Test', HEUTE));
+  assert.equal(r.gesperrt, 0, 'SG-Heimspiel ohne Spielort „Oberthal“ sperrt keine eigenen Plätze');
+  const ev = await sql`select id, titel, nuliga_id from tco.kal_events where titel like '%SG Lernk.%' order by beginn`;
+  assert.deepEqual(ev.map((e) => e.titel), [
+    'Medenspiel Herren 30: SG Lernk./Oberthal 2 – TC Morscholz 1',
+    'Medenspiel Herren 30 (auswärts): TC Rotenlern 1 – SG Lernk./Oberthal 2',
+    'Medenspiel Herren: SG Lernk./Oberthal 1 – TC Sommerlern 1',
+  ]);
+  assert.equal(ev[0].id, hand, 'Handeintrag mit gleicher Spiel-Nr. übernommen statt doppelt');
+  // TC-Oberthal-Spiele bleiben richtig erkannt (Auswärtsspiel weiter auswärts)
+  const [aw] = await sql`select titel from tco.kal_events where titel like '%TC Lernstadt 1 – TC Oberthal 1%'`;
+  assert.match(aw.titel, /\(auswärts\)/);
+  assert.equal((await sql`select count(*)::int as n from tco.platzbelegungen where quelle = 'NULIGA' and aktiv`)[0].n, 0);
+});
+
+test('Einstellung nuLiga-Vereine: lesen und speichern (normalisiert), leer abgelehnt', async () => {
+  const g = await call('GET', '/api/m/tco/kalender/nuliga-vereine');
+  assert.equal(g.status, 200, JSON.stringify(g.body));
+  assert.deepEqual(g.body.vereine, ['223', '42232']);
+  const p = await call('PUT', '/api/m/tco/kalender/nuliga-vereine', { text: '223; https://stb.liga.nu/wa/clubInfoDisplay?federation=STB&club=42232, 9999' });
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.equal(p.body.text, '223, 42232, 9999');
+  assert.equal((await sql`select nuliga_vereine from tco.verein where id = 1`)[0].nuliga_vereine, '223, 42232, 9999');
+  assert.equal((await call('PUT', '/api/m/tco/kalender/nuliga-vereine', { text: '  ' })).status, 400);
+});
