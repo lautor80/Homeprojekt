@@ -59,6 +59,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.mitglieder.austritt': { hinweis: 'MG_SPERRE' },
   'job:tco.benutzer.rollenabgleich': { ohne: 'Rollen nach Mitgliedschaft und Mannschaftsführer-Zuordnung angleichen – Änderungen stehen je Benutzer im Laufprotokoll und in den Änderungsbelegen; Rollen vergibt sonst der Administrator' },
   'job:tco.mahnung.automatik': { aufgabe: ['MAHN_VORSCHLAG', 'MAHN_KLAEREN', 'MAHN_UNERREICHBAR', 'MAHN_LAUF'] },
+  'job:tco.jubilaeen.geburtstag': { ohne: 'Ergebnis je Mitglied im Laufprotokoll (gesendet, schon gratuliert, ohne E-Mail-Adresse als Warnung); gesendete Glückwünsche stehen in der App „Geburtstage und Jubiläen“ und im E-Mail-Protokoll' },
   'job:tco.rundschreiben.wiederaufnahme': { ohne: 'setzt nur einen bereits ausgelösten Versand fort – Stand und Fehler je Empfänger stehen in der App „Rundschreiben“, ein angehaltener Versand mit Grund' },
   // TC Oberthal: Stapelfunktionen, bisher nur per Knopf (Vorgabe nicht eingeplant)
   'job:tco.jt.ferien': { ohne: 'Abruf überwacht (V_FERIEN, Schnittstelle „Schulferien“): Störungen stehen im Arbeitsvorrat; fehlende Ferien zeigt die Abrechnung Jugendtraining' },

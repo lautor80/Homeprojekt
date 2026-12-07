@@ -67,6 +67,12 @@ export function autoErlaubt(vorschau: { kunde: string; ziel: string; buchungen: 
     .filter((k) => k.buchungen.length > 0);
 }
 
+/** Job „Geburtstagsglückwünsche per E-Mail“: ohne Unterschrift kein Versand (Sicherheitsvorgabe nach dem Einspielen). Ohne Datenbank testbar. */
+export function geburtstagCfgFehler(unterschrift: string): string | null {
+  return unterschrift.trim() ? null
+    : 'Keine Unterschrift für automatische Glückwünsche eingetragen (Administration → Einstellungen → TC Oberthal → Geburtstage und Jubiläen) – nichts gesendet.';
+}
+
 export const TCO_JOBS: JobDef[] = [
   // ---------------------------------------------------------------- bisher setInterval/setTimeout in den Routen
   {
@@ -204,7 +210,37 @@ export const TCO_JOBS: JobDef[] = [
       ].filter(Boolean).join(' ');
     },
   },
-
+  {
+    id: 'tco.jubilaeen.geburtstag',
+    text: 'Geburtstagsglückwünsche per E-Mail',
+    beschreibung: 'Gratuliert allen Mitgliedern, die heute Geburtstag haben, per E-Mail – wie „Allen heute gratulieren“ in Mitglieder → Geburtstage '
+      + 'und Jubiläen: Text je Anlass aus Einstellungen → E-Mail-Texte, Unterschrift und Bild aus Einstellungen → TC Oberthal → Geburtstage und '
+      + 'Jubiläen. Ohne eingetragene Unterschrift sendet der Job nichts. Wer schon einen Glückwunsch bekommen hat, keinen möchte oder keine '
+      + 'E-Mail-Adresse hat, wird übersprungen (steht im Protokoll); ein zweiter Lauf am selben Tag sendet also nichts doppelt.',
+    bereich: 'Mitglieder → Geburtstage',
+    standardPlan: { art: 'taeglich', uhrzeit: '09:00', wochentage: [] },
+    standardEingeplant: false,
+    recht: 'tco.jubilaeen:gratulieren',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Geburtstage und Jubiläen'));
+      if (aus) return aus;
+      const { DB, vereinLesen } = await import('./verein.js');
+      const { jobCfgLesen } = await import('./jubilaeen/logik.js');
+      const { grussHeute } = await import('./jubilaeen/gruss.js');
+      const { heute } = await import('./format.js');
+      const c = await jobCfgLesen(DB);
+      const fehlt = geburtstagCfgFehler(c.job_absender);
+      if (fehlt) { ctx.log(fehlt, 'warnung'); return fehlt; }
+      const e = await grussHeute(DB, await vereinLesen(), { name: ctx.von.name, email: null, unterschrift: c.job_absender }, heute(), c.job_motiv);
+      for (const x of e.gesendet) ctx.log(`${x}: Glückwunsch gesendet`);
+      for (const x of e.schon) ctx.log(`${x}: schon gratuliert`);
+      for (const x of e.keinGruss) ctx.log(`${x}: möchte keinen Glückwunsch`);
+      for (const x of e.ohneMail) ctx.log(`${x}: keine E-Mail-Adresse – bitte persönlich gratulieren`, 'warnung');
+      for (const x of e.fehler) ctx.log(x, 'fehler');
+      if (!e.gesendet.length && !e.ohneMail.length && !e.fehler.length) return nichts(ctx, e.schon.length || e.keinGruss.length ? e.text : 'Heute hat kein Mitglied Geburtstag.');
+      return e.text;
+    },
+  },
   // ---------------------------------------------------------------- Stapelfunktionen, bisher nur per Knopf (Vorgabe: nicht eingeplant)
   {
     id: 'tco.jt.ferien',
