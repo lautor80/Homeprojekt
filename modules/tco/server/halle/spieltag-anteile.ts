@@ -3,14 +3,23 @@
  * anteilig ihres Einsatzes an den Kosten eines Produkts beteiligen (z. B. Hallenkosten des Spieltags).
  *
  * Gezählt werden die Einsätze der eigenen Mannschaft(en) – TC Oberthal bzw. eine Spielgemeinschaft mit Oberthal – aus dem
- * Spielbericht: je Einzel 1, je Doppel 1 (je Spieler). Wahlweise nur Einzel oder nur Doppel. Der Gesamtbetrag wird im
- * Verhältnis der Einsätze verteilt, Cent-Reste nach dem größten Rest (bei Gleichstand die zuerst Genannten).
+ * Spielbericht: je Einzel 1, je Doppel 1 (je Spieler). Der Gesamtbetrag wird im Verhältnis der Einsätze verteilt,
+ * Cent-Reste nach dem größten Rest (bei Gleichstand die zuerst Genannten). Ein verrechneter Spieltag wird nicht erneut angeboten.
  * Ohne Datenbank, damit auch die Oberfläche die Verteilung nutzen kann.
  */
 import { vereinUndNummer, type SbDaten, type SbSpieler } from '../sport/spielbericht-logik';
 
 export type EinsatzArt = 'beide' | 'einzel' | 'doppel';
-export const EINSATZ_ARTEN: Record<EinsatzArt, string> = { beide: 'Einzel und Doppel', einzel: 'nur Einzel', doppel: 'nur Doppel' };
+
+/**
+ * Mannschaft (Konkurrenz) aus dem Liganamen: alles vor der Spielklasse bzw. Runde –
+ * „Herren 40 Verbandsliga VL 2“ → „Herren 40“, „Damen Winter Bezirksliga“ → „Damen“; ohne erkennbare Klasse die ganze Liga
+ */
+export function konkurrenzAusLiga(liga: string): string {
+  const w = liga.replace(/\s+/g, ' ').trim().split(' ');
+  const i = w.findIndex((x, j) => j > 0 && /(liga|klasse)$|^(gruppe|gr\.?|runde|winter|sommer|hallenrunde|(vl|ol|bl|kl|ll|sl|rl|bk|kk)\d*)$/i.test(x));
+  return i > 0 ? w.slice(0, i).join(' ') : w.join(' ');
+}
 
 /** Winterhallenrunde: Spieltage vom 1. Oktober bis 30. April */
 export function istWinterhallenrunde(datum: string): boolean {

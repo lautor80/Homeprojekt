@@ -670,11 +670,12 @@ test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Ma
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const t = r.body.find((x: any) => x.id === w.id);
   assert.ok(t, 'Spieltag der Winterhallenrunde mit SG fehlt');
-  assert.deepEqual([t.eigene, t.spieler, t.einzel, t.doppel], [['SG Altenkessel/Oberthal 1'], 5, 4, 4]);
+  assert.deepEqual([t.mannschaft, t.eigene, t.spieler, t.einzel, t.doppel], ['Herren 40', ['SG Altenkessel/Oberthal 1'], 5, 4, 4]);
   assert.ok(!r.body.some((x: any) => x.id === s.id), 'Sommer-Spieltag gehört nicht zur Winterhallenrunde');
 
-  r = await call('POST', `${H}/sammel/spieltag`, { id: w.id, art: 'beide' });
+  r = await call('POST', `${H}/sammel/spieltag`, { id: w.id });
   assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.titel, 'Herren 40: SG Altenkessel/Oberthal 1 – TV Musterdorf 1');
   assert.deepEqual(r.body.treffer.map((x: any) => [x.vorschlaege[0]?.key ?? null, x.gewicht, x.einzel, x.doppel]), [
     ['M:0000000721', 2, 1, 1],     // über die ID-Nr.
     ['M:0000000722', 2, 1, 1],
@@ -683,13 +684,31 @@ test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Ma
     ['M:0000000725', 1, 0, 1],     // ohne ID-Nr. über den Namen
   ]);
   assert.match(r.body.treffer[0].zeile, /Anton Eins \(1× Einzel, 1× Doppel\)/);
-  r = await call('POST', `${H}/sammel/spieltag`, { id: w.id, art: 'einzel' });
-  assert.deepEqual(r.body.treffer.map((x: any) => x.gewicht), [1, 1, 1, 1]);
-  r = await call('POST', `${H}/sammel/spieltag`, { id: w.id, art: 'doppel' });
-  assert.deepEqual(r.body.treffer.map((x: any) => x.vorschlaege[0]?.key ?? null), ['M:0000000721', 'M:0000000722', null, 'M:0000000725']);
   r = await call('POST', `${H}/sammel/spieltag`, { id: s.id });
   assert.equal(r.status, 400);
   assert.match(r.body.message ?? JSON.stringify(r.body), /Winterhallenrunde/);
+
+  // Rechnungen erzeugen → Spieltag gilt als verrechnet und wird nicht erneut angeboten
+  r = await call('POST', `${H}/sammel`, {
+    position: { prod_key: '093', beschreibung: 'Spieltag 14.11.2026', menge: '1', preis: null }, anhaengen: false, spieltagId: w.id,
+    empfaenger: [{ key: 'M:0000000721', rgnr: 'NEU', preis: 6 }, { key: 'M:0000000722', rgnr: 'NEU', preis: 6 }],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [v] = await sql`select verrechnet_am, verrechnet_von from tco.sb_spieltage where id = ${w.id}`;
+  assert.ok(v.verrechnet_am, 'Spieltag als verrechnet gekennzeichnet');
+  r = await call('GET', `${H}/sammel/spieltage`);
+  assert.ok(!r.body.some((x: any) => x.id === w.id), 'verrechneter Spieltag wird nicht mehr angeboten');
+  r = await call('POST', `${H}/sammel/spieltag`, { id: w.id });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message ?? JSON.stringify(r.body), /bereits verrechnet/);
+  // ein zweites Mal verrechnen schlägt fehl und bucht nichts
+  const vorher = (await sql`select count(*)::int as n from tco.rgpos`)[0].n;
+  r = await call('POST', `${H}/sammel`, {
+    position: { prod_key: '093', beschreibung: 'Spieltag 14.11.2026', menge: '1', preis: null }, anhaengen: false, spieltagId: w.id,
+    empfaenger: [{ key: 'M:0000000724', rgnr: 'NEU', preis: 6 }],
+  });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.equal((await sql`select count(*)::int as n from tco.rgpos`)[0].n, vorher);
 });
 
 test('Sammelrechnung: bestehende Rechnungen je Person, gezielt anhängen, Splitbuchung', async () => {
