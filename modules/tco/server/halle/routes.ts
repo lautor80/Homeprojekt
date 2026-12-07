@@ -283,7 +283,7 @@ export async function halleRoutes(app: FastifyInstance) {
       const e = await zuordnen(tx, v, rgnr, b.buchungen);
       const teile: string[] = [];
       if (e.anzahl) teile.push(`${e.anzahl} Buchung(en) Rechnung ${rgnr} zugeordnet${e.preisfehler ? `, davon ${e.preisfehler} mit Preisfehler (0 €)` : ''}`);
-      if (e.zukunft) teile.push(`${e.zukunft} zukünftige Buchung(en) nicht zugeordnet – erst nach dem Termin möglich`);
+      if (e.zukunft) teile.push(`${e.zukunft} noch nicht gespielte Buchung(en) nicht zugeordnet – erst nach dem Spieltermin möglich`);
       if (!teile.length) teile.push('Keine Buchung zugeordnet');
       return { rgnr_txt: rgnr, ...e, text: teile.join('. ') };
     });

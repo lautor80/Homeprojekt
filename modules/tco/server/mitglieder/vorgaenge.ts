@@ -203,9 +203,15 @@ async function kuendigung(tx: Db, g: Kuendigung, m: Record<string, any>, eigene:
       if (aus) await vertragAendern(tx, g.adrnr, vt.vertragnr, { ende: bis });
     }
     schritte.unshift(`Austritt zum ${dat(g.ende)} – SEPA-Mandat gilt bis ${mandatBis > g.ende ? `zum Ende des letzten Vertrags am ${dat(mandatBis)}` : 'dahin'}; der Portal-Benutzer wird nach dem Austritt gesperrt`);
-    // Kündigung erfasst: alle Gruppenzuordnungen entfallen sofort (austrittSichern) – auch wenn der Austritt erst künftig ist
+    // Gruppenzuordnungen bleiben bis zum Austritt (die Mitgliedschaft läuft so lange) – erst danach wird ausgetragen:
+    // sofort, wenn der Austritt schon vorbei ist (austrittSichern), sonst durch den Lauf „tco.mitglieder.austritt“
     const gruppen = (await mitgliedGruppen(tx, g.adrnr)).length;
-    if (gruppen) schritte.push(aus ? austragenText(gruppen).replace(/\.$/, '') : `Aus ${gruppen} Gruppe${gruppen === 1 ? '' : 'n'} austragen`);
+    if (gruppen) {
+      const n = `${gruppen} Gruppe${gruppen === 1 ? '' : 'n'}`;
+      schritte.push(g.ende < heute()
+        ? (aus ? austragenText(gruppen).replace(/\.$/, '') : `Aus ${n} austragen`)
+        : `Bleibt bis zum Austritt am ${dat(g.ende)} in ${n} – danach automatisch ausgetragen`);
+    }
     if (aus) await austrittSichern(tx, g.adrnr, g.ende);
     const zahlende = await tx`select vorname, nachname from tco.mitglieder where adrnrkih = ${g.adrnr} and adrnr <> ${g.adrnr}
                                and (austritt is null or austritt > ${g.ende})`;

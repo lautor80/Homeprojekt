@@ -1,8 +1,9 @@
 /**
- * Kündigung und Mitgliedergruppen: Wer seine Mitgliedschaft kündigt, verliert ab diesem Zeitpunkt alle
- * Gruppenzuordnungen (Freigabe der Kündigung aus „Meine Mitgliedschaft“, Vorgang „Kündigung“, Austritt im
- * Mitgliedsstamm) – mit Änderungsbeleg und Hinweis in der Rückmeldung. Gekündigte lassen sich keiner Gruppe mehr
- * zuordnen, bis die Kündigung zurückgenommen ist. Der regelmäßige Lauf trägt Altfälle aus.
+ * Kündigung und Mitgliedergruppen: Die Mitgliedschaft läuft bis zum Austrittsdatum – wer kündigt (Freigabe der Kündigung
+ * aus „Meine Mitgliedschaft“, Vorgang „Kündigung“, Austritt im Mitgliedsstamm), bleibt bis dahin in seinen Gruppen und
+ * lässt sich weiter zuordnen. Erst NACH Ablauf der Mitgliedschaft (Austritt liegt vor heute) trägt der regelmäßige Lauf aus
+ * allen Gruppen aus – mit Änderungsbeleg –, und Ausgetretene lassen sich keiner Gruppe mehr zuordnen, bis der Austritt
+ * entfernt oder verlegt ist. Ein bereits vergangener Austritt trägt sofort aus.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -45,6 +46,11 @@ const neueGruppe = async (name: string, parent_id: number | null = null) => {
 };
 
 let herren = 0, h40 = 0, training = 0;
+/** regelmäßiger Lauf „tco.mitglieder.austritt“ (Benutzer sperren, Ausgetretene aus den Gruppen austragen) */
+const lauf = async () => {
+  const { ausgetreteneSperrenMelden } = await import('../../modules/tco/server/mitglieder/selbst.js');
+  return withChange({ userId: null, username: 'system', action: 'AUSTRITT_SPERRE' }, (tx) => ausgetreteneSperrenMelden(tx as never));
+};
 
 before(async () => {
   await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
@@ -70,7 +76,7 @@ before(async () => {
 });
 after(async () => { await app?.close(); await sql.end(); });
 
-test('Kündigung über „Meine Mitgliedschaft“: Einreichen ändert nichts, mit der Freigabe aus allen Gruppen ausgetragen', async () => {
+test('Kündigung über „Meine Mitgliedschaft“: bis zum Austritt bleiben die Gruppen, erst nach Ablauf der Mitgliedschaft wird ausgetragen', async () => {
   for (const g of [h40, training]) assert.equal((await admin('POST', `${G}/${g}/mitglieder`, { adrnrs: [KAI] })).status, 200);
   assert.deepEqual(await gruppenVon(KAI), [h40, training].sort((a, b) => a - b));
 
@@ -80,39 +86,62 @@ test('Kündigung über „Meine Mitgliedschaft“: Einreichen ändert nichts, mi
   let r = await kai('POST', `${M}/meine/kuendigung`, { art: 'MITGLIEDSCHAFT', bestaetigung: true, grund: 'Umzug' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const id = r.body.id as number;
-  // eingereicht, aber noch nicht freigegeben: die Kündigung steht noch nicht fest (sie kann abgelehnt werden)
   assert.equal((await gruppenVon(KAI)).length, 2, 'Einreichen ändert an den Gruppen nichts');
 
+  // freigegeben: Der Austritt steht fest, liegt aber in der Zukunft – Kai ist bis dahin Mitglied und bleibt in seinen Gruppen
   r = await admin('POST', `${M}/kuendigungen/${id}/freigeben`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.match(r.body.text, /Aus 2 Gruppen ausgetragen\./);
-  assert.deepEqual(await gruppenVon(KAI), [], 'nach der Freigabe in keiner Gruppe mehr');
-  const b = await belege(KAI);
-  assert.equal(b.length, 2, 'je entfernter Zuordnung ein Änderungsbeleg');
-  assert.ok(b.every((x) => x.action === 'KUENDIGUNG'), JSON.stringify(b));
+  assert.doesNotMatch(r.body.text, /ausgetragen/);
+  const [{ austritt, kuenftig }] = await sql`select austritt::text as austritt, austritt >= current_date as kuenftig from tco.mitglieder where adrnr = ${KAI}`;
+  assert.ok(austritt && kuenftig, `Austritt gesetzt und noch nicht vorbei: ${austritt}`);
+  assert.equal((await gruppenVon(KAI)).length, 2, 'nach der Freigabe weiter in beiden Gruppen');
+  assert.equal((await belege(KAI)).length, 0);
+  // der Lauf lässt Gekündigte vor dem Austritt in Ruhe, und sie lassen sich weiter zuordnen
+  assert.deepEqual((await lauf()).gruppen, []);
+  assert.equal((await admin('POST', `${G}/${training}/mitglieder`, { adrnrs: [KAI], entfernen: true })).status, 200);
+  assert.equal((await admin('POST', `${G}/${training}/mitglieder`, { adrnrs: [KAI] })).status, 200, 'gekündigt, aber noch Mitglied: zuordenbar');
+  assert.equal((await gruppenVon(KAI)).length, 2);
+  const vorher = (await belege(KAI)).length;
 
-  // gekündigt: keine neue Zuordnung – weder in der Gruppenpflege noch im Mitgliedsstamm noch selbst
+  // Mitgliedschaft abgelaufen (Austritt liegt vor heute): Der Lauf trägt aus allen Gruppen aus – mit Änderungsbeleg
+  await sql`update tco.mitglieder set austritt = current_date - 1 where adrnr = ${KAI}`;
+  const l = await lauf();
+  assert.deepEqual(l.gruppen.filter((x) => x.adrnr === KAI), [{ adrnr: KAI, anzahl: 2 }]);
+  assert.deepEqual(await gruppenVon(KAI), [], 'nach Ablauf der Mitgliedschaft in keiner Gruppe mehr');
+  const b = await belege(KAI);
+  assert.equal(b.length - vorher, 2, 'je entfernter Zuordnung ein Änderungsbeleg');
+  assert.equal(b.filter((x) => x.action === 'AUSTRITT_SPERRE').length, 2, JSON.stringify(b));
+
+  // ausgetreten: keine neue Zuordnung – weder in der Gruppenpflege noch im Mitgliedsstamm
   r = await admin('POST', `${G}/${training}/mitglieder`, { adrnrs: [KAI] });
   assert.equal(r.status, 400, JSON.stringify(r.body));
-  assert.match(r.body.message, /Kai Kündiger \(Austritt \d\d\.\d\d\.\d{4}\) hat die Mitgliedschaft gekündigt und kann keiner Gruppe mehr zugeordnet werden/);
+  assert.match(r.body.message, /Kai Kündiger \(Austritt \d\d\.\d\d\.\d{4}\) ist ausgetreten und kann keiner Gruppe mehr zugeordnet werden/);
   r = await admin('POST', `${G}/${training}/mitglieder`, { adrnrs: [OLE, KAI] });
   assert.equal(r.status, 400, 'mehrere: nichts wird aufgenommen');
   assert.deepEqual(await gruppenVon(OLE), []);
   assert.equal((await admin('POST', `${M}/m/${KAI}/gruppen`, { gruppe: h40 })).status, 400);
-  assert.equal((await kai('POST', `${M}/meine/gruppen`, { gruppe: training })).status, 400);
   assert.deepEqual(await gruppenVon(KAI), []);
 });
 
-test('Austritt im Mitgliedsstamm (auch künftig) trägt aus; Rücknahme erlaubt die Zuordnung wieder', async () => {
+test('Austritt im Mitgliedsstamm: künftig bleibt die Gruppe, ein vergangener Austritt trägt sofort aus; Rücknahme erlaubt die Zuordnung wieder', async () => {
   assert.equal((await admin('POST', `${G}/${h40}/mitglieder`, { adrnrs: [LIA] })).status, 200);
-  const kuenftig = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
-  let r = await admin('POST', `${M}/m/${LIA}/austritt`, { austritt: kuenftig });
+  const tagIso = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  // künftiger Austritt: Lia bleibt Mitglied und in ihrer Gruppe, weitere Zuordnungen sind möglich
+  let r = await admin('POST', `${M}/m/${LIA}/austritt`, { austritt: tagIso(60) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.match(r.body.text, /Aus 1 Gruppe ausgetragen\./);
+  assert.doesNotMatch(r.body.text, /ausgetragen/);
+  assert.deepEqual(await gruppenVon(LIA), [h40]);
+  assert.equal((await belege(LIA)).length, 0);
+  assert.equal((await admin('POST', `${G}/${training}/mitglieder`, { adrnrs: [LIA] })).status, 200);
+  assert.equal((await gruppenVon(LIA)).length, 2);
+  // Austritt in der Vergangenheit erfasst: Die Mitgliedschaft ist abgelaufen – sofort aus allen Gruppen
+  r = await admin('POST', `${M}/m/${LIA}/austritt`, { austritt: tagIso(-3) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /Aus 2 Gruppen ausgetragen\./);
   assert.deepEqual(await gruppenVon(LIA), []);
-  assert.equal((await belege(LIA)).length, 1);
+  assert.equal((await belege(LIA)).length, 2);
   assert.equal((await admin('POST', `${G}/${h40}/mitglieder`, { adrnrs: [LIA] })).status, 400);
-  // Kündigung zurückgenommen (Austritt entfernt): wieder zuordenbar, die alte Zuordnung kehrt nicht von selbst zurück
+  // Austritt entfernt: wieder zuordenbar, die alten Zuordnungen kehren nicht von selbst zurück
   r = await admin('POST', `${M}/m/${LIA}/austritt`, { austritt: null });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.doesNotMatch(r.body.text, /ausgetragen/);
@@ -121,32 +150,40 @@ test('Austritt im Mitgliedsstamm (auch künftig) trägt aus; Rücknahme erlaubt 
   assert.deepEqual(await gruppenVon(LIA), [h40]);
 });
 
-test('Vorgang „Kündigung“: Prüfen kündigt das Austragen an, Ausführen trägt aus', async () => {
+test('Vorgang „Kündigung“ mit künftigem Austritt: Prüfen und Ausführen lassen die Gruppen bis zum Austritt bestehen', async () => {
   for (const g of [h40, training]) assert.equal((await admin('POST', `${G}/${g}/mitglieder`, { adrnrs: [MIA] })).status, 200);
   const eingang = new Date().toISOString().slice(0, 10);
   const ende = `${Number(eingang.slice(0, 4)) + 1}-12-31`;
   const g = { typ: 'KUENDIGUNG', adrnr: MIA, umfang: 'MITGLIEDSCHAFT', eingang, ende };
+  const schritt = `Bleibt bis zum Austritt am 31.12.${ende.slice(0, 4)} in 2 Gruppen – danach automatisch ausgetragen`;
   let r = await admin('POST', `${M}/vorgang/pruefen`, g);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.ok(r.body.schritte.includes('Aus 2 Gruppen austragen'), JSON.stringify(r.body.schritte));
+  assert.ok(r.body.schritte.includes(schritt), JSON.stringify(r.body.schritte));
   assert.equal((await gruppenVon(MIA)).length, 2, 'Prüfen ändert nichts');
   r = await admin('POST', `${M}/vorgang`, g);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.ok(r.body.schritte.includes('Aus 2 Gruppen ausgetragen'), JSON.stringify(r.body.schritte));
-  assert.deepEqual(await gruppenVon(MIA), []);
-  assert.equal((await belege(MIA)).length, 2);
+  assert.ok(r.body.schritte.includes(schritt), JSON.stringify(r.body.schritte));
+  assert.equal((await gruppenVon(MIA)).length, 2, 'gekündigt zum Jahresende des Folgejahres: weiter in beiden Gruppen');
+  assert.equal((await belege(MIA)).length, 0);
 });
 
-test('Regelmäßiger Lauf: Altfälle (Austritt ohne Austragen, z. B. Import) verlieren ihre Gruppen – idempotent, mit Beleg', async () => {
-  const { ausgetreteneSperrenMelden } = await import('../../modules/tco/server/mitglieder/selbst.js');
-  // Altfall: Austritt direkt gesetzt, Zuordnungen bestehen weiter; Ole bleibt aktiv
+test('Regelmäßiger Lauf: trägt erst nach dem Austrittsdatum aus (auch Altfälle und Importe) – idempotent, mit Beleg', async () => {
+  // Austritt direkt gesetzt (z. B. Import), Zuordnungen bestehen; Ole bleibt aktiv
   await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr) values (${h40}, ${NILS}), (${training}, ${NILS}), (${training}, ${OLE})`;
   await sql`update tco.mitglieder set austritt = current_date + 10 where adrnr = ${NILS}`;
-  const lauf = () => withChange({ userId: null, username: 'system', action: 'AUSTRITT_SPERRE' }, (tx) => ausgetreteneSperrenMelden(tx as never));
   let r = await lauf();
+  assert.deepEqual(r.gruppen, [], 'Austritt noch nicht erreicht: nichts wird ausgetragen');
+  assert.equal((await gruppenVon(NILS)).length, 2);
+  // am Austrittstag selbst ist Nils noch Mitglied
+  await sql`update tco.mitglieder set austritt = current_date where adrnr = ${NILS}`;
+  assert.deepEqual((await lauf()).gruppen, []);
+  // Austritt vorbei
+  await sql`update tco.mitglieder set austritt = current_date - 1 where adrnr = ${NILS}`;
+  r = await lauf();
   assert.deepEqual(r.gruppen.filter((x) => x.adrnr === NILS), [{ adrnr: NILS, anzahl: 2 }]);
   assert.deepEqual(await gruppenVon(NILS), []);
   assert.deepEqual(await gruppenVon(OLE), [training], 'aktive Mitglieder bleiben');
+  assert.equal((await gruppenVon(MIA)).length, 2, 'gekündigte vor dem Austritt bleiben');
   const b = await belege(NILS);
   assert.equal(b.length, 2);
   assert.ok(b.every((x) => x.action === 'AUSTRITT_SPERRE'));
@@ -154,13 +191,17 @@ test('Regelmäßiger Lauf: Altfälle (Austritt ohne Austragen, z. B. Import) ver
   assert.deepEqual(r.gruppen, [], 'zweiter Lauf ändert nichts');
 });
 
-test('Regelwerk nimmt gekündigte Mitglieder nicht auf', async () => {
-  // Regel „ab 18 Jahre“ für Training: Nils (gekündigt, Austritt künftig) bleibt draußen
+test('Regelwerk nimmt Ausgetretene nicht auf – Gekündigte bis zum Austritt schon', async () => {
+  // Lia kündigt zum Datum in 30 Tagen und steht noch nicht im Training
+  await sql`update tco.mitglieder set austritt = current_date + 30 where adrnr = ${LIA}`;
+  assert.deepEqual(await gruppenVon(LIA), [h40]);
+  // Regel „ab 18 Jahre“ für Training: Nils und Kai (ausgetreten) bleiben draußen, Lia (gekündigt, noch Mitglied) kommt hinein
   let r = await admin('PUT', `${G}/regeln`, { gruppe_id: training, regeln: [{ gruppe_id: training, alter_von: 18, alter_bis: null }] });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   r = await admin('POST', `${G}/regeln/anwenden`, { gruppe_id: training });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const neu = r.body.gruppen.flatMap((g: { aufgenommen: { adrnr: string }[] }) => g.aufgenommen.map((p) => p.adrnr));
   assert.ok(!neu.includes(NILS) && !neu.includes(KAI), JSON.stringify(neu));
+  assert.ok(neu.includes(LIA), JSON.stringify(neu));
   assert.deepEqual(await gruppenVon(NILS), []);
 });

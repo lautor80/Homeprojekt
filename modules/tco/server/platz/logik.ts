@@ -411,6 +411,19 @@ export async function buchungsPersonen(db: Db, ich: Ich): Promise<BuchungsPerson
   });
 }
 
+/**
+ * Abweichender Zahler einer Person (tco.mitglieder.adrnrkih) – an ihn geht die Hallenrechnung (siehe buchungsPersonen).
+ * null, wenn die Person selbst zahlt oder kein Mitglied ist.
+ */
+export async function zahlerVon(db: Db, adrnr: string): Promise<{ adrnr: string; name: string } | null> {
+  const [z] = await db`
+    select z.adrnr, z.vorname, z.nachname
+      from tco.mitglieder m
+      join tco.mitglieder z on z.adrnr = case when coalesce(trim(m.adrnrkih), '') ~ '^0*$' then null else trim(m.adrnrkih) end and z.adrnr <> m.adrnr
+     where m.adrnr = ${adrnr}`;
+  return z ? { adrnr: z.adrnr as string, name: condense(`${z.vorname ?? ''} ${z.nachname ?? ''}`) || (z.adrnr as string) } : null;
+}
+
 /** Notiz der Buchung mit „für <Spieler>“ davor – so steht an Buchung und Rechnung, wer gespielt hat */
 export function notizMitSpieler(spieler: string | null | undefined, notiz: string | null | undefined): string | null {
   const n = (notiz ?? '').trim();
@@ -561,8 +574,10 @@ export interface MeineEinzel {
 export interface MeinAbo {
   bid: string; platz: string; wochentag: string; von: string; bis: string; erster: string; letzter: string;
   termine: number; kommend: number; naechster: string | null; preis: Preis; text: string | null; quelle: string;
-  /** #83: Abo wird je Termin abgerechnet – einzelne Termine storniert der Nutzer selbst */
+  /** #83: Abo wird je Termin abgerechnet – einzelne Termine storniert der Nutzer selbst (nicht bei Abos aus der Abo-Saison) */
   einzelabrechnung: boolean; storniert: number; kommende_termine: MeinAboTermin[];
+  /** Abo für den Rest der Saison: fester Betrag, einmalige Abrechnung, kein Storno einzelner Termine */
+  festpreis: boolean;
 }
 export interface MeinAboTermin { datum: string; von: string; bis: string; storniert: boolean; stornierbar: boolean; stornierbar_bis: string | null; abgerechnet: boolean }
 
@@ -581,7 +596,8 @@ export async function meineLesen(db: Db, ich: Ich, zeitraum: 'kommend' | 'vergan
   const rows = await db`
     select b.bid, b.datum::text, to_char(b.time_start, 'HH24:MI') as von, to_char(b.time_ende, 'HH24:MI') as bis, b.status, b.platz,
            b.quelle, coalesce(b.assigned, '') as assigned, coalesce(t.text, b.text) as text, b.benutzer_id::text, b.kunde,
-           coalesce(c.status_abw, '') = '1' as aboeinzel
+           coalesce(c.status_abw, '') = '1' as aboeinzel, c.festpreis::float8 as festpreis,
+           exists (select 1 from tco.abo_wunsch w where w.abo_bid = b.bid) as abosaison
       from tco.bookings b
       left join tco.bookingstxt t on t.bid = b.bid
       left join tco.bookings_ch c on c.bid = b.bid
@@ -626,22 +642,27 @@ export async function meineLesen(db: Db, ich: Ich, zeitraum: 'kommend' | 'vergan
     const t0 = termine[0];
     const p = zuPlatz(t0.platz);
     const einzelabrechnung = !!t0.aboeinzel;
+    // Rest der Saison zum festen Betrag (Abo-Saison, unterjährig): einmalige Abrechnung, kein Storno einzelner Termine
+    const fest = !einzelabrechnung && t0.festpreis != null;
     const storno = aboStorno.get(bid) ?? [];
     // kommende Termine (aktive und stornierte) – nur bei Einzelabrechnung, dort einzeln stornierbar
     const kommendeTermine: MeinAboTermin[] = einzelabrechnung
       ? [...kommende, ...storno.filter((t) => istKommend(t))].sort((a, b) => String(a.datum).localeCompare(String(b.datum))).map((t) => {
         const f = frist(zuPlatz(t.platz), t.datum, minuten(t.von), j);
         const storniert = t.status === '2';
-        const stornierbar = !storniert && t.assigned !== 'Y' && f.ok;
+        // Abos aus der Abo-Saison gelten für die ganze (Rest-)Saison – einzelne Termine storniert nur der Verein
+        const stornierbar = !storniert && t.assigned !== 'Y' && f.ok && !t0.abosaison;
         return { datum: t.datum, von: t.von, bis: t.bis, storniert, stornierbar, stornierbar_bis: stornierbar ? f.bis : null, abgerechnet: t.assigned === 'Y' };
       })
       : [];
     abos.push({
       bid, platz: t0.platz ?? '–', wochentag: wochentagText(t0.datum), von: t0.von, bis: t0.bis,
       erster: t0.datum, letzter: termine[termine.length - 1].datum, termine: termine.length, kommend: kommende.length,
-      naechster: kommende[0]?.datum ?? null, preis: preisVon(p, t0.datum, minuten(t0.von), minuten(t0.bis), einzelabrechnung ? '1' : '3', preise),
+      naechster: kommende[0]?.datum ?? null,
+      preis: fest ? { betrag: Number(t0.festpreis), kostenfrei: false, fehler: null, text: 'fester Betrag für den Rest der Saison', teile: [] }
+        : preisVon(p, t0.datum, minuten(t0.von), minuten(t0.bis), einzelabrechnung ? '1' : '3', preise),
       text: t0.text, quelle: t0.quelle === QUELLE ? 'Portal' : 'EP3',
-      einzelabrechnung, storniert: storno.length, kommende_termine: kommendeTermine,
+      einzelabrechnung, storniert: storno.length, kommende_termine: kommendeTermine, festpreis: fest,
     });
   }
   return { einzel, abos };
@@ -661,6 +682,9 @@ export async function aboTerminStornieren(tx: Db, ich: Ich, bid: string, datum: 
   if (b.status === '2') throw new BusinessError('Der Termin ist bereits storniert.');
   if (b.status !== '3') throw new BusinessError('Das ist kein Abo-Termin.');
   if (!b.aboeinzel) throw new BusinessError('Termine dieses Abos werden mit dem Abo abgerechnet – einzelne Termine storniert der Verein (bitte beim Vorstand melden).');
+  // Abo aus der Abo-Saison (auch für den Rest der laufenden Saison): gilt fest – kein Storno einzelner Stunden durch das Mitglied
+  const [saison] = await tx`select 1 from tco.abo_wunsch where abo_bid = ${bid} limit 1`;
+  if (saison) throw new BusinessError('Dieses Abo gilt fest für die Saison – einzelne Termine lassen sich nicht stornieren (bitte beim Vorstand melden).');
   if (b.assigned === 'Y') throw new BusinessError('Der Termin ist bereits abgerechnet.');
   const p = (await plaetzeLesen(tx)).find((x) => namenVon(x).includes(gross(b.platz)));
   if (!frist(p, b.datum, minuten(b.von)).ok) {

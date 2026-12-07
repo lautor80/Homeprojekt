@@ -382,8 +382,9 @@ export async function sepaEndeSetzen(tx: Db, adrnr: string, austrittAlt: string 
  *  - Austritt verschoben oder entfernt: Verträge, die am bisherigen Austritt endeten, enden am neuen bzw. laufen wieder
  *    unbefristet – wie das SEPA-Mandat.
  * Verträge anderer Personen, die über dieses Mitglied zahlen, bleiben unberührt (eigene Mitgliedschaft).
- * Mit dem Austritt (der erfassten Kündigung) verliert das Mitglied sofort alle Gruppenzuordnungen; solange der Austritt
- * gesetzt ist, lässt es sich keiner Gruppe mehr zuordnen. Wird er entfernt (Kündigung zurückgenommen), wieder.
+ * Gruppenzuordnungen bleiben bis zum Austrittsdatum bestehen (die Mitgliedschaft läuft so lange); erst danach trägt der
+ * Lauf „tco.mitglieder.austritt“ das Mitglied aus allen Gruppen aus. Wird ein bereits vergangener Austritt erfasst,
+ * geschieht das sofort. Ausgetretene lassen sich keiner Gruppe mehr zuordnen, bis der Austritt entfernt oder verlegt ist.
  */
 export async function austrittSichern(tx: Db, adrnr: string, austritt: string | null): Promise<string> {
   const m = await mitgliedLesen(tx, adrnr);
@@ -393,7 +394,7 @@ export async function austrittSichern(tx: Db, adrnr: string, austritt: string | 
   await tx`update tco.mitglieder set austritt = ${austritt} where adrnr = ${adrnr}`;
   const vt = await vertraegeAmAustritt(tx, adrnr, alt, austritt);
   const ende = await sepaEndeSetzen(tx, adrnr, alt);
-  // Kündigung erfasst: ab sofort keine Gruppenzuordnungen mehr (gruppen/logik.ts) – auch wenn der Austritt erst künftig erreicht ist
+  // Gruppenzuordnungen entfallen erst nach Ablauf der Mitgliedschaft (gruppen/logik.ts) – hier also nur, wenn der Austritt schon vorbei ist
   const gruppen = austritt ? ((await gekuendigteAustragen(tx, adrnr)).get(adrnr) ?? 0) : 0;
   return (austritt ? `Austritt ${dat(austritt)} gesichert – SEPA-Mandat gültig bis ${dat(ende)}.` : 'Austritt entfernt – SEPA-Mandat wieder aktiv und unbefristet.') + vt
     + (gruppen ? ` ${austragenText(gruppen)}` : '');

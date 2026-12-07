@@ -376,8 +376,9 @@ export async function ausgetreteneSperren(tx: Db, adrnr?: string): Promise<{ ges
 
 /**
  * Lauf: Benutzer ausgetretener Mitglieder sperren und das im Arbeitsvorrat melden (#232, V1) – sonst erfährt es niemand.
- * Außerdem verlieren gekündigte Mitglieder (Austritt gesetzt, auch künftig) ihre Gruppenzuordnungen – fängt Altfälle und
- * Importe ab, bei denen der Austritt nicht über austrittSichern gesetzt wurde. Idempotent; Änderungsbeleg über den
+ * Außerdem verlieren ausgetretene Mitglieder (Austritt liegt vor heute) ihre Gruppenzuordnungen: Wer gekündigt hat, bleibt
+ * bis zum Austrittsdatum in seinen Gruppen und wird erst hier – nach Ablauf der Mitgliedschaft – ausgetragen; fängt auch
+ * Altfälle und Importe ab. Idempotent; Änderungsbeleg über den
  * Audit-Trigger in der Transaktion des Laufs. gruppen = je Mitglied die Zahl der entfernten Zuordnungen.
  */
 export async function ausgetreteneSperrenMelden(tx: Db): Promise<{ gesperrt: string[]; rolleEntzogen: string[]; gruppen: { adrnr: string; anzahl: number }[] }> {

@@ -41,12 +41,12 @@ export const PFAD_TRENNER = ' › ';
 /** Mitglied zur Aufnahme in eine Gruppe; Geschlecht, Jahrgang und Alter (heute, volle Jahre) für die Filter des Dialogs */
 export interface AufnahmeMitglied { adrnr: string; name: string; geschlecht: 'M' | 'W' | ''; jahrgang: number | null; alter: number | null }
 
-/** Aktive Mitglieder zur Auswahl (mit Eintritt, ohne Austritt – wie „Aktive Mitglieder“ der Mitgliederliste); ohne Geburtsdatum bleiben Jahrgang und Alter leer */
+/** Aktive Mitglieder zur Auswahl (mit Eintritt, Austritt leer oder noch nicht erreicht – gekündigte bleiben bis zum Austritt wählbar); ohne Geburtsdatum bleiben Jahrgang und Alter leer */
 export async function aufnahmeMitglieder(db: Db): Promise<AufnahmeMitglied[]> {
   const r = await db`select adrnr, vorname, nachname, geschlecht,
                             extract(year from geburtsdatum)::int as jahrgang,
                             extract(year from age(current_date, geburtsdatum))::int as lebensalter
-                       from tco.mitglieder where eintritt is not null and austritt is null order by nachname, vorname`;
+                       from tco.mitglieder where eintritt is not null and (austritt is null or austritt >= current_date) order by nachname, vorname`;
   return r.map((x) => {
     const g = String(x.geschlecht ?? '').trim();
     return {
@@ -207,38 +207,40 @@ export async function personenDerGruppe(db: Db, id: number): Promise<Set<string>
   return new Set((await db`select distinct adrnr from tco.kal_gruppe_mitglieder where gruppe_id = any(${ids})`).map((r) => r.adrnr as string));
 }
 
-// ---------------------------------------------------------------- Kündigung
-// Wer seine Mitgliedschaft gekündigt hat (Austritt gesetzt – auch wenn er erst künftig erreicht ist), verliert ab diesem
-// Zeitpunkt alle Gruppenzuordnungen und kann keiner Gruppe mehr zugeordnet werden. Wird die Kündigung zurückgenommen
-// (Austritt entfernt), ist die Zuordnung wieder möglich; die früheren Zuordnungen kehren nicht von selbst zurück.
+// ---------------------------------------------------------------- Austritt
+// Die Mitgliedschaft läuft bis zum Austrittsdatum: Wer gekündigt hat, bleibt bis dahin in seinen Gruppen (Mannschaft,
+// Training, Vorstand …) und lässt sich weiter zuordnen. Erst NACH Ablauf der Mitgliedschaft (Austritt liegt vor heute)
+// verliert das Mitglied alle Gruppenzuordnungen und kann keiner Gruppe mehr zugeordnet werden. Wird der Austritt entfernt
+// oder auf später gelegt, ist die Zuordnung wieder möglich; frühere Zuordnungen kehren nicht von selbst zurück.
 
 /** „Aus 2 Gruppen ausgetragen.“ – Zusatz für Rückmeldungen und Hinweise */
 export const austragenText = (n: number) => `Aus ${n} Gruppe${n === 1 ? '' : 'n'} ausgetragen.`;
 
 /**
- * Alle Gruppenzuordnungen gekündigter Mitglieder entfernen – adrnr = nur dieses Mitglied (direkt mit der Kündigung),
- * sonst alle (regelmäßiger Lauf, fängt Altfälle und Importe ab). Idempotent; der Änderungsbeleg entsteht über den
+ * Alle Gruppenzuordnungen ausgetretener Mitglieder (Austritt liegt vor heute) entfernen – adrnr = nur dieses Mitglied
+ * (wenn ein bereits vergangener Austritt erfasst wird), sonst alle (regelmäßiger Lauf „tco.mitglieder.austritt“: Er trägt
+ * aus, sobald das Austrittsdatum einer Kündigung erreicht ist, und fängt Altfälle und Importe ab). Idempotent; der Änderungsbeleg entsteht über den
  * Audit-Trigger von tco.kal_gruppe_mitglieder in der Transaktion des Aufrufers. Liefert je Mitglied die Zahl der Gruppen.
  */
 export async function gekuendigteAustragen(tx: Db, adrnr?: string): Promise<Map<string, number>> {
   const r = await tx`delete from tco.kal_gruppe_mitglieder gm using tco.mitglieder m
-                      where m.adrnr = gm.adrnr and m.austritt is not null ${adrnr ? tx`and m.adrnr = ${adrnr}` : tx``}
+                      where m.adrnr = gm.adrnr and m.austritt is not null and m.austritt < current_date ${adrnr ? tx`and m.adrnr = ${adrnr}` : tx``}
                   returning gm.adrnr`;
   const je = new Map<string, number>();
   for (const x of r) je.set(x.adrnr as string, (je.get(x.adrnr as string) ?? 0) + 1);
   return je;
 }
 
-/** Gekündigte Mitglieder dürfen keiner Gruppe mehr zugeordnet werden – erst die Kündigung zurücknehmen */
+/** Ausgetretene Mitglieder (Austritt liegt vor heute) dürfen keiner Gruppe mehr zugeordnet werden – gekündigte bis zum Austritt schon */
 async function gekuendigtAbweisen(tx: Db, adrnrs: string[]): Promise<void> {
   if (!adrnrs.length) return;
   const r = await tx`select adrnr, vorname, nachname, austritt::text as austritt from tco.mitglieder
-                      where adrnr = any(${adrnrs}) and austritt is not null order by lower(nachname), lower(vorname), adrnr`;
+                      where adrnr = any(${adrnrs}) and austritt is not null and austritt < current_date order by lower(nachname), lower(vorname), adrnr`;
   if (!r.length) return;
   const namen = r.map((x) => `${condense(`${x.vorname ?? ''} ${x.nachname ?? ''}`) || x.adrnr} (Austritt ${dat(x.austritt as string)})`).join(', ');
   throw new BusinessError(r.length === 1
-    ? `${namen} hat die Mitgliedschaft gekündigt und kann keiner Gruppe mehr zugeordnet werden – dazu erst die Kündigung zurücknehmen (Austritt entfernen).`
-    : `Gekündigte Mitglieder können keiner Gruppe mehr zugeordnet werden: ${namen} – dazu erst die Kündigung zurücknehmen (Austritt entfernen).`);
+    ? `${namen} ist ausgetreten und kann keiner Gruppe mehr zugeordnet werden – dazu erst den Austritt entfernen oder auf ein späteres Datum legen.`
+    : `Ausgetretene Mitglieder können keiner Gruppe mehr zugeordnet werden: ${namen} – dazu erst den Austritt entfernen oder auf ein späteres Datum legen.`);
 }
 
 async function gruppeHolen(tx: Db, id: number) {

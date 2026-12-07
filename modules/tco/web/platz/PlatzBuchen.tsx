@@ -87,6 +87,8 @@ interface Abo {
   termine: number; kommend: number; naechster: string | null; preis: Preis; text: string | null; quelle: string;
   /** #83: Abo mit Einzelabrechnung – kommende Termine einzeln stornierbar */
   einzelabrechnung: boolean; storniert: number; kommende_termine: AboTermin[];
+  /** Abo für den Rest der Saison: fester Betrag, einmalige Abrechnung, kein Storno einzelner Termine */
+  festpreis?: boolean;
 }
 interface AboTermin { datum: string; von: string; bis: string; storniert: boolean; stornierbar: boolean; stornierbar_bis: string | null; abgerechnet: boolean }
 interface Meine { ich: { name: string }; einzel: Einzel[]; abos: Abo[] }
@@ -379,7 +381,9 @@ export function PlatzBuchen() {
               <>
                 <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
                   Ein neues Abo beantragst du unter „Abo-Bewerbung“ – es gilt nach der Freigabe durch den Kassenwart.
-                  Bei Abos mit Einzelabrechnung kannst du einzelne Termine selbst stornieren – das Abo bleibt bestehen.
+                  Ein Abo gilt fest für die Saison bzw. für den Rest der laufenden Saison: Der Betrag steht fest und wird einmalig
+                  in einer Rechnung abgerechnet, einzelne Termine lassen sich nicht stornieren.
+                  Nur bei Abos mit dem Hinweis „Einzelabrechnung“ kannst du einzelne Termine selbst stornieren.
                 </MessageStrip>
                 <Section title="Abos" count={meine.abos.length} flush>
                   {meine.abos.length ? (
@@ -395,6 +399,7 @@ export function PlatzBuchen() {
                               {a.naechster && <ObjectStatus state="Information">nächster {dat(a.naechster)}</ObjectStatus>}
                               {a.quelle === 'EP3' && <ObjectStatus state="Information">aus EP3</ObjectStatus>}
                               {a.einzelabrechnung && <ObjectStatus state="Information">Einzelabrechnung</ObjectStatus>}
+                              {a.festpreis && <ObjectStatus state="Information">Rest der Saison – fester Betrag, eine Rechnung</ObjectStatus>}
                               {a.storniert > 0 && <ObjectStatus state="Negative">{a.storniert} storniert</ObjectStatus>}
                               {a.text && <span>„{a.text}“</span>}
                             </div>
@@ -402,13 +407,13 @@ export function PlatzBuchen() {
                             {a.einzelabrechnung && a.kommende_termine.length > 0 && (
                               <Button design="Transparent" icon={aboOffen === a.bid ? 'navigation-up-arrow' : 'navigation-down-arrow'}
                                       onClick={() => setAboOffen(aboOffen === a.bid ? null : a.bid)}>
-                                {aboOffen === a.bid ? 'Termine ausblenden' : 'Termine anzeigen / einzeln stornieren'}
+                                {aboOffen === a.bid ? 'Termine ausblenden' : a.kommende_termine.some((t) => t.stornierbar) ? 'Termine anzeigen / einzeln stornieren' : 'Termine anzeigen'}
                               </Button>
                             )}
                           </div>
                           <div className="portal-mz__dauer">
                             <div className="portal-mz__dauer-std">{preisText(a.preis)}</div>
-                            <div className="portal-mz__dauer-eur">{a.preis.kostenfrei ? '' : a.einzelabrechnung ? 'je Termin' : 'Abo-Preis'}</div>
+                            <div className="portal-mz__dauer-eur">{a.preis.kostenfrei ? '' : a.einzelabrechnung ? 'je Termin' : a.festpreis ? 'fester Betrag' : 'Abo-Preis'}</div>
                           </div>
                         </div>
                         {aboOffen === a.bid && a.kommende_termine.map((t) => (

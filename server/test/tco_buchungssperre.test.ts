@@ -145,6 +145,19 @@ test('Kennzeichen ab Stufe: gesperrt nur ab der gekennzeichneten Stufe, nur für
   assert.equal((await sperre(tom)).gesperrt, false);
   assert.equal((await hallenBuchung('15:00', tom)).status, 200);
 
+  // Tom zahlt über Sina (abweichender Zahler): Seine Rechnung ginge an die gesperrte Sina – auch er bucht keine neuen Hallenstunden
+  await sql`update tco.mitglieder set adrnrkih = ${SINA} where adrnr = ${TOM}`;
+  r = await hallenBuchung('18:00', tom);
+  assert.equal(r.status, 403, JSON.stringify(r.body));
+  assert.match(r.body.message, /Die Rechnung ginge an Sina Satz/);
+  assert.doesNotMatch(r.body.message, /2026_8701|80,00/, 'keine Rechnungsdaten des Zahlers');
+  r = await tom('GET', `${P}/tag?datum=${tag(3)}`);
+  assert.match(r.body.buchungssperre ?? '', /Sina Satz/);
+  assert.equal((await sperre(tom)).gesperrt, false, 'der Hinweis nach der Anmeldung nennt nur eigene Rechnungen');
+  assert.equal((await hallenBuchung('18:00', tom, frei)).status, 200, 'Freiplatz bleibt buchbar');
+  await sql`update tco.mitglieder set adrnrkih = null where adrnr = ${TOM}`;
+  assert.equal((await hallenBuchung('18:00', tom)).status, 200, 'ohne den gesperrten Zahler wieder frei');
+
   // Mahnwesen zeigt die Sperre am Posten und als Kennzahl
   r = await admin('GET', M);
   assert.equal(r.body.posten.find((p: { nr: string }) => p.nr === RG).buchungssperre, true);
