@@ -59,6 +59,7 @@ import { instandhaltungRoutes, P_IH } from './instandhaltung/routes.js';
 import { P_ZAEHLER, zaehlerRoutes } from './zaehler/routes.js';
 import { inventarRoutes, P_INV } from './inventar/routes.js';
 import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
+import { gutscheinRoutes, P_GS } from './gutschein/routes.js';
 import { lsvsRoutes, P_LSVS } from './lsvs/routes.js';
 import { P_TURNIER, turnierRoutes } from './turnier/routes.js';
 import { P_SB, spielberichtRoutes } from './sport/spielbericht-routes.js';
@@ -219,6 +220,7 @@ async function routes(app: FastifyInstance) {
   await zaehlerRoutes(app);
   await inventarRoutes(app);
   await schluesselRoutes(app);
+  await gutscheinRoutes(app);
   await haushaltRoutes(app);
   await projekteRoutes(app);
   await mahnungRoutes(app);
@@ -281,6 +283,7 @@ const tco: ServerModule = {
     { area: 'Mein Bereich', app: 'Schaden melden', id: P_IH.melden, text: 'Schäden an der Anlage melden (mit Fotos, auch per QR-Code an der Anlage) und den Stand der eigenen Meldungen sehen' },
     { area: 'Mein Bereich', app: 'Mannschaftsmeldung', id: P_MM.melden, text: 'An der Mannschaftsmeldung teilnehmen: je Mannschaft (Altersklasse) fest, Ersatz oder nicht angeben – für sich und die eigene Familie, solange die Abfrage offen ist' },
     { area: 'Mein Bereich', app: 'Trainingsplan', id: P_TP.display, text: 'Freigegebene Trainingspläne des Jugendtrainings ansehen und als PDF herunterladen: Jahreskalender mit Schulferien, Feiertagen und Sonderterminen' },
+    { area: 'Mein Bereich', app: 'Meine Gutscheine', id: P_GS.einloesen, text: 'Eigene Gutscheine und Zehnerkarten: Guthaben und Verbrauch sehen, einen Gutschein mit dem Code einlösen – verrechnet wird automatisch mit den Hallenbuchungen' },
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.nutzen, text: 'Spielpartner finden: Gesuche aufgeben und darauf zusagen, eigenes Spielerprofil mit Wochenzeiten, Spieler anfragen – Halle für Mitglieder und Hallennutzer, Freiplatz nur Mitglieder untereinander' },
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.verwalten, requires: [P_SP.nutzen], text: 'Verwaltung in „Spielpartner finden“: unpassende Gesuche anderer entfernen' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.stammdaten, text: 'Vereinsdaten und Einstellungen des Vereins pflegen (Rechnungssteller, Bank, Logo, Hallenabrechnung, FI-Belege) – Administration → Einstellungen → TC Oberthal' },
@@ -349,6 +352,8 @@ const tco: ServerModule = {
       text: 'Hallenschlüssel ausgeben und zurücknehmen (Rechnungsposition bzw. Gutschrift in der Hallenabrechnung), Empfang bestätigen, Quittungslink senden, Beleg in Paperless ablegen, stornieren' },
     { area: 'Tennishalle', app: 'Hallenschlüssel', id: P_SCHL.admin, requires: [P_SCHL.display],
       text: 'Hallenschlüssel verwalten: Altdaten einfügen (mit Buchung auf das Kassenkonto), Spielregeln, Fristen und Kassenkonto pflegen' },
+    { area: 'Tennishalle', app: 'Gutscheine', id: P_GS.display, text: 'Gutscheine und Zehnerkarten ansehen: Nummer, Wert, Rest, Inhaber, Gültigkeit und Verbrauch je Rechnung' },
+    { area: 'Tennishalle', app: 'Gutscheine', id: P_GS.edit, requires: [P_GS.display], text: 'Gutscheine und Zehnerkarten ausstellen (mit Einlösecode und PDF), einer Person zuordnen, Zahlung vermerken, stornieren, Erlöskonto festlegen' },
     { area: 'Tennishalle', app: 'Serienbuchung', id: P_PLATZ.serie,
       text: 'Hallenwart: mehrere Plätze über mehrere Stunden buchen, einmalig oder als Abo (wöchentlich, zweiwöchentlich, monatlich) – mit Verfügbarkeit und Platzvorschlägen' },
     { area: 'Tennishalle', app: 'Platzverwaltung', id: P_PLATZ.admin,
@@ -488,6 +493,7 @@ const tco: ServerModule = {
     { type: 'HALLENPREIS', text: 'Hallenpreis', permission: P_HALLE.display },
     { type: 'KOMMPREF', text: 'Bevorzugter Versandweg', permission: P_HALLE.display },
     { type: 'SCHLUESSEL', text: 'Hallenschlüssel', permission: P_HALLE.display },
+    { type: 'GUTSCHEIN', text: 'Gutschein bzw. Zehnerkarte', permission: P_GS.display },
     { type: 'SCHLUESSELVORGANG', text: 'Hallenschlüssel: Ausgabe/Rückgabe', permission: P_SCHL.display },
     { type: 'SCHLUESSELCFG', text: 'Einstellungen Hallenschlüssel', permission: P_SCHL.display },
     { type: 'FIBELEG', text: 'FI-Beleg', permission: P_FI.display },
