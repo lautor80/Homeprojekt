@@ -565,9 +565,10 @@ export async function regelnFuerVorgang(vorgangId: number) {
  *
  * Eine Regel für die E-Mail steht danach am Vorgang (Anzeige „Regel …“). Offene Anhänge ohne eigene Regel halten die
  * Behandlung der E-Mail zurück, bis sie entschieden sind; mit `anhaengeIgnorieren` werden sie gleich als „nicht abgelegt“
- * geschlossen, damit die Regel die E-Mail sofort behandeln kann (nur bei aktiven Regeln).
+ * geschlossen, damit die Regel die E-Mail sofort behandeln kann (nur bei aktiven Regeln). `alleSchliessen` (Knopf „Spam“)
+ * schließt jedes offene Dokument des Vorgangs – auch Anhänge mit einem Vorschlag einer anderen Regel und die E-Mail als PDF.
  */
-export async function regelZuordnen(vorgangId: number, regelId: number, wer: string, opt: { anhaengeIgnorieren?: boolean } = {}) {
+export async function regelZuordnen(vorgangId: number, regelId: number, wer: string, opt: { anhaengeIgnorieren?: boolean; alleSchliessen?: boolean } = {}) {
   const regel = (await regelnLesen()).find((r) => r.id === regelId);
   if (!regel) throw new BusinessError('Die gewählte Regel gibt es nicht (mehr).', 404);
   if (regel.status === 'aus') throw new BusinessError(`Die Regel „${regel.name}“ ist ausgeschaltet.`);
@@ -608,10 +609,10 @@ export async function regelZuordnen(vorgangId: number, regelId: number, wer: str
   }
   // Regel für die E-Mail: offene Anhänge ohne eigene Regel auf Wunsch nicht ablegen (sonst halten sie die Behandlung zurück)
   let ignoriert = 0;
-  if (regel.gilt_fuer === 'mail' && scharf(regel) && opt.anhaengeIgnorieren) {
-    for (const d of docs.filter((x) => x.art === 'anhang')) {
+  if (regel.gilt_fuer === 'mail' && scharf(regel) && (opt.anhaengeIgnorieren || opt.alleSchliessen)) {
+    for (const d of docs.filter((x) => opt.alleSchliessen || x.art === 'anhang')) {
       const [z] = await DB`select regel_id from tco.eing_dokumente where id = ${d.id}`;
-      if (z?.regel_id != null) continue;
+      if (z?.regel_id != null && !opt.alleSchliessen) continue;
       await dokSetzen(d.id, { status: 'ignoriert', hinweis: `Nicht abgelegt – Regel „${regel.name}“ für die E-Mail von Hand zugeordnet.`, regel, zuordnung: null, wer });
       ignoriert++;
     }
@@ -627,7 +628,7 @@ export async function regelZuordnen(vorgangId: number, regelId: number, wer: str
   const status = await abschliessen(vorgangId);
   const was = regel.gilt_fuer === 'anhang' ? `${anzahl} Dokument${anzahl === 1 ? '' : 'e'}` : anzahl ? 'E-Mail als PDF' : 'Behandlung der E-Mail';
   const teile = [`Regel „${regel.name}“ zugeordnet: ${was} ${regel.status === 'testlauf' ? 'als Vorschlag (Testlauf)' : 'angewendet'}.`];
-  if (ignoriert) teile.push(`${ignoriert} Anhang${ignoriert === 1 ? '' : 'e'} nicht abgelegt.`);
+  if (ignoriert) teile.push(opt.alleSchliessen ? `${ignoriert} Dokument${ignoriert === 1 ? '' : 'e'} nicht abgelegt.` : `${ignoriert} Anhang${ignoriert === 1 ? '' : 'e'} nicht abgelegt.`);
   if (scharf(regel) && (status === 'pruefen' || status === 'fehler')) teile.push('Die E-Mail wird behandelt, sobald die offenen Dokumente abgelegt oder ignoriert sind.');
   return { status, text: teile.join(' ') };
 }

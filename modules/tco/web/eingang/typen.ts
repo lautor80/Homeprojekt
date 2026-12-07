@@ -64,6 +64,14 @@ export const STATUS_STATE: Record<string, 'None' | 'Information' | 'Positive' | 
 };
 export const REGEL_STATUS: Record<string, string> = { aktiv: 'aktiv', testlauf: 'Testlauf', aus: 'aus' };
 
+/**
+ * Regel hinter dem Knopf „Spam“ der Prüfliste: die aktive Regel für die E-Mail mit dem Namen „SPAM“ (Schreibweise egal) –
+ * dieselbe Auswahl trifft der Server (`spamRegel` in server/eingang/logik.ts). Ohne solche Regel gibt es den Knopf nicht.
+ */
+export const spamRegel = (regeln: Regel[]): Regel | null =>
+  [...regeln].sort((a, b) => a.prioritaet - b.prioritaet || a.id - b.id)
+    .find((r) => r.gilt_fuer === 'mail' && r.status === 'aktiv' && r.name.trim().toLowerCase() === 'spam') ?? null;
+
 export const leereRegel = (): RegelEingabe => ({
   name: '', beschreibung: '', status: 'testlauf', prioritaet: 100, gilt_fuer: 'anhang', verknuepfung: 'und',
   bedingungen: [{ feld: 'korrespondent', op: 'ist', wert: '' }], extraktion: [],

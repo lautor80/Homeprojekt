@@ -12,7 +12,7 @@ import { toast } from '@core/toast';
 import { dat } from '../util';
 import { RegelDialog, Vorschlag, Wahl, Zielordner } from './RegelDialog';
 import {
-  EING, REGEL_STATUS, STATUS_STATE, STATUS_TEXT, kopf, leereRegel, mailText, zelle,
+  EING, REGEL_STATUS, STATUS_STATE, STATUS_TEXT, kopf, leereRegel, mailText, spamRegel, zelle,
   type Dokument, type Korrespondent, type MailAktion, type MailArt, type Regel, type RegelEingabe, type Stamm, type Vorgang, type VorgangListe,
 } from './typen';
 
@@ -151,6 +151,9 @@ function Vorgaenge({ offen, edit, regeln, stamm, onRegelAus, onRegelBearbeiten }
     return id ? regeln.find((r) => r.id === id) ?? null : null;
   };
 
+  /** Knopf „Spam“: nur wenn es die aktive E-Mail-Regel „SPAM“ gibt */
+  const spam = spamRegel(regeln);
+
   const ziel = (dok: Dokument) => {
     if (dok.paperless_id || dok.nextcloud_pfad) return [dok.paperless_id ? `Paperless ${dok.paperless_id}` : '', dok.nextcloud_pfad ? `Nextcloud ${dok.nextcloud_pfad}` : ''].filter(Boolean).join(' · ');
     const z = dok.zuordnung?.zuordnung;
@@ -196,6 +199,11 @@ function Vorgaenge({ offen, edit, regeln, stamm, onRegelAus, onRegelBearbeiten }
                        : <Button design="Transparent" icon="add-document" onClick={() => onRegelAus(v, v.dokumente[0] ?? null)}>Regel erstellen</Button>)}
                      {(istOffen || v.status === 'ohne_regel') && <Button design="Transparent" icon="chain-link" disabled={busy} tooltip="Eine bestehende Regel auswählen und anwenden"
                                                                         onClick={() => setZuordnen(v)}>Regel zuordnen</Button>}
+                     {spam && (istOffen || v.status === 'ohne_regel') && (
+                       <Button design="Transparent" icon="cancel" disabled={busy}
+                               tooltip={`Regel „${spam.name}“ zuordnen – E-Mail: ${mailText(spam.aktionen.mail)}; offene Dokumente werden nicht abgelegt`}
+                               onClick={() => aktion(() => api.post<{ text: string }>(`${EING}/vorgaenge/${v.id}/spam`))}>Spam</Button>
+                     )}
                      {(istOffen || v.status === 'ohne_regel') && <Button design="Transparent" icon="decline" disabled={busy} onClick={() => setFrage({ v, art: 'schliessen' })}>Ohne Ablage schließen</Button>}
                      {v.status !== 'abgelegt' && <Button design="Transparent" icon="delete" disabled={busy} tooltip="Vorgang verwerfen – die E-Mail wird neu eingelesen" onClick={() => setFrage({ v, art: 'verwerfen' })} />}
                    </> : undefined}>

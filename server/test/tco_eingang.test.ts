@@ -662,6 +662,58 @@ test('Prüfliste: bestehende Regel zuordnen (je Anhang mit Zusammenfassen, E-Mai
 });
 
 
+test('Prüfliste: Knopf „Spam“ ordnet die Regel „SPAM“ zu und schließt alle offenen Dokumente', async () => {
+  // Anhang mit Vorschlag einer Testlauf-Regel: bliebe bei „Regel zuordnen“ offen, „Spam“ schließt ihn mit
+  let r: { status: number; body: any } = await admin('POST', `${E}/regeln`, regel({
+    name: 'Kataloge', status: 'testlauf', prioritaet: 40, bedingungen: [bed('domain', 'ist', 'spam-knopf.example')],
+    aktionen: { paperless: { aktiv: true, titel: '{datei|ohneEndung}' } },
+  }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await ext(key, 'POST', `${E}/mail`, mail({ von: 'Autohaus <angebote@spam-knopf.example>', betreff: 'Fahrzeugkatalog Winter', message_id: '<s1@spam>', uid: 81,
+    anhaenge: [{ name: 'katalog.pdf', mime: 'application/pdf', inhalt: b64('%PDF Katalog Spam') }] }));
+  assert.equal(r.body.status, 'pruefen', JSON.stringify(r.body));
+  const vs = r.body.vorgang as number;
+  assert.equal(r.body.dokumente[0].regel, 'Kataloge');
+
+  // ohne aktive E-Mail-Regel „SPAM“: verständliche Meldung, nichts geändert (Testlauf und „je Anhang“ zählen nicht)
+  r = await admin('POST', `${E}/vorgaenge/${vs}/spam`);
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /keine aktive Regel „SPAM“/);
+  const spam = { name: 'Spam', prioritaet: 50, gilt_fuer: 'mail', bedingungen: [bed('von', 'ist', 'niemand@spam-knopf.example')], aktionen: { mail: { art: 'loeschen', gelesen: true } } };
+  r = await admin('POST', `${E}/regeln`, regel({ ...spam, status: 'testlauf' }));
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const spamId = r.body.id as number;
+  assert.equal((await admin('POST', `${E}/vorgaenge/${vs}/spam`)).status, 400, 'Regel im Testlauf');
+  assert.equal((await admin('PUT', `${E}/regeln/${spamId}`, regel(spam))).status, 200);
+
+  // Bedingungen der Regel passen nicht – zugeordnet wird trotzdem; der Anhang samt Vorschlag wird geschlossen
+  const vorher = mock.docs.size;
+  r = await admin('POST', `${E}/vorgaenge/${vs}/spam`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.status, 'abgelegt');
+  assert.match(r.body.text, /Regel „Spam“ zugeordnet: Behandlung der E-Mail angewendet\. 1 Dokument nicht abgelegt\./);
+  assert.equal(mock.docs.size, vorher, 'nichts nach Paperless');
+  r = await admin('GET', `${E}/vorgaenge?suche=${encodeURIComponent('Fahrzeugkatalog Winter')}`);
+  const v = r.body.vorgaenge.find((x: any) => x.id === vs);
+  assert.deepEqual([v.status, v.regel_id, v.regel_name], ['abgelegt', spamId, 'Spam']);
+  assert.deepEqual(v.dokumente.map((d: any) => [d.datei, d.status, d.regel_name, d.vorhanden]), [['katalog.pdf', 'ignoriert', 'Spam', false]]);
+  assert.deepEqual(v.mail_aktion, { art: 'loeschen', ordner: '', gelesen: true, aufgaben: [] });
+  assert.match(v.hinweis, /Regel „Spam“ von Hand zugeordnet \(Admin\)/);
+  r = await ext(key, 'GET', `${E}/mailaktionen`);
+  assert.deepEqual(r.body.filter((a: any) => a.vorgang === vs).map((a: any) => [a.art, a.gelesen, a.uid]), [['loeschen', true, '81']]);
+
+  // E-Mail ohne Regel und ohne Anhang
+  r = await ext(key, 'POST', `${E}/mail`, mail({ von: 'news@reklame-knopf.example', betreff: 'Nur heute 50 %', message_id: '<s2@spam>', uid: 82 }));
+  assert.equal(r.body.status, 'ohne_regel');
+  const vo = r.body.vorgang as number;
+  r = await admin('POST', `${E}/vorgaenge/${vo}/spam`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.status, 'abgelegt');
+  r = await ext(key, 'GET', `${E}/mailaktionen`);
+  assert.deepEqual(r.body.filter((a: any) => a.vorgang === vo).map((a: any) => [a.art, a.gelesen, a.uid]), [['loeschen', true, '82']]);
+  assert.equal((await admin('POST', `${E}/vorgaenge/999999/spam`)).status, 404);
+});
+
 test('E-Mail ansehen: Text zu jeder E-Mail, gesamter Inhalt als PDF, als PDF in Paperless ablegen', async () => {
   // E-Mail ohne Regel und ohne Anhang – früher ohne Text, jetzt mit
   let r = await ext(key, 'POST', `${E}/mail`, mail({ von: 'Petra Platz <petra@privat.example>', betreff: 'Frage: Platz/Reservierung?', message_id: '<p1@privat>', uid: 91, text: 'Hallo,\nist Platz 3 am Samstag frei?\nGruß Petra' }));
