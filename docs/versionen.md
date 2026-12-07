@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 34 | 8 | 0 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 35 | 9 | 0 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 07.12.2026 · KW 50 · 34 Änderungen
+07.12.2026 – 07.12.2026 · KW 50 · 35 Änderungen
 
-Schwerpunkte: TC Oberthal 22 · Euroflex 2 · Vermietung 1 · Portalbasis 9
+Schwerpunkte: TC Oberthal 22 · Euroflex 2 · Vermietung 1 · Portalbasis 10
 
 ### TC Oberthal
 
@@ -80,6 +80,7 @@ Schwerpunkte: TC Oberthal 22 · Euroflex 2 · Vermietung 1 · Portalbasis 9
 **Fehlerbehebung**
 
 - 07.12.2026 [#522](https://github.com/lautor80/Homeprojekt/pull/522) Claude-Verbrauch: heutigen Tag mitzählen (Stunden- und Minutenbuckets)
+- 07.12.2026 [#552](https://github.com/lautor80/Homeprojekt/pull/552) Sicherung: Ursache im Arbeitsvorrat, hängender Lauf, geprüfte Datenbank-Sicherung
 
 ## Version 0.5
 
