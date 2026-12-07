@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrufZeitraum, adminSchluesselFehler, auswahlLesen, guthabenBerechnen, guthabenFehler, kostenUsd, passt, preisFuer, usd, zeilenAusBericht } from '../src/lib/kiverbrauch-logik.js';
+import { abrufPlan, abrufZeitraum, adminSchluesselFehler, auswahlLesen, guthabenBerechnen, guthabenFehler, kostenUsd, passt, preisFuer, usd, zeilenAusBericht } from '../src/lib/kiverbrauch-logik.js';
 import { zeitraum, kurz } from '../../web/src/pages/einstellungen/claudeZeitraum.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -63,6 +63,31 @@ test('Logik: Abrufzeitraum in ganzen UTC-Tagen, Admin-Schlüssel geprüft', () =
   assert.match(adminSchluesselFehler('sk-ant-api03-abc')!, /normaler API-Schlüssel/);
   assert.match(adminSchluesselFehler('irgendwas')!, /sk-ant-admin/);
   assert.match(adminSchluesselFehler('sk-ant-admin01 abc')!, /Leerzeichen/);
+});
+
+test('Logik: Abrufplan – abgeschlossene Tage als Tages-, heute als Stunden- und Minutenbuckets (Anthropic liefert nur beendete Buckets)', () => {
+  const plan = (tage: number, jetzt: string) => abrufPlan(tage, new Date(jetzt)).map((t) => [t.breite, t.von.toISOString(), t.bis.toISOString(), t.limit]);
+  assert.deepEqual(plan(7, '2026-12-07T08:57:14.053Z'), [
+    ['1d', '2026-12-01T00:00:00.000Z', '2026-12-07T00:00:00.000Z', 31],
+    ['1h', '2026-12-07T00:00:00.000Z', '2026-12-07T08:00:00.000Z', 168],
+    ['1m', '2026-12-07T08:00:00.000Z', '2026-12-07T08:57:00.000Z', 1440],
+  ]);
+  // nur heute: kein Tagesbucket; volle Stunde: keine Minuten; kurz nach Mitternacht: nur Minuten bzw. nichts
+  assert.deepEqual(plan(1, '2026-12-07T08:57:14Z').map((t) => t[0]), ['1h', '1m']);
+  assert.deepEqual(plan(2, '2026-12-07T08:00:30Z').map((t) => t[0]), ['1d', '1h']);
+  assert.deepEqual(plan(2, '2026-12-07T00:12:00Z'), [
+    ['1d', '2026-12-06T00:00:00.000Z', '2026-12-07T00:00:00.000Z', 31],
+    ['1m', '2026-12-07T00:00:00.000Z', '2026-12-07T00:12:00.000Z', 1440],
+  ]);
+  assert.deepEqual(plan(1, '2026-12-07T00:00:20Z'), []);
+  // Stunden- und Minutenbuckets desselben Tages ergeben eine Zeile je Tag, Schlüssel und Modell (Fall 06./07.12.2026)
+  const z = zeilenAusBericht([
+    { starting_at: '2026-12-06T00:00:00Z', results: [{ api_key_id: 'apikey_kv_A', model: 'claude-sonnet-5-5', uncached_input_tokens: 33153, output_tokens: 1268 }] },
+    { starting_at: '2026-12-07T06:00:00Z', results: [{ api_key_id: 'apikey_kv_A', model: 'claude-sonnet-5-5', uncached_input_tokens: 15000, output_tokens: 900 }] },
+    { starting_at: '2026-12-07T07:00:00Z', results: [] },
+    { starting_at: '2026-12-07T08:41:00Z', results: [{ api_key_id: 'apikey_kv_A', model: 'claude-sonnet-5-5', uncached_input_tokens: 5283, output_tokens: 402 }] },
+  ], NAMEN, []);
+  assert.deepEqual(z.map((x) => [x.tag, x.input, x.output]), [['2026-12-06', 33153, 1268], ['2026-12-07', 20283, 1302]]);
 });
 
 test('Kosten: Listenpreise je Modell, Modell-Ids mit Datum, unbekannte Modelle ohne Preis', () => {
@@ -153,9 +178,14 @@ function client() {
   };
 }
 
-/** Attrappe der Admin-API: zwei Seiten Verbrauch, eine Seite Schlüsselnamen; merkt sich die Aufrufe */
+/**
+ * Attrappe der Admin-API, wie die echte: ein Bucket kommt erst, wenn er zu Ende ist. Tagesbuckets (zwei Seiten) gibt es
+ * darum nur für gestern; der heutige Tag kommt aus Stunden- (HEUTE_STUNDE) und Minutenbuckets (HEUTE_MINUTE).
+ * Dazu eine Seite Schlüsselnamen; merkt sich die Aufrufe.
+ */
 const aufrufe: { url: string; key: string | null }[] = [];
 let antwortStatus = 200;
+const HEUTE_STUNDE = 1000, HEUTE_MINUTE = 30;
 const echtesFetch = globalThis.fetch;
 function attrappe() {
   globalThis.fetch = (async (eingabe: string | URL | Request, init?: RequestInit) => {
@@ -165,11 +195,17 @@ function attrappe() {
     if (u.pathname === '/v1/organizations/api_keys') {
       return new Response(JSON.stringify({ data: [...NAMEN].map(([id, name]) => ({ id, name })), has_more: false, last_id: 'apikey_kv_B' }));
     }
-    const heute = new Date().toISOString().slice(0, 10);
+    const breite = u.searchParams.get('bucket_width');
+    const von = u.searchParams.get('starting_at')!;
+    if (breite !== '1d') {
+      const data = [{ starting_at: von, results: [{ api_key_id: 'apikey_kv_A', model: 'claude-sonnet-5-5', uncached_input_tokens: breite === '1h' ? HEUTE_STUNDE : HEUTE_MINUTE, output_tokens: 0 }] }];
+      return new Response(JSON.stringify({ data, has_more: false, next_page: null }));
+    }
+    const gestern = new Date(Date.parse(u.searchParams.get('ending_at')!) - 86_400_000).toISOString().slice(0, 10);
     const seite2 = u.searchParams.get('page') === 'seite-2';
     const data = seite2
-      ? [{ starting_at: `${heute}T00:00:00Z`, results: [{ api_key_id: 'apikey_kv_A', model: 'claude-opus-5-5', uncached_input_tokens: 10, output_tokens: 5 }] }]
-      : [{ starting_at: `${heute}T00:00:00Z`, results: [
+      ? [{ starting_at: `${gestern}T00:00:00Z`, results: [{ api_key_id: 'apikey_kv_A', model: 'claude-opus-5-5', uncached_input_tokens: 10, output_tokens: 5 }] }]
+      : [{ starting_at: `${gestern}T00:00:00Z`, results: [
         { api_key_id: 'apikey_kv_A', model: 'claude-sonnet-5-5', uncached_input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 20, cache_creation: { ephemeral_5m_input_tokens: 4 } },
         { api_key_id: 'apikey_kv_B', model: 'claude-sonnet-5-5', uncached_input_tokens: 7000, output_tokens: 3000 },
       ] }];
@@ -188,6 +224,9 @@ before(async () => {
 after(async () => { globalThis.fetch = echtesFetch; await app?.close(); await sql.end(); });
 
 const HEUTE = () => new Date().toISOString().slice(0, 10);
+const GESTERN = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+/** Usage-Aufrufe seit dem letzten Leeren von `aufrufe`, je Bucket-Breite */
+const usageAufrufe = (breite: string) => aufrufe.map((a) => new URL(a.url)).filter((u) => u.pathname.endsWith('/usage_report/messages') && u.searchParams.get('bucket_width') === breite);
 
 test('Zugang je Anwendung: nur Admin-Schlüssel, maskiert, Anwendungen getrennt, mit Änderungsbeleg', async () => {
   const admin = client();
@@ -227,12 +266,35 @@ test('Abruf: Seiten der Usage-API, Namen der Schlüssel, nur ausgewählte Schlü
   let r = await admin('POST', '/api/kiverbrauch/tco/abrufen', { tage: 7 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.ok(aufrufe.every((a) => a.key === 'sk-ant-admin01-kvtest'), 'Admin-Schlüssel der Anwendung im Header');
-  const bericht = aufrufe.filter((a) => a.url.includes('/usage_report/messages'));
-  assert.equal(bericht.length, 2, 'zweite Seite geholt');
-  const p = new URL(bericht[0].url).searchParams;
-  assert.deepEqual([p.getAll('group_by[]'), p.get('bucket_width')], [['api_key_id', 'model'], '1d']);
+  const tage = usageAufrufe('1d');
+  assert.equal(tage.length, 2, 'zweite Seite geholt');
+  const p = tage[0].searchParams;
+  assert.deepEqual([p.getAll('group_by[]'), p.get('limit')], [['api_key_id', 'model'], '31']);
+  // Tagesbuckets enden heute 00:00 UTC – der laufende Tag kommt aus Stunden- und Minutenbuckets bis jetzt
+  assert.equal(p.get('ending_at'), `${HEUTE()}T00:00:00.000Z`);
+  const stunden = usageAufrufe('1h'), minuten = usageAufrufe('1m');
+  assert.ok(stunden.length <= 1 && minuten.length <= 1);
+  assert.ok(stunden.length + minuten.length >= 1 || new Date().getUTCHours() === 0, 'heute wird über Stunden/Minuten abgerufen');
+  for (const u of stunden) {
+    assert.deepEqual([u.searchParams.get('starting_at'), u.searchParams.get('limit')], [`${HEUTE()}T00:00:00.000Z`, '168']);
+    assert.match(u.searchParams.get('ending_at')!, /T\d\d:00:00\.000Z$/);
+  }
+  for (const u of minuten) {
+    assert.match(u.searchParams.get('starting_at')!, /T\d\d:00:00\.000Z$/);
+    assert.match(u.searchParams.get('ending_at')!, /:00\.000Z$/);
+    assert.ok(Date.parse(u.searchParams.get('ending_at')!) <= Date.now(), 'nie in die Zukunft');
+    assert.equal(u.searchParams.get('limit'), '1440');
+  }
+  const heuteErwartet = stunden.length * HEUTE_STUNDE + minuten.length * HEUTE_MINUTE;
 
+  // heute: Summe aus Stunden- und Minutenbuckets in einer Zeile
   r = await admin('GET', `/api/kiverbrauch/tco?von=${HEUTE()}&bis=${HEUTE()}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.tage.map((t: any) => [t.tag, t.summe]), heuteErwartet ? [[HEUTE(), heuteErwartet]] : []);
+  assert.ok(Math.abs(r.body.kosten - heuteErwartet * 2 / 1e6) < 1e-12);
+
+  // gestern: beide Seiten der Tagesbuckets
+  r = await admin('GET', `/api/kiverbrauch/tco?von=${GESTERN()}&bis=${GESTERN()}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body.schluessel.map((s: any) => [s.api_key_id, s.api_key_name, s.input, s.output, s.cache_schreiben, s.cache_lesen, s.summe]),
     [['apikey_kv_A', 'Portal TCO', 110, 55, 4, 20, 189]], 'Euroflex-Schlüssel gehört nicht zu TC Oberthal');
@@ -240,7 +302,7 @@ test('Abruf: Seiten der Usage-API, Namen der Schlüssel, nur ausgewählte Schlü
   // Sonnet 5.5: (100·2 + 50·10 + 4·2,5 + 20·0,1) / 1e6; Opus 5.5: (10·4 + 5·20) / 1e6
   const kSonnet = (100 * 2 + 50 * 10 + 4 * 2.5 + 20 * 0.1) / 1e6, kOpus = (10 * 4 + 5 * 20) / 1e6;
   assert.equal(r.body.tage.length, 1);
-  assert.deepEqual([r.body.tage[0].tag, r.body.tage[0].summe], [HEUTE(), 189]);
+  assert.deepEqual([r.body.tage[0].tag, r.body.tage[0].summe], [GESTERN(), 189]);
   assert.ok(Math.abs(r.body.tage[0].kosten - (kSonnet + kOpus)) < 1e-12);
   assert.ok(Math.abs(r.body.schluessel[0].kosten - (kSonnet + kOpus)) < 1e-12);
   assert.ok(Math.abs(r.body.modelle[1].kosten - kOpus) < 1e-12);
@@ -250,15 +312,21 @@ test('Abruf: Seiten der Usage-API, Namen der Schlüssel, nur ausgewählte Schlü
 
   // Vermietung ohne Auswahl: alle Schlüssel, eigene Daten
   assert.equal((await admin('PUT', '/api/kiverbrauch/miete/zugang', { adminKey: 'sk-ant-admin01-kvmiete', apiKeys: '' })).status, 200);
-  assert.equal((await admin('POST', '/api/kiverbrauch/miete/abrufen', { tage: 1 })).status, 200);
-  r = await admin('GET', `/api/kiverbrauch/miete?von=${HEUTE()}&bis=${HEUTE()}`);
+  assert.equal((await admin('POST', '/api/kiverbrauch/miete/abrufen', { tage: 2 })).status, 200);
+  r = await admin('GET', `/api/kiverbrauch/miete?von=${GESTERN()}&bis=${GESTERN()}`);
   assert.deepEqual(r.body.schluessel.map((s: any) => [s.api_key_id, s.summe]), [['apikey_kv_B', 10000], ['apikey_kv_A', 189]]);
-  assert.equal((await admin('GET', `/api/kiverbrauch/tco?von=${HEUTE()}&bis=${HEUTE()}`)).body.schluessel.length, 1, 'TC Oberthal unverändert');
+  assert.equal((await admin('GET', `/api/kiverbrauch/tco?von=${GESTERN()}&bis=${GESTERN()}`)).body.schluessel.length, 1, 'TC Oberthal unverändert');
+  // nur heute: kein Tagesbucket mehr nötig
+  aufrufe.length = 0;
+  assert.equal((await admin('POST', '/api/kiverbrauch/miete/abrufen', { tage: 1 })).status, 200);
+  assert.equal(usageAufrufe('1d').length, 0);
 
   // erneuter Abruf ersetzt den Zeitraum (keine doppelten Zeilen)
   assert.equal((await admin('POST', '/api/kiverbrauch/tco/abrufen', { tage: 7 })).status, 200);
-  const [{ n }] = await sql`select count(*)::int as n from core.ki_verbrauch where modul = 'tco'`;
+  const [{ n }] = await sql`select count(*)::int as n from core.ki_verbrauch where modul = 'tco' and tag < ${HEUTE()}::date`;
   assert.equal(n, 2);
+  const [{ h }] = await sql`select count(*)::int as h from core.ki_verbrauch where modul = 'tco' and tag >= ${HEUTE()}::date`;
+  assert.ok(h <= 1, 'heute höchstens eine Zeile je Schlüssel und Modell');
 
   // Fehler von Anthropic: verständliche Meldung, steht am Zugang, Daten bleiben
   antwortStatus = 401;
@@ -266,7 +334,7 @@ test('Abruf: Seiten der Usage-API, Namen der Schlüssel, nur ausgewählte Schlü
   antwortStatus = 200;
   assert.equal(r.status, 502);
   assert.match(r.body.message, /lehnt den Admin-Schlüssel ab/);
-  r = await admin('GET', `/api/kiverbrauch/tco?von=${HEUTE()}&bis=${HEUTE()}`);
+  r = await admin('GET', `/api/kiverbrauch/tco?von=${GESTERN()}&bis=${GESTERN()}`);
   assert.match(r.body.zugang.fehler, /lehnt den Admin-Schlüssel ab/);
   assert.equal(r.body.schluessel.length, 1);
 
@@ -315,9 +383,10 @@ test('Guthaben je Anwendung: Startguthaben und Aufladung sichern, Stand aus den 
   r = await admin('PUT', '/api/kiverbrauch/tco/guthaben', { startDatum: gestern, startBetrag: 20, aufladungSchwelle: 5, aufladungZiel: 20 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
 
-  r = await admin('GET', `/api/kiverbrauch/tco?von=${HEUTE()}&bis=${HEUTE()}`);
+  r = await admin('GET', `/api/kiverbrauch/tco?von=${gestern}&bis=${HEUTE()}`);
   assert.deepEqual(r.body.zugang.guthaben, { startDatum: gestern, startBetrag: 20, aufladungSchwelle: 5, aufladungZiel: 20 });
-  assert.ok(Math.abs(r.body.guthaben.stand - (20 - r.body.kosten)) < 1e-12, 'heutige Kosten abgezogen');
+  assert.ok(r.body.kosten > 0);
+  assert.ok(Math.abs(r.body.guthaben.stand - (20 - r.body.kosten)) < 1e-12, 'Kosten von gestern und heute abgezogen');
   assert.deepEqual(r.body.guthaben.aufladungen, []);
   // Zeitraum ohne Verbrauch: Guthaben bleibt gleich (unabhängig vom angezeigten Zeitraum)
   const vorher = r.body.guthaben.stand;

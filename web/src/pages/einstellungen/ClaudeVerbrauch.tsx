@@ -190,7 +190,9 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
             <Text style={{ display: 'block', marginTop: '0.5rem', color: 'var(--sapContent_LabelColor)' }}>
               Anthropic liefert das Guthaben nicht über die API. Das Portal schätzt es: Startguthaben minus Kosten zu Listenpreisen,
               mit der automatischen Aufladung wie in der Claude Console (Billing). Steuern, Gutschriften und manuelle Aufladungen sind
-              nicht enthalten – bei Abweichung Startdatum und Betrag aus der Console neu eintragen.
+              nicht enthalten – bei Abweichung Startdatum und Betrag aus der Console neu eintragen. Der heutige Tag zählt mit
+              (bis zur letzten vollen Minute beim Abruf); Anthropic meldet Verbrauch mit etwa 30 Minuten Verzögerung – für den
+              aktuellen Stand „Jetzt abrufen“.
             </Text>
             <FussLeiste style={{ marginTop: '1rem' }} endContent={
               <Button design="Emphasized" loading={busy === 'guthaben'} disabled={!!busy} onClick={guthabenSichern}>Guthaben sichern</Button>

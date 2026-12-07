@@ -364,6 +364,8 @@ Admin-Schlüssel, eigene Auswahl der API-Schlüssel, eigene Daten, eigene Rechte
   API-Schlüssel“ (Name oder Id, durch Komma): Nutzen mehrere Anwendungen dieselbe Organisation, zählt so jede nur ihre Schlüssel.
 - **Anzeige:** Zeitraum (dieser/letzter Monat, 7/30 Tage, Jahr; Tage in UTC wie bei Anthropic), Kennzahlen Gesamt/Input/
   Output/Cache, Tagesbalken, Tabellen je API-Schlüssel und je Modell. **Jetzt abrufen** holt die letzten 62 Tage (beim Jahr 366).
+  Der **heutige Tag zählt mit**: Anthropic liefert Tageswerte erst am Folgetag, darum kommt heute aus Stunden- und
+  Minutenwerten (bis zur letzten vollen Minute, Verbrauch erscheint bei Anthropic mit etwa 30 Minuten Verzögerung).
 - **Kosten und Guthaben:** Kennzahl *Kosten* und Spalte *Kosten* je API-Schlüssel und Modell in USD zu **Listenpreisen** der
   Claude API (Tabelle `PREISE` in `kiverbrauch-logik.ts`; Cache-Schreiben zum 5-Minuten-Preis, Modelle ohne Preis mit „*“ und
   Hinweis, nicht in den Kosten). Panel **Guthaben**: Startdatum und Startguthaben sowie die **automatische Aufladung** („wenn das

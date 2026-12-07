@@ -49,7 +49,8 @@ const zahl = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v
 
 /**
  * Buckets der Usage-API → Zeilen je Tag, API-Schlüssel und Modell (nur die ausgewählten Schlüssel).
- * Cache-Schreiben = Summe aller Cache-Arten (5 Minuten, 1 Stunde); Tag = Beginn des Buckets (UTC).
+ * Cache-Schreiben = Summe aller Cache-Arten (5 Minuten, 1 Stunde); Tag = Beginn des Buckets (UTC) – Stunden- und
+ * Minutenbuckets desselben Tages (siehe abrufPlan) werden zum Tag summiert.
  */
 export function zeilenAusBericht(buckets: BerichtBucket[], namen: ReadonlyMap<string, string>, auswahl: string[]): VerbrauchZeile[] {
   const out = new Map<string, VerbrauchZeile>();
@@ -78,6 +79,30 @@ export function abrufZeitraum(tage: number, jetzt: Date = new Date()): { von: Da
   const n = Math.min(Math.max(Math.trunc(tage) || 1, 1), 366);
   const heute = Date.UTC(jetzt.getUTCFullYear(), jetzt.getUTCMonth(), jetzt.getUTCDate());
   return { von: new Date(heute - (n - 1) * 86_400_000), bis: new Date(heute + 86_400_000) };
+}
+
+export type BucketBreite = '1d' | '1h' | '1m';
+export interface AbrufTeil { von: Date; bis: Date; breite: BucketBreite; limit: number }
+
+/**
+ * Teilabrufe für die letzten `tage` Tage einschließlich heute. Die Usage-API liefert einen Bucket erst, wenn er zu Ende
+ * ist – Tagesbuckets reichen also nur bis gestern, der laufende UTC-Tag fehlte sonst ganz (Console und Guthaben bei
+ * Anthropic zählen ihn schon). Darum: abgeschlossene Tage als Tagesbuckets, der heutige Tag bis zur letzten vollen Stunde
+ * als Stundenbuckets, die laufende Stunde bis zur letzten vollen Minute als Minutenbuckets. Leere Abschnitte entfallen.
+ * zeilenAusBericht summiert alle drei Arten je Tag. `limit` = Höchstwert der API je Seite für die Breite.
+ */
+export function abrufPlan(tage: number, jetzt: Date = new Date()): AbrufTeil[] {
+  const { von } = abrufZeitraum(tage, jetzt);
+  const t = jetzt.getTime();
+  const heute = new Date(Date.UTC(jetzt.getUTCFullYear(), jetzt.getUTCMonth(), jetzt.getUTCDate()));
+  const stunde = new Date(Math.floor(t / 3_600_000) * 3_600_000);
+  const minute = new Date(Math.floor(t / 60_000) * 60_000);
+  const teile: AbrufTeil[] = [
+    { von, bis: heute, breite: '1d', limit: 31 },
+    { von: heute, bis: stunde, breite: '1h', limit: 168 },
+    { von: stunde, bis: minute, breite: '1m', limit: 1440 },
+  ];
+  return teile.filter((x) => x.bis.getTime() > x.von.getTime());
 }
 
 /** Admin-Schlüssel plausibel? (Ein normaler API-Schlüssel reicht für die Usage-API nicht.) Liefert den Fehlertext oder null. */
