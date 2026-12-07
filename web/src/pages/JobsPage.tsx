@@ -16,6 +16,7 @@ import { ResponsiveTable } from '../components/ResponsiveTable';
 import { Section } from '../components/Section';
 import { useLoad } from '../components/useLoad';
 import { useCan } from '../session';
+import { bereichTeile, nachKategorie } from './jobsKategorien';
 import { toast } from '../toast';
 
 /**
@@ -157,15 +158,14 @@ export function JobsPage() {
   // ---------- Reiter Jobs ----------
   const s = suche.trim().toLowerCase();
   const bereiche = useMemo(() => {
-    const liste = (jobs.data ?? [])
-      .filter((j) => !s || [j.text, j.beschreibung, j.bereich, j.id].some((t) => t.toLowerCase().includes(s)))
-      .sort((a, b) => a.bereich.localeCompare(b.bereich, 'de') || a.text.localeCompare(b.text, 'de'));
-    const m = new Map<string, JobSicht[]>();
-    for (const j of liste) m.set(j.bereich, [...(m.get(j.bereich) ?? []), j]);
-    return [...m];
+    // je Kategorie (Teil vor „→“) eine Tabelle, z. B. Finanzen, Mitglieder, System
+    return nachKategorie((jobs.data ?? [])
+      .filter((j) => !s || [j.text, j.beschreibung, j.bereich, j.id].some((t) => t.toLowerCase().includes(s))));
   }, [jobs.data, s]);
 
   const jobSpalten: AnalyticalTableColumnDefinition[] = [
+    // Die Tabellen sind nach Kategorie gegliedert; die Spalte zeigt den Unterbereich (z. B. Mahnwesen, Hallenabrechnung)
+    { Header: 'Bereich', id: 'unterbereich', width: 170, accessor: (j: Record<string, any>) => bereichTeile((j as JobSicht).bereich).unterbereich },
     {
       Header: 'Job', accessor: 'text', minWidth: 280,
       Cell: ({ row }: Cell) => {
@@ -179,7 +179,6 @@ export function JobsPage() {
         );
       },
     },
-    // ohne Spalte „Bereich“: Die Tabellen sind schon nach Bereich gegliedert
     {
       Header: 'Plan', accessor: 'planText', width: 170,
       Cell: ({ row }: Cell) => {
