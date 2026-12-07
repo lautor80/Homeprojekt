@@ -180,6 +180,13 @@ TEST_DATABASE_URL=postgres://portal:portal@localhost:5432/portal_test npm test  
 npm run typecheck
 ```
 
+**Browser-Tests (seit 07.12.2026):** Neben den Servertests (`npm test`) öffnet die CI jede feste Seite des Portals im Browser
+(Job **browser** in `.github/workflows/ci.yml`, Playwright/Chromium, Paket `e2e/` mit eigener `package.json` – das Lockfile des Portals
+bleibt unberührt). Der Test meldet sich über die Oberfläche an, prüft die gepackte Auslieferung und öffnet alle festen Seiten
+(aus `web/src/shell/core.tsx` und `modules/*/web/index.ts` gelesen, neue Apps sind ohne Zutun dabei) mit leerer Datenbank. Er fällt
+durch bei einem nicht abgefangenen Fehler im Browser, bei weißer Seite und bei Serverfehlern (5xx) der Schnittstellen. Fachliche
+Abläufe prüft er nicht. Bei Fehlschlag hängt der Bericht `browser-bericht` am Lauf. Lokal: siehe [e2e/README.md](e2e/README.md).
+
 ### Aufbau
 
 ```
