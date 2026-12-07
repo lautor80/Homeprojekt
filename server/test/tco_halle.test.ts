@@ -645,6 +645,53 @@ test('Sammelrechnung: Screenshot in Paperless, erneut lesen per DOKID, Verknüpf
   assert.ok(mock.docs.has(98765), 'fremdes Dokument bleibt');
 });
 
+test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Mannschaft bzw. SG, Gewicht = Einsätze', async () => {
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values
+    ('0000000721', 'Anton', 'Eins', '2015-01-01'), ('0000000722', 'Bernd', 'Zwei', '2015-01-01'),
+    ('0000000724', 'Dieter', 'Vier', '2015-01-01'), ('0000000725', 'Paul', 'Fünf', '2015-01-01')`;
+  await sql`insert into tco.mitgliedera (adrnr, id_nr) values ('0000000721', '28877001'), ('0000000722', '28877002'), ('0000000724', '28877004')`;
+  const sp = (rang: number, name: string, id_nr: string | null) => ({ rang, name, id_nr });
+  const P1 = sp(1, 'Anton Eins', '28877001'), P2 = sp(2, 'Bernd Zwei', '28877002'), P3 = sp(3, 'Gast Spieler', null), P4 = sp(4, 'Dieter Vier', '28877004'), P5 = sp(5, 'Paul Fünf', null);
+  const g = sp(1, 'Gegner X', '28877099');
+  const m = (a: unknown[], b: unknown[]) => ({ a, b, saetze: [[6, 2], [6, 3], [null, null]], wertung: 'gespielt', sieger: null });
+  const daten = {
+    format: '4er', osr: '', zuschauer: null, beginn: '', ende: '', bemerkungen: '',
+    einzel: [m([P1], [g]), m([P2], [g]), m([P3], [g]), m([P4], [g])],
+    doppel: [m([P1, P2], [g, g]), m([P3, P5], [g, g])],
+  };
+  const [w] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
+    ('Winter 2026/27', '2026-11-14', 'Herren 40 Winter Bezirksliga', 'SG Altenkessel/Oberthal 1', 'TV Musterdorf 1') returning id`;
+  const [s] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
+    ('Sommer 2026', '2026-06-06', 'Herren 40 Bezirksliga', 'TC Oberthal 1', 'TV Xdorf 1') returning id`;
+  await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values ('Winter 2026/27', '2026-12-05', 'Herren Winter', 'TC Oberthal 2', 'TV Ydorf 1')`;
+  await sql`insert into tco.sb_berichte (spieltag_id, daten) values (${w.id}, ${sql.json(daten)}), (${s.id}, ${sql.json(daten)})`;
+
+  let r = await call('GET', `${H}/sammel/spieltage`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const t = r.body.find((x: any) => x.id === w.id);
+  assert.ok(t, 'Spieltag der Winterhallenrunde mit SG fehlt');
+  assert.deepEqual([t.eigene, t.spieler, t.einzel, t.doppel], [['SG Altenkessel/Oberthal 1'], 5, 4, 4]);
+  assert.ok(!r.body.some((x: any) => x.id === s.id), 'Sommer-Spieltag gehört nicht zur Winterhallenrunde');
+
+  r = await call('POST', `${H}/sammel/spieltag`, { id: w.id, art: 'beide' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.treffer.map((x: any) => [x.vorschlaege[0]?.key ?? null, x.gewicht, x.einzel, x.doppel]), [
+    ['M:0000000721', 2, 1, 1],     // über die ID-Nr.
+    ['M:0000000722', 2, 1, 1],
+    [null, 2, 1, 1],               // nicht im Verein: neuer Kunde
+    ['M:0000000724', 1, 1, 0],
+    ['M:0000000725', 1, 0, 1],     // ohne ID-Nr. über den Namen
+  ]);
+  assert.match(r.body.treffer[0].zeile, /Anton Eins \(1× Einzel, 1× Doppel\)/);
+  r = await call('POST', `${H}/sammel/spieltag`, { id: w.id, art: 'einzel' });
+  assert.deepEqual(r.body.treffer.map((x: any) => x.gewicht), [1, 1, 1, 1]);
+  r = await call('POST', `${H}/sammel/spieltag`, { id: w.id, art: 'doppel' });
+  assert.deepEqual(r.body.treffer.map((x: any) => x.vorschlaege[0]?.key ?? null), ['M:0000000721', 'M:0000000722', null, 'M:0000000725']);
+  r = await call('POST', `${H}/sammel/spieltag`, { id: s.id });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message ?? JSON.stringify(r.body), /Winterhallenrunde/);
+});
+
 test('Sammelrechnung: bestehende Rechnungen je Person, gezielt anhängen, Splitbuchung', async () => {
   // Groß hat aus dem vorigen Test eine offene Rechnung (In Bearbeitung)
   let r = await call('POST', `${H}/sammel/rechnungen`, { keys: ['M:0000000701', 'M:0000000703', 'M:9999999999'] });
@@ -947,4 +994,32 @@ test('Sonstige Produkte (ab 400) in manueller Position und Belegerfassung: Preis
   });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body.rechnungen.map((x: any) => x.betrag), [50.01, 50]);
+});
+
+test('Job „Hallenbuchungen automatisch zuordnen“: ordnet alle erlaubten offenen Buchungen zu, nicht gespielte bleiben offen', async () => {
+  const { TCO_JOBS } = await import('../../modules/tco/server/jobs.js');
+  // Kopie einer gespielten, abrechenbaren Buchung als offene Buchung eines neuen Kunden
+  await sql.begin(async (tx) => {
+    await tx`create temp table job_b on commit drop as select * from tco.bookings where bid = '0000000503' limit 1`;
+    await tx`update job_b set bid = '0000007401', kunde = 'JOB SPIELER', assigned = ''`;
+    await tx`insert into tco.bookings select * from job_b`;
+  });
+  const vorschau = (await call('GET', `${H}/auto`)).body.find((x: any) => x.kunde === 'JOB SPIELER');
+  assert.ok(vorschau?.buchungen.some((b: any) => b.bid === '0000007401' && b.auswahl), JSON.stringify(vorschau));
+  const zeilen: string[] = [];
+  const ctx = { laufId: 1, manuell: true, von: { id: null, name: 'Admin' }, signal: new AbortController().signal,
+    log: (t: string) => { zeilen.push(t); }, leer: () => undefined };
+  const text = await TCO_JOBS.find((j) => j.id === 'tco.halle.autozuordnung')!.ausfuehren(ctx as never);
+  assert.match(String(text), /\d+ Buchung\(en\) zugeordnet/, zeilen.join('\n'));
+  assert.ok(zeilen.some((z) => z.startsWith('JOB SPIELER: 1 Buchung → neue Rechnung')), zeilen.join('\n'));
+  const [b] = await sql`select coalesce(assigned, '') as a from tco.bookings where bid = '0000007401'`;
+  assert.equal(b.a, 'Y', 'Buchung zugeordnet');
+  const rg = await sql`select betrag::float8 as betrag from tco.rgkopf where kunde = 'JOB SPIELER'`;
+  assert.equal(rg.length, 1, 'eine neue Rechnung');
+  assert.ok(rg[0].betrag > 0);
+  // zweiter Lauf: nichts mehr zu tun
+  zeilen.length = 0;
+  const r2 = await TCO_JOBS.find((j) => j.id === 'tco.halle.autozuordnung')!.ausfuehren(ctx as never);
+  assert.doesNotMatch(String(r2), /JOB SPIELER/);
+  assert.ok(!zeilen.some((z) => z.startsWith('JOB SPIELER')), 'kein zweites Mal zugeordnet');
 });

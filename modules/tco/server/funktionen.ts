@@ -11,6 +11,7 @@ import type { FunktionDef } from '../../../server/src/funktionsschalter.js';
  * useFunktion(id).
  */
 export const F_EP3_IMPORT = 'tco.halle.ep3import';
+export const F_HALLE_AUTO = 'tco.halle.auto';
 export const F_BANKIMPORT = 'tco.fi.bankimport';
 export const F_MANUELL = 'tco.fi.manuell';
 export const F_JT_IMPORT = 'tco.jt.import';
@@ -131,9 +132,9 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
   },
   {
     id: 'tco.halle.sammelrechnung', app: 'Hallenabrechnung', text: 'Rechnung ohne Buchung',
-    beschreibung: 'Rechnungen für mehrere Personen ohne Hallenbuchung anlegen – aus einer Namensliste, einem Foto oder einem Paperless-Dokument.',
+    beschreibung: 'Rechnungen für mehrere Personen ohne Hallenbuchung anlegen – aus einer Namensliste, einem Foto, einem Paperless-Dokument oder einem Spielbericht der Winterhallenrunde (Kosten anteilig der Einsätze).',
     routen: ['GET /halle/sammel/kandidaten', 'POST /halle/sammel/namen', 'POST /halle/sammel/rechnungen', 'POST /halle/sammel/bild',
-      'POST /halle/sammel/dokid', 'POST /halle/sammel/verwerfen', 'POST /halle/sammel'],
+      'POST /halle/sammel/dokid', 'POST /halle/sammel/verwerfen', 'POST /halle/sammel', 'GET /halle/sammel/spieltage', 'POST /halle/sammel/spieltag'],
   },
   {
     id: 'tco.halle.versand', app: 'Hallenabrechnung', text: 'Rechnungen drucken und versenden',

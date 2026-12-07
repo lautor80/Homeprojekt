@@ -224,7 +224,7 @@ flowchart LR
 | finanz | 3 |
 | forecast | 1 |
 | gruppen | 13 |
-| halle | 53 |
+| halle | 55 |
 | haushalt | 28 |
 | index | 6 |
 | instandhaltung | 34 |

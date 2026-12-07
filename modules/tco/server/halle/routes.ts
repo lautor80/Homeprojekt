@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { belegLesen, belegVerwerfen, bildLesen, kandidaten, namenAbgleichen, rechnungenZuPersonen, sammelRechnungen } from './sammel.js';
+import { belegLesen, belegVerwerfen, bildLesen, kandidaten, namenAbgleichen, rechnungenZuPersonen, sammelRechnungen, sammelSpieltage, spieltagPersonen } from './sammel.js';
 import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
@@ -232,6 +232,15 @@ export async function halleRoutes(app: FastifyInstance) {
     const { dokid } = z.object({ dokid: z.coerce.number().int().positive('Bitte eine DOKID angeben.') }).parse(req.body);
     const r = await belegLesen(await vereinLesen(), dokid);
     return { ...r, treffer: namenAbgleichen(r.text, await kandidaten(DB)) };
+  });
+
+  /** Spieltage der Winterhallenrunde mit Spielbericht (eigene Mannschaft bzw. SG) – Kosten anteilig der Einsätze verteilen */
+  app.get('/halle/sammel/spieltage', { preHandler: requireAuth(P_HALLE.edit) }, async () => sammelSpieltage(DB));
+
+  /** Spieler eines Spieltags mit ihren Einsätzen (Einzel und Doppel bzw. nur eines) als Gewicht für die Aufteilung */
+  app.post('/halle/sammel/spieltag', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
+    const { id, art } = z.object({ id: z.coerce.number().int().positive('Bitte einen Spieltag wählen.'), art: z.enum(['beide', 'einzel', 'doppel']).default('beide') }).parse(req.body);
+    return spieltagPersonen(DB, id, art);
   });
 
   /** Sammelrechnung verworfen: neu abgelegten, nicht verknüpften Beleg wieder löschen */

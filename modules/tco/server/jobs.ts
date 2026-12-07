@@ -1,6 +1,6 @@
 import type { JobDef, JobKontext } from '../../../server/src/job-typen.js';
 import { appAktiv, funktionAktiv, modulId } from '../../../server/src/funktionsschalter.js';
-import { F_EP3_IMPORT, F_ROLLENABGLEICH } from './funktionen.js';
+import { F_EP3_IMPORT, F_HALLE_AUTO, F_ROLLENABGLEICH } from './funktionen.js';
 
 /**
  * Jobs des Vereinsmoduls (Administration → System → Jobs): jeder automatische Lauf und jede Stapelfunktion, die ohne
@@ -56,6 +56,16 @@ function nichts(ctx: JobKontext, t: string): string {
 const db = () => import('../../../server/src/db.js');
 const aenderung = (ctx: JobKontext, action: string, reason?: string) => ({ userId: ctx.von.id, username: ctx.von.name, action, reason });
 const n = (z: number, eins: string, mehr: string) => `${z} ${z === 1 ? eins : mehr}`;
+
+/**
+ * Automatische Zuordnung als Job: aus der Vorschau genau die Buchungen, die der Dialog vorauswählt (`auswahl` – gespielt,
+ * ohne Preisfehler), mit dem vorgeschlagenen Ziel (offene Rechnung „In Bearbeitung“, sonst NEU). Ohne Datenbank testbar.
+ */
+export function autoErlaubt(vorschau: { kunde: string; ziel: string; buchungen: { bid: string; datum: string; auswahl: boolean }[] }[]) {
+  return vorschau
+    .map((k) => ({ kunde: k.kunde, ziel: k.ziel || 'NEU', buchungen: k.buchungen.filter((b) => b.auswahl).map((b) => ({ bid: b.bid, datum: b.datum })) }))
+    .filter((k) => k.buchungen.length > 0);
+}
 
 export const TCO_JOBS: JobDef[] = [
   // ---------------------------------------------------------------- bisher setInterval/setTimeout in den Routen
@@ -263,6 +273,32 @@ export const TCO_JOBS: JobDef[] = [
       const zr = zeitraumDerBuchungen(j.bookings_csv);
       ctx.log(zr ? `Buchungen vom ${dat(zr.von)} bis ${dat(zr.bis)} geliefert` : 'keine Buchungen geliefert');
       return `${n(ok, 'Datei', 'Dateien')} übernommen${fehler ? `, ${fehler} mit Fehler` : ''}${zr ? ` (Buchungen ${dat(zr.von)}–${dat(zr.bis)})` : ''}.`;
+    },
+  },
+  {
+    id: 'tco.halle.autozuordnung',
+    text: 'Hallenbuchungen automatisch zuordnen',
+    beschreibung: 'Ordnet alle erlaubten offenen Hallenbuchungen den Rechnungen zu – wie „Automatisch zuordnen“ in der Hallenabrechnung mit der '
+      + 'Vorauswahl dort: nur bereits gespielte Termine ohne Preisfehler, Ziel ist die offene Rechnung „In Bearbeitung“ des Kunden, sonst eine '
+      + 'neue Rechnung. Ruht, wenn die Funktion „Automatisch zuordnen“ abgeschaltet ist.',
+    bereich: 'Tennishalle → Hallenabrechnung',
+    standardPlan: { art: 'taeglich', uhrzeit: '06:05', wochentage: [] },
+    standardEingeplant: false,
+    recht: 'tco.halle:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Hallenabrechnung') ?? funktionAus(F_HALLE_AUTO, 'Automatisch zuordnen'));
+      if (aus) return aus;
+      const { DB, vereinLesen } = await import('./verein.js');
+      const { autoVorschau, autoBuchen } = await import('./halle/daten.js');
+      const { withChange } = await db();
+      const v = await vereinLesen();
+      const liste = autoErlaubt(await autoVorschau(DB, v));
+      if (!liste.length) return nichts(ctx, 'Keine offene Hallenbuchung, die sich jetzt zuordnen lässt.');
+      if (ctx.signal.aborted) { ctx.log('Abgebrochen vor dem Zuordnen.', 'warnung'); return 'Abgebrochen.'; }
+      const r = await withChange(aenderung(ctx, 'AUTO_ZUORDNUNG', 'Job'), (tx) => autoBuchen(tx, v, liste));
+      for (const k of liste) ctx.log(`${k.kunde}: ${n(k.buchungen.length, 'Buchung', 'Buchungen')} → ${k.ziel === 'NEU' ? 'neue Rechnung' : k.ziel}`);
+      ctx.log(r.text, /übersprungen|Gesperrte/.test(r.text) ? 'warnung' : 'info');
+      return r.text;
     },
   },
   {

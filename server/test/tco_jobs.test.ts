@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TCO_JOBS } from '../../modules/tco/server/jobs.js';
+import { TCO_JOBS, autoErlaubt } from '../../modules/tco/server/jobs.js';
 import { appId, modulId, schalterSetzen, schalterZustand } from '../src/funktionsschalter.js';
 import type { JobKontext, JobStufe } from '../src/job-typen.js';
 
@@ -58,7 +58,7 @@ test('tco-Jobs: Ausführungsrecht ist ein vorhandenes Recht, die bisherigen Läu
   }
   assert.equal(TCO_JOBS.find((x) => x.id === 'tco.mahnung.automatik')!.recht, 'tco.mahnung:execute');
   // neu angemeldete Knopf-Funktionen ändern den Betrieb nicht: nicht eingeplant
-  for (const id of ['tco.jt.ferien', 'tco.halle.ep3import', 'tco.eingang.mailabruf']) {
+  for (const id of ['tco.jt.ferien', 'tco.halle.ep3import', 'tco.eingang.mailabruf', 'tco.halle.autozuordnung']) {
     assert.equal(TCO_JOBS.find((x) => x.id === id)?.standardEingeplant, false, `${id}: nur von Hand bzw. bewusst einplanen`);
   }
 });
@@ -94,6 +94,8 @@ test('Funktionsschalter: abgeschaltete App läuft nach Plan nicht (Lauf verworfe
     ['tco.rundschreiben.wiederaufnahme', ['tco.rundschreiben.versand']],
     ['tco.jt.ferien', [appId('tco', 'Abrechnung Jugendtraining')]],
     ['tco.halle.ep3import', ['tco.halle.ep3import']],
+    ['tco.halle.autozuordnung', ['tco.halle.auto']],
+    ['tco.halle.autozuordnung', [appId('tco', 'Hallenabrechnung')]],
     ['tco.eingang.mailabruf', [appId('tco', 'Dokumenteneingang')]],
   ];
   for (const [id, ids] of faelle) {
@@ -109,4 +111,19 @@ test('Funktionsschalter: abgeschaltete App läuft nach Plan nicht (Lauf verworfe
     assert.deepEqual(hand.zeilen.map((z) => z.stufe), ['warnung'], `${id}: eine Protokollzeile von Hand`);
   }
   aus([]);
+});
+
+test('Job „Hallenbuchungen automatisch zuordnen“: nur erlaubte Buchungen (Vorauswahl des Dialogs) mit vorgeschlagenem Ziel', () => {
+  const b = (bid: string, auswahl: boolean) => ({ bid, datum: '2026-11-0' + bid, auswahl });
+  assert.deepEqual(autoErlaubt([
+    { kunde: 'MEIER', ziel: 'RG-1', buchungen: [b('1', true), b('2', false), b('3', true)] },   // 2: noch nicht gespielt bzw. Preisfehler
+    { kunde: 'MUSTER', ziel: '', buchungen: [b('4', true)] },                                   // ohne Ziel: neue Rechnung
+    { kunde: 'NIX', ziel: 'NEU', buchungen: [b('5', false)] },                                  // nichts Erlaubtes: entfällt
+  ]), [
+    { kunde: 'MEIER', ziel: 'RG-1', buchungen: [{ bid: '1', datum: '2026-11-01' }, { bid: '3', datum: '2026-11-03' }] },
+    { kunde: 'MUSTER', ziel: 'NEU', buchungen: [{ bid: '4', datum: '2026-11-04' }] },
+  ]);
+  const j = TCO_JOBS.find((x) => x.id === 'tco.halle.autozuordnung');
+  assert.equal(j?.recht, 'tco.halle:edit');
+  assert.equal(j?.bereich, 'Tennishalle → Hallenabrechnung');
 });
