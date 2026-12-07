@@ -765,7 +765,7 @@ function DokumentKarte({ d, waehlbar, gewaehlt, onWahl, vorschau, herunterladen,
         <Text style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={name}>{name}</Text>
       </div>
       <Text className="portal-muted portal-small">
-        {groesse(d.groesse)} · {d.rolle === 'original' ? 'bleibt im Portal, wird nicht abgelegt' : STATUS_TEXT[d.status] ?? d.status}{d.ziel ? ` · Ziel ${d.ziel === 'lokal' ? 'Ablageordner' : d.ziel === 'paperless' ? 'Paperless' : d.ziel}` : ''}
+        {groesse(d.groesse)} · {d.rolle === 'original' ? (vorhanden ? 'bleibt im Portal, wird nicht abgelegt' : 'Original im Portal gelöscht – seine Teile sind abgelegt bzw. ignoriert') : STATUS_TEXT[d.status] ?? d.status}{d.ziel ? ` · Ziel ${d.ziel === 'lokal' ? 'Ablageordner' : d.ziel === 'paperless' ? 'Paperless' : d.ziel}` : ''}
       </Text>
       {d.rolle && (
         <div><ObjectStatus state={d.rolle === 'rechnung' ? 'Information' : 'None'} inverted={d.rolle === 'rechnung'}>{ROLLE_TEXT[d.rolle] ?? d.rolle}</ObjectStatus></div>

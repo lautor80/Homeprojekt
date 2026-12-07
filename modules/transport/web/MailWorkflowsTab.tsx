@@ -176,7 +176,7 @@ export function MailWorkflowsTab() {
                         onChange={(x) => ein('firmierungPruefen')(x.target.checked)} />
               <Text className="portal-muted" style={{ fontSize: 'var(--sapFontSmallSize)' }}>
                 Beides braucht die Texterkennung. Aufgeteilt wird ohne Rückfrage nur, wenn jede Seite eindeutig ist – sonst steht im Posteingang
-                „Aufteilen…“ mit Vorschlag. Das Original bleibt immer unverändert im Portal; E-Rechnungen (ZUGFeRD/XRechnung) werden nie zerlegt.
+                „Aufteilen…“ mit Vorschlag. Das Original bleibt unverändert im Portal, solange einer seiner Teile dort liegt; E-Rechnungen (ZUGFeRD/XRechnung) werden nie zerlegt.
               </Text>
             </FlexBox>
           </FieldBox>
@@ -226,7 +226,8 @@ export function MailWorkflowsTab() {
                         onChange={(x) => ein('paperlessLoeschen')(x.target.checked)} />
               <Text className="portal-muted portal-small">
                 Gelöscht wird erst, wenn Paperless das Dokument bestätigt. Vorschau und Herunterladen holen die Datei danach aus Paperless.
-                Dateien im Ablageordner und die Originale aufgeteilter PDFs liegen nicht in Paperless und bleiben.
+                Das Original eines aufgeteilten PDFs wird mitgelöscht, sobald keiner seiner Teile mehr im Portal liegt. Was nicht in
+                Paperless liegt (mit Ablageziel „Lokal“ in den Ordner des PCs geschriebene Dateien, Dubletten), bleibt nach der Regel darüber.
               </Text>
             </FlexBox>
           </FieldBox>
@@ -251,6 +252,11 @@ export function MailWorkflowsTab() {
               <Text className="portal-muted" style={{ display: 'block' }}>
                 Zugeordnet und aufbewahrt (Herunterladen, „Erneut ablegen“): {mb(speicher.aufbewahrtBytes ?? 0)} MB in {speicher.aufbewahrtDateien} Datei(en)
                 {speicher.aufbewahrenDauerhaft === false ? ` – werden nach ${speicher.aufbewahrenTage ?? 90} Tagen gelöscht.` : ' – dauerhaft.'}
+              </Text>
+            )}
+            {!!speicher.originalDateien && (
+              <Text className="portal-muted" style={{ display: 'block' }}>
+                Originale aufgeteilter PDFs: {mb(speicher.originalBytes ?? 0)} MB in {speicher.originalDateien} Datei(en) – bleiben, solange einer ihrer Teile im Portal liegt.
               </Text>
             )}
             {!!speicher.paperlessDateien && (

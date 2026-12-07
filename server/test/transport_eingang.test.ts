@@ -613,8 +613,7 @@ test('Nummernsuche zuerst: Rechnungsnummer mit Fundstellen, Vorrang vor dem Abse
   assert.deepEqual([v.auftragsnr, v.kandidaten], [null, []]);
 });
 
-test('Paperless: abgelegte Dateien im Portal löschen – erst nach Bestätigung, Abruf aus Paperless, Bestand, Auftrag ändern, Original bleibt', ohneDb, async () => {
-  const V = await import('../../modules/transport/server/eingang/verarbeitung.js');
+test('Paperless: abgelegte Dateien im Portal löschen – erst nach Bestätigung, Abruf aus Paperless, Bestand, Auftrag ändern, Original geht mit dem letzten Teil', ohneDb, async () => {
   const ablegen = (vorgang: number, auftragsnr: string) => admin('POST', `${T}/eingang/vorgaenge/${vorgang}/ablegen`, { auftragsnr });
   const zeilen = (vorgang: number) => sql`select id::int as id, datei, status, inhalt is not null as inhalt, paperless_id from transport.eing_dokumente where vorgang_id = ${vorgang} order by id`;
 
@@ -639,7 +638,7 @@ test('Paperless: abgelegte Dateien im Portal löschen – erst nach Bestätigung
   await einstellen({ ablageziel: 'paperless', mailAlsPdf: false, paperlessLoeschen: true });
   const r = await admin('POST', `${T}/eingang/speicher/aufraeumen`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.geloescht, s0.paperlessDateien - 1);
+  assert.equal(r.body.geloescht - r.body.originale, s0.paperlessDateien - 1);
   assert.equal(r.body.offen, 1);
   assert.match(r.body.text, /liegen in Paperless/);
   assert.match(r.body.text, /1 Datei\(en\) bleiben im Portal/);
@@ -689,25 +688,30 @@ test('Paperless: abgelegte Dateien im Portal löschen – erst nach Bestätigung
   const [hw] = await sql`select hinweis from transport.eing_dokumente where vorgang_id = ${e.body.vorgang} and status = 'dublette'`;
   assert.match(hw.hinweis, /Liegt bereits in Paperless \(Dokument 66\) – mit Auftrag 2099_9002 verknüpft\./);
 
-  // Original eines aufgeteilten PDFs liegt nicht in Paperless: es bleibt, auch wenn seine Teile nur noch in Paperless liegen
+  // Original eines aufgeteilten PDFs: bleibt, solange ein Teil im Portal liegt – liegen alle Teile nur noch in Paperless, geht es mit
   const [o] = await sql`insert into transport.eing_dokumente (vorgang_id, datei, mime, groesse, inhalt, status, rolle)
                         values (${a.body.vorgang}, 'Original-plx.pdf', 'application/pdf', 10, ${b64('%PDF-1.4 Original plx')}, 'ignoriert', 'original') returning id::int as id`;
   const [teil] = await sql`insert into transport.eing_dokumente (vorgang_id, datei, mime, groesse, status, ziel, paperless_id, rolle, teil_von, bearbeitet_am)
                            values (${a.body.vorgang}, 'Original-plx – Rechnung.pdf', 'application/pdf', 5, 'abgelegt', 'paperless', 77, 'rechnung', ${o.id}, now()) returning id::int as id`;
+  const [teil2] = await sql`insert into transport.eing_dokumente (vorgang_id, datei, mime, groesse, inhalt, status, rolle, teil_von)
+                            values (${a.body.vorgang}, 'Original-plx – Ablieferbelege.pdf', 'application/pdf', 5, ${b64('%PDF-1.4 Ablieferbelege plx')}, 'neu', 'ablieferbeleg', ${o.id}) returning id::int as id`;
   const original = async () => (await sql`select inhalt is not null as inhalt from transport.eing_dokumente where id = ${o.id}`)[0].inhalt;
-  const g = await ext(key, 'POST', `${T}/eingang/mail`, mail({ message_id: '<m-plx-5@k>', betreff: 'Newsletter plx', anhaenge: [pdf('werbung-plx.pdf', 'Werbung plx')] }));
-  assert.equal((await admin('POST', `${T}/eingang/vorgaenge/${g.body.vorgang}/ignorieren`)).status, 200);
-  assert.equal(await original(), true, 'dauerhaft: Teil in Paperless hält das Original');
-  // Aufbewahrung nach Tagen: das Original geht erst, wenn die Frist des Teils abgelaufen ist (wie ohne den Schalter)
-  await einstellen({ ablageziel: 'paperless', mailAlsPdf: false, paperlessLoeschen: true, aufbewahrenDauerhaft: false, aufbewahrenTage: 30 });
-  await V.aufbewahrungAufraeumen();
-  assert.equal(await original(), true, 'Frist läuft noch');
-  await sql`update transport.eing_dokumente set bearbeitet_am = now() - interval '40 days' where id = ${teil.id}`;
-  await V.aufbewahrungAufraeumen();
-  assert.equal(await original(), false, 'Frist abgelaufen');
+  const o0 = (await admin('GET', `${T}/eingang/speicher`)).body.originalDateien as number;
+  assert.ok(o0 >= 1, 'Originale im Portal werden ausgewiesen');
+  let x = await admin('POST', `${T}/eingang/speicher/aufraeumen`);
+  assert.deepEqual([x.body.originale, await original()], [0, true], 'ein Teil liegt noch im Portal (offen)');
+  // der zweite Teil wird in Paperless abgelegt (Bestand mit Inhalt) – das Aufräumen löscht ihn nach der Bestätigung und danach das Original
+  await sql`update transport.eing_dokumente set status = 'abgelegt', ziel = 'paperless', paperless_id = 78, bearbeitet_am = now() where id = ${teil2.id}`;
+  x = await admin('POST', `${T}/eingang/speicher/aufraeumen`);
+  assert.deepEqual([x.body.geloescht, x.body.originale, await original()], [2, 1, false], JSON.stringify(x.body));
+  assert.match(x.body.text, /1 Original\(e\) aufgeteilter PDFs/);
+  assert.equal(x.body.speicher.originalDateien, o0 - 1);
+  // am Original selbst: nicht mehr abrufbar (liegt nicht in Paperless), die Teile kommen aus Paperless
+  assert.equal((await admin('GET', `${T}/eingang/dokumente/${o.id}/datei`)).status, 404);
+  assert.equal((await admin('GET', `${T}/eingang/dokumente/${teil2.id}/datei`)).body, '%PDF-1.4 aus Paperless 78');
 
   mock.weg.clear();
   mock.dubletten.clear();
-  await sql`delete from transport.eing_dokumente where id in (${o.id}, ${teil.id})`;
+  await sql`delete from transport.eing_dokumente where id in (${teil.id}, ${teil2.id}, ${o.id})`;
   await einstellen({});
 });

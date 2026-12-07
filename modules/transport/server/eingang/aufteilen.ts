@@ -1,6 +1,6 @@
 /**
  * Euroflex Posteingang – PDF von Hand aufteilen, Aufteilung zurücknehmen, Seitenvorschlag (Prüfliste, „Aufteilen…“).
- * Geteilt wird nur, solange noch kein Teil am Auftrag liegt. Das Original bleibt immer unverändert im Portal.
+ * Geteilt wird nur, solange noch kein Teil am Auftrag liegt. Das Original bleibt dabei unverändert im Portal (gelöscht wird es erst, wenn keiner seiner Teile mehr dort liegt).
  * Regeln: rechnungspruefung.ts; Werkzeuge: rechnung.ts. Doku: docs/euroflex-mailworkflows.md, „Eingangsrechnungen“.
  */
 import { sql } from '../../../../server/src/db.js';

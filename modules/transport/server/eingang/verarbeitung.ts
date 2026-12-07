@@ -40,9 +40,8 @@ import {
 
 /** Name für automatische Bearbeitung (n8n-Lieferung, Neubewertung ohne Benutzer) */
 export const SYSTEM = 'Posteingang (automatisch)';
-/** SQL: das Dokument liegt in Paperless (wie inPaperless in aufbewahrung.ts) – ohne Alias bzw. für den Alias t */
+/** SQL: das Dokument liegt in Paperless (wie inPaperless in aufbewahrung.ts) */
 const inPaperlessSql = () => sql`(status = any(${[...IN_PAPERLESS_STATUS]}) and ziel = 'paperless' and paperless_id is not null)`;
-const inPaperlessSqlT = () => sql`(t.status = any(${[...IN_PAPERLESS_STATUS]}) and t.ziel = 'paperless' and t.paperless_id is not null)`;
 const MAX_TEXT = 200_000;
 const MAX_OCR = 200_000;
 /** größere Dateien werden nicht gelesen (Laufzeit) */
@@ -459,18 +458,16 @@ export async function firmierungMelden(vorgangId: number | string, entwurf: bool
 }
 
 /**
- * Originale aufgeteilter PDFs löschen, sobald keiner ihrer Teile mehr einen Inhalt im Portal hat (ignoriert bzw. Aufbewahrung
- * abgelaufen). Ein Teil, der in Paperless liegt, hält das Original so lange, wie die Aufbewahrung den Teil selbst gehalten hätte
- * (dauerhaft: immer) – das Original liegt nicht in Paperless und fällt deshalb nie unter „paperlessLoeschen“.
+ * Originale aufgeteilter PDFs löschen, sobald keiner ihrer Teile mehr einen Inhalt im Portal hat: ignoriert, Aufbewahrung
+ * abgelaufen oder – mit „paperlessLoeschen“ – in Paperless abgelegt und deshalb im Portal gelöscht. Solange auch nur ein Teil
+ * noch im Portal liegt (offen, von Paperless nicht bestätigt), bleibt das Original. Liefert die Zahl der gelöschten Originale.
  */
-async function originaleAufraeumen(): Promise<void> {
-  const tage = loeschenNachTagen((await workflowEinstellungen()).eingang);
-  await sql`
+async function originaleAufraeumen(): Promise<number> {
+  const r = await sql`
     update transport.eing_dokumente o set inhalt = null
      where o.rolle = 'original' and o.inhalt is not null
-       and not exists (select 1 from transport.eing_dokumente t where t.teil_von = o.id and t.inhalt is not null)
-       and not exists (select 1 from transport.eing_dokumente t where t.teil_von = o.id and ${inPaperlessSqlT()}
-                          ${tage === null ? sql`` : sql`and t.bearbeitet_am >= now() - make_interval(days => ${tage})`})`;
+       and not exists (select 1 from transport.eing_dokumente t where t.teil_von = o.id and t.inhalt is not null)`;
+  return r.count;
 }
 
 /** E-Mail von n8n annehmen, zuordnen und – wenn eindeutig – ablegen. Antwort laut Vertrag: Vorgang, Status, Auftrag, Ordner. */
@@ -811,6 +808,8 @@ export interface SpeicherStand {
   bytes: number; dateien: number; warnungMb: number; warnung: boolean; aufbewahrtBytes: number; aufbewahrtDateien: number; aufbewahrenTage: number; aufbewahrenDauerhaft: boolean;
   /** davon (aufbewahrt*) liegen auch in Paperless – mit „paperlessLoeschen“ werden sie im Portal gelöscht */
   paperlessBytes: number; paperlessDateien: number; paperlessLoeschen: boolean;
+  /** Originale aufgeteilter PDFs, die noch im Portal liegen (zählen weder zu bytes noch zu aufbewahrt*) */
+  originalBytes: number; originalDateien: number;
 }
 export async function speicherStand(): Promise<SpeicherStand> {
   const erledigt = [...ZUGEORDNET_ERLEDIGT];
@@ -818,7 +817,8 @@ export async function speicherStand(): Promise<SpeicherStand> {
     select coalesce(sum(groesse) filter (where status <> all(${erledigt}) and rolle is distinct from 'original'), 0)::bigint as bytes,
            (count(*) filter (where status <> all(${erledigt}) and rolle is distinct from 'original'))::int as dateien,
            coalesce(sum(groesse) filter (where status = any(${erledigt})), 0)::bigint as abytes, (count(*) filter (where status = any(${erledigt})))::int as adateien,
-           coalesce(sum(groesse) filter (where ${inPaperlessSql()}), 0)::bigint as pbytes, (count(*) filter (where ${inPaperlessSql()}))::int as pdateien
+           coalesce(sum(groesse) filter (where ${inPaperlessSql()}), 0)::bigint as pbytes, (count(*) filter (where ${inPaperlessSql()}))::int as pdateien,
+           coalesce(sum(groesse) filter (where rolle = 'original'), 0)::bigint as obytes, (count(*) filter (where rolle = 'original'))::int as odateien
       from transport.eing_dokumente where inhalt is not null`;
   const e = (await workflowEinstellungen()).eingang;
   const warnungMb = e.speicherWarnungMb;
@@ -827,6 +827,7 @@ export async function speicherStand(): Promise<SpeicherStand> {
     bytes, dateien: Number(r.dateien), warnungMb, warnung: speicherWarnung(bytes, warnungMb),
     aufbewahrtBytes: Number(r.abytes), aufbewahrtDateien: Number(r.adateien), aufbewahrenTage: e.aufbewahrenTage, aufbewahrenDauerhaft: e.aufbewahrenDauerhaft,
     paperlessBytes: Number(r.pbytes), paperlessDateien: Number(r.pdateien), paperlessLoeschen: e.paperlessLoeschen,
+    originalBytes: Number(r.obytes), originalDateien: Number(r.odateien),
   };
 }
 
@@ -866,18 +867,23 @@ export async function aufbewahrungAufraeumen(): Promise<number> {
       if (r.offen) paperlessWieder = Date.now() + PAPERLESS_PAUSE_MS;
     } catch { paperlessWieder = Date.now() + PAPERLESS_PAUSE_MS; /* Paperless nicht eingerichtet: später erneut */ }
   }
-  return n + await abgelaufeneLoeschen(e);
+  n += await abgelaufeneLoeschen(e);
+  // auch ohne neuen Paperless-Durchgang: Teile werden schon bei der Ablage gelöscht – dann ist das Original fällig
+  if (originaleFaellig(e)) await originaleAufraeumen();
+  return n;
 }
 
-/** Aufbewahrung nach Tagen: erledigte Inhalte nach Ablauf löschen (nie bei dauerhafter Aufbewahrung), danach verwaiste Originale */
+/** Aufbewahrung nach Tagen: erledigte Inhalte nach Ablauf löschen (nie bei dauerhafter Aufbewahrung) */
 async function abgelaufeneLoeschen(e: Aufbewahrung): Promise<number> {
   const tage = loeschenNachTagen(e);
   if (tage === null) return 0;
   const r = await sql`update transport.eing_dokumente set inhalt = null
                         where status = any(${[...ZUGEORDNET_ERLEDIGT]}) and inhalt is not null and bearbeitet_am < now() - make_interval(days => ${tage})`;
-  await originaleAufraeumen();
   return r.count;
 }
+
+/** Können Teile ihren Inhalt durch die Aufbewahrung verlieren (Frist oder „paperlessLoeschen“)? Dann sind verwaiste Originale mit aufzuräumen. */
+const originaleFaellig = (e: Aufbewahrung): boolean => !!e.paperlessLoeschen || loeschenNachTagen(e) !== null;
 
 /**
  * Bestand: Inhalte im Portal löschen, deren Dokument in Paperless liegt. Gelöscht wird erst, nachdem Paperless das Dokument
@@ -916,7 +922,7 @@ export async function paperlessAufraeumen(): Promise<{ geloescht: number; offen:
 }
 
 /** „Jetzt aufräumen“ (Einstellungen, nach dem Sichern): Paperless-Bestand sofort prüfen, ohne Pause; dazu die übliche Aufbewahrung */
-export async function jetztAufraeumen(): Promise<{ geloescht: number; offen: number; text: string }> {
+export async function jetztAufraeumen(): Promise<{ geloescht: number; originale: number; offen: number; text: string }> {
   const e = (await workflowEinstellungen()).eingang;
   let pl = { geloescht: 0, offen: 0 };
   if (e.paperlessLoeschen) {
@@ -924,12 +930,18 @@ export async function jetztAufraeumen(): Promise<{ geloescht: number; offen: num
     paperlessWieder = pl.offen ? Date.now() + PAPERLESS_PAUSE_MS : 0;
   }
   const rest = await abgelaufeneLoeschen(e);
-  const geloescht = pl.geloescht + rest;
+  // Originale aufgeteilter PDFs, deren Teile jetzt alle nicht mehr im Portal liegen
+  const originale = originaleFaellig(e) ? await originaleAufraeumen() : 0;
+  const geloescht = pl.geloescht + rest + originale;
+  const davon = [
+    pl.geloescht ? `${pl.geloescht} liegen in Paperless und werden bei Bedarf von dort geladen` : '',
+    originale ? `${originale} Original(e) aufgeteilter PDFs, deren Teile nicht mehr im Portal liegen` : '',
+  ].filter(Boolean);
   const text = [
-    geloescht ? `${geloescht} Datei(en) im Portal gelöscht${pl.geloescht ? ` – ${pl.geloescht} davon liegen in Paperless und werden bei Bedarf von dort geladen` : ''}.` : 'Nichts zu löschen.',
+    geloescht ? `${geloescht} Datei(en) im Portal gelöscht${davon.length ? ` – davon: ${davon.join('; ')}` : ''}.` : 'Nichts zu löschen.',
     pl.offen ? `${pl.offen} Datei(en) bleiben im Portal: Paperless hat das Dokument nicht bestätigt (Papierkorb, gelöscht oder nicht erreichbar).` : '',
   ].filter(Boolean).join(' ');
-  return { geloescht, offen: pl.offen, text };
+  return { geloescht, originale, offen: pl.offen, text };
 }
 
 // ---------------------------------------------------------------- „Jetzt abrufen“ (n8n)
