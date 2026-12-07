@@ -4,6 +4,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
@@ -14,6 +15,8 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
+const { pushTransport } = await import('../src/lib/push.js');
+const { entschluesseln } = await import('../src/lib/webpush.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 function client() {
@@ -1095,9 +1098,27 @@ test('Platzverwaltung → Belegung: Termin ändern und kopieren (#11)', async ()
   await admin('DELETE', `${A}/feste/${fid}`);
 });
 
-test('Halle verschlossen (#11): Hinweis ohne Hallenschlüssel, Arbeitsvorrat für den Hallenwart, Einzelbuchungen heute', async () => {
+test('Halle verschlossen (#11): Hinweis ohne Hallenschlüssel, Push und Arbeitsvorrat für den Hallenwart, Einzelbuchungen heute', async () => {
   await sql`delete from tco.schluessel where adrnr in (${ANNA}, ${BERT})`;
   const d = tag(5);
+  // Handy des Hallenwarts (hier: Admin) – der Versand an den Push-Dienst wird abgefangen und entschlüsselt
+  const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
+  const handy = { endpoint: 'https://fcm.googleapis.com/fcm/send/hallenwart-handy', name: 'hallenwart-handy',
+    keys: { p256dh: ecdh.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } };
+  let post: { titel: string; text: string; pfad: string; art: string }[] = [];
+  pushTransport(async (a) => {
+    const n = JSON.parse(entschluesseln(a.rumpf, { ...handy.keys, privat: ecdh.getPrivateKey().toString('base64url') }).toString());
+    // nur diese Art mitzählen – verzögerte Hinweise aus früheren Tests gehören nicht hierher
+    if (n.art === 'tco:HALLE_AUFSPERREN') post.push(n);
+    return 201;
+  });
+  const warten = async (bis: () => boolean, ms = 3000) => { const ende = Date.now() + ms; while (!bis() && Date.now() < ende) await new Promise((x) => setTimeout(x, 20)); };
+  const ruhe = () => new Promise((x) => setTimeout(x, 300));
+  assert.equal((await admin('POST', '/api/push/geraet', handy)).status, 200);
+  // die Art steht nur bei denen in den Einstellungen, die für andere buchen dürfen (Hallenwart) – nicht beim Mitglied
+  const arten = async (c: typeof admin) => ((await c('GET', '/api/push')).body.arten as { id: string; gruppe: string }[]);
+  assert.deepEqual((await arten(admin)).filter((x) => x.id === 'tco:HALLE_AUFSPERREN').map((x) => x.gruppe), ['Halle']);
+  assert.ok(!(await arten(anna)).some((x) => x.id === 'tco:HALLE_AUFSPERREN'));
   // ohne Schlüssel: Hinweis im Kalender und bei der Buchungsbestätigung
   let r = await anna('GET', `${P}/tag?datum=${d}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -1106,10 +1127,17 @@ test('Halle verschlossen (#11): Hinweis ohne Hallenschlüssel, Arbeitsvorrat fü
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const ohne = r.body.bid;
   assert.match(r.body.hinweis, /verschlossen/);
-  // Freiplatz: kein Hinweis
+  // … und der Hallenwart bekommt es sofort aufs Handy: wer, wann – Antippen öffnet den Tag in „Platz buchen“
+  await warten(() => post.length > 0);
+  await ruhe();
+  assert.deepEqual(post, [{ titel: 'Halle aufsperren', text: `Anna Spielerin · ${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)} 19:00–20:00 Uhr · kein Hallenschlüssel`,
+    pfad: `/tco/platz-buchen?datum=${d}`, art: 'tco:HALLE_AUFSPERREN' }]);
+  // Freiplatz: kein Hinweis, keine Nachricht
   r = await anna('POST', `${P}/buchungen`, { platz_id: platz1Id, datum: d, von: '19:00', bis: '20:00' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.hinweis, undefined);
+  await ruhe();
+  assert.equal(post.length, 1);
 
   // Arbeitsvorrat: Tag „Hallenwart“ für die Buchung ohne Schlüssel, Zahl der heute erfassten Hallen-Einzelbuchungen
   r = await admin('GET', '/api/m/tco/dashboard/arbeitsvorrat');
@@ -1158,6 +1186,27 @@ test('Halle verschlossen (#11): Hinweis ohne Hallenschlüssel, Arbeitsvorrat fü
   assert.equal(r.body.hallenhinweis, null);
   r = await admin('GET', '/api/m/tco/dashboard/arbeitsvorrat');
   assert.ok(!r.body.some((a: any) => a.key === `HALLENWART:${ohne}:${d}`));
+  // mit Schlüssel dieselbe Zeit neu gebucht: kein Hinweis, keine Nachricht an den Hallenwart
+  await sql`delete from tco.bookings where bid = ${ohne}`;
+  post = [];
+  r = await anna('POST', `${P}/buchungen`, { platz_id: halleId, datum: d, von: '19:00', bis: '20:00' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.hinweis, undefined);
+  await ruhe();
+  assert.deepEqual(post, []);
+  // abgewählte Art: ohne Schlüssel wieder der Hinweis, aber keine Nachricht mehr
+  await sql`delete from tco.bookings where bid = ${r.body.bid}`;
+  await sql`delete from tco.schluessel where adrnr = ${ANNA}`;
+  assert.equal((await admin('PUT', '/api/push/arten', { aus: ['tco:HALLE_AUFSPERREN'] })).status, 200);
+  r = await anna('POST', `${P}/buchungen`, { platz_id: halleId, datum: d, von: '19:00', bis: '20:00' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.hinweis, /verschlossen/);
+  await ruhe();
+  assert.deepEqual(post, []);
+  await sql`insert into tco.schluessel (adrnr, counter, ausgabe) values (${ANNA}, 'H1', ${tag(0)})`;
+  pushTransport();
+  await sql`delete from core.push_abwahl where art = 'tco:HALLE_AUFSPERREN'`;
+  await sql`delete from core.push_geraete where endpoint = ${handy.endpoint}`;
   await sql`update tco.schluessel set ruecknahme = ${tag(4)} where adrnr = ${ANNA}`;
   assert.match((await anna('GET', `${P}/tag?datum=${d}`)).body.hallenhinweis, /verschlossen/);
   await sql`insert into tco.schluessel (adrnr, counter, ausgabe) values (${BERT}, 'H2', ${tag(6)})`;
