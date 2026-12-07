@@ -197,7 +197,7 @@ flowchart LR
 | baukasten | 7 |
 | beitraege | 8 |
 | checklisten | 20 |
-| clubhaus | 19 |
+| clubhaus | 23 |
 | core:admin | 17 |
 | core:apikeys | 6 |
 | core:arbeitsvorrat | 2 |

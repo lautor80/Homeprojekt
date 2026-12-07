@@ -1,6 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, runden } from '../format.js';
 import type { Db, Verein } from '../verein.js';
+import { produktZuText, zeileZuordnen, zuordnungFinden, norm, type Zuordnung, type ZeileErgebnis, type ZuordnungKontext } from './zuordnung.js';
 
 /**
  * Clubhausabrechnung – Port von Z2UI5_CL_TCO_CLUBHAUSABR / ZCL_TCO_CLUBHAUS.
@@ -97,7 +98,7 @@ export async function letztePreise(db: Db): Promise<Map<string, number>> {
   return new Map(r.map((x) => [x.produkt, Number(x.ekpreis)]));
 }
 
-export interface RgKopf { rgnr: string; datum: string; brutto: number; positionen: number; belege: string[] }
+export interface RgKopf { rgnr: string; datum: string; brutto: number; positionen: number; belege: string[]; pruefen: boolean }
 
 export async function rechnungenLesen(db: Db, jahr: number): Promise<RgKopf[]> {
   const r = await db`select rgnr, to_char(datum, 'YYYY-MM-DD') as datum, upper(produkt) as produkt, anzahl::float8 as anzahl, ekpreis::float8 as ekpreis
@@ -105,13 +106,14 @@ export async function rechnungenLesen(db: Db, jahr: number): Promise<RgKopf[]> {
   const b = await db`select rgnr, doknr from tco.werg_beleg order by rgnr, doknr`;
   const m = new Map<string, RgKopf>();
   for (const x of r) {
-    const k = m.get(x.rgnr) ?? { rgnr: x.rgnr, datum: x.datum, brutto: 0, positionen: 0, belege: [] };
+    const k = m.get(x.rgnr) ?? { rgnr: x.rgnr, datum: x.datum, brutto: 0, positionen: 0, belege: [], pruefen: false };
     k.datum = x.datum;
     k.brutto = runden(k.brutto + rechnen(x as any).brutto);
     k.positionen++;
     m.set(x.rgnr, k);
   }
   for (const x of b) m.get(x.rgnr)?.belege.push(x.doknr);
+  for (const x of await db`select rgnr from tco.werg_info where pruefen`) { const k = m.get(x.rgnr); if (k) k.pruefen = true; }
   return [...m.values()].sort((a, c) => c.datum.localeCompare(a.datum) || c.rgnr.localeCompare(a.rgnr));
 }
 
@@ -156,41 +158,80 @@ export async function rechnungSpeichern(tx: Db, d: { rgnrAlt: string | null; rgn
   for (const p of zeilen) {
     await tx`insert into tco.werg (rgnr, rgpos, datum, produkt, anzahl, ekpreis) values (${rgnr}, ${++i}, ${d.datum}, ${p.produkt}, ${p.anzahl}, ${p.ekpreis})`;
   }
-  if (alt !== rgnr) await tx`update tco.werg_beleg set rgnr = ${rgnr} where rgnr = ${alt}`;
+  if (alt !== rgnr) {
+    await tx`update tco.werg_beleg set rgnr = ${rgnr} where rgnr = ${alt}`;
+    await tx`delete from tco.werg_info where rgnr = ${rgnr}`;
+    await tx`update tco.werg_info set rgnr = ${rgnr} where rgnr = ${alt}`;
+  }
   return { anzahl: zeilen.length, monate: [...monate] };
 }
 
 export async function rechnungLoeschen(tx: Db, rgnr: string) {
   const m = await tx`select distinct to_char(datum, 'YYYY-MM') as m from tco.werg where rgnr = ${rgnr}`;
   await tx`delete from tco.werg_beleg where rgnr = ${rgnr}`;
+  await tx`delete from tco.werg_info where rgnr = ${rgnr}`;
   await tx`delete from tco.werg where rgnr = ${rgnr}`;
   return m.map((x) => x.m as string);
+}
+
+// ---------------------------------------------------------------------------
+// Gemerkte Zuordnungen „Belegtext → abrechnen als Produkt“ und Angaben zur Rechnung (#521)
+// ---------------------------------------------------------------------------
+
+export async function zuordnungenLesen(db: Db): Promise<Zuordnung[]> {
+  const r = await db`select id::int as id, muster, produkt, flaschen::float8 as flaschen from tco.ch_zuordnung order by muster`;
+  return r as unknown as Zuordnung[];
+}
+
+/** Produkt (Großbuchstaben) → Flaschen je Kiste; zugleich die Liste der gültigen Produkte */
+export function flaschenJeKiste(g: Getraenk[]): Map<string, number> {
+  const m = new Map<string, Getraenk>();
+  for (const x of g) m.set(x.prod_key, x);
+  return new Map([...m.values()].filter((x) => x.text).map((x) => [x.text, x.menge]));
+}
+
+export async function zuordnungKontext(db: Db): Promise<ZuordnungKontext> {
+  return { zuordnungen: await zuordnungenLesen(db), flaschen: flaschenJeKiste(await getraenkeLesen(db)) };
+}
+
+/** Zuordnung anlegen oder ändern; dasselbe Muster gibt es nur einmal (die jüngste Angabe gilt). */
+export async function zuordnungSpeichern(tx: Db, d: { id?: number | null; muster: string; produkt: string; flaschen?: number | null; quelle?: string }): Promise<void> {
+  const muster = norm(d.muster), produkt = d.produkt.trim().toUpperCase();
+  if (muster.length < 3) throw new BusinessError('Bitte ein Muster mit mindestens 3 Zeichen angeben (Wörter aus dem Belegtext).');
+  if (!flaschenJeKiste(await getraenkeLesen(tx)).has(produkt)) throw new BusinessError(`Das Produkt „${produkt}“ steht nicht in der Getränke-Preisliste.`);
+  const fl = d.flaschen && d.flaschen > 0 ? d.flaschen : null;
+  if (d.id) {
+    const [dup] = await tx`select 1 from tco.ch_zuordnung where muster = ${muster} and id <> ${d.id}`;
+    if (dup) throw new BusinessError(`Das Muster „${muster}“ gibt es bereits.`);
+    await tx`update tco.ch_zuordnung set muster = ${muster}, produkt = ${produkt}, flaschen = ${fl} where id = ${d.id}`;
+    return;
+  }
+  await tx`insert into tco.ch_zuordnung (muster, produkt, flaschen, quelle) values (${muster}, ${produkt}, ${fl}, ${d.quelle ?? 'HAND'})
+           on conflict (muster) do update set produkt = excluded.produkt, flaschen = coalesce(excluded.flaschen, tco.ch_zuordnung.flaschen), quelle = excluded.quelle`;
+}
+
+export interface RgInfo { pruefen: boolean; hinweis: string; quelle: ZeileErgebnis[]; doknr: string | null }
+
+export async function infoLesen(db: Db, rgnr: string): Promise<RgInfo | null> {
+  const [r] = await db`select pruefen, coalesce(hinweis, '') as hinweis, quelle, doknr from tco.werg_info where rgnr = ${rgnr}`;
+  if (!r) return null;
+  const q = typeof r.quelle === 'string' ? JSON.parse(r.quelle) : r.quelle;
+  return { pruefen: !!r.pruefen, hinweis: r.hinweis, quelle: Array.isArray(q) ? q : [], doknr: r.doknr ?? null };
+}
+
+/** Angaben zur Rechnung sichern; `quelle` undefined lässt die gespeicherten Belegzeilen stehen. */
+export async function infoSichern(tx: Db, rgnr: string, d: { pruefen: boolean; hinweis?: string; quelle?: ZeileErgebnis[]; doknr?: string | null }): Promise<void> {
+  const q = d.quelle === undefined ? null : tx.json(d.quelle as never);
+  await tx`insert into tco.werg_info (rgnr, pruefen, hinweis, quelle, doknr) values (${rgnr}, ${d.pruefen}, ${d.hinweis ?? null}, ${q}::jsonb, ${d.doknr ?? null})
+           on conflict (rgnr) do update set pruefen = excluded.pruefen, hinweis = excluded.hinweis,
+             quelle = coalesce(excluded.quelle, tco.werg_info.quelle), doknr = coalesce(excluded.doknr, tco.werg_info.doknr)`;
 }
 
 // ---------------------------------------------------------------------------
 // Belegtext (JSON aus Paperless/n8n oder OCR-Text) → Positionen
 // ---------------------------------------------------------------------------
 
-const REGELN: [string, string | null, string][] = [
-  ['PFANDR', null, 'PFANDRÜCKGABE'], ['RÜCKGABE', null, 'PFANDRÜCKGABE'], ['LEERGUT', null, 'PFANDRÜCKGABE'], ['PFAND', null, 'PFAND'],
-  ['DIESEL', null, 'DIESELPAUSCHALE'], ['LOGISTIK', null, 'DIESELPAUSCHALE'],
-  ['PAULAN', 'RADLER', 'PAULANER WEIZENRADLER'], ['PAULAN', null, 'PAULANER WEIZENBIER'],
-  ['FRANZISK', 'DUNKEL', 'FRANZISKANER DUNKEL'], ['FRANZISK', null, 'FRANZISKANER HEFE-TRÜB'], ['ERDINGER', null, 'ERDINGER ALKOHOLFREI'],
-  ['BITBURG', 'RADLER', 'BITBURGER RADLER'], ['BITBURG', '0,0', 'BITBURGER 0,0%'], ['BITBURG', null, 'BITBURGER PILS'],
-  ['GRAPEFRUIT', null, 'KARLSBERG GRÜNDELS GRAPEFRUIT'], ['FRESH', null, 'KARLSBERG GRÜNDELS FRESH'], ['FEINGOLD', null, 'KARLSBERG FEINGOLD'],
-  ['GRÜNDELS', null, 'KARLSBERG GRÜNDELS'], ['KARLSBERG', 'LIGHT', 'KARLSBERG LIGHT'], ['KARLSBERG', null, 'KARLSBERG URPILS'],
-  ['UR-PILS', null, 'KARLSBERG URPILS'], ['URPILS', null, 'KARLSBERG URPILS'], ['KB ', null, 'KARLSBERG GRÜNDELS GRAPEFRUIT'],
-  ['MALZ', null, 'MALZBIER'], ['ORANGINA', null, 'ORANGINA'], ['COLA', null, 'COLA, LIMO 0,2 L'], ['LIMO', null, 'COLA, LIMO 0,2 L'],
-  ['SPRUDEL', '0,7', 'MINERALWASSER 0,7 L'], ['SPRUDEL', null, 'MINERALWASSER 0,25 L'], ['GEROLST', '0,7', 'MINERALWASSER 0,7 L'],
-  ['GEROLST', null, 'MINERALWASSER 0,25 L'], ['WASSER', '0,7', 'MINERALWASSER 0,7 L'], ['WASSER', null, 'MINERALWASSER 0,25 L'],
-  ['SCHWEPPES', null, 'SCHWEPPES'], ['SÄFTE', '1 L', 'SÄFTE 1 L'], ['SAFT', null, 'SÄFTE 0,2 L'], ['SÄFTE', null, 'SÄFTE 0,2 L'],
-  ['WEIN', null, 'WEIN'], ['SPIRITUOSE', null, 'SPIRITUOSEN'],
-];
-
-export function produktZuText(zeile: string): string | null {
-  const z = zeile.toUpperCase();
-  return REGELN.find(([k1, k2]) => z.includes(k1) && (!k2 || z.includes(k2)))?.[2] ?? null;
-}
+export { produktZuText };
 
 /** deutsche Beträge inkl. typischer OCR-Fehler ("17:18", "15,47,", "1.234,50") */
 export function zahlLesen(t: string): number | null {
@@ -206,15 +247,18 @@ export function zahlLesen(t: string): number | null {
 /**
  * Positionen aus einem Belegtext übernehmen: JSON (Feld „JSON“ in Paperless, n8n) oder OCR-Zeilen.
  * Mehrere Zeilen auf dasselbe Produkt ergeben einen gewichteten Durchschnittspreis.
+ * Zuordnung je Zeile siehe zuordnung.ts (#521): Auswahl im Dialog, gemerkte Zuordnung, Zeilenart, Stichwortliste;
+ * ein Vorschlag der KI wird nur gemeldet, nicht übernommen.
  */
-export function belegtextUebernehmen(text: string, pos: Pos[], kopf: { rgnr: string; datum: string }) {
+export function belegtextUebernehmen(text: string, pos: Pos[], kopf: { rgnr: string; datum: string }, opt: ZuordnungKontext = {}) {
   const out = pos.map((p) => ({ ...p }));
   const warn: string[] = [];
   const prot: string[] = [];
+  const zeilen: ZeileErgebnis[] = [];
   let ok = 0, rep = 0, n = 0;
-  const setzen = (produkt: string, menge: number, preis: number, quelle: string) => {
+  const setzen = (produkt: string, menge: number, preis: number, quelle: string): boolean => {
     const p = out.find((x) => x.produkt === produkt);
-    if (!p) { warn.push(`„${quelle}“ → ${produkt} nicht in der Produktliste`); return; }
+    if (!p) { warn.push(`„${quelle}“ → ${produkt} nicht in der Produktliste`); return false; }
     if (p.anzahl > 0 && p.ekpreis !== preis) {
       const w = p.anzahl * p.ekpreis + menge * preis;
       p.anzahl += menge;
@@ -223,37 +267,40 @@ export function belegtextUebernehmen(text: string, pos: Pos[], kopf: { rgnr: str
     } else { p.anzahl += menge; p.ekpreis = preis; }
     Object.assign(p, rechnen(p));
     ok++;
+    return true;
   };
   const t = text.trim();
   if (t.startsWith('{')) {
-    let j: { auftragsnummer?: string; datum?: string; positionen?: { menge?: number; text?: string; preis?: number; gesamt?: number }[] };
-    try { j = JSON.parse(t); } catch { return { pos: out, kopf, info: 'JSON konnte nicht gelesen werden.', warn: '' }; }
-    if (!j.positionen?.length) return { pos: out, kopf, info: 'JSON enthält keine Positionen.', warn: '' };
-    if (!kopf.rgnr && j.auftragsnummer) kopf = { ...kopf, rgnr: String(j.auftragsnummer).trim() };
+    let j: { auftragsnummer?: string | number; datum?: string; pruefung?: string; belegart?: string;
+             positionen?: { menge?: number; text?: string; preis?: number; gesamt?: number; typ?: string; gebinde?: string; produkt?: string | null; produkt_grund?: string }[] };
+    try { j = JSON.parse(t); } catch { return { pos: out, kopf, info: 'JSON konnte nicht gelesen werden.', warn: '', zeilen, pruefung: '' }; }
+    if (!j.positionen?.length) return { pos: out, kopf, info: 'JSON enthält keine Positionen.', warn: '', zeilen, pruefung: '' };
+    if (!kopf.rgnr && j.auftragsnummer !== undefined && j.auftragsnummer !== null && String(j.auftragsnummer).trim()) kopf = { ...kopf, rgnr: String(j.auftragsnummer).trim() };
     const d = String(j.datum ?? '');
     if (/^\d{4}-\d{2}-\d{2}$/.test(d)) kopf = { ...kopf, datum: d };
     else if (/^\d{2}\.\d{2}\.\d{4}$/.test(d)) kopf = { ...kopf, datum: d.split('.').reverse().join('-') };
     for (const p of j.positionen) {
       n++;
-      const produkt = produktZuText(p.text ?? '');
-      const menge = Number(p.menge ?? 0);
-      if (!produkt) { warn.push(`„${p.text}“ (Menge ${menge}, ${p.preis} EUR)`); continue; }
-      if (!(menge > 0)) { warn.push(`„${p.text}“ → keine Menge erkannt`); continue; }
-      let preis = Number(p.preis ?? 0);
-      if (p.gesamt && Math.abs(menge * preis - p.gesamt) > 0.02) {
-        const c = runden(p.gesamt / menge);
-        if (c > 0 && c < 1000) { preis = c; rep++; }
-      }
-      setzen(produkt, menge, preis, p.text ?? '');
+      const z = zeileZuordnen({ text: p.text ?? '', menge: Number(p.menge ?? 0), preis: Number(p.preis ?? 0), gesamt: p.gesamt, typ: p.typ, gebinde: p.gebinde, produkt: p.produkt, produkt_grund: p.produkt_grund }, opt);
+      zeilen.push(z);
+      if (z.hinweis.includes('Preis aus dem Gesamtbetrag korrigiert')) rep++;
+      if (z.art === 'ki') { warn.push(`„${z.text}“ (Menge ${z.menge}, ${z.preis} EUR) → Vorschlag ${z.produkt}`); continue; }
+      if (z.art === 'offen') { warn.push(`„${z.text}“ (Menge ${z.menge}, ${z.preis} EUR)`); continue; }
+      if (!z.uebernommen) { warn.push(`„${z.text}“ → ${z.hinweis}`); continue; }
+      if (!setzen(z.produkt!, z.anzahl, z.ekpreis, z.text)) z.uebernommen = false;
+      else if (z.hinweis && !/^Preis aus dem Gesamtbetrag korrigiert$/.test(z.hinweis)) prot.push(`${z.produkt}: ${z.hinweis}`);
     }
+    const pruefung = String(j.pruefung ?? '').trim();
     return {
-      pos: out, kopf,
-      info: `JSON: ${ok} von ${n} Positionen übernommen${rep ? `, ${rep} Preise korrigiert` : ''}. Bitte Werte prüfen!`,
-      warn: warn.length ? `${warn.length} Position(en) nicht zugeordnet – bitte manuell ergänzen: ${warn.join(' · ')}` : '',
+      pos: out, kopf, zeilen, pruefung,
+      info: `JSON: ${ok} von ${n} Positionen übernommen${rep ? `, ${rep} Preise korrigiert` : ''}${prot.length ? `. ${prot.join(' / ')}` : ''}. Bitte Werte prüfen!`
+        + (pruefung && pruefung !== 'ok' ? ` Hinweis aus der Belegerkennung: ${pruefung}` : ''),
+      warn: warn.length ? `${warn.length} Position(en) nicht zugeordnet – bitte „abrechnen als“ wählen oder manuell ergänzen: ${warn.join(' · ')}` : '',
     };
   }
   for (const zeile of t.split(/\r?\n/)) {
-    const produkt = produktZuText(zeile);
+    const gem = zuordnungFinden(opt.zuordnungen ?? [], zeile);
+    const produkt = gem?.produkt.toUpperCase() ?? produktZuText(zeile);
     if (!produkt) continue;
     const tok = zeile.replace(/\s+/g, ' ').trim().split(' ');
     let menge = 0, vorInt = false;
@@ -280,7 +327,7 @@ export function belegtextUebernehmen(text: string, pos: Pos[], kopf: { rgnr: str
     setzen(produkt, menge, preis!, zeile.trim());
   }
   return {
-    pos: out, kopf,
+    pos: out, kopf, zeilen, pruefung: '',
     info: `${ok} Positionen übernommen${rep ? `, ${rep} Preise aus Gesamtbetrag korrigiert` : ''}${prot.length ? `. ${prot.join(' / ')}` : ''}. Bitte Werte prüfen!`,
     warn: warn.length ? `${warn.length} Zeile(n) nicht zugeordnet – bitte manuell ergänzen: ${warn.join(' · ')}` : '',
   };

@@ -17,13 +17,14 @@ import { TCO, dat, eur } from '../util';
 import { AbsatzDiagramm, EinnahmenDiagramm } from './Diagramme';
 import { Getraenke } from './Getraenke';
 import { RechnungDialog } from './RechnungDialog';
+import { Zuordnungen } from './Zuordnungen';
 
 export const CH = `${TCO}/clubhaus`;
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const MON_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
 interface Cfg { konto_einnahmen: string; konto_ware: string; reinigung: number; provision: number; wirt: string; feld_json: string }
-export interface RgKopf { rgnr: string; datum: string; brutto: number; positionen: number; belege: string[] }
+export interface RgKopf { rgnr: string; datum: string; brutto: number; positionen: number; belege: string[]; pruefen: boolean }
 interface Ford { jahr: number; monat: number; ekbrutto: number; vkbrutto: number; reinigung: number; provision: number; forderung: number; einzahlungen: number; offene_posten: number; doc_id: number | null }
 interface Init { jahr: number; jahre: number[]; cfg: Cfg; paperless: boolean; rechnungen: RgKopf[]; forderungen: Ford[] }
 
@@ -63,6 +64,16 @@ export function Clubhaus() {
             <div className="portal-ch__kopf">
               <Title level="H5" wrappingType="Normal">Rechnungen ({d.rechnungen.length})</Title>
               <div className="portal-ch__knoepfe">
+                {edit && d.paperless && <Button icon="download-from-cloud" design="Transparent" tooltip="Getränkerechnungen aus neuen Paperless-Belegen (Feld JSON) anlegen"
+                                                 onClick={async () => {
+                                                   setError(null);
+                                                   try {
+                                                     const r = await api.post<{ text: string; ausgelassen: string[] }>(`${CH}/belege/anlegen`, { jahr });
+                                                     toast(r.text.split('\n')[0], 6000);
+                                                     if (r.ausgelassen.length) setError(`Nicht angelegt:\n${r.ausgelassen.join('\n')}`);
+                                                     await laden();
+                                                   } catch (e) { setError((e as Error).message); }
+                                                 }}>Aus Belegen anlegen</Button>}
                 {edit && d.paperless && <Button icon="chain-link" design="Transparent" disabled={!offen}
                                                  onClick={() => aktion(() => api.post(`${CH}/belege/alle`, { jahr }))}>Belege zuordnen</Button>}
                 {edit && <Button icon="add-document" design="Emphasized" onClick={() => setRg(null)}>Neu</Button>}
@@ -70,8 +81,8 @@ export function Clubhaus() {
             </div>
             <List onItemClick={(e) => setRg((e.detail.item as HTMLElement).dataset.rg!)} noDataText={`Keine Getränkerechnungen ${jahr}`}>
               {d.rechnungen.map((r) => (
-                <ListItemStandard key={r.rgnr} data-rg={r.rgnr} type="Active" icon={r.belege.length ? 'pdf-attachment' : 'sales-document'}
-                                  description={`${dat(r.datum)}${r.belege.length ? ` · ${r.belege.length === 1 ? 'Beleg' : 'Belege'} ${r.belege.join(', ')}` : ' · ohne Beleg'}`}
+                <ListItemStandard key={r.rgnr} data-rg={r.rgnr} type="Active" icon={r.pruefen ? 'alert' : r.belege.length ? 'pdf-attachment' : 'sales-document'}
+                                  description={`${dat(r.datum)}${r.belege.length ? ` · ${r.belege.length === 1 ? 'Beleg' : 'Belege'} ${r.belege.join(', ')}` : ' · ohne Beleg'}${r.pruefen ? ' · zu prüfen' : ''}`}
                                   additionalText={eur(r.brutto)}>{r.rgnr}</ListItemStandard>
               ))}
             </List>
@@ -306,6 +317,7 @@ function Einstellungen({ cfg, edit, onSaved }: { cfg: Cfg; edit: boolean; onSave
           catch (e) { setError((e as Error).message); }
         }}>Speichern</Button>
       </Toolbar>}
+      <Zuordnungen edit={edit} />
     </>
   );
 }

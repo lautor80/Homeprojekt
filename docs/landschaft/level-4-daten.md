@@ -27,6 +27,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.bookings_ch` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
 | `tco.bookingstxt` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
 | `tco.buchungssperre_gesehen` |  |  | ● |  |  |  |  |  |  |  | ● |  |  | ● |
+| `tco.ch_zuordnung` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
 | `tco.eing_dokumente` |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |
 | `tco.eing_korrespondenten` |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |
 | `tco.eing_regeln` |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |
@@ -105,8 +106,9 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.vz_belege` |  | ● |  |  | ● |  |  | ● | ● |  |  |  |  |  |
 | `tco.vz_cfg` |  | ● |  |  | ● |  |  |  |  |  |  |  |  |  |
 | `tco.vz_posten` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
-| `tco.werg` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `tco.werg` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
 | `tco.werg_beleg` |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |
+| `tco.werg_info` |  |  |  |  | ● |  |  | ● | ● |  |  |  |  |  |
 
 **P1** Mitglied werden · **P2** Beiträge einziehen · **P3** Halle buchen und abrechnen · **P4** Jugendtraining abrechnen · **P5** Clubhaus und Verzehr · **P6** Dokumenteneingang · **P7** Vereinsleben (Kalender) · **P8** Abschluss und Steuerung · **P9** Schäden melden und beheben · **P10** Hallenschlüssel ausgeben und zurücknehmen · **D1** Registrierung · **D2** Passwort vergessen · **D3** Mitgliederanlage · **D4** Hallenbuchung
 

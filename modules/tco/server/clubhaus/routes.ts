@@ -5,9 +5,11 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { heute } from '../format.js';
 import { DB, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import {
-  absatzLesen, belegtextUebernehmen, chCfg, forderungBerechnen, forderungenLesen, getraenkeLesen, getraenkSpeichern, kandidatenIds,
-  rechnen, rechnungenLesen, rechnungLesen, rechnungLoeschen, rechnungSpeichern, saldoAktuell, treffer, NAH_TAGE, type PlDoc,
+  absatzLesen, belegtextUebernehmen, chCfg, forderungBerechnen, forderungenLesen, getraenkeLesen, getraenkSpeichern, infoLesen, infoSichern, kandidatenIds,
+  rechnen, rechnungenLesen, rechnungLesen, rechnungLoeschen, rechnungSpeichern, saldoAktuell, treffer, zuordnungenLesen, zuordnungKontext, zuordnungSpeichern,
+  NAH_TAGE, type PlDoc,
 } from './logik.js';
+import { auftragsnummerLesen, type ZeileErgebnis } from './zuordnung.js';
 import { chTitel, clubhausAblegen, clubhausPdf } from './pdf.js';
 
 export const P_CH = { display: 'tco.clubhaus:display', edit: 'tco.clubhaus:edit' };
@@ -16,6 +18,10 @@ const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.use
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');
 const jahr = z.coerce.number().int().min(2000).max(2100);
 const monat = z.coerce.number().int().min(1).max(12);
+const zeileSchema = z.object({
+  text: z.string().max(300), menge: z.coerce.number(), preis: z.coerce.number(), produkt: z.string().max(80).nullable(),
+  art: z.enum(['hand', 'gemerkt', 'typ', 'regel', 'ki', 'offen']), anzahl: z.coerce.number(), ekpreis: z.coerce.number(), hinweis: z.string().max(500).default(''), uebernommen: z.boolean(),
+});
 const posSchema = z.array(z.object({ produkt: z.string(), anzahl: z.coerce.number(), ekpreis: z.coerce.number(), ekpreis_vor: z.coerce.number().optional() }));
 
 /** Monate „JJJJ-MM“ → Forderungsliste ab dem frühesten Monat je Jahr neu berechnen */
@@ -28,6 +34,17 @@ async function nachrechnen(tx: Parameters<typeof forderungBerechnen>[0], v: Vere
   for (const [j, mo] of [...je].sort((a, b) => a[0] - b[0])) await forderungBerechnen(tx, v, j, mo);
 }
 
+type PlFeld = { id: number } | null;
+function plDoc(d: Record<string, any>, fB: PlFeld, fJ: PlFeld, internenr: string | null): PlDoc {
+  const cf = (id?: number) => (d.custom_fields ?? []).find((x: { field: number }) => x.field === id)?.value ?? null;
+  const b = String(cf(fB?.id) ?? '').replace(/^[A-Z]{3}/, '');
+  const json = cf(fJ?.id) as string | null;
+  return {
+    doknr: String(d.id), internenr, titel: d.title ?? `Dokument ${d.id}`, created: String(d.created ?? '').slice(0, 10) || null,
+    betrag: Number(b) || 0, auftragsnr: auftragsnummerLesen(json ? String(json) : null), json: json ? String(json) : null,
+  };
+}
+
 /** Paperless-Kandidaten (Belege des Wareneingangskontos) mit Betrag und Auftragsnummer */
 async function plDocs(v: Verein, ids: { doknr: string; internenr: string | null }[]): Promise<PlDoc[]> {
   if (!ids.length) return [];
@@ -38,18 +55,31 @@ async function plDocs(v: Verein, ids: { doknr: string; internenr: string | null 
   for (let i = 0; i < ids.length; i += 50) {
     const chunk = ids.slice(i, i + 50);
     const docs = await pl.dokumenteSuchen({ id__in: chunk.map((x) => x.doknr).join(','), page_size: '100' });
-    for (const d of docs) {
-      const cf = (id?: number) => (d.custom_fields ?? []).find((x: { field: number }) => x.field === id)?.value ?? null;
-      const b = String(cf(fB?.id) ?? '').replace(/^[A-Z]{3}/, '');
-      const json = cf(fJ?.id) as string | null;
-      const anr = json ? /"auftragsnummer"\s*:\s*"([^"]*)"/.exec(json)?.[1]?.trim() ?? '' : '';
-      out.push({
-        doknr: String(d.id), internenr: chunk.find((x) => x.doknr === String(d.id))?.internenr ?? null, titel: d.title ?? `Dokument ${d.id}`,
-        created: String(d.created ?? '').slice(0, 10) || null, betrag: Number(b) || 0, auftragsnr: anr, json: json ? String(json) : null,
-      });
-    }
+    for (const d of docs) out.push(plDoc(d, fB, fJ, chunk.find((x) => x.doknr === String(d.id))?.internenr ?? null));
   }
   return out;
+}
+
+/**
+ * Belege mit gefülltem Feld „JSON“ direkt aus Paperless (#521) – unabhängig von Lieferant und FI-Buchung, damit ein
+ * Getränkebeleg nicht erst nach der Buchung auf dem Wareneingangskonto erscheint.
+ */
+async function plJsonDocs(v: Verein, jahr: number): Promise<PlDoc[]> {
+  const pl = paperless(v);
+  const fJ = await pl.feld(v.ch_feld_json);
+  if (!fJ) return [];
+  const fB = await pl.feld(v.fi_feld_betrag);
+  const docs = await pl.dokumenteSuchen({ custom_fields__id__in: String(fJ.id), created__date__gte: `${jahr}-01-01`, created__date__lte: `${jahr + 1}-03-31`, page_size: '100' });
+  return docs.map((d) => plDoc(d, fB, fJ, null)).filter((d) => d.json && d.json.trim().startsWith('{'));
+}
+
+/** Alle Kandidaten eines Jahres: Belege aus der FI-Zuordnung und Belege mit JSON; je Dokument einmal (FI-Zuordnung bleibt). */
+async function alleBelege(v: Verein, jahr: number): Promise<PlDoc[]> {
+  const fi = await plDocs(v, await kandidatenIds(DB, v, jahr));
+  let js: PlDoc[] = [];
+  try { js = await plJsonDocs(v, jahr); } catch { /* ohne Suche nach dem Feld bleibt es bei der FI-Zuordnung */ }
+  const da = new Set(fi.map((d) => d.doknr));
+  return [...fi, ...js.filter((d) => !da.has(d.doknr))];
 }
 
 async function vergeben(): Promise<Map<string, string>> {
@@ -102,7 +132,7 @@ export async function clubhausRoutes(app: FastifyInstance) {
       ? (await DB`select doknr, titel, to_char(belegdatum, 'YYYY-MM-DD') as belegdatum, betrag::float8 as betrag, zuord_art, to_char(erdat, 'YYYY-MM-DD') as erdat
                      from tco.werg_beleg where rgnr = ${q.rgnr} order by belegdatum, doknr`)
       : [];
-    return { ...r, belege, plUrl: plAktiv(await vereinLesen()) ? await paperless(await vereinLesen()).baseUrl().catch(() => null) : null };
+    return { ...r, belege, info: q.rgnr ? await infoLesen(DB, q.rgnr) : null, plUrl: plAktiv(await vereinLesen()) ? await paperless(await vereinLesen()).baseUrl().catch(() => null) : null };
   });
 
   app.post('/clubhaus/rechnen', { preHandler: requireAuth(P_CH.display) }, async (req) => {
@@ -111,10 +141,12 @@ export async function clubhausRoutes(app: FastifyInstance) {
   });
 
   app.post('/clubhaus/rechnung', { preHandler: requireAuth(P_CH.edit) }, async (req) => {
-    const b = z.object({ rgnrAlt: z.string().nullish(), rgnr: z.string().trim().min(1, 'Bitte eine Rechnungsnummer eingeben.').max(30), datum, pos: posSchema }).parse(req.body);
+    const b = z.object({ rgnrAlt: z.string().nullish(), rgnr: z.string().trim().min(1, 'Bitte eine Rechnungsnummer eingeben.').max(30), datum, pos: posSchema, quelle: z.array(zeileSchema).max(200).optional() }).parse(req.body);
     const v = await vereinLesen();
     const r = await change(req, async (tx) => {
       const s = await rechnungSpeichern(tx, { rgnrAlt: b.rgnrAlt ?? null, rgnr: b.rgnr, datum: b.datum, pos: b.pos });
+      // von Hand gesichert = geprüft; die Zeilen des Belegs (Originaltext → Abrechnungsprodukt) bleiben an der Rechnung
+      if (b.quelle?.length || (await infoLesen(tx, b.rgnr))) await infoSichern(tx, b.rgnr, { pruefen: false, quelle: b.quelle?.length ? (b.quelle as ZeileErgebnis[]) : undefined });
       await nachrechnen(tx, v, s.monate);
       return s;
     }, { action: 'GETRAENKERECHNUNG' });
@@ -129,10 +161,16 @@ export async function clubhausRoutes(app: FastifyInstance) {
   });
 
   app.post('/clubhaus/belegtext', { preHandler: requireAuth(P_CH.edit) }, async (req) => {
-    const b = z.object({ text: z.string().min(1, 'Kein Text vorhanden.'), pos: posSchema, rgnr: z.string().default(''), datum: z.string().default('') }).parse(req.body);
+    const b = z.object({
+      text: z.string().min(1, 'Kein Text vorhanden.'), pos: posSchema, rgnr: z.string().default(''), datum: z.string().default(''),
+      // Auswahl „abrechnen als“ für einzelne Belegzeilen; mit merken = true gilt sie auch für künftige Belege
+      wahl: z.array(z.object({ text: z.string().trim().min(1), produkt: z.string().trim().min(1), merken: z.boolean().default(false), flaschen: z.coerce.number().min(0).max(999).nullish() })).max(200).default([]),
+    }).parse(req.body);
+    const merken = b.wahl.filter((w) => w.merken);
+    if (merken.length) await change(req, async (tx) => { for (const w of merken) await zuordnungSpeichern(tx, { muster: w.text, produkt: w.produkt, flaschen: w.flaschen ?? null }); });
     const pos = (await rechnungLesen(DB, null)).pos;
     for (const p of b.pos) { const i = pos.findIndex((x) => x.produkt === p.produkt); const z0 = rechnen(p); if (i >= 0) pos[i] = z0; else pos.push(z0); }
-    return belegtextUebernehmen(b.text, pos, { rgnr: b.rgnr, datum: b.datum });
+    return belegtextUebernehmen(b.text, pos, { rgnr: b.rgnr, datum: b.datum }, { ...(await zuordnungKontext(DB)), wahl: b.wahl });
   });
 
   // ---------------------------------------------------------------- Paperless-Belege
@@ -141,7 +179,7 @@ export async function clubhausRoutes(app: FastifyInstance) {
     const v = await vereinLesen();
     if (!plAktiv(v)) return { kandidaten: [], offline: true };
     let docs: PlDoc[];
-    try { docs = await plDocs(v, await kandidatenIds(DB, v, q.jahr)); } catch { return { kandidaten: [], offline: true }; }
+    try { docs = await alleBelege(v, q.jahr); } catch { return { kandidaten: [], offline: true }; }
     const verg = await vergeben();
     const k = docs
       .filter((d) => !verg.has(d.doknr))
@@ -161,7 +199,7 @@ export async function clubhausRoutes(app: FastifyInstance) {
     let doc: PlDoc | undefined;
     let art = b.art as string;
     if (b.art === 'AUTO') {
-      const t = treffer(await plDocs(v, await kandidatenIds(DB, v, b.jahr)), verg, { rgnr: b.rgnr, datum: b.datum, brutto: b.brutto });
+      const t = treffer(await alleBelege(v, b.jahr), verg, { rgnr: b.rgnr, datum: b.datum, brutto: b.brutto });
       if (!t) throw new BusinessError('Kein passender Beleg gefunden (Auftragsnummer bzw. Betrag/Datum). Bitte aus der Liste manuell hinzufügen.');
       if (verg.get(t.doc.doknr) === b.rgnr) throw new BusinessError(`Der passende Beleg ${t.doc.doknr} ist bereits zugeordnet.`);
       doc = t.doc; art = t.art;
@@ -187,8 +225,8 @@ export async function clubhausRoutes(app: FastifyInstance) {
     const b = z.object({ jahr }).parse(req.body);
     const v = await vereinLesen();
     if (!plAktiv(v)) throw new BusinessError('Paperless ist nicht eingerichtet.');
-    const docs = await plDocs(v, await kandidatenIds(DB, v, b.jahr));
-    if (!docs.length) throw new BusinessError(`Keine Paperless-Belege über die FI-Zuordnung (Konto ${v.ch_konto_ware}) gefunden.`);
+    const docs = await alleBelege(v, b.jahr);
+    if (!docs.length) throw new BusinessError(`Keine Paperless-Belege gefunden – weder über die FI-Zuordnung (Konto ${v.ch_konto_ware}) noch mit gefülltem Feld „${v.ch_feld_json}“.`);
     const rgs = await rechnungenLesen(DB, b.jahr);
     const verg = await vergeben();
     let neu = 0;
@@ -206,6 +244,68 @@ export async function clubhausRoutes(app: FastifyInstance) {
     });
     const offen = rgs.filter((r) => ![...verg.values()].includes(r.rgnr)).length;
     return { text: `${neu} Rechnung(en) neu zugeordnet, ${offen} ohne passenden Beleg.` };
+  });
+
+  // Getränkerechnungen direkt aus neuen Belegen anlegen (#521): je Paperless-Beleg mit JSON, der noch keiner Rechnung
+  // zugeordnet ist, entsteht die Rechnung mit Nummer, Datum und Positionen – „zu prüfen“, bis sie von Hand gesichert wird.
+  app.post('/clubhaus/belege/anlegen', { preHandler: requireAuth(P_CH.edit) }, async (req) => {
+    const b = z.object({ jahr }).parse(req.body);
+    const v = await vereinLesen();
+    if (!plAktiv(v)) throw new BusinessError('Paperless ist nicht eingerichtet.');
+    const verg = await vergeben();
+    const docs = (await alleBelege(v, b.jahr)).filter((d) => d.json && !verg.has(d.doknr));
+    const kontext = await zuordnungKontext(DB);
+    const vorlage = (await rechnungLesen(DB, null)).pos;
+    const neu: string[] = [], aus: string[] = [];
+    let pruefen = 0;
+    await change(req, async (tx) => {
+      const monate: string[] = [];
+      for (const d of docs) {
+        const r = belegtextUebernehmen(d.json!, vorlage, { rgnr: '', datum: d.created ?? '' }, kontext);
+        const art = /"belegart"\s*:\s*"(gutschrift|lieferschein)"/i.exec(d.json!)?.[1]?.toLowerCase();
+        if (r.kopf.datum.slice(0, 4) !== String(b.jahr)) continue;
+        if (art) { aus.push(`${d.doknr}: ${art === 'gutschrift' ? 'Gutschrift' : 'Lieferschein'} – bitte von Hand erfassen`); continue; }
+        if (!r.kopf.rgnr) { aus.push(`${d.doknr}: ohne Auftragsnummer`); continue; }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(r.kopf.datum)) { aus.push(`${d.doknr}: ohne Belegdatum`); continue; }
+        const [da] = await tx`select 1 from tco.werg where rgnr = ${r.kopf.rgnr}`;
+        if (da) { aus.push(`${d.doknr}: Rechnung ${r.kopf.rgnr} gibt es schon – mit „Belege zuordnen“ verknüpfen`); continue; }
+        const pos = r.pos.filter((p) => p.anzahl > 0);
+        if (!pos.length || pos.some((p) => !Number.isInteger(p.anzahl))) { aus.push(`${d.doknr}: keine Position zuordenbar – bitte von Hand erfassen`); continue; }
+        const s = await rechnungSpeichern(tx, { rgnrAlt: null, rgnr: r.kopf.rgnr, datum: r.kopf.datum, pos });
+        await belegSichern(tx, r.kopf.rgnr, d, 'J');
+        const offen = r.zeilen.filter((x) => !x.uebernommen).length;
+        const hinweise = [
+          offen ? `${offen} Belegzeile(n) nicht zugeordnet` : '',
+          r.pruefung && r.pruefung !== 'ok' ? `Belegerkennung: ${r.pruefung}` : '',
+          r.zeilen.some((x) => x.uebernommen && /Gebinde/.test(x.hinweis)) ? 'Gebinde prüfen' : '',
+        ].filter(Boolean);
+        // aus einem Beleg angelegt = immer zu prüfen, bis die Rechnung im Dialog gesichert wird
+        await infoSichern(tx, r.kopf.rgnr, { pruefen: true, hinweis: hinweise.join(' · ') || 'aus dem Beleg angelegt', quelle: r.zeilen, doknr: d.doknr });
+        monate.push(...s.monate);
+        neu.push(r.kopf.rgnr);
+        if (hinweise.length) pruefen++;
+      }
+      if (monate.length) await nachrechnen(tx, v, monate);
+    }, { action: 'GETRAENKERECHNUNG' });
+    const text = neu.length
+      ? `${neu.length} Rechnung(en) aus Belegen angelegt (${neu.join(', ')})${pruefen ? `, ${pruefen} mit Hinweisen` : ''} – bitte prüfen und sichern.`
+      : 'Keine neuen Belege mit Positionen gefunden.';
+    return { text: aus.length ? `${text}\nNicht angelegt: ${aus.join(' · ')}` : text, angelegt: neu, ausgelassen: aus };
+  });
+
+  // ---------------------------------------------------------------- Gemerkte Zuordnungen „abrechnen als“
+  app.get('/clubhaus/zuordnungen', { preHandler: requireAuth(P_CH.display) }, async () => zuordnungenLesen(DB));
+
+  app.post('/clubhaus/zuordnungen', { preHandler: requireAuth(P_CH.edit) }, async (req) => {
+    const b = z.object({ id: z.coerce.number().int().positive().nullish(), muster: z.string().trim().min(1).max(200), produkt: z.string().trim().min(1).max(80), flaschen: z.coerce.number().min(0).max(999).nullish() }).parse(req.body);
+    await change(req, (tx) => zuordnungSpeichern(tx, b));
+    return { text: 'Zuordnung gespeichert.' };
+  });
+
+  app.post('/clubhaus/zuordnungen/loeschen', { preHandler: requireAuth(P_CH.edit) }, async (req) => {
+    const b = z.object({ id: z.coerce.number().int().positive() }).parse(req.body);
+    await change(req, (tx) => tx`delete from tco.ch_zuordnung where id = ${b.id}`);
+    return { text: 'Zuordnung gelöscht.' };
   });
 
   app.get('/clubhaus/belege/:doknr/pdf', { preHandler: requireAuth(P_CH.display) }, async (req, reply) => {

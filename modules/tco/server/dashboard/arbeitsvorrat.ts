@@ -140,6 +140,21 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
     }
   }
 
+  // Clubhausabrechnung (#521): aus Paperless-Belegen angelegte Getränkerechnungen, die noch niemand geprüft und gesichert hat
+  if (can(req, 'tco.clubhaus:edit')) {
+    const [g] = await db`select count(*)::int as n, to_char(min(i.angelegt at time zone 'Europe/Berlin'), 'YYYY-MM-DD') as seit,
+                                count(*) filter (where i.hinweis is not null and i.hinweis <> 'aus dem Beleg angelegt')::int as hinweise
+                           from tco.werg_info i where i.pruefen and exists (select 1 from tco.werg w where w.rgnr = i.rgnr)`;
+    if (g?.n) {
+      out.push({
+        key: 'CH_RG_PRUEFEN', bereich: 'Clubhaus', icon: 'sales-document', state: g.hinweise ? 'Critical' : 'Information',
+        titel: `${g.n} Getränkerechnung${g.n === 1 ? '' : 'en'} aus Belegen prüfen`,
+        text: g.hinweise ? `${g.hinweise} mit nicht zugeordneten Zeilen oder Hinweisen – „abrechnen als“ wählen und sichern.` : 'Positionen mit dem Beleg vergleichen und sichern.',
+        datum: g.seit, pfad: '/tco/clubhaus',
+      });
+    }
+  }
+
   // Clubhaus-Verzehr: offene Gastbelege (nicht kassiert) und überfällige Sammelabrechnungen
   if (can(req, 'tco.verzehr:display')) {
     const [g] = await db`select count(*)::int as n, coalesce(sum(betrag), 0)::float8 as betrag, to_char(min(datum), 'YYYY-MM-DD') as seit
