@@ -1,0 +1,847 @@
+# Versionen des Portals
+
+> Automatisch erzeugt aus der Git-Historie von `main` mit `node scripts/versionen.mjs` – nicht von Hand ändern.
+
+Eine Version je Kalenderwoche seit dem Start am 07.11.2026: **0.1** ist die Startwoche, jede weitere Woche zählt eins hoch.
+Je Version stehen alle in `main` übernommenen Pull Requests (und frühe Änderungen ohne PR), gruppiert nach Modul und Art.
+Welcher Stand gerade läuft, zeigt das Portal in der Kopfzeile (Commit und Zeit) – das Datum ergibt die Version.
+
+| Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen |
+| --- | --- | --- | ---: | ---: |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 07.12.2026 | KW 50 | 19 | 6 |
+| [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 |
+| [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 |
+| [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 |
+| [0.2](#version-02) | 09.11.2026 – 15.11.2026 | KW 46 | 306 | 40 |
+| [0.1](#version-01) | 07.11.2026 – 08.11.2026 | KW 45 | 93 | 2 |
+
+## Version 0.6 (in Arbeit)
+
+07.12.2026 – 07.12.2026 · KW 50 · 19 Änderungen
+
+Schwerpunkte: TC Oberthal 13 · Euroflex 2 · Portalbasis 4
+
+### TC Oberthal
+
+**Neu und geändert**
+
+- 07.12.2026 [#526](https://github.com/lautor80/Homeprojekt/pull/526) Clubhaus: Getränkebelege aus dem KI-JSON – „abrechnen als“ und Rechnung aus dem Beleg anlegen (#521)
+- 07.12.2026 [#527](https://github.com/lautor80/Homeprojekt/pull/527) Dokumenteneingang: Knopf „Spam“ in Prüfliste und Protokoll
+- 07.12.2026 [#530](https://github.com/lautor80/Homeprojekt/pull/530) nuLiga-Import: weitere Vereine (SG Altenkessel/Oberthal) einstellbar
+- 07.12.2026 [#531](https://github.com/lautor80/Homeprojekt/pull/531) Spielerdaten und nuLiga-Austritte zu einer App zusammengeführt
+- 07.12.2026 [#532](https://github.com/lautor80/Homeprojekt/pull/532) Dokumenteneingang: Knopf „Spam“ nimmt den Absender in die Regel auf
+- 07.12.2026 [#535](https://github.com/lautor80/Homeprojekt/pull/535) Kalender: Medenspiel-Anmeldung nur für gemeldete Spieler
+- 07.12.2026 [#536](https://github.com/lautor80/Homeprojekt/pull/536) Rechnung ohne Hallenbuchung aus Spielbericht; Job „Automatisch zuordnen“
+- 07.12.2026 [#537](https://github.com/lautor80/Homeprojekt/pull/537) Aus Spielbericht: Mannschaft anzeigen, verrechnete Spieltage ausblenden, ohne Einzel/Doppel-Auswahl
+
+**Fehlerbehebung**
+
+- 07.12.2026 [#520](https://github.com/lautor80/Homeprojekt/pull/520) T-Konten: Summe ohne Saldo, Summen auf gleicher Höhe
+- 07.12.2026 [#524](https://github.com/lautor80/Homeprojekt/pull/524) Prüfung 07.12.2026: Rest-Abo fest und einmalig, Abrechnung nach dem Spieltermin, Sperre über den Zahler, Gruppen bis zum Austritt
+- 07.12.2026 [#528](https://github.com/lautor80/Homeprojekt/pull/528) FI-Belege: freier Zeitraum – „Datum im Format JJJJ-MM-TT“ behoben
+- 07.12.2026 [#529](https://github.com/lautor80/Homeprojekt/pull/529) FI: Rechnungsbezug unabhängig vom Erlöskonto, Kontierungsvorschlag je Erlöskonto
+- 07.12.2026 [#533](https://github.com/lautor80/Homeprojekt/pull/533) FI: Hallenrechnung nur an 8003 und 8009 anbieten
+
+### Euroflex
+
+**Neu und geändert**
+
+- 07.12.2026 [#523](https://github.com/lautor80/Homeprojekt/pull/523) Posteingang: in Paperless abgelegte Dateien im Portal löschen
+- 07.12.2026 [#525](https://github.com/lautor80/Homeprojekt/pull/525) Posteingang: Originale aufgeteilter PDFs mit den Teilen im Portal löschen
+
+### Portalbasis
+
+**Neu und geändert**
+
+- 07.12.2026 [#518](https://github.com/lautor80/Homeprojekt/pull/518) Claude-Verbrauch je API-Schlüssel in den Einstellungen (je Anwendung getrennt)
+- 07.12.2026 [#519](https://github.com/lautor80/Homeprojekt/pull/519) Claude-Verbrauch: Kosten in USD und geschätztes Guthaben
+- 07.12.2026 [#534](https://github.com/lautor80/Homeprojekt/pull/534) Kalender: Links in der Beschreibung anklickbar
+
+**Fehlerbehebung**
+
+- 07.12.2026 [#522](https://github.com/lautor80/Homeprojekt/pull/522) Claude-Verbrauch: heutigen Tag mitzählen (Stunden- und Minutenbuckets)
+
+## Version 0.5
+
+30.11.2026 – 06.12.2026 · KW 49 · 75 Änderungen
+
+Schwerpunkte: TC Oberthal 65 · Euroflex 5 · Portalbasis 5
+
+### TC Oberthal
+
+**Neu und geändert**
+
+- 30.11.2026 [#439](https://github.com/lautor80/Homeprojekt/pull/439) Jugendtraining: Kalenderprüfung der abgerechneten Stunden
+- 30.11.2026 [#440](https://github.com/lautor80/Homeprojekt/pull/440) Bankimport: Aufteilung aus den Rechnungspositionen vorbelegen
+- 30.11.2026 [#442](https://github.com/lautor80/Homeprojekt/pull/442) FI-Belege: T-Konten als Anzeigeoption und Absprung je Buchung
+- 30.11.2026 [#443](https://github.com/lautor80/Homeprojekt/pull/443) FI-Belege: T-Konto der Buchung als Buchungssatz
+- 30.11.2026 [#444](https://github.com/lautor80/Homeprojekt/pull/444) Sollstellung: nicht abgerechnete Beiträge des Vormonats nachholen
+- 01.12.2026 [#446](https://github.com/lautor80/Homeprojekt/pull/446) Spielpartner finden: neue App in „Mein Bereich“
+- 01.12.2026 [#447](https://github.com/lautor80/Homeprojekt/pull/447) Spielpartner finden: eigenes Gesuch ändern
+- 01.12.2026 [#448](https://github.com/lautor80/Homeprojekt/pull/448) Spielpartner finden: Terminwahl im Tageskalender, Einstellungen der Plätze
+- 01.12.2026 [#453](https://github.com/lautor80/Homeprojekt/pull/453) Prozesslandschaft als U-Bahnplan im neuen Menüordner „Vorstand“
+- 01.12.2026 [#456](https://github.com/lautor80/Homeprojekt/pull/456) Prozesslandschaft: Bahnhöfe Mitglieder und Hallenbucher im Zentrum, Erklärung und Checkliste je Punkt
+- 02.12.2026 [#458](https://github.com/lautor80/Homeprojekt/pull/458) Auto-Zuordnung: erwartete Beträge je Tag und Person
+- 03.12.2026 [#461](https://github.com/lautor80/Homeprojekt/pull/461) Spielpartner finden: Enddatum eines Gesuchs frei wählbar, höchstens 6 Monate
+- 03.12.2026 [#467](https://github.com/lautor80/Homeprojekt/pull/467) TC Oberthal: Inventar, Jubiläen, Sponsoren, Arbeitsstunden, Datenauskunft (Sammel-PR)
+- 04.12.2026 [#469](https://github.com/lautor80/Homeprojekt/pull/469) Geburtstage: alle Geburtstage und Glückwunsch per E-Mail
+- 04.12.2026 [#470](https://github.com/lautor80/Homeprojekt/pull/470) Vorstandssitzungen: Generalversammlung (Tagesordnung, Checkliste, Ehrungen, terminierte Einladung)
+- 04.12.2026 [#471](https://github.com/lautor80/Homeprojekt/pull/471) Glückwünsche: Ansprache für Erwachsene schlichter und nach Alter
+- 04.12.2026 [#472](https://github.com/lautor80/Homeprojekt/pull/472) Geburtstage: je Mitglied „Glückwunsch erwünscht“ in der Liste pflegbar
+- 04.12.2026 [#475](https://github.com/lautor80/Homeprojekt/pull/475) Paperless-Qualifizierung direkt beim Upload anstoßen
+- 04.12.2026 [#477](https://github.com/lautor80/Homeprojekt/pull/477) Vorstandssitzungen: „Folie generieren“ aus einem Tagesordnungspunkt
+- 04.12.2026 [#478](https://github.com/lautor80/Homeprojekt/pull/478) Vorstandssitzungen: Eintragsart „Folie“ mit 10 Layouts, Pflegemaske und Voransicht
+- 04.12.2026 [#479](https://github.com/lautor80/Homeprojekt/pull/479) Folien: Reihenfolge, Kombi-Diagramme, „Zur Folie“ an jedem Diagramm
+- 05.12.2026 [#480](https://github.com/lautor80/Homeprojekt/pull/480) Folien in Vorstandssitzungen: Layouts L11–L24
+- 05.12.2026 [#481](https://github.com/lautor80/Homeprojekt/pull/481) Eigene Werte: Kennzahlen, Diagramme und Tabellen aus freigegebenen Tabellen
+- 05.12.2026 [#482](https://github.com/lautor80/Homeprojekt/pull/482) Diagramm-Baukasten: eigene Diagramme aus Reihen, Auf Folie, Aus Excel einfügen
+- 05.12.2026 [#484](https://github.com/lautor80/Homeprojekt/pull/484) Einnahmen und Ausgaben in Präsentationen: Kennzahlen, Karte Geldkonten, Top 5 Konten
+- 05.12.2026 [#487](https://github.com/lautor80/Homeprojekt/pull/487) Medenspiele aus nuLiga: Kalender und Platzsperren
+- 05.12.2026 [#488](https://github.com/lautor80/Homeprojekt/pull/488) Folien: gestapelte Säulen für Festwerte-Diagramme
+- 06.12.2026 [#489](https://github.com/lautor80/Homeprojekt/pull/489) Spielbericht: Foto übernehmen, Erfassungsbogen, nuLiga-Lesezeichen, Doppel nach Einzelpositionen
+- 06.12.2026 [#490](https://github.com/lautor80/Homeprojekt/pull/490) Spielberichte: Ablauf Mannschaftsführer → Sportwart → nuLiga, Sammellauf
+- 06.12.2026 [#491](https://github.com/lautor80/Homeprojekt/pull/491) nuLiga-Job: Spieler aller beteiligten Mannschaften für Spielberichte
+- 06.12.2026 [#493](https://github.com/lautor80/Homeprojekt/pull/493) nuLiga-Austritte: Ausgetretene einmal im Jahr gesammelt in nuLiga entfernen
+- 06.12.2026 [#494](https://github.com/lautor80/Homeprojekt/pull/494) nuLiga-Job: ganzes Jahr importieren, Sperre nur Sommer und Plätze 1–5
+- 06.12.2026 [#495](https://github.com/lautor80/Homeprojekt/pull/495) Spielbericht: PDF per E-Mail an den Gast
+- 06.12.2026 [#496](https://github.com/lautor80/Homeprojekt/pull/496) nuLiga-Job: Spiele des laufenden Monats für Spielberichte
+- 06.12.2026 [#498](https://github.com/lautor80/Homeprojekt/pull/498) Mitgliedergruppen: Rolle in der Gruppe nur aus Werteliste
+- 06.12.2026 [#499](https://github.com/lautor80/Homeprojekt/pull/499) Rollenabgleich: Rolle „Mannschaftsführer“ nach Gruppenzuordnung
+- 06.12.2026 [#500](https://github.com/lautor80/Homeprojekt/pull/500) Hallenabrechnung: Sonstige Produkte (ab 400) in der manuellen Erfassung
+- 06.12.2026 [#506](https://github.com/lautor80/Homeprojekt/pull/506) Spielbericht: Spieler über Namen suchen, vergebene fallen weg
+- 06.12.2026 [#507](https://github.com/lautor80/Homeprojekt/pull/507) Spielberichte: Format aus Mannschaftsmeldung, alle Spieltage, kommende zuerst
+- 06.12.2026 [#510](https://github.com/lautor80/Homeprojekt/pull/510) Gruppenrollen geschlechtsneutral: MannschaftsführerIn statt Doppelformen
+- 06.12.2026 [#511](https://github.com/lautor80/Homeprojekt/pull/511) nuLiga: alle Spiele, Gruppen lernen, Mannschaftsführer, Meldelisten-PDF
+- 06.12.2026 [#515](https://github.com/lautor80/Homeprojekt/pull/515) nuLiga-Sammellauf: Berichte direkt aus dem Portal holen
+- 06.12.2026 [#516](https://github.com/lautor80/Homeprojekt/pull/516) Spielbericht: Knöpfe umbenannt, Kamera oder Galerie wählbar
+
+**Fehlerbehebung**
+
+- 30.11.2026 [#445](https://github.com/lautor80/Homeprojekt/pull/445) Mannschaftsmeldung/Anmeldematrix: Altersklassen nach dem Alter im Jahr der Saison
+- 01.12.2026 [#449](https://github.com/lautor80/Homeprojekt/pull/449) Sollstellung: Familienbeitrag nur einmal je Familie, Live-Filter nach Mitglied
+- 01.12.2026 [#450](https://github.com/lautor80/Homeprojekt/pull/450) FI-Belege: Saldo von Aufwands- und Erlöskonten nur für den gewählten Zeitraum
+- 01.12.2026 [#451](https://github.com/lautor80/Homeprojekt/pull/451) Bankimport: gewählten Beleg beim nächsten Umsatz nicht mehr anbieten
+- 01.12.2026 [#452](https://github.com/lautor80/Homeprojekt/pull/452) Jugendtraining: Spalte „Beleg“ der Trainerübersicht mehrzeilig
+- 02.12.2026 [#457](https://github.com/lautor80/Homeprojekt/pull/457) Bankimport: SumUp-Gebühr wird abgezogen (8005 = Einzahlung + Gebühr)
+- 04.12.2026 [#468](https://github.com/lautor80/Homeprojekt/pull/468) Vertragsbaum: Person unter den Zahler am Vertrag stellen (Familienbeitrag über andere Person)
+- 04.12.2026 [#473](https://github.com/lautor80/Homeprojekt/pull/473) Zahlungsdaten im Arbeitsvorrat: Betrag aus Paperless vorbelegen
+- 04.12.2026 [#476](https://github.com/lautor80/Homeprojekt/pull/476) Trainingsplan: Sondertermin mit Training hebt freies Wochenende vor/nach den Ferien auf
+- 05.12.2026 [#483](https://github.com/lautor80/Homeprojekt/pull/483) Folien: Deckblatt (L25) im Vereinsorange beim Export der Sitzung
+- 06.12.2026 [#492](https://github.com/lautor80/Homeprojekt/pull/492) Spielbericht: Freigabe des Gegners freiwillig
+- 06.12.2026 [#497](https://github.com/lautor80/Homeprojekt/pull/497) Mitgliedergruppen: manuelle Pflege hat Vorrang vor dem Regelwerk
+- 06.12.2026 [#501](https://github.com/lautor80/Homeprojekt/pull/501) Spielbericht: Match-Punkte Einzel 2, Doppel 3 (wie nuLiga)
+- 06.12.2026 [#503](https://github.com/lautor80/Homeprojekt/pull/503) Spielbericht-PDF im Dialog mit Drucken, Teilen und Schließen
+- 06.12.2026 [#504](https://github.com/lautor80/Homeprojekt/pull/504) Meldelisten: alle Spieler aus der nuLiga-Vereinsmeldeliste
+- 06.12.2026 [#505](https://github.com/lautor80/Homeprojekt/pull/505) Meldeliste auch bei Jugend- und Mixed-Spieltagen finden
+- 06.12.2026 [#508](https://github.com/lautor80/Homeprojekt/pull/508) Spielbericht: Doppelpartner untereinander
+- 06.12.2026 [#509](https://github.com/lautor80/Homeprojekt/pull/509) Spielbericht: Aufstellungsfehler nur als Hinweis
+- 06.12.2026 [#512](https://github.com/lautor80/Homeprojekt/pull/512) nuLiga-Abgleich: Mannschaftsführer als MannschaftsführerIn (Nachzug zu #510/#511)
+- 06.12.2026 [#513](https://github.com/lautor80/Homeprojekt/pull/513) Spielbericht: Doppel-Position ohne Einzel, Live-Filter der Namen, PDF-Upload
+- 06.12.2026 [#514](https://github.com/lautor80/Homeprojekt/pull/514) Spielbericht: Doppel-Position nach Rang unter allen Spielern der Seite
+- 06.12.2026 [#517](https://github.com/lautor80/Homeprojekt/pull/517) Spielberichte: Spieltage aufsteigend nach Datum
+
+### Euroflex
+
+**Neu und geändert**
+
+- 01.12.2026 [#455](https://github.com/lautor80/Homeprojekt/pull/455) Euroflex Maileingang: Absenderregeln, 30 s Pause je Mail, Lauf alle 15 Minuten
+- 05.12.2026 [#486](https://github.com/lautor80/Homeprojekt/pull/486) Auftragsliste: Belege in Paperless je Auftrag
+
+**Fehlerbehebung**
+
+- 30.11.2026 [#441](https://github.com/lautor80/Homeprojekt/pull/441) Posteingang: Paperless-Dublette ist kein Fehler mehr
+- 01.12.2026 [#454](https://github.com/lautor80/Homeprojekt/pull/454) Auftrag aus Beleg: Kundenpreis in Frachtpreis EK statt VK
+- 05.12.2026 [#485](https://github.com/lautor80/Homeprojekt/pull/485) Posteingang: verarbeitete E-Mails verschwinden sofort
+
+### Portalbasis
+
+**Neu und geändert**
+
+- 02.12.2026 [#459](https://github.com/lautor80/Homeprojekt/pull/459) Menü: Präsentationen und Checklisten in den Ordner Vorstand, mit Trennlinie
+
+**Fehlerbehebung**
+
+- 30.11.2026 [#438](https://github.com/lautor80/Homeprojekt/pull/438) Dialogfuß: zweite Knopfzeile nicht mehr abgeschnitten
+- 03.12.2026 [#460](https://github.com/lautor80/Homeprojekt/pull/460) Härtung nach außen: Sicherheits-Header, Proxy-Vertrauen, Anmeldesperren
+- 05.12.2026 [#474](https://github.com/lautor80/Homeprojekt/pull/474) Filterzeile: Felder füllen ihre Filterbreite, Checkbox fluchtet
+- 06.12.2026 [#502](https://github.com/lautor80/Homeprojekt/pull/502) QR-Code öffnet den Spielbericht direkt (auch nach Anmeldung)
+
+## Version 0.4
+
+23.11.2026 – 29.11.2026 · KW 48 · 66 Änderungen
+
+Schwerpunkte: TC Oberthal 48 · Euroflex 11 · Vermietung 1 · WCA Zeitenkontrolle 2 · Portalbasis 4
+
+### TC Oberthal
+
+**Neu und geändert**
+
+- 23.11.2026 [#371](https://github.com/lautor80/Homeprojekt/pull/371) Weitergegebene Links nutzen die eingestellte Portal-Adresse
+- 23.11.2026 [#372](https://github.com/lautor80/Homeprojekt/pull/372) Hallenrechnungen per SEPA-Lastschrift (Mitglieder und Hallenbucher)
+- 23.11.2026 [#375](https://github.com/lautor80/Homeprojekt/pull/375) Sport: Spielberichte nach DTB-Formular mit Import aus STB.LIGA.NU
+- 23.11.2026 [#377](https://github.com/lautor80/Homeprojekt/pull/377) Vorstandssitzungen: Protokolle mit Veranstaltung, Anlagen und Markdown-Import
+- 23.11.2026 [#378](https://github.com/lautor80/Homeprojekt/pull/378) Mannschaftsmeldung mit Anmeldematrix je Saison
+- 23.11.2026 [#379](https://github.com/lautor80/Homeprojekt/pull/379) Vorstandssitzungen: Formatierung im Protokoll und Links als Anlage
+- 24.11.2026 [#382](https://github.com/lautor80/Homeprojekt/pull/382) Vorstandssitzungen: Formatierung direkt beim Schreiben
+- 24.11.2026 [#383](https://github.com/lautor80/Homeprojekt/pull/383) Anmeldematrix: nur Mannschaften, denen die Person zugeordnet ist
+- 24.11.2026 [#386](https://github.com/lautor80/Homeprojekt/pull/386) Gruppen: Selbsteintrag nur für Berechtigungsgruppen (Vorstand)
+- 25.11.2026 [#390](https://github.com/lautor80/Homeprojekt/pull/390) Vorstand: Themenparkplatz
+- 25.11.2026 [#391](https://github.com/lautor80/Homeprojekt/pull/391) Mitglieder: Beitragswechsel und Jugendtraining mit Freigabe durch den Vorstand
+- 25.11.2026 [#392](https://github.com/lautor80/Homeprojekt/pull/392) Vorstand: TOP parken/aufnehmen, Tagesordnung rollt im eigenen Rahmen
+- 25.11.2026 [#393](https://github.com/lautor80/Homeprojekt/pull/393) Themenparkplatz: Feld „Thema“ volle Breite, höhere Zeilen
+- 25.11.2026 [#394](https://github.com/lautor80/Homeprojekt/pull/394) Vorstandssitzungen: Verlauf eines Themas über mehrere Sitzungen
+- 25.11.2026 [#396](https://github.com/lautor80/Homeprojekt/pull/396) Themenparkplatz: Anzahl in der Übersicht, Symbol orange/rot nach Frist
+- 26.11.2026 [#397](https://github.com/lautor80/Homeprojekt/pull/397) Protokolltexte: Textfarben und Markierung; normale Schrift in Reitern
+- 26.11.2026 [#411](https://github.com/lautor80/Homeprojekt/pull/411) Gruppe „Vorstand“ nur durch Kassenwart oder Präsident; Leiste im Vertragsbaum eingerückt
+- 27.11.2026 [#417](https://github.com/lautor80/Homeprojekt/pull/417) Platzverwaltung: einzelne Termine eines Abos stornieren
+- 27.11.2026 [#419](https://github.com/lautor80/Homeprojekt/pull/419) Schnuppertraining: angefangen, Vertragsangebot und durchgängiger Prozess bis zum Mitglied
+- 27.11.2026 [#421](https://github.com/lautor80/Homeprojekt/pull/421) Mitgliedsanträge: Inhalt verschickter Vertragsangebote ansehen
+- 28.11.2026 [#422](https://github.com/lautor80/Homeprojekt/pull/422) Vereinsübersicht: Jahr der Mitgliederentwicklung wählbar
+- 28.11.2026 [#423](https://github.com/lautor80/Homeprojekt/pull/423) TCO: Vertragsangebot ansehen wie bei der Person und korrigieren
+- 28.11.2026 [#424](https://github.com/lautor80/Homeprojekt/pull/424) Vereinsübersicht: Zehnjahresdiagramm der Mitglieder mit Folgejahr
+- 28.11.2026 [#425](https://github.com/lautor80/Homeprojekt/pull/425) TCO: Vertragsangebot – Umstellung bestehender Mitglieder
+- 29.11.2026 [#427](https://github.com/lautor80/Homeprojekt/pull/427) Mitglieder-Analyse: nach Spalten sortieren (Klick auf den Spaltenkopf), Spalte Jahrgang
+- 29.11.2026 [#428](https://github.com/lautor80/Homeprojekt/pull/428) Jugend: Altersklassen Folgejahr (Mitgliedergruppen mit Alter im Folgejahr)
+- 29.11.2026 [#429](https://github.com/lautor80/Homeprojekt/pull/429) Mitgliedsantrag: bestehendes Mitglied ist Warnung statt Sperre
+- 29.11.2026 [#430](https://github.com/lautor80/Homeprojekt/pull/430) Altersklassen Folgejahr: gemeldete Mitglieder von der Planung ausnehmen
+- 29.11.2026 [#436](https://github.com/lautor80/Homeprojekt/pull/436) Jugend: Trainingsplan als Jahreskalender im TCO-Layout
+- 29.11.2026 [#437](https://github.com/lautor80/Homeprojekt/pull/437) Mein Bereich: Trainingsplan ansehen und als PDF herunterladen
+
+**Fehlerbehebung**
+
+- 23.11.2026 [#373](https://github.com/lautor80/Homeprojekt/pull/373) Bankimport: Abgleich zuerst nach Zahler
+- 23.11.2026 [#381](https://github.com/lautor80/Homeprojekt/pull/381) Vorstandssitzungen: Verantwortliche immer mit Vornamen
+- 24.11.2026 [#384](https://github.com/lautor80/Homeprojekt/pull/384) Bankimport: Rechnungs-PDF als Belegvorschlag
+- 24.11.2026 [#387](https://github.com/lautor80/Homeprojekt/pull/387) Vorstand: Import von Docmost/Joplin-Exporten
+- 24.11.2026 [#388](https://github.com/lautor80/Homeprojekt/pull/388) Vorstand: Sitzungsnummern nach Datum aufsteigend
+- 24.11.2026 [#389](https://github.com/lautor80/Homeprojekt/pull/389) Vorstand: Kopfzeile Tagesordnung fixiert
+- 25.11.2026 [#395](https://github.com/lautor80/Homeprojekt/pull/395) Vorstandssitzungen: Darstellung des Verlaufs bereinigt
+- 26.11.2026 [#403](https://github.com/lautor80/Homeprojekt/pull/403) Mitgliedergruppen: Schloss-Symbol statt Text „locked“
+- 27.11.2026 [#413](https://github.com/lautor80/Homeprojekt/pull/413) Telefon: Knopfleisten brechen um, Kartenansicht behält Aktionen, Tabellen ohne Höhenrahmen
+- 27.11.2026 [#414](https://github.com/lautor80/Homeprojekt/pull/414) Telefon: Zeilenaktionen ohne seitliches Rollen (Kartenansicht, Aktionsspalte vorn)
+- 27.11.2026 [#415](https://github.com/lautor80/Homeprojekt/pull/415) Telefon: zweispaltige Dialoge untereinander, feste Breiten begrenzt, Leisten brechen um
+- 27.11.2026 [#416](https://github.com/lautor80/Homeprojekt/pull/416) Telefon: Knöpfe der letzten Tabellenspalte bleiben stehen, Tabellen eingerahmt, kleine Raster
+- 27.11.2026 [#418](https://github.com/lautor80/Homeprojekt/pull/418) Platzverwaltung → Belegung: gewählter Tag und Anzeige passen zusammen
+- 27.11.2026 [#420](https://github.com/lautor80/Homeprojekt/pull/420) Platz buchen: einzeln stornierter Abo-Termin ist wieder frei
+- 29.11.2026 [#385](https://github.com/lautor80/Homeprojekt/pull/385) Bankabgleich: Rechnungsnummer vor Zahler
+- 29.11.2026 [#432](https://github.com/lautor80/Homeprojekt/pull/432) Mitgliedsantrag: Dublette ohne Geburtsdatum erkennen, Familie im Ausdruck
+- 29.11.2026 [#433](https://github.com/lautor80/Homeprojekt/pull/433) Altersklassen Folgejahr: Ankreuzfelder erklären, Position beim Ändern halten
+- 29.11.2026 [#434](https://github.com/lautor80/Homeprojekt/pull/434) Aufnahmebestätigung: Familienmitglieder über Familienverknüpfung aufführen
+
+### Euroflex
+
+**Neu und geändert**
+
+- 23.11.2026 [#380](https://github.com/lautor80/Homeprojekt/pull/380) Euroflex: Rechnung korrigieren (Auftrag wieder öffnen, gleiche Rechnungsnummer)
+- 26.11.2026 [#400](https://github.com/lautor80/Homeprojekt/pull/400) Transport: Ladenummer aus Auftragsnr. Kunde übernehmen
+- 26.11.2026 [#401](https://github.com/lautor80/Homeprojekt/pull/401) Versenden: Faktura ohne Transportauftrag, weitere Dateien auch mit BCC
+- 26.11.2026 [#407](https://github.com/lautor80/Homeprojekt/pull/407) Auftrag: Einzelrechnung direkt im Auftrag erstellen
+- 26.11.2026 [#408](https://github.com/lautor80/Homeprojekt/pull/408) Auftragsliste: Dateien per Drag & Drop auf eine Zeile ablegen
+- 26.11.2026 [#409](https://github.com/lautor80/Homeprojekt/pull/409) Euroflex Posteingang: Reiter mit Vormerken und Sammelübergabe, Outlook ohne Verschieben
+- 26.11.2026 [#412](https://github.com/lautor80/Homeprojekt/pull/412) Euroflex: Auftrag aus Beleg (Frachtaufträge aus PDF/Bild vorbefüllen)
+- 28.11.2026 [#426](https://github.com/lautor80/Homeprojekt/pull/426) Posteingang: Eingangsrechnungen prüfen (Firmierung) und aufteilen
+
+**Fehlerbehebung**
+
+- 26.11.2026 [#404](https://github.com/lautor80/Homeprojekt/pull/404) Versenden: beim Auftrag Rechnung nie vorausgewählt
+- 26.11.2026 [#405](https://github.com/lautor80/Homeprojekt/pull/405) Auftrag: Ablagefeld legt auch ohne Bearbeitungsmodus beim Auftrag ab
+- 26.11.2026 [#406](https://github.com/lautor80/Homeprojekt/pull/406) Auftrag-Dokumente: Feld „Auftrag“ bei langsamer Paperless-Verarbeitung nachtragen
+
+### Vermietung
+
+**Neu und geändert**
+
+- 29.11.2026 [#435](https://github.com/lautor80/Homeprojekt/pull/435) Vermietung: Abrechnungszeitraum je Jahr mit Start- und Enddatum
+
+### WCA Zeitenkontrolle
+
+**Neu und geändert**
+
+- 26.11.2026 [#398](https://github.com/lautor80/Homeprojekt/pull/398) WCA: Kennzahl Utilization (Billable + PreSales)
+- 26.11.2026 [#399](https://github.com/lautor80/Homeprojekt/pull/399) WCA-Regelwerk: R2 entfällt bei AMS-Tickets, ID-Schreibweise gelockert
+
+### Portalbasis
+
+**Neu und geändert**
+
+- 26.11.2026 [#402](https://github.com/lautor80/Homeprojekt/pull/402) Paperless: Berechtigungen je Ablagekontext (Euroflex: admin / Euroflex)
+- 29.11.2026 [#376](https://github.com/lautor80/Homeprojekt/pull/376) TC Oberthal: Vereinswappen als Symbol auf dem Home-Bildschirm
+
+**Fehlerbehebung**
+
+- 23.11.2026 [#374](https://github.com/lautor80/Homeprojekt/pull/374) Startseite: Kachel-Kennzahl überdeckt auf dem Handy nicht mehr das Symbol
+- 29.11.2026 [#431](https://github.com/lautor80/Homeprojekt/pull/431) Stand neben dem Logo auch bei Bau auf dem Server
+
+## Version 0.3
+
+16.11.2026 – 22.11.2026 · KW 47 · 81 Änderungen
+
+Schwerpunkte: TC Oberthal 34 · Euroflex 31 · Vermietung 7 · WCA Zeitenkontrolle 4 · Portalbasis 5
+
+### TC Oberthal
+
+**Neu und geändert**
+
+- 16.11.2026 [#290](https://github.com/lautor80/Homeprojekt/pull/290) Mahnwesen: Zahlungserinnerung und Mahnlauf, automatisch im Hintergrund
+- 16.11.2026 [#292](https://github.com/lautor80/Homeprojekt/pull/292) Rundschreiben: E-Mails an alle Mitglieder oder Mitgliedergruppen mit Versandprotokoll
+- 16.11.2026 [#293](https://github.com/lautor80/Homeprojekt/pull/293) Zuwendungsbestätigungen (Spendenbescheinigungen) als PDF
+- 16.11.2026 [#294](https://github.com/lautor80/Homeprojekt/pull/294) Haushaltsplan: Budget je Konto mit Vorschlag aus den Vorjahren, Soll-Ist, Liquidität
+- 16.11.2026 [#295](https://github.com/lautor80/Homeprojekt/pull/295) Haushaltsplan: Projekte mit Planung, Genehmigung und Simulation
+- 16.11.2026 [#296](https://github.com/lautor80/Homeprojekt/pull/296) Haushaltsplan: Kopfzeile der Tabellen bleibt beim Blättern stehen
+- 16.11.2026 [#297](https://github.com/lautor80/Homeprojekt/pull/297) Fixierter Tabellenkopf für alle Tabellen des Portals
+- 16.11.2026 [#298](https://github.com/lautor80/Homeprojekt/pull/298) Checklisten für Veranstaltungen
+- 16.11.2026 [#299](https://github.com/lautor80/Homeprojekt/pull/299) Projekte: App mit Terminplanung (Gantt), Ressourcen, Zeiterfassung und Projektantrag
+- 16.11.2026 [#300](https://github.com/lautor80/Homeprojekt/pull/300) Checklisten: Schritte in bis zu fünf Stufen, Fortschritt auf allen Ebenen
+- 16.11.2026 [#303](https://github.com/lautor80/Homeprojekt/pull/303) Meine Zeiten als eigene App in „Mein Bereich“; aktuelle Rechnung mit Positionsbaum
+- 16.11.2026 [#304](https://github.com/lautor80/Homeprojekt/pull/304) Checklisten: Schritte per Ziehen und Ablegen schachteln
+- 16.11.2026 [#307](https://github.com/lautor80/Homeprojekt/pull/307) TC Oberthal: Kachel „Fanshop“ im allgemeinen Bereich (externer Onlineshop)
+- 16.11.2026 [#308](https://github.com/lautor80/Homeprojekt/pull/308) TC Oberthal: App „Zählerstände“ – erfassen und grafisch auswerten
+- 17.11.2026 [#313](https://github.com/lautor80/Homeprojekt/pull/313) Mahnwesen: Mahnungen in Paperless protokollieren
+- 18.11.2026 [#331](https://github.com/lautor80/Homeprojekt/pull/331) Mitglied kann mehreren Benutzern zugeordnet sein
+- 18.11.2026 [#332](https://github.com/lautor80/Homeprojekt/pull/332) Haushalt: Hinweis „Budget überschritten“ abwählbar
+- 18.11.2026 [#333](https://github.com/lautor80/Homeprojekt/pull/333) Platzverwaltung: Termindetails per Doppelklick, Abo-Reservierungen und EP3-Abos anzeigbar
+- 18.11.2026 [#334](https://github.com/lautor80/Homeprojekt/pull/334) Abo-Saison-Verwaltung (Kassenwart) in Platzverwaltung → Abos
+- 18.11.2026 [#335](https://github.com/lautor80/Homeprojekt/pull/335) Platzverwaltung → Abos: Filterleiste, Tabelle anpassen und Varianten
+- 18.11.2026 [#336](https://github.com/lautor80/Homeprojekt/pull/336) Schnuppertraining: Bericht zum Ausdrucken im TCO-Layout
+- 18.11.2026 [#337](https://github.com/lautor80/Homeprojekt/pull/337) Platzverwaltung: Abo-Saison als eigener Reiter neben Abos
+- 18.11.2026 [#338](https://github.com/lautor80/Homeprojekt/pull/338) Schnuppertraining: Interessenten-Liste im Querformat drucken
+- 19.11.2026 [#356](https://github.com/lautor80/Homeprojekt/pull/356) Turniere: KO mit Nebenrunde, Monats-Gruppenliga und Doppel-Spaßturnier
+- 22.11.2026 [#360](https://github.com/lautor80/Homeprojekt/pull/360) Mahnwesen: Buchungssperre für Hallenstunden bis zur Zahlung
+- 22.11.2026 [#361](https://github.com/lautor80/Homeprojekt/pull/361) Hallenrechnung: Buchung über mehrere Preisklassen aufgeteilt
+- 22.11.2026 [#362](https://github.com/lautor80/Homeprojekt/pull/362) TC Oberthal: Trainingszeiten je Saison und Familienbeitrag bei Teilnehmern
+- 22.11.2026 [#364](https://github.com/lautor80/Homeprojekt/pull/364) Finanzen: Ergebnis je Profit-Center mit Diagrammen
+- 22.11.2026 [#367](https://github.com/lautor80/Homeprojekt/pull/367) Rundschreiben an Rollen (z. B. Hallennutzer)
+- 22.11.2026 [#368](https://github.com/lautor80/Homeprojekt/pull/368) Aushang in der Hallenbuchung (Hinweise mit Bildern)
+- 22.11.2026 [#369](https://github.com/lautor80/Homeprojekt/pull/369) EP3-Import: Duplikate storniert übernehmen (Portal führend)
+
+**Fehlerbehebung**
+
+- 17.11.2026 [#322](https://github.com/lautor80/Homeprojekt/pull/322) Mahnwesen: offener Vorschlag nach aktuellem Zahlungsstand
+- 20.11.2026 [#357](https://github.com/lautor80/Homeprojekt/pull/357) Kündigung beendet alle Gruppenzuordnungen
+- 22.11.2026 [#370](https://github.com/lautor80/Homeprojekt/pull/370) Abo beenden: auch abgerechnete Serien (mit Kommentar)
+
+### Euroflex
+
+**Neu und geändert**
+
+- 16.11.2026 [#301](https://github.com/lautor80/Homeprojekt/pull/301) Euroflex: Logo oben rechts, Rechnung ohne Pfeil, Ablageordner je Benutzer
+- 16.11.2026 [#302](https://github.com/lautor80/Homeprojekt/pull/302) Euroflex: keine Ablage mehr im Paperless des Vereins, Ausdrucke sicher im Ablageordner
+- 16.11.2026 [#306](https://github.com/lautor80/Homeprojekt/pull/306) Euroflex: mehrere Fahrten in einem Auftrag, Zusammenführen, ohne Rechnung abschließen
+- 16.11.2026 [#309](https://github.com/lautor80/Homeprojekt/pull/309) Euroflex: E-Mail aus Outlook (.eml) in den Auftrag ziehen – Anhänge werden abgelegt
+- 17.11.2026 [#310](https://github.com/lautor80/Homeprojekt/pull/310) Euroflex: Mail-Workflows Eingang (Outlook 365 → Auftrag) und Versenden über Outlook
+- 17.11.2026 [#311](https://github.com/lautor80/Homeprojekt/pull/311) Euroflex Auftragsliste: Lade-/Entladezeiten und Abrechnungsstatus
+- 17.11.2026 [#312](https://github.com/lautor80/Homeprojekt/pull/312) Euroflex-Tabellen anpassen: Spalten, Filter, Sortierung in Varianten
+- 17.11.2026 [#314](https://github.com/lautor80/Homeprojekt/pull/314) Euroflex: Versand- und Druckdialoge schließen sofort
+- 17.11.2026 [#318](https://github.com/lautor80/Homeprojekt/pull/318) Euroflex Stops: Vorschläge aus früheren Aufträgen
+- 17.11.2026 [#319](https://github.com/lautor80/Homeprojekt/pull/319) Euroflex: Rechnungsversand aus Buchhaltungspostfach mit BCC (DATEV)
+- 17.11.2026 [#321](https://github.com/lautor80/Homeprojekt/pull/321) Euroflex Mail-Workflows: Absender je Dokumentart, BCC Rechnung, mehrere Eingangspostfächer
+- 17.11.2026 [#326](https://github.com/lautor80/Homeprojekt/pull/326) Posteingang: Nummernsuche zuerst mit Fundstellen, OCR gescannter PDFs, Anhänge links
+- 17.11.2026 [#327](https://github.com/lautor80/Homeprojekt/pull/327) Posteingang: Herkunft der Nummer mit Textausschnitt, Datum nicht als Auftragsnummer
+- 18.11.2026 [#329](https://github.com/lautor80/Homeprojekt/pull/329) Posteingang: Absenderbaum nach Domain und Adresse
+- 18.11.2026 [#330](https://github.com/lautor80/Homeprojekt/pull/330) Posteingang: eigene Postfächer im Absenderbaum trennen
+- 18.11.2026 [#339](https://github.com/lautor80/Homeprojekt/pull/339) Posteingang: Dateien am Auftrag öffnen, Ordner per Knopf anzeigen
+- 18.11.2026 [#340](https://github.com/lautor80/Homeprojekt/pull/340) Aufträge: Neu ablegen; Posteingang: direkt in den Auftragsordner übertragen
+- 18.11.2026 [#341](https://github.com/lautor80/Homeprojekt/pull/341) Posteingang: „Erneut ablegen“ je E-Mail, Inhalte nach Übernahme aufbewahren
+- 18.11.2026 [#343](https://github.com/lautor80/Homeprojekt/pull/343) Posteingang: zugeordnete E-Mails dauerhaft herunterladbar
+- 18.11.2026 [#344](https://github.com/lautor80/Homeprojekt/pull/344) Posteingang: Ablage nur mit Bestätigung, Auftrag ändern, Dateien bleiben lesbar
+- 19.11.2026 [#352](https://github.com/lautor80/Homeprojekt/pull/352) Euroflex: Kontakte als Korrespondenten nach Paperless
+- 19.11.2026 [#353](https://github.com/lautor80/Homeprojekt/pull/353) Euroflex: Belege beim Drucken und Versenden automatisch in Paperless
+- 19.11.2026 [#354](https://github.com/lautor80/Homeprojekt/pull/354) Euroflex: Paperless-Feld „Auftrag“, Dokument-Popup und Migration lokaler Auftragsordner
+- 19.11.2026 [#355](https://github.com/lautor80/Homeprojekt/pull/355) Euroflex: Neudruck als neue Version des Paperless-Dokuments
+
+**Fehlerbehebung**
+
+- 17.11.2026 [#315](https://github.com/lautor80/Homeprojekt/pull/315) Euroflex Auftrag: Kontakt bearbeiten für Kunde, Unternehmer, Rechnungsempfänger
+- 17.11.2026 [#316](https://github.com/lautor80/Homeprojekt/pull/316) Euroflex-Rechnung: „Rechnungsnummer“ statt „Rechnungs-Nr.“ (DATEV), Nummer groß neben dem Titel
+- 17.11.2026 [#317](https://github.com/lautor80/Homeprojekt/pull/317) Euroflex Auftrag: neuen Kontakt direkt übernehmen
+- 17.11.2026 [#323](https://github.com/lautor80/Homeprojekt/pull/323) API-Schlüssel im falschen Header klar melden (Euroflex-Maileingang: write EPIPE)
+- 17.11.2026 [#324](https://github.com/lautor80/Homeprojekt/pull/324) Euroflex Mailversand: Absender ausdrücklich setzen (Alias-Postfächer)
+- 17.11.2026 [#325](https://github.com/lautor80/Homeprojekt/pull/325) Euroflex Mailversand: Doku zum Absender korrigiert (eigenes Postfach statt Alias)
+- 17.11.2026 [#328](https://github.com/lautor80/Homeprojekt/pull/328) Posteingang: OCR-Nummernsuche nur noch JJJJ_NNNN mit Unterstrich
+
+### Vermietung
+
+**Neu und geändert**
+
+- 19.11.2026 [#345](https://github.com/lautor80/Homeprojekt/pull/345) Neues Modul Vermietung: Mieteinnahmen, laufende Kosten, Zähler, Nebenkostenabrechnung, Paperless
+- 19.11.2026 [#346](https://github.com/lautor80/Homeprojekt/pull/346) Vermietung: Mieteingang in den Folgemonat kopieren
+- 19.11.2026 [#347](https://github.com/lautor80/Homeprojekt/pull/347) Vermietung: Gemeinschaftszähler, Teilung nach Fläche/Personen
+- 19.11.2026 [#348](https://github.com/lautor80/Homeprojekt/pull/348) Vermietung: Haushaltsstrom (gemeinsam) nach Personen
+- 19.11.2026 [#349](https://github.com/lautor80/Homeprojekt/pull/349) Vermietung: Kostenart Telefon/Internet
+- 19.11.2026 [#350](https://github.com/lautor80/Homeprojekt/pull/350) Vermietung: Kostenbetrag aus Jahreswert
+- 19.11.2026 [#351](https://github.com/lautor80/Homeprojekt/pull/351) Vermietung: Ausdruck Kostenaufteilung (Querformat)
+
+### WCA Zeitenkontrolle
+
+**Neu und geändert**
+
+- 20.11.2026 [#359](https://github.com/lautor80/Homeprojekt/pull/359) WCA Zeitenkontrolle: neues Modul (Tempo-Import und Prüfung der Zeitbuchungen)
+- 22.11.2026 [#363](https://github.com/lautor80/Homeprojekt/pull/363) WCA: Funde per „Freigeben“ akzeptieren
+- 22.11.2026 [#365](https://github.com/lautor80/Homeprojekt/pull/365) WCA: Drilldown je Person (Kategorie → Projekt → Tätigkeit)
+- 22.11.2026 [#366](https://github.com/lautor80/Homeprojekt/pull/366) WCA: mehrere Zeiträume und frei gruppierbarer Buchungsbaum
+
+### Portalbasis
+
+**Neu und geändert**
+
+- 16.11.2026 [#305](https://github.com/lautor80/Homeprojekt/pull/305) Nextcloud-Export wiederholen und Ursache nennen; Tabellenansicht als Baum nach Schema
+- 20.11.2026 [#358](https://github.com/lautor80/Homeprojekt/pull/358) Neue Admin-App „Jobs“: ein-/ausplanen, Jetzt ausführen, Protokoll je Lauf – alle Hintergrundläufe als Jobs
+
+**Fehlerbehebung**
+
+- 16.11.2026 [#291](https://github.com/lautor80/Homeprojekt/pull/291) Jugendtraining: Knopf „Importieren“ bleibt bei schmalem Fenster sichtbar
+- 17.11.2026 [#320](https://github.com/lautor80/Homeprojekt/pull/320) Tabellen anpassen: Sortierung bleibt beim Speichern einer Variante erhalten
+- 18.11.2026 [#342](https://github.com/lautor80/Homeprojekt/pull/342) Nextcloud-Export: Vollständigkeit prüfen, abgebrochene Läufe erkennen und wiederholen
+
+## Version 0.2
+
+09.11.2026 – 15.11.2026 · KW 46 · 306 Änderungen
+
+Schwerpunkte: TC Oberthal 216 · Euroflex 22 · Portalbasis 68
+
+### TC Oberthal
+
+**Neu und geändert**
+
+- 09.11.2026 Automatische Zuordnung: erste Stufe Tag, zweite Stufe Person
+- 09.11.2026 Hallenrechnung: Gutschrift mit freiem Einzelpreis und Konto (Erlöskonto je Position, fließt in die Zahlungsaufteilung)
+- 09.11.2026 Ablagefeld der Navigation als Illustrated Message (DragFilesToUpload, Dot)
+- 09.11.2026 Dokumenten-Upload: Button „Dateien wählen“ entfällt (Ablagefeld genügt)
+- 09.11.2026 Ablagefeld als Illustrated Message (DragFilesToUpload) für alle Datei-Uploads: Mitglieder-Dokumente, Aufnahmeantrag, Dokumenten-Upload, Bankimport, SAP-/CSV-Importe, Jugendtraining, Logos, Hallenabrechnung und Sicherung (Ablage-Dialog)
+- 09.11.2026 #33 Mitglieder-Dokumente: Gesamtzahl, Standardfilter laufendes Jahr, Filter nach Dokumentart und Freitext
+- 09.11.2026 Mailprotokoll: Filter nach Anwendung und Zeitraum (Tag/Uhrzeit), gefiltert oder ganz leeren
+- 09.11.2026 #10 n8n-Platzhalter „__n8n_BLANK_VALUE_…“ als Webhook-Schlüssel erkennen und ablehnen
+- 09.11.2026 #29 Teilzahlungen als eigener Abschnitt, Aktionen als Symbole mit Tooltip, Art als Label; #31 SAP-Kennzeichen für Rechnungs-PDF bei Zuordnung im Bankimport, Nachpflege offener Belege
+- 09.11.2026 #10 Mailversand: Klartext statt „Interner Fehler“, Verbindungstest prüft den Webhook-Schlüssel ohne Mailversand, Schlüssel getrimmt
+- 09.11.2026 #10 Erneut senden: Registrierung nach unzustellbarem Link zurück in die E-Mail-Bestätigung
+- 09.11.2026 #10 Mailprotokoll: fehlgeschlagene E-Mails je Zeile erneut senden (Zugangslinks neu erzeugt, Kennwort-Links nicht gespeichert)
+- 09.11.2026 #28 Vereinsübersicht: Finanzen vor Clubhaus, aktive Jugendliche, Belegungsquote der Halle (Buchungszeiten), nicht abgerechnete Hallenbuchungen; #30 Benutzerverwaltung: Livesuche und Filter Mitglieder/Hallennutzer
+- 09.11.2026 #26 Massenpflege Erlöskonto je Produktbereich; #27 Meine Daten auch für Hallennutzer mit Mitgliedszuordnung (Mitgliedsstamm)
+- 09.11.2026 #12: Bereich „Beiträge und Fälligkeit“ (Mitgliedschaft/Jugendtraining getrennt, Summen je Turnus, Beginn 1.1./1.7. bzw. Monatsbeginn); Übernahme mit gleichem Vertragsbeginn
+- 09.11.2026 #12: Mitgliedsbeitrag Inaktiv im Online-Antrag nicht mehr anbieten
+- 09.11.2026 #12: weitere Personen nur mit Familienbeitrag (ohne eigene Mitgliedschaft), je weitere Person bis 21 Jahre bis zu 2x Jugendtraining
+- 09.11.2026 #12: Jugendkennzeichen nur für Mitgliedschaften
+- 09.11.2026 #12: je Person eine Mitgliedschaft und bis zu 2 Trainingseinheiten, Altersregeln (Jugendbeitrag unter 18, Training bis 21), Kündigungsfristen mit Bestätigung
+- 09.11.2026 Mailprotokoll: Reihenfolge nach id
+- 09.11.2026 #10: „Zum Vereinsportal registrieren“, Mailprotokoll und Testmail (Diagnose n8n-Versand)
+- 09.11.2026 Einladung: Hilfsfunktion
+- 09.11.2026 #10: Einladung zum Vereinsportal per QR-Code (Sammellauf Mail/Brief) und Schnellweg E-Mail + Geburtsdatum bei der Registrierung
+- 09.11.2026 #10: Anmeldeseite „Zum Vereinsportal anmelden“, Registrierung mit Anrede und Anschrift (Pflicht, geprüft), Meine Daten für externe Hallennutzer
+- 09.11.2026 Mailversand: Absender ist, wer auf Senden drückt (Anfragekontext), Ersatz je Anwendung als Rückfall
+- 09.11.2026 n8n-Mailversand: zweites SMTP-Konto (Benjamin Hartyniuk) mit Weiche nach Absender
+- 09.11.2026 Mailversand generisch: Absender je Anwendung, BCC, Antwortadresse; n8n-Workflow mit Erlaubnisliste
+- 09.11.2026 Mitgliedsantrag: Begrenzung 10 je Stunde und IP
+- 09.11.2026 Typfehler Mitgliedsanträge
+- 09.11.2026 Typfehler #10/#12
+- 09.11.2026 Tests #25/#26 korrigiert (FI-Belege unveränderlich, Benutzername)
+- 09.11.2026 Hallenabrechnung: Hinweise je Laden aus aktuellen Daten (ß-Abgleich, Adressnummer der Rechnung)
+- 09.11.2026 Sammelrechnung: bestehende Rechnungen der Person als Ziel anbieten, Splitbuchung
+- 09.11.2026 Meine Trainingszeiten: Button „Zeit erfassen“ entfällt (Erfassung über den Kalender), Löschknopf je Zeile
+- 09.11.2026 Sammelrechnung: Screenshot als Paperless-Beleg behalten, per DOKID erneut lesen, mit den Positionen verknüpfen
+- 09.11.2026 Sammelrechnung: Mannschaftsaufstellungen (nuLiga) erkennen – Überschrift, Rang, Position und LK werden übergangen
+- 09.11.2026 Vereinskalender: Veranstaltungen mit An-/Abmeldung, Gruppen/Mannschaften, eigene Berechtigungsobjekte
+- 09.11.2026 Hallenabrechnung: Rechnungen ohne Hallenbuchung (Sammelrechnung), Namensabgleich aus Text oder Bild
+- 09.11.2026 Vereinsübersicht: Mitglieder-Kennzahlen zeilenweise im Layout des Arbeitsvorrats, beide zu Beginn der Seite
+- 09.11.2026 Meine Trainingszeiten: inputMode
+- 09.11.2026 Meine Trainingszeiten: Monatsübersicht mit Ferien/Feiertagen, Dauer-Stepper, vorzeitig einreichen, Öffnung anfragen
+- 09.11.2026 Hallenabrechnung: Probleme (Zuordnung, Anschrift, Versandweg, Preis) direkt in der Personenliste
+- 09.11.2026 Verzehr: Belegnummern-Folge korrekt ermitteln (substr mit int-Parameter)
+- 09.11.2026 Test: Diagnose Neuabrechnung
+- 09.11.2026 Verzehr: nach Storno einer Sammelabrechnung einzelne Verbräuche stornieren und neu abrechnen
+- 09.11.2026 Verzehr: Vorschau-PDF der Sammelabrechnungen im Vereinslayout
+- 09.11.2026 Verzehr: Gastdaten beim Erweitern behalten, Testkonten
+- 09.11.2026 Verzehr: Getränkebereich 100–199, Test-Stichtage
+- 09.11.2026 Verzehr: Typen der Beleglisten
+- 09.11.2026 Clubhaus-Verzehr: Mein Verzehr, Theke, Verzehrbuch mit Sammelabrechnung
+- 09.11.2026 [#12](https://github.com/lautor80/Homeprojekt/pull/12) Zugang (#10) und Mitgliedsantrag online
+- 09.11.2026 [#18](https://github.com/lautor80/Homeprojekt/pull/18) Hallenrechnung: Zahlung nach Erlöskonten der Produkte aufteilen
+- 09.11.2026 [#26](https://github.com/lautor80/Homeprojekt/pull/26) Vereinsübersicht (#25) und Produkte pflegen
+- 09.11.2026 [#35](https://github.com/lautor80/Homeprojekt/pull/35) Mitgliedsbeiträge: Spalte Turnus verbreitert
+- 09.11.2026 [#37](https://github.com/lautor80/Homeprojekt/pull/37) Forecast: Kategorie-Spalte breiter, Gruppenzeilen umbrechen nicht mehr
+- 09.11.2026 [#40](https://github.com/lautor80/Homeprojekt/pull/40) Anbindungen zentral (Schritt 1+2): core.verbindungen, Administration …
+- 09.11.2026 [#41](https://github.com/lautor80/Homeprojekt/pull/41) Anbindungen zentral (Schritt 3): E-Mail-Versand, Mailprotokoll und Ersatzabsender im Kern
+- 09.11.2026 [#42](https://github.com/lautor80/Homeprojekt/pull/42) Anbindungen zentral (Schritt 4): TCO-Importe (EP3, Rückmeldungen, Ferien) als modulgemeldete Verbindungen
+- 09.11.2026 [#44](https://github.com/lautor80/Homeprojekt/pull/44) Anbindungen zentral (Schritt 5): Altspalten und alte Mailprotokoll-Tabelle entfernen
+- 09.11.2026 [#50](https://github.com/lautor80/Homeprojekt/pull/50) #33 Mitgliedergruppen: Mitglieder nach Kategorien gruppieren (Baum)
+- 09.11.2026 [#51](https://github.com/lautor80/Homeprojekt/pull/51) Mitgliedergruppen: Filter nach Geschlecht, Alter und Jahrgang beim Aufnehmen
+- 09.11.2026 [#53](https://github.com/lautor80/Homeprojekt/pull/53) #33 Mitgliedergruppen: Hierarchieregel – je Linie nur eine Zuordnung
+- 09.11.2026 [#54](https://github.com/lautor80/Homeprojekt/pull/54) #33 Vereinskalender: Liste filterbar und Kopierfunktion
+- 09.11.2026 [#55](https://github.com/lautor80/Homeprojekt/pull/55) #33 Gruppen in „Meine Mitgliedschaft“, Kalenderfilter „Nur meine Gruppen“, Ziehen und Ablegen
+- 09.11.2026 [#56](https://github.com/lautor80/Homeprojekt/pull/56) #29 Hallenabrechnung: Text manueller Positionen änderbar
+- 09.11.2026 [#57](https://github.com/lautor80/Homeprojekt/pull/57) #29 Hallenabrechnung: Sammelversand per E-Mail
+- 09.11.2026 [#59](https://github.com/lautor80/Homeprojekt/pull/59) #29 Hallenabrechnung: Kontierung als Spalte, Positionen änderbar, Text der Sammel-E-Mail
+- 09.11.2026 [#60](https://github.com/lautor80/Homeprojekt/pull/60) #11 Platz buchen: Preisklassen farbig neben der Uhrzeit, Training grau
+- 10.11.2026 [#63](https://github.com/lautor80/Homeprojekt/pull/63) #16 Vereinskalender: Veranstaltungen in Masse aus eingefügtem Spielplan anlegen
+- 10.11.2026 [#64](https://github.com/lautor80/Homeprojekt/pull/64) #11 Hallenpreise: Pflege als Wochenplan (sieben Wochentage nebeneinander)
+- 10.11.2026 [#65](https://github.com/lautor80/Homeprojekt/pull/65) #16 Vereinskalender: Anleitung zur Massenanlage im Dialog
+- 10.11.2026 [#66](https://github.com/lautor80/Homeprojekt/pull/66) #16 Gruppen: Regelwerk nach Alter, Rückmeldungen nur für Mitglieder der Gruppe
+- 10.11.2026 [#67](https://github.com/lautor80/Homeprojekt/pull/67) #11 Platz buchen: Farbschema der Hallenpreise und Absprung zur Preisliste
+- 10.11.2026 [#68](https://github.com/lautor80/Homeprojekt/pull/68) #16 Regelwerk der Mitgliedergruppen: Geschlecht als Kriterium je Regel
+- 10.11.2026 [#69](https://github.com/lautor80/Homeprojekt/pull/69) #16 Mitgliedergruppen: Position, Regelwerk je Gruppe, Neu berechnen
+- 10.11.2026 [#70](https://github.com/lautor80/Homeprojekt/pull/70) #16 Vereinskalender: Veranstaltungen in der Monatsansicht hervorheben
+- 10.11.2026 [#71](https://github.com/lautor80/Homeprojekt/pull/71) #16 Vereinskalender: Farbmuster je Art in der Monatsansicht
+- 10.11.2026 [#75](https://github.com/lautor80/Homeprojekt/pull/75) #16 Vereinskalender: Tabelle mit Massenbearbeitung und Regelwerk; Gruppenbaum klarer
+- 10.11.2026 [#79](https://github.com/lautor80/Homeprojekt/pull/79) Vereinskalender Tabelle: Auswahl löschen, nur noch ein Scrollbereich
+- 10.11.2026 [#85](https://github.com/lautor80/Homeprojekt/pull/85) Dokumenteneingang: E-Mails und Anhänge nach Regelwerk ablegen
+- 10.11.2026 [#89](https://github.com/lautor80/Homeprojekt/pull/89) Schnuppertraining: Anmeldung, Kategorie im Mitgliederstamm, Beitritt (#86)
+- 10.11.2026 [#90](https://github.com/lautor80/Homeprojekt/pull/90) Maileingang und Dokumenteneingang zusammenführen
+- 10.11.2026 [#91](https://github.com/lautor80/Homeprojekt/pull/91) Schnuppertraining in den Bereich Jugend (#86)
+- 10.11.2026 [#92](https://github.com/lautor80/Homeprojekt/pull/92) Dokumenteneingang: Posteingang aus dem Portal abrufen, regellose Mails neu bewerten (#88)
+- 10.11.2026 [#93](https://github.com/lautor80/Homeprojekt/pull/93) Dokumenteneingang: Custom Fields, Anhänge zusammenfassen, Qualifizierung in n8n (#88)
+- 10.11.2026 [#94](https://github.com/lautor80/Homeprojekt/pull/94) Prüfliste: Regel bearbeiten bzw. bestehende Regel zuordnen (#88)
+- 10.11.2026 [#95](https://github.com/lautor80/Homeprojekt/pull/95) Dokumenteneingang: Zielordner aus dem Postfach wählen, ausstehende E-Mail-Behandlung ändern (#88)
+- 10.11.2026 [#96](https://github.com/lautor80/Homeprojekt/pull/96) #16 Vereinskalender: Gruppen / Mannschaften im Layout der Mitgliedergruppen
+- 10.11.2026 [#97](https://github.com/lautor80/Homeprojekt/pull/97) #33 Verträge als Baum mit allen verknüpften Personen
+- 10.11.2026 [#98](https://github.com/lautor80/Homeprojekt/pull/98) #21 Meine Trainingszeiten: Schnuppertraining mit Übersicht und Teilnehmern
+- 10.11.2026 [#100](https://github.com/lautor80/Homeprojekt/pull/100) #29 Hallenabrechnung: Importprotokoll nennt neue Kunden und neue Buchungen
+- 10.11.2026 [#101](https://github.com/lautor80/Homeprojekt/pull/101) #29 Hallenabrechnung: neue Buchungen nach Import rot markieren
+- 10.11.2026 [#102](https://github.com/lautor80/Homeprojekt/pull/102) #16 Vereinskalender: einfache Ansicht für Mitglieder, weitere Personen bei der Anmeldung
+- 10.11.2026 [#104](https://github.com/lautor80/Homeprojekt/pull/104) #103 Belegungsquote: Zeitraum wählbar, Buchungen ohne Platz und Kapazität korrigiert
+- 10.11.2026 [#106](https://github.com/lautor80/Homeprojekt/pull/106) #105 Benutzer: Zugangslinks an Personen aus eingefügter Liste
+- 10.11.2026 [#107](https://github.com/lautor80/Homeprojekt/pull/107) #103 EP3-Import: Zeitraum wählbar, gelieferter Zeitraum im Protokoll
+- 10.11.2026 [#114](https://github.com/lautor80/Homeprojekt/pull/114) #105 Einladen: Mailtext anpassbar, Filter „nur mit E-Mail“, keine Vorauswahl, Kopie an den Versender
+- 10.11.2026 [#115](https://github.com/lautor80/Homeprojekt/pull/115) #103 Vereinsübersicht: offene Hallenstunden mit künftigen Buchungen und nicht bezahlten Rechnungen
+- 11.11.2026 [#116](https://github.com/lautor80/Homeprojekt/pull/116) #10 Registrierung in Schritten
+- 11.11.2026 [#129](https://github.com/lautor80/Homeprojekt/pull/129) Platz buchen für Admin/Hallenwart, Schnuppertraining, Belegung bis 7 Tage (#11)
+- 11.11.2026 [#130](https://github.com/lautor80/Homeprojekt/pull/130) Mitgliedsantrag: Vertragsangebot per persönlichem Link (#12)
+- 11.11.2026 [#131](https://github.com/lautor80/Homeprojekt/pull/131) Platzverwaltung → Belegung: freie Zeit direkt eintragen (#11)
+- 11.11.2026 [#132](https://github.com/lautor80/Homeprojekt/pull/132) Vertragsangebot: alles übernehmen, nur bestätigen, Mitgliederinfo nach Freigabe (#12)
+- 11.11.2026 [#133](https://github.com/lautor80/Homeprojekt/pull/133) Vertragsangebot (#12): aktive Mitglieder und abweichender Zahler
+- 11.11.2026 [#134](https://github.com/lautor80/Homeprojekt/pull/134) Platzverwaltung (#11): Termin in der Belegung ändern und kopieren
+- 11.11.2026 [#135](https://github.com/lautor80/Homeprojekt/pull/135) Vertragsangebot (#12): Erweiterung ohne Mitgliedschaft, Bank maskiert, E-Mail anpassbar
+- 11.11.2026 [#140](https://github.com/lautor80/Homeprojekt/pull/140) Dokumenteneingang: mehrere Werte je Bedingung (ODER)
+- 11.11.2026 [#142](https://github.com/lautor80/Homeprojekt/pull/142) Mitglieder (#33): Vertragsbeginn in der Mitglieder-App immer änderbar
+- 11.11.2026 [#143](https://github.com/lautor80/Homeprojekt/pull/143) Vereinsübersicht (#30): registrierte Benutzer über die Zeit
+- 11.11.2026 [#144](https://github.com/lautor80/Homeprojekt/pull/144) Hallenabrechnung (#20): EP3-Abgleich, Import-Knöpfe nur bei Abweichung
+- 11.11.2026 [#145](https://github.com/lautor80/Homeprojekt/pull/145) Vereinsübersicht/Finanzen (#28): nicht bezahlte Rechnungen in Saldo Konten und Liquidität
+- 11.11.2026 [#147](https://github.com/lautor80/Homeprojekt/pull/147) Platzverwaltung (#11): mobile Leiste, Buchungsdetail mit Benutzer und Zeitpunkt
+- 11.11.2026 [#148](https://github.com/lautor80/Homeprojekt/pull/148) Präsentationsvorlage (#146): PowerPoint im TCO-Branding, Vorschläge zum Export
+- 11.11.2026 [#150](https://github.com/lautor80/Homeprojekt/pull/150) Präsentationen: PowerPoint aus Sammelkorb und eigenen Vorlagen (#146)
+- 11.11.2026 [#151](https://github.com/lautor80/Homeprojekt/pull/151) Platz buchen: Abo-Termine mit Einzelabrechnung selbst stornieren (#83)
+- 11.11.2026 [#152](https://github.com/lautor80/Homeprojekt/pull/152) FI-Belege: Perioden abschließen (#3)
+- 12.11.2026 [#155](https://github.com/lautor80/Homeprojekt/pull/155) Mitglieder: geführte Vorgänge Beitragswechsel, Jugendtraining, Kündigung (#154)
+- 12.11.2026 [#157](https://github.com/lautor80/Homeprojekt/pull/157) Meine Mitgliedschaft: geführte Vorgänge Beitragswechsel, Jugendtraining, Kündigung (#154)
+- 12.11.2026 [#163](https://github.com/lautor80/Homeprojekt/pull/163) Sport: Spielerdaten aus nuLiga – ID-Nr. und LK abgleichen (#162)
+- 12.11.2026 [#165](https://github.com/lautor80/Homeprojekt/pull/165) Spielerdaten: Übersicht aller Mitglieder mit Reitern Mit/Ohne ID-Nr. und Suche (#162)
+- 12.11.2026 [#166](https://github.com/lautor80/Homeprojekt/pull/166) Spielerdaten: Eintritt, Leiste Alle/Mit/Ohne ID-Nr., „Für Meldung irrelevant“ (#162)
+- 12.11.2026 [#169](https://github.com/lautor80/Homeprojekt/pull/169) Mitglieder: IBAN prüfen mit BIC/Kreditinstitut, neues SEPA-Mandat
+- 12.11.2026 [#177](https://github.com/lautor80/Homeprojekt/pull/177) Platz buchen (#11): Halle verschlossen ohne Schlüssel, Arbeitsvorrat Hallenwart, freie Felder umrandet
+- 12.11.2026 [#180](https://github.com/lautor80/Homeprojekt/pull/180) Vereinsübersicht: Arbeitsvorrat als Baum nach Rolle mit Anzahl
+- 12.11.2026 [#182](https://github.com/lautor80/Homeprojekt/pull/182) Arbeitsvorrat: Zuordnung nach Rolle, Unterpunkte über die ganze Breite
+- 12.11.2026 [#183](https://github.com/lautor80/Homeprojekt/pull/183) Meine Mitgliedschaft: Kündigen mit Mehrfachauswahl gültiger Verträge
+- 12.11.2026 [#184](https://github.com/lautor80/Homeprojekt/pull/184) Arbeitsvorrat Hallenwart: „mit dem Kunden geklärt“, Übersicht aktualisiert sich selbst
+- 12.11.2026 [#185](https://github.com/lautor80/Homeprojekt/pull/185) Kündigen-Dialog: Auswahl im Vertragsbaum mit Kästchen und Vertragsende
+- 12.11.2026 [#186](https://github.com/lautor80/Homeprojekt/pull/186) Platz buchen: Meine Rechnungen mit PDF aus Paperless
+- 12.11.2026 [#187](https://github.com/lautor80/Homeprojekt/pull/187) Mitglieder-Benutzer haben immer das Recht für Hallenbuchungen
+- 12.11.2026 [#189](https://github.com/lautor80/Homeprojekt/pull/189) Spielerdaten: Prüffälle bei ähnlichen Namen, Zuordnung von Hand, Buchstaben-Baum
+- 12.11.2026 [#190](https://github.com/lautor80/Homeprojekt/pull/190) Jugendtraining: keine Obergrenze bei der Selbstbuchung
+- 12.11.2026 [#191](https://github.com/lautor80/Homeprojekt/pull/191) Platz buchen: aktuelle Rechnung ist die nicht versendete/offene
+- 12.11.2026 [#192](https://github.com/lautor80/Homeprojekt/pull/192) Abo-Bewerbung für die Halle (#11)
+- 12.11.2026 [#193](https://github.com/lautor80/Homeprojekt/pull/193) Abo-Bewerbung (#11): Nacharbeiten
+- 12.11.2026 [#194](https://github.com/lautor80/Homeprojekt/pull/194) Abo-Bewerbung (#11): Bewerbungen im Arbeitsvorrat, E-Mail-Ausnahmen erledigen
+- 12.11.2026 [#195](https://github.com/lautor80/Homeprojekt/pull/195) Vereinskalender: Löschen nur ohne Anmeldungen, mit Bestätigung
+- 12.11.2026 [#196](https://github.com/lautor80/Homeprojekt/pull/196) Abo-Bewerbung (#11): Preise, Karten, Datepicker, Training
+- 12.11.2026 [#197](https://github.com/lautor80/Homeprojekt/pull/197) Abo-Bewerbung (#11): Gesamtwert in den Zellen
+- 12.11.2026 [#198](https://github.com/lautor80/Homeprojekt/pull/198) FI Bankimport: Hallenrechnung auch am Betrag erkennen
+- 12.11.2026 [#199](https://github.com/lautor80/Homeprojekt/pull/199) Vereinsübersicht: Überweisung an Einreicher (Dokumenten-Upload) beim Kassenwart
+- 12.11.2026 [#200](https://github.com/lautor80/Homeprojekt/pull/200) Abo-Bewerbung (#11): Reservierung und Abo-Beginn nach Einzelbuchungen
+- 12.11.2026 [#201](https://github.com/lautor80/Homeprojekt/pull/201) Vereinskalender: Familiensicht; Dokumenten-Upload ohne Tags
+- 12.11.2026 [#202](https://github.com/lautor80/Homeprojekt/pull/202) Abo-Bewerbung (#11): Wert nur in freien Stunden
+- 12.11.2026 [#203](https://github.com/lautor80/Homeprojekt/pull/203) Seitenmenü: neue Aufgaben an der Vereinsübersicht anzeigen
+- 12.11.2026 [#204](https://github.com/lautor80/Homeprojekt/pull/204) Abo-Bewerbung (#11): Verwaltungstabelle – Umschalter, Sortieren, Filtern, Wartelisten-Dialog
+- 12.11.2026 [#206](https://github.com/lautor80/Homeprojekt/pull/206) Abo-Bewerbung (#11): Spaltenfilter als Auswahllisten
+- 12.11.2026 [#209](https://github.com/lautor80/Homeprojekt/pull/209) Instandhaltung / Schadensmeldung mit Anzeige in der Vereinsübersicht (#205)
+- 13.11.2026 [#211](https://github.com/lautor80/Homeprojekt/pull/211) Instandhaltung: Stammdaten (Wo, Matrix, Zuständigkeit), Protokoll, Formular in Paperless (#205)
+- 13.11.2026 [#214](https://github.com/lautor80/Homeprojekt/pull/214) Instandhaltung: Priorität, Termine, Istkosten, Paperless-Dokumente mit FI-Verknüpfung, Listenvarianten (#205)
+- 13.11.2026 [#216](https://github.com/lautor80/Homeprojekt/pull/216) Hallenschlüssel: Ausgabe/Rückgabe mit Quittung, Paperless-Beleg, Rechnung/Gutschrift, Altdaten (#215)
+- 13.11.2026 [#217](https://github.com/lautor80/Homeprojekt/pull/217) Hallenschlüssel: Abgleich mit früheren Kontobewegungen (FI-Belege)
+- 13.11.2026 [#218](https://github.com/lautor80/Homeprojekt/pull/218) Hallenschlüssel: Altdaten mit Vorschau, Zuweisung und optionaler Buchung
+- 13.11.2026 [#220](https://github.com/lautor80/Homeprojekt/pull/220) Hallenschlüssel: Auswahlliste aller Personen für die Zuweisung
+- 13.11.2026 [#221](https://github.com/lautor80/Homeprojekt/pull/221) Vereinsübersicht: Diagramm Einzelbuchungen der Halle
+- 13.11.2026 [#222](https://github.com/lautor80/Homeprojekt/pull/222) Ansichtsvarianten für alle Apps mit Tabellen
+- 13.11.2026 [#223](https://github.com/lautor80/Homeprojekt/pull/223) Dokumenteneingang: Mailtext, PDF-Vorschau und Ablage der E-Mail als PDF
+- 13.11.2026 [#224](https://github.com/lautor80/Homeprojekt/pull/224) Arbeitsvorrat: Zahlungsdaten und QR-Code zur Überweisung an Einreicher
+- 13.11.2026 [#225](https://github.com/lautor80/Homeprojekt/pull/225) Hallenschlüssel: historische Ausgaben buchen, Wert in der Ausgabemaske
+- 13.11.2026 [#226](https://github.com/lautor80/Homeprojekt/pull/226) FI-Belege: Überweisung an Einreicher – Vorschau und QR-Code
+- 13.11.2026 [#227](https://github.com/lautor80/Homeprojekt/pull/227) Überweisung an Einreicher: Feld „Eingereicht durch“, Mitglied wählen
+- 13.11.2026 [#229](https://github.com/lautor80/Homeprojekt/pull/229) Tabellenansicht ohne Änderungsbeleg; Überweisung an Einreicher: Status Offen/gezahlt
+- 13.11.2026 [#230](https://github.com/lautor80/Homeprojekt/pull/230) FI-Belege: Geldkonto gebuchter Belege austauschen
+- 14.11.2026 [#242](https://github.com/lautor80/Homeprojekt/pull/242) Funktionsschalter: 14 weitere Funktionen abschaltbar (#232, F1)
+- 14.11.2026 [#244](https://github.com/lautor80/Homeprojekt/pull/244) Arbeitsvorrat: Hinweise für Ereignisse der Selbstbedienung (#232, V1 Teil 1)
+- 14.11.2026 [#246](https://github.com/lautor80/Homeprojekt/pull/246) Kündigung durch Mitglieder: Freigabe durch den Vorstand (#232)
+- 14.11.2026 [#250](https://github.com/lautor80/Homeprojekt/pull/250) Eine App „Schnittstellen“ mit einem Reiter je Schnittstelle (#232, S1 Stufe 1–3)
+- 14.11.2026 [#253](https://github.com/lautor80/Homeprojekt/pull/253) E-Mail-Texte des Vereins vorbelegen (#232)
+- 14.11.2026 [#254](https://github.com/lautor80/Homeprojekt/pull/254) Einstellungen: Kapitel Hallenschlüssel, Clubhaus, Verzehr (#232, E1 Stufe 3)
+- 14.11.2026 [#255](https://github.com/lautor80/Homeprojekt/pull/255) Vereinskalender: Einladungslink aus einer Veranstaltung versenden
+- 14.11.2026 [#256](https://github.com/lautor80/Homeprojekt/pull/256) E-Mail-Texte: Mitgliedsantrag, Registrierung und Schnuppertraining vorbelegbar (#232)
+- 14.11.2026 [#257](https://github.com/lautor80/Homeprojekt/pull/257) E-Mail-Texte: Vertragsangebot, Hallenrechnung, Verzehr, Startkennwort, Rahmen der Benachrichtigungen (#232)
+- 14.11.2026 [#258](https://github.com/lautor80/Homeprojekt/pull/258) Einstellungen: Kapitel Beitragseinzug und Instandhaltung, Paperless-Angaben in den Schnittstellen (#232)
+- 14.11.2026 [#260](https://github.com/lautor80/Homeprojekt/pull/260) IBAN und BIC des Vereins nur noch an einer Stelle (#232, E3)
+- 14.11.2026 [#261](https://github.com/lautor80/Homeprojekt/pull/261) Produkte und Preise: alle Preise in einer App (#232, N4)
+- 14.11.2026 [#262](https://github.com/lautor80/Homeprojekt/pull/262) Importe: gleiche Stelle, gleicher Knopf, gleicher Ablauf (#232, S4)
+- 14.11.2026 [#264](https://github.com/lautor80/Homeprojekt/pull/264) Zugänge und Zuordnungen an einer Stelle (#232, N3)
+- 14.11.2026 [#265](https://github.com/lautor80/Homeprojekt/pull/265) Mein Bereich: „Meine Daten“ als eine App, „Platz buchen“ mit Reitern (#232, N2, B2)
+- 14.11.2026 [#269](https://github.com/lautor80/Homeprojekt/pull/269) Benutzerverwaltung: Rollenabgleich der Vereinsbenutzer, regelmäßig und auf Knopfdruck
+- 14.11.2026 [#271](https://github.com/lautor80/Homeprojekt/pull/271) Platzverwaltung: Termine nachträglich stornieren und ändern, auch aus EP3
+- 14.11.2026 [#272](https://github.com/lautor80/Homeprojekt/pull/272) Startseite „Hallo <Vorname>“; Vereinskalender zeigt immer die Familientermine
+- 14.11.2026 [#273](https://github.com/lautor80/Homeprojekt/pull/273) Platzverwaltung: auch abgerechnete Stunden stornieren – mit Pflichtkommentar
+- 14.11.2026 [#277](https://github.com/lautor80/Homeprojekt/pull/277) Mitglieder: Ausdruck „Verträge der Familie“ mit Zahler als PDF
+- 15.11.2026 [#281](https://github.com/lautor80/Homeprojekt/pull/281) LSVS-Bestandsmeldung: Austauschdatei für das LSVSnet
+- 15.11.2026 [#282](https://github.com/lautor80/Homeprojekt/pull/282) LSVS-Bestandsmeldung als eigene App: Bestätigung, Läufe, Ausdruck, Paperless
+- 15.11.2026 [#283](https://github.com/lautor80/Homeprojekt/pull/283) Familie unabhängig vom Zahler: Familienverknüpfung für Vereinskalender und Jugendtraining
+- 15.11.2026 [#285](https://github.com/lautor80/Homeprojekt/pull/285) Platz buchen für die Familie: Rechnung an die Person bzw. ihren abweichenden Zahler
+- 15.11.2026 [#286](https://github.com/lautor80/Homeprojekt/pull/286) Clubhausabrechnung: Kachel zeigt den aktuellen Saldo
+- 15.11.2026 [#288](https://github.com/lautor80/Homeprojekt/pull/288) Haushaltsplan: Konzept und klickbares Mockup
+- 15.11.2026 [#289](https://github.com/lautor80/Homeprojekt/pull/289) Mitglieder: E-Mail-Adresse „unzustellbar“ vermerken und Versand unterdrücken
+
+**Fehlerbehebung**
+
+- 09.11.2026 [#52](https://github.com/lautor80/Homeprojekt/pull/52) #16 Vereinskalender: Datum/Zeit-Auswahl wird übernommen
+- 09.11.2026 [#58](https://github.com/lautor80/Homeprojekt/pull/58) #29 Hallenabrechnung: Fassung eines Neudrucks lässt sich wieder öffnen
+- 10.11.2026 [#61](https://github.com/lautor80/Homeprojekt/pull/61) #29 Hallenabrechnung: Sammelrechnung – Gründe für gesperrtes Sichern sichtbar
+- 10.11.2026 [#62](https://github.com/lautor80/Homeprojekt/pull/62) #11 Platz buchen: Preisklassen deutlicher – Zeitspalte farbig hinterlegt
+- 10.11.2026 [#72](https://github.com/lautor80/Homeprojekt/pull/72) #11 Hallenabrechnung: Format der Personenliste repariert
+- 10.11.2026 [#81](https://github.com/lautor80/Homeprojekt/pull/81) Vereinskalender Tabelle: Suchfeld über alle Textspalten
+- 10.11.2026 [#99](https://github.com/lautor80/Homeprojekt/pull/99) #29 Hallenabrechnung: Rechnungssymbol in der Personenliste
+- 11.11.2026 [#117](https://github.com/lautor80/Homeprojekt/pull/117) #10 Registrierung: Benutzername nicht vorbelegt
+- 11.11.2026 [#136](https://github.com/lautor80/Homeprojekt/pull/136) Platzverwaltung (#11): Termin auf anderen Tag verschieben
+- 11.11.2026 [#149](https://github.com/lautor80/Homeprojekt/pull/149) Fix (#28): Einnahmen & Ausgaben startet wieder
+- 12.11.2026 [#164](https://github.com/lautor80/Homeprojekt/pull/164) Paperless: Freigabelinks mit öffentlicher Adresse statt LAN-Adresse
+- 12.11.2026 [#171](https://github.com/lautor80/Homeprojekt/pull/171) Test Bankverbindung: IBAN mit unbenutzter Bankleitzahl (main wieder grün)
+- 12.11.2026 [#174](https://github.com/lautor80/Homeprojekt/pull/174) Vertragsangebot: zweites Jugendtraining wird ergänzt (#12)
+- 12.11.2026 [#178](https://github.com/lautor80/Homeprojekt/pull/178) Platz buchen: Schrift in freien Feldern vertikal mittig (#11)
+- 12.11.2026 [#181](https://github.com/lautor80/Homeprojekt/pull/181) Platz buchen: Maßstab nach kleinstem Raster – alle freien Felder buchbar (#11)
+- 12.11.2026 [#188](https://github.com/lautor80/Homeprojekt/pull/188) Meine Mitgliedschaft: Jugendtraining nur unter 21 Jahren
+- 12.11.2026 [#208](https://github.com/lautor80/Homeprojekt/pull/208) Abo-Bewerbung (#11): Warteliste reserviert, Restwert ab tatsächlichem Beginn
+- 13.11.2026 [#212](https://github.com/lautor80/Homeprojekt/pull/212) Platz buchen: Zeitachse im Dunkelmodus lesbar (#11)
+- 13.11.2026 [#213](https://github.com/lautor80/Homeprojekt/pull/213) Abo-Verwaltung: Wochentag und Uhrzeit getrennt (#11)
+- 13.11.2026 [#219](https://github.com/lautor80/Homeprojekt/pull/219) Hallenschlüssel: Altdaten einfügen ohne Paperless-Abfrage, Dokumente nach dem Speichern
+- 13.11.2026 [#231](https://github.com/lautor80/Homeprojekt/pull/231) Mitgliederstamm: Schlüsselsektion nur Anzeige
+- 14.11.2026 [#267](https://github.com/lautor80/Homeprojekt/pull/267) Austritt beendet die eigenen Verträge zum Austrittsdatum
+- 14.11.2026 [#268](https://github.com/lautor80/Homeprojekt/pull/268) Jugendtraining endet immer am 30.09., SEPA-Mandat bis zum letzten Vertrag
+- 14.11.2026 [#274](https://github.com/lautor80/Homeprojekt/pull/274) Platzverwaltung: Stornieren im Termin-Dialog funktioniert, Knopf auch im Hochformat
+- 14.11.2026 [#279](https://github.com/lautor80/Homeprojekt/pull/279) Zugänge → Zuordnung: Mitgliedsauswahl wird zuverlässig übernommen
+- 15.11.2026 [#280](https://github.com/lautor80/Homeprojekt/pull/280) Dokumenteneingang: E-Mail-Regel beim Zuordnen anzeigen und Behandlung nicht blockieren
+
+### Euroflex
+
+**Neu und geändert**
+
+- 11.11.2026 [#122](https://github.com/lautor80/Homeprojekt/pull/122) Euroflex: SAP-Import mit Neuaufbau und ZEU_RGNRKREIS (#121)
+- 11.11.2026 [#123](https://github.com/lautor80/Homeprojekt/pull/123) Euroflex: Layout der Masken optimiert (#121)
+- 11.11.2026 [#124](https://github.com/lautor80/Homeprojekt/pull/124) Euroflex: Datenimport unter Stammdaten, Wertelisten per Copy & Paste (#121)
+- 11.11.2026 [#125](https://github.com/lautor80/Homeprojekt/pull/125) Euroflex: Reiter-Icons, Einzug, schnelle Kontaktauswahl (#121)
+- 11.11.2026 [#126](https://github.com/lautor80/Homeprojekt/pull/126) Euroflex: fakturierte Aufträge sperren, Abstände verkleinert (#121)
+- 11.11.2026 [#127](https://github.com/lautor80/Homeprojekt/pull/127) Euroflex: Einheiten Gewicht/Lademeter, Rechnungsvorschau wie E-Rechnung (#121)
+- 11.11.2026 [#128](https://github.com/lautor80/Homeprojekt/pull/128) Euroflex: Ablageordner auf dem PC für Ausdrucke und Dateien (#121)
+- 11.11.2026 [#137](https://github.com/lautor80/Homeprojekt/pull/137) Euroflex (#121): E-Mail mit Anhängen aus dem Auftrag, Ablageordner eingerückt
+- 11.11.2026 [#138](https://github.com/lautor80/Homeprojekt/pull/138) Euroflex (#121): E-Mail-Entwurf direkt öffnen
+- 11.11.2026 [#139](https://github.com/lautor80/Homeprojekt/pull/139) Euroflex (#121): ohne MwSt Grund wählen – Reverse Charge oder Drittland
+- 12.11.2026 [#159](https://github.com/lautor80/Homeprojekt/pull/159) Euroflex: Kontaktdaten aus eingefügtem Text vorschlagen (#158)
+- 12.11.2026 [#160](https://github.com/lautor80/Homeprojekt/pull/160) Euroflex: Screenshots, Fotos und PDFs als Kontaktdaten einfügen (#158)
+- 12.11.2026 [#161](https://github.com/lautor80/Homeprojekt/pull/161) Euroflex Auftrag: Grund ohne MwSt als Schaltflächen, Datumsfelder der Stops (#121)
+- 12.11.2026 [#167](https://github.com/lautor80/Homeprojekt/pull/167) Euroflex: nach der Auftragsanlage zurück in die Auftragsliste
+- 12.11.2026 [#168](https://github.com/lautor80/Homeprojekt/pull/168) Euroflex: Speichern schließt auch bestehende Aufträge
+- 12.11.2026 [#170](https://github.com/lautor80/Homeprojekt/pull/170) Euroflex: Empfänger bei der Auftragsanlage mit „laut LFS“ vorbelegt
+- 12.11.2026 [#176](https://github.com/lautor80/Homeprojekt/pull/176) Euroflex: Rechnung entfernen mit eigenem Berechtigungsobjekt (#170)
+- 14.11.2026 [#238](https://github.com/lautor80/Homeprojekt/pull/238) Euroflex: E-Mail zum Auftrag über Outlook 365 (n8n-Workflow, #235)
+- 14.11.2026 [#263](https://github.com/lautor80/Homeprojekt/pull/263) Menü und Begriffe: keine Gruppe „Einstellungen“ im Fachbaum, Euroflex wie TC Oberthal (#232, E5, N7)
+
+**Fehlerbehebung**
+
+- 11.11.2026 [#141](https://github.com/lautor80/Homeprojekt/pull/141) Euroflex (#121): Reverse Charge auf der Rechnung – Grund nach Faktura korrigierbar
+- 12.11.2026 [#172](https://github.com/lautor80/Homeprojekt/pull/172) Euroflex Versenden: E-Mail öffnen mit PDF im Anhang
+- 12.11.2026 [#173](https://github.com/lautor80/Homeprojekt/pull/173) Euroflex Transportauftrag: Hinweis Auftrags-Nr., Preis VK, Auftragsbedingungen (#170)
+
+### Portalbasis
+
+**Neu und geändert**
+
+- 09.11.2026 Startseite: nur Kacheln mit Absprung, aufgebaut wie die Seitenleiste (Bereich je Stufe 1, Gruppe je Stufe 2), ohne Diagramme
+- 09.11.2026 Kopfzeile: hinter dem Organisationsnamen Name und (Benutzername) des angemeldeten Benutzers
+- 09.11.2026 Seitenleiste: Berechtigungen in offenen Sitzungen laufend abgleichen
+- 09.11.2026 Benutzer löschen, solange keine Buchungen erfolgt sind
+- 09.11.2026 #32 Installation: Ablageorte für Sicherungen/Backups in .env und Stacks, Paperless-ngx und n8n optional im selben Stack (install.sh --paperless --n8n), Paperless-DB im Backup
+- 09.11.2026 #29 Hallenabrechnung: Protokolle als Tabelle, Teilzahlungen-Button und -Tabelle, Paperless-Block aufgeteilt mit gekürztem Link, gleich hohe Bereiche, Historie nach Tag/Benutzer, Buchungsart als Label
+- 09.11.2026 README: Mailversand (Absender = Bearbeiter), Passwort vergessen, Registrierung, Mitgliedsanträge, Produkte
+- 09.11.2026 Statistik (#14): neuester Monat zuerst, Administratoren ausblenden, Klick auf Zahl zeigt Benutzer × App
+- 09.11.2026 Benutzerpflege: kein Browser-Autofill der Anmeldedaten in Rollen/Startpasswort
+- 09.11.2026 Statistik: Typen
+- 09.11.2026 Administration: Nutzungsstatistik – Anmeldungen je Benutzer und Monat, Aufrufe je App
+- 09.11.2026 Test: Navigation mit „a\|b“-Berechtigungen
+- 09.11.2026 Dark Theme: Textfarbe für Seite und Abschnitte, Beispielwerte der Paperless-Zuordnung lesbar
+- 09.11.2026 Sicherung: Fortschrittsbalken mit Restdauer, täglicher Export in die Nextcloud
+- 09.11.2026 Sicherung: warnen, wenn der Sicherungsordner im Container nicht als Volume eingebunden ist
+- 09.11.2026 [#34](https://github.com/lautor80/Homeprojekt/pull/34) Tabellenansicht (wie SE16) in der Administration
+- 09.11.2026 [#36](https://github.com/lautor80/Homeprojekt/pull/36) Nach der Anmeldung auf der Startseite landen
+- 09.11.2026 [#38](https://github.com/lautor80/Homeprojekt/pull/38) Benutzer: Livesuche im Dialog „Mitglieder zum Vereinsportal einladen“, Doku ergänzt
+- 09.11.2026 [#43](https://github.com/lautor80/Homeprojekt/pull/43) Rollen zeitraumbezogen deaktivieren
+- 09.11.2026 [#45](https://github.com/lautor80/Homeprojekt/pull/45) Nextcloud-Export: dateiweise Übertragung ohne ZIP, Prüfung der Übertragung (#22)
+- 09.11.2026 [#49](https://github.com/lautor80/Homeprojekt/pull/49) Berechtigungskonzept (#46)
+- 10.11.2026 [#73](https://github.com/lautor80/Homeprojekt/pull/73) E-Mail-Protokoll als App (Tabelle mit Filter, gesammelt je Person/Vorgang)
+- 10.11.2026 [#76](https://github.com/lautor80/Homeprojekt/pull/76) E-Mail-Protokoll: je Zeile „Erneut senden“ mit Absender in CC
+- 10.11.2026 [#77](https://github.com/lautor80/Homeprojekt/pull/77) E-Mail-Protokoll: Rückmeldungen aus den Postfächern (unzustellbar, Abwesenheit, Antworten)
+- 10.11.2026 [#78](https://github.com/lautor80/Homeprojekt/pull/78) n8n „TCO Maileingang“: Zugangsdaten wie „TCO Mailversand“, zweites Absender-Konto
+- 10.11.2026 [#82](https://github.com/lautor80/Homeprojekt/pull/82) Anwender-Anleitungen: Anmeldung und Hallenbuchung
+- 10.11.2026 [#108](https://github.com/lautor80/Homeprojekt/pull/108) #82 Anleitung „Halle buchen“: persönliches Du und Vereinslayout im PDF
+- 10.11.2026 [#109](https://github.com/lautor80/Homeprojekt/pull/109) #34 Tabellenansicht: Löschen markierter Sätze mit Papierkorb (7 Tage)
+- 10.11.2026 [#110](https://github.com/lautor80/Homeprojekt/pull/110) Rollen Mitglied und Hallennutzer: keine Systemrollen mehr, nur Administratoren ändern sie
+- 10.11.2026 [#112](https://github.com/lautor80/Homeprojekt/pull/112) #46 Rollenpflege: Matrix mit Prüfungen
+- 10.11.2026 [#113](https://github.com/lautor80/Homeprojekt/pull/113) #46 Benutzerverwaltung: App Rollenmatrix und Verprobung für Benutzer
+- 11.11.2026 [#120](https://github.com/lautor80/Homeprojekt/pull/120) docs: System- und Prozesslandschaft aus dem Code (#118)
+- 12.11.2026 [#156](https://github.com/lautor80/Homeprojekt/pull/156) Imagevideo zum Vereinsportal (#153)
+- 12.11.2026 [#179](https://github.com/lautor80/Homeprojekt/pull/179) Weltenwandler: Benutzer wechseln ohne neue Anmeldung
+- 12.11.2026 [#207](https://github.com/lautor80/Homeprojekt/pull/207) Windows/Docker Desktop: Windows-Ordner als Ablage, lokale Paperless-Anbindung
+- 12.11.2026 [#210](https://github.com/lautor80/Homeprojekt/pull/210) Seitenmenü: neue Aufgaben als roter Tag
+- 13.11.2026 [#228](https://github.com/lautor80/Homeprojekt/pull/228) Tabellenansicht: Werte eines Datensatzes ändern
+- 14.11.2026 [#233](https://github.com/lautor80/Homeprojekt/pull/233) Prüfung Aufbau der Apps, Einstellungen und Schnittstellen (#232)
+- 14.11.2026 [#234](https://github.com/lautor80/Homeprojekt/pull/234) Konzept #232 überarbeitet: Paperless je Bereich, Arbeitsvorrat, Sicherungspunkt
+- 14.11.2026 [#236](https://github.com/lautor80/Homeprojekt/pull/236) Konzept #232: Funktionsschalter (F1) aufgenommen
+- 14.11.2026 [#237](https://github.com/lautor80/Homeprojekt/pull/237) Arbeitsvorrat absichern: Prüfungen für Verweise und Ereignisquellen (#232, V3)
+- 14.11.2026 [#239](https://github.com/lautor80/Homeprojekt/pull/239) Aufräumen ohne Umbau: Menü, Rollenpflege, Icons, Texte, Mailprotokoll (#232)
+- 14.11.2026 [#240](https://github.com/lautor80/Homeprojekt/pull/240) Funktionsschalter: Anwendungen, Bereiche, Apps und Funktionen abschaltbar (#232, F1)
+- 14.11.2026 [#241](https://github.com/lautor80/Homeprojekt/pull/241) Funktionsschalter: öffentliche Formulare abschaltbar (#232, F1)
+- 14.11.2026 [#243](https://github.com/lautor80/Homeprojekt/pull/243) Arbeitsvorrat im Kern: Startseite für alle Anwendungen (#232, V2)
+- 14.11.2026 [#245](https://github.com/lautor80/Homeprojekt/pull/245) Arbeitsvorrat: Störungen der Schnittstellen, E-Mail, Dokumenteneingang (#232, V1 Teil 2)
+- 14.11.2026 [#247](https://github.com/lautor80/Homeprojekt/pull/247) Paperless je Bereich: eigener Zugang für Euroflex (#232, S5)
+- 14.11.2026 [#248](https://github.com/lautor80/Homeprojekt/pull/248) Menü: Gruppe „Mein Bereich“ (#232, N1)
+- 14.11.2026 [#249](https://github.com/lautor80/Homeprojekt/pull/249) Eine App „Einstellungen“ mit Kapiteln je Anwendung (#232, E1 Stufe 1–2)
+- 14.11.2026 [#251](https://github.com/lautor80/Homeprojekt/pull/251) Schnittstellen: Stand je Zugang, Reiter „SAP“ (#232, S1 Stufe 4, S4)
+- 14.11.2026 [#252](https://github.com/lautor80/Homeprojekt/pull/252) Nextcloud: ein Zugang; Vereinsformular in Teilen (#232, S2, E1/S1)
+- 14.11.2026 [#259](https://github.com/lautor80/Homeprojekt/pull/259) Einstellungen: alle Logos an einer Stelle (#232, E2)
+- 14.11.2026 [#266](https://github.com/lautor80/Homeprojekt/pull/266) Einstellungen: Kapitel „Kontenfindung“ (#232, E4)
+- 14.11.2026 [#275](https://github.com/lautor80/Homeprojekt/pull/275) Kopfzeile: aktive Version (Uhrzeit des Codes) neben dem Logo
+- 14.11.2026 [#276](https://github.com/lautor80/Homeprojekt/pull/276) Kopfzeile: Knopf „Seite neu laden“ am Logo; index.html ohne Zwischenspeicher
+- 14.11.2026 [#278](https://github.com/lautor80/Homeprojekt/pull/278) Aktive Version auch in /api/health und im Benutzermenü
+- 15.11.2026 [#284](https://github.com/lautor80/Homeprojekt/pull/284) Push-Nachrichten aufs Handy (Web-Push) mit Auswahl je Art
+
+**Fehlerbehebung**
+
+- 09.11.2026 TabellenPage: Typfehler im CI behoben (Accessor-Funktionen, hAlign Begin)
+- 09.11.2026 [#39](https://github.com/lautor80/Homeprojekt/pull/39) #10 Registrierung: E-Mail aus dem Schnellweg fest übernehmen
+- 09.11.2026 [#48](https://github.com/lautor80/Homeprojekt/pull/48) Sicherung hängt beim Lesen nach großem Einzelwert (#22)
+- 10.11.2026 [#74](https://github.com/lautor80/Homeprojekt/pull/74) E-Mail-Protokoll: Typecheck repariert
+- 10.11.2026 [#84](https://github.com/lautor80/Homeprojekt/pull/84) Platz buchen: Abo-Zeile nicht mehr breiter als die Liste
+- 10.11.2026 [#87](https://github.com/lautor80/Homeprojekt/pull/87) Dokumenteneingang: neutrale Beispielwerte in Doku und Test
+- 10.11.2026 [#111](https://github.com/lautor80/Homeprojekt/pull/111) #34 Tabellenansicht: Refresh nach dem Löschen, Markierung zurücksetzen, Kästchen ohne Dialog
+- 11.11.2026 [#119](https://github.com/lautor80/Homeprojekt/pull/119) Login landet immer auf der Startseite; Handy-Darstellung kompakter
+- 12.11.2026 [#175](https://github.com/lautor80/Homeprojekt/pull/175) Platz buchen: freie Zeiten mit „Frei“ beschriftet
+- 14.11.2026 [#270](https://github.com/lautor80/Homeprojekt/pull/270) Benutzerverwaltung: gespeicherte Variante übernimmt die Sortierung
+- 15.11.2026 [#287](https://github.com/lautor80/Homeprojekt/pull/287) Dokumenteneingang: Dialog „Regel zuordnen“ auf dem Telefon wieder schließbar
+
+## Version 0.1
+
+07.11.2026 – 08.11.2026 · KW 45 · 93 Änderungen
+
+Schwerpunkte: TC Oberthal 68 · Euroflex 7 · Portalbasis 18
+
+### TC Oberthal
+
+**Neu und geändert**
+
+- 07.11.2026 TCO Hallenabrechnung: BID-Format vereinheitlicht, Abo als Einzel greift wieder, Sommer-Abos nur Halle
+- 07.11.2026 TCO Stammdaten: Webhook-Anmeldung per Benutzer/Passwort, Verbindungsprüfung je Endpunkt
+- 07.11.2026 TCO: leerer Zahler am Vertrag („0000000000“ aus SAP) = abweichender Kontoinhaber zahlt
+- 07.11.2026 TCO Sollstellung: abweichender Zahler des Mitglieds gilt auch, wenn der Vertrag das Mitglied selbst als Zahler nennt
+- 07.11.2026 TCO Mitglieder: Aufnahmebestätigung wie in SAP mit Dokumenttyp Aufnahmeantrag ablegen
+- 07.11.2026 TCO: Mitglieder (Port Z2UI5_CL_TCO_MITGLIEDER / ZCL_TCO_MITGLIEDER / ZCL_TCO_MITGLIED_PDF / ZCL_TCO_AUFNAHMEANTRAG)
+- 07.11.2026 TCO: Clubhausabrechnung (Port Z2UI5_CL_TCO_CLUBHAUSABR / ZCL_TCO_CLUBHAUS)
+- 07.11.2026 TCO: Abrechnung Jugendtraining (Port Z2UI5_CL_TCO_JUGEND_V3 / ZCL_TCO_JT_NACHWEIS)
+- 07.11.2026 ZTCO_PORTAL_EXPORT: Desktop als Standardablage
+- 07.11.2026 ZTCO_PORTAL_EXPORT: Zahlenformat über typisierte Hilfsvariable (NUMBER = RAW bei ANY nicht erlaubt)
+- 07.11.2026 TCO: SAP-Gesamtexport (ZTCO_PORTAL_EXPORT) und ZIP-Import inkl. Reportvarianten
+- 07.11.2026 TCO: Sollstellung (Port ZCL_TCO_SOLLSTELLUNG / ZCL_SEPA_PAIN008)
+- 07.11.2026 TCO: FI Belege (Port Z2UI5_CL_TCO_FIBUCHUNGEN_V4) mit Storno
+- 07.11.2026 Modul tco: Datenmodell, SAP-Übernahme und Hallenabrechnung
+- 08.11.2026 Jugendtraining: Monatsfreigabe durch Trainer, Arbeitsvorrat in der Vereinsübersicht
+- 08.11.2026 Tabellen ohne Leerzeilen: so viele Zeilen wie Einträge (Issue #17)
+- 08.11.2026 Hallenabrechnung: Personenliste mit Statussymbolen statt Text, Teilzahlungen per Knopf
+- 08.11.2026 Dokumenten-Upload: Folgeaktion je Dokument, Status-Icon korrigiert
+- 08.11.2026 Auswahlfelder: kein automatisches Übernehmen des ersten Eintrags beim Tippen
+- 08.11.2026 Test: Berechtigung mit aktivem Mitglied prüfen
+- 08.11.2026 Benutzer: Filter standardmäßig 'Aktiv', Zuordnung zu Mitglied/EP3-Kunde je Benutzer, initiale Zuordnung
+- 08.11.2026 Benutzer: Status in der Tabelle sperren, Filter aktiv/gesperrt, Einzelanlage aus Mitglied/EP3, Sperre nach Austritt
+- 08.11.2026 Clubhausabrechnung: Titel nicht mehr abgeschnitten, Knöpfe brechen in eine zweite Zeile um
+- 08.11.2026 Einnahmen und Ausgaben: Monatsverlauf an dritter Stelle, Kartenüberschriften im Dark Mode lesbar
+- 08.11.2026 Einnahmen und Ausgaben: Handy-Darstellung
+- 08.11.2026 Buchungsdialog: Reservierungsstatus über dem Preis, Hinweis auf Bezahlung per Rechnung
+- 08.11.2026 Platzbuchung: Preisaufschlüsselung je Preisklasse, lesbare Dauer-Buttons auf dem Handy
+- 08.11.2026 Ablagefeld und Dokumenten-Upload zusammengeführt: gemeinsame Metadaten mit neuem Korrespondenten, Drag & Drop im Upload
+- 08.11.2026 EP3-Events: Reinigung/Pflege als Sperrzeit erkennen
+- 08.11.2026 Platzbuchung: feste Belegungen (Jugendtraining, Sperrzeiten, EP3-Events) und nur freigegebene Plätze im Kalender
+- 08.11.2026 Meine Mitgliedschaft: nur aktive Verträge, eigene Dokumente, Sperre des eigenen Mitglieds
+- 08.11.2026 Test angepasst
+- 08.11.2026 Meine Mitgliedschaft: Vertragstabelle, Kündigung mit Tagesdatum (31.12. / Jugend 30.09.), Bestätigung als PDF, Ablage und Mailversand
+- 08.11.2026 Meine Mitgliedschaft (Selbstauskunft, Kündigung) und Mitglieder als Benutzer anlegen
+- 08.11.2026 Test: vollständiger Kundenexport beim zweiten Import
+- 08.11.2026 Test: Zählung korrigiert
+- 08.11.2026 Test: Buchung vor dem Import anlegen
+- 08.11.2026 EP3-Übernahme: Buchungsprüfung in der Massenanlage
+- 08.11.2026 EP3-Übernahme nur für Kunden mit Buchung in den letzten 12 Monaten; Filter im Abgleich
+- 08.11.2026 Test: Anmeldung per E-Mail
+- 08.11.2026 EP3-Kundenimport legt Hallennutzer an (Anmeldename = E-Mail), Anmeldung mit E-Mail-Adresse
+- 08.11.2026 EP3-Abgleich: Treffer auch über das zugeordnete Mitglied
+- 08.11.2026 Registrierung für Hallennutzer mit Freigabe, EP3-Abgleich und Übernahme der EP3-Kennwörter
+- 08.11.2026 Sperren: Test unabhängig von früheren Buchungen
+- 08.11.2026 Sperren gegen gleichzeitige Bearbeitung (alle Objekte, Platzbuchung schon bei Auswahl)
+- 08.11.2026 Zentrale Paperless-Zuordnung für alle Ablagen (TC Oberthal und Euroflex)
+- 08.11.2026 Ablage zum Objekt: Drag & Drop und Screenshots (Strg+V) für FI-Belege, Mitglieder und Euroflex-Aufträge
+- 08.11.2026 Platzverwaltung: Typisierung Auswahl/Massenänderung
+- 08.11.2026 Platzverwaltung: Platz kopieren, Massenänderung, Raster direkt in der Tabelle
+- 08.11.2026 Tennishalle: App „Serienbuchung“ für den Hallenwart (mehrere Plätze, Stunden, Abos)
+- 08.11.2026 Platz buchen: vergangene und nicht mehr buchbare Zeiten grau, gebuchte Stunden bleiben sichtbar
+- 08.11.2026 Navigation: Ablagefeld für Dateien (Drag & Drop → Paperless) unten in der linken Leiste
+- 08.11.2026 Hallenabrechnung: Personenliste am linken Rand, jede Rechnung mit Status im Listeneintrag
+- 08.11.2026 FI-Belege: Bankimport nur für hinterlegte Bankkonten, eigene manuelle Buchung
+- 08.11.2026 Hallenabrechnung: Dialog „Automatische Zuordnung“ neu gestaltet
+- 08.11.2026 Platzbuchung: Typisierung für den Typecheck
+- 08.11.2026 Tennishalle: Apps „Platz buchen“ und „Platzverwaltung“ (Freiplätze und Halle)
+- 08.11.2026 Abrechnung Jugendtraining: eigener Reiter „Trainer“ (inkl. Zuordnung Portal-Benutzer)
+- 08.11.2026 Jugend: App „Meine Trainingszeiten“ – Rückmeldung der Trainer per Handy
+- 08.11.2026 Jahresabschluss: Bäume starten eingeklappt
+- 08.11.2026 Jahresabschluss: Abschnitte untereinander statt überlappend nebeneinander
+- 08.11.2026 Test Teilnehmer-PDF: Datenbankzugriff über DB des Moduls
+- 08.11.2026 Teilnehmer Jugendtraining: PDF-Ansicht im Vereinslayout
+- 08.11.2026 Menü TC Oberthal neu gegliedert (Einstellungen, Mitglieder, Jugend, Tennishalle, Clubhaus, Finanzen)
+- 08.11.2026 Datenschutz: Bankdaten von Personen nur mit Berechtigung im Klartext
+- 08.11.2026 TCO: fehlende SAP-Apps übernommen (Vereinsübersicht, Beiträge, Forecast, E&A, Kontenstamm, Jahresabschluss, Analyse, Teilnehmer, Upload)
+
+**Fehlerbehebung**
+
+- 08.11.2026 Review: kritische Befunde behoben (Vereinsdaten aus dem Repo, Dokumentzugriff, TRUST_PROXY, restore.sh)
+- 08.11.2026 [#7](https://github.com/lautor80/Homeprojekt/pull/7) TCO Hallenabrechnung: offene Termine bezahlter Abos beim EP3-Import nachträglich sperren
+
+### Euroflex
+
+**Neu und geändert**
+
+- 07.11.2026 Euroflex: Lademeter übernehmen (Import, Auftrag, Transportauftrag), Import mit Echtdaten geprüft
+- 07.11.2026 Modul transport: Euroflex-Auftragsverwaltung (Port von ZEU_AUFTRAG)
+- 08.11.2026 Kontaktauswahl: Typkorrektur
+- 08.11.2026 Euroflex Auftrag: Name des gewählten Kontakts in den Auswahlfeldern anzeigen
+- 08.11.2026 Test: Variablennamen
+- 08.11.2026 Euroflex: Rechnungs-PDF als ZUGFeRD 2.3 / Factur-X (EN 16931) – PDF/A-3 mit eingebetteter factur-x.xml
+- 08.11.2026 Euroflex: App „Kontakte“ im Layout der Mitglieder
+
+### Portalbasis
+
+**Neu und geändert**
+
+- 07.11.2026 Seitenleiste dreistufig: Modul > Bereich > App, Stufe 3 und Administration eingerückt
+- 07.11.2026 Installation über Portainer, standardmäßig alle Module
+- 07.11.2026 Basis: API-Schlüssel je Projekt/Modul für Fremdsysteme
+- 07.11.2026 Portalbasis 0.1.0: Kern, Beispielmodul, Installation
+- 08.11.2026 Sicherung: Vollständigkeitsprüfung, bereichsübergreifende Verweise bei Teil-Rücksicherung, Systemrollen danach
+- 08.11.2026 Rollen: zugeordnete Benutzer anzeigen und entziehen, Löschen direkt in der Liste
+- 08.11.2026 n8n-Workflow für den EP3-Import inkl. Kennwort-Hashes (docs/n8n)
+- 08.11.2026 Registrierung: Typkorrekturen
+- 08.11.2026 Sperren: Typkorrektur Fehlerbehandlung
+- 08.11.2026 Sicherung: Export und Import als ZIP mit XML-Dateien
+- 08.11.2026 Sicherung: Typisierung
+- 08.11.2026 Administration: Sicherung und Rücksicherung aller Daten und Einstellungen (alle Anwendungen)
+- 08.11.2026 Paperless-Zuordnung: Standardfelder nach dem Upload erneut setzen; Test angepasst
+- 08.11.2026 Pdf: nur gesetzte Metadaten und Sprache übergeben
+- 08.11.2026 Ablage: useRef mit Startwert
+- 08.11.2026 Navigation: Unterpunkte standardmäßig eingeklappt
+- 08.11.2026 Rollenpflege: Berechtigungen nach Menübereich und App gegliedert
+- 08.11.2026 Oberfläche: Fiori-Gestaltungsschicht (Launchpad, Objektkopf, Abschnitte, Master/Detail, Hell/Dunkel)
