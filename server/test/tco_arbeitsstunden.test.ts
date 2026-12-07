@@ -114,7 +114,7 @@ test('Rechte: Mitglieder melden; ansehen und pflegen bekommt per Migration, wer 
 test('Vorgabe: ohne Einstellungen keine Pflicht (Soll 0, 18–65, Projektstunden angerechnet); im Vorjahr Ausgetretene fehlen', async () => {
   const r = await admin('GET', `${A}?jahr=${J}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body.einstellung, { soll: 0, betrag: 0, alter_von: 18, alter_bis: 65, projektzeiten: true, jahr: J, gepflegt: false });
+  assert.deepEqual(r.body.einstellung, { soll: 0, betrag: 0, alter_von: 18, alter_bis: 65, projektzeiten: true, jahr: J, gepflegt: false, konto: null });
   assert.equal(r.body.pflege, true);
   assert.ok(r.body.jahre.includes(J) && r.body.jahre.includes(J - 1));
   const z = r.body.zeilen as Zeile[];
@@ -132,7 +132,7 @@ test('Einstellungen je Jahr: Soll, Betrag, Altersgrenzen; anteiliges Soll bei Ei
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.text, /10,00 Stunden/);
   r = await admin('GET', `${A}?jahr=${J}`);
-  assert.deepEqual(r.body.einstellung, { soll: 10, betrag: 15.5, alter_von: 18, alter_bis: 65, projektzeiten: true, jahr: J, gepflegt: true });
+  assert.deepEqual(r.body.einstellung, { soll: 10, betrag: 15.5, alter_von: 18, alter_bis: 65, projektzeiten: true, jahr: J, gepflegt: true, konto: null });
   const z = Object.fromEntries((r.body.zeilen as Zeile[]).map((x) => [x.adrnr, x]));
   assert.deepEqual([z[ANNA].pflicht, z[ANNA].soll, z[ANNA].monate, z[ANNA].fehl, z[ANNA].betrag], ['PFLICHT', 10, 12, 10, 155]);
   assert.deepEqual([z[BEN].pflicht, z[BEN].alter, z[BEN].soll], ['ALTER', 10, 0]);
@@ -361,7 +361,7 @@ test('Fehlbeträge einziehen: Forderungen stellen, zurücknehmen, Einzug über d
   assert.equal((await stand(CARO)).status, 'GESTELLT', 'Caro steht in keinem Lauf');
 
   // Lauf stornieren gibt die Forderung wieder frei
-  assert.equal((await admin('POST', `/api/m/tco/soll/laeufe/${laufid}/storno`)).status, 200);
+  assert.equal((await admin('POST', `/api/m/tco/soll/laeufe/${laufid}/storno`, { grund: 'Test' })).status, 200);
   a = await stand(ANNA);
   assert.deepEqual([a.status, a.laufid], ['GESTELLT', null]);
 
