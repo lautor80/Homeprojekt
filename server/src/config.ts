@@ -48,7 +48,13 @@ export const config = {
    * (dann ließe sich auch der Schalter in der Administration nicht mehr erreichen). Normalfall: nicht setzen.
    */
   csp: process.env.CSP !== 'false',
-  webDist: path.join(APP_ROOT, 'web', 'dist'),
+  /**
+   * Notschalter: KOMPRESSION=false liefert Oberfläche und API-Antworten wieder ungepackt aus (kompression.ts) –
+   * für den Fall, dass ein vorgeschalteter Proxy damit nicht zurechtkommt. Normalfall: nicht setzen.
+   */
+  kompression: process.env.KOMPRESSION !== 'false',
+  /** gebaute Oberfläche; WEB_DIST nur für Tests */
+  webDist: process.env.WEB_DIST ?? path.join(APP_ROOT, 'web', 'dist'),
   logLevel: process.env.LOG_LEVEL ?? 'info',
 };
 
