@@ -288,3 +288,13 @@ test('Spielerauswahl: Live-Filter über Namensteile in beliebiger Reihenfolge od
   assert.ok(!sb.spielerPasst('2', p), 'Zahl ist die ganze Melde-Pos.');
   assert.ok(!sb.spielerPasst('klatt', p));
 });
+
+test('Spieltagsübersicht: alte Spieltage ohne Ergebnis werden ausgeblendet', () => {
+  const z = (datum: string, status: string, fertig = 0) => ({ datum, status, fertig });
+  assert.ok(sb.vorPortalOhneErgebnis(z('2026-10-31', 'kein')), 'alt, kein Bericht');
+  assert.ok(sb.vorPortalOhneErgebnis(z('2026-11-05', 'entwurf', 0)), 'alt, leerer Entwurf');
+  assert.ok(!sb.vorPortalOhneErgebnis(z('2026-11-05', 'entwurf', 3)), 'alt, teilweise erfasst bleibt');
+  assert.ok(!sb.vorPortalOhneErgebnis(z('2026-10-31', 'eingereicht', 9)), 'alt mit Ergebnis bleibt');
+  assert.ok(!sb.vorPortalOhneErgebnis(z('2026-11-06', 'kein')), 'ab Stichtag bleibt');
+  assert.ok(!sb.vorPortalOhneErgebnis(z('2026-12-12', 'kein')), 'künftig bleibt');
+});

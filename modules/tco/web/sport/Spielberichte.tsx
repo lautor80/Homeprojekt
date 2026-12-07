@@ -10,7 +10,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, wtag } from '../util';
 import { htmlTabelle } from '../kalender/Massenanlage';
-import { spieltageOrdnen, vereinUndNummer } from '../../server/sport/spielbericht-logik';
+import { spieltageOrdnen, vereinUndNummer, vorPortalOhneErgebnis } from '../../server/sport/spielbericht-logik';
 import {
   BERICHT_STATUS, SB, lkText, saisonHeute, type ListeDetail, type ListeKopf, type ListeVorschau, type Spieltage, type SpieltagZeile, type VorschauSpieltag,
 } from './spielbericht-api';
@@ -235,9 +235,10 @@ export function Spielberichte() {
   ]).catch((e) => setError(e.message));
   useEffect(() => { laden(); }, []);
 
-  // Vorgabe: alle Spieltage aller Saisons; „nur meine Mannschaften“ schaltet der Mannschaftsführer selbst ein
+  // Vorgabe: alle Spieltage aller Saisons; „nur meine Mannschaften“ schaltet der Mannschaftsführer selbst ein.
+  // Spieltage vor dem Start der Erfassung im Portal (6.11.2026) ohne Ergebnis bleiben ausgeblendet – erfasst wurde in nuLiga.
   const meineZuerst = nurMeine ?? false;
-  const zeilen = spieltageOrdnen((sp?.zeilen ?? []).filter((z) => (!saison || z.saison === saison) && (!meineZuerst || z.darf)));
+  const zeilen = spieltageOrdnen((sp?.zeilen ?? []).filter((z) => !vorPortalOhneErgebnis(z) && (!saison || z.saison === saison) && (!meineZuerst || z.darf)));
   // Vereine aus den Spieltagen: eigener (kommt am häufigsten vor) zuerst
   const vereine = useMemo(() => {
     const n = new Map<string, number>();

@@ -362,3 +362,13 @@ export function spieltageOrdnen<T extends { datum: string; uhrzeit: string | nul
   const k = (x: T) => `${x.datum} ${x.uhrzeit ?? ''}`;
   return [...z].sort((a, b) => k(a).localeCompare(k(b)));
 }
+
+/** Ab diesem Spieltag werden Spielberichte im Portal erfasst; ältere Ergebnisse stehen nur in nuLiga */
+export const SB_PORTAL_AB = '2026-11-06';
+/**
+ * Spieltag vor dem Start der Erfassung im Portal ohne Ergebnis (kein Bericht oder leerer Entwurf) – wird in der
+ * Spieltagsübersicht nicht mehr angezeigt.
+ */
+export function vorPortalOhneErgebnis(z: { datum: string; status: string; fertig: number }): boolean {
+  return z.datum < SB_PORTAL_AB && (z.status === 'kein' || (z.status === 'entwurf' && !z.fertig));
+}
