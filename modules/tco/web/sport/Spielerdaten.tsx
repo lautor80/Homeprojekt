@@ -259,6 +259,7 @@ export function Spielerdaten() {
           <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.5rem' }}>
             1. In nuLiga (stb.liga.nu) unter <b>Mitglieder</b> auf <b>Download Mitgliederdaten (Excel, csv)</b> klicken und die Datei speichern.
             {' '}2. Die Datei hier ablegen. 3. Vorschau prüfen und übernehmen. Die LK ändert sich jedes Jahr – den Abgleich einfach wiederholen.
+            {' '}Mit „übernehmen“ wird die Liste zugleich als Stand gespeichert – die Sicht „Austritte“ sieht daran, wer noch in nuLiga steht.
           </Text>
           <div className={`portal-ablagebox${ueber ? ' portal-ablagebox--ueber' : ''}`} role="button" tabIndex={0}
                onClick={() => eingabe.current?.click()} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') eingabe.current?.click(); }}
@@ -275,7 +276,9 @@ export function Spielerdaten() {
 
       {a && (
         <Section title="Vorschau" actions={<>
-          <Button design="Emphasized" icon="accept" disabled={busy || !(wahl.size + hand.size)} onClick={uebernehmen}>{wahl.size + hand.size} übernehmen</Button>
+          <Button design="Emphasized" icon="accept" disabled={busy} onClick={uebernehmen}
+                  tooltip="Ausgewählte ID-Nr./LK übernehmen und die Liste als Stand für die Austritte speichern">
+            {wahl.size + hand.size ? `${wahl.size + hand.size} übernehmen` : 'Nur Liste speichern'}</Button>
           <Button design="Transparent" disabled={busy} onClick={() => { setA(null); setDatei(null); setHand(new Map()); }}>Schließen</Button>
         </>}>
           <div className="portal-sd__zahlen">

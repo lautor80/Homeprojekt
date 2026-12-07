@@ -19,18 +19,23 @@ import './spielerdaten.css';
 const A = `${TCO}/sport/nuliga-austritte`;
 
 type Ergebnis = 'geloescht' | 'vorgemerkt' | 'gemeldet' | 'nicht_gefunden' | 'uebersprungen' | 'fehler' | 'erledigt';
-type Status = 'bereit' | 'ohne_id' | 'gemeldet' | 'zeitraum';
+type Status = 'bereit' | 'ohne_id' | 'gemeldet' | 'zeitraum' | 'nicht_in_nuliga';
 interface Letztes { ergebnis: Ergebnis; lizenz: string | null; text: string | null; am: string; von: string }
 interface Kandidat { adrnr: string; nachname: string; vorname: string; geburtsdatum: string | null; austritt: string; id_nr: string | null; mitglnrn: string; letztes: Letztes | null }
-interface Bewertet extends Kandidat { status: Status; meldung: string | null; auswaehlbar: boolean }
+interface Bewertet extends Kandidat { status: Status; meldung: string | null; auswaehlbar: boolean; inListe: boolean | null; hinweis: string | null }
 interface Stand { heute: string; zeitraum: boolean; kandidaten: Kandidat[]; protokoll: { adrnr: string; name: string; austritt: string | null; ergebnis: Ergebnis; ergebnisText: string; lizenz: string | null; text: string | null; von: string; am: string }[] }
-interface Vorschau { heute: string; zeitraum: boolean; personen: Bewertet[]; listen: string[]; fehler: string | null; anzahl: { gesamt: number; bereit: number; ohne_id: number; gemeldet: number; zeitraum: number } }
+interface Vorschau {
+  heute: string; zeitraum: boolean; personen: Bewertet[]; listen: string[]; fehler: string | null;
+  mitgliederliste: { stand: string; anzahl: number; aktuell: boolean; tage: number } | null;
+  anzahl: { gesamt: number; bereit: number; ohne_id: number; gemeldet: number; zeitraum: number; nicht_in_nuliga: number };
+}
 
 const STATUS: Record<Status, { text: string; state: 'Positive' | 'Critical' | 'Negative' | 'None' | 'Information' }> = {
   bereit: { text: 'bereit', state: 'Positive' },
   ohne_id: { text: 'ohne ID-Nr.', state: 'Critical' },
   gemeldet: { text: 'gemeldet – bleibt', state: 'Negative' },
   zeitraum: { text: 'außerhalb 1.12.–15.3.', state: 'None' },
+  nicht_in_nuliga: { text: 'nicht mehr in nuLiga', state: 'Information' },
 };
 const ERGEBNIS: Record<Ergebnis, { text: string; state: 'Positive' | 'Critical' | 'Negative' | 'None' | 'Information' }> = {
   geloescht: { text: 'in nuLiga gelöscht', state: 'Positive' },
@@ -79,7 +84,7 @@ export function NuligaAustritte() {
   async function kopieren() {
     setBusy(true); setError(null);
     try {
-      const d = await api.post<{ personen: unknown[]; gueltig_bis: string }>(`${A}/lauf`, { adrnrs: [...wahl] });
+      const d = await api.post<{ personen: unknown[]; gueltig_bis: string }>(`${A}/lauf`, { adrnrs: laufWahl });
       await navigator.clipboard.writeText(JSON.stringify(d));
       toast(`${d.personen.length} Personen kopiert – jetzt in nuLiga den Austrittslauf starten (zwei Tage gültig).`, 9000);
     } catch (e) { setError((e as Error).message || 'Die Zwischenablage ist nicht erreichbar.'); } finally { setBusy(false); }
@@ -99,6 +104,8 @@ export function NuligaAustritte() {
   const waehlbar = zeilen.filter((z) => z.auswaehlbar);
   const alleAn = waehlbar.length > 0 && waehlbar.every((z) => wahl.has(z.adrnr));
   const zeitraum = v?.zeitraum ?? stand?.zeitraum ?? true;
+  // in den Lauf nur, wer noch in nuLiga steht – „nicht mehr in nuLiga“ wird nur als erledigt markiert
+  const laufWahl = [...wahl].filter((a) => v?.personen.find((p) => p.adrnr === a)?.status !== 'nicht_in_nuliga');
 
   return (
     <AppPage title="nuLiga-Austritte" subtitle="Ausgetretene Mitglieder einmal im Jahr (Januar) gesammelt in nuLiga entfernen"
@@ -113,7 +120,7 @@ export function NuligaAustritte() {
         <>
           <Section title={`Kandidaten (${zeilen.length})`} actions={edit ? <>
             <Button icon="inspection" disabled={busy || !stand.kandidaten.length} onClick={pruefen}>Meldelisten prüfen</Button>
-            <Button design="Emphasized" icon="copy" disabled={busy || !v || !wahl.size || !zeitraum} onClick={kopieren}>Freigegebene für nuLiga kopieren ({wahl.size})</Button>
+            <Button design="Emphasized" icon="copy" disabled={busy || !v || !laufWahl.length || !zeitraum} onClick={kopieren}>Freigegebene für nuLiga kopieren ({laufWahl.length})</Button>
             <Button icon="accept" disabled={busy || !wahl.size} onClick={() => markieren([...wahl], true)} tooltip="z. B. schon von Hand in nuLiga entfernt">Als erledigt markieren</Button>
           </> : undefined}>
             {busy && <BusyIndicator active size="S" style={{ marginBottom: '0.5rem' }} />}
@@ -123,9 +130,11 @@ export function NuligaAustritte() {
                 {v.anzahl.ohne_id > 0 && <ObjectStatus state="Critical" inverted>{v.anzahl.ohne_id} ohne ID-Nr.</ObjectStatus>}
                 {v.anzahl.gemeldet > 0 && <ObjectStatus state="Negative" inverted>{v.anzahl.gemeldet} gemeldet – bleiben</ObjectStatus>}
                 {v.anzahl.zeitraum > 0 && <ObjectStatus state="None" inverted>{v.anzahl.zeitraum} außerhalb des Löschzeitraums</ObjectStatus>}
+                {v.anzahl.nicht_in_nuliga > 0 && <ObjectStatus state="Information" inverted>{v.anzahl.nicht_in_nuliga} nicht mehr in nuLiga</ObjectStatus>}
                 <Text className="portal-muted portal-small">geprüfte Meldelisten: {v.listen.length ? v.listen.join(' · ') : 'keine laufenden'}</Text>
               </div>
             )}
+            {v && <Listenhinweis l={v.mitgliederliste} />}
             {v?.fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{v.fehler} – zur Sicherheit ist nichts freigebbar.</MessageStrip>}
             {!v && stand.kandidaten.length > 0 && (
               <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.5rem' }}>
@@ -152,7 +161,8 @@ export function NuligaAustritte() {
                   <td>{dat(z.austritt)}</td>
                   <td>{z.id_nr ?? '–'}</td>
                   {v && <td>{z.status && <ObjectStatus state={STATUS[z.status].state}>{STATUS[z.status].text}</ObjectStatus>}
-                    {z.meldung && <div className="portal-muted portal-small">{z.meldung}</div>}</td>}
+                    {z.meldung && <div className="portal-muted portal-small">{z.meldung}</div>}
+                    {z.hinweis && <div className="portal-small" style={{ color: 'var(--sapInformativeTextColor)' }}>{z.hinweis}</div>}</td>}
                   <td className="portal-small">{letztesText(z.letztes)}</td>
                 </tr>
               ))}
@@ -180,6 +190,26 @@ export function NuligaAustritte() {
   );
 }
 
+/** Stand der nuLiga-Mitgliederliste aus der Sicht „ID-Nr. und LK“ – daran sehen die Austritte, wer noch in nuLiga steht */
+function Listenhinweis({ l }: { l: Vorschau['mitgliederliste'] }) {
+  if (!l) {
+    return <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+      Noch keine nuLiga-Mitgliederliste gespeichert. Tipp: vorher in der Sicht „ID-Nr. und LK“ die Mitgliederdaten aus nuLiga einlesen und übernehmen –
+      dann zeigt die Prüfung, wer in nuLiga schon fehlt, und ergänzt fehlende ID-Nr.
+    </MessageStrip>;
+  }
+  if (!l.aktuell) {
+    return <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+      Die gespeicherte nuLiga-Mitgliederliste ist vom {dat(l.stand)} und damit älter als {l.tage} Tage – sie wird nicht ausgewertet.
+      Bitte in der Sicht „ID-Nr. und LK“ neu einlesen und übernehmen.
+    </MessageStrip>;
+  }
+  return <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>
+    Abgeglichen mit der nuLiga-Mitgliederliste vom {dat(l.stand)} ({l.anzahl} Personen): „nicht mehr in nuLiga“ heißt, dort ist nichts mehr zu tun –
+    auswählen und als erledigt markieren. Fehlende ID-Nr. sind aus der Liste ergänzt.
+  </Text>;
+}
+
 function Hilfe({ onClose }: { onClose: () => void }) {
   return createPortal(
     <Dialog open headerText="nuLiga-Austritte – so geht's" onClose={onClose} style={{ width: 'min(46rem, 96vw)' }}
@@ -187,6 +217,8 @@ function Hilfe({ onClose }: { onClose: () => void }) {
       <ol style={{ lineHeight: 1.55, paddingLeft: '1.2rem' }}>
         <li><b>Einmal im Jahr im Januar</b> (nuLiga nimmt Lizenzlöschungen nur vom 1. Dezember bis 15. März an). Kandidaten sind alle Mitglieder,
           deren Austrittsdatum überschritten ist und die noch nicht in nuLiga entfernt sind.</li>
+        <li><b>Vorher (empfohlen):</b> In der Sicht <b>ID-Nr. und LK</b> die Mitgliederdaten aus nuLiga einlesen und übernehmen. Die Prüfung erkennt dann,
+          wer in nuLiga schon fehlt (nur noch als erledigt markieren), und ergänzt fehlende ID-Nr. Die Liste zählt höchstens 60 Tage.</li>
         <li><b>Meldelisten prüfen:</b> Das Portal liest die namentlichen Mannschaftsmeldungen der laufenden und kommenden Saisons des TC Oberthal und der
           SG Altenkessel/Oberthal. Wer dort steht, bleibt – auch seine Lizenz.</li>
         <li>Auswahl prüfen (Personen <b>ohne ID-Nr.</b> werden nur über Name und Geburtsdatum gefunden) und <b>Freigegebene für nuLiga kopieren</b>.</li>

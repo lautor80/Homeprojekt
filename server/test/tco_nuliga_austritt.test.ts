@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bewerten, gleichePerson, imLoeschzeitraum, meldungenAbrufen, poolLesen, poolUebersichtLesen, saisonAktuell, type Kandidat,
+  bewerten, gleichePerson, imLoeschzeitraum, inListeSuchen, listeAktuell, meldungenAbrufen, poolLesen, poolUebersichtLesen, saisonAktuell, type Kandidat,
 } from '../../modules/tco/server/sport/nuliga-austritt-logik.js';
 import { AUSTRITTSLAUF_JS, austrittslaufSkript } from '../../modules/tco/server/sport/nuliga-austrittslauf.js';
 
@@ -89,6 +89,37 @@ test('Bewertung: gemeldet über ID-Nr. oder Name + Jahrgang, sonst bereit bzw. o
   assert.equal(gleichePerson(k('5', 'Kern', 'Paula', '2012-03-04', '10999999'), gemeldet[0]), false);
   // März: nichts mehr freigebbar, gemeldet bleibt gemeldet
   assert.deepEqual(bewerten(liste, gemeldet, '2027-04-01').map((x) => x.status), ['gemeldet', 'gemeldet', 'zeitraum', 'zeitraum']);
+});
+
+test('Mitgliederliste aus Spielerdaten: fehlt in nuLiga → nicht_in_nuliga, ID-Nr. ergänzen, Meldung hat Vorrang, alte Liste zählt nicht', () => {
+  const gemeldet = poolLesen(POOL([['1', 'LK9,0', '10977777', 'Quast, Jonte (2011)', '', '', '', '', '']]), 'TC Oberthal', 'Winter 2026/2027', 'Junioren U18');
+  const liste = { stand: '2027-01-05', personen: [
+    { nachname: 'Ostler', vorname: 'Hanna', geburtsdatum: '1990-01-01', id_nr: '29912345' },
+    { nachname: 'Brück', vorname: 'Ilka Marie', geburtsdatum: '1985-05-05', id_nr: '28855555' },
+  ] };
+  const kand = [
+    k('11', 'Ostler', 'Hanna', '1990-01-01', '29912345'),   // steht drin → bereit
+    k('12', 'Brück', 'Ilka', '1985-05-05', null),           // ohne ID-Nr., eindeutig über Name + Geburtsdatum → ID ergänzt
+    k('13', 'Zeller', 'Uwe', '1970-02-02', '17011111'),     // fehlt → nicht mehr in nuLiga
+    k('14', 'Quast', 'Jonte', '2011-04-04', '10977777'),    // fehlt in der Liste, aber gemeldet → bleibt gemeldet
+  ];
+  const b = bewerten(kand, gemeldet, '2027-01-10', liste);
+  assert.deepEqual(b.map((x) => x.status), ['bereit', 'bereit', 'nicht_in_nuliga', 'gemeldet']);
+  assert.deepEqual(b.map((x) => x.inListe), [true, true, false, false]);
+  assert.equal(b[1].id_nr, '28855555');
+  assert.match(b[1].hinweis!, /ID-Nr\. aus der nuLiga-Mitgliederliste vom 05\.01\.2027 ergänzt/);
+  assert.deepEqual(b.map((x) => x.auswaehlbar), [true, true, true, false]);
+  // andere ID-Nr. bei gleichem Namen und Geburtsdatum: nicht dieselbe Person
+  assert.equal(inListeSuchen(k('15', 'Brück', 'Ilka', '1985-05-05', '28899999'), liste.personen), null);
+  // ohne Geburtsdatum kein Treffer über den Namen
+  assert.equal(inListeSuchen({ ...k('16', 'Brück', 'Ilka', '1985-05-05', null), geburtsdatum: null }, liste.personen), null);
+  // Liste älter als 60 Tage: wird nicht ausgewertet – wie ohne Liste
+  assert.equal(listeAktuell('2026-11-01', '2027-01-10'), false);
+  const alt = bewerten(kand, gemeldet, '2027-01-10', { ...liste, stand: '2026-11-01' });
+  assert.deepEqual(alt.map((x) => x.status), ['bereit', 'ohne_id', 'bereit', 'gemeldet']);
+  assert.deepEqual(alt.map((x) => x.inListe), [null, null, null, null]);
+  // ohne Liste unverändert wie bisher
+  assert.deepEqual(bewerten(kand, gemeldet, '2027-01-10').map((x) => x.status), ['bereit', 'ohne_id', 'bereit', 'gemeldet']);
 });
 
 // ---------------------------------------------------------------- Browser-Skript gegen eine nachgebaute nuLiga
