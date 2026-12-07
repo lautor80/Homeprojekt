@@ -387,13 +387,15 @@ test('FI Bankimport: Aufteilung aus den Rechnungspositionen vorbelegen', async (
 });
 
 test('FI Hallenrechnung ohne Hallenmiete: Vorschlag je Erlöskonto, Rechnung bleibt beim Kontowechsel, nachträgliche Zuordnung', async () => {
-  // Rechnungen 2026_5xx nur mit Produkt 093 (Erlöskonto 8005, aus dem Splitbuchungstest) – wie Gross 2026_091 (nur Winterhallenrunde auf 8009)
+  // Rechnungen 2026_5xx nur mit Positionen auf Sonstige Erlöse (8009; Produkt 093 aus dem Splitbuchungstest, Erlöskonto je Position)
+  // – wie Gross 2026_091 (nur Winterhallenrunde auf 8009)
+  await sql`insert into tco.fikonten (konto, name) values ('8009', 'Sonst. Erlöse') on conflict do nothing`;
   const rg = async (nr: string, kunde: string, status: string, preise: number[]) => {
     await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, betrag, status) values
               (${nr}, 2026, ${Number(nr.slice(5))}, ${kunde}, ${Math.round(preise.reduce((s, x) => s + x, 0) * 100) / 100}, ${status})`;
     for (const [i, preis] of preise.entries()) {
-      await sql`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, prod_key, preis, description) values
-                (${nr}, ${i + 1}, null, '2026-11-21', null, null, '1', '093', ${preis}, ${`Winterhallenrunde Spieltag ${i + 1}`})`;
+      await sql`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, prod_key, preis, description, erloeskonto) values
+                (${nr}, ${i + 1}, null, '2026-11-21', null, null, '1', '093', ${preis}, ${`Winterhallenrunde Spieltag ${i + 1}`}, '8009')`;
     }
   };
   await rg('2026_501', 'NUR SONST EINS', '3', [16.65, 16.65]);
@@ -411,18 +413,18 @@ test('FI Hallenrechnung ohne Hallenmiete: Vorschlag je Erlöskonto, Rechnung ble
   const eins = u('Nur Sonst Eins');
   const zwei = u('Nur Sonst Zwei');
   const drei = u('Nur Sonst Drei');
-  // alle Rechnungszeilen je Erlöskonto verdichtet: eine Position auf 8005 (nicht 8003), Rechnung dran, Text = Buchungstext
-  assert.deepEqual(eins.positionen, [{ gkonto: '8005', betrag: 33.3, text: null, rgnr: '2026_501' }]);
-  assert.match(eins.herkunft, /Hallenrechnung 2026_501 im Text · Erlöskonto 8005 aus den Rechnungspositionen/);
+  // alle Rechnungszeilen je Erlöskonto verdichtet: eine Position auf 8009 (nicht 8003), Rechnung dran, Text = Buchungstext
+  assert.deepEqual(eins.positionen, [{ gkonto: '8009', betrag: 33.3, text: null, rgnr: '2026_501' }]);
+  assert.match(eins.herkunft, /Hallenrechnung 2026_501 im Text · Erlöskonto 8009 aus den Rechnungspositionen/);
   // am Betrag erkannt: ebenso
-  assert.deepEqual(zwei.positionen, [{ gkonto: '8005', betrag: 44.4, text: null, rgnr: '2026_502' }]);
+  assert.deepEqual(zwei.positionen, [{ gkonto: '8009', betrag: 44.4, text: null, rgnr: '2026_502' }]);
   // Teilzahlung: Erlöskonto der Rechnung mit dem gezahlten Betrag
-  assert.deepEqual(drei.positionen, [{ gkonto: '8005', betrag: 10, text: null, rgnr: '2026_503' }]);
+  assert.deepEqual(drei.positionen, [{ gkonto: '8009', betrag: 10, text: null, rgnr: '2026_503' }]);
   // bereits abgeschlossene Rechnung: Konto aus der Rechnung, aber kein Rechnungsbezug
-  assert.deepEqual(u('Nur Sonst Vier').positionen, [{ gkonto: '8005', betrag: 12.34, text: null, rgnr: null }]);
+  assert.deepEqual(u('Nur Sonst Vier').positionen, [{ gkonto: '8009', betrag: 12.34, text: null, rgnr: null }]);
   assert.match(u('Nur Sonst Vier').herkunft, /2026_504 im Text \(bereits abgeschlossen\)/);
 
-  // Anwender ändert das Gegenkonto (8005 → 8100): die Rechnung bleibt zugeordnet und wird ausgeglichen
+  // Anwender ändert das Gegenkonto (8009 → 8100): die Rechnung bleibt zugeordnet und wird ausgeglichen
   r = await call('POST', `${F}/buchen`, { konto: '1200', umsaetze: [
     { datum: eins.datum, text: eins.buchungsText, betrag: eins.betrag, positionen: [{ ...eins.positionen[0], gkonto: '8100' }], belege: [] },
     { datum: zwei.datum, text: zwei.buchungsText, betrag: zwei.betrag, positionen: zwei.positionen, belege: [] },
@@ -434,26 +436,34 @@ test('FI Hallenrechnung ohne Hallenmiete: Vorschlag je Erlöskonto, Rechnung ble
   const zeilen = async (nr: string) => (await sql`select konto, soll::float8 as soll, haben::float8 as haben, rgnr_txt from tco.fibuchungen where internenr = ${nr} order by konto`)
     .map((x) => [x.konto, x.soll, x.haben, x.rgnr_txt]);
   assert.deepEqual(await zeilen(r.body.gebucht[0].internenr), [['1200', 33.3, 0, '2026_501'], ['8100', 0, 33.3, '2026_501']]);
-  assert.deepEqual(await zeilen(r.body.gebucht[1].internenr), [['1200', 44.4, 0, '2026_502'], ['8005', 0, 44.4, '2026_502']]);
+  assert.deepEqual(await zeilen(r.body.gebucht[1].internenr), [['1200', 44.4, 0, '2026_502'], ['8009', 0, 44.4, '2026_502']]);
   const status = async (nr: string) => (await sql`select status from tco.rgkopf where rgnr_txt = ${nr}`)[0].status;
   assert.deepEqual([await status('2026_501'), await status('2026_502'), await status('2026_503')], ['4', '4', '5']);
 
-  // Nachträgliche Zuordnung (Liste): Buchung ohne Rechnung auf 8005 – in der Liste des Geldkontos zuordenbar, ohne Konto 8003
-  r = await call('POST', `${F}/buchen`, { konto: '1000', umsaetze: [{ datum: '2026-11-26', text: 'Bar Winterrunde Drei Rest', betrag: 11.1, positionen: [{ gkonto: '8005', betrag: 11.1 }] }] });
+  // Nachträgliche Zuordnung (Liste): Buchung ohne Rechnung auf 8009 – in der Liste des Geldkontos zuordenbar, ohne Konto 8003
+  r = await call('POST', `${F}/buchen`, { konto: '1000', umsaetze: [
+    { datum: '2026-11-26', text: 'Bar Winterrunde Drei Rest', betrag: 11.1, positionen: [{ gkonto: '8009', betrag: 11.1 }] },
+    { datum: '2026-11-26', text: 'Bar Clubheim', betrag: 7.7, positionen: [{ gkonto: '8005', betrag: 7.7 }] },
+  ] });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  const bar = r.body.gebucht[0].internenr;
+  const [bar, clubheim] = r.body.gebucht.map((g: any) => g.internenr);
   r = await call('GET', `${F}/buchungen?von=2026-11-26&bis=2026-11-26&konto=1000`);
   assert.equal(r.body.zeilen.find((x: any) => x.internenr === bar).rechnungMoeglich, true);
   r = await call('POST', `${F}/rechnung`, { internenr: bar, rgnr: '2026_503' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.status, '4', 'Teilzahlung 10,00 + Rest 11,10 = Rechnungsbetrag');
-  assert.deepEqual(await zeilen(bar), [['1000', 11.1, 0, '2026_503'], ['8005', 0, 11.1, '2026_503']]);
-  // zweimal geht nicht; eine Ausgabe (keine Erlöszeile) ist kein Zahlungseingang und in der Liste nicht zuordenbar
+  assert.deepEqual(await zeilen(bar), [['1000', 11.1, 0, '2026_503'], ['8009', 0, 11.1, '2026_503']]);
+  // zweimal geht nicht
   r = await call('POST', `${F}/rechnung`, { internenr: bar, rgnr: '2026_503' });
   assert.equal(r.status, 400);
+  // Rechnungen gibt es nur an Hallenmiete (8003) und Sonstige Erlöse (8009): andere Erlöskonten (8005) und Ausgaben nicht
+  r = await call('GET', `${F}/buchungen?von=2026-11-26&bis=2026-11-26&konto=1000`);
+  assert.equal(r.body.zeilen.find((x: any) => x.internenr === clubheim).rechnungMoeglich, false);
+  r = await call('POST', `${F}/rechnung`, { internenr: clubheim, rgnr: '2026_302' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /keine Zeile auf Konto 8003 oder 8009/);
   r = await call('POST', `${F}/rechnung`, { internenr: '0000000100', rgnr: '2026_302' });
   assert.equal(r.status, 400);
-  assert.match(r.body.message, /keine Zeile auf einem Erlöskonto/);
   r = await call('GET', `${F}/buchungen?von=2026-10-05&bis=2026-10-05&konto=1200`);
   assert.equal(r.body.zeilen.find((x: any) => x.internenr === '0000000100').rechnungMoeglich, false);
 });

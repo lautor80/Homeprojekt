@@ -4,6 +4,7 @@ import { dat, runden } from '../format.js';
 import { laufPositionen, laufVerbucht, laufZuruecksetzen } from '../soll/logik.js';
 import { rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
 import { periodenPruefen } from './perioden.js';
+import { RECHNUNGS_KONTEN } from './daten.js';
 import { rueckPositionen, rueckVerbucht, rueckZuruecksetzen } from '../halle/lastschrift.js';
 
 /** Schreibende FI-Logik: Buchen, Storno, Rechnung und Belege zuordnen, Notizen */
@@ -279,15 +280,15 @@ export async function rechnungVerknuepfen(tx: Db, z: {
 }
 
 /**
- * Rechnung nachträglich der ganzen Buchung zuordnen – unabhängig davon, auf welchen Erlöskonten (8000–8999) sie gebucht ist.
- * Zahlbetrag = Summe der Erlöszeilen, die noch keine Rechnung tragen. Trägt noch keine Erlöszeile eine Rechnung, bekommt
- * die ganze Buchung (auch die Geldkonto-Zeile) den Bezug, sonst nur die freien Erlöszeilen.
+ * Rechnung nachträglich der ganzen Buchung zuordnen – für Buchungen auf Hallenmiete (8003) oder Sonstige Erlöse (8009).
+ * Zahlbetrag = Summe der Zeilen auf diesen Konten, die noch keine Rechnung tragen. Trägt noch keine davon eine Rechnung,
+ * bekommt die ganze Buchung (auch die Geldkonto-Zeile) den Bezug, sonst nur die freien Zeilen.
  */
 export async function rechnungZurBuchung(tx: Db, internenr: string, rgnr: string) {
   const erloes = await tx`
     select konto, posnr, (coalesce(haben, 0) - coalesce(soll, 0))::float8 as betrag, rgnr_txt from tco.fibuchungen
-     where internenr = ${internenr} and konto ~ '^8[0-9]{3}$' order by konto, posnr`;
-  if (!erloes.length) throw new BusinessError(`Buchung ${internenr} hat keine Zeile auf einem Erlöskonto – eine Rechnung kann nur einem Zahlungseingang zugeordnet werden`);
+     where internenr = ${internenr} and konto = any(${RECHNUNGS_KONTEN}) order by konto, posnr`;
+  if (!erloes.length) throw new BusinessError(`Buchung ${internenr} hat keine Zeile auf Konto ${RECHNUNGS_KONTEN.join(' oder ')} – eine Rechnung kann nur dort zugeordnet werden`);
   const frei = erloes.filter((z) => !z.rgnr_txt);
   if (!frei.length) throw new BusinessError(`Buchung ${internenr} ist bereits Rechnung ${[...new Set(erloes.map((z) => z.rgnr_txt))].join(', ')} zugeordnet`);
   const betrag = runden(frei.reduce((s, z) => s + z.betrag, 0));

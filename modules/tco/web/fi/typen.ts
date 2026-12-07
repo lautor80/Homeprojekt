@@ -5,14 +5,14 @@ export const F = `${TCO}/fi`;
 export interface Konto { konto: string; name: string; kennzahl: string | null; gruppe: string; aktiv: boolean }
 export interface FiInit { konten: Konto[]; bankkonten: string[]; manuellKonten: string[]; paperless: boolean; /** #3: letzter abgeschlossener Monat JJJJ-MM */ abgeschlossenBis: string | null }
 
-/** Erlöskonto (Kontenklasse 8: 8000–8999) – für den Rechnungsbezug ist unerheblich, welches */
-export const erloes = (konto: string | null | undefined) => /^8\d{3}$/.test(konto ?? '');
+/** Konten, an denen eine Hallenrechnung gewählt bzw. nachträglich zugeordnet werden kann: Hallenmiete (8003) und Sonstige Erlöse (8009) */
+export const rechnungsKonto = (konto: string | null | undefined) => konto === '8003' || konto === '8009';
 
 export interface Zeile {
   key: string; internenr: string | null; konto: string; posnr: number; datum: string; text: string; betrag: number;
   gkonto: string | null; gkontoName: string; kontoName: string; belnr: string; rgnr_txt: string | null; split: string | null;
   anhaenge: number; notizen: number; letzteNotiz: string | null; storniert: string | null; stornoZu: string | null;
-  sammel: number; /** Rechnung zuordenbar: Zeile auf einem Erlöskonto oder mit Erlöskonto als Gegenkonto */ rechnungMoeglich: boolean;
+  sammel: number; /** Rechnung zuordenbar: Zeile auf 8003/8009 oder mit 8003/8009 als Gegenkonto */ rechnungMoeglich: boolean;
   /** Anzahl Gegenkontierungen der Buchung; > 1 = Aufteilung auf mehrere Gegenkonten */
   gegen: number;
 }

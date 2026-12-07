@@ -24,7 +24,7 @@ import { GeldkontoDialog } from './FiGeldkonto';
 import { TKontenDialog, TKontenSicht } from './FiTKonten';
 import { AblageFlaeche, useAblageZiel } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
-import { F, ZEITRAEUME, betragFarbe, erloes, zeitraum, type FiInit, type Liste, type Zeile } from './typen';
+import { F, ZEITRAEUME, betragFarbe, rechnungsKonto, zeitraum, type FiInit, type Liste, type Zeile } from './typen';
 import { zeitraumAusWert } from './zeitraumwert';
 
 /** Filter bleiben beim Seitenwechsel erhalten; Start: aktueller Monat, Konto 1200 */
@@ -103,8 +103,8 @@ export function FiBelege() {
   async function rechnungWaehlen(z: Zeile, rgnr: string) {
     if (!rgnr || !z.internenr) return;
     try {
-      // Liste eines Erlöskontos: genau diese Zeile. Sonst (Geldkonto): die ganze Buchung – gleich, auf welchen Erlöskonten sie steht
-      const r = await api.post<{ text: string; warnungen: string[] }>(`${F}/rechnung`, erloes(z.konto) ? { internenr: z.internenr, konto: z.konto, posnr: z.posnr, rgnr } : { internenr: z.internenr, rgnr });
+      // Liste von Konto 8003/8009: genau diese Zeile. Sonst (Geldkonto): die ganze Buchung mit ihren Zeilen auf 8003/8009
+      const r = await api.post<{ text: string; warnungen: string[] }>(`${F}/rechnung`, rechnungsKonto(z.konto) ? { internenr: z.internenr, konto: z.konto, posnr: z.posnr, rgnr } : { internenr: z.internenr, rgnr });
       setOk(r.text);
       if (r.warnungen.length) setError(r.warnungen.join('\n'));
       neuLaden();
@@ -193,7 +193,7 @@ export function FiBelege() {
         const z = row.original as Zeile;
         if (z.rgnr_txt) return <Link onClick={() => setZahlRg(z.rgnr_txt)}>{z.rgnr_txt}</Link>;
         if (!z.rechnungMoeglich || !z.internenr || z.storniert || z.stornoZu || !buchen || z.betrag === 0) return '';
-        if ((erloes(z.konto) ? z.betrag > 0 : z.betrag < 0)) return ''; // nur Zahlungseingänge
+        if ((rechnungsKonto(z.konto) ? z.betrag > 0 : z.betrag < 0)) return ''; // nur Zahlungseingänge
         return (
           <Select style={{ width: '100%' }} onChange={(e) => rechnungWaehlen(z, (e.detail.selectedOption as HTMLElement).dataset.key ?? '')}>
             <Option data-key="" selected>Rechnung zuordnen …</Option>
