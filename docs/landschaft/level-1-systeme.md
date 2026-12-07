@@ -16,7 +16,7 @@ flowchart LR
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Eigene Werte<br/>Diagramm-Baukasten<br/>Checklisten"]
       B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Arbeitsstunden<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Spielpartner finden"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
-      B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>nuLiga-Austritte<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
+      B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
       B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenschlüssel<br/>Serienbuchung<br/>Platzverwaltung<br/>Produkte und Preise"]
       B_Clubhaus["<b>Clubhaus</b><br/>Clubhausabrechnung<br/>Theke<br/>Verzehrbuch"]
@@ -100,8 +100,7 @@ flowchart LR
 | Mitglieder | Mitglieder-Analyse | `/tco/analyse` | `tco.analyse:display` | Altersstruktur, Ein-/Austritte, Beiträge, Varianten |
 | Mitglieder | Geburtstage und Jubiläen | `/tco/jubilaeen` | `tco.jubilaeen:display` | Runde Geburtstage, Vereinsjubiläen, Ehrungen – Liste, CSV, Druck |
 | Mitglieder | Datenauskunft | `/tco/datenauskunft` | `tco.datenauskunft:display` | Auskunft über gespeicherte Daten (Art. 15 DSGVO), Löschfristen ausgetretener Mitglieder |
-| Sport | Spielerdaten (nuLiga) | `/tco/spielerdaten` | `tco.sport:display` | ID-Nr. und LK aus der Verbandsliste abgleichen |
-| Sport | nuLiga-Austritte | `/tco/nuliga-austritte` | `tco.nuligaaustritt:display` | Ausgetretene einmal im Jahr (Januar) gesammelt in nuLiga entfernen – Meldungen geprüft |
+| Sport | Spielerdaten (nuLiga) | `/tco/spielerdaten` | `tco.sport:display\|tco.nuligaaustritt:display` | ID-Nr. und LK aus der nuLiga-Mitgliederliste übernehmen, Ausgetretene einmal im Jahr entfernen |
 | Sport | LSVS-Bestandsmeldung | `/tco/lsvs` | `tco.lsvs:display` | Mitgliedermeldung an den Landessportverband: Übersicht, XML für das LSVSnet, Läufe |
 | Sport | Turniere | `/tco/turniere` | `tco.turnier:display` | KO mit Nebenrunde, Monatsliga, Spaßturnier – Anmeldung und Live-Ergebnisse |
 | Sport | Spielberichte | `/tco/spielberichte` | `tco.spielbericht:display` | Mannschaftsspieltage und Meldelisten aus STB.LIGA.NU, Spielbericht erfassen, freigeben, einreichen |

@@ -17,8 +17,9 @@ import { sql, withChange } from '../../../../server/src/db.js';
 import type { Db } from '../verein.js';
 import { condense, heute as heuteIso } from '../format.js';
 import {
-  ABGESCHLOSSEN, ERGEBNIS_TEXT, bewerten, imLoeschzeitraum, meldungenAbrufen, type Bewertet, type Ergebnis, type GemeldeterSpieler, type Kandidat,
+  ABGESCHLOSSEN, ERGEBNIS_TEXT, LISTE_TAGE, bewerten, imLoeschzeitraum, listeAktuell, meldungenAbrufen, type Bewertet, type Ergebnis, type GemeldeterSpieler, type Kandidat,
 } from './nuliga-austritt-logik.js';
+import { listeLesen } from './nuliga.js';
 
 const sha256 = (t: string) => createHash('sha256').update(t).digest('hex');
 const leer = (s: unknown) => (s == null ? '' : String(s).trim());
@@ -64,7 +65,9 @@ export async function protokollLesen(db: Db) {
 
 export interface Vorschau {
   heute: string; zeitraum: boolean; personen: Bewertet[]; listen: string[]; fehler: string | null;
-  anzahl: { gesamt: number; bereit: number; ohne_id: number; gemeldet: number; zeitraum: number };
+  /** gespeicherte nuLiga-Mitgliederliste aus Spielerdaten: Stand, Anzahl Personen, ob sie ausgewertet wurde */
+  mitgliederliste: { stand: string; anzahl: number; aktuell: boolean; tage: number } | null;
+  anzahl: { gesamt: number; bereit: number; ohne_id: number; gemeldet: number; zeitraum: number; nicht_in_nuliga: number };
 }
 
 /** Kandidaten bewerten; sind die Meldelisten nicht lesbar, ist nichts auswählbar (Sicherheit vor Bequemlichkeit) */
@@ -74,11 +77,13 @@ export async function vorschau(db: Db, heute = heuteIso(), lesen?: (url: string)
   if (kandidaten.length) {
     try { ({ spieler: gemeldet, listen } = await meldungenAbrufen(heute, lesen ?? holen)); } catch (e) { fehler = `Meldelisten aus nuLiga nicht lesbar: ${(e as Error).message}`; }
   }
-  const personen = bewerten(kandidaten, gemeldet, heute).map((p) => (fehler ? { ...p, auswaehlbar: false } : p));
+  const liste = await listeLesen(db);
+  const personen = bewerten(kandidaten, gemeldet, heute, liste).map((p) => (fehler ? { ...p, auswaehlbar: false } : p));
   const n = (s: string) => personen.filter((p) => p.status === s).length;
   return {
     heute, zeitraum: imLoeschzeitraum(heute), personen, listen, fehler,
-    anzahl: { gesamt: personen.length, bereit: n('bereit'), ohne_id: n('ohne_id'), gemeldet: n('gemeldet'), zeitraum: n('zeitraum') },
+    mitgliederliste: liste ? { stand: liste.stand, anzahl: liste.personen.length, aktuell: listeAktuell(liste.stand, heute), tage: LISTE_TAGE } : null,
+    anzahl: { gesamt: personen.length, bereit: n('bereit'), ohne_id: n('ohne_id'), gemeldet: n('gemeldet'), zeitraum: n('zeitraum'), nicht_in_nuliga: n('nicht_in_nuliga') },
   };
 }
 
@@ -95,6 +100,8 @@ export async function laufAnlegen(tx: Db, v: Vorschau, adrnrs: string[], wer: { 
   const personen = wahl.map((a) => v.personen.find((p) => p.adrnr === a));
   const fehlt = personen.findIndex((p) => !p);
   if (fehlt >= 0) throw new BusinessError('Mindestens eine ausgewählte Person ist kein offener Kandidat mehr – bitte neu prüfen.');
+  const weg = personen.filter((p) => p!.status === 'nicht_in_nuliga');
+  if (weg.length) throw new BusinessError(`${condense(`${weg[0]!.nachname}, ${weg[0]!.vorname}`)}: steht nicht mehr in der nuLiga-Mitgliederliste – bitte als erledigt markieren statt in den Lauf zu nehmen.`);
   const gesperrt = personen.filter((p) => !p!.auswaehlbar);
   if (gesperrt.length) throw new BusinessError(`${condense(`${gesperrt[0]!.nachname}, ${gesperrt[0]!.vorname}`)}: ${gesperrt[0]!.meldung ? `gemeldet (${gesperrt[0]!.meldung})` : 'nicht freigebbar'} – bitte abwählen.`);
   if (personen.length > 300) throw new BusinessError('Höchstens 300 Personen je Lauf.');
@@ -153,8 +160,8 @@ export async function aufgaben(db: Db, req: FastifyRequest): Promise<Aufgabe[]> 
   return [{
     key: 'NULIGA_AUSTRITT', bereich: 'Sportwart', icon: 'employee-rejections', state: 'Information',
     titel: `${k.length} ausgetretene Mitglieder in nuLiga entfernen`,
-    text: `${offen} noch nicht versucht, ${k.length - offen} vorgemerkt oder gemeldet. Sport → nuLiga-Austritte: prüfen, freigeben, dann in nuLiga den Austrittslauf starten (bis 15.03.).`,
-    datum: `${h.slice(0, 4)}-01-01`, pfad: '/tco/nuliga-austritte',
+    text: `${offen} noch nicht versucht, ${k.length - offen} vorgemerkt oder gemeldet. Sport → Spielerdaten (nuLiga) → Austritte: prüfen, freigeben, dann in nuLiga den Austrittslauf starten (bis 15.03.).`,
+    datum: `${h.slice(0, 4)}-01-01`, pfad: '/tco/spielerdaten?sicht=austritte',
   }];
 }
 

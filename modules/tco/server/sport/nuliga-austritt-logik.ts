@@ -89,11 +89,44 @@ export interface Kandidat {
   adrnr: string; nachname: string; vorname: string; geburtsdatum: string | null; austritt: string; id_nr: string | null; mitglnrn: string;
   letztes?: { ergebnis: Ergebnis; lizenz: string | null; text: string | null; am: string; von: string } | null;
 }
-export type Status = 'bereit' | 'ohne_id' | 'gemeldet' | 'zeitraum';
+export type Status = 'bereit' | 'ohne_id' | 'gemeldet' | 'zeitraum' | 'nicht_in_nuliga';
 export const STATUS_TEXT: Record<Status, string> = {
   bereit: 'bereit', ohne_id: 'ohne ID-Nr. – Abgleich über Name und Geburtsdatum', gemeldet: 'in einer Mannschaftsmeldung', zeitraum: 'außerhalb des Löschzeitraums (1.12.–15.3.)',
+  nicht_in_nuliga: 'nicht mehr in der nuLiga-Mitgliederliste – nur noch als erledigt markieren',
 };
-export interface Bewertet extends Kandidat { status: Status; meldung: string | null; auswaehlbar: boolean }
+export interface Bewertet extends Kandidat {
+  status: Status; meldung: string | null; auswaehlbar: boolean;
+  /** Abgleich mit der gespeicherten nuLiga-Mitgliederliste (Spielerdaten): true = steht drin, false = fehlt, null = keine (aktuelle) Liste */
+  inListe: boolean | null;
+  /** Hinweis aus der Mitgliederliste, z. B. „ID-Nr. aus der nuLiga-Mitgliederliste ergänzt“ */
+  hinweis: string | null;
+}
+
+/** Person der gespeicherten nuLiga-Mitgliederliste (Download „Mitgliederdaten“, übernommen in Spielerdaten) */
+export interface ListenPerson { nachname: string; vorname: string; geburtsdatum: string | null; id_nr: string | null }
+export interface MitgliederListe { stand: string; personen: ListenPerson[] }
+/** Wie alt darf die Liste sein, damit „fehlt in nuLiga“ zählt? Ältere Listen werden nur angezeigt, nicht ausgewertet. */
+export const LISTE_TAGE = 60;
+export function listeAktuell(stand: string, heute: string): boolean {
+  return (Date.parse(heute) - Date.parse(stand)) / 86_400_000 <= LISTE_TAGE;
+}
+
+/**
+ * Kandidat in der Mitgliederliste suchen: über die ID-Nr.; ohne ID-Nr. nur über Nachname, ersten Vornamen und das genaue
+ * Geburtsdatum – und nur, wenn genau eine Person passt (lieber kein Treffer als ein falscher).
+ */
+export function inListeSuchen(k: Pick<Kandidat, 'id_nr' | 'nachname' | 'vorname' | 'geburtsdatum'>, liste: ListenPerson[]): ListenPerson | null {
+  if (k.id_nr) {
+    const p = liste.find((x) => x.id_nr === k.id_nr);
+    if (p) return p;
+  }
+  if (!k.geburtsdatum) return null;
+  const vn = (s: string) => namensKey(s).split(' ')[0];
+  const ps = liste.filter((x) => x.geburtsdatum === k.geburtsdatum && namensKey(x.nachname) === namensKey(k.nachname) && vn(x.vorname) === vn(k.vorname)
+    // eine andere ID-Nr. ist eine andere Person
+    && !(k.id_nr && x.id_nr && k.id_nr !== x.id_nr));
+  return ps.length === 1 ? ps[0] : null;
+}
 
 /** gleiche Person? ID-Nr. – sonst Name und Geburtsjahr */
 export function gleichePerson(k: Pick<Kandidat, 'id_nr' | 'nachname' | 'vorname' | 'geburtsdatum'>, s: GemeldeterSpieler): boolean {
@@ -103,13 +136,29 @@ export function gleichePerson(k: Pick<Kandidat, 'id_nr' | 'nachname' | 'vorname'
   return namensKey(k.nachname) === namensKey(s.nachname) && namensKey(k.vorname).split(' ')[0] === namensKey(s.vorname).split(' ')[0];
 }
 
-/** Status je Kandidat: gemeldet › außerhalb des Löschzeitraums › ohne ID-Nr. › bereit */
-export function bewerten(kandidaten: Kandidat[], gemeldet: GemeldeterSpieler[], heute: string): Bewertet[] {
+/**
+ * Status je Kandidat: gemeldet › nicht mehr in nuLiga › außerhalb des Löschzeitraums › ohne ID-Nr. › bereit.
+ *
+ * Mit einer aktuellen nuLiga-Mitgliederliste (aus Spielerdaten, höchstens LISTE_TAGE alt):
+ *  - fehlt der Kandidat dort, ist in nuLiga nichts mehr zu tun („nicht_in_nuliga“) – auswählbar, aber nicht vorausgewählt,
+ *    damit er bewusst als erledigt markiert wird;
+ *  - fehlt im Portal die ID-Nr., wird sie aus der Liste ergänzt (eindeutiger Treffer über Name und Geburtsdatum).
+ * Die Meldelisten haben immer Vorrang: wer gemeldet ist, bleibt – auch wenn er in der Mitgliederliste fehlt.
+ */
+export function bewerten(kandidaten: Kandidat[], gemeldet: GemeldeterSpieler[], heute: string, liste: MitgliederListe | null = null): Bewertet[] {
   const zeitraum = imLoeschzeitraum(heute);
-  return kandidaten.map((k) => {
+  const aktuell = !!liste && listeAktuell(liste.stand, heute);
+  return kandidaten.map((k0) => {
+    const p = aktuell ? inListeSuchen(k0, liste!.personen) : null;
+    const k = !k0.id_nr && p?.id_nr ? { ...k0, id_nr: p.id_nr } : k0;
+    const hinweis = k !== k0 ? `ID-Nr. aus der nuLiga-Mitgliederliste vom ${liste!.stand.split('-').reverse().join('.')} ergänzt` : null;
+    const inListe = aktuell ? !!p : null;
     const g = gemeldet.find((s) => gleichePerson(k, s));
-    const status: Status = g ? 'gemeldet' : !zeitraum ? 'zeitraum' : k.id_nr ? 'bereit' : 'ohne_id';
-    return { ...k, status, meldung: g ? `${g.verein}: ${g.konkurrenz} (${g.saison})` : null, auswaehlbar: status === 'bereit' || status === 'ohne_id' };
+    const status: Status = g ? 'gemeldet' : inListe === false ? 'nicht_in_nuliga' : !zeitraum ? 'zeitraum' : k.id_nr ? 'bereit' : 'ohne_id';
+    return {
+      ...k, status, meldung: g ? `${g.verein}: ${g.konkurrenz} (${g.saison})` : null, inListe, hinweis,
+      auswaehlbar: status === 'bereit' || status === 'ohne_id' || status === 'nicht_in_nuliga',
+    };
   });
 }
 

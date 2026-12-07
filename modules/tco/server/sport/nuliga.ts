@@ -216,7 +216,7 @@ export async function abgleich(db: Db, datei: Buffer) {
  * Ausgewählte Treffer übernehmen. Die Werte kommen aus der erneut gelesenen Datei, nicht aus der Anfrage; übernommen werden
  * nur Paare (Mitglied, Zeile), die der Abgleich selbst gefunden hat, sowie ausdrücklich von Hand zugeordnete Paare.
  */
-export async function uebernehmen(tx: Db, datei: Buffer, auswahl: { adrnr: string; zeile: number; manuell?: boolean }[]): Promise<string> {
+export async function uebernehmen(tx: Db, datei: Buffer, auswahl: { adrnr: string; zeile: number; manuell?: boolean }[], meta: { datei?: string; von?: string } = {}): Promise<string> {
   const mitglieder = await mitgliederLesen(tx);
   const personen = nuligaLesen(datei);
   // von Hand zugeordnet: nur Mitglieder und Personen, für die der Abgleich keinen sicheren Treffer hat
@@ -256,7 +256,34 @@ export async function uebernehmen(tx: Db, datei: Buffer, auswahl: { adrnr: strin
     }
     n++;
   }
-  return `${n} Mitglied${n === 1 ? '' : 'er'} abgeglichen: ${idNeu} ID-Nr. und ${lkNeu} LK neu oder geändert (Stand ${dat(h)}).`;
+  // die Liste selbst als Stand merken – die Austritte prüfen daran, wer noch in nuLiga steht
+  await listeSpeichern(tx, personen, h, meta);
+  const liste = `nuLiga-Mitgliederliste (${personen.length} Personen) als Stand ${dat(h)} gespeichert.`;
+  if (!n) return `Keine ID-Nr. oder LK übernommen. ${liste}`;
+  return `${n} Mitglied${n === 1 ? '' : 'er'} abgeglichen: ${idNeu} ID-Nr. und ${lkNeu} LK neu oder geändert (Stand ${dat(h)}). ${liste}`;
+}
+
+/** zuletzt übernommene nuLiga-Mitgliederliste vollständig ersetzen */
+export async function listeSpeichern(tx: Db, personen: NuPerson[], stand: string, meta: { datei?: string; von?: string } = {}) {
+  await tx`delete from tco.nuliga_mitgliederliste`;
+  if (personen.length) {
+    await tx`insert into tco.nuliga_mitgliederliste (zeile, nachname, vorname, geburtsdatum, id_nr, lk)
+             select * from unnest(${personen.map((p) => p.zeile)}::int[], ${personen.map((p) => p.nachname)}::text[], ${personen.map((p) => p.vorname)}::text[],
+                                  ${personen.map((p) => p.geburtsdatum)}::date[], ${personen.map((p) => p.id_nr)}::text[], ${personen.map((p) => p.lk)}::numeric[])`;
+  }
+  await tx`insert into tco.nuliga_mitgliederliste_stand (id, stand, datei, von, anzahl) values (1, ${stand}, ${meta.datei || null}, ${meta.von || null}, ${personen.length})
+           on conflict (id) do update set stand = excluded.stand, datei = excluded.datei, von = excluded.von, anzahl = excluded.anzahl`;
+}
+
+/** gespeicherte nuLiga-Mitgliederliste (null, wenn noch keine übernommen wurde) */
+export async function listeLesen(db: Db): Promise<{ stand: string; datei: string | null; personen: NuPerson[] } | null> {
+  const [s] = await db`select stand::text as stand, datei from tco.nuliga_mitgliederliste_stand where id = 1`;
+  if (!s) return null;
+  const rows = await db`select zeile, nachname, vorname, geburtsdatum::text as geburtsdatum, id_nr, lk::float8 as lk from tco.nuliga_mitgliederliste order by zeile`;
+  return {
+    stand: s.stand, datei: s.datei,
+    personen: rows.map((r) => ({ zeile: r.zeile, nachname: r.nachname, vorname: r.vorname, geburtsdatum: r.geburtsdatum, id_nr: r.id_nr, lk: r.lk == null ? null : Number(r.lk) })),
+  };
 }
 
 /**

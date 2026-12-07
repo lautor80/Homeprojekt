@@ -69,6 +69,7 @@ test('nuLiga-Datei lesen: Spalten über die Kopfzeile, LK und ID-Nr.', () => {
 test('Abgleich: sichere Treffer, Prüffälle, ohne Treffer – übernommen wird nur die Auswahl', async () => {
   let r = await call('POST', `${S}/abgleich`, { datei: DATEI });
   assert.equal(r.status, 200, JSON.stringify(r.body));
+  const r0personen = r.body.personen as number;
   const t = new Map<string, any>(r.body.treffer.map((x: any) => [x.adrnr, x]));
   assert.deepEqual([t.get('0000000301').art, t.get('0000000301').sicher, t.get('0000000301').id_neu, t.get('0000000301').lk_neu], ['NAME_GEB', true, '10204675', 22.1]);
   assert.deepEqual([t.get('0000000302').art, t.get('0000000302').sicher], ['NAME', true], 'ohne Geburtsdatum im Portal: eindeutiger Name');
@@ -91,6 +92,15 @@ test('Abgleich: sichere Treffer, Prüffälle, ohne Treffer – übernommen wird 
   assert.deepEqual(z.map((x) => [x.adrnr, x.id_nr, x.lk, x.trainer, x.stand]), [
     ['0000000301', '10204675', 22.1, true, true], ['0000000302', '11081987', 2.4, false, true], ['0000000305', '19853492', 20.8, false, true],
   ]);
+  // die übernommene Liste ist als Stand gespeichert (für die Sicht „Austritte“) – mit allen Personen der Datei
+  const st = await sql`select anzahl, datei from tco.nuliga_mitgliederliste_stand`;
+  assert.deepEqual(st.map((x) => [x.anzahl, x.datei]), [[r0personen, 'Mitgliederdaten.csv']]);
+  assert.equal((await sql`select count(*)::int as n from tco.nuliga_mitgliederliste`)[0].n, r0personen);
+  // ohne Auswahl: nur die Liste speichern, ID-Nr./LK bleiben
+  r = await call('POST', `${S}/uebernehmen`, { datei: DATEI, name: 'nochmal.csv', auswahl: [] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /Keine ID-Nr\. oder LK übernommen/);
+  assert.equal((await sql`select datei from tco.nuliga_mitgliederliste_stand`)[0].datei, 'nochmal.csv');
 
   // Anzeige: Stand der App und Stammsatz des Mitglieds
   r = await call('GET', S);
