@@ -205,7 +205,18 @@ test('Medenspiel: an- und abmelden nur, wer in nuLiga namentlich gemeldet ist (g
   await assert.rejects(sql.begin((tx) => rueckmelden(tx as never, e, 'L88999', { status: 'ABSAGE' }, 'Test', true)), /nicht namentlich gemeldet/);
   await sql.begin((tx) => rueckmelden(tx as never, e, 'L88002', { status: 'ZUSAGE' }, 'Test', false));
 
+  // LK aus der Meldung: bessere LK zuerst
+  await sql`update tco.sb_meldespieler set lk = 8.5 where id_nr = '88005'`;
+  await sql`update tco.sb_meldespieler set lk = 20.1 where id_nr = '88001'`;
   const t = await teilnehmer(sql as never, e, { alles: true });
+  assert.equal(t.offen[0].adrnr, 'L88005', JSON.stringify(t.offen));
+  assert.equal((t.offen[0] as { lk?: number }).lk, 8.5);
+  assert.equal(t.offen.at(-1)?.adrnr, 'L88001', 'schlechteste LK zuletzt');
+  // Auswahl „Mitglied eintragen“: nur gemeldete Spieler
+  const auswahl = await call('GET', `/api/m/tco/kalender/pflege/mitglieder?event=${ev.id}`);
+  assert.equal(auswahl.status, 200, JSON.stringify(auswahl.body));
+  const keys = (auswahl.body as { adrnr: string }[]).map((m) => m.adrnr);
+  assert.ok(keys.includes('L88003') && !keys.includes('L88999'), JSON.stringify(keys));
   assert.ok(!t.offen.some((x) => x.adrnr === 'L88999'), 'nicht Gemeldete stehen nicht unter „Noch keine Rückmeldung“');
   assert.ok(t.offen.some((x) => x.adrnr === 'L88003'));
   assert.ok(!t.offen.some((x) => x.adrnr === 'L88002'), 'schon zugesagt');

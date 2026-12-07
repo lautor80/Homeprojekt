@@ -45,8 +45,10 @@ interface Ev {
 }
 interface FamPerson { adrnr: string; name: string; status?: Status | null }
 interface Daten { familie?: FamPerson[]; familiensicht?: boolean; events: Ev[]; kategorien: Record<string, string>; mitglied: boolean; pflege: boolean; /** eigene Gruppen samt den Gruppen darüber */ meineGruppen: number[]; gruppen: { id: number; name: string; aktiv: boolean }[] }
-interface Tn { adrnr: string; name: string; status: Status; begleitung: number; kommentar: string | null; geaendert_von: string | null }
-interface Detail { /** Adressnummer des angemeldeten Mitglieds – Familienauswahl, sobald die Veranstaltung für weitere Personen gilt */ ich?: string | null; event: Ev; teilnehmer: { zusagen: { name: string; begleitung: number }[]; liste: Tn[]; offen: { adrnr: string; name: string }[] } }
+interface Tn { adrnr: string; name: string; status: Status; begleitung: number; kommentar: string | null; geaendert_von: string | null; lk?: number | null }
+/** Medenspiel: LK aus der nuLiga-Meldung hinter dem Namen (Listen sind danach sortiert) */
+const lkText = (lk?: number | null) => (lk == null ? null : <span className="portal-muted"> · LK {lk.toFixed(1).replace('.', ',')}</span>);
+interface Detail { /** Adressnummer des angemeldeten Mitglieds – Familienauswahl, sobald die Veranstaltung für weitere Personen gilt */ ich?: string | null; event: Ev; teilnehmer: { zusagen: { name: string; begleitung: number; lk?: number | null }[]; liste: Tn[]; offen: { adrnr: string; name: string; lk?: number | null }[] } }
 
 const STATUS_TEXT: Record<Status, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'Vielleicht' };
 const STATUS_STATE: Record<Status, 'Positive' | 'Negative' | 'Critical'> = { ZUSAGE: 'Positive', ABSAGE: 'Negative', VIELLEICHT: 'Critical' };
@@ -466,13 +468,13 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
               {e.zusagen + e.begleitpersonen} Teilnehmer{gesamtText(e)}{e.max_teilnehmer ? ` von ${e.max_teilnehmer} Plätzen` : ''}{pflege ? ` · ${e.absagen} Absage(n) · ${e.vielleicht} vielleicht` : ''}
             </Label>
             {!pflege && (x.teilnehmer.zusagen.length
-              ? <div className="portal-kal__namen">{x.teilnehmer.zusagen.map((z) => <span key={z.name}>{z.name}{z.begleitung ? ` +${z.begleitung}` : ''}</span>)}</div>
+              ? <div className="portal-kal__namen">{x.teilnehmer.zusagen.map((z) => <span key={z.name}>{z.name}{z.begleitung ? ` +${z.begleitung}` : ''}{lkText(z.lk)}</span>)}</div>
               : <Text className="portal-muted portal-small">{e.teilnehmer_sichtbar ? 'Noch keine Zusagen.' : 'Die Teilnehmerliste ist nur für die Organisatoren sichtbar.'}</Text>)}
             {pflege && (
               <div className="portal-kal__tabelle">
                 {x.teilnehmer.liste.map((t) => (
                   <div key={t.adrnr} className="portal-kal__tn">
-                    <span>{t.name}{t.begleitung ? ` +${t.begleitung}` : ''}{t.kommentar && <span className="portal-muted"> – {t.kommentar}</span>}</span>
+                    <span>{t.name}{t.begleitung ? ` +${t.begleitung}` : ''}{lkText(t.lk)}{t.kommentar && <span className="portal-muted"> – {t.kommentar}</span>}</span>
                     <Select style={{ width: '9rem' }} disabled={busy} onChange={(ev) => { const s = (ev.detail.selectedOption as HTMLElement).dataset.s; setzeFuer(t.adrnr, s === 'X' ? null : s as Status); }}>
                       {(['ZUSAGE', 'VIELLEICHT', 'ABSAGE'] as Status[]).map((s) => <Option key={s} data-s={s} selected={t.status === s}>{STATUS_TEXT[s]}</Option>)}
                       <Option data-s="X">entfernen</Option>
@@ -483,7 +485,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
                   <Label style={{ marginTop: '0.5rem' }}>Noch keine Rückmeldung ({x.teilnehmer.offen.length})</Label>
                   {x.teilnehmer.offen.map((t) => (
                     <div key={t.adrnr} className="portal-kal__tn portal-kal__tn--offen">
-                      <span>{t.name}</span>
+                      <span>{t.name}{lkText(t.lk)}</span>
                       <FlexBox style={{ gap: '0.25rem' }}>
                         <Button icon="accept" design="Transparent" tooltip="Zusage eintragen" disabled={busy} onClick={() => setzeFuer(t.adrnr, 'ZUSAGE')} />
                         <Button icon="decline" design="Transparent" tooltip="Absage eintragen" disabled={busy} onClick={() => setzeFuer(t.adrnr, 'ABSAGE')} />

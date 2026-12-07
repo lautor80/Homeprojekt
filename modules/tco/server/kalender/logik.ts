@@ -68,17 +68,18 @@ export const NUR_GEMELDETE = 'Anmelden können sich nur Spieler, die in nuLiga f
  * zählt die ganze Meldung, Ersatzspieler aus anderen Mannschaften eingeschlossen. Alle anderen Mitglieder der Gruppe werden ignoriert. null = keine Einschränkung: kein Medenspiel, Mannschaft noch
  * nicht bekannt (kommt mit dem nächsten nuLiga-Abgleich) oder keine Meldeliste bzw. kein Spieler darauf als Mitglied erkannt.
  */
-export async function medenSpieler(db: Db, eventId: number): Promise<Set<string> | null> {
+export async function medenSpieler(db: Db, eventId: number): Promise<Map<string, number | null> | null> {
   const [e] = await db`select nuliga_konkurrenz as k, nuliga_nr as nr, nuliga_verein as v, nuliga_saison as s from tco.kal_events where id = ${eventId}`;
   if (!e?.k || e.nr == null || !e.v) return null;
   const rows = await db`
-    select distinct m.adrnr from tco.sb_meldelisten l
+    select m.adrnr, min(s.lk)::float8 as lk from tco.sb_meldelisten l
       join tco.sb_meldespieler s on s.liste_id = l.id
       join tco.mitgliedera a on a.id_nr = s.id_nr
       join tco.mitglieder m on m.adrnr = a.adrnr
      where lower(l.verein) = lower(${e.v}) and lower(l.konkurrenz) = lower(${e.k}) and (${e.s}::text is null or l.saison = ${e.s})
-       and m.eintritt is not null and (m.austritt is null or m.austritt >= current_date)`;
-  return rows.length ? new Set(rows.map((r) => String(r.adrnr))) : null;
+       and m.eintritt is not null and (m.austritt is null or m.austritt >= current_date)
+     group by m.adrnr`;
+  return rows.length ? new Map(rows.map((r) => [String(r.adrnr), r.lk == null ? null : Number(r.lk)])) : null;
 }
 
 /** Veranstaltungen im Zeitraum mit Zahlen und eigener Rückmeldung */
@@ -150,7 +151,7 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
     : [];
   const liste = rows.map((r) => ({ e: eventAus(r), r })).filter(({ e }) => sichtbar(e, gruppen, o.alles));
   // Medenspiele: nur die für die Mannschaft gemeldeten Spieler melden sich an
-  const gemeldet = new Map<number, Set<string> | null>();
+  const gemeldet = new Map<number, Map<string, number | null> | null>();
   for (const { e } of liste) if (e.medenspiel) gemeldet.set(e.id, await medenSpieler(db, e.id));
   return liste.map(({ e, r }) => {
     const ms = gemeldet.get(e.id) ?? null;
@@ -174,7 +175,15 @@ export async function eventLesen(db: Db, id: number): Promise<Event> {
   return eventAus(r);
 }
 
-/** Teilnehmer und – bei Gruppen – wer noch nicht geantwortet hat */
+/** Medenspiel: nach LK aus der nuLiga-Meldung sortieren (beste zuerst, ohne LK ans Ende), sonst Reihenfolge behalten */
+export function nachLk<T extends { adrnr?: string; name: string }>(liste: T[], lk: Map<string, number | null> | null): (T & { lk?: number | null })[] {
+  if (!lk) return liste;
+  const wert = (t: T) => (t.adrnr != null ? lk.get(t.adrnr) ?? null : null);
+  return liste.map((t, i) => ({ t: { ...t, lk: wert(t) }, i }))
+    .sort((a, b) => (a.t.lk ?? 99) - (b.t.lk ?? 99) || a.i - b.i).map((x) => x.t);
+}
+
+/** Teilnehmer und – bei Gruppen – wer noch nicht geantwortet hat (Medenspiele nach LK sortiert) */
 export async function teilnehmer(db: Db, e: Event, o: { alles: boolean }) {
   const rows = await db`select a.adrnr, a.status, a.begleitung, a.kommentar, a.geaendert_am, a.geaendert_von,
                                coalesce(nullif(trim(concat_ws(' ', m.vorname, m.nachname)), ''), a.adrnr) as name, m.nachname, m.vorname
@@ -186,18 +195,18 @@ export async function teilnehmer(db: Db, e: Event, o: { alles: boolean }) {
                         from tco.kal_gruppe_mitglieder gm left join tco.mitglieder m on m.adrnr = gm.adrnr
                        where gm.gruppe_id = any(${await mitUntergruppen(db, e.gruppen)}) and not exists (select 1 from tco.kal_anmeldungen a where a.event_id = ${e.id} and a.adrnr = gm.adrnr)
                        order by m.nachname, m.vorname`).map((r) => ({ adrnr: r.adrnr, name: r.name }));
-    const ms = await medenSpieler(db, e.id);
-    if (ms) offen = offen.filter((x) => ms.has(x.adrnr));
   }
-  const liste = rows.map((r) => ({
+  const ms = e.medenspiel ? await medenSpieler(db, e.id) : null;
+  if (ms) offen = nachLk(offen.filter((x) => ms.has(x.adrnr)), ms);
+  const liste = nachLk(rows.map((r) => ({
     adrnr: r.adrnr as string, name: r.name as string, status: r.status as Status, begleitung: Number(r.begleitung), kommentar: r.kommentar as string | null,
     geaendert_am: iso(r.geaendert_am), geaendert_von: r.geaendert_von as string | null,
-  }));
+  })), ms);
   // Mitglieder ohne Pflegerecht: nur Namen der Zusagen, ohne Kommentare/Adressnummern
   if (!o.alles) {
-    return { zusagen: e.teilnehmer_sichtbar ? liste.filter((x) => x.status === 'ZUSAGE').map((x) => ({ name: x.name, begleitung: x.begleitung })) : [], liste: [], offen: [] };
+    return { zusagen: e.teilnehmer_sichtbar ? liste.filter((x) => x.status === 'ZUSAGE').map((x) => ({ name: x.name, begleitung: x.begleitung, lk: x.lk })) : [], liste: [], offen: [] };
   }
-  return { zusagen: liste.filter((x) => x.status === 'ZUSAGE').map((x) => ({ name: x.name, begleitung: x.begleitung })), liste, offen };
+  return { zusagen: liste.filter((x) => x.status === 'ZUSAGE').map((x) => ({ name: x.name, begleitung: x.begleitung, lk: x.lk })), liste, offen };
 }
 
 /** An- oder abmelden (Mitglied selbst oder Pflege für ein Mitglied) */
@@ -265,11 +274,13 @@ export { gruppeLoeschen, gruppenLesen, gruppenMitgliedEntfernen, gruppenMitglied
  * Mitglieder zur Auswahl (Pflege) – nur Name und Adressnummer. Mit `gruppen` (Veranstaltung nur für Gruppen)
  * nur die Mitglieder dieser Gruppen und ihrer Untergruppen – alle anderen sind in der Auswahl ausgeblendet.
  */
-export async function mitgliederAuswahl(db: Db, gruppen: number[] = []) {
+export async function mitgliederAuswahl(db: Db, gruppen: number[] = [], nur: Map<string, unknown> | null = null) {
   const ids = gruppen.length ? await mitUntergruppen(db, gruppen) : null;
+  const gemeldet = nur ? [...nur.keys()] : null;
   return (await db`select adrnr, vorname, nachname from tco.mitglieder m
                     where (austritt is null or austritt >= current_date)
                       ${ids ? db`and exists (select 1 from tco.kal_gruppe_mitglieder gm where gm.adrnr = m.adrnr and gm.gruppe_id = any(${ids}))` : db``}
+                      ${gemeldet ? db`and m.adrnr = any(${gemeldet})` : db``}
                     order by nachname, vorname`)
     .map((r) => ({ adrnr: r.adrnr as string, name: condense(`${r.nachname ?? ''}, ${r.vorname ?? ''}`) }));
 }
