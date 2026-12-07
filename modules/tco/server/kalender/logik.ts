@@ -3,6 +3,7 @@ import type { Db } from '../verein.js';
 import { condense } from '../format.js';
 import { gruppenMitVorfahren, mitUntergruppen } from '../gruppen/logik.js';
 import { familienAdrnrs } from '../mitglieder/familie.js';
+import { nachrueckerWaehlen } from './regeln.js';
 
 /**
  * Vereinskalender: Veranstaltungen ankündigen und beschreiben, Mitglieder melden sich an bzw. ab.
@@ -22,7 +23,7 @@ export type Kategorie = keyof typeof KATEGORIEN;
  *  bei den übrigen Arten nur mit dem Schalter „Begleitpersonen erfassen“ (#16) */
 export const BEGLEITUNG_IMMER: readonly Kategorie[] = ['VERANSTALTUNG', 'ARBEITSEINSATZ'];
 export const begleitungMoeglich = (e: Pick<Event, 'begleitung' | 'kategorie'>) => e.begleitung || BEGLEITUNG_IMMER.includes(e.kategorie);
-export type Status = 'ZUSAGE' | 'ABSAGE' | 'VIELLEICHT';
+export type Status = 'ZUSAGE' | 'ABSAGE' | 'VIELLEICHT' | 'WARTELISTE';
 
 export interface Event {
   id: number; titel: string; beschreibung: string | null; ort: string | null; kategorie: Kategorie; beginn: string; ende: string | null; ganztags: boolean;
@@ -30,15 +31,19 @@ export interface Event {
   gruppen: number[]; abgesagt: boolean; erstellt_von: string | null;
   /** Medenspiel aus nuLiga (Meldelisten als PDF abrufbar) */
   medenspiel?: boolean;
+  /** Teilnahmegebühr je Person (Begleitpersonen zählen mit) und ihr Erlöskonto – gepflegt über gebuehrSichern (extras.ts) */
+  gebuehr?: number | null; gebuehr_konto?: string | null;
 }
-export interface EventDaten extends Omit<Event, 'id' | 'erstellt_von'> { }
+export interface EventDaten extends Omit<Event, 'id' | 'erstellt_von' | 'gebuehr' | 'gebuehr_konto'> { }
 
 const EVENT_FELDER = (db: Db) => db`
   e.id, e.titel, e.beschreibung, e.ort, e.kategorie, e.beginn, e.ende, e.ganztags, e.anmeldung, e.anmeldeschluss, e.max_teilnehmer,
-  e.begleitung, e.teilnehmer_sichtbar, e.gruppen, e.abgesagt, e.erstellt_von, (e.nuliga_id is not null) as medenspiel`;
+  e.begleitung, e.teilnehmer_sichtbar, e.gruppen, e.abgesagt, e.erstellt_von, (e.nuliga_id is not null) as medenspiel,
+  e.gebuehr::float8 as gebuehr, e.gebuehr_konto`;
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const eventAus = (r: Record<string, unknown>): Event => ({
   ...(r as unknown as Event), beginn: iso(r.beginn)!, ende: iso(r.ende), anmeldeschluss: iso(r.anmeldeschluss), gruppen: (r.gruppen as number[]) ?? [],
+  gebuehr: r.gebuehr == null ? null : Number(r.gebuehr), gebuehr_konto: (r.gebuehr_konto as string | null) ?? null,
 });
 
 /** Gruppen, in denen ein Mitglied ist – auch die übergeordneten (wer in „Herren 40“ ist, gehört zu „Mannschaften“) */
@@ -139,6 +144,9 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
            (select coalesce(sum(a.begleitung), 0) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'ZUSAGE')::int as begleitpersonen,
            (select count(*) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'ABSAGE')::int as absagen,
            (select count(*) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'VIELLEICHT')::int as vielleicht,
+           (select count(*) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'WARTELISTE')::int as warteliste,
+           (select count(*) from tco.kal_anmeldungen b where b.event_id = e.id and b.status = 'WARTELISTE'
+               and b.wartet_seit <= (select a.wartet_seit from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${o.adrnr ?? ''} and a.status = 'WARTELISTE'))::int as mein_platz,
            (select a.status from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${o.adrnr ?? ''}) as mein_status,
            (select a.begleitung from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${o.adrnr ?? ''}) as meine_begleitung,
            (select a.kommentar from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${o.adrnr ?? ''}) as mein_kommentar
@@ -163,6 +171,8 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
     familie: familie
       .map((f) => ({ ...f, status: (fam.find((a) => Number(a.event_id) === e.id && a.adrnr === f.adrnr)?.status as Status | undefined) ?? null })), gruppen_namen: e.gruppen.map((g) => namen.get(g) ?? `Gruppe ${g}`), begleitung_moeglich: begleitungMoeglich(e),
     zusagen: Number(r.zusagen), begleitpersonen: Number(r.begleitpersonen), absagen: Number(r.absagen), vielleicht: Number(r.vielleicht),
+    /** Personen auf der Warteliste und – wenn ich selbst warte – mein Platz darauf (1 = als Nächste/r) */
+    warteliste: Number(r.warteliste), mein_platz: Number(r.mein_platz ?? 0),
     mein_status: (r.mein_status as Status | null) ?? null, meine_begleitung: Number(r.meine_begleitung ?? 0), mein_kommentar: (r.mein_kommentar as string | null) ?? null,
     offen: anmeldungOffen(e) ?? (darf ? null : NUR_GEMELDETE), voll: !!e.max_teilnehmer && Number(r.zusagen) + Number(r.begleitpersonen) >= e.max_teilnehmer,
     };
@@ -185,7 +195,7 @@ export function nachLk<T extends { adrnr?: string; name: string }>(liste: T[], l
 
 /** Teilnehmer und – bei Gruppen – wer noch nicht geantwortet hat (Medenspiele nach LK sortiert) */
 export async function teilnehmer(db: Db, e: Event, o: { alles: boolean }) {
-  const rows = await db`select a.adrnr, a.status, a.begleitung, a.kommentar, a.geaendert_am, a.geaendert_von,
+  const rows = await db`select a.adrnr, a.status, a.begleitung, a.kommentar, a.geaendert_am, a.geaendert_von, a.wartet_seit,
                                coalesce(nullif(trim(concat_ws(' ', m.vorname, m.nachname)), ''), a.adrnr) as name, m.nachname, m.vorname
                           from tco.kal_anmeldungen a left join tco.mitglieder m on m.adrnr = a.adrnr
                          where a.event_id = ${e.id} order by m.nachname, m.vorname`;
@@ -200,7 +210,7 @@ export async function teilnehmer(db: Db, e: Event, o: { alles: boolean }) {
   if (ms) offen = nachLk(offen.filter((x) => ms.has(x.adrnr)), ms);
   const liste = nachLk(rows.map((r) => ({
     adrnr: r.adrnr as string, name: r.name as string, status: r.status as Status, begleitung: Number(r.begleitung), kommentar: r.kommentar as string | null,
-    geaendert_am: iso(r.geaendert_am), geaendert_von: r.geaendert_von as string | null,
+    geaendert_am: iso(r.geaendert_am), geaendert_von: r.geaendert_von as string | null, wartet_seit: iso(r.wartet_seit),
   })), ms);
   // Mitglieder ohne Pflegerecht: nur Namen der Zusagen, ohne Kommentare/Adressnummern
   if (!o.alles) {
@@ -210,7 +220,32 @@ export async function teilnehmer(db: Db, e: Event, o: { alles: boolean }) {
 }
 
 /** An- oder abmelden (Mitglied selbst oder Pflege für ein Mitglied) */
-export async function rueckmelden(tx: Db, e: Event, adrnr: string, d: { status: Status; begleitung?: number; kommentar?: string | null }, wer: string, pflege: boolean) {
+/**
+ * Freie Plätze mit Wartenden besetzen (Reihenfolge der Anmeldung, siehe nachrueckerWaehlen). Liefert die Nachgerückten.
+ * Nach dem Ende oder einer Absage der Veranstaltung rückt niemand mehr nach.
+ */
+export async function nachruecken(tx: Db, e: Event): Promise<string[]> {
+  if (e.abgesagt || new Date(e.ende ?? e.beginn) < new Date()) return [];
+  const wl = await tx`select adrnr, begleitung, wartet_seit from tco.kal_anmeldungen where event_id = ${e.id} and status = 'WARTELISTE' for update`;
+  if (!wl.length) return [];
+  let frei: number | null = null;
+  if (e.max_teilnehmer) {
+    const [s] = await tx`select coalesce(sum(1 + begleitung), 0)::int as n from tco.kal_anmeldungen where event_id = ${e.id} and status = 'ZUSAGE'`;
+    frei = Math.max(0, e.max_teilnehmer - Number(s.n));
+  }
+  const rein = nachrueckerWaehlen(wl.map((w) => ({ adrnr: w.adrnr as string, begleitung: Number(w.begleitung), wartet_seit: iso(w.wartet_seit) })), frei);
+  if (rein.length) {
+    await tx`update tco.kal_anmeldungen set status = 'ZUSAGE', wartet_seit = null, geaendert_am = now(), geaendert_von = 'Warteliste (nachgerückt)'
+              where event_id = ${e.id} and adrnr = any(${rein})`;
+  }
+  return rein;
+}
+
+/**
+ * An- oder abmelden (Mitglied selbst oder Pflege für ein Mitglied). Ist die Veranstaltung ausgebucht, kommt eine Zusage
+ * auf die Warteliste; wird durch die Änderung ein Platz frei, rücken Wartende nach.
+ */
+export async function rueckmelden(tx: Db, e: Event, adrnr: string, d: { status: Status; begleitung?: number; kommentar?: string | null }, wer: string, pflege: boolean): Promise<{ status: Status; nachgerueckt: string[] }> {
   if (!pflege) {
     const grund = anmeldungOffen(e);
     if (grund) throw new BusinessError(grund);
@@ -227,22 +262,37 @@ export async function rueckmelden(tx: Db, e: Event, adrnr: string, d: { status: 
     throw new BusinessError(pflege ? 'Dieses Mitglied ist in nuLiga nicht namentlich gemeldet – Rückmeldungen nur für gemeldete Spieler.' : NUR_GEMELDETE, 403);
   }
   const begleitung = begleitungMoeglich(e) ? Math.max(0, Math.min(20, d.begleitung ?? 0)) : 0;
+  if (d.status === 'WARTELISTE' && !pflege) throw new BusinessError('Auf die Warteliste kommt man durch eine Zusage bei ausgebuchter Veranstaltung.');
+  await tx`select pg_advisory_xact_lock(hashtext('tco.kal_anmeldungen'), ${e.id}::int)`;
+  const [alt] = await tx`select status, begleitung, wartet_seit from tco.kal_anmeldungen where event_id = ${e.id} and adrnr = ${adrnr}`;
+  let status: Status = d.status;
   if (d.status === 'ZUSAGE' && e.max_teilnehmer) {
     const [s] = await tx`select coalesce(sum(1 + begleitung), 0)::int as n from tco.kal_anmeldungen where event_id = ${e.id} and status = 'ZUSAGE' and adrnr <> ${adrnr}`;
     if (Number(s.n) + 1 + begleitung > e.max_teilnehmer && !pflege) {
-      throw new BusinessError(`Die Veranstaltung ist ausgebucht (${e.max_teilnehmer} Plätze).`);
+      // wer schon dabei ist und nur mehr Personen mitbringen will, verliert seinen Platz nicht – die Änderung wird abgelehnt
+      if (alt?.status === 'ZUSAGE') throw new BusinessError(`So viele Plätze sind nicht mehr frei (${e.max_teilnehmer} Plätze insgesamt).`);
+      status = 'WARTELISTE';
     }
   }
   const [m] = await tx`select 1 from tco.mitglieder where adrnr = ${adrnr}`;
   if (!m) throw new BusinessError('Mitglied nicht gefunden.');
-  await tx`insert into tco.kal_anmeldungen (event_id, adrnr, status, begleitung, kommentar, geaendert_am, geaendert_von)
-           values (${e.id}, ${adrnr}, ${d.status}, ${begleitung}, ${condense(d.kommentar ?? '') || null}, now(), ${wer})
+  // die Wartezeit bleibt erhalten, solange jemand auf der Warteliste steht (Kommentar oder Begleitung ändern kostet den Platz nicht)
+  const wartetSeit = status === 'WARTELISTE' ? (alt?.status === 'WARTELISTE' && alt.wartet_seit ? alt.wartet_seit : new Date()) : null;
+  await tx`insert into tco.kal_anmeldungen (event_id, adrnr, status, begleitung, kommentar, geaendert_am, geaendert_von, wartet_seit)
+           values (${e.id}, ${adrnr}, ${status}, ${begleitung}, ${condense(d.kommentar ?? '') || null}, now(), ${wer}, ${wartetSeit})
            on conflict (event_id, adrnr) do update set status = excluded.status, begleitung = excluded.begleitung, kommentar = excluded.kommentar,
-             geaendert_am = excluded.geaendert_am, geaendert_von = excluded.geaendert_von`;
+             geaendert_am = excluded.geaendert_am, geaendert_von = excluded.geaendert_von, wartet_seit = excluded.wartet_seit`;
+  // Platz frei geworden (abgesagt, „vielleicht“ oder weniger Begleitpersonen)?
+  const frei = alt?.status === 'ZUSAGE' && (status !== 'ZUSAGE' || begleitung < Number(alt.begleitung));
+  return { status, nachgerueckt: frei ? await nachruecken(tx, e) : [] };
 }
 
-export async function rueckmeldungLoeschen(tx: Db, eventId: number, adrnr: string) {
-  await tx`delete from tco.kal_anmeldungen where event_id = ${eventId} and adrnr = ${adrnr}`;
+/** Rückmeldung entfernen; ein frei gewordener Platz geht an die Warteliste. Liefert die Nachgerückten. */
+export async function rueckmeldungLoeschen(tx: Db, eventId: number, adrnr: string): Promise<string[]> {
+  await tx`select pg_advisory_xact_lock(hashtext('tco.kal_anmeldungen'), ${eventId}::int)`;
+  const r = await tx`delete from tco.kal_anmeldungen where event_id = ${eventId} and adrnr = ${adrnr} returning status`;
+  if (r[0]?.status !== 'ZUSAGE') return [];
+  return nachruecken(tx, await eventLesen(tx, eventId));
 }
 
 export async function eventSpeichern(tx: Db, id: number | null, d: EventDaten, wer: string): Promise<number> {
@@ -288,7 +338,7 @@ export async function mitgliederAuswahl(db: Db, gruppen: number[] = [], nur: Map
 /** Teilnehmerliste als CSV (Excel, Semikolon) */
 export function teilnehmerCsv(e: Event, liste: { name: string; status: Status; begleitung: number; kommentar: string | null }[], offen: { name: string }[]) {
   const q = (s: string | number | null) => `"${String(s ?? '').replace(/"/g, '""')}"`;
-  const T: Record<Status, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'Vielleicht' };
+  const T: Record<Status, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'Vielleicht', WARTELISTE: 'Warteliste' };
   const zeilen = [['Name', 'Rückmeldung', 'Begleitpersonen', 'Kommentar'].map(q).join(';'),
     ...liste.map((x) => [x.name, T[x.status], x.begleitung, x.kommentar].map(q).join(';')),
     ...offen.map((x) => [x.name, 'keine Rückmeldung', '', ''].map(q).join(';'))];

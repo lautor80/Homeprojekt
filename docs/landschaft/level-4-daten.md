@@ -38,7 +38,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.fibankab` |  | ● | ● |  |  | ● |  | ● | ● |  |  |  |  |  |
 | `tco.fibankiban` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fibuchungen` |  | ● | ● |  | ● | ● |  | ● | ● | ● |  |  |  | ● |
-| `tco.fikonten` |  | ● | ● |  |  | ● |  | ● | ● | ● |  |  |  | ● |
+| `tco.fikonten` |  | ● | ● |  |  | ● | ● | ● | ● | ● |  |  |  | ● |
 | `tco.fikontojahr` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.finotiz` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.fipapermap` |  | ● | ● |  | ● | ● |  | ● | ● | ● |  |  |  |  |
@@ -65,6 +65,8 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.kal_gruppe_mitglieder` | ● |  |  |  |  |  | ● |  |  |  |  |  | ● |  |
 | `tco.kal_gruppen` | ● |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kal_gruppen_regeln` | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| `tco.kal_helfer` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
+| `tco.kal_helfer_aufgaben` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.kommpref` | ● |  | ● |  |  |  |  |  |  |  |  |  | ● | ● |
 | `tco.kuendigungen` | ● |  |  |  |  |  |  | ● | ● |  |  |  | ● |  |
 | `tco.kunden` | ● |  | ● |  |  |  |  |  |  | ● | ● |  | ● | ● |
@@ -99,7 +101,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.schnupper_einheiten` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.sepa` | ● | ● |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.soll_cfg` | ● | ● |  |  |  |  |  | ● | ● |  |  |  | ● |  |
-| `tco.soll_forderungen` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
+| `tco.soll_forderungen` |  | ● |  |  |  |  | ● |  |  |  |  |  |  |  |
 | `tco.soll_kopf` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.soll_pos` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.trentgelt` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |

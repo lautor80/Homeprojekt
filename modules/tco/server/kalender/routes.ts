@@ -9,8 +9,10 @@ import { DB, vereinLesen, type Db } from '../verein.js';
 import { addTage } from '../format.js';
 import {
   eventLesen, eventSpeichern, eventsLesen, familieLesen, familieRueckmelden, gruppeLoeschen, gruppenLesen, gruppenMitgliedEntfernen, gruppenMitgliedSetzen, gruppeSpeichern,
-  KATEGORIEN, meineGruppen, medenSpieler, mitgliederAuswahl, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Kategorie,
+  KATEGORIEN, meineGruppen, medenSpieler, mitgliederAuswahl, nachruecken, rueckmelden, rueckmeldungLoeschen, teilnehmer, teilnehmerCsv, type Event, type Kategorie,
 } from './logik.js';
+import { gebuehrenLesen, gebuehrenStellen, gebuehrSichern, gebuehrZuruecknehmen, helferAufgabenSichern, helferLesen, helferSetzen } from './extras.js';
+import { P_SOLL } from '../soll/routes.js';
 import { einladungSenden, einladungVermerken, einladungVorschau, terminText } from './einladung.js';
 import { PUSH, pushAnMitglieder } from '../push.js';
 import { gruppeZurLiga, spielplanEvent, spielplanLesen } from './spielplan.js';
@@ -22,7 +24,9 @@ import { eventRegelnAnwenden, eventRegelnLesen, eventRegelnSpeichern, eventsMass
 /**
  * Berechtigungsobjekte Vereinskalender:
  *  - tco.kalender:anmelden  Kalender anzeigen und sich selbst an-/abmelden (Mitglied, Systemrolle MITGLIED)
- *  - tco.kalender:edit      Veranstaltungen anlegen/ändern/absagen, Teilnehmerlisten, Rückmeldungen für Mitglieder, Gruppen pflegen
+ *  - tco.kalender:edit      Veranstaltungen anlegen/ändern/absagen, Teilnehmerlisten, Rückmeldungen für Mitglieder, Gruppen pflegen,
+ *                           Helferplan und Teilnahmegebühr festlegen
+ *  - tco.soll:edit          (Sollstellung, Kassenwart) Teilnahmegebühren als Forderungen stellen und zurücknehmen
  */
 export const P_KAL = { anmelden: 'tco.kalender:anmelden', edit: 'tco.kalender:edit' };
 
@@ -51,7 +55,15 @@ const eventSchema = z.object({
   beginn: zeitpunkt, ende: zeitpunkt.nullish(), ganztags: z.boolean().default(false),
   anmeldung: z.boolean().default(true), anmeldeschluss: zeitpunkt.nullish(), max_teilnehmer: z.coerce.number().int().positive().nullish(),
   begleitung: z.boolean().default(false), teilnehmer_sichtbar: z.boolean().default(true), gruppen: z.array(z.number().int()).default([]), abgesagt: z.boolean().default(false),
+  /** Teilnahmegebühr je Person und ihr Erlöskonto; fehlt das Feld ganz (Massenanlage, ältere Aufrufe), bleibt die Gebühr unverändert */
+  gebuehr: z.coerce.number().positive('Bitte die Teilnahmegebühr als Betrag angeben.').max(10000).nullish(), gebuehr_konto: z.string().trim().max(20).nullish(),
 });
+
+/** Nachgerückte per Push aufs Handy benachrichtigen (sie und ihre Familien) */
+function nachgeruecktMelden(e: Pick<Event, 'id' | 'titel' | 'beginn' | 'ende' | 'ganztags'>, adrnrs: string[]) {
+  if (!adrnrs.length) return;
+  pushAnMitglieder(DB, adrnrs, PUSH.nachgerueckt, { titel: `Nachgerückt: ${e.titel}`, text: `Ein Platz ist frei geworden – du bist jetzt angemeldet. ${terminText(e)}`, pfad: `/tco/kalender?veranstaltung=${e.id}` });
+}
 
 /** Spieltag (Spielberichte) zu einem nuLiga-Termin: gleicher Tag und Spiel-Nr.; bei mehreren der, dessen Heimmannschaft im Titel steht */
 export async function spieltagZumTermin(db: Db, eventId: number): Promise<number | null> {
@@ -139,8 +151,10 @@ export async function kalenderRoutes(app: FastifyInstance) {
     const adrnr = await eigeneAdrnr(req);
     if (!adrnr) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – An- und Abmelden ist nur für Mitglieder möglich.', 403);
     const e = await eventLesen(DB, eid);
-    await change(req, (tx) => rueckmelden(tx, e, adrnr, b, wer(req), false), { action: 'KAL_RUECKMELDUNG' });
-    return { text: b.status === 'ZUSAGE' ? `Du bist für „${e.titel}“ angemeldet.` : b.status === 'ABSAGE' ? `Du hast für „${e.titel}“ abgesagt.` : `Rückmeldung „vielleicht“ für „${e.titel}“ gespeichert.` };
+    const r = await change(req, (tx) => rueckmelden(tx, e, adrnr, b, wer(req), false), { action: 'KAL_RUECKMELDUNG' });
+    nachgeruecktMelden(e, r.nachgerueckt);
+    if (r.status === 'WARTELISTE') return { status: r.status, text: `„${e.titel}“ ist ausgebucht – du stehst auf der Warteliste und rückst nach, sobald ein Platz frei wird.` };
+    return { status: r.status, text: b.status === 'ZUSAGE' ? `Du bist für „${e.titel}“ angemeldet.` : b.status === 'ABSAGE' ? `Du hast für „${e.titel}“ abgesagt.` : `Rückmeldung „vielleicht“ für „${e.titel}“ gespeichert.` };
   });
 
   /** Familiensicht: Rückmeldung für mehrere Personen der Familie – `dabei` sagt zu, die übrigen sagen ab (leer = keiner) */
@@ -156,7 +170,11 @@ export async function kalenderRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- Pflege
   app.post('/kalender', pflege, async (req) => {
     const b = eventSchema.parse(req.body);
-    const n = await change(req, (tx) => eventSpeichern(tx, null, { ...b, beschreibung: b.beschreibung ?? null, ort: b.ort ?? null, ende: b.ende ?? null, anmeldeschluss: b.anmeldeschluss ?? null, max_teilnehmer: b.max_teilnehmer ?? null }, wer(req)), { action: 'KAL_EVENT' });
+    const n = await change(req, async (tx) => {
+      const neu = await eventSpeichern(tx, null, { ...b, beschreibung: b.beschreibung ?? null, ort: b.ort ?? null, ende: b.ende ?? null, anmeldeschluss: b.anmeldeschluss ?? null, max_teilnehmer: b.max_teilnehmer ?? null }, wer(req));
+      if (b.gebuehr != null) await gebuehrSichern(tx, neu, b.gebuehr, b.gebuehr_konto ?? null);
+      return neu;
+    }, { action: 'KAL_EVENT' });
     return { id: n, text: `„${b.titel}“ angelegt.` };
   });
 
@@ -211,7 +229,7 @@ export async function kalenderRoutes(app: FastifyInstance) {
 
   /** Massenlöschung: alle gewählten Veranstaltungen samt Rückmeldungen löschen */
   /** angemeldet = Zusage oder „vielleicht“; Absagen zählen nicht */
-  const ANGEMELDET = (tx: Db) => tx`exists (select 1 from tco.kal_anmeldungen a where a.event_id = e.id and a.status in ('ZUSAGE', 'VIELLEICHT'))`;
+  const ANGEMELDET = (tx: Db) => tx`exists (select 1 from tco.kal_anmeldungen a where a.event_id = e.id and a.status in ('ZUSAGE', 'VIELLEICHT', 'WARTELISTE'))`;
   app.post('/kalender/masse/loeschen', pflege, async (req) => {
     const { ids } = z.object({
       ids: z.array(z.number().int().positive()).min(1, 'Bitte mindestens eine Veranstaltung auswählen.').max(2000),
@@ -252,10 +270,17 @@ export async function kalenderRoutes(app: FastifyInstance) {
     const { id: eid } = id.parse(req.params);
     const b = eventSchema.parse(req.body);
     const vorher = await eventLesen(DB, eid);
-    await change(req, (tx) => eventSpeichern(tx, eid, { ...b, beschreibung: b.beschreibung ?? null, ort: b.ort ?? null, ende: b.ende ?? null, anmeldeschluss: b.anmeldeschluss ?? null, max_teilnehmer: b.max_teilnehmer ?? null }, wer(req)), { action: 'KAL_EVENT' });
+    const rein = await change(req, async (tx) => {
+      await eventSpeichern(tx, eid, { ...b, beschreibung: b.beschreibung ?? null, ort: b.ort ?? null, ende: b.ende ?? null, anmeldeschluss: b.anmeldeschluss ?? null, max_teilnehmer: b.max_teilnehmer ?? null }, wer(req));
+      // Gebühr nur anfassen, wenn die Anfrage sie nennt (null = Gebühr entfernen)
+      if (b.gebuehr !== undefined) await gebuehrSichern(tx, eid, b.gebuehr ?? null, b.gebuehr_konto ?? null);
+      // mehr Plätze (oder keine Begrenzung mehr): Wartende rücken nach
+      return nachruecken(tx, await eventLesen(tx, eid));
+    }, { action: 'KAL_EVENT' });
+    nachgeruecktMelden({ ...vorher, titel: b.titel }, rein);
     // gerade abgesagt: Push aufs Handy an alle, die zugesagt haben (oder „vielleicht“), und ihre Familien
     if (b.abgesagt && !vorher.abgesagt) {
-      const dabei = await DB`select adrnr from tco.kal_anmeldungen where event_id = ${eid} and status in ('ZUSAGE', 'VIELLEICHT')`;
+      const dabei = await DB`select adrnr from tco.kal_anmeldungen where event_id = ${eid} and status in ('ZUSAGE', 'VIELLEICHT', 'WARTELISTE')`;
       pushAnMitglieder(DB, dabei.map((a) => a.adrnr as string), PUSH.absage, { titel: `Abgesagt: ${b.titel}`, text: terminText(vorher), pfad: `/tco/kalender?veranstaltung=${eid}` });
     }
     return { id: eid, text: b.abgesagt ? `„${b.titel}“ ist abgesagt.` : `„${b.titel}“ gespeichert.` };
@@ -265,7 +290,7 @@ export async function kalenderRoutes(app: FastifyInstance) {
     const { id: eid } = id.parse(req.params);
     const e = await eventLesen(DB, eid);
     await change(req, async (tx) => {
-      const [a] = await tx`select count(*)::int as n from tco.kal_anmeldungen where event_id = ${eid} and status in ('ZUSAGE', 'VIELLEICHT')`;
+      const [a] = await tx`select count(*)::int as n from tco.kal_anmeldungen where event_id = ${eid} and status in ('ZUSAGE', 'VIELLEICHT', 'WARTELISTE')`;
       if (a.n) throw new BusinessError(`„${e.titel}“ kann nicht gelöscht werden: ${a.n} Anmeldung${a.n === 1 ? '' : 'en'} (Zusage oder „vielleicht“). Bitte die Veranstaltung absagen oder die Anmeldungen zuerst entfernen.`);
       await tx`delete from tco.kal_events where id = ${eid}`;
     }, { action: 'KAL_EVENT', reason: 'gelöscht' });
@@ -276,13 +301,70 @@ export async function kalenderRoutes(app: FastifyInstance) {
   app.post('/kalender/:id/teilnehmer', pflege, async (req) => {
     const { id: eid } = id.parse(req.params);
     const b = z.object({
-      adrnr: z.string().min(1), status: z.enum(['ZUSAGE', 'ABSAGE', 'VIELLEICHT']).nullable(),
+      adrnr: z.string().min(1), status: z.enum(['ZUSAGE', 'ABSAGE', 'VIELLEICHT', 'WARTELISTE']).nullable(),
       begleitung: z.coerce.number().int().min(0).max(20).default(0), kommentar: z.string().max(300).nullish(),
     }).parse(req.body);
     const e = await eventLesen(DB, eid);
-    await change(req, (tx) => (b.status ? rueckmelden(tx, e, b.adrnr, { status: b.status, begleitung: b.begleitung, kommentar: b.kommentar }, wer(req), true) : rueckmeldungLoeschen(tx, eid, b.adrnr)),
+    const st = b.status;
+    const rein = await change(req, async (tx) => (st ? (await rueckmelden(tx, e, b.adrnr, { status: st, begleitung: b.begleitung, kommentar: b.kommentar }, wer(req), true)).nachgerueckt : rueckmeldungLoeschen(tx, eid, b.adrnr)),
       { action: 'KAL_RUECKMELDUNG', reason: 'Pflege' });
-    return { text: 'Rückmeldung gespeichert.' };
+    nachgeruecktMelden(e, rein);
+    return { text: rein.length ? `Rückmeldung gespeichert – ${rein.length} Person${rein.length === 1 ? ' ist' : 'en sind'} von der Warteliste nachgerückt.` : 'Rückmeldung gespeichert.' };
+  });
+
+  // ---------------------------------------------------------------- Helferplan
+  /** sichtbar für alle, die die Veranstaltung sehen dürfen */
+  const sichtbaresEvent = async (req: FastifyRequest, eid: number) => {
+    const adrnr = await eigeneAdrnr(req);
+    const alles = can(req, P_KAL.edit);
+    const e = await eventLesen(DB, eid);
+    if (!alles && e.gruppen.length) {
+      const familie = await familieLesen(DB, adrnr);
+      const gruppen = new Set((await Promise.all((familie.length ? familie.map((f) => f.adrnr) : [adrnr]).map((a) => meineGruppen(DB, a)))).flat());
+      if (!e.gruppen.some((g) => gruppen.has(g))) throw new BusinessError('Veranstaltung nicht gefunden.', 404);
+    }
+    return { e, adrnr, alles };
+  };
+  app.get('/kalender/:id/helfer', lesen, async (req) => {
+    const { e, adrnr, alles } = await sichtbaresEvent(req, id.parse(req.params).id);
+    return { aufgaben: await helferLesen(DB, e, { adrnr, alles }), pflege: alles, mitglied: !!adrnr };
+  });
+  app.put('/kalender/:id/helfer', pflege, async (req) => {
+    const { id: eid } = id.parse(req.params);
+    const b = z.object({ aufgaben: z.array(z.object({
+      id: z.number().int().positive().nullish(), titel: z.string().trim().min(1, 'Bitte jeder Aufgabe einen Titel geben.').max(120), zeit: z.string().max(60).nullish(),
+      anzahl: z.coerce.number().int().min(1).max(200),
+    })).max(60) }).parse(req.body);
+    await eventLesen(DB, eid);
+    return { text: await change(req, (tx) => helferAufgabenSichern(tx, eid, b.aufgaben), { action: 'KAL_HELFER' }) };
+  });
+  /** sich selbst ein- oder austragen; mit Pflegerecht auch ein anderes Mitglied (`adrnr`) */
+  app.post('/kalender/:id/helfer/:aid', lesen, async (req) => {
+    const p = z.object({ id: z.coerce.number().int().positive(), aid: z.coerce.number().int().positive() }).parse(req.params);
+    const b = z.object({ dabei: z.boolean(), adrnr: z.string().min(1).max(20).nullish() }).parse(req.body);
+    const { e, adrnr, alles } = await sichtbaresEvent(req, p.id);
+    if (b.adrnr && b.adrnr !== adrnr && !alles) throw new BusinessError('Andere Mitglieder trägt nur die Pflege ein.', 403);
+    const fuer = b.adrnr ?? adrnr;
+    if (!fuer) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – eintragen können sich nur Mitglieder.', 403);
+    const fremd = fuer !== adrnr;
+    return { text: await change(req, (tx) => helferSetzen(tx, e, p.aid, fuer, b.dabei, wer(req), fremd), { action: 'KAL_HELFER', reason: fremd ? 'Pflege' : undefined }) };
+  });
+
+  // ---------------------------------------------------------------- Teilnahmegebühr
+  const abrechnen = { preHandler: requireAuth(P_SOLL.edit) };
+  app.get('/kalender/:id/gebuehren', pflege, async (req) => {
+    const e = await eventLesen(DB, id.parse(req.params).id);
+    return { ...(await gebuehrenLesen(DB, e)), abrechnen: can(req, P_SOLL.edit) };
+  });
+  /** Teilnahmegebühren als Forderungen stellen; `bestaetigt`: trotz noch laufender Anmeldung */
+  app.post('/kalender/:id/gebuehren', abrechnen, async (req) => {
+    const e = await eventLesen(DB, id.parse(req.params).id);
+    const b = z.object({ bestaetigt: z.boolean().default(false) }).parse(req.body ?? {});
+    return change(req, (tx) => gebuehrenStellen(tx, e, b.bestaetigt, wer(req)), { action: 'KAL_GEBUEHR' });
+  });
+  app.post('/kalender/:id/gebuehren/:fid/zuruecknehmen', abrechnen, async (req) => {
+    const p = z.object({ id: z.coerce.number().int().positive(), fid: z.coerce.number().int().positive() }).parse(req.params);
+    return { text: await change(req, (tx) => gebuehrZuruecknehmen(tx, p.id, p.fid), { action: 'KAL_GEBUEHR', reason: 'zurückgenommen' }) };
   });
 
   app.get('/kalender/:id/csv', pflege, async (req, reply) => {
