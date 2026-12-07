@@ -42,6 +42,13 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # volle Historie für die Versionen
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Versionen (Benutzermenü → Version): aus der Historie inkl. dieses Commits erzeugen, damit das Image seine eigene Version kennt
+      - run: node scripts/versionen.mjs
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -60,6 +67,7 @@ jobs:
         run: echo "zeit=$(git log -1 --format=%cI)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
+          context: . # Arbeitskopie samt erzeugter Versionen statt frischem Git-Stand
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           build-args: |

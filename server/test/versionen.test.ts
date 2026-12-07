@@ -80,3 +80,83 @@ test('Versionen: Workflow führt die Übersicht nach jedem Push auf main nach', 
   assert.match(wf, /\[skip ci\]/, 'Bot-Commit löst keine CI aus und zählt nicht als Änderung');
   assert.match(lies('README.md'), /\.github\/workflows\/versionen\.yml/);
 });
+
+test('Versionen: neue Apps aus dem Diff der Navigation – verschobene Einträge zählen nicht', async () => {
+  const { neueAppsAusDiff, NAV_DATEIEN } = await skript();
+  const diff = [
+    '--- a/modules/tco/web/index.ts',
+    '+++ b/modules/tco/web/index.ts',
+    "-        { text: 'Checklisten', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },",
+    "+            { text: 'Checklisten', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },",
+    "+            { text: 'Eigene Werte', icon: 'sum', path: '/tco/eigene-werte', permission: 'tco.werte:display' },",
+    "+    { path: '/tco/eigene-werte/:id', component: X },",
+    "+            { text: 'Eigene Werte', icon: 'sum', path: '/tco/eigene-werte' },",
+  ].join('\n');
+  assert.deepEqual(neueAppsAusDiff(diff), [{ text: 'Eigene Werte', path: '/tco/eigene-werte' }]);
+  assert.deepEqual(neueAppsAusDiff(''), []);
+  for (const d of NAV_DATEIEN) assert.ok(existsSync(fileURLToPath(new URL(`../../${d}`, import.meta.url))), d);
+});
+
+test('Versionen: JSON für das Benutzermenü – neue Apps je Version, Stand', async () => {
+  const { versionenJson, versionStand } = await skript();
+  const e = [
+    { datum: '2026-11-10', nr: 21, titel: 'Theke', art: 'Neu und geändert', modul: 'TC Oberthal', neueApps: [{ text: 'Theke', path: '/tco/theke' }] },
+    { datum: '2026-11-11', nr: 22, titel: 'Theke korrigiert', art: 'Fehlerbehebung', modul: 'TC Oberthal', neueApps: [] },
+    { datum: '2026-11-17', nr: 30, titel: 'Mieter', art: 'Neu und geändert', modul: 'Vermietung', neueApps: [{ text: 'Mieter', path: '/miete/mieter' }] },
+  ];
+  const j = versionenJson(e);
+  assert.equal(j.repo, 'lautor80/Homeprojekt');
+  assert.deepEqual(j.versionen.map((v) => v.v), ['0.3', '0.2']);
+  assert.deepEqual(j.versionen[1].neueApps, [{ text: 'Theke', path: '/tco/theke', modul: 'TC Oberthal', nr: 21 }]);
+  assert.equal(j.versionen[1].fehlerbehebungen, 1);
+  assert.equal('neueApps' in j.versionen[1].eintraege[0], false, 'Einträge ohne doppelte App-Liste');
+  assert.deepEqual(versionStand(e), { version: '0.3', stand: '2026-11-17' });
+  assert.deepEqual(versionStand([]), { version: '0.1', stand: '2026-11-07' });
+});
+
+test('Versionen: erzeugte Dateien fürs Portal liegen vor und passen zusammen', () => {
+  const stand = JSON.parse(lies('web/src/version-stand.json'));
+  const daten = JSON.parse(lies('web/src/versionen.json'));
+  assert.match(stand.version, /^0\.\d+$/);
+  assert.equal(daten.versionen[0].v, stand.version, 'Stand = neueste Version');
+  assert.equal(daten.versionen[0].bis, stand.stand);
+  assert.ok(daten.versionen.every((v: { neueApps: unknown[]; eintraege: unknown[] }) => Array.isArray(v.neueApps) && v.eintraege.length > 0));
+});
+
+test('Versionen: Menüeintrag immer sichtbar – mit Bauangaben aus dem Commit, sonst aus dem Stand', async () => {
+  const { versionMenue } = await import('../../web/src/version.js');
+  assert.deepEqual(versionMenue({ zeit: '2026-12-07T11:51:00Z', sha: 'abc1234' }, { version: '0.5', stand: '2026-12-01' }),
+    { nummer: '0.6', text: 'Version 0.6', zusatz: 'Stand 07.12. 12:51', titel: 'Aktive Version 0.6: Code vom 7.12.2026, 12:51:00 (abc1234)' });
+  assert.deepEqual(versionMenue({ zeit: null, sha: null }, { version: '0.6', stand: '2026-12-07' }),
+    { nummer: '0.6', text: 'Version 0.6', zusatz: 'Stand 07.12.2026', titel: 'Aktive Version 0.6 – letzte Änderung vom 07.12.2026' });
+  assert.equal(versionMenue(undefined, { version: '0.4', stand: '2026-11-29' }).text, 'Version 0.4');
+});
+
+test('Versionen: Dialog filtert nach Suche und ohne Fehlerbehebungen', async () => {
+  const { versionenFiltern } = await import('../../web/src/versionen.js');
+  const liste = [{
+    v: '0.2', von: '2026-11-10', bis: '2026-11-11', kw: 46, anzahl: 2, fehlerbehebungen: 1,
+    neueApps: [{ text: 'Theke', path: '/tco/theke', modul: 'TC Oberthal', nr: 21 }],
+    eintraege: [
+      { datum: '2026-11-10', nr: 21, titel: 'Theke', art: 'Neu und geändert', modul: 'TC Oberthal' },
+      { datum: '2026-11-11', nr: 22, titel: 'Theke korrigiert', art: 'Fehlerbehebung', modul: 'TC Oberthal' },
+    ],
+  }];
+  assert.equal(versionenFiltern(liste, '', true)[0].eintraege.length, 1);
+  assert.equal(versionenFiltern(liste, '#22', false)[0].eintraege[0].nr, 22);
+  assert.equal(versionenFiltern(liste, '#22', false)[0].neueApps.length, 0);
+  assert.equal(versionenFiltern(liste, 'gibtsnicht', false).length, 0);
+});
+
+test('Versionen: Shell und Image', () => {
+  const shell = lies('web/src/shell/Shell.tsx');
+  assert.match(shell, /const versionImMenue = versionMenue\(me\.version, versionStand\);/);
+  assert.match(shell, /onClick=\{\(\) => \{ setMenuOpen\(false\); setVersionenOpen\(true\); \}\}/);
+  assert.match(lies('web/src/shell/VersionenDialog.tsx'), /import\('\.\.\/versionen\.json'\)/, 'große Datei erst beim Öffnen laden');
+  const ci = lies('.github/workflows/ci.yml');
+  const image = ci.slice(ci.indexOf('\n  image:'));
+  assert.match(image, /fetch-depth: 0/);
+  assert.ok(image.indexOf('run: node scripts/versionen.mjs') < image.indexOf('docker/build-push-action'), 'Versionen vor dem Bau');
+  assert.match(image, /context: \./);
+  assert.match(lies('.github/workflows/versionen.yml'), /git add docs\/versionen\.md web\/src\/versionen\.json web\/src\/version-stand\.json/);
+});
