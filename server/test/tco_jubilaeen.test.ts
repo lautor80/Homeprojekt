@@ -63,7 +63,7 @@ before(async () => {
     assert.equal((await admin('POST', '/api/admin/roles', { id, name: id, permissions })).status, 200, id);
   }
   // Migration 126 noch einmal gegen einen Bestand mit Rollen: sie gibt die Rechte den Rollen der Mitgliederverwaltung
-  await sql.unsafe(`drop table tco.ehrungen; drop table tco.jubilaeen_cfg; delete from public.schema_migrations where id = 'tco/126_jubilaeen.sql';`);
+  await sql.unsafe(`drop table tco.ehrungen; drop table tco.jubilaeen_cfg; delete from public.schema_migrations where id in ('tco/126_jubilaeen.sql', 'tco/151_geburtstag_job.sql');`);
   await migrate(activeModules(), () => {});
 
   await sql`insert into tco.mitglieder (adrnr, vorname, nachname, mitglnrn, eintritt, austritt, geburtsdatum) values
@@ -458,6 +458,54 @@ test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich
     r = await vorstand('POST', `${J}/gruss/heute`, { motiv: 'netz' });
     assert.deepEqual([r.body.gesendet, r.body.schon.sort()], [[], ['Hanna Heute', 'Theo Heute']]);
     assert.equal((await pflege('POST', `${J}/gruss/heute`, { motiv: 'netz' })).status, 403);
+
+    // Job „Geburtstagsglückwünsche per E-Mail“ (Administration → System → Jobs, Mitglieder → Geburtstage)
+    const { TCO_JOBS } = await import('../../modules/tco/server/jobs.js');
+    const job = TCO_JOBS.find((x) => x.id === 'tco.jubilaeen.geburtstag')!;
+    const lauf = async () => {
+      const zeilen: { text: string; stufe: string }[] = [];
+      let leer = false;
+      const text = await job.ausfuehren({
+        laufId: 1, manuell: false, von: { id: null, name: 'system (Jobplanung)' }, signal: new AbortController().signal,
+        log: (t, stufe = 'info') => { zeilen.push({ text: t, stufe }); }, leer: () => { leer = true; },
+      });
+      return { text, zeilen, leer };
+    };
+    await sql`delete from tco.glueckwuensche where adrnr = ${THEO}`;
+    const vorJob = mails.length;
+    // ohne Unterschrift: nichts senden (Vorgabe nach dem Einspielen)
+    let j = await lauf();
+    assert.match(String(j.text), /Keine Unterschrift/);
+    assert.equal(j.zeilen[0].stufe, 'warnung');
+    assert.equal(mails.length, vorJob);
+    // Unterschrift und Bild in den Einstellungen – die Stufen bleiben
+    const cfg = (await pflege('GET', `${J}/einstellungen`)).body;
+    assert.deepEqual([cfg.job_absender, cfg.job_motiv], ['', 'konfetti']);
+    assert.equal((await pflege('PUT', `${J}/einstellungen`, { geburtstage: cfg.geburtstage, ab_jaehrlich: cfg.ab_jaehrlich, jubilaeen: cfg.jubilaeen, job_motiv: 'gibtsnicht' })).status, 400);
+    r = await pflege('PUT', `${J}/einstellungen`, { geburtstage: cfg.geburtstage, ab_jaehrlich: cfg.ab_jaehrlich, jubilaeen: cfg.jubilaeen, job_absender: '  Tina Test ', job_motiv: 'sandplatz' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const cfg2 = (await pflege('GET', `${J}/einstellungen`)).body;
+    assert.deepEqual([cfg2.job_absender, cfg2.job_motiv, cfg2.geburtstage], ['Tina Test', 'sandplatz', cfg.geburtstage]);
+    // ohne die Job-Felder bleiben sie unverändert
+    assert.equal((await pflege('PUT', `${J}/einstellungen`, { geburtstage: cfg.geburtstage, ab_jaehrlich: cfg.ab_jaehrlich, jubilaeen: cfg.jubilaeen })).status, 200);
+    assert.equal((await pflege('GET', `${J}/einstellungen`)).body.job_absender, 'Tina Test');
+
+    j = await lauf();
+    assert.match(String(j.text), /Glückwunsch gesendet an Theo Heute/);
+    assert.ok(j.zeilen.some((z) => z.text === 'Olaf Ohnemail: keine E-Mail-Adresse – bitte persönlich gratulieren' && z.stufe === 'warnung'));
+    assert.ok(j.zeilen.some((z) => z.text === 'Hanna Heute: schon gratuliert'));
+    const jobMail = mails.slice(vorJob).find((x) => x.an === 'theo@example.org')!;
+    assert.ok(jobMail, 'Mail an Theo');
+    assert.match(jobMail.text, /Tina Test/, 'Unterschrift statt Benutzername');
+    assert.doesNotMatch(jobMail.text, /Jobplanung/);
+    assert.match(jobMail.text, /bild\/sandplatz\.png/);
+    const [jg] = await sql`select gesendet_von from tco.glueckwuensche where adrnr = ${THEO}`;
+    assert.equal(jg.gesendet_von, 'system (Jobplanung)');
+    // zweiter Lauf am selben Tag: niemand doppelt
+    const nachJob = mails.length;
+    j = await lauf();
+    assert.equal(mails.length, nachJob);
+    assert.ok(j.zeilen.some((z) => z.text === 'Theo Heute: schon gratuliert'));
 
     // Standardtexte stehen unter Einstellungen → E-Mail-Texte; ein eigener Text gilt für die Vorbelegung
     const t = await admin('GET', '/api/m/tco/mailtexte');

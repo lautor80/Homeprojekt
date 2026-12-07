@@ -471,13 +471,15 @@ export function Jubilaeen() {
 
 /** Kapitel „Geburtstage und Jubiläen“ der Einstellungen (Administration → Einstellungen → TC Oberthal): Stufen pflegen */
 export function JubilaeenKapitel() {
-  interface Cfg extends Stufen { vorgabe: Stufen; max: number }
+  interface Cfg extends Stufen { vorgabe: Stufen; max: number; job_absender: string; job_motiv: string }
   const [c, setC] = useState<Cfg | null>(null);
   const [f, setF] = useState({ geburtstage: '', jaehrlich: true, ab: '', jubilaeen: '' });
+  // Job „Geburtstagsglückwünsche per E-Mail“ (Administration → System → Jobs)
+  const [job, setJob] = useState({ absender: '', motiv: 'konfetti' });
   const [error, setError] = useState<string | null>(null);
   const can = useCan();
   const zeigen = (s: Stufen) => setF({ geburtstage: s.geburtstage.join(', '), jaehrlich: s.ab_jaehrlich != null, ab: s.ab_jaehrlich != null ? String(s.ab_jaehrlich) : '', jubilaeen: s.jubilaeen.join(', ') });
-  useEffect(() => { api.get<Cfg>(`${J}/einstellungen`).then((x) => { setC(x); zeigen(x); }).catch((e) => setError((e as Error).message)); }, []);
+  useEffect(() => { api.get<Cfg>(`${J}/einstellungen`).then((x) => { setC(x); zeigen(x); setJob({ absender: x.job_absender, motiv: x.job_motiv }); }).catch((e) => setError((e as Error).message)); }, []);
 
   async function sichern() {
     if (!c) return;
@@ -486,7 +488,7 @@ export function JubilaeenKapitel() {
     if (g.fehler || j.fehler) { setError(g.fehler ? `Geburtstage: ${g.fehler}` : `Jubiläen: ${j.fehler}`); return; }
     const ab = f.jaehrlich ? Number(f.ab) : null;
     if (ab != null && (!Number.isInteger(ab) || ab < 1 || ab > c.max)) { setError(`„Danach jedes Jahr ab“: bitte ein Alter von 1 bis ${c.max} angeben.`); return; }
-    try { toast((await api.put<{ text: string }>(`${J}/einstellungen`, { geburtstage: g.werte, ab_jaehrlich: ab, jubilaeen: j.werte })).text, 6000); }
+    try { toast((await api.put<{ text: string }>(`${J}/einstellungen`, { geburtstage: g.werte, ab_jaehrlich: ab, jubilaeen: j.werte, job_absender: job.absender, job_motiv: job.motiv })).text, 6000); }
     catch (e) { setError((e as Error).message); }
   }
 
@@ -512,6 +514,15 @@ export function JubilaeenKapitel() {
           <Text className="portal-muted portal-small">
             Vorgabe: Geburtstage {stufenText(c.vorgabe.geburtstage, c.vorgabe.ab_jaehrlich)} · Jubiläen {stufenText(c.vorgabe.jubilaeen)} Jahre.
           </Text>
+          <MessageStrip design="Information" hideCloseButton style={{ marginTop: '1rem' }}>
+            Automatische Geburtstagsglückwünsche: Job „Geburtstagsglückwünsche per E-Mail“ (Administration → System → Jobs, Bereich Mitglieder). Er sendet erst, wenn hier eine Unterschrift eingetragen und der Job eingeplant ist. Der Text je Anlass kommt aus Einstellungen → E-Mail-Texte.
+          </MessageStrip>
+          <Label for="jub-cfg-absender" showColon>Unterschrift (Platzhalter {'{Absender}'})</Label>
+          <Input id="jub-cfg-absender" value={job.absender} maxlength={200} placeholder="z. B. Torsten Laub" onInput={(e) => setJob({ ...job, absender: e.target.value })} />
+          <Label for="jub-cfg-motiv" showColon>Bild</Label>
+          <Select id="jub-cfg-motiv" style={{ width: '14rem' }} onChange={(e) => setJob({ ...job, motiv: (e.detail.selectedOption as HTMLElement).dataset.wert ?? '' })}>
+            {MOTIVE.map((m) => <Option key={m.id} data-wert={m.id} selected={job.motiv === m.id}>{m.text}</Option>)}
+          </Select>
         </div>
       )}
       <FussLeiste style={{ marginTop: '1rem' }} endContent={<>

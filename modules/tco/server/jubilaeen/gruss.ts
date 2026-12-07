@@ -19,7 +19,9 @@ import { alleGeburtstage, anlassJahr, anlassSchluessel, anlassText, gueltigesDat
 export const ANWENDUNG = 'Glückwunsch';
 const ADRESSE = /^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/;
 
-export interface Absender { name: string; email: string | null }
+/** name: wer sendet (E-Mail-Protokoll, „gesendet von“); unterschrift: Platzhalter {Absender} im Text, sonst der Name (Job: Unterschrift aus den Einstellungen) */
+export interface Absender { name: string; email: string | null; unterschrift?: string }
+const unterschrift = (w: Absender) => w.unterschrift?.trim() || w.name;
 export interface GrussAnlass {
   adrnr: string; name: string; vorname: string; art: GrussArt; zahl: number; datum: string; tage: number; rund: boolean;
   an: string; vorlage: VorlageArt; betreff: string; text: string;
@@ -77,7 +79,7 @@ export async function grussSenden(db: Db, v: Verein, b: GrussEingabe, wer: Absen
   if (!motivGueltig(b.motiv)) throw new BusinessError('Dieses Bild gibt es nicht.');
   if (!b.betreff.trim()) throw new BusinessError('Bitte einen Betreff angeben.');
   if (!b.text.trim()) throw new BusinessError('Bitte einen Text angeben.');
-  const a = await grussVorbereiten(db, v, b.adrnr, b.art, b.zahl, wer.name, heute);
+  const a = await grussVorbereiten(db, v, b.adrnr, b.art, b.zahl, unterschrift(wer), heute);
   if (a.keinGruss && !b.test) {
     throw new BusinessError(`${a.name} möchte keinen Geburtstagsglückwunsch. Wenn sich das geändert hat, in der Liste „Glückwunsch erwünscht“ wieder einschalten.`);
   }
@@ -113,7 +115,7 @@ export async function grussHeute(db: Db, v: Verein, wer: Absender, heute: string
   for (const z of heutige) {
     if (ohne.has(z.adrnr)) { e.keinGruss.push(z.name); continue; }
     if (gruesse.has(anlassSchluessel(z.adrnr, z.art, z.zahl))) { e.schon.push(z.name); continue; }
-    const a = await grussVorbereiten(db, v, z.adrnr, 'GEBURTSTAG', z.zahl, wer.name, heute);
+    const a = await grussVorbereiten(db, v, z.adrnr, 'GEBURTSTAG', z.zahl, unterschrift(wer), heute);
     if (!a.an) { e.ohneMail.push(z.name); continue; }
     try {
       await grussSenden(db, v, { adrnr: z.adrnr, art: 'GEBURTSTAG', zahl: z.zahl, an: a.an, betreff: a.betreff, text: a.text, motiv, test: false }, wer, heute);

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TCO_JOBS, autoErlaubt } from '../../modules/tco/server/jobs.js';
+import { TCO_JOBS, autoErlaubt, geburtstagCfgFehler } from '../../modules/tco/server/jobs.js';
 import { appId, modulId, schalterSetzen, schalterZustand } from '../src/funktionsschalter.js';
 import type { JobKontext, JobStufe } from '../src/job-typen.js';
 
@@ -126,4 +126,16 @@ test('Job „Hallenbuchungen automatisch zuordnen“: nur erlaubte Buchungen (Vo
   const j = TCO_JOBS.find((x) => x.id === 'tco.halle.autozuordnung');
   assert.equal(j?.recht, 'tco.halle:edit');
   assert.equal(j?.bereich, 'Finanzen → Hallenabrechnung');
+});
+
+test('Geburtstagsglückwünsche: unter Mitglieder, nicht eingeplant, Recht „gratulieren“, ohne Unterschrift kein Versand', () => {
+  const j = TCO_JOBS.find((x) => x.id === 'tco.jubilaeen.geburtstag');
+  assert.ok(j, 'Job fehlt');
+  assert.equal(j!.bereich, 'Mitglieder → Geburtstage');
+  assert.equal(j!.standardEingeplant, false, 'sendet E-Mails – erst bewusst einplanen');
+  assert.equal(j!.recht, 'tco.jubilaeen:gratulieren');
+  assert.deepEqual(j!.standardPlan, { art: 'taeglich', uhrzeit: '09:00', wochentage: [] });
+  assert.match(geburtstagCfgFehler('') ?? '', /Keine Unterschrift/);
+  assert.match(geburtstagCfgFehler('   ') ?? '', /nichts gesendet/);
+  assert.equal(geburtstagCfgFehler('Torsten Laub'), null);
 });

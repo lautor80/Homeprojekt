@@ -7,7 +7,7 @@ import { asset, DB, vereinLesen } from '../verein.js';
 import { grussHeute, grussSenden, grussVorbereiten } from './gruss.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { MOTIVE } from './grusskarte.js';
-import { cfgLesen, cfgSichern, ehrungAendern, ehrungAnlegen, gruesseLesen, grussWunschSetzen, ehrungLoeschen, LISTEN, listeCsv, listeWaehlen, mitgliederAuswahl, uebersicht } from './logik.js';
+import { cfgLesen, cfgSichern, jobCfgLesen, ehrungAendern, ehrungAnlegen, gruesseLesen, grussWunschSetzen, ehrungLoeschen, LISTEN, listeCsv, listeWaehlen, mitgliederAuswahl, uebersicht } from './logik.js';
 import { jubilaeenPdf } from './pdf.js';
 import { MAX_STUFE, VORGABE } from './regeln.js';
 
@@ -53,7 +53,11 @@ const ehrung = z.object({
   notiz: z.string().max(1000).default(''),
 });
 const aenderung = ehrung.pick({ anlass: true, geehrt_am: true, geehrt_von: true, notiz: true });
-const stufen = z.object({ geburtstage: z.array(stufe).max(60), ab_jaehrlich: stufe.nullable(), jubilaeen: z.array(stufe).max(60) });
+const stufen = z.object({
+  geburtstage: z.array(stufe).max(60), ab_jaehrlich: stufe.nullable(), jubilaeen: z.array(stufe).max(60),
+  // Job „Geburtstagsglückwünsche per E-Mail“ (fehlt = unverändert)
+  job_absender: z.string().max(200).optional(), job_motiv: motiv.optional(),
+});
 
 export async function jubilaeenRoutes(app: FastifyInstance) {
   const lesen = { preHandler: requireAuth(P_JUB.display) };
@@ -157,7 +161,7 @@ export async function jubilaeenRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- Einstellungen (Administration → Einstellungen → TC Oberthal)
-  app.get('/jubilaeen/einstellungen', pflege, async () => ({ ...(await cfgLesen(DB)), vorgabe: VORGABE, max: MAX_STUFE }));
+  app.get('/jubilaeen/einstellungen', pflege, async () => ({ ...(await cfgLesen(DB)), ...(await jobCfgLesen(DB)), vorgabe: VORGABE, max: MAX_STUFE, motive: MOTIVE }));
   app.put('/jubilaeen/einstellungen', pflege, async (req) => {
     const b = stufen.parse(req.body);
     return { text: await change(req, (tx) => cfgSichern(tx, b), { action: 'JUBILAEEN_CFG' }) };

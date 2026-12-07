@@ -1,6 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import { condense, dat } from '../format.js';
 import type { Db } from '../verein.js';
+import { motivGueltig } from './grusskarte.js';
 import {
   alleGeburtstage, anlassJahr, anlassSchluessel, anlassText, filtern, geburtstageDemnaechst, gueltigesDatum, MAX_STUFE, rundeGeburtstage, stufenText, vereinsjubilaeen, VORGABE,
   type Anlass, type Art, type Person, type Stufen,
@@ -50,7 +51,16 @@ export async function cfgLesen(db: Db): Promise<Stufen> {
   return { geburtstage: (c.geburtstage as number[]).map(Number), ab_jaehrlich: c.ab_jaehrlich == null ? null : Number(c.ab_jaehrlich), jubilaeen: (c.jubilaeen as number[]).map(Number) };
 }
 
-export async function cfgSichern(tx: Db, s: Stufen): Promise<string> {
+/** Job „Geburtstagsglückwünsche per E-Mail“: Unterschrift ({Absender}) und Bild; ohne Unterschrift sendet der Job nichts */
+export interface JobCfg { job_absender: string; job_motiv: string }
+export const JOB_VORGABE: JobCfg = { job_absender: '', job_motiv: 'konfetti' };
+
+export async function jobCfgLesen(db: Db): Promise<JobCfg> {
+  const [c] = await db`select job_absender, job_motiv from tco.jubilaeen_cfg where id = 1`;
+  return c ? { job_absender: leer(c.job_absender), job_motiv: leer(c.job_motiv) } : JOB_VORGABE;
+}
+
+export async function cfgSichern(tx: Db, s: Stufen & Partial<JobCfg>): Promise<string> {
   const sauber = (l: number[]) => [...new Set(l)].sort((a, b) => a - b);
   for (const n of [...s.geburtstage, ...s.jubilaeen, ...(s.ab_jaehrlich == null ? [] : [s.ab_jaehrlich])]) {
     if (!Number.isInteger(n) || n < 1 || n > MAX_STUFE) throw new BusinessError(`Stufen sind ganze Zahlen von 1 bis ${MAX_STUFE}.`);
@@ -58,8 +68,13 @@ export async function cfgSichern(tx: Db, s: Stufen): Promise<string> {
   const g = sauber(s.geburtstage), j = sauber(s.jubilaeen);
   if (!g.length && s.ab_jaehrlich == null) throw new BusinessError('Bitte mindestens eine Stufe für die Geburtstage angeben.');
   if (!j.length) throw new BusinessError('Bitte mindestens eine Stufe für die Vereinsjubiläen angeben.');
-  await tx`insert into tco.jubilaeen_cfg (id, geburtstage, ab_jaehrlich, jubilaeen) values (1, ${g}::int[], ${s.ab_jaehrlich}, ${j}::int[])
-           on conflict (id) do update set geburtstage = excluded.geburtstage, ab_jaehrlich = excluded.ab_jaehrlich, jubilaeen = excluded.jubilaeen, updated_at = now()`;
+  const alt = await jobCfgLesen(tx);
+  const job: JobCfg = { job_absender: (s.job_absender ?? alt.job_absender).trim(), job_motiv: s.job_motiv ?? alt.job_motiv };
+  if (!motivGueltig(job.job_motiv)) throw new BusinessError('Dieses Bild gibt es nicht.');
+  await tx`insert into tco.jubilaeen_cfg (id, geburtstage, ab_jaehrlich, jubilaeen, job_absender, job_motiv)
+           values (1, ${g}::int[], ${s.ab_jaehrlich}, ${j}::int[], ${job.job_absender}, ${job.job_motiv})
+           on conflict (id) do update set geburtstage = excluded.geburtstage, ab_jaehrlich = excluded.ab_jaehrlich, jubilaeen = excluded.jubilaeen,
+                                          job_absender = excluded.job_absender, job_motiv = excluded.job_motiv, updated_at = now()`;
   return `Gesichert: Geburtstage ${stufenText(g, s.ab_jaehrlich)} · Jubiläen ${stufenText(j)} Jahre.`;
 }
 
