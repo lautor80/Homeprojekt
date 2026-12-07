@@ -59,6 +59,27 @@ export function anmeldungOffen(e: Event, jetzt = new Date()): string | null {
 
 export interface Zeitraum { von: string; bis: string }
 
+export const NUR_GEMELDETE = 'Anmelden können sich nur Spieler, die in nuLiga für diese Mannschaft gemeldet sind.';
+
+/**
+ * Medenspiel: wer sich an- und abmelden darf – aktive Mitglieder, die auf der Meldeliste des eigenen Vereins für die
+ * Mannschaft des Termins stehen (Spalte Mannschaft = Nummer der Mannschaft, Mitglied über die ID-Nr. erkannt).
+ * Alle anderen Mitglieder der Gruppe werden ignoriert. null = keine Einschränkung: kein Medenspiel, Mannschaft noch
+ * nicht bekannt (kommt mit dem nächsten nuLiga-Abgleich) oder keine Meldeliste bzw. kein Spieler darauf als Mitglied erkannt.
+ */
+export async function medenSpieler(db: Db, eventId: number): Promise<Set<string> | null> {
+  const [e] = await db`select nuliga_konkurrenz as k, nuliga_nr as nr, nuliga_verein as v, nuliga_saison as s from tco.kal_events where id = ${eventId}`;
+  if (!e?.k || e.nr == null || !e.v) return null;
+  const rows = await db`
+    select distinct m.adrnr from tco.sb_meldelisten l
+      join tco.sb_meldespieler s on s.liste_id = l.id and s.mannschaft = ${e.nr}
+      join tco.mitgliedera a on a.id_nr = s.id_nr
+      join tco.mitglieder m on m.adrnr = a.adrnr
+     where lower(l.verein) = lower(${e.v}) and lower(l.konkurrenz) = lower(${e.k}) and (${e.s}::text is null or l.saison = ${e.s})
+       and m.eintritt is not null and (m.austritt is null or m.austritt >= current_date)`;
+  return rows.length ? new Set(rows.map((r) => String(r.adrnr))) : null;
+}
+
 /** Veranstaltungen im Zeitraum mit Zahlen und eigener Rückmeldung */
 export interface FamilienPerson { adrnr: string; name: string }
 
@@ -85,7 +106,12 @@ export async function familieRueckmelden(tx: Db, e: Event, familie: FamilienPers
   if (fremd.length) throw new BusinessError('Die Auswahl enthält Personen, die nicht zu deiner Familie gehören.', 403);
   const namen: string[] = [];
   let betroffen = 0;
+  const gemeldet = await medenSpieler(tx, e.id);
   for (const f of familie) {
+    if (gemeldet && !gemeldet.has(f.adrnr)) {
+      if (dabei.includes(f.adrnr)) throw new BusinessError(`${f.name} ist in nuLiga nicht für diese Mannschaft gemeldet.`);
+      continue;
+    }
     if (e.gruppen.length && !(await meineGruppen(tx, f.adrnr)).some((g) => e.gruppen.includes(g))) {
       if (dabei.includes(f.adrnr)) throw new BusinessError(`${f.name} gehört nicht zu den Gruppen dieser Veranstaltung.`);
       continue;
@@ -97,7 +123,7 @@ export async function familieRueckmelden(tx: Db, e: Event, familie: FamilienPers
     if (alt?.status === status) continue;
     await rueckmelden(tx, e, f.adrnr, { status, begleitung: status === 'ZUSAGE' ? Number(alt?.begleitung ?? 0) : 0, kommentar: alt?.kommentar ?? null }, wer, false);
   }
-  if (!betroffen) throw new BusinessError('Diese Veranstaltung ist nur für Mitglieder bestimmter Gruppen.', 403);
+  if (!betroffen) throw new BusinessError(gemeldet ? NUR_GEMELDETE : 'Diese Veranstaltung ist nur für Mitglieder bestimmter Gruppen.', 403);
   return namen.length ? `Für „${e.titel}“ angemeldet: ${namen.join(', ')}.` : `Für „${e.titel}“ ist niemand aus der Familie angemeldet.`;
 }
 
@@ -121,15 +147,24 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
   const fam = o.familie?.length
     ? await db`select event_id, adrnr, status from tco.kal_anmeldungen where adrnr = any(${o.familie.map((f) => f.adrnr)}) and event_id = any(${rows.map((r) => Number(r.id))}::int[])`
     : [];
-  return rows.map((r) => ({ e: eventAus(r), r })).filter(({ e }) => sichtbar(e, gruppen, o.alles)).map(({ e, r }) => ({
-    ...e,
+  const liste = rows.map((r) => ({ e: eventAus(r), r })).filter(({ e }) => sichtbar(e, gruppen, o.alles));
+  // Medenspiele: nur die für die Mannschaft gemeldeten Spieler melden sich an
+  const gemeldet = new Map<number, Set<string> | null>();
+  for (const { e } of liste) if (e.medenspiel) gemeldet.set(e.id, await medenSpieler(db, e.id));
+  return liste.map(({ e, r }) => {
+    const ms = gemeldet.get(e.id) ?? null;
     // je Person der Familie, für die die Veranstaltung gilt: ihre Rückmeldung
-    familie: (o.familie ?? []).filter((f) => !e.gruppen.length || e.gruppen.some((g) => jeGruppen.get(f.adrnr)!.includes(g)))
+    const familie = (o.familie ?? []).filter((f) => (!e.gruppen.length || e.gruppen.some((g) => jeGruppen.get(f.adrnr)!.includes(g))) && (!ms || ms.has(f.adrnr)));
+    const darf = !ms || (o.familie?.length ? familie.length > 0 : !!o.adrnr && ms.has(o.adrnr));
+    return {
+    ...e,
+    familie: familie
       .map((f) => ({ ...f, status: (fam.find((a) => Number(a.event_id) === e.id && a.adrnr === f.adrnr)?.status as Status | undefined) ?? null })), gruppen_namen: e.gruppen.map((g) => namen.get(g) ?? `Gruppe ${g}`), begleitung_moeglich: begleitungMoeglich(e),
     zusagen: Number(r.zusagen), begleitpersonen: Number(r.begleitpersonen), absagen: Number(r.absagen), vielleicht: Number(r.vielleicht),
     mein_status: (r.mein_status as Status | null) ?? null, meine_begleitung: Number(r.meine_begleitung ?? 0), mein_kommentar: (r.mein_kommentar as string | null) ?? null,
-    offen: anmeldungOffen(e), voll: !!e.max_teilnehmer && Number(r.zusagen) + Number(r.begleitpersonen) >= e.max_teilnehmer,
-  }));
+    offen: anmeldungOffen(e) ?? (darf ? null : NUR_GEMELDETE), voll: !!e.max_teilnehmer && Number(r.zusagen) + Number(r.begleitpersonen) >= e.max_teilnehmer,
+    };
+  });
 }
 
 export async function eventLesen(db: Db, id: number): Promise<Event> {
@@ -150,6 +185,8 @@ export async function teilnehmer(db: Db, e: Event, o: { alles: boolean }) {
                         from tco.kal_gruppe_mitglieder gm left join tco.mitglieder m on m.adrnr = gm.adrnr
                        where gm.gruppe_id = any(${await mitUntergruppen(db, e.gruppen)}) and not exists (select 1 from tco.kal_anmeldungen a where a.event_id = ${e.id} and a.adrnr = gm.adrnr)
                        order by m.nachname, m.vorname`).map((r) => ({ adrnr: r.adrnr, name: r.name }));
+    const ms = await medenSpieler(db, e.id);
+    if (ms) offen = offen.filter((x) => ms.has(x.adrnr));
   }
   const liste = rows.map((r) => ({
     adrnr: r.adrnr as string, name: r.name as string, status: r.status as Status, begleitung: Number(r.begleitung), kommentar: r.kommentar as string | null,
@@ -174,6 +211,10 @@ export async function rueckmelden(tx: Db, e: Event, adrnr: string, d: { status: 
   // auch Organisatoren tragen Rückmeldungen nur für Mitglieder der Gruppen der Veranstaltung ein
   if (pflege && e.gruppen.length && !(await meineGruppen(tx, adrnr)).some((g) => e.gruppen.includes(g))) {
     throw new BusinessError('Dieses Mitglied gehört nicht zu den Gruppen der Veranstaltung – eine Rückmeldung ist nur für deren Mitglieder möglich.');
+  }
+  const gemeldet = await medenSpieler(tx, e.id);
+  if (gemeldet && !gemeldet.has(adrnr)) {
+    throw new BusinessError(pflege ? 'Dieses Mitglied ist in nuLiga nicht für diese Mannschaft gemeldet – Rückmeldungen nur für gemeldete Spieler.' : NUR_GEMELDETE, 403);
   }
   const begleitung = begleitungMoeglich(e) ? Math.max(0, Math.min(20, d.begleitung ?? 0)) : 0;
   if (d.status === 'ZUSAGE' && e.max_teilnehmer) {
