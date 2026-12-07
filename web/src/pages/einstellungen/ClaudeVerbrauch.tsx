@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { Button, Input, MessageStrip, Option, Panel, Select, Text } from '@ui5/webcomponents-react';
+import { Button, DatePicker, Input, MessageStrip, Option, Panel, Select, Text } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, qs } from '../../api';
 import { useLoad } from '../../components/useLoad';
@@ -17,18 +17,29 @@ import { kurz, ZEITRAEUME, zeitraum, type ZeitraumId } from './claudeZeitraum';
  *   { id: 'claude', text: 'Claude-Verbrauch', …, permission: '<modul>.kiverbrauch:display', component: claudeVerbrauch(…) }
  * Server: server/src/routes/kiverbrauch.ts, Daten von Anthropic (Usage-API, Admin-Schlüssel).
  */
-interface Summen { input: number; output: number; cache_schreiben: number; cache_lesen: number; summe: number }
+interface Summen { input: number; output: number; cache_schreiben: number; cache_lesen: number; summe: number; kosten: number | null; ohnePreis: number }
+interface GuthabenEinstellung { startDatum: string | null; startBetrag: number | null; aufladungSchwelle: number | null; aufladungZiel: number | null }
+interface Guthaben { startDatum: string; startBetrag: number; verbraucht: number; aufgeladen: number; stand: number; aufladungen: { tag: string; betrag: number }[] }
 interface Antwort {
-  zugang: { adminKey: string; apiKeys: string[]; abgerufenAm: string | null; fehler: string | null };
+  zugang: { adminKey: string; apiKeys: string[]; abgerufenAm: string | null; fehler: string | null; guthaben: GuthabenEinstellung };
   darfPflegen: boolean;
   von: string; bis: string;
   schluessel: (Summen & { api_key_id: string; api_key_name: string | null })[];
   modelle: (Summen & { modell: string })[];
-  tage: { tag: string; summe: number }[];
+  tage: { tag: string; summe: number; kosten: number }[];
+  kosten: number;
+  ohnePreis: string[];
+  guthaben: Guthaben | null;
 }
 
 const zahl = (n: number) => Math.round(n).toLocaleString('de-DE');
 const datum = (d: string) => d.split('-').reverse().join('.');
+/** USD: unter 1 $ vier Nachkommastellen (kleine Beträge sichtbar), sonst zwei */
+const usd = (n: number | null | undefined) => n == null ? '–'
+  : `${n.toLocaleString('de-DE', { minimumFractionDigits: Math.abs(n) < 1 && n !== 0 ? 4 : 2, maximumFractionDigits: Math.abs(n) < 1 && n !== 0 ? 4 : 2 })} $`;
+const betragText = (n: number | null) => n == null ? '' : String(n).replace('.', ',');
+/** „5,50“ / „1.000,50“ / „5.5“ → „5.50“ usw. für den Server; leer = null */
+const betragWert = (t: string) => { const s = t.trim().replace(/\s|\$/g, ''); return !s ? null : s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s; };
 const zeit = (d: string) => new Date(d).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 
 const summenSpalten: AnalyticalTableColumnDefinition[] = [
@@ -37,6 +48,9 @@ const summenSpalten: AnalyticalTableColumnDefinition[] = [
   { Header: 'Cache schreiben', accessor: 'cache_schreiben', Cell: ({ value }: Cell) => zahl(value), hAlign: 'End', width: 140 },
   { Header: 'Cache lesen', accessor: 'cache_lesen', Cell: ({ value }: Cell) => zahl(value), hAlign: 'End', width: 130 },
   { Header: 'Summe', accessor: 'summe', Cell: ({ value }: Cell) => <b>{zahl(value)}</b>, hAlign: 'End', width: 130 },
+  { Header: 'Kosten', accessor: 'kosten', hAlign: 'End', width: 130,
+    Cell: ({ value, row }: Cell) => <span title={row.original.ohnePreis ? `${zahl(row.original.ohnePreis)} Tokens ohne Preis nicht enthalten` : undefined}>
+      {usd(value)}{row.original.ohnePreis ? ' *' : ''}</span> },
 ];
 
 function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: string }) {
@@ -46,13 +60,31 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
   const l = useLoad(() => api.get<Antwort>(`/api/kiverbrauch/${modul}${qs({ von, bis })}`), [modul, von, bis]);
   const [adminKey, setAdminKey] = useState('');
   const [apiKeys, setApiKeys] = useState('');
-  const [busy, setBusy] = useState<'sichern' | 'abrufen' | null>(null);
+  const [busy, setBusy] = useState<'sichern' | 'abrufen' | 'guthaben' | null>(null);
+  const [g, setG] = useState({ startDatum: '', startBetrag: '', aufladungSchwelle: '', aufladungZiel: '' });
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!l.data) return;
     setAdminKey(l.data.zugang.adminKey);
     setApiKeys(l.data.zugang.apiKeys.join(', '));
   }, [l.data?.zugang.adminKey, l.data?.zugang.apiKeys.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ge = l.data?.zugang.guthaben;
+  useEffect(() => {
+    if (!ge) return;
+    setG({ startDatum: ge.startDatum ?? '', startBetrag: betragText(ge.startBetrag), aufladungSchwelle: betragText(ge.aufladungSchwelle), aufladungZiel: betragText(ge.aufladungZiel) });
+  }, [ge?.startDatum, ge?.startBetrag, ge?.aufladungSchwelle, ge?.aufladungZiel]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function guthabenSichern() {
+    setBusy('guthaben'); setError(null);
+    try {
+      await api.put(`/api/kiverbrauch/${modul}/guthaben`, {
+        startDatum: g.startDatum || null, startBetrag: betragWert(g.startBetrag),
+        aufladungSchwelle: betragWert(g.aufladungSchwelle), aufladungZiel: betragWert(g.aufladungZiel),
+      });
+      toast('Guthaben gesichert');
+      await l.reload();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
+  }
 
   async function sichern() {
     setBusy('sichern'); setError(null);
@@ -107,15 +139,26 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
           {[['Gesamt', gesamt.summe], ['Input', gesamt.input], ['Output', gesamt.output], ['Cache', gesamt.cache]].map(([t, n]) => (
             <div key={t as string} className="portal-ki__kachel"><span>{t}</span><b>{kurz(n as number)}</b></div>
           ))}
+          <div className="portal-ki__kachel" title="Kosten zu Listenpreisen der Claude API"><span>Kosten</span><b>{usd(d?.kosten ?? 0)}</b></div>
+          {d?.guthaben && (
+            <div className="portal-ki__kachel" title="Geschätzt: Startguthaben − Kosten seit dem Startdatum, mit automatischer Aufladung">
+              <span>Guthaben (geschätzt)</span><b>{usd(d.guthaben.stand)}</b>
+            </div>
+          )}
         </div>
         {!!d?.tage.length && (
           <div className="portal-ki__tage" aria-label="Tokens je Tag">
             {d.tage.map((t) => (
-              <div key={t.tag} className="portal-ki__tag" title={`${datum(t.tag)}: ${zahl(t.summe)} Tokens`}>
+              <div key={t.tag} className="portal-ki__tag" title={`${datum(t.tag)}: ${zahl(t.summe)} Tokens · ${usd(t.kosten)}`}>
                 <div style={{ height: `${Math.max(2, (t.summe / max) * 100)}%` }} />
               </div>
             ))}
           </div>
+        )}
+        {!!d?.ohnePreis.length && (
+          <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+            * Ohne Preis und nicht in den Kosten: {d.ohnePreis.join(', ')} – Preis in server/src/lib/kiverbrauch-logik.ts (PREISE) ergänzen.
+          </MessageStrip>
         )}
         <h4 style={{ margin: '1rem 0 0.5rem' }}>Je API-Schlüssel</h4>
         <ResponsiveTable columns={schluesselSpalten} data={d?.schluessel ?? []} loading={l.loading} visibleRows={Math.max(d?.schluessel.length ?? 0, 1)}
@@ -123,6 +166,38 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
         <h4 style={{ margin: '1rem 0 0.5rem' }}>Je Modell</h4>
         <ResponsiveTable columns={modellSpalten} data={d?.modelle ?? []} loading={l.loading} visibleRows={Math.max(d?.modelle.length ?? 0, 1)} noDataText="Kein Verbrauch im Zeitraum" />
       </Panel>
+
+      {(d?.guthaben || d?.darfPflegen) && (
+        <Panel headerText="Guthaben" fixed style={{ marginTop: '1rem' }}>
+          {d?.guthaben ? (
+            <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
+              Start {usd(d.guthaben.startBetrag)} am {datum(d.guthaben.startDatum)} − Kosten seit Start {usd(d.guthaben.verbraucht)}
+              {d.guthaben.aufgeladen ? ` + automatisch aufgeladen ${usd(d.guthaben.aufgeladen)} (${d.guthaben.aufladungen.map((a) => `${datum(a.tag)}: ${usd(a.betrag)}`).join(', ')})` : ''}
+              {' = '}<b>{usd(d.guthaben.stand)}</b>
+            </Text>
+          ) : (
+            <Text style={{ display: 'block', marginBottom: '0.75rem' }}>Noch kein Startguthaben eingetragen.</Text>
+          )}
+          {d?.darfPflegen && (<>
+            <FormGrid>
+              <FieldBox label="Startdatum (Kosten ab diesem Tag, UTC)">
+                <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={g.startDatum} onChange={(e) => setG({ ...g, startDatum: e.detail.value })} />
+              </FieldBox>
+              <TextField label="Startguthaben ($)" value={g.startBetrag} onChange={(v) => setG({ ...g, startBetrag: v })} placeholder="z. B. 20" />
+              <TextField label="Automatisch aufladen, wenn das Guthaben erreicht ($)" value={g.aufladungSchwelle} onChange={(v) => setG({ ...g, aufladungSchwelle: v })} placeholder="z. B. 5 – leer = keine Aufladung" />
+              <TextField label="Guthaben wieder auffüllen auf ($)" value={g.aufladungZiel} onChange={(v) => setG({ ...g, aufladungZiel: v })} placeholder="z. B. 20" />
+            </FormGrid>
+            <Text style={{ display: 'block', marginTop: '0.5rem', color: 'var(--sapContent_LabelColor)' }}>
+              Anthropic liefert das Guthaben nicht über die API. Das Portal schätzt es: Startguthaben minus Kosten zu Listenpreisen,
+              mit der automatischen Aufladung wie in der Claude Console (Billing). Steuern, Gutschriften und manuelle Aufladungen sind
+              nicht enthalten – bei Abweichung Startdatum und Betrag aus der Console neu eintragen.
+            </Text>
+            <FussLeiste style={{ marginTop: '1rem' }} endContent={
+              <Button design="Emphasized" loading={busy === 'guthaben'} disabled={!!busy} onClick={guthabenSichern}>Guthaben sichern</Button>
+            } />
+          </>)}
+        </Panel>
+      )}
 
       {d?.darfPflegen && (
         <Panel headerText="Zugang zu Anthropic" fixed style={{ marginTop: '1rem' }}>

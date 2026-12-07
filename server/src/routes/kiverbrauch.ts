@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { can, change, requireAuth } from '../auth.js';
 import { BusinessError } from '../errors.js';
 import { funktionAusText, rechtAbgeschaltet } from '../funktionsschalter.js';
-import { abrufen, auswerten, kiModulPruefen, MASKE, zugangLesen, zugangSpeichern } from '../lib/kiverbrauch.js';
+import { abrufen, auswerten, guthabenSpeichern, kiModulPruefen, MASKE, zugangLesen, zugangSpeichern } from '../lib/kiverbrauch.js';
 import { auswahlLesen, kiRecht } from '../lib/kiverbrauch-logik.js';
 
 /**
@@ -33,7 +33,7 @@ export async function kiVerbrauchRoutes(app: FastifyInstance) {
     return {
       zugang: {
         adminKey: zg.admin_secret ? MASKE : '', apiKeys: zg.api_keys ?? [],
-        abgerufenAm: zg.abgerufen_am, fehler: zg.abruf_fehler,
+        abgerufenAm: zg.abgerufen_am, fehler: zg.abruf_fehler, guthaben: zg.guthaben,
       },
       darfPflegen: can(req, kiRecht(modul, 'edit')) && !rechtAbgeschaltet(kiRecht(modul, 'edit')),
       von: q.von, bis: q.bis,
@@ -47,6 +47,18 @@ export async function kiVerbrauchRoutes(app: FastifyInstance) {
     const b = z.object({ adminKey: z.string().max(500).nullish(), apiKeys: z.union([z.string().max(5000), z.array(z.string().max(200)).max(100)]).nullish() }).parse(req.body);
     await change(req, (tx) => zugangSpeichern(tx, modul, { adminKey: b.adminKey, apiKeys: auswahlLesen(b.apiKeys) }, req.user?.username ?? 'system'),
       { reason: `Claude-Verbrauch ${modul}` });
+    return { ok: true };
+  });
+
+  /** Startguthaben und automatische Aufladung sichern (Beträge in USD; alles leer = kein Guthaben führen) */
+  app.put('/api/kiverbrauch/:modul/guthaben', { preHandler: requireAuth() }, async (req) => {
+    const modul = pruefen(req, 'edit');
+    const betrag = z.coerce.number().min(0).max(1_000_000).nullish().transform((v) => v ?? null);
+    const b = z.object({
+      startDatum: datum.nullish().transform((v) => v || null),
+      startBetrag: betrag, aufladungSchwelle: betrag, aufladungZiel: betrag,
+    }).parse(Object.fromEntries(Object.entries((req.body ?? {}) as Record<string, unknown>).map(([k, v]) => [k, v === '' ? null : v])));
+    await change(req, (tx) => guthabenSpeichern(tx, modul, b, req.user?.username ?? 'system'), { reason: `Claude-Guthaben ${modul}` });
     return { ok: true };
   });
 

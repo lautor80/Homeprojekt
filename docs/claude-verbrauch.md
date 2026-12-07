@@ -64,6 +64,21 @@ Ohne solche Anwendung endet der Lauf leer (wird nicht aufbewahrt). Fehler einer 
 - `core.ki_verbrauch` (Schlüssel `modul, tag, api_key_id, modell`): die Zahlen. Beide Tabellen sind Teil der Sicherung.
 - Nach außen geht nur der Abruf an `api.anthropic.com`; Inhalte von Nachrichten liefert die Usage-API nicht.
 
+## Kosten und Guthaben
+
+- **Kosten** in USD zu Listenpreisen der Claude API (platform.claude.com/docs/en/about-claude/pricing, Stand Dezember 2026),
+  Tabelle `PREISE` in `server/src/lib/kiverbrauch-logik.ts`, Schlüssel = Modell-Id ohne `claude-` und ohne Datumsendung
+  (`claude-opus-4-20250514` → `opus-4`). Vereinfachungen: Cache-Schreiben zum 5-Minuten-Preis (gespeichert ist die Summe aus
+  5 Minuten und 1 Stunde), Haiku 5.5 zur Stufe bis 100.000 Tokens, ohne Batch-Rabatt, Datenresidenz- und Fast-Mode-Zuschläge.
+  Ein Modell ohne Eintrag erscheint mit „*“ und Hinweis und zählt nicht zu den Kosten – Preis in `PREISE` ergänzen.
+- **Guthaben** (Panel „Guthaben“, Recht `:edit` zum Pflegen): Startdatum, Startguthaben, optional automatische Aufladung
+  (Schwelle, Zielbetrag). Berechnung `guthabenBerechnen`: ab dem Startdatum (UTC, einschließlich) Tag für Tag die Kosten
+  abziehen; erreicht der Stand die Schwelle, wird auf den Zielbetrag aufgefüllt (Betrag = Ziel − Stand, Tag wird angezeigt).
+  Ohne Aufladung kann der Stand negativ werden. Die Admin-API von Anthropic liefert **kein** Guthaben (auch nicht die
+  Spend-Limits-API) – die Zahl ist eine Schätzung; bei Abweichung zur Console Startdatum und Betrag neu eintragen.
+  Spalten in `core.ki_zugang` (Migration `022_ki_guthaben.sql`), `PUT /api/kiverbrauch/:modul/guthaben`.
+- Beispiel TC Oberthal: Start 20 $ am 06.12.2026, Aufladung bei 5 $ auf 20 $.
+
 ## Fehlermeldungen
 
 | Meldung | Ursache |

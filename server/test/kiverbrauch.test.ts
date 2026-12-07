@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrufZeitraum, adminSchluesselFehler, auswahlLesen, passt, zeilenAusBericht } from '../src/lib/kiverbrauch-logik.js';
+import { abrufZeitraum, adminSchluesselFehler, auswahlLesen, guthabenBerechnen, guthabenFehler, kostenUsd, passt, preisFuer, usd, zeilenAusBericht } from '../src/lib/kiverbrauch-logik.js';
 import { zeitraum, kurz } from '../../web/src/pages/einstellungen/claudeZeitraum.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -63,6 +63,44 @@ test('Logik: Abrufzeitraum in ganzen UTC-Tagen, Admin-Schlüssel geprüft', () =
   assert.match(adminSchluesselFehler('sk-ant-api03-abc')!, /normaler API-Schlüssel/);
   assert.match(adminSchluesselFehler('irgendwas')!, /sk-ant-admin/);
   assert.match(adminSchluesselFehler('sk-ant-admin01 abc')!, /Leerzeichen/);
+});
+
+test('Kosten: Listenpreise je Modell, Modell-Ids mit Datum, unbekannte Modelle ohne Preis', () => {
+  const t = (input: number, output: number, cache_schreiben = 0, cache_lesen = 0) => ({ input, output, cache_schreiben, cache_lesen });
+  // Verbrauch vom 01.–07.12.2026: Sonnet 5.5 33.153/1.268, Opus 5 13/4
+  assert.ok(Math.abs(kostenUsd('claude-sonnet-5-5', t(33_153, 1_268))! - 0.078986) < 1e-9);
+  assert.ok(Math.abs(kostenUsd('claude-opus-5', t(13, 4))! - 0.000165) < 1e-9);
+  assert.equal(kostenUsd('claude-opus-5-5', t(1e6, 1e6, 1e6, 1e6)), 4 + 20 + 5 + 0.2);
+  assert.equal(kostenUsd('claude-haiku-4-5-20251001', t(1e6, 0)), 1);
+  assert.deepEqual(preisFuer('claude-opus-4-20250514'), preisFuer('claude-opus-4'));
+  assert.notDeepEqual(preisFuer('claude-opus-5'), preisFuer('claude-opus-5-5'), 'Opus 5 ist nicht Opus 5.5');
+  assert.equal(kostenUsd('claude-unbekannt-9', t(100, 100)), null);
+  assert.equal(usd(0.078986), '0,0790 $');
+  assert.equal(usd(19.92), '19,92 $');
+});
+
+test('Guthaben: Start 20 $ am 06.12., Kosten ab dem Startdatum, automatische Aufladung bei 5 $ auf 20 $', () => {
+  const e = { startDatum: '2026-12-06', startBetrag: 20, aufladungSchwelle: 5, aufladungZiel: 20 };
+  const tage = [{ tag: '2026-12-05', kosten: 3 }, { tag: '2026-12-07', kosten: 0.05 }, { tag: '2026-12-06', kosten: 0.03 }];
+  let g = guthabenBerechnen(e, tage)!;
+  assert.ok(Math.abs(g.stand - 19.92) < 1e-9, 'Tag vor dem Start zählt nicht');
+  assert.deepEqual([g.aufladungen, g.aufgeladen], [[], 0]);
+
+  g = guthabenBerechnen(e, [{ tag: '2026-12-06', kosten: 10 }, { tag: '2026-12-07', kosten: 6 }, { tag: '2026-12-08', kosten: 1 }])!;
+  // 20 − 10 = 10; − 6 = 4 ≤ 5 → +16 auf 20; − 1 = 19
+  assert.deepEqual(g.aufladungen, [{ tag: '2026-12-07', betrag: 16 }]);
+  assert.deepEqual([g.verbraucht, g.aufgeladen, g.stand], [17, 16, 19]);
+
+  g = guthabenBerechnen({ ...e, aufladungSchwelle: null, aufladungZiel: null }, [{ tag: '2026-12-06', kosten: 25 }])!;
+  assert.equal(g.stand, -5, 'ohne Aufladung wird das Guthaben negativ');
+  assert.equal(guthabenBerechnen({ startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null }, tage), null);
+
+  assert.equal(guthabenFehler(e), null);
+  assert.equal(guthabenFehler({ startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null }), null);
+  assert.match(guthabenFehler({ ...e, startBetrag: null })!, /Startdatum und Startbetrag/);
+  assert.match(guthabenFehler({ ...e, aufladungZiel: null })!, /Schwelle und Zielbetrag/);
+  assert.match(guthabenFehler({ ...e, aufladungZiel: 5 })!, /über der Schwelle/);
+  assert.match(guthabenFehler({ startDatum: null, startBetrag: null, aufladungSchwelle: 5, aufladungZiel: 20 })!, /Startguthaben/);
 });
 
 test('Oberfläche: Zeiträume und Kurzform der Kennzahlen', () => {
@@ -199,7 +237,15 @@ test('Abruf: Seiten der Usage-API, Namen der Schlüssel, nur ausgewählte Schlü
   assert.deepEqual(r.body.schluessel.map((s: any) => [s.api_key_id, s.api_key_name, s.input, s.output, s.cache_schreiben, s.cache_lesen, s.summe]),
     [['apikey_kv_A', 'Portal TCO', 110, 55, 4, 20, 189]], 'Euroflex-Schlüssel gehört nicht zu TC Oberthal');
   assert.deepEqual(r.body.modelle.map((m: any) => [m.modell, m.summe]), [['claude-sonnet-5-5', 174], ['claude-opus-5-5', 15]]);
-  assert.deepEqual(r.body.tage, [{ tag: HEUTE(), summe: 189 }]);
+  // Sonnet 5.5: (100·2 + 50·10 + 4·2,5 + 20·0,1) / 1e6; Opus 5.5: (10·4 + 5·20) / 1e6
+  const kSonnet = (100 * 2 + 50 * 10 + 4 * 2.5 + 20 * 0.1) / 1e6, kOpus = (10 * 4 + 5 * 20) / 1e6;
+  assert.equal(r.body.tage.length, 1);
+  assert.deepEqual([r.body.tage[0].tag, r.body.tage[0].summe], [HEUTE(), 189]);
+  assert.ok(Math.abs(r.body.tage[0].kosten - (kSonnet + kOpus)) < 1e-12);
+  assert.ok(Math.abs(r.body.schluessel[0].kosten - (kSonnet + kOpus)) < 1e-12);
+  assert.ok(Math.abs(r.body.modelle[1].kosten - kOpus) < 1e-12);
+  assert.ok(Math.abs(r.body.kosten - (kSonnet + kOpus)) < 1e-12);
+  assert.deepEqual([r.body.ohnePreis, r.body.guthaben], [[], null]);
   assert.ok(r.body.zugang.abgerufenAm && !r.body.zugang.fehler);
 
   // Vermietung ohne Auswahl: alle Schlüssel, eigene Daten
@@ -256,4 +302,40 @@ test('Rechte je Anwendung und Funktionsschalter', async () => {
   assert.equal((await admin('GET', '/api/kiverbrauch/miete')).status, 200);
   assert.deepEqual(await automatischAbrufbar(), ['miete']);
   assert.equal((await admin('PUT', '/api/funktionen', { id: 'a:tco:Claude-Verbrauch', aktiv: true })).status, 200);
+});
+
+test('Guthaben je Anwendung: Startguthaben und Aufladung sichern, Stand aus den Kosten seit dem Start, Prüfungen, Rechte', async () => {
+  const admin = client();
+  await admin('POST', '/api/auth/login', { username: 'admin', password: 'geheim-geheim' });
+  const gestern = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+  let r = await admin('PUT', '/api/kiverbrauch/tco/guthaben', { startDatum: gestern, startBetrag: '20', aufladungSchwelle: '5', aufladungZiel: '' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /Schwelle und Zielbetrag/);
+  r = await admin('PUT', '/api/kiverbrauch/tco/guthaben', { startDatum: gestern, startBetrag: 20, aufladungSchwelle: 5, aufladungZiel: 20 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+
+  r = await admin('GET', `/api/kiverbrauch/tco?von=${HEUTE()}&bis=${HEUTE()}`);
+  assert.deepEqual(r.body.zugang.guthaben, { startDatum: gestern, startBetrag: 20, aufladungSchwelle: 5, aufladungZiel: 20 });
+  assert.ok(Math.abs(r.body.guthaben.stand - (20 - r.body.kosten)) < 1e-12, 'heutige Kosten abgezogen');
+  assert.deepEqual(r.body.guthaben.aufladungen, []);
+  // Zeitraum ohne Verbrauch: Guthaben bleibt gleich (unabhängig vom angezeigten Zeitraum)
+  const vorher = r.body.guthaben.stand;
+  r = await admin('GET', '/api/kiverbrauch/tco?von=2026-01-01&bis=2026-01-31');
+  assert.deepEqual([r.body.kosten, r.body.guthaben.stand], [0, vorher]);
+  // Startdatum in der Zukunft: noch nichts abgezogen
+  const morgen = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  assert.equal((await admin('PUT', '/api/kiverbrauch/tco/guthaben', { startDatum: morgen, startBetrag: 20, aufladungSchwelle: null, aufladungZiel: null })).status, 200);
+  assert.equal((await admin('GET', '/api/kiverbrauch/tco')).body.guthaben.stand, 20);
+  // Vermietung bleibt ohne Guthaben; Admin-Schlüssel unverändert
+  assert.equal((await admin('GET', '/api/kiverbrauch/miete')).body.guthaben, null);
+  const [z] = await sql`select admin_secret from core.ki_zugang where modul = 'tco'`;
+  assert.equal(z.admin_secret, 'sk-ant-admin01-kvtest');
+  // alles leer = kein Guthaben
+  assert.equal((await admin('PUT', '/api/kiverbrauch/tco/guthaben', { startDatum: '', startBetrag: '', aufladungSchwelle: '', aufladungZiel: '' })).status, 200);
+  assert.equal((await admin('GET', '/api/kiverbrauch/tco')).body.guthaben, null);
+
+  const leser = client();
+  await leser('POST', '/api/auth/login', { username: 'kileser', password: 'neues-passwort' });
+  assert.equal((await leser('PUT', '/api/kiverbrauch/tco/guthaben', { startDatum: gestern, startBetrag: 20 })).status, 403);
 });

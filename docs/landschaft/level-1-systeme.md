@@ -206,7 +206,7 @@ flowchart LR
 | core:backup | 15 |
 | core:funktionen | 2 |
 | core:jobs | 7 |
-| core:kiverbrauch | 3 |
+| core:kiverbrauch | 4 |
 | core:mail | 8 |
 | core:paperless | 5 |
 | core:push | 7 |
