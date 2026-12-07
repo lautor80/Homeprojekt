@@ -46,7 +46,8 @@ export const preiseLink = (sicht: 'alle' | 'halle' | 'getraenke' | 'speisen') =>
  *   halle       Wochenplan der Hallenpreise (bisher App „Hallenpreise“)            tco.halle:display / :preise
  *   getraenke   Getränke mit Gebinde (bisher Clubhausabrechnung → Getränke)        tco.clubhaus:display / :edit
  *   speisen     Speisen, Sonstiges, Gästepreise (bisher Verzehrbuch → Preisliste)  tco.verzehr:display / :admin
- * Die Fach-Apps zeigen ihre Preise nur noch an und verweisen hierher.
+ * Das Verzehrbuch zeigt seine Preise nur an und verweist hierher; die Clubhausabrechnung pflegt die Getränke im Reiter
+ * „Getränke und Preise“ mit derselben Komponente und demselben Recht (tco.clubhaus:edit).
  */
 /** alte Adresse der App „Hallenpreise“ */
 export function ZuHallenpreisen() { return <Navigate to={preiseLink('halle')} replace />; }

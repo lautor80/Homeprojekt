@@ -1,7 +1,8 @@
 /**
  * Alle Preise an einer Stelle (#232, N4 Variante A) – ohne Datenbank, nur Quelltext:
- * Gepflegt wird in „Produkte und Preise“ (vier Sichten, jede mit ihrem bisherigen Recht); die Fach-Apps zeigen ihre
- * Preise nur noch an und verweisen auf eine Sicht, die es gibt.
+ * Gepflegt wird in „Produkte und Preise“ (vier Sichten, jede mit ihrem bisherigen Recht); das Verzehrbuch zeigt seine
+ * Preise nur an, die Clubhausabrechnung pflegt die Getränke im eigenen Reiter (dieselbe Komponente, dasselbe Recht).
+ * Beide verweisen auf eine Sicht, die es gibt.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,10 +25,13 @@ test('Produkte und Preise: vier Sichten, jede mit einem Recht aus dem Katalog; d
   assert.match(katalog, /area: 'Tennishalle', app: 'Produkte und Preise'/, 'Rollenpflege nennt die App wie das Menü – als Stammdaten im Fachbereich (E5)');
 });
 
-test('Fach-Apps: Preise nur noch zur Anzeige, mit Verweis auf eine vorhandene Sicht; Hallenpreise ist eine Sicht', () => {
+test('Fach-Apps: Verzehrbuch nur Anzeige, Clubhausabrechnung pflegt Getränke; Verweis auf eine vorhandene Sicht; Hallenpreise ist eine Sicht', () => {
   const clubhaus = lies('modules/tco/web/clubhaus/Clubhaus.tsx');
   const verzehr = lies('modules/tco/web/verzehr/Verzehrbuch.tsx');
-  assert.ok(clubhaus.includes('<Getraenke edit={false} />') && !/<Getraenke edit=\{edit\}/.test(clubhaus), 'Clubhausabrechnung: Getränke ohne Pflege');
+  // Clubhausabrechnung: Getränke und Preise im Reiter pflegbar – mit dem Recht der App (edit = tco.clubhaus:edit), wie die Sicht „Getränke“
+  assert.ok(clubhaus.includes('<Getraenke edit={edit} />') && !clubhaus.includes('<Getraenke edit={false} />'), 'Clubhausabrechnung: Getränke mit Pflege');
+  assert.match(clubhaus, /const edit = can\('tco\.clubhaus:edit'\)/, 'Pflege nur mit tco.clubhaus:edit');
+  assert.ok(hub.includes("<Getraenke edit={can('tco.clubhaus:edit')} />"), 'Sicht „Getränke“ pflegt mit demselben Recht');
   assert.equal([...verzehr.matchAll(/<Preise admin=\{([^}]+)\}/g)].map((m) => m[1]).sort().join(' | '), "can('tco.verzehr:admin') | false", 'Verzehrbuch: Preisliste ohne Pflege, Pflege nur in der Sicht');
   const verweise = [...(clubhaus + verzehr + hub).matchAll(/\/tco\/produkte\?sicht=([a-z]+)/g)].map((m) => m[1]);
   assert.ok(verweise.length >= 2, 'Verweise „Preise pflegen“ gefunden');
