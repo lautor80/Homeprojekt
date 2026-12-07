@@ -31,6 +31,13 @@ const C = '/api/m/tco/clubhaus';
 
 // ---------------------------------------------------------------- Paperless-Attrappe
 const json = JSON.stringify({ auftragsnummer: 'R-4711', datum: '2026-10-07', positionen: [{ menge: 10, text: 'Karlsberg Urpils 20x0,5', preis: 14, gesamt: 140 }] });
+// Beleg aus dem KI-Pfad (Schema 2): Auftragsnummer als Zahl, Helles außerhalb der Preisliste, eine Zeile ohne Zuordnung
+const jsonKi = JSON.stringify({ auftragsnummer: 29420, datum: '2026-03-01', netto: 113.98, mwst: 21.66, brutto: 135.64, schema_version: 2, pruefung: 'ok', belegart: 'rechnung', positionen: [
+  { pos: 1, menge: 2, text: 'Karlsberg Urpils 20x0,5', preis: 14, gesamt: 28, typ: 'ware', produkt: 'KARLSBERG URPILS' },
+  { pos: 2, menge: 2, text: 'KB Helles 0,5 l', preis: 19.49, gesamt: 38.98, typ: 'ware', produkt: 'KARLSBERG URPILS', produkt_grund: 'nicht in der Liste' },
+  { pos: 3, menge: 1, text: 'Flens Pilsener 20x0,33', preis: 17, gesamt: 17, typ: 'ware', produkt: null },
+  { pos: 4, menge: 3, text: 'Leergut Rückgabe', preis: -10, gesamt: -30, typ: 'pfandrueckgabe' },
+] });
 const mock = { docs: new Map<number, { versions: number[]; notes: string[]; meta: Record<string, any> }>(), next: 500 };
 const server = http.createServer((req, res) => {
   const chunks: Buffer[] = [];
@@ -47,6 +54,10 @@ const server = http.createServer((req, res) => {
         { id: 302, title: 'Getränke Rechnung ohne JSON', created: '2026-10-20', custom_fields: [{ field: 3, value: 'EUR99.00' }] },
       ];
       return send(200, { results: all.filter((d) => m![1].split(',').includes(String(d.id))), next: null });
+    }
+    // Belege mit gefülltem Feld „JSON“ (#521) – unabhängig von der FI-Zuordnung; weit weg vom Oktober, damit die Kandidaten oben bleiben
+    if (u.startsWith('/api/documents/?custom_fields__id__in=8')) {
+      return send(200, { results: [{ id: 303, title: 'Getränkerechnung März 2026', created: '2026-03-02', custom_fields: [{ field: 3, value: 'EUR150.00' }, { field: 8, value: jsonKi }] }], next: null });
     }
     if (u.startsWith('/api/documents/?')) return send(200, { results: [], next: null });
     if (u === '/api/documents/post_document/') { const id = mock.next++; mock.docs.set(id, { versions: [], notes: [], meta: {} }); return send(200, `task-${id}`); }
@@ -187,5 +198,81 @@ test('Clubhaus: Getränke, Rechnung, Forderungsliste, Belege, PDF', async () => 
   r = await call('POST', `${C}/rechnung/loeschen`, { rgnr: 'R-4711A' });
   assert.equal(r.status, 200);
   const [n] = await sql`select count(*)::int as n from tco.werg_beleg`;
+  assert.equal(n.n, 0);
+});
+
+test('Clubhaus #521: gemerkte Zuordnung „abrechnen als“, Rechnung aus dem Beleg anlegen, prüfen und sichern', async () => {
+  let r = await call('POST', `${C}/getraenke`, { text: 'Franziskaner Hefe-Trüb', menge: 20, preis: 2, ab: '2020-01-01' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  // Startbestand: Helles 0,5 l und Flötzinger 0,5 l → Weizenbier (Franziskaner)
+  r = await call('GET', `${C}/zuordnungen`);
+  assert.deepEqual(r.body.map((z: any) => [z.muster, z.produkt]), [['FLÖTZINGER 0,5', 'FRANZISKANER HEFE-TRÜB'], ['HELLES 0,5', 'FRANZISKANER HEFE-TRÜB']]);
+
+  // Belegtext: KB Helles geht über die gemerkte Zuordnung (nicht über „KB “ → Grapefruit, nicht über den KI-Vorschlag)
+  const vorlage = (await call('GET', `${C}/rechnung`)).body.pos;
+  r = await call('POST', `${C}/belegtext`, { text: jsonKi, pos: vorlage });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.kopf, { rgnr: '29420', datum: '2026-03-01' });
+  assert.deepEqual(r.body.zeilen.map((z: any) => [z.produkt, z.art, z.uebernommen]),
+    [['KARLSBERG URPILS', 'regel', true], ['FRANZISKANER HEFE-TRÜB', 'gemerkt', true], [null, 'offen', false], ['PFANDRÜCKGABE', 'typ', true]]);
+  assert.match(r.body.warn, /1 Position\(en\) nicht zugeordnet/);
+
+  // Rechnungen aus neuen Belegen anlegen: Beleg 303 ist nur über das Feld „JSON“ zu finden (keine FI-Zuordnung)
+  r = await call('POST', `${C}/belege/anlegen`, { jahr: 2026 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  // 301 kommt aus der FI-Zuordnung (JSON mit R-4711), 303 nur über das Feld; 302 hat kein JSON
+  assert.deepEqual(r.body.angelegt, ['R-4711', '29420']);
+  r = await call('GET', `${C}/init?jahr=2026`);
+  assert.deepEqual(r.body.rechnungen.map((x: any) => [x.rgnr, x.pruefen, x.belege]), [['R-4711', true, ['301']], ['29420', true, ['303']]]);
+  r = await call('GET', `${C}/rechnung?rgnr=29420`);
+  assert.equal(r.body.datum, '2026-03-01');
+  assert.deepEqual(r.body.pos.filter((p: any) => p.anzahl).map((p: any) => [p.produkt, p.anzahl, p.ekpreis]),
+    [['KARLSBERG URPILS', 2, 14], ['FRANZISKANER HEFE-TRÜB', 2, 19.49], ['PFANDRÜCKGABE', 3, -10]]);
+  assert.equal(r.body.info.pruefen, true);
+  assert.match(r.body.info.hinweis, /1 Belegzeile\(n\) nicht zugeordnet/);
+  assert.equal(r.body.info.quelle.length, 4);
+  assert.deepEqual(r.body.belege.map((b: any) => [b.doknr, b.zuord_art]), [['303', 'J']]);
+  // im Arbeitsvorrat des Kassenwarts
+  const av = await call('GET', '/api/m/tco/dashboard/arbeitsvorrat');
+  if (av.status === 200) assert.ok(JSON.stringify(av.body).includes('CH_RG_PRUEFEN'), 'Eintrag „Getränkerechnungen aus Belegen prüfen“ fehlt');
+  // ein zweiter Lauf legt nichts doppelt an
+  r = await call('POST', `${C}/belege/anlegen`, { jahr: 2026 });
+  assert.deepEqual(r.body.angelegt, []);
+
+  // offene Zeile: „abrechnen als MALZBIER“ und merken → kommt auf die Positionen, künftige Belege gehen automatisch
+  const rg = (await call('GET', `${C}/rechnung?rgnr=29420`)).body;
+  r = await call('POST', `${C}/belegtext`, { text: JSON.stringify({ positionen: [{ menge: 1, text: 'Flens Pilsener 20x0,33', preis: 17 }] }), pos: rg.pos, rgnr: '29420', datum: '2026-03-01',
+    wahl: [{ text: 'Flens Pilsener 20x0,33', produkt: 'Malzbier', merken: true }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.zeilen.map((z: any) => [z.produkt, z.art, z.uebernommen]), [['MALZBIER', 'hand', true]]);
+  assert.equal(r.body.pos.find((p: any) => p.produkt === 'MALZBIER').anzahl, 1);
+  r = await call('POST', `${C}/belegtext`, { text: jsonKi, pos: vorlage });
+  assert.deepEqual(r.body.zeilen[2] && [r.body.zeilen[2].produkt, r.body.zeilen[2].art], ['MALZBIER', 'gemerkt']);
+  const zeilen = r.body.zeilen;
+
+  // von Hand sichern = geprüft; die Zeilen des Belegs bleiben an der Rechnung
+  r = await call('POST', `${C}/rechnung`, { rgnrAlt: '29420', rgnr: '29420', datum: '2026-03-01', pos: r.body.pos, quelle: zeilen });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await call('GET', `${C}/rechnung?rgnr=29420`);
+  assert.equal(r.body.info.pruefen, false);
+  assert.deepEqual(r.body.info.quelle.map((z: any) => z.text)[1], 'KB Helles 0,5 l');
+  assert.equal((await call('GET', `${C}/init?jahr=2026`)).body.rechnungen.find((x: any) => x.rgnr === '29420').pruefen, false);
+
+  // Pflege der Zuordnungen: ändern, unbekanntes Produkt abgelehnt, löschen
+  const zs = (await call('GET', `${C}/zuordnungen`)).body;
+  const flens = zs.find((z: any) => z.muster === 'FLENS PILSENER 20X0,33');
+  assert.equal(flens.produkt, 'MALZBIER');
+  r = await call('POST', `${C}/zuordnungen`, { id: flens.id, muster: 'Flens', produkt: 'Karlsberg Urpils', flaschen: 24 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await call('POST', `${C}/zuordnungen`, { muster: 'Altbier', produkt: 'Gibt es nicht' });
+  assert.equal(r.status, 400);
+  r = await call('POST', `${C}/zuordnungen/loeschen`, { id: flens.id });
+  assert.equal(r.status, 200);
+  assert.equal((await call('GET', `${C}/zuordnungen`)).body.length, 2);
+
+  // Löschen der Rechnung räumt auch die Angaben auf
+  r = await call('POST', `${C}/rechnung/loeschen`, { rgnr: '29420' });
+  assert.equal(r.status, 200);
+  const [n] = await sql`select count(*)::int as n from tco.werg_info where rgnr = '29420'`;
   assert.equal(n.n, 0);
 });

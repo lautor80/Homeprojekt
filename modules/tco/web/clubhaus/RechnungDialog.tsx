@@ -17,11 +17,15 @@ import { CH } from './Clubhaus';
 
 interface Pos { produkt: string; anzahl: number; ekpreis: number; ekpreis_vor: number; pospreis: number; brutto: number }
 interface Beleg { doknr: string; titel: string; belegdatum: string | null; betrag: number; zuord_art: string; erdat: string | null }
+/** Zeile des Belegs im Originaltext mit dem Produkt, als das sie abgerechnet wird (#521) */
+interface Zeile { text: string; menge: number; preis: number; produkt: string | null; art: 'hand' | 'gemerkt' | 'typ' | 'regel' | 'ki' | 'offen'; anzahl: number; ekpreis: number; hinweis: string; uebernommen: boolean }
+interface Info { pruefen: boolean; hinweis: string; quelle: Zeile[]; doknr: string | null }
+const ZEILE_ART: Record<Zeile['art'], string> = { hand: 'von Hand', gemerkt: 'gemerkte Zuordnung', typ: 'Zeilenart', regel: 'Stichwort', ki: 'Vorschlag', offen: 'nicht zugeordnet' };
 interface Kandidat { doknr: string; titel: string; created: string | null; betrag: number; tage: number }
 
 const PFAND = 'PFANDRÜCKGABE';
 const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
-const ART: Record<string, string> = { A: 'Auftragsnummer', B: 'Betrag/Datum', I: 'Dokument-ID', M: 'manuell' };
+const ART: Record<string, string> = { A: 'Auftragsnummer', B: 'Betrag/Datum', I: 'Dokument-ID', M: 'manuell', J: 'aus dem Beleg angelegt' };
 
 /** wie rechnen() im Server: Pfandrückgabe negativ und ohne MwSt., ohne Anzahl kein Preis */
 function rechnen(p: Pos): Pos {
@@ -51,6 +55,10 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
   const [alle, setAlle] = useState(!rgnr);
   const [text, setText] = useState('');
   const [imp, setImp] = useState<{ info: string; warn: string } | null>(null);
+  const [zeilen, setZeilen] = useState<Zeile[]>([]);
+  const [info, setInfo] = useState<Info | null>(null);
+  // Auswahl „abrechnen als“ je Belegzeile (Schlüssel = Belegtext); merken = auch für künftige Belege
+  const [wahl, setWahl] = useState<Record<string, { produkt: string; merken: boolean }>>({});
   const [kand, setKand] = useState<Kandidat[] | null>(null);
   const [kandSel, setKandSel] = useState('');
   const [plId, setPlId] = useState('');
@@ -62,8 +70,9 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
   const [plUrl, setPlUrl] = useState<string | null>(null);
 
   const laden = async (n = rgnr) => {
-    const r = await api.get<{ rgnr: string; datum: string | null; pos: Pos[]; belege: Beleg[]; plUrl: string | null }>(`${CH}/rechnung${n ? `?rgnr=${encodeURIComponent(n)}` : ''}`);
-    setPos(r.pos); setBelege(r.belege); setPlUrl(r.plUrl);
+    const r = await api.get<{ rgnr: string; datum: string | null; pos: Pos[]; belege: Beleg[]; plUrl: string | null; info: Info | null }>(`${CH}/rechnung${n ? `?rgnr=${encodeURIComponent(n)}` : ''}`);
+    setPos(r.pos); setBelege(r.belege); setPlUrl(r.plUrl); setInfo(r.info);
+    if (r.info?.quelle.length) setZeilen(r.info.quelle);
     if (r.datum) setDatum(r.datum);
   };
   useEffect(() => { laden().catch((e) => setError(e.message)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,14 +90,32 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
     try { return await fn(); } catch (e) { setError((e as Error).message); return undefined; } finally { setBusy(false); }
   }
   async function uebernehmen() {
-    const r = await run(() => api.post<{ pos: Pos[]; kopf: { rgnr: string; datum: string }; info: string; warn: string }>(`${CH}/belegtext`, { text, pos, rgnr: nr, datum }));
+    const r = await run(() => api.post<{ pos: Pos[]; kopf: { rgnr: string; datum: string }; info: string; warn: string; zeilen: Zeile[] }>(`${CH}/belegtext`, { text, pos, rgnr: nr, datum }));
     if (!r) return;
     setPos(r.pos); setImp({ info: r.info, warn: r.warn }); setAlle(true);
+    setZeilen([...zeilen, ...r.zeilen]); setWahl({});
     if (r.kopf.rgnr) setNr(r.kopf.rgnr);
     if (r.kopf.datum) setDatum(r.kopf.datum);
   }
+  const offeneZeilen = zeilen.filter((z) => !z.uebernommen);
+  const gewaehlt = offeneZeilen.filter((z) => (wahl[z.text]?.produkt ?? (z.art === 'ki' ? z.produkt : '')));
+  const wahlVon = (z: Zeile) => wahl[z.text] ?? { produkt: z.art === 'ki' ? z.produkt ?? '' : '', merken: true };
+  /** Gewählte Belegzeilen mit „abrechnen als“ in die Positionen übernehmen – nur diese Zeilen, auf die jetzigen Positionen */
+  async function zuordnungUebernehmen() {
+    const l = gewaehlt.map((z) => ({ z, w: wahlVon(z) }));
+    if (!l.length) return;
+    const r = await run(() => api.post<{ pos: Pos[]; info: string; warn: string; zeilen: Zeile[] }>(`${CH}/belegtext`, {
+      text: JSON.stringify({ positionen: l.map(({ z }) => ({ menge: z.menge, text: z.text, preis: z.preis })) }), pos, rgnr: nr, datum,
+      wahl: l.map(({ z, w }) => ({ text: z.text, produkt: w.produkt, merken: w.merken })),
+    }));
+    if (!r) return;
+    const neu = [...r.zeilen];
+    setZeilen(zeilen.map((z) => { if (z.uebernommen) return z; const i = neu.findIndex((x) => x.text === z.text && x.menge === z.menge); return i >= 0 ? neu.splice(i, 1)[0] : z; }));
+    setPos(r.pos); setImp({ info: r.info, warn: r.warn }); setWahl({}); setAlle(true);
+    if (l.some(({ w }) => w.merken)) toast('Zuordnung gemerkt – künftige Belege mit diesem Text werden automatisch so abgerechnet.', 5000);
+  }
   async function speichern() {
-    const r = await run(() => api.post<{ text: string }>(`${CH}/rechnung`, { rgnrAlt: rgnr, rgnr: nr, datum, pos: pos.filter((p) => p.anzahl > 0) }));
+    const r = await run(() => api.post<{ text: string }>(`${CH}/rechnung`, { rgnrAlt: rgnr, rgnr: nr, datum, pos: pos.filter((p) => p.anzahl > 0), quelle: zeilen.length ? zeilen : undefined }));
     if (r) { toast(r.text, 5000); onClose(true); }
   }
   async function zuordnen(art: 'AUTO' | 'M' | 'I', doknr?: string) {
@@ -108,6 +135,31 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
     { Header: 'Vorschlag', accessor: 'ekpreis_vor', width: 100, hAlign: 'End', Cell: ({ value }: Cell) => (value ? <Label>{eur(value)}</Label> : '') },
     { Header: 'Positionspreis', accessor: 'pospreis', width: 130, hAlign: 'End', Cell: ({ row }: Cell) => (row.original.anzahl ? eur(row.original.pospreis) : '') },
     { Header: 'Brutto', accessor: 'brutto', width: 120, hAlign: 'End', Cell: ({ row }: Cell) => (row.original.anzahl ? <b>{eur(row.original.brutto)}</b> : '') },
+  ];
+  const produkte = pos.map((p) => p.produkt);
+  const zeilenCols: AnalyticalTableColumnDefinition[] = [
+    { Header: 'Text laut Beleg', accessor: 'text', minWidth: 220 },
+    { Header: 'Menge', accessor: 'menge', width: 80, hAlign: 'End' },
+    { Header: 'Preis', accessor: 'preis', width: 90, hAlign: 'End', Cell: ({ value }: Cell) => eur(value) },
+    { Header: 'abgerechnet als', id: 'produkt', minWidth: 240, accessor: (z: Record<string, any>) => z.produkt ?? '', Cell: ({ row }: Cell) => {
+      const z = row.original as Zeile;
+      if (z.uebernommen || !edit) return <Text>{z.produkt ?? '–'}{z.uebernommen && z.anzahl !== z.menge ? ` (${z.anzahl} Kisten)` : ''}</Text>;
+      const w = wahlVon(z);
+      return (
+        <Select style={{ width: '100%' }} onChange={(e) => setWahl({ ...wahl, [z.text]: { ...w, produkt: (e.detail.selectedOption as HTMLElement).dataset.p ?? '' } })}>
+          <Option data-p="" selected={!w.produkt}>abrechnen als …</Option>
+          {produkte.map((p) => <Option key={p} data-p={p} selected={p === w.produkt}>{p}</Option>)}
+        </Select>
+      );
+    } },
+    { Header: 'Merken', id: 'merken', width: 90, disableSortBy: true, Cell: ({ row }: Cell) => {
+      const z = row.original as Zeile;
+      if (z.uebernommen || !edit) return '';
+      const w = wahlVon(z);
+      return <CheckBox checked={w.merken} onChange={(e) => setWahl({ ...wahl, [z.text]: { ...w, merken: e.target.checked } })} />;
+    } },
+    { Header: 'Zuordnung', id: 'art', minWidth: 200, accessor: (z: Record<string, any>) => ZEILE_ART[(z as Zeile).art],
+      Cell: ({ row }: Cell) => { const z = row.original as Zeile; return <Text>{ZEILE_ART[z.art]}{z.hinweis ? ` – ${z.hinweis}` : ''}</Text>; } },
   ];
   const belegCols: AnalyticalTableColumnDefinition[] = [
     { Header: 'Dokument', accessor: 'doknr', width: 100, Cell: ({ value }: Cell) => <Link onClick={() => setVorschau(value)}>{value}</Link> },
@@ -136,6 +188,11 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
             </>} />}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       <SperrHinweis s={sperre} />
+      {info?.pruefen && (
+        <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+          Aus dem Paperless-Beleg{info.doknr ? ` ${info.doknr}` : ''} angelegt – bitte mit dem Beleg vergleichen und speichern.{info.hinweis && info.hinweis !== 'aus dem Beleg angelegt' ? ` ${info.hinweis}.` : ''}
+        </MessageStrip>
+      )}
       {edit && (
         <Panel headerText="Belegdaten importieren (JSON aus Paperless oder OCR-Text)" collapsed={!!rgnr} style={{ marginBottom: '0.5rem' }}>
           <TextArea value={text} rows={5} style={{ width: '100%' }} placeholder='JSON aus dem Paperless-Feld "JSON" oder den OCR-Text der Rechnung hier einfügen …'
@@ -145,6 +202,17 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
           </FlexBox>
           {imp?.info && <MessageStrip hideCloseButton style={{ marginTop: '0.25rem' }}>{imp.info}</MessageStrip>}
           {imp?.warn && <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.25rem' }}>{imp.warn}</MessageStrip>}
+        </Panel>
+      )}
+      {zeilen.length > 0 && (
+        <Panel headerText={`Zeilen laut Beleg (${zeilen.length})${offeneZeilen.length ? ` – ${offeneZeilen.length} nicht zugeordnet` : ''}`} collapsed={!offeneZeilen.length} style={{ marginBottom: '0.5rem' }}>
+          <ResponsiveTable minRows={1} columns={zeilenCols} data={zeilen} visibleRows={zeilen.length} />
+          {edit && offeneZeilen.length > 0 && (
+            <FlexBox alignItems="Center" style={{ gap: '0.5rem', marginTop: '0.5rem' }} wrap="Wrap">
+              <Button icon="accept" design="Emphasized" disabled={!gewaehlt.length || busy} onClick={zuordnungUebernehmen}>Zuordnung übernehmen</Button>
+              <Text>Für jede offene Zeile das Produkt der Preisliste wählen, zu dessen Preis sie verkauft wird. „Merken“ gilt auch für künftige Belege.</Text>
+            </FlexBox>
+          )}
         </Panel>
       )}
       <FlexBox wrap="Wrap" alignItems="End" style={{ gap: '1.5rem', marginBottom: '0.5rem' }}>
