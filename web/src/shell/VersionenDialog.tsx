@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { nachgeladen } from '../nachladen';
 import { BusyIndicator, Button, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Panel, SegmentedButton, SegmentedButtonItem, Text, Title } from '@ui5/webcomponents-react';
 import { FussLeiste } from '../components/DialogFuss';
 import { datumKurz, datumLang, versionenFiltern, type VersionenDaten } from '../versionen';
@@ -12,7 +13,8 @@ export function VersionenDialog({ aktiv, titel, onClose, onApp }: {
   const [suche, setSuche] = useState('');
   const [nurNeu, setNurNeu] = useState(false);
   useEffect(() => {
-    import('../versionen.json').then((m) => setDaten(m.default as unknown as VersionenDaten)).catch((e) => setFehler((e as Error).message));
+    // nach einem Update kennt eine noch geöffnete Oberfläche den Dateinamen der alten Fassung: einmal neu laden (nachladen.ts)
+    nachgeladen(() => import('../versionen.json')).then((m) => setDaten(m.default as unknown as VersionenDaten)).catch((e) => setFehler((e as Error).message));
   }, []);
   const liste = useMemo(() => (daten ? versionenFiltern(daten.versionen, suche, nurNeu) : []), [daten, suche, nurNeu]);
   const prLink = (nr: number | null) => (nr && daten
