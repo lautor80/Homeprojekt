@@ -25,7 +25,7 @@ test('nur Ladefehler führen zum Neuladen, Fehler in der Seite selbst nicht', ()
   assert.equal(ladefehler(null), false);
 });
 
-test('Seiten der Module werden nachgeladen; Menü, Kapitel und öffentliche Seiten bleiben in der Startdatei', () => {
+test('Seiten, Kapitel und öffentliche Seiten der Module werden nachgeladen; Menü und Wächter bleiben in der Startdatei', () => {
   const tco = fs.readFileSync(path.join(ROOT, 'modules/tco/web/index.ts'), 'utf8');
   const nach = [...tco.matchAll(/^const (\w+) = nachSeite\(\(\) => import\('(\.\/[^']+)'\), '(\w+)'\);$/gm)];
   assert.ok(nach.length >= 50, `nur ${nach.length} Seiten nachladbar`);
@@ -33,13 +33,17 @@ test('Seiten der Module werden nachgeladen; Menü, Kapitel und öffentliche Seit
     assert.equal(name, exportName, `${name}: Name und Export stimmen überein`);
     // dieselbe Datei nicht zugleich fest eingebunden – sonst entstünde kein eigenes Stück
     assert.ok(!new RegExp(`^import [^;]*from '${datei.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}';$`, 'm').test(tco), `${datei} ist zusätzlich fest eingebunden`);
-    assert.ok(new RegExp(`component: ${name}\\b`).test(tco), `${name} wird als Route verwendet`);
+    assert.ok(new RegExp(`component: ${name}\\b`).test(tco), `${name} wird als Route, Kapitel oder öffentliche Seite verwendet`);
     assert.ok(['.tsx', '.ts'].some((e) => fs.existsSync(path.join(ROOT, 'modules/tco/web', datei + e))), `${datei} fehlt`);
     assert.match(fs.readFileSync(['.tsx', '.ts'].map((e) => path.join(ROOT, 'modules/tco/web', datei + e)).find((p) => fs.existsSync(p))!, 'utf8'),
       new RegExp(`export (?:function|const|class) ${name}\\b|export \\{[^}]*\\b${name}\\b`), `${datei} exportiert ${name} nicht`);
   }
   const shell = fs.readFileSync(path.join(ROOT, 'web/src/shell/Shell.tsx'), 'utf8');
   assert.match(shell, /<SeitenRahmen><C \/><\/SeitenRahmen>/, 'jede Seite steht im Rahmen (Ladeanzeige, Fehler abfangen)');
+  // nachgeladene Teile einer Seite (08.12.2026): Kapitel und Schnittstellen-Abschnitte mit eigener Ladeanzeige
+  assert.match(fs.readFileSync(path.join(ROOT, 'web/src/pages/EinstellungenPage.tsx'), 'utf8'), /<Nachladen><Kapitel /);
+  assert.match(fs.readFileSync(path.join(ROOT, 'web/src/pages/SchnittstellenPage.tsx'), 'utf8'), /<Nachladen><A \/><\/Nachladen>/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'web/src/App.tsx'), 'utf8'), /<SeitenRahmen><Seite /, 'öffentliche Seiten im Rahmen');
 });
 
 test('Dialog „Versionen“ nach einem Update: neu laden statt „Failed to fetch dynamically imported module“', () => {

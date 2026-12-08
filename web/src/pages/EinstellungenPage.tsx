@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Icon, MessageStrip } from '@ui5/webcomponents-react';
 import { AppPage } from '../components/AppPage';
 import { kapitelGruppen } from '../einstellungen';
+import { Nachladen } from '../shell/SeitenRahmen';
 import { enabledModules } from '../modules';
 import { useCan, useSession } from '../session';
 
@@ -43,7 +44,7 @@ export function EinstellungenPage() {
           ))}
         </nav>
         {/* key: beim Wechsel des Kapitels neu aufbauen – jedes Kapitel lädt und sperrt für sich */}
-        <div className="portal-einst__inhalt"><Kapitel key={gewaehlt.key} /></div>
+        <div className="portal-einst__inhalt"><Nachladen><Kapitel key={gewaehlt.key} /></Nachladen></div>
       </div>
     </AppPage>
   );

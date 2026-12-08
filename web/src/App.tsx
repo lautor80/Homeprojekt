@@ -6,6 +6,7 @@ import { SessionContext, type Me, benutzerMerken } from './session';
 import { ForcedPasswordPage, KennwortSetzenPage, LoginPage, SetupPage } from './pages/AuthPages';
 import { allModules, enabledModules } from './modules';
 import { Shell } from './shell/Shell';
+import { SeitenRahmen } from './shell/SeitenRahmen';
 import { applyBranding } from './branding';
 import { pushBeiAbmeldung } from './push';
 import { pfadErlaubt, zielAbholen, zielMerken, zielVergessen } from './anmeldeziel';
@@ -127,7 +128,7 @@ export function App() {
       const token = new URLSearchParams(window.location.search).get('kennwort');
       if (token) return <KennwortSetzenPage orgName={orgName} logo={logo} token={token} onDone={fertig} />;
       const Seite = oeffentlicheSeite(window.location.pathname, state.settings);
-      return Seite ? <Seite orgName={orgName} logo={logo} onFertig={fertig} /> : null;
+      return Seite ? <SeitenRahmen><Seite orgName={orgName} logo={logo} onFertig={fertig} /></SeitenRahmen> : null;
     }
     case 'login': {
       // nach der Anmeldung auf der Startseite landen, nicht auf der zuletzt im Browser offenen Seite –
