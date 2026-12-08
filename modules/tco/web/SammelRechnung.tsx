@@ -9,6 +9,7 @@ import { AuswahlBox } from '@core/components/AuswahlBox';
 import { H, RG_STATUS, eur } from './util';
 import { anteileVerteilen } from '../server/halle/spieltag-anteile';
 import { zahlLesen } from '@core/zahlen';
+import { fehlerMelden } from '@core/fehler';
 
 /**
  * Rechnungen ohne Hallenbuchung (z. B. „Teilnahme Winterhallenrunde“): eine Position, je Person eine Rechnung.
@@ -76,7 +77,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
     const h = new Date().toLocaleDateString('sv-SE');
     api.get<Kandidat[]>(`${H}/sammel/kandidaten`).then(setKand).catch((e) => setError(e.message));
     api.get<{ produkte: Produkt[]; sonstige?: Produkt[] }>(`${H}/preise`)
-      .then((r) => setProdukte([...r.produkte, ...(r.sonstige ?? [])].filter((p) => p.valid_from <= h && p.valid_to >= h))).catch(() => undefined);
+      .then((r) => setProdukte([...r.produkte, ...(r.sonstige ?? [])].filter((p) => p.valid_from <= h && p.valid_to >= h))).catch(fehlerMelden('Produkte'));
   }, [open]);
 
   // nach Auswahl der Person: bestehende Rechnungen laden und – falls änderbar – als Ziel vorschlagen

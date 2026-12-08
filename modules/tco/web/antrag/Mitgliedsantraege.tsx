@@ -15,6 +15,7 @@ import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { portalAdresse } from '@core/branding';
 import { BeitragsUebersicht, type Bestand } from './Beitritt';
+import { fehlerMelden } from '@core/fehler';
 
 /**
  * Mitgliedsanträge (online, /beitritt): Eingang prüfen (Dubletten, Angaben, Bankdaten nur mit Berechtigung im Klartext),
@@ -60,7 +61,7 @@ export function Mitgliedsantraege() {
   const laden = () => api.get<Antrag[]>(`${A}?status=${alle ? 'ALLE' : 'EINGANG'}`).then(setListe).catch((e) => setError(e.message));
   useEffect(() => { setListe(null); laden(); }, [alle]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    api.get<{ beitragsarten: Beitragsart[] }>(`${TCO}/antrag`).then((i) => { setBeitragsarten(i.beitragsarten); setArten(Object.fromEntries(i.beitragsarten.map((b) => [b.art, b.name]))); }).catch(() => undefined);
+    api.get<{ beitragsarten: Beitragsart[] }>(`${TCO}/antrag`).then((i) => { setBeitragsarten(i.beitragsarten); setArten(Object.fromEntries(i.beitragsarten.map((b) => [b.art, b.name]))); }).catch(fehlerMelden('Beitragsarten'));
   }, []);
 
   async function ablehnen(a: Antrag, grund: string) {
@@ -439,13 +440,13 @@ export function AngebotDialog({ onClose, onDone, start, bearbeiten }: {
   const [mailBetreff, setMailBetreff] = useState('');
   const [mailText, setMailText] = useState('');
   useEffect(() => { api.get<{ beitragsarten: Beitragsart[] }>(`${TCO}/antrag`).then((i) => setArten(i.beitragsarten)).catch((e) => setError(e.message)); }, []);
-  useEffect(() => { api.get<{ betreff: string; text: string }>(`${A}/angebote/mailvorlage`).then((v) => { setMailBetreff(v.betreff); setMailText(v.text); }).catch(() => undefined); }, []);
+  useEffect(() => { api.get<{ betreff: string; text: string }>(`${A}/angebote/mailvorlage`).then((v) => { setMailBetreff(v.betreff); setMailText(v.text); }).catch(fehlerMelden('E-Mail-Vorlagen')); }, []);
   // Antragsteller aus dem Stamm: Bankverbindung (bzw. die des abweichenden Zahlers) maskiert anzeigen
   const erster = personen[0].neu ? null : personen[0].adrnr;
   useEffect(() => {
     setStammBank(null); setAndereBank(false);
     if (bearbeiten && erster !== (bearbeiten.personen[0].adrnr ?? null)) setAngebotsBank(false);
-    if (erster) api.get<{ bank: StammBank | null }>(`${A}/angebote/personen/${erster}/bank`).then((r) => setStammBank(r.bank)).catch(() => undefined);
+    if (erster) api.get<{ bank: StammBank | null }>(`${A}/angebote/personen/${erster}/bank`).then((r) => setStammBank(r.bank)).catch(fehlerMelden('Bankdaten'));
   }, [erster]);
   // alle Personen (ohne Mitgliedschaft und aktive Mitglieder) einmal laden – gesucht wird im Feld (schnell, ohne Neuladen beim Tippen)
   useEffect(() => {

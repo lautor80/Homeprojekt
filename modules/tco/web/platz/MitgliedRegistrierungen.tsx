@@ -12,6 +12,7 @@ import { Section } from '@core/components/Section';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
+import { fehlerMelden } from '@core/fehler';
 
 /**
  * Registrierungen von Mitgliedern (Kassenwart): Abgleich über Geburtsdatum bzw. Mitgliedsnummer (Wahl des Nutzers),
@@ -113,7 +114,7 @@ function FreigabeDialog({ r, onClose, onDone }: { r: Registrierung; onClose: () 
   const [kandidaten, setKandidaten] = useState<{ adrnr: string; name: string; mitglnrn: string | null }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api.get<typeof kandidaten>(`${R}/kandidaten`).then(setKandidaten).catch(() => undefined); }, []);
+  useEffect(() => { api.get<typeof kandidaten>(`${R}/kandidaten`).then(setKandidaten).catch(fehlerMelden('Kandidaten')); }, []);
   const eintraege = [
     ...r.vorschlaege.filter((x) => x.art === 'MITGLIED' && !kandidaten.some((k) => k.adrnr === x.schluessel)).map((x) => ({ key: x.schluessel, text: x.name, zusatz: x.info })),
     ...kandidaten.map((k) => ({ key: k.adrnr, text: k.name, zusatz: k.mitglnrn ? `Nr. ${k.mitglnrn}` : k.adrnr })),

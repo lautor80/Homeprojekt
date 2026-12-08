@@ -12,6 +12,7 @@ import { useFunktion } from '@core/session';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { TCO } from '../util';
 import { AuswahlBox } from '@core/components/AuswahlBox';
+import { fehlerMelden } from '@core/fehler';
 
 /**
  * Zugänge zur Platzbuchung (Platzverwaltung):
@@ -135,7 +136,7 @@ function FreigabeDialog({ r, onClose, onDone, aktion }: { r: Registrierung; onCl
   const [zuid, setZuid] = useState(vorschlag?.art === 'EP3' ? vorschlag.schluessel : '');
   const [bemerkung, setBemerkung] = useState('');
   const [mitglieder, setMitglieder] = useState<Mitglied[]>([]);
-  useEffect(() => { api.get<{ mitglieder: Mitglied[] }>(`${PA}/benutzer`).then((d) => setMitglieder(d.mitglieder)).catch(() => undefined); }, []);
+  useEffect(() => { api.get<{ mitglieder: Mitglied[] }>(`${PA}/benutzer`).then((d) => setMitglieder(d.mitglieder)).catch(fehlerMelden('Mitglieder')); }, []);
   const ok = art === 'NEU' || (art === 'MITGLIED' && adrnr) || (art === 'EP3' && zuid);
   const zuordnung = art === 'MITGLIED' ? { art, adrnr } : art === 'EP3' ? { art, zuid } : { art };
   return createPortal(
