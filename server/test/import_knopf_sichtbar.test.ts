@@ -12,10 +12,11 @@ import { join } from 'node:path';
 const wurzel = join(import.meta.dirname, '..', '..');
 const lesen = (pfad: string) => readFileSync(join(wurzel, pfad), 'utf8');
 
-test('Seitenrahmen: „Importieren“ wandert nie ins Überlaufmenü', () => {
+test('Seitenrahmen: „Importieren“ und die Hauptaktion (hervorgehobener Knopf) wandern nie ins Überlaufmenü', () => {
   const q = lesen('web/src/components/AppPage.tsx');
   assert.match(q, /import \{ ImportKnopf \} from '\.\/ImportDialog';/);
-  assert.match(q, /<ToolbarItem key=\{i\} overflowPriority=\{isValidElement\(c\) && c\.type === ImportKnopf \? 'NeverOverflow' : 'Default'\}>/);
+  assert.match(q, /const bleibt = \(c: ReactNode\) => isValidElement<\{ design\?: string \}>\(c\) && \(c\.type === ImportKnopf \|\| c\.props\.design === 'Emphasized'\);/);
+  assert.match(q, /<ToolbarItem key=\{i\} overflowPriority=\{bleibt\(c\) \? 'NeverOverflow' : 'Default'\}>/);
 });
 
 test('Abrechnung Jugendtraining: Import als ImportKnopf in den Aktionen der Seite, Nextcloud im Dialog', () => {
