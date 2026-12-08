@@ -5,7 +5,7 @@ import {
   AnalyticalTable, Button, CheckBox, Dialog, Icon, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Select,
   SegmentedButton, SegmentedButtonItem, Text,
 } from '@ui5/webcomponents-react';
-import { ResponsiveTable } from '../components/ResponsiveTable';
+import { ResponsiveTable, PortalTabelle } from '../components/ResponsiveTable';
 import { FussLeiste } from '../components/DialogFuss';
 import { api } from '../api';
 import { AppPage } from '../components/AppPage';
@@ -288,7 +288,7 @@ export function TabellenPage() {
                                if (r.original.knoten) r.toggleRowExpanded?.(); else setWahl(`${r.original.schema}.${r.original.tabelle}`);
                              }} />
           ) : (
-            <AnalyticalTable columns={uebersicht} data={tabellen} loading={liste.loading} filterable sortable groupable
+            <PortalTabelle columns={uebersicht} data={tabellen} loading={liste.loading} filterable sortable groupable
                              visibleRowCountMode="Auto" style={{ height: 'calc(100vh - 220px)' }}
                              onRowClick={(e) => { const t = e.detail.row.original as Tabelle; setWahl(`${t.schema}.${t.tabelle}`); }} />
           )}
@@ -426,7 +426,7 @@ export function TabellenPage() {
             <ResponsiveTable columns={strukturSpalten} data={spalten} filterable sortable visibleRows={Math.min(Math.max(spalten.length, 1), 25)} minRows={1} />
           )}
           {ansicht === 'DATEN' && (erg ? (
-            <AnalyticalTable key={`erg-${ergNr}`} columns={ergSpalten} data={daten} loading={busy} filterable sortable groupable minRows={1}
+            <PortalTabelle key={`erg-${ergNr}`} columns={ergSpalten} data={daten} loading={busy} filterable sortable groupable minRows={1}
                              {...(loeschbar ? { selectionMode: 'Multiple' as const, selectionBehavior: 'RowSelector' as const, reactTableOptions: zeilenOptionen,
                                selectedRowIds: markiertIds,
                                onRowSelect: (e: { detail: { selectedRowIds: Record<string, boolean> } }) => {

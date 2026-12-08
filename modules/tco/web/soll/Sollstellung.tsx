@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AnalyticalTable, Button, CheckBox, DatePicker, FlexBox, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Panel, Tab, TabContainer,
+  Button, CheckBox, DatePicker, FlexBox, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Panel, Tab, TabContainer,
   Text, Title,
 } from '@ui5/webcomponents-react';
-import { ResponsiveTable } from '@core/components/ResponsiveTable';
+import { ResponsiveTable, PortalTabelle } from '@core/components/ResponsiveTable';
 import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
@@ -69,7 +69,7 @@ function Suchfeld({ value, onChange, treffer }: { value: string; onChange: (v: s
 function Gruppiert({ columns, data, by, noData }: { columns: AnalyticalTableColumnDefinition[]; data: Pos[]; by: string; noData: string }) {
   const gruppen = [...new Set(data.map((d) => String((d as unknown as Record<string, unknown>)[by] ?? '')))];
   return (
-    <AnalyticalTable minRows={1}
+    <PortalTabelle minRows={1}
       key={`${by}|${gruppen.join('|')}|${data.length}`}
       columns={columns.map((c) => (c.id === by || c.accessor === by ? { ...c, disableGroupBy: false } : { ...c, Aggregated: () => null }))}
       data={data} groupable sortable

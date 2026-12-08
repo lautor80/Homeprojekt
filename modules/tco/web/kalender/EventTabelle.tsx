@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Varianten, feld } from '@core/components/Varianten';
 import { createPortal } from 'react-dom';
 import {
-  AnalyticalTable, BusyIndicator, Button, CheckBox, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, Select, Text,
+  BusyIndicator, Button, CheckBox, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, Select, Text,
   type AnalyticalTableColumnDefinition, type AnalyticalTableCellInstance as Cell,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -11,6 +11,7 @@ import { toast } from '@core/toast';
 import { TCO } from '../util';
 import '../halle.css';
 import './kalender.css';
+import { PortalTabelle } from '@core/components/ResponsiveTable';
 
 /**
  * Vereinskalender (#16): flache Tabelle aller Veranstaltungen – Filter und Sortierung je Spalte, Mehrfachauswahl,
@@ -186,7 +187,7 @@ export function EventTabelle({ aktiv, version, kategorien, gruppen, onOeffnen, o
       </div>
       </div>
       <div ref={rahmen} style={{ height: hoehe }}>
-      <AnalyticalTable minRows={1} columns={columns} data={zeilen} loading={busy} filterable sortable
+      <PortalTabelle minRows={1} columns={columns} data={zeilen} loading={busy} filterable sortable
                        selectionMode="Multiple" selectionBehavior="RowSelector" selectedRowIds={selectedRowIds} reactTableOptions={tabellenOptionen}
                        onRowSelect={(e) => setAuswahl(Object.keys(e.detail.selectedRowIds).filter((k) => e.detail.selectedRowIds[k]).map(Number))}
                        visibleRowCountMode="Auto"

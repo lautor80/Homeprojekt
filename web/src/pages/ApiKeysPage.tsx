@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as CellInstance } from '@ui5/webcomponents-react';
 import {
-  AnalyticalTable, Button, DatePicker, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, TextArea,
+  Button, DatePicker, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '../components/DialogFuss';
 import { api } from '../api';
@@ -14,6 +14,7 @@ import { useCan } from '../session';
 import { toast } from '../toast';
 import { SperrHinweis, useSperre } from '../sperre';
 import { PermissionEditor, type PermGroup } from '../components/PermissionEditor';
+import { PortalTabelle } from '../components/ResponsiveTable';
 
 interface ApiKey {
   id: string; module: string; moduleName: string; name: string; prefix: string; permissions: string[];
@@ -105,7 +106,7 @@ export function ApiKeysPage() {
     >
       {keys.error && <MessageStrip design="Negative">{keys.error}</MessageStrip>}
       {error && !edit && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
-      <AnalyticalTable minRows={1}
+      <PortalTabelle minRows={1}
         columns={columns}
         data={data}
         loading={keys.loading}

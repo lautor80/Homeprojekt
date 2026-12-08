@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { feld } from '@core/components/Varianten';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as CellInstance } from '@ui5/webcomponents-react';
 import { useNavigate } from 'react-router-dom';
-import { AnalyticalTable, Button, Input, Icon, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
+import { Button, Input, Icon, MessageStrip, ObjectStatus } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
+import { PortalTabelle } from '@core/components/ResponsiveTable';
 
 export interface Kontakt {
   id: string;
@@ -58,7 +59,7 @@ export function KontakteList() {
       </>}
     >
       {list.error && <MessageStrip design="Negative">{list.error}</MessageStrip>}
-      <AnalyticalTable
+      <PortalTabelle
         columns={columns}
         data={list.data ?? []}
         loading={list.loading}

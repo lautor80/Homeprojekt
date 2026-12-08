@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { feld } from '../components/Varianten';
-import { AnalyticalTable, Button, DatePicker, Input, MessageStrip, Option, Select } from '@ui5/webcomponents-react';
+import { Button, DatePicker, Input, MessageStrip, Option, Select } from '@ui5/webcomponents-react';
 import { api, qs } from '../api';
 import { AppPage } from '../components/AppPage';
 import { useLoad } from '../components/useLoad';
 import { FieldBox } from '../components/FormFields';
 import { changeColumns, flattenDocs, type ChangeDoc } from '../components/ChangeHistory';
+import { PortalTabelle } from '../components/ResponsiveTable';
 
 interface ObjType { type: string; text: string; modul: string; modulName: string }
 
@@ -59,7 +60,7 @@ export function AuditPage() {
   return (
     <AppPage varianten={{ repid: 'core.audit', ansicht: { f, query }, onAnwenden: (a) => { setF(feld(a, 'f', f)); setQuery(feld(a, 'query', query)); } }} title="Änderungsbelege" subtitle="Wer hat was wann geändert – nur Anwendungen, für die Sie berechtigt sind (max. 500 Belege je Suche)" header={filter}>
       {docs.error && <MessageStrip design="Negative">{docs.error}</MessageStrip>}
-      <AnalyticalTable
+      <PortalTabelle
         columns={changeColumns(true)}
         data={docs.data ? flattenDocs(docs.data) : []}
         loading={docs.loading}
