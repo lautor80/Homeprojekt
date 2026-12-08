@@ -12,6 +12,7 @@ import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { H, dat, eur } from './util';
 import { Wochenplan, type Fenster, type Gruppe, type Produkt } from './HallenpreiseWochenplan';
+import { heute as tagHeute } from '@core/datum';
 
 interface Befund { art: 'Fehler' | 'Hinweis'; text: string }
 
@@ -48,7 +49,7 @@ export function Hallenpreise() {
   const [filterKey, setFilterKey] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [stichtag, setStichtag] = useState(new Date().toISOString().slice(0, 10));
+  const [stichtag, setStichtag] = useState(tagHeute());
   const [saison, setSaison] = useState<'WINTER' | 'SOMMER'>('WINTER');
   // Wochenplan (sieben Tage nebeneinander, Preise als Blöcke) oder die Tabellen Produkte / Zeitfenster / Preismatrix
   const [ansicht, setAnsicht] = useState<'PLAN' | 'TABELLEN'>('PLAN');
@@ -85,7 +86,7 @@ export function Hallenpreise() {
   function zeitraumKopieren(p: Produkt) {
     // Vorschlag: Monatserster nach dem jüngsten Zeitraum dieses Produkts – Datum in der Zeile anpassen
     const juengster = produkte.filter((x) => x.prod_key === p.prod_key).map((x) => x.valid_from).sort().pop()!;
-    const heute = new Date().toISOString().slice(0, 10);
+    const heute = tagHeute();
     const basis = juengster > heute ? juengster : heute;
     const d = new Date(`${basis.slice(0, 7)}-01T12:00:00Z`);
     d.setUTCMonth(d.getUTCMonth() + 1);
@@ -160,7 +161,7 @@ export function Hallenpreise() {
         <Toolbar design="Transparent" style={{ width: '100%' }}>
           <Title level="H5">Produkte ({produkte.length})</Title>
           <ToolbarSpacer />
-          {edit && <ToolbarButton icon="add" text="Produkt" onClick={() => { setProdukte((l) => [...l, { prod_key: '', valid_from: new Date().toISOString().slice(0, 10), text: '', preis: 0, typ: '2' }]); geaendert(); }} />}
+          {edit && <ToolbarButton icon="add" text="Produkt" onClick={() => { setProdukte((l) => [...l, { prod_key: '', valid_from: tagHeute(), text: '', preis: 0, typ: '2' }]); geaendert(); }} />}
         </Toolbar>
       }>
         <div className="portal-tabrahmen">

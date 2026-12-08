@@ -16,6 +16,7 @@ import { euro, zahlText } from '../haushalt/typen';
 import { Gantt, type GanttVorgang } from './Gantt';
 import '../haushalt/haushalt.css';
 import './projekte.css';
+import { heute } from '@core/datum';
 
 /**
  * App „Projekte“: die Projekte des Haushaltsplans mit allem, was zur Umsetzung gehört. Die Kostenplanung (Positionen,
@@ -387,7 +388,7 @@ export function Projektplanung() {
         <Section title="Rückmeldungen" count={pl.zeiten.length} flush
                  status={<Text className="portal-muted portal-small">Mitglieder melden unter Mein Bereich → Meine Zeiten{MELDBAR.includes(p.status) ? '' : ' – möglich, sobald das Projekt genehmigt ist'}</Text>}
                  actions={pflege && p.status !== 'ABGESCHLOSSEN' && p.status !== 'ABGELEHNT' && <Button design="Transparent" icon="add" disabled={busy}
-                   onClick={() => setZeit({ adrnr: '', name: 'Helfer', datum: new Date().toISOString().slice(0, 10), vorgang: '', stunden: '4', taetigkeit: '' })}>Für jemanden erfassen</Button>}>
+                   onClick={() => setZeit({ adrnr: '', name: 'Helfer', datum: heute(), vorgang: '', stunden: '4', taetigkeit: '' })}>Für jemanden erfassen</Button>}>
           {pl.zeiten.length === 0 ? <Empty>Noch keine Stunden gemeldet.</Empty> : (
             <div className="hh-roll">
               <table className="hh-tab">

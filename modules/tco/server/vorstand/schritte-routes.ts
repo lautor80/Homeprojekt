@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
+import { Bremse } from '../../../../server/src/bremse.js';
 import { withChange } from '../../../../server/src/db.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { dateityp } from '../../../../server/src/lib/dateityp.js';
@@ -54,15 +55,7 @@ async function meinMitglied(db: Db, userId: string | null | undefined): Promise<
 }
 
 // ---------------------------------------------------------------- Missbrauch des öffentlichen Links bremsen
-const versuche = new Map<string, { n: number; bis: number }>();
-function limit(ip: string, max: number) {
-  const jetzt = Date.now();
-  const v = versuche.get(ip);
-  const cur = v && v.bis > jetzt ? v : { n: 0, bis: jetzt + 60 * 60_000 };
-  cur.n++;
-  versuche.set(ip, cur);
-  if (cur.n > max) throw new BusinessError('Zu viele Aufrufe von dieser Verbindung. Bitte später erneut versuchen.', 429);
-}
+const bremse = new Bremse();
 
 // ---------------------------------------------------------------- E-Mails (nicht kritisch: ein Fehler bricht den Vorgang nicht ab)
 
@@ -304,7 +297,7 @@ export async function schritteRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------ öffentlich: persönlicher Link
   /** Aufgabe zum Link: Schritt, Thema (nur Titel und Kurzinfo), geteilte Anmerkungen zum Schritt, was der Link noch erlaubt */
   app.get('/vorstand/aufgabe', async (req) => {
-    limit(req.ip, 120);
+    bremse.pruefen(req, 120, 'lesen');
     const { t } = z.object({ t: z.string().min(32).max(100) }).parse(req.query);
     const s = await schrittZumToken(DB, t);
     const [th] = await DB`select titel, helfer_info from tco.vs_themen where id = ${s.thema_id}`;
@@ -325,7 +318,7 @@ export async function schritteRoutes(app: FastifyInstance) {
 
   /** mit dem Link: Status setzen (in Arbeit, erledigt) und/oder eine Anmerkung schreiben – im Namen des Verantwortlichen */
   app.post('/vorstand/aufgabe', async (req) => {
-    limit(req.ip, 30);
+    bremse.pruefen(req, 30, 'senden');
     const b = z.object({ t: z.string().min(32).max(100), status: z.enum(['IN_ARBEIT', 'ERLEDIGT']).nullish(), text: z.string().max(10_000).nullish() }).parse(req.body);
     if (!b.status && !b.text?.trim()) throw new BusinessError('Bitte den Stand wählen oder eine Anmerkung schreiben.');
     const s = await schrittZumToken(DB, b.t);

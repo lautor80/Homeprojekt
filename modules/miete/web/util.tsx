@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { DatePicker, Input, Option, Select } from '@ui5/webcomponents-react';
+import { heute } from '@core/datum';
 import { FieldBox } from '@core/components/FormFields';
 
 export const M = '/api/m/miete';
@@ -13,7 +14,7 @@ export function dat(iso: string | null | undefined): string {
 }
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 export const monatText = (iso: string) => `${MONATE[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
-export const heute = () => new Date().toISOString().slice(0, 10);
+export { heute };
 /** Zahl aus einer Eingabe mit Komma oder Punkt */
 export function zahl(s: string | number | null | undefined): number {
   if (typeof s === 'number') return s;

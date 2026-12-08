@@ -6,11 +6,12 @@ import { AppPage } from '../components/AppPage';
 import { useLoad } from '../components/useLoad';
 import { FieldBox } from '../components/FormFields';
 import { changeColumns, flattenDocs, type ChangeDoc } from '../components/ChangeHistory';
+import { heute } from '@core/datum';
 import { PortalTabelle } from '../components/ResponsiveTable';
 
 interface ObjType { type: string; text: string; modul: string; modulName: string }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => heute();
 const daysAgo = (n: number) => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10);
 
 /** Freie Auswertung aller Änderungsbelege (z. B. für Kassenprüfer). */

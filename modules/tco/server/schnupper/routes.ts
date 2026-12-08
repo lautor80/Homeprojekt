@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
+import { Bremse } from '../../../../server/src/bremse.js';
 import { withChange } from '../../../../server/src/db.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
@@ -38,15 +39,7 @@ const anmeldungSchema = z.object({
   website: z.string().max(200).optional(),
 });
 
-const versuche = new Map<string, { n: number; bis: number }>();
-function limit(ip: string, max: number) {
-  const jetzt = Date.now();
-  const v = versuche.get(ip);
-  const cur = v && v.bis > jetzt ? v : { n: 0, bis: jetzt + 60 * 60_000 };
-  cur.n++;
-  versuche.set(ip, cur);
-  if (cur.n > max) throw new BusinessError('Zu viele Anmeldungen von dieser Verbindung. Bitte später erneut versuchen.', 429);
-}
+const bremse = new Bremse({ text: 'Zu viele Anmeldungen von dieser Verbindung. Bitte später erneut versuchen.' });
 
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');
 const pAdr = z.object({ adrnr: z.string().regex(/^[0-9]{1,10}$/) });
@@ -56,7 +49,7 @@ export async function schnupperRoutes(app: FastifyInstance) {
   app.get('/schnupper', async () => schnupperInfo((await vereinLesen()).name));
 
   app.post('/schnupper', async (req) => {
-    limit(req.ip, 10);
+    bremse.pruefen(req, 10, 'anmelden');
     const b = anmeldungSchema.parse(req.body);
     if (b.website) return { nummer: 'ST', text: 'Vielen Dank für deine Anmeldung.' };   // Bot: still verwerfen
     const { website: _w, ...d } = b;
@@ -85,7 +78,7 @@ export async function schnupperRoutes(app: FastifyInstance) {
   /** Vorbelegung des Mitgliedsantrags über den Beitrittslink */
   app.get('/schnupper/beitritt', async (req) => {
     const { token } = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, 'Der Link ist ungültig.') }).parse(req.query);
-    limit(req.ip, 60);
+    bremse.pruefen(req, 60, 'beitritt');
     return beitrittVorbelegung(DB, token);
   });
 

@@ -1,5 +1,6 @@
 import { TCO } from '../util';
 import { saisonZu, type SbDaten, type SbSpieler } from '../../server/sport/spielbericht-logik';
+import { heute } from '@core/datum';
 
 /** Spielberichte (Sport → Spielberichte): Pfade und Typen der Antworten */
 export const SB = `${TCO}/sport/spielberichte`;
@@ -69,4 +70,4 @@ export const lkText = (v: number | null | undefined) => (v == null ? '' : `LK ${
 export const zeitpunkt = (iso: string | null | undefined) => (iso
   ? new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 /** Saison zu heute (gleiche Regel wie im Server) */
-export const saisonHeute = () => saisonZu(new Date().toISOString().slice(0, 10));
+export const saisonHeute = () => saisonZu(heute());

@@ -16,6 +16,7 @@ import { AblageOrdnerEinstellung } from './Ablageordner';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { T, type Werte } from './util';
 import { AblageFlaeche } from '@core/ablage';
+import { heute as tagHeute } from '@core/datum';
 
 interface Firma {
   name: string; strasse: string; plz: string; ort: string; land: string; ustid: string; steuernr: string; kontakt: string;
@@ -173,7 +174,7 @@ function ProdukteTab() {
       setError((e as Error).message);
     }
   }
-  const heute = new Date().toISOString().slice(0, 10);
+  const heute = tagHeute();
   const th = { padding: '0.5rem', fontWeight: 'normal', color: 'var(--sapContent_LabelColor)' } as const;
   const hinzufuegen = () => setList([...list, { prod_key: '', text: '', preis: 0, gueltig_bis: null, sort: list.length + 1 }]);
   return (
