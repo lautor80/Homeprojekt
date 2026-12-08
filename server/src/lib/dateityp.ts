@@ -43,3 +43,13 @@ export function dateityp(name: string, angegeben: string | null | undefined, dat
   if (!NICHTSSAGEND.test(a)) return a;
   return typAusName(name) ?? 'application/octet-stream';
 }
+
+/**
+ * Dateiname aus dem Kopf x-dateiname einer hochgeladenen Binärdatei (web/src/api.ts, api.datei: URI-kodiert, damit Umlaute
+ * und Leerzeichen den Kopf überstehen). Ältere Aufrufer schicken ihn unkodiert – dann bleibt er, wie er ist.
+ */
+export function dateinameAusKopf(kopf: string | string[] | undefined, ersatz: string): string {
+  const roh = String(Array.isArray(kopf) ? kopf[0] : kopf ?? '').trim();
+  if (!roh) return ersatz;
+  try { return decodeURIComponent(roh); } catch { return roh; }
+}

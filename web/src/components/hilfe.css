@@ -1,0 +1,27 @@
+/* Hilfe und Neuigkeiten (components/HilfeVideos.tsx, shell/NeuigkeitenDialog.tsx, pages/HilfePage.tsx) */
+.portal-hilfe-video {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  background: #000;
+  border-radius: 0.5rem;
+}
+.portal-hilfe-kacheln {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+}
+.portal-hilfe-kachel { cursor: pointer; }
+.portal-neuigkeiten {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.portal-neuigkeiten > li {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--sapList_BorderColor);
+}
+.portal-neuigkeiten > li.portal-neuigkeiten__neu {
+  border-inline-start: 0.25rem solid var(--sapInformativeElementColor);
+  background: var(--sapInformationBackgroundColor);
+}

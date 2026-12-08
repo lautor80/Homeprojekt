@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react';
+import { Button, Dialog, Link, ObjectStatus, Text, Title } from '@ui5/webcomponents-react';
+import { FussLeiste } from '../components/DialogFuss';
+import { VideoDialog } from '../components/HilfeVideos';
+import { useHilfe } from '../hilfeKontext';
+import { datumLang } from '../versionen';
+import type { Neuigkeit } from '../hilfe';
+
+/**
+ * „Was ist neu“ (Glocke in der Kopfzeile): die Neuigkeiten des Benutzers, die neuen oben und markiert. Öffnet sich nach der
+ * Anmeldung von selbst, wenn es etwas Neues gibt; was der Dialog gezeigt hat, gilt als gelesen (wie der Arbeitsvorrat).
+ */
+export function NeuigkeitenDialog({ onClose, onApp }: { onClose: () => void; onApp: (pfad: string) => void }) {
+  const hilfe = useHilfe();
+  // beim Öffnen festhalten, was neu war – die Markierung bleibt stehen, solange der Dialog offen ist
+  const [neu] = useState(() => new Set(hilfe?.neu.map((n) => n.schluessel) ?? []));
+  const [video, setVideo] = useState<string | null>(null);
+  useEffect(() => { if (neu.size) hilfe?.gelesen([...neu]); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!hilfe) return null;
+  const liste = hilfe.neuigkeiten.slice(0, Math.max(neu.size, 10));
+  const videos = video ? hilfe.videosZurSeite(video) : [];
+  return (
+    <>
+      <Dialog open headerText="Was ist neu" onClose={onClose} style={{ width: 'min(640px, 96vw)' }}
+              footer={<FussLeiste endContent={<>
+                <Button design="Transparent" onClick={() => onApp('/hilfe')}>Alle Neuigkeiten und Videos</Button>
+                <Button design="Emphasized" onClick={onClose}>Schließen</Button>
+              </>} />}>
+        {!liste.length && <Text>Zurzeit gibt es keine Neuigkeiten.</Text>}
+        <ul className="portal-neuigkeiten">
+          {liste.map((n) => <NeuigkeitZeile key={n.schluessel} n={n} neu={neu.has(n.schluessel)}
+                                             hatVideo={hilfe.videosZurSeite(n.pfad).length > 0}
+                                             onApp={onApp} onVideo={() => setVideo(n.pfad)} />)}
+        </ul>
+      </Dialog>
+      {video && videos.length > 0 && <VideoDialog videos={videos} onClose={() => setVideo(null)} />}
+    </>
+  );
+}
+
+/** eine Neuigkeit – auch in der App „Hilfe und Videos“ */
+export function NeuigkeitZeile({ n, neu, hatVideo, onApp, onVideo }: {
+  n: Neuigkeit; neu: boolean; hatVideo: boolean; onApp: (pfad: string) => void; onVideo: () => void;
+}) {
+  return (
+    <li className={neu ? 'portal-neuigkeiten__neu' : undefined}>
+      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
+        <Title level="H6">{n.titel}</Title>
+        {neu && <ObjectStatus state="Information" inverted>neu</ObjectStatus>}
+        <Text className="portal-muted">{datumLang(n.datum)}{n.modul ? ` · ${n.modul}` : ''}</Text>
+      </div>
+      {n.text && <Text style={{ display: 'block', whiteSpace: 'pre-line', marginTop: '0.15rem' }}>{n.text}</Text>}
+      {(n.pfad || hatVideo) && (
+        <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem' }}>
+          {n.pfad && <Link onClick={(e) => { e.preventDefault(); onApp(n.pfad); }}>App öffnen</Link>}
+          {hatVideo && <Link onClick={(e) => { e.preventDefault(); onVideo(); }}>Video ansehen</Link>}
+        </div>
+      )}
+    </li>
+  );
+}

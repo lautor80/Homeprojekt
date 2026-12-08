@@ -7,15 +7,17 @@ export class ApiError extends Error {
 /** Ereignis: Sitzung und Berechtigungen neu vom Server holen (Seitenleiste, Seiten, Buttons) */
 export const SITZUNG_PRUEFEN = 'portal:sitzung-pruefen';
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, url: string, body?: unknown, datei?: File): Promise<T> {
   const res = await fetch(url, {
     method,
     credentials: 'same-origin',
     headers: {
       'x-portal-request': '1',
-      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      // Datei als Rumpf (Binärdaten, ohne Base64): Typ und Name im Kopf
+      ...(datei ? { 'content-type': datei.type || 'application/octet-stream', 'x-dateiname': encodeURIComponent(datei.name) }
+        : body !== undefined ? { 'content-type': 'application/json' } : {}),
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: datei ?? (body !== undefined ? JSON.stringify(body) : undefined),
   });
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
@@ -33,6 +35,8 @@ export const api = {
   post: <T>(url: string, body?: unknown) => request<T>('POST', url, body ?? {}),
   put: <T>(url: string, body?: unknown) => request<T>('PUT', url, body ?? {}),
   del: <T>(url: string, body?: unknown) => request<T>('DELETE', url, body ?? {}),
+  /** Datei unverändert hochladen (z. B. Video, Sicherung) – der Server liest den Rumpf als Binärdaten */
+  datei: <T>(url: string, datei: File, method: 'POST' | 'PUT' = 'POST') => request<T>(method, url, undefined, datei),
 };
 
 /** Query-String aus einem Objekt, leere Werte werden weggelassen. */

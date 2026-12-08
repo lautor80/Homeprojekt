@@ -27,6 +27,7 @@ import { tabellenRoutes } from './routes/tabellen.js';
 import { variantenRoutes } from './routes/varianten.js';
 import { funktionenRoutes, registerFunktionen } from './routes/funktionen.js';
 import { arbeitsvorratRoutes } from './routes/arbeitsvorrat.js';
+import { hilfeRoutes } from './routes/hilfe.js';
 import { pushRoutes } from './routes/push.js';
 import { jobRoutes } from './routes/jobs.js';
 import { kiVerbrauchRoutes } from './routes/kiverbrauch.js';
@@ -105,6 +106,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(variantenRoutes);
   await app.register(funktionenRoutes);
   await app.register(arbeitsvorratRoutes);
+  await app.register(hilfeRoutes);
   await app.register(pushRoutes);
   await app.register(jobRoutes);
   await app.register(kiVerbrauchRoutes);

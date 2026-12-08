@@ -127,12 +127,8 @@ export function BackupPage() {
   async function hochladen(f: File) {
     setBusy(true); setError(null);
     try {
-      const res = await fetch('/api/backup/hochladen', {
-        method: 'POST', credentials: 'same-origin', body: f,
-        headers: { 'content-type': 'application/octet-stream', 'x-portal-request': '1', 'x-dateiname': f.name.replace(/[^\w.-]/g, '_') },
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.message ?? `Fehler ${res.status}`);
+      // als Binärdatei (Server nimmt application/octet-stream an – auch für ZIP-Dateien)
+      const j = await api.datei<{ text: string }>('/api/backup/hochladen', new File([f], f.name, { type: 'application/octet-stream' }));
       toast(j.text);
       await laden();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
