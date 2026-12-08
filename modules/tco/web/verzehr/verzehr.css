@@ -48,7 +48,7 @@
 .portal-vz__eintrag-info { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
 .portal-vz__eintrag-rechts { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; font-weight: 700; }
 
-.portal-vz__kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.portal-vz__kpis { display: grid; grid-template-columns: var(--portal-kennzahl-spalten); gap: 0.75rem; margin-bottom: 1rem; }
 .portal-vz__kpi { padding: 0.75rem 1rem; border-radius: var(--portal-radius, 0.75rem); background: var(--sapGroup_ContentBackground, #fff); box-shadow: var(--portal-shadow); }
 .portal-vz__kpi-label { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
 .portal-vz__kpi-wert { font-size: 1.5rem; font-weight: 300; color: var(--sapTextColor); }

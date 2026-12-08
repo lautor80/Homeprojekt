@@ -1,5 +1,6 @@
 import { TCO } from '../util';
 import { MEDIEN, STAND_ARTEN, type Kennzahlen, type Medium, type StandArt, type Zaehler } from './typen';
+import { heute } from '@core/datum';
 
 /** Hilfen der App „Zählerstände“: Adressen, Zahlenformat, Symbole und Status */
 export const Z = `${TCO}/zaehler`;
@@ -48,10 +49,7 @@ export function zahlLesen(s: string): number | null {
 /** Zahl als Eingabetext (deutsches Komma, ohne Tausenderpunkte) */
 export const zahlEingabe = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
 
-export const heute = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+export { heute };
 const tageBis = (iso: string) => Math.round((new Date(`${iso}T12:00:00`).getTime() - new Date(`${heute()}T12:00:00`).getTime()) / 86_400_000);
 
 export type Ampel = 'Negative' | 'Critical' | 'Positive' | 'None';

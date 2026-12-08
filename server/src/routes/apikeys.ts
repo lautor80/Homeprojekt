@@ -5,6 +5,7 @@ import { sql } from '../db.js';
 import { change, requireAuth, sha256 } from '../auth.js';
 import { activeModules } from '../modules.js';
 import { BusinessError } from '../errors.js';
+import { heute } from '../datum.js';
 
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT').nullish().or(z.literal('').transform(() => null));
 
@@ -44,7 +45,7 @@ export async function apiKeyRoutes(app: FastifyInstance) {
     return rows.map((r) => ({
       ...r,
       moduleName: mods.get(r.module) ?? `${r.module} (inaktiv)`,
-      status: !r.active ? 'Gesperrt' : r.expires_on && r.expires_on < new Date().toISOString().slice(0, 10) ? 'Abgelaufen' : 'Aktiv',
+      status: !r.active ? 'Gesperrt' : r.expires_on && r.expires_on < heute() ? 'Abgelaufen' : 'Aktiv',
     }));
   });
 

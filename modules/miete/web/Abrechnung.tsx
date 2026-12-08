@@ -12,6 +12,7 @@ import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, DatumFeld, eur, JahrAuswahl, M, SCHLUESSEL, summe, Tabelle, type Einheit, type Schluessel } from './util';
+import { heute } from '@core/datum';
 
 interface Position { kostenart_id: number; bezeichnung: string; umlagefaehig: boolean; schluessel: Schluessel; gesamt: number; einheiten: Record<number, number>; hinweise: string[] }
 interface APos { kostenart_id: number; bezeichnung: string; schluessel: Schluessel; gesamt: number; anteil: number; basis: string; p35a: boolean }
@@ -40,7 +41,7 @@ export function Abrechnung() {
   const [zeitraum, setZeitraum] = useState(false);
   const x = d.data;
   const von = x?.von ?? `${jahr}-01-01`, bis = x?.bis ?? `${jahr}-12-31`;
-  const abgeschlossen = bis < new Date().toISOString().slice(0, 10);
+  const abgeschlossen = bis < heute();
   const fest = (x?.abrechnungen ?? []).some((a) => a.festgeschrieben);
 
   async function aktion(a: Abr, f: () => Promise<unknown>) {
@@ -49,7 +50,7 @@ export function Abrechnung() {
   }
   const festschreiben = (a: Abr) => aktion(a, async () => { await api.post(`${M}/abrechnung/festschreiben`, { jahr, vertrag_id: a.vertrag_id }); toast('Abrechnung festgeschrieben'); });
   const paperless = (a: Abr) => aktion(a, async () => { const r = await api.post<{ text: string; warnungen: string[] }>(`${M}/abrechnungen/${a.festgeschrieben!.id}/paperless`); toast([r.text, ...r.warnungen].join(' '), 5000); });
-  const versendet = (a: Abr) => aktion(a, async () => { await api.post(`${M}/abrechnungen/${a.festgeschrieben!.id}/versendet`, { datum: new Date().toISOString().slice(0, 10) }); toast('Als versendet vermerkt'); });
+  const versendet = (a: Abr) => aktion(a, async () => { await api.post(`${M}/abrechnungen/${a.festgeschrieben!.id}/versendet`, { datum: heute() }); toast('Als versendet vermerkt'); });
   async function wiederOeffnen(reason: string) {
     const a = oeffnen!;
     setOeffnen(null);

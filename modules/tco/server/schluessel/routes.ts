@@ -1,6 +1,7 @@
 import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
+import { Bremse } from '../../../../server/src/bremse.js';
 import { withChange } from '../../../../server/src/db.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
@@ -33,15 +34,7 @@ const pId = z.object({ id: z.coerce.number().int().positive() });
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte ein Datum angeben.');
 const ich = (req: FastifyRequest): Ich => ({ id: req.user!.apiKey ? null : req.user!.id, name: req.user!.displayName || req.user!.username });
 
-const versuche = new Map<string, { n: number; bis: number }>();
-function limit(ip: string, max: number) {
-  const jetzt = Date.now();
-  const v = versuche.get(ip);
-  const cur = v && v.bis > jetzt ? v : { n: 0, bis: jetzt + 60 * 60_000 };
-  cur.n++;
-  versuche.set(ip, cur);
-  if (cur.n > max) throw new BusinessError('Zu viele Aufrufe von dieser Verbindung. Bitte später erneut versuchen.', 429);
-}
+const bremse = new Bremse();
 /** IP für den Nachweis kürzen (letzter Block entfällt) */
 const ipKurz = (ip: string) => (ip.includes(':') ? `${ip.split(':').slice(0, 3).join(':')}:…` : ip.replace(/\.\d+$/, '.x'));
 
@@ -109,14 +102,14 @@ export async function schluesselRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------------ öffentlich: Quittung des Kunden
   app.get('/schluessel/quittung', async (req) => {
-    limit(req.ip, 120);
+    bremse.pruefen(req, 120, 'lesen');
     const { token } = z.object({ token: z.string().min(20).max(100) }).parse(req.query);
     const { id: _id, ...info } = await quittungInfo(DB, token);
     return { ...info, verein: (await vereinLesen()).name };
   });
 
   app.post('/schluessel/quittung', async (req) => {
-    limit(req.ip, 30);
+    bremse.pruefen(req, 30, 'senden');
     const b = z.object({
       token: z.string().min(20).max(100), name: txt(100).default(''),
       zustimmung: z.literal(true, { errorMap: () => ({ message: 'Bitte bestätige den Erhalt und die Spielregeln.' }) }),

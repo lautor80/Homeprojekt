@@ -15,6 +15,7 @@ import { AuswahlBox } from '../components/AuswahlBox';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useCan } from '../session';
 import { toast } from '../toast';
+import { heute } from '@core/datum';
 
 /**
  * Tabellenansicht (Administration → System → Tabellenansicht, wie SE16): alle Tabellen der Schemas „core“ und der aktiven
@@ -152,7 +153,7 @@ export function TabellenPage() {
     const text = z.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
-    a.download = `${struktur.schema}.${struktur.tabelle}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `${struktur.schema}.${struktur.tabelle}_${heute()}.csv`;
     a.click();
   }
 

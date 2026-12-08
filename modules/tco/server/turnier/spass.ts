@@ -25,6 +25,7 @@ import type { FastifyInstance } from 'fastify';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
+import { Bremse } from '../../../../server/src/bremse.js';
 import { withChange } from '../../../../server/src/db.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
@@ -158,15 +159,7 @@ export const SPASS: ModusDef = {
 /** für ergebnisSpeichern ohne Zirkelimport von routes.ts: alle Spaß-Spiele landen im Modus „spass“ */
 const NUR_SPASS = { spass: SPASS } as unknown as Record<Modus, ModusDef>;
 
-const versuche = new Map<string, { n: number; bis: number }>();
-function limit(schluessel: string, max: number) {
-  const jetzt = Date.now();
-  const v = versuche.get(schluessel);
-  const cur = v && v.bis > jetzt ? v : { n: 0, bis: jetzt + 60 * 60_000 };
-  cur.n++;
-  versuche.set(schluessel, cur);
-  if (cur.n > max) throw new BusinessError('Zu viele Versuche – bitte später erneut versuchen.', 429);
-}
+const bremse = new Bremse({ text: 'Zu viele Versuche – bitte später erneut versuchen.' });
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 const nrParam = z.object({ id: z.coerce.number().int().positive(), nr: z.coerce.number().int().positive() });
@@ -251,7 +244,7 @@ async function spassRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------------ persönlicher Link
   app.get('/turnier/spass/zugang/:schluessel', async (req): Promise<SpassZugangAntwort> => {
-    limit(`${req.ip}|spass-zugang`, 1200);
+    bremse.pruefen(req, 1200, 'spass-zugang');
     const { schluessel } = schluesselParam.parse(req.params);
     const ich = await teilnehmerZumZugang(DB, schluessel);
     const t = await spassTurnier(DB, ich.turnier_id);
@@ -276,7 +269,7 @@ async function spassRoutes(app: FastifyInstance) {
   });
 
   app.post('/turnier/spass/zugang/:schluessel/pause', async (req) => {
-    limit(`${req.ip}|spass-post`, 300);
+    bremse.pruefen(req, 300, 'spass-post');
     const { schluessel } = schluesselParam.parse(req.params);
     const { pause } = z.object({ pause: z.boolean() }).parse(req.body);
     const ich = await teilnehmerZumZugang(DB, schluessel);
@@ -288,7 +281,7 @@ async function spassRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------------ Platz-QR
   app.get('/turnier/spass/platz/:kennung', async (req) => {
-    limit(`${req.ip}|spass-platz`, 3000);
+    bremse.pruefen(req, 3000, 'spass-platz');
     const { kennung } = kennungParam.parse(req.params);
     const { k } = z.object({ k: z.string().max(80) }).parse(req.query);
     const t = await platzSchluesselPruefen(DB, kennung, k);
@@ -296,7 +289,7 @@ async function spassRoutes(app: FastifyInstance) {
   });
 
   app.post('/turnier/spass/platz/:kennung/ergebnis', async (req) => {
-    limit(`${req.ip}|spass-post`, 300);
+    bremse.pruefen(req, 300, 'spass-post');
     const { kennung } = kennungParam.parse(req.params);
     const d = z.object({ k: z.string().max(80), spiel_id: z.number().int().positive(), spiele_a: spieleZahl, spiele_b: spieleZahl }).parse(req.body);
     const t = await platzSchluesselPruefen(DB, kennung, d.k);

@@ -3,6 +3,7 @@ import {
   abrechnen, monateDesJahres, monateImZeitraum, monatsErster, monatsLetzter, r2, sollMonat, verteilen, zeitraumFuer,
   type Abrechnung, type Einheit, type Kosten, type Kostenart, type Verteilung, type Vertrag, type Zaehler, type Zeitraum,
 } from './logik.js';
+import { heute as tagHeute } from '../../../server/src/datum.js';
 
 /** Lesezugriffe der Vermietung – Zahlen als number, Datum als JJJJ-MM-TT */
 
@@ -97,7 +98,7 @@ export async function uebersicht(jahr: number) {
   const [vertraege, einheiten, kostenarten, kosten, zaehler] = await Promise.all([vertraegeLesen(), einheitenLesen(), kostenartenLesen(), kostenLesen(von, bis), zaehlerLesen()]);
   const ist = await sql`select vertrag_id, monat::text as monat, sum(anteil_miete)::float8 as miete, sum(anteil_nk)::float8 as nk, sum(betrag)::float8 as betrag
                           from miete.zahlungen where monat between ${von} and ${bis} group by vertrag_id, monat`;
-  const heute = new Date().toISOString().slice(0, 10);
+  const heute = tagHeute();
   const monate = monateDesJahres(jahr).map((m) => {
     const mBis = monatsLetzter(m);
     const v = verteilen({ von: m, bis: mBis, einheiten, vertraege, kostenarten, kosten, zaehler });
