@@ -47,7 +47,7 @@ test('Produkte: lesen, ändern, neuer Preis, anlegen, beenden', async () => {
   await a('POST', '/api/auth/login', { username: 'admin', password: 'geheim-geheim' });
   let r = await a('GET', P);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body.produkte.map((p: any) => [p.prod_key, p.bereich, p.aktuell]), [['001', 'HALLE', true], ['101', 'GETRAENK', true], ['201', 'SPEISE', true], ['400', 'ANDERE', true]], 'mit dem Produkt „Zehnerkarte“ (Migration 157)');
+  assert.deepEqual(r.body.produkte.map((p: any) => [p.prod_key, p.bereich, p.aktuell]), [['001', 'HALLE', true], ['101', 'GETRAENK', true], ['201', 'SPEISE', true], ['400', 'ANDERE', true]], 'mit dem Produkt „Zehnerkarte“ (Migration 160)');
   assert.ok(r.body.konten.some((k: any) => k.konto === '8005'));
   assert.ok(!r.body.konten.some((k: any) => k.konto === '1200'), 'keine Bankkonten als Erlöskonto');
 

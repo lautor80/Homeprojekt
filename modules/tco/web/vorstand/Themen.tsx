@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem,
-  SuggestionItem, Text,
+  SuggestionItem, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
@@ -14,7 +14,8 @@ import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat, dateiLesen } from '../util';
-import { PRIO_STATE, THEMA_STATE, VS, zeitraum, type SitzungDetail, type Thema, type ThemenDaten } from './typen';
+import { PRIO_STATE, THEMA_STATE, VS, zeitraum, type SitzungDetail, type Thema, type ThemaDetail, type ThemenDaten } from './typen';
+import { AnmerkungenVerlauf, Fortschritt, SchritteListe } from './ThemaAufgaben';
 import { FormatEditor, FormatText } from './FormatText';
 import { ThemaVerlauf, VerkettenDialog } from './Verlauf';
 
@@ -72,6 +73,7 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
     { Header: 'Priorität', accessor: 'prioritaet', width: 100, Cell: ({ row }: Cell) => <ObjectStatus state={PRIO_STATE[row.original.prioritaet]}>{row.original.prioritaet_text}</ObjectStatus> },
     { Header: 'Einreicher', accessor: 'einreicher', width: 160 },
     { Header: 'Zeitraum', accessor: 'bis', width: 170, Cell: ({ row }: Cell) => zeitraum(row.original.von, row.original.bis) },
+    { Header: 'Schritte', id: 'schritte', width: 150, Cell: ({ row }: Cell) => <Fortschritt f={(row.original as Thema).schritte_stand} /> },
     { Header: 'Stand', accessor: 'stand', width: 220, Cell: ({ row }: Cell) => <ThemaStandAnzeige t={row.original as Thema} onSitzung={(id) => navigate(`/tco/vorstand/${id}`)} /> },
     { Header: 'Anlagen', accessor: 'anlagen', width: 85, Cell: ({ row }: Cell) => (row.original.anlagen.length ? <span><Icon name="attachment" /> {row.original.anlagen.length}</span> : '–') },
   ];
@@ -96,18 +98,18 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
 
 // ---------------------------------------------------------------- Dialog: einreichen, ändern, Anlagen, abschließen
 
-type Form = { titel: string; beschreibung: string; prioritaet: 1 | 2 | 3; einreicher: string; von: string; bis: string };
+type Form = { titel: string; beschreibung: string; prioritaet: 1 | 2 | 3; einreicher: string; von: string; bis: string; helfer_info: string };
 type Neu = { dateien: { name: string; data: string; groesse: number }[]; links: { url: string; bezeichnung: string }[] };
 
 export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   id: number | null; daten: Pick<ThemenDaten, 'vorstand' | 'ich' | 'pflege'>; onClose: () => void; onGeaendert: () => void;
 }) {
   const navigate = useNavigate();
-  const [t, setT] = useState<Thema | null>(null);
+  const [t, setT] = useState<ThemaDetail | null>(null);
   const [f, setF] = useState<Form | null>(id ? null : ((): Form => {
     const h = new Date();
     const bis = new Date(h); bis.setMonth(bis.getMonth() + 3);
-    return { titel: '', beschreibung: '', prioritaet: 2, einreicher: daten.ich, von: tagIsoLokal(h), bis: tagIsoLokal(bis) };
+    return { titel: '', beschreibung: '', prioritaet: 2, einreicher: daten.ich, von: tagIsoLokal(h), bis: tagIsoLokal(bis), helfer_info: '' };
   })());
   const [neu, setNeu] = useState<Neu>({ dateien: [], links: [] });
   const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
@@ -120,9 +122,9 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const laden = useCallback(async () => {
     if (!id) return;
     try {
-      const x = await api.get<Thema>(`${VS}/themen/${id}`);
+      const x = await api.get<ThemaDetail>(`${VS}/themen/${id}`);
       setT(x);
-      setF((alt) => alt ?? { titel: x.titel, beschreibung: x.beschreibung ?? '', prioritaet: x.prioritaet, einreicher: x.einreicher, von: x.von, bis: x.bis });
+      setF((alt) => alt ?? { titel: x.titel, beschreibung: x.beschreibung ?? '', prioritaet: x.prioritaet, einreicher: x.einreicher, von: x.von, bis: x.bis, helfer_info: x.helfer_info ?? '' });
     } catch (e) { setFehler((e as Error).message); }
   }, [id]);
   useEffect(() => { laden(); }, [laden]);
@@ -144,7 +146,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
 
   async function sichern() {
     if (!f) return;
-    const body = { ...f, einreicher: f.einreicher.trim() || null };
+    const body = { ...f, einreicher: f.einreicher.trim() || null, helfer_info: f.helfer_info.trim() || null };
     if (t) await tun(() => api.put(`${VS}/themen/${t.id}`, body), true);
     else await tun(() => api.post(`${VS}/themen`, { ...body, dateien: neu.dateien.map(({ name, data }) => ({ name, data })), links: neu.links }), true);
   }
@@ -164,12 +166,16 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
 
   const titel = !id ? 'Thema parken' : t ? `Thema: ${t.titel}` : 'Thema';
   return (
-    <Dialog open headerText={titel} onClose={onClose} style={{ width: 'min(48rem, 96vw)' }}
+    <Dialog open headerText={titel} onClose={onClose} style={{ width: 'min(60rem, 96vw)' }}
             footer={<FussLeiste
               startContent={t ? <>
                 {darf && t.stand !== 'EINGEPLANT' && (t.stand === 'ABGESCHLOSSEN'
                   ? <Button icon="undo" disabled={busy} onClick={() => tun(() => api.post(`${VS}/themen/${t.id}/abschliessen`, { abgeschlossen: false }))}>Wieder parken</Button>
-                  : <Button icon="accept" disabled={busy} onClick={() => setFrage({ titel: 'Thema abschließen', grund: true, text: 'Das Thema wird ohne (weitere) Sitzung abgeschlossen – erledigt oder zurückgezogen. Bitte kurz begründen.', tun: (g) => tun(() => api.post(`${VS}/themen/${t.id}/abschliessen`, { abgeschlossen: true, grund: g })) })}>Abschließen</Button>)}
+                  : <Button icon="accept" disabled={busy} onClick={() => setFrage({
+                      titel: 'Thema abschließen', grund: true,
+                      text: `Das Thema wird ohne (weitere) Sitzung abgeschlossen – erledigt oder zurückgezogen. Bitte kurz begründen.${t.schritte_stand.offen ? ` Achtung: ${t.schritte_stand.offen === 1 ? 'ein Schritt ist' : `${t.schritte_stand.offen} Schritte sind`} noch offen – ${t.schritte_stand.offen === 1 ? 'er wird' : 'sie werden'} dabei auf „entfällt“ gesetzt.` : ''}`,
+                      tun: (g) => tun(() => api.post(`${VS}/themen/${t.id}/abschliessen`, { abgeschlossen: true, grund: g, offene_entfallen: t.schritte_stand.offen > 0 })),
+                    })}>Abschließen</Button>)}
                 {darf && !t.sitzung && <Button icon="delete" design="Transparent" tooltip="Thema löschen" disabled={busy} onClick={() => setFrage({ titel: 'Thema löschen', danger: true, text: `„${t.titel}“ samt Anlagen löschen?`, tun: () => tun(() => api.del(`${VS}/themen/${t.id}`), true) })} />}
                 <ChangeHistoryButton objectType="VS_THEMA" objectKey={String(t.id)} />
               </> : undefined}
@@ -214,6 +220,13 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
               ? <FormatEditor label="Beschreibung" rows={6} value={f.beschreibung} onChange={(v) => setF({ ...f, beschreibung: v })} placeholder="Worum geht es, was soll entschieden werden, Hintergrund …" />
               : f.beschreibung ? <FormatText text={f.beschreibung} className="portal-vs__text" /> : <Text className="portal-muted">–</Text>}
           </FieldBox>
+          <FieldBox label="Kurzinfo für Helfer" wide>
+            {rw
+              ? <TextArea rows={2} growing growingMaxRows={6} value={f.helfer_info} maxlength={2000} accessibleName="Kurzinfo für Helfer"
+                          placeholder="Was Helfer zum Thema wissen dürfen – die Beschreibung oben sieht nur der Vorstand"
+                          onInput={(e) => setF({ ...f, helfer_info: e.target.value })} />
+              : <Text className={f.helfer_info ? undefined : 'portal-muted'}>{f.helfer_info || '–'}</Text>}
+          </FieldBox>
           <FieldBox label="Anlagen" wide>
             <div className="portal-vs__thema-anlagen">
               {t?.anlagen.map((a) => (
@@ -221,6 +234,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
                   <Icon name={a.url ? 'chain-link' : 'attachment'} />
                   <Link href={a.url ?? `${VS}/themen/${t.id}/anlagen/${a.id}`} target="_blank">{a.dateiname}</Link>
                   {!a.url && <span className="portal-muted">{groesse(a.groesse)}</span>}
+                  {a.schritt_id && <span className="portal-muted">· zum Schritt „{t.schritte.find((s) => s.id === a.schritt_id)?.titel ?? a.schritt_id}“{a.erstellt_von ? ` von ${a.erstellt_von}` : ''}</span>}
                   {rw && <Button design="Transparent" icon="decline" tooltip="Anlage entfernen" disabled={busy} onClick={() => tun(() => api.del(`${VS}/themen/${t.id}/anlagen/${a.id}`))} />}
                 </span>
               ))}
@@ -250,6 +264,18 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             </div>
             <input ref={datei} type="file" multiple hidden onChange={(e) => { dateienGewaehlt(e.target.files); e.target.value = ''; }} />
           </FieldBox>
+          {t ? (
+            <FieldBox label={`Checklistenschritte (Aufgaben)${t.schritte.length ? ` – ${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt` : ''}`} wide>
+              <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis} onGeaendert={() => { onGeaendert(); laden(); }} />
+            </FieldBox>
+          ) : (
+            <FieldBox label="Checklistenschritte (Aufgaben)" wide><Text className="portal-muted">Schritte mit Verantwortlichen und Terminen lassen sich nach dem Parken hinzufügen.</Text></FieldBox>
+          )}
+          {t && (
+            <FieldBox label={`Anmerkungen (${t.anmerkungen.filter((a) => a.art !== 'SYSTEM').length})`} wide>
+              <AnmerkungenVerlauf themaId={t.id} anmerkungen={t.anmerkungen} pruefung={t.pruefung} schritte={t.schritte} schreiben onGeaendert={laden} />
+            </FieldBox>
+          )}
           {t && (
             <FieldBox label="Verlauf in Sitzungen" wide>
               <div className="portal-vs__thema-verlauf">

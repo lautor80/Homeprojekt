@@ -475,6 +475,22 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'vorstand_schritte', gruppe: G.verein, titel: 'Vorstand: übernommene Aufgaben (Themenparkplatz)', tabelle: 'tco.vs_schritte', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.vs_themen th on th.id = t.thema_id', sortierung: 't.id',
+    felder: [
+      { spalte: 'thema', titel: 'Thema', sql: 'th.titel' }, { spalte: 'titel', titel: 'Aufgabe' }, { spalte: 'verantwortlich', titel: 'Name' },
+      { spalte: 'faellig', titel: 'Termin', art: 'datum' }, { spalte: 'status', titel: 'Stand' }, { spalte: 'erledigt_am', titel: 'Erledigt am', art: 'zeitpunkt' },
+    ],
+  },
+  {
+    id: 'vorstand_anmerkungen', gruppe: G.verein, titel: 'Vorstand: eigene Anmerkungen zu Aufgaben', tabelle: 'tco.vs_anmerkungen', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.vs_themen th on th.id = t.thema_id', sortierung: 't.erstellt_am',
+    felder: [
+      { spalte: 'thema', titel: 'Thema', sql: 'th.titel' }, { spalte: 'erstellt_am', titel: 'Geschrieben am', art: 'zeitpunkt' }, { spalte: 'erstellt_von', titel: 'Name' },
+      { spalte: 'text', titel: 'Anmerkung' }, { spalte: 'weg', titel: 'Über' },
+    ],
+  },
+  {
     id: 'projekt_arbeit', gruppe: G.verein, titel: 'Projekte: geplanter Arbeitseinsatz', tabelle: 'tco.hh_projekt_arbeit', bezug: 'adrnr', art: 'adrnr', sortierung: 't.id',
     felder: [
       { spalte: 'projekt_id', titel: 'Projekt', art: 'zahl' }, { spalte: 'name', titel: 'Name' }, { spalte: 'taetigkeit', titel: 'Tätigkeit' },

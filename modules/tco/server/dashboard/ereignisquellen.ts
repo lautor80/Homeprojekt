@@ -63,6 +63,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.benutzer.rollenabgleich': { ohne: 'Rollen nach Mitgliedschaft und Mannschaftsführer-Zuordnung angleichen – Änderungen stehen je Benutzer im Laufprotokoll und in den Änderungsbelegen; Rollen vergibt sonst der Administrator' },
   'job:tco.mahnung.automatik': { aufgabe: ['MAHN_VORSCHLAG', 'MAHN_KLAEREN', 'MAHN_UNERREICHBAR', 'MAHN_LAUF'] },
   'job:tco.jubilaeen.geburtstag': { ohne: 'Ergebnis je Mitglied im Laufprotokoll (gesendet, schon gratuliert, ohne E-Mail-Adresse als Warnung); gesendete Glückwünsche stehen in der App „Geburtstage und Jubiläen“ und im E-Mail-Protokoll' },
+  'job:tco.vorstand.erinnerung': { aufgabe: ['VS_SCHRITT', 'VS_MEINSCHRITT'] },
   'job:tco.rundschreiben.wiederaufnahme': { ohne: 'setzt nur einen bereits ausgelösten Versand fort – Stand und Fehler je Empfänger stehen in der App „Rundschreiben“, ein angehaltener Versand mit Grund' },
   // TC Oberthal: Stapelfunktionen, bisher nur per Knopf (Vorgabe nicht eingeplant)
   'job:tco.jt.ferien': { ohne: 'Abruf überwacht (V_FERIEN, Schnittstelle „Schulferien“): Störungen stehen im Arbeitsvorrat; fehlende Ferien zeigt die Abrechnung Jugendtraining' },
@@ -96,6 +97,8 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   // Spielerdaten: Mitgliederliste vom Browser-Skript – nur eine Datei für die Vorschau, übernommen wird erst nach Prüfung im Portal
   'eingang:tco POST /sport/spielerdaten/eingang': { ohne: 'liefert nur die CSV-Datei für die Vorschau; das wartende Portal-Fenster zeigt sie an, übernommen wird erst nach Prüfung' },
   'eingang:tco POST /schluessel/quittung': { aufgabe: 'SCHLUESSEL' },
+  // Themenparkplatz: Verantwortlicher meldet über seinen persönlichen Link Stand und Anmerkung
+  'eingang:tco POST /vorstand/aufgabe': { ohne: 'Stand und Anmerkung stehen unveränderlich im Verlauf des Themas; „erledigt“ meldet die E-Mail an den Betreuer, Überfälliges steht ohnehin im Arbeitsvorrat (VS_SCHRITT)' },
   'eingang:tco POST /platz/registrierung': { aufgabe: ['REG_MITGLIED', 'REGISTRIERUNG'] },
   'eingang:tco POST /platz/registrierung/pruefen': { ohne: 'nur Suche im Bestand, es wird nichts angelegt' },
   'eingang:tco POST /platz/registrierung/schnell': { ohne: 'verschickt nur den Einladungslink – das Ereignis ist die Annahme (POST /einladung)' },
@@ -124,6 +127,9 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'selbst:tco POST /gutscheine/meine/bestellen': { ohne: 'Bestellung mit Überweisung: die Rechnung im Hintergrund erscheint im Bankimport (Rechnungsnummer im Verwendungszweck), mit der Zuordnung wird der Gutschein gültig – unbezahlte sieht die Verwaltung unter Gutscheine' },
   'selbst:tco POST /gutscheine/meine/einloesen': { ohne: 'die Person löst den eigenen Gutschein ein – verrechnet wird automatisch mit ihren Hallenrechnungen, die Verwaltung muss nichts tun' },
   'meldung:tco POST /arbeitsstunden/meine/:id/loeschen': { ohne: 'das Mitglied zieht die eigene, noch nicht bestätigte Meldung zurück – der Eintrag im Arbeitsvorrat entfällt damit' },
+  'selbst:tco POST /vorstand/meine/schritte/:id/status': { ohne: 'Stand der eigenen Aufgabe – steht im Verlauf des Themas, „erledigt“ meldet die E-Mail an den Betreuer; Überfälliges steht im Arbeitsvorrat (VS_SCHRITT)' },
+  'selbst:tco POST /vorstand/meine/schritte/:id/anmerkungen': { ohne: 'Anmerkung zur eigenen Aufgabe – steht unveränderlich im Verlauf des Themas, das der Vorstand dort liest' },
+  'selbst:tco POST /vorstand/meine/schritte/:id/anlagen': { ohne: 'Datei zur eigenen Aufgabe – steht beim Thema und als Eintrag im Verlauf' },
   'selbst:tco POST /jt/meine/freigeben': { aufgabe: 'JT' },
   'selbst:tco POST /jt/meine/oeffnung': { aufgabe: 'JT' },
   'selbst:tco POST /jt/meine/zeiten': { ohne: 'Erfassung der eigenen Zeiten – das Ereignis ist die Freigabe des Monats' },

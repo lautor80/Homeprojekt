@@ -28,6 +28,9 @@ import {
   sitzungChecklisteZuordnen, sitzungSchrittAbhaken,
 } from './gv.js';
 import { ketteVonTop, punkteZurAuswahl, themaVerketten, topLoesen, topVerketten } from './verlauf.js';
+import { anmerkungenLesen, verlaufPruefen } from './anmerkungen.js';
+import { darfSchritte, mitLinks, offeneZaehlen, schritteLesen } from './schritte.js';
+import { schritteRoutes } from './schritte-routes.js';
 import { appAktiv } from '../../../../server/src/funktionsschalter.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { DIAGRAMME, katalog, TABELLEN } from '../praesentation/bausteine.js';
@@ -44,6 +47,8 @@ import { FESTWERTE_MAX, LAYOUTS, type FolieDaten } from '../praesentation/layout
  *  - tco.vorstand:approve  Protokolle freigeben und die Freigabe zurücknehmen
  *  - tco.vorstand:folie    „Folie generieren“: PowerPoint-Folien aus einem Tagesordnungspunkt (praesentation/folie.ts)
  * Themenparkplatz: Themen einreichen und eigene ändern mit display; fremde ändern, zuordnen und wieder parken mit edit.
+ * Anmerkungen (unveränderlich) schreibt jeder mit display; Checklistenschritte verwaltet der Einreicher oder wer edit hat.
+ *  - tco.vorstand:helfer   „Meine Aufgaben“: nur die zugewiesenen Schritte, Status, Anmerkungen, Anlagen (schritte-routes.ts)
  */
 export { P_VS };
 
@@ -103,7 +108,7 @@ const eintragSchema = z.object({
 const themaSchema = z.object({
   titel: z.string().trim().min(1, 'Bitte das Thema benennen.').max(200), beschreibung: text(100_000),
   prioritaet: z.coerce.number().int().min(1).max(3).default(2).transform((p) => p as 1 | 2 | 3), einreicher: text(120),
-  von: datum, bis: datum,
+  von: datum, bis: datum, helfer_info: text(2000),
 });
 const linkSchema = z.object({ url: z.string().trim().min(1, 'Bitte die Adresse angeben.').max(2000), bezeichnung: z.string().max(200).nullish() });
 const dateienSchema = z.array(z.object({ name: z.string().trim().min(1).max(250), data: z.string() })).min(1, 'Bitte mindestens eine Datei wählen.').max(500);
@@ -137,6 +142,8 @@ export async function vorstandRoutes(app: FastifyInstance) {
       status_text: STATUS_TEXT, teilnahme_text: TEILNAHME_TEXT, ...rechte(req),
       // Themenparkplatz: Anzahl geparkter Themen, davon verspätet (Zeitraum begonnen) und bald fällig (Beginn in 30 Tagen)
       themen: themenZaehlen(await themenLesen(DB, { offen: true, stichtag: heute() })),
+      // Checklistenschritte der Themen (Aufgaben): offen, davon überfällig – zählen zu „Offene Aufgaben“
+      schritte: await offeneZaehlen(DB, heute()),
     };
   });
 
@@ -147,7 +154,9 @@ export async function vorstandRoutes(app: FastifyInstance) {
 
   app.get('/vorstand/aufgaben', lesen, async (req) => {
     const q = z.object({ offen: z.enum(['0', '1']).optional() }).parse(req.query);
-    return { aufgaben: await aufgabenLesen(DB, { offen: q.offen === '1' }) };
+    // dazu die Checklistenschritte der Themen – sie sind die Aufgaben aus dem Themenparkplatz
+    const schritte = await schritteLesen(DB, { offen: q.offen === '1', stichtag: heute() });
+    return { aufgaben: await aufgabenLesen(DB, { offen: q.offen === '1' }), schritte: can(req, P_VS.edit) ? await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute()) : schritte };
   });
 
   app.put('/vorstand/einstellungen', pflege, async (req) => {
@@ -524,9 +533,16 @@ export async function vorstandRoutes(app: FastifyInstance) {
     };
   });
 
+  /** Thema mit Checklistenschritten, Anmerkungen (Verlauf) und Prüfung der Hash-Kette */
   app.get('/vorstand/themen/:id', lesen, async (req) => {
     const { id } = pId.parse(req.params);
-    return themaLesen(DB, id, req.user?.id ?? null, heute());
+    const t = await themaLesen(DB, id, req.user?.id ?? null, heute());
+    const darf = await darfSchritte(DB, id, person(req));
+    const schritte = await schritteLesen(DB, { themaIds: [id], stichtag: heute() });
+    return {
+      ...t, schritte: darf ? await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute()) : schritte, schritte_pflege: darf,
+      anmerkungen: await anmerkungenLesen(DB, id, { userId: req.user?.id ?? null }), pruefung: await verlaufPruefen(DB, id),
+    };
   });
 
   /** Thema einreichen – samt Anlagen (Dateien und Links) */
@@ -552,8 +568,8 @@ export async function vorstandRoutes(app: FastifyInstance) {
 
   app.post('/vorstand/themen/:id/abschliessen', lesen, async (req) => {
     const { id } = pId.parse(req.params);
-    const b = z.object({ abgeschlossen: z.boolean(), grund: text(500) }).parse(req.body);
-    await change(req, (tx) => themaAbschliessen(tx, id, b.abgeschlossen, b.grund ?? null, person(req)), { action: 'VS_THEMA', reason: b.grund ?? null });
+    const b = z.object({ abgeschlossen: z.boolean(), grund: text(500), offene_entfallen: z.boolean().default(false) }).parse(req.body);
+    await change(req, (tx) => themaAbschliessen(tx, id, b.abgeschlossen, b.grund ?? null, person(req), { offeneEntfallen: b.offene_entfallen }), { action: 'VS_THEMA', reason: b.grund ?? null });
     return { text: b.abgeschlossen ? 'Thema abgeschlossen.' : 'Thema wieder geparkt.' };
   });
 
@@ -620,6 +636,9 @@ export async function vorstandRoutes(app: FastifyInstance) {
     const r = await change(req, (tx) => topParken(tx, id, { prioritaet: b.prioritaet ?? 2, von: b.von ?? '', bis: b.bis ?? '' }, { name: wer(req), userId: req.user?.id ?? null }), { action: 'VS_THEMA' });
     return { ...r, text: `In den Themenparkplatz verschoben – ${r.ergebnis === 'ENTFERNT' ? 'aus der Tagesordnung entfernt' : 'der Punkt ist als vertagt markiert'}.` };
   });
+
+  // ---------------------------------------------------------------- Checklistenschritte, Anmerkungen, Helfer, Link
+  await schritteRoutes(app);
 
   // ---------------------------------------------------------------- Verlauf über mehrere Sitzungen (Kette)
   /** Punkte anderer Sitzungen zum Verketten (gleichnamige zuerst); top = Punkt bzw. thema = Thema, für das gewählt wird */

@@ -64,21 +64,51 @@ export interface Uebersicht {
   status_text: Record<Status, string>; teilnahme_text: Record<Teilnahme, string>; pflege: boolean; freigabe: boolean;
   /** Themenparkplatz: geparkte Themen, davon verspätet (Beginn erreicht) und bald fällig (Beginn in 30 Tagen) */
   themen: { geparkt: number; verspaetet: number; bald: number };
+  /** Checklistenschritte der Themen: offen, davon überfällig */
+  schritte: { offen: number; ueberfaellig: number };
 }
 export interface BeschlussZeile extends Eintrag { sitzung_id: number; sitzung_nr: string; sitzung_titel: string; datum: string; top: string }
 export interface AufgabeZeile extends Eintrag { sitzung_id: number; sitzung_nr: string; datum: string; top: string; stand: Stand }
 
 // ---------------------------------------------------------------- Themenparkplatz
 export type ThemaStand = 'GEPARKT' | 'EINGEPLANT' | 'BESPROCHEN' | 'ABGESCHLOSSEN';
-export interface ThemaAnlage { id: number; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null }
+export interface ThemaAnlage { id: number; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; schritt_id: number | null }
 export interface Thema {
   id: number; titel: string; beschreibung: string | null; prioritaet: 1 | 2 | 3; prioritaet_text: string;
-  einreicher: string; eigenes: boolean; von: string; bis: string;
+  einreicher: string; eigenes: boolean; von: string; bis: string; helfer_info: string | null;
+  schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean; frist: 'VERSPAETET' | 'BALD' | null;
   sitzung: { id: number; nr: string; datum: string; status: Status; top_id: number | null; vertagt: boolean } | null;
   abgeschlossen_am: string | null; abgeschlossen_von: string | null; abschluss_grund: string | null;
   anlagen: ThemaAnlage[]; kette: number | null; verlauf?: VerlaufPunkt[]; erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
 }
+// ---------------------------------------------------------------- Checklistenschritte und Anmerkungen (Themenparkplatz)
+export type SchrittStatus = 'OFFEN' | 'IN_ARBEIT' | 'ERLEDIGT' | 'ENTFAELLT';
+export type SchrittArt = 'VORSTAND' | 'HELFER' | 'EXTERN';
+export interface SchrittAnlage { id: number; dateiname: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null }
+export interface Schritt {
+  id: number; thema_id: number; thema_titel: string; pos: number; titel: string; beschreibung: string | null;
+  art: SchrittArt; art_text: string; adrnr: string | null; verantwortlich: string; login: boolean;
+  betreuer: string | null; faellig: string | null; status: SchrittStatus; status_text: string; frist: 'UEBERFAELLIG' | 'BALD' | null;
+  erledigt_am: string | null; erledigt_von: string | null; sitzung: { id: number; nr: string } | null; beschluss: string | null; vorlage_id: number | null;
+  anlagen: SchrittAnlage[]; benachrichtigt_am: string | null;
+  link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;
+}
+export interface Anmerkung {
+  id: number; thema_id: number; schritt_id: number | null; schritt_titel: string | null;
+  art: 'NOTIZ' | 'SYSTEM' | 'KORREKTUR' | 'RUECKNAHME'; sichtbarkeit: 'INTERN' | 'GETEILT'; text: string; bezug_id: number | null;
+  weg: 'PORTAL' | 'LINK' | 'SYSTEM'; erstellt_am: string; erstellt_von: string; zurueckgenommen: boolean; korrekturen: number[]; eigene?: boolean;
+}
+export interface Pruefung { ok: boolean; anzahl: number; fehler_ab: number | null }
+export interface ThemaDetail extends Thema { schritte: Schritt[]; schritte_pflege: boolean; anmerkungen: Anmerkung[]; pruefung: Pruefung }
+export interface PersonWahl { adrnr: string; name: string; login: boolean; rolle?: string | null }
+export const SCHRITT_STATUS_TEXT: Record<SchrittStatus, string> = { OFFEN: 'offen', IN_ARBEIT: 'in Arbeit', ERLEDIGT: 'erledigt', ENTFAELLT: 'entfällt' };
+export const SCHRITT_STATE: Record<SchrittStatus, 'None' | 'Information' | 'Positive' | 'Indication05'> = {
+  OFFEN: 'None', IN_ARBEIT: 'Information', ERLEDIGT: 'Positive', ENTFAELLT: 'Indication05',
+};
+/** Datum und Uhrzeit für den Verlauf: „08.12.2026 09:22“ */
+export const zeitpunkt = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+
 export interface ThemenDaten { themen: Thema[]; vorstand: string[]; ich: string; pflege: boolean; freigabe: boolean }
 export const PRIO_STATE: Record<number, 'Negative' | 'Critical' | 'None'> = { 1: 'Negative', 2: 'Critical', 3: 'None' };
 export const THEMA_STATE: Record<ThemaStand, 'None' | 'Information' | 'Positive' | 'Indication05'> = {

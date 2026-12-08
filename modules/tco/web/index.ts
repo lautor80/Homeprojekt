@@ -30,6 +30,7 @@ import { BuchungssperreWaechter } from './platz/Buchungssperre';
 import { Instandhaltung, InstandhaltungKapitel, InstandhaltungPaperless } from './instandhaltung/Instandhaltung';
 import { Hallenschluessel, SchluesselKapitel } from './schluessel/Hallenschluessel';
 import { SchluesselQuittung } from './schluessel/SchluesselQuittung';
+import { AufgabeLink } from './vorstand/AufgabeLink';
 import { MahnKapitel, Mahnwesen } from './mahnung/Mahnwesen';
 import { Datenauskunft, DatenauskunftKapitel } from './datenauskunft/Datenauskunft';
 import { Datenquellen } from './werte/Datenquellen';
@@ -67,6 +68,7 @@ const Anmeldematrix = nachSeite(() => import('./mannschaftsmeldung/Anmeldematrix
 const SpielpartnerFinden = nachSeite(() => import('./spielpartner/SpielpartnerFinden'), 'SpielpartnerFinden');
 const Arbeitsstunden = nachSeite(() => import('./arbeitsstunden/Arbeitsstunden'), 'Arbeitsstunden');
 const MeineArbeitsstunden = nachSeite(() => import('./arbeitsstunden/MeineArbeitsstunden'), 'MeineArbeitsstunden');
+const MeineAufgaben = nachSeite(() => import('./vorstand/MeineAufgaben'), 'MeineAufgaben');
 const Gutscheine = nachSeite(() => import('./gutschein/Gutscheine'), 'Gutscheine');
 const MeineGutscheine = nachSeite(() => import('./gutschein/MeineGutscheine'), 'MeineGutscheine');
 const Turniere = nachSeite(() => import('./turnier/Turniere'), 'Turniere');
@@ -233,6 +235,7 @@ const mod: WebModule = {
             { text: 'Meine Zeiten', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
             // Pflicht-Arbeitsstunden: eigener Stand und eigene Meldungen (die Verwaltung steht unter Mitglieder → Arbeitsstunden)
             { text: 'Meine Arbeitsstunden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },
+            { text: 'Meine Aufgaben', icon: 'task', path: '/tco/meine-aufgaben', permission: 'tco.vorstand:helfer|tco.vorstand:display' },
             { text: 'Schaden melden', icon: 'camera', path: '/tco/schaden', permission: 'tco.schaden:melden' },
             { text: 'Mannschaftsmeldung', icon: 'survey', path: '/tco/mannschaftsmeldung', permission: 'tco.mannschaftsmeldung:melden' },
             { text: 'Trainingsplan', icon: 'appointment-2', path: '/tco/mein-trainingsplan', permission: 'tco.trainingsplan:display' },
@@ -389,6 +392,7 @@ const mod: WebModule = {
     { path: '/tco/spielpartner', component: SpielpartnerFinden, permission: 'tco.spielpartner:edit' },
     { path: '/tco/arbeitsstunden', component: Arbeitsstunden, permission: 'tco.arbeitsstunden:display' },
     { path: '/tco/meine-arbeitsstunden', component: MeineArbeitsstunden, permission: 'tco.arbeitsstunden:melden' },
+    { path: '/tco/meine-aufgaben', component: MeineAufgaben, permission: 'tco.vorstand:helfer|tco.vorstand:display' },
     { path: '/tco/anmeldematrix', component: Anmeldematrix, permission: 'tco.anmeldematrix:display' },
     { path: '/tco/teilnehmer', component: Teilnehmer, permission: 'tco.teilnehmer:display' },
     { path: '/tco/upload', component: Upload, permission: 'tco.upload:execute' },
@@ -426,7 +430,7 @@ const mod: WebModule = {
   // QR-Code an der Anlage: nach der Anmeldung direkt zum vorbelegten Formular
   // Einladungslink einer Veranstaltung (/tco/kalender?veranstaltung=…): nach der Anmeldung direkt dorthin
   // QR-Code am Zähler (/tco/zaehler/erfassen?zaehler=…): nach der Anmeldung direkt zur Erfassung
-  nachAnmeldung: ['/tco/schaden', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit', '/tco/meine-gutscheine'],
+  nachAnmeldung: ['/tco/schaden', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit', '/tco/meine-gutscheine', '/tco/meine-aufgaben'],
   oeffentlich: [
     { pfad: '/beitritt', component: Beitritt },
     { pfad: '/schnuppertraining', component: Schnuppertraining },
@@ -435,6 +439,7 @@ const mod: WebModule = {
     { pfad: '/schluessel-quittung', component: SchluesselQuittung },
     // Rückkehr von der Bezahlseite (SumUp, PayPal) – auch ohne gültige Sitzung
     { pfad: '/zahlung-ergebnis', component: ZahlungErgebnis },
+    { pfad: '/aufgabe', component: AufgabeLink },
     { pfad: '/turnier', component: TurnierAnmeldung },
     { pfad: '/turnier-live', component: TurnierLive },
     { pfad: '/turnier-mein', component: TurnierMein },
@@ -483,6 +488,7 @@ const mod: WebModule = {
     { text: 'Spielpartner finden', subtitle: 'Gesuch aufgeben, zusagen, passende Spieler für Einzel und Doppel finden', icon: 'collaborate', path: '/tco/spielpartner', permission: 'tco.spielpartner:edit' },
     { text: 'Geburtstage und Jubiläen', subtitle: 'Runde Geburtstage, Vereinsjubiläen, Ehrungen – Liste, CSV, Druck', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
     { text: 'Meine Arbeitsstunden', subtitle: 'Stand des Jahres sehen und geleistete Stunden melden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },
+    { text: 'Meine Aufgaben', subtitle: 'Aufgaben für den Vorstand: Stand melden, Anmerkungen und Dateien', icon: 'task', path: '/tco/meine-aufgaben', permission: 'tco.vorstand:helfer' },
     { text: 'Meine Gutscheine', subtitle: 'Guthaben sehen und Gutscheine einlösen', icon: 'wallet', path: '/tco/meine-gutscheine', permission: 'tco.gutschein:einloesen' },
     { text: 'Gutscheine', subtitle: 'Gutscheine und Zehnerkarten für die Halle ausstellen', icon: 'tags', path: '/tco/gutscheine', permission: 'tco.gutschein:display' },
     { text: 'Arbeitsstunden', subtitle: 'Pflichtstunden je Jahr: Soll, Ist, Fehlstunden, Befreiungen, CSV', icon: 'time-account', path: '/tco/arbeitsstunden', permission: 'tco.arbeitsstunden:display' },

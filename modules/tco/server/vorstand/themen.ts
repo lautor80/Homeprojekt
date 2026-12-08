@@ -21,6 +21,8 @@ import { linkPruefen } from './format.js';
 import { ANLAGE_MAX, anlageAnlegen, linkAnlegen, topAnlegen } from './logik.js';
 import { sitzungNr } from './regeln.js';
 import { verlaufLesen, type VerlaufPunkt } from './verlauf.js';
+import { hatAnmerkungen, systemEintrag } from './anmerkungen.js';
+import { fortschrittJeThema, offeneAnzahl, offeneEntfallen } from './schritte.js';
 
 export type ThemaStand = 'GEPARKT' | 'EINGEPLANT' | 'BESPROCHEN' | 'ABGESCHLOSSEN';
 export const STAND_TEXT: Record<ThemaStand, string> = { GEPARKT: 'geparkt', EINGEPLANT: 'eingeplant', BESPROCHEN: 'besprochen', ABGESCHLOSSEN: 'abgeschlossen' };
@@ -28,10 +30,14 @@ export const PRIO_TEXT: Record<number, string> = { 1: 'hoch', 2: 'mittel', 3: 'n
 /** Anlagen je Thema zusammen */
 export const THEMA_ANLAGEN_MAX = 30 * 1024 * 1024;
 
-export interface ThemaAnlage { id: number; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null }
+export interface ThemaAnlage { id: number; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; schritt_id: number | null }
 export interface Thema {
   id: number; titel: string; beschreibung: string | null; prioritaet: 1 | 2 | 3; prioritaet_text: string;
   einreicher: string; eigenes: boolean; von: string; bis: string;
+  /** Kurzinfo für Helfer (die Beschreibung sehen nur Vorstand und Pflege) */
+  helfer_info: string | null;
+  /** Checklistenschritte: gesamt (ohne „entfällt“), erledigt, offen, davon überfällig */
+  schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean;
   /** geparkt und der Besprechungszeitraum beginnt in höchstens 30 Tagen (BALD) bzw. hat schon begonnen (VERSPAETET) */
   frist: ThemaFrist;
@@ -43,7 +49,7 @@ export interface Thema {
   kette: number | null; verlauf?: VerlaufPunkt[];
   erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
 }
-export interface ThemaEingabe { titel: string; beschreibung?: string | null; prioritaet: 1 | 2 | 3; einreicher?: string | null; von: string; bis: string }
+export interface ThemaEingabe { titel: string; beschreibung?: string | null; prioritaet: 1 | 2 | 3; einreicher?: string | null; von: string; bis: string; helfer_info?: string | null }
 
 const leer = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
 const zeit = (z: unknown) => (z ? new Date(z as string).toISOString() : null);
@@ -106,7 +112,9 @@ const THEMA_FROM = (db: Db) => db`
   left join tco.vs_sitzungen s on s.id = coalesce(t.sitzung_id, th.zuletzt_sitzung_id)
   left join tco.kal_events e on e.id = s.event_id`;
 
-function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: string | null, stichtag: string): Thema {
+const OHNE_SCHRITTE = { gesamt: 0, erledigt: 0, offen: 0, ueberfaellig: 0 };
+
+function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: string | null, stichtag: string, schritte = OHNE_SCHRITTE): Thema {
   const topStatus = (r.top_status as 'OFFEN' | 'ERLEDIGT' | 'VERTAGT' | null) ?? null;
   const stand = themaStand({ abgeschlossen: !!r.abgeschlossen_am, top_status: topStatus });
   const prio = Number(r.prioritaet) as 1 | 2 | 3;
@@ -114,6 +122,7 @@ function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: st
   return {
     id: Number(r.id), titel: r.titel as string, beschreibung: (r.beschreibung as string) ?? null, prioritaet: prio, prioritaet_text: PRIO_TEXT[prio],
     einreicher: r.einreicher as string, eigenes: !!userId && r.einreicher_user === userId, von: r.von as string, bis,
+    helfer_info: (r.helfer_info as string) ?? null, schritte_stand: schritte,
     stand, stand_text: STAND_TEXT[stand], ueberfaellig: stand === 'GEPARKT' && bis < stichtag, frist: themaFrist({ stand, von: r.von as string }, stichtag),
     sitzung: r.s_id ? {
       id: Number(r.s_id), nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd), r.s_reihe as string), datum: r.s_datum as string, status: r.s_status as string,
@@ -128,10 +137,10 @@ function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: st
 async function anlagenLesen(db: Db, ids: number[]): Promise<Map<number, ThemaAnlage[]>> {
   const m = new Map<number, ThemaAnlage[]>();
   if (!ids.length) return m;
-  for (const a of await db`select id, thema_id, dateiname, mime, groesse, url, erstellt_am, erstellt_von from tco.vs_themen_anlagen where thema_id = any(${ids}) order by id`) {
+  for (const a of await db`select id, thema_id, dateiname, mime, groesse, url, erstellt_am, erstellt_von, schritt_id from tco.vs_themen_anlagen where thema_id = any(${ids}) order by id`) {
     const l = m.get(Number(a.thema_id)) ?? [];
     l.push({ id: Number(a.id), dateiname: a.dateiname as string, mime: a.mime as string, groesse: Number(a.groesse), url: (a.url as string) ?? null,
-      erstellt_am: zeit(a.erstellt_am)!, erstellt_von: (a.erstellt_von as string) ?? null });
+      erstellt_am: zeit(a.erstellt_am)!, erstellt_von: (a.erstellt_von as string) ?? null, schritt_id: a.schritt_id == null ? null : Number(a.schritt_id) });
     m.set(Number(a.thema_id), l);
   }
   return m;
@@ -144,8 +153,10 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
      where (${o.ids ?? null}::int[] is null or th.id = any(${o.ids ?? null}::int[]))
        and (${!!o.offen}::boolean = false or (th.abgeschlossen_am is null and (t.id is null or t.status <> 'ERLEDIGT')))
      order by (th.abgeschlossen_am is not null), (t.status is not distinct from 'ERLEDIGT'), th.prioritaet, th.bis, th.id`;
-  const anl = await anlagenLesen(db, rows.map((r) => Number(r.id)));
-  return rows.map((r) => themaAus(r, anl.get(Number(r.id)) ?? [], o.userId ?? null, o.stichtag));
+  const ids = rows.map((r) => Number(r.id));
+  const anl = await anlagenLesen(db, ids);
+  const fs = await fortschrittJeThema(db, ids, o.stichtag);
+  return rows.map((r) => themaAus(r, anl.get(Number(r.id)) ?? [], o.userId ?? null, o.stichtag, fs.get(Number(r.id))));
 }
 
 export async function themaLesen(db: Db, id: number, userId: string | null, stichtag: string): Promise<Thema> {
@@ -190,8 +201,9 @@ async function themaFuerAenderung(tx: Db, id: number, o: { userId: string | null
 export async function themaAnlegen(tx: Db, e: ThemaEingabe, wer: { name: string; userId: string | null }): Promise<number> {
   zeitraumPruefen(e.von, e.bis);
   const [r] = await tx`
-    insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, erstellt_von, geaendert_von)
-    values (${e.titel.trim()}, ${leer(e.beschreibung)}, ${e.prioritaet}, ${leer(e.einreicher) ?? wer.name}, ${wer.userId}, ${e.von}, ${e.bis}, ${wer.name}, ${wer.name})
+    insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, helfer_info, erstellt_von, geaendert_von)
+    values (${e.titel.trim()}, ${leer(e.beschreibung)}, ${e.prioritaet}, ${leer(e.einreicher) ?? wer.name}, ${wer.userId}, ${e.von}, ${e.bis}, ${leer(e.helfer_info)},
+            ${wer.name}, ${wer.name})
     returning id`;
   return Number(r.id);
 }
@@ -200,15 +212,27 @@ export async function themaAendern(tx: Db, id: number, e: ThemaEingabe, wer: { n
   await themaFuerAenderung(tx, id, wer);
   zeitraumPruefen(e.von, e.bis);
   await tx`update tco.vs_themen set titel = ${e.titel.trim()}, beschreibung = ${leer(e.beschreibung)}, prioritaet = ${e.prioritaet},
-                                    einreicher = coalesce(${leer(e.einreicher)}, einreicher), von = ${e.von}, bis = ${e.bis},
+                                    einreicher = coalesce(${leer(e.einreicher)}, einreicher), von = ${e.von}, bis = ${e.bis}, helfer_info = ${leer(e.helfer_info)},
                                     geaendert_am = now(), geaendert_von = ${wer.name}
             where id = ${id}`;
 }
 
-/** abschließen ohne Sitzung (erledigt oder zurückgezogen) bzw. wieder öffnen */
-export async function themaAbschliessen(tx: Db, id: number, zu: boolean, grund: string | null, wer: { name: string; userId: string | null; alle: boolean }) {
+/**
+ * abschließen ohne Sitzung (erledigt oder zurückgezogen) bzw. wieder öffnen. Offene Checklistenschritte verhindern den
+ * Abschluss – außer sie sollen dabei auf „entfällt“ gesetzt werden (offeneEntfallen). Beides steht im Verlauf.
+ */
+export async function themaAbschliessen(tx: Db, id: number, zu: boolean, grund: string | null, wer: { name: string; userId: string | null; alle: boolean },
+  o: { offeneEntfallen?: boolean } = {}) {
   const t = await themaFuerAenderung(tx, id, wer);
   if (zu && t.top_status === 'OFFEN') throw new BusinessError('Das Thema ist in einer Sitzung eingeplant – dort abschließen oder erst wieder parken.');
+  if (zu) {
+    const offen = await offeneAnzahl(tx, id);
+    if (offen && !o.offeneEntfallen) {
+      throw new BusinessError(`Es ${offen === 1 ? 'ist noch ein Schritt' : `sind noch ${offen} Schritte`} offen – erst erledigen oder auf „entfällt“ setzen.`, 409);
+    }
+    if (offen) await offeneEntfallen(tx, id, wer);
+  }
+  await systemEintrag(tx, id, zu ? `Thema abgeschlossen${leer(grund) ? `: ${leer(grund)}` : ''}` : 'Thema wieder geöffnet (geparkt)', wer);
   await tx`update tco.vs_themen set abgeschlossen_am = case when ${zu} then now() end, abgeschlossen_von = ${zu ? wer.name : null}, abschluss_grund = ${zu ? leer(grund) : null},
                                     geaendert_am = now(), geaendert_von = ${wer.name} where id = ${id}`;
 }
@@ -217,26 +241,31 @@ export async function themaAbschliessen(tx: Db, id: number, zu: boolean, grund: 
 export async function themaLoeschen(tx: Db, id: number, wer: { name: string; userId: string | null; alle: boolean }) {
   const t = await themaFuerAenderung(tx, id, wer);
   if (t.top_id || t.zuletzt_sitzung_id) throw new BusinessError('Das Thema war schon in einer Sitzung – statt löschen bitte abschließen.');
+  const [s] = await tx`select 1 from tco.vs_schritte where thema_id = ${id} limit 1`;
+  if (s || await hatAnmerkungen(tx, id)) throw new BusinessError('Zum Thema gibt es schon Schritte oder Anmerkungen – statt löschen bitte abschließen.');
   await tx`delete from tco.vs_themen where id = ${id}`;
 }
 
 // ---------------------------------------------------------------- Anlagen
 
 export async function themaAnlageAnlegen(tx: Db, id: number, a: { dateiname: string; mime: string; inhalt: Buffer } | { url: string; bezeichnung?: string | null },
-  wer: { name: string; userId: string | null; alle: boolean }) {
-  await themaFuerAenderung(tx, id, wer);
+  wer: { name: string; userId: string | null; alle: boolean }, o: { schritt_id?: number | null; ohnePruefung?: boolean } = {}) {
+  // ohnePruefung: Anlage eines Helfers zu seinem Schritt (die Zuständigkeit hat der Aufrufer geprüft)
+  if (!o.ohnePruefung) await themaFuerAenderung(tx, id, wer);
+  const schritt = o.schritt_id ?? null;
   if ('url' in a) {
     const url = linkPruefen(a.url);
     if (!url) throw new BusinessError('Bitte eine vollständige Web-Adresse angeben, z. B. https://www.tc-oberthal.de/…');
     const name = (a.bezeichnung ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || new URL(url).hostname.replace(/^www\./, '');
-    await tx`insert into tco.vs_themen_anlagen (thema_id, dateiname, mime, groesse, url, erstellt_von) values (${id}, ${name}, 'text/uri-list', 0, ${url}, ${wer.name})`;
+    await tx`insert into tco.vs_themen_anlagen (thema_id, dateiname, mime, groesse, url, erstellt_von, schritt_id) values (${id}, ${name}, 'text/uri-list', 0, ${url}, ${wer.name}, ${schritt})`;
     return;
   }
   if (a.inhalt.length > ANLAGE_MAX) throw new BusinessError(`„${a.dateiname}“ ist zu groß (höchstens ${ANLAGE_MAX / 1024 / 1024} MB je Datei).`);
   const [s] = await tx`select coalesce(sum(groesse), 0)::bigint as g from tco.vs_themen_anlagen where thema_id = ${id}`;
   if (Number(s.g) + a.inhalt.length > THEMA_ANLAGEN_MAX) throw new BusinessError(`Die Anlagen des Themas wären zusammen größer als ${THEMA_ANLAGEN_MAX / 1024 / 1024} MB.`);
   const name = a.dateiname.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200);
-  await tx`insert into tco.vs_themen_anlagen (thema_id, dateiname, mime, groesse, inhalt, erstellt_von) values (${id}, ${name}, ${a.mime}, ${a.inhalt.length}, ${a.inhalt}, ${wer.name})`;
+  await tx`insert into tco.vs_themen_anlagen (thema_id, dateiname, mime, groesse, inhalt, erstellt_von, schritt_id) values (${id}, ${name}, ${a.mime}, ${a.inhalt.length}, ${a.inhalt}, ${wer.name}, ${schritt})`;
+  if (schritt) await systemEintrag(tx, id, `Anlage „${name}“ zum Schritt hinzugefügt`, wer, { schritt_id: schritt, sichtbarkeit: 'GETEILT' });
 }
 
 export async function themaAnlageLoeschen(tx: Db, id: number, aid: number, wer: { name: string; userId: string | null; alle: boolean }) {
