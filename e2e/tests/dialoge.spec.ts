@@ -1,17 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
+import { alsAdminAnmelden } from './hilfen';
 
 /**
  * Dialoge auf dem Handy (web/src/styles.css „Dialoge auf dem Handy“): bis 600 px Breite füllt jeder Dialog den Bildschirm
  * (wie Fiori), am Rechner bleibt er ein Fenster in der Breite, die die App vorgibt. Geprüft an „Rolle anlegen“.
  * Läuft mit leerer Datenbank (siehe rauchtest.spec.ts).
  */
-const ADMIN = { username: 'admin', password: 'Rauchtest-geheim-2026' };
-const kopf = { 'x-portal-request': '1' };
 
 async function rolleAnlegen(page: Page) {
-  await page.request.post('/api/setup', { data: { orgName: 'Testverein', username: ADMIN.username, displayName: 'Admin Rauchtest', password: ADMIN.password }, headers: kopf });
-  const r = await page.request.post('/api/auth/login', { data: ADMIN, headers: kopf });
-  expect(r.status(), await r.text()).toBe(200);
+  await alsAdminAnmelden(page);
   await page.goto('/admin/rollen');
   await expect(page.locator('.portal-seite-laedt')).toHaveCount(0, { timeout: 20_000 });
   await page.locator('ui5-button:visible', { hasText: /Neu|Anlegen/ }).first().click();

@@ -29,8 +29,10 @@ function toolbarItems(actions: ReactNode) {
   const flat = aufloesen(actions);
   // Der Knopf „Importieren“ bleibt immer sichtbar: Bei wenig Platz (Laptop mit Seitenleiste, Tablet, Handy) wandern sonst
   // zuerst die hinteren Einträge ins „…“-Menü – die Ansichtsvarianten davor blieben stehen und der Import war nicht mehr zu sehen.
+  // Ebenso die Hauptaktion (hervorgehobener Knopf, z. B. „Anlegen“) – wie bei Fiori wandert sie nie ins „…“-Menü.
+  const bleibt = (c: ReactNode) => isValidElement<{ design?: string }>(c) && (c.type === ImportKnopf || c.props.design === 'Emphasized');
   return flat.filter(Boolean).map((c, i) => (
-    <ToolbarItem key={i} overflowPriority={isValidElement(c) && c.type === ImportKnopf ? 'NeverOverflow' : 'Default'}>{c}</ToolbarItem>
+    <ToolbarItem key={i} overflowPriority={bleibt(c) ? 'NeverOverflow' : 'Default'}>{c}</ToolbarItem>
   ));
 }
 

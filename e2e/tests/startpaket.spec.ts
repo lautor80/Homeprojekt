@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { alsAdminAnmelden } from './hilfen';
 
 /**
  * Startpaket der Oberfläche (Geräte-Prüfung 08.12.2026): Seiten, Kapitel der Einstellungen, Abschnitte der Schnittstellen
@@ -9,14 +10,10 @@ import { test, expect, type Page } from '@playwright/test';
  *   - dass eine öffentliche Seite (Beitritt) ohne Anmeldung aufgeht.
  * Läuft mit leerer Datenbank (siehe rauchtest.spec.ts).
  */
-const ADMIN = { username: 'admin', password: 'Rauchtest-geheim-2026' };
-const kopf = { 'x-portal-request': '1' };
 const GRENZE = 1_000_000; // Bytes, ungepackt
 
 async function anmelden(page: Page) {
-  await page.request.post('/api/setup', { data: { orgName: 'Testverein', username: ADMIN.username, displayName: 'Admin Rauchtest', password: ADMIN.password }, headers: kopf });
-  const r = await page.request.post('/api/auth/login', { data: ADMIN, headers: kopf });
-  expect(r.status(), await r.text()).toBe(200);
+  await alsAdminAnmelden(page);
 }
 
 async function fertig(page: Page, was: string, fehler: string[]) {
