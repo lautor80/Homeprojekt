@@ -254,7 +254,9 @@ export interface HallePos {
  */
 export async function halleVorschlag(db: Db, faellig: string): Promise<{ pos: HallePos[]; excl: HallePos[] }> {
   const rows = await db`
-    select rgnr_txt, kunde, adrnr, betrag::float8 as betrag, status, versendet::text as versendet, einzug_ab::text as einzug_ab
+    select rgnr_txt, kunde, adrnr, betrag::float8 as betrag, status, versendet::text as versendet, einzug_ab::text as einzug_ab,
+           exists (select 1 from tco.oz_zahlungen z where z.ziel = 'RECHNUNG' and z.bezug = rgnr_txt and z.status in ('NEU', 'OFFEN')
+                    and z.angelegt_am > now() - interval '1 day') as online
       from tco.rgkopf
      where zahlart = 'LASTSCHRIFT' and laufid is null and status in ('1', '2', '3', '5')
      order by kunde, rgnr_txt`;
@@ -276,6 +278,8 @@ export async function halleVorschlag(db: Db, faellig: string): Promise<{ pos: Ha
     if (r.status === '1') meldung = 'Noch nicht gedruckt – die Rechnung ist die Vorabankündigung';
     else if (r.status === '5') meldung = 'Teilbezahlt – Rest bitte per Überweisung';
     else if (!(p.betrag > 0)) meldung = 'Kein Betrag zum Einzug';
+    // Online-Zahlung läuft gerade (Bezahlseite offen): nicht zusätzlich einziehen
+    else if (r.online) meldung = 'Online-Zahlung läuft gerade – nicht zusätzlich einziehen';
     else if (!mandat) meldung = grund;
     else if (!p.einzug_ab) meldung = 'Einzugstermin wurde nicht angekündigt – bitte Rechnung neu drucken';
     else if (p.einzug_ab > faellig) meldung = `Einzug angekündigt ab ${dat(p.einzug_ab)}`;

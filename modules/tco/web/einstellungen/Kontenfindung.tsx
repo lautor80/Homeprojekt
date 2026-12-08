@@ -19,6 +19,9 @@ const zu = {
   clubhaus: einstellungLink('tco', 'clubhaus'),
   verzehr: einstellungLink('tco', 'verzehr'),
   schluessel: einstellungLink('tco', 'hallenschluessel'),
+  online: einstellungLink('tco', 'onlinezahlung'),
+  gutscheine: '/tco/gutscheine',
+  produkte: '/tco/produkte?sicht=alle',
 };
 
 const QUELLEN: Quelle[] = [
@@ -67,6 +70,27 @@ const QUELLEN: Quelle[] = [
         { vorgang: 'Hallenschlüssel: Kasse', konto: c.kassenkonto, wo: 'Hallenschlüssel', ziel: zu.schluessel },
         ...(c.pfand?.kontoAusgabe ? [{ vorgang: 'Hallenschlüssel: Pfand bei Ausgabe', konto: c.pfand.kontoAusgabe, wo: 'Hallenschlüssel', ziel: zu.schluessel }] : []),
         ...(c.pfand?.kontoRueckgabe ? [{ vorgang: 'Hallenschlüssel: Pfand bei Rückgabe', konto: c.pfand.kontoRueckgabe, wo: 'Hallenschlüssel', ziel: zu.schluessel }] : []),
+      ];
+    },
+  },
+  {
+    // Gutscheine: Erlöskonto der Wertgutscheine; die Zehnerkarte hat ihres am Produkt (Produkte und Preise)
+    recht: 'tco.gutschein:display',
+    laden: async () => {
+      const e = await api.get<{ konto: string | null; zehnerkarte: { prod_key: string | null; text: string | null; konto: string | null } }>(`${TCO}/gutscheine/einstellung`);
+      return [
+        { vorgang: 'Gutscheine: Verkauf und Einlösung', konto: e.konto ?? '', wo: 'Gutscheine', ziel: zu.gutscheine },
+        { vorgang: `Zehnerkarte: Verkauf und Einlösung${e.zehnerkarte.prod_key ? ` (Produkt ${e.zehnerkarte.prod_key})` : ''}`, konto: e.zehnerkarte.konto ?? '', wo: 'Produkte und Preise', ziel: zu.produkte },
+      ];
+    },
+  },
+  {
+    recht: 'tco.onlinezahlung:admin',
+    laden: async () => {
+      const r = await api.get<{ cfg: { konto_sumup: string | null; konto_paypal: string | null } }>(`${TCO}/zahlung/einstellungen`);
+      return [
+        { vorgang: 'Online-Zahlung SumUp: Verrechnungskonto', konto: r.cfg.konto_sumup ?? '', wo: 'Online-Zahlung', ziel: zu.online },
+        { vorgang: 'Online-Zahlung PayPal: Verrechnungskonto', konto: r.cfg.konto_paypal ?? '', wo: 'Online-Zahlung', ziel: zu.online },
       ];
     },
   },

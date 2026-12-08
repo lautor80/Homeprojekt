@@ -58,3 +58,23 @@ test('Summe stimmt auf den Cent, auch bei krummen Preisen und Teilstunden', () =
   assert.deepEqual(z.map((x) => [x.art, x.menge, x.betrag]), [['STUNDEN', 1, 17.5], ['WERT', 23.6, 23.6]]);
   assert.equal(Math.round(z.reduce((s, x) => s + x.betrag, 0) * 100), Math.round((13.33 + 27.77) * 100), 'die Rechnung geht auf null');
 });
+
+test('Wertgutschein gilt für alles: auch manuelle Positionen (Pfand, Bälle) – Zehnerkarte nur für Hallenstunden', () => {
+  const gemischt: Position[] = [
+    { rgpos: 1, datum: '2027-01-10', minuten: 60, betrag: 20, abo: false, stunde: true },
+    { rgpos: 2, datum: '2027-01-11', minuten: 0, betrag: 30, abo: false, stunde: false },   // Schlüsselpfand
+    { rgpos: 3, datum: '2027-01-12', minuten: 60, betrag: 8, abo: false, stunde: false },   // Bälle: Menge ist keine Spielzeit
+  ];
+  assert.deepEqual(verrechnen(gemischt, [karte()]).map((x) => [x.menge, x.betrag]), [[1, 20]], 'Stunden nur auf die Buchung');
+  assert.deepEqual(verrechnen(gemischt, [wert({ rest: 100 })]).map((x) => x.betrag), [58], 'Wert auf alle Positionen');
+  assert.deepEqual(verrechnen(gemischt, [karte(), wert({ rest: 100 })]).map((x) => [x.art, x.betrag]), [['STUNDEN', 20], ['WERT', 38]]);
+});
+
+test('Wertgutschein: nie mehr als der Beleg – eine Gutschrift mindert, was offen ist', () => {
+  const mitGutschrift: Position[] = [
+    { rgpos: 1, datum: '2027-01-10', minuten: 60, betrag: 20, abo: false, stunde: true },
+    { rgpos: 2, datum: '2027-01-11', minuten: 0, betrag: -5, abo: false, stunde: false },
+  ];
+  assert.deepEqual(verrechnen(mitGutschrift, [wert()]).map((x) => x.betrag), [15], 'Rechnung geht auf 0, nicht ins Minus');
+  assert.deepEqual(verrechnen(mitGutschrift, [karte(), wert()]).map((x) => [x.art, x.betrag]), [['STUNDEN', 20]], 'die Stunde gilt voll, der Wert hat nichts mehr');
+});

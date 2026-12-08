@@ -432,4 +432,19 @@ export const TCO_JOBS: JobDef[] = [
         nuligaVereine(v?.nuliga_vereine as string | null));
     },
   },
+  {
+    id: 'tco.zahlung.pruefen',
+    text: 'Online-Zahlungen prüfen',
+    beschreibung: 'Fragt bei SumUp und PayPal den Stand aller Online-Zahlungen ab, die noch nicht abgeschlossen sind (z. B. weil der Käufer '
+      + 'die Bezahlseite geschlossen hat, bevor er zurückkam) – bezahlte werden gebucht und erledigt, nach 48 Stunden gilt eine Zahlung als abgelaufen.',
+    bereich: 'Einstellungen → Online-Zahlung',
+    standardPlan: { art: 'intervall', minuten: 10 },
+    recht: 'tco.onlinezahlung:display',
+    ausfuehren: async (ctx) => {
+      const { offeneNachpruefen } = await import('./zahlung/logik.js');
+      const r = await offeneNachpruefen({ log: (t) => ctx.log(t) });
+      if (!r.geprueft) return nichts(ctx, 'Keine offene Online-Zahlung.');
+      return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.`;
+    },
+  },
 ];

@@ -19,6 +19,7 @@ import '../jt/meine.css';
 import './platz.css';
 import { AboBewerbung } from './AboBewerbung';
 import { AushangInPlatzBuchen } from './Aushang';
+import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 // Farben der Preise wie im Wochenplan der Hallenpreise (portal-hpw__f0 … f4)
 import '../hallenpreise.css';
 
@@ -92,7 +93,7 @@ interface Abo {
 }
 interface AboTermin { datum: string; von: string; bis: string; storniert: boolean; stornierbar: boolean; stornierbar_bis: string | null; abgerechnet: boolean }
 interface Meine { ich: { name: string }; einzel: Einzel[]; abos: Abo[] }
-interface Rechnung { rgnr: string; jahr: number; betrag: number; datum: string | null; bezahlt: string | null; status: string; dokument: boolean; aktuell: boolean; entwurf: boolean; baum?: { titel: string; summe: number; positionen: { text: string; menge: string; betrag: number; storno: boolean }[] }[] }
+interface Rechnung { rgnr: string; jahr: number; betrag: number; datum: string | null; bezahlt: string | null; status: string; dokument: boolean; aktuell: boolean; entwurf: boolean; online_offen?: number | null; baum?: { titel: string; summe: number; positionen: { text: string; menge: string; betrag: number; storno: boolean }[] }[] }
 interface Entwurf { bid?: string; platz_id: number; datum: string; von: string; dauer: number; text: string }
 
 export const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -141,13 +142,14 @@ export function PreisAufschluesselung({ preis, kompakt = false }: { preis: Preis
 const dauerText = (m: number) => (m % 60 ? `${Math.floor(m / 60) ? `${Math.floor(m / 60)} Std. ` : ''}${m % 60} Min.` : `${m / 60} Std.`);
 
 export function PlatzBuchen() {
-  const [ansicht, setAnsicht] = useState<'kalender' | 'meine' | 'abo'>(() => (new URLSearchParams(window.location.search).get('ansicht') === 'abo' ? 'abo' : 'kalender'));
+  // ?ansicht=abo bzw. ?ansicht=meine&art=rechnung (Rückkehr von der Online-Zahlung)
+  const [ansicht, setAnsicht] = useState<'kalender' | 'meine' | 'abo'>(() => { const a = new URLSearchParams(window.location.search).get('ansicht'); return a === 'abo' || a === 'meine' ? a : 'kalender'; });
   // Absprung aus dem Arbeitsvorrat: ?datum=JJJJ-MM-TT
   const [datum, setDatum] = useState(() => { const d = new URLSearchParams(window.location.search).get('datum'); return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : isoHeute(); });
   const [tag, setTag] = useState<Tag | null>(null);
   const [filter, setFilter] = useState<'ALLE' | 'HALLE' | 'FREI'>('ALLE');
   const [meine, setMeine] = useState<Meine | null>(null);
-  const [art, setArt] = useState<'einzel' | 'abo' | 'rechnung'>('einzel');
+  const [art, setArt] = useState<'einzel' | 'abo' | 'rechnung'>(() => (new URLSearchParams(window.location.search).get('art') === 'rechnung' ? 'rechnung' : 'einzel'));
   // Meine Rechnungen: jüngste obenan, ältere als Baum nach Jahren
   const [rechnungen, setRechnungen] = useState<Rechnung[] | null>(null);
   const [rgPdf, setRgPdf] = useState<Rechnung | null>(null);
@@ -170,6 +172,8 @@ export function PlatzBuchen() {
       </div>
       <div className="portal-mz__dauer"><div className="portal-mz__dauer-min">{eur(r.betrag)}</div></div>
     </div>
+    {/* Online-Zahlung: offene, gestellte Rechnung sofort über SumUp bzw. PayPal bezahlen */}
+    {r.online_offen ? <div style={{ padding: '0.25rem 1rem 0.5rem' }}><JetztBezahlen ziel="RECHNUNG" bezug={r.rgnr} betrag={r.online_offen} onError={(t) => setError(t)} /></div> : null}
     {/* aktuelle Rechnung: alle Positionen als Baum – Gruppe mit Anzahl und Summe, darunter die Positionen */}
     {r.baum && (r.baum.length ? (
       <div className="portal-pb__rgbaum">

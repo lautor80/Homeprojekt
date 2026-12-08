@@ -1,0 +1,258 @@
+/**
+ * Integrationstest „Online-Zahlung“ (SumUp, PayPal) mit aufgezeichneten Antworten der Anbieter (kein Netz):
+ * Hallenrechnung bezahlen (Webhook als Anstoß, Betragsprüfung, FI-Buchung, Rechnung „bezahlt“), Teilnahmegebühr über PayPal
+ * (Rücksprung, Einziehen, Forderung „bezahlt“ ohne vorheriges Stellen), Zehnerkarte kaufen und verschenken (Code und PDF für
+ * den Käufer, Buchung auf das Erlöskonto des Produkts), Abbruch, Klärungsfall bei doppelter Zahlung, Einstellungen und Rechte.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
+process.env.DATABASE_URL = url;
+process.env.PORTAL_MODULES = 'tco';
+
+const { sql } = await import('../src/db.js');
+const { migrate } = await import('../src/migrate.js');
+const { activeModules } = await import('../src/modules.js');
+const { buildApp } = await import('../src/app.js');
+const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
+const { abrufUmleiten } = await import('../../modules/tco/server/zahlung/anbieter.js');
+const { offeneNachpruefen } = await import('../../modules/tco/server/zahlung/logik.js');
+
+let app: Awaited<ReturnType<typeof buildApp>>;
+function client() {
+  let cookie = '';
+  return async (method: string, path: string, payload?: unknown, o: { ohneKopf?: boolean } = {}) => {
+    const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: o.ohneKopf ? {} : { cookie, 'x-portal-request': '1' } });
+    const set = res.headers['set-cookie'];
+    if (set) cookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).join('; ');
+    const ct = String(res.headers['content-type'] ?? '');
+    return { status: res.statusCode, body: ct.includes('json') ? JSON.parse(res.body) : res.body, headers: res.headers, roh: res.rawPayload };
+  };
+}
+type Client = ReturnType<typeof client>;
+const admin = client();
+const fremd = client();
+let gustav: Client;
+const Z = '/api/m/tco/zahlung';
+const GUSTAV = '0000000881';
+const J = new Date().getFullYear();
+const RG = `${J}_951`, RG2 = `${J}_952`;
+
+// ---- Anbieter-Attrappe: SumUp-Checkouts und PayPal-Bestellungen im Speicher
+const sumup = new Map<string, { status: string; amount: number }>();
+const paypal = new Map<string, { status: string; value: string; capture?: string }>();
+let nr = 0;
+const antwort = (json: unknown, status = 200) => ({ status, text: async () => JSON.stringify(json) });
+abrufUmleiten(async (u, init) => {
+  const body = init.body?.startsWith('{') ? JSON.parse(init.body) : null;
+  if (u === 'https://api.sumup.com/v0.1/checkouts' && init.method === 'POST') {
+    const id = `chk-${++nr}`;
+    sumup.set(id, { status: 'PENDING', amount: body.amount });
+    return antwort({ id, status: 'PENDING', hosted_checkout_url: `https://checkout.sumup.com/pay/${id}` });
+  }
+  let m = /\/v0\.1\/checkouts\/([^/]+)$/.exec(u);
+  if (m) {
+    const c = sumup.get(m[1]);
+    return c ? antwort({ id: m[1], status: c.status, amount: c.amount, currency: 'EUR', transactions: c.status === 'PAID' ? [{ status: 'SUCCESSFUL', transaction_code: `TX-${m[1]}` }] : [] }) : antwort({ message: 'not found' }, 404);
+  }
+  if (u.endsWith('/v1/oauth2/token')) return antwort({ access_token: 'AT', expires_in: 3600 });
+  if (u.endsWith('/v2/checkout/orders') && init.method === 'POST') {
+    const id = `ORD-${++nr}`;
+    paypal.set(id, { status: 'PAYER_ACTION_REQUIRED', value: body.purchase_units[0].amount.value });
+    return antwort({ id, status: 'PAYER_ACTION_REQUIRED', links: [{ rel: 'payer-action', href: `https://www.sandbox.paypal.com/checkoutnow?token=${id}` }] });
+  }
+  m = /\/v2\/checkout\/orders\/([^/]+)(\/capture)?$/.exec(u);
+  if (m) {
+    const o = paypal.get(m[1])!;
+    if (m[2]) { if (o.status === 'APPROVED') { o.status = 'COMPLETED'; o.capture = `CAP-${m[1]}`; } }
+    const units = o.capture ? [{ payments: { captures: [{ id: o.capture, status: 'COMPLETED', amount: { currency_code: 'EUR', value: o.value } }] } }] : [{ amount: { currency_code: 'EUR', value: o.value } }];
+    return antwort({ id: m[1], status: o.status, purchase_units: units });
+  }
+  throw new Error(`unerwarteter Aufruf ${init.method} ${u}`);
+});
+
+async function anmelden(name: string) {
+  const c = client();
+  assert.equal((await c('POST', '/api/auth/login', { username: name, password: 'start-passwort' })).status, 200);
+  assert.equal((await c('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
+  return c;
+}
+const zahlung = async (id: string) => (await sql`select * from tco.oz_zahlungen where extern_id = ${id}`)[0];
+const tokenAus = (z: Record<string, any>) => z.token as string;
+
+before(async () => {
+  await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
+                    drop table if exists public.schema_migrations;`);
+  await migrate(activeModules(), () => {});
+  app = await buildApp({ logger: false });
+  await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  await sql`insert into core.settings (key, value) values ('portal.url', ${sql.json('https://portal.test')}) on conflict (key) do update set value = excluded.value`;
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values (${GUSTAV}, 'Gustav', 'Online', '2020-01-01')`;
+  await sql`insert into tco.mitgliedera (adrnr) values (${GUSTAV}) on conflict do nothing`;
+  assert.equal((await admin('POST', '/api/admin/users', { username: 'oz-gustav', displayName: 'oz-gustav', password: 'start-passwort', roles: ['MITGLIED'] })).status, 200);
+  await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) select id, ${GUSTAV} from core.users where username = 'oz-gustav'`;
+  gustav = await anmelden('oz-gustav');
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1361', 'SumUp online', 'BK'), ('1362', 'PayPal', 'BK'), ('8003', 'Hallenmiete', null),
+              ('8011', 'Gutscheine', null), ('8012', 'Zehnerkarten', null), ('8200', 'Veranstaltungen', null) on conflict do nothing`;
+  await sql`update tco.gs_cfg set konto = '8011' where id = 1`;
+  await sql`update tco.produkte set erloeskonto = '8012' where prod_key = (select zehnerkarte_prod_key from tco.gs_cfg where id = 1)`;
+  // zwei gestellte Hallenrechnungen von Gustav
+  await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, betrag, waers, status, angelegt_am, versendet, adrnr) values
+              (${RG}, ${J}, 951, 'GUSTAV ONLINE', 50, 'EUR', '3', current_date, current_date, ${GUSTAV}),
+              (${RG2}, ${J}, 952, 'GUSTAV ONLINE', 20, 'EUR', '3', current_date, current_date, ${GUSTAV})`;
+  await sql`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, prod_key, preis) values
+              (${RG}, 1, 'OZ1', ${`${J - 1}-11-10`}, '18:00', '19:00', '60', '005', 50), (${RG2}, 1, 'OZ2', ${`${J - 1}-11-11`}, '18:00', '19:00', '60', '005', 20)`;
+});
+after(async () => { abrufUmleiten(null); await app?.close(); await sql.end(); });
+
+test('Einstellungen: nur mit Recht, Verrechnungskonto Pflicht, ohne Zugangsdaten kein Angebot', async () => {
+  assert.equal((await gustav('GET', `${Z}/einstellungen`)).status, 403);
+  assert.deepEqual((await gustav('GET', `${Z}/angebot`)).body.RECHNUNG, [], 'aus: kein „Jetzt bezahlen“');
+  const cfg = { sumup_aktiv: true, paypal_aktiv: true, konto_sumup: null, konto_paypal: '1362', rechnung: true, gutschein: true, veranstaltung: true, gutschein_min: 10, gutschein_max: 300 };
+  let r = await admin('PUT', `${Z}/einstellungen`, cfg);
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /SumUp das Verrechnungskonto/);
+  assert.match((await admin('PUT', `${Z}/einstellungen`, { ...cfg, konto_sumup: '1362' })).body.message, /eigenes Verrechnungskonto/);
+  assert.match((await admin('PUT', `${Z}/einstellungen`, { ...cfg, konto_sumup: '9999' })).body.message, /Kontenstamm/);
+  r = await admin('PUT', `${Z}/einstellungen`, { ...cfg, konto_sumup: '1361' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.anbieter.map((a: any) => [a.anbieter, a.zugang, a.webhook]),
+    [['SUMUP', false, 'https://portal.test/api/m/tco/zahlung/webhook/sumup'], ['PAYPAL', false, 'https://portal.test/api/m/tco/zahlung/webhook/paypal']]);
+  assert.deepEqual((await gustav('GET', `${Z}/angebot`)).body.RECHNUNG, [], 'ohne Zugangsdaten noch nicht');
+  await sql`insert into core.verbindungen (id, url, auth_art, auth_user, header_name, geheimnis, einstellungen) values
+              ('tco.sumup', '', 'header', null, 'Authorization', 'sup_sk_test', ${sql.json({ merchant_code: 'MC1' })}),
+              ('tco.paypal', 'https://api-m.sandbox.paypal.com', 'basic', 'cid', null, 'sec', '{}')`;
+  verbindungenCacheLeeren();
+  const a = (await gustav('GET', `${Z}/angebot`)).body;
+  assert.deepEqual([a.RECHNUNG, a.VERANSTALTUNG, a.GUTSCHEIN], [['SUMUP', 'PAYPAL'], ['SUMUP', 'PAYPAL'], ['SUMUP', 'PAYPAL']]);
+  assert.equal((await admin('POST', `${Z}/einstellungen/test/PAYPAL`, {})).body.text, 'PayPal: Verbunden (Sandbox – Testmodus).');
+});
+
+test('Hallenrechnung über SumUp: eine Bezahlseite je Rechnung, Webhook nur als Anstoß, bezahlt erst mit dem richtigen Betrag', async () => {
+  let r = await gustav('GET', '/api/m/tco/platz/rechnungen');
+  assert.deepEqual(r.body.rechnungen.filter((x: any) => x.rgnr === RG).map((x: any) => x.online_offen), [50]);
+  r = await gustav('POST', `${Z}/start`, { ziel: 'RECHNUNG', bezug: RG, anbieter: 'SUMUP' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.url, /^https:\/\/checkout\.sumup\.com\/pay\/chk-/);
+  const id = r.body.url.split('/').pop();
+  assert.equal((await gustav('POST', `${Z}/start`, { ziel: 'RECHNUNG', bezug: RG, anbieter: 'SUMUP' })).body.url, r.body.url, 'dieselbe Bezahlseite');
+  assert.match((await gustav('POST', `${Z}/start`, { ziel: 'RECHNUNG', bezug: RG, anbieter: 'PAYPAL' })).body.message, /läuft bereits eine Zahlung über SumUp/);
+  assert.equal((await fremd('POST', `${Z}/start`, { ziel: 'RECHNUNG', bezug: RG, anbieter: 'SUMUP' })).status, 401);
+  let z = await zahlung(id);
+  assert.deepEqual([z.status, Number(z.betrag), z.referenz, z.adrnr], ['OFFEN', 50, `TCO-OZ-${String(z.id).padStart(6, '0')}`, GUSTAV]);
+
+  // Webhook ohne Sitzung und ohne CSRF-Kopf: noch nicht bezahlt → bleibt offen; ein erfundener Inhalt ändert nichts
+  r = await fremd('POST', `${Z}/webhook/sumup`, { event_type: 'CHECKOUT_STATUS_CHANGED', id, status: 'PAID' }, { ohneKopf: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await zahlung(id)).status, 'OFFEN');
+  // falscher Betrag beim Anbieter: nicht bezahlt, Fehler vermerkt
+  sumup.set(id, { status: 'PAID', amount: 40 });
+  await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
+  z = await zahlung(id);
+  assert.deepEqual([z.status, z.fehler], ['OFFEN', 'Anbieter meldet 40.00 € statt 50.00 €']);
+  sumup.set(id, { status: 'PAID', amount: 50 });
+  await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
+  z = await zahlung(id);
+  assert.deepEqual([z.status, z.fehler, z.transaktion, z.ergebnis, z.klaerung], ['BEZAHLT', null, `TX-${id}`, `Rechnung ${RG} bezahlt`, null]);
+  const [k] = await sql`select status, bezahlt::text as bezahlt from tco.rgkopf where rgnr_txt = ${RG}`;
+  assert.equal(k.status, '4');
+  const fi = await sql`select konto, gkonto, soll::float8 as soll, haben::float8 as haben, rgnr_txt from tco.fibuchungen where internenr = ${z.internenr} order by konto`;
+  assert.deepEqual(fi.map((x) => [x.konto, x.soll, x.haben, x.rgnr_txt]), [['1361', 50, 0, RG], ['8003', 0, 50, RG]]);
+  // Rücksprung danach: Ergebnisseite ohne Namen und Codes
+  r = await fremd('GET', `${Z}/zurueck/${tokenAus(z)}`);
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.location, `https://portal.test/zahlung-ergebnis?t=${tokenAus(z)}`);
+  r = await fremd('GET', `${Z}/ergebnis/${tokenAus(z)}`);
+  assert.deepEqual([r.body.status, r.body.ergebnis, r.body.zurueck, JSON.stringify(r.body).includes('Gustav')], ['BEZAHLT', `Rechnung ${RG} bezahlt`, '/tco/platz-buchen?ansicht=meine&art=rechnung', false]);
+  assert.match((await gustav('POST', `${Z}/start`, { ziel: 'RECHNUNG', bezug: RG, anbieter: 'SUMUP' })).body.message, /bereits bezahlt/);
+  assert.equal((await gustav('GET', `${Z}/meine`)).body.zahlungen[0].status, 'BEZAHLT');
+});
+
+test('Doppelt bezahlt: Klärungsfall statt Buchung, steht im Arbeitsvorrat, lässt sich als geklärt vermerken', async () => {
+  const r = await gustav('POST', `${Z}/start`, { ziel: 'RECHNUNG', bezug: RG2, anbieter: 'SUMUP' });
+  const id = r.body.url.split('/').pop();
+  // inzwischen per Überweisung bezahlt
+  await sql`update tco.rgkopf set status = '4', bezahlt = current_date where rgnr_txt = ${RG2}`;
+  sumup.set(id, { status: 'PAID', amount: 20 });
+  const n = await offeneNachpruefen();
+  assert.equal(n.geprueft, 0, 'der Job wartet zwei Minuten, bevor er nachprüft');
+  await sql`update tco.oz_zahlungen set angelegt_am = now() - interval '5 minutes' where extern_id = ${id}`;
+  assert.deepEqual(await offeneNachpruefen(), { geprueft: 1, bezahlt: 1, beendet: 0 });
+  const z = await zahlung(id);
+  assert.equal(z.status, 'BEZAHLT');
+  assert.equal(z.internenr, null);
+  assert.match(z.klaerung, /schon bezahlt – doppelt bezahlt/);
+  const av = JSON.stringify((await admin('GET', '/api/arbeitsvorrat')).body);
+  assert.ok(av.includes('"OZ_KLAEREN"') && av.includes('1 Online-Zahlung klären'), av.slice(0, 500));
+  assert.deepEqual((await admin('GET', `${Z}/liste?status=KLAEREN`)).body.zahlungen.map((x: any) => x.referenz), [z.referenz]);
+  assert.equal((await gustav('POST', `${Z}/${z.id}/geklaert`, {})).status, 403);
+  assert.equal((await admin('POST', `${Z}/${z.id}/geklaert`, {})).status, 200);
+  assert.deepEqual((await admin('GET', `${Z}/liste?status=KLAEREN`)).body.zahlungen, []);
+});
+
+test('Teilnahmegebühr über PayPal: Rücksprung zieht ein, Forderung „bezahlt“ ohne vorheriges Stellen; Abbruch', async () => {
+  const [{ id: ev }] = await sql`insert into tco.kal_events (titel, kategorie, beginn, anmeldung, begleitung, gebuehr, gebuehr_konto)
+                                  values ('Saisonabschluss', 'VERANSTALTUNG', ${`${J + 1}-06-01T18:00:00+02:00`}, true, true, 12, '8200') returning id`;
+  assert.match((await gustav('POST', `${Z}/start`, { ziel: 'VERANSTALTUNG', bezug: String(ev), anbieter: 'PAYPAL' })).body.message, /zuerst zusagen/);
+  await sql`insert into tco.kal_anmeldungen (event_id, adrnr, status, begleitung) values (${ev}, ${GUSTAV}, 'ZUSAGE', 1)`;
+  // Abbruch auf der PayPal-Seite
+  let r = await gustav('POST', `${Z}/start`, { ziel: 'VERANSTALTUNG', bezug: String(ev), anbieter: 'PAYPAL' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  let order = new URL(r.body.url).searchParams.get('token')!;
+  assert.equal(paypal.get(order)!.value, '24.00', '12 € je Person, eine Begleitperson');
+  let z = await zahlung(order);
+  await fremd('GET', `${Z}/zurueck/${tokenAus(z)}?abbruch=1`);
+  assert.equal((await zahlung(order)).status, 'ABGEBROCHEN');
+  // neuer Versuch, freigegeben → beim Rücksprung eingezogen
+  r = await gustav('POST', `${Z}/start`, { ziel: 'VERANSTALTUNG', bezug: String(ev), anbieter: 'PAYPAL' });
+  order = new URL(r.body.url).searchParams.get('token')!;
+  paypal.get(order)!.status = 'APPROVED';
+  z = await zahlung(order);
+  await fremd('GET', `${Z}/zurueck/${tokenAus(z)}`);
+  z = await zahlung(order);
+  assert.deepEqual([z.status, z.transaktion, z.ergebnis], ['BEZAHLT', `CAP-${order}`, 'Teilnahmegebühr „Saisonabschluss“ bezahlt']);
+  const [f] = await sql`select status, zahlweg, betrag::float8 as betrag, konto from tco.soll_forderungen where quelle = 'VERANSTALTUNG' and bezug = ${String(ev)} and adrnr = ${GUSTAV}`;
+  assert.deepEqual([f.status, f.zahlweg, f.betrag, f.konto], ['BEZAHLT', 'ONLINE', 24, '8200']);
+  const fi = await sql`select konto, soll::float8 as soll, haben::float8 as haben from tco.fibuchungen where internenr = ${z.internenr} order by konto`;
+  assert.deepEqual(fi.map((x) => [x.konto, x.soll, x.haben]), [['1362', 24, 0], ['8200', 0, 24]]);
+  assert.match((await gustav('POST', `${Z}/start`, { ziel: 'VERANSTALTUNG', bezug: String(ev), anbieter: 'SUMUP' })).body.message, /bereits bezahlt/);
+  const d = (await gustav('GET', `/api/m/tco/kalender/${ev}`)).body;
+  assert.equal(d.event.meine_gebuehr, 'BEZAHLT');
+});
+
+test('Zehnerkarte kaufen und verschenken: Preis aus dem Produkt, ausgestellt nach der Zahlung, Code und PDF für den Käufer', async () => {
+  assert.match((await gustav('POST', `${Z}/start`, { ziel: 'GUTSCHEIN', anbieter: 'SUMUP', gutschein: { art: 'WERT', wert: 5 } })).body.message, /von 10 bis 300/);
+  let r = await gustav('POST', `${Z}/start`, { ziel: 'GUTSCHEIN', anbieter: 'SUMUP', gutschein: { art: 'STUNDEN', fuer: 'Heidi', von: 'Gustav', widmung: 'Alles Gute!' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.url.split('/').pop();
+  assert.equal(sumup.get(id)!.amount, 120);
+  sumup.set(id, { status: 'PAID', amount: 120 });
+  await fremd('POST', `${Z}/webhook/sumup`, { id }, { ohneKopf: true });
+  const z = await zahlung(id);
+  assert.equal(z.status, 'BEZAHLT', z.klaerung ?? z.fehler ?? '');
+  assert.match(z.ergebnis, new RegExp(`^Zehnerkarte Z-${J}-\\d{3} ausgestellt$`));
+  const [g] = await sql`select id, nummer, art, wert::float8 as wert, preis::float8 as preis, konto, zahlart, status, fuer, adrnr from tco.gs_gutscheine where id = ${z.daten.gutschein_id}`;
+  assert.deepEqual([g.art, g.wert, g.preis, g.konto, g.zahlart, g.status, g.fuer, g.adrnr], ['STUNDEN', 10, 120, '8012', 'ONLINE', 'AUSGESTELLT', 'Heidi', null]);
+  const fi = await sql`select konto, soll::float8 as soll, haben::float8 as haben from tco.fibuchungen where internenr = ${z.internenr} order by konto`;
+  assert.deepEqual(fi.map((x) => [x.konto, x.soll, x.haben]), [['1361', 120, 0], ['8012', 0, 120]]);
+  // der Käufer sieht Code und PDF; die Zahlung lässt sich in der Verwaltung nicht „bar“ umschreiben
+  const m = (await gustav('GET', '/api/m/tco/gutscheine/meine')).body;
+  assert.deepEqual(m.gekauft.map((x: any) => [x.nummer, !!x.code, x.zahlart]), [[g.nummer, true, 'ONLINE']]);
+  assert.equal(m.zehnerkarte_preis, 120);
+  const pdf = await gustav('GET', `/api/m/tco/gutscheine/meine/${g.id}/pdf`);
+  assert.equal(pdf.roh.subarray(0, 4).toString(), '%PDF');
+  assert.match((await admin('POST', `/api/m/tco/gutscheine/${g.id}/zahlung`, { bezahlt_am: null, zahlart: null })).body.message, /online bezahlt/);
+
+  // Wertgutschein für sich selbst: gleich eingelöst
+  r = await gustav('POST', `${Z}/start`, { ziel: 'GUTSCHEIN', anbieter: 'PAYPAL', gutschein: { art: 'WERT', wert: 25, fuer_mich: true } });
+  const order = new URL(r.body.url).searchParams.get('token')!;
+  paypal.get(order)!.status = 'APPROVED';
+  await fremd('POST', `${Z}/webhook/paypal`, { event_type: 'CHECKOUT.ORDER.APPROVED', resource: { id: order } }, { ohneKopf: true });
+  const z2 = await zahlung(order);
+  assert.equal(z2.status, 'BEZAHLT');
+  const [g2] = await sql`select art, wert::float8 as wert, konto, status, adrnr from tco.gs_gutscheine where id = ${z2.daten.gutschein_id}`;
+  assert.deepEqual([g2.art, g2.wert, g2.konto, g2.status, g2.adrnr], ['WERT', 25, '8011', 'EINGELOEST', GUSTAV]);
+  assert.ok((await gustav('GET', '/api/m/tco/gutscheine/meine')).body.gutscheine.some((x: any) => x.art === 'WERT' && x.rest === 25));
+});

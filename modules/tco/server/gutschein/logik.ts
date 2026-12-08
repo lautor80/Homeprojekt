@@ -3,7 +3,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { condense, heute } from '../format.js';
 import { offeneRechnungenVerrechnen } from '../halle/daten.js';
-import { artText, cent, codeBilden, codeNormal, gueltigBisVorschlag, type Art } from './regeln.js';
+import { ZEHNERKARTE_STUNDEN, artText, cent, codeBilden, codeNormal, gueltigBisVorschlag, type Art } from './regeln.js';
 
 /**
  * Gutscheine und Zehnerkarten – Datenbankzugriffe. Verrechnet wird in der Hallenabrechnung (halle/daten.ts,
@@ -18,12 +18,14 @@ import { artText, cent, codeBilden, codeNormal, gueltigBisVorschlag, type Art } 
 export type Status = 'AUSGESTELLT' | 'EINGELOEST' | 'STORNIERT';
 export const STATUS_TEXT: Record<Status, string> = { AUSGESTELLT: 'ausgestellt', EINGELOEST: 'eingelöst', STORNIERT: 'storniert' };
 export const ZAHLARTEN = ['BAR', 'UEBERWEISUNG', 'RECHNUNG', 'GESCHENK'] as const;
+/** ONLINE vergibt nur der Online-Kauf (zahlung/), von Hand nicht wählbar */
+export type ZahlartAlle = typeof ZAHLARTEN[number] | 'ONLINE';
 export type Zahlart = typeof ZAHLARTEN[number];
 
 export interface Gutschein {
   id: number; nummer: string; art: Art; art_text: string; wert: number; preis: number; fuer: string | null; von: string | null; widmung: string | null;
   gueltig_bis: string; abgelaufen: boolean; status: Status; status_text: string; adrnr: string | null; inhaber: string | null; konto: string;
-  bezahlt_am: string | null; zahlart: Zahlart | null; ausgestellt_am: string; ausgestellt_von: string | null; eingeloest_am: string | null;
+  bezahlt_am: string | null; zahlart: ZahlartAlle | null; ausgestellt_am: string; ausgestellt_von: string | null; eingeloest_am: string | null;
   /** verbraucht und Rest in Euro (WERT) bzw. Stunden (STUNDEN) */
   verbraucht: number; rest: number;
 }
@@ -42,9 +44,20 @@ const aus = (r: Record<string, any>): Gutschein => {
   };
 };
 
-export async function einstellungLesen(db: Db): Promise<{ konto: string | null }> {
-  const [c] = await db`select konto from tco.gs_cfg where id = 1`;
-  return { konto: condense(c?.konto ?? '') || null };
+/** Produkt der Zehnerkarte (Produkte und Preise): Preis und Erlöskonto, gültig am Stichtag */
+export interface ZehnerkarteProdukt { prod_key: string | null; text: string | null; preis: number | null; konto: string | null }
+export async function zehnerkarteProdukt(db: Db, stichtag = heute()): Promise<ZehnerkarteProdukt> {
+  const [c] = await db`select zehnerkarte_prod_key as k from tco.gs_cfg where id = 1`;
+  const k = (c?.k as string | null) ?? null;
+  if (!k) return { prod_key: null, text: null, preis: null, konto: null };
+  const [p] = await db`select text, preis::float8 as preis, erloeskonto from tco.produkte
+                        where prod_key = ${k} and valid_from <= ${stichtag} and valid_to >= ${stichtag} order by valid_from desc limit 1`;
+  return { prod_key: k, text: (p?.text as string | null) ?? null, preis: p?.preis == null ? null : Number(p.preis), konto: condense(p?.erloeskonto ?? '') || null };
+}
+
+export async function einstellungLesen(db: Db): Promise<{ konto: string | null; theke: boolean; zehnerkarte: ZehnerkarteProdukt }> {
+  const [c] = await db`select konto, theke from tco.gs_cfg where id = 1`;
+  return { konto: condense(c?.konto ?? '') || null, theke: !!c?.theke, zehnerkarte: await zehnerkarteProdukt(db) };
 }
 async function kontoPruefen(tx: Db, konto: string): Promise<string> {
   const k = condense(konto);
@@ -54,7 +67,10 @@ async function kontoPruefen(tx: Db, konto: string): Promise<string> {
   return k;
 }
 export async function einstellungSichern(tx: Db, konto: string): Promise<void> {
-  await tx`update tco.gs_cfg set konto = ${await kontoPruefen(tx, konto)} where id = 1`;
+  const k = await kontoPruefen(tx, konto);
+  await tx`update tco.gs_cfg set konto = ${k} where id = 1`;
+  // Zehnerkarte: ihr Erlöskonto steht am Produkt – hat es noch keines, gilt dasselbe wie für Gutscheine
+  await tx`update tco.produkte set erloeskonto = ${k} where prod_key = (select zehnerkarte_prod_key from tco.gs_cfg where id = 1) and coalesce(trim(erloeskonto), '') = ''`;
 }
 
 export async function gutscheineLesen(db: Db): Promise<Gutschein[]> {
@@ -71,13 +87,28 @@ export async function gutscheinLesen(db: Db, id: number): Promise<Gutschein & { 
 
 export interface Ausstellung {
   art: Art; wert: number; preis: number; fuer?: string | null; von?: string | null; widmung?: string | null; gueltig_bis?: string | null; konto?: string | null;
-  bezahlt_am?: string | null; zahlart?: Zahlart | null;
+  bezahlt_am?: string | null; zahlart?: ZahlartAlle | null;
   /** gleich einer Person zuordnen (Adressnummer) – dann ist kein Einlösen mit dem Code nötig */
   adrnr?: string | null;
+  /** Online-Kauf: Benutzer, der gekauft hat – sieht Code und PDF in „Meine Gutscheine“ */
+  kaeufer_id?: string | null;
+}
+
+/** Zehnerkarte: immer 10 Stunden, Preis und Erlöskonto aus dem Produkt – Fehler, wenn das Produkt unvollständig ist */
+export async function zehnerkarteVorgaben(db: Db): Promise<{ preis: number; konto: string }> {
+  const z = await zehnerkarteProdukt(db);
+  if (!z.prod_key || z.preis == null) throw new BusinessError('Das Produkt „Zehnerkarte“ ist heute nicht gültig – bitte unter Produkte und Preise prüfen.');
+  if (!z.konto) throw new BusinessError(`Für das Produkt ${z.prod_key} „${z.text ?? 'Zehnerkarte'}“ ist kein Erlöskonto festgelegt – bitte unter Produkte und Preise eintragen.`);
+  return { preis: z.preis, konto: z.konto };
 }
 
 /** Gutschein ausstellen: Nummer (G-/Z-JJJJ-nnn) und Einlösecode vergeben */
 export async function ausstellen(tx: Db, d: Ausstellung, wer: string): Promise<number> {
+  // Zehnerkarte: 10 Stunden zum Preis des Produkts auf dessen Erlöskonto; verschenkt (Zahlart Geschenk) kostet sie nichts
+  if (d.art === 'STUNDEN') {
+    const v = await zehnerkarteVorgaben(tx);
+    d = { ...d, wert: ZEHNERKARTE_STUNDEN, preis: d.zahlart === 'GESCHENK' ? 0 : v.preis, konto: v.konto };
+  }
   if (!(d.wert > 0) || d.wert > (d.art === 'WERT' ? 5000 : 500)) throw new BusinessError(d.art === 'WERT' ? 'Bitte den Wert in Euro angeben.' : 'Bitte die Zahl der Stunden angeben.');
   if (d.art === 'STUNDEN' && cent(d.wert * 4) % 1 !== 0) throw new BusinessError('Bitte die Stunden in Viertelstunden angeben.');
   if (!(d.preis >= 0)) throw new BusinessError('Bitte den Verkaufspreis angeben (0 = verschenkt).');
@@ -93,9 +124,9 @@ export async function ausstellen(tx: Db, d: Ausstellung, wer: string): Promise<n
   let id = 0;
   // der Code ist zufällig; bei einer (praktisch ausgeschlossenen) Doppelung einfach neu würfeln
   for (let versuch = 0; versuch < 5 && !id; versuch++) {
-    const r = await tx`insert into tco.gs_gutscheine (nummer, art, wert, preis, code, fuer, von, widmung, gueltig_bis, konto, bezahlt_am, zahlart, ausgestellt_von)
+    const r = await tx`insert into tco.gs_gutscheine (nummer, art, wert, preis, code, fuer, von, widmung, gueltig_bis, konto, bezahlt_am, zahlart, ausgestellt_von, kaeufer_id)
                        values (${nummer}, ${d.art}, ${d.wert}, ${d.preis}, ${codeBilden(randomBytes(12))}, ${condense(d.fuer ?? '') || null}, ${condense(d.von ?? '') || null},
-                               ${d.widmung?.trim() || null}, ${bis}, ${konto}, ${d.bezahlt_am || null}, ${d.zahlart ?? null}, ${wer})
+                               ${d.widmung?.trim() || null}, ${bis}, ${konto}, ${d.bezahlt_am || null}, ${d.zahlart ?? null}, ${wer}, ${d.kaeufer_id ?? null})
                        on conflict (code) do nothing returning id`;
     id = Number(r[0]?.id ?? 0);
   }
@@ -166,6 +197,8 @@ export async function stornieren(tx: Db, id: number, grund: string): Promise<str
 
 export async function zahlungVermerken(tx: Db, id: number, d: { bezahlt_am: string | null; zahlart: Zahlart | null }): Promise<void> {
   if (d.bezahlt_am && d.bezahlt_am > heute()) throw new BusinessError('Das Zahlungsdatum liegt in der Zukunft.');
+  const [g] = await tx`select zahlart from tco.gs_gutscheine where id = ${id} for update`;
+  if (g?.zahlart === 'ONLINE') throw new BusinessError('Der Gutschein ist online bezahlt – die Zahlung ist in FI gebucht und lässt sich hier nicht ändern.');
   const r = await tx`update tco.gs_gutscheine set bezahlt_am = ${d.bezahlt_am}, zahlart = ${d.bezahlt_am ? d.zahlart : null} where id = ${id} returning id`;
   if (!r.length) throw new BusinessError('Gutschein nicht gefunden.', 404);
 }
@@ -173,6 +206,12 @@ export async function zahlungVermerken(tx: Db, id: number, d: { bezahlt_am: stri
 /** Guthaben einer Person (Mein Bereich): eingelöste, nicht stornierte Gutscheine mit Rest und Verbrauch */
 export async function meineLesen(db: Db, adrnr: string): Promise<Gutschein[]> {
   return (await db`select ${SQL(db)} from tco.gs_gutscheine g where g.adrnr = ${adrnr} and g.status = 'EINGELOEST' order by g.gueltig_bis, g.id`).map(aus);
+}
+
+/** Online gekaufte Gutscheine eines Benutzers (Mein Bereich): mit Code, solange noch nicht eingelöst – der Käufer verschenkt ihn */
+export async function gekaufteLesen(db: Db, benutzerId: string): Promise<(Gutschein & { code: string | null })[]> {
+  return (await db`select ${SQL(db)}, g.code from tco.gs_gutscheine g where g.kaeufer_id = ${benutzerId} order by g.id desc`)
+    .map((r) => ({ ...aus(r), code: r.status === 'AUSGESTELLT' ? (r.code as string) : null }));
 }
 
 /** Personen zur Auswahl beim Zuordnen: aktive Mitglieder und Hallenkunden mit Zugang */

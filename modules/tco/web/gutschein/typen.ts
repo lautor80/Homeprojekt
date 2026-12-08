@@ -9,7 +9,7 @@ export interface Gutschein {
   gueltig_bis: string; abgelaufen: boolean; status: Status; status_text: string; adrnr: string | null; inhaber: string | null; konto: string;
   bezahlt_am: string | null; zahlart: string | null; ausgestellt_am: string; ausgestellt_von: string | null; eingeloest_am: string | null; verbraucht: number; rest: number;
 }
-export const ZAHLART_TEXT: Record<string, string> = { BAR: 'bar', UEBERWEISUNG: 'Überweisung', RECHNUNG: 'Rechnung', GESCHENK: 'vom Verein verschenkt' };
+export const ZAHLART_TEXT: Record<string, string> = { BAR: 'bar', UEBERWEISUNG: 'Überweisung', RECHNUNG: 'Rechnung', GESCHENK: 'vom Verein verschenkt', ONLINE: 'online bezahlt' };
 /** „50,00 €“ bzw. „7,5 Std.“ */
 export const menge = (art: Art, v: number) => (art === 'WERT'
   ? `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`

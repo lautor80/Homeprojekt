@@ -76,25 +76,39 @@ before(async () => {
 });
 after(async () => { await app?.close(); await sql.end(); });
 
-test('Ausstellen: Erlöskonto nötig, Nummer und Code, gültig bis Ende des dritten Jahres, PDF; Rechte', async () => {
-  let r = await admin('POST', G, { art: 'STUNDEN', wert: 2, preis: 30 });
+test('Ausstellen: Zehnerkarte aus dem Produkt (10 Std., 120 €, Erlöskonto am Produkt), Nummer und Code, gültig bis Ende des dritten Jahres, PDF; Rechte', async () => {
+  const [p] = await sql`select g.zehnerkarte_prod_key as k, pr.preis::float8 as preis, pr.erloeskonto from tco.gs_cfg g join tco.produkte pr on pr.prod_key = g.zehnerkarte_prod_key`;
+  assert.deepEqual([p.k, p.preis, p.erloeskonto], ['400', 120, null], 'Produkt „Zehnerkarte“ angelegt (Sonstige Produkte ab 400)');
+  let r = await admin('POST', G, { art: 'STUNDEN' });
   assert.equal(r.status, 400);
   assert.match(r.body.message, /Erlöskonto/);
   assert.match((await admin('PUT', `${G}/einstellung`, { konto: '8999' })).body.message, /Kontenstamm/);
   assert.equal((await admin('PUT', `${G}/einstellung`, { konto: '8011' })).status, 200);
-  assert.match((await admin('POST', G, { art: 'STUNDEN', wert: 0, preis: 0 })).body.message, /Zahl der Stunden/);
+  assert.equal((await sql`select erloeskonto from tco.produkte where prod_key = '400'`)[0].erloeskonto, '8011', 'Produkt ohne Konto übernimmt das Erlöskonto der Gutscheine');
 
+  // Stunden und Preis aus der Anfrage zählen bei der Zehnerkarte nicht: immer 10 Std. zum Produktpreis
   r = await admin('POST', G, { art: 'STUNDEN', wert: 2, preis: '30,00', fuer: 'Gustav', von: 'Heidi', widmung: 'Viel Spaß in der Halle!' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.nummer, `Z-${J}-001`);
   karte = r.body.id;
   const d = await detail(karte);
-  assert.deepEqual([d.art_text, d.wert, d.preis, d.rest, d.status, d.gueltig_bis, d.konto, d.inhaber], ['Stundenkarte', 2, 30, 2, 'AUSGESTELLT', `${J + 3}-12-31`, '8011', null]);
+  assert.deepEqual([d.art_text, d.wert, d.preis, d.rest, d.status, d.gueltig_bis, d.konto, d.inhaber], ['Zehnerkarte', 10, 120, 10, 'AUSGESTELLT', `${J + 3}-12-31`, '8011', null]);
   assert.match(d.code, /^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
   r = await admin('GET', G);
-  assert.deepEqual([r.body.gutscheine.length, r.body.einstellung.konto, r.body.pflege, r.body.gueltig_bis], [1, '8011', true, `${J + 3}-12-31`]);
+  assert.deepEqual([r.body.gutscheine.length, r.body.einstellung.konto, r.body.einstellung.zehnerkarte.preis, r.body.einstellung.theke, r.body.pflege, r.body.gueltig_bis],
+    [1, '8011', 120, false, true, `${J + 3}-12-31`]);
   assert.ok(r.body.personen.some((p: { adrnr: string }) => p.adrnr === GUSTAV));
   assert.equal(JSON.stringify(r.body.gutscheine).includes(d.code), false, 'die Liste nennt den Code nicht');
+
+  // anderes Erlöskonto am Produkt: gilt für die nächste Zehnerkarte; verschenkt kostet sie nichts
+  await sql`insert into tco.fikonten (konto, name) values ('8012', 'Zehnerkarten') on conflict do nothing`;
+  await sql`update tco.produkte set erloeskonto = '8012' where prod_key = '400'`;
+  r = await admin('POST', G, { art: 'STUNDEN', zahlart: 'GESCHENK', bezahlt_am: `${J}-01-02` });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const geschenk = await detail(r.body.id);
+  assert.deepEqual([geschenk.wert, geschenk.preis, geschenk.konto], [10, 0, '8012']);
+  assert.equal((await admin('POST', `${G}/${r.body.id}/storno`, { grund: 'nur Test' })).status, 200);
+  await sql`update tco.produkte set erloeskonto = '8011' where prod_key = '400'`;
 
   const pdf = await admin('GET', `${G}/${karte}/pdf`);
   assert.equal(pdf.status, 200);
@@ -106,44 +120,53 @@ test('Ausstellen: Erlöskonto nötig, Nummer und Code, gültig bis Ende des drit
   assert.deepEqual((await gustav('GET', `${G}/meine`)).body.gutscheine, []);
 });
 
-test('Zuordnen: die Stundenkarte wird sofort als eigene Position der offenen Rechnung verrechnet – Abo zählt nicht', async () => {
+test('Zuordnen: die Zehnerkarte wird sofort als eigene Position der offenen Rechnung verrechnet – nur Hallenstunden, Abo zählt nicht', async () => {
   const r = await admin('POST', `${G}/${karte}/zuordnen`, { adrnr: GUSTAV });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.text, /zugeordnet.*1 offener Rechnung/);
   const rg = await rechnung();
-  // 1 Std. zu 20 € und 1 von 1,5 Std. zu 36 € (= 24 €); das Abo bleibt
-  assert.deepEqual(rg.gutscheine.map((g) => [g.id, g.betrag, g.text, g.konto]), [[karte, -44, `Stundenkarte Z-${J}-001: 2 Std. eingelöst`, '8011']]);
-  assert.equal(rg.betrag, 312, 'Rechnungsbetrag = Summe aller Positionen');
+  // 1 Std. zu 20 € und 1,5 Std. zu 36 €; das Abo bleibt
+  assert.deepEqual(rg.gutscheine.map((g) => [g.id, g.betrag, g.text, g.konto]), [[karte, -56, `Zehnerkarte Z-${J}-001: 2,5 Std. eingelöst`, '8011']]);
+  assert.equal(rg.betrag, 300, 'Rechnungsbetrag = Summe aller Positionen');
   const d = await detail(karte);
-  assert.deepEqual([d.status, d.inhaber, d.verbraucht, d.rest], ['EINGELOEST', 'Gustav Gutschein', 2, 0]);
-  assert.deepEqual(d.bewegungen.map((b: any) => [b.rgnr, b.menge, b.betrag, b.rg_status]), [[RG, 2, 44, '1']]);
+  assert.deepEqual([d.status, d.inhaber, d.verbraucht, d.rest], ['EINGELOEST', 'Gustav Gutschein', 2.5, 7.5]);
+  assert.deepEqual(d.bewegungen.map((b: any) => [b.rgnr, b.menge, b.betrag, b.rg_status]), [[RG, 2.5, 56, '1']]);
   assert.equal((await admin('POST', `${G}/${karte}/zuordnen`, { adrnr: '0000009999' })).status, 404);
 });
 
-test('Einlösen mit dem Code in „Mein Bereich“: nur einmal, für die Person der Anmeldung; der Wert mindert den Rest der Rechnung', async () => {
-  let r = await admin('POST', G, { art: 'WERT', wert: 50, preis: 50, bezahlt_am: `${J}-01-02`, zahlart: 'BAR' });
+test('Einlösen mit dem Code in „Mein Bereich“: nur einmal, für die Person der Anmeldung; der Wert gilt für alle Positionen – auch manuelle', async () => {
+  let r = await admin('POST', G, { art: 'WERT', wert: 400, preis: 400, bezahlt_am: `${J}-01-02`, zahlart: 'BAR' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.nummer, `G-${J}-001`);
   wert = r.body.id;
   const code = (await detail(wert)).code as string;
 
   r = await gustav('GET', `${G}/meine`);
-  assert.deepEqual([r.body.person, r.body.gutscheine.map((g: any) => [g.nummer, g.rest])], ['Gustav Gutschein', [[`Z-${J}-001`, 0]]]);
+  assert.deepEqual([r.body.person, r.body.gutscheine.map((g: any) => [g.nummer, g.rest])], ['Gustav Gutschein', [[`Z-${J}-001`, 7.5]]]);
   assert.equal((await gustav('POST', `${G}/meine/einloesen`, { code: 'AAAA-BBBB-CCCC' })).status, 404);
   // Eingabe klein und mit Leerzeichen statt Strichen
   r = await gustav('POST', `${G}/meine/einloesen`, { code: ` ${code.toLowerCase().replace(/-/g, ' ')} `, adrnr: HEIDI });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.match(r.body.text, new RegExp(`G-${J}-001 eingelöst`));
-  assert.deepEqual(r.body.gutscheine.map((g: any) => [g.nummer, g.verbraucht, g.rest]).sort(), [[`G-${J}-001`, 50, 0], [`Z-${J}-001`, 2, 0]]);
+  assert.deepEqual(r.body.gutscheine.map((g: any) => [g.nummer, g.verbraucht, g.rest]).sort(), [[`G-${J}-001`, 300, 100], [`Z-${J}-001`, 2.5, 7.5]]);
   assert.equal((await detail(wert)).adrnr, GUSTAV, 'eine mitgeschickte fremde Adressnummer gibt es nicht');
   assert.match((await gustav('POST', `${G}/meine/einloesen`, { code })).body.message, /schon eingelöst/);
   r = await heidi('POST', `${G}/meine/einloesen`, { code });
   assert.equal(r.status, 400);
   assert.match(r.body.message, /bereits eingelöst/);
 
-  const rg = await rechnung();
-  assert.deepEqual(rg.gutscheine.map((g) => [g.id, g.betrag, g.text]), [[karte, -44, `Stundenkarte Z-${J}-001: 2 Std. eingelöst`], [wert, -50, `Gutschein G-${J}-001 eingelöst`]]);
-  assert.equal(rg.betrag, 262);
+  let rg = await rechnung();
+  assert.deepEqual(rg.gutscheine.map((g) => [g.id, g.betrag, g.text]), [[karte, -56, `Zehnerkarte Z-${J}-001: 2,5 Std. eingelöst`], [wert, -300, `Gutschein G-${J}-001 eingelöst`]]);
+  assert.equal(rg.betrag, 0);
+
+  // manuelle Position (z. B. Bälle): der Wertgutschein deckt sie mit, die Zehnerkarte nicht
+  await sql`insert into tco.produkte (prod_key, valid_from, valid_to, text, preis) values ('093', '2000-01-01', '9999-12-31', 'Sonstiges', null) on conflict do nothing`;
+  r = await admin('POST', `/api/m/tco/halle/rechnungen/${RG}/positionen`, { prod_key: '093', beschreibung: 'Bälle', menge: 3, preis: 5 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  rg = await rechnung();
+  assert.deepEqual(rg.gutscheine.map((g) => [g.id, g.betrag]), [[karte, -56], [wert, -315]]);
+  assert.equal(rg.betrag, 0);
+  assert.deepEqual([(await detail(karte)).rest, (await detail(wert)).rest], [7.5, 85]);
 });
 
 test('Buchung entfernt: die Verrechnung wird neu gebildet; die Einlösung selbst lässt sich nicht entfernen', async () => {
@@ -155,10 +178,10 @@ test('Buchung entfernt: die Verrechnung wird neu gebildet; die Einlösung selbst
   assert.equal(r.status, 200, JSON.stringify(r.body));
   rg = await rechnung();
   assert.deepEqual(rg.buchungen, [['GS2', 36], ['GS3', 300]]);
-  // die Karte deckt jetzt die 1,5 Std. zu 36 €, eine halbe Stunde bleibt; der Wertgutschein geht auf das Abo
-  assert.deepEqual(rg.gutscheine.map((g) => [g.id, g.betrag, g.text]), [[karte, -36, `Stundenkarte Z-${J}-001: 1,5 Std. eingelöst`], [wert, -50, `Gutschein G-${J}-001 eingelöst`]]);
-  assert.equal(rg.betrag, 250);
-  assert.deepEqual([(await detail(karte)).rest, (await detail(wert)).rest], [0.5, 0]);
+  // die Karte deckt jetzt nur noch die 1,5 Std. zu 36 €, der Wertgutschein Abo und Bälle
+  assert.deepEqual(rg.gutscheine.map((g) => [g.id, g.betrag, g.text]), [[karte, -36, `Zehnerkarte Z-${J}-001: 1,5 Std. eingelöst`], [wert, -315, `Gutschein G-${J}-001 eingelöst`]]);
+  assert.equal(rg.betrag, 0);
+  assert.deepEqual([(await detail(karte)).rest, (await detail(wert)).rest], [8.5, 85]);
   assert.equal((await sql`select count(*)::int as n from tco.gs_bewegungen`)[0].n, 2, 'je Gutschein und Rechnung eine Bewegung');
 });
 
@@ -167,8 +190,9 @@ test('Storno nimmt die Einlösung von der offenen Rechnung; versendete Rechnunge
   let r = await admin('POST', `${G}/${karte}/storno`, { grund: 'doppelt ausgestellt' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   let rg = await rechnung();
-  assert.deepEqual(rg.gutscheine.map((g) => [g.id, g.betrag]), [[wert, -50]]);
-  assert.equal(rg.betrag, 286);
+  // ohne Zehnerkarte deckt der Wert auch die Stunde
+  assert.deepEqual(rg.gutscheine.map((g) => [g.id, g.betrag]), [[wert, -351]]);
+  assert.equal(rg.betrag, 0);
   assert.equal((await admin('GET', `${G}/${karte}/pdf`)).status, 400, 'stornierte Gutscheine werden nicht mehr gedruckt');
   assert.deepEqual((await gustav('GET', `${G}/meine`)).body.gutscheine.map((g: any) => g.nummer), [`G-${J}-001`]);
 
@@ -177,8 +201,8 @@ test('Storno nimmt die Einlösung von der offenen Rechnung; versendete Rechnunge
   r = await admin('POST', `${G}/${wert}/storno`, { grund: 'Test' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   rg = await rechnung();
-  assert.deepEqual([rg.betrag, rg.gutscheine.map((g) => [g.id, g.betrag])], [286, [[wert, -50]]]);
+  assert.deepEqual([rg.betrag, rg.gutscheine.map((g) => [g.id, g.betrag])], [0, [[wert, -351]]]);
   const d = await detail(wert);
-  assert.deepEqual([d.status, d.verbraucht, d.bewegungen.map((b: any) => [b.rgnr, b.rg_status])], ['STORNIERT', 50, [[RG, '3']]]);
+  assert.deepEqual([d.status, d.verbraucht, d.bewegungen.map((b: any) => [b.rgnr, b.rg_status])], ['STORNIERT', 351, [[RG, '3']]]);
   assert.ok((await admin('GET', `/api/audit/object/GUTSCHEIN/${wert}`)).body.length >= 2, 'Änderungsbelege');
 });

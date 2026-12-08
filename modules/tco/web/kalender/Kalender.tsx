@@ -23,6 +23,7 @@ import { EventTabelle } from './EventTabelle';
 import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
 import { GruppenBaum } from '../gruppen/Gruppen';
 import { Gebuehren, Helferplan } from './Extras';
+import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 import './kalender.css';
 
 /**
@@ -43,6 +44,7 @@ interface Ev {
   /** Familiensicht: Personen der Familie, für die die Veranstaltung gilt, mit ihrer Rückmeldung */
   familie?: FamPerson[];
   mein_status: Status | null; meine_begleitung: number; mein_kommentar: string | null; offen: string | null; voll: boolean;
+  meine_gebuehr?: 'GESTELLT' | 'IM_LAUF' | 'BEZAHLT' | null;
   /** Personen auf der Warteliste; mein Platz darauf (0 = ich warte nicht) */
   warteliste?: number; mein_platz?: number;
   /** Teilnahmegebühr je Person und ihr Erlöskonto */
@@ -447,7 +449,11 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
             )}
           </section>
         )}
-        {e.gebuehr ? <Text>Teilnahmegebühr: <strong>{euro(e.gebuehr)}</strong> je Person – der Verein rechnet sie nach der Veranstaltung ab.</Text> : null}
+        {e.gebuehr ? <Text>Teilnahmegebühr: <strong>{euro(e.gebuehr)}</strong> je Person – {e.meine_gebuehr === 'BEZAHLT' ? 'deine ist bezahlt, danke!' : 'der Verein rechnet sie nach der Veranstaltung ab, oder du bezahlst sie gleich online.'}</Text> : null}
+        {/* Online-Zahlung: eigene Teilnahmegebühr nach der Zusage sofort bezahlen (nicht, wenn sie schon bezahlt ist oder per Lastschrift eingezogen wird) */}
+        {e.gebuehr && mitglied && !e.abgesagt && e.mein_status === 'ZUSAGE' && !e.meine_gebuehr?.match(/BEZAHLT|IM_LAUF/) ? (
+          <JetztBezahlen ziel="VERANSTALTUNG" bezug={String(id)} betrag={Math.round(e.gebuehr * (1 + (e.meine_begleitung || 0)) * 100) / 100} onError={onError} />
+        ) : null}
         {e.anmeldung && mitglied && !familieMelden && (
           <section className="portal-kal__rm">
             <Label showColon>Meine Rückmeldung</Label>
