@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
+import { Bremse } from '../../../../server/src/bremse.js';
 import { withChange } from '../../../../server/src/db.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { dateityp } from '../../../../server/src/lib/dateityp.js';
@@ -12,6 +13,7 @@ import { mailtextFuellen } from '../mailtexte.js';
 import { DB, vereinLesen, type Db } from '../verein.js';
 import { anmerkungAnlegen, anmerkungenLesen, type Wer } from './anmerkungen.js';
 import { P_VS } from './logik.js';
+import { meinMitglied } from './routen-basis.js';
 import {
   erinnerungFaellig, linkErneuern, mailDaten, meinSchritt, mitgliederSuchen, personenLesen, schrittAendern, schrittAnlegen, schritteLesen, schrittLoeschen,
   schrittZumToken, statusSetzen, themaFuerHelfer, themaFuerSchritte, themaFuerTop, vorlagenLesen, vorlageUebernehmen, type Anlass, type Zugriff,
@@ -46,23 +48,9 @@ const dateienSchema = z.array(z.object({ name: z.string().trim().min(1).max(250)
 const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
 const zugriff = (req: FastifyRequest): Zugriff => ({ name: wer(req), userId: req.user?.id ?? null, alle: can(req, P_VS.edit) });
 
-/** Mitglied des angemeldeten Benutzers */
-async function meinMitglied(db: Db, userId: string | null | undefined): Promise<{ adrnr: string; name: string } | null> {
-  if (!userId) return null;
-  const [m] = await db`select m.adrnr, m.vorname, m.nachname from tco.mitglied_benutzer a join tco.mitglieder m on m.adrnr = a.adrnr where a.benutzer_id = ${userId}`;
-  return m ? { adrnr: m.adrnr as string, name: [m.nachname, m.vorname].filter(Boolean).join(', ') } : null;
-}
 
 // ---------------------------------------------------------------- Missbrauch des öffentlichen Links bremsen
-const versuche = new Map<string, { n: number; bis: number }>();
-function limit(ip: string, max: number) {
-  const jetzt = Date.now();
-  const v = versuche.get(ip);
-  const cur = v && v.bis > jetzt ? v : { n: 0, bis: jetzt + 60 * 60_000 };
-  cur.n++;
-  versuche.set(ip, cur);
-  if (cur.n > max) throw new BusinessError('Zu viele Aufrufe von dieser Verbindung. Bitte später erneut versuchen.', 429);
-}
+const bremse = new Bremse();
 
 // ---------------------------------------------------------------- E-Mails (nicht kritisch: ein Fehler bricht den Vorgang nicht ab)
 
@@ -304,7 +292,7 @@ export async function schritteRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------ öffentlich: persönlicher Link
   /** Aufgabe zum Link: Schritt, Thema (nur Titel und Kurzinfo), geteilte Anmerkungen zum Schritt, was der Link noch erlaubt */
   app.get('/vorstand/aufgabe', async (req) => {
-    limit(req.ip, 120);
+    bremse.pruefen(req, 120, 'lesen');
     const { t } = z.object({ t: z.string().min(32).max(100) }).parse(req.query);
     const s = await schrittZumToken(DB, t);
     const [th] = await DB`select titel, helfer_info from tco.vs_themen where id = ${s.thema_id}`;
@@ -325,7 +313,7 @@ export async function schritteRoutes(app: FastifyInstance) {
 
   /** mit dem Link: Status setzen (in Arbeit, erledigt) und/oder eine Anmerkung schreiben – im Namen des Verantwortlichen */
   app.post('/vorstand/aufgabe', async (req) => {
-    limit(req.ip, 30);
+    bremse.pruefen(req, 30, 'senden');
     const b = z.object({ t: z.string().min(32).max(100), status: z.enum(['IN_ARBEIT', 'ERLEDIGT']).nullish(), text: z.string().max(10_000).nullish() }).parse(req.body);
     if (!b.status && !b.text?.trim()) throw new BusinessError('Bitte den Stand wählen oder eine Anmerkung schreiben.');
     const s = await schrittZumToken(DB, b.t);

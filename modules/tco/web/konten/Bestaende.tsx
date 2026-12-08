@@ -6,6 +6,7 @@ import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { betrag, eur } from '../util';
 import { KO, type Bestand } from './typen';
+import { betragLesen } from '@core/zahlen';
 
 /**
  * Jahresanfangs- und Endbestände der Bank-, Kassen- und Kreditkonten (tco.fibankab).
@@ -18,12 +19,7 @@ const kopf = { ...zelle, textAlign: 'left', whiteSpace: 'nowrap', borderBottom: 
 const rechts = { ...kopf, textAlign: 'right' } as const;
 
 /** „1.234,56“ → 1234.56; leer → null */
-const zahl = (s: string): number | null => {
-  const t = s.trim();
-  if (!t) return null;
-  const n = Number(t.replace(/\./g, '').replace(',', '.'));
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
-};
+const zahl = (s: string): number | null => betragLesen(s);
 const text = (v: number | null) => (v === null ? '' : betrag(v));
 
 interface Zeile extends Bestand { ab: string; eb: string }

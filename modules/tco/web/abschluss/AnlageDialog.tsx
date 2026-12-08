@@ -8,10 +8,10 @@ import { FieldBox, FormGrid, TextField } from '@core/components/FormFields';
 import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { AB, anlnrText, type Anlage } from './typen';
+import { heute } from '@core/datum';
 
 /** Monatsregel wie ZCL_TCO_ANLAGEN=>MONATE_ERSTJAHR: Anschaffungsmonat bis Dezember */
 const monateErstjahr = (datum: string) => (/^\d{4}-\d{2}-\d{2}$/.test(datum) ? 13 - Number(datum.slice(5, 7)) : 12);
-const heute = () => new Date().toISOString().slice(0, 10);
 
 interface Form { bezeichnung: string; anschdat: string; anschwert: string; nutzdauer: string; monate_ej: string; notiz: string }
 

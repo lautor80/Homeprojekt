@@ -23,6 +23,7 @@ import {
   bswVertragWechseln, collectClubhaus, collectFinanzen, collectHalle, collectJugend, collectMitglieder,
   detailBeitragswechsel, detailClubhausOp, detailClubhausUmsatz, detailHalleOffen, HAL_ZEITRAEUME, type Bereich, type HalZeitraum,
 } from './kpi.js';
+import { zahlLesen } from '../../../../server/src/zahlen.js';
 
 export const P_DASH = { display: 'tco.dashboard:display', edit: 'tco.dashboard:edit' };
 
@@ -155,7 +156,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
   app.get('/dashboard/arbeitsvorrat/upload-zahlung/:id', { preHandler: requireAuth('tco.fi:buchen') }, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
     const q = z.object({
-      betrag: z.string().trim().max(20).optional().transform((s) => (s ? Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) : null))
+      betrag: z.string().trim().max(20).optional().transform((s) => (s ? zahlLesen(s) ?? NaN : null))
         .refine((n) => n === null || (Number.isFinite(n) && n >= 0.01 && n <= 999_999_999.99), 'Bitte einen gültigen Betrag angeben.'),
       zweck: z.string().trim().max(140).optional(),
       adrnr: z.string().trim().max(20).optional(),

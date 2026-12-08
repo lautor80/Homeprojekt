@@ -8,6 +8,7 @@ import {
   aktivUmschalten, artNorm, betragAbEinfuegen, detail, initialBefuellen, preiseAufbereiten, preisePruefen, sichern, TURNUS,
   uebersicht, vertraegeLesen, vorschlagNeu, zeitraumEntfernen, type Preis,
 } from './logik.js';
+import { zahlLesen } from '../../../../server/src/zahlen.js';
 
 /** Beiträge (Beitragsstamm) – Port von Z2UI5_CL_TCO_BEITRAEGE */
 export const P_BEITRAEGE = { display: 'tco.beitraege:display', edit: 'tco.beitraege:edit' };
@@ -18,12 +19,10 @@ const artParam = z.object({ art: z.string().trim().min(1).max(10) });
 
 /** Betrag wie in der SAP-App eingegeben: „65,00“, „1.250,50“, „65.00 €“ */
 export function betragParse(txt: string | number): number {
-  if (typeof txt === 'number') return txt;
-  let t = txt.replace(/€|EUR/g, '').replace(/\s/g, '');
-  if (!t) throw new BusinessError('Bitte einen gültigen Betrag eingeben, z. B. 65,00.');
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  if (!/^\d+(\.\d+)?$/.test(t)) throw new BusinessError(`"${txt}" ist kein gültiger Betrag.`);
-  return Number(t);
+  const n = zahlLesen(txt);   // gemeinsame Regel (server/src/zahlen.ts)
+  if (n === null) throw new BusinessError('Bitte einen gültigen Betrag eingeben, z. B. 65,00.');
+  if (Number.isNaN(n) || n < 0) throw new BusinessError(`"${txt}" ist kein gültiger Betrag.`);
+  return n;
 }
 
 const preisSchema = z.object({ gueltig_ab: datum, gueltig_bis: datum, betrag: z.union([z.string(), z.number()]) });

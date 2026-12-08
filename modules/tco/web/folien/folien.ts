@@ -4,7 +4,10 @@
  */
 import type { BereichTyp, FolieDaten, FolieDiagrammArt, Layout } from '../../server/praesentation/layouts';
 import type { TabellenForm } from '../../server/praesentation/tabelle-stil';
-import { VS } from './typen';
+import { TCO } from '../util';
+
+/** Routen der Folien liegen bei den Vorstandssitzungen */
+const VS = `${TCO}/vorstand`;
 
 export {
   AUTO_TEXT, BEREICH_TYPEN, FESTWERTE_MAX, KATALOG_TYPEN, LAYOUTS, QUELLEN, layoutVon, folieNormalisieren, leereBereiche, quelleVon,

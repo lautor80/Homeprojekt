@@ -178,7 +178,6 @@ export async function checklistenLesen(db: Db, ids?: number[], stichtag = heute(
       return { ...x, schritte: zeilen, fortschritt: fortschritt([...blatt.values()].map((z) => z.stand)) };
     });
     return { ...c, schritte: s, bezuege: b };
-    return { ...c, schritte: s, bezuege: b };
   });
 }
 

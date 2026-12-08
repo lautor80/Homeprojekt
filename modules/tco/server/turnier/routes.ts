@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
+import { Bremse } from '../../../../server/src/bremse.js';
 import { withChange } from '../../../../server/src/db.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
@@ -15,6 +16,7 @@ import { kurzname, MODUS_TEXT, STANDARD_EINSTELLUNGEN, vollname, type Modus, typ
 import { KO } from './ko.js';
 import { LIGA } from './liga.js';
 import { SPASS } from './spass.js';
+import { heute } from '../../../../server/src/datum.js';
 
 /**
  * Turniere (Sport → Turniere): Verwaltung unter /api/m/tco/turniere, öffentlich unter /api/m/tco/turnier/…
@@ -74,15 +76,7 @@ const verwaltSchema = teilnehmerSchema.extend({
 
 const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'Turnierleitung';
 
-const versuche = new Map<string, { n: number; bis: number }>();
-function limit(schluessel: string, max: number) {
-  const jetzt = Date.now();
-  const v = versuche.get(schluessel);
-  const cur = v && v.bis > jetzt ? v : { n: 0, bis: jetzt + 60 * 60_000 };
-  cur.n++;
-  versuche.set(schluessel, cur);
-  if (cur.n > max) throw new BusinessError('Zu viele Versuche – bitte später erneut versuchen.', 429);
-}
+const bremse = new Bremse({ text: 'Zu viele Versuche – bitte später erneut versuchen.' });
 
 /** öffentliche Sicht auf das Turnier (ohne interne Felder) */
 function oeffentlich(t: Turnier) {
@@ -90,7 +84,6 @@ function oeffentlich(t: Turnier) {
     meldeschluss: t.meldeschluss, max_teilnehmer: t.max_teilnehmer, einstellungen: t.einstellungen };
 }
 
-const heute = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
 /** Anmeldung offen: Status „Anmeldung offen“ bis zum Meldeschluss; bei der Liga auch noch im laufenden Turnier (Neueinsteiger) */
 const anmeldungOffen = (t: Turnier) => (t.status === 'anmeldung' || (t.modus === 'liga' && t.status === 'laeuft')) && (!t.meldeschluss || t.meldeschluss >= heute());
 
@@ -313,7 +306,7 @@ export async function turnierRoutes(app: FastifyInstance) {
   });
 
   app.post('/turnier/oeffentlich/:kennung/anmeldung', async (req) => {
-    limit(`${req.ip}|turnier`, 20);
+    bremse.pruefen(req, 20, 'turnier');
     const { kennung } = z.object({ kennung: z.string().max(60) }).parse(req.params);
     const d = teilnehmerSchema.extend({ einwilligung: z.boolean(), website: z.string().max(200).optional() }).parse(req.body);
     if (d.website) return { status: 'gemeldet', text: 'Vielen Dank!' }; // Honigtopf
@@ -355,7 +348,7 @@ export async function turnierRoutes(app: FastifyInstance) {
 
   /** persönlicher Link: eigene Daten, eigene Spiele (mit Namen der Gegner) */
   app.get('/turnier/zugang/:schluessel', async (req) => {
-    limit(`${req.ip}|turnierlink`, 600);
+    bremse.pruefen(req, 600, 'turnierlink');
     const { schluessel } = z.object({ schluessel: z.string().max(80) }).parse(req.params);
     const ich = await teilnehmerZumZugang(DB, schluessel);
     const t = await turnierLesen(DB, ich.turnier_id);
@@ -367,7 +360,7 @@ export async function turnierRoutes(app: FastifyInstance) {
   });
 
   app.post('/turnier/zugang/:schluessel/ergebnis', async (req) => {
-    limit(`${req.ip}|turnierlink-post`, 120);
+    bremse.pruefen(req, 120, 'turnierlink-post');
     const { schluessel } = z.object({ schluessel: z.string().max(80) }).parse(req.params);
     const d = ergebnisSchema.extend({ spiel_id: z.number().int().positive() }).parse(req.body);
     const ich = await teilnehmerZumZugang(DB, schluessel);
@@ -377,7 +370,7 @@ export async function turnierRoutes(app: FastifyInstance) {
   });
 
   app.post('/turnier/zugang/:schluessel/abmelden', async (req) => {
-    limit(`${req.ip}|turnierlink-post`, 120);
+    bremse.pruefen(req, 120, 'turnierlink-post');
     const { schluessel } = z.object({ schluessel: z.string().max(80) }).parse(req.params);
     const ich = await teilnehmerZumZugang(DB, schluessel);
     await withChange({ userId: null, username: `turnier:${ich.id}`, action: 'TURNIER_ABMELDUNG' }, async (tx) => {

@@ -16,6 +16,7 @@ import { haushaltAblegen, haushaltPdf } from './pdf.js';
 import { ENTSCHEIDUNG, POSITION_ARTEN, POSITION_TEXT, STATUS, STATUS_TEXT, VERTEILUNGEN } from './projekt.js';
 import { HINWEIS_AUS_URL, HINWEIS_SCHLUESSEL, hinweisSetzen, P_PROJEKT, projekteLesen, projektLoeschen, projektnummernVorschlag, projektSichern, projektStatus } from './projekte.js';
 import { METHODE_TEXT } from './vorschlag.js';
+import { zahlLesen } from '../../../../server/src/zahlen.js';
 
 /**
  * App „Haushaltsplan“ (docs/haushaltsplan/konzept.md): Budget je Konto mit Vorschlag aus den Vorjahren, Fassungen mit
@@ -32,10 +33,9 @@ const konto = z.string().trim().min(1, 'Bitte ein Konto angeben').max(20);
 export const betragOpt = z.union([z.number(), z.string(), z.null()]).optional().transform((v, ctx) => {
   if (v === undefined) return undefined;
   if (v === null || (typeof v === 'string' && !v.trim())) return null;
-  // „5.000“ ist in deutscher Schreibweise fünftausend: Punkte vor genau drei Ziffern sind Tausenderpunkte
-  const t = typeof v === 'string' ? v.trim().replace(/\s|€/g, '') : '';
-  const n = typeof v === 'number' ? v : Number(t.includes(',') || /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t);
-  if (!Number.isFinite(n)) { ctx.addIssue({ code: 'custom', message: 'Bitte einen Betrag angeben' }); return z.NEVER; }
+  // „5.000“ ist in deutscher Schreibweise fünftausend – gemeinsame Regel (server/src/zahlen.ts)
+  const n = zahlLesen(v);
+  if (n === null || !Number.isFinite(n)) { ctx.addIssue({ code: 'custom', message: 'Bitte einen Betrag angeben' }); return z.NEVER; }
   return n;
 });
 const betrag = betragOpt.refine((v): v is number => typeof v === 'number', 'Bitte einen Betrag angeben');

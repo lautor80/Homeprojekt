@@ -47,7 +47,7 @@ export function Eingebettet({ children }: { children: ReactNode }) {
  * Varianten der Seite samt Filter und Sortierung ihrer Tabellen (tabellenSpeicher.ts): Der Stand der Tabellen wandert als Feld
  * `tabellen` in die Ansicht der App. Ohne eigene Varianten der App erscheint die Auswahl, sobald eine Tabelle angemeldet ist.
  */
-function useSeitenVarianten(varianten: VariantenProps<any> | undefined, aus: boolean) { // eslint-disable-line @typescript-eslint/no-explicit-any
+function useSeitenVarianten(varianten: VariantenProps<any> | undefined, aus: boolean) {  
   const [stand, setStand] = useState<Record<string, TabellenStand>>({});
   const [anzahl, setAnzahl] = useState(0);
   const angemeldet = useRef(new Map<string, number>());

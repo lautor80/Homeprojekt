@@ -67,7 +67,7 @@ export function GruppenBaum({ eingebettet = false, aktiv = true, onGeaendert }: 
   const mitRegelwerk = pflege && d?.regelwerk !== false;
 
   const laden = () => api.get<GruppenDaten>(GR).then(setD).catch((e) => setError(e.message));
-  useEffect(() => { if (aktiv) laden(); }, [aktiv]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (aktiv) laden(); }, [aktiv]);  
 
   async function lauf(fn: () => Promise<{ text?: string } | void>) {
     setError(null);

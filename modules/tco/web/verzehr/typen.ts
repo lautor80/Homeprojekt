@@ -1,4 +1,5 @@
 import { TCO } from '../util';
+import { heute as isoHeute } from '@core/datum';
 
 export const VZ = `${TCO}/verzehr`;
 
@@ -21,7 +22,7 @@ export const STATUS_TEXT: Record<string, string> = { OFFEN: 'offen', GESTELLT: '
 export const STATUS_STATE: Record<string, 'None' | 'Information' | 'Positive' | 'Critical' | 'Negative'> = { OFFEN: 'Critical', GESTELLT: 'Information', ABGERECHNET: 'Information', BEZAHLT: 'Positive', STORNIERT: 'None' };
 export const ZAHLART_TEXT: Record<Zahlart, string> = { BAR: 'Bar', KARTE: 'Karte', PAYPAL: 'PayPal', UEBERWEISUNG: 'Überweisung', LASTSCHRIFT: 'Lastschrift' };
 
-export const isoHeute = () => new Date().toLocaleDateString('sv-SE');
+export { isoHeute };
 export const aktMonat = () => isoHeute().slice(0, 7).replace('-', '');
 export function monatVerschieben(m: string, n: number) {
   const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(4, 6)) - 1 + n, 1));

@@ -18,6 +18,7 @@ import { toast } from '../toast';
 import { SperrHinweis, useSperre } from '../sperre';
 import { InitialeZuordnung, ZuordnungFelder } from './BenutzerZuordnung';
 import { AuswahlBox } from '../components/AuswahlBox';
+import { heute } from '@core/datum';
 
 interface User {
   id: string;
@@ -213,7 +214,7 @@ export function UsersPage() {
                       const csv = zeilen.map((z) => z.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n');
                       const a = document.createElement('a');
                       a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
-                      a.download = `startkennwoerter_${new Date().toISOString().slice(0, 10)}.csv`;
+                      a.download = `startkennwoerter_${heute()}.csv`;
                       a.click();
                     }}>Liste mit Startkennwörtern herunterladen</Button>
                   )}
@@ -502,7 +503,7 @@ function EinladungDialog({ onClose, onModus }: { onClose: () => void; onModus: (
   function pdfLaden(b64: string) {
     const a = document.createElement('a');
     a.href = `data:application/pdf;base64,${b64}`;
-    a.download = `Einladungen_Vereinsportal_${new Date().toISOString().slice(0, 10)}.pdf`;
+    a.download = `Einladungen_Vereinsportal_${heute()}.pdf`;
     a.click();
   }
   const mitMail = [...wahl].filter((a) => liste?.find((k) => k.adrnr === a)?.email).length;

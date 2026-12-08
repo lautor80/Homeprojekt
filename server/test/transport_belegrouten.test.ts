@@ -19,7 +19,7 @@ let cookie = '';
 const T = '/api/m/transport';
 const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
 
-interface Antwort { status: number; body: any } // eslint-disable-line @typescript-eslint/no-explicit-any
+interface Antwort { status: number; body: any }  
 async function admin(method: string, path: string, payload?: unknown): Promise<Antwort> {
   const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { cookie, 'x-portal-request': '1' } });
   const set = res.headers['set-cookie'];

@@ -1,0 +1,26 @@
+# Abhängigkeiten aktuell halten (Prüfung 08.12.2026): einmal pro Woche ein gebündelter PR für kleine Updates,
+# große Versionssprünge einzeln (die brauchen meist Anpassungen). Sicherheitsupdates kommen sofort.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 5
+    groups:
+      klein:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly

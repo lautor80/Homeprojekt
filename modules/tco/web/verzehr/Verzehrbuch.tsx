@@ -21,6 +21,7 @@ import {
   aktMonat, isoHeute, monatsname, monatVerschieben, pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, ZAHLART_TEXT, type Beleg, type Posten, type Preisliste, type Produkt, type Rubrik, type Zahlart,
 } from './typen';
 import './verzehr.css';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Verzehrbuch: alle Positionen mit Filtern und Kennzahlen, Belege (Gast + Sammelabrechnungen), Monatsabschluss,
@@ -432,7 +433,7 @@ function Preise({ admin, busy, neu, aktion }: { admin: boolean; busy: boolean; n
       },
     } as AnalyticalTableColumnDefinition] : []),
   ];
-  const n = (s: string) => Number(s.replace(',', '.'));
+  const n = (s: string) => (zahlLesen(s) ?? 0);
   return (
     <>
       <MessageStrip design="Information" hideCloseButton style={{ margin: '0.75rem 0' }}>
@@ -491,7 +492,7 @@ function Einstellungen({ admin, busy, aktion }: { admin: boolean; busy: boolean;
   const [c, setC] = useState<Cfg | null>(null);
   useEffect(() => { api.get<Cfg>(`${VZ}/cfg`).then(setC).catch(() => setC(null)); }, []);
   if (!c) return <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />;
-  const num = (v: string) => Number(v.replace(',', '.')) || 0;
+  const num = (v: string) => (zahlLesen(v) || 0);
   return (
     <Section title="Einstellungen Verzehr" actions={admin && <Button design="Emphasized" icon="save" disabled={busy} onClick={() => aktion(() => api.put(`${VZ}/cfg`, c), 'Einstellungen gespeichert.')}>Speichern</Button>}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(14rem, 1fr))', gap: '1rem', maxWidth: '60rem' }}>

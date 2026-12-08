@@ -10,6 +10,7 @@
  * Ausgeführt wird in rechnen.ts in einer lesenden Transaktion mit Zeitlimit.
  */
 import { MAX_GRUPPEN, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
+import { zahlLesen as zahl } from '../../../../server/src/zahlen.js';
 
 export class AbfrageFehler extends Error {}
 
@@ -68,12 +69,10 @@ export function datumLesen(s: string): string | null {
   if (!j || m < 1 || m > 12 || t < 1 || t > monatsEnde(j, m)) return null;
   return iso(j, m, t);
 }
-/** Zahl in deutscher oder englischer Schreibweise: 1.234,5 / 1234.5 */
+/** Zahl in deutscher Schreibweise (gemeinsame Regel, server/src/zahlen.ts): 1.234,5 / 1234.5; leer oder ungültig → null */
 export function zahlLesen(s: string): number | null {
-  const t = s.trim().replace(/\s/g, '');
-  if (!t) return null;
-  const n = /,/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : Number(t);
-  return Number.isFinite(n) ? n : null;
+  const n = zahl(s);
+  return n === null || Number.isNaN(n) ? null : n;
 }
 
 /** Schlüssel eines Zeitraums: 2026-03, 2026-Q1, 2026 */

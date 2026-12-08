@@ -36,7 +36,7 @@ export function AboSaisonVerwaltung() {
   const laden = async () => {
     try { setV(await api.get<Verwaltung>(`${PB}/admin/abosaison`)); } catch (e) { setFehler((e as Error).message); }
   };
-  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []);  
 
   const tun = async (fn: () => Promise<{ text?: string }>) => {
     setBusy(true); setFehler(null);

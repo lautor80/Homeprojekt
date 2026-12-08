@@ -5,6 +5,7 @@ import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Ce
 import { api } from '@core/api';
 import { toast } from '@core/toast';
 import { CH } from './Clubhaus';
+import { zahlLesen } from '@core/zahlen';
 
 interface Zuordnung { id: number; muster: string; produkt: string; flaschen: number | null }
 interface Getraenk { prod_key: string; text: string }
@@ -57,7 +58,7 @@ export function Zuordnungen({ edit }: { edit: boolean }) {
             <Input value={f.flaschen} style={{ width: '8rem' }} onInput={(e) => setF({ ...f, flaschen: e.target.value })} />
           </FlexBox>
           <Button design="Emphasized" icon="save" disabled={!f.muster.trim() || !f.produkt}
-                  onClick={() => run(() => api.post<{ text: string }>(`${CH}/zuordnungen`, { id: f.id || null, muster: f.muster, produkt: f.produkt, flaschen: f.flaschen.trim() ? Number(f.flaschen.replace(',', '.')) : null }))}>
+                  onClick={() => run(() => api.post<{ text: string }>(`${CH}/zuordnungen`, { id: f.id || null, muster: f.muster, produkt: f.produkt, flaschen: f.flaschen.trim() ? (zahlLesen(f.flaschen) ?? 0) : null }))}>
             {f.id ? 'Änderung speichern' : 'Zuordnung anlegen'}</Button>
           {f.id > 0 && <Button onClick={() => setF({ id: 0, muster: '', produkt: '', flaschen: '' })}>Abbrechen</Button>}
         </FlexBox>

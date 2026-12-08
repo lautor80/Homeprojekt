@@ -1,26 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, RadioButton, SegmentedButton, SegmentedButtonItem,
-  Select, SuggestionItem, Text,
+  BusyIndicator, Button, CheckBox, Dialog, Icon, Label, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem,
+  Text,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
-import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { PdfDialog } from '@core/components/PdfDialog';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { useCan } from '@core/session';
+import { useAblageZiel } from '@core/ablage';
 import { dat, dateiLesen, groesse, herunterladen } from '../util';
 import { istPraesentation } from '../../server/praesentation/folie';
 import {
-  abstimmung, ART_TEXT, istGv, tagIso, uhrzeit, VS,
-  type Art, type Eintrag, type EventWahl, type SitzungDetail, type Status, type Teilnahme, type Top, type Uebersicht,
+  abstimmung, istGv, tagIso, uhrzeit, VS,
+  type Eintrag, type EventWahl, type SitzungDetail, type Status, type Teilnahme, type Top, type Uebersicht,
 } from './typen';
-import { FormatEditor, FormatText } from './FormatText';
+import { FormatText } from './FormatText';
 import { ThemaDialog, ThemenAuswahlDialog, ThemenInSitzung, TopParkenDialog } from './Themen';
 import { SchrittDialog } from './ThemaAufgaben';
 import { OffeneSchritteAbschnitt } from './SchritteTabelle';
@@ -28,8 +28,9 @@ import { TopVerlauf, VerkettenDialog } from './Verlauf';
 import { SitzungZusatz } from './Generalversammlung';
 import { AnwesenheitAbschnitt } from './Anwesenheit';
 import { FolieDialog } from './FolieDialog';
-import { FolieVoransichtDialog, LayoutMini } from './FolieVoransicht';
-import { downloadText, folienUrl, layoutVon, type FolienDownload } from './folien';
+import { EintragDialog, GastDialog, KopfDialog, LinkDialog, TopDialog, VeranstaltungDialog, type EintragForm, type GastForm, type KopfForm, type LinkForm, type TopForm } from './SitzungDialoge';
+import { FolieVoransichtDialog, LayoutMini } from '../folien/FolieVoransicht';
+import { downloadText, folienUrl, layoutVon, type FolienDownload } from '../folien/folien';
 import './vorstand.css';
 
 /**
@@ -46,10 +47,6 @@ const RUECK: Record<string, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIEL
 const linkZiel = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 const initialen = (n: string) => n.split(/[,\s]+/).filter(Boolean).slice(0, 2).reverse().map((x) => x[0]?.toUpperCase()).join('');
 
-type KopfForm = { titel: string; art: Art; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string };
-type TopForm = { id?: number; titel: string; verantwortlich: string; text: string; status: Top['status'] };
-type EintragForm = { id?: number; top_id: number; art: Eintrag['art']; text: string; ja: string; nein: string; enthaltung: string; ergebnis: '' | 'ANGENOMMEN' | 'ABGELEHNT'; verantwortlich: string; faellig: string };
-const zahlOderNull = (s: string) => (s.trim() === '' ? null : Number(s));
 
 export function Sitzung() {
   const { id } = useParams();
@@ -60,9 +57,9 @@ export function Sitzung() {
   const [kopf, setKopf] = useState<KopfForm | null>(null);
   const [top, setTop] = useState<TopForm | null>(null);
   const [eintrag, setEintrag] = useState<EintragForm | null>(null);
-  const [gast, setGast] = useState<{ name: string; rolle: string } | null>(null);
+  const [gast, setGast] = useState<GastForm | null>(null);
   /** Verknüpfung (URL) als Anlage hinzufügen: zur Sitzung (top_id null) oder zum Tagesordnungspunkt */
-  const [link, setLink] = useState<{ top_id: number | null; url: string; bezeichnung: string } | null>(null);
+  const [link, setLink] = useState<LinkForm | null>(null);
   const [ev, setEv] = useState<EventWahl[] | null>(null);
   const [frage, setFrage] = useState<{ titel: string; text: string; grund?: boolean; danger?: boolean; tun: (grund: string) => Promise<unknown> } | null>(null);
   const [pdf, setPdf] = useState<string | null>(null);
@@ -138,6 +135,17 @@ export function Sitzung() {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
+  /** Dateien als Anlage senden – zur Sitzung (top_id null) oder zum Tagesordnungspunkt */
+  const anlagenSenden = async (files: File[], top_id: number | null) => {
+    const dateien = await Promise.all(files.map(async (f) => ({ name: f.name, data: await dateiLesen(f) })));
+    return api.post<{ text: string }>(`${VS}/sitzungen/${id}/anlagen`, { top_id, dateien });
+  };
+  // Dateien hineinziehen oder mit Strg+V einfügen (@core/ablage, wie in den übrigen Apps): Anlage zur Sitzung
+  useAblageZiel(s && s.pflege && s.status !== 'FREIGEGEBEN' ? {
+    titel: `Sitzung ${s.nr}`,
+    annehmen: async (files) => { const r = await anlagenSenden(files, null); await laden(); return r.text; },
+  } : null);
+
   if (!s) {
     return (
       <AppPage title="Vorstandssitzung" actions={<Button icon="nav-back" design="Transparent" onClick={() => navigate('/tco/vorstand')}>Zur Übersicht</Button>}>
@@ -158,8 +166,7 @@ export function Sitzung() {
   async function hochladen(l: FileList | null) {
     if (!l?.length || !s) return;
     const top_id = anlageZiel.current;
-    const dateien = await Promise.all([...l].map(async (f) => ({ name: f.name, data: await dateiLesen(f) })));
-    await tun(() => api.post(`${VS}/sitzungen/${s.id}/anlagen`, { top_id, dateien }));
+    await tun(() => anlagenSenden([...l], top_id));
   }
   const anlageWaehlen = (topId: number | null) => { anlageZiel.current = topId; datei.current?.click(); };
   const anlageLink = (a: { id: number; dateiname: string; url: string | null }) => (
@@ -255,7 +262,7 @@ export function Sitzung() {
                      {offen > 0 && <Button design="Transparent" onClick={() => tun(() => api.post(`${VS}/sitzungen/${s.id}/teilnahme`, { status: 'ANWESEND' }))}>Offene: alle da</Button>}
                      <Button design="Transparent" icon="synchronize" tooltip="Vorstand neu einlesen, Absagen aus dem Kalender übernehmen" onClick={() => tun(() => api.post(`${VS}/sitzungen/${s.id}/vorstand`))} />
                    </> : undefined}>
-            {!vsListe.length && <Empty>Keine Vorstandsmitglieder – Vorstandsgruppe in der Übersicht prüfen.</Empty>}
+            {!vsListe.length && <Empty>Keine Vorstandsmitglieder – Vorstandsgruppe unter Administration → Einstellungen → Vorstandssitzungen prüfen.</Empty>}
             {[...vsListe, ...gaeste].map((t) => (
               <div key={t.id} className="portal-vs__person">
                 <span className={`portal-vs__ini${t.art === 'GAST' ? ' portal-vs__ini--gast' : ''}`} aria-hidden="true">{initialen(t.name)}</span>
@@ -437,97 +444,15 @@ export function Sitzung() {
       </div>
 
       {/* ---- Dialoge */}
-      {kopf && (
-        <Dialog open headerText="Kopfdaten" onClose={() => setKopf(null)} style={{ width: 'min(44rem, 96vw)' }}
-                footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!kopf.titel.trim() || busy} onClick={async () => { if (await tun(() => api.put(`${VS}/sitzungen/${s.id}`, kopf))) setKopf(null); }}>Sichern</Button><Button onClick={() => setKopf(null)}>Abbrechen</Button></>} />}>
-          <FormGrid>
-            <FieldBox label="Titel" required><Input value={kopf.titel} onInput={(e) => setKopf({ ...kopf, titel: e.target.value })} /></FieldBox>
-            <FieldBox label="Art">
-              <Select onChange={(e) => setKopf({ ...kopf, art: (e.detail.selectedOption as HTMLElement).dataset.a as KopfForm['art'] })}>
-                {(Object.keys(ART_TEXT) as Art[]).map((a) => <Option key={a} data-a={a} selected={kopf.art === a}>{ART_TEXT[a]}</Option>)}
-              </Select>
-            </FieldBox>
-            {s.event && <MessageStrip design="Information" hideCloseButton style={{ gridColumn: '1 / -1' }}>Datum, Zeit und Ort kommen aus der verknüpften Veranstaltung – im Vereinskalender ändern.</MessageStrip>}
-            <FieldBox label="Datum"><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={kopf.datum} readonly={!!s.event} onChange={(e) => setKopf({ ...kopf, datum: e.detail.value })} /></FieldBox>
-            <FieldBox label="Ort"><Input value={kopf.ort} readonly={!!s.event} onInput={(e) => setKopf({ ...kopf, ort: e.target.value })} /></FieldBox>
-            <FieldBox label="Beginn (HH:MM)"><Input value={kopf.beginn} maxlength={5} readonly={!!s.event} onInput={(e) => setKopf({ ...kopf, beginn: e.target.value })} /></FieldBox>
-            <FieldBox label="Ende (HH:MM)"><Input value={kopf.ende} maxlength={5} onInput={(e) => setKopf({ ...kopf, ende: e.target.value })} /></FieldBox>
-            <FieldBox label="Sitzungsleitung"><Input value={kopf.leitung} showSuggestions onInput={(e) => setKopf({ ...kopf, leitung: e.target.value })}>{namen.map((n) => <SuggestionItem key={n} text={n} />)}</Input></FieldBox>
-            <FieldBox label="Protokoll"><Input value={kopf.protokoll_von} showSuggestions onInput={(e) => setKopf({ ...kopf, protokoll_von: e.target.value })}>{namen.map((n) => <SuggestionItem key={n} text={n} />)}</Input></FieldBox>
-            <FieldBox label="Vorbemerkung" wide><FormatEditor label="Vorbemerkung" rows={3} value={kopf.bemerkung} onChange={(v) => setKopf({ ...kopf, bemerkung: v })} /></FieldBox>
-          </FormGrid>
-        </Dialog>
-      )}
+      {kopf && <KopfDialog f={kopf} setzen={setKopf} s={s} namen={namen} busy={busy} sichern={tun} onClose={() => setKopf(null)} />}
 
-      {top && (
-        <Dialog open headerText={top.id ? 'Tagesordnungspunkt' : 'Neuer Tagesordnungspunkt'} onClose={() => setTop(null)} style={{ width: 'min(50rem, 96vw)' }}
-                footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!top.titel.trim() || busy} onClick={async () => {
-                  const ok = await tun(() => (top.id ? api.put(`${VS}/tops/${top.id}`, top) : api.post(`${VS}/sitzungen/${s.id}/tops`, top)));
-                  if (ok) setTop(null);
-                }}>Sichern</Button><Button onClick={() => setTop(null)}>Abbrechen</Button></>} />}>
-          <FormGrid>
-            <FieldBox label="Titel" required><Input value={top.titel} onInput={(e) => setTop({ ...top, titel: e.target.value })} /></FieldBox>
-            <FieldBox label="Bericht / verantwortlich"><Input value={top.verantwortlich} showSuggestions onInput={(e) => setTop({ ...top, verantwortlich: e.target.value })}>{namen.map((n) => <SuggestionItem key={n} text={n} />)}</Input></FieldBox>
-            <FieldBox label="Protokolltext" wide><FormatEditor label="Protokolltext" rows={12} value={top.text} onChange={(v) => setTop({ ...top, text: v })} placeholder="Was wurde besprochen? Beschlüsse und Aufgaben werden darunter einzeln erfasst." /></FieldBox>
-          </FormGrid>
-        </Dialog>
-      )}
+      {top && <TopDialog f={top} setzen={setTop} s={s} namen={namen} busy={busy} sichern={tun} onClose={() => setTop(null)} />}
 
-      {eintrag && (
-        <Dialog open headerText={`${eintrag.id ? '' : 'Neue '}${eintrag.art === 'BESCHLUSS' ? 'Beschluss' : eintrag.art === 'AUFGABE' ? 'Aufgabe' : 'Info'}`} onClose={() => setEintrag(null)} style={{ width: 'min(44rem, 96vw)' }}
-                footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!eintrag.text.trim() || busy} onClick={async () => {
-                  const body = { art: eintrag.art, text: eintrag.text, ja: zahlOderNull(eintrag.ja), nein: zahlOderNull(eintrag.nein), enthaltung: zahlOderNull(eintrag.enthaltung),
-                    ergebnis: eintrag.ergebnis || null, verantwortlich: eintrag.verantwortlich, faellig: eintrag.faellig || null };
-                  const ok = await tun(() => (eintrag.id ? api.put(`${VS}/eintraege/${eintrag.id}`, body) : api.post(`${VS}/tops/${eintrag.top_id}/eintraege`, body)));
-                  if (ok) setEintrag(null);
-                }}>Sichern</Button><Button onClick={() => setEintrag(null)}>Abbrechen</Button></>} />}>
-          <FormGrid>
-            <FieldBox label={eintrag.art === 'BESCHLUSS' ? 'Wortlaut des Beschlusses' : eintrag.art === 'AUFGABE' ? 'Was ist zu tun?' : 'Text'} required wide>
-              <FormatEditor label={eintrag.art === 'BESCHLUSS' ? 'Wortlaut des Beschlusses' : 'Text'} rows={4} value={eintrag.text} onChange={(v) => setEintrag({ ...eintrag, text: v })} />
-            </FieldBox>
-            {eintrag.art === 'BESCHLUSS' && (<>
-              <FieldBox label="Ja"><Input type="Number" value={eintrag.ja} onInput={(e) => setEintrag({ ...eintrag, ja: e.target.value })} /></FieldBox>
-              <FieldBox label="Nein"><Input type="Number" value={eintrag.nein} onInput={(e) => setEintrag({ ...eintrag, nein: e.target.value })} /></FieldBox>
-              <FieldBox label="Enthaltung"><Input type="Number" value={eintrag.enthaltung} onInput={(e) => setEintrag({ ...eintrag, enthaltung: e.target.value })} /></FieldBox>
-              <FieldBox label="Ergebnis">
-                <Select onChange={(e) => setEintrag({ ...eintrag, ergebnis: (e.detail.selectedOption as HTMLElement).dataset.r as EintragForm['ergebnis'] })}>
-                  <Option data-r="" selected={!eintrag.ergebnis}>aus den Stimmen</Option>
-                  <Option data-r="ANGENOMMEN" selected={eintrag.ergebnis === 'ANGENOMMEN'}>angenommen</Option>
-                  <Option data-r="ABGELEHNT" selected={eintrag.ergebnis === 'ABGELEHNT'}>abgelehnt</Option>
-                </Select>
-              </FieldBox>
-              {!eintrag.id && <Text className="portal-muted" style={{ gridColumn: '1 / -1' }}>Die Beschlussnummer wird beim Sichern fortlaufend je Jahr vergeben.</Text>}
-            </>)}
-            {eintrag.art === 'AUFGABE' && (<>
-              <FieldBox label="Verantwortlich"><Input value={eintrag.verantwortlich} showSuggestions onInput={(e) => setEintrag({ ...eintrag, verantwortlich: e.target.value })}>{namen.map((n) => <SuggestionItem key={n} text={n} />)}</Input></FieldBox>
-              <FieldBox label="Fällig bis"><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={eintrag.faellig} onChange={(e) => setEintrag({ ...eintrag, faellig: e.detail.value })} /></FieldBox>
-            </>)}
-          </FormGrid>
-        </Dialog>
-      )}
+      {eintrag && <EintragDialog f={eintrag} setzen={setEintrag} s={s} namen={namen} busy={busy} sichern={tun} onClose={() => setEintrag(null)} />}
 
-      {gast && (
-        <Dialog open headerText="Gast" onClose={() => setGast(null)} style={{ width: 'min(30rem, 96vw)' }}
-                footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!gast.name.trim() || busy} onClick={async () => { if (await tun(() => api.post(`${VS}/sitzungen/${s.id}/gaeste`, gast))) setGast(null); }}>Eintragen</Button><Button onClick={() => setGast(null)}>Abbrechen</Button></>} />}>
-          <FormGrid columns={1}>
-            <FieldBox label="Name" required><Input value={gast.name} onInput={(e) => setGast({ ...gast, name: e.target.value })} /></FieldBox>
-            <FieldBox label="Funktion / Anlass"><Input value={gast.rolle} placeholder="z. B. Jugendtrainer, zu TOP 4" onInput={(e) => setGast({ ...gast, rolle: e.target.value })} /></FieldBox>
-          </FormGrid>
-        </Dialog>
-      )}
+      {gast && <GastDialog f={gast} setzen={setGast} s={s} namen={namen} busy={busy} sichern={tun} onClose={() => setGast(null)} />}
 
-      {link && (
-        <Dialog open headerText={`Link hinzufügen${link.top_id ? ` – TOP ${s.tops.find((t) => t.id === link.top_id)?.nr ?? ''}` : ''}`} onClose={() => setLink(null)} style={{ width: 'min(36rem, 96vw)' }}
-                footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!link.url.trim() || busy} onClick={async () => {
-                  const ok = await tun(() => api.post(`${VS}/sitzungen/${s.id}/links`, link));
-                  if (ok) setLink(null);
-                }}>Hinzufügen</Button><Button onClick={() => setLink(null)}>Abbrechen</Button></>} />}>
-          <FormGrid>
-            <FieldBox label="Adresse (URL)" required wide><Input value={link.url} placeholder="https://…" onInput={(e) => setLink({ ...link, url: e.target.value })} /></FieldBox>
-            <FieldBox label="Bezeichnung" wide><Input value={link.bezeichnung} maxlength={200} placeholder="leer = Name der Website" onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })} /></FieldBox>
-          </FormGrid>
-        </Dialog>
-      )}
+      {link && <LinkDialog f={link} setzen={setLink} s={s} namen={namen} busy={busy} sichern={tun} onClose={() => setLink(null)} />}
 
       {ev && <VeranstaltungDialog s={s} events={ev} onClose={() => setEv(null)} onSetzen={async (b) => { if (await tun(() => api.post(`${VS}/sitzungen/${s.id}/veranstaltung`, b))) setEv(null); }} />}
 
@@ -570,27 +495,5 @@ export function Sitzung() {
                      onConfirm={async (g) => { const f = frage; setFrage(null); try { await f?.tun(g); } catch (e) { setError((e as Error).message); } }} />
       {pdf && <PdfDialog url={pdf} title={`Protokoll ${s.nr}`} filename={`Protokoll ${s.nr.replace('/', '-')} ${s.titel}.pdf`} onClose={() => setPdf(null)} />}
     </AppPage>
-  );
-}
-
-function VeranstaltungDialog({ s, events, onClose, onSetzen }: { s: SitzungDetail; events: EventWahl[]; onClose: () => void; onSetzen: (b: { event_id?: number | null; anlegen?: boolean }) => void }) {
-  const frei = events.filter((e) => !e.sitzung_id || e.sitzung_id === s.id);
-  const [wahl, setWahl] = useState<'VORHANDEN' | 'NEU' | 'LOESEN'>(frei.length ? 'VORHANDEN' : 'NEU');
-  const [id, setId] = useState<number | null>(s.event?.id ?? frei.find((e) => tagIso(e.beginn) === s.datum)?.id ?? frei[0]?.id ?? null);
-  return (
-    <Dialog open headerText="Veranstaltung" onClose={onClose} style={{ width: 'min(40rem, 96vw)' }}
-            footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={wahl === 'VORHANDEN' && !id} onClick={() => onSetzen(wahl === 'VORHANDEN' ? { event_id: id } : wahl === 'NEU' ? { anlegen: true } : {})}>Übernehmen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
-      <div className="portal-vs__radios">
-        <RadioButton name="vs-ev" text="vorhandene Veranstaltung verknüpfen" disabled={!frei.length} checked={wahl === 'VORHANDEN'} onChange={() => setWahl('VORHANDEN')} />
-        {wahl === 'VORHANDEN' && (
-          <Select onChange={(e) => setId(Number((e.detail.selectedOption as HTMLElement).dataset.e))} style={{ marginLeft: '2rem', width: 'calc(100% - 2rem)' }}>
-            {frei.map((e) => <Option key={e.id} data-e={e.id} selected={id === e.id}>{dat(tagIso(e.beginn))} {uhrzeit(e.beginn)} · {e.titel}{e.ort ? ` · ${e.ort}` : ''}</Option>)}
-          </Select>
-        )}
-        <RadioButton name="vs-ev" text={`neu im Vereinskalender anlegen (${dat(s.datum)}${s.beginn ? `, ${s.beginn} Uhr` : ''}, Gruppe Vorstand)`} checked={wahl === 'NEU'} onChange={() => setWahl('NEU')} />
-        {s.event && <RadioButton name="vs-ev" text="Verknüpfung lösen (Datum, Zeit und Ort bleiben in der Sitzung)" checked={wahl === 'LOESEN'} onChange={() => setWahl('LOESEN')} />}
-      </div>
-      <Label style={{ display: 'block', marginTop: '0.75rem' }} wrappingType="Normal">Mit einer Veranstaltung kommen Datum, Uhrzeit und Ort aus dem Vereinskalender; Absagen dort werden als „entschuldigt“ übernommen.</Label>
-    </Dialog>
   );
 }

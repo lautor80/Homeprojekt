@@ -22,5 +22,9 @@ auf `useTabellenAnsicht` (Euroflex, siehe docs/transport/tabellen-anpassen-und-i
   `ansicht={false}` (Mitglieder-Analyse: sortiert und gruppiert der Server), einfache HTML-Tabellen (Matrizen, Formulare,
   Vorschauen, Live-Anzeigen). Die Kartenansicht auf dem Telefon filtert und sortiert nicht.
 - Was eine App ausdrücklich abschaltet (`sortable={false}`, `filterable={false}`), bleibt aus.
+- **Gruppieren**: Tabellen mit `groupable` speichern auch die **Gruppierung** (`gruppierung` im Stand, Spalten-Ids) in der Variante;
+  Vorgabe der App über `reactTableOptions.initialState.groupBy`. Gruppen stehen aufgeklappt; in Gruppenzeilen zeigt die gruppierte
+  Spalte ihren Wert, die übrigen bleiben leer (Zellen der App sehen dort kein `row.original`). *Gruppierung aufheben* im Dialog
+  „Spalten“. Die Kartenansicht auf dem Telefon gruppiert nicht.
 
 Browser-Test: `e2e/tests/tabellen.spec.ts`.

@@ -1,6 +1,6 @@
 import { TCO } from '../util';
 import type { Kpi } from '../dashboard/typen';
-import type { VorschauDiagramm } from '../vorstand/folien';
+import type { VorschauDiagramm } from '../folien/folien';
 
 /** API der Eigenen Werte (modules/tco/server/werte/routes.ts) */
 export const EW = `${TCO}/werte`;

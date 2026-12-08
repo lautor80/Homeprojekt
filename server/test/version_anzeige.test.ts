@@ -51,7 +51,7 @@ test('Neu laden: Knopf am Logo, index.html ohne Zwischenspeicher', () => {
   const shell = lies('web/src/shell/Shell.tsx');
   assert.match(shell, /<Button icon="refresh"[^>]*onClick=\{\(e\) => \{ e\.stopPropagation\(\); window\.location\.reload\(\); \}\} \/>/, 'Knopf lädt neu, ohne zur Startseite zu springen');
   const app = lies('server/src/app.ts');
-  assert.match(app, /if \(ohneCache\(p\)\) res\.setHeader\('Cache-Control', 'no-cache, must-revalidate'\)/, 'index.html bei direktem Aufruf');
+  assert.match(app, /if \(ohneCache\(p\)\) res\.header\('Cache-Control', 'no-cache, must-revalidate'\)/, 'index.html bei direktem Aufruf');
   assert.match(app, /reply\.header\('Cache-Control', 'no-cache, must-revalidate'\);\n\s*return reply\.sendFile\('index\.html'\)/, 'index.html für alle App-Pfade');
 });
 

@@ -38,7 +38,7 @@ export function Dokumente({ adrnr, edit, sel, onSel, onError, onKomm, eingang = 
   useEffect(() => {
     if (!naechste || upload) return;
     dateiLesen(naechste).then((inhalt) => setUpload({ datei: naechste.name, inhalt, groesse: naechste.size }));
-  }, [naechste, upload]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [naechste, upload]);  
 
   const alle = d?.dokumente ?? [];
   const jahre = useMemo(() => [...new Set([aktJahr, ...alle.map((x) => x.erstellt.slice(0, 4)).filter(Boolean)])].sort().reverse(), [d]); // eslint-disable-line react-hooks/exhaustive-deps

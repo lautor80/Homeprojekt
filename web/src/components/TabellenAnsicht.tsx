@@ -3,13 +3,13 @@ import { Button, CheckBox, Dialog, FlexBox, Input, Label, Link, Option, Select, 
 import { FussLeiste } from './DialogFuss';
 import type { AnalyticalTableColumnDefinition } from '@ui5/webcomponents-react';
 import {
-  LEERER_STAND, ausTabelle, filterText, gleich, sichtbareSpalten, spalteSetzen, spaltenId, spaltenText, standLesen, tabellenAenderung, type TabellenStand,
+  LEERER_STAND, ausTabelle, filterText, gleich, mitGruppierung, sichtbareSpalten, spalteSetzen, spaltenId, spaltenText, standLesen, tabellenAenderung, type TabellenStand,
 } from './tabellenAnsicht';
 
 export { LEERER_STAND, standLesen, type TabellenStand } from './tabellenAnsicht';
 
 /**
- * Tabellen anpassen: Spalten ein-/ausblenden, Spaltenfilter setzen und Sortierung – der Stand gehört der Seite
+ * Tabellen anpassen: Spalten ein-/ausblenden, Spaltenfilter setzen, Sortierung und (bei `groupable`) Gruppierung – der Stand gehört der Seite
  * (`stand`/`onStand`) und wandert dort in die Ansichtsvariante (Feld `spalten` in `ansicht`, siehe Varianten.tsx).
  *
  * Verwendung:
@@ -28,7 +28,7 @@ export function useTabellenAnsicht({ spalten, stand, onStand, aktiv, pflicht = [
   pflicht?: string[];
   titel?: string;
 }) {
-  const ref = useRef<Record<string, any> | null>(null); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const ref = useRef<Record<string, any> | null>(null);  
   const [dialog, setDialog] = useState(false);
   const ids = useMemo(() => spalten.map(spaltenId).filter(Boolean), [spalten]);
   const aktuell = useRef(stand);
@@ -49,9 +49,14 @@ export function useTabellenAnsicht({ spalten, stand, onStand, aktiv, pflicht = [
   useEffect(() => {
     const t = ref.current;
     if (!aktiv || !t?.setAllFilters || !t.state) return;
-    const ist = ausTabelle(stand, t.state.filters, t.state.sortBy);
+    const ist = ausTabelle(stand, t.state.filters, t.state.sortBy, t.state.groupBy);
     if (JSON.stringify(ist.filter) !== JSON.stringify(stand.filter)) t.setAllFilters(stand.filter.map((f) => ({ ...f })));
     if (JSON.stringify(ist.sortierung) !== JSON.stringify(stand.sortierung) && t.setSortBy) t.setSortBy(stand.sortierung.map((s) => ({ ...s })));
+    // Gruppierung (nur Tabellen mit groupable): Gruppen aufgeklappt zeigen
+    if (JSON.stringify(ist.gruppierung ?? []) !== JSON.stringify(stand.gruppierung ?? []) && t.setGroupBy) {
+      t.setGroupBy([...(stand.gruppierung ?? [])]);
+      setTimeout(() => ref.current?.toggleAllRowsExpanded?.(true), 0);
+    }
   }, [stand, aktiv, sichtbar]);
 
   // Tabelle → Stand (Filter oder Sortierung im Spaltenkopf geändert). Maßgeblich ist ein Plugin der Tabelle (tableHooks): Es sieht
@@ -59,17 +64,21 @@ export function useTabellenAnsicht({ spalten, stand, onStand, aktiv, pflicht = [
   // ist kein Verlass (die Sortierung fehlte so in gespeicherten Varianten).
   const aktivRef = useRef(aktiv);
   aktivRef.current = aktiv;
-  const zuletzt = useRef<{ filters?: unknown; sortBy?: unknown } | null>(null);
-  const mitlesen = useRef(Object.assign((hooks: { useInstance: ((i: { state?: Record<string, unknown> }) => void)[] }) => {
+  const zuletzt = useRef<{ filters?: unknown; sortBy?: unknown; groupBy?: unknown } | null>(null);
+  const mitlesen = useRef(Object.assign((hooks: { useInstance: ((i: { state?: Record<string, unknown>; toggleAllRowsExpanded?: (an: boolean) => void }) => void)[] }) => {
     hooks.useInstance.push((instanz) => {
       const st = instanz.state ?? {};
-      const neu = { filters: st.filters, sortBy: st.sortBy };
-      const geaendert = tabellenAenderung(neu, zuletzt.current);
+      const neu = { filters: st.filters, sortBy: st.sortBy, groupBy: st.groupBy };
+      const vorher = zuletzt.current;
+      const geaendert = tabellenAenderung(neu, vorher);
       zuletzt.current = neu;
+      // neu gruppiert (auch beim ersten Zeichnen mit Vorgabe): Gruppen aufklappen
+      const gruppe = Array.isArray(neu.groupBy) && neu.groupBy.length > 0 && (!vorher || vorher.groupBy !== neu.groupBy);
+      if (gruppe) setTimeout(() => instanz.toggleAllRowsExpanded?.(true), 0);
       if (!geaendert || !aktivRef.current) return;
       // nicht während des Zeichnens der Tabelle melden (setState in fremdem Render), sondern direkt danach
       setTimeout(() => {
-        const s = ausTabelle(aktuell.current, neu.filters, neu.sortBy);
+        const s = ausTabelle(aktuell.current, neu.filters, neu.sortBy, neu.groupBy);
         if (!gleich(s, aktuell.current)) melden.current(s);
       }, 0);
     });
@@ -78,7 +87,7 @@ export function useTabellenAnsicht({ spalten, stand, onStand, aktiv, pflicht = [
   const nachlesen = () => setTimeout(() => {
     const t = ref.current;
     if (!aktiv || !t?.state) return;
-    const neu = ausTabelle(aktuell.current, t.state.filters, t.state.sortBy);
+    const neu = ausTabelle(aktuell.current, t.state.filters, t.state.sortBy, t.state.groupBy);
     if (!gleich(neu, aktuell.current)) melden.current(neu);
   }, 0);
 
@@ -102,9 +111,9 @@ export function useTabellenAnsicht({ spalten, stand, onStand, aktiv, pflicht = [
   return {
     spalten: sichtbar,
     /** Eigenschaften für die AnalyticalTable */
-    tabelle: { tableInstance: ref as never, tableHooks: tabellenHooks as never[], onFilter: nachlesen, onSort: nachlesen, ...(aktiv ? { filterable: true, sortable: true } : {}) },
-    /** in reactTableOptions übernehmen: Filter und Sortierung bleiben beim Neuladen der Daten stehen */
-    optionen: { autoResetFilters: false, autoResetSortBy: false, autoResetGlobalFilter: false },
+    tabelle: { tableInstance: ref as never, tableHooks: tabellenHooks as never[], onFilter: nachlesen, onSort: nachlesen, onGroup: nachlesen, ...(aktiv ? { filterable: true, sortable: true } : {}) },
+    /** in reactTableOptions übernehmen: Filter, Sortierung, Gruppierung und aufgeklappte Gruppen bleiben beim Neuladen der Daten stehen */
+    optionen: { autoResetFilters: false, autoResetSortBy: false, autoResetGlobalFilter: false, autoResetGroupBy: false, autoResetExpanded: false },
     knopf,
     leiste,
     /** Tabelleninstanz (z. B. toggleAllRowsExpanded im Baum) */
@@ -173,6 +182,15 @@ function AnpassenDialog({ titel, spalten, stand, pflicht, onStand, onClose }: {
             {stand.sortierung.length ? stand.sortierung.map((s) => `${text(s.id)} ${s.desc ? 'absteigend' : 'aufsteigend'}`).join(', ') : 'Wie geliefert – Sortieren über den Spaltenkopf.'}
           </Text>
         </section>
+        {(stand.gruppierung?.length ?? 0) > 0 && (
+          <section aria-label="Gruppierung">
+            <FlexBox alignItems="Center" justifyContent="SpaceBetween">
+              <Title level="H6">Gruppierung</Title>
+              <Link onClick={() => onStand(mitGruppierung(stand, []))}>Gruppierung aufheben</Link>
+            </FlexBox>
+            <Text className="portal-muted">nach {stand.gruppierung!.map(text).join(', dann ')} – ändern über das Menü im Spaltenkopf („Gruppieren“).</Text>
+          </section>
+        )}
         <Text className="portal-muted">Gespeichert wird das mit der Ansichtsvariante (Diskette oben rechts).</Text>
       </FlexBox>
     </Dialog>

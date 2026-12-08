@@ -45,10 +45,11 @@ export type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../../server/src/lib/hinweise.js';
 import { emailUnzustellbarAnzahl } from '../emailsperre.js';
+import { betragText } from '../../../../server/src/zahlen.js';
 
 /** IBAN gekürzt: im Arbeitsvorrat steht nie die ganze Kontonummer */
 const maskiert = (iban: string) => (iban.length > 8 ? `${iban.slice(0, 4)} … ${iban.slice(-4)}` : iban);
-const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eur = betragText;
 
 export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgabe[]> {
   const out: Aufgabe[] = [];

@@ -10,6 +10,7 @@ import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat } from '../util';
 import { VS, type GvDaten, type SitzungDetail } from './typen';
+import { heute } from '@core/datum';
 
 /**
  * Zusatzbereiche einer Sitzung: Einladung per E-Mail (alle Sitzungsarten; als Rundschreiben, sofort oder terminiert),
@@ -58,7 +59,7 @@ export function SitzungZusatz({ s, onGeaendert }: { s: SitzungDetail; onGeaender
       <Section title="Einladung per E-Mail"
                status={rs ? <ObjectStatus state={rs.status === 'FERTIG' ? 'Positive' : rs.geplant_am ? 'Information' : rs.status === 'ENTWURF' ? 'None' : 'Critical'} inverted style={{ marginLeft: '0.5rem' }}>
                  {rs.geplant_am ? 'terminiert' : RS_STATUS[rs.status] ?? rs.status}</ObjectStatus> : undefined}
-               actions={s.pflege && g.darf.einladen && s.datum >= new Date().toISOString().slice(0, 10)
+               actions={s.pflege && g.darf.einladen && s.datum >= heute()
                  ? <Button design="Transparent" icon="email" onClick={() => setEinladung(true)}>{rs && rs.status === 'ENTWURF' ? 'Bearbeiten' : rs ? 'Neue Einladung' : 'Einladen'}</Button> : undefined}>
         {!rs && <Empty>Noch keine Einladung. {g.gv ? 'Empfänger: alle aktiven Mitglieder.' : 'Empfänger: Vorstand und Gäste der Sitzung.'}</Empty>}
         {rs && (
@@ -170,7 +171,7 @@ function EinladungDialog({ s, g, onClose, onFertig }: { s: SitzungDetail; g: GvD
     d.setUTCDate(d.getUTCDate() - g.einladung.frist_tage);
     return d.toISOString().slice(0, 10);
   })();
-  const zuSpaet = g.gv && g.einladung.frist_tage > 0 && (f.versand === 'SOFORT' ? new Date().toISOString().slice(0, 10) : f.zeitpunkt.slice(0, 10)) > spaetestens;
+  const zuSpaet = g.gv && g.einladung.frist_tage > 0 && (f.versand === 'SOFORT' ? heute() : f.zeitpunkt.slice(0, 10)) > spaetestens;
   const ok = f.betreff.trim() && f.text.trim() && (f.versand !== 'GEPLANT' || !!f.zeitpunkt);
 
   async function sichern() {

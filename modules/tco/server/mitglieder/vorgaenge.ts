@@ -19,6 +19,7 @@ import { ART_TEXT, druckdatenLesen, mitFamilienbeitrag, unterlagePdf, type Art }
 import { austragenText, mitgliedGruppen } from '../gruppen/logik.js';
 import { unterlageAblegen } from './dokumente.js';
 import { unterlagenMail } from '../mailtexte.js';
+import { eur } from '../../../../server/src/zahlen.js';
 
 export const VORGAENGE = ['BEITRAGSWECHSEL', 'JUGENDTRAINING', 'KUENDIGUNG'] as const;
 export type VorgangTyp = (typeof VORGAENGE)[number];
@@ -28,7 +29,7 @@ export const VORGANG_TEXT: Record<VorgangTyp, string> = {
 /** Kündigungsfrist laut Mitgliederinformation: 4 Wochen */
 export const FRIST_TAGE = 28;
 
-const euro = (n: number) => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const euro = eur;
 const istJugend = (art: string) => leer(art) === ART_JUGEND;
 
 /** frühestes Vertragsende nach Eingang der Kündigung und 4 Wochen Frist: Mitgliedschaft 31.12., Jugendtraining 30.09. */

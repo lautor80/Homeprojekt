@@ -6,7 +6,7 @@ und Folien der Vorstandssitzungen verwenden. Dazu „Aus Excel einfügen“: ein
 
 - App: **TC Oberthal → Vorstand → Diagramm-Baukasten** (`/tco/diagramm-baukasten`)
 - Code: `modules/tco/server/baukasten/` (Server), `modules/tco/web/baukasten/` (Oberfläche), Migration `modules/tco/server/migrations/135_diagramm_baukasten.sql`;
-  PowerPoint `aufbauFuellen` in `modules/tco/server/praesentation/pptx.ts`, Voransicht `BaukastenDiagramm` in `modules/tco/web/vorstand/FolienDiagramm.tsx`
+  PowerPoint `aufbauFuellen` in `modules/tco/server/praesentation/pptx.ts`, Voransicht `BaukastenDiagramm` in `modules/tco/web/folien/FolienDiagramm.tsx`
 - Tests: `server/test/tco_diagramm_baukasten_logik.test.ts` (ohne Datenbank), `server/test/tco_diagramm_baukasten.test.ts` (Datenbank, Testdaten 2094)
 
 ## Bedienung
