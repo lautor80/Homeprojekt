@@ -47,7 +47,7 @@ export const corePermissions: PermissionDef[] = [
   { id: 'core.funktionen:edit', text: 'Funktionen des Portals ein- und ausschalten: Anwendungen, Bereiche, Apps und einzelne Funktionen – abgeschaltet heißt für alle Benutzer nicht mehr sichtbar und nicht mehr nutzbar', area: 'Einstellungen', app: 'Funktionen' },
   { id: 'core.apikeys:display', text: 'Schnittstellen: API-Schlüssel anzeigen (Reiter „API-Schlüssel“; die Zugänge der übrigen Reiter gehören zum Recht „Systemeinstellungen ändern“)', area: 'Schnittstellen', app: 'Schnittstellen' },
   { id: 'core.apikeys:edit', text: 'Schnittstellen: API-Schlüssel anlegen, ändern und sperren', area: 'Schnittstellen', app: 'Schnittstellen' },
-  { id: 'core.audit:display', text: 'Änderungsbelege anzeigen (alle Objekte)', area: 'Protokolle', app: 'Änderungsbelege' },
+  { id: 'core.audit:display', text: 'Änderungsbelege durchsuchen – alle Objekte der Anwendungen, für die der Benutzer mindestens ein weiteres Recht hat; Belege anderer Anwendungen bleiben verborgen', area: 'Protokolle', app: 'Änderungsbelege' },
   { id: 'core.mail:display', text: 'E-Mail-Protokoll anzeigen: alle E-Mails des Portals mit Empfänger, Betreff, Status und Fehler (ohne Inhalt), gesammelt je Person oder Vorgang', area: 'Protokolle', app: 'E-Mail-Protokoll' },
   { id: 'core.mail:edit', text: 'E-Mails aus dem E-Mail-Protokoll erneut senden – auch bereits gesendete, mit Kopie (CC) an den Absender; Zugangslinks werden dabei neu erzeugt', area: 'Protokolle', app: 'E-Mail-Protokoll' },
   { id: 'core.statistik:display', text: 'Nutzungsstatistik anzeigen (Anmeldungen je Benutzer und Monat, Aufrufe je App)', area: 'Protokolle', app: 'Statistik' },

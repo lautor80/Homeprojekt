@@ -2,7 +2,8 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { sql } from '../db.js';
 import { can, requireAuth } from '../auth.js';
-import { auditObjects, sensitiveFields } from '../modules.js';
+import { auditModule, sensitiveFields } from '../modules.js';
+import { moduleFreieSuche, moduleFuerObjekt, sichtbareTypen } from '../audit-sicht.js';
 import { maskieren } from '../schutz.js';
 
 /**
@@ -20,13 +21,18 @@ function maskenFuer(req: FastifyRequest) {
   return m;
 }
 
-async function loadDocs(req: FastifyRequest, where: { type?: string; key?: string; username?: string; from?: string; to?: string; limit: number }) {
+/**
+ * Liest Belege – immer nur aus den übergebenen Modulen (Schema der geänderten Tabelle). Die Liste kommt aus
+ * audit-sicht.ts; ohne sie gäbe es keine Trennung zwischen den Anwendungen einer Installation.
+ */
+async function loadDocs(req: FastifyRequest, where: { module: string[]; type?: string; key?: string; username?: string; from?: string; to?: string; limit: number }) {
+  if (!where.module.length) return [];
   const masken = maskenFuer(req);
   const headers = await sql`
     select h.id, h.object_type as "objectType", h.object_key as "objectKey", h.table_name as "tableName",
            h.change_ind as "changeInd", h.action, h.reason, h.username, h.changed_at as "changedAt"
       from core.change_header h
-     where true
+     where split_part(h.table_name, '.', 1) = any(${where.module}::text[])
        ${where.type ? sql`and h.object_type = ${where.type}` : sql``}
        ${where.key ? sql`and h.object_key = ${where.key}` : sql``}
        ${where.username ? sql`and lower(h.username) = lower(${where.username})` : sql``}
@@ -52,18 +58,16 @@ async function loadDocs(req: FastifyRequest, where: { type?: string; key?: strin
   return headers.map((h) => ({ ...h, id: String(h.id), items: byHeader.get(String(h.id)) ?? [] }));
 }
 
-function mayDisplayObject(req: FastifyRequest, type: string): boolean {
-  if (can(req, 'core.audit:display')) return true;
-  const def = auditObjects().find((o) => o.type === type);
-  return !!def && can(req, def.permission);
-}
+const rechte = (req: FastifyRequest) => req.user?.permissions ?? new Set<string>();
 
 export async function auditRoutes(app: FastifyInstance) {
-  app.get('/api/audit/object-types', { preHandler: requireAuth() }, async () => auditObjects());
+  /** Objekttypen für die Auswahl – nur die, deren Belege der Benutzer sehen darf, mit ihrer Anwendung */
+  app.get('/api/audit/object-types', { preHandler: requireAuth() }, async (req) => sichtbareTypen(rechte(req), auditModule()));
 
-  /** Freie Suche über alle Änderungsbelege (z. B. für Kassenprüfer). */
+  /** Freie Suche über die Änderungsbelege der Anwendungen, für die der Benutzer berechtigt ist (z. B. für Kassenprüfer). */
   app.get('/api/audit', { preHandler: requireAuth('core.audit:display') }, async (req) => {
     const q = z.object({
+      modul: z.string().optional(),
       objectType: z.string().optional(),
       objectKey: z.string().optional(),
       username: z.string().optional(),
@@ -71,13 +75,17 @@ export async function auditRoutes(app: FastifyInstance) {
       to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       limit: z.coerce.number().int().min(1).max(2000).default(500),
     }).parse(req.query);
-    return loadDocs(req, { type: q.objectType, key: q.objectKey, username: q.username, from: q.from, to: q.to, limit: q.limit });
+    const erlaubt = moduleFreieSuche(rechte(req), auditModule());
+    // Eingrenzung auf eine Anwendung: nie über die eigene Sicht hinaus
+    const module = q.modul ? erlaubt.filter((m) => m === q.modul) : erlaubt;
+    return loadDocs(req, { module, type: q.objectType, key: q.objectKey, username: q.username, from: q.from, to: q.to, limit: q.limit });
   });
 
   /** Historie eines einzelnen Objekts – Button "Änderungshistorie" in den Fachanwendungen. */
   app.get('/api/audit/object/:type/:key', { preHandler: requireAuth() }, async (req, reply) => {
     const { type, key } = z.object({ type: z.string(), key: z.string() }).parse(req.params);
-    if (!mayDisplayObject(req, type)) return reply.code(403).send({ message: 'Keine Berechtigung für diese Historie.' });
-    return loadDocs(req, { type, key, limit: 1000 });
+    const module = moduleFuerObjekt(rechte(req), auditModule(), type);
+    if (!module.length) return reply.code(403).send({ message: 'Keine Berechtigung für diese Historie.' });
+    return loadDocs(req, { module, type, key, limit: 1000 });
   });
 }
