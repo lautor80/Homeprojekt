@@ -7,15 +7,6 @@
 .portal-vs__klein { font-size: var(--sapFontSmallSize, 0.75rem); margin-top: 0.5rem; display: block; }
 .portal-vs__mono { font-family: var(--sapFontFamily_Monospace, ui-monospace, monospace); font-size: var(--sapFontSmallSize, 0.75rem); }
 
-/* Kennzahlen der Übersicht */
-.portal-vs__kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; margin: 0 0 1rem; }
-.portal-vs__kachel {
-  display: flex; flex-direction: column; gap: 0.2rem; padding: 0.75rem 1rem; border-radius: var(--sapTile_BorderCornerRadius, 0.75rem);
-  background: var(--sapTile_Background, var(--sapGroup_ContentBackground)); box-shadow: var(--sapContent_Shadow0);
-}
-.portal-vs__klabel { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); }
-.portal-vs__kwert { font-size: var(--sapFontHeader4Size, 1.25rem); font-weight: 700; color: var(--sapTextColor); }
-
 /* Status einer Sitzung */
 .portal-vs__status { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .portal-vs__status li {
@@ -90,10 +81,6 @@
 .portal-vs__tfuss { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; border-top: 1px solid var(--sapList_BorderColor); margin-top: 0.5rem; padding-top: 0.375rem; }
 
 /* Import */
-.portal-vs__imp { max-height: 50vh; }
-.portal-vs__imp table { border-collapse: collapse; width: 100%; font-size: var(--sapFontSize, 0.875rem); color: var(--sapTextColor); }
-.portal-vs__imp th, .portal-vs__imp td { padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--sapList_BorderColor); text-align: left; vertical-align: top; }
-.portal-vs__imp th { color: var(--sapContent_LabelColor); font-weight: 400; font-size: var(--sapFontSmallSize, 0.75rem); white-space: nowrap; }
 .portal-vs__hinweis { font-size: var(--sapFontSmallSize, 0.75rem); margin-top: 0.2rem; max-width: 18rem; }
 
 /* formatierte Protokolltexte (FormatText.tsx, server/vorstand/format.ts) */
@@ -152,13 +139,6 @@
 .portal-vs__vwahl { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.375rem; max-height: 55vh; overflow-y: auto; }
 .portal-vs__vwahl li { display: flex; gap: 0.75rem; align-items: center; }
 .portal-vs__thema-verlauf { display: flex; flex-direction: column; gap: 0.25rem; width: 100%; }
-
-/* Kennzahl Themenparkplatz (anklickbar, Symbol orange/rot je nach Frist) */
-.portal-vs__kachel--knopf { border: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.portal-vs__kachel--knopf:hover { background: var(--sapTile_Hover_Background, var(--sapList_Hover_Background)); }
-.portal-vs__kachel--knopf:focus-visible { outline: var(--sapContent_FocusWidth, 0.125rem) var(--sapContent_FocusStyle, dotted) var(--sapContent_FocusColor); }
-.portal-vs__kwert--icon { display: inline-flex; align-items: center; gap: 0.5rem; }
-.portal-vs__kwert--icon ui5-icon { width: 1.25rem; height: 1.25rem; }
 
 /* Textfarben und Markierung (format.ts: {rot}…{/rot}, ==markiert==) – Farben des Themes (Hell/Dunkel) */
 .portal-vs__f-rot { color: var(--sapNegativeTextColor); }

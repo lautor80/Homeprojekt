@@ -33,6 +33,7 @@ import { SchluesselQuittung } from './schluessel/SchluesselQuittung';
 import { AufgabeLink } from './vorstand/AufgabeLink';
 import { MahnKapitel, Mahnwesen } from './mahnung/Mahnwesen';
 import { Datenauskunft, DatenauskunftKapitel } from './datenauskunft/Datenauskunft';
+import { VorstandKapitel } from './vorstand/Einstellungen';
 import { Datenquellen } from './werte/Datenquellen';
 import { api } from '@core/api';
 import type { TileKpi } from '@core/platform';
@@ -191,6 +192,7 @@ const mod: WebModule = {
     { id: 'lsvs', text: 'LSVS-Bestandsmeldung', icon: 'official-service', permission: 'tco.lsvs:admin', component: LsvsKapitel },
     { id: 'zuwendung', text: 'Zuwendungsbestätigungen', icon: 'signature', permission: 'tco.zuwendung:admin', component: ZuwendungKapitel },
     { id: 'mahnwesen', text: 'Mahnwesen', icon: 'monitor-payments', permission: 'tco.mahnung:admin', component: MahnKapitel },
+    { id: 'vorstand', text: 'Vorstandssitzungen', icon: 'meeting-room', permission: 'tco.vorstand:edit', component: VorstandKapitel },
     { id: 'jubilaeen', text: 'Geburtstage und Jubiläen', icon: 'favorite', permission: 'tco.jubilaeen:edit', component: JubilaeenKapitel },
     { id: 'datenauskunft', text: 'Datenauskunft', icon: 'shield', permission: 'tco.datenauskunft:admin', component: DatenauskunftKapitel },
     // Eigene Werte: Tabellen freigeben/sperren, Leserecht, Felder sperren, Feldtexte

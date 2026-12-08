@@ -151,6 +151,12 @@ export async function vorstandRoutes(app: FastifyInstance) {
     };
   });
 
+  /** nur die Liste der Sitzungen (Suche, Jahr) – die Übersicht samt Kennzahlen lädt GET /vorstand */
+  app.get('/vorstand/sitzungen', lesen, async (req) => {
+    const q = z.object({ jahr: z.coerce.number().int().min(1900).max(2999).optional(), suche: z.string().max(200).optional() }).parse(req.query);
+    return { sitzungen: await sitzungenLesen(DB, { jahr: q.jahr ?? null, suche: q.suche ?? null }) };
+  });
+
   app.get('/vorstand/beschluesse', lesen, async (req) => {
     const q = z.object({ jahr: z.coerce.number().int().optional(), suche: z.string().max(200).optional() }).parse(req.query);
     return { beschluesse: await beschluesseLesen(DB, { jahr: q.jahr ?? null, suche: q.suche ?? null }) };
@@ -161,6 +167,15 @@ export async function vorstandRoutes(app: FastifyInstance) {
     // dazu die Checklistenschritte der Themen – sie sind die Aufgaben aus dem Themenparkplatz
     const schritte = await schritteLesen(DB, { offen: q.offen === '1', stichtag: heute() });
     return { aufgaben: await aufgabenLesen(DB, { offen: q.offen === '1' }), schritte: can(req, P_VS.edit) ? await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute()) : schritte };
+  });
+
+  /** Einstellungen (Kapitel „Vorstandssitzungen“ unter Administration → Einstellungen): Vorstandsgruppe und Generalversammlung */
+  app.get('/vorstand/einstellungen', pflege, async () => {
+    const cfg = await cfgLesen(DB);
+    return {
+      cfg, vorstand: await vorstandLesen(DB, cfg.gruppe_id),
+      gruppen: (await DB`select id, name, parent_id from tco.kal_gruppen where aktiv order by lower(name), id`).map((g) => ({ id: Number(g.id), name: g.name as string, parent_id: g.parent_id == null ? null : Number(g.parent_id) })),
+    };
   });
 
   app.put('/vorstand/einstellungen', pflege, async (req) => {

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, RadioButton, Select, Tab, TabContainer, Text,
+  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Option, RadioButton, Select, Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
+import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
+import { feld } from '@core/components/Varianten';
+import { einstellungLink } from '@core/einstellungen';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { ImportDialog, ImportKnopf, type ImportSchritt } from '@core/components/ImportDialog';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
@@ -43,7 +46,6 @@ export function Vorstand() {
   const [nurOffen, setNurOffen] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [neu, setNeu] = useState(false);
-  const [einst, setEinst] = useState(false);
   const [imp, setImp] = useState(false);
 
   // Absprung aus dem Arbeitsvorrat: /tco/vorstand?sitzung=<id>
@@ -52,11 +54,20 @@ export function Vorstand() {
     if (s) navigate(`/tco/vorstand/${s}`, { replace: true });
   }, [params, navigate]);
 
+  // Übersicht (Vorstand, Kalender, Kennzahlen) nur beim Öffnen und bei anderem Jahr; die Suche lädt nur die Liste
   const laden = useCallback(() => {
     setError(null);
-    return api.get<Uebersicht>(`${VS}${qs({ jahr: jahr ?? undefined, suche: suche.trim() || undefined })}`).then(setD).catch((e) => setError(e.message));
-  }, [jahr, suche]);
-  useEffect(() => { const t = setTimeout(laden, 250); return () => clearTimeout(t); }, [laden]);
+    return api.get<Uebersicht>(`${VS}${qs({ jahr: jahr ?? undefined })}`).then(setD).catch((e) => setError(e.message));
+  }, [jahr]);
+  useEffect(() => { laden(); }, [laden]);
+  const [treffer, setTreffer] = useState<SitzungZeile[] | null>(null);
+  useEffect(() => {
+    if (!suche.trim()) { setTreffer(null); return; }
+    const t = setTimeout(() => api.get<{ sitzungen: SitzungZeile[] }>(`${VS}/sitzungen${qs({ jahr: jahr ?? undefined, suche: suche.trim() })}`)
+      .then((r) => setTreffer(r.sitzungen)).catch((e) => setError(e.message)), 250);
+    return () => clearTimeout(t);
+  }, [jahr, suche, d]);
+  const sitzungen = treffer ?? d?.sitzungen ?? [];
   useEffect(() => {
     // andere Reiter: Liste verwerfen, damit die Anzahl am Reiter nicht von einer älteren Suche stammt
     if (tab !== 'beschluesse') { setBeschluesse(null); return; }
@@ -110,53 +121,57 @@ export function Vorstand() {
       }}>{row.original.erledigt_am ? 'Öffnen' : 'Erledigt'}</Button>) } as AnalyticalTableColumnDefinition] : []),
   ];
 
-  const filter = (
-    <div className="portal-vs__filter">
-      <Input placeholder="Suche in Titel, Tagesordnung, Text und Beschlüssen …" value={suche} onInput={(e) => setSuche(e.target.value)} style={{ flex: '1 1 18rem', minWidth: '12rem' }} />
-      <Label>Jahr</Label>
-      <Select onChange={(e) => setJahr(Number((e.detail.selectedOption as HTMLElement).dataset.j) || null)} style={{ width: '9rem' }}>
-        <Option data-j="" selected={jahr === null}>alle</Option>
-        {(d?.jahre ?? []).map((j) => <Option key={j} data-j={j} selected={jahr === j}>{j}</Option>)}
-      </Select>
-    </div>
-  );
+  // Kopfbereich wie in den übrigen Apps: Filter des Reiters links, Kennzahlen (unabhängig vom Filter) rechts
+  const offeneAufgaben = d ? d.kennzahlen.aufgaben_offen + d.schritte.offen : 0;
+  const kopf = d ? (
+    <Filters>
+      {(tab === 'sitzungen' || tab === 'beschluesse') && (<>
+        <Filter label="Suche" width="18rem">
+          <Input placeholder="Titel, Tagesordnung, Text, Beschlüsse" value={suche} showClearIcon onInput={(e) => setSuche(e.target.value)} style={{ width: '100%' }} />
+        </Filter>
+        <Filter label="Jahr" width="7rem">
+          <Select onChange={(e) => setJahr(Number((e.detail.selectedOption as HTMLElement).dataset.j) || null)} style={{ width: '100%' }}>
+            <Option data-j="" selected={jahr === null}>alle</Option>
+            {d.jahre.map((j) => <Option key={j} data-j={j} selected={jahr === j}>{j}</Option>)}
+          </Select>
+        </Filter>
+      </>)}
+      {tab === 'aufgaben' && <Filter label="Aufgaben"><CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} /></Filter>}
+      <HeaderKpi label="Nächste Sitzung" value={naechste
+        ? <Link onClick={() => navigate(`/tco/vorstand/${naechste.id}`)} tooltip={[naechste.titel, naechste.beginn && `${naechste.beginn} Uhr`, naechste.ort].filter(Boolean).join(' · ')}>{dat(naechste.datum)}</Link>
+        : '–'} />
+      <HeaderKpi label="Protokolle im Entwurf" value={d.kennzahlen.entwurf} state={d.kennzahlen.entwurf ? 'Critical' : 'None'} />
+      <HeaderKpi label={d.schritte.ueberfaellig ? `Offene Aufgaben (${d.schritte.ueberfaellig} überfällig)` : 'Offene Aufgaben'}
+                 value={<Link onClick={() => setTab('aufgaben')}>{offeneAufgaben}</Link>} state={d.schritte.ueberfaellig ? 'Negative' : 'None'} />
+      <HeaderKpi label={`Beschlüsse${jahr ? ` ${jahr}` : ''}`} value={d.kennzahlen.beschluesse} />
+      <HeaderKpi label={parkplatzHinweis(d.themen) ? `Themenparkplatz (${parkplatzHinweis(d.themen)})` : 'Themenparkplatz'}
+                 value={<Link onClick={() => setTab('themen')}><Icon name="bookmark" design={parkplatzDesign(d.themen)} accessibleName={d.themen.verspaetet ? 'verspätet' : d.themen.bald ? 'bald fällig' : 'geparkt'} /> {d.themen.geparkt}</Link>} />
+    </Filters>
+  ) : undefined;
 
   return (
-    <AppPage title="Vorstandssitzungen" subtitle={d ? `Vorstand: ${d.cfg.gruppe ?? 'keine Gruppe gefunden'} · ${d.vorstand.length} Mitglieder` : undefined}
+    <AppPage varianten={{ repid: 'tco.vorstand', ansicht: { tab, jahr, suche, nurOffen }, leer: { tab: 'sitzungen', jahr: null, suche: '', nurOffen: true },
+                          onAnwenden: (a) => { setTab(feld(a, 'tab', tab)); setJahr(feld(a, 'jahr', jahr)); setSuche(feld(a, 'suche', suche)); setNurOffen(feld(a, 'nurOffen', nurOffen)); } }}
+             title="Vorstandssitzungen" subtitle={d ? `Vorstand: ${d.cfg.gruppe ?? 'keine Gruppe gefunden'} · ${d.vorstand.length} Mitglieder` : undefined}
              actions={<>
-               {d?.pflege && <Button icon="action-settings" onClick={() => setEinst(true)}>Einstellungen</Button>}
+               {d?.pflege && <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Vorstandssitzungen)"
+                                     onClick={() => navigate(einstellungLink('tco', 'vorstand'))} />}
                {d?.pflege && <ImportKnopf tooltip="Alte Protokolle als Markdown-Dateien (.md) oder ZIP mit Anlagen übernehmen" onClick={() => setImp(true)} />}
                {d?.pflege && <Button design="Emphasized" icon="add" onClick={() => setNeu(true)}>Neue Sitzung</Button>}
-             </>}>
+             </>}
+             header={kopf}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {d && !d.cfg.gruppe_id && (
         <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>
-          Es gibt keine Mitgliedergruppe „Vorstand“. Bitte unter Mitgliedergruppen anlegen oder über „Vorstandsgruppe“ eine andere Gruppe wählen – sonst stehen in neuen Sitzungen keine Teilnehmer.
+          Es gibt keine Mitgliedergruppe „Vorstand“. Bitte unter Mitgliedergruppen anlegen oder in den Einstellungen (Zahnrad) eine andere Gruppe wählen – sonst stehen in neuen Sitzungen keine Teilnehmer.
         </MessageStrip>
       )}
       {!d ? <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} /> : (
         <>
-          <div className="portal-vs__kacheln">
-            <div className="portal-vs__kachel">
-              <span className="portal-vs__klabel">Nächste Sitzung</span>
-              {naechste ? (<><Link onClick={() => navigate(`/tco/vorstand/${naechste.id}`)} className="portal-vs__kwert">{dat(naechste.datum)}</Link>
-                <span className="portal-muted">{[naechste.beginn && `${naechste.beginn} Uhr`, naechste.ort].filter(Boolean).join(' · ') || naechste.titel}</span></>)
-                : <span className="portal-vs__kwert">–</span>}
-            </div>
-            <div className="portal-vs__kachel"><span className="portal-vs__klabel">Protokolle im Entwurf</span><span className="portal-vs__kwert">{d.kennzahlen.entwurf}</span></div>
-            <button type="button" className="portal-vs__kachel portal-vs__kachel--knopf" onClick={() => setTab('aufgaben')} title="Aufgaben öffnen">
-              <span className="portal-vs__klabel">Offene Aufgaben</span>
-              <span className="portal-vs__kwert">{d.kennzahlen.aufgaben_offen + d.schritte.offen}</span>
-              <span className="portal-muted">{d.schritte.ueberfaellig ? `${d.schritte.ueberfaellig} Schritt${d.schritte.ueberfaellig === 1 ? '' : 'e'} überfällig` : 'aus Protokollen und Themen'}</span>
-            </button>
-            <div className="portal-vs__kachel"><span className="portal-vs__klabel">Beschlüsse{jahr ? ` ${jahr}` : ''}</span><span className="portal-vs__kwert">{d.kennzahlen.beschluesse}</span></div>
-            <ParkplatzKachel z={d.themen} onClick={() => setTab('themen')} />
-          </div>
           <TabContainer onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key ?? 'sitzungen')}>
-            <Tab data-key="sitzungen" text={`Sitzungen (${d.sitzungen.length})`} icon="meeting-room" selected={tab === 'sitzungen'}>
+            <Tab data-key="sitzungen" text={`Sitzungen (${sitzungen.length})`} icon="meeting-room" selected={tab === 'sitzungen'}>
               <Section flush plain>
-                {filter}
-                <ResponsiveTable columns={spalten} data={d.sitzungen} titelSpalten={2} noDataText="Noch keine Sitzungen – „Neue Sitzung“ oder alte Protokolle importieren." visibleRows={Math.min(Math.max(d.sitzungen.length, 3), 20)} />
+                <ResponsiveTable columns={spalten} data={sitzungen} titelSpalten={2} noDataText={suche.trim() ? 'Keine Sitzung gefunden.' : 'Noch keine Sitzungen – „Neue Sitzung“ oder alte Protokolle importieren.'} visibleRows={Math.min(Math.max(sitzungen.length, 3), 20)} />
               </Section>
             </Tab>
             <Tab data-key="themen" text={`Themenparkplatz (${d.themen.geparkt})`} icon="bookmark" selected={tab === 'themen'}>
@@ -164,13 +179,11 @@ export function Vorstand() {
             </Tab>
             <Tab data-key="beschluesse" text={`Beschlüsse (${beschluesse?.length ?? d.kennzahlen.beschluesse})`} icon="decision" selected={tab === 'beschluesse'}>
               <Section flush plain>
-                {filter}
                 {!beschluesse ? <BusyIndicator active /> : <ResponsiveTable columns={bSpalten} data={beschluesse} noDataText="Keine Beschlüsse gefunden." visibleRows={Math.min(Math.max(beschluesse.length, 3), 25)} />}
               </Section>
             </Tab>
-            <Tab data-key="aufgaben" text={`Aufgaben (${d.kennzahlen.aufgaben_offen + d.schritte.offen} offen)`} icon="task" selected={tab === 'aufgaben'}>
+            <Tab data-key="aufgaben" text={`Aufgaben (${offeneAufgaben} offen)`} icon="task" selected={tab === 'aufgaben'}>
               <Section flush plain>
-                <div className="portal-vs__filter"><CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} /></div>
                 <h3 className="portal-vs__zwischen">Aus dem Themenparkplatz (Checklistenschritte)</h3>
                 {!schritte ? <BusyIndicator active /> : <SchritteTabelle schritte={schritte} pflege={d.pflege} onThema={setThema} onGeaendert={() => { aufgabenLaden(); laden(); }} onFehler={setError} />}
                 <h3 className="portal-vs__zwischen">Aus Protokollen</h3>
@@ -184,7 +197,6 @@ export function Vorstand() {
         <ThemaDialog id={thema} daten={{ vorstand: d.vorstand.map((m) => m.name), ich: '', pflege: d.pflege }} onClose={() => setThema(null)} onGeaendert={() => { aufgabenLaden(); laden(); }} />
       )}
       {neu && d && <NeueSitzung d={d} onClose={() => setNeu(false)} onFertig={(id) => navigate(`/tco/vorstand/${id}`)} />}
-      {einst && d && <GruppeDialog d={d} onClose={() => setEinst(false)} onFertig={() => { setEinst(false); laden(); }} />}
       <MarkdownImport open={imp} onClose={() => { setImp(false); laden(); }} />
     </AppPage>
   );
@@ -269,47 +281,6 @@ function NeueSitzung({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => v
   );
 }
 
-// ---------------------------------------------------------------- Vorstandsgruppe
-
-function GruppeDialog({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => void; onFertig: () => void }) {
-  const [g, setG] = useState<number | null>(d.cfg.automatisch ? null : d.cfg.gruppe_id);
-  const [gv, setGv] = useState({ wahl_letzte: String(d.cfg.wahl_letzte), wahl_turnus: String(d.cfg.wahl_turnus), gv_frist_tage: String(d.cfg.gv_frist_tage) });
-  const [fehler, setFehler] = useState<string | null>(null);
-  const pfad = (id: number): string => {
-    const x = d.gruppen.find((y) => y.id === id);
-    return !x ? '' : x.parent_id ? `${pfad(x.parent_id)} › ${x.name}` : x.name;
-  };
-  const liste = d.gruppen.map((x) => ({ id: x.id, text: pfad(x.id) })).sort((a, b) => a.text.localeCompare(b.text, 'de'));
-  return (
-    <Dialog open headerText="Einstellungen" onClose={onClose} style={{ width: 'min(36rem, 96vw)' }}
-            footer={<FussLeiste endContent={<><Button design="Emphasized" onClick={async () => {
-              try {
-                await api.put(`${VS}/einstellungen`, { gruppe_id: g, wahl_letzte: Number(gv.wahl_letzte), wahl_turnus: Number(gv.wahl_turnus), gv_frist_tage: Number(gv.gv_frist_tage) });
-                toast('Gesichert.'); onFertig();
-              } catch (e) { setFehler((e as Error).message); }
-            }}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
-      {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>}
-      <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
-        Teilnehmer neuer Sitzungen sind die Mitglieder dieser Mitgliedergruppe samt ihrer Untergruppen. Die Rolle (z. B. Kassenwart) ist die Rolle in der Gruppe oder der Name der Untergruppe.
-      </Text>
-      <Select onChange={(e) => setG(Number((e.detail.selectedOption as HTMLElement).dataset.g) || null)} style={{ width: '100%' }}>
-        <Option data-g="" selected={g === null}>automatisch: Gruppe „Vorstand“</Option>
-        {liste.map((x) => <Option key={x.id} data-g={x.id} selected={g === x.id}>{x.text}</Option>)}
-      </Select>
-      <Text style={{ display: 'block', margin: '1rem 0 0.5rem' }}><b>Generalversammlung</b></Text>
-      <FormGrid>
-        <FieldBox label="Zuletzt gewählt (Jahr)"><Input type="Number" value={gv.wahl_letzte} onInput={(e) => setGv({ ...gv, wahl_letzte: e.target.value })} /></FieldBox>
-        <FieldBox label="Neuwahlen alle … Jahre"><Input type="Number" value={gv.wahl_turnus} onInput={(e) => setGv({ ...gv, wahl_turnus: e.target.value })} /></FieldBox>
-        <FieldBox label="Einladungsfrist (Tage)"><Input type="Number" value={gv.gv_frist_tage} onInput={(e) => setGv({ ...gv, gv_frist_tage: e.target.value })} /></FieldBox>
-      </FormGrid>
-      <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>
-        Der Punkt „Neuwahlen“ kommt nur im Wahljahr in die Tagesordnung (nächstes: {wahljahr.naechstes(new Date().getFullYear(), { wahl_letzte: Number(gv.wahl_letzte) || d.cfg.wahl_letzte, wahl_turnus: Number(gv.wahl_turnus) || d.cfg.wahl_turnus })}).
-        Die Einladungsfrist laut Satzung prüft der Einladungsdialog. Checkliste: „Generalversammlung vorbereiten“ in der App Checklisten.
-      </Text>
-    </Dialog>
-  );
-}
-
 // ---------------------------------------------------------------- Import alter Protokolle
 
 interface ImportZeile {
@@ -353,6 +324,34 @@ function MarkdownImport({ open, onClose }: { open: boolean; onClose: () => void 
     setBusy(false);
   }
   const anzahl = zeilen?.filter((z) => z.status === 'BEREIT' || z.status === 'PRUEFEN').length ?? 0;
+  const impSpalten: AnalyticalTableColumnDefinition[] = [
+    { Header: 'Datei', accessor: 'datei', minWidth: 160, Cell: ({ value }: Cell) => <span className="portal-vs__mono">{value}</span> },
+    { Header: 'Datum', accessor: 'datum', width: 105, Cell: ({ value }: Cell) => (value ? dat(value) : '–') },
+    { Header: 'Titel', accessor: 'titel', minWidth: 180, Cell: ({ row }: Cell) => (row.original.sitzung_id
+      ? <Link onClick={() => navigate(`/tco/vorstand/${row.original.sitzung_id}`)}>{row.original.titel}</Link> : row.original.titel) },
+    { Header: 'TOPs', accessor: 'tops', width: 70 },
+    { Header: 'Beschl.', accessor: 'beschluesse', width: 80 },
+    { Header: 'Aufg.', accessor: 'aufgaben', width: 75 },
+    { Header: 'Anlagen', accessor: 'anlagen_gefunden', width: 90, Cell: ({ row }: Cell) => {
+      const z = row.original as ImportZeile;
+      return <span title={z.anlagen_fehlen.length ? `fehlen: ${z.anlagen_fehlen.join(', ')}` : undefined}>{z.anlagen_gefunden}{z.anlagen_fehlen.length ? ` / ${z.anlagen_gefunden + z.anlagen_fehlen.length}` : ''}</span>;
+    } },
+    { Header: 'Teilnehmer', accessor: 'zugeordnet', width: 105, Cell: ({ row }: Cell) => {
+      const z = row.original as ImportZeile;
+      return <span title={z.unklar.length ? `nicht zugeordnet: ${z.unklar.join('; ')}` : undefined}>{z.zugeordnet} / {z.teilnehmer}</span>;
+    } },
+    { Header: 'Veranstaltung', id: 'veranstaltung', minWidth: 140, Cell: ({ row }: Cell) => (row.original.veranstaltung
+      ? row.original.veranstaltung.titel : <span className="portal-muted">{opt.veranstaltung ? 'neu anlegen' : '–'}</span>) },
+    { Header: 'Stand', accessor: 'status', minWidth: 170, Cell: ({ row }: Cell) => {
+      const z = row.original as ImportZeile;
+      return (
+        <span className="portal-vs__zelle2">
+          <ObjectStatus state={fertig ? (z.sitzung_id ? 'Positive' : 'None') : IMP_STATE[z.status]} inverted>{fertig ? (z.sitzung_id ? 'übernommen' : 'übersprungen') : IMP_TEXT[z.status]}</ObjectStatus>
+          {z.hinweise.length > 0 && <span className="portal-muted portal-vs__hinweis">{z.hinweise.join(' · ')}</span>}
+        </span>
+      );
+    } },
+  ];
   const liste = fertig ?? zeilen;
 
   return (
@@ -371,28 +370,7 @@ function MarkdownImport({ open, onClose }: { open: boolean; onClose: () => void 
         {busy && <BusyIndicator active size="S" />}
       </div>
       {liste && (
-        <div className="portal-vs__imp portal-tabrahmen">
-          <table>
-            <thead><tr><th>Datei</th><th>Datum</th><th>Titel</th><th>TOPs</th><th>Beschl.</th><th>Aufg.</th><th>Anlagen</th><th>Teilnehmer</th><th>Veranstaltung</th><th>Stand</th></tr></thead>
-            <tbody>
-              {liste.map((z) => (
-                <tr key={z.datei}>
-                  <td className="portal-vs__mono">{z.datei}</td>
-                  <td>{z.datum ? dat(z.datum) : '–'}</td>
-                  <td>{z.sitzung_id ? <Link onClick={() => navigate(`/tco/vorstand/${z.sitzung_id}`)}>{z.titel}</Link> : z.titel}</td>
-                  <td>{z.tops}</td><td>{z.beschluesse}</td><td>{z.aufgaben}</td>
-                  <td>{z.anlagen_gefunden}{z.anlagen_fehlen.length ? <span title={z.anlagen_fehlen.join(', ')}> / {z.anlagen_gefunden + z.anlagen_fehlen.length}</span> : ''}</td>
-                  <td title={z.unklar.length ? `nicht zugeordnet: ${z.unklar.join('; ')}` : undefined}>{z.zugeordnet} / {z.teilnehmer}</td>
-                  <td>{z.veranstaltung ? z.veranstaltung.titel : <span className="portal-muted">{opt.veranstaltung ? 'neu anlegen' : '–'}</span>}</td>
-                  <td>
-                    <ObjectStatus state={fertig ? (z.sitzung_id ? 'Positive' : 'None') : IMP_STATE[z.status]} inverted>{fertig ? (z.sitzung_id ? 'übernommen' : 'übersprungen') : IMP_TEXT[z.status]}</ObjectStatus>
-                    {z.hinweise.length > 0 && <div className="portal-muted portal-vs__hinweis">{z.hinweise.join(' · ')}</div>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ResponsiveTable columns={impSpalten} data={liste} titelSpalten={1} noDataText="Keine Dateien." visibleRows={Math.min(Math.max(liste.length, 3), 12)} />
       )}
       {zeilen && !fertig && (
         <div className="portal-vs__filter" style={{ marginTop: '0.75rem' }}>
@@ -412,16 +390,6 @@ function MarkdownImport({ open, onClose }: { open: boolean; onClose: () => void 
  */
 export const parkplatzDesign = (z: { verspaetet: number; bald: number }) => (z.verspaetet ? 'Negative' : z.bald ? 'Critical' : 'Default') as 'Negative' | 'Critical' | 'Default';
 
-function ParkplatzKachel({ z, onClick }: { z: { geparkt: number; verspaetet: number; bald: number }; onClick: () => void }) {
-  const hinweis = [z.verspaetet && `${z.verspaetet} verspätet`, z.bald && `${z.bald} beginnt in 7 Tagen`].filter(Boolean).join(' · ');
-  return (
-    <button type="button" className="portal-vs__kachel portal-vs__kachel--knopf" onClick={onClick} title="Themenparkplatz öffnen">
-      <span className="portal-vs__klabel">Themenparkplatz</span>
-      <span className="portal-vs__kwert portal-vs__kwert--icon">
-        <Icon name="bookmark" design={parkplatzDesign(z)} accessibleName={z.verspaetet ? 'verspätet' : z.bald ? 'bald fällig' : 'geparkt'} />
-        {z.geparkt}
-      </span>
-      <span className="portal-muted">{hinweis || 'geparkte Themen'}</span>
-    </button>
-  );
-}
+/** „2 verspätet · 1 beginnt in 7 Tagen“ – leer, wenn kein geparktes Thema drängt */
+export const parkplatzHinweis = (z: { verspaetet: number; bald: number }) =>
+  [z.verspaetet && `${z.verspaetet} verspätet`, z.bald && `${z.bald} beginnt in 7 Tagen`].filter(Boolean).join(' · ');
