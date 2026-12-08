@@ -18,7 +18,7 @@ export interface MitgliedStand { jahr: number; einstellung: JahrEinstellung; zei
 export const STATUS_STATE: Record<Status, 'Critical' | 'Positive' | 'Negative'> = { GEMELDET: 'Critical', BESTAETIGT: 'Positive', ABGELEHNT: 'Negative' };
 export const PFLICHT_STATE: Record<Pflicht, 'None' | 'Information'> = { PFLICHT: 'None', BEFREIT: 'Information', ALTER: 'Information', KEINE: 'None', KEIN_MITGLIED: 'None' };
 export const std = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 2 });
-export const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export { heute } from '@core/datum';
 /** Was wurde gemacht: Tätigkeit, davor der Arbeitseinsatz aus dem Kalender */
 export const wasText = (s: Pick<Stunde, 'taetigkeit' | 'event'>) => [s.event, s.taetigkeit].filter(Boolean).join(' – ');
 

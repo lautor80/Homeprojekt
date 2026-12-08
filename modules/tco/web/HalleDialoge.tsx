@@ -7,6 +7,7 @@ import {
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { H, RG_STATUS, dat, eur, type PaperlessInfo, type PersonDetail, type Position, type Rechnung } from './util';
+import { heute } from '@core/datum';
 
 const portal = (el: React.ReactElement) => createPortal(el, document.body);
 
@@ -134,7 +135,7 @@ export function PositionDialog({ open, rgnr, onClose, onSaved }: { open: boolean
   useEffect(() => {
     if (!open) return;
     setKey(''); setText(''); setMenge('1'); setPreis(''); setKonto(''); setError(null);
-    const h = new Date().toISOString().slice(0, 10);
+    const h = heute();
     api.get<{ produkte: Produkt[]; sonstige?: Produkt[]; konten: { konto: string; name: string }[] }>(`${H}/preise`).then((r) => {
       setProdukte([...r.produkte, ...(r.sonstige ?? [])].filter((p) => p.valid_from <= h && p.valid_to >= h));
       setKonten(r.konten ?? []);

@@ -37,6 +37,7 @@ import {
   absender, absenderTreffer, bewerten, dateinameSicher, entscheiden, herkunftNummer, herkunftReferenz, herkunftText, htmlText, mailDateiname, mailHtml, messageIds,
   nummernVorrang, objektAuftrag, PUNKTE, quellenNummern, referenzImText, relevanterAnhang, suchQuellen, speicherWarnung, V_MAILEINGANG, type Entscheidung, type Kandidat, type Treffer,
 } from './logik.js';
+import { heute } from '../../../../server/src/datum.js';
 
 /** Name für automatische Bearbeitung (n8n-Lieferung, Neubewertung ohne Benutzer) */
 export const SYSTEM = 'Posteingang (automatisch)';
@@ -289,7 +290,7 @@ export async function ablegen(vorgangId: number | string, auftragsnr: string, do
         const name = (x: { kundenname: string; kundenname2: string | null } | null) => (x ? [x.kundenname, x.kundenname2].filter(Boolean).join(' ').trim() || null : null);
         paperlessDaten = {
           firma: await firmaLesen(),
-          a: { auftragsnr, kunde: name(a.kundeAdr), unternehmer: name(a.unternehmerAdr), kennzeichen: a.kennzeichen, ordernummer: a.ordernummer, datum: new Date().toISOString().slice(0, 10), benutzer: wer },
+          a: { auftragsnr, kunde: name(a.kundeAdr), unternehmer: name(a.unternehmerAdr), kennzeichen: a.kennzeichen, ordernummer: a.ordernummer, datum: heute(), benutzer: wer },
         };
       }
       const p = await dokumentAblegen(paperlessDaten.firma, paperlessDaten.a, d.datei as string, d.inhalt as string);

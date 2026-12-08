@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
+import { Bremse } from '../../../../server/src/bremse.js';
 import { withChange } from '../../../../server/src/db.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { DB, plAktiv, vereinLesen } from '../verein.js';
@@ -52,15 +53,7 @@ const antragSchema = z.object({
   website: z.string().max(200).optional(),
 });
 
-const versuche = new Map<string, { n: number; bis: number }>();
-function limit(ip: string, max: number) {
-  const jetzt = Date.now();
-  const v = versuche.get(ip);
-  const cur = v && v.bis > jetzt ? v : { n: 0, bis: jetzt + 60 * 60_000 };
-  cur.n++;
-  versuche.set(ip, cur);
-  if (cur.n > max) throw new BusinessError('Zu viele Anträge von dieser Verbindung. Bitte später erneut versuchen.', 429);
-}
+const bremse = new Bremse({ text: 'Zu viele Anträge von dieser Verbindung. Bitte später erneut versuchen.' });
 
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{30,64}$/, 'Der Link ist ungültig.');
 const datumD = (iso: string) => iso.split('-').reverse().join('.');
@@ -102,7 +95,7 @@ export async function antragRoutes(app: FastifyInstance) {
   app.get('/antrag', async () => antragInfo(DB, await vereinLesen()));
 
   app.post('/antrag', async (req) => {
-    limit(req.ip, 20);
+    bremse.pruefen(req, 20, 'antrag');
     const b = antragSchema.parse(req.body);
     if (b.website) return { nummer: 'MA', text: 'Vielen Dank für Ihren Antrag.' };   // Bot: still verwerfen
     const { bank, website: _w, ...d } = b;
@@ -128,7 +121,7 @@ export async function antragRoutes(app: FastifyInstance) {
 
   /** Vertragsangebot öffnen (öffentlich): Link-Schlüssel + Geburtsdatum → vorbelegte Angaben */
   app.post('/antrag/angebot', async (req) => {
-    limit(`${req.ip}|angebot`, 30);
+    bremse.pruefen(req, 30, 'angebot');
     const b = z.object({ token: tokenSchema, geburtsdatum: datum.nullish() }).parse(req.body);
     const r = await withChange({ userId: null, username: 'Vertragsangebot', action: 'VERTRAGSANGEBOT_OEFFNEN' }, (tx) => angebotOeffnen(tx, b.token, b.geburtsdatum ?? null));
     if ('fehler' in r) throw new BusinessError(r.fehler);

@@ -14,6 +14,7 @@ import { eur } from '../util';
 import { Balken, EinAustritte, Saeulen } from './Diagramme';
 import { FilterDialog, SpaltenDialog } from './Dialoge';
 import { AN, NICHT_SORTIERBAR, sichtAusVariante, sichtStandard, sortKlick, type Ergebnis, type Init, type Sicht, type Zeile } from './typen';
+import { heute } from '@core/datum';
 
 /**
  * Mitglieder-Analyse (Port von Z2UI5_CL_TCO_MITGL_ANALYTIC): Grid-Tabelle mit serverseitiger
@@ -108,7 +109,7 @@ export function Analyse() {
              actions={init && sicht ? <>
                <Button icon="filter" onClick={() => setDialog('filter')}>{erg?.filterCount ? `Filter (${erg.filterCount})` : 'Filter'}</Button>
                <Button icon="table-column" onClick={() => setDialog('spalten')}>Spalten</Button>
-               <Button icon="excel-attachment" disabled={!erg} onClick={() => download(`${AN}/export?s=${encodeURIComponent(JSON.stringify(sicht))}`, `Mitglieder-Analyse_${new Date().toISOString().slice(0, 10)}.csv`).catch((e) => setError(e.message))}>CSV</Button>
+               <Button icon="excel-attachment" disabled={!erg} onClick={() => download(`${AN}/export?s=${encodeURIComponent(JSON.stringify(sicht))}`, `Mitglieder-Analyse_${heute()}.csv`).catch((e) => setError(e.message))}>CSV</Button>
                <Button icon="clear-filter" design="Transparent" onClick={zuruecksetzen}>Zurücksetzen</Button>
              </> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}

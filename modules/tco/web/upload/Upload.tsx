@@ -16,6 +16,7 @@ import { Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
 import { toast } from '@core/toast';
 import { TCO, dat, dateiLesen } from '../util';
+import { heute } from '@core/datum';
 
 export const UP = `${TCO}/upload`;
 
@@ -44,7 +45,7 @@ export function Upload() {
   const [meta, setMeta] = useState<Vorgabe & { datum: string }>(() => ({ ...(vorgabeLesen(me.user.id) ?? LEER), datum: '' }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const datumStd = meta.datum || stamm?.heute || new Date().toISOString().slice(0, 10);
+  const datumStd = meta.datum || stamm?.heute || heute();
 
   async function hinzufuegen(files: FileList | File[] | null) {
     if (!files) return;

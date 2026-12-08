@@ -18,10 +18,8 @@ export function dat(iso: string | null | undefined): string {
   return `${d}.${m}.${y}`;
 }
 
-export const heute = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+/** heutiger Kalendertag (Europe/Berlin) – aus dem Kern */
+export { heute } from '../../../server/src/datum.js';
 
 export function addTage(iso: string, tage: number): string {
   const d = new Date(`${iso}T12:00:00Z`);

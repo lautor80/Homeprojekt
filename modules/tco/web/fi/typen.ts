@@ -58,7 +58,7 @@ export function betragFarbe(konto: string, betrag: number): 'Positive' | 'Negati
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const heute = () => iso(new Date());
+export { heute } from '@core/datum';
 
 export const ZEITRAEUME = [
   { key: 'monat', text: 'Aktueller Monat' }, { key: 'vormonat', text: 'Vorheriger Monat' },

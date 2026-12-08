@@ -766,7 +766,7 @@ async function routes(app: FastifyInstance) {
     const benutzer = benutzerName(req);
     const d = await dokumentAblegen(await firmaLesen(), {
       auftragsnr: nr, kunde, unternehmer: u ? [u.kundenname, u.kundenname2].filter(Boolean).join(' ').trim() : null, kennzeichen: a.kennzeichen, ordernummer: a.ordernummer,
-      datum: new Date().toISOString().slice(0, 10), benutzer,
+      datum: heute(), benutzer,
     }, b.datei, b.inhalt, {
       // Paperless braucht länger: Feld „Auftrag“ wird im Hintergrund gesetzt, die Verknüpfung danach gespeichert
       fertig: async (x) => {
@@ -1201,7 +1201,7 @@ async function routes(app: FastifyInstance) {
 
     const [bekannt] = await sql`select 1 from transport.auftraege where auftragsnr = ${nr}`;
     const werte: Record<string, unknown> = { auftragsnr: nr, kunde: '', unternehmer: '', kennzeichen: '', ordernummer: '', datei: name, pfad: b.pfad, datum: b.datum,
-      heute: new Date().toISOString().slice(0, 10), benutzer: benutzerName(req) };
+      heute: heute(), benutzer: benutzerName(req) };
     if (bekannt) {
       const a = await auftragLesen(nr);
       const name2 = (x: { kundenname?: string | null; kundenname2?: string | null } | null | undefined) => (x ? [x.kundenname, x.kundenname2].filter(Boolean).join(' ').trim() : '');

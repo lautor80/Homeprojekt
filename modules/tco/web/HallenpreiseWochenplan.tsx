@@ -6,6 +6,7 @@ import { Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat, eur } from './util';
 import './hallenpreise.css';
+import { heute } from '@core/datum';
 
 /**
  * Hallenpreise als Wochenplan (#11): die sieben Wochentage nebeneinander, je Preisgruppe (Einzelbuchung Winter/Sommer, Abo)
@@ -29,7 +30,6 @@ const min = (t: string) => (/^\d{1,2}:\d{2}/.test(t) ? Number(t.split(':')[0]) *
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const zeitOk = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(t);
 const num = (v: number | string) => (typeof v === 'number' ? v : Number(String(v).replace(/\./g, '').replace(',', '.')));
-const isoHeute = () => new Date().toISOString().slice(0, 10);
 const vortag = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 const klemmen = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -56,7 +56,7 @@ export function Wochenplan({ produkte, fenster, gruppen, edit, setProdukte, setF
   const keys = useMemo(() => gruppen.find((g) => g.gruppe === gruppe)?.keys ?? [], [gruppen, gruppe]);
   // Zeiträume der Gruppe: jedes „Gültig ab“ eines ihrer Preise
   const zeitraeume = useMemo(() => [...new Set(produkte.filter((p) => keys.includes(p.prod_key)).map((p) => p.valid_from))].sort(), [produkte, keys]);
-  const standard = [...zeitraeume].reverse().find((x) => x <= isoHeute()) ?? zeitraeume[0] ?? '';
+  const standard = [...zeitraeume].reverse().find((x) => x <= heute()) ?? zeitraeume[0] ?? '';
   const z = zWahl && zeitraeume.includes(zWahl) ? zWahl : standard;
   const zBis = (ab: string) => { const n = zeitraeume.find((x) => x > ab); return n ? dat(vortag(n)) : 'unbegrenzt'; };
 
@@ -219,13 +219,13 @@ export function Wochenplan({ produkte, fenster, gruppen, edit, setProdukte, setF
   const freierSchluessel = keys.find((k) => !gueltig.has(k));
   const preisAnlegen = () => {
     if (!freierSchluessel) return;
-    setProdukte((l) => [...l, { prod_key: freierSchluessel, valid_from: z || isoHeute(), text: '', preis: 0, typ: gruppe === 'ABO' ? '1' : '2' }]);
+    setProdukte((l) => [...l, { prod_key: freierSchluessel, valid_from: z || heute(), text: '', preis: 0, typ: gruppe === 'ABO' ? '1' : '2' }]);
     setKeyWahl(freierSchluessel);
     geaendert();
   };
   /** Vorschlag für einen neuen Zeitraum: Monatserster nach dem jüngsten Zeitraum bzw. nach heute */
   const vorschlagAb = () => {
-    const basis = [zeitraeume[zeitraeume.length - 1] ?? '', isoHeute()].sort().pop()!;
+    const basis = [zeitraeume[zeitraeume.length - 1] ?? '', heute()].sort().pop()!;
     const d = new Date(`${basis.slice(0, 7)}-01T12:00:00Z`);
     d.setUTCMonth(d.getUTCMonth() + 1);
     return d.toISOString().slice(0, 10);

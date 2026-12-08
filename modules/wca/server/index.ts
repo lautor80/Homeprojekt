@@ -11,6 +11,7 @@ import { tempoCsvLesen } from './logik/csv.js';
 import { STANDARD_EINSTELLUNGEN, einstellungenErgaenzen } from './logik/standard.js';
 import { auswerten, textNorm } from './logik/auswertung.js';
 import type { Einstellungen, Freigabe, FreigabeSchluessel, ImportAntwort, ImportErgebnis, ImportZeile, PersonVorgabe, RohEintrag } from './typen.js';
+import { heute } from '../../../server/src/datum.js';
 
 /**
  * WCA Zeitenkontrolle: Tempo-Zeitexporte (Teamreport als CSV) importieren und die Zeitbuchungen prüfen –
@@ -37,11 +38,6 @@ const grund = z.object({ reason: z.string().trim().min(1, 'Begründung ist Pflic
 const personParam = z.object({ person: z.string().trim().min(1).max(200) });
 const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'Portal';
 
-/** heutiges Datum (lokale Zeit) als JJJJ-MM-TT */
-function heute(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /** CSV aus Daten-URL (base64) oder Klartext */
 const csvText = (s: string) => (/^data:[^,]*;base64,/.test(s) ? Buffer.from(s.replace(/^data:[^,]*;base64,/, ''), 'base64').toString('utf8') : s);
