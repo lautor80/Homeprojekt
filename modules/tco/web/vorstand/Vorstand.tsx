@@ -31,6 +31,13 @@ import './vorstand.css';
  * Die Sitzung selbst (Teilnehmer, Tagesordnung, Beschlüsse, Anlagen, Freigabe) steht in Sitzung.tsx (/tco/vorstand/:id).
  */
 type Reiter = 'sitzungen' | 'themen' | 'beschluesse' | 'aufgaben';
+/** Mitglied des angemeldeten Benutzers (GET /vorstand/aufgaben → ich) */
+interface Ich { adrnr: string; name: string; anzeige: string }
+/** Aufgabe aus einem Protokoll gehört mir: einer der Verantwortlichen („Vorname Nachname“, mehrere mit Komma) bin ich */
+export const istMeine = (verantwortlich: string | null, ich: Ich) => {
+  const namen = (verantwortlich ?? '').split(/,|;|\bund\b|&/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+  return namen.includes(ich.anzeige.toLowerCase()) || namen.includes(ich.name.toLowerCase());
+};
 
 export function Vorstand() {
   const navigate = useNavigate();
@@ -44,6 +51,9 @@ export function Vorstand() {
   const [schritte, setSchritte] = useState<Schritt[] | null>(null);
   const [thema, setThema] = useState<number | null>(null);
   const [nurOffen, setNurOffen] = useState(true);
+  /** Reiter Aufgaben: nur die eigenen (Verantwortlicher = Mitglied des angemeldeten Benutzers) – Vorgabe an */
+  const [nurMeine, setNurMeine] = useState(true);
+  const [ich, setIch] = useState<Ich | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [neu, setNeu] = useState(false);
   const [imp, setImp] = useState(false);
@@ -73,8 +83,12 @@ export function Vorstand() {
     if (tab !== 'beschluesse') { setBeschluesse(null); return; }
     api.get<{ beschluesse: BeschlussZeile[] }>(`${VS}/beschluesse${qs({ jahr: jahr ?? undefined, suche: suche.trim() || undefined })}`).then((r) => setBeschluesse(r.beschluesse)).catch((e) => setError(e.message));
   }, [tab, jahr, suche]);
-  const aufgabenLaden = useCallback(() => api.get<{ aufgaben: AufgabeZeile[]; schritte: Schritt[] }>(`${VS}/aufgaben${qs({ offen: nurOffen ? 1 : 0 })}`)
-    .then((r) => { setAufgaben(r.aufgaben); setSchritte(r.schritte); }).catch((e) => setError(e.message)), [nurOffen]);
+  const aufgabenLaden = useCallback(() => api.get<{ aufgaben: AufgabeZeile[]; schritte: Schritt[]; ich: Ich | null }>(`${VS}/aufgaben${qs({ offen: nurOffen ? 1 : 0 })}`)
+    .then((r) => { setAufgaben(r.aufgaben); setSchritte(r.schritte); setIch(r.ich); }).catch((e) => setError(e.message)), [nurOffen]);
+  // „nur meine“ wirkt nur, wenn der Benutzer einem Mitglied zugeordnet ist
+  const meineFilter = nurMeine && !!ich;
+  const meineSchritte = schritte && meineFilter ? schritte.filter((s) => s.adrnr === ich!.adrnr) : schritte;
+  const meineAufgaben = aufgaben && meineFilter ? aufgaben.filter((a) => istMeine(a.verantwortlich, ich!)) : aufgaben;
   useEffect(() => { if (tab === 'aufgaben') aufgabenLaden(); }, [tab, aufgabenLaden]);
 
   const setTab = (t: string) => { const p = new URLSearchParams(params); p.set('tab', t); setParams(p, { replace: true }); };
@@ -136,7 +150,13 @@ export function Vorstand() {
           </Select>
         </Filter>
       </>)}
-      {tab === 'aufgaben' && <Filter label="Aufgaben"><CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} /></Filter>}
+      {tab === 'aufgaben' && <Filter label="Aufgaben">
+        <span style={{ display: 'flex', flexWrap: 'wrap' }}>
+          <CheckBox text="nur meine" checked={nurMeine} disabled={!!schritte && !ich} onChange={(e) => setNurMeine(e.target.checked)}
+                    title={schritte && !ich ? 'Ihr Benutzer ist keinem Mitglied zugeordnet – es werden alle Aufgaben gezeigt.' : 'Nur Aufgaben, für die Sie verantwortlich sind'} />
+          <CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} />
+        </span>
+      </Filter>}
       <HeaderKpi label="Nächste Sitzung" value={naechste
         ? <Link onClick={() => navigate(`/tco/vorstand/${naechste.id}`)} tooltip={[naechste.titel, naechste.beginn && `${naechste.beginn} Uhr`, naechste.ort].filter(Boolean).join(' · ')}>{dat(naechste.datum)}</Link>
         : '–'} />
@@ -150,8 +170,8 @@ export function Vorstand() {
   ) : undefined;
 
   return (
-    <AppPage varianten={{ repid: 'tco.vorstand', ansicht: { tab, jahr, suche, nurOffen }, leer: { tab: 'sitzungen', jahr: null, suche: '', nurOffen: true },
-                          onAnwenden: (a) => { setTab(feld(a, 'tab', tab)); setJahr(feld(a, 'jahr', jahr)); setSuche(feld(a, 'suche', suche)); setNurOffen(feld(a, 'nurOffen', nurOffen)); } }}
+    <AppPage varianten={{ repid: 'tco.vorstand', ansicht: { tab, jahr, suche, nurOffen, nurMeine }, leer: { tab: 'sitzungen', jahr: null, suche: '', nurOffen: true, nurMeine: true },
+                          onAnwenden: (a) => { setTab(feld(a, 'tab', tab)); setJahr(feld(a, 'jahr', jahr)); setSuche(feld(a, 'suche', suche)); setNurOffen(feld(a, 'nurOffen', nurOffen)); setNurMeine(feld(a, 'nurMeine', true)); } }}
              title="Vorstandssitzungen" subtitle={d ? `Vorstand: ${d.cfg.gruppe ?? 'keine Gruppe gefunden'} · ${d.vorstand.length} Mitglieder` : undefined}
              actions={<>
                {d?.pflege && <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Vorstandssitzungen)"
@@ -185,9 +205,10 @@ export function Vorstand() {
             <Tab data-key="aufgaben" text={`Aufgaben (${offeneAufgaben} offen)`} icon="task" selected={tab === 'aufgaben'}>
               <Section flush plain>
                 <h3 className="portal-vs__zwischen">Aus dem Themenparkplatz (Checklistenschritte)</h3>
-                {!schritte ? <BusyIndicator active /> : <SchritteTabelle schritte={schritte} pflege={d.pflege} onThema={setThema} onGeaendert={() => { aufgabenLaden(); laden(); }} onFehler={setError} />}
+                {!meineSchritte ? <BusyIndicator active /> : <SchritteTabelle schritte={meineSchritte} pflege={d.pflege} onThema={setThema} onGeaendert={() => { aufgabenLaden(); laden(); }} onFehler={setError} />}
                 <h3 className="portal-vs__zwischen">Aus Protokollen</h3>
-                {!aufgaben ? <BusyIndicator active /> : <ResponsiveTable columns={aSpalten} data={aufgaben} noDataText="Keine Aufgaben." visibleRows={Math.min(Math.max(aufgaben.length, 3), 25)} />}
+                {!meineAufgaben ? <BusyIndicator active /> : <ResponsiveTable columns={aSpalten} data={meineAufgaben} noDataText={meineFilter ? 'Keine eigenen Aufgaben.' : 'Keine Aufgaben.'}
+                                                                         groupable visibleRows={Math.min(Math.max(meineAufgaben.length, 3), 25)} />}
               </Section>
             </Tab>
           </TabContainer>
