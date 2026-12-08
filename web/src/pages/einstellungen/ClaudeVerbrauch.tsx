@@ -18,7 +18,14 @@ import { kurz, ZEITRAEUME, zeitraum, type ZeitraumId } from './claudeZeitraum';
  * Server: server/src/routes/kiverbrauch.ts, Daten von Anthropic (Usage-API, Admin-Schlüssel).
  */
 interface Summen { input: number; output: number; cache_schreiben: number; cache_lesen: number; summe: number; kosten: number | null; ohnePreis: number }
-interface GuthabenEinstellung { startDatum: string | null; startBetrag: number | null; aufladungSchwelle: number | null; aufladungZiel: number | null }
+interface GuthabenEinstellung {
+  startDatum: string | null; startBetrag: number | null; aufladungSchwelle: number | null; aufladungZiel: number | null;
+  saisonZuschlag: number | null; saisonVon: number | null; saisonBis: number | null;
+}
+interface Prognose {
+  stand: string; datenTage: number; jeTag: number; saison: { jeWoche: number; von: number; bis: number } | null;
+  leerAm: string | null; aufladungAm: string | null; aufladungBetrag: number | null; tage: number | null; unsicher: boolean;
+}
 interface Guthaben { startDatum: string; startBetrag: number; verbraucht: number; aufgeladen: number; stand: number; aufladungen: { tag: string; betrag: number }[] }
 interface Antwort {
   zugang: { adminKey: string; apiKeys: string[]; abgerufenAm: string | null; fehler: string | null; guthaben: GuthabenEinstellung };
@@ -30,6 +37,7 @@ interface Antwort {
   kosten: number;
   ohnePreis: string[];
   guthaben: Guthaben | null;
+  prognose: Prognose | null;
 }
 
 const zahl = (n: number) => Math.round(n).toLocaleString('de-DE');
@@ -40,6 +48,13 @@ const usd = (n: number | null | undefined) => n == null ? '–'
 const betragText = (n: number | null) => n == null ? '' : String(n).replace('.', ',');
 /** „5,50“ / „1.000,50“ / „5.5“ → „5.50“ usw. für den Server; leer = null */
 const betragWert = (t: string) => { const s = t.trim().replace(/\s|\$/g, ''); return !s ? null : s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s; };
+const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+/** Prognose als Satz: „reicht bis ca. 25.04.2027 (138 Tage)“ bzw. „Aufladung auf 20 $ voraussichtlich am …“ */
+function prognoseText(p: Prognose, ziel: number | null): string {
+  if (p.aufladungAm) return `nächste automatische Aufladung${ziel != null ? ` auf ${usd(ziel)}` : ''} voraussichtlich am ${datum(p.aufladungAm)} (in ${p.tage} Tagen, etwa ${usd(p.aufladungBetrag)})`;
+  if (p.leerAm) return `Guthaben reicht bis ca. ${datum(p.leerAm)} (${p.tage} Tage)`;
+  return p.jeTag > 0 || p.saison ? 'Guthaben reicht länger als 5 Jahre' : 'kein Verbrauch seit dem Start – keine Hochrechnung möglich';
+}
 const zeit = (d: string) => new Date(d).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
 
 const summenSpalten: AnalyticalTableColumnDefinition[] = [
@@ -61,7 +76,7 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
   const [adminKey, setAdminKey] = useState('');
   const [apiKeys, setApiKeys] = useState('');
   const [busy, setBusy] = useState<'sichern' | 'abrufen' | 'guthaben' | null>(null);
-  const [g, setG] = useState({ startDatum: '', startBetrag: '', aufladungSchwelle: '', aufladungZiel: '' });
+  const [g, setG] = useState({ startDatum: '', startBetrag: '', aufladungSchwelle: '', aufladungZiel: '', saisonZuschlag: '', saisonVon: '', saisonBis: '' });
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!l.data) return;
@@ -71,8 +86,11 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
   const ge = l.data?.zugang.guthaben;
   useEffect(() => {
     if (!ge) return;
-    setG({ startDatum: ge.startDatum ?? '', startBetrag: betragText(ge.startBetrag), aufladungSchwelle: betragText(ge.aufladungSchwelle), aufladungZiel: betragText(ge.aufladungZiel) });
-  }, [ge?.startDatum, ge?.startBetrag, ge?.aufladungSchwelle, ge?.aufladungZiel]); // eslint-disable-line react-hooks/exhaustive-deps
+    setG({
+      startDatum: ge.startDatum ?? '', startBetrag: betragText(ge.startBetrag), aufladungSchwelle: betragText(ge.aufladungSchwelle), aufladungZiel: betragText(ge.aufladungZiel),
+      saisonZuschlag: betragText(ge.saisonZuschlag), saisonVon: ge.saisonVon ? String(ge.saisonVon) : '', saisonBis: ge.saisonBis ? String(ge.saisonBis) : '',
+    });
+  }, [ge?.startDatum, ge?.startBetrag, ge?.aufladungSchwelle, ge?.aufladungZiel, ge?.saisonZuschlag, ge?.saisonVon, ge?.saisonBis]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function guthabenSichern() {
     setBusy('guthaben'); setError(null);
@@ -80,6 +98,7 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
       await api.put(`/api/kiverbrauch/${modul}/guthaben`, {
         startDatum: g.startDatum || null, startBetrag: betragWert(g.startBetrag),
         aufladungSchwelle: betragWert(g.aufladungSchwelle), aufladungZiel: betragWert(g.aufladungZiel),
+        saisonZuschlag: betragWert(g.saisonZuschlag), saisonVon: g.saisonVon || null, saisonBis: g.saisonBis || null,
       });
       toast('Guthaben gesichert');
       await l.reload();
@@ -145,6 +164,12 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
               <span>Guthaben (geschätzt)</span><b>{usd(d.guthaben.stand)}</b>
             </div>
           )}
+          {d?.prognose && (d.prognose.leerAm || d.prognose.aufladungAm) && (
+            <div className="portal-ki__kachel" title={`Hochrechnung aus dem bisherigen Verbrauch: ${prognoseText(d.prognose, d.zugang.guthaben.aufladungZiel)}`}>
+              <span>{d.prognose.aufladungAm ? 'Nächste Aufladung' : 'Reicht bis'}{d.prognose.unsicher ? ' (unsicher)' : ''}</span>
+              <b>{datum((d.prognose.aufladungAm ?? d.prognose.leerAm)!)}</b>
+            </div>
+          )}
         </div>
         {!!d?.tage.length && (
           <div className="portal-ki__tage" aria-label="Tokens je Tag">
@@ -178,6 +203,21 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
           ) : (
             <Text style={{ display: 'block', marginBottom: '0.75rem' }}>Noch kein Startguthaben eingetragen.</Text>
           )}
+          {d?.prognose && (
+            <>
+              <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
+                Prognose (Stand Abruf {zeit(d.prognose.stand)}): Verbrauch ø <b>{usd(d.prognose.jeTag)}</b> je Tag (≈ {usd(d.prognose.jeTag * 30.4)} je Monat)
+                aus {d.prognose.datenTage.toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tagen
+                {d.prognose.saison ? `, in der Saison ${MONATE[d.prognose.saison.von - 1]}–${MONATE[d.prognose.saison.bis - 1]} zusätzlich ${usd(d.prognose.saison.jeWoche)} je Woche` : ''}
+                {' → '}<b>{prognoseText(d.prognose, d.zugang.guthaben.aufladungZiel)}</b>.
+              </Text>
+              {d.prognose.unsicher && (
+                <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+                  Die Prognose beruht erst auf {d.prognose.datenTage.toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tagen Verbrauch und wird mit jedem Abruf genauer.
+                </MessageStrip>
+              )}
+            </>
+          )}
           {d?.darfPflegen && (<>
             <FormGrid>
               <FieldBox label="Startdatum (Kosten ab diesem Tag, UTC)">
@@ -186,13 +226,24 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
               <TextField label="Startguthaben ($)" value={g.startBetrag} onChange={(v) => setG({ ...g, startBetrag: v })} placeholder="z. B. 20" />
               <TextField label="Automatisch aufladen, wenn das Guthaben erreicht ($)" value={g.aufladungSchwelle} onChange={(v) => setG({ ...g, aufladungSchwelle: v })} placeholder="z. B. 5 – leer = keine Aufladung" />
               <TextField label="Guthaben wieder auffüllen auf ($)" value={g.aufladungZiel} onChange={(v) => setG({ ...g, aufladungZiel: v })} placeholder="z. B. 20" />
+              <TextField label="Prognose: Saisonzuschlag ($ je Woche)" value={g.saisonZuschlag} onChange={(v) => setG({ ...g, saisonZuschlag: v })} placeholder="z. B. 0,04 – leer = kein Zuschlag" />
+              {(['saisonVon', 'saisonBis'] as const).map((f) => (
+                <FieldBox key={f} label={f === 'saisonVon' ? 'Saison von Monat' : 'Saison bis Monat'}>
+                  <Select onChange={(e) => setG({ ...g, [f]: (e.detail.selectedOption as HTMLElement).dataset.id ?? '' })}>
+                    <Option data-id="" selected={!g[f]}>–</Option>
+                    {MONATE.map((m, i) => <Option key={m} data-id={String(i + 1)} selected={g[f] === String(i + 1)}>{m}</Option>)}
+                  </Select>
+                </FieldBox>
+              ))}
             </FormGrid>
             <Text style={{ display: 'block', marginTop: '0.5rem', color: 'var(--sapContent_LabelColor)' }}>
               Anthropic liefert das Guthaben nicht über die API. Das Portal schätzt es: Startguthaben minus Kosten zu Listenpreisen,
               mit der automatischen Aufladung wie in der Claude Console (Billing). Steuern, Gutschriften und manuelle Aufladungen sind
               nicht enthalten – bei Abweichung Startdatum und Betrag aus der Console neu eintragen. Der heutige Tag zählt mit
               (bis zur letzten vollen Minute beim Abruf); Anthropic meldet Verbrauch mit etwa 30 Minuten Verzögerung – für den
-              aktuellen Stand „Jetzt abrufen“.
+              aktuellen Stand „Jetzt abrufen“. Die Prognose rechnet mit jedem Abruf neu: Kosten seit dem Start ÷ Tage seit dem Start,
+              in den Saison-Monaten zuzüglich Saisonzuschlag (z. B. Spielberichte im Sommer) – den Zuschlag leeren, sobald die
+              Datenbasis selbst eine Saison enthält.
             </Text>
             <FussLeiste style={{ marginTop: '1rem' }} endContent={
               <Button design="Emphasized" loading={busy === 'guthaben'} disabled={!!busy} onClick={guthabenSichern}>Guthaben sichern</Button>

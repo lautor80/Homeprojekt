@@ -19,6 +19,9 @@ Admin-Schlüssel, eigene Auswahl der API-Schlüssel, eigene Daten, eigene Rechte
   Guthaben (Kennzahl *Guthaben (geschätzt)*: Start − Kosten ab dem Startdatum, aufgefüllt sobald die Schwelle erreicht ist;
   unabhängig vom gewählten Zeitraum). Die Admin-API liefert kein Guthaben; Steuern, Gutschriften und manuelle Aufladungen fehlen
   – bei Abweichung Start neu setzen. `PUT /api/kiverbrauch/:modul/guthaben` (Recht `:edit`, Änderungsbeleg), Migration `022_ki_guthaben.sql`.
+- **Prognose:** Kachel *Reicht bis* (bzw. *Nächste Aufladung*) und Satz im Panel Guthaben – Kosten seit dem Start ÷ Tage seit
+  dem Start, mit jedem Abruf neu gerechnet; optional Saisonzuschlag ($ je Woche, Monat von–bis, z. B. Spielberichte Mai–Oktober).
+  Unter 14 Tagen Datenbasis als „unsicher“ gekennzeichnet. Migration `023_ki_prognose.sql`.
 - **Täglicher Abruf:** Job `core.kiverbrauch.abruf` (Administration → System → Jobs, täglich 04:47) holt für jede Anwendung
   mit Admin-Schlüssel die letzten 7 Tage. Fehler stehen im Lauf und im Kapitel („Letzter Abruf fehlgeschlagen“).
 - **Rechte je Anwendung** (Bereich „Einstellungen“, App „Claude-Verbrauch“): `<modul>.kiverbrauch:display` (ansehen),

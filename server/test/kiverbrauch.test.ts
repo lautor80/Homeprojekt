@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrufPlan, abrufZeitraum, adminSchluesselFehler, auswahlLesen, guthabenBerechnen, guthabenFehler, kostenUsd, passt, preisFuer, usd, zeilenAusBericht } from '../src/lib/kiverbrauch-logik.js';
+import { abrufPlan, abrufZeitraum, adminSchluesselFehler, auswahlLesen, guthabenBerechnen, guthabenFehler, inSaison, kostenUsd, passt, preisFuer, prognoseBerechnen, usd, zeilenAusBericht } from '../src/lib/kiverbrauch-logik.js';
 import { zeitraum, kurz } from '../../web/src/pages/einstellungen/claudeZeitraum.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -126,6 +126,42 @@ test('Guthaben: Start 20 $ am 06.12., Kosten ab dem Startdatum, automatische Auf
   assert.match(guthabenFehler({ ...e, aufladungZiel: null })!, /Schwelle und Zielbetrag/);
   assert.match(guthabenFehler({ ...e, aufladungZiel: 5 })!, /über der Schwelle/);
   assert.match(guthabenFehler({ startDatum: null, startBetrag: null, aufladungSchwelle: 5, aufladungZiel: 20 })!, /Startguthaben/);
+});
+
+test('Prognose: Grundverbrauch aus den Kosten seit dem Start, Saisonzuschlag, Aufladung statt leer, unsicher bei kurzer Datenbasis', () => {
+  // Fall 08.12.2026: 20 $ am 06.12., 0,3703 $ verbraucht, Abruf 08.12. 14:29 UTC → ca. 0,142 $/Tag, reicht bis ca. 26.04.2027 (139 Tage)
+  const e = { startDatum: '2026-12-06', startBetrag: 20, aufladungSchwelle: null, aufladungZiel: null };
+  const g = guthabenBerechnen(e, [{ tag: '2026-12-06', kosten: 0.2 }, { tag: '2026-12-08', kosten: 0.1703 }])!;
+  let p = prognoseBerechnen(e, g, '2026-12-08T14:29:00Z')!;
+  assert.ok(Math.abs(p.datenTage - (2 + 869 / 1440)) < 1e-9);
+  assert.ok(Math.abs(p.jeTag - 0.3703 / p.datenTage) < 1e-12);
+  assert.deepEqual([p.leerAm, p.tage, p.unsicher, p.aufladungAm, p.saison], ['2027-04-26', 139, true, null, null]);
+
+  // Saison Mai–Oktober mit 0,04 $ je Woche (2 Spielberichte je Wochenende): reicht etwas weniger lang
+  const mitSaison = { ...e, saisonZuschlag: 0.04, saisonVon: 5, saisonBis: 10 };
+  const lang = prognoseBerechnen(mitSaison, { ...g, verbraucht: 3.1 }, '2027-01-06T00:00:00Z')!; // 0,10 $/Tag → bis in den Sommer
+  const ohne = prognoseBerechnen(e, { ...g, verbraucht: 3.1 }, '2027-01-06T00:00:00Z')!;
+  assert.equal(lang.unsicher, false);
+  assert.ok(lang.tage! < ohne.tage!, 'Zuschlag verkürzt die Reichweite');
+  assert.deepEqual(lang.saison, { jeWoche: 0.04, von: 5, bis: 10 });
+
+  // Aufladung bei 5 $ auf 20 $: Datum der nächsten Aufladung statt „leer“
+  const auf = { ...e, aufladungSchwelle: 5, aufladungZiel: 20 };
+  p = prognoseBerechnen(auf, { ...g, stand: 6, verbraucht: 14 }, '2026-12-13T00:00:00Z')!; // 2 $/Tag
+  assert.deepEqual([p.leerAm, p.aufladungAm, p.tage], [null, '2026-12-14', 1]);
+  assert.ok(Math.abs(p.aufladungBetrag! - 16) < 1e-9);
+
+  // ohne Verbrauch: kein Datum; ohne Abruf oder Abruf vor dem Start: keine Prognose
+  p = prognoseBerechnen(e, { ...g, verbraucht: 0, stand: 20 }, '2026-12-08T00:00:00Z')!;
+  assert.deepEqual([p.leerAm, p.tage], [null, null]);
+  assert.equal(prognoseBerechnen(e, g, null), null);
+  assert.equal(prognoseBerechnen(e, g, '2026-12-05T10:00:00Z'), null);
+  assert.equal(prognoseBerechnen(e, null, '2026-12-08T00:00:00Z'), null);
+
+  assert.deepEqual([inSaison(5, 5, 10), inSaison(10, 5, 10), inSaison(11, 5, 10), inSaison(1, 11, 2), inSaison(6, 11, 2)], [true, true, false, true, false]);
+  assert.equal(guthabenFehler(mitSaison), null);
+  assert.match(guthabenFehler({ ...e, saisonZuschlag: 0.04 })!, /Saisonzuschlag/);
+  assert.match(guthabenFehler({ ...mitSaison, saisonBis: 13 })!, /Monate/);
 });
 
 test('Oberfläche: Zeiträume und Kurzform der Kennzahlen', () => {
@@ -384,7 +420,18 @@ test('Guthaben je Anwendung: Startguthaben und Aufladung sichern, Stand aus den 
   assert.equal(r.status, 200, JSON.stringify(r.body));
 
   r = await admin('GET', `/api/kiverbrauch/tco?von=${gestern}&bis=${HEUTE()}`);
-  assert.deepEqual(r.body.zugang.guthaben, { startDatum: gestern, startBetrag: 20, aufladungSchwelle: 5, aufladungZiel: 20 });
+  assert.deepEqual(r.body.zugang.guthaben, { startDatum: gestern, startBetrag: 20, aufladungSchwelle: 5, aufladungZiel: 20, saisonZuschlag: null, saisonVon: null, saisonBis: null });
+  assert.ok(r.body.prognose, 'Prognose aus dem Stand des letzten Abrufs');
+  assert.ok(Math.abs(r.body.prognose.jeTag * Math.max(r.body.prognose.datenTage, 1) - r.body.guthaben.verbraucht) < 1e-9);
+  // Saisonzuschlag sichern und lesen; unvollständig = Fehler
+  r = await admin('PUT', '/api/kiverbrauch/tco/guthaben', { startDatum: gestern, startBetrag: 20, aufladungSchwelle: 5, aufladungZiel: 20, saisonZuschlag: '0.04', saisonVon: 5, saisonBis: '' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /Saisonzuschlag/);
+  r = await admin('PUT', '/api/kiverbrauch/tco/guthaben', { startDatum: gestern, startBetrag: 20, aufladungSchwelle: 5, aufladungZiel: 20, saisonZuschlag: '0.04', saisonVon: 5, saisonBis: '10' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await admin('GET', `/api/kiverbrauch/tco?von=${gestern}&bis=${HEUTE()}`);
+  assert.deepEqual([r.body.zugang.guthaben.saisonZuschlag, r.body.zugang.guthaben.saisonVon, r.body.zugang.guthaben.saisonBis], [0.04, 5, 10]);
+  assert.deepEqual(r.body.prognose.saison, { jeWoche: 0.04, von: 5, bis: 10 });
   assert.ok(r.body.kosten > 0);
   assert.ok(Math.abs(r.body.guthaben.stand - (20 - r.body.kosten)) < 1e-12, 'Kosten von gestern und heute abgezogen');
   assert.deepEqual(r.body.guthaben.aufladungen, []);

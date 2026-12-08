@@ -169,6 +169,11 @@ export interface GuthabenEinstellung {
   startBetrag: number | null;
   aufladungSchwelle: number | null;
   aufladungZiel: number | null;
+  /** Prognose: Zusatzkosten je Woche (USD) in der Saison, z. B. Spielberichte im Sommer – leer = kein Zuschlag */
+  saisonZuschlag?: number | null;
+  /** Prognose: Saison von Monat bis Monat (1–12, einschließlich; von > bis = über den Jahreswechsel) */
+  saisonVon?: number | null;
+  saisonBis?: number | null;
 }
 
 export interface GuthabenStand {
@@ -189,6 +194,10 @@ export function guthabenFehler(e: GuthabenEinstellung): string | null {
   if (auf && (e.aufladungSchwelle == null || e.aufladungZiel == null)) return 'Für die automatische Aufladung bitte Schwelle und Zielbetrag angeben.';
   if (auf && !start) return 'Die automatische Aufladung braucht ein Startguthaben.';
   if (auf && (e.aufladungSchwelle! < 0 || e.aufladungZiel! <= e.aufladungSchwelle!)) return 'Der Zielbetrag der Aufladung muss über der Schwelle liegen.';
+  const saison = [e.saisonZuschlag, e.saisonVon, e.saisonBis];
+  if (saison.some((x) => x != null) && saison.some((x) => x == null)) return 'Für den Saisonzuschlag bitte Betrag je Woche sowie Monat von und bis angeben.';
+  if (e.saisonZuschlag != null && e.saisonZuschlag < 0) return 'Der Saisonzuschlag darf nicht negativ sein.';
+  if ([e.saisonVon, e.saisonBis].some((m) => m != null && (!Number.isInteger(m) || m < 1 || m > 12))) return 'Die Saison-Monate müssen zwischen 1 und 12 liegen.';
   return null;
 }
 
@@ -218,3 +227,68 @@ export function guthabenBerechnen(e: GuthabenEinstellung, tage: { tag: string; k
 /** USD lesbar: 0,0792 $ (unter 1 $ vier Nachkommastellen, sonst zwei) */
 export const usd = (n: number): string =>
   `${n.toLocaleString('de-DE', { minimumFractionDigits: Math.abs(n) < 1 && n !== 0 ? 4 : 2, maximumFractionDigits: Math.abs(n) < 1 && n !== 0 ? 4 : 2 })} $`;
+
+// ------------------------------------------------------------------ Prognose: wie lange reicht das Guthaben?
+
+/** Unter so vielen Tagen Datenbasis gilt die Prognose als unsicher (Hinweis in der Oberfläche) */
+export const PROGNOSE_MINDESTTAGE = 14;
+/** Weiter als so viele Tage wird nicht gerechnet (Ergebnis dann „länger als …“) */
+export const PROGNOSE_HORIZONT = 5 * 366;
+
+export interface Prognose {
+  /** Stand der Daten (letzter Abruf), ab dem gerechnet wird */
+  stand: string;
+  /** Tage seit dem Startdatum bis zum Abruf (Datenbasis, mit Nachkommastellen) */
+  datenTage: number;
+  /** Grundverbrauch in USD je Tag = Kosten seit dem Start ÷ Datenbasis (mindestens 1 Tag) */
+  jeTag: number;
+  /** Saisonzuschlag in USD je Woche und die Monate (null = ohne) */
+  saison: { jeWoche: number; von: number; bis: number } | null;
+  /** Ohne Aufladung: Tag (UTC), an dem das Guthaben aufgebraucht ist; null = nicht innerhalb des Horizonts */
+  leerAm: string | null;
+  /** Mit Aufladung: Tag der nächsten automatischen Aufladung und Betrag */
+  aufladungAm: string | null;
+  aufladungBetrag: number | null;
+  /** Tage bis „leer“ bzw. bis zur Aufladung (ganze Tage ab dem Abruf) */
+  tage: number | null;
+  /** Datenbasis kürzer als PROGNOSE_MINDESTTAGE */
+  unsicher: boolean;
+}
+
+/** Liegt der Monat (1–12) in der Saison von–bis (einschließlich, auch über den Jahreswechsel)? */
+export const inSaison = (monat: number, von: number, bis: number): boolean => (von <= bis ? monat >= von && monat <= bis : monat >= von || monat <= bis);
+
+/**
+ * Hochrechnung des Guthabens aus dem bisherigen Verbrauch – wird bei jeder Auswertung aus den gespeicherten Werten neu
+ * gerechnet, also mit jedem Abruf (täglicher Job oder „Jetzt abrufen“) aktuell. Grundverbrauch je Tag = Kosten seit dem
+ * Startdatum ÷ Zeit vom Startdatum (00:00 UTC) bis zum Abruf. Dazu in der Saison der Zuschlag je Woche (÷ 7 je Tag).
+ * Dann Tag für Tag ab dem Abruf abziehen: mit automatischer Aufladung bis die Schwelle erreicht ist, sonst bis 0.
+ * Hinweis: Enthält die Datenbasis selbst schon eine Saison, ist der Zuschlag doppelt – dann leeren.
+ */
+export function prognoseBerechnen(e: GuthabenEinstellung, g: GuthabenStand | null, abgerufenAm: Date | string | null): Prognose | null {
+  if (!g || !abgerufenAm) return null;
+  const bis = new Date(abgerufenAm).getTime();
+  const start = Date.parse(`${g.startDatum}T00:00:00Z`);
+  if (!Number.isFinite(bis) || !(bis > start)) return null;
+  const datenTage = (bis - start) / 86_400_000;
+  const jeTag = g.verbraucht / Math.max(datenTage, 1);
+  const saison = e.saisonZuschlag != null && e.saisonVon != null && e.saisonBis != null && e.saisonZuschlag > 0
+    ? { jeWoche: e.saisonZuschlag, von: e.saisonVon, bis: e.saisonBis } : null;
+  const auf = e.aufladungSchwelle != null && e.aufladungZiel != null && e.aufladungZiel > e.aufladungSchwelle ? { s: e.aufladungSchwelle, z: e.aufladungZiel } : null;
+  const out: Prognose = {
+    stand: new Date(bis).toISOString(), datenTage, jeTag, saison,
+    leerAm: null, aufladungAm: null, aufladungBetrag: null, tage: null, unsicher: datenTage < PROGNOSE_MINDESTTAGE,
+  };
+  // schon jetzt an der Grenze: Aufladung bzw. leer sofort
+  if (auf && g.stand <= auf.s) return { ...out, aufladungAm: out.stand.slice(0, 10), aufladungBetrag: auf.z - g.stand, tage: 0 };
+  if (!auf && g.stand <= 0) return { ...out, leerAm: out.stand.slice(0, 10), tage: 0 };
+  let stand = g.stand;
+  for (let i = 1; i <= PROGNOSE_HORIZONT; i++) {
+    const tag = new Date(bis + i * 86_400_000);
+    stand -= jeTag + (saison && inSaison(tag.getUTCMonth() + 1, saison.von, saison.bis) ? saison.jeWoche / 7 : 0);
+    const iso = tag.toISOString().slice(0, 10);
+    if (auf && stand <= auf.s) return { ...out, aufladungAm: iso, aufladungBetrag: auf.z - stand, tage: i };
+    if (!auf && stand <= 0) return { ...out, leerAm: iso, tage: i };
+  }
+  return out;
+}
