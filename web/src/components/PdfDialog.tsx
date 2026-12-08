@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { BREITE, istKlein } from '../geraet';
 import { Button, Dialog, MessageStrip } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
 import { createPortal } from 'react-dom';
@@ -90,8 +91,8 @@ export function PdfDialog({ url, title, filename, actions, onClose }: {
     } catch (e) { if ((e as Error).name !== 'AbortError') setDlError((e as Error).message); }
   };
   return createPortal(
-    <Dialog open={!!url} headerText={title} onClose={onClose} resizable stretch={window.innerWidth < 600}
-            style={window.innerWidth < 600 ? undefined : { width: 'min(72rem, 96vw)', height: '88vh' }}
+    <Dialog open={!!url} headerText={title} onClose={onClose} resizable stretch={istKlein(BREITE.handy)}
+            style={istKlein(BREITE.handy) ? undefined : { width: 'min(72rem, 96vw)', height: '88vh' }}
             footer={<FussLeiste endContent={<>
               {actions}
               <Button icon="print" disabled={!blobUrl} onClick={() => blobUrl && pdfDrucken(rahmen.current, blobUrl)}>Drucken</Button>

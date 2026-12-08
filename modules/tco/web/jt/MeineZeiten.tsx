@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { istKlein } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import {
   BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Text, TextArea, ToggleButton,
@@ -64,7 +65,6 @@ function monatVerschieben(m: string, n: number) {
   const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(4, 6)) - 1 + n, 1));
   return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
-const klein = () => window.matchMedia?.('(max-width: 700px)').matches ?? false;
 
 /** Auf dem Handy PDFs im neuen Tab öffnen (eingebettete PDFs zeigen mobile Browser oft nicht an) */
 async function pdfOeffnen(url: string, onError: (t: string) => void) {
@@ -113,7 +113,7 @@ export function MeineZeiten() {
 
   const bearbeiten = (z: Zeit) => !m?.gesperrt && setForm({ datum: z.datum, trainingsart: z.trainingsart, anzahl: z.anzahl ? String(z.anzahl).replace('.', ',') : '', altArt: z.trainingsart });
 
-  const pdfZeigen = (url: string, titel: string) => (klein() ? pdfOeffnen(url, setError) : setPdf({ url, titel }));
+  const pdfZeigen = (url: string, titel: string) => (istKlein() ? pdfOeffnen(url, setError) : setPdf({ url, titel }));
 
   if (kein) {
     return (
@@ -377,7 +377,7 @@ function ErfassungDialog({ m, f, setF, busy, sch, onClose, onSpeichern, onLoesch
   const fer = m.ferien.find((x) => x.datum === f.datum);
   const imMonat = f.datum >= m.von && f.datum <= m.bis;
   return createPortal(
-    <Dialog open stretch={klein()} headerText={f.altArt ? 'Zeit ändern' : 'Zeit erfassen'} onClose={onClose}
+    <Dialog open stretch={istKlein()} headerText={f.altArt ? 'Zeit ändern' : 'Zeit erfassen'} onClose={onClose}
             footer={<FussLeiste endContent={<>
               {f.altArt && <Button design="Negative" icon="delete" disabled={busy} onClick={onLoeschen}>Löschen</Button>}
               <Button design="Emphasized" disabled={busy || !gueltig || !imMonat} onClick={() => onSpeichern(n)}>Speichern</Button>
@@ -441,7 +441,7 @@ function TageDialog({ m, busy, onClose, onAnlegen }: { m: Monat; busy: boolean; 
   const [wt, setWt] = useState<number[]>([]);
   const [art, setArt] = useState('Jugendtraining');
   return createPortal(
-    <Dialog open stretch={klein()} headerText={`Trainingstage im ${m.titel} anlegen`} onClose={onClose}
+    <Dialog open stretch={istKlein()} headerText={`Trainingstage im ${m.titel} anlegen`} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy || !wt.length} onClick={() => onAnlegen(wt, art)}>Anlegen</Button>
               <Button onClick={onClose}>Abbrechen</Button>

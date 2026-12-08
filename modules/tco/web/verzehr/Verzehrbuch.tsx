@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { istKlein } from '@core/geraet';
 import { Varianten, feld } from '@core/components/Varianten';
 import { createPortal } from 'react-dom';
 import {
@@ -17,7 +18,7 @@ import { einstellungLink } from '@core/einstellungen';
 import { useCan } from '@core/session';
 import { dat, eur } from '../util';
 import {
-  aktMonat, isoHeute, klein, monatsname, monatVerschieben, pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, ZAHLART_TEXT, type Beleg, type Posten, type Preisliste, type Produkt, type Rubrik, type Zahlart,
+  aktMonat, isoHeute, monatsname, monatVerschieben, pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, ZAHLART_TEXT, type Beleg, type Posten, type Preisliste, type Produkt, type Rubrik, type Zahlart,
 } from './typen';
 import './verzehr.css';
 
@@ -52,8 +53,8 @@ export function Verzehrbuch() {
     setBusy(true); setError(null);
     try { await fn(); if (meldung) toast(meldung, 5000); setNeu((n) => n + 1); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   }
-  const pdfZeigen = (rgnr: string, titel = `Beleg ${rgnr}`) => (klein() ? pdfOeffnen(`${VZ}/belege/${rgnr}/pdf`, setError) : setPdf({ url: `${VZ}/belege/${rgnr}/pdf`, titel }));
-  const pdfUrl = (url: string, titel: string) => (klein() ? pdfOeffnen(url, setError) : setPdf({ url, titel }));
+  const pdfZeigen = (rgnr: string, titel = `Beleg ${rgnr}`) => (istKlein() ? pdfOeffnen(`${VZ}/belege/${rgnr}/pdf`, setError) : setPdf({ url: `${VZ}/belege/${rgnr}/pdf`, titel }));
+  const pdfUrl = (url: string, titel: string) => (istKlein() ? pdfOeffnen(url, setError) : setPdf({ url, titel }));
   const warnen = (w?: string[]) => { if (w?.length) setError(w.join('\n')); };
 
   return (
@@ -143,7 +144,7 @@ function Buch({ admin, busy, neu, aktion, onPdf }: { admin: boolean; busy: boole
               <div className="portal-vz__kpi"><div className="portal-vz__kpi-label">Sammelabrechnungen offen</div><div className="portal-vz__kpi-wert">{eur(k.rechnungenOffen.betrag)}</div><div className="portal-vz__kpi-sub">{k.rechnungenOffen.belege} Belege gestellt</div></div>
             </div>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: klein() ? '1fr' : 'minmax(0, 2fr) minmax(16rem, 1fr)', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: istKlein() ? '1fr' : 'minmax(0, 2fr) minmax(16rem, 1fr)', gap: '1rem' }}>
             <Section title="Positionen" count={d.posten.length} flush>
               <ResponsiveTable columns={columns} data={d.posten} titelSpalten={2} visibleRows={Math.min(Math.max(d.posten.length, 1), 25)} noDataText="Keine Positionen im Zeitraum" />
             </Section>
@@ -273,7 +274,7 @@ function PositionenKorrektur({ beleg, busy, aktion, onClose }: { beleg: Beleg; b
   const offen = (posten ?? []).filter((p) => p.status === 'OFFEN');
   const summe = offen.reduce((s, p) => s + p.betrag, 0);
   return createPortal(
-    <Dialog open stretch={klein()} headerText={`${beleg.person ?? ''} – Verbräuche bis ${monatsname(monat)}`} onClose={onClose}
+    <Dialog open stretch={istKlein()} headerText={`${beleg.person ?? ''} – Verbräuche bis ${monatsname(monat)}`} onClose={onClose}
             footer={<FussLeiste startContent={<Text className="portal-muted">{offen.length} offen · {eur(summe)}</Text>}
                          endContent={<>
                            <Button design="Emphasized" icon="sales-order" disabled={busy || !offen.length}

@@ -7,7 +7,8 @@ import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { PdfDialog } from '@core/components/PdfDialog';
-import { useKlein } from '@core/components/ResponsiveTable';
+import { useKlein } from '@core/geraet';
+import { BREITE } from '@core/geraet';
 import { Empty, Section } from '@core/components/Section';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
@@ -62,7 +63,7 @@ async function listeLaden(status: VorgangStatus, postfach = ''): Promise<ListeAn
 export function Posteingang() {
   const can = useCan();
   const edit = can('transport.eingang:edit');
-  const klein = useKlein(900);
+  const klein = useKlein(BREITE.tablet);
   // Reiter „Posteingang“ (sammeln: vormerken, gesammelt übergeben) und „Prüfliste“ (einzeln bestätigen)
   const [reiter, setReiter] = useState<Reiter>('eingang');
   const sammel = reiter === 'eingang';

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { istKlein } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -106,7 +107,6 @@ export function tagPlus(iso: string, n: number) {
 }
 const WT_LANG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 export const tagText = (iso: string) => `${WT_LANG[new Date(`${iso}T12:00:00Z`).getUTCDay()]}, ${dat(iso)}`;
-const klein = () => window.matchMedia?.('(max-width: 700px)').matches ?? false;
 const preisText = (p: Preis | { betrag?: number | null; kostenfrei?: boolean }) =>
   (p.kostenfrei ? 'kostenfrei' : p.betrag === null || p.betrag === undefined ? 'Preis folgt' : eur(p.betrag));
 /** „1 Std. 30 Min.“ → kompakt für Buttons: „1:30 Std.“ */
@@ -506,7 +506,7 @@ function PreislisteDialog({ datum, onClose }: { datum: string; onClose: () => vo
   const stunden: number[] = [];
   for (let m = von0; m <= bis0; m += 60) stunden.push(m);
   return createPortal(
-    <Dialog open stretch={klein()} headerText={woche ? `Preisliste Halle – Woche vom ${dat(woche[0].datum)}` : 'Preisliste Halle'} onClose={onClose} style={{ width: 'min(64rem, 96vw)' }}
+    <Dialog open stretch={istKlein()} headerText={woche ? `Preisliste Halle – Woche vom ${dat(woche[0].datum)}` : 'Preisliste Halle'} onClose={onClose} style={{ width: 'min(64rem, 96vw)' }}
             footer={<FussLeiste endContent={<>
               {can('tco.halle:display') && <Button icon="lead" onClick={() => navigate('/tco/hallenpreise')}>Hallenpreise öffnen</Button>}
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>
@@ -784,7 +784,7 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
   const bereit = ich ? !!pruefung && !pruefung.fehler : fuer === 'MITGLIED' ? !!adrnr || !!intern.trim() : !!bezeichnung.trim();
 
   return createPortal(
-    <Dialog open stretch={klein()} headerText={e.bid ? 'Buchung ändern' : festArt ? `${FEST_ARTEN[festArt]} eintragen` : 'Platz buchen'} onClose={onClose}
+    <Dialog open stretch={istKlein()} headerText={e.bid ? 'Buchung ändern' : festArt ? `${FEST_ARTEN[festArt]} eintragen` : 'Platz buchen'} onClose={onClose}
             footer={<FussLeiste endContent={<>
               {e.bid && <Button design="Negative" icon="cancel" disabled={busy} onClick={() => setStorno(true)}>Stornieren</Button>}
               <Button design="Emphasized" disabled={busy || !bereit || sperre.zustand !== 'eigen'} onClick={speichern}>{e.bid ? 'Speichern' : festArt ? 'Eintragen' : 'Verbindlich buchen'}</Button>

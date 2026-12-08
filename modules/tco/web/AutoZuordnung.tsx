@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { istKlein } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import {
   BusyIndicator, Button, CheckBox, Dialog, Icon, Input, MessageStrip, ObjectStatus, Option, SegmentedButton,
@@ -21,7 +22,6 @@ interface AutoKunde { kunde: string; name: string; ziele: string[]; zielInfo?: Z
 type Filter = 'ALLE' | 'FEHLER' | 'ABO' | 'EINZEL';
 
 const key = (b: { bid: string; datum: string }) => `${b.bid}|${b.datum}`;
-const klein = () => window.matchMedia?.('(max-width: 700px)').matches ?? false;
 
 /** Summe einer Tages- bzw. Personenzeile: erwarteter Betrag, darunter der gewählte Anteil, wenn er abweicht */
 function SummenZelle({ s }: { s: Summen }) {
@@ -116,8 +116,8 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
   }
 
   return createPortal(
-    <Dialog open={open} stretch={klein()} headerText="Automatische Zuordnung" onClose={onClose} className="portal-az__dialog"
-            style={klein() ? undefined : { width: 'min(70rem, 96vw)', height: '90vh' }}
+    <Dialog open={open} stretch={istKlein()} headerText="Automatische Zuordnung" onClose={onClose} className="portal-az__dialog"
+            style={istKlein() ? undefined : { width: 'min(70rem, 96vw)', height: '90vh' }}
             footer={<FussLeiste startContent={
               <Text className="portal-az__fuss">
                 <b>{kz.anzahl}</b> Buchung(en) · <b>{kz.kunden}</b> Kunde(n) · {kz.neu} neue Rechnung(en), {kz.ergaenzt} ergänzt · <b>{eur(kz.summe)}</b>

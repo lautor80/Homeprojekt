@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { istKlein } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import {
   BusyIndicator, Button, CheckBox, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus, ProgressIndicator, Text, TextArea,
@@ -22,7 +23,6 @@ interface Zeile { quelle: string; ok: boolean; text: string; rgnrs: string[] }
 type Phase = 'auswahl' | 'freigabe' | 'versand' | 'protokoll';
 
 const zahl = (v: string) => Number(v.trim().replace(/\./g, (m, _i, t: string) => (t.includes(',') ? '' : m)).replace(',', '.'));
-const klein = () => window.matchMedia?.('(max-width: 700px)').matches ?? false;
 const empfaenger = (x: Vorschlag) => `${x.adrnr ?? x.kunde}|${x.email.toLowerCase()}`;
 
 export function SammelVersandDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (t: string) => void }) {
@@ -124,9 +124,9 @@ export function SammelVersandDialog({ open, onClose, onDone }: { open: boolean; 
   ) : undefined;
 
   return createPortal(
-    <Dialog open={open} stretch={klein()} onClose={schliessen} className="portal-az__dialog"
+    <Dialog open={open} stretch={istKlein()} onClose={schliessen} className="portal-az__dialog"
             headerText={phase === 'protokoll' ? 'Protokoll Sammelversand' : phase === 'freigabe' ? 'Sammelversand freigeben' : 'Sammelversand Hallenrechnungen'}
-            style={klein() ? undefined : { width: 'min(64rem, 96vw)', height: '90vh' }} footer={fuss}>
+            style={istKlein() ? undefined : { width: 'min(64rem, 96vw)', height: '90vh' }} footer={fuss}>
       <div className="portal-az">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
 

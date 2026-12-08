@@ -4,20 +4,8 @@ import type { AnalyticalTableColumnDefinition } from '@ui5/webcomponents-react';
 import { useTabellenAnsicht } from './TabellenAnsicht';
 import { spaltenId, standLesen, type TabellenStand } from './tabellenAnsicht';
 import { TabellenSpeicherContext, tabellenKennung } from './tabellenSpeicher';
+import { istKlein, useKlein } from '../geraet';
 
-/** true auf schmalen Bildschirmen (Handy); reagiert auf Drehen/Größenänderung */
-export function useKlein(px = 700): boolean {
-  const q = `(max-width: ${px}px)`;
-  const [k, setK] = useState(() => (typeof window !== 'undefined' ? window.matchMedia?.(q).matches ?? false : false));
-  useEffect(() => {
-    const m = window.matchMedia?.(q);
-    if (!m) return;
-    const f = () => setK(m.matches);
-    m.addEventListener('change', f);
-    return () => m.removeEventListener('change', f);
-  }, [q]);
-  return k;
-}
 
 type TabellenProps = ComponentProps<typeof AnalyticalTable> & {
   columns: AnalyticalTableColumnDefinition[];
@@ -164,7 +152,7 @@ const vorn = new WeakMap<AnalyticalTableColumnDefinition[], AnalyticalTableColum
  * (gleiche Liste → dieselbe Referenz, die Tabelle baut sich nicht bei jedem Zeichnen neu auf).
  */
 export function aktionenVorn(columns: AnalyticalTableColumnDefinition[]): AnalyticalTableColumnDefinition[] {
-  if (typeof window === 'undefined' || !window.matchMedia?.('(max-width: 700px)').matches || columns.length < 3) return columns;
+  if (!istKlein() || columns.length < 3) return columns;
   const da = vorn.get(columns);
   if (da) return da;
   const aktion = (c: AnalyticalTableColumnDefinition, i: number) => i > 0 && !c.Header && typeof c.Cell === 'function' && typeof c.accessor !== 'string';

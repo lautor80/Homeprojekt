@@ -15,4 +15,4 @@
 .tp-legende { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: center; font-size: 0.8125rem; }
 .tp-legende i { display: inline-block; width: 1.1rem; height: 0.8rem; border: 1px solid #c8c8c8; margin-right: 0.35rem; vertical-align: -0.1rem; }
 .tp-termin { display: grid; grid-template-columns: 9.5rem minmax(10rem, 1fr) auto auto; gap: 0.5rem; align-items: center; }
-@media (max-width: 40rem) { .tp-termin { grid-template-columns: 1fr auto; } }
+@media (max-width: 600px) { .tp-termin { grid-template-columns: 1fr auto; } }

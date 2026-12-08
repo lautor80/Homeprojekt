@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { useKlein } from '@core/components/ResponsiveTable';
+import { useKlein } from '@core/geraet';
 import { FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../vorstand/ZurFolie';
 import { MONATE, zahl } from './format';
 import './zaehler.css';

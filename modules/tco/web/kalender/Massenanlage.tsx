@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { istKlein } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import {
   Button, CheckBox, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, TextArea,
@@ -73,7 +74,6 @@ interface Vorhanden { titel: string; beginn: string }
 interface Protokoll { quelle: string; ok: boolean; text: string }
 type Phase = 'einfuegen' | 'tabelle' | 'freigabe' | 'protokoll';
 
-const klein = () => window.matchMedia?.('(max-width: 700px)').matches ?? false;
 const zeitpunkt = (lokal: string) => new Date(lokal);
 const beginnText = (z: Zeile) => (z.beginn_lokal
   ? zeitpunkt(z.beginn_lokal).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', ...(z.ganztags ? {} : { hour: '2-digit', minute: '2-digit' } as const) })
@@ -209,9 +209,9 @@ export function MassenanlageDialog({ kategorien, gruppen, onClose, onDone }: {
   const zusatz = (z: Zeile) => [z.dauer.trim() ? `${z.dauer.trim()} Std.` : 'ohne Ende', z.anmeldung ? 'mit Anmeldung' : 'ohne Anmeldung'].join(' · ');
 
   return createPortal(
-    <Dialog open stretch={klein()} onClose={schliessen} className="portal-az__dialog"
+    <Dialog open stretch={istKlein()} onClose={schliessen} className="portal-az__dialog"
             headerText={phase === 'protokoll' ? 'Protokoll Massenanlage' : phase === 'freigabe' ? 'Veranstaltungen freigeben' : 'Veranstaltungen in Masse anlegen'}
-            style={klein() ? undefined : { width: 'min(84rem, 97vw)', height: '90vh' }} footer={fuss}>
+            style={istKlein() ? undefined : { width: 'min(84rem, 97vw)', height: '90vh' }} footer={fuss}>
       <div className="portal-az">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
 
