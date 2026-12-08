@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button, Input } from '@ui5/webcomponents-react';
 import {
-  EDITOR_FARBE, EDITOR_MARKIERT, EDITOR_OHNE_FARBE, FARBE_TEXT, FARBEN, farbeAusHex, hexWert, knotenZuText, linkPruefen, textLesen, textZuKnoten,
-  type DomKnoten, type Farbe, type Knoten, type Stueck,
+  EDITOR_EINZUG_ATTR, EDITOR_EINZUG_EM, EDITOR_FARBE, EDITOR_MARKIERT, EDITOR_OHNE_FARBE, EINZUG_MAX, FARBE_TEXT, FARBEN, farbeAusHex, hexWert,
+  knotenZuText, linkPruefen, listenBaum, textLesen, textZuKnoten, type DomKnoten, type Farbe, type Knoten, type Liste, type Stueck,
 } from '../../server/vorstand/format';
 
 /**
  * Formatierte Protokolltexte der Vorstandssitzungen: Anzeige (FormatText) und Editor (FormatEditor), in dem Fett, Kursiv,
  * Farben, Markierung, Aufzählungen und Verknüpfungen direkt beim Schreiben sichtbar sind (Enter in einer Aufzählung setzt sie fort).
  * Gespeichert wird Text mit wenigen Markdown-Zeichen (server/vorstand/format.ts) – **fett**, *kursiv*, ~~durchgestrichen~~,
- * Aufzählungen, nummerierte Listen und Verknüpfungen [Bezeichnung](https://…) bzw. freie Adressen. Die Anzeige baut
+ * Aufzählungen, nummerierte Listen (auch eingerückt) und Verknüpfungen [Bezeichnung](https://…) bzw. freie Adressen. Die Anzeige baut
  * daraus React-Elemente (kein HTML aus dem Text); Verknüpfungen öffnen in einem neuen Tab.
  */
 function Stuecke({ z }: { z: Stueck[] }) {
@@ -29,6 +29,11 @@ function Stuecke({ z }: { z: Stueck[] }) {
   );
 }
 
+function ListeAnzeige({ l }: { l: Liste }) {
+  const punkte = l.punkte.map((p, k) => <li key={k}><Stuecke z={p.z} />{p.unter.map((u, j) => <ListeAnzeige key={j} l={u} />)}</li>);
+  return l.nummeriert ? <ol start={l.start}>{punkte}</ol> : <ul>{punkte}</ul>;
+}
+
 /** formatierten Text anzeigen; kompakt = ohne Absatzabstände (Tabellenzellen, Einträge) */
 export function FormatText({ text, kompakt, className }: { text: string | null | undefined; kompakt?: boolean; className?: string }) {
   const bloecke = textLesen(text);
@@ -36,10 +41,14 @@ export function FormatText({ text, kompakt, className }: { text: string | null |
   return (
     <div className={`portal-vs__fmt${kompakt ? ' portal-vs__fmt--kompakt' : ''}${className ? ` ${className}` : ''}`}>
       {bloecke.map((b, i) => (b.art === 'absatz'
-        ? <p key={i}>{b.zeilen.map((z, k) => <span key={k}>{k > 0 && <br />}<Stuecke z={z} /></span>)}</p>
-        : b.nummeriert
-          ? <ol key={i} start={b.start}>{b.punkte.map((z, k) => <li key={k}><Stuecke z={z} /></li>)}</ol>
-          : <ul key={i}>{b.punkte.map((z, k) => <li key={k}><Stuecke z={z} /></li>)}</ul>))}
+        ? <p key={i}>{b.zeilen.map((z, k) => {
+          // eingerückte Zeile als eigener Block (dann ohne br davor und danach)
+          const e = b.einzug?.[k] ?? 0, vorher = k > 0 ? b.einzug?.[k - 1] ?? 0 : 0;
+          return e
+            ? <span key={k} className="portal-vs__einzug" style={{ paddingLeft: `${e * EDITOR_EINZUG_EM}em` }}><Stuecke z={z} /></span>
+            : <span key={k}>{k > 0 && !vorher && <br />}<Stuecke z={z} /></span>;
+        })}</p>
+        : <ListeAnzeige key={i} l={listenBaum(b)} />))}
     </div>
   );
 }
@@ -52,9 +61,16 @@ function dom(k: Knoten): Node {
   if (k.tag === 'font' && k.farbe) el.setAttribute('color', EDITOR_FARBE[k.farbe]);
   if (k.tag === 'span' && k.markiert) el.style.backgroundColor = EDITOR_MARKIERT;
   if (k.start) el.setAttribute('start', String(k.start));
+  if (k.einzug) einzugSetzen(el, k.einzug);
   for (const x of k.kinder) el.appendChild(dom(x));
   return el;
 }
+/** Einrückung einer Textzeile im Editor setzen (0 = keine) */
+function einzugSetzen(div: HTMLElement, n: number) {
+  if (n > 0) { div.setAttribute(EDITOR_EINZUG_ATTR, String(n)); div.style.marginLeft = `${n * EDITOR_EINZUG_EM}em`; }
+  else { div.removeAttribute(EDITOR_EINZUG_ATTR); div.style.removeProperty('margin-left'); if (!div.getAttribute('style')) div.removeAttribute('style'); }
+}
+const einzugVon = (div: HTMLElement) => Number(div.getAttribute(EDITOR_EINZUG_ATTR)) || 0;
 const imEditor = (el: HTMLElement | null) => {
   const sel = window.getSelection();
   return !!(el && sel && sel.rangeCount && el.contains(sel.getRangeAt(0).commonAncestorContainer));
@@ -175,7 +191,62 @@ export function FormatEditor({ value, onChange, rows = 8, placeholder, label }: 
     befehl('unlink');
     setLink(null); melden(); zustand();
   }
+  /** Textzeilen (div direkt im Editor), die die Markierung berührt; freier Text wird vorher zur Zeile */
+  function zeilenImBereich(el: HTMLElement, umwandeln = true): HTMLElement[] {
+    const sel = window.getSelection();
+    if (!sel?.rangeCount) return [];
+    let n: Node | null = sel.anchorNode === el ? el.childNodes[sel.anchorOffset] ?? el.lastChild : sel.anchorNode;
+    while (n && n.parentNode !== el) n = n.parentNode;
+    if (umwandeln && n && (n.nodeType === 3 || (n.nodeType === 1 && (n as HTMLElement).tagName === 'BR'))) befehl('formatBlock', 'div');
+    const r = sel.getRangeAt(0);
+    return Array.from(el.children).filter((c): c is HTMLElement => c.tagName === 'DIV' && r.intersectsNode(c));
+  }
+  /**
+   * Tab / Umschalt+Tab: in einer Aufzählung wird der Punkt zum Unterpunkt bzw. wieder zum Punkt darüber (Browser-Befehl),
+   * sonst rücken die markierten Zeilen um eine Stufe ein bzw. aus. Ergebnis: ob etwas geändert wurde.
+   */
+  function einruecken(tiefer: boolean): boolean {
+    const el = feld.current;
+    if (!el || !imEditor(el)) return false;
+    const li = umschliessend(el, 'LI');
+    if (li) {
+      const sel = window.getSelection()!;
+      // der erste Punkt einer Liste hat keinen Punkt, unter den er rutschen könnte
+      if (tiefer && sel.isCollapsed && !li.previousElementSibling) return false;
+      befehl(tiefer ? 'indent' : 'outdent');
+      // ganz nach links ausgerückt wird der Punkt zur Textzeile – als div, damit sie sich wieder einrücken lässt
+      if (!tiefer && !umschliessend(el, 'LI')) zeilenImBereich(el);
+      melden(); zustand();
+      return true;
+    }
+    let geaendert = false;
+    for (const div of zeilenImBereich(el)) {
+      const n = Math.max(0, Math.min(EINZUG_MAX, einzugVon(div) + (tiefer ? 1 : -1)));
+      if (n !== einzugVon(div)) { einzugSetzen(div, n); geaendert = true; }
+    }
+    if (geaendert) { melden(); zustand(); }
+    return geaendert;
+  }
+  /** Schreibmarke am Anfang einer eingerückten Zeile? (Rücktaste rückt dann aus, wie in Word) */
+  function amZeilenanfangEingerueckt(el: HTMLElement): boolean {
+    const sel = window.getSelection();
+    if (!sel?.rangeCount || !sel.isCollapsed || umschliessend(el, 'LI')) return false;
+    const div = zeilenImBereich(el, false)[0];
+    if (!div || !einzugVon(div)) return false;
+    const r = document.createRange();
+    r.setStart(div, 0);
+    r.setEnd(sel.anchorNode!, sel.anchorOffset);
+    return r.toString() === '';
+  }
   function taste(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Tab bleibt im Editor; Umschalt+Tab ohne etwas zum Ausrücken verlässt das Feld wie gewohnt
+      if (einruecken(!e.shiftKey) || !e.shiftKey) e.preventDefault();
+      return;
+    }
+    if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && feld.current && amZeilenanfangEingerueckt(feld.current)) {
+      e.preventDefault(); einruecken(false); return;
+    }
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'k') { e.preventDefault(); linkOeffnen(); }
@@ -227,7 +298,7 @@ export function FormatEditor({ value, onChange, rows = 8, placeholder, label }: 
              onPaste={(e) => { e.preventDefault(); befehl('insertText', e.clipboardData.getData('text/plain')); melden(); }}
              onDrop={(e) => e.preventDefault()} />
       </div>
-      <div className="portal-muted portal-vs__hilfe">Strg+B fett · Strg+I kursiv · Strg+K Verknüpfung · farbiges A = Textfarbe (nochmals = entfernen) · Farbeimer = gelb markieren · Enter in einer Aufzählung setzt sie fort, Enter im leeren Punkt beendet sie</div>
+      <div className="portal-muted portal-vs__hilfe">Strg+B fett · Strg+I kursiv · Strg+K Verknüpfung · farbiges A = Textfarbe (nochmals = entfernen) · Farbeimer = gelb markieren · Tab rückt ein (in Aufzählungen: Unterpunkt), Umschalt+Tab rückt aus · Enter in einer Aufzählung setzt sie fort, Enter im leeren Punkt beendet sie</div>
     </div>
   );
 }

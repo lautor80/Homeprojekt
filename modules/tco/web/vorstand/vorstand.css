@@ -424,3 +424,6 @@
   border-radius: var(--sapElement_BorderCornerRadius, 0.5rem); background: var(--sapGroup_ContentBackground); }
 .portal-vs__aufgabe--ziel { border-color: var(--sapBrandColor); box-shadow: 0 0 0 2px var(--sapBrandColor); }
 .portal-vs__aufgabe-kopf { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; align-items: center; }
+/* eingerückte Textzeile (Tab im Editor) und Unterpunkte */
+.portal-vs__einzug { display: block; }
+.portal-vs__fmt li > ul, .portal-vs__fmt li > ol { margin: 0.1rem 0 0; }

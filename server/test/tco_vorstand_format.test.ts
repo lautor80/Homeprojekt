@@ -60,7 +60,7 @@ test('Verantwortliche immer mit Vornamen: Kürzel, Nach- und Vornamen, mehrere, 
 });
 
 // ---- Editor: gespeicherter Text ↔ bearbeitbarer Bereich (contenteditable), DOM im Test nachgebaut
-import { EDITOR_FARBE, EDITOR_OHNE_FARBE, hexWert, knotenZuText, textZuKnoten, type DomKnoten, type Knoten } from '../../modules/tco/server/vorstand/format.js';
+import { EDITOR_FARBE, EDITOR_OHNE_FARBE, hexWert, knotenZuText, listenBaum, textZuKnoten, type DomKnoten, type Knoten, type ListenBlock } from '../../modules/tco/server/vorstand/format.js';
 
 type El = { tag: string; attr?: Record<string, string>; style?: DomKnoten['style']; kinder?: (El | string)[] };
 function dom(x: El | string): DomKnoten {
@@ -71,6 +71,13 @@ const ausKnoten = (k: Knoten): El | string => (typeof k === 'string' ? k
   : { tag: k.tag, attr: { ...(k.href ? { href: k.href } : {}), ...(k.start ? { start: String(k.start) } : {}), ...(k.farbe ? { color: EDITOR_FARBE[k.farbe] } : {}) },
       style: k.markiert ? { backgroundColor: 'rgb(255, 243, 184)' } : {}, kinder: k.kinder.map(ausKnoten) });
 const rund = (t: string) => knotenZuText(textZuKnoten(t).map(ausKnoten).map(dom));
+/** wie rund, aber mit dem Einzug-Merkmal der Textzeilen */
+const ausKnoten2 = (k: Knoten): El | string => {
+  const e = ausKnoten(k);
+  return typeof e === 'string' || typeof k === 'string' ? e
+    : { ...e, attr: { ...e.attr, ...(k.einzug ? { 'data-einzug': String(k.einzug) } : {}) }, kinder: k.kinder.map(ausKnoten2) };
+};
+const rund2 = (t: string) => knotenZuText(textZuKnoten(t).map(ausKnoten2).map(dom));
 
 test('Editor: gespeicherter Text bleibt nach dem Aufbau im Editor gleich', () => {
   for (const t of [
@@ -100,8 +107,8 @@ test('Editor: typische Browser-Strukturen → gespeicherter Text', () => {
   // br in einer Zeile trennt, abschließendes br ist nur Platzhalter; unsichere Links werden Text
   assert.equal(t({ tag: 'div', kinder: ['a', { tag: 'br' }, 'b', { tag: 'br' }] }), 'a\nb');
   assert.equal(t({ tag: 'div', kinder: [{ tag: 'a', attr: { href: 'javascript:alert(1)' }, kinder: ['x'] }] }), 'x');
-  // verschachtelte Liste wird flach, geschütztes Leerzeichen wird normales
-  assert.equal(t({ tag: 'ul', kinder: [{ tag: 'li', kinder: ['a', { tag: 'ul', kinder: [{ tag: 'li', kinder: ['b'] }] }] }] }), '- a\n- b');
+  // verschachtelte Liste wird Unterpunkt, geschütztes Leerzeichen wird normales
+  assert.equal(t({ tag: 'ul', kinder: [{ tag: 'li', kinder: ['a', { tag: 'ul', kinder: [{ tag: 'li', kinder: ['b'] }] }] }] }), '- a\n  - b');
   assert.equal(t({ tag: 'div', kinder: ['a b'] }), 'a b');
 });
 
@@ -130,6 +137,31 @@ test('Fett aufheben: normaler Stil im fetten Bereich bleibt normal', () => {
   const t = (...k: (El | string)[]) => knotenZuText(k.map(dom));
   assert.equal(t({ tag: 'div', kinder: [{ tag: 'b', kinder: ['fett ', { tag: 'span', style: { fontWeight: 'normal' }, kinder: ['normal'] }] }] }), '**fett** normal');
   assert.equal(t({ tag: 'div', kinder: [{ tag: 'i', kinder: ['k', { tag: 'span', style: { fontStyle: 'normal' }, kinder: ['n'] }] }] }), '*k*n');
+});
+
+test('Einrücken: Unterpunkte und eingerückte Textzeilen (Tab im Editor)', () => {
+  // Lesen: Ebenen, Nummern je Ebene, gemischte Arten, höchstens eine Ebene tiefer als der Punkt davor
+  const [l] = textLesen('1. eins\n  - a\n  - b\n    1. tief\n2. zwei\n  1. x\n      - zu tief') as [ListenBlock];
+  assert.deepEqual(l.gliederung, [
+    { ebene: 0, nummeriert: true, nr: 1 }, { ebene: 1, nummeriert: false, nr: 1 }, { ebene: 1, nummeriert: false, nr: 2 }, { ebene: 2, nummeriert: true, nr: 1 },
+    { ebene: 0, nummeriert: true, nr: 2 }, { ebene: 1, nummeriert: true, nr: 1 }, { ebene: 2, nummeriert: false, nr: 1 },
+  ]);
+  const baum = listenBaum(l);
+  assert.deepEqual(baum.punkte.map((p) => [p.z[0].text, p.unter.map((u) => [u.nummeriert, u.punkte.length])]), [['eins', [[false, 2]]], ['zwei', [[true, 1]]]]);
+  assert.equal(baum.punkte[0].unter[0].punkte[1].unter[0].punkte[0].z[0].text, 'tief');
+  assert.equal(textLesen('- a\n  weiter')[0].art === 'liste' && (textLesen('- a\n  weiter')[0] as ListenBlock).gliederung, undefined, 'Fortsetzungszeile bleibt Fortsetzung');
+  assert.deepEqual(textLesen('  - ohne Oberpunkt'), [{ art: 'liste', nummeriert: false, start: 1, punkte: [[{ text: 'ohne Oberpunkt' }]] }]);
+  // Textzeilen mit Tabulator
+  assert.deepEqual(textLesen('Kopf\n\tein\n\t\tzwei\nFuß'), [{ art: 'absatz', zeilen: [[{ text: 'Kopf' }], [{ text: 'ein' }], [{ text: 'zwei' }], [{ text: 'Fuß' }]], einzug: [0, 1, 2, 0] }]);
+  assert.equal(schlichterText('- a\n  - b\n\tText'), '– a\n  – b\n\n  Text');
+  // Editor hin und zurück
+  for (const x of ['- a\n  - b\n  - c\n- d', '1. eins\n  1. a\n    - tief\n2. zwei', 'Kopf\n\tein\n\t\tzwei\nFuß', '- a\n  - b\n\tdanach'])
+    assert.equal(rund2(x), x, x);
+  // Browser: Unterliste direkt in der Liste (so rückt Chrome ein), Zeile mit data-einzug, blockquote
+  const t = (...k: (El | string)[]) => knotenZuText(k.map(dom));
+  assert.equal(t({ tag: 'ul', kinder: [{ tag: 'li', kinder: ['a'] }, { tag: 'ul', kinder: [{ tag: 'li', kinder: ['b'] }] }, { tag: 'li', kinder: ['c'] }] }), '- a\n  - b\n- c');
+  assert.equal(t({ tag: 'div', kinder: ['x'] }, { tag: 'div', attr: { 'data-einzug': '2' }, kinder: ['y'] }, { tag: 'div', attr: { 'data-einzug': '1' }, kinder: [{ tag: 'br' }] }), 'x\n\t\ty');
+  assert.equal(t({ tag: 'blockquote', kinder: [{ tag: 'div', kinder: ['z'] }] }), '\tz');
 });
 
 test('Reiter: Inhalt in normaler Schrift (ui5-tab vererbt sonst „72-Bold“)', async () => {
