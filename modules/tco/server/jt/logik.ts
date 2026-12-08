@@ -3,6 +3,7 @@ import { addTage, condense, heute, runden } from '../format.js';
 import type { Db, Verein } from '../verein.js';
 import { tcoSchnittstelle } from '../hinweise.js';
 import { V_FERIEN, V_STUNDEN } from '../verbindung.js';
+import { trainingsfreiLesen } from '../trainingsplan/logik.js';
 
 /**
  * Abrechnung Jugendtraining – Port von Z2UI5_CL_TCO_JUGEND_V3.
@@ -267,20 +268,32 @@ export async function zeitLoeschen(tx: Db, adrnr: string, datum: string, trainin
 /** ISO-Wochentag 1 = Montag … 7 = Sonntag */
 export const isoWtag = (iso: string) => ((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
 
-/** Trainingstage für die gewählten Wochentage des Monats anlegen (ohne Dauer) */
-export async function tageGenerieren(tx: Db, adrnr: string, monat: string, wochentage: number[], art: string): Promise<number> {
+/**
+ * Trainingstage für die gewählten Wochentage des Monats anlegen (ohne Dauer). Tage, die laut Trainingsplan trainingsfrei
+ * sind (Ferien, Feiertage, freies Wochenende vor/nach den Ferien, Sondertermin „kein Training“), werden übersprungen.
+ */
+export async function tageGenerieren(tx: Db, adrnr: string, monat: string, wochentage: number[], art: string): Promise<{ angelegt: number; frei: number }> {
   if (!wochentage.length) throw new BusinessError('Bitte zuerst Wochentage wählen.');
   const name = await trainerPruefen(tx, adrnr);
   const { von, bis } = grenzen(monat);
-  let n = 0;
+  const frei = new Set((await trainingsfreiLesen(tx, von, bis)).map((f) => f.datum));
+  let angelegt = 0, uebersprungen = 0;
   for (let d = von; d <= bis; d = addTage(d, 1)) {
     if (!wochentage.includes(isoWtag(d))) continue;
+    if (frei.has(d)) { uebersprungen++; continue; }
     const [x] = await tx`select 1 from tco.jrueckm where adrnr = ${adrnr} and datum = ${d}`;
     if (x) continue;
     await tx`insert into tco.jrueckm (zalias, adrnr, datum, trainingsart, anzahl) values (${name}, ${adrnr}, ${d}, ${art}, 0)`;
-    n++;
+    angelegt++;
   }
-  return n;
+  return { angelegt, frei: uebersprungen };
+}
+
+/** Rückmeldung zu „Trainingstage anlegen“ (Trainer und Jugendleitung gleich) */
+export function generiertText(r: { angelegt: number; frei: number }): string {
+  const frei = r.frei ? ` ${r.frei} Tag(e) sind laut Trainingsplan trainingsfrei und wurden ausgelassen.` : '';
+  return r.angelegt ? `${r.angelegt} Trainingstag(e) angelegt – bitte noch die Dauer eintragen.${frei}`
+    : r.frei ? `Kein Trainingstag angelegt.${frei}` : 'Alle gewählten Tage sind bereits erfasst.';
 }
 
 // ---------------------------------------------------------------------------

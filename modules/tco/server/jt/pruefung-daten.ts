@@ -1,7 +1,8 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { belegungLesen, jetzt, plaetzeLesen } from '../platz/logik.js';
-import { ferienLesen, grenzen, monatsname, namenLesen, zeitenLesen } from './logik.js';
+import { grenzen, monatsname, namenLesen, zeitenLesen } from './logik.js';
+import { trainingsfreiLesen } from '../trainingsplan/logik.js';
 import { istJugendtraining, pruefungText, stundenPruefen, type KalenderEintrag } from './pruefung.js';
 
 /**
@@ -21,7 +22,8 @@ export async function pruefungLesen(db: Db, monat: string, adrnr: string) {
   const p = stundenPruefen({
     von, bis, adrnr, kalender, heute: jetzt().datum, kalenderAb: aktiv[0] ?? null,
     zeiten: await zeitenLesen(db, monat),
-    ferien: (await ferienLesen(db, Number(monat.slice(0, 4)))).filter((f) => f.datum >= von && f.datum <= bis),
+    // trainingsfreie Tage wie in „Meine Trainingszeiten“ aus dem Trainingsplan
+    ferien: (await trainingsfreiLesen(db, von, bis)).map((f) => ({ datum: f.datum, ferien: f.art === 'FEIERTAG' ? null : f.text, feiertag: f.art === 'FEIERTAG' ? f.text : null })),
   });
   return { monat, titel: monatsname(monat), adrnr, trainer, ...p, ergebnis: pruefungText(p) };
 }

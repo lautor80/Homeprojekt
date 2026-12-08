@@ -13,19 +13,23 @@ import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
 import './meine.css';
 import { zahlLesen } from '@core/zahlen';
+import { FREI_STATE, freiAbschnitte, freiGruppe, type Trainingsfrei } from '../trainingsplan/frei';
 
 /**
  * „Meine Trainingszeiten“ – Rückmeldung der Trainingszeiten durch den Trainer selbst, fürs Handy.
  * Der Server ermittelt den Trainer aus dem angemeldeten Benutzer; fremde Zeiten sind nicht erreichbar.
  * Erfassung wie in „Abrechnung Jugendtraining“: Datum, Trainingsart (Jugendtraining, Schnuppertraining, …), Dauer.
+ * Trainingsfreie Tage kommen aus dem Trainingsplan (Ferien, Feiertage, freie Wochenenden, Sondertermine „kein Training“)
+ * und sind im Kalender, in der Liste und bei der Erfassung als „trainingsfrei“ gekennzeichnet.
  */
 const MZ = `${TCO}/jt/meine`;
 type State = 'None' | 'Information' | 'Critical' | 'Positive' | 'Negative';
 
 interface Zeit { adrnr: string; datum: string; trainingsart: string; anzahl: number; satz: number; betrag: number }
-interface Ferientag { datum: string; ferien: string | null; feiertag: string | null }
 interface Monat {
-  monat: string; titel: string; von: string; bis: string; arten: string[]; ferien: Ferientag[];
+  monat: string; titel: string; von: string; bis: string; arten: string[];
+  /** trainingsfreie Tage laut Trainingsplan */
+  frei: Trainingsfrei[];
   trainer: { name: string; satz: number | null }; zeiten: Zeit[]; stunden: number; betrag: number;
   status: { text: string; state: State }; nachweis: { belegnr: string | null; erstellt_am: string | null; bezahlt_am: string | null } | null; gesperrt: boolean;
   /** Freigabe durch den Trainer (Monatsabschluss) */
@@ -104,7 +108,7 @@ export function MeineZeiten() {
   const archivLaden = () => api.get<Nachweis[]>(`${MZ}/nachweise`).then(setArchiv).catch(() => setArchiv([]));
   useEffect(() => { archivLaden(); }, []);
 
-  const ferien = new Map<string, Ferientag>((m?.ferien ?? []).map((f) => [f.datum, f]));
+  const frei = new Map<string, Trainingsfrei>((m?.frei ?? []).map((f) => [f.datum, f]));
   const offen = (m?.zeiten ?? []).filter((z) => !z.anzahl).length;
 
   async function aktion(fn: () => Promise<unknown>, meldung?: string) {
@@ -153,7 +157,7 @@ export function MeineZeiten() {
                 </div>
               </div>
 
-              <MonatsKalender m={m} ferien={ferien} onTag={(d) => {
+              <MonatsKalender m={m} frei={frei} onTag={(d) => {
                 if (m.gesperrt) return;
                 const vorhanden = m.zeiten.filter((z) => z.datum === d);
                 if (vorhanden.length === 1) bearbeiten(vorhanden[0]);
@@ -181,7 +185,7 @@ export function MeineZeiten() {
                 {m.zeiten.length ? (
                   <div className="portal-mz__liste">
                     {m.zeiten.map((z) => {
-                      const f = ferien.get(z.datum);
+                      const f = frei.get(z.datum);
                       return (
                         <div key={`${z.datum}|${z.trainingsart}`} className="portal-mz__zeile">
                         <button type="button" onClick={() => bearbeiten(z)}
@@ -197,8 +201,7 @@ export function MeineZeiten() {
                               {z.trainingsart === SCHNUPPER && sch && (
                                 <span>{(sch.tage[z.datum] ?? []).map((a) => sch.teilnehmer.find((x) => x.adrnr === a)?.name ?? a).join(', ') || 'keine Kinder eingetragen'}</span>
                               )}
-                              {f?.ferien && <ObjectStatus state="Indication07">{f.ferien}</ObjectStatus>}
-                              {f?.feiertag && <ObjectStatus state="Indication01">{f.feiertag}</ObjectStatus>}
+                              {f && <ObjectStatus state={FREI_STATE[freiGruppe(f.art)]}>Trainingsfrei: {f.text}</ObjectStatus>}
                             </div>
                           </div>
                           <div className="portal-mz__dauer">
@@ -375,7 +378,7 @@ function ErfassungDialog({ m, f, setF, busy, sch, onClose, onSpeichern, onLoesch
   const minuten = (t: string) => { const mm = /^(\d{1,2})[:.]?(\d{2})?$/.exec(t.trim()); return mm && Number(mm[1]) < 24 ? Number(mm[1]) * 60 + Number(mm[2] ?? 0) : null; };
   const vonBis = (() => { const a = minuten(von), b = minuten(bis); return a !== null && b !== null && b > a ? Math.round(((b - a) / 60) * 4) / 4 : null; })();
   const gueltig = Number.isFinite(n) && n >= 0 && n <= 24;
-  const fer = m.ferien.find((x) => x.datum === f.datum);
+  const fer = m.frei.find((x) => x.datum === f.datum);
   const imMonat = f.datum >= m.von && f.datum <= m.bis;
   return createPortal(
     <Dialog open stretch={istKlein()} headerText={f.altArt ? 'Zeit ändern' : 'Zeit erfassen'} onClose={onClose}
@@ -389,8 +392,11 @@ function ErfassungDialog({ m, f, setF, busy, sch, onClose, onSpeichern, onLoesch
           <Label required>Datum</Label>
           <DatePicker formatPattern="EEEE, dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.datum} minDate={m.von} maxDate={m.bis} style={{ width: '100%' }}
                       disabled={!!f.altArt} onChange={(e) => e.detail.value && setF({ ...f, datum: e.detail.value })} />
-          {fer?.ferien && <ObjectStatus state="Indication07">Schulferien: {fer.ferien}</ObjectStatus>}
-          {fer?.feiertag && <ObjectStatus state="Indication01">Feiertag: {fer.feiertag}</ObjectStatus>}
+          {fer && (
+            <MessageStrip design="Critical" hideCloseButton>
+              Laut Trainingsplan trainingsfrei ({fer.text}). Bitte nur erfassen, wenn trotzdem trainiert wurde (z. B. Camp oder Turnierbetreuung).
+            </MessageStrip>
+          )}
           {!imMonat && <ObjectStatus state="Negative">Bitte ein Datum im {m.titel} wählen.</ObjectStatus>}
         </div>
         <div className="portal-mz__feld">
@@ -448,7 +454,15 @@ function TageDialog({ m, busy, onClose, onAnlegen }: { m: Monat; busy: boolean; 
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
       <div className="portal-mz__form">
-        <Text>Legt für jeden gewählten Wochentag im Monat einen Eintrag an (ohne Dauer). Bereits erfasste Tage bleiben unverändert – die Dauer danach je Tag eintragen.</Text>
+        <Text>
+          Legt für jeden gewählten Wochentag im Monat einen Eintrag an (ohne Dauer). Tage, die laut Trainingsplan trainingsfrei sind, und
+          bereits erfasste Tage werden ausgelassen – die Dauer danach je Tag eintragen.
+        </Text>
+        {m.frei.length > 0 && (
+          <Text className="portal-muted portal-small">
+            Trainingsfrei im {m.titel}: {freiAbschnitte(m.frei).map((a) => `${a.von === a.bis ? dat(a.von).slice(0, 6) : `${dat(a.von).slice(0, 6)}–${dat(a.bis).slice(0, 6)}`} ${a.text}`).join(' · ')}
+          </Text>
+        )}
         <div className="portal-mz__feld">
           <Label required>Wochentage</Label>
           <div className="portal-mz__wtage">
@@ -472,8 +486,8 @@ function TageDialog({ m, busy, onClose, onAnlegen }: { m: Monat; busy: boolean; 
   );
 }
 
-// ---------------------------------------------------------------- Monatsübersicht mit Ferien und Feiertagen
-function MonatsKalender({ m, ferien, onTag }: { m: Monat; ferien: Map<string, Ferientag>; onTag: (d: string) => void }) {
+// ---------------------------------------------------------------- Monatsübersicht mit den trainingsfreien Tagen laut Trainingsplan
+function MonatsKalender({ m, frei, onTag }: { m: Monat; frei: Map<string, Trainingsfrei>; onTag: (d: string) => void }) {
   const tage: (string | null)[] = [];
   for (let i = 0; i < wtIdx(m.von); i++) tage.push(null);
   for (let d = m.von; d <= m.bis; d = new Date(Date.parse(`${d}T12:00:00Z`) + 864e5).toISOString().slice(0, 10)) tage.push(d);
@@ -481,30 +495,22 @@ function MonatsKalender({ m, ferien, onTag }: { m: Monat; ferien: Map<string, Fe
   const std = new Map<string, number>();
   const offen = new Set<string>();
   for (const z of m.zeiten) { std.set(z.datum, (std.get(z.datum) ?? 0) + z.anzahl); if (!z.anzahl) offen.add(z.datum); }
-  // Ferienabschnitte und Feiertage des Monats als Liste
-  const abschnitte: { text: string; von: string; bis: string; art: 'ferien' | 'feiertag' }[] = [];
-  for (const f of [...ferien.values()].sort((a, b) => a.datum.localeCompare(b.datum))) {
-    if (f.feiertag) abschnitte.push({ text: f.feiertag, von: f.datum, bis: f.datum, art: 'feiertag' });
-    if (f.ferien) {
-      const l = [...abschnitte].reverse().find((x) => x.art === 'ferien');
-      const vortag = new Date(Date.parse(`${f.datum}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
-      if (l && l.text === f.ferien && l.bis >= vortag) l.bis = f.datum; else abschnitte.push({ text: f.ferien, von: f.datum, bis: f.datum, art: 'ferien' });
-    }
-  }
+  // trainingsfreie Abschnitte des Monats als Liste (Ferien, Feiertage, freie Wochenenden, Sondertermine)
+  const abschnitte = freiAbschnitte(m.frei);
   return (
     <Section title="Monatsübersicht" flush>
       <div className="portal-mz__kal">
         {WT.map((t) => <div key={t} className="portal-mz__kal-kopf">{t}</div>)}
         {tage.map((d, i) => {
           if (!d) return <div key={`l${i}`} />;
-          const f = ferien.get(d);
+          const f = frei.get(d);
           const h = std.get(d);
-          const kl = ['portal-mz__kal-tag', f?.feiertag ? 'portal-mz__kal-tag--feiertag' : f?.ferien ? 'portal-mz__kal-tag--ferien' : '',
+          const kl = ['portal-mz__kal-tag', f ? `portal-mz__kal-tag--${freiGruppe(f.art)}` : '',
             wtIdx(d) >= 5 ? 'portal-mz__kal-tag--we' : '', d === heute ? 'portal-mz__kal-tag--heute' : '',
             offen.has(d) ? 'portal-mz__kal-tag--offen' : h ? 'portal-mz__kal-tag--erfasst' : ''].filter(Boolean).join(' ');
           return (
             <button key={d} type="button" className={kl} onClick={() => onTag(d)}
-                    title={[WT_LANG[wtIdx(d)], f?.feiertag, f?.ferien, h ? `${zahl(h)} Std.` : offen.has(d) ? 'Dauer fehlt' : ''].filter(Boolean).join(' · ')}>
+                    title={[WT_LANG[wtIdx(d)], f ? `trainingsfrei: ${f.text}` : '', h ? `${zahl(h)} Std.` : offen.has(d) ? 'Dauer fehlt' : ''].filter(Boolean).join(' · ')}>
               <span className="portal-mz__kal-nr">{Number(d.slice(8, 10))}</span>
               <span className="portal-mz__kal-std">{h ? `${zahl(h)}h` : offen.has(d) ? '?' : ''}</span>
             </button>
@@ -514,13 +520,15 @@ function MonatsKalender({ m, ferien, onTag }: { m: Monat; ferien: Map<string, Fe
       <div className="portal-mz__kal-legende">
         <span><i className="portal-mz__kal-punkt portal-mz__kal-punkt--erfasst" />Stunden erfasst</span>
         <span><i className="portal-mz__kal-punkt portal-mz__kal-punkt--offen" />Dauer fehlt</span>
-        <span><i className="portal-mz__kal-punkt portal-mz__kal-punkt--ferien" />Schulferien</span>
+        <span className="portal-mz__kal-legende-titel">Trainingsfrei:</span>
+        <span><i className="portal-mz__kal-punkt portal-mz__kal-punkt--ferien" />Ferien</span>
         <span><i className="portal-mz__kal-punkt portal-mz__kal-punkt--feiertag" />Feiertag</span>
+        <span><i className="portal-mz__kal-punkt portal-mz__kal-punkt--sonder" />Sondertermin</span>
       </div>
       {abschnitte.length > 0 && (
         <div className="portal-mz__kal-liste">
           {abschnitte.map((a) => (
-            <ObjectStatus key={`${a.art}${a.von}`} state={a.art === 'feiertag' ? 'Indication01' : 'Indication07'}>
+            <ObjectStatus key={`${a.gruppe}${a.von}`} state={FREI_STATE[a.gruppe]}>
               {a.von === a.bis ? dat(a.von) : `${dat(a.von).slice(0, 6)}–${dat(a.bis)}`} {a.text}
             </ObjectStatus>
           ))}

@@ -6,7 +6,7 @@ import { DB, paperless, plAktiv, vereinLesen } from '../verein.js';
 import { kontaktLesen, whatsappLink } from '../kommunikation.js';
 import {
   abrechnung, ARTEN, entgeltAendern, entgeltLoeschen, entgeltNeu, entgelteLesen, ferienLesen, ferienSynchronisieren, grenzen,
-  importieren, mitgliederSuchen, monatsname, rueckmeldungenAbrufen, saetzeLesen, tageGenerieren, trainerLesen, trainerSetzen,
+  importieren, mitgliederSuchen, monatsname, rueckmeldungenAbrufen, saetzeLesen, tageGenerieren, generiertText, trainerLesen, trainerSetzen,
   benutzerAuswahl, trainerBenutzerSetzen,
   zeitenLesen, zeitLoeschen, zeitSetzen,
 } from './logik.js';
@@ -78,8 +78,8 @@ export async function jtRoutes(app: FastifyInstance) {
 
   app.post('/jt/zeiten/generieren', { preHandler: requireAuth(P_JT.edit) }, async (req) => {
     const b = z.object({ adrnr, monat, wochentage: z.array(z.number().int().min(1).max(7)), trainingsart: art.default('Jugendtraining') }).parse(req.body);
-    const n = await change(req, (tx) => tageGenerieren(tx, b.adrnr, b.monat, b.wochentage, b.trainingsart));
-    return { text: n ? `${n} Trainingstag(e) angelegt – bitte noch die Dauer eintragen.` : 'Alle gewählten Tage sind bereits erfasst.' };
+    const r = await change(req, (tx) => tageGenerieren(tx, b.adrnr, b.monat, b.wochentage, b.trainingsart));
+    return { text: generiertText(r) };
   });
 
   // ---------------------------------------------------------------- Import / Ferien

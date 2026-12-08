@@ -4,7 +4,7 @@ import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { ferienSynchronisieren } from '../jt/logik.js';
 import { DB, vereinLesen } from '../verein.js';
-import { ferienUmJahr, kalenderTermine, planBerechnen, planLesen, planSichern, planZahlen } from './logik.js';
+import { kalenderTermine, planJahrLesen, planSichern, planZahlen } from './logik.js';
 import { trainingsplanPdf } from './pdf.js';
 
 /**
@@ -37,10 +37,8 @@ export async function trainingsplanRoutes(app: FastifyInstance) {
   const aktuellesJahr = async () => Number((await DB`select extract(year from current_date)::int as j`)[0].j);
 
   async function laden(jahr: number) {
-    const plan = await planLesen(DB, jahr);
-    const ferien = await ferienUmJahr(DB, jahr);
-    const imJahr = ferien.filter((f) => f.datum.startsWith(`${jahr}-`));
-    return { plan, tage: planBerechnen(jahr, ferien, plan, plan.termine), ferienGeladen: imJahr.length > 0 };
+    const { plan, ferien, tage } = await planJahrLesen(DB, jahr);
+    return { plan, tage, ferienGeladen: ferien.some((f) => f.datum.startsWith(`${jahr}-`)) };
   }
 
   app.get('/trainingsplan', lesen, async (req) => {
