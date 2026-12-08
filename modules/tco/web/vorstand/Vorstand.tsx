@@ -408,12 +408,12 @@ function MarkdownImport({ open, onClose }: { open: boolean; onClose: () => void 
 
 /**
  * Kennzahl Themenparkplatz: Anzahl geparkter Themen; Symbol rot, wenn bei einem der Besprechungszeitraum schon begonnen hat
- * (Beginn ≤ heute), orange, wenn er in den nächsten 30 Tagen beginnt.
+ * (Beginn ≤ heute), orange, wenn er in den nächsten 7 Tagen beginnt.
  */
 export const parkplatzDesign = (z: { verspaetet: number; bald: number }) => (z.verspaetet ? 'Negative' : z.bald ? 'Critical' : 'Default') as 'Negative' | 'Critical' | 'Default';
 
 function ParkplatzKachel({ z, onClick }: { z: { geparkt: number; verspaetet: number; bald: number }; onClick: () => void }) {
-  const hinweis = [z.verspaetet && `${z.verspaetet} verspätet`, z.bald && `${z.bald} beginnt in 30 Tagen`].filter(Boolean).join(' · ');
+  const hinweis = [z.verspaetet && `${z.verspaetet} verspätet`, z.bald && `${z.bald} beginnt in 7 Tagen`].filter(Boolean).join(' · ');
   return (
     <button type="button" className="portal-vs__kachel portal-vs__kachel--knopf" onClick={onClick} title="Themenparkplatz öffnen">
       <span className="portal-vs__klabel">Themenparkplatz</span>

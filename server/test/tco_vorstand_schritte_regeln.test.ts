@@ -11,8 +11,8 @@ import {
 test('Frist: nur offene Schritte mit Termin; überfällig vor heute, bald in drei Tagen', () => {
   assert.equal(schrittFrist({ status: 'OFFEN', faellig: '2026-12-07' }, '2026-12-08'), 'UEBERFAELLIG');
   assert.equal(schrittFrist({ status: 'IN_ARBEIT', faellig: '2026-12-08' }, '2026-12-08'), 'BALD');
-  assert.equal(schrittFrist({ status: 'OFFEN', faellig: '2026-12-11' }, '2026-12-08'), 'BALD');
-  assert.equal(schrittFrist({ status: 'OFFEN', faellig: '2026-12-12' }, '2026-12-08'), null);
+  assert.equal(schrittFrist({ status: 'OFFEN', faellig: '2026-12-15' }, '2026-12-08'), 'BALD', '7 Tage wie Checklisten');
+  assert.equal(schrittFrist({ status: 'OFFEN', faellig: '2026-12-16' }, '2026-12-08'), null);
   assert.equal(schrittFrist({ status: 'ERLEDIGT', faellig: '2026-01-01' }, '2026-12-08'), null);
   assert.equal(schrittFrist({ status: 'OFFEN', faellig: null }, '2026-12-08'), null);
 });

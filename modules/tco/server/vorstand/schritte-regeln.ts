@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { addTage } from '../format.js';
-import { faelligAm } from '../checklisten/logik.js';
+import { BALD_TAGE, faelligAm } from '../checklisten/logik.js';
 
 /**
  * Themenparkplatz – Checklistenschritte (Aufgaben) und Anmerkungen: reine Regeln ohne Datenbank und ohne Pakete
@@ -19,7 +19,7 @@ export const ART_TEXT: Record<SchrittArt, string> = { VORSTAND: 'Vorstand', HELF
 export const SICHT_TEXT: Record<Sichtbarkeit, string> = { INTERN: 'intern (nur Vorstand)', GETEILT: 'mit Helfern geteilt' };
 
 /** ab so vielen Tagen vor dem Termin gilt ein Schritt als „bald fällig“ (Arbeitsvorrat, Erinnerung) */
-export const BALD_TAGE = 3;
+export { BALD_TAGE } from '../checklisten/logik.js';
 /** so lange gilt ein Link nach dem Termin (bzw. nach heute, wenn kein Termin oder schon vorbei) */
 export const LINK_TAGE = 60;
 /** höchstens so viele Schritte je Thema */

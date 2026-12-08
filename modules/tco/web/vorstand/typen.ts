@@ -62,7 +62,7 @@ export interface Uebersicht {
   vorstand: { adrnr: string; name: string; rolle: string | null }[];
   events: EventWahl[]; gruppen: { id: number; name: string; parent_id: number | null }[];
   status_text: Record<Status, string>; teilnahme_text: Record<Teilnahme, string>; pflege: boolean; freigabe: boolean;
-  /** Themenparkplatz: geparkte Themen, davon verspätet (Beginn erreicht) und bald fällig (Beginn in 30 Tagen) */
+  /** Themenparkplatz: geparkte Themen, davon verspätet (Beginn erreicht) und bald fällig (Beginn in 7 Tagen) */
   themen: { geparkt: number; verspaetet: number; bald: number };
   /** Checklistenschritte der Themen: offen, davon überfällig */
   schritte: { offen: number; ueberfaellig: number };

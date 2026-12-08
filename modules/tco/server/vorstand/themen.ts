@@ -16,6 +16,7 @@
  */
 import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, dat } from '../format.js';
+import { BALD_TAGE } from '../checklisten/logik.js';
 import type { Db } from '../verein.js';
 import { linkPruefen } from './format.js';
 import { ANLAGE_MAX, anlageAnlegen, linkAnlegen, topAnlegen } from './logik.js';
@@ -39,7 +40,7 @@ export interface Thema {
   /** Checklistenschritte: gesamt (ohne „entfällt“), erledigt, offen, davon überfällig */
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean;
-  /** geparkt und der Besprechungszeitraum beginnt in höchstens 30 Tagen (BALD) bzw. hat schon begonnen (VERSPAETET) */
+  /** geparkt und der Besprechungszeitraum beginnt in höchstens 7 Tagen (BALD) bzw. hat schon begonnen (VERSPAETET) */
   frist: ThemaFrist;
   /** zugeordnete Sitzung (eingeplant/besprochen) bzw. zuletzt zugeordnete (geparkt) */
   sitzung: { id: number; nr: string; datum: string; status: string; top_id: number | null; vertagt: boolean } | null;
@@ -66,11 +67,11 @@ export function themaStand(t: { abgeschlossen: boolean; top_status: 'OFFEN' | 'E
 
 export type ThemaFrist = 'VERSPAETET' | 'BALD' | null;
 /** Vorlauf, ab dem ein geparktes Thema als „bald fällig“ gilt (Tage vor Beginn des Zeitraums) */
-export const FRIST_VORLAUF_TAGE = 30;
+export const FRIST_VORLAUF_TAGE = BALD_TAGE;
 
 /**
  * Frist eines geparkten Themas: Beginn des Zeitraums erreicht (≤ heute) = verspätet (rot);
- * Beginn in den nächsten 30 Tagen (≤ heute + 30) = bald (orange). Eingeplante und erledigte Themen haben keine Frist.
+ * Beginn in den nächsten 7 Tagen (≤ heute + 7, wie „bald fällig“ bei Aufgaben und Checklisten) = bald (orange). Eingeplante und erledigte Themen haben keine Frist.
  */
 export function themaFrist(t: { stand: ThemaStand; von: string }, stichtag: string): ThemaFrist {
   if (t.stand !== 'GEPARKT') return null;
