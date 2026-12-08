@@ -5,6 +5,7 @@ import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { toast } from '@core/toast';
 import { GR } from './typen';
+import { fehlerMelden } from '@core/fehler';
 
 /**
  * Rolle in der Gruppe als Auswahl (statt Freitext): Werte aus der Liste „Rollen in Gruppen“ (Mitgliedergruppen →
@@ -15,8 +16,8 @@ const laden = (neu = false) => { if (neu || !cache) cache = api.get<string[]>(`$
 
 export function useRollenwerte(): [string[], () => void] {
   const [werte, setWerte] = useState<string[]>([]);
-  const neu = () => { laden(true).then(setWerte).catch(() => undefined); };
-  useEffect(() => { laden().then(setWerte).catch(() => undefined); }, []);
+  const neu = () => { laden(true).then(setWerte).catch(fehlerMelden('Rollen')); };
+  useEffect(() => { laden().then(setWerte).catch(fehlerMelden('Rollen')); }, []);
   return [werte, neu];
 }
 

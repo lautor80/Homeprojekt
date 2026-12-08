@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { istKlein } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import { BusyIndicator, Button, DatePicker, Dialog, Icon, Label, MessageStrip, ObjectStatus, Text } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -10,7 +11,7 @@ import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import { Preiswahl } from './Preiswahl';
 import {
-  isoHeute, klein, monatsname, pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, wuensche, ZAHLART_TEXT, type Beleg, type Mengen, type Posten, type Preisliste,
+  isoHeute, monatsname, pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, wuensche, ZAHLART_TEXT, type Beleg, type Mengen, type Posten, type Preisliste,
 } from './typen';
 import './verzehr.css';
 
@@ -43,7 +44,7 @@ export function MeinVerzehr() {
     setBusy(true); setError(null);
     try { await fn(); if (meldung) toast(meldung, 5000); await laden(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   }
-  const pdfZeigen = (url: string, titel: string) => (klein() ? pdfOeffnen(url, setError) : setPdf({ url, titel }));
+  const pdfZeigen = (url: string, titel: string) => (istKlein() ? pdfOeffnen(url, setError) : setPdf({ url, titel }));
 
   if (kein) {
     return <AppPage title="Mein Verzehr"><div className="portal-vz"><MessageStrip design="Critical" hideCloseButton>{kein}</MessageStrip></div></AppPage>;

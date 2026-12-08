@@ -9,6 +9,7 @@ import { api } from '@core/api';
 import { H, RG_STATUS, dat, eur, type PaperlessInfo, type PersonDetail, type Position, type Rechnung } from './util';
 import { heute } from '@core/datum';
 import { zahlLesen } from '@core/zahlen';
+import { fehlerMelden } from '@core/fehler';
 
 const portal = (el: React.ReactElement) => createPortal(el, document.body);
 
@@ -58,7 +59,7 @@ export function PositionAendernDialog({ rgnr, position, onClose, onSaved }: { rg
     api.get<{ produkte: Produkt[]; konten: { konto: string; name: string }[] }>(`${H}/preise`).then((r) => {
       setProdukte(r.produkte);
       setKonten(r.konten ?? []);
-    }).catch(() => undefined);
+    }).catch(fehlerMelden('Preise und Konten'));
   }, [position]);
 
   // Gutschrift: Einzelpreis ohne Minus anzeigen und erfassen
@@ -259,7 +260,7 @@ export function MailDialog({ rgnrs, detail, onClose, onDone }: { rgnrs: string[]
     if (!rgnrs?.length || !auswahl.length || text !== vorschlag) return;
     api.get<MailText>(`${H}/rechnungen/${encodeURIComponent(auswahl[0])}/mailtext?rgnrs=${encodeURIComponent(auswahl.join(','))}`).then((t) => {
       setBetreff(t.betreff); setText(t.text); setVorschlag(t.text);
-    }).catch(() => undefined);
+    }).catch(fehlerMelden('E-Mail-Texte'));
   }, [auswahl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function senden() {

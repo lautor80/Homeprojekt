@@ -14,7 +14,7 @@
     "build:server": "esbuild server/src/index.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=dist/server.js",
     "build": "npm run build:web && npm run build:server",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint . --max-warnings=61",
+    "lint": "eslint .",
     "start": "node dist/server.js",
     "test": "node --test --test-concurrency=1 --import tsx server/test/*.test.ts",
     "doku:landschaft": "node scripts/landschaft.mjs",

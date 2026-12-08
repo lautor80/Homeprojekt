@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AnalyticalTable, Button, Dialog, FlexBox, Label, Link, MessageStrip, ObjectStatus, Option, Select,
+  Button, Dialog, FlexBox, Label, Link, MessageStrip, ObjectStatus, Option, Select,
   Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';

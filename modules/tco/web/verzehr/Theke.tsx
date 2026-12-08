@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { istKlein } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import { BusyIndicator, Button, Dialog, Input, Label, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text, ToggleButton } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -11,7 +12,7 @@ import { toast } from '@core/toast';
 import { useCan } from '@core/session';
 import { dat, eur } from '../util';
 import { Preiswahl } from './Preiswahl';
-import { klein, pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, wuensche, ZAHLART_TEXT, type Beleg, type Mengen, type Posten, type Preisliste, type Zahlart } from './typen';
+import { pdfOeffnen, STATUS_STATE, STATUS_TEXT, VZ, wuensche, ZAHLART_TEXT, type Beleg, type Mengen, type Posten, type Preisliste, type Zahlart } from './typen';
 import './verzehr.css';
 
 /**
@@ -47,7 +48,7 @@ export function Theke() {
     setBusy(true); setError(null);
     try { await fn(); if (meldung) toast(meldung, 5000); await laden(); return true; } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   }
-  const pdfZeigen = (rgnr: string) => (klein() ? pdfOeffnen(`${VZ}/belege/${rgnr}/pdf`, setError) : setPdf({ url: `${VZ}/belege/${rgnr}/pdf`, titel: `Beleg ${rgnr}` }));
+  const pdfZeigen = (rgnr: string) => (istKlein() ? pdfOeffnen(`${VZ}/belege/${rgnr}/pdf`, setError) : setPdf({ url: `${VZ}/belege/${rgnr}/pdf`, titel: `Beleg ${rgnr}` }));
   const belegOeffnen = (rgnr: string) => api.get<{ beleg: Beleg; posten: Posten[] }>(`${VZ}/belege/${rgnr}`).then(setDetail).catch((e) => setError(e.message));
   const warnen = (w: string[]) => { if (w?.length) setError(w.join('\n')); };
 
@@ -234,7 +235,7 @@ function BelegDialog({ d, busy, mail, paperless, admin, onClose, onPdf, onMail, 
   const [an, setAn] = useState(b.email ?? '');
   const [mobil, setMobil] = useState(b.mobil ?? '');
   return createPortal(
-    <Dialog open stretch={klein()} headerText={`Beleg ${b.rgnr}`} onClose={onClose}
+    <Dialog open stretch={istKlein()} headerText={`Beleg ${b.rgnr}`} onClose={onClose}
             footer={<FussLeiste startContent={admin && b.status !== 'STORNIERT' ? <Button design="Negative" icon="delete" disabled={busy} onClick={onStorno}>Beleg stornieren</Button> : undefined}
                          endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       <div className="portal-vz__form">

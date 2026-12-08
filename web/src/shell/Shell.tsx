@@ -25,6 +25,7 @@ import { PushDialog } from './PushDialog';
 import { NeuigkeitenDialog } from './NeuigkeitenDialog';
 import { HilfeProvider, useHilfe } from '../hilfeKontext';
 import { appsAusNav } from '../hilfe';
+import { BREITE, istKlein } from '../geraet';
 import { SaisonKopf } from './Saison';
 
 function initials(name: string) {
@@ -54,7 +55,7 @@ export function Shell() {
   const an = useFunktion();
   const navigate = useNavigate();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(window.innerWidth < 900);
+  const [collapsed, setCollapsed] = useState(istKlein(BREITE.tablet));
   const [menuOpen, setMenuOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [pushOpen, setPushOpen] = useState(false);
@@ -111,7 +112,7 @@ export function Shell() {
   const tag = (e: NavEntry) => { const n = neu(e); return n ? { 'data-neu': n > 99 ? '99+' : String(n), tooltip: `${e.text} – ${n} neue Aufgabe${n === 1 ? '' : 'n'}` } : {}; };
 
   /** Auf dem Handy liegt die Navigation über dem Inhalt: nach der Auswahl wieder einklappen */
-  const gehe = (path: string) => { navigate(path); if (window.innerWidth < 600) setCollapsed(true); };
+  const gehe = (path: string) => { navigate(path); if (istKlein(BREITE.handy)) setCollapsed(true); };
   // externe Ziele (z. B. Fanshop) öffnen sich in einem neuen Tab – das Portal bleibt, wo es ist
   const oeffne = (e: NavEntry) => { if (e.extern) window.open(e.extern, '_blank', 'noopener,noreferrer'); else if (e.path) gehe(e.path); };
 

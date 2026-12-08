@@ -22,6 +22,7 @@ import { VertragsBaum } from './VertragsBaum';
 import { MEIN_TITEL, MeinVorgangDialog, type MeinTyp } from './MeinVorgang';
 import { useCan } from '@core/session';
 import { SelbstauskunftAbschnitt } from '../datenauskunft/Datenauskunft';
+import { fehlerMelden } from '@core/fehler';
 
 /**
  * „Meine Mitgliedschaft“: eigene Stammdaten sehen, Kontaktdaten und (bei Lastschrift) die eigene Bankverbindung ändern,
@@ -60,7 +61,7 @@ export function MeineMitgliedschaft() {
   const [dlg, setDlg] = useState<'kontakt' | 'bank' | null>(null);
   // Hallenschlüssel (#215): offene Online-Quittung
   const [schluessel, setSchluessel] = useState<{ nummer: string; datum: string; token: string }[]>([]);
-  useEffect(() => { api.get<typeof schluessel>(`${TCO}/schluessel/meine`).then(setSchluessel).catch(() => undefined); }, []);
+  useEffect(() => { api.get<typeof schluessel>(`${TCO}/schluessel/meine`).then(setSchluessel).catch(fehlerMelden('Hallenschlüssel')); }, []);
   const [kuend, setKuend] = useState<{ art: 'MITGLIEDSCHAFT' } | { art: 'VERTRAG'; v: Vertrag & { endeBei: string } } | null>(null);
   const [pdf, setPdf] = useState<{ url: string; name: string; server?: boolean } | null>(null);
   // Sperre, solange ein Änderungs- oder Kündigungsdialog offen ist (Vorstand kann dann nicht gleichzeitig pflegen und umgekehrt)

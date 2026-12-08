@@ -9,6 +9,7 @@ import { FieldBox, FormGrid, TextField } from '@core/components/FormFields';
 import { dateiLesen, eur } from '../util';
 import { MG, type Auswahl, type Detail } from './typen';
 import { zahlLesen } from '@core/zahlen';
+import { fehlerMelden } from '@core/fehler';
 
 export function Dlg({ titel, children, onClose, fuss, breite = 'min(760px, 95vw)' }: { titel: string; children: ReactNode; onClose: () => void; fuss: ReactNode; breite?: string }) {
   return createPortal(
@@ -187,7 +188,7 @@ export function VertragDialog({ d, aw, adrnr, onClose }: { d: Detail; aw: Auswah
       .then((r) => {
         setStamm(r.betrag != null);
         setV((x) => ({ ...x, beginn: r.beginn ?? x.beginn, turnus: a?.turnus ?? x.turnus, betrag: String(r.betrag ?? a?.betrag ?? '').replace('.', ',') }));
-      }).catch(() => undefined);
+      }).catch(fehlerMelden('Vertragsvorschläge'));
   }, [v.art, v.adrnr]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = useSenden(() => api.post<{ text: string }>(`${MG}/m/${v.adrnr}/vertraege`, {
     art: v.art, beginn: v.beginn, ende: v.ende || null, turnus: v.turnus, betrag: (zahlLesen(v.betrag) ?? 0), zahler: v.zahler || null,

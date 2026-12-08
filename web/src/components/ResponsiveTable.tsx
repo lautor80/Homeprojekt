@@ -4,20 +4,15 @@ import type { AnalyticalTableColumnDefinition } from '@ui5/webcomponents-react';
 import { useTabellenAnsicht } from './TabellenAnsicht';
 import { spaltenId, standLesen, type TabellenStand } from './tabellenAnsicht';
 import { TabellenSpeicherContext, tabellenKennung } from './tabellenSpeicher';
+import { BREITE, istKlein, useKlein } from '../geraet';
 
-/** true auf schmalen Bildschirmen (Handy); reagiert auf Drehen/Größenänderung */
-export function useKlein(px = 700): boolean {
-  const q = `(max-width: ${px}px)`;
-  const [k, setK] = useState(() => (typeof window !== 'undefined' ? window.matchMedia?.(q).matches ?? false : false));
-  useEffect(() => {
-    const m = window.matchMedia?.(q);
-    if (!m) return;
-    const f = () => setK(m.matches);
-    m.addEventListener('change', f);
-    return () => m.removeEventListener('change', f);
-  }, [q]);
-  return k;
-}
+/**
+ * Bis zu dieser Breite Karten statt Tabelle: Handy und Tablet hochkant (Geräte-Prüfung 08.12.2026). Vorher nur bis 700 px –
+ * auf dem Tablet (768 px) musste man in breiten Tabellen weit seitlich rollen (Analyse: 1.668 px), Spalten waren abgeschnitten.
+ * Auf dem Tablet stehen die Karten nebeneinander (styles.css .portal-rt).
+ */
+export const KARTEN_BIS = BREITE.tablet;
+
 
 type TabellenProps = ComponentProps<typeof AnalyticalTable> & {
   columns: AnalyticalTableColumnDefinition[];
@@ -58,14 +53,14 @@ function beschriftung(c: AnalyticalTableColumnDefinition): ReactNode {
 }
 
 /**
- * Tabelle, die auf dem Handy als Kartenliste erscheint: Überschrift aus der/den ersten Spalte(n),
+ * Tabelle, die auf Handy und Tablet hochkant (bis KARTEN_BIS) als Kartenliste erscheint: Überschrift aus der/den ersten Spalte(n),
  * darunter je Spalte „Bezeichnung: Wert“ in zwei Spalten. Auf größeren Bildschirmen eine normale AnalyticalTable.
  * Spalten ohne Überschrift (Aktionen, Auswahlkästchen) stehen in der Karte unten als eigene, umbrechende Zeile –
  * früher fielen sie weg, die Funktion fehlte auf dem Telefon; stehen sie ganz vorn (Auswahl), bleiben sie neben dem Titel.
  * `onRowClick` wirkt auch auf die Karte. Sortieren, Filtern und Gruppieren im Spaltenkopf gibt es in der Kartenansicht nicht.
  */
 export function ResponsiveTable({ columns, data, titelSpalten = 1, hervorheben, noDataText, ansicht, ansichtId, ...rest }: Props) {
-  const klein = useKlein();
+  const klein = useKlein(KARTEN_BIS);
   const [anzahl, setAnzahl] = useState(SEITE);
   const auto = useTabellenAutomatik(columns, rest, ansicht !== false && !klein, ansichtId);
   if (!klein) return auto.rahmen(<ZeilenTabelle minRows={1} columns={auto.spalten} data={data} noDataText={noDataText} {...auto.props} />);
@@ -270,7 +265,7 @@ const vorn = new WeakMap<AnalyticalTableColumnDefinition[], AnalyticalTableColum
  * (gleiche Liste → dieselbe Referenz, die Tabelle baut sich nicht bei jedem Zeichnen neu auf).
  */
 export function aktionenVorn(columns: AnalyticalTableColumnDefinition[]): AnalyticalTableColumnDefinition[] {
-  if (typeof window === 'undefined' || !window.matchMedia?.('(max-width: 700px)').matches || columns.length < 3) return columns;
+  if (!istKlein(KARTEN_BIS) || columns.length < 3) return columns;
   const da = vorn.get(columns);
   if (da) return da;
   const aktion = (c: AnalyticalTableColumnDefinition, i: number) => i > 0 && !c.Header && typeof c.Cell === 'function' && typeof c.accessor !== 'string';

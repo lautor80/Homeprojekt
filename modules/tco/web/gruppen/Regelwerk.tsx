@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { istKlein } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import { BusyIndicator, Button, CheckBox, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -27,7 +28,6 @@ const zeile = (r: Regel): Zeile => ({
 const ganz = (v: string) => (v.trim() === '' ? null : Number(v.trim()));
 const zahlFehler = (v: string) => v.trim() !== '' && !/^\d{1,3}$/.test(v.trim());
 const regel = (z: Zeile): Regel => ({ gruppe_id: z.gruppe_id, alter_von: ganz(z.von), alter_bis: ganz(z.bis), jahrgang: z.jahrgang, geschlecht: z.geschlecht, andere_entfernen: z.andere_entfernen, aktiv: z.aktiv });
-const klein = () => window.matchMedia?.('(max-width: 700px)').matches ?? false;
 
 const namen = (p: { name: string }[]) => (p.length ? p.map((x) => x.name).join(', ') : '–');
 
@@ -72,8 +72,8 @@ export function BerechnenDialog({ gruppe, onClose }: { gruppe: Gruppe | null; on
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const fertig = !!ergebnis || !!error;
   return createPortal(
-    <Dialog open stretch={klein()} headerText={gruppe ? `Neu berechnen – ${gruppe.pfad}` : 'Neu berechnen – alle Gruppen'} onClose={() => fertig && onClose()}
-            style={klein() ? undefined : { width: 'min(64rem, 96vw)' }}
+    <Dialog open stretch={istKlein()} headerText={gruppe ? `Neu berechnen – ${gruppe.pfad}` : 'Neu berechnen – alle Gruppen'} onClose={() => fertig && onClose()}
+            style={istKlein() ? undefined : { width: 'min(64rem, 96vw)' }}
             footer={<FussLeiste endContent={<Button design="Emphasized" disabled={!fertig} onClick={onClose}>Schließen</Button>} />}>
       <div className="portal-az">
         {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
@@ -119,8 +119,8 @@ export function RegelwerkDialog({ gruppen, gruppe, onClose }: { gruppen: Gruppe[
   });
 
   return createPortal(
-    <Dialog open stretch={klein()} headerText={gruppe ? `Regelwerk – ${gruppe.pfad}` : 'Regelwerk der Mitgliedergruppen'} onClose={() => !busy && onClose(angewendet)} className="portal-az__dialog"
-            style={klein() ? undefined : { width: 'min(72rem, 96vw)', height: '88vh' }}
+    <Dialog open stretch={istKlein()} headerText={gruppe ? `Regelwerk – ${gruppe.pfad}` : 'Regelwerk der Mitgliedergruppen'} onClose={() => !busy && onClose(angewendet)} className="portal-az__dialog"
+            style={istKlein() ? undefined : { width: 'min(72rem, 96vw)', height: '88vh' }}
             footer={<FussLeiste startContent={geaendert ? <ObjectStatus state="Critical">Änderungen noch nicht gesichert</ObjectStatus> : undefined}
                          endContent={<>
                            <Button design="Emphasized" disabled={busy || !geaendert || fehler} onClick={sichern}>Regeln sichern</Button>

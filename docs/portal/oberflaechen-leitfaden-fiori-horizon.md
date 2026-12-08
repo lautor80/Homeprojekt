@@ -25,7 +25,11 @@ mit den Fachbegriffen der SAP-App. Hell/Dunkel schaltet der Benutzer im Benutzer
 
 Zentrale Regeln in `web/src/styles.css`, Abschnitt „Geräte“ – in den Apps nichts davon nachbauen:
 
-- **Breiten:** Handy bis 600 px, Tablet bis 1024 px, Rechner darüber (wie die Größenklassen der DynamicPage).
+- **Breiten** (`web/src/geraet.ts`, `BREITE`): 480 sehr kleines Handy · 600 Handy hochkant (Dialoge Vollbild, kleinerer Titel) ·
+  700 Handy auch quer (Tabellen als Karten) · 900 Tablet hochkant (Navigation eingeklappt, Raster einspaltig) · 1024 Tablet quer
+  (Liste/Objekt untereinander). In CSS nur diese Stufen; in TypeScript `istKlein(px)` bzw. `useKlein(px)` aus `@core/geraet`
+  statt eigener `matchMedia`-/`innerWidth`-Abfragen. Ausnahmen nur für Raster mit fester Mindestbreite (Baukasten 1100,
+  Eigene Werte 1400, Posteingang 1100).
 - **Seitentitel** (AppPage) auf dem Handy eine Stufe kleiner und mit Silbentrennung.
 - **Umschalter** (SegmentedButton) auf dem Handy so breit wie ihr Text; reicht der Platz nicht, wischt man seitlich.
 - **Kennzahl-Kacheln:** Raster mit `grid-template-columns: var(--portal-kennzahl-spalten)` oder Klasse

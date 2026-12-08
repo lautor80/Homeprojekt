@@ -18,7 +18,7 @@
 .liga-auf { color: var(--sapPositiveTextColor, var(--sapPositiveColor)); font-weight: bold; }
 .liga-ab { color: var(--sapNegativeTextColor, var(--sapNegativeColor)); font-weight: bold; }
 .liga-ich { background: var(--sapList_SelectionBackgroundColor); }
-@media (max-width: 40rem) { .liga-tabelle .liga-breit { display: none; } }
+@media (max-width: 600px) { .liga-tabelle .liga-breit { display: none; } }
 
 .liga-spiele { display: flex; flex-direction: column; gap: 0.125rem; }
 .liga-spiel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; padding: 0.2rem 0.25rem; border-radius: 0.25rem;
