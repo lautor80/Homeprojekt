@@ -4,6 +4,7 @@ import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Ce
 import { AnalyticalTable, Button, Dialog, MessageStrip, Tag } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
 import { api } from '../api';
+import { DIALOG_BREITE } from '../geraet';
 
 export interface ChangeDoc {
   id: string;
@@ -127,7 +128,7 @@ export function ChangeHistoryButton({ objectType, objectKey }: { objectType: str
         open={open}
         onClose={() => setOpen(false)}
         headerText={`Änderungshistorie ${objectKey}`}
-        style={{ width: 'min(1100px, 95vw)' }}
+        style={{ width: DIALOG_BREITE.XL }}
         resizable
         footer={<FussLeiste endContent={<Button onClick={() => setOpen(false)}>Schließen</Button>} />}
       >

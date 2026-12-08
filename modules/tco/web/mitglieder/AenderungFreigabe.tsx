@@ -7,6 +7,7 @@ import { DialogFuss } from '@core/components/DialogFuss';
 import { download } from '@core/components/PdfDialog';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface Antrag {
   id: number; typ: 'BEITRAGSWECHSEL' | 'JUGENDTRAINING'; typ_text: string; status: 'OFFEN' | 'FREIGEGEBEN' | 'ABGESCHLOSSEN' | 'ABGELEHNT';
@@ -55,7 +56,7 @@ function AenderungDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const pdfName = `Mitgliederinformation_${a?.name.replace(/\s+/g, '_') ?? id}.pdf`;
 
   return createPortal(
-    <Dialog open headerText={a ? `${a.typ_text} freigeben` : 'Antrag freigeben'} resizable onClose={onClose} style={{ width: 'min(40rem, 96vw)' }}
+    <Dialog open headerText={a ? `${a.typ_text} freigeben` : 'Antrag freigeben'} resizable onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<DialogFuss>
               {a?.status === 'OFFEN' && !ablehnen && <Button design="Emphasized" icon="accept" disabled={busy} onClick={() => aktion(() => api.post(`${basis}/freigeben`, {}))}>Freigeben und Mitglied informieren</Button>}
               {a?.status === 'OFFEN' && !ablehnen && <Button design="Negative" icon="decline" disabled={busy} onClick={() => setAblehnen(true)}>Ablehnen</Button>}

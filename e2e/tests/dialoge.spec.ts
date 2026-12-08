@@ -2,7 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 
 /**
  * Dialoge auf dem Handy (web/src/styles.css „Dialoge auf dem Handy“): bis 600 px Breite füllt jeder Dialog den Bildschirm
- * (wie Fiori), am Rechner bleibt er ein Fenster in der Breite, die die App vorgibt. Geprüft an „Rolle anlegen“.
+ * (wie Fiori), am Rechner bleibt er ein Fenster in einer der Größen aus DIALOG_BREITE (web/src/geraet.ts).
+ * Geprüft an „Rolle anlegen“ (Größe XL = 64 rem).
  * Läuft mit leerer Datenbank (siehe rauchtest.spec.ts).
  */
 const ADMIN = { username: 'admin', password: 'Rauchtest-geheim-2026' };
@@ -29,9 +30,9 @@ test.describe('Handy (360 px)', () => {
   });
 });
 
-test('Rechner (1440 px): Dialog bleibt ein Fenster', async ({ page }) => {
+test('Rechner (1440 px): Dialog bleibt ein Fenster in Größe XL (64 rem)', async ({ page }) => {
   const b = await rolleAnlegen(page);
-  expect(b.width).toBeLessThan(1440 - 100);
+  expect(Math.round(b.width)).toBe(64 * 16);
   expect(b.x).toBeGreaterThan(40);
   expect(b.y).toBeGreaterThan(0);
 });

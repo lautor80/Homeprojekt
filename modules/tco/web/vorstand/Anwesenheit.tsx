@@ -9,6 +9,7 @@ import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat } from '../util';
 import { VS } from './typen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Anwesenheit der Mitglieder bei Sitzung und Generalversammlung per QR-Code.
@@ -76,7 +77,7 @@ export function AnwesenheitAbschnitt({ sitzungId, titel }: { sitzungId: number; 
                     placeholder="Mitglied von Hand eintragen …" style={{ width: 'min(24rem, 100%)', marginTop: '0.5rem' }} onWaehle={(k) => { if (k) setze(k, true); }} />
       )}
       {gross && d.qr && (
-        <Dialog open headerText={`Anwesenheit: ${titel}`} onClose={() => setGross(false)} style={{ width: 'min(44rem, 96vw)' }}
+        <Dialog open headerText={`Anwesenheit: ${titel}`} onClose={() => setGross(false)} style={{ width: DIALOG_BREITE.L }}
                 footer={<FussLeiste startContent={<Button design="Transparent" disabled={busy} tooltip="Vergibt einen neuen Code – ein abfotografierter oder weitergegebener gilt dann nicht mehr" onClick={() => erfassung(true, true)}>Neuer Code</Button>}
                                     endContent={<><Button icon="print" onClick={() => window.print()}>Drucken</Button><Button design="Emphasized" onClick={() => setGross(false)}>Schließen</Button></>} />}>
           <div style={{ textAlign: 'center' }}>

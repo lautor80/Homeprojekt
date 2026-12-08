@@ -22,7 +22,7 @@ import { aktuelleErscheinung, erscheinungSetzen } from '../theme';
 import { AblageProvider } from '../ablage';
 import { pushAuffrischen } from '../push';
 import { PushDialog } from './PushDialog';
-import { BREITE, istKlein } from '../geraet';
+import { BREITE, istKlein, DIALOG_BREITE } from '../geraet';
 import { SaisonKopf } from './Saison';
 
 function initials(name: string) {
@@ -225,7 +225,7 @@ export function Shell() {
       {pushOpen && <PushDialog onClose={() => setPushOpen(false)} />}
       {versionenOpen && <VersionenDialog aktiv={versionImMenue.nummer} titel={versionImMenue.titel} onClose={() => setVersionenOpen(false)}
                                          onApp={(p) => { setVersionenOpen(false); gehe(p); }} />}
-      <Dialog open={pwOpen} headerText="Passwort ändern" onClose={() => setPwOpen(false)} style={{ width: 'min(420px, 95vw)' }}>
+      <Dialog open={pwOpen} headerText="Passwort ändern" onClose={() => setPwOpen(false)} style={{ width: DIALOG_BREITE.S }}>
         {pwOpen && <ChangePasswordForm onDone={() => { setPwOpen(false); toast('Passwort geändert'); }} />}
       </Dialog>
     </AblageProvider>

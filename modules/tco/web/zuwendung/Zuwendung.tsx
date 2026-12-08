@@ -19,6 +19,7 @@ import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
 import '../instandhaltung/instandhaltung.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 const Z = `${TCO}/zuwendung`;
 
@@ -384,7 +385,7 @@ function SpenderDialog({ s, jahr, gesperrt, darf, onClose, onGeaendert, onVorsch
     </tr>
   );
   return (
-    <Dialog open headerText={`${s.name} – Spenden ${jahr}`} onClose={onClose} resizable style={{ width: 'min(60rem, 95vw)' }}
+    <Dialog open headerText={`${s.name} – Spenden ${jahr}`} onClose={onClose} resizable style={{ width: DIALOG_BREITE.XL }}
             footer={<DialogFuss>
               <Button icon="pdf-attachment" disabled={!moeglich} onClick={() => onVorschau(art, keys)}>Vorschau</Button>
               {darf && <Button design="Emphasized" icon="accept" disabled={!moeglich || gesperrt} onClick={() => onAusstellen(art, keys)}>{art === 'SAMMEL' ? `Sammelbestätigung ausstellen (${gewaehlt.length})` : 'Einzelbestätigung ausstellen'}</Button>}
@@ -435,7 +436,7 @@ function ZuordnenDialog({ q, onClose, onFertig }: { q: Quelle; onClose: () => vo
   }
   const n = (k: keyof typeof neu) => (x: string) => setNeu({ ...neu, [k]: x });
   return (
-    <Dialog open headerText="Spende zuordnen" onClose={onClose} style={{ width: 'min(44rem, 95vw)' }}
+    <Dialog open headerText="Spende zuordnen" onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<DialogFuss>
               <Button design="Emphasized" onClick={sichern}>{modus === 'AUS' ? 'Ausschließen' : 'Zuordnen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -486,7 +487,7 @@ function KlaerenDialog({ r, quellen, onClose, onFertig }: { r: Rueck; quellen: M
     try { await api.post(`${Z}/rueckbuchung`, { key: r.key, betrifft: betrifft || null, grund }); onFertig(); } catch (e) { setError(fehlerText(e)); }
   }
   return (
-    <Dialog open headerText="Rückbuchung klären" onClose={onClose} style={{ width: 'min(40rem, 95vw)' }}
+    <Dialog open headerText="Rückbuchung klären" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<DialogFuss>
               <Button design="Emphasized" disabled={!betrifft && !grund.trim()} onClick={sichern}>Klären</Button>
               <Button onClick={onClose}>Abbrechen</Button>

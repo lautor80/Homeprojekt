@@ -15,6 +15,7 @@ import { toast } from '@core/toast';
 import { BELEG_ACCEPT, belegWaehlen } from './belegDatei';
 import { jahrAufMonat, jahrAufZeitraum, monate, monatZeitraum, type JahreswertModus } from './jahreswert';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, summe, Tabelle, zahl, zahlText, ZahlFeld, type Einheit, type Kostenart } from './util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface Kosten {
   id: number; kostenart_id: number; kostenart: string; umlagefaehig: boolean; datum: string; von: string | null; bis: string | null; betrag: number;
@@ -140,7 +141,7 @@ function KostenDialog({ k, arten, einheiten, paperless, onClose }: { k: Partial<
   const ganzesJahr = () => { const j = (f.datum || heute()).slice(0, 4); setF(rechne({ ...f, von: `${j}-01-01`, bis: `${j}-12-31` })); };
 
   return (
-    <Dialog open headerText={k.id ? 'Kosten ändern' : 'Kosten erfassen'} style={{ width: 'min(44rem, 95vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={k.id ? 'Kosten ändern' : 'Kosten erfassen'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(false)}
       footer={<FussLeiste endContent={<>
         <Button design="Emphasized" loading={busy} disabled={!f.kostenart_id || !f.datum} onClick={sichern}>Sichern</Button>
         <Button onClick={() => onClose(false)}>Abbrechen</Button>
@@ -221,7 +222,7 @@ function SucheDialog({ onClose, onWahl }: { onClose: () => void; onWahl: (d: PlD
   const [q, setQ] = useState('');
   const docs = useLoad(() => api.get<PlDok[]>(`${M}/paperless/suche?q=${encodeURIComponent(q)}`), [q]);
   return (
-    <Dialog open headerText="Dokument in Paperless suchen" style={{ width: 'min(48rem, 95vw)' }} onClose={onClose}
+    <Dialog open headerText="Dokument in Paperless suchen" style={{ width: DIALOG_BREITE.L }} onClose={onClose}
       footer={<FussLeiste endContent={<Button onClick={onClose}>Abbrechen</Button>} />}>
       <Input placeholder="Titel, Inhalt oder Dokumentnummer" value={text} showClearIcon icon={<Icon name="search" />} style={{ width: '100%', marginBottom: '0.75rem' }}
         onInput={(e) => setText(e.target.value)} onChange={() => setQ(text)} />
@@ -235,7 +236,7 @@ function SucheDialog({ onClose, onWahl }: { onClose: () => void; onWahl: (d: PlD
 function EingangDialog({ onClose, onUebernehmen }: { onClose: () => void; onUebernehmen: (d: PlDok) => void }) {
   const d = useLoad(() => api.get<{ tag: string; dokumente: PlDok[]; hinweis?: string }>(`${M}/paperless/eingang`), []);
   return (
-    <Dialog open headerText="Neue Belege aus Paperless" style={{ width: 'min(48rem, 95vw)' }} onClose={onClose}
+    <Dialog open headerText="Neue Belege aus Paperless" style={{ width: DIALOG_BREITE.L }} onClose={onClose}
       footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       {d.error && <MessageStrip design="Negative" hideCloseButton>{d.error}</MessageStrip>}
       {d.data && <p className="portal-muted" style={{ marginTop: 0 }}>

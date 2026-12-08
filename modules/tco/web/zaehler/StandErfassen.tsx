@@ -11,6 +11,7 @@ import { dat } from '../util';
 import { fotoVerkleinern } from '../instandhaltung/foto';
 import { FOTO_URL, Z, heute, mitEinheit, standText, vEinheit, zahlEingabe, zahlLesen } from './format';
 import { STAND_ARTEN, type Pruefung, type StandArt, type StandEingabe, type ZaehlerZeile, type Zaehlerstand } from './typen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Zählerstand erfassen oder ändern – als Dialog (App „Zählerstände“, Detailseite) und als Handy-Seite am Zähler (QR-Code,
@@ -198,7 +199,7 @@ export function StandErfassenDialog({ zaehler, zaehlerId, bearbeiten, onClose, o
   const s = useStandErfassung({ zaehler, zaehlerId, bearbeiten, onGespeichert });
   return (
     <>
-      <Dialog open headerText={bearbeiten ? 'Zählerstand ändern' : 'Zählerstand erfassen'} onClose={onClose} style={{ width: 'min(34rem, 96vw)' }}
+      <Dialog open headerText={bearbeiten ? 'Zählerstand ändern' : 'Zählerstand erfassen'} onClose={onClose} style={{ width: DIALOG_BREITE.S }}
               footer={<FussLeiste endContent={<>
                 <Button design="Emphasized" icon="save" disabled={s.gesperrt} loading={s.busy} onClick={() => s.speichern()}>Sichern</Button>
                 <Button onClick={onClose}>Abbrechen</Button>

@@ -24,6 +24,7 @@ import { StandErfassenDialog } from './StandErfassen';
 import { ZaehlerStammDialog } from './Zaehlerstaende';
 import type { Auswertung, Jahresvergleich, Kennzahlen, ZaehlerDetail as Detail, ZaehlerZeile, Zaehlerstand } from './typen';
 import './zaehler.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Objektseite eines Zählers (/tco/zaehler/:id): Kopf mit Fälligkeit, Kennzahlen, Diagramme (Zählerstand-Verlauf mit
@@ -177,7 +178,7 @@ export function ZaehlerDetail() {
                      text={loeschen ? `Ablesung vom ${dat(loeschen.datum)} (${standText(loeschen.stand)} ${z.einheit}) löschen? Der Verbrauch wird ohne sie neu berechnet; die Löschung bleibt im Änderungsbeleg nachvollziehbar.` : ''}
                      onConfirm={standLoeschen} onCancel={() => setLoeschen(null)} />
       {foto && (
-        <Dialog open headerText={`Foto der Ablesung vom ${dat(foto.datum)}`} onClose={() => setFoto(null)} style={{ width: 'min(52rem, 96vw)' }}
+        <Dialog open headerText={`Foto der Ablesung vom ${dat(foto.datum)}`} onClose={() => setFoto(null)} style={{ width: DIALOG_BREITE.L }}
                 footer={<FussLeiste endContent={<>
                   <Button icon="action" onClick={() => window.open(FOTO_URL(foto.id), '_blank', 'noopener')}>In neuem Tab</Button>
                   <Button onClick={() => setFoto(null)}>Schließen</Button>

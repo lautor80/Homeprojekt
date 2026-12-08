@@ -19,6 +19,7 @@ import { zellFarbe, zellStil, type ZeilenStil } from '../../server/praesentation
 import type { FolieDaten } from './folien';
 import '../dashboard/dashboard.css';
 import './folien.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /** Folie wird in 1280 × 720 px gezeichnet (1″ = 96 px) und per CSS auf die verfügbare Breite skaliert */
 const FW = 1280, FH = 720;
@@ -299,7 +300,7 @@ export function FolieVoransicht({ v, laedt, fehler, layout: layoutCode }: {
 export function FolieVoransichtDialog({ eintrag, nr, onClose, onHerunterladen }: { eintrag: { top_id: number; text: string; folie: FolieDaten | null }; nr?: number; onClose: () => void; onHerunterladen?: () => void }) {
   const { v, laedt, fehler } = useFolienVoransicht(eintrag.folie ? { top_id: eintrag.top_id, folie: eintrag.folie } : null, 0);
   return (
-    <Dialog open headerText={`${nr ? `Folie ${nr}: ` : ''}${eintrag.text}`} onClose={onClose} style={{ width: 'min(60rem, 96vw)' }}
+    <Dialog open headerText={`${nr ? `Folie ${nr}: ` : ''}${eintrag.text}`} onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<>
               {onHerunterladen && <Button icon="download" onClick={onHerunterladen}>Herunterladen (.pptx)</Button>}
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>

@@ -3,6 +3,7 @@ import { Button, Dialog, MessageStrip, Text, Title } from '@ui5/webcomponents-re
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { TCO, dat, eur } from '../util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface SperrPosten { art: 'HALLE' | 'VERZEHR'; nr: string; betrag: number; faellig: string; stufe_name: string; gemahnt_am: string | null }
 interface Stand { gesperrt: boolean; posten: SperrPosten[]; text: string | null; bestaetigt: boolean }
@@ -32,7 +33,7 @@ export function BuchungssperreWaechter() {
     } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText="Buchungssperre: offene Rechnungen" state="Negative" style={{ width: 'min(36rem, 96vw)' }}
+    <Dialog open headerText="Buchungssperre: offene Rechnungen" state="Negative" style={{ width: DIALOG_BREITE.M }}
             onBeforeClose={(e) => { if (!s.bestaetigt) e.preventDefault(); }}
             footer={<FussLeiste endContent={<Button design="Emphasized" icon="accept" loading={busy} onClick={bestaetigen}>Zur Kenntnis genommen</Button>} />}>
       <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>

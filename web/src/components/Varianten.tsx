@@ -4,6 +4,7 @@ import { FussLeiste } from './DialogFuss';
 import { api } from '../api';
 import { toast } from '../toast';
 import { fehlerMelden } from '../fehler';
+import { DIALOG_BREITE } from '../geraet';
 
 /**
  * Ansichtsvarianten für Apps mit Tabellen (Vorbild: Hallenschlüssel): Die aktuelle Auswahl einer App – Filter, Suche,
@@ -94,14 +95,14 @@ function VarianteDialog({ repid, ansicht, vorschlag, global: darfGlobal, onClose
     } catch (e) { setError((e as Error).message); }
   }
   return (
-    <Dialog open headerText="Variante sichern" style={{ width: 'min(26rem, 96vw)' }} onClose={() => onClose(null)}
+    <Dialog open headerText="Variante sichern" style={{ width: DIALOG_BREITE.S }} onClose={() => onClose(null)}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!name.trim()} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(null)}>Abbrechen</Button></>} />}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
         <Label showColon required>Name</Label>
         <Input value={name} maxlength={30} onInput={(e) => setName(e.target.value)} />
-        <CheckBox text="als Standard beim Öffnen laden" checked={standard} onChange={(e) => setStandard(e.target.checked)} />
-        {darfGlobal && <CheckBox text="für alle Benutzer" checked={global} onChange={(e) => setGlobal(e.target.checked)} />}
+        <CheckBox style={{ alignSelf: 'flex-start' }} text="als Standard beim Öffnen laden" checked={standard} onChange={(e) => setStandard(e.target.checked)} />
+        {darfGlobal && <CheckBox style={{ alignSelf: 'flex-start' }} text="für alle Benutzer" checked={global} onChange={(e) => setGlobal(e.target.checked)} />}
         <Label wrappingType="Normal">Gesichert wird die aktuelle Auswahl dieser App (Filter, Suche, Sortierung, Zeitraum, ausgeblendete Spalten). Ein vorhandener Name wird überschrieben.</Label>
       </div>
     </Dialog>

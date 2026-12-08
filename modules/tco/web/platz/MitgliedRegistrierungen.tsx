@@ -13,6 +13,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { fehlerMelden } from '@core/fehler';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Registrierungen von Mitgliedern (Kassenwart): Abgleich über Geburtsdatum bzw. Mitgliedsnummer (Wahl des Nutzers),
@@ -127,7 +128,7 @@ function FreigabeDialog({ r, onClose, onDone }: { r: Registrierung; onClose: () 
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`Registrierung prüfen – ${r.anzeigename}`} style={{ width: 'min(38rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`Registrierung prüfen – ${r.anzeigename}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="accept" loading={busy} disabled={modus === 'MITGLIED' && !adrnr} onClick={freigeben}>Freigeben</Button>
               <Button onClick={onClose}>Abbrechen</Button>

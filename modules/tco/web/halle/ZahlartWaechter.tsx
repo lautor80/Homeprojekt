@@ -4,6 +4,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { toast } from '@core/toast';
 import { TCO } from '../util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface Stand {
   fragen: boolean; aktiv: boolean; zahlart: 'LASTSCHRIFT' | 'UEBERWEISUNG' | null;
@@ -60,7 +61,7 @@ export function ZahlartWaechter() {
   function spaeter() { spaeterMerken(); setOffen(false); }
 
   return (
-    <Dialog open headerText="Zahlart für deine Hallenrechnungen" style={{ width: 'min(38rem, 96vw)' }}
+    <Dialog open headerText="Zahlart für deine Hallenrechnungen" style={{ width: DIALOG_BREITE.M }}
             onBeforeClose={(e) => { if (offen) e.preventDefault(); }}
             footer={<FussLeiste endContent={<>
               <Button design="Transparent" onClick={spaeter} disabled={busy}>Später entscheiden</Button>

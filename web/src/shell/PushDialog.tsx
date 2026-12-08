@@ -5,6 +5,7 @@ import { api } from '../api';
 import { useSession } from '../session';
 import { toast } from '../toast';
 import { alsAppGeoeffnet, istIos, pushAbo, pushAusschalten, pushEinschalten, pushMoeglich, type PushArt, type PushStand } from '../push';
+import { DIALOG_BREITE } from '../geraet';
 
 /**
  * Benachrichtigungen (Benutzermenü): Push-Nachrichten aufs Handy je Gerät ein- und ausschalten und je Art wählen,
@@ -45,7 +46,7 @@ export function PushDialog({ onClose }: { onClose: () => void }) {
   const datum = (s: string | null) => (s ? new Date(s).toLocaleDateString('de-DE') : '');
 
   return (
-    <Dialog open headerText="Benachrichtigungen" onClose={onClose} style={{ width: 'min(560px, 95vw)' }}
+    <Dialog open headerText="Benachrichtigungen" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       {!stand && !error && <BusyIndicator active delay={0} style={{ width: '100%', padding: '2rem 0' }} />}

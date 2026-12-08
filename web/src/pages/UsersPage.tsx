@@ -19,6 +19,7 @@ import { SperrHinweis, useSperre } from '../sperre';
 import { InitialeZuordnung, ZuordnungFelder } from './BenutzerZuordnung';
 import { AuswahlBox } from '../components/AuswahlBox';
 import { heute } from '@core/datum';
+import { DIALOG_BREITE } from '../geraet';
 
 interface User {
   id: string;
@@ -198,7 +199,7 @@ export function UsersPage() {
       {einladen === 'QR' && <EinladungDialog onClose={() => setEinladen(false)} onModus={() => setEinladen('LISTE')} />}
       {einladen === 'LISTE' && <ZugangslinkDialog onClose={() => setEinladen(false)} onModus={() => setEinladen('QR')} />}
       {mg && (
-        <Dialog open headerText="Mitglieder als Benutzer anlegen" style={{ width: 'min(52rem, 96vw)' }} onClose={() => setMg(null)}
+        <Dialog open headerText="Mitglieder als Benutzer anlegen" style={{ width: DIALOG_BREITE.L }} onClose={() => setMg(null)}
                 footer={<FussLeiste endContent={mg === 'frage' ? <>
                   <Button design="Emphasized" icon="group" loading={busy} onClick={async () => {
                     setBusy(true); setError(null);
@@ -288,7 +289,7 @@ export function UsersPage() {
         open={!!edit}
         headerText={edit?.isNew ? 'Benutzer anlegen' : `Benutzer ${edit?.username ?? ''}`}
         onClose={() => setEdit(null)}
-        style={{ width: 'min(640px, 95vw)' }}
+        style={{ width: DIALOG_BREITE.M }}
         footer={
           <FussLeiste
             startContent={!edit?.isNew && edit?.username ? <ChangeHistoryButton objectType="USER" objectKey={edit.username} /> : undefined}
@@ -419,7 +420,7 @@ function EinzelAnlage({ onClose, onDone }: { onClose: () => void; onDone: () => 
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText="Benutzer aus Mitglied oder EP3-Kunde anlegen" style={{ width: 'min(40rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Benutzer aus Mitglied oder EP3-Kunde anlegen" style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={ergebnis ? <Button design="Emphasized" onClick={onClose}>Schließen</Button> : <>
               <Button design="Emphasized" icon="add-employee" disabled={!wahl || busy} onClick={anlegen}>Anlegen</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -508,7 +509,7 @@ function EinladungDialog({ onClose, onModus }: { onClose: () => void; onModus: (
   }
   const mitMail = [...wahl].filter((a) => liste?.find((k) => k.adrnr === a)?.email).length;
   return (
-    <Dialog open headerText="Einladen & Zugangslinks" style={{ width: 'min(52rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Einladen & Zugangslinks" style={{ width: DIALOG_BREITE.L }} onClose={onClose}
             footer={<FussLeiste endContent={ergebnis ? <>
               {ergebnis.pdf && <Button design="Emphasized" icon="download" onClick={() => pdfLaden(ergebnis.pdf!)}>Briefe (PDF) herunterladen</Button>}
               <Button onClick={onClose}>Schließen</Button>
@@ -642,7 +643,7 @@ function ZugangslinkDialog({ onClose, onModus }: { onClose: () => void; onModus:
   const treffer = (key: string) => zeilen?.flatMap((z) => z.treffer).find((t) => t.key === key);
   const zelle = { padding: '0.3rem 0.5rem', borderTop: '1px solid var(--sapList_BorderColor)', verticalAlign: 'middle' } as const;
   return (
-    <Dialog open headerText="Einladen & Zugangslinks" style={{ width: 'min(60rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Einladen & Zugangslinks" style={{ width: DIALOG_BREITE.XL }} onClose={onClose}
             footer={<FussLeiste endContent={ergebnis ? <Button onClick={onClose}>Schließen</Button> : <>
               <Button design="Emphasized" icon="paper-plane" loading={busy} disabled={!empfaenger.length || !text.includes('{Link}') || !betreff.trim()} onClick={senden}>
                 {empfaenger.length} E-Mail{empfaenger.length === 1 ? '' : 's'} senden

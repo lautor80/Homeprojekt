@@ -20,6 +20,7 @@ import {
 import '../vorstand/vorstand.css';
 import '../werte/werte.css';
 import './baukasten.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * App „Diagramm-Baukasten“ (Vorstand → Diagramm-Baukasten) wie im Mockup:
@@ -253,7 +254,7 @@ function ExcelDialog({ onClose }: { onClose: () => void }) {
     serien: daten.serien.map((s, i) => ({ name: s.name, werte: s.werte, farbe: s.farbe ?? PALETTE[i % PALETTE.length], gestrichelt: false, typ: s.typ })),
   } : null;
   return (
-    <Dialog open headerText="Aus Excel einfügen" onClose={onClose} style={{ width: 'min(56rem, 96vw)' }}
+    <Dialog open headerText="Aus Excel einfügen" onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<>
               {daten && <ZurFolie daten={daten} titel={daten.titel || 'Diagramm'} quelle="Diagramm-Baukasten (aus Excel)" text="Auf Folie" />}
               <Button onClick={onClose}>Schließen</Button>

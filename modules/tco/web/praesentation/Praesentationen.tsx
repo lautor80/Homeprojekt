@@ -11,6 +11,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dateiLesen, herunterladen } from '../util';
 import './praesentation.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * App „Präsentationen“ (#146)
@@ -272,7 +273,7 @@ function UploadDialog({ onClose, onFertig }: { onClose: () => void; onFertig: (i
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText="PowerPoint-Vorlage hochladen" style={{ width: 'min(32rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="PowerPoint-Vorlage hochladen" style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy || !name.trim() || !datei} onClick={hochladen}>Hochladen</Button>
               <Button onClick={onClose}>Abbrechen</Button>

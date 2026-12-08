@@ -15,6 +15,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
 import { zahlLesen } from '@core/zahlen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Produkte pflegen (Einstellungen → Produkte): alle Produkte mit Preisen je Zeitraum, Gästepreis und Erlöskonto.
@@ -202,7 +203,7 @@ function ProdukteTabelle() {
         </Section>
       )}
       {modus && (
-        <Dialog open headerText={titel} style={{ width: 'min(34rem, 96vw)' }} onClose={() => setModus(null)}
+        <Dialog open headerText={titel} style={{ width: DIALOG_BREITE.S }} onClose={() => setModus(null)}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={busy} onClick={speichern}>{modus.art === 'beenden' ? 'Beenden' : 'Speichern'}</Button>
                   <Button design="Transparent" onClick={() => setModus(null)}>Abbrechen</Button>
@@ -271,7 +272,7 @@ function BereichKonto({ d, onClose, onDone }: { d: Daten; onClose: () => void; o
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText="Erlöskonto je Produktbereich" style={{ width: 'min(40rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Erlöskonto je Produktbereich" style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" loading={busy} disabled={!Object.keys(wahl).length} onClick={speichern}>Übernehmen</Button>
               <Button design="Transparent" onClick={onClose}>Abbrechen</Button>

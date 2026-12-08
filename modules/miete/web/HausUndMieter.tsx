@@ -15,6 +15,7 @@ import {
   aktuell, AuswahlFeld, dat, DatumFeld, eur, heute, GEMEINSAM, M, SCHLUESSEL, Tabelle, zahl, zahlText, ZahlFeld,
   type Einheit, type Kostenart, type Vertrag, type Zaehler,
 } from './util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 const EDIT = 'miete.stammdaten:edit';
 
@@ -83,7 +84,7 @@ function VertragDialog({ v, einheiten, onClose }: { v: Partial<Vertrag>; einheit
     try { await api.del(`${M}/vertraege/${v.id}`, { reason }); toast('Mietverhältnis gelöscht'); onClose(true); } catch (e) { setFehler((e as Error).message); }
   }
   return (
-    <Dialog open headerText={v.id ? `Mietverhältnis ${v.nummer}` : 'Mietverhältnis anlegen'} style={{ width: 'min(44rem, 95vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={v.id ? `Mietverhältnis ${v.nummer}` : 'Mietverhältnis anlegen'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(false)}
       footer={<FussLeiste startContent={v.id ? <Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Löschen</Button> : undefined}
         endContent={<><Button design="Emphasized" disabled={!f.name.trim() || !f.einheit_id || !f.beginn} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
@@ -120,7 +121,7 @@ function KonditionenDialog({ v, edit, onClose, onGeaendert }: { v: Vertrag; edit
     try { await api.del(`${M}/konditionen/${id}`); onGeaendert(); } catch (e) { setFehler((e as Error).message); }
   }
   return (
-    <Dialog open headerText={`Miete und Abschlag – ${v.name}`} style={{ width: 'min(40rem, 95vw)' }} onClose={onClose}
+    <Dialog open headerText={`Miete und Abschlag – ${v.name}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
       footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <Tabelle schluessel={(k) => k.id} zeilen={[...v.konditionen].reverse()} spalten={[
@@ -176,7 +177,7 @@ function EinheitDialog({ e, onClose }: { e: Partial<Einheit>; onClose: (neu: boo
     } catch (x) { setFehler((x as Error).message); }
   }
   return (
-    <Dialog open headerText={e.id ? `Wohnung ${e.kuerzel}` : 'Wohnung anlegen'} style={{ width: 'min(36rem, 95vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={e.id ? `Wohnung ${e.kuerzel}` : 'Wohnung anlegen'} style={{ width: DIALOG_BREITE.M }} onClose={() => onClose(false)}
       footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.kuerzel.trim() || !f.bezeichnung.trim()} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>
@@ -234,7 +235,7 @@ function KostenartDialog({ k, einheiten, zaehler, onClose }: { k: Partial<Kosten
   }
   const summeAnteile = Object.values(f.anteile).reduce((s, p) => s + zahl(p), 0);
   return (
-    <Dialog open headerText={k.id ? `Kostenart ${k.bezeichnung}` : 'Kostenart anlegen'} style={{ width: 'min(40rem, 95vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={k.id ? `Kostenart ${k.bezeichnung}` : 'Kostenart anlegen'} style={{ width: DIALOG_BREITE.M }} onClose={() => onClose(false)}
       footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.bezeichnung.trim()} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>

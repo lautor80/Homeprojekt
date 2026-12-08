@@ -15,6 +15,7 @@ import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
 import { heute } from '@core/datum';
 import { zahlLesen } from '@core/zahlen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 const L = `${TCO}/halle/lastschrift`;
 type State = 'None' | 'Information' | 'Critical' | 'Positive' | 'Negative';
@@ -200,7 +201,7 @@ function MandatErfassen({ personen, onClose, onGespeichert }: { personen: { adrn
     } catch (e) { setError(fehlerText(e)); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText="Mandat erfassen (Papiermandat)" onClose={onClose} style={{ width: 'min(34rem, 96vw)' }}
+    <Dialog open headerText="Mandat erfassen (Papiermandat)" onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste endContent={<><Button onClick={onClose}>Abbrechen</Button><Button design="Emphasized" loading={busy} disabled={!adrnr} onClick={speichern}>Speichern</Button></>} />}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(8rem, auto) 1fr', gap: '0.5rem 0.75rem', alignItems: 'center' }}>

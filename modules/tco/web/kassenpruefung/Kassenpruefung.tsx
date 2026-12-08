@@ -10,6 +10,7 @@ import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat, eur, TCO } from '../util';
 import '../haushalt/haushalt.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Finanzen → Kassenprüfung: je Geschäftsjahr eine Prüfung. Die Kassenprüfer gleichen die Bestände der Geldkonten mit Auszug
@@ -171,7 +172,7 @@ export function Kassenpruefung() {
       )}
 
       {neu && u && (
-        <Dialog open headerText="Neue Kassenprüfung" onClose={() => setNeu(null)} style={{ width: 'min(30rem, 96vw)' }}
+        <Dialog open headerText="Neue Kassenprüfung" onClose={() => setNeu(null)} style={{ width: DIALOG_BREITE.S }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={busy} onClick={() => lauf(() => api.post<{ text: string; id: number }>(KP, neu), (r) => { setNeu(null); if (r.id) setId(r.id); })}>Anlegen</Button>
                   <Button design="Transparent" onClick={() => setNeu(null)}>Abbrechen</Button>
@@ -187,7 +188,7 @@ export function Kassenpruefung() {
         </Dialog>
       )}
       {kopf && d && (
-        <Dialog open headerText={`Kassenprüfung ${d.jahr}`} onClose={() => setKopf(null)} style={{ width: 'min(40rem, 96vw)' }}
+        <Dialog open headerText={`Kassenprüfung ${d.jahr}`} onClose={() => setKopf(null)} style={{ width: DIALOG_BREITE.M }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={busy} onClick={() => lauf(() => api.put<{ text: string }>(`${KP}/${d.id}`, { pruefer: kopf.pruefer, datum: kopf.datum || null, bericht: kopf.bericht || null }), () => setKopf(null))}>Sichern</Button>
                   <Button design="Transparent" onClick={() => setKopf(null)}>Abbrechen</Button>
@@ -200,7 +201,7 @@ export function Kassenpruefung() {
         </Dialog>
       )}
       {abschluss && d && (
-        <Dialog open headerText={`Kassenprüfung ${d.jahr} abschließen`} onClose={() => setAbschluss(null)} style={{ width: 'min(34rem, 96vw)' }}
+        <Dialog open headerText={`Kassenprüfung ${d.jahr} abschließen`} onClose={() => setAbschluss(null)} style={{ width: DIALOG_BREITE.S }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${KP}/${d.id}/abschliessen`, abschluss), () => setAbschluss(null))}>Abschließen</Button>
                   <Button design="Transparent" onClick={() => setAbschluss(null)}>Abbrechen</Button>

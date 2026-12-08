@@ -24,6 +24,7 @@ import {
 } from './folien';
 import { LayoutMini } from './FolieVoransicht';
 import './folien.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /** Festwerte direkt oder erst beim Klick gebaut (spart die Arbeit bei jedem Zeichnen der Grafik) */
 export type FestwerteQuelle = FolieDiagrammDaten | (() => FolieDiagrammDaten | null);
@@ -220,7 +221,7 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
   const zurSitzung = () => { const id = fertig?.sitzung.id; onClose(); if (id) navigate(`/tco/vorstand/${id}`); };
 
   return (
-    <Dialog open headerText={`Zur Folie – ${info.titel}`} onClose={onClose} style={{ width: 'min(40rem, 96vw)' }}
+    <Dialog open headerText={`Zur Folie – ${info.titel}`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={fertig ? <>
               <Button design="Emphasized" icon="meeting-room" onClick={zurSitzung}>Zur Sitzung</Button>
               <Button onClick={onClose}>Schließen</Button>

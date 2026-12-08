@@ -18,6 +18,7 @@ import { useLoad } from '../components/useLoad';
 import { useCan } from '../session';
 import { bereichTeile, nachKategorie } from './jobsKategorien';
 import { toast } from '../toast';
+import { DIALOG_BREITE } from '../geraet';
 
 /**
  * Jobs (Administration → System → Jobs): alle Hintergrundläufe des Portals und der Anwendungen – ein- und ausplanen, Plan ändern,
@@ -355,7 +356,7 @@ function PlanDialog({ job, onClose }: { job: JobSicht; onClose: (geaendert: bool
   const tagUmschalten = (t: number) => setTage((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]));
 
   return (
-    <Dialog open headerText={`Plan ändern – ${job.text}`} style={{ width: 'min(34rem, 96vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={`Plan ändern – ${job.text}`} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose(false)}
             footer={<DialogFuss>
               <Button design="Emphasized" disabled={!gueltig || busy} onClick={sichern}>Sichern</Button>
               <Button design="Transparent" icon="reset" disabled={busy} onClick={() => setStandardFrage(true)}>Auf Standard zurücksetzen</Button>
@@ -440,7 +441,7 @@ function ProtokollDialog({ laufId, darfAbbrechen, onClose, onFertig }: { laufId:
 
   const zeilen = p.data?.protokoll ?? [];
   return (
-    <Dialog open headerText={lauf ? `Protokoll – ${lauf.jobText}` : `Protokoll – Lauf ${laufId}`} style={{ width: 'min(60rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={lauf ? `Protokoll – ${lauf.jobText}` : `Protokoll – Lauf ${laufId}`} style={{ width: DIALOG_BREITE.XL }} onClose={onClose}
             footer={<DialogFuss>
               {laeuft && darfAbbrechen && <Button design="Negative" icon="stop" disabled={busy} onClick={() => setAbbruchFrage(true)}>Lauf abbrechen</Button>}
               <Button design="Transparent" icon="refresh" onClick={p.reload}>Aktualisieren</Button>

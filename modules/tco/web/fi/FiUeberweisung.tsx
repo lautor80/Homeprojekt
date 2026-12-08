@@ -9,6 +9,7 @@ import { dat, eur } from '../util';
 import { F } from './typen';
 import '../instandhaltung/instandhaltung.css';
 import { fehlerMelden } from '@core/fehler';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * FI-Belege: Paperless-Belege mit Folgeaktion „Überweisung an Einreicher“ und leerem Feld „SAP“. Nach der Auswahl eines
@@ -84,7 +85,7 @@ export function UeberweisungDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog open headerText={wahl ? `Überweisung an Einreicher – ${wahl.titel || `Beleg ${wahl.id}`}` : 'Überweisungen an Einreicher'} resizable
-            style={{ width: 'min(84rem, 98vw)', height: wahl ? '92vh' : undefined }} onClose={onClose}
+            style={{ width: DIALOG_BREITE.XXL, height: wahl ? '92vh' : undefined }} onClose={onClose}
             footer={<FussLeiste startContent={wahl ? <Button icon="nav-back" onClick={() => { setWahl(null); setZ(null); }}>Zur Liste</Button> : undefined}
                          endContent={<>
                            {wahl && <Button design="Emphasized" icon="accept" disabled={busy} tooltip="Setzt in Paperless das Feld „Status“ des Belegs auf „gezahlt“"

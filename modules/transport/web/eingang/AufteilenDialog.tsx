@@ -3,6 +3,7 @@ import { BusyIndicator, Button, Dialog, Link, MessageStrip, Option, Select, Text
 import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { EING, antwortText, dateiUrl, type Seite, type Seitenart } from './typen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Posteingang → Dokument → „Aufteilen…“: ein PDF, in dem Rechnung, Ablieferbelege und der eigene Transportauftrag zusammenhängen,
@@ -39,7 +40,7 @@ export function AufteilenDialog({ id, datei, onClose, onFertig }: { id: number; 
   }
 
   return (
-    <Dialog open headerText={`Aufteilen: ${datei}`} style={{ width: 'min(44rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`Aufteilen: ${datei}`} style={{ width: DIALOG_BREITE.L }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy || !seiten?.length || !verschieden} onClick={aufteilen}
                       tooltip={verschieden ? undefined : 'Alle Seiten haben dieselbe Art – es gibt nichts aufzuteilen'}>Aufteilen</Button>

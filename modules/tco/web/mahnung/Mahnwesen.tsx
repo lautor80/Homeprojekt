@@ -19,6 +19,7 @@ import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
 import { zahlLesen } from '@core/zahlen';
 import { fehlerMelden } from '@core/fehler';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * App „Mahnwesen“ (Finanzen): offene Posten mit Mahnstufe und nächstem Schritt, Vorschau und Vorschlag des nächsten Laufs,
@@ -383,7 +384,7 @@ function HistorieDialog({ posten, onClose }: { posten: Posten; onClose: () => vo
     { Header: 'Lauf', accessor: 'lauf_id', width: 150, Cell: ({ row }: Cell) => { const x = row.original as Zeile; return `${x.lauf_id} · ${x.lauf_art === 'AUTO' ? 'automatisch' : x.erledigt_von ?? 'von Hand'}`; } },
   ];
   return (
-    <Dialog open headerText={`Mahnhistorie ${posten.art_txt} ${posten.nr} · ${posten.name}`} style={{ width: 'min(64rem, 98vw)' }} onClose={onClose}
+    <Dialog open headerText={`Mahnhistorie ${posten.art_txt} ${posten.nr} · ${posten.name}`} style={{ width: DIALOG_BREITE.XL }} onClose={onClose}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
       <Text style={{ display: 'block', marginBottom: '0.5rem' }}>Rechnungsdatum {dat(posten.datum)} · fällig {dat(posten.faellig)} · offen {eur(posten.betrag)}{posten.betrag < posten.gesamt ? ` von ${eur(posten.gesamt)}` : ''}</Text>
@@ -397,7 +398,7 @@ function LaufDialog({ id, spalten, onClose }: { id: number; spalten: AnalyticalT
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { api.get<Lauf>(`${M}/laeufe/${id}`).then(setL).catch((e) => setError((e as Error).message)); }, [id]);
   return (
-    <Dialog open headerText={`Mahnlauf ${id}${l ? ` vom ${zeit(l.gestartet_am)}` : ''}`} style={{ width: 'min(72rem, 98vw)' }} onClose={onClose}
+    <Dialog open headerText={`Mahnlauf ${id}${l ? ` vom ${zeit(l.gestartet_am)}` : ''}`} style={{ width: DIALOG_BREITE.XL }} onClose={onClose}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
       {l && (
@@ -439,7 +440,7 @@ function SperreDialog({ posten, onClose }: { posten?: Posten; onClose: (ok: bool
   }
   const bereit = grund.trim().length >= 3 && (ebene === 'RECHNUNG' ? !!nr.trim() : !!person);
   return (
-    <Dialog open headerText="Mahnsperre setzen" style={{ width: 'min(36rem, 96vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText="Mahnsperre setzen" style={{ width: DIALOG_BREITE.M }} onClose={() => onClose(false)}
             footer={<FussLeiste endContent={<><Button design="Emphasized" icon="locked" loading={busy} disabled={!bereit} onClick={sichern}>Sperre setzen</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       <FormGrid columns={1}>
@@ -490,7 +491,7 @@ function ZustellungDialog({ posten, onClose }: { posten: Posten; onClose: (ok: b
     try { toast((await api.post<{ text: string }>(`${M}/posten/${posten.versuch.id}/zugestellt`, { weg, bemerkung })).text); onClose(true); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`Zustellung vermerken: ${posten.naechste_name} · ${posten.name}`} style={{ width: 'min(34rem, 96vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={`Zustellung vermerken: ${posten.naechste_name} · ${posten.name}`} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose(false)}
             footer={<FussLeiste endContent={<><Button design="Emphasized" icon="accept" loading={busy} onClick={sichern}>Als zugestellt vermerken</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       <Text style={{ display: 'block', marginBottom: '0.75rem' }}>{posten.art_txt} {posten.nr} über {eur(posten.betrag)}. Mit dem Vermerk gilt die Stufe als zugestellt; die Frist für die nächste Stufe beginnt heute.</Text>

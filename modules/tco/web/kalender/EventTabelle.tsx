@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { istKlein } from '@core/geraet';
+import { istKlein, DIALOG_BREITE } from '@core/geraet';
 import { Varianten, feld } from '@core/components/Varianten';
 import { createPortal } from 'react-dom';
 import {
@@ -195,7 +195,7 @@ export function EventTabelle({ aktiv, version, kategorien, gruppen, onOeffnen, o
       </div>
       {regeln && <EventRegelnDialog gruppen={gruppen} onClose={() => setRegeln(false)} />}
       {loeschen && createPortal(
-        <Dialog open headerText="Veranstaltungen löschen" state="Negative" onClose={() => setLoeschen(false)} style={{ width: 'min(36rem, 96vw)' }}
+        <Dialog open headerText="Veranstaltungen löschen" state="Negative" onClose={() => setLoeschen(false)} style={{ width: DIALOG_BREITE.M }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Negative" icon="delete" disabled={busy || !gewaehlt.length} onClick={massenLoeschen}>{gewaehlt.length} löschen</Button>
                   <Button onClick={() => setLoeschen(false)}>Abbrechen</Button>
@@ -213,7 +213,7 @@ export function EventTabelle({ aktiv, version, kategorien, gruppen, onOeffnen, o
         document.body,
       )}
       {zuordnung && createPortal(
-        <Dialog open headerText="Regelwerk angewendet" onClose={() => setZuordnung(null)} style={{ width: 'min(60rem, 96vw)' }}
+        <Dialog open headerText="Regelwerk angewendet" onClose={() => setZuordnung(null)} style={{ width: DIALOG_BREITE.XL }}
                 footer={<FussLeiste endContent={<Button design="Emphasized" onClick={() => setZuordnung(null)}>Schließen</Button>} />}>
           <div className="portal-az">
             <MessageStrip design={zuordnung.zeilen.length ? 'Positive' : 'Information'} hideCloseButton>
@@ -272,7 +272,7 @@ function EventRegelnDialog({ gruppen, onClose }: { gruppen: GruppeKurz[]; onClos
   }
   return createPortal(
     <Dialog open stretch={istKlein()} headerText="Regelwerk: Gruppe aus Text ableiten" onClose={() => !busy && onClose()}
-            style={istKlein() ? undefined : { width: 'min(64rem, 96vw)' }}
+            style={istKlein() ? undefined : { width: DIALOG_BREITE.XL }}
             footer={<FussLeiste startContent={geaendert ? <ObjectStatus state="Critical">Änderungen noch nicht gesichert</ObjectStatus> : undefined}
                          endContent={<>
                            <Button design="Emphasized" disabled={busy || !geaendert || fehler} onClick={sichern}>Regeln sichern</Button>

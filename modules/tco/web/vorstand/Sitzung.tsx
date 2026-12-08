@@ -32,6 +32,7 @@ import { EintragDialog, GastDialog, KopfDialog, LinkDialog, TopDialog, Veranstal
 import { FolieVoransichtDialog, LayoutMini } from '../folien/FolieVoransicht';
 import { downloadText, folienUrl, layoutVon, type FolienDownload } from '../folien/folien';
 import './vorstand.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Eine Vorstandssitzung: Kopf und Status, verknüpfte Veranstaltung, Teilnehmer (Vorstand und Gäste) mit Beschlussfähigkeit,
@@ -467,7 +468,7 @@ export function Sitzung() {
                                onHerunterladen={() => folienLaden(folienUrl.eintrag(folieSicht.e.id))} />
       )}
       {alleFolien && (
-        <Dialog open headerText="Alle Folien der Sitzung" onClose={() => setAlleFolien(null)} style={{ width: 'min(32rem, 96vw)' }}
+        <Dialog open headerText="Alle Folien der Sitzung" onClose={() => setAlleFolien(null)} style={{ width: DIALOG_BREITE.S }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" icon="download" disabled={busy || (!anzahlFolien && !alleFolien.deckblatt)}
                           onClick={() => { const b = alleFolien; setAlleFolien(null); folienLaden(folienUrl.sitzung(s.id), b); }}>Herunterladen (.pptx)</Button>

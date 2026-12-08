@@ -18,6 +18,7 @@ import { BERICHT_STATUS, SB, lkText, zeitpunkt, type BerichtAntwort, type Seite,
 import { FotoUebernehmen, NuligaUebertragung } from './SpielberichtWerkzeuge';
 import './spielerdaten.css';
 import './spielbericht.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Spielbericht eines Mannschaftsspieltags (/tco/spielberichte/:id) – digitale Fassung des DTB-Spielberichts:
@@ -449,7 +450,7 @@ export function Spielbericht() {
         </Section>
       )}
       {rueckgabe !== null && createPortal(
-        <Dialog open headerText="An den Mannschaftsführer zurückgeben" onClose={() => setRueckgabe(null)} style={{ width: 'min(32rem, 96vw)' }}
+        <Dialog open headerText="An den Mannschaftsführer zurückgeben" onClose={() => setRueckgabe(null)} style={{ width: DIALOG_BREITE.S }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={busy || rueckgabe.trim().length < 3}
                           onClick={() => { const t = rueckgabe; setRueckgabe(null); aktion(() => api.post<{ text: string }>(`${SB}/${id}/zurueckgeben`, { text: t }), true); }}>Zurückgeben</Button>

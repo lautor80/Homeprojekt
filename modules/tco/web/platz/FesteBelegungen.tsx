@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { TCO, dat } from '../util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Feste Platzbelegungen ohne Buchung: Jugendtraining, Schnuppertraining, Sperrzeiten (z. B. Platzpflege), Veranstaltungen.
@@ -90,7 +91,7 @@ function FestDialog({ start, plaetze, onClose, onSave }: { start: Form; plaetze:
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF({ ...f, [k]: v });
   const einmalig = f.datum_von === f.datum_bis;
   return createPortal(
-    <Dialog open headerText={f.id ? `Belegung „${start.bezeichnung}“` : 'Neue feste Belegung'} style={{ width: 'min(44rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={f.id ? `Belegung „${start.bezeichnung}“` : 'Neue feste Belegung'} style={{ width: DIALOG_BREITE.L }} onClose={onClose}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!sperre.eigen || !f.bezeichnung.trim()} onClick={() => onSave(f)}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <SperrHinweis s={sperre} />
       <FormGrid>

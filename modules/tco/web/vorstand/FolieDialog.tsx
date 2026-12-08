@@ -22,6 +22,7 @@ import {
 import { FolieVoransicht, LayoutMini, useFolienVoransicht } from '../folien/FolieVoransicht';
 import { VS, type Anlage, type Eintrag, type SitzungDetail, type Top } from './typen';
 import './vorstand.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 const KATALOG_ART: Partial<Record<BereichTyp, keyof Omit<FolienKatalog, 'layouts'>>> = { KENNZAHL: 'kpis', ZAHL: 'kpis', DIAGRAMM: 'diagramme', TABELLE: 'tabellen' };
 /** Hinweise unter automatischen Inhalten */
@@ -123,7 +124,7 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
   };
 
   return (
-    <Dialog open headerText={`${eintrag ? 'Folie' : 'Neue Folie'} – TOP ${top.nr} ${top.titel}`} onClose={onClose} style={{ width: 'min(80rem, 98vw)' }}
+    <Dialog open headerText={`${eintrag ? 'Folie' : 'Neue Folie'} – TOP ${top.nr} ${top.titel}`} onClose={onClose} style={{ width: DIALOG_BREITE.XXL }}
             footer={<FussLeiste
               startContent={<Button icon="download" disabled={busy} onClick={laden}>Herunterladen (.pptx)</Button>}
               endContent={<>

@@ -13,6 +13,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { aufteilungFesteMiete, folgemonatVorlage } from './folgemonat';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, monatText, summe, Tabelle, zahl, zahlText, ZahlFeld, type Vertrag } from './util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface Zahlung { id: number; vertrag_id: number; nummer: string; name: string; einheit: string; datum: string; monat: string; betrag: number; anteil_miete: number; anteil_nk: number; notiz: string | null }
 interface Soll { vertrag_id: number; name: string; einheit: string; miete: number; nk: number; bezahlt: number }
@@ -124,7 +125,7 @@ function ZahlungDialog({ z, kopie = false, vertraege, onClose }: { z: Partial<Za
   const differenz = Math.round((zahl(f.betrag) - zahl(f.miete) - zahl(f.nk)) * 100) / 100;
 
   return (
-    <Dialog open headerText={z.id ? 'Mieteingang ändern' : kopie ? 'Mieteingang in Folgemonat kopieren' : 'Mieteingang erfassen'} style={{ width: 'min(36rem, 95vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={z.id ? 'Mieteingang ändern' : kopie ? 'Mieteingang in Folgemonat kopieren' : 'Mieteingang erfassen'} style={{ width: DIALOG_BREITE.M }} onClose={() => onClose(false)}
       footer={<FussLeiste endContent={<>
         <Button design="Emphasized" loading={busy} disabled={!f.vertrag_id || differenz !== 0} onClick={sichern}>Sichern</Button>
         <Button onClick={() => onClose(false)}>Abbrechen</Button>
@@ -170,7 +171,7 @@ function MonatslaufDialog({ onClose }: { onClose: (neu: boolean) => void }) {
   }
 
   return (
-    <Dialog open headerText="Monat buchen" style={{ width: 'min(40rem, 95vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText="Monat buchen" style={{ width: DIALOG_BREITE.M }} onClose={() => onClose(false)}
       footer={<FussLeiste endContent={<>
         <Button design="Emphasized" loading={busy} disabled={!wahl.size} onClick={buchen}>{wahl.size} Eingänge erfassen</Button>
         <Button onClick={() => onClose(false)}>Abbrechen</Button>

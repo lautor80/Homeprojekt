@@ -19,6 +19,7 @@ import { PRIO_STATE, THEMA_STATE, VS, zeitraum, type SitzungDetail, type Thema, 
 import { AnmerkungenVerlauf, Fortschritt, SchritteListe } from './ThemaAufgaben';
 import { FormatEditor, FormatText } from './FormatText';
 import { ThemaVerlauf, VerkettenDialog } from './Verlauf';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Themenparkplatz der Vorstandssitzungen: Themen sammeln, beschreiben, priorisieren (hoch/mittel/niedrig), mit Anlagen und
@@ -188,7 +189,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
 
   const titel = !aktiv ? 'Thema parken' : t ? `Thema: ${t.titel}` : 'Thema';
   return (
-    <Dialog open headerText={titel} onClose={onClose} style={{ width: 'min(60rem, 96vw)' }}
+    <Dialog open headerText={titel} onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste
               startContent={t ? <>
                 {darf && t.stand !== 'EINGEPLANT' && t.stand !== 'ZUSAMMENGEFUEHRT' && (t.stand === 'ABGESCHLOSSEN'
@@ -440,7 +441,7 @@ export function ThemenAuswahlDialog({ sitzungId, onClose, onFertig }: { sitzungI
   }
   const zeile = (t: Thema) => <ThemaWahlZeile key={t.id} t={t} an={wahl.has(t.id)} onChange={(an) => umschalten(t.id, an)} />;
   return (
-    <Dialog open headerText="Themen aus dem Parkplatz aufnehmen" onClose={onClose} style={{ width: 'min(40rem, 96vw)' }}
+    <Dialog open headerText="Themen aus dem Parkplatz aufnehmen" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="add" disabled={!wahl.size || busy} onClick={uebernehmen}>{wahl.size > 1 ? `${wahl.size} Themen aufnehmen` : 'Aufnehmen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -500,7 +501,7 @@ function ZusammenfuehrenDialog({ ziel, onClose, onFertig }: { ziel: Thema; onClo
     } catch (e) { setFehler((e as Error).message); setBusy(false); }
   }
   return (
-    <Dialog open headerText={`In „${ziel.titel}“ zusammenführen`} onClose={onClose} style={{ width: 'min(40rem, 96vw)' }}
+    <Dialog open headerText={`In „${ziel.titel}“ zusammenführen`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="combine" disabled={!wahl.size || busy} onClick={zusammenfuehren}>{wahl.size > 1 ? `${wahl.size} Themen zusammenführen` : 'Zusammenführen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -535,7 +536,7 @@ export function TopParkenDialog({ top, onClose, onFertig }: { top: { id: number;
     } catch (e) { setFehler((e as Error).message); setBusy(false); }
   }
   return (
-    <Dialog open headerText="In den Themenparkplatz verschieben" onClose={onClose} style={{ width: 'min(36rem, 96vw)' }}
+    <Dialog open headerText="In den Themenparkplatz verschieben" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="bookmark" disabled={!ok || busy} onClick={parken}>Parken</Button>
               <Button onClick={onClose}>Abbrechen</Button>

@@ -27,6 +27,7 @@ import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 import './kalender.css';
 import { eur as euro, zahlLesen } from '@core/zahlen';
 import { fehlerMelden } from '@core/fehler';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Vereinskalender: Veranstaltungen ankündigen und beschreiben, Mitglieder melden sich an bzw. ab.
@@ -405,7 +406,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
   const familieMelden = (e.familie ?? []).some((f) => f.adrnr !== x.ich);
   const setzeFuer = (adrnr: string, status: Status | null) => lauf(() => api.post(`${K}/${id}/teilnehmer`, { adrnr, status }));
   return createPortal(
-    <Dialog open headerText={e.titel} onClose={onClose} style={{ width: 'min(46rem, 96vw)' }}
+    <Dialog open headerText={e.titel} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste startContent={pflege ? <>
                            <Button icon="edit" onClick={() => onBearbeiten(e)}>Bearbeiten</Button>
                            <Button icon="copy" onClick={() => onKopieren(e)}>Kopieren</Button>
@@ -551,7 +552,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
     } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   }
   return createPortal(
-    <Dialog open headerText={e.id ? 'Veranstaltung bearbeiten' : 'Neue Veranstaltung'} onClose={onClose} style={{ width: 'min(42rem, 96vw)' }}
+    <Dialog open headerText={e.id ? 'Veranstaltung bearbeiten' : 'Neue Veranstaltung'} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy || !f.titel.trim() || !f.beginn} onClick={speichern}>Speichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <div className="portal-kal__form">
         {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}

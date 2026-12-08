@@ -18,6 +18,7 @@ import { LEER, ansichtAus, type Ansicht } from '../listenAnsicht';
 import { AUSWIRKUNG_STATE, FOTO_URL, STATUS_STATE, fotoVerkleinern, zeitpunkt, type Foto } from './foto';
 import './instandhaltung.css';
 import { zahlLesen } from '@core/zahlen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Instandhaltung (#205): Schadensmeldungen bearbeiten (Status, Zuständiger, Kommentare, Fotos, Kosten, Platzsperre), Formular
@@ -234,7 +235,7 @@ function DetailDialog({ id, daten, onClose, onError }: { id: number; daten: Date
   const personen: Bearbeiter[] = [...daten.bearbeiter,
     ...(d?.zustaendig && !daten.bearbeiter.some((b) => b.id === d.zustaendig) ? [{ id: d.zustaendig, name: `${d.zustaendig_name} (ohne Berechtigung)`, rollen: [] }] : [])];
   return (
-    <Dialog open headerText={d ? `${d.nummer} · ${d.anlage} · ${d.kategorie}` : 'Schadensmeldung'} style={{ width: 'min(52rem, 98vw)' }}
+    <Dialog open headerText={d ? `${d.nummer} · ${d.anlage} · ${d.kategorie}` : 'Schadensmeldung'} style={{ width: DIALOG_BREITE.L }}
             onClose={() => onClose(geaendert)}
             footer={<FussLeiste startContent={d ? <Button icon="print" onClick={() => setFormular(true)}>Formular …</Button> : undefined} endContent={<>
               {edit && d && <Button design="Emphasized" icon="save" loading={busy} onClick={sichern}>Sichern</Button>}
@@ -429,7 +430,7 @@ function DokumenteDialog({ id, arten, vorhanden, onClose }: { id: number; arten:
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText="Paperless-Dokumente verknüpfen" style={{ width: 'min(60rem, 98vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText="Paperless-Dokumente verknüpfen" style={{ width: DIALOG_BREITE.XL }} onClose={() => onClose(false)}
             footer={<FussLeiste startContent={<Text>{sel.size} ausgewählt</Text>} endContent={<>
               <Select accessibleName="Art" onChange={(e) => setArt((e.detail.selectedOption as HTMLElement).dataset.a ?? 'SONSTIGES')}>
                 {Object.entries(arten).filter(([k]) => k !== 'FORMULAR').map(([k, t]) => <Option key={k} data-a={k} selected={art === k}>{t}</Option>)}
@@ -490,7 +491,7 @@ function FormularDialog({ d, anlaesse, darfAblegen, onClose }: { d: Detail; anla
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`Formular ${d.nummer}`} style={{ width: 'min(32rem, 96vw)' }} onClose={() => onClose(hinweis.length > 0)}
+    <Dialog open headerText={`Formular ${d.nummer}`} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose(hinweis.length > 0)}
             footer={<FussLeiste endContent={<>
               <Button icon="print" disabled={fehltAn} onClick={() => setPdf(`${I}/${d.id}/formular.pdf?${q()}`)}>Drucken / Vorschau</Button>
               {darfAblegen && <Button design="Emphasized" icon="upload-to-cloud" loading={busy} disabled={fehltAn} onClick={ablegen}>In Paperless ablegen</Button>}
@@ -679,7 +680,7 @@ function AnlageDialog({ f: start, s, onClose }: { f: AnlageForm; s: StammDaten; 
     } catch (e) { setError((e as Error).message); }
   }
   return (
-    <Dialog open headerText={f.id ? 'Ort bearbeiten' : 'Ort anlegen'} style={{ width: 'min(28rem, 96vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={f.id ? 'Ort bearbeiten' : 'Ort anlegen'} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose(false)}
             footer={<FussLeiste endContent={<><Button design="Emphasized" icon="save" onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
@@ -717,7 +718,7 @@ function KategorieDialog({ f: start, onClose }: { f: KatForm; onClose: (neu: boo
     } catch (e) { setError((e as Error).message); }
   }
   return (
-    <Dialog open headerText={f.id ? 'Kategorie bearbeiten' : 'Kategorie anlegen'} style={{ width: 'min(28rem, 96vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={f.id ? 'Kategorie bearbeiten' : 'Kategorie anlegen'} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose(false)}
             footer={<FussLeiste endContent={<><Button design="Emphasized" icon="save" onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
@@ -744,7 +745,7 @@ function ZustaendigDialog({ s, onClose }: { s: StammDaten; onClose: (neu: boolea
     } catch (e) { setError((e as Error).message); }
   }
   return (
-    <Dialog open headerText="Zuständigkeit anlegen" style={{ width: 'min(28rem, 96vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText="Zuständigkeit anlegen" style={{ width: DIALOG_BREITE.S }} onClose={() => onClose(false)}
             footer={<FussLeiste endContent={<><Button design="Emphasized" icon="save" onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}

@@ -16,6 +16,7 @@ import { TCO, dat } from '../util';
 import { portalAdresse } from '@core/branding';
 import { BeitragsUebersicht, type Bestand } from './Beitritt';
 import { fehlerMelden } from '@core/fehler';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Mitgliedsanträge (online, /beitritt): Eingang prüfen (Dubletten, Angaben, Bankdaten nur mit Berechtigung im Klartext),
@@ -162,7 +163,7 @@ function UebernahmeDialog({ a, onClose, onDone }: { a: Antrag; onClose: () => vo
     try { onDone(await api.post<Ergebnis>(`${A}/${a.id}/uebernehmen`, { eintritt, mail, unterlagen, belassen })); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`Antrag ${a.nummer} übernehmen`} style={{ width: 'min(34rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`Antrag ${a.nummer} übernehmen`} style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="accept" loading={busy} disabled={gesperrt} onClick={los}>Übernehmen</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -299,7 +300,7 @@ function AngebotAnsicht({ id, arten, beitragsarten, edit, onClose, onKorrigieren
     !(a.strasse && a.plz && a.ort) && 'Anschrift', minderjaehrig && !a.erziehungsberechtigt && 'Erziehungsberechtigte/r',
   ].filter((x): x is string => !!x);
   return (
-    <Dialog open headerText={a ? `Vertragsangebot ${a.nummer}` : 'Vertragsangebot'} style={{ width: 'min(46rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={a ? `Vertragsangebot ${a.nummer}` : 'Vertragsangebot'} style={{ width: DIALOG_BREITE.L }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               {a && edit && offen && <Button icon="edit" tooltip="Inhalt berichtigen – die Person erhält den korrigierten Stand mit neuem Link" onClick={() => onKorrigieren(a)}>Korrigieren…</Button>}
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>
@@ -373,7 +374,7 @@ function AngebotAnsicht({ id, arten, beitragsarten, edit, onClose, onKorrigieren
 
 function LinkDialog({ nummer, link, text, onClose }: { nummer: string; link: string; text: string; onClose: () => void }) {
   return (
-    <Dialog open headerText={`Vertragsangebot ${nummer}`} style={{ width: 'min(40rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`Vertragsangebot ${nummer}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button icon="copy" onClick={() => navigator.clipboard?.writeText(link).then(() => toast('Link kopiert'))}>Link kopieren</Button>
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>
@@ -509,7 +510,7 @@ export function AngebotDialog({ onClose, onDone, start, bearbeiten }: {
     </Select>
   );
   return (
-    <Dialog open headerText={bearbeiten ? `Vertragsangebot ${bearbeiten.nummer} korrigieren` : 'Vertragsangebot erstellen'} style={{ width: 'min(52rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={bearbeiten ? `Vertragsangebot ${bearbeiten.nummer} korrigieren` : 'Vertragsangebot erstellen'} style={{ width: DIALOG_BREITE.L }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="email" loading={busy} disabled={!ok} onClick={los}>
                 {bearbeiten ? (mail ? 'Sichern und neu senden' : 'Sichern (neuen Link anzeigen)') : mail ? 'Erstellen und per E-Mail senden' : 'Erstellen (Link anzeigen)'}
@@ -675,7 +676,7 @@ function MitgliederinfoDruck({ liste, onClose }: { liste: NonNullable<Ergebnis['
   const u = offen !== null ? liste[offen] : null;
   return (
     <>
-      <Dialog open={offen === null} headerText="Mitgliederinformation drucken" style={{ width: 'min(34rem, 96vw)' }} onClose={onClose}
+      <Dialog open={offen === null} headerText="Mitgliederinformation drucken" style={{ width: DIALOG_BREITE.S }} onClose={onClose}
               footer={<FussLeiste endContent={<Button design="Emphasized" onClick={onClose}>Fertig</Button>} />}>
         {liste.map((x, i) => (
           <div key={x.adrnr} className="portal-row" style={{ justifyContent: 'space-between', padding: '0.3rem 0' }}>

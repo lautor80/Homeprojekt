@@ -14,6 +14,7 @@ import { TCO, dat } from '../util';
 import { anlassText, filtern, stufenAusText, stufenText, type Art, type Stufen } from '../../server/jubilaeen/regeln';
 import { grussHtml, MOTIVE } from '../../server/jubilaeen/grusskarte';
 import './jubilaeen.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Mitglieder → Geburtstage und Jubiläen: Jahr wählen (Vorgabe laufendes Jahr), Reiter „Runde Geburtstage“, „Vereinsjubiläen“
@@ -75,7 +76,7 @@ function GrussDialog({ ziel, onClose, onDone }: { ziel: GrussZiel; onClose: () =
   const bereit = !!v && !v.keinGruss && !!f.an.trim() && !!f.betreff.trim() && !!f.text.trim();
 
   return (
-    <Dialog open headerText={`Gratulieren: ${ziel.name}`} onClose={onClose} style={{ width: 'min(64rem, 98vw)' }}
+    <Dialog open headerText={`Gratulieren: ${ziel.name}`} onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste startContent={<Button design="Transparent" icon="email" disabled={busy || !v?.ich || !f.text.trim()} tooltip={v?.ich ? `Testmail an ${v.ich}` : 'Zu deinem Benutzer ist keine E-Mail-Adresse hinterlegt'} onClick={() => senden(true)}>Testmail an mich</Button>}
               endContent={<>
                 <Button design="Emphasized" icon="paper-plane" disabled={busy || !bereit} onClick={() => senden(false)}>Glückwunsch senden</Button>
@@ -129,7 +130,7 @@ function HeuteDialog({ zeilen, onClose, onDone }: { zeilen: Zeile[]; onClose: ()
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText="Allen heute gratulieren" onClose={onClose} style={{ width: 'min(32rem, 96vw)' }}
+    <Dialog open headerText="Allen heute gratulieren" onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="paper-plane" disabled={busy || !offen.some((z) => z.email)} onClick={los}>Glückwünsche senden</Button>
               <Button design="Transparent" onClick={onClose}>Abbrechen</Button>
@@ -181,7 +182,7 @@ function EhrungDialog({ ziel, heute, onClose, onDone }: { ziel: Ziel; heute: str
 
   return (
     <>
-    <Dialog open headerText={ziel.id ? 'Ehrung ändern' : neuSonst ? 'Sonstige Ehrung festhalten' : 'Ehrung festhalten'} onClose={onClose} style={{ width: 'min(30rem, 96vw)' }}
+    <Dialog open headerText={ziel.id ? 'Ehrung ändern' : neuSonst ? 'Sonstige Ehrung festhalten' : 'Ehrung festhalten'} onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste startContent={ziel.id ? <ChangeHistoryButton objectType="EHRUNG" objectKey={String(ziel.id)} /> : undefined} endContent={<>
               <Button design="Emphasized" icon="save" disabled={busy || !bereit} onClick={sichern}>Sichern</Button>
               {ziel.id && <Button design="Transparent" icon="undo" disabled={busy} onClick={() => setZurueck(true)}>Zurücknehmen</Button>}

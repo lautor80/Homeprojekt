@@ -6,6 +6,7 @@ import { api, qs } from '@core/api';
 import { dat, eur } from '../util';
 import { tkontoAbschluss } from './tkontoabschluss';
 import { F, type Buchungssatz, type SatzZeile, type TKonto, type TPosten } from './typen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 const rand = '2px solid var(--sapContent_ForegroundBorderColor)';
 const zeile: React.CSSProperties = { display: 'flex', gap: '0.5rem', alignItems: 'baseline', padding: '0.125rem 0', minWidth: 0 };
@@ -165,7 +166,7 @@ export function TKontenDialog({ internenr, onClose, onBeleg }: { internenr: stri
     return () => { aktuell = false; };
   }, [internenr]);
   return createPortal(
-    <Dialog open={!!internenr} headerText={`T-Konto zur Buchung ${internenr ?? ''}`} onClose={onClose} style={{ width: 'min(44rem, 95vw)' }}
+    <Dialog open={!!internenr} headerText={`T-Konto zur Buchung ${internenr ?? ''}`} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       {fehler ? <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>
         : satz ? <BuchungssatzSicht satz={satz} onBeleg={onBeleg} />
