@@ -10,12 +10,14 @@ import '@ui5/webcomponents-fiori/dist/illustrations/AllIllustrations.js';
 import { App } from './App';
 import { autofillSperren } from './autofill';
 import { erscheinungInitialisieren } from './theme';
+import { dichteInitialisieren } from './dichte';
 import './styles.css';
 
 setLanguage('de');
 // Schrift "72" kommt lokal aus /fonts (siehe scripts/fonts.mjs), nicht vom CDN
 setDefaultFontLoading(false);
 erscheinungInitialisieren();
+dichteInitialisieren();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
