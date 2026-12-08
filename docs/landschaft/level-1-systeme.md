@@ -196,7 +196,7 @@ flowchart LR
 | Ordner | Routen |
 |---|---|
 | abschluss | 9 |
-| analyse | 7 |
+| analyse | 3 |
 | antrag | 15 |
 | arbeitsstunden | 16 |
 | baukasten | 7 |
@@ -234,7 +234,7 @@ flowchart LR
 | halle | 55 |
 | haushalt | 28 |
 | index | 6 |
-| instandhaltung | 34 |
+| instandhaltung | 31 |
 | inventar | 10 |
 | jt | 31 |
 | jubilaeen | 14 |
@@ -251,7 +251,7 @@ flowchart LR
 | projekte | 15 |
 | prozessplan | 3 |
 | rundschreiben | 20 |
-| schluessel | 28 |
+| schluessel | 25 |
 | schnupper | 8 |
 | soll | 12 |
 | spielpartner | 12 |
