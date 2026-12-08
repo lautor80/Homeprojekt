@@ -5,7 +5,7 @@ import { api, ApiError, SITZUNG_PRUEFEN } from './api';
 import { SessionContext, type Me, benutzerMerken } from './session';
 import { ForcedPasswordPage, KennwortSetzenPage, LoginPage, SetupPage } from './pages/AuthPages';
 import { allModules, enabledModules } from './modules';
-import { Shell } from './shell/Shell';
+import { ShellMitHilfe } from './shell/Shell';
 import { SeitenRahmen } from './shell/SeitenRahmen';
 import { applyBranding } from './branding';
 import { pushBeiAbmeldung } from './push';
@@ -147,7 +147,7 @@ export function App() {
       benutzerMerken(state.me.user.id); // für Speicher im Browser je Benutzer (z. B. Ablageordner)
       return (
         <SessionContext.Provider value={{ me: state.me, reload: load, logout }}>
-          <Shell />
+          <ShellMitHilfe />
         </SessionContext.Provider>
       );
   }

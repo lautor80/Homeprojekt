@@ -1,0 +1,76 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { api } from './api';
+import { heute } from './datum';
+import { nachgeladen } from './nachladen';
+import { neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, type AppEintrag, type HilfeDaten, type HilfeVideo, type Neuigkeit } from './hilfe';
+import type { Version, VersionenDaten } from './versionen';
+
+/**
+ * Hilfe und Neuigkeiten für die ganze Oberfläche (Regeln in hilfe.ts): Um die Shell steht bereit, was der angemeldete Benutzer
+ * sehen darf – der Knopf „Hilfe“ im Seitenkopf (components/AppPage.tsx), die Glocke „Was ist neu“ und die App „Hilfe und Videos“
+ * lesen von hier. Die Versionsliste wird erst nach dem Start nachgeladen, damit sie das Startpaket nicht vergrößert.
+ */
+export interface Hilfe {
+  /** Apps im Menü des Benutzers */
+  apps: AppEintrag[];
+  videos: HilfeVideo[];
+  neuigkeiten: Neuigkeit[];
+  neu: Neuigkeit[];
+  /** alle Versionen (für die Pflege der automatischen Neuigkeiten) und gespeicherte Einträge */
+  versionen: Version[];
+  daten: HilfeDaten | null;
+  videosZurSeite: (seite: string) => HilfeVideo[];
+  appText: (pfad: string) => string;
+  gelesen: (schluessel: string[]) => void;
+  neuLaden: () => Promise<void>;
+}
+
+/** Hintergrund: ohne Versionsliste fehlen nur die automatischen Neuigkeiten – keine Meldung */
+async function versionenLaden(): Promise<Version[]> {
+  try { return ((await nachgeladen(() => import('./versionen.json'))).default as unknown as VersionenDaten).versionen; } catch { return []; }
+}
+/** Hintergrund: Gelingt das Merken nicht, erscheint die Neuigkeit beim nächsten Mal wieder – keine Meldung */
+async function gelesenMelden(schluessel: string[]) {
+  try { await api.post('/api/hilfe/neuigkeiten/gelesen', { schluessel }); } catch { /* s. o. */ }
+}
+
+const HilfeContext = createContext<Hilfe | null>(null);
+/** null außerhalb der angemeldeten Oberfläche (öffentliche Seiten) */
+export const useHilfe = () => useContext(HilfeContext);
+
+/** um die Shell (shell/Shell.tsx, ShellMitHilfe): apps = Apps des Menüs – Rechte und Funktionsschalter (shell/nav.ts) */
+export function HilfeProvider({ apps, children }: { apps: AppEintrag[]; children: ReactNode }) {
+  const [daten, setDaten] = useState<HilfeDaten | null>(null);
+  const [versionen, setVersionen] = useState<Version[]>([]);
+  const neuLaden = useCallback(async () => {
+    try { setDaten(await api.get<HilfeDaten>('/api/hilfe')); } catch { /* ohne Hilfe bleibt das Portal bedienbar – Knopf und Glocke fehlen dann */ }
+  }, []);
+  useEffect(() => {
+    void neuLaden();
+    // Versionsliste erst nach dem Start holen (eigene Datei, nur für „Was ist neu“)
+    const t = window.setTimeout(() => {
+      void versionenLaden().then(setVersionen);
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [neuLaden]);
+
+  const wert = useMemo<Hilfe>(() => {
+    const pfade = apps.map((a) => a.pfad);
+    const videos = (daten?.videos ?? []).filter((v) => v.datei && videoSichtbar(v, pfade));
+    const neuigkeiten = daten ? neuigkeitenBilden(versionen, daten.neuigkeiten, pfade) : [];
+    return {
+      apps, videos, neuigkeiten, versionen, daten,
+      neu: daten ? ungelesen(neuigkeiten, daten.gelesen, heute()) : [],
+      videosZurSeite: (seite) => videosZurSeite(videos, pfade, seite),
+      appText: (pfad) => apps.find((a) => a.pfad === pfad)?.text ?? pfad,
+      gelesen: (schluessel) => {
+        const offen = schluessel.filter((s) => !daten?.gelesen.includes(s));
+        if (!offen.length) return;
+        setDaten((d) => (d ? { ...d, gelesen: [...d.gelesen, ...offen] } : d));
+        void gelesenMelden(offen);
+      },
+      neuLaden,
+    };
+  }, [apps, daten, versionen, neuLaden]);
+  return <HilfeContext.Provider value={wert}>{children}</HilfeContext.Provider>;
+}

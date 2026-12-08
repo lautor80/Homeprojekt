@@ -38,12 +38,16 @@ export function permissionCatalog(): PermissionGroup[] {
 const coreAuditObjects: AuditObjectDef[] = [
   { type: 'USER', text: 'Benutzer', permission: 'core.users:display' },
   { type: 'USER_ROLE', text: 'Rollenzuordnung', permission: 'core.users:display' },
+  // Zwei-Faktor-Anmeldung: eingerichtet, abgeschaltet, zurückgesetzt (das Geheimnis ist im Beleg maskiert)
+  { type: 'USER_2FA', text: 'Zwei-Faktor-Anmeldung', permission: 'core.users:display' },
   { type: 'ROLE', text: 'Rolle', permission: 'core.roles:display' },
   { type: 'SETTING', text: 'Einstellung', permission: 'core.settings:edit' },
   { type: 'API_KEY', text: 'API-Schlüssel', permission: 'core.apikeys:display' },
   { type: 'PAPERLESS_MAPPING', text: 'Paperless-Zuordnung', permission: 'core.settings:edit' },
   { type: 'VERBINDUNG', text: 'Anbindung', permission: 'core.settings:edit' },
   { type: 'FUNKTION', text: 'Funktionsschalter', permission: 'core.funktionen:edit' },
+  { type: 'HILFE_VIDEO', text: 'Erklärvideo', permission: 'core.hilfe:edit' },
+  { type: 'NEUIGKEIT', text: 'Neuigkeit', permission: 'core.hilfe:edit' },
   { type: 'BACKUP_EXPORT', text: 'Nextcloud-Export der Sicherung', permission: 'core.backup:create' },
   { type: 'JOB', text: 'Job (Plan)', permission: 'core.jobs:display' },
   // Claude-Verbrauch je Anwendung (Schlüssel = Modul); der Admin-Schlüssel ist im Beleg maskiert

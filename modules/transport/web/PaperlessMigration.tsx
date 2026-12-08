@@ -11,6 +11,7 @@ import { T } from './util';
 import {
   auftragFuer, dateiDatum, ignorieren, kandidaten, typErlaubt, uebertragbar, zaehlen, type MigEintrag, type MigStatus,
 } from './migration-logik';
+import { dateiLesen } from '@core/datei';
 
 /**
  * Administration → Schnittstellen → Paperless → „Migration lokaler Auftragsordner“:
@@ -21,12 +22,7 @@ import {
  */
 interface Ordner { name: string; values(): AsyncIterableIterator<FileSystemDirectoryHandle | FileSystemFileHandle> }
 
-const lesen = (f: File) => new Promise<string>((ok, err) => {
-  const r = new FileReader();
-  r.onload = () => ok(String(r.result));
-  r.onerror = () => err(r.error);
-  r.readAsDataURL(f);
-});
+const lesen = dateiLesen;
 const moeglich = typeof window !== 'undefined' && 'showDirectoryPicker' in window;
 
 const STATUS: Record<MigStatus, { text: string; state: 'None' | 'Positive' | 'Negative' | 'Critical' | 'Information' }> = {

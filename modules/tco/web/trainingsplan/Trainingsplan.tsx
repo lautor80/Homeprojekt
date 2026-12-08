@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BusyIndicator, Button, CheckBox, DatePicker, Input, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
+import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { PdfDialog, download } from '@core/components/PdfDialog';
 import { Empty, Section } from '@core/components/Section';
@@ -48,6 +49,7 @@ export function Trainingsplan({ ansicht = false }: { ansicht?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pdf, setPdf] = useState<string | null>(null);
+  const [wechselNach, setWechselNach] = useState<number | null>(null);
 
   const laden = useCallback(async (j: number | null) => {
     setError(null);
@@ -99,10 +101,10 @@ export function Trainingsplan({ ansicht = false }: { ansicht?: boolean }) {
     <AppPage title="Trainingsplan" subtitle={untertitel}
              actions={<>
                {d && d.jahre.length > 0 && (
-                 <Select accessibleName="Jahr" style={{ width: '7rem' }} disabled={busy}
+                 <Select key={wechselNach ?? 'aktuell'} accessibleName="Jahr" style={{ width: '7rem' }} disabled={busy}
                          onChange={(e) => {
                            const j = Number((e.detail.selectedOption as HTMLElement).dataset.j);
-                           if (geaendert && !window.confirm('Die Änderungen an diesem Jahr sind noch nicht gesichert. Trotzdem wechseln?')) { void laden(jahr); return; }
+                           if (geaendert) { setWechselNach(j); return; }   // Rückfrage; die Auswahl springt zurück (key)
                            void laden(j);
                          }}>
                    {d.jahre.map((j) => <Option key={j} data-j={j} selected={j === d.jahr}>{j}</Option>)}
@@ -201,6 +203,10 @@ export function Trainingsplan({ ansicht = false }: { ansicht?: boolean }) {
         </div>
       )}
       <PdfDialog url={pdf} title={`Trainingsplan ${d?.jahr ?? ''}`} filename={`Trainingsplan ${d?.jahr ?? ''}.pdf`} onClose={() => setPdf(null)} />
+      <ConfirmDialog open={wechselNach !== null} title="Jahr wechseln"
+                     text="Die Änderungen an diesem Jahr sind noch nicht gesichert. Trotzdem wechseln?" confirmText="Wechseln" danger
+                     onConfirm={() => { const j = wechselNach; setWechselNach(null); if (j !== null) void laden(j); }}
+                     onCancel={() => setWechselNach(null)} />
     </AppPage>
   );
 }

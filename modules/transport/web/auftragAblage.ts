@@ -3,18 +3,14 @@ import type { AblageErgebnis } from '@core/ablage';
 import { T } from './util';
 import { ablegen } from './ordner';
 import { emlLesen, istEml } from './eml';
+import { dateiLesen } from '@core/datei';
 
 /**
  * Dateien zu einem Auftrag ablegen – gemeinsam für die Objektseite (Dokumente, Ablagefeld der Navigation, Strg+V) und das
  * Hineinziehen auf eine Zeile der Auftragsliste: Paperless (Feld „Auftrag“, Euroflex-Zuordnung) und/oder Ablageordner auf diesem PC.
  * E-Mails (.eml) werden zerlegt: Anhänge wie einzelne Dateien, die E-Mail selbst nur in den Ablageordner.
  */
-const lesen = (f: File) => new Promise<string>((ok, err) => {
-  const r = new FileReader();
-  r.onload = () => ok(String(r.result));
-  r.onerror = () => err(r.error);
-  r.readAsDataURL(f);
-});
+const lesen = dateiLesen;
 
 export async function auftragAblegen(nr: string, eingang: File[], o: { paperless: boolean; ordner: boolean; danach?: () => void }): Promise<AblageErgebnis> {
   const files: File[] = [];

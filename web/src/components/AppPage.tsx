@@ -4,6 +4,7 @@ import { Varianten, type VariantenProps } from './Varianten';
 import { ImportKnopf } from './ImportDialog';
 import { DynamicPage, DynamicPageHeader, DynamicPageTitle, Title, Text, Toolbar, ToolbarItem } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
+import { useHilfeKnopf } from './HilfeVideos';
 import { TabellenSpeicherContext, seitenRepid, tabellenLesen, type TabellenSpeicher } from './tabellenSpeicher';
 import type { TabellenStand } from './tabellenAnsicht';
 
@@ -84,7 +85,10 @@ export function AppPage({ title, subtitle, actions: actions0, varianten: variant
   // eingebettet: die Tabellen melden sich bei der äußeren App an (deren Varianten speichern sie)
   const eingebettet = useContext(EingebettetContext);
   const { speicher, varianten } = useSeitenVarianten(varianten0, eingebettet);
-  const actions = varianten ? <><Varianten {...varianten} />{actions0}</> : actions0;
+  // Knopf „Hilfe“ mit den Erklärvideos zur App (hilfeKontext.tsx) – nur wenn es welche gibt, eingebettet nicht (gehört der äußeren App)
+  const hilfe = useHilfeKnopf();
+  const eigene = hilfe && !eingebettet ? <>{actions0}{hilfe}</> : actions0;
+  const actions = varianten ? <><Varianten {...varianten} />{eigene}</> : eigene;
   const inhalt = speicher ? <TabellenSpeicherContext.Provider value={speicher}>{children}</TabellenSpeicherContext.Provider> : children;
   if (eingebettet) {
     return (

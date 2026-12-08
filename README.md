@@ -42,6 +42,7 @@ Verwaltung und Grundlagen im Einzelnen:
 - [Benutzerverwaltung: Rollenmatrix, Prüfung und Verprobung (Administration)](docs/portal/benutzerverwaltung-rollenmatrix-pruefung-und-verprobung.md)
 - [Tabellenansicht (Administration)](docs/portal/tabellenansicht-administration.md)
 - [Jobs (Administration)](docs/portal/jobs-administration.md)
+- [Hilfe und Neuigkeiten (Erklärvideos und „Was ist neu“)](docs/portal/hilfe-und-neuigkeiten.md)
 - [Claude-Verbrauch je API-Schlüssel (Einstellungen)](docs/portal/claude-verbrauch-je-api-schluessel-einstellungen.md)
 - [E-Mail-Versand (n8n)](docs/portal/e-mail-versand-n8n.md)
 - [API-Schlüssel für Fremdsysteme](docs/portal/api-schluessel-fuer-fremdsysteme.md)

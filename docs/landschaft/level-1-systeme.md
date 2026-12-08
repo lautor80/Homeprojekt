@@ -207,9 +207,10 @@ flowchart LR
 | core:apikeys | 6 |
 | core:arbeitsvorrat | 4 |
 | core:audit | 3 |
-| core:auth | 7 |
+| core:auth | 8 |
 | core:backup | 15 |
 | core:funktionen | 2 |
+| core:hilfe | 11 |
 | core:jobs | 7 |
 | core:kiverbrauch | 4 |
 | core:mail | 8 |
@@ -223,6 +224,7 @@ flowchart LR
 | core:varianten | 3 |
 | core:verbindungen | 3 |
 | core:weltenwandler | 2 |
+| core:zweifaktor | 6 |
 | dashboard | 10 |
 | datenauskunft | 12 |
 | eingang | 30 |

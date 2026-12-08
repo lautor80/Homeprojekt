@@ -1,0 +1,106 @@
+/**
+ * Hilfe und Neuigkeiten (08.12.2026): Erklärvideos hochladen und stückweise abspielen, Neuigkeiten pflegen, „gelesen“ je Benutzer.
+ * Ansehen darf jeder Angemeldete, pflegen nur mit core.hilfe:edit.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
+process.env.DATABASE_URL = url;
+process.env.PORTAL_MODULES = 'beispiel';
+
+const { sql } = await import('../src/db.js');
+const { migrate } = await import('../src/migrate.js');
+const { activeModules } = await import('../src/modules.js');
+const { buildApp } = await import('../src/app.js');
+
+let app: Awaited<ReturnType<typeof buildApp>>;
+function client() {
+  let cookie = '';
+  return async (method: string, path: string, payload?: unknown, headers: Record<string, string> = {}) => {
+    const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { cookie, 'x-portal-request': '1', ...headers } });
+    const set = res.headers['set-cookie'];
+    if (set) cookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).join('; ');
+    return { status: res.statusCode, headers: res.headers, raw: res.rawPayload, body: res.headers['content-type']?.toString().includes('json') ? JSON.parse(res.body || '{}') : {} };
+  };
+}
+const admin = client();
+const mitglied = client();
+const VIDEO = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 256));
+
+before(async () => {
+  await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade;
+                    drop schema if exists miete cascade; drop schema if exists wca cascade; drop schema if exists core cascade;
+                    drop table if exists public.schema_migrations;`);
+  await migrate(activeModules(), () => {});
+  app = await buildApp({ logger: false });
+  await admin('POST', '/api/setup', { orgName: 'Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  assert.equal((await admin('POST', '/api/admin/users', { username: 'mia', displayName: 'Mia Matchball', password: 'start-passwort', roles: [] })).status, 200);
+  assert.equal((await mitglied('POST', '/api/auth/login', { username: 'mia', password: 'start-passwort' })).status, 200);
+  assert.equal((await mitglied('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
+});
+after(async () => { await app?.close(); await sql.end(); });
+
+test('Video: anlegen, hochladen, stückweise abspielen – pflegen nur mit Recht', async () => {
+  const neu = await admin('POST', '/api/hilfe/videos', { titel: 'Platz buchen', pfade: ['/tco/platz'] });
+  assert.equal(neu.status, 200, JSON.stringify(neu.body));
+  const id = neu.body.id as number;
+  const hoch = await admin('PUT', `/api/hilfe/videos/${id}/datei`, VIDEO, { 'content-type': 'video/mp4', 'x-dateiname': encodeURIComponent('Platz buchen.mp4') });
+  assert.equal(hoch.status, 200, JSON.stringify(hoch.body));
+  assert.equal((await admin('PUT', `/api/hilfe/videos/${id}/datei`, Buffer.from('x'), { 'content-type': 'image/png' })).status, 415, 'nur Videos');
+
+  // ein Mitglied sieht die Angaben (ohne Datei im JSON) und spielt ab
+  const liste = await mitglied('GET', '/api/hilfe');
+  assert.equal(liste.status, 200);
+  const v = liste.body.videos.find((x: { id: number }) => x.id === id);
+  assert.deepEqual([v.titel, v.pfade, v.groesse, v.datei, v.dateiname, 'inhalt' in v], ['Platz buchen', ['/tco/platz'], 1000, true, 'Platz buchen.mp4', false]);
+
+  const ganz = await mitglied('GET', `/api/hilfe/videos/${id}/datei`);
+  assert.equal(ganz.status, 200);
+  assert.equal(ganz.headers['accept-ranges'], 'bytes');
+  assert.ok(ganz.raw.equals(VIDEO));
+  const teil = await mitglied('GET', `/api/hilfe/videos/${id}/datei`, undefined, { range: 'bytes=100-199' });
+  assert.equal(teil.status, 206);
+  assert.equal(teil.headers['content-range'], 'bytes 100-199/1000');
+  assert.ok(teil.raw.equals(VIDEO.subarray(100, 200)));
+  assert.equal((await mitglied('GET', `/api/hilfe/videos/${id}/datei`, undefined, { range: 'bytes=5000-' })).status, 416);
+
+  // Mitglied ohne Recht darf nichts ändern
+  assert.equal((await mitglied('POST', '/api/hilfe/videos', { titel: 'x' })).status, 403);
+  assert.equal((await mitglied('PUT', `/api/hilfe/videos/${id}/datei`, VIDEO, { 'content-type': 'video/mp4' })).status, 403);
+  assert.equal((await mitglied('DELETE', `/api/hilfe/videos/${id}`)).status, 403);
+
+  // Beleg für die Angaben, nicht für die Datei
+  const felder = await sql`select i.field from core.change_item i join core.change_header h on h.id = i.header_id where h.table_name = 'core.hilfe_videos'`;
+  assert.ok(felder.some((f) => f.field === 'titel'));
+  assert.ok(!felder.some((f) => f.field === 'inhalt'));
+
+  assert.equal((await admin('DELETE', `/api/hilfe/videos/${id}`)).status, 200);
+  assert.equal((await mitglied('GET', `/api/hilfe/videos/${id}/datei`)).status, 404);
+});
+
+test('Neuigkeiten: eigene anlegen, automatische beschreiben oder ausblenden, gelesen je Benutzer', async () => {
+  const neu = await admin('POST', '/api/hilfe/neuigkeiten', { titel: 'Gutscheine per GiroCode', text: 'Jetzt im Mein Bereich.', pfad: '/tco/meine-gutscheine', datum: '2026-12-08' });
+  assert.equal(neu.status, 200, JSON.stringify(neu.body));
+  assert.equal((await admin('PUT', '/api/hilfe/neuigkeiten-app', { pfad: '/tco/kassenpruefung', ausgeblendet: true })).status, 200);
+  assert.equal((await admin('PUT', '/api/hilfe/neuigkeiten-app', { pfad: '/tco/gutscheine', text: 'Gutscheine verkaufen.' })).status, 200);
+  assert.equal((await mitglied('POST', '/api/hilfe/neuigkeiten', { titel: 'x', datum: '2026-12-08' })).status, 403);
+
+  let r = await mitglied('GET', '/api/hilfe');
+  const n = r.body.neuigkeiten as { schluessel: string | null; titel: string; text: string; ausgeblendet: boolean }[];
+  assert.deepEqual(n.map((x) => [x.schluessel, x.ausgeblendet]).sort(), [[null, false], ['app:/tco/gutscheine', false], ['app:/tco/kassenpruefung', true]]);
+
+  // leerer Text und sichtbar: wieder ganz automatisch (Eintrag entfällt)
+  assert.equal((await admin('PUT', '/api/hilfe/neuigkeiten-app', { pfad: '/tco/gutscheine', text: '' })).status, 200);
+  r = await mitglied('GET', '/api/hilfe');
+  assert.ok(!r.body.neuigkeiten.some((x: { schluessel: string }) => x.schluessel === 'app:/tco/gutscheine'));
+
+  // gelesen: nur für mich, doppelt schadet nicht
+  assert.equal((await mitglied('POST', '/api/hilfe/neuigkeiten/gelesen', { schluessel: [`eigen:${neu.body.id}`, 'app:/tco/gutscheine'] })).status, 200);
+  assert.equal((await mitglied('POST', '/api/hilfe/neuigkeiten/gelesen', { schluessel: ['app:/tco/gutscheine'] })).status, 200);
+  assert.deepEqual((await mitglied('GET', '/api/hilfe')).body.gelesen.sort(), ['app:/tco/gutscheine', `eigen:${neu.body.id}`]);
+  assert.deepEqual((await admin('GET', '/api/hilfe')).body.gelesen, []);
+
+  assert.equal((await admin('DELETE', `/api/hilfe/neuigkeiten/${neu.body.id}`)).status, 200);
+});

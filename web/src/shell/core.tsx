@@ -20,8 +20,14 @@ const MailProtokollPage = nachSeite(() => import('../pages/MailProtokollPage'), 
 const FunktionenPage = nachSeite(() => import('../pages/FunktionenPage'), 'FunktionenPage');
 const JobsPage = nachSeite(() => import('../pages/JobsPage'), 'JobsPage');
 
-export const coreNav: { home: NavEntry; admin: NavEntry } = {
+// Hilfe und Neuigkeiten: erst beim Öffnen geladen (nachladen.ts)
+const HilfePage = nachSeite(() => import('../pages/HilfePage'), 'HilfePage');
+const HilfePflegePage = nachSeite(() => import('../pages/HilfePage'), 'HilfePflegePage');
+
+export const coreNav: { home: NavEntry; hilfe: NavEntry; admin: NavEntry } = {
   home: { text: 'Start', icon: 'home', path: '/' },
+  // für jeden Angemeldeten: Erklärvideos zu den eigenen Apps und alle Neuigkeiten (pages/HilfePage.tsx)
+  hilfe: { text: 'Hilfe und Videos', icon: 'learning-assistant', path: '/hilfe' },
   admin: {
     text: 'Administration',
     einruecken: true,
@@ -41,6 +47,7 @@ export const coreNav: { home: NavEntry; admin: NavEntry } = {
         children: [
           { text: 'Einstellungen', icon: 'action-settings', path: '/admin/einstellungen', permission: 'core.settings:edit' },
           { text: 'Funktionen', icon: 'activate', path: '/admin/funktionen', permission: 'core.funktionen:edit' },
+          { text: 'Hilfe und Neuigkeiten', icon: 'sys-help', path: '/admin/hilfe', permission: 'core.hilfe:edit' },
         ],
       },
       {
@@ -82,6 +89,8 @@ export const coreRoutes: RouteDef[] = [
   // ohne eigenes Recht: Die App zeigt die Kapitel, die der Benutzer sehen darf (#232, E1 – web/src/einstellungen.ts)
   { path: '/admin/einstellungen', component: EinstellungenPage },
   { path: '/admin/funktionen', component: FunktionenPage, permission: 'core.funktionen:edit' },
+  { path: '/hilfe', component: HilfePage },
+  { path: '/admin/hilfe', component: HilfePflegePage, permission: 'core.hilfe:edit' },
   // App „Schnittstellen“ (#232, S1); die bisherigen Adressen springen in den passenden Reiter
   // ohne eigenes Recht: Die App zeigt die Reiter, die der Benutzer sehen darf (web/src/schnittstellen.ts)
   { path: '/admin/schnittstellen', component: SchnittstellenPage },

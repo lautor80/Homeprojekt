@@ -36,3 +36,5 @@ Warnungen (fehlende Hook-Abhängigkeiten, ungenutzte Variablen) werden angezeigt
 **Dabei behoben:** `@fastify/static` 8 → 11. Die alte Fassung hatte mehrere Sicherheitslücken (Pfad-Tricks an Zugriffsprüfungen vorbei). Darüber kam auch das kritisch eingestufte `cross-spawn`, das allerdings nur unter Windows ausnutzbar ist. Das Portal liefert damit nur die öffentliche Oberfläche aus, das Risiko war also gering.
 
 **Offen:** `zod` 3 → 4. Die gemeldete Lücke ist hoher Speicherverbrauch bei übergroßen Listen in der Prüfung. Das ist ein großer Versionssprung mit Anpassungen an vielen Stellen und braucht einen eigenen PR.
+
+**Node-Hauptversion:** Dependabot schlägt für das Docker-Image und `@types/node` keine neue Hauptversion vor. Die Laufzeit bleibt Node 22, bis sie bewusst gewechselt wird.

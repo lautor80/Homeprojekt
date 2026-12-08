@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 08.12.2026 | KW 50 | 71 | 13 | 4 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 08.12.2026 | KW 50 | 73 | 13 | 6 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,11 +17,11 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 08.12.2026 · KW 50 · 71 Änderungen
+07.12.2026 – 08.12.2026 · KW 50 · 73 Änderungen
 
-Schwerpunkte: TC Oberthal 44 · Euroflex 2 · Vermietung 1 · Portalbasis 24
+Schwerpunkte: TC Oberthal 44 · Euroflex 2 · Vermietung 1 · Portalbasis 26
 
-**Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563)) · Meine Gutscheine (`/tco/meine-gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Gutscheine (`/tco/gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Meine Aufgaben (`/tco/meine-aufgaben`, [#568](https://github.com/lautor80/Homeprojekt/pull/568))
+**Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563)) · Meine Gutscheine (`/tco/meine-gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Gutscheine (`/tco/gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Meine Aufgaben (`/tco/meine-aufgaben`, [#568](https://github.com/lautor80/Homeprojekt/pull/568)) · Hilfe und Videos (`/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Hilfe und Neuigkeiten (`/admin/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597))
 
 ### TC Oberthal
 
@@ -111,6 +111,8 @@ Schwerpunkte: TC Oberthal 44 · Euroflex 2 · Vermietung 1 · Portalbasis 24
 - 08.12.2026 [#584](https://github.com/lautor80/Homeprojekt/pull/584) Oberfläche: Tabellen auf Tablet und Handy als Karten
 - 08.12.2026 [#594](https://github.com/lautor80/Homeprojekt/pull/594) Tabellen: Zeilenhöhe wächst mit umbrechendem Text
 - 08.12.2026 [#595](https://github.com/lautor80/Homeprojekt/pull/595) Saisonale Gestaltung: Jahreszeiten und Weihnachten in Kopf und Startseite
+- 08.12.2026 [#597](https://github.com/lautor80/Homeprojekt/pull/597) Hilfe und Neuigkeiten: Erklärvideos je App und „Was ist neu“
+- 08.12.2026 [#598](https://github.com/lautor80/Homeprojekt/pull/598) Zwei-Faktor-Anmeldung (freiwillig) und Kleinkram aus der Portal-Prüfung
 
 **Fehlerbehebung**
 

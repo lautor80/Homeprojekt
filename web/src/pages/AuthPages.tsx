@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, CheckBox, DatePicker, FlexBox, Input, Label, Link, MessageStrip, Option, Select, Text, Title } from '@ui5/webcomponents-react';
-import { api } from '../api';
+import { api, ApiError } from '../api';
 
 /** Zentrierte Karte für Anmeldung, Einrichtung und Passwortwechsel (Fiori-Anmeldeseite). */
 export function CenterCard({ title, subtitle, logo, children, breit }: { title: string; subtitle?: string; logo?: string; children: ReactNode; breit?: boolean }) {
@@ -47,6 +47,9 @@ export function LoginPage({ orgName, logo, onDone, registrierung, hinweis, onReg
   const [busy, setBusy] = useState(false);
   const [reg, setReg] = useState(false);
   const [vergessen, setVergessen] = useState(false);
+  /** zweiter Schritt bei eingerichteter Zwei-Faktor-Anmeldung: Vorgang vom Server, Code aus der Authenticator-App oder Notfallcode */
+  const [vorgang, setVorgang] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   if (reg && registrierung) return <RegistrierungPage orgName={orgName} logo={logo} info={registrierung} onBack={() => setReg(false)} />;
   if (vergessen) return <PasswortVergessenPage orgName={orgName} logo={logo} vorbelegt={username} onBack={() => setVergessen(false)} />;
 
@@ -55,13 +58,55 @@ export function LoginPage({ orgName, logo, onDone, registrierung, hinweis, onReg
     setBusy(true);
     setError(null);
     try {
-      await api.post('/api/auth/login', { username, password });
+      const r = await api.post<{ ok?: boolean; zweiterFaktor?: boolean; vorgang?: string }>('/api/auth/login', { username, password });
+      if (r.zweiterFaktor && r.vorgang) { setVorgang(r.vorgang); setCode(''); return; }
       onDone();
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function codeSenden(e?: FormEvent) {
+    e?.preventDefault();
+    if (!vorgang) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.post<{ notfallcode?: boolean }>('/api/auth/login/code', { vorgang, code });
+      // Notfallcode verbraucht: daran erinnern, im Benutzermenü neue Codes zu erzeugen bzw. die App neu einzurichten
+      if (r.notfallcode) sessionStorage.setItem('portal:notfallcode-benutzt', '1');
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
+      if (err instanceof ApiError && err.code === 'NEU_ANMELDEN') { setVorgang(null); setPassword(''); }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (vorgang) {
+    return (
+      <CenterCard title={orgName} subtitle="Zwei-Faktor-Anmeldung" logo={logo}>
+        <form onSubmit={codeSenden}>
+          {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '1rem' }}>{error}</MessageStrip>}
+          <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.75rem' }}>
+            Geben Sie den 6-stelligen Code aus Ihrer Authenticator-App ein. Ohne Handy geht auch einer Ihrer Notfallcodes.
+          </Text>
+          <Field label="Code">
+            <Input style={full} value={code} onInput={(e) => setCode(e.target.value)} name="code"
+                   onKeyDown={(e) => e.key === 'Enter' && codeSenden()} />
+          </Field>
+          <Button design="Emphasized" style={full} onClick={() => codeSenden()} loading={busy} disabled={code.trim().length < 6}>
+            Bestätigen
+          </Button>
+          <div style={{ marginTop: '0.75rem', textAlign: 'center' }}>
+            <Link onClick={() => { setVorgang(null); setPassword(''); setError(null); }}>Zurück zur Anmeldung</Link>
+          </div>
+        </form>
+      </CenterCard>
+    );
   }
 
   return (

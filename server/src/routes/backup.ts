@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { sql } from '../db.js';
 import { change, requireAuth } from '../auth.js';
 import { BusinessError } from '../errors.js';
+import { dateinameAusKopf } from '../lib/dateityp.js';
 import { istZip } from '../backup-xml.js';
 import { activeModules } from '../modules.js';
 import { laufend as laufendJob, lesen as jobLesen, sicht } from '../backup-job.js';
@@ -168,7 +169,7 @@ export async function backupRoutes(app: FastifyInstance) {
     if (!zip && !daten.subarray(0, 5).equals(Buffer.from('PSIC1'))) throw new BusinessError('Die Datei ist keine Portal-Sicherung (.portal oder ZIP mit XML). Nächtliche Datenbanksicherungen (.dump) werden mit restore.sh zurückgespielt.');
     const endung = zip ? 'zip' : 'portal';
     const { pfad } = await ordner();
-    const roh = String(req.headers['x-dateiname'] ?? `hochgeladen.${endung}`).replace(/[^\w.-]/g, '_').replace(/\.(portal|zip)$/i, '');
+    const roh = dateinameAusKopf(req.headers['x-dateiname'], `hochgeladen.${endung}`).replace(/[^\w.-]/g, '_').replace(/\.(portal|zip)$/i, '');
     let n = `${roh || 'hochgeladen'}.${endung}`;
     for (let i = 2; await fs.stat(path.join(pfad, n)).then(() => true, () => false); i++) n = `${roh || 'hochgeladen'}_${i}.${endung}`;
     await fs.writeFile(dateipfad(pfad, n), daten, { mode: 0o600 });

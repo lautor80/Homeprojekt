@@ -14,6 +14,7 @@ import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { AushangInhalt, bildUrl, STIL, type Stil } from './Aushang';
 import { DIALOG_BREITE } from '@core/geraet';
+import { dateiLesen } from '@core/datei';
 
 /**
  * Platzverwaltung → Reiter „Aushang“ (Recht tco.platz:aushang): Hinweise für „Platz buchen“ pflegen – Titel, Text, Bilder
@@ -38,7 +39,7 @@ const STAND: Record<Stand, { text: string; state: 'Positive' | 'Information' | '
 };
 const LEER = (heute: string): Form => ({ titel: '', text: '', stil: 'WARNUNG', gueltig_von: heute, gueltig_bis: null, rollen: [], anzeige: 'EINMAL', bestaetigen: false, aktiv: true, neue_bucher: false });
 const gewaehlt = (e: { detail: { items: unknown } }) => (e.detail.items as HTMLElement[]).map((i) => i.dataset.k ?? '').filter(Boolean);
-const leseDatei = (f: Blob) => new Promise<string>((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => err(r.error); r.readAsDataURL(f); });
+const leseDatei = dateiLesen;
 
 /** Foto im Browser auf höchstens 1600 px (lange Seite) verkleinern und als JPEG senden – kleine Bilder bleiben, wie sie sind */
 async function bildVorbereiten(f: File): Promise<{ dateiname: string; data: string }> {
