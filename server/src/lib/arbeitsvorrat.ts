@@ -8,13 +8,14 @@
  * Vorgabe: Jedes Ereignis, das jemand erledigen oder wissen muss, erscheint hier. Was heute noch fehlt, steht in
  * modules/tco/server/dashboard/ereignisquellen.ts und wird von server/test/arbeitsvorrat_absicherung.test.ts bewacht.
  */
+import crypto from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import { can } from '../auth.js';
 import { sql } from '../db.js';
 import { activeModules } from '../modules.js';
 import { EXPORT_JOB, dumpVeraltet, exportHinweis } from '../backup-export.js';
 import { dumps } from '../backup.js';
-import { hinweisAufgaben } from './hinweise.js';
+import { HINWEIS_GESEHEN, hinweisAufgaben, hinweisGesehen } from './hinweise.js';
 
 export interface Aufgabe {
   /** eindeutig über alle Module – beginnt mit einem Kürzel der Quelle (z. B. JT:, SCHADEN:, BACKUP_EXPORT) */
@@ -38,6 +39,11 @@ export interface Aufgabe {
   aktion?: { art: string; id: number };
   /** Unterpunkte (z. B. die einzelnen Buchungen zu „Heute n Hallenbuchungen“) */
   kinder?: Aufgabe[];
+  /**
+   * „als gelesen markieren“ (je Benutzer): setzt der Kern an jedem Eintrag, der kein Hinweis ist (Hinweise haben ihr
+   * „gesehen“). stand = Prüfsumme des Inhalts – ändert sich der Eintrag, erscheint er wieder.
+   */
+  gelesen?: { stand: string };
 }
 
 export interface AufgabenGruppe { modul: string; name: string; aufgaben: Aufgabe[] }
@@ -79,8 +85,92 @@ function absolut(modul: string, a: Aufgabe): Aufgabe {
   };
 }
 
+/** Hinweis mit eigenem „gesehen“ (core.hinweise) – dafür gibt es kein „gelesen“ je Benutzer */
+const istHinweis = (a: Aufgabe) => a.erledigen?.url === HINWEIS_GESEHEN;
+
+/** Prüfsumme des Inhalts: Titel, Text, Datum, Betrag und die Unterpunkte (neue Buchung → Eintrag erscheint wieder) */
+function stand(a: Aufgabe): string {
+  const teile = [a.titel, a.text, a.datum ?? '', a.betrag ?? '', ...(a.kinder ?? []).map((k) => `${k.key}=${stand(k)}`)];
+  return crypto.createHash('sha256').update(JSON.stringify(teile)).digest('hex').slice(0, 24);
+}
+
+/** „gelesen“ je Benutzer gibt es nur für angemeldete Personen, nicht für API-Schlüssel */
+const leser = (req: FastifyRequest): string | null => (req.user && !req.user.apiKey ? req.user.id : null);
+
+/**
+ * Gelesene Einträge des Benutzers ausblenden, die übrigen mit „gelesen“ versehen. Ein Eintrag, dessen Unterpunkte alle
+ * gelesen sind, entfällt ebenfalls. Unterpunkte eines Hinweises bleiben unberührt (sie haben ihr „gesehen“).
+ */
+function gelesenAnwenden(liste: Aufgabe[], gelesen: Map<string, string>): Aufgabe[] {
+  const out: Aufgabe[] = [];
+  for (const a of liste) {
+    if (istHinweis(a)) { out.push(a); continue; }
+    const s = stand(a);
+    if (gelesen.get(a.key) === s) continue;
+    if (a.kinder?.length) {
+      const kinder = gelesenAnwenden(a.kinder, gelesen);
+      if (!kinder.length) continue;
+      out.push({ ...a, kinder, gelesen: { stand: s } });
+    } else out.push({ ...a, gelesen: { stand: s } });
+  }
+  return out;
+}
+
+/** alle Schlüssel einer Liste samt Unterpunkten */
+const alleKeys = (l: Aufgabe[]): string[] => l.flatMap((a) => [a.key, ...alleKeys(a.kinder ?? [])]);
+
 /** Arbeitsvorrat des angemeldeten Benutzers über alle Anwendungen – Gruppen ohne Einträge entfallen */
 export async function arbeitsvorratLesen(req: FastifyRequest): Promise<AufgabenGruppe[]> {
+  const gruppen = await arbeitsvorratRoh(req);
+  const uid = leser(req);
+  if (!uid) return gruppen;
+  const rows = await sql`select key, stand from core.arbeitsvorrat_gelesen where user_id = ${uid}`;
+  const gelesen = new Map(rows.map((r) => [r.key as string, r.stand as string]));
+  // Markierungen zu Einträgen, die es nicht mehr gibt, abräumen – nicht, wenn eine Anwendung gerade nicht lesbar war
+  if (gelesen.size && !gruppen.some((g) => g.aufgaben.some((a) => a.key.startsWith('AV_FEHLER:')))) {
+    const da = new Set(alleKeys(gruppen.flatMap((g) => g.aufgaben)));
+    const weg = [...gelesen.keys()].filter((k) => !da.has(k));
+    if (weg.length) await sql`delete from core.arbeitsvorrat_gelesen where user_id = ${uid} and key = any(${weg})`;
+  }
+  return gruppen.map((g) => ({ ...g, aufgaben: gelesenAnwenden(g.aufgaben, gelesen) })).filter((g) => g.aufgaben.length > 0);
+}
+
+/** Einträge als gelesen markieren (je Benutzer) – ändert sich ein Eintrag später, erscheint er wieder */
+export async function gelesenMarkieren(req: FastifyRequest, eintraege: { key: string; stand: string }[]): Promise<number> {
+  const uid = leser(req);
+  if (!uid || !eintraege.length) return 0;
+  const keys = eintraege.map((e) => e.key);
+  const staende = eintraege.map((e) => e.stand);
+  await sql`insert into core.arbeitsvorrat_gelesen (user_id, key, stand)
+            select ${uid}::uuid, k, s from unnest(${keys}::text[], ${staende}::text[]) as t(k, s)
+            on conflict (user_id, key) do update set stand = excluded.stand, gelesen_am = now()`;
+  return eintraege.length;
+}
+
+/**
+ * „Alle als gelesen markieren“ auf der Startseite – für alle Anwendungen oder nur den Block einer Anwendung (modul).
+ * Hinweise werden „gesehen“ bestätigt (wie das Kästchen „alle gesehen“), alle übrigen Einträge für diesen Benutzer als
+ * gelesen markiert. Fachliche Erledigungen (freigeben, überwiesen …) löst das nicht aus – die Einträge sind nur ausgeblendet.
+ */
+export async function alleGelesen(req: FastifyRequest, modul?: string): Promise<number> {
+  const gruppen = (await arbeitsvorratLesen(req)).filter((g) => !modul || g.modul === modul);
+  let n = 0;
+  const markieren: { key: string; stand: string }[] = [];
+  const hinweise: Record<string, unknown>[] = [];
+  const sammeln = (l: Aufgabe[]) => {
+    for (const a of l) {
+      if (istHinweis(a)) { hinweise.push(a.erledigen!.body); continue; }
+      if (a.gelesen) markieren.push({ key: a.key, stand: a.gelesen.stand });
+    }
+  };
+  for (const g of gruppen) sammeln(g.aufgaben);
+  for (const b of hinweise) n += await hinweisGesehen(req, b as Parameters<typeof hinweisGesehen>[1]);
+  n += await gelesenMarkieren(req, markieren);
+  return n;
+}
+
+/** Arbeitsvorrat aller Anwendungen ohne Berücksichtigung von „gelesen“ */
+async function arbeitsvorratRoh(req: FastifyRequest): Promise<AufgabenGruppe[]> {
   const gruppen: AufgabenGruppe[] = [{ modul: 'core', name: 'Portal', aufgaben: await kernAufgaben(req) }];
   for (const m of activeModules()) {
     if (!m.arbeitsvorrat) continue;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Button } from '@ui5/webcomponents-react';
 import { api } from './api';
 import { ArbeitsvorratBaum, type Aufgabe } from './components/Arbeitsvorrat';
 import { enabledModules } from './modules';
@@ -60,12 +61,35 @@ export function StartArbeitsvorrat() {
     try { const r = await api.post<{ text?: string }>(a.erledigen.url, a.erledigen.body); toast(r.text ?? 'Erledigt.'); } catch (e) { toast((e as Error).message, 6000); }
     await laden();
   };
+  /** „gelesen“ am Eintrag: nur für mich ausblenden, bis sich der Eintrag ändert */
+  const gelesen = async (a: Aufgabe) => {
+    if (!a.gelesen) return;
+    const ohne = (l: Aufgabe[]): Aufgabe[] => l.filter((x) => x.key !== a.key).map((x) => (x.kinder ? { ...x, kinder: ohne(x.kinder) } : x));
+    setGruppen((g) => g.map((x) => ({ ...x, aufgaben: ohne(x.aufgaben) })));
+    try { await api.post('/api/arbeitsvorrat/gelesen', { key: a.key, stand: a.gelesen.stand }); } catch (e) { toast((e as Error).message, 6000); }
+    await laden();
+  };
+  /** „Alle als gelesen markieren“ – alle Anwendungen (ohne modul) oder der Block einer Anwendung */
+  const alleGelesen = async (modul?: string) => {
+    setGruppen((g) => (modul ? g.filter((x) => x.modul !== modul) : []));
+    try { const r = await api.post<{ text?: string }>('/api/arbeitsvorrat/alle-gelesen', modul ? { modul } : {}); toast(r.text ?? 'Als gelesen markiert.'); }
+    catch (e) { toast((e as Error).message, 6000); }
+    await laden();
+  };
   const module = enabledModules(me.modules);
+  const bloecke = gruppen.filter((g) => g.aufgaben.length);
   return (
     <>
-      {gruppen.filter((g) => g.aufgaben.length).map((g) => (
+      {bloecke.length > 1 && (
+        <div className="portal-av-alle">
+          <Button design="Transparent" icon="complete" onClick={() => alleGelesen()}>Alle Benachrichtigungen als gelesen markieren</Button>
+        </div>
+      )}
+      {bloecke.map((g) => (
         <ArbeitsvorratBaum key={g.modul} liste={g.aufgaben} titel={gruppen.length > 1 ? `Arbeitsvorrat ${g.name}` : 'Arbeitsvorrat'}
                            speicher={`portal.arbeitsvorrat.offen.${g.modul}`} onOeffnen={(a) => navigate(a.pfad)} onErledigen={erledigen} onNeuLaden={laden}
+                           onGelesen={gelesen}
+                           aktionen={<Button design="Transparent" icon="complete" tooltip={`Alle Einträge im Arbeitsvorrat ${g.name} als gelesen markieren`} onClick={() => alleGelesen(g.modul)}>Alle gelesen</Button>}
                            zusatz={module.find((m) => m.id === g.modul)?.arbeitsvorratZusatz} />
       ))}
     </>

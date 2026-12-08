@@ -205,7 +205,7 @@ flowchart LR
 | clubhaus | 24 |
 | core:admin | 17 |
 | core:apikeys | 6 |
-| core:arbeitsvorrat | 2 |
+| core:arbeitsvorrat | 4 |
 | core:audit | 3 |
 | core:auth | 7 |
 | core:backup | 15 |

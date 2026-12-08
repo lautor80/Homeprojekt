@@ -784,7 +784,9 @@ ui5-busy-indicator { max-width: 100%; }
 .portal-av__inhalt { min-width: 0; }
 .portal-av__titel { font-weight: bold; overflow-wrap: anywhere; }
 .portal-av__text { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); overflow-wrap: anywhere; }
-.portal-av__datum { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); white-space: nowrap; }
+.portal-av__datum { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); white-space: nowrap; display: flex; align-items: center; gap: 0.25rem; }
+/* Startseite: „Alle Benachrichtigungen als gelesen markieren“ über den Blöcken */
+.portal-av-alle { display: flex; justify-content: flex-end; margin-bottom: 0.5rem; }
 .portal-av__pfeil { color: var(--sapContent_IconColor); width: 0.875rem; }
 /* Baumdarstellung: Gruppe je Rolle mit Anzahl, Einträge eingerückt über die ganze Breite */
 .portal-av > [role='treeitem'] { border-bottom: 1px solid var(--sapList_BorderColor); display: block; width: 100%; }

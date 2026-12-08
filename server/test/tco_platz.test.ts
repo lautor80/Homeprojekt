@@ -1166,7 +1166,9 @@ test('Halle verschlossen (#11): Hinweis ohne Hallenschlüssel, Push und Arbeitsv
   const tcoGruppe = start.body.gruppen.find((g: any) => g.modul === 'tco');
   assert.equal(tcoGruppe.name, 'TC Oberthal');
   const hwStart = tcoGruppe.aufgaben.find((a: any) => a.key === hw.key);
-  assert.deepEqual(hwStart, { ...hw, erledigen: { ...hw.erledigen, url: '/api/m/tco/dashboard/arbeitsvorrat/halle-geklaert' } });
+  // auf der Startseite zusätzlich „gelesen“ (je Benutzer ausblenden, #232)
+  assert.match(hwStart.gelesen?.stand ?? '', /^[0-9a-f]{24}$/);
+  assert.deepEqual(hwStart, { ...hw, gelesen: hwStart.gelesen, erledigen: { ...hw.erledigen, url: '/api/m/tco/dashboard/arbeitsvorrat/halle-geklaert' } });
   assert.deepEqual(tcoGruppe.aufgaben.find((a: any) => a.key === 'HALLE_HEUTE').kinder.map((k: any) => k.key), heute.kinder.map((k: any) => k.key));
   assert.equal((await bert('POST', '/api/m/tco/dashboard/arbeitsvorrat/halle-geklaert', hw.erledigen.body)).status, 403);
   assert.equal((await admin('POST', '/api/m/tco/dashboard/arbeitsvorrat/halle-geklaert', { bid: 'gibtsnicht', datum: d })).status, 404);
