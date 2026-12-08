@@ -20,6 +20,9 @@ import '../jt/meine.css';
 import './platz.css';
 import { AboBewerbung } from './AboBewerbung';
 import { AushangInPlatzBuchen } from './Aushang';
+import { PlatzSperreDialog } from './PlatzSperre';
+import { FreieZeitDialog, MeineVormerkungen, VormerkDialog } from './Frei';
+import { heute as isoHeute } from '@core/datum';
 import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 // Farben der Preise wie im Wochenplan der Hallenpreise (portal-hpw__f0 … f4)
 import '../hallenpreise.css';
@@ -69,6 +72,8 @@ interface Tag {
   personen?: { adrnr: string; name: string; ich: boolean; rechnung: string }[];
   /** Admin/Hallenwart (tco.platzbuchung:verwalten, #11): Namen sehen, für andere buchen, Training & Co. eintragen */
   rechte?: { verwalten: boolean };
+  /** belegte Zeit vormerken („Sag mir, wenn frei wird“) – false, wenn der Verein die Nachricht abgeschaltet hat */
+  vormerken?: boolean;
 }
 
 /** Preisklassen für die Legende: je Preis einmal, in der Reihenfolge und mit den Farben der Hallenpreise */
@@ -99,7 +104,6 @@ interface Entwurf { bid?: string; platz_id: number; datum: string; von: string; 
 
 export const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 export const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-const isoHeute = () => new Date().toLocaleDateString('sv-SE');
 export function tagPlus(iso: string, n: number) {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -200,6 +204,9 @@ export function PlatzBuchen() {
   const [preisliste, setPreisliste] = useState(false);
   const [aboOffen, setAboOffen] = useState<string | null>(null);
   const [aboStorno, setAboStorno] = useState<{ abo: Abo; t: AboTermin } | null>(null);
+  const [sperre, setSperre] = useState(false);
+  const [suche, setSuche] = useState(false);
+  const [vormerk, setVormerk] = useState<{ p: TagPlatz; b: Belegt } | null>(null);
 
   const fehler = (e: unknown) => { const x = e as { status?: number; message: string }; if (x.status === 403) setKein(x.message); else setError(x.message); };
   const tagLaden = (d = datum) => api.get<Tag>(`${PB}/tag?datum=${d}`).then(setTag).catch(fehler);
@@ -251,6 +258,8 @@ export function PlatzBuchen() {
                   <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={datum} style={{ width: '9.5rem' }}
                               onChange={(e) => e.detail.valid && e.detail.value && setDatum(e.detail.value)} />
                   {datum !== isoHeute() && <Button design="Transparent" onClick={() => setDatum(isoHeute())}>Heute</Button>}
+                  <Button design="Transparent" icon="search" tooltip="Freie Zeit in den nächsten Tagen suchen" onClick={() => setSuche(true)}>Freie Zeit suchen</Button>
+                  {verwalten && !!tag?.plaetze.length && <Button design="Transparent" icon="locked" tooltip="Plätze sperren (z. B. Regen) – Buchungen werden abgesagt, die Buchenden benachrichtigt" onClick={() => setSperre(true)}>Sperren</Button>}
                 </div>
               </div>
               <Button icon="navigation-right-arrow" design="Transparent" tooltip="Folgetag" onClick={() => setDatum(tagPlus(datum, 1))} />
@@ -302,7 +311,8 @@ export function PlatzBuchen() {
             {tag && plaetze.length > 0 && (
               <Kalender tag={tag} plaetze={plaetze} preiszonen={zonen} namen={verwalten}
                         onFrei={(p, von) => setEntwurf({ platz_id: p.id, datum: tag.datum, von, dauer: p.dauer_min, text: '' })}
-                        onEigen={(p, b) => b.bid && b.aenderbar && bearbeiten({ bid: b.bid, datum: tag.datum, von: b.von, bis: b.bis, text: b.text ?? null }, p.id)} />
+                        onEigen={(p, b) => b.bid && b.aenderbar && bearbeiten({ bid: b.bid, datum: tag.datum, von: b.von, bis: b.bis, text: b.text ?? null }, p.id)}
+                        onBelegt={tag.vormerken && !verwalten ? (p, b) => setVormerk({ p, b }) : undefined} />
             )}
           </>
         )}
@@ -321,6 +331,9 @@ export function PlatzBuchen() {
                 <SegmentedButtonItem data-k="kommend" selected={zeitraum === 'kommend'}>Kommend</SegmentedButtonItem>
                 <SegmentedButtonItem data-k="vergangen" selected={zeitraum === 'vergangen'}>Vergangen</SegmentedButtonItem>
               </SegmentedButton>
+              {/* alle kommenden Termine (Einzel und Abo) als Kalenderdatei – das Handy bietet „Alle hinzufügen“ an */}
+              {art !== 'rechnung' && <Button design="Transparent" icon="appointment-2" onClick={() => { window.location.href = `${PB}/kalender.ics`; }}
+                                             tooltip="Alle kommenden Buchungen in den Kalender des Handys oder in Outlook übernehmen">In Kalender übernehmen</Button>}
             </div>
             {art === 'rechnung' && (!rechnungen ? <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} /> : (
               <>
@@ -345,6 +358,7 @@ export function PlatzBuchen() {
               </>
             ))}
             {art !== 'rechnung' && !meine && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}
+            {meine && art === 'einzel' && zeitraum === 'kommend' && <MeineVormerkungen />}
             {meine && art === 'einzel' && (
               <Section title="Einzelbuchungen" count={meine.einzel.length} flush>
                 {meine.einzel.length ? (
@@ -451,6 +465,12 @@ export function PlatzBuchen() {
         )}
       </div>
 
+      {suche && <FreieZeitDialog arten={[...arten] as ('HALLE' | 'FREI')[]} onClose={() => setSuche(false)}
+                                 onWahl={(t, dauer) => { setSuche(false); setAnsicht('kalender'); setDatum(t.datum); setEntwurf({ platz_id: t.platz_id, datum: t.datum, von: t.von, dauer, text: '' }); }} />}
+      {vormerk && tag && <VormerkDialog platz={vormerk.p.name} platzId={vormerk.p.id} art={vormerk.p.art} datum={tag.datum} von={vormerk.b.von} bis={vormerk.b.bis}
+                                        onClose={() => setVormerk(null)} />}
+      {sperre && tag && <PlatzSperreDialog verwalten plaetze={tag.plaetze} datum={datum} onClose={() => setSperre(false)}
+                                           onFertig={(text) => { setSperre(false); toast(text, 6000); tagLaden(); }} />}
       {preisliste && <PreislisteDialog datum={datum} onClose={() => setPreisliste(false)} />}
       {rgPdf && <PdfDialog url={`${PB}/rechnungen/${encodeURIComponent(rgPdf.rgnr)}/pdf`} title={`Rechnung ${rgPdf.rgnr}`} filename={`Rechnung_${rgPdf.rgnr}.pdf`} onClose={() => setRgPdf(null)} />}
       {aboStorno && (
@@ -556,7 +576,7 @@ function PreislisteDialog({ datum, onClose }: { datum: string; onClose: () => vo
 
 // ---------------------------------------------------------------- Tageskalender: Plätze × Uhrzeit
 const REM_JE_STD = 3.5;
-export function Kalender({ tag, plaetze, onFrei, onEigen, onKopieren, onDetails, admin, preiszonen, namen }: {
+export function Kalender({ tag, plaetze, onFrei, onEigen, onBelegt, onKopieren, onDetails, admin, preiszonen, namen }: {
   tag: { datum: string; heute?: string; jetzt?: string }; plaetze: TagPlatz[];
   onFrei?: (p: TagPlatz, von: string) => void; onEigen?: (p: TagPlatz, b: Belegt) => void; admin?: boolean;
   /**
@@ -564,6 +584,8 @@ export function Kalender({ tag, plaetze, onFrei, onEigen, onKopieren, onDetails,
    * (noch kein Abo, nur der Abo-Wunsch) öffnen schon mit einem Klick die Details.
    */
   onDetails?: (p: TagPlatz, b: Belegt) => void;
+  /** Platz buchen: belegte Zeit (fremde Buchung, Training, Sperre) antippen – vormerken („Sag mir, wenn frei wird“) */
+  onBelegt?: (p: TagPlatz, b: Belegt) => void;
   /** Platzverwaltung (#11): Kopier-Knopf je Buchung bzw. Belegung */
   onKopieren?: (p: TagPlatz, b: Belegt) => void;
   /** Admin/Hallenwart in „Platz buchen“: Namen fremder Buchungen, Training & Co. farbig (#11) */
@@ -577,7 +599,7 @@ export function Kalender({ tag, plaetze, onFrei, onEigen, onKopieren, onDetails,
   useEffect(() => () => { if (klickZeit.current) window.clearTimeout(klickZeit.current); }, []);
   const blockKlick = (ev: { detail: number }, p: TagPlatz, b: Belegt, klickbar: boolean) => {
     if (klickZeit.current) { window.clearTimeout(klickZeit.current); klickZeit.current = null; }
-    if (!onDetails) { if (klickbar) onEigen?.(p, b); return; }
+    if (!onDetails) { if (klickbar) (b.eigen || admin || !onBelegt ? onEigen : onBelegt)?.(p, b); return; }
     if (ev.detail >= 2 || !klickbar) { onDetails(p, b); return; }
     // Tastatur (detail 0): sofort
     if (ev.detail === 0) { onEigen?.(p, b); return; }
@@ -675,7 +697,8 @@ export function Kalender({ tag, plaetze, onFrei, onEigen, onKopieren, onDetails,
                 const cls = (b.fest ? (admin || namen ? `portal-pb__block--training${b.fest.art === 'SPERRE' ? ' portal-pb__block--sperre' : b.fest.art === 'SCHNUPPER' ? ' portal-pb__block--schnupper' : ''}` : 'portal-pb__block--belegt') : b.eigen ? 'portal-pb__block--eigen' : b.reserviert ? 'portal-pb__block--reserviert' : admin ? `portal-pb__block--admin${b.art === 'Abo' ? ' portal-pb__block--abo' : ''}` : 'portal-pb__block--belegt')
                   + (alt ? ' portal-pb__block--vorbei' : '');
                 // Platzverwaltung: Buchungen und Belegungen (Training & Co.) anklickbar – ändern, kopieren, stornieren (#11)
-                const klickbar = !b.reserviert && (b.fest ? admin && !!b.fest.id && !!onEigen : (b.eigen && b.aenderbar && !alt) || (admin && !!b.bid));
+                const klickbar = (!b.reserviert && (b.fest ? admin && !!b.fest.id && !!onEigen : (b.eigen && b.aenderbar && !alt) || (admin && !!b.bid)))
+                  || (!!onBelegt && !admin && !b.eigen && !alt);
                 const kopierbar = !!onKopieren && !b.reserviert && (!!b.bid || !!b.fest);
                 // Details (Platzverwaltung): Buchungen und Abo-Reservierungen
                 const details = !!onDetails && (!!b.bid || !!b.wunsch);

@@ -258,6 +258,12 @@ export const MAILTEXTE: MailtextDef[] = [
     platzhalter: { Betreff: 'Betreff der Benachrichtigung', Name: 'Name des Abonnenten bzw. Interessenten', Nachricht: 'Text der Benachrichtigung', Portal: 'Zeile „Zum Portal: …“ (leer ohne Portal-Adresse)' },
     pflicht: ['Nachricht'], standard: (v) => ({ betreff: '{Betreff}', text: `Hallo {Name},\n\n{Nachricht}\n\n{Portal}\n\nSportliche Grüße\n${v.name}` }),
   },
+  {
+    schluessel: 'platz.nachricht', bereich: 'Tennishalle', name: 'Platz buchen: Rahmen der Benachrichtigungen (Anrede und Gruß)',
+    wann: 'Platz buchen: Bestätigung, Erinnerung, Absage oder Verlegung durch den Verein – ob und wann, steht unter „Platzbuchung: Benachrichtigungen“; die Nachricht selbst gibt der Anlass vor',
+    platzhalter: { Betreff: 'Betreff der Benachrichtigung', Name: 'Name des Buchenden', Nachricht: 'Text der Benachrichtigung', Portal: 'Zeile „Zum Portal: …“ (leer ohne Portal-Adresse)' },
+    pflicht: ['Nachricht'], standard: (v) => ({ betreff: '{Betreff}', text: `Hallo {Name},\n\n{Nachricht}\n\n{Portal}\n\nSportliche Grüße\n${v.name}` }),
+  },
   // ---- Finanzen (zuwendung/routes.ts)
   {
     schluessel: 'zuwendung.bestaetigung', bereich: 'Finanzen', name: 'Zuwendungsbestätigung', wann: 'Zuwendungsbestätigungen → per E-Mail senden (einzeln und im Jahreslauf); die Bestätigung hängt als PDF an',

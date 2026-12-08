@@ -45,6 +45,9 @@ import { paperless, plAktiv } from '../verein.js';
 import { positionenLesen } from '../halle/daten.js';
 import { rechnungsBaum } from './rechnungsbaum.js';
 import { buchungDetails } from './details.js';
+import { absageMelden, benachrichtigungSchema, bestaetigen as buchungBestaetigen, cfgLesen as benachrichtigungLesen, cfgSichern as benachrichtigungSichern, KANAELE, meineIcs, still } from './benachrichtigung.js';
+import { sperren as platzSperren, sperreVorschau } from './sperre.js';
+import { freieZeiten, freiPruefen, vormerken, vormerkungenLesen, vormerkungLoeschen } from './frei.js';
 import { buchungssperreLesen } from '../mahnung/lauf.js';
 import { sperrText, sperrTextZahler } from '../mahnung/logik.js';
 
@@ -480,6 +483,16 @@ export async function platzRoutes(app: FastifyInstance) {
   });
 
   // ------------------------------------------------------------------ Platz buchen (eigene Buchungen)
+  /**
+   * „Sag mir, wenn frei wird“ (frei.ts): Nach allem, was eine Zeit frei machen kann – Storno, Verlegung, Abo-Ende, abgesagtes
+   * oder gelöschtes Training –, die Vormerkungen gleich prüfen (sonst spätestens der Job tco.platz.frei). Eine Stelle für alle Wege.
+   */
+  app.addHook('onResponse', async (req, reply) => {
+    if (reply.statusCode >= 300 || !/\/platz\/(buchungen|admin\/(storno|abos\/|buchung\/|feste))/.test(req.routeOptions?.url ?? '')) return;
+    // neue Buchungen machen nichts frei: nur Ändern, Löschen und die Storno-/Absage-Aktionen
+    if (req.method === 'PUT' || req.method === 'DELETE' || (req.method === 'POST' && /(storno|beenden|ausfall)$/.test(req.routeOptions?.url ?? ''))) still(() => freiPruefen(DB));
+  });
+
   app.get('/platz/tag', buchen, async (req) => {
     const i = await ich(req);
     const q = z.object({ datum }).parse(req.query);
@@ -490,6 +503,8 @@ export async function platzRoutes(app: FastifyInstance) {
       // für wen sich buchen lässt: ich und meine Familie – mit dem Namen, an den die Rechnung geht (Person oder ihr abweichender Zahler)
       personen: await buchungsPersonen(DB, i),
       rechte: { verwalten },
+      // belegte Zeit vormerken („Sag mir, wenn frei wird“) – aus, wenn der Verein die Nachricht abgeschaltet hat
+      vormerken: (await benachrichtigungLesen(DB)).frei !== 'aus',
       // Buchungssperre aus dem Mahnwesen (nur Hallenplätze)
       buchungssperre: await hallenSperre(i, null),
       // Halle verschlossen (#11): Hinweis, wenn am Tag kein Hallenschlüssel ausgegeben ist
@@ -548,6 +563,34 @@ export async function platzRoutes(app: FastifyInstance) {
      where (${entwurf} or status <> '1') and (adrnr = ${i.adrnr} or (${i.kunde} <> '' and upper(trim(kunde)) = ${i.kunde}))
        ${rgnr ? DB`and rgnr_txt = ${rgnr}` : DB``}
      order by jahr desc, rgnr desc`;
+  // ------------------------------------------------------------------ Vormerken und freie Zeit suchen (frei.ts)
+  const zeit = z.string().regex(/^\d{2}:\d{2}$/);
+  app.get('/platz/vormerkungen', buchen, async (req) => ({ liste: await vormerkungenLesen(DB, (await ich(req)).benutzerId) }));
+  app.post('/platz/vormerkungen', buchen, async (req) => {
+    const i = await ich(req);
+    const e = z.object({ platz_id: z.coerce.number().int().positive(), datum, von: zeit, bis: zeit, jeder_platz: z.boolean().default(false) }).parse(req.body);
+    return { text: await change(req, (tx) => vormerken(tx, i, e), { action: 'PLATZ_VORMERKEN', reason: `${e.datum} ${e.von}–${e.bis}` }) };
+  });
+  app.delete('/platz/vormerkungen/:id', buchen, async (req) => {
+    const i = await ich(req);
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    return { text: await change(req, (tx) => vormerkungLoeschen(tx, i.benutzerId, id), { action: 'PLATZ_VORMERKEN', reason: `löschen ${id}` }) };
+  });
+  app.post('/platz/suche', buchen, async (req) => {
+    await ich(req);
+    const e = z.object({
+      ab: datum, tage: z.coerce.number().int().min(1).max(31).default(7), wochentage: z.string().regex(/^[1-7]{0,7}$/).default(''),
+      zeit_von: zeit, zeit_bis: zeit, dauer: z.coerce.number().int().min(15).max(480), art: z.enum(['ALLE', 'HALLE', 'FREI']).default('ALLE'),
+    }).parse(req.body);
+    return freieZeiten(DB, e);
+  });
+
+  /** alle kommenden eigenen Termine als Kalenderdatei („In Kalender übernehmen“) */
+  app.get('/platz/kalender.ics', buchen, async (req, reply) => {
+    const i = await ich(req);
+    return reply.type('text/calendar; charset=utf-8').header('content-disposition', 'attachment; filename="Platzbuchungen.ics"').send(await meineIcs(DB, i));
+  });
+
   app.get('/platz/rechnungen', buchen, async (req) => {
     const i = await ich(req);
     const v = await vereinLesen();
@@ -654,8 +697,10 @@ export async function platzRoutes(app: FastifyInstance) {
     if (pl?.art === 'HALLE' && !(await hatSchluessel(DB, i.adrnr, e.datum))) {
       // … und der Hallenwart erfährt es sofort aufs Handy (nicht der Buchende selbst, falls er das Recht hat)
       pushStill(() => pushAnRecht(P_PLATZ.verwalten, PUSH.aufsperren, aufsperrenNachricht(i.name, e.datum, e.von, e.bis), req.user?.id));
+      still(() => buchungBestaetigen(DB, { bid: r.bid, datum: e.datum }, 'neu'));
       return { ...r, hinweis: HALLE_HINWEIS };
     }
+    still(() => buchungBestaetigen(DB, { bid: r.bid, datum: e.datum }, 'neu'));
     return r;
   });
 
@@ -663,20 +708,26 @@ export async function platzRoutes(app: FastifyInstance) {
     const i = await ich(req);
     const { bid } = z.object({ bid: z.string().min(1) }).parse(req.params);
     const e = buchung.parse(req.body);
-    return { text: await change(req, (tx) => einzelAendern(tx, i, bid, e), { action: 'PLATZ_AENDERN', reason: bid }) };
+    const text = await change(req, (tx) => einzelAendern(tx, i, bid, e), { action: 'PLATZ_AENDERN', reason: bid });
+    still(() => buchungBestaetigen(DB, { bid, datum: e.datum }, 'geaendert'));
+    return { text };
   });
 
   app.delete('/platz/buchungen/:bid', buchen, async (req) => {
     const i = await ich(req);
     const { bid } = z.object({ bid: z.string().min(1) }).parse(req.params);
-    return { text: await change(req, (tx) => einzelStornieren(tx, i, bid), { action: 'PLATZ_STORNO', reason: bid }) };
+    const text = await change(req, (tx) => einzelStornieren(tx, i, bid), { action: 'PLATZ_STORNO', reason: bid });
+    still(() => buchungBestaetigen(DB, { bid }, 'storniert'));
+    return { text };
   });
 
   /** #83: einzelnen Termin eines eigenen Abos mit Einzelabrechnung stornieren (Abo bleibt) */
   app.delete('/platz/buchungen/:bid/termine/:datum', buchen, async (req) => {
     const i = await ich(req);
     const { bid, datum } = z.object({ bid: z.string().min(1), datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(req.params);
-    return { text: await change(req, (tx) => aboTerminStornieren(tx, i, bid, datum), { action: 'PLATZ_STORNO', reason: `Abo ${bid} ${datum}` }) };
+    const text = await change(req, (tx) => aboTerminStornieren(tx, i, bid, datum), { action: 'PLATZ_STORNO', reason: `Abo ${bid} ${datum}` });
+    still(() => buchungBestaetigen(DB, { bid, datum }, 'storniert'));
+    return { text };
   });
 
   // ------------------------------------------------------------------ Platz buchen für Admin/Hallenwart (#11)
@@ -720,6 +771,21 @@ export async function platzRoutes(app: FastifyInstance) {
   };
   app.post('/platz/verwalten/buchung', verwalten, async (req) => fuerBuchen(req));
   app.post('/platz/verwalten/belegung', verwalten, async (req) => festEintragen(req));
+  // Plätze sperren (Regen, Platzpflege): Sperrzeit eintragen, Buchungen stornieren, Buchende benachrichtigen (sperre.ts)
+  const sperreEingabe = z.object({
+    plaetze: z.array(z.coerce.number().int().positive()).min(1).max(50), datum_von: datum, datum_bis: datum,
+    von: z.string().regex(/^\d{2}:\d{2}$/), bis: z.string().regex(/^\d{2}:\d{2}$/), grund: z.string().trim().max(200),
+  });
+  const sperreAusfuehren = async (req: FastifyRequest) => {
+    const e = sperreEingabe.parse(req.body);
+    const r = await change(req, (tx) => platzSperren(tx, e), { action: 'PLATZ_SPERRE', reason: `${e.datum_von}–${e.datum_bis} ${e.von}–${e.bis}: ${e.grund}` });
+    still(() => absageMelden(DB, r.storniert, { grund: e.grund }));
+    return { text: r.text, storniert: r.storniert.length };
+  };
+  app.post('/platz/verwalten/sperre/vorschau', verwalten, async (req) => sperreVorschau(DB, sperreEingabe.parse(req.body)));
+  app.post('/platz/verwalten/sperre', verwalten, async (req) => sperreAusfuehren(req));
+  app.post('/platz/admin/sperre/vorschau', admin, async (req) => sperreVorschau(DB, sperreEingabe.parse(req.body)));
+  app.post('/platz/admin/sperre', admin, async (req) => sperreAusfuehren(req));
   // Platzverwaltung → Belegung: freie Zeit anklicken und direkt eintragen (#11)
   app.post('/platz/admin/buchung', admin, async (req) => fuerBuchen(req));
   app.post('/platz/admin/belegung', admin, async (req) => festEintragen(req));
@@ -728,7 +794,9 @@ export async function platzRoutes(app: FastifyInstance) {
   app.put('/platz/admin/buchung/:bid', admin, async (req) => {
     const { bid } = z.object({ bid: z.string().min(1) }).parse(req.params);
     const e = zielTermin.parse(req.body);
-    return { text: await change(req, (tx) => verwaltungAendern(tx, bid, e.alt_datum, e), { action: 'PLATZ_AENDERN', reason: `${bid} ${e.alt_datum} → ${e.datum} ${e.von}–${e.bis}` }) };
+    const text = await change(req, (tx) => verwaltungAendern(tx, bid, e.alt_datum, e), { action: 'PLATZ_AENDERN', reason: `${bid} ${e.alt_datum} → ${e.datum} ${e.von}–${e.bis}` });
+    still(() => absageMelden(DB, [{ bid, datum: e.datum }], { verlegt: true }));
+    return { text };
   });
   app.post('/platz/admin/buchung/:bid/kopie', admin, async (req) => {
     const { bid } = z.object({ bid: z.string().min(1) }).parse(req.params);
@@ -837,7 +905,9 @@ export async function platzRoutes(app: FastifyInstance) {
 
   app.post('/platz/admin/storno', admin, async (req) => {
     const e = z.object({ bid: z.string().min(1), datum, grund: z.string().trim().max(500).nullish() }).parse(req.body);
-    return { text: await change(req, (tx) => verwaltungStornieren(tx, e.bid, e.datum, e.grund), { action: 'PLATZ_STORNO', reason: e.grund ? `${e.bid}: ${e.grund}` : e.bid }) };
+    const text = await change(req, (tx) => verwaltungStornieren(tx, e.bid, e.datum, e.grund), { action: 'PLATZ_STORNO', reason: e.grund ? `${e.bid}: ${e.grund}` : e.bid });
+    still(() => absageMelden(DB, [{ bid: e.bid, datum: e.datum }], { grund: e.grund }));
+    return { text };
   });
 
   app.get('/platz/admin/abos', admin, async () => abosLesen(DB));
@@ -852,7 +922,10 @@ export async function platzRoutes(app: FastifyInstance) {
   app.post('/platz/admin/abos/:bid/beenden', admin, async (req) => {
     const { bid } = z.object({ bid: z.string().min(1) }).parse(req.params);
     const { ab, grund } = z.object({ ab: datum.default(() => addTage(jetzt().datum, 1)), grund: z.string().trim().max(500).nullish() }).parse(req.body ?? {});
-    return { text: await change(req, (tx) => aboBeenden(tx, bid, ab, grund), { action: 'PLATZ_ABO_ENDE', reason: grund ? `${bid}: ${grund}` : bid }) };
+    const keys = (await DB`select bid, datum::text as datum from tco.bookings where bid = ${bid} and status = '3' and datum >= ${ab}`) as unknown as { bid: string; datum: string }[];
+    const text = await change(req, (tx) => aboBeenden(tx, bid, ab, grund), { action: 'PLATZ_ABO_ENDE', reason: grund ? `${bid}: ${grund}` : bid });
+    still(() => absageMelden(DB, keys, { grund }));
+    return { text };
   });
 
   /** Abos → „Termine“: Termine einer Serie und einzelnen Termin stornieren (Recht tco.platz:abotermine, Funktion tco.platz.abotermine) */
@@ -864,11 +937,20 @@ export async function platzRoutes(app: FastifyInstance) {
   app.post('/platz/admin/abos/:bid/termine/storno', aboTermine, async (req) => {
     const { bid } = z.object({ bid: z.string().min(1).max(40) }).parse(req.params);
     const e = z.object({ datum, grund: z.string().trim().max(500).nullish() }).parse(req.body);
-    return { text: await change(req, (tx) => aboTerminVerwaltungStornieren(tx, bid, e.datum, e.grund),
-      { action: 'PLATZ_STORNO', reason: `Abo ${bid} ${e.datum}${e.grund ? `: ${e.grund}` : ''}` }) };
+    const text = await change(req, (tx) => aboTerminVerwaltungStornieren(tx, bid, e.datum, e.grund),
+      { action: 'PLATZ_STORNO', reason: `Abo ${bid} ${e.datum}${e.grund ? `: ${e.grund}` : ''}` });
+    still(() => absageMelden(DB, [{ bid, datum: e.datum }], { grund: e.grund }));
+    return { text };
   });
 
   app.get('/platz/admin/benutzer', admin, async () => benutzerListe(DB));
+
+  // ------------------------------------------------------------------ Benachrichtigungen (Einstellungen → TC Oberthal)
+  app.get('/platz/admin/benachrichtigung', admin, async () => ({ cfg: await benachrichtigungLesen(DB), kanaele: KANAELE }));
+  app.put('/platz/admin/benachrichtigung', admin, async (req) => {
+    const c = benachrichtigungSchema.parse(req.body);
+    return { text: await change(req, (tx) => benachrichtigungSichern(tx, c), { action: 'PLATZ_CFG' }) };
+  });
 
   // ------------------------------------------------------------------ Serienbuchung (Hallenwart)
   const serie = { preHandler: requireAuth(P_PLATZ.serie) };

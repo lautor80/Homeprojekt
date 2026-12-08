@@ -58,6 +58,7 @@ const Mahnwesen = nachSeite(() => import('./mahnung/Mahnwesen'), 'Mahnwesen');
 const Datenauskunft = nachSeite(() => import('./datenauskunft/Datenauskunft'), 'Datenauskunft');
 const DatenauskunftKapitel = nachSeite(() => import('./datenauskunft/Datenauskunft'), 'DatenauskunftKapitel');
 const VorstandKapitel = nachSeite(() => import('./vorstand/Einstellungen'), 'VorstandKapitel');
+const PlatzBenachrichtigungKapitel = nachSeite(() => import('./platz/Benachrichtigungen'), 'PlatzBenachrichtigungKapitel');
 const Datenquellen = nachSeite(() => import('./werte/Datenquellen'), 'Datenquellen');
 
 // Seiten der Apps: erst beim Öffnen geladen (web/src/nachladen.ts) – nur Komponenten, die ausschließlich als Route dienen
@@ -198,6 +199,7 @@ const mod: WebModule = {
   einstellungen: [
     { id: 'verein', text: 'Verein und Bank', icon: 'group', permission: 'tco.stammdaten:edit', component: VereinTab },
     { id: 'tennishalle', text: 'Tennishalle', icon: 'building', permission: 'tco.stammdaten:edit', component: VereinHalle },
+    { id: 'platzbuchung', text: 'Platzbuchung: Benachrichtigungen', icon: 'bell', permission: 'tco.platz:admin', component: PlatzBenachrichtigungKapitel },
     { id: 'finanzen', text: 'Finanzen', icon: 'loan', permission: 'tco.stammdaten:edit', component: VereinFinanzen },
     // Übersicht über alle Kapitel: welcher Vorgang bebucht welches Konto (#232, E4)
     { id: 'kontenfindung', text: 'Kontenfindung', icon: 'accounting-document-verification', permission: 'tco.stammdaten:edit|tco.soll:glaeubiger|tco.clubhaus:display|tco.verzehr:display|tco.schluessel:admin|tco.gutschein:display|tco.onlinezahlung:admin', component: Kontenfindung },
