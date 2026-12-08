@@ -1,0 +1,131 @@
+/* ---------------------------------------------------------------------------
+   Saisonale Gestaltung (web/src/saison.ts, shell/Saison.tsx)
+   Nur Kopfleiste und Band der Startseite – Tabellen, Formulare und Apps bleiben im Fiori-Standard.
+   Farben je Motiv als Variablen; Hintergründe mischen mit den Theme-Farben, damit Hell und Dunkel passen.
+   --------------------------------------------------------------------------- */
+.portal-saison--winter      { --saison-a: #9cc8ec; --saison-b: #e4f1fb; --saison-linie: #7fb3dc; }
+.portal-saison--weihnachten { --saison-a: #1f5a45; --saison-b: #e9f3ee; --saison-linie: #E2701F; }
+.portal-saison--fruehling   { --saison-a: #8fcf6a; --saison-b: #f1f9e9; --saison-linie: #6fb84a; }
+.portal-saison--sommer      { --saison-a: #E2701F; --saison-b: #fdf1e4; --saison-linie: #E2701F; }
+.portal-saison--herbst      { --saison-a: #c8501e; --saison-b: #fbeee2; --saison-linie: #b8862a; }
+
+/* Lichterkette: eigener schmaler Streifen oben im Inhaltsbereich, rollt mit – verdeckt keine (festen) Seitentitel */
+.portal-saison-kopf:has(.portal-saison-kette) { position: relative; height: 24px; }
+
+/* Kopf: Leiste ohne eigene Höhe ganz oben im Inhaltsbereich, bleibt beim Rollen stehen, fängt keine Klicks ab */
+.portal-saison-kopf {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: visible;
+}
+.portal-saison-linie {
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--saison-linie) 15%, var(--saison-linie) 85%, transparent);
+  opacity: 0.8;
+}
+.portal-saison-kopf__rahmen { position: absolute; inset: 0 0 auto 0; height: 30px; overflow: hidden; }
+.portal-saison-kette { display: block; max-width: none; }
+.portal-saison-kette__draht { fill: none; stroke: #3b2a1a; stroke-width: 1.5; opacity: 0.85; }
+[data-portal-theme='dunkel'] .portal-saison-kette__draht { stroke: #8a7a68; }
+.portal-saison-kette__fassung { fill: #4a4a4a; }
+.portal-saison-kette__birne { animation: portal-saison-glimm var(--fd, 1.6s) ease-in-out var(--fv, 0s) infinite alternate; }
+@keyframes portal-saison-glimm { from { opacity: 0.45; } to { opacity: 1; } }
+
+/* Startseite: Band hinter Begrüßung und Datum */
+.portal-saison-band {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 7.5rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: var(--sapTile_BorderCornerRadius, 1rem);
+  background:
+    radial-gradient(60rem 14rem at 100% 0%, color-mix(in srgb, var(--saison-a) 35%, transparent), transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, var(--saison-b) 85%, var(--sapTile_Background, #fff)), var(--sapTile_Background, #fff));
+  box-shadow: var(--sapContent_Shadow0);
+}
+/* Begrüßung, Gruß und Datum links untereinander – rechts bleibt Platz für das Motiv
+   (doppelte Klasse: gilt vor dem Kopf der Startseite in styles.css, egal in welcher Reihenfolge die Dateien laden) */
+.portal-saison-band.portal-saison-band {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+.portal-saison-band__rest { padding-right: min(14rem, 40%); }
+[data-portal-theme='dunkel'] .portal-saison-band {
+  background:
+    radial-gradient(60rem 14rem at 100% 0%, color-mix(in srgb, var(--saison-a) 30%, transparent), transparent 70%),
+    var(--sapTile_Background, #1d232a);
+}
+.portal-saison-band__text, .portal-saison-band__rest { position: relative; z-index: 2; }
+.portal-saison-band__text { padding-top: 0.25rem; }
+.portal-saison-band__gruss {
+  margin-top: 0.35rem;
+  font-size: var(--sapFontLargeSize, 1rem);
+  font-weight: 600;
+  color: color-mix(in srgb, var(--saison-a) 55%, var(--sapTextColor));
+}
+.portal-saison--winter .portal-saison-band__gruss { color: color-mix(in srgb, #2a6aa0 70%, var(--sapTextColor)); }
+.portal-saison--weihnachten .portal-saison-band__gruss { color: color-mix(in srgb, #c8283a 70%, var(--sapTextColor)); }
+[data-portal-theme='dunkel'] .portal-saison-band__gruss { color: color-mix(in srgb, var(--saison-linie) 60%, #fff); }
+
+/* Motiv rechts unten – dezent, hinter dem Text */
+.portal-saison-motiv {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  width: min(22rem, 60%);
+  z-index: 0;
+  pointer-events: none;
+}
+.portal-saison-motiv__huegel { fill: #fff; opacity: 0.85; }
+[data-portal-theme='dunkel'] .portal-saison-motiv__huegel { fill: #c9d6e0; opacity: 0.25; }
+.portal-saison-motiv__tanne { fill: #1f5a45; opacity: 0.75; }
+.portal-saison-motiv__schnee { fill: #fff; }
+.portal-saison-motiv__faden { stroke: #8a7a68; stroke-width: 0.8; }
+.portal-saison-motiv__naht { fill: none; stroke: #fff; stroke-width: 1.4; }
+.portal-saison-motiv__kugel { transform-box: fill-box; }
+.portal-saison-motiv__wiese { fill: #8fcf6a; opacity: 0.45; }
+.portal-saison-motiv__stiel { fill: none; stroke: #4f9a3a; stroke-width: 1.5; }
+.portal-saison-motiv__bluete { fill: #f7b6c8; opacity: 0.9; }
+.portal-saison-motiv__sonne { fill: #F4C24E; stroke: #F4C24E; stroke-width: 2.5; stroke-linecap: round; opacity: 0.85; }
+.portal-saison-motiv__sand { fill: #d98a4e; opacity: 0.4; }
+.portal-saison-motiv__laub { fill: #c8501e; opacity: 0.3; }
+
+/* fallende Teilchen: Schnee, Blüten, Laub */
+.portal-saison-teilchen { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.portal-saison-teil {
+  position: absolute;
+  top: var(--y);
+  animation: portal-saison-fall var(--fd) linear var(--fv) infinite;
+}
+.portal-saison-teil b {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: portal-saison-wieg var(--wd) ease-in-out var(--fv) infinite alternate;
+}
+.portal-saison-teil--flocke b { border-radius: 50%; background: #fff; box-shadow: 0 0 2px rgba(60, 100, 140, 0.45); }
+.portal-saison-teil--bluete b { border-radius: 60% 0 60% 0; background: #f7b6c8; opacity: 0.85; transform: rotate(var(--dreh)); }
+.portal-saison-teil--blatt b { border-radius: 0 70% 0 70%; background: #d2691e; opacity: 0.8; transform: rotate(var(--dreh)); }
+.portal-saison-teil--blatt:nth-child(3n) b { background: #b8862a; }
+.portal-saison-teil--blatt:nth-child(3n + 1) b { background: #c8501e; }
+@keyframes portal-saison-fall { from { top: -12%; } to { top: 108%; } }
+@keyframes portal-saison-wieg { from { translate: calc(var(--wx) * -1) 0; } to { translate: var(--wx) 0; } }
+
+/* ohne Bewegung: Teilchen liegen still verteilt, Lichter glimmen nicht */
+.portal-saison--ruhig .portal-saison-teil, .portal-saison--ruhig .portal-saison-teil b { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .portal-saison-teil, .portal-saison-teil b, .portal-saison-kette__birne { animation: none; }
+}
+
+@media (max-width: 600px) {
+  .portal-saison-band { padding: 1rem; min-height: 6.5rem; }
+  .portal-saison-motiv { width: 55%; opacity: 0.6; }
+}

@@ -6,6 +6,7 @@ import type { HomeTile, NavEntry } from '../platform';
 import { Tile } from '../components/Tile';
 import { navAufbauen } from '../shell/nav';
 import { StartArbeitsvorrat } from '../arbeitsvorrat';
+import { SaisonBand } from '../shell/Saison';
 
 
 /**
@@ -46,10 +47,10 @@ export function HomePage() {
 
   return (
     <div className="portal-home">
-      <div className="portal-home__head">
-        <h1 className="portal-home__greeting">Hallo {vorname}</h1>
-        <div className="portal-home__meta">{me.settings['org.name'] as string} · {heute}</div>
-      </div>
+      {/* Begrüßung – zur Jahreszeit bzw. zum Anlass mit Gruß und Motiv (Einstellung „Saisonale Gestaltung“) */}
+      <SaisonBand className="portal-home__head"
+                  kopf={<h1 className="portal-home__greeting">Hallo {vorname}</h1>}
+                  rest={<div className="portal-home__meta">{me.settings['org.name'] as string} · {heute}</div>} />
 
       {/* Arbeitsvorrat aller Anwendungen (#232, V2) – ohne Einträge unsichtbar */}
       <StartArbeitsvorrat />
