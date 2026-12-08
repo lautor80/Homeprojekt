@@ -56,7 +56,7 @@ export function ResponsiveTable({ columns, data, titelSpalten = 1, hervorheben, 
   const klein = useKlein();
   const [anzahl, setAnzahl] = useState(SEITE);
   const auto = useTabellenAutomatik(columns, rest, ansicht !== false && !klein, ansichtId);
-  if (!klein) return auto.rahmen(<AnalyticalTable minRows={1} columns={auto.spalten} data={data} noDataText={noDataText} {...auto.props} />);
+  if (!klein) return auto.rahmen(<ZeilenTabelle minRows={1} columns={auto.spalten} data={data} noDataText={noDataText} {...auto.props} />);
   if (!data.length) return <div className="portal-empty" style={{ padding: '0.75rem 1rem' }}>{noDataText ?? 'Keine Daten'}</div>;
   const mitText = columns.map((c) => ({ c, text: beschriftung(c) }));
   // Titel: führende Spalten ohne Überschrift (Auswahlkästchen) und danach die ersten `titelSpalten` Spalten
@@ -164,7 +164,90 @@ function useTabellenAutomatik(columns: AnalyticalTableColumnDefinition[], rest: 
 /** AnalyticalTable mit Filter und Sortierung im Spaltenkopf, gespeichert in der Variante der Seite (wie ResponsiveTable am Rechner) */
 export function PortalTabelle({ columns, ansicht, ansichtId, ...rest }: TabellenProps) {
   const auto = useTabellenAutomatik(columns, rest, ansicht !== false, ansichtId);
-  return auto.rahmen(<AnalyticalTable columns={auto.spalten} {...(auto.props as Omit<TabellenProps, 'columns'>)} />);
+  return auto.rahmen(<ZeilenTabelle columns={auto.spalten} {...(auto.props as Omit<TabellenProps, 'columns'>)} />);
+}
+
+/** höchstens so viele Textzeilen je Tabellenzeile, wenn sich die Höhe nach dem Inhalt richtet */
+const MAX_ZEILEN = 4;
+const ZEILE_PX = 18;
+
+/**
+ * Zeilenhöhe nach dem Inhalt (08.12.2026): Mit der kompakten Dichte am Rechner sind Tabellenzeilen 32 px hoch – Zellen mit
+ * umbrechendem Text (Beschluss, Aufgabe, „Sitzung“ mit zweiter Zeile) wurden abgeschnitten und liefen in die nächste Zeile.
+ * Gibt die Seite keine feste `rowHeight` vor, misst die Tabelle nach dem Zeichnen, ob Zellen höher sind als die Zeile, und
+ * wächst um so viel (höchstens MAX_ZEILEN Textzeilen). Einzeilige Tabellen bleiben kompakt. Neu gemessen wird bei neuen
+ * Daten oder Spalten und wenn sich die Breite ändert (Text bricht dann anders um).
+ */
+function ZeilenTabelle(props: ComponentProps<typeof AnalyticalTable>) {
+  const huelle = useRef<HTMLDivElement>(null);
+  const fest = props.rowHeight;
+  const [hoehe, setHoehe] = useState<number | undefined>(undefined);
+  const [runde, setRunde] = useState(0);
+  const grund = useRef(0);
+  // andere Zeilen-/Spaltenzahl oder Breite: von vorn messen (nicht bei jeder neuen Referenz – manche Seiten bauen die Listen
+  // bei jedem Zeichnen neu; dazwischen wächst die Höhe nur, wenn neuer Inhalt mehr Platz braucht)
+  const zeilen = (props.data as unknown[] | undefined)?.length ?? 0;
+  const spalten = (props.columns as unknown[] | undefined)?.length ?? 0;
+  useEffect(() => { setHoehe(undefined); }, [zeilen, spalten, runde]);
+  useEffect(() => {
+    const el = huelle.current;
+    if (fest || !el || typeof ResizeObserver === 'undefined') return;
+    let breite = el.parentElement?.clientWidth ?? 0;
+    const ro = new ResizeObserver(() => {
+      const b = el.parentElement?.clientWidth ?? 0;
+      if (Math.abs(b - breite) > 8) { breite = b; setRunde((n) => n + 1); }
+    });
+    if (el.parentElement) ro.observe(el.parentElement);
+    return () => ro.disconnect();
+  }, [fest]);
+  // messen, sobald die Tabelle ihre Zeilen gezeichnet hat – sie tut das oft erst nach unserem Zeichnen (eigene Messung der
+  // Breite, Nachladen, Blättern): darum bei jeder Änderung im Inneren erneut, gebündelt auf einen Frame
+  useEffect(() => {
+    const el = huelle.current;
+    if (fest || !el) return;
+    let f = 0;
+    const messen = () => {
+      f = 0;
+      const zeile = el.querySelector<HTMLElement>('[role="row"][aria-rowindex]:not([aria-rowindex="1"]), [role="row"][aria-rowindex="1"] ~ [role="row"]');
+      if (!zeile) return;
+      const jetzt = zeile.getBoundingClientRect().height;
+      if (!jetzt) return;
+      if (hoehe === undefined) grund.current = jetzt; // Höhe einer Zeile ohne Zutun (32 kompakt, 44 Touch)
+      // natürliche Höhe des Inhalts jeder Zelle (hängt nicht von der Zeilenhöhe ab) + Innenabstand der Zelle
+      let noetig = 0;
+      // gemessen an den Textzeilen selbst – Hüllen mit height: 100 % würden sonst mitwachsen
+      const r = document.createRange();
+      for (const z of el.querySelectorAll<HTMLElement>('[role="gridcell"]')) {
+        let oben = Infinity, unten = -Infinity;
+        const w = document.createTreeWalker(z, NodeFilter.SHOW_TEXT);
+        for (let t = w.nextNode(); t; t = w.nextNode()) {
+          if (!t.textContent?.trim()) continue;
+          r.selectNodeContents(t);
+          const b = r.getBoundingClientRect();
+          if (!b.height) continue;
+          oben = Math.min(oben, b.top); unten = Math.max(unten, b.bottom);
+        }
+        if (unten < oben) continue;
+        const cs = getComputedStyle(z);
+        noetig = Math.max(noetig, unten - oben + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 6);
+      }
+      const ziel = Math.min(Math.max(Math.ceil(noetig), grund.current), grund.current + (MAX_ZEILEN - 1) * ZEILE_PX);
+      // wachsen nur bei echtem Überstand; einmal gewachsen, auch wieder schrumpfen (breiteres Fenster, anderer Inhalt)
+      if (hoehe === undefined ? noetig > jetzt + 1 : Math.abs(ziel - jetzt) > 1) setHoehe(ziel <= grund.current ? undefined : ziel);
+    };
+    const planen = () => { if (!f) f = requestAnimationFrame(messen); };
+    const mo = new MutationObserver(planen);
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    planen();
+    // die Tabelle verteilt die Spaltenbreiten erst nach dem ersten Zeichnen – dann bricht Text anders um: nachmessen
+    const spaeter = [setTimeout(planen, 300), setTimeout(planen, 1200)];
+    return () => { mo.disconnect(); if (f) cancelAnimationFrame(f); spaeter.forEach(clearTimeout); };
+  }, [fest, hoehe, zeilen, spalten, runde]);
+  return (
+    <div ref={huelle} style={{ display: 'contents' }}>
+      <AnalyticalTable {...props} rowHeight={fest ?? hoehe} headerRowHeight={props.headerRowHeight ?? (hoehe ? grund.current : undefined)} />
+    </div>
+  );
 }
 
 const vorn = new WeakMap<AnalyticalTableColumnDefinition[], AnalyticalTableColumnDefinition[]>();

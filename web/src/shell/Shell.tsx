@@ -23,6 +23,7 @@ import { AblageProvider } from '../ablage';
 import { pushAuffrischen } from '../push';
 import { PushDialog } from './PushDialog';
 import { BREITE, istKlein } from '../geraet';
+import { SaisonKopf } from './Saison';
 
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?';
@@ -174,6 +175,8 @@ export function Shell() {
         }
       >
         <div className="portal-content">
+          {/* saisonale Leiste unter der Kopfzeile (im Advent die Lichterkette) – Einstellung „Saisonale Gestaltung“ */}
+          <SaisonKopf />
           <Routes>
             {routes.map((r) => {
               const C = r.component;
