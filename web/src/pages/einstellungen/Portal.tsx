@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Input, MessageStrip, Panel, Text } from '@ui5/webcomponents-react';
+import { Button, Input, MessageStrip, Option, Panel, Select, Switch, Text } from '@ui5/webcomponents-react';
 import { FussLeiste } from '../../components/DialogFuss';
 import { api } from '../../api';
 import { useLoad } from '../../components/useLoad';
@@ -13,6 +13,10 @@ import { toast } from '../../toast';
 import { SperrHinweis, useSperre } from '../../sperre';
 import { AblageFlaeche } from '../../ablage';
 import { Nachladen } from '../../shell/SeitenRahmen';
+import { heute } from '../../datum';
+import {
+  SAISONS, SAISON_NAME, SAISON_VORGABE, auftritt, saisonEinstellung, tagAnzeige, tagAusEingabe, type SaisonEinstellung,
+} from '../../saison';
 
 /**
  * Kapitel „Portal“ der App Einstellungen (#232, E1): Allgemein (Name, Anschrift, Portal-Adresse) und Erscheinungsbild
@@ -118,6 +122,7 @@ export function PortalErscheinungsbild() {
   return (
     <>
       {can('core.settings:edit') && <PortalOberflaeche />}
+      {can('core.settings:edit') && <PortalSaison />}
       {logos.map(({ modul, name, logo }) => {
         const Formular = logo.component;
         return <Panel key={`${modul}.${logo.id}`} headerText={`Logo ${name}: ${logo.text}`} fixed style={{ marginTop: '1rem' }}><Nachladen><Formular /></Nachladen></Panel>;
@@ -159,6 +164,91 @@ function PortalOberflaeche() {
         </FormGrid>
       </Panel>
       {e.fuss('org.color')}
+    </>
+  );
+}
+
+/** Tag „1.12.“ – gespeichert als MM-TT; ungültige Eingaben bleiben stehen und werden rot markiert */
+function TagFeld({ label, wert, onChange }: { label: string; wert: string; onChange: (t: string) => void }) {
+  const [text, setText] = useState(tagAnzeige(wert));
+  useEffect(() => { setText(tagAnzeige(wert)); }, [wert]);
+  const ok = tagAusEingabe(text) !== null;
+  return (
+    <FieldBox label={label}>
+      <Input value={text} placeholder="T.M." valueState={ok ? 'None' : 'Negative'} style={{ width: '100%' }}
+             onInput={(e) => { setText(e.target.value); const t = tagAusEingabe(e.target.value); if (t) onChange(t); }} />
+    </FieldBox>
+  );
+}
+
+/**
+ * Portal › Erscheinungsbild › Saisonale Gestaltung (web/src/saison.ts): an/aus, automatisch nach Datum oder fest,
+ * Starttage und Grüße der Jahreszeiten, Zeiträume der Anlässe (Weihnachten überlagert den Winter).
+ */
+function PortalSaison() {
+  const e = useEinstellungen(['portal.saison'], (s) => ({ 'portal.saison': s['portal.saison'] as never }));
+  const w: SaisonEinstellung = saisonEinstellung(e.s['portal.saison']);
+  const setze = (neu: Partial<SaisonEinstellung>) => e.set('portal.saison')({ ...w, ...neu } as never);
+  const jetzt = auftritt(w, heute());
+  const fest = [
+    { id: '', text: 'Automatisch nach Datum' },
+    ...SAISONS.map((s) => ({ id: s, text: SAISON_NAME[s] })),
+    ...w.anlaesse.map((a) => ({ id: a.id, text: a.name })),
+  ];
+  return (
+    <>
+      {e.kopf}
+      <Panel headerText="Saisonale Gestaltung" fixed style={{ marginTop: '1rem' }}>
+        <Text style={{ display: 'block', marginBottom: '0.75rem', color: 'var(--sapContent_LabelColor)' }}>
+          Dezente Akzente je Jahreszeit in der Kopfzeile und auf der Startseite. Anlässe wie Weihnachten überlagern die
+          Jahreszeit in ihrem Zeitraum. Tabellen und Formulare bleiben unverändert.
+          {jetzt ? ` Heute gilt: ${jetzt.anlass?.name ?? SAISON_NAME[jetzt.saison]}.` : ' Zurzeit ausgeschaltet.'}
+        </Text>
+        <FormGrid>
+          <FieldBox label="Saisonale Gestaltung">
+            <Switch checked={w.an} onChange={(ev) => setze({ an: ev.target.checked })} accessibleName="Saisonale Gestaltung" />
+          </FieldBox>
+          <FieldBox label="Zeitraum">
+            <Select style={{ width: '100%' }} disabled={!w.an}
+                    onChange={(ev) => setze({ fest: (ev.detail.selectedOption as HTMLElement).dataset.id ?? '' })}>
+              {fest.map((f) => <Option key={f.id} data-id={f.id} selected={f.id === w.fest}>{f.text}</Option>)}
+            </Select>
+          </FieldBox>
+          <FieldBox label="Bewegung (fallender Schnee, Blätter)">
+            <Switch checked={w.bewegung} disabled={!w.an} onChange={(ev) => setze({ bewegung: ev.target.checked })} accessibleName="Bewegung" />
+          </FieldBox>
+        </FormGrid>
+        <h4 style={{ margin: '1.25rem 0 0.5rem' }}>Jahreszeiten</h4>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(24rem, 100%), 1fr))', gap: '0.75rem 1.5rem' }}>
+          {SAISONS.map((s) => (
+            <div key={s} style={{ display: 'grid', gridTemplateColumns: '7rem 1fr', gap: '0.75rem' }}>
+              <TagFeld label={`${SAISON_NAME[s]} ab`} wert={w.saisons[s].start}
+                       onChange={(t) => setze({ saisons: { ...w.saisons, [s]: { ...w.saisons[s], start: t } } })} />
+              <TextField label="Gruß" value={w.saisons[s].gruss}
+                         onChange={(g) => setze({ saisons: { ...w.saisons, [s]: { ...w.saisons[s], gruss: g } } })} />
+            </div>
+          ))}
+        </div>
+        <h4 style={{ margin: '1.25rem 0 0.5rem' }}>Anlässe</h4>
+        <FormGrid columns={1}>
+          {w.anlaesse.map((a, i) => {
+            const aendern = (neu: Partial<typeof a>) => setze({ anlaesse: w.anlaesse.map((x, k) => (k === i ? { ...x, ...neu } : x)) });
+            return (
+              <div key={a.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(7rem, max-content)) minmax(14rem, 1fr)', gap: '0.75rem', alignItems: 'end' }}>
+                <FieldBox label={a.name}>
+                  <Switch checked={a.an} onChange={(ev) => aendern({ an: ev.target.checked })} accessibleName={a.name} />
+                </FieldBox>
+                <TagFeld label="von" wert={a.von} onChange={(t) => aendern({ von: t })} />
+                <TagFeld label="bis" wert={a.bis} onChange={(t) => aendern({ bis: t })} />
+                <TextField label="Gruß" value={a.gruss} onChange={(g) => aendern({ gruss: g })} />
+              </div>
+            );
+          })}
+        </FormGrid>
+        <Button design="Transparent" icon="reset" style={{ marginTop: '0.75rem' }}
+                onClick={() => e.set('portal.saison')(SAISON_VORGABE as never)}>Vorgaben übernehmen</Button>
+      </Panel>
+      {e.fuss('portal.saison')}
     </>
   );
 }
