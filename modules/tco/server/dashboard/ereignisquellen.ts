@@ -59,6 +59,8 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   // TC Oberthal (modules/tco/server/jobs.ts) – bisher setInterval in den Routen
   'job:tco.platz.abolauf': { aufgabe: ['ABO_FREIGABE', 'ABO_MAIL', 'ABO_BEWERBUNG'] },
   'job:tco.instandhaltung.lauf': { aufgabe: 'SCHADEN' },
+  'job:tco.platz.erinnerung': { ohne: 'Nachricht an die Buchenden vor ihrem Termin – nichts zu erledigen; E-Mail-Fehler stehen im E-Mail-Protokoll (core:MAIL_FEHLER), Störungen des Laufs meldet der Planer (Quelle JOB)' },
+  'job:tco.platz.frei': { ohne: 'Nachricht an Mitglieder, deren vorgemerkte Zeit frei geworden ist – nichts zu erledigen; E-Mail-Fehler stehen im E-Mail-Protokoll, Störungen des Laufs meldet der Planer (Quelle JOB)' },
   'job:tco.mitglieder.austritt': { hinweis: 'MG_SPERRE' },
   'job:tco.benutzer.rollenabgleich': { ohne: 'Rollen nach Mitgliedschaft und Mannschaftsführer-Zuordnung angleichen – Änderungen stehen je Benutzer im Laufprotokoll und in den Änderungsbelegen; Rollen vergibt sonst der Administrator' },
   'job:tco.mahnung.automatik': { aufgabe: ['MAHN_VORSCHLAG', 'MAHN_KLAEREN', 'MAHN_UNERREICHBAR', 'MAHN_LAUF'] },
