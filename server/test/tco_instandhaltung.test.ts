@@ -335,27 +335,14 @@ test('Priorität, geplantes Ende (überfällig), Paperless-Dokumente mit FI-Verk
   assert.deepEqual((await admin('GET', P)).body.dokumente.map((d: { doc_id: number }) => d.doc_id), [501]);
 });
 
-test('Listenvarianten je Benutzer: sichern, Standard, laden, global nur mit Stammdatenrecht', async () => {
+test('Listenvarianten: im Kern (core.varianten), eigene Endpunkte entfallen (B1)', async () => {
   const hans = await anmelden('hans');
+  assert.notEqual((await hans('GET', `${T}/instandhaltung/varianten`)).status, 200);
   const ansicht = { alle: true, suche: 'netz', filter: { prioritaet: 'Hoch' }, sort: { k: 'geplant', ab: true } };
-  let r = await hans('POST', `${T}/instandhaltung/varianten`, { name: 'Meine Plätze', standard: true, ansicht });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal((await hans('POST', `${T}/instandhaltung/varianten`, { name: 'Für alle', global: true, ansicht })).status, 403);
-  r = await hans('POST', `${T}/instandhaltung/varianten`, { name: 'Zweite', standard: true, ansicht: { ...ansicht, alle: false } });
-  assert.equal(r.status, 200);
-  r = await hans('GET', `${T}/instandhaltung/varianten`);
-  assert.deepEqual(r.body.varianten.map((v: { name: string; standard: boolean }) => [v.name, v.standard]), [['Meine Plätze', false], ['Zweite', true]]);
-  assert.equal(r.body.standard.name, 'Zweite');
-  assert.deepEqual(r.body.varianten[0].ansicht, ansicht);
-  // andere Benutzer sehen die Varianten nicht, globale Varianten (Admin) schon
-  assert.equal((await admin('GET', `${T}/instandhaltung/varianten`)).body.varianten.length, 0);
-  assert.equal((await admin('POST', `${T}/instandhaltung/varianten`, { name: 'Alle offenen', global: true, standard: true, ansicht })).status, 200);
-  r = await hans('GET', `${T}/instandhaltung/varianten`);
-  assert.equal(r.body.varianten.length, 3);
-  assert.equal(r.body.standard.name, 'Zweite', 'eigene Standardvariante vor globaler');
-  assert.equal((await hans('DELETE', `${T}/instandhaltung/varianten`, { key: '*/Alle offenen' })).status, 403);
-  assert.equal((await hans('DELETE', `${T}/instandhaltung/varianten`, { key: 'hans/Zweite' })).status, 200);
-  assert.equal((await hans('GET', `${T}/instandhaltung/varianten`)).body.standard.name, 'Alle offenen');
+  assert.equal((await hans('POST', '/api/varianten/tco.instandhaltung', { name: 'Meine Plätze', standard: true, ansicht })).status, 200);
+  assert.equal((await hans('POST', '/api/varianten/tco.instandhaltung', { name: 'Für alle', global: true, ansicht })).status, 403, 'für alle nur mit Systemeinstellungen');
+  const r = await hans('GET', '/api/varianten/tco.instandhaltung');
+  assert.deepEqual(r.body.standard.ansicht, ansicht);
 });
 
 test('Formular: PDF im TCO-Design mit Fotos, Weitergabe und Abschluss in Paperless (neue Version)', async () => {

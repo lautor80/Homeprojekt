@@ -11,7 +11,6 @@ import { mailtextFuellen } from '../mailtexte.js';
 import { kandidaten } from '../halle/sammel.js';
 import { belegeZuordnen } from '../fi/buchen.js';
 import { ADRNR_ZU_BENUTZER } from '../platz/schluessel.js';
-import { variantenLesen, varianteLoeschen, varianteSichern, varianteStandard, type Ansicht } from '../instandhaltung/varianten.js';
 import { abgleichAnlegen, abgleichKontenSichern, abgleichLesen, abgleichLoesen, abgleichVerknuepfen, nachbuchen, nachbuchenLesen } from './abgleich.js';
 import { belegAblegen, belegPdf, type BelegDaten } from './beleg.js';
 import {
@@ -29,7 +28,6 @@ export { P_SCHL };
  *  - /schluessel/quittung    öffentlich (Token aus der E-Mail): Kunde quittiert den Erhalt
  *  - /schluessel/meine       angemeldeter Benutzer: eigene offene Quittungen
  */
-const REPID = 'SCHLUESSEL';
 const txt = (max: number) => z.string().trim().max(max);
 const pId = z.object({ id: z.coerce.number().int().positive() });
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte ein Datum angeben.');
@@ -316,27 +314,4 @@ export async function schluesselRoutes(app: FastifyInstance) {
     return { text: await change(req, (tx) => cfgSichern(tx, b), { action: 'SCHLUESSEL_CFG' }) };
   });
 
-  // ------------------------------------------------------------------ Listenvarianten je Benutzer
-  const benutzer = (req: FastifyRequest) => req.user!.username;
-  app.get('/schluessel/varianten/liste', lesen, async (req) => ({
-    varianten: await variantenLesen(DB, benutzer(req), REPID), standard: await varianteStandard(DB, benutzer(req), REPID),
-  }));
-  app.post('/schluessel/varianten/liste', lesen, async (req) => {
-    const b = z.object({
-      name: txt(30).min(1, 'Bitte einen Namen für die Variante angeben.'), standard: z.boolean().default(false), global: z.boolean().default(false),
-      ansicht: z.object({
-        alle: z.boolean().default(false), suche: txt(100).default(''),
-        filter: z.record(z.string().max(40), z.string().max(200)).default({}),
-        sort: z.object({ k: z.string().max(40), ab: z.boolean() }).nullable().default(null),
-      }),
-    }).parse(req.body);
-    if (b.global && !can(req, P_SCHL.admin)) throw new BusinessError('Varianten für alle darf nur anlegen, wer die Hallenschlüssel verwaltet (Einstellungen).', 403);
-    const v = await change(req, (tx) => varianteSichern(tx, benutzer(req), b, b.ansicht as Ansicht, REPID), { action: 'SCHLUESSEL_VARIANTE' });
-    return { text: `Variante „${v.name}“ gesichert${b.standard ? ' (Standard)' : ''}.`, variante: v };
-  });
-  app.delete('/schluessel/varianten/liste', lesen, async (req) => {
-    const { key } = z.object({ key: z.string().min(3).max(100) }).parse(req.body);
-    if (key.startsWith('*/') && !can(req, P_SCHL.admin)) throw new BusinessError('Varianten für alle darf nur löschen, wer die Hallenschlüssel verwaltet.', 403);
-    return { text: `Variante „${await change(req, (tx) => varianteLoeschen(tx, benutzer(req), key, REPID), { action: 'SCHLUESSEL_VARIANTE' })}“ gelöscht.` };
-  });
 }

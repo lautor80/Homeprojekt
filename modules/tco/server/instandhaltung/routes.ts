@@ -20,7 +20,6 @@ import { formularAblegen, formularPdf, type FormularAngaben, type FormularDaten 
 import {
   ANLAGE_TYPEN, ANLASS, AUSWIRKUNG, DOK_ARTEN, PRIORITAET, STATUS, type AnlageTyp, type Anlass, type Auswirkung, type DokArt, type Prioritaet, type Status,
 } from './regeln.js';
-import { variantenLesen, varianteLoeschen, varianteSichern, varianteStandard, type Ansicht } from './varianten.js';
 
 export { P_IH };
 
@@ -294,29 +293,6 @@ export async function instandhaltungRoutes(app: FastifyInstance) {
     return reply.type(d.contentType).header('content-disposition', `inline; filename="${encodeURIComponent(d.filename)}"`).send(d.data);
   });
 
-  // ------------------------------------------------------------------ Listenvarianten je Benutzer (Filter, Sortierung, Standard)
-  const benutzer = (req: FastifyRequest) => req.user!.username;
-  app.get('/instandhaltung/varianten', lesen, async (req) => ({
-    varianten: await variantenLesen(DB, benutzer(req)), standard: await varianteStandard(DB, benutzer(req)),
-  }));
-  app.post('/instandhaltung/varianten', lesen, async (req) => {
-    const b = z.object({
-      name: txt(30).min(1, 'Bitte einen Namen für die Variante angeben.'), standard: z.boolean().default(false), global: z.boolean().default(false),
-      ansicht: z.object({
-        alle: z.boolean().default(false), suche: txt(100).default(''),
-        filter: z.record(z.string().max(40), z.string().max(200)).default({}),
-        sort: z.object({ k: z.string().max(40), ab: z.boolean() }).nullable().default(null),
-      }),
-    }).parse(req.body);
-    if (b.global && !can(req, P_IH.admin)) throw new BusinessError('Globale Varianten darf nur anlegen, wer die Stammdaten der Instandhaltung pflegt.', 403);
-    const v = await change(req, (tx) => varianteSichern(tx, benutzer(req), b, b.ansicht as Ansicht), { action: 'IH_VARIANTE' });
-    return { text: `Variante „${v.name}“ gesichert${b.standard ? ' (Standard)' : ''}.`, variante: v };
-  });
-  app.delete('/instandhaltung/varianten', lesen, async (req) => {
-    const { key } = z.object({ key: z.string().min(3).max(100) }).parse(req.body);
-    if (key.startsWith('*/') && !can(req, P_IH.admin)) throw new BusinessError('Globale Varianten darf nur löschen, wer die Stammdaten der Instandhaltung pflegt.', 403);
-    return { text: `Variante „${await change(req, (tx) => varianteLoeschen(tx, benutzer(req), key), { action: 'IH_VARIANTE' })}“ gelöscht.` };
-  });
 
   // ------------------------------------------------------------------ Stammdaten
   app.get('/instandhaltung/stamm/daten', admin, async () => ({

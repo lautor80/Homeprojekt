@@ -285,11 +285,8 @@ test('Einstellungen und Varianten', async () => {
   assert.equal((await admin('PUT', `${S}/einstellungen/daten`, { bedingungen: 'Bitte abschließen.', quittung_tage: 14, link_tage: 30, kassenkonto: '1000' })).status, 200);
   r = await admin('GET', `${T}/dashboard/arbeitsvorrat`);
   assert.ok(!r.body.some((x: { key: string }) => x.key === `SCHLUESSEL:Q:${t1}`), 'Frist 14 Tage');
-  const ansicht = { alle: true, suche: '', filter: { art: 'Ausgabe' }, sort: { k: 'datum', ab: false } };
-  assert.equal((await admin('POST', `${S}/varianten/liste`, { name: 'Alle Ausgaben', standard: true, ansicht })).status, 200);
-  r = await admin('GET', `${S}/varianten/liste`);
-  assert.equal(r.body.standard.name, 'Alle Ausgaben');
-  assert.equal((await admin('GET', `${T}/instandhaltung/varianten`)).body.varianten.length, 0, 'getrennt von der Instandhaltung');
+  // Varianten der Liste liegen im Kern (core.varianten, tco.schluessel) – die eigenen Endpunkte gibt es nicht mehr (B1)
+  assert.equal((await admin('GET', `${S}/varianten/liste`)).status, 404);
   assert.ok((await sql`select 1 from core.change_header where object_type = 'SCHLUESSELVORGANG' limit 1`).length === 1);
 });
 

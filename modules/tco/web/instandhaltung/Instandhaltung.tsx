@@ -14,6 +14,7 @@ import { toast } from '@core/toast';
 import { einstellungLink } from '@core/einstellungen';
 import { schnittstelleLink } from '@core/schnittstellen';
 import { TCO, dat, eur } from '../util';
+import { LEER, ansichtAus, type Ansicht } from '../listenAnsicht';
 import { AUSWIRKUNG_STATE, FOTO_URL, STATUS_STATE, fotoVerkleinern, zeitpunkt, type Foto } from './foto';
 import './instandhaltung.css';
 
@@ -47,23 +48,24 @@ const zeitGenau = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: 
 export function Instandhaltung() {
   const can = useCan();
   const [error, setError] = useState<string | null>(null);
+  // Ansicht der Meldungsliste – gehört der Seite, damit die Varianten im Titel sie sichern und laden können
+  const [ansicht, setAnsicht] = useState<Ansicht>(LEER);
+  const liste = <Meldungen onError={setError} ansicht={ansicht} setAnsicht={setAnsicht} />;
   return (
-    <AppPage title="Schadensmeldungen" subtitle="Meldungen bearbeiten, Plätze sperren – offene Meldungen stehen auch im Arbeitsvorrat auf der Startseite">
+    <AppPage title="Schadensmeldungen" subtitle="Meldungen bearbeiten, Plätze sperren – offene Meldungen stehen auch im Arbeitsvorrat auf der Startseite"
+             varianten={{ repid: 'tco.instandhaltung', ansicht, onAnwenden: (a) => setAnsicht(ansichtAus(a)), leer: LEER }}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {can('tco.instandhaltung:admin') ? (
         <TabContainer contentBackgroundDesign="Transparent">
-          <Tab text="Meldungen" selected><Meldungen onError={setError} /></Tab>
+          <Tab text="Meldungen" selected>{liste}</Tab>
           <Tab text="Stammdaten"><Stammdaten onError={setError} /></Tab>
         </TabContainer>
-      ) : <Meldungen onError={setError} />}
+      ) : liste}
     </AppPage>
   );
 }
 
 // ---------------------------------------------------------------- Meldungsliste: Tabelle mit Filter, Sortierung und Varianten
-interface Ansicht { alle: boolean; suche: string; filter: Record<string, string>; sort: { k: string; ab: boolean } | null }
-interface Variante { key: string; name: string; global: boolean; standard: boolean; ansicht: Ansicht }
-const LEER: Ansicht = { alle: false, suche: '', filter: {}, sort: null };
 interface Spalte { k: string; titel: string; text: (z: Zeile) => string; ordnung?: (z: Zeile) => string | number; zelle?: (z: Zeile) => ReactNode; filter?: boolean }
 const PRIO_RANG: Record<string, number> = { SEHR_HOCH: 0, HOCH: 1, MITTEL: 2, NIEDRIG: 3 };
 const PRIO_STATE: Record<string, 'Negative' | 'Critical' | 'Information' | 'None'> = { SEHR_HOCH: 'Negative', HOCH: 'Critical', MITTEL: 'Information', NIEDRIG: 'None' };
@@ -88,27 +90,14 @@ const SPALTEN: Spalte[] = [
   { k: 'kosten', titel: 'Istkosten', text: (z) => (z.kosten != null ? eur(z.kosten) : '–'), ordnung: (z) => z.kosten ?? -1, filter: false },
 ];
 
-function Meldungen({ onError }: { onError: (e: string) => void }) {
+function Meldungen({ onError, ansicht: a, setAnsicht }: { onError: (e: string) => void; ansicht: Ansicht; setAnsicht: (a: Ansicht) => void }) {
   const can = useCan();
   const navigate = useNavigate();
   const [daten, setDaten] = useState<Daten | null>(null);
-  const [ansicht, setAnsicht] = useState<Ansicht | null>(null);
-  const [varianten, setVarianten] = useState<Variante[]>([]);
-  const [aktiv, setAktiv] = useState<string>('');
-  const [sichern, setSichern] = useState(false);
   const [offen, setOffen] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get('id')) || null);
-  // Varianten laden; die Standardvariante bestimmt die erste Ansicht
-  useEffect(() => {
-    api.get<{ varianten: Variante[]; standard: Variante | null }>(`${I}/varianten`).then((r) => {
-      setVarianten(r.varianten);
-      if (r.standard) { setAktiv(r.standard.key); setAnsicht(r.standard.ansicht); } else setAnsicht(LEER);
-    }).catch(() => setAnsicht(LEER));
-  }, []);
-  const laden = () => ansicht && api.get<Daten>(`${I}?filter=${ansicht.alle ? 'ALLE' : 'OFFEN'}`).then(setDaten).catch((e) => onError(e.message));
-  useEffect(() => { laden(); }, [ansicht?.alle]); // eslint-disable-line react-hooks/exhaustive-deps
+  const laden = () => api.get<Daten>(`${I}?filter=${a.alle ? 'ALLE' : 'OFFEN'}`).then(setDaten).catch((e) => onError(e.message));
+  useEffect(() => { laden(); }, [a.alle]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!ansicht) return <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />;
-  const a = ansicht;
   const setA = (x: Partial<Ansicht>) => setAnsicht({ ...a, ...x });
   const basis = daten?.zeilen ?? [];
   const such = a.suche.trim().toLowerCase();
@@ -128,32 +117,11 @@ function Meldungen({ onError }: { onError: (e: string) => void }) {
     const vp = (x.ordnung ?? x.text)(p), vq = (x.ordnung ?? x.text)(q);
     return typeof vp === 'number' && typeof vq === 'number' ? vp - vq : String(vp).localeCompare(String(vq), 'de', { numeric: true });
   }).map((z) => [x.text(z), true])).keys()];
-  const variante = varianten.find((v) => v.key === aktiv);
-  async function loeschen() {
-    if (!variante) return;
-    try {
-      const r = await api.del<{ text: string }>(`${I}/varianten`, { key: variante.key });
-      toast(r.text); setVarianten(varianten.filter((v) => v.key !== variante.key)); setAktiv('');
-    } catch (e) { onError((e as Error).message); }
-  }
 
   return (
     <>
       <div className="portal-row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem', gap: '0.5rem' }}>
-        <div className="portal-row" style={{ gap: '0.5rem' }}>
-          <Label showColon>Variante</Label>
-          <Select style={{ minWidth: '12rem' }} accessibleName="Variante"
-                  onChange={(e) => {
-                    const key = (e.detail.selectedOption as HTMLElement).dataset.v ?? '';
-                    setAktiv(key);
-                    setAnsicht(varianten.find((v) => v.key === key)?.ansicht ?? LEER);
-                  }}>
-            <Option data-v="" selected={!aktiv}>Standardansicht</Option>
-            {varianten.map((v) => <Option key={v.key} data-v={v.key} selected={aktiv === v.key}>{v.name}{v.standard ? ' ★' : ''}{v.global ? ' (für alle)' : ''}</Option>)}
-          </Select>
-          <Button design="Transparent" icon="save" onClick={() => setSichern(true)}>Variante sichern …</Button>
-          {variante && (!variante.global || can('tco.instandhaltung:admin')) && <Button design="Transparent" icon="delete" tooltip="Variante löschen" onClick={loeschen} />}
-        </div>
+        <span />
         <div className="portal-row" style={{ gap: '0.5rem' }}>
           <Input placeholder="Suchen …" value={a.suche} style={{ width: '14rem' }} onInput={(e) => setA({ suche: e.target.value })} />
           <SegmentedButton accessibleName="Umfang" onSelectionChange={(e) => setA({ alle: (e.detail.selectedItems[0] as HTMLElement).dataset.u === 'alle' })}>
@@ -205,12 +173,6 @@ function Meldungen({ onError }: { onError: (e: string) => void }) {
         </div>
         <Text className="portal-muted portal-small">{zeilen.length} von {basis.length} Meldung(en)</Text>
       </>)}
-      {sichern && (
-        <VarianteDialog ansicht={a} vorschlag={variante} admin={can('tco.instandhaltung:admin')} onClose={(v) => {
-          setSichern(false);
-          if (v) { setVarianten([...varianten.filter((x) => x.key !== v.key).map((x) => (v.standard && x.global === v.global ? { ...x, standard: false } : x)), v]); setAktiv(v.key); }
-        }} />
-      )}
       {offen && daten && (
         <DetailDialog id={offen} daten={daten} onClose={(neu) => {
           setOffen(null);
@@ -219,32 +181,6 @@ function Meldungen({ onError }: { onError: (e: string) => void }) {
         }} onError={onError} />
       )}
     </>
-  );
-}
-
-function VarianteDialog({ ansicht, vorschlag, admin, onClose }: { ansicht: Ansicht; vorschlag?: Variante; admin: boolean; onClose: (v: Variante | null) => void }) {
-  const [name, setName] = useState(vorschlag?.name ?? '');
-  const [standard, setStandard] = useState(vorschlag?.standard ?? false);
-  const [global, setGlobal] = useState(vorschlag?.global ?? false);
-  const [error, setError] = useState<string | null>(null);
-  async function sichern() {
-    try {
-      const r = await api.post<{ text: string; variante: Omit<Variante, 'ansicht'> }>(`${I}/varianten`, { name, standard, global, ansicht });
-      toast(r.text); onClose({ ...r.variante, ansicht });
-    } catch (e) { setError((e as Error).message); }
-  }
-  return (
-    <Dialog open headerText="Variante sichern" style={{ width: 'min(26rem, 96vw)' }} onClose={() => onClose(null)}
-            footer={<FussLeiste endContent={<><Button design="Emphasized" icon="save" onClick={sichern}>Sichern</Button><Button onClick={() => onClose(null)}>Abbrechen</Button></>} />}>
-      <div className="portal-bk__form">
-        {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
-        <Label showColon required>Name</Label>
-        <Input value={name} maxlength={30} placeholder="z. B. Meine offenen Plätze" onInput={(e) => setName(e.target.value)} />
-        <CheckBox text="Als Standard beim Öffnen laden" checked={standard} onChange={(e) => setStandard(e.target.checked)} />
-        {admin && <CheckBox text="Für alle Benutzer (globale Variante)" checked={global} onChange={(e) => setGlobal(e.target.checked)} />}
-        <Text className="portal-muted portal-small">Gespeichert werden Filter, Suche, Sortierung und „Offene/Alle“. Ein gleichnamige Variante wird überschrieben.</Text>
-      </div>
-    </Dialog>
   );
 }
 

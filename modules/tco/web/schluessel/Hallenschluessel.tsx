@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from '@core/toast';
 import { einstellungLink } from '@core/einstellungen';
 import { TCO, dat, dateiLesen, eur } from '../util';
+import { LEER, ansichtAus, type Ansicht } from '../listenAnsicht';
 import '../instandhaltung/instandhaltung.css';
 
 /**
@@ -34,10 +35,7 @@ interface Detail extends Zeile {
   kontakt: { email: string; telefon: string } | null; link: string | null;
 }
 interface Daten { arten: Texte; status: Texte; zustaende: Texte; pfand: { ausgabe: number; rueckgabe: number }; zeilen: Zeile[]; darf: { edit: boolean; admin: boolean }; ich: string }
-interface Ansicht { alle: boolean; suche: string; filter: Record<string, string>; sort: { k: string; ab: boolean } | null }
-interface Variante { key: string; name: string; global: boolean; standard: boolean; ansicht: Ansicht }
-/** alle = false: nur aktuell ausgegebene Schlüssel und offene Quittungen */
-const LEER: Ansicht = { alle: false, suche: '', filter: {}, sort: null };
+// Ansicht der Liste (listenAnsicht.ts) – alle = false: nur aktuell ausgegebene Schlüssel und offene Quittungen
 const STATE: Record<string, 'Critical' | 'Positive' | 'None'> = { WARTET: 'Critical', QUITTIERT: 'Positive', STORNIERT: 'None' };
 const heute = () => new Date().toLocaleDateString('sv-SE');
 const zeitGenau = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -62,27 +60,19 @@ const SPALTEN: Spalte[] = [
 
 export function Hallenschluessel() {
   const [daten, setDaten] = useState<Daten | null>(null);
-  const [ansicht, setAnsicht] = useState<Ansicht | null>(null);
-  const [varianten, setVarianten] = useState<Variante[]>([]);
-  const [aktiv, setAktiv] = useState('');
+  const [ansicht, setAnsicht] = useState<Ansicht>(LEER);
   const [error, setError] = useState<string | null>(null);
   const [hinweise, setHinweise] = useState<string[]>([]);
   const [offen, setOffen] = useState<number | null>(() => Number(new URLSearchParams(window.location.search).get('id')) || null);
   const navigate = useNavigate();
-  const [dlg, setDlg] = useState<null | 'ausgabe' | 'altdaten' | 'abgleich' | 'nachbuchen' | 'variante'>(null);
+  const [dlg, setDlg] = useState<null | 'ausgabe' | 'altdaten' | 'abgleich' | 'nachbuchen'>(null);
   /** Funktionsschalter (#232, F1): die Übernahme der Altdaten lässt sich abschalten */
   const altdatenAn = useFunktion()('tco.schluessel.altdaten');
   const [rueck, setRueck] = useState<Zeile | null>(null);
   const laden = () => api.get<Daten>(S).then(setDaten).catch((e) => setError((e as Error).message));
-  useEffect(() => {
-    laden();
-    api.get<{ varianten: Variante[]; standard: Variante | null }>(`${S}/varianten/liste`).then((r) => {
-      setVarianten(r.varianten);
-      if (r.standard) { setAktiv(r.standard.key); setAnsicht(r.standard.ansicht); } else setAnsicht(LEER);
-    }).catch(() => setAnsicht(LEER));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!daten || !ansicht) {
+  if (!daten) {
     return <AppPage title="Hallenschlüssel">{error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}</AppPage>;
   }
   const a = ansicht;
@@ -102,38 +92,19 @@ export function Hallenschluessel() {
     });
   }
   const werte = (x: Spalte): string[] => Array.from(new Set<string>(basis.map((z) => x.text(z)))).sort((p, q) => p.localeCompare(q, 'de', { numeric: true }));
-  const variante = varianten.find((v) => v.key === aktiv);
   const fertig = (r?: { text?: string; hinweise?: string[] }) => {
     setDlg(null); setRueck(null);
     if (r) { if (r.text) toast(r.text, 6000); setHinweise(r.hinweise ?? []); laden(); }
   };
-  async function varianteLoeschen() {
-    if (!variante) return;
-    try {
-      const r = await api.del<{ text: string }>(`${S}/varianten/liste`, { key: variante.key });
-      toast(r.text); setVarianten(varianten.filter((v) => v.key !== variante.key)); setAktiv('');
-    } catch (e) { setError((e as Error).message); }
-  }
   const anzahl = daten.zeilen.filter((z) => z.ausgegeben).length;
 
   return (
-    <AppPage title="Hallenschlüssel" subtitle={`${anzahl} Schlüssel ausgegeben · Pfand ${eur(daten.pfand.ausgabe)} laut Hallenprodukt`}>
+    <AppPage title="Hallenschlüssel" subtitle={`${anzahl} Schlüssel ausgegeben · Pfand ${eur(daten.pfand.ausgabe)} laut Hallenprodukt`}
+             varianten={{ repid: 'tco.schluessel', ansicht: a, onAnwenden: (x) => setAnsicht(ansichtAus(x)), leer: LEER }}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {hinweise.length > 0 && <MessageStrip design="Critical" onClose={() => setHinweise([])} style={{ marginBottom: '0.5rem' }}>{hinweise.join(' · ')}</MessageStrip>}
       <div className="portal-row" style={{ justifyContent: 'space-between', marginBottom: '0.5rem', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <div className="portal-row" style={{ gap: '0.5rem' }}>
-          <Label showColon>Variante</Label>
-          <Select style={{ minWidth: '12rem' }} accessibleName="Variante"
-                  onChange={(e) => {
-                    const key = (e.detail.selectedOption as HTMLElement).dataset.v ?? '';
-                    setAktiv(key); setAnsicht(varianten.find((v) => v.key === key)?.ansicht ?? LEER);
-                  }}>
-            <Option data-v="" selected={!aktiv}>Standardansicht</Option>
-            {varianten.map((v) => <Option key={v.key} data-v={v.key} selected={aktiv === v.key}>{v.name}{v.standard ? ' ★' : ''}{v.global ? ' (für alle)' : ''}</Option>)}
-          </Select>
-          <Button design="Transparent" icon="save" onClick={() => setDlg('variante')}>Variante sichern …</Button>
-          {variante && (!variante.global || daten.darf.admin) && <Button design="Transparent" icon="delete" tooltip="Variante löschen" onClick={varianteLoeschen} />}
-        </div>
+        <span />
         <div className="portal-row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
           <Input placeholder="Suchen …" value={a.suche} style={{ width: '12rem' }} onInput={(e) => setA({ suche: e.target.value })} />
           <SegmentedButton accessibleName="Umfang" onSelectionChange={(e) => setA({ alle: (e.detail.selectedItems[0] as HTMLElement).dataset.u === 'alle' })}>
@@ -195,12 +166,6 @@ export function Hallenschluessel() {
       {dlg === 'altdaten' && <AltdatenDialog onClose={fertig} />}
       {dlg === 'abgleich' && <AbgleichDialog onClose={() => { setDlg(null); laden(); }} />}
       {dlg === 'nachbuchen' && <NachbuchenDialog onClose={fertig} />}
-      {dlg === 'variante' && (
-        <VarianteDialog ansicht={a} vorschlag={variante} admin={daten.darf.admin} onClose={(v) => {
-          setDlg(null);
-          if (v) { setVarianten([...varianten.filter((x) => x.key !== v.key).map((x) => (v.standard && x.global === v.global ? { ...x, standard: false } : x)), v]); setAktiv(v.key); }
-        }} />
-      )}
       {offen && (
         <DetailDialog id={offen} darf={daten.darf} onRueckgabe={(z) => { setOffen(null); setRueck(z); }} onClose={(neu) => {
           setOffen(null);
@@ -790,30 +755,5 @@ export function SchluesselKapitel() {
       )}
       <FussLeiste style={{ marginTop: '1rem' }} endContent={<Button design="Emphasized" icon="save" disabled={!c} onClick={sichern}>Sichern</Button>} />
     </div>
-  );
-}
-
-function VarianteDialog({ ansicht, vorschlag, admin, onClose }: { ansicht: Ansicht; vorschlag?: Variante; admin: boolean; onClose: (v: Variante | null) => void }) {
-  const [name, setName] = useState(vorschlag?.name ?? '');
-  const [standard, setStandard] = useState(vorschlag?.standard ?? false);
-  const [global, setGlobal] = useState(vorschlag?.global ?? false);
-  const [error, setError] = useState<string | null>(null);
-  async function sichern() {
-    try {
-      const r = await api.post<{ text: string; variante: Omit<Variante, 'ansicht'> }>(`${S}/varianten/liste`, { name, standard, global, ansicht });
-      toast(r.text); onClose({ ...r.variante, ansicht });
-    } catch (e) { setError((e as Error).message); }
-  }
-  return (
-    <Dialog open headerText="Variante sichern" style={{ width: 'min(26rem, 96vw)' }} onClose={() => onClose(null)}
-            footer={<FussLeiste endContent={<><Button design="Emphasized" icon="save" onClick={sichern}>Sichern</Button><Button onClick={() => onClose(null)}>Abbrechen</Button></>} />}>
-      <div className="portal-bk__form">
-        {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
-        <Label showColon required>Name</Label>
-        <Input value={name} maxlength={30} onInput={(e) => setName(e.target.value)} />
-        <CheckBox text="Als Standard beim Öffnen laden" checked={standard} onChange={(e) => setStandard(e.target.checked)} />
-        {admin && <CheckBox text="Für alle Benutzer" checked={global} onChange={(e) => setGlobal(e.target.checked)} />}
-      </div>
-    </Dialog>
   );
 }
