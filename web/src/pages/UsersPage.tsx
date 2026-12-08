@@ -17,6 +17,7 @@ import { toast } from '../toast';
 import { SperrHinweis, useSperre } from '../sperre';
 import { InitialeZuordnung, ZuordnungFelder } from './BenutzerZuordnung';
 import { AuswahlBox } from '../components/AuswahlBox';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { heute } from '@core/datum';
 
 interface User {
@@ -26,6 +27,8 @@ interface User {
   email: string | null;
   active: boolean;
   mustChangePassword: boolean;
+  /** Zwei-Faktor-Anmeldung eingerichtet (freiwillig, im Benutzermenü) */
+  zweiFaktor: boolean;
   lastLoginAt: string | null;
   roles: string[];
 }
@@ -70,6 +73,22 @@ export function UsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loeschen, setLoeschen] = useState<User | null>(null);
+  /** Zwei-Faktor-Anmeldung zurücksetzen (z. B. Handy verloren und keine Notfallcodes mehr) */
+  const [zfReset, setZfReset] = useState<User | null>(null);
+
+  async function zweiFaktorZuruecksetzen() {
+    if (!zfReset) return;
+    try {
+      const r = await api.post<{ text: string }>(`/api/admin/users/${zfReset.id}/zwei-faktor/zuruecksetzen`);
+      toast(r.text, 6000);
+      setEdit((e) => (e ? { ...e, zweiFaktor: false } : e));
+      users.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setZfReset(null);
+    }
+  }
 
   /** Benutzer löschen – der Server lehnt ab, sobald Buchungen vorhanden sind */
   async function benutzerLoeschen() {
@@ -175,6 +194,10 @@ export function UsersPage() {
           </div>
         );
       },
+    },
+    {
+      Header: '2FA', accessor: 'zweiFaktor', width: 80,
+      Cell: ({ value }: CellInstance) => (value ? <Icon name="locked" accessibleName="Zwei-Faktor-Anmeldung eingerichtet" /> : null),
     },
     { Header: 'Letzte Anmeldung', accessor: 'lastLoginAt', width: 180, Cell: ({ value }: CellInstance) => (value ? fmtDateTime(value) : '–') },
   ];
@@ -297,7 +320,10 @@ export function UsersPage() {
                   <Button icon="delete" design="Negative" onClick={() => { setError(null); setLoeschen(edit as User); }}>Löschen</Button>
                 )}
                 {mayEdit && !edit?.isNew && (
-                  <Button icon="key"onClick={() => { setNewPw(''); setError(null); setPwFor(edit as User); }}>Passwort zurücksetzen</Button>
+                  <Button icon="key" onClick={() => { setNewPw(''); setError(null); setPwFor(edit as User); }}>Passwort zurücksetzen</Button>
+                )}
+                {mayEdit && !edit?.isNew && edit?.zweiFaktor && (
+                  <Button icon="unlocked" onClick={() => { setError(null); setZfReset(edit as User); }}>Zwei-Faktor zurücksetzen</Button>
                 )}
                 {mayEdit && <Button design="Emphasized" loading={busy} onClick={save}>Sichern</Button>}
                 <Button onClick={() => setEdit(null)}>{mayEdit ? 'Abbrechen' : 'Schließen'}</Button>
@@ -372,6 +398,16 @@ export function UsersPage() {
           Das geht nur, solange über den Benutzer noch keine Buchungen erfolgt sind – sonst bitte sperren. Die Änderungshistorie bleibt erhalten.
         </Text>
       </Dialog>}
+
+      <ConfirmDialog
+        open={!!zfReset}
+        title="Zwei-Faktor-Anmeldung zurücksetzen"
+        text={`${zfReset?.displayName || zfReset?.username || ''} meldet sich danach nur noch mit dem Kennwort an und kann die Zwei-Faktor-Anmeldung im Benutzermenü neu einrichten. Nur zurücksetzen, wenn die Person sicher identifiziert ist.`}
+        confirmText="Zurücksetzen"
+        danger
+        onConfirm={zweiFaktorZuruecksetzen}
+        onCancel={() => setZfReset(null)}
+      />
 
       {pwFor && <Dialog
         open={!!pwFor}

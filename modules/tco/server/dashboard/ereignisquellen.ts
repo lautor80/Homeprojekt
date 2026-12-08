@@ -77,6 +77,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
 
   // ---------------------------------------------------------------- Eingänge ohne Anmeldung: Kern
   'eingang:core POST /api/auth/login': { ohne: VERLAUF },
+  'eingang:core POST /api/auth/login/code': { ohne: VERLAUF },
   'eingang:core POST /api/auth/logout': { ohne: VERLAUF },
   'eingang:core POST /api/auth/passwort-vergessen': { ohne: VERLAUF },
   'eingang:core POST /api/auth/kennwort-setzen': { ohne: VERLAUF },
