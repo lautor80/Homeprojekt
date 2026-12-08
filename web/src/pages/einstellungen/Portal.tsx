@@ -12,6 +12,7 @@ import { applyBranding } from '../../branding';
 import { toast } from '../../toast';
 import { SperrHinweis, useSperre } from '../../sperre';
 import { AblageFlaeche } from '../../ablage';
+import { Nachladen } from '../../shell/SeitenRahmen';
 
 /**
  * Kapitel „Portal“ der App Einstellungen (#232, E1): Allgemein (Name, Anschrift, Portal-Adresse) und Erscheinungsbild
@@ -119,7 +120,7 @@ export function PortalErscheinungsbild() {
       {can('core.settings:edit') && <PortalOberflaeche />}
       {logos.map(({ modul, name, logo }) => {
         const Formular = logo.component;
-        return <Panel key={`${modul}.${logo.id}`} headerText={`Logo ${name}: ${logo.text}`} fixed style={{ marginTop: '1rem' }}><Formular /></Panel>;
+        return <Panel key={`${modul}.${logo.id}`} headerText={`Logo ${name}: ${logo.text}`} fixed style={{ marginTop: '1rem' }}><Nachladen><Formular /></Nachladen></Panel>;
       })}
     </>
   );

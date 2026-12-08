@@ -8,6 +8,18 @@ import { BusyIndicator, Button, IllustratedMessage } from '@ui5/webcomponents-re
  *    nur „Neu laden“ half); jetzt bleiben Kopfzeile und Menü stehen, die Seite zeigt eine Meldung mit „Neu laden“.
  * Jede Route hat ihren eigenen Rahmen – der Wechsel zu einer anderen Seite setzt die Meldung zurück.
  */
+const ladeanzeige = (abstand: string) => (
+  <BusyIndicator active delay={300} className="portal-seite-laedt" style={{ display: 'block', margin: `${abstand} auto` }} />
+);
+
+/**
+ * Ladeanzeige für einen nachgeladenen Teil einer Seite (nachladen.ts): Kapitel der Einstellungen, Abschnitte der Schnittstellen,
+ * Logo-Formulare der Anwendungen. Ohne sie würde beim ersten Öffnen die ganze Seite kurz der Ladeanzeige weichen.
+ */
+export function Nachladen({ children }: { children: ReactNode }) {
+  return <Suspense fallback={ladeanzeige('2rem')}>{children}</Suspense>;
+}
+
 interface Zustand { fehler: Error | null }
 
 export class SeitenRahmen extends Component<{ children: ReactNode }, Zustand> {
@@ -34,7 +46,7 @@ export class SeitenRahmen extends Component<{ children: ReactNode }, Zustand> {
       );
     }
     return (
-      <Suspense fallback={<BusyIndicator active delay={300} className="portal-seite-laedt" style={{ display: 'block', margin: '4rem auto' }} />}>
+      <Suspense fallback={ladeanzeige('4rem')}>
         {this.props.children}
       </Suspense>
     );
