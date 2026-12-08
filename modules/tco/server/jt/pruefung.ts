@@ -5,7 +5,7 @@ import { addTage, condense, runden } from '../format.js';
  * mit den Jugendtraining-Belegungen im Buchungskalender ab. Reine Funktionen ohne Datenbank – die Daten liefert `pruefung-daten.ts`.
  *
  * Bewertung je Tag:
- * - mehr abgerechnet als gebucht, abgerechnet ohne Buchung, abgerechnet in den Ferien/am Feiertag → Klärungsbedarf
+ * - mehr abgerechnet als gebucht, abgerechnet ohne Buchung, abgerechnet an einem laut Trainingsplan trainingsfreien Tag → Klärungsbedarf
  * - weniger abgerechnet als gebucht, gebucht aber nichts erfasst → Hinweis (der Block im Kalender ist oft großzügiger)
  * - Tage vor dem Start des Kalenders ohne Buchung → nicht prüfbar
  */
@@ -13,6 +13,7 @@ import { addTage, condense, runden } from '../format.js';
 /** Jugendtraining-Belegung im Kalender (Minuten ab Mitternacht) */
 export interface KalenderEintrag { datum: string; platz: string; von: number; bis: number; bezeichnung: string; hinweis: string | null }
 export interface PruefZeit { adrnr: string; datum: string; trainingsart: string; anzahl: number }
+/** trainingsfreier Tag (aus dem Trainingsplan: Ferien, Feiertag, freies Wochenende, Sondertermin „kein Training“) */
 export interface PruefFerientag { datum: string; ferien: string | null; feiertag: string | null }
 
 export type PruefStatus = 'OK' | 'MEHR' | 'OHNE_BUCHUNG' | 'FERIEN' | 'WENIGER' | 'NICHT_ERFASST' | 'OFFEN' | 'TRAININGSFREI' | 'OHNE_KALENDER';
@@ -32,7 +33,7 @@ export interface PruefTag {
   status: PruefStatus; state: PruefState; text: string;
   /** Vermerk an der Buchung */
   hinweis: string | null;
-  /** Schulferien bzw. Feiertag */
+  /** Grund, warum laut Trainingsplan kein Training ist (Ferien, Feiertag, Sondertermin …) */
   frei: string | null;
 }
 
@@ -114,7 +115,7 @@ export function stundenPruefen(e: {
     const differenz = runden(abgerechnet - gebucht);
     let status: PruefStatus; let state: PruefState; let text: string;
     if (abgerechnet > 0 && frei) {
-      status = 'FERIEN'; state = 'Negative'; text = `${std(abgerechnet)} abgerechnet, aber ${f?.feiertag ? 'Feiertag' : 'Schulferien'} (${frei}) – dann ist kein Training`;
+      status = 'FERIEN'; state = 'Negative'; text = `${std(abgerechnet)} abgerechnet, aber laut Trainingsplan trainingsfrei (${frei})`;
     } else if (abgerechnet > 0 && !gebucht && e.kalenderAb !== null && d < e.kalenderAb) {
       status = 'OHNE_KALENDER'; state = 'Information'; text = 'Nicht prüfbar – für diesen Tag gibt es noch keine Kalenderdaten';
     } else if (abgerechnet > 0 && !gebucht) {

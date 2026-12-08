@@ -5,6 +5,7 @@ import { paperless, plAktiv, type Db, type Verein } from '../verein.js';
 import { dokuLesen, grenzen, gezahlt, monatsname, saetzeLesen, satzAm, type Doku } from './logik.js';
 import { kontextAblegen, kontextAktualisieren } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
+import { trainingsfreiLesen } from '../trainingsplan/logik.js';
 
 /**
  * Zeitnachweis Jugendtraining (interner Beleg) – Port von ZCL_TCO_JT_NACHWEIS.
@@ -24,7 +25,11 @@ export interface Kopf {
   saetze: number[]; stunden: number; betrag: number;
   gezahlt_am: string | null; neu_bezahlt: boolean; bisher_gez: number; bisher_am: string | null;
 }
-export interface Zeile { datum: string; bemerkung: string; stunden: number; satz: number; betrag: number }
+export interface Zeile {
+  datum: string; bemerkung: string; stunden: number; satz: number; betrag: number;
+  /** laut Trainingsplan trainingsfrei – Grund (z. B. „Herbstferien“), sonst null */
+  frei: string | null;
+}
 
 const initiale = (s: string) => (s ? s.slice(0, 1).toUpperCase() : '');
 const num = (v: number) => zahl(v);
@@ -43,6 +48,7 @@ export async function nachweisDaten(db: Db, adrnr: string, monat: string, gezahl
                          from tco.mitglieder m left join tco.mitgliedera a on a.adrnr = m.adrnr where m.adrnr = ${adrnr}`;
   let vn = condense(m?.vorname ?? ''), nn = condense(m?.nachname ?? '');
   if (!nn) [vn, nn] = [condense(rows[rows.length - 1].zalias).split(' ')[0] ?? '', condense(rows[rows.length - 1].zalias).split(' ').slice(1).join(' ')];
+  const frei = new Map((await trainingsfreiLesen(db, von, bis)).map((f) => [f.datum, f.text]));
   const seen = new Set<string>();
   const zeilen: Zeile[] = [];
   for (const r of rows) {
@@ -50,7 +56,7 @@ export async function nachweisDaten(db: Db, adrnr: string, monat: string, gezahl
     if (seen.has(k)) continue;
     seen.add(k);
     const satz = satzAm(s, adrnr, r.datum);
-    zeilen.push({ datum: r.datum, bemerkung: r.trainingsart, stunden: Number(r.anzahl), satz, betrag: runden(Number(r.anzahl) * satz) });
+    zeilen.push({ datum: r.datum, bemerkung: r.trainingsart, stunden: Number(r.anzahl), satz, betrag: runden(Number(r.anzahl) * satz), frei: frei.get(r.datum) ?? null });
   }
   const kopf: Kopf = {
     adrnr, monat, vorname: vn, nachname: nn, steuernummer: m?.steuernummer ?? '',
@@ -129,6 +135,14 @@ export async function nachweisPdf(v: Verein, k: Kopf, zeilen: Zeile[]): Promise<
     p.text(22, y, dat(z.datum), t);
     p.text(47, y, wtag(z.datum), t);
     p.text(60, y, z.bemerkung, t);
+    // laut Trainingsplan trainingsfrei: kenntlich machen (der Trainer hat trotzdem Zeit gemeldet, z. B. Camp oder Turnier)
+    if (z.frei) {
+      const x = 60 + p.textWidth(z.bemerkung, t) + 2.5;
+      let f = `trainingsfrei: ${z.frei}`;
+      const o = { size: 7.2, color: MGRAU };
+      while (f.length > 16 && x + p.textWidth(f, o) > 140) f = `${f.slice(0, -2).trimEnd()}…`;
+      p.text(x, y, f, o);
+    }
     p.text(158, y, num(z.stunden), { ...t, align: 'R' });
     p.text(188, y, num(z.betrag), { ...t, align: 'R' });
     p.line(XL, y + 1.9, XR, y + 1.9, LINIE, 0.15);
