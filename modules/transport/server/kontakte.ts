@@ -12,6 +12,7 @@ import { DATEITYPEN, paperlessFirma } from './dokumente.js';
 import { kontextAblegen } from '../../../server/src/lib/paperless-mapping.js';
 import { K } from './paperless-kontexte.js';
 import { korrespondentenUebertragen, korrespondentSichern, abgleichPlanen, type EinzelErgebnis } from './korrespondenten.js';
+import { heute } from '../../../server/src/datum.js';
 
 /**
  * Kontakte (Euroflex) im Layout der Mitglieder: Liste mit Rollen-Filter und Kennzahlen,
@@ -209,7 +210,7 @@ export async function kontaktRoutes(app: FastifyInstance, P: P) {
     try {
       const { pl, name: n } = await korrespondent(nr, false);
       // Felder laut zentraler Paperless-Zuordnung (Kontext „Dokument zum Kontakt“)
-      const r = await kontextAblegen(pl, K.kontaktDokument, 'transport', { kontakt: n, adrnr: nr, datei, heute: new Date().toISOString().slice(0, 10), benutzer: benutzer(req) }, daten, datei, { mime });
+      const r = await kontextAblegen(pl, K.kontaktDokument, 'transport', { kontakt: n, adrnr: nr, datei, heute: heute(), benutzer: benutzer(req) }, daten, datei, { mime });
       return { id: r.id, text: r.id ? `„${datei}“ in Paperless abgelegt (Dokument ${r.id}, Korrespondent ${n})${r.warnungen.length ? ` – ${r.warnungen.join('; ')}` : ''}` : 'Übertragen – Paperless verarbeitet die Datei noch' };
     } catch (x) { return paperlessFehler(x); }
   });

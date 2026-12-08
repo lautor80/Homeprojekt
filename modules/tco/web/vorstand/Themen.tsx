@@ -13,6 +13,7 @@ import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
+import { useAblageZiel } from '@core/ablage';
 import { dat, dateiLesen, groesse } from '../util';
 import { PRIO_STATE, THEMA_STATE, VS, zeitraum, type SitzungDetail, type Thema, type ThemaDetail, type ThemenDaten } from './typen';
 import { AnmerkungenVerlauf, Fortschritt, SchritteListe } from './ThemaAufgaben';
@@ -141,6 +142,17 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
 
   const darf = !t || t.eigenes || daten.pflege;
   const rw = darf && (!t || (t.stand !== 'ABGESCHLOSSEN' && t.stand !== 'ZUSAMMENGEFUEHRT'));
+  // Dateien hineinziehen oder mit Strg+V einfügen (@core/ablage): Anlage des Themas – beim neuen Thema erst vorgemerkt
+  useAblageZiel(rw && (t || !aktiv) ? {
+    titel: t ? `Thema „${t.titel}“` : 'neues Thema',
+    annehmen: async (files) => {
+      const dateien = await Promise.all(files.map(async (x) => ({ name: x.name, data: await dateiLesen(x), groesse: x.size })));
+      if (!t) { setNeu((n) => ({ ...n, dateien: [...n.dateien, ...dateien] })); return `${dateien.length} Datei${dateien.length === 1 ? '' : 'en'} vorgemerkt.`; }
+      const r = await api.post<{ text: string }>(`${VS}/themen/${t.id}/anlagen`, { dateien: dateien.map(({ name, data }) => ({ name, data })) });
+      onGeaendert(); await laden();
+      return r.text;
+    },
+  } : null);
   const ok = !!f && !!f.titel.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.von) && /^\d{4}-\d{2}-\d{2}$/.test(f.bis) && f.bis >= f.von;
 
   async function tun(fn: () => Promise<unknown>, schliessen = false) {

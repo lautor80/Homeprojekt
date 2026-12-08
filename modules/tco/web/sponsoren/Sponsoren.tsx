@@ -17,6 +17,7 @@ import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Finanzen → Sponsoren: Sponsoren mit ihren Verträgen (Bandenwerbung, Trikot, Anzeige, Sachleistung, Sonstiges).
@@ -336,7 +337,7 @@ function SponsorDialog({ sponsor, onClose, onFertig }: { sponsor: Sponsor | null
 }
 
 // ---------------------------------------------------------------- Vertrag anlegen/ändern
-const zahlAusText = (t: string) => Number(t.trim().replace(/\./g, '').replace(',', '.'));
+const zahlAusText = (t: string) => (zahlLesen(t.trim()) ?? 0);
 const zahlText = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 
 function VertragDialog({ sponsor, vertrag, onClose, onFertig }: { sponsor: Sponsor; vertrag: Vertrag | null; onClose: () => void; onFertig: (text?: string) => void }) {

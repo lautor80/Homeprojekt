@@ -13,6 +13,8 @@ export interface TabellenStand {
   filter: TabellenFilter[];
   /** Sortierung, erste Spalte zuerst */
   sortierung: TabellenSortierung[];
+  /** Gruppierung (Spalten-Ids, äußere zuerst) – nur bei Tabellen mit `groupable`; fehlt, wenn nicht gruppiert */
+  gruppierung?: string[];
 }
 
 export const LEERER_STAND: TabellenStand = { aus: [], filter: [], sortierung: [] };
@@ -60,21 +62,28 @@ export function standLesen(wert: unknown, ids?: string[] | null, pflicht: string
     const x = s as Record<string, unknown>;
     if (typeof x?.id === 'string' && sichtbar(x.id) && !sortierung.some((y) => y.id === x.id)) sortierung.push({ id: x.id, desc: x.desc === true });
   }
-  return { aus, filter, sortierung };
+  const gruppierung = [...new Set(liste(o.gruppierung).filter((x): x is string => typeof x === 'string' && sichtbar(x)))];
+  return gruppierung.length ? { aus, filter, sortierung, gruppierung } : { aus, filter, sortierung };
+}
+
+/** Gruppierung setzen; leer = nicht gruppiert (Feld fällt weg) */
+export function mitGruppierung(stand: TabellenStand, ids: string[]): TabellenStand {
+  const { gruppierung: _, ...rest } = stand;
+  return ids.length ? { ...rest, gruppierung: [...ids] } : rest;
 }
 
 /** Spalte ein- oder ausblenden; ausgeblendet verliert sie ihren Filter und ihre Sortierung */
 export function spalteSetzen(stand: TabellenStand, id: string, sichtbar: boolean): TabellenStand {
   if (sichtbar) return { ...stand, aus: stand.aus.filter((x) => x !== id) };
-  return {
+  return mitGruppierung({
     aus: stand.aus.includes(id) ? stand.aus : [...stand.aus, id],
     filter: stand.filter.filter((f) => f.id !== id),
     sortierung: stand.sortierung.filter((s) => s.id !== id),
-  };
+  }, (stand.gruppierung ?? []).filter((g) => g !== id));
 }
 
-/** Zustand der Tabelle (react-table state.filters / state.sortBy) in den Stand übernehmen */
-export function ausTabelle(stand: TabellenStand, filters: unknown, sortBy: unknown): TabellenStand {
+/** Zustand der Tabelle (react-table state.filters / state.sortBy / state.groupBy) in den Stand übernehmen; groupBy undefined = Gruppierung bleibt */
+export function ausTabelle(stand: TabellenStand, filters: unknown, sortBy: unknown, groupBy?: unknown): TabellenStand {
   const f = (Array.isArray(filters) ? filters : [])
     .map((x) => x as { id?: unknown; value?: unknown })
     .filter((x) => typeof x.id === 'string' && typeof x.value === 'string' && x.value.trim())
@@ -83,7 +92,8 @@ export function ausTabelle(stand: TabellenStand, filters: unknown, sortBy: unkno
     .map((x) => x as { id?: unknown; desc?: unknown })
     .filter((x) => typeof x.id === 'string')
     .map((x) => ({ id: x.id as string, desc: x.desc === true }));
-  return { ...stand, filter: f, sortierung: s };
+  const neu = { ...stand, filter: f, sortierung: s };
+  return groupBy === undefined ? neu : mitGruppierung(neu, (Array.isArray(groupBy) ? groupBy : []).filter((x): x is string => typeof x === 'string'));
 }
 
 /**
@@ -91,9 +101,9 @@ export function ausTabelle(stand: TabellenStand, filters: unknown, sortBy: unkno
  * Änderung, daher genügt der Vergleich der Referenzen.) Ohne vorherigen Stand: nein – das erste Zeichnen ist keine Änderung.
  * Hintergrund: onSort/onFilter kommen, bevor die Tabelle ihren Zustand aktualisiert – die Sortierung fehlte so in Varianten.
  */
-export function tabellenAenderung(neu: { filters?: unknown; sortBy?: unknown } | null | undefined, alt: { filters?: unknown; sortBy?: unknown } | null | undefined): boolean {
+export function tabellenAenderung(neu: { filters?: unknown; sortBy?: unknown; groupBy?: unknown } | null | undefined, alt: { filters?: unknown; sortBy?: unknown; groupBy?: unknown } | null | undefined): boolean {
   if (!neu || !alt) return false;
-  return neu.sortBy !== alt.sortBy || neu.filters !== alt.filters;
+  return neu.sortBy !== alt.sortBy || neu.filters !== alt.filters || neu.groupBy !== alt.groupBy;
 }
 
 /** gleicher Inhalt? (verhindert Schleifen zwischen Tabelle und Stand) */

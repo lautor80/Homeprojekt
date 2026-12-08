@@ -252,7 +252,7 @@ export function relevanterAnhang(a: { name: string; mime?: string | null; groess
 
 /** Dateiname ohne Pfad- und Steuerzeichen */
 export function dateinameSicher(s: string, ersatz = 'dokument'): string {
-  // eslint-disable-next-line no-control-regex
+   
   const n = s.replace(/[\u0000-\u001f\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').slice(0, 150);
   return n || ersatz;
 }

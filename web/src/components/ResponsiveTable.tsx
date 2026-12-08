@@ -110,14 +110,36 @@ export function ResponsiveTable({ columns, data, titelSpalten = 1, hervorheben, 
 }
 
 /**
+ * Gruppierbare Tabellen: In Gruppenzeilen gibt es kein row.original – Zellen der Seite (row.original.x) liefen dort auf einen
+ * Fehler. Die gruppierte Spalte zeigt dort ihren Wert, die übrigen Spalten bleiben leer (sofern die Seite kein Aggregated angibt).
+ */
+const sicher = new WeakMap<AnalyticalTableColumnDefinition[], AnalyticalTableColumnDefinition[]>();
+function gruppenSicher(columns: AnalyticalTableColumnDefinition[]): AnalyticalTableColumnDefinition[] {
+  const da = sicher.get(columns);
+  if (da) return da;
+  const neu = columns.map((c) => {
+    const zelle = c.Cell;
+    const x: AnalyticalTableColumnDefinition = { ...c, Aggregated: c.Aggregated ?? (() => null) };
+    if (typeof zelle === 'function') {
+      const sichereZelle = (p: { row?: { original?: unknown }; value?: unknown }) => (p.row && !p.row.original ? (p.value == null ? '' : String(p.value)) : (zelle as (p: unknown) => ReactNode)(p));
+      x.Cell = sichereZelle as unknown as AnalyticalTableColumnDefinition['Cell'];
+    }
+    return x;
+  });
+  sicher.set(columns, neu);
+  return neu;
+}
+
+/**
  * Filter und Sortierung für jede Tabelle (Spaltenkopf), Stand in der Variante der Seite. Tabellen in Dialogen und Popovers
  * filtern und sortieren auch, melden sich aber nicht an (ihr Stand bleibt nur bis zum Schließen).
  */
 function useTabellenAutomatik(columns: AnalyticalTableColumnDefinition[], rest: Omit<TabellenProps, 'columns' | 'data'>, an: boolean, ansichtId?: string) {
   const speicher = useContext(TabellenSpeicherContext);
   const r = rest as Record<string, unknown>;
+  const gesichert = useMemo(() => (r.groupable ? gruppenSicher(columns) : columns), [columns, r.groupable]);
   const aktiv = an && !r.tableInstance && !r.tableHooks;
-  const ids = useMemo(() => columns.map(spaltenId), [columns]);
+  const ids = useMemo(() => gesichert.map(spaltenId), [gesichert]);
   const id = ansichtId ?? tabellenKennung(ids);
   const huelle = useRef<HTMLDivElement>(null);
   // Lage erst nach dem Einhängen bekannt: im Dialog/Popover → nicht anmelden
@@ -131,13 +153,14 @@ function useTabellenAutomatik(columns: AnalyticalTableColumnDefinition[], rest: 
     speicher!.melden(id, true);
     return () => speicher!.melden(id, false);
   }, [gespeichert, id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Vorgabe der Seite (initialState.sortBy/filters) gilt, solange die Variante nichts anderes sagt
-  const start = (r.reactTableOptions as { initialState?: { sortBy?: unknown; filters?: unknown } } | undefined)?.initialState;
-  const vorgabe = useMemo(() => standLesen({ filter: start?.filters, sortierung: start?.sortBy }), [JSON.stringify(start?.filters ?? null), JSON.stringify(start?.sortBy ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Vorgabe der Seite (initialState.sortBy/filters/groupBy) gilt, solange die Variante nichts anderes sagt
+  const start = (r.reactTableOptions as { initialState?: { sortBy?: unknown; filters?: unknown; groupBy?: unknown } } | undefined)?.initialState;
+  const vorgabe = useMemo(() => standLesen({ filter: start?.filters, sortierung: start?.sortBy, gruppierung: r.groupable ? start?.groupBy : undefined }),
+    [JSON.stringify(start?.filters ?? null), JSON.stringify(start?.sortBy ?? null), JSON.stringify(start?.groupBy ?? null), r.groupable]); // eslint-disable-line react-hooks/exhaustive-deps
   const [lokal, setLokal] = useState<TabellenStand | null>(null);
   const stand = (gespeichert ? speicher!.stand[id] : lokal) ?? vorgabe;
-  const t = useTabellenAnsicht({ spalten: columns, stand, onStand: (s) => (gespeichert ? speicher!.setzen(id, s) : setLokal(s)), aktiv });
-  if (!aktiv) return { spalten: columns, props: rest, rahmen: (x: ReactNode) => x };
+  const t = useTabellenAnsicht({ spalten: gesichert, stand, onStand: (s) => (gespeichert ? speicher!.setzen(id, s) : setLokal(s)), aktiv });
+  if (!aktiv) return { spalten: gesichert, props: rest, rahmen: (x: ReactNode) => x };
   const props = {
     ...t.tabelle, ...rest,
     // was die Seite ausdrücklich abschaltet (sortable={false}), bleibt aus

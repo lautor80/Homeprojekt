@@ -57,6 +57,7 @@ const MahnKapitel = nachSeite(() => import('./mahnung/Mahnwesen'), 'MahnKapitel'
 const Mahnwesen = nachSeite(() => import('./mahnung/Mahnwesen'), 'Mahnwesen');
 const Datenauskunft = nachSeite(() => import('./datenauskunft/Datenauskunft'), 'Datenauskunft');
 const DatenauskunftKapitel = nachSeite(() => import('./datenauskunft/Datenauskunft'), 'DatenauskunftKapitel');
+const VorstandKapitel = nachSeite(() => import('./vorstand/Einstellungen'), 'VorstandKapitel');
 const Datenquellen = nachSeite(() => import('./werte/Datenquellen'), 'Datenquellen');
 
 // Seiten der Apps: erst beim Öffnen geladen (web/src/nachladen.ts) – nur Komponenten, die ausschließlich als Route dienen
@@ -212,6 +213,7 @@ const mod: WebModule = {
     { id: 'lsvs', text: 'LSVS-Bestandsmeldung', icon: 'official-service', permission: 'tco.lsvs:admin', component: LsvsKapitel },
     { id: 'zuwendung', text: 'Zuwendungsbestätigungen', icon: 'signature', permission: 'tco.zuwendung:admin', component: ZuwendungKapitel },
     { id: 'mahnwesen', text: 'Mahnwesen', icon: 'monitor-payments', permission: 'tco.mahnung:admin', component: MahnKapitel },
+    { id: 'vorstand', text: 'Vorstandssitzungen', icon: 'meeting-room', permission: 'tco.vorstand:edit', component: VorstandKapitel },
     { id: 'jubilaeen', text: 'Geburtstage und Jubiläen', icon: 'favorite', permission: 'tco.jubilaeen:edit', component: JubilaeenKapitel },
     { id: 'datenauskunft', text: 'Datenauskunft', icon: 'shield', permission: 'tco.datenauskunft:admin', component: DatenauskunftKapitel },
     // Eigene Werte: Tabellen freigeben/sperren, Leserecht, Felder sperren, Feldtexte

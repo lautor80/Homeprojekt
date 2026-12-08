@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { rollenAbgleich, rollenText } from './rollen.js';
 import { familienVertraegePdf } from './vertraege-pdf.js';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
+import { Bremse } from '../../../../server/src/bremse.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { DB, plAktiv, vereinLesen, type Db } from '../verein.js';
 import { tcoHinweis } from '../hinweise.js';
@@ -519,22 +520,14 @@ export async function mitgliederRoutes(app: FastifyInstance) {
   });
 
   /** öffentlich: Einladung prüfen und einlösen (Benutzer mit Rolle Mitglied) */
-  const einladungVersuche = new Map<string, { n: number; bis: number }>();
-  const einladungLimit = (ip: string) => {
-    const jetzt = Date.now();
-    const x = einladungVersuche.get(ip);
-    const cur = x && x.bis > jetzt ? x : { n: 0, bis: jetzt + 3600_000 };
-    cur.n++;
-    einladungVersuche.set(ip, cur);
-    if (cur.n > 30) throw new BusinessError('Zu viele Versuche. Bitte später erneut versuchen.', 429);
-  };
+  const bremse = new Bremse({ text: 'Zu viele Versuche. Bitte später erneut versuchen.' });
   app.get('/einladung', async (req) => {
-    einladungLimit(req.ip);
+    bremse.pruefen(req, 30, 'lesen');
     const { token } = z.object({ token: z.string().max(100) }).parse(req.query);
     return { ...(await einladungLesen(DB, token)), verein: (await vereinLesen()).name };
   });
   app.post('/einladung', async (req) => {
-    einladungLimit(req.ip);
+    bremse.pruefen(req, 30, 'senden');
     const b = z.object({
       token: z.string().max(100),
       benutzername: z.string().trim().min(3, 'Benutzername: mindestens 3 Zeichen').max(50).regex(/^[a-zA-Z0-9._@+-]+$/, 'Benutzername: nur Buchstaben, Ziffern, . _ - @'),

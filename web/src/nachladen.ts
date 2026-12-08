@@ -26,7 +26,6 @@ function neuLaden(): boolean {
  * Die Komponente behält ihre Props (z. B. Kapitel, Abschnitte, öffentliche Seiten). Wer sie zeichnet, braucht eine
  * Ladeanzeige darüber: um Seiten der Shell der SeitenRahmen, um Teile einer Seite `Nachladen` (shell/SeitenRahmen.tsx).
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function nachSeite<M extends Record<K, ComponentType<any>>, K extends string>(laden: () => Promise<M>, name: K): M[K] {
   return lazy(async () => {
     try {

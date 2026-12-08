@@ -1,5 +1,5 @@
 import { MON } from './typen';
-import { FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../vorstand/ZurFolie';
+import { FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../folien/ZurFolie';
 
 /**
  * Liniendiagramm über zwölf Monate mit EINER gemeinsamen Achse (kein Zweitachsen-Diagramm): Raster, Legende,

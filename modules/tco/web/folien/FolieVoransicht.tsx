@@ -16,9 +16,9 @@ import {
 } from './folien';
 import { FolienDiagramm } from './FolienDiagramm';
 import { zellFarbe, zellStil, type ZeilenStil } from '../../server/praesentation/tabelle-stil';
-import type { Eintrag } from './typen';
+import type { FolieDaten } from './folien';
 import '../dashboard/dashboard.css';
-import './vorstand.css';
+import './folien.css';
 
 /** Folie wird in 1280 × 720 px gezeichnet (1″ = 96 px) und per CSS auf die verfügbare Breite skaliert */
 const FW = 1280, FH = 720;
@@ -296,7 +296,7 @@ export function FolieVoransicht({ v, laedt, fehler, layout: layoutCode }: {
 }
 
 /** Kleiner Dialog nur mit der Voransicht einer gesicherten Folie */
-export function FolieVoransichtDialog({ eintrag, nr, onClose, onHerunterladen }: { eintrag: Eintrag; nr?: number; onClose: () => void; onHerunterladen?: () => void }) {
+export function FolieVoransichtDialog({ eintrag, nr, onClose, onHerunterladen }: { eintrag: { top_id: number; text: string; folie: FolieDaten | null }; nr?: number; onClose: () => void; onHerunterladen?: () => void }) {
   const { v, laedt, fehler } = useFolienVoransicht(eintrag.folie ? { top_id: eintrag.top_id, folie: eintrag.folie } : null, 0);
   return (
     <Dialog open headerText={`${nr ? `Folie ${nr}: ` : ''}${eintrag.text}`} onClose={onClose} style={{ width: 'min(60rem, 96vw)' }}

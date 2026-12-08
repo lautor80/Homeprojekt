@@ -134,8 +134,8 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
       // die Dateien mit Prüfsumme wurden deshalb bei jedem Aufruf neu angefragt, index.html trug nicht „no-cache“
       root: config.webDist, wildcard: false, cacheControl: false,
       setHeaders: (res, p) => {
-        if (ohneCache(p)) res.setHeader('Cache-Control', 'no-cache, must-revalidate');
-        else if (p.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        if (ohneCache(p)) res.header('Cache-Control', 'no-cache, must-revalidate');
+        else if (p.includes(`${path.sep}assets${path.sep}`)) res.header('Cache-Control', 'public, max-age=31536000, immutable');
       },
     });
     app.setNotFoundHandler((req, reply) => {

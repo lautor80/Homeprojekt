@@ -12,6 +12,7 @@ import {
   ENDE_MONATE, ENDE_TAGE, lkPasst, moeglicheDauern, spaetestesEnde, ORT_TEXT, SPIELFORM_TEXT, TAGE, TAGESZEITEN, type Ort, type Spielform,
 } from '../../server/spielpartner/regeln';
 import './spielpartner.css';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Mein Bereich → Spielpartner finden.
@@ -159,7 +160,7 @@ function GesuchFormular({ ich, gesuch: g, onFertig, onAbbruch }: { ich: Daten['i
     return () => clearTimeout(t);
   }, [fest, datum, von, bis, ort]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const zahl = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')));
+  const zahl = (s: string) => (s.trim() === '' ? null : (zahlLesen(s) ?? 0));
   async function senden() {
     setBusy(true); setError(null);
     try {

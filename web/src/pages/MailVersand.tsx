@@ -62,7 +62,7 @@ export function MailStand() {
   const [meldung, setMeldung] = useState<{ ok: boolean; text: string } | null>(null);
   const laden = () => api.get<Versuch[]>('/api/mail/protokoll').then((l) => setListe(l.slice(0, LETZTE)))
     .catch((e) => { setListe([]); setMeldung({ ok: false, text: (e as Error).message }); });
-  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []);  
   async function test() {
     setBusy(true); setMeldung(null);
     try { const r = await api.post<{ text: string }>('/api/mail/test', { an }); setMeldung({ ok: true, text: r.text }); }

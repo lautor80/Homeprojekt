@@ -17,6 +17,7 @@ import { TCO, dat, eur } from '../util';
 import { LEER, ansichtAus, type Ansicht } from '../listenAnsicht';
 import { AUSWIRKUNG_STATE, FOTO_URL, STATUS_STATE, fotoVerkleinern, zeitpunkt, type Foto } from './foto';
 import './instandhaltung.css';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Instandhaltung (#205): Schadensmeldungen bearbeiten (Status, Zuständiger, Kommentare, Fotos, Kosten, Platzsperre), Formular
@@ -209,7 +210,7 @@ function DetailDialog({ id, daten, onClose, onError }: { id: number; daten: Date
   }).catch((e) => { onError(e.message); onClose(false); });
   useEffect(() => { laden(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const zahl = (s: string) => (s.trim() ? Number(s.replace(',', '.')) : null);
+  const zahl = (s: string) => (s.trim() ? (zahlLesen(s) ?? 0) : null);
   async function aktion(fn: () => Promise<{ text: string }>) {
     setBusy(true); setError(null);
     try { const r = await fn(); toast(r.text, 5000); setGeaendert(true); await laden(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }

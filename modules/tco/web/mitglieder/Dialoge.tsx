@@ -8,6 +8,7 @@ import { api } from '@core/api';
 import { FieldBox, FormGrid, TextField } from '@core/components/FormFields';
 import { dateiLesen, eur } from '../util';
 import { MG, type Auswahl, type Detail } from './typen';
+import { zahlLesen } from '@core/zahlen';
 
 export function Dlg({ titel, children, onClose, fuss, breite = 'min(760px, 95vw)' }: { titel: string; children: ReactNode; onClose: () => void; fuss: ReactNode; breite?: string }) {
   return createPortal(
@@ -189,7 +190,7 @@ export function VertragDialog({ d, aw, adrnr, onClose }: { d: Detail; aw: Auswah
       }).catch(() => undefined);
   }, [v.art, v.adrnr]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = useSenden(() => api.post<{ text: string }>(`${MG}/m/${v.adrnr}/vertraege`, {
-    art: v.art, beginn: v.beginn, ende: v.ende || null, turnus: v.turnus, betrag: Number(v.betrag.replace(',', '.')), zahler: v.zahler || null,
+    art: v.art, beginn: v.beginn, ende: v.ende || null, turnus: v.turnus, betrag: (zahlLesen(v.betrag) ?? 0), zahler: v.zahler || null,
   }), (r) => onClose(r.text));
   const f = (k: keyof typeof v) => (x: string) => setV({ ...v, [k]: x });
   return (

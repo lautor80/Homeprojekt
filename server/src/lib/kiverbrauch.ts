@@ -41,7 +41,7 @@ export async function zugangLesen(modul: string, db: Tx = sql as unknown as Tx):
                               aufladung_schwelle_usd::float8 as schwelle, aufladung_ziel_usd::float8 as ziel,
                               saison_zuschlag_usd::float8 as saison_zuschlag, saison_von, saison_bis
                        from core.ki_zugang where modul = ${modul}`;
-  const r = zeile as Record<string, any> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const r = zeile as Record<string, any> | undefined;  
   if (!r) {
     return { modul, admin_secret: null, api_keys: [], abgerufen_am: null, abruf_fehler: null,
       guthaben: { startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null, saisonZuschlag: null, saisonVon: null, saisonBis: null } };

@@ -11,6 +11,7 @@ import bildPrompt from './anleitung/schritt2.jpg';
 import bildTabelle from './anleitung/schritt3.jpg';
 import '../halle.css';
 import './kalender.css';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Vereinskalender – Massenanlage (#16): Spielplan als Text einfügen (z. B. aus STB.LIGA.NU), das Portal bereitet ihn
@@ -78,7 +79,7 @@ const zeitpunkt = (lokal: string) => new Date(lokal);
 const beginnText = (z: Zeile) => (z.beginn_lokal
   ? zeitpunkt(z.beginn_lokal).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', ...(z.ganztags ? {} : { hour: '2-digit', minute: '2-digit' } as const) })
   : '–');
-const stunden = (v: string) => Number(v.trim().replace(',', '.'));
+const stunden = (v: string) => (zahlLesen(v.trim()) ?? 0);
 
 /** Tabelle aus der Zwischenablage (HTML) → Zeilen mit Tabulator, damit Spalten sicher erkannt werden */
 export function htmlTabelle(html: string): string | null {

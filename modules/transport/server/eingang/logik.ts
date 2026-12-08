@@ -236,7 +236,7 @@ export function entscheiden(kandidaten: Kandidat[], schwelle: number): Entscheid
 
 /** Mail-Kopfdaten für den Dateinamen der E-Mail als PDF: „2026-11-17 AW Lieferschein 2026_0153.pdf“ */
 export function mailDateiname(datum: string, betreff: string): string {
-  // eslint-disable-next-line no-control-regex
+   
   const b = betreff.replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'E-Mail';
   return `${datum ? `${datum} ` : ''}${b}.pdf`;
 }

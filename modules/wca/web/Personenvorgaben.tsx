@@ -65,7 +65,7 @@ function VorgabeZeile({ person, gespeichert, edit, onGeaendert }: { person: stri
   async function speichern() {
     setBusy(true); setError(null);
     try {
-      const { person: _p, ...body } = v; // eslint-disable-line @typescript-eslint/no-unused-vars
+      const { person: _p, ...body } = v;  
       await api.put(`${W}/personen/${encodeURIComponent(person)}`, body);
       toast(`Vorgabe für ${person} gesichert`);
       onGeaendert();

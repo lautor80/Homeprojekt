@@ -11,6 +11,7 @@ import { AblageFlaeche } from '@core/ablage';
 import { dateiLesen } from '../util';
 import { MG, type Auswahl } from './typen';
 import { Auswahlfeld, Datum, Dlg, IbanPruefung } from './Dialoge';
+import { zahlLesen } from '@core/zahlen';
 
 const heute = () => new Date().toLocaleDateString('sv-SE');
 
@@ -92,7 +93,7 @@ export function NeuDialog({ onClose }: { onClose: (adrnr: string | null, text?: 
       const r = await api.post<{ adrnr: string; text: string; mandat: string; warnungen: string[] }>(`${MG}/neu`, {
         ...v, geburtsdatum: v.geburtsdatum || null, sepa_datum: v.sepa_datum || null, zahler_adrnr: v.zahler_adrnr || null,
         antrag_docid: antrag?.docid ?? null,
-        vertraege: vt.filter((x) => x.sel).map((x) => ({ art: x.art, beginn: x.beginn || null, betrag: Number(x.betrag.replace(',', '.')), turnus: x.turnus })),
+        vertraege: vt.filter((x) => x.sel).map((x) => ({ art: x.art, beginn: x.beginn || null, betrag: (zahlLesen(x.betrag) ?? 0), turnus: x.turnus })),
       });
       const text = [r.text, ...r.warnungen].join(' ');
       if (sepaPdf && r.mandat) setFertig({ adrnr: r.adrnr, text });

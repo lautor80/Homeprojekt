@@ -151,7 +151,7 @@ export async function antragAnlegen(tx: Db, d: AntragDaten, b0: AntragBank & { a
   return { id: Number(r.id), nummer };
 }
 
-const istMitglied = (m: Record<string, any> | undefined | null) => !!m && !!(String(m.mitglnrn ?? '').trim() || m.eintritt); // eslint-disable-line @typescript-eslint/no-explicit-any
+const istMitglied = (m: Record<string, any> | undefined | null) => !!m && !!(String(m.mitglnrn ?? '').trim() || m.eintritt);  
 
 /**
  * Person des Antrags dem Bestand zuordnen: Schnupper-Stammsatz (#86), Stammsatz aus dem Vertragsangebot (#12) – und, wenn die Person

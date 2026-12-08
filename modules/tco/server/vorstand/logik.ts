@@ -7,18 +7,15 @@
  */
 import { folieKurztext, folieNormalisieren, type FolieDaten } from '../praesentation/layouts.js';
 import { katalogTitel } from '../praesentation/titel.js';
-import { linkPruefen } from './format.js';
 import { BusinessError } from '../../../../server/src/errors.js';
-import { dateityp } from '../../../../server/src/lib/dateityp.js';
 import { stand as checklistenStand } from '../checklisten/logik.js';
 import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { dat, heute } from '../format.js';
 import type { Db } from '../verein.js';
-import { mdZaehlen, type MdProtokoll } from './markdown.js';
 import { themenZuordnen, vorschlaegeEinplanen } from './themen.js';
 import { automatischVerketten, verlaufLesen, type VerlaufPunkt } from './verlauf.js';
 import {
-  ART_TEXT, beschlussfaehig, beschlussNr, ergebnisAus, gvTagesordnung, istGv, personZuordnen, reiheVon, sitzungNr, STATUS_TEXT, UEBERGAENGE,
+  ART_TEXT, beschlussfaehig, beschlussNr, ergebnisAus, gvTagesordnung, istGv, reiheVon, sitzungNr, STATUS_TEXT, UEBERGAENGE,
   verantwortlicheAnzeigen, verlaufTeilen, type Art, type Ergebnis, type Person, type Reihe, type Status, type Teilnahme,
 } from './regeln.js';
 
@@ -307,7 +304,7 @@ export async function sitzungFuerAenderung(tx: Db, id: number, o: { auchFreigege
   return { id: Number(s.id), status: s.status as Status, jahr: Number(s.jahr) };
 }
 
-async function beruehren(tx: Db, id: number, wer: string) {
+export async function beruehren(tx: Db, id: number, wer: string) {
   await tx`update tco.vs_sitzungen set geaendert_am = now(), geaendert_von = ${wer} where id = ${id}`;
 }
 
@@ -317,7 +314,7 @@ async function sitzungZuTop(tx: Db, topId: number) {
   return Number(t.sitzung_id);
 }
 
-async function naechsteLfd(tx: Db, jahr: number, reihe: Reihe) {
+export async function naechsteLfd(tx: Db, jahr: number, reihe: Reihe) {
   // gegen gleichzeitiges Anlegen: Sperre je Jahr
   await tx`select pg_advisory_xact_lock(hashtext('tco.vs_sitzungen'), ${jahr})`;
   const [n] = await tx`select coalesce(max(lfd), 0) + 1 as n from tco.vs_sitzungen where jahr = ${jahr} and reihe = ${reihe}`;
@@ -344,7 +341,7 @@ export async function nummernOrdnen(tx: Db): Promise<number> {
   return weg.length;
 }
 
-async function naechsteBeschlussNr(tx: Db, jahr: number) {
+export async function naechsteBeschlussNr(tx: Db, jahr: number) {
   await tx`select pg_advisory_xact_lock(hashtext('tco.vs_beschluss'), ${jahr})`;
   const [n] = await tx`select coalesce(max(nr_lfd), 0) + 1 as n from tco.vs_eintraege where nr_jahr = ${jahr}`;
   return Number(n.n);
@@ -735,169 +732,6 @@ export async function aufgabeErledigt(tx: Db, eid: number, erledigt: boolean, we
   const alt = await eintragSitzung(tx, eid);
   if (alt.art !== 'AUFGABE') throw new BusinessError('Nur Aufgaben lassen sich abhaken.');
   await tx`update tco.vs_eintraege set erledigt_am = ${erledigt ? new Date() : null}, erledigt_von = ${erledigt ? wer : null} where id = ${eid}`;
-}
-
-// ---------------------------------------------------------------- Anlagen
-
-export async function anlageAnlegen(tx: Db, id: number, a: { top_id?: number | null; dateiname: string; mime: string; inhalt: Buffer }, wer: string, o: { auchFreigegeben?: boolean } = {}) {
-  await sitzungFuerAenderung(tx, id, o);
-  if (a.top_id) {
-    const [t] = await tx`select 1 from tco.vs_tops where id = ${a.top_id} and sitzung_id = ${id}`;
-    if (!t) throw new BusinessError('Der Tagesordnungspunkt gehört nicht zu dieser Sitzung.');
-  }
-  if (a.inhalt.length > ANLAGE_MAX) throw new BusinessError(`„${a.dateiname}“ ist zu groß (höchstens ${ANLAGE_MAX / 1024 / 1024} MB je Datei).`);
-  const [s] = await tx`select coalesce(sum(groesse), 0)::bigint as g from tco.vs_anlagen where sitzung_id = ${id}`;
-  if (Number(s.g) + a.inhalt.length > ANLAGEN_SITZUNG_MAX) throw new BusinessError(`Die Anlagen dieser Sitzung wären zusammen größer als ${ANLAGEN_SITZUNG_MAX / 1024 / 1024} MB.`);
-  const name = a.dateiname.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200);
-  const [r] = await tx`insert into tco.vs_anlagen (sitzung_id, top_id, dateiname, mime, groesse, inhalt, erstellt_von)
-                       values (${id}, ${a.top_id ?? null}, ${name}, ${a.mime}, ${a.inhalt.length}, ${a.inhalt}, ${wer}) returning id`;
-  await beruehren(tx, id, wer);
-  return Number(r.id);
-}
-
-/** Verknüpfung (URL) als Anlage – zur Sitzung oder zu einem Tagesordnungspunkt; Bezeichnung leer = Rechnername der Adresse */
-export async function linkAnlegen(tx: Db, id: number, a: { top_id?: number | null; url: string; bezeichnung?: string | null }, wer: string) {
-  await sitzungFuerAenderung(tx, id);
-  if (a.top_id) {
-    const [t] = await tx`select 1 from tco.vs_tops where id = ${a.top_id} and sitzung_id = ${id}`;
-    if (!t) throw new BusinessError('Der Tagesordnungspunkt gehört nicht zu dieser Sitzung.');
-  }
-  const url = linkPruefen(a.url);
-  if (!url) throw new BusinessError('Bitte eine vollständige Web-Adresse angeben, z. B. https://www.tc-oberthal.de/…');
-  const name = (a.bezeichnung ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || new URL(url).hostname.replace(/^www\./, '');
-  const [r] = await tx`insert into tco.vs_anlagen (sitzung_id, top_id, dateiname, mime, groesse, url, erstellt_von)
-                       values (${id}, ${a.top_id ?? null}, ${name}, 'text/uri-list', 0, ${url}, ${wer}) returning id`;
-  await beruehren(tx, id, wer);
-  return Number(r.id);
-}
-
-export async function anlageLoeschen(tx: Db, id: number, aid: number, wer: string) {
-  await sitzungFuerAenderung(tx, id);
-  const r = await tx`delete from tco.vs_anlagen where id = ${aid} and sitzung_id = ${id} returning id`;
-  if (!r.length) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
-  await beruehren(tx, id, wer);
-}
-
-// ---------------------------------------------------------------- Import alter Protokolle (Markdown)
-
-export interface ImportDatei { name: string; inhalt: Buffer }
-export interface ImportZeile {
-  datei: string; datum: string | null; titel: string; tops: number; beschluesse: number; aufgaben: number;
-  anlagen_gefunden: number; anlagen_fehlen: string[]; teilnehmer: number; zugeordnet: number; unklar: string[];
-  veranstaltung: { id: number; titel: string } | null; status: 'BEREIT' | 'PRUEFEN' | 'DUPLIKAT' | 'FEHLER'; hinweise: string[];
-  /** nach dem Übernehmen */
-  sitzung_id?: number;
-}
-
-const istMd = (n: string) => /\.(md|markdown|txt)$/i.test(n);
-const basisname = (n: string) => n.split(/[\\/]/).pop() ?? n;
-
-/**
- * Markdown-Protokolle prüfen bzw. übernehmen. Übernommen werden nur Dateien mit Datum und ohne Duplikat (gleiches Datum
- * wie eine vorhandene Sitzung oder eine andere Datei dieses Imports). Anlagen werden in den übrigen Dateien (auch aus dem
- * ZIP) am Dateinamen gesucht; die Markdown-Datei selbst wird immer als Anlage abgelegt.
- */
-export async function importAusfuehren(tx: Db, dateien: ImportDatei[], o: { schreiben: boolean; veranstaltung: boolean; freigeben: boolean }, wer: string, lesen: (inhalt: string, name: string) => MdProtokoll) {
-  const md = dateien.filter((d) => istMd(d.name)).sort((a, b) => a.name.localeCompare(b.name));
-  const andere = new Map(dateien.filter((d) => !istMd(d.name)).map((d) => [basisname(d.name).toLowerCase(), d]));
-  if (!md.length) throw new BusinessError('Keine Markdown-Datei (.md) gefunden.');
-  const cfg = await cfgLesen(tx);
-  const vs = await vorstandLesen(tx, cfg.gruppe_id);
-  const gelesen = md.map((d) => ({ d, p: lesen(d.inhalt.toString('utf8'), basisname(d.name)) }))
-    .sort((a, b) => (a.p.datum ?? '9999').localeCompare(b.p.datum ?? '9999') || a.d.name.localeCompare(b.d.name));
-  const zeilen: ImportZeile[] = [];
-  const gesehen = new Set<string>();
-  for (const { d, p } of gelesen) {
-    const z = mdZaehlen(p);
-    const namen = [...p.anwesend, ...p.entschuldigt];
-    const zu = namen.map((n) => personZuordnen(n, vs));
-    const unklar = namen.filter((_, i) => !zu[i]);
-    const hinweise = [...p.hinweise];
-    let status: ImportZeile['status'] = 'BEREIT';
-    let veranstaltung: ImportZeile['veranstaltung'] = null;
-    if (!p.datum) status = 'FEHLER';
-    else {
-      const [dup] = await tx`select s.id, s.jahr, s.lfd, s.reihe from tco.vs_sitzungen s left join tco.kal_events e on e.id = s.event_id
-                              where s.art = ${p.art} and coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) = ${p.datum}::date limit 1`;
-      if (dup) { status = 'DUPLIKAT'; hinweise.push(`Sitzung ${sitzungNr(Number(dup.jahr), Number(dup.lfd), dup.reihe as string)} am selben Tag ist schon vorhanden`); }
-      else if (gesehen.has(`${p.datum}|${p.art}`)) { status = 'DUPLIKAT'; hinweise.push('Eine andere Datei dieses Imports hat dasselbe Datum'); }
-      const [ev] = await tx`select e.id, e.titel from tco.kal_events e
-                             where (e.beginn at time zone 'Europe/Berlin')::date = ${p.datum ?? null}::date
-                               and (e.kategorie = 'SITZUNG' or e.titel ilike '%vorstand%')
-                               and not exists (select 1 from tco.vs_sitzungen s where s.event_id = e.id)
-                             order by (e.kategorie = 'SITZUNG') desc, e.id limit 1`;
-      if (ev) veranstaltung = { id: Number(ev.id), titel: ev.titel as string };
-    }
-    const fehlen = z.anlagen.filter((n) => !andere.has(n.toLowerCase()));
-    if (status === 'BEREIT' && (fehlen.length || unklar.length)) status = 'PRUEFEN';
-    if (fehlen.length) hinweise.push(`${fehlen.length} Anlage${fehlen.length === 1 ? '' : 'n'} nicht gefunden`);
-    if (unklar.length) hinweise.push(`${unklar.length} Name${unklar.length === 1 ? '' : 'n'} keinem Vorstandsmitglied zugeordnet – als Gast übernommen`);
-    const titel = p.titel ?? `${ART_TEXT[p.art]}${p.datum ? ` ${dat(p.datum)}` : ''}`;
-    const zeile: ImportZeile = {
-      datei: d.name, datum: p.datum, titel, tops: z.tops, beschluesse: z.beschluesse, aufgaben: z.aufgaben,
-      anlagen_gefunden: z.anlagen.length - fehlen.length, anlagen_fehlen: fehlen, teilnehmer: namen.length + p.gaeste.length,
-      zugeordnet: zu.filter(Boolean).length, unklar, veranstaltung, status, hinweise,
-    };
-    zeilen.push(zeile);
-    if (p.datum) gesehen.add(`${p.datum}|${p.art}`);
-    if (!o.schreiben || status === 'FEHLER' || status === 'DUPLIKAT') continue;
-
-    // ---- übernehmen
-    const datum = p.datum!;
-    const jahr = Number(datum.slice(0, 4));
-    const lfd = await naechsteLfd(tx, jahr, reiheVon(p.art));
-    const eventId = veranstaltung?.id ?? (o.veranstaltung ? await eventFuerSitzung(tx, { titel, datum, beginn: p.beginn, ende: p.ende, ort: p.ort, art: p.art }, wer, true) : null);
-    const [s] = await tx`
-      insert into tco.vs_sitzungen (jahr, lfd, titel, art, datum, beginn, ende, ort, event_id, status, leitung, protokoll_von, bemerkung, importiert,
-                                    freigegeben_am, freigegeben_von, erstellt_von, geaendert_von)
-      values (${jahr}, ${lfd}, ${titel}, ${p.art}, ${datum}, ${p.beginn}, ${p.ende}, ${p.ort}, ${eventId}, ${o.freigeben ? 'FREIGEGEBEN' : 'ENTWURF'},
-              ${p.leitung}, ${p.protokoll}, ${p.bemerkung || null}, true, ${o.freigeben ? new Date() : null}, ${o.freigeben ? wer : null}, ${wer}, ${wer})
-      returning id`;
-    const sid = Number(s.id);
-    zeile.sitzung_id = sid;
-    const zugeordnet = new Set<string>();
-    const teilnehmer = [
-      ...p.anwesend.map((n) => ({ n, status: 'ANWESEND' as Teilnahme })), ...p.entschuldigt.map((n) => ({ n, status: 'ENTSCHULDIGT' as Teilnahme })),
-    ];
-    for (const t of teilnehmer) {
-      const m = personZuordnen(t.n, vs);
-      if (m && !zugeordnet.has(m.adrnr)) {
-        zugeordnet.add(m.adrnr);
-        const v = vs.find((x) => x.adrnr === m.adrnr)!;
-        await tx`insert into tco.vs_teilnehmer (sitzung_id, adrnr, name, rolle, art, status) values (${sid}, ${v.adrnr}, ${v.name}, ${v.rolle}, 'VORSTAND', ${t.status})`;
-      } else if (!m) {
-        await tx`insert into tco.vs_teilnehmer (sitzung_id, name, art, status) values (${sid}, ${t.n.replace(/\s*\(.*?\)\s*/g, ' ').trim()}, 'GAST', ${t.status})`;
-      }
-    }
-    for (const g of p.gaeste) await tx`insert into tco.vs_teilnehmer (sitzung_id, name, art, status) values (${sid}, ${g}, 'GAST', 'ANWESEND')`;
-    const anlage = async (name: string, topId: number | null) => {
-      const f = andere.get(name.toLowerCase());
-      if (!f) return;
-      await tx`insert into tco.vs_anlagen (sitzung_id, top_id, dateiname, mime, groesse, inhalt, erstellt_von)
-               values (${sid}, ${topId}, ${basisname(f.name)}, ${dateityp(f.name, null, f.inhalt)}, ${f.inhalt.length}, ${f.inhalt}, ${wer})`;
-    };
-    for (const a of p.anlagen) await anlage(a, null);
-    let pos = 0;
-    for (const t of p.tops) {
-      const [tr] = await tx`insert into tco.vs_tops (sitzung_id, pos, titel, verantwortlich, text, status)
-                            values (${sid}, ${pos++}, ${t.titel}, ${t.verantwortlich}, ${t.text || null}, 'ERLEDIGT') returning id`;
-      const topId = Number(tr.id);
-      let ep = 0;
-      for (const e of t.eintraege) {
-        const nr = e.art === 'BESCHLUSS' ? await naechsteBeschlussNr(tx, jahr) : null;
-        const erl = e.art === 'AUFGABE' && e.erledigt;
-        await tx`insert into tco.vs_eintraege (top_id, pos, art, text, nr_jahr, nr_lfd, ja, nein, enthaltung, ergebnis, verantwortlich, faellig, erledigt_am, erledigt_von)
-                 values (${topId}, ${ep++}, ${e.art}, ${e.text}, ${nr ? jahr : null}, ${nr}, ${e.ja ?? null}, ${e.nein ?? null}, ${e.enthaltung ?? null},
-                         ${e.ergebnis ?? null}, ${e.verantwortlich ?? null}, ${e.faellig ?? null}, ${erl ? new Date() : null}, ${erl ? 'Import' : null})`;
-      }
-      for (const a of t.anlagen) await anlage(a, topId);
-    }
-    await tx`insert into tco.vs_anlagen (sitzung_id, dateiname, mime, groesse, inhalt, erstellt_von)
-             values (${sid}, ${basisname(d.name)}, 'text/markdown', ${d.inhalt.length}, ${d.inhalt}, ${wer})`;
-  }
-  // Nummern nach dem Datum ordnen (importierte Altprotokolle liegen meist vor bestehenden Sitzungen)
-  if (o.schreiben && zeilen.some((z) => z.sitzung_id)) await nummernOrdnen(tx);
-  return zeilen;
 }
 
 // ---------------------------------------------------------------- Arbeitsvorrat

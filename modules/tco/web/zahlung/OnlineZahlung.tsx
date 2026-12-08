@@ -8,6 +8,7 @@ import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import { OZ, type Anbieter } from './JetztBezahlen';
 import '../haushalt/haushalt.css';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Kapitel „Online-Zahlung“ (Administration → Einstellungen → TC Oberthal): SumUp und PayPal ein- und ausschalten, je Anbieter
@@ -49,7 +50,7 @@ export function OnlineZahlungKapitel() {
   }
   const sichern = () => c && lauf(async () => {
     const r = await api.put<Stand & { text: string }>(`${OZ}/einstellungen`, {
-      ...c, gutschein_min: String(c.gutschein_min).replace(',', '.'), gutschein_max: String(c.gutschein_max).replace(',', '.'),
+      ...c, gutschein_min: String(zahlLesen(c.gutschein_min) ?? ''), gutschein_max: String(zahlLesen(c.gutschein_max) ?? ''),
     });
     setS(r); setC(r.cfg);
     return r;

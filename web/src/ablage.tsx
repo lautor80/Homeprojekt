@@ -83,7 +83,7 @@ export function AblageProvider({ children }: { children: ReactNode }) {
     } finally {
       setLaeuft(false);
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);  
 
   // Strg+V: Bilder/Dateien aus der Zwischenablage (z. B. Screenshot) beim aktuellen Ziel ablegen
   useEffect(() => {

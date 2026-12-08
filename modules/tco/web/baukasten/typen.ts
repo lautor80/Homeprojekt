@@ -1,5 +1,5 @@
 import { TCO } from '../util';
-import type { VorschauDiagramm } from '../vorstand/folien';
+import type { VorschauDiagramm } from '../folien/folien';
 import type { BkDefinition, ReiheInfo } from '../../server/baukasten/modell';
 
 export {

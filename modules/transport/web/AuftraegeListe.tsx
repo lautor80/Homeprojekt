@@ -691,7 +691,7 @@ export function AuftraegeListe() {
     { Header: 'Einnahmen', accessor: 'einnahmen', width: 120, hAlign: 'End', Cell: ({ value }: Cell) => (value ? betrag(value) : '') },
     { Header: 'Ausgaben', accessor: 'ausgaben', width: 120, hAlign: 'End', Cell: ({ value }: Cell) => (value ? betrag(value) : '') },
     { Header: 'Saldo', accessor: 'saldo', width: 150, hAlign: 'End', Cell: ({ value }: Cell) => <Saldo v={value} /> },
-  ], [auswahl, navigate]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [auswahl, navigate]);  
 
   // Ebene 1 (Auftragsart) ist beim Öffnen aufgeklappt
   const treeOptions = useMemo(() => ({

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { can, change, requireAuth, sha256 } from '../../../../server/src/auth.js';
+import { Bremse } from '../../../../server/src/bremse.js';
 import { withChange } from '../../../../server/src/db.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { schnellwegPruefen } from '../mitglieder/einladung.js';
@@ -119,15 +120,7 @@ const serieAnfrage = z.object({
 });
 
 /** Registrierung: Schutz gegen Massenanmeldungen und Kennwort-Raten je IP */
-const regVersuche = new Map<string, { n: number; bis: number }>();
-function regLimit(ip: string, max: number) {
-  const jetztMs = Date.now();
-  const v = regVersuche.get(ip);
-  const cur = v && v.bis > jetztMs ? v : { n: 0, bis: jetztMs + 60 * 60_000 };
-  cur.n++;
-  regVersuche.set(ip, cur);
-  if (cur.n > max) throw new BusinessError('Zu viele Versuche. Bitte später erneut versuchen.', 429);
-}
+const bremse = new Bremse({ text: 'Zu viele Versuche. Bitte später erneut versuchen.' });
 
 const registrierung = z.object({
   benutzername: z.string().trim().min(3, 'Benutzername: mindestens 3 Zeichen').max(50).regex(/^[a-zA-Z0-9._@+-]+$/, 'Benutzername: nur Buchstaben, Ziffern, . _ - @'),
@@ -228,7 +221,7 @@ export async function platzRoutes(app: FastifyInstance) {
     };
   });
   app.get('/platz/registrierung/frei', async (req) => {
-    regLimit(`${req.ip}|frei`, 120);   // Tippen im Formular fragt mehrfach – aber kein Durchprobieren von Benutzernamen
+    bremse.pruefen(req, 120, 'frei');   // Tippen im Formular fragt mehrfach – aber kein Durchprobieren von Benutzernamen
     const { benutzername } = z.object({ benutzername: z.string().trim().min(3).max(50) }).parse(req.query);
     return { frei: await benutzernameFrei(DB, benutzername) };
   });
@@ -242,7 +235,7 @@ export async function platzRoutes(app: FastifyInstance) {
     geburtsdatum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte das Geburtsdatum angeben.').nullish(),
   });
   app.post('/platz/registrierung/pruefen', async (req) => {
-    regLimit(`${req.ip}|pruefen`, 20);   // eigenes Kontingent, damit die Suche die Registrierung nicht blockiert
+    bremse.pruefen(req, 20, 'pruefen');   // eigenes Kontingent, damit die Suche die Registrierung nicht blockiert
     const b = bestandBody.parse(req.body);
     if (b.art === 'MITGLIED' && !b.geburtsdatum) throw new BusinessError('Bitte das Geburtsdatum angeben.');
     const t = await bestandFinden(DB, b.art, b.email, b.geburtsdatum);
@@ -253,7 +246,7 @@ export async function platzRoutes(app: FastifyInstance) {
     return b.art === 'MITGLIED' ? { treffer: true, name: `${t.vorname} ${t.nachname.slice(0, 1)}.`.trim() } : { treffer: true };
   });
   app.post('/platz/registrierung', async (req) => {
-    regLimit(req.ip, 15);
+    bremse.pruefen(req, 15, 'registrieren');
     // „ausBestand“: Name und Anschrift kommen aus dem Mitglieder- bzw. Kundenstamm (Treffer aus /pruefen, hier erneut geprüft)
     let zuidPerMail: string | null = null;
     let e: z.infer<typeof registrierung>;
@@ -310,7 +303,7 @@ export async function platzRoutes(app: FastifyInstance) {
    * beim Verein hinterlegte E-Mail (24 Std.). Der Besitz des Postfachs ersetzt die Prüfung durch den Kassenwart.
    */
   app.post('/platz/registrierung/schnell', async (req) => {
-    regLimit(req.ip, 15);
+    bremse.pruefen(req, 15, 'registrieren');
     const b = z.object({ email: z.string().trim().email('Bitte eine gültige E-Mail-Adresse angeben.').max(120), geburtsdatum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte das Geburtsdatum angeben.') }).parse(req.body);
     const v = await vereinLesen();
     const treffer = await withChange({ userId: null, username: 'Registrierung', action: 'EINLADUNG' }, (tx) => schnellwegPruefen(tx, v, b.email, b.geburtsdatum));
@@ -320,7 +313,7 @@ export async function platzRoutes(app: FastifyInstance) {
   });
   /** Bestätigungslink aus der E-Mail: externe Registrierung freischalten (Rolle Hallennutzer) */
   app.post('/platz/registrierung/bestaetigen', async (req) => {
-    regLimit(req.ip, 30);
+    bremse.pruefen(req, 30, 'bestaetigen');
     const { token } = z.object({ token: z.string().min(20).max(100) }).parse(req.body);
     const r = await withChange({ userId: null, username: 'Selbstregistrierung', action: 'REGISTRIERUNG_BESTAETIGT' }, async (tx) => {
       const x = await emailBestaetigen(tx, token);

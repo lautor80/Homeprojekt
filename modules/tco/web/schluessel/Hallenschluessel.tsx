@@ -15,6 +15,7 @@ import { einstellungLink } from '@core/einstellungen';
 import { TCO, dat, dateiLesen, eur } from '../util';
 import { LEER, ansichtAus, type Ansicht } from '../listenAnsicht';
 import '../instandhaltung/instandhaltung.css';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Hallenschlüssel (#215): Ausgabe und Rückgabe dokumentieren – wer hat vom TCO ausgegeben bzw. empfangen, Online-Quittung des Kunden,
@@ -70,7 +71,7 @@ export function Hallenschluessel() {
   const altdatenAn = useFunktion()('tco.schluessel.altdaten');
   const [rueck, setRueck] = useState<Zeile | null>(null);
   const laden = () => api.get<Daten>(S).then(setDaten).catch((e) => setError((e as Error).message));
-  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []);  
 
   if (!daten) {
     return <AppPage title="Hallenschlüssel">{error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />}</AppPage>;
@@ -666,7 +667,7 @@ function NachbuchenDialog({ onClose }: { onClose: Fertig }) {
     const t = setTimeout(() => api.get<N>(`${S}/nachbuchen/daten?konto=${encodeURIComponent(f.konto.trim() || '1200')}`).then(setD).catch((e) => setError((e as Error).message)), d ? 400 : 0);
     return () => clearTimeout(t);
   }, [f.konto]); // eslint-disable-line react-hooks/exhaustive-deps
-  const wert = Number(f.wert.replace(/\./g, '').replace(',', '.'));
+  const wert = (zahlLesen(f.wert) ?? 0);
   const gewaehlt = (d?.zeilen ?? []).filter((z) => !ab.has(z.id));
   const neu = gewaehlt.filter((z) => z.offen);
   async function ausfuehren() {

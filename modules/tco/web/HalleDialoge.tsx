@@ -7,6 +7,8 @@ import {
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { H, RG_STATUS, dat, eur, type PaperlessInfo, type PersonDetail, type Position, type Rechnung } from './util';
+import { heute } from '@core/datum';
+import { zahlLesen } from '@core/zahlen';
 
 const portal = (el: React.ReactElement) => createPortal(el, document.body);
 
@@ -44,7 +46,7 @@ export function PositionAendernDialog({ rgnr, position, onClose, onSaved }: { rg
   // Gutschrift: am Produkttext erkennbar; solange die Produkte laden, am negativen Preis
   const gutschrift = p ? istGutschrift(p) : (position?.ep ?? 0) < 0 && position?.prod_key !== '093';
   const komma = (n: number) => String(n).replace('.', ',');
-  const zahl = (v: string) => Number(v.trim().replace(',', '.'));
+  const zahl = (v: string) => (zahlLesen(v.trim()) ?? 0);
 
   useEffect(() => {
     if (!position) return;
@@ -134,7 +136,7 @@ export function PositionDialog({ open, rgnr, onClose, onSaved }: { open: boolean
   useEffect(() => {
     if (!open) return;
     setKey(''); setText(''); setMenge('1'); setPreis(''); setKonto(''); setError(null);
-    const h = new Date().toISOString().slice(0, 10);
+    const h = heute();
     api.get<{ produkte: Produkt[]; sonstige?: Produkt[]; konten: { konto: string; name: string }[] }>(`${H}/preise`).then((r) => {
       setProdukte([...r.produkte, ...(r.sonstige ?? [])].filter((p) => p.valid_from <= h && p.valid_to >= h));
       setKonten(r.konten ?? []);
@@ -202,7 +204,7 @@ export function PositionDialog({ open, rgnr, onClose, onSaved }: { open: boolean
       )}
       {gutschrift && (
         <MessageStrip hideCloseButton style={{ marginBottom: '0.5rem' }}>
-          Gutschrift: Einzelpreis ohne Minus erfassen – der Betrag ({preis && Number(preis.replace(',', '.')) ? eur(-Math.abs(Number(menge.replace(',', '.') || 1) * Number(preis.replace(',', '.')))) : '–'}) mindert die Rechnung und wird beim Zahlungseingang auf das gewählte Konto gebucht.
+          Gutschrift: Einzelpreis ohne Minus erfassen – der Betrag ({preis && (zahlLesen(preis) ?? 0) ? eur(-Math.abs((zahlLesen(menge) || 1) * (zahlLesen(preis) ?? 0))) : '–'}) mindert die Rechnung und wird beim Zahlungseingang auf das gewählte Konto gebucht.
         </MessageStrip>
       )}
       {p && (p.prod_key === '008' || p.prod_key === '009') && (

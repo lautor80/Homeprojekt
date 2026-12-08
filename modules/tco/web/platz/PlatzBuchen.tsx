@@ -155,7 +155,7 @@ export function PlatzBuchen() {
   const [rgPdf, setRgPdf] = useState<Rechnung | null>(null);
   useEffect(() => {
     if (ansicht === 'meine' && art === 'rechnung') api.get<{ rechnungen: Rechnung[] }>(`${PB}/rechnungen`).then((r) => setRechnungen(r.rechnungen)).catch(fehler);
-  }, [ansicht, art]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ansicht, art]);  
   const rgZeile = (r: Rechnung) => (
     <Fragment key={r.rgnr}>
     <div className="portal-mz__eintrag portal-mz__eintrag--gesperrt portal-pb__rechnung">

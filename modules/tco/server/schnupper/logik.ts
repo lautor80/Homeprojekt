@@ -131,7 +131,7 @@ export async function schnupperLesen(db: Db, filter: 'OFFEN' | 'ALLE'): Promise<
 }
 
 /** Zeile der Verwaltung aus dem Datensatz (mit Vertragsangebot, Mitgliedsantrag und Prozesskette) */
-function schnupperZeile(r: Record<string, any>, h: string): SchnupperZeile { // eslint-disable-line @typescript-eslint/no-explicit-any
+function schnupperZeile(r: Record<string, any>, h: string): SchnupperZeile {  
   const angebot: ProzessAngebot | null = r.va_id == null ? null : {
     id: Number(r.va_id), nummer: r.va_nummer, status: r.va_status, gueltig_bis: r.va_gueltig_bis,
     abgelaufen: r.va_status === 'OFFEN' && r.va_gueltig_bis < h, antrag: r.va_antrag ?? null,

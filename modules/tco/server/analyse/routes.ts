@@ -6,6 +6,7 @@ import { DB } from '../verein.js';
 import {
   auswerten, csvExport, datenLesen, GRUPPEN, sichtStandard, sortierfeld, SORTIERUNGEN, SPALTEN, wertehilfen, type Sicht,
 } from './logik.js';
+import { heute } from '../../../../server/src/datum.js';
 
 export const P_AN = { display: 'tco.analyse:display' };
 
@@ -46,7 +47,7 @@ export async function analyseRoutes(app: FastifyInstance) {
   app.get('/analyse/export', lesen, async (req, reply) => {
     const s = sichtAusQuery(req.query);
     const e = auswerten(await datenLesen(DB), s);
-    const name = `Mitglieder-Analyse_${new Date().toISOString().slice(0, 10)}.csv`;
+    const name = `Mitglieder-Analyse_${heute()}.csv`;
     return reply.type('text/csv; charset=utf-8').header('content-disposition', `attachment; filename="${name}"`).send(csvExport(e.rows, s.cols));
   });
 }
