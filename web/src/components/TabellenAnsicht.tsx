@@ -52,10 +52,9 @@ export function useTabellenAnsicht({ spalten, stand, onStand, aktiv, pflicht = [
     const ist = ausTabelle(stand, t.state.filters, t.state.sortBy, t.state.groupBy);
     if (JSON.stringify(ist.filter) !== JSON.stringify(stand.filter)) t.setAllFilters(stand.filter.map((f) => ({ ...f })));
     if (JSON.stringify(ist.sortierung) !== JSON.stringify(stand.sortierung) && t.setSortBy) t.setSortBy(stand.sortierung.map((s) => ({ ...s })));
-    // Gruppierung (nur Tabellen mit groupable): Gruppen aufgeklappt zeigen
+    // Gruppierung (nur Tabellen mit groupable); aufgeklappt werden die Gruppen beim Mitlesen
     if (JSON.stringify(ist.gruppierung ?? []) !== JSON.stringify(stand.gruppierung ?? []) && t.setGroupBy) {
       t.setGroupBy([...(stand.gruppierung ?? [])]);
-      setTimeout(() => ref.current?.toggleAllRowsExpanded?.(true), 0);
     }
   }, [stand, aktiv, sichtbar]);
 
@@ -65,16 +64,24 @@ export function useTabellenAnsicht({ spalten, stand, onStand, aktiv, pflicht = [
   const aktivRef = useRef(aktiv);
   aktivRef.current = aktiv;
   const zuletzt = useRef<{ filters?: unknown; sortBy?: unknown; groupBy?: unknown } | null>(null);
-  const mitlesen = useRef(Object.assign((hooks: { useInstance: ((i: { state?: Record<string, unknown>; toggleAllRowsExpanded?: (an: boolean) => void }) => void)[] }) => {
+  /** Gruppen, die schon einmal da waren – nur neu auftauchende werden aufgeklappt (zugeklappte bleiben zu) */
+  const gesehen = useRef(new Set<string>());
+  const mitlesen = useRef(Object.assign((hooks: { useInstance: ((i: {
+    state?: Record<string, unknown>; flatRows?: { id: string; isGrouped?: boolean }[]; toggleRowExpanded?: (id: string, an: boolean) => void;
+  }) => void)[] }) => {
     hooks.useInstance.push((instanz) => {
       const st = instanz.state ?? {};
       const neu = { filters: st.filters, sortBy: st.sortBy, groupBy: st.groupBy };
       const vorher = zuletzt.current;
       const geaendert = tabellenAenderung(neu, vorher);
       zuletzt.current = neu;
-      // neu gruppiert (auch beim ersten Zeichnen mit Vorgabe): Gruppen aufklappen
-      const gruppe = Array.isArray(neu.groupBy) && neu.groupBy.length > 0 && (!vorher || vorher.groupBy !== neu.groupBy);
-      if (gruppe) setTimeout(() => instanz.toggleAllRowsExpanded?.(true), 0);
+      // Gruppen aufgeklappt zeigen: beim Gruppieren (auch Vorgabe) und wenn mit neuen Daten neue Gruppen dazukommen
+      if (!vorher || vorher.groupBy !== neu.groupBy) gesehen.current.clear();
+      if (Array.isArray(neu.groupBy) && neu.groupBy.length) {
+        const neue = (instanz.flatRows ?? []).filter((r) => r.isGrouped && !gesehen.current.has(r.id)).map((r) => r.id);
+        for (const id of neue) gesehen.current.add(id);
+        if (neue.length) setTimeout(() => { for (const id of neue) instanz.toggleRowExpanded?.(id, true); }, 0);
+      }
       if (!geaendert || !aktivRef.current) return;
       // nicht während des Zeichnens der Tabelle melden (setState in fremdem Render), sondern direkt danach
       setTimeout(() => {
