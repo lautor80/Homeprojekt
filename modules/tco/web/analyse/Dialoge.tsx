@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { Button, CheckBox, FlexBox, Label, MessageStrip, Option, Select, Title } from '@ui5/webcomponents-react';
-import { api } from '@core/api';
+import { Button, CheckBox, FlexBox, Label, Title } from '@ui5/webcomponents-react';
 import { CheckField, FormGrid, TextField } from '@core/components/FormFields';
 import { Auswahlfeld, Dlg } from '../mitglieder/Dialoge';
-import { AN, FILTER_STANDARD, type Filter, type Init, type Sicht, type Spalte, type Variante } from './typen';
+import { FILTER_STANDARD, type Filter, type Init, type Spalte } from './typen';
 
 const mitAlle = (l: string[], alle = 'alle'): [string, string][] => [['', alle], ...l.map((x) => [x, x] as [string, string])];
 
@@ -61,56 +60,6 @@ export function SpaltenDialog({ spalten, cols, onClose }: { spalten: Spalte[]; c
       <FlexBox direction="Column">
         {spalten.map((s) => <CheckBox key={s.field} text={s.label} checked={sel.includes(s.field)} onChange={(e) => toggle(s.field, e.target.checked)} />)}
       </FlexBox>
-    </Dlg>
-  );
-}
-
-/** Anzeigevarianten (POPUP_VARIANTS): laden, löschen, aktuelle Sicht sichern */
-export function VariantenDialog({ varianten, aktuell, sicht, onClose }: {
-  varianten: Variante[]; aktuell: Variante | null; sicht: Sicht;
-  onClose: (r: { varianten: Variante[]; geladen?: { variante: Variante; sicht: Sicht }; variante?: Variante | null; text?: string } | null) => void;
-}) {
-  const [liste, setListe] = useState(varianten);
-  const [sel, setSel] = useState(aktuell?.key ?? liste[0]?.key ?? '');
-  const [v, setV] = useState({ name: aktuell?.name ?? '', descr: aktuell?.descr ?? '', global: aktuell?.global ?? false, isdef: aktuell?.isdef ?? false });
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const lauf = async (fn: () => Promise<void>) => { setBusy(true); setError(null); try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } };
-  return (
-    <Dlg titel="Anzeigevarianten" onClose={() => onClose({ varianten: liste })} breite="min(560px, 95vw)"
-         fuss={<Button design="Emphasized" disabled={busy || !v.name.trim()} onClick={() => lauf(async () => {
-           const r = await api.post<{ variante: Variante; varianten: Variante[]; text: string }>(`${AN}/varianten`, { ...v, sicht });
-           onClose({ varianten: r.varianten, variante: r.variante, text: r.text });
-         })}>Sichern</Button>}>
-      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
-      <Title level="H5" style={{ marginBottom: '0.5rem' }}>Vorhandene Variante</Title>
-      {liste.length ? (
-        <FlexBox alignItems="End" style={{ gap: '0.5rem' }} wrap="Wrap">
-          <div style={{ flex: '1 1 16rem' }}>
-            <Label showColon>Variante</Label>
-            <Select style={{ width: '100%' }} onChange={(e) => setSel((e.detail.selectedOption as HTMLElement).dataset.k ?? '')}>
-              {liste.map((x) => <Option key={x.key} data-k={x.key} selected={x.key === sel}>{x.text}</Option>)}
-            </Select>
-          </div>
-          <Button icon="open-folder" disabled={busy || !sel} onClick={() => lauf(async () => {
-            const r = await api.get<{ variante: Variante; sicht: Sicht }>(`${AN}/varianten/laden?key=${encodeURIComponent(sel)}`);
-            onClose({ varianten: liste, geladen: r });
-          })}>Laden</Button>
-          <Button icon="delete" disabled={busy || !sel} onClick={() => lauf(async () => {
-            const r = await api.post<{ varianten: Variante[]; text: string }>(`${AN}/varianten/loeschen`, { key: sel });
-            setListe(r.varianten); setSel(r.varianten[0]?.key ?? '');
-            if (aktuell?.key === sel) onClose({ varianten: r.varianten, variante: null, text: r.text });
-          })}>Löschen</Button>
-        </FlexBox>
-      ) : <Label>Noch keine Varianten gesichert.</Label>}
-      <Title level="H5" style={{ margin: '1rem 0 0.5rem' }}>Aktuelle Sicht sichern</Title>
-      <FormGrid>
-        <TextField label="Name" required value={v.name} onChange={(x) => setV({ ...v, name: x.toUpperCase() })} placeholder="z.B. BEITRAEGE" />
-        <TextField label="Beschreibung" value={v.descr} onChange={(x) => setV({ ...v, descr: x })} />
-        <CheckField label="Sichtbarkeit: für alle Benutzer" checked={v.global} onChange={(x) => setV({ ...v, global: x })} />
-        <CheckField label="Vorschlag: beim Start automatisch laden" checked={v.isdef} onChange={(x) => setV({ ...v, isdef: x })} />
-      </FormGrid>
-      <Label style={{ display: 'block', marginTop: '0.5rem' }}>Gesichert werden Spaltenauswahl, alle Filter, Sortierung, Gruppierung und Details.</Label>
     </Dlg>
   );
 }

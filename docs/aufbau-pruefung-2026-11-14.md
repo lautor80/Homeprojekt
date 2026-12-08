@@ -1169,7 +1169,7 @@ eigener PR und damit einzeln zurücknehmbar; zieht eine Funktion um, zieht ihr E
 | N5 | Dokumenten-Upload zu „Dokumente“ | klein | ☑ umgesetzt |
 | N6 | Menü und Rollenpflege gleich gliedern, mit Test | klein | ☑ umgesetzt |
 | N7 | Euroflex wie TC Oberthal aufbauen | klein–mittel | ✔ |
-| B1 | Varianten: eine Bauart | mittel | ☐ **offen – braucht eine Entscheidung:** Mitglieder-Analyse, Instandhaltung und Hallenschlüssel speichern eigene Varianten; die der Analyse sind ganze Auswertungen, keine Listenansichten. Die Umstellung überführt gespeicherte Varianten der Benutzer in `core.varianten` und baut drei Dialoge um – ohne Blick in den Browser und ohne Abgleich mit den vorhandenen Varianten nicht verantwortbar |
+| B1 | Varianten: eine Bauart | mittel | ☑ umgesetzt: Mitglieder-Analyse, Schadensmeldungen und Hallenschlüssel speichern in `core.varianten` (Kennungen `tco.analyse`, `tco.instandhaltung`, `tco.schluessel`), Auswahl im Titel wie überall; gespeicherte Varianten per Migration tco/161 übernommen (alte SAP-Inhalte im XML-Format nicht), `tco.rpt_variant` bleibt als Sicherung; „für alle“ nur mit `core.settings:edit`; Browser-Test `e2e/tests/varianten.spec.ts` |
 | B2 | Reiter für Teile, Umschalter für Sichten | klein | ✔ |
 | B3 | Zahnrad statt Reiter „Einstellungen“ | klein | ✔ (mit E1: kein Reiter „Einstellungen“ mehr in einer Fach-App) |
 | B4 | Icons eindeutig | klein | ☑ umgesetzt |

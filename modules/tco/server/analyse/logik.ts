@@ -1,4 +1,3 @@
-import { BusinessError } from '../../../../server/src/errors.js';
 import { heute, runden } from '../format.js';
 import type { Db } from '../verein.js';
 import { leer, ZAHLUNGSARTEN, ZAHLUNGSWEISEN } from '../mitglieder/logik.js';
@@ -15,8 +14,6 @@ export { ALTERSGRUPPEN };
  * (Vertragsart). Je Gruppe werden die VERSCHIEDENEN Mitglieder gezählt und die
  * Beiträge der sichtbaren Verträge summiert.
  */
-
-export const REPID = 'MITGL_ANALYTIC';
 
 export const GRUPPEN: [string, string][] = [
   ['', 'Keine Gruppierung'], ['MITGLIED', 'Mitglied'], ['VERTRAGSART', 'Vertragsart'], ['ORT', 'Ort'], ['GESCHLECHT', 'Geschlecht'],
@@ -380,77 +377,4 @@ export function csvExport(rows: Zeile[], cols: string[]): string {
   const lines = [sp.map((s) => esc(s.label)).join(';')];
   for (const r of rows) lines.push(sp.map((s) => esc(String((r as unknown as Record<string, string>)[s.field] ?? ''))).join(';'));
   return `﻿${lines.join('\r\n')}\r\n`;
-}
-
-// ---------------------------------------------------------------------------
-// Anzeigevarianten (tco.rpt_variant, REPID MITGL_ANALYTIC)
-// ---------------------------------------------------------------------------
-
-export interface Variante { key: string; name: string; descr: string; global: boolean; isdef: boolean; text: string }
-
-/** Varianten des Benutzers und globale („*“) */
-export async function variantenLesen(db: Db, user: string): Promise<Variante[]> {
-  const rows = await db`select uname, variant, descr, isdef from tco.rpt_variant where repid = ${REPID} and (uname = ${user} or uname = '*') order by uname, variant`;
-  return rows.map((r) => ({
-    key: `${r.uname}/${r.variant}`, name: r.variant, descr: leer(r.descr), global: r.uname === '*', isdef: r.isdef === 'X',
-    text: `${r.variant}${r.descr ? ` - ${r.descr}` : ''}${r.uname === '*' ? ' (global)' : ''}`,
-  }));
-}
-
-/** Inhalt einer Variante lesen; alte SAP-Inhalte (XML) sind nicht lesbar */
-export function sichtAusInhalt(content: string | null): Sicht | null {
-  if (!content || !content.trim().startsWith('{')) return null;
-  try {
-    const c = JSON.parse(content) as Partial<Sicht>;
-    const std = sichtStandard();
-    return {
-      filter: { ...std.filter, ...(c.filter ?? {}), sort_by: sortierfeld(c.filter?.sort_by) }, group_by: c.group_by ?? '', details: c.details ?? true, search: c.search ?? '',
-      // nur bekannte Spalten übernehmen – die Spaltendefinition kann sich geändert haben
-      cols: Array.isArray(c.cols) ? c.cols.filter((x) => SPALTEN.some((s) => s.field === x)) : std.cols,
-    };
-  } catch { return null; }
-}
-
-export async function varianteLesen(db: Db, user: string, key: string): Promise<{ v: Variante; sicht: Sicht } | null> {
-  const [uname, ...rest] = key.split('/');
-  const variant = rest.join('/');
-  if (uname !== user && uname !== '*') throw new BusinessError('Diese Variante gehört einem anderen Benutzer.');
-  const [r] = await db`select * from tco.rpt_variant where repid = ${REPID} and uname = ${uname} and variant = ${variant}`;
-  if (!r) return null;
-  const sicht = sichtAusInhalt(r.content);
-  if (!sicht) throw new BusinessError('Die Variante konnte nicht gelesen werden (Inhalt stammt noch aus SAP oder ist beschädigt).');
-  return {
-    v: { key, name: r.variant, descr: leer(r.descr), global: uname === '*', isdef: r.isdef === 'X', text: r.variant }, sicht,
-  };
-}
-
-/** Vorschlagsvariante: erst die eigene, sonst eine global gekennzeichnete */
-export async function varianteStandard(db: Db, user: string) {
-  const [r] = await db`select uname, variant from tco.rpt_variant where repid = ${REPID} and isdef = 'X' and (uname = ${user} or uname = '*')
-                        order by case when uname = ${user} then 0 else 1 end limit 1`;
-  if (!r) return null;
-  try { return await varianteLesen(db, user, `${r.uname}/${r.variant}`); } catch { return null; }
-}
-
-export async function varianteSichern(tx: Db, user: string, v: { name: string; descr: string; global: boolean; isdef: boolean }, sicht: Sicht): Promise<Variante> {
-  const name = v.name.trim().toUpperCase();
-  if (!name) throw new BusinessError('Bitte einen Namen für die Variante angeben.');
-  if (name.length > 30 || /[\/]/.test(name)) throw new BusinessError('Der Variantenname darf höchstens 30 Zeichen lang sein und keinen Schrägstrich enthalten.');
-  const uname = v.global ? '*' : user;
-  const changed = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-  await tx`insert into tco.rpt_variant (repid, uname, variant, descr, isdef, changed, content)
-           values (${REPID}, ${uname}, ${name}, ${v.descr.trim()}, ${v.isdef ? 'X' : ''}, ${changed}, ${JSON.stringify(sicht)})
-           on conflict (repid, uname, variant) do update set descr = excluded.descr, isdef = excluded.isdef, changed = excluded.changed, content = excluded.content`;
-  // eine Vorschlagsvariante je Benutzer – die übrigen zurücknehmen
-  if (v.isdef) await tx`update tco.rpt_variant set isdef = '' where repid = ${REPID} and uname = ${uname} and variant <> ${name} and isdef = 'X'`;
-  return { key: `${uname}/${name}`, name, descr: v.descr.trim(), global: v.global, isdef: v.isdef, text: name };
-}
-
-export async function varianteLoeschen(tx: Db, user: string, key: string): Promise<string> {
-  const [uname, ...rest] = key.split('/');
-  const variant = rest.join('/');
-  if (uname !== user && uname !== '*') throw new BusinessError('Diese Variante gehört einem anderen Benutzer.');
-  const r = await tx`delete from tco.rpt_variant where repid = ${REPID} and uname = ${uname} and variant = ${variant}`;
-  if (!r.count) throw new BusinessError('Variante nicht gefunden.');
-  return variant;
 }

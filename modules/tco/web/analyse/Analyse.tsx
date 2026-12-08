@@ -10,34 +10,33 @@ import { AppPage } from '@core/components/AppPage';
 import { Filter, Filters } from '@core/components/Filters';
 import { download } from '@core/components/PdfDialog';
 import { Section } from '@core/components/Section';
-import { toast } from '@core/toast';
 import { eur } from '../util';
 import { Balken, EinAustritte, Saeulen } from './Diagramme';
-import { FilterDialog, SpaltenDialog, VariantenDialog } from './Dialoge';
-import { AN, NICHT_SORTIERBAR, sichtStandard, sortKlick, type Ergebnis, type Init, type Sicht, type Variante, type Zeile } from './typen';
+import { FilterDialog, SpaltenDialog } from './Dialoge';
+import { AN, NICHT_SORTIERBAR, sichtAusVariante, sichtStandard, sortKlick, type Ergebnis, type Init, type Sicht, type Zeile } from './typen';
 
 /**
  * Mitglieder-Analyse (Port von Z2UI5_CL_TCO_MITGL_ANALYTIC): Grid-Tabelle mit serverseitiger
- * Gruppierung, Zwischensummen und Gesamtsumme, Filter-/Spalten-/Variantendialog, Kennzahlen,
+ * Gruppierung, Zwischensummen und Gesamtsumme, Filter- und Spaltendialog, Kennzahlen,
  * Diagramme (Altersstruktur, Ein-/Austritte, Vertragsarten, Geschlecht, Orte) und CSV-Export.
  * Sortiert wird per Klick auf den Spaltenkopf – der Server sortiert (Gruppen, Folgeverträge und Summe bleiben stehen),
  * die Sortierung der Tabelle selbst ist deshalb abgeschaltet.
+ * Varianten wie in allen Apps im Titel (core.varianten, Kennung tco.analyse): gesichert wird die ganze Sicht samt Suche.
  */
 export function Analyse() {
   const navigate = useNavigate();
   const [init, setInit] = useState<Init | null>(null);
   const [sicht, setSicht] = useState<Sicht | null>(null);
   const [suche, setSuche] = useState('');
-  const [variante, setVariante] = useState<Variante | null>(null);
   const [erg, setErg] = useState<Ergebnis | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<'filter' | 'spalten' | 'varianten' | null>(null);
+  const [dialog, setDialog] = useState<'filter' | 'spalten' | null>(null);
   const [tab, setTab] = useState('tabelle');
   const klein = useKlein();
 
   useEffect(() => {
-    api.get<Init>(`${AN}/init`).then((i) => { setInit(i); setSicht(i.sicht); setSuche(i.sicht.search); setVariante(i.variante); }).catch((e) => setError(e.message));
+    api.get<Init>(`${AN}/init`).then((i) => { setInit(i); setSicht(i.sicht); setSuche(i.sicht.search); }).catch((e) => setError(e.message));
   }, []);
 
   // Auswertung bei jeder Änderung der Sicht neu vom Server holen
@@ -51,7 +50,8 @@ export function Analyse() {
 
   const aendern = (p: Partial<Sicht>) => setSicht((s) => (s ? { ...s, ...p } : s));
   const suchen = () => aendern({ search: suche.trim() });
-  const zuruecksetzen = () => { if (!init) return; setSuche(''); setVariante(null); setSicht(sichtStandard(init.spalten)); };
+  const zuruecksetzen = () => { if (!init) return; setSuche(''); setSicht(sichtStandard(init.spalten)); };
+  const variante = (a: Record<string, unknown>) => { if (!init) return; const s = sichtAusVariante(a, init); setSuche(s.search); setSicht(s); };
 
   const columns = useMemo<AnalyticalTableColumnDefinition[]>(() => {
     if (!init || !sicht) return [];
@@ -98,19 +98,16 @@ export function Analyse() {
       <Filter label="Details">
         <Switch checked={sicht.details} onChange={(e) => aendern({ details: e.target.checked })} />
       </Filter>
-      <Filter label="Variante">
-        <Text style={{ lineHeight: '2.25rem' }}>{variante ? variante.name : '–'}</Text>
-      </Filter>
     </Filters>
   ) : undefined;
 
   return (
     <AppPage title={erg?.titel ?? 'Mitglieder-Analyse'} subtitle="Auswertung über Mitglieder und Verträge: Gruppierung, Filter, Kennzahlen, Diagramme"
              header={header}
+             varianten={init && sicht ? { repid: 'tco.analyse', ansicht: { ...sicht, search: suche.trim() }, onAnwenden: variante, leer: sichtStandard(init.spalten) } : undefined}
              actions={init && sicht ? <>
                <Button icon="filter" onClick={() => setDialog('filter')}>{erg?.filterCount ? `Filter (${erg.filterCount})` : 'Filter'}</Button>
                <Button icon="table-column" onClick={() => setDialog('spalten')}>Spalten</Button>
-               <Button icon="save" onClick={() => setDialog('varianten')}>{variante ? `Variante: ${variante.name}` : 'Varianten'}</Button>
                <Button icon="excel-attachment" disabled={!erg} onClick={() => download(`${AN}/export?s=${encodeURIComponent(JSON.stringify(sicht))}`, `Mitglieder-Analyse_${new Date().toISOString().slice(0, 10)}.csv`).catch((e) => setError(e.message))}>CSV</Button>
                <Button icon="clear-filter" design="Transparent" onClick={zuruecksetzen}>Zurücksetzen</Button>
              </> : undefined}>
@@ -147,16 +144,6 @@ export function Analyse() {
       )}
       {dialog === 'filter' && init && sicht && <FilterDialog init={init} filter={sicht.filter} onClose={(f) => { setDialog(null); if (f) aendern({ filter: f }); }} />}
       {dialog === 'spalten' && init && sicht && <SpaltenDialog spalten={init.spalten} cols={sicht.cols} onClose={(c) => { setDialog(null); if (c) aendern({ cols: c }); }} />}
-      {dialog === 'varianten' && init && sicht && (
-        <VariantenDialog varianten={init.varianten} aktuell={variante} sicht={{ ...sicht, search: suche.trim() }} onClose={(r) => {
-          setDialog(null);
-          if (!r) return;
-          setInit({ ...init, varianten: r.varianten });
-          if (r.geladen) { setVariante(r.geladen.variante); setSuche(r.geladen.sicht.search); setSicht(r.geladen.sicht); }
-          else if (r.variante !== undefined) setVariante(r.variante);
-          if (r.text) toast(r.text);
-        }} />
-      )}
     </AppPage>
   );
 }

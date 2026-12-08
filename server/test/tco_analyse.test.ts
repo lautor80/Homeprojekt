@@ -116,7 +116,6 @@ test('Analyse: Standardsicht, Gruppierung, Filter, Varianten, CSV', async () => 
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body.werte.orte, ['Oberthal', 'St. Wendel']);
   assert.deepEqual(r.body.werte.vertragsarten, ['Erwachsene', 'Jugendliche', 'Jugendtraining']);
-  assert.equal(r.body.variante, null);
   const sicht = r.body.sicht;
   assert.equal(sicht.filter.status, 'A');
 
@@ -189,28 +188,11 @@ test('Analyse: Standardsicht, Gruppierung, Filter, Varianten, CSV', async () => 
   assert.match(csv, /\r\nMüller;Hans;120,00 EUR\r\n/);
   assert.match(csv, /\r\n;;270,00 EUR\r\n$/);
 
-  // Varianten: sichern (Vorschlag), Liste, Init lädt sie, laden, löschen
-  r = await call('POST', `${A}/varianten`, { name: 'jugend', descr: 'Nur Jugendtraining', isdef: true, sicht: { ...sicht, group_by: 'VERTRAGSART', cols: ['nachname', 'unbekannt'], filter: { ...sicht.filter, vertragsart: 'Jugendtraining' } } });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.variante.key, 'admin/JUGEND');
-  assert.equal(r.body.varianten.length, 1);
-  r = await call('POST', `${A}/varianten`, { name: 'ALLE', global: true, sicht: { ...sicht, filter: { ...sicht.filter, status: '' } } });
-  assert.deepEqual(r.body.varianten.map((v: any) => v.key).sort(), ['*/ALLE', 'admin/JUGEND']);
+  // Varianten liegen im Kern (core.varianten, tco.analyse) – Init liefert nur die Standardsicht, die eigenen Endpunkte sind weg (B1)
   r = await call('GET', `${A}/init`);
-  assert.equal(r.body.variante.name, 'JUGEND');
-  assert.equal(r.body.sicht.group_by, 'VERTRAGSART');
-  assert.deepEqual(r.body.sicht.cols, ['nachname']);
-  r = await call('GET', `${A}/varianten/laden?key=${encodeURIComponent("*/ALLE")}`);
-  assert.equal(r.body.sicht.filter.status, '');
-  r = await call('POST', `${A}/varianten`, { name: 'ALLE', global: true, isdef: true, sicht });
-  r = await call('GET', `${A}/init`);
-  assert.equal(r.body.variante.name, 'JUGEND', 'eigene Vorschlagsvariante geht vor');
-  r = await call('POST', `${A}/varianten/loeschen`, { key: 'admin/JUGEND' });
-  assert.equal(r.status, 200);
-  r = await call('GET', `${A}/init`);
-  assert.equal(r.body.variante.name, 'ALLE');
-  r = await call('GET', `${A}/varianten/laden?key=fremd/X`);
-  assert.equal(r.status, 400);
+  assert.equal(r.body.varianten, undefined);
+  assert.equal(r.body.sicht.group_by, '');
+  assert.equal((await call('POST', `${A}/varianten`, { name: 'X', sicht })).status, 404);
 });
 
 test('Teilnehmer Jugendtraining: Liste, Detail, mailto', async () => {
