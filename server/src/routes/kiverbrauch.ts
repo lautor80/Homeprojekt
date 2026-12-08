@@ -50,13 +50,15 @@ export async function kiVerbrauchRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  /** Startguthaben und automatische Aufladung sichern (Beträge in USD; alles leer = kein Guthaben führen) */
+  /** Startguthaben, automatische Aufladung und Saisonzuschlag der Prognose sichern (Beträge in USD; alles leer = kein Guthaben führen) */
   app.put('/api/kiverbrauch/:modul/guthaben', { preHandler: requireAuth() }, async (req) => {
     const modul = pruefen(req, 'edit');
     const betrag = z.coerce.number().min(0).max(1_000_000).nullish().transform((v) => v ?? null);
+    const monat = z.coerce.number().int().min(1, 'Monat 1–12').max(12, 'Monat 1–12').nullish().transform((v) => v ?? null);
     const b = z.object({
       startDatum: datum.nullish().transform((v) => v || null),
       startBetrag: betrag, aufladungSchwelle: betrag, aufladungZiel: betrag,
+      saisonZuschlag: betrag, saisonVon: monat, saisonBis: monat,
     }).parse(Object.fromEntries(Object.entries((req.body ?? {}) as Record<string, unknown>).map(([k, v]) => [k, v === '' ? null : v])));
     await change(req, (tx) => guthabenSpeichern(tx, modul, b, req.user?.username ?? 'system'), { reason: `Claude-Guthaben ${modul}` });
     return { ok: true };

@@ -86,6 +86,15 @@ Ohne solche Anwendung endet der Lauf leer (wird nicht aufbewahrt). Fehler einer 
   Code-Ausführung) und Zuschläge, die die Listenpreise nicht abbilden.
   Spalten in `core.ki_zugang` (Migration `022_ki_guthaben.sql`), `PUT /api/kiverbrauch/:modul/guthaben`.
 - Beispiel TC Oberthal: Start 20 $ am 06.12.2026, Aufladung bei 5 $ auf 20 $.
+- **Prognose** (Kachel „Reicht bis“ bzw. „Nächste Aufladung“ und Satz im Panel „Guthaben“): `prognoseBerechnen` rechnet bei
+  jeder Auswertung aus dem Stand des **letzten Abrufs** – also mit jedem Abruf (täglicher Job oder „Jetzt abrufen“) neu.
+  Grundverbrauch je Tag = Kosten seit dem Startdatum ÷ Zeit vom Startdatum (00:00 UTC) bis zum Abruf (mindestens 1 Tag).
+  Optional **Saisonzuschlag** ($ je Woche, Monat von–bis, auch über den Jahreswechsel): in diesen Monaten kommt je Tag
+  Zuschlag ÷ 7 dazu – z. B. TC Oberthal Mai bis Oktober 2 Spielberichte je Wochenende à ca. 0,02 $ = 0,04 $ je Woche.
+  Dann Tag für Tag abziehen: mit automatischer Aufladung bis zur Schwelle (Datum und Betrag der nächsten Aufladung),
+  sonst bis 0 („Reicht bis“). Horizont 5 Jahre. Unter 14 Tagen Datenbasis Hinweis „unsicher“. Den Zuschlag leeren, sobald
+  die Datenbasis selbst eine Saison enthält (sonst doppelt). Spalten `saison_zuschlag_usd`, `saison_von`, `saison_bis`
+  (Migration `023_ki_prognose.sql`).
 
 ## Fehlermeldungen
 

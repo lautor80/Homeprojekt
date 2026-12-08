@@ -3,8 +3,8 @@ import { BusinessError } from '../errors.js';
 import { activeModules } from '../modules.js';
 import { rechtAbgeschaltet } from '../funktionsschalter.js';
 import {
-  abrufPlan, abrufZeitraum, adminSchluesselFehler, apiFehlerText, guthabenBerechnen, guthabenFehler, kiRecht, kostenUsd, tokens, zeilenAusBericht,
-  type BerichtBucket, type BucketBreite, type GuthabenEinstellung, type GuthabenStand, type VerbrauchZeile,
+  abrufPlan, abrufZeitraum, adminSchluesselFehler, apiFehlerText, guthabenBerechnen, guthabenFehler, kiRecht, kostenUsd, prognoseBerechnen, tokens, zeilenAusBericht,
+  type BerichtBucket, type BucketBreite, type GuthabenEinstellung, type GuthabenStand, type Prognose, type VerbrauchZeile,
 } from './kiverbrauch-logik.js';
 
 /**
@@ -38,27 +38,34 @@ export interface Zugang {
 export async function zugangLesen(modul: string, db: Tx = sql as unknown as Tx): Promise<Zugang> {
   const [zeile] = await db`select modul, admin_secret, api_keys, abgerufen_am, abruf_fehler,
                               to_char(guthaben_start_datum, 'YYYY-MM-DD') as start_datum, guthaben_start_usd::float8 as start_betrag,
-                              aufladung_schwelle_usd::float8 as schwelle, aufladung_ziel_usd::float8 as ziel
+                              aufladung_schwelle_usd::float8 as schwelle, aufladung_ziel_usd::float8 as ziel,
+                              saison_zuschlag_usd::float8 as saison_zuschlag, saison_von, saison_bis
                        from core.ki_zugang where modul = ${modul}`;
   const r = zeile as Record<string, any> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
   if (!r) {
     return { modul, admin_secret: null, api_keys: [], abgerufen_am: null, abruf_fehler: null,
-      guthaben: { startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null } };
+      guthaben: { startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null, saisonZuschlag: null, saisonVon: null, saisonBis: null } };
   }
   return {
     modul, admin_secret: r.admin_secret, api_keys: r.api_keys, abgerufen_am: r.abgerufen_am, abruf_fehler: r.abruf_fehler,
-    guthaben: { startDatum: r.start_datum ?? null, startBetrag: r.start_betrag ?? null, aufladungSchwelle: r.schwelle ?? null, aufladungZiel: r.ziel ?? null },
+    guthaben: {
+      startDatum: r.start_datum ?? null, startBetrag: r.start_betrag ?? null, aufladungSchwelle: r.schwelle ?? null, aufladungZiel: r.ziel ?? null,
+      saisonZuschlag: r.saison_zuschlag ?? null, saisonVon: r.saison_von ?? null, saisonBis: r.saison_bis ?? null,
+    },
   };
 }
 
-/** Startguthaben und automatische Aufladung sichern (alles leer = kein Guthaben führen) */
+/** Startguthaben, automatische Aufladung und Saisonzuschlag der Prognose sichern (alles leer = kein Guthaben führen) */
 export async function guthabenSpeichern(tx: Tx, modul: string, g: GuthabenEinstellung, wer: string): Promise<void> {
   const f = guthabenFehler(g);
   if (f) throw new BusinessError(f);
-  await tx`insert into core.ki_zugang (modul, guthaben_start_datum, guthaben_start_usd, aufladung_schwelle_usd, aufladung_ziel_usd, geaendert_am, geaendert_von)
-           values (${modul}, ${g.startDatum}::date, ${g.startBetrag}, ${g.aufladungSchwelle}, ${g.aufladungZiel}, now(), ${wer})
+  await tx`insert into core.ki_zugang (modul, guthaben_start_datum, guthaben_start_usd, aufladung_schwelle_usd, aufladung_ziel_usd,
+                                       saison_zuschlag_usd, saison_von, saison_bis, geaendert_am, geaendert_von)
+           values (${modul}, ${g.startDatum}::date, ${g.startBetrag}, ${g.aufladungSchwelle}, ${g.aufladungZiel},
+                   ${g.saisonZuschlag ?? null}, ${g.saisonVon ?? null}, ${g.saisonBis ?? null}, now(), ${wer})
            on conflict (modul) do update set guthaben_start_datum = excluded.guthaben_start_datum, guthaben_start_usd = excluded.guthaben_start_usd,
              aufladung_schwelle_usd = excluded.aufladung_schwelle_usd, aufladung_ziel_usd = excluded.aufladung_ziel_usd,
+             saison_zuschlag_usd = excluded.saison_zuschlag_usd, saison_von = excluded.saison_von, saison_bis = excluded.saison_bis,
              geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
 }
 
@@ -183,6 +190,8 @@ export interface Auswertung {
   kosten: number;
   ohnePreis: string[];
   guthaben: GuthabenStand | null;
+  /** Hochrechnung: wie lange reicht das Guthaben beim bisherigen Verbrauch (aus dem Stand des letzten Abrufs) */
+  prognose: Prognose | null;
 }
 
 interface Roh { tag: string; api_key_id: string; api_key_name: string | null; modell: string; input: number; output: number; cache_schreiben: number; cache_lesen: number }
@@ -210,7 +219,8 @@ const rohLesen = (modul: string, von: string, bis: string) => sql`
 
 /**
  * Verbrauch der Anwendung im Zeitraum [von, bis] (Tage einschließlich) – je Schlüssel, je Modell und je Tag, jeweils mit
- * Kosten in USD zu Listenpreisen. Dazu das geschätzte Guthaben (unabhängig vom Zeitraum: vom Startdatum bis heute).
+ * Kosten in USD zu Listenpreisen. Dazu das geschätzte Guthaben (unabhängig vom Zeitraum: vom Startdatum bis heute) und die
+ * Prognose, wie lange es reicht – gerechnet aus dem Stand des letzten Abrufs, also mit jedem Abruf neu.
  */
 export async function auswerten(modul: string, von: string, bis: string, heute = new Date().toISOString().slice(0, 10)): Promise<Auswertung> {
   const z = await zugangLesen(modul);
@@ -225,10 +235,12 @@ export async function auswerten(modul: string, von: string, bis: string, heute =
   const modelle = gruppieren(roh, (x) => x.modell).map((g) => ({ modell: g.erste.modell, ...ohne(g) })).sort((a, b) => b.summe - a.summe);
   const tage = gruppieren(roh, (x) => x.tag).map((g) => ({ tag: g.erste.tag, summe: g.summe, kosten: g.kosten ?? 0 }));
   const kostenJeTag = gruppieren(seitStart, (x) => x.tag).map((g) => ({ tag: g.erste.tag, kosten: g.kosten ?? 0 }));
+  const guthaben = guthabenBerechnen(z.guthaben, kostenJeTag);
   return {
     schluessel, modelle, tage,
     kosten: modelle.reduce((s, m) => s + (m.kosten ?? 0), 0),
     ohnePreis: modelle.filter((m) => m.ohnePreis > 0).map((m) => m.modell),
-    guthaben: guthabenBerechnen(z.guthaben, kostenJeTag),
+    guthaben,
+    prognose: prognoseBerechnen(z.guthaben, guthaben, z.abgerufen_am),
   };
 }
