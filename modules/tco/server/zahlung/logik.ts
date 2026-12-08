@@ -32,15 +32,17 @@ import {
 export interface Cfg {
   sumup_aktiv: boolean; paypal_aktiv: boolean; konto_sumup: string | null; konto_paypal: string | null;
   rechnung: boolean; gutschein: boolean; veranstaltung: boolean; gutschein_min: number; gutschein_max: number; hinweis: string | null;
+  /** Gutschein-Kauf per Bestellung mit Überweisung (GiroCode) – unabhängig von SumUp/PayPal */
+  gutschein_ueberweisung: boolean;
 }
 export const ANBIETER: Anbieter[] = ['SUMUP', 'PAYPAL'];
 
 export async function cfgLesen(db: Db): Promise<Cfg> {
-  const [c] = await db`select sumup_aktiv, paypal_aktiv, konto_sumup, konto_paypal, rechnung, gutschein, veranstaltung,
+  const [c] = await db`select sumup_aktiv, paypal_aktiv, konto_sumup, konto_paypal, rechnung, gutschein, veranstaltung, gutschein_ueberweisung,
                               gutschein_min::float8 as gutschein_min, gutschein_max::float8 as gutschein_max, hinweis from tco.oz_cfg where id = 1`;
   return {
     sumup_aktiv: !!c?.sumup_aktiv, paypal_aktiv: !!c?.paypal_aktiv, konto_sumup: condense(c?.konto_sumup ?? '') || null, konto_paypal: condense(c?.konto_paypal ?? '') || null,
-    rechnung: c?.rechnung ?? true, gutschein: c?.gutschein ?? true, veranstaltung: c?.veranstaltung ?? true,
+    rechnung: c?.rechnung ?? true, gutschein: c?.gutschein ?? false, veranstaltung: c?.veranstaltung ?? true, gutschein_ueberweisung: c?.gutschein_ueberweisung ?? true,
     gutschein_min: Number(c?.gutschein_min ?? 10), gutschein_max: Number(c?.gutschein_max ?? 300), hinweis: c?.hinweis ?? null,
   };
 }
@@ -59,7 +61,7 @@ export async function cfgSichern(tx: Db, c: Cfg): Promise<void> {
   if (konto_sumup && konto_sumup === konto_paypal) throw new BusinessError('SumUp und PayPal brauchen je ein eigenes Verrechnungskonto – die Auszahlungen kommen getrennt.');
   if (!(c.gutschein_min > 0) || c.gutschein_max < c.gutschein_min) throw new BusinessError('Bitte Mindest- und Höchstwert der Gutscheine prüfen.');
   await tx`update tco.oz_cfg set sumup_aktiv = ${c.sumup_aktiv}, paypal_aktiv = ${c.paypal_aktiv}, konto_sumup = ${konto_sumup}, konto_paypal = ${konto_paypal},
-             rechnung = ${c.rechnung}, gutschein = ${c.gutschein}, veranstaltung = ${c.veranstaltung},
+             rechnung = ${c.rechnung}, gutschein = ${c.gutschein}, veranstaltung = ${c.veranstaltung}, gutschein_ueberweisung = ${c.gutschein_ueberweisung},
              gutschein_min = ${c.gutschein_min}, gutschein_max = ${c.gutschein_max}, hinweis = ${c.hinweis?.trim() || null} where id = 1`;
 }
 
@@ -77,12 +79,14 @@ export async function bereiteAnbieter(c: Cfg): Promise<Anbieter[]> {
 }
 const zielAn = (c: Cfg, z: Ziel) => (z === 'RECHNUNG' ? c.rechnung : z === 'VERANSTALTUNG' ? c.veranstaltung : c.gutschein);
 /** Für die Oberfläche: Anbieter je Ziel (leer = kein „Jetzt bezahlen“) */
-export async function angebot(db: Db): Promise<Record<Ziel, Anbieter[]> & { hinweis: string | null; gutschein_min: number; gutschein_max: number }> {
+export async function angebot(db: Db): Promise<Record<Ziel, Anbieter[]> & { hinweis: string | null; gutschein_min: number; gutschein_max: number; gutschein_ueberweisung: boolean }> {
   const c = await cfgLesen(db);
   const a = await bereiteAnbieter(c);
+  // Bestellung mit Überweisung braucht die Bankverbindung des Vereins (GiroCode)
+  const [v] = c.gutschein_ueberweisung ? await db`select nullif(trim(iban), '') as iban from tco.verein where id = 1` : [];
   return {
     RECHNUNG: c.rechnung ? a : [], VERANSTALTUNG: c.veranstaltung ? a : [], GUTSCHEIN: c.gutschein ? a : [],
-    hinweis: c.hinweis, gutschein_min: c.gutschein_min, gutschein_max: c.gutschein_max,
+    hinweis: c.hinweis, gutschein_min: c.gutschein_min, gutschein_max: c.gutschein_max, gutschein_ueberweisung: c.gutschein_ueberweisung && !!v?.iban,
   };
 }
 

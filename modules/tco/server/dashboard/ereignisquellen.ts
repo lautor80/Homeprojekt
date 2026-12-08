@@ -121,6 +121,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
 
   // ---------------------------------------------------------------- Selbstbedienung
   'meldung:tco POST /arbeitsstunden/meine': { aufgabe: 'ARBEITSSTUNDEN' },
+  'selbst:tco POST /gutscheine/meine/bestellen': { ohne: 'Bestellung mit Überweisung: die Rechnung im Hintergrund erscheint im Bankimport (Rechnungsnummer im Verwendungszweck), mit der Zuordnung wird der Gutschein gültig – unbezahlte sieht die Verwaltung unter Gutscheine' },
   'selbst:tco POST /gutscheine/meine/einloesen': { ohne: 'die Person löst den eigenen Gutschein ein – verrechnet wird automatisch mit ihren Hallenrechnungen, die Verwaltung muss nichts tun' },
   'meldung:tco POST /arbeitsstunden/meine/:id/loeschen': { ohne: 'das Mitglied zieht die eigene, noch nicht bestätigte Meldung zurück – der Eintrag im Arbeitsvorrat entfällt damit' },
   'selbst:tco POST /jt/meine/freigeben': { aufgabe: 'JT' },

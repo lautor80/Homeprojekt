@@ -23,7 +23,7 @@ import '../arbeitsstunden/arbeitsstunden.css';
 interface Zehnerkarte { prod_key: string | null; text: string | null; preis: number | null; konto: string | null }
 interface Daten { gutscheine: Gutschein[]; einstellung: { konto: string | null; theke: boolean; zehnerkarte: Zehnerkarte }; pflege: boolean; zahlarten: string[]; gueltig_bis: string; personen: { adrnr: string; name: string }[] }
 interface Detail extends Gutschein { code: string | null; bewegungen: { rgnr: string; menge: number; betrag: number; am: string; rg_status: string }[] }
-const STATE: Record<string, 'None' | 'Positive' | 'Negative' | 'Information'> = { AUSGESTELLT: 'Information', EINGELOEST: 'Positive', STORNIERT: 'Negative' };
+const STATE: Record<string, 'None' | 'Positive' | 'Negative' | 'Information' | 'Critical'> = { BESTELLT: 'Critical', AUSGESTELLT: 'Information', EINGELOEST: 'Positive', STORNIERT: 'Negative' };
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 export function Gutscheine() {
@@ -90,7 +90,7 @@ export function Gutscheine() {
                         <td className="z">{eur(g.preis)}<small>{g.bezahlt_am ? `bezahlt ${dat(g.bezahlt_am)}` : 'nicht als bezahlt vermerkt'}</small></td>
                         <td>{dat(g.gueltig_bis)}</td>
                         <td><ObjectStatus state={g.abgelaufen && g.status !== 'STORNIERT' ? 'Negative' : STATE[g.status]}>{g.abgelaufen && g.status !== 'STORNIERT' ? 'abgelaufen' : g.status_text}</ObjectStatus></td>
-                        <td>{d.pflege && g.status !== 'STORNIERT' && <Button design="Transparent" icon="pdf-attachment" tooltip="Gutschein als PDF" accessibleName="Gutschein als PDF"
+                        <td>{d.pflege && g.status !== 'STORNIERT' && g.status !== 'BESTELLT' && <Button design="Transparent" icon="pdf-attachment" tooltip="Gutschein als PDF" accessibleName="Gutschein als PDF"
                                                                                onClick={(e) => { e.stopPropagation(); setPdf({ id: g.id, titel: g.nummer }); }} />}</td>
                       </tr>
                     ))}
@@ -145,7 +145,7 @@ export function Gutscheine() {
       {offen && d && (
         <Dialog open headerText={`${offen.art_text} ${offen.nummer}`} onClose={() => setOffen(null)} style={{ width: 'min(48rem, 96vw)' }}
                 footer={<FussLeiste startContent={<ChangeHistoryButton objectType="GUTSCHEIN" objectKey={String(offen.id)} />} endContent={<>
-                  {d.pflege && offen.status !== 'STORNIERT' && <Button icon="pdf-attachment" onClick={() => setPdf({ id: offen.id, titel: offen.nummer })}>Gutschein (PDF)</Button>}
+                  {d.pflege && offen.status !== 'STORNIERT' && offen.status !== 'BESTELLT' && <Button icon="pdf-attachment" onClick={() => setPdf({ id: offen.id, titel: offen.nummer })}>Gutschein (PDF)</Button>}
                   {d.pflege && offen.status !== 'STORNIERT' && <Button design="Transparent" disabled={busy} onClick={() => setStorno(offen)}>Stornieren</Button>}
                   <Button design="Transparent" onClick={() => setOffen(null)}>Schließen</Button>
                 </>} />}>
@@ -156,10 +156,16 @@ export function Gutscheine() {
             <div className="as-kpi"><span>Inhaber</span><b>{offen.inhaber ?? '–'}</b><small>{offen.eingeloest_am ? `eingelöst ${dat(offen.eingeloest_am.slice(0, 10))}` : 'noch nicht eingelöst'}</small></div>
           </div>
           {offen.code && offen.status === 'AUSGESTELLT' && <Text style={{ display: 'block', marginBottom: '0.5rem' }}>Einlösecode: <strong>{offen.code}</strong></Text>}
+          {offen.status === 'BESTELLT' && (
+            <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+              Bestellt, aber noch nicht bezahlt – gültig wird der Gutschein, sobald die Zahlung im FI-Beleg der Rechnung {offen.rgnr} zugeordnet ist (Bankimport erkennt die Rechnungsnummer).
+              Kommt keine Zahlung, die Bestellung stornieren – die Rechnung wird ausgebucht.
+            </MessageStrip>
+          )}
           <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.5rem' }}>
             {[offen.fuer && `für ${offen.fuer}`, offen.von && `von ${offen.von}`, `Erlöskonto ${offen.konto}`, offen.bezahlt_am ? `bezahlt am ${dat(offen.bezahlt_am)} (${ZAHLART_TEXT[offen.zahlart ?? ''] ?? '–'})` : 'Zahlung nicht vermerkt'].filter(Boolean).join(' · ')}
           </Text>
-          {d.pflege && offen.status !== 'STORNIERT' && (
+          {d.pflege && offen.status !== 'STORNIERT' && offen.status !== 'BESTELLT' && (
             <div className="hh-leiste" style={{ alignItems: 'flex-end' }}>
               <label className="hh-feld" style={{ flex: '1 1 16rem' }}><span>{offen.adrnr ? 'Anderer Person zuordnen' : 'Einer Person zuordnen'}</span>
                 <AuswahlBox eintraege={d.personen.filter((p) => p.adrnr !== offen.adrnr).map((p) => ({ key: p.adrnr, text: p.name }))} wert="" max={60} placeholder="Person suchen" style={{ width: '100%' }}

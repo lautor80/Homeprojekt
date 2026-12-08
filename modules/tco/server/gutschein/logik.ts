@@ -15,8 +15,8 @@ import { ZEHNERKARTE_STUNDEN, artText, cent, codeBilden, codeNormal, gueltigBisV
  * Der Verkauf selbst wird hier nur vermerkt (bezahlt am, Zahlart) – gebucht wird er in FI auf das Erlöskonto des Gutscheins.
  */
 
-export type Status = 'AUSGESTELLT' | 'EINGELOEST' | 'STORNIERT';
-export const STATUS_TEXT: Record<Status, string> = { AUSGESTELLT: 'ausgestellt', EINGELOEST: 'eingelöst', STORNIERT: 'storniert' };
+export type Status = 'BESTELLT' | 'AUSGESTELLT' | 'EINGELOEST' | 'STORNIERT';
+export const STATUS_TEXT: Record<Status, string> = { BESTELLT: 'bestellt – Zahlung offen', AUSGESTELLT: 'ausgestellt', EINGELOEST: 'eingelöst', STORNIERT: 'storniert' };
 export const ZAHLARTEN = ['BAR', 'UEBERWEISUNG', 'RECHNUNG', 'GESCHENK'] as const;
 /** ONLINE vergibt nur der Online-Kauf (zahlung/), von Hand nicht wählbar */
 export type ZahlartAlle = typeof ZAHLARTEN[number] | 'ONLINE';
@@ -28,11 +28,13 @@ export interface Gutschein {
   bezahlt_am: string | null; zahlart: ZahlartAlle | null; ausgestellt_am: string; ausgestellt_von: string | null; eingeloest_am: string | null;
   /** verbraucht und Rest in Euro (WERT) bzw. Stunden (STUNDEN) */
   verbraucht: number; rest: number;
+  /** Bestellung mit Überweisung: Rechnung im Hintergrund */
+  rgnr: string | null;
 }
 
 const SQL = (db: Db) => db`
   g.id, g.nummer, g.art, g.wert::float8 as wert, g.preis::float8 as preis, g.fuer, g.von, g.widmung, g.gueltig_bis::text as gueltig_bis, g.status, g.adrnr, g.inhaber, g.konto,
-  g.bezahlt_am::text as bezahlt_am, g.zahlart, g.ausgestellt_am, g.ausgestellt_von, g.eingeloest_am,
+  g.bezahlt_am::text as bezahlt_am, g.zahlart, g.ausgestellt_am, g.ausgestellt_von, g.eingeloest_am, g.rgnr_txt,
   coalesce((select sum(b.menge) from tco.gs_bewegungen b where b.gutschein_id = g.id), 0)::float8 as verbraucht`;
 const aus = (r: Record<string, any>): Gutschein => {
   const wert = Number(r.wert), verbraucht = cent(Number(r.verbraucht));
@@ -41,6 +43,7 @@ const aus = (r: Record<string, any>): Gutschein => {
     gueltig_bis: r.gueltig_bis, abgelaufen: r.gueltig_bis < heute(), status: r.status, status_text: STATUS_TEXT[r.status as Status], adrnr: r.adrnr ?? null, inhaber: r.inhaber ?? null,
     konto: r.konto, bezahlt_am: r.bezahlt_am ?? null, zahlart: r.zahlart ?? null, ausgestellt_am: new Date(r.ausgestellt_am).toISOString(), ausgestellt_von: r.ausgestellt_von ?? null,
     eingeloest_am: r.eingeloest_am ? new Date(r.eingeloest_am).toISOString() : null, verbraucht, rest: cent(wert - verbraucht),
+    rgnr: (r.rgnr_txt as string | null) ?? null,
   };
 };
 
@@ -92,6 +95,8 @@ export interface Ausstellung {
   adrnr?: string | null;
   /** Online-Kauf: Benutzer, der gekauft hat – sieht Code und PDF in „Meine Gutscheine“ */
   kaeufer_id?: string | null;
+  /** Bestellung mit Überweisung: Stand BESTELLT, gültig erst mit dem Zahlungseingang (gutschein/bestellung.ts); adrnr = „für mich“, eingelöst wird erst dann */
+  bestellt?: boolean;
 }
 
 /** Zehnerkarte: immer 10 Stunden, Preis und Erlöskonto aus dem Produkt – Fehler, wenn das Produkt unvollständig ist */
@@ -124,14 +129,15 @@ export async function ausstellen(tx: Db, d: Ausstellung, wer: string): Promise<n
   let id = 0;
   // der Code ist zufällig; bei einer (praktisch ausgeschlossenen) Doppelung einfach neu würfeln
   for (let versuch = 0; versuch < 5 && !id; versuch++) {
-    const r = await tx`insert into tco.gs_gutscheine (nummer, art, wert, preis, code, fuer, von, widmung, gueltig_bis, konto, bezahlt_am, zahlart, ausgestellt_von, kaeufer_id)
+    const r = await tx`insert into tco.gs_gutscheine (nummer, art, wert, preis, code, fuer, von, widmung, gueltig_bis, konto, bezahlt_am, zahlart, ausgestellt_von, kaeufer_id, status, adrnr)
                        values (${nummer}, ${d.art}, ${d.wert}, ${d.preis}, ${codeBilden(randomBytes(12))}, ${condense(d.fuer ?? '') || null}, ${condense(d.von ?? '') || null},
-                               ${d.widmung?.trim() || null}, ${bis}, ${konto}, ${d.bezahlt_am || null}, ${d.zahlart ?? null}, ${wer}, ${d.kaeufer_id ?? null})
+                               ${d.widmung?.trim() || null}, ${bis}, ${konto}, ${d.bezahlt_am || null}, ${d.zahlart ?? null}, ${wer}, ${d.kaeufer_id ?? null},
+                               ${d.bestellt ? 'BESTELLT' : 'AUSGESTELLT'}, ${d.bestellt ? d.adrnr ?? null : null})
                        on conflict (code) do nothing returning id`;
     id = Number(r[0]?.id ?? 0);
   }
   if (!id) throw new BusinessError('Der Gutschein konnte nicht angelegt werden – bitte noch einmal versuchen.');
-  if (d.adrnr) await zuordnen(tx, id, d.adrnr, wer);
+  if (d.adrnr && !d.bestellt) await zuordnen(tx, id, d.adrnr, wer);
   return id;
 }
 
@@ -146,7 +152,7 @@ async function personName(tx: Db, adrnr: string): Promise<string | null> {
   return null;
 }
 
-async function sperren(tx: Db, s: { id: number } | { code: string }) {
+export async function sperren(tx: Db, s: { id: number } | { code: string }) {
   const [g] = 'id' in s
     ? await tx`select id, nummer, status, adrnr, gueltig_bis::text as gueltig_bis from tco.gs_gutscheine where id = ${s.id} for update`
     : await tx`select id, nummer, status, adrnr, gueltig_bis::text as gueltig_bis from tco.gs_gutscheine where code = ${s.code} for update`;
@@ -154,8 +160,9 @@ async function sperren(tx: Db, s: { id: number } | { code: string }) {
 }
 
 /** Guthaben an eine Person hängen und ihre Rechnungen „in Bearbeitung“ neu verrechnen */
-async function anPerson(tx: Db, g: Record<string, any>, adrnr: string, wer: string): Promise<string> {
+export async function anPerson(tx: Db, g: Record<string, any>, adrnr: string, wer: string): Promise<string> {
   if (g.status === 'STORNIERT') throw new BusinessError(`Der Gutschein ${g.nummer} ist storniert.`);
+  if (g.status === 'BESTELLT') throw new BusinessError(`Der Gutschein ${g.nummer} ist bestellt, aber noch nicht bezahlt – gültig wird er mit dem Zahlungseingang.`);
   if (g.gueltig_bis < heute()) throw new BusinessError(`Der Gutschein ${g.nummer} ist seit dem ${g.gueltig_bis.split('-').reverse().join('.')} abgelaufen.`);
   const name = await personName(tx, adrnr);
   if (!name) throw new BusinessError('Die Person gibt es nicht (weder Mitglied noch Hallenkunde).', 404);
@@ -191,13 +198,22 @@ export async function stornieren(tx: Db, id: number, grund: string): Promise<str
   if (!g) throw new BusinessError('Gutschein nicht gefunden.', 404);
   if (g.status === 'STORNIERT') throw new BusinessError('Der Gutschein ist schon storniert.');
   await tx`update tco.gs_gutscheine set status = 'STORNIERT', storno_grund = ${grund.trim()} where id = ${id}`;
+  // Bestellung ohne Zahlung: die Rechnung im Hintergrund gilt nicht mehr (Forderung ausgefallen – keine Mahnung, kein Bankabgleich)
+  let rg = '';
+  if (g.status === 'BESTELLT') {
+    const r = await tx`update tco.rgkopf k set status = '6' from tco.gs_gutscheine x
+                        where x.id = ${id} and k.rgnr_txt = x.rgnr_txt and k.status in ('1', '2', '3') returning k.rgnr_txt`;
+    if (r.length) rg = ` Die Rechnung ${r[0].rgnr_txt} ist ausgebucht.`;
+    return `Bestellung ${g.nummer} storniert.${rg}`;
+  }
   if (g.adrnr) await offeneRechnungenVerrechnen(tx, g.adrnr as string);
   return `Gutschein ${g.nummer} storniert.`;
 }
 
 export async function zahlungVermerken(tx: Db, id: number, d: { bezahlt_am: string | null; zahlart: Zahlart | null }): Promise<void> {
   if (d.bezahlt_am && d.bezahlt_am > heute()) throw new BusinessError('Das Zahlungsdatum liegt in der Zukunft.');
-  const [g] = await tx`select zahlart from tco.gs_gutscheine where id = ${id} for update`;
+  const [g] = await tx`select zahlart, status, rgnr_txt from tco.gs_gutscheine where id = ${id} for update`;
+  if (g?.status === 'BESTELLT') throw new BusinessError(`Die Bestellung wird über die Rechnung ${g.rgnr_txt} bezahlt – die Zahlung im FI-Beleg dieser Rechnung zuordnen, dann wird der Gutschein gültig.`);
   if (g?.zahlart === 'ONLINE') throw new BusinessError('Der Gutschein ist online bezahlt – die Zahlung ist in FI gebucht und lässt sich hier nicht ändern.');
   const r = await tx`update tco.gs_gutscheine set bezahlt_am = ${d.bezahlt_am}, zahlart = ${d.bezahlt_am ? d.zahlart : null} where id = ${id} returning id`;
   if (!r.length) throw new BusinessError('Gutschein nicht gefunden.', 404);

@@ -3,11 +3,13 @@ import { TCO } from '../util';
 /** Gemeinsame Typen der Apps „Gutscheine“ (Tennishalle) und „Meine Gutscheine“ (Mein Bereich) */
 export const GS = `${TCO}/gutscheine`;
 export type Art = 'WERT' | 'STUNDEN';
-export type Status = 'AUSGESTELLT' | 'EINGELOEST' | 'STORNIERT';
+export type Status = 'BESTELLT' | 'AUSGESTELLT' | 'EINGELOEST' | 'STORNIERT';
 export interface Gutschein {
   id: number; nummer: string; art: Art; art_text: string; wert: number; preis: number; fuer: string | null; von: string | null; widmung: string | null;
   gueltig_bis: string; abgelaufen: boolean; status: Status; status_text: string; adrnr: string | null; inhaber: string | null; konto: string;
   bezahlt_am: string | null; zahlart: string | null; ausgestellt_am: string; ausgestellt_von: string | null; eingeloest_am: string | null; verbraucht: number; rest: number;
+  /** Bestellung mit Überweisung: Rechnung im Hintergrund */
+  rgnr?: string | null;
 }
 export const ZAHLART_TEXT: Record<string, string> = { BAR: 'bar', UEBERWEISUNG: 'Überweisung', RECHNUNG: 'Rechnung', GESCHENK: 'vom Verein verschenkt', ONLINE: 'online bezahlt' };
 /** „50,00 €“ bzw. „7,5 Std.“ */

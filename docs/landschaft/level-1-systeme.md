@@ -229,7 +229,7 @@ flowchart LR
 | finanz | 3 |
 | forecast | 1 |
 | gruppen | 13 |
-| gutschein | 12 |
+| gutschein | 14 |
 | halle | 55 |
 | haushalt | 28 |
 | index | 6 |
