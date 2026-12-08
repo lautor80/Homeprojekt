@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AnalyticalTable, Button, DatePicker, FlexBox, Input, Label, MessageStrip, Option, Select, Title, Toolbar } from '@ui5/webcomponents-react';
+import { Button, DatePicker, FlexBox, Input, Label, MessageStrip, Option, Select, Title, Toolbar } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import { CH } from './Clubhaus';
+import { PortalTabelle } from '@core/components/ResponsiveTable';
 
 interface Getraenk { prod_key: string; valid_from: string; valid_to: string; text: string; preis: number; menge: number }
 const heute = () => new Date().toLocaleDateString('sv-SE');
@@ -62,7 +63,7 @@ export function Getraenke({ edit }: { edit: boolean }) {
         </FlexBox>
       )}
       <Toolbar design="Transparent"><Title level="H5">Getränke ({aktuell.length})</Title></Toolbar>
-      <AnalyticalTable minRows={1} columns={columns} data={l ?? []} loading={!l} visibleRows={Math.max(l?.length ?? 0, 1)} groupable
+      <PortalTabelle minRows={1} columns={columns} data={l ?? []} loading={!l} visibleRows={Math.max(l?.length ?? 0, 1)} groupable
                        noDataText="Noch keine Getränke (Schlüssel ab 100 in der Produkttabelle)" />
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
         Ein neuer Preis ab einem Datum grenzt den bisherigen Satz am Vortag ab. Maßgeblich für den VK in der Forderungsliste ist das Rechnungsdatum.

@@ -1,9 +1,11 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Children, createContext, Fragment, isValidElement, useContext } from 'react';
+import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { Varianten, type VariantenProps } from './Varianten';
 import { ImportKnopf } from './ImportDialog';
 import { DynamicPage, DynamicPageHeader, DynamicPageTitle, Title, Text, Toolbar, ToolbarItem } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
+import { TabellenSpeicherContext, seitenRepid, tabellenLesen, type TabellenSpeicher } from './tabellenSpeicher';
+import type { TabellenStand } from './tabellenAnsicht';
 
 interface Props {
   title: string;
@@ -41,10 +43,50 @@ export function Eingebettet({ children }: { children: ReactNode }) {
   return <EingebettetContext.Provider value>{children}</EingebettetContext.Provider>;
 }
 
+/**
+ * Varianten der Seite samt Filter und Sortierung ihrer Tabellen (tabellenSpeicher.ts): Der Stand der Tabellen wandert als Feld
+ * `tabellen` in die Ansicht der App. Ohne eigene Varianten der App erscheint die Auswahl, sobald eine Tabelle angemeldet ist.
+ */
+function useSeitenVarianten(varianten: VariantenProps<any> | undefined, aus: boolean) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [stand, setStand] = useState<Record<string, TabellenStand>>({});
+  const [anzahl, setAnzahl] = useState(0);
+  const angemeldet = useRef(new Map<string, number>());
+  const setzen = useCallback((id: string, s: TabellenStand) => setStand((alt) => {
+    const neu = { ...alt };
+    if (s.filter.length || s.sortierung.length || s.aus.length) neu[id] = s; else delete neu[id];
+    return neu;
+  }), []);
+  const melden = useCallback((id: string, da: boolean) => {
+    const m = angemeldet.current;
+    const n = (m.get(id) ?? 0) + (da ? 1 : -1);
+    if (n > 0) m.set(id, n); else m.delete(id);
+    setAnzahl(m.size);
+  }, []);
+  const speicher = useMemo<TabellenSpeicher>(() => ({ stand, setzen, melden }), [stand, setzen, melden]);
+  const repid = useMemo(() => seitenRepid(window.location.pathname), []);
+  if (aus) return { speicher: null, varianten };
+  const anwenden = (a: Record<string, unknown>) => setStand(tabellenLesen(a.tabellen));
+  if (varianten) {
+    return {
+      speicher,
+      varianten: {
+        ...varianten, ansicht: { ...varianten.ansicht, tabellen: stand },
+        onAnwenden: (a: Record<string, unknown>) => { varianten.onAnwenden(a); anwenden(a); },
+        leer: varianten.leer ? { ...varianten.leer, tabellen: {} } : undefined,
+      },
+    };
+  }
+  return { speicher, varianten: anzahl > 0 ? { repid, ansicht: { tabellen: stand }, onAnwenden: anwenden, leer: { tabellen: {} } } : undefined };
+}
+
 /** Standard-Seitenrahmen im Fiori-Stil (DynamicPage). */
-export function AppPage({ title, subtitle, actions: actions0, varianten, header, footer, children }: Props) {
+export function AppPage({ title, subtitle, actions: actions0, varianten: varianten0, header, footer, children }: Props) {
+  // eingebettet: die Tabellen melden sich bei der äußeren App an (deren Varianten speichern sie)
+  const eingebettet = useContext(EingebettetContext);
+  const { speicher, varianten } = useSeitenVarianten(varianten0, eingebettet);
   const actions = varianten ? <><Varianten {...varianten} />{actions0}</> : actions0;
-  if (useContext(EingebettetContext)) {
+  const inhalt = speicher ? <TabellenSpeicherContext.Provider value={speicher}>{children}</TabellenSpeicherContext.Provider> : children;
+  if (eingebettet) {
     return (
       <div className="portal-eingebettet">
         {(subtitle || actions) && (
@@ -75,7 +117,7 @@ export function AppPage({ title, subtitle, actions: actions0, varianten, header,
       headerArea={header ? <DynamicPageHeader>{header}</DynamicPageHeader> : undefined}
       footerArea={footer ? <FussLeiste className="portal-seitenfuss" endContent={<>{footer}</>} /> : undefined}
     >
-      <div style={{ padding: '0 0 1rem' }}>{children}</div>
+      <div style={{ padding: '0 0 1rem' }}>{inhalt}</div>
     </DynamicPage>
   );
 }

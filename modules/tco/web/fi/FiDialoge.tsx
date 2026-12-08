@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  AnalyticalTable, Button, CheckBox, ComboBox, ComboBoxItem, ComboBoxItemGroup, Dialog, FlexBox, Input, Label, Link,
+  Button, CheckBox, ComboBox, ComboBoxItem, ComboBoxItemGroup, Dialog, FlexBox, Input, Label, Link,
   List, ListItemStandard, MessageStrip, ObjectStatus, Text, TextArea, Title,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -15,6 +15,7 @@ import { SperrHinweis, useSperre } from '@core/sperre';
 import { dat, eur } from '../util';
 import { F, betragFarbe, type Beleg, type Konto, type Zeile } from './typen';
 import { ohneBelegte } from './belegwahl';
+import { PortalTabelle } from '@core/components/ResponsiveTable';
 
 const portal = (n: React.ReactNode) => createPortal(n, document.body);
 const meldung = (r: { text?: string; warnungen?: string[] }) => {
@@ -177,7 +178,7 @@ export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], belegt = [
             <Button icon="add" onClick={perId}>Per ID hinzufügen</Button>
           </FlexBox>
           {hinweis && <MessageStrip design="Information" onClose={() => setHinweis(null)} style={{ marginBottom: '0.5rem' }}>{hinweis}</MessageStrip>}
-          <AnalyticalTable minRows={1}
+          <PortalTabelle minRows={1}
             columns={columns} data={gefiltert} loading={!belege} sortable
             visibleRows={Math.max(gefiltert.length, 1)}
             noDataText="Keine nicht zugeordneten Dokumente vorhanden – Beleg per ID hinzufügen"
@@ -456,7 +457,7 @@ export function GegenkontoDialog({ zeile, onClose, onDone }: { zeile: Zeile | nu
       </FlexBox>
       <FlexBox className="portal-teilung" style={{ gap: '1rem' }}>
         <div style={{ flex: '1 1 55%', minWidth: 0 }}>
-          <AnalyticalTable minRows={1} columns={columns} data={gefiltert} loading={!l} visibleRows={Math.max(gefiltert.length, 1)}
+          <PortalTabelle minRows={1} columns={columns} data={gefiltert} loading={!l} visibleRows={Math.max(gefiltert.length, 1)}
                            noDataText="Keine passenden Buchungen" onRowClick={(e) => setWahl(e.detail.row.original as Hist)}
                            markNavigatedRow={(r) => r.original.internenr === wahl?.internenr} />
         </div>
