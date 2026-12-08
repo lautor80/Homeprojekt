@@ -5,6 +5,7 @@
  *  - Mitglieder: Einladung zu einer Veranstaltung, abgesagte Veranstaltung – an die Betroffenen und ihre Familie
  *    (mitglieder/familie.ts), damit Eltern von den Terminen ihrer Kinder erfahren.
  *  - Spielpartner finden: Zusage auf das eigene Gesuch, Annahme/Ablehnung/Absage, Anfrage aus der Spielerliste – an den Benutzer selbst.
+ *  - Platz buchen: Bestätigung, Erinnerung, Absage durch den Verein – an den Buchenden (platz/benachrichtigung.ts).
  *  - Hallenwart (tco.platzbuchung:verwalten): Hallen-Einzelbuchung einer Person ohne Hallenschlüssel – sofort beim Buchen.
  *  - Vorstand, Kassenwart, Administration: neue Mitgliedsanträge und Kündigungen sowie die Hinweise im Arbeitsvorrat
  *    (hinweise.ts) – Art „tco:<Quelle des Hinweises>“.
@@ -15,6 +16,7 @@ import type { Db } from './verein.js';
 export const PUSH = {
   einladung: 'tco:KAL_EINLADUNG', absage: 'tco:KAL_ABSAGE', nachgerueckt: 'tco:KAL_NACHGERUECKT', antrag: 'tco:MITGLIEDSANTRAG', kuendigung: 'tco:KUENDIGUNG', aenderung: 'tco:MG_AENDERUNG',
   spielpartner: 'tco:SPIELPARTNER', aufsperren: 'tco:HALLE_AUFSPERREN',
+  platzBuchung: 'tco:PLATZ_BUCHUNG', platzErinnerung: 'tco:PLATZ_ERINNERUNG', platzAbsage: 'tco:PLATZ_ABSAGE',
 } as const;
 
 const KAL = 'tco.kalender:anmelden', MG = 'tco.mitglieder:display', HALLE = 'tco.platz:admin';
@@ -23,6 +25,10 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.absage, gruppe: 'Vereinskalender', text: 'Veranstaltung abgesagt', recht: KAL },
   { id: PUSH.nachgerueckt, gruppe: 'Vereinskalender', text: 'Von der Warteliste nachgerückt', recht: KAL },
   { id: PUSH.spielpartner, gruppe: 'Mein Bereich', text: 'Spielpartner: Zusage, Annahme, Absage oder Anfrage', recht: 'tco.spielpartner:edit' },
+  // Platz buchen (platz/benachrichtigung.ts): ob überhaupt Push geht, legt der Verein je Anlass fest – hier schaltet jeder für sich ab
+  { id: PUSH.platzBuchung, gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', recht: 'tco.platzbuchung:edit' },
+  { id: PUSH.platzErinnerung, gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', recht: 'tco.platzbuchung:edit' },
+  { id: PUSH.platzAbsage, gruppe: 'Platz buchen', text: 'Der Verein sagt meine Buchung ab oder verlegt sie (z. B. Platzsperre)', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.antrag, gruppe: 'Mitglieder', text: 'Neuer Mitgliedsantrag oder Vertragswechsel', recht: 'tco.antraege:display' },
   { id: PUSH.kuendigung, gruppe: 'Mitglieder', text: 'Kündigung eingereicht', recht: 'tco.mitglieder:edit' },
   { id: PUSH.aenderung, gruppe: 'Mitglieder', text: 'Beitragswechsel oder Jugendtraining eingereicht (Freigabe)', recht: 'tco.mitglieder:edit' },

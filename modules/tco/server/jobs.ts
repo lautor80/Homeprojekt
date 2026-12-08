@@ -101,6 +101,26 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.platz.erinnerung',
+    text: 'Platz buchen: Erinnerung vor dem Termin',
+    beschreibung: 'Erinnert die Buchenden an Termine, die in den nächsten Stunden beginnen – ob, wie lange vorher und über welchen Weg, '
+      + 'steht unter Einstellungen → TC Oberthal → Platzbuchung: Benachrichtigungen. Jeder Termin wird höchstens einmal erinnert; wer erst '
+      + 'kurz vorher gebucht hat, bekommt keine Erinnerung. „Jetzt ausführen“ wirkt wie der Lauf nach Plan.',
+    bereich: 'Tennishalle → Platz buchen',
+    standardPlan: { art: 'intervall', minuten: 15 },
+    recht: 'tco.platz:admin',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Platz buchen'));
+      if (aus) return aus;
+      const [{ erinnerungLauf }, { DB }] = await Promise.all([import('./platz/benachrichtigung.js'), import('./verein.js')]);
+      const r = await erinnerungLauf(DB);
+      if (!r.geprueft) return nichts(ctx, 'Nichts fällig (keine Termine im Erinnerungsfenster oder Erinnerung ausgeschaltet).');
+      const t = `${r.erinnert} von ${r.geprueft} Termin(en) erinnert.`;
+      ctx.log(t);
+      return t;
+    },
+  },
+  {
     id: 'tco.instandhaltung.lauf',
     text: 'Schadensmeldungen: Erinnerung bei Sicherheitsrisiko, Fotofrist',
     beschreibung: 'Erinnert Zuständige und Vorstand per E-Mail an Sicherheitsrisiken, die seit über 24 Stunden unverändert sind, und löscht Fotos '

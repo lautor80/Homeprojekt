@@ -20,6 +20,7 @@ import { TCO, dat, eur } from '../util';
 import { FEST_ARTEN, Kalender, hhmm, min, tagPlus, tagText, type AboWunschInfo, type Belegt, type FestArt, type TagPlatz } from './PlatzBuchen';
 import { FesteBelegungen } from './FesteBelegungen';
 import './platz.css';
+import { heute as isoHeute } from '@core/datum';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { DialogFuss, FussLeiste } from '@core/components/DialogFuss';
 import { LEERER_STAND, standLesen, useTabellenAnsicht, type TabellenStand } from '@core/components/TabellenAnsicht';
@@ -28,6 +29,7 @@ import { AboSaisonVerwaltung } from './AboSaisonVerwaltung';
 import { AushangVerwaltung } from './AushangVerwaltung';
 import { AboTermineDialog } from './AboTermine';
 import { datumLesen, passtZuTagen } from './belegungDatum';
+import { PlatzSperreDialog } from './PlatzSperre';
 
 /**
  * Platzverwaltung: Plätze (Freiplätze/Halle) mit Gültigkeit, Öffnungszeiten, Zeitraster, Buchungsdauern,
@@ -47,7 +49,6 @@ interface Preis { betrag: number | null; kostenfrei: boolean; fehler: string | n
 interface Vorschau { platz: string; kunde: string; wochentag: string; termine: { datum: string; konflikt: string | null }[]; preis: Preis }
 
 const WT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const isoHeute = () => new Date().toLocaleDateString('sv-SE');
 const NEU: Omit<Platz, 'id'> = {
   name: '', art: 'FREI', aliase: '', sort: 0, gueltig_von: isoHeute(), gueltig_bis: '9999-12-31', wochentage: '1234567',
   zeit_von: '08:00', zeit_bis: '22:00', raster: 60, dauer_min: 60, dauer_max: 120, vorlauf_min: 0, vorlauf_max: 14,
@@ -381,6 +382,7 @@ function Belegung() {
   const darfAboTermine = useCan()('tco.platz:abotermine');
   const [eintrag, setEintrag] = useState<{ p: TagPlatz; datum: string; von: string } | null>(null);
   const [details, setDetails] = useState<{ p: TagPlatz; b: Belegt; datum: string } | null>(null);
+  const [sperre, setSperre] = useState(false);
   const daten = useMemo(() => Array.from({ length: tage }, (_, i) => tagPlus(datum, i)), [datum, tage]);
   // Nur die Antwort auf die jüngste Anfrage zählt: Kommt die Belegung eines früher gewählten Tages später an (langsames Netz),
   // stünde sonst der alte Tag unter dem neuen Datum – und der Termin-Dialog schlüge den falschen Tag vor.
@@ -427,6 +429,8 @@ function Belegung() {
         <SegmentedButton accessibleName="Anzahl Tage" onSelectionChange={(e) => setTage(Number((e.detail.selectedItems[0] as HTMLElement).dataset.n))}>
           {TAGE_WAHL.map((n) => <SegmentedButtonItem key={n} data-n={n} selected={tage === n}>{n === 1 ? '1 Tag' : `${n} Tage`}</SegmentedButtonItem>)}
         </SegmentedButton>
+        <Button icon="locked" disabled={!tagListe?.[0]?.plaetze.length} onClick={() => setSperre(true)}
+                tooltip="Plätze für eine Zeit sperren (z. B. Regen) – Buchungen werden abgesagt, die Buchenden benachrichtigt">Plätze sperren</Button>
         <Text className="portal-muted portal-pv-leiste__hinweis">
           {tage === 1 ? `Belegung ${tagText(datum)}` : `Belegung ${dat(datum)} – ${dat(bisDatum)}`} – freie Zeit anklicken zum Eintragen, Termin anklicken zum Ändern/Stornieren, Doppelklick für Details, Kopier-Symbol zum Kopieren
         </Text>
@@ -453,6 +457,8 @@ function Belegung() {
                                onDetails={termin.b.bid ? () => { setDetails({ p: termin.p, b: termin.b, datum: termin.datum }); setTermin(null); } : undefined}
                                onAboTermine={darfAboTermine && termin.b.bid && termin.b.art === 'Abo' ? () => { setAboTermine({ bid: termin.b.bid!, datum: termin.datum }); setTermin(null); } : undefined}
                                onFertig={(text) => { setTermin(null); if (text) toast(text, 5000); laden(); }} />}
+      {sperre && tagListe?.[0] && <PlatzSperreDialog plaetze={tagListe[0].plaetze} datum={datum} onClose={() => setSperre(false)}
+                                                     onFertig={(text) => { setSperre(false); toast(text, 6000); laden(); }} />}
       {aboTermine && <AboTermineDialog {...aboTermine} onClose={() => setAboTermine(null)} onGeaendert={() => laden()} />}
     </>
   );

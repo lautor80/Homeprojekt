@@ -20,6 +20,8 @@ import '../jt/meine.css';
 import './platz.css';
 import { AboBewerbung } from './AboBewerbung';
 import { AushangInPlatzBuchen } from './Aushang';
+import { PlatzSperreDialog } from './PlatzSperre';
+import { heute as isoHeute } from '@core/datum';
 import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 // Farben der Preise wie im Wochenplan der Hallenpreise (portal-hpw__f0 … f4)
 import '../hallenpreise.css';
@@ -99,7 +101,6 @@ interface Entwurf { bid?: string; platz_id: number; datum: string; von: string; 
 
 export const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 export const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-const isoHeute = () => new Date().toLocaleDateString('sv-SE');
 export function tagPlus(iso: string, n: number) {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -200,6 +201,7 @@ export function PlatzBuchen() {
   const [preisliste, setPreisliste] = useState(false);
   const [aboOffen, setAboOffen] = useState<string | null>(null);
   const [aboStorno, setAboStorno] = useState<{ abo: Abo; t: AboTermin } | null>(null);
+  const [sperre, setSperre] = useState(false);
 
   const fehler = (e: unknown) => { const x = e as { status?: number; message: string }; if (x.status === 403) setKein(x.message); else setError(x.message); };
   const tagLaden = (d = datum) => api.get<Tag>(`${PB}/tag?datum=${d}`).then(setTag).catch(fehler);
@@ -251,6 +253,7 @@ export function PlatzBuchen() {
                   <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={datum} style={{ width: '9.5rem' }}
                               onChange={(e) => e.detail.valid && e.detail.value && setDatum(e.detail.value)} />
                   {datum !== isoHeute() && <Button design="Transparent" onClick={() => setDatum(isoHeute())}>Heute</Button>}
+                  {verwalten && !!tag?.plaetze.length && <Button design="Transparent" icon="locked" tooltip="Plätze sperren (z. B. Regen) – Buchungen werden abgesagt, die Buchenden benachrichtigt" onClick={() => setSperre(true)}>Sperren</Button>}
                 </div>
               </div>
               <Button icon="navigation-right-arrow" design="Transparent" tooltip="Folgetag" onClick={() => setDatum(tagPlus(datum, 1))} />
@@ -321,6 +324,9 @@ export function PlatzBuchen() {
                 <SegmentedButtonItem data-k="kommend" selected={zeitraum === 'kommend'}>Kommend</SegmentedButtonItem>
                 <SegmentedButtonItem data-k="vergangen" selected={zeitraum === 'vergangen'}>Vergangen</SegmentedButtonItem>
               </SegmentedButton>
+              {/* alle kommenden Termine (Einzel und Abo) als Kalenderdatei – das Handy bietet „Alle hinzufügen“ an */}
+              {art !== 'rechnung' && <Button design="Transparent" icon="appointment-2" onClick={() => { window.location.href = `${PB}/kalender.ics`; }}
+                                             tooltip="Alle kommenden Buchungen in den Kalender des Handys oder in Outlook übernehmen">In Kalender übernehmen</Button>}
             </div>
             {art === 'rechnung' && (!rechnungen ? <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} /> : (
               <>
@@ -451,6 +457,8 @@ export function PlatzBuchen() {
         )}
       </div>
 
+      {sperre && tag && <PlatzSperreDialog verwalten plaetze={tag.plaetze} datum={datum} onClose={() => setSperre(false)}
+                                           onFertig={(text) => { setSperre(false); toast(text, 6000); tagLaden(); }} />}
       {preisliste && <PreislisteDialog datum={datum} onClose={() => setPreisliste(false)} />}
       {rgPdf && <PdfDialog url={`${PB}/rechnungen/${encodeURIComponent(rgPdf.rgnr)}/pdf`} title={`Rechnung ${rgPdf.rgnr}`} filename={`Rechnung_${rgPdf.rgnr}.pdf`} onClose={() => setRgPdf(null)} />}
       {aboStorno && (

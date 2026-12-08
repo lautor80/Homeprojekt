@@ -93,8 +93,9 @@ test('Einstellungen: nur angemeldet; Schlüssel bleibt gleich; Arten je nach Rec
   for (const id of ['core:PAPERLESS', 'tco:KAL_EINLADUNG', 'tco:MITGLIEDSANTRAG', 'tco:MG_BANK', 'core:HINWEIS']) assert.ok(ids(a).includes(id), id);
   assert.equal(ids(a).at(-1), 'core:HINWEIS');
   assert.ok(a.body.arten.every((x: { an: boolean }) => x.an), 'ohne Abwahl ist alles eingeschaltet');
-  // Mitglied: nur die Arten des Vereinskalenders und „Spielpartner finden“ – nichts aus Verwaltung und Arbeitsvorrat
-  assert.deepEqual(ids(await mia('GET', '/api/push')), ['tco:KAL_EINLADUNG', 'tco:KAL_ABSAGE', 'tco:KAL_NACHGERUECKT', 'tco:SPIELPARTNER']);
+  // Mitglied: nur die Arten des Vereinskalenders, „Spielpartner finden“ und „Platz buchen“ – nichts aus Verwaltung und Arbeitsvorrat
+  assert.deepEqual(ids(await mia('GET', '/api/push')), ['tco:KAL_EINLADUNG', 'tco:KAL_ABSAGE', 'tco:KAL_NACHGERUECKT', 'tco:SPIELPARTNER',
+    'tco:PLATZ_BUCHUNG', 'tco:PLATZ_ERINNERUNG', 'tco:PLATZ_ABSAGE']);
   assert.deepEqual(ids(await leser('GET', '/api/push')), []);
 });
 
@@ -160,6 +161,9 @@ test('Abwahl je Art: abgeschaltete Arten kommen nicht an; nur eigene, sichtbare 
     { id: 'tco:KAL_ABSAGE', gruppe: 'Vereinskalender', text: 'Veranstaltung abgesagt', an: false },
     { id: 'tco:KAL_NACHGERUECKT', gruppe: 'Vereinskalender', text: 'Von der Warteliste nachgerückt', an: true },
     { id: 'tco:SPIELPARTNER', gruppe: 'Mein Bereich', text: 'Spielpartner: Zusage, Annahme, Absage oder Anfrage', an: true },
+    { id: 'tco:PLATZ_BUCHUNG', gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', an: true },
+    { id: 'tco:PLATZ_ERINNERUNG', gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', an: true },
+    { id: 'tco:PLATZ_ABSAGE', gruppe: 'Platz buchen', text: 'Der Verein sagt meine Buchung ab oder verlegt sie (z. B. Platzsperre)', an: true },
   ]);
   assert.equal((await sql`select count(*)::int as n from core.push_abwahl`)[0].n, 3);
 

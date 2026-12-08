@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { heute as isoHeute } from '@core/datum';
 import { createPortal } from 'react-dom';
 import {
   Button, DatePicker, Dialog, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Select,
@@ -27,7 +28,6 @@ interface Fest {
 type Form = Omit<Fest, 'id' | 'quelle' | 'ext_id'> & { id?: number };
 const WT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const ARTEN: Record<Art, string> = { TRAINING: 'Training', SCHNUPPER: 'Schnuppertraining', SPERRE: 'Sperrzeit', VERANSTALTUNG: 'Veranstaltung' };
-const isoHeute = () => new Date().toLocaleDateString('sv-SE');
 const zeiten = () => { const o: string[] = []; for (let m = 0; m <= 1440; m += 15) o.push(m === 1440 ? '24:00' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); return o; };
 const wtText = (w: string) => (w === '1234567' ? 'täglich' : [...w].map((x) => WT[Number(x) - 1]).join(', '));
 

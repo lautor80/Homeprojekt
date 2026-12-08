@@ -12,7 +12,7 @@ Portierung der abap2UI5-Apps des Vereinsportals. Einschalten mit `PORTAL_MODULES
 (*Jetzt ausführen*, zusätzlich mit dem Recht der Fach-App), jeder Lauf mit Protokoll. Eingeplant wie bisher: `tco.platz.abolauf` (Abo-Bewerbungen, stündlich, `tco.platz:admin`),
 `tco.instandhaltung.lauf` (Schadensmeldungen: Erinnerung, Fotofrist, stündlich, `tco.instandhaltung:admin`), `tco.mitglieder.austritt` (Benutzer ausgetretener Mitglieder sperren,
 alle 6 h, `core.users:edit`), `tco.benutzer.rollenabgleich` (alle 6 h, `core.users:edit`), `tco.mahnung.automatik` (jede Minute, `tco.mahnung:execute` – die Automatik der
-Mahnwesen-Einstellungen gilt zusätzlich zum Job-Plan), `tco.rundschreiben.wiederaufnahme` (alle 5 Min., `tco.rundschreiben:execute`).
+Mahnwesen-Einstellungen gilt zusätzlich zum Job-Plan), `tco.rundschreiben.wiederaufnahme` (alle 5 Min., `tco.rundschreiben:execute`), `tco.platz.erinnerung` (Erinnerung vor dem gebuchten Termin, alle 15 Min., `tco.platz:admin` – siehe [Platz buchen → Benachrichtigungen](platz-buchen-benachrichtigungen.md)).
 
 Nicht eingeplant (nur von Hand bzw.
 bewusst einplanen): `tco.jt.ferien` (Schulferien laufendes und nächstes Jahr, `tco.jt:edit`), `tco.halle.ep3import` (EP3-Import über n8n, `tco.halle:edit`),
