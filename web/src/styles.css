@@ -20,6 +20,19 @@
   :root { --portal-page-x: 1rem; }
 }
 
+/* ---------------------------------------------------------------------------
+   Dialoge auf dem Handy (bis 600 px): Vollbild wie in Fiori, für jeden Dialog des Portals – egal welche Breite die
+   App am Rechner vorgibt (style width: min(…rem, 96vw)). Vorher schwebten sie mit schmalem Rand, Felder und Knöpfe
+   wurden eng. Kurze Rückfragen (ConfirmDialog) bleiben als Fenster: Klasse .portal-dialog--klein.
+   --------------------------------------------------------------------------- */
+@media (max-width: 600px) {
+  ui5-dialog:not(.portal-dialog--klein) {
+    width: 100% !important; height: 100% !important;
+    max-width: 100% !important; max-height: 100% !important; min-width: 0 !important;
+    border-radius: 0 !important;
+  }
+}
+
 /* Textauswahl, Fokus usw. in der Akzentfarbe */
 ::selection { background: color-mix(in srgb, var(--sapSelectedColor, #0064d9) 25%, transparent); }
 

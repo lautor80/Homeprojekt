@@ -20,3 +20,9 @@ sondern diese Bausteine verwenden:
 Regeln: Beträge rechtsbündig mit `eur()`, Datum mit `dat()`; Status immer als `ObjectStatus` (Positive/Critical/
 Negative/Information), nie als freie Farbe; Diagramme als SVG mit `--sapChart_OrderedColor_1…11`; Texte Deutsch
 mit den Fachbegriffen der SAP-App. Hell/Dunkel schaltet der Benutzer im Benutzermenü um (`web/src/theme.ts`).
+
+## Dialoge auf dem Handy (08.12.2026)
+
+Bis 600 px Breite füllt jeder Dialog den Bildschirm (Fiori-Verhalten auf dem Telefon), zentral in `web/src/styles.css`.
+Die Breite am Rechner gibt die App weiter vor. `stretch={klein()}` ist dafür nicht mehr nötig. Kurze Rückfragen bleiben ein
+Fenster: Klasse `portal-dialog--klein` (setzt `ConfirmDialog` selbst). Browser-Test: `e2e/tests/dialoge.spec.ts`.
