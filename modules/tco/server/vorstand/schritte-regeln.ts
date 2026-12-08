@@ -1,4 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { addTage } from '../format.js';
+import { BALD_TAGE, faelligAm } from '../checklisten/logik.js';
 
 /**
  * Themenparkplatz – Checklistenschritte (Aufgaben) und Anmerkungen: reine Regeln ohne Datenbank und ohne Pakete
@@ -17,13 +19,12 @@ export const ART_TEXT: Record<SchrittArt, string> = { VORSTAND: 'Vorstand', HELF
 export const SICHT_TEXT: Record<Sichtbarkeit, string> = { INTERN: 'intern (nur Vorstand)', GETEILT: 'mit Helfern geteilt' };
 
 /** ab so vielen Tagen vor dem Termin gilt ein Schritt als „bald fällig“ (Arbeitsvorrat, Erinnerung) */
-export const BALD_TAGE = 3;
+export { BALD_TAGE } from '../checklisten/logik.js';
 /** so lange gilt ein Link nach dem Termin (bzw. nach heute, wenn kein Termin oder schon vorbei) */
 export const LINK_TAGE = 60;
 /** höchstens so viele Schritte je Thema */
 export const SCHRITTE_MAX = 100;
 
-const plusTage = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 export const istOffen = (s: SchrittStatus) => s === 'OFFEN' || s === 'IN_ARBEIT';
 
@@ -31,7 +32,7 @@ export const istOffen = (s: SchrittStatus) => s === 'OFFEN' || s === 'IN_ARBEIT'
 export function schrittFrist(s: { status: SchrittStatus; faellig: string | null }, stichtag: string): SchrittFrist {
   if (!istOffen(s.status) || !s.faellig) return null;
   if (s.faellig < stichtag) return 'UEBERFAELLIG';
-  return s.faellig <= plusTage(stichtag, BALD_TAGE) ? 'BALD' : null;
+  return s.faellig <= addTage(stichtag, BALD_TAGE) ? 'BALD' : null;
 }
 
 /** Fortschritt eines Themas: erledigt zählt, „entfällt“ fällt aus der Rechnung */
@@ -45,7 +46,7 @@ export function fortschritt(l: { status: SchrittStatus; faellig: string | null }
 
 /** Ende der Gültigkeit des Links: Termin (oder heute, wenn später) plus LINK_TAGE */
 export function linkBis(faellig: string | null, heute: string): string {
-  return plusTage(faellig && faellig > heute ? faellig : heute, LINK_TAGE);
+  return addTage(faellig && faellig > heute ? faellig : heute, LINK_TAGE);
 }
 
 /** neuer Link-Schlüssel (URL-sicher, 43 Zeichen) */
@@ -106,11 +107,7 @@ export function personZumNamen<T extends { name: string }>(name: string | null |
  * Fälligkeit eines Schritts aus einer Checklisten-Vorlage: festes Datum geht vor, sonst Zieldatum minus Tage
  * (14 = zwei Wochen vorher, negativ = danach), ohne beides kein Termin.
  */
-export function vorlageFaellig(s: { tage_vor: number | null; faellig: string | null }, ziel: string): string | null {
-  if (s.faellig) return s.faellig;
-  if (s.tage_vor === null || s.tage_vor === undefined) return null;
-  return plusTage(ziel, -s.tage_vor);
-}
+export const vorlageFaellig = (s: { tage_vor: number | null; faellig: string | null }, ziel: string): string | null => faelligAm(s, ziel);
 
 /**
  * Sichtbarkeit einer Anmerkung für einen Helfer: nur geteilte – und nur zu seinen Schritten oder zum Thema allgemein.

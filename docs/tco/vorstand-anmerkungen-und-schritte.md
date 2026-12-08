@@ -63,7 +63,7 @@ Ein **Schritt** (`tco.vs_schritte`) ist die Aufgabe selbst – mit Verweis auf d
   Häkchen „benachrichtigen“, oder Knopf am Schritt), *Erinnerung* und *Aufgabe erledigt* (an den Betreuer). Platzhalter `{Zugang}`: mit Portalzugang
   der Weg über „Meine Aufgaben“ **plus** der persönliche Link als Rückfallweg, ohne Zugang nur der Link. Mails mit Link werden im Mailprotokoll nicht
   gespeichert (erneut auslösen am Schritt).
-- **Job** `tco.vorstand.erinnerung` (täglich 17:10, Recht `tco.vorstand:edit`): erinnert an offene Schritte mit Termin in höchstens drei Tagen oder
+- **Job** `tco.vorstand.erinnerung` (täglich 17:10, Recht `tco.vorstand:edit`): erinnert an offene Schritte mit Termin in höchstens sieben Tagen oder
   überschritten, je Schritt höchstens alle sieben Tage; bei überfälligen geht eine Kopie an den Betreuer.
 - **Arbeitsvorrat:** überfällige und bald fällige Schritte für die Pflege (`VS_SCHRITT`, Bereich Vorstand, abhaken), die eigenen für den
   Verantwortlichen (`VS_MEINSCHRITT`, Bereich „Meine Aufgaben“, abhaken).

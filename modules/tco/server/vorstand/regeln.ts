@@ -347,3 +347,19 @@ export function fristHinweis(art: Art, datum: string, versand: string, fristTage
     ? `Zwischen Versand (${datText(versand.slice(0, 10))}) und Versammlung liegen nur ${tage} Tag${tage === 1 ? '' : 'e'} – die Einladungsfrist beträgt ${fristTage} Tage (Einstellungen).`
     : null;
 }
+
+/**
+ * Kennzahlen der Übersicht (Kacheln) – unabhängig von Suche und Jahresfilter der Liste: nächste Sitzung (ab heute, nicht
+ * freigegeben), Protokolle im Entwurf, offene Aufgaben aus Protokollen; nur die Beschlüsse zählen im gewählten Jahr.
+ */
+export interface KennzahlSitzung { id: number; datum: string; status: Status; beschluesse: number; aufgaben_offen: number }
+export function kennzahlenUebersicht<T extends KennzahlSitzung>(alle: T[], f: { heute: string; jahr?: number | null }) {
+  const naechste = alle.filter((s) => s.datum >= f.heute && s.status !== 'FREIGEGEBEN')
+    .sort((a, b) => a.datum.localeCompare(b.datum) || a.id - b.id)[0] ?? null;
+  return {
+    naechste,
+    entwurf: alle.filter((s) => s.status === 'ENTWURF').length,
+    aufgaben_offen: alle.reduce((n, s) => n + s.aufgaben_offen, 0),
+    beschluesse: alle.filter((s) => !f.jahr || Number(s.datum.slice(0, 4)) === f.jahr).reduce((n, s) => n + s.beschluesse, 0),
+  };
+}

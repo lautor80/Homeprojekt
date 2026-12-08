@@ -14,8 +14,8 @@ import { PdfDialog } from '@core/components/PdfDialog';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { useCan } from '@core/session';
-import { herunterladen } from '../praesentation/Praesentationen';
-import { dat, dateiLesen } from '../util';
+import { dat, dateiLesen, groesse, herunterladen } from '../util';
+import { istPraesentation } from '../../server/praesentation/folie';
 import {
   abstimmung, ART_TEXT, istGv, tagIso, uhrzeit, VS,
   type Art, type Eintrag, type EventWahl, type SitzungDetail, type Status, type Teilnahme, type Top, type Uebersicht,
@@ -44,14 +44,11 @@ const TEILNAHME: { s: Teilnahme; text: string }[] = [{ s: 'ANWESEND', text: 'da'
 const RUECK: Record<string, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'vielleicht' };
 /** Rechnername einer Verknüpfung (für die Zeile der Anlage) */
 const linkZiel = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
-const groesse = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 const initialen = (n: string) => n.split(/[,\s]+/).filter(Boolean).slice(0, 2).reverse().map((x) => x[0]?.toUpperCase()).join('');
 
 type KopfForm = { titel: string; art: Art; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string };
 type TopForm = { id?: number; titel: string; verantwortlich: string; text: string; status: Top['status'] };
 type EintragForm = { id?: number; top_id: number; art: Eintrag['art']; text: string; ja: string; nein: string; enthaltung: string; ergebnis: '' | 'ANGENOMMEN' | 'ABGELEHNT'; verantwortlich: string; faellig: string };
-/** Verantwortlich „Präsentation“ – die Aufgabe beschreibt eine Folie (wie istPraesentation in praesentation/folie.ts) */
-const istPraesentation = (v: string | null) => !!v && /^\s*pr(ä|ae)sentation\b/i.test(v);
 const zahlOderNull = (s: string) => (s.trim() === '' ? null : Number(s));
 
 export function Sitzung() {

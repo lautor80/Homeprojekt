@@ -427,3 +427,5 @@
 /* eingerückte Textzeile (Tab im Editor) und Unterpunkte */
 .portal-vs__einzug { display: block; }
 .portal-vs__fmt li > ul, .portal-vs__fmt li > ol { margin: 0.1rem 0 0; }
+.portal-vs__teile { display: flex; flex-direction: column; align-items: flex-start; width: 100%; gap: 0.25rem; }
+.portal-vs__teile > .portal-vs__parkthema { align-self: stretch; }
