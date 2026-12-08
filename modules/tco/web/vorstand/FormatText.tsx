@@ -277,6 +277,8 @@ export function FormatEditor({ value, onChange, rows = 8, placeholder, label }: 
         <span className="portal-vs__trenner" />
         {knopf(aktiv.liste, 'list', 'Aufzählung', () => ausfuehren('insertUnorderedList'))}
         {knopf(aktiv.nummer, 'numbered-text', 'Nummerierte Liste', () => ausfuehren('insertOrderedList'))}
+        {knopf(false, 'outdent', 'Einzug verkleinern (Umschalt+Tab)', () => { zurueck(); einruecken(false); })}
+        {knopf(false, 'indent', 'Einzug vergrößern (Tab)', () => { zurueck(); einruecken(true); })}
         {knopf(aktiv.link, 'chain-link', 'Verknüpfung (Strg+K)', linkOeffnen)}
       </div>
       {link && (
