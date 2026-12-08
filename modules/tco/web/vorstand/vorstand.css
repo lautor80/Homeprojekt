@@ -8,7 +8,7 @@
 .portal-vs__mono { font-family: var(--sapFontFamily_Monospace, ui-monospace, monospace); font-size: var(--sapFontSmallSize, 0.75rem); }
 
 /* Kennzahlen der Übersicht */
-.portal-vs__kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.75rem; margin: 0 0 1rem; }
+.portal-vs__kacheln { display: grid; grid-template-columns: var(--portal-kennzahl-spalten); gap: 0.75rem; margin: 0 0 1rem; }
 .portal-vs__kachel {
   display: flex; flex-direction: column; gap: 0.2rem; padding: 0.75rem 1rem; border-radius: var(--sapTile_BorderCornerRadius, 0.75rem);
   background: var(--sapTile_Background, var(--sapGroup_ContentBackground)); box-shadow: var(--sapContent_Shadow0);

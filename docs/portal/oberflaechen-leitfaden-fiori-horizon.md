@@ -20,3 +20,16 @@ sondern diese Bausteine verwenden:
 Regeln: Beträge rechtsbündig mit `eur()`, Datum mit `dat()`; Status immer als `ObjectStatus` (Positive/Critical/
 Negative/Information), nie als freie Farbe; Diagramme als SVG mit `--sapChart_OrderedColor_1…11`; Texte Deutsch
 mit den Fachbegriffen der SAP-App. Hell/Dunkel schaltet der Benutzer im Benutzermenü um (`web/src/theme.ts`).
+
+## Geräte: Handy, Tablet, Rechner (08.12.2026)
+
+Zentrale Regeln in `web/src/styles.css`, Abschnitt „Geräte“ – in den Apps nichts davon nachbauen:
+
+- **Breiten:** Handy bis 600 px, Tablet bis 1024 px, Rechner darüber (wie die Größenklassen der DynamicPage).
+- **Seitentitel** (AppPage) auf dem Handy eine Stufe kleiner und mit Silbentrennung.
+- **Umschalter** (SegmentedButton) auf dem Handy so breit wie ihr Text; reicht der Platz nicht, wischt man seitlich.
+- **Kennzahl-Kacheln:** Raster mit `grid-template-columns: var(--portal-kennzahl-spalten)` oder Klasse
+  `.portal-kennzahlen` – am Rechner so viele 11rem-Spalten wie Platz ist, auf dem Handy immer zwei nebeneinander.
+- **Seitenrand** der DynamicPage auf dem Handy 1rem (UI5 hat dort seitlich 0).
+- **Dichte:** kompakt mit Maus, groß mit Finger – siehe `dichte-kompakt-mit-maus.md`.
+- Browser-Test: `e2e/tests/darstellung.spec.ts`.
