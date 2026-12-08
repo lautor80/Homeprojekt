@@ -57,6 +57,9 @@ before(async () => {
 });
 after(async () => {
   await app?.close();
+  // Vermietung ist sonst nicht aktiv: nicht in der Test-Datenbank stehen lassen (wie miete.test.ts),
+  // sonst findet z. B. backup.test.ts Tabellen außerhalb der aktiven Bereiche
+  await sql.unsafe('drop schema if exists miete cascade');
   await sql.end();
 });
 
