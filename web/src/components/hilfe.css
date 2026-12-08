@@ -25,3 +25,42 @@
   border-inline-start: 0.25rem solid var(--sapInformativeElementColor);
   background: var(--sapInformationBackgroundColor);
 }
+/* Anleitung (PDF) unter dem Video */
+.portal-hilfe-anleitung {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--sapGroup_ContentBackground);
+  border: 1px solid var(--sapList_BorderColor);
+}
+/* Hinweis beim ersten Öffnen einer App mit Hilfe (AppPage) */
+.portal-hilfe-hinweis { margin-bottom: 0.75rem; }
+.portal-hilfe-hinweis__text { margin-inline-end: 0.75rem; }
+.portal-hilfe-hinweis ui5-button { margin-top: 0.25rem; }
+/* Startseite: Band „Erklärvideos und Anleitungen“ */
+.portal-start-hilfe {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  margin: 0 0 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--sapList_BorderColor);
+  border-inline-start: 0.3rem solid var(--sapBrandColor);
+  border-radius: 0.75rem;
+  background: var(--sapTile_Background);
+  color: var(--sapTextColor);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  box-shadow: var(--sapContent_Shadow0);
+}
+.portal-start-hilfe:hover { background: var(--sapTile_Hover_Background, var(--sapList_Hover_Background)); }
+.portal-start-hilfe:focus-visible { outline: var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor); }
+.portal-start-hilfe__icon { width: 2rem; height: 2rem; color: var(--sapBrandColor); flex: none; }
+.portal-start-hilfe__text { display: flex; flex-direction: column; gap: 0.15rem; flex: 1; min-width: 0; }
+.portal-start-hilfe__text span { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); }

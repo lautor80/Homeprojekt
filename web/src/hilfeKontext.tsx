@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from './api';
 import { heute } from './datum';
 import { nachgeladen } from './nachladen';
-import { neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, type AppEintrag, type HilfeDaten, type HilfeVideo, type Neuigkeit } from './hilfe';
+import { ersterBesuchHinweis, hatInhalt, neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, type AppEintrag, type HilfeDaten, type HilfeVideo, type Neuigkeit } from './hilfe';
 import type { Version, VersionenDaten } from './versionen';
 
 /**
@@ -20,6 +20,8 @@ export interface Hilfe {
   versionen: Version[];
   daten: HilfeDaten | null;
   videosZurSeite: (seite: string) => HilfeVideo[];
+  /** Hinweis beim ersten Öffnen der App dieser Seite (null = keiner) */
+  hinweis: (seite: string) => { app: string; videos: HilfeVideo[] } | null;
   appText: (pfad: string) => string;
   gelesen: (schluessel: string[]) => void;
   neuLaden: () => Promise<void>;
@@ -56,12 +58,13 @@ export function HilfeProvider({ apps, children }: { apps: AppEintrag[]; children
 
   const wert = useMemo<Hilfe>(() => {
     const pfade = apps.map((a) => a.pfad);
-    const videos = (daten?.videos ?? []).filter((v) => v.datei && videoSichtbar(v, pfade));
+    const videos = (daten?.videos ?? []).filter((v) => hatInhalt(v) && videoSichtbar(v, pfade));
     const neuigkeiten = daten ? neuigkeitenBilden(versionen, daten.neuigkeiten, pfade) : [];
     return {
       apps, videos, neuigkeiten, versionen, daten,
       neu: daten ? ungelesen(neuigkeiten, daten.gelesen, heute()) : [],
       videosZurSeite: (seite) => videosZurSeite(videos, pfade, seite),
+      hinweis: (seite) => (daten ? ersterBesuchHinweis(videos, pfade, seite, daten.gelesen) : null),
       appText: (pfad) => apps.find((a) => a.pfad === pfad)?.text ?? pfad,
       gelesen: (schluessel) => {
         const offen = schluessel.filter((s) => !daten?.gelesen.includes(s));

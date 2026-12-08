@@ -80,6 +80,29 @@ test('Video: anlegen, hochladen, stückweise abspielen – pflegen nur mit Recht
   assert.equal((await mitglied('GET', `/api/hilfe/videos/${id}/datei`)).status, 404);
 });
 
+test('Anleitung als PDF: zu einem Eintrag hochladen, öffnen, entfernen – auch ohne Video', async () => {
+  const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(500, 32), Buffer.from('%%EOF')]);
+  const neu = await admin('POST', '/api/hilfe/videos', { titel: 'Schulung Meine Zeiten', pfade: ['/tco/meine-zeiten'] });
+  const id = neu.body.id as number;
+  assert.equal((await admin('PUT', `/api/hilfe/videos/${id}/anleitung`, Buffer.from('kein pdf'), { 'content-type': 'application/pdf' })).status, 400, 'nur echte PDFs');
+  assert.equal((await mitglied('PUT', `/api/hilfe/videos/${id}/anleitung`, PDF, { 'content-type': 'application/pdf' })).status, 403, 'pflegen nur mit Recht');
+  const hoch = await admin('PUT', `/api/hilfe/videos/${id}/anleitung`, PDF, { 'content-type': 'application/pdf', 'x-dateiname': encodeURIComponent('Schulung Meine Zeiten.pdf') });
+  assert.equal(hoch.status, 200, JSON.stringify(hoch.body));
+
+  const v = (await mitglied('GET', '/api/hilfe')).body.videos.find((x: { id: number }) => x.id === id);
+  assert.deepEqual([v.datei, v.pdf, v.anleitung_name, v.anleitung_groesse, 'anleitung' in v], [false, true, 'Schulung Meine Zeiten.pdf', PDF.length, false]);
+  const pdf = await mitglied('GET', `/api/hilfe/videos/${id}/anleitung`);
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers['content-type'], 'application/pdf');
+  assert.match(String(pdf.headers['content-disposition']), /^inline; filename="Schulung Meine Zeiten\.pdf"/);
+  assert.ok(pdf.raw.equals(PDF));
+
+  assert.equal((await admin('DELETE', `/api/hilfe/videos/${id}/anleitung`)).status, 200);
+  assert.equal((await mitglied('GET', `/api/hilfe/videos/${id}/anleitung`)).status, 404);
+  const danach = (await mitglied('GET', '/api/hilfe')).body.videos.find((x: { id: number }) => x.id === id);
+  assert.deepEqual([danach.pdf, danach.anleitung_groesse], [false, 0]);
+});
+
 test('Neuigkeiten: eigene anlegen, automatische beschreiben oder ausblenden, gelesen je Benutzer', async () => {
   const neu = await admin('POST', '/api/hilfe/neuigkeiten', { titel: 'Gutscheine per GiroCode', text: 'Jetzt im Mein Bereich.', pfad: '/tco/meine-gutscheine', datum: '2026-12-08' });
   assert.equal(neu.status, 200, JSON.stringify(neu.body));

@@ -15,6 +15,8 @@ export const P_HILFE = { pflegen: 'core.hilfe:edit' };
 /** größtes Video: Erklärvideos sind kurz (1–3 Minuten, 10–30 MB) */
 export const VIDEO_MAX = 200 * 1024 * 1024;
 const VIDEO_TYPEN = ['video/mp4', 'video/webm', 'video/quicktime'];
+/** größte Anleitung (PDF mit Bildschirmfotos, meist 1–5 MB) */
+export const ANLEITUNG_MAX = 30 * 1024 * 1024;
 
 const pfad = z.string().trim().max(200).regex(/^(\/[\w\-/.]*)?$/, 'Pfad einer App, z. B. /tco/platz');
 const videoDaten = z.object({
@@ -49,17 +51,19 @@ export async function hilfeRoutes(app: FastifyInstance) {
 
   // Videos als Binärdatei hochladen (nur in diesem Plugin, wie die Sicherung)
   app.addContentTypeParser(VIDEO_TYPEN, { parseAs: 'buffer', bodyLimit: VIDEO_MAX }, (_req, body, done) => done(null, body));
+  app.addContentTypeParser('application/pdf', { parseAs: 'buffer', bodyLimit: ANLEITUNG_MAX }, (_req, body, done) => done(null, body));
 
   /** Alles für die Oberfläche: Videos (ohne Datei), Neuigkeiten des Admins und was dieser Benutzer schon gelesen hat */
   app.get('/api/hilfe', angemeldet, async (req) => {
     const [videos, neuigkeiten, gelesen] = await Promise.all([
-      sql`select id, titel, beschreibung, pfade, reihenfolge, dateiname, groesse, (inhalt is not null) as datei, geaendert_am
+      sql`select id, titel, beschreibung, pfade, reihenfolge, dateiname, groesse, (inhalt is not null) as datei,
+                 (anleitung is not null) as pdf, anleitung_name, anleitung_groesse, geaendert_am
             from core.hilfe_videos order by reihenfolge, titel`,
       sql`select id, schluessel, titel, text, pfad, to_char(datum, 'YYYY-MM-DD') as datum, ausgeblendet from core.neuigkeiten order by datum desc, id desc`,
       sql`select schluessel from core.neuigkeiten_gelesen where user_id = ${req.user!.id}`,
     ]);
     return {
-      videos: videos.map((v) => ({ ...v, id: Number(v.id), groesse: Number(v.groesse) })),
+      videos: videos.map((v) => ({ ...v, id: Number(v.id), groesse: Number(v.groesse), anleitung_groesse: Number(v.anleitung_groesse) })),
       neuigkeiten: neuigkeiten.map((n) => ({ ...n, id: Number(n.id) })),
       gelesen: gelesen.map((g) => g.schluessel as string),
     };
@@ -114,6 +118,38 @@ export async function hilfeRoutes(app: FastifyInstance) {
     { action: 'HILFE_VIDEO', reason: `Datei ${name}` });
     if (!n.count) throw new BusinessError('Video nicht gefunden.', 404);
     return { text: `Video hochgeladen (${(datei.length / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB).` };
+  });
+
+  // ---- Anleitung als PDF (Schulungsunterlage) ------------------------------------------------------------------------
+
+  app.get('/api/hilfe/videos/:id/anleitung', angemeldet, async (req, reply) => {
+    const { id: vid } = id.parse(req.params);
+    const [a] = await sql`select anleitung, anleitung_name from core.hilfe_videos where id = ${vid} and anleitung is not null`;
+    if (!a) throw new BusinessError('Anleitung nicht gefunden.', 404);
+    const name = (a.anleitung_name as string) || 'Anleitung.pdf';
+    return reply.type('application/pdf').header('cache-control', 'private, max-age=3600')
+      .header('content-disposition', `inline; filename="${name.replace(/[^\w.\- ()]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`)
+      .send(Buffer.from(a.anleitung as Uint8Array));
+  });
+
+  /** PDF hochladen (Rumpf = das PDF, Content-Type application/pdf); ersetzt eine vorhandene Anleitung */
+  app.put('/api/hilfe/videos/:id/anleitung', { ...pflegen, bodyLimit: ANLEITUNG_MAX }, async (req) => {
+    const { id: vid } = id.parse(req.params);
+    const datei = req.body;
+    if (!Buffer.isBuffer(datei) || datei.subarray(0, 5).toString('latin1') !== '%PDF-') throw new BusinessError('Bitte die Anleitung als PDF hochladen.');
+    const name = dateinameAusKopf(req.headers['x-dateiname'], 'Anleitung.pdf').replace(/[^\w.\- ()äöüÄÖÜß]/g, '_').slice(0, 200);
+    const n = await change(req, (tx) => tx`update core.hilfe_videos set anleitung = ${datei}, anleitung_groesse = ${datei.length}, anleitung_name = ${name},
+                                             geaendert_am = now() where id = ${vid}`,
+    { action: 'HILFE_VIDEO', reason: `Anleitung ${name}` });
+    if (!n.count) throw new BusinessError('Eintrag nicht gefunden.', 404);
+    return { text: 'Anleitung hochgeladen.' };
+  });
+
+  app.delete('/api/hilfe/videos/:id/anleitung', pflegen, async (req) => {
+    const { id: vid } = id.parse(req.params);
+    await change(req, (tx) => tx`update core.hilfe_videos set anleitung = null, anleitung_groesse = 0, anleitung_name = '', geaendert_am = now() where id = ${vid}`,
+    { action: 'HILFE_VIDEO', reason: `Anleitung entfernt ${vid}` });
+    return { text: 'Anleitung entfernt.' };
   });
 
   app.delete('/api/hilfe/videos/:id', pflegen, async (req) => {

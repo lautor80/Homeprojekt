@@ -8,7 +8,7 @@ import { AppPage } from '../components/AppPage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FussLeiste } from '../components/DialogFuss';
 import { FieldBox, FormGrid, TextField } from '../components/FormFields';
-import { VideoDialog } from '../components/HilfeVideos';
+import { AnleitungKnopf, VideoDialog } from '../components/HilfeVideos';
 import { api } from '../api';
 import { heute } from '../datum';
 import { toast } from '../toast';
@@ -48,15 +48,16 @@ export function HilfePage() {
   return (
     <AppPage title="Hilfe und Videos" subtitle="Erklärvideos zu deinen Apps und was es Neues im Portal gibt"
              actions={<Input placeholder="Suchen" value={suche} showClearIcon onInput={(e) => setSuche(e.target.value)} style={{ width: '14rem' }} />}>
-      <Title level="H4" style={{ margin: '0.5rem 0' }}>Erklärvideos</Title>
-      {!gruppen.length && <MessageStrip hideCloseButton>{s ? 'Kein Video passt zur Suche.' : 'Zu deinen Apps gibt es noch keine Erklärvideos.'}</MessageStrip>}
+      <Title level="H4" style={{ margin: '0.5rem 0' }}>Erklärvideos und Anleitungen</Title>
+      {!gruppen.length && <MessageStrip hideCloseButton>{s ? 'Kein Video passt zur Suche.' : 'Zu deinen Apps gibt es noch keine Erklärvideos oder Anleitungen.'}</MessageStrip>}
       {gruppen.map((g) => (
         <section key={g.pfad || 'allgemein'} style={{ marginBottom: '1rem' }}>
           <Title level="H5" style={{ marginBottom: '0.35rem' }}>{g.titel}</Title>
           <div className="portal-hilfe-kacheln">
             {g.videos.map((v) => (
               <Card key={v.id} onClick={() => setVideo({ liste: g.videos, start: v.id })} className="portal-hilfe-kachel"
-                    header={<CardHeader titleText={v.titel} subtitleText={v.beschreibung.split('\n')[0]} avatar={<Icon name="play" />} interactive />} />
+                    header={<CardHeader titleText={v.titel} subtitleText={v.beschreibung.split('\n')[0] || (v.datei && v.pdf ? 'Video und Anleitung (PDF)' : v.datei ? 'Video' : 'Anleitung (PDF)')}
+                                        avatar={<Icon name={v.datei ? 'play' : 'pdf-attachment'} />} interactive />} />
             ))}
           </div>
         </section>
@@ -101,13 +102,14 @@ const appName = (apps: AppEintrag[], pfad: string) => {
   return a ? (a.gruppe ? `${a.gruppe} › ${a.text}` : a.text) : pfad;
 };
 
-interface VideoForm { id?: number; titel: string; beschreibung: string; pfade: string[]; reihenfolge: number; datei: File | null }
+interface VideoForm { id?: number; titel: string; beschreibung: string; pfade: string[]; reihenfolge: number; datei: File | null; pdf: File | null; pdfDa?: boolean; videoDa?: boolean }
 
 function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
   const hilfe = useHilfe()!;
   const [form, setForm] = useState<VideoForm | null>(null);
   const [loeschen, setLoeschen] = useState<HilfeVideo | null>(null);
   const [abspielen, setAbspielen] = useState<HilfeVideo | null>(null);
+  const [pdfWeg, setPdfWeg] = useState<HilfeVideo | null>(null);
   const [busy, setBusy] = useState(false);
   const videos = hilfe.daten!.videos;
 
@@ -119,7 +121,8 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
       const id = form.id ?? (await api.post<{ id: number }>('/api/hilfe/videos', daten)).id;
       if (form.id) await api.put(`/api/hilfe/videos/${id}`, daten);
       if (form.datei) await api.datei(`/api/hilfe/videos/${id}/datei`, form.datei, 'PUT');
-      toast(form.datei ? 'Video hochgeladen.' : 'Gesichert.');
+      if (form.pdf) await api.datei(`/api/hilfe/videos/${id}/anleitung`, form.pdf, 'PUT');
+      toast(form.datei || form.pdf ? 'Hochgeladen.' : 'Gesichert.');
       setForm(null);
       await hilfe.neuLaden();
     } catch (e) { toast((e as Error).message, 6000); } finally { setBusy(false); }
@@ -129,24 +132,27 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
     <>
       <MessageStrip hideCloseButton style={{ marginBottom: '0.75rem' }}>
         Ein Video ohne App sehen alle. Ein Video zu Apps sehen alle, die eine dieser Apps im Menü haben – in der App selbst über den Knopf „Hilfe“.
-        Am besten MP4 (H.264), höchstens 200 MB.
+        Am besten MP4 (H.264), höchstens 200 MB. Dazu kann eine Anleitung als PDF gehören (Schulungsunterlage, höchstens 30 MB) – oder nur ein PDF ohne Video.
       </MessageStrip>
       {darf && <Button icon="add" design="Emphasized" style={{ marginBottom: '0.75rem' }}
-                       onClick={() => setForm({ titel: '', beschreibung: '', pfade: [], reihenfolge: 0, datei: null })}>Video hinzufügen</Button>}
+                       onClick={() => setForm({ titel: '', beschreibung: '', pfade: [], reihenfolge: 0, datei: null, pdf: null })}>Video hinzufügen</Button>}
       {!videos.length && <Text style={{ display: 'block' }}>Noch keine Erklärvideos.</Text>}
       <ul className="portal-neuigkeiten">
         {videos.map((v) => (
           <li key={v.id}>
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
               <Title level="H6">{v.titel}</Title>
-              {!v.datei && <ObjectStatus state="Critical">ohne Datei</ObjectStatus>}
-              <Text className="portal-muted">{v.pfade.length ? v.pfade.map((p) => appName(apps, p)).join(', ') : 'für alle'}{v.datei ? ` · ${groesseMb(v.groesse)}` : ''}</Text>
+              {!v.datei && !v.pdf && <ObjectStatus state="Critical">ohne Datei</ObjectStatus>}
+              {v.pdf && <ObjectStatus state="Information" icon={<Icon name="pdf-attachment" />}>Anleitung</ObjectStatus>}
+              <Text className="portal-muted">{v.pfade.length ? v.pfade.map((p) => appName(apps, p)).join(', ') : 'für alle'}{v.datei ? ` · ${groesseMb(v.groesse)}` : ''}{v.pdf ? ` · PDF ${groesseMb(v.anleitung_groesse ?? 0)}` : ''}</Text>
             </div>
             {v.beschreibung && <Text style={{ display: 'block', whiteSpace: 'pre-line' }}>{v.beschreibung}</Text>}
             <div style={{ display: 'flex', gap: '0.25rem', marginTop: '0.25rem' }}>
               {v.datei && <Button icon="play" design="Transparent" onClick={() => setAbspielen(v)}>Ansehen</Button>}
+              <AnleitungKnopf v={v} design="Transparent" />
+              {darf && v.pdf && <Button icon="decline" design="Transparent" onClick={() => setPdfWeg(v)}>Anleitung entfernen</Button>}
               {darf && <Button icon="edit" design="Transparent"
-                               onClick={() => setForm({ id: v.id, titel: v.titel, beschreibung: v.beschreibung, pfade: v.pfade, reihenfolge: v.reihenfolge, datei: null })}>Bearbeiten</Button>}
+                               onClick={() => setForm({ id: v.id, titel: v.titel, beschreibung: v.beschreibung, pfade: v.pfade, reihenfolge: v.reihenfolge, datei: null, pdf: null, pdfDa: v.pdf, videoDa: v.datei })}>Bearbeiten</Button>}
               {darf && <Button icon="delete" design="Transparent" onClick={() => setLoeschen(v)}>Löschen</Button>}
             </div>
           </li>
@@ -155,7 +161,7 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
       {form && (
         <Dialog open headerText={form.id ? 'Video bearbeiten' : 'Video hinzufügen'} onClose={() => setForm(null)} style={{ width: DIALOG_BREITE.M }}
                 footer={<FussLeiste endContent={<>
-                  <Button design="Emphasized" disabled={busy || !form.titel.trim() || (!form.id && !form.datei)} onClick={sichern}>{busy ? 'Lädt hoch …' : 'Sichern'}</Button>
+                  <Button design="Emphasized" disabled={busy || !form.titel.trim() || (!form.id && !form.datei && !form.pdf)} onClick={sichern}>{busy ? 'Lädt hoch …' : 'Sichern'}</Button>
                   <Button onClick={() => setForm(null)}>Abbrechen</Button>
                 </>} />}>
           <FormGrid columns={1}>
@@ -170,10 +176,15 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
             <FieldBox label="Reihenfolge (kleinere zuerst)">
               <Input type="Number" value={String(form.reihenfolge)} onInput={(e) => setForm({ ...form, reihenfolge: Number(e.target.value) || 0 })} style={{ width: '8rem' }} />
             </FieldBox>
-            <FieldBox label={form.id ? 'Neue Datei (leer = bisherige behalten)' : 'Videodatei'} required={!form.id}>
+            <FieldBox label={form.videoDa ? 'Neues Video (leer = bisheriges behalten)' : 'Videodatei'}>
               <input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={(e) => setForm({ ...form, datei: e.target.files?.[0] ?? null })} />
               {form.datei && <Text className="portal-muted">{form.datei.name} · {groesseMb(form.datei.size)}</Text>}
             </FieldBox>
+            <FieldBox label={form.pdfDa ? 'Neue Anleitung als PDF (leer = bisherige behalten)' : 'Anleitung als PDF (optional)'}>
+              <input type="file" accept="application/pdf" onChange={(e) => setForm({ ...form, pdf: e.target.files?.[0] ?? null })} />
+              {form.pdf && <Text className="portal-muted">{form.pdf.name} · {groesseMb(form.pdf.size)}</Text>}
+            </FieldBox>
+            {!form.id && <Text className="portal-muted">Video oder PDF – mindestens eins von beiden.</Text>}
           </FormGrid>
         </Dialog>
       )}
@@ -182,6 +193,12 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
                      onConfirm={async () => {
                        const v = loeschen!; setLoeschen(null);
                        try { toast((await api.del<{ text: string }>(`/api/hilfe/videos/${v.id}`)).text); await hilfe.neuLaden(); } catch (e) { toast((e as Error).message, 6000); }
+                     }} />
+      <ConfirmDialog open={!!pdfWeg} title="Anleitung entfernen" danger confirmText="Entfernen" text={`Die Anleitung (PDF) zu „${pdfWeg?.titel}“ wird entfernt, das Video bleibt.`}
+                     onCancel={() => setPdfWeg(null)}
+                     onConfirm={async () => {
+                       const v = pdfWeg!; setPdfWeg(null);
+                       try { toast((await api.del<{ text: string }>(`/api/hilfe/videos/${v.id}/anleitung`)).text); await hilfe.neuLaden(); } catch (e) { toast((e as Error).message, 6000); }
                      }} />
       {abspielen && <VideoDialog videos={[abspielen]} onClose={() => setAbspielen(null)} />}
     </>
