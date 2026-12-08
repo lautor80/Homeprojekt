@@ -1,11 +1,17 @@
 import { nachSeite } from '@core/nachladen';
 import { claudeVerbrauch } from '@core/pages/einstellungen/ClaudeVerbrauch';
 import type { WebModule } from '@core/platform';
-import { FirmaLogo, FirmaTab, MailtexteTab, Stammdaten } from './Stammdaten';
-import { Datenimport } from './Datenimport';
-import { PaperlessMigration } from './PaperlessMigration';
-import { MailWorkflowsTab } from './MailWorkflowsTab';
-import { LeseprofileTab } from './beleg/LeseprofileTab';
+
+// Kapitel der Einstellungen, Abschnitte der Schnittstellen, öffentliche Seiten und weitere Seiten: ebenfalls erst bei Bedarf
+// (Geräte-Prüfung 08.12.2026 – sie hielten ihre ganze App im Startpaket fest)
+const FirmaLogo = nachSeite(() => import('./Stammdaten'), 'FirmaLogo');
+const FirmaTab = nachSeite(() => import('./Stammdaten'), 'FirmaTab');
+const MailtexteTab = nachSeite(() => import('./Stammdaten'), 'MailtexteTab');
+const Stammdaten = nachSeite(() => import('./Stammdaten'), 'Stammdaten');
+const Datenimport = nachSeite(() => import('./Datenimport'), 'Datenimport');
+const PaperlessMigration = nachSeite(() => import('./PaperlessMigration'), 'PaperlessMigration');
+const MailWorkflowsTab = nachSeite(() => import('./MailWorkflowsTab'), 'MailWorkflowsTab');
+const LeseprofileTab = nachSeite(() => import('./beleg/LeseprofileTab'), 'LeseprofileTab');
 
 // Seiten der Apps: erst beim Öffnen geladen (web/src/nachladen.ts) – nur Komponenten, die ausschließlich als Route dienen
 const AuftraegeListe = nachSeite(() => import('./AuftraegeListe'), 'AuftraegeListe');

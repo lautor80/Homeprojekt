@@ -1,19 +1,24 @@
 import type { NavEntry, RouteDef } from '../platform';
 import { HomePage } from '../pages/HomePage';
-import { UsersPage } from '../pages/UsersPage';
-import { RolesPage } from '../pages/RolesPage';
-import { RollenmatrixPage } from '../pages/RollenmatrixPage';
-import { AuditPage } from '../pages/AuditPage';
-import { EinstellungenPage } from '../pages/EinstellungenPage';
-import { SchnittstellenPage, ZuAnbindungen, ZuApiSchluessel, ZuPaperlessZuordnung } from '../pages/SchnittstellenPage';
-import { BackupPage } from '../pages/BackupPage';
-import { StatistikPage } from '../pages/StatistikPage';
-import { SperrenPage } from '../pages/SperrenPage';
-import { TabellenPage } from '../pages/TabellenPage';
-import { MailProtokollPage } from '../pages/MailProtokollPage';
-import { FunktionenPage } from '../pages/FunktionenPage';
-import { JobsPage } from '../pages/JobsPage';
 import { nachSeite } from '../nachladen';
+
+// Seiten der Administration: erst beim Öffnen geladen (nachladen.ts, Geräte-Prüfung 08.12.2026) – nur die Startseite steht im Startpaket
+const UsersPage = nachSeite(() => import('../pages/UsersPage'), 'UsersPage');
+const RolesPage = nachSeite(() => import('../pages/RolesPage'), 'RolesPage');
+const RollenmatrixPage = nachSeite(() => import('../pages/RollenmatrixPage'), 'RollenmatrixPage');
+const AuditPage = nachSeite(() => import('../pages/AuditPage'), 'AuditPage');
+const EinstellungenPage = nachSeite(() => import('../pages/EinstellungenPage'), 'EinstellungenPage');
+const SchnittstellenPage = nachSeite(() => import('../pages/SchnittstellenPage'), 'SchnittstellenPage');
+const ZuAnbindungen = nachSeite(() => import('../pages/SchnittstellenPage'), 'ZuAnbindungen');
+const ZuApiSchluessel = nachSeite(() => import('../pages/SchnittstellenPage'), 'ZuApiSchluessel');
+const ZuPaperlessZuordnung = nachSeite(() => import('../pages/SchnittstellenPage'), 'ZuPaperlessZuordnung');
+const BackupPage = nachSeite(() => import('../pages/BackupPage'), 'BackupPage');
+const StatistikPage = nachSeite(() => import('../pages/StatistikPage'), 'StatistikPage');
+const SperrenPage = nachSeite(() => import('../pages/SperrenPage'), 'SperrenPage');
+const TabellenPage = nachSeite(() => import('../pages/TabellenPage'), 'TabellenPage');
+const MailProtokollPage = nachSeite(() => import('../pages/MailProtokollPage'), 'MailProtokollPage');
+const FunktionenPage = nachSeite(() => import('../pages/FunktionenPage'), 'FunktionenPage');
+const JobsPage = nachSeite(() => import('../pages/JobsPage'), 'JobsPage');
 
 // Hilfe und Neuigkeiten: erst beim Öffnen geladen (nachladen.ts)
 const HilfePage = nachSeite(() => import('../pages/HilfePage'), 'HilfePage');

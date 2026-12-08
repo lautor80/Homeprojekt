@@ -12,6 +12,7 @@ import { applyBranding } from '../../branding';
 import { toast } from '../../toast';
 import { SperrHinweis, useSperre } from '../../sperre';
 import { AblageFlaeche } from '../../ablage';
+import { Nachladen } from '../../shell/SeitenRahmen';
 import { heute } from '../../datum';
 import {
   SAISONS, SAISON_NAME, SAISON_VORGABE, auftritt, saisonEinstellung, tagAnzeige, tagAusEingabe, type SaisonEinstellung,
@@ -124,7 +125,7 @@ export function PortalErscheinungsbild() {
       {can('core.settings:edit') && <PortalSaison />}
       {logos.map(({ modul, name, logo }) => {
         const Formular = logo.component;
-        return <Panel key={`${modul}.${logo.id}`} headerText={`Logo ${name}: ${logo.text}`} fixed style={{ marginTop: '1rem' }}><Formular /></Panel>;
+        return <Panel key={`${modul}.${logo.id}`} headerText={`Logo ${name}: ${logo.text}`} fixed style={{ marginTop: '1rem' }}><Nachladen><Formular /></Nachladen></Panel>;
       })}
     </>
   );
