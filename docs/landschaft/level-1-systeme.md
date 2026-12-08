@@ -8,13 +8,13 @@ flowchart LR
   subgraph CLIENT["Endnutzer · Client-Zugang"]
     BROWSER["Browser"]
     PHONE["Smartphone"]
-    OEFF["Öffentliche Seiten<br/>/beitritt · /schnuppertraining · /registrierung-bestaetigen · /einladung · /schluessel-quittung · /zahlung-ergebnis · /turnier · /turnier-live · /turnier-mein · /turnier-platz"]
+    OEFF["Öffentliche Seiten<br/>/beitritt · /schnuppertraining · /registrierung-bestaetigen · /einladung · /schluessel-quittung · /zahlung-ergebnis · /aufgabe · /turnier · /turnier-live · /turnier-mein · /turnier-platz"]
   end
   subgraph STACK["Heimserver · Docker-Stack (Portainer)"]
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
       B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Vereinskalender<br/>Fanshop"]
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Eigene Werte<br/>Diagramm-Baukasten<br/>Checklisten"]
-      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Arbeitsstunden<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Meine Gutscheine<br/>Spielpartner finden"]
+      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Meine Gutscheine<br/>Spielpartner finden"]
       B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
@@ -86,6 +86,7 @@ flowchart LR
 | Mein Bereich | Mein Verzehr | `/tco/verzehr` | `tco.verzehr:edit` | Verzehr im Clubhaus auf das eigene Konto anschreiben |
 | Mein Bereich | Meine Zeiten | `/tco/meine-zeiten` | `tco.jtmeine:edit\|tco.projektzeiten:edit` | Trainingszeiten und Projektstunden zurückmelden |
 | Mein Bereich | Meine Arbeitsstunden | `/tco/meine-arbeitsstunden` | `tco.arbeitsstunden:melden` | Stand des Jahres sehen und geleistete Stunden melden |
+| Mein Bereich | Meine Aufgaben | `/tco/meine-aufgaben` | `tco.vorstand:helfer\|tco.vorstand:display` | Aufgaben für den Vorstand: Stand melden, Anmerkungen und Dateien |
 | Mein Bereich | Schaden melden | `/tco/schaden` | `tco.schaden:melden` | Etwas kaputt auf der Anlage? Mit Foto melden |
 | Mein Bereich | Mannschaftsmeldung | `/tco/mannschaftsmeldung` | `tco.mannschaftsmeldung:melden` | Für die nächste Saison angeben, in welchen Mannschaften du spielst |
 | Mein Bereich | Trainingsplan | `/tco/mein-trainingsplan` | `tco.trainingsplan:display` | Wann ist Jugendtraining? Ferien, Feiertage, Sondertermine – als PDF |
@@ -139,7 +140,7 @@ flowchart LR
 | Dokumente | Dokumenteneingang | `/tco/dokumenteneingang` | `tco.eingang:display` | E-Mails und Anhänge nach Regeln ablegen, Prüfliste |
 | Dokumente | Dokumenten-Upload | `/tco/upload` | `tco.upload:execute` | Belege gesammelt nach Paperless |
 
-**Öffentliche Seiten (ohne Anmeldung):** `/beitritt`, `/schnuppertraining`, `/registrierung-bestaetigen`, `/einladung`, `/schluessel-quittung`, `/zahlung-ergebnis`, `/turnier`, `/turnier-live`, `/turnier-mein`, `/turnier-platz`
+**Öffentliche Seiten (ohne Anmeldung):** `/beitritt`, `/schnuppertraining`, `/registrierung-bestaetigen`, `/einladung`, `/schluessel-quittung`, `/zahlung-ergebnis`, `/aufgabe`, `/turnier`, `/turnier-live`, `/turnier-mein`, `/turnier-platz`
 
 ## Schnittstellen (n8n-Workflows)
 
@@ -261,7 +262,7 @@ flowchart LR
 | turnier | 41 |
 | upload | 2 |
 | verzehr | 29 |
-| vorstand | 69 |
+| vorstand | 88 |
 | werte | 11 |
 | zaehler | 16 |
 | zahlung | 13 |
