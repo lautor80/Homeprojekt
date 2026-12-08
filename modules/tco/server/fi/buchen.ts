@@ -4,7 +4,8 @@ import { dat, runden } from '../format.js';
 import { laufPositionen, laufVerbucht, laufZuruecksetzen } from '../soll/logik.js';
 import { rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
 import { periodenPruefen } from './perioden.js';
-import { RECHNUNGS_KONTEN } from './daten.js';
+import { RECHNUNGS_KONTEN, gutscheinKonten } from './daten.js';
+import { bestellungBezahlt, bestellungOffen } from '../gutschein/bestellung.js';
 import { rueckPositionen, rueckVerbucht, rueckZuruecksetzen } from '../halle/lastschrift.js';
 
 /** Schreibende FI-Logik: Buchen, Storno, Rechnung und Belege zuordnen, Notizen */
@@ -255,6 +256,8 @@ export async function rechnungVerknuepfen(tx: Db, z: {
   }
   const status = gezahlt >= rg.betrag - 0.004 ? '4' : '5';
   await tx`update tco.rgkopf set status = ${status}, bezahlt = ${b.datum} where rgnr_txt = ${z.rgnr}`;
+  // Gutschein-Bestellung (Rechnung im Hintergrund): mit der vollen Zahlung wird der Gutschein gültig
+  const gutschein = status === '4' ? await bestellungBezahlt(tx, z.rgnr, b.datum) : null;
   if (z.zeilen?.length) {
     for (const x of z.zeilen) {
       await tx`update tco.fibuchungen set rgnr_txt = ${z.rgnr} where internenr = ${z.internenr} and konto = ${x.konto} and posnr = ${x.posnr}`;
@@ -271,7 +274,7 @@ export async function rechnungVerknuepfen(tx: Db, z: {
   }
   const rest = runden(rg.betrag - gezahlt);
   return {
-    rgnr: z.rgnr, status, teil, gezahlt: runden(gezahlt), rest, beleg,
+    rgnr: z.rgnr, status, teil, gezahlt: runden(gezahlt), rest, beleg, gutschein,
     text: `Rechnung ${z.rgnr} (${rg.kunde}) ${status === '4' ? 'als bezahlt markiert' : 'teilbezahlt'}`
       + (teil ? `, Teilzahlung ${b.betrag.toFixed(2).replace('.', ',')} €` : '')
       + (rest > 0 ? `, offen ${rest.toFixed(2).replace('.', ',')} €` : rest < 0 ? `, Überzahlung ${(-rest).toFixed(2).replace('.', ',')} €` : '')
@@ -285,10 +288,13 @@ export async function rechnungVerknuepfen(tx: Db, z: {
  * bekommt die ganze Buchung (auch die Geldkonto-Zeile) den Bezug, sonst nur die freien Zeilen.
  */
 export async function rechnungZurBuchung(tx: Db, internenr: string, rgnr: string) {
+  // Hallenmiete/Sonstige Erlöse – bei einer Gutschein-Bestellung auch das Erlöskonto des Gutscheins bzw. der Zehnerkarte
+  const [gs] = await tx`select 1 from tco.gs_gutscheine where rgnr_txt = ${rgnr}`;
+  const konten = gs ? [...RECHNUNGS_KONTEN, ...(await gutscheinKonten(tx))] : RECHNUNGS_KONTEN;
   const erloes = await tx`
     select konto, posnr, (coalesce(haben, 0) - coalesce(soll, 0))::float8 as betrag, rgnr_txt from tco.fibuchungen
-     where internenr = ${internenr} and konto = any(${RECHNUNGS_KONTEN}) order by konto, posnr`;
-  if (!erloes.length) throw new BusinessError(`Buchung ${internenr} hat keine Zeile auf Konto ${RECHNUNGS_KONTEN.join(' oder ')} – eine Rechnung kann nur dort zugeordnet werden`);
+     where internenr = ${internenr} and konto = any(${konten}) order by konto, posnr`;
+  if (!erloes.length) throw new BusinessError(`Buchung ${internenr} hat keine Zeile auf Konto ${konten.join(' oder ')} – eine Rechnung kann nur dort zugeordnet werden`);
   const frei = erloes.filter((z) => !z.rgnr_txt);
   if (!frei.length) throw new BusinessError(`Buchung ${internenr} ist bereits Rechnung ${[...new Set(erloes.map((z) => z.rgnr_txt))].join(', ')} zugeordnet`);
   const betrag = runden(frei.reduce((s, z) => s + z.betrag, 0));
@@ -307,6 +313,7 @@ async function rechnungLoesen(tx: Db, internenr: string, rgnr: string) {
   const [s] = await tx`select coalesce(sum(betrag), 0)::float8 as s from tco.rgtz where rgnr_txt = ${rgnr}`;
   const status = s.s > 0 ? (s.s >= rg.betrag - 0.004 ? '4' : '5') : rg.versendet ? '3' : rg.gedruckt ? '2' : '1';
   await tx`update tco.rgkopf set status = ${status}, bezahlt = ${status === '4' || status === '5' ? tx`bezahlt` : null} where rgnr_txt = ${rgnr}`;
+  if (status !== '4') await bestellungOffen(tx, rgnr);
 }
 
 /**

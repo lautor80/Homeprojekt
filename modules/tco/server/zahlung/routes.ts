@@ -1,0 +1,172 @@
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { can, change, requireAuth } from '../../../../server/src/auth.js';
+import { BusinessError } from '../../../../server/src/errors.js';
+import { portalUrl } from '../../../../server/src/kennwort.js';
+import { verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
+import { DB } from '../verein.js';
+import { ichLesen } from '../platz/logik.js';
+import { P_PLATZ } from '../platz/routes.js';
+import { P_KAL } from '../kalender/routes.js';
+import { P_GS } from '../gutschein/routes.js';
+import { addTage, heute } from '../format.js';
+import { ANBIETER_TEXT, PAYPAL_LIVE, VERBINDUNG, adapter, type Anbieter } from './anbieter.js';
+import {
+  ANBIETER, angebot, ausgabe, cfgLesen, cfgSichern, klaerenVermerken, liste, meineLesen, pruefen, starten, zeileLesen, zugangDa, type Cfg,
+} from './logik.js';
+import { ZIEL_TEXT, type Ziel } from './regeln.js';
+
+/**
+ * Online-Zahlung (Echtzeit) über SumUp und PayPal.
+ *
+ *  - Mein Bereich: GET /zahlung/angebot (welche Anbieter je Ziel), POST /zahlung/start → Adresse der Bezahlseite,
+ *    GET /zahlung/meine. Bezahlen darf nur, wer die App des Ziels nutzt: Hallenrechnung (Platz buchen), Teilnahmegebühr
+ *    (Vereinskalender), Gutschein-Kauf (Meine Gutscheine). Die Person kommt allein aus der Anmeldung.
+ *  - Öffentlich: GET /zahlung/zurueck/:token (Rücksprung vom Anbieter → Stand abfragen → Ergebnisseite /zahlung-ergebnis),
+ *    GET /zahlung/ergebnis/:token (Stand für die Ergebnisseite, ohne persönliche Daten), POST /zahlung/webhook/sumup|paypal
+ *    (nur Anstoß zur Abfrage beim Anbieter – der Inhalt zählt nicht).
+ *  - Verwaltung (tco.onlinezahlung:display/admin): Übersicht, Stand jetzt prüfen, Klärung vermerken, Einstellungen.
+ */
+export const P_OZ = { display: 'tco.onlinezahlung:display', admin: 'tco.onlinezahlung:admin' };
+const RECHT_ZIEL: Record<Ziel, string> = { RECHNUNG: P_PLATZ.buchen, VERANSTALTUNG: P_KAL.anmelden, GUTSCHEIN: P_GS.einloesen };
+
+const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const anbieterZ = z.enum(['SUMUP', 'PAYPAL']);
+const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
+
+/** einfache Bremse je Verbindung für die öffentlichen Eingänge */
+const versuche = new Map<string, { n: number; bis: number }>();
+function bremse(schluessel: string, max: number) {
+  const jetzt = Date.now();
+  if (versuche.size > 5000) for (const [k, v] of versuche) if (v.bis < jetzt) versuche.delete(k);
+  const v = versuche.get(schluessel);
+  const cur = v && v.bis > jetzt ? v : { n: 0, bis: jetzt + 10 * 60_000 };
+  cur.n++;
+  versuche.set(schluessel, cur);
+  if (cur.n > max) throw new BusinessError('Zu viele Aufrufe von dieser Verbindung. Bitte später erneut versuchen.', 429);
+}
+
+/** Pfad der Seite, auf die die Ergebnisseite zurückführt */
+const zurueckZu = (ziel: Ziel) => (ziel === 'RECHNUNG' ? '/tco/platz-buchen?ansicht=meine&art=rechnung' : ziel === 'VERANSTALTUNG' ? '/tco/kalender' : '/tco/meine-gutscheine');
+
+export async function zahlungRoutes(app: FastifyInstance) {
+  const angemeldet = { preHandler: requireAuth() };
+  const lesen = { preHandler: requireAuth(P_OZ.display) };
+  const admin = { preHandler: requireAuth(P_OZ.admin) };
+
+  // ---------------------------------------------------------------- Mein Bereich
+  app.get('/zahlung/angebot', angemeldet, async () => angebot(DB));
+
+  app.post('/zahlung/start', angemeldet, async (req) => {
+    const b = z.object({
+      ziel: z.enum(['RECHNUNG', 'VERANSTALTUNG', 'GUTSCHEIN']), bezug: z.string().trim().max(40).nullish(), anbieter: anbieterZ,
+      gutschein: z.object({
+        art: z.enum(['WERT', 'STUNDEN']), wert: z.coerce.number().nullish(), fuer: z.string().max(120).nullish(), von: z.string().max(120).nullish(),
+        widmung: z.string().max(400).nullish(), fuer_mich: z.boolean().default(false),
+      }).nullish(),
+    }).parse(req.body);
+    if (!can(req, RECHT_ZIEL[b.ziel])) throw new BusinessError('Keine Berechtigung.', 403);
+    if (b.ziel !== 'GUTSCHEIN' && !b.bezug) throw new BusinessError('Bitte angeben, was bezahlt werden soll.');
+    const ich = req.user?.id && !req.user.apiKey ? await ichLesen(DB, req.user.id) : null;
+    if (!ich) throw new BusinessError('Ihr Benutzer ist weder einem Mitglied noch einem Hallennutzer zugeordnet – online bezahlen geht nur für die eigene Person.', 403);
+    const r = await starten({ ziel: b.ziel, bezug: b.bezug ?? null, anbieter: b.anbieter, gutschein: b.gutschein ?? null }, ich);
+    return { url: r.url };
+  });
+
+  app.get('/zahlung/meine', angemeldet, async (req) => ({ zahlungen: req.user?.id ? await meineLesen(DB, req.user.id) : [] }));
+
+  // ---------------------------------------------------------------- öffentlich: Rücksprung, Ergebnis, Webhooks
+  app.get('/zahlung/zurueck/:token', async (req, reply) => {
+    bremse(`z:${req.ip}`, 60);
+    const { token } = z.object({ token: z.string().min(20).max(80) }).parse(req.params);
+    const q = z.object({ abbruch: z.string().optional() }).parse(req.query);
+    const zeile = await zeileLesen(DB, { token });
+    if (zeile) {
+      try { await pruefen(zeile.id, { abbruch: q.abbruch === '1' }); } catch (e) { req.log.warn({ err: e }, 'Online-Zahlung: Prüfung beim Rücksprung'); }
+    }
+    return reply.redirect(`${(await portalUrl()) ?? ''}/zahlung-ergebnis?t=${encodeURIComponent(token)}`);
+  });
+
+  app.get('/zahlung/ergebnis/:token', async (req) => {
+    bremse(`e:${req.ip}`, 120);
+    const { token } = z.object({ token: z.string().min(20).max(80) }).parse(req.params);
+    const zeile = await zeileLesen(DB, { token });
+    if (!zeile) throw new BusinessError('Zahlung nicht gefunden.', 404);
+    const a = ausgabe(zeile);
+    // ohne Anmeldung nur der Stand – keine Namen, keine Codes
+    return {
+      status: a.status, status_text: a.status_text, betrag: a.betrag, anbieter: a.anbieter_text, ziel: a.ziel, ziel_text: a.ziel_text, text: a.text,
+      ergebnis: a.status === 'BEZAHLT' ? (a.klaerung ? 'Die Zahlung ist eingegangen; der Verein ordnet sie noch zu.' : a.ergebnis) : null,
+      zurueck: zurueckZu(a.ziel),
+    };
+  });
+
+  const anstoss = async (anbieter: Anbieter, extern: string | null, req: FastifyRequest) => {
+    if (!extern || extern.length > 80) return;
+    const zeile = await zeileLesen(DB, { extern, anbieter });
+    if (!zeile) return;
+    try { await pruefen(zeile.id); } catch (e) { req.log.warn({ err: e }, `Online-Zahlung: Webhook ${anbieter}`); }
+  };
+  // SumUp sendet {event_type: "CHECKOUT_STATUS_CHANGED", id: <checkout-id>}
+  app.post('/zahlung/webhook/sumup', async (req) => {
+    bremse(`w:${req.ip}`, 300);
+    const b = (req.body ?? {}) as { id?: unknown };
+    await anstoss('SUMUP', typeof b.id === 'string' ? b.id : null, req);
+    return { ok: true };
+  });
+  // PayPal: Ereignisse zur Bestellung (CHECKOUT.ORDER.APPROVED: resource.id) bzw. zur Einziehung (PAYMENT.CAPTURE.*: related_ids.order_id)
+  app.post('/zahlung/webhook/paypal', async (req) => {
+    bremse(`w:${req.ip}`, 300);
+    const r = ((req.body ?? {}) as { resource?: any }).resource ?? {};
+    const order = r?.supplementary_data?.related_ids?.order_id ?? (typeof r?.id === 'string' ? r.id : null);
+    await anstoss('PAYPAL', typeof order === 'string' ? order : null, req);
+    return { ok: true };
+  });
+
+  // ---------------------------------------------------------------- Verwaltung
+  app.get('/zahlung/liste', lesen, async (req) => {
+    const q = z.object({ von: datum.optional(), bis: datum.optional(), status: z.string().max(20).optional() }).parse(req.query);
+    const bis = q.bis ?? heute(), von = q.von ?? addTage(bis, -90);
+    return { zahlungen: await liste(DB, { von, bis, status: q.status || null }), von, bis, admin: can(req, P_OZ.admin) };
+  });
+  app.post('/zahlung/:id/pruefen', lesen, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const a = ausgabe(await pruefen(id));
+    return { zahlung: a, text: `${a.referenz}: ${a.status_text}${a.ergebnis ? ` – ${a.ergebnis}` : ''}${a.klaerung ? ` – zu klären: ${a.klaerung}` : ''}` };
+  });
+  app.post('/zahlung/:id/geklaert', admin, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    return { text: await change(req, (tx) => klaerenVermerken(tx, id, wer(req)), { action: 'OZ_GEKLAERT' }) };
+  });
+
+  const stand = async () => {
+    const c = await cfgLesen(DB);
+    const basis = await portalUrl();
+    const anbieter = [];
+    for (const a of ANBIETER) {
+      const v = await verbindungLesen(VERBINDUNG[a]);
+      anbieter.push({
+        anbieter: a, text: ANBIETER_TEXT[a], zugang: zugangDa(a, v),
+        modus: a === 'PAYPAL' ? ((v.url || '').replace(/\/+$/, '') === PAYPAL_LIVE ? 'Live' : 'Sandbox (Test)') : 'je nach API-Schlüssel (Test- oder Live-Konto)',
+        webhook: basis ? `${basis}/api/m/tco/zahlung/webhook/${a.toLowerCase()}` : null,
+      });
+    }
+    return { cfg: c, anbieter, portal_url: basis, ziele: ZIEL_TEXT };
+  };
+  app.get('/zahlung/einstellungen', admin, async () => stand());
+  app.put('/zahlung/einstellungen', admin, async (req) => {
+    const ja = z.boolean();
+    const c = z.object({
+      sumup_aktiv: ja, paypal_aktiv: ja, konto_sumup: z.string().trim().max(20).nullish(), konto_paypal: z.string().trim().max(20).nullish(),
+      rechnung: ja, gutschein: ja, veranstaltung: ja, gutschein_ueberweisung: ja.default(true), gutschein_min: z.coerce.number().positive().max(5000), gutschein_max: z.coerce.number().positive().max(5000),
+      hinweis: z.string().max(500).nullish(),
+    }).parse(req.body);
+    await change(req, (tx) => cfgSichern(tx, { ...c, konto_sumup: c.konto_sumup ?? null, konto_paypal: c.konto_paypal ?? null, hinweis: c.hinweis ?? null } as Cfg), { action: 'OZ_EINSTELLUNG' });
+    return { ...(await stand()), text: 'Einstellungen der Online-Zahlung gesichert.' };
+  });
+  /** Zugang zum Anbieter prüfen (mit den gespeicherten Zugangsdaten) */
+  app.post('/zahlung/einstellungen/test/:anbieter', admin, async (req) => {
+    const { anbieter } = z.object({ anbieter: anbieterZ }).parse(req.params);
+    return { text: `${ANBIETER_TEXT[anbieter]}: ${await adapter(anbieter, await verbindungLesen(VERBINDUNG[anbieter])).pruefen()}` };
+  });
+}

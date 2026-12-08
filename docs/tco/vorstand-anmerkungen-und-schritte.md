@@ -1,6 +1,6 @@
 # Themenparkplatz: Anmerkungen, Checklistenschritte und Helfer
 
-Ergänzung zu den [Vorstandssitzungen](vorstandssitzungen.md) (Migration `157_vs_anmerkungen_schritte.sql`, Server `modules/tco/server/vorstand/anmerkungen.ts`,
+Ergänzung zu den [Vorstandssitzungen](vorstandssitzungen.md) (Migration `160_vs_anmerkungen_schritte.sql`, Server `modules/tco/server/vorstand/anmerkungen.ts`,
 `schritte.ts`, `schritte-regeln.ts`, `schritte-routes.ts`, Oberfläche `modules/tco/web/vorstand/ThemaAufgaben.tsx`, `SchritteTabelle.tsx`, `MeineAufgaben.tsx`,
 `AufgabeLink.tsx`; Tests `server/test/tco_vorstand_schritte.test.ts`, `tco_vorstand_schritte_regeln.test.ts`).
 

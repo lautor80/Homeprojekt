@@ -60,6 +60,7 @@ import { P_ZAEHLER, zaehlerRoutes } from './zaehler/routes.js';
 import { inventarRoutes, P_INV } from './inventar/routes.js';
 import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
 import { gutscheinRoutes, P_GS } from './gutschein/routes.js';
+import { P_OZ, zahlungRoutes } from './zahlung/routes.js';
 import { lsvsRoutes, P_LSVS } from './lsvs/routes.js';
 import { P_TURNIER, turnierRoutes } from './turnier/routes.js';
 import { P_SB, spielberichtRoutes } from './sport/spielbericht-routes.js';
@@ -221,6 +222,7 @@ async function routes(app: FastifyInstance) {
   await inventarRoutes(app);
   await schluesselRoutes(app);
   await gutscheinRoutes(app);
+  await zahlungRoutes(app);
   await haushaltRoutes(app);
   await projekteRoutes(app);
   await mahnungRoutes(app);
@@ -290,6 +292,8 @@ const tco: ServerModule = {
     { area: 'Mein Bereich', app: 'Spielpartner finden', id: P_SP.verwalten, requires: [P_SP.nutzen], text: 'Verwaltung in „Spielpartner finden“: unpassende Gesuche anderer entfernen' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.stammdaten, text: 'Vereinsdaten und Einstellungen des Vereins pflegen (Rechnungssteller, Bank, Logo, Hallenabrechnung, FI-Belege) – Administration → Einstellungen → TC Oberthal' },
     { area: 'Einstellungen', app: 'Stammdaten', id: P.import, text: 'Übernahme der SAP-Tabellen (CSV)', requires: [P.stammdaten] },
+    { area: 'Einstellungen', app: 'Online-Zahlung', id: P_OZ.display, text: 'Online-Zahlungen (SumUp, PayPal) ansehen: Übersicht aller Zahlversuche mit Stand, FI-Buchung und Klärungsfällen, Stand beim Anbieter jetzt abfragen – Administration → Einstellungen → TC Oberthal' },
+    { area: 'Einstellungen', app: 'Online-Zahlung', id: P_OZ.admin, requires: [P_OZ.display], text: 'Online-Zahlung einrichten: Anbieter ein- und ausschalten, Verrechnungskonten, wofür online bezahlt werden kann (Hallenrechnung, Teilnahmegebühr, Gutschein-Kauf), Klärungsfälle als erledigt vermerken' },
     { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'tco.kiverbrauch:display', text: 'Claude-Verbrauch von TC Oberthal ansehen: verbrauchte Tokens je API-Schlüssel, Modell und Tag (Administration → Einstellungen → TC Oberthal)' },
     { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'tco.kiverbrauch:edit', text: 'Claude-Verbrauch von TC Oberthal: Admin-Schlüssel von Anthropic und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
 
@@ -496,6 +500,8 @@ const tco: ServerModule = {
     { type: 'KOMMPREF', text: 'Bevorzugter Versandweg', permission: P_HALLE.display },
     { type: 'SCHLUESSEL', text: 'Hallenschlüssel', permission: P_HALLE.display },
     { type: 'GUTSCHEIN', text: 'Gutschein bzw. Zehnerkarte', permission: P_GS.display },
+    { type: 'ONLINE_ZAHLUNG', text: 'Online-Zahlung (SumUp, PayPal)', permission: P_OZ.display },
+    { type: 'ONLINE_ZAHLUNG_CFG', text: 'Einstellungen Online-Zahlung', permission: P_OZ.display },
     { type: 'SCHLUESSELVORGANG', text: 'Hallenschlüssel: Ausgabe/Rückgabe', permission: P_SCHL.display },
     { type: 'SCHLUESSELCFG', text: 'Einstellungen Hallenschlüssel', permission: P_SCHL.display },
     { type: 'FIBELEG', text: 'FI-Beleg', permission: P_FI.display },

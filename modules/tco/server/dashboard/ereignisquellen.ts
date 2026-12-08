@@ -38,6 +38,9 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'schnittstelle:tco.ep3': { ueberwacht: 'V_EP3' },
   'schnittstelle:tco.stunden': { ueberwacht: 'V_STUNDEN' },
   'schnittstelle:tco.ferien': { ueberwacht: 'V_FERIEN' },
+  // Online-Zahlung: scheitert der Anbieter beim Start, sieht es der Käufer sofort; beim Prüfen bleibt die Zahlung offen und der Job versucht es wieder
+  'schnittstelle:tco.sumup': { ohne: 'Fehler beim Start sieht der Käufer sofort; offene Zahlungen prüft der Job erneut, eingegangene, nicht verbuchte stehen als OZ_KLAEREN im Arbeitsvorrat' },
+  'schnittstelle:tco.paypal': { ohne: 'Fehler beim Start sieht der Käufer sofort; offene Zahlungen prüft der Job erneut, eingegangene, nicht verbuchte stehen als OZ_KLAEREN im Arbeitsvorrat' },
   'schnittstelle:tco.mailabruf': { ueberwacht: 'V_MAILABRUF' },
   'schnittstelle:tco.qualifizierung': { ueberwacht: 'V_QUALIFIZIERUNG' },
   // ein Zugang für Sicherung und Dokumentenablage (#232, S2): Ablage überwacht, die Sicherung hat ihren eigenen Eintrag (BACKUP_EXPORT)
@@ -67,6 +70,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.halle.ep3import': { ohne: 'Abruf überwacht (V_EP3): Störungen stehen im Arbeitsvorrat; das Ergebnis je Datei steht im Laufprotokoll, offene Buchungen in der Hallenabrechnung' },
   'job:tco.halle.autozuordnung': { ohne: 'ordnet nur offene, bereits gespielte Buchungen zu – je Kunde und Ziel im Laufprotokoll, Ergebnis in der Hallenabrechnung; Übersprungenes steht als Warnung im Lauf' },
   'job:tco.clubhaus.belege': { aufgabe: 'CH_RG_PRUEFEN' },
+  'job:tco.zahlung.pruefen': { aufgabe: 'OZ_KLAEREN' },
   'job:tco.eingang.mailabruf': { ohne: 'Anstoß überwacht (V_MAILABRUF): Störungen stehen im Arbeitsvorrat; was n8n danach liefert, meldet der Dokumenteneingang selbst (Prüfliste)' },
   // Medenspiele aus nuLiga: Abruf und Konflikte im Laufprotokoll; ein fehlgeschlagener Planlauf meldet der Planer (Quelle JOB)
   'job:tco.kalender.nuliga': { ohne: 'Ergebnis und Platzkonflikte je Spiel stehen im Laufprotokoll; scheitert der Abruf, meldet der Planer die Störung (Quelle JOB) – Buchungen werden nie storniert' },
@@ -81,6 +85,9 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
 
   // ---------------------------------------------------------------- Eingänge ohne Anmeldung: TC Oberthal
   'eingang:tco POST /antrag': { aufgabe: 'MITGLIEDSANTRAG' },
+  // Webhooks der Zahlungsanbieter: nur Anstoß zur Abfrage; was bezahlt, aber nicht verbuchbar ist, steht als Klärungsfall da
+  'eingang:tco POST /zahlung/webhook/sumup': { aufgabe: 'OZ_KLAEREN' },
+  'eingang:tco POST /zahlung/webhook/paypal': { aufgabe: 'OZ_KLAEREN' },
   'eingang:tco POST /antrag/angebot': { aufgabe: 'MITGLIEDSANTRAG' },
   'eingang:tco POST /schnupper': { aufgabe: 'SCHNUPPER' },
   // nuLiga-Sammellauf (Browser-Skript): nicht übertragene Berichte bleiben „geprüft“ und stehen mit dem Hinweis im Sammelpunkt
@@ -117,6 +124,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
 
   // ---------------------------------------------------------------- Selbstbedienung
   'meldung:tco POST /arbeitsstunden/meine': { aufgabe: 'ARBEITSSTUNDEN' },
+  'selbst:tco POST /gutscheine/meine/bestellen': { ohne: 'Bestellung mit Überweisung: die Rechnung im Hintergrund erscheint im Bankimport (Rechnungsnummer im Verwendungszweck), mit der Zuordnung wird der Gutschein gültig – unbezahlte sieht die Verwaltung unter Gutscheine' },
   'selbst:tco POST /gutscheine/meine/einloesen': { ohne: 'die Person löst den eigenen Gutschein ein – verrechnet wird automatisch mit ihren Hallenrechnungen, die Verwaltung muss nichts tun' },
   'meldung:tco POST /arbeitsstunden/meine/:id/loeschen': { ohne: 'das Mitglied zieht die eigene, noch nicht bestätigte Meldung zurück – der Eintrag im Arbeitsvorrat entfällt damit' },
   'selbst:tco POST /vorstand/meine/schritte/:id/status': { ohne: 'Stand der eigenen Aufgabe – steht im Verlauf des Themas, „erledigt“ meldet die E-Mail an den Betreuer; Überfälliges steht im Arbeitsvorrat (VS_SCHRITT)' },

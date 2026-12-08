@@ -2,7 +2,7 @@
  * Themenparkplatz – Anmerkungen: unveränderlicher Verlauf je Thema (und Schritt).
  *
  *  - Jede Anmerkung ist eine eigene Zeile in tco.vs_anmerkungen. Zeitpunkt (Uhr der Datenbank) und Hash-Kette setzt ein
- *    Trigger; ändern oder löschen verweigert die Datenbank (Migration 157). Die Anwendung bietet dafür auch keine Route an.
+ *    Trigger; ändern oder löschen verweigert die Datenbank (Migration 160). Die Anwendung bietet dafür auch keine Route an.
  *  - Name im Klartext und Benutzer-Id kommen aus der Anmeldung (bzw. beim Link aus dem Schritt), nie aus der Anfrage.
  *  - Korrektur und Rücknahme sind neue Zeilen mit Bezug auf die ursprüngliche; die ursprüngliche bleibt sichtbar.
  *  - Sichtbarkeit: INTERN nur Vorstand, GETEILT auch für Helfer – für den Helfer nur Anmerkungen zum Thema allgemein und

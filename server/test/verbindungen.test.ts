@@ -118,7 +118,7 @@ test('Anbindungen: Liste, Sichern mit Maske, Prüfen, Lesen in den Modulen', asy
   const reiter = (r.body.gruppen as { modul: string; verbindungen: { id: string; reiter: string }[] }[]).flatMap((g) => g.verbindungen.map((v) => `${v.reiter}: ${g.modul}/${v.id}`)).sort();
   assert.deepEqual(reiter, [
     'E-Mail: core/mail', 'E-Mail: tco/tco.mailabruf', 'E-Mail: transport/transport.mail', 'E-Mail: transport/transport.maileingang', 'EP3: tco/tco.ep3', 'Nextcloud: core/nextcloud',
-    'Paperless: tco/paperless', 'Paperless: tco/tco.qualifizierung', 'Paperless: transport/transport.paperless', 'Schulferien: tco/tco.ferien', 'Trainerstunden: tco/tco.stunden',
+    'Online-Zahlung: tco/tco.paypal', 'Online-Zahlung: tco/tco.sumup', 'Paperless: tco/paperless', 'Paperless: tco/tco.qualifizierung', 'Paperless: transport/transport.paperless', 'Schulferien: tco/tco.ferien', 'Trainerstunden: tco/tco.stunden',
   ]);
   const pl = gruppe('tco').find((v) => v.id === 'paperless')!;
   assert.ok(pl && pl.pruefbar, 'Paperless des Vereins');

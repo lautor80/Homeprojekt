@@ -7,8 +7,11 @@ import { betragOpt } from '../haushalt/routes.js';
 import { ichLesen } from '../platz/logik.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
-  ZAHLARTEN, ausstellen, einloesen, einstellungLesen, einstellungSichern, gutscheineLesen, gutscheinLesen, meineLesen, personenLesen, stornieren, zahlungVermerken, zuordnen,
+  ZAHLARTEN, ausstellen, einloesen, einstellungLesen, einstellungSichern, gekaufteLesen, gutscheineLesen, gutscheinLesen, meineLesen, personenLesen, stornieren, zahlungVermerken,
+  zehnerkarteProdukt, zuordnen,
 } from './logik.js';
+import { bestellen, ueberweisung } from './bestellung.js';
+import { cfgLesen as ozCfg } from '../zahlung/logik.js';
 import { gutscheinPdf, gutscheinTitel } from './pdf.js';
 import { gueltigBisVorschlag } from './regeln.js';
 import { heute } from '../format.js';
@@ -29,7 +32,6 @@ const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username
 const pId = z.object({ id: z.coerce.number().int().positive() });
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte ein Datum angeben.');
 const adrnr = z.string().trim().min(1).max(20);
-const zahl = (text: string) => betragOpt.refine((v): v is number => typeof v === 'number' && v >= 0, text);
 const KEINE_PERSON = 'Ihr Benutzer ist weder einem Mitglied noch einem Hallennutzer zugeordnet – Gutscheine lösen nur Personen ein, die Plätze buchen.';
 
 export async function gutscheinRoutes(app: FastifyInstance) {
@@ -40,7 +42,12 @@ export async function gutscheinRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- Mein Bereich
   const meine = async (req: FastifyRequest) => {
     const ich = req.user?.id ? await ichLesen(DB, req.user.id) : null;
-    return { person: ich?.name ?? null, hinweis: ich ? null : KEINE_PERSON, gutscheine: ich ? await meineLesen(DB, ich.adrnr) : [] };
+    const z = await zehnerkarteProdukt(DB);
+    return {
+      person: ich?.name ?? null, hinweis: ich ? null : KEINE_PERSON, gutscheine: ich ? await meineLesen(DB, ich.adrnr) : [],
+      // online gekauft (zum Verschenken: Code und PDF), Preis der Zehnerkarte für den Kauf
+      gekauft: req.user?.id ? await gekaufteLesen(DB, req.user.id) : [], zehnerkarte_preis: z.konto ? z.preis : null,
+    };
   };
   app.get('/gutscheine/meine', eigene, async (req) => meine(req));
   app.post('/gutscheine/meine/einloesen', eigene, async (req) => {
@@ -51,6 +58,40 @@ export async function gutscheinRoutes(app: FastifyInstance) {
     return { ...(await meine(req)), text };
   });
 
+  /** Gutschein bestellen und überweisen (Weg „Überweisung“ der Einstellungen): Gutschein BESTELLT + Rechnung im Hintergrund + GiroCode */
+  app.post('/gutscheine/meine/bestellen', eigene, async (req) => {
+    const b = z.object({
+      art: z.enum(['WERT', 'STUNDEN']), wert: z.coerce.number().nullish(), fuer: z.string().max(120).nullish(), von: z.string().max(120).nullish(),
+      widmung: z.string().max(400).nullish(), fuer_mich: z.boolean().default(false),
+    }).parse(req.body);
+    const c = await ozCfg(DB);
+    if (!c.gutschein_ueberweisung) throw new BusinessError('Gutscheine können gerade nicht per Überweisung bestellt werden.');
+    const ich = req.user?.id && !req.user.apiKey ? await ichLesen(DB, req.user.id) : null;
+    if (!ich) throw new BusinessError(KEINE_PERSON, 403);
+    const r = await change(req, (tx) => bestellen(tx, b, ich, { min: c.gutschein_min, max: c.gutschein_max }), { action: 'GS_BESTELLEN' });
+    return { ...(await meine(req)), text: r.text, ueberweisung: r.ueberweisung };
+  });
+  /** Überweisungsdaten (GiroCode) einer noch offenen Bestellung – nur für den Käufer */
+  app.get('/gutscheine/meine/:id/ueberweisung', eigene, async (req) => {
+    const { id } = pId.parse(req.params);
+    const [g] = await DB`select g.nummer, g.rgnr_txt, k.betrag::float8 as betrag from tco.gs_gutscheine g join tco.rgkopf k on k.rgnr_txt = g.rgnr_txt
+                          where g.id = ${id} and g.kaeufer_id = ${req.user?.id ?? null} and g.status = 'BESTELLT'`;
+    if (!g) throw new BusinessError('Keine offene Bestellung gefunden.', 404);
+    return ueberweisung(DB, { nummer: g.nummer, rgnr: g.rgnr_txt, betrag: Number(g.betrag) });
+  });
+
+  /** PDF eines online gekauften Gutscheins – nur für den Käufer */
+  app.get('/gutscheine/meine/:id/pdf', eigene, async (req, reply) => {
+    const { id } = pId.parse(req.params);
+    const [k] = await DB`select 1 from tco.gs_gutscheine where id = ${id} and kaeufer_id = ${req.user?.id ?? null}`;
+    if (!k) throw new BusinessError('Gutschein nicht gefunden.', 404);
+    const g = await gutscheinLesen(DB, id);
+    if (g.status === 'STORNIERT') throw new BusinessError('Der Gutschein ist storniert – er wird nicht mehr gedruckt.');
+    if (g.status === 'BESTELLT') throw new BusinessError('Der Gutschein ist bestellt, aber noch nicht bezahlt – gedruckt wird er nach dem Zahlungseingang.');
+    const pdf = await gutscheinPdf(await vereinLesen(), g, await portalUrl());
+    return reply.type('application/pdf').header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(`${gutscheinTitel(g)}.pdf`)}`).send(pdf);
+  });
+
   // ---------------------------------------------------------------- Verwaltung
   app.get('/gutscheine', lesen, async (req) => {
     const pflegt = can(req, P_GS.edit);
@@ -59,18 +100,23 @@ export async function gutscheinRoutes(app: FastifyInstance) {
       gueltig_bis: gueltigBisVorschlag(heute()), personen: pflegt ? await personenLesen(DB) : [],
     };
   });
+  /** Erlöskonten (Kontenfindung): Wertgutscheine und das Produkt der Zehnerkarte */
+  app.get('/gutscheine/einstellung', lesen, async () => einstellungLesen(DB));
   app.put('/gutscheine/einstellung', pflege, async (req) => {
     const b = z.object({ konto: z.string().trim().min(1, 'Bitte das Erlöskonto angeben.').max(20) }).parse(req.body);
     await change(req, (tx) => einstellungSichern(tx, b.konto), { action: 'GS_EINSTELLUNG' });
     return { text: `Erlöskonto ${b.konto} für Gutscheine gesichert.` };
   });
   app.post('/gutscheine', pflege, async (req) => {
+    // Zehnerkarte: Stunden (10), Preis und Erlöskonto setzt der Server aus dem Produkt – die Angaben hier zählen nur für Gutscheine
     const b = z.object({
-      art: z.enum(['WERT', 'STUNDEN']), wert: zahl('Bitte den Wert angeben.'), preis: zahl('Bitte den Verkaufspreis angeben (0 = verschenkt).'),
+      art: z.enum(['WERT', 'STUNDEN']), wert: betragOpt, preis: betragOpt,
       fuer: z.string().max(120).nullish(), von: z.string().max(120).nullish(), widmung: z.string().max(400).nullish(), gueltig_bis: datum.nullish(),
       konto: z.string().trim().max(20).nullish(), bezahlt_am: datum.nullish(), zahlart: z.enum(ZAHLARTEN).nullish(), adrnr: adrnr.nullish(),
     }).parse(req.body);
-    const id = await change(req, (tx) => ausstellen(tx, b, wer(req)), { action: 'GS_AUSSTELLEN' });
+    if (b.art === 'WERT' && !(typeof b.wert === 'number' && b.wert > 0)) throw new BusinessError('Bitte den Wert angeben.');
+    if (b.art === 'WERT' && b.preis != null && b.preis < 0) throw new BusinessError('Bitte den Verkaufspreis angeben (0 = verschenkt).');
+    const id = await change(req, (tx) => ausstellen(tx, { ...b, wert: b.wert ?? 0, preis: b.preis ?? 0 }, wer(req)), { action: 'GS_AUSSTELLEN' });
     const g = await gutscheinLesen(DB, id);
     return { id, nummer: g.nummer, text: `${g.art_text} ${g.nummer} ausgestellt.` };
   });
@@ -83,6 +129,7 @@ export async function gutscheinRoutes(app: FastifyInstance) {
   app.get('/gutscheine/:id/pdf', pflege, async (req, reply) => {
     const g = await gutscheinLesen(DB, pId.parse(req.params).id);
     if (g.status === 'STORNIERT') throw new BusinessError('Der Gutschein ist storniert – er wird nicht mehr gedruckt.');
+    if (g.status === 'BESTELLT') throw new BusinessError('Der Gutschein ist bestellt, aber noch nicht bezahlt – gedruckt wird er nach dem Zahlungseingang.');
     const pdf = await gutscheinPdf(await vereinLesen(), g, await portalUrl());
     return reply.type('application/pdf').header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(`${gutscheinTitel(g)}.pdf`)}`).send(pdf);
   });

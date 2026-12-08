@@ -1,0 +1,371 @@
+import { randomBytes } from 'node:crypto';
+import { BusinessError } from '../../../../server/src/errors.js';
+import { withChange } from '../../../../server/src/db.js';
+import { portalUrl } from '../../../../server/src/kennwort.js';
+import { verbindungLesen, type Verbindung } from '../../../../server/src/lib/verbindungen.js';
+import { DB, type Db } from '../verein.js';
+import { condense, heute } from '../format.js';
+import { umsaetzeBuchen } from '../fi/buchen.js';
+import { eventLesen } from '../kalender/logik.js';
+import { ausstellen, einstellungLesen as gsEinstellung, zehnerkarteVorgaben } from '../gutschein/logik.js';
+import { ZEHNERKARTE_STUNDEN, artText } from '../gutschein/regeln.js';
+import { ANBIETER_TEXT, VERBINDUNG, adapter, type Abruf, type Anbieter } from './anbieter.js';
+import {
+  AUFGEBEN_STUNDEN, STATUS_TEXT, ZIEL_TEXT, buchungstext, cent, gutscheinWertFehler, referenz, sitzungLaeuft, standAuswerten, type Status, type Ziel,
+} from './regeln.js';
+
+/**
+ * Online-Zahlung (Echtzeit) über SumUp und PayPal – Datenbank und Ablauf.
+ *
+ *  1. starten: prüft, was bezahlt werden soll (eigene Rechnung, eigene Teilnahmegebühr, Gutschein-Kauf), legt die Zahlung beim
+ *     Anbieter an und liefert die Adresse seiner Bezahlseite. Je Rechnung bzw. Gebühr läuft höchstens eine Bezahlseite.
+ *  2. pruefen: fragt den Stand beim Anbieter ab (Rücksprung, Webhook, Job „Online-Zahlungen prüfen“) – nie gilt der Rücksprung
+ *     selbst als Zahlung. Bezahlt nur mit genau dem Betrag in EUR.
+ *  3. abschliessen (bei „bezahlt“, in derselben Transaktion): Buchung in FI auf das Verrechnungskonto des Anbieters gegen
+ *     – Rechnung: Hallenmiete mit Rechnungsbezug (die Buchung teilt nach den Erlöskonten auf, Rechnung „bezahlt“),
+ *     – Teilnahmegebühr: Erlöskonto der Veranstaltung, Forderung „bezahlt“ (Zahlweg ONLINE) – auch ohne vorher gestellte Forderung,
+ *     – Gutschein-Kauf: Erlöskonto des Gutscheins; der Gutschein wird ausgestellt (Zahlart ONLINE), der Käufer sieht Code und PDF.
+ *     Geht das nicht (Rechnung inzwischen anders bezahlt, Periode abgeschlossen …), bleibt die Zahlung „bezahlt“ mit einem
+ *     Klärungsgrund – der Kassenwart bucht von Hand oder erstattet beim Anbieter.
+ */
+
+export interface Cfg {
+  sumup_aktiv: boolean; paypal_aktiv: boolean; konto_sumup: string | null; konto_paypal: string | null;
+  rechnung: boolean; gutschein: boolean; veranstaltung: boolean; gutschein_min: number; gutschein_max: number; hinweis: string | null;
+  /** Gutschein-Kauf per Bestellung mit Überweisung (GiroCode) – unabhängig von SumUp/PayPal */
+  gutschein_ueberweisung: boolean;
+}
+export const ANBIETER: Anbieter[] = ['SUMUP', 'PAYPAL'];
+
+export async function cfgLesen(db: Db): Promise<Cfg> {
+  const [c] = await db`select sumup_aktiv, paypal_aktiv, konto_sumup, konto_paypal, rechnung, gutschein, veranstaltung, gutschein_ueberweisung,
+                              gutschein_min::float8 as gutschein_min, gutschein_max::float8 as gutschein_max, hinweis from tco.oz_cfg where id = 1`;
+  return {
+    sumup_aktiv: !!c?.sumup_aktiv, paypal_aktiv: !!c?.paypal_aktiv, konto_sumup: condense(c?.konto_sumup ?? '') || null, konto_paypal: condense(c?.konto_paypal ?? '') || null,
+    rechnung: c?.rechnung ?? true, gutschein: c?.gutschein ?? false, veranstaltung: c?.veranstaltung ?? true, gutschein_ueberweisung: c?.gutschein_ueberweisung ?? true,
+    gutschein_min: Number(c?.gutschein_min ?? 10), gutschein_max: Number(c?.gutschein_max ?? 300), hinweis: c?.hinweis ?? null,
+  };
+}
+
+const kontoDa = async (tx: Db, k: string | null, was: string) => {
+  if (!k) return;
+  const [da] = await tx`select 1 from tco.fikonten where konto = ${k}`;
+  if (!da) throw new BusinessError(`${was}: Konto ${k} gibt es im Kontenstamm nicht.`);
+};
+
+export async function cfgSichern(tx: Db, c: Cfg): Promise<void> {
+  const konto_sumup = condense(c.konto_sumup ?? '') || null, konto_paypal = condense(c.konto_paypal ?? '') || null;
+  await kontoDa(tx, konto_sumup, 'SumUp'); await kontoDa(tx, konto_paypal, 'PayPal');
+  if (c.sumup_aktiv && !konto_sumup) throw new BusinessError('Bitte für SumUp das Verrechnungskonto angeben – sonst lässt sich die Zahlung nicht buchen.');
+  if (c.paypal_aktiv && !konto_paypal) throw new BusinessError('Bitte für PayPal das Verrechnungskonto angeben – sonst lässt sich die Zahlung nicht buchen.');
+  if (konto_sumup && konto_sumup === konto_paypal) throw new BusinessError('SumUp und PayPal brauchen je ein eigenes Verrechnungskonto – die Auszahlungen kommen getrennt.');
+  if (!(c.gutschein_min > 0) || c.gutschein_max < c.gutschein_min) throw new BusinessError('Bitte Mindest- und Höchstwert der Gutscheine prüfen.');
+  await tx`update tco.oz_cfg set sumup_aktiv = ${c.sumup_aktiv}, paypal_aktiv = ${c.paypal_aktiv}, konto_sumup = ${konto_sumup}, konto_paypal = ${konto_paypal},
+             rechnung = ${c.rechnung}, gutschein = ${c.gutschein}, veranstaltung = ${c.veranstaltung}, gutschein_ueberweisung = ${c.gutschein_ueberweisung},
+             gutschein_min = ${c.gutschein_min}, gutschein_max = ${c.gutschein_max}, hinweis = ${c.hinweis?.trim() || null} where id = 1`;
+}
+
+export const kontoVon = (c: Cfg, a: Anbieter) => (a === 'SUMUP' ? c.konto_sumup : c.konto_paypal);
+const aktivVon = (c: Cfg, a: Anbieter) => (a === 'SUMUP' ? c.sumup_aktiv : c.paypal_aktiv);
+/** Zugangsdaten vollständig? (SumUp: Schlüssel und Händlercode, PayPal: Client-ID und Secret) */
+export const zugangDa = (a: Anbieter, v: Verbindung) =>
+  a === 'SUMUP' ? !!v.geheimnis?.trim() && !!String(v.einstellungen?.merchant_code ?? '').trim() : !!v.auth_user?.trim() && !!v.geheimnis?.trim();
+
+/** Anbieter, mit denen heute bezahlt werden kann: eingeschaltet, mit Verrechnungskonto und Zugangsdaten */
+export async function bereiteAnbieter(c: Cfg): Promise<Anbieter[]> {
+  const out: Anbieter[] = [];
+  for (const a of ANBIETER) if (aktivVon(c, a) && kontoVon(c, a) && zugangDa(a, await verbindungLesen(VERBINDUNG[a]))) out.push(a);
+  return out;
+}
+const zielAn = (c: Cfg, z: Ziel) => (z === 'RECHNUNG' ? c.rechnung : z === 'VERANSTALTUNG' ? c.veranstaltung : c.gutschein);
+/** Für die Oberfläche: Anbieter je Ziel (leer = kein „Jetzt bezahlen“) */
+export async function angebot(db: Db): Promise<Record<Ziel, Anbieter[]> & { hinweis: string | null; gutschein_min: number; gutschein_max: number; gutschein_ueberweisung: boolean }> {
+  const c = await cfgLesen(db);
+  const a = await bereiteAnbieter(c);
+  // Bestellung mit Überweisung braucht die Bankverbindung des Vereins (GiroCode)
+  const [v] = c.gutschein_ueberweisung ? await db`select nullif(trim(iban), '') as iban from tco.verein where id = 1` : [];
+  return {
+    RECHNUNG: c.rechnung ? a : [], VERANSTALTUNG: c.veranstaltung ? a : [], GUTSCHEIN: c.gutschein ? a : [],
+    hinweis: c.hinweis, gutschein_min: c.gutschein_min, gutschein_max: c.gutschein_max, gutschein_ueberweisung: c.gutschein_ueberweisung && !!v?.iban,
+  };
+}
+
+// ---------------------------------------------------------------- Was wird bezahlt?
+
+export interface Person { benutzerId: string; adrnr: string; name: string; kunde: string }
+export interface GutscheinWunsch { art: 'WERT' | 'STUNDEN'; wert?: number | null; fuer?: string | null; von?: string | null; widmung?: string | null; fuer_mich?: boolean }
+interface Vorhaben { bezug: string | null; betrag: number; text: string; daten: Record<string, unknown> }
+
+/** offener Betrag einer Hallenrechnung (abzüglich Teilzahlungen) */
+async function rechnungOffen(db: Db, rgnr: string) {
+  const [k] = await db`select rgnr_txt, kunde, adrnr, status, laufid, betrag::float8 as betrag,
+                              coalesce((select sum(t.betrag) from tco.rgtz t where t.rgnr_txt = k.rgnr_txt), 0)::float8 as gezahlt
+                         from tco.rgkopf k where rgnr_txt = ${rgnr}`;
+  if (!k) return null;
+  return {
+    adrnr: (k.adrnr as string | null) ?? null, kunde: (k.kunde as string | null) ?? null, status: k.status as string, laufid: (k.laufid as string | null) ?? null,
+    offen: cent(Number(k.betrag) - (k.status === '5' ? Number(k.gezahlt) : 0)),
+  };
+}
+
+async function vorhaben(db: Db, c: Cfg, ziel: Ziel, bezug: string | null, w: GutscheinWunsch | null, p: Person): Promise<Vorhaben> {
+  if (ziel === 'RECHNUNG') {
+    const k = bezug ? await rechnungOffen(db, bezug) : null;
+    const eigene = k && (k.adrnr === p.adrnr || (p.kunde && String(k.kunde ?? '').trim().toUpperCase() === p.kunde));
+    if (!k || !eigene) throw new BusinessError('Rechnung nicht gefunden.', 404);
+    if (k.status === '1') throw new BusinessError('Die Rechnung ist noch nicht gestellt – bezahlen geht, sobald sie versendet ist.');
+    if (k.status === '4' || k.status === '6') throw new BusinessError(`Die Rechnung ${bezug} ist bereits ${k.status === '4' ? 'bezahlt' : 'abgeschlossen'}.`);
+    if (k.laufid) throw new BusinessError(`Die Rechnung ${bezug} wird per Lastschrift eingezogen – bitte nicht zusätzlich online bezahlen.`);
+    if (!(k.offen > 0)) throw new BusinessError(`Auf der Rechnung ${bezug} ist nichts offen.`);
+    return { bezug, betrag: k.offen, text: `TC Oberthal – Hallenrechnung ${bezug}`, daten: {} };
+  }
+  if (ziel === 'VERANSTALTUNG') {
+    const e = await eventLesen(db, Number(bezug));
+    if (e.abgesagt) throw new BusinessError('Die Veranstaltung ist abgesagt.');
+    if (!e.gebuehr || !e.gebuehr_konto) throw new BusinessError('Für diese Veranstaltung gibt es keine Teilnahmegebühr, die online bezahlt werden kann.');
+    const [f] = await db`select id, betrag::float8 as betrag, status, laufid from tco.soll_forderungen
+                          where quelle = 'VERANSTALTUNG' and bezug = ${String(e.id)} and adrnr = ${p.adrnr} and status <> 'STORNIERT'`;
+    if (f?.status === 'BEZAHLT') throw new BusinessError('Die Teilnahmegebühr ist bereits bezahlt.');
+    if (f?.laufid) throw new BusinessError('Die Teilnahmegebühr wird per Lastschrift eingezogen – bitte nicht zusätzlich online bezahlen.');
+    let betrag: number;
+    if (f) betrag = Number(f.betrag);
+    else {
+      const [a] = await db`select begleitung from tco.kal_anmeldungen where event_id = ${e.id} and adrnr = ${p.adrnr} and status = 'ZUSAGE'`;
+      if (!a) throw new BusinessError('Bitte zuerst zusagen – bezahlt wird die Teilnahme.');
+      betrag = cent(Number(e.gebuehr) * (1 + Math.max(0, Number(a.begleitung ?? 0))));
+    }
+    return { bezug: String(e.id), betrag, text: `TC Oberthal – Teilnahme ${e.titel}`.slice(0, 100), daten: { titel: e.titel, konto: e.gebuehr_konto } };
+  }
+  // Gutschein-Kauf: Wert frei (ganze Euro in den Grenzen der Einstellungen) oder Zehnerkarte zum Produktpreis
+  if (!w) throw new BusinessError('Bitte angeben, welcher Gutschein gekauft wird.');
+  const gs = await gsEinstellung(db);
+  let betrag: number, wert: number;
+  if (w.art === 'STUNDEN') {
+    const z = await zehnerkarteVorgaben(db);
+    betrag = z.preis; wert = ZEHNERKARTE_STUNDEN;
+    if (!(betrag > 0)) throw new BusinessError('Die Zehnerkarte hat keinen Preis – bitte beim Verein melden.');
+  } else {
+    wert = Number(w.wert);
+    const f = gutscheinWertFehler(wert, c.gutschein_min, c.gutschein_max);
+    if (f) throw new BusinessError(f);
+    if (!gs.konto) throw new BusinessError('Gutscheine können gerade nicht online gekauft werden (Erlöskonto fehlt) – bitte beim Verein melden.');
+    betrag = wert;
+  }
+  const art = artText(w.art, wert);
+  return {
+    bezug: null, betrag, text: `TC Oberthal – ${art}${w.art === 'WERT' ? ` über ${wert} €` : ''}`,
+    daten: { art: w.art, wert, fuer: condense(w.fuer ?? '') || null, von: condense(w.von ?? '') || null, widmung: w.widmung?.trim() || null, fuer_mich: !!w.fuer_mich },
+  };
+}
+
+// ---------------------------------------------------------------- Starten
+
+export interface Zeile {
+  id: number; token: string; referenz: string; anbieter: Anbieter; ziel: Ziel; bezug: string | null; adrnr: string | null; benutzer_id: string | null; name: string | null;
+  betrag: number; text: string; daten: Record<string, any>; status: Status; extern_id: string | null; url: string | null; transaktion: string | null;
+  angelegt_am: Date; bezahlt_am: Date | null; internenr: string | null; ergebnis: string | null; klaerung: string | null; geklaert_am: Date | null; fehler: string | null;
+}
+const zeileAus = (r: Record<string, any>): Zeile => ({ ...(r as Zeile), id: Number(r.id), betrag: Number(r.betrag), daten: r.daten ?? {} });
+const ZEILE = (db: Db) => db`id, token, referenz, anbieter, ziel, bezug, adrnr, benutzer_id, name, betrag::float8 as betrag, text, daten, status, extern_id, url,
+  transaktion, angelegt_am, bezahlt_am, internenr, ergebnis, klaerung, geklaert_am, fehler`;
+
+async function basisUrl(): Promise<string> {
+  const u = await portalUrl();
+  if (!u) throw new BusinessError('Die Adresse des Portals ist nicht eingetragen (Administration → Einstellungen) – ohne sie findet der Anbieter nicht zurück.');
+  return u;
+}
+
+/**
+ * Zahlung starten → Adresse der Bezahlseite. Läuft für dasselbe Ziel schon eine Bezahlseite desselben Anbieters, kommt deren
+ * Adresse zurück (kein zweiter Vorgang); mit einem anderen Anbieter geht es erst, wenn sie abgelaufen ist.
+ */
+export async function starten(e: { ziel: Ziel; bezug: string | null; anbieter: Anbieter; gutschein?: GutscheinWunsch | null }, p: Person, o: { abruf?: Abruf } = {}): Promise<{ url: string; id: number }> {
+  const c = await cfgLesen(DB);
+  if (!zielAn(c, e.ziel)) throw new BusinessError(`Online bezahlen ist für ${ZIEL_TEXT[e.ziel]} nicht eingeschaltet.`);
+  if (!(await bereiteAnbieter(c)).includes(e.anbieter)) throw new BusinessError(`${ANBIETER_TEXT[e.anbieter]} steht gerade nicht zur Verfügung.`);
+  const basis = await basisUrl();
+  const neu = await withChange({ userId: p.benutzerId, username: p.name || 'Online-Zahlung', action: 'OZ_START' }, async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext('tco.oz_zahlungen'))`;
+    const v = await vorhaben(tx, c, e.ziel, e.bezug, e.gutschein ?? null, p);
+    if (v.bezug) {
+      const laufend = (await tx`select ${ZEILE(tx)} from tco.oz_zahlungen where ziel = ${e.ziel} and bezug = ${v.bezug} and coalesce(adrnr, '') = ${p.adrnr}
+                                  and status in ('NEU', 'OFFEN') order by id desc`).map(zeileAus).filter((z) => sitzungLaeuft(new Date(z.angelegt_am)));
+      const gleich = laufend.find((z) => z.anbieter === e.anbieter && z.url && cent(z.betrag) === cent(v.betrag));
+      if (gleich) return { wieder: gleich, id: gleich.id };
+      if (laufend.length) throw new BusinessError(`Es läuft bereits eine Zahlung über ${ANBIETER_TEXT[laufend[0].anbieter]} – bitte dort abschließen oder in einer halben Stunde neu versuchen.`);
+    }
+    const token = randomBytes(24).toString('base64url');
+    const [r] = await tx`insert into tco.oz_zahlungen (token, referenz, anbieter, ziel, bezug, adrnr, benutzer_id, name, betrag, text, daten)
+                         values (${token}, ${`tmp-${token}`}, ${e.anbieter}, ${e.ziel}, ${v.bezug}, ${p.adrnr}, ${p.benutzerId}, ${p.name || null}, ${v.betrag}, ${v.text}, ${tx.json(v.daten as never)})
+                         returning id`;
+    const id = Number(r.id);
+    await tx`update tco.oz_zahlungen set referenz = ${referenz(id)} where id = ${id}`;
+    return { id, token, referenz: referenz(id), betrag: v.betrag, text: v.text };
+  });
+  if ('wieder' in neu && neu.wieder) return { url: neu.wieder.url!, id: neu.wieder.id };
+  if (!('token' in neu)) throw new BusinessError('Zahlung konnte nicht angelegt werden.');
+
+  const zurueck = `${basis}/api/m/tco/zahlung/zurueck/${neu.token}`;
+  try {
+    const a = await adapter(e.anbieter, await verbindungLesen(VERBINDUNG[e.anbieter]), o.abruf).anlegen({
+      referenz: neu.referenz, betrag: neu.betrag, text: neu.text, zurueck, abbruch: `${zurueck}?abbruch=1`,
+      webhook: `${basis}/api/m/tco/zahlung/webhook/${e.anbieter.toLowerCase()}`,
+    });
+    await DB`update tco.oz_zahlungen set status = 'OFFEN', extern_id = ${a.extern_id}, url = ${a.url} where id = ${neu.id}`;
+    return { url: a.url, id: neu.id };
+  } catch (err) {
+    await DB`update tco.oz_zahlungen set status = 'FEHLGESCHLAGEN', fehler = ${(err as Error).message.slice(0, 500)} where id = ${neu.id}`;
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------- Prüfen und abschließen
+
+export async function zeileLesen(db: Db, s: { id: number } | { token: string } | { extern: string; anbieter: Anbieter }): Promise<Zeile | null> {
+  const [r] = 'id' in s ? await db`select ${ZEILE(db)} from tco.oz_zahlungen where id = ${s.id}`
+    : 'token' in s ? await db`select ${ZEILE(db)} from tco.oz_zahlungen where token = ${s.token}`
+      : await db`select ${ZEILE(db)} from tco.oz_zahlungen where anbieter = ${s.anbieter} and extern_id = ${s.extern}`;
+  return r ? zeileAus(r) : null;
+}
+
+/**
+ * Stand beim Anbieter abfragen und übernehmen. `abbruch` = Käufer kam über „Abbrechen“ zurück (PayPal): Ist dann noch nichts
+ * bezahlt, gilt die Zahlung als abgebrochen. Liefert die Zeile mit dem neuen Stand.
+ */
+export async function pruefen(id: number, o: { abbruch?: boolean; abruf?: Abruf; jetzt?: Date } = {}): Promise<Zeile> {
+  const z = await zeileLesen(DB, { id });
+  if (!z) throw new BusinessError('Zahlung nicht gefunden.', 404);
+  if (z.status !== 'NEU' && z.status !== 'OFFEN') return z;
+  const jetzt = o.jetzt ?? new Date();
+  const alt = jetzt.getTime() - new Date(z.angelegt_am).getTime() > AUFGEBEN_STUNDEN * 3600_000;
+  let status: Status = z.status, fehler: string | null = null, transaktion: string | null = null;
+  if (!z.extern_id) status = alt || o.abbruch ? 'ABGEBROCHEN' : z.status;
+  else {
+    try {
+      const a = await adapter(z.anbieter, await verbindungLesen(VERBINDUNG[z.anbieter]), o.abruf).abfragen(z.extern_id, { einziehen: !o.abbruch, referenz: z.referenz });
+      const s = standAuswerten(z.betrag, a);
+      status = s.status; fehler = s.fehler; transaktion = a.transaktion;
+    } catch (e) {
+      fehler = (e as Error).message;
+    }
+    if (status === 'OFFEN' && o.abbruch && !fehler) status = 'ABGEBROCHEN';
+    if (status === 'OFFEN' && alt) status = 'ABGELAUFEN';
+  }
+  return withChange({ userId: null, username: `Online-Zahlung ${ANBIETER_TEXT[z.anbieter]}`, action: 'OZ_PRUEFEN', reason: z.referenz }, async (tx) => {
+    const [r] = await tx`select status from tco.oz_zahlungen where id = ${id} for update`;
+    if (r.status !== 'NEU' && r.status !== 'OFFEN') return (await zeileLesen(tx, { id }))!;
+    await tx`update tco.oz_zahlungen set status = ${status}, fehler = ${fehler?.slice(0, 500) ?? null}, transaktion = coalesce(${transaktion}, transaktion), geprueft_am = now(),
+               bezahlt_am = ${status === 'BEZAHLT' ? tx`now()` : null} where id = ${id}`;
+    if (status === 'BEZAHLT') {
+      const zeile = (await zeileLesen(tx, { id }))!;
+      try {
+        const r2 = await tx.savepoint((sp) => abschliessen(sp as unknown as Db, zeile));
+        await tx`update tco.oz_zahlungen set internenr = ${r2.internenr}, ergebnis = ${r2.ergebnis} where id = ${id}`;
+      } catch (e) {
+        if (!(e instanceof BusinessError)) throw e;
+        await tx`update tco.oz_zahlungen set klaerung = ${e.message.slice(0, 500)} where id = ${id}`;
+      }
+    }
+    return (await zeileLesen(tx, { id }))!;
+  });
+}
+
+/** Bezahlt: verbuchen und das Ziel erledigen (in einem Sicherungspunkt – wirft BusinessError, wenn es von Hand geklärt werden muss) */
+async function abschliessen(tx: Db, z: Zeile): Promise<{ internenr: string | null; ergebnis: string }> {
+  const c = await cfgLesen(tx);
+  const konto = kontoVon(c, z.anbieter);
+  if (!konto) throw new BusinessError(`Kein Verrechnungskonto für ${ANBIETER_TEXT[z.anbieter]} – bitte von Hand buchen.`);
+  const datum = heute();
+  const text = buchungstext(z.anbieter, z.ziel, z.bezug, z.name);
+  const notiz = `${ANBIETER_TEXT[z.anbieter]} ${z.referenz}${z.transaktion ? `, Transaktion ${z.transaktion}` : ''}`;
+  const wer = `Online-Zahlung ${ANBIETER_TEXT[z.anbieter]}`;
+
+  if (z.ziel === 'RECHNUNG') {
+    const k = await rechnungOffen(tx, z.bezug!);
+    if (!k) throw new BusinessError(`Rechnung ${z.bezug} gibt es nicht mehr – bitte von Hand buchen oder erstatten.`);
+    if (k.status === '4' || k.status === '6') throw new BusinessError(`Rechnung ${z.bezug} war beim Zahlungseingang schon ${k.status === '4' ? 'bezahlt' : 'abgeschlossen'} – doppelt bezahlt, bitte erstatten oder als Guthaben verwenden.`);
+    // eine Position auf Hallenmiete mit Rechnungsbezug: das Buchen teilt nach den Erlöskonten der Rechnung auf und setzt die Rechnung auf bezahlt
+    const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen: [{ gkonto: '8003', betrag: z.betrag, rgnr: z.bezug }], notiz }], wer);
+    const [s] = await tx`select status from tco.rgkopf where rgnr_txt = ${z.bezug}`;
+    return { internenr: g.internenr, ergebnis: `Rechnung ${z.bezug} ${s?.status === '4' ? 'bezahlt' : 'teilbezahlt'}` };
+  }
+
+  if (z.ziel === 'VERANSTALTUNG') {
+    const eventId = Number(z.bezug);
+    const e = await eventLesen(tx, eventId);
+    const gk = condense(e.gebuehr_konto ?? String(z.daten.konto ?? '')) || null;
+    if (!gk) throw new BusinessError('Die Veranstaltung hat kein Erlöskonto mehr – bitte von Hand buchen.');
+    await tx`select pg_advisory_xact_lock(hashtext('tco.soll_forderungen'))`;
+    const [f] = await tx`select id, status, laufid, betrag::float8 as betrag from tco.soll_forderungen
+                          where quelle = 'VERANSTALTUNG' and bezug = ${String(eventId)} and adrnr = ${z.adrnr} and status <> 'STORNIERT' for update`;
+    if (f?.status === 'BEZAHLT') throw new BusinessError('Die Teilnahmegebühr war schon bezahlt – doppelt bezahlt, bitte erstatten.');
+    if (f?.laufid) throw new BusinessError(`Die Teilnahmegebühr steht im Lastschriftlauf ${Number(f.laufid)} – bitte den Einzug zurücknehmen oder erstatten.`);
+    const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen: [{ gkonto: gk, betrag: z.betrag, text: `Teilnahme ${e.titel}`.slice(0, 60) }], notiz }], wer);
+    if (f) {
+      await tx`update tco.soll_forderungen set status = 'BEZAHLT', zahlweg = 'ONLINE', bezahlt_am = ${datum}, betrag = ${z.betrag}, geaendert_am = now() where id = ${f.id}`;
+    } else {
+      await tx`insert into tco.soll_forderungen (adrnr, quelle, bezug, text, betrag, konto, status, bezahlt_am, zahlweg, erfasst_von)
+               values (${z.adrnr}, 'VERANSTALTUNG', ${String(eventId)}, ${`Teilnahme ${e.titel}`.slice(0, 60)}, ${z.betrag}, ${gk}, 'BEZAHLT', ${datum}, 'ONLINE', ${wer})`;
+    }
+    return { internenr: g.internenr, ergebnis: `Teilnahmegebühr „${e.titel}“ bezahlt` };
+  }
+
+  // Gutschein-Kauf: ausstellen, dann den Verkauf auf das Erlöskonto des Gutscheins buchen
+  const d = z.daten as { art: 'WERT' | 'STUNDEN'; wert: number; fuer: string | null; von: string | null; widmung: string | null; fuer_mich: boolean };
+  const id = await ausstellen(tx, {
+    art: d.art, wert: d.wert, preis: z.betrag, fuer: d.fuer, von: d.von, widmung: d.widmung, bezahlt_am: datum, zahlart: 'ONLINE',
+    adrnr: d.fuer_mich ? z.adrnr : null, kaeufer_id: z.benutzer_id,
+  }, z.name || wer);
+  const [gs] = await tx`select nummer, konto, preis::float8 as preis from tco.gs_gutscheine where id = ${id}`;
+  if (cent(Number(gs.preis)) !== cent(z.betrag)) {
+    // Preis der Zehnerkarte hat sich zwischen Start und Zahlung geändert: es gilt, was bezahlt wurde
+    await tx`update tco.gs_gutscheine set preis = ${z.betrag} where id = ${id}`;
+  }
+  const [g] = await umsaetzeBuchen(tx, [{ konto, datum, text, betrag: z.betrag, positionen: [{ gkonto: gs.konto as string, betrag: z.betrag, text: `Verkauf ${gs.nummer}` }], notiz }], wer);
+  await tx`update tco.oz_zahlungen set daten = daten || ${tx.json({ gutschein_id: id } as never)} where id = ${z.id}`;
+  return { internenr: g.internenr, ergebnis: `${artText(d.art, d.wert)} ${gs.nummer} ausgestellt` };
+}
+
+/** Offene Zahlungen nachprüfen (Job): alles, was älter als zwei Minuten und noch nicht abgeschlossen ist */
+export async function offeneNachpruefen(o: { abruf?: Abruf; log?: (t: string) => void } = {}): Promise<{ geprueft: number; bezahlt: number; beendet: number }> {
+  const ids = (await DB`select id from tco.oz_zahlungen where status in ('NEU', 'OFFEN') and angelegt_am < now() - interval '2 minutes' order by id`).map((r) => Number(r.id));
+  let bezahlt = 0, beendet = 0;
+  for (const id of ids) {
+    try {
+      const z = await pruefen(id, { abruf: o.abruf });
+      if (z.status === 'BEZAHLT') { bezahlt++; o.log?.(`${z.referenz}: bezahlt – ${z.ergebnis ?? z.klaerung ?? ''}`); }
+      else if (z.status !== 'OFFEN' && z.status !== 'NEU') { beendet++; o.log?.(`${z.referenz}: ${STATUS_TEXT[z.status]}`); }
+    } catch (e) {
+      o.log?.(`Zahlung ${id}: ${(e as Error).message}`);
+    }
+  }
+  return { geprueft: ids.length, bezahlt, beendet };
+}
+
+// ---------------------------------------------------------------- Lesen
+
+export interface Ausgabe {
+  id: number; referenz: string; anbieter: Anbieter; anbieter_text: string; ziel: Ziel; ziel_text: string; bezug: string | null; name: string | null; betrag: number;
+  text: string; status: Status; status_text: string; angelegt_am: string; bezahlt_am: string | null; internenr: string | null; ergebnis: string | null;
+  klaerung: string | null; geklaert: boolean; fehler: string | null; transaktion: string | null; gutschein_id: number | null;
+}
+export const ausgabe = (z: Zeile): Ausgabe => ({
+  id: z.id, referenz: z.referenz, anbieter: z.anbieter, anbieter_text: ANBIETER_TEXT[z.anbieter], ziel: z.ziel, ziel_text: ZIEL_TEXT[z.ziel], bezug: z.bezug, name: z.name,
+  betrag: z.betrag, text: z.text, status: z.status, status_text: STATUS_TEXT[z.status], angelegt_am: new Date(z.angelegt_am).toISOString(),
+  bezahlt_am: z.bezahlt_am ? new Date(z.bezahlt_am).toISOString() : null, internenr: z.internenr, ergebnis: z.ergebnis, klaerung: z.klaerung, geklaert: !!z.geklaert_am,
+  fehler: z.fehler, transaktion: z.transaktion, gutschein_id: z.daten?.gutschein_id ? Number(z.daten.gutschein_id) : null,
+});
+
+export async function liste(db: Db, f: { von: string; bis: string; status?: string | null }): Promise<Ausgabe[]> {
+  return (await db`select ${ZEILE(db)} from tco.oz_zahlungen where angelegt_am::date between ${f.von} and ${f.bis}
+                    ${f.status === 'KLAEREN' ? db`and klaerung is not null and geklaert_am is null` : f.status ? db`and status = ${f.status}` : db``}
+                    order by id desc limit 1000`).map(zeileAus).map(ausgabe);
+}
+export async function meineLesen(db: Db, benutzerId: string): Promise<Ausgabe[]> {
+  return (await db`select ${ZEILE(db)} from tco.oz_zahlungen where benutzer_id = ${benutzerId} and status <> 'NEU' order by id desc limit 50`).map(zeileAus).map(ausgabe);
+}
+export async function klaerenVermerken(tx: Db, id: number, wer: string): Promise<string> {
+  const r = await tx`update tco.oz_zahlungen set geklaert_am = now(), geklaert_von = ${wer} where id = ${id} and klaerung is not null and geklaert_am is null returning referenz`;
+  if (!r.length) throw new BusinessError('Zahlung nicht gefunden oder nichts zu klären.', 404);
+  return `${r[0].referenz} als geklärt vermerkt.`;
+}

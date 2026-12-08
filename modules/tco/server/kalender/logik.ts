@@ -149,7 +149,9 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
                and b.wartet_seit <= (select a.wartet_seit from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${o.adrnr ?? ''} and a.status = 'WARTELISTE'))::int as mein_platz,
            (select a.status from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${o.adrnr ?? ''}) as mein_status,
            (select a.begleitung from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${o.adrnr ?? ''}) as meine_begleitung,
-           (select a.kommentar from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${o.adrnr ?? ''}) as mein_kommentar
+           (select a.kommentar from tco.kal_anmeldungen a where a.event_id = e.id and a.adrnr = ${o.adrnr ?? ''}) as mein_kommentar,
+           (select case when f.status = 'BEZAHLT' then 'BEZAHLT' when f.laufid is not null then 'IM_LAUF' else 'GESTELLT' end
+              from tco.soll_forderungen f where f.quelle = 'VERANSTALTUNG' and f.bezug = e.id::text and f.adrnr = ${o.adrnr ?? ''} and f.status <> 'STORNIERT' limit 1) as meine_gebuehr
       from tco.kal_events e
      where coalesce(e.ende, e.beginn) >= ${z.von}::date and e.beginn < (${z.bis}::date + 1)
      order by e.beginn, e.id`;
@@ -174,6 +176,8 @@ export async function eventsLesen(db: Db, z: Zeitraum, o: { adrnr: string | null
     /** Personen auf der Warteliste und – wenn ich selbst warte – mein Platz darauf (1 = als Nächste/r) */
     warteliste: Number(r.warteliste), mein_platz: Number(r.mein_platz ?? 0),
     mein_status: (r.mein_status as Status | null) ?? null, meine_begleitung: Number(r.meine_begleitung ?? 0), mein_kommentar: (r.mein_kommentar as string | null) ?? null,
+    /** Stand meiner Teilnahmegebühr: null = noch nicht gestellt/bezahlt, GESTELLT, IM_LAUF (Lastschrift), BEZAHLT (auch online) */
+    meine_gebuehr: (r.meine_gebuehr as 'GESTELLT' | 'IM_LAUF' | 'BEZAHLT' | null) ?? null,
     offen: anmeldungOffen(e) ?? (darf ? null : NUR_GEMELDETE), voll: !!e.max_teilnehmer && Number(r.zusagen) + Number(r.begleitpersonen) >= e.max_teilnehmer,
     };
   });

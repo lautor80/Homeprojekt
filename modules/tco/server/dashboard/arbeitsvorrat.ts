@@ -89,6 +89,20 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   // Sponsoren: auslaufende Verträge, ablaufende Kündigungsfristen (Vorstand) und fällige Abrechnungen (Kassenwart) – je Art ein Eintrag
   if (can(req, P_SPO.display)) out.push(...await sponsorenAufgaben(db, heute()));
 
+  // Online-Zahlung: bezahlt, aber nicht automatisch verbucht (Rechnung schon bezahlt, Periode abgeschlossen …) – Kassenwart klärt
+  if (can(req, 'tco.onlinezahlung:display')) {
+    const [k] = await db`select count(*)::int as n, coalesce(sum(betrag), 0)::float8 as betrag, to_char(min(bezahlt_am) at time zone 'Europe/Berlin', 'YYYY-MM-DD') as seit
+                           from tco.oz_zahlungen where klaerung is not null and geklaert_am is null`;
+    if (k?.n) {
+      out.push({
+        key: 'OZ_KLAEREN', bereich: 'Kassenwart', icon: 'payment-approval', state: 'Critical',
+        titel: `${k.n} Online-Zahlung${k.n === 1 ? '' : 'en'} klären`,
+        text: `Eingegangen, aber nicht automatisch verbucht (zusammen ${Number(k.betrag).toFixed(2).replace('.', ',')} €) – von Hand buchen oder erstatten, dann als geklärt vermerken.`,
+        datum: k.seit ?? undefined, pfad: '/admin/einstellungen?kapitel=tco.onlinezahlung',
+      });
+    }
+  }
+
   // Kassenwart (#232, E3): aus der Zeit der doppelten Pflege steht in den Gläubigerdaten noch eine andere IBAN als beim Verein –
   // einmalige Entscheidung, bis dahin zieht die Lastschrift weiter über das bisherige Konto ein
   if (can(req, 'tco.soll:glaeubiger')) {

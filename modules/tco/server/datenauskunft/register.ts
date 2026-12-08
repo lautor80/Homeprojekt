@@ -261,6 +261,15 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'onlinezahlungen', gruppe: G.rechnung, titel: 'Online-Zahlungen (SumUp, PayPal)', tabelle: 'tco.oz_zahlungen', bezug: 'adrnr', art: 'adrnr', sortierung: 't.id',
+    hinweis: 'Kartendaten und PayPal-Konten kennt nur der Anbieter; das Portal speichert Betrag, Zweck, Stand und die Kennung der Zahlung beim Anbieter.',
+    felder: [
+      { spalte: 'referenz', titel: 'Referenz' }, { spalte: 'anbieter', titel: 'Anbieter' }, { spalte: 'text', titel: 'Zweck' }, { spalte: 'betrag', titel: 'Betrag', art: 'zahl' },
+      { spalte: 'status', titel: 'Stand' }, { spalte: 'angelegt_am', titel: 'Begonnen', art: 'zeitpunkt' }, { spalte: 'bezahlt_am', titel: 'Bezahlt', art: 'zeitpunkt' },
+      { spalte: 'transaktion', titel: 'Kennung beim Anbieter' },
+    ],
+  },
+  {
     id: 'gutscheine', gruppe: G.rechnung, titel: 'Gutscheine und Zehnerkarten (eingelöstes Guthaben)', tabelle: 'tco.gs_gutscheine', bezug: 'adrnr', art: 'adrnr', sortierung: 't.id',
     hinweis: 'Der Einlösecode wird nicht ausgegeben. Der Verbrauch steht als eigene Position auf den Hallenrechnungen.',
     felder: [
