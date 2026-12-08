@@ -23,6 +23,7 @@ export function ConfirmDialog({ open, title, text, confirmText = 'OK', askReason
   return (
     <Dialog
       open={open}
+      className="portal-dialog--klein"
       headerText={title}
       state={danger ? 'Negative' : 'None'}
       onClose={onCancel}
