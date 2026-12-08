@@ -43,7 +43,9 @@ function oeffentlicheSeite(m: Modul, pfad: string): string | null {
   if (!m.webIndex) return null;
   const index = lesen(m.webIndex);
   const komponente = new RegExp(`\\{ pfad: '${regexSicher(pfad)}', component: (\\w+)`).exec(index)?.[1];
-  const von = komponente && new RegExp(`import \\{[^}]*\\b${komponente}\\b[^}]*\\} from '(\\.[^']+)'`).exec(index)?.[1];
+  // fest eingebunden (import { X } from './…') oder nachgeladen (const X = nachSeite(() => import('./…'), 'X'), seit 08.12.2026)
+  const von = komponente && (new RegExp(`import \\{[^}]*\\b${komponente}\\b[^}]*\\} from '(\\.[^']+)'`).exec(index)?.[1]
+    ?? new RegExp(`const ${komponente} = nachSeite\\(\\(\\) => import\\('(\\.[^']+)'\\)`).exec(index)?.[1]);
   return von ? path.posix.normalize(`${path.posix.dirname(m.webIndex)}/${von}.tsx`) : null;
 }
 
