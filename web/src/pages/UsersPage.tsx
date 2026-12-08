@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { ResponsiveTable } from '../components/ResponsiveTable';
 import { feld } from '../components/Varianten';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as CellInstance } from '@ui5/webcomponents-react';
 import {
-  AnalyticalTable, Button, CheckBox, Dialog, Icon, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus,
+  Button, CheckBox, Dialog, Icon, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus,
   Option, SegmentedButton, SegmentedButtonItem, Select, StepInput, Switch, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '../components/DialogFuss';
@@ -266,7 +267,7 @@ export function UsersPage() {
       </div>
       {mapping && <InitialeZuordnung onClose={() => setMapping(false)} onDone={() => users.reload()} />}
       {einzeln && <EinzelAnlage onClose={() => setEinzeln(false)} onDone={() => users.reload()} />}
-      <AnalyticalTable
+      <ResponsiveTable
         columns={columns}
         data={sichtbar}
         loading={users.loading}
