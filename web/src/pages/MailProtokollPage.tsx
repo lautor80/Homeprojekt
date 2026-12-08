@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { feld } from '../components/Varianten';
-import { AnalyticalTable, Button, DatePicker, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
-import { aktionenVorn } from '../components/ResponsiveTable';
+import { Button, DatePicker, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
+import { aktionenVorn, PortalTabelle } from '../components/ResponsiveTable';
 import { FussLeiste } from '../components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, qs } from '../api';
@@ -214,7 +214,7 @@ export function MailProtokollPage() {
           Im Zeitraum gibt es mehr als 2000 E-Mails – durchsucht und angezeigt werden nur die neuesten 2000. Bitte den Zeitraum oder die Anwendung eingrenzen.
         </MessageStrip>
       )}
-      <AnalyticalTable
+      <PortalTabelle
         key={gruppe}
         columns={aktionenVorn(columns)}
         data={daten}

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { feld } from '@core/components/Varianten';
 import {
-  AnalyticalTable, Button, DateRangePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton,
+  Button, DateRangePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton,
   SegmentedButtonItem, Select, Text, Title,
 } from '@ui5/webcomponents-react';
-import { aktionenVorn } from '@core/components/ResponsiveTable';
+import { aktionenVorn, PortalTabelle } from '@core/components/ResponsiveTable';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -328,7 +328,7 @@ export function FiBelege() {
           Ohne Buchung (Strg+V auf dieser Seite, Ablagefeld links) entsteht ein offener Beleg, den der Bankimport vorschlägt.
         </Label>
       )}
-      {sicht === 'liste' && <AnalyticalTable minRows={1}
+      {sicht === 'liste' && <PortalTabelle minRows={1}
         key={`${geladen?.von}|${geladen?.bis}|${geladen?.konto}|${tab}|${tage.length}`}
         columns={aktionenVorn(columns)}
         data={gefiltert}

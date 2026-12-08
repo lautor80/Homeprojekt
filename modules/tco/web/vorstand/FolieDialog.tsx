@@ -13,7 +13,7 @@ import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { toast } from '@core/toast';
-import { herunterladen } from '../praesentation/Praesentationen';
+import { herunterladen } from '../util';
 import {
   BEREICH_TYPEN, KATALOG_TYPEN, LAYOUTS, QUELLEN, downloadText, folieNormalisieren, folienUrl, layoutVon, leereBereiche, quelleVon,
   type BereichTyp, type DiagrammArt, type FolieBereich, type FolieDaten, type FolienDownload, type FolienKatalog, type KatalogEintrag,

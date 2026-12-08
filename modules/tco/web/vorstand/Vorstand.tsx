@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Label, Link, MessageStrip, ObjectStatus, Option, RadioButton, Select, Tab, TabContainer, Text,
@@ -58,7 +58,9 @@ export function Vorstand() {
   }, [jahr, suche]);
   useEffect(() => { const t = setTimeout(laden, 250); return () => clearTimeout(t); }, [laden]);
   useEffect(() => {
-    if (tab === 'beschluesse') api.get<{ beschluesse: BeschlussZeile[] }>(`${VS}/beschluesse${qs({ jahr: jahr ?? undefined, suche: suche.trim() || undefined })}`).then((r) => setBeschluesse(r.beschluesse)).catch((e) => setError(e.message));
+    // andere Reiter: Liste verwerfen, damit die Anzahl am Reiter nicht von einer älteren Suche stammt
+    if (tab !== 'beschluesse') { setBeschluesse(null); return; }
+    api.get<{ beschluesse: BeschlussZeile[] }>(`${VS}/beschluesse${qs({ jahr: jahr ?? undefined, suche: suche.trim() || undefined })}`).then((r) => setBeschluesse(r.beschluesse)).catch((e) => setError(e.message));
   }, [tab, jahr, suche]);
   const aufgabenLaden = useCallback(() => api.get<{ aufgaben: AufgabeZeile[]; schritte: Schritt[] }>(`${VS}/aufgaben${qs({ offen: nurOffen ? 1 : 0 })}`)
     .then((r) => { setAufgaben(r.aufgaben); setSchritte(r.schritte); }).catch((e) => setError(e.message)), [nurOffen]);
@@ -66,10 +68,7 @@ export function Vorstand() {
 
   const setTab = (t: string) => { const p = new URLSearchParams(params); p.set('tab', t); setParams(p, { replace: true }); };
 
-  const naechste = useMemo(() => {
-    const h = tagIso(new Date().toISOString());
-    return [...(d?.sitzungen ?? [])].filter((s) => s.datum >= h && s.status !== 'FREIGEGEBEN').sort((a, b) => a.datum.localeCompare(b.datum))[0] ?? null;
-  }, [d]);
+  const naechste = d?.kennzahlen.naechste ?? null;
 
   const spalten: AnalyticalTableColumnDefinition[] = [
     { Header: 'Nr.', accessor: 'nr', width: 110, Cell: ({ row }: Cell) => <Link onClick={() => navigate(`/tco/vorstand/${row.original.id}`)}>{row.original.nr}</Link> },
@@ -144,13 +143,13 @@ export function Vorstand() {
                 <span className="portal-muted">{[naechste.beginn && `${naechste.beginn} Uhr`, naechste.ort].filter(Boolean).join(' · ') || naechste.titel}</span></>)
                 : <span className="portal-vs__kwert">–</span>}
             </div>
-            <div className="portal-vs__kachel"><span className="portal-vs__klabel">Protokolle im Entwurf</span><span className="portal-vs__kwert">{d.sitzungen.filter((s) => s.status === 'ENTWURF').length}</span></div>
+            <div className="portal-vs__kachel"><span className="portal-vs__klabel">Protokolle im Entwurf</span><span className="portal-vs__kwert">{d.kennzahlen.entwurf}</span></div>
             <button type="button" className="portal-vs__kachel portal-vs__kachel--knopf" onClick={() => setTab('aufgaben')} title="Aufgaben öffnen">
               <span className="portal-vs__klabel">Offene Aufgaben</span>
-              <span className="portal-vs__kwert">{d.sitzungen.reduce((n, s) => n + s.aufgaben_offen, 0) + d.schritte.offen}</span>
+              <span className="portal-vs__kwert">{d.kennzahlen.aufgaben_offen + d.schritte.offen}</span>
               <span className="portal-muted">{d.schritte.ueberfaellig ? `${d.schritte.ueberfaellig} Schritt${d.schritte.ueberfaellig === 1 ? '' : 'e'} überfällig` : 'aus Protokollen und Themen'}</span>
             </button>
-            <div className="portal-vs__kachel"><span className="portal-vs__klabel">Beschlüsse{jahr ? ` ${jahr}` : ''}</span><span className="portal-vs__kwert">{d.sitzungen.reduce((n, s) => n + s.beschluesse, 0)}</span></div>
+            <div className="portal-vs__kachel"><span className="portal-vs__klabel">Beschlüsse{jahr ? ` ${jahr}` : ''}</span><span className="portal-vs__kwert">{d.kennzahlen.beschluesse}</span></div>
             <ParkplatzKachel z={d.themen} onClick={() => setTab('themen')} />
           </div>
           <TabContainer onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key ?? 'sitzungen')}>
@@ -163,13 +162,13 @@ export function Vorstand() {
             <Tab data-key="themen" text={`Themenparkplatz (${d.themen.geparkt})`} icon="bookmark" selected={tab === 'themen'}>
               {tab === 'themen' && <ThemenParkplatz onFehler={setError} />}
             </Tab>
-            <Tab data-key="beschluesse" text="Beschlüsse" icon="decision" selected={tab === 'beschluesse'}>
+            <Tab data-key="beschluesse" text={`Beschlüsse (${beschluesse?.length ?? d.kennzahlen.beschluesse})`} icon="decision" selected={tab === 'beschluesse'}>
               <Section flush plain>
                 {filter}
                 {!beschluesse ? <BusyIndicator active /> : <ResponsiveTable columns={bSpalten} data={beschluesse} noDataText="Keine Beschlüsse gefunden." visibleRows={Math.min(Math.max(beschluesse.length, 3), 25)} />}
               </Section>
             </Tab>
-            <Tab data-key="aufgaben" text="Aufgaben" icon="task" selected={tab === 'aufgaben'}>
+            <Tab data-key="aufgaben" text={`Aufgaben (${d.kennzahlen.aufgaben_offen + d.schritte.offen} offen)`} icon="task" selected={tab === 'aufgaben'}>
               <Section flush plain>
                 <div className="portal-vs__filter"><CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} /></div>
                 <h3 className="portal-vs__zwischen">Aus dem Themenparkplatz (Checklistenschritte)</h3>
@@ -409,12 +408,12 @@ function MarkdownImport({ open, onClose }: { open: boolean; onClose: () => void 
 
 /**
  * Kennzahl Themenparkplatz: Anzahl geparkter Themen; Symbol rot, wenn bei einem der Besprechungszeitraum schon begonnen hat
- * (Beginn ≤ heute), orange, wenn er in den nächsten 30 Tagen beginnt.
+ * (Beginn ≤ heute), orange, wenn er in den nächsten 7 Tagen beginnt.
  */
 export const parkplatzDesign = (z: { verspaetet: number; bald: number }) => (z.verspaetet ? 'Negative' : z.bald ? 'Critical' : 'Default') as 'Negative' | 'Critical' | 'Default';
 
 function ParkplatzKachel({ z, onClick }: { z: { geparkt: number; verspaetet: number; bald: number }; onClick: () => void }) {
-  const hinweis = [z.verspaetet && `${z.verspaetet} verspätet`, z.bald && `${z.bald} beginnt in 30 Tagen`].filter(Boolean).join(' · ');
+  const hinweis = [z.verspaetet && `${z.verspaetet} verspätet`, z.bald && `${z.bald} beginnt in 7 Tagen`].filter(Boolean).join(' · ');
   return (
     <button type="button" className="portal-vs__kachel portal-vs__kachel--knopf" onClick={onClick} title="Themenparkplatz öffnen">
       <span className="portal-vs__klabel">Themenparkplatz</span>

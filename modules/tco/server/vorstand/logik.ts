@@ -10,6 +10,7 @@ import { katalogTitel } from '../praesentation/titel.js';
 import { linkPruefen } from './format.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { dateityp } from '../../../../server/src/lib/dateityp.js';
+import { stand as checklistenStand } from '../checklisten/logik.js';
 import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { dat, heute } from '../format.js';
 import type { Db } from '../verein.js';
@@ -262,13 +263,8 @@ export async function beschluesseLesen(db: Db, f: { jahr?: number | null; suche?
 
 export interface AufgabeZeile extends Eintrag { sitzung_id: number; sitzung_nr: string; datum: string; top: string; stand: 'ERLEDIGT' | 'UEBERFAELLIG' | 'BALD' | 'OFFEN' }
 
-export function aufgabeStand(erledigt: boolean, faellig: string | null, stichtag: string): AufgabeZeile['stand'] {
-  if (erledigt) return 'ERLEDIGT';
-  if (!faellig) return 'OFFEN';
-  if (faellig < stichtag) return 'UEBERFAELLIG';
-  const bald = new Date(`${stichtag}T12:00:00Z`); bald.setUTCDate(bald.getUTCDate() + 7);
-  return faellig <= bald.toISOString().slice(0, 10) ? 'BALD' : 'OFFEN';
-}
+/** Stand einer Aufgabe aus dem Protokoll – dieselbe Regel wie bei den Checklisten („bald fällig“ = in 7 Tagen) */
+export const aufgabeStand = (erledigt: boolean, faellig: string | null, stichtag: string): AufgabeZeile['stand'] => checklistenStand(erledigt, faellig, stichtag);
 
 /** Aufgaben aus allen Sitzungen; offen = nur nicht erledigte */
 export async function aufgabenLesen(db: Db, f: { offen?: boolean } = {}): Promise<AufgabeZeile[]> {

@@ -14,10 +14,10 @@ import {
 import { markdownLesen } from './markdown.js';
 import { protokollPdf } from './pdf.js';
 import { anwesenheitLesen, anwesenheitSetzen, einchecken, erfassungSetzen, sitzungZumCode } from './anwesenheit.js';
-import { ARTEN, istGv, STATUS_TEXT, TEILNAHME_TEXT } from './regeln.js';
+import { ARTEN, istGv, kennzahlenUebersicht, STATUS_TEXT, TEILNAHME_TEXT } from './regeln.js';
 import {
   themaAbschliessen, themaAendern, themaAnlageAnlegen, themaAnlageLoeschen, themaAnlegen, themaLesen, themaLoeschen, themaParken, themenFuerSitzung,
-  themenLesen, themenZaehlen, themenZuordnen, topParken,
+  themenLesen, themenZaehlen, themenZuordnen, themenZusammenfuehren, themaTrennen, topParken,
 } from './themen.js';
 import { heute } from '../format.js';
 import { P_JUB } from '../jubilaeen/routes.js';
@@ -135,12 +135,16 @@ export async function vorstandRoutes(app: FastifyInstance) {
     const q = z.object({ jahr: z.coerce.number().int().min(1900).max(2999).optional(), suche: z.string().max(200).optional() }).parse(req.query);
     const cfg = await cfgLesen(DB);
     const jahre = (await DB`select distinct jahr from tco.vs_sitzungen order by jahr desc`).map((r) => Number(r.jahr));
+    const gefiltert = q.jahr != null || !!q.suche?.trim();
+    const alle = await sitzungenLesen(DB);
     return {
-      sitzungen: await sitzungenLesen(DB, { jahr: q.jahr ?? null, suche: q.suche ?? null }), jahre, cfg,
+      sitzungen: gefiltert ? await sitzungenLesen(DB, { jahr: q.jahr ?? null, suche: q.suche ?? null }) : alle, jahre, cfg,
+      // Kacheln: unabhängig von Suche und Jahr (nur „Beschlüsse“ im gewählten Jahr)
+      kennzahlen: kennzahlenUebersicht(alle, { heute: heute(), jahr: q.jahr ?? null }),
       vorstand: await vorstandLesen(DB, cfg.gruppe_id), events: await eventsZurAuswahl(DB),
       gruppen: (await DB`select id, name, parent_id from tco.kal_gruppen where aktiv order by lower(name), id`).map((g) => ({ id: Number(g.id), name: g.name as string, parent_id: g.parent_id == null ? null : Number(g.parent_id) })),
       status_text: STATUS_TEXT, teilnahme_text: TEILNAHME_TEXT, ...rechte(req),
-      // Themenparkplatz: Anzahl geparkter Themen, davon verspätet (Zeitraum begonnen) und bald fällig (Beginn in 30 Tagen)
+      // Themenparkplatz: Anzahl geparkter Themen, davon verspätet (Zeitraum begonnen) und bald fällig (Beginn in 7 Tagen)
       themen: themenZaehlen(await themenLesen(DB, { offen: true, stichtag: heute() })),
       // Checklistenschritte der Themen (Aufgaben): offen, davon überfällig – zählen zu „Offene Aufgaben“
       schritte: await offeneZaehlen(DB, heute()),
@@ -620,6 +624,21 @@ export async function vorstandRoutes(app: FastifyInstance) {
     const b = z.object({ ids: z.array(nr).min(1, 'Bitte mindestens ein Thema wählen.').max(100) }).parse(req.body);
     const n = await change(req, (tx) => themenZuordnen(tx, id, b.ids, wer(req)), { action: 'VS_THEMA' });
     return { zugeordnet: n, text: n ? `${n} Thema${n === 1 ? '' : 'en'} in die Tagesordnung übernommen.` : 'Keines der Themen ist noch geparkt.' };
+  });
+
+  /** geparkte Themen in dieses (geparkte) Thema zusammenführen – lässt sich je Thema wieder trennen */
+  app.post('/vorstand/themen/:id/zusammenfuehren', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ ids: z.array(nr).min(1, 'Bitte mindestens ein Thema wählen.').max(50) }).parse(req.body);
+    const n = await change(req, (tx) => themenZusammenfuehren(tx, id, b.ids, person(req)), { action: 'VS_THEMA' });
+    return { zusammengefuehrt: n, text: `${n} Thema${n === 1 ? '' : 'en'} zusammengeführt.` };
+  });
+
+  /** zusammengeführtes Thema wieder trennen (steht danach wieder für sich im Parkplatz) */
+  app.post('/vorstand/themen/:id/trennen', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const r = await change(req, (tx) => themaTrennen(tx, id, person(req)), { action: 'VS_THEMA' });
+    return { text: `Von „${r.haupt}“ getrennt – das Thema ist wieder geparkt.` };
   });
 
   /** zugeordnetes Thema wieder parken (nicht dazu gekommen) */

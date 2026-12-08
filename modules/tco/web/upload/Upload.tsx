@@ -15,7 +15,7 @@ import './ablage.css';
 import { Section } from '@core/components/Section';
 import { useLoad } from '@core/components/useLoad';
 import { toast } from '@core/toast';
-import { TCO, dat, dateiLesen } from '../util';
+import { TCO, dat, dateiLesen, groesse } from '../util';
 import { heute } from '@core/datum';
 
 export const UP = `${TCO}/upload`;
@@ -26,7 +26,6 @@ interface Datei {
 }
 interface Ergebnis { id: number | null; text: string; state: 'Positive' | 'Critical' | 'Negative'; groesse: string; bereich: string }
 
-const groesse = (b: number) => (b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} KB` : `${(b / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`);
 const ohneEndung = (n: string) => n.replace(/\.[^.]+$/, '');
 
 /**

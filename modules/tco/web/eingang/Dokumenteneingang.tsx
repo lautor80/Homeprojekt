@@ -9,7 +9,7 @@ import { DialogFuss, FussLeiste } from '@core/components/DialogFuss';
 import { Empty, Section } from '@core/components/Section';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
-import { dat } from '../util';
+import { dat, groesse } from '../util';
 import { RegelDialog, Vorschlag, Wahl, Zielordner } from './RegelDialog';
 import {
   EING, REGEL_STATUS, STATUS_STATE, STATUS_TEXT, kopf, leereRegel, mailText, spamRegel, zelle,
@@ -23,7 +23,6 @@ import {
  *  - Regeln und Korrespondenten: das Regelwerk
  */
 const zeitText = (z: string | null) => (z ? `${dat(z)} ${z.slice(11, 16)}` : '');
-const groesse = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 export function Dokumenteneingang() {
   const can = useCan();

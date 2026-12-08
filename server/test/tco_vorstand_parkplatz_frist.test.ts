@@ -1,4 +1,4 @@
-/** Themenparkplatz: Frist geparkter Themen (rot = Beginn erreicht, orange = Beginn in 30 Tagen) und Kennzahl der Übersicht */
+/** Themenparkplatz: Frist geparkter Themen (rot = Beginn erreicht, orange = Beginn in 7 Tagen) und Kennzahl der Übersicht */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,14 +7,14 @@ import { themaFrist, themenZaehlen } from '../../modules/tco/server/vorstand/the
 
 const heute = '2085-11-25';
 
-test('Frist: verspätet ab Beginn des Zeitraums, bald bis 30 Tage vorher, sonst keine', () => {
+test('Frist: verspätet ab Beginn des Zeitraums, bald bis 7 Tage vorher, sonst keine', () => {
   assert.equal(themaFrist({ stand: 'GEPARKT', von: '2085-11-25' }, heute), 'VERSPAETET');
   assert.equal(themaFrist({ stand: 'GEPARKT', von: '2085-10-01' }, heute), 'VERSPAETET');
   assert.equal(themaFrist({ stand: 'GEPARKT', von: '2085-11-26' }, heute), 'BALD');
-  assert.equal(themaFrist({ stand: 'GEPARKT', von: '2085-12-25' }, heute), 'BALD', 'genau 30 Tage');
-  assert.equal(themaFrist({ stand: 'GEPARKT', von: '2085-12-26' }, heute), null);
+  assert.equal(themaFrist({ stand: 'GEPARKT', von: '2085-12-02' }, heute), 'BALD', 'genau 7 Tage');
+  assert.equal(themaFrist({ stand: 'GEPARKT', von: '2085-12-03' }, heute), null);
   assert.equal(themaFrist({ stand: 'EINGEPLANT', von: '2085-10-01' }, heute), null, 'eingeplant hat keine Frist');
-  assert.equal(themaFrist({ stand: 'GEPARKT', von: '2086-01-10' }, '2085-12-15'), 'BALD', 'über den Jahreswechsel');
+  assert.equal(themaFrist({ stand: 'GEPARKT', von: '2086-01-03' }, '2085-12-28'), 'BALD', 'über den Jahreswechsel');
 });
 
 test('Kennzahl: nur geparkte Themen', () => {

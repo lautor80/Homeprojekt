@@ -1,6 +1,9 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AnalyticalTable } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition } from '@ui5/webcomponents-react';
+import { useTabellenAnsicht } from './TabellenAnsicht';
+import { spaltenId, standLesen, type TabellenStand } from './tabellenAnsicht';
+import { TabellenSpeicherContext, tabellenKennung } from './tabellenSpeicher';
 
 /** true auf schmalen Bildschirmen (Handy); reagiert auf Drehen/Größenänderung */
 export function useKlein(px = 700): boolean {
@@ -16,9 +19,19 @@ export function useKlein(px = 700): boolean {
   return k;
 }
 
-type Props = ComponentProps<typeof AnalyticalTable> & {
+type TabellenProps = ComponentProps<typeof AnalyticalTable> & {
   columns: AnalyticalTableColumnDefinition[];
   data: Record<string, any>[];
+  /**
+   * Filter und Sortierung im Spaltenkopf, gespeichert in der Variante der Seite (tabellenSpeicher.ts) – Standard: an.
+   * false: Tabelle wie früher (nur was die Seite selbst einschaltet). Aus ist sie auch, wenn die Seite den Zustand der
+   * Tabelle selbst führt (tableInstance oder tableHooks, z. B. useTabellenAnsicht).
+   */
+  ansicht?: boolean;
+  /** Kennung der Tabelle in der Variante; ohne Angabe aus den Spalten gebildet (zwei gleiche Tabellen auf einer Seite: angeben) */
+  ansichtId?: string;
+};
+type Props = TabellenProps & {
   /** wie viele führende Spalten auf dem Handy die Überschrift einer Karte bilden (Standard 1) */
   titelSpalten?: number;
   /** Zeile hervorheben (z. B. Summenzeile) */
@@ -51,10 +64,11 @@ function beschriftung(c: AnalyticalTableColumnDefinition): ReactNode {
  * früher fielen sie weg, die Funktion fehlte auf dem Telefon; stehen sie ganz vorn (Auswahl), bleiben sie neben dem Titel.
  * `onRowClick` wirkt auch auf die Karte. Sortieren, Filtern und Gruppieren im Spaltenkopf gibt es in der Kartenansicht nicht.
  */
-export function ResponsiveTable({ columns, data, titelSpalten = 1, hervorheben, noDataText, ...rest }: Props) {
+export function ResponsiveTable({ columns, data, titelSpalten = 1, hervorheben, noDataText, ansicht, ansichtId, ...rest }: Props) {
   const klein = useKlein();
   const [anzahl, setAnzahl] = useState(SEITE);
-  if (!klein) return <AnalyticalTable minRows={1} columns={columns} data={data} noDataText={noDataText} {...rest} />;
+  const auto = useTabellenAutomatik(columns, rest, ansicht !== false && !klein, ansichtId);
+  if (!klein) return auto.rahmen(<AnalyticalTable minRows={1} columns={auto.spalten} data={data} noDataText={noDataText} {...auto.props} />);
   if (!data.length) return <div className="portal-empty" style={{ padding: '0.75rem 1rem' }}>{noDataText ?? 'Keine Daten'}</div>;
   const mitText = columns.map((c) => ({ c, text: beschriftung(c) }));
   // Titel: führende Spalten ohne Überschrift (Auswahlkästchen) und danach die ersten `titelSpalten` Spalten
@@ -93,6 +107,53 @@ export function ResponsiveTable({ columns, data, titelSpalten = 1, hervorheben, 
       )}
     </div>
   );
+}
+
+/**
+ * Filter und Sortierung für jede Tabelle (Spaltenkopf), Stand in der Variante der Seite. Tabellen in Dialogen und Popovers
+ * filtern und sortieren auch, melden sich aber nicht an (ihr Stand bleibt nur bis zum Schließen).
+ */
+function useTabellenAutomatik(columns: AnalyticalTableColumnDefinition[], rest: Omit<TabellenProps, 'columns' | 'data'>, an: boolean, ansichtId?: string) {
+  const speicher = useContext(TabellenSpeicherContext);
+  const r = rest as Record<string, unknown>;
+  const aktiv = an && !r.tableInstance && !r.tableHooks;
+  const ids = useMemo(() => columns.map(spaltenId), [columns]);
+  const id = ansichtId ?? tabellenKennung(ids);
+  const huelle = useRef<HTMLDivElement>(null);
+  // Lage erst nach dem Einhängen bekannt: im Dialog/Popover → nicht anmelden
+  const [lage, setLage] = useState<'offen' | 'seite' | 'dialog'>('offen');
+  useLayoutEffect(() => {
+    setLage(huelle.current?.closest('ui5-dialog, ui5-popover, ui5-responsive-popover') ? 'dialog' : 'seite');
+  }, []);
+  const gespeichert = aktiv && speicher && lage === 'seite' && !!id;
+  useEffect(() => {
+    if (!gespeichert) return;
+    speicher!.melden(id, true);
+    return () => speicher!.melden(id, false);
+  }, [gespeichert, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Vorgabe der Seite (initialState.sortBy/filters) gilt, solange die Variante nichts anderes sagt
+  const start = (r.reactTableOptions as { initialState?: { sortBy?: unknown; filters?: unknown } } | undefined)?.initialState;
+  const vorgabe = useMemo(() => standLesen({ filter: start?.filters, sortierung: start?.sortBy }), [JSON.stringify(start?.filters ?? null), JSON.stringify(start?.sortBy ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [lokal, setLokal] = useState<TabellenStand | null>(null);
+  const stand = (gespeichert ? speicher!.stand[id] : lokal) ?? vorgabe;
+  const t = useTabellenAnsicht({ spalten: columns, stand, onStand: (s) => (gespeichert ? speicher!.setzen(id, s) : setLokal(s)), aktiv });
+  if (!aktiv) return { spalten: columns, props: rest, rahmen: (x: ReactNode) => x };
+  const props = {
+    ...t.tabelle, ...rest,
+    // was die Seite ausdrücklich abschaltet (sortable={false}), bleibt aus
+    filterable: r.filterable === false ? false : true, sortable: r.sortable === false ? false : true,
+    reactTableOptions: { ...t.optionen, ...(r.reactTableOptions as object | undefined) },
+  };
+  return {
+    spalten: t.spalten, props,
+    rahmen: (x: ReactNode) => <div ref={huelle} style={{ display: 'contents' }}>{t.leiste}{x}</div>,
+  };
+}
+
+/** AnalyticalTable mit Filter und Sortierung im Spaltenkopf, gespeichert in der Variante der Seite (wie ResponsiveTable am Rechner) */
+export function PortalTabelle({ columns, ansicht, ansichtId, ...rest }: TabellenProps) {
+  const auto = useTabellenAutomatik(columns, rest, ansicht !== false, ansichtId);
+  return auto.rahmen(<AnalyticalTable columns={auto.spalten} {...(auto.props as Omit<TabellenProps, 'columns'>)} />);
 }
 
 const vorn = new WeakMap<AnalyticalTableColumnDefinition[], AnalyticalTableColumnDefinition[]>();

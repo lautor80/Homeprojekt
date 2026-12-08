@@ -5,7 +5,7 @@ import {
   AnalyticalTable, Button, CheckBox, ComboBox, ComboBoxItem, DatePicker, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus,
   Option, SegmentedButton, SegmentedButtonItem, Select, StepInput, Switch, Tab, TabContainer, Text, TextArea, Title, ToggleButton, Toolbar, ToolbarSpacer,
 } from '@ui5/webcomponents-react';
-import { aktionenVorn, ResponsiveTable } from '@core/components/ResponsiveTable';
+import { aktionenVorn, ResponsiveTable, PortalTabelle } from '@core/components/ResponsiveTable';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, ApiError } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -194,7 +194,7 @@ function Plaetze({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
         </Button>
         <Button icon="add" design="Emphasized" onClick={() => setForm({ ...NEU, sort: (plaetze?.length ?? 0) + 1 })}>Platz anlegen</Button>
       </Toolbar>
-      <AnalyticalTable minRows={1} columns={aktionenVorn(columns)} data={plaetze ?? []} loading={!plaetze} visibleRows={Math.max(plaetze?.length ?? 0, 1)}
+      <PortalTabelle minRows={1} columns={aktionenVorn(columns)} data={plaetze ?? []} loading={!plaetze} visibleRows={Math.max(plaetze?.length ?? 0, 1)}
                        selectionMode="Multiple" selectionBehavior="RowSelector"
                        reactTableOptions={{ getRowId: (r: Platz) => String(r.id), autoResetSelectedRows: false }}
                        onRowSelect={(e) => setAuswahl(Object.keys(e.detail.selectedRowIds).filter((k) => e.detail.selectedRowIds[k]).map(Number))}
