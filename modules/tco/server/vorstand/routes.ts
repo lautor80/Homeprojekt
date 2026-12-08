@@ -14,7 +14,7 @@ import {
 import { markdownLesen } from './markdown.js';
 import { protokollPdf } from './pdf.js';
 import { anwesenheitLesen, anwesenheitSetzen, einchecken, erfassungSetzen, sitzungZumCode } from './anwesenheit.js';
-import { ARTEN, istGv, STATUS_TEXT, TEILNAHME_TEXT } from './regeln.js';
+import { ARTEN, istGv, kennzahlenUebersicht, STATUS_TEXT, TEILNAHME_TEXT } from './regeln.js';
 import {
   themaAbschliessen, themaAendern, themaAnlageAnlegen, themaAnlageLoeschen, themaAnlegen, themaLesen, themaLoeschen, themaParken, themenFuerSitzung,
   themenLesen, themenZaehlen, themenZuordnen, topParken,
@@ -135,8 +135,12 @@ export async function vorstandRoutes(app: FastifyInstance) {
     const q = z.object({ jahr: z.coerce.number().int().min(1900).max(2999).optional(), suche: z.string().max(200).optional() }).parse(req.query);
     const cfg = await cfgLesen(DB);
     const jahre = (await DB`select distinct jahr from tco.vs_sitzungen order by jahr desc`).map((r) => Number(r.jahr));
+    const gefiltert = q.jahr != null || !!q.suche?.trim();
+    const alle = await sitzungenLesen(DB);
     return {
-      sitzungen: await sitzungenLesen(DB, { jahr: q.jahr ?? null, suche: q.suche ?? null }), jahre, cfg,
+      sitzungen: gefiltert ? await sitzungenLesen(DB, { jahr: q.jahr ?? null, suche: q.suche ?? null }) : alle, jahre, cfg,
+      // Kacheln: unabhängig von Suche und Jahr (nur „Beschlüsse“ im gewählten Jahr)
+      kennzahlen: kennzahlenUebersicht(alle, { heute: heute(), jahr: q.jahr ?? null }),
       vorstand: await vorstandLesen(DB, cfg.gruppe_id), events: await eventsZurAuswahl(DB),
       gruppen: (await DB`select id, name, parent_id from tco.kal_gruppen where aktiv order by lower(name), id`).map((g) => ({ id: Number(g.id), name: g.name as string, parent_id: g.parent_id == null ? null : Number(g.parent_id) })),
       status_text: STATUS_TEXT, teilnahme_text: TEILNAHME_TEXT, ...rechte(req),

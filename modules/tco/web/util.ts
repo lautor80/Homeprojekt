@@ -78,3 +78,20 @@ export interface PaperlessInfo {
 
 /** Buchungsnummer ohne führende Nullen anzeigen (gespeichert im SAP-Format, 10-stellig) */
 export const bidText = (bid: string | null | undefined) => (bid ?? '').replace(/^0+(?=\d)/, '');
+
+/** Dateigröße deutsch: „800 B“, „12,5 KB“, „1,5 MB“ */
+export const groesse = (b: number) => (b < 1024 ? `${b} B` : b < 1048576
+  ? `${(b / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} KB`
+  : `${(b / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`);
+
+/** Base64-Datei vom Server herunterladen (ohne Angabe des Typs: PowerPoint) */
+export function herunterladen(name: string, base64: string, mime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation') {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

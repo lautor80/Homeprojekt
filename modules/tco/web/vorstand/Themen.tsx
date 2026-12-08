@@ -13,7 +13,7 @@ import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
-import { dat, dateiLesen } from '../util';
+import { dat, dateiLesen, groesse } from '../util';
 import { PRIO_STATE, THEMA_STATE, VS, zeitraum, type SitzungDetail, type Thema, type ThemaDetail, type ThemenDaten } from './typen';
 import { AnmerkungenVerlauf, Fortschritt, SchritteListe } from './ThemaAufgaben';
 import { FormatEditor, FormatText } from './FormatText';
@@ -25,7 +25,6 @@ import { ThemaVerlauf, VerkettenDialog } from './Verlauf';
  * Tagesordnungspunkt) oder wieder geparkt; fällt eine Sitzung in den Zeitraum, wird das Thema dort vorgeschlagen.
  */
 const PRIOS: { p: 1 | 2 | 3; text: string }[] = [{ p: 1, text: 'hoch' }, { p: 2, text: 'mittel' }, { p: 3, text: 'niedrig' }];
-const groesse = (b: number) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 /** Zeilenhöhe der Themenübersicht: Platz für Titel, zwei Zeilen Beschreibung bzw. Stand mit Sitzung */
 export const THEMEN_ZEILENHOEHE = 88;
 const tagIsoLokal = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });

@@ -15,7 +15,7 @@
  * tco.vorstand:edit.
  */
 import { BusinessError } from '../../../../server/src/errors.js';
-import { dat } from '../format.js';
+import { addTage, dat } from '../format.js';
 import type { Db } from '../verein.js';
 import { linkPruefen } from './format.js';
 import { ANLAGE_MAX, anlageAnlegen, linkAnlegen, topAnlegen } from './logik.js';
@@ -67,7 +67,6 @@ export function themaStand(t: { abgeschlossen: boolean; top_status: 'OFFEN' | 'E
 export type ThemaFrist = 'VERSPAETET' | 'BALD' | null;
 /** Vorlauf, ab dem ein geparktes Thema als „bald fällig“ gilt (Tage vor Beginn des Zeitraums) */
 export const FRIST_VORLAUF_TAGE = 30;
-const plusTage = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 /**
  * Frist eines geparkten Themas: Beginn des Zeitraums erreicht (≤ heute) = verspätet (rot);
@@ -76,7 +75,7 @@ const plusTage = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:
 export function themaFrist(t: { stand: ThemaStand; von: string }, stichtag: string): ThemaFrist {
   if (t.stand !== 'GEPARKT') return null;
   if (t.von <= stichtag) return 'VERSPAETET';
-  if (t.von <= plusTage(stichtag, FRIST_VORLAUF_TAGE)) return 'BALD';
+  if (t.von <= addTage(stichtag, FRIST_VORLAUF_TAGE)) return 'BALD';
   return null;
 }
 

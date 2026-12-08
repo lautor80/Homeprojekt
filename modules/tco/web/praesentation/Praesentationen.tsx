@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { Section } from '@core/components/Section';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
-import { TCO, dateiLesen } from '../util';
+import { TCO, dateiLesen, herunterladen } from '../util';
 import './praesentation.css';
 
 /**
@@ -28,18 +28,6 @@ interface Vorlage { id: number; name: string; beschreibung: string | null; datei
 const ART_TEXT: Record<Art, string> = { KPI: 'Kennzahl', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle', TEXT: 'Textfolie', KAPITEL: 'Kapitel' };
 const ART_ICON: Record<Art, string> = { KPI: 'kpi-managing-my-area', DIAGRAMM: 'line-chart', TABELLE: 'table-view', TEXT: 'text', KAPITEL: 'header' };
 const JAHRE = Array.from({ length: 6 }, (_x, i) => new Date().getFullYear() - i);
-
-/** Base64-Datei vom Server herunterladen */
-export function herunterladen(name: string, base64: string) {
-  const bin = atob(base64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }));
-  const a = document.createElement('a');
-  a.href = url; a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 function Kopfdaten({ jahr, setJahr, titel, setTitel, untertitel, setUntertitel }: {
   jahr: number; setJahr: (j: number) => void; titel: string; setTitel: (s: string) => void; untertitel: string; setUntertitel: (s: string) => void;
