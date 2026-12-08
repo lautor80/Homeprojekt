@@ -106,6 +106,9 @@ Mailprotokoll ab (Empfänger, Betreff, bei Fehlern der Inhalt). `tco.dashboard:d
 Bereiche einschließlich Finanzen, unabhängig von den Anzeigerechten der Bereiche
 (`modules/tco/server/dashboard/routes.ts`). `core.audit:display` durchsucht die Änderungsbelege aller Module,
 also auch die von Euroflex, wenn beide Module in einer Installation laufen.
+*Erledigt am 08.12.2026:* Die Änderungsbelege zeigen nur noch die Anwendungen, für die der Benutzer mindestens ein
+weiteres Recht hat ([Änderungsbelege – Sicht je Anwendung](portal/aenderungsbelege.md)); ein eigenes Recht
+`tco.audit:display` ist dafür nicht mehr nötig.
 
 **Befund 6 – Voraussetzungen und Katalog gelten nur in der Oberfläche.**
 `requires` wird im `PermissionEditor` aufgelöst, der Server speichert beim Sichern einer Rolle aber jede

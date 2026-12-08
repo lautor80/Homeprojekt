@@ -7,6 +7,7 @@ import { NEXTCLOUD_DEF } from './lib/nextcloud.js';
 import type { VerbindungGruppe } from './lib/verbindungen.js';
 import { MAIL_DEF } from './lib/mail.js';
 import type { FunktionDef } from './funktionsschalter.js';
+import type { AuditModul } from './audit-sicht.js';
 import { KERN_FUNKTIONEN } from './funktionen-kern.js';
 
 // ---------------------------------------------------------------------------
@@ -51,6 +52,17 @@ const coreAuditObjects: AuditObjectDef[] = [
 
 export function auditObjects(): AuditObjectDef[] {
   return [...coreAuditObjects, ...activeModules().flatMap((m) => m.auditObjects ?? [])];
+}
+
+/**
+ * Basis und aktive Module mit ihren Rechten und Objekttypen – Grundlage für die Sicht auf die Änderungsbelege
+ * (audit-sicht.ts). Die Modul-Id ist zugleich das Schema der Tabellen des Moduls.
+ */
+export function auditModule(): AuditModul[] {
+  return [
+    { modul: 'core', name: 'Basis', rechte: corePermissions.map((p) => p.id), typen: coreAuditObjects },
+    ...activeModules().map((m) => ({ modul: m.id, name: m.name, rechte: m.permissions.map((p) => p.id), typen: m.auditObjects ?? [] })),
+  ];
 }
 
 /** Paperless-Ablagekontexte aller aktiven Module (der Client kommt aus der Paperless-Anbindung des jeweiligen Bereichs, paperlessFuer) */
