@@ -10,6 +10,8 @@ import {
   ZAHLARTEN, ausstellen, einloesen, einstellungLesen, einstellungSichern, gekaufteLesen, gutscheineLesen, gutscheinLesen, meineLesen, personenLesen, stornieren, zahlungVermerken,
   zehnerkarteProdukt, zuordnen,
 } from './logik.js';
+import { bestellen, ueberweisung } from './bestellung.js';
+import { cfgLesen as ozCfg } from '../zahlung/logik.js';
 import { gutscheinPdf, gutscheinTitel } from './pdf.js';
 import { gueltigBisVorschlag } from './regeln.js';
 import { heute } from '../format.js';
@@ -56,6 +58,28 @@ export async function gutscheinRoutes(app: FastifyInstance) {
     return { ...(await meine(req)), text };
   });
 
+  /** Gutschein bestellen und überweisen (Weg „Überweisung“ der Einstellungen): Gutschein BESTELLT + Rechnung im Hintergrund + GiroCode */
+  app.post('/gutscheine/meine/bestellen', eigene, async (req) => {
+    const b = z.object({
+      art: z.enum(['WERT', 'STUNDEN']), wert: z.coerce.number().nullish(), fuer: z.string().max(120).nullish(), von: z.string().max(120).nullish(),
+      widmung: z.string().max(400).nullish(), fuer_mich: z.boolean().default(false),
+    }).parse(req.body);
+    const c = await ozCfg(DB);
+    if (!c.gutschein_ueberweisung) throw new BusinessError('Gutscheine können gerade nicht per Überweisung bestellt werden.');
+    const ich = req.user?.id && !req.user.apiKey ? await ichLesen(DB, req.user.id) : null;
+    if (!ich) throw new BusinessError(KEINE_PERSON, 403);
+    const r = await change(req, (tx) => bestellen(tx, b, ich, { min: c.gutschein_min, max: c.gutschein_max }), { action: 'GS_BESTELLEN' });
+    return { ...(await meine(req)), text: r.text, ueberweisung: r.ueberweisung };
+  });
+  /** Überweisungsdaten (GiroCode) einer noch offenen Bestellung – nur für den Käufer */
+  app.get('/gutscheine/meine/:id/ueberweisung', eigene, async (req) => {
+    const { id } = pId.parse(req.params);
+    const [g] = await DB`select g.nummer, g.rgnr_txt, k.betrag::float8 as betrag from tco.gs_gutscheine g join tco.rgkopf k on k.rgnr_txt = g.rgnr_txt
+                          where g.id = ${id} and g.kaeufer_id = ${req.user?.id ?? null} and g.status = 'BESTELLT'`;
+    if (!g) throw new BusinessError('Keine offene Bestellung gefunden.', 404);
+    return ueberweisung(DB, { nummer: g.nummer, rgnr: g.rgnr_txt, betrag: Number(g.betrag) });
+  });
+
   /** PDF eines online gekauften Gutscheins – nur für den Käufer */
   app.get('/gutscheine/meine/:id/pdf', eigene, async (req, reply) => {
     const { id } = pId.parse(req.params);
@@ -63,6 +87,7 @@ export async function gutscheinRoutes(app: FastifyInstance) {
     if (!k) throw new BusinessError('Gutschein nicht gefunden.', 404);
     const g = await gutscheinLesen(DB, id);
     if (g.status === 'STORNIERT') throw new BusinessError('Der Gutschein ist storniert – er wird nicht mehr gedruckt.');
+    if (g.status === 'BESTELLT') throw new BusinessError('Der Gutschein ist bestellt, aber noch nicht bezahlt – gedruckt wird er nach dem Zahlungseingang.');
     const pdf = await gutscheinPdf(await vereinLesen(), g, await portalUrl());
     return reply.type('application/pdf').header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(`${gutscheinTitel(g)}.pdf`)}`).send(pdf);
   });
@@ -104,6 +129,7 @@ export async function gutscheinRoutes(app: FastifyInstance) {
   app.get('/gutscheine/:id/pdf', pflege, async (req, reply) => {
     const g = await gutscheinLesen(DB, pId.parse(req.params).id);
     if (g.status === 'STORNIERT') throw new BusinessError('Der Gutschein ist storniert – er wird nicht mehr gedruckt.');
+    if (g.status === 'BESTELLT') throw new BusinessError('Der Gutschein ist bestellt, aber noch nicht bezahlt – gedruckt wird er nach dem Zahlungseingang.');
     const pdf = await gutscheinPdf(await vereinLesen(), g, await portalUrl());
     return reply.type('application/pdf').header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(`${gutscheinTitel(g)}.pdf`)}`).send(pdf);
   });

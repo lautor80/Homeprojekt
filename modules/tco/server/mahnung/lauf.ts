@@ -88,6 +88,8 @@ export async function offenePostenLesen(db: Db, v: Pick<Verein, 'zahlungsziel_ta
        where k.status = any(${status}) ${liste ? db`and k.rgnr_txt = any(${liste})` : db``}
          -- per Lastschrift angekündigt bzw. im Lauf: wird eingezogen, keine Mahnung (nach einer Rücklastschrift wieder Überweisung)
          and coalesce(k.zahlart, '') <> 'LASTSCHRIFT'
+         -- Gutschein-Bestellung (Rechnung im Hintergrund): ohne Zahlung gilt der Gutschein nicht – keine Mahnung
+         and not exists (select 1 from tco.gs_gutscheine g where g.rgnr_txt = k.rgnr_txt and g.status = 'BESTELLT')
        order by k.rgnr_txt`;
     const jeKunde = new Map<string, string | null>();
     for (const r of rows) {

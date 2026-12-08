@@ -102,6 +102,12 @@ export async function salden(db: Db, konto: string, von: string, bis: string): P
 /** Konten, an denen eine Hallenrechnung gewählt bzw. nachträglich zugeordnet werden kann: Hallenmiete und Sonstige Erlöse */
 export const RECHNUNGS_KONTEN: string[] = ['8003', '8009'];
 export const istRechnungsKonto = (konto: string | null | undefined) => RECHNUNGS_KONTEN.includes(konto ?? '');
+/** Erlöskonten der Gutscheine und der Zehnerkarte – auch dort lässt sich eine Rechnung (Gutschein-Bestellung) zuordnen */
+export async function gutscheinKonten(db: Db): Promise<string[]> {
+  const r = await db`select nullif(trim(konto), '') as k from tco.gs_cfg where id = 1
+                     union select nullif(trim(p.erloeskonto), '') from tco.produkte p join tco.gs_cfg c on c.id = 1 and p.prod_key = c.zehnerkarte_prod_key`;
+  return r.map((x) => x.k as string | null).filter((x): x is string => !!x);
+}
 
 export interface Zeile {
   key: string;
@@ -148,7 +154,10 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
      where b.datum between ${von} and ${bis} ${konto ? db`and b.konto = ${konto}` : db``}
      order by b.datum desc, b.internenr desc, b.konto, b.posnr`;
 
-  // Rechnungszuordnung: Konto 8003/8009 oder 8003/8009 als Gegenkonto (Geldkonto-Seite)
+  // Rechnungszuordnung: Konto 8003/8009 oder 8003/8009 als Gegenkonto (Geldkonto-Seite) – dazu die Erlöskonten der
+  // Gutscheine und der Zehnerkarte (Bestellung mit Überweisung: Rechnung im Hintergrund)
+  const gsKonten = await gutscheinKonten(db);
+  const rk = (k: string | null | undefined) => istRechnungsKonto(k) || gsKonten.includes(k ?? '');
   const zeilen: Zeile[] = rows.map((r) => ({
     key: `${r.internenr}|${r.konto}|${r.posnr}`,
     internenr: r.internenr, konto: r.konto, posnr: r.posnr, datum: r.datum, text: r.text,
@@ -156,7 +165,7 @@ export async function buchungenLesen(db: Db, von: string, bis: string, konto: st
     belnr: (r.belnr as string).split(',')[0], rgnr_txt: r.rgnr_txt || null,
     split: r.pos_anz > 1 ? `Split ${r.pos_nr}/${r.pos_anz} · gesamt ${runden(r.pos_summe).toFixed(2).replace('.', ',')}` : null,
     anhaenge: r.anhaenge, notizen: r.notizen, letzteNotiz: r.letzte_notiz, storniert: r.storniert, stornoZu: r.storno_zu,
-    sammel: 0, gegen: r.gegen, rechnungMoeglich: istRechnungsKonto(r.konto) || istRechnungsKonto(r.gkonto),
+    sammel: 0, gegen: r.gegen, rechnungMoeglich: rk(r.konto) || rk(r.gkonto),
   }));
   return sammelpositionen(zeilen);
 }

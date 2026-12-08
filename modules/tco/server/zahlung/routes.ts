@@ -158,7 +158,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
     const ja = z.boolean();
     const c = z.object({
       sumup_aktiv: ja, paypal_aktiv: ja, konto_sumup: z.string().trim().max(20).nullish(), konto_paypal: z.string().trim().max(20).nullish(),
-      rechnung: ja, gutschein: ja, veranstaltung: ja, gutschein_min: z.coerce.number().positive().max(5000), gutschein_max: z.coerce.number().positive().max(5000),
+      rechnung: ja, gutschein: ja, veranstaltung: ja, gutschein_ueberweisung: ja.default(true), gutschein_min: z.coerce.number().positive().max(5000), gutschein_max: z.coerce.number().positive().max(5000),
       hinweis: z.string().max(500).nullish(),
     }).parse(req.body);
     await change(req, (tx) => cfgSichern(tx, { ...c, konto_sumup: c.konto_sumup ?? null, konto_paypal: c.konto_paypal ?? null, hinweis: c.hinweis ?? null } as Cfg), { action: 'OZ_EINSTELLUNG' });

@@ -11,7 +11,7 @@ import { TCO, eur } from '../util';
 export const OZ = `${TCO}/zahlung`;
 export type Ziel = 'RECHNUNG' | 'VERANSTALTUNG' | 'GUTSCHEIN';
 export type Anbieter = 'SUMUP' | 'PAYPAL';
-export interface Angebot { RECHNUNG: Anbieter[]; VERANSTALTUNG: Anbieter[]; GUTSCHEIN: Anbieter[]; hinweis: string | null; gutschein_min: number; gutschein_max: number }
+export interface Angebot { RECHNUNG: Anbieter[]; VERANSTALTUNG: Anbieter[]; GUTSCHEIN: Anbieter[]; hinweis: string | null; gutschein_min: number; gutschein_max: number; gutschein_ueberweisung: boolean }
 export interface GutscheinWunsch { art: 'WERT' | 'STUNDEN'; wert?: number | null; fuer?: string | null; von?: string | null; widmung?: string | null; fuer_mich?: boolean }
 const TEXT: Record<Anbieter, string> = { SUMUP: 'Karte (SumUp)', PAYPAL: 'PayPal' };
 const ICON: Record<Anbieter, string> = { SUMUP: 'credit-card', PAYPAL: 'payment-approval' };

@@ -8,7 +8,7 @@ fertig (Kapitel **Administration → Einstellungen → TC Oberthal → Online-Za
 - **Teilnahmegebühren** – im Vereinskalender nach der eigenen Zusage (Gebühr × Personen mit Begleitung), auch bevor der Kassenwart die Gebühren gestellt hat; eine schon gestellte, noch nicht eingezogene Forderung wird damit bezahlt.
 - **Gutscheine und Zehnerkarten kaufen** – *Meine Gutscheine → Gutschein kaufen* (siehe [Gutscheine](gutscheine.md)).
 
-Jedes Ziel lässt sich im Kapitel einzeln abschalten. Thekenbelege sind nicht dabei.
+Jedes Ziel lässt sich im Kapitel einzeln abschalten. Thekenbelege sind nicht dabei. Für den Gutschein-Kauf wählt der Abschnitt *Gutschein-Kauf* die angebotenen Wege: **Bestellen und überweisen** (GiroCode, gültig nach Zahlungseingang – siehe [Gutscheine](gutscheine.md); zum Start eingeschaltet) und/oder **online** (zum Start aus).
 
 **Rechte:** `tco.onlinezahlung:display` Übersicht ansehen und Stand prüfen – vorbelegt für alle mit Stammdatenpflege, Sollstellung oder FI-Belegen –, `tco.onlinezahlung:admin` einrichten und Klärungsfälle abhaken – vorbelegt für alle mit Stammdatenpflege. Bezahlen darf, wer die App des Ziels nutzt (Platz buchen, Vereinskalender, Meine Gutscheine) – immer nur für die eigene Person aus der Anmeldung.
 

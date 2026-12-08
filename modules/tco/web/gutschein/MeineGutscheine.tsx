@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BusyIndicator, Button, CheckBox, Input, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text, TextArea } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, CheckBox, Dialog, Input, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text, TextArea } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { Empty, Section } from '@core/components/Section';
@@ -17,6 +17,7 @@ import '../haushalt/haushalt.css';
  * Online kaufen (SumUp bzw. PayPal, wenn eingeschaltet): Gutschein mit frei gewähltem Wert oder Zehnerkarte – für sich selbst
  * (gleich eingelöst) oder zum Verschenken (Code und PDF stehen dann unter „Online gekauft“).
  */
+interface Ueberweisung { nummer: string; rgnr: string; betrag: number; empfaenger: string; iban: string; bic: string | null; zweck: string; qr: string }
 interface Daten { person: string | null; hinweis: string | null; gutscheine: Gutschein[]; gekauft: (Gutschein & { code: string | null })[]; zehnerkarte_preis: number | null; text?: string }
 
 export function MeineGutscheine() {
@@ -28,6 +29,19 @@ export function MeineGutscheine() {
   const angebot = useAngebot();
   const [kauf, setKauf] = useState<{ art: 'WERT' | 'STUNDEN'; wert: string; fuer: string; von: string; widmung: string; fuer_mich: boolean }>({ art: 'WERT', wert: '', fuer: '', von: '', widmung: '', fuer_mich: false });
   const [pdf, setPdf] = useState<{ id: number; nummer: string } | null>(null);
+  /** Bestellung mit Überweisung: Daten und GiroCode zum Bezahlen */
+  const [ueb, setUeb] = useState<Ueberweisung | null>(null);
+  const kaufbar = !!angebot && (angebot.gutschein_ueberweisung || angebot.GUTSCHEIN.length > 0);
+  const wunsch = () => ({ art: kauf.art, wert: kauf.art === 'WERT' ? wertZahl : null, fuer: kauf.fuer || null, von: kauf.von || null, widmung: kauf.widmung || null, fuer_mich: kauf.fuer_mich });
+  async function bestellen() {
+    setBusy(true); setError(null);
+    try {
+      const r = await api.post<Daten & { ueberweisung: Ueberweisung }>(`${GS}/meine/bestellen`, wunsch());
+      setD(r); setUeb(r.ueberweisung); setKauf({ ...kauf, wert: '', fuer: '', von: '', widmung: '' });
+      if (r.text) toast(r.text, 7000);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const ueberweisungZeigen = (id: number) => api.get<Ueberweisung>(`${GS}/meine/${id}/ueberweisung`).then(setUeb).catch((e) => setError((e as Error).message));
   const wertZahl = Number(kauf.wert.replace(',', '.'));
   const wertOk = kauf.art === 'STUNDEN' || (angebot ? Number.isInteger(wertZahl) && wertZahl >= angebot.gutschein_min && wertZahl <= angebot.gutschein_max : false);
   useEffect(() => { api.get<Daten>(`${GS}/meine`).then(setD).catch((e) => setError((e as Error).message)); }, []);
@@ -55,7 +69,7 @@ export function MeineGutscheine() {
               <Text className="portal-muted portal-small">Eingelöst wird für {d.person}. Das Guthaben erscheint danach unten und auf Ihrer nächsten Hallenrechnung als eigene Zeile.</Text>
             </Section>
           )}
-          {!d.hinweis && !!angebot?.GUTSCHEIN.length && (kauf.art === 'WERT' || d.zehnerkarte_preis) && (
+          {!d.hinweis && kaufbar && angebot && (kauf.art === 'WERT' || d.zehnerkarte_preis) && (
             <Section title="Gutschein kaufen">
               <div className="hh-leiste" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
                 {d.zehnerkarte_preis ? (
@@ -77,19 +91,26 @@ export function MeineGutscheine() {
                   <label className="hh-feld" style={{ flex: '2 1 20rem' }}><span>Widmung (optional)</span><TextArea rows={2} style={{ width: '100%' }} value={kauf.widmung} maxlength={400} onInput={(x) => setKauf({ ...kauf, widmung: x.target.value })} /></label>
                 </div>
               )}
-              <div style={{ marginTop: '0.5rem' }}>
-                <JetztBezahlen ziel="GUTSCHEIN" bezug={null} disabled={!wertOk} betrag={kauf.art === 'STUNDEN' ? d.zehnerkarte_preis : wertOk ? wertZahl : null} onError={setError}
-                               gutschein={{ art: kauf.art, wert: kauf.art === 'WERT' ? wertZahl : null, fuer: kauf.fuer || null, von: kauf.von || null, widmung: kauf.widmung || null, fuer_mich: kauf.fuer_mich }} />
+              <div style={{ marginTop: '0.5rem', display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+                {angebot.gutschein_ueberweisung && (
+                  <Button design="Emphasized" icon="qr-code" disabled={busy || !wertOk} onClick={bestellen}>
+                    Bestellen und überweisen{kauf.art === 'STUNDEN' ? ` · ${eur(d.zehnerkarte_preis ?? 0)}` : wertOk ? ` · ${eur(wertZahl)}` : ''}
+                  </Button>
+                )}
+                <JetztBezahlen ziel="GUTSCHEIN" bezug={null} disabled={!wertOk} kompakt={angebot.gutschein_ueberweisung} betrag={kauf.art === 'STUNDEN' ? d.zehnerkarte_preis : wertOk ? wertZahl : null}
+                               onError={setError} gutschein={wunsch()} />
               </div>
               <Text className="portal-muted portal-small">
                 {kauf.art === 'STUNDEN' ? 'Zehn Hallenstunden, egal zu welcher Tageszeit. ' : 'Der Gutschein gilt für alles auf der Hallenrechnung. '}
-                Gültig bis Ende des dritten Jahres. Nach der Zahlung {kauf.fuer_mich ? 'steht das Guthaben unten.' : 'stehen Code und Gutschein (PDF) unter „Online gekauft“ – zum Ausdrucken oder Weiterschicken.'}
+                Gültig bis Ende des dritten Jahres.
+                {angebot.gutschein_ueberweisung ? ' Bei der Bestellung erhalten Sie einen QR-Code für die Überweisung; gültig wird der Gutschein, sobald die Zahlung eingegangen ist.' : ''}
+                {' '}Danach {kauf.fuer_mich ? 'steht das Guthaben unten.' : 'stehen Code und Gutschein (PDF) unter „Gekauft“ – zum Ausdrucken oder Weiterschicken.'}
                 {angebot.hinweis ? ` ${angebot.hinweis}` : ''}
               </Text>
             </Section>
           )}
           {d.gekauft.length > 0 && (
-            <Section title="Online gekauft" count={d.gekauft.length} flush>
+            <Section title="Gekauft" count={d.gekauft.length} flush>
               <div className="hh-roll">
                 <table className="hh-tab">
                   <thead><tr><th>Gutschein</th><th className="z">Wert</th><th>Code</th><th>Stand</th><th /></tr></thead>
@@ -98,9 +119,13 @@ export function MeineGutscheine() {
                       <tr key={g.id}>
                         <td className="name"><b>{g.art_text} {g.nummer}</b><small>{g.fuer ? `für ${g.fuer} · ` : ''}gekauft {dat(g.ausgestellt_am.slice(0, 10))}</small></td>
                         <td className="z">{menge(g.art, g.wert)}</td>
-                        <td>{g.code ? <b>{g.code}</b> : <span className="portal-muted">eingelöst{g.inhaber ? ` von ${g.inhaber}` : ''}</span>}</td>
-                        <td>{g.status === 'STORNIERT' ? <ObjectStatus state="Negative">storniert</ObjectStatus> : g.status_text}</td>
-                        <td>{g.status !== 'STORNIERT' && <Button design="Transparent" icon="pdf-attachment" onClick={() => setPdf({ id: g.id, nummer: g.nummer })}>PDF</Button>}</td>
+                        <td>{g.code ? <b>{g.code}</b> : g.status === 'BESTELLT' ? <span className="portal-muted">nach Zahlungseingang</span>
+                          : <span className="portal-muted">eingelöst{g.inhaber ? ` von ${g.inhaber}` : ''}</span>}</td>
+                        <td>{g.status === 'STORNIERT' ? <ObjectStatus state="Negative">storniert</ObjectStatus>
+                          : g.status === 'BESTELLT' ? <ObjectStatus state="Critical">wartet auf Zahlung</ObjectStatus> : g.status_text}</td>
+                        <td>{g.status === 'BESTELLT'
+                          ? <Button design="Transparent" icon="qr-code" onClick={() => ueberweisungZeigen(g.id)}>Überweisung</Button>
+                          : g.status !== 'STORNIERT' && <Button design="Transparent" icon="pdf-attachment" onClick={() => setPdf({ id: g.id, nummer: g.nummer })}>PDF</Button>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -128,6 +153,23 @@ export function MeineGutscheine() {
             )}
           </Section>
         </>
+      )}
+      {ueb && (
+        <Dialog open headerText={`Gutschein ${ueb.nummer} – bitte überweisen`} onClose={() => setUeb(null)}
+                footer={<div style={{ display: 'flex', justifyContent: 'flex-end', width: '100%' }}><Button design="Emphasized" onClick={() => setUeb(null)}>Fertig</Button></div>}>
+          <div style={{ display: 'grid', gap: '0.5rem', maxWidth: '24rem' }}>
+            <img src={ueb.qr} alt="QR-Code für die Überweisung (GiroCode)" style={{ width: 'min(15rem, 70vw)', height: 'auto', justifySelf: 'center', background: '#fff', padding: '0.5rem', borderRadius: '0.5rem' }} />
+            <Text className="portal-muted portal-small" style={{ textAlign: 'center' }}>GiroCode – mit der Banking-App scannen, alle Angaben sind vorausgefüllt.</Text>
+            <table className="hh-tab"><tbody>
+              <tr><td>Empfänger</td><td><b>{ueb.empfaenger}</b></td></tr>
+              <tr><td>IBAN</td><td><b>{ueb.iban.replace(/(.{4})/g, '$1 ').trim()}</b></td></tr>
+              {ueb.bic && <tr><td>BIC</td><td>{ueb.bic}</td></tr>}
+              <tr><td>Betrag</td><td><b>{eur(ueb.betrag)}</b></td></tr>
+              <tr><td>Verwendungszweck</td><td><b>{ueb.zweck}</b></td></tr>
+            </tbody></table>
+            <Text>Gültig wird der Gutschein, sobald die Zahlung beim Verein eingegangen ist – dann stehen Code und PDF hier unter „Gekauft“. Die Angaben finden Sie dort jederzeit wieder.</Text>
+          </div>
+        </Dialog>
       )}
       {pdf && <PdfDialog url={`${GS}/meine/${pdf.id}/pdf`} title={`Gutschein ${pdf.nummer}`} filename={`Gutschein ${pdf.nummer}.pdf`} onClose={() => setPdf(null)} />}
     </AppPage>
