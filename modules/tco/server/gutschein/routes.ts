@@ -10,7 +10,7 @@ import {
   ZAHLARTEN, ausstellen, einloesen, einstellungLesen, einstellungSichern, gekaufteLesen, gutscheineLesen, gutscheinLesen, meineLesen, personenLesen, stornieren, zahlungVermerken,
   zehnerkarteProdukt, zuordnen,
 } from './logik.js';
-import { bestellen, ueberweisung } from './bestellung.js';
+import { bestellen, rechnungAblegen, stornoMelden, ueberweisung } from './bestellung.js';
 import { cfgLesen as ozCfg } from '../zahlung/logik.js';
 import { gutscheinPdf, gutscheinTitel } from './pdf.js';
 import { gueltigBisVorschlag } from './regeln.js';
@@ -69,6 +69,10 @@ export async function gutscheinRoutes(app: FastifyInstance) {
     const ich = req.user?.id && !req.user.apiKey ? await ichLesen(DB, req.user.id) : null;
     if (!ich) throw new BusinessError(KEINE_PERSON, 403);
     const r = await change(req, (tx) => bestellen(tx, b, ich, { min: c.gutschein_min, max: c.gutschein_max }), { action: 'GS_BESTELLEN' });
+    // Rechnung wie eine Hallenrechnung drucken und in Paperless ablegen (Fehler halten die Bestellung nicht auf)
+    const [g] = await DB`select rgnr_txt from tco.gs_gutscheine where id = ${r.id}`;
+    const warn = await rechnungAblegen(DB, g.rgnr_txt as string, (fn) => change(req, fn, { action: 'RECHNUNG_DRUCKEN' }));
+    if (warn.length) req.log.warn({ gutschein: r.id, warnungen: warn }, 'Gutschein-Bestellung: Ablage der Rechnung');
     return { ...(await meine(req)), text: r.text, ueberweisung: r.ueberweisung };
   });
   /** Überweisungsdaten (GiroCode) einer noch offenen Bestellung – nur für den Käufer */
@@ -147,6 +151,9 @@ export async function gutscheinRoutes(app: FastifyInstance) {
   app.post('/gutscheine/:id/storno', pflege, async (req) => {
     const { id } = pId.parse(req.params);
     const b = z.object({ grund: z.string().trim().min(1, 'Bitte einen Grund angeben.').max(300) }).parse(req.body);
-    return { text: await change(req, (tx) => stornieren(tx, id, b.grund), { action: 'GS_STORNO', reason: b.grund }) };
+    const text = await change(req, (tx) => stornieren(tx, id, b.grund), { action: 'GS_STORNO', reason: b.grund });
+    // Rechnung im Hintergrund: Begründung als Notiz am Paperless-Dokument, Feld „SAP“ = true (kein offener Beleg mehr)
+    const warnungen = await stornoMelden(DB, id, b.grund, wer(req));
+    return { text: warnungen.length ? `${text} Hinweis: ${warnungen.join(' ')}` : text, warnungen };
   });
 }
