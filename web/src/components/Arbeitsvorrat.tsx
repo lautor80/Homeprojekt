@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { CheckBox, Icon } from '@ui5/webcomponents-react';
+import { Button, CheckBox, Icon } from '@ui5/webcomponents-react';
 import { Section } from './Section';
 
 /**
@@ -19,12 +19,14 @@ export interface Aufgabe {
   aktion?: { art: string; id: number };
   /** Unterpunkte, z. B. die einzelnen Buchungen */
   kinder?: Aufgabe[];
+  /** „als gelesen markieren“ je Benutzer (Startseite) – an allen Einträgen außer Hinweisen, die ihr „gesehen“ haben */
+  gelesen?: { stand: string };
 }
 
 /** Zusatz eines Moduls am Eintrag (z. B. Knopf „Zahlungsdaten“) – erledigt() bestätigt den Eintrag, neuLaden() liest den Arbeitsvorrat neu */
 export type AufgabenZusatz = (a: Aufgabe, erledigt: () => void, neuLaden: () => void) => ReactNode;
 
-interface Aktionen { onOeffnen: (a: Aufgabe) => void; onErledigen: (a: Aufgabe) => void; onNeuLaden?: () => void; zusatz?: AufgabenZusatz }
+interface Aktionen { onOeffnen: (a: Aufgabe) => void; onErledigen: (a: Aufgabe) => void; onNeuLaden?: () => void; zusatz?: AufgabenZusatz; onGelesen?: (a: Aufgabe) => void }
 
 const dat = (iso: string) => iso.split('-').reverse().join('.');
 const RANG = { Negative: 3, Critical: 2, Information: 1 } as const;
@@ -49,7 +51,15 @@ function Eintrag({ a, ebene = 1, ...akt }: { a: Aufgabe; ebene?: number } & Akti
         </button>
         <div className="portal-av__datum">
           {akt.zusatz?.(a, () => akt.onErledigen(a), () => akt.onNeuLaden?.())}
-          {a.erledigen ? <CheckBox text={a.erledigen.text} onChange={(e) => { if (e.target.checked) akt.onErledigen(a); }} /> : a.datum ? dat(a.datum) : ''}
+          {a.erledigen
+            ? <CheckBox text={a.erledigen.text} onChange={(e) => { if (e.target.checked) akt.onErledigen(a); }} />
+            : a.gelesen && akt.onGelesen
+              ? <CheckBox text={a.datum ? `gelesen · ${dat(a.datum)}` : 'gelesen'} onChange={(e) => { if (e.target.checked) akt.onGelesen?.(a); }} />
+              : a.datum ? dat(a.datum) : ''}
+          {/* fachliches Kästchen (freigeben, überwiesen …) bleibt – „gelesen“ blendet den Eintrag nur für mich aus */}
+          {a.erledigen && a.gelesen && akt.onGelesen && (
+            <Button design="Transparent" icon="hide" tooltip="Als gelesen markieren (nur für mich ausblenden)" accessibleName="Als gelesen markieren" onClick={() => akt.onGelesen?.(a)} />
+          )}
         </div>
         <button type="button" className="portal-av__auf" aria-label="App öffnen" title="App öffnen" onClick={() => akt.onOeffnen(a)}>
           <Icon name="navigation-right-arrow" className="portal-av__pfeil" />
@@ -60,7 +70,7 @@ function Eintrag({ a, ebene = 1, ...akt }: { a: Aufgabe; ebene?: number } & Akti
   );
 }
 
-export function ArbeitsvorratBaum({ liste, titel = 'Arbeitsvorrat', speicher = 'tco.arbeitsvorrat.offen', ...akt }: { liste: Aufgabe[]; titel?: string; speicher?: string } & Aktionen) {
+export function ArbeitsvorratBaum({ liste, titel = 'Arbeitsvorrat', speicher = 'tco.arbeitsvorrat.offen', aktionen, ...akt }: { liste: Aufgabe[]; titel?: string; speicher?: string; aktionen?: ReactNode } & Aktionen) {
   // Gruppen in der Reihenfolge des ersten Auftretens; Farbe = dringendster Eintrag
   const gruppen = useMemo(() => {
     const m = new Map<string, Aufgabe[]>();
@@ -80,7 +90,7 @@ export function ArbeitsvorratBaum({ liste, titel = 'Arbeitsvorrat', speicher = '
   };
   const auf = (b: string) => gruppen.length === 1 || offen.has(b);
   return (
-    <Section title={titel} count={liste.length} flush>
+    <Section title={titel} count={liste.length} actions={aktionen} flush>
       <div className="portal-av" role="tree">
         {gruppen.map((g) => (
           <div key={g.bereich} role="treeitem" aria-expanded={auf(g.bereich)}>
