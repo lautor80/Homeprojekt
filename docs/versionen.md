@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 08.12.2026 | KW 50 | 68 | 13 | 4 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 08.12.2026 | KW 50 | 69 | 13 | 4 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 08.12.2026 · KW 50 · 68 Änderungen
+07.12.2026 – 08.12.2026 · KW 50 · 69 Änderungen
 
-Schwerpunkte: TC Oberthal 43 · Euroflex 2 · Vermietung 1 · Portalbasis 22
+Schwerpunkte: TC Oberthal 44 · Euroflex 2 · Vermietung 1 · Portalbasis 22
 
 **Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563)) · Meine Gutscheine (`/tco/meine-gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Gutscheine (`/tco/gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Meine Aufgaben (`/tco/meine-aufgaben`, [#568](https://github.com/lautor80/Homeprojekt/pull/568))
 
@@ -61,6 +61,7 @@ Schwerpunkte: TC Oberthal 43 · Euroflex 2 · Vermietung 1 · Portalbasis 22
 - 08.12.2026 [#583](https://github.com/lautor80/Homeprojekt/pull/583) Vorstand-App: einheitlicher Kopf, Einstellungen-Kapitel, gemeinsame Folien, Ziehen/Strg+V, Dateien aufgeteilt
 - 08.12.2026 [#585](https://github.com/lautor80/Homeprojekt/pull/585) Beträge einheitlich lesen und anzeigen, ESLint und Dependabot
 - 08.12.2026 [#586](https://github.com/lautor80/Homeprojekt/pull/586) Vorstand: Aufgaben „nur meine“ und nach Thema gruppiert; Gruppierung in Tabellenvarianten
+- 08.12.2026 [#593](https://github.com/lautor80/Homeprojekt/pull/593) Fehler beim Laden melden statt verschlucken
 - 08.12.2026 [#596](https://github.com/lautor80/Homeprojekt/pull/596) Vorstand: Aufgaben mit Umschalter Meine \| Alle
 
 **Fehlerbehebung**
