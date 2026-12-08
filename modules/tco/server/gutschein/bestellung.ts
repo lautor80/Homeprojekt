@@ -1,9 +1,10 @@
 import QRCode from 'qrcode';
 import { BusinessError } from '../../../../server/src/errors.js';
-import { vereinLesen, type Db } from '../verein.js';
+import { paperless, plAktiv, vereinLesen, type Db, type Verein } from '../verein.js';
 import { heute } from '../format.js';
 import { girocode } from '../pdf/layout.js';
 import { rechnungAnlegen } from '../halle/daten.js';
+import { paperlessNotiz, rechnungDrucken, type Schreiber } from '../halle/versand.js';
 import { anPerson, ausstellen, einstellungLesen, sperren, zehnerkarteVorgaben } from './logik.js';
 import { ZEHNERKARTE_STUNDEN, artText } from './regeln.js';
 
@@ -18,6 +19,11 @@ import { ZEHNERKARTE_STUNDEN, artText } from './regeln.js';
  *     gleich als eingelöstes Guthaben des Käufers. Wird die Zuordnung zurückgenommen, ist er wieder nur bestellt (solange
  *     nichts davon verbraucht ist).
  *  3. Keine Zahlung: Die Verwaltung storniert die Bestellung – die Rechnung wird ausgebucht. Gemahnt wird eine Bestellung nicht.
+ *
+ * Paperless (wie bei Hallenrechnungen, Kontext „Hallenrechnung“ – Dokumenttyp, Speicherpfad, Korrespondent, Felder Betrag und
+ * DOKID): Die Rechnung wird direkt nach der Bestellung gedruckt und abgelegt (rechnungAblegen); beim Zahlungseingang verknüpft
+ * die FI-Zuordnung das Dokument und meldet Belegnummer und SAP – keine neue Version. Storno: Begründung als Notiz am Dokument,
+ * Feld „SAP“ = true, damit es nicht mehr als offener Beleg vorgeschlagen wird (stornoMelden).
  */
 
 export interface Bestellwunsch { art: 'WERT' | 'STUNDEN'; wert?: number | null; fuer?: string | null; von?: string | null; widmung?: string | null; fuer_mich?: boolean }
@@ -98,4 +104,38 @@ export async function bestellungOffen(tx: Db, rgnr: string): Promise<void> {
                          from tco.gs_gutscheine g where rgnr_txt = ${rgnr} and status in ('AUSGESTELLT', 'EINGELOEST')`;
   if (!g || g.n > 0) return;
   await tx`update tco.gs_gutscheine set status = 'BESTELLT', bezahlt_am = null, inhaber = null, eingeloest_am = null, eingeloest_von = null where id = ${g.id}`;
+}
+
+/**
+ * Rechnung im Hintergrund drucken und in Paperless ablegen – wie eine Hallenrechnung (rechnungDrucken: Kontext „Hallenrechnung“,
+ * Felder Betrag und DOKID, Dokumentnummer an der Rechnung). Scheitert Paperless, bleibt die Bestellung gültig; die Rechnung lässt
+ * sich dann unter Hallenrechnungen erneut drucken. Liefert Warnungen.
+ */
+export async function rechnungAblegen(db: Db, rgnr: string, w: Schreiber, v?: Verein): Promise<string[]> {
+  try {
+    const r = await rechnungDrucken(db, v ?? await vereinLesen(db), rgnr, w);
+    return r.docId || !plAktiv(v ?? await vereinLesen(db)) ? r.warnungen : [...r.warnungen, r.message];
+  } catch (e) {
+    return [`Rechnung ${rgnr} nicht nach Paperless übertragen (unter Hallenrechnungen erneut drucken): ${(e as Error).message}`];
+  }
+}
+
+/**
+ * Gutschein mit Rechnung im Hintergrund storniert: Begründung als Notiz am Paperless-Dokument der Rechnung und Feld „SAP“ = true
+ * (kein Vorschlag mehr als offener Beleg). Ohne Rechnung bzw. ohne Dokument nichts zu tun. Liefert Warnungen.
+ */
+export async function stornoMelden(db: Db, id: number, grund: string, wer: string): Promise<string[]> {
+  const [g] = await db`select g.nummer, g.rgnr_txt, k.doknr from tco.gs_gutscheine g join tco.rgkopf k on k.rgnr_txt = g.rgnr_txt where g.id = ${id}`;
+  if (!g?.doknr) return [];
+  const v = await vereinLesen(db);
+  if (!plAktiv(v)) return [];
+  const warn: string[] = [];
+  const n = await paperlessNotiz(v, g.doknr, `Gutschein ${g.nummer} storniert am ${heute().split('-').reverse().join('.')} durch ${wer}. Begründung: ${grund.trim()}`);
+  if (n) warn.push(n);
+  try {
+    warn.push(...(await paperless(v).metadatenSetzen(Number(g.doknr), { customFields: { [v.fi_feld_sap]: true as never } })));
+  } catch (e) {
+    warn.push(`Paperless-Feld „${v.fi_feld_sap}“ nicht gesetzt: ${(e as Error).message}`);
+  }
+  return warn;
 }
