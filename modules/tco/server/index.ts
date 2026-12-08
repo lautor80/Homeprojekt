@@ -280,6 +280,8 @@ const tco: ServerModule = {
       text: 'Projekt: eigene, unbezahlte Arbeitsstunden auf Projekte melden, in denen das eigene Mitglied eingeplant ist (oder die für alle offen sind); eigene Meldungen ansehen und zurückziehen' },
     { area: 'Mein Bereich', app: 'Meine Arbeitsstunden', id: P_AS.melden,
       text: 'Eigene Pflicht-Arbeitsstunden: Stand des Jahres sehen (Soll, geleistet, Fehlstunden, voraussichtlicher Betrag), eigene Stunden melden und unbestätigte Meldungen zurückziehen (nur das dem Benutzer zugeordnete Mitglied)' },
+    { area: 'Mein Bereich', app: 'Meine Aufgaben', id: P_VS.helfer,
+      text: 'Helfer für Vorstandsaufgaben: in „Meine Aufgaben“ nur die eigenen Checklistenschritte aus dem Themenparkplatz sehen (Titel und freigegebene Kurzinfo des Themas, mit Helfern geteilte Anmerkungen), Status setzen (in Arbeit, erledigt), Anmerkungen schreiben und Dateien anhängen – nur das dem Benutzer zugeordnete Mitglied. Vorstandsmitglieder mit „Vorstandssitzungen ansehen“ nutzen die App ohne dieses Recht' },
     { area: 'Mein Bereich', app: 'Schaden melden', id: P_IH.melden, text: 'Schäden an der Anlage melden (mit Fotos, auch per QR-Code an der Anlage) und den Stand der eigenen Meldungen sehen' },
     { area: 'Mein Bereich', app: 'Mannschaftsmeldung', id: P_MM.melden, text: 'An der Mannschaftsmeldung teilnehmen: je Mannschaft (Altersklasse) fest, Ersatz oder nicht angeben – für sich und die eigene Familie, solange die Abfrage offen ist' },
     { area: 'Mein Bereich', app: 'Trainingsplan', id: P_TP.display, text: 'Freigegebene Trainingspläne des Jugendtrainings ansehen und als PDF herunterladen: Jahreskalender mit Schulferien, Feiertagen und Sonderterminen' },

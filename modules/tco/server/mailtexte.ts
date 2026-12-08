@@ -86,6 +86,14 @@ const unterlage = (art: '' | '1' | '2' | '3' | '4' | '5', name: string, wann: st
   standard: (v) => unterlagenText(v, art, '{Vorname}', [], '{Unterlagen}'),
 });
 
+/** Platzhalter der E-Mails zu Aufgaben aus dem Themenparkplatz (Zuweisung, Erinnerung) */
+const AUFGABE_PLATZHALTER: Record<string, string> = {
+  Vorname: 'Vorname des Verantwortlichen', Schritt: 'Titel des Schritts', Thema: 'Titel des Themas', Termin: 'Termin (TT.MM.JJJJ) oder „ohne Termin“',
+  Beschreibung: 'Beschreibung des Schritts', Info: 'Kurzinfo zum Thema für Helfer', Betreuer: 'wer die Aufgabe zugewiesen hat (Vorstand)',
+  Zugang: 'Weg zur Aufgabe: mit Portalzugang „Meine Aufgaben“ plus persönlicher Link als Rückfallweg, sonst nur der Link',
+  Link: 'persönlicher Link (ohne Anmeldung)',
+};
+
 export const MAILTEXTE: MailtextDef[] = [
   // (Namen und Standardtexte bewusst erst beim Aufruf ermittelt – das Verzeichnis hängt an keinem Ladezeitpunkt anderer Dateien)
   unterlage('1', 'Aufnahmebestätigung', 'Mitglieder → Unterlagen versenden; Übernahme eines Mitgliedsantrags'),
@@ -258,6 +266,39 @@ export const MAILTEXTE: MailtextDef[] = [
       betreff: `${v.name}: Ihre Zuwendungsbestätigung {Jahr}`,
       text: 'Guten Tag {Name},\n\nherzlichen Dank für Ihre Spende. Im Anhang erhalten Sie die Zuwendungsbestätigung {Nummer} ({Art}) über {Betrag} zur Vorlage beim Finanzamt.\n\n'
         + `Bitte bewahren Sie die Bestätigung auf; das Finanzamt kann sie anfordern.\n\nViele Grüße\n${v.ansprechpartner || v.name}`,
+    }),
+  },
+  // ---- Vorstand: Aufgaben aus dem Themenparkplatz (vorstand/schritte-routes.ts)
+  {
+    schluessel: 'vorstand.aufgabe.zugewiesen', bereich: 'Vorstand', name: 'Aufgabe zugewiesen',
+    wann: 'Vorstandssitzungen → Thema → Schritt anlegen bzw. neuer Verantwortlicher (mit „benachrichtigen“) oder „Benachrichtigen“ am Schritt',
+    platzhalter: AUFGABE_PLATZHALTER, pflicht: ['Zugang'],
+    standard: (v) => ({
+      betreff: `${v.name}: Aufgabe „{Schritt}“`,
+      text: 'Hallo {Vorname},\n\nfür das Thema „{Thema}“ übernimmst du eine Aufgabe für den Vorstand:\n\n{Schritt}\nTermin: {Termin}\n\n{Beschreibung}\n\n{Info}\n\n'
+        + 'Hier siehst du die Aufgabe, kannst den Stand melden und eine Anmerkung schreiben:\n{Zugang}\n\nBei Fragen hilft dir {Betreuer}.\n\n'
+        + `Vielen Dank!\n${v.name}`,
+    }),
+  },
+  {
+    schluessel: 'vorstand.aufgabe.erinnerung', bereich: 'Vorstand', name: 'Erinnerung an eine Aufgabe',
+    wann: 'Job „Erinnerung an Aufgaben aus dem Themenparkplatz“: Termin in höchstens drei Tagen oder überschritten (überfällig mit Kopie an den Betreuer)',
+    platzhalter: AUFGABE_PLATZHALTER, pflicht: ['Zugang'],
+    standard: (v) => ({
+      betreff: `${v.name}: Erinnerung – „{Schritt}“ bis {Termin}`,
+      text: 'Hallo {Vorname},\n\nkurze Erinnerung an deine Aufgabe „{Schritt}“ (Thema „{Thema}“), Termin {Termin}.\n\n'
+        + 'Ist sie schon erledigt? Dann melde es bitte kurz – sonst gern eine Anmerkung zum Stand:\n{Zugang}\n\nBei Fragen hilft dir {Betreuer}.\n\n'
+        + `Viele Grüße\n${v.name}`,
+    }),
+  },
+  {
+    schluessel: 'vorstand.aufgabe.erledigt', bereich: 'Vorstand', name: 'Aufgabe erledigt (an den Betreuer)',
+    wann: 'der Verantwortliche meldet einen Schritt über „Meine Aufgaben“ oder seinen Link als erledigt',
+    platzhalter: { Schritt: 'Titel des Schritts', Thema: 'Titel des Themas', Verantwortlich: 'wer die Aufgabe hatte', Termin: 'Termin (TT.MM.JJJJ)', Status: 'neuer Stand', Link: 'Absprung zu den Aufgaben im Portal' },
+    standard: (v) => ({
+      betreff: `${v.name}: erledigt – „{Schritt}“`,
+      text: 'Hallo,\n\n{Verantwortlich} hat die Aufgabe „{Schritt}“ (Thema „{Thema}“, Termin {Termin}) als {Status} gemeldet.\n\n'
+        + 'Verlauf und Anmerkungen stehen beim Thema: {Link}\n\n' + `${v.name}`,
     }),
   },
   rahmen('schluessel.rahmen', 'Hallenschlüssel', 'Hallenschlüssel: Benachrichtigungen an Mitglied und Schlüsselwart zu Antrag, Ausgabe und Rückgabe'),

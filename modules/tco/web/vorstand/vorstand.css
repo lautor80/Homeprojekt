@@ -385,3 +385,42 @@
 /* „Zur Folie“ an einer Kachel/Karte im Raster: Rahmen und Karte füllen die Zelle (gleich hohe Kacheln) */
 .portal-vs__zf-rahmen--fuellen { display: flex; flex-direction: column; }
 .portal-vs__zf-rahmen--fuellen > .portal-section { flex: 1 1 auto; }
+
+/* Themenparkplatz: Anmerkungen (unveränderlicher Verlauf) */
+.portal-vs__anm { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+.portal-vs__anm-neu { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem; border-radius: var(--sapElement_BorderCornerRadius, 0.5rem); background: var(--sapList_HeaderBackground); }
+.portal-vs__anm-neu ui5-textarea { width: 100%; }
+.portal-vs__anm-zeile { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.portal-vs__anm-bezug { display: flex; align-items: center; gap: 0.4rem; font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); }
+.portal-vs__anm-kopf { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.portal-vs__anm-eintrag { border-left: 3px solid var(--sapList_BorderColor); padding: 0.25rem 0 0.25rem 0.6rem; }
+.portal-vs__anm-eintrag > header { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; font-size: var(--sapFontSmallSize, 0.75rem); }
+.portal-vs__anm-eintrag--notiz { border-left-color: var(--sapBrandColor); }
+.portal-vs__anm-eintrag--korrektur { border-left-color: var(--sapInformativeColor); }
+.portal-vs__anm-eintrag--system { opacity: 0.8; }
+.portal-vs__anm-eintrag--system .portal-vs__anm-text { font-style: italic; color: var(--sapContent_LabelColor); }
+.portal-vs__anm-eintrag--zurueck .portal-vs__anm-text { text-decoration: line-through; color: var(--sapContent_LabelColor); }
+.portal-vs__anm-text { white-space: pre-wrap; line-height: 1.35; margin-top: 0.15rem; }
+.portal-vs__anm-icon { width: 0.875rem; height: 0.875rem; color: var(--sapContent_IconColor); }
+
+/* Themenparkplatz: Checklistenschritte (Aufgaben) */
+.portal-vs__schritte { display: flex; flex-direction: column; gap: 0.35rem; width: 100%; }
+.portal-vs__schritt { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.25rem 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid var(--sapList_BorderColor); }
+.portal-vs__schritt--zu { opacity: 0.7; }
+.portal-vs__schritt-status { min-width: 5.5rem; padding-top: 0.1rem; }
+.portal-vs__schritt-info { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.portal-vs__schritt-mehr { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.25rem; }
+.portal-vs__schritt-knoepfe { display: flex; flex-wrap: wrap; gap: 0; margin-left: auto; }
+.portal-vs__wer { display: inline-flex; align-items: center; gap: 0.25rem; }
+.portal-vs__wer ui5-icon { width: 0.875rem; height: 0.875rem; }
+.portal-vs__treffer { display: flex; flex-direction: column; gap: 0.15rem; }
+.portal-vs__fortschritt { display: inline-flex; align-items: center; gap: 0.4rem; }
+.portal-vs__fbalken { display: inline-block; width: 3.5rem; height: 0.4rem; border-radius: 0.2rem; background: var(--sapList_BorderColor); overflow: hidden; }
+.portal-vs__fbalken > span { display: block; height: 100%; background: var(--sapPositiveColor); }
+.portal-vs__zwischen { font-size: var(--sapFontSize, 0.875rem); font-weight: 600; margin: 0.75rem 0 0.25rem; color: var(--sapContent_LabelColor); }
+
+/* Meine Aufgaben und öffentlicher Link */
+.portal-vs__aufgabe { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; margin-bottom: 0.75rem; border: 1px solid var(--sapList_BorderColor);
+  border-radius: var(--sapElement_BorderCornerRadius, 0.5rem); background: var(--sapGroup_ContentBackground); }
+.portal-vs__aufgabe--ziel { border-color: var(--sapBrandColor); box-shadow: 0 0 0 2px var(--sapBrandColor); }
+.portal-vs__aufgabe-kopf { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; align-items: center; }

@@ -10,6 +10,8 @@ Stand: geparkt · eingeplant (Tagesordnungspunkt offen) · besprochen (Punkt abg
 
 Ein vertagter oder gelöschter Punkt gibt das Thema ebenso frei. Neue Sitzung mit *Tagesordnung vorschlagen*: vertagte Parkplatz-Themen der Vorsitzung und alle passenden Themen werden gleich eingeplant. Rechte: einreichen und eigene Themen ändern, abschließen, löschen mit `tco.vorstand:display`; fremde Themen ändern sowie zuordnen und parken mit `tco.vorstand:edit`; löschen nur, solange das Thema nie in einer Sitzung war. Änderungsbelege unter `VS_THEMA`. Tests `tco_vorstand_themen_regeln.test.ts`, `tco_vorstand.test.ts`.
 
+**Anmerkungen, Checklistenschritte und Helfer:** unveränderlicher Verlauf je Thema (Zeitstempel und Name vom Portal, Hash-Kette), Schritte mit Verantwortlichem, Termin und Status als Aufgaben, Rolle „Helfer“ mit *Meine Aufgaben* und persönlichem Link – siehe [vorstand-anmerkungen-und-schritte.md](vorstand-anmerkungen-und-schritte.md).
+
 **Übersicht und Dialog:** Das Feld *Thema* im Dialog nimmt die ganze Breite ein; die Themenübersicht hat höhere Zeilen (88 px, `THEMEN_ZEILENHOEHE`), damit Titel, Beschreibung und Stand mit Sitzung lesbar bleiben (Test `tco_vorstand_themen_layout.test.ts`).
 
 **Kopfzeile fixiert:** In der Sitzung steht die Kopfzeile „Tagesordnung und Protokoll“ mit *Aus dem Parkplatz* und *+ Tagesordnungspunkt* unter dem Seitentitel fest; nur die Tagesordnungspunkte rollen in einem eigenen Rahmen (`portal-vs__agenda`, Höhe des Seitentitels gemessen; schmal oder sehr niedrig wie bisher mit der Seite).

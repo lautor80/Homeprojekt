@@ -246,6 +246,27 @@ export const TCO_JOBS: JobDef[] = [
       return e.text;
     },
   },
+  {
+    id: 'tco.vorstand.erinnerung',
+    text: 'Erinnerung an Aufgaben aus dem Themenparkplatz',
+    beschreibung: 'Erinnert die Verantwortlichen offener Checklistenschritte per E-Mail, wenn der Termin in höchstens drei Tagen ist oder schon '
+      + 'vorbei – je Schritt höchstens einmal in sieben Tagen. Bei überfälligen Schritten geht eine Kopie an den Betreuer aus dem Vorstand. '
+      + 'Die E-Mail nennt den Weg über „Meine Aufgaben“ (mit Portalzugang) und immer auch den persönlichen Link. Externe bekommen nichts.',
+    bereich: 'Vorstand → Vorstandssitzungen',
+    standardPlan: { art: 'taeglich', uhrzeit: '17:10', wochentage: [] },
+    recht: 'tco.vorstand:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Vorstandssitzungen'));
+      if (aus) return aus;
+      const { erinnerungenSenden } = await import('./vorstand/schritte-routes.js');
+      const log = protokoll(ctx);
+      const r = await erinnerungenSenden({ name: ctx.von.name, userId: ctx.von.id }, log);
+      log.ende();
+      if (!r.faellig) return nichts(ctx, 'Keine Aufgabe ist fällig.');
+      for (const h of r.hinweise) ctx.log(h, 'warnung');
+      return `${n(r.faellig, 'Aufgabe', 'Aufgaben')} fällig, ${n(r.gesendet, 'Erinnerung', 'Erinnerungen')} gesendet.`;
+    },
+  },
   // ---------------------------------------------------------------- Stapelfunktionen, bisher nur per Knopf (Vorgabe: nicht eingeplant)
   {
     id: 'tco.jt.ferien',

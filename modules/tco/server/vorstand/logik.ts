@@ -21,7 +21,7 @@ import {
   verantwortlicheAnzeigen, verlaufTeilen, type Art, type Ergebnis, type Person, type Reihe, type Status, type Teilnahme,
 } from './regeln.js';
 
-export const P_VS = { display: 'tco.vorstand:display', edit: 'tco.vorstand:edit', approve: 'tco.vorstand:approve', folie: 'tco.vorstand:folie' };
+export const P_VS = { display: 'tco.vorstand:display', edit: 'tco.vorstand:edit', approve: 'tco.vorstand:approve', folie: 'tco.vorstand:folie', helfer: 'tco.vorstand:helfer' };
 
 /** Anlagen: je Datei und je Sitzung zusammen */
 export const ANLAGE_MAX = 15 * 1024 * 1024;

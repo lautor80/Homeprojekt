@@ -55,6 +55,12 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
     routen: ['GET /schluessel/quittung', 'POST /schluessel/quittung'],
   },
 
+  {
+    id: 'tco.vorstand.aufgabenlink', app: 'Vorstandssitzungen', text: 'Persönlicher Link für Aufgaben', seite: '/aufgabe', nurMitApp: true,
+    beschreibung: 'Öffentliche Seite /aufgabe: Verantwortliche eines Checklistenschritts aus dem Themenparkplatz sehen ihre Aufgabe über den zugesandten Link, melden den Stand und schreiben eine Anmerkung – auch ohne Portalzugang.',
+    routen: ['GET /vorstand/aufgabe', 'POST /vorstand/aufgabe'],
+  },
+
   // ---------------------------------------------------------------- Funktionen innerhalb der Apps
   {
     id: 'tco.vorstand.folie', app: 'Vorstandssitzungen', text: 'Folien in Sitzungen',

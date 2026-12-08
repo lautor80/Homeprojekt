@@ -15,10 +15,11 @@ import { toast } from '@core/toast';
 import { dat, dateiLesen } from '../util';
 import {
   abstimmung, ART_TEXT, istGv, STAND_STATE, STAND_TEXT, STATUS_STATE, tagIso, uhrzeit, VS, wahljahr,
-  type Art, type AufgabeZeile, type BeschlussZeile, type SitzungZeile, type Uebersicht,
+  type Art, type AufgabeZeile, type BeschlussZeile, type Schritt, type SitzungZeile, type Uebersicht,
 } from './typen';
 import { FormatText } from './FormatText';
-import { ThemenParkplatz } from './Themen';
+import { ThemaDialog, ThemenParkplatz } from './Themen';
+import { SchritteTabelle } from './SchritteTabelle';
 import './vorstand.css';
 
 /**
@@ -37,6 +38,8 @@ export function Vorstand() {
   const [d, setD] = useState<Uebersicht | null>(null);
   const [beschluesse, setBeschluesse] = useState<BeschlussZeile[] | null>(null);
   const [aufgaben, setAufgaben] = useState<AufgabeZeile[] | null>(null);
+  const [schritte, setSchritte] = useState<Schritt[] | null>(null);
+  const [thema, setThema] = useState<number | null>(null);
   const [nurOffen, setNurOffen] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [neu, setNeu] = useState(false);
@@ -57,7 +60,8 @@ export function Vorstand() {
   useEffect(() => {
     if (tab === 'beschluesse') api.get<{ beschluesse: BeschlussZeile[] }>(`${VS}/beschluesse${qs({ jahr: jahr ?? undefined, suche: suche.trim() || undefined })}`).then((r) => setBeschluesse(r.beschluesse)).catch((e) => setError(e.message));
   }, [tab, jahr, suche]);
-  const aufgabenLaden = useCallback(() => api.get<{ aufgaben: AufgabeZeile[] }>(`${VS}/aufgaben${qs({ offen: nurOffen ? 1 : 0 })}`).then((r) => setAufgaben(r.aufgaben)).catch((e) => setError(e.message)), [nurOffen]);
+  const aufgabenLaden = useCallback(() => api.get<{ aufgaben: AufgabeZeile[]; schritte: Schritt[] }>(`${VS}/aufgaben${qs({ offen: nurOffen ? 1 : 0 })}`)
+    .then((r) => { setAufgaben(r.aufgaben); setSchritte(r.schritte); }).catch((e) => setError(e.message)), [nurOffen]);
   useEffect(() => { if (tab === 'aufgaben') aufgabenLaden(); }, [tab, aufgabenLaden]);
 
   const setTab = (t: string) => { const p = new URLSearchParams(params); p.set('tab', t); setParams(p, { replace: true }); };
@@ -141,7 +145,11 @@ export function Vorstand() {
                 : <span className="portal-vs__kwert">–</span>}
             </div>
             <div className="portal-vs__kachel"><span className="portal-vs__klabel">Protokolle im Entwurf</span><span className="portal-vs__kwert">{d.sitzungen.filter((s) => s.status === 'ENTWURF').length}</span></div>
-            <div className="portal-vs__kachel"><span className="portal-vs__klabel">Offene Aufgaben</span><span className="portal-vs__kwert">{d.sitzungen.reduce((n, s) => n + s.aufgaben_offen, 0)}</span></div>
+            <button type="button" className="portal-vs__kachel portal-vs__kachel--knopf" onClick={() => setTab('aufgaben')} title="Aufgaben öffnen">
+              <span className="portal-vs__klabel">Offene Aufgaben</span>
+              <span className="portal-vs__kwert">{d.sitzungen.reduce((n, s) => n + s.aufgaben_offen, 0) + d.schritte.offen}</span>
+              <span className="portal-muted">{d.schritte.ueberfaellig ? `${d.schritte.ueberfaellig} Schritt${d.schritte.ueberfaellig === 1 ? '' : 'e'} überfällig` : 'aus Protokollen und Themen'}</span>
+            </button>
             <div className="portal-vs__kachel"><span className="portal-vs__klabel">Beschlüsse{jahr ? ` ${jahr}` : ''}</span><span className="portal-vs__kwert">{d.sitzungen.reduce((n, s) => n + s.beschluesse, 0)}</span></div>
             <ParkplatzKachel z={d.themen} onClick={() => setTab('themen')} />
           </div>
@@ -164,11 +172,17 @@ export function Vorstand() {
             <Tab data-key="aufgaben" text="Aufgaben" icon="task" selected={tab === 'aufgaben'}>
               <Section flush plain>
                 <div className="portal-vs__filter"><CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} /></div>
+                <h3 className="portal-vs__zwischen">Aus dem Themenparkplatz (Checklistenschritte)</h3>
+                {!schritte ? <BusyIndicator active /> : <SchritteTabelle schritte={schritte} pflege={d.pflege} onThema={setThema} onGeaendert={() => { aufgabenLaden(); laden(); }} onFehler={setError} />}
+                <h3 className="portal-vs__zwischen">Aus Protokollen</h3>
                 {!aufgaben ? <BusyIndicator active /> : <ResponsiveTable columns={aSpalten} data={aufgaben} noDataText="Keine Aufgaben." visibleRows={Math.min(Math.max(aufgaben.length, 3), 25)} />}
               </Section>
             </Tab>
           </TabContainer>
         </>
+      )}
+      {thema !== null && d && (
+        <ThemaDialog id={thema} daten={{ vorstand: d.vorstand.map((m) => m.name), ich: '', pflege: d.pflege }} onClose={() => setThema(null)} onGeaendert={() => { aufgabenLaden(); laden(); }} />
       )}
       {neu && d && <NeueSitzung d={d} onClose={() => setNeu(false)} onFertig={(id) => navigate(`/tco/vorstand/${id}`)} />}
       {einst && d && <GruppeDialog d={d} onClose={() => setEinst(false)} onFertig={() => { setEinst(false); laden(); }} />}

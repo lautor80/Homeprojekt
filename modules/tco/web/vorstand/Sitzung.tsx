@@ -21,7 +21,9 @@ import {
   type Art, type Eintrag, type EventWahl, type SitzungDetail, type Status, type Teilnahme, type Top, type Uebersicht,
 } from './typen';
 import { FormatEditor, FormatText } from './FormatText';
-import { ThemenAuswahlDialog, ThemenInSitzung, TopParkenDialog } from './Themen';
+import { ThemaDialog, ThemenAuswahlDialog, ThemenInSitzung, TopParkenDialog } from './Themen';
+import { SchrittDialog } from './ThemaAufgaben';
+import { OffeneSchritteAbschnitt } from './SchritteTabelle';
 import { TopVerlauf, VerkettenDialog } from './Verlauf';
 import { SitzungZusatz } from './Generalversammlung';
 import { AnwesenheitAbschnitt } from './Anwesenheit';
@@ -72,6 +74,9 @@ export function Sitzung() {
   const [parkTop, setParkTop] = useState<Top | null>(null);
   /** Verlauf: Tagesordnungspunkt mit einem Punkt einer anderen Sitzung verketten */
   const [verketten, setVerketten] = useState<number | null>(null);
+  /** Checklistenschritt (Aufgabe) aus einem Tagesordnungspunkt bzw. Beschluss anlegen; Thema öffnen */
+  const [schritt, setSchritt] = useState<{ top: number; eintrag: number | null; titel: string; verantwortlich: string | null } | null>(null);
+  const [thema, setThema] = useState<number | null>(null);
   /** Folien (Eintragsart FOLIE): Pflegemaske (neu bzw. bearbeiten) und Voransicht einer gesicherten Folie */
   const [folieDlg, setFolieDlg] = useState<{ top: Top; eintrag?: Eintrag } | null>(null);
   const [folieSicht, setFolieSicht] = useState<{ e: Eintrag; nr: number } | null>(null);
@@ -300,6 +305,8 @@ export function Sitzung() {
 
           {/* ---- Themenparkplatz: Vorschläge (Sitzung im Zeitraum) und weitere geparkte Themen */}
           {s.status !== 'FREIGEGEBEN' && !istGv(s.art) && <ThemenInSitzung s={s} rw={rw} stand={s.geaendert_am} onGeaendert={laden} />}
+          {/* ---- offene Checklistenschritte aller Themen: stehen in jeder (nicht freigegebenen) Sitzung auf dem Tisch */}
+          {s.status !== 'FREIGEGEBEN' && !istGv(s.art) && <OffeneSchritteAbschnitt stand={s.geaendert_am} onThema={setThema} />}
         </div>
 
         {/* ---- Tagesordnung und Protokoll */}
@@ -390,6 +397,10 @@ export function Sitzung() {
                     {e.art === 'AUFGABE' && darfFolie && istPraesentation(e.verantwortlich) && (
                       <Button design="Transparent" icon="ppt-attachment" tooltip="Folie generieren" disabled={busy} onClick={() => folie(t)} />
                     )}
+                    {e.art === 'BESCHLUSS' && s.pflege && (
+                      <Button design="Transparent" icon="task" tooltip="Aufgabe (Checklistenschritt) zu diesem Beschluss anlegen – mit Verantwortlichem, Termin und Erinnerung"
+                              onClick={() => setSchritt({ top: t.id, eintrag: e.id, titel: '', verantwortlich: t.verantwortlich })} />
+                    )}
                     {e.art === 'AUFGABE' && s.pflege && (
                       <Button design="Transparent" icon={e.erledigt_am ? 'undo' : 'accept'} tooltip={e.erledigt_am ? 'wieder öffnen' : 'erledigt'}
                               onClick={() => tun(() => api.post(`${VS}/aufgaben/${e.id}/erledigt`, { erledigt: !e.erledigt_am }))} />
@@ -405,6 +416,9 @@ export function Sitzung() {
                   <div className="portal-vs__tfuss">
                     <Button design="Transparent" icon="add" onClick={() => eintragNeu(t, 'BESCHLUSS')}>Beschluss</Button>
                     <Button design="Transparent" icon="add" onClick={() => eintragNeu(t, 'AUFGABE')}>Aufgabe</Button>
+                    <Button design="Transparent" icon="task" tooltip="Checklistenschritt zum Thema des Punkts: Verantwortlicher (auch Helfer), Termin, Link und Erinnerung"
+                            onClick={() => setSchritt({ top: t.id, eintrag: null, titel: '', verantwortlich: t.verantwortlich })}>Schritt</Button>
+                    {t.thema_id && <Button design="Transparent" icon="bookmark" tooltip="Thema mit Schritten und Anmerkungen öffnen" onClick={() => setThema(t.thema_id)}>Thema</Button>}
                     <Button design="Transparent" icon="add" onClick={() => eintragNeu(t, 'INFO')}>Info</Button>
                     {darfFolie && <Button design="Transparent" icon="add" tooltip="Folie für die Präsentation in der Sitzung (PowerPoint)" onClick={() => setFolieDlg({ top: t })}>Folie</Button>}
                     <Button design="Transparent" icon="attachment" onClick={() => anlageWaehlen(t.id)}>Anlage</Button>
@@ -547,6 +561,13 @@ export function Sitzung() {
         </Dialog>
       )}
       {verketten && <VerkettenDialog ziel={{ top: verketten }} onClose={() => setVerketten(null)} onFertig={() => { setVerketten(null); laden(); }} />}
+      {schritt && (
+        <SchrittDialog ziel={{ top: schritt.top, eintrag: schritt.eintrag }} schritt={null} onClose={() => setSchritt(null)} onFertig={() => { setSchritt(null); laden(); }} />
+      )}
+      {thema !== null && s && (
+        <ThemaDialog id={thema} daten={{ vorstand: s.teilnehmer.filter((x) => x.art === 'VORSTAND').map((x) => x.name), ich: '', pflege: s.pflege }}
+                     onClose={() => setThema(null)} onGeaendert={laden} />
+      )}
       <ConfirmDialog open={!!frage} title={frage?.titel ?? ''} text={frage?.text ?? ''} askReason={frage?.grund} danger={frage?.danger}
                      confirmText={frage?.danger ? 'Löschen' : 'OK'} onCancel={() => setFrage(null)}
                      onConfirm={async (g) => { const f = frage; setFrage(null); try { await f?.tun(g); } catch (e) { setError((e as Error).message); } }} />
