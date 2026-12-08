@@ -47,7 +47,7 @@ test('Produkte: lesen, ändern, neuer Preis, anlegen, beenden', async () => {
   await a('POST', '/api/auth/login', { username: 'admin', password: 'geheim-geheim' });
   let r = await a('GET', P);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body.produkte.map((p: any) => [p.prod_key, p.bereich, p.aktuell]), [['001', 'HALLE', true], ['101', 'GETRAENK', true], ['201', 'SPEISE', true]]);
+  assert.deepEqual(r.body.produkte.map((p: any) => [p.prod_key, p.bereich, p.aktuell]), [['001', 'HALLE', true], ['101', 'GETRAENK', true], ['201', 'SPEISE', true], ['400', 'ANDERE', true]], 'mit dem Produkt „Zehnerkarte“ (Migration 157)');
   assert.ok(r.body.konten.some((k: any) => k.konto === '8005'));
   assert.ok(!r.body.konten.some((k: any) => k.konto === '1200'), 'keine Bankkonten als Erlöskonto');
 
@@ -84,7 +84,7 @@ test('Produkte: lesen, ändern, neuer Preis, anlegen, beenden', async () => {
   r = await a('POST', P, { bereich: 'HALLE', ab: heute(), text: 'Neu', preis: 3 });
   assert.equal(r.status, 400);
   r = await a('POST', P, { bereich: 'ANDERE', ab: heute(), text: 'Vereinsshirt', preis: 15 });
-  assert.equal(r.body.prod_key, '400');
+  assert.equal(r.body.prod_key, '401', 'nach der Zehnerkarte (400)');
 
   // Beenden: ab morgen nicht mehr gültig
   r = await a('POST', `${P}/201/beenden`, { ab: plus(1) });

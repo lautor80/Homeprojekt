@@ -97,6 +97,13 @@ export async function loadUser(userId: string): Promise<AuthUser | null> {
   };
 }
 
+/**
+ * Eingänge von außen ohne Sitzung und ohne CSRF-Header: POST auf /api/m/<modul>/…/webhook/<name>. Solche Routen dürfen keinem
+ * mitgeschickten Inhalt trauen (der Absender ist nicht angemeldet) – sie nehmen ihn nur als Anstoß, z. B. den Stand einer
+ * Zahlung beim Anbieter selbst abzufragen.
+ */
+export const WEBHOOK_PFAD = /^\/api\/m\/[a-z0-9_]+\/(?:[a-z0-9_-]+\/)*webhook\/[a-z0-9_-]+$/i;
+
 /** Plugin: Sitzung auflösen, CSRF-Schutz, Hilfsfunktionen. */
 export function registerAuth(app: FastifyInstance): void {
   app.decorateRequest('user', null);
@@ -106,6 +113,9 @@ export function registerAuth(app: FastifyInstance): void {
     req.user = null;
     req.sitzung = null;
     if (!req.url.startsWith('/api/')) return;
+    // Webhooks von Zahlungsanbietern (z. B. /api/m/tco/zahlung/webhook/sumup): ohne Sitzung und ohne CSRF-Header – sie lösen
+    // nur eine Abfrage beim Anbieter aus und tragen selbst nichts ein (siehe WEBHOOK_PFAD)
+    if (req.method === 'POST' && WEBHOOK_PFAD.test(req.url.split('?')[0])) return;
 
     // API-Schlüssel: kein Cookie, daher kein CSRF-Risiko; nur Modul-Schnittstellen
     const authz = req.headers.authorization;

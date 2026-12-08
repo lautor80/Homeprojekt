@@ -4,6 +4,8 @@ import type { WebModule } from '@core/platform';
 import { ZahlartWaechter } from './halle/ZahlartWaechter';
 import { MailtexteKapitel } from './einstellungen/Mailtexte';
 import { Kontenfindung } from './einstellungen/Kontenfindung';
+import { OnlineZahlungKapitel } from './zahlung/OnlineZahlung';
+import { ZahlungErgebnis } from './zahlung/ZahlungErgebnis';
 import { ImportTab, VereinFinanzen, VereinFiPaperless, VereinHalle, VereinLogo, VereinTab, ZuVereinEinstellungen } from './Stammdaten';
 import { GlaeubigerKapitel, Sollstellung } from './soll/Sollstellung';
 import { Clubhaus, ClubhausKapitel, ClubhausPaperless } from './clubhaus/Clubhaus';
@@ -174,7 +176,9 @@ const mod: WebModule = {
     { id: 'tennishalle', text: 'Tennishalle', icon: 'building', permission: 'tco.stammdaten:edit', component: VereinHalle },
     { id: 'finanzen', text: 'Finanzen', icon: 'loan', permission: 'tco.stammdaten:edit', component: VereinFinanzen },
     // Übersicht über alle Kapitel: welcher Vorgang bebucht welches Konto (#232, E4)
-    { id: 'kontenfindung', text: 'Kontenfindung', icon: 'accounting-document-verification', permission: 'tco.stammdaten:edit|tco.soll:glaeubiger|tco.clubhaus:display|tco.verzehr:display|tco.schluessel:admin', component: Kontenfindung },
+    { id: 'kontenfindung', text: 'Kontenfindung', icon: 'accounting-document-verification', permission: 'tco.stammdaten:edit|tco.soll:glaeubiger|tco.clubhaus:display|tco.verzehr:display|tco.schluessel:admin|tco.gutschein:display|tco.onlinezahlung:admin', component: Kontenfindung },
+    // Online-Zahlung (SumUp, PayPal): Anbieter, Verrechnungskonten, Ziele – und die Übersicht der Zahlversuche mit Klärungsfällen
+    { id: 'onlinezahlung', text: 'Online-Zahlung', icon: 'credit-card', permission: 'tco.onlinezahlung:display|tco.onlinezahlung:admin', component: OnlineZahlungKapitel },
     { id: 'haushalt', text: 'Haushaltsplan', icon: 'expense-report', permission: 'tco.haushalt:admin', component: HaushaltKapitel },
     { id: 'beitragseinzug', text: 'Beitragseinzug', icon: 'money-bills', permission: 'tco.soll:glaeubiger', component: GlaeubigerKapitel },
     { id: 'hallenschluessel', text: 'Hallenschlüssel', icon: 'key', permission: 'tco.schluessel:admin', component: SchluesselKapitel },
@@ -429,6 +433,8 @@ const mod: WebModule = {
     { pfad: '/registrierung-bestaetigen', component: RegistrierungBestaetigen },
     { pfad: '/einladung', component: Einladung },
     { pfad: '/schluessel-quittung', component: SchluesselQuittung },
+    // Rückkehr von der Bezahlseite (SumUp, PayPal) – auch ohne gültige Sitzung
+    { pfad: '/zahlung-ergebnis', component: ZahlungErgebnis },
     { pfad: '/turnier', component: TurnierAnmeldung },
     { pfad: '/turnier-live', component: TurnierLive },
     { pfad: '/turnier-mein', component: TurnierMein },

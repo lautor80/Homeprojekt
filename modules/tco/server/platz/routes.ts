@@ -549,7 +549,8 @@ export async function platzRoutes(app: FastifyInstance) {
   const RG_STATUS: Record<string, string> = { '1': 'noch nicht versendet', '2': 'offen', '3': 'offen', '4': 'bezahlt', '5': 'teilbezahlt', '6': 'ausgebucht' };
   const meineRechnungen = async (i: { adrnr: string; kunde: string }, rgnr?: string, entwurf = false) => DB`
     select rgnr_txt as rgnr, jahr, betrag::float8 as betrag, status, coalesce(versendet, gedruckt, angelegt_am)::text as datum,
-           bezahlt::text as bezahlt, doknr
+           bezahlt::text as bezahlt, doknr, laufid,
+           (betrag - case when status = '5' then coalesce((select sum(t.betrag) from tco.rgtz t where t.rgnr_txt = tco.rgkopf.rgnr_txt), 0) else 0 end)::float8 as offen
       from tco.rgkopf
      where (${entwurf} or status <> '1') and (adrnr = ${i.adrnr} or (${i.kunde} <> '' and upper(trim(kunde)) = ${i.kunde}))
        ${rgnr ? DB`and rgnr_txt = ${rgnr}` : DB``}
@@ -561,6 +562,8 @@ export async function platzRoutes(app: FastifyInstance) {
       rgnr: r.rgnr as string, jahr: Number(r.jahr), betrag: Number(r.betrag), datum: r.datum as string | null, bezahlt: r.bezahlt as string | null,
       status: RG_STATUS[r.status as string] ?? 'offen', dokument: r.status !== '1' && !!r.doknr && plAktiv(v),
       aktuell: !['4', '6'].includes(r.status as string), entwurf: r.status === '1',
+      // online bezahlbar (Online-Zahlung): gestellt, offen, nicht im Lastschrifteinzug
+      online_offen: ['2', '3', '5'].includes(r.status as string) && !r.laufid && Number(r.offen) > 0 ? Math.round(Number(r.offen) * 100) / 100 : null,
     }));
     // die aktuelle(n) Rechnung(en) mit allen Positionen als Baum – auch die noch nicht versendete, zu der es noch kein Dokument gibt
     return {

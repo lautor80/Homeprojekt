@@ -143,4 +143,28 @@ export const TCO_VERBINDUNGEN: VerbindungDef[] = [
     header_name: 'Authorization',
     felder: { url: 'Webhook-URL (z. B. http://n8n:5678/webhook/tco-paperless-qualifizieren)' },
   },
+  // Online-Zahlung (Echtzeit): Zugangsdaten der Anbieter – eingeschaltet und mit Konten versehen unter Einstellungen → Online-Zahlung
+  {
+    id: 'tco.sumup', text: 'SumUp (Online-Zahlung)', reiter: 'Online-Zahlung',
+    beschreibung: 'SumUp Hosted Checkout: Karte, Apple Pay, Google Pay auf der Bezahlseite von SumUp. API-Schlüssel (sup_sk_…) aus dem SumUp-Konto → '
+      + 'Entwickler → API-Schlüssel; für Tests den Schlüssel eines Test-Händlerkontos verwenden. Adresse leer lassen (https://api.sumup.com).',
+    auth: ['header'], header_name: 'Authorization',
+    felder: { url: 'Adresse der API (leer = https://api.sumup.com)', geheimnis: 'API-Schlüssel (sup_sk_…)', header_name: 'Header (Authorization)' },
+    zusatz: [{ key: 'merchant_code', text: 'Händlercode (Merchant Code)', platzhalter: 'z. B. MC1234AB' }],
+    pruefen: async (v) => {
+      const { sumup } = await import('./zahlung/anbieter.js');
+      try { return { ok: true, text: await sumup(v).pruefen() }; } catch (e) { return { ok: false, text: (e as Error).message }; }
+    },
+  },
+  {
+    id: 'tco.paypal', text: 'PayPal (Online-Zahlung)', reiter: 'Online-Zahlung',
+    beschreibung: 'PayPal Checkout (Orders v2): Client-ID und Secret einer REST-App aus developer.paypal.com. Adresse https://api-m.sandbox.paypal.com '
+      + 'für Tests (Sandbox), https://api-m.paypal.com für echte Zahlungen.',
+    auth: ['basic'],
+    felder: { url: 'Adresse der API (Sandbox oder Live)', auth_user: 'Client-ID', geheimnis: 'Secret' },
+    pruefen: async (v) => {
+      const { paypal } = await import('./zahlung/anbieter.js');
+      try { return { ok: true, text: await paypal(v).pruefen() }; } catch (e) { return { ok: false, text: (e as Error).message }; }
+    },
+  },
 ];

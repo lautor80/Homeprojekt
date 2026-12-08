@@ -541,7 +541,8 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
 }
 
 /**
- * Gutscheine und Zehnerkarten der Person gegen die Buchungspositionen der Rechnung verrechnen (Regeln: gutschein/regeln.ts).
+ * Gutscheine und Zehnerkarten der Person gegen die Positionen der Rechnung verrechnen (Regeln: gutschein/regeln.ts): Wert gegen
+ * alle Positionen, Zehnerkarten nur gegen Hallenstunden aus Buchungen.
  * Die bisherige Verrechnung dieser Rechnung wird zurückgenommen und neu gebildet – so stimmt sie nach jeder Änderung der
  * Positionen. Je Gutschein entsteht eine eigene Position mit negativem Betrag auf dem Erlöskonto des Gutscheins; der
  * Rechnungsbetrag ist danach die Summe aller Positionen. Versendete oder bezahlte Rechnungen bleiben, wie sie sind.
@@ -557,9 +558,13 @@ export async function gutscheineVerrechnen(tx: Db, rgnr: string): Promise<number
              coalesce((select sum(b.menge) from tco.gs_bewegungen b where b.gutschein_id = g.id), 0)::float8 as verbraucht
         from tco.gs_gutscheine g where g.adrnr = ${k.adrnr} and g.status = 'EINGELOEST' order by g.gueltig_bis, g.id for update of g`;
     if (gs.length) {
-      const pos = await tx`select rgpos, datum::text as datum, dauer, prod_key, preis::float8 as preis from tco.rgpos where rgnr_txt = ${rgnr} and bid is not null`;
+      // alle Positionen (Buchungen, Abos und manuelle wie Pfand, Bälle, Schlüssel); Stunden einer Zehnerkarte nur auf Buchungen
+      const pos = await tx`select rgpos, bid, datum::text as datum, dauer, prod_key, preis::float8 as preis from tco.rgpos where rgnr_txt = ${rgnr} and gutschein_id is null`;
       const plan = gutscheinPlan(
-        pos.map((p) => ({ rgpos: Number(p.rgpos), datum: (p.datum as string | null) ?? null, minuten: menge(p.dauer), betrag: runden(Number(p.preis ?? 0)), abo: KEY_ABO.includes(p.prod_key ?? '') })),
+        pos.map((p) => ({
+          rgpos: Number(p.rgpos), datum: (p.datum as string | null) ?? null, minuten: p.bid ? menge(p.dauer) : 0, betrag: posBetrag(p as never),
+          abo: KEY_ABO.includes(p.prod_key ?? ''), stunde: !!p.bid,
+        })),
         gs.map((g) => ({ id: Number(g.id), nummer: g.nummer as string, art: g.art as 'WERT' | 'STUNDEN', wert: Number(g.wert), rest: runden(Number(g.wert) - Number(g.verbraucht)), gueltig_bis: g.gueltig_bis as string })));
       let nr = await naechstePos(tx, rgnr);
       for (const z of plan) {
@@ -658,7 +663,8 @@ export async function manuellePosition(tx: Db, rgnr: string, d: { prod_key: stri
   const pos = await naechstePos(tx, rgnr);
   await tx`insert into tco.rgpos (rgnr_txt, rgpos, datum, dauer, prod_key, preis, description, erloeskonto)
            values (${rgnr}, ${pos}, ${heute()}, ${String(d.menge)}, ${d.prod_key}, ${preis}, ${text}, ${konto})`;
-  const betrag = await betragNeu(tx, rgnr);
+  // Guthaben (Gutscheine) gilt auch für manuelle Positionen: Verrechnung neu bilden – setzt auch den Betrag neu
+  const betrag = await gutscheineVerrechnen(tx, rgnr);
   const hinweise: string[] = [];
   if (!o.ohneSchluessel && (d.prod_key === KEY_SCHLUESSEL_AUSGABE || d.prod_key === KEY_SCHLUESSEL_RUECKNAHME || pr.typ === '3') && k.adrnr) {
     hinweise.push(await schluesselFortschreiben(tx, k.adrnr, d.prod_key, rgnr, { kunde: k.kunde, rgpos: pos, pfand: Math.abs(preis) }));
@@ -729,7 +735,7 @@ export async function positionAendern(tx: Db, rgnr: string, rgpos: number,
   if (felder.length) {
     await tx`update tco.rgpos set description = ${text}, dauer = ${mengeNeu === mengeAlt ? p.dauer : String(mengeNeu)}, preis = ${preis}, erloeskonto = ${konto}
               where rgnr_txt = ${rgnr} and rgpos = ${rgpos}`;
-    if (mengeNeu !== mengeAlt || preis !== preisAlt) await betragNeu(tx, rgnr);
+    if (mengeNeu !== mengeAlt || preis !== preisAlt) await gutscheineVerrechnen(tx, rgnr);
   }
   return { kopf: k, alt, text, felder, details, geaendert: felder.length > 0, betrag: runden(preis * mengeNeu) };
 }
