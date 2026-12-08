@@ -14,6 +14,7 @@ import { PdfDialog } from '@core/components/PdfDialog';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { useCan } from '@core/session';
+import { useAblageZiel } from '@core/ablage';
 import { dat, dateiLesen, groesse, herunterladen } from '../util';
 import { istPraesentation } from '../../server/praesentation/folie';
 import {
@@ -138,6 +139,17 @@ export function Sitzung() {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
+  /** Dateien als Anlage senden – zur Sitzung (top_id null) oder zum Tagesordnungspunkt */
+  const anlagenSenden = async (files: File[], top_id: number | null) => {
+    const dateien = await Promise.all(files.map(async (f) => ({ name: f.name, data: await dateiLesen(f) })));
+    return api.post<{ text: string }>(`${VS}/sitzungen/${id}/anlagen`, { top_id, dateien });
+  };
+  // Dateien hineinziehen oder mit Strg+V einfügen (@core/ablage, wie in den übrigen Apps): Anlage zur Sitzung
+  useAblageZiel(s && s.pflege && s.status !== 'FREIGEGEBEN' ? {
+    titel: `Sitzung ${s.nr}`,
+    annehmen: async (files) => { const r = await anlagenSenden(files, null); await laden(); return r.text; },
+  } : null);
+
   if (!s) {
     return (
       <AppPage title="Vorstandssitzung" actions={<Button icon="nav-back" design="Transparent" onClick={() => navigate('/tco/vorstand')}>Zur Übersicht</Button>}>
@@ -158,8 +170,7 @@ export function Sitzung() {
   async function hochladen(l: FileList | null) {
     if (!l?.length || !s) return;
     const top_id = anlageZiel.current;
-    const dateien = await Promise.all([...l].map(async (f) => ({ name: f.name, data: await dateiLesen(f) })));
-    await tun(() => api.post(`${VS}/sitzungen/${s.id}/anlagen`, { top_id, dateien }));
+    await tun(() => anlagenSenden([...l], top_id));
   }
   const anlageWaehlen = (topId: number | null) => { anlageZiel.current = topId; datei.current?.click(); };
   const anlageLink = (a: { id: number; dateiname: string; url: string | null }) => (
