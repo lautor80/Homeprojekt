@@ -4,7 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
  * Darstellung auf dem Handy (Geräte-Prüfung 08.12.2026, zentrale Regeln in web/src/styles.css „Geräte“):
  *   - Seitentitel eine Stufe kleiner (bricht nicht mehr mitten im Wort um),
  *   - Umschalter (SegmentedButton) zeigen ihren vollen Text statt „Mitglied…“,
- *   - Kennzahl-Kacheln stehen zu zweit nebeneinander, am Rechner mehrere in einer Reihe,
+ *   - Kennzahl-Kacheln (--portal-kennzahl-spalten, hier im Verzehrbuch) stehen zu zweit nebeneinander, am Rechner mehrere in einer Reihe,
  *   - Seiteninhalt hat einen Rand und klebt nicht am Bildschirmrand.
  * Läuft mit leerer Datenbank (siehe rauchtest.spec.ts).
  */
@@ -38,7 +38,8 @@ test.describe('Handy (360 px)', () => {
     const titel = page.locator('ui5-dynamic-page-title ui5-title[slot="heading"]').first();
     const groesse = await titel.evaluate((t) => parseFloat(getComputedStyle(t.shadowRoot!.firstElementChild!).fontSize));
     expect(groesse, 'Schriftgröße des Seitentitels').toBeLessThan(24); // Rechner: 24 px (Header2), Handy: Header4
-    const [a, b, c] = await kachelOben(page, '.portal-vs__kachel', 3);
+    await oeffnen(page, '/tco/verzehrbuch');
+    const [a, b, c] = await kachelOben(page, '.portal-vz__kpi', 3);
     expect(a, 'zwei Kacheln nebeneinander').toBe(b);
     expect(c, 'dritte Kachel in der nächsten Reihe').toBeGreaterThan(a);
   });
@@ -57,7 +58,7 @@ test.describe('Handy (360 px)', () => {
 });
 
 test('Rechner (1440 px): Kennzahl-Kacheln in einer Reihe', async ({ page }) => {
-  await oeffnen(page, '/tco/vorstand');
-  const [a, b, c] = await kachelOben(page, '.portal-vs__kachel', 3);
+  await oeffnen(page, '/tco/verzehrbuch');
+  const [a, b, c] = await kachelOben(page, '.portal-vz__kpi', 3);
   expect([b, c]).toEqual([a, a]);
 });
