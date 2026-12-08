@@ -13,6 +13,7 @@ import { mailtextFuellen } from '../mailtexte.js';
 import { DB, vereinLesen, type Db } from '../verein.js';
 import { anmerkungAnlegen, anmerkungenLesen, type Wer } from './anmerkungen.js';
 import { P_VS } from './logik.js';
+import { meinMitglied } from './routen-basis.js';
 import {
   erinnerungFaellig, linkErneuern, mailDaten, meinSchritt, mitgliederSuchen, personenLesen, schrittAendern, schrittAnlegen, schritteLesen, schrittLoeschen,
   schrittZumToken, statusSetzen, themaFuerHelfer, themaFuerSchritte, themaFuerTop, vorlagenLesen, vorlageUebernehmen, type Anlass, type Zugriff,
@@ -47,12 +48,6 @@ const dateienSchema = z.array(z.object({ name: z.string().trim().min(1).max(250)
 const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
 const zugriff = (req: FastifyRequest): Zugriff => ({ name: wer(req), userId: req.user?.id ?? null, alle: can(req, P_VS.edit) });
 
-/** Mitglied des angemeldeten Benutzers */
-async function meinMitglied(db: Db, userId: string | null | undefined): Promise<{ adrnr: string; name: string } | null> {
-  if (!userId) return null;
-  const [m] = await db`select m.adrnr, m.vorname, m.nachname from tco.mitglied_benutzer a join tco.mitglieder m on m.adrnr = a.adrnr where a.benutzer_id = ${userId}`;
-  return m ? { adrnr: m.adrnr as string, name: [m.nachname, m.vorname].filter(Boolean).join(', ') } : null;
-}
 
 // ---------------------------------------------------------------- Missbrauch des öffentlichen Links bremsen
 const bremse = new Bremse();

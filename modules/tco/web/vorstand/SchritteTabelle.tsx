@@ -10,6 +10,7 @@ import { TerminAnzeige, VerantwortlichAnzeige } from './ThemaAufgaben';
 
 /**
  * Checklistenschritte aller Themen als Aufgabenliste (Vorstandssitzungen → Aufgaben): Thema, Verantwortlicher, Termin, Stand.
+ * Vorgabe: nach Thema gruppiert (aufgeklappt); andere Gruppierung über den Spaltenkopf, gesichert in der Ansichtsvariante.
  * Pflege: erledigt bzw. wieder öffnen direkt in der Zeile; alles Weitere im Thema.
  */
 export function SchritteTabelle({ schritte, pflege, onThema, onGeaendert, onFehler }: {
@@ -22,8 +23,10 @@ export function SchritteTabelle({ schritte, pflege, onThema, onGeaendert, onFehl
     { Header: 'Schritt', accessor: 'titel', minWidth: 260, Cell: ({ row }: Cell) => (
       <span className="portal-vs__zelle2">
         <span>{row.original.titel}</span>
-        <span className="portal-muted">Thema <Link onClick={() => onThema(row.original.thema_id)}>{row.original.thema_titel}</Link>{row.original.beschluss ? ` · Beschluss ${row.original.beschluss}` : ''}</span>
+        {row.original.beschluss && <span className="portal-muted">Beschluss {row.original.beschluss}</span>}
       </span>) },
+    // eigene Spalte für Filter, Sortierung und die Gruppierung (Vorgabe: nach Thema)
+    { Header: 'Thema', accessor: 'thema_titel', width: 200, Cell: ({ row }: Cell) => <Link onClick={() => onThema(row.original.thema_id)}>{row.original.thema_titel}</Link> },
     { Header: 'Wer', accessor: 'verantwortlich', width: 210, Cell: ({ row }: Cell) => <VerantwortlichAnzeige s={row.original as Schritt} /> },
     { Header: 'Fällig', accessor: 'faellig', width: 130, Cell: ({ row }: Cell) => <TerminAnzeige s={row.original as Schritt} /> },
     { Header: 'Stand', accessor: 'status', width: 120, Cell: ({ row }: Cell) => <ObjectStatus state={SCHRITT_STATE[(row.original as Schritt).status]} inverted>{row.original.status_text}</ObjectStatus> },
@@ -35,7 +38,8 @@ export function SchritteTabelle({ schritte, pflege, onThema, onGeaendert, onFehl
   ];
   return (
     <ResponsiveTable columns={spalten} data={schritte} rowHeight={56} noDataText="Keine Schritte – im Thema unter „Checklistenschritte“ anlegen."
-                     visibleRows={Math.min(Math.max(schritte.length, 2), 15)} />
+                     groupable reactTableOptions={{ initialState: { groupBy: ['thema_titel'] } }}
+                     visibleRows={Math.min(Math.max(schritte.length + new Set(schritte.map((s) => s.thema_id)).size, 2), 20)} />
   );
 }
 

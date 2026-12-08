@@ -4,6 +4,7 @@ import { can } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { dateityp } from '../../../../server/src/lib/dateityp.js';
 import { entpacken, istZip } from '../../../../server/src/lib/zip.js';
+import type { Db } from '../verein.js';
 import { P_VS } from './logik.js';
 import { ARTEN } from './regeln.js';
 import { FESTWERTE_MAX } from '../praesentation/layouts.js';
@@ -93,3 +94,10 @@ export const datei = (d: { name: string; data: string }) => {
   const inhalt = Buffer.from(d.data.replace(/^data:[^,]*,/, ''), 'base64');
   return { dateiname: d.name, mime: dateityp(d.name, null, inhalt), inhalt };
 };
+
+/** Mitglied des angemeldeten Benutzers: name „Nachname, Vorname“, anzeige „Vorname Nachname“ (wie Verantwortliche in Protokollen) */
+export async function meinMitglied(db: Db, userId: string | null | undefined): Promise<{ adrnr: string; name: string; anzeige: string } | null> {
+  if (!userId) return null;
+  const [m] = await db`select m.adrnr, m.vorname, m.nachname from tco.mitglied_benutzer a join tco.mitglieder m on m.adrnr = a.adrnr where a.benutzer_id = ${userId}`;
+  return m ? { adrnr: m.adrnr as string, name: [m.nachname, m.vorname].filter(Boolean).join(', '), anzeige: [m.vorname, m.nachname].filter(Boolean).join(' ') } : null;
+}

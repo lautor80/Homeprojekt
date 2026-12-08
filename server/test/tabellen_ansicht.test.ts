@@ -78,3 +78,19 @@ test('Tabellen anpassen: Meldung über ein Plugin der Tabelle (tableHooks), nich
   assert.match(quelle, /tableHooks: tabellenHooks/);
   assert.match(quelle, /hooks\.useInstance\.push/);
 });
+
+test('Gruppierung: nur bekannte, sichtbare Spalten; leer = Feld fällt weg; Ausblenden hebt die Gruppierung der Spalte auf', () => {
+  const s = standLesen({ gruppierung: ['kunde', 'gibtsnicht', 'kunde', 3, 'route'], aus: ['route'] }, IDS);
+  assert.deepEqual(s, { aus: ['route'], filter: [], sortierung: [], gruppierung: ['kunde'] });
+  assert.deepEqual(standLesen({ gruppierung: [] }, IDS), LEERER_STAND);
+  assert.deepEqual(spalteSetzen(s, 'kunde', false), { aus: ['route', 'kunde'], filter: [], sortierung: [] });
+});
+
+test('Gruppierung aus der Tabelle: groupBy übernommen, leer entfernt, ohne groupBy unverändert', () => {
+  const s = ausTabelle(LEERER_STAND, [], [], ['kunde']);
+  assert.deepEqual(s.gruppierung, ['kunde']);
+  assert.equal('gruppierung' in ausTabelle(s, [], [], []), false);
+  assert.deepEqual(ausTabelle(s, [], []).gruppierung, ['kunde']);
+  const g = ['kunde'];
+  assert.equal(tabellenAenderung({ filters: [], sortBy: [], groupBy: g }, { filters: [], sortBy: [], groupBy: [] }), true);
+});
