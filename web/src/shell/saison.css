@@ -5,6 +5,9 @@
    --------------------------------------------------------------------------- */
 .portal-saison--winter      { --saison-a: #9cc8ec; --saison-b: #e4f1fb; --saison-linie: #7fb3dc; }
 .portal-saison--weihnachten { --saison-a: #1f5a45; --saison-b: #e9f3ee; --saison-linie: #E2701F; }
+.portal-saison--nikolaus    { --saison-a: #c8283a; --saison-b: #fbeceb; --saison-linie: #c8283a; }
+.portal-saison--christkind  { --saison-a: #c9a94a; --saison-b: #fbf6e6; --saison-linie: #F4C24E; }
+.portal-saison--silvester   { --saison-a: #2a3a5a; --saison-b: #e8ecf5; --saison-linie: #F4C24E; }
 .portal-saison--fruehling   { --saison-a: #8fcf6a; --saison-b: #f1f9e9; --saison-linie: #6fb84a; }
 .portal-saison--sommer      { --saison-a: #E2701F; --saison-b: #fdf1e4; --saison-linie: #E2701F; }
 .portal-saison--herbst      { --saison-a: #c8501e; --saison-b: #fbeee2; --saison-linie: #b8862a; }
@@ -71,7 +74,10 @@
   color: color-mix(in srgb, var(--saison-a) 55%, var(--sapTextColor));
 }
 .portal-saison--winter .portal-saison-band__gruss { color: color-mix(in srgb, #2a6aa0 70%, var(--sapTextColor)); }
-.portal-saison--weihnachten .portal-saison-band__gruss { color: color-mix(in srgb, #c8283a 70%, var(--sapTextColor)); }
+.portal-saison--weihnachten .portal-saison-band__gruss,
+.portal-saison--nikolaus .portal-saison-band__gruss,
+.portal-saison--christkind .portal-saison-band__gruss { color: color-mix(in srgb, #c8283a 70%, var(--sapTextColor)); }
+.portal-saison--silvester .portal-saison-band__gruss { color: color-mix(in srgb, #2a3a5a 75%, var(--sapTextColor)); }
 [data-portal-theme='dunkel'] .portal-saison-band__gruss { color: color-mix(in srgb, var(--saison-linie) 60%, #fff); }
 
 /* Motiv rechts unten – dezent, hinter dem Text */
@@ -97,6 +103,12 @@
 .portal-saison-motiv__sonne { fill: #F4C24E; stroke: #F4C24E; stroke-width: 2.5; stroke-linecap: round; opacity: 0.85; }
 .portal-saison-motiv__sand { fill: #d98a4e; opacity: 0.4; }
 .portal-saison-motiv__laub { fill: #c8501e; opacity: 0.3; }
+.portal-saison-motiv__jahr { font: 700 13px var(--sapFontHeaderFamily, var(--sapFontFamily)); fill: #c9a94a; }
+.portal-saison-motiv__flamme { transform-box: fill-box; transform-origin: 50% 100%; animation: portal-saison-flacker 1.4s ease-in-out infinite alternate; }
+.portal-saison-motiv__funken { transform-box: fill-box; transform-origin: center; animation: portal-saison-funken 2.6s ease-out infinite; }
+.portal-saison-motiv__funken:nth-of-type(2n) { animation-delay: -1.1s; }
+@keyframes portal-saison-flacker { from { transform: scale(0.92, 0.88); opacity: 0.85; } to { transform: scale(1.05, 1.08); opacity: 1; } }
+@keyframes portal-saison-funken { 0% { transform: scale(0.3); opacity: 0; } 25% { opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
 
 /* fallende Teilchen: Schnee, Blüten, Laub */
 .portal-saison-teilchen { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
@@ -114,15 +126,20 @@
 .portal-saison-teil--flocke b { border-radius: 50%; background: #fff; box-shadow: 0 0 2px rgba(60, 100, 140, 0.45); }
 .portal-saison-teil--bluete b { border-radius: 60% 0 60% 0; background: #f7b6c8; opacity: 0.85; transform: rotate(var(--dreh)); }
 .portal-saison-teil--blatt b { border-radius: 0 70% 0 70%; background: #d2691e; opacity: 0.8; transform: rotate(var(--dreh)); }
+.portal-saison-teil--funke b { border-radius: 50%; background: #F4C24E; box-shadow: 0 0 4px #F4C24E; }
+.portal-saison-teil--funke:nth-child(3n) b { background: #E2701F; box-shadow: 0 0 4px #E2701F; }
+.portal-saison-teil--funke:nth-child(3n + 1) b { background: #7fd18b; box-shadow: 0 0 4px #7fd18b; }
 .portal-saison-teil--blatt:nth-child(3n) b { background: #b8862a; }
 .portal-saison-teil--blatt:nth-child(3n + 1) b { background: #c8501e; }
 @keyframes portal-saison-fall { from { top: -12%; } to { top: 108%; } }
 @keyframes portal-saison-wieg { from { translate: calc(var(--wx) * -1) 0; } to { translate: var(--wx) 0; } }
 
 /* ohne Bewegung: Teilchen liegen still verteilt, Lichter glimmen nicht */
-.portal-saison--ruhig .portal-saison-teil, .portal-saison--ruhig .portal-saison-teil b { animation: none; }
+.portal-saison--ruhig .portal-saison-teil, .portal-saison--ruhig .portal-saison-teil b,
+.portal-saison--ruhig .portal-saison-motiv__flamme, .portal-saison--ruhig .portal-saison-motiv__funken { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .portal-saison-teil, .portal-saison-teil b, .portal-saison-kette__birne { animation: none; }
+  .portal-saison-teil, .portal-saison-teil b, .portal-saison-kette__birne,
+  .portal-saison-motiv__flamme, .portal-saison-motiv__funken { animation: none; }
 }
 
 @media (max-width: 600px) {

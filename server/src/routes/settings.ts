@@ -40,6 +40,7 @@ const saisonSchema = z.object({
   an: z.boolean(),
   fest: z.string().max(40),
   bewegung: z.boolean(),
+  wechsel: z.number().int().min(1).max(30).optional(),
   saisons: z.record(z.enum(['winter', 'fruehling', 'sommer', 'herbst']), z.object({ start: tag, gruss })),
   anlaesse: z.array(z.object({ id: z.string().max(40), an: z.boolean(), von: tag, bis: tag, gruss })).max(20),
 });
