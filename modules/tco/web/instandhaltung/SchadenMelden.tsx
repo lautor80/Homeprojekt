@@ -9,6 +9,7 @@ import { Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { AUSWIRKUNG_STATE, FOTO_URL, STATUS_STATE, fotoVerkleinern, zeitpunkt, type Foto } from './foto';
+import { fehlerMelden } from '@core/fehler';
 
 /**
  * Schaden melden (#205): mobil in unter einer Minute – Ort (per QR-Code vorbelegt: /tco/schaden?anlage=<kürzel>), Kategorie,
@@ -76,7 +77,7 @@ export function SchadenMelden() {
       setErfolg(r.text); toast(r.text, 6000);
       setF({ ...LEER, anlage: f.anlage }); setFotos([]);
       meineLaden();
-      api.get<Offen[]>(`${S}/offen?anlage=${f.anlage}`).then(setOffen).catch(() => undefined);
+      api.get<Offen[]>(`${S}/offen?anlage=${f.anlage}`).then(setOffen).catch(fehlerMelden('Offene Meldungen'));
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const pruefen = () => {

@@ -6,6 +6,7 @@ import { api } from '@core/api';
 import { toast } from '@core/toast';
 import { CH } from './Clubhaus';
 import { zahlLesen } from '@core/zahlen';
+import { fehlerMelden } from '@core/fehler';
 
 interface Zuordnung { id: number; muster: string; produkt: string; flaschen: number | null }
 interface Getraenk { prod_key: string; text: string }
@@ -20,7 +21,7 @@ export function Zuordnungen({ edit }: { edit: boolean }) {
   const [f, setF] = useState({ id: 0, muster: '', produkt: '', flaschen: '' });
   const [error, setError] = useState<string | null>(null);
   const laden = () => api.get<Zuordnung[]>(`${CH}/zuordnungen`).then(setL).catch((e) => setError((e as Error).message));
-  useEffect(() => { laden(); api.get<Getraenk[]>(`${CH}/getraenke`).then(setG).catch(() => undefined); }, []);
+  useEffect(() => { laden(); api.get<Getraenk[]>(`${CH}/getraenke`).then(setG).catch(fehlerMelden('Getränke')); }, []);
   const produkte = useMemo(() => [...new Set(g.map((x) => x.text).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de')), [g]);
   async function run(fn: () => Promise<{ text: string }>) {
     setError(null);

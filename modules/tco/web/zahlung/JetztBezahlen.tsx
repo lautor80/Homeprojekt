@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { TCO, eur } from '../util';
+import { fehlerMelden } from '@core/fehler';
 
 /**
  * „Jetzt bezahlen“ (Online-Zahlung über SumUp bzw. PayPal): je eingeschaltetem Anbieter ein Knopf. Der Server legt die Zahlung
@@ -24,7 +25,7 @@ export function angebotLaden(): Promise<Angebot> {
 }
 export function useAngebot(): Angebot | null {
   const [a, setA] = useState<Angebot | null>(null);
-  useEffect(() => { let aktiv = true; angebotLaden().then((x) => { if (aktiv) setA(x); }).catch(() => {}); return () => { aktiv = false; }; }, []);
+  useEffect(() => { let aktiv = true; angebotLaden().then((x) => { if (aktiv) setA(x); }).catch(fehlerMelden('Zahlungsangebote')); return () => { aktiv = false; }; }, []);
   return a;
 }
 

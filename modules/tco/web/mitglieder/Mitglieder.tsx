@@ -12,6 +12,7 @@ import { MG, type Liste, type Status } from './typen';
 import { GR, type Gruppe, type GruppenDaten } from '../gruppen/typen';
 import { MitgliedDetail } from './Detail';
 import { NeuDialog } from './NeuDialog';
+import { fehlerMelden } from '@core/fehler';
 
 const STATUS_TEXT: Record<Status, string> = { AKTIV: 'Aktive Mitglieder', AUSGETRETEN: 'Ausgetreten', SCHNUPPER: 'Schnuppertraining', KUNDEN: 'EP3-Kunden', ELTERN: 'Zahler / Eltern', UNZUSTELLBAR: 'E-Mail unzustellbar', ALLE: 'Alle Personen' };
 const DATUM_TEXT: Record<string, string> = { EINGETRETEN: 'Eintritt', AUSGETRETEN: 'Austritt', ERFASST: 'Erfasst' };
@@ -41,7 +42,7 @@ export function Mitglieder() {
   };
   useEffect(() => { const t = setTimeout(laden, suche ? 250 : 0); return () => clearTimeout(t); }, [status, datumTyp, von, bis, suche, gruppe]); // eslint-disable-line react-hooks/exhaustive-deps
   // Mitgliedergruppen für den Filter (ohne Gruppen bleibt das Feld ausgeblendet)
-  useEffect(() => { api.get<GruppenDaten>(GR).then((r) => setGruppen(r.gruppen)).catch(() => undefined); }, []);
+  useEffect(() => { api.get<GruppenDaten>(GR).then((r) => setGruppen(r.gruppen)).catch(fehlerMelden('Gruppen')); }, []);
 
   const waehlen = (a: string | null) => {
     setAdrnr(a);

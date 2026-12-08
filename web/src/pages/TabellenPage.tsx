@@ -16,6 +16,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useCan } from '../session';
 import { toast } from '../toast';
 import { heute } from '@core/datum';
+import { fehlerMelden } from '../fehler';
 
 /**
  * Tabellenansicht (Administration → System → Tabellenansicht, wie SE16): alle Tabellen der Schemas „core“ und der aktiven
@@ -237,7 +238,7 @@ export function TabellenPage() {
     // immer neu laden: Markierung leeren, Treffer und Anzahl aktualisieren
     setBusy(false);
     setMarkiert([]);
-    api.get<Struktur>(`/api/admin/tabellen/${encodeURIComponent(struktur.schema)}/${encodeURIComponent(struktur.tabelle)}`).then(setStruktur).catch(() => undefined);
+    api.get<Struktur>(`/api/admin/tabellen/${encodeURIComponent(struktur.schema)}/${encodeURIComponent(struktur.tabelle)}`).then(setStruktur).catch(fehlerMelden('Tabellenangaben'));
     await ausfuehren();
   }
   const ergSpalten: AnalyticalTableColumnDefinition[] = (erg?.spalten ?? []).map((s, i) => ({

@@ -18,6 +18,7 @@ import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
 import { zahlLesen } from '@core/zahlen';
+import { fehlerMelden } from '@core/fehler';
 
 /**
  * App „Mahnwesen“ (Finanzen): offene Posten mit Mahnstufe und nächstem Schritt, Vorschau und Vorschlag des nächsten Laufs,
@@ -424,7 +425,7 @@ function SperreDialog({ posten, onClose }: { posten?: Posten; onClose: (ok: bool
   const suchen = (q: string) => {
     if (q.trim().length < 2) return;
     api.get<{ schluessel: string; name: string; art: string }[]>(`${M}/schuldner?q=${encodeURIComponent(q.trim())}`)
-      .then((l) => setTreffer(l.map((x) => ({ key: x.schluessel, text: x.name, zusatz: x.art })))).catch(() => undefined);
+      .then((l) => setTreffer(l.map((x) => ({ key: x.schluessel, text: x.name, zusatz: x.art })))).catch(fehlerMelden('Suchergebnisse'));
   };
   async function sichern() {
     setBusy(true); setError(null);

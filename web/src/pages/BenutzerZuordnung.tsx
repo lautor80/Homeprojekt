@@ -8,6 +8,7 @@ import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Ce
 import { api } from '../api';
 import { toast } from '../toast';
 import { AuswahlBox } from '../components/AuswahlBox';
+import { fehlerMelden } from '../fehler';
 
 /**
  * Zuordnung Benutzer ↔ Mitglied / EP3-Kunde (Fachmodul TC Oberthal) für die Benutzerpflege:
@@ -34,7 +35,7 @@ export function ZuordnungFelder({ benutzerId, darf, onGeaendert }: { benutzerId:
   useEffect(() => { laden(); }, [benutzerId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!darf) return;
-    const h = setTimeout(() => api.get<Treffer>(`${MG}/zuordnung-suche?suche=${encodeURIComponent(suche)}`).then(setT).catch(() => undefined), 250);
+    const h = setTimeout(() => api.get<Treffer>(`${MG}/zuordnung-suche?suche=${encodeURIComponent(suche)}`).then(setT).catch(fehlerMelden('Suchergebnisse')), 250);
     return () => clearTimeout(h);
   }, [suche, darf]);
   async function setzen(body: { adrnr?: string | null; zuid?: string | null }) {

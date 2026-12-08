@@ -8,6 +8,7 @@ import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import { F } from './typen';
 import '../instandhaltung/instandhaltung.css';
+import { fehlerMelden } from '@core/fehler';
 
 /**
  * FI-Belege: Paperless-Belege mit Folgeaktion „Überweisung an Einreicher“ und leerem Feld „SAP“. Nach der Auswahl eines
@@ -30,7 +31,7 @@ export function MitgliedWahl({ wert, name, onWaehle, disabled }: { wert: string 
   const [q, setQ] = useState('');
   useEffect(() => {
     if (q.trim().length < 2) return undefined;
-    const t = setTimeout(() => api.get<Mitglied[]>(`${F}/ueberweisungen/mitglieder?q=${encodeURIComponent(q.trim())}`).then(setTreffer).catch(() => undefined), 250);
+    const t = setTimeout(() => api.get<Mitglied[]>(`${F}/ueberweisungen/mitglieder?q=${encodeURIComponent(q.trim())}`).then(setTreffer).catch(fehlerMelden('Suchergebnisse')), 250);
     return () => clearTimeout(t);
   }, [q]);
   // das gewählte Mitglied bleibt in der Liste, auch wenn die Suche es nicht (mehr) liefert

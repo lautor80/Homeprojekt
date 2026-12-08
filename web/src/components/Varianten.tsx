@@ -3,6 +3,7 @@ import { Button, CheckBox, Dialog, Input, Label, MessageStrip, Option, Select } 
 import { FussLeiste } from './DialogFuss';
 import { api } from '../api';
 import { toast } from '../toast';
+import { fehlerMelden } from '../fehler';
 
 /**
  * Ansichtsvarianten für Apps mit Tabellen (Vorbild: Hallenschlüssel): Die aktuelle Auswahl einer App – Filter, Suche,
@@ -47,7 +48,7 @@ export function Varianten<T extends Record<string, unknown>>({ repid, ansicht, o
       setVarianten(r.varianten); setGlobal(r.global);
       // Standardvariante beim Öffnen – nicht bei einem Absprung mit Vorgaben in der Adresse (z. B. ?buchung=…)
       if (r.standard && !window.location.search) { setAktiv(r.standard.key); anwenden.current(r.standard.ansicht as Partial<T>); }
-    }).catch(() => undefined);
+    }).catch(fehlerMelden('Ansichtsvarianten'));
     return () => { weg = true; };
   }, [repid]);
   const variante = varianten.find((v) => v.key === aktiv);

@@ -16,6 +16,7 @@ import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { AblageFlaeche } from '@core/ablage';
 import { TCO, dateiLesen } from './util';
+import { fehlerMelden } from '@core/fehler';
 
 type Verein = Record<string, string | number | null>;
 
@@ -162,7 +163,7 @@ export function ImportTab() {
   const [busy, setBusy] = useState(false);
   const [fertig, setFertig] = useState(false);
 
-  const ladeBestand = () => api.get<typeof bestand>(`${TCO}/import/tabellen`).then(setBestand).catch(() => undefined);
+  const ladeBestand = () => api.get<typeof bestand>(`${TCO}/import/tabellen`).then(setBestand).catch(fehlerMelden('Importbestände'));
   useEffect(() => { ladeBestand(); }, []);
 
   async function add(list: FileList | File[] | null) {
