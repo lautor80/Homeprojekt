@@ -385,17 +385,17 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
 }
 .portal-md__detail { min-width: 0; }
 /* gleich hohe Spalten: beide füllen die Bildschirmhöhe und scrollen getrennt */
-@media (min-width: 1001px) {
+@media (min-width: 1025px) {
   .portal-md--gleich { align-items: stretch; }
   .portal-md--gleich .portal-md__master { height: calc(100vh - 11rem); max-height: none; }
   .portal-md--gleich .portal-md__detail { height: calc(100vh - 11rem); overflow: auto; padding-right: 0.25rem; }
 }
-@media (max-width: 1000px) {
+@media (max-width: 1024px) {
   .portal-md { grid-template-columns: minmax(0, 1fr); }
   .portal-md__master { position: static; max-height: none; }
   .portal-md--detail-open .portal-md__master { display: none; }     /* auf dem Handy: entweder Liste oder Objekt */
 }
-@media (min-width: 1001px) {
+@media (min-width: 1025px) {
   .portal-md__back { display: none; }
 }
 
@@ -842,7 +842,7 @@ ui5-busy-indicator { max-width: 100%; }
 .portal-einst__eintrag:hover { background: var(--sapList_Hover_Background); }
 .portal-einst__eintrag--aktiv { background: var(--sapList_SelectionBackgroundColor); font-weight: bold; box-shadow: inset 3px 0 0 var(--sapSelectedColor); }
 .portal-einst__inhalt { min-width: 0; }
-@media (max-width: 800px) {
+@media (max-width: 900px) {
   .portal-einst { grid-template-columns: minmax(0, 1fr); }
   .portal-einst__kapitel { position: static; }
   .portal-einst__block { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }

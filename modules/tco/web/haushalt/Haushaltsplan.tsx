@@ -10,7 +10,7 @@ import { AppPage } from '@core/components/AppPage';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { Filter, Filters, HeaderKpi } from '@core/components/Filters';
 import { PdfDialog } from '@core/components/PdfDialog';
-import { useKlein } from '@core/components/ResponsiveTable';
+import { useKlein } from '@core/geraet';
 import { Empty, Section } from '@core/components/Section';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';

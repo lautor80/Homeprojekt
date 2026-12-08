@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { istKlein } from '@core/geraet';
 import { Varianten, feld } from '@core/components/Varianten';
 import { createPortal } from 'react-dom';
 import {
@@ -29,7 +30,6 @@ interface Regel { feld: string; text: string; gruppe_id: number; aktiv: boolean 
 interface RegelZeile { id: number; titel: string; beginn: string; bisher: string; neu: string }
 
 const beginnText = (e: Ev) => new Date(e.beginn).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', ...(e.ganztags ? {} : { hour: '2-digit', minute: '2-digit' } as const) });
-const klein = () => window.matchMedia?.('(max-width: 700px)').matches ?? false;
 
 export function EventTabelle({ aktiv, version, kategorien, gruppen, onOeffnen, onGeaendert, onError }: {
   aktiv: boolean; /** ändert sich, wenn im Kalender etwas gespeichert wurde */ version: number; kategorien: Record<string, string>; gruppen: GruppeKurz[];
@@ -271,8 +271,8 @@ function EventRegelnDialog({ gruppen, onClose }: { gruppen: GruppeKurz[]; onClos
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return createPortal(
-    <Dialog open stretch={klein()} headerText="Regelwerk: Gruppe aus Text ableiten" onClose={() => !busy && onClose()}
-            style={klein() ? undefined : { width: 'min(64rem, 96vw)' }}
+    <Dialog open stretch={istKlein()} headerText="Regelwerk: Gruppe aus Text ableiten" onClose={() => !busy && onClose()}
+            style={istKlein() ? undefined : { width: 'min(64rem, 96vw)' }}
             footer={<FussLeiste startContent={geaendert ? <ObjectStatus state="Critical">Änderungen noch nicht gesichert</ObjectStatus> : undefined}
                          endContent={<>
                            <Button design="Emphasized" disabled={busy || !geaendert || fehler} onClick={sichern}>Regeln sichern</Button>

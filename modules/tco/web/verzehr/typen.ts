@@ -33,7 +33,6 @@ export const monatsname = (m: string) => `${MONATE[Number(m.slice(4, 6)) - 1]} $
 export const summe = (produkte: Produkt[], mengen: Mengen, gast: boolean) =>
   Math.round(produkte.reduce((s, p) => s + (mengen[p.prod_key] ?? 0) * (gast && p.preis_gast != null ? p.preis_gast : p.preis), 0) * 100) / 100;
 export const wuensche = (mengen: Mengen) => Object.entries(mengen).filter(([, n]) => n > 0).map(([prod_key, anzahl]) => ({ prod_key, anzahl }));
-export const klein = () => window.matchMedia?.('(max-width: 700px)').matches ?? false;
 
 /** Auf dem Handy PDFs im neuen Tab öffnen */
 export async function pdfOeffnen(url: string, onError: (t: string) => void) {

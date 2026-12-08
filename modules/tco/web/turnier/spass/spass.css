@@ -27,7 +27,7 @@
 .spass-tabelle th { color: var(--sapContent_LabelColor); font-weight: normal; font-size: var(--sapFontSmallSize, 0.75rem); }
 .spass-tabelle th:nth-child(2), .spass-tabelle td:nth-child(2) { text-align: left; white-space: normal; width: 100%; }
 .spass-tabelle-rahmen { overflow-x: auto; }
-@media (max-width: 40rem) { .spass-tabelle .spass-breit { display: none; } }
+@media (max-width: 600px) { .spass-tabelle .spass-breit { display: none; } }
 
 /* Beamer: alles größer */
 .spass--gross { font-size: 1.4rem; }

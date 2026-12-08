@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import {
   BusyIndicator, Button, Input, Link, MessageStrip, Option, Select, Switch, Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
-import { ResponsiveTable, useKlein } from '@core/components/ResponsiveTable';
+import { ResponsiveTable } from '@core/components/ResponsiveTable';
+import { useKlein } from '@core/geraet';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
