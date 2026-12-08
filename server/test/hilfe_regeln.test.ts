@@ -1,0 +1,85 @@
+/**
+ * Hilfe und Neuigkeiten (08.12.2026): Wer welches Erklärvideo und welche Neuigkeit sieht – reine Regeln aus web/src/hilfe.ts.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  appsAusNav, appZuSeite, neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, vorTagen,
+  type HilfeVideo, type NeuigkeitGespeichert,
+} from '../../web/src/hilfe.js';
+import type { Version } from '../../web/src/versionen.js';
+import { bereich } from '../src/routes/hilfe.js';
+
+const video = (id: number, pfade: string[], datei = true): HilfeVideo => ({
+  id, titel: `Video ${id}`, beschreibung: '', pfade, reihenfolge: 0, dateiname: 'a.mp4', groesse: 1, datei, geaendert_am: '',
+});
+const version = (v: string, von: string, apps: { text: string; path: string; nr: number }[], tage: Record<number, string> = {}): Version => ({
+  v, von, bis: von, kw: 1, anzahl: 0, fehlerbehebungen: 0,
+  neueApps: apps.map((a) => ({ ...a, modul: 'TC Oberthal' })),
+  eintraege: Object.entries(tage).map(([nr, datum]) => ({ datum, nr: Number(nr), titel: '', art: 'Neu und geändert', modul: 'TC Oberthal' })),
+});
+
+test('Apps aus dem Menü: Pfade samt Gruppe, ohne Start und externe Ziele', () => {
+  const apps = appsAusNav([
+    { text: 'Start', path: '/' },
+    { text: 'TC Oberthal', children: [{ text: 'Platz', path: '/tco/platz' }, { text: 'Vorstand', children: [{ text: 'Sitzungen', path: '/tco/vs' }] }, { text: 'Shop', extern: 'https://x' }] },
+  ]);
+  assert.deepEqual(apps, [
+    { pfad: '/tco/platz', text: 'Platz', gruppe: 'TC Oberthal' },
+    { pfad: '/tco/vs', text: 'Sitzungen', gruppe: 'TC Oberthal › Vorstand' },
+  ]);
+});
+
+test('Knopf „Hilfe“: Videos der App der Seite, auch auf Unterseiten – nur mit Datei', () => {
+  const apps = ['/tco/spielberichte', '/tco/spielberichte-pruefung', '/tco/platz'];
+  assert.equal(appZuSeite(apps, '/tco/spielberichte/12'), '/tco/spielberichte');
+  assert.equal(appZuSeite(apps, '/tco/spielberichte-pruefung'), '/tco/spielberichte-pruefung');
+  assert.equal(appZuSeite(apps, '/tco/anderes'), null);
+  const videos = [video(1, ['/tco/spielberichte']), video(2, ['/tco/platz']), video(3, ['/tco/spielberichte'], false), video(4, [])];
+  assert.deepEqual(videosZurSeite(videos, apps, '/tco/spielberichte/12').map((v) => v.id), [1]);
+  assert.deepEqual(videosZurSeite(videos, apps, '/hilfe').map((v) => v.id), []);
+});
+
+test('Videos: ohne App für alle, sonst nur mit einer der Apps', () => {
+  assert.equal(videoSichtbar(video(1, []), []), true);
+  assert.equal(videoSichtbar(video(1, ['/tco/fi', '/tco/platz']), ['/tco/platz']), true);
+  assert.equal(videoSichtbar(video(1, ['/tco/fi']), ['/tco/platz']), false);
+});
+
+test('Neuigkeiten: neue Apps aus der Versionsliste (einmal, Tag des PR), eigene dazu, nur zu eigenen Apps', () => {
+  const versionen = [
+    version('0.6', '2026-12-07', [{ text: 'Gutscheine', path: '/tco/gutscheine', nr: 564 }, { text: 'Kassenprüfung', path: '/tco/kassenpruefung', nr: 563 }], { 564: '2026-12-08' }),
+    version('0.5', '2026-11-30', [{ text: 'Gutscheine', path: '/tco/gutscheine', nr: 500 }]),
+  ];
+  const gespeichert: NeuigkeitGespeichert[] = [
+    { id: 1, schluessel: 'app:/tco/kassenpruefung', titel: '', text: '', pfad: '/tco/kassenpruefung', datum: '2026-12-08', ausgeblendet: true },
+    { id: 2, schluessel: null, titel: 'Platz buchen geht jetzt auch für Gäste', text: 'Mehr dazu im Video.', pfad: '/tco/platz', datum: '2026-12-06', ausgeblendet: false },
+    { id: 3, schluessel: null, titel: 'Für alle', text: '', pfad: '', datum: '2026-12-01', ausgeblendet: false },
+    { id: 4, schluessel: 'app:/tco/gutscheine', titel: '', text: 'Gutscheine verkaufen und einlösen.', pfad: '/tco/gutscheine', datum: '2026-12-08', ausgeblendet: false },
+  ];
+  const mitglied = neuigkeitenBilden(versionen, gespeichert, ['/tco/gutscheine', '/tco/kassenpruefung']);
+  assert.deepEqual(mitglied.map((n) => [n.schluessel, n.datum]), [['app:/tco/gutscheine', '2026-12-08'], ['eigen:3', '2026-12-01']],
+    'Kassenprüfung ausgeblendet, Platz nicht im Menü, Gutscheine nur einmal');
+  assert.equal(mitglied[0]!.text, 'Gutscheine verkaufen und einlösen.', 'eigener Text des Admins');
+  const pflege = neuigkeitenBilden(versionen, gespeichert, null, true);
+  assert.deepEqual(pflege.map((n) => n.schluessel), ['app:/tco/gutscheine', 'app:/tco/kassenpruefung', 'eigen:2', 'eigen:3']);
+  assert.match(pflege[1]!.text, /Neu in TC Oberthal/, 'Standardtext ohne eigenen Text');
+});
+
+test('ungelesen: die letzten 30 Tage, nicht in der Zukunft, ohne Gelesenes', () => {
+  assert.equal(vorTagen('2026-03-01', 1), '2026-02-28');
+  const n = (schluessel: string, datum: string) => ({ schluessel, datum, art: 'eigen' as const, titel: '', text: '', pfad: '', ausgeblendet: false });
+  const liste = [n('a', '2026-12-08'), n('b', '2026-11-07'), n('c', '2026-11-08'), n('d', '2026-12-09'), n('e', '2026-12-01')];
+  assert.deepEqual(ungelesen(liste, ['e'], '2026-12-08').map((x) => x.schluessel), ['a', 'c']);
+});
+
+test('Video stückweise: Range-Kopf', () => {
+  assert.equal(bereich(undefined, 100), null);
+  assert.deepEqual(bereich('bytes=0-', 100), { von: 0, bis: 99 });
+  assert.deepEqual(bereich('bytes=10-19', 100), { von: 10, bis: 19 });
+  assert.deepEqual(bereich('bytes=90-200', 100), { von: 90, bis: 99 });
+  assert.deepEqual(bereich('bytes=-10', 100), { von: 90, bis: 99 });
+  assert.equal(bereich('bytes=100-', 100), false);
+  assert.equal(bereich('bytes=5-1', 100), false);
+  assert.equal(bereich('items=1-2', 100), null);
+});

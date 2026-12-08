@@ -57,7 +57,7 @@ export function StatistikPage() {
     if (zelle.monat) p.set('monat', zelle.monat);
     api.get<Detail[]>(`/api/statistik/details?${basis}&${p}`).then(setDetails).catch((e) => { setError(e.message); setZelle(null); });
   }, [zelle, basis]);
-  const namen = useMemo(() => appNamen([coreNav.home, ...enabledModules(me.modules).flatMap((m) => m.nav), coreNav.admin]), [me.modules]);
+  const namen = useMemo(() => appNamen([coreNav.home, ...enabledModules(me.modules).flatMap((m) => m.nav), coreNav.hilfe, coreNav.admin]), [me.modules]);
 
   const appName = (pfad: string) => namen.get(pfad) ?? pfad;
   /** Zahl als Link: öffnet die Aufschlüsselung Benutzer × App für die Zeile (und den Monat) */

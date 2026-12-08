@@ -22,6 +22,9 @@ import { aktuelleErscheinung, erscheinungSetzen } from '../theme';
 import { AblageProvider } from '../ablage';
 import { pushAuffrischen } from '../push';
 import { PushDialog } from './PushDialog';
+import { NeuigkeitenDialog } from './NeuigkeitenDialog';
+import { HilfeProvider, useHilfe } from '../hilfeKontext';
+import { appsAusNav } from '../hilfe';
 import { BREITE, istKlein } from '../geraet';
 import { SaisonKopf } from './Saison';
 import { ZweiFaktorDialog } from './ZweiFaktorDialog';
@@ -36,6 +39,15 @@ function NoAccess() {
 
 function NotFound() {
   return <IllustratedMessage name="PageNotFound" titleText="Seite nicht gefunden" />;
+}
+
+/** Shell samt Hilfe und Neuigkeiten (Knopf „Hilfe“ der Apps, Glocke „Was ist neu“): sichtbar ist, was im Menü des Benutzers steht */
+export function ShellMitHilfe() {
+  const { me } = useSession();
+  const can = useCan();
+  const an = useFunktion();
+  const apps = useMemo(() => appsAusNav(navAufbauen(enabledModules(me.modules), can, an)), [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <HilfeProvider apps={apps}><Shell /></HilfeProvider>;
 }
 
 export function Shell() {
@@ -56,6 +68,9 @@ export function Shell() {
     toast('Sie haben sich mit einem Notfallcode angemeldet. Im Benutzermenü unter „Zwei-Faktor-Anmeldung“ sehen Sie, wie viele noch übrig sind.', 10000);
   }, []);
   const [versionenOpen, setVersionenOpen] = useState(false);
+  // „Was ist neu“ (Glocke in der Kopfzeile): Zahl der ungelesenen Neuigkeiten (hilfeKontext.tsx)
+  const [neuOpen, setNeuOpen] = useState(false);
+  const neuAnzahl = useHilfe()?.neu.length ?? 0;
   // Push-Nachrichten: Anmeldung dieses Geräts nach dem Anmelden auffrischen (nur wenn der Benutzer sie hier eingeschaltet hat)
   useEffect(() => { void pushAuffrischen(me.user.id); }, [me.user.id]);
   const [dunkel, setDunkel] = useState(aktuelleErscheinung() === 'dunkel');
@@ -159,6 +174,9 @@ export function Shell() {
             startButton={<Button icon="menu2" design="Transparent" tooltip="Navigation ein-/ausblenden" onClick={() => setCollapsed(!collapsed)} />}
             profile={<Avatar initials={initials(me.user.displayName)} ref={(el) => { profileRef.current = el as HTMLElement | null; }} />}
             onProfileClick={() => setMenuOpen(true)}
+            showNotifications
+            notificationsCount={neuAnzahl ? (neuAnzahl > 99 ? '99+' : String(neuAnzahl)) : undefined}
+            onNotificationsClick={() => setNeuOpen(true)}
           />
         }
         sideContent={
@@ -221,6 +239,7 @@ export function Shell() {
             ))}
           </UserMenuItem>
         )}
+        <UserMenuItem icon="learning-assistant" text="Hilfe und Videos" onClick={() => { setMenuOpen(false); gehe('/hilfe'); }} />
         <UserMenuItem icon="bell" text="Benachrichtigungen" onClick={() => { setMenuOpen(false); setPushOpen(true); }} />
         <UserMenuItem icon="key" text="Passwort ändern" onClick={() => { setMenuOpen(false); setPwOpen(true); }} />
         <UserMenuItem icon="locked" text="Zwei-Faktor-Anmeldung" onClick={() => { setMenuOpen(false); setZfOpen(true); }} />
@@ -238,9 +257,29 @@ export function Shell() {
       <Dialog open={pwOpen} headerText="Passwort ändern" onClose={() => setPwOpen(false)} style={{ width: 'min(420px, 95vw)' }}>
         {pwOpen && <ChangePasswordForm onDone={() => { setPwOpen(false); toast('Passwort geändert'); }} />}
       </Dialog>
+      <Neuigkeiten offen={neuOpen} setOffen={setNeuOpen} onApp={gehe} />
     </AblageProvider>
   );
 }
+
+/**
+ * „Was ist neu“: öffnet sich nach der Anmeldung von selbst, wenn es Ungelesenes gibt (einmal je Sitzung im Browser-Tab);
+ * danach über die Glocke in der Kopfzeile. Was der Dialog zeigt, gilt als gelesen.
+ */
+function Neuigkeiten({ offen, setOffen, onApp }: { offen: boolean; setOffen: (o: boolean) => void; onApp: (p: string) => void }) {
+  const hilfe = useHilfe();
+  const anzahl = hilfe?.neu.length ?? 0;
+  useEffect(() => {
+    // nicht in automatisierten Browsern (Browser-Tests): der Dialog läge über der Seite, die der Test bedient
+    if (!anzahl || !hilfe?.versionen.length || navigator.webdriver) return;
+    try { if (sessionStorage.getItem(NEU_GEZEIGT)) return; sessionStorage.setItem(NEU_GEZEIGT, '1'); } catch { /* privater Modus: trotzdem zeigen */ }
+    setOffen(true);
+  }, [anzahl, hilfe?.versionen.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  return offen ? <NeuigkeitenDialog onClose={() => setOffen(false)} onApp={(p) => { setOffen(false); onApp(p); }} /> : null;
+}
+const NEU_GEZEIGT = 'portal.neuigkeiten.gezeigt';
+
+
 
 /** Aufruf einer App für die Nutzungsstatistik melden (still, Fehler ohne Wirkung) */
 function Nutzung({ pfad }: { pfad: string }) {

@@ -1,0 +1,114 @@
+import type { NavEntry } from './platform';
+import type { Version } from './versionen';
+
+/**
+ * Hilfe und Neuigkeiten (08.12.2026) – die Regeln ohne Oberfläche (geprüft in server/test/hilfe_regeln.test.ts):
+ *  - Erklärvideos gehören zu Apps (Portalpfade). Jeder sieht die Videos ohne App und die zu Apps seines Menüs; der Knopf
+ *    „Hilfe“ einer Seite zeigt die Videos ihrer App (auch auf Unterseiten wie /tco/spielberichte/12).
+ *  - „Was ist neu“: neue Apps kommen automatisch aus der Versionsliste (versionen.json, beim Bau erzeugt), dazu eigene
+ *    Neuigkeiten eines Admins. Beides nur zu Apps, die der Benutzer im Menü hat. Als neu zählt, was in den letzten
+ *    NEU_TAGE Tagen erschien und noch nicht gelesen ist.
+ * Wer was sieht, folgt damit genau dem Menü (Rechte und Funktionsschalter, shell/nav.ts).
+ */
+
+export interface HilfeVideo {
+  id: number; titel: string; beschreibung: string; pfade: string[]; reihenfolge: number;
+  dateiname: string; groesse: number; datei: boolean; geaendert_am: string;
+}
+export interface NeuigkeitGespeichert {
+  id: number; schluessel: string | null; titel: string; text: string; pfad: string; datum: string; ausgeblendet: boolean;
+}
+export interface HilfeDaten { videos: HilfeVideo[]; neuigkeiten: NeuigkeitGespeichert[]; gelesen: string[] }
+
+export interface Neuigkeit {
+  /** 'app:<pfad>' (automatisch) oder 'eigen:<id>' */
+  schluessel: string;
+  art: 'app' | 'eigen';
+  /** Id der eigenen Neuigkeit (Pflege) */
+  id?: number;
+  titel: string;
+  text: string;
+  /** eigener Text des Admins zu einer automatischen Neuigkeit (leer = Standardtext) */
+  eigenerText?: string;
+  pfad: string;
+  datum: string;
+  modul?: string;
+  ausgeblendet: boolean;
+}
+
+export interface AppEintrag { pfad: string; text: string; gruppe: string }
+
+/** so lange gilt eine Neuigkeit als neu (Hinweis an der Glocke) */
+export const NEU_TAGE = 30;
+
+export const pfadPasst = (app: string, seite: string): boolean => !!app && (seite === app || seite.startsWith(`${app}/`));
+
+/** Apps des Menüs mit Pfad (ohne Start), mit der Gruppe darüber – für Auswahl und Anzeige */
+export function appsAusNav(nav: NavEntry[], gruppe = ''): AppEintrag[] {
+  return nav.flatMap((e) => [
+    ...(e.path && e.path !== '/' && !e.extern ? [{ pfad: e.path, text: e.text, gruppe }] : []),
+    ...appsAusNav(e.children ?? [], e.children ? (gruppe ? `${gruppe} › ${e.text}` : e.text) : gruppe),
+  ]);
+}
+
+/** App, zu der eine Seite gehört (längster passender Pfad) */
+export function appZuSeite(apps: string[], seite: string): string | null {
+  return apps.filter((a) => pfadPasst(a, seite)).sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+/** Darf der Benutzer das Video sehen? Ohne App für alle, sonst mit einer seiner Apps */
+export const videoSichtbar = (v: HilfeVideo, apps: string[]): boolean => !v.pfade.length || v.pfade.some((p) => apps.includes(p));
+
+/** Videos zur App der Seite (nur mit Datei) – für den Knopf „Hilfe“ */
+export function videosZurSeite(videos: HilfeVideo[], apps: string[], seite: string): HilfeVideo[] {
+  const app = appZuSeite(apps, seite);
+  return app ? videos.filter((v) => v.datei && v.pfade.includes(app)) : [];
+}
+
+/**
+ * Neuigkeiten aus Versionsliste und gespeicherten Einträgen, neueste zuerst.
+ * apps = Pfade, die der Benutzer sieht (null = alle, für die Pflege); mitAusgeblendeten nur für die Pflege.
+ */
+export function neuigkeitenBilden(versionen: Version[], gespeichert: NeuigkeitGespeichert[], apps: string[] | null, mitAusgeblendeten = false): Neuigkeit[] {
+  const zuApp = new Map(gespeichert.filter((g) => g.schluessel).map((g) => [g.schluessel!, g]));
+  const sieht = (pfad: string) => !pfad || !apps || apps.includes(pfad);
+  const out: Neuigkeit[] = [];
+  const schon = new Set<string>();
+  for (const v of versionen) {
+    for (const a of v.neueApps) {
+      const schluessel = `app:${a.path}`;
+      if (schon.has(schluessel)) continue;
+      schon.add(schluessel);
+      const g = zuApp.get(schluessel);
+      // Datum: Tag, an dem die App ins Portal kam (Eintrag ihres Pull Requests), sonst Beginn der Version
+      const datum = v.eintraege.find((e) => e.nr && e.nr === a.nr)?.datum ?? v.von;
+      out.push({
+        schluessel, art: 'app', titel: `Neue App: ${a.text}`, text: g?.text || `Neu in ${a.modul}. Zu finden im Menü unter „${a.text}“.`,
+        eigenerText: g?.text ?? '', pfad: a.path, datum, modul: a.modul, ausgeblendet: !!g?.ausgeblendet,
+      });
+    }
+  }
+  for (const g of gespeichert) {
+    if (g.schluessel) continue;
+    out.push({ schluessel: `eigen:${g.id}`, art: 'eigen', id: g.id, titel: g.titel, text: g.text, pfad: g.pfad, datum: g.datum, ausgeblendet: g.ausgeblendet });
+  }
+  return out
+    .filter((n) => sieht(n.pfad) && (mitAusgeblendeten || !n.ausgeblendet))
+    .sort((a, b) => b.datum.localeCompare(a.datum) || a.titel.localeCompare(b.titel));
+}
+
+/** Datum (JJJJ-MM-TT) vor n Tagen */
+export function vorTagen(heute: string, n: number): string {
+  const d = new Date(`${heute}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** neu = erschienen in den letzten NEU_TAGE Tagen (nicht in der Zukunft) und noch nicht gelesen */
+export function ungelesen(liste: Neuigkeit[], gelesen: string[], heute: string, tage = NEU_TAGE): Neuigkeit[] {
+  const ab = vorTagen(heute, tage);
+  const g = new Set(gelesen);
+  return liste.filter((n) => n.datum >= ab && n.datum <= heute && !g.has(n.schluessel));
+}
+
+export const groesseMb = (b: number) => `${(b / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
