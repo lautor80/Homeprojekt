@@ -14,6 +14,7 @@ import { dat, eur } from '../util';
 import { GS, ZAHLART_TEXT, menge, type Art, type Gutschein } from './typen';
 import '../haushalt/haushalt.css';
 import '../arbeitsstunden/arbeitsstunden.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Tennishalle → Gutscheine: Gutscheine (Wert in Euro) und Zehnerkarten (Stunden) ausstellen – mit Nummer, Einlösecode und
@@ -103,7 +104,7 @@ export function Gutscheine() {
       )}
 
       {neu && d && (
-        <Dialog open headerText={neu.art === 'WERT' ? 'Gutschein ausstellen' : 'Zehnerkarte ausstellen'} onClose={() => setNeu(null)} style={{ width: 'min(42rem, 96vw)' }}
+        <Dialog open headerText={neu.art === 'WERT' ? 'Gutschein ausstellen' : 'Zehnerkarte ausstellen'} onClose={() => setNeu(null)} style={{ width: DIALOG_BREITE.L }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={busy || (neu.art === 'WERT' && !neu.wert.trim())} onClick={ausstellen}>Ausstellen</Button>
                   <Button design="Transparent" onClick={() => setNeu(null)}>Abbrechen</Button>
@@ -143,7 +144,7 @@ export function Gutscheine() {
       )}
 
       {offen && d && (
-        <Dialog open headerText={`${offen.art_text} ${offen.nummer}`} onClose={() => setOffen(null)} style={{ width: 'min(48rem, 96vw)' }}
+        <Dialog open headerText={`${offen.art_text} ${offen.nummer}`} onClose={() => setOffen(null)} style={{ width: DIALOG_BREITE.L }}
                 footer={<FussLeiste startContent={<ChangeHistoryButton objectType="GUTSCHEIN" objectKey={String(offen.id)} />} endContent={<>
                   {d.pflege && offen.status !== 'STORNIERT' && offen.status !== 'BESTELLT' && <Button icon="pdf-attachment" onClick={() => setPdf({ id: offen.id, titel: offen.nummer })}>Gutschein (PDF)</Button>}
                   {d.pflege && offen.status !== 'STORNIERT' && <Button design="Transparent" disabled={busy} onClick={() => setStorno(offen)}>Stornieren</Button>}
@@ -194,7 +195,7 @@ export function Gutscheine() {
       )}
 
       {konto !== null && (
-        <Dialog open headerText="Erlöskonto für Gutscheine" onClose={() => setKonto(null)} style={{ width: 'min(28rem, 96vw)' }}
+        <Dialog open headerText="Erlöskonto für Gutscheine" onClose={() => setKonto(null)} style={{ width: DIALOG_BREITE.S }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={busy || !konto.trim()} onClick={() => lauf(() => api.put<{ text: string }>(`${GS}/einstellung`, { konto }), () => setKonto(null))}>Sichern</Button>
                   <Button design="Transparent" onClick={() => setKonto(null)}>Abbrechen</Button>

@@ -5,6 +5,7 @@ import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { TCO, dat } from '../util';
 import { kommentarNoetig, stornierbar, stornoBereit, terminStatus, termineTitel, termineZeigen, type AboTermin } from './aboTermine';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface AboTermine { bid: string; kunde: string; platz: string; einzelabrechnung: boolean; quelle: 'Portal' | 'EP3'; termine: AboTermin[] }
 
@@ -43,7 +44,7 @@ export function AboTermineDialog({ bid, datum, onClose, onGeaendert }: {
 
   const liste = d ? termineZeigen(d.termine, vergangene, datum) : [];
   return createPortal(
-    <Dialog open headerText={`Abo ${bid}${d ? ` · ${d.kunde}` : ''}`} style={{ width: 'min(40rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`Abo ${bid}${d ? ` · ${d.kunde}` : ''}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       <div className="portal-mz__form">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}

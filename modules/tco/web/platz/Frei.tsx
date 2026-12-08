@@ -8,7 +8,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { Empty, Section } from '@core/components/Section';
 import { heute } from '@core/datum';
-import { istKlein } from '@core/geraet';
+import { DIALOG_BREITE, istKlein } from '@core/geraet';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 
@@ -48,7 +48,7 @@ export function FreieZeitDialog({ arten, onClose, onWahl }: { arten: ('HALLE' | 
   const tageListe = [...new Set((erg?.treffer ?? []).map((t) => t.datum))];
   const umschalten = (n: number) => { const s = String(n); setWt(wt.includes(s) ? wt.replace(s, '') : [...wt, s].sort().join('')); };
   return createPortal(
-    <Dialog open stretch={istKlein()} headerText="Freie Zeit suchen" style={{ width: 'min(40rem, 96vw)' }} onClose={onClose}
+    <Dialog open stretch={istKlein()} headerText="Freie Zeit suchen" style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="search" disabled={busy || !wt || von >= bis} onClick={suchen}>Suchen</Button>
               <Button onClick={onClose}>Schließen</Button>
@@ -126,7 +126,7 @@ export function VormerkDialog({ platz, platzId, art, datum, von, bis, onClose }:
     } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
   }
   return createPortal(
-    <Dialog open headerText="Belegt – vormerken?" style={{ width: 'min(30rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Belegt – vormerken?" style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="bell" disabled={busy} onClick={merken}>Sag mir, wenn frei wird</Button>
               <Button onClick={onClose}>Abbrechen</Button>

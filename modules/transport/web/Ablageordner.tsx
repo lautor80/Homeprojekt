@@ -10,6 +10,7 @@ import {
   anzeigePfad, auftragsOrdner, dateienImOrdner, dateiLesen, dateiLesenUnterordner, ordnerBereit, ordnerEntfernen, ordnerInhalt, ordnerMoeglich, ordnerStatus, ordnerWaehlen,
   type OrdnerDatei, type OrdnerEintrag,
 } from './ordner';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Ablageordner auf diesem PC festlegen (#121) – je Benutzer: in Aufträge → „Ablageordner“ (für jeden, der Aufträge sieht)
@@ -85,7 +86,7 @@ export function OrdnerDialog({ nr, unterordner, onClose }: { nr: string; /** nur
   };
 
   return createPortal(
-    <Dialog open headerText={`Ordner ${pfad || `Auftrag ${nr}`}`} onClose={onClose} style={{ width: 'min(42rem, 96vw)' }}
+    <Dialog open headerText={`Ordner ${pfad || `Auftrag ${nr}`}`} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<>
               <Button icon="copy" disabled={!pfad} onClick={() => { navigator.clipboard?.writeText(pfad.replace(/\//g, '\\')).then(() => toast('Pfad kopiert')).catch(() => undefined); }}>Pfad kopieren</Button>
               <Button onClick={onClose}>Schließen</Button>

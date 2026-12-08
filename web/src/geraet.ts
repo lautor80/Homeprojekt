@@ -34,3 +34,23 @@ export function useKlein(px: number = BREITE.klein): boolean {
   }, [q]);
   return k;
 }
+
+/**
+ * Dialogbreiten am Rechner (Geräte-Prüfung 08.12.2026): fünf feste Größen statt rund 60 verschiedener Werte von Hand.
+ * Auf dem Handy (bis 600 px) wird jeder Dialog ohnehin Vollbild (styles.css, Abschnitt „Dialoge auf dem Handy“).
+ *
+ *   S    34 rem  kurze Eingaben, ein bis drei Felder
+ *   M    40 rem  übliches Formular
+ *   L    52 rem  Formular mit zwei Spalten oder kleiner Tabelle
+ *   XL   64 rem  Tabelle oder Vorschau
+ *   XXL  84 rem  breite Tabellen (Bankimport, Belege, PDF)
+ *
+ * Verwendung: `<Dialog style={{ width: DIALOG_BREITE.M }}>`. Ein Prüftest (server/test/dialog_breiten.test.ts) hält das ein.
+ */
+export const DIALOG_BREITE = {
+  S: 'min(34rem, 96vw)',
+  M: 'min(40rem, 96vw)',
+  L: 'min(52rem, 96vw)',
+  XL: 'min(64rem, 96vw)',
+  XXL: 'min(84rem, 96vw)',
+} as const;

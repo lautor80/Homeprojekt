@@ -5,6 +5,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { BelegAblage } from './BelegAblage';
 import { KEIN_FRACHTAUFTRAG, belegErkennen } from './api';
 import { belegMerken, type BelegState } from './vormerkung';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Auftragsliste → Neu → „Frachtauftrag aus Beleg…“: Ablagezone für genau einen Beleg (hineinziehen oder auswählen). Der Beleg wird
@@ -38,7 +39,7 @@ export function BelegNeuDialog({ open, onClose }: { open: boolean; onClose: () =
 
   if (!open) return null;
   return (
-    <Dialog open headerText="Frachtauftrag aus Beleg" style={{ width: 'min(40rem, 96vw)' }} onClose={schliessen}
+    <Dialog open headerText="Frachtauftrag aus Beleg" style={{ width: DIALOG_BREITE.M }} onClose={schliessen}
             footer={<FussLeiste endContent={<Button onClick={schliessen}>Abbrechen</Button>} />}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
         {meldung && <MessageStrip design={meldung.fehler ? 'Negative' : 'Critical'} hideCloseButton>{meldung.text}</MessageStrip>}

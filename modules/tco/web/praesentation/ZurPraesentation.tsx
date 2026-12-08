@@ -7,6 +7,7 @@ import { api } from '@core/api';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { PR } from './Praesentationen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Vereinsübersicht → „Zur Präsentation“ (#146, Option C): Kennzahlen, Diagramme und Tabellen eines Bereichs in den
@@ -53,7 +54,7 @@ function Auswahl({ bereich, onClose }: { bereich: string; onClose: () => void })
   }
   const art = { KPI: 'Kennzahl', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle' };
   return createPortal(
-    <Dialog open headerText={`Zur Präsentation – ${bereich}`} style={{ width: 'min(30rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`Zur Präsentation – ${bereich}`} style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy || !wahl.size} onClick={() => hinzu(false)}>Hinzufügen</Button>
               <Button disabled={busy || !wahl.size} onClick={() => hinzu(true)}>Hinzufügen und öffnen</Button>

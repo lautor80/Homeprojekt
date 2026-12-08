@@ -9,6 +9,7 @@ import { api } from '../api';
 import { toast } from '../toast';
 import { AuswahlBox } from '../components/AuswahlBox';
 import { fehlerMelden } from '../fehler';
+import { DIALOG_BREITE } from '../geraet';
 
 /**
  * Zuordnung Benutzer ↔ Mitglied / EP3-Kunde (Fachmodul TC Oberthal) für die Benutzerpflege:
@@ -126,7 +127,7 @@ export function InitialeZuordnung({ onClose, onDone }: { onClose: () => void; on
     },
   ];
   return (
-    <Dialog open headerText="Initiale Zuordnung: Benutzer ↔ Mitglied / EP3-Kunde" style={{ width: 'min(70rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Initiale Zuordnung: Benutzer ↔ Mitglied / EP3-Kunde" style={{ width: DIALOG_BREITE.XL }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="accept" disabled={!gewaehlt.length || busy} onClick={uebernehmen}>{gewaehlt.length} Benutzer zuordnen</Button>
               <Button onClick={onClose}>Abbrechen</Button>

@@ -10,6 +10,7 @@ import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { uhrzeitOrdnung, uhrzeitText, wochentagText } from './abospalten';
 import { STATUS, type Saison } from './AboBewerbung';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Abo-Saison verwalten (Kassenwart, #11) – in der Platzverwaltung im eigenen Reiter „Abo-Saison“ (bis dahin unter „Platz buchen → Abo-Bewerbung“).
@@ -218,7 +219,7 @@ function AboVerwaltung({ v, busy, tun }: { v: Verwaltung; busy: boolean; tun: (f
         </div>
       )}
       {liste && (
-        <Dialog open headerText={`Warteliste: ${liste.text} · ${liste.platz}`} onClose={() => setListe(null)} style={{ width: 'min(44rem, 96vw)' }}
+        <Dialog open headerText={`Warteliste: ${liste.text} · ${liste.platz}`} onClose={() => setListe(null)} style={{ width: DIALOG_BREITE.L }}
                 footer={<FussLeiste endContent={<Button onClick={() => setListe(null)}>Schließen</Button>} />}>
           <Text style={{ display: 'block', marginBottom: '0.5rem' }}>Abo von {liste.name} ({STATUS[liste.status] ?? liste.status}). Reihenfolge: Mitglieder zuerst, sonst nach Eingang.</Text>
           <Tabelle kopf={['Position', 'Interessent', '', 'Gewünschte Zeit', 'Beworben am']}>

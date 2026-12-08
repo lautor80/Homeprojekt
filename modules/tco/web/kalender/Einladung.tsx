@@ -6,6 +6,7 @@ import { api } from '@core/api';
 import { toast } from '@core/toast';
 import { TCO } from '../util';
 import { portalAdresse } from '@core/branding';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Einladungslink einer Veranstaltung: kopieren, teilen oder per E-Mail an die Mitglieder senden, für die sie gilt.
@@ -58,7 +59,7 @@ export function EinladungDialog({ id, titel, onClose }: { id: number; titel: str
   }
 
   return createPortal(
-    <Dialog open headerText={`Einladen: ${titel}`} onClose={onClose} style={{ width: 'min(44rem, 96vw)' }}
+    <Dialog open headerText={`Einladen: ${titel}`} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<>
               {v?.senden && !fertig && <Button design="Emphasized" icon="email" disabled={busy || !mitMail.length || !betreff.trim() || !text.trim()} onClick={senden}>
                 {mitMail.length ? `An ${mitMail.length} ${mitMail.length === 1 ? 'Mitglied' : 'Mitglieder'} senden` : 'Senden'}

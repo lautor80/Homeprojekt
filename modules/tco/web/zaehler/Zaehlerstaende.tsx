@@ -30,6 +30,7 @@ import {
   type Zaehlerstand,
 } from './typen';
 import './zaehler.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Zählerstände (TC Oberthal → Instandhaltung): Zählerstände von Strom, Gas, Wasser, Wärme, PV … erfassen und auswerten.
@@ -432,7 +433,7 @@ function Ablesungen({ zeilen, stand, onGeaendert, onError }: { zeilen: ZaehlerZe
                      text={loeschen ? `Ablesung ${loeschen.zaehler.nummer} vom ${dat(loeschen.datum)} (${standText(loeschen.stand)} ${loeschen.zaehler.einheit}) löschen?` : ''}
                      onConfirm={standLoeschen} onCancel={() => setLoeschen(null)} />
       {foto && (
-        <Dialog open headerText={`${foto.zaehler.nummer} · Ablesung vom ${dat(foto.datum)}`} onClose={() => setFoto(null)} style={{ width: 'min(52rem, 96vw)' }}
+        <Dialog open headerText={`${foto.zaehler.nummer} · Ablesung vom ${dat(foto.datum)}`} onClose={() => setFoto(null)} style={{ width: DIALOG_BREITE.L }}
                 footer={<FussLeiste endContent={<Button onClick={() => setFoto(null)}>Schließen</Button>} />}>
           <img src={FOTO_URL(foto.id)} alt={`Zählwerk am ${dat(foto.datum)}`} style={{ display: 'block', maxWidth: '100%', maxHeight: '70vh', margin: '0 auto' }} />
         </Dialog>
@@ -566,7 +567,7 @@ export function ZaehlerStammDialog({ zaehler, onClose, onGesichert }: { zaehler:
 
   const ve = f.verbrauchseinheit.trim() || f.einheit.trim();
   return (
-    <Dialog open headerText={zaehler ? `Zähler ${zaehler.nummer} ändern` : 'Zähler anlegen'} onClose={onClose} style={{ width: 'min(48rem, 96vw)' }}
+    <Dialog open headerText={zaehler ? `Zähler ${zaehler.nummer} ändern` : 'Zähler anlegen'} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="save" loading={busy} onClick={sichern}>Sichern</Button>
               <Button onClick={onClose}>Abbrechen</Button>

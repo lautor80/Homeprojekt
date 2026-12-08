@@ -13,6 +13,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { TCO } from '../util';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { fehlerMelden } from '@core/fehler';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Zugänge zur Platzbuchung (Platzverwaltung):
@@ -140,7 +141,7 @@ function FreigabeDialog({ r, onClose, onDone, aktion }: { r: Registrierung; onCl
   const ok = art === 'NEU' || (art === 'MITGLIED' && adrnr) || (art === 'EP3' && zuid);
   const zuordnung = art === 'MITGLIED' ? { art, adrnr } : art === 'EP3' ? { art, zuid } : { art };
   return createPortal(
-    <Dialog open headerText={`Freigeben – ${r.anzeigename}`} style={{ width: 'min(36rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`Freigeben – ${r.anzeigename}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="accept" disabled={!ok} onClick={async () => { if (await aktion(() => api.post(`${PA}/registrierungen/${r.id}/bestaetigen`, { zuordnung, bemerkung: bemerkung || null }))) onDone(); }}>Freigeben</Button>
               <Button onClick={onClose}>Abbrechen</Button>

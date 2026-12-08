@@ -10,6 +10,7 @@ import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { altersklassenJahr } from '../../server/mannschaftsmeldung/altersklasse';
 import './mannschaftsmeldung.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Sport → Anmeldematrix: Abfragen der Mannschaftsmeldung anlegen (Titel, Saison, Frist, Hinweis, Mannschaften aus den
@@ -72,7 +73,7 @@ function AbfrageDialog({ alt, onClose, onDone }: { alt: AbfrageKopf | null; onCl
   }
 
   return (
-    <Dialog open headerText={alt ? 'Abfrage bearbeiten' : 'Neue Mannschaftsmeldung'} onClose={onClose} style={{ width: 'min(48rem, 96vw)' }}
+    <Dialog open headerText={alt ? 'Abfrage bearbeiten' : 'Neue Mannschaftsmeldung'} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy || !gruppen || !f.titel.trim()} onClick={sichern}>Sichern</Button>
               <Button design="Transparent" onClick={onClose}>Abbrechen</Button>

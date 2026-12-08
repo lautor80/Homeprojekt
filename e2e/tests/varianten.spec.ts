@@ -1,20 +1,17 @@
 import { test, expect, type Page } from '@playwright/test';
+import { alsAdminAnmelden } from './hilfen';
 
 /**
  * B1 (docs/aufbau-pruefung-2026-11-14.md): Mitglieder-Analyse, Schadensmeldungen (Instandhaltung) und Hallenschlüssel sichern ihre
  * Varianten wie alle Apps im Titel (core.varianten). Je App im Browser: Ansicht ändern, als Standard sichern, neu laden – die
  * Variante ist wieder aktiv –, zurück zur Standardansicht, Variante löschen. Läuft mit leerer Datenbank (siehe rauchtest.spec.ts).
  */
-const ADMIN = { username: 'admin', password: 'Rauchtest-geheim-2026' };
-const kopf = { 'x-portal-request': '1' };
 
 test.describe.configure({ mode: 'serial' });
 
 test.beforeEach(async ({ page }) => {
   // leere Datenbank: Einrichtung (falls dieser Test allein läuft), dann anmelden
-  await page.request.post('/api/setup', { data: { orgName: 'Testverein', username: ADMIN.username, displayName: 'Admin Rauchtest', password: ADMIN.password }, headers: kopf });
-  const r = await page.request.post('/api/auth/login', { data: ADMIN, headers: kopf });
-  expect(r.status(), await r.text()).toBe(200);
+  await alsAdminAnmelden(page);
 });
 
 const auswahl = (page: Page) => page.locator('ui5-select[accessible-name="Ansichtsvariante"]');

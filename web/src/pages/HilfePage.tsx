@@ -19,6 +19,7 @@ import { navAufbauen } from '../shell/nav';
 import { NeuigkeitZeile } from '../shell/NeuigkeitenDialog';
 import { datumLang } from '../versionen';
 import { appsAusNav, groesseMb, neuigkeitenBilden, type AppEintrag, type HilfeVideo, type Neuigkeit } from '../hilfe';
+import { DIALOG_BREITE } from '../geraet';
 
 const P_PFLEGEN = 'core.hilfe:edit';
 
@@ -152,7 +153,7 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
         ))}
       </ul>
       {form && (
-        <Dialog open headerText={form.id ? 'Video bearbeiten' : 'Video hinzufügen'} onClose={() => setForm(null)} style={{ width: 'min(640px, 96vw)' }}
+        <Dialog open headerText={form.id ? 'Video bearbeiten' : 'Video hinzufügen'} onClose={() => setForm(null)} style={{ width: DIALOG_BREITE.M }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={busy || !form.titel.trim() || (!form.id && !form.datei)} onClick={sichern}>{busy ? 'Lädt hoch …' : 'Sichern'}</Button>
                   <Button onClick={() => setForm(null)}>Abbrechen</Button>
@@ -241,7 +242,7 @@ function NeuigkeitenPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }
         ))}
       </ul>
       {form && (
-        <Dialog open headerText={form.id ? 'Neuigkeit bearbeiten' : 'Neuigkeit schreiben'} onClose={() => setForm(null)} style={{ width: 'min(640px, 96vw)' }}
+        <Dialog open headerText={form.id ? 'Neuigkeit bearbeiten' : 'Neuigkeit schreiben'} onClose={() => setForm(null)} style={{ width: DIALOG_BREITE.M }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={!form.titel.trim()}
                           onClick={async () => {
@@ -269,7 +270,7 @@ function NeuigkeitenPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }
         </Dialog>
       )}
       {appText && (
-        <Dialog open headerText={appText.titel} onClose={() => setAppText(null)} style={{ width: 'min(560px, 96vw)' }}
+        <Dialog open headerText={appText.titel} onClose={() => setAppText(null)} style={{ width: DIALOG_BREITE.M }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" onClick={async () => { if (await appNeuigkeit(appText, { text: text.trim(), ausgeblendet: appText.ausgeblendet })) setAppText(null); }}>Sichern</Button>
                   <Button onClick={() => setAppText(null)}>Abbrechen</Button>

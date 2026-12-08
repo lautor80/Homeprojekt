@@ -7,6 +7,7 @@ import type { Person, Vertrag } from './typen';
 import { VertragsBaum } from './VertragsBaum';
 import { Auswahlfeld, Dlg } from './Dialoge';
 import './vorgang.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Geführte Vorgänge in „Meine Mitgliedschaft“ (#154): Beitrag wechseln, Jugendtraining abschließen, kündigen –
@@ -125,7 +126,7 @@ export function MeinVorgangDialog({ typ, kuendigung, gesperrt, onClose }: {
     : null;
 
   return (
-    <Dlg titel={MEIN_TITEL[typ]} breite={typ === 'KUENDIGUNG' ? 'min(980px, 96vw)' : 'min(760px, 96vw)'} onClose={() => onClose(schritt === 2)} fuss={fuss}>
+    <Dlg titel={MEIN_TITEL[typ]} breite={typ === 'KUENDIGUNG' ? DIALOG_BREITE.XL : DIALOG_BREITE.L} onClose={() => onClose(schritt === 2)} fuss={fuss}>
       <ol className="portal-vg__schritte" aria-label="Schritte">
         {SCHRITTE.map((s, i) => (
           <li key={s} className={i === schritt ? 'aktiv' : i < schritt ? 'fertig' : ''} aria-current={i === schritt ? 'step' : undefined}>

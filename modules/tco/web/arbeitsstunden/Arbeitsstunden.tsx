@@ -15,6 +15,7 @@ import {
 } from './typen';
 import '../haushalt/haushalt.css';
 import './arbeitsstunden.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Mitglieder → Arbeitsstunden: Pflicht-Arbeitsstunden je Jahr. Die Übersicht zeigt je Mitglied Soll (anteilig bei Ein-/Austritt,
@@ -38,7 +39,7 @@ function EinstellungDialog({ e, onClose, onDone }: { e: JahrEinstellung; onClose
     try { const r = await api.put<{ text: string }>(`${AS}/einstellungen/${e.jahr}`, f); toast(r.text, 5000); onDone(); } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`Einstellungen Arbeitsstunden ${e.jahr}`} onClose={onClose} style={{ width: 'min(36rem, 96vw)' }}
+    <Dialog open headerText={`Einstellungen Arbeitsstunden ${e.jahr}`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy} onClick={sichern}>Sichern</Button>
               <Button design="Transparent" onClick={onClose}>Abbrechen</Button>
@@ -76,7 +77,7 @@ function ErfassenDialog({ d, adrnr, onClose, onDone }: { d: Daten; adrnr: string
   }
   const fertig = !!f.adrnr && !!f.datum && !!f.stunden.trim() && (!!f.taetigkeit.trim() || !!f.einsatz);
   return (
-    <Dialog open headerText="Stunden für ein Mitglied erfassen" onClose={onDone} style={{ width: 'min(40rem, 96vw)' }}
+    <Dialog open headerText="Stunden für ein Mitglied erfassen" onClose={onDone} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy || !fertig} onClick={() => sichern(false)}>Sichern</Button>
               <Button disabled={busy || !fertig} tooltip="Sichern und dieselben Angaben für das nächste Mitglied behalten" onClick={() => sichern(true)}>Sichern und weiter</Button>
@@ -123,7 +124,7 @@ function MitgliedDialog({ jahr, adrnr, pflege, onClose, onGeaendert, onErfassen 
   const z = m?.zeile ?? null;
   return (
     <>
-    <Dialog open headerText={z ? `${z.name} · Arbeitsstunden ${jahr}` : `Arbeitsstunden ${jahr}`} onClose={onClose} style={{ width: 'min(56rem, 96vw)' }}
+    <Dialog open headerText={z ? `${z.name} · Arbeitsstunden ${jahr}` : `Arbeitsstunden ${jahr}`} onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste startContent={<ChangeHistoryButton objectType="ARBEITSSTUNDEN" objectKey={adrnr} />} endContent={<>
               {pflege && <Button icon="add" onClick={onErfassen}>Stunden erfassen</Button>}
               <Button design="Transparent" onClick={onClose}>Schließen</Button>
@@ -212,7 +213,7 @@ function EinzugDialog({ jahr, onClose }: { jahr: number; onClose: () => void }) 
   const summe = neu.reduce((s, z) => s + z.betrag, 0);
   const kann = !!d && d.abrechnen && !!d.konto && neu.length > 0 && (!d.laeuft || laufend);
   return (
-    <Dialog open headerText={`Fehlbeträge ${jahr} einziehen`} onClose={onClose} style={{ width: 'min(60rem, 96vw)' }}
+    <Dialog open headerText={`Fehlbeträge ${jahr} einziehen`} onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<>
               {d?.abrechnen && <Button design="Emphasized" disabled={busy || !kann} onClick={() => tun(() => api.post<{ text: string }>(`${AS}/einzug`, { jahr, ohne: [...ohne], laufend }))}>
                 {neu.length ? `${neu.length} Forderung${neu.length === 1 ? '' : 'en'} stellen (${eur(summe)})` : 'Forderungen stellen'}</Button>}

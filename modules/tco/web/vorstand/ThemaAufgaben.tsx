@@ -14,6 +14,7 @@ import {
   SCHRITT_STATE, VS, zeitpunkt,
   type Anmerkung, type PersonWahl, type Pruefung, type Schritt, type SchrittStatus,
 } from './typen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Themenparkplatz – Bausteine für Anmerkungen (unveränderlicher Verlauf) und Checklistenschritte (Aufgaben) eines Themas.
@@ -308,7 +309,7 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
   }
 
   return (
-    <Dialog open headerText={schritt ? 'Schritt ändern' : 'Neuer Schritt (Aufgabe)'} onClose={onClose} style={{ width: 'min(40rem, 96vw)' }}
+    <Dialog open headerText={schritt ? 'Schritt ändern' : 'Neuer Schritt (Aufgabe)'} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={!ok || busy} onClick={sichern}>{schritt ? 'Sichern' : 'Anlegen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -383,7 +384,7 @@ export function VorlageDialog({ themaId, bis, onClose, onFertig }: { themaId: nu
     catch (e) { setFehler((e as Error).message); setBusy(false); }
   }
   return (
-    <Dialog open headerText="Schritte aus einer Checkliste übernehmen" onClose={onClose} style={{ width: 'min(36rem, 96vw)' }}
+    <Dialog open headerText="Schritte aus einer Checkliste übernehmen" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={!wahl || busy} onClick={uebernehmen}>Übernehmen</Button>
               <Button onClick={onClose}>Abbrechen</Button>

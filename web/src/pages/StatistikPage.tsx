@@ -11,6 +11,7 @@ import { useSession } from '../session';
 import { enabledModules } from '../modules';
 import { coreNav } from '../shell/core';
 import type { NavEntry } from '../platform';
+import { DIALOG_BREITE } from '../geraet';
 
 /**
  * Nutzungsstatistik (Administration → Protokolle → Statistik): Anmeldungen je Benutzer und Monat, Aufrufe je App.
@@ -112,7 +113,7 @@ export function StatistikPage() {
         </>
       )}
       {zelle && (
-        <Dialog open headerText={`App-Aufrufe: ${zelle.titel}`} style={{ width: 'min(48rem, 96vw)' }} onClose={() => setZelle(null)}
+        <Dialog open headerText={`App-Aufrufe: ${zelle.titel}`} style={{ width: DIALOG_BREITE.L }} onClose={() => setZelle(null)}
                 footer={<FussLeiste endContent={<Button design="Emphasized" onClick={() => setZelle(null)}>Schließen</Button>} />}>
           {!details ? <BusyIndicator active style={{ display: 'block', padding: '1rem 0' }} /> : (
             <ResponsiveTable minRows={1} columns={detailSpalten} data={details} visibleRows={Math.min(Math.max(details.length, 1), 15)}

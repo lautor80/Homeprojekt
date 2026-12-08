@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { istKlein } from '@core/geraet';
+import { istKlein, DIALOG_BREITE } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import {
   BusyIndicator, Button, CheckBox, Dialog, Icon, Input, Label, MessageStrip, ObjectStatus, ProgressIndicator, Text, TextArea,
@@ -127,7 +127,7 @@ export function SammelVersandDialog({ open, onClose, onDone }: { open: boolean; 
   return createPortal(
     <Dialog open={open} stretch={istKlein()} onClose={schliessen} className="portal-az__dialog"
             headerText={phase === 'protokoll' ? 'Protokoll Sammelversand' : phase === 'freigabe' ? 'Sammelversand freigeben' : 'Sammelversand Hallenrechnungen'}
-            style={istKlein() ? undefined : { width: 'min(64rem, 96vw)', height: '90vh' }} footer={fuss}>
+            style={istKlein() ? undefined : { width: DIALOG_BREITE.XL, height: '90vh' }} footer={fuss}>
       <div className="portal-az">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
 

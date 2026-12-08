@@ -7,6 +7,7 @@ import { toast } from '@core/toast';
 import { useCan } from '@core/session';
 import { T } from './util';
 import { dateienImOrdner, dateiLesen } from './ordner';
+import { DIALOG_BREITE } from '@core/geraet';
 import { dateiLesen as alsDataUrl } from '@core/datei';
 
 /**
@@ -246,7 +247,7 @@ export function MailEntwurfDialog({ nr, dokumente, start, onClose }: {
   const rechnungKopf = { ...(rv?.absender ? { von: rv.absender } : {}), ...(rv?.bcc.length ? { bcc: rv.bcc.join(', ') } : {}) };
   if (anleitung) {
     return createPortal(
-      <Dialog open headerText="E-Mail-Entwurf öffnen" style={{ width: 'min(36rem, 96vw)' }} onClose={onClose}
+      <Dialog open headerText="E-Mail-Entwurf öffnen" style={{ width: DIALOG_BREITE.M }} onClose={onClose}
               footer={<FussLeiste endContent={<Button design="Emphasized" onClick={() => { if (eingerichtet) { try { localStorage.setItem(AUTO, '1'); } catch { /* egal */ } } onClose(); }}>Fertig</Button>} />}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           <Text>
@@ -266,7 +267,7 @@ export function MailEntwurfDialog({ nr, dokumente, start, onClose }: {
     );
   }
   return createPortal(
-    <Dialog open headerText={`E-Mail zum Auftrag ${nr}`} style={{ width: 'min(44rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`E-Mail zum Auftrag ${nr}`} style={{ width: DIALOG_BREITE.L }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               {outlook && <Button design="Emphasized" icon="paper-plane" loading={busy} disabled={busy || !betreff.trim() || !an.trim() || !postfach}
                                   tooltip={`Über Outlook 365 aus dem Postfach ${postfach ?? '–'} senden`} onClick={() => senden('senden')}>{offen ? 'Rest senden' : 'Senden'}</Button>}

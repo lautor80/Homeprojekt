@@ -7,6 +7,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { toast } from '@core/toast';
 import { dat, wtag } from '../util';
 import { BERICHT_STATUS, SB, zeitpunkt, type Mannschaften, type SpieltagZeile } from './spielbericht-api';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Spielberichte → Prüfung (Sportwart): Sammelansicht der eingereichten, geprüften und übertragenen Berichte mit den
@@ -90,7 +91,7 @@ export function PruefungReiter({ zeilen, onAktualisieren }: { zeilen: SpieltagZe
 
 function SammellaufHilfe({ onClose }: { onClose: () => void }) {
   return createPortal(
-    <Dialog open headerText="nuLiga-Sammellauf einrichten" onClose={onClose} style={{ width: 'min(44rem, 96vw)' }}
+    <Dialog open headerText="nuLiga-Sammellauf einrichten" onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<Button design="Emphasized" onClick={onClose}>Schließen</Button>} />}>
       <ol style={{ lineHeight: 1.55, paddingLeft: '1.2rem' }}>
         <li><b>Einmalig:</b> In Chrome die Erweiterung <b>Tampermonkey</b> installieren (Chrome Web Store); in den Erweiterungs-Einstellungen

@@ -21,6 +21,7 @@ import {
   AUSWAHL_LEER, STATUS, ZUSTAND, filtern, pruefungText, summeWert, type Auswahl, type Status, type Zeile, type Zustand,
 } from '../../server/inventar/regeln';
 import { zahlLesen } from '@core/zahlen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Inventar (TC Oberthal → Instandhaltung): Gegenstände des Vereins – Ballmaschine, Netze, Linienbesen, Walze, Rasenmäher,
@@ -187,7 +188,7 @@ function DetailDialog({ id, daten, onClose }: { id: number; daten: Daten; onClos
   const aktiv = d && d.status !== 'AUSGESONDERT';
   return (
     <>
-    <Dialog open headerText={d ? `${d.nummer} · ${d.bezeichnung}` : 'Inventar'} style={{ width: 'min(52rem, 98vw)' }} onClose={() => onClose(geaendert)}
+    <Dialog open headerText={d ? `${d.nummer} · ${d.bezeichnung}` : 'Inventar'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(geaendert)}
             footer={<FussLeiste
               startContent={d && edit ? <>
                 {aktiv && <Button design="Emphasized" icon="outbox" disabled={!d.verfuegbar} tooltip={d.verfuegbar ? undefined : 'Nichts mehr verfügbar – alles ist ausgeliehen'} onClick={() => setDlg('ausgabe')}>Ausgeben</Button>}
@@ -291,7 +292,7 @@ function GegenstandDialog({ daten, gegenstand, onClose }: { daten: Daten; gegens
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={g ? `${g.nummer} ändern` : 'Gegenstand anlegen'} style={{ width: 'min(44rem, 98vw)' }} onClose={() => onClose()}
+    <Dialog open headerText={g ? `${g.nummer} ändern` : 'Gegenstand anlegen'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose()}
             footer={<FussLeiste endContent={<><Button design="Emphasized" loading={busy} disabled={!f.bezeichnung.trim()} onClick={sichern}>Sichern</Button><Button onClick={() => onClose()}>Abbrechen</Button></>} />}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       <FormGrid>
@@ -351,7 +352,7 @@ function AusgabeDialog({ g, onClose }: { g: Zeile; onClose: Fertig }) {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`Ausgeben: ${g.bezeichnung}`} style={{ width: 'min(34rem, 96vw)' }} onClose={() => onClose()}
+    <Dialog open headerText={`Ausgeben: ${g.bezeichnung}`} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose()}
             footer={<FussLeiste endContent={<><Button design="Emphasized" icon="outbox" loading={busy} disabled={!bereit} onClick={sichern}>Ausgabe erfassen</Button><Button onClick={() => onClose()}>Abbrechen</Button></>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
@@ -398,7 +399,7 @@ function RueckgabeDialog({ g, ausleihe, onClose }: { g: Zeile; ausleihe: Ausleih
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`Rückgabe: ${g.bezeichnung}`} style={{ width: 'min(32rem, 96vw)' }} onClose={() => onClose()}
+    <Dialog open headerText={`Rückgabe: ${g.bezeichnung}`} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose()}
             footer={<FussLeiste endContent={<><Button design="Emphasized" icon="undo" loading={busy} onClick={sichern}>Rückgabe erfassen</Button><Button onClick={() => onClose()}>Abbrechen</Button></>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
@@ -427,7 +428,7 @@ function AussondernDialog({ g, onClose }: { g: Zeile; onClose: Fertig }) {
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`Aussondern: ${g.nummer} ${g.bezeichnung}`} style={{ width: 'min(32rem, 96vw)' }} onClose={() => onClose()}
+    <Dialog open headerText={`Aussondern: ${g.nummer} ${g.bezeichnung}`} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose()}
             footer={<FussLeiste endContent={<><Button design="Emphasized" loading={busy} disabled={f.grund.trim().length < 3} onClick={sichern}>Aussondern</Button><Button onClick={() => onClose()}>Abbrechen</Button></>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}

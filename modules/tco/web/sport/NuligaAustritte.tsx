@@ -9,6 +9,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import './spielerdaten.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * nuLiga-Austritte (Sportwart, einmal im Jahr im Januar): Mitglieder mit überschrittenem Austrittsdatum gesammelt in nuLiga
@@ -212,7 +213,7 @@ function Listenhinweis({ l }: { l: Vorschau['mitgliederliste'] }) {
 
 function Hilfe({ onClose }: { onClose: () => void }) {
   return createPortal(
-    <Dialog open headerText="nuLiga-Austritte – so geht's" onClose={onClose} style={{ width: 'min(46rem, 96vw)' }}
+    <Dialog open headerText="nuLiga-Austritte – so geht's" onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<Button design="Emphasized" onClick={onClose}>Schließen</Button>} />}>
       <ol style={{ lineHeight: 1.55, paddingLeft: '1.2rem' }}>
         <li><b>Einmal im Jahr im Januar</b> (nuLiga nimmt Lizenzlöschungen nur vom 1. Dezember bis 15. März an). Kandidaten sind alle Mitglieder,

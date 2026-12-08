@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { istKlein } from '@core/geraet';
+import { istKlein, DIALOG_BREITE } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -526,7 +526,7 @@ function PreislisteDialog({ datum, onClose }: { datum: string; onClose: () => vo
   const stunden: number[] = [];
   for (let m = von0; m <= bis0; m += 60) stunden.push(m);
   return createPortal(
-    <Dialog open stretch={istKlein()} headerText={woche ? `Preisliste Halle – Woche vom ${dat(woche[0].datum)}` : 'Preisliste Halle'} onClose={onClose} style={{ width: 'min(64rem, 96vw)' }}
+    <Dialog open stretch={istKlein()} headerText={woche ? `Preisliste Halle – Woche vom ${dat(woche[0].datum)}` : 'Preisliste Halle'} onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<>
               {can('tco.halle:display') && <Button icon="lead" onClick={() => navigate('/tco/hallenpreise')}>Hallenpreise öffnen</Button>}
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>

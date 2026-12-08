@@ -13,6 +13,7 @@ import { fiBelegZiel } from './ablage';
 import { F, betragParse, betragText, rechnungsKonto, heute, type BankDatei, type Konto, type OffeneRechnung, type Position, type Rueck } from './typen';
 import { anderweitigBelegt } from './belegwahl';
 import { aufteilen } from './positionen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface Row {
   uid: number;
@@ -261,7 +262,7 @@ export function BankimportDialog({ open, modus, start, konten, bankkonten, manue
   };
 
   return createPortal(<>
-    <Dialog open={open} resizable onClose={onClose} style={{ width: '96vw', height: '94vh' }}
+    <Dialog open={open} resizable onClose={onClose} style={{ width: DIALOG_BREITE.XXL, height: '94vh' }}
             headerText={manuell ? 'Manuelle Buchung – Kasse und Konten ohne Bankdatei' : 'Importieren: Bankumsätze kontieren (Bankimport)'}
             footer={<FussLeiste startContent={<Text>{ausgewaehlt.length} Umsatz/Umsätze ausgewählt · {eur(summeNeu)}</Text>} endContent={<>
               <Button design="Emphasized" disabled={!ausgewaehlt.length} loading={busy} onClick={buchen}>

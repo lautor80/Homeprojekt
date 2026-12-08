@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { istKlein } from '@core/geraet';
+import { istKlein, DIALOG_BREITE } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import {
   BusyIndicator, Button, CheckBox, Dialog, Icon, Input, MessageStrip, ObjectStatus, Option, SegmentedButton,
@@ -117,7 +117,7 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
 
   return createPortal(
     <Dialog open={open} stretch={istKlein()} headerText="Automatische Zuordnung" onClose={onClose} className="portal-az__dialog"
-            style={istKlein() ? undefined : { width: 'min(70rem, 96vw)', height: '90vh' }}
+            style={istKlein() ? undefined : { width: DIALOG_BREITE.XL, height: '90vh' }}
             footer={<FussLeiste startContent={
               <Text className="portal-az__fuss">
                 <b>{kz.anzahl}</b> Buchung(en) · <b>{kz.kunden}</b> Kunde(n) · {kz.neu} neue Rechnung(en), {kz.ergaenzt} ergänzt · <b>{eur(kz.summe)}</b>

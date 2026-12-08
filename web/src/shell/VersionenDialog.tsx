@@ -3,6 +3,7 @@ import { nachgeladen } from '../nachladen';
 import { BusyIndicator, Button, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Panel, SegmentedButton, SegmentedButtonItem, Text, Title } from '@ui5/webcomponents-react';
 import { FussLeiste } from '../components/DialogFuss';
 import { datumKurz, datumLang, versionenFiltern, type VersionenDaten } from '../versionen';
+import { DIALOG_BREITE } from '../geraet';
 
 /** Versionen (Benutzermenü → „Version 0.n“): aktive Version, je Version neue Apps und Änderungen nach Modul (Logik in ../versionen.ts) */
 export function VersionenDialog({ aktiv, titel, onClose, onApp }: {
@@ -21,7 +22,7 @@ export function VersionenDialog({ aktiv, titel, onClose, onApp }: {
     ? <Link href={`https://github.com/${daten.repo}/pull/${nr}`} target="_blank" style={{ marginRight: '0.35rem' }}>#{nr}</Link> : null);
 
   return (
-    <Dialog open headerText="Versionen" onClose={onClose} style={{ width: 'min(760px, 96vw)' }}
+    <Dialog open headerText="Versionen" onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       <div className="portal-versionen">
         <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>

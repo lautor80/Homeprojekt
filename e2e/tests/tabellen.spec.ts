@@ -1,19 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
+import { kopf, alsAdminAnmelden } from './hilfen';
 
 /**
  * Jede Tabelle filter- und sortierbar, Stand in der Variante (web/src/components/tabellenSpeicher.ts): Die Rollen haben keine
  * eigenen Varianten – die Auswahl erscheint von selbst, sobald die Tabelle da ist. Filter und Sortierung im Spaltenkopf,
  * als Standard sichern, neu laden – beides ist wieder gesetzt –, Standardansicht, löschen.
  */
-const ADMIN = { username: 'admin', password: 'Rauchtest-geheim-2026' };
-const kopf = { 'x-portal-request': '1' };
 
 test.describe.configure({ mode: 'serial' });
 
 test.beforeEach(async ({ page }) => {
-  await page.request.post('/api/setup', { data: { orgName: 'Testverein', username: ADMIN.username, displayName: 'Admin Rauchtest', password: ADMIN.password }, headers: kopf });
-  const r = await page.request.post('/api/auth/login', { data: ADMIN, headers: kopf });
-  expect(r.status(), await r.text()).toBe(200);
+  await alsAdminAnmelden(page);
 });
 
 const auswahl = (page: Page) => page.locator('ui5-select[accessible-name="Ansichtsvariante"]');

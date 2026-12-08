@@ -7,6 +7,7 @@ import { toast } from '@core/toast';
 import { dat } from '../util';
 import { abstimmung, EINTRAG_ART_TEXT, TOP_STATUS_TEXT, VS, type PunktWahl, type VerlaufPunkt } from './typen';
 import { FormatText } from './FormatText';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Verlauf eines Themas über mehrere Sitzungen: Zusammenhängende Tagesordnungspunkte sind verkettet (vertagt und übernommen,
@@ -104,7 +105,7 @@ export function VerkettenDialog({ ziel, onClose, onFertig }: { ziel: { top: numb
   }
 
   return (
-    <Dialog open headerText="Mit einem früheren Punkt verketten" onClose={onClose} style={{ width: 'min(40rem, 96vw)' }}
+    <Dialog open headerText="Mit einem früheren Punkt verketten" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Abbrechen</Button>} />}>
       <Text className="portal-muted" style={{ display: 'block', marginBottom: '0.5rem' }}>
         Gehört der Punkt zu einem Thema, das schon in einer anderen Sitzung besprochen wurde, hier den Punkt dort wählen.

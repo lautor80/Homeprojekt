@@ -10,6 +10,7 @@ import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { AuswahlFeld, dat, DatumFeld, heute, M, Tabelle, zahl, ZahlFeld, type Ablesung, type Einheit, type Zaehler } from './util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 const EDIT = 'miete.zaehler:edit';
 const ARTEN = [{ key: 'strom', text: 'Strom' }, { key: 'waerme', text: 'Wärme' }, { key: 'wasser', text: 'Wasser' }, { key: 'gas', text: 'Gas' }, { key: 'sonstig', text: 'Sonstiges' }];
@@ -105,7 +106,7 @@ function ZaehlerDialog({ z, alle, einheiten, onClose }: { z: Partial<Zaehler>; a
     } catch (e) { setFehler((e as Error).message); }
   }
   return (
-    <Dialog open headerText={z.id ? 'Zähler ändern' : 'Zähler anlegen'} style={{ width: 'min(36rem, 95vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={z.id ? 'Zähler ändern' : 'Zähler anlegen'} style={{ width: DIALOG_BREITE.M }} onClose={() => onClose(false)}
       footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.bezeichnung.trim()} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid>
@@ -137,7 +138,7 @@ function AblesungDialog({ z, onClose }: { z: Zaehler; onClose: (neu: boolean) =>
     try { await api.post(`${M}/zaehler/${z.id}/ablesungen`, { ...f, stand: zahl(f.stand) }); toast('Ablesung gesichert'); onClose(true); } catch (e) { setFehler((e as Error).message); }
   }
   return (
-    <Dialog open headerText={`Ablesung ${z.bezeichnung}`} style={{ width: 'min(30rem, 95vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={`Ablesung ${z.bezeichnung}`} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose(false)}
       footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={f.stand === '' || !f.datum} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}
       <FormGrid columns={1}>

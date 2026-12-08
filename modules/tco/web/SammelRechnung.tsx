@@ -10,6 +10,7 @@ import { H, RG_STATUS, eur } from './util';
 import { anteileVerteilen } from '../server/halle/spieltag-anteile';
 import { zahlLesen } from '@core/zahlen';
 import { fehlerMelden } from '@core/fehler';
+import { DIALOG_BREITE } from '@core/geraet';
 import { dateiLesen } from '@core/datei';
 
 /**
@@ -196,7 +197,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   const setze = (id: string, x: Partial<Zeile>) => setZeilen((l) => l.map((z) => (z.id === id ? { ...z, ...x } : z)));
 
   return createPortal(
-    <Dialog open headerText="Rechnungen ohne Hallenbuchung" onClose={schliessen} style={{ width: 'min(60rem, 96vw)' }} resizable
+    <Dialog open headerText="Rechnungen ohne Hallenbuchung" onClose={schliessen} style={{ width: DIALOG_BREITE.XL }} resizable
             footer={<FussLeiste startContent={<Text>{aktiv.length} Person(en) · {aktiv.filter((z) => z.rgnr && z.rgnr !== 'NEU' && z.wahl !== 'NEU').length} an bestehende Rechnung · zusammen {eur(summe)}</Text>}
                          endContent={<>
                            <Button design="Emphasized" icon="create" disabled={!!busy || !posOk || sperren.length > 0}

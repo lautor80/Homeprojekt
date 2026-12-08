@@ -13,6 +13,7 @@ import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { AushangInhalt, bildUrl, STIL, type Stil } from './Aushang';
+import { DIALOG_BREITE } from '@core/geraet';
 import { dateiLesen } from '@core/datei';
 
 /**
@@ -246,7 +247,7 @@ function Editor({ a, d, onFehler, onGesichert, onWeg, onBilder }: {
       </div>
 
       {vorschau && a && (
-        <Dialog open headerText={f.titel || '(ohne Titel)'} state={STIL[f.stil].dialog} style={{ width: 'min(40rem, 96vw)' }} onClose={() => setVorschau(false)}
+        <Dialog open headerText={f.titel || '(ohne Titel)'} state={STIL[f.stil].dialog} style={{ width: DIALOG_BREITE.M }} onClose={() => setVorschau(false)}
                 footer={<FussLeiste endContent={f.bestaetigen
                   ? <Button design="Emphasized" icon="accept" onClick={() => setVorschau(false)}>Zur Kenntnis genommen</Button>
                   : <Button design="Emphasized" onClick={() => setVorschau(false)}>Schließen</Button>} />}>
@@ -255,7 +256,7 @@ function Editor({ a, d, onFehler, onGesichert, onWeg, onBilder }: {
         </Dialog>
       )}
       {gesehen && (
-        <Dialog open headerText={`Gesehen von ${gesehen.filter((g) => !g.vorab).length}`} style={{ width: 'min(38rem, 96vw)' }} onClose={() => setGesehen(null)}
+        <Dialog open headerText={`Gesehen von ${gesehen.filter((g) => !g.vorab).length}`} style={{ width: DIALOG_BREITE.M }} onClose={() => setGesehen(null)}
                 footer={<FussLeiste endContent={<Button onClick={() => setGesehen(null)}>Schließen</Button>} />}>
           {gesehen.length === 0 ? <Empty>Noch niemand.</Empty> : (
             <div style={{ display: 'grid', gap: '0.25rem' }}>

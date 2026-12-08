@@ -9,6 +9,7 @@ import { LAENDER } from './laender';
 import { T, type Adresse, type AdrDD } from './util';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { KontaktEinfuegen } from './KontaktEinfuegen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 const leer: Adresse = {
   kundenname: '', kundenname2: null, anrede: null, name: null, vorname: null, strasse: null, hausnummer: null, land: 'DE',
@@ -84,7 +85,7 @@ export function KontaktDialog({ modus, auswahl, start, vorlage, onClose, onSaved
   const sperre = useSperre('ADRESSE', edit && nr ? nr : null, edit, { bezeichnung: `Kontakt ${k.kundenname || nr}` });
   return (
     <Dialog open={!!modus} headerText={edit ? 'Kontakt bearbeiten' : 'Neuer Kontakt'} onClose={onClose}
-            style={{ width: 'min(56rem, 95vw)' }}
+            style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon={edit ? 'save' : 'add-contact'} loading={busy} disabled={edit && !sperre.eigen} onClick={save}>{edit ? 'Speichern' : 'Anlegen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>

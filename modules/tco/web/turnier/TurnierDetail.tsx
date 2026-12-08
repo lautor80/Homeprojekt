@@ -21,6 +21,7 @@ import { MODUS_UI } from './modi';
 import { STATUS_STATE, TurnierStammDialog } from './Turniere';
 import { portalAdresse } from '@core/branding';
 import { zahlLesen } from '@core/zahlen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Detailseite eines Turniers (/tco/turniere/:id): Kopf mit Status und Statuswechsel, öffentliche Links, Reiter
@@ -308,7 +309,7 @@ function TeilnehmerDialog({ turnierId, tn, vorlage, onClose, onGespeichert }: {
     </div>
   );
   return (
-    <Dialog open headerText={tn ? `${vollname(tn)} bearbeiten` : 'Teilnehmende/n hinzufügen'} style={{ width: 'min(36rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={tn ? `${vollname(tn)} bearbeiten` : 'Teilnehmende/n hinzufügen'} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="save" disabled={!ok} loading={busy} onClick={sichern}>Sichern</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -365,7 +366,7 @@ function MitgliedSuche({ vorhanden, onClose, onWahl }: { vorhanden: Set<string>;
     return () => { aktuell = false; clearTimeout(h); };
   }, [q]);
   return (
-    <Dialog open headerText="Mitglied hinzufügen" style={{ width: 'min(32rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Mitglied hinzufügen" style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Abbrechen</Button>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
@@ -401,7 +402,7 @@ function LinkDialog({ turnierId, tn, onClose }: { turnierId: number; tn: Teilneh
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`Persönlicher Link – ${vollname(tn)}`} style={{ width: 'min(32rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`Persönlicher Link – ${vollname(tn)}`} style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={erg ? <>
               <Button icon="copy" onClick={() => kopieren(erg.link)}>Kopieren</Button>
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>

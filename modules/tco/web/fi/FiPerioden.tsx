@@ -6,6 +6,7 @@ import { api, qs } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { toast } from '@core/toast';
 import { F } from './typen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * #3: FI-Perioden (Monate) abschließen. Abgeschlossen ist immer ein lückenloser Zeitraum bis zu einem Monat:
@@ -36,7 +37,7 @@ export function PeriodenDialog({ open, jahr: start, edit, onClose, onChanged }: 
   }
 
   return createPortal(<>
-    <Dialog open={open} headerText="FI-Perioden" onClose={onClose} style={{ width: 'min(44rem, 95vw)' }}
+    <Dialog open={open} headerText="FI-Perioden" onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       <FlexBox alignItems="Center" justifyContent="SpaceBetween" style={{ marginBottom: '0.5rem' }}>
         <Button icon="navigation-left-arrow" design="Transparent" tooltip="Vorjahr" onClick={() => setJahr(jahr - 1)} />

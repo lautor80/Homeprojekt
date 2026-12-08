@@ -4,6 +4,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { toast } from '@core/toast';
 import { EING, MAIL_ORDNER, type Aktionen, type Extraktion, type MailArt, type PaperlessZiel, type RegelEingabe, type Stamm, type Zuordnung, type Zusammenfassen } from './typen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Regel des Dokumenteneingangs pflegen: Bedingungen, Extraktion per Muster, Ablage (Paperless, Nextcloud),
@@ -140,7 +141,7 @@ export function RegelDialog({ id, start, stamm, onClose, onSaved }: {
   }
 
   return (
-    <Dialog open headerText={id ? `Regel ändern – ${start.name}` : 'Regel anlegen'} style={{ width: 'min(60rem, 98vw)' }} onClose={onClose}
+    <Dialog open headerText={id ? `Regel ändern – ${start.name}` : 'Regel anlegen'} style={{ width: DIALOG_BREITE.XL }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy} onClick={speichern}>Speichern</Button>
               <Button design="Transparent" onClick={onClose}>Abbrechen</Button>

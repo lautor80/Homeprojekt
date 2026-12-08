@@ -1,17 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
+import { kopf, alsAdminAnmelden } from './hilfen';
 
 /**
  * Saisonale Gestaltung (web/src/saison.ts, docs/portal/saisonale-gestaltung.md): Im Advent zeigt die Startseite das
  * Weihnachtsband mit Gruß, die Kopfzeile die Lichterkette – ohne seitliches Rollen. Eine feste Jahreszeit und das
  * Ausschalten wirken über die Einstellung `portal.saison`. Datum des Browsers fest (Uhr von Playwright).
  */
-const ADMIN = { username: 'admin', password: 'Rauchtest-geheim-2026' };
-const kopf = { 'x-portal-request': '1' };
 
 async function anmelden(page: Page) {
-  await page.request.post('/api/setup', { data: { orgName: 'Testverein', username: ADMIN.username, displayName: 'Admin Rauchtest', password: ADMIN.password }, headers: kopf });
-  const r = await page.request.post('/api/auth/login', { data: ADMIN, headers: kopf });
-  expect(r.status(), await r.text()).toBe(200);
+  await alsAdminAnmelden(page);
 }
 
 async function saison(page: Page, wert: unknown) {

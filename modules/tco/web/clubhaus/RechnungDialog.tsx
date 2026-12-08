@@ -15,6 +15,7 @@ import { SperrHinweis, useSperre } from '@core/sperre';
 import { dat, eur } from '../util';
 import { CH } from './Clubhaus';
 import { zahlLesen } from '@core/zahlen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface Pos { produkt: string; anzahl: number; ekpreis: number; ekpreis_vor: number; pospreis: number; brutto: number }
 interface Beleg { doknr: string; titel: string; belegdatum: string | null; betrag: number; zuord_art: string; erdat: string | null }
@@ -181,7 +182,7 @@ export function RechnungDialog({ rgnr, jahr, edit: darf, paperless, onClose }: {
 
   return createPortal(
     <Dialog open headerText={rgnr ? `Getränkerechnung ${rgnr}` : 'Neue Getränkerechnung'} onClose={() => onClose(geaendert)} resizable
-            style={{ width: 'min(70rem, 96vw)' }}
+            style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<>
               {edit && rgnr && <Button design="Negative" icon="delete" onClick={() => setWeg(true)}>Löschen</Button>}
               {edit && <Button design="Emphasized" icon="save" loading={busy} onClick={speichern}>Speichern</Button>}

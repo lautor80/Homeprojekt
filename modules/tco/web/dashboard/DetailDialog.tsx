@@ -9,6 +9,7 @@ import { toast } from '@core/toast';
 import { dat } from '../util';
 import { DASH, type Detail } from './typen';
 import { AuswahlBox } from '@core/components/AuswahlBox';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface Props {
   kpiKey: string;
@@ -58,7 +59,7 @@ export function DetailDialog({ kpiKey, jahr, edit, onClose }: Props) {
   if (ab) ab.setUTCDate(ab.getUTCDate() + 1);
 
   return (
-    <Dialog open headerText={d?.title ?? 'Details'} onClose={() => onClose(geaendert)} resizable style={{ width: 'min(60rem, 95vw)' }}
+    <Dialog open headerText={d?.title ?? 'Details'} onClose={() => onClose(geaendert)} resizable style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<>
               {bsw && edit && <Button design="Positive" icon="accept" disabled={!gewaehlt.length || busy} onClick={() => setFrage(true)}>Ausgewählte wechseln</Button>}
               <Button design="Emphasized" onClick={() => onClose(geaendert)}>Schließen</Button>

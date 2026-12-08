@@ -6,6 +6,7 @@ import { DialogFuss } from '@core/components/DialogFuss';
 import { download } from '@core/components/PdfDialog';
 import { toast } from '@core/toast';
 import { T, dat } from './util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Popup zu einem Paperless-Dokument im Auftrag: links die Vorschau (archivierte Fassung aus Paperless – PDF, auch für Bilder
@@ -58,7 +59,7 @@ export function DokumentPopup({ nr, docId, titel, datei, link, edit, onClose, on
 
   const paperlessLink = info?.link ?? link;
   return createPortal(
-    <Dialog open headerText={titel} onClose={onClose} resizable style={{ width: '90vw', height: '90vh' }}
+    <Dialog open headerText={titel} onClose={onClose} resizable style={{ width: DIALOG_BREITE.XXL, height: '90vh' }}
             footer={<DialogFuss>
               {paperlessLink && <Button icon="action" onClick={() => window.open(paperlessLink, '_blank', 'noopener')}>In Paperless öffnen</Button>}
               <Button icon="download" onClick={() => download(`${basis}/datei`, datei || `Dokument_${docId}`).catch((e) => setError((e as Error).message))}>Herunterladen</Button>

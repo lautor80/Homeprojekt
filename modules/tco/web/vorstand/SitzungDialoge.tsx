@@ -7,6 +7,7 @@ import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { dat } from '../util';
 import { ART_TEXT, tagIso, uhrzeit, VS, type Art, type Eintrag, type EventWahl, type SitzungDetail, type Top } from './typen';
 import { FormatEditor } from './FormatText';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /** Bearbeitungsdialoge einer Vorstandssitzung (Kopfdaten, Tagesordnungspunkt, Beschluss/Aufgabe/Info, Gast, Link, Veranstaltung) */
 export type KopfForm = { titel: string; art: Art; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string };
@@ -30,7 +31,7 @@ interface DialogProps<F> {
 
 export function KopfDialog({ f, setzen, s, namen, busy, sichern, onClose }: DialogProps<KopfForm>) {
   return (
-    <Dialog open headerText="Kopfdaten" onClose={onClose} style={{ width: 'min(44rem, 96vw)' }}
+    <Dialog open headerText="Kopfdaten" onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.titel.trim() || busy} onClick={async () => { if (await sichern(() => api.put(`${VS}/sitzungen/${s.id}`, f))) onClose(); }}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <FormGrid>
         <FieldBox label="Titel" required><Input value={f.titel} onInput={(e) => setzen({ ...f, titel: e.target.value })} /></FieldBox>
@@ -54,7 +55,7 @@ export function KopfDialog({ f, setzen, s, namen, busy, sichern, onClose }: Dial
 
 export function TopDialog({ f, setzen, s, namen, busy, sichern, onClose }: DialogProps<TopForm>) {
   return (
-    <Dialog open headerText={f.id ? 'Tagesordnungspunkt' : 'Neuer Tagesordnungspunkt'} onClose={onClose} style={{ width: 'min(50rem, 96vw)' }}
+    <Dialog open headerText={f.id ? 'Tagesordnungspunkt' : 'Neuer Tagesordnungspunkt'} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.titel.trim() || busy} onClick={async () => {
               const ok = await sichern(() => (f.id ? api.put(`${VS}/tops/${f.id}`, f) : api.post(`${VS}/sitzungen/${s.id}/tops`, f)));
               if (ok) onClose();
@@ -70,7 +71,7 @@ export function TopDialog({ f, setzen, s, namen, busy, sichern, onClose }: Dialo
 
 export function EintragDialog({ f, setzen, s, namen, busy, sichern, onClose }: DialogProps<EintragForm>) {
   return (
-    <Dialog open headerText={`${f.id ? '' : 'Neue '}${f.art === 'BESCHLUSS' ? 'Beschluss' : f.art === 'AUFGABE' ? 'Aufgabe' : 'Info'}`} onClose={onClose} style={{ width: 'min(44rem, 96vw)' }}
+    <Dialog open headerText={`${f.id ? '' : 'Neue '}${f.art === 'BESCHLUSS' ? 'Beschluss' : f.art === 'AUFGABE' ? 'Aufgabe' : 'Info'}`} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.text.trim() || busy} onClick={async () => {
               const body = { art: f.art, text: f.text, ja: zahlOderNull(f.ja), nein: zahlOderNull(f.nein), enthaltung: zahlOderNull(f.enthaltung),
                 ergebnis: f.ergebnis || null, verantwortlich: f.verantwortlich, faellig: f.faellig || null };
@@ -105,7 +106,7 @@ export function EintragDialog({ f, setzen, s, namen, busy, sichern, onClose }: D
 
 export function GastDialog({ f, setzen, s, namen, busy, sichern, onClose }: DialogProps<GastForm>) {
   return (
-    <Dialog open headerText="Gast" onClose={onClose} style={{ width: 'min(30rem, 96vw)' }}
+    <Dialog open headerText="Gast" onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.name.trim() || busy} onClick={async () => { if (await sichern(() => api.post(`${VS}/sitzungen/${s.id}/gaeste`, f))) onClose(); }}>Eintragen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <FormGrid columns={1}>
         <FieldBox label="Name" required><Input value={f.name} onInput={(e) => setzen({ ...f, name: e.target.value })} /></FieldBox>
@@ -117,7 +118,7 @@ export function GastDialog({ f, setzen, s, namen, busy, sichern, onClose }: Dial
 
 export function LinkDialog({ f, setzen, s, namen, busy, sichern, onClose }: DialogProps<LinkForm>) {
   return (
-    <Dialog open headerText={`Link hinzufügen${f.top_id ? ` – TOP ${s.tops.find((t) => t.id === f.top_id)?.nr ?? ''}` : ''}`} onClose={onClose} style={{ width: 'min(36rem, 96vw)' }}
+    <Dialog open headerText={`Link hinzufügen${f.top_id ? ` – TOP ${s.tops.find((t) => t.id === f.top_id)?.nr ?? ''}` : ''}`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.url.trim() || busy} onClick={async () => {
               const ok = await sichern(() => api.post(`${VS}/sitzungen/${s.id}/links`, f));
               if (ok) onClose();
@@ -135,7 +136,7 @@ export function VeranstaltungDialog({ s, events, onClose, onSetzen }: { s: Sitzu
   const [wahl, setWahl] = useState<'VORHANDEN' | 'NEU' | 'LOESEN'>(frei.length ? 'VORHANDEN' : 'NEU');
   const [id, setId] = useState<number | null>(s.event?.id ?? frei.find((e) => tagIso(e.beginn) === s.datum)?.id ?? frei[0]?.id ?? null);
   return (
-    <Dialog open headerText="Veranstaltung" onClose={onClose} style={{ width: 'min(40rem, 96vw)' }}
+    <Dialog open headerText="Veranstaltung" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={wahl === 'VORHANDEN' && !id} onClick={() => onSetzen(wahl === 'VORHANDEN' ? { event_id: id } : wahl === 'NEU' ? { anlegen: true } : {})}>Übernehmen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <div className="portal-vs__radios">
         <RadioButton name="vs-ev" text="vorhandene Veranstaltung verknüpfen" disabled={!frei.length} checked={wahl === 'VORHANDEN'} onChange={() => setWahl('VORHANDEN')} />

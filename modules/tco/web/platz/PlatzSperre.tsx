@@ -5,7 +5,7 @@ import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { heute } from '@core/datum';
-import { istKlein } from '@core/geraet';
+import { DIALOG_BREITE, istKlein } from '@core/geraet';
 import { TCO, dat } from '../util';
 
 /**
@@ -60,7 +60,7 @@ export function PlatzSperreDialog({ plaetze, datum, verwalten, onClose, onFertig
   const gruppe = (art: 'HALLE' | 'FREI') => plaetze.filter((p) => p.art === art).map((p) => p.id);
 
   return createPortal(
-    <Dialog open stretch={istKlein()} headerText="Plätze sperren" style={{ width: 'min(40rem, 96vw)' }} onClose={onClose}
+    <Dialog open stretch={istKlein()} headerText="Plätze sperren" style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="locked" disabled={busy || !ok} onClick={sperren}>
                 {betroffen?.length ? `Sperren und ${betroffen.length} Buchung(en) absagen` : 'Sperren'}

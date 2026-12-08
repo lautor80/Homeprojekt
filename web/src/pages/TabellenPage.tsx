@@ -17,6 +17,7 @@ import { useCan } from '../session';
 import { toast } from '../toast';
 import { heute } from '@core/datum';
 import { fehlerMelden } from '../fehler';
+import { DIALOG_BREITE } from '../geraet';
 
 /**
  * Tabellenansicht (Administration → System → Tabellenansicht, wie SE16): alle Tabellen der Schemas „core“ und der aktiven
@@ -455,7 +456,7 @@ export function TabellenPage() {
           ))}
 
           {detail && erg && (
-            <Dialog open headerText={`Eintrag aus ${struktur.schema}.${struktur.tabelle}${bearbeiten ? ' ändern' : ''}`} style={{ width: 'min(52rem, 96vw)' }} onClose={() => setDetail(null)}
+            <Dialog open headerText={`Eintrag aus ${struktur.schema}.${struktur.tabelle}${bearbeiten ? ' ändern' : ''}`} style={{ width: DIALOG_BREITE.L }} onClose={() => setDetail(null)}
                     footer={<FussLeiste endContent={<>
                       {!bearbeiten && detailSchluessel && aenderbareSpalten.length > 0 && <Button icon="edit" onClick={() => { setBearbeiten({}); setAendernFehler(null); }}>Werte ändern</Button>}
                       {bearbeiten && <Button design="Emphasized" icon="save" loading={speichert} disabled={speichert || !Object.keys(bearbeiten).length} onClick={aendern}>Speichern</Button>}
@@ -540,7 +541,7 @@ function PapierkorbDialog({ tabelle, onClose }: { tabelle: string | null; onClos
   }
   const zelle = { padding: '0.3rem 0.5rem', borderTop: '1px solid var(--sapList_BorderColor)', verticalAlign: 'top' } as const;
   return (
-    <Dialog open headerText="Papierkorb der Tabellenansicht" style={{ width: 'min(64rem, 96vw)' }} onClose={() => onClose(geaendert)}
+    <Dialog open headerText="Papierkorb der Tabellenansicht" style={{ width: DIALOG_BREITE.XL }} onClose={() => onClose(geaendert)}
             footer={<FussLeiste startContent={<Button design="Transparent" icon="delete" disabled={!wahl.size || busy} onClick={() => setEndgueltig(true)}>Endgültig entfernen</Button>}
                          endContent={<>
                            <Button design="Emphasized" icon="undo" disabled={!wahl.size || busy} onClick={() => los('wiederherstellen')}>{wahl.size} wiederherstellen</Button>

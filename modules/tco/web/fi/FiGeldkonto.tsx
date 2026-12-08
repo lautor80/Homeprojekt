@@ -6,6 +6,7 @@ import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import { F } from './typen';
 import '../instandhaltung/instandhaltung.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * FI-Belege: Geldkonto bereits gebuchter Belege austauschen. Belege auf dem bisherigen Konto selektieren (optional nur mit
@@ -49,7 +50,7 @@ export function GeldkontoDialog({ onClose }: { onClose: (geaendert: boolean) => 
   const ok = !!d && gewaehlt.length > 0 && !!f.nach.trim() && f.nach.trim() !== d.konto && bestaetigt && !busy;
 
   return (
-    <Dialog open headerText="Geldkonto gebuchter Belege austauschen" style={{ width: 'min(72rem, 98vw)' }} onClose={() => onClose(geaendert)}
+    <Dialog open headerText="Geldkonto gebuchter Belege austauschen" style={{ width: DIALOG_BREITE.XL }} onClose={() => onClose(geaendert)}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="accept" loading={busy} disabled={!ok} onClick={tauschen}>{gewaehlt.length} Beleg(e) auf Konto {f.nach || '…'} umkontieren</Button>
               <Button onClick={() => onClose(geaendert)}>Schließen</Button>

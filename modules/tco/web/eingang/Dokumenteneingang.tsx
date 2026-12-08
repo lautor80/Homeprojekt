@@ -15,6 +15,7 @@ import {
   EING, REGEL_STATUS, STATUS_STATE, STATUS_TEXT, kopf, leereRegel, mailText, spamRegel, zelle,
   type Dokument, type Korrespondent, type MailAktion, type MailArt, type Regel, type RegelEingabe, type Stamm, type Vorgang, type VorgangListe,
 } from './typen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Dokumenteneingang: eingegangene E-Mails und ihre Anhänge nach Regeln ablegen.
@@ -269,7 +270,7 @@ function Vorgaenge({ offen, edit, regeln, stamm, onRegelAus, onRegelBearbeiten, 
                    onClose={() => setMailPdf(null)} />
       )}
       {mailtext && (
-        <Dialog open headerText={mailtext.v.betreff || 'Mailtext'} style={{ width: 'min(50rem, 96vw)' }} onClose={() => setMailtext(null)}
+        <Dialog open headerText={mailtext.v.betreff || 'Mailtext'} style={{ width: DIALOG_BREITE.L }} onClose={() => setMailtext(null)}
                 footer={<DialogFuss>
                   {mailtext.m.text && <Button icon="pdf-attachment" onClick={() => setMailPdf(mailtext.v)}>PDF-Vorschau</Button>}
                   {mailtext.m.text && !mailtext.m.paperless_id && <Button design="Emphasized" icon="upload-to-cloud" disabled={busy} onClick={() => mailAblegen(mailtext.v)}>Als PDF in Paperless ablegen</Button>}
@@ -315,7 +316,7 @@ function BehandlungDialog({ v, onClose, onDone }: { v: Vorgang; onClose: () => v
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`E-Mail-Behandlung – ${v.betreff || '(ohne Betreff)'}`} style={{ width: 'min(36rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`E-Mail-Behandlung – ${v.betreff || '(ohne Betreff)'}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy || (art === 'verschieben' && !ordner)} onClick={speichern}>Speichern</Button>
               <Button design="Transparent" onClick={onClose}>Abbrechen</Button>
@@ -359,7 +360,7 @@ function ZuordnenDialog({ v, onClose, onDone, onBearbeiten }: { v: Vorgang; onCl
   }
 
   return (
-    <Dialog open headerText={`Regel zuordnen – ${v.betreff || '(ohne Betreff)'}`} style={{ width: 'min(40rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`Regel zuordnen – ${v.betreff || '(ohne Betreff)'}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<DialogFuss>
               <Button design="Emphasized" disabled={busy || !r?.anwendbar} onClick={anwenden}>Zuordnen und anwenden</Button>
               <Button design="Transparent" icon="edit" disabled={!r} onClick={() => r && onBearbeiten(r.id)}>Regel bearbeiten …</Button>
@@ -426,7 +427,7 @@ function AblageDialog({ v, d, regeln, stamm, onClose, onDone }: { v: Vorgang; d:
   }
 
   return (
-    <Dialog open headerText={`Ablegen – ${d.art === 'mail' ? 'E-Mail als PDF' : d.datei}`} style={{ width: 'min(42rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`Ablegen – ${d.art === 'mail' ? 'E-Mail als PDF' : d.datei}`} style={{ width: DIALOG_BREITE.L }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" loading={busy} disabled={busy} onClick={ablegen}>Ablegen</Button>
               <Button design="Transparent" onClick={onClose}>Abbrechen</Button>
@@ -576,7 +577,7 @@ function Korrespondenten({ edit }: { edit: boolean }) {
         </Section>
       )}
       {f && (
-        <Dialog open headerText={f.id ? 'Korrespondent ändern' : 'Korrespondent anlegen'} style={{ width: 'min(36rem, 96vw)' }} onClose={() => setF(null)}
+        <Dialog open headerText={f.id ? 'Korrespondent ändern' : 'Korrespondent anlegen'} style={{ width: DIALOG_BREITE.M }} onClose={() => setF(null)}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={busy} onClick={speichern}>Speichern</Button>
                   <Button design="Transparent" onClick={() => setF(null)}>Abbrechen</Button>

@@ -30,6 +30,7 @@ import { AushangVerwaltung } from './AushangVerwaltung';
 import { AboTermineDialog } from './AboTermine';
 import { datumLesen, passtZuTagen } from './belegungDatum';
 import { PlatzSperreDialog } from './PlatzSperre';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Platzverwaltung: Plätze (Freiplätze/Halle) mit Gültigkeit, Öffnungszeiten, Zeitraster, Buchungsdauern,
@@ -207,7 +208,7 @@ function Plaetze({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
       </MessageStrip>
 
       {form && createPortal(
-        <Dialog open headerText={form.id ? `Platz „${form.name}“` : 'Platz anlegen'} style={{ width: 'min(52rem, 96vw)' }} onClose={() => setForm(null)}
+        <Dialog open headerText={form.id ? `Platz „${form.name}“` : 'Platz anlegen'} style={{ width: DIALOG_BREITE.L }} onClose={() => setForm(null)}
                 footer={<FussLeiste startContent={form.id ? <>
                                <Button design="Transparent" icon="delete" disabled={!sperre.eigen} onClick={() => setWeg(true)}>Löschen</Button>
                                <Button design="Transparent" icon="copy" onClick={() => kopieren(form)}>Kopieren</Button>
@@ -222,7 +223,7 @@ function Plaetze({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
         document.body,
       )}
       {massen && createPortal(
-        <Dialog open headerText={`Massenänderung – ${auswahl.length} Platz/Plätze`} style={{ width: 'min(52rem, 96vw)' }} onClose={() => setMassen(null)}
+        <Dialog open headerText={`Massenänderung – ${auswahl.length} Platz/Plätze`} style={{ width: DIALOG_BREITE.L }} onClose={() => setMassen(null)}
                 footer={<FussLeiste startContent={<Text className="portal-muted">
                                {massen.geaendert.length ? `Wird gesetzt: ${massen.geaendert.map((k) => FELD_TEXT[k] ?? k).join(', ')}` : 'Noch nichts geändert'}
                              </Text>}
@@ -495,7 +496,7 @@ function EintragDialog({ p, datum, von, onClose, onFertig }: { p: TagPlatz; datu
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return createPortal(
-    <Dialog open headerText={`${p.name} · ${tagText(datum)}`} style={{ width: 'min(36rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`${p.name} · ${tagText(datum)}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy || !ok} onClick={speichern}>{fest ? 'Eintragen' : 'Buchen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -610,7 +611,7 @@ function TerminDetails({ p, b, datum, onClose, onAendern }: {
   const abschnitt = (t: string) => <Title level="H6" style={{ gridColumn: '1 / -1', marginTop: '0.5rem' }}>{t}</Title>;
 
   return createPortal(
-    <Dialog open headerText={w ? `Abo-Reservierung · ${w.name}` : `Buchung · ${b.kunde || d?.kunde || ''}`} onClose={onClose} style={{ width: 'min(36rem, 96vw)' }}
+    <Dialog open headerText={w ? `Abo-Reservierung · ${w.name}` : `Buchung · ${b.kunde || d?.kunde || ''}`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<DialogFuss>
               {b.bid && <Button icon="edit" design="Emphasized" onClick={() => onAendern('AENDERN')}>Bearbeiten</Button>}
               {b.bid && <Button icon="copy" onClick={() => onAendern('KOPIEREN')}>Kopieren…</Button>}
@@ -765,7 +766,7 @@ function TerminDialog({ p, b, datum, modus, onModus, onClose, onFertig, onDetail
   const titel = b.fest ? b.fest.bezeichnung : `${b.art === 'Abo' ? 'Abo · ' : ''}${b.kunde || 'Buchung'}`;
   return createPortal(
     <>
-      <Dialog open={!weg} headerText={`${kopie ? 'Kopieren' : 'Termin'}: ${titel}`} style={{ width: 'min(36rem, 96vw)' }} onClose={() => { if (!wegRef.current) onClose(); }}
+      <Dialog open={!weg} headerText={`${kopie ? 'Kopieren' : 'Termin'}: ${titel}`} style={{ width: DIALOG_BREITE.M }} onClose={() => { if (!wegRef.current) onClose(); }}
               footer={<FussLeiste endContent={<>
                 {!kopie && onDetails && <Button icon="detail-view" onClick={onDetails}>Details</Button>}
                 {!kopie && <Button icon="copy" onClick={() => onModus('KOPIEREN')}>Kopieren…</Button>}

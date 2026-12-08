@@ -11,6 +11,7 @@ import { FieldBox } from '../components/FormFields';
 import { useLoad } from '../components/useLoad';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useCan } from '../session';
+import { DIALOG_BREITE } from '../geraet';
 
 /**
  * E-Mail-Protokoll (Administration): alle E-Mails des Portals als Tabelle mit Filter – gesammelt je Person, Empfänger oder Vorgang.
@@ -229,7 +230,7 @@ export function MailProtokollPage() {
         noDataText="Keine E-Mails im gewählten Filter (das Protokoll reicht 180 Tage zurück)"
         onRowClick={(e) => { const z = e.detail.row.original as Zeile | undefined; if (z?.eintrag) setDetail(z.eintrag); }}
       />
-      <Dialog open={!!detail} headerText={detail ? `E-Mail vom ${zeitText(detail.zeit)}` : ''} onClose={() => setDetail(null)} style={{ width: 'min(760px, 96vw)' }}
+      <Dialog open={!!detail} headerText={detail ? `E-Mail vom ${zeitText(detail.zeit)}` : ''} onClose={() => setDetail(null)} style={{ width: DIALOG_BREITE.L }}
               footer={
                 <FussLeiste endContent={
                   <>

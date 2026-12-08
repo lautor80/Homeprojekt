@@ -10,6 +10,7 @@ import { DialogFuss } from '@core/components/DialogFuss';
 import { T } from './util';
 import { dateienImOrdner, dateiLesen } from './ordner';
 import { emlHerunterladen } from './MailEntwurf';
+import { DIALOG_BREITE } from '@core/geraet';
 import { dateiLesen as alsDataUrl } from '@core/datei';
 
 /**
@@ -209,7 +210,7 @@ export function VersandDialog({ auftraege, fakturiert = false, open, onClose }: 
 
   if (!open) return null;
   return createPortal(
-    <Dialog open style={{ width: 'min(84rem, 96vw)' }} onClose={onClose}
+    <Dialog open style={{ width: DIALOG_BREITE.XXL }} onClose={onClose}
             header={<Bar startContent={<Title level="H5">Versenden – {auftraege.length} {auftraege.length === 1 ? 'Auftrag' : 'Aufträge'}</Title>}
                          endContent={<ObjectStatus state="Information" inverted>über Outlook 365 (n8n)</ObjectStatus>} />}
             footer={<DialogFuss>

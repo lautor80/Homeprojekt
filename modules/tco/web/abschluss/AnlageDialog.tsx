@@ -9,6 +9,7 @@ import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { AB, anlnrText, type Anlage } from './typen';
 import { heute } from '@core/datum';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /** Monatsregel wie ZCL_TCO_ANLAGEN=>MONATE_ERSTJAHR: Anschaffungsmonat bis Dezember */
 const monateErstjahr = (datum: string) => (/^\d{4}-\d{2}-\d{2}$/.test(datum) ? 13 - Number(datum.slice(5, 7)) : 12);
@@ -53,7 +54,7 @@ export function AnlageDialog({ anlnr, edit: darf, onClose }: { anlnr: number | n
 
   return (
     <Dialog open headerText={anlnr ? `Anlageobjekt ${anlnrText(anlnr)} bearbeiten` : 'Neues Anlageobjekt'} onClose={() => onClose(false)}
-            style={{ width: 'min(44rem, 95vw)' }}
+            style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste startContent={anlnr ? <ChangeHistoryButton objectType="ANLAGE" objectKey={String(anlnr)} /> : undefined} endContent={<>
               {edit && anlnr && <Button design="Negative" icon="delete" disabled={busy} onClick={() => setFrage(true)}>Löschen</Button>}
               {edit && <Button design="Emphasized" icon="save" disabled={busy} onClick={speichern}>Speichern</Button>}

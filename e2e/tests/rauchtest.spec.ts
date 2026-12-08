@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { ADMIN, alsAdminAnmelden, einrichten } from './hilfen';
 import { seitenAusQuelltext } from './pfade';
 
 /**
@@ -10,20 +11,12 @@ import { seitenAusQuelltext } from './pfade';
  *   - eine Schnittstelle des Portals mit einem Serverfehler (5xx) antwortet.
  * Fachliche Abläufe prüft er nicht.
  */
-const ADMIN = { username: 'admin', password: 'Rauchtest-geheim-2026' };
-const kopf = { 'x-portal-request': '1' };
-
-async function anmeldenPerApi(page: Page) {
-  const r = await page.request.post('/api/auth/login', { data: ADMIN, headers: kopf });
-  expect(r.status(), await r.text()).toBe(200);
-}
 
 test.describe.configure({ mode: 'serial' });
 
 test('Einrichtung, Anmeldung über die Oberfläche, Startseite', async ({ page, request }) => {
   // leere Datenbank: Verein und Administrator anlegen (bei einem zweiten Lauf gegen dasselbe Portal schon geschehen)
-  const s = await request.post('/api/setup', { data: { orgName: 'Testverein', username: ADMIN.username, displayName: 'Admin Rauchtest', password: ADMIN.password }, headers: kopf });
-  expect([200, 400, 403, 409], `Einrichtung: ${s.status()} ${await s.text()}`).toContain(s.status());
+  await einrichten(request);
 
   const fehler: string[] = [];
   page.on('pageerror', (e) => fehler.push(e.message));
@@ -55,7 +48,7 @@ test('gepackte Auslieferung: Oberfläche kommt mit Brotli oder gzip und darf lan
 test('jede feste Seite öffnet ohne Fehler im Browser und ohne Serverfehler', async ({ page }) => {
   const seiten = seitenAusQuelltext();
   expect(seiten.length, 'Seiten aus dem Quelltext').toBeGreaterThan(40);
-  await anmeldenPerApi(page);
+  await alsAdminAnmelden(page);
 
   let aktuell = '';
   const befunde: string[] = [];

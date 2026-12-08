@@ -25,7 +25,7 @@ import { PushDialog } from './PushDialog';
 import { NeuigkeitenDialog } from './NeuigkeitenDialog';
 import { HilfeProvider, useHilfe } from '../hilfeKontext';
 import { appsAusNav } from '../hilfe';
-import { BREITE, istKlein } from '../geraet';
+import { BREITE, istKlein, DIALOG_BREITE } from '../geraet';
 import { SaisonKopf } from './Saison';
 import { ZweiFaktorDialog } from './ZweiFaktorDialog';
 
@@ -254,7 +254,7 @@ export function Shell() {
       {zfOpen && <ZweiFaktorDialog onClose={() => setZfOpen(false)} />}
       {versionenOpen && <VersionenDialog aktiv={versionImMenue.nummer} titel={versionImMenue.titel} onClose={() => setVersionenOpen(false)}
                                          onApp={(p) => { setVersionenOpen(false); gehe(p); }} />}
-      <Dialog open={pwOpen} headerText="Passwort ändern" onClose={() => setPwOpen(false)} style={{ width: 'min(420px, 95vw)' }}>
+      <Dialog open={pwOpen} headerText="Passwort ändern" onClose={() => setPwOpen(false)} style={{ width: DIALOG_BREITE.S }}>
         {pwOpen && <ChangePasswordForm onDone={() => { setPwOpen(false); toast('Passwort geändert'); }} />}
       </Dialog>
       <Neuigkeiten offen={neuOpen} setOffen={setNeuOpen} onApp={gehe} />

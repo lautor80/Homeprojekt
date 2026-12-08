@@ -23,6 +23,7 @@ import { MEIN_TITEL, MeinVorgangDialog, type MeinTyp } from './MeinVorgang';
 import { useCan } from '@core/session';
 import { SelbstauskunftAbschnitt } from '../datenauskunft/Datenauskunft';
 import { fehlerMelden } from '@core/fehler';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * „Meine Mitgliedschaft“: eigene Stammdaten sehen, Kontaktdaten und (bei Lastschrift) die eigene Bankverbindung ändern,
@@ -270,7 +271,7 @@ function KontaktDialog({ start, busy, error, onClose, onSave }: { start: Kontakt
   const [k, setK] = useState<Kontakt>({ strasse: start.strasse, plz: start.plz, ort: start.ort, telefon: start.telefon, mobil: start.mobil, email: start.email, bildrechte: start.bildrechte });
   const set = (f: keyof Kontakt) => (v: string) => setK({ ...k, [f]: v });
   return createPortal(
-    <Dialog open headerText="Kontaktdaten ändern" style={{ width: 'min(36rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Kontaktdaten ändern" style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy} onClick={() => onSave(k)}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       <FormGrid>
@@ -291,7 +292,7 @@ function BankDialog({ busy, error, onClose, onSave }: { busy: boolean; error: st
   const [b, setB] = useState({ iban: '', bic: '', bank: '' });
   const [ok, setOk] = useState(false);
   return createPortal(
-    <Dialog open headerText="Bankverbindung ändern" style={{ width: 'min(32rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Bankverbindung ändern" style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy || !b.iban.trim() || !ok} onClick={() => onSave(b)}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       <FormGrid columns={1}>
@@ -313,7 +314,7 @@ function KuendigungDialog({ k, info, vertraege, busy, error, onClose, onConfirm 
   const [ok, setOk] = useState(false);
   const laufende = vertraege.filter((v) => v.laeuft && !v.vertragende);
   return createPortal(
-    <Dialog open headerText={k.art === 'MITGLIEDSCHAFT' ? 'Mitgliedschaft kündigen' : 'Vertrag kündigen'} style={{ width: 'min(34rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={k.art === 'MITGLIEDSCHAFT' ? 'Mitgliedschaft kündigen' : 'Vertrag kündigen'} style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<><Button design="Negative" icon="decline" disabled={busy || !ok} onClick={() => onConfirm(grund)}>Kündigung einreichen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       <div style={{ display: 'grid', gap: '0.75rem' }}>
