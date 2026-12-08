@@ -15,6 +15,7 @@ import { toast } from '@core/toast';
 import { BELEG_ACCEPT, belegWaehlen } from './belegDatei';
 import { jahrAufMonat, jahrAufZeitraum, monate, monatZeitraum, type JahreswertModus } from './jahreswert';
 import { AuswahlFeld, dat, DatumFeld, eur, heute, JahrAuswahl, M, summe, Tabelle, zahl, zahlText, ZahlFeld, type Einheit, type Kostenart } from './util';
+import { dateiLesen } from '@core/datei';
 
 interface Kosten {
   id: number; kostenart_id: number; kostenart: string; umlagefaehig: boolean; datum: string; von: string | null; bis: string | null; betrag: number;
@@ -128,7 +129,7 @@ function KostenDialog({ k, arten, einheiten, paperless, onClose }: { k: Partial<
       const id = k.id ?? (await api.post<{ id: number }>(`${M}/kosten`, body)).id;
       if (k.id) await api.put(`${M}/kosten/${k.id}`, body);
       if (datei) {
-        const inhalt = await new Promise<string>((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => err(r.error); r.readAsDataURL(datei); });
+        const inhalt = await dateiLesen(datei);
         const r = await api.post<{ text: string; warnungen: string[] }>(`${M}/kosten/${id}/beleg`, { datei: datei.name, inhalt });
         toast([r.text, ...r.warnungen].join(' '), 5000);
       } else toast('Kosten gesichert');

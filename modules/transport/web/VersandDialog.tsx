@@ -10,6 +10,7 @@ import { DialogFuss } from '@core/components/DialogFuss';
 import { T } from './util';
 import { dateienImOrdner, dateiLesen } from './ordner';
 import { emlHerunterladen } from './MailEntwurf';
+import { dateiLesen as alsDataUrl } from '@core/datei';
 
 /**
  * Dialog „Versenden…“ (Sammelversand über Outlook 365 und n8n) – Vertrag: docs/euroflex-mailworkflows.md, „Ausgang (Sammelversand)“.
@@ -42,12 +43,7 @@ const ARTEN: { art: Art; text: string; an: string }[] = [
 const ROLLE_TEXT: Record<Rolle, string> = { unternehmer: 'Unternehmer', kunde: 'Kunde', rechnungsempfaenger: 'Rechnungsempfänger' };
 const STANDARD: Einstellungen = { vorauswahl: ['T', 'L'], modus: { T: 'entwurf', L: 'entwurf', R: 'entwurf' }, senden_erlaubt: false, eingerichtet: false, postfach: null, kopie_an: '', max_mb: 10 };
 const groesse = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
-const datenUrl = (f: Blob) => new Promise<string>((ok, err) => {
-  const r = new FileReader();
-  r.onload = () => ok(String(r.result));
-  r.onerror = () => err(r.error);
-  r.readAsDataURL(f);
-});
+const datenUrl = alsDataUrl;
 const base64Blob = (b64: string, typ: string) => {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);

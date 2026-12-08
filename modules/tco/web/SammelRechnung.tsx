@@ -10,6 +10,7 @@ import { H, RG_STATUS, eur } from './util';
 import { anteileVerteilen } from '../server/halle/spieltag-anteile';
 import { zahlLesen } from '@core/zahlen';
 import { fehlerMelden } from '@core/fehler';
+import { dateiLesen } from '@core/datei';
 
 /**
  * Rechnungen ohne Hallenbuchung (z. B. „Teilnahme Winterhallenrunde“): eine Position, je Person eine Rechnung.
@@ -157,7 +158,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
     if (!bild) return;
     e.preventDefault();
     lauf('bild', async () => {
-      const daten = await new Promise<string>((ok, fehler) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => fehler(r.error); r.readAsDataURL(bild); });
+      const daten = await dateiLesen(bild);
       const r = await api.post<{ text: string; docId: number; treffer: Treffer[] }>(`${H}/sammel/bild`, { bild: daten });
       verwerfen();
       setBeleg({ id: r.docId, eigen: true });

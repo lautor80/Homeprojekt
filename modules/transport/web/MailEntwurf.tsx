@@ -7,6 +7,7 @@ import { toast } from '@core/toast';
 import { useCan } from '@core/session';
 import { T } from './util';
 import { dateienImOrdner, dateiLesen } from './ordner';
+import { dateiLesen as alsDataUrl } from '@core/datei';
 
 /**
  * E-Mail zum Auftrag mit Anhängen (#121): Vorlage (Transportauftrag, Lieferschein, Rechnung – Texte aus den Stammdaten,
@@ -33,12 +34,7 @@ interface VersandInfo {
 }
 type Rolle = 'kunde' | 'kopie';
 interface VersandErgebnis { status: 'gesendet' | 'entwurf' | 'teilweise' | 'fehler'; text: string; mails: { rolle: Rolle; an: string; status: string; fehler?: string }[] }
-const datenUrl = (f: Blob) => new Promise<string>((ok, err) => {
-  const r = new FileReader();
-  r.onload = () => ok(String(r.result));
-  r.onerror = () => err(r.error);
-  r.readAsDataURL(f);
-});
+const datenUrl = alsDataUrl;
 
 // ---------------------------------------------------------------- .eml (RFC 5322 / MIME)
 const b64 = (bytes: Uint8Array) => {
