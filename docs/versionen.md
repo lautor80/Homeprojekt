@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 08.12.2026 | KW 50 | 56 | 13 | 4 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 08.12.2026 | KW 50 | 57 | 13 | 4 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 08.12.2026 · KW 50 · 56 Änderungen
+07.12.2026 – 08.12.2026 · KW 50 · 57 Änderungen
 
-Schwerpunkte: TC Oberthal 35 · Euroflex 2 · Vermietung 1 · Portalbasis 18
+Schwerpunkte: TC Oberthal 36 · Euroflex 2 · Vermietung 1 · Portalbasis 18
 
 **Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563)) · Meine Gutscheine (`/tco/meine-gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Gutscheine (`/tco/gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Meine Aufgaben (`/tco/meine-aufgaben`, [#568](https://github.com/lautor80/Homeprojekt/pull/568))
 
@@ -54,6 +54,7 @@ Schwerpunkte: TC Oberthal 35 · Euroflex 2 · Vermietung 1 · Portalbasis 18
 - 08.12.2026 [#569](https://github.com/lautor80/Homeprojekt/pull/569) Gutschein-Bestellung: Rechnung sofort in Paperless, Storno mit Notiz und SAP
 - 08.12.2026 [#571](https://github.com/lautor80/Homeprojekt/pull/571) Vorstand-Editor: Einrücken mit Tab / Umschalt+Tab
 - 08.12.2026 [#574](https://github.com/lautor80/Homeprojekt/pull/574) Varianten: Analyse, Instandhaltung und Hallenschlüssel auf core.varianten (B1)
+- 08.12.2026 [#576](https://github.com/lautor80/Homeprojekt/pull/576) Vorstand: Fehler aus dem Review, einheitliche Fristen, Themen zusammenführen
 
 **Fehlerbehebung**
 
