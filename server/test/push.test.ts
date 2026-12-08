@@ -95,7 +95,7 @@ test('Einstellungen: nur angemeldet; Schlüssel bleibt gleich; Arten je nach Rec
   assert.ok(a.body.arten.every((x: { an: boolean }) => x.an), 'ohne Abwahl ist alles eingeschaltet');
   // Mitglied: nur die Arten des Vereinskalenders, „Spielpartner finden“ und „Platz buchen“ – nichts aus Verwaltung und Arbeitsvorrat
   assert.deepEqual(ids(await mia('GET', '/api/push')), ['tco:KAL_EINLADUNG', 'tco:KAL_ABSAGE', 'tco:KAL_NACHGERUECKT', 'tco:SPIELPARTNER',
-    'tco:PLATZ_BUCHUNG', 'tco:PLATZ_ERINNERUNG', 'tco:PLATZ_ABSAGE']);
+    'tco:PLATZ_BUCHUNG', 'tco:PLATZ_ERINNERUNG', 'tco:PLATZ_ABSAGE', 'tco:PLATZ_FREI']);
   assert.deepEqual(ids(await leser('GET', '/api/push')), []);
 });
 
@@ -164,6 +164,7 @@ test('Abwahl je Art: abgeschaltete Arten kommen nicht an; nur eigene, sichtbare 
     { id: 'tco:PLATZ_BUCHUNG', gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', an: true },
     { id: 'tco:PLATZ_ERINNERUNG', gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', an: true },
     { id: 'tco:PLATZ_ABSAGE', gruppe: 'Platz buchen', text: 'Der Verein sagt meine Buchung ab oder verlegt sie (z. B. Platzsperre)', an: true },
+    { id: 'tco:PLATZ_FREI', gruppe: 'Platz buchen', text: 'Vorgemerkte Zeit ist frei geworden', an: true },
   ]);
   assert.equal((await sql`select count(*)::int as n from core.push_abwahl`)[0].n, 3);
 

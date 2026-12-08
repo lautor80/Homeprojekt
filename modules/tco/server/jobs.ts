@@ -121,6 +121,25 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.platz.frei',
+    text: 'Platz buchen: vorgemerkte Zeit frei geworden',
+    beschreibung: 'Prüft die Vormerkungen („Sag mir, wenn frei wird“) und benachrichtigt, sobald die Zeit frei und buchbar ist – auch nach '
+      + 'abgesagtem Training, aufgehobener Sperre oder dem EP3-Import. Nach einem Storno im Portal geschieht das sofort; der Job fängt den Rest.',
+    bereich: 'Tennishalle → Platz buchen',
+    standardPlan: { art: 'intervall', minuten: 5 },
+    recht: 'tco.platz:admin',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Platz buchen'));
+      if (aus) return aus;
+      const [{ freiPruefen }, { DB }] = await Promise.all([import('./platz/frei.js'), import('./verein.js')]);
+      const r = await freiPruefen(DB);
+      if (!r.gemeldet) return nichts(ctx, `Nichts frei geworden (${r.offen} offene Vormerkung(en)).`);
+      const t = `${r.gemeldet} von ${r.offen} Vormerkung(en) gemeldet.`;
+      ctx.log(t);
+      return t;
+    },
+  },
+  {
     id: 'tco.instandhaltung.lauf',
     text: 'Schadensmeldungen: Erinnerung bei Sicherheitsrisiko, Fotofrist',
     beschreibung: 'Erinnert Zuständige und Vorstand per E-Mail an Sicherheitsrisiken, die seit über 24 Stunden unverändert sind, und löscht Fotos '

@@ -47,6 +47,7 @@ import { rechnungsBaum } from './rechnungsbaum.js';
 import { buchungDetails } from './details.js';
 import { absageMelden, benachrichtigungSchema, bestaetigen as buchungBestaetigen, cfgLesen as benachrichtigungLesen, cfgSichern as benachrichtigungSichern, KANAELE, meineIcs, still } from './benachrichtigung.js';
 import { sperren as platzSperren, sperreVorschau } from './sperre.js';
+import { freieZeiten, freiPruefen, vormerken, vormerkungenLesen, vormerkungLoeschen } from './frei.js';
 import { buchungssperreLesen } from '../mahnung/lauf.js';
 import { sperrText, sperrTextZahler } from '../mahnung/logik.js';
 
@@ -482,6 +483,16 @@ export async function platzRoutes(app: FastifyInstance) {
   });
 
   // ------------------------------------------------------------------ Platz buchen (eigene Buchungen)
+  /**
+   * „Sag mir, wenn frei wird“ (frei.ts): Nach allem, was eine Zeit frei machen kann – Storno, Verlegung, Abo-Ende, abgesagtes
+   * oder gelöschtes Training –, die Vormerkungen gleich prüfen (sonst spätestens der Job tco.platz.frei). Eine Stelle für alle Wege.
+   */
+  app.addHook('onResponse', async (req, reply) => {
+    if (reply.statusCode >= 300 || !/\/platz\/(buchungen|admin\/(storno|abos\/|buchung\/|feste))/.test(req.routeOptions?.url ?? '')) return;
+    // neue Buchungen machen nichts frei: nur Ändern, Löschen und die Storno-/Absage-Aktionen
+    if (req.method === 'PUT' || req.method === 'DELETE' || (req.method === 'POST' && /(storno|beenden|ausfall)$/.test(req.routeOptions?.url ?? ''))) still(() => freiPruefen(DB));
+  });
+
   app.get('/platz/tag', buchen, async (req) => {
     const i = await ich(req);
     const q = z.object({ datum }).parse(req.query);
@@ -492,6 +503,8 @@ export async function platzRoutes(app: FastifyInstance) {
       // für wen sich buchen lässt: ich und meine Familie – mit dem Namen, an den die Rechnung geht (Person oder ihr abweichender Zahler)
       personen: await buchungsPersonen(DB, i),
       rechte: { verwalten },
+      // belegte Zeit vormerken („Sag mir, wenn frei wird“) – aus, wenn der Verein die Nachricht abgeschaltet hat
+      vormerken: (await benachrichtigungLesen(DB)).frei !== 'aus',
       // Buchungssperre aus dem Mahnwesen (nur Hallenplätze)
       buchungssperre: await hallenSperre(i, null),
       // Halle verschlossen (#11): Hinweis, wenn am Tag kein Hallenschlüssel ausgegeben ist
@@ -550,6 +563,28 @@ export async function platzRoutes(app: FastifyInstance) {
      where (${entwurf} or status <> '1') and (adrnr = ${i.adrnr} or (${i.kunde} <> '' and upper(trim(kunde)) = ${i.kunde}))
        ${rgnr ? DB`and rgnr_txt = ${rgnr}` : DB``}
      order by jahr desc, rgnr desc`;
+  // ------------------------------------------------------------------ Vormerken und freie Zeit suchen (frei.ts)
+  const zeit = z.string().regex(/^\d{2}:\d{2}$/);
+  app.get('/platz/vormerkungen', buchen, async (req) => ({ liste: await vormerkungenLesen(DB, (await ich(req)).benutzerId) }));
+  app.post('/platz/vormerkungen', buchen, async (req) => {
+    const i = await ich(req);
+    const e = z.object({ platz_id: z.coerce.number().int().positive(), datum, von: zeit, bis: zeit, jeder_platz: z.boolean().default(false) }).parse(req.body);
+    return { text: await change(req, (tx) => vormerken(tx, i, e), { action: 'PLATZ_VORMERKEN', reason: `${e.datum} ${e.von}–${e.bis}` }) };
+  });
+  app.delete('/platz/vormerkungen/:id', buchen, async (req) => {
+    const i = await ich(req);
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    return { text: await change(req, (tx) => vormerkungLoeschen(tx, i.benutzerId, id), { action: 'PLATZ_VORMERKEN', reason: `löschen ${id}` }) };
+  });
+  app.post('/platz/suche', buchen, async (req) => {
+    await ich(req);
+    const e = z.object({
+      ab: datum, tage: z.coerce.number().int().min(1).max(31).default(7), wochentage: z.string().regex(/^[1-7]{0,7}$/).default(''),
+      zeit_von: zeit, zeit_bis: zeit, dauer: z.coerce.number().int().min(15).max(480), art: z.enum(['ALLE', 'HALLE', 'FREI']).default('ALLE'),
+    }).parse(req.body);
+    return freieZeiten(DB, e);
+  });
+
   /** alle kommenden eigenen Termine als Kalenderdatei („In Kalender übernehmen“) */
   app.get('/platz/kalender.ics', buchen, async (req, reply) => {
     const i = await ich(req);

@@ -23,6 +23,7 @@ const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
 const { zeitpunkt } = await import('../src/datum.js');
 const { icsKalender } = await import('../src/lib/ics.js');
 const B = await import('../../modules/tco/server/platz/benachrichtigung.js');
+const F = await import('../../modules/tco/server/platz/frei.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 function client() {
@@ -155,7 +156,7 @@ test('Einstellungen: Vorgabe, Sichern, nur Platzverwaltung', async () => {
   assert.deepEqual([r.body.cfg.erinnerung_stunden, r.body.cfg.absage], [3, 'push']);
   // Push-Arten stehen beim Mitglied in „Benachrichtigungen“
   const arten = ((await anna('GET', '/api/push')).body.arten as { id: string; gruppe: string }[]).filter((a) => a.gruppe === 'Platz buchen').map((a) => a.id);
-  assert.deepEqual(arten, ['tco:PLATZ_BUCHUNG', 'tco:PLATZ_ERINNERUNG', 'tco:PLATZ_ABSAGE']);
+  assert.deepEqual(arten, ['tco:PLATZ_BUCHUNG', 'tco:PLATZ_ERINNERUNG', 'tco:PLATZ_ABSAGE', 'tco:PLATZ_FREI']);
 });
 
 test('Bestätigung: Weg je Einstellung, Kalendereintrag, Storno, Abwahl', async () => {
@@ -301,4 +302,89 @@ test('In Kalender übernehmen: alle kommenden eigenen Termine, fremde nicht', as
   assert.ok(!r.body.includes('9888000001'), 'vergangen/storniert nicht');
   const b = await bert('GET', `${P}/kalender.ics`);
   assert.equal(b.status, 403, 'ohne Mitgliedszuordnung keine Buchungen');
+});
+
+test('Sag mir, wenn frei wird: vormerken, Storno meldet sofort, einmal, Grenzen, ausschaltbar', async () => {
+  await einstellen({ bestaetigung: 'aus', aenderung: 'aus', frei: 'mail' });
+  const CARL = '0000000502';
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, email) values (${CARL}, 'Carl', 'Wartend', '2020-01-01', 'carl@example.org')`;
+  assert.equal((await admin('POST', '/api/admin/users', { username: 'carl', displayName: 'carl', password: 'start-passwort', roles: ['SPIELER'] })).status, 200);
+  assert.equal((await admin('PUT', `${A}/benutzer`, { benutzer_id: await userId('carl'), adrnr: CARL })).status, 200);
+  const carl = await anmelden('carl');
+  const d = tag(8);
+  let r = await anna('POST', `${P}/buchungen`, { platz_id: platzId, datum: d, von: '18:00', bis: '19:00' });
+  const bid = r.body.bid as string;
+  assert.equal((await carl('GET', `${P}/tag?datum=${d}`)).body.vormerken, true);
+  // freie Zeit lässt sich nicht vormerken
+  r = await carl('POST', `${P}/vormerkungen`, { platz_id: platzId, datum: d, von: '12:00', bis: '13:00' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /frei/);
+  r = await carl('POST', `${P}/vormerkungen`, { platz_id: platzId, datum: d, von: '18:00', bis: '19:00' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /^Vorgemerkt: Platz 1/);
+  assert.equal((await carl('POST', `${P}/vormerkungen`, { platz_id: platzId, datum: d, von: '18:00', bis: '19:00' })).body.text, 'Ist schon vorgemerkt.');
+  assert.equal((await carl('GET', `${P}/vormerkungen`)).body.liste.length, 1);
+  assert.equal((await anna('GET', `${P}/vormerkungen`)).body.liste.length, 0, 'nur eigene');
+  // solange belegt: nichts
+  assert.deepEqual(await F.freiPruefen(sql as never) as unknown, { gemeldet: 0, offen: 1 });
+  // Anna storniert → Carl bekommt sofort eine E-Mail
+  await leeren();
+  assert.equal((await anna('DELETE', `${P}/buchungen/${bid}`)).status, 200);
+  await warten(() => mails.some((m) => m.an === 'carl@example.org'));
+  const m = mails.find((x) => x.an === 'carl@example.org')!;
+  assert.match(m.betreff, /^Platz frei: Platz 1, .* 18:00–19:00 Uhr$/);
+  assert.match(m.text, /Wer zuerst bucht/);
+  // einmal: gemeldet ist erledigt
+  assert.deepEqual(await F.freiPruefen(sql as never) as unknown, { gemeldet: 0, offen: 0 });
+  assert.equal((await carl('GET', `${P}/vormerkungen`)).body.liste.length, 0);
+
+  // „jeder Platz“: Platz 1 bleibt belegt, Platz 2 wird frei
+  r = await anna('POST', `${P}/buchungen`, { platz_id: platzId, datum: d, von: '20:00', bis: '21:00' });
+  const b2 = await anna('POST', `${P}/buchungen`, { platz_id: platz2Id, datum: d, von: '20:00', bis: '21:00' });
+  r = await carl('POST', `${P}/vormerkungen`, { platz_id: platzId, datum: d, von: '20:00', bis: '21:00', jeder_platz: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  await leeren();
+  assert.equal((await anna('DELETE', `${P}/buchungen/${b2.body.bid}`)).status, 200);
+  await warten(() => mails.length > 0);
+  assert.match(mails[0].betreff, /^Platz frei: Platz 2/);
+
+  // höchstens 5 offene Vormerkungen; Löschen nur eigene
+  for (let h = 0; h < F.MAX_VORMERKUNGEN; h++) {
+    await sql`insert into tco.platz_vormerkung (benutzer_id, platz_id, datum, von, bis) values (${await userId('carl')}, ${platzId}, ${tag(9)}, ${`${10 + h}:00`}, ${`${11 + h}:00`})`;
+  }
+  r = await anna('POST', `${P}/buchungen`, { platz_id: platzId, datum: tag(9), von: '08:00', bis: '09:00' });
+  r = await carl('POST', `${P}/vormerkungen`, { platz_id: platzId, datum: tag(9), von: '08:00', bis: '09:00' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /Höchstens 5/);
+  const id = (await carl('GET', `${P}/vormerkungen`)).body.liste[0].id;
+  assert.equal((await anna('DELETE', `${P}/vormerkungen/${id}`)).status, 404);
+  assert.equal((await carl('DELETE', `${P}/vormerkungen/${id}`)).status, 200);
+
+  // ausgeschaltet: kein Vormerken, Kalender bietet es nicht an
+  await einstellen({ frei: 'aus' });
+  assert.equal((await carl('GET', `${P}/tag?datum=${d}`)).body.vormerken, false);
+  r = await carl('POST', `${P}/vormerkungen`, { platz_id: platzId, datum: tag(9), von: '08:00', bis: '09:00' });
+  assert.equal(r.status, 400);
+});
+
+test('Freie Zeit suchen: Raster, Belegung, Dauer, Wochentage, Grenzen', async () => {
+  const d = tag(10);
+  const wt = String(((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7) + 1);
+  await anna('POST', `${P}/buchungen`, { platz_id: platzId, datum: d, von: '18:00', bis: '19:00' });
+  let r = await anna('POST', `${P}/suche`, { ab: d, tage: 1, wochentage: wt, zeit_von: '17:00', zeit_bis: '20:00', dauer: 60, art: 'FREI' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const z = (r.body.treffer as { platz: string; von: string; bis: string }[]).map((t) => `${t.platz} ${t.von}`);
+  assert.deepEqual(z, ['Platz 1 17:00', 'Platz 2 17:00', 'Platz 2 18:00', 'Platz 1 19:00', 'Platz 2 19:00']);
+  // Dauer über der Höchstdauer der Plätze: nichts
+  r = await anna('POST', `${P}/suche`, { ab: d, tage: 1, wochentage: wt, zeit_von: '08:00', zeit_bis: '22:00', dauer: 180, art: 'ALLE' });
+  assert.deepEqual(r.body.treffer, []);
+  // anderer Wochentag: nichts an diesem Tag
+  r = await anna('POST', `${P}/suche`, { ab: d, tage: 1, wochentage: wt === '1' ? '2' : '1', zeit_von: '17:00', zeit_bis: '20:00', dauer: 60 });
+  assert.deepEqual(r.body.treffer, []);
+  // Vorlauf: über 14 Tage hinaus wird nichts angeboten
+  r = await anna('POST', `${P}/suche`, { ab: tag(20), tage: 3, zeit_von: '17:00', zeit_bis: '20:00', dauer: 60 });
+  assert.deepEqual(r.body.treffer, []);
+  r = await anna('POST', `${P}/suche`, { ab: d, tage: 1, zeit_von: '20:00', zeit_bis: '19:00', dauer: 60 });
+  assert.equal(r.status, 400);
+  assert.equal((await bert('POST', `${P}/suche`, { ab: d, tage: 1, zeit_von: '17:00', zeit_bis: '20:00', dauer: 60 })).status, 403);
 });

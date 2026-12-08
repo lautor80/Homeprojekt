@@ -12,13 +12,14 @@ import { TCO } from '../util';
  * Jedes Mitglied schaltet Push-Arten zusätzlich für sich ab (Benutzermenü → Benachrichtigungen).
  */
 type Kanal = 'aus' | 'mail' | 'push' | 'push_mail' | 'beide';
-interface Cfg { bestaetigung: Kanal; aenderung: Kanal; erinnerung: Kanal; erinnerung_stunden: number; erinnerung_abo: boolean; absage: Kanal }
+interface Cfg { bestaetigung: Kanal; aenderung: Kanal; erinnerung: Kanal; erinnerung_stunden: number; erinnerung_abo: boolean; absage: Kanal; frei: Kanal }
 
-const ANLAESSE: { k: 'bestaetigung' | 'aenderung' | 'erinnerung' | 'absage'; text: string; info: string }[] = [
+const ANLAESSE: { k: 'bestaetigung' | 'aenderung' | 'erinnerung' | 'absage' | 'frei'; text: string; info: string }[] = [
   { k: 'bestaetigung', text: 'Bestätigung einer neuen Buchung', info: 'Sofort nach dem Buchen in „Platz buchen“. Die E-Mail enthält den Termin zum Übernehmen in den Kalender.' },
   { k: 'aenderung', text: 'Eigene Änderung oder Stornierung', info: 'Wenn das Mitglied seine Buchung ändert oder storniert – der Kalendereintrag in der E-Mail ersetzt bzw. entfernt den alten.' },
   { k: 'erinnerung', text: 'Erinnerung vor dem Termin', info: 'Einmal je Termin. Wer erst innerhalb dieser Zeit gebucht hat, bekommt keine Erinnerung.' },
   { k: 'absage', text: 'Absage oder Verlegung durch den Verein', info: 'Platzverwaltung storniert oder verlegt einen Termin, beendet ein Abo oder sperrt Plätze (z. B. Regen). Nur kommende Termine.' },
+  { k: 'frei', text: 'Vorgemerkte Zeit ist frei geworden', info: 'Mitglieder tippen eine belegte Zeit an und lassen sich benachrichtigen, wenn sie frei wird. „aus“ = kein Vormerken.' },
 ];
 
 export function PlatzBenachrichtigungKapitel() {

@@ -38,11 +38,13 @@ export const benachrichtigungSchema = z.object({
   erinnerung_abo: z.boolean(),
   /** Verein storniert, verlegt oder sperrt den Platz */
   absage: kanal,
+  /** vorgemerkte Zeit ist frei geworden („Sag mir, wenn frei wird“, frei.ts); aus = kein Vormerken */
+  frei: kanal,
 });
 export type Benachrichtigung = z.infer<typeof benachrichtigungSchema>;
 
 export const VORGABE: Benachrichtigung = {
-  bestaetigung: 'mail', aenderung: 'mail', erinnerung: 'push', erinnerung_stunden: 2, erinnerung_abo: false, absage: 'beide',
+  bestaetigung: 'mail', aenderung: 'mail', erinnerung: 'push', erinnerung_stunden: 2, erinnerung_abo: false, absage: 'beide', frei: 'push_mail',
 };
 
 export async function cfgLesen(db: Db = DB): Promise<Benachrichtigung> {
@@ -123,9 +125,9 @@ export function terminIcs(v: Pick<Verein, 'name' | 'strasse' | 'plz_ort'>, t: Te
 // Versand
 // ---------------------------------------------------------------------------
 
-type Anlass = 'bestaetigung' | 'aenderung' | 'erinnerung' | 'absage';
+type Anlass = 'bestaetigung' | 'aenderung' | 'erinnerung' | 'absage' | 'frei';
 const PUSH_ART: Record<Anlass, string> = {
-  bestaetigung: PUSH.platzBuchung, aenderung: PUSH.platzBuchung, erinnerung: PUSH.platzErinnerung, absage: PUSH.platzAbsage,
+  bestaetigung: PUSH.platzBuchung, aenderung: PUSH.platzBuchung, erinnerung: PUSH.platzErinnerung, absage: PUSH.platzAbsage, frei: PUSH.platzFrei,
 };
 
 async function hatPushGeraet(db: Db, benutzerId: string): Promise<boolean> {
