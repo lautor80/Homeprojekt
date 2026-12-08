@@ -23,7 +23,7 @@ import {
   type BereichTyp, type DiagrammArt, type FolieBereich, type Layout, type FolieDiagrammDaten, type FolienZiel, type ReihenTyp,
 } from './folien';
 import { LayoutMini } from './FolieVoransicht';
-import './vorstand.css';
+import './folien.css';
 
 /** Festwerte direkt oder erst beim Klick gebaut (spart die Arbeit bei jedem Zeichnen der Grafik) */
 export type FestwerteQuelle = FolieDiagrammDaten | (() => FolieDiagrammDaten | null);

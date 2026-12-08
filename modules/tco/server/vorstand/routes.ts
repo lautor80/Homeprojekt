@@ -3,22 +3,18 @@ import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { dateityp } from '../../../../server/src/lib/dateityp.js';
-import { entpacken, istZip } from '../../../../server/src/lib/zip.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
-  anlageAnlegen, anlageLoeschen, linkAnlegen, aufgabeErledigt, aufgabenLesen, beschluesseLesen, cfgLesen, cfgSpeichern, eintragAendern, eintragAnlegen,
-  eintragLoeschen, eventSetzen, eventsZurAuswahl, gastAnlegen, importAusfuehren, P_VS, rueckmeldungenUebernehmen, sitzungAendern, sitzungAnlegen,
-  sitzungenLesen, sitzungLesen, sitzungLoeschen, statusSetzen, teilnahmeAlle, teilnahmeSetzen, teilnehmerLoeschen, topAendern, topAnlegen,
-  topLoeschen, topsOrdnen, vorstandEintragen, vorstandLesen, folienAusVorjahr, folieVerschieben, folienZiele,
+  aufgabeErledigt, aufgabenLesen, beschluesseLesen, cfgLesen, cfgSpeichern, eintragAendern, eintragAnlegen,
+  eintragLoeschen, eventSetzen, eventsZurAuswahl, gastAnlegen, P_VS, rueckmeldungenUebernehmen, sitzungAendern, sitzungAnlegen,
+  sitzungenLesen, sitzungLesen, sitzungLoeschen, statusSetzen, teilnahmeAlle, teilnahmeSetzen, teilnehmerLoeschen, topAendern, topAnlegen, topLoeschen,
+  topsOrdnen, vorstandEintragen, vorstandLesen,
 } from './logik.js';
 import { markdownLesen } from './markdown.js';
 import { protokollPdf } from './pdf.js';
 import { anwesenheitLesen, anwesenheitSetzen, einchecken, erfassungSetzen, sitzungZumCode } from './anwesenheit.js';
-import { ARTEN, istGv, kennzahlenUebersicht, STATUS_TEXT, TEILNAHME_TEXT } from './regeln.js';
-import {
-  themaAbschliessen, themaAendern, themaAnlageAnlegen, themaAnlageLoeschen, themaAnlegen, themaLesen, themaLoeschen, themaParken, themenFuerSitzung,
-  themenLesen, themenZaehlen, themenZuordnen, themenZusammenfuehren, themaTrennen, topParken,
-} from './themen.js';
+import { istGv, kennzahlenUebersicht, STATUS_TEXT, TEILNAHME_TEXT } from './regeln.js';
+import { themaLesen, themenLesen, themenZaehlen } from './themen.js';
 import { heute } from '../format.js';
 import { P_JUB } from '../jubilaeen/routes.js';
 import { P_RS } from '../rundschreiben/routes.js';
@@ -28,17 +24,14 @@ import {
   sitzungChecklisteZuordnen, sitzungSchrittAbhaken,
 } from './gv.js';
 import { ketteVonTop, punkteZurAuswahl, themaVerketten, topLoesen, topVerketten } from './verlauf.js';
-import { anmerkungenLesen, verlaufPruefen } from './anmerkungen.js';
-import { darfSchritte, mitLinks, offeneZaehlen, schritteLesen } from './schritte.js';
+import { mitLinks, offeneZaehlen, schritteLesen } from './schritte.js';
 import { schritteRoutes } from './schritte-routes.js';
-import { appAktiv } from '../../../../server/src/funktionsschalter.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
-import { DIAGRAMME, katalog, TABELLEN } from '../praesentation/bausteine.js';
-import { ausKorb, folienplan } from '../praesentation/erzeugen.js';
-import { folienAusTop } from '../praesentation/folie.js';
-import { folieAufloesen, folienKontext, folienPptx, sitzungKontext, type FolienKontext } from '../praesentation/folien.js';
-import { deckblattFolie, deckblattGewuenscht, deckblattNoetig } from '../praesentation/deckblatt.js';
-import { FESTWERTE_MAX, LAYOUTS, type FolieDaten } from '../praesentation/layouts.js';
+import { rechte, folieRecht, wer, nr, pId, text, teilnahme, kopfSchema, topSchema, eintragSchema, dateienSchema, dekodiert } from './routen-basis.js';
+import { anlageAnlegen, anlageLoeschen, linkAnlegen } from './anlagen.js';
+import { importAusfuehren } from './protokoll-import.js';
+import { folienRoutes } from './folien-routes.js';
+import { themenRoutes } from './themen-routes.js';
 
 /**
  * Berechtigungsobjekte Vorstandssitzungen:
@@ -52,84 +45,9 @@ import { FESTWERTE_MAX, LAYOUTS, type FolieDaten } from '../praesentation/layout
  */
 export { P_VS };
 
-/** Folien anlegen und ändern: zusätzlich das Recht „Folien“ (abschaltbar als Funktion „Folien in Sitzungen“) */
-function folieRecht(req: FastifyRequest, art: string) {
-  if (art === 'FOLIE' && !can(req, P_VS.folie)) throw new BusinessError('Für Folien fehlt die Berechtigung (tco.vorstand:folie).', 403);
-}
-const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
-const nr = z.coerce.number().int().positive();
-const pId = z.object({ id: nr });
-const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');
-const uhr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Uhrzeit im Format HH:MM').nullish().or(z.literal('').transform(() => null));
-const text = (max: number) => z.string().max(max).nullish();
-const teilnahme = z.enum(['OFFEN', 'ANWESEND', 'ENTSCHULDIGT', 'FEHLT']);
-const anzahl = z.coerce.number().int().min(0).max(999).nullish();
-
-const kopfSchema = z.object({
-  titel: z.string().trim().min(1, 'Bitte einen Titel angeben.').max(160), art: z.enum(ARTEN).default('VORSTAND'),
-  datum, beginn: uhr, ende: uhr, ort: text(120), leitung: text(120), protokoll_von: text(120), bemerkung: text(20_000),
-});
-const topSchema = z.object({
-  titel: z.string().trim().min(1, 'Bitte den Tagesordnungspunkt benennen.').max(200), verantwortlich: text(120), text: text(100_000),
-  status: z.enum(['OFFEN', 'ERLEDIGT', 'VERTAGT']).default('OFFEN'),
-});
-/** Festwerte eines Diagramms, das nicht im Katalog steht (praesentation/layouts.ts FolieDiagrammDaten, Grenzen FESTWERTE_MAX) */
-const festwerteSchema = z.object({
-  titel: z.string().max(FESTWERTE_MAX.titel).default(''), art: z.enum(['LINIE', 'SAEULEN', 'KOMBI']).default('LINIE'),
-  kategorien: z.array(z.coerce.string().max(FESTWERTE_MAX.kategorie)).max(FESTWERTE_MAX.kategorien, `Höchstens ${FESTWERTE_MAX.kategorien} Kategorien.`),
-  serien: z.array(z.object({
-    name: z.string().max(FESTWERTE_MAX.name).default(''), werte: z.array(z.number().finite()).max(FESTWERTE_MAX.kategorien),
-    typ: z.enum(['linie', 'saeulen']).nullish().transform((x) => x ?? undefined),
-    farbe: z.string().regex(/^#?[0-9a-fA-F]{6}$/, 'Farbe als #RRGGBB').nullish().transform((x) => x ?? undefined),
-    gestrichelt: z.boolean().nullish().transform((x) => x ?? undefined),
-  })).max(FESTWERTE_MAX.serien, `Höchstens ${FESTWERTE_MAX.serien} Reihen.`),
-  stand: z.string().max(FESTWERTE_MAX.stand).nullish(), quelle: z.string().max(FESTWERTE_MAX.quelle).nullish(),
-  gestapelt: z.boolean().nullish().transform((x) => x ?? undefined),
-});
-/** Folie (Eintragsart FOLIE): Layout und Inhalt je Bereich (praesentation/layouts.ts) */
-const folieSchema = z.object({
-  layout: z.string().max(10), titel: z.string().max(200).default(''), kopf: z.string().max(200).nullish(),
-  jahr: z.coerce.number().int().min(2000).max(2100).nullish(), notizen: z.string().max(10_000).nullish(),
-  bereiche: z.array(z.object({
-    z: z.string().max(2), typ: z.enum(['KENNZAHL', 'DIAGRAMM', 'TABELLE', 'TEXT', 'BILD', 'ZAHL', 'AGENDA', 'AUFGABEN', 'BESCHLUSS', 'PERSONEN', 'ZEITSTRAHL']),
-    schluessel: z.string().max(60).nullish(), daten: festwerteSchema.nullish(),
-    text: z.string().max(10_000).nullish(), anlage_id: z.coerce.number().int().positive().nullish(),
-    // Vorjahr (Katalog-Typen), Beschluss-Eintrag des TOP, Quelle automatischer Inhalte (praesentation/layouts.ts QUELLEN)
-    versatz: z.union([z.literal(0), z.literal(-1)]).nullish().transform((x) => x ?? undefined),
-    eintrag_id: z.coerce.number().int().positive().nullish(),
-    quelle: z.enum(['JUBILARE', 'VORSTAND', 'TEXT', 'KALENDER', 'TOP', 'SITZUNG']).nullish(),
-  })).max(10).default([]),
-});
-const eintragSchema = z.object({
-  art: z.enum(['BESCHLUSS', 'AUFGABE', 'INFO', 'FOLIE']), folie: folieSchema.nullish(), text: z.string().trim().min(1, 'Bitte einen Text angeben.').max(20_000),
-  ja: anzahl, nein: anzahl, enthaltung: anzahl, ergebnis: z.enum(['ANGENOMMEN', 'ABGELEHNT']).nullish(),
-  verantwortlich: text(120), faellig: datum.nullish().or(z.literal('').transform(() => null)), erledigt: z.boolean().optional(),
-});
-const themaSchema = z.object({
-  titel: z.string().trim().min(1, 'Bitte das Thema benennen.').max(200), beschreibung: text(100_000),
-  prioritaet: z.coerce.number().int().min(1).max(3).default(2).transform((p) => p as 1 | 2 | 3), einreicher: text(120),
-  von: datum, bis: datum, helfer_info: text(2000),
-});
-const linkSchema = z.object({ url: z.string().trim().min(1, 'Bitte die Adresse angeben.').max(2000), bezeichnung: z.string().max(200).nullish() });
-const dateienSchema = z.array(z.object({ name: z.string().trim().min(1).max(250), data: z.string() })).min(1, 'Bitte mindestens eine Datei wählen.').max(500);
-
-/** base64 (auch als data:-URL) dekodieren; ZIP-Archive werden entpackt */
-function dekodiert(d: { name: string; data: string }[]) {
-  return d.flatMap((x) => {
-    const inhalt = Buffer.from(x.data.replace(/^data:[^,]*,/, ''), 'base64');
-    if (!istZip(inhalt)) return [{ name: x.name, inhalt }];
-    try {
-      return entpacken(inhalt).filter((e) => !/(^|\/)(__MACOSX|\.)/.test(e.name));
-    } catch (e) {
-      throw new BusinessError(`${x.name}: ${(e as Error).message}`);
-    }
-  });
-}
-
 export async function vorstandRoutes(app: FastifyInstance) {
   const lesen = { preHandler: requireAuth(P_VS.display) };
   const pflege = { preHandler: requireAuth(P_VS.edit) };
-  const rechte = (req: FastifyRequest) => ({ pflege: can(req, P_VS.edit), freigabe: can(req, P_VS.approve) });
 
   app.get('/vorstand', lesen, async (req) => {
     const q = z.object({ jahr: z.coerce.number().int().min(1900).max(2999).optional(), suche: z.string().max(200).optional() }).parse(req.query);
@@ -151,6 +69,12 @@ export async function vorstandRoutes(app: FastifyInstance) {
     };
   });
 
+  /** nur die Liste der Sitzungen (Suche, Jahr) – die Übersicht samt Kennzahlen lädt GET /vorstand */
+  app.get('/vorstand/sitzungen', lesen, async (req) => {
+    const q = z.object({ jahr: z.coerce.number().int().min(1900).max(2999).optional(), suche: z.string().max(200).optional() }).parse(req.query);
+    return { sitzungen: await sitzungenLesen(DB, { jahr: q.jahr ?? null, suche: q.suche ?? null }) };
+  });
+
   app.get('/vorstand/beschluesse', lesen, async (req) => {
     const q = z.object({ jahr: z.coerce.number().int().optional(), suche: z.string().max(200).optional() }).parse(req.query);
     return { beschluesse: await beschluesseLesen(DB, { jahr: q.jahr ?? null, suche: q.suche ?? null }) };
@@ -161,6 +85,15 @@ export async function vorstandRoutes(app: FastifyInstance) {
     // dazu die Checklistenschritte der Themen – sie sind die Aufgaben aus dem Themenparkplatz
     const schritte = await schritteLesen(DB, { offen: q.offen === '1', stichtag: heute() });
     return { aufgaben: await aufgabenLesen(DB, { offen: q.offen === '1' }), schritte: can(req, P_VS.edit) ? await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute()) : schritte };
+  });
+
+  /** Einstellungen (Kapitel „Vorstandssitzungen“ unter Administration → Einstellungen): Vorstandsgruppe und Generalversammlung */
+  app.get('/vorstand/einstellungen', pflege, async () => {
+    const cfg = await cfgLesen(DB);
+    return {
+      cfg, vorstand: await vorstandLesen(DB, cfg.gruppe_id),
+      gruppen: (await DB`select id, name, parent_id from tco.kal_gruppen where aktiv order by lower(name), id`).map((g) => ({ id: Number(g.id), name: g.name as string, parent_id: g.parent_id == null ? null : Number(g.parent_id) })),
+    };
   });
 
   app.put('/vorstand/einstellungen', pflege, async (req) => {
@@ -331,116 +264,8 @@ export async function vorstandRoutes(app: FastifyInstance) {
     return { text: 'Gesichert.' };
   });
 
-  /**
-   * „Folie generieren“: Folien aus dem TOP – Beschreibung aus den Aufgaben mit Verantwortlich „Präsentation“, sonst aus dem
-   * Protokolltext (Regeln in praesentation/folie.ts). Nur die Inhaltsfolien in der TCO-Standardvorlage, ohne Titel- und Schlussfolie.
-   */
-  app.post('/vorstand/tops/:id/folie', { preHandler: requireAuth(P_VS.folie) }, async (req) => {
-    const { id } = pId.parse(req.params);
-    const [t] = await DB`select t.id, t.titel, t.text, s.jahr, coalesce(s.datum, current_date)::text as datum
-                           from tco.vs_tops t join tco.vs_sitzungen s on s.id = t.sitzung_id where t.id = ${id}`;
-    if (!t) throw new BusinessError('Den Tagesordnungspunkt gibt es nicht (mehr).', 404);
-    const aufgaben = await DB`select text, verantwortlich from tco.vs_eintraege where top_id = ${id} and art = 'AUFGABE' order by pos, id`;
-    const jahr = Number(t.jahr) || Number(heute().slice(0, 4));
-    const kpis = new Set((await katalog(DB, jahr)).kpis.map((k) => k.key));
-    const adresse = (await portalUrl())?.replace(/^https?:\/\//, '') ?? '';
-    const r = folienAusTop({ titel: t.titel as string, text: (t.text as string) ?? null, aufgaben: aufgaben.map((a) => ({ text: a.text as string, verantwortlich: (a.verantwortlich as string) ?? null })) },
-      { kpi: (k) => kpis.has(k), diagramm: (k) => !!DIAGRAMME[k], tabelle: (k) => !!TABELLEN[k] },
-      { aktiv: (app) => appAktiv('tco', app), adresse });
-    const datei = await ausKorb(DB, r.eintraege, { jahr, titel: t.titel as string }, { rahmen: false });
-    const name = `${(t.titel as string).replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Folie'}.pptx`;
-    return { name, datei: datei.toString('base64'), folien: folienplan(r.eintraege).length, thema: r.thema, quelle: r.quelle, hinweise: r.hinweise };
-  });
-
-  // ---------------------------------------------------------------- Folien (Eintragsart FOLIE, praesentation/folien.ts)
-  const folieRechte = { preHandler: requireAuth(P_VS.folie) };
-  const folieAntwort = (name: string, r: { datei: Buffer; hinweise: string[]; anzahl: number }) =>
-    ({ name: `${name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'Folien'}.pptx`, datei: r.datei.toString('base64'), folien: r.anzahl, hinweise: r.hinweise });
-  const kontext = async (topId: number) => {
-    const k = await folienKontext(DB, topId);
-    if (!k) throw new BusinessError('Den Tagesordnungspunkt gibt es nicht (mehr).', 404);
-    return k;
-  };
-  /** gesicherte Folien (Einträge) mit Kontext, Reihenfolge TOP, dann Eintrag */
-  const gesicherte = async (wo: { eintrag?: number; top?: number; sitzung?: number }) => {
-    const rows = await DB`
-      select x.id, x.top_id, x.text, x.folie from tco.vs_eintraege x join tco.vs_tops t on t.id = x.top_id
-       where x.art = 'FOLIE'
-         and (${wo.eintrag ?? null}::int is null or x.id = ${wo.eintrag ?? null}::int)
-         and (${wo.top ?? null}::int is null or x.top_id = ${wo.top ?? null}::int)
-         and (${wo.sitzung ?? null}::int is null or t.sitzung_id = ${wo.sitzung ?? null}::int)
-       order by t.pos, t.id, x.pos, x.id`;
-    const k = new Map<number, FolienKontext>();
-    const out: { folie: Partial<FolieDaten>; kontext: FolienKontext }[] = [];
-    for (const r of rows) {
-      const tid = Number(r.top_id);
-      if (!k.has(tid)) k.set(tid, await kontext(tid));
-      out.push({ folie: { ...(r.folie as FolieDaten), titel: r.text as string }, kontext: k.get(tid)! });
-    }
-    return out;
-  };
-
-  /** Folie im TOP nach oben/unten schieben */
-  app.post('/vorstand/eintraege/:id/verschieben', pflege, async (req) => {
-    const { id } = pId.parse(req.params);
-    const b = z.object({ richtung: z.union([z.literal(-1), z.literal(1)]) }).parse(req.body);
-    const ok = await change(req, (tx) => folieVerschieben(tx, id, b.richtung, wer(req)), { action: 'VS_EINTRAG' });
-    return { verschoben: ok };
-  });
-  /** „Zur Folie“ (aus jedem Diagramm): Sitzungen mit offenem Protokoll und ihre Tagesordnungspunkte */
-  app.get('/vorstand/folien/ziele', { preHandler: requireAuth(P_VS.folie) }, async (req) => {
-    if (!can(req, P_VS.edit)) return { sitzungen: [] };
-    return { sitzungen: await folienZiele(DB) };
-  });
-
-  /** Layouts und Inhalte zur Auswahl (Katalog der Präsentationen) */
-  app.get('/vorstand/folien/katalog', folieRechte, async (req) => {
-    const q = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(() => Number(heute().slice(0, 4))) }).parse(req.query);
-    return { layouts: LAYOUTS, ...(await katalog(DB, q.jahr)) };
-  });
-  /** Voransicht einer (auch ungesicherten) Folie: Inhalte je Bereich mit den Daten von heute */
-  app.post('/vorstand/folien/voransicht', folieRechte, async (req) => {
-    const b = z.object({ top_id: nr, folie: folieSchema }).parse(req.body);
-    return (await folieAufloesen(DB, b.folie, await kontext(b.top_id))).vorschau;
-  });
-  /** ungesicherte Folie aus der Pflegemaske herunterladen */
-  app.post('/vorstand/folien/pptx', folieRechte, async (req) => {
-    const b = z.object({ top_id: nr, folie: folieSchema }).parse(req.body);
-    return folieAntwort(b.folie.titel || 'Folie', await folienPptx(DB, [{ folie: b.folie, kontext: await kontext(b.top_id) }]));
-  });
-  app.post('/vorstand/eintraege/:id/pptx', folieRechte, async (req) => {
-    const { id } = pId.parse(req.params);
-    const l = await gesicherte({ eintrag: id });
-    if (!l.length) throw new BusinessError('Die Folie gibt es nicht (mehr).', 404);
-    return folieAntwort(l[0].folie.titel || 'Folie', await folienPptx(DB, l));
-  });
-  app.post('/vorstand/tops/:id/folien/pptx', folieRechte, async (req) => {
-    const { id } = pId.parse(req.params);
-    const l = await gesicherte({ top: id });
-    if (!l.length) throw new BusinessError('Dieser Tagesordnungspunkt hat keine Folien.');
-    return folieAntwort(`Folien TOP ${l[0].kontext.top_nr} ${l[0].kontext.top_titel}`, await folienPptx(DB, l));
-  });
-  /**
-   * Alle Folien der Sitzung; vorn ein Deckblatt (L25), wenn die erste Folie keine Titelfolie (L11/L25) ist.
-   * `deckblatt: false` (Body oder Query) schaltet es ab. Ohne Folien: nur das Deckblatt (sonst Fehler).
-   */
-  app.post('/vorstand/sitzungen/:id/folien/pptx', folieRechte, async (req) => {
-    const { id } = pId.parse(req.params);
-    const l = await gesicherte({ sitzung: id });
-    const deck = deckblattNoetig(deckblattGewuenscht(req.body, req.query), l);
-    if (!l.length && !deck) throw new BusinessError('Diese Sitzung hat keine Folien.');
-    const sk = await sitzungKontext(DB, id);
-    if (!sk) throw new BusinessError('Die Sitzung gibt es nicht (mehr).', 404);
-    const liste = deck ? [{ folie: deckblattFolie(), kontext: sk }, ...l] : l;
-    return folieAntwort(`Folien ${sk.sitzung_nr} ${sk.sitzung_titel}`, await folienPptx(DB, liste));
-  });
-  /** Folien des gleichnamigen bzw. verketteten TOP der letzten früheren Sitzung derselben Art übernehmen */
-  app.post('/vorstand/tops/:id/folien/vorjahr', { preHandler: requireAuth(P_VS.edit) }, async (req) => {
-    const { id } = pId.parse(req.params);
-    folieRecht(req, 'FOLIE');
-    const n = await change(req, (tx) => folienAusVorjahr(tx, id, wer(req)), { action: 'VS_EINTRAG' });
-    return { anzahl: n, text: n ? `${n} ${n === 1 ? 'Folie' : 'Folien'} aus der letzten Sitzung übernommen.` : 'In der letzten Sitzung dieser Art gab es zu diesem Punkt keine Folien.' };
-  });
+  // ---------------------------------------------------------------- Folien (folien-routes.ts)
+  await folienRoutes(app);
 
   app.delete('/vorstand/tops/:id', pflege, async (req) => {
     const { id } = pId.parse(req.params);
@@ -519,142 +344,8 @@ export async function vorstandRoutes(app: FastifyInstance) {
     return { text: 'Anlage gelöscht.' };
   });
 
-  // ---------------------------------------------------------------- Themenparkplatz
-  const person = (req: FastifyRequest) => ({ name: wer(req), userId: req.user?.id ?? null, alle: can(req, P_VS.edit) });
-  const datei = (d: { name: string; data: string }) => {
-    const inhalt = Buffer.from(d.data.replace(/^data:[^,]*,/, ''), 'base64');
-    return { dateiname: d.name, mime: dateityp(d.name, null, inhalt), inhalt };
-  };
-
-  app.get('/vorstand/themen', lesen, async (req) => {
-    const q = z.object({ offen: z.enum(['0', '1']).optional() }).parse(req.query);
-    const cfg = await cfgLesen(DB);
-    return {
-      themen: await themenLesen(DB, { offen: q.offen !== '0', userId: req.user?.id ?? null, stichtag: heute() }),
-      // Vorschläge für den Einreicher
-      vorstand: (await vorstandLesen(DB, cfg.gruppe_id)).map((m) => (m.name.includes(',') ? m.name.split(',').map((x) => x.trim()).reverse().join(' ') : m.name)),
-      ich: wer(req), ...rechte(req),
-    };
-  });
-
-  /** Thema mit Checklistenschritten, Anmerkungen (Verlauf) und Prüfung der Hash-Kette */
-  app.get('/vorstand/themen/:id', lesen, async (req) => {
-    const { id } = pId.parse(req.params);
-    const t = await themaLesen(DB, id, req.user?.id ?? null, heute());
-    const darf = await darfSchritte(DB, id, person(req));
-    const schritte = await schritteLesen(DB, { themaIds: [id], stichtag: heute() });
-    return {
-      ...t, schritte: darf ? await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute()) : schritte, schritte_pflege: darf,
-      anmerkungen: await anmerkungenLesen(DB, id, { userId: req.user?.id ?? null }), pruefung: await verlaufPruefen(DB, id),
-    };
-  });
-
-  /** Thema einreichen – samt Anlagen (Dateien und Links) */
-  app.post('/vorstand/themen', { ...lesen, bodyLimit: 40 * 1024 * 1024 }, async (req) => {
-    const b = themaSchema.extend({ dateien: z.array(z.object({ name: z.string().trim().min(1).max(250), data: z.string() })).max(20).default([]), links: z.array(linkSchema).max(20).default([]) }).parse(req.body);
-    const p = person(req);
-    const id = await change(req, async (tx) => {
-      const id = await themaAnlegen(tx, b, p);
-      // der Einreicher darf seine Anlagen immer anhängen
-      for (const d of b.dateien) await themaAnlageAnlegen(tx, id, datei(d), { ...p, alle: true });
-      for (const l of b.links) await themaAnlageAnlegen(tx, id, l, { ...p, alle: true });
-      return id;
-    }, { action: 'VS_THEMA' });
-    return { id, text: `Thema „${b.titel}“ geparkt.` };
-  });
-
-  app.put('/vorstand/themen/:id', lesen, async (req) => {
-    const { id } = pId.parse(req.params);
-    const b = themaSchema.parse(req.body);
-    await change(req, (tx) => themaAendern(tx, id, b, person(req)), { action: 'VS_THEMA' });
-    return { text: 'Gesichert.' };
-  });
-
-  app.post('/vorstand/themen/:id/abschliessen', lesen, async (req) => {
-    const { id } = pId.parse(req.params);
-    const b = z.object({ abgeschlossen: z.boolean(), grund: text(500), offene_entfallen: z.boolean().default(false) }).parse(req.body);
-    await change(req, (tx) => themaAbschliessen(tx, id, b.abgeschlossen, b.grund ?? null, person(req), { offeneEntfallen: b.offene_entfallen }), { action: 'VS_THEMA', reason: b.grund ?? null });
-    return { text: b.abgeschlossen ? 'Thema abgeschlossen.' : 'Thema wieder geparkt.' };
-  });
-
-  app.delete('/vorstand/themen/:id', lesen, async (req) => {
-    const { id } = pId.parse(req.params);
-    await change(req, (tx) => themaLoeschen(tx, id, person(req)), { action: 'VS_THEMA' });
-    return { text: 'Thema gelöscht.' };
-  });
-
-  app.post('/vorstand/themen/:id/anlagen', { ...lesen, bodyLimit: 25 * 1024 * 1024 }, async (req) => {
-    const { id } = pId.parse(req.params);
-    const b = z.object({ dateien: dateienSchema.max(20) }).parse(req.body);
-    await change(req, async (tx) => { for (const d of b.dateien) await themaAnlageAnlegen(tx, id, datei(d), person(req)); }, { action: 'VS_THEMA' });
-    return { text: `${b.dateien.length} Anlage${b.dateien.length === 1 ? '' : 'n'} gesichert.` };
-  });
-
-  app.post('/vorstand/themen/:id/links', lesen, async (req) => {
-    const { id } = pId.parse(req.params);
-    const b = linkSchema.parse(req.body);
-    await change(req, (tx) => themaAnlageAnlegen(tx, id, b, person(req)), { action: 'VS_THEMA' });
-    return { text: 'Verknüpfung hinzugefügt.' };
-  });
-
-  app.get('/vorstand/themen/:id/anlagen/:aid', lesen, async (req, reply) => {
-    const p = z.object({ id: nr, aid: nr }).parse(req.params);
-    const [a] = await DB`select dateiname, mime, inhalt, url from tco.vs_themen_anlagen where id = ${p.aid} and thema_id = ${p.id}`;
-    if (!a) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
-    if (a.url) return reply.redirect(a.url as string);
-    const mime = a.mime === 'text/markdown' ? 'text/plain; charset=utf-8' : (a.mime as string);
-    return reply.type(mime).header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(a.dateiname as string)}`).send(Buffer.from(a.inhalt as Uint8Array));
-  });
-
-  app.delete('/vorstand/themen/:id/anlagen/:aid', lesen, async (req) => {
-    const p = z.object({ id: nr, aid: nr }).parse(req.params);
-    await change(req, (tx) => themaAnlageLoeschen(tx, p.id, p.aid, person(req)), { action: 'VS_THEMA' });
-    return { text: 'Anlage gelöscht.' };
-  });
-
-  /** Themen für eine Sitzung: vorgeschlagen (Sitzung im Zeitraum) und weitere geparkte */
-  app.get('/vorstand/sitzungen/:id/themen', lesen, async (req) => {
-    const { id } = pId.parse(req.params);
-    return themenFuerSitzung(DB, id, req.user?.id ?? null, heute());
-  });
-
-  /** Themen als Tagesordnungspunkte übernehmen */
-  app.post('/vorstand/sitzungen/:id/themen', pflege, async (req) => {
-    const { id } = pId.parse(req.params);
-    const b = z.object({ ids: z.array(nr).min(1, 'Bitte mindestens ein Thema wählen.').max(100) }).parse(req.body);
-    const n = await change(req, (tx) => themenZuordnen(tx, id, b.ids, wer(req)), { action: 'VS_THEMA' });
-    return { zugeordnet: n, text: n ? `${n} Thema${n === 1 ? '' : 'en'} in die Tagesordnung übernommen.` : 'Keines der Themen ist noch geparkt.' };
-  });
-
-  /** geparkte Themen in dieses (geparkte) Thema zusammenführen – lässt sich je Thema wieder trennen */
-  app.post('/vorstand/themen/:id/zusammenfuehren', pflege, async (req) => {
-    const { id } = pId.parse(req.params);
-    const b = z.object({ ids: z.array(nr).min(1, 'Bitte mindestens ein Thema wählen.').max(50) }).parse(req.body);
-    const n = await change(req, (tx) => themenZusammenfuehren(tx, id, b.ids, person(req)), { action: 'VS_THEMA' });
-    return { zusammengefuehrt: n, text: `${n} Thema${n === 1 ? '' : 'en'} zusammengeführt.` };
-  });
-
-  /** zusammengeführtes Thema wieder trennen (steht danach wieder für sich im Parkplatz) */
-  app.post('/vorstand/themen/:id/trennen', pflege, async (req) => {
-    const { id } = pId.parse(req.params);
-    const r = await change(req, (tx) => themaTrennen(tx, id, person(req)), { action: 'VS_THEMA' });
-    return { text: `Von „${r.haupt}“ getrennt – das Thema ist wieder geparkt.` };
-  });
-
-  /** zugeordnetes Thema wieder parken (nicht dazu gekommen) */
-  app.post('/vorstand/themen/:id/parken', pflege, async (req) => {
-    const { id } = pId.parse(req.params);
-    const r = await change(req, (tx) => themaParken(tx, id, wer(req)), { action: 'VS_THEMA' });
-    return { ergebnis: r, text: r === 'ENTFERNT' ? 'Thema wieder geparkt – aus der Tagesordnung entfernt.' : 'Thema wieder geparkt – der Punkt ist als vertagt markiert.' };
-  });
-
-  /** beliebigen Tagesordnungspunkt in den Themenparkplatz verschieben (neues Thema mit Priorität und Zeitraum bzw. Thema wieder parken) */
-  app.post('/vorstand/tops/:id/parken', pflege, async (req) => {
-    const { id } = pId.parse(req.params);
-    const b = z.object({ prioritaet: z.coerce.number().int().min(1).max(3).default(2).transform((p) => p as 1 | 2 | 3), von: datum, bis: datum }).partial({ von: true, bis: true }).parse(req.body ?? {});
-    const r = await change(req, (tx) => topParken(tx, id, { prioritaet: b.prioritaet ?? 2, von: b.von ?? '', bis: b.bis ?? '' }, { name: wer(req), userId: req.user?.id ?? null }), { action: 'VS_THEMA' });
-    return { ...r, text: `In den Themenparkplatz verschoben – ${r.ergebnis === 'ENTFERNT' ? 'aus der Tagesordnung entfernt' : 'der Punkt ist als vertagt markiert'}.` };
-  });
+  // ---------------------------------------------------------------- Themenparkplatz (themen-routes.ts)
+  await themenRoutes(app);
 
   // ---------------------------------------------------------------- Checklistenschritte, Anmerkungen, Helfer, Link
   await schritteRoutes(app);

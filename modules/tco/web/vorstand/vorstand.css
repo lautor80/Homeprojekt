@@ -7,15 +7,6 @@
 .portal-vs__klein { font-size: var(--sapFontSmallSize, 0.75rem); margin-top: 0.5rem; display: block; }
 .portal-vs__mono { font-family: var(--sapFontFamily_Monospace, ui-monospace, monospace); font-size: var(--sapFontSmallSize, 0.75rem); }
 
-/* Kennzahlen der Übersicht */
-.portal-vs__kacheln { display: grid; grid-template-columns: var(--portal-kennzahl-spalten); gap: 0.75rem; margin: 0 0 1rem; }
-.portal-vs__kachel {
-  display: flex; flex-direction: column; gap: 0.2rem; padding: 0.75rem 1rem; border-radius: var(--sapTile_BorderCornerRadius, 0.75rem);
-  background: var(--sapTile_Background, var(--sapGroup_ContentBackground)); box-shadow: var(--sapContent_Shadow0);
-}
-.portal-vs__klabel { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); }
-.portal-vs__kwert { font-size: var(--sapFontHeader4Size, 1.25rem); font-weight: 700; color: var(--sapTextColor); }
-
 /* Status einer Sitzung */
 .portal-vs__status { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.375rem; }
 .portal-vs__status li {
@@ -90,10 +81,6 @@
 .portal-vs__tfuss { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; border-top: 1px solid var(--sapList_BorderColor); margin-top: 0.5rem; padding-top: 0.375rem; }
 
 /* Import */
-.portal-vs__imp { max-height: 50vh; }
-.portal-vs__imp table { border-collapse: collapse; width: 100%; font-size: var(--sapFontSize, 0.875rem); color: var(--sapTextColor); }
-.portal-vs__imp th, .portal-vs__imp td { padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--sapList_BorderColor); text-align: left; vertical-align: top; }
-.portal-vs__imp th { color: var(--sapContent_LabelColor); font-weight: 400; font-size: var(--sapFontSmallSize, 0.75rem); white-space: nowrap; }
 .portal-vs__hinweis { font-size: var(--sapFontSmallSize, 0.75rem); margin-top: 0.2rem; max-width: 18rem; }
 
 /* formatierte Protokolltexte (FormatText.tsx, server/vorstand/format.ts) */
@@ -153,13 +140,6 @@
 .portal-vs__vwahl li { display: flex; gap: 0.75rem; align-items: center; }
 .portal-vs__thema-verlauf { display: flex; flex-direction: column; gap: 0.25rem; width: 100%; }
 
-/* Kennzahl Themenparkplatz (anklickbar, Symbol orange/rot je nach Frist) */
-.portal-vs__kachel--knopf { border: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.portal-vs__kachel--knopf:hover { background: var(--sapTile_Hover_Background, var(--sapList_Hover_Background)); }
-.portal-vs__kachel--knopf:focus-visible { outline: var(--sapContent_FocusWidth, 0.125rem) var(--sapContent_FocusStyle, dotted) var(--sapContent_FocusColor); }
-.portal-vs__kwert--icon { display: inline-flex; align-items: center; gap: 0.5rem; }
-.portal-vs__kwert--icon ui5-icon { width: 1.25rem; height: 1.25rem; }
-
 /* Textfarben und Markierung (format.ts: {rot}…{/rot}, ==markiert==) – Farben des Themes (Hell/Dunkel) */
 .portal-vs__f-rot { color: var(--sapNegativeTextColor); }
 .portal-vs__f-orange { color: var(--sapCriticalTextColor); }
@@ -192,199 +172,8 @@
   .portal-vs__art { flex: 1 0 100%; min-width: 0; }
 }
 
-/* ---------------------------------------------------------------------------
-   Folien in Vorstandssitzungen (Eintragsart FOLIE): Miniatur der Layouts, Pflegemaske und Voransicht 16:9
-   --------------------------------------------------------------------------- */
-/* Farben der Bereichstypen (Miniatur, Buchstaben in der Pflegemaske) */
-.portal-vs__folie-typ--kennzahl { background: var(--sapAccentBackgroundColor6, #d1efff); color: var(--sapAccentColor6, #0057d2); }
-.portal-vs__folie-typ--diagramm { background: var(--sapAccentBackgroundColor1, #fff3b8); color: var(--sapAccentColor1, #a93e00); }
-.portal-vs__folie-typ--tabelle { background: var(--sapAccentBackgroundColor8, #ebf5cb); color: var(--sapAccentColor8, #256f3a); }
-.portal-vs__folie-typ--text { background: var(--sapNeutralBackground, #eff1f2); color: var(--sapNeutralTextColor, var(--sapTextColor)); }
-.portal-vs__folie-typ--bild { background: var(--sapAccentBackgroundColor5, #f0ecff); color: var(--sapAccentColor5, #7858ff); }
-.portal-vs__folie-typ--zahl { background: var(--sapAccentBackgroundColor2, #ffd0e7); color: var(--sapAccentColor2, #df1278); }
-.portal-vs__folie-typ--agenda { background: var(--sapAccentBackgroundColor3, #ffdbe7); color: var(--sapAccentColor3, #e3005c); }
-.portal-vs__folie-typ--aufgaben { background: var(--sapAccentBackgroundColor4, #ffdcf3); color: var(--sapAccentColor4, #c0399f); }
-.portal-vs__folie-typ--beschluss { background: var(--sapAccentBackgroundColor7, #c2fcee); color: var(--sapAccentColor7, #047c6a); }
-.portal-vs__folie-typ--personen { background: var(--sapAccentBackgroundColor9, #ddccf0); color: var(--sapAccentColor9, #8b47d7); }
-.portal-vs__folie-typ--zeitstrahl { background: var(--sapAccentBackgroundColor10, #eaecee); color: var(--sapAccentColor10, #49525e); }
-
-/* Miniatur eines Layouts */
-.portal-vs__folie-mini {
-  position: relative; display: inline-block; flex: none; box-sizing: border-box; overflow: hidden; line-height: 1;
-  border: 1px solid var(--sapList_BorderColor); border-radius: 0.25rem; background: var(--sapGroup_ContentBackground);
-}
-.portal-vs__folie-mini--dunkel { background: var(--sapShell_Background, #1d2d3e); }
-.portal-vs__folie-mini--deckblatt { background: #e2701f; border-color: #e2701f; }
-.portal-vs__folie-mini--deckblatt .portal-vs__folie-mini-titel { top: 63%; width: 55%; height: 9%; background: #fff; opacity: 0.9; }
-.portal-vs__folie-mini--deckblatt .portal-vs__folie-mini-bereich { background: rgba(255, 255, 255, 0.25); color: #fff; border-color: rgba(255, 255, 255, 0.5); }
-.portal-vs__folie-mini-logo { position: absolute; left: 4.5%; top: 7%; width: 13%; height: 14%; border-radius: 2px; background: #fff; opacity: 0.85; }
-.portal-vs__folie-mini-titel { position: absolute; left: 4.5%; top: 9%; width: 45%; height: 6%; border-radius: 1px; background: var(--sapContent_LabelColor); opacity: 0.55; }
-.portal-vs__folie-mini-inhalt { position: absolute; }
-.portal-vs__folie-mini-bereich {
-  position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
-  border-radius: 2px; font-weight: 700; border: 1px solid var(--sapList_BorderColor);
-}
-
 /* Eintrag „Folie“ im Tagesordnungspunkt */
 .portal-vs__eintrag--folie { align-items: center; background: var(--sapGroup_ContentBackground); border-style: dashed; }
-.portal-vs__folie-eknoepfe { display: flex; flex-wrap: wrap; }
-
-/* Pflegemaske: links Felder, rechts Voransicht */
-.portal-vs__folie-dialog { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: flex-start; }
-.portal-vs__folie-maske { flex: 1 1 34rem; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-.portal-vs__folie-rechts { flex: 1 1 28rem; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; position: sticky; top: 0; }
-.portal-vs__folie-abschnitt { font-weight: 700; color: var(--sapGroup_TitleTextColor, var(--sapTextColor)); margin-top: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; }
-.portal-vs__folie-abschnitt .portal-muted { font-weight: 400; font-size: var(--sapFontSmallSize, 0.75rem); }
-.portal-vs__folie-hilfe { font-size: var(--sapFontSmallSize, 0.75rem); }
-.portal-vs__folie-layouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.25rem, 1fr)); gap: 0.5rem; }
-.portal-vs__folie-lwahl {
-  display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.4rem 0.25rem; cursor: pointer; font: inherit; color: var(--sapTextColor);
-  border: 2px solid transparent; border-radius: 0.5rem; background: transparent;
-}
-.portal-vs__folie-lwahl:hover { background: var(--sapList_Hover_Background); }
-.portal-vs__folie-lwahl:focus-visible { outline: var(--sapContent_FocusWidth, 0.125rem) var(--sapContent_FocusStyle, dotted) var(--sapContent_FocusColor); }
-.portal-vs__folie-lwahl--an { border-color: var(--sapSelectedColor, var(--sapContent_FocusColor, #0070f2)); background: var(--sapList_SelectionBackgroundColor); }
-.portal-vs__folie-lcode { font-size: var(--sapFontSmallSize, 0.75rem); font-weight: 700; }
-.portal-vs__folie-lname { font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); text-align: center; line-height: 1.2; }
-.portal-vs__folie-bereiche { display: flex; flex-direction: column; gap: 0.5rem; }
-.portal-vs__folie-zeile { display: grid; grid-template-columns: 2rem 9rem minmax(0, 1fr); gap: 0.5rem; align-items: start; }
-.portal-vs__folie-zeile ui5-select, .portal-vs__folie-zeile ui5-textarea { width: 100%; }
-.portal-vs__folie-typwahl { padding-top: 0.15rem; }
-.portal-vs__folie-typwahl > ui5-text { line-height: 2.25rem; }
-.portal-vs__folie-wert { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
-.portal-vs__folie-buchstabe {
-  width: 2rem; height: 2.25rem; display: flex; align-items: center; justify-content: center; border-radius: 0.375rem; font-weight: 700;
-}
-@media (max-width: 600px) {
-  .portal-vs__folie-zeile { grid-template-columns: 2rem minmax(0, 1fr); }
-  .portal-vs__folie-wert { grid-column: 2; }
-}
-
-/* Voransicht: Folie 1280 × 720 px, skaliert auf die Breite der Bühne */
-.portal-vs__folie-vorschau { display: flex; flex-direction: column; gap: 0.5rem; }
-.portal-vs__folie-buehne {
-  position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 0.375rem;
-  border: 1px solid var(--sapList_BorderColor); box-shadow: var(--sapContent_Shadow1);
-}
-.portal-vs__folie {
-  position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden;
-  background: var(--sapGroup_ContentBackground, #fff); color: var(--sapTextColor, #32363a); font-family: var(--sapFontFamily, "72", Arial, sans-serif);
-}
-.portal-vs__folie--dunkel { background: var(--sapShell_Background, #1d2d3e); color: var(--sapShell_TextColor, #fff); }
-.portal-vs__folie-kopf { position: absolute; top: 30px; font-size: 16px; color: var(--sapContent_LabelColor); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.portal-vs__folie-titel { position: absolute; top: 58px; font-size: 36px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.portal-vs__folie-ohne { color: var(--sapContent_LabelColor); font-weight: 400; font-style: italic; }
-.portal-vs__folie-strich { position: absolute; top: 118px; width: 64px; height: 4px; border-radius: 2px; background: var(--sapChart_OrderedColor_1, #0070f2); }
-.portal-vs__folie-fuss { position: absolute; top: 676px; font-size: 13px; color: var(--sapContent_LabelColor); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.portal-vs__folie--dunkel .portal-vs__folie-kopf, .portal-vs__folie--dunkel .portal-vs__folie-fuss { color: inherit; opacity: 0.75; }
-/* Deckblatt (L25) wie die Vorlage: Vereinsorange, Logo, Kreisringe, Titel bei 4,25″ (54 pt), Texte A/B/C in Weiß */
-.portal-vs__folie--deckblatt { background: #e2701f; color: #fff; }
-.portal-vs__folie--deckblatt .portal-vs__folie-kopf, .portal-vs__folie--deckblatt .portal-vs__folie-strich, .portal-vs__folie--deckblatt .portal-vs__folie-fuss { display: none; }
-.portal-vs__folie--deckblatt .portal-vs__folie-titel { top: 408px; height: 125px; display: flex; align-items: center; font-size: 72px; font-family: Arial, sans-serif; }
-.portal-vs__folie--deckblatt .portal-vs__folie-ohne { color: inherit; opacity: 0.7; }
-.portal-vs__folie--deckblatt .portal-vs__folie-text { font-family: Arial, sans-serif; line-height: 1.2; }
-.portal-vs__folie--deckblatt .portal-vs__folie-text p { margin: 0; }
-.portal-vs__folie--deckblatt .portal-vs__folie-bereich--a { align-items: flex-end; }
-.portal-vs__folie--deckblatt .portal-vs__folie-bereich--a .portal-vs__folie-text { flex: none; width: 100%; font-size: 19px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; }
-.portal-vs__folie--deckblatt .portal-vs__folie-bereich--b { align-items: center; }
-.portal-vs__folie--deckblatt .portal-vs__folie-bereich--b .portal-vs__folie-text { flex: none; width: 100%; font-size: 27px; white-space: pre; }
-.portal-vs__folie--deckblatt .portal-vs__folie-bereich--c .portal-vs__folie-text { font-size: 17px; color: #fbe3d2; }
-.portal-vs__folie--deckblatt .portal-vs__folie-leer { border-color: rgba(255, 255, 255, 0.6); color: #fff; }
-.portal-vs__folie-deck-logo { position: absolute; left: 58px; top: 48px; width: 168px; height: auto; }
-.portal-vs__folie-deck-ring { position: absolute; border-radius: 50%; border: 2.7px solid #fff; box-sizing: border-box; pointer-events: none; }
-.portal-vs__folie-deck-ring--1 { left: 854px; top: -298px; width: 634px; height: 634px; opacity: 0.25; }
-.portal-vs__folie-deck-ring--2 { left: 1027px; top: -134px; width: 422px; height: 422px; opacity: 0.18; }
-.portal-vs__folie-bereich { position: absolute; box-sizing: border-box; display: flex; }
-.portal-vs__folie-bereich > * { flex: 1; min-width: 0; min-height: 0; }
-.portal-vs__folie-bereich .portal-chart.portal-vs__folie-chart { width: 100%; height: 100%; max-width: none; }
-.portal-vs__folie-kpi { display: flex; }
-.portal-vs__folie-kpi .portal-kpitile { width: 100%; height: 100%; max-width: none; }
-.portal-vs__folie-leer {
-  box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  border: 2px dashed var(--sapList_BorderColor); border-radius: 8px; color: var(--sapContent_LabelColor); font-size: 18px;
-}
-.portal-vs__folie-leer span { font-size: 14px; }
-.portal-vs__folie-text { font-size: 22px; line-height: 1.4; overflow: hidden; overflow-wrap: anywhere; }
-.portal-vs__folie-text p { margin: 0 0 10px; }
-.portal-vs__folie-text ul { margin: 0 0 10px; padding-left: 28px; }
-.portal-vs__folie-text li { margin: 0 0 6px; }
-.portal-vs__folie-text li::marker { color: var(--sapChart_OrderedColor_1, #0070f2); }
-.portal-vs__folie-bild { width: 100%; height: 100%; object-fit: contain; }
-.portal-vs__folie-tabelle { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
-.portal-vs__folie-btitel { font-size: 17px; font-weight: 700; }
-.portal-vs__folie-tabelle table { border-collapse: collapse; width: 100%; font-size: 15px; }
-.portal-vs__folie-tabelle th, .portal-vs__folie-tabelle td { padding: 6px 10px; border-bottom: 1px solid var(--sapList_BorderColor); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
-.portal-vs__folie-tabelle th { color: var(--sapContent_LabelColor); font-weight: 700; border-bottom-width: 2px; }
-.portal-vs__folie-tabelle td:not(:first-child), .portal-vs__folie-tabelle th:not(:first-child) { text-align: right; }
-/* neue Bereichstypen (L11–L24): Große Zahl, Tagesordnung, Aufgaben, Beschluss, Personen, Zeitstrahl */
-.portal-vs__folie-status--positive { color: var(--sapPositiveTextColor, #188918); }
-.portal-vs__folie-status--negative { color: var(--sapNegativeTextColor, #bb0000); }
-.portal-vs__folie-status--critical { color: var(--sapCriticalTextColor, #e76500); }
-.portal-vs__folie-zahl, .portal-vs__folie-beschluss {
-  box-sizing: border-box; display: flex; flex-direction: column; padding: 20px 28px; overflow: hidden;
-  background: var(--sapTile_Background, #fff); border: 1px solid var(--sapTile_BorderColor, #e5e5e5); border-radius: 10px;
-  border-left: 8px solid #e2701f;
-}
-.portal-vs__folie-zahl { align-items: center; text-align: center; }
-.portal-vs__folie-zahl-titel { align-self: stretch; text-align: left; font-size: 20px; font-weight: 700; }
-.portal-vs__folie-zahl-unter { align-self: stretch; text-align: left; font-size: 13px; color: var(--sapContent_LabelColor); }
-.portal-vs__folie-zahl-wert { margin: auto 0 0; font-weight: 700; line-height: 1.1; white-space: nowrap; }
-.portal-vs__folie-zahl-einheit { font-size: 18px; color: var(--sapContent_LabelColor); }
-.portal-vs__folie-zahl-delta { font-size: 18px; font-weight: 700; color: #a84e0e; margin-bottom: auto; }
-.portal-vs__folie-zahl-fuss { font-size: 12px; color: var(--sapContent_LabelColor); }
-.portal-vs__folie-agenda { list-style: none; margin: 0; padding: 0 0 0 28px; border-left: 8px solid #e2701f; overflow: hidden; line-height: 1.35; }
-.portal-vs__folie-agenda li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.portal-vs__folie-agenda-nr { display: inline-block; min-width: 2em; }
-.portal-vs__folie-agenda--aktiv { color: #e2701f; font-weight: 700; }
-.portal-vs__folie-aufgaben td:not(:first-child), .portal-vs__folie-aufgaben th:not(:first-child) { text-align: left; }
-.portal-vs__folie-aufgaben td:first-child, .portal-vs__folie-aufgaben th:first-child { width: 60%; }
-.portal-vs__folie-beschluss { gap: 10px; }
-.portal-vs__folie-beschluss-nr { font-size: 16px; font-weight: 700; color: #a84e0e; }
-.portal-vs__folie-beschluss .portal-vs__folie-text { flex: 1; min-height: 0; }
-.portal-vs__folie-beschluss-band { display: flex; gap: 14px; align-items: center; }
-.portal-vs__folie-stimme {
-  display: flex; flex-direction: column; align-items: center; min-width: 96px; padding: 10px 6px; border-radius: 8px;
-  background: var(--sapNeutralBackground, #f6f4f2); font-size: 12px; color: var(--sapContent_LabelColor);
-}
-.portal-vs__folie-stimme b { font-size: 34px; color: inherit; }
-.portal-vs__folie-stimme.portal-vs__folie-status--positive b { color: var(--sapPositiveTextColor, #188918); }
-.portal-vs__folie-stimme.portal-vs__folie-status--negative b { color: var(--sapNegativeTextColor, #bb0000); }
-.portal-vs__folie-stimme.portal-vs__folie-status--positive, .portal-vs__folie-stimme.portal-vs__folie-status--negative { color: var(--sapContent_LabelColor); }
-.portal-vs__folie-ergebnis { margin-left: auto; font-size: 22px; font-weight: 700; }
-.portal-vs__folie-personen { display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
-.portal-vs__folie-personen-titel { font-size: 17px; font-weight: 700; color: #a84e0e; }
-.portal-vs__folie-personen ul { list-style: none; margin: 0; padding: 0; column-gap: 24px; font-size: 19px; }
-.portal-vs__folie-personen li { break-inside: avoid; margin-bottom: 8px; display: flex; flex-direction: column; }
-.portal-vs__folie-personen li span { font-size: 13px; color: var(--sapContent_LabelColor); }
-.portal-vs__folie-zeit { position: relative; overflow: hidden; }
-.portal-vs__folie-zeit-linie { position: absolute; left: 0; right: 0; top: 40%; height: 4px; background: var(--sapList_BorderColor, #e4ddd5); }
-.portal-vs__folie-zeit-punkt { position: absolute; top: 0; bottom: 0; transform: translateX(-50%); box-sizing: border-box; padding: 0 6px; }
-.portal-vs__folie-zeit-datum { position: absolute; left: 0; right: 0; bottom: calc(60% + 22px); text-align: center; font-size: 20px; font-weight: 700; color: #a84e0e; }
-.portal-vs__folie-zeit-kreis {
-  position: absolute; left: 50%; top: 40%; width: 30px; height: 30px; transform: translate(-50%, calc(-50% + 2px));
-  border-radius: 50%; background: #e2701f; border: 3px solid #fff; box-sizing: border-box;
-}
-.portal-vs__folie-zeit-text { position: absolute; left: 0; right: 0; top: calc(40% + 30px); text-align: center; font-size: 17px; overflow-wrap: anywhere; }
-.portal-vs__folie-busy { position: absolute; right: 0.5rem; bottom: 0.5rem; }
-
-/* „Zur Folie“ (ZurFolie.tsx): Knopf in der rechten oberen Ecke jeder Grafik – absolut, verschiebt das Layout nicht */
-.portal-vs__zf-rahmen { position: relative; width: 100%; min-width: 0; }
-.portal-vs__zf-ecke { position: absolute; top: 0.25rem; right: 0.25rem; z-index: 1; }
-.portal-vs__zf-knopf.portal-vs__zf-ecke {
-  background: var(--sapGroup_ContentBackground, var(--sapBaseColor, #fff));
-  border-radius: var(--sapButton_BorderCornerRadius, 0.5rem);
-  opacity: 0.75;
-}
-.portal-vs__zf-rahmen:hover > .portal-vs__zf-ecke, .portal-vs__zf-ecke:focus-within, .portal-vs__zf-ecke:focus { opacity: 1; }
-@media (hover: none) { .portal-vs__zf-knopf.portal-vs__zf-ecke { opacity: 1; } }
-.portal-vs__zf-dialog { display: flex; flex-direction: column; gap: 0.5rem; }
-
-/* Tabelle als Karte (z. B. „Kontostände Geldkonten“, TabellenForm.karte): randlose Zeilen, nur Trennlinien aus den Zeilenstilen */
-.portal-vs__folie-tabelle--karte th, .portal-vs__folie-tabelle--karte td { border-bottom: 0; padding-top: 4px; padding-bottom: 4px; }
-.portal-vs__folie-tabelle td[colspan] { max-width: none; }
-/* „Zur Folie“ an einer Kachel/Karte im Raster: Rahmen und Karte füllen die Zelle (gleich hohe Kacheln) */
-.portal-vs__zf-rahmen--fuellen { display: flex; flex-direction: column; }
-.portal-vs__zf-rahmen--fuellen > .portal-section { flex: 1 1 auto; }
 
 /* Themenparkplatz: Anmerkungen (unveränderlicher Verlauf) */
 .portal-vs__anm { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }

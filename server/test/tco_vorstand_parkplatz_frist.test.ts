@@ -24,9 +24,10 @@ test('Kennzahl: nur geparkte Themen', () => {
   ]), { geparkt: 3, verspaetet: 1, bald: 1 });
 });
 
-test('Übersicht: Kachel und Reiter mit Anzahl, Symbol rot vor orange', () => {
+test('Übersicht: Kennzahl im Kopf und Reiter mit Anzahl, Symbol rot vor orange', () => {
   const q = readFileSync(fileURLToPath(new URL('../../modules/tco/web/vorstand/Vorstand.tsx', import.meta.url)), 'utf8');
-  assert.match(q, /<ParkplatzKachel z=\{d\.themen\}/);
+  assert.match(q, /<HeaderKpi label=\{parkplatzHinweis\(d\.themen\)/);
+  assert.match(q, /design=\{parkplatzDesign\(d\.themen\)\}/);
   assert.match(q, /text=\{`Themenparkplatz \(\$\{d\.themen\.geparkt\}\)`\}/);
   assert.match(q, /z\.verspaetet \? 'Negative' : z\.bald \? 'Critical' : 'Default'/);
 });
