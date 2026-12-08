@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { alsAdminAnmelden } from './hilfen';
 
 /**
  * Zeilenhöhe nach dem Inhalt (ResponsiveTable → ZeilenTabelle): Mit der kompakten Dichte am Rechner sind Zeilen 32 px hoch.
@@ -6,13 +7,10 @@ import { test, expect } from '@playwright/test';
  * abgeschnitten und liefen in die nächste Zeile. Jetzt wächst die Zeile, bis nichts mehr abgeschnitten ist.
  * Die Beschlüsse kommen aus einer nachgestellten Antwort des Servers (leere Datenbank).
  */
-const ADMIN = { username: 'admin', password: 'Rauchtest-geheim-2026' };
-const kopf = { 'x-portal-request': '1' };
 const LANG = 'Der Verein übernimmt ab diesem Winter nur noch die Kosten für die Bälle. Die Kosten für die Spieltage müssen von den Spielern gezahlt werden. Modus Zahlung an den Verein jeweils im Dezember und April gesammelt an den TCO.';
 
 test('Beschlüsse: zweizeilige Zellen werden nicht abgeschnitten, einzeilige Tabellen bleiben kompakt', async ({ page }) => {
-  await page.request.post('/api/setup', { data: { orgName: 'Testverein', username: ADMIN.username, displayName: 'Admin Rauchtest', password: ADMIN.password }, headers: kopf });
-  expect((await page.request.post('/api/auth/login', { data: ADMIN, headers: kopf })).status()).toBe(200);
+  await alsAdminAnmelden(page);
   const zeile = (nr: number, text: string) => ({
     id: nr, nr: `B 2026/00${nr}`, text, ja: 7, nein: 0, enthaltung: 0, ergebnis: 'ANGENOMMEN',
     sitzung_id: 1, sitzung_nr: 'VS 2026/04', sitzung_titel: 'Sitzung', datum: '2026-08-13', top: 'Winterhallenrunde',

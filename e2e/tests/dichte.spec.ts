@@ -1,17 +1,14 @@
 import { test, expect, devices, type Page } from '@playwright/test';
+import { alsAdminAnmelden } from './hilfen';
 
 /**
  * Dichte der Oberfläche (web/src/dichte.ts): Mit Maus gilt die kompakte Fiori-Dichte (niedrigere Felder, Knöpfe und
  * Tabellenzeilen), auf Touch-Geräten bleibt die große Dichte. Geprüft an den Änderungsbelegen (Tabelle mit Zeilen aus
  * der Einrichtung) am Rechner (1440 px, Maus) und auf einem Handy (Pixel 7, Finger). Läuft mit leerer Datenbank.
  */
-const ADMIN = { username: 'admin', password: 'Rauchtest-geheim-2026' };
-const kopf = { 'x-portal-request': '1' };
 
 async function anmelden(page: Page) {
-  await page.request.post('/api/setup', { data: { orgName: 'Testverein', username: ADMIN.username, displayName: 'Admin Rauchtest', password: ADMIN.password }, headers: kopf });
-  const r = await page.request.post('/api/auth/login', { data: ADMIN, headers: kopf });
-  expect(r.status(), await r.text()).toBe(200);
+  await alsAdminAnmelden(page);
 }
 
 /** Höhe des ersten Eingabefelds der Seite (px) */
