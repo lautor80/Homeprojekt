@@ -11,6 +11,7 @@ import { PdfDialog } from '@core/components/PdfDialog';
 import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
 import './meine.css';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * „Meine Trainingszeiten“ – Rückmeldung der Trainingszeiten durch den Trainer selbst, fürs Handy.
@@ -367,7 +368,7 @@ function ErfassungDialog({ m, f, setF, busy, sch, onClose, onSpeichern, onLoesch
   m: Monat; f: Erfassung; setF: (f: Erfassung) => void; busy: boolean; sch: Schnupper | null; onClose: () => void;
   onSpeichern: (anzahl: number) => void; onLoeschen: () => void;
 }) {
-  const n = f.anzahl.trim() === '' ? 0 : Number(f.anzahl.replace(',', '.'));
+  const n = f.anzahl.trim() === '' ? 0 : (zahlLesen(f.anzahl) ?? 0);
   const setze = (x: number) => setF({ ...f, anzahl: String(Math.round(x * 4) / 4).replace('.', ',') });
   const [von, setVon] = useState('');
   const [bis, setBis] = useState('');

@@ -1,15 +1,10 @@
 /** Formatierung wie in den ABAP-Klassen (unabhängig von Benutzereinstellungen). */
+import { betragText, eur as kernEur } from '../../../server/src/zahlen.js';
 
-/** 1.234,56 € */
-export function eur(v: number, mitZeichen = true): string {
-  const s = Math.abs(v).toFixed(2);
-  const [int, dec] = s.split('.');
-  const grp = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${v < 0 ? '-' : ''}${grp},${dec}${mitZeichen ? ' €' : ''}`;
-}
-
-/** 1.234,56 (ohne Währung) */
-export const betrag = (v: number) => eur(v, false);
+/** 1.234,56 € (ohne Zeichen: 1.234,56) – Zahlenformat aus dem Kern (server/src/zahlen.ts) */
+export const eur = (v: number, mitZeichen = true): string => (mitZeichen ? kernEur(v) : betragText(v));
+/** 1.234,56 */
+export const betrag = (v: number) => betragText(v);
 
 /** TT.MM.JJJJ aus JJJJ-MM-TT */
 export function dat(iso: string | null | undefined): string {

@@ -7,6 +7,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { H, dat, eur } from './util';
 import './halle.css';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Sammelversand von Hallenrechnungen: alle Rechnungen „In Bearbeitung“ werden vorgeschlagen, die Auswahl lässt sich
@@ -21,7 +22,7 @@ interface Vorlage { betreff: string; text: string; platzhalter: string[] }
 interface Zeile { quelle: string; ok: boolean; text: string; rgnrs: string[] }
 type Phase = 'auswahl' | 'freigabe' | 'versand' | 'protokoll';
 
-const zahl = (v: string) => Number(v.trim().replace(/\./g, (m, _i, t: string) => (t.includes(',') ? '' : m)).replace(',', '.'));
+const zahl = (v: string) => zahlLesen(v) ?? 0;
 const klein = () => window.matchMedia?.('(max-width: 700px)').matches ?? false;
 const empfaenger = (x: Vorschlag) => `${x.adrnr ?? x.kunde}|${x.email.toLowerCase()}`;
 

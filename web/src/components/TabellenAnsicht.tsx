@@ -28,7 +28,7 @@ export function useTabellenAnsicht({ spalten, stand, onStand, aktiv, pflicht = [
   pflicht?: string[];
   titel?: string;
 }) {
-  const ref = useRef<Record<string, any> | null>(null); // eslint-disable-line @typescript-eslint/no-explicit-any
+  const ref = useRef<Record<string, any> | null>(null);  
   const [dialog, setDialog] = useState(false);
   const ids = useMemo(() => spalten.map(spaltenId).filter(Boolean), [spalten]);
   const aktuell = useRef(stand);

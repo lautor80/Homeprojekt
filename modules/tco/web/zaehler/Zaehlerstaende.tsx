@@ -64,7 +64,7 @@ export function Zaehlerstaende() {
   const [stand, setStand] = useState(0);
 
   const laden = () => api.get<{ zeilen: ZaehlerZeile[] }>(`${Z}?alle=1`).then((r) => { setZeilen(r.zeilen); setStand((n) => n + 1); }).catch((e) => setError(e.message));
-  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []);  
 
   const aktive = (zeilen ?? []).filter((z) => z.aktiv);
   const ueberfaellig = aktive.filter((z) => z.kennzahlen.ueberfaellig).length;

@@ -144,7 +144,7 @@ export const FUELLEN_JS = String.raw`function (daten, doc) {
 
 export interface FuellErgebnis { ok: boolean; gesetzt: number; saetze: number; hinweise: string[] }
 /** dieselbe Funktion zum Aufrufen (Test) */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any, no-new-func
+ 
 export const nuligaFuellen = new Function(`return ${FUELLEN_JS}`)() as (daten: unknown, doc: unknown) => FuellErgebnis;
 
 /**

@@ -20,6 +20,7 @@ import { TCO, dat, eur } from '../util';
 import {
   AUSWAHL_LEER, STATUS, ZUSTAND, filtern, pruefungText, summeWert, type Auswahl, type Status, type Zeile, type Zustand,
 } from '../../server/inventar/regeln';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Inventar (TC Oberthal → Instandhaltung): Gegenstände des Vereins – Ballmaschine, Netze, Linienbesen, Walze, Rasenmäher,
@@ -44,13 +45,7 @@ const STATUS_STATE: Record<Status, State> = { VORHANDEN: 'Positive', AUSGELIEHEN
 const tagHeute = () => new Date().toLocaleDateString('sv-SE');
 
 /** „1.234,56“ oder „1234.56“ → Zahl; leer → null; ungültig → NaN */
-function betragLesen(s: string): number | null {
-  let t = s.replace(/[€\s]/g, '');
-  if (!t) return null;
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  const n = Number(t);
-  return Number.isFinite(n) ? n : NaN;
-}
+const betragLesen = (s: string): number | null => zahlLesen(s);
 
 function StatusAnzeige({ z }: { z: Zeile }) {
   if (z.status === 'AUSGELIEHEN') {
@@ -74,7 +69,7 @@ export function Inventar() {
   const [neu, setNeu] = useState(false);
 
   const laden = () => api.get<Daten>(I).then(setDaten).catch((e) => setError((e as Error).message));
-  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []);  
 
   const zeilen = useMemo(() => filtern(daten?.zeilen ?? [], a), [daten, a]);
   const summe = useMemo(() => summeWert(zeilen), [zeilen]);

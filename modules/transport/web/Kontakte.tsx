@@ -19,7 +19,8 @@ import { LEERER_STAND, standLesen, useTabellenAnsicht, type TabellenStand } from
 import { toast } from '@core/toast';
 import { KontaktDialog } from './KontaktDialog';
 import { LAENDER } from './laender';
-import { T, betrag, dat, type Adresse } from './util';
+import { T, dat, type Adresse } from './util';
+import { eur } from '@core/zahlen';
 
 /**
  * Kontakte (Euroflex) im Layout der Mitglieder: Liste links (Rolle, Suche), Kontakt rechts
@@ -39,7 +40,6 @@ interface Detail {
 interface Dok { id: number; titel: string; typ: string; erstellt: string; datei: string }
 
 const FILTER_TEXT: Record<Filter, string> = { ALLE: 'Alle Kontakte', KUNDEN: 'Kunden', UNTERNEHMER: 'Unternehmer', RE: 'Rechnungsempfänger', OHNE: 'Ohne Aufträge' };
-const eur = (v: number) => `${betrag(v)} €`;
 const lesen = (f: File) => new Promise<string>((ok, err) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => err(r.error); r.readAsDataURL(f); });
 
 export function Kontakte() {

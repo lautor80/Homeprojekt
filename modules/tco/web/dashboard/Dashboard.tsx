@@ -64,7 +64,7 @@ export function Dashboard({ ohneTitel }: { ohneTitel?: boolean } = {}) {
       if (r.jahr !== j) setJahr(r.jahr);
     } catch (e) { setError((e as Error).message); } finally { setLaedt(false); }
   };
-  useEffect(() => { laden(jahr, auswahl); }, [jahr, auswahl]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(jahr, auswahl); }, [jahr, auswahl]);  
 
   /** Wechsel des Geschäftsjahres: eine unveränderte Vorbelegung (nur das bisherige Jahr) folgt dem neuen Jahr, eine eigene Auswahl bleibt */
   const jahrWechseln = (neu: number) => {

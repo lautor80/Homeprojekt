@@ -13,6 +13,7 @@ import { SperrHinweis, useSperre } from '@core/sperre';
 import { H, dat, eur } from './util';
 import { Wochenplan, type Fenster, type Gruppe, type Produkt } from './HallenpreiseWochenplan';
 import { heute as tagHeute } from '@core/datum';
+import { zahlLesen } from '@core/zahlen';
 
 interface Befund { art: 'Fehler' | 'Hinweis'; text: string }
 
@@ -20,7 +21,7 @@ const TAGE = ['MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTA
 const TAG_KURZ: Record<string, string> = { MONTAG: 'Mo', DIENSTAG: 'Di', MITTWOCH: 'Mi', DONNERSTAG: 'Do', FREITAG: 'Fr', SAMSTAG: 'Sa', SONNTAG: 'So' };
 const TYPEN: Record<string, string> = { '1': 'Abo', '2': 'Einzelbuchung', '3': 'Hallenschlüssel', '4': 'Sonstiges' };
 const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-const num = (v: number | string) => (typeof v === 'number' ? v : Number(String(v).replace(/\./g, '').replace(',', '.')));
+const num = (v: number | string) => zahlLesen(v) ?? 0;
 
 /** Gültig-bis: Vortag des nächsten Gültig-ab desselben Produkts */
 function mitBis(p: Produkt[]): Produkt[] {

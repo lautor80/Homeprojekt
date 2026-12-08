@@ -50,7 +50,7 @@ export function AutoDialog({ open, onClose, onDone }: { open: boolean; onClose: 
       setOffen(new Set(d.flatMap((k) => k.buchungen.filter((b) => b.fehler && !b.zukunft).map((b) => b.datum))));
     }).catch((e) => setError(e.message));
   };
-  useEffect(() => { if (open) laden(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) laden(); }, [open]);  
 
   /** sichtbare Buchungen eines Kunden (Zeitraum + Filter) */
   const sichtbar = (k: AutoKunde) => k.buchungen.filter((b) => (zukunft || !b.zukunft)

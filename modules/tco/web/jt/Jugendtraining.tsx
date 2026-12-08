@@ -18,6 +18,7 @@ import { TCO, dat, dateiLesen, eur } from '../util';
 import { Entgelte } from './Entgelte';
 import { Pruefung } from './Pruefung';
 import { belegZeilen, zeilenHoehe } from './belegZeilen';
+import { zahlLesen } from '@core/zahlen';
 
 export const J = `${TCO}/jt`;
 type State = 'None' | 'Information' | 'Critical' | 'Positive' | 'Negative';
@@ -230,7 +231,7 @@ function DauerInput({ wert, disabled, onSave, width = '6rem', hervor, placeholde
   useEffect(() => { setV(wert ? String(wert).replace('.', ',') : ''); }, [wert]);
   const speichern = () => {
     const t = v.trim();
-    const n = t === '' ? null : Number(t.replace(',', '.'));
+    const n = t === '' ? null : (zahlLesen(t) ?? 0);
     if (n === (wert || null)) return;
     if (n !== null && !Number.isFinite(n)) { setV(wert ? String(wert) : ''); return; }
     onSave(n);

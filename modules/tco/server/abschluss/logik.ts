@@ -3,6 +3,7 @@ import type { Db } from '../verein.js';
 import { anfangsbestand, kontostand } from '../fi/daten.js';
 import { offeneRechnungen } from '../offeneposten.js';
 import { anlagenLesen, spiegelBerechnen, type Spiegel, type SpiegelSumme } from './anlagen.js';
+import { betragText } from '../../../../server/src/zahlen.js';
 
 /**
  * Jahresabschluss – Port von Z2UI5_CL_TCO_JAHRESABSCHLUSS mit der Datenermittlung aus
@@ -192,7 +193,7 @@ export async function abschlussLesen(db: Db, jahr: number): Promise<Abschluss> {
   // nicht bezahlte Rechnungen zum Jahresende (#28): in der EAR richtig nicht enthalten (Zuflussprinzip) – zur Information
   const op = await offeneRechnungen(db, `${jahr}-12-31`);
   if (op.summe > 0) {
-    const de = (v: number) => v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const de = betragText;
     hinweise.push(`Zum 31.12.${jahr} nicht bezahlte Rechnungen: ${de(op.summe)} EUR (Halle ${de(op.halle)}, Verzehr ${de(op.verzehr)}, Beitragsläufe ${de(op.beitraege)}) – `
       + 'in der Einnahmen-Ausgaben-Rechnung nicht enthalten, sie zählen erst mit dem Zahlungseingang.');
   }

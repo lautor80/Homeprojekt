@@ -61,9 +61,7 @@ export interface AdrDD { key: string; text: string; zusatz: string }
 export type Werte = Record<'FAHRZEUGTYP' | 'LADEGUT' | 'LADEWEISE' | 'PALETTENTAUSCH', KeyText[]>;
 
 /** 1.234,56 */
-export function betrag(v: number | null | undefined): string {
-  return (v ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+export { betragText as betrag } from '@core/zahlen';
 /** TT.MM.JJJJ */
 export function dat(iso: string | null | undefined): string {
   if (!iso) return '';

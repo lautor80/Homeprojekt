@@ -7,6 +7,7 @@ import { toast } from '@core/toast';
 import { dat, eur } from './util';
 import './hallenpreise.css';
 import { heute } from '@core/datum';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Hallenpreise als Wochenplan (#11): die sieben Wochentage nebeneinander, je Preisgruppe (Einzelbuchung Winter/Sommer, Abo)
@@ -29,7 +30,7 @@ const FARBEN = 5;
 const min = (t: string) => (/^\d{1,2}:\d{2}/.test(t) ? Number(t.split(':')[0]) * 60 + Number(t.split(':')[1]) : NaN);
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const zeitOk = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(t);
-const num = (v: number | string) => (typeof v === 'number' ? v : Number(String(v).replace(/\./g, '').replace(',', '.')));
+const num = (v: number | string) => zahlLesen(v) ?? 0;
 const vortag = (iso: string) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 const klemmen = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 

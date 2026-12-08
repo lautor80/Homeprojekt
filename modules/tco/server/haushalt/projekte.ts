@@ -9,6 +9,7 @@ import {
   type Budget, type PositionArt, type ProjektPosition, type ProjektStatus, type Verteilung, type Wirkung,
 } from './projekt.js';
 import { bewerten, type Bewertung } from './vorschlag.js';
+import { betragText } from '../../../../server/src/zahlen.js';
 
 /**
  * Haushaltsplan – Projekte: Stammdaten, Genehmigung, Wirkung auf einen Plan und Soll-Ist je Projekt.
@@ -281,7 +282,7 @@ export async function projekteSollIst(db: Db, jahr: number, cfg: { toleranz_gelb
   return out;
 }
 
-const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eur = betragText;
 
 // ---------------------------------------------------------------------------
 // Hinweise „Budget überschritten“ im Arbeitsvorrat abwählen (tco.hh_hinweis_aus): Konto je Geschäftsjahr, Projekt mit jahr 0

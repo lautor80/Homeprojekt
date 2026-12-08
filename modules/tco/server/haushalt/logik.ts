@@ -16,6 +16,7 @@ import {
   planProjekte, planProjekteFestschreiben, planProjekteKopieren, planProjektSetzen, projekteSollIst, projektnummern, type PlanProjekt, type ProjektSollIst,
   HINWEIS_AUS_URL, hinweiseAus,
 } from './projekte.js';
+import { betragText } from '../../../../server/src/zahlen.js';
 
 /**
  * Haushaltsplan – Daten und Abläufe (docs/haushaltsplan/konzept.md). Der Haushaltsplan LIEST FI nur:
@@ -905,7 +906,7 @@ export async function ueberschreitungen(db: Db, heute = heuteText()): Promise<{ 
   return { jahr, plan, zeilen: s.zeilen.filter((z) => z.bewertung.stufe === 'UEBERSCHRITTEN' && z.art === 'A'), beobachten: s.beobachten };
 }
 
-const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eur = betragText;
 
 /** Arbeitsvorrat des Kassenwarts: je überschrittenem Ausgabenbudget ein Eintrag */
 export async function aufgaben(db: Db, heute = heuteText()): Promise<Aufgabe[]> {
