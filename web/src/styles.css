@@ -20,6 +20,30 @@
   :root { --portal-page-x: 1rem; }
 }
 
+/* ---------------------------------------------------------------------------
+   Geräte (Prüfung 360–1920 px, 08.12.2026) – zentral statt je App
+   Breiten: Handy bis 600 px, Tablet bis 1024 px, Rechner darüber (wie die Größenklassen S/M/L/XL der DynamicPage).
+   --------------------------------------------------------------------------- */
+:root {
+  /* Kennzahl-Kacheln: am Rechner so viele 11rem-Spalten wie Platz ist, auf dem Handy immer zwei nebeneinander
+     (statt jede Kachel einzeln über die volle Breite). Für Raster mit bis zu 1,5rem Abstand:
+     grid-template-columns: var(--portal-kennzahl-spalten) – oder gleich die Klasse .portal-kennzahlen. */
+  --portal-kennzahl-spalten: repeat(auto-fit, minmax(min(11rem, calc(50% - 0.75rem)), 1fr));
+}
+/* Seitenrand der DynamicPage auf dem Handy (Größe S): UI5 hat dort seitlich 0 – Suchfelder, Texte und Tabellen klebten
+   am Bildschirmrand, der Titel stand 1rem eingerückt. Jetzt fluchten Inhalt und Titel mit 1rem.
+   Am Element gesetzt, weil die Werte des UI5-Themes sonst gewinnen. */
+ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
+.portal-kennzahlen { display: grid; grid-template-columns: var(--portal-kennzahl-spalten); gap: 0.75rem; }
+
+@media (max-width: 600px) {
+  /* Seitentitel: eine Stufe kleiner und mit Silbentrennung – „Vorstandssitzungen“ brach sonst mitten im Wort um */
+  ui5-dynamic-page-title ui5-title[slot="heading"] { --sapObjectHeader_Title_FontSize: var(--sapFontHeader4Size); hyphens: auto; }
+  /* Umschalter (SegmentedButton): Einträge so breit wie ihr Text, bei Platzmangel seitlich wischen –
+     statt gleich breiter, abgeschnittener Einträge („Mitglied…“, „Hallennu…“) */
+  ui5-segmented-button { --_ui5_button_base_min_width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+}
+
 /* Textauswahl, Fokus usw. in der Akzentfarbe */
 ::selection { background: color-mix(in srgb, var(--sapSelectedColor, #0064d9) 25%, transparent); }
 
