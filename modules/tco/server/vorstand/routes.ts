@@ -17,7 +17,7 @@ import { anwesenheitLesen, anwesenheitSetzen, einchecken, erfassungSetzen, sitzu
 import { ARTEN, istGv, kennzahlenUebersicht, STATUS_TEXT, TEILNAHME_TEXT } from './regeln.js';
 import {
   themaAbschliessen, themaAendern, themaAnlageAnlegen, themaAnlageLoeschen, themaAnlegen, themaLesen, themaLoeschen, themaParken, themenFuerSitzung,
-  themenLesen, themenZaehlen, themenZuordnen, topParken,
+  themenLesen, themenZaehlen, themenZuordnen, themenZusammenfuehren, themaTrennen, topParken,
 } from './themen.js';
 import { heute } from '../format.js';
 import { P_JUB } from '../jubilaeen/routes.js';
@@ -624,6 +624,21 @@ export async function vorstandRoutes(app: FastifyInstance) {
     const b = z.object({ ids: z.array(nr).min(1, 'Bitte mindestens ein Thema wählen.').max(100) }).parse(req.body);
     const n = await change(req, (tx) => themenZuordnen(tx, id, b.ids, wer(req)), { action: 'VS_THEMA' });
     return { zugeordnet: n, text: n ? `${n} Thema${n === 1 ? '' : 'en'} in die Tagesordnung übernommen.` : 'Keines der Themen ist noch geparkt.' };
+  });
+
+  /** geparkte Themen in dieses (geparkte) Thema zusammenführen – lässt sich je Thema wieder trennen */
+  app.post('/vorstand/themen/:id/zusammenfuehren', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ ids: z.array(nr).min(1, 'Bitte mindestens ein Thema wählen.').max(50) }).parse(req.body);
+    const n = await change(req, (tx) => themenZusammenfuehren(tx, id, b.ids, person(req)), { action: 'VS_THEMA' });
+    return { zusammengefuehrt: n, text: `${n} Thema${n === 1 ? '' : 'en'} zusammengeführt.` };
+  });
+
+  /** zusammengeführtes Thema wieder trennen (steht danach wieder für sich im Parkplatz) */
+  app.post('/vorstand/themen/:id/trennen', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const r = await change(req, (tx) => themaTrennen(tx, id, person(req)), { action: 'VS_THEMA' });
+    return { text: `Von „${r.haupt}“ getrennt – das Thema ist wieder geparkt.` };
   });
 
   /** zugeordnetes Thema wieder parken (nicht dazu gekommen) */

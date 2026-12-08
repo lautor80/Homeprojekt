@@ -73,8 +73,12 @@ export interface BeschlussZeile extends Eintrag { sitzung_id: number; sitzung_nr
 export interface AufgabeZeile extends Eintrag { sitzung_id: number; sitzung_nr: string; datum: string; top: string; stand: Stand }
 
 // ---------------------------------------------------------------- Themenparkplatz
-export type ThemaStand = 'GEPARKT' | 'EINGEPLANT' | 'BESPROCHEN' | 'ABGESCHLOSSEN';
+export type ThemaStand = 'GEPARKT' | 'EINGEPLANT' | 'BESPROCHEN' | 'ABGESCHLOSSEN' | 'ZUSAMMENGEFUEHRT';
 export interface ThemaAnlage { id: number; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; schritt_id: number | null }
+export interface ThemaTeil {
+  id: number; titel: string; beschreibung: string | null; einreicher: string; anlagen: ThemaAnlage[];
+  schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number }; am: string | null; von: string | null;
+}
 export interface Thema {
   id: number; titel: string; beschreibung: string | null; prioritaet: 1 | 2 | 3; prioritaet_text: string;
   einreicher: string; eigenes: boolean; von: string; bis: string; helfer_info: string | null;
@@ -82,7 +86,10 @@ export interface Thema {
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean; frist: 'VERSPAETET' | 'BALD' | null;
   sitzung: { id: number; nr: string; datum: string; status: Status; top_id: number | null; vertagt: boolean } | null;
   abgeschlossen_am: string | null; abgeschlossen_von: string | null; abschluss_grund: string | null;
-  anlagen: ThemaAnlage[]; kette: number | null; verlauf?: VerlaufPunkt[]; erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
+  anlagen: ThemaAnlage[];
+  /** in dieses Hauptthema zusammengeführt bzw. hierher zusammengeführte Themen */
+  zusammengefuehrt_in: { id: number; titel: string; am: string | null; von: string | null } | null; teile: ThemaTeil[];
+  kette: number | null; verlauf?: VerlaufPunkt[]; erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
 }
 // ---------------------------------------------------------------- Checklistenschritte und Anmerkungen (Themenparkplatz)
 export type SchrittStatus = 'OFFEN' | 'IN_ARBEIT' | 'ERLEDIGT' | 'ENTFAELLT';
@@ -113,8 +120,8 @@ export const zeitpunkt = (iso: string) => new Date(iso).toLocaleString('de-DE', 
 
 export interface ThemenDaten { themen: Thema[]; vorstand: string[]; ich: string; pflege: boolean; freigabe: boolean }
 export const PRIO_STATE: Record<number, 'Negative' | 'Critical' | 'None'> = { 1: 'Negative', 2: 'Critical', 3: 'None' };
-export const THEMA_STATE: Record<ThemaStand, 'None' | 'Information' | 'Positive' | 'Indication05'> = {
-  GEPARKT: 'None', EINGEPLANT: 'Information', BESPROCHEN: 'Positive', ABGESCHLOSSEN: 'Indication05',
+export const THEMA_STATE: Record<ThemaStand, 'None' | 'Information' | 'Positive' | 'Indication05' | 'Indication07'> = {
+  GEPARKT: 'None', EINGEPLANT: 'Information', BESPROCHEN: 'Positive', ABGESCHLOSSEN: 'Indication05', ZUSAMMENGEFUEHRT: 'Indication07',
 };
 /** „01.03.–30.04.2087“ */
 export const zeitraum = (von: string, bis: string) => {

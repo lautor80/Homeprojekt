@@ -10,6 +10,9 @@
  *    beim Anlegen mit „Tagesordnung vorschlagen“ wird es gleich eingeplant (nach Priorität).
  *  - Stand: GEPARKT · EINGEPLANT (Punkt offen) · BESPROCHEN (Punkt erledigt) · ABGESCHLOSSEN (ohne Sitzung erledigt/zurückgezogen)
  *  - Verlauf: Das Thema merkt sich die Kette seiner Tagesordnungspunkte (verlauf.ts) – parken und wieder aufnehmen setzt sie fort.
+ *  - Zusammenführen: geparkte Themen in ein geparktes Hauptthema – sie bleiben unverändert erhalten (Beschreibung, Anlagen,
+ *    Schritte, Anmerkungen), verweisen nur auf das Hauptthema und stehen nicht mehr einzeln im Parkplatz. Wird das Hauptthema
+ *    eingeplant, kommen ihre Beschreibungen und Anlagen mit in den Tagesordnungspunkt. Trennen macht sie wieder zu geparkten Themen.
  *
  * Rechte: Themen einreichen und eigene ändern mit tco.vorstand:display; fremde Themen ändern, zuordnen und parken mit
  * tco.vorstand:edit.
@@ -25,8 +28,8 @@ import { verlaufLesen, type VerlaufPunkt } from './verlauf.js';
 import { hatAnmerkungen, systemEintrag } from './anmerkungen.js';
 import { fortschrittJeThema, offeneAnzahl, offeneEntfallen } from './schritte.js';
 
-export type ThemaStand = 'GEPARKT' | 'EINGEPLANT' | 'BESPROCHEN' | 'ABGESCHLOSSEN';
-export const STAND_TEXT: Record<ThemaStand, string> = { GEPARKT: 'geparkt', EINGEPLANT: 'eingeplant', BESPROCHEN: 'besprochen', ABGESCHLOSSEN: 'abgeschlossen' };
+export type ThemaStand = 'GEPARKT' | 'EINGEPLANT' | 'BESPROCHEN' | 'ABGESCHLOSSEN' | 'ZUSAMMENGEFUEHRT';
+export const STAND_TEXT: Record<ThemaStand, string> = { GEPARKT: 'geparkt', EINGEPLANT: 'eingeplant', BESPROCHEN: 'besprochen', ABGESCHLOSSEN: 'abgeschlossen', ZUSAMMENGEFUEHRT: 'zusammengeführt' };
 export const PRIO_TEXT: Record<number, string> = { 1: 'hoch', 2: 'mittel', 3: 'niedrig' };
 /** Anlagen je Thema zusammen */
 export const THEMA_ANLAGEN_MAX = 30 * 1024 * 1024;
@@ -46,9 +49,17 @@ export interface Thema {
   sitzung: { id: number; nr: string; datum: string; status: string; top_id: number | null; vertagt: boolean } | null;
   abgeschlossen_am: string | null; abgeschlossen_von: string | null; abschluss_grund: string | null;
   anlagen: ThemaAnlage[];
+  /** in dieses Hauptthema zusammengeführt (Stand ZUSAMMENGEFUEHRT) */
+  zusammengefuehrt_in: { id: number; titel: string; am: string | null; von: string | null } | null;
+  /** hierher zusammengeführte Themen */
+  teile: ThemaTeil[];
   /** Kette der Tagesordnungspunkte (leer = noch nie in einer Sitzung) und – beim Lesen eines einzelnen Themas – deren Verlauf */
   kette: number | null; verlauf?: VerlaufPunkt[];
   erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
+}
+export interface ThemaTeil {
+  id: number; titel: string; beschreibung: string | null; einreicher: string; anlagen: ThemaAnlage[];
+  schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number }; am: string | null; von: string | null;
 }
 export interface ThemaEingabe { titel: string; beschreibung?: string | null; prioritaet: 1 | 2 | 3; einreicher?: string | null; von: string; bis: string; helfer_info?: string | null }
 
@@ -58,7 +69,8 @@ const zeit = (z: unknown) => (z ? new Date(z as string).toISOString() : null);
 // ---------------------------------------------------------------- reine Regeln (ohne Datenbank)
 
 /** Stand eines Themas aus Abschluss und zugeordnetem Tagesordnungspunkt */
-export function themaStand(t: { abgeschlossen: boolean; top_status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT' | null }): ThemaStand {
+export function themaStand(t: { abgeschlossen: boolean; top_status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT' | null; zusammengefuehrt?: boolean }): ThemaStand {
+  if (t.zusammengefuehrt) return 'ZUSAMMENGEFUEHRT';
   if (t.abgeschlossen) return 'ABGESCHLOSSEN';
   if (t.top_status === 'ERLEDIGT') return 'BESPROCHEN';
   if (t.top_status === 'OFFEN') return 'EINGEPLANT';
@@ -99,24 +111,46 @@ export function zeitraumPruefen(von: string, bis: string) {
   if (bis < von) throw new BusinessError('Das Ende des Zeitraums liegt vor dem Beginn.');
 }
 
+/**
+ * Darf `quelle` in `ziel` zusammengeführt werden? Beide müssen geparkt sein; das Hauptthema ist selbst nicht zusammengeführt,
+ * das zusammengeführte hat keine eigenen Teile (eine Ebene – so lässt sich jedes Thema für sich wieder trennen).
+ * Rückgabe: Grund, warum nicht – sonst null.
+ */
+export function zusammenfuehrenGrund(ziel: { id: number; titel: string; stand: ThemaStand; teile: number },
+  quelle: { id: number; titel: string; stand: ThemaStand; teile: number }): string | null {
+  if (ziel.id === quelle.id) return 'Ein Thema lässt sich nicht mit sich selbst zusammenführen.';
+  if (ziel.stand !== 'GEPARKT') return `„${ziel.titel}“ ist ${STAND_TEXT[ziel.stand]} – zusammenführen geht nur in ein geparktes Thema.`;
+  if (quelle.stand !== 'GEPARKT') return `„${quelle.titel}“ ist ${STAND_TEXT[quelle.stand]} – nur geparkte Themen lassen sich zusammenführen.`;
+  if (quelle.teile) return `In „${quelle.titel}“ sind schon Themen zusammengeführt – erst trennen oder „${quelle.titel}“ als Hauptthema nehmen.`;
+  return null;
+}
+
+/** Text des Tagesordnungspunkts aus Hauptthema und zusammengeführten Themen (je Teil Titel und Einreicher fett, dann die Beschreibung) */
+export function textMitTeilen(beschreibung: string | null, teile: { titel: string; einreicher: string; beschreibung: string | null }[]): string | null {
+  const bloecke = [beschreibung?.trim() || null,
+    ...teile.map((t) => [`**${t.titel.trim()}** (${t.einreicher.trim()})`, t.beschreibung?.trim() || null].filter(Boolean).join('\n'))];
+  return bloecke.filter(Boolean).join('\n\n') || null;
+}
+
 // ---------------------------------------------------------------- lesen
 
 const THEMA_SQL = (db: Db) => db`
-  th.*, t.status as top_status, t.sitzung_id as top_sitzung, coalesce(th.kette, t.kette, t.id) as kette_k,
+  th.*, h.titel as haupt_titel, t.status as top_status, t.sitzung_id as top_sitzung, coalesce(th.kette, t.kette, t.id) as kette_k,
   coalesce(t.sitzung_id, th.zuletzt_sitzung_id) as s_id,
   s.jahr as s_jahr, s.lfd as s_lfd, s.reihe as s_reihe, s.status as s_status,
   coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum)::text as s_datum`;
 const THEMA_FROM = (db: Db) => db`
   tco.vs_themen th
+  left join tco.vs_themen h on h.id = th.zusammengefuehrt_in
   left join tco.vs_tops t on t.id = th.top_id
   left join tco.vs_sitzungen s on s.id = coalesce(t.sitzung_id, th.zuletzt_sitzung_id)
   left join tco.kal_events e on e.id = s.event_id`;
 
 const OHNE_SCHRITTE = { gesamt: 0, erledigt: 0, offen: 0, ueberfaellig: 0 };
 
-function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: string | null, stichtag: string, schritte = OHNE_SCHRITTE): Thema {
+function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: string | null, stichtag: string, schritte = OHNE_SCHRITTE, teile: ThemaTeil[] = []): Thema {
   const topStatus = (r.top_status as 'OFFEN' | 'ERLEDIGT' | 'VERTAGT' | null) ?? null;
-  const stand = themaStand({ abgeschlossen: !!r.abgeschlossen_am, top_status: topStatus });
+  const stand = themaStand({ abgeschlossen: !!r.abgeschlossen_am, top_status: topStatus, zusammengefuehrt: r.zusammengefuehrt_in != null });
   const prio = Number(r.prioritaet) as 1 | 2 | 3;
   const bis = r.bis as string;
   return {
@@ -129,7 +163,10 @@ function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: st
       top_id: r.top_sitzung ? Number(r.top_id) : null, vertagt: topStatus === 'VERTAGT' || !r.top_id,
     } : null,
     abgeschlossen_am: zeit(r.abgeschlossen_am), abgeschlossen_von: (r.abgeschlossen_von as string) ?? null, abschluss_grund: (r.abschluss_grund as string) ?? null,
-    anlagen, kette: r.kette_k == null ? null : Number(r.kette_k), erstellt_am: zeit(r.erstellt_am)!, erstellt_von: (r.erstellt_von as string) ?? null,
+    anlagen,
+    zusammengefuehrt_in: r.zusammengefuehrt_in == null ? null
+      : { id: Number(r.zusammengefuehrt_in), titel: (r.haupt_titel as string) ?? '', am: zeit(r.zusammengefuehrt_am), von: (r.zusammengefuehrt_von as string) ?? null },
+    teile, kette: r.kette_k == null ? null : Number(r.kette_k), erstellt_am: zeit(r.erstellt_am)!, erstellt_von: (r.erstellt_von as string) ?? null,
     geaendert_am: zeit(r.geaendert_am)!, geaendert_von: (r.geaendert_von as string) ?? null,
   };
 }
@@ -151,12 +188,31 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
   const rows = await db`
     select ${THEMA_SQL(db)} from ${THEMA_FROM(db)}
      where (${o.ids ?? null}::int[] is null or th.id = any(${o.ids ?? null}::int[]))
-       and (${!!o.offen}::boolean = false or (th.abgeschlossen_am is null and (t.id is null or t.status <> 'ERLEDIGT')))
-     order by (th.abgeschlossen_am is not null), (t.status is not distinct from 'ERLEDIGT'), th.prioritaet, th.bis, th.id`;
+       and (${!!o.offen}::boolean = false or (th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and (t.id is null or t.status <> 'ERLEDIGT')))
+     order by (th.zusammengefuehrt_in is not null), (th.abgeschlossen_am is not null), (t.status is not distinct from 'ERLEDIGT'), th.prioritaet, th.bis, th.id`;
   const ids = rows.map((r) => Number(r.id));
+  const teile = await teileLesen(db, ids, o.stichtag);
   const anl = await anlagenLesen(db, ids);
   const fs = await fortschrittJeThema(db, ids, o.stichtag);
-  return rows.map((r) => themaAus(r, anl.get(Number(r.id)) ?? [], o.userId ?? null, o.stichtag, fs.get(Number(r.id))));
+  return rows.map((r) => themaAus(r, anl.get(Number(r.id)) ?? [], o.userId ?? null, o.stichtag, fs.get(Number(r.id)), teile.get(Number(r.id))));
+}
+
+/** zusammengeführte Themen je Hauptthema (mit Anlagen und Stand der Schritte) */
+async function teileLesen(db: Db, hauptIds: number[], stichtag: string): Promise<Map<number, ThemaTeil[]>> {
+  const m = new Map<number, ThemaTeil[]>();
+  if (!hauptIds.length) return m;
+  const rows = await db`select id, zusammengefuehrt_in, titel, beschreibung, einreicher, zusammengefuehrt_am, zusammengefuehrt_von
+                          from tco.vs_themen where zusammengefuehrt_in = any(${hauptIds}) order by zusammengefuehrt_am, id`;
+  const ids = rows.map((r) => Number(r.id));
+  const anl = await anlagenLesen(db, ids);
+  const fs = await fortschrittJeThema(db, ids, stichtag);
+  for (const r of rows) {
+    const l = m.get(Number(r.zusammengefuehrt_in)) ?? [];
+    l.push({ id: Number(r.id), titel: r.titel as string, beschreibung: (r.beschreibung as string) ?? null, einreicher: r.einreicher as string,
+      anlagen: anl.get(Number(r.id)) ?? [], schritte_stand: fs.get(Number(r.id)) ?? OHNE_SCHRITTE, am: zeit(r.zusammengefuehrt_am), von: (r.zusammengefuehrt_von as string) ?? null });
+    m.set(Number(r.zusammengefuehrt_in), l);
+  }
+  return m;
 }
 
 export async function themaLesen(db: Db, id: number, userId: string | null, stichtag: string): Promise<Thema> {
@@ -195,6 +251,7 @@ async function themaFuerAenderung(tx: Db, id: number, o: { userId: string | null
   const [t] = await tx`select th.*, tp.status as top_status from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id where th.id = ${id} for update of th`;
   if (!t) throw new BusinessError('Das Thema gibt es nicht (mehr).', 404);
   if (!o.alle && (!o.userId || t.einreicher_user !== o.userId)) throw new BusinessError('Nur der Einreicher oder wer Vorstandssitzungen pflegt, darf das Thema ändern.', 403);
+  if (t.zusammengefuehrt_in != null) throw new BusinessError('Das Thema ist mit einem anderen zusammengeführt – erst trennen, dann ändern.');
   return t;
 }
 
@@ -246,6 +303,53 @@ export async function themaLoeschen(tx: Db, id: number, wer: { name: string; use
   await tx`delete from tco.vs_themen where id = ${id}`;
 }
 
+// ---------------------------------------------------------------- zusammenführen und trennen
+
+/** Stand und Teile eines Themas für das Zusammenführen (gesperrt bis zum Ende der Buchung) */
+async function themaFuerZusammenfuehren(tx: Db, id: number) {
+  const [t] = await tx`select th.id, th.titel, th.abgeschlossen_am, th.zusammengefuehrt_in, tp.status as top_status,
+                              (select count(*) from tco.vs_themen x where x.zusammengefuehrt_in = th.id)::int as teile
+                         from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id where th.id = ${id} for update of th`;
+  if (!t) throw new BusinessError('Das Thema gibt es nicht (mehr).', 404);
+  const stand = themaStand({ abgeschlossen: !!t.abgeschlossen_am, top_status: (t.top_status as 'OFFEN' | 'ERLEDIGT' | 'VERTAGT' | null) ?? null, zusammengefuehrt: t.zusammengefuehrt_in != null });
+  return { id: Number(t.id), titel: t.titel as string, stand, teile: Number(t.teile) };
+}
+
+/**
+ * Geparkte Themen in ein geparktes Hauptthema zusammenführen. An den Themen selbst ändert sich nichts außer dem Verweis –
+ * Beschreibung, Anlagen, Schritte und Anmerkungen bleiben, wo sie sind; beide Seiten bekommen einen Eintrag im Verlauf.
+ */
+export async function themenZusammenfuehren(tx: Db, zielId: number, quellIds: number[], wer: { name: string; userId: string | null }): Promise<number> {
+  const ziel = await themaFuerZusammenfuehren(tx, zielId);
+  let n = 0;
+  for (const qid of [...new Set(quellIds)]) {
+    const q = await themaFuerZusammenfuehren(tx, qid);
+    const grund = zusammenfuehrenGrund(ziel, q);
+    if (grund) throw new BusinessError(grund);
+    await tx`update tco.vs_themen set zusammengefuehrt_in = ${zielId}, zusammengefuehrt_am = now(), zusammengefuehrt_von = ${wer.name},
+                                      geaendert_am = now(), geaendert_von = ${wer.name} where id = ${qid}`;
+    await systemEintrag(tx, qid, `Zusammengeführt in „${ziel.titel}“`, wer);
+    await systemEintrag(tx, zielId, `„${q.titel}“ hierher zusammengeführt`, wer);
+    n++;
+  }
+  if (n) await tx`update tco.vs_themen set geaendert_am = now(), geaendert_von = ${wer.name} where id = ${zielId}`;
+  return n;
+}
+
+/** Zusammengeführtes Thema wieder trennen: es steht danach wieder für sich geparkt im Parkplatz (auch wenn das Hauptthema schon besprochen ist) */
+export async function themaTrennen(tx: Db, id: number, wer: { name: string; userId: string | null }): Promise<{ haupt: string }> {
+  const [t] = await tx`select th.id, th.titel, th.zusammengefuehrt_in, h.titel as haupt from tco.vs_themen th left join tco.vs_themen h on h.id = th.zusammengefuehrt_in
+                        where th.id = ${id} for update of th`;
+  if (!t) throw new BusinessError('Das Thema gibt es nicht (mehr).', 404);
+  if (t.zusammengefuehrt_in == null) throw new BusinessError(`„${t.titel}“ ist mit keinem anderen Thema zusammengeführt.`);
+  await tx`update tco.vs_themen set zusammengefuehrt_in = null, zusammengefuehrt_am = null, zusammengefuehrt_von = null,
+                                    geaendert_am = now(), geaendert_von = ${wer.name} where id = ${id}`;
+  await systemEintrag(tx, id, `Von „${t.haupt}“ getrennt – wieder eigenes Thema`, wer);
+  await systemEintrag(tx, Number(t.zusammengefuehrt_in), `„${t.titel}“ wieder getrennt`, wer);
+  await tx`update tco.vs_themen set geaendert_am = now(), geaendert_von = ${wer.name} where id = ${Number(t.zusammengefuehrt_in)}`;
+  return { haupt: t.haupt as string };
+}
+
 // ---------------------------------------------------------------- Anlagen
 
 export async function themaAnlageAnlegen(tx: Db, id: number, a: { dateiname: string; mime: string; inhalt: Buffer } | { url: string; bezeichnung?: string | null },
@@ -280,14 +384,18 @@ export async function themaAnlageLoeschen(tx: Db, id: number, aid: number, wer: 
 export async function themaZuordnen(tx: Db, sitzungId: number, themaId: number, wer: string): Promise<number> {
   const [t] = await tx`select th.*, tp.status as top_status from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id where th.id = ${themaId} for update of th`;
   if (!t) throw new BusinessError('Das Thema gibt es nicht (mehr).', 404);
-  const stand = themaStand({ abgeschlossen: !!t.abgeschlossen_am, top_status: (t.top_status as 'OFFEN' | 'ERLEDIGT' | 'VERTAGT' | null) ?? null });
+  const stand = themaStand({ abgeschlossen: !!t.abgeschlossen_am, top_status: (t.top_status as 'OFFEN' | 'ERLEDIGT' | 'VERTAGT' | null) ?? null, zusammengefuehrt: t.zusammengefuehrt_in != null });
   if (stand !== 'GEPARKT') throw new BusinessError(`„${t.titel}“ ist nicht mehr geparkt (${STAND_TEXT[stand]}).`);
   // vorige Zuordnung (vertagter Punkt) merken
   const [alt] = t.top_id ? await tx`select sitzung_id, coalesce(kette, id) as kette from tco.vs_tops where id = ${t.top_id}` : [];
   // Verlauf: der neue Punkt setzt die Kette des Themas fort (bzw. die des vertagten Punkts)
   const kette = t.kette != null ? Number(t.kette) : alt ? Number(alt.kette) : null;
-  const topId = await topAnlegen(tx, sitzungId, { titel: t.titel as string, verantwortlich: t.einreicher as string, text: (t.beschreibung as string) ?? null }, wer, { kette });
-  for (const a of await tx`select dateiname, mime, inhalt, url from tco.vs_themen_anlagen where thema_id = ${themaId} order by id`) {
+  // zusammengeführte Themen: ihre Beschreibungen hängen am Text, ihre Anlagen kommen mit
+  const teile = await tx`select id, titel, einreicher, beschreibung from tco.vs_themen where zusammengefuehrt_in = ${themaId} order by zusammengefuehrt_am, id`;
+  const text = textMitTeilen((t.beschreibung as string) ?? null, teile.map((x) => ({ titel: x.titel as string, einreicher: x.einreicher as string, beschreibung: (x.beschreibung as string) ?? null })));
+  const topId = await topAnlegen(tx, sitzungId, { titel: t.titel as string, verantwortlich: t.einreicher as string, text }, wer, { kette });
+  const themen = [themaId, ...teile.map((x) => Number(x.id))];
+  for (const a of await tx`select dateiname, mime, inhalt, url from tco.vs_themen_anlagen where thema_id = any(${themen}) order by array_position(${themen}::int[], thema_id), id`) {
     if (a.url) await linkAnlegen(tx, sitzungId, { top_id: topId, url: a.url as string, bezeichnung: a.dateiname as string }, wer);
     else await anlageAnlegen(tx, sitzungId, { top_id: topId, dateiname: a.dateiname as string, mime: a.mime as string, inhalt: Buffer.from(a.inhalt as Uint8Array) }, wer);
   }
@@ -301,8 +409,8 @@ export async function themaZuordnen(tx: Db, sitzungId: number, themaId: number, 
 export async function themenZuordnen(tx: Db, sitzungId: number, ids: number[], wer: string): Promise<number> {
   let n = 0;
   for (const id of ids) {
-    const [t] = await tx`select th.abgeschlossen_am, tp.status as top_status from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id where th.id = ${id}`;
-    if (!t || themaStand({ abgeschlossen: !!t.abgeschlossen_am, top_status: (t.top_status as 'OFFEN' | 'ERLEDIGT' | 'VERTAGT' | null) ?? null }) !== 'GEPARKT') continue;
+    const [t] = await tx`select th.abgeschlossen_am, th.zusammengefuehrt_in, tp.status as top_status from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id where th.id = ${id}`;
+    if (!t || themaStand({ abgeschlossen: !!t.abgeschlossen_am, top_status: (t.top_status as 'OFFEN' | 'ERLEDIGT' | 'VERTAGT' | null) ?? null, zusammengefuehrt: t.zusammengefuehrt_in != null }) !== 'GEPARKT') continue;
     await themaZuordnen(tx, sitzungId, id, wer);
     n++;
   }
@@ -373,7 +481,7 @@ export async function vorschlaegeEinplanen(tx: Db, sitzungId: number, wer: strin
   if (!s) return 0;
   const rows = await tx`
     select th.id, th.prioritaet, th.bis::text as bis from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id
-     where th.abgeschlossen_am is null and (tp.id is null or tp.status = 'VERTAGT') and ${s.datum}::date between th.von and th.bis`;
+     where th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and (tp.id is null or tp.status = 'VERTAGT') and ${s.datum}::date between th.von and th.bis`;
   const ids = rows.map((r) => ({ id: Number(r.id), prioritaet: Number(r.prioritaet), bis: r.bis as string })).sort(vorschlagOrdnung).map((r) => r.id);
   return themenZuordnen(tx, sitzungId, ids, wer);
 }

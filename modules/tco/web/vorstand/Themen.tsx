@@ -49,6 +49,7 @@ export function ThemaStandAnzeige({ t, onSitzung }: { t: Thema; onSitzung?: (id:
         </span>
       )}
       {t.stand === 'ABGESCHLOSSEN' && t.abschluss_grund && <span className="portal-muted">{t.abschluss_grund}</span>}
+      {t.zusammengefuehrt_in && <span className="portal-muted">in „{t.zusammengefuehrt_in.titel}“</span>}
     </span>
   );
 }
@@ -66,7 +67,13 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
   const spalten: AnalyticalTableColumnDefinition[] = [
     { Header: 'Thema', accessor: 'titel', minWidth: 260, Cell: ({ row }: Cell) => (
       <span className="portal-vs__zelle2">
-        <Link onClick={() => setDialog(row.original.id)}>{row.original.titel}</Link>
+        <span>
+          <Link onClick={() => setDialog(row.original.id)}>{row.original.titel}</Link>
+          {(row.original as Thema).teile.length > 0 && (
+            <ObjectStatus state="Information" icon={<Icon name="combine" />} style={{ marginLeft: '0.4rem' }}
+                          title={(row.original as Thema).teile.map((x) => x.titel).join(' · ')}>+{(row.original as Thema).teile.length} zusammengeführt</ObjectStatus>
+          )}
+        </span>
         {row.original.beschreibung && <span className="portal-muted portal-vs__kurz">{(row.original.beschreibung as string).replace(/[*_~`#>[\]()]/g, '').slice(0, 140)}</span>}
       </span>) },
     { Header: 'Priorität', accessor: 'prioritaet', width: 100, Cell: ({ row }: Cell) => <ObjectStatus state={PRIO_STATE[row.original.prioritaet]}>{row.original.prioritaet_text}</ObjectStatus> },
@@ -104,6 +111,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   id: number | null; daten: Pick<ThemenDaten, 'vorstand' | 'ich' | 'pflege'>; onClose: () => void; onGeaendert: () => void;
 }) {
   const navigate = useNavigate();
+  /** angezeigtes Thema – wechselt zwischen Hauptthema und zusammengeführten Themen */
+  const [aktiv, setAktiv] = useState<number | null>(id);
   const [t, setT] = useState<ThemaDetail | null>(null);
   const [f, setF] = useState<Form | null>(id ? null : ((): Form => {
     const h = new Date();
@@ -116,20 +125,22 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [busy, setBusy] = useState(false);
   const [frage, setFrage] = useState<{ titel: string; text: string; grund?: boolean; danger?: boolean; tun: (g: string) => Promise<unknown> } | null>(null);
   const [verketten, setVerketten] = useState(false);
+  const [zusammen, setZusammen] = useState(false);
   const datei = useRef<HTMLInputElement>(null);
 
   const laden = useCallback(async () => {
-    if (!id) return;
+    if (!aktiv) return;
     try {
-      const x = await api.get<ThemaDetail>(`${VS}/themen/${id}`);
+      const x = await api.get<ThemaDetail>(`${VS}/themen/${aktiv}`);
       setT(x);
       setF((alt) => alt ?? { titel: x.titel, beschreibung: x.beschreibung ?? '', prioritaet: x.prioritaet, einreicher: x.einreicher, von: x.von, bis: x.bis, helfer_info: x.helfer_info ?? '' });
     } catch (e) { setFehler((e as Error).message); }
-  }, [id]);
+  }, [aktiv]);
   useEffect(() => { laden(); }, [laden]);
+  const oeffnen = (nid: number) => { setT(null); setF(null); setFehler(null); setAktiv(nid); };
 
   const darf = !t || t.eigenes || daten.pflege;
-  const rw = darf && (!t || t.stand !== 'ABGESCHLOSSEN');
+  const rw = darf && (!t || (t.stand !== 'ABGESCHLOSSEN' && t.stand !== 'ZUSAMMENGEFUEHRT'));
   const ok = !!f && !!f.titel.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.von) && /^\d{4}-\d{2}-\d{2}$/.test(f.bis) && f.bis >= f.von;
 
   async function tun(fn: () => Promise<unknown>, schliessen = false) {
@@ -163,19 +174,19 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
     setLink(null);
   }
 
-  const titel = !id ? 'Thema parken' : t ? `Thema: ${t.titel}` : 'Thema';
+  const titel = !aktiv ? 'Thema parken' : t ? `Thema: ${t.titel}` : 'Thema';
   return (
     <Dialog open headerText={titel} onClose={onClose} style={{ width: 'min(60rem, 96vw)' }}
             footer={<FussLeiste
               startContent={t ? <>
-                {darf && t.stand !== 'EINGEPLANT' && (t.stand === 'ABGESCHLOSSEN'
+                {darf && t.stand !== 'EINGEPLANT' && t.stand !== 'ZUSAMMENGEFUEHRT' && (t.stand === 'ABGESCHLOSSEN'
                   ? <Button icon="undo" disabled={busy} onClick={() => tun(() => api.post(`${VS}/themen/${t.id}/abschliessen`, { abgeschlossen: false }))}>Wieder parken</Button>
                   : <Button icon="accept" disabled={busy} onClick={() => setFrage({
                       titel: 'Thema abschließen', grund: true,
                       text: `Das Thema wird ohne (weitere) Sitzung abgeschlossen – erledigt oder zurückgezogen. Bitte kurz begründen.${t.schritte_stand.offen ? ` Achtung: ${t.schritte_stand.offen === 1 ? 'ein Schritt ist' : `${t.schritte_stand.offen} Schritte sind`} noch offen – ${t.schritte_stand.offen === 1 ? 'er wird' : 'sie werden'} dabei auf „entfällt“ gesetzt.` : ''}`,
                       tun: (g) => tun(() => api.post(`${VS}/themen/${t.id}/abschliessen`, { abgeschlossen: true, grund: g, offene_entfallen: t.schritte_stand.offen > 0 })),
                     })}>Abschließen</Button>)}
-                {darf && !t.sitzung && <Button icon="delete" design="Transparent" tooltip="Thema löschen" disabled={busy} onClick={() => setFrage({ titel: 'Thema löschen', danger: true, text: `„${t.titel}“ samt Anlagen löschen?`, tun: () => tun(() => api.del(`${VS}/themen/${t.id}`), true) })} />}
+                {darf && !t.sitzung && !t.zusammengefuehrt_in && !t.teile.length && <Button icon="delete" design="Transparent" tooltip="Thema löschen" disabled={busy} onClick={() => setFrage({ titel: 'Thema löschen', danger: true, text: `„${t.titel}“ samt Anlagen löschen?`, tun: () => tun(() => api.del(`${VS}/themen/${t.id}`), true) })} />}
                 <ChangeHistoryButton objectType="VS_THEMA" objectKey={String(t.id)} />
               </> : undefined}
               endContent={<>
@@ -191,6 +202,15 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           </div>
         )}
         {t && !darf && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Ändern kann nur der Einreicher oder wer Vorstandssitzungen pflegt.</MessageStrip>}
+        {t?.zusammengefuehrt_in && (
+          <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+            Zusammengeführt in <Link onClick={() => oeffnen(t.zusammengefuehrt_in!.id)}>„{t.zusammengefuehrt_in.titel}“</Link>
+            {t.zusammengefuehrt_in.am ? ` am ${dat(tagIsoLokal(new Date(t.zusammengefuehrt_in.am)))}` : ''}{t.zusammengefuehrt_in.von ? ` von ${t.zusammengefuehrt_in.von}` : ''}.
+            {' '}Beschreibung, Anlagen, Schritte und Anmerkungen bleiben hier erhalten; ändern lässt sich das Thema erst nach dem Trennen.
+            {daten.pflege && <Button design="Transparent" icon="split" disabled={busy} style={{ marginLeft: '0.5rem' }}
+                                     onClick={() => tun(() => api.post(`${VS}/themen/${t.id}/trennen`))}>Trennen</Button>}
+          </MessageStrip>
+        )}
         {t?.stand === 'EINGEPLANT' && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Das Thema steht auf der Tagesordnung von {t.sitzung?.nr}. Änderungen hier ändern den Tagesordnungspunkt nicht.</MessageStrip>}
         <FormGrid>
           <FieldBox label="Thema" required wide><Input className="portal-vs__thema-titel" style={{ width: '100%' }} value={f.titel} readonly={!rw} maxlength={200} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
@@ -263,6 +283,30 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             </div>
             <input ref={datei} type="file" multiple hidden onChange={(e) => { dateienGewaehlt(e.target.files); e.target.value = ''; }} />
           </FieldBox>
+          {t && !t.zusammengefuehrt_in && (t.teile.length > 0 || (daten.pflege && t.stand === 'GEPARKT')) && (
+            <FieldBox label={`Zusammengeführte Themen${t.teile.length ? ` (${t.teile.length})` : ''}`} wide>
+              <div className="portal-vs__teile">
+                {t.teile.map((x) => (
+                  <div key={x.id} className="portal-vs__parkthema">
+                    <span className="portal-vs__zelle2" style={{ flex: 1 }}>
+                      <Link onClick={() => oeffnen(x.id)}>{x.titel}</Link>
+                      <span className="portal-muted">
+                        {x.einreicher}{x.anlagen.length ? <> · <Icon name="attachment" /> {x.anlagen.length}</> : null}
+                        {x.schritte_stand.gesamt ? ` · Schritte ${x.schritte_stand.erledigt}/${x.schritte_stand.gesamt}` : ''}
+                        {x.am ? ` · zusammengeführt ${dat(tagIsoLokal(new Date(x.am)))}${x.von ? ` von ${x.von}` : ''}` : ''}
+                      </span>
+                    </span>
+                    {daten.pflege && <Button design="Transparent" icon="split" disabled={busy} tooltip="Wieder als eigenes Thema parken"
+                                             onClick={() => tun(() => api.post(`${VS}/themen/${x.id}/trennen`))}>Trennen</Button>}
+                  </div>
+                ))}
+                {daten.pflege && t.stand === 'GEPARKT' && (
+                  <Button design="Transparent" icon="combine" disabled={busy} onClick={() => setZusammen(true)}>Themen hierher zusammenführen …</Button>
+                )}
+                {t.teile.length > 0 && <Text className="portal-muted">Wird das Thema eingeplant, kommen Beschreibungen und Anlagen der zusammengeführten Themen mit in den Tagesordnungspunkt.</Text>}
+              </div>
+            </FieldBox>
+          )}
           {t ? (
             <FieldBox label={`Checklistenschritte (Aufgaben)${t.schritte.length ? ` – ${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt` : ''}`} wide>
               <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis} onGeaendert={() => { onGeaendert(); laden(); }} />
@@ -290,6 +334,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           Fällt eine Vorstandssitzung in den Zeitraum, wird das Thema dort vorgeschlagen – bei einer neuen Sitzung mit Tagesordnungsvorschlag gleich eingeplant.
         </Text>
       </>)}
+      {zusammen && t && <ZusammenfuehrenDialog ziel={t} onClose={() => setZusammen(false)} onFertig={() => { setZusammen(false); onGeaendert(); laden(); }} />}
       {verketten && t && <VerkettenDialog ziel={{ thema: t.id }} onClose={() => setVerketten(false)} onFertig={() => { setVerketten(false); onGeaendert(); laden(); }} />}
       <ConfirmDialog open={!!frage} title={frage?.titel ?? ''} text={frage?.text ?? ''} askReason={frage?.grund} danger={frage?.danger}
                      confirmText={frage?.danger ? 'Löschen' : 'OK'} onCancel={() => setFrage(null)}
@@ -381,19 +426,7 @@ export function ThemenAuswahlDialog({ sitzungId, onClose, onFertig }: { sitzungI
       onFertig();
     } catch (e) { setFehler((e as Error).message); setBusy(false); }
   }
-  const zeile = (t: Thema) => (
-    <div key={t.id} className="portal-vs__parkthema">
-      <CheckBox checked={wahl.has(t.id)} accessibleName={t.titel} onChange={(e) => umschalten(t.id, e.target.checked)} />
-      <span className="portal-vs__zelle2" style={{ flex: 1 }}>
-        <span>{t.titel}</span>
-        <span className="portal-muted">
-          <ObjectStatus state={PRIO_STATE[t.prioritaet]}>{t.prioritaet_text}</ObjectStatus> · {t.einreicher} · {zeitraum(t.von, t.bis)}
-          {t.anlagen.length ? <> · <Icon name="attachment" /> {t.anlagen.length}</> : null}
-          {t.ueberfaellig && <> · <ObjectStatus state="Negative">Zeitraum vorbei</ObjectStatus></>}
-        </span>
-      </span>
-    </div>
-  );
+  const zeile = (t: Thema) => <ThemaWahlZeile key={t.id} t={t} an={wahl.has(t.id)} onChange={(an) => umschalten(t.id, an)} />;
   return (
     <Dialog open headerText="Themen aus dem Parkplatz aufnehmen" onClose={onClose} style={{ width: 'min(40rem, 96vw)' }}
             footer={<FussLeiste endContent={<>
@@ -409,6 +442,64 @@ export function ThemenAuswahlDialog({ sitzungId, onClose, onFertig }: { sitzungI
         {d.weitere.map(zeile)}
         <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>Jedes Thema wird ein Tagesordnungspunkt vor „Verschiedenes“ – mit Beschreibung, Einreicher und Anlagen.</Text>
       </>)}
+    </Dialog>
+  );
+}
+
+/** Zeile mit Ankreuzfeld für die Auswahl geparkter Themen (Aufnehmen in die Sitzung, Zusammenführen) */
+function ThemaWahlZeile({ t, an, onChange }: { t: Thema; an: boolean; onChange: (an: boolean) => void }) {
+  return (
+    <div className="portal-vs__parkthema">
+      <CheckBox checked={an} accessibleName={t.titel} onChange={(e) => onChange(e.target.checked)} />
+      <span className="portal-vs__zelle2" style={{ flex: 1 }}>
+        <span>{t.titel}</span>
+        <span className="portal-muted">
+          <ObjectStatus state={PRIO_STATE[t.prioritaet]}>{t.prioritaet_text}</ObjectStatus> · {t.einreicher} · {zeitraum(t.von, t.bis)}
+          {t.anlagen.length ? <> · <Icon name="attachment" /> {t.anlagen.length}</> : null}
+          {t.teile.length ? ` · +${t.teile.length} zusammengeführt` : ''}
+          {t.ueberfaellig && <> · <ObjectStatus state="Negative">Zeitraum vorbei</ObjectStatus></>}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Themen zusammenführen
+
+/** Geparkte Themen wählen, die in das Hauptthema `ziel` zusammengeführt werden (je Thema wieder trennbar) */
+function ZusammenfuehrenDialog({ ziel, onClose, onFertig }: { ziel: Thema; onClose: () => void; onFertig: () => void }) {
+  const [liste, setListe] = useState<Thema[] | null>(null);
+  const [wahl, setWahl] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  useEffect(() => {
+    api.get<ThemenDaten>(`${VS}/themen${qs({ offen: 1 })}`)
+      // nur geparkte Themen ohne eigene zusammengeführte Themen (eine Ebene)
+      .then((r) => setListe(r.themen.filter((x) => x.id !== ziel.id && x.stand === 'GEPARKT' && !x.teile.length)))
+      .catch((e) => setFehler(e.message));
+  }, [ziel.id]);
+  const umschalten = (id: number, an: boolean) => { const n = new Set(wahl); if (an) n.add(id); else n.delete(id); setWahl(n); };
+  async function zusammenfuehren() {
+    setBusy(true); setFehler(null);
+    try {
+      const r = await api.post<{ text: string }>(`${VS}/themen/${ziel.id}/zusammenfuehren`, { ids: [...wahl] });
+      toast(r.text);
+      onFertig();
+    } catch (e) { setFehler((e as Error).message); setBusy(false); }
+  }
+  return (
+    <Dialog open headerText={`In „${ziel.titel}“ zusammenführen`} onClose={onClose} style={{ width: 'min(40rem, 96vw)' }}
+            footer={<FussLeiste endContent={<>
+              <Button design="Emphasized" icon="combine" disabled={!wahl.size || busy} onClick={zusammenfuehren}>{wahl.size > 1 ? `${wahl.size} Themen zusammenführen` : 'Zusammenführen'}</Button>
+              <Button onClick={onClose}>Abbrechen</Button>
+            </>} />}>
+      {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
+      <Text style={{ display: 'block', marginBottom: '0.5rem' }}>
+        Die gewählten Themen stehen danach nicht mehr einzeln im Parkplatz, sondern unter „{ziel.titel}“. Beschreibung, Anlagen, Schritte und
+        Anmerkungen bleiben unverändert bei ihnen – mit „Trennen“ wird jedes wieder ein eigenes geparktes Thema.
+      </Text>
+      {!liste ? <BusyIndicator active /> : !liste.length ? <Empty>Kein weiteres geparktes Thema zum Zusammenführen.</Empty>
+        : liste.map((x) => <ThemaWahlZeile key={x.id} t={x} an={wahl.has(x.id)} onChange={(an) => umschalten(x.id, an)} />)}
     </Dialog>
   );
 }
