@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Option, RadioButton, Select, Tab, TabContainer, Text,
+  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Option, RadioButton, SegmentedButton, SegmentedButtonItem, Select, Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
@@ -85,7 +85,7 @@ export function Vorstand() {
   }, [tab, jahr, suche]);
   const aufgabenLaden = useCallback(() => api.get<{ aufgaben: AufgabeZeile[]; schritte: Schritt[]; ich: Ich | null }>(`${VS}/aufgaben${qs({ offen: nurOffen ? 1 : 0 })}`)
     .then((r) => { setAufgaben(r.aufgaben); setSchritte(r.schritte); setIch(r.ich); }).catch((e) => setError(e.message)), [nurOffen]);
-  // „nur meine“ wirkt nur, wenn der Benutzer einem Mitglied zugeordnet ist
+  // „Meine“ wirkt nur, wenn der Benutzer einem Mitglied zugeordnet ist
   const meineFilter = nurMeine && !!ich;
   const meineSchritte = schritte && meineFilter ? schritte.filter((s) => s.adrnr === ich!.adrnr) : schritte;
   const meineAufgaben = aufgaben && meineFilter ? aufgaben.filter((a) => istMeine(a.verantwortlich, ich!)) : aufgaben;
@@ -151,9 +151,13 @@ export function Vorstand() {
         </Filter>
       </>)}
       {tab === 'aufgaben' && <Filter label="Aufgaben">
-        <span style={{ display: 'flex', flexWrap: 'wrap' }}>
-          <CheckBox text="nur meine" checked={nurMeine} disabled={!!schritte && !ich} onChange={(e) => setNurMeine(e.target.checked)}
-                    title={schritte && !ich ? 'Ihr Benutzer ist keinem Mitglied zugeordnet – es werden alle Aufgaben gezeigt.' : 'Nur Aufgaben, für die Sie verantwortlich sind'} />
+        <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+          {/* Vorgabe „Meine“, umschaltbar auf „Alle“ (gespeichert in der Variante); ohne zugeordnetes Mitglied nur „Alle“ */}
+          <SegmentedButton accessibleName="Aufgaben von" onSelectionChange={(e) => setNurMeine((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.w === 'meine')}>
+            <SegmentedButtonItem data-w="meine" selected={meineFilter} disabled={!!schritte && !ich}
+                                 tooltip={schritte && !ich ? 'Ihr Benutzer ist keinem Mitglied zugeordnet – es werden alle Aufgaben gezeigt.' : 'Nur Aufgaben, für die Sie verantwortlich sind'}>Meine</SegmentedButtonItem>
+            <SegmentedButtonItem data-w="alle" selected={!meineFilter}>Alle</SegmentedButtonItem>
+          </SegmentedButton>
           <CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} />
         </span>
       </Filter>}
