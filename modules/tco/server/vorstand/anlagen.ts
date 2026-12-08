@@ -1,0 +1,44 @@
+/** Anlagen der Vorstandssitzungen: Dateien und Verknüpfungen (URL) zur Sitzung oder zu einem Tagesordnungspunkt */
+import { BusinessError } from '../../../../server/src/errors.js';
+import type { Db } from '../verein.js';
+import { linkPruefen } from './format.js';
+import { ANLAGE_MAX, ANLAGEN_SITZUNG_MAX, beruehren, sitzungFuerAenderung } from './logik.js';
+
+export async function anlageAnlegen(tx: Db, id: number, a: { top_id?: number | null; dateiname: string; mime: string; inhalt: Buffer }, wer: string, o: { auchFreigegeben?: boolean } = {}) {
+  await sitzungFuerAenderung(tx, id, o);
+  if (a.top_id) {
+    const [t] = await tx`select 1 from tco.vs_tops where id = ${a.top_id} and sitzung_id = ${id}`;
+    if (!t) throw new BusinessError('Der Tagesordnungspunkt gehört nicht zu dieser Sitzung.');
+  }
+  if (a.inhalt.length > ANLAGE_MAX) throw new BusinessError(`„${a.dateiname}“ ist zu groß (höchstens ${ANLAGE_MAX / 1024 / 1024} MB je Datei).`);
+  const [s] = await tx`select coalesce(sum(groesse), 0)::bigint as g from tco.vs_anlagen where sitzung_id = ${id}`;
+  if (Number(s.g) + a.inhalt.length > ANLAGEN_SITZUNG_MAX) throw new BusinessError(`Die Anlagen dieser Sitzung wären zusammen größer als ${ANLAGEN_SITZUNG_MAX / 1024 / 1024} MB.`);
+  const name = a.dateiname.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200);
+  const [r] = await tx`insert into tco.vs_anlagen (sitzung_id, top_id, dateiname, mime, groesse, inhalt, erstellt_von)
+                       values (${id}, ${a.top_id ?? null}, ${name}, ${a.mime}, ${a.inhalt.length}, ${a.inhalt}, ${wer}) returning id`;
+  await beruehren(tx, id, wer);
+  return Number(r.id);
+}
+
+/** Verknüpfung (URL) als Anlage – zur Sitzung oder zu einem Tagesordnungspunkt; Bezeichnung leer = Rechnername der Adresse */
+export async function linkAnlegen(tx: Db, id: number, a: { top_id?: number | null; url: string; bezeichnung?: string | null }, wer: string) {
+  await sitzungFuerAenderung(tx, id);
+  if (a.top_id) {
+    const [t] = await tx`select 1 from tco.vs_tops where id = ${a.top_id} and sitzung_id = ${id}`;
+    if (!t) throw new BusinessError('Der Tagesordnungspunkt gehört nicht zu dieser Sitzung.');
+  }
+  const url = linkPruefen(a.url);
+  if (!url) throw new BusinessError('Bitte eine vollständige Web-Adresse angeben, z. B. https://www.tc-oberthal.de/…');
+  const name = (a.bezeichnung ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || new URL(url).hostname.replace(/^www\./, '');
+  const [r] = await tx`insert into tco.vs_anlagen (sitzung_id, top_id, dateiname, mime, groesse, url, erstellt_von)
+                       values (${id}, ${a.top_id ?? null}, ${name}, 'text/uri-list', 0, ${url}, ${wer}) returning id`;
+  await beruehren(tx, id, wer);
+  return Number(r.id);
+}
+
+export async function anlageLoeschen(tx: Db, id: number, aid: number, wer: string) {
+  await sitzungFuerAenderung(tx, id);
+  const r = await tx`delete from tco.vs_anlagen where id = ${aid} and sitzung_id = ${id} returning id`;
+  if (!r.length) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
+  await beruehren(tx, id, wer);
+}

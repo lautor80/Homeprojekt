@@ -27,7 +27,7 @@ import './vorstand.css';
 
 /**
  * Vorstandssitzungen: Übersicht der Sitzungen (Protokolle), Themenparkplatz, Beschlussregister und Aufgaben aus allen Sitzungen.
- * Neue Sitzung mit Veranstaltung im Vereinskalender, Vorstandsgruppe einstellen, alte Protokolle aus Markdown importieren.
+ * Neue Sitzung mit Veranstaltung im Vereinskalender, Einstellungen (Administration → Einstellungen), alte Protokolle aus Markdown importieren.
  * Die Sitzung selbst (Teilnehmer, Tagesordnung, Beschlüsse, Anlagen, Freigabe) steht in Sitzung.tsx (/tco/vorstand/:id).
  */
 type Reiter = 'sitzungen' | 'themen' | 'beschluesse' | 'aufgaben';
