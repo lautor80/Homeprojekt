@@ -22,7 +22,7 @@ function neuLaden(): boolean {
   return true;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 export function nachSeite<K extends string>(laden: () => Promise<Record<K, ComponentType<any>>>, name: K): ComponentType {
   return lazy(async () => {
     try {

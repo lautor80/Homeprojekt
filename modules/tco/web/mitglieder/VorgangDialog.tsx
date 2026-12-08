@@ -6,6 +6,7 @@ import { dat, eur } from '../util';
 import { MG, type Vertrag } from './typen';
 import { Auswahlfeld, Datum, Dlg } from './Dialoge';
 import './vorgang.css';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Geführte Vorgänge (#154): Beitragswechsel, Abschluss Jugendtraining, Kündigung – Schritt für Schritt
@@ -30,7 +31,7 @@ interface Unterlage { pdf: string; dateiname: string; titel: string; abgelegt: b
 
 type Ergebnis = Omit<Plan, 'unterlage'> & { unterlage: Unterlage | null };
 const SCHRITTE = ['Angaben', 'Prüfen', 'Ergebnis'];
-const zahl = (s: string) => (s.trim() === '' ? null : Number(s.replace(/\./g, '').replace(',', '.')));
+const zahl = (s: string) => (s.trim() === '' ? null : (zahlLesen(s) ?? 0));
 
 export function VorgangDialog({ adrnr, typ, onClose }: { adrnr: string; typ: VorgangTyp; onClose: (geaendert: boolean) => void }) {
   const [k, setK] = useState<Kontext | null>(null);

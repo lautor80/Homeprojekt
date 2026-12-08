@@ -5,6 +5,8 @@ import type { Kontakt } from '../kommunikation.js';
 import { alleFusszeilen, betragText, C, girocode, kuerzen, LEFT, umbruch } from '../pdf/layout.js';
 import type { DruckPosition } from './daten.js';
 import { ibanMaske, type RechnungLastschrift } from './lastschrift.js';
+import { heute } from '../../../../server/src/datum.js';
+import { zahlText } from '../../../../server/src/zahlen.js';
 
 /**
  * Hallenrechnung als PDF (Port von ZCL_TCO_RECHNUNG_PDF, Layout „Modern, Logo weiß“):
@@ -17,7 +19,7 @@ export async function rechnungPdf(v: Verein, k: { rgnr_txt: string; angelegt_am:
   ls: RechnungLastschrift | null = null): Promise<Buffer> {
   const p = new Pdf({ title: `Rechnung ${k.rgnr_txt}`, author: v.name, creator: 'TCO Vereinsportal' });
   p.newPage();
-  const datum = k.angelegt_am ?? new Date().toISOString().slice(0, 10);
+  const datum = k.angelegt_am ?? heute();
   const ziel = addTage(datum, v.zahlungsziel_tage);
   const zweck = `Rechnung ${k.rgnr_txt}`;
   const g = (kunde.geschlecht ?? '').toUpperCase();
@@ -49,7 +51,7 @@ export async function rechnungPdf(v: Verein, k: { rgnr_txt: string; angelegt_am:
   // Positionen
   let top = 84;
   let y = tabellenkopf(p, top);
-  const menge = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const menge = (n: number) => zahlText(n);
   for (const ps of pos) {
     const teile = ps.teile ?? [];
     if (y + teile.length * 4.6 > 262) {

@@ -17,6 +17,7 @@ import { einstellungLink } from '@core/einstellungen';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * App „Mahnwesen“ (Finanzen): offene Posten mit Mahnstufe und nächstem Schritt, Vorschau und Vorschlag des nächsten Laufs,
@@ -107,7 +108,7 @@ export function Mahnwesen() {
     api.get<Lauf[]>(`${M}/laeufe`).then(setLaeufe),
     api.get<Sperre[]>(`${M}/sperren?alle=1`).then(setSperren),
   ]).catch((e) => setError((e as Error).message));
-  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []);  
 
   async function tun(f: () => Promise<unknown>) {
     setBusy(true); setError(null); setInfo(null);
@@ -522,10 +523,10 @@ export function MahnKapitel() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const laden = () => api.get<Cfg>(`${M}/einstellungen`).then(setC).catch((e) => setError((e as Error).message));
-  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []);  
   const s = <K extends keyof Cfg>(k: K) => (x: Cfg[K]) => c && setC({ ...c, [k]: x });
   const stufe = (i: number, k: 'name' | 'tage' | 'gebuehr', x: string) => c && setC({ ...c, stufen: c.stufen.map((y, j) => (j === i ? { ...y, [k]: x } : y)) });
-  const zahl = (x: number | string) => String(x).replace(',', '.');
+  const zahl = (x: number | string) => String(zahlLesen(x) ?? '');
   async function sichern() {
     if (!c) return;
     setBusy(true); setError(null);

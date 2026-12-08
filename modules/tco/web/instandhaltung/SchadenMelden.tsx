@@ -50,7 +50,7 @@ export function SchadenMelden() {
       if (a) setF((x) => ({ ...x, anlage: a.id }));
     }).catch((e) => setError(e.message));
     meineLaden();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);  
   useEffect(() => {
     if (!f.anlage) { setOffen([]); return; }
     api.get<Offen[]>(`${S}/offen?anlage=${f.anlage}`).then(setOffen).catch(() => setOffen([]));

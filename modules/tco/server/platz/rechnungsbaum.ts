@@ -1,4 +1,5 @@
 import type { DruckPosition } from '../halle/daten.js';
+import { eur } from '../../../../server/src/zahlen.js';
 
 /**
  * Meine Rechnungen (Platz buchen): Positionen einer Rechnung als Baum zur Übersicht – Gruppen (Abo, Einzelbuchungen,
@@ -14,7 +15,6 @@ const GRUPPEN: [string, (p: DruckPosition) => boolean][] = [
   ['Weitere Positionen', () => true],
 ];
 const zahl = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
-const eur = (n: number) => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const cent = (n: number) => Math.round(n * 100) / 100;
 
 export function rechnungsBaum(positionen: DruckPosition[]): BaumGruppe[] {

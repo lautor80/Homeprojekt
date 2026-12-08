@@ -268,7 +268,7 @@ Je TOP und je Folie gibt es kein Deckblatt. L25 lässt sich auch als normale Fol
 
 ### „Zur Folie“ an jedem Diagramm
 
-`web/vorstand/ZurFolie.tsx` (`ZurFolie`, `FolienEcke`): Knopf oben rechts an jeder Grafik (nur mit `tco.vorstand:folie`
+`web/folien/ZurFolie.tsx` (`ZurFolie`, `FolienEcke`): Knopf oben rechts an jeder Grafik (nur mit `tco.vorstand:folie`
 und `tco.vorstand:edit`). Dialog: Sitzung (nicht freigegeben, `GET /vorstand/folien/ziele`), TOP, Layout mit
 Diagrammbereich (L04, L05, L06, L07, L09, L14, L15, L19, L20; bei L15 kommt ein Katalog-Diagramm links als Vorjahr und
 rechts aktuell, Festwerte nur rechts), Titel → `POST /vorstand/tops/:id/eintraege` mit einer Folie. Zuordnung zum Katalog (Live-Daten):

@@ -13,6 +13,8 @@ import { download } from '@core/components/PdfDialog';
 import { einstellungLink } from '@core/einstellungen';
 import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
+import { heute } from '@core/datum';
+import { zahlLesen } from '@core/zahlen';
 
 const L = `${TCO}/halle/lastschrift`;
 type State = 'None' | 'Information' | 'Critical' | 'Positive' | 'Negative';
@@ -109,7 +111,7 @@ function Einstellungen({ cfg, onGespeichert }: { cfg: Cfg; onGespeichert: () => 
   async function speichern() {
     setBusy(true); setError(null);
     try {
-      const g = gebuehr.trim() ? Number(gebuehr.replace(',', '.')) : null;
+      const g = gebuehr.trim() ? (zahlLesen(gebuehr) ?? 0) : null;
       toast((await api.put<{ text: string }>(`${L}/cfg`, { ...c, gebuehr: g })).text, 6000);
       onGespeichert();
     } catch (e) { setError(fehlerText(e)); } finally { setBusy(false); }
@@ -185,7 +187,7 @@ function MandatErfassen({ personen, onClose, onGespeichert }: { personen: { adrn
   const [inhaber, setInhaber] = useState('');
   const [iban, setIban] = useState('');
   const [bic, setBic] = useState('');
-  const [datum, setDatum] = useState(new Date().toISOString().slice(0, 10));
+  const [datum, setDatum] = useState(heute());
   const [mitglied, setMitglied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

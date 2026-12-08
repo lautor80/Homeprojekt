@@ -87,9 +87,5 @@ export interface SollIst {
 export const euro = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `${Math.round(v).toLocaleString('de-DE')} €`);
 export const prozent = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? '–' : `${v > 0 ? '+' : ''}${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`);
 /** Eingabe in deutscher Schreibweise („1.234,56“, „5.000“) – leer = null, ungültig = NaN */
-export function zahlLesen(s: string): number | null {
-  const t = s.trim().replace(/\s|€/g, '');
-  if (!t) return null;
-  return Number(t.includes(',') || /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t);
-}
+export { zahlLesen } from '@core/zahlen';
 export const zahlText = (v: number | null | undefined) => (v === null || v === undefined ? '' : v.toLocaleString('de-DE', { maximumFractionDigits: 2 }));

@@ -143,7 +143,7 @@ export function GlaeubigerKapitel() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const laden = () => api.get<{ cfg: Cfg; fehlt: string[] }>(`${S}/cfg`).then((x) => { setC(x.cfg); setFehlt(x.fehlt); }).catch((e) => setError((e as Error).message));
-  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []);  
   if (!c) return error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : null;
   const s = (k: keyof Cfg) => (v: string) => setC({ ...c, [k]: k === 'vorlauf' ? Number(v) || 0 : v });
   async function save() {
@@ -276,7 +276,7 @@ function NeueSollstellung({ init, onZurueck, onErzeugt }: { init: Init | null; o
   const nachgeholt = aktiv.filter((p) => p.nachholung).length;
   const txAnz = new Set(aktiv.map((p) => `${p.zahler_adrnr}|${p.mandatsref}|${p.iban}`)).size;
   const toggle = (k: string) => setOhne((o) => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; });
-  const cols = useMemo(() => posColumns({ ohne, toggle }), [ohne]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cols = useMemo(() => posColumns({ ohne, toggle }), [ohne]);  
   const exclCols = useMemo(() => [{ Header: 'Grund', accessor: 'grund', id: 'grund', width: 220 } as AnalyticalTableColumnDefinition, ...posColumns()], []);
   // Der Filter wirkt nur auf die Anzeige – Summe und Lastschriftdatei umfassen weiter alle nicht abgewählten Positionen
   const posSicht = useMemo(() => posFiltern(v?.pos ?? [], suche), [v, suche]);

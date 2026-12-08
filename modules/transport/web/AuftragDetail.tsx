@@ -25,6 +25,7 @@ import { BelegKennzeichen, BelegPanel } from './beleg/BelegPanel';
 import { F_BELEG, R_BELEG, belegAnhaengen } from './beleg/api';
 import { anschriftZuKontakt, stopId, type FeldId, type StopFeldName } from './beleg/uebernahme';
 import { useBelegMaske } from './beleg/useBelegMaske';
+import { zahlLesen } from '@core/zahlen';
 
 const LADENUMMER_TOOLTIP = 'Ladenummer aus der Auftragsnr. Kunde übernehmen';
 
@@ -858,7 +859,7 @@ function BetragInput({ value, onChange, readonly }: { value: number; onChange: (
     <Input style={{ width: '10rem', textAlign: 'right' }} value={txt} readonly={readonly} icon={<Text style={{ padding: '0 0.5rem' }}>EUR</Text>}
            onInput={(e) => setTxt(e.target.value)}
            onChange={(e) => {
-             const n = Number(e.target.value.replace(/\./g, '').replace(',', '.'));
+             const n = (zahlLesen(e.target.value) ?? 0);
              if (Number.isFinite(n)) onChange(Math.round(n * 100) / 100);
              else setTxt(betrag(value));
            }} />

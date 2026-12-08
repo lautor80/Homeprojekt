@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
+import { Bremse } from '../../../../server/src/bremse.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
@@ -35,16 +36,7 @@ const anbieterZ = z.enum(['SUMUP', 'PAYPAL']);
 const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
 
 /** einfache Bremse je Verbindung für die öffentlichen Eingänge */
-const versuche = new Map<string, { n: number; bis: number }>();
-function bremse(schluessel: string, max: number) {
-  const jetzt = Date.now();
-  if (versuche.size > 5000) for (const [k, v] of versuche) if (v.bis < jetzt) versuche.delete(k);
-  const v = versuche.get(schluessel);
-  const cur = v && v.bis > jetzt ? v : { n: 0, bis: jetzt + 10 * 60_000 };
-  cur.n++;
-  versuche.set(schluessel, cur);
-  if (cur.n > max) throw new BusinessError('Zu viele Aufrufe von dieser Verbindung. Bitte später erneut versuchen.', 429);
-}
+const bremse = new Bremse({ fensterMs: 10 * 60_000 });
 
 /** Pfad der Seite, auf die die Ergebnisseite zurückführt */
 const zurueckZu = (ziel: Ziel) => (ziel === 'RECHNUNG' ? '/tco/platz-buchen?ansicht=meine&art=rechnung' : ziel === 'VERANSTALTUNG' ? '/tco/kalender' : '/tco/meine-gutscheine');
@@ -77,7 +69,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
 
   // ---------------------------------------------------------------- öffentlich: Rücksprung, Ergebnis, Webhooks
   app.get('/zahlung/zurueck/:token', async (req, reply) => {
-    bremse(`z:${req.ip}`, 60);
+    bremse.pruefen(req, 60, 'zurueck');
     const { token } = z.object({ token: z.string().min(20).max(80) }).parse(req.params);
     const q = z.object({ abbruch: z.string().optional() }).parse(req.query);
     const zeile = await zeileLesen(DB, { token });
@@ -88,7 +80,7 @@ export async function zahlungRoutes(app: FastifyInstance) {
   });
 
   app.get('/zahlung/ergebnis/:token', async (req) => {
-    bremse(`e:${req.ip}`, 120);
+    bremse.pruefen(req, 120, 'ergebnis');
     const { token } = z.object({ token: z.string().min(20).max(80) }).parse(req.params);
     const zeile = await zeileLesen(DB, { token });
     if (!zeile) throw new BusinessError('Zahlung nicht gefunden.', 404);
@@ -109,14 +101,14 @@ export async function zahlungRoutes(app: FastifyInstance) {
   };
   // SumUp sendet {event_type: "CHECKOUT_STATUS_CHANGED", id: <checkout-id>}
   app.post('/zahlung/webhook/sumup', async (req) => {
-    bremse(`w:${req.ip}`, 300);
+    bremse.pruefen(req, 300, 'webhook');
     const b = (req.body ?? {}) as { id?: unknown };
     await anstoss('SUMUP', typeof b.id === 'string' ? b.id : null, req);
     return { ok: true };
   });
   // PayPal: Ereignisse zur Bestellung (CHECKOUT.ORDER.APPROVED: resource.id) bzw. zur Einziehung (PAYMENT.CAPTURE.*: related_ids.order_id)
   app.post('/zahlung/webhook/paypal', async (req) => {
-    bremse(`w:${req.ip}`, 300);
+    bremse.pruefen(req, 300, 'webhook');
     const r = ((req.body ?? {}) as { resource?: any }).resource ?? {};
     const order = r?.supplementary_data?.related_ids?.order_id ?? (typeof r?.id === 'string' ? r.id : null);
     await anstoss('PAYPAL', typeof order === 'string' ? order : null, req);

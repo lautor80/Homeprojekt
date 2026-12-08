@@ -60,7 +60,7 @@ export function Altersklassen() {
       .then((r) => { if (n === lauf.current) setD(r); })
       .catch((e) => { if (n === lauf.current) setError(e.message); });
   };
-  useEffect(() => { if (auswahl) { setD(null); setError(null); laden(auswahl); } }, [auswahl]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (auswahl) { setD(null); setError(null); laden(auswahl); } }, [auswahl]);  
 
   async function kennzeichnen(m: Mitglied, irrelevant: boolean, feld: { checked?: boolean }) {
     if (!auswahl) return;

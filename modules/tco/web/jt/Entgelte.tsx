@@ -12,6 +12,7 @@ import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { TCO, dat, eur } from '../util';
 import { AuswahlBox } from '@core/components/AuswahlBox';
+import { zahlLesen } from '@core/zahlen';
 
 const J = `${TCO}/jt`;
 
@@ -76,7 +77,7 @@ export function Entgelte({ onChanged, teil = 'entgelte', aktiv = true }: { onCha
       Header: '€ je Std.', accessor: 'betrag', width: 120, hAlign: 'End',
       Cell: ({ row }: Cell) => (edit
         ? <Feld wert={String(row.original.betrag).replace('.', ',')} width="6rem"
-                onSave={(v) => aktion(() => api.put(`${J}/entgelte`, { adrnr: row.original.adrnr, validToAlt: row.original.valid_to, valid_to: row.original.valid_to, betrag: Number(v.replace(',', '.')) }))} />
+                onSave={(v) => aktion(() => api.put(`${J}/entgelte`, { adrnr: row.original.adrnr, validToAlt: row.original.valid_to, valid_to: row.original.valid_to, betrag: (zahlLesen(v) ?? 0) }))} />
         : eur(row.original.betrag)),
     },
     { Header: 'Status', accessor: 'status_txt', width: 150, Cell: ({ row }: Cell) => <ObjectStatus state={STATE[row.original.status as 'OLD']}>{row.original.status_txt}</ObjectStatus> },
@@ -139,7 +140,7 @@ export function Entgelte({ onChanged, teil = 'entgelte', aktiv = true }: { onCha
           <Input value={neu.betrag} placeholder="€/Std." style={{ width: '6rem', textAlign: 'end' }} onInput={(e) => setNeu({ ...neu, betrag: e.target.value })} />
           <Button icon="add" disabled={!neu.adrnr || !neu.ab || !neu.betrag.trim()}
                   onClick={() => aktion(async () => {
-                    const r = await api.post<{ text: string }>(`${J}/entgelte`, { adrnr: neu.adrnr, ab: neu.ab, betrag: Number(neu.betrag.replace(',', '.')) });
+                    const r = await api.post<{ text: string }>(`${J}/entgelte`, { adrnr: neu.adrnr, ab: neu.ab, betrag: (zahlLesen(neu.betrag) ?? 0) });
                     setNeu({ ...neu, betrag: '' });
                     return r;
                   })}>Anlegen</Button>

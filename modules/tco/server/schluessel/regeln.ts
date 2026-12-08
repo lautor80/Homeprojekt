@@ -1,6 +1,7 @@
 /**
  * Hallenschlüssel (#215) – fachliche Regeln ohne Datenbank (lokal testbar): Texte, Nummer, Altdaten aus der Zwischenablage.
  */
+import { betragLesen as betrag } from '../../../../server/src/zahlen.js';
 
 export const ART = { AUSGABE: 'Ausgabe', RUECKGABE: 'Rückgabe' } as const;
 export type Art = keyof typeof ART;
@@ -41,11 +42,8 @@ export function datumLesen(s: string | null | undefined): string | null {
 
 /** Betrag aus „25,00 €“, „25.5“, „1.234,56“; leer → null, ungültig → NaN */
 export function betragLesen(s: string | null | undefined): number | null {
-  let t = (s ?? '').replace(/[€\s]|EUR/gi, '');
-  if (!t) return null;
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  const n = Number(t);
-  return Number.isFinite(n) ? Math.abs(Math.round(n * 100) / 100) : NaN;
+  const n = betrag(s);   // gemeinsame Regel (server/src/zahlen.ts)
+  return n === null || Number.isNaN(n) ? n : Math.abs(n);
 }
 
 /** Paperless-ID aus „123“, „000123“, „DOKID 123“; leer → null, ungültig → NaN */

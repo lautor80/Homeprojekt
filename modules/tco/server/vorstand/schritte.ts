@@ -24,6 +24,7 @@ import {
   aenderungText, ART_TEXT, aufgabeLink, istOffen, linkBis, neuerToken, personZumNamen, SCHRITTE_MAX, schrittFrist, statusErlaubt, STATUS_TEXT,
   vorlageFaellig, type SchrittArt, type SchrittFrist, type SchrittStatus,
 } from './schritte-regeln.js';
+import { heute as tagHeute } from '../../../../server/src/datum.js';
 
 export interface SchrittAnlage { id: number; dateiname: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null }
 export interface Schritt {
@@ -90,7 +91,7 @@ async function verantwortlicher(tx: Db, e: SchrittEingabe): Promise<{ art: Schri
   if (e.adrnr) {
     const [m] = await tx`select adrnr, vorname, nachname, austritt from tco.mitglieder where adrnr = ${e.adrnr}`;
     if (!m) throw new BusinessError('Das Mitglied gibt es nicht.');
-    if (m.austritt && String(m.austritt) < new Date().toISOString().slice(0, 10)) throw new BusinessError(`${nameAus(m)} ist ausgetreten.`);
+    if (m.austritt && String(m.austritt) < tagHeute()) throw new BusinessError(`${nameAus(m)} ist ausgetreten.`);
     const cfg = await cfgLesen(tx);
     const vorstand = (await vorstandLesen(tx, cfg.gruppe_id)).some((v) => v.adrnr === e.adrnr);
     return { art: vorstand ? 'VORSTAND' : 'HELFER', adrnr: e.adrnr, name: nameAus(m) || e.adrnr };
@@ -472,7 +473,7 @@ export async function mailDaten(db: Db, id: number, anlass: Anlass, portal: stri
   const portalWeg = s.login
     ? `Im Vereinsportal unter „Mein Bereich → Meine Aufgaben“: ${portal.replace(/\/+$/, '')}/tco/meine-aufgaben?schritt=${id}\nFalls die Anmeldung nicht klappt, geht es auch ohne über diesen persönlichen Link: ${link}`
     : `Über diesen persönlichen Link (ohne Anmeldung): ${link}`;
-  const cc = anlass === 'ERINNERUNG' && s.faellig && (s.faellig as string) < new Date().toISOString().slice(0, 10) ? ((s.betreuer_email as string | null)?.trim() || null) : null;
+  const cc = anlass === 'ERINNERUNG' && s.faellig && (s.faellig as string) < tagHeute() ? ((s.betreuer_email as string | null)?.trim() || null) : null;
   return { schritt_id: id, an, anlass, mitLink: true, cc, werte: { ...basis, Vorname: (s.vorname as string) || 'zusammen', Link: link, Zugang: portalWeg } };
 }
 

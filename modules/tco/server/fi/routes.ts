@@ -25,6 +25,7 @@ import { dateiPruefen, dekodieren } from '../upload/logik.js';
 import { PaperlessError } from '../../../../server/src/lib/paperless.js';
 import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js';
 import { K } from '../paperless-kontexte.js';
+import { zahlLesen } from '../../../../server/src/zahlen.js';
 
 /**
  * Belege, die im Portal schon einer Buchung zugeordnet sind, in Paperless aber noch „SAP“ leer haben
@@ -211,7 +212,7 @@ export async function fiRoutes(app: FastifyInstance) {
   app.get('/fi/ueberweisungen/:id/zahlung', { preHandler: requireAuth(P_FI.display) }, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
     const q = z.object({
-      betrag: z.string().trim().max(20).optional().transform((s) => (s ? Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) : null))
+      betrag: z.string().trim().max(20).optional().transform((s) => (s ? zahlLesen(s) ?? NaN : null))
         .refine((n) => n === null || (Number.isFinite(n) && n >= 0.01 && n <= 999_999_999.99), 'Bitte einen gültigen Betrag angeben.'),
       zweck: z.string().trim().max(140).optional(),
       // von Hand gewähltes Mitglied, wenn sich der Einreicher nicht zuordnen lässt

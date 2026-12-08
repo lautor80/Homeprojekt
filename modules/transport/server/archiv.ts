@@ -11,6 +11,7 @@ import { alsVersion, versionLabel } from './paperless-version.js';
 import { dokumentPdf } from './pdf/erzeugen.js';
 import { rechnungPdf } from './pdf/rechnung.js';
 import { ablegenNoetig, auftragAusKennung, belegAusDateiname, belegeEindeutig, belegName, belegText, type Anlass, type Beleg } from './archiv-logik.js';
+import { heute as tagHeute } from '../../../server/src/datum.js';
 
 /**
  * Belege beim Drucken und Versenden automatisch in Paperless ablegen – wenn Paperless für Euroflex eingerichtet ist
@@ -84,7 +85,7 @@ export async function belegAblegen(b: Beleg, o: { anlass: Anlass; ctx: ChangeCon
     let titel = belegText(b);
     let hinweis = '';
     let versionMeldung: string | null = null;
-    const heute = new Date().toISOString().slice(0, 10);
+    const heute = tagHeute();
     // Dokument der letzten Ablage dieses Belegs – ein Neudruck wird dort neue Version
     const vorhanden = (bisher?.doc_id as number | null | undefined) ?? null;
     const label = versionLabel(o.anlass);

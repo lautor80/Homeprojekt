@@ -1,5 +1,5 @@
 /** Kleine SVG-Diagramme wie in der SAP-App (Säulen + Linie), ohne Zusatzbibliothek; rechts oben „Zur Folie“ (Festwerte) */
-import { FOLIEN_FARBE, FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../vorstand/ZurFolie';
+import { FOLIEN_FARBE, FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../folien/ZurFolie';
 
 const BAR = 'var(--sapChart_OrderedColor_1, #0070F2)';
 const LINE = 'var(--sapChart_OrderedColor_2, #E76500)';

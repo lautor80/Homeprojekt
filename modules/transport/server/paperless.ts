@@ -7,6 +7,7 @@ import { K } from './paperless-kontexte.js';
 import { auftragFeldSichern } from './paperless-auftrag.js';
 import { alsVersion } from './paperless-version.js';
 import type { RechnungPdf } from './pdf/rechnung.js';
+import { heute } from '../../../server/src/datum.js';
 
 export interface PaperlessErgebnis {
   ok: boolean;
@@ -35,7 +36,7 @@ export async function paperlessSenden(firma: Firma, r: RechnungPdf, benutzer: st
     await auftragFeldSichern(pl).catch(() => undefined);
     const werte = {
       faktura: r.faktura, kunde: r.kunde, datum: r.datum, betrag: Math.round(betrag * 100) / 100, titel: r.title, auftraege: auftraege.join(', '),
-      datei: r.filename, heute: new Date().toISOString().slice(0, 10), benutzer,
+      datei: r.filename, heute: heute(), benutzer,
     };
     const hinweise: string[] = [];
     if (o.vorhanden) {

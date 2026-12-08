@@ -29,7 +29,7 @@ function client(remoteAddress?: string) {
     // PDF u. ä.: kein JSON – Rohdaten und Inhaltstyp zurück
     const json = !res.body || String(res.headers['content-type'] ?? '').includes('json') || /^[[{"]/.test(res.body);
     return { status: res.statusCode, body: res.body && json ? JSON.parse(res.body) : null, raw: res.rawPayload, ct: String(res.headers['content-type'] ?? '') } as
-      { status: number; body: any; raw?: Buffer; ct?: string }; // eslint-disable-line @typescript-eslint/no-explicit-any
+      { status: number; body: any; raw?: Buffer; ct?: string };  
   };
 }
 const admin = client();

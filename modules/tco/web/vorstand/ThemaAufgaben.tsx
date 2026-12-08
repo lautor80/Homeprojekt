@@ -11,7 +11,7 @@ import { Empty } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat } from '../util';
 import {
-  SCHRITT_STATE, SCHRITT_STATUS_TEXT, VS, zeitpunkt,
+  SCHRITT_STATE, VS, zeitpunkt,
   type Anmerkung, type PersonWahl, type Pruefung, type Schritt, type SchrittStatus,
 } from './typen';
 

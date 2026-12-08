@@ -16,6 +16,7 @@ import { abrechnungJahr, einheitenLesen, kostenLesen, kostenartenLesen, uebersic
 import { abrechnungsFrist, aufteilen, kalenderjahr, monatsErster, r2, sollMonat, standAm, zaehlerKreis, zeitraumPruefen } from './logik.js';
 import { K, MIETE_KONTEXTE, MIETE_PAPERLESS, dokumentKurz, paperless } from './paperless.js';
 import { abrechnungHtml, aufteilungHtml, type AbrechnungDruck, type AufteilungDruck } from './pdf.js';
+import { heute as tagHeute } from '../../../server/src/datum.js';
 
 /**
  * Vermietung: Mieteinnahmen je Monat in Kaltmiete und Nebenkosten-Abschlag aufteilen, mit den laufenden Kosten
@@ -97,7 +98,7 @@ const mod: ServerModule = {
   // Arbeitsvorrat: offene Mieten, fällige Abrechnung, fehlende Ablesung zum Jahreswechsel
   arbeitsvorrat: async (req) => {
     const out: Aufgabe[] = await hinweisAufgaben(req, 'miete');
-    const heute = new Date().toISOString().slice(0, 10);
+    const heute = tagHeute();
     const jahr = +heute.slice(0, 4);
     if (can(req, P.zahlungenDisplay)) {
       // Monat gilt nach dem 5. Werktag als fällig – vereinfacht: ab dem 6. des Monats
@@ -378,7 +379,7 @@ const mod: ServerModule = {
       const d = (x: string) => `${x.slice(8, 10)}.${x.slice(5, 7)}.${x.slice(0, 4)}`;
       const e = await kontextAblegen(await paperless(), K.beleg, 'miete', {
         kostenart: k.kostenart, lieferant: k.lieferant ?? '', datum: k.datum, betrag: k.betrag, zeitraum: k.von ? `${d(k.von)}–${d(k.bis)}` : '',
-        objekt: o?.bezeichnung ?? '', datei: b.datei, heute: new Date().toISOString().slice(0, 10), benutzer: benutzer(req),
+        objekt: o?.bezeichnung ?? '', datei: b.datei, heute: tagHeute(), benutzer: benutzer(req),
       }, daten, b.datei, { mime, benutzer: benutzer(req) });
       if (e.id) await change(req, (tx) => tx`update miete.kosten set paperless_id = ${e.id} where id = ${id}`);
       return { id: e.id, warnungen: e.warnungen, text: e.id ? `In Paperless abgelegt (Dokument ${e.id}).` : 'An Paperless übergeben – die Verarbeitung läuft noch; bitte später verknüpfen.' };
@@ -499,7 +500,7 @@ const mod: ServerModule = {
       const { zeitraum, verteilung, abrechnungen } = await abrechnungJahr(b.jahr);
       const a = abrechnungen.find((x) => x.vertrag_id === b.vertrag_id);
       if (!a) throw new BusinessError('Das Mietverhältnis liegt nicht im Abrechnungszeitraum.');
-      if (zeitraum.bis >= new Date().toISOString().slice(0, 10)) throw new BusinessError(`Der Abrechnungszeitraum ${b.jahr} ist noch nicht abgeschlossen.`);
+      if (zeitraum.bis >= tagHeute()) throw new BusinessError(`Der Abrechnungszeitraum ${b.jahr} ist noch nicht abgeschlossen.`);
       return change(req, async (tx) => {
         const [r] = await tx`insert into miete.abrechnungen (jahr, vertrag_id, von, bis, kosten, vorauszahlungen, ergebnis, daten, erstellt_von)
                              values (${b.jahr}, ${b.vertrag_id}, ${a.von}, ${a.bis}, ${a.kosten}, ${a.vorauszahlungen}, ${a.ergebnis},
@@ -568,7 +569,7 @@ const mod: ServerModule = {
       const pdf = await htmlToPdf(html);
       const e = await kontextAblegen(await paperless(), K.abrechnung, 'miete', {
         jahr: String(d.jahr), mieter: d.mieter.name, einheit: d.mieter.einheit, ergebnis: d.ergebnis, objekt: d.objekt.bezeichnung,
-        heute: new Date().toISOString().slice(0, 10), benutzer: benutzer(req),
+        heute: tagHeute(), benutzer: benutzer(req),
       }, pdf, datei, { mime: 'application/pdf', benutzer: benutzer(req) });
       if (e.id) await change(req, (tx) => tx`update miete.abrechnungen set paperless_id = ${e.id} where id = ${id}`);
       return { id: e.id, warnungen: e.warnungen, text: e.id ? `In Paperless abgelegt (Dokument ${e.id}).` : 'An Paperless übergeben – die Verarbeitung läuft noch.' };

@@ -1,7 +1,8 @@
 import { esc } from '../../../server/src/pdf.js';
 import { SCHLUESSEL_TEXT, type AbrechnungsPosition, type GemeinsamSchluessel, type Position, type Schluessel } from './logik.js';
+import { betragText } from '../../../server/src/zahlen.js';
 
-const zahl = (v: number) => Number(v).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const zahl = betragText;
 const eur = (v: number) => `${zahl(v)} €`;
 const dat = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 

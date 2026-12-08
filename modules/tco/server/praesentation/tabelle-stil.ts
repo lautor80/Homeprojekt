@@ -1,6 +1,6 @@
 /**
  * Zeilenstile für Tabellen in Präsentationen und Folien – ohne Datenbank und ohne Importe, genutzt von pptx.ts
- * (tabelleFuellen), der Folien-Voransicht (web/vorstand/FolieVoransicht.tsx) und den Kataloginhalten.
+ * (tabelleFuellen), der Folien-Voransicht (web/folien/FolieVoransicht.tsx) und den Kataloginhalten.
  *
  * Alle Angaben sind freiwillig: Eine Tabelle ohne sie sieht aus wie bisher (Format der Vorlage).
  *   stile[i]    Stil der Datenzeile i (parallel zu `zeilen`): fett, Farbe, klein, grau, Trennlinie oben, eingerückt,

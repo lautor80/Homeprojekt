@@ -25,6 +25,7 @@ import { GruppenBaum } from '../gruppen/Gruppen';
 import { Gebuehren, Helferplan } from './Extras';
 import { JetztBezahlen } from '../zahlung/JetztBezahlen';
 import './kalender.css';
+import { eur as euro, zahlLesen } from '@core/zahlen';
 
 /**
  * Vereinskalender: Veranstaltungen ankündigen und beschreiben, Mitglieder melden sich an bzw. ab.
@@ -59,7 +60,6 @@ interface Detail { /** Adressnummer des angemeldeten Mitglieds – Familienauswa
 
 const STATUS_TEXT: Record<Status, string> = { ZUSAGE: 'Zusage', ABSAGE: 'Absage', VIELLEICHT: 'Vielleicht', WARTELISTE: 'Warteliste' };
 const STATUS_STATE: Record<Status, 'Positive' | 'Negative' | 'Critical' | 'Information'> = { ZUSAGE: 'Positive', ABSAGE: 'Negative', VIELLEICHT: 'Critical', WARTELISTE: 'Information' };
-const euro = (v: number) => `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 /** muss zu BEGLEITUNG_IMMER im Server passen */
 const BEGLEITUNG_IMMER = ['VERANSTALTUNG', 'ARBEITSEINSATZ'];
 /** Teilnehmer gesamt: Zusagen plus mitgebrachte weitere Personen */
@@ -543,7 +543,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
         titel: f.titel, beschreibung: f.beschreibung || null, ort: f.ort || null, kategorie: f.kategorie, beginn: ausLokal(f.beginn), ende: ausLokal(f.ende),
         ganztags: f.ganztags, anmeldung: f.anmeldung, anmeldeschluss: f.anmeldung ? ausLokal(f.anmeldeschluss) : null, max_teilnehmer: f.max ? Number(f.max) : null,
         begleitung: f.begleitung, teilnehmer_sichtbar: f.sichtbar, gruppen: f.gruppen, abgesagt: f.abgesagt,
-        gebuehr: f.anmeldung && f.gebuehr.trim() ? Number(f.gebuehr.trim().replace(',', '.')) : null, gebuehr_konto: f.anmeldung && f.gebuehr.trim() ? f.konto.trim() || null : null,
+        gebuehr: f.anmeldung && f.gebuehr.trim() ? (zahlLesen(f.gebuehr.trim()) ?? 0) : null, gebuehr_konto: f.anmeldung && f.gebuehr.trim() ? f.konto.trim() || null : null,
       };
       const r = e.id ? await api.put<{ text: string }>(`${K}/${e.id}`, body) : await api.post<{ text: string }>(K, body);
       onGespeichert(r.text);

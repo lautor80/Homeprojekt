@@ -57,7 +57,7 @@ export function ProjekteTab({ s, init, edit, onGeaendert }: { s: PlanSicht; init
   const [error, setError] = useState<string | null>(null);
   const [offen, setOffen] = useState<Projekt | 'neu' | null>(null);
   const laden = () => api.get<ProjektListe>(`${HH}/projekte`).then(setL).catch((e) => setError((e as Error).message));
-  useEffect(() => { laden(); }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, [s]);  
   async function tun(f: () => Promise<unknown>) {
     setError(null);
     try { const r = await f() as { text?: string }; if (r?.text) toast(r.text); await laden(); onGeaendert(); } catch (e) { setError((e as Error).message); }
