@@ -8,6 +8,7 @@ import { PdfDialog } from '@core/components/PdfDialog';
 import { toast } from '@core/toast';
 import type { SbDaten } from '../../server/sport/spielbericht-logik';
 import { SB } from './spielbericht-api';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Werkzeuge im Spielbericht (/tco/spielberichte/:id):
@@ -176,7 +177,7 @@ function LesezeichenDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => { if (url && link.current) link.current.setAttribute('href', url); }, [url]);
   const kopieren = () => url && navigator.clipboard.writeText(url).then(() => toast('Lesezeichen-Code kopiert.')).catch(() => setFehler('Die Zwischenablage ist nicht erreichbar.'));
   return createPortal(
-    <Dialog open headerText="nuLiga-Lesezeichen einrichten" onClose={onClose} style={{ width: 'min(42rem, 96vw)' }}
+    <Dialog open headerText="nuLiga-Lesezeichen einrichten" onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<Button design="Emphasized" onClick={onClose}>Schließen</Button>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>}
       <ol style={{ lineHeight: 1.55, paddingLeft: '1.2rem' }}>

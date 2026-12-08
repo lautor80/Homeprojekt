@@ -4,6 +4,7 @@ import { FussLeiste } from './DialogFuss';
 import './hilfe.css';
 import { useHilfe } from '../hilfeKontext';
 import type { HilfeVideo } from '../hilfe';
+import { DIALOG_BREITE } from '../geraet';
 
 export const videoUrl = (id: number) => `/api/hilfe/videos/${id}/datei`;
 
@@ -12,7 +13,7 @@ export function VideoDialog({ videos, start, titel, onClose }: { videos: HilfeVi
   const [id, setId] = useState(start ?? videos[0]?.id);
   const v = videos.find((x) => x.id === id) ?? videos[0];
   return (
-    <Dialog open headerText={titel ?? v?.titel ?? 'Hilfe'} onClose={onClose} style={{ width: 'min(960px, 98vw)' }} className="portal-hilfe-dialog"
+    <Dialog open headerText={titel ?? v?.titel ?? 'Hilfe'} onClose={onClose} style={{ width: DIALOG_BREITE.XL }} className="portal-hilfe-dialog"
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       {v && (
         <>

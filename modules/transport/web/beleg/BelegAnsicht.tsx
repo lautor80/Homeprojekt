@@ -4,6 +4,7 @@ import { Button, Dialog, MessageStrip, Text } from '@ui5/webcomponents-react';
 import { DialogFuss } from '@core/components/DialogFuss';
 import { dateiUrl } from '../eingang/typen';
 import type { BelegQuelle } from './vormerkung';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Beleg zur Kontrolle ansehen: links die Datei (PDF oder Bild), rechts der Text, den die Erkennung gelesen hat.
@@ -43,7 +44,7 @@ export function BelegAnsicht({ quelle, onClose }: { quelle: BelegQuelle; onClose
 
   const text = quelle.vorschlag.text.trim();
   return createPortal(
-    <Dialog open headerText={`Beleg: ${quelle.dateiName}`} onClose={onClose} resizable style={{ width: '90vw', height: '90vh' }}
+    <Dialog open headerText={`Beleg: ${quelle.dateiName}`} onClose={onClose} resizable style={{ width: DIALOG_BREITE.XXL, height: '90vh' }}
             footer={<DialogFuss><Button onClick={onClose}>Schließen</Button></DialogFuss>}>
       <div className="portal-teilung" style={{ display: 'flex', gap: '1rem', height: '100%', minHeight: 0 }}>
         <div style={{ flex: '1 1 55%', minWidth: 0, display: 'flex', flexDirection: 'column' }}>

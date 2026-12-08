@@ -7,6 +7,7 @@ import type { OeffentlichProps } from '@core/platform';
 import { ergebnisText, lkText, STATUS_TEXT, TO, type ErgebnisEingabeWeb, type Runde, type ZugangDaten } from './api';
 import { ErgebnisDialog } from './ErgebnisDialog';
 import { MODUS_UI } from './modi';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * „Mein Turnier“ /turnier-mein?z=<schlüssel> (persönlicher Link aus der Anmeldung): eigene Daten und Spiele, Ergebnis
@@ -150,7 +151,7 @@ export function TurnierMein({ orgName, logo }: OeffentlichProps) {
                         art={ergebnis.feld === 'runde' ? 'spass' : 'einzel'} liga={t.modus === 'liga'}
                         onSpeichern={speichern} onSchliessen={() => setErgebnis(null)} />
       )}
-      <Dialog open={abmelden} headerText="Vom Turnier abmelden" state="Negative" style={{ width: 'min(26rem, 96vw)' }} onClose={() => setAbmelden(false)}
+      <Dialog open={abmelden} headerText="Vom Turnier abmelden" state="Negative" style={{ width: DIALOG_BREITE.S }} onClose={() => setAbmelden(false)}
               footer={<FussLeiste endContent={<>
                 <Button design="Negative" loading={busy} onClick={abmeldenBestaetigt}>Abmelden</Button>
                 <Button onClick={() => setAbmelden(false)}>Abbrechen</Button>

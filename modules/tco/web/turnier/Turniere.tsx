@@ -13,6 +13,7 @@ import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { dat } from '../util';
 import { MODUS_TEXT, STATUS_TEXT, T, type Modus, type Turnier, type TurnierStatus } from './api';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Turniere (Sport → Turniere): Übersicht aller Turniere mit Modus, Status, Meldestand und Meldeschluss;
@@ -105,7 +106,7 @@ export function TurnierStammDialog({ turnier, onClose, onGespeichert }: { turnie
   }
 
   return (
-    <Dialog open headerText={turnier ? 'Turnier bearbeiten' : 'Neues Turnier'} style={{ width: 'min(32rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={turnier ? 'Turnier bearbeiten' : 'Neues Turnier'} style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="save" disabled={!ok} loading={busy} onClick={sichern}>{turnier ? 'Sichern' : 'Anlegen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>

@@ -5,6 +5,7 @@ import { VideoDialog } from '../components/HilfeVideos';
 import { useHilfe } from '../hilfeKontext';
 import { datumLang } from '../versionen';
 import type { Neuigkeit } from '../hilfe';
+import { DIALOG_BREITE } from '../geraet';
 
 /**
  * „Was ist neu“ (Glocke in der Kopfzeile): die Neuigkeiten des Benutzers, die neuen oben und markiert. Öffnet sich nach der
@@ -21,7 +22,7 @@ export function NeuigkeitenDialog({ onClose, onApp }: { onClose: () => void; onA
   const videos = video ? hilfe.videosZurSeite(video) : [];
   return (
     <>
-      <Dialog open headerText="Was ist neu" onClose={onClose} style={{ width: 'min(640px, 96vw)' }}
+      <Dialog open headerText="Was ist neu" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
               footer={<FussLeiste endContent={<>
                 <Button design="Transparent" onClick={() => onApp('/hilfe')}>Alle Neuigkeiten und Videos</Button>
                 <Button design="Emphasized" onClick={onClose}>Schließen</Button>

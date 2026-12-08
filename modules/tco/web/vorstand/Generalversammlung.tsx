@@ -11,6 +11,7 @@ import { toast } from '@core/toast';
 import { dat } from '../util';
 import { VS, type GvDaten, type SitzungDetail } from './typen';
 import { heute } from '@core/datum';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Zusatzbereiche einer Sitzung: Einladung per E-Mail (alle Sitzungsarten; als Rundschreiben, sofort oder terminiert),
@@ -186,7 +187,7 @@ function EinladungDialog({ s, g, onClose, onFertig }: { s: SitzungDetail; g: GvD
   }
 
   return (
-    <Dialog open headerText={`Einladung – ${s.titel}`} onClose={onClose} style={{ width: 'min(48rem, 96vw)' }}
+    <Dialog open headerText={`Einladung – ${s.titel}`} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={!ok || busy} onClick={sichern}>
                 {f.versand === 'SOFORT' ? 'Jetzt senden' : f.versand === 'GEPLANT' ? 'Terminieren' : 'Als Entwurf sichern'}

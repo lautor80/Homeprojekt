@@ -12,6 +12,7 @@ import { F_ARCHIV, belegAusUrl, belegeAblegen } from './archiv';
 import { T, download } from './util';
 import { ablegenIn, dateiLesen } from './ordner';
 import { AUTO, autoOffen, emlErzeugen, emlHerunterladen } from './MailEntwurf';
+import { DIALOG_BREITE } from '@core/geraet';
 
 // ---------------------------------------------------------------------------
 // PDF-Vorschau für ein oder mehrere Dokumente (wie DOCS_POPUP_DISPLAY)
@@ -86,7 +87,7 @@ export function DocsDialog({ docs, onClose }: { docs: Doc[] | null; onClose: () 
 
   return (
     <Dialog open={!!docs} headerText="PDF-Vorschau" onClose={onClose} resizable
-            style={{ width: '80vw', height: '88vh' }}
+            style={{ width: DIALOG_BREITE.XXL, height: '88vh' }}
             footer={<FussLeiste endContent={<>
               <Button icon="download" disabled={!doc} onClick={herunterladen}>{alleText}</Button>
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>
@@ -164,7 +165,7 @@ export function MailDialog({ art, mails, onClose }: { art: 'T' | 'L' | 'R'; mail
   const xml = (m: MailRow) => { zu(); download(`${T}/xrechnung/${encodeURIComponent(m.faktura!)}/datei`, `XRechnung_${m.faktura}.xml`).catch((e) => fehler(e.message)); };
 
   return (
-    <Dialog open={!!mails} headerText="Versenden" onClose={onClose} style={{ width: 'min(64rem, 95vw)' }}
+    <Dialog open={!!mails} headerText="Versenden" onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<Button design="Emphasized" onClick={onClose}>Schließen</Button>} />}>
       <MessageStrip hideCloseButton style={{ marginBottom: '0.75rem' }}>
         „E-Mail öffnen“ erstellt einen E-Mail-Entwurf mit Empfänger, Betreff, Standardtext und dem PDF als Anhang; er öffnet sich im
@@ -230,7 +231,7 @@ export function XRechnungDialog({ data, onClose }: { data: XRes | null; onClose:
   const herunterladen = (url: string, name: string) => download(url, name).then(() => toast(`${name} heruntergeladen.`)).catch((e) => setError(e.message));
   return (
     <Dialog open={!!data} headerText={`E-Rechnung ${data?.faktura ?? ''}`} onClose={onClose} resizable draggable
-            style={{ width: 'min(64rem, 95vw)', height: '80vh' }}
+            style={{ width: DIALOG_BREITE.XL, height: '80vh' }}
             footer={<FussLeiste endContent={<>
               {data && <Button design="Emphasized" icon="pdf-attachment" onClick={() => herunterladen(`${T}/pdf/R/${encodeURIComponent(data.faktura)}`, `Rechnung_${data.faktura}.pdf`)}>
                 PDF (ZUGFeRD) herunterladen

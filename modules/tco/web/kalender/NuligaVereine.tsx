@@ -5,6 +5,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { TCO } from '../util';
 import './kalender.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Vereinskalender → „nuLiga-Vereine“: interne nuLiga-Nummern (club=…) der Vereine, deren Spielpläne der Job
@@ -26,7 +27,7 @@ export function NuligaVereineDialog({ onClose, onGespeichert }: { onClose: () =>
     } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
   };
   return createPortal(
-    <Dialog open headerText="nuLiga-Vereine" onClose={onClose} style={{ width: 'min(36rem, 96vw)' }}
+    <Dialog open headerText="nuLiga-Vereine" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy || !text.trim()} onClick={speichern}>Speichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <div className="portal-kal__form">
         {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}

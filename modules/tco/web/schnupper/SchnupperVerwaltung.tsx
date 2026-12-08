@@ -15,6 +15,7 @@ import { TCO, dat } from '../util';
 import { portalAdresse } from '@core/branding';
 import { AngebotDialog } from '../antrag/Mitgliedsantraege';
 import { ANGEFANGEN_WAHL, AngefangenDialog, angefangenText, angefangenWahl, angefangenWert, type AngefangenWahl } from './AngefangenDialog';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Schnuppertraining (#86) für Trainer: Anmeldungen aus /schnuppertraining mit Kontakt und Wunschterminen, Status und
@@ -216,7 +217,7 @@ function BearbeitenDialog({ z, status, onClose, onDone }: { z: Zeile; status: Re
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`${z.nummer} · ${z.vorname} ${z.nachname}`} style={{ width: 'min(30rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`${z.nummer} · ${z.vorname} ${z.nachname}`} style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="save" loading={busy} onClick={sichern}>Sichern</Button>
               <Button onClick={onClose}>Abbrechen</Button>

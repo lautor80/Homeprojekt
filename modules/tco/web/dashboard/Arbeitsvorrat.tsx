@@ -12,6 +12,7 @@ import { ArbeitsvorratBaum, type Aufgabe, type AufgabenZusatz } from '@core/comp
 import { MitgliedWahl } from '../fi/FiUeberweisung';
 import { KuendigungKnopf } from '../mitglieder/KuendigungFreigabe';
 import { AenderungKnopf } from '../mitglieder/AenderungFreigabe';
+import { DIALOG_BREITE } from '@core/geraet';
 
 const dat = (iso: string) => iso.split('-').reverse().join('.');
 
@@ -113,7 +114,7 @@ function ZahlungDialog({ id, onClose, onUeberwiesen }: { id: number; onClose: ()
     </>
   );
   return (
-    <Dialog open headerText="Zahlungsdaten" style={{ width: 'min(34rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Zahlungsdaten" style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               {onUeberwiesen && <Button design="Emphasized" icon="accept" onClick={onUeberwiesen}>Überwiesen</Button>}
               <Button onClick={onClose}>Schließen</Button>

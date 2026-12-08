@@ -13,6 +13,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dat, DatumFeld, eur, JahrAuswahl, M, SCHLUESSEL, summe, Tabelle, type Einheit, type Schluessel } from './util';
 import { heute } from '@core/datum';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface Position { kostenart_id: number; bezeichnung: string; umlagefaehig: boolean; schluessel: Schluessel; gesamt: number; einheiten: Record<number, number>; hinweise: string[] }
 interface APos { kostenart_id: number; bezeichnung: string; schluessel: Schluessel; gesamt: number; anteil: number; basis: string; p35a: boolean }
@@ -130,7 +131,7 @@ function ZeitraumDialog({ jahr, von, bis, onClose }: { jahr: number; von: string
     try { await api.put(`${M}/abrechnung/zeitraum`, { jahr, ...f }); toast('Abrechnungszeitraum gesichert'); onClose(true); } catch (e) { setFehler((e as Error).message); }
   }
   return (
-    <Dialog open headerText={`Abrechnungszeitraum ${jahr}`} style={{ width: 'min(30rem, 95vw)' }} onClose={() => onClose(false)}
+    <Dialog open headerText={`Abrechnungszeitraum ${jahr}`} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose(false)}
       footer={<FussLeiste startContent={<Button design="Transparent" onClick={() => setF({ von: `${jahr}-01-01`, bis: `${jahr}-12-31` })}>Kalenderjahr</Button>}
         endContent={<><Button design="Emphasized" disabled={!f.von || !f.bis} onClick={sichern}>Sichern</Button><Button onClick={() => onClose(false)}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{fehler}</MessageStrip>}

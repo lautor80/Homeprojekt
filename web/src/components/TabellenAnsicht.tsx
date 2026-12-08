@@ -5,6 +5,7 @@ import type { AnalyticalTableColumnDefinition } from '@ui5/webcomponents-react';
 import {
   LEERER_STAND, ausTabelle, filterText, gleich, mitGruppierung, sichtbareSpalten, spalteSetzen, spaltenId, spaltenText, standLesen, tabellenAenderung, type TabellenStand,
 } from './tabellenAnsicht';
+import { DIALOG_BREITE } from '../geraet';
 
 export { LEERER_STAND, standLesen, type TabellenStand } from './tabellenAnsicht';
 
@@ -143,7 +144,7 @@ function AnpassenDialog({ titel, spalten, stand, pflicht, onStand, onClose }: {
   };
   const text = (id: string) => liste.find((c) => c.id === id)?.text ?? id;
   return (
-    <Dialog open headerText={titel} style={{ width: 'min(34rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={titel} style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste startContent={<Button design="Transparent" icon="reset" onClick={() => onStand({ ...LEERER_STAND })}>Zurücksetzen</Button>}
                          endContent={<Button design="Emphasized" onClick={onClose}>Schließen</Button>} />}>
       <FlexBox direction="Column" style={{ gap: '1rem' }}>

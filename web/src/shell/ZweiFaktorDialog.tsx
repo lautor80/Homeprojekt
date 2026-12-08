@@ -5,6 +5,7 @@ import { api } from '../api';
 import { fmtDateTime } from '../components/ChangeHistory';
 import { useSession } from '../session';
 import { toast } from '../toast';
+import { DIALOG_BREITE } from '../geraet';
 
 interface Stand { aktiv: boolean; seit: string | null; notfallcodes: number }
 interface Einrichtung { geheimnis: string; link: string; qr: string }
@@ -139,7 +140,7 @@ export function ZweiFaktorDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog open headerText="Zwei-Faktor-Anmeldung" onClose={onClose} style={{ width: 'min(480px, 95vw)' }}
+    <Dialog open headerText="Zwei-Faktor-Anmeldung" onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste endContent={knoepfe ?? <Button onClick={onClose}>Schließen</Button>} />}>
       {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       {inhalt}

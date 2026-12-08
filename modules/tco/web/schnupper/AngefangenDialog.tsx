@@ -3,6 +3,7 @@ import { Button, DatePicker, Dialog, Label, MessageStrip, Option, Select, Text }
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { TCO, dat } from '../util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * „Hat angefangen“ am Schnuppertraining: ja (optional mit Datum) / nein / offen. In jedem Status pflegbar –
@@ -31,7 +32,7 @@ export function AngefangenDialog({ adrnr, titel, angefangen, angefangen_am, onCl
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={titel} style={{ width: 'min(26rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={titel} style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="save" loading={busy} onClick={sichern}>Sichern</Button>
               <Button onClick={onClose}>Abbrechen</Button>

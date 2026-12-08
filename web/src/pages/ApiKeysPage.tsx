@@ -15,6 +15,7 @@ import { toast } from '../toast';
 import { SperrHinweis, useSperre } from '../sperre';
 import { PermissionEditor, type PermGroup } from '../components/PermissionEditor';
 import { PortalTabelle } from '../components/ResponsiveTable';
+import { DIALOG_BREITE } from '../geraet';
 
 interface ApiKey {
   id: string; module: string; moduleName: string; name: string; prefix: string; permissions: string[];
@@ -129,7 +130,7 @@ export function ApiKeysPage() {
         open={!!edit}
         headerText={edit?.id ? `API-Schlüssel ${edit.name}` : 'API-Schlüssel anlegen'}
         onClose={() => setEdit(null)}
-        style={{ width: 'min(1000px, 96vw)' }}
+        style={{ width: DIALOG_BREITE.XL }}
         footer={
           <FussLeiste
             startContent={edit?.id ? <ChangeHistoryButton objectType="API_KEY" objectKey={`${edit.module}/${edit.name}`} /> : undefined}
@@ -203,7 +204,7 @@ function SchluesselDialog({ shown, onClose }: { shown: { key: string; module: st
       open={!!shown}
       headerText="Neuer API-Schlüssel"
       state="Critical"
-      style={{ width: 'min(760px, 95vw)' }}
+      style={{ width: DIALOG_BREITE.L }}
       onClose={onClose}
       footer={<FussLeiste endContent={<Button design="Emphasized" onClick={onClose}>Ich habe den Schlüssel gesichert</Button>} />}
     >

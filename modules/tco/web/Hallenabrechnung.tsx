@@ -37,6 +37,7 @@ import { SammelDialog } from './SammelRechnung';
 import { SammelVersandDialog } from './SammelVersand';
 import './halle.css';
 import { MailDialog, MailtextDialog, PositionAendernDialog, PositionDialog, VersionenDialog, WhatsAppDialog, ZahlungenDialog } from './HalleDialoge';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /** Filter bleiben beim Wechsel zwischen Seiten erhalten */
 const merk = {
@@ -763,7 +764,7 @@ const zelle = { padding: '0.35rem 0.5rem', verticalAlign: 'top', borderTop: '1px
 function ProtokollDialog({ p, onClose }: { p: Protokoll | null; onClose: () => void }) {
   if (!p) return null;
   return (
-    <Dialog open headerText={p.titel} style={{ width: 'min(52rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={p.titel} style={{ width: DIALOG_BREITE.L }} onClose={onClose}
             footer={<FussLeiste endContent={<Button design="Emphasized" onClick={onClose}>Schließen</Button>} />}>
       <div className="portal-tabrahmen">
       <table style={{ borderCollapse: 'collapse', width: '100%' }}>
@@ -902,7 +903,7 @@ function Ep3ImportDialog({ onClose, onStart }: { onClose: () => void; onStart: (
   useEffect(() => { api.get<{ stichtag: string }>(`${H}/import/info`).then((x) => setStichtag(x.stichtag)).catch(() => setStichtag(null)); }, []);
   const abOk = /^\d{4}-\d{2}-\d{2}$/.test(ab);
   return (
-    <Dialog open headerText="Importieren: EP3-Buchungen (n8n)" style={{ width: 'min(36rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Importieren: EP3-Buchungen (n8n)" style={{ width: DIALOG_BREITE.M }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="download-from-cloud" disabled={modus === 'AB' && !abOk} onClick={() => onStart(modus === 'AB' ? ab : null)}>Importieren</Button>
               <Button onClick={onClose}>Abbrechen</Button>

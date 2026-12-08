@@ -18,6 +18,7 @@ import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
 import { zahlLesen } from '@core/zahlen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Finanzen → Sponsoren: Sponsoren mit ihren Verträgen (Bandenwerbung, Trikot, Anzeige, Sachleistung, Sonstiges).
@@ -307,7 +308,7 @@ function SponsorDialog({ sponsor, onClose, onFertig }: { sponsor: Sponsor | null
   }
 
   return (
-    <Dialog open headerText={sponsor ? `Sponsor „${sponsor.name}“ ändern` : 'Sponsor anlegen'} onClose={onClose} style={{ width: 'min(48rem, 96vw)' }}
+    <Dialog open headerText={sponsor ? `Sponsor „${sponsor.name}“ ändern` : 'Sponsor anlegen'} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="save" loading={busy} disabled={!f.name.trim()} onClick={sichern}>Sichern</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -364,7 +365,7 @@ function VertragDialog({ sponsor, vertrag, onClose, onFertig }: { sponsor: Spons
   }
 
   return (
-    <Dialog open headerText={vertrag ? `Vertrag ändern – ${sponsor.name}` : `Vertrag anlegen – ${sponsor.name}`} onClose={onClose} style={{ width: 'min(48rem, 96vw)' }}
+    <Dialog open headerText={vertrag ? `Vertrag ändern – ${sponsor.name}` : `Vertrag anlegen – ${sponsor.name}`} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="save" loading={busy} disabled={!f.bezeichnung.trim() || !f.beginn} onClick={sichern}>Sichern</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -439,7 +440,7 @@ function MerkDialog({ sponsor, vertrag, jahr, onClose, onFertig }: { sponsor: Sp
   );
 
   return (
-    <Dialog open headerText={`Merkliste Abrechnung ${jahr}`} onClose={onClose} style={{ width: 'min(36rem, 96vw)' }}
+    <Dialog open headerText={`Merkliste Abrechnung ${jahr}`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="save" loading={busy} onClick={sichern}>Sichern</Button>
               <Button onClick={onClose}>Abbrechen</Button>

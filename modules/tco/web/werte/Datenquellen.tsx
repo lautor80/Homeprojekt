@@ -5,6 +5,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { toast } from '@core/toast';
 import { EW, type FeldTyp } from './typen';
 import './werte.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Administration → Einstellungen → „Eigene Werte: Datenquellen“ (Recht tco.werte:admin): alle Tabellen des Vereins mit
@@ -46,7 +47,7 @@ function Pflege({ q, rechte, onClose }: { q: Dq; rechte: Antwort['rechte']; onCl
   const felder = q.felder.filter((f) => !suche || `${f.name} ${f.text}`.toLowerCase().includes(suche.toLowerCase()));
 
   return (
-    <Dialog open headerText={`Datenquelle ${q.tabelle}`} onClose={() => onClose(false)} style={{ width: 'min(54rem, 96vw)' }} resizable
+    <Dialog open headerText={`Datenquelle ${q.tabelle}`} onClose={() => onClose(false)} style={{ width: DIALOG_BREITE.XL }} resizable
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" onClick={sichern}>Sichern</Button>
               <Button design="Transparent" onClick={() => onClose(false)}>Abbrechen</Button>

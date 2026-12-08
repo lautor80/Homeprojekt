@@ -6,6 +6,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { toast } from '@core/toast';
 import { GR } from './typen';
 import { fehlerMelden } from '@core/fehler';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Rolle in der Gruppe als Auswahl (statt Freitext): Werte aus der Liste „Rollen in Gruppen“ (Mitgliedergruppen →
@@ -49,7 +50,7 @@ export function RollenPflegen({ onClose, onDone }: { onClose: () => void; onDone
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return createPortal(
-    <Dialog open headerText="Rollen in Gruppen" onClose={onClose} style={{ width: 'min(34rem, 96vw)' }}
+    <Dialog open headerText="Rollen in Gruppen" onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={busy || text == null} onClick={speichern}>Speichern</Button>
               <Button design="Transparent" onClick={onClose}>Abbrechen</Button>

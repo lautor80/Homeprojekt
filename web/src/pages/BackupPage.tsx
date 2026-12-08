@@ -14,6 +14,7 @@ import { useCan } from '../session';
 import { schnittstelleLink } from '../schnittstellen';
 import { toast } from '../toast';
 import { AblageDialog } from '../ablage';
+import { DIALOG_BREITE } from '../geraet';
 
 /**
  * Sicherung und Rücksicherung aller Daten und Einstellungen (alle Anwendungen):
@@ -315,7 +316,7 @@ function RuecksicherungDialog({ datei, onClose, onDone }: { datei: Datei; onClos
 
   const fertig = !!ergebnis;
   return (
-    <Dialog open headerText={`Zurücksichern – ${datei.name}`} style={{ width: 'min(48rem, 96vw)' }} onClose={fertig && ergebnis.abgemeldet ? () => window.location.reload() : onClose}
+    <Dialog open headerText={`Zurücksichern – ${datei.name}`} style={{ width: DIALOG_BREITE.L }} onClose={fertig && ergebnis.abgemeldet ? () => window.location.reload() : onClose}
             footer={<FussLeiste endContent={fertig
               ? <Button design="Emphasized" onClick={() => (ergebnis.abgemeldet ? window.location.reload() : onClose())}>{ergebnis.abgemeldet ? 'Neu anmelden' : 'Schließen'}</Button>
               : <>
@@ -379,7 +380,7 @@ function XmlDialog({ datei, onClose, laden }: { datei: Datei; onClose: () => voi
     try { await laden(datei, pw); onClose(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`Als XML (ZIP) – ${datei.name}`} style={{ width: 'min(30rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText={`Als XML (ZIP) – ${datei.name}`} style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="download" disabled={!pw || busy} onClick={los}>Herunterladen</Button>
               <Button onClick={onClose}>Abbrechen</Button>

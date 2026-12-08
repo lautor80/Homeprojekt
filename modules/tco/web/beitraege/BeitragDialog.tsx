@@ -13,6 +13,7 @@ import { Attribute, Attributes } from '@core/components/Attributes';
 import { betrag as betragFmt, dat, eur } from '../util';
 import { BT, type Detail, type Preis } from './typen';
 import { SperrHinweis, useSperre } from '@core/sperre';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /** Betrag für das Eingabefeld: Zahl → deutsche Schreibweise, Text bleibt wie eingegeben */
 const txt = (v: number | string) => (typeof v === 'number' ? betragFmt(v) : v);
@@ -99,7 +100,7 @@ export function BeitragDialog({ art, edit: darf, onClose }: { art: string | null
 
   const titel = !d ? 'Beitrag' : d.neu ? 'Neuer Beitrag' : `Beitrag ${d.art} – ${d.bezeichnung}`;
   return createPortal(
-    <Dialog open headerText={titel} onClose={() => onClose()} resizable style={{ width: 'min(860px, 95vw)' }}
+    <Dialog open headerText={titel} onClose={() => onClose()} resizable style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste startContent={d && !d.neu ? <ChangeHistoryButton objectType="BEITRAG" objectKey={d.art} /> : undefined}
                          endContent={<>
                            {edit && <Button design="Emphasized" disabled={!d || busy} onClick={sichern}>Sichern</Button>}

@@ -3,6 +3,7 @@ import { Button, Dialog, Link, MessageStrip, Text } from '@ui5/webcomponents-rea
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { TCO } from '../util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Aushang in „Platz buchen“: Hinweise des Vereins mit Bildern (z. B. Hallenverschmutzung). Beim Aufruf öffnen sich die
@@ -48,7 +49,7 @@ export function AushangInhalt({ a }: { a: AushangAnzeige }) {
         </div>
       )}
       {gross && (
-        <Dialog open headerText={gross.dateiname} style={{ width: 'min(64rem, 98vw)' }} onClose={() => setGross(null)}
+        <Dialog open headerText={gross.dateiname} style={{ width: DIALOG_BREITE.XL }} onClose={() => setGross(null)}
                 footer={<FussLeiste endContent={<Button onClick={() => setGross(null)}>Schließen</Button>} />}>
           <img src={bildUrl(a.id, gross.id)} alt={gross.dateiname} style={{ display: 'block', maxWidth: '100%', maxHeight: '80vh', margin: '0 auto' }} />
         </Dialog>
@@ -70,7 +71,7 @@ function AushangDialog({ a, position, onFertig }: { a: AushangAnzeige; position?
     } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={a.titel} state={STIL[a.stil].dialog} style={{ width: 'min(40rem, 96vw)' }}
+    <Dialog open headerText={a.titel} state={STIL[a.stil].dialog} style={{ width: DIALOG_BREITE.M }}
             onBeforeClose={(e) => { if (pflicht) e.preventDefault(); }}
             onClose={() => { if (!pflicht) void melden(false); }}
             footer={<FussLeiste startContent={position ? <Text className="portal-muted portal-small">{position}</Text> : undefined}

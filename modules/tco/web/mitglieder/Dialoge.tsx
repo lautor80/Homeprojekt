@@ -10,8 +10,9 @@ import { dateiLesen, eur } from '../util';
 import { MG, type Auswahl, type Detail } from './typen';
 import { zahlLesen } from '@core/zahlen';
 import { fehlerMelden } from '@core/fehler';
+import { DIALOG_BREITE } from '@core/geraet';
 
-export function Dlg({ titel, children, onClose, fuss, breite = 'min(760px, 95vw)' }: { titel: string; children: ReactNode; onClose: () => void; fuss: ReactNode; breite?: string }) {
+export function Dlg({ titel, children, onClose, fuss, breite = DIALOG_BREITE.L }: { titel: string; children: ReactNode; onClose: () => void; fuss: ReactNode; breite?: string }) {
   return createPortal(
     <Dialog open headerText={titel} onClose={onClose} resizable style={{ width: breite }}
             footer={<FussLeiste endContent={<>{fuss}<Button onClick={onClose}>Abbrechen</Button></>} />}>

@@ -15,6 +15,7 @@ import { useCan, useSession } from '../session';
 import { toast } from '../toast';
 import { SperrHinweis, useSperre } from '../sperre';
 import { PermissionEditor, type PermGroup } from '../components/PermissionEditor';
+import { DIALOG_BREITE } from '../geraet';
 
 interface Role {
   id: string; name: string; description: string | null; system: boolean; permissions: string[]; userCount: number;
@@ -149,7 +150,7 @@ export function RolesPage() {
         open={!!edit}
         headerText={edit?.isNew ? 'Rolle anlegen' : `Rolle ${edit?.id ?? ''}`}
         onClose={() => setEdit(null)}
-        style={{ width: 'min(1100px, 96vw)' }}
+        style={{ width: DIALOG_BREITE.XL }}
         footer={
           <FussLeiste
             startContent={!edit?.isNew && edit?.id ? <ChangeHistoryButton objectType="ROLE" objectKey={edit.id} /> : undefined}

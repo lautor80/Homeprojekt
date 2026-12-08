@@ -12,6 +12,7 @@ import { dateiLesen } from '../util';
 import { UP } from './Upload';
 import { LEER, MetaFelder, metaFuerUpload, vorgabeLesen, vorgabeSpeichern, vorgabeText, type Stamm, type Vorgabe } from './MetaFelder';
 import './ablage.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Ablagefeld unten in der linken Navigation: Dateien hineinziehen (oder antippen und wählen) –
@@ -157,7 +158,7 @@ export function Ablage({ collapsed }: { collapsed: boolean }) {
                        }} />
       )}
       {zeigeProtokoll && createPortal(
-        <Dialog open headerText="Zuletzt abgelegte Dateien" style={{ width: 'min(32rem, 96vw)' }} onClose={() => setZeigeProtokoll(false)}
+        <Dialog open headerText="Zuletzt abgelegte Dateien" style={{ width: DIALOG_BREITE.S }} onClose={() => setZeigeProtokoll(false)}
                 footer={<FussLeiste endContent={<>
                   <Button design="Transparent" onClick={() => { setProtokoll([]); setZeigeProtokoll(false); }}>Leeren</Button>
                   <Button onClick={() => setZeigeProtokoll(false)}>Schließen</Button>
@@ -183,7 +184,7 @@ function VorgabeDialog({ stamm, vorgabe, wartend, onClose, onSpeichern }: {
   const [v, setV] = useState<Vorgabe>(vorgabe);
   const navigate = useNavigate();
   return createPortal(
-    <Dialog open headerText="Ablagefeld – Voreinstellung" style={{ width: 'min(30rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Ablagefeld – Voreinstellung" style={{ width: DIALOG_BREITE.S }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={!stamm?.paperless || !v.doktyp} onClick={() => onSpeichern(v)}>
                 {wartend ? `Speichern und ${wartend} Datei(en) ablegen` : 'Speichern'}

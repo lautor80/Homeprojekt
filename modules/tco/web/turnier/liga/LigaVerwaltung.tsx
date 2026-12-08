@@ -11,6 +11,7 @@ import { STANDARD_EINSTELLUNGEN, T, vollname, type ErgebnisEingabeWeb, type Liga
 import type { LigaGruppe, LigaLiveDaten, Vorschau } from '../../../server/turnier/liga-logik';
 import { Gesamtwertung, GruppenKarte, MERKMAL_TEXT, monatText, RUNDE_STATUS_TEXT, useMonatWahl } from './LigaLive';
 import './liga.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Turniere – Verwaltung Monats-Gruppenliga (Reiter „Gruppen und Monate“): Einstellungen (Gruppengröße, Setzung,
@@ -225,7 +226,7 @@ function SchiebenDialog({ gruppen, name, onClose, onSchieben }: { gruppen: LigaG
   const [gruppe, setGruppe] = useState<number>(1);
   const aktuell = personen.find((p) => p.id === tid)?.gruppe;
   return (
-    <Dialog open headerText="Person verschieben" style={{ width: 'min(28rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Person verschieben" style={{ width: DIALOG_BREITE.S }} onClose={onClose}
       footer={<FussLeiste endContent={<>
         <Button design="Emphasized" disabled={!tid || gruppe === aktuell} onClick={() => tid && onSchieben(tid, gruppe)}>Verschieben</Button>
         <Button onClick={onClose}>Abbrechen</Button>

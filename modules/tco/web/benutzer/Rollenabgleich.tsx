@@ -4,6 +4,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { useFunktion } from '@core/session';
 import { toast } from '@core/toast';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Rollenabgleich der Vereinsbenutzer (modules/tco/server/mitglieder/rollen.ts): Mitglieder haben „Mitglied“ und
@@ -42,7 +43,7 @@ function RollenabgleichDialog({ onClose, onGeaendert }: { onClose: () => void; o
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText="Rollen prüfen" style={{ width: 'min(48rem, 96vw)' }} onClose={onClose}
+    <Dialog open headerText="Rollen prüfen" style={{ width: DIALOG_BREITE.L }} onClose={onClose}
             footer={<FussLeiste endContent={<>
               {v && v.aenderungen.length > 0 && !fertig && <Button design="Emphasized" icon="accept" loading={busy} onClick={anpassen}>Jetzt anpassen</Button>}
               <Button onClick={onClose}>{fertig || !v?.aenderungen.length ? 'Schließen' : 'Abbrechen'}</Button>

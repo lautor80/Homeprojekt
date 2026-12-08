@@ -7,6 +7,7 @@ import { Attribute, Attributes } from '@core/components/Attributes';
 import { download, usePdf } from '@core/components/PdfDialog';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface Kuendigung {
   id: number; status: 'OFFEN' | 'FREIGEGEBEN' | 'ABGESCHLOSSEN' | 'ABGELEHNT'; adrnr: string; name: string; mitglnrn: string; email: string | null;
@@ -56,7 +57,7 @@ function KuendigungFreigabeDialog({ id, onClose }: { id: number; onClose: () => 
 
   return createPortal(
     <Dialog open headerText={freigegeben ? 'Kündigungsbestätigung prüfen und senden' : 'Kündigung freigeben'} resizable onClose={onClose}
-            style={{ width: freigegeben ? 'min(60rem, 96vw)' : 'min(36rem, 96vw)', height: freigegeben ? '90vh' : undefined }}
+            style={{ width: freigegeben ? DIALOG_BREITE.XL : DIALOG_BREITE.M, height: freigegeben ? '90vh' : undefined }}
             footer={<FussLeiste endContent={<>
               {k?.status === 'OFFEN' && !ablehnen && <Button design="Emphasized" icon="accept" disabled={busy} onClick={() => aktion(() => api.post(`${basis}/freigeben`, {}), () => false)}>Freigeben</Button>}
               {k?.status === 'OFFEN' && !ablehnen && <Button design="Negative" icon="decline" disabled={busy} onClick={() => setAblehnen(true)}>Ablehnen</Button>}

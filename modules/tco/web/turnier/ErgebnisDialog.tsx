@@ -3,6 +3,7 @@ import { Button, Dialog, Input, Label, MessageStrip, SegmentedButton, SegmentedB
 import { FussLeiste } from '@core/components/DialogFuss';
 import { satzSieger } from '../../server/turnier/wertung';
 import { einzelAuswerten, ErgebnisFehler, spassAuswerten, type ErgebnisEingabeWeb, type Satz, type Spiel } from './api';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Ergebnis eintragen (Verwaltung, „Mein Turnier“, Platz-QR).
@@ -129,7 +130,7 @@ export function ErgebnisDialog({ offen, spiel, namenA, namenB, art, liga, onSpei
   );
 
   return (
-    <Dialog open={offen} headerText="Ergebnis eintragen" style={{ width: 'min(30rem, 98vw)' }} onClose={onSchliessen}
+    <Dialog open={offen} headerText="Ergebnis eintragen" style={{ width: DIALOG_BREITE.S }} onClose={onSchliessen}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="save" disabled={!eingabe} loading={busy} onClick={speichern}>Speichern</Button>
               <Button onClick={onSchliessen}>Abbrechen</Button>

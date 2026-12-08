@@ -24,6 +24,7 @@ import { FormatText } from './FormatText';
 import { ThemaDialog, ThemenParkplatz } from './Themen';
 import { SchritteTabelle } from './SchritteTabelle';
 import './vorstand.css';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Vorstandssitzungen: Übersicht der Sitzungen (Protokolle), Themenparkplatz, Beschlussregister und Aufgaben aus allen Sitzungen.
@@ -253,7 +254,7 @@ function NeueSitzung({ d, onClose, onFertig }: { d: Uebersicht; onClose: () => v
   }
 
   return (
-    <Dialog open headerText="Neue Sitzung" onClose={onClose} style={{ width: 'min(44rem, 96vw)' }}
+    <Dialog open headerText="Neue Sitzung" onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!ok || busy} onClick={anlegen}>Anlegen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
       <FormGrid>

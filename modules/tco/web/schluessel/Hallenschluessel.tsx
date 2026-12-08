@@ -16,6 +16,7 @@ import { TCO, dat, dateiLesen, eur } from '../util';
 import { LEER, ansichtAus, type Ansicht } from '../listenAnsicht';
 import '../instandhaltung/instandhaltung.css';
 import { zahlLesen } from '@core/zahlen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 /**
  * Hallenschlüssel (#215): Ausgabe und Rückgabe dokumentieren – wer hat vom TCO ausgegeben bzw. empfangen, Online-Quittung des Kunden,
@@ -198,7 +199,7 @@ function AusgabeDialog({ daten, onClose }: { daten: Daten; onClose: Fertig }) {
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText="Hallenschlüssel ausgeben" style={{ width: 'min(34rem, 96vw)' }} onClose={() => onClose()}
+    <Dialog open headerText="Hallenschlüssel ausgeben" style={{ width: DIALOG_BREITE.S }} onClose={() => onClose()}
             footer={<FussLeiste endContent={<><Button design="Emphasized" icon="key" loading={busy} disabled={!person} onClick={sichern}>Ausgabe erfassen</Button><Button onClick={() => onClose()}>Abbrechen</Button></>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
@@ -246,7 +247,7 @@ function RueckgabeDialog({ z, daten, onClose }: { z: Zeile; daten: Daten; onClos
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={`Rückgabe: ${z.person}`} style={{ width: 'min(32rem, 96vw)' }} onClose={() => onClose()}
+    <Dialog open headerText={`Rückgabe: ${z.person}`} style={{ width: DIALOG_BREITE.S }} onClose={() => onClose()}
             footer={<FussLeiste endContent={<><Button design="Emphasized" icon="undo" loading={busy} onClick={sichern}>Rückgabe erfassen</Button><Button onClick={() => onClose()}>Abbrechen</Button></>} />}>
       <div className="portal-bk__form">
         {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
@@ -288,7 +289,7 @@ function DetailDialog({ id, darf, onClose, onRueckgabe }: { id: number; darf: Da
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={d ? `${d.nummer} · ${d.art_txt} · ${d.person}` : 'Hallenschlüssel'} style={{ width: 'min(50rem, 98vw)' }} onClose={() => onClose(geaendert)}
+    <Dialog open headerText={d ? `${d.nummer} · ${d.art_txt} · ${d.person}` : 'Hallenschlüssel'} style={{ width: DIALOG_BREITE.L }} onClose={() => onClose(geaendert)}
             footer={<FussLeiste startContent={d ? <Button icon="print" onClick={() => setPdf(true)}>Beleg</Button> : undefined}
                          endContent={<Button onClick={() => onClose(geaendert)}>Schließen</Button>} />}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
@@ -344,7 +345,7 @@ function DetailDialog({ id, darf, onClose, onRueckgabe }: { id: number; darf: Da
       )}
       <PdfDialog url={pdf && d ? `${S}/${id}/beleg.pdf` : null} title={`Beleg ${d?.nummer ?? ''}`} filename={`Hallenschluessel_${d?.nummer ?? ''}.pdf`} onClose={() => setPdf(false)} />
       {storno !== null && (
-        <Dialog open headerText="Vorgang stornieren" style={{ width: 'min(26rem, 96vw)' }} onClose={() => setStorno(null)}
+        <Dialog open headerText="Vorgang stornieren" style={{ width: DIALOG_BREITE.S }} onClose={() => setStorno(null)}
                 footer={<FussLeiste endContent={<>
                   <Button design="Negative" disabled={storno.trim().length < 3} onClick={() => { const grund = storno; setStorno(null); aktion(() => api.post<{ text: string; hinweise: string[] }>(`${S}/${id}/storno`, { grund })); }}>Stornieren</Button>
                   <Button onClick={() => setStorno(null)}>Abbrechen</Button>
@@ -442,7 +443,7 @@ function AltdatenDialog({ onClose }: { onClose: Fertig }) {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText={fertig ? 'Altdaten – Dokumente ablegen' : p ? 'Altdaten – Vorschau' : 'Altdaten einfügen (Copy & Paste)'} style={{ width: 'min(78rem, 98vw)' }} onClose={() => onClose(fertig ? {} : undefined)}
+    <Dialog open headerText={fertig ? 'Altdaten – Dokumente ablegen' : p ? 'Altdaten – Vorschau' : 'Altdaten einfügen (Copy & Paste)'} style={{ width: DIALOG_BREITE.XXL }} onClose={() => onClose(fertig ? {} : undefined)}
             footer={fertig ? <FussLeiste endContent={<Button design="Emphasized" onClick={() => onClose({})}>Fertig</Button>} /> : <FussLeiste endContent={<>
               {!p && <Button design="Emphasized" icon="show" loading={busy} disabled={!text.trim()} onClick={() => vorschau({})}>Vorschau</Button>}
               {p && <Button icon="nav-back" disabled={busy} onClick={zurueck}>Zurück zum Einfügen</Button>}
@@ -575,7 +576,7 @@ function AbgleichDialog({ onClose }: { onClose: () => void }) {
     VERKNUEPFT: { t: 'verknüpft', s: 'Positive' }, VORSCHLAG: { t: 'Vorschlag', s: 'Information' }, MEHRDEUTIG: { t: 'mehrdeutig', s: 'Critical' }, OFFEN: { t: 'kein Vorgang', s: 'None' },
   };
   return (
-    <Dialog open headerText="Abgleich mit Kontobewegungen (FI-Belege)" style={{ width: 'min(78rem, 98vw)' }} onClose={() => onClose()}
+    <Dialog open headerText="Abgleich mit Kontobewegungen (FI-Belege)" style={{ width: DIALOG_BREITE.XXL }} onClose={() => onClose()}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="accept" loading={busy} disabled={!paare.length} onClick={() => tun(() => api.post(`${S}/abgleich/verknuepfen`, { paare }))}>{paare.length} Verknüpfung(en) übernehmen</Button>
               <Button onClick={() => onClose()}>Schließen</Button>
@@ -677,7 +678,7 @@ function NachbuchenDialog({ onClose }: { onClose: Fertig }) {
   }
   const ok = !!d && !d.konto_fehlt && gewaehlt.length > 0 && wert > 0 && !!f.ausgegeben_von.trim() && bestaetigt;
   return (
-    <Dialog open headerText="Historische Ausgaben buchen" style={{ width: 'min(70rem, 98vw)' }} onClose={() => onClose()}
+    <Dialog open headerText="Historische Ausgaben buchen" style={{ width: DIALOG_BREITE.XL }} onClose={() => onClose()}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="accept" loading={busy} disabled={!ok} onClick={ausfuehren}>{gewaehlt.length} Ausgabe(n) fortschreiben · {neu.length} FI-Buchung(en) erzeugen</Button>
               <Button onClick={() => onClose()}>Abbrechen</Button>

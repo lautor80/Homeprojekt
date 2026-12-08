@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { istKlein } from '@core/geraet';
+import { istKlein, DIALOG_BREITE } from '@core/geraet';
 import { createPortal } from 'react-dom';
 import {
   Button, CheckBox, Dialog, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, TextArea,
@@ -212,7 +212,7 @@ export function MassenanlageDialog({ kategorien, gruppen, onClose, onDone }: {
   return createPortal(
     <Dialog open stretch={istKlein()} onClose={schliessen} className="portal-az__dialog"
             headerText={phase === 'protokoll' ? 'Protokoll Massenanlage' : phase === 'freigabe' ? 'Veranstaltungen freigeben' : 'Veranstaltungen in Masse anlegen'}
-            style={istKlein() ? undefined : { width: 'min(84rem, 97vw)', height: '90vh' }} footer={fuss}>
+            style={istKlein() ? undefined : { width: DIALOG_BREITE.XXL, height: '90vh' }} footer={fuss}>
       <div className="portal-az">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
 

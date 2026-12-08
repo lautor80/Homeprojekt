@@ -16,6 +16,7 @@ import { dat, eur } from '../util';
 import { F, betragFarbe, type Beleg, type Konto, type Zeile } from './typen';
 import { ohneBelegte } from './belegwahl';
 import { PortalTabelle } from '@core/components/ResponsiveTable';
+import { DIALOG_BREITE } from '@core/geraet';
 
 const portal = (n: React.ReactNode) => createPortal(n, document.body);
 const meldung = (r: { text?: string; warnungen?: string[] }) => {
@@ -163,7 +164,7 @@ export function ZuordnenDialog({ open, ziele, titel, vorauswahl = [], belegt = [
   ];
 
   return portal(
-    <Dialog open={open} headerText={titel} onClose={onClose} resizable style={{ width: '94vw', height: '90vh' }}
+    <Dialog open={open} headerText={titel} onClose={onClose} resizable style={{ width: DIALOG_BREITE.XXL, height: '90vh' }}
             footer={<FussLeiste startContent={<Text>{sel.size} Dokument(e) ausgewählt</Text>} endContent={<>
               <Button design="Emphasized" disabled={!sel.size && !onPick} loading={busy} onClick={zuordnen}>{onPick ? 'Übernehmen' : 'Zuordnen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -228,7 +229,7 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
   const k = b?.zeilen[0];
   return portal(<>
     <Dialog open={!!internenr} headerText={`Belege zu Buchung ${internenr ?? ''} (${b?.belege.length ?? 0})`} onClose={onClose} resizable
-            style={{ width: '92vw', height: '90vh' }}
+            style={{ width: DIALOG_BREITE.XXL, height: '90vh' }}
             footer={<FussLeiste endContent={<>
               {edit && <Button icon="attachment" onClick={() => setZuordnen(true)}>Beleg zuordnen</Button>}
               <Button onClick={onClose}>Schließen</Button>
@@ -316,7 +317,7 @@ export function StornoDialog({ zeile, onClose, onDone }: { zeile: Zeile | null; 
   }
   return portal(
     <Dialog open={!!zeile} headerText={`Buchung ${zeile?.internenr ?? ''} stornieren`} state="Negative" onClose={onClose}
-            style={{ width: 'min(36rem, 95vw)' }}
+            style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Negative" disabled={!grund.trim() || !sperre.eigen} loading={busy} onClick={ok}>Stornieren</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -359,7 +360,7 @@ export function NotizenDialog({ zeile, onClose, onChanged }: { zeile: Zeile | nu
     try { await api.del(`${F}/notiz`, { internenr: zeile!.internenr, id }); laden(); onChanged(); } catch (e) { setError((e as Error).message); }
   }
   return portal(
-    <Dialog open={!!zeile} headerText={`Notizen zur Buchung ${zeile?.internenr ?? ''}`} onClose={onClose} style={{ width: 'min(40rem, 95vw)' }}
+    <Dialog open={!!zeile} headerText={`Notizen zur Buchung ${zeile?.internenr ?? ''}`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       {zeile && <Text>{dat(zeile.datum)} · {eur(zeile.betrag)} · {zeile.text}</Text>}
       {error && <MessageStrip design="Negative" hideCloseButton style={{ margin: '0.5rem 0' }}>{error}</MessageStrip>}
@@ -387,7 +388,7 @@ export function ZahlungenDialog({ rgnr, open, onClose }: { rgnr: string | null; 
   useEffect(() => { if (open) { setL(null); api.get<RgZahlung[]>(`${F}/zahlungen${qs({ rgnr })}`).then(setL); } }, [open, rgnr]);
   return portal(
     <Dialog open={open} headerText={rgnr ? `Zahlungen zu Rechnung ${rgnr}` : 'Teilzahlungen offener Hallenrechnungen'} onClose={onClose}
-            style={{ width: 'min(48rem, 95vw)' }} footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
+            style={{ width: DIALOG_BREITE.L }} footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
       {l && !l.length && <Text>Keine Teilzahlungen vorhanden</Text>}
       {(l ?? []).map((r) => (
         <div key={r.rgnr_txt} style={{ marginBottom: '1rem' }}>
@@ -440,7 +441,7 @@ export function GegenkontoDialog({ zeile, onClose, onDone }: { zeile: Zeile | nu
     { Header: 'Paperless', accessor: 'belege', width: 110 },
   ];
   return portal(
-    <Dialog open={!!zeile} resizable style={{ width: '92vw', height: '88vh' }} onClose={onClose}
+    <Dialog open={!!zeile} resizable style={{ width: DIALOG_BREITE.XXL, height: '88vh' }} onClose={onClose}
             headerText={`${zeile?.gkonto ?? ''} ${zeile?.gkontoName ?? ''} – letzte 12 Monate, Referenzbetrag ${eur(Math.abs(zeile?.betrag ?? 0))}`}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={!wahl?.belege || !sperre.eigen} onClick={verknuepfen}>Beleg verknüpfen</Button>

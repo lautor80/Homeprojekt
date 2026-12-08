@@ -10,6 +10,7 @@ import { H, RG_STATUS, dat, eur, type PaperlessInfo, type PersonDetail, type Pos
 import { heute } from '@core/datum';
 import { zahlLesen } from '@core/zahlen';
 import { fehlerMelden } from '@core/fehler';
+import { DIALOG_BREITE } from '@core/geraet';
 
 const portal = (el: React.ReactElement) => createPortal(el, document.body);
 
@@ -94,7 +95,7 @@ export function PositionAendernDialog({ rgnr, position, onClose, onSaved }: { rg
   const auswahl = konto && !konten.some((k) => k.konto === konto) ? [{ konto, name: position?.konto_name ?? '' }, ...konten] : konten;
 
   return portal(
-    <Dialog open={!!position && !!rgnr} headerText={`Position ${position?.rgpos ?? ''} ändern`} onClose={onClose} style={{ width: 'min(34rem, 95vw)' }}
+    <Dialog open={!!position && !!rgnr} headerText={`Position ${position?.rgpos ?? ''} ändern`} onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" loading={busy} onClick={save}>Übernehmen</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -167,7 +168,7 @@ export function PositionDialog({ open, rgnr, onClose, onSaved }: { open: boolean
   }
 
   return portal(
-    <Dialog open={open} headerText={`Neue Position zu ${rgnr ?? ''}`} onClose={onClose} style={{ width: 'min(34rem, 95vw)' }}
+    <Dialog open={open} headerText={`Neue Position zu ${rgnr ?? ''}`} onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" loading={busy} disabled={!key} onClick={save}>Übernehmen</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -277,7 +278,7 @@ export function MailDialog({ rgnrs, detail, onClose, onDone }: { rgnrs: string[]
   }
 
   return portal(
-    <Dialog open={!!rgnrs} headerText="Rechnung per E-Mail senden" onClose={onClose} style={{ width: 'min(46rem, 95vw)' }}
+    <Dialog open={!!rgnrs} headerText="Rechnung per E-Mail senden" onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="paper-plane" loading={busy} disabled={!auswahl.length || !an} onClick={senden}>{entwurf ? 'Entwurf ablegen' : 'Senden'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -351,7 +352,7 @@ export function WhatsAppDialog({ rgnrs, detail, onClose, onDone }: { rgnrs: stri
 
   return portal(
     <Dialog open={!!rgnrs} headerText={ergebnis ? 'WhatsApp-Versand bestätigen' : 'Rechnung per WhatsApp senden'} onClose={onClose}
-            style={{ width: 'min(46rem, 95vw)' }}
+            style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={ergebnis ? <>
               <Button design="Emphasized" icon="accept" loading={busy} onClick={bestaetigen}>Gesendet – als versendet markieren</Button>
               <Button icon="refresh" onClick={() => window.open(ergebnis.url, '_blank')}>WhatsApp erneut öffnen</Button>
@@ -387,7 +388,7 @@ export function MailtextDialog({ rgnr, onClose }: { rgnr: string | null; onClose
   useEffect(() => { setT(null); if (rgnr) api.get<MailText>(`${H}/rechnungen/${encodeURIComponent(rgnr)}/mailtext`).then(setT); }, [rgnr]);
   const mailto = t ? `mailto:${t.an}?subject=${encodeURIComponent(t.betreff)}&body=${encodeURIComponent(t.text)}` : '';
   return portal(
-    <Dialog open={!!rgnr} headerText={`E-Mail-Text zu Rechnung ${rgnr ?? ''}`} onClose={onClose} style={{ width: 'min(44rem, 95vw)' }}
+    <Dialog open={!!rgnr} headerText={`E-Mail-Text zu Rechnung ${rgnr ?? ''}`} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<>
               {t?.an && <Button icon="email" onClick={() => { window.location.href = mailto; }}>Im Mailprogramm öffnen</Button>}
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>
@@ -409,7 +410,7 @@ export function ZahlungenDialog({ rechnung, onClose }: { rechnung: Rechnung | nu
   useEffect(() => { setZ(null); if (rechnung) api.get<typeof z>(`${H}/rechnungen/${encodeURIComponent(rechnung.rgnr_txt)}/zahlungen`).then(setZ); }, [rechnung]);
   const r = rechnung;
   return portal(
-    <Dialog open={!!r} headerText={`Zahlungen zu Rechnung ${r?.rgnr_txt ?? ''}`} onClose={onClose} style={{ width: 'min(36rem, 95vw)' }}
+    <Dialog open={!!r} headerText={`Zahlungen zu Rechnung ${r?.rgnr_txt ?? ''}`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<Button design="Emphasized" onClick={onClose}>Schließen</Button>} />}>
       {r && (
         <FlexBox direction="Column" style={{ gap: '0.5rem' }}>
@@ -429,7 +430,7 @@ export function ZahlungenDialog({ rechnung, onClose }: { rechnung: Rechnung | nu
 
 export function VersionenDialog({ info, onClose }: { info: PaperlessInfo | null; onClose: () => void }) {
   return portal(
-    <Dialog open={!!info} headerText={`Paperless-Dokument ${info?.doknr ?? ''} – Fassungen`} onClose={onClose} style={{ width: 'min(32rem, 95vw)' }}
+    <Dialog open={!!info} headerText={`Paperless-Dokument ${info?.doknr ?? ''} – Fassungen`} onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste endContent={<Button design="Emphasized" onClick={onClose}>Schließen</Button>} />}>
       {(info?.versionen ?? []).map((v, i) => (
         <FlexBox key={v.id} justifyContent="SpaceBetween" style={{ padding: '0.25rem 0' }}>

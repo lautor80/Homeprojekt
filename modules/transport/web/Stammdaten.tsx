@@ -18,6 +18,7 @@ import { T, type Werte } from './util';
 import { AblageFlaeche } from '@core/ablage';
 import { heute as tagHeute } from '@core/datum';
 import { zahlLesen } from '@core/zahlen';
+import { DIALOG_BREITE } from '@core/geraet';
 
 interface Firma {
   name: string; strasse: string; plz: string; ort: string; land: string; ustid: string; steuernr: string; kontakt: string;
@@ -336,7 +337,7 @@ function WerteEinfuegen({ typ, vorhanden, onClose, onDone }: {
   }
 
   return (
-    <Dialog open={!!typ} headerText={`${typ ? WERTE_TITEL[typ] : ''}: Werte einfügen`} onClose={onClose} style={{ width: 'min(44rem, 95vw)' }}
+    <Dialog open={!!typ} headerText={`${typ ? WERTE_TITEL[typ] : ''}: Werte einfügen`} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="paste" loading={busy} disabled={!neu || zuLang > 0} onClick={save}>{neu ? `${neu} Wert(e) anlegen` : 'Anlegen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
