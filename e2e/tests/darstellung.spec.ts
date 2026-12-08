@@ -61,3 +61,25 @@ test('Rechner (1440 px): Kennzahl-Kacheln in einer Reihe', async ({ page }) => {
   const [a, b, c] = await kachelOben(page, '.portal-vs__kachel', 3);
   expect([b, c]).toEqual([a, a]);
 });
+
+/**
+ * Tabellen (ResponsiveTable, KARTEN_BIS = 900 px): auf Handy und Tablet hochkant Karten statt einer Tabelle, durch die man
+ * seitlich rollen müsste; ab dem Tablet quer die Tabelle. Geprüft an der Benutzerverwaltung (der Administrator ist eine Zeile).
+ */
+for (const { breite, karten } of [{ breite: 360, karten: true }, { breite: 768, karten: true }, { breite: 1024, karten: false }]) {
+  test.describe(`Tabelle bei ${breite} px`, () => {
+    test.use({ viewport: { width: breite, height: 900 }, hasTouch: breite < 1024 });
+    test(karten ? 'als Karten' : 'als Tabelle', async ({ page }) => {
+      await oeffnen(page, '/admin/benutzer');
+      const karte = page.locator('.portal-rt__karte', { hasText: 'admin' });
+      const tabelle = page.locator('[role="grid"]');
+      if (karten) {
+        await expect(karte.first()).toBeVisible();
+        await expect(tabelle).toHaveCount(0);
+      } else {
+        await expect(tabelle.first()).toBeVisible();
+        await expect(page.locator('.portal-rt__karte')).toHaveCount(0);
+      }
+    });
+  });
+}

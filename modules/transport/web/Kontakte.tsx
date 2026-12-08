@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { feld } from '@core/components/Varianten';
 import { useNavigate } from 'react-router-dom';
 import {
-  AnalyticalTable, Button, FlexBox, Icon, Input, Link, List, ListItemStandard, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer, Text, Title,
+  Button, FlexBox, Icon, Input, Link, List, ListItemStandard, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer, Text, Title,
 } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
@@ -233,7 +234,7 @@ function KontaktDetail({ adrnr, edit, tabellen, onChanged, onGeloescht }: { adrn
           </Tab>
           <Tab data-key="auf" text={`Aufträge (${d.auftraege.length})`} icon="shipping-status" selected={tab === 'auf'}>
             <TabellenKopf t={tAuf} />
-            <AnalyticalTable columns={tAuf.spalten} {...tAuf.tabelle} reactTableOptions={tAuf.optionen} data={d.auftraege} visibleRows={Math.min(Math.max(d.auftraege.length, 1), 15)} minRows={1}
+            <ResponsiveTable columns={tAuf.spalten} {...tAuf.tabelle} reactTableOptions={tAuf.optionen} data={d.auftraege} visibleRows={Math.min(Math.max(d.auftraege.length, 1), 15)} minRows={1}
                              noDataText="Keine Aufträge mit diesem Kontakt" onRowClick={(e) => navigate(`/transport/auftraege/${e.detail.row.original.auftragsnr}`)} />
           </Tab>
           <Tab data-key="dok" text="Dokumente" icon="documents" selected={tab === 'dok'}>
@@ -302,7 +303,7 @@ function KontaktDokumente({ adrnr, titel, edit, tabellen }: { adrnr: number; tit
         </MessageStrip>
       )}
       <TabellenKopf t={tDok} />
-      <AnalyticalTable columns={tDok.spalten} {...tDok.tabelle} reactTableOptions={tDok.optionen} data={d.dokumente} visibleRows={Math.min(Math.max(d.dokumente.length, 1), 12)} minRows={1} noDataText="Keine Dokumente in Paperless" />
+      <ResponsiveTable columns={tDok.spalten} {...tDok.tabelle} reactTableOptions={tDok.optionen} data={d.dokumente} visibleRows={Math.min(Math.max(d.dokumente.length, 1), 12)} minRows={1} noDataText="Keine Dokumente in Paperless" />
       {edit && <AblageFlaeche ziel={ziel} text="Dokumente zum Kontakt hierher ziehen (z. B. Vertrag, Preisabsprache, Versicherungsnachweis), klicken zum Auswählen oder Screenshot mit Strg+V einfügen" />}
       {pdf && <PdfDialog url={`${T}/kontakte/${adrnr}/dokumente/${pdf.id}/datei`} title={pdf.titel} filename={pdf.datei || `${pdf.titel}.pdf`} onClose={() => setPdf(null)} />}
     </div>
