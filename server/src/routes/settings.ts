@@ -6,7 +6,7 @@ import { sql } from '../db.js';
 import { change, requireAuth } from '../auth.js';
 
 /** Einstellungen, die jeder angemeldete Benutzer (und die Login-Seite) sehen darf. */
-const PUBLIC_KEYS = ['org.name', 'org.logo', 'org.color'] as const;
+const PUBLIC_KEYS = ['org.name', 'org.logo', 'org.color', 'portal.saison'] as const;
 
 export async function getSettings(keys?: readonly string[]): Promise<Record<string, unknown>> {
   const rows = keys
@@ -34,6 +34,16 @@ export async function getPublicSettings(): Promise<Record<string, unknown>> {
   return { ...s, 'portal.url': await oeffentlicheAdresse(), registrierung: reg, module: activeModules().map((m) => m.id) };
 }
 
+const tag = z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
+const gruss = z.string().max(80);
+const saisonSchema = z.object({
+  an: z.boolean(),
+  fest: z.string().max(40),
+  bewegung: z.boolean(),
+  saisons: z.record(z.enum(['winter', 'fruehling', 'sommer', 'herbst']), z.object({ start: tag, gruss })),
+  anlaesse: z.array(z.object({ id: z.string().max(40), an: z.boolean(), von: tag, bis: tag, gruss })).max(20),
+});
+
 const settingsSchema = z.object({
   'org.name': z.string().min(1).max(100).optional(),
   // Logo als Data-URL (PNG/JPEG/SVG), max. ca. 300 KB
@@ -42,6 +52,8 @@ const settingsSchema = z.object({
   'org.address': z.string().max(500).optional(),
   /** öffentliche Adresse des Portals für Links in E-Mails (Kennwort festlegen, Registrierung bestätigen) */
   'portal.url': z.string().url().regex(/^https?:\/\//).or(z.literal('')).optional(),
+  /** saisonale Gestaltung (web/src/saison.ts); null = zurück auf die Vorgaben */
+  'portal.saison': saisonSchema.nullable().optional(),
 });
 
 export async function settingsRoutes(app: FastifyInstance) {
