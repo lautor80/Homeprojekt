@@ -29,7 +29,7 @@ Test: `server/test/zahlen.test.ts`. Eine Sperrklinke im Test lässt keine neuen 
 - typische Fallen wie unerreichbarer Code, doppelte Schlüssel und Vergleiche mit NaN
 - ungenutzte Ausnahme-Kommentare, die als Fehler gelten
 
-Warnungen sind auf den heutigen Stand gedeckelt (`--max-warnings` in package.json) und dürfen nur weniger werden. Beim Einrichten wurden 38 veraltete `eslint-disable`-Kommentare entfernt und eine doppelte `return`-Zeile in den Checklisten.
+Warnungen (fehlende Hook-Abhängigkeiten, ungenutzte Variablen) werden angezeigt, halten die CI aber nicht an. Eine feste Obergrenze ließ parallele Pull Requests scheitern. Beim Einrichten wurden 38 veraltete `eslint-disable`-Kommentare entfernt und eine doppelte `return`-Zeile in den Checklisten.
 
 **Dependabot** (`.github/dependabot.yml`) bringt montags einen gebündelten PR für kleine Updates, einzelne PRs für große Versionssprünge und monatlich Updates für GitHub Actions und das Docker-Image.
 
