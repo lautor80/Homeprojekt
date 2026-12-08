@@ -6,6 +6,7 @@ import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import { CH } from './Clubhaus';
 import { PortalTabelle } from '@core/components/ResponsiveTable';
+import { zahlLesen } from '@core/zahlen';
 
 interface Getraenk { prod_key: string; valid_from: string; valid_to: string; text: string; preis: number; menge: number }
 const heute = () => new Date().toLocaleDateString('sv-SE');
@@ -56,7 +57,7 @@ export function Getraenke({ edit }: { edit: boolean }) {
                   onClick={async () => {
                     setError(null);
                     try {
-                      const r = await api.post<{ text: string }>(`${CH}/getraenke`, { prod_key: f.prod_key || null, text: f.text, menge: Number(f.menge.replace(',', '.')), preis: Number(f.preis.replace(',', '.')), ab: f.ab });
+                      const r = await api.post<{ text: string }>(`${CH}/getraenke`, { prod_key: f.prod_key || null, text: f.text, menge: (zahlLesen(f.menge) ?? 0), preis: (zahlLesen(f.preis) ?? 0), ab: f.ab });
                       toast(r.text, 5000); laden();
                     } catch (e) { setError((e as Error).message); }
                   }}>{f.prod_key ? 'Preis ab Datum speichern' : 'Getränk anlegen'}</Button>

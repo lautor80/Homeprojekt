@@ -3,6 +3,7 @@ import { Button, CheckBox, Input, Label, MessageStrip, ObjectStatus, Text } from
 import { api } from '@core/api';
 import { toast } from '@core/toast';
 import { TCO } from '../util';
+import { eur as euro } from '@core/zahlen';
 
 /**
  * Vereinskalender – Bausteine des Veranstaltungsdialogs:
@@ -11,7 +12,6 @@ import { TCO } from '../util';
  *  - Gebuehren: Stand der Teilnahmegebühren; mit dem Recht der Sollstellung als Forderungen stellen und zurücknehmen.
  */
 const K = `${TCO}/kalender`;
-const euro = (v: number) => `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
 interface Aufgabe { id: number; titel: string; zeit: string | null; anzahl: number; besetzt: number; namen: string[]; ich: boolean; helfer: { adrnr: string; name: string }[] }
 interface HelferDaten { aufgaben: Aufgabe[]; pflege: boolean; mitglied: boolean }

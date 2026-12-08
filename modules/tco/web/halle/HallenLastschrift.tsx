@@ -14,6 +14,7 @@ import { einstellungLink } from '@core/einstellungen';
 import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
 import { heute } from '@core/datum';
+import { zahlLesen } from '@core/zahlen';
 
 const L = `${TCO}/halle/lastschrift`;
 type State = 'None' | 'Information' | 'Critical' | 'Positive' | 'Negative';
@@ -110,7 +111,7 @@ function Einstellungen({ cfg, onGespeichert }: { cfg: Cfg; onGespeichert: () => 
   async function speichern() {
     setBusy(true); setError(null);
     try {
-      const g = gebuehr.trim() ? Number(gebuehr.replace(',', '.')) : null;
+      const g = gebuehr.trim() ? (zahlLesen(gebuehr) ?? 0) : null;
       toast((await api.put<{ text: string }>(`${L}/cfg`, { ...c, gebuehr: g })).text, 6000);
       onGespeichert();
     } catch (e) { setError(fehlerText(e)); } finally { setBusy(false); }

@@ -20,6 +20,7 @@ import { lkText, MODUS_TEXT, STATUS_TEXT, T, vollname, type LiveDaten, type Teil
 import { MODUS_UI } from './modi';
 import { STATUS_STATE, TurnierStammDialog } from './Turniere';
 import { portalAdresse } from '@core/branding';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Detailseite eines Turniers (/tco/turniere/:id): Kopf mit Status und Statuswechsel, öffentliche Links, Reiter
@@ -271,7 +272,7 @@ function TeilnehmerReiter({ detail, darfPflegen, reload }: { detail: Detail; dar
   );
 }
 
-const zahlOderNull = (v: string) => (v.trim() ? Number(v.trim().replace(',', '.')) : null);
+const zahlOderNull = (v: string) => (v.trim() ? (zahlLesen(v.trim()) ?? 0) : null);
 
 function TeilnehmerDialog({ turnierId, tn, vorlage, onClose, onGespeichert }: {
   turnierId: number; tn?: Teilnehmer; vorlage?: Vorlage; onClose: () => void; onGespeichert: (text: string) => void;

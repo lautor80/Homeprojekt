@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Button, ObjectStatus } from '@ui5/webcomponents-react';
 import { toast } from '@core/toast';
 import type { Fund, Stufe, Typ } from '../server/typen';
+import { zahlEingabe, zahlLesen } from '@core/zahlen';
 
 export const W = '/api/m/wca';
 
@@ -28,12 +29,10 @@ export const wtm = (iso: string | null | undefined) => (iso ? `${wt(iso)} ${tm(i
 export const arbeitstageText = (tage: number[] | null | undefined) => (tage?.length ? [...tage].sort().map((t) => WT[t]).join(', ') : '');
 /** Zahl aus einer Eingabe mit Komma oder Punkt; leer → null */
 export function eingabeZahl(s: string): number | null {
-  const t = s.trim();
-  if (!t) return null;
-  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
-  return Number.isFinite(n) ? n : null;
+  const n = zahlLesen(s);   // gemeinsame Regel (@core/zahlen)
+  return n === null || Number.isNaN(n) ? null : n;
 }
-export const zahlEingabe = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
+export { zahlEingabe };
 
 // ---------------------------------------------------------------------------------------------- Stufen, Typen
 

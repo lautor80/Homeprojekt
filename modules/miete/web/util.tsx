@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import { DatePicker, Input, Option, Select } from '@ui5/webcomponents-react';
 import { heute } from '@core/datum';
 import { FieldBox } from '@core/components/FormFields';
+import { betragText, eur, zahlEingabe, zahlOder0 } from '@core/zahlen';
 
 export const M = '/api/m/miete';
 
-export const betrag = (v: number | null | undefined) => (v ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const eur = (v: number | null | undefined) => `${betrag(v)} €`;
+/** Beträge und Zahlen – aus dem Kern (@core/zahlen) */
+export { betragText as betrag, eur, zahlOder0 as zahl, zahlEingabe as zahlText };
 export function dat(iso: string | null | undefined): string {
   if (!iso) return '';
   const [y, m, d] = iso.slice(0, 10).split('-');
@@ -15,13 +16,6 @@ export function dat(iso: string | null | undefined): string {
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 export const monatText = (iso: string) => `${MONATE[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
 export { heute };
-/** Zahl aus einer Eingabe mit Komma oder Punkt */
-export function zahl(s: string | number | null | undefined): number {
-  if (typeof s === 'number') return s;
-  const t = String(s ?? '').trim();
-  return Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t) || 0;
-}
-export const zahlText = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
 
 export type Schluessel = 'flaeche' | 'personen' | 'einheiten' | 'anteil' | 'verbrauch' | 'direkt';
 export const SCHLUESSEL: { key: Schluessel; text: string }[] = [

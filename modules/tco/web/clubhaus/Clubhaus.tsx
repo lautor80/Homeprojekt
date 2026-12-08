@@ -18,6 +18,7 @@ import { AbsatzDiagramm, EinnahmenDiagramm } from './Diagramme';
 import { Getraenke } from './Getraenke';
 import { RechnungDialog } from './RechnungDialog';
 import { Zuordnungen } from './Zuordnungen';
+import { zahlLesen } from '@core/zahlen';
 
 export const CH = `${TCO}/clubhaus`;
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -274,12 +275,12 @@ export function ClubhausPaperless() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const laden = () => api.get<Init>(`${CH}/init?jahr=${new Date().getFullYear()}`).then((d) => setCfg(d.cfg)).catch((e) => setError((e as Error).message));
-  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []);  
   if (!cfg) return error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : null;
   async function sichern(c: Cfg) {
     setBusy(true); setError(null);
     try {
-      toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, reinigung: Number(String(c.reinigung).replace(',', '.')), provision: Number(String(c.provision).replace(',', '.')) })).text, 5000);
+      toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, reinigung: (zahlLesen(c.reinigung) ?? 0), provision: (zahlLesen(c.provision) ?? 0) })).text, 5000);
       await laden();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -312,7 +313,7 @@ function Einstellungen({ cfg, edit, onSaved }: { cfg: Cfg; edit: boolean; onSave
       {edit && <Toolbar design="Transparent"><ToolbarSpacer />
         <Button design="Emphasized" onClick={async () => {
           setError(null);
-          try { toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, reinigung: Number(String(c.reinigung).replace(',', '.')), provision: Number(String(c.provision).replace(',', '.')) })).text, 5000); onSaved(); }
+          try { toast((await api.put<{ text: string }>(`${CH}/cfg`, { ...c, reinigung: (zahlLesen(c.reinigung) ?? 0), provision: (zahlLesen(c.provision) ?? 0) })).text, 5000); onSaved(); }
           catch (e) { setError((e as Error).message); }
         }}>Speichern</Button>
       </Toolbar>}

@@ -134,7 +134,7 @@ export function useSperre(objekt: string, schluessel: string | null | undefined,
       }
     });
     return () => { ende = true; inaktivHoerer.delete(inaktiv); freigabe?.(); };
-  }, [objekt, schluessel, aktiv, lauf, o.von, o.bis]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [objekt, schluessel, aktiv, lauf, o.von, o.bis]);  
 
   return {
     zustand, text, inhaber,

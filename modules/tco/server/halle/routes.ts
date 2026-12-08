@@ -22,6 +22,7 @@ import {
 import {
   fensterZusammenfassen, gueltigBis, preisePruefen, PREISGRUPPEN, type PflegeFenster, type PflegeProdukt,
 } from './preis.js';
+import { zahlLesen } from '../../../../server/src/zahlen.js';
 
 export const P_HALLE = {
   display: 'tco.halle:display',
@@ -42,7 +43,7 @@ const sel = (q: unknown): Selektion => {
   return { status: s.status, druckVon: s.von || null, druckBis: s.bis || null, buchungen: s.buchungen };
 };
 /** „1,5“ → 1.5; leer → undefined */
-const dezimal = (v: unknown) => (typeof v === 'string' ? (v.trim() === '' ? undefined : Number(v.trim().replace(/\./g, (m, i, t) => (t.includes(',') ? '' : m)).replace(',', '.'))) : v);
+const dezimal = (v: unknown) => (typeof v === 'string' ? (zahlLesen(v) ?? undefined) : v);
 const w = (req: FastifyRequest): Schreiber => (fn) => change(req, fn);
 const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
 

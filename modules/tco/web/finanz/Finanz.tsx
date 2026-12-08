@@ -79,7 +79,7 @@ export function Finanz() {
     setBusy(true);
     try { setD(await api.get<Uebersicht>(`${FZ}/uebersicht?jahr=${j}`)); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
-  useEffect(() => { jahreLaden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { jahreLaden(); }, []);  
   useEffect(() => { laden(jahr); }, [jahr]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const e = d?.ergebnis;
@@ -307,7 +307,7 @@ function Monatsverlauf({ jahr, auswahl, klein }: { jahr: number; auswahl: Auswah
   useEffect(() => {
     if (!jahre.length) { setV({ verlauf: [], anfangsbestand: 0 }); return; }
     api.get<typeof v>(`${FZ}/verlauf?jahre=${jahre.join(',')}&konten=${konten.join(',')}`).then(setV).catch((e) => setError(e.message));
-  }, [jahre, konten]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [jahre, konten]);  
   const alleJahre = useMemo(() => {
     const s = new Set<number>([...(auswahl?.jahre ?? []), jahr, jahr - 1]);
     return [...s].sort((a, b) => b - a);

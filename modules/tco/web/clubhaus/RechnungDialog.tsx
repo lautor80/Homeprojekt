@@ -14,6 +14,7 @@ import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { dat, eur } from '../util';
 import { CH } from './Clubhaus';
+import { zahlLesen } from '@core/zahlen';
 
 interface Pos { produkt: string; anzahl: number; ekpreis: number; ekpreis_vor: number; pospreis: number; brutto: number }
 interface Beleg { doknr: string; titel: string; belegdatum: string | null; betrag: number; zuord_art: string; erdat: string | null }
@@ -41,7 +42,7 @@ function ZahlFeld({ wert, onSave, width = '6rem', disabled }: { wert: number; on
   const t = (n: number) => (n ? String(n).replace('.', ',') : '');
   const [v, setV] = useState(t(wert));
   useEffect(() => setV(t(wert)), [wert]);
-  const save = () => { const n = v.trim() ? Number(v.replace(',', '.')) : 0; if (Number.isFinite(n) && n !== wert) onSave(n); else setV(t(wert)); };
+  const save = () => { const n = v.trim() ? (zahlLesen(v) ?? 0) : 0; if (Number.isFinite(n) && n !== wert) onSave(n); else setV(t(wert)); };
   return <Input value={v} disabled={disabled} style={{ width }} onInput={(e) => setV(e.target.value)} onChange={save} onKeyDown={(e) => e.key === 'Enter' && save()} />;
 }
 

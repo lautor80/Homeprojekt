@@ -106,7 +106,7 @@ export function BackupPage() {
   useEffect(() => {
     // läuft schon eine Sicherung (z. B. nach Neuladen der Seite), deren Fortschritt anzeigen
     laden().then((r) => { if (r?.laufend && r.laufend.art === 'sicherung') abwarten(r.laufend.id, setJob).then(() => laden()).catch(() => undefined); });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);  
 
   async function erstellen() {
     setBusy(true); setError(null);

@@ -9,6 +9,7 @@ import { abgleichen, namensTeile, type VorhandeneBuchung } from './abgleich.js';
 import { lsKonfigLesen, rueckKandidaten, rueckPositionen, rueckZuUmsatz } from '../halle/lastschrift.js';
 import { ERLOES_STANDARD, positionenLesen, rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
 import { kontierungsVorschlag } from './vorbelegung.js';
+import { betragLesen as betrag } from '../../../../server/src/zahlen.js';
 
 /** Bankimport (BANK_FILE_READ, BANK_MATCH_EXISTING, BANK_PROPOSE_ACCOUNTS, BANK_PROPOSE_DOCS) */
 
@@ -53,12 +54,8 @@ const datum = (s: string) => {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 };
 export function betragLesen(s: string): number {
-  let t = s.replace(/[€\s+]/g, '').trim();
-  if (!t) return 0;
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  else if (!/^-?\d+(\.\d{1,2})?$/.test(t)) t = t.replace(/\./g, '');
-  const n = Number(t);
-  return Number.isFinite(n) ? runden(n) : 0;
+  const n = betrag(s);   // gemeinsame Regel (server/src/zahlen.ts)
+  return n === null || Number.isNaN(n) ? 0 : n;
 }
 
 /** „Name Verwendungszweck“ ohne technische SEPA-Anhänge (BANK_SHORT_TEXT) */

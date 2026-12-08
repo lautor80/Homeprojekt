@@ -10,6 +10,7 @@ import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import { GS, menge, type Gutschein } from './typen';
 import '../haushalt/haushalt.css';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Mein Bereich → Meine Gutscheine: Guthaben aus Gutscheinen und Zehnerkarten sehen und einen Gutschein mit dem Code einlösen.
@@ -42,7 +43,7 @@ export function MeineGutscheine() {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const ueberweisungZeigen = (id: number) => api.get<Ueberweisung>(`${GS}/meine/${id}/ueberweisung`).then(setUeb).catch((e) => setError((e as Error).message));
-  const wertZahl = Number(kauf.wert.replace(',', '.'));
+  const wertZahl = (zahlLesen(kauf.wert) ?? 0);
   const wertOk = kauf.art === 'STUNDEN' || (angebot ? Number.isInteger(wertZahl) && wertZahl >= angebot.gutschein_min && wertZahl <= angebot.gutschein_max : false);
   useEffect(() => { api.get<Daten>(`${GS}/meine`).then(setD).catch((e) => setError((e as Error).message)); }, []);
   async function einloesen() {

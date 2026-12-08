@@ -13,13 +13,8 @@ export const dat = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10
 
 export const zeit = (t: string | null | undefined) => (t ? t.slice(0, 5) : '');
 
-export function zahl(v: number, nk = 2): string {
-  return new Intl.NumberFormat('de-DE', { minimumFractionDigits: nk, maximumFractionDigits: nk }).format(v);
-}
-
-export const eur = (v: number) => `${zahl(v)} €`;
-
-export const runden = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+/** Zahlen und Beträge – aus dem Kern (server/src/zahlen.ts) */
+export { eur, runden, zahlText as zahl } from '../../../server/src/zahlen.js';
 
 export const WOCHENTAGE = ['SONNTAG', 'MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG'] as const;
 export const WOCHENTAG_TEXT: Record<string, string> = {

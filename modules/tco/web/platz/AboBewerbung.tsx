@@ -50,7 +50,7 @@ export function AboBewerbung() {
       setPlatz((p) => p ?? x.plaetze[0]?.id ?? null);
     } catch (e) { setFehler((e as Error).message); }
   };
-  useEffect(() => { laden(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []);  
 
   const tun = async (fn: () => Promise<{ text?: string }>) => {
     setBusy(true); setFehler(null);

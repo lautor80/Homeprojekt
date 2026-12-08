@@ -8,6 +8,7 @@ import { api } from '@core/api';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { H, RG_STATUS, eur } from './util';
 import { anteileVerteilen } from '../server/halle/spieltag-anteile';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Rechnungen ohne Hallenbuchung (z. B. „Teilnahme Winterhallenrunde“): eine Position, je Person eine Rechnung.
@@ -36,7 +37,7 @@ interface Zeile {
 }
 /** bestehende Rechnung einer Person */
 interface PersonRechnung { rgnr: string; status: string; betrag: number; angelegt_am: string | null; versendet: string | null; aenderbar: boolean }
-const zahl = (v: string) => Number(v.replace(/\./g, (m, i, t: string) => (t.includes(',') ? '' : m)).replace(',', '.'));
+const zahl = (v: string) => zahlLesen(v) ?? 0;
 
 let lfd = 0;
 const zeileAus = (t: Treffer): Zeile => ({
@@ -102,8 +103,8 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   const sonstiges = istSonstigesProdukt(pos.prod_key);
   const preisFrei = frei || sonstiges;
   const produkt = produkte.find((p) => p.prod_key === pos.prod_key);
-  const einzel = preisFrei ? Number(pos.preis.replace(',', '.')) : produkt?.preis ?? 0;
-  const menge = Number(pos.menge.replace(',', '.')) || 0;
+  const einzel = preisFrei ? (zahlLesen(pos.preis) ?? 0) : produkt?.preis ?? 0;
+  const menge = (zahlLesen(pos.menge) || 0);
   const aktiv = zeilen.filter((z) => z.wahl !== 'AUS');
   const fehlerNeu = aktiv.some((z) => z.wahl === 'NEU' && !z.nachname.trim());
   // Beträge je Person: fester Preis × Menge oder Anteil am Gesamtbetrag; manuell geänderte Beträge zählen vorab

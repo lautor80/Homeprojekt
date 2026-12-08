@@ -8,6 +8,7 @@ import {
   anlageLesen, anlageLoeschen, anlagenLesen, anlageSpeichern, initialbestandAnlegen, monateErstjahr, spiegelBerechnen, wertentwicklung,
 } from './anlagen.js';
 import { abschlussAblegen, abschlussPdf, abschlussTitel, type Teile } from './pdf.js';
+import { zahlLesen as zahl } from '../../../../server/src/zahlen.js';
 
 /** Jahresabschluss: Einnahmen-Ausgaben-Rechnung, Vermögensübersicht, Anlagevermögen (Port von Z2UI5_CL_TCO_JAHRESABSCHLUSS) */
 export const P_ABSCHLUSS = { display: 'tco.abschluss:display', edit: 'tco.abschluss:edit' };
@@ -20,11 +21,7 @@ const teileSchema = z.object({ jahr, ear: flag, steuer: flag, anlagen: flag });
 const teile = (q: z.infer<typeof teileSchema>): Teile => ({ ear: q.ear, steuer: q.steuer, anlagen: q.anlagen });
 
 /** Betrag aus Zahl oder deutscher Schreibweise („1.234,56“) – ungültig → NaN, wird in der Prüfung abgewiesen */
-const zahlLesen = (v: number | string): number => {
-  if (typeof v === 'number') return v;
-  const s = v.trim();
-  return s.includes(',') ? Number(s.replace(/\./g, '').replace(',', '.')) : Number(s);
-};
+const zahlLesen = (v: number | string): number => zahl(v) ?? NaN;
 
 const anlageSchema = z.object({
   anlnr: z.coerce.number().int().positive().nullish(),

@@ -76,7 +76,7 @@ export function ErgebnisDialog({ offen, spiel, namenA, namenB, art, liga, onSpei
     setSieger(spiel.sieger === 'a' || spiel.sieger === 'b' ? spiel.sieger : null);
     setFehler(null);
     setBusy(false);
-  }, [offen, spiel.id]); // eslint-disable-line react-hooks/exhaustive-deps — nur beim Öffnen bzw. für ein anderes Spiel
+  }, [offen, spiel.id]); // eslint-disable-line react-hooks/exhaustive-deps -- nur beim Öffnen bzw. für ein anderes Spiel
 
   // Live-Prüfung → fertige Eingabe oder Hinweis
   let eingabe: ErgebnisEingabeWeb | null = null;

@@ -14,6 +14,7 @@ import { Section } from '@core/components/Section';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { TCO, dat, eur } from '../util';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Produkte pflegen (Einstellungen → Produkte): alle Produkte mit Preisen je Zeitraum, Gästepreis und Erlöskonto.
@@ -32,7 +33,7 @@ type Modus = { art: 'aendern' | 'preis' | 'beenden'; z: Zeile } | { art: 'neu'; 
 const zelle = { padding: '0.3rem 0.5rem', verticalAlign: 'middle' } as const;
 const kopf = { ...zelle, textAlign: 'left', whiteSpace: 'nowrap', borderBottom: '1px solid var(--sapList_BorderColor)' } as const;
 const heute = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).slice(0, 10);
-const zahl = (s: string) => (s.trim() === '' ? null : Number(s.replace(/\./g, '').replace(',', '.')));
+const zahl = (s: string) => (s.trim() === '' ? null : (zahlLesen(s) ?? 0));
 const zahlText = (v: number | null) => (v == null ? '' : String(v).replace('.', ','));
 
 /** Adresse einer Sicht – für „Preise pflegen“ in den Fach-Apps; die Namen stehen in SICHTEN */

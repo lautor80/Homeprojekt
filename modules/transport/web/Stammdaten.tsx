@@ -17,6 +17,7 @@ import { SperrHinweis, useSperre } from '@core/sperre';
 import { T, type Werte } from './util';
 import { AblageFlaeche } from '@core/ablage';
 import { heute as tagHeute } from '@core/datum';
+import { zahlLesen } from '@core/zahlen';
 
 interface Firma {
   name: string; strasse: string; plz: string; ort: string; land: string; ustid: string; steuernr: string; kontakt: string;
@@ -208,7 +209,7 @@ function ProdukteTab() {
                       <td style={{ padding: '0.25rem 0.5rem' }}>
                         <Input style={{ width: '100%', textAlign: 'right' }} value={p.preis.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                readonly={!sperre.eigen} icon={<Text style={{ padding: '0 0.5rem' }}>EUR</Text>}
-                               onChange={(e) => set(i, 'preis', Number(e.target.value.replace(/\./g, '').replace(',', '.')) || 0)} />
+                               onChange={(e) => set(i, 'preis', (zahlLesen(e.target.value) || 0))} />
                       </td>
                       <td style={{ padding: '0.25rem 0.5rem' }}>
                         <DatePicker style={{ width: '100%' }} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" placeholder="unbegrenzt"

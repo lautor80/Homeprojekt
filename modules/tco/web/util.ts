@@ -1,9 +1,8 @@
 export const TCO = '/api/m/tco';
 export const H = `${TCO}/halle`;
 
-export const betrag = (v: number | null | undefined) =>
-  (v ?? 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const eur = (v: number | null | undefined) => `${betrag(v)} €`;
+/** Beträge: 1.234,56 bzw. 1.234,56 € – aus dem Kern (@core/zahlen) */
+export { betragText as betrag, eur } from '@core/zahlen';
 
 export function dat(iso: string | null | undefined): string {
   if (!iso) return '';
