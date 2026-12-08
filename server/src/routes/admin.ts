@@ -46,6 +46,7 @@ export async function adminRoutes(app: FastifyInstance) {
       select u.id, u.username, u.display_name as "displayName", u.email, u.active,
              u.must_change_password as "mustChangePassword", u.last_login_at as "lastLoginAt",
              u.created_at as "createdAt",
+             exists(select 1 from core.zwei_faktor z where z.user_id = u.id and z.aktiv_seit is not null) as "zweiFaktor",
              coalesce(array_agg(ur.role_id order by ur.role_id) filter (where ur.role_id is not null), '{}') as roles
         from core.users u left join core.user_roles ur on ur.user_id = u.id
        group by u.id

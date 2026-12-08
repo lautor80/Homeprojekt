@@ -6,6 +6,7 @@ import { auftragAblegen } from '../auftragAblage';
 import { ordnerMoeglich, ordnerStatus } from '../ordner';
 import type { BelegProfil, BelegVorschlag } from './typen';
 import type { BelegQuelle } from './vormerkung';
+import { dateiLesen } from '@core/datei';
 
 /**
  * Auftrag aus Beleg: Aufrufe des Servers (docs/euroflex-belegerfassung.md) und das Anhängen des Belegs an den neuen Auftrag.
@@ -28,12 +29,7 @@ export const KEIN_FRACHTAUFTRAG = 'Der Beleg sieht nicht nach einem Frachtauftra
 export const istBelegDatei = (f: { name: string; type?: string | null }) =>
   /\.(pdf|png|jpe?g)$/i.test(f.name) || ['application/pdf', 'image/png', 'image/jpeg'].includes((f.type ?? '').toLowerCase());
 
-const lesen = (f: File) => new Promise<string>((ok, err) => {
-  const r = new FileReader();
-  r.onload = () => ok(String(r.result));
-  r.onerror = () => err(r.error ?? new Error('Die Datei ließ sich nicht lesen.'));
-  r.readAsDataURL(f);
-});
+const lesen = dateiLesen;
 
 /** hochgeladene Datei lesen lassen (nichts wird gespeichert) */
 export async function belegErkennen(datei: File): Promise<BelegVorschlag> {

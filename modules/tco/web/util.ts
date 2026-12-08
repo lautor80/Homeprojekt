@@ -20,14 +20,8 @@ export const RG_STATE: Record<string, 'None' | 'Information' | 'Positive' | 'Cri
   '1': 'Information', '2': 'None', '3': 'Critical', '4': 'Positive', '5': 'Critical', '6': 'Negative',
 };
 
-export function dateiLesen(f: File): Promise<string> {
-  return new Promise((ok, err) => {
-    const r = new FileReader();
-    r.onload = () => ok(String(r.result));
-    r.onerror = () => err(r.error);
-    r.readAsDataURL(f);
-  });
-}
+/** Datei als Data-URL – aus dem Kern (@core/datei) */
+export { dateiLesen } from '@core/datei';
 
 export interface Kontakt {
   adrnr: string; anrede: string; vorname: string; nachname: string; strasse: string; plz: string; ort: string;

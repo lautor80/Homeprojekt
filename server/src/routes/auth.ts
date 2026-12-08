@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { sql, withChange, type Tx } from '../db.js';
 import {
@@ -11,6 +11,7 @@ import { schalterZustand } from '../funktionsschalter.js';
 import { kennwortLinkSenden, tokenLesen } from '../kennwort.js';
 import { proxyOhneVertrauen, Zaehler } from '../sicherheit.js';
 import { config } from '../config.js';
+import { anmeldecodePruefen, vorgangAnlegen, vorgangBeenden, vorgangLesen, zweiFaktorAktiv } from './zweifaktor.js';
 
 // Schutz gegen Passwort-Raten: max. 10 Fehlversuche je Benutzer/IP und 30 je IP (über alle Benutzernamen – Durchprobieren
 // vieler Konten mit einem Kennwort) in 15 Minuten. Bewusst keine Sperre je Konto über alle IPs: damit ließe sich jedes
@@ -27,6 +28,12 @@ const vergessenZaehlen = (key: string, max: number): boolean => vergessen.zaehle
 let proxyGemeldet = false;
 let leerHash: Promise<string> | null = null;
 const scheinPruefung = async (pw: string) => { await verifyPassword(await (leerHash ??= hashPassword('kein-konto-' + Math.random())), pw); return false; };
+
+async function anmeldungAbschliessen(req: FastifyRequest, reply: FastifyReply, userId: string) {
+  await sql`update core.users set last_login_at = now() where id = ${userId}`;
+  await createSession(req, reply, userId);
+  await loginErfassen(userId).catch((e) => req.log.warn(e, 'Nutzungsstatistik'));
+}
 
 export async function authRoutes(app: FastifyInstance) {
   app.post('/api/auth/login', async (req, reply) => {
@@ -56,12 +63,33 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.code(401).send({ message: 'Benutzername oder Passwort falsch.' });
     }
     failures.loeschen(key);
-    await sql`update core.users set last_login_at = now() where id = ${u.id}`;
     // übernommenes EP3-Kennwort: jetzt im aktuellen Verfahren speichern
     if (istAltesHashformat(u.password_hash)) await sql`update core.users set password_hash = ${await hashPassword(body.password)} where id = ${u.id}`;
-    await createSession(req, reply, u.id);
-    await loginErfassen(u.id).catch((e) => req.log.warn(e, 'Nutzungsstatistik'));
+    // Zwei-Faktor-Anmeldung eingerichtet: erst nach dem Code aus der App (bzw. einem Notfallcode) gibt es eine Sitzung
+    if (await zweiFaktorAktiv(u.id)) return { zweiterFaktor: true, vorgang: vorgangAnlegen(u.id) };
+    await anmeldungAbschliessen(req, reply, u.id);
     return { ok: true };
+  });
+
+  /** Anmeldung, Schritt 2 (nur mit Zwei-Faktor-Anmeldung): Code aus der App oder Notfallcode */
+  app.post('/api/auth/login/code', async (req, reply) => {
+    const b = z.object({ vorgang: z.string().min(10).max(100), code: z.string().trim().min(1).max(20) }).parse(req.body);
+    const ipKey = `2fa|${req.ip}`;
+    const ipZaehlt = !proxyOhneVertrauen(config.trustProxy, req.headers);
+    if (ipZaehlt && failures.voll(ipKey, MAX_JE_IP)) {
+      return reply.code(429).send({ message: 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.' });
+    }
+    const userId = vorgangLesen(b.vorgang);
+    if (!userId) return reply.code(401).send({ message: 'Die Anmeldung ist abgelaufen oder es gab zu viele Fehlversuche. Bitte erneut mit Kennwort anmelden.', code: 'NEU_ANMELDEN' });
+    const art = await anmeldecodePruefen(userId, b.code);
+    if (!art) {
+      if (ipZaehlt) failures.zaehlen(ipKey);
+      return reply.code(401).send({ message: 'Der Code stimmt nicht.' });
+    }
+    vorgangBeenden(b.vorgang);
+    await anmeldungAbschliessen(req, reply, userId);
+    if (art === 'notfall') req.log.info({ user: userId }, 'Anmeldung mit Notfallcode');
+    return { ok: true, notfallcode: art === 'notfall' };
   });
 
   app.post('/api/auth/logout', async (req, reply) => {

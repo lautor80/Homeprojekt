@@ -8,6 +8,7 @@ import { AblageFlaeche } from '@core/ablage';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { Section } from '@core/components/Section';
 import { T } from './util';
+import { dateiLesen } from '@core/datei';
 
 /**
  * Stammdaten → Datenimport (#121): CSV-Exporte aus SAP einlesen, prüfen und übernehmen.
@@ -16,14 +17,7 @@ import { T } from './util';
 interface ImpStatus { key: string; datei: string; tabelle: string; status: string; state: 'None' | 'Positive' | 'Negative' | 'Critical'; anzahl: number | null; neu: number | null; hinweis: string }
 interface Datei { name: string; data: string }
 
-function readBase64(f: File): Promise<string> {
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(String(r.result));
-    r.onerror = rej;
-    r.readAsDataURL(f);
-  });
-}
+const readBase64 = dateiLesen;
 
 export function Datenimport({ onDone }: { onDone?: () => void }) {
   const [files, setFiles] = useState<Datei[]>([]);

@@ -10,6 +10,10 @@ updates:
       time: "06:00"
       timezone: Europe/Berlin
     open-pull-requests-limit: 5
+    # Laufzeit bleibt Node 22 (engines, Dockerfile) – Typen für eine neuere Node-Version passen nicht dazu
+    ignore:
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       klein:
         update-types: [minor, patch]
@@ -24,3 +28,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # Node-Hauptversion bewusst wechseln (eigener PR mit Test), nicht automatisch
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]

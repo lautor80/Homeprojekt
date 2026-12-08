@@ -17,6 +17,7 @@ import { heute } from '../../datum';
 import {
   SAISONS, SAISON_NAME, SAISON_VORGABE, auftritt, saisonEinstellung, tagAnzeige, tagAusEingabe, type SaisonEinstellung,
 } from '../../saison';
+import { dateiLesen } from '../../datei';
 
 /**
  * Kapitel „Portal“ der App Einstellungen (#232, E1): Allgemein (Name, Anschrift, Portal-Adresse) und Erscheinungsbild
@@ -24,14 +25,7 @@ import {
  */
 type S = Record<string, string | null>;
 
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = reject;
-    r.readAsDataURL(file);
-  });
-}
+const readAsDataUrl = dateiLesen;
 
 /** Laden, Sperren und Sichern einer festen Liste von Einstellungen */
 function useEinstellungen(schluessel: readonly string[], wert: (s: S) => Record<string, string | null | undefined>) {
