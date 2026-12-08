@@ -104,8 +104,10 @@ export async function schrittMails(ids: number[], anlass: Anlass, von: Wer, log:
         if (anlass === 'ERINNERUNG') await tx`update tco.vs_schritte set erinnert_am = current_date where id = ${id}`;
         const [s] = await tx`select thema_id, titel from tco.vs_schritte where id = ${id}`;
         const was = anlass === 'ZUGEWIESEN' ? 'Benachrichtigung' : anlass === 'ERINNERUNG' ? `Erinnerung${d.cc ? ' (Kopie an den Betreuer)' : ''}` : 'Meldung „erledigt“';
-        await anmerkungAnlegen(tx, { thema_id: Number(s.thema_id), schritt_id: anlass === 'ERLEDIGT' ? null : id, art: 'SYSTEM', sichtbarkeit: anlass === 'ERLEDIGT' ? 'INTERN' : 'GETEILT',
-          text: `${was} zum Schritt „${s.titel}“ per E-Mail an ${d.an}`, weg: 'SYSTEM' }, von);
+        // Mit Schrittbezug zeigt der Verlauf den Schritt schon in der Kopfzeile – dann den Titel nicht im Text wiederholen
+        const zumSchritt = anlass === 'ERLEDIGT';
+        await anmerkungAnlegen(tx, { thema_id: Number(s.thema_id), schritt_id: zumSchritt ? null : id, art: 'SYSTEM', sichtbarkeit: zumSchritt ? 'INTERN' : 'GETEILT',
+          text: `${was}${zumSchritt ? ` zum Schritt „${s.titel}“` : ''} per E-Mail an ${d.an}`, weg: 'SYSTEM' }, von);
       });
     } catch (e) {
       log.warn({ schritt: id, err: (e as Error).message }, 'Vorstandssitzungen: E-Mail zum Schritt nicht gesendet');

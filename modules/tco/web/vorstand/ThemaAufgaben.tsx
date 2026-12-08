@@ -113,7 +113,8 @@ export function AnmerkungenVerlauf({ themaId, anmerkungen, pruefung, schritte, s
                 ? <Icon name="locked" className="portal-vs__anm-icon" accessibleName="intern" title="intern – nur Vorstand" />
                 : <Icon name="group" className="portal-vs__anm-icon" accessibleName="geteilt" title="mit Helfern geteilt" />}
               {WEG_TEXT[a.weg] && <ObjectStatus state="Information">{WEG_TEXT[a.weg]}</ObjectStatus>}
-              {a.schritt_titel && <span className="portal-muted">· Schritt „{a.schritt_titel}“</span>}
+              {/* Schrittbezug nur, wenn der Text den Schritt nicht ohnehin nennt (ältere Systemeinträge, Statuswechsel …) */}
+              {a.schritt_titel && !a.text.includes(`„${a.schritt_titel}“`) && <span className="portal-muted">· Schritt „{a.schritt_titel}“</span>}
               {a.art === 'KORREKTUR' && zu && <span className="portal-muted">· Korrektur zu {zu.erstellt_von}, {zeitpunkt(zu.erstellt_am)}</span>}
               {a.art === 'RUECKNAHME' && zu && <span className="portal-muted">· nimmt zurück: Eintrag vom {zeitpunkt(zu.erstellt_am)}</span>}
               {a.zurueckgenommen && <ObjectStatus state="Critical">zurückgenommen</ObjectStatus>}
