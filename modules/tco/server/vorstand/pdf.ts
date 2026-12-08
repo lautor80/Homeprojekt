@@ -4,7 +4,7 @@ import type { Db, Verein } from '../verein.js';
 import { Abschlussdruck } from '../abschluss/pdf.js';
 import { sitzungLesen, type SitzungDetail } from './logik.js';
 import { abstimmungText, ART_TEXT, istGv, verlaufKurz } from './regeln.js';
-import { textLesen, type Farbe, type Stueck } from './format.js';
+import { gliederungVon, textLesen, type Farbe, type Stueck } from './format.js';
 
 /**
  * Protokoll einer Vorstandssitzung bzw. Generalversammlung als PDF – im Layout der übrigen Vereinsdrucke (Kopfband, Karten, Folgekopf, Fußzeile).
@@ -39,8 +39,12 @@ class Protokolldruck extends Abschlussdruck {
     const size = o.size ?? 8.5, x0 = LEFT + (o.einzug ?? 0), breite = 172 - (o.einzug ?? 0), farbe = o.color ?? C.ink;
     textLesen(text).forEach((b, i) => {
       if (i > 0) this.y += size * 0.25;
-      if (b.art === 'absatz') for (const z of b.zeilen) this.zeileDrucken(z, x0, breite, size, farbe, !!o.bold);
-      else b.punkte.forEach((z, k) => this.zeileDrucken(z, x0 + 5, breite - 5, size, farbe, !!o.bold, { text: b.nummeriert ? `${b.start + k}.` : '•', x: x0 + 1 }));
+      if (b.art === 'absatz') b.zeilen.forEach((z, k) => { const e = (b.einzug?.[k] ?? 0) * 6; this.zeileDrucken(z, x0 + e, breite - e, size, farbe, !!o.bold); });
+      else b.punkte.forEach((z, k) => {
+        // Unterpunkte je Ebene 5 mm weiter rechts, Aufzählungszeichen • / – im Wechsel
+        const g = gliederungVon(b, k), e = g.ebene * 5;
+        this.zeileDrucken(z, x0 + 5 + e, breite - 5 - e, size, farbe, !!o.bold, { text: g.nummeriert ? `${g.nr}.` : g.ebene % 2 ? '–' : '•', x: x0 + 1 + e });
+      });
     });
   }
 

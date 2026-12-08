@@ -5,6 +5,8 @@
  *   **fett** · *kursiv* (auch _kursiv_) · ~~durchgestrichen~~ · [Bezeichnung](https://…) · https://… (wird von selbst
  *   zur Verknüpfung) · Zeilen mit „- “ oder „* “ = Aufzählung · „1. “ = nummerierte Liste. Leerzeilen trennen Absätze.
  *   Farbe: {rot}…{/rot}, {orange}…{/orange}, {gruen}…{/gruen}, {blau}…{/blau} · ==markiert== (gelber Hintergrund).
+ *   Einrücken: Listenpunkte mit zwei Leerzeichen je Ebene vor dem Zeichen („  - Unterpunkt“), Textzeilen mit einem
+ *   Tabulator je Stufe am Zeilenanfang.
  * Verknüpfungen nur mit http(s) und mailto – alles andere bleibt Text. Kein HTML: Die Oberfläche baut daraus Elemente.
  */
 
@@ -12,9 +14,15 @@ export const FARBEN = ['rot', 'orange', 'gruen', 'blau'] as const;
 export type Farbe = typeof FARBEN[number];
 export const FARBE_TEXT: Record<Farbe, string> = { rot: 'Rot', orange: 'Orange', gruen: 'Grün', blau: 'Blau' };
 export interface Stueck { text: string; fett?: boolean; kursiv?: boolean; durch?: boolean; href?: string; farbe?: Farbe; markiert?: boolean }
+/** Ebene eines Listenpunkts (0 = oberste), Art seiner Liste und seine Nummer darin */
+export interface Gliederung { ebene: number; nummeriert: boolean; nr: number }
+/** einzug (je Zeile) bzw. gliederung (je Punkt) gibt es nur, wenn etwas eingerückt ist */
 export type Block =
-  | { art: 'absatz'; zeilen: Stueck[][] }
-  | { art: 'liste'; nummeriert: boolean; start: number; punkte: Stueck[][] };
+  | { art: 'absatz'; zeilen: Stueck[][]; einzug?: number[] }
+  | { art: 'liste'; nummeriert: boolean; start: number; punkte: Stueck[][]; gliederung?: Gliederung[] };
+export type ListenBlock = Extract<Block, { art: 'liste' }>;
+/** höchste Einrückstufe (Liste und Text) */
+export const EINZUG_MAX = 6;
 
 // Reihenfolge: Verknüpfung mit Bezeichnung, freie Adresse, Farbe, markiert, fett, durchgestrichen, kursiv (*…* oder _…_)
 const MUSTER = /\[([^\]\n]+)\]\(<?((?:https?:\/\/|mailto:)[^\s)>]+)>?\)|((?:https?:\/\/|www\.)[^\s<>"]*[^\s<>".,;:!?)\]'])|\{(?<farbe>rot|orange|gruen|blau)\}(?<gefaerbt>[\s\S]*?)\{\/\k<farbe>\}|==(?=\S)(?<mark>[\s\S]*?\S)==|\*\*(?=\S)([\s\S]*?\S)\*\*(?!\*)|~~(?=\S)([\s\S]*?\S)~~|\*(?=[^\s*])([\s\S]*?[^\s*])\*|(?<![\p{L}\p{N}_])_(?=\S)([\s\S]*?\S)_(?![\p{L}\p{N}_])/gu;
@@ -51,43 +59,106 @@ export function zeileLesen(text: string, stil: Stil = {}): Stueck[] {
   return out;
 }
 
-const PUNKT = /^\s{0,3}[-*•]\s+(.*)$/;
-const NUMMER = /^\s{0,3}(\d{1,3})[.)]\s+(.*)$/;
+// Gruppe 1 = Einrückung (zwei Leerzeichen bzw. ein Tabulator je Ebene)
+const PUNKT = /^([ \t]*)[-*•]\s+(.*)$/;
+const NUMMER = /^([ \t]*)(\d{1,3})[.)]\s+(.*)$/;
+/** eingerückte Fortsetzungszeile eines Listenpunkts (nur Leerzeichen; Tabulator = eingerückte Textzeile) */
+const FORTSETZUNG = /^ {2,}\S/;
+const TAB_ZEILE = /^(\t+)(.*)$/;
+const ebeneAus = (vor: string) => Math.min(EINZUG_MAX, Math.floor(vor.replace(/\t/g, '  ').length / 2));
+
+/** Listenzeile erkennen: Ebene, Art und Inhalt */
+function listenZeile(z: string): { ebene: number; nummeriert: boolean; nr: number; inhalt: string } | null {
+  const p = PUNKT.exec(z);
+  if (p) return { ebene: ebeneAus(p[1]), nummeriert: false, nr: 1, inhalt: p[2].trim() };
+  const n = NUMMER.exec(z);
+  if (n) return { ebene: ebeneAus(n[1]), nummeriert: true, nr: Number(n[2]), inhalt: n[3].trim() };
+  return null;
+}
 
 /** Text in Absätze und Listen gliedern */
 export function textLesen(text: string | null | undefined): Block[] {
-  type Roh = { art: 'absatz'; zeilen: string[] } | { art: 'liste'; nummeriert: boolean; start: number; punkte: string[] };
+  type Punkt = { inhalt: string; ebene: number; nummeriert: boolean };
+  type Roh = { art: 'absatz'; zeilen: string[]; einzug: number[] } | { art: 'liste'; nummeriert: boolean; start: number; punkte: Punkt[] };
   const roh: Roh[] = [];
   let leer = true;
   for (const z of (text ?? '').replace(/\r\n?/g, '\n').split('\n')) {
     const letzter = roh[roh.length - 1];
-    const p = PUNKT.exec(z), n = p ? null : NUMMER.exec(z);
-    if (p || n) {
-      const nummeriert = !!n, inhalt = (p ? p[1] : n![2]).trim();
-      if (!leer && letzter?.art === 'liste' && letzter.nummeriert === nummeriert) letzter.punkte.push(inhalt);
-      else roh.push({ art: 'liste', nummeriert, start: n ? Number(n[1]) : 1, punkte: [inhalt] });
+    const l = listenZeile(z);
+    if (l) {
+      const tiefe = !leer && letzter?.art === 'liste' ? letzter.punkte[letzter.punkte.length - 1].ebene + 1 : 0;
+      const ebene = Math.min(l.ebene, tiefe);       // höchstens eine Ebene tiefer als der Punkt davor
+      if (!leer && letzter?.art === 'liste' && (ebene > 0 || letzter.nummeriert === l.nummeriert)) letzter.punkte.push({ inhalt: l.inhalt, ebene, nummeriert: l.nummeriert });
+      else roh.push({ art: 'liste', nummeriert: l.nummeriert, start: l.nummeriert ? l.nr : 1, punkte: [{ inhalt: l.inhalt, ebene: 0, nummeriert: l.nummeriert }] });
       leer = false;
     } else if (!z.trim()) {
       leer = true;
-    } else if (!leer && letzter?.art === 'liste' && /^\s{2,}\S/.test(z)) {
-      letzter.punkte[letzter.punkte.length - 1] += ` ${z.trim()}`;       // eingerückte Fortsetzung eines Listenpunkts
-    } else if (!leer && letzter?.art === 'absatz') {
-      letzter.zeilen.push(z);
+    } else if (!leer && letzter?.art === 'liste' && FORTSETZUNG.test(z)) {
+      const p = letzter.punkte[letzter.punkte.length - 1];
+      p.inhalt += ` ${z.trim()}`;       // eingerückte Fortsetzung eines Listenpunkts
     } else {
-      roh.push({ art: 'absatz', zeilen: [z] });
+      const t = TAB_ZEILE.exec(z);
+      const einzug = t ? Math.min(EINZUG_MAX, t[1].length) : 0, inhalt = t ? t[2] : z;
+      if (!leer && letzter?.art === 'absatz') { letzter.zeilen.push(inhalt); letzter.einzug.push(einzug); }
+      else roh.push({ art: 'absatz', zeilen: [inhalt], einzug: [einzug] });
       leer = false;
     }
   }
-  return roh.map((b) => (b.art === 'absatz'
-    ? { art: 'absatz' as const, zeilen: b.zeilen.map((x) => zeileLesen(x)) }
-    : { art: 'liste' as const, nummeriert: b.nummeriert, start: b.start, punkte: b.punkte.map((x) => zeileLesen(x)) }));
+  return roh.map((b): Block => {
+    if (b.art === 'absatz') {
+      const block: Block = { art: 'absatz', zeilen: b.zeilen.map((x) => zeileLesen(x)) };
+      if (b.einzug.some(Boolean)) block.einzug = b.einzug;
+      return block;
+    }
+    const block: ListenBlock = { art: 'liste', nummeriert: b.nummeriert, start: b.start, punkte: b.punkte.map((p) => zeileLesen(p.inhalt)) };
+    if (b.punkte.some((p) => p.ebene > 0)) {
+      // Nummern je Ebene: Unterpunkte zählen ab 1, nach einem höheren Punkt beginnt die Unterliste neu
+      const zaehler: { nummeriert: boolean; nr: number }[] = [];
+      block.gliederung = b.punkte.map((p) => {
+        zaehler.length = Math.min(zaehler.length, p.ebene + 1);
+        const z = zaehler[p.ebene];
+        if (z && z.nummeriert === p.nummeriert) z.nr++;
+        else zaehler[p.ebene] = { nummeriert: p.nummeriert, nr: p.ebene === 0 ? b.start : 1 };
+        return { ebene: p.ebene, nummeriert: p.nummeriert, nr: zaehler[p.ebene].nr };
+      });
+    }
+    return block;
+  });
+}
+
+/** Gliederung eines Listenpunkts (auch ohne Einrückung) */
+export const gliederungVon = (b: ListenBlock, k: number): Gliederung => b.gliederung?.[k] ?? { ebene: 0, nummeriert: b.nummeriert, nr: b.start + k };
+
+/** Liste als Baum (für verschachtelte ul/ol in der Anzeige) */
+export interface Liste { nummeriert: boolean; start: number; punkte: { z: Stueck[]; unter: Liste[] }[] }
+export function listenBaum(b: ListenBlock): Liste {
+  const wurzel: Liste = { nummeriert: b.nummeriert, start: b.start, punkte: [] };
+  const pfad: Liste[] = [wurzel];
+  b.punkte.forEach((z, k) => {
+    const g = gliederungVon(b, k);
+    const e = Math.min(g.ebene, pfad.length);
+    let liste = wurzel;
+    if (e > 0) {
+      const oben = pfad[e - 1].punkte[pfad[e - 1].punkte.length - 1];
+      const u = oben.unter[oben.unter.length - 1];
+      liste = u && u === pfad[e] && u.nummeriert === g.nummeriert ? u : { nummeriert: g.nummeriert, start: g.nr, punkte: [] };
+      if (liste !== u) oben.unter.push(liste);
+    }
+    pfad[e] = liste;
+    pfad.length = e + 1;
+    liste.punkte.push({ z, unter: [] });
+  });
+  return wurzel;
 }
 
 /** Text ohne Formatzeichen (Listen, Tabellen, Suche) – Verknüpfungen als Bezeichnung */
 export function schlichterText(text: string | null | undefined): string {
   return textLesen(text).map((b) => (b.art === 'absatz'
-    ? b.zeilen.map((z) => z.map((s) => s.text).join('')).join('\n')
-    : b.punkte.map((z, i) => `${b.nummeriert ? `${b.start + i}.` : '–'} ${z.map((s) => s.text).join('')}`).join('\n'))).join('\n\n');
+    ? b.zeilen.map((z, i) => '  '.repeat(b.einzug?.[i] ?? 0) + z.map((s) => s.text).join('')).join('\n')
+    : b.punkte.map((z, i) => {
+      const g = gliederungVon(b, i);
+      return `${'  '.repeat(g.ebene)}${g.nummeriert ? `${g.nr}.` : '–'} ${z.map((s) => s.text).join('')}`;
+    }).join('\n'))).join('\n\n');
 }
 
 /** prüft eine Adresse für eine Link-Anlage: nur http(s), mit Rechnername */
@@ -108,7 +179,11 @@ export function linkPruefen(url: string): string | null {
 // weiterhin das schlichte Format oben – alte Protokolle, PDF und Import bleiben unverändert.
 
 /** Baum für den Editor: Zeilen als div, Aufzählungen als ul/ol mit li, Stile b/i/s, Verknüpfung a */
-export type Knoten = string | { tag: 'div' | 'ul' | 'ol' | 'li' | 'b' | 'i' | 's' | 'a' | 'br' | 'font' | 'span'; href?: string; start?: number; farbe?: Farbe; markiert?: boolean; kinder: Knoten[] };
+export type Knoten = string | { tag: 'div' | 'ul' | 'ol' | 'li' | 'b' | 'i' | 's' | 'a' | 'br' | 'font' | 'span'; href?: string; start?: number; farbe?: Farbe; markiert?: boolean; einzug?: number; kinder: Knoten[] };
+type Element = Exclude<Knoten, string>;
+/** Einrückung einer Textzeile im Editor: Merkmal am div (wird beim Speichern gelesen) und Abstand links */
+export const EDITOR_EINZUG_ATTR = 'data-einzug';
+export const EDITOR_EINZUG_EM = 2;
 
 /**
  * Farben im Editor: Der Browser färbt mit <font color="…"> (foreColor) bzw. markiert mit background-color (hiliteColor).
@@ -148,22 +223,39 @@ function inlineKnoten(z: Stueck[]): Knoten[] {
   });
 }
 
-/** gespeicherter Text → Editor-Baum (eine Zeile = ein div, Leerzeile = div mit br, Listenzeilen = ul/ol) */
+/** gespeicherter Text → Editor-Baum (eine Zeile = ein div, Leerzeile = div mit br, Listenzeilen = ul/ol, Unterpunkte im li) */
 export function textZuKnoten(text: string | null | undefined): Knoten[] {
   const out: Knoten[] = [];
+  /** aktuelle Liste je Ebene (leer, sobald eine Textzeile kommt) */
+  let pfad: Element[] = [];
+  const letztesLi = (liste: Element) => liste.kinder[liste.kinder.length - 1] as Element;
   for (const z of (text ?? '').replace(/\r\n?/g, '\n').split('\n')) {
-    const letzter = out[out.length - 1];
-    const p = PUNKT.exec(z), n = p ? null : NUMMER.exec(z);
-    if (p || n) {
-      const tag = n ? 'ol' : 'ul';
-      const li: Knoten = { tag: 'li', kinder: inlineKnoten(zeileLesen((p ? p[1] : n![2]).trim())) };
-      if (typeof letzter === 'object' && letzter.tag === tag) letzter.kinder.push(li);
-      else out.push(n && Number(n[1]) !== 1 ? { tag, start: Number(n[1]), kinder: [li] } : { tag, kinder: [li] });
-    } else if (typeof letzter === 'object' && (letzter.tag === 'ul' || letzter.tag === 'ol') && /^\s{2,}\S/.test(z)) {
-      const li = letzter.kinder[letzter.kinder.length - 1] as Exclude<Knoten, string>;
+    const l = listenZeile(z);
+    if (l) {
+      const tag = l.nummeriert ? 'ol' : 'ul';
+      const li: Element = { tag: 'li', kinder: inlineKnoten(zeileLesen(l.inhalt)) };
+      const e = Math.min(l.ebene, pfad.length);
+      if (e === 0) {
+        if (pfad[0]?.tag === tag) pfad[0].kinder.push(li);
+        else { pfad = [l.nummeriert && l.nr !== 1 ? { tag, start: l.nr, kinder: [li] } : { tag, kinder: [li] }]; out.push(pfad[0]); }
+        pfad.length = 1;
+      } else {
+        const oben = letztesLi(pfad[e - 1]);
+        const u = oben.kinder[oben.kinder.length - 1];
+        if (typeof u === 'object' && u === pfad[e] && u.tag === tag) u.kinder.push(li);
+        else { pfad[e] = { tag, kinder: [li] }; oben.kinder.push(pfad[e]); }
+        pfad.length = e + 1;
+      }
+    } else if (pfad.length && FORTSETZUNG.test(z)) {
+      const li = letztesLi(pfad[pfad.length - 1]);
       li.kinder.push(' ', ...inlineKnoten(zeileLesen(z.trim())));
     } else {
-      out.push({ tag: 'div', kinder: z.trim() ? inlineKnoten(zeileLesen(z)) : [{ tag: 'br', kinder: [] }] });
+      pfad = [];
+      const t = TAB_ZEILE.exec(z);
+      const einzug = t ? Math.min(EINZUG_MAX, t[1].length) : 0, inhalt = t ? t[2] : z;
+      const div: Element = { tag: 'div', kinder: inhalt.trim() ? inlineKnoten(zeileLesen(inhalt)) : [{ tag: 'br', kinder: [] }] };
+      if (einzug && inhalt.trim()) div.einzug = einzug;
+      out.push(div);
     }
   }
   // ohne Text eine leere Zeile, damit der Editor eine Schreibstelle hat
@@ -277,53 +369,64 @@ export function stueckeZuText(stuecke: Stueck[]): string {
   return out;
 }
 
-/** Editor-Inhalt → gespeicherter Text (Zeilen, Leerzeilen, Aufzählungen, Stile, Verknüpfungen) */
+/** Editor-Inhalt → gespeicherter Text (Zeilen, Leerzeilen, Einrückung, Aufzählungen, Stile, Verknüpfungen) */
 export function knotenZuText(kinder: ArrayLike<DomKnoten>): string {
   const zeilen: string[] = [];
-  const zeilenAus = (liste: ArrayLike<DomKnoten>) => {
+  const einzugAus = (n: DomKnoten) => {
+    const e = Number(n.getAttribute?.(EDITOR_EINZUG_ATTR) ?? 0);
+    return Number.isFinite(e) && e > 0 ? Math.floor(e) : 0;
+  };
+  /** Liste (ul/ol) mit ihren Unterlisten; Unterlisten stehen im li oder (so baut es der Browser) direkt in der Liste */
+  const listeAus = (n: DomKnoten, ebene: number) => {
+    const nummeriert = n.nodeName.toUpperCase() === 'OL';
+    let nr = Number(n.getAttribute?.('start') ?? 1) || 1;
+    for (const li of Array.from(n.childNodes)) {
+      if (li.nodeType !== 1) continue;
+      const name = li.nodeName.toUpperCase();
+      if (name === 'UL' || name === 'OL') { listeAus(li, Math.min(EINZUG_MAX, ebene + 1)); continue; }
+      if (name !== 'LI') { if (BLOCK.has(name)) zeilenAus([li], 0); continue; }
+      const eigen = Array.from(li.childNodes).filter((x) => !/^[UO]L$/i.test(x.nodeName));
+      const st: Stueck[] = [];
+      for (const x of eigen) stueckeAus(x, {}, st);
+      const text = stueckeZuText(st.map((x) => (x.text === '\n' ? { ...x, text: ' ' } : x))).replace(/\s+/g, ' ').trim();
+      zeilen.push(`${'  '.repeat(ebene)}${nummeriert ? `${nr}.` : '-'} ${text}`.trimEnd());
+      nr++;
+      for (const x of Array.from(li.childNodes)) if (/^[UO]L$/i.test(x.nodeName)) listeAus(x, Math.min(EINZUG_MAX, ebene + 1));
+    }
+  };
+  const zeilenAus = (liste: ArrayLike<DomKnoten>, einzug: number) => {
+    const vor = '\t'.repeat(Math.min(EINZUG_MAX, einzug));
     let lauf: Stueck[] | null = null;
-    const fertig = () => { if (lauf) { zeilen.push(stueckeZuText(lauf)); lauf = null; } };
+    const zeile = (st: Stueck[]) => { const t = stueckeZuText(st); zeilen.push(t.trim() ? vor + t : t); };
+    const fertig = () => { if (lauf) { zeile(lauf); lauf = null; } };
     const alle = Array.from(liste);
     alle.forEach((n, i) => {
       const name = n.nodeType === 1 ? n.nodeName.toUpperCase() : '';
       if (BLOCK.has(name)) {
         fertig();
         const vorher = zeilen.length;
-        zeilenAus(n.childNodes);
+        zeilenAus(n.childNodes, einzug + einzugAus(n) + (name === 'BLOCKQUOTE' ? 1 : 0));
         if (zeilen.length === vorher) zeilen.push('');
       } else if (name === 'UL' || name === 'OL') {
         fertig();
-        const start = Number(n.getAttribute?.('start') ?? 1) || 1;
-        let nr = start;
-        for (const li of Array.from(n.childNodes)) {
-          if (li.nodeType !== 1) continue;
-          if (li.nodeName.toUpperCase() !== 'LI') { if (BLOCK.has(li.nodeName.toUpperCase()) || /^[UO]L$/i.test(li.nodeName)) zeilenAus([li]); continue; }
-          // verschachtelte Listen im Punkt werden zu eigenen Punkten
-          const eigen = Array.from(li.childNodes).filter((x) => !/^[UO]L$/i.test(x.nodeName));
-          const st: Stueck[] = [];
-          for (const x of eigen) stueckeAus(x, {}, st);
-          const text = stueckeZuText(st.map((x) => (x.text === '\n' ? { ...x, text: ' ' } : x))).replace(/\s+/g, ' ').trim();
-          zeilen.push(`${name === 'OL' ? `${nr}.` : '-'} ${text}`.trimEnd());
-          nr++;
-          for (const x of Array.from(li.childNodes)) if (/^[UO]L$/i.test(x.nodeName)) zeilenAus([x]);
-        }
+        listeAus(n, 0);
       } else if (name === 'BR') {
         // abschließendes br in einer Zeile ist nur Platzhalter des Browsers
         if (i === alle.length - 1 && lauf) fertig();
-        else { zeilen.push(lauf ? stueckeZuText(lauf) : ''); lauf = null; }
+        else { zeile(lauf ?? []); lauf = null; }
       } else {
         const st: Stueck[] = [];
         stueckeAus(n, {}, st);
         // br innerhalb von Stil-Tags trennt Zeilen
         for (const x of st) {
-          if (x.text === '\n') { zeilen.push(stueckeZuText(lauf ?? [])); lauf = []; continue; }
+          if (x.text === '\n') { zeile(lauf ?? []); lauf = []; continue; }
           (lauf ??= []).push(x);
         }
       }
     });
     fertig();
   };
-  zeilenAus(kinder);
+  zeilenAus(kinder, 0);
   while (zeilen.length && !zeilen[zeilen.length - 1].trim()) zeilen.pop();
   return zeilen.map((z) => z.replace(/\s+$/, '')).join('\n');
 }
