@@ -12,7 +12,7 @@ import { ResponsiveTable, useKlein } from '@core/components/ResponsiveTable';
 import { useFunktion } from '@core/session';
 import { TCO, dat, eur } from '../util';
 import { BalkenDiagramm, ErgebnisDiagramm, VerlaufDiagramm } from './Diagramme';
-import { FolienEcke, type ZurFolieInfo } from '../vorstand/ZurFolie';
+import { FolienEcke, type ZurFolieInfo } from '../folien/ZurFolie';
 import { ZurPraesentation } from '../praesentation/ZurPraesentation';
 import { FIN_BEREICH, TOP5_KOPF, eurVz, prozentText, top5, veraenderungFarbe, type TopKonto } from '../../server/finanz/folien-logik';
 

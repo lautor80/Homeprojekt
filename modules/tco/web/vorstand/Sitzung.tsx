@@ -28,8 +28,8 @@ import { TopVerlauf, VerkettenDialog } from './Verlauf';
 import { SitzungZusatz } from './Generalversammlung';
 import { AnwesenheitAbschnitt } from './Anwesenheit';
 import { FolieDialog } from './FolieDialog';
-import { FolieVoransichtDialog, LayoutMini } from './FolieVoransicht';
-import { downloadText, folienUrl, layoutVon, type FolienDownload } from './folien';
+import { FolieVoransichtDialog, LayoutMini } from '../folien/FolieVoransicht';
+import { downloadText, folienUrl, layoutVon, type FolienDownload } from '../folien/folien';
 import './vorstand.css';
 
 /**

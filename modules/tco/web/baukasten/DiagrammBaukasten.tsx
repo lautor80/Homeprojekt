@@ -9,9 +9,9 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { Section } from '@core/components/Section';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
-import { FolienDiagramm } from '../vorstand/FolienDiagramm';
-import { ZurFolie } from '../vorstand/ZurFolie';
-import type { FolieDiagrammArt, VorschauDiagramm } from '../vorstand/folien';
+import { FolienDiagramm } from '../folien/FolienDiagramm';
+import { ZurFolie } from '../folien/ZurFolie';
+import type { FolieDiagrammArt, VorschauDiagramm } from '../folien/folien';
 import { excelLesen } from '../../server/baukasten/excel';
 import {
   BK, FARB_NAME, leereDefinition, MAX_REIHEN, PALETTE, RASTER_TEXT, ZEITRAUM_TEXT,

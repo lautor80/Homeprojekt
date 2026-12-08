@@ -18,8 +18,8 @@ import {
   BEREICH_TYPEN, KATALOG_TYPEN, LAYOUTS, QUELLEN, downloadText, folieNormalisieren, folienUrl, layoutVon, leereBereiche, quelleVon,
   type BereichTyp, type DiagrammArt, type FolieBereich, type FolieDaten, type FolienDownload, type FolienKatalog, type KatalogEintrag,
   type Quelle, type QuelleTyp,
-} from './folien';
-import { FolieVoransicht, LayoutMini, useFolienVoransicht } from './FolieVoransicht';
+} from '../folien/folien';
+import { FolieVoransicht, LayoutMini, useFolienVoransicht } from '../folien/FolieVoransicht';
 import { VS, type Anlage, type Eintrag, type SitzungDetail, type Top } from './typen';
 import './vorstand.css';
 

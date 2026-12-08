@@ -10,7 +10,7 @@ import { Section } from '@core/components/Section';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
 import { KpiTile } from '../dashboard/KpiTile';
-import { FolienDiagramm } from '../vorstand/FolienDiagramm';
+import { FolienDiagramm } from '../folien/FolienDiagramm';
 import {
   alleFelder, EW, FUNKTION_TEXT, leereDefinition, naechsteId, OPERATOR_TEXT, TYP_ICON,
   type Berechnet, type DefListe, type Definition, type Feld, type Filter, type Funktion, type Kennzahl, type Operator, type QuelleInfo, type Vorschau,

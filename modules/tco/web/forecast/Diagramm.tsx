@@ -1,5 +1,5 @@
 /** Säulendiagramm Basisjahr gegen Forecast je Monat – wie BUILD_BARS_SVG der SAP-App, ohne Zusatzbibliothek; rechts oben „Zur Folie“ */
-import { FOLIEN_FARBE, FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../vorstand/ZurFolie';
+import { FOLIEN_FARBE, FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../folien/ZurFolie';
 
 const C1 = 'var(--sapChart_OrderedColor_1, #0070F2)';
 const C2 = 'var(--sapChart_OrderedColor_2, #E76500)';

@@ -2,12 +2,12 @@
  * SVG-Diagramme der Vereinsübersicht – Port von build_chart_svg, build_combo_svg,
  * build_stacked_bar_svg und build_fin_svg (Z2UI5_CL_TCO_REPORTING), responsive über viewBox.
  *
- * Jedes Diagramm trägt rechts oben den Knopf „Zur Folie“ (vorstand/ZurFolie.tsx): `zurFolie` mit `schluessel` legt das
+ * Jedes Diagramm trägt rechts oben den Knopf „Zur Folie“ (folien/ZurFolie.tsx): `zurFolie` mit `schluessel` legt das
  * Katalog-Diagramm auf die Folie, sonst die Festwerte dieser Grafik (aus ihren Daten gebaut); `zurFolie={false}` ohne Knopf.
  */
 import { useMemo, type ReactNode } from 'react';
 import { betrag } from '../util';
-import { FOLIEN_FARBE, FolienEcke, REIHEN_FARBEN, festwerte, folieInfo, type FestReihe, type ZurFolieInfo } from '../vorstand/ZurFolie';
+import { FOLIEN_FARBE, FolienEcke, REIHEN_FARBEN, festwerte, folieInfo, type FestReihe, type ZurFolieInfo } from '../folien/ZurFolie';
 import { kurz, std, type Combo, type Point, type Stacked, type Verlauf } from './typen';
 
 const C1 = 'var(--sapChart_OrderedColor_1, #0070f2)';
