@@ -144,6 +144,18 @@ export const K = {
       tags: 'Instandhaltung', datum: '{heute}', notiz: '{anlass}: {status} ({benutzer}, Vereinsportal)', felder: { DOKID: '{dokid}' },
     },
   },
+  vsProtokoll: {
+    id: 'vorstand.protokoll', text: 'Protokoll einer Vorstandssitzung (bei Freigabe)',
+    beschreibung: 'Das Protokoll-PDF mit Signaturen wird bei der Freigabe abgelegt; nach Rücknahme und erneuter Freigabe als neue Version desselben Dokuments. Korrespondent ist, wer freigibt; Datum ist der Tag der Sitzung.',
+    platzhalter: [{ name: 'nummer', text: 'Sitzungsnummer', beispiel: 'VS 2026/06' }, { name: 'titel', text: 'Titel der Sitzung', beispiel: 'Vorstandssitzung Juni' },
+      { name: 'art', text: 'Art der Sitzung', beispiel: 'Vorstandssitzung' }, { name: 'datum', text: 'Tag der Sitzung', beispiel: '2026-06-12' },
+      { name: 'freigeber', text: 'wer freigibt „Nachname Vorname“ (Korrespondent)', beispiel: 'Muster Max' },
+      { name: 'signaturen', text: 'Stand der Signaturen', beispiel: '5 von 7 signiert · 5 Zustimmung' }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
+    standard: {
+      titel: '{nummer}', korrespondent: '{freigeber}', dokumenttyp: 'Protokoll Vorstandsitzung', speicherpfad: 'Vorstandsprotokolle',
+      datum: '{datum}', notiz: '', felder: { SAP: 'true' },
+    },
+  },
   schluesselAusgabe: {
     id: 'schluessel.ausgabe', text: 'Schlüsselausgabe (Hallenschlüssel)',
     beschreibung: 'Beleg zur Ausgabe eines Hallenschlüssels mit der Online-Quittung des Empfängers; nach der Quittung wird derselbe Beleg als neue Version abgelegt.',

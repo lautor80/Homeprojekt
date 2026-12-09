@@ -32,6 +32,8 @@ import { anlageAnlegen, anlageLoeschen, linkAnlegen } from './anlagen.js';
 import { importAusfuehren } from './protokoll-import.js';
 import { folienRoutes } from './folien-routes.js';
 import { themenRoutes } from './themen-routes.js';
+import { signaturRoutes } from './signatur-routes.js';
+import { korrespondentVon, protokollAblegen } from './protokoll-ablage.js';
 
 /**
  * Berechtigungsobjekte Vorstandssitzungen:
@@ -140,8 +142,16 @@ export async function vorstandRoutes(app: FastifyInstance) {
   app.post('/vorstand/sitzungen/:id/status', pflege, async (req) => {
     const { id } = pId.parse(req.params);
     const b = z.object({ status: z.enum(['GEPLANT', 'LAEUFT', 'ENTWURF', 'FREIGEGEBEN']), grund: text(500) }).parse(req.body);
-    await change(req, (tx) => statusSetzen(tx, id, b.status, wer(req), can(req, P_VS.approve)), { action: 'VS_STATUS', reason: b.grund ?? null });
-    return { text: `Status: ${STATUS_TEXT[b.status]}.` };
+    const korrespondent = b.status === 'FREIGEGEBEN' ? await korrespondentVon(DB, req.user?.id, wer(req)) : null;
+    await change(req, async (tx) => {
+      await statusSetzen(tx, id, b.status, wer(req), can(req, P_VS.approve));
+      // Korrespondent der Paperless-Ablage: wer den Status „freigegeben“ setzt (bleibt für „erneut ablegen“ stehen)
+      if (korrespondent) await tx`update tco.vs_sitzungen set paperless_korrespondent = ${korrespondent} where id = ${id}`;
+    }, { action: 'VS_STATUS', reason: b.grund ?? null });
+    if (b.status !== 'FREIGEGEBEN') return { text: `Status: ${STATUS_TEXT[b.status]}.` };
+    // Freigabe: Protokoll in Paperless ablegen – ein Fehler dort nimmt die Freigabe nicht zurück (protokoll-ablage.ts)
+    const r = await protokollAblegen(id, wer(req));
+    return { text: `Status: ${STATUS_TEXT[b.status]}. ${r.text}`, warnungen: r.warnungen, paperless: r.ok };
   });
 
   app.post('/vorstand/sitzungen/:id/veranstaltung', pflege, async (req) => {
@@ -353,6 +363,7 @@ export async function vorstandRoutes(app: FastifyInstance) {
 
   // ---------------------------------------------------------------- Checklistenschritte, Anmerkungen, Helfer, Link
   await schritteRoutes(app);
+  await signaturRoutes(app);
 
   // ---------------------------------------------------------------- Verlauf über mehrere Sitzungen (Kette)
   /** Punkte anderer Sitzungen zum Verketten (gleichnamige zuerst); top = Punkt bzw. thema = Thema, für das gewählt wird */
