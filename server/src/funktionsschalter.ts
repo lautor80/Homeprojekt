@@ -39,6 +39,51 @@ export interface FunktionDef {
   seite?: string;
 }
 
+/**
+ * Zeitraum im Jahr (Tag und Monat, „MM-TT“, beide einschließlich), in dem es eine App gibt – z. B. die Mannschaftsmeldung
+ * vom 01.11. bis 12.12. Liegt „bis“ vor „von“, reicht der Zeitraum über den Jahreswechsel (15.12.–15.01.).
+ */
+export interface Zeitraum { von: string; bis: string }
+
+/**
+ * Standard-Zeitraum einer App, den ein Modul anmeldet (ServerModule.zeitraeume). Außerhalb des Zeitraums gilt die App
+ * als abgeschaltet – mit derselben Wirkung wie der Schalter. Der Administrator kann den Zeitraum in der Pflege der
+ * Funktionen ändern oder aufheben; jede andere App kann er dort ebenfalls auf einen Zeitraum beschränken.
+ */
+export interface AppZeitraum extends Zeitraum {
+  /** App – Name wie im Rechtekatalog (und im Menü) */
+  app: string;
+  /** ein Satz, warum es die App nur in diesem Zeitraum gibt */
+  grund?: string;
+}
+
+/** App, die gerade außerhalb ihres Zeitraums liegt: der Zeitraum und der nächste Tag, an dem sie wieder da ist (JJJJ-MM-TT) */
+export interface AusserhalbZeitraum extends Zeitraum { ab: string }
+
+const MMTT = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const TAGE = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+/** gültiger Tag im Jahr „MM-TT“ (29.02. zählt mit – in Jahren ohne ihn beginnt bzw. endet der Zeitraum am 01.03. bzw. 28.02.) */
+export const tagImJahrGueltig = (t: string): boolean => MMTT.test(t) && Number(t.slice(3)) <= TAGE[Number(t.slice(0, 2)) - 1];
+
+/** Liegt der Kalendertag (JJJJ-MM-TT) im Zeitraum? */
+export function imZeitraum(z: Zeitraum, tag: string): boolean {
+  const t = tag.slice(5, 10);
+  return z.von <= z.bis ? t >= z.von && t <= z.bis : t >= z.von || t <= z.bis;
+}
+
+/** erster Tag des Zeitraums ab dem Kalendertag (JJJJ-MM-TT) – der Tag selbst, wenn er im Zeitraum liegt */
+export function naechsterBeginn(z: Zeitraum, tag: string): string {
+  if (imZeitraum(z, tag)) return tag;
+  const jahr = Number(tag.slice(0, 4));
+  const j = z.von > tag.slice(5, 10) ? jahr : jahr + 1;
+  // 29.02. in einem Jahr ohne Schalttag: ab dem 01.03.
+  const schalt = (j % 4 === 0 && j % 100 !== 0) || j % 400 === 0;
+  return z.von === '02-29' && !schalt ? `${j}-03-01` : `${j}-${z.von}`;
+}
+
+/** „01.11.–12.12.“ */
+export const zeitraumText = (z: Zeitraum): string => `${z.von.slice(3)}.${z.von.slice(0, 2)}.–${z.bis.slice(3)}.${z.bis.slice(0, 2)}.`;
+
 export interface SchalterZustand {
   /** Ids aller abgeschalteten Knoten – einschließlich allem, was unter einem abgeschalteten Knoten liegt */
   ids: Set<string>;
@@ -46,9 +91,11 @@ export interface SchalterZustand {
   rechte: Set<string>;
   /** abgewiesene Routen „METHODE /api/…“ → Name der abgeschalteten Funktion */
   routen: Map<string, string>;
+  /** Apps (Id „a:<modul>:<App>“), die gerade nur deshalb aus sind, weil heute nicht in ihrem Zeitraum liegt */
+  ausserhalb?: Map<string, AusserhalbZeitraum>;
 }
 
-let zustand: SchalterZustand = { ids: new Set(), rechte: new Set(), routen: new Map() };
+let zustand: SchalterZustand = { ids: new Set(), rechte: new Set(), routen: new Map(), ausserhalb: new Map() };
 
 export const schalterZustand = (): SchalterZustand => zustand;
 export const schalterSetzen = (z: SchalterZustand): void => { zustand = z; };
