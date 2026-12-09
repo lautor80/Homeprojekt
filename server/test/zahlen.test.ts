@@ -87,7 +87,7 @@ test('Sperrklinke: Zahlen aus Eingaben über zahlLesen/betragLesen – keine neu
     'modules/tco/server/clubhaus/logik.ts', 'modules/tco/server/fi/belege.ts', 'modules/tco/server/jt/logik.ts',
     'modules/tco/server/halle/ep3.ts', 'modules/tco/server/halle/daten.ts', 'modules/tco/server/werte/formel.ts',
     'modules/tco/server/turnier/routes.ts', 'modules/tco/server/baukasten/excel.ts', 'modules/tco/server/zaehler/logik.ts',
-    'modules/tco/web/zaehler/format.ts', 'modules/tco/web/baukasten/DiagrammBaukasten.tsx', 'modules/wca/server/logik/csv.ts',
+    'modules/tco/web/zaehler/format.ts', 'modules/tco/web/baukasten/ExcelDialog.tsx', 'modules/wca/server/logik/csv.ts',
     'modules/transport/server/index.ts', 'modules/transport/server/mailversand.ts', 'modules/transport/server/importer.ts',
     'modules/transport/server/beleg/erkennung-helfer.ts', 'modules/transport/web/beleg/uebernahme.ts',
     'web/src/pages/einstellungen/ClaudeVerbrauch.tsx',

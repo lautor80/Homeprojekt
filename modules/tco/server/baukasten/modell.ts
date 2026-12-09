@@ -6,6 +6,8 @@
  * Ein eigenes Diagramm besteht aus bis zu 8 Reihen. Eine Reihe ist eine Zeitreihe aus
  *   EW:<id>:<spalte>   einer Kennzahl bzw. einem berechneten Feld eines Eigenen Werts (werte/), der nach Zeit gruppiert ist, oder
  *   KAT:<key>:<n>      der n-ten Reihe (ab 0) eines Monats-Diagramms aus dem Katalog der Präsentationen (praesentation/bausteine.ts).
+ *   BASIS:<spalte>     (nur Vorschau) einer Kennzahl der noch nicht gesicherten Auswertung, die der Designer der App
+ *                      „Auswertungen“ mitschickt – beim Sichern wird daraus EW:<id>:<spalte> des Eigenen Werts „basis“.
  * Gespeichert wird nur die Definition; die Werte werden bei jeder Voransicht und jedem Erzeugen frisch berechnet.
  */
 
@@ -40,6 +42,11 @@ export interface BkDefinition {
   /** Säulen stapeln */
   stapeln: boolean;
   ziel: BkZiel | null;
+  /**
+   * Eigener Wert, auf dem das Diagramm aufbaut (App „Auswertungen“): seine Quelle, Kennzahlen, Filter und Gruppierung
+   * bearbeitet der Designer; die übrigen Reihen kommen aus anderen Quellen. null = freies Diagramm aus Reihen.
+   */
+  basis?: number | null;
 }
 
 /** Farben der Vereinsübersicht (SAP Horizon) und zwei weitere aus den Reihenfarben der Übersicht (Lila, Petrol) */
@@ -98,9 +105,15 @@ export const ewReihe = (id: string) => {
   return m ? { def: Number(m[1]), spalte: m[2] } : null;
 };
 
+/** BASIS:<spalte> zerlegen (Kennzahl der ungesicherten Auswertung in der Vorschau) */
+export const basisReihe = (id: string) => {
+  const m = /^BASIS:([kb]\d{1,3})$/.exec(id);
+  return m ? m[1] : null;
+};
+
 /** Schlüssel im Katalog der Präsentationen */
 export const ED = /^ED_(\d{1,9})$/;
 export const istEd = (key: string) => ED.test(key);
 export const ED_BEREICH = 'Eigene Diagramme';
 
-export const leereDefinition = (): BkDefinition => ({ reihen: [], zeitraum: 'JAHR', raster: 'MONAT', werte: false, vorjahr: false, stapeln: false, ziel: null });
+export const leereDefinition = (): BkDefinition => ({ reihen: [], zeitraum: 'JAHR', raster: 'MONAT', werte: false, vorjahr: false, stapeln: false, ziel: null, basis: null });

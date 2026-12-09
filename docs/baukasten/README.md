@@ -4,14 +4,14 @@ Eigene Diagramme aus mehreren Reihen zusammenstellen – aus **Eigenen Werten** 
 Gruppierung nach Zeit) und aus **Monatsreihen der Vereinsübersicht** (Katalog der Präsentationen) – und in Präsentationen
 und Folien der Vorstandssitzungen verwenden. Dazu „Aus Excel einfügen“: eine kopierte Tabelle direkt als Diagramm auf eine Folie.
 
-- App: **TC Oberthal → Vorstand → Diagramm-Baukasten** (`/tco/diagramm-baukasten`)
-- Code: `modules/tco/server/baukasten/` (Server), `modules/tco/web/baukasten/` (Oberfläche), Migration `modules/tco/server/migrations/135_diagramm_baukasten.sql`;
+- App: **TC Oberthal → Vorstand → Auswertungen** (`/tco/auswertungen`; Diagramm-Extras und „Weitere Quelle dazunehmen“ im Designer – siehe [docs/tco/auswertungen.md](../tco/auswertungen.md); `/tco/diagramm-baukasten` führt dorthin)
+- Code: `modules/tco/server/baukasten/` (Server), `modules/tco/web/auswertungen/` (Oberfläche; „Aus Excel einfügen“ in `modules/tco/web/baukasten/ExcelDialog.tsx`), Migration `modules/tco/server/migrations/135_diagramm_baukasten.sql`;
   PowerPoint `aufbauFuellen` in `modules/tco/server/praesentation/pptx.ts`, Voransicht `BaukastenDiagramm` in `modules/tco/web/folien/FolienDiagramm.tsx`
 - Tests: `server/test/tco_diagramm_baukasten_logik.test.ts` (ohne Datenbank), `server/test/tco_diagramm_baukasten.test.ts` (Datenbank, Testdaten 2094)
 
 ## Bedienung
 
-Links der Aufbau, rechts die Live-Voransicht im Stil der Vereinsübersicht.
+Seit 09.12.2026 im Designer **Auswertungen**: Ein Eigenes Diagramm entsteht dort, sobald eine Auswertung Diagramm-Extras oder Reihen anderer Quellen bekommt – mit `basis` = Id des Eigenen Werts (Reihen `EW:<basis>:<k>`; in der ungesicherten Voransicht `BASIS:<k>`). Die Einstellungen sind dieselben wie unten beschrieben:
 
 1. **Titel** des Diagramms (erscheint in Folien und im Katalog).
 2. **Reihen** (bis 8): unten „Reihe hinzufügen …“ – die Liste zeigt nur Reihen, deren Quelle man lesen darf, mit Bereich und Einheit.
