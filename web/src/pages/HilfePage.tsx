@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Button, Card, CardHeader, CheckBox, DatePicker, Dialog, Icon, Input, MessageStrip, MultiComboBox, MultiComboBoxItem,
+  Button, Card, CardHeader, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, MultiComboBox, MultiComboBoxItem,
   ObjectStatus, Option, Select, Tab, TabContainer, Text, Title,
 } from '@ui5/webcomponents-react';
 import { AppPage } from '../components/AppPage';
@@ -18,7 +18,7 @@ import { enabledModules } from '../modules';
 import { navAufbauen } from '../shell/nav';
 import { NeuigkeitZeile } from '../shell/NeuigkeitenDialog';
 import { datumLang } from '../versionen';
-import { appsAusNav, groesseMb, neuigkeitenBilden, type AppEintrag, type HilfeVideo, type Neuigkeit } from '../hilfe';
+import { appsAusNav, groesseMb, neuigkeitenBilden, neuigkeitPdfUrl, type AppEintrag, type HilfeVideo, type Neuigkeit } from '../hilfe';
 import { DIALOG_BREITE } from '../geraet';
 
 const P_PFLEGEN = 'core.hilfe:edit';
@@ -135,7 +135,7 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
         Am besten MP4 (H.264), höchstens 200 MB. Dazu kann eine Anleitung als PDF gehören (Schulungsunterlage, höchstens 30 MB) – oder nur ein PDF ohne Video.
       </MessageStrip>
       {darf && <Button icon="add" design="Emphasized" style={{ marginBottom: '0.75rem' }}
-                       onClick={() => setForm({ titel: '', beschreibung: '', pfade: [], reihenfolge: 0, datei: null, pdf: null })}>Video hinzufügen</Button>}
+                       onClick={() => setForm({ titel: '', beschreibung: '', pfade: [], reihenfolge: 0, datei: null, pdf: null })}>Video oder PDF hinzufügen</Button>}
       {!videos.length && <Text style={{ display: 'block' }}>Noch keine Erklärvideos.</Text>}
       <ul className="portal-neuigkeiten">
         {videos.map((v) => (
@@ -205,7 +205,7 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
   );
 }
 
-interface NeuForm { id?: number; titel: string; text: string; pfad: string; datum: string; ausgeblendet: boolean }
+interface NeuForm { id?: number; titel: string; text: string; pfad: string; datum: string; ausgeblendet: boolean; pdf: File | null; pdfDa?: boolean }
 
 function NeuigkeitenPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
   const hilfe = useHilfe()!;
@@ -228,7 +228,7 @@ function NeuigkeitenPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }
         nach der Anmeldung einmal angezeigt (Glocke oben rechts). Für neue Funktionen in bestehenden Apps eine eigene Neuigkeit schreiben.
       </MessageStrip>
       {darf && <Button icon="add" design="Emphasized" style={{ marginBottom: '0.75rem' }}
-                       onClick={() => setForm({ titel: '', text: '', pfad: '', datum: heute(), ausgeblendet: false })}>Neuigkeit schreiben</Button>}
+                       onClick={() => setForm({ titel: '', text: '', pfad: '', datum: heute(), ausgeblendet: false, pdf: null })}>Neuigkeit schreiben</Button>}
       <ul className="portal-neuigkeiten">
         {liste.map((n) => (
           <li key={n.schluessel} style={n.ausgeblendet ? { opacity: 0.6 } : undefined}>
@@ -236,6 +236,7 @@ function NeuigkeitenPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }
               <Title level="H6">{n.titel}</Title>
               <ObjectStatus state={n.art === 'app' ? 'Information' : 'None'}>{n.art === 'app' ? 'automatisch' : 'eigene'}</ObjectStatus>
               {n.ausgeblendet && <ObjectStatus state="Critical">ausgeblendet</ObjectStatus>}
+              {n.pdf && n.id && <Link href={neuigkeitPdfUrl(n.id)} target="_blank"><ObjectStatus state="Information" icon={<Icon name="pdf-attachment" />}>PDF</ObjectStatus></Link>}
               <Text className="portal-muted">{datumLang(n.datum)} · {n.pfad ? appName(apps, n.pfad) : 'für alle'}</Text>
             </div>
             {n.text && <Text style={{ display: 'block', whiteSpace: 'pre-line' }}>{n.text}</Text>}
@@ -249,7 +250,8 @@ function NeuigkeitenPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }
                   </>
                 ) : (
                   <>
-                    <Button icon="edit" design="Transparent" onClick={() => setForm({ id: n.id, titel: n.titel, text: n.text, pfad: n.pfad, datum: n.datum, ausgeblendet: n.ausgeblendet })}>Bearbeiten</Button>
+                    <Button icon="edit" design="Transparent" onClick={() => setForm({ id: n.id, titel: n.titel, text: n.text, pfad: n.pfad, datum: n.datum, ausgeblendet: n.ausgeblendet, pdf: null, pdfDa: n.pdf })}>Bearbeiten</Button>
+                    {n.pdf && <Button icon="decline" design="Transparent" onClick={() => void ausfuehren(() => api.del(`/api/hilfe/neuigkeiten/${n.id}/pdf`))}>PDF entfernen</Button>}
                     <Button icon="delete" design="Transparent" onClick={() => void ausfuehren(() => api.del(`/api/hilfe/neuigkeiten/${n.id}`))}>Löschen</Button>
                   </>
                 )}
@@ -263,8 +265,13 @@ function NeuigkeitenPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={!form.titel.trim()}
                           onClick={async () => {
-                            const { id, ...b } = form;
-                            if (await ausfuehren(() => (id ? api.put(`/api/hilfe/neuigkeiten/${id}`, b) : api.post('/api/hilfe/neuigkeiten', b)))) setForm(null);
+                            const { id, pdf, pdfDa: _da, ...b } = form;
+                            if (await ausfuehren(async () => {
+                              const nid = id ?? (await api.post<{ id: number }>('/api/hilfe/neuigkeiten', b)).id;
+                              if (id) await api.put(`/api/hilfe/neuigkeiten/${id}`, b);
+                              if (pdf) await api.datei(`/api/hilfe/neuigkeiten/${nid}/pdf`, pdf, 'PUT');
+                              return { text: pdf ? 'Gesichert, PDF hochgeladen.' : 'Gesichert.' };
+                            })) setForm(null);
                           }}>Sichern</Button>
                   <Button onClick={() => setForm(null)}>Abbrechen</Button>
                 </>} />}>
@@ -279,6 +286,10 @@ function NeuigkeitenPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }
             </FieldBox>
             <FieldBox label="Datum">
               <DatePicker value={form.datum} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" onChange={(e) => setForm({ ...form, datum: e.detail.value || heute() })} />
+            </FieldBox>
+            <FieldBox label={form.pdfDa ? 'Neues PDF (leer = bisheriges behalten)' : 'PDF anhängen (optional, höchstens 30 MB)'}>
+              <input type="file" accept="application/pdf" onChange={(e) => setForm({ ...form, pdf: e.target.files?.[0] ?? null })} />
+              {form.pdf && <Text className="portal-muted">{form.pdf.name} · {groesseMb(form.pdf.size)}</Text>}
             </FieldBox>
             <FieldBox label="Ausgeblendet">
               <CheckBox checked={form.ausgeblendet} onChange={(e) => setForm({ ...form, ausgeblendet: e.target.checked })} />

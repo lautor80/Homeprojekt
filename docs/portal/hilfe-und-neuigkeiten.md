@@ -34,10 +34,12 @@ gepflegt wird mit dem Recht `core.hilfe:edit` unter **Administration → Einstel
 - **Automatisch:** Neue Apps kommen aus der Versionsliste (`web/src/versionen.json`, erzeugt von `scripts/versionen.mjs` aus den
   Pull Requests in `main`). Es braucht dafür keinen Handgriff. Datum ist der Tag, an dem die App ins Portal kam.
 - **Eigene Neuigkeiten:** für neue Funktionen in bestehenden Apps (Titel, Text, App, Datum). Ohne App sehen sie alle.
+  Dazu kann ein **PDF** gehören (z. B. Infoblatt, höchstens 30 MB, seit 09.12.2026); in „Was ist neu“ steht dann „PDF öffnen“.
 - **Pflege der automatischen:** Text in Alltagssprache dazuschreiben oder ausblenden (z. B. Apps nur für die Administration).
   Leerer Text und sichtbar = wieder ganz automatisch.
 - **Wer sieht was:** nur Neuigkeiten zu Apps, die man im Menü hat.
-- **Glocke in der Kopfzeile** mit der Zahl ungelesener Neuigkeiten der letzten 30 Tage. Gibt es etwas Neues, öffnet sich
+- **Glocke in der Kopfzeile** mit der Zahl ungelesener Neuigkeiten der letzten 30 Tage. Solange es Ungelesenes gibt,
+  **leuchtet die Glocke rot** (pulsierend; bei „Bewegung reduzieren“ ruhig). Gibt es etwas Neues, öffnet sich
   „Was ist neu“ nach der Anmeldung einmal von selbst. Was der Dialog gezeigt hat, gilt als gelesen – gemerkt je Benutzer auf dem
   Server (`core.neuigkeiten_gelesen`), also auch auf dem Handy. Je Neuigkeit: „App öffnen“ und, wenn es eins gibt, „Video ansehen“.
 - Die Übersicht **Version …** im Benutzermenü (alle Änderungen mit Pull Requests) bleibt daneben bestehen.
@@ -46,13 +48,13 @@ gepflegt wird mit dem Recht `core.hilfe:edit` unter **Administration → Einstel
 
 | Teil | Ort |
 | --- | --- |
-| Tabellen | `server/migrations/024_hilfe.sql` (`core.hilfe_videos`, `core.neuigkeiten`, `core.neuigkeiten_gelesen`), `025_hilfe_anleitung.sql` (PDF) |
+| Tabellen | `server/migrations/024_hilfe.sql` (`core.hilfe_videos`, `core.neuigkeiten`, `core.neuigkeiten_gelesen`), `025_hilfe_anleitung.sql` (PDF), `026_neuigkeit_pdf.sql` (PDF zur Neuigkeit) |
 | API | `server/src/routes/hilfe.ts` (`/api/hilfe`, Videos, Neuigkeiten, gelesen) |
 | Regeln (wer sieht was, was ist neu) | `web/src/hilfe.ts`, geprüft in `server/test/hilfe_regeln.test.ts` |
 | Bereitstellung für die Oberfläche | `web/src/hilfeKontext.tsx` (`useHilfe`), um die Shell (`ShellMitHilfe`) |
 | Knopf „Hilfe“, Video-Dialog, Hinweis beim ersten Öffnen | `web/src/components/HilfeVideos.tsx` |
 | Fragezeichen in der Kopfzeile | `web/src/shell/Shell.tsx` |
 | Band auf der Startseite | `web/src/pages/HomePage.tsx` |
-| Glocke „Was ist neu“ | `web/src/shell/NeuigkeitenDialog.tsx`, `web/src/shell/Shell.tsx` |
+| Glocke „Was ist neu“ | `web/src/shell/NeuigkeitenDialog.tsx`, `web/src/shell/Shell.tsx`, rotes Leuchten `web/src/shell/glocke.ts` |
 | App und Pflege | `web/src/pages/HilfePage.tsx` |
 | Hochladen von Dateien | `api.datei()` in `web/src/api.ts` (Binärdaten, Name im Kopf `x-dateiname`) – auch für Sicherungen |

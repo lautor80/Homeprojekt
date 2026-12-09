@@ -103,6 +103,27 @@ test('Anleitung als PDF: zu einem Eintrag hochladen, öffnen, entfernen – auch
   assert.deepEqual([danach.pdf, danach.anleitung_groesse], [false, 0]);
 });
 
+test('Neuigkeit mit PDF: anhängen, öffnen, entfernen – pflegen nur mit Recht', async () => {
+  const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(300, 32), Buffer.from('%%EOF')]);
+  const neu = await admin('POST', '/api/hilfe/neuigkeiten', { titel: 'Infoblatt Wintertraining', datum: '2026-12-09' });
+  const id = neu.body.id as number;
+  assert.equal((await admin('PUT', `/api/hilfe/neuigkeiten/${id}/pdf`, Buffer.from('kein pdf'), { 'content-type': 'application/pdf' })).status, 400, 'nur echte PDFs');
+  assert.equal((await mitglied('PUT', `/api/hilfe/neuigkeiten/${id}/pdf`, PDF, { 'content-type': 'application/pdf' })).status, 403, 'pflegen nur mit Recht');
+  const hoch = await admin('PUT', `/api/hilfe/neuigkeiten/${id}/pdf`, PDF, { 'content-type': 'application/pdf', 'x-dateiname': encodeURIComponent('Wintertraining.pdf') });
+  assert.equal(hoch.status, 200, JSON.stringify(hoch.body));
+
+  const n = (await mitglied('GET', '/api/hilfe')).body.neuigkeiten.find((x: { id: number }) => x.id === id);
+  assert.deepEqual([n.pdf, n.pdf_name, n.pdf_groesse], [true, 'Wintertraining.pdf', PDF.length]);
+  const pdf = await mitglied('GET', `/api/hilfe/neuigkeiten/${id}/pdf`);
+  assert.equal(pdf.status, 200);
+  assert.match(String(pdf.headers['content-disposition']), /^inline; filename="Wintertraining\.pdf"/);
+  assert.ok(pdf.raw.equals(PDF));
+
+  assert.equal((await admin('DELETE', `/api/hilfe/neuigkeiten/${id}/pdf`)).status, 200);
+  assert.equal((await mitglied('GET', `/api/hilfe/neuigkeiten/${id}/pdf`)).status, 404);
+  assert.equal((await admin('DELETE', `/api/hilfe/neuigkeiten/${id}`)).status, 200);
+});
+
 test('Neuigkeiten: eigene anlegen, automatische beschreiben oder ausblenden, gelesen je Benutzer', async () => {
   const neu = await admin('POST', '/api/hilfe/neuigkeiten', { titel: 'Gutscheine per GiroCode', text: 'Jetzt im Mein Bereich.', pfad: '/tco/meine-gutscheine', datum: '2026-12-08' });
   assert.equal(neu.status, 200, JSON.stringify(neu.body));
