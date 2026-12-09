@@ -475,6 +475,22 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'vorstand_signaturen', gruppe: G.verein, titel: 'Vorstandssitzungen: Signaturen des Protokolls', tabelle: 'tco.vs_signaturen', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.vs_sitzungen vs on vs.id = t.sitzung_id', sortierung: 't.erstellt_am',
+    felder: [
+      { spalte: 'sitzung', titel: 'Sitzung', sql: 'vs.titel' }, { spalte: 'votum', titel: 'Meinung' }, { spalte: 'kommentar', titel: 'Kommentar' },
+      { spalte: 'weg', titel: 'Abgegeben über' }, { spalte: 'erstellt_am', titel: 'Zeitpunkt', art: 'zeitpunkt' },
+    ],
+  },
+  {
+    id: 'vorstand_stimmen', gruppe: G.verein, titel: 'Sitzungen: digitale Stimmen zu Beschlüssen', tabelle: 'tco.vs_stimmen', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.vs_eintraege x on x.id = t.eintrag_id', sortierung: 't.erstellt_am',
+    felder: [
+      { spalte: 'beschluss', titel: 'Beschluss', sql: 'x.text' }, { spalte: 'stimme', titel: 'Stimme' }, { spalte: 'weg', titel: 'Abgegeben über' },
+      { spalte: 'erstellt_am', titel: 'Zeitpunkt', art: 'zeitpunkt' },
+    ],
+  },
+  {
     id: 'vorstand_schritte', gruppe: G.verein, titel: 'Vorstand: übernommene Aufgaben (Themenparkplatz)', tabelle: 'tco.vs_schritte', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.vs_themen th on th.id = t.thema_id', sortierung: 't.id',
     felder: [

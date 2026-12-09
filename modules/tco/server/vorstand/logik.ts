@@ -493,6 +493,8 @@ export async function sitzungAendern(tx: Db, id: number, e: KopfEingabe, wer: st
 export async function sitzungLoeschen(tx: Db, id: number) {
   const s = await sitzungFuerAenderung(tx, id);
   if (s.status !== 'GEPLANT' && s.status !== 'ENTWURF') throw new BusinessError('Löschen geht nur bei geplanten Sitzungen und Protokollen im Entwurf.');
+  const [sig] = await tx`select 1 from tco.vs_signaturen where sitzung_id = ${id} limit 1`;
+  if (sig) throw new BusinessError('Das Protokoll ist bereits signiert – eine signierte Sitzung lässt sich nicht mehr löschen.');
   const [b] = await tx`select checkliste_bezug_id as id from tco.vs_sitzungen where id = ${id}`;
   await tx`delete from tco.vs_sitzungen where id = ${id}`;
   // Checklisten-Zuordnung der Sitzung mit entfernen, solange darin nichts abgehakt ist (sonst bleibt sie in der App Checklisten)

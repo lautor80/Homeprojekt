@@ -27,6 +27,7 @@ import { OffeneSchritteAbschnitt } from './SchritteTabelle';
 import { TopVerlauf, VerkettenDialog } from './Verlauf';
 import { SitzungZusatz } from './Generalversammlung';
 import { AnwesenheitAbschnitt } from './Anwesenheit';
+import { BeschlussStimmen, SignaturAbschnitt, useSignaturen } from './Signatur';
 import { FolieDialog } from './FolieDialog';
 import { EintragDialog, GastDialog, KopfDialog, LinkDialog, TopDialog, VeranstaltungDialog, type EintragForm, type GastForm, type KopfForm, type LinkForm, type TopForm } from './SitzungDialoge';
 import { FolieVoransichtDialog, LayoutMini } from '../folien/FolieVoransicht';
@@ -141,6 +142,8 @@ export function Sitzung() {
     const dateien = await Promise.all(files.map(async (f) => ({ name: f.name, data: await dateiLesen(f) })));
     return api.post<{ text: string }>(`${VS}/sitzungen/${id}/anlagen`, { top_id, dateien });
   };
+  // Signaturen des Protokolls und digitale Stimmen (Signatur.tsx) – einmal geladen, Abschnitt und Beschlüsse teilen sie
+  const sig = useSignaturen(s?.id ?? null, s?.geaendert_am ?? null, s?.status ?? null);
   // Dateien hineinziehen oder mit Strg+V einfügen (@core/ablage, wie in den übrigen Apps): Anlage zur Sitzung
   useAblageZiel(s && s.pflege && s.status !== 'FREIGEGEBEN' ? {
     titel: `Sitzung ${s.nr}`,
@@ -212,7 +215,7 @@ export function Sitzung() {
       {s.pflege && s.status === 'LAEUFT' && <Button design="Emphasized" icon="stop" disabled={busy} onClick={() => status('ENTWURF')}>Sitzung beenden</Button>}
       {s.pflege && s.status === 'ENTWURF' && <Button icon="undo" disabled={busy} onClick={() => status('LAEUFT')}>Wieder öffnen</Button>}
       {s.freigabe && s.status === 'ENTWURF' && (
-        <Button design="Emphasized" icon="approvals" disabled={busy} onClick={() => setFrage({ titel: 'Protokoll freigeben', text: 'Nach der Freigabe ist das Protokoll schreibgeschützt; Aufgaben lassen sich weiter abhaken.', tun: () => status('FREIGEGEBEN') })}>Freigeben</Button>
+        <Button design="Emphasized" icon="approvals" disabled={busy} onClick={() => setFrage({ titel: 'Protokoll freigeben', text: `Nach der Freigabe ist das Protokoll schreibgeschützt; Aufgaben lassen sich weiter abhaken. Das Protokoll wird in Paperless abgelegt.${sig.d ? ` Signaturen: ${sig.d.stand_text}.` : ''}`, tun: () => status('FREIGEGEBEN') })}>Freigeben</Button>
       )}
       {s.freigabe && s.status === 'FREIGEGEBEN' && (
         <Button icon="unlocked" disabled={busy} onClick={() => setFrage({ titel: 'Freigabe zurücknehmen', text: 'Das Protokoll wird wieder zum Entwurf und lässt sich ändern. Bitte den Grund angeben (Änderungsbeleg).', grund: true, tun: (g) => status('ENTWURF', g) })}>Freigabe zurücknehmen</Button>
@@ -291,6 +294,9 @@ export function Sitzung() {
 
           {/* ---- Anwesenheit der Mitglieder per QR-Code (vor allem Generalversammlung) */}
           <AnwesenheitAbschnitt sitzungId={s.id} titel={s.titel} />
+
+          {/* ---- Signaturen der Vorstandsmitglieder zum Protokoll (Zustimmung, Enthaltung, Ablehnung), Paperless-Ablage */}
+          <SignaturAbschnitt s={s} sig={sig} onGeaendert={laden} />
 
           {/* ---- Anlagen zur Sitzung */}
           <Section title="Anlagen" count={s.anlagen.length} actions={s.pflege && s.status !== 'FREIGEGEBEN' ? <>
@@ -395,6 +401,7 @@ export function Sitzung() {
                       {e.art === 'BESCHLUSS' && (abstimmung(e) || e.ergebnis) && (
                         <span className="portal-muted">{abstimmung(e)}{e.ergebnis && <ObjectStatus state={e.ergebnis === 'ANGENOMMEN' ? 'Positive' : 'Negative'} style={{ marginLeft: '0.4rem' }}>{e.ergebnis === 'ANGENOMMEN' ? 'angenommen' : 'abgelehnt'}</ObjectStatus>}</span>
                       )}
+                      {e.art === 'BESCHLUSS' && <BeschlussStimmen e={e} s={s} sig={sig} onGeaendert={laden} />}
                       {e.art === 'AUFGABE' && (
                         <span className="portal-muted">{[e.verantwortlich, e.faellig && `bis ${dat(e.faellig)}`, e.erledigt_am && `erledigt ${dat(tagIso(e.erledigt_am))}${e.erledigt_von ? ` (${e.erledigt_von})` : ''}`].filter(Boolean).join(' · ') || ' '}</span>
                       )}

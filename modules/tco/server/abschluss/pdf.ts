@@ -24,8 +24,8 @@ import { K } from '../paperless-kontexte.js';
 export interface Teile { ear: boolean; steuer: boolean; anlagen: boolean }
 
 const ROT = 'B3261E';
-const UNTEN = 268;   // untere Grenze des Inhalts (darunter Seitenzahl und Fußzeile)
-const OBEN = 24;     // Beginn des Inhalts auf Folgeseiten (unter dem Folgekopf)
+export const UNTEN = 268;   // untere Grenze des Inhalts (darunter Seitenzahl und Fußzeile)
+export const OBEN = 24;     // Beginn des Inhalts auf Folgeseiten (unter dem Folgekopf)
 const MAX_SPALTEN = 6;
 
 interface Spalte { x: number; text: string; align: 'L' | 'R' }

@@ -1,10 +1,12 @@
 import { dat, heute } from '../format.js';
 import { C, LEFT, umbruch } from '../pdf/layout.js';
 import type { Db, Verein } from '../verein.js';
-import { Abschlussdruck } from '../abschluss/pdf.js';
-import { sitzungLesen, type SitzungDetail } from './logik.js';
-import { abstimmungText, ART_TEXT, istGv, verlaufKurz } from './regeln.js';
+import { Abschlussdruck, OBEN, UNTEN } from '../abschluss/pdf.js';
+import { sitzungLesen, type Eintrag, type SitzungDetail } from './logik.js';
+import { abstimmungText, ART_TEXT, istGv, TEILNAHME_TEXT, verlaufKurz } from './regeln.js';
 import { gliederungVon, textLesen, type Farbe, type Stueck } from './format.js';
+import { signaturenLesen, stimmenLesen, type Signaturen, type StimmenEintrag } from './signatur.js';
+import { STIMME_TEXT, signaturStandText, VOTUM_TEXT, type Votum } from './signatur-regeln.js';
 
 /**
  * Protokoll einer Vorstandssitzung bzw. Generalversammlung als PDF – im Layout der übrigen Vereinsdrucke (Kopfband, Karten, Folgekopf, Fußzeile).
@@ -18,11 +20,92 @@ const BLAU = '0057BD';
 /** Textfarben der Protokolltexte ({rot}…{/rot} usw.) und Markierung (==…==) */
 const TEXTFARBE: Record<Farbe, string> = { rot: ROT, orange: 'C35500', gruen: GRUEN, blau: BLAU };
 const MARKIERT = 'FFF3B8';
+/** Rahmen und Symbol der Einträge – Farben wie in der Sitzungsansicht (Information blau, Warnung orange) */
+const RAHMEN = { BESCHLUSS: BLAU, AUFGABE: 'E76500', ERLEDIGT: GRUEN } as const;
+const VOTUM_FARBE: Record<Votum, string> = { ZUSTIMMUNG: GRUEN, ENTHALTUNG: C.grau, ABLEHNUNG: ROT };
 /** Anlage im Druck: Datei mit Namen, Link als anklickbare Bezeichnung mit Adresse */
 const anlageText = (a: { dateiname: string; url: string | null }) => (a.url ? `[${a.dateiname.replace(/[[\]]/g, '')}](${a.url}) (${a.url})` : a.dateiname);
 
 class Protokolldruck extends Abschlussdruck {
-  constructor(v: Verein, readonly s: SitzungDetail, titel: string) { super(v, Number(s.datum.slice(0, 4)), titel); }
+  constructor(v: Verein, readonly s: SitzungDetail, titel: string, readonly sig: Signaturen, readonly stimmen: StimmenEintrag[]) { super(v, Number(s.datum.slice(0, 4)), titel); }
+
+  /**
+   * Eintrag in einem farbigen Rahmen: links ein kräftiger Balken, darum eine feine Linie, oben links ein Symbol. Der Inhalt wird
+   * zuerst gedruckt, der Rahmen danach – über Seitenumbrüche hinweg je Seite ein Stück (oben bzw. unten offen).
+   */
+  rahmen(farbe: string, symbol: 'beschluss' | 'aufgabe' | 'erledigt', inhalt: () => void) {
+    this.platz(12);
+    const x = LEFT + 1, w = 172, start = { seite: this.p.pageCount() - 1, y: this.y - 4 };
+    this.y += 0.6;
+    inhalt();
+    const ende = { seite: this.p.pageCount() - 1, y: this.y - 1.5 };
+    for (let seite = start.seite; seite <= ende.seite; seite++) {
+      this.p.setPage(seite);
+      const y0 = seite === start.seite ? start.y : OBEN - 4, y1 = seite === ende.seite ? ende.y : UNTEN;
+      this.p.rect(x, y0, w, y1 - y0, { stroke: farbe, lw: 0.25, radius: 1.2 });
+      this.p.rect(x, y0, 1.4, y1 - y0, { fill: farbe });
+    }
+    this.p.setPage(ende.seite);
+    // Symbol: Beschluss = Kreis mit Haken, Aufgabe = Kästchen (erledigt: grün mit Haken)
+    this.p.setPage(start.seite);
+    const cx = x + 5, cy = start.y + 3.6;
+    if (symbol === 'beschluss') {
+      this.p.circle(cx, cy, 1.9, farbe);
+      this.haken(cx, cy, 'FFFFFF');
+    } else {
+      this.p.rect(cx - 1.8, cy - 1.8, 3.6, 3.6, symbol === 'erledigt' ? { fill: farbe, radius: 0.5 } : { stroke: farbe, lw: 0.35, radius: 0.5 });
+      if (symbol === 'erledigt') this.haken(cx, cy, 'FFFFFF');
+    }
+    this.p.setPage(ende.seite);
+    this.y += 1.5;
+  }
+
+  private haken(cx: number, cy: number, farbe: string) {
+    this.p.line(cx - 1, cy, cx - 0.25, cy + 0.8, farbe, 0.45);
+    this.p.line(cx - 0.25, cy + 0.8, cx + 1.1, cy - 0.8, farbe, 0.45);
+  }
+
+  /** digitale Stimmen eines Beschlusses (freiwillig abgegeben) */
+  stimmenZeile(e: Eintrag) {
+    const st = this.stimmen.find((x) => x.eintrag_id === e.id);
+    if (!st?.abgegeben) return;
+    const je = (['JA', 'NEIN', 'ENTHALTUNG'] as const).map((k) => {
+      const n = st.namen.filter((x) => x.stimme === k).map((x) => x.name);
+      return n.length ? `${STIMME_TEXT[k]} ${n.length} (${n.join(', ')})` : '';
+    }).filter(Boolean).join(' · ');
+    this.absatz(`Digital abgestimmt: ${je}`, { einzug: 9, size: 7.5, color: C.grau });
+  }
+
+  /** Signaturen der Vorstandsmitglieder (Zustimmung, Enthaltung, Ablehnung, Kommentar) – je Person die letzte */
+  signaturen() {
+    const g = this.sig;
+    if (!g.mitglieder.length) return;
+    this.platz(24);
+    this.txt(LEFT, 'Signaturen der Vorstandsmitglieder', { bold: true, color: C.orangeDk });
+    this.y += 4.5;
+    this.absatz(signaturStandText(g.stand), { size: 8, color: C.grau });
+    this.y += 1.5;
+    for (const m of g.mitglieder) {
+      const sg = m.signatur;
+      const komm = sg?.kommentar ? umbruch(this.p, `„${sg.kommentar}“`, 8, 104) : [];
+      this.platz(6 + komm.length * 3.8);
+      this.p.line(LEFT, this.y - 3.6, LEFT + 174, this.y - 3.6, C.linie, 0.2);
+      this.txt(LEFT, this.kurz(`${m.name}${m.rolle ? ` (${m.rolle})` : ''}`, 54, 8.5), { size: 8.5 });
+      if (sg) {
+        this.txt(LEFT + 56, VOTUM_TEXT[sg.votum], { size: 8.5, bold: true, color: VOTUM_FARBE[sg.votum] });
+        const wann = new Date(sg.erstellt_am).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        this.txt(LEFT + 82, `${wann} Uhr${sg.weg === 'QR' ? ' · per QR-Code' : ''}${sg.aktuell ? '' : ' · zu einer früheren Fassung'}`, { size: 7.5, color: sg.aktuell ? C.grau : ROT });
+        komm.forEach((z, i) => this.p.text(LEFT + 56, this.y + 4 + i * 3.8, z, { size: 8, italic: true, color: C.ink }));
+      } else {
+        this.txt(LEFT + 56, `nicht signiert${m.teilnahme !== 'ANWESEND' && m.teilnahme !== 'OFFEN' ? ` (${TEILNAHME_TEXT[m.teilnahme as keyof typeof TEILNAHME_TEXT] ?? m.teilnahme})` : ''}`, { size: 8, color: C.grau });
+      }
+      this.y += 5 + komm.length * 3.8;
+    }
+    this.y += 1;
+    this.absatz(`Fingerabdruck dieser Fassung (SHA-256): ${g.hash.slice(0, 16)}…${g.hash.slice(-8)} · ${g.pruefung.anzahl} Signatur${g.pruefung.anzahl === 1 ? '' : 'en'} im Verlauf, Hash-Kette ${g.pruefung.ok ? 'geprüft und unverändert' : 'BESCHÄDIGT – bitte prüfen'}. Signiert hat jedes Mitglied selbst mit seiner Anmeldung im Vereinsportal.`,
+      { size: 7, color: g.pruefung.ok ? C.grau : ROT });
+    this.y += 4;
+  }
 
   absatz(text: string, o: { size?: number; color?: string; bold?: boolean; einzug?: number } = {}) {
     const size = o.size ?? 8.5, x = LEFT + (o.einzug ?? 0), breite = 172 - (o.einzug ?? 0);
@@ -139,14 +222,24 @@ class Protokolldruck extends Abschlussdruck {
       for (const e of t.eintraege) {
         this.platz(10);
         if (e.art === 'BESCHLUSS') {
-          this.txt(LEFT + 2, `Beschluss ${e.nr}`, { size: 8, bold: true, color: BLAU });
-          this.y += 4.2;
-          this.formatiert(e.text, { einzug: 2, bold: true });
-          const a = abstimmungText(e);
-          if (a) this.absatz(`Abstimmung: ${a}`, { einzug: 2, size: 8, color: e.ergebnis === 'ABGELEHNT' ? ROT : C.grau });
+          this.rahmen(RAHMEN.BESCHLUSS, 'beschluss', () => {
+            this.txt(LEFT + 9, `Beschluss ${e.nr}`, { size: 8.5, bold: true, color: BLAU });
+            this.y += 4.4;
+            this.formatiert(e.text, { einzug: 9, bold: true });
+            const a = abstimmungText(e);
+            if (a) this.absatz(`Abstimmung: ${a}`, { einzug: 9, size: 8, bold: true, color: e.ergebnis === 'ABGELEHNT' ? ROT : e.ergebnis === 'ANGENOMMEN' ? GRUEN : C.grau });
+            this.stimmenZeile(e);
+          });
         } else if (e.art === 'AUFGABE') {
-          const wer = [e.verantwortlich, e.faellig && `bis ${dat(e.faellig)}`].filter(Boolean).join(', ');
-          this.formatiert(`Aufgabe: ${e.text}${wer ? ` (${wer})` : ''}${e.erledigt_am ? ` – erledigt ${dat(e.erledigt_am.slice(0, 10))}` : ''}`, { einzug: 2 });
+          const erledigt = !!e.erledigt_am;
+          this.rahmen(erledigt ? RAHMEN.ERLEDIGT : RAHMEN.AUFGABE, erledigt ? 'erledigt' : 'aufgabe', () => {
+            const wer = [e.verantwortlich, e.faellig && `bis ${dat(e.faellig)}`].filter(Boolean).join(' · ');
+            this.txt(LEFT + 9, 'Aufgabe', { size: 8.5, bold: true, color: erledigt ? GRUEN : RAHMEN.AUFGABE });
+            if (wer) this.p.text(188, this.y, this.kurz(wer, 120, 8), { size: 8, bold: true, color: C.ink, align: 'R' });
+            this.y += 4.4;
+            this.formatiert(e.text, { einzug: 9 });
+            if (erledigt) this.absatz(`erledigt am ${dat(e.erledigt_am!.slice(0, 10))}${e.erledigt_von ? ` (${e.erledigt_von})` : ''}`, { einzug: 9, size: 7.5, color: GRUEN });
+          });
         } else if (e.art === 'FOLIE') {
           this.formatiert(`Folie: ${e.text}${e.folie_kurz ? ` (${e.folie_kurz})` : ''}`, { einzug: 2, size: 8, color: C.grau });
         } else {
@@ -168,6 +261,8 @@ class Protokolldruck extends Abschlussdruck {
       this.y += 4;
     }
 
+    this.signaturen();
+
     // Freigabe bzw. Unterschriften
     this.platz(30);
     this.y += 4;
@@ -186,10 +281,10 @@ class Protokolldruck extends Abschlussdruck {
   }
 }
 
-export async function protokollPdf(db: Db, v: Verein, id: number): Promise<{ pdf: Buffer; titel: string }> {
+export async function protokollPdf(db: Db, v: Verein, id: number): Promise<{ pdf: Buffer; titel: string; s: SitzungDetail }> {
   const s = await sitzungLesen(db, id);
   const titel = `Protokoll ${s.nr} ${s.titel} ${dat(s.datum)}`;
-  const d = new Protokolldruck(v, s, titel);
+  const d = new Protokolldruck(v, s, titel, await signaturenLesen(db, id, { s }), await stimmenLesen(db, id));
   d.drucken();
-  return { pdf: await d.render(), titel };
+  return { pdf: await d.render(), titel, s };
 }
