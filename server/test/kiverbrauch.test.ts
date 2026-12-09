@@ -10,7 +10,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { abrufPlan, abrufZeitraum, adminSchluesselFehler, auswahlLesen, guthabenBerechnen, guthabenFehler, inSaison, kostenUsd, passt, preisFuer, prognoseBerechnen, usd, zeilenAusBericht } from '../src/lib/kiverbrauch-logik.js';
-import { zeitraum, kurz } from '../../web/src/pages/einstellungen/claudeZeitraum.js';
+import { zeitraum, kurz, periodeText, verdichten, verlaufZeitraum } from '../../web/src/pages/einstellungen/claudeZeitraum.js';
+import { achse } from '../../web/src/components/diagramm.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const lesen = (rel: string) => readFileSync(path.join(ROOT, rel), 'utf8');
@@ -175,6 +176,35 @@ test('Oberfläche: Zeiträume und Kurzform der Kennzahlen', () => {
   assert.equal(kurz(950), '950');
   assert.equal(kurz(12_345), '12,3 Tsd.');
   assert.equal(kurz(4_560_000), '4,56 Mio.');
+});
+
+test('Oberfläche: Diagramm mit Zeitleiste nach Tag, Monat und Jahr', () => {
+  assert.deepEqual(verlaufZeitraum('tag', '2026-12-01', '2026-12-09'), { von: '2026-12-01', bis: '2026-12-09' });
+  assert.deepEqual(verlaufZeitraum('monat', '2026-12-01', '2026-12-09'), { von: '2026-01-01', bis: '2026-12-09' });
+  assert.deepEqual(verlaufZeitraum('monat', '2026-02-01', '2026-02-28'), { von: '2025-03-01', bis: '2026-02-28' });
+  assert.deepEqual(verlaufZeitraum('jahr', '2026-12-01', '2026-12-09'), { von: '2022-01-01', bis: '2026-12-09' });
+  const tage = [
+    { tag: '2025-11-30', summe: 100, kosten: 0.5 },
+    { tag: '2026-01-02', summe: 10, kosten: 0.1 },
+    { tag: '2026-01-05', summe: 20, kosten: 0.2 },
+    { tag: '2026-03-01', summe: 5, kosten: 0.05 },
+  ];
+  // Tage lückenlos, ohne Verbrauch = 0
+  assert.deepEqual(verdichten(tage, 'tag', '2026-01-01', '2026-01-03').map((p) => [p.periode, p.summe]), [['2026-01-01', 0], ['2026-01-02', 10], ['2026-01-03', 0]]);
+  // Monate über den Jahreswechsel, Februar ohne Verbrauch
+  assert.deepEqual(verdichten(tage, 'monat', '2025-11-01', '2026-03-31').map((p) => [p.periode, p.summe]),
+    [['2025-11', 100], ['2025-12', 0], ['2026-01', 30], ['2026-02', 0], ['2026-03', 5]]);
+  // Jahre erst ab dem ersten Jahr mit Verbrauch
+  const jahre = verdichten(tage, 'jahr', '2022-01-01', '2026-12-09');
+  assert.deepEqual(jahre.map((p) => p.periode), ['2025', '2026']);
+  assert.ok(Math.abs(jahre[1].kosten - 0.35) < 1e-9);
+  assert.deepEqual(verdichten([], 'jahr', '2022-01-01', '2026-12-09').map((p) => p.periode), ['2022', '2023', '2024', '2025', '2026']);
+  assert.equal(periodeText('2026-12-09'), '09.12.');
+  assert.equal(periodeText('2026-12-09', true), '09.12.2026');
+  assert.equal(periodeText('2026-03'), 'Mär 26');
+  assert.equal(periodeText('2026-03', true), 'März 2026');
+  assert.equal(periodeText('2026', true), '2026');
+  assert.deepEqual(achse(0, 87).linien, [0, 25, 50, 75, 100]);
 });
 
 test('Anwendungen: TC Oberthal, Euroflex und Vermietung melden Rechte, Funktion und Kapitel je für sich an', () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from 'react';
-import { Button, DatePicker, Input, MessageStrip, Option, Panel, Select, Text } from '@ui5/webcomponents-react';
+import { Button, DatePicker, Input, MessageStrip, Option, Panel, SegmentedButton, SegmentedButtonItem, Select, Text } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, qs } from '../../api';
 import { useLoad } from '../../components/useLoad';
@@ -7,9 +7,10 @@ import { FieldBox, FormGrid, TextField } from '../../components/FormFields';
 import { FussLeiste } from '../../components/DialogFuss';
 import { ChangeHistoryButton } from '../../components/ChangeHistory';
 import { ResponsiveTable } from '../../components/ResponsiveTable';
+import { Saeulen } from '../../components/Saeulen';
 import { useFunktion } from '../../session';
 import { toast } from '../../toast';
-import { kurz, ZEITRAEUME, zeitraum, type ZeitraumId } from './claudeZeitraum';
+import { kurz, periodeText, STUFEN, verdichten, verlaufZeitraum, ZEITRAEUME, zeitraum, type StufeId, type ZeitraumId } from './claudeZeitraum';
 
 /**
  * Kapitel „Claude-Verbrauch“ der App Einstellungen – je Anwendung getrennt (eigener Admin-Schlüssel, eigene Auswahl der
@@ -73,6 +74,11 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
   const [art, setArt] = useState<ZeitraumId>('monat');
   const { von, bis } = zeitraum(art);
   const l = useLoad(() => api.get<Antwort>(`/api/kiverbrauch/${modul}${qs({ von, bis })}`), [modul, von, bis]);
+  /** Zeitleiste des Diagramms: Tag = gewählter Zeitraum (Daten oben), Monat/Jahr = eigener, längerer Abschnitt bis zum Ende des Zeitraums */
+  const [stufe, setStufe] = useState<StufeId>('tag');
+  const [wert, setWert] = useState<'tokens' | 'kosten'>('tokens');
+  const vz = verlaufZeitraum(stufe, von, bis);
+  const lv = useLoad(() => stufe === 'tag' ? Promise.resolve(null) : api.get<Antwort>(`/api/kiverbrauch/${modul}${qs(vz)}`), [modul, stufe, vz.von, vz.bis]);
   const [adminKey, setAdminKey] = useState('');
   const [apiKeys, setApiKeys] = useState('');
   const [busy, setBusy] = useState<'sichern' | 'abrufen' | 'guthaben' | null>(null);
@@ -118,14 +124,16 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
     try {
       const r = await api.post<{ text: string }>(`/api/kiverbrauch/${modul}/abrufen`, { tage: art === 'jahr' ? 366 : 62 });
       toast(`Abgerufen: ${r.text}`);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(null); await l.reload(); }
+    } catch (e) { setError((e as Error).message); } finally { setBusy(null); await Promise.all([l.reload(), lv.reload()]); }
   }
 
   const d = l.data;
   const gesamt = (d?.schluessel ?? []).reduce((s, x) => ({
     input: s.input + x.input, output: s.output + x.output, cache: s.cache + x.cache_schreiben + x.cache_lesen, summe: s.summe + x.summe,
   }), { input: 0, output: 0, cache: 0, summe: 0 });
-  const max = Math.max(1, ...(d?.tage ?? []).map((t) => t.summe));
+  const verlaufTage = stufe === 'tag' ? d?.tage : lv.data?.tage;
+  const verlauf = verlaufTage ? verdichten(verlaufTage, stufe, vz.von, vz.bis) : [];
+  const verlaufWert = (p: { summe: number; kosten: number }) => wert === 'kosten' ? p.kosten : p.summe;
   const schluesselSpalten: AnalyticalTableColumnDefinition[] = [
     { Header: 'API-Schlüssel', accessor: (r: Record<string, any>) => r.api_key_id ? (r.api_key_name ?? r.api_key_id) : 'ohne API-Schlüssel (Console)', id: 'name', minWidth: 200 },
     ...summenSpalten,
@@ -171,14 +179,29 @@ function KiVerbrauch({ modul, abrufFunktion }: { modul: string; abrufFunktion: s
             </div>
           )}
         </div>
-        {!!d?.tage.length && (
-          <div className="portal-ki__tage" aria-label="Tokens je Tag">
-            {d.tage.map((t) => (
-              <div key={t.tag} className="portal-ki__tag" title={`${datum(t.tag)}: ${zahl(t.summe)} Tokens · ${usd(t.kosten)}`}>
-                <div style={{ height: `${Math.max(2, (t.summe / max) * 100)}%` }} />
-              </div>
-            ))}
-          </div>
+        {!!d?.zugang.abgerufenAm && (
+          <>
+            <div className="portal-ki__verlauf">
+              <SegmentedButton accessibleName="Zeitleiste" onSelectionChange={(e) => setStufe(((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.id ?? 'tag') as StufeId)}>
+                {STUFEN.map((x) => <SegmentedButtonItem key={x.id} data-id={x.id} selected={x.id === stufe}>{x.text}</SegmentedButtonItem>)}
+              </SegmentedButton>
+              <SegmentedButton accessibleName="Wert" onSelectionChange={(e) => setWert((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.id === 'kosten' ? 'kosten' : 'tokens')}>
+                <SegmentedButtonItem data-id="tokens" selected={wert === 'tokens'}>Tokens</SegmentedButtonItem>
+                <SegmentedButtonItem data-id="kosten" selected={wert === 'kosten'}>Kosten</SegmentedButtonItem>
+              </SegmentedButton>
+              <Text style={{ color: 'var(--sapContent_LabelColor)' }}>
+                {stufe === 'tag' ? 'je Tag im gewählten Zeitraum' : `je ${stufe === 'monat' ? 'Monat' : 'Jahr'}, ${periodeText(verlauf[0]?.periode ?? vz.von.slice(0, stufe === 'monat' ? 7 : 4), true)} – ${periodeText(vz.bis.slice(0, stufe === 'monat' ? 7 : 4), true)}`}
+              </Text>
+            </div>
+            {lv.error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{lv.error}</MessageStrip>}
+            <Saeulen
+              titel={`Claude-Verbrauch (${wert === 'kosten' ? 'Kosten in $' : 'Tokens'}) je ${STUFEN.find((x) => x.id === stufe)!.text}`}
+              punkte={verlauf.map((p) => ({ key: p.periode, label: periodeText(p.periode), wert: verlaufWert(p) }))}
+              achsenText={(v) => wert === 'kosten' ? `${v.toLocaleString('de-DE', { maximumFractionDigits: 2 })} $` : kurz(v)}
+              tooltip={(i) => `${periodeText(verlauf[i].periode, true)}: ${zahl(verlauf[i].summe)} Tokens · ${usd(verlauf[i].kosten)}`}
+              farbe={wert === 'kosten' ? 2 : 1}
+            />
+          </>
         )}
         {!!d?.ohnePreis.length && (
           <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>

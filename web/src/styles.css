@@ -1004,9 +1004,9 @@ ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica
   background: var(--sapTile_Background); border: 1px solid var(--sapTile_BorderColor); }
 .portal-ki__kachel span { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); }
 .portal-ki__kachel b { font-size: 1.375rem; }
-.portal-ki__tage { display: flex; align-items: end; gap: 2px; height: 6rem; padding: 0.25rem 0; border-bottom: 1px solid var(--sapList_BorderColor); }
-.portal-ki__tag { flex: 1 1 0; height: 100%; display: flex; align-items: end; min-width: 3px; }
-.portal-ki__tag > div { width: 100%; background: var(--sapChart_OrderedColor_1); border-radius: 2px 2px 0 0; }
+.portal-ki__verlauf { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: 0.5rem 0; }
+/* Säulendiagramm (components/Saeulen.tsx) */
+.portal-saeulen svg { display: block; width: 100%; height: auto; max-width: 60rem; }
 
 /* Versionen (Benutzermenü → Version): Listen der Änderungen und neuen Apps */
 .portal-versionen__liste { list-style: none; margin: 0; padding: 0; }

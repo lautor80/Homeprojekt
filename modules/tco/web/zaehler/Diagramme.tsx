@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { useKlein } from '@core/geraet';
+import { achse, DIAGRAMM_ERSATZ, FARBE, GRID, TEXT } from '@core/components/diagramm';
 import { FolienEcke, festwerte, folieInfo, type ZurFolieInfo } from '../folien/ZurFolie';
 import { MONATE, zahl } from './format';
 import './zaehler.css';
@@ -10,24 +11,10 @@ import './zaehler.css';
  * Raster, Achsenbeschriftung, Legende (ab zwei Reihen) und Werte als Tooltip (<title>). Größe über viewBox → responsiv.
  * Rechts oben „Zur Folie“ mit den Festwerten der Grafik (nicht an der Sparkline der Übersichtstabelle).
  */
-const ERSATZ = ['#0070F2', '#E76500', '#188918', '#7800A4', '#E04F81', '#00A3A3', '#A93E00', '#5D36FF', '#4C6F00', '#C0399F', '#0057D2'];
-/** Farbe n (1…11) der geordneten Diagrammfarben; Reihe 12 ff. beginnt wieder vorn (kommt bei Zählern praktisch nicht vor) */
-export const FARBE = (n: number) => { const i = ((n - 1) % 11) + 1; return `var(--sapChart_OrderedColor_${i}, ${ERSATZ[i - 1]})`; };
-/** Hex-Farbe n für die Folie */
-const HEX = (n: number) => ERSATZ[(n - 1) % 11];
-const GRID = 'var(--sapList_BorderColor, #D5DAE0)';
-const TEXT = 'var(--sapContent_LabelColor, #556B82)';
+/** Hex-Farbe n für die Folie (Farben und Achse: @core/components/diagramm) */
+const HEX = (n: number) => DIAGRAMM_ERSATZ[(n - 1) % 11];
 const FLAECHE = 'var(--sapGroup_ContentBackground, #fff)';
 
-/** „Schöne“ Schrittweite für etwa vier Rasterlinien */
-export function achse(lo: number, hi: number): { lo: number; hi: number; schritt: number; linien: number[] } {
-  const roh = (hi - lo || 1) / 4, p = 10 ** Math.floor(Math.log10(roh));
-  const schritt = [1, 2, 2.5, 5, 10].map((f) => f * p).find((s) => s >= roh) ?? roh;
-  const a = Math.floor(lo / schritt) * schritt, b = Math.ceil(hi / schritt) * schritt || schritt;
-  const linien: number[] = [];
-  for (let v = a; v <= b + schritt / 2; v += schritt) linien.push(Math.round(v / schritt) * schritt);
-  return { lo: a, hi: b, schritt, linien };
-}
 /** Achsenbeschriftung: ab 1000 in „k“ */
 const kurz = (v: number) => (Math.abs(v) >= 10_000 ? `${(v / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })}k` : zahl(v, Math.abs(v) >= 10 ? 0 : 1));
 

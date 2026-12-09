@@ -31,3 +31,60 @@ export function kurz(n: number): string {
   if (n >= 1e4) return `${(n / 1e3).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Tsd.`;
   return Math.round(n).toLocaleString('de-DE');
 }
+
+/** Stufen der Zeitleiste im Verbrauchsdiagramm */
+export const STUFEN = [
+  { id: 'tag', text: 'Tag' },
+  { id: 'monat', text: 'Monat' },
+  { id: 'jahr', text: 'Jahr' },
+] as const;
+export type StufeId = (typeof STUFEN)[number]['id'];
+/** so viele Monate bzw. Jahre zeigt die Zeitleiste (bis zum Ende des gewählten Zeitraums) */
+export const VERLAUF_MONATE = 12;
+export const VERLAUF_JAHRE = 5;
+
+/** Von/Bis der Zeitleiste: Tag = gewählter Zeitraum, Monat = 12 Monate, Jahr = 5 Jahre – jeweils bis zum Ende des Zeitraums */
+export function verlaufZeitraum(stufe: StufeId, von: string, bis: string): { von: string; bis: string } {
+  const j = Number(bis.slice(0, 4)), m = Number(bis.slice(5, 7)) - 1;
+  if (stufe === 'monat') return { von: iso(utc(j, m - VERLAUF_MONATE + 1, 1)), bis };
+  if (stufe === 'jahr') return { von: `${j - VERLAUF_JAHRE + 1}-01-01`, bis };
+  return { von, bis };
+}
+
+/** Schlüssel der Stufe aus dem Tag: 2026-12-09 → 2026-12-09 / 2026-12 / 2026 */
+export const periode = (tag: string, stufe: StufeId) => tag.slice(0, stufe === 'tag' ? 10 : stufe === 'monat' ? 7 : 4);
+
+/**
+ * Tageswerte zu Säulen der Stufe verdichten – lückenlos von „von“ bis „bis“ (Tage/Monate ohne Verbrauch = 0),
+ * bei Jahren erst ab dem ersten Jahr mit Verbrauch (sonst leere Jahre vor dem Start).
+ */
+export function verdichten(tage: { tag: string; summe: number; kosten: number }[], stufe: StufeId, von: string, bis: string): { periode: string; summe: number; kosten: number }[] {
+  const summen = new Map<string, { summe: number; kosten: number }>();
+  for (const t of tage) {
+    const k = periode(t.tag, stufe), s = summen.get(k) ?? { summe: 0, kosten: 0 };
+    s.summe += t.summe; s.kosten += t.kosten;
+    summen.set(k, s);
+  }
+  const erstes = [...summen.keys()].sort()[0];
+  const start = stufe === 'jahr' && erstes && erstes > von.slice(0, 4) ? `${erstes}-01-01` : von;
+  const out: { periode: string; summe: number; kosten: number }[] = [];
+  let d = new Date(`${start}T00:00:00Z`);
+  const ende = periode(bis, stufe);
+  for (let k = periode(start, stufe); k <= ende; k = periode(iso(d), stufe)) {
+    out.push({ periode: k, ...(summen.get(k) ?? { summe: 0, kosten: 0 }) });
+    d = stufe === 'tag' ? utc(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)
+      : stufe === 'monat' ? utc(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) : utc(d.getUTCFullYear() + 1, 0, 1);
+  }
+  return out;
+}
+
+const MONAT_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+/** Beschriftung einer Säule: 09.12. / Dez 26 / 2026 – lang (Tooltip): 09.12.2026 / Dezember 2026 / 2026 */
+export function periodeText(k: string, lang = false): string {
+  if (k.length === 10) return lang ? k.split('-').reverse().join('.') : `${k.slice(8, 10)}.${k.slice(5, 7)}.`;
+  if (k.length === 7) {
+    const m = Number(k.slice(5, 7)) - 1;
+    return lang ? `${new Date(Date.UTC(2000, m, 1)).toLocaleString('de-DE', { month: 'long', timeZone: 'UTC' })} ${k.slice(0, 4)}` : `${MONAT_KURZ[m]} ${k.slice(2, 4)}`;
+  }
+  return k;
+}
