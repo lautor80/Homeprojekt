@@ -242,7 +242,7 @@ flowchart LR
 | jt | 31 |
 | jubilaeen | 14 |
 | kalender | 32 |
-| kassenpruefung | 18 |
+| kassenpruefung | 20 |
 | konten | 5 |
 | lsvs | 9 |
 | mahnung | 16 |
@@ -253,7 +253,7 @@ flowchart LR
 | produkte | 6 |
 | projekte | 15 |
 | prozessplan | 3 |
-| rundschreiben | 20 |
+| rundschreiben | 22 |
 | schluessel | 25 |
 | schnupper | 8 |
 | soll | 12 |
