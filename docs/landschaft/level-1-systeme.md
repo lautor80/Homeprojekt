@@ -203,7 +203,7 @@ flowchart LR
 | beitraege | 8 |
 | checklisten | 20 |
 | clubhaus | 24 |
-| cockpit | 7 |
+| cockpit | 8 |
 | core:admin | 17 |
 | core:apikeys | 6 |
 | core:arbeitsvorrat | 4 |
