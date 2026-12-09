@@ -219,7 +219,10 @@ test('Einladung: Vorschlag, terminiert als Rundschreiben, Job löst zum Zeitpunk
   const [k] = await sql`select status, geplant_am, gesendet_von, absender from tco.rundschreiben where id = ${rs}`;
   assert.deepEqual([k.status, k.geplant_am, k.gesendet_von, k.absender], ['FERTIG', null, 'Admin', 'vorstand@gv.example']);
   assert.deepEqual(mails.map((m) => m.an).sort(), ['anna@gv.example', 'ben@gv.example', 'carl@gv.example']);
-  assert.match(mails.find((m) => m.an === 'anna@gv.example')!.text, /^Hallo Anna,\n\nhiermit laden wir Sie herzlich zur ordentlichen Generalversammlung des TC GV ein\./);
+  // HTML-Mail im Vereinslayout: Anrede und Einladung als Absätze, die Tagesordnung als nummerierte Liste
+  const einladung = mails.find((m) => m.an === 'anna@gv.example')!.text;
+  assert.match(einladung, /<p[^>]*>Hallo Anna,<\/p>\n<p[^>]*>hiermit laden wir Sie herzlich zur ordentlichen Generalversammlung des TC GV ein\.<\/p>/);
+  assert.match(einladung, /<ol[^>]*><li[^>]*>Begrüßung/);
 });
 
 test('Einladung: nach dem Versand entsteht eine neue; Terminierung aufheben; Entwurf an die Teilnehmer', async () => {

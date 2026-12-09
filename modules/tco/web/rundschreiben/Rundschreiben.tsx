@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Button, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, ProgressIndicator,
-  Select, Text, TextArea,
+  Select, Text,
 } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
@@ -19,6 +19,10 @@ import { Empty, Section } from '@core/components/Section';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { dateiLesen, TCO } from '../util';
+import { FormatEditor, FormatText, type EditorSteuerung } from '../vorstand/FormatText';
+import { fotoVerkleinern } from '../instandhaltung/foto';
+import { bildEntfernen, bildIds } from '../../server/vorstand/format';
+import '../vorstand/vorstand.css';
 
 /**
  * App „Rundschreiben“: E-Mails an alle Mitglieder oder an Mitgliedergruppen. Links die Rundschreiben (Entwürfe zuerst),
@@ -32,7 +36,8 @@ interface Zaehler { gesamt: number; offen: number; gesendet: number; fehler: num
 interface Auswahl { alle: boolean; gruppen: number[]; alter: '' | 'ERWACHSENE' | 'JUGEND'; arten: string[]; dazu: string[]; ohne: string[]; rollen: string[] }
 type Modus = 'ALLE' | 'GRUPPEN' | 'ROLLEN';
 interface ListenZeile { id: number; betreff: string; status: Status; erstellt_von: string | null; geaendert_am: string; gesendet_am: string | null; gesendet_von: string | null; zaehler: Zaehler; geplant_am?: string | null }
-interface Anhang { id: number; dateiname: string; mime: string; groesse: number }
+/** schluessel: öffentliche Adresse eines Bildes (nur Bilder) – für Bilder im Text */
+interface Anhang { id: number; dateiname: string; mime: string; groesse: number; schluessel: string | null }
 interface Kopf {
   id: number; betreff: string; text: string; antwort_an: string | null; auswahl: Auswahl; status: Status; hinweis: string | null; kopie_von: number | null;
   erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null; gesendet_am: string | null; gesendet_von: string | null;
@@ -49,7 +54,7 @@ interface Pruefung {
   empfaenger: { email: string; namen: string; anrede: string; personen: number; rolle: boolean; weg: string; weg_text: string; unzustellbar: string | null }[];
   ohne_mail: { adrnr: string; name: string; grund: string }[];
   anzahl: { personen: number; mails: number; ohne_mail: number; dubletten: number; ausgeschlossen: number; unzustellbar: number };
-  beispiel: { an: string; namen: string; betreff: string; text: string } | null; mail: boolean;
+  beispiel: { an: string; namen: string; betreff: string; text: string; html: string } | null; mail: boolean; bilder_als_anhang?: boolean;
 }
 interface ProtokollZeile { id: number; email: string | null; namen: string; personen: number; weg: string; status: string; fehler: string | null; versuche: number; gesendet_am: string | null }
 
@@ -64,6 +69,11 @@ const ZEILE: Record<string, { text: string; state: 'None' | 'Information' | 'Pos
 const zeit = (ts: string | null | undefined) => (ts ? new Date(ts).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 const mb = (n: number) => (n < 1024 * 1024 ? `${n ? Math.max(1, Math.round(n / 1024)) : 0} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 const mehrzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
+/** Adresse eines Bildes im Text (öffentlich über den Schlüssel, wie in der Mail) */
+const bildQuelle = (anhaenge: Anhang[]) => (id: number) => {
+  const a = anhaenge.find((x) => x.id === id && x.schluessel);
+  return a ? `${RS}/bild/${a.schluessel}` : null;
+};
 const gewaehlt = (e: { detail: { items: unknown } }) => (e.detail.items as HTMLElement[]).map((i) => i.dataset.k ?? '').filter(Boolean);
 
 export function Rundschreiben() {
@@ -141,6 +151,8 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
   const [frage, setFrage] = useState<'senden' | 'loeschen' | null>(null);
   const [modusGewaehlt, setModus] = useState<Modus | null>(null);
   const datei = useRef<HTMLInputElement>(null);
+  const bildDatei = useRef<HTMLInputElement>(null);
+  const editor = useRef<EditorSteuerung | null>(null);
   const edit = darf.edit;
 
   useEffect(() => {
@@ -148,7 +160,8 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
     if (edit) api.get<Werte>(`${RS}/auswahl`).then(setW).catch((e) => setError((e as Error).message));
   }, [id, edit]);
 
-  const setze = (x: Partial<Kopf>) => { if (k) { setK({ ...k, ...x }); setGeaendert(true); setP(null); } };
+  // als Funktion: der Editor meldet Änderungen auch gleich nach einem Hochladen (Anhänge im selben Zug neu)
+  const setze = (x: Partial<Kopf>) => { if (k) { setK((alt) => (alt ? { ...alt, ...x } : alt)); setGeaendert(true); setP(null); } };
   const wahl = (x: Partial<Auswahl>) => k && setze({ auswahl: { ...k.auswahl, ...x } });
 
   /** Entwurf sichern (nur wenn geändert) – vor jeder Aktion, die den gesicherten Stand braucht */
@@ -191,11 +204,26 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
       setK((alt) => (alt ? { ...alt, anhaenge } : alt));
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); if (datei.current) datei.current.value = ''; }
   }
+  /** Bild für den Text: im Browser verkleinern (längste Kante 1600 px, JPEG), hochladen und an der Schreibmarke einfügen */
+  async function bildHochladen(files: FileList | null) {
+    const f = files?.[0];
+    if (!f || !k) return;
+    setBusy(true); setError(null);
+    try {
+      const foto = await fotoVerkleinern(f);
+      const anhaenge = (await api.post<{ anhaenge: Anhang[] }>(`${RS}/${id}/anhaenge`, { dateiname: foto.name, data: foto.data })).anhaenge;
+      const neu = anhaenge.reduce<Anhang | null>((m, a) => (!m || a.id > m.id ? a : m), null);
+      setK((alt) => (alt ? { ...alt, anhaenge } : alt));
+      if (neu?.schluessel) editor.current?.bildEinfuegen(neu.id, `${RS}/bild/${neu.schluessel}`);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); if (bildDatei.current) bildDatei.current.value = ''; }
+  }
   async function anhangWeg(a: Anhang) {
     setError(null);
     try {
       const r = await api.del<{ anhaenge: Anhang[] }>(`${RS}/${id}/anhaenge/${a.id}`);
       setK((alt) => (alt ? { ...alt, anhaenge: r.anhaenge } : alt));
+      // stand das Bild im Text, kommt es dort heraus
+      if (k && bildIds(k.text).includes(a.id)) setze({ text: bildEntfernen(k.text, a.id) });
     } catch (e) { setError((e as Error).message); }
   }
 
@@ -220,6 +248,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
 
   if (!k) return error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : null;
   const groesse = k.anhaenge.reduce((s, a) => s + a.groesse, 0);
+  const imText = new Set(bildIds(k.text));
   const rollen = k.auswahl.rollen ?? [];
   const modus: Modus = modusGewaehlt ?? (k.auswahl.alle ? 'ALLE' : k.auswahl.gruppen.length || !rollen.length ? 'GRUPPEN' : 'ROLLEN');
   const nachGruppen = modus === 'GRUPPEN';
@@ -306,14 +335,19 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
             <Input style={{ width: '100%' }} type="Email" value={k.antwort_an ?? ''} readonly={!edit} placeholder="z. B. vorstand@…" onInput={(e) => setze({ antwort_an: e.target.value || null })} />
           </FieldBox>
           <FieldBox label="Text" required wide>
-            <TextArea rows={14} growing growingMaxRows={30} value={k.text} readonly={!edit} onInput={(e) => setze({ text: e.target.value })} />
+            {edit
+              ? <FormatEditor label="Text des Rundschreibens" value={k.text} rows={14} onChange={(t) => setze({ text: t })} bilder={bildQuelle(k.anhaenge)} steuerung={editor} />
+              : <FormatText text={k.text} bilder={bildQuelle(k.anhaenge)} />}
           </FieldBox>
         </FormGrid>
         {edit && w && (
           <FlexBox alignItems="Center" wrap="Wrap" style={{ gap: '0.25rem 0.5rem', marginTop: '0.5rem' }}>
-            <Label>Platzhalter einfügen:</Label>
+            <Button icon="picture" disabled={busy} onClick={() => bildDatei.current?.click()}
+                    tooltip="Bild hochladen und an der Schreibmarke in den Text setzen – wird für die E-Mail verkleinert">Bild einfügen</Button>
+            <input ref={bildDatei} type="file" accept="image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp" style={{ display: 'none' }} onChange={(e) => bildHochladen(e.target.files)} />
+            <Label style={{ marginLeft: '0.5rem' }}>Platzhalter einfügen:</Label>
             {Object.entries(w.platzhalter).map(([name, text]) => (
-              <Button key={name} design="Transparent" tooltip={text} onClick={() => setze({ text: `${k.text}{${name}}` })}>{`{${name}}`}</Button>
+              <Button key={name} design="Transparent" tooltip={text} onClick={() => editor.current?.einfuegen(`{${name}}`)}>{`{${name}}`}</Button>
             ))}
           </FlexBox>
         )}
@@ -326,11 +360,15 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
           <FlexBox key={a.id} alignItems="Center" style={{ gap: '0.5rem' }}>
             <Link onClick={() => download(`${RS}/${id}/anhaenge/${a.id}`, a.dateiname).catch((e) => setError((e as Error).message))}>{a.dateiname}</Link>
             <Text className="portal-muted portal-small">{mb(a.groesse)}</Text>
-            {edit && <Button icon="decline" design="Transparent" tooltip="Anhang entfernen" onClick={() => anhangWeg(a)} />}
+            {imText.has(a.id)
+              ? <ObjectStatus state="Information">im Text</ObjectStatus>
+              : edit && a.schluessel && <Button design="Transparent" icon="picture" tooltip="Bild an der Schreibmarke in den Text setzen statt anhängen" onClick={() => editor.current?.bildEinfuegen(a.id)}>In den Text</Button>}
+            {edit && <Button icon="decline" design="Transparent" tooltip={imText.has(a.id) ? 'Bild entfernen (auch aus dem Text)' : 'Anhang entfernen'} onClick={() => anhangWeg(a)} />}
           </FlexBox>
         ))}
         <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
-          PDF und Bilder (JPG, PNG), höchstens {w?.anhang_anzahl ?? 5} Dateien und zusammen {mb(w?.anhang_max ?? 5 * 1024 * 1024)} – jetzt {mb(groesse)}. Große Dateien besser verlinken.
+          PDF und Bilder (JPG, PNG), höchstens {w?.anhang_anzahl ?? 10} Dateien und zusammen {mb(w?.anhang_max ?? 5 * 1024 * 1024)} – jetzt {mb(groesse)}. Große Dateien besser verlinken.
+          {' '}Bilder „im Text“ erscheinen in der E-Mail an ihrer Stelle und gehen nicht zusätzlich als Anhang mit.
         </Text>
       </Section>
 
@@ -363,9 +401,17 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
               <div style={{ marginTop: '0.75rem' }}>
                 <Label>Vorschau für {p.beispiel.namen} ({p.beispiel.an})</Label>
                 <div className="portal-section" style={{ padding: '0.75rem 1rem', marginTop: '0.25rem' }}>
-                  <Text style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.5rem' }}>{p.beispiel.betreff || '(ohne Betreff)'}</Text>
-                  <Text style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{p.beispiel.text}</Text>
+                  <Text style={{ display: 'block', fontWeight: 'bold', marginBottom: '0.5rem' }}>Betreff: {p.beispiel.betreff || '(ohne Betreff)'}</Text>
+                  {/* die fertige E-Mail, wie sie ankommt (ohne Skripte; Verknüpfungen öffnen in einem neuen Tab) */}
+                  <iframe title="Vorschau der E-Mail" srcDoc={p.beispiel.html} sandbox="allow-popups allow-popups-to-escape-sandbox"
+                          style={{ width: '100%', height: '32rem', border: '1px solid var(--sapList_BorderColor, #e5e5e5)', borderRadius: '0.25rem', background: '#eef0f2' }} />
                 </div>
+                {p.bilder_als_anhang && (
+                  <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.5rem' }}>
+                    Die Portal-Adresse ist nicht eingerichtet (Administration → Einstellungen) – die Mailprogramme der Empfänger können die Bilder im Text
+                    {' '}nicht laden. Sie gehen deshalb als Anhang mit; im Text steht ein Hinweis.
+                  </MessageStrip>
+                )}
               </div>
             )}
             {darf.senden && (
@@ -501,11 +547,11 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
       </Section>
 
       <Section title="Nachricht">
-        <Text style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{k.text}</Text>
-        {k.anhaenge.length > 0 && (
+        <FormatText text={k.text} bilder={bildQuelle(k.anhaenge)} />
+        {k.anhaenge.some((a) => !bildIds(k.text).includes(a.id)) && (
           <FlexBox alignItems="Center" wrap="Wrap" style={{ gap: '0.25rem 1rem', marginTop: '0.75rem' }}>
             <Label>Anhänge:</Label>
-            {k.anhaenge.map((a) => <Link key={a.id} onClick={() => download(`${RS}/${id}/anhaenge/${a.id}`, a.dateiname).catch((e) => setError((e as Error).message))}>{a.dateiname}</Link>)}
+            {k.anhaenge.filter((a) => !bildIds(k.text).includes(a.id)).map((a) => <Link key={a.id} onClick={() => download(`${RS}/${id}/anhaenge/${a.id}`, a.dateiname).catch((e) => setError((e as Error).message))}>{a.dateiname}</Link>)}
           </FlexBox>
         )}
       </Section>

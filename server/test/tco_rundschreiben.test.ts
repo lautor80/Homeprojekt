@@ -43,6 +43,10 @@ const KIND = `${new Date().getFullYear() - 10}-01-15`;
 // ---------------------------------------------------------------- n8n-Webhook und Paperless als lokaler Server
 interface Mail { an: string; cc: string; bcc: string; betreff: string; text: string; absender?: string; absender_name?: string; antwort_an: string; anwendung: string; anhaenge: { dateiname: string; mime: string; inhalt_base64: string }[] }
 const mails: Mail[] = [];
+/** Text einer Rundschreiben-Mail (HTML im Vereinslayout) ohne Tags: Absätze durch Leerzeilen, Zeilen durch Zeilenumbruch */
+const klartext = (html: string) => (/<td style="padding:28px[^>]*>([\s\S]*?)<\/td>/.exec(html)?.[1] ?? html)
+  .replace(/<br>/g, '\n').replace(/<\/p>\s*/g, '\n\n').replace(/<[^>]+>/g, '')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
 /** was der Webhook je Adresse antwortet: nichts = gesendet */
 const verhalten = { fehler: new Map<string, string>(), http500: false, verzoegerung: 0 };
 const paperlessDocs: { title: string }[] = [];
@@ -99,7 +103,7 @@ async function entwurf(auswahl: Partial<typeof ALLE>, betreff = 'Rundbrief', tex
 }
 const vorschau = async (id: number) => (await admin('GET', `${R}/${id}/empfaenger`)).body as {
   empfaenger: { email: string; namen: string; anrede: string; personen: number; weg: string; unzustellbar: string | null }[]; ohne_mail: { adrnr: string; name: string; grund: string }[];
-  anzahl: { personen: number; mails: number; ohne_mail: number; dubletten: number; ausgeschlossen: number; unzustellbar: number }; beispiel: { an: string; betreff: string; text: string } | null;
+  anzahl: { personen: number; mails: number; ohne_mail: number; dubletten: number; ausgeschlossen: number; unzustellbar: number }; beispiel: { an: string; betreff: string; text: string; html: string } | null; bilder_als_anhang: boolean;
 };
 const protokoll = async (id: number) => (await admin('GET', `${R}/${id}/protokoll`)).body as {
   zeilen: { id: number; email: string | null; namen: string; status: string; fehler: string | null; versuche: number }[];
@@ -356,7 +360,8 @@ test('Testmail an mich selbst: eigene Adresse, echte Platzhalterwerte, Anhänge 
   assert.equal(mails.length, 1);
   assert.equal(mails[0].an, 'autor@tc-test.example');
   assert.equal(mails[0].betreff, '[Test] Sommerfest');
-  assert.match(mails[0].text, /^Hallo Anna,\n\nkommt alle!/);
+  assert.match(klartext(mails[0].text), /^Hallo Anna,\n\nkommt alle!/);
+  assert.equal((mails[0] as unknown as { text_format: string }).text_format, 'html');
   assert.deepEqual(mails[0].anhaenge.map((a) => a.dateiname), ['Einladung.pdf']);
   assert.equal(await status(vorlage), 'ENTWURF');
   assert.equal((await protokoll(vorlage)).zeilen.length, 0);
@@ -366,6 +371,75 @@ test('Testmail an mich selbst: eigene Adresse, echte Platzhalterwerte, Anhänge 
   assert.equal(ohne.status, 400);
   assert.match(ohne.body.message, /fehlt Ihre E-Mail-Adresse/);
   assert.equal(mails.length, 1);
+  mails.length = 0;
+});
+
+// ---------------------------------------------------------------- Bilder im Text (HTML-Mail)
+/** echtes PNG (1×1 Pixel) – für den Ausdruck braucht es lesbare Maße */
+const PNG1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+test('Bilder im Text: HTML-Mail im Vereinslayout, Bild verlinkt statt angehängt, öffentlich nur über den Schlüssel, Kopie, ohne Portal-Adresse als Anhang', async () => {
+  let r = await admin('POST', R);
+  const id = r.body.id as number;
+  await admin('POST', `${R}/${id}/anhaenge`, { dateiname: 'Einladung.pdf', data: PDF });
+  r = await admin('POST', `${R}/${id}/anhaenge`, { dateiname: 'Fest.png', data: PNG1 });
+  type A = { id: number; dateiname: string; schluessel: string | null };
+  const bild = (r.body.anhaenge as A[]).find((a) => a.dateiname === 'Fest.png')!;
+  assert.match(bild.schluessel ?? '', /^[0-9a-f]{32}$/);
+  assert.equal((r.body.anhaenge as A[]).find((a) => a.dateiname === 'Einladung.pdf')!.schluessel, null, 'PDF-Anhänge sind nie öffentlich');
+  const text = `{Anrede},\n\n**Grillfest** am {rot}Samstag{/rot}!\n\n{Bild:${bild.id}|klein}\n\n- Salat\n- Kuchen\n\n<script>alert(1)</script>`;
+  assert.equal((await admin('PUT', `${R}/${id}`, { betreff: 'Fest', text, antwort_an: null, auswahl: { ...ALLE, alle: false, gruppen: [gSpiel] } })).status, 200);
+  assert.equal((await admin('PUT', '/api/settings', { 'portal.url': 'https://portal.tc-test.example' })).status, 200);
+  mails.length = 0;
+
+  r = await admin('POST', `${R}/${id}/test`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const html = mails[0].text;
+  assert.equal((mails[0] as unknown as { text_format: string }).text_format, 'html');
+  assert.match(html, /<strong>Grillfest<\/strong>/);
+  assert.match(html, /<span style="color:#d1001f">Samstag<\/span>/);
+  assert.match(html, /<ul[^>]*><li[^>]*>Salat<\/li><li[^>]*>Kuchen<\/li><\/ul>/);
+  assert.ok(html.includes(`<img src="https://portal.tc-test.example/api/m/tco/rundschreiben/bild/${bild.schluessel}" width="188"`), 'Bild klein (35 %) und verlinkt');
+  assert.ok(html.includes('https://portal.tc-test.example/api/m/tco/jubilaeen/bild/logo.png'), 'Vereinslogo im Kopf');
+  assert.ok(html.includes('&lt;script&gt;') && !html.includes('<script>'), 'Text wird maskiert');
+  assert.match(klartext(html), /^Hallo Anna,/);
+  assert.deepEqual(mails[0].anhaenge.map((a) => a.dateiname), ['Einladung.pdf'], 'das Bild im Text geht nicht zusätzlich als Anhang mit');
+
+  // öffentlich (ohne Anmeldung) nur das Bild über seinen Schlüssel
+  let res = await app.inject({ method: 'GET', url: `${R}/bild/${bild.schluessel}` });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['content-type'], 'image/png');
+  res = await app.inject({ method: 'GET', url: `${R}/bild/${'0'.repeat(32)}` });
+  assert.equal(res.statusCode, 404);
+  res = await app.inject({ method: 'GET', url: `${R}/bild/..%2F1` });
+  assert.equal(res.statusCode, 400);
+
+  // Vorschau: die fertige Mail, Bilder über den relativen Pfad
+  const v = await vorschau(id);
+  assert.ok(v.beispiel!.html.includes(`src="/api/m/tco/rundschreiben/bild/${bild.schluessel}"`));
+  assert.equal(v.bilder_als_anhang, false);
+
+  // Ausdruck mit Bild
+  r = await admin('GET', `${R}/${id}/pdf`);
+  assert.equal(r.status, 200);
+
+  // Kopie: das Bild im Text zeigt auf den kopierten Anhang (neue Id, neuer Schlüssel)
+  r = await admin('POST', `${R}/${id}/kopieren`);
+  const kopie = (await admin('GET', `${R}/${r.body.id}`)).body as { text: string; anhaenge: A[] };
+  const kBild = kopie.anhaenge.find((a) => a.dateiname === 'Fest.png')!;
+  assert.notEqual(kBild.id, bild.id);
+  assert.notEqual(kBild.schluessel, bild.schluessel);
+  assert.ok(kopie.text.includes(`{Bild:${kBild.id}|klein}`), kopie.text);
+  await admin('DELETE', `${R}/${r.body.id}`);
+
+  // ohne Portal-Adresse kann der Mailclient das Bild nicht laden: es geht als Anhang mit, im Text ein Hinweis
+  assert.equal((await admin('PUT', '/api/settings', { 'portal.url': '' })).status, 200);
+  mails.length = 0;
+  r = await admin('POST', `${R}/${id}/test`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(mails[0].anhaenge.map((a) => a.dateiname), ['Einladung.pdf', 'Fest.png']);
+  assert.match(mails[0].text, /\[Bild im Anhang: Fest\.png\]/);
+  assert.equal((await vorschau(id)).bilder_als_anhang, true);
+  await admin('DELETE', `${R}/${id}`);
   mails.length = 0;
 });
 
@@ -402,8 +476,8 @@ test('Versand: je Adresse genau eine E-Mail, nie mehrere Adressen in An/CC, Fehl
     assert.equal(m.absender_name, 'Admin | TC Test');
     assert.equal(m.antwort_an, 'vorstand@tc-test.example');
   }
-  assert.equal(mailAn('anna@rs.example')[0].text, 'Hallo Anna,\n\nkommt alle, Anna Aufschlag!');
-  assert.equal(mailAn('familie@rs.example')[0].text, 'Hallo Dora,\n\nkommt alle, Dora Volley!');
+  assert.equal(klartext(mailAn('anna@rs.example')[0].text), 'Hallo Anna,\n\nkommt alle, Anna Aufschlag!');
+  assert.equal(klartext(mailAn('familie@rs.example')[0].text), 'Hallo Dora,\n\nkommt alle, Dora Volley!');
 
   let p = await protokoll(id);
   assert.deepEqual(p.zaehler, { gesamt: 3, offen: 0, gesendet: 2, fehler: 1, ohne_mail: 1 });
@@ -489,7 +563,7 @@ test('Versand hält nach Fehlschlägen in Folge an und lässt sich fortsetzen; a
   assert.equal(mails.length, 6);
   assert.equal(new Set(mails.map((m) => m.an.toLowerCase())).size, 6, 'jede Adresse genau einmal');
   assert.ok(mails.every((m) => m.antwort_an === 'antwort@tc-test.example'), 'eingestellte Antwortadresse');
-  assert.equal(mailAn('papa@rs.example')[0].text, 'Liebe Eltern von Kim, hallo');
+  assert.equal(klartext(mailAn('papa@rs.example')[0].text), 'Liebe Eltern von Kim, hallo');
   // nach dem Abschluss liegt der Ausdruck in Paperless (sobald eingerichtet) – hier noch nicht
   assert.equal(k.paperless_id, null);
   mails.length = 0;
@@ -660,7 +734,7 @@ test('Rollen: Rundschreiben an Hallennutzer ohne Mitgliedschaft – Kundenstamm,
   await versandWarten(id);
   assert.equal(await status(id), 'FERTIG');
   assert.deepEqual(mails.map((m) => m.an).sort(), ['anna@rs.example', 'hugo@rs.example']);
-  assert.equal(mailAn('hugo@rs.example')[0].text, 'Hallo Hugo,\n\nes gibt Neues im TC Test.\n\nViele Grüße');
+  assert.equal(klartext(mailAn('hugo@rs.example')[0].text), 'Hallo Hugo,\n\nes gibt Neues im TC Test.\n\nViele Grüße');
   const [z] = await sql`select benutzer_ids::text[] as b, adrnrs from tco.rundschreiben_empfaenger where rundschreiben_id = ${id} and email = 'hugo@rs.example'`;
   assert.deepEqual([z.b, z.adrnrs], [[hugo], []]);
 

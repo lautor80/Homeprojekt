@@ -2,9 +2,12 @@ import { Pdf, type TextOpts } from '../../../../server/src/lib/pdfdoc.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js';
 import { heute } from '../format.js';
-import { C, fusszeile, kuerzen, LEFT, RIGHT, umbruch } from '../pdf/layout.js';
+import { C, fusszeile, kuerzen, LEFT, RIGHT } from '../pdf/layout.js';
 import { DB, logoWeiss, paperless, plAktiv, vereinLesen, type Db, type Verein } from '../verein.js';
 import { K } from '../paperless-kontexte.js';
+import { formatiertDrucken } from '../pdf/formatiert.js';
+import { bildMasse } from '../praesentation/pptx.js';
+import { BILD_ANTEIL, bildIds, bildTeile } from '../vorstand/format.js';
 import { nichtErreichtLesen, zaehlerLesen, ZAEHLER_LEER, type NichtErreicht, type Zaehler } from './versand.js';
 
 /**
@@ -53,15 +56,19 @@ class Druck {
     this.y += 5.6;
   }
 
-  /** Fließtext mit Absätzen und Seitenwechsel */
-  text(text: string) {
-    for (const absatz of text.replace(/\r/g, '').split('\n')) {
-      const zeilen = absatz.trim() ? umbruch(this.p, absatz, 9, 168) : [''];
-      for (const z of zeilen) {
-        this.platz(4.8);
-        this.txt(LEFT + 2, z, { size: 9 });
-        this.y += 4.8;
-      }
+  /** formatierter Text (Editor wie in den Vorstandssitzungen) mit den Bildern an ihrer Stelle */
+  text(text: string, bilder: Map<number, Buffer>) {
+    for (const t of bildTeile(text)) {
+      if (t.art === 'text') { formatiertDrucken(this, t.text, { size: 9, einzug: 2, breite: 170 }); this.y += 2; continue; }
+      const b = bilder.get(t.bild.id);
+      const m = b ? bildMasse(b) : null;
+      if (!b || !m || !m.w || !m.h) continue;
+      // Breite nach der gewählten Größe (Textbreite 168 mm), höchstens 110 mm hoch
+      let w = 168 * BILD_ANTEIL[t.bild.groesse], h = (w * m.h) / m.w;
+      if (h > 110) { w = (w * 110) / h; h = 110; }
+      this.platz(h + 4);
+      this.p.image(b, LEFT + 2 + (168 - w) / 2, this.y - 3, w, h);
+      this.y += h + 3;
     }
   }
 
@@ -80,7 +87,7 @@ class Druck {
   }
 }
 
-export function rundschreibenDrucken(v: Verein, k: Kopf, z: Zaehler, anhaenge: string[], zeilen: Zeile[], nicht: NichtErreicht[]): Promise<Buffer> {
+export function rundschreibenDrucken(v: Verein, k: Kopf, z: Zaehler, anhaenge: string[], zeilen: Zeile[], nicht: NichtErreicht[], bilder = new Map<number, Buffer>()): Promise<Buffer> {
   const d = new Druck(v, rundschreibenTitel(k));
   d.p.rect(0, 0, 210, 46, { fill: C.orange });
   d.p.text(LEFT, 31, 'Rundschreiben', { size: 24, color: 'FFFFFF' });
@@ -102,7 +109,7 @@ export function rundschreibenDrucken(v: Verein, k: Kopf, z: Zaehler, anhaenge: s
   d.feld('Antwort an', k.antwort_an || k.absender || 'Absender');
   d.feld('Anhänge', anhaenge.length ? anhaenge.join(', ') : 'keine');
   d.y += 2;
-  d.text(k.text);
+  d.text(k.text, bilder);
 
   if (nicht.length) {
     d.abschnitt(`Nicht per E-Mail erreicht (${nicht.length}) – für Brief oder Aushang`);
@@ -136,10 +143,14 @@ export async function rundschreibenPdf(db: Db, id: number): Promise<{ pdf: Buffe
   if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
   const kopf = k as unknown as Kopf;
   const zaehler = (await zaehlerLesen(db, [id])).get(id) ?? ZAEHLER_LEER;
-  const anhaenge = (await db`select dateiname from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`).map((a) => a.dateiname as string);
+  // Bilder im Text erscheinen an ihrer Stelle, die übrigen Dateien als Anhänge
+  const imText = new Set(bildIds(kopf.text));
+  const alle = await db`select id, dateiname, mime, inhalt from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`;
+  const bilder = new Map(alle.filter((a) => imText.has(Number(a.id)) && String(a.mime).startsWith('image/')).map((a) => [Number(a.id), Buffer.from(a.inhalt as Uint8Array)] as const));
+  const anhaenge = alle.filter((a) => !bilder.has(Number(a.id))).map((a) => a.dateiname as string);
   const zeilen = await db`select namen, email, status, fehler, gesendet_am::text as gesendet_am from tco.rundschreiben_empfaenger
                            where rundschreiben_id = ${id} and status <> 'OHNE_MAIL' order by lower(namen), id`;
-  const pdf = await rundschreibenDrucken(await vereinLesen(db), kopf, zaehler, anhaenge, zeilen as unknown as Zeile[], await nichtErreichtLesen(db, id));
+  const pdf = await rundschreibenDrucken(await vereinLesen(db), kopf, zaehler, anhaenge, zeilen as unknown as Zeile[], await nichtErreichtLesen(db, id), bilder);
   return { pdf, titel: rundschreibenTitel(kopf), kopf, zaehler };
 }
 
