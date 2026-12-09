@@ -45,6 +45,7 @@ export const KPI_ZIEL: Record<string, { pfad: string; recht: string; app: string
     ...z('Abrechnung Jugendtraining', '/tco/jugendtraining', 'tco.jt:display', ['JUG_TRAINING']),
     ...z('Platzverwaltung', '/tco/platzverwaltung', 'tco.platz:admin', ['HAL_BELEGUNG']),
     ...z('Hallenabrechnung', '/tco/halle', 'tco.halle:display', ['HAL_ABR']),
+    ...z('Gutscheine', '/tco/gutscheine', 'tco.gutschein:display', ['HAL_GUTSCHEIN']),
     ...z('Schadensmeldungen', '/tco/instandhaltung', 'tco.instandhaltung:display', ['IH_OFFEN', 'IH_SICHER', 'IH_GESPERRT', 'IH_ERLEDIGT']),
   };
 })();

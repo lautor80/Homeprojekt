@@ -97,3 +97,42 @@ export function verrechnen(positionen: Position[], guthaben: Guthaben[]): Zeile[
   }
   return out;
 }
+
+/** Gutschein für den Bestand: Stand, Ablauf und Rest (Euro bzw. Stunden) */
+export interface BestandGutschein { art: Art; status: string; abgelaufen: boolean; rest: number; preis: number }
+export interface Bestand {
+  /** offenes Guthaben: ausgestellt (Code noch nicht eingelöst) oder eingelöst, nicht abgelaufen, Rest > 0 */
+  euro: number; gutscheine: number; stunden: number; karten: number;
+  /** davon noch nicht eingelöst (Code nicht eingegeben, keiner Person zugeordnet) */
+  nichtEingeloest: { anzahl: number; euro: number; stunden: number };
+  /** abgelaufen mit Rest – wird nicht mehr verrechnet */
+  verfallen: { anzahl: number; euro: number; stunden: number };
+  /** bestellt, Zahlung offen – gilt noch nicht, Kaufpreis */
+  bestellt: { anzahl: number; betrag: number };
+}
+
+/**
+ * Bestand der Gutscheine (Backlog): was der Verein noch an Guthaben einlösen muss. Gebucht ist der Verkauf in FI als
+ * Einnahme (Zuflussprinzip der Einnahmen-Ausgaben-Rechnung); die Einlösung steht als Minuszeile auf den Hallenrechnungen.
+ * Der Bestand ist deshalb eine Auswertung und kein Konto. Verbrauch auf Rechnungen in Bearbeitung ist schon abgezogen.
+ */
+export function bestand(liste: BestandGutschein[]): Bestand {
+  const b: Bestand = { euro: 0, gutscheine: 0, stunden: 0, karten: 0, nichtEingeloest: { anzahl: 0, euro: 0, stunden: 0 }, verfallen: { anzahl: 0, euro: 0, stunden: 0 }, bestellt: { anzahl: 0, betrag: 0 } };
+  for (const g of liste) {
+    if (g.status === 'STORNIERT') continue;
+    if (g.status === 'BESTELLT') { b.bestellt.anzahl++; b.bestellt.betrag = cent(b.bestellt.betrag + g.preis); continue; }
+    if (!(g.rest > 0)) continue;
+    const wert = g.art === 'WERT';
+    if (g.abgelaufen) {
+      b.verfallen.anzahl++;
+      if (wert) b.verfallen.euro = cent(b.verfallen.euro + g.rest); else b.verfallen.stunden = cent(b.verfallen.stunden + g.rest);
+      continue;
+    }
+    if (wert) { b.gutscheine++; b.euro = cent(b.euro + g.rest); } else { b.karten++; b.stunden = cent(b.stunden + g.rest); }
+    if (g.status === 'AUSGESTELLT') {
+      b.nichtEingeloest.anzahl++;
+      if (wert) b.nichtEingeloest.euro = cent(b.nichtEingeloest.euro + g.rest); else b.nichtEingeloest.stunden = cent(b.nichtEingeloest.stunden + g.rest);
+    }
+  }
+  return b;
+}

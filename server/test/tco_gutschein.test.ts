@@ -206,3 +206,45 @@ test('Storno nimmt die Einlösung von der offenen Rechnung; versendete Rechnunge
   assert.deepEqual([d.status, d.verbraucht, d.bewegungen.map((b: any) => [b.rgnr, b.rg_status])], ['STORNIERT', 351, [[RG, '3']]]);
   assert.ok((await admin('GET', `/api/audit/object/GUTSCHEIN/${wert}`)).body.length >= 2, 'Änderungsbelege');
 });
+
+test('Rechnung durch Guthaben auf 0 € ausgeglichen: mit dem Versand bezahlt, ohne Zahlung wieder zu eröffnen; mit Betrag bleibt sie offen', async () => {
+  const H = '/api/m/tco/halle/rechnungen';
+  // die Rechnung von oben ist durch den Gutschein auf 0 € ausgeglichen – zurück auf „gedruckt“ und versenden
+  await sql`update tco.rgkopf set status = '2', versendet = null, gedruckt = current_date where rgnr_txt = ${RG}`;
+  let r = await admin('POST', `${H}/${RG}/status`, { aktion: 'versendet' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /durch Guthaben auf 0 € ausgeglichen/);
+  let [k] = await sql`select status, versendet::text as versendet, bezahlt::text as bezahlt from tco.rgkopf where rgnr_txt = ${RG}`;
+  assert.deepEqual([k.status, !!k.versendet, !!k.bezahlt], ['4', true, true], 'bezahlt mit dem Versand – es fließt kein Geld');
+
+  // wieder eröffnen geht (keine Zahlung), danach wieder änderbar und ohne Zahldatum
+  r = await admin('POST', `${H}/${RG}/status`, { aktion: 'entsperren', begruendung: 'Position fehlt' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  [k] = await sql`select status, bezahlt from tco.rgkopf where rgnr_txt = ${RG}`;
+  assert.deepEqual([k.status, k.bezahlt], ['2', null]);
+
+  // mit Restbetrag: der Versand lässt sie offen
+  await sql`update tco.rgkopf set betrag = 15 where rgnr_txt = ${RG}`;
+  r = await admin('POST', `${H}/${RG}/status`, { aktion: 'versendet' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.doesNotMatch(r.body.text, /Guthaben/);
+  [k] = await sql`select status, bezahlt from tco.rgkopf where rgnr_txt = ${RG}`;
+  assert.deepEqual([k.status, k.bezahlt], ['3', null]);
+  await sql`update tco.rgkopf set betrag = 0 where rgnr_txt = ${RG}`;
+
+  // eine bezahlte Rechnung mit echter Zahlung lässt sich nicht wieder eröffnen
+  await sql`update tco.rgkopf set status = '4', bezahlt = current_date where rgnr_txt = ${RG}`;
+  await sql`insert into tco.rgtz (rgnr_txt, fibeleg, betrag) values (${RG}, '0000099999', 0.01)`;
+  assert.equal((await admin('POST', `${H}/${RG}/status`, { aktion: 'entsperren', begruendung: 'Test' })).status, 400);
+  await sql`delete from tco.rgtz where rgnr_txt = ${RG}`;
+});
+
+test('Bestand (Backlog) in der Vereinsübersicht: offenes Gutschein-Guthaben', async () => {
+  const { gutscheinKpi } = await import('../../modules/tco/server/dashboard/kpi.js');
+  const k = await gutscheinKpi(sql as never);
+  assert.equal(k.key, 'HAL_GUTSCHEIN');
+  // beide Gutscheine sind storniert – nichts offen
+  assert.equal(k.value, '0,00');
+  assert.match(k.details, /0 Gutscheine/);
+});
+

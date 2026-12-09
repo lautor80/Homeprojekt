@@ -12,6 +12,7 @@ import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import { GS, ZAHLART_TEXT, menge, type Art, type Gutschein } from './typen';
+import { bestand } from '../../server/gutschein/regeln';
 import '../haushalt/haushalt.css';
 import '../arbeitsstunden/arbeitsstunden.css';
 import { DIALOG_BREITE } from '@core/geraet';
@@ -55,9 +56,9 @@ export function Gutscheine() {
 
   const worte = suche.toLowerCase().split(/\s+/).filter(Boolean);
   const liste = (d?.gutscheine ?? []).filter((g) => worte.every((w) => `${g.nummer} ${g.inhaber ?? ''} ${g.fuer ?? ''} ${g.von ?? ''}`.toLowerCase().includes(w)));
-  const aktiv = (d?.gutscheine ?? []).filter((g) => g.status !== 'STORNIERT' && !g.abgelaufen);
-  const restEuro = aktiv.filter((g) => g.art === 'WERT').reduce((s, g) => s + g.rest, 0);
-  const restStd = aktiv.filter((g) => g.art === 'STUNDEN').reduce((s, g) => s + g.rest, 0);
+  // Bestand (Backlog): offenes Guthaben ohne Bestellungen, Abgelaufene und Stornierte – Regeln in server/gutschein/regeln.ts
+  const b = bestand(d?.gutscheine ?? []);
+  const std = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 2 })} Std.`;
 
   return (
     <AppPage title="Gutscheine" subtitle="Gutscheine (für alles auf der Hallenrechnung) und Zehnerkarten (für Hallenstunden) – verrechnet werden sie automatisch als eigene Position der Hallenrechnung"
@@ -69,8 +70,13 @@ export function Gutscheine() {
              header={d ? (
                <Filters>
                  <Filter label="Suche" width="16rem"><Input style={{ width: '100%' }} placeholder="Nummer, Inhaber, für, von" value={suche} showClearIcon onInput={(x) => setSuche(x.target.value)} /></Filter>
-                 <HeaderKpi label="Offenes Guthaben" value={eur(restEuro)} />
-                 <HeaderKpi label="Offene Stunden" value={`${restStd.toLocaleString('de-DE', { maximumFractionDigits: 2 })} Std.`} />
+                 <HeaderKpi label={`Offenes Guthaben (${b.gutscheine} Gutscheine)`} value={eur(b.euro)} />
+                 <HeaderKpi label={`Offene Stunden (${b.karten} Karten)`} value={std(b.stunden)} />
+                 {b.nichtEingeloest.anzahl > 0 && <HeaderKpi label={`davon noch nicht eingelöst (${b.nichtEingeloest.anzahl})`}
+                   value={[b.nichtEingeloest.euro || !b.nichtEingeloest.stunden ? eur(b.nichtEingeloest.euro) : '', b.nichtEingeloest.stunden ? std(b.nichtEingeloest.stunden) : ''].filter(Boolean).join(' · ')} />}
+                 {b.bestellt.anzahl > 0 && <HeaderKpi label={`Bestellt, Zahlung offen (${b.bestellt.anzahl})`} value={eur(b.bestellt.betrag)} state="Critical" />}
+                 {b.verfallen.anzahl > 0 && <HeaderKpi label={`Abgelaufen mit Rest (${b.verfallen.anzahl})`}
+                   value={[b.verfallen.euro || !b.verfallen.stunden ? eur(b.verfallen.euro) : '', b.verfallen.stunden ? std(b.verfallen.stunden) : ''].filter(Boolean).join(' · ')} state="Negative" />}
                </Filters>
              ) : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
