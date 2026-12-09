@@ -3,6 +3,7 @@ import {
   BusyIndicator, Button, CheckBox, Icon, Input, Label, MessageStrip, Option, Popover, SegmentedButton, SegmentedButtonItem, Select, Switch, Text, Title,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
+import { csvHerunterladen } from '@core/csv';
 import { AppPage } from '@core/components/AppPage';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -493,9 +494,15 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                 <WerteTabelle t={bkV ? bkV.tabelle : ewV!.tabelle} />
               )}
               {ewV && <Text className="portal-muted portal-small">{ewV.ergebnis.zeitraumText}</Text>}
-              {(bkV || (ewV && d?.ausgabe.art === 'DIAGRAMM')) && (
-                <div><Button design="Transparent" icon="table-view" onClick={() => setTabelle(!tabelle)}>{tabelle ? 'Tabelle ausblenden' : 'Werte als Tabelle'}</Button></div>
-              )}
+              <div className="portal-ew__zeile">
+                {(bkV || (ewV && d?.ausgabe.art === 'DIAGRAMM')) && (
+                  <Button design="Transparent" icon="table-view" onClick={() => setTabelle(!tabelle)}>{tabelle ? 'Tabelle ausblenden' : 'Werte als Tabelle'}</Button>
+                )}
+                {/* Export (BI B2): Werte der Vorschau als CSV für Excel */}
+                {(bkV || ewV) && (
+                  <Button design="Transparent" icon="excel-attachment" onClick={() => { const t = bkV ? bkV.tabelle : ewV!.tabelle; csvHerunterladen(`${name.trim() || 'Auswertung'} ${jahr}`, [t.kopf, ...t.zeilen]); }}>Als Excel (CSV)</Button>
+                )}
+              </div>
             </div>
           </Section>
         </div>

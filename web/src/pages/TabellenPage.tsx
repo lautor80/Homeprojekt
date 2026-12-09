@@ -16,6 +16,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useCan } from '../session';
 import { toast } from '../toast';
 import { heute } from '@core/datum';
+import { csvHerunterladen } from '@core/csv';
 import { fehlerMelden } from '../fehler';
 import { DIALOG_BREITE } from '../geraet';
 
@@ -151,12 +152,7 @@ export function TabellenPage() {
 
   function csv() {
     if (!erg || !struktur) return;
-    const z = [erg.spalten.map((s) => s.text), ...erg.zeilen.map((r) => r.map((x) => x ?? ''))];
-    const text = z.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
-    a.download = `${struktur.schema}.${struktur.tabelle}_${heute()}.csv`;
-    a.click();
+    csvHerunterladen(`${struktur.schema}.${struktur.tabelle}_${heute()}.csv`, [erg.spalten.map((s) => s.text), ...erg.zeilen.map((r) => r.map((x) => x ?? ''))]);
   }
 
   const spalten = struktur?.spalten ?? [];

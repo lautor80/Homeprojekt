@@ -43,3 +43,10 @@
 .portal-ck__griff { color: var(--sapContent_IconColor); letter-spacing: -0.2em; }
 .portal-ck__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .portal-ck__leiste { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+/* Drilldown und Export (B2) */
+.portal-ck__diagramm { position: relative; }
+.portal-ck__knoepfe { position: absolute; top: 0.25rem; right: 0.25rem; display: flex; gap: 0.125rem; z-index: 1;
+  background: var(--sapGroup_ContentBackground); border-radius: 0.5rem; }
+.portal-ck__klick { cursor: zoom-in; }
+.portal-ck__klick:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 2px; border-radius: 0.5rem; }
+.portal-ck__tabkopf { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
