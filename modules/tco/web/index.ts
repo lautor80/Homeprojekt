@@ -126,6 +126,7 @@ const ZaehlerErfassen = nachSeite(() => import('./zaehler/ZaehlerErfassen'), 'Za
 const Inventar = nachSeite(() => import('./inventar/Inventar'), 'Inventar');
 const Sponsoren = nachSeite(() => import('./sponsoren/Sponsoren'), 'Sponsoren');
 const Auswertungen = nachSeite(() => import('./auswertungen/Auswertungen'), 'Auswertungen');
+const Cockpits = nachSeite(() => import('./cockpit/Cockpits'), 'Cockpits');
 
 // Kennzahlen der Startseitenkacheln (nutzen vorhandene Lese-Endpunkte)
 const kpiMitglieder = async (): Promise<TileKpi> => {
@@ -228,6 +229,8 @@ const mod: WebModule = {
       text: 'TC Oberthal',
       children: [
         { text: 'Vereinsübersicht', icon: 'business-objects-experience', path: '/tco/uebersicht', permission: 'tco.dashboard:display' },
+        // eigene Übersichten aus Bausteinen des Katalogs (BI B1) – Rechte je Baustein
+        { text: 'Cockpits', icon: 'kpi-managing-my-area', path: '/tco/cockpits', permission: 'tco.cockpit:display' },
         { text: 'Vereinskalender', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
         // externer Onlineshop des Vereins: Menüpunkt und Kachel öffnen ihn in einem neuen Tab
         { text: 'Fanshop', icon: 'retail-store', path: '/tco/fanshop', extern: 'https://tc-oberthal.fan12.de/', permission: 'tco.fanshop:display' },
@@ -398,6 +401,7 @@ const mod: WebModule = {
     // bisherige App „Stammdaten“: Vereinsdaten sind ein Kapitel der Einstellungen, die SAP-Übernahme ein Abschnitt der Schnittstellen
     { path: '/tco/stammdaten', component: ZuVereinEinstellungen, permission: 'tco.stammdaten:edit' },
     { path: '/tco/uebersicht', component: DashboardPage, permission: 'tco.dashboard:display' },
+    { path: '/tco/cockpits', component: Cockpits, permission: 'tco.cockpit:display' },
     { path: '/tco/praesentationen', component: Praesentationen, permission: 'tco.praesentation:display' },
     { path: '/tco/auswertungen', component: Auswertungen, permission: 'tco.werte:display|tco.baukasten:display' },
     // alte Adressen (Lesezeichen, Hilfe-Links) führen in den neuen Designer
@@ -471,6 +475,7 @@ const mod: WebModule = {
   ],
   tiles: [
     { text: 'Vereinsübersicht', subtitle: 'Kennzahlen Mitglieder, Clubhaus, Finanzen, Jugend, Halle, Instandhaltung', icon: 'business-objects-experience', path: '/tco/uebersicht', permission: 'tco.dashboard:display' },
+    { text: 'Cockpits', subtitle: 'Eigene Übersichten aus Kennzahlen, Diagrammen und Tabellen – mit Jahr als Filter', icon: 'kpi-managing-my-area', path: '/tco/cockpits', permission: 'tco.cockpit:display' },
     { text: 'Kontenstamm', subtitle: 'Konten, Verwendung je Jahr, Anfangsbestände', icon: 'list', path: '/tco/konten', permission: 'tco.konten:display' },
     { text: 'Produkte und Preise', subtitle: 'Alle Preise: Halle, Getränke, Speisen – je Zeitraum, mit Erlöskonten', icon: 'product', path: '/tco/produkte', permission: 'tco.produkte:display|tco.halle:display|tco.clubhaus:display|tco.verzehr:display' },
     { text: 'Mitglieder', subtitle: 'Stammdaten, Verträge, SEPA, Unterlagen', icon: 'group', path: '/tco/mitglieder', permission: 'tco.mitglieder:display', kpi: kpiMitglieder },

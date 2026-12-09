@@ -19,7 +19,7 @@ import { deckblattTexte } from './deckblatt.js';
 import { AUTO_TEXT, BEREICH_TYPEN, layoutVon, LAYOUTS, PERSONEN_MAX, ZEITSTRAHL_MAX, type FolieDaten, folieNormalisieren } from './layouts.js';
 import { folieEntfernen, folienPfade, lesen, ordnen, schreiben, type Diagramm } from './pptx.js';
 import {
-  festwerteAufloesen, folieEinsetzen, personenAusText, textZeilen, zeitstrahlAusText, type FolieVoransicht, type KachelDaten, type VorschauBereich,
+  festwerteAufloesen, folieEinsetzen, personenAusText, textZeilen, zeitstrahlAusText, type DiagrammDaten, type FolieVoransicht, type KachelDaten, type VorschauBereich,
 } from './folien-bau.js';
 
 export type { FolieVoransicht, VorschauBereich } from './folien-bau.js';
@@ -83,6 +83,33 @@ type KpiZeile = Daten['kpis'] extends Map<string, infer K> ? K : never;
 
 interface Aufgeloest { vorschau: FolieVoransicht; bilder: Map<string, Buffer>; diagramme: Map<string, Diagramm> }
 
+/**
+ * Diagramm des Katalogs (auch EW_/ED_) als Voransicht und für PowerPoint – Farben, Strichart, Achsen wie in der
+ * Vereinsübersicht bzw. aus dem Baukasten. Auch für die Cockpits (cockpit/routes.ts). undefined = gibt es nicht.
+ */
+export async function katalogDiagramm(db: Db, key: string, jahr: number, titel: (t: string) => string = (t) => t): Promise<{ vorschau: DiagrammDaten; diagramm: Diagramm; bereich: string } | undefined> {
+  const def = await diagrammDef(db, key);
+  const dia = def ? await diagrammLaden(db, key, jahr) : undefined;
+  if (!def || !dia) return undefined;
+  const typen = dia.serien.map((s, i) => reihenTyp(def.art, s.typ ?? def.stil?.[i]?.typ));
+  // Eigene Diagramme (Baukasten) bringen Farbe, Strichart, Achse und Lücken je Reihe mit (dia.aufbau)
+  const ab = dia.aufbau;
+  return {
+    bereich: def.bereich,
+    vorschau: {
+      titel: titel(def.titel), art: def.art, kategorien: dia.kategorien,
+      serien: dia.serien.map((s, i) => {
+        const a = ab?.reihen[i];
+        if (a) return { name: s.name, werte: s.werte, farbe: a.farbe, gestrichelt: a.gestrichelt, typ: typen[i], achse: a.achse, leer: a.leer ?? [], rolle: a.ziel ? 'ziel' as const : 'reihe' as const };
+        const st = reihenStil(key, i, typen, def);
+        return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt, typ: typen[i] };
+      }),
+      ...(ab ? { gestapelt: ab.gestapelt, werteZeigen: ab.werte } : {}),
+    },
+    diagramm: { ...dia, serien: dia.serien.map((s, i) => ({ ...s, typ: typen[i] })) },
+  };
+}
+
 /** Inhalte einer Folie auflösen (Kennzahlen, Diagramme, Tabellen, Texte, Bilder und automatische Inhalte der Sitzung) */
 export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: FolienKontext, c: Cache = new Map()): Promise<Aufgeloest> {
   const f = folieNormalisieren(roh);
@@ -108,23 +135,10 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
       if (kpi) v[b.typ === 'ZAHL' ? 'zahl' : 'kpi'] = kachel(kpi, jahr);
       else hinweise.push(`Bereich ${b.z}: Kennzahl ${b.schluessel} gibt es nicht.`);
     } else if (b.typ === 'DIAGRAMM' && b.schluessel) {
-      const def = await diagrammDef(db, b.schluessel);
-      const dia = def ? await diagrammLaden(db, b.schluessel, jahr) : undefined;
-      if (def && dia) {
-        const typen = dia.serien.map((s, i) => reihenTyp(def.art, s.typ ?? def.stil?.[i]?.typ));
-        // Eigene Diagramme (Baukasten) bringen Farbe, Strichart, Achse und Lücken je Reihe mit (dia.aufbau)
-        const ab = dia.aufbau;
-        v.diagramm = {
-          titel: mj(def.titel), art: def.art, kategorien: dia.kategorien,
-          serien: dia.serien.map((s, i) => {
-            const a = ab?.reihen[i];
-            if (a) return { name: s.name, werte: s.werte, farbe: a.farbe, gestrichelt: a.gestrichelt, typ: typen[i], achse: a.achse, leer: a.leer ?? [], rolle: a.ziel ? 'ziel' as const : 'reihe' as const };
-            const st = reihenStil(b.schluessel!, i, typen, def);
-            return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt, typ: typen[i] };
-          }),
-          ...(ab ? { gestapelt: ab.gestapelt, werteZeigen: ab.werte } : {}),
-        };
-        diagramme.set(b.z, { ...dia, serien: dia.serien.map((s, i) => ({ ...s, typ: typen[i] })) });
+      const kd = await katalogDiagramm(db, b.schluessel, jahr, mj);
+      if (kd) {
+        v.diagramm = kd.vorschau;
+        diagramme.set(b.z, kd.diagramm);
       } else hinweise.push(`Bereich ${b.z}: Diagramm ${b.schluessel} gibt es nicht.`);
     } else if (b.typ === 'DIAGRAMM' && b.daten) {
       // Festwerte (nur ohne Schlüssel – der Schlüssel hat Vorrang, siehe folieNormalisieren); Festwerte haben kein Jahr
