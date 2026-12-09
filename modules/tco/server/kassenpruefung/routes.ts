@@ -5,10 +5,15 @@ import { betragOpt } from '../haushalt/routes.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
   abschliessen, belegEntfernen, belegHinzufuegen, belegPruefen, bestaendeAktualisieren, bestandSetzen, bestandUebernehmen, feststellungAendern, feststellungAnlegen, feststellungLoeschen,
-  kopfAendern, pruefungAnlegen, pruefungLesen, pruefungLoeschen, stellungnahmeSetzen, stichprobeZiehen, uebersicht, wiederOeffnen,
+  bestaetigen, kopfAendern, prueferMitMail, pruefungAnlegen, versandVermerken, pruefungLesen, pruefungLoeschen, stellungnahmeSetzen, stichprobeZiehen, uebersicht, wiederOeffnen,
 } from './logik.js';
 import { berichtPdf, berichtTitel } from './pdf.js';
 import { mitgliederSuchen } from '../upload/zahlung.js';
+import QRCode from 'qrcode';
+import { portalUrl } from '../../../../server/src/kennwort.js';
+import { meinMitglied } from '../vorstand/routen-basis.js';
+import { mailSenden } from '../kommunikation.js';
+import { bestaetigungLink, dankMail } from './regeln.js';
 
 /**
  * Finanzen → Kassenprüfung: je Geschäftsjahr eine Prüfung.
@@ -45,7 +50,23 @@ export async function kassenpruefungRoutes(app: FastifyInstance) {
     const { q } = z.object({ q: z.string().trim().max(80).default('') }).parse(req.query);
     return mitgliederSuchen(DB, q, { iban: false });
   });
-  app.get('/kassenpruefung/:id', lesen, async (req) => ({ ...(await pruefungLesen(DB, pId.parse(req.params).id)), ...rechte(req) }));
+  app.get('/kassenpruefung/:id', lesen, async (req) => {
+    const id = pId.parse(req.params).id;
+    const d = await pruefungLesen(DB, id);
+    const ich = await meinMitglied(DB, req.user?.id);
+    // QR-Code zum Bestätigen am Handy: öffnet diese Prüfung im Portal (Anmeldung nötig) mit dem Bestätigen-Dialog
+    const portal = d.status === 'OFFEN' && d.pruefer_adrnr.length ? await portalUrl() : null;
+    const link = portal ? bestaetigungLink(portal, id) : null;
+    return { ...d, ...rechte(req), ich_adrnr: ich?.adrnr ?? null, link, qr: link ? await QRCode.toDataURL(link, { errorCorrectionLevel: 'M', margin: 2, width: 560 }) : null };
+  });
+  /** Bestätigung des angemeldeten Kassenprüfers (im Portal oder nach dem Scannen des QR-Codes) */
+  app.post('/kassenpruefung/:id/bestaetigen', lesen, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ weg: z.enum(['PORTAL', 'QR']).default('PORTAL') }).parse(req.body ?? {});
+    const m = await meinMitglied(DB, req.user?.id);
+    const ich = m ? { adrnr: m.adrnr, name: m.anzeige || m.name } : null;
+    return { text: await change(req, (tx) => bestaetigen(tx, id, ich, b.weg, wer(req)), { action: 'KP_BESTAETIGUNG', reason: b.weg }) };
+  });
   app.put('/kassenpruefung/:id', pruefen, async (req) => {
     const { id } = pId.parse(req.params);
     const b = z.object({ pruefer_adrnr: prueferListe, datum: datum.nullable(), bericht: z.string().max(20_000).nullable() }).parse(req.body);
@@ -128,7 +149,8 @@ export async function kassenpruefungRoutes(app: FastifyInstance) {
   app.post('/kassenpruefung/:id/abschliessen', pruefen, async (req) => {
     const { id } = pId.parse(req.params);
     const b = z.object({ ergebnis: z.enum(['OHNE', 'MIT']), entlastung: z.boolean() }).parse(req.body);
-    return { text: await change(req, (tx) => abschliessen(tx, id, b, wer(req)), { action: 'KP_ABSCHLUSS' }) };
+    const text = await change(req, (tx) => abschliessen(tx, id, b, wer(req)), { action: 'KP_ABSCHLUSS' });
+    return { text: `${text} ${await dankVersenden(id, wer(req))}` };
   });
   app.post('/kassenpruefung/:id/oeffnen', pruefen, async (req) => {
     const { id } = pId.parse(req.params);
@@ -139,4 +161,33 @@ export async function kassenpruefungRoutes(app: FastifyInstance) {
     const pdf = await berichtPdf(await vereinLesen(), d);
     return reply.type('application/pdf').header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(`${berichtTitel(d)}.pdf`)}`).send(pdf);
   });
+}
+
+/**
+ * Nach dem Abschluss: jeder Kassenprüfer bekommt den Prüfbericht als PDF mit einem Dank per E-Mail. Ein Fehler beim Versand macht
+ * den Abschluss nicht rückgängig – das Ergebnis steht an der Prüfung (versand_text) und im E-Mail-Protokoll.
+ */
+async function dankVersenden(id: number, benutzer: string): Promise<string> {
+  const d = await pruefungLesen(DB, id);
+  const empfaenger = await prueferMitMail(DB, d.pruefer_adrnr);
+  if (!empfaenger.length) return '';
+  const v = await vereinLesen();
+  let pdf: Buffer;
+  try { pdf = Buffer.from(await berichtPdf(v, d)); } catch (e) {
+    const t = `Prüfbericht für die E-Mail an die Prüfer nicht erstellt: ${(e as Error).message}`;
+    await versandVermerken(DB, id, t); return t;
+  }
+  const ok: string[] = []; const fehler: string[] = [];
+  for (const p of empfaenger) {
+    if (!p.email) { fehler.push(`${p.name} (keine E-Mail-Adresse)`); continue; }
+    const m = dankMail({ verein: v.name, jahr: d.jahr, name: p.name, ergebnis: d.ergebnis ?? 'OHNE', entlastung: !!d.entlastung });
+    try {
+      const r = await mailSenden(v, { modus: 'senden', anwendung: 'Kassenprüfung', objekt: String(d.jahr), an: p.email, benutzer, betreff: m.betreff, text: m.text,
+        anhaenge: [{ dateiname: `${berichtTitel(d)}.pdf`, inhalt: pdf, mime: 'application/pdf' }] });
+      if (r.status === 'fehler') fehler.push(`${p.name} (${r.fehler ?? 'Fehler'})`); else ok.push(p.name);
+    } catch (e) { fehler.push(`${p.name} (${(e as Error).message})`); }
+  }
+  const t = [ok.length ? `Prüfbericht mit Dank per E-Mail an ${ok.join(', ')} gesendet.` : '', fehler.length ? `Nicht gesendet: ${fehler.join('; ')}.` : ''].filter(Boolean).join(' ');
+  await versandVermerken(DB, id, t);
+  return t;
 }

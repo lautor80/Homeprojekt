@@ -3,7 +3,7 @@ import type { Db } from '../verein.js';
 import { condense, heute } from '../format.js';
 import { anfangsbestand, kontostand, salden } from '../fi/daten.js';
 import {
-  ERGEBNIS_TEXT, GRUND_TEXT, abschlussFehler, anfangStimmt, bestandDifferenz, bestandStimmt, cent, fortschritt, stichprobeWaehlen, type Ergebnis, type Grund,
+  ERGEBNIS_TEXT, GRUND_TEXT, abschlussFehler, anfangStimmt, pruefungOffen, bestandDifferenz, bestandStimmt, cent, fortschritt, stichprobeWaehlen, type Ergebnis, type Grund,
 } from './regeln.js';
 
 /**
@@ -16,12 +16,14 @@ import {
 export interface Pruefung {
   id: number; jahr: number; status: 'OFFEN' | 'ABGESCHLOSSEN'; pruefer: string; pruefer_adrnr: string[]; datum: string | null; ergebnis: 'OHNE' | 'MIT' | null;
   entlastung: boolean | null; bericht: string | null; angelegt_von: string | null; abgeschlossen_von: string | null; abgeschlossen_am: string | null;
+  versand_am: string | null; versand_text: string | null;
 }
-const PRUEFUNG_SQL = (db: Db) => db`id, jahr, status, pruefer, pruefer_adrnr, datum::text as datum, ergebnis, entlastung, bericht, angelegt_von, abgeschlossen_von, abgeschlossen_am`;
+const PRUEFUNG_SQL = (db: Db) => db`id, jahr, status, pruefer, pruefer_adrnr, datum::text as datum, ergebnis, entlastung, bericht, angelegt_von, abgeschlossen_von, abgeschlossen_am, versand_am, versand_text`;
 const pruefungAus = (r: Record<string, any>): Pruefung => ({
   id: Number(r.id), jahr: Number(r.jahr), status: r.status, pruefer: r.pruefer ?? '', pruefer_adrnr: (r.pruefer_adrnr as string[] | null) ?? [], datum: r.datum ?? null, ergebnis: r.ergebnis ?? null,
   entlastung: r.entlastung ?? null, bericht: r.bericht ?? null, angelegt_von: r.angelegt_von ?? null, abgeschlossen_von: r.abgeschlossen_von ?? null,
   abgeschlossen_am: r.abgeschlossen_am ? new Date(r.abgeschlossen_am).toISOString() : null,
+  versand_am: r.versand_am ? new Date(r.versand_am).toISOString() : null, versand_text: r.versand_text ?? null,
 });
 
 /** Übersicht: alle Prüfungen und die Jahre, in denen gebucht wurde und die noch keine Prüfung haben */
@@ -103,7 +105,12 @@ export async function pruefungLesen(db: Db, id: number) {
     .map((f) => ({ id: Number(f.id), text: f.text as string, schwere: f.schwere as 'HINWEIS' | 'MANGEL', stellungnahme: (f.stellungnahme as string | null) ?? null, erledigt: !!f.erledigt,
       erfasst_von: (f.erfasst_von as string | null) ?? null }));
   const [g] = await db`select count(distinct b.internenr)::int as n from tco.fibuchungen b join tco.fikonten k on k.konto = b.konto and k.kennzahl in ('BA', 'BK') where b.jahr = ${kopf.jahr}`;
-  return { ...kopf, pruefer_liste: await prueferLesen(db, kopf.pruefer_adrnr), bestaende, belege, feststellungen, fortschritt: fortschritt({ bestaende, belege, feststellungen }), belege_im_jahr: Number(g?.n ?? 0) };
+  const pruefer_liste = await prueferLesen(db, kopf.pruefer_adrnr);
+  const best = new Map((await db`select adrnr, name, weg, erstellt_am from tco.kp_bestaetigungen where pruefung_id = ${id}`)
+    .map((r) => [r.adrnr as string, { weg: r.weg as 'PORTAL' | 'QR', am: new Date(r.erstellt_am as string).toISOString(), name: r.name as string }]));
+  // je gewähltem Prüfer: bestätigt (Weg, Zeitpunkt) oder offen
+  const bestaetigungen = pruefer_liste.map((p) => ({ adrnr: p.adrnr, name: p.name, weg: best.get(p.adrnr)?.weg ?? null, am: best.get(p.adrnr)?.am ?? null }));
+  return { ...kopf, pruefer_liste, bestaetigungen, bestaende, belege, feststellungen, fortschritt: fortschritt({ bestaende, belege, feststellungen }), belege_im_jahr: Number(g?.n ?? 0) };
 }
 
 /** Prüfung für ein Geschäftsjahr anlegen; die Salden der Geldkonten zum 31.12. werden dabei festgehalten */
@@ -253,13 +260,15 @@ export async function kopfAendern(tx: Db, id: number, d: { pruefer_adrnr: string
   const p = await offen(tx, id);
   const pr = await prueferAufloesen(tx, d.pruefer_adrnr);
   const text = pr.adrnr.length || p.pruefer_adrnr.length ? pr.text : p.pruefer;
+  await tx`delete from tco.kp_bestaetigungen where pruefung_id = ${id} and not (adrnr = any(${pr.adrnr}))`;
   await tx`update tco.kp_pruefungen set pruefer = ${text}, pruefer_adrnr = ${pr.adrnr}, datum = ${d.datum}, bericht = ${d.bericht?.trim() || null} where id = ${id}`;
 }
 
 export async function abschliessen(tx: Db, id: number, d: { ergebnis: 'OHNE' | 'MIT'; entlastung: boolean }, wer: string): Promise<string> {
   const p = await offen(tx, id);
   const stand = await pruefungLesen(tx, id);
-  const fehler = abschlussFehler(stand, { pruefer: p.pruefer, datum: p.datum, ergebnis: d.ergebnis });
+  const unbestaetigt = stand.bestaetigungen.filter((b) => !b.am).map((b) => b.name);
+  const fehler = abschlussFehler(stand, { pruefer: p.pruefer, datum: p.datum, ergebnis: d.ergebnis, unbestaetigt });
   if (fehler) throw new BusinessError(fehler);
   await tx`update tco.kp_pruefungen set status = 'ABGESCHLOSSEN', ergebnis = ${d.ergebnis}, entlastung = ${d.entlastung}, abgeschlossen_von = ${wer}, abgeschlossen_am = now() where id = ${id}`;
   return `Kassenprüfung ${p.jahr} abgeschlossen – ${d.ergebnis === 'OHNE' ? 'ohne Beanstandungen' : 'mit Beanstandungen'}.`;
@@ -268,7 +277,9 @@ export async function abschliessen(tx: Db, id: number, d: { ergebnis: 'OHNE' | '
 export async function wiederOeffnen(tx: Db, id: number): Promise<string> {
   const p = await kopfLesen(tx, id, true);
   if (p.status !== 'ABGESCHLOSSEN') throw new BusinessError('Die Kassenprüfung ist nicht abgeschlossen.');
-  await tx`update tco.kp_pruefungen set status = 'OFFEN', abgeschlossen_von = null, abgeschlossen_am = null where id = ${id}`;
+  await tx`update tco.kp_pruefungen set status = 'OFFEN', abgeschlossen_von = null, abgeschlossen_am = null, versand_am = null, versand_text = null where id = ${id}`;
+  // geändert werden kann jetzt wieder alles – die Prüfer bestätigen den neuen Stand erneut
+  await tx`delete from tco.kp_bestaetigungen where pruefung_id = ${id}`;
   return `Kassenprüfung ${p.jahr} wieder geöffnet.`;
 }
 
@@ -278,4 +289,31 @@ export async function pruefungLoeschen(tx: Db, id: number): Promise<string> {
   if (Number(n.n)) throw new BusinessError('Es sind schon Belege geprüft – die Prüfung lässt sich nicht mehr löschen.');
   await tx`delete from tco.kp_pruefungen where id = ${id}`;
   return `Kassenprüfung ${p.jahr} gelöscht.`;
+}
+
+/**
+ * Bestätigung eines Kassenprüfers – immer für das Mitglied der eigenen Anmeldung, nur wenn es als Prüfer gewählt ist und die
+ * eigentliche Prüfung erledigt ist (alle Bestände abgeglichen, alle Belege geprüft). Weg: im Portal oder per QR-Code am Handy.
+ */
+export async function bestaetigen(tx: Db, id: number, ich: { adrnr: string; name: string } | null, weg: 'PORTAL' | 'QR', wer: string): Promise<string> {
+  const p = await offen(tx, id);
+  if (!ich) throw new BusinessError('Ihr Benutzer ist keinem Mitglied zugeordnet – bestätigen können nur Kassenprüfer mit eigener Anmeldung.', 403);
+  if (!p.pruefer_adrnr.includes(ich.adrnr)) throw new BusinessError(`Sie sind für ${p.jahr} nicht als Kassenprüfer eingetragen.`, 403);
+  const fehlt = pruefungOffen(await pruefungLesen(tx, id));
+  if (fehlt) throw new BusinessError(`Noch nicht bereit zum Bestätigen: ${fehlt}`);
+  const r = await tx`insert into tco.kp_bestaetigungen (pruefung_id, adrnr, name, weg, erstellt_von) values (${id}, ${ich.adrnr}, ${ich.name}, ${weg}, ${wer})
+                     on conflict (pruefung_id, adrnr) do nothing returning id`;
+  return r.length ? `Kassenprüfung ${p.jahr} bestätigt – vielen Dank.` : `Sie haben die Kassenprüfung ${p.jahr} bereits bestätigt.`;
+}
+
+/** Empfänger des Dankes nach dem Abschluss: die gewählten Prüfer mit E-Mail-Adresse */
+export async function prueferMitMail(db: Db, adrnr: string[]): Promise<{ adrnr: string; name: string; email: string | null }[]> {
+  if (!adrnr.length) return [];
+  const rows = await db`select adrnr, vorname, nachname, nullif(trim(email), '') as email from tco.mitglieder where adrnr = any(${adrnr})`;
+  const m = new Map(rows.map((r) => [r.adrnr as string, { adrnr: r.adrnr as string, name: condense(`${r.vorname ?? ''} ${r.nachname ?? ''}`), email: (r.email as string | null) ?? null }]));
+  return adrnr.filter((a) => m.has(a)).map((a) => m.get(a)!); // Reihenfolge wie gewählt
+}
+
+export async function versandVermerken(db: Db, id: number, text: string): Promise<void> {
+  await db`update tco.kp_pruefungen set versand_am = now(), versand_text = ${text} where id = ${id}`;
 }

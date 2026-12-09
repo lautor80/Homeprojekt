@@ -32,7 +32,10 @@ interface Bestand {
 interface Beleg { id: number; internenr: string; datum: string | null; text: string; betrag: number; konto: string; grund_text: string; ergebnis: Ergebnis; ergebnis_text: string; bemerkung: string | null; geprueft_von: string | null; anhaenge: number }
 interface Feststellung { id: number; text: string; schwere: 'HINWEIS' | 'MANGEL'; stellungnahme: string | null; erledigt: boolean; erfasst_von: string | null }
 interface Fortschritt { bestaende: number; bestaende_offen: number; bestaende_abweichend: number; belege: number; belege_offen: number; belege_beanstandet: number; maengel_offen: number; hinweise: number }
-interface Detail extends Kopf, Rechte { pruefer_liste: Person[]; bestaende: Bestand[]; belege: Beleg[]; feststellungen: Feststellung[]; fortschritt: Fortschritt; belege_im_jahr: number }
+interface Bestaetigung { adrnr: string; name: string; weg: 'PORTAL' | 'QR' | null; am: string | null }
+interface Detail extends Kopf, Rechte {
+  pruefer_liste: Person[]; bestaetigungen: Bestaetigung[]; ich_adrnr: string | null; link: string | null; qr: string | null; versand_am: string | null; versand_text: string | null;
+  bestaende: Bestand[]; belege: Beleg[]; feststellungen: Feststellung[]; fortschritt: Fortschritt; belege_im_jahr: number }
 
 const ERG_STATE: Record<Ergebnis, 'None' | 'Positive' | 'Negative'> = { OFFEN: 'None', OK: 'Positive', BEANSTANDET: 'Negative' };
 const zahlText = (v: number | null) => (v === null ? '' : v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -52,8 +55,12 @@ export function Kassenpruefung() {
   const [pdf, setPdf] = useState(false);
   const [loeschen, setLoeschen] = useState(false);
   const [dokumente, setDokumente] = useState<string | null>(null);
+  const [qr, setQr] = useState(false);
+  // Aufruf über den QR-Code: …/tco/kassenpruefung?bestaetigen=<id> öffnet die Prüfung mit dem Bestätigen-Dialog
+  const [bestaetigen, setBestaetigen] = useState<'PORTAL' | 'QR' | null>(() => (new URLSearchParams(window.location.search).get('bestaetigen') ? 'QR' : null));
 
-  const ladeUebersicht = () => api.get<Uebersicht>(KP).then((r) => { setU(r); setId((alt) => alt ?? r.pruefungen[0]?.id ?? null); }).catch((e) => setError((e as Error).message));
+  const ausLink = Number(new URLSearchParams(window.location.search).get('bestaetigen')) || null;
+  const ladeUebersicht = () => api.get<Uebersicht>(KP).then((r) => { setU(r); setId((alt) => alt ?? (ausLink && r.pruefungen.some((p) => p.id === ausLink) ? ausLink : null) ?? r.pruefungen[0]?.id ?? null); }).catch((e) => setError((e as Error).message));
   const ladeDetail = (n: number | null = id) => (n ? api.get<Detail>(`${KP}/${n}`).then(setD).catch((e) => setError((e as Error).message)) : Promise.resolve(setD(null)));
   useEffect(() => { ladeUebersicht(); }, []);
   useEffect(() => { ladeDetail(id); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -102,6 +109,21 @@ export function Kassenpruefung() {
                 {f.maengel_offen ? ` · ${f.maengel_offen} offene${f.maengel_offen === 1 ? 'r Mangel' : ' Mängel'}` : ''}
               </Text>
             )}
+            {d.bestaetigungen.length > 0 && (
+              <div style={{ display: 'flex', gap: '0.5rem 1rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '0.5rem' }}>
+                <Text>Bestätigung:</Text>
+                {d.bestaetigungen.map((b) => (
+                  <ObjectStatus key={b.adrnr} state={b.am ? 'Positive' : 'Critical'} showDefaultIcon>
+                    {b.am ? `${b.name} – ${new Date(b.am).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} ${b.weg === 'QR' ? 'per QR-Code' : 'im Portal'}` : `${b.name} – offen`}
+                  </ObjectStatus>
+                ))}
+                {offen && d.ich_adrnr && d.bestaetigungen.some((b) => b.adrnr === d.ich_adrnr && !b.am) && (
+                  <Button design="Emphasized" icon="signature" disabled={busy} onClick={() => setBestaetigen('PORTAL')}>Prüfung bestätigen</Button>
+                )}
+                {offen && d.qr && <Button design="Transparent" icon="qr-code" onClick={() => setQr(true)}>QR-Code zum Bestätigen</Button>}
+              </div>
+            )}
+            {!offen && d.versand_text && <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.25rem' }}>{d.versand_text}</Text>}
             {d.bericht && <Text style={{ display: 'block', marginTop: '0.5rem', whiteSpace: 'pre-wrap' }}>{d.bericht}</Text>}
           </Section>
 
@@ -230,7 +252,10 @@ export function Kassenpruefung() {
                 <Option data-e="OHNE" selected={abschluss.ergebnis === 'OHNE'}>ohne Beanstandungen</Option><Option data-e="MIT" selected={abschluss.ergebnis === 'MIT'}>mit Beanstandungen</Option>
               </Select></label>
             <CheckBox text="Die Kassenprüfer empfehlen, den Vorstand zu entlasten" checked={abschluss.entlastung} onChange={(x) => setAbschluss({ ...abschluss, entlastung: x.target.checked })} />
-            <Text className="portal-muted portal-small">Abschließen geht erst, wenn alle Bestände abgeglichen und alle Belege der Stichprobe geprüft sind. Danach ist die Prüfung gesperrt, bis sie wieder geöffnet wird.</Text>
+            <Text className="portal-muted portal-small">
+              Abschließen geht erst, wenn alle Bestände abgeglichen, alle Belege der Stichprobe geprüft und die Prüfung von jedem Kassenprüfer bestätigt ist.
+              Danach ist die Prüfung gesperrt, bis sie wieder geöffnet wird. Die Kassenprüfer erhalten den Prüfbericht als PDF mit einem Dank per E-Mail.
+            </Text>
           </div>
         </Dialog>
       )}
@@ -240,6 +265,33 @@ export function Kassenpruefung() {
                      onCancel={() => setBeanstanden(null)} />
       <ConfirmDialog open={loeschen} title="Kassenprüfung löschen" confirmText="Löschen" danger text={d ? `Die Kassenprüfung ${d.jahr} samt Stichprobe und Feststellungen löschen?` : ''}
                      onConfirm={() => { setLoeschen(false); if (d) lauf(() => api.del<{ text: string }>(`${KP}/${d.id}`), () => { setId(null); setD(null); }); }} onCancel={() => setLoeschen(false)} />
+      {bestaetigen && d && (
+        <Dialog open headerText={`Kassenprüfung ${d.jahr} bestätigen`} onClose={() => setBestaetigen(null)} style={{ width: DIALOG_BREITE.S }}
+                footer={<FussLeiste endContent={<>
+                  <Button design="Emphasized" disabled={busy || !offen} onClick={() => { const weg = bestaetigen; setBestaetigen(null); lauf(() => api.post<{ text: string }>(`${KP}/${d.id}/bestaetigen`, { weg })); }}>Bestätigen</Button>
+                  <Button design="Transparent" onClick={() => setBestaetigen(null)}>Abbrechen</Button>
+                </>} />}>
+          <div style={{ display: 'grid', gap: '0.5rem' }}>
+            {!offen && <MessageStrip design="Information" hideCloseButton>Die Prüfung ist bereits abgeschlossen.</MessageStrip>}
+            <Text>Kassenprüfer: <strong>{d.pruefer || '–'}</strong></Text>
+            {f && <Text className="portal-muted">Bestände {f.bestaende - f.bestaende_offen}/{f.bestaende} abgeglichen{f.bestaende_abweichend ? `, ${f.bestaende_abweichend} mit Abweichung` : ''} ·
+              Stichprobe {f.belege - f.belege_offen}/{f.belege} geprüft{f.belege_beanstandet ? `, ${f.belege_beanstandet} beanstandet` : ''}
+              {f.maengel_offen ? ` · ${f.maengel_offen} offene Mängel` : ''}</Text>}
+            <Text>Mit dem Bestätigen erklären Sie als Kassenprüfer, dass Sie die Prüfung wie dargestellt durchgeführt haben. Zeitpunkt und Weg
+              ({bestaetigen === 'QR' ? 'per QR-Code' : 'im Portal'}) stehen im Prüfbericht.</Text>
+          </div>
+        </Dialog>
+      )}
+      {qr && d?.qr && (
+        <Dialog open headerText={`Kassenprüfung ${d.jahr} am Handy bestätigen`} onClose={() => setQr(false)} style={{ width: DIALOG_BREITE.S }}
+                footer={<FussLeiste endContent={<Button onClick={() => setQr(false)}>Schließen</Button>} />}>
+          <div style={{ display: 'grid', gap: '0.5rem', justifyItems: 'center' }}>
+            <img src={d.qr} alt="QR-Code zum Bestätigen" style={{ width: 'min(20rem, 100%)' }} />
+            <Text className="portal-muted portal-small">Jeder Kassenprüfer scannt den Code, meldet sich mit seinem eigenen Zugang an und bestätigt.</Text>
+            {d.link && <Text className="portal-small" style={{ wordBreak: 'break-all' }}>{d.link}</Text>}
+          </div>
+        </Dialog>
+      )}
       {/* Dokumente wie in FI Belege – hier nur ansehen */}
       <BelegeDialog internenr={dokumente} edit={false} onClose={() => setDokumente(null)} onChanged={() => undefined} />
       {pdf && d && <PdfDialog url={`${KP}/${d.id}/pdf`} title={`Bericht der Kassenprüfer ${d.jahr}`} filename={`Bericht der Kassenprüfer ${d.jahr}.pdf`} onClose={() => setPdf(false)} />}

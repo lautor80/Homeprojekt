@@ -93,9 +93,22 @@ export async function berichtPdf(v: Verein, d: Daten): Promise<Buffer> {
   absatz(d.entlastung === true ? 'Die Kassenprüfer empfehlen der Generalversammlung, den Vorstand zu entlasten.'
     : d.entlastung === false ? 'Die Kassenprüfer empfehlen der Generalversammlung nicht, den Vorstand zu entlasten.'
       : 'Die Prüfung ist noch nicht abgeschlossen – eine Empfehlung liegt noch nicht vor.');
-  y += 14;
+  y += 6;
+  // Bestätigung der Kassenprüfer (digital im Portal oder per QR-Code) – vermerkt mit Zeitpunkt und Weg
+  if (d.bestaetigungen.length) {
+    titel('BESTÄTIGUNG DER KASSENPRÜFER');
+    for (const b of d.bestaetigungen) {
+      platz(6);
+      const wann = b.am ? new Date(b.am).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      p.text(LEFT, y, b.name, { size: 8.5, bold: true, color: C.ink });
+      p.text(LEFT + 60, y, b.am ? `bestätigt am ${wann} Uhr ${b.weg === 'QR' ? 'per QR-Code' : 'im Portal'}` : 'noch nicht bestätigt', { size: 8.5, color: b.am ? C.ink : C.grau });
+      y += 5;
+    }
+    y += 4;
+  }
+  y += 8;
   platz(22);
-  // Unterschriften
+  // Unterschriften (für den Ausdruck – die digitale Bestätigung steht darüber)
   p.line(LEFT, y, LEFT + 70, y, C.linie, 0.3);
   p.line(LEFT + 96, y, LEFT + 166, y, C.linie, 0.3);
   p.text(LEFT, y + 4, 'Ort, Datum', grau);

@@ -169,11 +169,30 @@ test('Prüfen, Feststellungen, Abschluss nur bei vollständiger Prüfung; danach
   let d = await lesen();
   assert.deepEqual([d.fortschritt.belege_offen, d.fortschritt.belege_beanstandet, d.fortschritt.maengel_offen], [0, 1, 1]);
 
+  // Bestätigung je Prüfer: nur für das Mitglied der eigenen Anmeldung, das als Prüfer gewählt ist
+  assert.match((await admin('POST', `${KP}/${id}/bestaetigen`, {})).body.message, /keinem Mitglied zugeordnet/);
+  const [u] = await sql`select id from core.users where username = 'admin'`;
+  await sql`insert into tco.mitgliedera (adrnr) values ('K1') on conflict do nothing`;
+  await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) values (${u.id}, 'K1') on conflict (benutzer_id) do update set adrnr = excluded.adrnr`;
+  r = await admin('POST', `${KP}/${id}/bestaetigen`, { weg: 'QR' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match((await admin('POST', `${KP}/${id}/bestaetigen`, {})).body.text, /bereits bestätigt/);
+  d = await lesen();
+  assert.deepEqual(d.bestaetigungen.map((b: any) => [b.adrnr, b.weg, !!b.am]), [['K1', 'QR', true], ['K2', null, false]]);
+  assert.equal(d.ich_adrnr, 'K1');
+  assert.match((await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'MIT', entlastung: true })).body.message, /Noch nicht bestätigt: Karl Ontrolle/);
+  // der zweite Prüfer bestätigt mit eigener Anmeldung
+  await sql`insert into tco.kp_bestaetigungen (pruefung_id, adrnr, name, weg) values (${id}, 'K2', 'Karl Ontrolle', 'PORTAL')`;
+
   assert.match((await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'OHNE', entlastung: true })).body.message, /passt nicht/);
+  await sql`update tco.mitglieder set email = 'paula@example.org' where adrnr = 'K1'`;
   r = await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'MIT', entlastung: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
+  // Dank mit Prüfbericht per E-Mail: hier ist kein Mailversand eingerichtet bzw. keine Adresse – der Abschluss gilt trotzdem
+  assert.match(r.body.text, /Nicht gesendet: Paula Rüfer \(.*nicht eingerichtet.*\); Karl Ontrolle \(keine E-Mail-Adresse\)/);
   d = await lesen();
   assert.deepEqual([d.status, d.ergebnis, d.entlastung, d.abgeschlossen_von], ['ABGESCHLOSSEN', 'MIT', true, 'Admin']);
+  assert.match(d.versand_text, /Nicht gesendet/);
 
   // abgeschlossen: Prüfer ändern nichts mehr, der Kassenwart nimmt weiter Stellung
   assert.match((await admin('PUT', `${KP}/belege/${erster.id}`, { ergebnis: 'OK' })).body.message, /abgeschlossen/);
@@ -187,7 +206,9 @@ test('Prüfen, Feststellungen, Abschluss nur bei vollständiger Prüfung; danach
 
   // wieder öffnen; löschen geht nicht mehr, sobald Belege geprüft sind
   assert.equal((await admin('POST', `${KP}/${id}/oeffnen`, {})).status, 200);
-  assert.equal((await lesen()).status, 'OFFEN');
+  d = await lesen();
+  assert.equal(d.status, 'OFFEN');
+  assert.deepEqual(d.bestaetigungen.map((b: any) => b.am), [null, null], 'wieder geöffnet: neu bestätigen');
   assert.match((await admin('DELETE', `${KP}/${id}`)).body.message, /schon Belege geprüft/);
   assert.ok((await admin('GET', `/api/audit/object/KASSENPRUEFUNG/${id}`)).body.length >= 5, 'Änderungsbelege');
   assert.deepEqual(await buchungen(), vorher, 'die Buchhaltung bleibt unverändert');
