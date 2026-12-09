@@ -56,6 +56,32 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
   background: var(--sapBackgroundColor);
 }
 
+/* Nur ein Rollbereich je Seite (09.12.2026): Vorher rollten auf Seiten mit Reitern (z. B. Vereinskalender) drei Bereiche
+   übereinander – der Inhaltsbereich (Lichterkette 24 px + DynamicPage mit voller Höhe), die DynamicPage (Reiter ragten unten
+   aus dem Bild) und der Inhalt des Reiters selbst.
+   1) Seiten mit DynamicPage: die Seite füllt nur den Platz unter der saisonalen Leiste, der Inhaltsbereich rollt nie mit.
+      Nur dort – die Startseite (portal-home, margin: auto) bleibt ein normaler Block. */
+.portal-content:has(> ui5-dynamic-page) { display: flex; flex-direction: column; }
+.portal-content:has(> ui5-dynamic-page) > * { flex-shrink: 0; }
+.portal-content:has(> ui5-dynamic-page) > ui5-dynamic-page { flex: 1 1 auto; min-height: 0; }
+
+/* Inhalt der DynamicPage (AppPage), Abstand unten wie bisher */
+.portal-seite__inhalt { padding: 0 0 1rem; }
+
+/* 2) Seiten, deren Inhalt Reiter (TabContainer) sind: die Reiter enden am unteren Rand und rollen innen, die Seite nicht mehr.
+      Kurzer Inhalt bleibt so hoch wie er ist. Schmal oder sehr niedrig (Handy, Tablet hochkant): wie bisher mit der Seite rollen,
+      damit der Seitenkopf einklappen kann. */
+@media (min-width: 901px) and (min-height: 34.0625rem) {
+  .portal-seite__inhalt:has(> ui5-tabcontainer) {
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+  }
+  .portal-seite__inhalt:has(> ui5-tabcontainer) > * { flex-shrink: 0; }
+  .portal-seite__inhalt:has(> ui5-tabcontainer) > ui5-tabcontainer { flex: 0 1 auto; min-height: 0; }
+}
+
 /* ---------------------------------------------------------------------------
    Startseite (Launchpad)
    --------------------------------------------------------------------------- */

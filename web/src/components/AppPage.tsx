@@ -125,7 +125,8 @@ export function AppPage({ title, subtitle, actions: actions0, varianten: variant
       headerArea={header ? <DynamicPageHeader>{header}</DynamicPageHeader> : undefined}
       footerArea={footer ? <FussLeiste className="portal-seitenfuss" endContent={<>{footer}</>} /> : undefined}
     >
-      <div style={{ padding: '0 0 1rem' }}><HilfeHinweis />{inhalt}</div>
+      {/* Klasse statt Inline-Stil: Seiten mit Reitern füllen damit genau den sichtbaren Bereich (styles.css, „Nur ein Rollbereich“) */}
+      <div className="portal-seite__inhalt"><HilfeHinweis />{inhalt}</div>
     </DynamicPage>
   );
 }
