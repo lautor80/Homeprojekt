@@ -227,6 +227,15 @@
 @media (min-width: 1025px) {
   .portal-vs__thema-raster { grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); align-items: start; }
   .portal-vs__thema-seite { position: sticky; top: 0; }
+  /* Dialog füllt die Höhe; der Inhalt scrollt nicht als Ganzes: Kopf und Stammdaten stehen, links scrollt nur der Bereich ab
+     der Beschreibung, rechts die Checklistenschritte für sich */
+  .portal-vs__thema-dialog { height: 92vh; }
+  .portal-vs__thema-dialog::part(content) { display: flex; flex-direction: column; overflow: hidden; }
+  .portal-vs__thema-dialog .portal-vs__thema-raster { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .portal-vs__thema-links { display: flex; flex-direction: column; min-height: 0; }
+  .portal-vs__thema-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: 0.5rem;
+    padding: 0.5rem 0.5rem 0.5rem 0; border-top: 1px solid var(--sapList_BorderColor); }
+  .portal-vs__thema-dialog .portal-vs__thema-seite { position: static; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; }
 }
 /* Antworten hängen sichtbar an der Beschreibung (eingerückt, mit Linie) */
 .portal-vs__antworten { box-sizing: border-box; width: calc(100% - 0.75rem); margin-left: 0.75rem; padding-left: 0.75rem; border-left: 2px solid var(--sapList_BorderColor); }
