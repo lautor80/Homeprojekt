@@ -43,6 +43,9 @@ Ein **Schritt** (`tco.vs_schritte`) ist die Aufgabe selbst – mit Verweis auf d
   wahlweise mit Namen; Termine als „x Tage vorher/danach“ relativ zu „spätestens bis“, ohne Termin ohne Terminbezug. Status und Verlauf kommen
   nicht mit. So lässt sich z. B. die Eventplanung im nächsten Jahr mit *Aus Checkliste übernehmen* wiederverwenden. Recht zusätzlich
   `tco.checklisten:edit`; `POST /vorstand/themen/:id/als-checkliste`, Systemeintrag im Verlauf des Themas, Regel `vorlageTageVor` (schritte-regeln.ts).
+- **Im Tagesordnungspunkt:** Gehört der Punkt zu einem Thema, stehen dessen Checklistenschritte direkt im Punkt („Checklistenschritte des
+  Themas – 3/7 erledigt“, überfällige rot) und lassen sich dort wie im Thema-Dialog bearbeiten (Status, abhaken, ändern, Link, Benachrichtigen,
+  neuer Schritt, aus Checkliste übernehmen); nach *Schritt* am Punkt lädt die Liste neu (`ThemaSchritteImTop` in `ThemaAufgaben.tsx`).
 - **Aus der Sitzung:** am Beschluss Knopf *Aufgabe* (Symbol Aufgabe), am Tagesordnungspunkt *Schritt* – gehört der Punkt zu keinem Thema, wird eines
   aus dem Punkt angelegt. Der Schritt zeigt dann „Beschluss Jahr/Nr“. *Thema* am Punkt öffnet das Thema mit Schritten und Anmerkungen.
   Jede nicht freigegebene Sitzung zeigt links **Offene Aufgaben aus Themen** (fällige zuerst) – offene Punkte liegen so automatisch auf dem Tisch.

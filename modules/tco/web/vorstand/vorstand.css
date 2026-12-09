@@ -239,3 +239,7 @@
 }
 /* Antworten hängen sichtbar an der Beschreibung (eingerückt, mit Linie) */
 .portal-vs__antworten { box-sizing: border-box; width: calc(100% - 0.75rem); margin-left: 0.75rem; padding-left: 0.75rem; border-left: 2px solid var(--sapList_BorderColor); }
+
+/* Checklistenschritte des Themas direkt im Tagesordnungspunkt */
+.portal-vs__top-schritte { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-left: 3px solid var(--sapInformationBorderColor); background: var(--sapGroup_ContentBackground); }
+.portal-vs__top-schritte-kopf { display: flex; align-items: center; gap: 0.4rem; font-weight: bold; margin-bottom: 0.25rem; color: var(--sapContent_LabelColor); }

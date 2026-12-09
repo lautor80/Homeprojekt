@@ -22,7 +22,7 @@ import {
 } from './typen';
 import { FormatText } from './FormatText';
 import { ThemaDialog, ThemenAuswahlDialog, ThemenInSitzung, TopParkenDialog } from './Themen';
-import { SchrittDialog } from './ThemaAufgaben';
+import { SchrittDialog, ThemaSchritteImTop } from './ThemaAufgaben';
 import { OffeneSchritteAbschnitt } from './SchritteTabelle';
 import { TopVerlauf, VerkettenDialog } from './Verlauf';
 import { SitzungZusatz } from './Generalversammlung';
@@ -74,6 +74,8 @@ export function Sitzung() {
   const [verketten, setVerketten] = useState<number | null>(null);
   /** Checklistenschritt (Aufgabe) aus einem Tagesordnungspunkt bzw. Beschluss anlegen; Thema öffnen */
   const [schritt, setSchritt] = useState<{ top: number; eintrag: number | null; titel: string; verantwortlich: string | null } | null>(null);
+  /** zählt hoch, wenn ein Schritt angelegt wurde – die Schritte im Punkt laden dann neu */
+  const [schrittStand, setSchrittStand] = useState(0);
   const [thema, setThema] = useState<number | null>(null);
   /** Folien (Eintragsart FOLIE): Pflegemaske (neu bzw. bearbeiten) und Voransicht einer gesicherten Folie */
   const [folieDlg, setFolieDlg] = useState<{ top: Top; eintrag?: Eintrag } | null>(null);
@@ -437,6 +439,7 @@ export function Sitzung() {
                     {rw && <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={() => setFrage({ titel: 'Eintrag löschen', danger: true, text: `${e.art === 'BESCHLUSS' ? `Beschluss ${e.nr} löschen? Die Nummer wird nicht neu vergeben.` : 'Eintrag löschen?'}`, tun: () => tun(() => api.del(`${VS}/eintraege/${e.id}`)) })} />}
                   </div>
                 )))}
+                {t.thema_id && <ThemaSchritteImTop themaId={t.thema_id} stand={schrittStand} onGeaendert={() => undefined} />}
                 {s.anlagen.some((a) => a.top_id === t.id) && (
                   <div className="portal-vs__tanlagen"><Icon name="attachment" /> {s.anlagen.filter((a) => a.top_id === t.id).map(anlageLink)}</div>
                 )}
@@ -508,7 +511,7 @@ export function Sitzung() {
       )}
       {verketten && <VerkettenDialog ziel={{ top: verketten }} onClose={() => setVerketten(null)} onFertig={() => { setVerketten(null); laden(); }} />}
       {schritt && (
-        <SchrittDialog ziel={{ top: schritt.top, eintrag: schritt.eintrag }} schritt={null} onClose={() => setSchritt(null)} onFertig={() => { setSchritt(null); laden(); }} />
+        <SchrittDialog ziel={{ top: schritt.top, eintrag: schritt.eintrag }} schritt={null} onClose={() => setSchritt(null)} onFertig={() => { setSchritt(null); setSchrittStand((x) => x + 1); laden(); }} />
       )}
       {thema !== null && s && (
         <ThemaDialog id={thema} daten={{ vorstand: s.teilnehmer.filter((x) => x.art === 'VORSTAND').map((x) => x.name), ich: '', pflege: s.pflege }}

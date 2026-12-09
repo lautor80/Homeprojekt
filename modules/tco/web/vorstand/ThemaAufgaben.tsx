@@ -13,7 +13,7 @@ import { toast } from '@core/toast';
 import { dat } from '../util';
 import {
   SCHRITT_STATE, VS, zeitpunkt,
-  type Anmerkung, type PersonWahl, type Pruefung, type Schritt, type SchrittStatus,
+  type Anmerkung, type PersonWahl, type Pruefung, type Schritt, type SchrittStatus, type ThemaDetail,
 } from './typen';
 import { DIALOG_BREITE } from '@core/geraet';
 
@@ -475,5 +475,32 @@ export function AlsChecklisteDialog({ themaId, bis, anzahl, onClose }: { themaId
         </FormGrid>
       )}
     </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- Schritte des Themas direkt im Tagesordnungspunkt
+
+/**
+ * Checklistenschritte des Themas eines Tagesordnungspunkts – in der Sitzung sichtbar und bearbeitbar wie im Thema-Dialog
+ * (abhaken, ändern, Link, Erinnerung, neuer Schritt). `stand` erzwingt neues Laden (z. B. nach „Schritt“ am Punkt).
+ */
+export function ThemaSchritteImTop({ themaId, stand, onGeaendert }: { themaId: number; stand: number; onGeaendert: () => void }) {
+  const [t, setT] = useState<ThemaDetail | null>(null);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const [neu, setNeu] = useState(0);
+  useEffect(() => {
+    api.get<ThemaDetail>(`${VS}/themen/${themaId}`).then(setT).catch((e) => setFehler(e.message));
+  }, [themaId, stand, neu]);
+  if (fehler) return <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>;
+  if (!t || !t.schritte.length) return null;
+  return (
+    <div className="portal-vs__top-schritte">
+      <div className="portal-vs__top-schritte-kopf">
+        <Icon name="task" /> Checklistenschritte des Themas – {t.schritte_stand.erledigt}/{t.schritte_stand.gesamt} erledigt
+        {t.schritte_stand.ueberfaellig > 0 && <ObjectStatus state="Negative" style={{ marginLeft: '0.5rem' }}>{t.schritte_stand.ueberfaellig} überfällig</ObjectStatus>}
+      </div>
+      <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis}
+                     onGeaendert={() => { setNeu((x) => x + 1); onGeaendert(); }} />
+    </div>
   );
 }
