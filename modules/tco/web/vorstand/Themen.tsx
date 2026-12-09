@@ -128,6 +128,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [frage, setFrage] = useState<{ titel: string; text: string; grund?: boolean; danger?: boolean; tun: (g: string) => Promise<unknown> } | null>(null);
   const [verketten, setVerketten] = useState(false);
   const [zusammen, setZusammen] = useState(false);
+  /** Kurzinfo für Helfer: selten gebraucht – per Knopf eingeblendet */
+  const [helferInfo, setHelferInfo] = useState(false);
   const datei = useRef<HTMLInputElement>(null);
 
   const laden = useCallback(async () => {
@@ -189,7 +191,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
 
   const titel = !aktiv ? 'Thema parken' : t ? `Thema: ${t.titel}` : 'Thema';
   return (
-    <Dialog open headerText={titel} onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
+    <Dialog open headerText={titel} onClose={onClose} style={{ width: DIALOG_BREITE.XXL }}
             footer={<FussLeiste
               startContent={t ? <>
                 {darf && t.stand !== 'EINGEPLANT' && t.stand !== 'ZUSAMMENGEFUEHRT' && (t.stand === 'ABGESCHLOSSEN'
@@ -225,6 +227,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           </MessageStrip>
         )}
         {t?.stand === 'EINGEPLANT' && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Das Thema steht auf der Tagesordnung von {t.sitzung?.nr}. Änderungen hier ändern den Tagesordnungspunkt nicht.</MessageStrip>}
+        <div className="portal-vs__thema-raster">
         <FormGrid>
           <FieldBox label="Thema" required wide><Input className="portal-vs__thema-titel" style={{ width: '100%' }} value={f.titel} readonly={!rw} maxlength={200} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
           <FieldBox label="Priorität">
@@ -252,13 +255,29 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
               ? <FormatEditor label="Beschreibung" rows={6} value={f.beschreibung} onChange={(v) => setF({ ...f, beschreibung: v })} placeholder="Worum geht es, was soll entschieden werden, Hintergrund …" />
               : f.beschreibung ? <FormatText text={f.beschreibung} className="portal-vs__text" /> : <Text className="portal-muted">–</Text>}
           </FieldBox>
-          <FieldBox label="Kurzinfo für Helfer" wide>
+          {/* Antworten (Anmerkungen) hängen direkt an der Beschreibung – Verlauf von oben nach unten */}
+          {t && (
+            <FieldBox label={`Antworten (${t.anmerkungen.filter((a) => a.art !== 'SYSTEM').length})`} wide>
+              <div className="portal-vs__antworten">
+                <AnmerkungenVerlauf themaId={t.id} anmerkungen={t.anmerkungen} pruefung={t.pruefung} schritte={t.schritte} schreiben onGeaendert={laden} />
+              </div>
+            </FieldBox>
+          )}
+          {helferInfo || (!rw && f.helfer_info) ? (
+            <FieldBox label="Kurzinfo für Helfer" wide>
             {rw
               ? <TextArea rows={2} growing growingMaxRows={6} value={f.helfer_info} maxlength={2000} accessibleName="Kurzinfo für Helfer"
                           placeholder="Was Helfer zum Thema wissen dürfen – die Beschreibung oben sieht nur der Vorstand"
                           onInput={(e) => setF({ ...f, helfer_info: e.target.value })} />
               : <Text className={f.helfer_info ? undefined : 'portal-muted'}>{f.helfer_info || '–'}</Text>}
-          </FieldBox>
+            </FieldBox>
+          ) : rw && (
+            <div style={{ gridColumn: '1 / -1' }}>
+              <Button design="Transparent" icon="hint" onClick={() => setHelferInfo(true)}>
+                {f.helfer_info ? 'Kurzinfo für Helfer (vorhanden) anzeigen' : 'Kurzinfo für Helfer hinzufügen'}
+              </Button>
+            </div>
+          )}
           <FieldBox label="Anlagen" wide>
             <div className="portal-vs__thema-anlagen">
               {t?.anlagen.map((a) => (
@@ -320,18 +339,6 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
               </div>
             </FieldBox>
           )}
-          {t ? (
-            <FieldBox label={`Checklistenschritte (Aufgaben)${t.schritte.length ? ` – ${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt` : ''}`} wide>
-              <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis} onGeaendert={() => { onGeaendert(); laden(); }} />
-            </FieldBox>
-          ) : (
-            <FieldBox label="Checklistenschritte (Aufgaben)" wide><Text className="portal-muted">Schritte mit Verantwortlichen und Terminen lassen sich nach dem Parken hinzufügen.</Text></FieldBox>
-          )}
-          {t && (
-            <FieldBox label={`Anmerkungen (${t.anmerkungen.filter((a) => a.art !== 'SYSTEM').length})`} wide>
-              <AnmerkungenVerlauf themaId={t.id} anmerkungen={t.anmerkungen} pruefung={t.pruefung} schritte={t.schritte} schreiben onGeaendert={laden} />
-            </FieldBox>
-          )}
           {t && (
             <FieldBox label="Verlauf in Sitzungen" wide>
               <div className="portal-vs__thema-verlauf">
@@ -343,6 +350,19 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             </FieldBox>
           )}
         </FormGrid>
+        {/* Checklistenschritte: am Rechner in der zweiten Spalte, sonst darunter */}
+        <aside className="portal-vs__thema-seite">
+          <FormGrid columns={1}>
+            {t ? (
+              <FieldBox label={`Checklistenschritte (Aufgaben)${t.schritte.length ? ` – ${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt` : ''}`} wide>
+                <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis} onGeaendert={() => { onGeaendert(); laden(); }} />
+              </FieldBox>
+            ) : (
+              <FieldBox label="Checklistenschritte (Aufgaben)" wide><Text className="portal-muted">Schritte mit Verantwortlichen und Terminen lassen sich nach dem Parken hinzufügen.</Text></FieldBox>
+            )}
+          </FormGrid>
+        </aside>
+        </div>
         <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>
           Fällt eine Vorstandssitzung in den Zeitraum, wird das Thema dort vorgeschlagen – bei einer neuen Sitzung mit Tagesordnungsvorschlag gleich eingeplant.
         </Text>
