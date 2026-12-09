@@ -221,7 +221,7 @@
 
 /* Thema-Dialog: links Thema mit Beschreibung und Antworten, rechts (am Rechner) die Checklistenschritte */
 .portal-vs__thema-raster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem 1.5rem; }
-@media (min-width: 1024px) {
+@media (min-width: 1025px) {
   .portal-vs__thema-raster { grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); align-items: start; }
   .portal-vs__thema-seite { position: sticky; top: 0; }
 }
