@@ -32,18 +32,38 @@ test('Hilfe: PDF-Anleitung, Startseite, Hinweis beim ersten Öffnen, Fragezeiche
     await seiteFertig(page);
     const hinweis = page.locator('ui5-message-strip.portal-hilfe-hinweis');
     await expect(hinweis).toContainText('Neu hier?');
+    // nur ein PDF da: der Hinweis öffnet direkt die Anleitung in ihrem eigenen, schließbaren Dialog (kein neuer Tab)
     await hinweis.locator('ui5-button', { hasText: 'Anleitung öffnen' }).click();
-    const dialog = page.locator('ui5-dialog[open]');
-    await expect(dialog).toContainText('Rollen pflegen');
-    await expect(dialog.locator('ui5-button', { hasText: 'Anleitung (PDF)' })).toBeVisible();
-    await dialog.locator('ui5-button', { hasText: 'Schließen' }).click();
+    const pdfDialog = page.locator('ui5-dialog[open][header-text="Anleitung: Rollen pflegen"]');
+    await expect(pdfDialog.locator('iframe')).toHaveCount(1);
+    await pdfDialog.locator('ui5-button', { hasText: 'Schließen' }).click();
+    await expect(page.locator('ui5-dialog[open]')).toHaveCount(0);
 
     // einmal gesehen: nach dem Neuladen kein Hinweis mehr, die Hilfe bleibt über das Fragezeichen erreichbar
     await page.reload();
     await seiteFertig(page);
     await expect(page.locator('ui5-message-strip.portal-hilfe-hinweis')).toHaveCount(0);
     await page.locator('ui5-shellbar ui5-button[data-ui5-stable="hilfe"]').click();
-    await expect(page.locator('ui5-dialog[open]')).toContainText('Rollen pflegen');
+    const hilfeDialog = page.locator('ui5-dialog[open]');
+    await expect(hilfeDialog).toContainText('Rollen pflegen');
+    // Video und Anleitung getrennt: die Anleitung liegt als eigener Dialog darüber, Schließen führt zur Hilfe zurück
+    await hilfeDialog.locator('ui5-button', { hasText: 'Anleitung (PDF)' }).click();
+    await expect(pdfDialog.locator('iframe')).toHaveCount(1);
+    await pdfDialog.locator('ui5-button', { hasText: 'Schließen' }).click();
+    await expect(pdfDialog).toHaveCount(0);
+    await expect(page.locator('ui5-dialog[open]')).toHaveCount(1);
+    await page.locator('ui5-dialog[open] ui5-button', { hasText: 'Schließen' }).click();
+
+    // App „Hilfe und Videos“: je Eintrag eigene Knöpfe für Video und Anleitung – hier nur die Anleitung
+    await page.goto('/hilfe');
+    await seiteFertig(page);
+    const kachel = page.locator(`ui5-card[data-hilfe-id="${id}"]`);
+    await expect(kachel.locator('ui5-button', { hasText: 'Anleitung (PDF)' })).toBeVisible();
+    await expect(kachel.locator('ui5-button', { hasText: 'Video ansehen' })).toHaveCount(0);
+    await kachel.locator('ui5-button', { hasText: 'Anleitung (PDF)' }).click();
+    await expect(pdfDialog.locator('iframe')).toHaveCount(1);
+    await pdfDialog.locator('ui5-button', { hasText: 'Schließen' }).click();
+    await expect(page.locator('ui5-dialog[open]')).toHaveCount(0);
 
     const pdf = await page.request.get(`/api/hilfe/videos/${id}/anleitung`);
     expect(pdf.headers()['content-type']).toBe('application/pdf');
@@ -86,8 +106,13 @@ test('Was ist neu: Glocke leuchtet rot bei Ungelesenem, Neuigkeit mit PDF', asyn
     await glocke.click();
     const dialog = page.locator('ui5-dialog[open]');
     await expect(dialog).toContainText('Infoblatt Wintertraining');
-    await expect(dialog.locator('ui5-link', { hasText: 'PDF öffnen' })).toHaveAttribute('href', `/api/hilfe/neuigkeiten/${id}/pdf`);
-    await dialog.locator('ui5-button', { hasText: 'Schließen' }).click();
+    // PDF im eigenen, schließbaren Dialog über der Glocke – nicht im neuen Tab
+    await dialog.locator('ui5-link', { hasText: 'PDF öffnen' }).click();
+    const pdfDialog = page.locator('ui5-dialog[open][header-text="Infoblatt Wintertraining"]');
+    await expect(pdfDialog.locator('iframe')).toHaveCount(1);
+    await pdfDialog.locator('ui5-button', { hasText: 'Schließen' }).click();
+    await expect(pdfDialog).toHaveCount(0);
+    await page.locator('ui5-dialog[open] ui5-button', { hasText: 'Schließen' }).click();
     // gelesen: die Glocke ist wieder normal
     await allesLesen();
     expect(fehler).toEqual([]);

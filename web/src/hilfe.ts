@@ -42,7 +42,7 @@ export interface Neuigkeit {
   pdf?: boolean;
 }
 
-/** PDF einer eigenen Neuigkeit (öffnet im neuen Tab) */
+/** PDF einer eigenen Neuigkeit (öffnet im PdfDialog) */
 export const neuigkeitPdfUrl = (id: number) => `/api/hilfe/neuigkeiten/${id}/pdf`;
 
 export interface AppEintrag { pfad: string; text: string; gruppe: string }

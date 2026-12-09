@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, Dialog, Link, ObjectStatus, Text, Title } from '@ui5/webcomponents-react';
 import { FussLeiste } from '../components/DialogFuss';
 import { VideoDialog } from '../components/HilfeVideos';
+import { PdfDialog } from '../components/PdfDialog';
 import { useHilfe } from '../hilfeKontext';
 import { datumLang } from '../versionen';
 import { neuigkeitPdfUrl, type Neuigkeit } from '../hilfe';
@@ -43,6 +44,7 @@ export function NeuigkeitenDialog({ onClose, onApp }: { onClose: () => void; onA
 export function NeuigkeitZeile({ n, neu, hatVideo, onApp, onVideo }: {
   n: Neuigkeit; neu: boolean; hatVideo: boolean; onApp: (pfad: string) => void; onVideo: () => void;
 }) {
+  const [pdf, setPdf] = useState(false);
   return (
     <li className={neu ? 'portal-neuigkeiten__neu' : undefined}>
       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
@@ -55,9 +57,11 @@ export function NeuigkeitZeile({ n, neu, hatVideo, onApp, onVideo }: {
         <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem' }}>
           {n.pfad && <Link onClick={(e) => { e.preventDefault(); onApp(n.pfad); }}>App öffnen</Link>}
           {hatVideo && <Link onClick={(e) => { e.preventDefault(); onVideo(); }}>Video ansehen</Link>}
-          {n.pdf && n.id && <Link href={neuigkeitPdfUrl(n.id)} target="_blank">PDF öffnen</Link>}
+          {n.pdf && n.id && <Link onClick={(e) => { e.preventDefault(); setPdf(true); }}>PDF öffnen</Link>}
         </div>
       )}
+      {/* eigener Dialog mit Schließen statt neuem Tab: aus der installierten App gab es dort keinen Rückweg */}
+      {pdf && n.id && <PdfDialog url={neuigkeitPdfUrl(n.id)} title={n.titel} filename={`${n.titel}.pdf`} onClose={() => setPdf(false)} />}
     </li>
   );
 }

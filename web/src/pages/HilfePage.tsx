@@ -9,7 +9,7 @@ import { AppPage } from '../components/AppPage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FussLeiste } from '../components/DialogFuss';
 import { FieldBox, FormGrid, TextField } from '../components/FormFields';
-import { anleitungUrl, VideoDialog } from '../components/HilfeVideos';
+import { AnleitungDialog, AnleitungKnopf, inhaltText, VideoDialog } from '../components/HilfeVideos';
 import { ResponsiveTable } from '../components/ResponsiveTable';
 import { IconAktionen, iconSpalte } from '../components/IconAktionen';
 import { fmtDateTime } from '../components/ChangeHistory';
@@ -60,9 +60,15 @@ export function HilfePage() {
           <Title level="H5" style={{ marginBottom: '0.35rem' }}>{g.titel}</Title>
           <div className="portal-hilfe-kacheln">
             {g.videos.map((v) => (
-              <Card key={v.id} onClick={() => setVideo({ liste: g.videos, start: v.id })} className="portal-hilfe-kachel"
-                    header={<CardHeader titleText={v.titel} subtitleText={v.beschreibung.split('\n')[0] || (v.datei && v.pdf ? 'Video und Anleitung (PDF)' : v.datei ? 'Video' : 'Anleitung (PDF)')}
-                                        avatar={<Icon name={v.datei ? 'play' : 'pdf-attachment'} />} interactive />} />
+              // Video und Anleitung (PDF) getrennt: je ein eigener Knopf, jedes öffnet seinen eigenen Dialog
+              <Card key={v.id} className="portal-hilfe-kachel" data-hilfe-id={v.id}
+                    header={<CardHeader titleText={v.titel} subtitleText={v.beschreibung.split('\n')[0] || inhaltText(v)}
+                                        avatar={<Icon name={v.datei ? 'play' : 'pdf-attachment'} />} />}>
+                <div className="portal-hilfe-kachel__knoepfe">
+                  {v.datei && <Button icon="play" design="Emphasized" onClick={() => setVideo({ liste: g.videos.filter((x) => x.datei), start: v.id })}>Video ansehen</Button>}
+                  <AnleitungKnopf v={v} text="Anleitung (PDF)" />
+                </div>
+              </Card>
             ))}
           </div>
         </section>
@@ -119,6 +125,7 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
   const [loeschen, setLoeschen] = useState<HilfeVideo | null>(null);
   const [abspielen, setAbspielen] = useState<HilfeVideo | null>(null);
   const [pdfWeg, setPdfWeg] = useState<HilfeVideo | null>(null);
+  const [pdfZeigen, setPdfZeigen] = useState<HilfeVideo | null>(null);
   const [busy, setBusy] = useState(false);
   const [fortschritt, setFortschritt] = useState<string | null>(null);
   const [protokoll, setProtokoll] = useState<{ text: string; fehler?: boolean }[]>([]);
@@ -206,7 +213,7 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
         return (
           <IconAktionen items={[
             { icon: 'play', text: 'Video ansehen', hidden: !v.datei, onClick: () => setAbspielen(v) },
-            { icon: 'pdf-attachment', text: 'Anleitung öffnen', hidden: !v.pdf, onClick: () => window.open(anleitungUrl(v.id), '_blank', 'noopener') },
+            { icon: 'pdf-attachment', text: 'Anleitung öffnen', hidden: !v.pdf, onClick: () => setPdfZeigen(v) },
             { icon: 'edit', text: 'Bearbeiten (Titel, Beschreibung, Dateien)', hidden: !darf,
               onClick: () => setForm({ id: v.id, titel: v.titel, beschreibung: v.beschreibung, pfade: v.pfade, reihenfolge: v.reihenfolge, datei: null, pdf: null, pdfDa: v.pdf, videoDa: v.datei }) },
             { icon: 'decline', text: 'Anleitung entfernen (Video bleibt)', hidden: !darf || !v.pdf, onClick: () => setPdfWeg(v) },
@@ -276,6 +283,7 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
                        const v = loeschen!; setLoeschen(null);
                        try { toast((await api.del<{ text: string }>(`/api/hilfe/videos/${v.id}`)).text); await hilfe.neuLaden(); } catch (e) { toast((e as Error).message, 6000); }
                      }} />
+      {pdfZeigen && <AnleitungDialog v={pdfZeigen} onClose={() => setPdfZeigen(null)} />}
       <ConfirmDialog open={!!pdfWeg} title="Anleitung entfernen" danger confirmText="Entfernen" text={`Die Anleitung (PDF) zu „${pdfWeg?.titel}“ wird entfernt, das Video bleibt.`}
                      onCancel={() => setPdfWeg(null)}
                      onConfirm={async () => {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Dialog, List, ListItemStandard, MessageStrip, Text } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
+import { PdfDialog } from './PdfDialog';
 import './hilfe.css';
 import { useHilfe } from '../hilfeKontext';
 import { hinweisSchluessel, type HilfeVideo } from '../hilfe';
@@ -9,35 +10,46 @@ import { DIALOG_BREITE } from '../geraet';
 export const videoUrl = (id: number) => `/api/hilfe/videos/${id}/datei`;
 export const anleitungUrl = (id: number) => `/api/hilfe/videos/${id}/anleitung`;
 
-/** Anleitung (PDF) im neuen Tab – so öffnet sie auch das Handy mit seinem PDF-Betrachter */
-export function AnleitungKnopf({ v, design = 'Default' }: { v: HilfeVideo; design?: 'Default' | 'Transparent' }) {
-  return v.pdf ? (
-    <Button icon="pdf-attachment" design={design} onClick={() => window.open(anleitungUrl(v.id), '_blank', 'noopener')}>Anleitung (PDF)</Button>
-  ) : null;
+/**
+ * Anleitung (PDF) in einem eigenen Dialog (PdfDialog) mit Drucken, Teilen, Herunterladen und Schließen – nicht im neuen Tab:
+ * aus der installierten App landete man dort im Vollbild ohne Rückweg. Liegt über dem Video; Schließen führt dorthin zurück.
+ */
+export function AnleitungDialog({ v, onClose }: { v: HilfeVideo; onClose: () => void }) {
+  return <PdfDialog url={anleitungUrl(v.id)} title={`Anleitung: ${v.titel}`} filename={v.anleitung_name || `${v.titel}.pdf`} onClose={onClose} />;
+}
+
+/** Knopf „Anleitung (PDF)“: öffnet die Anleitung getrennt vom Video in ihrem eigenen Dialog */
+export function AnleitungKnopf({ v, design = 'Default', text = 'Anleitung (PDF)' }: { v: HilfeVideo; design?: 'Default' | 'Transparent' | 'Emphasized'; text?: string }) {
+  const [offen, setOffen] = useState(false);
+  if (!v.pdf) return null;
+  return (
+    <>
+      <Button icon="pdf-attachment" design={design} onClick={(e) => { e.stopPropagation(); setOffen(true); }}>{text}</Button>
+      {offen && <AnleitungDialog v={v} onClose={() => setOffen(false)} />}
+    </>
+  );
 }
 
 /** Was ein Eintrag enthält, für Listen: „Video“, „PDF“ oder „Video und PDF“ */
-const inhaltText = (v: HilfeVideo) => (v.datei && v.pdf ? 'Video und Anleitung (PDF)' : v.datei ? 'Video' : 'Anleitung (PDF)');
+export const inhaltText = (v: HilfeVideo) => (v.datei && v.pdf ? 'Video und Anleitung (PDF)' : v.datei ? 'Video' : 'Anleitung (PDF)');
 
-/** Erklärvideo abspielen; bei mehreren Videos steht darunter die Auswahl */
+/**
+ * Erklärvideo abspielen; bei mehreren Videos steht darunter die Auswahl. Die Anleitung (PDF) ist davon getrennt: Knopf im Fuß,
+ * sie öffnet sich in ihrem eigenen Dialog.
+ */
 export function VideoDialog({ videos, start, titel, onClose }: { videos: HilfeVideo[]; start?: number; titel?: string; onClose: () => void }) {
   const [id, setId] = useState(start ?? videos[0]?.id);
   const v = videos.find((x) => x.id === id) ?? videos[0];
   return (
     <Dialog open headerText={titel ?? v?.titel ?? 'Hilfe'} onClose={onClose} style={{ width: DIALOG_BREITE.XL }} className="portal-hilfe-dialog"
-            footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
+            footer={<FussLeiste endContent={<>{v && <AnleitungKnopf key={v.id} v={v} />}<Button design="Emphasized" onClick={onClose}>Schließen</Button></>} />}>
       {v && (
         <>
           {/* key: neues Video → Player von vorn */}
           {v.datei && <video key={v.id} className="portal-hilfe-video" src={videoUrl(v.id)} controls autoPlay playsInline preload="metadata" />}
           {(titel || !v.datei) && <Text style={{ display: 'block', fontWeight: 'bold', marginTop: '0.5rem' }}>{v.titel}</Text>}
           {v.beschreibung && <Text style={{ display: 'block', marginTop: '0.25rem', whiteSpace: 'pre-line' }}>{v.beschreibung}</Text>}
-          {v.pdf && (
-            <div className="portal-hilfe-anleitung">
-              <Text>Alle Schritte mit Bildern zum Nachlesen und Ausdrucken:</Text>
-              <AnleitungKnopf v={v} />
-            </div>
-          )}
+          {v.pdf && !v.datei && <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>Zu diesem Eintrag gibt es nur eine Anleitung (PDF) – unten öffnen.</Text>}
         </>
       )}
       {videos.length > 1 && (
@@ -80,8 +92,9 @@ function HilfeKnopf({ videos }: { videos: HilfeVideo[]; 'data-hilfe'?: boolean }
 export function HilfeHinweis() {
   const hilfe = useHilfe();
   const [offen, setOffen] = useState<HilfeVideo[] | null>(null);
+  const [pdf, setPdf] = useState<HilfeVideo | null>(null);
   const h = hilfe && !navigator.webdriver ? hilfe.hinweis(window.location.pathname) : null;
-  if (!h && !offen) return null;
+  if (!h && !offen && !pdf) return null;
   const erledigt = () => h && hilfe?.gelesen([hinweisSchluessel(h.app)]);
   const mitVideo = h?.videos.some((v) => v.datei);
   return (
@@ -91,12 +104,13 @@ export function HilfeHinweis() {
           <span className="portal-hilfe-hinweis__text">
             Neu hier? Zu „{hilfe!.appText(h.app)}“ gibt es {mitVideo ? 'ein kurzes Erklärvideo' : 'eine Anleitung'} – Schritt für Schritt erklärt.
           </span>
-          <Button design="Emphasized" icon={mitVideo ? 'play' : 'pdf-attachment'} onClick={() => { setOffen(h.videos); erledigt(); }}>
+          <Button design="Emphasized" icon={mitVideo ? 'play' : 'pdf-attachment'} onClick={() => { if (mitVideo) setOffen(h.videos); else setPdf(h.videos.find((v) => v.pdf) ?? null); erledigt(); }}>
             {mitVideo ? 'Video ansehen' : 'Anleitung öffnen'}
           </Button>
         </MessageStrip>
       )}
       {offen && <VideoDialog videos={offen} titel={offen.length > 1 ? 'Hilfe zu dieser App' : undefined} onClose={() => setOffen(null)} />}
+      {pdf && <AnleitungDialog v={pdf} onClose={() => setPdf(null)} />}
     </>
   );
 }

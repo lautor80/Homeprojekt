@@ -26,8 +26,14 @@ gepflegt wird mit dem Recht `core.hilfe:edit` unter **Administration → Einstel
 - **Knopf „Hilfe“** im Kopf der App wandert nicht mehr ins „…“-Menü – auf dem Handy bleibt er sichtbar.
 - **Startseite:** Band „Erklärvideos und Anleitungen“ unter dem Arbeitsvorrat, sobald es zu den eigenen Apps Hilfe gibt.
 - **Anleitung als PDF:** Zu jedem Eintrag kann eine Schulungsunterlage als PDF gehören (höchstens 30 MB), auch ohne Video.
-  Sie steht im Hilfe-Dialog unter dem Video („Anleitung (PDF)“, öffnet im neuen Tab) und in „Hilfe und Videos“. Hochladen,
-  ersetzen und entfernen in der Pflege beim Eintrag.
+  Hochladen, ersetzen und entfernen in der Pflege beim Eintrag.
+- **Video und PDF getrennt (seit 09.12.2026):** Jede Kachel in „Hilfe und Videos“ hat eigene Knöpfe „Video ansehen“ und
+  „Anleitung (PDF)“. Das PDF öffnet **nicht mehr im neuen Tab**, sondern im Standard-PDF-Dialog des Portals (`PdfDialog`,
+  über `AnleitungDialog`/`AnleitungKnopf` in `web/src/components/HilfeVideos.tsx`) mit Drucken, Teilen (Handy),
+  Herunterladen und **Schließen** – aus der installierten App gab es im Tab-Vollbild keinen Rückweg. Im Video-Dialog steht
+  „Anleitung (PDF)“ im Fuß; die Anleitung legt sich darüber, Schließen führt zum Video zurück. Gibt es zu einer App nur ein
+  PDF, öffnet der Hinweis „Anleitung öffnen“ direkt den PDF-Dialog. Dasselbe gilt für „PDF öffnen“ bei Neuigkeiten und
+  „Anleitung öffnen“ in der Pflege.
 
 ## Massenupload und Zuordnung in der Tabelle (seit 09.12.2026)
 
@@ -75,7 +81,7 @@ Schnittstelle: `POST /api/hilfe/dateien` – Rumpf = die Datei, Name im Kopf `x-
 - **Automatisch:** Neue Apps kommen aus der Versionsliste (`web/src/versionen.json`, erzeugt von `scripts/versionen.mjs` aus den
   Pull Requests in `main`). Es braucht dafür keinen Handgriff. Datum ist der Tag, an dem die App ins Portal kam.
 - **Eigene Neuigkeiten:** für neue Funktionen in bestehenden Apps (Titel, Text, App, Datum). Ohne App sehen sie alle.
-  Dazu kann ein **PDF** gehören (z. B. Infoblatt, höchstens 30 MB, seit 09.12.2026); in „Was ist neu“ steht dann „PDF öffnen“.
+  Dazu kann ein **PDF** gehören (z. B. Infoblatt, höchstens 30 MB, seit 09.12.2026); in „Was ist neu“ steht dann „PDF öffnen“ (eigener, schließbarer PDF-Dialog).
 - **Pflege der automatischen:** Text in Alltagssprache dazuschreiben oder ausblenden (z. B. Apps nur für die Administration).
   Leerer Text und sichtbar = wieder ganz automatisch.
 - **Wer sieht was:** nur Neuigkeiten zu Apps, die man im Menü hat.
