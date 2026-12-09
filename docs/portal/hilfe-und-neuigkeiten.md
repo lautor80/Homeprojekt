@@ -16,6 +16,19 @@ gepflegt wird mit dem Recht `core.hilfe:edit` unter **Administration → Einstel
   Abgespielt wird stückweise (HTTP-Range), damit Safari und das iPhone spulen können.
 - Die Videos im TCO-Stil entstehen wie das Imagevideo ([docs/imagevideo](../imagevideo/)).
 
+## Hilfe gut sichtbar (seit 08.12.2026)
+
+- **Fragezeichen in der Kopfzeile** (neben der Glocke), auf jeder Seite und auch auf dem Handy: öffnet die Hilfe zur
+  geöffneten App, gibt es keine, die App „Hilfe und Videos“.
+- **Hinweis beim ersten Öffnen** einer App, zu der es Hilfe gibt: „Neu hier? … Video ansehen“ über dem Inhalt. Einmal je
+  Benutzer und App – Ansehen oder Schließen merkt ihn auf dem Server (`core.neuigkeiten_gelesen`, Schlüssel `hilfe:<pfad>`).
+  In Browsertests (`navigator.webdriver`) erscheint er nicht.
+- **Knopf „Hilfe“** im Kopf der App wandert nicht mehr ins „…“-Menü – auf dem Handy bleibt er sichtbar.
+- **Startseite:** Band „Erklärvideos und Anleitungen“ unter dem Arbeitsvorrat, sobald es zu den eigenen Apps Hilfe gibt.
+- **Anleitung als PDF:** Zu jedem Eintrag kann eine Schulungsunterlage als PDF gehören (höchstens 30 MB), auch ohne Video.
+  Sie steht im Hilfe-Dialog unter dem Video („Anleitung (PDF)“, öffnet im neuen Tab) und in „Hilfe und Videos“. Hochladen,
+  ersetzen und entfernen in der Pflege beim Eintrag.
+
 ## Was ist neu
 
 - **Automatisch:** Neue Apps kommen aus der Versionsliste (`web/src/versionen.json`, erzeugt von `scripts/versionen.mjs` aus den
@@ -33,11 +46,13 @@ gepflegt wird mit dem Recht `core.hilfe:edit` unter **Administration → Einstel
 
 | Teil | Ort |
 | --- | --- |
-| Tabellen | `server/migrations/024_hilfe.sql` (`core.hilfe_videos`, `core.neuigkeiten`, `core.neuigkeiten_gelesen`) |
+| Tabellen | `server/migrations/024_hilfe.sql` (`core.hilfe_videos`, `core.neuigkeiten`, `core.neuigkeiten_gelesen`), `025_hilfe_anleitung.sql` (PDF) |
 | API | `server/src/routes/hilfe.ts` (`/api/hilfe`, Videos, Neuigkeiten, gelesen) |
 | Regeln (wer sieht was, was ist neu) | `web/src/hilfe.ts`, geprüft in `server/test/hilfe_regeln.test.ts` |
 | Bereitstellung für die Oberfläche | `web/src/hilfeKontext.tsx` (`useHilfe`), um die Shell (`ShellMitHilfe`) |
-| Knopf „Hilfe“, Video-Dialog | `web/src/components/HilfeVideos.tsx` |
+| Knopf „Hilfe“, Video-Dialog, Hinweis beim ersten Öffnen | `web/src/components/HilfeVideos.tsx` |
+| Fragezeichen in der Kopfzeile | `web/src/shell/Shell.tsx` |
+| Band auf der Startseite | `web/src/pages/HomePage.tsx` |
 | Glocke „Was ist neu“ | `web/src/shell/NeuigkeitenDialog.tsx`, `web/src/shell/Shell.tsx` |
 | App und Pflege | `web/src/pages/HilfePage.tsx` |
 | Hochladen von Dateien | `api.datei()` in `web/src/api.ts` (Binärdaten, Name im Kopf `x-dateiname`) – auch für Sicherungen |

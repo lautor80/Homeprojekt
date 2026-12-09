@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 08.12.2026 | KW 50 | 78 | 13 | 6 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 09.12.2026 | KW 50 | 79 | 13 | 6 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 08.12.2026 · KW 50 · 78 Änderungen
+07.12.2026 – 09.12.2026 · KW 50 · 79 Änderungen
 
-Schwerpunkte: TC Oberthal 47 · Euroflex 2 · Vermietung 1 · Portalbasis 28
+Schwerpunkte: TC Oberthal 47 · Euroflex 2 · Vermietung 1 · Portalbasis 29
 
 **Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563)) · Meine Gutscheine (`/tco/meine-gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Gutscheine (`/tco/gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Meine Aufgaben (`/tco/meine-aufgaben`, [#568](https://github.com/lautor80/Homeprojekt/pull/568)) · Hilfe und Videos (`/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Hilfe und Neuigkeiten (`/admin/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597))
 
@@ -118,6 +118,7 @@ Schwerpunkte: TC Oberthal 47 · Euroflex 2 · Vermietung 1 · Portalbasis 28
 - 08.12.2026 [#598](https://github.com/lautor80/Homeprojekt/pull/598) Zwei-Faktor-Anmeldung (freiwillig) und Kleinkram aus der Portal-Prüfung
 - 08.12.2026 [#600](https://github.com/lautor80/Homeprojekt/pull/600) Ablauf-Tests im Browser und Hauptaktion bleibt sichtbar
 - 08.12.2026 [#605](https://github.com/lautor80/Homeprojekt/pull/605) Saisonale Gestaltung: drei Motive je Zeitraum, Nikolaus, Christkind, Silvester
+- 09.12.2026 [#603](https://github.com/lautor80/Homeprojekt/pull/603) Hilfe präsenter: Fragezeichen in der Kopfzeile, Hinweis beim ersten Öffnen, Startseite, PDF-Anleitungen
 
 **Fehlerbehebung**
 
