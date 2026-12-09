@@ -41,6 +41,8 @@ export interface Thema {
   einreicher: string; eigenes: boolean; von: string; bis: string;
   /** Kurzinfo für Helfer (die Beschreibung sehen nur Vorstand und Pflege) */
   helfer_info: string | null;
+  /** geplante Dauer in Minuten – wird beim Einplanen in den Tagesordnungspunkt übernommen */
+  dauer_min: number | null;
   /** Checklistenschritte: gesamt (ohne „entfällt“), erledigt, offen, davon überfällig */
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean;
@@ -62,7 +64,7 @@ export interface ThemaTeil {
   id: number; titel: string; beschreibung: string | null; einreicher: string; anlagen: ThemaAnlage[];
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number }; am: string | null; von: string | null;
 }
-export interface ThemaEingabe { titel: string; beschreibung?: string | null; prioritaet: 1 | 2 | 3; einreicher?: string | null; von: string; bis: string; helfer_info?: string | null }
+export interface ThemaEingabe { titel: string; beschreibung?: string | null; prioritaet: 1 | 2 | 3; einreicher?: string | null; von: string; bis: string; helfer_info?: string | null; dauer_min?: number | null }
 
 const leer = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
 const zeit = (z: unknown) => (z ? new Date(z as string).toISOString() : null);
@@ -157,7 +159,7 @@ function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: st
   return {
     id: Number(r.id), titel: r.titel as string, beschreibung: (r.beschreibung as string) ?? null, prioritaet: prio, prioritaet_text: PRIO_TEXT[prio],
     einreicher: r.einreicher as string, eigenes: !!userId && r.einreicher_user === userId, von: r.von as string, bis,
-    helfer_info: (r.helfer_info as string) ?? null, schritte_stand: schritte,
+    helfer_info: (r.helfer_info as string) ?? null, dauer_min: r.dauer_min == null ? null : Number(r.dauer_min), schritte_stand: schritte,
     stand, stand_text: STAND_TEXT[stand], ueberfaellig: stand === 'GEPARKT' && bis < stichtag, frist: themaFrist({ stand, von: r.von as string }, stichtag),
     sitzung: r.s_id ? {
       id: Number(r.s_id), nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd), r.s_reihe as string), datum: r.s_datum as string, status: r.s_status as string,
@@ -266,8 +268,8 @@ async function themaFuerAenderung(tx: Db, id: number, o: { userId: string | null
 export async function themaAnlegen(tx: Db, e: ThemaEingabe, wer: { name: string; userId: string | null }): Promise<number> {
   zeitraumPruefen(e.von, e.bis);
   const [r] = await tx`
-    insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, helfer_info, erstellt_von, geaendert_von)
-    values (${e.titel.trim()}, ${leer(e.beschreibung)}, ${e.prioritaet}, ${(await verantwortlicheNormal(tx, e.einreicher)) ?? wer.name}, ${wer.userId}, ${e.von}, ${e.bis}, ${leer(e.helfer_info)},
+    insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, helfer_info, dauer_min, erstellt_von, geaendert_von)
+    values (${e.titel.trim()}, ${leer(e.beschreibung)}, ${e.prioritaet}, ${(await verantwortlicheNormal(tx, e.einreicher)) ?? wer.name}, ${wer.userId}, ${e.von}, ${e.bis}, ${leer(e.helfer_info)}, ${e.dauer_min ?? null},
             ${wer.name}, ${wer.name})
     returning id`;
   return Number(r.id);
@@ -280,6 +282,7 @@ export async function themaAendern(tx: Db, id: number, e: ThemaEingabe, wer: { n
                                     einreicher = coalesce(${await verantwortlicheNormal(tx, e.einreicher)}, einreicher), von = ${e.von}, bis = ${e.bis}, helfer_info = ${leer(e.helfer_info)},
                                     geaendert_am = now(), geaendert_von = ${wer.name}
             where id = ${id}`;
+  if (e.dauer_min !== undefined) await tx`update tco.vs_themen set dauer_min = ${e.dauer_min} where id = ${id}`;
 }
 
 /**
@@ -401,7 +404,7 @@ export async function themaZuordnen(tx: Db, sitzungId: number, themaId: number, 
   // zusammengeführte Themen: ihre Beschreibungen hängen am Text, ihre Anlagen kommen mit
   const teile = await tx`select id, titel, einreicher, beschreibung from tco.vs_themen where zusammengefuehrt_in = ${themaId} order by zusammengefuehrt_am, id`;
   const text = textMitTeilen((t.beschreibung as string) ?? null, teile.map((x) => ({ titel: x.titel as string, einreicher: x.einreicher as string, beschreibung: (x.beschreibung as string) ?? null })));
-  const topId = await topAnlegen(tx, sitzungId, { titel: t.titel as string, verantwortlich: t.einreicher as string, text }, wer, { kette });
+  const topId = await topAnlegen(tx, sitzungId, { titel: t.titel as string, verantwortlich: t.einreicher as string, text, dauer_min: t.dauer_min == null ? null : Number(t.dauer_min) }, wer, { kette });
   const themen = [themaId, ...teile.map((x) => Number(x.id))];
   for (const a of await tx`select dateiname, mime, inhalt, url from tco.vs_themen_anlagen where thema_id = any(${themen}) order by array_position(${themen}::int[], thema_id), id`) {
     if (a.url) await linkAnlegen(tx, sitzungId, { top_id: topId, url: a.url as string, bezeichnung: a.dateiname as string }, wer);

@@ -65,6 +65,8 @@
 .portal-vs__tkopf { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
 .portal-vs__tnr { font-weight: 700; color: var(--sapContent_LabelColor); min-width: 3.5rem; }
 .portal-vs__ttitel { font-weight: 700; flex: 1 1 14rem; }
+.portal-vs__tzeit { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); white-space: nowrap; }
+.portal-vs__tzeit ui5-icon { width: 0.875rem; height: 0.875rem; color: var(--sapContent_IconColor); }
 .portal-vs__tknoepfe { display: flex; }
 .portal-vs__text { white-space: pre-wrap; line-height: 1.5; margin: 0.5rem 0; color: var(--sapTextColor); }
 .portal-vs__eintrag {
