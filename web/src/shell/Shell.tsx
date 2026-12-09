@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Avatar, Button, Dialog, IllustratedMessage, NavigationLayout, ShellBar, ShellBarBranding,
+  Avatar, Button, Dialog, IllustratedMessage, NavigationLayout, ShellBar, ShellBarBranding, ShellBarItem,
   SideNavigation, SideNavigationGroup, SideNavigationItem, SideNavigationSubItem, UserMenu, UserMenuAccount, UserMenuItem,
 } from '@ui5/webcomponents-react';
 import { useSession, useCan, useFunktion } from '../session';
@@ -24,7 +24,8 @@ import { pushAuffrischen } from '../push';
 import { PushDialog } from './PushDialog';
 import { NeuigkeitenDialog } from './NeuigkeitenDialog';
 import { HilfeProvider, useHilfe } from '../hilfeKontext';
-import { appsAusNav } from '../hilfe';
+import { appsAusNav, type HilfeVideo } from '../hilfe';
+import { VideoDialog } from '../components/HilfeVideos';
 import { BREITE, istKlein, DIALOG_BREITE } from '../geraet';
 import { SaisonKopf } from './Saison';
 import { ZweiFaktorDialog } from './ZweiFaktorDialog';
@@ -70,7 +71,11 @@ export function Shell() {
   const [versionenOpen, setVersionenOpen] = useState(false);
   // „Was ist neu“ (Glocke in der Kopfzeile): Zahl der ungelesenen Neuigkeiten (hilfeKontext.tsx)
   const [neuOpen, setNeuOpen] = useState(false);
-  const neuAnzahl = useHilfe()?.neu.length ?? 0;
+  const hilfe = useHilfe();
+  const neuAnzahl = hilfe?.neu.length ?? 0;
+  // Hilfe immer erreichbar (Fragezeichen in der Kopfzeile): Hilfe zur geöffneten App, sonst die App „Hilfe und Videos“
+  const [hilfeOffen, setHilfeOffen] = useState<HilfeVideo[] | null>(null);
+  const hilfeHier = hilfe?.videosZurSeite(location.pathname) ?? [];
   // Push-Nachrichten: Anmeldung dieses Geräts nach dem Anmelden auffrischen (nur wenn der Benutzer sie hier eingeschaltet hat)
   useEffect(() => { void pushAuffrischen(me.user.id); }, [me.user.id]);
   const [dunkel, setDunkel] = useState(aktuelleErscheinung() === 'dunkel');
@@ -177,7 +182,10 @@ export function Shell() {
             showNotifications
             notificationsCount={neuAnzahl ? (neuAnzahl > 99 ? '99+' : String(neuAnzahl)) : undefined}
             onNotificationsClick={() => setNeuOpen(true)}
-          />
+          >
+            <ShellBarItem icon="sys-help" text={hilfeHier.length ? 'Hilfe zu dieser App' : 'Hilfe und Videos'} {...{ 'stable-dom-ref': 'hilfe' }}
+                          onClick={() => (hilfeHier.length ? setHilfeOffen(hilfeHier) : gehe('/hilfe'))} />
+          </ShellBar>
         }
         sideContent={
           <div className={`portal-side${collapsed ? ' portal-side--eingeklappt' : ''}`}>
@@ -258,6 +266,7 @@ export function Shell() {
         {pwOpen && <ChangePasswordForm onDone={() => { setPwOpen(false); toast('Passwort geändert'); }} />}
       </Dialog>
       <Neuigkeiten offen={neuOpen} setOffen={setNeuOpen} onApp={gehe} />
+      {hilfeOffen && <VideoDialog videos={hilfeOffen} titel={hilfeOffen.length > 1 ? 'Hilfe zu dieser App' : undefined} onClose={() => setHilfeOffen(null)} />}
     </AblageProvider>
   );
 }

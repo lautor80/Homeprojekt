@@ -7,6 +7,8 @@ import { Tile } from '../components/Tile';
 import { navAufbauen } from '../shell/nav';
 import { StartArbeitsvorrat } from '../arbeitsvorrat';
 import { SaisonBand } from '../shell/Saison';
+import { useHilfe } from '../hilfeKontext';
+import '../components/hilfe.css';
 
 
 /**
@@ -55,6 +57,9 @@ export function HomePage() {
       {/* Arbeitsvorrat aller Anwendungen (#232, V2) – ohne Einträge unsichtbar */}
       <StartArbeitsvorrat />
 
+      {/* Hilfe gut sichtbar: Erklärvideos und Anleitungen zu den eigenen Apps (pages/HilfePage.tsx) */}
+      <StartHilfe onOpen={() => navigate('/hilfe')} />
+
       {bereiche.map((b) => {
         const direkt = (b.children ?? []).filter((c) => !c.children && c.path);
         const gruppen = (b.children ?? []).filter((c) => c.children?.length);
@@ -82,5 +87,22 @@ export function HomePage() {
         <div className="portal-section"><div className="portal-empty">Ihnen sind noch keine Anwendungen zugeordnet. Bitte wenden Sie sich an die Administration.</div></div>
       )}
     </div>
+  );
+}
+
+/** Band „Erklärvideos und Anleitungen“ auf der Startseite – nur, wenn es zu den eigenen Apps welche gibt */
+function StartHilfe({ onOpen }: { onOpen: () => void }) {
+  const hilfe = useHilfe();
+  const n = hilfe?.videos.length ?? 0;
+  if (!n) return null;
+  return (
+    <button type="button" className="portal-start-hilfe" onClick={onOpen}>
+      <Icon name="learning-assistant" className="portal-start-hilfe__icon" />
+      <span className="portal-start-hilfe__text">
+        <strong>Erklärvideos und Anleitungen</strong>
+        <span>{n === 1 ? 'Eine Hilfe' : `${n} Hilfen`} zu deinen Apps – kurz erklärt, Schritt für Schritt</span>
+      </span>
+      <Icon name="navigation-right-arrow" />
+    </button>
   );
 }

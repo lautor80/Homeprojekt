@@ -4,7 +4,7 @@ import { Varianten, type VariantenProps } from './Varianten';
 import { ImportKnopf } from './ImportDialog';
 import { DynamicPage, DynamicPageHeader, DynamicPageTitle, Title, Text, Toolbar, ToolbarItem } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
-import { useHilfeKnopf } from './HilfeVideos';
+import { HilfeHinweis, useHilfeKnopf } from './HilfeVideos';
 import { TabellenSpeicherContext, seitenRepid, tabellenLesen, type TabellenSpeicher } from './tabellenSpeicher';
 import type { TabellenStand } from './tabellenAnsicht';
 
@@ -31,7 +31,9 @@ function toolbarItems(actions: ReactNode) {
   // Der Knopf „Importieren“ bleibt immer sichtbar: Bei wenig Platz (Laptop mit Seitenleiste, Tablet, Handy) wandern sonst
   // zuerst die hinteren Einträge ins „…“-Menü – die Ansichtsvarianten davor blieben stehen und der Import war nicht mehr zu sehen.
   // Ebenso die Hauptaktion (hervorgehobener Knopf, z. B. „Anlegen“) – wie bei Fiori wandert sie nie ins „…“-Menü.
-  const bleibt = (c: ReactNode) => isValidElement<{ design?: string }>(c) && (c.type === ImportKnopf || c.props.design === 'Emphasized');
+  // Ebenso „Hilfe“: Sie soll gerade auf dem Handy sichtbar sein, nicht im „…“-Menü.
+  const bleibt = (c: ReactNode) => isValidElement<{ design?: string; 'data-hilfe'?: boolean }>(c)
+    && (c.type === ImportKnopf || c.props.design === 'Emphasized' || !!c.props['data-hilfe']);
   return flat.filter(Boolean).map((c, i) => (
     <ToolbarItem key={i} overflowPriority={bleibt(c) ? 'NeverOverflow' : 'Default'}>{c}</ToolbarItem>
   ));
@@ -123,7 +125,7 @@ export function AppPage({ title, subtitle, actions: actions0, varianten: variant
       headerArea={header ? <DynamicPageHeader>{header}</DynamicPageHeader> : undefined}
       footerArea={footer ? <FussLeiste className="portal-seitenfuss" endContent={<>{footer}</>} /> : undefined}
     >
-      <div style={{ padding: '0 0 1rem' }}>{inhalt}</div>
+      <div style={{ padding: '0 0 1rem' }}><HilfeHinweis />{inhalt}</div>
     </DynamicPage>
   );
 }

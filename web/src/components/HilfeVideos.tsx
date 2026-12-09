@@ -1,12 +1,23 @@
 import { useState } from 'react';
-import { Button, Dialog, List, ListItemStandard, Text } from '@ui5/webcomponents-react';
+import { Button, Dialog, List, ListItemStandard, MessageStrip, Text } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
 import './hilfe.css';
 import { useHilfe } from '../hilfeKontext';
-import type { HilfeVideo } from '../hilfe';
+import { hinweisSchluessel, type HilfeVideo } from '../hilfe';
 import { DIALOG_BREITE } from '../geraet';
 
 export const videoUrl = (id: number) => `/api/hilfe/videos/${id}/datei`;
+export const anleitungUrl = (id: number) => `/api/hilfe/videos/${id}/anleitung`;
+
+/** Anleitung (PDF) im neuen Tab – so öffnet sie auch das Handy mit seinem PDF-Betrachter */
+export function AnleitungKnopf({ v, design = 'Default' }: { v: HilfeVideo; design?: 'Default' | 'Transparent' }) {
+  return v.pdf ? (
+    <Button icon="pdf-attachment" design={design} onClick={() => window.open(anleitungUrl(v.id), '_blank', 'noopener')}>Anleitung (PDF)</Button>
+  ) : null;
+}
+
+/** Was ein Eintrag enthält, für Listen: „Video“, „PDF“ oder „Video und PDF“ */
+const inhaltText = (v: HilfeVideo) => (v.datei && v.pdf ? 'Video und Anleitung (PDF)' : v.datei ? 'Video' : 'Anleitung (PDF)');
 
 /** Erklärvideo abspielen; bei mehreren Videos steht darunter die Auswahl */
 export function VideoDialog({ videos, start, titel, onClose }: { videos: HilfeVideo[]; start?: number; titel?: string; onClose: () => void }) {
@@ -18,15 +29,22 @@ export function VideoDialog({ videos, start, titel, onClose }: { videos: HilfeVi
       {v && (
         <>
           {/* key: neues Video → Player von vorn */}
-          <video key={v.id} className="portal-hilfe-video" src={videoUrl(v.id)} controls autoPlay playsInline preload="metadata" />
-          {titel && <Text style={{ display: 'block', fontWeight: 'bold', marginTop: '0.5rem' }}>{v.titel}</Text>}
+          {v.datei && <video key={v.id} className="portal-hilfe-video" src={videoUrl(v.id)} controls autoPlay playsInline preload="metadata" />}
+          {(titel || !v.datei) && <Text style={{ display: 'block', fontWeight: 'bold', marginTop: '0.5rem' }}>{v.titel}</Text>}
           {v.beschreibung && <Text style={{ display: 'block', marginTop: '0.25rem', whiteSpace: 'pre-line' }}>{v.beschreibung}</Text>}
+          {v.pdf && (
+            <div className="portal-hilfe-anleitung">
+              <Text>Alle Schritte mit Bildern zum Nachlesen und Ausdrucken:</Text>
+              <AnleitungKnopf v={v} />
+            </div>
+          )}
         </>
       )}
       {videos.length > 1 && (
-        <List headerText="Weitere Videos" style={{ marginTop: '0.75rem' }} selectionMode="Single"
+        <List headerText="Weitere Hilfe" style={{ marginTop: '0.75rem' }} selectionMode="Single"
               onItemClick={(e) => setId(Number((e.detail.item as HTMLElement).dataset.id))}>
-          {videos.map((x) => <ListItemStandard key={x.id} data-id={x.id} icon="video" selected={x.id === v?.id} description={x.beschreibung.split('\n')[0]}>{x.titel}</ListItemStandard>)}
+          {videos.map((x) => <ListItemStandard key={x.id} data-id={x.id} icon={x.datei ? 'video' : 'pdf-attachment'} selected={x.id === v?.id}
+                                                description={x.beschreibung.split('\n')[0] || inhaltText(x)}>{x.titel}</ListItemStandard>)}
         </List>
       )}
     </Dialog>
@@ -40,17 +58,45 @@ export function VideoDialog({ videos, start, titel, onClose }: { videos: HilfeVi
 export function useHilfeKnopf() {
   const hilfe = useHilfe();
   const videos = hilfe?.videosZurSeite(window.location.pathname) ?? [];
-  return videos.length ? <HilfeKnopf videos={videos} /> : null;
+  return videos.length ? <HilfeKnopf videos={videos} data-hilfe /> : null;
 }
 
 /** ein Element (kein Fragment): die Werkzeugleiste der Seite macht aus jedem Teil eines Fragments einen eigenen Eintrag */
-function HilfeKnopf({ videos }: { videos: HilfeVideo[] }) {
+function HilfeKnopf({ videos }: { videos: HilfeVideo[]; 'data-hilfe'?: boolean }) {
   const [offen, setOffen] = useState(false);
   return (
     <span>
-      <Button icon="sys-help" design="Transparent" tooltip={`Hilfe: ${videos.length === 1 ? 'Erklärvideo' : `${videos.length} Erklärvideos`} zu dieser App`}
+      <Button icon="sys-help" design="Transparent" tooltip={`Hilfe zu dieser App: ${videos.map(inhaltText).join(', ')}`}
               accessibleName="Hilfe und Erklärvideos" onClick={() => setOffen(true)}>Hilfe</Button>
       {offen && <VideoDialog videos={videos} titel={videos.length > 1 ? 'Hilfe zu dieser App' : undefined} onClose={() => setOffen(false)} />}
     </span>
+  );
+}
+
+/**
+ * Hinweis beim ersten Öffnen einer App, zu der es Hilfe gibt (AppPage): einmal je Benutzer und App, danach nur noch der Knopf
+ * „Hilfe“. Ansehen oder Schließen merkt ihn (core.neuigkeiten_gelesen). In Browsertests (navigator.webdriver) nicht.
+ */
+export function HilfeHinweis() {
+  const hilfe = useHilfe();
+  const [offen, setOffen] = useState<HilfeVideo[] | null>(null);
+  const h = hilfe && !navigator.webdriver ? hilfe.hinweis(window.location.pathname) : null;
+  if (!h && !offen) return null;
+  const erledigt = () => h && hilfe?.gelesen([hinweisSchluessel(h.app)]);
+  const mitVideo = h?.videos.some((v) => v.datei);
+  return (
+    <>
+      {h && (
+        <MessageStrip design="Information" className="portal-hilfe-hinweis" onClose={erledigt}>
+          <span className="portal-hilfe-hinweis__text">
+            Neu hier? Zu „{hilfe!.appText(h.app)}“ gibt es {mitVideo ? 'ein kurzes Erklärvideo' : 'eine Anleitung'} – Schritt für Schritt erklärt.
+          </span>
+          <Button design="Emphasized" icon={mitVideo ? 'play' : 'pdf-attachment'} onClick={() => { setOffen(h.videos); erledigt(); }}>
+            {mitVideo ? 'Video ansehen' : 'Anleitung öffnen'}
+          </Button>
+        </MessageStrip>
+      )}
+      {offen && <VideoDialog videos={offen} titel={offen.length > 1 ? 'Hilfe zu dieser App' : undefined} onClose={() => setOffen(null)} />}
+    </>
   );
 }
