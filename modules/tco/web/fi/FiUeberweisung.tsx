@@ -27,17 +27,23 @@ interface Mitglied { adrnr: string; name: string; info: string }
  * Empfänger von Hand wählen, wenn sich der Einreicher keinem Mitglied zuordnen lässt: Auswahlliste mit Live-Suche
  * (Name oder Mitgliedsnummer, gesucht wird am Server).
  */
-export function MitgliedWahl({ wert, name, onWaehle, disabled }: { wert: string | null; name?: string | null; onWaehle: (adrnr: string | null) => void; disabled?: boolean }) {
+export function MitgliedWahl({ wert, name, onWaehle, disabled, url = `${F}/ueberweisungen/mitglieder`, ohne = [] }: {
+  wert: string | null; name?: string | null; onWaehle: (adrnr: string | null, name?: string) => void; disabled?: boolean;
+  /** Suchdienst (je App mit deren Recht), liefert { adrnr, name, info }[] */
+  url?: string;
+  /** Mitglieder, die schon gewählt sind und nicht noch einmal angeboten werden */
+  ohne?: string[];
+}) {
   const [treffer, setTreffer] = useState<Mitglied[]>([]);
   const [q, setQ] = useState('');
   useEffect(() => {
     if (q.trim().length < 2) return undefined;
-    const t = setTimeout(() => api.get<Mitglied[]>(`${F}/ueberweisungen/mitglieder?q=${encodeURIComponent(q.trim())}`).then(setTreffer).catch(fehlerMelden('Suchergebnisse')), 250);
+    const t = setTimeout(() => api.get<Mitglied[]>(`${url}?q=${encodeURIComponent(q.trim())}`).then(setTreffer).catch(fehlerMelden('Suchergebnisse')), 250);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, url]);
   // das gewählte Mitglied bleibt in der Liste, auch wenn die Suche es nicht (mehr) liefert
-  const eintraege = [...(wert && name && !treffer.some((m) => m.adrnr === wert) ? [{ key: wert, text: name, zusatz: '' }] : []), ...treffer.map((m) => ({ key: m.adrnr, text: m.name, zusatz: m.info }))];
-  return <AuswahlBox eintraege={eintraege} wert={wert ?? ''} filter="None" onSuche={setQ} onWaehle={onWaehle} disabled={disabled} leerErlaubt
+  const eintraege = [...(wert && name && !treffer.some((m) => m.adrnr === wert) ? [{ key: wert, text: name, zusatz: '' }] : []), ...treffer.filter((m) => !ohne.includes(m.adrnr)).map((m) => ({ key: m.adrnr, text: m.name, zusatz: m.info }))];
+  return <AuswahlBox eintraege={eintraege} wert={wert ?? ''} filter="None" onSuche={setQ} onWaehle={(k) => onWaehle(k, eintraege.find((e) => e.key === k)?.text)} disabled={disabled} leerErlaubt
                      placeholder="Mitglied suchen (Name oder Mitgliedsnummer)" style={{ width: '100%' }} />;
 }
 

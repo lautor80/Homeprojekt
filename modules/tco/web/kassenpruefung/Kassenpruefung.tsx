@@ -11,6 +11,7 @@ import { toast } from '@core/toast';
 import { dat, eur, TCO } from '../util';
 import '../haushalt/haushalt.css';
 import { DIALOG_BREITE } from '@core/geraet';
+import { MitgliedWahl } from '../fi/FiUeberweisung';
 
 /**
  * Finanzen → Kassenprüfung: je Geschäftsjahr eine Prüfung. Die Kassenprüfer gleichen die Bestände der Geldkonten mit Auszug
@@ -20,14 +21,16 @@ import { DIALOG_BREITE } from '@core/geraet';
  */
 const KP = `${TCO}/kassenpruefung`;
 type Ergebnis = 'OFFEN' | 'OK' | 'BEANSTANDET';
-interface Kopf { id: number; jahr: number; status: 'OFFEN' | 'ABGESCHLOSSEN'; pruefer: string; datum: string | null; ergebnis: 'OHNE' | 'MIT' | null; entlastung: boolean | null; bericht: string | null }
+interface Person { adrnr: string; name: string }
+interface Kopf { id: number; jahr: number; status: 'OFFEN' | 'ABGESCHLOSSEN'; pruefer: string; pruefer_adrnr: string[]; datum: string | null; ergebnis: 'OHNE' | 'MIT' | null; entlastung: boolean | null; bericht: string | null }
 interface Rechte { darf_pruefen: boolean; darf_stellung: boolean }
-interface Uebersicht extends Rechte { pruefungen: Kopf[]; jahre: number[] }
-interface Bestand { konto: string; name: string; saldo_portal: number; saldo_beleg: number | null; bemerkung: string | null; stimmt: boolean | null; differenz: number | null }
+interface Uebersicht extends Rechte { pruefungen: Kopf[]; jahre: number[]; pruefer_vorschlag: Person[] }
+interface Bestand {
+  konto: string; name: string; saldo_anfang: number | null; bewegung: number | null; endbestand_vorjahr: number | null; anfang_stimmt: boolean | null; saldo_portal: number; saldo_beleg: number | null; bemerkung: string | null; stimmt: boolean | null; differenz: number | null }
 interface Beleg { id: number; internenr: string; datum: string | null; text: string; betrag: number; konto: string; grund_text: string; ergebnis: Ergebnis; ergebnis_text: string; bemerkung: string | null; geprueft_von: string | null }
 interface Feststellung { id: number; text: string; schwere: 'HINWEIS' | 'MANGEL'; stellungnahme: string | null; erledigt: boolean; erfasst_von: string | null }
 interface Fortschritt { bestaende: number; bestaende_offen: number; bestaende_abweichend: number; belege: number; belege_offen: number; belege_beanstandet: number; maengel_offen: number; hinweise: number }
-interface Detail extends Kopf, Rechte { bestaende: Bestand[]; belege: Beleg[]; feststellungen: Feststellung[]; fortschritt: Fortschritt; belege_im_jahr: number }
+interface Detail extends Kopf, Rechte { pruefer_liste: Person[]; bestaende: Bestand[]; belege: Beleg[]; feststellungen: Feststellung[]; fortschritt: Fortschritt; belege_im_jahr: number }
 
 const ERG_STATE: Record<Ergebnis, 'None' | 'Positive' | 'Negative'> = { OFFEN: 'None', OK: 'Positive', BEANSTANDET: 'Negative' };
 const zahlText = (v: number | null) => (v === null ? '' : v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
@@ -38,8 +41,8 @@ export function Kassenpruefung() {
   const [d, setD] = useState<Detail | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [neu, setNeu] = useState<{ jahr: number; pruefer: string } | null>(null);
-  const [kopf, setKopf] = useState<{ pruefer: string; datum: string; bericht: string } | null>(null);
+  const [neu, setNeu] = useState<{ jahr: number; pruefer: Person[] } | null>(null);
+  const [kopf, setKopf] = useState<{ pruefer: Person[]; datum: string; bericht: string } | null>(null);
   const [abschluss, setAbschluss] = useState<{ ergebnis: 'OHNE' | 'MIT'; entlastung: boolean } | null>(null);
   const [beanstanden, setBeanstanden] = useState<Beleg | null>(null);
   const [stichprobe, setStichprobe] = useState({ groesste: '5', zufall: '15', nummer: '' });
@@ -68,7 +71,7 @@ export function Kassenpruefung() {
                    {u.pruefungen.map((p) => <Option key={p.id} data-p={p.id} selected={p.id === id}>{p.jahr}{p.status === 'ABGESCHLOSSEN' ? ' ✓' : ''}</Option>)}
                  </Select>
                )}
-               {u.darf_pruefen && u.jahre.length > 0 && <Button icon="add" design={u.pruefungen.length ? 'Default' : 'Emphasized'} onClick={() => setNeu({ jahr: u.jahre[0], pruefer: '' })}>Neue Prüfung</Button>}
+               {u.darf_pruefen && u.jahre.length > 0 && <Button icon="add" design={u.pruefungen.length ? 'Default' : 'Emphasized'} onClick={() => setNeu({ jahr: u.jahre[0], pruefer: u.pruefer_vorschlag })}>Neue Prüfung</Button>}
                {d && <Button icon="pdf-attachment" onClick={() => setPdf(true)}>Prüfbericht</Button>}
              </> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
@@ -80,7 +83,7 @@ export function Kassenpruefung() {
                    status={<ObjectStatus state={offen ? 'Critical' : d.ergebnis === 'OHNE' ? 'Positive' : 'Negative'}>{offen ? 'in Arbeit' : d.ergebnis === 'OHNE' ? 'abgeschlossen – ohne Beanstandungen' : 'abgeschlossen – mit Beanstandungen'}</ObjectStatus>}
                    actions={<>
                      <ChangeHistoryButton objectType="KASSENPRUEFUNG" objectKey={String(d.id)} />
-                     {rw && <Button design="Transparent" icon="edit" onClick={() => setKopf({ pruefer: d.pruefer, datum: d.datum ?? '', bericht: d.bericht ?? '' })}>Prüfer, Datum, Bericht</Button>}
+                     {rw && <Button design="Transparent" icon="edit" onClick={() => setKopf({ pruefer: d.pruefer_liste, datum: d.datum ?? '', bericht: d.bericht ?? '' })}>Prüfer, Datum, Bericht</Button>}
                      {rw && <Button design="Emphasized" disabled={busy} onClick={() => setAbschluss({ ergebnis: f && (f.belege_beanstandet || f.bestaende_abweichend || f.maengel_offen) ? 'MIT' : 'OHNE', entlastung: true })}>Abschließen</Button>}
                      {d.darf_pruefen && !offen && <Button design="Transparent" disabled={busy} onClick={() => lauf(() => api.post<{ text: string }>(`${KP}/${d.id}/oeffnen`, {}))}>Wieder öffnen</Button>}
                      {rw && <Button design="Transparent" icon="delete" disabled={busy} onClick={() => setLoeschen(true)}>Löschen</Button>}
@@ -99,15 +102,20 @@ export function Kassenpruefung() {
             {d.bericht && <Text style={{ display: 'block', marginTop: '0.5rem', whiteSpace: 'pre-wrap' }}>{d.bericht}</Text>}
           </Section>
 
-          <Section title="Bestände der Geldkonten zum 31.12." count={d.bestaende.length} flush
-                   actions={rw ? <Button design="Transparent" icon="refresh" disabled={busy} tooltip="Salden neu aus der Buchhaltung lesen (eingetragene Auszugswerte bleiben)"
+          <Section title="Bestände der Geldkonten" count={d.bestaende.length} flush
+                   status={<span className="portal-muted portal-small">Nur Geldkonten, die im Kontenstamm für {d.jahr} verwendet werden</span>}
+                   actions={rw ? <Button design="Transparent" icon="refresh" disabled={busy} tooltip="Salden zum 01.01. und 31.12. neu aus der Buchhaltung lesen (eingetragene Auszugswerte bleiben)"
                                          onClick={() => lauf(() => api.post<{ text: string }>(`${KP}/${d.id}/bestaende/aktualisieren`, {}))}>Salden neu lesen</Button> : undefined}>
-            {d.bestaende.length === 0 ? <Empty>Im Kontenstamm ist kein Geldkonto (Kennzahl BA oder BK) angelegt.</Empty> : (
+            {d.bestaende.length === 0 ? <Empty>Im Kontenstamm ist für {d.jahr} kein Geldkonto (Kennzahl BA oder BK) in Verwendung.</Empty> : (
               <div className="hh-roll">
                 <table className="hh-tab">
-                  <thead><tr><th>Konto</th><th className="z">Laut Portal</th><th className="z">Laut Auszug / Zählung</th><th className="z">Differenz</th><th>Bemerkung</th></tr></thead>
+                  <thead><tr>
+                    <th>Konto</th><th className="z">Anfangsbestand 01.01.</th><th className="z">Bewegungen</th><th className="z">Endbestand 31.12.</th>
+                    <th className="z">Laut Auszug / Zählung</th><th className="z">Differenz</th><th>Bemerkung</th>
+                  </tr></thead>
                   <tbody>
-                    {d.bestaende.map((b) => <BestandZeile key={`${b.konto}|${b.saldo_beleg}|${b.bemerkung}`} b={b} rw={rw} busy={busy}
+                    {d.bestaende.map((b) => <BestandZeile key={`${b.konto}|${b.saldo_beleg}|${b.bemerkung}`} b={b} rw={rw} busy={busy} jahr={d.jahr}
+                      onUebernehmen={() => lauf(() => api.post<{ text: string }>(`${KP}/${d.id}/bestaende/${encodeURIComponent(b.konto)}/uebernehmen`, {}))}
                       onSichern={(saldo, bemerkung) => lauf(() => api.put<{ text: string }>(`${KP}/${d.id}/bestaende/${encodeURIComponent(b.konto)}`, { saldo_beleg: saldo, bemerkung }))} />)}
                   </tbody>
                 </table>
@@ -174,7 +182,7 @@ export function Kassenpruefung() {
       {neu && u && (
         <Dialog open headerText="Neue Kassenprüfung" onClose={() => setNeu(null)} style={{ width: DIALOG_BREITE.S }}
                 footer={<FussLeiste endContent={<>
-                  <Button design="Emphasized" disabled={busy} onClick={() => lauf(() => api.post<{ text: string; id: number }>(KP, neu), (r) => { setNeu(null); if (r.id) setId(r.id); })}>Anlegen</Button>
+                  <Button design="Emphasized" disabled={busy} onClick={() => lauf(() => api.post<{ text: string; id: number }>(KP, { jahr: neu.jahr, pruefer_adrnr: neu.pruefer.map((p) => p.adrnr) }), (r) => { setNeu(null); if (r.id) setId(r.id); })}>Anlegen</Button>
                   <Button design="Transparent" onClick={() => setNeu(null)}>Abbrechen</Button>
                 </>} />}>
           <div style={{ display: 'grid', gap: '0.75rem' }}>
@@ -182,19 +190,23 @@ export function Kassenpruefung() {
               <Select onChange={(x) => setNeu({ ...neu, jahr: Number((x.detail.selectedOption as HTMLElement).dataset.j) })}>
                 {u.jahre.map((j) => <Option key={j} data-j={j} selected={j === neu.jahr}>{j}</Option>)}
               </Select></label>
-            <label className="hh-feld"><span>Kassenprüfer (Namen)</span><Input style={{ width: '100%' }} value={neu.pruefer} maxlength={200} onInput={(x) => setNeu({ ...neu, pruefer: x.target.value })} /></label>
-            <Text className="portal-muted portal-small">Beim Anlegen werden die Salden der Geldkonten zum 31.12. aus der Buchhaltung festgehalten.</Text>
+            <PrueferWahl wert={neu.pruefer} onChange={(pruefer) => setNeu({ ...neu, pruefer })} />
+            <Text className="portal-muted portal-small">
+              Vorgeschlagen sind die Kassenprüfer der letzten Prüfung. Beim Anlegen werden die Salden der Geldkonten zum 01.01. und 31.12. aus der
+              Buchhaltung festgehalten – nur Konten, die im Kontenstamm für das Jahr verwendet werden.
+            </Text>
           </div>
         </Dialog>
       )}
       {kopf && d && (
         <Dialog open headerText={`Kassenprüfung ${d.jahr}`} onClose={() => setKopf(null)} style={{ width: DIALOG_BREITE.M }}
                 footer={<FussLeiste endContent={<>
-                  <Button design="Emphasized" disabled={busy} onClick={() => lauf(() => api.put<{ text: string }>(`${KP}/${d.id}`, { pruefer: kopf.pruefer, datum: kopf.datum || null, bericht: kopf.bericht || null }), () => setKopf(null))}>Sichern</Button>
+                  <Button design="Emphasized" disabled={busy} onClick={() => lauf(() => api.put<{ text: string }>(`${KP}/${d.id}`, { pruefer_adrnr: kopf.pruefer.map((p) => p.adrnr), datum: kopf.datum || null, bericht: kopf.bericht || null }), () => setKopf(null))}>Sichern</Button>
                   <Button design="Transparent" onClick={() => setKopf(null)}>Abbrechen</Button>
                 </>} />}>
           <div style={{ display: 'grid', gap: '0.75rem' }}>
-            <label className="hh-feld"><span>Kassenprüfer (Namen)</span><Input style={{ width: '100%' }} value={kopf.pruefer} maxlength={200} onInput={(x) => setKopf({ ...kopf, pruefer: x.target.value })} /></label>
+            <PrueferWahl wert={kopf.pruefer} onChange={(pruefer) => setKopf({ ...kopf, pruefer })}
+                         bisher={!d.pruefer_adrnr.length && d.pruefer ? d.pruefer : undefined} />
             <label className="hh-feld"><span>Tag der Prüfung</span><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={kopf.datum} onChange={(x) => setKopf({ ...kopf, datum: x.detail.value })} /></label>
             <label className="hh-feld"><span>Bericht (freier Text für den Prüfbericht)</span><TextArea rows={8} value={kopf.bericht} maxlength={20000} onInput={(x) => setKopf({ ...kopf, bericht: x.target.value })} /></label>
           </div>
@@ -227,14 +239,32 @@ export function Kassenpruefung() {
   );
 }
 
-function BestandZeile({ b, rw, busy, onSichern }: { b: Bestand; rw: boolean; busy: boolean; onSichern: (saldo: string | null, bemerkung: string | null) => void }) {
+function BestandZeile({ b, rw, busy, jahr, onSichern, onUebernehmen }: {
+  b: Bestand; rw: boolean; busy: boolean; jahr: number; onSichern: (saldo: string | null, bemerkung: string | null) => void; onUebernehmen: () => void;
+}) {
   const [saldo, setSaldo] = useState(zahlText(b.saldo_beleg));
   const [bem, setBem] = useState(b.bemerkung ?? '');
   const geaendert = saldo !== zahlText(b.saldo_beleg) || bem !== (b.bemerkung ?? '');
   return (
     <tr>
       <td className="name"><b>{b.konto}</b> {b.name}</td>
-      <td className="z">{eur(b.saldo_portal)}</td>
+      <td className="z">
+        {b.saldo_anfang === null ? '–' : eur(b.saldo_anfang)}
+        {b.anfang_stimmt === false && b.endbestand_vorjahr !== null && (
+          <div className="portal-small"><ObjectStatus state="Critical" showDefaultIcon>{`weicht ab – Endbestand ${jahr - 1}: ${eur(b.endbestand_vorjahr)}`}</ObjectStatus></div>
+        )}
+        {b.anfang_stimmt === true && <div className="portal-small"><ObjectStatus state="Positive">{`= Endbestand ${jahr - 1}`}</ObjectStatus></div>}
+      </td>
+      <td className="z">{b.bewegung === null ? '' : eur(b.bewegung)}</td>
+      <td className="z">
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
+          {eur(b.saldo_portal)}
+          {rw && b.stimmt !== true && (
+            <Button design="Transparent" icon="accept" disabled={busy} tooltip="Stimmt mit Auszug bzw. Zählung überein – Endbestand übernehmen und sichern"
+                    accessibleName={`Endbestand ${b.konto} übernehmen`} onClick={onUebernehmen} />
+          )}
+        </span>
+      </td>
       <td className="z">{rw ? <Input style={{ width: '9rem' }} value={saldo} accessibleName={`Saldo laut Auszug ${b.konto}`} placeholder="nicht abgeglichen" onInput={(x) => setSaldo(x.target.value)} /> : b.saldo_beleg === null ? '–' : eur(b.saldo_beleg)}</td>
       <td className="z">{b.stimmt === null ? '' : b.stimmt ? <ObjectStatus state="Positive">stimmt</ObjectStatus> : <ObjectStatus state="Negative">{eur(b.differenz ?? 0)}</ObjectStatus>}</td>
       <td>{rw ? (
@@ -265,6 +295,25 @@ function FeststellungZeile({ x, rw, stellung, busy, onErledigt, onLoeschen, onSt
           <Button disabled={busy || t === (x.stellungnahme ?? '')} onClick={() => onStellung(t)}>Stellungnahme sichern</Button>
         </div>
       ) : x.stellungnahme ? <Text className="portal-muted">Stellungnahme: {x.stellungnahme}</Text> : null}
+    </div>
+  );
+}
+
+/** Kassenprüfer aus dem Mitgliederstamm: gewählte Mitglieder mit Entfernen, darunter die Suche zum Hinzufügen */
+function PrueferWahl({ wert, onChange, bisher }: { wert: Person[]; onChange: (p: Person[]) => void; bisher?: string }) {
+  const [suche, setSuche] = useState(0); // neu aufbauen nach jeder Wahl → Suchfeld wieder leer
+  return (
+    <div className="hh-feld" style={{ display: 'grid', gap: '0.25rem' }}>
+      <span>Kassenprüfer (aus dem Mitgliederstamm)</span>
+      {wert.map((p) => (
+        <div key={p.adrnr} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Text style={{ flex: 1 }}><strong>{p.name}</strong> <span className="portal-muted portal-small">Nr. {p.adrnr}</span></Text>
+          <Button design="Transparent" icon="decline" tooltip="Als Prüfer entfernen" accessibleName={`${p.name} entfernen`} onClick={() => onChange(wert.filter((x) => x.adrnr !== p.adrnr))} />
+        </div>
+      ))}
+      {bisher && !wert.length && <Text className="portal-muted portal-small">Bisher frei erfasst: {bisher} – bitte die Prüfer aus dem Mitgliederstamm wählen.</Text>}
+      <MitgliedWahl key={suche} wert={null} url={`${KP}/mitglieder`} ohne={wert.map((p) => p.adrnr)}
+                    onWaehle={(a, name) => { if (a) { onChange([...wert, { adrnr: a, name: name ?? a }]); setSuche((n) => n + 1); } }} />
     </div>
   );
 }

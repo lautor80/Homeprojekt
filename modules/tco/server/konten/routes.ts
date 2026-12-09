@@ -16,6 +16,7 @@ const kontoSchema = z.object({
   name: z.string().max(30).default(''),
   kennzahl: z.string().max(2).default(''),
   profitcenter: z.string().max(30).default(''),
+  zufallsstichprobe: z.boolean().default(true),
   neu: z.boolean().default(false),
   jahre: z.array(z.object({ jahr, aktiv: z.boolean() })).default([]),
 });

@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abschlussFehler, bestandDifferenz, bestandStimmt, fortschritt, stichprobeWaehlen, type Stand } from '../../modules/tco/server/kassenpruefung/regeln.js';
+import { abschlussFehler, anfangStimmt, bestandDifferenz, bestandStimmt, fortschritt, stichprobeWaehlen, type Stand } from '../../modules/tco/server/kassenpruefung/regeln.js';
 
 const belege = [
   { internenr: 'B1', betrag: 10 }, { internenr: 'B2', betrag: -950 }, { internenr: 'B3', betrag: 40 }, { internenr: 'B4', betrag: 700 },
@@ -47,4 +47,21 @@ test('Abschluss: erst wenn alles geprüft ist; „ohne Beanstandungen“ nur ohn
   assert.match(abschlussFehler({ ...ok, feststellungen: [{ schwere: 'MANGEL', erledigt: false }] }, a)!, /passt nicht/);
   assert.equal(abschlussFehler({ ...ok, feststellungen: [{ schwere: 'MANGEL', erledigt: true }] }, a), null);
   assert.deepEqual(fortschritt(beanstandet), { bestaende: 1, bestaende_offen: 0, bestaende_abweichend: 0, belege: 2, belege_offen: 0, belege_beanstandet: 1, maengel_offen: 0, hinweise: 1 });
+});
+
+test('Stichprobe: Belege ohne Zufallsstichprobe (Konto-Eigenschaft) nur bei den größten Beträgen, nie im Zufall', () => {
+  const belege = [
+    { internenr: 'A', betrag: 1000, zufall_erlaubt: false }, { internenr: 'B', betrag: 10, zufall_erlaubt: false },
+    { internenr: 'C', betrag: 20 }, { internenr: 'D', betrag: 30, zufall_erlaubt: true },
+  ];
+  const w = stichprobeWaehlen(belege, [], 1, 10, () => 0.5);
+  assert.deepEqual(w.filter((x) => x.grund === 'BETRAG').map((x) => x.internenr), ['A']);
+  assert.deepEqual(w.filter((x) => x.grund === 'ZUFALL').map((x) => x.internenr).sort(), ['C', 'D']);
+});
+
+test('Anfangsbestand: Probe gegen den Endbestand des Vorjahres', () => {
+  assert.equal(anfangStimmt(100, 100.001), true);
+  assert.equal(anfangStimmt(100, 90), false);
+  assert.equal(anfangStimmt(null, 90), null);
+  assert.equal(anfangStimmt(100, null), null);
 });

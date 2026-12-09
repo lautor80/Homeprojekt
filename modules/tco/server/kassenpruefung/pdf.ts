@@ -38,17 +38,19 @@ export async function berichtPdf(v: Verein, d: Daten): Promise<Buffer> {
   y = 86;
 
   // Bestände
-  titel('BESTÄNDE DER GELDKONTEN ZUM 31.12.');
-  const sp: [number, string, 'L' | 'R'][] = [[LEFT, 'KONTO', 'L'], [LEFT + 104, 'LAUT PORTAL', 'R'], [LEFT + 138, 'LAUT AUSZUG', 'R'], [RIGHT, 'DIFFERENZ', 'R']];
+  titel('BESTÄNDE DER GELDKONTEN');
+  const sp: [number, string, 'L' | 'R'][] = [[LEFT, 'KONTO', 'L'], [LEFT + 86, 'ANFANG 01.01.', 'R'], [LEFT + 114, 'ENDE 31.12.', 'R'], [LEFT + 142, 'LAUT AUSZUG', 'R'], [RIGHT, 'DIFFERENZ', 'R']];
   for (const [x, t, a] of sp) p.text(x, y, t, { ...grau, align: a });
   y += 2; p.line(LEFT, y, RIGHT, y, C.linie, 0.3); y += 4.5;
   for (const b of d.bestaende) {
     platz(6);
-    p.text(LEFT, y, kuerzen(p, `${b.konto} ${b.name}`, 8.5, 70), { size: 8.5, color: C.ink });
-    p.text(LEFT + 104, y, betragText(b.saldo_portal), { size: 8.5, color: C.ink, align: 'R' });
-    p.text(LEFT + 138, y, b.saldo_beleg === null ? 'nicht abgeglichen' : betragText(b.saldo_beleg), { size: 8.5, color: C.ink, align: 'R' });
+    p.text(LEFT, y, kuerzen(p, `${b.konto} ${b.name}`, 8.5, 56), { size: 8.5, color: C.ink });
+    p.text(LEFT + 86, y, b.saldo_anfang === null ? '' : betragText(b.saldo_anfang), { size: 8.5, color: C.ink, align: 'R' });
+    p.text(LEFT + 114, y, betragText(b.saldo_portal), { size: 8.5, color: C.ink, align: 'R' });
+    p.text(LEFT + 142, y, b.saldo_beleg === null ? 'nicht abgeglichen' : betragText(b.saldo_beleg), { size: 8.5, color: C.ink, align: 'R' });
     p.text(RIGHT, y, b.differenz === null ? '' : b.differenz === 0 ? 'stimmt' : betragText(b.differenz), { size: 8.5, bold: b.differenz !== 0, color: C.ink, align: 'R' });
     y += 4.8;
+    if (b.anfang_stimmt === false && b.endbestand_vorjahr !== null) absatz(`Anfangsbestand weicht vom Endbestand ${d.jahr - 1} ab (${betragText(b.endbestand_vorjahr)}).`, { size: 7.5, color: C.grau, einzug: 4 });
     if (b.bemerkung) absatz(b.bemerkung, { size: 7.5, color: C.grau, einzug: 4 });
   }
   y += 5;

@@ -31,7 +31,7 @@ function geaendert(z: KontoZeile, db: Map<string, KontoZeile>): boolean {
   if (z.neu) return true;
   const a = db.get(z.konto);
   if (!a) return true;
-  if (a.name !== z.name || a.kennzahl !== z.kennzahl || a.profitcenter !== z.profitcenter) return true;
+  if (a.name !== z.name || a.kennzahl !== z.kennzahl || a.profitcenter !== z.profitcenter || a.zufallsstichprobe !== z.zufallsstichprobe) return true;
   return z.jahre.some((j, i) => a.jahre[i]?.aktiv !== j.aktiv);
 }
 
@@ -81,14 +81,14 @@ export function Konten() {
     if (!d) return;
     setMsg(null);
     setRows((l) => [{
-      konto: '', name: '', kennzahl: '', profitcenter: '', gruppe: GRUPPE_NEU, letzte: null, bebucht: true, aktAktiv: true,
+      konto: '', name: '', kennzahl: '', profitcenter: '', zufallsstichprobe: true, gruppe: GRUPPE_NEU, letzte: null, bebucht: true, aktAktiv: true,
       jahre: jahre.map((jahr) => ({ jahr, aktiv: true, anz: 0, saldo: 0 })), neu: true, key: `neu-${Date.now()}-${l.length}`,
     }, ...l]);
   }
 
   async function speichern() {
     const zeilen = rows.filter((z) => geaendert(z, dbMap)).map((z) => ({
-      konto: z.konto, name: z.name, kennzahl: z.kennzahl, profitcenter: z.profitcenter, neu: !!z.neu,
+      konto: z.konto, name: z.name, kennzahl: z.kennzahl, profitcenter: z.profitcenter, zufallsstichprobe: z.zufallsstichprobe, neu: !!z.neu,
       jahre: z.jahre.map((j) => ({ jahr: j.jahr, aktiv: j.aktiv })),
     }));
     if (!zeilen.length) { setMsg({ text: 'Keine Änderungen vorhanden.', design: 'Information' }); return; }
@@ -174,6 +174,7 @@ export function Konten() {
                       <th style={{ ...kopf, minWidth: '14rem' }}><Label>Bezeichnung</Label></th>
                       <th style={kopf}><Label>Kz.</Label></th>
                       <th style={kopf}><Label>Profit-Center</Label></th>
+                      <th style={kopf} title="Belege mit diesem Konto dürfen in die Zufallsstichprobe der Kassenprüfung (aus z. B. beim Sammeleinzug der Beiträge)"><Label>Kassenprüfung</Label></th>
                       <th style={kopf}><Label>letzte Buchung</Label></th>
                       {jahre.map((j, i) => (
                         <th key={j} style={kopf}>
@@ -187,10 +188,10 @@ export function Konten() {
                   </thead>
                   <tbody>
                     {gruppen.map(([gruppe, zeilen]) => (
-                      <GruppenZeilen key={gruppe} gruppe={gruppe} zeilen={zeilen} edit={edit} profitcenter={d?.profitcenter ?? []} spalten={5 + jahre.length}
+                      <GruppenZeilen key={gruppe} gruppe={gruppe} zeilen={zeilen} edit={edit} profitcenter={d?.profitcenter ?? []} spalten={6 + jahre.length}
                                      onZeile={setZeile} onJahr={setJahr} />
                     ))}
-                    {!gruppen.length && <tr><td colSpan={5 + jahre.length} className="portal-empty">Keine Konten zu dieser Auswahl</td></tr>}
+                    {!gruppen.length && <tr><td colSpan={6 + jahre.length} className="portal-empty">Keine Konten zu dieser Auswahl</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -234,6 +235,10 @@ function GruppenZeilen({ gruppe, zeilen, edit, profitcenter, spalten, onZeile, o
               <Select style={{ width: '10rem' }} disabled={!edit} onChange={(e) => onZeile(key, { profitcenter: (e.detail.selectedOption as HTMLElement).dataset.k ?? '' })}>
                 {profitcenter.map((p) => <Option key={p.key || '-'} data-k={p.key} selected={p.key === z.profitcenter}>{p.text}</Option>)}
               </Select>
+            </td>
+            <td style={{ ...zelle, whiteSpace: 'nowrap' }}>
+              <CheckBox text="Zufallsstichprobe" checked={z.zufallsstichprobe} disabled={!edit}
+                        title="Belege mit diesem Konto dürfen in die Zufallsstichprobe der Kassenprüfung" onChange={(e) => onZeile(key, { zufallsstichprobe: e.target.checked })} />
             </td>
             <td style={{ ...zelle, whiteSpace: 'nowrap' }}><Text>{z.neu ? 'neu' : z.letzte ? dat(z.letzte) : 'nie bebucht'}</Text></td>
             {z.jahre.map((j, i) => (

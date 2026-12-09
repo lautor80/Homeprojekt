@@ -4,10 +4,11 @@ import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { betragOpt } from '../haushalt/routes.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
-  abschliessen, belegEntfernen, belegHinzufuegen, belegPruefen, bestaendeAktualisieren, bestandSetzen, feststellungAendern, feststellungAnlegen, feststellungLoeschen,
+  abschliessen, belegEntfernen, belegHinzufuegen, belegPruefen, bestaendeAktualisieren, bestandSetzen, bestandUebernehmen, feststellungAendern, feststellungAnlegen, feststellungLoeschen,
   kopfAendern, pruefungAnlegen, pruefungLesen, pruefungLoeschen, stellungnahmeSetzen, stichprobeZiehen, uebersicht, wiederOeffnen,
 } from './logik.js';
 import { berichtPdf, berichtTitel } from './pdf.js';
+import { mitgliederSuchen } from '../upload/zahlung.js';
 
 /**
  * Finanzen → Kassenprüfung: je Geschäftsjahr eine Prüfung.
@@ -25,6 +26,8 @@ const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username
 const pId = z.object({ id: z.coerce.number().int().positive() });
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte ein Datum angeben.');
 const schwere = z.enum(['HINWEIS', 'MANGEL']);
+/** Kassenprüfer: Mitgliedsnummern aus dem Mitgliederstamm */
+const prueferListe = z.array(z.string().trim().min(1).max(20)).max(6).default([]);
 
 export async function kassenpruefungRoutes(app: FastifyInstance) {
   const lesen = { preHandler: requireAuth(P_KP.display) };
@@ -33,14 +36,19 @@ export async function kassenpruefungRoutes(app: FastifyInstance) {
 
   app.get('/kassenpruefung', lesen, async (req) => ({ ...(await uebersicht(DB)), ...rechte(req) }));
   app.post('/kassenpruefung', pruefen, async (req) => {
-    const b = z.object({ jahr: z.coerce.number().int().min(2000).max(2200), pruefer: z.string().max(200).default('') }).parse(req.body);
+    const b = z.object({ jahr: z.coerce.number().int().min(2000).max(2200), pruefer_adrnr: prueferListe }).parse(req.body);
     const id = await change(req, (tx) => pruefungAnlegen(tx, b, wer(req)), { action: 'KP_ANLEGEN' });
     return { id, text: `Kassenprüfung ${b.jahr} angelegt – die Salden der Geldkonten zum 31.12. sind festgehalten.` };
+  });
+  /** Auswahlliste der Kassenprüfer: Suche im Mitgliederstamm (Name oder Mitgliedsnummer) */
+  app.get('/kassenpruefung/mitglieder', pruefen, async (req) => {
+    const { q } = z.object({ q: z.string().trim().max(80).default('') }).parse(req.query);
+    return mitgliederSuchen(DB, q, { iban: false });
   });
   app.get('/kassenpruefung/:id', lesen, async (req) => ({ ...(await pruefungLesen(DB, pId.parse(req.params).id)), ...rechte(req) }));
   app.put('/kassenpruefung/:id', pruefen, async (req) => {
     const { id } = pId.parse(req.params);
-    const b = z.object({ pruefer: z.string().max(200), datum: datum.nullable(), bericht: z.string().max(20_000).nullable() }).parse(req.body);
+    const b = z.object({ pruefer_adrnr: prueferListe, datum: datum.nullable(), bericht: z.string().max(20_000).nullable() }).parse(req.body);
     await change(req, (tx) => kopfAendern(tx, id, b), { action: 'KP_KOPF' });
     return { text: 'Gesichert.' };
   });
@@ -53,6 +61,11 @@ export async function kassenpruefungRoutes(app: FastifyInstance) {
   app.post('/kassenpruefung/:id/bestaende/aktualisieren', pruefen, async (req) => {
     const { id } = pId.parse(req.params);
     return { text: await change(req, (tx) => bestaendeAktualisieren(tx, id), { action: 'KP_BESTAND' }) };
+  });
+  /** Haken am Endbestand: Auszug bzw. Zählung stimmt – Endbestand laut Portal übernehmen und sichern */
+  app.post('/kassenpruefung/:id/bestaende/:konto/uebernehmen', pruefen, async (req) => {
+    const p = z.object({ id: z.coerce.number().int().positive(), konto: z.string().min(1).max(20) }).parse(req.params);
+    return { text: await change(req, (tx) => bestandUebernehmen(tx, p.id, p.konto), { action: 'KP_BESTAND' }) };
   });
   app.put('/kassenpruefung/:id/bestaende/:konto', pruefen, async (req) => {
     const p = z.object({ id: z.coerce.number().int().positive(), konto: z.string().min(1).max(20) }).parse(req.params);

@@ -2,7 +2,10 @@
  * Kassenprüfung – Regeln ohne Datenbank (Test: server/test/tco_kassenpruefung_regeln.test.ts).
  *
  *  - Stichprobe: zuerst die Belege mit den größten Beträgen (risikoorientiert), dazu eine Zufallsauswahl aus dem Rest.
- *    Belege, die schon in der Stichprobe sind, werden nicht noch einmal gezogen.
+ *    Belege, die schon in der Stichprobe sind, werden nicht noch einmal gezogen. Belege mit `zufall_erlaubt: false` (berühren ein
+ *    Konto, das im Kontenstamm ohne Zufallsstichprobe geführt wird, z. B. Sammeleinzug der Beiträge) kommen nicht in die
+ *    Zufallsauswahl – wohl aber zu den größten Beträgen und von Hand.
+ *  - Anfangsbestand: stimmt, wenn er dem Endbestand des Vorjahres entspricht (sofern der bekannt ist).
  *  - Bestand: stimmt, wenn der Saldo laut Auszug bzw. Zählung auf den Cent dem Saldo laut Portal entspricht.
  *  - Abschluss: erst, wenn jeder Bestand eingetragen und jeder Beleg der Stichprobe geprüft ist. Das Ergebnis „ohne
  *    Beanstandungen“ verträgt keinen beanstandeten Beleg, keinen abweichenden Bestand und keinen offenen Mangel.
@@ -15,7 +18,7 @@ export const GRUND_TEXT: Record<Grund, string> = { ZUFALL: 'Zufall', BETRAG: 'ho
 export type Ergebnis = 'OFFEN' | 'OK' | 'BEANSTANDET';
 export const ERGEBNIS_TEXT: Record<Ergebnis, string> = { OFFEN: 'offen', OK: 'in Ordnung', BEANSTANDET: 'beanstandet' };
 
-export interface BelegKurz { internenr: string; betrag: number }
+export interface BelegKurz { internenr: string; betrag: number; zufall_erlaubt?: boolean }
 
 /**
  * Stichprobe wählen: die `groesste` Belege mit dem höchsten Betrag (ohne Vorzeichen), dazu `zufall` zufällige aus dem Rest.
@@ -26,7 +29,7 @@ export function stichprobeWaehlen(belege: BelegKurz[], vorhanden: string[], groe
   const frei = belege.filter((b) => !weg.has(b.internenr));
   const nachBetrag = [...frei].sort((a, b) => Math.abs(b.betrag) - Math.abs(a.betrag) || a.internenr.localeCompare(b.internenr));
   const gross = nachBetrag.slice(0, Math.max(0, groesste));
-  const rest = nachBetrag.slice(gross.length);
+  const rest = nachBetrag.slice(gross.length).filter((b) => b.zufall_erlaubt !== false);
   // Fisher-Yates mit der übergebenen Zufallsquelle
   for (let i = rest.length - 1; i > 0; i--) {
     const j = Math.min(i, Math.floor(rnd() * (i + 1)));
@@ -41,6 +44,8 @@ export function stichprobeWaehlen(belege: BelegKurz[], vorhanden: string[], groe
 export interface Bestand { saldo_portal: number; saldo_beleg: number | null }
 /** null = noch nicht eingetragen */
 export const bestandStimmt = (b: Bestand): boolean | null => (b.saldo_beleg === null ? null : cent(b.saldo_beleg) === cent(b.saldo_portal));
+/** Anfangsbestand gegen den Endbestand des Vorjahres; null = einer der beiden Werte fehlt */
+export const anfangStimmt = (anfang: number | null, vorjahr: number | null): boolean | null => (anfang === null || vorjahr === null ? null : cent(anfang) === cent(vorjahr));
 export const bestandDifferenz = (b: Bestand): number | null => (b.saldo_beleg === null ? null : cent(b.saldo_beleg - b.saldo_portal));
 
 export interface Stand {
