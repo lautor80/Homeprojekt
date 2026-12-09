@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { artText, codeBilden, codeNormal, gueltigBisVorschlag, verrechnen, type Guthaben, type Position } from '../../modules/tco/server/gutschein/regeln.js';
+import { artText, bestand, codeBilden, codeNormal, gueltigBisVorschlag, verrechnen, type Guthaben, type Position } from '../../modules/tco/server/gutschein/regeln.js';
 
 const pos: Position[] = [
   { rgpos: 1, datum: '2027-01-10', minuten: 60, betrag: 20, abo: false },
@@ -78,3 +78,20 @@ test('Wertgutschein: nie mehr als der Beleg – eine Gutschrift mindert, was off
   assert.deepEqual(verrechnen(mitGutschrift, [wert()]).map((x) => x.betrag), [15], 'Rechnung geht auf 0, nicht ins Minus');
   assert.deepEqual(verrechnen(mitGutschrift, [karte(), wert()]).map((x) => [x.art, x.betrag]), [['STUNDEN', 20]], 'die Stunde gilt voll, der Wert hat nichts mehr');
 });
+
+test('Bestand (Backlog): offenes Guthaben ohne Bestellungen, Abgelaufene und Stornierte', () => {
+  const g = (o: Partial<Parameters<typeof bestand>[0][number]>) => ({ art: 'WERT' as const, status: 'EINGELOEST', abgelaufen: false, rest: 0, preis: 0, ...o });
+  const b = bestand([
+    g({ rest: 30 }), g({ rest: 20, status: 'AUSGESTELLT' }), g({ rest: 0 }),
+    g({ art: 'STUNDEN', rest: 7.5 }), g({ art: 'STUNDEN', rest: 10, status: 'AUSGESTELLT' }),
+    g({ rest: 50, status: 'BESTELLT', preis: 45 }), g({ rest: 40, status: 'STORNIERT' }),
+    g({ rest: 12.5, abgelaufen: true }), g({ art: 'STUNDEN', rest: 2, abgelaufen: true }),
+  ]);
+  assert.deepEqual(b, {
+    euro: 50, gutscheine: 2, stunden: 17.5, karten: 2,
+    nichtEingeloest: { anzahl: 2, euro: 20, stunden: 10 },
+    verfallen: { anzahl: 2, euro: 12.5, stunden: 2 },
+    bestellt: { anzahl: 1, betrag: 45 },
+  });
+});
+

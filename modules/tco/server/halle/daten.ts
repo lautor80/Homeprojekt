@@ -802,19 +802,35 @@ export async function irrelevant(tx: Db, bid: string, datum: string, zuruecknehm
 }
 
 /** Statusänderungen der Rechnung */
+/**
+ * Rechnung durch Gutschein bzw. Zehnerkarte vollständig ausgeglichen: Betrag 0 €, mindestens eine Einlösung und keine
+ * Zahlung (Teilzahlung oder FI-Buchung) – dann ist nichts zu zahlen, und der Versand schließt sie als bezahlt ab.
+ */
+export async function durchGuthabenAusgeglichen(tx: Db, k: { rgnr_txt: string; betrag: number }): Promise<boolean> {
+  if (Math.abs(Number(k.betrag)) >= 0.005) return false;
+  const [r] = await tx`select exists (select 1 from tco.gs_bewegungen where rgnr_txt = ${k.rgnr_txt}) as gs,
+                              exists (select 1 from tco.rgtz where rgnr_txt = ${k.rgnr_txt})
+                           or exists (select 1 from tco.fibuchungen where rgnr_txt = ${k.rgnr_txt}) as zahlung`;
+  return !!r.gs && !r.zahlung;
+}
+
 export async function statusSetzen(tx: Db, rgnr: string, aktion: 'versendet' | 'bezahlt' | 'entsperren') {
   const k = await kopfLesen(tx, rgnr);
+  let ausgeglichen = false;
   if (aktion === 'versendet') {
     if (['4', '6'].includes(k.status)) throw new BusinessError(`Rechnung ${rgnr} ist bereits abgeschlossen`);
-    const neu = k.status === '5' ? '5' : '3';
-    await tx`update tco.rgkopf set versendet = ${heute()}, status = ${neu} where rgnr_txt = ${rgnr}`;
+    // Durch Guthaben ausgeglichen (0 €): es fließt kein Geld – mit dem Versand gilt die Rechnung als bezahlt
+    ausgeglichen = await durchGuthabenAusgeglichen(tx, k);
+    const neu = ausgeglichen ? '4' : k.status === '5' ? '5' : '3';
+    await tx`update tco.rgkopf set versendet = ${heute()}, status = ${neu}${ausgeglichen ? tx`, bezahlt = ${heute()}` : tx``} where rgnr_txt = ${rgnr}`;
   } else if (aktion === 'bezahlt') {
     await tx`update tco.rgkopf set bezahlt = ${heute()}, status = '4' where rgnr_txt = ${rgnr}`;
   } else {
-    if (k.status !== '3') throw new BusinessError('Nur versendete Rechnungen können wieder eröffnet werden');
-    await tx`update tco.rgkopf set status = ${k.gedruckt ? '2' : '1'} where rgnr_txt = ${rgnr}`;
+    // wieder eröffnen: versendet – oder durch Guthaben ausgeglichen (bezahlt ohne Zahlung)
+    if (k.status !== '3' && !(k.status === '4' && await durchGuthabenAusgeglichen(tx, k))) throw new BusinessError('Nur versendete Rechnungen können wieder eröffnet werden');
+    await tx`update tco.rgkopf set status = ${k.gedruckt ? '2' : '1'}, bezahlt = null where rgnr_txt = ${rgnr}`;
   }
-  return k;
+  return { ...k, ausgeglichen };
 }
 
 export async function kanalSichern(tx: Db, k: Kontakt | null, kanal: 'E' | 'W', benutzer: string) {

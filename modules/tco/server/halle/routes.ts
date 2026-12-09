@@ -360,7 +360,7 @@ export async function halleRoutes(app: FastifyInstance) {
     const k = await change(req, (tx) => statusSetzen(tx, rgnr, aktion), { action: aktion.toUpperCase(), reason: begruendung });
     if (aktion === 'entsperren') await paperlessNotiz(v, k.doknr, `Rechnung wieder eröffnet am ${heute()} durch ${benutzer(req)}. Begründung: ${begruendung}`);
     return {
-      text: aktion === 'versendet' ? `Rechnung ${rgnr} als versendet markiert`
+      text: aktion === 'versendet' ? `Rechnung ${rgnr} als versendet markiert${k.ausgeglichen ? ' – durch Guthaben auf 0 € ausgeglichen und damit bezahlt' : ''}`
         : aktion === 'bezahlt' ? 'Rechnung als gezahlt markiert und abgeschlossen'
           : `Rechnung ${rgnr} wieder eröffnet`,
     };

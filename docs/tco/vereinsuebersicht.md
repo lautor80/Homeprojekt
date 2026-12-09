@@ -26,6 +26,7 @@ Server `modules/tco/server/dashboard/`.
 | Trainingsstunden | Abrechnung Jugendtraining |
 | Belegungsquote | Platzverwaltung |
 | Offene Hallenstunden | Hallenabrechnung |
+| Offenes Gutschein-Guthaben (Wertgutscheine in Euro, Zehnerkarten-Stunden in der Fußzeile; siehe [Gutscheine](gutscheine.md)) | Gutscheine |
 | Offene Schäden, Sicherheitsrisiken, Gesperrte Plätze, Erledigte Schäden | Schadensmeldungen |
 
 - **Beitragsstufenwechsel** ist kritisch (orange), solange Jugendliche umzustellen sind.

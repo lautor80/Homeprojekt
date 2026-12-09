@@ -7,6 +7,8 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, dat, heute, runden, zahl } from '../format.js';
 import { ergebnis } from './finanzen.js';
 import { jugendStundenLesen, mitgliederStat, stunden, type KeyText } from './charts.js';
+import { gutscheineLesen } from '../gutschein/logik.js';
+import { bestand } from '../gutschein/regeln.js';
 
 export type State = 'Positive' | 'Critical' | 'Negative' | 'None';
 export type Trend = 'Up' | 'Down' | 'None';
@@ -372,7 +374,24 @@ export async function collectHalle(db: Db, zeitraum: HalZeitraum = 'SAISON'): Pr
       details: `${betrag(o.betrag)} EUR · ohne Rechnung ${std([ohne[0]])} Std, künftig ${std([ohne[1]])} Std, Rechnungen offen ${std(rg)} Std`,
       icon: 'pending', state: o.minuten || o.betrag ? 'Critical' : 'Positive',
     }),
+    await gutscheinKpi(db),
   ];
+}
+
+/** Offenes Gutschein-Guthaben (Backlog): Wertgutscheine in Euro, Zehnerkarten in Stunden – Regeln in gutschein/regeln.ts (bestand) */
+export async function gutscheinKpi(db: Db): Promise<Kpi> {
+  const b = bestand(await gutscheineLesen(db));
+  const teile = [
+    `${b.gutscheine} Gutscheine`,
+    `${stunden(b.stunden)} Std auf ${b.karten} Zehnerkarten`,
+    ...(b.nichtEingeloest.anzahl ? [`${b.nichtEingeloest.anzahl} noch nicht eingelöst`] : []),
+    ...(b.bestellt.anzahl ? [`${b.bestellt.anzahl} bestellt (${betrag(b.bestellt.betrag)} EUR offen)`] : []),
+    ...(b.verfallen.anzahl ? [`${b.verfallen.anzahl} abgelaufen mit Rest`] : []),
+  ];
+  return kpi({
+    key: 'HAL_GUTSCHEIN', title: 'Offenes Gutschein-Guthaben', subtitle: 'noch nicht verrechnet (Gutscheine und Zehnerkarten)',
+    value: betrag(b.euro), unit: 'EUR', details: teile.join(' · '), icon: 'wallet', state: 'None',
+  });
 }
 
 // ---------------------------------------------------------------- Details

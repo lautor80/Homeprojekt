@@ -434,7 +434,8 @@ function PersonPanel(props: {
       }),
     },
     {
-      text: 'Wieder eröffnen', icon: 'unlocked', hidden: !edit || r.status !== '3',
+      // versendet – oder durch Guthaben auf 0 € ausgeglichen (mit dem Versand als bezahlt abgeschlossen, ohne Zahlung)
+      text: 'Wieder eröffnen', icon: 'unlocked', hidden: !edit || !(r.status === '3' || (r.status === '4' && Math.abs(r.betrag) < 0.005 && !(r.gezahlt > 0))),
       onClick: () => props.onConfirm({
         titel: `Rechnung ${r.rgnr_txt} wieder eröffnen`, ok: 'Wieder eröffnen', grund: true,
         text: 'Die versendete Rechnung wird wieder änderbar. Die Begründung wird als Notiz am Paperless-Dokument gespeichert.',
