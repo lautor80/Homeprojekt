@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Button, Input } from '@ui5/webcomponents-react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MutableRefObject, type ReactNode } from 'react';
+import { Button, Input, Label } from '@ui5/webcomponents-react';
 import {
+  BILD_ANTEIL, BILD_GROESSE_TEXT, BILD_GROESSEN, bildGroesse, bildTeile, EDITOR_BILD_ATTR, EDITOR_BILD_GROESSE_ATTR,
   EDITOR_EINZUG_ATTR, EDITOR_EINZUG_EM, EDITOR_FARBE, EDITOR_MARKIERT, EDITOR_OHNE_FARBE, EINZUG_MAX, FARBE_TEXT, FARBEN, farbeAusHex, hexWert,
-  knotenZuText, linkPruefen, listenBaum, textLesen, textZuKnoten, type DomKnoten, type Farbe, type Knoten, type Liste, type Stueck,
+  knotenZuText, linkPruefen, listenBaum, textLesen, textZuKnoten, type BildGroesse, type DomKnoten, type Farbe, type Knoten, type Liste, type Stueck,
 } from '../../server/vorstand/format';
 
 /**
@@ -34,8 +35,25 @@ function ListeAnzeige({ l }: { l: Liste }) {
   return l.nummeriert ? <ol start={l.start}>{punkte}</ol> : <ul>{punkte}</ul>;
 }
 
-/** formatierten Text anzeigen; kompakt = ohne Absatzabstände (Tabellenzellen, Einträge) */
-export function FormatText({ text, kompakt, className }: { text: string | null | undefined; kompakt?: boolean; className?: string }) {
+/** Adresse eines Bildes im Text (Anhang-Id → Bildadresse); null = Bild gibt es nicht (mehr) */
+export type BildQuelle = (id: number) => string | null;
+
+/**
+ * formatierten Text anzeigen; kompakt = ohne Absatzabstände (Tabellenzellen, Einträge);
+ * bilder = Bilder im Text ({Bild:<id>}) an ihrer Stelle zeigen (Rundschreiben)
+ */
+export function FormatText({ text, kompakt, className, bilder }: { text: string | null | undefined; kompakt?: boolean; className?: string; bilder?: BildQuelle }) {
+  if (bilder) {
+    return (
+      <div className={className}>
+        {bildTeile(text).map((t, i) => {
+          if (t.art === 'text') return <FormatText key={i} text={t.text} kompakt={kompakt} />;
+          const src = bilder(t.bild.id);
+          return src ? <img key={i} className="portal-vs__bild" src={src} alt="" style={{ width: `${BILD_ANTEIL[t.bild.groesse] * 100}%` }} /> : null;
+        })}
+      </div>
+    );
+  }
   const bloecke = textLesen(text);
   if (!bloecke.length) return null;
   return (
@@ -53,16 +71,32 @@ export function FormatText({ text, kompakt, className }: { text: string | null |
   );
 }
 
+/** Bild im Editor: Merkmale für das Speichern, Breite nach der gewählten Größe */
+function bildSetzen(img: HTMLElement, groesse: BildGroesse) {
+  img.setAttribute(EDITOR_BILD_GROESSE_ATTR, groesse);
+  img.style.width = `${BILD_ANTEIL[groesse] * 100}%`;
+}
 /** Editor-Baum → DOM (nur erzeugte Elemente, Text als Textknoten – kein HTML aus dem Protokoll) */
-function dom(k: Knoten): Node {
+function dom(k: Knoten, quelle?: BildQuelle): Node {
   if (typeof k === 'string') return document.createTextNode(k);
+  if (k.tag === 'img') {
+    const img = document.createElement('img');
+    img.className = 'portal-vs__bild';
+    img.setAttribute(EDITOR_BILD_ATTR, String(k.bild?.id ?? 0));
+    img.setAttribute('alt', 'Bild');
+    img.draggable = false;
+    const src = k.bild && quelle ? quelle(k.bild.id) : null;
+    if (src) img.setAttribute('src', src); else img.classList.add('portal-vs__bild--fehlt');
+    bildSetzen(img, k.bild?.groesse ?? 'gross');
+    return img;
+  }
   const el = document.createElement(k.tag);
   if (k.tag === 'a' && k.href) { el.setAttribute('href', k.href); el.setAttribute('title', k.href); }
   if (k.tag === 'font' && k.farbe) el.setAttribute('color', EDITOR_FARBE[k.farbe]);
   if (k.tag === 'span' && k.markiert) el.style.backgroundColor = EDITOR_MARKIERT;
   if (k.start) el.setAttribute('start', String(k.start));
   if (k.einzug) einzugSetzen(el, k.einzug);
-  for (const x of k.kinder) el.appendChild(dom(x));
+  for (const x of k.kinder) el.appendChild(dom(x, quelle));
   return el;
 }
 /** Einrückung einer Textzeile im Editor setzen (0 = keine) */
@@ -96,8 +130,19 @@ const AUS: Zustand = { fett: false, kursiv: false, durch: false, liste: false, n
  * Verknüpfung (Strg+K) wirken sofort im Text. Enter in einer Aufzählung beginnt den nächsten Punkt, Enter in einem leeren
  * Punkt beendet die Liste. Eingefügt wird nur Text (keine fremde Formatierung). Gespeichert wird das schlichte Format.
  */
-export function FormatEditor({ value, onChange, rows = 8, placeholder, label }: {
+/** Steuerung des Editors von außen (z. B. Platzhalter und Bilder einfügen im Rundschreiben) */
+export interface EditorSteuerung {
+  /** Text an der Schreibmarke einfügen */
+  einfuegen: (text: string) => void;
+  /** Bild (Anhang-Id) als eigene Zeile nach der aktuellen Zeile einfügen; src = Adresse, falls die Bildquelle das Bild noch nicht kennt */
+  bildEinfuegen: (id: number, src?: string) => void;
+}
+
+export function FormatEditor({ value, onChange, rows = 8, placeholder, label, bilder, steuerung }: {
   value: string; onChange: (v: string) => void; rows?: number; placeholder?: string; label: string;
+  /** Bilder im Text zeigen und bearbeiten (Größe, entfernen) – ohne bleibt {Bild:…} gewöhnlicher Text */
+  bilder?: BildQuelle;
+  steuerung?: MutableRefObject<EditorSteuerung | null>;
 }) {
   const feld = useRef<HTMLDivElement>(null);
   const zuletzt = useRef<string | null>(null);
@@ -106,12 +151,17 @@ export function FormatEditor({ value, onChange, rows = 8, placeholder, label }: 
   const markierung = useRef<Range | null>(null);
   const [aktiv, setAktiv] = useState<Zustand>(AUS);
   const [link, setLink] = useState<{ url: string; fehler: string | null } | null>(null);
+  /** angeklicktes Bild (Größe wählen, entfernen) */
+  const [bild, setBild] = useState<HTMLElement | null>(null);
+  const quelle = useRef(bilder);
+  quelle.current = bilder;
 
   // Inhalt nur neu aufbauen, wenn der Wert von außen kommt (sonst springt die Schreibmarke)
   useLayoutEffect(() => {
     const el = feld.current;
     if (!el || value === zuletzt.current) return;
-    el.replaceChildren(...textZuKnoten(value).map(dom));
+    el.replaceChildren(...textZuKnoten(value, { bilder: !!quelle.current }).map((k) => dom(k, quelle.current)));
+    setBild(null);
     zuletzt.current = value;
   }, [value]);
 
@@ -149,6 +199,43 @@ export function FormatEditor({ value, onChange, rows = 8, placeholder, label }: 
     if (!war && markierung.current && sel) { sel.removeAllRanges(); sel.addRange(markierung.current); }
   };
   const ausfuehren = (cmd: string, wert?: string) => { zurueck(); befehl(cmd, wert); melden(); zustand(); };
+
+  // Steuerung von außen
+  if (steuerung) {
+    steuerung.current = {
+      einfuegen: (text) => { zurueck(); befehl('insertText', text); melden(); zustand(); },
+      bildEinfuegen: (id, src) => {
+        const el = feld.current;
+        if (!el) return;
+        zurueck();
+        // Zeile der Schreibmarke (direktes Kind des Editors); das Bild kommt dahinter, danach eine leere Zeile zum Weiterschreiben
+        let n: Node | null = window.getSelection()?.anchorNode ?? null;
+        while (n && n.parentNode !== el) n = n.parentNode;
+        const zeile = document.createElement('div');
+        zeile.appendChild(dom({ tag: 'img', bild: { id, groesse: 'gross' }, kinder: [] }, (x) => (x === id && src ? src : quelle.current?.(x) ?? null)));
+        const weiter = document.createElement('div');
+        weiter.appendChild(document.createElement('br'));
+        el.insertBefore(zeile, n && n !== el ? n.nextSibling : null);
+        el.insertBefore(weiter, zeile.nextSibling);
+        const sel = window.getSelection();
+        if (sel) { const r = document.createRange(); r.setStart(weiter, 0); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); }
+        melden(); zustand();
+      },
+    };
+  }
+  function bildGroesseSetzen(g: BildGroesse) {
+    if (!bild) return;
+    bildSetzen(bild, g);
+    melden();
+    setBild(bild);
+  }
+  function bildWeg() {
+    if (!bild) return;
+    const zeile = bild.parentElement && bild.parentElement !== feld.current && bild.parentElement.childNodes.length === 1 ? bild.parentElement : bild;
+    zeile.remove();
+    setBild(null);
+    melden();
+  }
 
   function linkOeffnen() {
     const el = feld.current;
@@ -292,15 +379,28 @@ export function FormatEditor({ value, onChange, rows = 8, placeholder, label }: 
           <Button design="Transparent" onClick={() => setLink(null)}>Abbrechen</Button>
         </div>
       )}
+      {bild && feld.current?.contains(bild) && (
+        <div className="portal-vs__linkfeld" role="toolbar" aria-label="Bild">
+          <Label>Bildgröße:</Label>
+          {BILD_GROESSEN.map((g) => (
+            <Button key={g} design={bildGroesse(bild.getAttribute(EDITOR_BILD_GROESSE_ATTR)) === g ? 'Emphasized' : 'Transparent'} onClick={() => bildGroesseSetzen(g)}>
+              {BILD_GROESSE_TEXT[g]}
+            </Button>
+          ))}
+          <Button design="Transparent" icon="delete" onClick={bildWeg}>Bild aus dem Text nehmen</Button>
+          <Button design="Transparent" icon="decline" tooltip="Schließen" accessibleName="Schließen" onClick={() => setBild(null)} />
+        </div>
+      )}
       <div className="portal-vs__schreibflaeche">
         {leer && placeholder && <div className="portal-vs__platzhalter" aria-hidden="true">{placeholder}</div>}
         <div ref={feld} className="portal-vs__fmt portal-vs__eingabe" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true"
              aria-label={label} style={{ minHeight: `${rows * 1.5}em` }}
              onInput={melden} onKeyDown={taste} onKeyUp={zustand} onMouseUp={zustand} onBlur={melden}
+             onClick={(e) => { const t = e.target as HTMLElement; setBild(t.tagName === 'IMG' && t.hasAttribute(EDITOR_BILD_ATTR) ? t : null); }}
              onPaste={(e) => { e.preventDefault(); befehl('insertText', e.clipboardData.getData('text/plain')); melden(); }}
              onDrop={(e) => e.preventDefault()} />
       </div>
-      <div className="portal-muted portal-vs__hilfe">Strg+B fett · Strg+I kursiv · Strg+K Verknüpfung · farbiges A = Textfarbe (nochmals = entfernen) · Farbeimer = gelb markieren · Tab rückt ein (in Aufzählungen: Unterpunkt), Umschalt+Tab rückt aus · Enter in einer Aufzählung setzt sie fort, Enter im leeren Punkt beendet sie</div>
+      <div className="portal-muted portal-vs__hilfe">{bilder ? 'Bild anklicken = Größe wählen oder entfernen · ' : ''}Strg+B fett · Strg+I kursiv · Strg+K Verknüpfung · farbiges A = Textfarbe (nochmals = entfernen) · Farbeimer = gelb markieren · Tab rückt ein (in Aufzählungen: Unterpunkt), Umschalt+Tab rückt aus · Enter in einer Aufzählung setzt sie fort, Enter im leeren Punkt beendet sie</div>
     </div>
   );
 }

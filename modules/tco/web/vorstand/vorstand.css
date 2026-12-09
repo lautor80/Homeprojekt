@@ -243,3 +243,9 @@
 /* Checklistenschritte des Themas direkt im Tagesordnungspunkt */
 .portal-vs__top-schritte { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-left: 3px solid var(--sapInformationBorderColor); background: var(--sapGroup_ContentBackground); }
 .portal-vs__top-schritte-kopf { display: flex; align-items: center; gap: 0.4rem; font-weight: bold; margin-bottom: 0.25rem; color: var(--sapContent_LabelColor); }
+
+/* Bilder im Text (Rundschreiben): mittig, Breite nach gewählter Größe */
+.portal-vs__bild { display: block; max-width: 100%; height: auto; margin: 0.5rem auto; border-radius: 0.25rem; }
+.portal-vs__eingabe .portal-vs__bild { cursor: pointer; outline: 1px dashed transparent; }
+.portal-vs__eingabe .portal-vs__bild:hover { outline-color: var(--sapContent_FocusColor, #0070f2); }
+.portal-vs__bild--fehlt { min-height: 3rem; background: var(--sapList_HeaderBackground, #f5f6f7); border: 1px dashed var(--sapList_BorderColor, #d9d9d9); }

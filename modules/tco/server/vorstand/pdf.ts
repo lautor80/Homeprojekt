@@ -4,7 +4,7 @@ import type { Db, Verein } from '../verein.js';
 import { Abschlussdruck, OBEN, UNTEN } from '../abschluss/pdf.js';
 import { sitzungLesen, type Eintrag, type SitzungDetail } from './logik.js';
 import { abstimmungText, ART_TEXT, istGv, TEILNAHME_TEXT, verlaufKurz } from './regeln.js';
-import { gliederungVon, textLesen, type Farbe, type Stueck } from './format.js';
+import { formatiertDrucken, PDF_BLAU, PDF_TEXTFARBE } from '../pdf/formatiert.js';
 import { signaturenLesen, stimmenLesen, type Signaturen, type StimmenEintrag } from './signatur.js';
 import { STIMME_TEXT, signaturStandText, VOTUM_TEXT, type Votum } from './signatur-regeln.js';
 
@@ -14,12 +14,9 @@ import { STIMME_TEXT, signaturStandText, VOTUM_TEXT, type Votum } from './signat
  * Aufgaben mit Verantwortlichen und Frist; Anlagen; Freigabevermerk bzw. Zeilen für die Unterschriften.
  * Protokolltexte erscheinen formatiert (fett, kursiv, durchgestrichen, Listen, anklickbare Verknüpfungen – format.ts).
  */
-const ROT = 'B3261E';
-const GRUEN = '2E7D32';
-const BLAU = '0057BD';
-/** Textfarben der Protokolltexte ({rot}…{/rot} usw.) und Markierung (==…==) */
-const TEXTFARBE: Record<Farbe, string> = { rot: ROT, orange: 'C35500', gruen: GRUEN, blau: BLAU };
-const MARKIERT = 'FFF3B8';
+const ROT = PDF_TEXTFARBE.rot;
+const GRUEN = PDF_TEXTFARBE.gruen;
+const BLAU = PDF_BLAU;
 /** Rahmen und Symbol der Einträge – Farben wie in der Sitzungsansicht (Information blau, Warnung orange) */
 const RAHMEN = { BESCHLUSS: BLAU, AUFGABE: 'E76500', ERLEDIGT: GRUEN } as const;
 const VOTUM_FARBE: Record<Votum, string> = { ZUSTIMMUNG: GRUEN, ENTHALTUNG: C.grau, ABLEHNUNG: ROT };
@@ -119,49 +116,7 @@ class Protokolldruck extends Abschlussdruck {
 
   /** formatierter Text (format.ts): Absätze, Aufzählungen, fett/kursiv/durchgestrichen, Verknüpfungen blau und anklickbar */
   formatiert(text: string, o: { size?: number; color?: string; bold?: boolean; einzug?: number } = {}) {
-    const size = o.size ?? 8.5, x0 = LEFT + (o.einzug ?? 0), breite = 172 - (o.einzug ?? 0), farbe = o.color ?? C.ink;
-    textLesen(text).forEach((b, i) => {
-      if (i > 0) this.y += size * 0.25;
-      if (b.art === 'absatz') b.zeilen.forEach((z, k) => { const e = (b.einzug?.[k] ?? 0) * 6; this.zeileDrucken(z, x0 + e, breite - e, size, farbe, !!o.bold); });
-      else b.punkte.forEach((z, k) => {
-        // Unterpunkte je Ebene 5 mm weiter rechts, Aufzählungszeichen • / – im Wechsel
-        const g = gliederungVon(b, k), e = g.ebene * 5;
-        this.zeileDrucken(z, x0 + 5 + e, breite - 5 - e, size, farbe, !!o.bold, { text: g.nummeriert ? `${g.nr}.` : g.ebene % 2 ? '–' : '•', x: x0 + 1 + e });
-      });
-    });
-  }
-
-  private zeileDrucken(stuecke: Stueck[], x0: number, breite: number, size: number, farbe: string, fett: boolean, marke?: { text: string; x: number }) {
-    const worte = stuecke.flatMap((s) => s.text.split(/(\s+)/).filter(Boolean).map((t) => ({ t, s })));
-    const stil = (s: Stueck) => ({ size, bold: fett || !!s.fett, italic: !!s.kursiv, color: s.href ? BLAU : s.farbe ? TEXTFARBE[s.farbe] : farbe });
-    let zeile: typeof worte = [], w = 0, erste = true;
-    const ausgeben = () => {
-      while (zeile.length && !zeile[zeile.length - 1].t.trim()) zeile.pop();
-      this.platz(size * 0.5);
-      if (erste && marke) this.txt(marke.x, marke.text, { size, color: farbe });
-      let x = x0;
-      for (const { t, s } of zeile) {
-        const o = stil(s), tw = this.p.textWidth(t, o);
-        // Markierung: gelb hinterlegt (auch die Leerzeichen dazwischen)
-        if (s.markiert) this.p.rect(x, this.y - size * 0.33, tw, size * 0.43, { fill: MARKIERT });
-        if (t.trim()) {
-          this.txt(x, t, o);
-          if (s.durch) this.p.line(x, this.y - size * 0.12, x + tw, this.y - size * 0.12, o.color, 0.25);
-          if (s.href) { this.p.line(x, this.y + 0.6, x + tw, this.y + 0.6, BLAU, 0.2); this.p.link(x, this.y - size * 0.35, tw, size * 0.45, s.href); }
-        }
-        x += tw;
-      }
-      this.y += size * 0.47;
-      zeile = []; w = 0; erste = false;
-    };
-    if (!worte.length) { this.y += size * 0.25; return; }
-    for (const wort of worte) {
-      if (!wort.t.trim() && !zeile.length) continue;
-      const tw = this.p.textWidth(wort.t, stil(wort.s));
-      if (w + tw > breite && zeile.length) { ausgeben(); if (!wort.t.trim()) continue; }
-      zeile.push(wort); w += tw;
-    }
-    if (zeile.length) ausgeben();
+    formatiertDrucken(this, text, o);
   }
 
   drucken() {
