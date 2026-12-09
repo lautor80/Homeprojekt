@@ -22,12 +22,14 @@ export interface NeuigkeitGespeichert {
   /** angehängtes PDF (nur eigene Neuigkeiten) */
   pdf?: boolean; pdf_name?: string; pdf_groesse?: number;
 }
-export interface HilfeDaten { videos: HilfeVideo[]; neuigkeiten: NeuigkeitGespeichert[]; gelesen: string[] }
+/** persönliche Meldung (Abo, Alarm) – nur für diesen Benutzer; schluessel 'pers:<id>:<zeitpunkt>' */
+export interface Persoenlich { id: number; schluessel: string; titel: string; text: string; pfad: string; datum: string }
+export interface HilfeDaten { videos: HilfeVideo[]; neuigkeiten: NeuigkeitGespeichert[]; gelesen: string[]; persoenlich?: Persoenlich[] }
 
 export interface Neuigkeit {
-  /** 'app:<pfad>' (automatisch) oder 'eigen:<id>' */
+  /** 'app:<pfad>' (automatisch), 'eigen:<id>' oder 'pers:<id>:<zeitpunkt>' (persönliche Meldung) */
   schluessel: string;
-  art: 'app' | 'eigen';
+  art: 'app' | 'eigen' | 'persoenlich';
   /** Id der eigenen Neuigkeit (Pflege) */
   id?: number;
   titel: string;
@@ -93,7 +95,8 @@ export function ersterBesuchHinweis(videos: HilfeVideo[], apps: string[], seite:
  * Neuigkeiten aus Versionsliste und gespeicherten Einträgen, neueste zuerst.
  * apps = Pfade, die der Benutzer sieht (null = alle, für die Pflege); mitAusgeblendeten nur für die Pflege.
  */
-export function neuigkeitenBilden(versionen: Version[], gespeichert: NeuigkeitGespeichert[], apps: string[] | null, mitAusgeblendeten = false): Neuigkeit[] {
+export function neuigkeitenBilden(versionen: Version[], gespeichert: NeuigkeitGespeichert[], apps: string[] | null, mitAusgeblendeten = false,
+                                  persoenlich: Persoenlich[] = []): Neuigkeit[] {
   const zuApp = new Map(gespeichert.filter((g) => g.schluessel).map((g) => [g.schluessel!, g]));
   const sieht = (pfad: string) => !pfad || !apps || apps.includes(pfad);
   const out: Neuigkeit[] = [];
@@ -116,8 +119,9 @@ export function neuigkeitenBilden(versionen: Version[], gespeichert: NeuigkeitGe
     if (g.schluessel) continue;
     out.push({ schluessel: `eigen:${g.id}`, art: 'eigen', id: g.id, titel: g.titel, text: g.text, pfad: g.pfad, datum: g.datum, ausgeblendet: g.ausgeblendet, pdf: !!g.pdf });
   }
-  return out
-    .filter((n) => sieht(n.pfad) && (mitAusgeblendeten || !n.ausgeblendet))
+  // persönliche Meldungen hat der Server schon auf diesen Benutzer beschränkt (Pfad mit ?… zählt nicht als App)
+  const pers: Neuigkeit[] = persoenlich.map((p) => ({ schluessel: p.schluessel, art: 'persoenlich', titel: p.titel, text: p.text, pfad: p.pfad, datum: p.datum, ausgeblendet: false }));
+  return [...out.filter((n) => sieht(n.pfad) && (mitAusgeblendeten || !n.ausgeblendet)), ...pers]
     .sort((a, b) => b.datum.localeCompare(a.datum) || a.titel.localeCompare(b.titel));
 }
 

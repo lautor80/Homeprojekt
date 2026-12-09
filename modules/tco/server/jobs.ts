@@ -507,4 +507,21 @@ export const TCO_JOBS: JobDef[] = [
       return `${n(r.geprueft, 'Zahlung', 'Zahlungen')} geprüft: ${r.bezahlt} bezahlt, ${r.beendet} beendet.`;
     },
   },
+  {
+    id: 'tco.cockpit.abos',
+    text: 'Cockpit-Abos und Alarme prüfen',
+    beschreibung: 'Schickt abonnierte Cockpits als persönliche Meldung unter die Glocke „Was ist neu“ (wöchentlich montags oder monatlich am 1.) '
+      + 'und prüft die Kennzahl-Alarme (über/unter einer Schwelle) – gemeldet wird beim Überschreiten, nicht jeden Tag erneut. '
+      + 'Gerechnet wird mit den Rechten des jeweiligen Benutzers; keine Mail.',
+    bereich: 'Allgemein → Cockpits',
+    standardPlan: { art: 'taeglich', uhrzeit: '07:00', wochentage: [] },
+    recht: 'tco.cockpit:edit',
+    ausfuehren: async (ctx) => {
+      const { abosAusfuehren } = await import('./cockpit/abolauf.js');
+      const { heute } = await import('./format.js');
+      const r = await abosAusfuehren(heute(), (t) => ctx.log(t));
+      if (!r.abos && !r.alarme && !r.entfernt) return nichts(ctx, r.geprueft ? `${n(r.geprueft, 'Abo/Alarm', 'Abos/Alarme')} geprüft – nichts zu melden.` : 'Keine Abos und Alarme.');
+      return `${n(r.abos, 'Abo', 'Abos')} und ${n(r.alarme, 'Alarm', 'Alarme')} gemeldet${r.entfernt ? `, ${r.entfernt} entfernt` : ''}.`;
+    },
+  },
 ];

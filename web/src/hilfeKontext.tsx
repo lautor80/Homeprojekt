@@ -59,7 +59,7 @@ export function HilfeProvider({ apps, children }: { apps: AppEintrag[]; children
   const wert = useMemo<Hilfe>(() => {
     const pfade = apps.map((a) => a.pfad);
     const videos = (daten?.videos ?? []).filter((v) => hatInhalt(v) && videoSichtbar(v, pfade));
-    const neuigkeiten = daten ? neuigkeitenBilden(versionen, daten.neuigkeiten, pfade) : [];
+    const neuigkeiten = daten ? neuigkeitenBilden(versionen, daten.neuigkeiten, pfade, false, daten.persoenlich) : [];
     return {
       apps, videos, neuigkeiten, versionen, daten,
       neu: daten ? ungelesen(neuigkeiten, daten.gelesen, heute()) : [],

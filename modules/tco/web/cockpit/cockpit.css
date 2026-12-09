@@ -50,3 +50,10 @@
 .portal-ck__klick { cursor: zoom-in; }
 .portal-ck__klick:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 2px; border-radius: 0.5rem; }
 .portal-ck__tabkopf { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+
+/* Abos und Alarme (B3) */
+.portal-ck__abo-zeile { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.25rem; }
+.portal-ck__abos { list-style: none; margin: 0; padding: 0; }
+.portal-ck__abos li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--sapList_BorderColor); }
+.portal-ck__abo--aus { opacity: 0.6; }
+.portal-ck__abos li > span:last-child { flex: none; display: flex; }

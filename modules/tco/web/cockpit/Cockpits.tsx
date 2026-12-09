@@ -19,6 +19,7 @@ import type { Kpi } from '../dashboard/typen';
 import { FolienDiagramm } from '../folien/FolienDiagramm';
 import type { KatalogEintrag, VorschauDiagramm, VorschauKpi } from '../folien/folien';
 import { csvHerunterladen } from '@core/csv';
+import { AboDialog } from './AboDialog';
 import { aufschluesselbar, diagrammTabelle, DrillDialog } from './DrillDialog';
 import '../dashboard/dashboard.css';
 import './cockpit.css';
@@ -178,6 +179,7 @@ export function Cockpits() {
   const [katalog, setKatalog] = useState<Katalog | null>(null);
   const [loeschen, setLoeschen] = useState(false);
   const [ueber, setUeber] = useState<number | null>(null);
+  const [abos, setAbos] = useState(false);
   const jahr = jahrW.jahr;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -317,6 +319,7 @@ export function Cockpits() {
   return (
     <AppPage title="Cockpits" subtitle={aktiv?.beschreibung || 'Eigene Übersichten aus Kennzahlen, Diagrammen und Tabellen'}
              actions={<>
+               {aktiv && <Button design="Transparent" icon="bell" onClick={() => setAbos(true)}>Abos und Alarme</Button>}
                {aktiv?.darf_aendern && <Button design="Transparent" icon="edit" onClick={() => bearbeiten(aktiv)}>Bearbeiten</Button>}
                {aktiv?.standard && can('tco.dashboard:display') && <Button design="Transparent" icon="business-objects-experience" onClick={() => navigate('/tco/uebersicht')}>Vereinsübersicht</Button>}
                {pflegen && aktiv && <Button design="Transparent" icon="copy" onClick={() => kopieren(aktiv)}>Kopieren</Button>}
@@ -348,6 +351,13 @@ export function Cockpits() {
               : aktiv.freigabe === 'ALLE' ? `Geteilt von ${aktiv.besitzer || 'unbekannt'}` : 'Nur für dich'} · Jeder Baustein zeigt nur, was deine Rechte erlauben.
           </Text>
         </>
+      )}
+      {abos && aktiv && (
+        <AboDialog cockpit={aktiv} onClose={() => setAbos(false)}
+                   kpis={aktiv.bausteine.flatMap((b) => {
+                     const k = b.typ === 'KPI' ? inhalte[b.id]?.kpi : undefined;
+                     return k ? [{ schluessel: b.schluessel, titel: k.title, wert: k.value, einheit: k.unit }] : [];
+                   }).filter((k, i, l) => l.findIndex((x) => x.schluessel === k.schluessel) === i)} />
       )}
     </AppPage>
   );

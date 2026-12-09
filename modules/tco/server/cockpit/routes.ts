@@ -6,6 +6,7 @@
  *   GET    /cockpits/:id             ein Cockpit (Aufbau)
  *   POST   /cockpits/inhalt          Bausteine berechnen ({ jahr, bausteine: [{ id, typ, schluessel }] }) – einzeln oder in Gruppen
  *   POST   /cockpits/aufschluesseln  Drilldown (B2): Zeitraum eines Diagramms aus einem Eigenen Wert nach Merkmal ({ schluessel, jahr, kategorie, feld? })
+ *   GET/POST/PUT/DELETE /cockpits/abos  eigene Abos und Alarme (B3) – Meldung nur unter der Glocke (Job tco.cockpit.abos)
  *   POST/PUT/DELETE /cockpits        anlegen, ändern, löschen (tco.cockpit:edit; geteilte darf jeder mit Pflegerecht ändern)
  * Gespeichert wird nur der Aufbau (tco.cockpits); Werte rechnet der Server immer frisch und mit den Rechten des Betrachters.
  */
@@ -25,6 +26,7 @@ import { gruppeText } from '../werte/katalog.js';
 import type { Definition } from '../werte/modell.js';
 import { berechnen, KeinRecht } from '../werte/rechnen.js';
 import { verzeichnisLaden } from '../werte/verzeichnis.js';
+import { BEDINGUNG_TEXT, MAX_JE_BENUTZER, RHYTHMUS_TEXT, zahlText, type AboArt, type Bedingung, type Rhythmus } from './abos.js';
 import { bereichErlaubt, bereichHinweis, cockpitSchema, darfAendern, darfSehen, P_COCKPIT, standardBausteine, STANDARD_ID, type Baustein, type Freigabe } from './modell.js';
 
 export { P_COCKPIT } from './modell.js';
@@ -224,7 +226,77 @@ export async function cockpitRoutes(app: FastifyInstance) {
   app.delete('/cockpits/:id', pflegen, async (req) => {
     const { id } = pId.parse(req.params);
     const r = await aendernPruefen(req, id);
-    await change(req, (tx) => tx`delete from tco.cockpits where id = ${id}`, { action: 'COCKPIT', reason: r.name as string });
+    await change(req, async (tx) => {
+      await tx`delete from tco.cockpit_abos where cockpit_id = ${id}`;
+      await tx`delete from tco.cockpits where id = ${id}`;
+    }, { action: 'COCKPIT', reason: r.name as string });
     return { text: `„${r.name}“ gelöscht.` };
+  });
+
+  // ---- Abos und Alarme (B3): persönliche Meldungen unter der Glocke, nur die eigenen ------------------------------------
+
+  /** Cockpit, das der Benutzer sehen darf – Name für Liste und Meldung */
+  const sichtbar = async (req: FastifyRequest, id: number): Promise<string> => {
+    if (id === STANDARD_ID) {
+      if (!standard(req)) throw new BusinessError('Für die Bereiche der Vereinsübersicht fehlt die Berechtigung.', 403);
+      return 'Verein';
+    }
+    const r = await zeile(id);
+    if (!darfSehen({ besitzer: r.besitzer as string, freigabe: r.freigabe as Freigabe }, uid(req))) throw new BusinessError('Dieses Cockpit ist privat.', 403);
+    return r.name as string;
+  };
+
+  app.get('/cockpits/abos', sehen, async (req) => {
+    const l = await DB`select a.*, coalesce(c.name, case when a.cockpit_id = 0 then 'Verein' end) as cockpit
+                         from tco.cockpit_abos a left join tco.cockpits c on c.id = a.cockpit_id
+                        where a.user_id = ${uid(req)} order by a.art, lower(coalesce(c.name, 'Verein')), a.id`;
+    return {
+      abos: l.map((a) => ({
+        id: Number(a.id), art: a.art as AboArt, cockpit_id: Number(a.cockpit_id), cockpit: (a.cockpit as string | null) ?? '(gelöscht)',
+        rhythmus: a.rhythmus as Rhythmus | null, schluessel: a.schluessel as string | null, titel: a.titel as string,
+        bedingung: a.bedingung as Bedingung | null, schwelle: a.schwelle == null ? null : Number(a.schwelle),
+        aktiv: a.aktiv as boolean, letzte_meldung: a.letzte_meldung as string | null, letzter_wert: a.letzter_wert as string | null,
+      })),
+    };
+  });
+
+  app.post('/cockpits/abos', sehen, async (req) => {
+    const b = z.discriminatedUnion('art', [
+      z.object({ art: z.literal('ABO'), cockpit_id: z.number().int().min(0), rhythmus: z.enum(['WOCHE', 'MONAT']) }),
+      z.object({
+        art: z.literal('ALARM'), cockpit_id: z.number().int().min(0), schluessel: z.string().min(1).max(60), titel: z.string().max(120).default(''),
+        bedingung: z.enum(['UEBER', 'UNTER']), schwelle: z.number().finite(),
+      }),
+    ]).parse(req.body);
+    const name = await sichtbar(req, b.cockpit_id);
+    const [{ n }] = await DB`select count(*)::int as n from tco.cockpit_abos where user_id = ${uid(req)}`;
+    if (b.art === 'ABO') {
+      const [vorhanden] = await DB`select 1 from tco.cockpit_abos where user_id = ${uid(req)} and cockpit_id = ${b.cockpit_id} and art = 'ABO'`;
+      if (!vorhanden && n >= MAX_JE_BENUTZER) throw new BusinessError(`Höchstens ${MAX_JE_BENUTZER} Abos und Alarme je Benutzer.`);
+      await DB`insert into tco.cockpit_abos (user_id, art, cockpit_id, rhythmus) values (${uid(req)}, 'ABO', ${b.cockpit_id}, ${b.rhythmus})
+               on conflict (user_id, cockpit_id) where art = 'ABO' do update set rhythmus = excluded.rhythmus, aktiv = true`;
+      return { text: `„${name}“ abonniert – ${RHYTHMUS_TEXT[b.rhythmus]} unter der Glocke.` };
+    }
+    if (n >= MAX_JE_BENUTZER) throw new BusinessError(`Höchstens ${MAX_JE_BENUTZER} Abos und Alarme je Benutzer.`);
+    await DB`insert into tco.cockpit_abos (user_id, art, cockpit_id, schluessel, titel, bedingung, schwelle)
+             values (${uid(req)}, 'ALARM', ${b.cockpit_id}, ${b.schluessel}, ${b.titel}, ${b.bedingung}, ${b.schwelle})`;
+    return { text: `Alarm gesetzt: ${b.titel || b.schluessel} ${BEDINGUNG_TEXT[b.bedingung]} ${zahlText(b.schwelle)}. Geprüft wird täglich morgens.` };
+  });
+
+  app.put('/cockpits/abos/:id', sehen, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ aktiv: z.boolean() }).parse(req.body);
+    // wieder eingeschaltet: Alarm neu scharf (meldet, wenn die Bedingung schon erfüllt ist)
+    const r = await DB`update tco.cockpit_abos set aktiv = ${b.aktiv}, letzter_zustand = case when ${b.aktiv} then null else letzter_zustand end
+                        where id = ${id} and user_id = ${uid(req)} returning id`;
+    if (!r.length) throw new BusinessError('Dieses Abo gibt es nicht (mehr).', 404);
+    return { text: b.aktiv ? 'Eingeschaltet.' : 'Pausiert.' };
+  });
+
+  app.delete('/cockpits/abos/:id', sehen, async (req) => {
+    const { id } = pId.parse(req.params);
+    const r = await DB`delete from tco.cockpit_abos where id = ${id} and user_id = ${uid(req)} returning art`;
+    if (!r.length) throw new BusinessError('Dieses Abo gibt es nicht (mehr).', 404);
+    return { text: r[0].art === 'ABO' ? 'Abo beendet.' : 'Alarm gelöscht.' };
   });
 }

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { change, requireAuth } from '../auth.js';
 import { sql } from '../db.js';
 import { BusinessError } from '../errors.js';
+import { benachrichtigungenLesen } from '../lib/benachrichtigung.js';
 import { dateinameAusKopf } from '../lib/dateityp.js';
 import { dateiArt, titelAusDateiname, VIDEO_TYPEN, zuordnen, type HilfeZeile } from '../lib/hilfe-dateien.js';
 
@@ -73,20 +74,23 @@ export async function hilfeRoutes(app: FastifyInstance) {
   // Massenupload per Skript: curl und Co. schicken Dateien oft ohne passenden Typ – die Endung entscheidet (lib/hilfe-dateien.ts)
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: VIDEO_MAX }, (_req, body, done) => done(null, body));
 
-  /** Alles für die Oberfläche: Videos (ohne Datei), Neuigkeiten des Admins und was dieser Benutzer schon gelesen hat */
+  /** Alles für die Oberfläche: Videos (ohne Datei), Neuigkeiten des Admins, persönliche Meldungen und was dieser Benutzer schon gelesen hat */
   app.get('/api/hilfe', angemeldet, async (req) => {
-    const [videos, neuigkeiten, gelesen] = await Promise.all([
+    const [videos, neuigkeiten, gelesen, persoenlich] = await Promise.all([
       sql`select id, titel, beschreibung, pfade, reihenfolge, dateiname, groesse, (inhalt is not null) as datei,
                  (anleitung is not null) as pdf, anleitung_name, anleitung_groesse, geaendert_am
             from core.hilfe_videos order by reihenfolge, titel`,
       sql`select id, schluessel, titel, text, pfad, to_char(datum, 'YYYY-MM-DD') as datum, ausgeblendet,
                  (pdf is not null) as pdf, pdf_name, pdf_groesse from core.neuigkeiten order by datum desc, id desc`,
       sql`select schluessel from core.neuigkeiten_gelesen where user_id = ${req.user!.id}`,
+      benachrichtigungenLesen(req.user!.id),
     ]);
     return {
       videos: videos.map((v) => ({ ...v, id: Number(v.id), groesse: Number(v.groesse), anleitung_groesse: Number(v.anleitung_groesse) })),
       neuigkeiten: neuigkeiten.map((n) => ({ ...n, id: Number(n.id), pdf_groesse: Number(n.pdf_groesse) })),
       gelesen: gelesen.map((g) => g.schluessel as string),
+      // persönliche Meldungen (Abos, Alarme) – nur die eigenen
+      persoenlich,
     };
   });
 
