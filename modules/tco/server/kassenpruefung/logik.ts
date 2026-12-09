@@ -1,7 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { condense, heute } from '../format.js';
-import { salden } from '../fi/daten.js';
+import { anfangsbestand, kontostand, salden } from '../fi/daten.js';
 import {
   ERGEBNIS_TEXT, GRUND_TEXT, abschlussFehler, anfangStimmt, bestandDifferenz, bestandStimmt, cent, fortschritt, stichprobeWaehlen, type Ergebnis, type Grund,
 } from './regeln.js';
@@ -64,31 +64,41 @@ async function offen(tx: Db, id: number): Promise<Pruefung> {
 
 export async function pruefungLesen(db: Db, id: number) {
   const kopf = await kopfLesen(db, id);
-  // Endbestand des Vorjahres zur Probe des Anfangsbestands: abgeglichener Wert der Vorjahresprüfung, sonst im Kontenstamm gepflegter Endbestand
-  const vorjahr = new Map<string, number>((await db`
-    select konto, saldo::float8 as saldo from (
-      select b.konto, b.saldo_beleg as saldo, 1 as rang from tco.kp_bestaende b join tco.kp_pruefungen p on p.id = b.pruefung_id
-       where p.jahr = ${kopf.jahr - 1} and b.saldo_beleg is not null
-      union all
-      select konto, endbestand, 2 from tco.fibankab where jahr = ${kopf.jahr - 1} and endbestand is not null) x
-     order by rang desc`).map((r) => [r.konto as string, Number(r.saldo)]));
-  const bestaende = (await db`select konto, name, saldo_anfang::float8 as saldo_anfang, saldo_portal::float8 as saldo_portal, saldo_beleg::float8 as saldo_beleg, bemerkung
-                               from tco.kp_bestaende where pruefung_id = ${id} order by konto`)
-    .map((b) => {
-      const x = { saldo_portal: Number(b.saldo_portal), saldo_beleg: b.saldo_beleg === null ? null : Number(b.saldo_beleg) };
-      const anfang = b.saldo_anfang === null ? null : Number(b.saldo_anfang);
-      const vj = vorjahr.get(b.konto as string) ?? null;
-      return {
-        konto: b.konto as string, name: (b.name as string | null) ?? '', saldo_anfang: anfang, bewegung: anfang === null ? null : cent(x.saldo_portal - anfang),
-        endbestand_vorjahr: vj, anfang_stimmt: anfangStimmt(anfang, vj),
-        ...x, bemerkung: (b.bemerkung as string | null) ?? null, stimmt: bestandStimmt(x), differenz: bestandDifferenz(x),
-      };
+  // Probe zum Jahreswechsel, je Konto:
+  //  - Endbestand 31.12. des Vorjahres gegen den Anfangsbestand 01.01.: abgeglichener Wert der Vorjahresprüfung, sonst im Kontenstamm
+  //    gepflegter Endbestand, sonst Kontostand laut Buchungen zum 31.12. des Vorjahres
+  //  - Endbestand 31.12. gegen den Anfangsbestand 01.01. des Folgejahres (im Kontenstamm gepflegt)
+  const vjPruefung = new Map<string, number>((await db`select b.konto, b.saldo_beleg::float8 as s from tco.kp_bestaende b join tco.kp_pruefungen p on p.id = b.pruefung_id
+                                                       where p.jahr = ${kopf.jahr - 1} and b.saldo_beleg is not null`).map((r) => [r.konto as string, Number(r.s)]));
+  const bankab = await db`select jahr, konto, anfangsbestand::float8 as a, endbestand::float8 as e from tco.fibankab where jahr in (${kopf.jahr - 1}, ${kopf.jahr + 1})`;
+  const vjGepflegt = new Map<string, number>(bankab.filter((r) => Number(r.jahr) === kopf.jahr - 1 && r.e !== null).map((r) => [r.konto as string, Number(r.e)]));
+  const fjAnfang = new Map<string, number>(bankab.filter((r) => Number(r.jahr) === kopf.jahr + 1 && r.a !== null).map((r) => [r.konto as string, Number(r.a)]));
+  const zeilen = await db`select konto, name, saldo_anfang::float8 as saldo_anfang, saldo_portal::float8 as saldo_portal, saldo_beleg::float8 as saldo_beleg, bemerkung
+                           from tco.kp_bestaende where pruefung_id = ${id} order by konto`;
+  const bestaende = [];
+  for (const b of zeilen) {
+    const konto = b.konto as string;
+    const x = { saldo_portal: Number(b.saldo_portal), saldo_beleg: b.saldo_beleg === null ? null : Number(b.saldo_beleg) };
+    // ältere Prüfungen ohne festgehaltenen Anfangsbestand: aus der Buchhaltung lesen (bis „Salden neu lesen“)
+    const anfang = b.saldo_anfang === null ? cent((await anfangsbestand(db, konto, kopf.jahr)).betrag) : Number(b.saldo_anfang);
+    let vj: number; let vjQuelle: string;
+    if (vjPruefung.has(konto)) { vj = vjPruefung.get(konto)!; vjQuelle = `Kassenprüfung ${kopf.jahr - 1}`; }
+    else if (vjGepflegt.has(konto)) { vj = vjGepflegt.get(konto)!; vjQuelle = 'Kontenstamm'; }
+    else { vj = await kontostand(db, konto, `${kopf.jahr - 1}-12-31`); vjQuelle = 'Buchungen'; }
+    const fj = fjAnfang.get(konto) ?? null;
+    bestaende.push({
+      konto, name: (b.name as string | null) ?? '', saldo_anfang: anfang, bewegung: cent(x.saldo_portal - anfang),
+      endbestand_vorjahr: cent(vj), endbestand_vorjahr_quelle: vjQuelle, anfang_stimmt: anfangStimmt(anfang, vj),
+      anfang_folgejahr: fj, ende_stimmt: anfangStimmt(fj, x.saldo_portal),
+      ...x, bemerkung: (b.bemerkung as string | null) ?? null, stimmt: bestandStimmt(x), differenz: bestandDifferenz(x),
     });
-  const belege = (await db`select id, internenr, datum::text as datum, text, betrag::float8 as betrag, konto, grund, ergebnis, bemerkung, geprueft_von from tco.kp_belege
-                            where pruefung_id = ${id} order by datum, internenr`)
+  }
+  const belege = (await db`select id, internenr, datum::text as datum, text, betrag::float8 as betrag, konto, grund, ergebnis, bemerkung, geprueft_von,
+                                   (select count(*)::int from tco.fipapermap m where m.internenr = kp_belege.internenr) as anhaenge
+                              from tco.kp_belege where pruefung_id = ${id} order by datum, internenr`)
     .map((b) => ({ id: Number(b.id), internenr: b.internenr as string, datum: (b.datum as string | null) ?? null, text: (b.text as string | null) ?? '', betrag: Number(b.betrag),
       konto: (b.konto as string | null) ?? '', grund: b.grund as Grund, grund_text: GRUND_TEXT[b.grund as Grund], ergebnis: b.ergebnis as Ergebnis, ergebnis_text: ERGEBNIS_TEXT[b.ergebnis as Ergebnis],
-      bemerkung: (b.bemerkung as string | null) ?? null, geprueft_von: (b.geprueft_von as string | null) ?? null }));
+      bemerkung: (b.bemerkung as string | null) ?? null, geprueft_von: (b.geprueft_von as string | null) ?? null, anhaenge: Number(b.anhaenge ?? 0) }));
   const feststellungen = (await db`select id, text, schwere, stellungnahme, erledigt, erfasst_von from tco.kp_feststellungen where pruefung_id = ${id} order by id`)
     .map((f) => ({ id: Number(f.id), text: f.text as string, schwere: f.schwere as 'HINWEIS' | 'MANGEL', stellungnahme: (f.stellungnahme as string | null) ?? null, erledigt: !!f.erledigt,
       erfasst_von: (f.erfasst_von as string | null) ?? null }));

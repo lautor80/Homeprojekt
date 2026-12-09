@@ -50,7 +50,8 @@ export async function berichtPdf(v: Verein, d: Daten): Promise<Buffer> {
     p.text(LEFT + 142, y, b.saldo_beleg === null ? 'nicht abgeglichen' : betragText(b.saldo_beleg), { size: 8.5, color: C.ink, align: 'R' });
     p.text(RIGHT, y, b.differenz === null ? '' : b.differenz === 0 ? 'stimmt' : betragText(b.differenz), { size: 8.5, bold: b.differenz !== 0, color: C.ink, align: 'R' });
     y += 4.8;
-    if (b.anfang_stimmt === false && b.endbestand_vorjahr !== null) absatz(`Anfangsbestand weicht vom Endbestand ${d.jahr - 1} ab (${betragText(b.endbestand_vorjahr)}).`, { size: 7.5, color: C.grau, einzug: 4 });
+    if (b.anfang_stimmt === false && b.endbestand_vorjahr !== null) absatz(`Anfangsbestand weicht vom Endbestand 31.12.${d.jahr - 1} ab (${betragText(b.endbestand_vorjahr)}).`, { size: 7.5, color: C.grau, einzug: 4 });
+    if (b.ende_stimmt === false && b.anfang_folgejahr !== null) absatz(`Endbestand weicht vom Anfangsbestand 01.01.${d.jahr + 1} ab (${betragText(b.anfang_folgejahr)}).`, { size: 7.5, color: C.grau, einzug: 4 });
     if (b.bemerkung) absatz(b.bemerkung, { size: 7.5, color: C.grau, einzug: 4 });
   }
   y += 5;

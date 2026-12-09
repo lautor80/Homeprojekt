@@ -12,6 +12,7 @@ import { dat, eur, TCO } from '../util';
 import '../haushalt/haushalt.css';
 import { DIALOG_BREITE } from '@core/geraet';
 import { MitgliedWahl } from '../fi/FiUeberweisung';
+import { BelegeDialog } from '../fi/FiDialoge';
 
 /**
  * Finanzen → Kassenprüfung: je Geschäftsjahr eine Prüfung. Die Kassenprüfer gleichen die Bestände der Geldkonten mit Auszug
@@ -26,8 +27,9 @@ interface Kopf { id: number; jahr: number; status: 'OFFEN' | 'ABGESCHLOSSEN'; pr
 interface Rechte { darf_pruefen: boolean; darf_stellung: boolean }
 interface Uebersicht extends Rechte { pruefungen: Kopf[]; jahre: number[]; pruefer_vorschlag: Person[] }
 interface Bestand {
-  konto: string; name: string; saldo_anfang: number | null; bewegung: number | null; endbestand_vorjahr: number | null; anfang_stimmt: boolean | null; saldo_portal: number; saldo_beleg: number | null; bemerkung: string | null; stimmt: boolean | null; differenz: number | null }
-interface Beleg { id: number; internenr: string; datum: string | null; text: string; betrag: number; konto: string; grund_text: string; ergebnis: Ergebnis; ergebnis_text: string; bemerkung: string | null; geprueft_von: string | null }
+  konto: string; name: string; saldo_anfang: number | null; bewegung: number | null; endbestand_vorjahr: number | null; endbestand_vorjahr_quelle: string; anfang_stimmt: boolean | null;
+  anfang_folgejahr: number | null; ende_stimmt: boolean | null; saldo_portal: number; saldo_beleg: number | null; bemerkung: string | null; stimmt: boolean | null; differenz: number | null }
+interface Beleg { id: number; internenr: string; datum: string | null; text: string; betrag: number; konto: string; grund_text: string; ergebnis: Ergebnis; ergebnis_text: string; bemerkung: string | null; geprueft_von: string | null; anhaenge: number }
 interface Feststellung { id: number; text: string; schwere: 'HINWEIS' | 'MANGEL'; stellungnahme: string | null; erledigt: boolean; erfasst_von: string | null }
 interface Fortschritt { bestaende: number; bestaende_offen: number; bestaende_abweichend: number; belege: number; belege_offen: number; belege_beanstandet: number; maengel_offen: number; hinweise: number }
 interface Detail extends Kopf, Rechte { pruefer_liste: Person[]; bestaende: Bestand[]; belege: Beleg[]; feststellungen: Feststellung[]; fortschritt: Fortschritt; belege_im_jahr: number }
@@ -49,6 +51,7 @@ export function Kassenpruefung() {
   const [fest, setFest] = useState<{ text: string; schwere: 'HINWEIS' | 'MANGEL' }>({ text: '', schwere: 'HINWEIS' });
   const [pdf, setPdf] = useState(false);
   const [loeschen, setLoeschen] = useState(false);
+  const [dokumente, setDokumente] = useState<string | null>(null);
 
   const ladeUebersicht = () => api.get<Uebersicht>(KP).then((r) => { setU(r); setId((alt) => alt ?? r.pruefungen[0]?.id ?? null); }).catch((e) => setError((e as Error).message));
   const ladeDetail = (n: number | null = id) => (n ? api.get<Detail>(`${KP}/${n}`).then(setD).catch((e) => setError((e as Error).message)) : Promise.resolve(setD(null)));
@@ -136,11 +139,14 @@ export function Kassenpruefung() {
             {d.belege.length === 0 ? <Empty>Noch keine Belege gezogen.</Empty> : (
               <div className="hh-roll">
                 <table className="hh-tab">
-                  <thead><tr><th>Beleg</th><th>Datum</th><th>Text</th><th className="z">Betrag</th><th>Grund</th><th>Ergebnis</th><th /></tr></thead>
+                  <thead><tr><th>Beleg</th><th>Dokumente</th><th>Datum</th><th>Text</th><th className="z">Betrag</th><th>Grund</th><th>Ergebnis</th><th /></tr></thead>
                   <tbody>
                     {d.belege.map((b) => (
                       <tr key={b.id}>
-                        <td>{b.internenr}</td><td>{b.datum ? dat(b.datum) : ''}</td>
+                        <td>{b.internenr}</td>
+                        <td><Button design={b.anhaenge ? 'Positive' : 'Negative'} icon="attachment" tooltip={b.anhaenge ? 'Dokumente zum Beleg anzeigen' : 'Kein Dokument zugeordnet'}
+                                    accessibleName={`${b.anhaenge} Dokument(e) zu Beleg ${b.internenr}`} onClick={() => setDokumente(b.internenr)}>{b.anhaenge}</Button></td>
+                        <td>{b.datum ? dat(b.datum) : ''}</td>
                         <td className="name">{b.text}{b.bemerkung && <small>{b.bemerkung}</small>}</td>
                         <td className="z">{eur(b.betrag)}</td><td>{b.grund_text}</td>
                         <td><ObjectStatus state={ERG_STATE[b.ergebnis]}>{b.ergebnis_text}</ObjectStatus></td>
@@ -234,6 +240,8 @@ export function Kassenpruefung() {
                      onCancel={() => setBeanstanden(null)} />
       <ConfirmDialog open={loeschen} title="Kassenprüfung löschen" confirmText="Löschen" danger text={d ? `Die Kassenprüfung ${d.jahr} samt Stichprobe und Feststellungen löschen?` : ''}
                      onConfirm={() => { setLoeschen(false); if (d) lauf(() => api.del<{ text: string }>(`${KP}/${d.id}`), () => { setId(null); setD(null); }); }} onCancel={() => setLoeschen(false)} />
+      {/* Dokumente wie in FI Belege – hier nur ansehen */}
+      <BelegeDialog internenr={dokumente} edit={false} onClose={() => setDokumente(null)} onChanged={() => undefined} />
       {pdf && d && <PdfDialog url={`${KP}/${d.id}/pdf`} title={`Bericht der Kassenprüfer ${d.jahr}`} filename={`Bericht der Kassenprüfer ${d.jahr}.pdf`} onClose={() => setPdf(false)} />}
     </AppPage>
   );
@@ -250,10 +258,13 @@ function BestandZeile({ b, rw, busy, jahr, onSichern, onUebernehmen }: {
       <td className="name"><b>{b.konto}</b> {b.name}</td>
       <td className="z">
         {b.saldo_anfang === null ? '–' : eur(b.saldo_anfang)}
-        {b.anfang_stimmt === false && b.endbestand_vorjahr !== null && (
-          <div className="portal-small"><ObjectStatus state="Critical" showDefaultIcon>{`weicht ab – Endbestand ${jahr - 1}: ${eur(b.endbestand_vorjahr)}`}</ObjectStatus></div>
+        {b.endbestand_vorjahr !== null && (
+          <div className="portal-small" title={`Quelle: ${b.endbestand_vorjahr_quelle}`}>
+            <ObjectStatus state={b.anfang_stimmt ? 'Positive' : 'Critical'} showDefaultIcon={!b.anfang_stimmt}>
+              {`${b.anfang_stimmt ? '=' : 'weicht ab –'} Endbestand 31.12.${jahr - 1}: ${eur(b.endbestand_vorjahr)}`}
+            </ObjectStatus>
+          </div>
         )}
-        {b.anfang_stimmt === true && <div className="portal-small"><ObjectStatus state="Positive">{`= Endbestand ${jahr - 1}`}</ObjectStatus></div>}
       </td>
       <td className="z">{b.bewegung === null ? '' : eur(b.bewegung)}</td>
       <td className="z">
@@ -264,6 +275,13 @@ function BestandZeile({ b, rw, busy, jahr, onSichern, onUebernehmen }: {
                     accessibleName={`Endbestand ${b.konto} übernehmen`} onClick={onUebernehmen} />
           )}
         </span>
+        <div className="portal-small">
+          {b.anfang_folgejahr === null
+            ? <span className="portal-muted">{`Anfangsbestand 01.01.${jahr + 1} nicht gepflegt`}</span>
+            : <ObjectStatus state={b.ende_stimmt ? 'Positive' : 'Critical'} showDefaultIcon={!b.ende_stimmt}>
+                {`${b.ende_stimmt ? '=' : 'weicht ab –'} Anfangsbestand 01.01.${jahr + 1}: ${eur(b.anfang_folgejahr)}`}
+              </ObjectStatus>}
+        </div>
       </td>
       <td className="z">{rw ? <Input style={{ width: '9rem' }} value={saldo} accessibleName={`Saldo laut Auszug ${b.konto}`} placeholder="nicht abgeglichen" onInput={(x) => setSaldo(x.target.value)} /> : b.saldo_beleg === null ? '–' : eur(b.saldo_beleg)}</td>
       <td className="z">{b.stimmt === null ? '' : b.stimmt ? <ObjectStatus state="Positive">stimmt</ObjectStatus> : <ObjectStatus state="Negative">{eur(b.differenz ?? 0)}</ObjectStatus>}</td>
