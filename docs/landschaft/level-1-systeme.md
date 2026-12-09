@@ -225,7 +225,7 @@ flowchart LR
 | core:verbindungen | 3 |
 | core:weltenwandler | 2 |
 | core:zweifaktor | 6 |
-| dashboard | 10 |
+| dashboard | 15 |
 | datenauskunft | 12 |
 | eingang | 30 |
 | fi | 31 |
