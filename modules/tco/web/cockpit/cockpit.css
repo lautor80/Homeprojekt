@@ -1,0 +1,45 @@
+/* App „Cockpits“ – nur Theme-Variablen (Hell/Dunkel). Raster aus 4 Spalten; Tablet 2, Handy 1 (Breiten aus @core/geraet). */
+.portal-ck__raster { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; align-items: start; margin-bottom: 0.75rem; }
+.portal-ck__baustein { min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.portal-ck__baustein > .portal-kpitile { width: 100%; max-width: none; }
+.portal-ck__baustein--b1 { grid-column: span 1; }
+.portal-ck__baustein--b2 { grid-column: span 2; }
+.portal-ck__baustein--b3 { grid-column: span 3; }
+.portal-ck__baustein--b4 { grid-column: span 4; }
+@media (max-width: 1024px) {
+  .portal-ck__raster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .portal-ck__baustein--b2, .portal-ck__baustein--b3, .portal-ck__baustein--b4 { grid-column: span 2; }
+}
+@media (max-width: 600px) {
+  .portal-ck__raster { grid-template-columns: minmax(0, 1fr); }
+  .portal-ck__baustein--b1, .portal-ck__baustein--b2, .portal-ck__baustein--b3, .portal-ck__baustein--b4 { grid-column: span 1; }
+}
+.portal-ck__diagramm { min-height: 12rem; }
+.portal-ck__tabelle { background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapList_BorderColor);
+  border-radius: var(--sapElement_BorderCornerRadius, 0.75rem); padding: 0.5rem; min-height: 12rem; }
+.portal-ck__titel { font-weight: bold; color: var(--sapTitleColor); margin: 0.25rem 0 0.5rem; }
+.portal-ck__laedt { display: flex; align-items: center; justify-content: center; min-height: 8rem;
+  border: 1px dashed var(--sapList_BorderColor); border-radius: var(--sapElement_BorderCornerRadius, 0.75rem); }
+
+/* Bearbeiten */
+.portal-ck__kopf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 0.75rem; align-items: end; margin-bottom: 0.75rem; }
+@media (max-width: 900px) { .portal-ck__kopf { grid-template-columns: minmax(0, 1fr); } }
+.portal-ck__bearbeiten { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(0, 3fr); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .portal-ck__bearbeiten { grid-template-columns: minmax(0, 1fr); } }
+.portal-ck__katalogliste { max-height: 32rem; overflow: auto; margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.125rem; }
+@media (max-width: 900px) { .portal-ck__katalogliste { max-height: 14rem; } }
+.portal-ck__bereich { margin: 0.5rem 0 0.125rem; }
+.portal-ck__eintrag { display: flex; gap: 0.375rem; width: 100%; text-align: left; align-items: center; padding: 0.375rem 0.5rem; min-height: 2rem;
+  border: 1px solid var(--sapList_BorderColor); border-radius: 0.5rem; background: var(--sapList_Background); color: var(--sapTextColor);
+  font: inherit; font-size: var(--sapFontSmallSize); cursor: grab; margin-bottom: 0.25rem; }
+.portal-ck__eintrag:hover { background: var(--sapList_Hover_Background); }
+.portal-ck__eintrag:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 1px; }
+.portal-ck__raster--edit { min-height: 12rem; border: 1px dashed var(--sapList_BorderColor); border-radius: 0.75rem; padding: 0.5rem; }
+.portal-ck__raster--ueber { border-color: var(--sapContent_FocusColor); background: var(--sapList_SelectionBackgroundColor); }
+.portal-ck__leer { grid-column: 1 / -1; }
+.portal-ck__baustein--ueber { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 2px; border-radius: 0.75rem; }
+.portal-ck__raster--edit .portal-ck__baustein { cursor: grab; }
+.portal-ck__werkzeug { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
+.portal-ck__griff { color: var(--sapContent_IconColor); letter-spacing: -0.2em; }
+.portal-ck__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.portal-ck__leiste { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }

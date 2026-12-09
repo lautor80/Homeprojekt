@@ -77,6 +77,7 @@ import { P_SPO, sponsorenRoutes } from './sponsoren/routes.js';
 import { datenauskunftRoutes, P_DA } from './datenauskunft/routes.js';
 import { P_WERTE, werteRoutes } from './werte/routes.js';
 import { baukastenRoutes, P_BK } from './baukasten/routes.js';
+import { cockpitRoutes, P_COCKPIT } from './cockpit/routes.js';
 
 const P = {
   stammdaten: 'tco.stammdaten:edit',
@@ -230,6 +231,7 @@ async function routes(app: FastifyInstance) {
   await datenauskunftRoutes(app);
   await werteRoutes(app);
   await baukastenRoutes(app);
+  await cockpitRoutes(app);
 }
 
 import { TCO_PUSH_ARTEN } from './push.js';
@@ -246,6 +248,9 @@ const tco: ServerModule = {
     { area: 'Allgemein', app: 'Vereinsübersicht', id: P_DASH.edit, text: 'Beitragsstufenwechsel Jugendliche → Erwachsene ausführen', requires: [P_DASH.display, BEREICH_RECHT.MITGLIEDER] },
     // Bereiche der Vereinsübersicht einzeln (Migration 166: alle Rollen mit „Vereinsübersicht anzeigen“ bekommen alle Bereiche)
     ...BEREICHE.map((b) => ({ area: 'Allgemein', app: 'Vereinsübersicht', id: BEREICH_RECHT[b.key], text: `Vereinsübersicht, Bereich ${b.text}`, requires: [P_DASH.display] })),
+    // Cockpits (BI B1): Bausteine zeigen nur, was die Bereichsrechte der Vereinsübersicht bzw. die Quellen der Eigenen Werte erlauben
+    { area: 'Allgemein', app: 'Cockpits', id: P_COCKPIT.display, text: 'Cockpits ansehen: eigene und geteilte Übersichten aus Kennzahlen, Diagrammen und Tabellen – jeder Baustein nur mit dem Leserecht seines Bereichs (z. B. „Vereinsübersicht, Bereich Finanzen“) bzw. seiner Datenquelle' },
+    { area: 'Allgemein', app: 'Cockpits', id: P_COCKPIT.edit, text: 'Cockpits anlegen, ändern, kopieren, löschen und für alle freigeben; geteilte Cockpits ändern', requires: [P_COCKPIT.display] },
     { area: 'Allgemein', app: 'Vereinskalender', id: P_KAL.anmelden, text: 'Vereinskalender anzeigen und sich selbst zu Veranstaltungen an- bzw. abmelden (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Allgemein', app: 'Vereinskalender', id: P_KAL.edit, text: 'Veranstaltungen anlegen, ändern, absagen und löschen, Teilnehmerlisten (CSV), Rückmeldungen für Mitglieder setzen, Einladungen per E-Mail versenden, Gruppen/Mannschaften pflegen' },
     { area: 'Allgemein', app: 'Fanshop', id: 'tco.fanshop:display', text: 'Fanshop: Kachel und Menüpunkt zum Onlineshop des Vereins (externe Seite, öffnet in neuem Tab)' },
@@ -580,6 +585,7 @@ const tco: ServerModule = {
     { type: 'WERTE_DEF', text: 'Eigener Wert (Definition)', permission: P_WERTE.display },
     { type: 'WERTE_QUELLE', text: 'Eigene Werte: Freigabe einer Datenquelle', permission: P_WERTE.admin },
     { type: 'BAUKASTEN_DIA', text: 'Diagramm-Baukasten: eigenes Diagramm', permission: P_BK.display },
+    { type: 'COCKPIT', text: 'Cockpit (Aufbau)', permission: P_COCKPIT.display },
   ],
   migrationsDir: path.join(APP_ROOT, 'modules', 'tco', 'server', 'migrations'),
   routes,

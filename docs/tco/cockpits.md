@@ -1,0 +1,13 @@
+# Cockpits
+
+fertig (Menü TC Oberthal → **Cockpits**, `/tco/cockpits`; Rechte `tco.cockpit:display` ansehen, `tco.cockpit:edit` anlegen/teilen – Migration `171_cockpits.sql` gibt *ansehen* allen Rollen mit „Vereinsübersicht anzeigen“ und *pflegen* allen Rollen mit „Eigene Werte definieren“; Code `modules/tco/server/cockpit`, `modules/tco/web/cockpit`; BI-Stufe B1, 09.12.2026): eigene Übersichten aus **Bausteinen** des Katalogs der Präsentationen – Kennzahlen, Diagramme und Tabellen der Vereinsübersicht und der Finanzberichte sowie **Auswertungen** (Eigene Werte `EW_…`, Eigene Diagramme `ED_…`).
+
+**Ansehen:** Cockpit oben wählen (wird gemerkt), **Jahr** gilt für alle Bausteine (wird für die Sitzung gemerkt). Raster aus vier Spalten, Breite je Baustein ¼, ½, ¾ oder ganz; Tablet zwei Spalten, Handy eine. Kennzahlen springen wie in der Vereinsübersicht in ihre App. Tabellen erscheinen auf dem Handy als Karten.
+
+**Bearbeiten** (*Neues Cockpit*, *Bearbeiten*, *Kopieren*): links der Katalog nach Art (Kennzahlen, Diagramme, Tabellen) und Bereich, mit Suche – anklicken hängt an, Ziehen setzt an eine Stelle. Bausteine per Ziehen oder Pfeil verschieben, Breite wählen, entfernen (höchstens 40). *Für alle freigeben* macht das Cockpit für jeden mit „Cockpits ansehen“ sichtbar; geteilte Cockpits darf jeder mit Pflegerecht ändern, privat machen kann es nur der Besitzer.
+
+**Rechte je Baustein:** Jeder Baustein zeigt nur, was der Betrachter sehen darf – Bereiche der Vereinsübersicht über ihr Bereichsrecht (`tco.dashboard:mitglieder`, `…:finanzen`, `…:clubhaus`, `…:jugend`, `…:halle`, `…:instandhaltung`, `…:benutzer` für „Portal“), Eigene Werte/Diagramme über das Leserecht ihrer Quellen, „Einnahmen und Ausgaben“ über das Recht der App. Sonst steht im Baustein ein Hinweis; der Katalog beim Bearbeiten zeigt solche Bausteine gar nicht.
+
+**Server:** `GET /cockpits`, `GET /cockpits/katalog`, `GET/POST/PUT/DELETE /cockpits/:id`, `POST /cockpits/inhalt` (Bausteine berechnen – die Oberfläche lädt Kennzahlen zusammen und jedes Diagramm/jede Tabelle einzeln). Diagramme über `katalogDiagramm` (`praesentation/folien.ts`, dieselbe Darstellung wie in Folien). Gespeichert wird nur der Aufbau (`tco.cockpits`, Änderungsbeleg `COCKPIT`).
+
+Tests `server/test/tco_cockpits_logik.test.ts` (ohne Datenbank) und `server/test/tco_cockpits.test.ts`.
