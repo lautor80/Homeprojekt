@@ -83,6 +83,11 @@ Schnittstelle: `POST /api/hilfe/dateien` – Rumpf = die Datei, Name im Kopf `x-
   **leuchtet die Glocke rot** (pulsierend; bei „Bewegung reduzieren“ ruhig). Gibt es etwas Neues, öffnet sich
   „Was ist neu“ nach der Anmeldung einmal von selbst. Was der Dialog gezeigt hat, gilt als gelesen – gemerkt je Benutzer auf dem
   Server (`core.neuigkeiten_gelesen`), also auch auf dem Handy. Je Neuigkeit: „App öffnen“ und, wenn es eins gibt, „Video ansehen“.
+- **Persönliche Meldungen** (seit 09.12.2026): Module können einem einzelnen Benutzer etwas melden, z. B. Cockpit-Abos und
+  Kennzahl-Alarme (`docs/tco/cockpits.md`). Sie stehen nur bei diesem Benutzer unter der Glocke, markiert mit „für dich“, und
+  bleiben 60 Tage. Kommt derselbe Anlass wieder (z. B. ein Alarm schlägt erneut an), wird die Meldung erneuert und ist wieder
+  ungelesen. Keine Mail, kein Push. Technik: `core.benachrichtigungen` (Migration 027), `server/src/lib/benachrichtigung.ts`
+  (`benachrichtigen(userId, {schluessel, titel, text, pfad})`), ausgeliefert mit `GET /api/hilfe` als `persoenlich`.
 - Die Übersicht **Version …** im Benutzermenü (alle Änderungen mit Pull Requests) bleibt daneben bestehen.
 
 ## Technik

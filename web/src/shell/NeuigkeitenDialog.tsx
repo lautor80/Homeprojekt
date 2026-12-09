@@ -48,12 +48,13 @@ export function NeuigkeitZeile({ n, neu, hatVideo, onApp, onVideo }: {
       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
         <Title level="H6">{n.titel}</Title>
         {neu && <ObjectStatus state="Information" inverted>neu</ObjectStatus>}
+        {n.art === 'persoenlich' && <ObjectStatus state="None">für dich</ObjectStatus>}
         <Text className="portal-muted">{datumLang(n.datum)}{n.modul ? ` · ${n.modul}` : ''}</Text>
       </div>
       {n.text && <Text style={{ display: 'block', whiteSpace: 'pre-line', marginTop: '0.15rem' }}>{n.text}</Text>}
       {(n.pfad || hatVideo || n.pdf) && (
         <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem' }}>
-          {n.pfad && <Link onClick={(e) => { e.preventDefault(); onApp(n.pfad); }}>App öffnen</Link>}
+          {n.pfad && <Link onClick={(e) => { e.preventDefault(); onApp(n.pfad); }}>{n.art === 'persoenlich' ? 'Öffnen' : 'App öffnen'}</Link>}
           {hatVideo && <Link onClick={(e) => { e.preventDefault(); onVideo(); }}>Video ansehen</Link>}
           {n.pdf && n.id && <Link href={neuigkeitPdfUrl(n.id)} target="_blank">PDF öffnen</Link>}
         </div>
