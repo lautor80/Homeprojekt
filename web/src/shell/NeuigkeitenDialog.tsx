@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button, Dialog, Link, ObjectStatus, Text, Title } from '@ui5/webcomponents-react';
+import { Button, Dialog, Icon, ObjectStatus, Text } from '@ui5/webcomponents-react';
+import { HilfeZeile } from '../components/HilfeListe';
 import { FussLeiste } from '../components/DialogFuss';
 import { VideoDialog } from '../components/HilfeVideos';
 import { PdfDialog } from '../components/PdfDialog';
@@ -29,40 +30,43 @@ export function NeuigkeitenDialog({ onClose, onApp }: { onClose: () => void; onA
                 <Button design="Emphasized" onClick={onClose}>Schließen</Button>
               </>} />}>
         {!liste.length && <Text>Zurzeit gibt es keine Neuigkeiten.</Text>}
-        <ul className="portal-neuigkeiten">
+        <div className="portal-hl__liste">
           {liste.map((n) => <NeuigkeitZeile key={n.schluessel} n={n} neu={neu.has(n.schluessel)}
                                              hatVideo={hilfe.videosZurSeite(n.pfad).length > 0}
                                              onApp={onApp} onVideo={() => setVideo(n.pfad)} />)}
-        </ul>
+        </div>
       </Dialog>
       {video && videos.length > 0 && <VideoDialog videos={videos} onClose={() => setVideo(null)} />}
     </>
   );
 }
 
-/** eine Neuigkeit – auch in der App „Hilfe und Videos“ */
+/** eine Neuigkeit – auch in der App „Hilfe und Videos“; Format wie die Liste des Vereinskalenders (components/HilfeListe.tsx) */
 export function NeuigkeitZeile({ n, neu, hatVideo, onApp, onVideo }: {
   n: Neuigkeit; neu: boolean; hatVideo: boolean; onApp: (pfad: string) => void; onVideo: () => void;
 }) {
   const [pdf, setPdf] = useState(false);
   return (
-    <li className={neu ? 'portal-neuigkeiten__neu' : undefined}>
-      <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
-        <Title level="H6">{n.titel}</Title>
-        {neu && <ObjectStatus state="Information" inverted>neu</ObjectStatus>}
-        {n.art === 'persoenlich' && <ObjectStatus state="None">für dich</ObjectStatus>}
-        <Text className="portal-muted">{datumLang(n.datum)}{n.modul ? ` · ${n.modul}` : ''}</Text>
-      </div>
-      {n.text && <Text style={{ display: 'block', whiteSpace: 'pre-line', marginTop: '0.15rem' }}>{n.text}</Text>}
-      {(n.pfad || hatVideo || n.pdf) && (
-        <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem' }}>
-          {n.pfad && <Link onClick={(e) => { e.preventDefault(); onApp(n.pfad); }}>{n.art === 'persoenlich' ? 'Öffnen' : 'App öffnen'}</Link>}
-          {hatVideo && <Link onClick={(e) => { e.preventDefault(); onVideo(); }}>Video ansehen</Link>}
-          {n.pdf && n.id && <Link onClick={(e) => { e.preventDefault(); setPdf(true); }}>PDF öffnen</Link>}
-        </div>
-      )}
+    <>
+      <HilfeZeile datum={n.datum} datumTitel={datumLang(n.datum)} neu={neu}
+                  titel={n.titel}
+                  status={<>
+                    {neu && <ObjectStatus state="Information" inverted>neu</ObjectStatus>}
+                    {n.art === 'persoenlich' && <ObjectStatus state="None">für dich</ObjectStatus>}
+                  </>}
+                  info={<>
+                    {n.modul && <span><Icon name="product" className="portal-hl__ico" />{n.modul}</span>}
+                    {n.art === 'app' && <span>neue App</span>}
+                    {n.pdf && <span><Icon name="pdf-attachment" className="portal-hl__ico" />mit PDF</span>}
+                  </>}
+                  text={n.text || undefined}
+                  aktionen={(n.pfad || hatVideo || (n.pdf && n.id)) ? <>
+                    {n.pfad && <Button icon="action" design="Transparent" onClick={() => onApp(n.pfad)}>{n.art === 'persoenlich' ? 'Öffnen' : 'App öffnen'}</Button>}
+                    {hatVideo && <Button icon="play" design="Transparent" onClick={onVideo}>Video ansehen</Button>}
+                    {n.pdf && n.id && <Button icon="pdf-attachment" design="Transparent" onClick={() => setPdf(true)}>PDF öffnen</Button>}
+                  </> : undefined} />
       {/* eigener Dialog mit Schließen statt neuem Tab: aus der installierten App gab es dort keinen Rückweg */}
       {pdf && n.id && <PdfDialog url={neuigkeitPdfUrl(n.id)} title={n.titel} filename={`${n.titel}.pdf`} onClose={() => setPdf(false)} />}
-    </li>
+    </>
   );
 }

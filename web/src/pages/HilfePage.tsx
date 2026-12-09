@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as CellInstance } from '@ui5/webcomponents-react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Button, Card, CardHeader, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, MultiComboBox, MultiComboBoxItem,
+  Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, MultiComboBox, MultiComboBoxItem,
   ObjectStatus, Option, Select, Tab, TabContainer, Text, Title,
 } from '@ui5/webcomponents-react';
 import { AppPage } from '../components/AppPage';
@@ -22,6 +22,8 @@ import { useCan, useSession } from '../session';
 import { enabledModules } from '../modules';
 import { navAufbauen } from '../shell/nav';
 import { NeuigkeitZeile } from '../shell/NeuigkeitenDialog';
+import { HilfeZeile, nachMonat } from '../components/HilfeListe';
+import { Section } from '../components/Section';
 import { datumLang } from '../versionen';
 import { appsAusNav, appsVorschlagen, groesseMb, istDokument, neuigkeitenBilden, neuigkeitPdfUrl, type AppEintrag, type HilfeArt, type HilfeVideo, type Neuigkeit } from '../hilfe';
 import { DIALOG_BREITE } from '../geraet';
@@ -63,13 +65,18 @@ export function HilfePage() {
       <Kacheln gruppen={gruppen} onVideo={setVideo} />
       <Title level="H4" style={{ margin: '1.25rem 0 0.5rem' }}>Neuigkeiten</Title>
       {!neuigkeiten.length && <MessageStrip hideCloseButton>Zurzeit gibt es keine Neuigkeiten.</MessageStrip>}
-      <ul className="portal-neuigkeiten">
-        {neuigkeiten.map((n) => {
-          const zurApp = hilfe.videosZurSeite(n.pfad);
-          return <NeuigkeitZeile key={n.schluessel} n={n} neu={neu.has(n.schluessel)} hatVideo={zurApp.length > 0}
-                                 onApp={(p) => navigate(p)} onVideo={() => setVideo({ liste: zurApp })} />;
-        })}
-      </ul>
+      {/* wie die Liste des Vereinskalenders: je Monat ein Abschnitt, neueste zuerst */}
+      {nachMonat(neuigkeiten, (n) => n.datum).map(([monat, liste]) => (
+        <Section key={monat} title={monat} count={liste.length} flush>
+          <div className="portal-hl__liste">
+            {liste.map((n) => {
+              const zurApp = hilfe.videosZurSeite(n.pfad);
+              return <NeuigkeitZeile key={n.schluessel} n={n} neu={neu.has(n.schluessel)} hatVideo={zurApp.length > 0}
+                                     onApp={(p) => navigate(p)} onVideo={() => setVideo({ liste: zurApp })} />;
+            })}
+          </div>
+        </Section>
+      ))}
       {video && <VideoDialog videos={video.liste} start={video.start} onClose={() => setVideo(null)} />}
     </AppPage>
   );
@@ -85,29 +92,32 @@ function nachApp(videos: HilfeVideo[], apps: AppEintrag[], ohneApp: string): Kac
   ].filter((g) => g.videos.length);
 }
 
-/** Kacheln je Gruppe: Video und PDF getrennt – je ein eigener Knopf, jedes öffnet seinen eigenen Dialog */
+/** je App ein Abschnitt mit Zeilen im Format des Vereinskalenders: Stand (Datum), Titel, Beschreibung, Knöpfe für Video und PDF */
 function Kacheln({ gruppen, onVideo }: { gruppen: KachelGruppe[]; onVideo: (v: { liste: HilfeVideo[]; start?: number }) => void }) {
   return (
     <>
       {gruppen.map((g) => (
-        <section key={g.pfad || 'allgemein'} style={{ marginBottom: '1rem' }}>
-          <Title level="H5" style={{ marginBottom: '0.35rem' }}>{g.titel}</Title>
-          <div className="portal-hilfe-kacheln">
+        <Section key={g.pfad || 'allgemein'} title={g.titel} count={g.videos.length} flush>
+          <div className="portal-hl__liste">
             {g.videos.map((v) => {
               const dok = istDokument(v);
+              const beschreibung = v.beschreibung.split('\n')[0];
               return (
-                <Card key={v.id} className="portal-hilfe-kachel" data-hilfe-id={v.id}
-                      header={<CardHeader titleText={v.titel} subtitleText={v.beschreibung.split('\n')[0] || (dok ? 'Dokument (PDF)' : inhaltText(v))}
-                                          avatar={<Icon name={v.datei ? 'play' : dok ? 'document' : 'pdf-attachment'} />} />}>
-                  <div className="portal-hilfe-kachel__knoepfe">
-                    {v.datei && <Button icon="play" design="Emphasized" onClick={() => onVideo({ liste: g.videos.filter((x) => x.datei), start: v.id })}>Video ansehen</Button>}
-                    <AnleitungKnopf v={v} text={dok ? 'Öffnen (PDF)' : 'Anleitung (PDF)'} />
-                  </div>
-                </Card>
+                <HilfeZeile key={v.id} id={v.id} datum={v.geaendert_am} datumTitel={v.geaendert_am ? `Stand ${fmtDateTime(v.geaendert_am)}` : undefined}
+                            titel={v.titel}
+                            info={<>
+                              <span><Icon name={v.datei ? 'play' : dok ? 'document' : 'pdf-attachment'} className="portal-hl__ico" />{dok ? 'Dokument (PDF)' : inhaltText(v)}</span>
+                              {v.datei && v.groesse > 0 && <span>{groesseMb(v.groesse)}</span>}
+                            </>}
+                            text={beschreibung || undefined}
+                            aktionen={<>
+                              {v.datei && <Button icon="play" design="Emphasized" onClick={() => onVideo({ liste: g.videos.filter((x) => x.datei), start: v.id })}>Video ansehen</Button>}
+                              <AnleitungKnopf v={v} text={dok ? 'Öffnen (PDF)' : 'Anleitung (PDF)'} />
+                            </>} />
               );
             })}
           </div>
-        </section>
+        </Section>
       ))}
     </>
   );
@@ -218,13 +228,25 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
     });
   }
 
+  /** einzelnen Eintrag aus- oder einblenden – ohne zu löschen; ausgeblendet sieht ihn nur noch die Pflege */
+  function ausblenden(v: HilfeVideo, aus: boolean) {
+    zuordnung.current = zuordnung.current.then(async () => {
+      try {
+        const r = await api.put<{ text: string }>(`/api/hilfe/videos/${v.id}/ausgeblendet`, { ausgeblendet: aus });
+        toast(r.text);
+        await hilfe.neuLaden();
+      } catch (e) { toast((e as Error).message, 6000); }
+    });
+  }
+
   const ziel: AblageZiel = { titel: 'Hilfe und Neuigkeiten', annehmen: hochladen };
   const spalten = useMemo<AnalyticalTableColumnDefinition[]>(() => [
     {
       Header: 'Titel', accessor: 'titel', id: 'titel', minWidth: 170,
       Cell: ({ row }: CellInstance) => (
         <span style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <span>{row.original.titel}</span>
+          <span style={row.original.ausgeblendet ? { opacity: 0.6 } : undefined}>{row.original.titel}</span>
+          {row.original.ausgeblendet && <ObjectStatus state="Critical">ausgeblendet</ObjectStatus>}
           {!row.original.datei && !row.original.pdf && <ObjectStatus state="Critical">ohne Datei</ObjectStatus>}
         </span>
       ),
@@ -261,7 +283,7 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
     { Header: 'Anleitung (PDF)', id: 'pdf', minWidth: 140, accessor: (v: Record<string, any>) => (v.pdf ? `${v.anleitung_name || 'Anleitung.pdf'} · ${groesseMb(v.anleitung_groesse ?? 0)}` : '') },
     { Header: 'Geändert', id: 'geaendert', width: 150, accessor: (v: Record<string, any>) => (v.geaendert_am ? fmtDateTime(v.geaendert_am) : '') },
     {
-      Header: '', id: 'aktionen', width: iconSpalte(darf ? 5 : 2), minWidth: iconSpalte(darf ? 5 : 2), disableSortBy: true, disableFilters: true,
+      Header: '', id: 'aktionen', width: iconSpalte(darf ? 6 : 2), minWidth: iconSpalte(darf ? 6 : 2), disableSortBy: true, disableFilters: true,
       Cell: ({ row }: CellInstance) => {
         const v = row.original as HilfeVideo;
         return (
@@ -270,6 +292,8 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
             { icon: 'pdf-attachment', text: 'Anleitung öffnen', hidden: !v.pdf, onClick: () => setPdfZeigen(v) },
             { icon: 'edit', text: 'Bearbeiten (Titel, Beschreibung, Dateien)', hidden: !darf,
               onClick: () => setForm({ id: v.id, art: v.art ?? 'hilfe', titel: v.titel, beschreibung: v.beschreibung, pfade: v.pfade, reihenfolge: v.reihenfolge, datei: null, pdf: null, pdfDa: v.pdf, videoDa: v.datei }) },
+            { icon: v.ausgeblendet ? 'show' : 'hide', text: v.ausgeblendet ? 'Wieder einblenden' : 'Ausblenden (nur noch hier sichtbar)', hidden: !darf,
+              onClick: () => ausblenden(v, !v.ausgeblendet) },
             { icon: 'decline', text: 'Anleitung entfernen (Video bleibt)', hidden: !darf || !v.pdf, onClick: () => setPdfWeg(v) },
             { icon: 'delete', text: 'Löschen', hidden: !darf, onClick: () => setLoeschen(v) },
           ]} />

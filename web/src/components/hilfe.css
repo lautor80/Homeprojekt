@@ -30,6 +30,31 @@
   border-inline-start: 0.25rem solid var(--sapInformativeElementColor);
   background: var(--sapInformationBackgroundColor);
 }
+/* Listen im Format des Vereinskalenders (components/HilfeListe.tsx): Datumsblock, Titel mit Infozeile, Knöpfe rechts */
+.portal-hl__liste { display: flex; flex-direction: column; }
+.portal-hl__ev {
+  display: grid; grid-template-columns: 4rem minmax(0, 1fr) auto; gap: 0.75rem; align-items: center;
+  padding: 0.625rem 1rem; border-bottom: 1px solid var(--sapList_BorderColor); color: var(--sapTextColor);
+}
+.portal-hl__ev:last-child { border-bottom: 0; }
+.portal-hl__ev--neu { border-inline-start: 0.25rem solid var(--sapInformativeElementColor); background: var(--sapInformationBackgroundColor); }
+.portal-hl__datum { display: flex; flex-direction: column; align-items: center; border-radius: 0.5rem; padding: 0.25rem; background: var(--sapList_HeaderBackground, #f5f6f7); line-height: 1.1; }
+.portal-hl__wt, .portal-hl__mon { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); text-transform: uppercase; }
+.portal-hl__tag { font-size: 1.5rem; font-weight: 700; }
+.portal-hl__inhalt { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.portal-hl__titel { font-weight: 700; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+.portal-hl__info { display: flex; flex-wrap: wrap; gap: 0.125rem 0.875rem; font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
+.portal-hl__text { font-size: var(--sapFontSmallSize); white-space: pre-line; overflow-wrap: anywhere; }
+.portal-hl__ico { width: 0.875rem; height: 0.875rem; margin-right: 0.25rem; vertical-align: -0.125rem; color: var(--sapContent_IconColor); }
+.portal-hl__aktion { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; }
+@media (max-width: 700px) {
+  .portal-hl__ev { grid-template-columns: 3.25rem minmax(0, 1fr); }
+  .portal-hl__aktion { grid-column: 1 / -1; justify-content: stretch; }
+  .portal-hl__aktion ui5-button { flex: 1; }
+}
+/* im Dialog „Was ist neu“ ist es schmal: Knöpfe unter den Text */
+ui5-dialog .portal-hl__ev { grid-template-columns: 3.5rem minmax(0, 1fr); padding: 0.5rem 0.25rem; }
+ui5-dialog .portal-hl__aktion { grid-column: 2; justify-content: flex-start; }
 /* Hinweis beim ersten Öffnen einer App mit Hilfe (AppPage) */
 .portal-hilfe-hinweis { margin-bottom: 0.75rem; }
 .portal-hilfe-hinweis__text { margin-inline-end: 0.75rem; }
