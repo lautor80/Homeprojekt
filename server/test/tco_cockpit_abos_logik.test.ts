@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aboFaellig, aboText, alarmErfuellt, alarmMelden, alarmText, cockpitPfad, wochenAnfang, zahlAus } from '../../modules/tco/server/cockpit/abos.js';
 import { neuigkeitenBilden, ungelesen } from '../../web/src/hilfe.js';
-import { schwelleAus } from '../../modules/tco/web/cockpit/abo-regeln.js';
 
 test('Kennzahlwert lesen: deutsches Format, Einheiten, Minus, kein Wert', () => {
   assert.equal(zahlAus('1.234'), 1234);
@@ -58,10 +57,3 @@ test('Glocke: persönliche Meldungen erscheinen ohne App-Filter und zählen als 
   assert.equal(ungelesen(l, ['pers:1:1765300000000'], '2026-12-09').length, 0);
 });
 
-test('Schwelle eingeben: Komma und Punkt', () => {
-  assert.equal(schwelleAus('1.234,5'), 1234.5);
-  assert.equal(schwelleAus('1234.5'), 1234.5);
-  assert.equal(schwelleAus('300'), 300);
-  assert.equal(schwelleAus('abc'), null);
-  assert.equal(schwelleAus(''), null);
-});

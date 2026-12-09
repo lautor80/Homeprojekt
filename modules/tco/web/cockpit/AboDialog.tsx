@@ -5,7 +5,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { Section } from '@core/components/Section';
 import { DIALOG_BREITE } from '@core/geraet';
 import { toast } from '@core/toast';
-import { schwelleAus } from './abo-regeln';
+import { zahlLesen } from '@core/zahlen';
 
 /**
  * Abos und Alarme (BI-Stufe B3): Cockpit abonnieren (wöchentlich/monatlich) und Alarme auf Kennzahlen (über/unter einer
@@ -50,7 +50,8 @@ export function AboDialog({ cockpit, kpis, onClose }: { cockpit: { id: number; n
   const abo = abos?.find((a) => a.art === 'ABO' && a.cockpit_id === cockpit.id);
   const aboSetzen = (r: Rhythmus | '') => void tun(() => (r ? api.post(`${CK}/abos`, { art: 'ABO', cockpit_id: cockpit.id, rhythmus: r }) : api.del(`${CK}/abos/${abo!.id}`)));
   const gewaehlt = kpis.find((k) => k.schluessel === kpi);
-  const zahl = schwelleAus(schwelle);
+  const z = zahlLesen(schwelle);
+  const zahl = z === null || Number.isNaN(z) ? null : z;
   const alarmDazu = () => void tun(async () => {
     const r = await api.post<{ text: string }>(`${CK}/abos`, { art: 'ALARM', cockpit_id: cockpit.id, schluessel: kpi, titel: gewaehlt?.titel ?? '', bedingung, schwelle: zahl });
     setSchwelle('');

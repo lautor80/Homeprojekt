@@ -9,6 +9,8 @@
  * Der tägliche Job „tco.cockpit.abos“ (jobs.ts) prüft alles; Ablauf in abolauf.ts.
  */
 
+import { zahlLesen } from '../../../../server/src/zahlen.js';
+
 export type AboArt = 'ABO' | 'ALARM';
 export type Rhythmus = 'WOCHE' | 'MONAT';
 export type Bedingung = 'UEBER' | 'UNTER';
@@ -21,14 +23,9 @@ export const MAX_JE_BENUTZER = 50;
 /** Zahl aus einem angezeigten Kennzahlwert („1.234,5“, „-12 %“, „3,4 T€“) – null, wenn keiner drinsteht („–“, „k. A.“) */
 export function zahlAus(text: string | number | null | undefined): number | null {
   if (typeof text === 'number') return Number.isFinite(text) ? text : null;
-  if (!text) return null;
-  const m = /[-−–]?\s*\d[\d.]*(?:,\d+)?/.exec(String(text).replace(/ /g, ' '));
-  if (!m) return null;
-  const roh = m[0].replace(/\s/g, '');
-  const negativ = /^[-−–]/.test(roh);
-  const z = Number(roh.replace(/^[-−–]/, '').replace(/\./g, '').replace(',', '.'));
-  if (!Number.isFinite(z)) return null;
-  return negativ ? -z : z;
+  const m = /[-−–]?\s*\d[\d.]*(?:,\d+)?/.exec(String(text ?? ''));
+  const z = m ? zahlLesen(m[0].replace(/\s/g, '')) : null;
+  return z === null || Number.isNaN(z) ? null : z;
 }
 
 export function alarmErfuellt(wert: number, bedingung: Bedingung, schwelle: number): boolean {
