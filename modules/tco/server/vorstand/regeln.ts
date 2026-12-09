@@ -198,7 +198,10 @@ export function verantwortlicheAnzeigen(text: string | null | undefined, persone
     const w = norm(x);
     if (w.length < 2 || w.includes(' ')) return x;
     const treffer = personen.filter((q) => norm(q.nachname).startsWith(w) || (norm(q.vorname).split(' ')[0] ?? '').startsWith(w));
-    const eindeutig = [...new Map(treffer.map((q) => [personName(q), q])).values()];
+    // kein Name fängt so an: zwei Buchstaben als Kürzel „Vorname Nachname“ („kn“ = Klaus Neumann)
+    const kuerzel = !treffer.length && w.length === 2
+      ? personen.filter((q) => (norm(q.vorname)[0] ?? '') === w[0] && (norm(q.nachname)[0] ?? '') === w[1]) : treffer;
+    const eindeutig = [...new Map(kuerzel.map((q) => [personName(q), q])).values()];
     return eindeutig.length === 1 ? personName(eindeutig[0]) : x;
   });
   return [...new Set(namen)].join(', ');

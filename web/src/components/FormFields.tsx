@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { CheckBox, Input, Label, TextArea } from '@ui5/webcomponents-react';
+import { tagAnzeige, tagAusEingabe } from '../datum';
 
 /** Einfaches, responsives Formularraster (Label oben, 1–2 Spalten). */
 export function FormGrid({ children, columns = 2 }: { children: ReactNode; columns?: 1 | 2 }) {
@@ -53,6 +54,22 @@ export function CheckField({ label, checked, onChange, readonly }: { label: stri
   return (
     <FieldBox label={label}>
       <CheckBox checked={checked} readonly={readonly} onChange={(e) => onChange?.(e.target.checked)} />
+    </FieldBox>
+  );
+}
+
+/**
+ * Tag im Jahr „1.12.“ – gespeichert als MM-TT (datum.ts); ungültige Eingaben bleiben stehen und werden rot markiert.
+ * Für alles, was sich jedes Jahr wiederholt: Saisonale Gestaltung, Zeitraum einer App (Funktionen).
+ */
+export function TagFeld({ label, wert, onChange }: { label: string; wert: string; onChange: (t: string) => void }) {
+  const [text, setText] = useState(tagAnzeige(wert));
+  useEffect(() => { setText(tagAnzeige(wert)); }, [wert]);
+  const ok = tagAusEingabe(text) !== null;
+  return (
+    <FieldBox label={label}>
+      <Input value={text} placeholder="T.M." valueState={ok ? 'None' : 'Negative'} style={{ width: '100%' }}
+             onInput={(e) => { setText(e.target.value); const t = tagAusEingabe(e.target.value); if (t) onChange(t); }} />
     </FieldBox>
   );
 }

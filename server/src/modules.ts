@@ -6,7 +6,7 @@ import type { KontextDef } from './lib/paperless-mapping.js';
 import { NEXTCLOUD_DEF } from './lib/nextcloud.js';
 import type { VerbindungGruppe } from './lib/verbindungen.js';
 import { MAIL_DEF } from './lib/mail.js';
-import type { FunktionDef } from './funktionsschalter.js';
+import type { AppZeitraum, FunktionDef } from './funktionsschalter.js';
 import type { AuditModul } from './audit-sicht.js';
 import { KERN_FUNKTIONEN } from './funktionen-kern.js';
 
@@ -89,6 +89,11 @@ export function funktionsDefs(): { modul: string; def: FunktionDef }[] {
     ...KERN_FUNKTIONEN.map((def) => ({ modul: 'core', def })),
     ...activeModules().flatMap((m) => (m.funktionen ?? []).map((def) => ({ modul: m.id, def }))),
   ];
+}
+
+/** Standard-Zeiträume der Apps aller aktiven Module (Administration → Einstellungen → Funktionen) */
+export function zeitraumDefs(): { modul: string; def: AppZeitraum }[] {
+  return activeModules().flatMap((m) => (m.zeitraeume ?? []).map((def) => ({ modul: m.id, def })));
 }
 
 export function verbindungDef(id: string) {

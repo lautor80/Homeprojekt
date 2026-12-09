@@ -61,7 +61,7 @@ export async function namensPersonen(db: Db): Promise<Person[]> {
   return [...alle.values()];
 }
 /** Verantwortliche beim Sichern in die Form „Vorname Nachname“ bringen (Unklares bleibt, wie eingegeben) */
-async function verantwortlicheNormal(db: Db, v: string | null | undefined): Promise<string | null> {
+export async function verantwortlicheNormal(db: Db, v: string | null | undefined): Promise<string | null> {
   const t = leer(v);
   return t ? verantwortlicheAnzeigen(t, await namensPersonen(db)) : null;
 }

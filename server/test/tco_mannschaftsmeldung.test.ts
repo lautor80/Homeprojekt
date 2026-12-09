@@ -46,6 +46,8 @@ before(async () => {
   await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
                     drop table if exists public.schema_migrations;`);
   await migrate(activeModules(), () => {});
+  // Die App gibt es nur im Meldezeitraum (Standard 01.11.–12.12.) – der Test läuft an jedem Tag des Jahres: ganzjährig
+  await sql`insert into core.funktionen (id, zeitraum_gesetzt) values ('a:tco:Mannschaftsmeldung', true)`;
   app = await buildApp({ logger: false });
   await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
   await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, geburtsdatum, geschlecht, adrnrkih) values
