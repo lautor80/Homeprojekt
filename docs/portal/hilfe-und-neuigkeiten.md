@@ -76,6 +76,28 @@ Schnittstelle: `POST /api/hilfe/dateien` – Rumpf = die Datei, Name im Kopf `x-
 `Content-Type` oder der Endung; `?pfade=/tco/platz,/tco/x` und `?titel=…` gelten nur für neu angelegte Einträge. Antwort:
 `{ id, titel, aktion: neu | ersetzt | ergaenzt, doppelte, text }`. Änderungsbeleg „Massenupload <Datei>“.
 
+## Vereinsdokumente (seit 09.12.2026)
+
+Satzung, Beitrags- und Platzordnung, Protokolle der Mitgliederversammlung und ähnliche Unterlagen stehen in **Hilfe und Videos**
+in einem eigenen Bereich **„Vereinsdokumente“** ganz oben – getrennt von den Erklärvideos. Gleich gruppiert: zuerst „Für alle“,
+dann je App. Kachel mit **Öffnen (PDF)**; das PDF öffnet im eigenen Dialog (Drucken, Teilen, Herunterladen). Die Suche oben gilt
+für beide Bereiche.
+
+- **Wer sieht was:** wie bei der Hilfe – ohne App alle Angemeldeten, mit Apps nur, wer eine dieser Apps im Menü hat
+  (z. B. Vorstandsunterlagen an die App *Vorstandssitzungen* hängen).
+- **Nicht am Knopf „Hilfe“:** Vereinsdokumente erscheinen weder am Fragezeichen der App noch im Hinweis beim ersten Öffnen
+  noch im Band „Erklärvideos und Anleitungen“ auf der Startseite.
+- **Pflege** (*Administration → Einstellungen → Hilfe und Neuigkeiten*, Reiter *Erklärvideos und Dokumente*): Spalte **Bereich**
+  (*Hilfe zu Apps* / *Vereinsdokument*) direkt in der Tabelle umstellen; im Dialog ebenso. Neben *Einzeln hinzufügen* wählt
+  **„Neu als“**, als was abgelegte Dateien neu angelegt werden (Massenupload; vorhandene Einträge behalten ihren Bereich).
+  Per Skript: `POST /api/hilfe/dateien?art=dokument`.
+- **Neue Fassung:** gleiche Datei erneut hochladen (gleicher Dateiname = ersetzt) oder im Dialog *Bearbeiten* ein neues PDF wählen.
+- **Hinweis Vertraulichkeit:** Die Sichtbarkeit folgt dem Menü in der Oberfläche; das PDF selbst kann jeder Angemeldete abrufen,
+  der die Adresse kennt. Wirklich Vertrauliches (z. B. Vorstandsprotokolle mit Personaldaten) gehört in die Vorstandssitzungen.
+- Technik: Spalte `art` (`hilfe` | `dokument`) in `core.hilfe_videos` (`server/migrations/028_hilfe_dokumente.sql`),
+  Regel `istDokument` in `web/src/hilfe.ts`, Liste `dokumente` in `web/src/hilfeKontext.tsx`; Tests `server/test/hilfe.test.ts`,
+  `server/test/hilfe_regeln.test.ts`, `e2e/tests/hilfe.spec.ts`.
+
 ## Was ist neu
 
 - **Automatisch:** Neue Apps kommen aus der Versionsliste (`web/src/versionen.json`, erzeugt von `scripts/versionen.mjs` aus den
@@ -100,7 +122,7 @@ Schnittstelle: `POST /api/hilfe/dateien` – Rumpf = die Datei, Name im Kopf `x-
 
 | Teil | Ort |
 | --- | --- |
-| Tabellen | `server/migrations/024_hilfe.sql` (`core.hilfe_videos`, `core.neuigkeiten`, `core.neuigkeiten_gelesen`), `025_hilfe_anleitung.sql` (PDF), `026_neuigkeit_pdf.sql` (PDF zur Neuigkeit) |
+| Tabellen | `server/migrations/024_hilfe.sql` (`core.hilfe_videos`, `core.neuigkeiten`, `core.neuigkeiten_gelesen`), `025_hilfe_anleitung.sql` (PDF), `026_neuigkeit_pdf.sql` (PDF zur Neuigkeit), `028_hilfe_dokumente.sql` (Bereich Vereinsdokument) |
 | API | `server/src/routes/hilfe.ts` (`/api/hilfe`, Videos, Neuigkeiten, gelesen, Massenupload `/api/hilfe/dateien`) |
 | Massenupload: Zuordnung über den Dateinamen | `server/src/lib/hilfe-dateien.ts`, Skript `scripts/hilfe-hochladen.mjs` |
 | Regeln (wer sieht was, was ist neu) | `web/src/hilfe.ts`, geprüft in `server/test/hilfe_regeln.test.ts` |

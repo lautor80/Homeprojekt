@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from './api';
 import { heute } from './datum';
 import { nachgeladen } from './nachladen';
-import { ersterBesuchHinweis, hatInhalt, neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, type AppEintrag, type HilfeDaten, type HilfeVideo, type Neuigkeit } from './hilfe';
+import { ersterBesuchHinweis, hatInhalt, istDokument, neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, type AppEintrag, type HilfeDaten, type HilfeVideo, type Neuigkeit } from './hilfe';
 import type { Version, VersionenDaten } from './versionen';
 
 /**
@@ -13,7 +13,10 @@ import type { Version, VersionenDaten } from './versionen';
 export interface Hilfe {
   /** Apps im Menü des Benutzers */
   apps: AppEintrag[];
+  /** Erklärvideos und Anleitungen, die der Benutzer sehen darf (ohne Vereinsdokumente) */
   videos: HilfeVideo[];
+  /** Vereinsdokumente, die der Benutzer sehen darf (eigener Bereich in „Hilfe und Videos“) */
+  dokumente: HilfeVideo[];
   neuigkeiten: Neuigkeit[];
   neu: Neuigkeit[];
   /** alle Versionen (für die Pflege der automatischen Neuigkeiten) und gespeicherte Einträge */
@@ -58,10 +61,12 @@ export function HilfeProvider({ apps, children }: { apps: AppEintrag[]; children
 
   const wert = useMemo<Hilfe>(() => {
     const pfade = apps.map((a) => a.pfad);
-    const videos = (daten?.videos ?? []).filter((v) => hatInhalt(v) && videoSichtbar(v, pfade));
+    const sichtbar = (daten?.videos ?? []).filter((v) => hatInhalt(v) && videoSichtbar(v, pfade));
+    const videos = sichtbar.filter((v) => !istDokument(v));
+    const dokumente = sichtbar.filter(istDokument);
     const neuigkeiten = daten ? neuigkeitenBilden(versionen, daten.neuigkeiten, pfade, false, daten.persoenlich) : [];
     return {
-      apps, videos, neuigkeiten, versionen, daten,
+      apps, videos, dokumente, neuigkeiten, versionen, daten,
       neu: daten ? ungelesen(neuigkeiten, daten.gelesen, heute()) : [],
       videosZurSeite: (seite) => videosZurSeite(videos, pfade, seite),
       hinweis: (seite) => (daten ? ersterBesuchHinweis(videos, pfade, seite, daten.gelesen) : null),

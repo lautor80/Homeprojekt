@@ -23,7 +23,7 @@ import { enabledModules } from '../modules';
 import { navAufbauen } from '../shell/nav';
 import { NeuigkeitZeile } from '../shell/NeuigkeitenDialog';
 import { datumLang } from '../versionen';
-import { appsAusNav, appsVorschlagen, groesseMb, neuigkeitenBilden, neuigkeitPdfUrl, type AppEintrag, type HilfeVideo, type Neuigkeit } from '../hilfe';
+import { appsAusNav, appsVorschlagen, groesseMb, istDokument, neuigkeitenBilden, neuigkeitPdfUrl, type AppEintrag, type HilfeArt, type HilfeVideo, type Neuigkeit } from '../hilfe';
 import { DIALOG_BREITE } from '../geraet';
 
 const P_PFLEGEN = 'core.hilfe:edit';
@@ -41,38 +41,26 @@ export function HilfePage() {
   if (!hilfe) return null;
   const s = suche.trim().toLowerCase();
   const passt = (t: string) => !s || t.toLowerCase().includes(s);
-  const videos = hilfe.videos.filter((v) => passt(`${v.titel} ${v.beschreibung} ${v.pfade.map(hilfe.appText).join(' ')}`));
-  // nach App gruppiert, in der Reihenfolge des Menüs; Videos ohne App zuerst („Allgemein“)
-  const gruppen = [
-    { titel: 'Allgemein', pfad: '', videos: videos.filter((v) => !v.pfade.length) },
-    ...hilfe.apps.map((a) => ({ titel: a.text, pfad: a.pfad, videos: videos.filter((v) => v.pfade.includes(a.pfad)) })),
-  ].filter((g) => g.videos.length);
+  const sucheIn = (liste: HilfeVideo[]) => liste.filter((v) => passt(`${v.titel} ${v.beschreibung} ${v.pfade.map(hilfe.appText).join(' ')}`));
+  const gruppen = nachApp(sucheIn(hilfe.videos), hilfe.apps, 'Allgemein');
+  // Vereinsdokumente (Satzung, Ordnungen, Protokolle): eigener Bereich, gleiche Sichtbarkeit wie die Hilfe
+  const dokGruppen = nachApp(sucheIn(hilfe.dokumente), hilfe.apps, 'Für alle');
   const neu = new Set(hilfe.neu.map((n) => n.schluessel));
   const neuigkeiten = hilfe.neuigkeiten.filter((n) => passt(`${n.titel} ${n.text} ${n.modul ?? ''}`)).slice(0, 60);
 
   return (
-    <AppPage title="Hilfe und Videos" subtitle="Erklärvideos zu deinen Apps und was es Neues im Portal gibt"
+    <AppPage title="Hilfe und Videos" subtitle="Erklärvideos zu deinen Apps, Vereinsdokumente und was es Neues im Portal gibt"
              actions={<Input placeholder="Suchen" value={suche} showClearIcon onInput={(e) => setSuche(e.target.value)} style={{ width: '14rem' }} />}>
-      <Title level="H4" style={{ margin: '0.5rem 0' }}>Erklärvideos und Anleitungen</Title>
+      {(hilfe.dokumente.length > 0) && (
+        <div data-bereich="vereinsdokumente">
+          <Title level="H4" style={{ margin: '0.5rem 0' }}>Vereinsdokumente</Title>
+          {!dokGruppen.length && <MessageStrip hideCloseButton>Kein Vereinsdokument passt zur Suche.</MessageStrip>}
+          <Kacheln gruppen={dokGruppen} onVideo={setVideo} />
+        </div>
+      )}
+      <Title level="H4" style={{ margin: hilfe.dokumente.length ? '1.25rem 0 0.5rem' : '0.5rem 0' }}>Erklärvideos und Anleitungen</Title>
       {!gruppen.length && <MessageStrip hideCloseButton>{s ? 'Kein Video passt zur Suche.' : 'Zu deinen Apps gibt es noch keine Erklärvideos oder Anleitungen.'}</MessageStrip>}
-      {gruppen.map((g) => (
-        <section key={g.pfad || 'allgemein'} style={{ marginBottom: '1rem' }}>
-          <Title level="H5" style={{ marginBottom: '0.35rem' }}>{g.titel}</Title>
-          <div className="portal-hilfe-kacheln">
-            {g.videos.map((v) => (
-              // Video und Anleitung (PDF) getrennt: je ein eigener Knopf, jedes öffnet seinen eigenen Dialog
-              <Card key={v.id} className="portal-hilfe-kachel" data-hilfe-id={v.id}
-                    header={<CardHeader titleText={v.titel} subtitleText={v.beschreibung.split('\n')[0] || inhaltText(v)}
-                                        avatar={<Icon name={v.datei ? 'play' : 'pdf-attachment'} />} />}>
-                <div className="portal-hilfe-kachel__knoepfe">
-                  {v.datei && <Button icon="play" design="Emphasized" onClick={() => setVideo({ liste: g.videos.filter((x) => x.datei), start: v.id })}>Video ansehen</Button>}
-                  <AnleitungKnopf v={v} text="Anleitung (PDF)" />
-                </div>
-              </Card>
-            ))}
-          </div>
-        </section>
-      ))}
+      <Kacheln gruppen={gruppen} onVideo={setVideo} />
       <Title level="H4" style={{ margin: '1.25rem 0 0.5rem' }}>Neuigkeiten</Title>
       {!neuigkeiten.length && <MessageStrip hideCloseButton>Zurzeit gibt es keine Neuigkeiten.</MessageStrip>}
       <ul className="portal-neuigkeiten">
@@ -84,6 +72,44 @@ export function HilfePage() {
       </ul>
       {video && <VideoDialog videos={video.liste} start={video.start} onClose={() => setVideo(null)} />}
     </AppPage>
+  );
+}
+
+interface KachelGruppe { titel: string; pfad: string; videos: HilfeVideo[] }
+
+/** nach App gruppiert, in der Reihenfolge des Menüs; Einträge ohne App zuerst (ohneApp = Überschrift dafür) */
+function nachApp(videos: HilfeVideo[], apps: AppEintrag[], ohneApp: string): KachelGruppe[] {
+  return [
+    { titel: ohneApp, pfad: '', videos: videos.filter((v) => !v.pfade.length) },
+    ...apps.map((a) => ({ titel: a.text, pfad: a.pfad, videos: videos.filter((v) => v.pfade.includes(a.pfad)) })),
+  ].filter((g) => g.videos.length);
+}
+
+/** Kacheln je Gruppe: Video und PDF getrennt – je ein eigener Knopf, jedes öffnet seinen eigenen Dialog */
+function Kacheln({ gruppen, onVideo }: { gruppen: KachelGruppe[]; onVideo: (v: { liste: HilfeVideo[]; start?: number }) => void }) {
+  return (
+    <>
+      {gruppen.map((g) => (
+        <section key={g.pfad || 'allgemein'} style={{ marginBottom: '1rem' }}>
+          <Title level="H5" style={{ marginBottom: '0.35rem' }}>{g.titel}</Title>
+          <div className="portal-hilfe-kacheln">
+            {g.videos.map((v) => {
+              const dok = istDokument(v);
+              return (
+                <Card key={v.id} className="portal-hilfe-kachel" data-hilfe-id={v.id}
+                      header={<CardHeader titleText={v.titel} subtitleText={v.beschreibung.split('\n')[0] || (dok ? 'Dokument (PDF)' : inhaltText(v))}
+                                          avatar={<Icon name={v.datei ? 'play' : dok ? 'document' : 'pdf-attachment'} />} />}>
+                  <div className="portal-hilfe-kachel__knoepfe">
+                    {v.datei && <Button icon="play" design="Emphasized" onClick={() => onVideo({ liste: g.videos.filter((x) => x.datei), start: v.id })}>Video ansehen</Button>}
+                    <AnleitungKnopf v={v} text={dok ? 'Öffnen (PDF)' : 'Anleitung (PDF)'} />
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </>
   );
 }
 
@@ -100,7 +126,7 @@ export function HilfePflegePage() {
   return (
     <AppPage title="Hilfe und Neuigkeiten" subtitle="Erklärvideos den Apps zuordnen und über Neues informieren – sichtbar für alle, die die App haben">
       <TabContainer tabLayout="Inline" onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key as typeof tab)} style={{ marginBottom: '1rem' }}>
-        <Tab data-key="videos" text={`Erklärvideos (${hilfe.daten.videos.length})`} selected={tab === 'videos'} />
+        <Tab data-key="videos" text={`Erklärvideos und Dokumente (${hilfe.daten.videos.length})`} selected={tab === 'videos'} />
         <Tab data-key="neuigkeiten" text="Neuigkeiten" selected={tab === 'neuigkeiten'} />
       </TabContainer>
       {tab === 'videos' ? <VideosPflege apps={alleApps} darf={darf} /> : <NeuigkeitenPflege apps={alleApps} darf={darf} />}
@@ -113,10 +139,12 @@ const appName = (apps: AppEintrag[], pfad: string) => {
   return a ? (a.gruppe ? `${a.gruppe} › ${a.text}` : a.text) : pfad;
 };
 
-interface VideoForm { id?: number; titel: string; beschreibung: string; pfade: string[]; reihenfolge: number; datei: File | null; pdf: File | null; pdfDa?: boolean; videoDa?: boolean }
+interface VideoForm { id?: number; art: HilfeArt; titel: string; beschreibung: string; pfade: string[]; reihenfolge: number; datei: File | null; pdf: File | null; pdfDa?: boolean; videoDa?: boolean }
 
 /** Ergebnis eines Uploads (POST /api/hilfe/dateien) */
 interface UploadErgebnis { id: number; titel: string; aktion: 'neu' | 'ersetzt' | 'ergaenzt'; doppelte: number; text: string }
+const ARTEN: HilfeArt[] = ['hilfe', 'dokument'];
+const ART_TEXT: Record<HilfeArt, string> = { hilfe: 'Hilfe zu Apps', dokument: 'Vereinsdokument' };
 const ANNEHMEN = '.mp4,.m4v,.webm,.mov,.pdf,video/mp4,video/webm,video/quicktime,application/pdf';
 
 function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
@@ -130,13 +158,15 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
   const [fortschritt, setFortschritt] = useState<string | null>(null);
   const [protokoll, setProtokoll] = useState<{ text: string; fehler?: boolean }[]>([]);
   const zuordnung = useRef(Promise.resolve());
+  // Massenupload: neue Einträge als Hilfe oder als Vereinsdokument anlegen
+  const [uploadArt, setUploadArt] = useState<HilfeArt>('hilfe');
   const videos = hilfe.daten!.videos;
 
   async function sichern() {
     if (!form) return;
     setBusy(true);
     try {
-      const daten = { titel: form.titel, beschreibung: form.beschreibung, pfade: form.pfade, reihenfolge: form.reihenfolge };
+      const daten = { titel: form.titel, beschreibung: form.beschreibung, pfade: form.pfade, reihenfolge: form.reihenfolge, art: form.art };
       const id = form.id ?? (await api.post<{ id: number }>('/api/hilfe/videos', daten)).id;
       if (form.id) await api.put(`/api/hilfe/videos/${id}`, daten);
       if (form.datei) await api.datei(`/api/hilfe/videos/${id}/datei`, form.datei, 'PUT');
@@ -156,7 +186,7 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
         setFortschritt(`Lädt hoch: ${i + 1} von ${files.length} – ${f.name} (${groesseMb(f.size)})`);
         try {
           const pfade = appsVorschlagen(f.name, apps).join(',');
-          const r = await api.datei<UploadErgebnis>(`/api/hilfe/dateien${qs({ pfade })}`, f);
+          const r = await api.datei<UploadErgebnis>(`/api/hilfe/dateien${qs({ pfade, art: uploadArt })}`, f);
           liste.push({ text: r.text }); ok++;
         } catch (e) { liste.push({ text: `${f.name}: ${(e as Error).message}`, fehler: true }); }
         setProtokoll([...liste]);
@@ -172,7 +202,17 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
   function appsSetzen(v: HilfeVideo, pfade: string[]) {
     zuordnung.current = zuordnung.current.then(async () => {
       try {
-        await api.put(`/api/hilfe/videos/${v.id}`, { titel: v.titel, beschreibung: v.beschreibung, pfade, reihenfolge: v.reihenfolge });
+        await api.put(`/api/hilfe/videos/${v.id}`, { titel: v.titel, beschreibung: v.beschreibung, pfade, reihenfolge: v.reihenfolge, art: v.art ?? 'hilfe' });
+        await hilfe.neuLaden();
+      } catch (e) { toast((e as Error).message, 6000); }
+    });
+  }
+
+  /** Bereich umstellen: Hilfe zu Apps oder Vereinsdokument (eigener Bereich in „Hilfe und Videos“) */
+  function artSetzen(v: HilfeVideo, art: HilfeArt) {
+    zuordnung.current = zuordnung.current.then(async () => {
+      try {
+        await api.put(`/api/hilfe/videos/${v.id}`, { titel: v.titel, beschreibung: v.beschreibung, pfade: v.pfade, reihenfolge: v.reihenfolge, art });
         await hilfe.neuLaden();
       } catch (e) { toast((e as Error).message, 6000); }
     });
@@ -188,6 +228,20 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
           {!row.original.datei && !row.original.pdf && <ObjectStatus state="Critical">ohne Datei</ObjectStatus>}
         </span>
       ),
+    },
+    {
+      Header: 'Bereich', id: 'art', minWidth: 170,
+      accessor: (v: Record<string, any>) => ART_TEXT[(v.art as HilfeArt) ?? 'hilfe'],
+      Cell: ({ row }: CellInstance) => {
+        const v = row.original as HilfeVideo;
+        if (!darf) return ART_TEXT[v.art ?? 'hilfe'];
+        return (
+          <Select style={{ width: '100%' }} accessibleName={`Bereich von ${v.titel}`}
+                  onChange={(e) => artSetzen(v, e.detail.selectedOption.dataset.art as HilfeArt)}>
+            {ARTEN.map((a) => <Option key={a} data-art={a} selected={(v.art ?? 'hilfe') === a}>{ART_TEXT[a]}</Option>)}
+          </Select>
+        );
+      },
     },
     {
       Header: 'Apps (leer = für alle)', id: 'apps', minWidth: 230,
@@ -215,7 +269,7 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
             { icon: 'play', text: 'Video ansehen', hidden: !v.datei, onClick: () => setAbspielen(v) },
             { icon: 'pdf-attachment', text: 'Anleitung öffnen', hidden: !v.pdf, onClick: () => setPdfZeigen(v) },
             { icon: 'edit', text: 'Bearbeiten (Titel, Beschreibung, Dateien)', hidden: !darf,
-              onClick: () => setForm({ id: v.id, titel: v.titel, beschreibung: v.beschreibung, pfade: v.pfade, reihenfolge: v.reihenfolge, datei: null, pdf: null, pdfDa: v.pdf, videoDa: v.datei }) },
+              onClick: () => setForm({ id: v.id, art: v.art ?? 'hilfe', titel: v.titel, beschreibung: v.beschreibung, pfade: v.pfade, reihenfolge: v.reihenfolge, datei: null, pdf: null, pdfDa: v.pdf, videoDa: v.datei }) },
             { icon: 'decline', text: 'Anleitung entfernen (Video bleibt)', hidden: !darf || !v.pdf, onClick: () => setPdfWeg(v) },
             { icon: 'delete', text: 'Löschen', hidden: !darf, onClick: () => setLoeschen(v) },
           ]} />
@@ -229,14 +283,19 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
       <MessageStrip hideCloseButton style={{ marginBottom: '0.75rem' }}>
         Mehrere Videos und PDF-Anleitungen auf einmal hierher ziehen. Gleicher Dateiname = neue Version (die alte wird ersetzt),
         gleicher Name als Video und PDF = ein Eintrag mit Video und Anleitung. Apps danach direkt in der Tabelle zuordnen – ohne App sehen alle
-        den Eintrag, sonst alle mit einer dieser Apps (Knopf „Hilfe“ in der App). Videos am besten als MP4 (höchstens 200 MB), PDFs höchstens 30 MB.
+        den Eintrag, sonst alle mit einer dieser Apps (Knopf „Hilfe“ in der App). Satzung, Ordnungen und Protokolle als „Vereinsdokument“ – sie stehen
+        in „Hilfe und Videos“ in einem eigenen Bereich (gleiche Sichtbarkeit) und nicht am Knopf „Hilfe“ der Apps. Videos am besten als MP4 (höchstens 200 MB), PDFs höchstens 30 MB.
       </MessageStrip>
       {darf && (
         <div style={{ marginBottom: '0.75rem' }}>
           <AblageFlaeche ziel={ziel} accept={ANNEHMEN} deaktiviert={!!fortschritt} groesse="Dot" titel="Videos und PDFs hier ablegen"
                          text="Mehrere Dateien hierher ziehen oder klicken zum Auswählen (MP4, WebM, MOV, PDF)" />
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
-            <Button icon="add" onClick={() => setForm({ titel: '', beschreibung: '', pfade: [], reihenfolge: 0, datei: null, pdf: null })}>Einzeln hinzufügen</Button>
+            <Button icon="add" onClick={() => setForm({ art: uploadArt, titel: '', beschreibung: '', pfade: [], reihenfolge: 0, datei: null, pdf: null })}>Einzeln hinzufügen</Button>
+            <Select accessibleName="Neue Einträge anlegen als" style={{ width: '16rem' }} data-upload-art
+                    onChange={(e) => setUploadArt(e.detail.selectedOption.dataset.art as HilfeArt)}>
+              {ARTEN.map((a) => <Option key={a} data-art={a} selected={uploadArt === a}>Neu als: {ART_TEXT[a]}</Option>)}
+            </Select>
           </div>
         </div>
       )}
@@ -256,6 +315,11 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
           <FormGrid columns={1}>
             <TextField label="Titel" required value={form.titel} onChange={(titel) => setForm({ ...form, titel })} placeholder="z. B. Platz buchen in 1 Minute" />
             <TextField label="Beschreibung" multiline value={form.beschreibung} onChange={(beschreibung) => setForm({ ...form, beschreibung })} />
+            <FieldBox label="Bereich">
+              <Select style={{ width: '100%' }} onChange={(e) => setForm({ ...form, art: e.detail.selectedOption.dataset.art as HilfeArt })}>
+                {ARTEN.map((a) => <Option key={a} data-art={a} selected={form.art === a}>{ART_TEXT[a]}</Option>)}
+              </Select>
+            </FieldBox>
             <FieldBox label="Apps (leer = für alle)">
               <MultiComboBox data-kein-autofill style={{ width: '100%' }} filter="Contains"
                              onSelectionChange={(e) => setForm({ ...form, pfade: e.detail.items.map((i) => i.dataset.pfad!) })}>

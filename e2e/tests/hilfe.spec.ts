@@ -120,3 +120,35 @@ test('Was ist neu: Glocke leuchtet rot bei Ungelesenem, Neuigkeit mit PDF', asyn
     await page.request.delete(`/api/hilfe/neuigkeiten/${id}`, { headers: kopf });
   }
 });
+
+test('Vereinsdokumente: eigener Bereich in „Hilfe und Videos“, nicht am Fragezeichen der App', async ({ page }) => {
+  await page.addInitScript(() => { try { sessionStorage.setItem('portal.neuigkeiten.gezeigt', '1'); } catch { /* egal */ } });
+  const fehler: string[] = [];
+  page.on('pageerror', (e) => fehler.push(e.message.split('\n')[0]));
+  await alsAdminAnmelden(page);
+  const neu = await page.request.post('/api/hilfe/videos', { data: { titel: 'Satzung des Vereins', art: 'dokument', pfade: ['/admin/rollen'] }, headers: kopf });
+  expect(neu.status(), await neu.text()).toBe(200);
+  const id = (await neu.json()).id as number;
+  const hoch = await page.request.put(`/api/hilfe/videos/${id}/anleitung`, { data: PDF, headers: { ...kopf, 'content-type': 'application/pdf', 'x-dateiname': 'Satzung.pdf' } });
+  expect(hoch.status(), await hoch.text()).toBe(200);
+  try {
+    await page.goto('/hilfe');
+    await seiteFertig(page);
+    const bereich = page.locator('[data-bereich="vereinsdokumente"]');
+    await expect(bereich).toContainText('Vereinsdokumente');
+    await bereich.locator(`[data-hilfe-id="${id}"] ui5-button`, { hasText: 'Öffnen (PDF)' }).click();
+    const dialog = page.locator('ui5-dialog[open][header-text="Satzung des Vereins"]');
+    await expect(dialog.locator('iframe')).toHaveCount(1);
+    await dialog.locator('ui5-button', { hasText: 'Schließen' }).click();
+
+    // in der App selbst kein Hilfe-Eintrag: das Fragezeichen führt zu „Hilfe und Videos“
+    await page.goto('/admin/rollen');
+    await seiteFertig(page);
+    await expect(page.locator('ui5-message-strip.portal-hilfe-hinweis')).toHaveCount(0);
+    await page.locator('ui5-shellbar ui5-button[data-ui5-stable="hilfe"]').click();
+    await expect(page).toHaveURL(/\/hilfe$/);
+    expect(fehler).toEqual([]);
+  } finally {
+    await page.request.delete(`/api/hilfe/videos/${id}`, { headers: kopf });
+  }
+});

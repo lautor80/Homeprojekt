@@ -25,6 +25,8 @@ const videoDaten = z.object({
   beschreibung: z.string().trim().max(2000).default(''),
   pfade: z.array(pfad.min(1)).max(30).default([]),
   reihenfolge: z.coerce.number().int().min(0).max(9999).default(0),
+  /** hilfe = Erklärvideo/Anleitung, dokument = Vereinsdokument (eigener Bereich in „Hilfe und Videos“, 09.12.2026) */
+  art: z.enum(['hilfe', 'dokument']).default('hilfe'),
 });
 const neuigkeit = z.object({
   titel: z.string().trim().min(1, 'Bitte einen Titel angeben.').max(200),
@@ -77,7 +79,7 @@ export async function hilfeRoutes(app: FastifyInstance) {
   /** Alles für die Oberfläche: Videos (ohne Datei), Neuigkeiten des Admins, persönliche Meldungen und was dieser Benutzer schon gelesen hat */
   app.get('/api/hilfe', angemeldet, async (req) => {
     const [videos, neuigkeiten, gelesen, persoenlich] = await Promise.all([
-      sql`select id, titel, beschreibung, pfade, reihenfolge, dateiname, groesse, (inhalt is not null) as datei,
+      sql`select id, art, titel, beschreibung, pfade, reihenfolge, dateiname, groesse, (inhalt is not null) as datei,
                  (anleitung is not null) as pdf, anleitung_name, anleitung_groesse, geaendert_am
             from core.hilfe_videos order by reihenfolge, titel`,
       sql`select id, schluessel, titel, text, pfad, to_char(datum, 'YYYY-MM-DD') as datum, ausgeblendet,
@@ -114,8 +116,8 @@ export async function hilfeRoutes(app: FastifyInstance) {
 
   app.post('/api/hilfe/videos', pflegen, async (req) => {
     const b = videoDaten.parse(req.body);
-    const [r] = await change(req, (tx) => tx`insert into core.hilfe_videos (titel, beschreibung, pfade, reihenfolge)
-                                              values (${b.titel}, ${b.beschreibung}, ${b.pfade}, ${b.reihenfolge}) returning id`,
+    const [r] = await change(req, (tx) => tx`insert into core.hilfe_videos (titel, beschreibung, pfade, reihenfolge, art)
+                                              values (${b.titel}, ${b.beschreibung}, ${b.pfade}, ${b.reihenfolge}, ${b.art}) returning id`,
     { action: 'HILFE_VIDEO', reason: b.titel });
     return { id: Number(r.id), text: `Video „${b.titel}“ angelegt.` };
   });
@@ -124,7 +126,7 @@ export async function hilfeRoutes(app: FastifyInstance) {
     const { id: vid } = id.parse(req.params);
     const b = videoDaten.parse(req.body);
     const n = await change(req, (tx) => tx`update core.hilfe_videos set titel = ${b.titel}, beschreibung = ${b.beschreibung}, pfade = ${b.pfade},
-                                             reihenfolge = ${b.reihenfolge}, geaendert_am = now() where id = ${vid}`,
+                                             reihenfolge = ${b.reihenfolge}, art = ${b.art}, geaendert_am = now() where id = ${vid}`,
     { action: 'HILFE_VIDEO', reason: b.titel });
     if (!n.count) throw new BusinessError('Video nicht gefunden.', 404);
     return { text: 'Gesichert.' };
@@ -148,7 +150,7 @@ export async function hilfeRoutes(app: FastifyInstance) {
   /**
    * Massenupload (09.12.2026): eine Datei je Aufruf (Video oder PDF, Rumpf = die Datei, Name im Kopf x-dateiname). Der Eintrag
    * ergibt sich aus dem Dateinamen (lib/hilfe-dateien.ts): gleicher Name = neue Version (die alte wird ersetzt), gleicher Name
-   * ohne Endung = Video und Anleitung zusammen, sonst neu. ?pfade=/tco/platz,/tco/x und ?titel=… gelten nur für neue Einträge. Auch mit
+   * ohne Endung = Video und Anleitung zusammen, sonst neu. ?pfade=/tco/platz,/tco/x, ?titel=… und ?art=dokument (Vereinsdokument) gelten nur für neue Einträge. Auch mit
    * API-Schlüssel (Modul „Basis“, Recht core.hilfe:edit), z. B. per Skript scripts/hilfe-hochladen.mjs.
    */
   app.post('/api/hilfe/dateien', { ...pflegen, bodyLimit: VIDEO_MAX }, async (req) => {
@@ -160,7 +162,8 @@ export async function hilfeRoutes(app: FastifyInstance) {
     if (!datei.length) throw new BusinessError(`${name}: Die Datei ist leer.`);
     if (typ.art === 'pdf' && (datei.subarray(0, 5).toString('latin1') !== '%PDF-')) throw new BusinessError(`${name}: kein gültiges PDF.`);
     if (typ.art === 'pdf' && datei.length > ANLEITUNG_MAX) throw new BusinessError(`${name}: Anleitungen höchstens 30 MB.`);
-    const q = z.object({ pfade: z.string().max(2000).default(''), titel: z.string().trim().max(200).default('') }).parse(req.query);
+    const q = z.object({ pfade: z.string().max(2000).default(''), titel: z.string().trim().max(200).default(''),
+      art: z.enum(['hilfe', 'dokument']).default('hilfe') }).parse(req.query);
     const pfade = q.pfade;
     const appPfade = z.array(pfad.min(1)).max(30).parse(pfade.split(',').map((p) => p.trim()).filter(Boolean));
 
@@ -173,7 +176,7 @@ export async function hilfeRoutes(app: FastifyInstance) {
       let id = z0.ziel;
       let titel = q.titel || titelAusDateiname(name);
       if (id === null) {
-        const [r] = await tx`insert into core.hilfe_videos (titel, pfade) values (${titel}, ${appPfade}) returning id`;
+        const [r] = await tx`insert into core.hilfe_videos (titel, pfade, art) values (${titel}, ${appPfade}, ${q.art}) returning id`;
         id = Number(r.id);
       } else {
         const [r] = await tx`select titel from core.hilfe_videos where id = ${id}`;
