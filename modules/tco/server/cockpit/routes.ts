@@ -1,7 +1,7 @@
 /**
  * App „Cockpits“ (BI-Stufe B1): eigene Übersichten aus Bausteinen des Katalogs der Präsentationen.
  *
- *   GET    /cockpits                 sichtbare Cockpits (eigene und geteilte)
+ *   GET    /cockpits                 sichtbare Cockpits: Standard-Cockpit „Verein“ (Id 0, B4), eigene und geteilte
  *   GET    /cockpits/katalog?jahr=   Bausteine zur Auswahl – nur, was der Benutzer sehen darf
  *   GET    /cockpits/:id             ein Cockpit (Aufbau)
  *   POST   /cockpits/inhalt          Bausteine berechnen ({ jahr, bausteine: [{ id, typ, schluessel }] }) – einzeln oder in Gruppen
@@ -17,7 +17,7 @@ import { heute } from '../format.js';
 import { datenLaden, diagrammDef, katalog, tabelleDef, tabelleLaden, type Daten } from '../praesentation/bausteine.js';
 import { katalogDiagramm } from '../praesentation/folien.js';
 import type { DiagrammDaten, KachelDaten } from '../praesentation/folien-bau.js';
-import { bereichErlaubt, bereichHinweis, cockpitSchema, darfAendern, darfSehen, P_COCKPIT, type Baustein, type Freigabe } from './modell.js';
+import { bereichErlaubt, bereichHinweis, cockpitSchema, darfAendern, darfSehen, P_COCKPIT, standardBausteine, STANDARD_ID, type Baustein, type Freigabe } from './modell.js';
 
 export { P_COCKPIT } from './modell.js';
 
@@ -95,10 +95,20 @@ export async function cockpitRoutes(app: FastifyInstance) {
     geaendert_am: (r.geaendert_am ?? r.angelegt_am) as string, geaendert_von: (r.geaendert_von ?? r.angelegt_von) as string | null,
   });
 
+  /** Standard-Cockpit „Verein“ (B4): die Vereinsübersicht, nur Bereiche mit Recht; nicht änderbar, kopierbar */
+  const standard = (req: FastifyRequest) => {
+    const bausteine = standardBausteine(darfVon(req));
+    return bausteine.length ? {
+      id: STANDARD_ID, name: 'Verein', beschreibung: 'Standard-Cockpit: die Kennzahlen und Diagramme der Vereinsübersicht – zum Anpassen kopieren',
+      freigabe: 'ALLE' as Freigabe, bausteine, eigen: false, besitzer: 'Portal', darf_aendern: false, standard: true, geaendert_am: null, geaendert_von: null,
+    } : null;
+  };
+
   app.get('/cockpits', sehen, async (req) => {
+    const std = standard(req);
     const l = await DB`select c.*, u.display_name as besitzer_name from tco.cockpits c left join core.users u on u.id = c.besitzer
                         where c.besitzer = ${uid(req)} or c.freigabe = 'ALLE' order by lower(c.name), c.id`;
-    return { cockpits: l.map((r) => aus(r, req)), darf_pflegen: can(req, P_COCKPIT.edit) };
+    return { cockpits: [...(std ? [std] : []), ...l.map((r) => aus(r, req))], darf_pflegen: can(req, P_COCKPIT.edit) };
   });
 
   app.get('/cockpits/katalog', sehen, async (req) => {
@@ -109,7 +119,12 @@ export async function cockpitRoutes(app: FastifyInstance) {
   });
 
   app.get('/cockpits/:id', sehen, async (req) => {
-    const { id } = pId.parse(req.params);
+    const { id } = z.object({ id: z.coerce.number().int().min(0) }).parse(req.params);
+    if (id === STANDARD_ID) {
+      const std = standard(req);
+      if (!std) throw new BusinessError('Für die Bereiche der Vereinsübersicht fehlt die Berechtigung.', 403);
+      return std;
+    }
     const r = await zeile(id);
     if (!darfSehen({ besitzer: r.besitzer as string, freigabe: r.freigabe as Freigabe }, uid(req))) throw new BusinessError('Dieses Cockpit ist privat.', 403);
     return aus(r, req);
