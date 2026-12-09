@@ -37,3 +37,11 @@ test('Master/Detail mit gleicher Höhe füllt den Rest der Seite, die Seite roll
   assert.match(block![1], /> :has\(\.portal-md--gleich\) \{ flex: 1 1 0; min-height: 0; height: 100%; \}/);
   assert.match(block![1], /\.portal-md--gleich \{ height: 100%; grid-template-rows: minmax\(0, 1fr\); \}/);
 });
+
+test('Tabellen in Reitern rollen nicht zusätzlich in einem eigenen Rahmen (Kontenstamm: doppelte Scrollbar)', () => {
+  const css = lies('web/src/styles.css');
+  const block = /@media \(min-width: 901px\) and \(min-height: 34\.0625rem\) \{([\s\S]*?)\n\}/.exec(css);
+  assert.ok(block, 'Media-Block für Rechner');
+  assert.match(block![1], /> ui5-tabcontainer :is\(\.portal-tabrahmen, \.hh-roll\) \{ overflow: visible; max-height: none; \}/);
+  assert.match(block![1], /\.portal-section:has\(> \.portal-section__body > :is\(\.portal-tabrahmen, \.hh-roll\)\) \{[^}]*width: max-content/);
+});

@@ -47,7 +47,7 @@ export async function einreicherLesen(db: Db, f: { benutzer_id: string | null; e
 }
 
 /** Mitglieder für die Auswahl des Empfängers (Live-Suche nach Name oder Mitgliedsnummer), aktive zuerst */
-export async function mitgliederSuchen(db: Db, q: string): Promise<{ adrnr: string; name: string; info: string }[]> {
+export async function mitgliederSuchen(db: Db, q: string, opt: { iban?: boolean } = {}): Promise<{ adrnr: string; name: string; info: string }[]> {
   const worte = condense(q).toLowerCase().split(' ').filter(Boolean).slice(0, 4);
   if (!worte.length) return [];
   const rows = await db`select adrnr, vorname, nachname, ort, iban1, (austritt is not null and austritt < current_date) as weg from tco.mitglieder
@@ -55,7 +55,7 @@ export async function mitgliederSuchen(db: Db, q: string): Promise<{ adrnr: stri
                          order by weg, nachname, vorname, adrnr limit 25`;
   return rows.map((r) => ({
     adrnr: r.adrnr as string, name: condense(`${r.vorname ?? ''} ${r.nachname ?? ''}`),
-    info: [r.ort ?? '', r.weg ? 'ausgetreten' : '', normalisieren(r.iban1 as string | null) ? '' : 'ohne IBAN'].filter(Boolean).join(' · '),
+    info: [r.ort ?? '', r.weg ? 'ausgetreten' : '', opt.iban === false || normalisieren(r.iban1 as string | null) ? '' : 'ohne IBAN'].filter(Boolean).join(' · '),
   }));
 }
 

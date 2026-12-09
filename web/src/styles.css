@@ -80,6 +80,13 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
   }
   .portal-seite__inhalt:has(> ui5-tabcontainer) > * { flex-shrink: 0; }
   .portal-seite__inhalt:has(> ui5-tabcontainer) > ui5-tabcontainer { flex: 0 1 auto; min-height: 0; }
+  /* Tabellen in diesen Reitern haben keinen eigenen Rollrahmen – sonst zwei Scrollbars übereinander (Reiter und Tabelle,
+     z. B. Kontenstamm). Der Reiter rollt in beide Richtungen, die Kopfzeile bleibt darin stehen (sticky am Reiter).
+     Eine breite Tabelle verbreitert ihre Karte (statt abgeschnitten zu werden); Kopf der Karte bleibt links stehen. */
+  .portal-seite__inhalt:has(> ui5-tabcontainer) > ui5-tabcontainer :is(.portal-tabrahmen, .hh-roll) { overflow: visible; max-height: none; }
+  .portal-seite__inhalt:has(> ui5-tabcontainer) > ui5-tabcontainer .portal-section:has(> .portal-section__body > :is(.portal-tabrahmen, .hh-roll)) {
+    overflow: visible; min-width: 100%; width: max-content; box-sizing: border-box;
+  }
 }
 
 /* ---------------------------------------------------------------------------

@@ -44,6 +44,13 @@ before(async () => {
   app = await buildApp({ logger: false });
   await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
   await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1200', 'Bank', 'BA'), ('1000', 'Kasse', 'BK'), ('8003', 'Hallenmiete', null), ('4970', 'Kosten des Geldverkehrs', null)`;
+  // Sparkonto im Prüfungsjahr laut Kontenstamm nicht verwendet; Mitgliedsbeiträge (Sammeleinzug) ohne Zufallsstichprobe
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1300', 'Sparkonto', 'BA')`;
+  await sql`insert into tco.fikontojahr (konto, jahr, aktiv) values ('1300', ${J}, false)`;
+  await sql`insert into tco.fikonten (konto, name, kennzahl, zufallsstichprobe) values ('8002', 'Mitgliedsbeiträge', null, false)`;
+  // Anfangsbestand der Bank gepflegt (100), Endbestand des Vorjahres weicht ab (90) – die Probe meldet das
+  await sql`insert into tco.fibankab (jahr, konto, anfangsbestand, endbestand) values (${J}, '1200', 100, null), (${J - 1}, '1200', null, 90)`;
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values ('K1', 'Paula', 'Rüfer', '2000-01-01'), ('K2', 'Karl', 'Ontrolle', '2000-01-01')`;
   const b = (nr: string, konto: string, pos: number, tag: string, text: string, soll: number | null, haben: number | null) =>
     sql`insert into tco.fibuchungen (internenr, konto, posnr, jahr, monat, datum, text, betrag, soll, haben)
         values (${nr}, ${konto}, ${pos}, ${J}, ${Number(tag.slice(0, 2))}, ${`${J}-${tag}`}, ${text}, ${soll ?? haben}, ${soll}, ${haben})`;
@@ -52,21 +59,30 @@ before(async () => {
   await b('KP003', '1000', 1, '04-01', 'Barverkauf', 30, null); await b('KP003', '8003', 2, '04-01', 'Barverkauf', null, 30);
   await b('KP004', '1200', 1, '06-15', 'Kleinbetrag', 20, null); await b('KP004', '8003', 2, '06-15', 'Kleinbetrag', null, 20);
   await b('KP005', '1200', 1, '09-30', 'Sandlieferung', null, 900); await b('KP005', '4970', 2, '09-30', 'Sandlieferung', 900, null);
+  await b('KP006', '1200', 1, '07-01', 'Sammeleinzug Beiträge', 50, null); await b('KP006', '8002', 2, '07-01', 'Sammeleinzug Beiträge', null, 50);
 });
 after(async () => { await app?.close(); await sql.end(); });
 
-test('Prüfung anlegen: je Jahr eine, Salden der Geldkonten zum 31.12. festgehalten; Rechte', async () => {
+test('Prüfung anlegen: je Jahr eine, Prüfer aus dem Mitgliederstamm, Salden der verwendeten Geldkonten zum 01.01. und 31.12.; Rechte', async () => {
   let r = await admin('GET', KP);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual([r.body.pruefungen, r.body.jahre, r.body.darf_pruefen], [[], [J], true]);
   assert.match((await admin('POST', KP, { jahr: J + 2 })).body.message, /noch nicht begonnen/);
-  r = await admin('POST', KP, { jahr: J, pruefer: '' });
+  assert.match((await admin('POST', KP, { jahr: J, pruefer_adrnr: ['K1', 'GIBTSNICHT'] })).body.message, /nicht gefunden: GIBTSNICHT/);
+  r = await admin('GET', `${KP}/mitglieder?q=rüfer`);
+  assert.deepEqual(r.body.map((m: any) => [m.adrnr, m.name]), [['K1', 'Paula Rüfer']]);
+  r = await admin('POST', KP, { jahr: J, pruefer_adrnr: ['K1'] });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   id = r.body.id;
   assert.match((await admin('POST', KP, { jahr: J })).body.message, /schon eine Kassenprüfung/);
   const d = await lesen();
-  assert.deepEqual(d.bestaende.map((x: any) => [x.konto, x.name, x.saldo_portal, x.saldo_beleg, x.stimmt]), [['1000', 'Kasse', 30, null, null], ['1200', 'Bank', -500.5, null, null]]);
-  assert.deepEqual([d.status, d.belege_im_jahr, d.belege.length, d.fortschritt.bestaende_offen], ['OFFEN', 5, 0, 2]);
+  assert.deepEqual([d.pruefer, d.pruefer_adrnr, d.pruefer_liste], ['Paula Rüfer', ['K1'], [{ adrnr: 'K1', name: 'Paula Rüfer' }]]);
+  // 1300 ist im Kontenstamm für das Jahr nicht verwendet und fehlt
+  assert.deepEqual(d.bestaende.map((x: any) => [x.konto, x.name, x.saldo_anfang, x.bewegung, x.saldo_portal, x.saldo_beleg, x.stimmt, x.endbestand_vorjahr, x.anfang_stimmt]),
+    [['1000', 'Kasse', 0, 30, 30, null, null, null, null], ['1200', 'Bank', 100, -450.5, -350.5, null, null, 90, false]]);
+  assert.deepEqual([d.status, d.belege_im_jahr, d.belege.length, d.fortschritt.bestaende_offen], ['OFFEN', 6, 0, 2]);
+  // Vorschlag für die nächste Prüfung: die Prüfer der letzten
+  assert.deepEqual((await admin('GET', KP)).body.pruefer_vorschlag, [{ adrnr: 'K1', name: 'Paula Rüfer' }]);
   assert.deepEqual((await admin('GET', KP)).body.jahre, [], 'das Jahr hat jetzt eine Prüfung');
 
   // Mitglied ohne Recht sieht nichts
@@ -79,12 +95,15 @@ test('Prüfung anlegen: je Jahr eine, Salden der Geldkonten zum 31.12. festgehal
   assert.equal((await m('POST', `${KP}/${id}/stichprobe`, { groesste: 1, zufall: 1 })).status, 403);
 });
 
-test('Bestände abgleichen: stimmt auf den Cent, Abweichung mit Differenz und Bemerkung', async () => {
-  assert.equal((await admin('PUT', `${KP}/${id}/bestaende/1200`, { saldo_beleg: '-500,50' })).status, 200);
+test('Bestände abgleichen: Haken übernimmt den Endbestand, Abweichung mit Differenz und Bemerkung', async () => {
+  const r = await admin('POST', `${KP}/${id}/bestaende/1200/uebernehmen`, {});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /übernommen/);
+  assert.equal((await admin('POST', `${KP}/${id}/bestaende/1300/uebernehmen`, {})).status, 404);
   assert.equal((await admin('PUT', `${KP}/${id}/bestaende/1000`, { saldo_beleg: 25, bemerkung: 'Kasse gezählt' })).status, 200);
   assert.equal((await admin('PUT', `${KP}/${id}/bestaende/9999`, { saldo_beleg: 1 })).status, 404);
   const d = await lesen();
-  assert.deepEqual(d.bestaende.map((x: any) => [x.konto, x.saldo_beleg, x.stimmt, x.differenz, x.bemerkung]), [['1000', 25, false, -5, 'Kasse gezählt'], ['1200', -500.5, true, 0, null]]);
+  assert.deepEqual(d.bestaende.map((x: any) => [x.konto, x.saldo_beleg, x.stimmt, x.differenz, x.bemerkung]), [['1000', 25, false, -5, 'Kasse gezählt'], ['1200', -350.5, true, 0, null]]);
   assert.deepEqual([d.fortschritt.bestaende_offen, d.fortschritt.bestaende_abweichend], [0, 1]);
 });
 
@@ -93,7 +112,7 @@ test('Stichprobe: größte Beträge und Zufall, Beleg von Hand, nichts doppelt',
   assert.equal(r.status, 400);
   r = await admin('POST', `${KP}/${id}/stichprobe`, { groesste: 2, zufall: 1 });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.match(r.body.text, /3 Belege in die Stichprobe genommen \(5 Belege im Jahr\)/);
+  assert.match(r.body.text, /3 Belege in die Stichprobe genommen \(6 Belege im Jahr, davon 1 ohne Zufallsstichprobe laut Kontenstamm\)/);
   let d = await lesen();
   const gross = (d.belege as Beleg[]).filter((b) => b.grund_text === 'hoher Betrag').map((b) => [b.internenr, b.betrag]).sort();
   assert.deepEqual(gross, [['KP001', 500], ['KP005', -900]]);
@@ -110,14 +129,24 @@ test('Stichprobe: größte Beträge und Zufall, Beleg von Hand, nichts doppelt',
   const hand = (d.belege as Beleg[]).find((b) => b.internenr === fehlt[0])!;
   assert.equal((await admin('DELETE', `${KP}/belege/${hand.id}`)).status, 200);
   assert.equal((await lesen()).belege.length, 3);
+  // Zufall zieht nie den Sammeleinzug (Konto 8002 ohne Zufallsstichprobe) – von Hand geht er
+  r = await admin('POST', `${KP}/${id}/stichprobe`, { groesste: 0, zufall: 10 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  d = await lesen();
+  assert.deepEqual([d.belege.length, (d.belege as Beleg[]).some((b) => b.internenr === 'KP006')], [5, false]);
+  assert.match((await admin('POST', `${KP}/${id}/belege`, { internenr: 'KP006' })).body.text, /in die Stichprobe genommen/);
+  assert.equal((await lesen()).belege.length, 6);
 });
 
 test('Prüfen, Feststellungen, Abschluss nur bei vollständiger Prüfung; danach gesperrt; Bericht als PDF', async () => {
   const vorher = await buchungen();
+  // Prüfer entfernt → Abschluss verlangt sie; dann zwei Prüfer aus dem Mitgliederstamm
+  assert.equal((await admin('PUT', `${KP}/${id}`, { pruefer_adrnr: [], datum: null, bericht: null })).status, 200);
   let r = await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'OHNE', entlastung: true });
   assert.match(r.body.message, /Namen der Kassenprüfer/);
-  assert.equal((await admin('PUT', `${KP}/${id}`, { pruefer: 'P. Rüfer, K. Ontrolle', datum: `${J + 1}-02-01`, bericht: 'Die Belege lagen vollständig vor.' })).status, 200);
+  assert.equal((await admin('PUT', `${KP}/${id}`, { pruefer_adrnr: ['K1', 'K2'], datum: `${J + 1}-02-01`, bericht: 'Die Belege lagen vollständig vor.' })).status, 200);
   assert.match((await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'OHNE', entlastung: true })).body.message, /noch nicht geprüft/);
+  assert.equal((await lesen()).pruefer, 'Paula Rüfer, Karl Ontrolle');
 
   const belege = (await lesen()).belege as Beleg[];
   const [erster, ...rest] = belege;
@@ -169,4 +198,15 @@ test('Funktionstrennung: Buchen bzw. Einziehen und Prüfen in einer Rolle meldet
   assert.equal(trennung.length, 1, JSON.stringify(befunde));
   assert.deepEqual(trennung[0].rollen, ['ALLES']);
   assert.match(trennung[0].text, /buchen und die Kasse selbst prüfen/);
+});
+
+test('Kontenstamm: Eigenschaft „Zufallsstichprobe“ wird angezeigt und gespeichert', async () => {
+  let r = await admin('GET', `/api/m/tco/konten/uebersicht?von=${J - 2}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const zeile = (k: string) => r.body.zeilen.find((z: any) => z.konto === k);
+  assert.deepEqual([zeile('8002').zufallsstichprobe, zeile('8003').zufallsstichprobe], [false, true]);
+  r = await admin('POST', '/api/m/tco/konten/speichern', { zeilen: [{ konto: '8003', name: 'Hallenmiete', kennzahl: '', profitcenter: '', zufallsstichprobe: false, jahre: [] }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.aenderungen, 1);
+  assert.equal((await sql`select zufallsstichprobe from tco.fikonten where konto = '8003'`)[0].zufallsstichprobe, false);
 });

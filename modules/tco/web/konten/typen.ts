@@ -6,6 +6,8 @@ export interface JahrInfo { jahr: number; aktiv: boolean; anz: number; saldo: nu
 
 export interface KontoZeile {
   konto: string; name: string; kennzahl: string; profitcenter: string; gruppe: string;
+  /** Belege mit diesem Konto dürfen in die Zufallsstichprobe der Kassenprüfung */
+  zufallsstichprobe: boolean;
   letzte: string | null; bebucht: boolean; aktAktiv: boolean; jahre: JahrInfo[];
   /** nur in der Oberfläche: noch nicht gespeichertes Konto */
   neu?: boolean;

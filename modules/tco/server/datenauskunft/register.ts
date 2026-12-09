@@ -433,6 +433,14 @@ export const QUELLEN: Quelle[] = [
 
   // ---------------------------------------------------------------- Vereinsleben
   {
+    id: 'kassenpruefer', gruppe: G.verein, titel: 'Kassenprüfungen als Kassenprüfer', tabelle: 'tco.kp_pruefungen', bezug: 'pruefer_adrnr', art: 'adrnr',
+    bedingung: 't.pruefer_adrnr && {ids}', sortierung: 't.jahr',
+    felder: [
+      { spalte: 'jahr', titel: 'Geschäftsjahr' }, { spalte: 'datum', titel: 'Tag der Prüfung', art: 'datum' },
+      { spalte: 'pruefer', titel: 'Kassenprüfer' }, { spalte: 'status', titel: 'Status' },
+    ],
+  },
+  {
     id: 'gruppen', gruppe: G.verein, titel: 'Mitgliedergruppen und Mannschaften', tabelle: 'tco.kal_gruppe_mitglieder', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.kal_gruppen g on g.id = t.gruppe_id', sortierung: 'g.name',
     felder: [{ spalte: 'gruppe', titel: 'Gruppe', sql: 'g.name' }, { spalte: 'rolle', titel: 'Rolle' }, { spalte: 'regel', titel: 'Über Regelwerk zugeordnet', art: 'janein' }],

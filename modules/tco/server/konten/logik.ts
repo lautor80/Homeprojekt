@@ -42,6 +42,8 @@ export interface KontoZeile {
   name: string;
   kennzahl: string;
   profitcenter: string;
+  /** Belege mit diesem Konto dürfen in die Zufallsstichprobe der Kassenprüfung (nein z. B. beim Sammeleinzug der Beiträge) */
+  zufallsstichprobe: boolean;
   gruppe: string;
   /** letzte Buchung (JJJJ-MM-TT) oder null = nie bebucht */
   letzte: string | null;
@@ -60,7 +62,7 @@ const nr = (k: string) => (/^\d+$/.test(k) ? Number(k) : 999999);
 export async function uebersichtLesen(db: Db, von: number): Promise<Uebersicht> {
   const bis = von + JAHRE - 1;
   const aktJahr = new Date().getFullYear();
-  const konten = await db`select konto, coalesce(name, '') as name, coalesce(kennzahl, '') as kennzahl, coalesce(profitcenter, '') as profitcenter from tco.fikonten`;
+  const konten = await db`select konto, coalesce(name, '') as name, coalesce(kennzahl, '') as kennzahl, coalesce(profitcenter, '') as profitcenter, zufallsstichprobe from tco.fikonten`;
   const bu = await db`
     select konto, jahr, count(*)::int as anz, coalesce(sum(coalesce(soll, 0) - coalesce(haben, 0)), 0)::float8 as saldo
       from tco.fibuchungen where jahr between ${von} and ${bis} group by konto, jahr`;
@@ -84,7 +86,7 @@ export async function uebersichtLesen(db: Db, von: number): Promise<Uebersicht> 
         jahre.push({ jahr: j, aktiv: kjMap.get(`${konto}|${j}`) ?? true, anz: b?.anz ?? 0, saldo: runden(b?.saldo ?? 0) });
       }
       return {
-        konto, name: k.name, kennzahl: k.kennzahl, profitcenter: k.profitcenter,
+        konto, name: k.name, kennzahl: k.kennzahl, profitcenter: k.profitcenter, zufallsstichprobe: k.zufallsstichprobe !== false,
         gruppe: kontoGruppe(konto, k.kennzahl || null),
         letzte: lastMap.get(konto) ?? null, bebucht, aktAktiv: aktMap.get(konto) ?? true, jahre,
       };
@@ -99,6 +101,7 @@ export interface KontoEingabe {
   name: string;
   kennzahl: string;
   profitcenter: string;
+  zufallsstichprobe: boolean;
   neu: boolean;
   /** Verwendung je Jahr – nur die Jahre des Fensters, die gesetzt werden sollen */
   jahre: { jahr: number; aktiv: boolean }[];
@@ -123,13 +126,13 @@ export async function speichern(tx: Db, benutzer: string, zeilen: KontoEingabe[]
       if (!/^\d{1,4}$/.test(konto)) throw new BusinessError(`Neues Konto "${konto}": bitte eine Kontonummer mit bis zu 4 Ziffern eingeben.`);
       const [ex] = await tx`select konto from tco.fikonten where konto = ${konto}`;
       if (ex) throw new BusinessError(`Konto ${konto} ist bereits vorhanden.`);
-      await tx`insert into tco.fikonten (konto, name, kennzahl, profitcenter) values (${konto}, ${name}, ${kennzahl}, ${pc})`;
+      await tx`insert into tco.fikonten (konto, name, kennzahl, profitcenter, zufallsstichprobe) values (${konto}, ${name}, ${kennzahl}, ${pc}, ${z.zufallsstichprobe})`;
       neu++;
     } else {
-      const [alt] = await tx`select coalesce(name, '') as name, coalesce(kennzahl, '') as kennzahl, coalesce(profitcenter, '') as profitcenter from tco.fikonten where konto = ${konto}`;
+      const [alt] = await tx`select coalesce(name, '') as name, coalesce(kennzahl, '') as kennzahl, coalesce(profitcenter, '') as profitcenter, zufallsstichprobe from tco.fikonten where konto = ${konto}`;
       if (!alt) throw new BusinessError(`Konto ${konto} ist nicht vorhanden.`);
-      if (alt.name !== name || alt.kennzahl !== kennzahl || alt.profitcenter !== pc) {
-        await tx`update tco.fikonten set name = ${name}, kennzahl = ${kennzahl}, profitcenter = ${pc} where konto = ${konto}`;
+      if (alt.name !== name || alt.kennzahl !== kennzahl || alt.profitcenter !== pc || alt.zufallsstichprobe !== z.zufallsstichprobe) {
+        await tx`update tco.fikonten set name = ${name}, kennzahl = ${kennzahl}, profitcenter = ${pc}, zufallsstichprobe = ${z.zufallsstichprobe} where konto = ${konto}`;
         aenderungen++;
       }
     }

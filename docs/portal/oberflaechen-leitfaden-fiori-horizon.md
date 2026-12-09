@@ -7,7 +7,7 @@ sondern diese Bausteine verwenden:
 
 | Baustein | Zweck (Fiori-Entsprechung) |
 |---|---|
-| `AppPage` | Seitenrahmen (Dynamic Page): Titel, Untertitel, Aktionen rechts, einklappbarer Kopfbereich, Fußleiste. Nur ein Rollbereich: Steht ein `TabContainer` direkt im Inhalt, enden die Reiter am Rand und rollen innen, die Seite nicht (ab 901 px Breite und 34 rem Höhe; darunter rollt die Seite). Die saisonale Leiste erzeugt keinen eigenen Rollbalken – Test `server/test/ein_rollbereich.test.ts` |
+| `AppPage` | Seitenrahmen (Dynamic Page): Titel, Untertitel, Aktionen rechts, einklappbarer Kopfbereich, Fußleiste. Nur ein Rollbereich: Steht ein `TabContainer` direkt im Inhalt, enden die Reiter am Rand und rollen innen, die Seite nicht (ab 901 px Breite und 34 rem Höhe; darunter rollt die Seite). Tabellen in solchen Reitern (`portal-tabrahmen`, `hh-roll`) haben dort keinen eigenen Höhenrahmen – der Reiter rollt in beide Richtungen, die Kopfzeile bleibt stehen. Die saisonale Leiste erzeugt keinen eigenen Rollbalken – Test `server/test/ein_rollbereich.test.ts` |
 | `Filters` / `Filter` / `HeaderKpi` | Filterzeile im Kopfbereich (Filter Bar) mit Beschriftung über dem Feld; Kennzahl rechts. Felder (Select, Input, Datum) füllen genau die `width` ihres Filters, Checkboxen fluchten links mit der Beschriftung |
 | `MasterDetail` | Liste links (bleibt beim Scrollen stehen), Objekt rechts; auf dem Handy eine Spalte mit „Zur Liste“ (Flexible Column Layout) |
 | `ObjectHeader` | Objektkopf: Avatar/Initialen, Titel, Untertitel, Statuszeile (`ObjectStatus`), Aktionen, Attribute (Object Page Header) |
