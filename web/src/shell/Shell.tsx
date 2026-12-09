@@ -24,6 +24,7 @@ import { AblageProvider } from '../ablage';
 import { pushAuffrischen } from '../push';
 import { PushDialog } from './PushDialog';
 import { NeuigkeitenDialog } from './NeuigkeitenDialog';
+import { glockeMarkieren } from './glocke';
 import { HilfeProvider, useHilfe } from '../hilfeKontext';
 import { appsAusNav, type HilfeVideo } from '../hilfe';
 import { VideoDialog } from '../components/HilfeVideos';
@@ -81,6 +82,9 @@ export function Shell() {
   const [neuOpen, setNeuOpen] = useState(false);
   const hilfe = useHilfe();
   const neuAnzahl = hilfe?.neu.length ?? 0;
+  // ungelesene Neuigkeiten: Glocke leuchtet rot (glocke.ts)
+  const shellbarRef = useRef<HTMLElement | null>(null);
+  useEffect(() => glockeMarkieren(shellbarRef.current, neuAnzahl > 0), [neuAnzahl]);
   // Hilfe immer erreichbar (Fragezeichen in der Kopfzeile): Hilfe zur geöffneten App, sonst die App „Hilfe und Videos“
   const [hilfeOffen, setHilfeOffen] = useState<HilfeVideo[] | null>(null);
   const hilfeHier = hilfe?.videosZurSeite(location.pathname) ?? [];
@@ -169,6 +173,7 @@ export function Shell() {
         style={{ height: '100%' }}
         header={
           <ShellBar
+            ref={(el) => { shellbarRef.current = el as HTMLElement | null; glockeMarkieren(shellbarRef.current, neuAnzahl > 0); }}
             primaryTitle={kopfTitel}
             branding={
               <ShellBarBranding onClick={() => navigate('/')} logo={(

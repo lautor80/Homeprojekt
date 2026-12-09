@@ -4,7 +4,7 @@ import { FussLeiste } from '../components/DialogFuss';
 import { VideoDialog } from '../components/HilfeVideos';
 import { useHilfe } from '../hilfeKontext';
 import { datumLang } from '../versionen';
-import type { Neuigkeit } from '../hilfe';
+import { neuigkeitPdfUrl, type Neuigkeit } from '../hilfe';
 import { DIALOG_BREITE } from '../geraet';
 
 /**
@@ -51,10 +51,11 @@ export function NeuigkeitZeile({ n, neu, hatVideo, onApp, onVideo }: {
         <Text className="portal-muted">{datumLang(n.datum)}{n.modul ? ` · ${n.modul}` : ''}</Text>
       </div>
       {n.text && <Text style={{ display: 'block', whiteSpace: 'pre-line', marginTop: '0.15rem' }}>{n.text}</Text>}
-      {(n.pfad || hatVideo) && (
+      {(n.pfad || hatVideo || n.pdf) && (
         <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem' }}>
           {n.pfad && <Link onClick={(e) => { e.preventDefault(); onApp(n.pfad); }}>App öffnen</Link>}
           {hatVideo && <Link onClick={(e) => { e.preventDefault(); onVideo(); }}>Video ansehen</Link>}
+          {n.pdf && n.id && <Link href={neuigkeitPdfUrl(n.id)} target="_blank">PDF öffnen</Link>}
         </div>
       )}
     </li>

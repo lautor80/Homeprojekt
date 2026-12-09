@@ -19,6 +19,8 @@ export interface HilfeVideo {
 }
 export interface NeuigkeitGespeichert {
   id: number; schluessel: string | null; titel: string; text: string; pfad: string; datum: string; ausgeblendet: boolean;
+  /** angehängtes PDF (nur eigene Neuigkeiten) */
+  pdf?: boolean; pdf_name?: string; pdf_groesse?: number;
 }
 export interface HilfeDaten { videos: HilfeVideo[]; neuigkeiten: NeuigkeitGespeichert[]; gelesen: string[] }
 
@@ -36,7 +38,12 @@ export interface Neuigkeit {
   datum: string;
   modul?: string;
   ausgeblendet: boolean;
+  /** eigene Neuigkeit mit angehängtem PDF (neuigkeitPdfUrl) */
+  pdf?: boolean;
 }
+
+/** PDF einer eigenen Neuigkeit (öffnet im neuen Tab) */
+export const neuigkeitPdfUrl = (id: number) => `/api/hilfe/neuigkeiten/${id}/pdf`;
 
 export interface AppEintrag { pfad: string; text: string; gruppe: string }
 
@@ -107,7 +114,7 @@ export function neuigkeitenBilden(versionen: Version[], gespeichert: NeuigkeitGe
   }
   for (const g of gespeichert) {
     if (g.schluessel) continue;
-    out.push({ schluessel: `eigen:${g.id}`, art: 'eigen', id: g.id, titel: g.titel, text: g.text, pfad: g.pfad, datum: g.datum, ausgeblendet: g.ausgeblendet });
+    out.push({ schluessel: `eigen:${g.id}`, art: 'eigen', id: g.id, titel: g.titel, text: g.text, pfad: g.pfad, datum: g.datum, ausgeblendet: g.ausgeblendet, pdf: !!g.pdf });
   }
   return out
     .filter((n) => sieht(n.pfad) && (mitAusgeblendeten || !n.ausgeblendet))

@@ -32,12 +32,9 @@ export function HomePage() {
   const kachel = (e: NavEntry): HomeTile => ({ ...extra.get(e.path!), text: e.text, icon: e.icon ?? extra.get(e.path!)?.icon ?? 'action', path: e.path! });
 
   const nav = navAufbauen(modules, can, an).filter((e) => e.path !== '/');
-  // Einträge ohne Bereich (Stufe 1 direkt mit Ziel) in einem Bereich „Allgemein“ sammeln
-  const lose = nav.filter((e) => !e.children && e.path);
-  const bereiche = [
-    ...(lose.length ? [{ text: 'Allgemein', icon: 'home', children: lose } as NavEntry] : []),
-    ...nav.filter((e) => e.children?.length),
-  ];
+  // nur Bereiche mit Apps; lose Einträge der Stufe 1 (z. B. „Hilfe und Videos“) bekommen keinen eigenen Bereich „Allgemein“ mehr
+  // (Wunsch Torsten 09.12.2026) – die Hilfe steht im Band oben und am Fragezeichen der Kopfzeile
+  const bereiche = nav.filter((e) => e.children?.length);
 
   const heute = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const vorname = me.user.vorname || me.user.displayName.split(/\s+/)[0] || me.user.displayName;

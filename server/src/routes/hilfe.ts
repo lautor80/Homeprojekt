@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { change, requireAuth } from '../auth.js';
 import { sql } from '../db.js';
@@ -45,6 +45,21 @@ export function bereich(range: string | undefined, groesse: number): { von: numb
   return { von, bis };
 }
 
+/** hochgeladenes PDF prüfen (Rumpf = das PDF, Content-Type application/pdf) – für Anleitungen und Neuigkeiten */
+function pdfAusRumpf(req: FastifyRequest, standardName: string, wofuer: string): { datei: Buffer; name: string } {
+  const datei = req.body;
+  if (!Buffer.isBuffer(datei) || datei.subarray(0, 5).toString('latin1') !== '%PDF-') throw new BusinessError(`Bitte ${wofuer} als PDF hochladen.`);
+  const name = dateinameAusKopf(req.headers['x-dateiname'], standardName).replace(/[^\w.\- ()äöüÄÖÜß]/g, '_').slice(0, 200);
+  return { datei, name };
+}
+
+/** PDF im Browser öffnen (inline, mit Dateinamen) */
+function pdfSenden(reply: FastifyReply, inhalt: Uint8Array, name: string) {
+  return reply.type('application/pdf').header('cache-control', 'private, max-age=3600')
+    .header('content-disposition', `inline; filename="${name.replace(/[^\w.\- ()]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`)
+    .send(Buffer.from(inhalt));
+}
+
 export async function hilfeRoutes(app: FastifyInstance) {
   const angemeldet = { preHandler: requireAuth() };
   const pflegen = { preHandler: requireAuth(P_HILFE.pflegen) };
@@ -59,12 +74,13 @@ export async function hilfeRoutes(app: FastifyInstance) {
       sql`select id, titel, beschreibung, pfade, reihenfolge, dateiname, groesse, (inhalt is not null) as datei,
                  (anleitung is not null) as pdf, anleitung_name, anleitung_groesse, geaendert_am
             from core.hilfe_videos order by reihenfolge, titel`,
-      sql`select id, schluessel, titel, text, pfad, to_char(datum, 'YYYY-MM-DD') as datum, ausgeblendet from core.neuigkeiten order by datum desc, id desc`,
+      sql`select id, schluessel, titel, text, pfad, to_char(datum, 'YYYY-MM-DD') as datum, ausgeblendet,
+                 (pdf is not null) as pdf, pdf_name, pdf_groesse from core.neuigkeiten order by datum desc, id desc`,
       sql`select schluessel from core.neuigkeiten_gelesen where user_id = ${req.user!.id}`,
     ]);
     return {
       videos: videos.map((v) => ({ ...v, id: Number(v.id), groesse: Number(v.groesse), anleitung_groesse: Number(v.anleitung_groesse) })),
-      neuigkeiten: neuigkeiten.map((n) => ({ ...n, id: Number(n.id) })),
+      neuigkeiten: neuigkeiten.map((n) => ({ ...n, id: Number(n.id), pdf_groesse: Number(n.pdf_groesse) })),
       gelesen: gelesen.map((g) => g.schluessel as string),
     };
   });
@@ -126,18 +142,13 @@ export async function hilfeRoutes(app: FastifyInstance) {
     const { id: vid } = id.parse(req.params);
     const [a] = await sql`select anleitung, anleitung_name from core.hilfe_videos where id = ${vid} and anleitung is not null`;
     if (!a) throw new BusinessError('Anleitung nicht gefunden.', 404);
-    const name = (a.anleitung_name as string) || 'Anleitung.pdf';
-    return reply.type('application/pdf').header('cache-control', 'private, max-age=3600')
-      .header('content-disposition', `inline; filename="${name.replace(/[^\w.\- ()]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`)
-      .send(Buffer.from(a.anleitung as Uint8Array));
+    return pdfSenden(reply, a.anleitung as Uint8Array, (a.anleitung_name as string) || 'Anleitung.pdf');
   });
 
   /** PDF hochladen (Rumpf = das PDF, Content-Type application/pdf); ersetzt eine vorhandene Anleitung */
   app.put('/api/hilfe/videos/:id/anleitung', { ...pflegen, bodyLimit: ANLEITUNG_MAX }, async (req) => {
     const { id: vid } = id.parse(req.params);
-    const datei = req.body;
-    if (!Buffer.isBuffer(datei) || datei.subarray(0, 5).toString('latin1') !== '%PDF-') throw new BusinessError('Bitte die Anleitung als PDF hochladen.');
-    const name = dateinameAusKopf(req.headers['x-dateiname'], 'Anleitung.pdf').replace(/[^\w.\- ()äöüÄÖÜß]/g, '_').slice(0, 200);
+    const { datei, name } = pdfAusRumpf(req, 'Anleitung.pdf', 'die Anleitung');
     const n = await change(req, (tx) => tx`update core.hilfe_videos set anleitung = ${datei}, anleitung_groesse = ${datei.length}, anleitung_name = ${name},
                                              geaendert_am = now() where id = ${vid}`,
     { action: 'HILFE_VIDEO', reason: `Anleitung ${name}` });
@@ -194,6 +205,31 @@ export async function hilfeRoutes(app: FastifyInstance) {
     const { id: nid } = id.parse(req.params);
     await change(req, (tx) => tx`delete from core.neuigkeiten where id = ${nid}`, { action: 'NEUIGKEIT', reason: `löschen ${nid}` });
     return { text: 'Neuigkeit gelöscht.' };
+  });
+
+  /** PDF zur Neuigkeit (z. B. Infoblatt): öffnen, hochladen (ersetzt ein vorhandenes), entfernen */
+  app.get('/api/hilfe/neuigkeiten/:id/pdf', angemeldet, async (req, reply) => {
+    const { id: nid } = id.parse(req.params);
+    const [a] = await sql`select pdf, pdf_name from core.neuigkeiten where id = ${nid} and pdf is not null`;
+    if (!a) throw new BusinessError('PDF nicht gefunden.', 404);
+    return pdfSenden(reply, a.pdf as Uint8Array, (a.pdf_name as string) || 'Neuigkeit.pdf');
+  });
+
+  app.put('/api/hilfe/neuigkeiten/:id/pdf', { ...pflegen, bodyLimit: ANLEITUNG_MAX }, async (req) => {
+    const { id: nid } = id.parse(req.params);
+    const { datei, name } = pdfAusRumpf(req, 'Neuigkeit.pdf', 'die Datei');
+    const n = await change(req, (tx) => tx`update core.neuigkeiten set pdf = ${datei}, pdf_groesse = ${datei.length}, pdf_name = ${name},
+                                             geaendert_am = now() where id = ${nid} and schluessel is null`,
+    { action: 'NEUIGKEIT', reason: `PDF ${name}` });
+    if (!n.count) throw new BusinessError('Neuigkeit nicht gefunden.', 404);
+    return { text: 'PDF hochgeladen.' };
+  });
+
+  app.delete('/api/hilfe/neuigkeiten/:id/pdf', pflegen, async (req) => {
+    const { id: nid } = id.parse(req.params);
+    await change(req, (tx) => tx`update core.neuigkeiten set pdf = null, pdf_groesse = 0, pdf_name = '', geaendert_am = now() where id = ${nid}`,
+    { action: 'NEUIGKEIT', reason: `PDF entfernt ${nid}` });
+    return { text: 'PDF entfernt.' };
   });
 
   /** automatisch erkannte neue App: eigener Text in Alltagssprache oder ausblenden (leerer Text und sichtbar = wieder automatisch) */
