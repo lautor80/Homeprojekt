@@ -156,6 +156,8 @@
 
 /* Diagramme */
 .portal-chart { display: block; width: 100%; height: auto; }
+/* Messrahmen: das Diagramm wird in dieser Breite gezeichnet; unter 300 px rollt es seitlich statt zu schrumpfen */
+.portal-chart-mess { width: 100%; overflow-x: auto; }
 .portal-chartbox { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; }
 .portal-chartbox__sel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 
@@ -167,22 +169,6 @@
   gap: 0.5rem 1rem;
 }
 .portal-dash__head-right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-
-/* Tabelle im Detail-Popup – der Kopf steht über den Rahmen .portal-tabrahmen fest (styles.css) */
-.portal-dash__table { width: 100%; border-collapse: collapse; font-size: var(--sapFontSize); color: var(--sapTextColor); }
-.portal-dash__table th {
-  padding: 0.5rem 0.5rem;
-  font-weight: 400;
-  color: var(--sapContent_LabelColor);
-  background: var(--sapList_HeaderBackground, var(--sapGroup_ContentBackground, #fff));
-  border-bottom: 1px solid var(--sapList_BorderColor);
-  white-space: nowrap;
-}
-.portal-dash__table td { padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--sapList_BorderColor); vertical-align: middle; }
-.portal-dash__row td:first-child { border-left: 0.25rem solid transparent; }
-.portal-dash__row--Positive td:first-child { border-left-color: var(--sapPositiveColor); }
-.portal-dash__row--Negative td:first-child { border-left-color: var(--sapNegativeColor); }
-.portal-dash__row--Critical td:first-child { border-left-color: var(--sapCriticalColor); }
 
 /* Arbeitsvorrat: Stilregeln stehen im Kern (web/src/styles.css) – der Baustein gehört seit #232 (V2) zur Startseite */
 

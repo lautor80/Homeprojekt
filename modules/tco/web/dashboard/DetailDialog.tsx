@@ -11,6 +11,8 @@ import { dat } from '../util';
 import { DASH, type Detail } from './typen';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { DIALOG_BREITE } from '@core/geraet';
+import { ResponsiveTable } from '@core/components/ResponsiveTable';
+import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 
 interface Props {
   kpiKey: string;
@@ -23,7 +25,8 @@ interface Props {
 }
 
 /**
- * Detail-Popup einer Kennzahl (Port von render_detail_popup): Tabelle mit Statusfarbe je Zeile,
+ * Detail-Popup einer Kennzahl (Port von render_detail_popup): gemeinsame Tabelle (ResponsiveTable – Sortieren/Filtern, Karten auf
+ * dem Handy) mit Statusfarbe je Zeile,
  * beim Beitragsstufenwechsel zusätzlich Stichtag, Auswahl der neuen Beitragsstufe je Zeile und „Ausgewählte wechseln“.
  */
 export function DetailDialog({ kpiKey, jahr, edit, ziel, onClose }: Props) {
@@ -59,6 +62,22 @@ export function DetailDialog({ kpiKey, jahr, edit, ziel, onClose }: Props) {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
+  // Spalten aus dem Kopf der Detailliste: erste zwei links, die übrigen rechtsbündig; die letzte zeigt den Status farbig
+  const spalten: AnalyticalTableColumnDefinition[] = (d?.head ?? []).map((h, i, alle) => ({
+    Header: h, accessor: `c${i}`, id: `c${i}`, hAlign: i <= 1 ? 'Begin' : 'End', minWidth: i === 0 ? 180 : 90,
+    ...(i === alle.length - 1 ? { Cell: ({ row }: Cell) => <ObjectStatus state={row.original.state}>{row.original[`c${i}`]}</ObjectStatus> } : {}),
+  }));
+  if (bsw) {
+    spalten.push({
+      Header: 'Neue Beitragsstufe', id: 'stufe', accessor: 'k', minWidth: 220, disableSortBy: true, disableFilters: true,
+      Cell: ({ row }: Cell) => (
+        <AuswahlBox wert={sel[row.original.k]} placeholder="Beitragsstufe wählen" style={{ width: '100%' }} disabled={!edit}
+                    eintraege={(d?.stufen ?? []).map((x) => ({ key: x.key, text: x.text }))} onWaehle={(x) => setSel((v) => ({ ...v, [row.original.k]: x ?? '' }))} />
+      ),
+    });
+  }
+  const zeilen = (d?.zeilen ?? []).map((z) => ({ ...Object.fromEntries(z.cols.map((c, i) => [`c${i}`, c])), state: z.state, k: `${z.adrnr}|${z.vertragnr}` }));
+
   const ab = /^\d{4}-\d{2}-\d{2}$/.test(stichtag) ? new Date(`${stichtag}T12:00:00Z`) : null;
   if (ab) ab.setUTCDate(ab.getUTCDate() + 1);
 
@@ -82,36 +101,10 @@ export function DetailDialog({ kpiKey, jahr, edit, ziel, onClose }: Props) {
             </div>
           )}
           {d.zeilen.length > 0 && (
-            <div className="portal-tabrahmen">
-              <table className="portal-dash__table">
-                <thead>
-                  <tr>
-                    {d.head.map((h, i) => <th key={i} style={{ textAlign: i <= 1 ? 'left' : 'right' }}>{h}</th>)}
-                    {bsw && <th style={{ textAlign: 'left', width: '18rem' }}>Neue Beitragsstufe</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.zeilen.map((z, zi) => {
-                    const k = `${z.adrnr}|${z.vertragnr}`;
-                    return (
-                      <tr key={zi} className={`portal-dash__row portal-dash__row--${z.state}`}>
-                        {z.cols.map((c, ci) => (
-                          <td key={ci} style={{ textAlign: ci <= 1 ? 'left' : 'right' }}>
-                            {ci === z.cols.length - 1 ? <ObjectStatus state={z.state}>{c}</ObjectStatus> : c}
-                          </td>
-                        ))}
-                        {bsw && (
-                          <td>
-                            <AuswahlBox wert={sel[k]} placeholder="Beitragsstufe wählen" style={{ width: '100%' }} disabled={!edit}
-                                        eintraege={(d.stufen ?? []).map((s) => ({ key: s.key, text: s.text }))} onWaehle={(x) => setSel({ ...sel, [k]: x ?? '' })} />
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            // gemeinsame Tabelle: Sortieren und Filtern im Spaltenkopf, auf Handy und Tablet als Karten
+            <ResponsiveTable columns={spalten} data={zeilen} ansichtId={`uebersicht-detail-${kpiKey}`} titelSpalten={1}
+                             withRowHighlight highlightField="state" visibleRows={Math.min(15, zeilen.length)}
+                             hervorheben={(r) => r.c0 === 'Gesamt'} />
           )}
         </div>
       )}

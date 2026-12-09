@@ -63,6 +63,13 @@ Hallenwart nur *Halle* freigeben, ohne dass er Kontostände sieht. Der **Beitrag
   stehen, bis die neue da ist.
 - Jeder Endpunkt prüft das Recht seines Bereichs (403 sonst), ebenso `GET /dashboard/detail/:key`.
 
+## Darstellung auf allen Geräten
+
+- **Diagramme** werden in der gemessenen Breite gezeichnet (gemeinsame Bausteine, siehe [Diagramme](../portal/diagramme.md)):
+  auf dem Handy bleibt die Schrift lesbar, Legende und Titel brechen um, die Achse beschriftet nur jede n-te Stelle.
+- **Detail-Popups** nutzen die gemeinsame Tabelle (`ResponsiveTable`): Sortieren und Filtern im Spaltenkopf, Statusfarbe je Zeile,
+  auf Handy und Tablet als Karten – beim Beitragsstufenwechsel mit der Auswahl der neuen Beitragsstufe in jeder Karte.
+
 ## Bereiche und Diagramme
 
 **Mitglieder:** Kacheln Mitglieder gesamt, Eintritte, Austritte, Beitragsstufenwechsel (Detail mit Stichtag, neuer Beitragsstufe je
