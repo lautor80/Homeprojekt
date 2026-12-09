@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bausteinDazu, bereichErlaubt, cockpitSchema, darfAendern, darfSehen, kopieName, MAX_BAUSTEINE, verschieben, type Baustein,
+  bausteinDazu, bereichErlaubt, cockpitSchema, darfAendern, darfSehen, kopieName, MAX_BAUSTEINE, standardBausteine, verschieben, type Baustein,
 } from '../../modules/tco/server/cockpit/modell.js';
 
 test('Cockpits: Bereiche der Vereinsübersicht über ihr Bereichsrecht, Eigene Werte prüfen selbst', () => {
@@ -54,4 +54,14 @@ test('Cockpits: Name der Kopie', () => {
   assert.equal(kopieName('Jugend', []), 'Jugend (Kopie)');
   assert.equal(kopieName('Jugend', ['Jugend (Kopie)']), 'Jugend (Kopie 2)');
   assert.equal(kopieName('Jugend (Kopie)', ['Jugend (Kopie)']), 'Jugend (Kopie 2)');
+});
+
+test('Standard-Cockpit „Verein“ (B4): Bereiche der Vereinsübersicht nach Recht, stabile Ids, gültiger Aufbau', () => {
+  const alle = standardBausteine(() => true);
+  assert.ok(alle.length > 15);
+  assert.equal(new Set(alle.map((b) => b.id)).size, alle.length);
+  assert.doesNotThrow(() => cockpitSchema.parse({ name: 'Verein', bausteine: alle }));
+  const jugend = standardBausteine((r) => r === 'tco.dashboard:jugend');
+  assert.deepEqual(jugend.map((b) => b.schluessel), ['JUG_MITGL', 'JUG_TRAINING']);
+  assert.deepEqual(standardBausteine(() => false), []);
 });

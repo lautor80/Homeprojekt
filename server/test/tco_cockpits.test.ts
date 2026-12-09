@@ -69,7 +69,14 @@ test('Anlegen, Liste, Inhalte je Baustein; Katalog und Inhalte nach Bereichsrech
   id = r.body.id;
   assert.equal((await admin('POST', C, { name: '', bausteine: [] })).status, 400);
   r = await admin('GET', C);
-  assert.deepEqual(r.body.cockpits.map((c: { name: string; eigen: boolean; darf_aendern: boolean }) => [c.name, c.eigen, c.darf_aendern]), [['Vorstand', true, true]]);
+  assert.deepEqual(r.body.cockpits.map((c: { name: string; eigen: boolean; darf_aendern: boolean }) => [c.name, c.eigen, c.darf_aendern]), [['Verein', false, false], ['Vorstand', true, true]]);
+  // Standard-Cockpit „Verein“ (B4): alle Bereiche, nicht änderbar
+  const std = r.body.cockpits[0];
+  assert.equal(std.id, 0);
+  assert.ok(std.standard);
+  assert.ok(std.bausteine.some((b: { schluessel: string }) => b.schluessel === 'FIN_KOMBI'));
+  assert.equal((await admin('GET', `${C}/0`)).body.name, 'Verein');
+  assert.equal((await admin('PUT', `${C}/0`, { name: 'x', bausteine: [] })).status, 400);
 
   r = await admin('POST', `${C}/inhalt`, { jahr: 2094, bausteine });
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -92,7 +99,13 @@ test('Anlegen, Liste, Inhalte je Baustein; Katalog und Inhalte nach Bereichsrech
   assert.ok(r.body.bausteine[1].diagramm);
   assert.match(r.body.bausteine[2].hinweis, /Finanzen.*tco\.dashboard:finanzen/);
   r = await jw('GET', C);
-  assert.deepEqual(r.body.cockpits.map((c: { name: string; darf_aendern: boolean }) => [c.name, c.darf_aendern]), [['Vorstand', false]]);
+  assert.deepEqual(r.body.cockpits.map((c: { name: string; darf_aendern: boolean }) => [c.name, c.darf_aendern]), [['Verein', false], ['Vorstand', false]]);
+  // im Standard-Cockpit nur der Bereich Mitglieder
+  assert.ok(r.body.cockpits[0].bausteine.every((b: { schluessel: string }) => b.schluessel.startsWith('MTG_')), JSON.stringify(r.body.cockpits[0].bausteine));
+  // ohne jedes Bereichsrecht kein Standard-Cockpit
+  const leer = await benutzer('ckleer', ['tco.cockpit:display']);
+  assert.deepEqual((await leer('GET', C)).body.cockpits.map((c: { name: string }) => c.name), ['Vorstand']);
+  assert.equal((await leer('GET', `${C}/0`)).status, 403);
   assert.equal((await jw('PUT', `${C}/${id}`, { name: 'x', bausteine: [] })).status, 403);
   assert.equal((await jw('POST', C, { name: 'x', bausteine: [] })).status, 403);
 });

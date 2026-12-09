@@ -88,3 +88,23 @@ export function kopieName(name: string, vorhanden: string[]): string {
     if (!vorhanden.includes(n)) return n.slice(0, 120);
   }
 }
+
+/**
+ * Standard-Cockpit „Verein“ (BI-Stufe B4): die Vereinsübersicht als Cockpit – je Bereich die Kennzahlen und Diagramme,
+ * nur die Bereiche, die der Betrachter sehen darf. Nicht änderbar, aber kopierbar (dann ein eigenes Cockpit).
+ */
+export const STANDARD_ID = 0;
+const STANDARD: { bereich: string; bausteine: [BausteinTyp, string, number][] }[] = [
+  { bereich: 'Mitglieder', bausteine: [['KPI', 'MTG_GESAMT', 1], ['KPI', 'MTG_EINTRITT', 1], ['KPI', 'MTG_AUSTRITT', 1], ['KPI', 'MTG_JUBILAEUM', 1], ['DIAGRAMM', 'MTG_KOMBI', 2], ['DIAGRAMM', 'MTG_JAHRE', 2]] },
+  { bereich: 'Finanzen', bausteine: [['KPI', 'FIN_SALDO', 1], ['KPI', 'FIN_GEWINN', 1], ['KPI', 'FIN_OHNE_BELEG', 1], ['DIAGRAMM', 'FIN_KOMBI', 2], ['DIAGRAMM', 'HH_SOLLIST', 2]] },
+  { bereich: 'Clubhaus', bausteine: [['KPI', 'CLUB_UMSATZ', 1], ['KPI', 'CLUB_FORD', 1], ['KPI', 'CLUB_EINZ', 1], ['DIAGRAMM', 'CLUBHAUS', 2]] },
+  { bereich: 'Jugend', bausteine: [['KPI', 'JUG_MITGL', 1], ['KPI', 'JUG_TRAINING', 1]] },
+  { bereich: 'Halle', bausteine: [['KPI', 'HAL_BELEGUNG', 1], ['KPI', 'HAL_ABR', 1], ['KPI', 'HAL_GUTSCHEIN', 1], ['DIAGRAMM', 'HAL_JAHRE', 2]] },
+  { bereich: 'Portal', bausteine: [['DIAGRAMM', 'BENUTZER', 2]] },
+];
+
+/** Bausteine des Standard-Cockpits für den Betrachter (Ids stabil: „std-<schluessel>“) */
+export function standardBausteine(darf: (recht: string) => boolean): Baustein[] {
+  return STANDARD.filter((b) => bereichErlaubt(b.bereich, darf))
+    .flatMap((b) => b.bausteine.map(([typ, schluessel, breite]) => ({ id: `std-${schluessel.toLowerCase().replace(/_/g, '-')}`, typ, schluessel, breite })));
+}

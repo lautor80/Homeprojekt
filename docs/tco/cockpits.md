@@ -11,3 +11,7 @@ fertig (Menü TC Oberthal → **Cockpits**, `/tco/cockpits`; Rechte `tco.cockpit
 **Server:** `GET /cockpits`, `GET /cockpits/katalog`, `GET/POST/PUT/DELETE /cockpits/:id`, `POST /cockpits/inhalt` (Bausteine berechnen – die Oberfläche lädt Kennzahlen zusammen und jedes Diagramm/jede Tabelle einzeln). Diagramme über `katalogDiagramm` (`praesentation/folien.ts`, dieselbe Darstellung wie in Folien). Gespeichert wird nur der Aufbau (`tco.cockpits`, Änderungsbeleg `COCKPIT`).
 
 Tests `server/test/tco_cockpits_logik.test.ts` (ohne Datenbank) und `server/test/tco_cockpits.test.ts`.
+
+## Standard-Cockpit „Verein“ (BI-Stufe B4)
+
+Die Vereinsübersicht steht in den Cockpits als erstes, festes Cockpit **„Verein“** (Id 0, nicht in der Datenbank): je Bereich die Kennzahlen und Diagramme der Vereinsübersicht – nur die Bereiche, für die der Betrachter das Bereichsrecht hat (ohne jedes Bereichsrecht erscheint es nicht). Es lässt sich nicht ändern, aber **kopieren** („Mein Verein“) und dann frei anpassen. In der Vereinsübersicht führt **Als Cockpit** dorthin; im Cockpit „Verein“ führt **Vereinsübersicht** zurück (dort bleiben Details, Auswahl der Jahre/Konten und der Beitragsstufenwechsel). Aufbau in `standardBausteine` (`modules/tco/server/cockpit/modell.ts`).

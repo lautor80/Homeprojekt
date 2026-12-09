@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, Input, Label, MessageStrip, Option, SegmentedButton, SegmentedButtonItem, Select, Text,
 } from '@ui5/webcomponents-react';
@@ -33,7 +33,9 @@ type Typ = 'KPI' | 'DIAGRAMM' | 'TABELLE';
 interface Baustein { id: string; typ: Typ; schluessel: string; breite: number }
 interface Cockpit {
   id: number; name: string; beschreibung: string; freigabe: 'PRIVAT' | 'ALLE'; bausteine: Baustein[];
-  eigen: boolean; besitzer: string; darf_aendern: boolean; geaendert_am: string; geaendert_von: string | null;
+  eigen: boolean; besitzer: string; darf_aendern: boolean; geaendert_am: string | null; geaendert_von: string | null;
+  /** Standard-Cockpit „Verein“ aus der Vereinsübersicht (Id 0): nicht änderbar, kopierbar */
+  standard?: boolean;
 }
 interface Liste { cockpits: Cockpit[]; darf_pflegen: boolean }
 interface Inhalt { id: string; kpi?: VorschauKpi; diagramm?: VorschauDiagramm; tabelle?: { titel: string; kopf: string[]; zeilen: string[][] }; hinweis?: string }
@@ -159,6 +161,13 @@ export function Cockpits() {
   const [loeschen, setLoeschen] = useState(false);
   const [ueber, setUeber] = useState<number | null>(null);
   const jahr = jahrW.jahr;
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  // Sprung aus der Vereinsübersicht („Als Cockpit“): ?cockpit=0
+  useEffect(() => {
+    const c = params.get('cockpit');
+    if (c !== null && /^\d+$/.test(c)) { setGemerkt({ id: Number(c) }); setParams({}, { replace: true }); }
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const laden = (wahl?: number) => api.get<Liste>(CK).then((l) => {
     setListe(l);
@@ -208,7 +217,7 @@ export function Cockpits() {
   const bearbeiten = (c: Cockpit) => setEntwurf({ id: c.id, name: c.name, beschreibung: c.beschreibung, freigabe: c.freigabe, bausteine: c.bausteine, eigen: c.eigen });
   const kopieren = (c: Cockpit) => {
     const namen = liste?.cockpits.map((x) => x.name) ?? [];
-    const basis = c.name.replace(/ \(Kopie(?: \d+)?\)$/, '');
+    const basis = c.standard ? 'Mein Verein' : c.name.replace(/ \(Kopie(?: \d+)?\)$/, '');
     let n = `${basis} (Kopie)`;
     for (let i = 2; namen.includes(n); i++) n = `${basis} (Kopie ${i})`;
     setEntwurf({ id: null, name: n, beschreibung: c.beschreibung, freigabe: 'PRIVAT', bausteine: c.bausteine.map((b) => ({ ...b, id: neueId() })), eigen: true });
@@ -291,6 +300,7 @@ export function Cockpits() {
     <AppPage title="Cockpits" subtitle={aktiv?.beschreibung || 'Eigene Übersichten aus Kennzahlen, Diagrammen und Tabellen'}
              actions={<>
                {aktiv?.darf_aendern && <Button design="Transparent" icon="edit" onClick={() => bearbeiten(aktiv)}>Bearbeiten</Button>}
+               {aktiv?.standard && can('tco.dashboard:display') && <Button design="Transparent" icon="business-objects-experience" onClick={() => navigate('/tco/uebersicht')}>Vereinsübersicht</Button>}
                {pflegen && aktiv && <Button design="Transparent" icon="copy" onClick={() => kopieren(aktiv)}>Kopieren</Button>}
                {pflegen && <Button design="Emphasized" icon="add" onClick={neu}>Neues Cockpit</Button>}
              </>}>
@@ -316,7 +326,8 @@ export function Cockpits() {
             ))}
           </div>
           <Text className="portal-muted portal-small">
-            {aktiv.freigabe === 'ALLE' ? `Geteilt von ${aktiv.besitzer || 'unbekannt'}` : 'Nur für dich'} · Jeder Baustein zeigt nur, was deine Rechte erlauben.
+            {aktiv.standard ? 'Standard-Cockpit aus der Vereinsübersicht – nur die Bereiche, die du sehen darfst. Zum Anpassen „Kopieren“.'
+              : aktiv.freigabe === 'ALLE' ? `Geteilt von ${aktiv.besitzer || 'unbekannt'}` : 'Nur für dich'} · Jeder Baustein zeigt nur, was deine Rechte erlauben.
           </Text>
         </>
       )}

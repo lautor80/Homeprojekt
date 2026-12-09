@@ -319,8 +319,12 @@ export function Dashboard({ ohneTitel }: { ohneTitel?: boolean } = {}) {
 
 /** Eigene Route /tco/uebersicht: Vereinsübersicht im Seitenrahmen */
 export function DashboardPage() {
+  const can = useCan();
+  const navigate = useNavigate();
   return (
-    <AppPage title="Vereinsübersicht" subtitle="Kennzahlen zu Mitgliedern, Finanzen, Clubhaus, Jugend, Halle und Instandhaltung">
+    <AppPage title="Vereinsübersicht" subtitle="Kennzahlen zu Mitgliedern, Finanzen, Clubhaus, Jugend, Halle und Instandhaltung"
+             // Standard-Cockpit „Verein“ (BI B4): dieselben Kennzahlen frei anordnen und eigene Bausteine dazunehmen
+             actions={can('tco.cockpit:display') ? <Button design="Transparent" icon="kpi-managing-my-area" onClick={() => navigate('/tco/cockpits?cockpit=0')}>Als Cockpit</Button> : undefined}>
       <Dashboard ohneTitel />
     </AppPage>
   );
