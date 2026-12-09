@@ -19,6 +19,8 @@ export const istGv = (a: Art | string | null | undefined) => a === 'GV' || a ===
 export interface Sitzung {
   id: number; nr: string; jahr: number; lfd: number; titel: string; art: Art; art_text: string; reihe: 'VS' | 'GV';
   datum: string; beginn: string | null; ende: string | null; ort: string | null;
+  /** Link zur Online-Teilnahme (z. B. Teams): aus der Veranstaltung, sonst aus der Sitzung */
+  online_link: string | null;
   status: Status; status_text: string; leitung: string | null; protokoll_von: string | null; bemerkung: string | null; importiert: boolean;
   freigegeben_am: string | null; freigegeben_von: string | null; geaendert_am: string; geaendert_von: string | null; event: EventKurz | null;
 }

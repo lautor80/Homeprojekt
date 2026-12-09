@@ -115,6 +115,35 @@ test('Veranstaltung: Termin im Kalender verschoben – die Sitzung zieht mit; Ab
   assert.equal((await call('GET', `${V}/sitzungen/${sid}`)).body.event.id, ev);
 });
 
+test('Online-Teilnahme: Link an der Veranstaltung (auch im Kalender), ohne Veranstaltung an der Sitzung, in der Einladung', async () => {
+  const link = 'https://teams.microsoft.com/l/meetup-join/vs';
+  let d = (await call('GET', `${V}/sitzungen/${sid}`)).body;
+  assert.equal(d.online_link, null);
+  const kopf = { titel: d.titel, art: d.art, datum: d.datum, beginn: d.beginn, ende: d.ende, ort: d.ort };
+  const falsch = await call('PUT', `${V}/sitzungen/${sid}`, { ...kopf, online_link: 'teams' });
+  assert.equal(falsch.status, 400);
+  assert.match(falsch.body.message, /https/);
+  assert.equal((await call('PUT', `${V}/sitzungen/${sid}`, { ...kopf, online_link: link })).status, 200);
+  d = (await call('GET', `${V}/sitzungen/${sid}`)).body;
+  assert.equal(d.online_link, link);
+  const [ev] = await sql`select online_link from tco.kal_events where id = ${d.event.id}`;
+  assert.equal(ev.online_link, link, 'gepflegt an der Veranstaltung');
+  assert.equal((await call('GET', `/api/m/tco/kalender/${d.event.id}`)).body.event.online_link, link, 'im Vereinskalender sichtbar');
+  assert.match((await call('GET', `${V}/sitzungen/${sid}/gv`)).body.einladung.vorschlag.text, /Online teilnehmen: https:\/\/teams/);
+  // Kopfdaten ohne Feld: Link bleibt
+  assert.equal((await call('PUT', `${V}/sitzungen/${sid}`, kopf)).status, 200);
+  assert.equal((await call('GET', `${V}/sitzungen/${sid}`)).body.online_link, link);
+  // lösen: Link bleibt an der Sitzung; wieder verknüpfen
+  const evId = d.event.id;
+  await call('POST', `${V}/sitzungen/${sid}/veranstaltung`, {});
+  d = (await call('GET', `${V}/sitzungen/${sid}`)).body;
+  assert.deepEqual([d.event, d.online_link], [null, link]);
+  assert.equal((await call('PUT', `${V}/sitzungen/${sid}`, { ...kopf, online_link: '' })).status, 200);
+  assert.equal((await call('GET', `${V}/sitzungen/${sid}`)).body.online_link, null);
+  await call('POST', `${V}/sitzungen/${sid}/veranstaltung`, { event_id: evId });
+  assert.equal((await call('GET', `${V}/sitzungen/${sid}`)).body.online_link, link, 'wieder der Link der Veranstaltung');
+});
+
 let top = 0, aufgabe = 0;
 test('Tagesordnung, Beschlüsse mit fortlaufender Nummer, Aufgaben, Gäste, Beschlussfähigkeit', async () => {
   let r = await call('POST', `${V}/sitzungen/${sid}/tops`, { titel: 'Sanierung Platz 4', verantwortlich: 'Platzwart', text: 'Zwei Angebote liegen vor.' });

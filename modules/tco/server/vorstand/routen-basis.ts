@@ -27,6 +27,7 @@ export const anzahl = z.coerce.number().int().min(0).max(999).nullish();
 export const kopfSchema = z.object({
   titel: z.string().trim().min(1, 'Bitte einen Titel angeben.').max(160), art: z.enum(ARTEN).default('VORSTAND'),
   datum, beginn: uhr, ende: uhr, ort: text(120), leitung: text(120), protokoll_von: text(120), bemerkung: text(20_000),
+  online_link: z.string().max(2000).nullish(),
 });
 export const topSchema = z.object({
   titel: z.string().trim().min(1, 'Bitte den Tagesordnungspunkt benennen.').max(200), verantwortlich: text(120), text: text(100_000),

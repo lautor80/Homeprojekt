@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useState } from 'react';
-import { Button, DatePicker, Dialog, Input, Label, MessageStrip, Option, RadioButton, Select, SuggestionItem, Text } from '@ui5/webcomponents-react';
+import { Button, DatePicker, Dialog, Icon, Input, Label, MessageStrip, Option, RadioButton, Select, SuggestionItem, Text } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
@@ -10,7 +10,7 @@ import { FormatEditor } from './FormatText';
 import { DIALOG_BREITE } from '@core/geraet';
 
 /** Bearbeitungsdialoge einer Vorstandssitzung (Kopfdaten, Tagesordnungspunkt, Beschluss/Aufgabe/Info, Gast, Link, Veranstaltung) */
-export type KopfForm = { titel: string; art: Art; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string };
+export type KopfForm = { titel: string; art: Art; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string; online_link: string };
 export type TopForm = { id?: number; titel: string; verantwortlich: string; text: string; status: Top['status'] };
 export type EintragForm = { id?: number; top_id: number; art: Eintrag['art']; text: string; ja: string; nein: string; enthaltung: string; ergebnis: '' | 'ANGENOMMEN' | 'ABGELEHNT'; verantwortlich: string; faellig: string };
 const zahlOderNull = (s: string) => (s.trim() === '' ? null : Number(s));
@@ -45,6 +45,10 @@ export function KopfDialog({ f, setzen, s, namen, busy, sichern, onClose }: Dial
         <FieldBox label="Ort"><Input value={f.ort} readonly={!!s.event} onInput={(e) => setzen({ ...f, ort: e.target.value })} /></FieldBox>
         <FieldBox label="Beginn (HH:MM)"><Input value={f.beginn} maxlength={5} readonly={!!s.event} onInput={(e) => setzen({ ...f, beginn: e.target.value })} /></FieldBox>
         <FieldBox label="Ende (HH:MM)"><Input value={f.ende} maxlength={5} onInput={(e) => setzen({ ...f, ende: e.target.value })} /></FieldBox>
+        <FieldBox label={s.event ? 'Online-Teilnahme (Link, gilt auch für die Veranstaltung im Kalender)' : 'Online-Teilnahme (Link, z. B. Teams-Meeting)'} wide>
+          <Input value={f.online_link} type="URL" icon={<Icon name="video" />} placeholder="https://teams.microsoft.com/…" style={{ width: '100%' }}
+                 onInput={(e) => setzen({ ...f, online_link: e.target.value })} />
+        </FieldBox>
         <FieldBox label="Sitzungsleitung"><Input value={f.leitung} showSuggestions onInput={(e) => setzen({ ...f, leitung: e.target.value })}>{namen.map((n) => <SuggestionItem key={n} text={n} />)}</Input></FieldBox>
         <FieldBox label="Protokoll"><Input value={f.protokoll_von} showSuggestions onInput={(e) => setzen({ ...f, protokoll_von: e.target.value })}>{namen.map((n) => <SuggestionItem key={n} text={n} />)}</Input></FieldBox>
         <FieldBox label="Vorbemerkung" wide><FormatEditor label="Vorbemerkung" rows={3} value={f.bemerkung} onChange={(v) => setzen({ ...f, bemerkung: v })} /></FieldBox>

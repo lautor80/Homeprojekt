@@ -29,12 +29,12 @@ async function sitzungKurz(db: Db, id: number) {
     select s.id, s.art, s.titel, s.jahr, s.lfd, s.reihe, s.status, s.leitung, s.einladung_rs_id, s.checkliste_bezug_id,
            coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum)::text as datum,
            to_char(case when e.id is not null and not e.ganztags then (e.beginn at time zone 'Europe/Berlin')::time else s.beginn end, 'HH24:MI') as beginn,
-           coalesce(e.ort, s.ort) as ort
+           coalesce(e.ort, s.ort) as ort, coalesce(e.online_link, s.online_link) as online_link
       from tco.vs_sitzungen s left join tco.kal_events e on e.id = s.event_id where s.id = ${id}`;
   if (!s) throw new BusinessError('Die Sitzung gibt es nicht (mehr).', 404);
   return {
     id: Number(s.id), art: s.art as Art, titel: s.titel as string, nr: sitzungNr(Number(s.jahr), Number(s.lfd), s.reihe as string), status: s.status as string,
-    leitung: (s.leitung as string) ?? null, datum: s.datum as string, beginn: (s.beginn as string) ?? null, ort: (s.ort as string) ?? null,
+    leitung: (s.leitung as string) ?? null, datum: s.datum as string, beginn: (s.beginn as string) ?? null, ort: (s.ort as string) ?? null, online_link: (s.online_link as string) ?? null,
     einladung_rs_id: s.einladung_rs_id == null ? null : Number(s.einladung_rs_id), checkliste_bezug_id: s.checkliste_bezug_id == null ? null : Number(s.checkliste_bezug_id),
   };
 }

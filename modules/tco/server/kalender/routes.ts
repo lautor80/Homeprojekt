@@ -57,6 +57,8 @@ const eventSchema = z.object({
   begleitung: z.boolean().default(false), teilnehmer_sichtbar: z.boolean().default(true), gruppen: z.array(z.number().int()).default([]), abgesagt: z.boolean().default(false),
   /** Teilnahmegebühr je Person und ihr Erlöskonto; fehlt das Feld ganz (Massenanlage, ältere Aufrufe), bleibt die Gebühr unverändert */
   gebuehr: z.coerce.number().positive('Bitte die Teilnahmegebühr als Betrag angeben.').max(10000).nullish(), gebuehr_konto: z.string().trim().max(20).nullish(),
+  /** Link zur Online-Teilnahme (z. B. Teams); fehlt das Feld, bleibt er unverändert */
+  online_link: z.string().max(2000).nullish(),
 });
 
 /** Nachgerückte per Push aufs Handy benachrichtigen (sie und ihre Familien) */
