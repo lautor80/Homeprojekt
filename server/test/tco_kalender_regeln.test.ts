@@ -35,3 +35,18 @@ test('Teilnahmegebühr: je Person mit Begleitung; gestellt, im Lauf, bezahlt, ab
     ['Dora', 1, 12.5, 'BEZAHLT', 12.5, false], ['Emil', 0, 0, 'ENTFAELLT', 12.5, true],
   ]);
 });
+
+test('Online-Teilnahme: nur https, www. wird ergänzt, leer = kein Link; Dienst aus der Adresse', async () => {
+  const { onlineLinkPruefen, onlineDienst } = await import('../../modules/tco/server/kalender/regeln.js');
+  assert.equal(onlineLinkPruefen(''), null);
+  assert.equal(onlineLinkPruefen('   '), null);
+  assert.equal(onlineLinkPruefen(null), null);
+  assert.equal(onlineLinkPruefen('https://teams.microsoft.com/l/meetup-join/abc'), 'https://teams.microsoft.com/l/meetup-join/abc');
+  assert.equal(onlineLinkPruefen('www.example.org/x'), 'https://www.example.org/x');
+  assert.throws(() => onlineLinkPruefen('http://teams.microsoft.com/x'), /https/);
+  assert.throws(() => onlineLinkPruefen('javascript:alert(1)'), /https/);
+  assert.throws(() => onlineLinkPruefen('Teams'), /https/);
+  assert.equal(onlineDienst('https://teams.microsoft.com/l/meetup-join/abc'), 'Teams-Meeting');
+  assert.equal(onlineDienst('https://us02web.zoom.us/j/1'), 'Zoom-Meeting');
+  assert.equal(onlineDienst('https://example.org/raum'), 'Online-Meeting');
+});

@@ -4,7 +4,31 @@
  *  - Warteliste: Nachrücker in der Reihenfolge der Anmeldung. Wer mit seinen Begleitpersonen nicht mehr hineinpasst, wird
  *    übersprungen und bleibt vorn auf der Liste – so bleibt kein Platz leer, nur weil vorn eine größere Gruppe wartet.
  *  - Teilnahmegebühr: je Person, Begleitpersonen zählen mit. Je Veranstaltung und Mitglied höchstens eine Forderung.
+ *  - Online-Teilnahme: Link (z. B. Teams-Meeting) nur mit https – „www.…“ wird ergänzt; Anzeigename aus dem Dienst.
  */
+import { BusinessError } from '../../../../server/src/errors.js';
+
+/** Link zur Online-Teilnahme prüfen: leer = kein Link; sonst nur https-Adressen (www. wird ergänzt) */
+export function onlineLinkPruefen(link: string | null | undefined): string | null {
+  const t = (link ?? '').trim();
+  if (!t) return null;
+  const mitSchema = /^www\./i.test(t) ? `https://${t}` : t;
+  try {
+    const u = new URL(mitSchema);
+    if (u.protocol === 'https:' && u.hostname.includes('.')) return u.toString();
+  } catch { /* unten */ }
+  throw new BusinessError('Der Link zur Online-Teilnahme muss mit https:// beginnen (z. B. der Link zum Teams-Meeting).');
+}
+
+/** Name des Dienstes für die Anzeige („Teams-Meeting beitreten“) */
+export function onlineDienst(link: string): string {
+  const h = (() => { try { return new URL(link).hostname.toLowerCase(); } catch { return ''; } })();
+  if (h.endsWith('teams.microsoft.com') || h.endsWith('teams.live.com')) return 'Teams-Meeting';
+  if (h.endsWith('zoom.us')) return 'Zoom-Meeting';
+  if (h === 'meet.google.com') return 'Google Meet';
+  if (h.includes('webex')) return 'Webex-Meeting';
+  return 'Online-Meeting';
+}
 
 export interface Wartender { adrnr: string; begleitung: number; wartet_seit: string | null }
 

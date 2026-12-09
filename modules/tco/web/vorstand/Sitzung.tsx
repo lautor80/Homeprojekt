@@ -30,6 +30,7 @@ import { AnwesenheitAbschnitt } from './Anwesenheit';
 import { BeschlussStimmen, SignaturAbschnitt, useSignaturen } from './Signatur';
 import { FolieDialog } from './FolieDialog';
 import { EintragDialog, GastDialog, KopfDialog, LinkDialog, TopDialog, VeranstaltungDialog, type EintragForm, type GastForm, type KopfForm, type LinkForm, type TopForm } from './SitzungDialoge';
+import { OnlineKnopf, OnlineLeiste } from '../kalender/OnlineTeilnahme';
 import { FolieVoransichtDialog, LayoutMini } from '../folien/FolieVoransicht';
 import { downloadText, folienUrl, layoutVon, type FolienDownload } from '../folien/folien';
 import './vorstand.css';
@@ -185,7 +186,7 @@ export function Sitzung() {
   };
   const kopfOeffnen = () => setKopf({
     titel: s.titel, art: s.art, datum: s.datum, beginn: s.beginn ?? '', ende: s.ende ?? '', ort: s.ort ?? '', leitung: s.leitung ?? '',
-    protokoll_von: s.protokoll_von ?? '', bemerkung: s.bemerkung ?? '',
+    protokoll_von: s.protokoll_von ?? '', bemerkung: s.bemerkung ?? '', online_link: s.online_link ?? '',
   });
   const eintragNeu = (t: Top, art: Eintrag['art']) => setEintrag({ top_id: t.id, art, text: '', ja: '', nein: '', enthaltung: '', ergebnis: '', verantwortlich: art === 'AUFGABE' ? t.verantwortlich ?? '' : '', faellig: '' });
   const eintragAendern = (e: Eintrag) => (e.art === 'FOLIE' ? folieAendern(e) : setEintrag({
@@ -205,6 +206,7 @@ export function Sitzung() {
   const aktionen = (
     <>
       <Button icon="nav-back" design="Transparent" onClick={() => navigate('/tco/vorstand')}>Zur Übersicht</Button>
+      {s.online_link && s.status !== 'FREIGEGEBEN' && <OnlineKnopf link={s.online_link} />}
       <Button icon="pdf-attachment" onClick={() => setPdf(`${VS}/sitzungen/${s.id}/pdf`)}>Protokoll (PDF)</Button>
       {darfFolie && (
         <Button icon="ppt-attachment" disabled={busy} tooltip="Alle Folien der Sitzung als PowerPoint herunterladen (Reihenfolge der Tagesordnung, wahlweise mit Deckblatt)"
@@ -257,6 +259,10 @@ export function Sitzung() {
                 </div>
               </div>
             ) : <Empty>Keine Veranstaltung verknüpft – Datum, Zeit und Ort stehen in den Kopfdaten.</Empty>}
+            {s.online_link && s.status !== 'FREIGEGEBEN' && <OnlineLeiste link={s.online_link} />}
+            {!s.online_link && rw && s.status !== 'FREIGEGEBEN' && (
+              <Button design="Transparent" icon="video" onClick={kopfOeffnen}>Link zur Online-Teilnahme (Teams) hinterlegen</Button>
+            )}
           </Section>
 
           {/* ---- Teilnehmer */}

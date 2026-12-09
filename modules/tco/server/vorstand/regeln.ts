@@ -320,7 +320,7 @@ const WOCHENTAG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'F
 export const wochentag = (iso: string) => WOCHENTAG[new Date(`${iso}T12:00:00Z`).getUTCDay()];
 
 /** Vorschlag für Betreff und Text der Einladung (Platzhalter {Anrede}, {Verein} setzt das Rundschreiben je Empfänger ein) */
-export function einladungVorschlag(s: { art: Art; datum: string; beginn: string | null; ort: string | null; titel: string }, tops: string[]): { betreff: string; text: string } {
+export function einladungVorschlag(s: { art: Art; datum: string; beginn: string | null; ort: string | null; titel: string; online_link?: string | null }, tops: string[]): { betreff: string; text: string } {
   const gv = istGv(s.art);
   const was = ART_TEXT[s.art];
   const wann = `${wochentag(s.datum)}, ${datText(s.datum)}${s.beginn ? `, ${s.beginn} Uhr` : ''}`;
@@ -332,6 +332,7 @@ export function einladungVorschlag(s: { art: Art; datum: string; beginn: string 
     '',
     `Termin: ${wann}`,
     ...(s.ort ? [`Ort: ${s.ort}`] : []),
+    ...(s.online_link ? [`Online teilnehmen: ${s.online_link}`] : []),
     '',
     'Tagesordnung:',
     ...tops.map((t, i) => `${i + 1}. ${t}`),

@@ -79,6 +79,9 @@ test('Einladung: Betreff, Termin mit Wochentag, Tagesordnung, Platzhalter', () =
   const v = einladungVorschlag({ art: 'VORSTAND', datum: '2027-01-15', beginn: null, ort: null, titel: 'Vorstandssitzung Januar' }, []);
   assert.equal(v.betreff, 'Einladung: Vorstandssitzung Januar am 15.01.2027');
   assert.doesNotMatch(v.text, /Ort:/);
+  assert.doesNotMatch(v.text, /Online/);
+  const o = einladungVorschlag({ art: 'VORSTAND', datum: '2027-01-15', beginn: '19:30', ort: 'Clubhaus', titel: 'VS', online_link: 'https://teams.microsoft.com/l/x' }, []);
+  assert.match(o.text, /Ort: Clubhaus\nOnline teilnehmen: https:\/\/teams\.microsoft\.com\/l\/x/);
 });
 
 test('Einladungsfrist: nur bei Generalversammlungen, Warnung bei Unterschreitung', () => {

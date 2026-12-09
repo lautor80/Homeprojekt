@@ -11,6 +11,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { stand as checklistenStand } from '../checklisten/logik.js';
 import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { dat, heute } from '../format.js';
+import { onlineLinkPruefen } from '../kalender/regeln.js';
 import type { Db } from '../verein.js';
 import { themenZuordnen, vorschlaegeEinplanen } from './themen.js';
 import { automatischVerketten, verlaufLesen, type VerlaufPunkt } from './verlauf.js';
@@ -109,6 +110,8 @@ export async function vorstandLesen(db: Db, gruppeId: number | null): Promise<Vo
 export interface Sitzung {
   id: number; nr: string; jahr: number; lfd: number; titel: string; art: Art; art_text: string; reihe: Reihe;
   datum: string; beginn: string | null; ende: string | null; ort: string | null;
+  /** Link zur Online-Teilnahme (z. B. Teams): aus der Veranstaltung, sonst aus der Sitzung */
+  online_link: string | null;
   status: Status; status_text: string; leitung: string | null; protokoll_von: string | null; bemerkung: string | null; importiert: boolean;
   freigegeben_am: string | null; freigegeben_von: string | null; geaendert_am: string; geaendert_von: string | null;
   event: { id: number; titel: string; beginn: string; ende: string | null; ort: string | null; abgesagt: boolean; zusagen: number; absagen: number } | null;
@@ -145,7 +148,7 @@ const SITZUNG_SQL = (db: Db) => db`
   coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) as datum,
   to_char(case when e.id is not null and not e.ganztags then (e.beginn at time zone 'Europe/Berlin')::time else s.beginn end, 'HH24:MI') as beginn,
   to_char(case when e.id is not null and e.ende is not null and not e.ganztags then (e.ende at time zone 'Europe/Berlin')::time else s.ende end, 'HH24:MI') as ende,
-  coalesce(e.ort, s.ort) as ort,
+  coalesce(e.ort, s.ort) as ort, coalesce(e.online_link, s.online_link) as online_link,
   e.titel as e_titel, e.beginn as e_beginn, e.ende as e_ende, e.ort as e_ort, e.abgesagt as e_abgesagt,
   (select count(*) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'ZUSAGE')::int as e_zusagen,
   (select count(*) from tco.kal_anmeldungen a where a.event_id = e.id and a.status = 'ABSAGE')::int as e_absagen`;
@@ -154,7 +157,7 @@ function sitzungAus(r: Record<string, unknown>): Sitzung {
   const status = r.status as Status, art = r.art as Art;
   return {
     id: Number(r.id), nr: sitzungNr(Number(r.jahr), Number(r.lfd), r.reihe as string), jahr: Number(r.jahr), lfd: Number(r.lfd), titel: r.titel as string,
-    art, art_text: ART_TEXT[art], reihe: reiheVon(art), datum: r.datum as string, beginn: (r.beginn as string) ?? null, ende: (r.ende as string) ?? null, ort: (r.ort as string) ?? null,
+    art, art_text: ART_TEXT[art], reihe: reiheVon(art), datum: r.datum as string, beginn: (r.beginn as string) ?? null, ende: (r.ende as string) ?? null, ort: (r.ort as string) ?? null, online_link: (r.online_link as string) ?? null,
     status, status_text: STATUS_TEXT[status], leitung: (r.leitung as string) ?? null, protokoll_von: (r.protokoll_von as string) ?? null,
     bemerkung: (r.bemerkung as string) ?? null, importiert: !!r.importiert,
     freigegeben_am: tagZeit(r.freigegeben_am), freigegeben_von: (r.freigegeben_von as string) ?? null,
@@ -375,6 +378,8 @@ export async function rueckmeldungenUebernehmen(tx: Db, sitzungId: number): Prom
 export interface KopfEingabe {
   titel: string; art: Art; datum: string; beginn?: string | null; ende?: string | null; ort?: string | null;
   leitung?: string | null; protokoll_von?: string | null; bemerkung?: string | null;
+  /** Online-Teilnahme: bei verknüpfter Veranstaltung wird der Link dort gepflegt */
+  online_link?: string | null;
 }
 
 /** Veranstaltung im Vereinskalender für die Sitzung anlegen (Kategorie Sitzung, Gruppe Vorstand, An-/Abmeldung) */
@@ -451,6 +456,7 @@ export async function sitzungAnlegen(tx: Db, e: KopfEingabe & { event_id?: numbe
   await nummernOrdnen(tx);
   await vorstandEintragen(tx, id);
   if (eventId) await rueckmeldungenUebernehmen(tx, id);
+  if (e.online_link) await onlineLinkSetzen(tx, id, e.online_link);
   if (e.vorlage !== false) await tagesordnungVorschlagen(tx, id, d.datum, wer, e.art);
   await checklisteAbgleichen(tx, id, wer);
   return id;
@@ -486,8 +492,17 @@ export async function sitzungAendern(tx: Db, id: number, e: KopfEingabe, wer: st
            ort = ${leer(e.ort)}, leitung = ${leer(e.leitung)}, protokoll_von = ${leer(e.protokoll_von)}, bemerkung = ${leer(e.bemerkung)},
            geaendert_am = now(), geaendert_von = ${wer}
      where id = ${id}`;
+  if (e.online_link !== undefined) await onlineLinkSetzen(tx, id, e.online_link);
   await nummernOrdnen(tx);
   await checklisteAbgleichen(tx, id, wer);
+}
+
+/** Link zur Online-Teilnahme: an der verknüpften Veranstaltung (gilt dann auch im Vereinskalender), sonst an der Sitzung */
+export async function onlineLinkSetzen(tx: Db, id: number, link: string | null | undefined) {
+  const url = onlineLinkPruefen(link);
+  const [s] = await tx`select event_id from tco.vs_sitzungen where id = ${id}`;
+  if (s?.event_id) await tx`update tco.kal_events set online_link = ${url} where id = ${s.event_id}`;
+  else await tx`update tco.vs_sitzungen set online_link = ${url} where id = ${id}`;
 }
 
 export async function sitzungLoeschen(tx: Db, id: number) {
@@ -517,10 +532,12 @@ export async function eventSetzen(tx: Db, id: number, o: { event_id?: number | n
       datum = (e.beginn at time zone 'Europe/Berlin')::date,
       beginn = case when e.ganztags then s.beginn else (e.beginn at time zone 'Europe/Berlin')::time end,
       ende = case when e.ende is null or e.ganztags then s.ende else (e.ende at time zone 'Europe/Berlin')::time end,
-      ort = coalesce(e.ort, s.ort)
+      ort = coalesce(e.ort, s.ort), online_link = coalesce(e.online_link, s.online_link)
       from tco.kal_events e
      where s.id = ${id} and e.id = s.event_id`;
   await tx`update tco.vs_sitzungen set event_id = ${eventId}, geaendert_am = now(), geaendert_von = ${wer} where id = ${id}`;
+  // Link der Sitzung an die (neue) Veranstaltung weitergeben, wenn die noch keinen hat – dort wird er ab jetzt gepflegt
+  if (eventId) await tx`update tco.kal_events e set online_link = s.online_link from tco.vs_sitzungen s where s.id = ${id} and e.id = ${eventId} and e.online_link is null`;
   await nummernOrdnen(tx);
   await checklisteAbgleichen(tx, id, wer);
   if (eventId) await rueckmeldungenUebernehmen(tx, id);

@@ -20,6 +20,7 @@ import { TCO } from '../util';
 import { MassenanlageDialog } from './Massenanlage';
 import { NuligaVereineDialog } from './NuligaVereine';
 import { EventTabelle } from './EventTabelle';
+import { OnlineLeiste, OnlineSymbol } from './OnlineTeilnahme';
 import { EinladungDialog, VERANSTALTUNG_PARAM } from './Einladung';
 import { GruppenBaum } from '../gruppen/Gruppen';
 import { Gebuehren, Helferplan } from './Extras';
@@ -41,6 +42,8 @@ interface Ev {
   gruppen: number[]; gruppen_namen: string[]; abgesagt: boolean; erstellt_von: string | null;
   /** Medenspiel aus nuLiga: Meldelisten beider Mannschaften als PDF */
   medenspiel?: boolean;
+  /** Link zur Online-Teilnahme (z. B. Teams-Meeting) */
+  online_link?: string | null;
   /** weitere Personen anmeldbar (Veranstaltung/Arbeitseinsatz immer, sonst nur mit Schalter „Begleitpersonen erfassen“) */
   begleitung_moeglich: boolean;
   zusagen: number; begleitpersonen: number; absagen: number; vielleicht: number;
@@ -266,6 +269,7 @@ function Liste({ d, onOeffnen, onMelden, onFamilie, onKopieren, busy, leer }: {
                     <span className="portal-kal__info">
                       <span>{e.ganztags ? 'ganztags' : `${uhr(e.beginn)}${e.ende ? `–${uhr(e.ende)}` : ''} Uhr`}</span>
                       {e.ort && <span><Icon name="map" className="portal-kal__ico" />{e.ort}</span>}
+                      {e.online_link && <OnlineSymbol />}
                       <span>{d.kategorien[e.kategorie] ?? e.kategorie}</span>
                       {e.gruppen_namen.length > 0 && <span><Icon name="group" className="portal-kal__ico" />{e.gruppen_namen.join(', ')}</span>}
                     </span>
@@ -433,6 +437,7 @@ function DetailDialog({ id, pflege, mitglied, kategorien, onClose, onBearbeiten,
           {e.gruppen_namen.length > 0 && <span><Icon name="group" className="portal-kal__ico" />nur für {e.gruppen_namen.join(', ')}</span>}
           {e.anmeldeschluss && <span><Icon name="lateness" className="portal-kal__ico" />Anmeldeschluss {datum(e.anmeldeschluss)} {uhr(e.anmeldeschluss)}</span>}
         </div>
+        {e.online_link && !e.abgesagt && <OnlineLeiste link={e.online_link} />}
         {e.beschreibung && <div className="portal-kal__beschreibung"><LinkText text={e.beschreibung} /></div>}
         {/* im Inhalt statt in der Fußleiste: dort ist auf dem Handy kein Platz für einen weiteren Knopf */}
         {pflege && !e.abgesagt && (
@@ -534,7 +539,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
     beginn: lokal(e.beginn ?? null), ende: lokal(e.ende ?? null), ganztags: !!e.ganztags, anmeldung: e.anmeldung ?? true,
     anmeldeschluss: lokal(e.anmeldeschluss ?? null), max: e.max_teilnehmer ? String(e.max_teilnehmer) : '', begleitung: !!e.begleitung,
     sichtbar: e.teilnehmer_sichtbar ?? true, gruppen: e.gruppen ?? [], abgesagt: !!e.abgesagt,
-    gebuehr: e.gebuehr ? String(e.gebuehr).replace('.', ',') : '', konto: e.gebuehr_konto ?? '',
+    gebuehr: e.gebuehr ? String(e.gebuehr).replace('.', ',') : '', konto: e.gebuehr_konto ?? '', online: e.online_link ?? '',
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -546,6 +551,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
         ganztags: f.ganztags, anmeldung: f.anmeldung, anmeldeschluss: f.anmeldung ? ausLokal(f.anmeldeschluss) : null, max_teilnehmer: f.max ? Number(f.max) : null,
         begleitung: f.begleitung, teilnehmer_sichtbar: f.sichtbar, gruppen: f.gruppen, abgesagt: f.abgesagt,
         gebuehr: f.anmeldung && f.gebuehr.trim() ? (zahlLesen(f.gebuehr.trim()) ?? 0) : null, gebuehr_konto: f.anmeldung && f.gebuehr.trim() ? f.konto.trim() || null : null,
+        online_link: f.online.trim() || null,
       };
       const r = e.id ? await api.put<{ text: string }>(`${K}/${e.id}`, body) : await api.post<{ text: string }>(K, body);
       onGespeichert(r.text);
@@ -571,6 +577,9 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
           <div><Label>Ende</Label><DateTimePicker value={f.ende} valueFormat="yyyy-MM-dd'T'HH:mm" displayFormat="dd.MM.yyyy HH:mm" style={{ width: '100%' }} onChange={(x) => setF({ ...f, ende: x.detail.value })} /></div>
         </div>
         <CheckBox text="ganztägig" checked={f.ganztags} onChange={(x) => setF({ ...f, ganztags: x.target.checked })} />
+        <Label>Online-Teilnahme (Link, z. B. Teams-Meeting)</Label>
+        <Input value={f.online} type="URL" icon={<Icon name="video" />} placeholder="https://teams.microsoft.com/…" style={{ width: '100%' }}
+               onInput={(x) => setF({ ...f, online: x.target.value })} />
         <Label>Beschreibung</Label>
         <TextArea rows={5} value={f.beschreibung} maxlength={5000} onInput={(x) => setF({ ...f, beschreibung: x.target.value })} placeholder="Ablauf, Kosten, Mitbringen, Ansprechpartner …" />
         <Label>Nur für Gruppen (leer = alle Mitglieder)</Label>
