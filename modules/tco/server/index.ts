@@ -29,7 +29,7 @@ import { beitraegeRoutes, P_BEITRAEGE } from './beitraege/routes.js';
 import { forecastRoutes, P_FORECAST } from './forecast/routes.js';
 import { abschlussRoutes, P_ABSCHLUSS } from './abschluss/routes.js';
 import { kassenpruefungRoutes, P_KP } from './kassenpruefung/routes.js';
-import { dashboardRoutes, P_DASH } from './dashboard/routes.js';
+import { BEREICH_RECHT, BEREICHE, dashboardRoutes, P_DASH } from './dashboard/routes.js';
 import { praesentationRoutes, P_PRAES } from './praesentation/routes.js';
 import { sportRoutes, P_SPORT, P_NA } from './sport/routes.js';
 import { analyseRoutes, P_AN } from './analyse/routes.js';
@@ -243,7 +243,9 @@ const tco: ServerModule = {
   permissions: [
     // Bereiche und Apps in der Reihenfolge des Menüs (modules/tco/web/index.ts) – geprüft in server/test/menue_rollenpflege.test.ts (#232, N6)
     { area: 'Allgemein', app: 'Vereinsübersicht', id: P_DASH.display, text: 'Vereinsübersicht (Dashboard) anzeigen' },
-    { area: 'Allgemein', app: 'Vereinsübersicht', id: P_DASH.edit, text: 'Beitragsstufenwechsel Jugendliche → Erwachsene ausführen' },
+    { area: 'Allgemein', app: 'Vereinsübersicht', id: P_DASH.edit, text: 'Beitragsstufenwechsel Jugendliche → Erwachsene ausführen', requires: [P_DASH.display, BEREICH_RECHT.MITGLIEDER] },
+    // Bereiche der Vereinsübersicht einzeln (Migration 166: alle Rollen mit „Vereinsübersicht anzeigen“ bekommen alle Bereiche)
+    ...BEREICHE.map((b) => ({ area: 'Allgemein', app: 'Vereinsübersicht', id: BEREICH_RECHT[b.key], text: `Vereinsübersicht, Bereich ${b.text}`, requires: [P_DASH.display] })),
     { area: 'Allgemein', app: 'Vereinskalender', id: P_KAL.anmelden, text: 'Vereinskalender anzeigen und sich selbst zu Veranstaltungen an- bzw. abmelden (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Allgemein', app: 'Vereinskalender', id: P_KAL.edit, text: 'Veranstaltungen anlegen, ändern, absagen und löschen, Teilnehmerlisten (CSV), Rückmeldungen für Mitglieder setzen, Einladungen per E-Mail versenden, Gruppen/Mannschaften pflegen' },
     { area: 'Allgemein', app: 'Fanshop', id: 'tco.fanshop:display', text: 'Fanshop: Kachel und Menüpunkt zum Onlineshop des Vereins (externe Seite, öffnet in neuem Tab)' },

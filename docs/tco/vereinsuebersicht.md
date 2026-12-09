@@ -1,17 +1,91 @@
 # Vereinsübersicht
 
-fertig (**Arbeitsvorrat seit #232 V2 auch auf der Startseite**, siehe Abschnitt „Aufbau der Apps“: Am Menüeintrag *Start* steht ein **roter Tag mit der Anzahl**, sobald Aufgaben hinzugekommen sind, die man noch nicht gesehen hat – geprüft beim Start, alle zwei Minuten und beim Zurückkehren ins Fenster; beim Öffnen der Startseite gilt alles als gesehen, in der Vereinsübersicht deren Ausschnitt; gemerkt je Browser. Technik: `web/src/navhinweis.ts`, `web/src/arbeitsvorrat.tsx`, `web/src/arbeitsvorratGesehen.ts`): Dashboard auf der Startseite mit KPI-Kacheln/Cards je Bereich (Mitglieder, Clubhaus, Finanzen, Jugend, Halle, Instandhaltung), Geschäftsjahr, Diagramme (Mitgliederentwicklung – das Jahr des Monatsdiagramms ist über ein Dropdown wählbar, vom ersten Eintritt bis zum laufenden Jahr; das Folgejahr erscheint, sobald dafür Eintritte erfasst sind, `GET /dashboard?mtgJahr=JJJJ`, ohne Auswahl gilt das Geschäftsjahr; auch das Zehnjahresdiagramm zeigt das Folgejahr dann als zusätzliche Säule –, Clubheimerträge, Einnahmen/Ausgaben/Kontostand mit Jahres-/Kontenauswahl, Trainingsstunden je Trainer, Hallenbuchungen Abo/Einzel), Liquidität, Detail-Popups, Beitragsstufenwechsel Jugendliche → Erwachsene mit Bestätigung und Änderungsbeleg
+Kennzahlen des Vereins auf einen Blick: **Mitglieder, Finanzen, Clubhaus, Jugend, Halle, Instandhaltung und Portal-Benutzer**,
+je Bereich Kacheln und Diagramme. Menü *TC Oberthal → Vereinsübersicht* (`/tco/uebersicht`). Code: `modules/tco/web/dashboard/`,
+Server `modules/tco/server/dashboard/`.
+
+## Aufbau (seit Dezember 2026)
+
+- **Kopf:** Geschäftsjahr und *Neu laden*. Darunter die **Sprungleiste** mit allen Bereichen, die man sehen darf – ein Klick
+  springt hin (und klappt einen zugeklappten Bereich auf).
+- **Hinweis auf den Arbeitsvorrat:** Der Arbeitsvorrat steht auf der **Startseite** ([Arbeitsvorrat](arbeitsvorrat.md)). Gibt es
+  offene Aufgaben, zeigt die Vereinsübersicht nur ein Band „n offene Aufgaben im Arbeitsvorrat“, das zur Startseite führt.
+- **Bereiche** als Abschnitte, jeweils **auf- und zuklappbar** (Pfeil rechts in der Titelzeile) und mit *Zur Präsentation*.
+- **Kacheln** für alle Kennzahlen in einer einheitlichen Darstellung (der frühere Umschalter *Kacheln / Cards* und die
+  Mitglieder-Zeilen sind entfallen). Unten rechts zeigt ein Symbol, was ein Klick tut:
+  - **Lupe** – Detail-Popup (z. B. Beitragsstufenwechsel, Offene Hallenstunden, Rohertrag); im Popup führt
+    **„<App> öffnen“** weiter in die App.
+  - **Pfeil** – springt direkt in die App, in der man weiterarbeitet (nur mit deren Recht):
+
+| Kennzahlen | App |
+|---|---|
+| Mitglieder gesamt, Eintritte, Austritte, Beitragsstufenwechsel, Aktive Jugendliche | Mitglieder |
+| Forderungen, Einzahlungen, Rohertrag (Clubhaus) | Clubhausabrechnung |
+| Buchungen ohne Beleg | FI-Belege |
+| Gewinn, Saldo Konten | Einnahmen und Ausgaben |
+| Trainingsstunden | Abrechnung Jugendtraining |
+| Belegungsquote | Platzverwaltung |
+| Offene Hallenstunden | Hallenabrechnung |
+| Offene Schäden, Sicherheitsrisiken, Gesperrte Plätze, Erledigte Schäden | Schadensmeldungen |
+
+- **Beitragsstufenwechsel** ist kritisch (orange), solange Jugendliche umzustellen sind.
+- **Gemerkt im Browser:** dauerhaft die gewählten Geldkonten, die Ansicht *Gesamtstunden / je Trainer*, der Zeitraum der
+  Belegungsquote und welche Bereiche zugeklappt sind; **für die Sitzung** das Geschäftsjahr und die Jahresauswahl der Diagramme
+  (am nächsten Tag ist wieder das laufende Jahr vorbelegt).
+
+## Rechte je Bereich
+
+`tco.dashboard:display` öffnet die App. Was man darin sieht, regelt **je Bereich ein eigenes Leserecht** (Rollenpflege,
+*Allgemein → Vereinsübersicht*):
+
+| Recht | Bereich |
+|---|---|
+| `tco.dashboard:mitglieder` | Mitglieder (Kacheln, Mitgliederentwicklung, Detail Beitragsstufenwechsel) |
+| `tco.dashboard:finanzen` | Finanzen (Gewinn, Buchungen ohne Beleg, Saldo Konten mit Liquidität und Diagramm) |
+| `tco.dashboard:clubhaus` | Clubhaus |
+| `tco.dashboard:jugend` | Jugend |
+| `tco.dashboard:halle` | Halle (auch Einzelbuchungen, Detail Offene Hallenstunden) |
+| `tco.dashboard:instandhaltung` | Instandhaltung |
+| `tco.dashboard:benutzer` | Portal-Benutzer |
+
+**Übergang:** Migration `166_dashboard_bereiche.sql` gibt allen Rollen, die die Vereinsübersicht schon sehen, **alle**
+Bereiche – es ändert sich nichts, bis man eine Rolle einschränkt. So lässt sich z. B. dem Jugendwart nur *Jugend* oder dem
+Hallenwart nur *Halle* freigeben, ohne dass er Kontostände sieht. Der **Beitragsstufenwechsel** braucht zusätzlich
+`tco.dashboard:edit`. Ohne freigegebenen Bereich zeigt die Seite einen Hinweis. Die Präsentationen
+(*Zur Präsentation*, Katalog) haben eigene Rechte (`tco.praesentation:*`).
+
+## Laden
+
+- `GET /dashboard?jahr=&halZeitraum=` liefert nur noch die **Kennzahlen** der erlaubten Bereiche – parallel gerechnet.
+- Die **Diagramme lädt jeder Bereich selbst**: `GET /dashboard/diagramm/MITGLIEDER?jahr=&mtgJahr=`, `…/FINANZEN?jahr=&finJahre=&finKonten=`,
+  `…/CLUBHAUS?jahr=`, `…/JUGEND?jahr=&jugJahre=&jugAnsicht=`, `…/HALLE?jahr=&halJahre=`; dazu wie bisher `…/halle-einzel` und
+  `…/benutzer`. Eine Auswahl in einem Diagramm (Jahre, Konten, Ansicht) lädt nur dieses Diagramm neu; die bisherige Grafik bleibt
+  stehen, bis die neue da ist.
+- Jeder Endpunkt prüft das Recht seines Bereichs (403 sonst), ebenso `GET /dashboard/detail/:key`.
+
+## Bereiche und Diagramme
+
+**Mitglieder:** Kacheln Mitglieder gesamt, Eintritte, Austritte, Beitragsstufenwechsel (Detail mit Stichtag, neuer Beitragsstufe je
+Zeile und *Ausgewählte wechseln*, Änderungsbeleg). Diagramme Mitgliederentwicklung je Monat – das Jahr ist über die Auswahlliste
+wählbar, vom ersten Eintritt bis zum laufenden Jahr; das Folgejahr erscheint, sobald dafür Eintritte erfasst sind, ohne Auswahl gilt
+das Geschäftsjahr – und über zehn Jahre (Folgejahr dann als zusätzliche Säule).
+
+**Finanzen:** Gewinn, Buchungen ohne Beleg und die analytische Card **Saldo Konten** mit Einnahmen/Ausgaben/Kontostand je Monat,
+Auswahl Geschäftsjahre und Geldkonten, Liquidität zum aktuellen Monat.
 
 **Saldo Konten:** **Nicht bezahlte Rechnungen** (#28, gemeinsame Rechnung `modules/tco/server/offeneposten.ts`): offene Rechnungen zum Stichtag aus Halle (gedruckt/versendet/teilbezahlt, Rest nach Teilzahlungen; bezahlte bis zum Zahltag), Verzehr (gestellte Abrechnungen und offene Gastbelege, ohne die per Lastschrift im Beitragslauf eingezogenen) und Beitragsläufen (bis zur Verbuchung in FI); „In Bearbeitung“ und „Forderung ausgefallen“ zählen nicht. Sie gehen in die Liquidität ein (Geldkonten + Forderungen Clubhaus + offene Rechnungen + Kredite) und erscheinen im Monatsverlauf als gestrichelte Linie „Kontostand inkl. offener Rechnungen“; im Jahresabschluss als Hinweis (in der EAR nach dem Zuflussprinzip richtig nicht enthalten).
 
+**Clubhaus:** Forderungen, Einzahlungen, Rohertrag (Detail), Diagramm Clubheimerträge je Monat.
+
+**Jugend:** Trainingsstunden im laufenden Monat, aktive Jugendliche, Diagramm Trainingsstunden *Gesamtstunden* oder *je Trainer*
+mit Jahresauswahl.
+
+**Halle:** Hallenbuchungen Abo/Einzel je Monat (Jahresauswahl), Hallenbuchungen der letzten fünf Jahre in Gesamtstunden.
+
 **Belegungsquote Halle:** Zeitraum in der Kachel wählbar – laufender Monat, Saison (01.09.–30.04.) oder Kalenderjahr, jeweils bis heute (`GET /dashboard?halZeitraum=MONAT|SAISON|JAHR`). Kapazität = Buchungszeiten der aktiven Hallenplätze („gültig ab“ zählt nicht, nur „gültig bis“); Buchungen ohne Platz (aus SAP übernommen) zählen innerhalb der Buchungszeiten der Halle mit, Buchungen auf Freiplätzen nicht **Offene Hallenstunden** (Kachel mit Detail, `GET /dashboard/detail/HAL_ABR`): gebucht, aber noch nicht bezahlt – vergangene und künftige Buchungen ohne Rechnung (Preis je Termin aus den Hallenpreisen; Abos mit allen offenen Terminen in den Stunden und dem Abo-Preis im Betrag) sowie nicht bezahlte Rechnungen (Status in Bearbeitung, gedruckt, versendet, teilbezahlt) mit den Stunden ihrer Buchungspositionen und dem offenen Betrag abzüglich Teilzahlungen; ohne Stornos, Ausschlussliste der Stammdaten, Jugendtraining, Hallensäuberung und Sperrungen **Einzelbuchungen der Halle** (Bereich Halle, drittes Diagramm, `GET /dashboard/halle-einzel?raster=TAG|WOCHE|MONAT|JAHR&jahr=`, `dashboard/halle-einzel.ts`): Balkendiagramm der Anzahl Einzelbuchungen – **Jahr** in der Auswahlliste (Vorbelegung Geschäftsjahr), Umschalter **Tag / Woche / Monat / Jahr** für die Summierung (Tag: alle Tage des Jahres mit Monatsmarken; Woche: Kalenderwochen Montag–Sonntag; Jahr: alle Jahre nebeneinander, das gewählte betont).
 
-Einzelbuchung wie im Monatsdiagramm (Status 1/5 und Abos zur Einzelabrechnung, ohne Storno/entfallen); künftige Termine heller, darüber Summe, Stunden und Höchstwert, Stunden im Tooltip **Portal-Benutzer** (#30, Abschnitt am Ende, `GET /dashboard/benutzer?zeitraum=TAG|WOCHE|MONAT|JAHR|GESAMT`): Liniendiagramm der registrierten Benutzer über die Zeit (kumuliert nach Anlagedatum `core.users.created_at`) – letzte 30 Tage, 26 Wochen (KW), 24 Monate, je Jahr oder die gesamte Laufzeit (Raster automatisch: Tage/Wochen/Monate/Jahre); Linien „Benutzer gesamt“ und „davon Mitglieder“, darüber Anzahl, davon Mitglieder/Hallennutzer, neu im Zeitraum. Gelöschte Benutzer zählen nicht; importierte Benutzer zählen ab dem Importdatum **FI-Belege → Geldkonto tauschen** (Recht `tco.fi:geldkonto`; `GET /fi/geldkonto/kandidaten?konto=&gkonto=&von=&bis=`, `POST /fi/geldkonto/tauschen`; `fi/geldkonto.ts`): Popup zum **Umkontieren bereits gebuchter Belege auf ein anderes Geldkonto** – Belege auf dem bisherigen Konto suchen (optional nur mit einem bestimmten Gegenkonto und Zeitraum; vorbelegt 1210 / 8010 → 1200), **markieren**, Auswahl bestätigen.
+Einzelbuchung wie im Monatsdiagramm (Status 1/5 und Abos zur Einzelabrechnung, ohne Storno/entfallen); künftige Termine heller, darüber Summe, Stunden und Höchstwert, Stunden im Tooltip **Portal-Benutzer** (#30, Abschnitt am Ende, `GET /dashboard/benutzer?zeitraum=TAG|WOCHE|MONAT|JAHR|GESAMT`): Liniendiagramm der registrierten Benutzer über die Zeit (kumuliert nach Anlagedatum `core.users.created_at`) – letzte 30 Tage, 26 Wochen (KW), 24 Monate, je Jahr oder die gesamte Laufzeit (Raster automatisch: Tage/Wochen/Monate/Jahre); Linien „Benutzer gesamt“ und „davon Mitglieder“, darüber Anzahl, davon Mitglieder/Hallennutzer, neu im Zeitraum. Gelöschte Benutzer zählen nicht; importierte Benutzer zählen ab dem Importdatum
 
-Die Zeile auf dem Geldkonto wandert auf das neue Konto (Kennzahl BA/BK), die Gegenzeilen verweisen darauf; Betrag, Datum, Text bleiben, zugehörige Stornobuchungen werden mit getauscht. Bewusste Ausnahme von „FI-Belege sind unveränderlich“: **ohne Storno und ohne Änderungsbeleg** (Änderungsschutz und Beleg-Trigger sind nur in dieser Transaktion abgeschaltet); **abgeschlossene Perioden bleiben geschützt** (nicht markierbar, sonst 409). **FI-Belege → Überweisung an Einreicher** (Knopf im Titelbereich, `GET /fi/ueberweisungen`, `/fi/ueberweisungen/:id/pdf`, `/fi/ueberweisungen/:id/zahlung?betrag=&zweck=`; `fi/ueberweisung.ts`): Popup mit allen **Paperless-Belegen, deren Feld „Folgeaktion“ = „Überweisung an Einreicher“, deren Feld „SAP“ leer und deren Feld „Status“ = „Offen“ ist**.
+**Instandhaltung** (#205): offene Schäden, davon Sicherheitsrisiken und gesperrte Plätze, im laufenden Jahr erledigte Schäden mit Kosten.
 
-***Überweisung bestätigen*** (`POST /fi/ueberweisungen/:id/gezahlt`, Recht `tco.fi:buchen`) setzt das Custom Field **„Status“ auf „gezahlt“** – der Beleg verschwindet aus der Liste, der Eintrag im Arbeitsvorrat gilt als überwiesen; umgekehrt setzt das Abhaken *überwiesen* im Arbeitsvorrat denselben Status in Paperless. Nach der Auswahl: **Voransicht** des Belegs und **QR-Code zur Überweisung** – der Einreicher steht im Paperless-Feld **„Eingereicht durch“** (sonst: Benutzer des Dokumenten-Uploads) und wird dem Mitglied zugeordnet (Portal-Benutzer mit verknüpftem Mitglied oder Name des Mitglieds, nur eindeutige Treffer) – Empfänger und IBAN aus dem Mitgliederstamm; klappt die Zuordnung nicht oder ist ein anderes Konto gemeint, wählt man das **Mitglied in einer Auswahlliste mit Live-Suche** (`GET /fi/ueberweisungen/mitglieder?q=`, Parameter `adrnr`; ebenso im Popup des Arbeitsvorrats), **Wert** aus dem Betragsfeld des Belegs; Wert und **Verwendungszweck sind änderbar**, *QR-Code neu erzeugen* übernimmt die Änderung.
-
-Neben dem Code steht, **was im QR-Code hinterlegt ist** (Empfänger, IBAN, ggf. BIC, Betrag, Verwendungszweck, Art SEPA-Überweisung – sonst nichts). Zahlungsdaten nur mit `tco.bankdaten:display`; Belege, die nicht über den Upload des Portals kamen, haben keinen bekannten Einreicher. **Zahlungsdaten und QR-Code zur „Überweisung an Einreicher“** (Arbeitsvorrat Kassenwart, Knopf *Zahlungsdaten* am Beleg; `GET /dashboard/arbeitsvorrat/upload-zahlung/:id?betrag=&zweck=`, Rechte `tco.fi:buchen` und `tco.bankdaten:display`; `upload/zahlung.ts`, `upload/epc.ts`, Migration `069_upload_einreicher.sql`): Popup mit Empfänger, IBAN, BIC und Bank des Einreichers aus dem **Mitgliederstamm** (Benutzer des Uploads → verknüpftes Mitglied; abweichender Kontoinhaber geht vor), jeweils kopierbar; **Betrag** wird aus dem **Betragsfeld des Paperless-Dokuments** vorbelegt (wie in FI-Belege → Überweisung an Einreicher; Feld aus den Einstellungen `fi_feld_betrag`), ist änderbar – fehlt er in Paperless, startet **„Betrag ermitteln“** die n8n-Qualifizierung des Dokuments erneut (`POST /dashboard/arbeitsvorrat/upload-zahlung/:id/betrag-ermitteln`, Anbindung „Paperless-Qualifizierung (n8n)“, siehe [docs/n8n/QUALIFIZIERUNG.md](../n8n/QUALIFIZIERUNG.md)) und liest nach 20/45 s neu – und fließt mit dem Verwendungszweck (Vorgabe „Erstattung <Titel>“) in den **QR-Code (EPC/GiroCode)**, den die Banking-App scannt – ohne Betrag fragt die App danach. Fehlt das verknüpfte Mitglied oder die IBAN bzw. ist sie ungültig, steht ein Hinweis statt des Codes; *Überwiesen* im Popup hakt den Eintrag ab.
-
-**Arbeitsvorrat als Baum nach Zuständigkeit:** oberste Ebene je Rolle mit Anzahl und der Farbe des dringendsten Eintrags, Einträge darunter über die ganze Breite; der Pfeil rechts springt in die App, aus der der Hinweis stammt; Auf-/Zu-Zustand bleibt im Browser gespeichert. Zuordnung (`dashboard/arbeitsvorrat.ts`, sichtbar jeweils nur mit dem Recht der Ziel-App): **Instandhaltung** – jede offene Schadensmeldung einzeln, Sicherheitsrisiken zuerst (#205, → Instandhaltung); **Jugendwart** – jede neue Anmeldung zum Schnuppertraining einzeln (→ Schnuppertraining); **Kassenwart** – „Heute n Hallenbuchungen als Einzelbuchung erfasst“ mit den einzelnen Buchungen als Unterpunkte (→ Platzverwaltung/Platz buchen am Buchungstag, `?tab=belegung&datum=`), freigegebene Zeitnachweise der Trainer und Öffnungsbitten (→ Abrechnung Jugendtraining), jeder neue Mitgliedsantrag und Vertragswechsel (bestätigtes Vertragsangebot; → Mitgliedsanträge); **Vorstand** – Registrierungen von Mitgliedern und externen Hallennutzern zur Freigabe; **Hallenwart** – Halle aufsperren, mit Kästchen *mit dem Kunden geklärt* (`POST /dashboard/arbeitsvorrat/halle-geklaert`, `tco.halle_geklaert`, Migration 058): geklärte Buchungen verschwinden, die Übersicht baut sich sofort neu auf (außerdem jede Minute und beim Zurückkehren ins Fenster); **Clubhaus** und **Administration** wie bisher
+Siehe auch [Kennzahlen berichtigt](vereinsuebersicht-kennzahlen-berichtigt.md).

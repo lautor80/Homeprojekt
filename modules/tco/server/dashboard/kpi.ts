@@ -25,8 +25,6 @@ export interface Kpi {
   /** Fußzeile der Kachel bzw. Zusatztext der Card */
   details: string;
   icon: string;
-  /** Erzwungene Darstellung (sonst gilt der Umschalter Kacheln/Cards) */
-  display?: 'TILE' | 'CARD';
   /** Detail-Popup vorhanden */
   hasDetail: boolean;
   /** Platzhalter – Datenquelle noch nicht angebunden */
@@ -66,17 +64,18 @@ export async function collectMitglieder(db: Db, jahr: number): Promise<Kpi[]> {
     }),
     kpi({
       key: 'MTG_EINTRITT', title: 'Eintritte', subtitle: `Jahr ${jahr}`, value: ganz(gj.eintritt), unit: 'Personen', state: 'Positive', trend: 'Up',
-      details: `Saldo ${gj.gesamt} im Jahr ${jahr}`, icon: 'add-employee', display: 'CARD',
+      details: `Saldo ${gj.gesamt} im Jahr ${jahr}`, icon: 'add-employee',
     }),
     kpi({
       key: 'MTG_AUSTRITT', title: 'Austritte', subtitle: `Jahr ${jahr}`, value: ganz(gj.austritt), unit: 'Personen',
       state: gj.austritt > gj.eintritt ? 'Critical' : 'None', trend: 'Down',
-      details: `Saldo ${gj.gesamt} im Jahr ${jahr}`, icon: 'employee-rejections', display: 'CARD',
+      details: `Saldo ${gj.gesamt} im Jahr ${jahr}`, icon: 'employee-rejections',
     }),
     kpi({
       key: 'MTG_JUBILAEUM', title: 'Beitragsstufenwechsel', subtitle: 'Mitglieder werden 18 Jahre und sind noch als Jugendliche geführt',
-      value: ganz(wechsel.zeilen.length), unit: 'Mitglieder', state: 'None', details: 'Verträge zum Jahresende umstellen', icon: 'badge',
-      display: 'CARD', hasDetail: true, todo: true,
+      // offene Umstellungen sind eine Aufgabe: kritisch, solange welche anstehen
+      value: ganz(wechsel.zeilen.length), unit: 'Mitglieder', state: wechsel.zeilen.length ? 'Critical' : 'None', details: 'Verträge zum Jahresende umstellen', icon: 'badge',
+      hasDetail: true,
     }),
   ];
 }

@@ -4,7 +4,7 @@ import type { WebModule } from '@core/platform';
 import { ZahlartWaechter } from './halle/ZahlartWaechter';
 import { RollenabgleichKnopf } from './benutzer/Rollenabgleich';
 import { Ablage } from './upload/Ablage';
-import { tcoZusatz } from './dashboard/Arbeitsvorrat';
+import { tcoZusatz } from './dashboard/ArbeitsvorratZusatz';
 import { BuchungssperreWaechter } from './platz/Buchungssperre';
 import { api } from '@core/api';
 import type { TileKpi } from '@core/platform';
@@ -30,7 +30,6 @@ const ClubhausKapitel = nachSeite(() => import('./clubhaus/Clubhaus'), 'Clubhaus
 const ClubhausPaperless = nachSeite(() => import('./clubhaus/Clubhaus'), 'ClubhausPaperless');
 const Verzehrbuch = nachSeite(() => import('./verzehr/Verzehrbuch'), 'Verzehrbuch');
 const VerzehrKapitel = nachSeite(() => import('./verzehr/Verzehrbuch'), 'VerzehrKapitel');
-const Dashboard = nachSeite(() => import('./dashboard/Dashboard'), 'Dashboard');
 const DashboardPage = nachSeite(() => import('./dashboard/Dashboard'), 'DashboardPage');
 const Jubilaeen = nachSeite(() => import('./jubilaeen/Jubilaeen'), 'Jubilaeen');
 const JubilaeenKapitel = nachSeite(() => import('./jubilaeen/Jubilaeen'), 'JubilaeenKapitel');
@@ -173,7 +172,6 @@ const mod: WebModule = {
   id: 'tco',
   name: 'TC Oberthal',
   icon: 'badge',
-  home: { component: Dashboard, permission: 'tco.dashboard:display' },
   // Ablagefeld unten in der Navigation: Dateien hineinziehen → Paperless (mit Voreinstellung)
   sideWidgets: [{ component: Ablage, permission: 'tco.upload:execute' }],
   // Buchungssperre aus dem Mahnwesen: Hinweis nach der Anmeldung, der bestätigt werden muss

@@ -102,9 +102,12 @@ Teils sind es Tätigkeiten (`display`, `edit`, `execute`), teils Teilobjekte (`h
 
 **Befund 5 – Sammelrechte.**
 `core.settings:edit` deckt Einstellungen, Anbindungen mit Zugangsdaten, Paperless-Zuordnung und das
-Mailprotokoll ab (Empfänger, Betreff, bei Fehlern der Inhalt). `tco.dashboard:display` zeigt die Kennzahlen aller
-Bereiche einschließlich Finanzen, unabhängig von den Anzeigerechten der Bereiche
-(`modules/tco/server/dashboard/routes.ts`). `core.audit:display` durchsucht die Änderungsbelege aller Module,
+Mailprotokoll ab (Empfänger, Betreff, bei Fehlern der Inhalt). `tco.dashboard:display` zeigte die Kennzahlen aller
+Bereiche einschließlich Finanzen – **erledigt im Dezember 2026:** je Bereich ein eigenes Leserecht `tco.dashboard:<bereich>`
+(Mitglieder, Finanzen, Clubhaus, Jugend, Halle, Instandhaltung, Benutzer; Migration `166_dashboard_bereiche.sql` gibt sie allen
+Rollen mit `tco.dashboard:display`, siehe [Vereinsübersicht](tco/vereinsuebersicht.md)). Bewusst eigene Rechte statt der
+Anzeigerechte der Fach-Apps (unten vorgeschlagen): so ändert sich beim Update für niemanden etwas, und ein Bereich lässt sich
+freigeben, ohne die ganze App freizugeben (`modules/tco/server/dashboard/routes.ts`). `core.audit:display` durchsucht die Änderungsbelege aller Module,
 also auch die von Euroflex, wenn beide Module in einer Installation laufen.
 *Erledigt am 08.12.2026:* Die Änderungsbelege zeigen nur noch die Anwendungen, für die der Benutzer mindestens ein
 weiteres Recht hat ([Änderungsbelege – Sicht je Anwendung](portal/aenderungsbelege.md)); ein eigenes Recht

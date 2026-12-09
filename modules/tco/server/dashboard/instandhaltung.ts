@@ -28,7 +28,7 @@ export async function collectInstandhaltung(db: Db): Promise<Kpi[]> {
     },
     {
       ...basis, key: 'IH_ERLEDIGT', title: 'Erledigte Schäden', subtitle: `Jahr ${jahr}`, value: String(k.erledigtJahr), unit: 'Meldungen', icon: 'accept',
-      state: 'Positive', display: 'CARD',
+      state: 'Positive',
       details: `Kosten ${k.kostenJahr.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`,
     },
   ];
