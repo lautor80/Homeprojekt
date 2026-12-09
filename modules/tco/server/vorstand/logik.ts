@@ -123,6 +123,8 @@ export interface Eintrag {
   verantwortlich: string | null; faellig: string | null; erledigt_am: string | null; erledigt_von: string | null;
   /** Eintragsart FOLIE: Layout und Inhalt je Bereich (praesentation/layouts.ts), Kurztext für die Zeile im TOP */
   folie: FolieDaten | null; folie_kurz: string | null;
+  /** wer hat erfasst bzw. zuletzt inhaltlich geändert, und wann (Zeitpunkt ISO) */
+  erstellt_am: string | null; erstellt_von: string | null; geaendert_am: string | null; geaendert_von: string | null;
 }
 export interface Top {
   id: number; pos: number; nr: number; titel: string; verantwortlich: string | null; text: string | null; status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT'; eintraege: Eintrag[];
@@ -196,13 +198,15 @@ export async function sitzungenLesen(db: Db, f: { jahr?: number | null; suche?: 
 }
 
 export const EINTRAG_SQL = (db: Db) => db`
-  x.id, x.top_id, x.pos, x.art, x.text, x.nr_jahr, x.nr_lfd, x.ja, x.nein, x.enthaltung, x.ergebnis, x.verantwortlich, x.faellig, x.erledigt_am, x.erledigt_von, x.folie`;
+  x.id, x.top_id, x.pos, x.art, x.text, x.nr_jahr, x.nr_lfd, x.ja, x.nein, x.enthaltung, x.ergebnis, x.verantwortlich, x.faellig, x.erledigt_am, x.erledigt_von, x.folie,
+  x.erstellt_am, x.erstellt_von, x.geaendert_am, x.geaendert_von`;
 export const eintragAus = (r: Record<string, unknown>): Eintrag => ({
   id: Number(r.id), top_id: Number(r.top_id), pos: Number(r.pos), art: r.art as Eintrag['art'], text: r.text as string,
   nr: r.nr_jahr ? beschlussNr(Number(r.nr_jahr), Number(r.nr_lfd)) : null,
   ja: (r.ja as number) ?? null, nein: (r.nein as number) ?? null, enthaltung: (r.enthaltung as number) ?? null, ergebnis: (r.ergebnis as Ergebnis) ?? null,
   verantwortlich: (r.verantwortlich as string) ?? null, faellig: (r.faellig as string) ?? null,
   erledigt_am: tagZeit(r.erledigt_am), erledigt_von: (r.erledigt_von as string) ?? null,
+  erstellt_am: tagZeit(r.erstellt_am), erstellt_von: (r.erstellt_von as string) ?? null, geaendert_am: tagZeit(r.geaendert_am), geaendert_von: (r.geaendert_von as string) ?? null,
   folie: r.folie ? folieNormalisieren(r.folie as FolieDaten) : null,
   folie_kurz: r.folie ? folieKurztext(folieNormalisieren(r.folie as FolieDaten), (b) => (b.schluessel ? katalogTitel(b.schluessel) : null)) : null,
 });
@@ -675,10 +679,10 @@ export async function eintragAnlegen(tx: Db, topId: number, e: EintragEingabe, w
   const nr = e.art === 'BESCHLUSS' ? await naechsteBeschlussNr(tx, s.jahr) : null;
   const [p] = await tx`select coalesce(max(pos), -1) + 1 as p from tco.vs_eintraege where top_id = ${topId}`;
   const [r] = await tx`
-    insert into tco.vs_eintraege (top_id, pos, art, text, nr_jahr, nr_lfd, ja, nein, enthaltung, ergebnis, verantwortlich, faellig, erledigt_am, erledigt_von, folie)
+    insert into tco.vs_eintraege (top_id, pos, art, text, nr_jahr, nr_lfd, ja, nein, enthaltung, ergebnis, verantwortlich, faellig, erledigt_am, erledigt_von, folie, erstellt_von)
     values (${topId}, ${Number(p.p)}, ${e.art}, ${e.text.trim()}, ${nr ? s.jahr : null}, ${nr}, ${w.ja}, ${w.nein}, ${w.enthaltung}, ${w.ergebnis},
             ${w.verantwortlich}, ${w.faellig}, ${e.art === 'AUFGABE' && e.erledigt ? new Date() : null}, ${e.art === 'AUFGABE' && e.erledigt ? o.erledigtVon ?? wer : null},
-            ${w.folie ? tx.json(w.folie as never) : null})
+            ${w.folie ? tx.json(w.folie as never) : null}, ${wer})
     returning id`;
   await beruehren(tx, sid, wer);
   return Number(r.id);
@@ -698,9 +702,14 @@ export async function eintragAendern(tx: Db, eid: number, e: EintragEingabe, wer
   }
   const w = eintragWerte(e);
   w.verantwortlich = await verantwortlicheNormal(tx, w.verantwortlich);
+  const [vorher] = await tx`select text, verantwortlich, faellig::text as faellig, folie from tco.vs_eintraege where id = ${eid}`;
   await tx`update tco.vs_eintraege set art = ${e.art}, text = ${e.text.trim()}, ja = ${w.ja}, nein = ${w.nein}, enthaltung = ${w.enthaltung},
              ergebnis = ${w.ergebnis}, verantwortlich = ${w.verantwortlich}, faellig = ${w.faellig},
              folie = ${w.folie ? tx.json(w.folie as never) : null} where id = ${eid}`;
+  // „geändert“ nur bei inhaltlicher Änderung (Text, Verantwortlich, Frist, Folie) – nicht beim bloßen Sichern
+  const inhaltNeu = vorher.text !== e.text.trim() || (vorher.verantwortlich ?? null) !== (w.verantwortlich ?? null) || (vorher.faellig ?? null) !== (w.faellig || null)
+    || JSON.stringify(vorher.folie ?? null) !== JSON.stringify(w.folie ?? null);
+  if (inhaltNeu) await tx`update tco.vs_eintraege set geaendert_am = now(), geaendert_von = ${wer} where id = ${eid}`;
   await beruehren(tx, alt.sid, wer);
 }
 

@@ -113,9 +113,9 @@ export async function importAusfuehren(tx: Db, dateien: ImportDatei[], o: { schr
       for (const e of t.eintraege) {
         const nr = e.art === 'BESCHLUSS' ? await naechsteBeschlussNr(tx, jahr) : null;
         const erl = e.art === 'AUFGABE' && e.erledigt;
-        await tx`insert into tco.vs_eintraege (top_id, pos, art, text, nr_jahr, nr_lfd, ja, nein, enthaltung, ergebnis, verantwortlich, faellig, erledigt_am, erledigt_von)
+        await tx`insert into tco.vs_eintraege (top_id, pos, art, text, nr_jahr, nr_lfd, ja, nein, enthaltung, ergebnis, verantwortlich, faellig, erledigt_am, erledigt_von, erstellt_von)
                  values (${topId}, ${ep++}, ${e.art}, ${e.text}, ${nr ? jahr : null}, ${nr}, ${e.ja ?? null}, ${e.nein ?? null}, ${e.enthaltung ?? null},
-                         ${e.ergebnis ?? null}, ${e.verantwortlich ?? null}, ${e.faellig ?? null}, ${erl ? new Date() : null}, ${erl ? 'Import' : null})`;
+                         ${e.ergebnis ?? null}, ${e.verantwortlich ?? null}, ${e.faellig ?? null}, ${erl ? new Date() : null}, ${erl ? 'Import' : null}, ${`${wer} (Import)`})`;
       }
       for (const a of t.anlagen) await anlage(a, topId);
     }
