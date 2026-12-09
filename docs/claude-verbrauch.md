@@ -36,7 +36,7 @@ keine Auswahl eingetragen ist.
 |---|---|
 | Zeitraum | Dieser Monat, Letzter Monat, Letzte 7 Tage, Letzte 30 Tage, Dieses Jahr |
 | Kennzahlen | Gesamt, Input, Output, Cache (schreiben + lesen) |
-| Tagesbalken | Tokens je Tag im Zeitraum (Tooltip mit genauer Zahl) |
+| Diagramm mit Zeitleiste | Säulen je **Tag** (gewählter Zeitraum), je **Monat** (12 Monate bis zum Ende des Zeitraums) oder je **Jahr** (bis 5 Jahre, ab dem ersten Jahr mit Verbrauch), umschaltbar zwischen **Tokens** und **Kosten**; Tooltip mit Tokens und Kosten. Monat/Jahr zeigen, was gespeichert ist – ältere Daten mit „Jetzt abrufen“ bei Zeitraum „Dieses Jahr“ (bis 366 Tage) nachholen. Logik `verlaufZeitraum`/`verdichten` in `claudeZeitraum.ts`, Diagramm `web/src/components/Saeulen.tsx` (Farben und Achse aus `components/diagramm.ts`, auch von den Zählerständen genutzt) |
 | Je API-Schlüssel | Name (sonst Id), Input, Output, Cache schreiben, Cache lesen, Summe |
 | Je Modell | dieselben Spalten je Modell |
 | Jetzt abrufen | holt die letzten 62 Tage (beim Zeitraum „Dieses Jahr“ 366 Tage) – nur mit Recht „pflegen“ |
