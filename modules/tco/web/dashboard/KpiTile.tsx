@@ -6,10 +6,11 @@ import { KpiVarianten } from './KpiVarianten';
  * KPI-Kachel wie sap.m.GenericTile (TwoByOne) mit NumericContent: Titel/Untertitel oben,
  * Wert groß mit Einheit, Veränderung und Trendpfeil, Fußzeile unten (Port von render_tile).
  */
-export function KpiTile({ kpi, onPress, onVariante }: { kpi: Kpi; onPress?: () => void; onVariante?: (key: string) => void }) {
+/** `app`: die Kachel springt in diese App (Vereinsübersicht) – Pfeil unten rechts und Hinweis für Screenreader */
+export function KpiTile({ kpi, onPress, onVariante, app }: { kpi: Kpi; onPress?: () => void; onVariante?: (key: string) => void; app?: string }) {
   const state = kpi.todo ? 'None' : kpi.state;
   const trend = !kpi.todo && kpi.trend !== 'None' ? kpi.trend : null;
-  const press = kpi.hasDetail && onPress ? onPress : undefined;
+  const press = (kpi.hasDetail || app) && onPress ? onPress : undefined;
   const klasse = `portal-kpitile${press ? ' portal-kpitile--press' : ''}${kpi.todo ? ' portal-kpitile--todo' : ''}`;
   const inhalt = (
     <>
@@ -30,11 +31,12 @@ export function KpiTile({ kpi, onPress, onVariante }: { kpi: Kpi; onPress?: () =
       <div className="portal-kpitile__foot">
         <span className="portal-kpitile__footer" title={kpi.details}>{kpi.todo ? `${kpi.details} (Platzhalter)` : kpi.details}</span>
         {kpi.unit && <span className="portal-kpitile__unit">{kpi.unit}</span>}
+        {press && <Icon name={kpi.hasDetail ? 'detail-view' : 'navigation-right-arrow'} className="portal-kpitile__pfeil" />}
       </div>
     </>
   );
   if (press) {
-    return <button type="button" className={klasse} onClick={press} aria-label={`${kpi.title}: Details anzeigen`}>{inhalt}</button>;
+    return <button type="button" className={klasse} onClick={press} aria-label={`${kpi.title}: ${kpi.hasDetail ? 'Details anzeigen' : `${app} öffnen`}`} title={kpi.hasDetail ? 'Details anzeigen' : `${app} öffnen`}>{inhalt}</button>;
   }
   return <div className={klasse}>{inhalt}</div>;
 }

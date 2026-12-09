@@ -1,7 +1,7 @@
 /**
  * Vereinsübersicht (Dashboard) – Port von Z2UI5_CL_TCO_REPORTING (Startseite der SAP-App).
- * GET /dashboard liefert alle Kennzahlen und Diagrammdaten als JSON, Details und der
- * Beitragsstufenwechsel haben eigene Endpunkte.
+ * GET /dashboard liefert die Kennzahlen der Bereiche, deren Recht man hat; die Diagramme lädt jeder Bereich selbst
+ * (GET /dashboard/diagramm/:bereich), Details und der Beitragsstufenwechsel haben eigene Endpunkte.
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -27,6 +27,24 @@ import { zahlLesen } from '../../../../server/src/zahlen.js';
 
 export const P_DASH = { display: 'tco.dashboard:display', edit: 'tco.dashboard:edit' };
 
+/**
+ * Bereiche der Vereinsübersicht in der Reihenfolge der Seite – je Bereich ein eigenes Leserecht (Migration 166 gibt es
+ * allen Rollen, die die Vereinsübersicht schon sehen; so lässt sich z. B. dem Jugendwart nur „Jugend“ freigeben).
+ */
+export const BEREICHE = [
+  { key: 'MITGLIEDER', title: 'Mitglieder', text: 'Mitglieder: Bestand, Ein- und Austritte, Beitragsstufenwechsel, Mitgliederentwicklung' },
+  { key: 'FINANZEN', title: 'Finanzen', text: 'Finanzen: Kontostände, Liquidität, Gewinn, Buchungen ohne Beleg, Einnahmen und Ausgaben' },
+  { key: 'CLUBHAUS', title: 'Clubhaus', text: 'Clubhaus: Forderungen, Einzahlungen, Rohertrag, Clubheimerträge' },
+  { key: 'JUGEND', title: 'Jugend', text: 'Jugend: Trainingsstunden, aktive Jugendliche, Trainingsstunden je Trainer' },
+  { key: 'HALLE', title: 'Halle', text: 'Halle: Belegungsquote, offene Hallenstunden, Hallenbuchungen, Einzelbuchungen' },
+  { key: 'INSTANDHALTUNG', title: 'Instandhaltung', text: 'Instandhaltung: offene Schäden, Sicherheitsrisiken, gesperrte Plätze' },
+  { key: 'BENUTZER', title: 'Portal-Benutzer', text: 'Portal-Benutzer: registrierte Benutzer über die Zeit' },
+] as const;
+export type BereichKey = typeof BEREICHE[number]['key'];
+export const BEREICH_RECHT = Object.fromEntries(BEREICHE.map((b) => [b.key, `tco.dashboard:${b.key.toLowerCase()}`])) as Record<BereichKey, string>;
+/** Detail-Popups gehören zu ihrem Bereich */
+const DETAIL_BEREICH: Record<string, BereichKey> = { CLUB_OP: 'CLUBHAUS', CLUB_UMSATZ: 'CLUBHAUS', MTG_JUBILAEUM: 'MITGLIEDER', HAL_ABR: 'HALLE' };
+
 const jahr = z.coerce.number().int().min(2000).max(2100);
 /** Komma-Liste „2025,2026“ → Array */
 const liste = z.string().default('').transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean));
@@ -41,32 +59,64 @@ async function geschaeftsjahre(): Promise<number[]> {
 }
 
 export async function dashboardRoutes(app: FastifyInstance) {
+  /** nur der Bereich, dessen Recht man hat (403 sonst) */
+  const bereichRecht = (b: BereichKey) => requireAuth(BEREICH_RECHT[b]);
+
+  /** Geschäftsjahr aus der Anfrage: nur Jahre mit Daten, sonst das laufende bzw. jüngste */
+  const geschaeftsjahr = async (wunsch?: number) => {
+    const jahre = await geschaeftsjahre();
+    const hj = Number(heute().slice(0, 4));
+    return { jahre, gj: wunsch && jahre.includes(wunsch) ? wunsch : jahre.includes(hj) ? hj : jahre[0] };
+  };
+
+  /**
+   * Kennzahlen aller Bereiche, deren Recht man hat – parallel gerechnet. Die Diagramme lädt jeder Bereich selbst
+   * (GET /dashboard/diagramm/:bereich), damit eine Auswahl in einem Diagramm nicht die ganze Übersicht neu rechnet.
+   */
   app.get('/dashboard', { preHandler: requireAuth(P_DASH.display) }, async (req) => {
     const q = z.object({
-      jahr: jahr.optional(), mtgJahr: jahr.optional(), jugJahre: liste, halJahre: liste, finJahre: liste, finKonten: liste,
-      jugAnsicht: z.enum([JUG_GESAMT, JUG_TRAINER]).default(JUG_TRAINER),
+      jahr: jahr.optional(),
       halZeitraum: z.enum(Object.keys(HAL_ZEITRAEUME) as [HalZeitraum, ...HalZeitraum[]]).default('SAISON'),
     }).parse(req.query);
+    const { jahre, gj } = await geschaeftsjahr(q.jahr);
+    const rechnen: Record<BereichKey, () => Promise<Bereich['kpis']>> = {
+      MITGLIEDER: () => collectMitglieder(DB, gj),
+      FINANZEN: () => collectFinanzen(DB, gj),
+      CLUBHAUS: () => collectClubhaus(DB, gj),
+      JUGEND: () => collectJugend(DB, gj),
+      HALLE: () => collectHalle(DB, q.halZeitraum),
+      INSTANDHALTUNG: () => collectInstandhaltung(DB),
+      BENUTZER: async () => [],
+    };
+    const sichtbar = BEREICHE.filter((b) => can(req, BEREICH_RECHT[b.key]));
+    const bereiche: Bereich[] = await Promise.all(sichtbar.map(async (b) => ({ key: b.key, title: b.title, kpis: await rechnen[b.key]() })));
+    return { jahr: gj, jahre, heute: heute(), bereiche };
+  });
+
+  /** Diagramme je Bereich – Auswahl (Jahre, Konten, Ansicht) gilt nur für diesen Bereich */
+  app.get('/dashboard/diagramm/MITGLIEDER', { preHandler: bereichRecht('MITGLIEDER') }, async (req) => {
+    const q = z.object({ jahr: jahr.optional(), mtgJahr: jahr.optional() }).parse(req.query);
+    const { gj } = await geschaeftsjahr(q.jahr);
+    const hj = Number(heute().slice(0, 4));
+    // Mitgliederentwicklung je Monat: eigenes Jahr wählbar (auch das Folgejahr, sobald es dafür Eintritte gibt); ohne Auswahl das Geschäftsjahr
+    const [mtgListe, mtgVerlauf] = await Promise.all([mtgJahre(DB, hj, gj), chartMtgJahre(DB)]);
+    const mtgJahr = q.mtgJahr && mtgListe.some((j) => j.key === String(q.mtgJahr)) ? q.mtgJahr : gj;
+    return {
+      mitgliederMonate: { title: `Mitgliederentwicklung ${mtgJahr}`, nameLine: 'Mitglieder', namePos: 'Eintritte', nameNeg: 'Austritte', jahre: mtgListe, jahrSel: String(mtgJahr), data: await chartMtgMonate(DB, mtgJahr) },
+      mitgliederJahre: { title: `Mitgliederentwicklung ${mtgVerlauf[0].label} - ${mtgVerlauf[mtgVerlauf.length - 1].label}`, nameLine: 'Mitglieder zum Jahresende', namePos: 'Eintritte', nameNeg: 'Austritte', data: mtgVerlauf },
+    };
+  });
+  app.get('/dashboard/diagramm/CLUBHAUS', { preHandler: bereichRecht('CLUBHAUS') }, async (req) => {
+    const q = z.object({ jahr: jahr.optional() }).parse(req.query);
+    const { gj } = await geschaeftsjahr(q.jahr);
+    return { clubhaus: { title: `Clubheimerträge ${gj} je Monat`, name1: 'Umsatz VK brutto', name2: 'Rohertrag', data: await chartClubhaus(DB, gj) } };
+  });
+  app.get('/dashboard/diagramm/FINANZEN', { preHandler: bereichRecht('FINANZEN') }, async (req) => {
+    const q = z.object({ jahr: jahr.optional(), finJahre: liste, finKonten: liste }).parse(req.query);
+    const { gj } = await geschaeftsjahr(q.jahr);
     const h = heute();
     const hj = Number(h.slice(0, 4));
-    const jahre = await geschaeftsjahre();
-    const gj = q.jahr && jahre.includes(q.jahr) ? q.jahr : jahre.includes(hj) ? hj : jahre[0];
-
-    const bereiche: Bereich[] = [
-      { key: 'MITGLIEDER', title: 'Mitglieder', kpis: await collectMitglieder(DB, gj) },
-      { key: 'FINANZEN', title: 'Finanzen', kpis: await collectFinanzen(DB, gj) },
-      { key: 'CLUBHAUS', title: 'Clubhaus', kpis: await collectClubhaus(DB, gj) },
-      { key: 'JUGEND', title: 'Jugend', kpis: await collectJugend(DB, gj) },
-      { key: 'HALLE', title: 'Halle', kpis: await collectHalle(DB, q.halZeitraum) },
-      { key: 'INSTANDHALTUNG', title: 'Instandhaltung', kpis: await collectInstandhaltung(DB) },
-    ];
-
-    // Jahresauswahl der Diagramme (load_cmp_years / fin_auswahl_laden)
     const dj = await datenJahre(DB);
-    const jugJahre = jahreAufbauen(dj.jugend[0], dj.jugend[1], gj);
-    const jugSel = auswahlBereinigen(jugJahre, q.jugJahre, gj);
-    const halJahre = jahreAufbauen(dj.halle[0], dj.halle[1], gj);
-    const halSel = auswahlBereinigen(halJahre, q.halJahre, gj);
     const finJahre = jahreAufbauen(dj.fin[0], dj.fin[1], gj);
     const finSel = auswahlBereinigen(finJahre, q.finJahre, gj);
     // Geldkonten mit Bestand oder Bewegung; Vorbelegung alle
@@ -76,7 +126,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
 
     // Finanzen: analytische Card „Saldo Konten“ (render_fin_card)
     const finInt = jahreAuswahl(finSel, gj);
-    const mv = await monatsverlauf(DB, finInt, kontenSel);
+    const [mv, liq] = await Promise.all([monatsverlauf(DB, finInt, kontenSel), liquiditaet(DB, hj, Number(h.slice(5, 7)))]);
     let ein = 0, aus = 0, eb = mv.anfangsbestand, stand: string | null = null;
     for (const v of mv.verlauf) {
       if (v.zukunft) continue;                      // Kontostand = Monatsende des letzten Monats mit Ist-Werten
@@ -86,32 +136,36 @@ export async function dashboardRoutes(app: FastifyInstance) {
     const kontenText = kontenSel.length === konten.length ? 'alle Geldkonten'
       : kontenSel.length === 1 ? konten.find((k) => k.key === kontenSel[0])?.text ?? kontenSel[0]
         : `${kontenSel.length} von ${konten.length} Geldkonten`;
-    const finanzen = {
-      jahre: finJahre, jahreSel: finSel, konten, kontenSel, jahreText: jahreText(finInt), kontenText, mehrjahr: finInt.length > 1,
-      anfangsbestand: mv.anfangsbestand, anfangsjahr: finInt[0] ?? gj, einnahmen: runden(ein), ausgaben: runden(aus), ergebnis: runden(ein - aus),
-      kontostand: runden(eb), stand, verlauf: mv.verlauf,
-      // Liquidität zum aktuellen Monat (unabhängig von der Auswahl): Geldkonten + offene Forderungen + Kredite
-      liquiditaet: await liquiditaet(DB, hj, Number(h.slice(5, 7))),
-    };
-
-    const jugInt = jahreAuswahl(jugSel, gj);
-    // Mitgliederentwicklung je Monat: eigenes Jahr wählbar (auch das Folgejahr, sobald es dafür Eintritte gibt); ohne Auswahl das Geschäftsjahr
-    const mtgListe = await mtgJahre(DB, hj, gj);
-    const mtgVerlauf = await chartMtgJahre(DB);     // zehn Jahre, mit Folgejahr sobald es dafür Eintritte gibt
-    const mtgJahr = q.mtgJahr && mtgListe.some((j) => j.key === String(q.mtgJahr)) ? q.mtgJahr : gj;
-    const halInt = jahreAuswahl(halSel, gj);
     return {
-      jahr: gj, jahre, heute: h, bereiche,
-      charts: {
-        mitgliederMonate: { title: `Mitgliederentwicklung ${mtgJahr}`, nameLine: 'Mitglieder', namePos: 'Eintritte', nameNeg: 'Austritte', jahre: mtgListe, jahrSel: String(mtgJahr), data: await chartMtgMonate(DB, mtgJahr) },
-        mitgliederJahre: { title: `Mitgliederentwicklung ${mtgVerlauf[0].label} - ${mtgVerlauf[mtgVerlauf.length - 1].label}`, nameLine: 'Mitglieder zum Jahresende', namePos: 'Eintritte', nameNeg: 'Austritte', data: mtgVerlauf },
-        clubhaus: { title: `Clubheimerträge ${gj} je Monat`, name1: 'Umsatz VK brutto', name2: 'Rohertrag', data: await chartClubhaus(DB, gj) },
-        finanzen,
-        jugend: { jahre: jugJahre, jahreSel: jugSel, ansicht: q.jugAnsicht, ...(await chartJugend(DB, jugInt, gj, q.jugAnsicht)) },
-        halle: {
-          jahre: halJahre, jahreSel: halSel, ...(await chartHalle(DB, halInt, gj)),
-          jahreVerlauf: { title: `Hallenbuchungen ${hj - 4} - ${hj} in Gesamtstunden`, name1: 'Gebuchte Stunden (Abo + Einzelbuchungen)', data: await chartHalleJahre(DB) },
-        },
+      finanzen: {
+        jahre: finJahre, jahreSel: finSel, konten, kontenSel, jahreText: jahreText(finInt), kontenText, mehrjahr: finInt.length > 1,
+        anfangsbestand: mv.anfangsbestand, anfangsjahr: finInt[0] ?? gj, einnahmen: runden(ein), ausgaben: runden(aus), ergebnis: runden(ein - aus),
+        kontostand: runden(eb), stand, verlauf: mv.verlauf,
+        // Liquidität zum aktuellen Monat (unabhängig von der Auswahl): Geldkonten + offene Forderungen + Kredite
+        liquiditaet: liq,
+      },
+    };
+  });
+  app.get('/dashboard/diagramm/JUGEND', { preHandler: bereichRecht('JUGEND') }, async (req) => {
+    const q = z.object({ jahr: jahr.optional(), jugJahre: liste, jugAnsicht: z.enum([JUG_GESAMT, JUG_TRAINER]).default(JUG_TRAINER) }).parse(req.query);
+    const { gj } = await geschaeftsjahr(q.jahr);
+    const dj = await datenJahre(DB);
+    const jugJahre = jahreAufbauen(dj.jugend[0], dj.jugend[1], gj);
+    const jugSel = auswahlBereinigen(jugJahre, q.jugJahre, gj);
+    return { jugend: { jahre: jugJahre, jahreSel: jugSel, ansicht: q.jugAnsicht, ...(await chartJugend(DB, jahreAuswahl(jugSel, gj), gj, q.jugAnsicht)) } };
+  });
+  app.get('/dashboard/diagramm/HALLE', { preHandler: bereichRecht('HALLE') }, async (req) => {
+    const q = z.object({ jahr: jahr.optional(), halJahre: liste }).parse(req.query);
+    const { gj } = await geschaeftsjahr(q.jahr);
+    const hj = Number(heute().slice(0, 4));
+    const dj = await datenJahre(DB);
+    const halJahre = jahreAufbauen(dj.halle[0], dj.halle[1], gj);
+    const halSel = auswahlBereinigen(halJahre, q.halJahre, gj);
+    const [halle, verlauf] = await Promise.all([chartHalle(DB, jahreAuswahl(halSel, gj), gj), chartHalleJahre(DB)]);
+    return {
+      halle: {
+        jahre: halJahre, jahreSel: halSel, ...halle,
+        jahreVerlauf: { title: `Hallenbuchungen ${hj - 4} - ${hj} in Gesamtstunden`, name1: 'Gebuchte Stunden (Abo + Einzelbuchungen)', data: verlauf },
       },
     };
   });
@@ -181,12 +235,12 @@ export async function dashboardRoutes(app: FastifyInstance) {
     return { text: r.text };
   });
   /** registrierte Benutzer über die Zeit (#30): TAG (30 Tage), WOCHE (26), MONAT (24), JAHR, GESAMT */
-  app.get('/dashboard/benutzer', { preHandler: requireAuth(P_DASH.display) }, async (req) => {
+  app.get('/dashboard/benutzer', { preHandler: bereichRecht('BENUTZER') }, async (req) => {
     const q = z.object({ zeitraum: z.enum(Object.keys(BENUTZER_ZEITRAEUME) as [BenutzerZeitraum, ...BenutzerZeitraum[]]).default('MONAT') }).parse(req.query);
     return benutzerVerlauf(DB, q.zeitraum, heute());
   });
   /** Halle: Einzelbuchungen als Balken – je Tag, Woche oder Monat des gewählten Jahres bzw. je Jahr */
-  app.get('/dashboard/halle-einzel', { preHandler: requireAuth(P_DASH.display) }, async (req) => {
+  app.get('/dashboard/halle-einzel', { preHandler: bereichRecht('HALLE') }, async (req) => {
     const q = z.object({ raster: z.enum(Object.keys(EINZEL_RASTER) as [EinzelRaster, ...EinzelRaster[]]).default('TAG'), jahr: jahr.optional() }).parse(req.query);
     return einzelDiagramm(DB, q.raster, q.jahr ?? null, heute());
   });
@@ -195,6 +249,8 @@ export async function dashboardRoutes(app: FastifyInstance) {
   app.get('/dashboard/detail/:key', { preHandler: requireAuth(P_DASH.display) }, async (req) => {
     const { key } = z.object({ key: z.string() }).parse(req.params);
     const q = z.object({ jahr: jahr.default(Number(heute().slice(0, 4))) }).parse(req.query);
+    const bereich = DETAIL_BEREICH[key];
+    if (bereich && !can(req, BEREICH_RECHT[bereich])) throw new BusinessError(`Für diesen Bereich der Vereinsübersicht fehlt die Berechtigung (${BEREICH_RECHT[bereich]}).`, 403);
     switch (key) {
       case 'CLUB_OP': return detailClubhausOp(DB, q.jahr);
       case 'CLUB_UMSATZ': return detailClubhausUmsatz(DB, q.jahr);
@@ -209,6 +265,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
    * Jede Zeile wird einzeln umgestellt (eigene Transaktion je Mitglied, wie in ABAP), Fehler werden gesammelt.
    */
   app.post('/dashboard/beitragswechsel', { preHandler: requireAuth(P_DASH.edit) }, async (req) => {
+    if (!can(req, BEREICH_RECHT.MITGLIEDER)) throw new BusinessError(`Für den Bereich Mitglieder der Vereinsübersicht fehlt die Berechtigung (${BEREICH_RECHT.MITGLIEDER}).`, 403);
     const b = z.object({
       stichtag: datum,
       zeilen: z.array(z.object({ adrnr: z.string().min(1), vertragnr: z.string().min(1), art: z.string().trim().min(1), name: z.string().default('') })).min(1, 'Bitte mindestens bei einem Mitglied eine neue Beitragsstufe auswählen.'),

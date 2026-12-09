@@ -8,7 +8,7 @@ export type Trend = 'Up' | 'Down' | 'None';
 
 export interface Kpi {
   key: string; title: string; subtitle: string; value: string; unit: string; delta?: string;
-  trend: Trend; state: State; details: string; icon: string; display?: 'TILE' | 'CARD'; hasDetail: boolean; todo: boolean;
+  trend: Trend; state: State; details: string; icon: string; hasDetail: boolean; todo: boolean;
   /** Auswahl in der Kachel (z. B. Zeitraum Monat/Saison/Jahr) und die gewählte Variante */
   varianten?: KeyText[]; variante?: string;
 }
@@ -31,22 +31,23 @@ export interface Finanzen {
   liquiditaet: { jahr: number; monat: number; geld: number; forderung: number; ford_stand: string | null; kredit: number; liquiditaet: number; rechnungen?: OffeneRechnungen };
 }
 
-export interface Daten {
-  jahr: number; jahre: number[]; heute: string; bereiche: Bereich[];
-  charts: {
-    mitgliederMonate: { title: string; nameLine: string; namePos: string; nameNeg: string; jahre: KeyText[]; jahrSel: string; data: Combo[] };
-    mitgliederJahre: { title: string; nameLine: string; namePos: string; nameNeg: string; data: Combo[] };
-    clubhaus: { title: string; name1: string; name2: string; data: Point[] };
-    finanzen: Finanzen;
-    jugend: Stacked & { jahre: KeyText[]; jahreSel: string[]; ansicht: 'GESAMT' | 'TRAINER' };
-    halle: Stacked & { jahre: KeyText[]; jahreSel: string[]; jahreVerlauf: { title: string; name1: string; data: Point[] } };
-  };
+/** GET /dashboard: Kennzahlen der Bereiche, deren Recht man hat */
+export interface Kennzahlen { jahr: number; jahre: number[]; heute: string; bereiche: Bereich[] }
+
+/** GET /dashboard/diagramm/:bereich – je Bereich ein Teil davon */
+export interface Diagramme {
+  mitgliederMonate: { title: string; nameLine: string; namePos: string; nameNeg: string; jahre: KeyText[]; jahrSel: string; data: Combo[] };
+  mitgliederJahre: { title: string; nameLine: string; namePos: string; nameNeg: string; data: Combo[] };
+  clubhaus: { title: string; name1: string; name2: string; data: Point[] };
+  finanzen: Finanzen;
+  jugend: Stacked & { jahre: KeyText[]; jahreSel: string[]; ansicht: 'GESAMT' | 'TRAINER' };
+  halle: Stacked & { jahre: KeyText[]; jahreSel: string[]; jahreVerlauf: { title: string; name1: string; data: Point[] } };
 }
 
 export interface DetailZeile { cols: string[]; state: State; adrnr?: string; vertragnr?: string; betrag?: number }
 export interface Detail { title: string; head: string[]; info: string; zeilen: DetailZeile[]; mode?: 'BSW'; stichtag?: string; stufen?: KeyText[] }
 
-/** Auswahl der Diagramme (Jahre, Konten, Ansicht) – wird als Query mitgeschickt */
+/** Auswahl der Diagramme (Jahre, Konten, Ansicht) – geht als Query an den Diagramm-Endpunkt des Bereichs */
 export interface Auswahl { /** Jahr der Mitgliederentwicklung je Monat; leer = Geschäftsjahr */ mtgJahr: string; jugJahre: string[]; halJahre: string[]; finJahre: string[]; finKonten: string[]; jugAnsicht: 'GESAMT' | 'TRAINER'; halZeitraum: 'MONAT' | 'SAISON' | 'JAHR' }
 
 /** Kurzform für Achsen wie conv_short: 1,2k / 3,4M, sonst ganze Zahl */

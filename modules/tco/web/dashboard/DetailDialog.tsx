@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  BusyIndicator, Button, ComboBox, ComboBoxItem, DatePicker, Dialog, Label, MessageStrip, ObjectStatus, Text,
+  BusyIndicator, Button, DatePicker, Dialog, Label, MessageStrip, ObjectStatus, Text,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
@@ -15,6 +16,8 @@ interface Props {
   kpiKey: string;
   jahr: number;
   edit: boolean;
+  /** App, in der man mit der Kennzahl weiterarbeitet („In App öffnen“) */
+  ziel?: { pfad: string; app: string };
   /** schließen; `geaendert` = Verträge wurden umgestellt, Kennzahlen neu laden */
   onClose: (geaendert: boolean) => void;
 }
@@ -23,7 +26,8 @@ interface Props {
  * Detail-Popup einer Kennzahl (Port von render_detail_popup): Tabelle mit Statusfarbe je Zeile,
  * beim Beitragsstufenwechsel zusätzlich Stichtag, Auswahl der neuen Beitragsstufe je Zeile und „Ausgewählte wechseln“.
  */
-export function DetailDialog({ kpiKey, jahr, edit, onClose }: Props) {
+export function DetailDialog({ kpiKey, jahr, edit, ziel, onClose }: Props) {
+  const navigate = useNavigate();
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [stichtag, setStichtag] = useState('');
@@ -62,6 +66,7 @@ export function DetailDialog({ kpiKey, jahr, edit, onClose }: Props) {
     <Dialog open headerText={d?.title ?? 'Details'} onClose={() => onClose(geaendert)} resizable style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<>
               {bsw && edit && <Button design="Positive" icon="accept" disabled={!gewaehlt.length || busy} onClick={() => setFrage(true)}>Ausgewählte wechseln</Button>}
+              {ziel && <Button design="Transparent" icon="action" onClick={() => { onClose(geaendert); navigate(ziel.pfad); }}>{`${ziel.app} öffnen`}</Button>}
               <Button design="Emphasized" onClick={() => onClose(geaendert)}>Schließen</Button>
             </>} />}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}

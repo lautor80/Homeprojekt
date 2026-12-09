@@ -29,6 +29,18 @@ function client() {
 const admin = client();
 const D = '/api/m/tco/dashboard';
 const J = new Date().getFullYear();
+/** Kennzahlen und alle Diagramme in einer Antwort wie vor den Diagrammen je Bereich (GET /dashboard/diagramm/:bereich) */
+async function alles(q: string) {
+  const r = await admin('GET', `${D}?${q}`);
+  if (r.status !== 200) return r;
+  const charts: Record<string, any> = {};
+  for (const b of ['MITGLIEDER', 'CLUBHAUS', 'FINANZEN', 'JUGEND', 'HALLE']) {
+    const x = await admin('GET', `${D}/diagramm/${b}?${q}`);
+    assert.equal(x.status, 200, `${b}: ${JSON.stringify(x.body)}`);
+    Object.assign(charts, x.body);
+  }
+  return { ...r, body: { ...r.body, charts } };
+}
 
 before(async () => {
   await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
@@ -79,12 +91,12 @@ before(async () => {
 after(async () => { await app?.close(); await sql.end(); });
 
 test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
-  const r = await admin('GET', `${D}?jahr=${J}`);
+  const r = await alles(`jahr=${J}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const d = r.body;
   assert.equal(d.jahr, J);
   assert.ok(d.jahre.includes(J));
-  assert.deepEqual(d.bereiche.map((b: any) => b.key), ['MITGLIEDER', 'FINANZEN', 'CLUBHAUS', 'JUGEND', 'HALLE', 'INSTANDHALTUNG']);
+  assert.deepEqual(d.bereiche.map((b: any) => b.key), ['MITGLIEDER', 'FINANZEN', 'CLUBHAUS', 'JUGEND', 'HALLE', 'INSTANDHALTUNG', 'BENUTZER']);
   const kpi = (k: string) => d.bereiche.flatMap((b: any) => b.kpis).find((x: any) => x.key === k);
 
   // Mitglieder: 4 mit Eintritt - 1 Austritt = 3; im Jahr J: 1 Eintritt, 1 Austritt, Saldo 0
@@ -157,7 +169,7 @@ test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
   assert.deepEqual(d.charts.clubhaus.data[1], { label: '02', val1: 500, val2: 230 });
 
   // Umschalten Jugend-Ansicht „Gesamtstunden“ und ungültige Jahresauswahl fällt auf das Geschäftsjahr zurück
-  const g = await admin('GET', `${D}?jahr=${J}&jugAnsicht=GESAMT&jugJahre=1999`);
+  const g = await alles(`jahr=${J}&jugAnsicht=GESAMT&jugJahre=1999`);
   assert.equal(g.body.charts.jugend.stacks.length, 1);
   assert.deepEqual(g.body.charts.jugend.jahreSel, [String(J)]);
 });
@@ -198,7 +210,7 @@ test('Dashboard: Details und Beitragsstufenwechsel', async () => {
   assert.equal(neu.vertragbegin, `${J + 1}-01-01`);
   assert.equal(neu.betrag, 120);
   // Kachel zeigt danach 0 Mitglieder
-  r = await admin('GET', `${D}?jahr=${J}`);
+  r = await alles(`jahr=${J}`);
   assert.equal(r.body.bereiche[0].kpis.find((k: any) => k.key === 'MTG_JUBILAEUM').value, '0');
   // Änderungsbeleg vorhanden
   const [a] = await sql`select count(*)::int as n from core.change_header where action = 'BEITRAGSWECHSEL' and object_type = 'MITGLIED'`;
@@ -217,7 +229,7 @@ test('Dashboard: Buchungen ohne Beleg im laufenden Monat, Abgleich Gewinn/Ergebn
             ('95', '8005', 0, ${J}, ${mon}, ${heute}, 'Umbuchung', 50, '1500', 0, 50, null), ('95', '1500', 0, ${J}, ${mon}, ${heute}, 'Umbuchung', 50, '8005', 50, 0, null)`;
   await sql`insert into tco.fipapermap (internenr, konto, doknr) values ('92', '', '000123')`;
   // FI-Belege sind unveränderlich (kein Löschen) – die Folgetests prüfen keine Finanzwerte
-  const r = await admin('GET', `${D}?jahr=${J}`);
+  const r = await alles(`jahr=${J}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const kpi = (k: string) => r.body.bereiche.flatMap((b: any) => b.kpis).find((x: any) => x.key === k);
   // 91 und 95 ohne Beleg; 92 hat Beleg; 93/94 Storno-Paar zählt nicht
@@ -278,7 +290,7 @@ test('Dashboard: offene Hallenstunden – ohne Rechnung, künftig, Rechnungen ni
   // Rechnungen: teilbezahlt 50 − 20 = 30 mit 90 Min aus der Buchungsposition; Abo-Position = 3 Termine × 60 Min; bezahlte Rechnung fehlt
   assert.deepEqual([z('teilbezahlt'), z('versendet')], [[1, 90, 30], [1, 180, 300]]);
   assert.deepEqual([o.minuten, o.betrag], [450, 330]);
-  const r = await admin('GET', `${D}?jahr=${J}`);
+  const r = await alles(`jahr=${J}`);
   const k = r.body.bereiche.find((b: any) => b.key === 'HALLE').kpis.find((x: any) => x.key === 'HAL_ABR');
   assert.deepEqual([k.title, k.value, k.hasDetail], ['Offene Hallenstunden', '7,5', true]);
   const det = await admin('GET', `${D}/detail/HAL_ABR`);
@@ -292,8 +304,20 @@ test('Dashboard: Berechtigung', async () => {
   const leser = client();
   assert.equal((await leser('POST', '/api/auth/login', { username: 'leser', password: 'start-passwort' })).status, 200);
   assert.equal((await leser('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
-  assert.equal((await leser('GET', `${D}?jahr=${J}`)).status, 200);
-  assert.equal((await leser('GET', `${D}/detail/MTG_JUBILAEUM`)).status, 200);
+  // nur „Vereinsübersicht anzeigen“: Seite ja, aber kein Bereich
+  let r = await leser('GET', `${D}?jahr=${J}`);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.bereiche, []);
+  assert.equal((await leser('GET', `${D}/detail/MTG_JUBILAEUM`)).status, 403);
+  assert.equal((await leser('GET', `${D}/diagramm/FINANZEN?jahr=${J}`)).status, 403);
+  assert.equal((await leser('GET', `${D}/benutzer`)).status, 403);
+  // Bereich Jugend freigegeben (z. B. Jugendwart): nur dieser Bereich und sein Diagramm
+  assert.equal((await admin('PUT', '/api/admin/roles/DASH_LESER', { name: 'Übersicht lesen', permissions: ['tco.dashboard:display', 'tco.dashboard:jugend'] })).status, 200);
+  assert.equal((await leser('POST', '/api/auth/login', { username: 'leser', password: 'neues-passwort' })).status, 200);
+  r = await leser('GET', `${D}?jahr=${J}`);
+  assert.deepEqual(r.body.bereiche.map((b: any) => b.key), ['JUGEND']);
+  assert.equal((await leser('GET', `${D}/diagramm/JUGEND?jahr=${J}`)).status, 200);
+  assert.equal((await leser('GET', `${D}/diagramm/MITGLIEDER?jahr=${J}`)).status, 403);
   assert.equal((await leser('POST', `${D}/beitragswechsel`, { stichtag: `${J}-12-31`, zeilen: [{ adrnr: '3', vertragnr: '1', art: '1' }] })).status, 403);
   const niemand = client();
   assert.equal((await niemand('GET', D)).status, 401);
@@ -365,7 +389,7 @@ test('Dashboard/Finanzen: nicht bezahlte Rechnungen in Saldo Konten und Liquidit
   const m = (monat: number) => mv.verlauf.find((v) => v.monat === monat)!.offen;
   assert.deepEqual([runden(m(2) - m(1)), runden(m(3) - m(1)), runden(m(4) - m(1))], [125, 65, 40]);
   // Liquidität der Vereinsübersicht enthält die offenen Rechnungen
-  const r = await admin('GET', `${D}?jahr=${J}`);
+  const r = await alles(`jahr=${J}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const l = r.body.charts.finanzen.liquiditaet;
   assert.ok(l.rechnungen.summe >= 40, JSON.stringify(l));
@@ -407,7 +431,7 @@ test('Dashboard/Mitglieder: Jahr der Mitgliederentwicklung wählbar, Folgejahr n
   assert.deepEqual(mtgJahreListe([0, 2031], 2026, 2025).map((j: { key: string }) => j.key), ['2026', '2025']);
 
   // ohne Eintritte im Folgejahr: Liste endet beim laufenden Jahr, Vorbelegung ist das Geschäftsjahr
-  let r = await admin('GET', `${D}?jahr=${J}`);
+  let r = await alles(`jahr=${J}`);
   let mm = r.body.charts.mitgliederMonate;
   assert.equal(mm.jahrSel, String(J));
   assert.equal(mm.jahre[0].key, String(J));
@@ -418,10 +442,10 @@ test('Dashboard/Mitglieder: Jahr der Mitgliederentwicklung wählbar, Folgejahr n
   assert.equal(mj.data.at(-1).label, String(J));
   assert.equal(mj.title, `Mitgliederentwicklung ${J - 9} - ${J}`);
   // Folgejahr ohne Eintritte ist nicht wählbar → Geschäftsjahr
-  assert.equal((await admin('GET', `${D}?jahr=${J}&mtgJahr=${J + 1}`)).body.charts.mitgliederMonate.jahrSel, String(J));
+  assert.equal((await alles(`jahr=${J}&mtgJahr=${J + 1}`)).body.charts.mitgliederMonate.jahrSel, String(J));
 
   // Vorjahr gewählt: Bernd tritt im März ein; übrige Diagramme bleiben beim Geschäftsjahr
-  r = await admin('GET', `${D}?jahr=${J}&mtgJahr=${J - 1}`);
+  r = await alles(`jahr=${J}&mtgJahr=${J - 1}`);
   mm = r.body.charts.mitgliederMonate;
   assert.equal(mm.title, `Mitgliederentwicklung ${J - 1}`);
   assert.equal(mm.jahrSel, String(J - 1));
@@ -432,12 +456,12 @@ test('Dashboard/Mitglieder: Jahr der Mitgliederentwicklung wählbar, Folgejahr n
   // Eintritt zum 01.03. des Folgejahres: Folgejahr steht oben in der Liste und zeigt den Eintritt
   await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, mitglnrn) values ('9731', 'Nora', 'Neu', ${`${J + 1}-03-01`}, '9731')`;
   try {
-    r = await admin('GET', `${D}?jahr=${J}`);
+    r = await alles(`jahr=${J}`);
     mm = r.body.charts.mitgliederMonate;
     assert.equal(mm.jahre[0].key, String(J + 1));
     assert.equal(mm.jahrSel, String(J), 'Vorbelegung bleibt das Geschäftsjahr');
     const vorher = mm.data[11].val_line;
-    r = await admin('GET', `${D}?jahr=${J}&mtgJahr=${J + 1}`);
+    r = await alles(`jahr=${J}&mtgJahr=${J + 1}`);
     mm = r.body.charts.mitgliederMonate;
     assert.equal(mm.title, `Mitgliederentwicklung ${J + 1}`);
     assert.equal(mm.data[0].val_line, vorher, 'Bestand im Januar = Jahresende davor');

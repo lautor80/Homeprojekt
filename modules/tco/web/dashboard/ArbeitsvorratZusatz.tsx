@@ -1,53 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { BusyIndicator, Button, Dialog, Input, Label, MessageStrip, Text } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { toast } from '@core/toast';
-import { TCO } from '../util';
 import { api } from '@core/api';
-import { Section } from '@core/components/Section';
 import { DASH } from './typen';
-import { aufgabenGesehen } from '@core/arbeitsvorratGesehen';
-import { ArbeitsvorratBaum, type Aufgabe, type AufgabenZusatz } from '@core/components/Arbeitsvorrat';
+import type { AufgabenZusatz } from '@core/components/Arbeitsvorrat';
 import { MitgliedWahl } from '../fi/FiUeberweisung';
 import { KuendigungKnopf } from '../mitglieder/KuendigungFreigabe';
 import { AenderungKnopf } from '../mitglieder/AenderungFreigabe';
 import { DIALOG_BREITE } from '@core/geraet';
 
 const dat = (iso: string) => iso.split('-').reverse().join('.');
-
-/**
- * Arbeitsvorrat der Vereinsübersicht (Ausschnitt TC Oberthal; alle Anwendungen zeigt die Startseite, #232 V2): offene Vorgänge (z. B. freigegebene Zeitnachweise der Trainer,
- * Registrierungen). Ein Klick öffnet die App, in der der Vorgang erledigt wird. Ohne Einträge unsichtbar.
- * Baumdarstellung: oberste Ebene je Rolle (Jugendwart, Kassenwart, Vorstand, Hallenwart, …) mit Anzahl, aufklappbar; der Zustand
- * (auf/zu) bleibt im Browser gespeichert. Einträge mit Unterpunkten (z. B. die einzelnen Hallenbuchungen von heute) klappen ihre
- * Details auf; der Pfeil rechts springt in die App, aus der der Hinweis stammt.
- */
-export function Arbeitsvorrat({ neu, leerText }: { neu: number; leerText?: string }) {
-  const [liste, setListe] = useState<Aufgabe[]>([]);
-  const navigate = useNavigate();
-  // was hier angezeigt wird, gilt als gesehen – der Hinweis „n neu“ am Menüeintrag verschwindet
-  const laden = useCallback(() => api.get<Aufgabe[]>(`${DASH}/arbeitsvorrat`).then((l) => { setListe(l); aufgabenGesehen(l); }).catch(() => setListe([])), []);
-  // immer aktuell: beim Öffnen, nach jeder Bestätigung, jede Minute und wenn das Fenster wieder nach vorn kommt
-  useEffect(() => {
-    laden();
-    const t = setInterval(laden, 60_000);
-    const sichtbar = () => { if (document.visibilityState === 'visible') laden(); };
-    document.addEventListener('visibilitychange', sichtbar);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', sichtbar); };
-  }, [neu, laden]);
-  /** Kästchen am Eintrag: Erledigung bestätigen und die Übersicht sofort neu aufbauen */
-  const erledigen = async (a: Aufgabe) => {
-    if (!a.erledigen) return;
-    setListe((l) => l.filter((x) => x.key !== a.key)); // sofort ausblenden, dann vom Server neu lesen
-    try { const r = await api.post<{ text?: string }>(a.erledigen.url.startsWith('/api/') ? a.erledigen.url : `${TCO}${a.erledigen.url}`, a.erledigen.body); toast(r.text ?? 'Erledigt.'); } catch (e) { toast((e as Error).message, 6000); }
-    await laden();
-  };
-  if (!liste.length) {
-    return leerText ? <Section title="Arbeitsvorrat" count={0}><span className="portal-muted">{leerText}</span></Section> : null;
-  }
-  return <ArbeitsvorratBaum liste={liste} onOeffnen={(a) => navigate(a.pfad)} onErledigen={erledigen} onNeuLaden={laden} zusatz={tcoZusatz} />;
-}
 
 /** Knopf „Zahlungsdaten“ am Eintrag „Überweisung an Einreicher“ – auch auf der Startseite (WebModule.arbeitsvorratZusatz) */
 function ZahlungKnopf({ id, onUeberwiesen }: { id: number; onUeberwiesen?: () => void }) {
