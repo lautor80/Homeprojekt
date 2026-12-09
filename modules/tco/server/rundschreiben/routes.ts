@@ -12,7 +12,8 @@ import {
   ZAEHLER_LEER, zaehlerLesen,
 } from './versand.js';
 import { rundschreibenAblegen, rundschreibenPdf } from './pdf.js';
-import { mailHtml, mailTeileLesen } from './versand.js';
+import { mailInhalt, mailTeileLesen } from './versand.js';
+import { HTML_MAX, htmlBereinigen, htmlEinsetzen, htmlText } from './eigenes-html.js';
 import { rundschreibenHtml } from './html.js';
 import { bildIdsErsetzen } from '../vorstand/format.js';
 
@@ -66,12 +67,12 @@ function dateiart(b: Buffer): string | null {
 
 async function kopfLesen(db: Db, id: number) {
   const [k] = await db`
-    select id, betreff, text, antwort_an, auswahl, status, hinweis, kopie_von, erstellt_am::text as erstellt_am, erstellt_von,
+    select id, betreff, text, html, antwort_an, auswahl, status, hinweis, kopie_von, erstellt_am::text as erstellt_am, erstellt_von,
            geaendert_am::text as geaendert_am, geaendert_von, gesendet_am::text as gesendet_am, gesendet_von, absender,
            fertig_am::text as fertig_am, paperless_id, paperless_am::text as paperless_am, geplant_am::text as geplant_am, geplant_von
       from tco.rundschreiben where id = ${id}`;
   if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
-  return { ...k, id: Number(k.id), auswahl: auswahlAus(k.auswahl) } as Record<string, unknown> & { id: number; status: string; betreff: string; text: string; antwort_an: string | null; auswahl: Auswahl };
+  return { ...k, id: Number(k.id), auswahl: auswahlAus(k.auswahl) } as Record<string, unknown> & { id: number; status: string; betreff: string; text: string; html: string | null; antwort_an: string | null; auswahl: Auswahl };
 }
 async function entwurfLesen(db: Db, id: number) {
   const k = await kopfLesen(db, id);
@@ -153,8 +154,8 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const k = await kopfLesen(DB, id);
     const neu = await change(req, async (tx) => {
-      const [r] = await tx`insert into tco.rundschreiben (betreff, text, antwort_an, auswahl, kopie_von, erstellt_von, geaendert_von)
-                           values (${k.betreff}, ${k.text}, ${k.antwort_an}, ${tx.json(k.auswahl as never)}, ${id}, ${benutzer(req)}, ${benutzer(req)}) returning id`;
+      const [r] = await tx`insert into tco.rundschreiben (betreff, text, html, antwort_an, auswahl, kopie_von, erstellt_von, geaendert_von)
+                           values (${k.betreff}, ${k.text}, ${k.html}, ${k.antwort_an}, ${tx.json(k.auswahl as never)}, ${id}, ${benutzer(req)}, ${benutzer(req)}) returning id`;
       // Anhänge einzeln kopieren: Bilder im Text verweisen auf die neuen Anhänge (neue Id, neuer Schlüssel)
       const neueIds = new Map<number, number>();
       for (const a of await tx`select id from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`) {
@@ -166,6 +167,23 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
       return Number(r.id);
     });
     return { id: neu };
+  });
+
+  /**
+   * Eigenes HTML hochladen (ersetzt den Editor-Text als Inhalt der Mail) bzw. mit html = null wieder entfernen.
+   * Gespeichert wird das bereinigte HTML; die Antwort nennt, was entfernt wurde.
+   */
+  app.put('/rundschreiben/:id/html', { ...pflegen, bodyLimit: 2 * 1024 * 1024 }, async (req) => {
+    const { id } = pId.parse(req.params);
+    const d = z.object({ html: z.string().max(HTML_MAX, `Das HTML darf höchstens ${HTML_MAX / 1000} KB groß sein.`).nullable() }).parse(req.body);
+    const b = d.html == null ? null : htmlBereinigen(d.html);
+    if (b && !htmlText(b.html) && !/<img/i.test(b.html)) throw new BusinessError('Im HTML steht nichts, was sich anzeigen ließe.');
+    await change(req, async (tx) => {
+      await tx`select id from tco.rundschreiben where id = ${id} for update`;
+      await entwurfLesen(tx, id);
+      await tx`update tco.rundschreiben set html = ${b?.html ?? null}, geaendert_am = now(), geaendert_von = ${benutzer(req)} where id = ${id}`;
+    });
+    return { html: b?.html ?? null, entfernt: b?.entfernt ?? [] };
   });
 
   // ---------------------------------------------------------------- Anhänge
@@ -234,15 +252,16 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     const gesperrt = (email: string) => { const s = sperren.get(email.toLowerCase()); return s ? sperrText(s) : null; };
     const bsp = erg.empfaenger.find((e) => e.email.toLowerCase() === (fuer ?? '').toLowerCase()) ?? erg.empfaenger[0] ?? null;
     // Vorschau der fertigen Mail: Bilder über den relativen Pfad, damit sie auch ohne eingerichtete Portal-Adresse erscheinen
-    const teile = await mailTeileLesen(DB, id, k.text);
-    const vorschau = (betreff: string, text: string) => rundschreibenHtml(betreff, text, { verein: v.name, portal: teile.portal, bilder: teile.bilder, relativ: true });
+    const teile = await mailTeileLesen(DB, id, k.html ? '' : k.text);
+    const vorschau = (betreff: string, text: string) => (k.html ? htmlEinsetzen(k.html, bsp!, v.name) : vorschauLayout(betreff, text));
+    const vorschauLayout = (betreff: string, text: string) => rundschreibenHtml(betreff, text, { verein: v.name, portal: teile.portal, bilder: teile.bilder, relativ: true });
     const ohnePortal = !teile.portal && teile.bilder.size > 0;
     return {
       empfaenger: erg.empfaenger.map((e) => ({ email: e.email, namen: e.namen, anrede: e.anrede, personen: e.adrnrs.length + e.benutzer.length, rolle: e.adrnrs.length === 0, weg: e.weg, weg_text: WEG_TEXT[e.weg], unzustellbar: gesperrt(e.email) })),
       ohne_mail: erg.ohneMail,
       anzahl: { personen: erg.personen, mails: erg.empfaenger.length, ohne_mail: erg.ohneMail.length, dubletten: erg.dubletten, ausgeschlossen: erg.ausgeschlossen,
         unzustellbar: erg.empfaenger.filter((e) => gesperrt(e.email)).length },
-      beispiel: bsp ? { an: bsp.email, namen: bsp.namen, betreff: einsetzen(k.betreff, bsp, v.name), text: einsetzen(k.text, bsp, v.name),
+      beispiel: bsp ? { an: bsp.email, namen: bsp.namen, betreff: einsetzen(k.betreff, bsp, v.name), text: k.html ? htmlText(htmlEinsetzen(k.html, bsp, v.name)) : einsetzen(k.text, bsp, v.name),
         html: vorschau(einsetzen(k.betreff, bsp, v.name), einsetzen(k.text, bsp, v.name)) } : null,
       /** Bilder im Text, aber keine Portal-Adresse: sie gehen als Anhang mit */
       bilder_als_anhang: ohnePortal,
@@ -256,16 +275,16 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     const an = (req.user?.email ?? '').trim();
     if (!an) throw new BusinessError('Für die Testmail fehlt Ihre E-Mail-Adresse (Benutzerverwaltung bzw. Benutzermenü → Mein Profil).');
     const k = await kopfLesen(DB, id);
-    if (!k.betreff.trim() || !k.text.trim()) throw new BusinessError('Bitte zuerst Betreff und Text eingeben und sichern.');
+    if (!k.betreff.trim() || !(k.html || k.text.trim())) throw new BusinessError('Bitte zuerst Betreff und Text eingeben und sichern.');
     const v = await vereinLesen();
     if (!v.n8n_mail_url) throw new BusinessError('Der Mailversand ist nicht eingerichtet (Administration → Schnittstellen → E-Mail).');
     const erster = (await empfaengerLesen(DB, k.auswahl)).empfaenger[0];
     const werte = erster ?? { anrede: `Hallo ${benutzer(req)}`, vorname: benutzer(req), nachname: '' };
-    const teile = await mailTeileLesen(DB, id, k.text);
+    const teile = await mailTeileLesen(DB, id, k.html ? '' : k.text);
     const betreff = `[Test] ${einsetzen(k.betreff, werte, v.name)}`;
     const r = await mailSenden(v, {
       modus: 'senden', anwendung: ANWENDUNG, objekt: `RS-${id}-TEST`, an, benutzer: benutzer(req), anhaenge: teile.anhaenge,
-      betreff, text: mailHtml(betreff, einsetzen(k.text, werte, v.name), teile, v.name), html: true, antwort_an: k.antwort_an || undefined,
+      betreff, text: mailInhalt(k, werte, teile, v.name, betreff), html: true, antwort_an: k.antwort_an || undefined,
       wiederholung: { art: 'NEU_AUSLOESEN', hinweis: 'Testmail eines Rundschreibens – in der App „Rundschreiben“ erneut auslösen.' },
     });
     if (r.status !== 'gesendet') throw new BusinessError(`Die Testmail wurde nicht gesendet: ${r.fehler || r.hinweis || r.status}`);

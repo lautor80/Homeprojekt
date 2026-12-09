@@ -23,6 +23,7 @@ import { adressenLesen, auswahlAus, benutzerAdressenLesen, einsetzen, empfaenger
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { bildIds } from '../vorstand/format.js';
 import { rundschreibenHtml, type Bild } from './html.js';
+import { htmlEinsetzen } from './eigenes-html.js';
 
 // ---------------------------------------------------------------- Inhalt der Mail
 /**
@@ -47,6 +48,13 @@ export async function mailTeileLesen(db: Db, id: number, text: string): Promise<
 /** HTML-Mail für einen Empfänger (Platzhalter eingesetzt) */
 export const mailHtml = (betreff: string, text: string, t: MailTeile, verein: string) =>
   rundschreibenHtml(betreff, text, { verein, portal: t.portal, bilder: t.bilder });
+/**
+ * Inhalt der Mail für einen Empfänger: eigenes HTML (nur Platzhalter ersetzt) oder der Editor-Text im Vereinslayout.
+ * Beim eigenen HTML gibt es keine Bilder im Text – alle Anhänge gehen als Anhang mit (mailTeileLesen mit leerem Text).
+ */
+export function mailInhalt(rs: { betreff: string; text: string; html: string | null }, werte: Pick<Empfaenger, 'anrede' | 'vorname' | 'nachname'>, t: MailTeile, verein: string, betreff = einsetzen(rs.betreff, werte, verein)): string {
+  return rs.html ? htmlEinsetzen(rs.html, werte, verein) : mailHtml(betreff, einsetzen(rs.text, werte, verein), t, verein);
+}
 
 export const F_VERSAND = 'tco.rundschreiben.versand';
 export const ANWENDUNG = 'Rundschreiben';
@@ -87,10 +95,10 @@ async function anhalten(id: number, hinweis: string): Promise<void> {
 
 /** Zeilen eines Rundschreibens abarbeiten, bis nichts mehr offen ist oder der Versand angehalten wird */
 export async function versandLauf(id: number): Promise<void> {
-  const [rs] = await DB`select betreff, text, antwort_an, status, gesendet_von, absender, absender_name from tco.rundschreiben where id = ${id}`;
+  const [rs] = await DB`select betreff, text, html, antwort_an, status, gesendet_von, absender, absender_name from tco.rundschreiben where id = ${id}`;
   if (!rs || rs.status !== 'VERSAND') return;
   const v = await vereinLesen();
-  const teile = await mailTeileLesen(DB, id, rs.text as string);
+  const teile = await mailTeileLesen(DB, id, rs.html ? '' : rs.text as string);
   const anhaenge = teile.anhaenge;
   let reihe = 0;
   for (;;) {
@@ -118,7 +126,7 @@ export async function versandLauf(id: number): Promise<void> {
       const r = await mailSenden(v, {
         modus: 'senden', anwendung: ANWENDUNG, objekt: `RS-${id}`, an: e.email as string, benutzer: (rs.gesendet_von as string | null) ?? 'system', anhaenge,
         betreff: einsetzen(rs.betreff as string, werte, v.name), html: true,
-        text: mailHtml(einsetzen(rs.betreff as string, werte, v.name), einsetzen(rs.text as string, werte, v.name), teile, v.name),
+        text: mailInhalt(rs as unknown as { betreff: string; text: string; html: string | null }, werte, teile, v.name),
         // Absender ist, wer den Versand ausgelöst hat (auch nach einem Neustart); ohne eigene Adresse der Ersatzabsender der Anwendung
         ...(rs.absender
           ? { absender: rs.absender as string, absender_name: (rs.absender_name as string | null) ?? '', antwort_an: (rs.antwort_an as string | null) || (rs.absender as string) }
@@ -246,11 +254,11 @@ export interface Ausloeser { name: string; email: string | null }
 
 /** Empfängerliste festschreiben und das Rundschreiben in den Versand geben; erwartet = Zahl der E-Mails aus der bestätigten Vorschau */
 export async function versandAusloesen(tx: Db, id: number, wer: Ausloeser, erwartet: number): Promise<{ mails: number; ohneMail: number }> {
-  const [rs] = await tx`select betreff, text, auswahl, status from tco.rundschreiben where id = ${id} for update`;
+  const [rs] = await tx`select betreff, text, html, auswahl, status from tco.rundschreiben where id = ${id} for update`;
   if (!rs) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
   if (rs.status !== 'ENTWURF') throw new BusinessError('Dieses Rundschreiben wurde bereits gesendet.', 409);
   if (!String(rs.betreff).trim()) throw new BusinessError('Bitte einen Betreff angeben.');
-  if (!String(rs.text).trim()) throw new BusinessError('Bitte einen Text eingeben.');
+  if (!rs.html && !String(rs.text).trim()) throw new BusinessError('Bitte einen Text eingeben.');
   const v = await vereinLesen(tx);
   if (!v.n8n_mail_url) throw new BusinessError('Der Mailversand ist nicht eingerichtet (Administration → Schnittstellen → E-Mail).');
   const erg = await empfaengerLesen(tx, auswahlAus(rs.auswahl));

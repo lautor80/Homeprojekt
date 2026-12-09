@@ -443,6 +443,50 @@ test('Bilder im Text: HTML-Mail im Vereinslayout, Bild verlinkt statt angehängt
   mails.length = 0;
 });
 
+test('Eigenes HTML: bereinigt gespeichert, ist die ganze Mail, Platzhalter maskiert ersetzt, Anhänge gehen mit, entfernen führt zum Editor zurück', async () => {
+  const { htmlBereinigen } = await import('../../modules/tco/server/rundschreiben/eigenes-html.js');
+  const b = htmlBereinigen('<table onclick="x()"><tr><td style="background:url(javascript:a);color:red">Hi</td></tr></table><script>alert(1)</script>'
+    + '<a href="javascript:x">a</a><img src="https://cdn.example/a.png"><iframe src="https://e"></iframe><p title="a>b">{Anrede}</p>');
+  assert.equal(b.html, '<table><tr><td style="background:none;color:red">Hi</td></tr></table><a target="_blank">a</a><img src="https://cdn.example/a.png"><p title="a&gt;b">{Anrede}</p>');
+  assert.ok(b.entfernt.includes('<script>') && b.entfernt.includes('<iframe>') && b.entfernt.includes('Ereignis-Attribute (on…)'));
+
+  let r = await admin('POST', R);
+  const id = r.body.id as number;
+  await admin('POST', `${R}/${id}/anhaenge`, { dateiname: 'Einladung.pdf', data: PDF });
+  assert.equal((await admin('PUT', `${R}/${id}`, { betreff: 'News {Vorname}', text: '', antwort_an: null, auswahl: { ...ALLE, alle: false, gruppen: [gSpiel] } })).status, 200);
+  r = await admin('PUT', `${R}/${id}/html`, { html: '<!doctype html><html><body><h1>{Anrede}!</h1><script>alert(1)</script><p>Gruß, {Verein}</p></body></html>' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.entfernt, ['<script>']);
+  assert.equal((await admin('GET', `${R}/${id}`)).body.html, '<!doctype html><html><body><h1>{Anrede}!</h1><p>Gruß, {Verein}</p></body></html>');
+  assert.equal((await admin('PUT', `${R}/${id}/html`, { html: '<script>x</script>' })).status, 400, 'nichts Anzeigbares');
+
+  const v = await vorschau(id);
+  assert.match(v.beispiel!.html, /^<!doctype html><html><body><h1>Hallo Anna!<\/h1><p>Gruß, TC Test<\/p>/);
+  assert.match(v.beispiel!.text, /^Hallo Anna!\n\nGruß, TC Test$/);
+
+  // Namen mit spitzen Klammern werden maskiert
+  await sql`update tco.mitglieder set vorname = 'Anna<b>' where adrnr = ${ANNA}`;
+  mails.length = 0;
+  r = await admin('POST', `${R}/${id}/test`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(mails[0].text.includes('<h1>Hallo Anna&lt;b&gt;!</h1>'), mails[0].text);
+  assert.ok(!mails[0].text.includes('Vereinslayout') && !mails[0].text.includes('padding:28px'), 'kein Vereinslayout drumherum');
+  assert.equal(mails[0].betreff, '[Test] News Anna<b>');
+  assert.deepEqual(mails[0].anhaenge.map((a) => a.dateiname), ['Einladung.pdf']);
+  await sql`update tco.mitglieder set vorname = 'Anna' where adrnr = ${ANNA}`;
+  assert.equal((await admin('GET', `${R}/${id}/pdf`)).status, 200);
+
+  // Kopie übernimmt das HTML; entfernen führt zum Editor-Text zurück (ohne Text dann keine Testmail)
+  r = await admin('POST', `${R}/${id}/kopieren`);
+  assert.match((await admin('GET', `${R}/${r.body.id}`)).body.html, /<h1>\{Anrede\}!<\/h1>/);
+  await admin('DELETE', `${R}/${r.body.id}`);
+  r = await admin('PUT', `${R}/${id}/html`, { html: null });
+  assert.equal(r.body.html, null);
+  assert.equal((await admin('POST', `${R}/${id}/test`)).status, 400);
+  await admin('DELETE', `${R}/${id}`);
+  mails.length = 0;
+});
+
 test('Versand: je Adresse genau eine E-Mail, nie mehrere Adressen in An/CC, Fehler mit Grund, erneut senden ohne Doppelversand', async () => {
   const id = vorlage;
   // Empfänger: Gruppe Spielbetrieb samt Untergruppen (Anna, Ben, Dora) und Carl (ohne Adresse)
