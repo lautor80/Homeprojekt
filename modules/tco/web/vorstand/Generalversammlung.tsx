@@ -218,7 +218,7 @@ function EinladungDialog({ s, g, onClose, onFertig }: { s: SitzungDetail; g: GvD
         </FieldBox>
         {f.versand === 'GEPLANT' && (
           <FieldBox label="Versand am" required>
-            <DateTimePicker formatPattern="dd.MM.yyyy HH:mm" valueFormat="yyyy-MM-dd'T'HH:mm" value={f.zeitpunkt} onChange={(e) => setF({ ...f, zeitpunkt: e.detail.value })} />
+            <DateTimePicker displayFormat="dd.MM.yyyy HH:mm" valueFormat="yyyy-MM-dd'T'HH:mm" value={f.zeitpunkt} onChange={(e) => setF({ ...f, zeitpunkt: e.detail.value })} />
           </FieldBox>
         )}
       </FormGrid>

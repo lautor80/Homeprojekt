@@ -8,7 +8,7 @@ import { sperrText } from '../emailsperre.js';
 import { gruppenLesen } from '../gruppen/logik.js';
 import { ALTER, AUSWAHL_LEER, auswahlAus, auswahlWerte, einsetzen, empfaengerLesen, PLATZHALTER, WEG_TEXT, type Auswahl } from './empfaenger.js';
 import {
-  ANWENDUNG, erneutVormerken, nichtErreichtLesen, versandAnhalten, versandAusloesen, versandFortsetzen, versandStarten,
+  ANWENDUNG, erneutVormerken, versandPlanen, nichtErreichtLesen, versandAnhalten, versandAusloesen, versandFortsetzen, versandStarten,
   ZAEHLER_LEER, zaehlerLesen,
 } from './versand.js';
 import { rundschreibenAblegen, rundschreibenPdf } from './pdf.js';
@@ -299,6 +299,25 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     const r = await change(req, (tx) => versandAusloesen(tx, id, { name: benutzer(req), email: (req.user?.email ?? '').trim() || null }, d.mails), { action: 'RUNDSCHREIBEN_SENDEN' });
     void versandStarten(id, app.log);
     return { ...r, text: `Der Versand an ${r.mails} E-Mail-Adresse${r.mails === 1 ? '' : 'n'} läuft im Hintergrund.` };
+  });
+
+  /**
+   * Sendedatum: Versand zu einem Zeitpunkt planen (zeitpunkt = ISO mit Zeitzone) bzw. mit null die Planung aufheben.
+   * Der Job „tco.rundschreiben.wiederaufnahme“ (alle 5 Minuten) löst ihn aus – mit der Empfängerliste dieses Augenblicks
+   * und dem, der geplant hat, als Absender. Bis dahin bleibt das Rundschreiben ein änderbarer Entwurf.
+   */
+  app.post('/rundschreiben/:id/planen', senden, async (req) => {
+    const { id } = pId.parse(req.params);
+    const d = z.object({ zeitpunkt: z.string().datetime({ offset: true }).nullable() }).parse(req.body);
+    if (d.zeitpunkt) {
+      const k = await kopfLesen(DB, id);
+      if (!k.betreff.trim() || !(k.html || k.text.trim())) throw new BusinessError('Bitte zuerst Betreff und Text eingeben und sichern.');
+      if (!(await vereinLesen()).n8n_mail_url) throw new BusinessError('Der Mailversand ist nicht eingerichtet (Administration → Schnittstellen → E-Mail).');
+      if (Date.parse(d.zeitpunkt) > Date.now() + 366 * 86_400_000) throw new BusinessError('Das Sendedatum liegt mehr als ein Jahr in der Zukunft.');
+    }
+    await change(req, (tx) => versandPlanen(tx, id, d.zeitpunkt, { name: benutzer(req), email: (req.user?.email ?? '').trim() || null }), { action: 'RUNDSCHREIBEN_GEPLANT' });
+    const wann = d.zeitpunkt ? new Date(d.zeitpunkt).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }) : '';
+    return { text: d.zeitpunkt ? `Das Rundschreiben wird am ${wann} Uhr gesendet (spätestens 5 Minuten danach).` : 'Terminierung aufgehoben – das Rundschreiben bleibt Entwurf.' };
   });
 
   app.post('/rundschreiben/:id/anhalten', senden, async (req) => {
