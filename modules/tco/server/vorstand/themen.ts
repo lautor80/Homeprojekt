@@ -22,9 +22,9 @@ import { addTage, dat } from '../format.js';
 import { BALD_TAGE } from '../checklisten/logik.js';
 import type { Db } from '../verein.js';
 import { linkPruefen } from './format.js';
-import { ANLAGE_MAX, topAnlegen } from './logik.js';
+import { ANLAGE_MAX, namensPersonen, topAnlegen, verantwortlicheNormal } from './logik.js';
 import { anlageAnlegen, linkAnlegen } from './anlagen.js';
-import { sitzungNr } from './regeln.js';
+import { sitzungNr, verantwortlicheAnzeigen } from './regeln.js';
 import { verlaufLesen, type VerlaufPunkt } from './verlauf.js';
 import { hatAnmerkungen, systemEintrag } from './anmerkungen.js';
 import { fortschrittJeThema, offeneAnzahl, offeneEntfallen } from './schritte.js';
@@ -195,7 +195,14 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
   const teile = await teileLesen(db, ids, o.stichtag);
   const anl = await anlagenLesen(db, ids);
   const fs = await fortschrittJeThema(db, ids, o.stichtag);
-  return rows.map((r) => themaAus(r, anl.get(Number(r.id)) ?? [], o.userId ?? null, o.stichtag, fs.get(Number(r.id)), teile.get(Number(r.id))));
+  const l = rows.map((r) => themaAus(r, anl.get(Number(r.id)) ?? [], o.userId ?? null, o.stichtag, fs.get(Number(r.id)), teile.get(Number(r.id))));
+  // Einreicher immer als „Vorname Nachname“ (auch alte Einträge wie „kaspe“) – wie die Verantwortlichen im Protokoll
+  if (l.length) {
+    const personen = await namensPersonen(db);
+    const anzeigen = (x: { einreicher: string }) => { x.einreicher = verantwortlicheAnzeigen(x.einreicher, personen) ?? x.einreicher; };
+    for (const t of l) { anzeigen(t); t.teile.forEach(anzeigen); }
+  }
+  return l;
 }
 
 /** zusammengeführte Themen je Hauptthema (mit Anlagen und Stand der Schritte) */
@@ -260,7 +267,7 @@ export async function themaAnlegen(tx: Db, e: ThemaEingabe, wer: { name: string;
   zeitraumPruefen(e.von, e.bis);
   const [r] = await tx`
     insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, helfer_info, erstellt_von, geaendert_von)
-    values (${e.titel.trim()}, ${leer(e.beschreibung)}, ${e.prioritaet}, ${leer(e.einreicher) ?? wer.name}, ${wer.userId}, ${e.von}, ${e.bis}, ${leer(e.helfer_info)},
+    values (${e.titel.trim()}, ${leer(e.beschreibung)}, ${e.prioritaet}, ${(await verantwortlicheNormal(tx, e.einreicher)) ?? wer.name}, ${wer.userId}, ${e.von}, ${e.bis}, ${leer(e.helfer_info)},
             ${wer.name}, ${wer.name})
     returning id`;
   return Number(r.id);
@@ -270,7 +277,7 @@ export async function themaAendern(tx: Db, id: number, e: ThemaEingabe, wer: { n
   await themaFuerAenderung(tx, id, wer);
   zeitraumPruefen(e.von, e.bis);
   await tx`update tco.vs_themen set titel = ${e.titel.trim()}, beschreibung = ${leer(e.beschreibung)}, prioritaet = ${e.prioritaet},
-                                    einreicher = coalesce(${leer(e.einreicher)}, einreicher), von = ${e.von}, bis = ${e.bis}, helfer_info = ${leer(e.helfer_info)},
+                                    einreicher = coalesce(${await verantwortlicheNormal(tx, e.einreicher)}, einreicher), von = ${e.von}, bis = ${e.bis}, helfer_info = ${leer(e.helfer_info)},
                                     geaendert_am = now(), geaendert_von = ${wer.name}
             where id = ${id}`;
 }

@@ -44,12 +44,15 @@ export function AnmerkungenVerlauf({ themaId, anmerkungen, pruefung, schritte, s
   const [geteilt, setGeteilt] = useState(false);
   const [schritt, setSchritt] = useState<number | null>(null);
   const [bezug, setBezug] = useState<Anmerkung | null>(null);
-  const [system, setSystem] = useState(true);
+  /** Systemeinträge (Statuswechsel, Zuweisungen …) per Vorgabe ausgeblendet */
+  const [system, setSystem] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [zurueck, setZurueck] = useState<Anmerkung | null>(null);
   const nachId = useMemo(() => new Map(anmerkungen.map((a) => [a.id, a])), [anmerkungen]);
-  const liste = [...anmerkungen].reverse().filter((a) => system || a.art !== 'SYSTEM');
+  // wie Antworten unter der Beschreibung: älteste zuerst, neue unten – der Verlauf liest sich von oben nach unten
+  const liste = anmerkungen.filter((a) => system || a.art !== 'SYSTEM');
+  const systemAnzahl = anmerkungen.filter((a) => a.art === 'SYSTEM').length;
 
   async function senden(body: Record<string, unknown>) {
     setBusy(true); setFehler(null);
@@ -67,42 +70,12 @@ export function AnmerkungenVerlauf({ themaId, anmerkungen, pruefung, schritte, s
   return (
     <div className="portal-vs__anm">
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
-      {schreiben && (
-        <div className="portal-vs__anm-neu">
-          {bezug && (
-            <div className="portal-vs__anm-bezug">
-              <Icon name="edit" /> Korrektur zu {bezug.erstellt_von}, {zeitpunkt(bezug.erstellt_am)}: „{bezug.text.slice(0, 80)}{bezug.text.length > 80 ? '…' : ''}“
-              <Button design="Transparent" icon="decline" tooltip="Korrektur abbrechen" onClick={() => setBezug(null)} />
-            </div>
-          )}
-          <TextArea rows={2} growing growingMaxRows={8} value={text} maxlength={10000} placeholder={bezug ? 'Was ist richtig? Das Original bleibt sichtbar.' : 'Anmerkung hinzufügen …'}
-                    accessibleName="Anmerkung" onInput={(e) => setText(e.target.value)} />
-          <div className="portal-vs__anm-zeile">
-            <SegmentedButton accessibleName="Sichtbarkeit" onSelectionChange={(e) => setGeteilt((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.s === 'G')}>
-              <SegmentedButtonItem data-s="I" icon="locked" selected={!geteilt}>intern</SegmentedButtonItem>
-              <SegmentedButtonItem data-s="G" icon="group" selected={geteilt}>mit Helfern teilen</SegmentedButtonItem>
-            </SegmentedButton>
-            {!bezug && schritte.length > 0 && (
-              <Select accessibleName="Bezug" style={{ width: '14rem' }} onChange={(e) => setSchritt(Number((e.detail.selectedOption as HTMLElement).dataset.id) || null)}>
-                <Option data-id="" selected={schritt === null}>zum Thema allgemein</Option>
-                {schritte.map((s) => <Option key={s.id} data-id={s.id} selected={schritt === s.id}>Schritt: {s.titel}</Option>)}
-              </Select>
-            )}
-            <span style={{ flex: 1 }} />
-            <Button design="Emphasized" icon="paper-plane" disabled={!text.trim() || busy} onClick={absenden}>{bezug ? 'Korrektur sichern' : 'Hinzufügen'}</Button>
-          </div>
-          <Text className="portal-muted portal-vs__klein">
-            {geteilt ? 'Sichtbar für den Vorstand und – zum Thema allgemein alle, zu einem Schritt nur dessen – Helfer. ' : 'Nur der Vorstand sieht diese Anmerkung. '}
-            Anmerkungen lassen sich nicht ändern oder löschen; Zeitpunkt und Name setzt das Portal.
-          </Text>
-        </div>
-      )}
       <div className="portal-vs__anm-kopf">
         <PruefungAnzeige p={pruefung} />
         <span style={{ flex: 1 }} />
-        <CheckBox text="Systemeinträge" checked={system} onChange={(e) => setSystem(e.target.checked)} />
+        {systemAnzahl > 0 && <CheckBox text={`Systemeinträge (${systemAnzahl})`} checked={system} onChange={(e) => setSystem(e.target.checked)} />}
       </div>
-      {!liste.length && <Empty>Noch keine Anmerkungen.</Empty>}
+      {!liste.length && <Text className="portal-muted">Noch keine Antworten.</Text>}
       {liste.map((a) => {
         const zu = a.bezug_id ? nachId.get(a.bezug_id) : null;
         return (
@@ -130,6 +103,36 @@ export function AnmerkungenVerlauf({ themaId, anmerkungen, pruefung, schritte, s
           </article>
         );
       })}
+      {schreiben && (
+        <div className="portal-vs__anm-neu">
+          {bezug && (
+            <div className="portal-vs__anm-bezug">
+              <Icon name="edit" /> Korrektur zu {bezug.erstellt_von}, {zeitpunkt(bezug.erstellt_am)}: „{bezug.text.slice(0, 80)}{bezug.text.length > 80 ? '…' : ''}“
+              <Button design="Transparent" icon="decline" tooltip="Korrektur abbrechen" onClick={() => setBezug(null)} />
+            </div>
+          )}
+          <TextArea rows={2} growing growingMaxRows={8} value={text} maxlength={10000} placeholder={bezug ? 'Was ist richtig? Das Original bleibt sichtbar.' : 'Antworten …'}
+                    accessibleName="Anmerkung" onInput={(e) => setText(e.target.value)} />
+          <div className="portal-vs__anm-zeile">
+            <SegmentedButton accessibleName="Sichtbarkeit" onSelectionChange={(e) => setGeteilt((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.s === 'G')}>
+              <SegmentedButtonItem data-s="I" icon="locked" selected={!geteilt}>intern</SegmentedButtonItem>
+              <SegmentedButtonItem data-s="G" icon="group" selected={geteilt}>mit Helfern teilen</SegmentedButtonItem>
+            </SegmentedButton>
+            {!bezug && schritte.length > 0 && (
+              <Select accessibleName="Bezug" style={{ width: '14rem' }} onChange={(e) => setSchritt(Number((e.detail.selectedOption as HTMLElement).dataset.id) || null)}>
+                <Option data-id="" selected={schritt === null}>zum Thema allgemein</Option>
+                {schritte.map((s) => <Option key={s.id} data-id={s.id} selected={schritt === s.id}>Schritt: {s.titel}</Option>)}
+              </Select>
+            )}
+            <span style={{ flex: 1 }} />
+            <Button design="Emphasized" icon="paper-plane" disabled={!text.trim() || busy} onClick={absenden}>{bezug ? 'Korrektur sichern' : 'Antworten'}</Button>
+          </div>
+          <Text className="portal-muted portal-vs__klein">
+            {geteilt ? 'Sichtbar für den Vorstand und – zum Thema allgemein alle, zu einem Schritt nur dessen – Helfer. ' : 'Nur der Vorstand sieht diese Anmerkung. '}
+            Anmerkungen lassen sich nicht ändern oder löschen; Zeitpunkt und Name setzt das Portal.
+          </Text>
+        </div>
+      )}
       <ConfirmDialog open={!!zurueck} title="Anmerkung zurücknehmen" askReason confirmText="Zurücknehmen"
                      text="Die Anmerkung bleibt durchgestrichen im Verlauf stehen. Bitte kurz begründen."
                      onCancel={() => setZurueck(null)}

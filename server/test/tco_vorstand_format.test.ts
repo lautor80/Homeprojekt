@@ -56,6 +56,9 @@ test('Verantwortliche immer mit Vornamen: Kürzel, Nach- und Vornamen, mehrere, 
   assert.equal(verantwortlicheAnzeigen('ha', P), 'ha', 'mehrdeutig (Haab, Hartyniuk) bleibt');
   assert.equal(verantwortlicheAnzeigen('Platzwart', P), 'Platzwart');
   assert.equal(verantwortlicheAnzeigen('laub / Laub', P), 'Torsten Laub', 'doppelt nur einmal');
+  assert.equal(verantwortlicheAnzeigen('kaspe', P), 'Christian Kasper', 'Einreicher „kaspe“');
+  assert.equal(verantwortlicheAnzeigen('Kb', P), 'Konstantin Born', 'zwei Buchstaben als Kürzel, wenn kein Name so anfängt');
+  assert.equal(verantwortlicheAnzeigen('Xy', P), 'Xy', 'Kürzel ohne Treffer bleibt');
   assert.equal(verantwortlicheAnzeigen('  ', P), null);
 });
 

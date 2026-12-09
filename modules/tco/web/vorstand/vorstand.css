@@ -218,3 +218,12 @@
 .portal-vs__fmt li > ul, .portal-vs__fmt li > ol { margin: 0.1rem 0 0; }
 .portal-vs__teile { display: flex; flex-direction: column; align-items: flex-start; width: 100%; gap: 0.25rem; }
 .portal-vs__teile > .portal-vs__parkthema { align-self: stretch; }
+
+/* Thema-Dialog: links Thema mit Beschreibung und Antworten, rechts (am Rechner) die Checklistenschritte */
+.portal-vs__thema-raster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem 1.5rem; }
+@media (min-width: 1025px) {
+  .portal-vs__thema-raster { grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr); align-items: start; }
+  .portal-vs__thema-seite { position: sticky; top: 0; }
+}
+/* Antworten hängen sichtbar an der Beschreibung (eingerückt, mit Linie) */
+.portal-vs__antworten { box-sizing: border-box; width: calc(100% - 0.75rem); margin-left: 0.75rem; padding-left: 0.75rem; border-left: 2px solid var(--sapList_BorderColor); }
