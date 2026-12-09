@@ -15,7 +15,10 @@ import { abfrageBauen } from '../werte/abfrage.js';
 import { spaltenVon, type Definition, type Quelle } from '../werte/modell.js';
 import { berechnen, KeinRecht, type Darf } from '../werte/rechnen.js';
 import { ohneRecht, verzeichnisLaden } from '../werte/verzeichnis.js';
-import { ewReihe, KATALOG_REIHEN, katalogReihe, type BkDefinition, type ReiheInfo } from './modell.js';
+import { basisReihe, ewReihe, KATALOG_REIHEN, katalogReihe, type BkDefinition, type ReiheInfo } from './modell.js';
+
+/** ungesicherte Auswertung des Designers (Reihen BASIS:<spalte>) – nur für die Vorschau */
+export interface Basis { name: string; definition: Definition }
 import { diagrammAufbauen, jahreDerAchse, verdichten, zeitachse, type BkDiagramm, type ReiheDaten, type Werte } from './raster.js';
 
 const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
@@ -61,8 +64,11 @@ export async function verfuegbareReihen(db: Db, darf: Darf): Promise<ReiheInfo[]
 }
 
 /** Fehlt dem Betrachter das Recht für eine eingeschaltete Reihe? → Text des Hinweises, sonst null */
-export async function fehlendesRecht(db: Db, d: BkDefinition, darf: Darf): Promise<string | null> {
+export async function fehlendesRecht(db: Db, d: BkDefinition, darf: Darf, basis?: Basis | null): Promise<string | null> {
   const ew = new Set<number>();
+  if (basis && d.reihen.some((r) => r.an && basisReihe(r.id))) {
+    if (!ewLesbar(await verzeichnisLaden(db), basis.definition, darf)) return `Keine Berechtigung für die Datenquelle von „${basis.name}“ – oder die Auswertung ist nicht nach Zeit gruppiert.`;
+  }
   for (const r of d.reihen.filter((x) => x.an)) {
     const k = katalogReihe(r.id);
     if (k && !darf(k.recht)) return `Keine Berechtigung für die Reihe „${k.name}“ (${k.bereich}) – Werte werden nicht angezeigt.`;
@@ -113,7 +119,7 @@ async function ewWerte(z: EwZeile, raster: BkDefinition['raster'], jahre: number
  * Werte aller eingeschalteten Reihen für die Achse (mit Vorjahr ein Jahr mehr). Ergebnis je Reihen-Id: Name, Einheit,
  * Werte im Raster – oder ein Hinweis (kein Recht, gibt es nicht, nicht berechenbar).
  */
-export async function reihenWerte(db: Db, d: BkDefinition, jahr: number, darf: Darf, h = heute()): Promise<{ achse: Periode[]; daten: Map<string, ReiheDaten | string> }> {
+export async function reihenWerte(db: Db, d: BkDefinition, jahr: number, darf: Darf, h = heute(), basis?: Basis | null): Promise<{ achse: Periode[]; daten: Map<string, ReiheDaten | string> }> {
   const achse = zeitachse(d.zeitraum, d.raster, jahr, h);
   const jahre = jahreDerAchse(achse, d.vorjahr);
   const letzte = achse[achse.length - 1]?.ende;
@@ -124,8 +130,19 @@ export async function reihenWerte(db: Db, d: BkDefinition, jahr: number, darf: D
   const aktive = d.reihen.filter((r) => r.an);
   const ewIds = [...new Set(aktive.map((r) => ewReihe(r.id)?.def).filter((x): x is number => !!x))];
   const ewZeilen = ewIds.length ? await ewDefs(db, ewIds) : [];
+  let basisWerte: Map<string, Werte> | string | null = null;
   for (const r of aktive) {
     if (daten.has(r.id)) continue;
+    const b = basisReihe(r.id);
+    if (b) {
+      if (!basis) { daten.set(r.id, 'Die Auswertung ist noch nicht gesichert.'); continue; }
+      basisWerte ??= await ewWerte({ id: 0, name: basis.name, definition: basis.definition }, d.raster, jahre, darf);
+      const sp = spaltenVon(basis.definition).find((x) => x.id === b);
+      if (typeof basisWerte === 'string') daten.set(r.id, basisWerte);
+      else if (!sp || !basisWerte.has(b)) daten.set(r.id, `Die Kennzahl ${b} gibt es nicht (mehr).`);
+      else daten.set(r.id, { name: sp.name, einheit: sp.einheit, werte: basisWerte.get(b)! });
+      continue;
+    }
     const k = katalogReihe(r.id);
     if (k) {
       if (!darf(k.recht)) { daten.set(r.id, `Keine Berechtigung für die Reihe „${k.name}“ (${k.bereich}) – sie wird nicht angezeigt.`); continue; }
@@ -166,7 +183,7 @@ export async function reihenWerte(db: Db, d: BkDefinition, jahr: number, darf: D
 }
 
 /** Diagramm berechnen (Voransicht der App, Folien, PowerPoint) */
-export async function diagrammBerechnen(db: Db, titel: string, d: BkDefinition, jahr: number, darf: Darf, h = heute()): Promise<BkDiagramm> {
-  const { achse, daten } = await reihenWerte(db, d, jahr, darf, h);
+export async function diagrammBerechnen(db: Db, titel: string, d: BkDefinition, jahr: number, darf: Darf, h = heute(), basis?: Basis | null): Promise<BkDiagramm> {
+  const { achse, daten } = await reihenWerte(db, d, jahr, darf, h, basis);
   return diagrammAufbauen(titel, d, achse, daten);
 }

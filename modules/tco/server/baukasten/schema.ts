@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { MAX_REIHEN, type BkDefinition } from './modell.js';
 
 const reihe = z.object({
-  id: z.string().max(60).regex(/^(EW:\d{1,9}:[kb]\d{1,3}|KAT:[A-Z0-9_]{1,30}:\d{1,2})$/, 'Ungültige Reihe'),
+  id: z.string().max(60).regex(/^(EW:\d{1,9}:[kb]\d{1,3}|KAT:[A-Z0-9_]{1,30}:\d{1,2}|BASIS:[kb]\d{1,3})$/, 'Ungültige Reihe'),
   name: z.string().trim().max(80).nullish().transform((x) => x || null),
   an: z.boolean().default(true),
   typ: z.enum(['linie', 'saeulen']).default('linie'),
@@ -26,6 +26,7 @@ export const definitionSchema: z.ZodType<BkDefinition, z.ZodTypeDef, unknown> = 
     achse: z.enum(['L', 'R']).default('L'),
     text: z.string().trim().max(60).default(''),
   }).nullable().default(null),
+  basis: z.coerce.number().int().positive().nullish().transform((x) => x ?? null),
 }) as unknown as z.ZodType<BkDefinition, z.ZodTypeDef, unknown>;
 
 export const diagrammKopf = z.object({

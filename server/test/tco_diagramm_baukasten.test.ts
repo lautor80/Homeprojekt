@@ -182,6 +182,38 @@ test('Sichern, Liste, ändern; Katalog „Eigene Diagramme“ (ED_<id>) nur mit 
   assert.equal((await praes('POST', `${B}/diagramme`, { titel: 'x', definition: definition({ reihen: [] }) })).status, 403);
 });
 
+test('Auswertungen-Designer: Voransicht mit ungesicherter Basis (BASIS:<k>), Sichern nur mit gesicherter Basis', async () => {
+  const basis = {
+    quelle: 'mitglieder', kennzahlen: [{ id: 'k1', name: 'Bestand', funktion: 'ANZAHL', feld: null, filter: [], einheit: 'Personen', stellen: 0 }],
+    filter: [], zeitraum: { art: 'STICHTAG', stichtag: 'JAHRESENDE' }, gruppierung: { art: 'ZEIT', einheit: 'MONAT' }, berechnet: [],
+    ausgabe: { art: 'DIAGRAMM', diagramm: 'LINIE', reihen: [], linien: [], anteil: false, summe: true, ampel: [] },
+  };
+  const def = definition({ reihen: [reihe('BASIS:k1'), reihe('KAT:MTG_KOMBI:0', { typ: 'saeulen' })] });
+  let r = await admin('POST', `${B}/vorschau`, { titel: 'Neu', definition: def, jahr: 2094, basis });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.diagramm.serien.map((x: { name: string }) => x.name), ['Bestand', 'Eintritte']);
+  assert.deepEqual(r.body.diagramm.serien[0].werte, [4, 6, 7, 7, 6, 7, 7, 7, 7, 7, 7, 7]);
+  // Reihen BASIS:… gibt es nur in der Voransicht – sichern geht erst mit dem gesicherten Eigenen Wert
+  assert.equal((await admin('POST', `${B}/diagramme`, { titel: 'x', definition: def })).status, 400);
+  // ohne Leserecht der Basis-Quelle: 403
+  const fin = await benutzer('bkfin3', ['tco.baukasten:display', 'tco.fi:display']);
+  assert.equal((await fin('POST', `${B}/vorschau`, { definition: definition({ reihen: [reihe('BASIS:k1')] }), jahr: 2094, basis })).status, 403);
+
+  // gesichert: Eigener Wert + Diagramm mit basis = EW-Id; Liste nennt die Basis
+  r = await admin('POST', '/api/m/tco/werte/definitionen', { name: 'Bestand mit Extras', definition: basis });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const ew = r.body.id;
+  r = await admin('POST', `${B}/diagramme`, { titel: 'Bestand mit Extras', definition: { ...definition({ reihen: [reihe(`EW:${ew}:k1`)] }), basis: ew } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const ed = r.body.id;
+  r = await admin('GET', `${B}/diagramme`);
+  assert.equal(r.body.diagramme.find((x: { id: number }) => x.id === ed).basis, ew);
+  assert.equal((await admin('GET', `${B}/diagramme/${ed}`)).body.definition.basis, ew);
+  assert.equal((await admin('POST', `${B}/diagramme`, { titel: 'y', definition: { ...definition(), basis: 999999 } })).status, 400);
+  assert.equal((await admin('DELETE', `${B}/diagramme/${ed}`)).status, 200);
+  assert.equal((await admin('DELETE', `/api/m/tco/werte/definitionen/${ew}`)).status, 200);
+});
+
 const chartXml = (t: Map<string, Buffer>) => [...t.keys()].filter((k) => /^ppt\/charts\/chart\d+\.xml$/.test(k)).map((k) => t.get(k)!.toString('utf8'));
 
 test('Folie mit ED_: Voransicht mit Achsen, PowerPoint mit Kombi-Diagramm, Sammelkorb; ohne Leserecht Hinweis', async () => {

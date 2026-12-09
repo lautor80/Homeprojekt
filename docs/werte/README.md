@@ -3,14 +3,14 @@
 Kennzahlen, Diagramme und Tabellen aus freigegebenen Tabellen des Vereins selbst definieren – ohne Programmierung – und in
 Präsentationen und Folien der Vorstandssitzungen verwenden.
 
-- App: **TC Oberthal → Vorstand → Eigene Werte** (`/tco/eigene-werte`)
+- App: **TC Oberthal → Vorstand → Auswertungen** (`/tco/auswertungen`, ein Designer zusammen mit den Eigenen Diagrammen – siehe [docs/tco/auswertungen.md](../tco/auswertungen.md); `/tco/eigene-werte` führt dorthin)
 - Administration: **Einstellungen → TC Oberthal → Eigene Werte: Datenquellen**
-- Code: `modules/tco/server/werte/` (Server), `modules/tco/web/werte/` (Oberfläche), Migration `modules/tco/server/migrations/134_eigene_werte.sql`
+- Code: `modules/tco/server/werte/` (Server), `modules/tco/web/auswertungen/` (Oberfläche, Regeln des Designers in `modules/tco/server/werte/designer.ts`), Migration `modules/tco/server/migrations/134_eigene_werte.sql`
 - Tests: `server/test/tco_eigene_werte_logik.test.ts` (ohne Datenbank), `server/test/tco_eigene_werte.test.ts` (Datenbank)
 
 ## Bedienung
 
-Ein Eigener Wert entsteht in drei Schritten (Designer: links, Mitte, rechts):
+Seit 09.12.2026 im Designer **Auswertungen**: Felder links anklicken oder auf die Ablagen *Gruppen*, *Werte*, *Filter* ziehen, rechts die Darstellung wählen (siehe [docs/tco/auswertungen.md](../tco/auswertungen.md)). Inhaltlich entsteht ein Eigener Wert weiterhin aus:
 
 1. **Datenquelle** – eine freigegebene Tabelle wählen. Links stehen ihre Felder mit Typ (Zahl, Datum, Text, Ja/Nein) und die
    verknüpften Tabellen (über Fremdschlüssel bzw. im Code hinterlegte Verknüpfungen, z. B. Verzehr → Mitglied über `adrnr`).

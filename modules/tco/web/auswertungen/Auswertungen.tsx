@@ -1,0 +1,725 @@
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import {
+  BusyIndicator, Button, CheckBox, Icon, Input, Label, MessageStrip, Option, Popover, SegmentedButton, SegmentedButtonItem, Select, Switch, Text, Title,
+} from '@ui5/webcomponents-react';
+import { api } from '@core/api';
+import { AppPage } from '@core/components/AppPage';
+import { ConfirmDialog } from '@core/components/ConfirmDialog';
+import { FussLeiste } from '@core/components/DialogFuss';
+import { Section } from '@core/components/Section';
+import { useBreite } from '@core/components/useBreite';
+import { useCan, useFunktion } from '@core/session';
+import { toast } from '@core/toast';
+import { KpiTile } from '../dashboard/KpiTile';
+import { FolienDiagramm } from '../folien/FolienDiagramm';
+import { ZurFolie } from '../folien/ZurFolie';
+import { ExcelDialog } from '../baukasten/ExcelDialog';
+import { BK, PALETTE, type BkDefinition, type BkReihe, type DiagrammListe, type Reihen, type Vorschau as BkVorschau } from '../baukasten/typen';
+import { FARB_NAME } from '../baukasten/typen';
+import {
+  alleFelder, EW, FUNKTION_TEXT, OPERATOR_TEXT, TYP_ICON,
+  type DefListe, type Definition, type Feld, type Filter, type Funktion, type QuelleInfo, type Vorschau,
+} from '../werte/typen';
+import {
+  alsDiagramm, ausDiagramm, darstellungSetzen, darstellungVon, darstellungVorschlag, extrasNeu, feldAblegen, FORMEL_FUNKTIONEN, haeufigeFragen,
+  kennzahlEntfernen, naechsteId, stilVon, type Ablage, type Darstellung, type DesignerFeld, type Extras, type Stil,
+} from '../../server/werte/designer';
+import { FeldWahl, FilterListe } from './felder';
+import '../dashboard/dashboard.css';
+import '../vorstand/vorstand.css';
+import '../werte/werte.css';
+import '../baukasten/baukasten.css';
+import './auswertungen.css';
+
+/**
+ * App „Auswertungen“ (Vorstand → Auswertungen): ein Designer statt „Eigene Werte“ und „Diagramm-Baukasten“.
+ *   links   Datenquelle mit ihren Feldern (anklicken oder ziehen) und Reihen aus anderen Quellen
+ *   Mitte   häufige Fragen, Ablagen Gruppen · Werte · Filter (Pillen, Klick öffnet die Einstellungen), Live-Vorschau
+ *   rechts  Darstellung (Vorschlag des Portals), Zeitraum, Diagramm-Extras (Vorjahr, Ziellinie, Werte, Stapeln)
+ * Gesichert wird ein Eigener Wert (EW_<id>); braucht die Auswertung Diagramm-Extras oder Reihen anderer Quellen, zusätzlich
+ * ein Eigenes Diagramm (ED_<id>) mit basis = Eigener Wert. Regeln: modules/tco/server/werte/designer.ts.
+ */
+const JAHRE = Array.from({ length: 8 }, (_x, i) => new Date().getFullYear() - i);
+const datum = (s: string | null) => (s ? new Date(s).toLocaleDateString('de-DE') : '');
+const DARSTELLUNG: { d: Darstellung; text: string; icon: string }[] = [
+  { d: 'KACHEL', text: 'Kachel', icon: 'number-sign' },
+  { d: 'SAEULEN', text: 'Säulen', icon: 'vertical-bar-chart' },
+  { d: 'LINIE', text: 'Linie', icon: 'line-chart' },
+  { d: 'KOMBI', text: 'Kombi', icon: 'line-chart-dual-axis' },
+  { d: 'TABELLE', text: 'Tabelle', icon: 'table-view' },
+];
+const EINHEIT_TEXT = { MONAT: 'Monat', QUARTAL: 'Quartal', JAHR: 'Jahr' } as const;
+const ZEITRAUM_EW = { ALLE: 'Gesamter Bestand', JAHR: 'Jahr', LETZTE12: 'Letzte 12 Monate', STICHTAG: 'Bestand am Stichtag' } as const;
+const ZEITRAUM_BK = { JAHR: 'Jahr', LETZTE12: 'Letzte 12 Monate', LETZTE24: 'Letzte 24 Monate' } as const;
+const kurz = (s: string, n = 28) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/** Daten beim Ziehen eines Felds bzw. einer Reihe */
+type Zug = { feld: DesignerFeld | null } | { reihe: string };
+const ZUG = 'application/x-portal-auswertung';
+
+// ---------------------------------------------------------------- Pille mit Einstellungen (Popover)
+function Pille({ id, text, art, farbe, offen, onOeffnen, onSchliessen, onWeg, titel, children }: {
+  id: string; text: string; art: 'gruppe' | 'wert' | 'filter' | 'reihe'; farbe?: string; offen: boolean;
+  onOeffnen: () => void; onSchliessen: () => void; onWeg?: () => void; titel: string; children: ReactNode;
+}) {
+  return (
+    <span className={`portal-aw__pille portal-aw__pille--${art}`}>
+      <button type="button" id={id} className="portal-aw__pille-text" onClick={onOeffnen} title={`${titel} – Einstellungen`}>
+        {farbe && <span className="portal-bk__punkt" style={{ background: farbe }} />}
+        {text}
+      </button>
+      {onWeg && <button type="button" className="portal-aw__pille-weg" aria-label={`${text} entfernen`} title="Entfernen" onClick={onWeg}>✕</button>}
+      {offen && (
+        <Popover open opener={id} placement="Bottom" headerText={titel} onClose={onSchliessen} className="portal-aw__pop">
+          <div className="portal-aw__pop-inhalt">{children}</div>
+        </Popover>
+      )}
+    </span>
+  );
+}
+
+/** Ablage (Drop-Ziel) mit Überschrift */
+function Ablage({ titel, leer, onDrop, children, aktion }: { titel: string; leer: string; onDrop: (z: Zug) => void; children: ReactNode; aktion?: ReactNode }) {
+  const [ueber, setUeber] = useState(false);
+  const voll = Array.isArray(children) ? children.flat().some(Boolean) : !!children;
+  return (
+    <div className={`portal-aw__ablage${ueber ? ' portal-aw__ablage--ueber' : ''}`}
+         onDragOver={(e) => { if (e.dataTransfer.types.includes(ZUG)) { e.preventDefault(); setUeber(true); } }}
+         onDragLeave={() => setUeber(false)}
+         onDrop={(e) => { setUeber(false); const t = e.dataTransfer.getData(ZUG); if (t) { e.preventDefault(); onDrop(JSON.parse(t) as Zug); } }}>
+      <span className="portal-aw__ablage-titel">{titel}</span>
+      <span className="portal-aw__ablage-inhalt">{voll ? children : <span className="portal-muted portal-small">{leer}</span>}{aktion}</span>
+    </div>
+  );
+}
+
+/** Stil einer Diagramm-Reihe (Säule/Linie, Achse, Farbe, an) */
+function StilWahl({ s, onAendern }: { s: Stil; onAendern: (p: Partial<Stil>) => void }) {
+  return (
+    <>
+      <div className="portal-ew__zeile">
+        <Switch checked={s.an} accessibleName="Im Diagramm zeigen" onChange={(e) => onAendern({ an: e.target.checked })} />
+        <SegmentedButton accessibleName="Darstellung" onSelectionChange={(e) => onAendern({ typ: (e.detail.selectedItems[0] as HTMLElement).dataset.t as Stil['typ'] })}>
+          <SegmentedButtonItem data-t="saeulen" icon="vertical-bar-chart" selected={s.typ === 'saeulen'}>Säule</SegmentedButtonItem>
+          <SegmentedButtonItem data-t="linie" icon="line-chart" selected={s.typ === 'linie'}>Linie</SegmentedButtonItem>
+        </SegmentedButton>
+        <SegmentedButton accessibleName="Achse" onSelectionChange={(e) => onAendern({ achse: (e.detail.selectedItems[0] as HTMLElement).dataset.a as Stil['achse'] })}>
+          <SegmentedButtonItem data-a="L" tooltip="linke Achse" selected={s.achse === 'L'}>L</SegmentedButtonItem>
+          <SegmentedButtonItem data-a="R" tooltip="rechte Achse" selected={s.achse === 'R'}>R</SegmentedButtonItem>
+        </SegmentedButton>
+      </div>
+      <span className="portal-bk__farben" role="radiogroup" aria-label="Farbe">
+        {PALETTE.map((f) => (
+          <button key={f} type="button" role="radio" aria-checked={s.farbe === f} title={FARB_NAME[f] ?? f} aria-label={FARB_NAME[f] ?? f}
+                  className={`portal-bk__farbe${s.farbe === f ? ' portal-bk__farbe--an' : ''}`} style={{ background: f }} onClick={() => onAendern({ farbe: f })} />
+        ))}
+      </span>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Designer
+interface Start { ew?: number; ed?: number }
+
+function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen: QuelleInfo[]; reihen: Reihen; onZurueck: (neuLaden: boolean) => void }) {
+  const can = useCan();
+  const an = useFunktion();
+  const darfEw = can('tco.werte:edit');
+  const darfBk = can('tco.baukasten:edit');
+  const mitReihen = can('tco.baukasten:display');
+  const [name, setName] = useState('');
+  const [beschreibung, setBeschreibung] = useState('');
+  const [d, setD] = useState<Definition | null>(null);
+  const [extras, setExtras] = useState<Extras | null>(null);
+  const [ewId, setEwId] = useState<number | null>(start.ew ?? null);
+  const [edId, setEdId] = useState<number | null>(start.ed ?? null);
+  const [geladen, setGeladen] = useState(!start.ew && !start.ed);
+  const [geaendert, setGeaendert] = useState(false);
+  const [jahr, setJahr] = useState(new Date().getFullYear());
+  const [ewV, setEwV] = useState<Vorschau | null>(null);
+  const [bkV, setBkV] = useState<BkVorschau | null>(null);
+  const [vFehler, setVFehler] = useState<string | null>(null);
+  const [rechnet, setRechnet] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loeschen, setLoeschen] = useState(false);
+  const [pop, setPop] = useState<string | null>(null);
+  const [tabelle, setTabelle] = useState(false);
+  const lauf = useRef(0);
+  const [vRef, vBreite] = useBreite();
+
+  // neu: Mitglieder (sonst erste Quelle) mit „Anzahl“ – laden: Eigener Wert und/oder Eigenes Diagramm
+  useEffect(() => {
+    if (!start.ew && !start.ed) {
+      const q0 = quellen.find((x) => x.tabelle === 'mitglieder') ?? quellen[0];
+      if (q0) setD(haeufigeFragen(q0)[0].definition);
+      else setExtras({ ...extrasNeu({ zeitraum: { art: 'JAHR' } } as Definition) });
+      return;
+    }
+    (async () => {
+      try {
+        let basis = start.ew ?? null;
+        if (start.ed) {
+          const r = await api.get<{ titel: string; definition: BkDefinition }>(`${BK}/diagramme/${start.ed}`);
+          setName(r.titel);
+          setExtras(ausDiagramm(r.definition));
+          basis = r.definition.basis ?? null;
+        }
+        if (basis) {
+          const r = await api.get<{ name: string; beschreibung: string | null; definition: Definition }>(`${EW}/definitionen/${basis}`);
+          setName(r.name); setBeschreibung(r.beschreibung ?? ''); setD(r.definition); setEwId(basis);
+        }
+      } catch (e) { setError((e as Error).message); }
+      setGeladen(true);
+    })();
+  }, [start.ew, start.ed, quellen]);
+
+  // Live-Vorschau: kurz nach der letzten Änderung neu rechnen
+  const mitExtras = !!extras && (!d || d.gruppierung.art === 'ZEIT');
+  useEffect(() => {
+    if (!geladen || (!d && !extras)) return;
+    const n = ++lauf.current;
+    const t = setTimeout(() => {
+      setRechnet(true);
+      const p = mitExtras
+        ? api.post<BkVorschau>(`${BK}/vorschau`, { titel: name || 'Vorschau', definition: alsDiagramm(d, extras!, null), jahr, basis: d ?? undefined })
+          .then((v) => { if (n === lauf.current) { setBkV(v); setEwV(null); } })
+        : api.post<Vorschau>(`${EW}/vorschau`, { definition: d, jahr, name: name || 'Vorschau' })
+          .then((v) => { if (n === lauf.current) { setEwV(v); setBkV(null); } });
+      p.then(() => { if (n === lauf.current) setVFehler(null); })
+        .catch((e) => { if (n === lauf.current) { setEwV(null); setBkV(null); setVFehler((e as Error).message); } })
+        .finally(() => { if (n === lauf.current) setRechnet(false); });
+    }, 500);
+    return () => clearTimeout(t);
+  }, [d, extras, jahr, name, geladen, mitExtras]);
+
+  const q = quellen.find((x) => x.tabelle === d?.quelle);
+  const felder = useMemo(() => alleFelder(q), [q]);
+  const fragen = useMemo(() => (q ? haeufigeFragen(q) : []), [q]);
+
+  if (error && !geladen) return <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>;
+  if (!geladen || (!d && !extras)) return <BusyIndicator active />;
+
+  const aendern = (nd: Definition) => { setD(nd); setGeaendert(true); };
+  const exAendern = (x: Extras | null) => { setExtras(x); setGeaendert(true); };
+  const ablegen = (z: Zug, ablage?: Ablage) => {
+    if ('reihe' in z) { reiheDazu(z.reihe); return; }
+    if (!d) { toast('Erst eine Datenquelle wählen.'); return; }
+    if (extras && ablage === 'GRUPPE' && z.feld && z.feld.typ !== 'DATUM') { toast('Diagramm-Extras brauchen die Gruppierung nach Zeit – erst die Extras entfernen.'); return; }
+    const r = feldAblegen(d, z.feld, ablage ?? (z.feld && extras && z.feld.typ !== 'DATUM' && z.feld.typ !== 'ZAHL' ? 'FILTER' : undefined));
+    if (typeof r === 'string') { toast(r); return; }
+    // nach dem Gruppieren die vorgeschlagene Darstellung übernehmen
+    aendern(r.gruppierung.art !== d.gruppierung.art || r.gruppierung.feld !== d.gruppierung.feld ? darstellungSetzen(r, darstellungVorschlag(r)) : r);
+  };
+  const reiheDazu = (id: string) => {
+    if (d && d.gruppierung.art !== 'ZEIT') { toast('Reihen anderer Quellen passen nur zu einer Gruppierung nach Zeit – erst nach Zeit gruppieren.'); return; }
+    const x = extras ?? (d ? extrasNeu(d) : extrasNeu({ zeitraum: { art: 'JAHR' } } as Definition));
+    if (x.reihen.some((r) => r.id === id)) { toast('Diese Reihe ist schon dabei.'); return; }
+    const info = reihen.find((r) => r.id === id);
+    const n = (d ? d.kennzahlen.length + d.berechnet.length : 0) + x.reihen.length;
+    // zweite und weitere Reihen: rechte Achse als Linie (Säulen rechts zeichnet das Portal ohnehin als Linie)
+    exAendern({ ...x, reihen: [...x.reihen, { id, name: null, an: true, typ: n ? 'linie' : (info?.typ ?? 'linie'), achse: n ? 'R' : 'L', farbe: PALETTE[n % PALETTE.length], gestrichelt: false }] });
+  };
+  const ziehen = (z: Zug) => (e: DragEvent) => { e.dataTransfer.setData(ZUG, JSON.stringify(z)); e.dataTransfer.effectAllowed = 'copy'; };
+
+  const spalten = d ? [...d.kennzahlen, ...d.berechnet] : [];
+  const darstellung = d ? darstellungVon(d) : 'KOMBI';
+  const vorschlag = d ? darstellungVorschlag(d, extras?.reihen.length ?? 0) : 'KOMBI';
+  const darstellungWaehlen = (x: Darstellung) => {
+    if (!d) return;
+    if (extras) {
+      // Extras: Säulen/Linie/Kombi setzen den Stil aller eigenen Kennzahlen
+      const stil = { ...extras.stil };
+      spalten.forEach((k, i) => {
+        const s = stilVon(d, extras, k.id, i);
+        stil[k.id] = { ...s, typ: x === 'LINIE' ? 'linie' : x === 'SAEULEN' || i === 0 ? 'saeulen' : 'linie', achse: x === 'KOMBI' && i > 0 ? 'R' : 'L' };
+      });
+      exAendern({ ...extras, stil });
+    }
+    aendern(darstellungSetzen(d, x));
+  };
+  const extraSetzen = (p: Partial<Extras>) => d && exAendern({ ...(extras ?? extrasNeu(d)), ...p });
+  const feldText = (ref: string | null | undefined) => felder.find((f) => f.ref === ref)?.text ?? ref ?? '';
+
+  async function sichern() {
+    setError(null);
+    try {
+      let ew = ewId;
+      if (d) {
+        const body = { name: name.trim(), beschreibung: beschreibung.trim() || null, definition: d };
+        const r = ew ? await api.put<{ id: number; text: string }>(`${EW}/definitionen/${ew}`, body) : await api.post<{ id: number; text: string }>(`${EW}/definitionen`, body);
+        ew = r.id; setEwId(r.id);
+      }
+      if (extras && (!d || d.gruppierung.art === 'ZEIT')) {
+        const body = { titel: name.trim(), definition: alsDiagramm(d, extras, ew) };
+        const r = edId ? await api.put<{ id: number }>(`${BK}/diagramme/${edId}`, body) : await api.post<{ id: number }>(`${BK}/diagramme`, body);
+        setEdId(r.id);
+      }
+      toast(`„${name.trim()}“ gesichert.`);
+      setGeaendert(false);
+    } catch (e) { setError((e as Error).message); }
+  }
+  async function entfernen() {
+    setLoeschen(false);
+    try {
+      const texte: string[] = [];
+      if (edId) texte.push((await api.del<{ text: string }>(`${BK}/diagramme/${edId}`)).text);
+      if (ewId) texte.push((await api.del<{ text: string }>(`${EW}/definitionen/${ewId}`)).text);
+      toast(texte.join(' '), 5000);
+      onZurueck(true);
+    } catch (e) { setError((e as Error).message); }
+  }
+
+  const darfSichern = (!d || darfEw) && (!extras || darfBk);
+  const schluessel = edId ? `ED_${edId}` : ewId ? `EW_${ewId}` : null;
+  const ewDiagramm = ewV?.diagramm;
+  const breite = Math.max(320, Math.min(vBreite || 640, 960));
+  const hoehe = breite < 520 ? 280 : 360;
+  const bereiche = [...new Set(reihen.map((r) => r.bereich))];
+
+  return (
+    <AppPage title={name || (ewId || edId ? 'Auswertung' : 'Neue Auswertung')} subtitle={q ? `Datenquelle: ${q.name}` : extras ? 'Reihen aus mehreren Quellen' : undefined}
+             actions={<Button design="Transparent" icon="nav-back" onClick={() => onZurueck(geaendert || !!ewId || !!edId)}>Zur Liste</Button>}
+             footer={<FussLeiste endContent={<>
+               {schluessel && <ZurFolie schluessel={schluessel} titel={name || 'Auswertung'} quelle="Auswertungen" text="Auf Folie" disabled={geaendert}
+                                        typ={!edId && d?.ausgabe.art === 'KACHEL' ? 'KENNZAHL' : !edId && d?.ausgabe.art === 'TABELLE' ? 'TABELLE' : undefined} />}
+               {darfSichern && <Button design="Emphasized" icon="save" disabled={!name.trim() || !geaendert} onClick={sichern}>Sichern</Button>}
+               {darfSichern && (ewId || edId) && <Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Löschen</Button>}
+             </>} />}>
+      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      {!an('tco.werte.praesentation') && (
+        <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+          „Eigene Werte in Präsentationen und Folien“ ist abgeschaltet – gesicherte Auswertungen erscheinen nicht im Katalog der Präsentationen.
+        </MessageStrip>
+      )}
+      <div className="portal-ew__kopf">
+        <div><Label required>Name</Label><Input style={{ width: '100%' }} value={name} maxlength={120} readonly={!darfSichern} placeholder="z. B. Mitglieder je Monat"
+                                                onInput={(e) => { setName(e.target.value); setGeaendert(true); }} /></div>
+        <div><Label>Beschreibung</Label><Input style={{ width: '100%' }} value={beschreibung} maxlength={1000} readonly={!darfSichern || !d}
+                                              onInput={(e) => { setBeschreibung(e.target.value); setGeaendert(true); }} /></div>
+        <div><Label>Jahr der Vorschau</Label>
+          <Select style={{ width: '100%' }} onChange={(e) => setJahr(Number((e.detail.selectedOption as HTMLElement).dataset.j))}>
+            {JAHRE.map((j) => <Option key={j} data-j={j} selected={j === jahr}>{String(j)}</Option>)}
+          </Select>
+        </div>
+      </div>
+
+      <div className="portal-aw__raster">
+        {/* ---------------------------------------------------------------- links: Daten */}
+        <Section title="Daten" className="portal-ew__spalte portal-aw__daten">
+          {quellen.length > 0 && (
+            <Select style={{ width: '100%' }} accessibleName="Datenquelle" disabled={!darfEw}
+                    onChange={(e) => { const t = (e.detail.selectedOption as HTMLElement).dataset.t!; const q2 = quellen.find((x) => x.tabelle === t); if (q2) { aendern(haeufigeFragen(q2)[0].definition); if (extras && !edId) setExtras(null); } }}>
+              {!d && <Option data-t="" selected>– nur Reihen –</Option>}
+              {quellen.map((x) => <Option key={x.tabelle} data-t={x.tabelle} selected={x.tabelle === d?.quelle}>{x.name}</Option>)}
+            </Select>
+          )}
+          {q?.beschreibung && <Text className="portal-muted portal-small">{q.beschreibung}</Text>}
+          {(q?.personenbezogen || q?.verknuepfungen.some((v) => v.personenbezogen)) && (
+            <Text className="portal-muted portal-small">Personenbezogen: nur Gruppen mit mindestens 3 Personen, nie einzelne Zeilen.</Text>
+          )}
+          {d && (
+            <>
+              <Text className="portal-muted portal-small">Anklicken legt das Feld auf die passende Ablage, Ziehen auf eine bestimmte.</Text>
+              <div className="portal-aw__felder" role="list" aria-label="Felder der Quelle">
+                <button type="button" role="listitem" className="portal-aw__feld portal-aw__feld--wert" draggable onDragStart={ziehen({ feld: null })} onClick={() => ablegen({ feld: null })}>
+                  <span className="portal-aw__feld-icon" aria-hidden="true">Σ</span>Anzahl
+                </button>
+                {felder.map((f) => (
+                  <button key={f.ref} type="button" role="listitem" className={`portal-aw__feld portal-aw__feld--${f.typ === 'ZAHL' ? 'wert' : 'gruppe'}`} draggable
+                          title={f.gruppe} onDragStart={ziehen({ feld: { ref: f.ref, typ: f.typ, text: f.text } })} onClick={() => ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } })}>
+                    <Icon name={TYP_ICON[f.typ]} className="portal-aw__feld-icon" />{f.text}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {mitReihen && reihen.length > 0 && (
+            <details className="portal-aw__weitere" open={!!extras?.reihen.length}>
+              <summary className="portal-ew__untertitel">Weitere Quelle dazunehmen</summary>
+              <Text className="portal-muted portal-small">Zeitreihen der Vereinsübersicht und gesicherter Auswertungen – verbunden über die Zeitachse.</Text>
+              {bereiche.map((b) => (
+                <div key={b}>
+                  <div className="portal-muted portal-small portal-aw__bereich">{b}</div>
+                  <div className="portal-aw__felder">
+                    {reihen.filter((r) => r.bereich === b && !(ewId && r.id.startsWith(`EW:${ewId}:`))).map((r) => (
+                      <button key={r.id} type="button" className="portal-aw__feld portal-aw__feld--reihe" draggable onDragStart={ziehen({ reihe: r.id })} onClick={() => reiheDazu(r.id)}>
+                        <span className="portal-aw__feld-icon" aria-hidden="true">+</span>{r.name}{r.einheit ? ` (${r.einheit})` : ''}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </details>
+          )}
+        </Section>
+
+        {/* ---------------------------------------------------------------- Mitte: Ablagen und Vorschau */}
+        <div className="portal-ew__spalte">
+          {fragen.length > 0 && (
+            <div className="portal-aw__fragen" aria-label="Häufige Fragen">
+              <span className="portal-muted portal-small">Häufige Fragen:</span>
+              {fragen.map((f) => (
+                <Button key={f.titel} design="Transparent" className="portal-aw__frage" onClick={() => {
+                  aendern(f.definition);
+                  if (!name.trim()) setName(f.titel.replace(/\?$/, ''));
+                  if (extras && !edId) setExtras(null);
+                }}>{f.titel}</Button>
+              ))}
+            </div>
+          )}
+          <Section title="Auswertung" status={rechnet ? <BusyIndicator active size="S" /> : undefined}>
+            {d && (
+              <Ablage titel="Gruppen" leer="Datum oder Merkmal hierher – ohne Gruppe entsteht eine Kachel" onDrop={(z) => ablegen(z, 'GRUPPE')}>
+                {d.gruppierung.art !== 'KEINE' && (
+                  <Pille id="aw-gruppe" art="gruppe" titel="Gruppierung" offen={pop === 'g'} onOeffnen={() => setPop('g')} onSchliessen={() => setPop(null)}
+                         text={d.gruppierung.art === 'ZEIT' ? `je ${EINHEIT_TEXT[d.gruppierung.einheit]}${d.gruppierung.feld ? ` · ${kurz(feldText(d.gruppierung.feld), 18)}` : ''}` : feldText(d.gruppierung.feld)}
+                         onWeg={extras ? undefined : () => aendern(darstellungSetzen({ ...d, gruppierung: { ...d.gruppierung, art: 'KEINE', feld: null } }, 'KACHEL'))}>
+                    {d.gruppierung.art === 'ZEIT' ? (
+                      <>
+                        <Label>Raster</Label>
+                        <SegmentedButton accessibleName="Raster" onSelectionChange={(e) => aendern({ ...d, gruppierung: { ...d.gruppierung, einheit: (e.detail.selectedItems[0] as HTMLElement).dataset.e as 'MONAT' } })}>
+                          {(['MONAT', 'QUARTAL', 'JAHR'] as const).map((x) => <SegmentedButtonItem key={x} data-e={x} selected={d.gruppierung.einheit === x}>{EINHEIT_TEXT[x]}</SegmentedButtonItem>)}
+                        </SegmentedButton>
+                        {d.zeitraum.art !== 'STICHTAG' && <>
+                          <Label>Datumsfeld</Label>
+                          <FeldWahl felder={felder.filter((f) => f.typ === 'DATUM')} wert={d.gruppierung.feld} leer="Datumsfeld des Zeitraums" onWahl={(ref) => aendern({ ...d, gruppierung: { ...d.gruppierung, feld: ref } })} />
+                        </>}
+                      </>
+                    ) : (
+                      <>
+                        <Label>Gruppieren nach</Label>
+                        <FeldWahl felder={felder} wert={d.gruppierung.feld} leer="Feld wählen" onWahl={(ref) => aendern({ ...d, gruppierung: { ...d.gruppierung, feld: ref } })} />
+                      </>
+                    )}
+                  </Pille>
+                )}
+              </Ablage>
+            )}
+            <Ablage titel="Werte" leer="Kennzahl hierher" onDrop={(z) => ablegen(z, 'WERT')}
+                    aktion={d && <Button design="Transparent" icon="add" disabled={d.berechnet.length >= 12} onClick={() => {
+                      const id = naechsteId('b', d.berechnet);
+                      aendern({ ...d, berechnet: [...d.berechnet, { id, name: `Berechnung ${d.berechnet.length + 1}`, formel: spalten.map((s) => s.id).slice(0, 2).join(' / '), einheit: '', stellen: 1 }] });
+                      setPop(`b-${id}`);
+                    }}>Berechnung</Button>}>
+              {d?.kennzahlen.map((k, i) => {
+                const s = stilVon(d, extras, k.id, i);
+                const setK = (p: Partial<typeof k>) => aendern({ ...d, kennzahlen: d.kennzahlen.map((x) => (x.id === k.id ? { ...x, ...p } : x)) });
+                const typen: Feld['typ'][] | undefined = ['SUMME', 'MITTEL', 'MIN', 'MAX'].includes(k.funktion) ? ['ZAHL'] : undefined;
+                return (
+                  <Pille key={k.id} id={`aw-${k.id}`} art="wert" farbe={extras || d.ausgabe.art === 'DIAGRAMM' ? s.farbe : undefined} titel="Kennzahl"
+                         text={`${k.name}${k.filter.length ? ' ⧩' : ''}`} offen={pop === k.id} onOeffnen={() => setPop(k.id)} onSchliessen={() => setPop(null)}
+                         onWeg={d.kennzahlen.length > 1 ? () => aendern(kennzahlEntfernen(d, k.id)) : undefined}>
+                    <Label>Name</Label><Input value={k.name} maxlength={80} onInput={(e) => setK({ name: e.target.value })} />
+                    <Label>Berechnung</Label>
+                    <div className="portal-ew__zeile">
+                      <Select style={{ width: '10rem' }} accessibleName="Berechnung" onChange={(e) => setK({ funktion: (e.detail.selectedOption as HTMLElement).dataset.f as Funktion })}>
+                        {(Object.keys(FUNKTION_TEXT) as Funktion[]).map((f) => <Option key={f} data-f={f} selected={f === k.funktion}>{FUNKTION_TEXT[f]}</Option>)}
+                      </Select>
+                      <FeldWahl felder={felder} wert={k.feld} leer={k.funktion === 'ANZAHL' ? 'alle Zeilen' : 'Feld wählen'} breite="12rem" typen={typen} onWahl={(ref) => setK({ feld: ref })} />
+                    </div>
+                    <div className="portal-ew__zeile">
+                      <Input style={{ width: '6rem' }} value={k.einheit} placeholder="Einheit" maxlength={12} accessibleName="Einheit" onInput={(e) => setK({ einheit: e.target.value })} />
+                      <Input style={{ width: '4.5rem' }} type="Number" value={String(k.stellen)} accessibleName="Nachkommastellen" title="Nachkommastellen"
+                             onInput={(e) => setK({ stellen: Math.max(0, Math.min(4, Number(e.target.value) || 0)) })} />
+                    </div>
+                    <Label>Nur für diese Kennzahl filtern</Label>
+                    <FilterListe felder={felder} liste={k.filter} onAendern={(l) => setK({ filter: l })} />
+                    {extras && <><Label>Im Diagramm</Label><StilWahl s={s} onAendern={(p) => exAendern({ ...extras, stil: { ...extras.stil, [k.id]: { ...s, ...p } } })} /></>}
+                    {!extras && d.ausgabe.art === 'DIAGRAMM' && d.ausgabe.diagramm === 'KOMBI' && (
+                      <CheckBox text="als Linie (rechte Achse)" checked={d.ausgabe.linien.includes(k.id)}
+                                onChange={(e) => aendern({ ...d, ausgabe: { ...d.ausgabe, linien: e.target.checked ? [...d.ausgabe.linien, k.id] : d.ausgabe.linien.filter((x) => x !== k.id) } })} />
+                    )}
+                    {!extras && d.ausgabe.art === 'KACHEL' && <AmpelWahl d={d} id={k.id} onAendern={aendern} />}
+                  </Pille>
+                );
+              })}
+              {d?.berechnet.map((b, i) => {
+                const s = stilVon(d, extras, b.id, d.kennzahlen.length + i);
+                const setB = (p: Partial<typeof b>) => aendern({ ...d, berechnet: d.berechnet.map((x) => (x.id === b.id ? { ...x, ...p } : x)) });
+                const einfuegen = (t: string) => setB({ formel: `${b.formel}${b.formel && !/[(\s;]$/.test(b.formel) ? ' ' : ''}${t}` });
+                return (
+                  <Pille key={b.id} id={`aw-${b.id}`} art="wert" farbe={extras || d.ausgabe.art === 'DIAGRAMM' ? s.farbe : undefined} titel="Berechnung (Formel)"
+                         text={`ƒ ${b.name}`} offen={pop === `b-${b.id}`} onOeffnen={() => setPop(`b-${b.id}`)} onSchliessen={() => setPop(null)}
+                         onWeg={() => aendern(kennzahlEntfernen(d, b.id))}>
+                    <Label>Name</Label><Input value={b.name} maxlength={80} onInput={(e) => setB({ name: e.target.value })} />
+                    <Label>Formel</Label><Input value={b.formel} placeholder="z. B. RUNDEN(k1 / k2 * 100; 1)" onInput={(e) => setB({ formel: e.target.value })} />
+                    <div className="portal-aw__bausteine" aria-label="Bausteine einfügen">
+                      {spalten.filter((x) => x.id !== b.id).map((x) => <button key={x.id} type="button" title={x.name} onClick={() => einfuegen(x.id)}>{x.id} {kurz(x.name, 14)}</button>)}
+                      {FORMEL_FUNKTIONEN.map((f) => <button key={f} type="button" onClick={() => einfuegen(f)}>{f}</button>)}
+                      {['+', '-', '*', '/', ';', ')'].map((f) => <button key={f} type="button" onClick={() => einfuegen(f)}>{f}</button>)}
+                    </div>
+                    <div className="portal-ew__zeile">
+                      <Input style={{ width: '6rem' }} value={b.einheit} placeholder="Einheit" maxlength={12} accessibleName="Einheit" onInput={(e) => setB({ einheit: e.target.value })} />
+                      <Input style={{ width: '4.5rem' }} type="Number" value={String(b.stellen)} accessibleName="Nachkommastellen" onInput={(e) => setB({ stellen: Math.max(0, Math.min(4, Number(e.target.value) || 0)) })} />
+                    </div>
+                    <Text className="portal-muted portal-small">VORJAHR(x) = Vorjahreswert, KUMULIERT(x) = laufende Summe, ANTEIL(x) = Anteil in %. Argumente mit „;“ trennen.</Text>
+                    {extras && <StilWahl s={s} onAendern={(p) => exAendern({ ...extras, stil: { ...extras.stil, [b.id]: { ...s, ...p } } })} />}
+                  </Pille>
+                );
+              })}
+              {extras?.reihen.map((r, i) => {
+                const info = reihen.find((x) => x.id === r.id);
+                const setR = (p: Partial<BkReihe>) => exAendern({ ...extras, reihen: extras.reihen.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+                return (
+                  <Pille key={r.id} id={`aw-r${i}`} art="reihe" farbe={r.farbe} titel={info?.bereich ?? 'Reihe'} text={r.name || info?.name || r.id}
+                         offen={pop === `r-${i}`} onOeffnen={() => setPop(`r-${i}`)} onSchliessen={() => setPop(null)}
+                         onWeg={() => exAendern({ ...extras, reihen: extras.reihen.filter((_x, j) => j !== i) })}>
+                    <Label>Name im Diagramm</Label><Input value={r.name ?? ''} placeholder={info?.name ?? r.id} maxlength={80} onInput={(e) => setR({ name: e.target.value })} />
+                    <StilWahl s={{ typ: r.typ, achse: r.achse, farbe: r.farbe, an: r.an }} onAendern={setR} />
+                  </Pille>
+                );
+              })}
+            </Ablage>
+            {d && (
+              <Ablage titel="Filter" leer="Feld hierher, um einzuschränken" onDrop={(z) => ablegen(z, 'FILTER')}
+                      aktion={<Button design="Transparent" icon="add" disabled={!felder.length} onClick={() => { aendern({ ...d, filter: [...d.filter, { feld: felder[0].ref, op: '=', wert: '' }] }); setPop(`f-${d.filter.length}`); }}>Filter</Button>}>
+                {d.filter.map((f, i) => (
+                  <Pille key={i} id={`aw-f${i}`} art="filter" titel="Filter" offen={pop === `f-${i}`} onOeffnen={() => setPop(`f-${i}`)} onSchliessen={() => setPop(null)}
+                         text={filterText(f, feldText(f.feld))} onWeg={() => aendern({ ...d, filter: d.filter.filter((_x, j) => j !== i) })}>
+                    <FilterListe felder={felder} liste={[f]} onAendern={(l) => aendern({ ...d, filter: l.length ? d.filter.map((x, j) => (j === i ? l[0] : x)) : d.filter.filter((_x, j) => j !== i) })} />
+                  </Pille>
+                ))}
+              </Ablage>
+            )}
+
+            <div className="portal-ew__vorschau" ref={vRef}>
+              {vFehler && <MessageStrip design="Critical" hideCloseButton>{vFehler}</MessageStrip>}
+              {ewV?.ergebnis.hinweise.map((h) => <MessageStrip key={h} design="Information" hideCloseButton className="portal-ew__hinweis">{h}</MessageStrip>)}
+              {bkV?.diagramm.hinweise.map((h) => <MessageStrip key={h} design="Information" hideCloseButton className="portal-ew__hinweis">{h}</MessageStrip>)}
+              {ewV && d && !mitExtras && d.ausgabe.art === 'KACHEL' && <div className="portal-ew__kacheln">{ewV.kacheln.map((k) => <KpiTile key={k.key} kpi={k} />)}</div>}
+              {ewDiagramm && d && !mitExtras && d.ausgabe.art === 'DIAGRAMM' && <FolienDiagramm d={ewDiagramm} breite={breite} hoehe={hoehe} />}
+              {bkV && bkV.diagramm.serien.length > 0 && <FolienDiagramm d={bkV.diagramm} breite={breite} hoehe={hoehe} />}
+              {((ewV && d && !mitExtras && d.ausgabe.art === 'TABELLE') || (tabelle && (ewV || bkV))) && (
+                <WerteTabelle t={bkV ? bkV.tabelle : ewV!.tabelle} />
+              )}
+              {ewV && <Text className="portal-muted portal-small">{ewV.ergebnis.zeitraumText}</Text>}
+              {(bkV || (ewV && d?.ausgabe.art === 'DIAGRAMM')) && (
+                <div><Button design="Transparent" icon="table-view" onClick={() => setTabelle(!tabelle)}>{tabelle ? 'Tabelle ausblenden' : 'Werte als Tabelle'}</Button></div>
+              )}
+            </div>
+          </Section>
+        </div>
+
+        {/* ---------------------------------------------------------------- rechts: Darstellung */}
+        <Section title="Darstellung" className="portal-ew__spalte portal-aw__darstellung">
+          {d && (
+            <div className="portal-aw__arten" role="radiogroup" aria-label="Darstellung">
+              {DARSTELLUNG.map((x) => {
+                const gesperrt = !!extras && (x.d === 'KACHEL' || x.d === 'TABELLE');
+                return (
+                  <button key={x.d} type="button" role="radio" aria-checked={darstellung === x.d} disabled={gesperrt}
+                          title={gesperrt ? 'Mit Diagramm-Extras gibt es nur Diagramme' : x.d === vorschlag ? 'Vorschlag des Portals' : undefined}
+                          className={`portal-aw__art${darstellung === x.d ? ' portal-aw__art--an' : ''}`} onClick={() => darstellungWaehlen(x.d)}>
+                    <Icon name={x.icon} />{x.text}{x.d === vorschlag && <span className="portal-aw__empfohlen">empfohlen</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {d && !extras && d.ausgabe.art === 'TABELLE' && (
+            <div className="portal-ew__optionen">
+              <CheckBox text="Anteil je Kennzahl" checked={d.ausgabe.anteil} onChange={(e) => aendern({ ...d, ausgabe: { ...d.ausgabe, anteil: e.target.checked } })} />
+              <CheckBox text="Gesamtzeile" checked={d.ausgabe.summe} onChange={(e) => aendern({ ...d, ausgabe: { ...d.ausgabe, summe: e.target.checked } })} />
+            </div>
+          )}
+
+          <Label>Zeitraum</Label>
+          {extras ? (
+            <Select style={{ width: '100%' }} accessibleName="Zeitraum" onChange={(e) => exAendern({ ...extras, zeitraum: (e.detail.selectedOption as HTMLElement).dataset.z as Extras['zeitraum'] })}>
+              {(Object.keys(ZEITRAUM_BK) as (keyof typeof ZEITRAUM_BK)[]).map((z) => <Option key={z} data-z={z} selected={z === extras.zeitraum}>{ZEITRAUM_BK[z]}</Option>)}
+            </Select>
+          ) : d && (
+            <Select style={{ width: '100%' }} accessibleName="Zeitraum" onChange={(e) => aendern({ ...d, zeitraum: { ...d.zeitraum, art: (e.detail.selectedOption as HTMLElement).dataset.z as Definition['zeitraum']['art'] } })}>
+              {(Object.keys(ZEITRAUM_EW) as (keyof typeof ZEITRAUM_EW)[]).map((z) => <Option key={z} data-z={z} selected={z === d.zeitraum.art}>{ZEITRAUM_EW[z]}</Option>)}
+            </Select>
+          )}
+          {d && extras && (
+            <CheckBox text="Bestand am Ende jedes Zeitraums (Stichtag)" checked={d.zeitraum.art === 'STICHTAG'}
+                      onChange={(e) => aendern({ ...d, zeitraum: { ...d.zeitraum, art: e.target.checked ? 'STICHTAG' : 'JAHR' } })} />
+          )}
+          {d && !extras && d.zeitraum.art !== 'ALLE' && (
+            <>
+              <Label>Datumsfeld des Zeitraums</Label>
+              <FeldWahl felder={felder} wert={d.zeitraum.feld} typen={d.zeitraum.art === 'JAHR' ? ['DATUM', 'ZAHL'] : ['DATUM']}
+                        leer={`Vorgabe: ${feldText(q?.zeitfeld) || 'bitte wählen'}`} onWahl={(ref) => aendern({ ...d, zeitraum: { ...d.zeitraum, feld: ref } })} />
+            </>
+          )}
+          {d && !extras && d.zeitraum.art === 'STICHTAG' && (
+            <>
+              <Label>gültig bis</Label>
+              <FeldWahl felder={felder} wert={d.zeitraum.bisFeld} typen={['DATUM']} leer={`Vorgabe: ${feldText(q?.bisfeld) || 'ohne'}`}
+                        onWahl={(ref) => aendern({ ...d, zeitraum: { ...d.zeitraum, bisFeld: ref } })} />
+              <div className="portal-ew__zeile">
+                <Select style={{ width: '9rem' }} accessibleName="Stichtag" onChange={(e) => aendern({ ...d, zeitraum: { ...d.zeitraum, stichtag: (e.detail.selectedOption as HTMLElement).dataset.s as Definition['zeitraum']['stichtag'] } })}>
+                  <Option data-s="JAHRESENDE" selected={d.zeitraum.stichtag === 'JAHRESENDE'}>Jahresende</Option>
+                  <Option data-s="HEUTE" selected={d.zeitraum.stichtag === 'HEUTE'}>heute</Option>
+                  <Option data-s="DATUM" selected={d.zeitraum.stichtag === 'DATUM'}>Datum</Option>
+                </Select>
+                {d.zeitraum.stichtag === 'DATUM' && <Input style={{ width: '7rem' }} value={d.zeitraum.datum ?? ''} placeholder="TT.MM.JJJJ" accessibleName="Stichtag"
+                                                          onInput={(e) => aendern({ ...d, zeitraum: { ...d.zeitraum, datum: e.target.value } })} />}
+              </div>
+            </>
+          )}
+
+          {(!d || d.gruppierung.art === 'ZEIT') && mitReihen && (
+            <>
+              <Title level="H6" className="portal-ew__untertitel">Diagramm-Extras</Title>
+              <CheckBox text="Vorjahr gestrichelt" checked={!!extras?.vorjahr} onChange={(e) => extraSetzen({ vorjahr: e.target.checked })} />
+              <CheckBox text="Werte an Punkten und Säulen" checked={!!extras?.werte} onChange={(e) => extraSetzen({ werte: e.target.checked })} />
+              <CheckBox text="Säulen stapeln" checked={!!extras?.stapeln} onChange={(e) => extraSetzen({ stapeln: e.target.checked })} />
+              <CheckBox text="Ziellinie" checked={!!extras?.ziel} onChange={(e) => extraSetzen({ ziel: e.target.checked ? { wert: 0, achse: 'L', text: 'Ziel' } : null })} />
+              {extras?.ziel && (
+                <div className="portal-ew__zeile">
+                  <Input style={{ width: '6rem' }} type="Number" value={String(extras.ziel.wert)} accessibleName="Zielwert" onInput={(e) => exAendern({ ...extras, ziel: { ...extras.ziel!, wert: Number(e.target.value) || 0 } })} />
+                  <Input style={{ width: '8rem' }} value={extras.ziel.text} maxlength={60} accessibleName="Beschriftung der Ziellinie" onInput={(e) => exAendern({ ...extras, ziel: { ...extras.ziel!, text: e.target.value } })} />
+                </div>
+              )}
+              {extras && d && !edId && (
+                <Button design="Transparent" icon="undo" tooltip="Extras und weitere Reihen entfernen" onClick={() => exAendern(null)}>Extras entfernen</Button>
+              )}
+              <Text className="portal-muted portal-small">
+                {extras ? 'Mit Extras wird zusätzlich ein Diagramm gesichert (Farben, Achsen, Reihen anderer Quellen – Klick auf eine Kennzahl).' : 'Ein Haken schaltet Farben und Achsen je Kennzahl frei.'}
+              </Text>
+            </>
+          )}
+          <Text className="portal-muted portal-small portal-aw__katalog">
+            {schluessel ? `Im Katalog der Präsentationen: ${schluessel}${!edId && ewId ? ` (Kacheln EW_${ewId}_1 …)` : ''}. ` : ''}
+            Eine Auswertung ist Kachel, Diagramm oder Tabelle und steht nach dem Sichern in Folien und Sammelkorb – berechnet mit den Rechten der Betrachter.
+          </Text>
+        </Section>
+      </div>
+      <ConfirmDialog open={loeschen} danger title="Auswertung löschen" confirmText="Löschen"
+                     text={`„${name}“ löschen? Folien, die sie verwenden, zeigen danach einen Hinweis statt der Werte.`}
+                     onCancel={() => setLoeschen(false)} onConfirm={entfernen} />
+    </AppPage>
+  );
+}
+
+/** Text einer Filter-Pille */
+function filterText(f: Filter, feld: string) {
+  const op = OPERATOR_TEXT[f.op];
+  if (f.op === 'LEER' || f.op === 'NICHT_LEER') return `${feld} ${op}`;
+  if (f.op === 'RELATIV') return `${feld}: letzte ${f.wert || '?'} ${f.einheit === 'TAG' ? 'Tage' : f.einheit === 'JAHR' ? 'Jahre' : 'Monate'}`;
+  return `${feld} ${op} ${f.wert || '…'}`;
+}
+
+/** Ampel einer Kachel (grün ab / rot bei) */
+function AmpelWahl({ d, id, onAendern }: { d: Definition; id: string; onAendern: (d: Definition) => void }) {
+  const a = d.ausgabe.ampel.find((x) => x.kennzahl === id);
+  const setze = (p: Partial<{ gut: number; schlecht: number }> | null) => onAendern({
+    ...d, ausgabe: {
+      ...d.ausgabe,
+      ampel: p === null ? d.ausgabe.ampel.filter((x) => x.kennzahl !== id) : [...d.ausgabe.ampel.filter((x) => x.kennzahl !== id), { kennzahl: id, gut: 0, schlecht: 0, ...a, ...p }],
+    },
+  });
+  return (
+    <div className="portal-ew__zeile">
+      <CheckBox text="Ampel" checked={!!a} onChange={(e) => setze(e.target.checked ? {} : null)} />
+      {a && <>
+        <Label>grün ab</Label><Input style={{ width: '5rem' }} type="Number" value={String(a.gut)} onInput={(e) => setze({ gut: Number(e.target.value) || 0 })} />
+        <Label>rot bei</Label><Input style={{ width: '5rem' }} type="Number" value={String(a.schlecht)} onInput={(e) => setze({ schlecht: Number(e.target.value) || 0 })} />
+      </>}
+    </div>
+  );
+}
+
+function WerteTabelle({ t }: { t: { kopf: string[]; zeilen: string[][] } }) {
+  return (
+    <div className="portal-tabrahmen"><table className="portal-ew__tabelle">
+      <thead><tr>{t.kopf.map((h, i) => <th key={i} className={i ? 'portal-ew__zahl' : ''}>{h}</th>)}</tr></thead>
+      <tbody>{t.zeilen.map((z, i) => (
+        <tr key={i} className={z[0] === 'Gesamt' ? 'portal-ew__summe' : ''}>{z.map((c, j) => <td key={j} className={j ? 'portal-ew__zahl' : ''}>{c}</td>)}</tr>
+      ))}</tbody>
+    </table></div>
+  );
+}
+
+// ---------------------------------------------------------------- Liste
+const AUSGABE_TEXT: Record<string, string> = { KACHEL: 'Kachel', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle' };
+interface Zeile { key: string; start: Start; name: string; art: string; quelle: string; katalog: string; geaendert: string }
+
+export function Auswertungen() {
+  const can = useCan();
+  const an = useFunktion();
+  const [ewListe, setEwListe] = useState<DefListe | null>(null);
+  const [edListe, setEdListe] = useState<DiagrammListe | null>(null);
+  const [quellen, setQuellen] = useState<QuelleInfo[] | null>(null);
+  const [reihen, setReihen] = useState<Reihen | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [offen, setOffen] = useState<Start | 'neu' | null>(null);
+  const [excel, setExcel] = useState(false);
+  const mitWerten = can('tco.werte:display');
+  const mitReihen = can('tco.baukasten:display');
+  const laden = () => {
+    const fehler = (e: unknown) => setError((e as Error).message);
+    if (mitWerten) {
+      api.get<DefListe>(`${EW}/definitionen`).then(setEwListe).catch(fehler);
+      api.get<QuelleInfo[]>(`${EW}/quellen`).then(setQuellen).catch(fehler);
+    } else { setEwListe({ praesentation: true, definitionen: [] }); setQuellen([]); }
+    if (mitReihen) {
+      api.get<DiagrammListe>(`${BK}/diagramme`).then(setEdListe).catch(fehler);
+      api.get<Reihen>(`${BK}/reihen`).then(setReihen).catch(fehler);
+    } else { setEdListe({ praesentation: true, diagramme: [] }); setReihen([]); }
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { laden(); }, []);
+
+  const zeilen = useMemo<Zeile[] | null>(() => {
+    if (!ewListe || !edListe) return null;
+    const basen = new Set(edListe.diagramme.map((x) => x.basis).filter((x): x is number => !!x));
+    const ewName = new Map(ewListe.definitionen.map((x) => [x.id, x]));
+    const ed: Zeile[] = edListe.diagramme.map((x) => ({
+      key: `ED_${x.id}`, start: { ed: x.id }, name: x.titel, art: x.basis ? 'Diagramm mit Extras' : 'Diagramm aus Reihen',
+      quelle: x.basis ? `${ewName.get(x.basis)?.quelleName ?? '–'}${x.reihen > 1 ? ` + ${x.reihen - 1} Reihe${x.reihen > 2 ? 'n' : ''}` : ''}` : `${x.reihen} Reihe${x.reihen === 1 ? '' : 'n'}`,
+      katalog: `ED_${x.id}${x.basis ? ` · EW_${x.basis}` : ''}`, geaendert: `${datum(x.geaendert_am ?? x.angelegt_am)}${(x.geaendert_von ?? x.angelegt_von) ? ` · ${x.geaendert_von ?? x.angelegt_von}` : ''}`,
+    }));
+    const ew: Zeile[] = ewListe.definitionen.filter((x) => !basen.has(x.id)).map((x) => ({
+      key: `EW_${x.id}`, start: { ew: x.id }, name: x.name, art: AUSGABE_TEXT[x.ausgabe] ?? x.ausgabe, quelle: x.quelleName,
+      katalog: `${x.gruppiert ? `EW_${x.id} · ` : ''}EW_${x.id}_1 …`, geaendert: `${datum(x.geaendert_am ?? x.angelegt_am)}${x.angelegt_von ? ` · ${x.angelegt_von}` : ''}`,
+    }));
+    return [...ew, ...ed].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  }, [ewListe, edListe]);
+
+  if (offen !== null && quellen && reihen) {
+    return <Designer key={JSON.stringify(offen)} start={offen === 'neu' ? {} : offen} quellen={quellen} reihen={reihen}
+                     onZurueck={(neu) => { setOffen(null); if (neu) laden(); }} />;
+  }
+  const excelDarf = can('tco.baukasten:excel') && can('tco.vorstand:folie') && can('tco.vorstand:edit');
+  const neuDarf = (can('tco.werte:edit') && !!quellen?.length) || (!quellen?.length && can('tco.baukasten:edit') && !!reihen?.length);
+  const ausPraesentation = ewListe && edListe && (!ewListe.praesentation || !edListe.praesentation || !an('tco.baukasten.praesentation'));
+  return (
+    <AppPage title="Auswertungen" subtitle="Kennzahlen, Diagramme und Tabellen aus den Daten des Vereins – Felder anklicken, fertig"
+             actions={<>
+               {excelDarf && <Button design="Transparent" icon="excel-attachment" onClick={() => setExcel(true)}>Aus Excel einfügen</Button>}
+               {neuDarf && <Button design="Emphasized" icon="add" disabled={!quellen || !reihen} onClick={() => setOffen('neu')}>Neue Auswertung</Button>}
+             </>}>
+      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      {ausPraesentation && (
+        <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+          Ein Teil der Auswertungen erscheint nicht im Katalog der Präsentationen – „Eigene Werte/Diagramme in Präsentationen und Folien“ ist abgeschaltet (Einstellungen → Funktionen).
+        </MessageStrip>
+      )}
+      <Section title="Gesicherte Auswertungen" count={zeilen?.length} flush>
+        {!zeilen ? <BusyIndicator active /> : !zeilen.length ? (
+          <div className="portal-empty">Noch keine Auswertungen{neuDarf ? ' – mit „Neue Auswertung“ beginnen.' : '.'}</div>
+        ) : (
+          <div className="portal-tabrahmen"><table className="portal-ew__tabelle portal-ew__liste">
+            <thead><tr><th>Name</th><th>Art</th><th>Daten</th><th>Im Katalog</th><th>Geändert</th></tr></thead>
+            <tbody>
+              {zeilen.map((x) => (
+                <tr key={x.key} className="portal-ew__klick" tabIndex={0} onClick={() => setOffen(x.start)} onKeyDown={(e) => { if (e.key === 'Enter') setOffen(x.start); }}>
+                  <td><b>{x.name}</b></td><td>{x.art}</td><td>{x.quelle}</td><td className="portal-small">{x.katalog}</td><td className="portal-small">{x.geaendert}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        )}
+      </Section>
+      <Text className="portal-muted portal-small">
+        Auswertungen stehen in den Präsentationen, im Sammelkorb und in der Folien-Pflegemaske (Bereiche „Eigene Werte“ und „Eigene Diagramme“) – mit
+        den Rechten der Betrachter: Wer eine Datenquelle nicht lesen darf, sieht statt der Werte einen Hinweis.
+      </Text>
+      {excel && <ExcelDialog onClose={() => setExcel(false)} />}
+    </AppPage>
+  );
+}

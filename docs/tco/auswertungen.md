@@ -1,0 +1,15 @@
+# Auswertungen
+
+fertig (Menü TC Oberthal → Vorstand → **Auswertungen**, `/tco/auswertungen`; die alten Adressen `/tco/eigene-werte` und `/tco/diagramm-baukasten` öffnen dieselbe App; Rechte unverändert: `tco.werte:*` und `tco.baukasten:*`, sichtbar mit einem der beiden Leserechte; Code `modules/tco/web/auswertungen`, Regeln `modules/tco/server/werte/designer.ts`): **ein Designer** für Kennzahlen, Tabellen und Diagramme. Ersetzt die getrennten Apps *Eigene Werte* und *Diagramm-Baukasten* (Stufe B0 des BI-Konzepts, 09.12.2026).
+
+**Bedienung** – drei Spalten (Tablet: zwei, Handy: untereinander):
+
+- **Daten** (links): Datenquelle wählen; ihre Felder als Chips. *Anklicken* legt ein Feld dorthin, wo es meist hingehört (Datum → Gruppe nach Zeit, Text/Ja-Nein → Gruppe nach Feld, Zahl → Wert „Summe“, *Anzahl* → Wert), *Ziehen* legt es auf eine bestimmte Ablage. Darunter (aufklappbar) **Weitere Quelle dazunehmen**: Monatsreihen der Vereinsübersicht und gesicherter Auswertungen – verbunden über die Zeitachse.
+- **Auswertung** (Mitte): *Häufige Fragen* als Startpunkt (Wie viele insgesamt? / je Monat? / Bestand am Monatsende / nach Merkmal / Zahl je Monat – nur, was die Quelle hergibt). Ablagen **Gruppen**, **Werte** (Kennzahlen als Pillen – Klick öffnet Name, Berechnung, Einheit, Stellen, eigene Filter; *ƒ Berechnung* mit Formel-Bausteinen; Reihen anderer Quellen mit Farbe, Linie/Säule, Achse), **Filter**. Darunter die **Live-Vorschau** (Kachel, Diagramm in der gemessenen Breite oder Tabelle).
+- **Darstellung** (rechts): Kachel, Säulen, Linie, Kombi, Tabelle – die vom Portal **empfohlene** ist markiert. Zeitraum. **Diagramm-Extras**: Vorjahr gestrichelt, Werte an Punkten und Säulen, Säulen stapeln, Ziellinie; *Extras entfernen* macht wieder einen einfachen Wert daraus.
+
+**Speichern:** Eine Auswertung ist ein *Eigener Wert* (`EW_<id>`, Kacheln `EW_<id>_<n>`). Erst wenn sie Diagramm-Extras oder Reihen anderer Quellen hat, sichert der Designer **zusätzlich** ein *Eigenes Diagramm* (`ED_<id>`) mit `basis` = Id des Eigenen Werts. Beide Schlüssel bleiben im Katalog der Präsentationen; vorhandene Folien laufen unverändert weiter. Alte Diagramme ohne Basis öffnen im Modus „nur Reihen“. Die Liste zeigt Name, Art, Daten, Katalog-Schlüssel und Änderung; Eigene Werte, die nur als Basis eines Diagramms dienen, erscheinen dort nicht doppelt.
+
+**Server:** keine neue Engine. Die Voransicht des Baukastens nimmt zusätzlich eine ungesicherte Basis-Definition (`POST /baukasten/vorschau` mit `basis`, Reihen `BASIS:<k>`); Sichern mit `BASIS:`-Reihen wird abgelehnt. Rechte wie bisher: Werte nur aus Quellen, deren Leserecht man hat.
+
+Tests `server/test/tco_auswertungen_logik.test.ts` (Designer-Regeln, ohne Datenbank) und der Abschnitt „Auswertungen-Designer“ in `server/test/tco_diagramm_baukasten.test.ts`. Ausführlich: [docs/werte/README.md](../werte/README.md), [docs/baukasten/README.md](../baukasten/README.md).
