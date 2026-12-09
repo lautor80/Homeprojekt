@@ -28,3 +28,22 @@ test('Beschlüsse: zweizeilige Zellen werden nicht abgeschnitten, einzeilige Tab
   await expect(z).toBeVisible({ timeout: 20_000 });
   expect((await z.boundingBox())!.height).toBeLessThan(36);
 });
+
+/**
+ * visibleRowCountMode="Auto" (09.12.2026): Die AnalyticalTable richtet die Zahl der Zeilen nach der Höhe ihres direkten
+ * Elternteils. Eine Hülle mit display: contents um die Tabelle (0 px hoch) ließ in der Benutzerliste nur eine Zeile übrig,
+ * obwohl 122 Benutzer passten. Die Benutzer kommen aus einer nachgestellten Antwort des Servers.
+ */
+test('Benutzer: Tabelle mit automatischer Zeilenzahl füllt die Seite', async ({ page }) => {
+  await alsAdminAnmelden(page);
+  const benutzer = Array.from({ length: 40 }, (_, i) => ({
+    id: 1000 + i, username: `nutzer${i}`, displayName: `Nachname${i}, Vorname`, email: `n${i}@beispiel.de`,
+    roles: ['MITGLIED'], active: true, zweiFaktor: false, lastLoginAt: null,
+  }));
+  await page.route('**/api/admin/users', (r) => (r.request().method() === 'GET' ? r.fulfill({ json: benutzer }) : r.fallback()));
+  await page.goto('/admin/benutzer');
+  await expect(page.locator('[role="gridcell"]', { hasText: 'nutzer0' }).first()).toBeVisible({ timeout: 20_000 });
+  // gezeichnete Zeilen zählen nicht (die Tabelle rendert einige mehr als sichtbar) – maßgeblich ist die Höhe des Tabellenkörpers
+  const koerper = page.locator('[role="grid"]').first();
+  await expect.poll(async () => (await koerper.boundingBox())?.height ?? 0, { message: 'nur eine Zeile sichtbar' }).toBeGreaterThan(10 * 32);
+});

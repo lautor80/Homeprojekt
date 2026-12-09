@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AnalyticalTable } from '@ui5/webcomponents-react';
-import type { AnalyticalTableColumnDefinition } from '@ui5/webcomponents-react';
+import type { AnalyticalTableColumnDefinition, AnalyticalTableDomRef } from '@ui5/webcomponents-react';
 import { useTabellenAnsicht } from './TabellenAnsicht';
 import { spaltenId, standLesen, type TabellenStand } from './tabellenAnsicht';
 import { TabellenSpeicherContext, tabellenKennung } from './tabellenSpeicher';
@@ -136,7 +136,7 @@ function useTabellenAutomatik(columns: AnalyticalTableColumnDefinition[], rest: 
   const aktiv = an && !r.tableInstance && !r.tableHooks;
   const ids = useMemo(() => gesichert.map(spaltenId), [gesichert]);
   const id = ansichtId ?? tabellenKennung(ids);
-  const huelle = useRef<HTMLDivElement>(null);
+  const huelle = useRef<HTMLSpanElement>(null);
   // Lage erst nach dem Einhängen bekannt: im Dialog/Popover → nicht anmelden
   const [lage, setLage] = useState<'offen' | 'seite' | 'dialog'>('offen');
   useLayoutEffect(() => {
@@ -164,7 +164,10 @@ function useTabellenAutomatik(columns: AnalyticalTableColumnDefinition[], rest: 
   };
   return {
     spalten: t.spalten, props,
-    rahmen: (x: ReactNode) => <div ref={huelle} style={{ display: 'contents' }}>{t.leiste}{x}</div>,
+    // keine Hülle um die Tabelle: mit visibleRowCountMode="Auto" misst die AnalyticalTable die Höhe ihres direkten Elternteils –
+    // eine Hülle mit display: contents ist 0 px hoch, die Tabelle zeigte dann nur eine Zeile (Benutzer, 09.12.2026).
+    // Für die Prüfung „im Dialog?“ genügt ein unsichtbares Geschwister-Element.
+    rahmen: (x: ReactNode) => <><span ref={huelle} hidden />{t.leiste}{x}</>,
   };
 }
 
@@ -186,7 +189,7 @@ const ZEILE_PX = 18;
  * Daten oder Spalten und wenn sich die Breite ändert (Text bricht dann anders um).
  */
 function ZeilenTabelle(props: ComponentProps<typeof AnalyticalTable>) {
-  const huelle = useRef<HTMLDivElement>(null);
+  const huelle = useRef<AnalyticalTableDomRef>(null);
   const fest = props.rowHeight;
   const [hoehe, setHoehe] = useState<number | undefined>(undefined);
   const [runde, setRunde] = useState(0);
@@ -250,11 +253,9 @@ function ZeilenTabelle(props: ComponentProps<typeof AnalyticalTable>) {
     const spaeter = [setTimeout(planen, 300), setTimeout(planen, 1200)];
     return () => { mo.disconnect(); if (f) cancelAnimationFrame(f); spaeter.forEach(clearTimeout); };
   }, [fest, hoehe, zeilen, spalten, runde]);
-  return (
-    <div ref={huelle} style={{ display: 'contents' }}>
-      <AnalyticalTable {...props} rowHeight={fest ?? hoehe} headerRowHeight={props.headerRowHeight ?? (hoehe ? grund.current : undefined)} />
-    </div>
-  );
+  // Ref direkt an der Tabelle, ohne Hülle: visibleRowCountMode="Auto" richtet die Zeilenzahl nach der Höhe des direkten
+  // Elternteils – eine Hülle mit display: contents (0 px) ließ nur eine Zeile übrig
+  return <AnalyticalTable {...props} ref={huelle} rowHeight={fest ?? hoehe} headerRowHeight={props.headerRowHeight ?? (hoehe ? grund.current : undefined)} />;
 }
 
 const vorn = new WeakMap<AnalyticalTableColumnDefinition[], AnalyticalTableColumnDefinition[]>();
