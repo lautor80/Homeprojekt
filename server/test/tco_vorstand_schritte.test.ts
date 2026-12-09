@@ -290,6 +290,32 @@ test('Vorlage: Schritte aus einer Checkliste mit Termin relativ zum Zieldatum un
   ]);
 });
 
+test('Als Checkliste speichern: Schritte des Themas werden eine Checkliste (Tage vor „spätestens bis“), und zurück übernommen', async () => {
+  const t = (await call('POST', `${V}/themen`, { titel: 'Eventplanung 2090', prioritaet: 2, von: '2090-01-01', bis: '2090-06-30' })).body.id;
+  for (const [titel, faellig] of [['Termin finden', '2090-06-16'], ['Plakat', null], ['Aufräumen', '2090-07-02']]) {
+    assert.equal((await call('POST', `${V}/themen/${t}/schritte`, { titel, faellig, extern: 'Gastwirt Meier', benachrichtigen: false })).status, 200);
+  }
+  const weg = (await call('POST', `${V}/themen/${t}/schritte`, { titel: 'Entfällt', extern: 'X', benachrichtigen: false })).body.id;
+  assert.equal((await call('POST', `${V}/schritte/${weg}/status`, { status: 'ENTFAELLT' })).status, 200);
+  const r = await call('POST', `${V}/themen/${t}/als-checkliste`, { titel: '', verantwortliche: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.titel, 'Eventplanung 2090');
+  assert.equal(r.body.schritte, 3);
+  const cl = await sql`select titel, verantwortlich, tage_vor, faellig from tco.cl_schritte where checkliste_id = ${r.body.id} order by pos`;
+  assert.deepEqual(cl.map((x) => [x.titel, x.verantwortlich, x.tage_vor, x.faellig]), [
+    ['Termin finden', 'Gastwirt Meier', 14, null], ['Plakat', 'Gastwirt Meier', null, null], ['Aufräumen', 'Gastwirt Meier', -2, null],
+  ]);
+  // ohne Verantwortliche, mit eigenem Titel
+  const o = await call('POST', `${V}/themen/${t}/als-checkliste`, { titel: 'Sommerfest', verantwortliche: false });
+  assert.equal((await sql`select count(*)::int as n from tco.cl_schritte where checkliste_id = ${o.body.id} and verantwortlich is not null`)[0].n, 0);
+  // im nächsten Jahr wieder übernommen: Termine passen zum neuen Zieldatum
+  const t2 = (await call('POST', `${V}/themen`, { titel: 'Eventplanung 2091', prioritaet: 2, von: '2091-01-01', bis: '2091-06-30' })).body.id;
+  assert.equal((await call('POST', `${V}/themen/${t2}/vorlage`, { checkliste_id: r.body.id })).status, 200);
+  const d = (await call('GET', `${V}/themen/${t2}`)).body;
+  assert.deepEqual(d.schritte.map((s: any) => [s.titel, s.faellig]).sort(), [['Aufräumen', '2091-07-02'], ['Plakat', null], ['Termin finden', '2091-06-16']]);
+  assert.ok((await call('GET', `${V}/themen/${t}`)).body.anmerkungen.some((a: any) => a.text === '3 Schritte als Checkliste „Eventplanung 2090“ gespeichert'));
+});
+
 test('Sitzung: Schritt aus einem Beschluss – das Thema des Punkts wird angelegt, der Beschluss steht am Schritt', async () => {
   const s = (await call('POST', `${V}/sitzungen`, { titel: 'VS Januar', datum: '2090-01-15', vorlage: false })).body.id;
   const top = (await call('POST', `${V}/sitzungen/${s}/tops`, { titel: 'Hallendach', verantwortlich: 'Laub, Torsten' })).body.id;
