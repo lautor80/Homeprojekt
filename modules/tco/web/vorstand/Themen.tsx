@@ -106,7 +106,7 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
 
 // ---------------------------------------------------------------- Dialog: einreichen, ändern, Anlagen, abschließen
 
-type Form = { titel: string; beschreibung: string; prioritaet: 1 | 2 | 3; einreicher: string; von: string; bis: string; helfer_info: string };
+type Form = { titel: string; beschreibung: string; prioritaet: 1 | 2 | 3; einreicher: string; von: string; bis: string; helfer_info: string; dauer_min: string };
 type Neu = { dateien: { name: string; data: string; groesse: number }[]; links: { url: string; bezeichnung: string }[] };
 
 export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
@@ -119,7 +119,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [f, setF] = useState<Form | null>(id ? null : ((): Form => {
     const h = new Date();
     const bis = new Date(h); bis.setMonth(bis.getMonth() + 3);
-    return { titel: '', beschreibung: '', prioritaet: 2, einreicher: daten.ich, von: tagIsoLokal(h), bis: tagIsoLokal(bis), helfer_info: '' };
+    return { titel: '', beschreibung: '', prioritaet: 2, einreicher: daten.ich, von: tagIsoLokal(h), bis: tagIsoLokal(bis), helfer_info: '', dauer_min: '' };
   })());
   const [neu, setNeu] = useState<Neu>({ dateien: [], links: [] });
   const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
@@ -137,7 +137,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
     try {
       const x = await api.get<ThemaDetail>(`${VS}/themen/${aktiv}`);
       setT(x);
-      setF((alt) => alt ?? { titel: x.titel, beschreibung: x.beschreibung ?? '', prioritaet: x.prioritaet, einreicher: x.einreicher, von: x.von, bis: x.bis, helfer_info: x.helfer_info ?? '' });
+      setF((alt) => alt ?? { titel: x.titel, beschreibung: x.beschreibung ?? '', prioritaet: x.prioritaet, einreicher: x.einreicher, von: x.von, bis: x.bis, helfer_info: x.helfer_info ?? '', dauer_min: x.dauer_min ? String(x.dauer_min) : '' });
     } catch (e) { setFehler((e as Error).message); }
   }, [aktiv]);
   useEffect(() => { laden(); }, [laden]);
@@ -249,6 +249,11 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           <FieldBox label="spätestens bis" required>
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.bis} readonly={!rw} valueState={f.bis && f.von && f.bis < f.von ? 'Negative' : 'None'}
                         onChange={(e) => setF({ ...f, bis: e.detail.value })} />
+          </FieldBox>
+          <FieldBox label="Geplante Dauer in der Sitzung (Minuten)">
+            <Input type="Number" value={f.dauer_min} readonly={!rw} placeholder="z. B. 15" accessibleName="Geplante Dauer in Minuten"
+                   valueState={f.dauer_min && !(Number(f.dauer_min) >= 1 && Number(f.dauer_min) <= 600) ? 'Negative' : 'None'}
+                   onInput={(e) => setF({ ...f, dauer_min: e.target.value })} />
           </FieldBox>
           <FieldBox label="Beschreibung" wide>
             {rw

@@ -31,6 +31,7 @@ import { BeschlussStimmen, SignaturAbschnitt, useSignaturen } from './Signatur';
 import { FolieDialog } from './FolieDialog';
 import { EintragDialog, GastDialog, KopfDialog, LinkDialog, TopDialog, VeranstaltungDialog, type EintragForm, type GastForm, type KopfForm, type LinkForm, type TopForm } from './SitzungDialoge';
 import { OnlineKnopf, OnlineLeiste } from '../kalender/OnlineTeilnahme';
+import { dauerText, zeitplan, type Zeitplan } from '../../server/vorstand/zeitplan';
 import { FolieVoransichtDialog, LayoutMini } from '../folien/FolieVoransicht';
 import { downloadText, folienUrl, layoutVon, type FolienDownload } from '../folien/folien';
 import './vorstand.css';
@@ -184,6 +185,8 @@ export function Sitzung() {
     [ids[i], ids[j]] = [ids[j], ids[i]];
     tun(() => api.post(`${VS}/sitzungen/${s.id}/reihenfolge`, { tops: ids }));
   };
+  const plan = zeitplan(s.beginn, s.ende, s.tops.map((t) => t.dauer_min));
+  const topForm = (t: Top): TopForm => ({ id: t.id, titel: t.titel, verantwortlich: t.verantwortlich ?? '', text: t.text ?? '', status: t.status, dauer_min: t.dauer_min ? String(t.dauer_min) : '' });
   const kopfOeffnen = () => setKopf({
     titel: s.titel, art: s.art, datum: s.datum, beginn: s.beginn ?? '', ende: s.ende ?? '', ort: s.ort ?? '', leitung: s.leitung ?? '',
     protokoll_von: s.protokoll_von ?? '', bemerkung: s.bemerkung ?? '', online_link: s.online_link ?? '',
@@ -330,9 +333,10 @@ export function Sitzung() {
         <div className="portal-vs__rechts">
           {s.bemerkung && <Section title="Vorbemerkung"><FormatText text={s.bemerkung} className="portal-vs__text" /></Section>}
           <Section title="Tagesordnung und Protokoll" count={s.tops.length} className="portal-vs__agenda"
+                   status={<ZeitplanStand plan={plan} />}
                    actions={rw ? <>
                      <Button design="Transparent" icon="bookmark" tooltip="Themen aus dem Themenparkplatz in die Tagesordnung aufnehmen" onClick={() => setAusPark(true)}>Aus dem Parkplatz</Button>
-                     <Button design="Transparent" icon="add" onClick={() => setTop({ titel: '', verantwortlich: '', text: '', status: 'OFFEN' })}>Tagesordnungspunkt</Button>
+                     <Button design="Transparent" icon="add" onClick={() => setTop({ titel: '', verantwortlich: '', text: '', status: 'OFFEN', dauer_min: '' })}>Tagesordnungspunkt</Button>
                    </> : undefined}>
             {!s.tops.length && <Empty>Noch keine Tagesordnungspunkte.</Empty>}
             {s.tops.map((t, i) => {
@@ -346,6 +350,11 @@ export function Sitzung() {
                   {t.thema_id && <ObjectStatus state="Indication05" icon={<Icon name="bookmark" />} title="aus dem Themenparkplatz">Parkplatz</ObjectStatus>}
                   {t.verlauf_vorher.length > 0 && <ObjectStatus state="Information" icon={<Icon name="history" />} title="wurde schon in früheren Sitzungen behandelt">fortgesetzt</ObjectStatus>}
                   {t.verantwortlich && <span className="portal-muted">{t.verantwortlich}</span>}
+                  {(t.dauer_min || plan.start[i]) && (
+                    <span className="portal-vs__tzeit" title="voraussichtlicher Beginn und geplante Dauer">
+                      <Icon name="time-entry-request" />{plan.start[i] ? `ca. ${plan.start[i]}` : ''}{plan.start[i] && t.dauer_min ? ' · ' : ''}{t.dauer_min ? dauerText(t.dauer_min) : ''}
+                    </span>
+                  )}
                   {t.status !== 'OFFEN' && <ObjectStatus state={t.status === 'ERLEDIGT' ? 'Positive' : 'Critical'} inverted>{t.status === 'ERLEDIGT' ? 'erledigt' : 'vertagt'}</ObjectStatus>}
                   {darfFolie && !rw && (
                     <span className="portal-vs__tknoepfe">
@@ -363,7 +372,7 @@ export function Sitzung() {
                       )}
                       <Button design="Transparent" icon="navigation-up-arrow" tooltip="nach oben" disabled={i === 0 || busy} onClick={() => schieben(i, -1)} />
                       <Button design="Transparent" icon="navigation-down-arrow" tooltip="nach unten" disabled={i === s.tops.length - 1 || busy} onClick={() => schieben(i, 1)} />
-                      <Button design="Transparent" icon="edit" tooltip="Ändern / Protokolltext" onClick={() => setTop({ id: t.id, titel: t.titel, verantwortlich: t.verantwortlich ?? '', text: t.text ?? '', status: t.status })} />
+                      <Button design="Transparent" icon="edit" tooltip="Ändern / Protokolltext" onClick={() => setTop(topForm(t))} />
                       <Button design="Transparent" icon="connected" tooltip="Mit einem Punkt einer früheren Sitzung verketten (Verlauf)" disabled={busy} onClick={() => setVerketten(t.id)} />
                       {t.status !== 'ERLEDIGT' && (
                         <Button design="Transparent" icon="bookmark" tooltip="In den Themenparkplatz verschieben" disabled={busy}
@@ -375,7 +384,7 @@ export function Sitzung() {
                 </header>
                 <TopVerlauf titel={t.titel} vorher={t.verlauf_vorher} nachher={t.verlauf_nachher} rw={rw}
                             onLoesen={() => setFrage({ titel: 'Verkettung lösen', text: `TOP ${t.nr} „${t.titel}“ aus dem Verlauf lösen? Die übrigen Punkte bleiben untereinander verkettet.`, tun: () => tun(() => api.del(`${VS}/tops/${t.id}/verketten`)) })} />
-                {t.text ? <FormatText text={t.text} className="portal-vs__text" /> : rw ? <Link className="portal-vs__klein" onClick={() => setTop({ id: t.id, titel: t.titel, verantwortlich: t.verantwortlich ?? '', text: '', status: t.status })}>Protokolltext erfassen …</Link> : null}
+                {t.text ? <FormatText text={t.text} className="portal-vs__text" /> : rw ? <Link className="portal-vs__klein" onClick={() => setTop(topForm(t))}>Protokolltext erfassen …</Link> : null}
                 {t.eintraege.map((e) => (e.art === 'FOLIE' ? (
                   <div key={e.id} className="portal-vs__eintrag portal-vs__eintrag--folie">
                     <span className="portal-vs__art">Folie {folien.indexOf(e) + 1}</span>
@@ -510,4 +519,14 @@ export function Sitzung() {
       {pdf && <PdfDialog url={pdf} title={`Protokoll ${s.nr}`} filename={`Protokoll ${s.nr.replace('/', '-')} ${s.titel}.pdf`} onClose={() => setPdf(null)} />}
     </AppPage>
   );
+}
+
+/** Kopf der Tagesordnung: verplante Zeit gegen die Dauer der Sitzung (Beginn bis Ende) – orange ab 90 %, rot darüber */
+function ZeitplanStand({ plan }: { plan: Zeitplan }) {
+  if (!plan.geplant) return null;
+  const text = plan.verfuegbar != null ? `verplant ${plan.geplant} von ${plan.verfuegbar} Min.` : `verplant ${dauerText(plan.geplant)}${plan.ende ? ` · Ende ca. ${plan.ende} Uhr` : ''}`;
+  const state = plan.stand === 'ZU_VIEL' ? 'Negative' : plan.stand === 'KNAPP' ? 'Critical' : plan.stand === 'OK' ? 'Positive' : 'Information';
+  const hinweis = [plan.stand === 'ZU_VIEL' ? `${plan.geplant - plan.verfuegbar!} Min. mehr als die Sitzung dauert` : null,
+    plan.ohne ? `${plan.ohne} Punkt${plan.ohne === 1 ? '' : 'e'} ohne geplante Dauer` : null].filter(Boolean).join(' · ');
+  return <ObjectStatus state={state} inverted icon={<Icon name="time-entry-request" />} style={{ marginLeft: '0.5rem' }} title={hinweis || undefined}>{text}</ObjectStatus>;
 }

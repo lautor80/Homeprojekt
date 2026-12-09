@@ -1,5 +1,6 @@
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { DAUER_MAX } from './zeitplan.js';
 import { can } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { dateityp } from '../../../../server/src/lib/dateityp.js';
@@ -24,6 +25,8 @@ export const text = (max: number) => z.string().max(max).nullish();
 export const teilnahme = z.enum(['OFFEN', 'ANWESEND', 'ENTSCHULDIGT', 'FEHLT']);
 export const anzahl = z.coerce.number().int().min(0).max(999).nullish();
 
+/** geplante Dauer in Minuten (1–600); leer/0 = keine, fehlt = unverändert */
+export const dauer = z.preprocess((v) => (v === '' || v === 0 ? null : v), z.coerce.number().int('Die Dauer bitte in ganzen Minuten.').min(1).max(DAUER_MAX, 'Höchstens 600 Minuten je Punkt.').nullish());
 export const kopfSchema = z.object({
   titel: z.string().trim().min(1, 'Bitte einen Titel angeben.').max(160), art: z.enum(ARTEN).default('VORSTAND'),
   datum, beginn: uhr, ende: uhr, ort: text(120), leitung: text(120), protokoll_von: text(120), bemerkung: text(20_000),
@@ -32,6 +35,8 @@ export const kopfSchema = z.object({
 export const topSchema = z.object({
   titel: z.string().trim().min(1, 'Bitte den Tagesordnungspunkt benennen.').max(200), verantwortlich: text(120), text: text(100_000),
   status: z.enum(['OFFEN', 'ERLEDIGT', 'VERTAGT']).default('OFFEN'),
+  /** geplante Dauer in Minuten; fehlt = unverändert, null = keine */
+  dauer_min: dauer,
 });
 /** Festwerte eines Diagramms, das nicht im Katalog steht (praesentation/layouts.ts FolieDiagrammDaten, Grenzen FESTWERTE_MAX) */
 export const festwerteSchema = z.object({
@@ -68,7 +73,7 @@ export const eintragSchema = z.object({
 export const themaSchema = z.object({
   titel: z.string().trim().min(1, 'Bitte das Thema benennen.').max(200), beschreibung: text(100_000),
   prioritaet: z.coerce.number().int().min(1).max(3).default(2).transform((p) => p as 1 | 2 | 3), einreicher: text(120),
-  von: datum, bis: datum, helfer_info: text(2000),
+  von: datum, bis: datum, helfer_info: text(2000), dauer_min: dauer,
 });
 export const linkSchema = z.object({ url: z.string().trim().min(1, 'Bitte die Adresse angeben.').max(2000), bezeichnung: z.string().max(200).nullish() });
 export const dateienSchema = z.array(z.object({ name: z.string().trim().min(1).max(250), data: z.string() })).min(1, 'Bitte mindestens eine Datei wählen.').max(500);

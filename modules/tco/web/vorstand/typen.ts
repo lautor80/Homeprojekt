@@ -40,6 +40,8 @@ export interface Top {
   id: number; pos: number; nr: number; titel: string; verantwortlich: string | null; text: string | null; status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT'; eintraege: Eintrag[];
   /** aus dem Themenparkplatz */
   thema_id: number | null;
+  /** geplante Dauer in Minuten */
+  dauer_min: number | null;
   /** Verlauf über mehrere Sitzungen: frühere und spätere Behandlungen desselben Themas */
   kette: number; verlauf_vorher: VerlaufPunkt[]; verlauf_nachher: VerlaufPunkt[];
 }
@@ -83,7 +85,7 @@ export interface ThemaTeil {
 }
 export interface Thema {
   id: number; titel: string; beschreibung: string | null; prioritaet: 1 | 2 | 3; prioritaet_text: string;
-  einreicher: string; eigenes: boolean; von: string; bis: string; helfer_info: string | null;
+  einreicher: string; eigenes: boolean; von: string; bis: string; helfer_info: string | null; dauer_min: number | null;
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean; frist: 'VERSPAETET' | 'BALD' | null;
   sitzung: { id: number; nr: string; datum: string; status: Status; top_id: number | null; vertagt: boolean } | null;

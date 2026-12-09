@@ -10,6 +10,7 @@
  *   sendet es sofort oder zu einem festen Zeitpunkt (Job „tco.rundschreiben.wiederaufnahme“). Versand, Protokoll je
  *   Empfänger und Anhänge laufen über die App „Rundschreiben“.
  */
+import { dauerText, zeitplan } from './zeitplan.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { checklisteLesen, abhaken, type BezugSchritt, type Schritt } from '../checklisten/logik.js';
@@ -186,7 +187,10 @@ export interface Einladung {
 export async function einladungLesen(db: Db, id: number): Promise<Einladung> {
   const s = await sitzungKurz(db, id);
   const cfg = await cfgLesen(db);
-  const tops = (await db`select titel from tco.vs_tops where sitzung_id = ${id} order by pos, id`).map((t) => t.titel as string);
+  const zeilen = await db`select titel, dauer_min from tco.vs_tops where sitzung_id = ${id} order by pos, id`;
+  // mit geplanter Dauer: voraussichtliche Uhrzeit und Dauer je Punkt (hilft Gästen, die nur zu einem Punkt kommen)
+  const plan = zeitplan(s.beginn, null, zeilen.map((t) => (t.dauer_min == null ? null : Number(t.dauer_min))));
+  const tops = zeilen.map((t, i) => `${t.titel as string}${plan.start[i] && t.dauer_min ? ` (ca. ${plan.start[i]} Uhr, ${dauerText(Number(t.dauer_min))})` : ''}`);
   let rundschreiben: EinladungStand | null = null;
   if (s.einladung_rs_id) {
     const [r] = await db`select id, betreff, status, hinweis, geplant_am, geplant_von, gesendet_am, gesendet_von from tco.rundschreiben where id = ${s.einladung_rs_id}`;

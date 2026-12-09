@@ -144,6 +144,35 @@ test('Online-Teilnahme: Link an der Veranstaltung (auch im Kalender), ohne Veran
   assert.equal((await call('GET', `${V}/sitzungen/${sid}`)).body.online_link, link, 'wieder der Link der Veranstaltung');
 });
 
+test('Geplante Dauer: je Tagesordnungspunkt, aus dem Thema übernommen, in der Einladung mit Uhrzeit', async () => {
+  const neu = await call('POST', `${V}/sitzungen`, { titel: 'Zeitplan', datum: '2090-12-10', beginn: '19:30', ende: '21:00', vorlage: false });
+  assert.equal(neu.status, 200, JSON.stringify(neu.body));
+  const zs = neu.body.id;
+  const a = await call('POST', `${V}/sitzungen/${zs}/tops`, { titel: 'Begrüßung', dauer_min: '10' });
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  assert.equal((await call('POST', `${V}/sitzungen/${zs}/tops`, { titel: 'Ohne Plan', dauer_min: '' })).status, 200);
+  assert.equal((await call('POST', `${V}/sitzungen/${zs}/tops`, { titel: 'Zu lang', dauer_min: 601 })).status, 400);
+  // Thema mit Dauer einplanen
+  const th = await call('POST', `${V}/themen`, { titel: 'Hallenpreise', prioritaet: 2, von: '2090-12-01', bis: '2090-12-31', dauer_min: 25 });
+  assert.equal(th.status, 200, JSON.stringify(th.body));
+  assert.equal((await call('GET', `${V}/themen/${th.body.id}`)).body.dauer_min, 25);
+  const z = await call('POST', `${V}/sitzungen/${zs}/themen`, { ids: [th.body.id] });
+  assert.equal(z.status, 200, JSON.stringify(z.body));
+  let d = (await call('GET', `${V}/sitzungen/${zs}`)).body;
+  assert.deepEqual(d.tops.map((t: any) => [t.titel, t.dauer_min]), [['Begrüßung', 10], ['Ohne Plan', null], ['Hallenpreise', 25]]);
+  // ändern ohne Feld: Dauer bleibt; mit leerem Feld: entfernt
+  const t0 = d.tops[0];
+  assert.equal((await call('PUT', `${V}/tops/${t0.id}`, { titel: t0.titel })).status, 200);
+  assert.equal((await call('GET', `${V}/sitzungen/${zs}`)).body.tops[0].dauer_min, 10);
+  const text = (await call('GET', `${V}/sitzungen/${zs}/gv`)).body.einladung.vorschlag.text;
+  assert.match(text, /1\. Begrüßung \(ca\. 19:30 Uhr, 10 Min\.\)\n2\. Ohne Plan\n3\. Hallenpreise \(ca\. 19:40 Uhr, 25 Min\.\)/);
+  assert.equal((await call('PUT', `${V}/tops/${t0.id}`, { titel: t0.titel, dauer_min: '' })).status, 200);
+  d = (await call('GET', `${V}/sitzungen/${zs}`)).body;
+  assert.equal(d.tops[0].dauer_min, null);
+  assert.equal((await call('DELETE', `${V}/sitzungen/${zs}`)).status, 200);
+  assert.equal((await call('DELETE', `${V}/themen/${th.body.id}`)).status, 200, 'Thema ist wieder geparkt und lässt sich löschen');
+});
+
 let top = 0, aufgabe = 0;
 test('Tagesordnung, Beschlüsse mit fortlaufender Nummer, Aufgaben, Gäste, Beschlussfähigkeit', async () => {
   let r = await call('POST', `${V}/sitzungen/${sid}/tops`, { titel: 'Sanierung Platz 4', verantwortlich: 'Platzwart', text: 'Zwei Angebote liegen vor.' });

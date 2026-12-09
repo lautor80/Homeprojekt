@@ -11,7 +11,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 
 /** Bearbeitungsdialoge einer Vorstandssitzung (Kopfdaten, Tagesordnungspunkt, Beschluss/Aufgabe/Info, Gast, Link, Veranstaltung) */
 export type KopfForm = { titel: string; art: Art; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string; online_link: string };
-export type TopForm = { id?: number; titel: string; verantwortlich: string; text: string; status: Top['status'] };
+export type TopForm = { id?: number; titel: string; verantwortlich: string; text: string; status: Top['status']; /** Minuten, leer = keine */ dauer_min: string };
 export type EintragForm = { id?: number; top_id: number; art: Eintrag['art']; text: string; ja: string; nein: string; enthaltung: string; ergebnis: '' | 'ANGENOMMEN' | 'ABGELEHNT'; verantwortlich: string; faellig: string };
 const zahlOderNull = (s: string) => (s.trim() === '' ? null : Number(s));
 export type GastForm = { name: string; rolle: string };
@@ -67,6 +67,11 @@ export function TopDialog({ f, setzen, s, namen, busy, sichern, onClose }: Dialo
       <FormGrid>
         <FieldBox label="Titel" required><Input value={f.titel} onInput={(e) => setzen({ ...f, titel: e.target.value })} /></FieldBox>
         <FieldBox label="Bericht / verantwortlich"><Input value={f.verantwortlich} showSuggestions onInput={(e) => setzen({ ...f, verantwortlich: e.target.value })}>{namen.map((n) => <SuggestionItem key={n} text={n} />)}</Input></FieldBox>
+        <FieldBox label="Geplante Dauer (Minuten)">
+          <Input type="Number" value={f.dauer_min} icon={<Icon name="time-entry-request" />} placeholder="z. B. 15" accessibleName="Geplante Dauer in Minuten"
+                 valueState={f.dauer_min && !(Number(f.dauer_min) >= 1 && Number(f.dauer_min) <= 600) ? 'Negative' : 'None'}
+                 onInput={(e) => setzen({ ...f, dauer_min: e.target.value })} />
+        </FieldBox>
         <FieldBox label="Protokolltext" wide><FormatEditor label="Protokolltext" rows={12} value={f.text} onChange={(v) => setzen({ ...f, text: v })} placeholder="Was wurde besprochen? Beschlüsse und Aufgaben werden darunter einzeln erfasst." /></FieldBox>
       </FormGrid>
     </Dialog>

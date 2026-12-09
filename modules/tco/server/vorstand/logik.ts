@@ -126,6 +126,8 @@ export interface Eintrag {
 }
 export interface Top {
   id: number; pos: number; nr: number; titel: string; verantwortlich: string | null; text: string | null; status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT'; eintraege: Eintrag[];
+  /** geplante Dauer in Minuten (Zeitplan siehe zeitplan.ts) */
+  dauer_min: number | null;
   /** aus dem Themenparkplatz (Thema-Id) */
   thema_id: number | null;
   /** Kette zusammenhängender Punkte über mehrere Sitzungen und deren Verlauf (frühere und spätere Behandlungen) */
@@ -216,10 +218,10 @@ export async function sitzungLesen(db: Db, id: number): Promise<SitzungDetail> {
     id: Number(t.id), adrnr: (t.adrnr as string) ?? null, name: t.name as string, rolle: (t.rolle as string) ?? null,
     art: t.art as Teilnehmer['art'], status: t.status as Teilnahme, rueckmeldung: (t.rueckmeldung as string) ?? null,
   }));
-  const tops = (await db`select t.id, t.pos, t.titel, t.verantwortlich, t.text, t.status, th.id as thema_id, coalesce(t.kette, t.id) as kette
+  const tops = (await db`select t.id, t.pos, t.titel, t.verantwortlich, t.text, t.status, t.dauer_min, th.id as thema_id, coalesce(t.kette, t.id) as kette
                            from tco.vs_tops t left join tco.vs_themen th on th.top_id = t.id where t.sitzung_id = ${id} order by t.pos, t.id`)
     .map((t, i): Top => ({ id: Number(t.id), pos: Number(t.pos), nr: i + 1, titel: t.titel as string, verantwortlich: (t.verantwortlich as string) ?? null,
-      text: (t.text as string) ?? null, status: t.status as Top['status'], eintraege: [] as Eintrag[], thema_id: t.thema_id == null ? null : Number(t.thema_id),
+      text: (t.text as string) ?? null, status: t.status as Top['status'], dauer_min: t.dauer_min == null ? null : Number(t.dauer_min), eintraege: [] as Eintrag[], thema_id: t.thema_id == null ? null : Number(t.thema_id),
       kette: Number(t.kette), verlauf_vorher: [], verlauf_nachher: [] }));
   const verlauf = await verlaufLesen(db, tops.map((t) => t.kette));
   for (const t of tops) {
@@ -597,7 +599,7 @@ export async function teilnehmerLoeschen(tx: Db, tid: number, wer: string) {
 
 // ---------------------------------------------------------------- Tagesordnung
 
-export interface TopEingabe { titel: string; verantwortlich?: string | null; text?: string | null; status?: Top['status'] }
+export interface TopEingabe { titel: string; verantwortlich?: string | null; text?: string | null; status?: Top['status']; /** fehlt = unverändert */ dauer_min?: number | null }
 
 /**
  * Neuer Punkt; o.kette setzt eine bestehende Kette fort (z. B. Thema aus dem Parkplatz), sonst wird automatisch verkettet,
@@ -610,8 +612,8 @@ export async function topAnlegen(tx: Db, id: number, t: TopEingabe, wer: string,
   const vorVerschiedenes = letzt && /^verschiedenes$/i.test(String(letzt.titel).trim()) && !/^verschiedenes$/i.test(t.titel.trim());
   const pos = vorVerschiedenes ? Number(letzt.pos) : letzt ? Number(letzt.pos) + 1 : 0;
   if (vorVerschiedenes) await tx`update tco.vs_tops set pos = pos + 1 where id = ${letzt.id}`;
-  const [r] = await tx`insert into tco.vs_tops (sitzung_id, pos, titel, verantwortlich, text, status)
-                       values (${id}, ${pos}, ${t.titel.trim()}, ${await verantwortlicheNormal(tx, t.verantwortlich)}, ${leer(t.text)}, ${t.status ?? 'OFFEN'}) returning id`;
+  const [r] = await tx`insert into tco.vs_tops (sitzung_id, pos, titel, verantwortlich, text, status, dauer_min)
+                       values (${id}, ${pos}, ${t.titel.trim()}, ${await verantwortlicheNormal(tx, t.verantwortlich)}, ${leer(t.text)}, ${t.status ?? 'OFFEN'}, ${t.dauer_min ?? null}) returning id`;
   if (o.kette != null) await tx`update tco.vs_tops set kette = ${o.kette} where id = ${r.id}`;
   else await automatischVerketten(tx, Number(r.id));
   await beruehren(tx, id, wer);
@@ -622,6 +624,7 @@ export async function topAendern(tx: Db, topId: number, t: TopEingabe, wer: stri
   const sid = await sitzungZuTop(tx, topId);
   await sitzungFuerAenderung(tx, sid);
   await tx`update tco.vs_tops set titel = ${t.titel.trim()}, verantwortlich = ${await verantwortlicheNormal(tx, t.verantwortlich)}, text = ${leer(t.text)}, status = ${t.status ?? 'OFFEN'} where id = ${topId}`;
+  if (t.dauer_min !== undefined) await tx`update tco.vs_tops set dauer_min = ${t.dauer_min} where id = ${topId}`;
   await beruehren(tx, sid, wer);
 }
 
