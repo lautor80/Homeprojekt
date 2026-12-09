@@ -28,3 +28,12 @@ test('Reiter füllen den sichtbaren Bereich und rollen innen', () => {
   assert.match(block![1], /\.portal-seite__inhalt:has\(> ui5-tabcontainer\) \{[^}]*height: 100%/);
   assert.match(block![1], /> ui5-tabcontainer \{ flex: 0 1 auto; min-height: 0; \}/);
 });
+
+test('Master/Detail mit gleicher Höhe füllt den Rest der Seite, die Seite rollt nicht mit (Hallenabrechnung)', () => {
+  const css = lies('web/src/styles.css');
+  const block = /@media \(min-width: 1025px\) and \(min-height: 34\.0625rem\) \{([\s\S]*?)\n\}/.exec(css);
+  assert.ok(block, 'Media-Block für Master/Detail');
+  assert.match(block![1], /\.portal-seite__inhalt:has\(\.portal-md--gleich\) \{[^}]*height: 100%/);
+  assert.match(block![1], /> :has\(\.portal-md--gleich\) \{ flex: 1 1 0; min-height: 0; height: 100%; \}/);
+  assert.match(block![1], /\.portal-md--gleich \{ height: 100%; grid-template-rows: minmax\(0, 1fr\); \}/);
+});
