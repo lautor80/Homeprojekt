@@ -103,6 +103,26 @@ test('Anleitung als PDF: zu einem Eintrag hochladen, öffnen, entfernen – auch
   assert.deepEqual([danach.pdf, danach.anleitung_groesse], [false, 0]);
 });
 
+test('Vereinsdokument: eigener Bereich (art), anlegen, umstellen, Massenupload mit ?art=dokument', async () => {
+  const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(200, 32), Buffer.from('%%EOF')]);
+  const neu = await admin('POST', '/api/hilfe/videos', { titel: 'Satzung', art: 'dokument' });
+  assert.equal(neu.status, 200, JSON.stringify(neu.body));
+  const id = neu.body.id as number;
+  assert.equal((await admin('PUT', `/api/hilfe/videos/${id}/anleitung`, PDF, { 'content-type': 'application/pdf', 'x-dateiname': 'Satzung.pdf' })).status, 200);
+  const liste = (await mitglied('GET', '/api/hilfe')).body.videos as { id: number; art: string; pdf: boolean }[];
+  assert.deepEqual(liste.filter((x) => x.id === id).map((x) => [x.art, x.pdf]), [['dokument', true]]);
+  assert.equal((await admin('POST', '/api/hilfe/videos', { titel: 'X', art: 'quatsch' })).status, 400, 'nur hilfe oder dokument');
+  // ohne Angabe bleibt es Hilfe; Umstellen per PUT
+  const h = await admin('POST', '/api/hilfe/videos', { titel: 'Ordnung' });
+  assert.equal((await admin('GET', '/api/hilfe')).body.videos.find((x: { id: number }) => x.id === h.body.id).art, 'hilfe');
+  assert.equal((await admin('PUT', `/api/hilfe/videos/${h.body.id}`, { titel: 'Platzordnung', art: 'dokument' })).status, 200);
+  assert.equal((await admin('GET', '/api/hilfe')).body.videos.find((x: { id: number }) => x.id === h.body.id).art, 'dokument');
+  // Massenupload als Vereinsdokument
+  const m = await admin('POST', '/api/hilfe/dateien?art=dokument', PDF, { 'content-type': 'application/pdf', 'x-dateiname': 'Beitragsordnung_2027.pdf' });
+  assert.equal(m.status, 200, JSON.stringify(m.body));
+  assert.equal((await admin('GET', '/api/hilfe')).body.videos.find((x: { id: number }) => x.id === m.body.id).art, 'dokument');
+});
+
 test('Neuigkeit mit PDF: anhängen, öffnen, entfernen – pflegen nur mit Recht', async () => {
   const PDF = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(300, 32), Buffer.from('%%EOF')]);
   const neu = await admin('POST', '/api/hilfe/neuigkeiten', { titel: 'Infoblatt Wintertraining', datum: '2026-12-09' });

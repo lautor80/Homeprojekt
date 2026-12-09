@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  appsAusNav, appsVorschlagen, appZuSeite, ersterBesuchHinweis, hinweisSchluessel, neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, vorTagen,
+  appsAusNav, appsVorschlagen, appZuSeite, ersterBesuchHinweis, hinweisSchluessel, istDokument, neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, vorTagen,
   type HilfeVideo, type NeuigkeitGespeichert,
 } from '../../web/src/hilfe.js';
 import type { Version } from '../../web/src/versionen.js';
@@ -89,6 +89,15 @@ test('Hilfe zur Seite: Video oder Anleitung (PDF) – Einträge ohne beides zäh
   const nurPdf = { ...video(4, ['/tco/zeiten'], false), pdf: true };
   const leer = video(5, ['/tco/zeiten'], false);
   assert.deepEqual(videosZurSeite([nurPdf, leer, video(6, ['/tco/zeiten'])], ['/tco/zeiten'], '/tco/zeiten').map((v) => v.id), [4, 6]);
+});
+
+test('Vereinsdokumente: eigener Bereich – nicht am Knopf „Hilfe“ der App, Sichtbarkeit wie Hilfe', () => {
+  const satzung: HilfeVideo = { ...video(7, [], false), pdf: true, art: 'dokument' };
+  const protokoll: HilfeVideo = { ...video(8, ['/tco/vorstand'], false), pdf: true, art: 'dokument' };
+  const anleitung: HilfeVideo = { ...video(9, ['/tco/vorstand'], false), pdf: true };
+  assert.deepEqual([satzung, protokoll, anleitung].map(istDokument), [true, true, false]);
+  assert.deepEqual(videosZurSeite([satzung, protokoll, anleitung], ['/tco/vorstand'], '/tco/vorstand').map((v) => v.id), [9]);
+  assert.deepEqual([satzung, protokoll].filter((v) => videoSichtbar(v, ['/tco/platz'])).map((v) => v.id), [7]);
 });
 
 test('Hinweis beim ersten Öffnen: einmal je App, nur mit Hilfe, gemerkt als hilfe:<app>', () => {

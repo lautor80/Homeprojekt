@@ -15,7 +15,8 @@ export const anleitungUrl = (id: number) => `/api/hilfe/videos/${id}/anleitung`;
  * aus der installierten App landete man dort im Vollbild ohne Rückweg. Liegt über dem Video; Schließen führt dorthin zurück.
  */
 export function AnleitungDialog({ v, onClose }: { v: HilfeVideo; onClose: () => void }) {
-  return <PdfDialog url={anleitungUrl(v.id)} title={`Anleitung: ${v.titel}`} filename={v.anleitung_name || `${v.titel}.pdf`} onClose={onClose} />;
+  // Vereinsdokument (Satzung …): Titel ohne „Anleitung:“
+  return <PdfDialog url={anleitungUrl(v.id)} title={v.art === 'dokument' ? v.titel : `Anleitung: ${v.titel}`} filename={v.anleitung_name || `${v.titel}.pdf`} onClose={onClose} />;
 }
 
 /** Knopf „Anleitung (PDF)“: öffnet die Anleitung getrennt vom Video in ihrem eigenen Dialog */

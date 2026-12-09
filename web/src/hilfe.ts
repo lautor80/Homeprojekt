@@ -13,10 +13,17 @@ import type { Version } from './versionen';
 
 /** Hilfe-Eintrag: Erklärvideo (datei) und/oder Anleitung als PDF (pdf) zu Apps */
 export interface HilfeVideo {
-  id: number; titel: string; beschreibung: string; pfade: string[]; reihenfolge: number;
+  id: number;
+  /** hilfe = Erklärvideo/Anleitung; dokument = Vereinsdokument (eigener Bereich in „Hilfe und Videos“, nicht am Knopf „Hilfe“) */
+  art?: HilfeArt;
+  titel: string; beschreibung: string; pfade: string[]; reihenfolge: number;
   dateiname: string; groesse: number; datei: boolean; geaendert_am: string;
   pdf?: boolean; anleitung_name?: string; anleitung_groesse?: number;
 }
+export type HilfeArt = 'hilfe' | 'dokument';
+/** Vereinsdokument (Satzung, Ordnungen, Protokolle) statt Hilfe zu einer App */
+export const istDokument = (v: HilfeVideo): boolean => v.art === 'dokument';
+
 export interface NeuigkeitGespeichert {
   id: number; schluessel: string | null; titel: string; text: string; pfad: string; datum: string; ausgeblendet: boolean;
   /** angehängtes PDF (nur eigene Neuigkeiten) */
@@ -76,7 +83,7 @@ export const hatInhalt = (v: HilfeVideo): boolean => v.datei || !!v.pdf;
 /** Hilfe zur App der Seite (Video oder PDF) – für den Knopf „Hilfe“ */
 export function videosZurSeite(videos: HilfeVideo[], apps: string[], seite: string): HilfeVideo[] {
   const app = appZuSeite(apps, seite);
-  return app ? videos.filter((v) => hatInhalt(v) && v.pfade.includes(app)) : [];
+  return app ? videos.filter((v) => hatInhalt(v) && !istDokument(v) && v.pfade.includes(app)) : [];
 }
 
 /**
