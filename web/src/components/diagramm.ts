@@ -17,3 +17,45 @@ export function achse(lo: number, hi: number): { lo: number; hi: number; schritt
   for (let v = a; v <= b + schritt / 2; v += schritt) linien.push(Math.round(v / schritt) * schritt);
   return { lo: a, hi: b, schritt, linien };
 }
+
+/** Semantische Diagrammfarben (gut/schlecht) und Text in dunkel – ebenfalls aus dem Theme */
+export const GUT = 'var(--sapChart_Good, #188918)';
+export const SCHLECHT = 'var(--sapChart_Bad, #bb0000)';
+export const DUNKEL = 'var(--sapTextColor, #32363a)';
+export const HINTERGRUND = 'var(--sapGroup_ContentBackground, #fff)';
+export const SCHRIFT = 'var(--sapFontFamily, "72", Arial, sans-serif)';
+
+/** Gezeichnete Breite eines Diagramms: gemessene Breite, nicht schmaler als `min` (darunter rollt der Rahmen) und nicht breiter als `max` */
+export const zeichenBreite = (gemessen: number, max: number, min = 300) => Math.max(min, Math.min(max, gemessen || max));
+
+/** Jede wievielte Beschriftung der x-Achse, damit Texte von etwa `zeichen` Zeichen sich nicht überlappen (10 px Schrift ≈ 6 px je Zeichen) */
+export const beschriftungsSchritt = (anzahl: number, flaeche: number, zeichen: number) =>
+  Math.max(1, Math.ceil(anzahl / Math.max(1, Math.floor(flaeche / (zeichen * 6 + 8)))));
+
+/**
+ * Legende im Fluss: Einträge nebeneinander, Umbruch, sobald die Breite nicht reicht. Liefert je Eintrag die Position (x, y = Grundlinie)
+ * und die Höhe, die die Legende unter `y0` belegt. Textbreite geschätzt (11 px Schrift ≈ 6 px je Zeichen), Symbol 20 px, Abstand 18 px.
+ */
+export function legende(texte: string[], links: number, rechts: number, y0: number, zeile = 18): { pos: { x: number; y: number }[]; hoehe: number } {
+  const pos: { x: number; y: number }[] = [];
+  let x = links, y = y0;
+  for (const t of texte) {
+    const w = 20 + t.length * 6 + 18;
+    if (x + w > rechts && x > links) { x = links; y += zeile; }
+    pos.push({ x, y });
+    x += w;
+  }
+  return { pos, hoehe: y - y0 + zeile };
+}
+
+/** Titel auf Zeilen verteilen, die in `breite` passen (13 px fett ≈ 7,5 px je Zeichen) – höchstens drei Zeilen, sonst gekürzt */
+export function titelZeilen(titel: string, breite: number, proZeichen = 7.5): string[] {
+  const max = Math.max(10, Math.floor(breite / proZeichen));
+  const zeilen: string[] = [];
+  let z = '';
+  for (const wort of titel.split(' ')) {
+    if (z && (z + ' ' + wort).length > max) { zeilen.push(z); z = wort; } else z = z ? `${z} ${wort}` : wort;
+  }
+  if (z) zeilen.push(z);
+  return zeilen.length > 3 ? [...zeilen.slice(0, 2), `${zeilen.slice(2).join(' ').slice(0, max - 1)}…`] : zeilen;
+}

@@ -18,6 +18,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
+import { DIAGRAMM_ERSATZ } from '@core/components/diagramm';
 import {
   DIAGRAMM_LAYOUTS, FESTWERTE_MAX, folienUrl, layoutVon,
   type BereichTyp, type DiagrammArt, type FolieBereich, type Layout, type FolieDiagrammDaten, type FolienZiel, type ReihenTyp,
@@ -47,7 +48,7 @@ const ZIEL_TEXT: Record<ZielTyp, string> = { DIAGRAMM: 'Diagramm', KENNZAHL: 'Ke
 /** Farben der Vorlage (wie die Vereinsübersicht) – Festwerte brauchen Hex-Farben statt Theme-Variablen */
 export const FOLIEN_FARBE = { blau: '#0070F2', orange: '#E76500', gruen: '#188918', rot: '#BB0000', lila: '#7800A4' } as const;
 /** Ersatzfarben der Theme-Reihenfarben sapChart_OrderedColor_1…11 */
-export const REIHEN_FARBEN = ['#0070F2', '#E76500', '#188918', '#7800A4', '#E04F81', '#00A3A3', '#A93E00', '#5D36FF', '#4C6F00', '#C0399F', '#0057D2'];
+export const REIHEN_FARBEN = DIAGRAMM_ERSATZ;
 
 const kuerzen = (t: string, max: number) => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
 

@@ -1006,7 +1006,8 @@ ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica
 .portal-ki__kachel b { font-size: 1.375rem; }
 .portal-ki__verlauf { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: 0.5rem 0; }
 /* Säulendiagramm (components/Saeulen.tsx) */
-.portal-saeulen svg { display: block; width: 100%; height: auto; max-width: 60rem; }
+.portal-saeulen { max-width: 60rem; }
+.portal-saeulen svg { display: block; width: 100%; height: auto; }
 
 /* Versionen (Benutzermenü → Version): Listen der Änderungen und neuen Apps */
 .portal-versionen__liste { list-style: none; margin: 0; padding: 0; }
