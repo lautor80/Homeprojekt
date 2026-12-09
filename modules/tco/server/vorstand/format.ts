@@ -179,7 +179,7 @@ export function linkPruefen(url: string): string | null {
 // weiterhin das schlichte Format oben – alte Protokolle, PDF und Import bleiben unverändert.
 
 /** Baum für den Editor: Zeilen als div, Aufzählungen als ul/ol mit li, Stile b/i/s, Verknüpfung a */
-export type Knoten = string | { tag: 'div' | 'ul' | 'ol' | 'li' | 'b' | 'i' | 's' | 'a' | 'br' | 'font' | 'span'; href?: string; start?: number; farbe?: Farbe; markiert?: boolean; einzug?: number; kinder: Knoten[] };
+export type Knoten = string | { tag: 'div' | 'ul' | 'ol' | 'li' | 'b' | 'i' | 's' | 'a' | 'br' | 'font' | 'span' | 'img'; href?: string; start?: number; farbe?: Farbe; markiert?: boolean; einzug?: number; bild?: BildMarke; kinder: Knoten[] };
 type Element = Exclude<Knoten, string>;
 /** Einrückung einer Textzeile im Editor: Merkmal am div (wird beim Speichern gelesen) und Abstand links */
 export const EDITOR_EINZUG_ATTR = 'data-einzug';
@@ -224,7 +224,7 @@ function inlineKnoten(z: Stueck[]): Knoten[] {
 }
 
 /** gespeicherter Text → Editor-Baum (eine Zeile = ein div, Leerzeile = div mit br, Listenzeilen = ul/ol, Unterpunkte im li) */
-export function textZuKnoten(text: string | null | undefined): Knoten[] {
+export function textZuKnoten(text: string | null | undefined, o: { bilder?: boolean } = {}): Knoten[] {
   const out: Knoten[] = [];
   /** aktuelle Liste je Ebene (leer, sobald eine Textzeile kommt) */
   let pfad: Element[] = [];
@@ -251,6 +251,8 @@ export function textZuKnoten(text: string | null | undefined): Knoten[] {
       li.kinder.push(' ', ...inlineKnoten(zeileLesen(z.trim())));
     } else {
       pfad = [];
+      const bild = o.bilder ? bildZeile(z) : null;
+      if (bild) { out.push({ tag: 'div', kinder: [{ tag: 'img', bild, kinder: [] }] }); continue; }
       const t = TAB_ZEILE.exec(z);
       const einzug = t ? Math.min(EINZUG_MAX, t[1].length) : 0, inhalt = t ? t[2] : z;
       const div: Element = { tag: 'div', kinder: inhalt.trim() ? inlineKnoten(zeileLesen(inhalt)) : [{ tag: 'br', kinder: [] }] };
@@ -279,6 +281,12 @@ function stueckeAus(n: DomKnoten, stil: Stil, out: Stueck[]) {
   if (n.nodeType !== 1) return;
   const name = n.nodeName.toUpperCase();
   if (name === 'BR') { out.push({ text: '\n' }); return; }
+  // Bild (nur im Editor mit Bildern): als Marke {Bild:<id>|<größe>} – ohne Stil, als eigene Zeile
+  if (name === 'IMG') {
+    const id = Number(n.getAttribute?.(EDITOR_BILD_ATTR));
+    if (Number.isInteger(id) && id > 0) out.push({ text: bildMarke({ id, groesse: bildGroesse(n.getAttribute?.(EDITOR_BILD_GROESSE_ATTR)) }), bild: true } as Stueck);
+    return;
+  }
   const s = { ...stil };
   const st = n.style ?? {};
   if (name === 'B' || name === 'STRONG' || /^(bold|bolder|[6-9]00)$/.test(st.fontWeight ?? '')) s.fett = true;
@@ -400,8 +408,12 @@ export function knotenZuText(kinder: ArrayLike<DomKnoten>): string {
     const zeile = (st: Stueck[]) => { const t = stueckeZuText(st); zeilen.push(t.trim() ? vor + t : t); };
     const fertig = () => { if (lauf) { zeile(lauf); lauf = null; } };
     const alle = Array.from(liste);
+    /** zuletzt ein Bild: ein br danach ist nur Platzhalter des Browsers */
+    let nachBild = false;
     alle.forEach((n, i) => {
       const name = n.nodeType === 1 ? n.nodeName.toUpperCase() : '';
+      const warBild = nachBild;
+      nachBild = false;
       if (BLOCK.has(name)) {
         fertig();
         const vorher = zeilen.length;
@@ -413,6 +425,7 @@ export function knotenZuText(kinder: ArrayLike<DomKnoten>): string {
       } else if (name === 'BR') {
         // abschließendes br in einer Zeile ist nur Platzhalter des Browsers
         if (i === alle.length - 1 && lauf) fertig();
+        else if (warBild && !lauf) { /* br gleich nach einem Bild: das Bild hat die Zeile schon beendet */ }
         else { zeile(lauf ?? []); lauf = null; }
       } else {
         const st: Stueck[] = [];
@@ -420,6 +433,8 @@ export function knotenZuText(kinder: ArrayLike<DomKnoten>): string {
         // br innerhalb von Stil-Tags trennt Zeilen
         for (const x of st) {
           if (x.text === '\n') { zeile(lauf ?? []); lauf = []; continue; }
+          // Bild: eigene Zeile (ohne Einrückung)
+          if ((x as { bild?: boolean }).bild) { if (lauf?.length) zeile(lauf); zeilen.push(x.text); lauf = null; nachBild = true; continue; }
           (lauf ??= []).push(x);
         }
       }
@@ -430,3 +445,52 @@ export function knotenZuText(kinder: ArrayLike<DomKnoten>): string {
   while (zeilen.length && !zeilen[zeilen.length - 1].trim()) zeilen.pop();
   return zeilen.map((z) => z.replace(/\s+$/, '')).join('\n');
 }
+
+// ---------------------------------------------------------------- Bilder im Text (nur wo eingeschaltet, z. B. Rundschreiben)
+//
+// Ein Bild steht als eigene Zeile {Bild:<Anhang-Id>} bzw. {Bild:<Anhang-Id>|mittel} / |klein im Text. Wo Bilder nicht
+// eingeschaltet sind (Vorstandssitzungen), bleibt die Marke gewöhnlicher Text.
+
+export const BILD_GROESSEN = ['gross', 'mittel', 'klein'] as const;
+export type BildGroesse = typeof BILD_GROESSEN[number];
+export const BILD_GROESSE_TEXT: Record<BildGroesse, string> = { gross: 'Groß', mittel: 'Mittel', klein: 'Klein' };
+/** Anteil an der Textbreite */
+export const BILD_ANTEIL: Record<BildGroesse, number> = { gross: 1, mittel: 0.6, klein: 0.35 };
+export interface BildMarke { id: number; groesse: BildGroesse }
+/** Merkmale am img im Editor */
+export const EDITOR_BILD_ATTR = 'data-bild';
+export const EDITOR_BILD_GROESSE_ATTR = 'data-groesse';
+
+const BILD_MUSTER = /\{Bild:(\d{1,9})(?:\|(gross|mittel|klein))?\}/g;
+export const bildGroesse = (x: string | null | undefined): BildGroesse => (BILD_GROESSEN as readonly string[]).includes(x ?? '') ? x as BildGroesse : 'gross';
+export const bildMarke = (b: BildMarke) => `{Bild:${b.id}${b.groesse === 'gross' ? '' : `|${b.groesse}`}}`;
+/** Zeile, die nur aus einer Bildmarke besteht */
+export function bildZeile(z: string): BildMarke | null {
+  const m = /^\s*\{Bild:(\d{1,9})(?:\|(gross|mittel|klein))?\}\s*$/.exec(z);
+  return m ? { id: Number(m[1]), groesse: bildGroesse(m[2]) } : null;
+}
+export type Teil = { art: 'text'; text: string } | { art: 'bild'; bild: BildMarke };
+/** Text in Textteile und Bilder zerlegen – ein Bild steht immer für sich, auch wenn die Marke mitten in einer Zeile steht */
+export function bildTeile(text: string | null | undefined): Teil[] {
+  const t = (text ?? '').replace(/\r\n?/g, '\n');
+  const out: Teil[] = [];
+  let pos = 0;
+  for (const m of t.matchAll(BILD_MUSTER)) {
+    const vor = t.slice(pos, m.index);
+    if (vor.trim()) out.push({ art: 'text', text: vor.replace(/^\n+|\n+$/g, '') });
+    out.push({ art: 'bild', bild: { id: Number(m[1]), groesse: bildGroesse(m[2]) } });
+    pos = (m.index ?? 0) + m[0].length;
+  }
+  const rest = t.slice(pos);
+  if (rest.trim()) out.push({ art: 'text', text: rest.replace(/^\n+|\n+$/g, '') });
+  return out;
+}
+/** Ids der Bilder, die im Text stehen */
+export const bildIds = (text: string | null | undefined): number[] =>
+  [...new Set(bildTeile(text).flatMap((t) => (t.art === 'bild' ? [t.bild.id] : [])))];
+/** Bild-Ids im Text ersetzen (Kopie eines Rundschreibens: neue Anhänge); unbekannte bleiben stehen */
+export const bildIdsErsetzen = (text: string, neu: Map<number, number>): string =>
+  text.replace(BILD_MUSTER, (ganz, id: string, g?: string) => (neu.has(Number(id)) ? bildMarke({ id: neu.get(Number(id))!, groesse: bildGroesse(g) }) : ganz));
+/** Bild aus dem Text nehmen (Anhang gelöscht) – samt seiner Zeile */
+export const bildEntfernen = (text: string, id: number): string =>
+  text.replace(BILD_MUSTER, (ganz, x: string) => (Number(x) === id ? '\u0000' : ganz)).replace(/\n*\u0000\n*/g, '\n\n').replace(/^\n+|\n+$/g, '');

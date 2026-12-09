@@ -12,6 +12,9 @@ import {
   ZAEHLER_LEER, zaehlerLesen,
 } from './versand.js';
 import { rundschreibenAblegen, rundschreibenPdf } from './pdf.js';
+import { mailHtml, mailTeileLesen } from './versand.js';
+import { rundschreibenHtml } from './html.js';
+import { bildIdsErsetzen } from '../vorstand/format.js';
 
 /**
  * App „Rundschreiben“: E-Mails an alle Mitglieder, an Mitgliedergruppen und/oder an die Benutzer gewählter Rollen
@@ -27,7 +30,7 @@ export const P_RS = { display: 'tco.rundschreiben:display', edit: 'tco.rundschre
 
 /** Anhänge: PDF und Bilder, zusammen höchstens so groß (der zentrale Versand lässt 10 MB je E-Mail zu) */
 export const ANHANG_MAX = 5 * 1024 * 1024;
-export const ANHANG_ANZAHL = 5;
+export const ANHANG_ANZAHL = 10;
 
 const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
 const pId = z.object({ id: z.coerce.number().int().positive() });
@@ -75,8 +78,10 @@ async function entwurfLesen(db: Db, id: number) {
   if (k.status !== 'ENTWURF') throw new BusinessError('Das Rundschreiben wurde bereits gesendet und lässt sich nicht mehr ändern – als Vorlage kopieren geht.', 409);
   return k;
 }
+/** schluessel: öffentlicher Pfad eines Bildes im Text (nur Bilder) */
 const anhaengeLesen = (db: Db, id: number) =>
-  db`select id, dateiname, mime, groesse from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`;
+  db`select id, dateiname, mime, groesse, case when mime like 'image/%' then schluessel end as schluessel
+       from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`;
 
 export async function rundschreibenRoutes(app: FastifyInstance) {
   const lesen = { preHandler: requireAuth(P_RS.display) };
@@ -150,8 +155,14 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     const neu = await change(req, async (tx) => {
       const [r] = await tx`insert into tco.rundschreiben (betreff, text, antwort_an, auswahl, kopie_von, erstellt_von, geaendert_von)
                            values (${k.betreff}, ${k.text}, ${k.antwort_an}, ${tx.json(k.auswahl as never)}, ${id}, ${benutzer(req)}, ${benutzer(req)}) returning id`;
-      await tx`insert into tco.rundschreiben_anhaenge (rundschreiben_id, dateiname, mime, groesse, inhalt)
-               select ${r.id}, dateiname, mime, groesse, inhalt from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`;
+      // Anhänge einzeln kopieren: Bilder im Text verweisen auf die neuen Anhänge (neue Id, neuer Schlüssel)
+      const neueIds = new Map<number, number>();
+      for (const a of await tx`select id from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`) {
+        const [n] = await tx`insert into tco.rundschreiben_anhaenge (rundschreiben_id, dateiname, mime, groesse, inhalt)
+                             select ${r.id}, dateiname, mime, groesse, inhalt from tco.rundschreiben_anhaenge where id = ${a.id} returning id`;
+        neueIds.set(Number(a.id), Number(n.id));
+      }
+      if (neueIds.size) await tx`update tco.rundschreiben set text = ${bildIdsErsetzen(k.text, neueIds)} where id = ${r.id}`;
       return Number(r.id);
     });
     return { id: neu };
@@ -189,6 +200,17 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     return { anhaenge: await anhaengeLesen(DB, id) };
   });
 
+  /**
+   * Bild im Text einer Rundschreiben-Mail – öffentlich, damit der Mailclient des Empfängers es laden kann. Nur Bilder
+   * (keine PDF-Anhänge) und nur über den nicht erratbaren Schlüssel; wer die Mail hat, sieht das Bild ohnehin.
+   */
+  app.get('/rundschreiben/bild/:schluessel', async (req, reply) => {
+    const { schluessel } = z.object({ schluessel: z.string().regex(/^[0-9a-f]{32}$/) }).parse(req.params);
+    const [a] = await DB`select mime, inhalt from tco.rundschreiben_anhaenge where schluessel = ${schluessel} and mime like 'image/%'`;
+    if (!a) return reply.code(404).send({ message: 'Dieses Bild gibt es nicht (mehr).' });
+    return reply.type(a.mime as string).header('cache-control', 'public, max-age=604800').send(Buffer.from(a.inhalt as Uint8Array));
+  });
+
   app.get('/rundschreiben/:id/anhaenge/:aid', lesen, async (req, reply) => {
     const { id, aid } = pAnhang.parse(req.params);
     const [a] = await DB`select dateiname, mime, inhalt from tco.rundschreiben_anhaenge where id = ${aid} and rundschreiben_id = ${id}`;
@@ -211,12 +233,19 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     const sperren = await emailGesperrt(DB, erg.empfaenger.map((e) => e.email));
     const gesperrt = (email: string) => { const s = sperren.get(email.toLowerCase()); return s ? sperrText(s) : null; };
     const bsp = erg.empfaenger.find((e) => e.email.toLowerCase() === (fuer ?? '').toLowerCase()) ?? erg.empfaenger[0] ?? null;
+    // Vorschau der fertigen Mail: Bilder über den relativen Pfad, damit sie auch ohne eingerichtete Portal-Adresse erscheinen
+    const teile = await mailTeileLesen(DB, id, k.text);
+    const vorschau = (betreff: string, text: string) => rundschreibenHtml(betreff, text, { verein: v.name, portal: teile.portal, bilder: teile.bilder, relativ: true });
+    const ohnePortal = !teile.portal && teile.bilder.size > 0;
     return {
       empfaenger: erg.empfaenger.map((e) => ({ email: e.email, namen: e.namen, anrede: e.anrede, personen: e.adrnrs.length + e.benutzer.length, rolle: e.adrnrs.length === 0, weg: e.weg, weg_text: WEG_TEXT[e.weg], unzustellbar: gesperrt(e.email) })),
       ohne_mail: erg.ohneMail,
       anzahl: { personen: erg.personen, mails: erg.empfaenger.length, ohne_mail: erg.ohneMail.length, dubletten: erg.dubletten, ausgeschlossen: erg.ausgeschlossen,
         unzustellbar: erg.empfaenger.filter((e) => gesperrt(e.email)).length },
-      beispiel: bsp ? { an: bsp.email, namen: bsp.namen, betreff: einsetzen(k.betreff, bsp, v.name), text: einsetzen(k.text, bsp, v.name) } : null,
+      beispiel: bsp ? { an: bsp.email, namen: bsp.namen, betreff: einsetzen(k.betreff, bsp, v.name), text: einsetzen(k.text, bsp, v.name),
+        html: vorschau(einsetzen(k.betreff, bsp, v.name), einsetzen(k.text, bsp, v.name)) } : null,
+      /** Bilder im Text, aber keine Portal-Adresse: sie gehen als Anhang mit */
+      bilder_als_anhang: ohnePortal,
       mail: !!v.n8n_mail_url,
     };
   });
@@ -232,11 +261,11 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     if (!v.n8n_mail_url) throw new BusinessError('Der Mailversand ist nicht eingerichtet (Administration → Schnittstellen → E-Mail).');
     const erster = (await empfaengerLesen(DB, k.auswahl)).empfaenger[0];
     const werte = erster ?? { anrede: `Hallo ${benutzer(req)}`, vorname: benutzer(req), nachname: '' };
-    const anhaenge = (await DB`select dateiname, mime, inhalt from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`)
-      .map((a) => ({ dateiname: a.dateiname as string, mime: a.mime as string, inhalt: Buffer.from(a.inhalt as Uint8Array) }));
+    const teile = await mailTeileLesen(DB, id, k.text);
+    const betreff = `[Test] ${einsetzen(k.betreff, werte, v.name)}`;
     const r = await mailSenden(v, {
-      modus: 'senden', anwendung: ANWENDUNG, objekt: `RS-${id}-TEST`, an, benutzer: benutzer(req), anhaenge,
-      betreff: `[Test] ${einsetzen(k.betreff, werte, v.name)}`, text: einsetzen(k.text, werte, v.name), antwort_an: k.antwort_an || undefined,
+      modus: 'senden', anwendung: ANWENDUNG, objekt: `RS-${id}-TEST`, an, benutzer: benutzer(req), anhaenge: teile.anhaenge,
+      betreff, text: mailHtml(betreff, einsetzen(k.text, werte, v.name), teile, v.name), html: true, antwort_an: k.antwort_an || undefined,
       wiederholung: { art: 'NEU_AUSLOESEN', hinweis: 'Testmail eines Rundschreibens – in der App „Rundschreiben“ erneut auslösen.' },
     });
     if (r.status !== 'gesendet') throw new BusinessError(`Die Testmail wurde nicht gesendet: ${r.fehler || r.hinweis || r.status}`);

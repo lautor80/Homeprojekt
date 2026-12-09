@@ -20,6 +20,33 @@ import { appAktiv, funktionAktiv, modulId } from '../../../../server/src/funktio
 import { DB, plAktiv, vereinLesen, type Db } from '../verein.js';
 import { mailSenden, type MailAnhang } from '../kommunikation.js';
 import { adressenLesen, auswahlAus, benutzerAdressenLesen, einsetzen, empfaengerLesen, type Empfaenger } from './empfaenger.js';
+import { portalUrl } from '../../../../server/src/kennwort.js';
+import { bildIds } from '../vorstand/format.js';
+import { rundschreibenHtml, type Bild } from './html.js';
+
+// ---------------------------------------------------------------- Inhalt der Mail
+/**
+ * Anhänge und Bilder eines Rundschreibens für den Versand: Bilder, die im Text stehen, erscheinen in der HTML-Mail an
+ * ihrer Stelle (verlinkt über die Portal-Adresse) und gehen nicht zusätzlich als Anhang mit. Ist keine Portal-Adresse
+ * eingerichtet, kann der Mailclient sie nicht laden – dann gehen sie doch als Anhang mit.
+ */
+export interface MailTeile { anhaenge: MailAnhang[]; bilder: Map<number, Bild>; portal: string | null }
+export async function mailTeileLesen(db: Db, id: number, text: string): Promise<MailTeile> {
+  const imText = new Set(bildIds(text));
+  const portal = await portalUrl();
+  const zeilen = await db`select id, dateiname, mime, inhalt, schluessel from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`;
+  const bilder = new Map<number, Bild>();
+  const anhaenge: MailAnhang[] = [];
+  for (const a of zeilen) {
+    const bild = imText.has(Number(a.id)) && String(a.mime).startsWith('image/');
+    if (bild) bilder.set(Number(a.id), { schluessel: a.schluessel as string, dateiname: a.dateiname as string });
+    if (!bild || !portal) anhaenge.push({ dateiname: a.dateiname as string, mime: a.mime as string, inhalt: Buffer.from(a.inhalt as Uint8Array), objekt: `RS-${id}` });
+  }
+  return { anhaenge, bilder, portal };
+}
+/** HTML-Mail für einen Empfänger (Platzhalter eingesetzt) */
+export const mailHtml = (betreff: string, text: string, t: MailTeile, verein: string) =>
+  rundschreibenHtml(betreff, text, { verein, portal: t.portal, bilder: t.bilder });
 
 export const F_VERSAND = 'tco.rundschreiben.versand';
 export const ANWENDUNG = 'Rundschreiben';
@@ -63,8 +90,8 @@ export async function versandLauf(id: number): Promise<void> {
   const [rs] = await DB`select betreff, text, antwort_an, status, gesendet_von, absender, absender_name from tco.rundschreiben where id = ${id}`;
   if (!rs || rs.status !== 'VERSAND') return;
   const v = await vereinLesen();
-  const anhaenge: MailAnhang[] = (await DB`select dateiname, mime, inhalt from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`)
-    .map((a) => ({ dateiname: a.dateiname as string, mime: a.mime as string, inhalt: Buffer.from(a.inhalt as Uint8Array), objekt: `RS-${id}` }));
+  const teile = await mailTeileLesen(DB, id, rs.text as string);
+  const anhaenge = teile.anhaenge;
   let reihe = 0;
   for (;;) {
     const [stand] = await DB`select status from tco.rundschreiben where id = ${id}`;
@@ -90,7 +117,8 @@ export async function versandLauf(id: number): Promise<void> {
       const werte = e as unknown as Pick<Empfaenger, 'anrede' | 'vorname' | 'nachname'>;
       const r = await mailSenden(v, {
         modus: 'senden', anwendung: ANWENDUNG, objekt: `RS-${id}`, an: e.email as string, benutzer: (rs.gesendet_von as string | null) ?? 'system', anhaenge,
-        betreff: einsetzen(rs.betreff as string, werte, v.name), text: einsetzen(rs.text as string, werte, v.name),
+        betreff: einsetzen(rs.betreff as string, werte, v.name), html: true,
+        text: mailHtml(einsetzen(rs.betreff as string, werte, v.name), einsetzen(rs.text as string, werte, v.name), teile, v.name),
         // Absender ist, wer den Versand ausgelöst hat (auch nach einem Neustart); ohne eigene Adresse der Ersatzabsender der Anwendung
         ...(rs.absender
           ? { absender: rs.absender as string, absender_name: (rs.absender_name as string | null) ?? '', antwort_an: (rs.antwort_an as string | null) || (rs.absender as string) }

@@ -172,3 +172,37 @@ test('Reiter: Inhalt in normaler Schrift (ui5-tab vererbt sonst „72-Bold“)',
   const css = readFileSync(new URL('../../web/src/styles.css', import.meta.url), 'utf8');
   assert.match(css, /ui5-tab > \* \{ font-family: var\(--sapFontFamily/);
 });
+
+// ---------------------------------------------------------------- Bilder im Text (Rundschreiben)
+test('Bilder im Text: Marken zerlegen, ersetzen, entfernen – im Editor nur, wo eingeschaltet', async () => {
+  const { bildTeile, bildIds, bildIdsErsetzen, bildEntfernen, bildZeile } = await import('../../modules/tco/server/vorstand/format.js');
+  const t = 'Hallo,\n\n{Bild:12}\n\nText mit {Bild:7|klein} mittendrin\n{Bild:3|riesig}';
+  assert.deepEqual(bildTeile(t), [
+    { art: 'text', text: 'Hallo,' }, { art: 'bild', bild: { id: 12, groesse: 'gross' } }, { art: 'text', text: 'Text mit ' },
+    { art: 'bild', bild: { id: 7, groesse: 'klein' } }, { art: 'text', text: ' mittendrin\n{Bild:3|riesig}' },
+  ]);
+  assert.deepEqual(bildIds(t), [12, 7]);
+  assert.equal(bildIdsErsetzen('a {Bild:12|mittel} b {Bild:99}', new Map([[12, 40]])), 'a {Bild:40|mittel} b {Bild:99}');
+  assert.equal(bildEntfernen('A\n\n{Bild:12}\n\nB', 12), 'A\n\nB');
+  assert.equal(bildEntfernen('{Bild:12}\nB', 12), 'B');
+  assert.deepEqual(bildZeile(' {Bild:5|mittel} '), { id: 5, groesse: 'mittel' });
+  assert.equal(bildZeile('vor {Bild:5}'), null);
+  // ohne Bilder (Vorstandssitzungen) bleibt die Marke Text
+  assert.deepEqual(textZuKnoten('{Bild:5}'), [{ tag: 'div', kinder: ['{Bild:5}'] }]);
+  assert.deepEqual(textZuKnoten('{Bild:5|klein}', { bilder: true }), [{ tag: 'div', kinder: [{ tag: 'img', bild: { id: 5, groesse: 'klein' }, kinder: [] }] }]);
+});
+
+test('Editor mit Bildern: Bild bleibt eigene Zeile, auch mit br des Browsers und mitten im Text', () => {
+  const img = (id: number, g?: string): El => ({ tag: 'img', attr: { 'data-bild': String(id), ...(g ? { 'data-groesse': g } : {}) } });
+  const text = (kinder: (El | string)[]) => knotenZuText(kinder.map(dom));
+  assert.equal(text([{ tag: 'div', kinder: ['Hallo'] }, { tag: 'div', kinder: [img(5)] }, { tag: 'div', kinder: [{ tag: 'br' }] }, { tag: 'div', kinder: ['Gruß'] }]),
+    'Hallo\n{Bild:5}\n\nGruß');
+  assert.equal(text([{ tag: 'div', kinder: [img(5, 'mittel'), { tag: 'br' }] }, { tag: 'div', kinder: ['Weiter'] }]), '{Bild:5|mittel}\nWeiter');
+  assert.equal(text([{ tag: 'div', kinder: ['vor ', img(6, 'klein'), 'nach'] }]), 'vor\n{Bild:6|klein}\nnach');
+  assert.equal(text([{ tag: 'div', kinder: [{ tag: 'b', kinder: [img(7)] }] }]), '{Bild:7}', 'auch in fettem Text ohne Stilzeichen');
+  // hin und zurück: unverändert
+  const t = 'Hallo,\n\n{Bild:5|klein}\n\n**Gruß**';
+  const aus = (k: Knoten): El | string => (typeof k === 'string' ? k
+    : k.tag === 'img' ? img(k.bild!.id, k.bild!.groesse) : { ...(ausKnoten(k) as El), kinder: k.kinder.map(aus) });
+  assert.equal(knotenZuText(textZuKnoten(t, { bilder: true }).map(aus).map(dom)), t);
+});

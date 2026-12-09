@@ -184,7 +184,7 @@ export function einsetzen(vorlage: string, werte: Record<string, string>): strin
 
 // ---------------------------------------------------------------- HTML
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** Links im Text klickbar, sonst nur Text */
 const verlinken = (s: string) => esc(s).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:#B9561A">${u}</a>`);
 
@@ -200,7 +200,7 @@ export interface Karte {
   portal?: string;
 }
 
-const ORANGE = '#E2701F';
+export const ORANGE = '#E2701F';
 
 export function grussHtml(k: Karte): string {
   const titel = k.art === 'GEBURTSTAG' ? 'ALLES GUTE ZUM GEBURTSTAG' : 'JAHRE IM VEREIN – DANKE!';
