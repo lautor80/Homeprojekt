@@ -62,10 +62,16 @@ test('Was ist neu: Glocke leuchtet rot bei Ungelesenem, Neuigkeit mit PDF', asyn
   await page.goto('/');
   await seiteFertig(page);
   const glocke = page.locator('ui5-shellbar .ui5-shellbar-bell-button');
-  if (await page.locator('ui5-shellbar[data-neu]').count()) {
-    await glocke.click();
-    await page.locator('ui5-dialog[open] ui5-button', { hasText: 'Schließen' }).click();
-  }
+  // die Versionsliste (neue Apps) kommt erst 1,5 s nach dem Start – so lange lesen, bis die Glocke ruhig bleibt
+  const allesLesen = () => expect(async () => {
+    await page.waitForTimeout(2000);
+    if (await page.locator('ui5-shellbar[data-neu]').count()) {
+      await glocke.click();
+      await page.locator('ui5-dialog[open] ui5-button', { hasText: 'Schließen' }).click();
+    }
+    await expect(page.locator('ui5-shellbar[data-neu]')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
+  await allesLesen();
   const neu = await page.request.post('/api/hilfe/neuigkeiten', { data: { titel: 'Infoblatt Wintertraining', datum: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }) }, headers: kopf });
   expect(neu.status(), await neu.text()).toBe(200);
   const id = (await neu.json()).id as number;
@@ -83,7 +89,7 @@ test('Was ist neu: Glocke leuchtet rot bei Ungelesenem, Neuigkeit mit PDF', asyn
     await expect(dialog.locator('ui5-link', { hasText: 'PDF öffnen' })).toHaveAttribute('href', `/api/hilfe/neuigkeiten/${id}/pdf`);
     await dialog.locator('ui5-button', { hasText: 'Schließen' }).click();
     // gelesen: die Glocke ist wieder normal
-    await expect(page.locator('ui5-shellbar[data-neu]')).toHaveCount(0);
+    await allesLesen();
     expect(fehler).toEqual([]);
   } finally {
     await page.request.delete(`/api/hilfe/neuigkeiten/${id}`, { headers: kopf });
