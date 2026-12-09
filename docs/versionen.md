@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 09.12.2026 | KW 50 | 102 | 13 | 8 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 09.12.2026 | KW 50 | 103 | 13 | 8 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 09.12.2026 · KW 50 · 102 Änderungen
+07.12.2026 – 09.12.2026 · KW 50 · 103 Änderungen
 
-Schwerpunkte: TC Oberthal 62 · Euroflex 2 · Vermietung 1 · Portalbasis 37
+Schwerpunkte: TC Oberthal 62 · Euroflex 2 · Vermietung 1 · Portalbasis 38
 
 **Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563)) · Meine Gutscheine (`/tco/meine-gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Gutscheine (`/tco/gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Meine Aufgaben (`/tco/meine-aufgaben`, [#568](https://github.com/lautor80/Homeprojekt/pull/568)) · Hilfe und Videos (`/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Hilfe und Neuigkeiten (`/admin/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Auswertungen (`/tco/auswertungen`, [#622](https://github.com/lautor80/Homeprojekt/pull/622)) · Cockpits (`/tco/cockpits`, [#623](https://github.com/lautor80/Homeprojekt/pull/623))
 
@@ -142,6 +142,7 @@ Schwerpunkte: TC Oberthal 62 · Euroflex 2 · Vermietung 1 · Portalbasis 37
 - 09.12.2026 [#621](https://github.com/lautor80/Homeprojekt/pull/621) Nur ein Rollbereich je Seite: Lichterkette und Reiter ohne zusätzliche Scrollbars
 - 09.12.2026 [#627](https://github.com/lautor80/Homeprojekt/pull/627) Hilfe: Video und PDF-Anleitung getrennt, PDF im schließbaren Dialog statt neuem Tab
 - 09.12.2026 [#628](https://github.com/lautor80/Homeprojekt/pull/628) Hilfe: eigener Bereich „Vereinsdokumente“
+- 09.12.2026 [#629](https://github.com/lautor80/Homeprojekt/pull/629) Hallenabrechnung: nur noch Liste und Objekt rollen, die Seite nicht mehr
 
 **Fehlerbehebung**
 
