@@ -191,7 +191,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
 
   const titel = !aktiv ? 'Thema parken' : t ? `Thema: ${t.titel}` : 'Thema';
   return (
-    <Dialog open headerText={titel} onClose={onClose} style={{ width: DIALOG_BREITE.XXL }}
+    <Dialog open headerText={titel} onClose={onClose} style={{ width: DIALOG_BREITE.XXL }} className="portal-vs__thema-dialog"
             footer={<FussLeiste
               startContent={t ? <>
                 {darf && t.stand !== 'EINGEPLANT' && t.stand !== 'ZUSAMMENGEFUEHRT' && (t.stand === 'ABGESCHLOSSEN'
@@ -228,6 +228,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
         )}
         {t?.stand === 'EINGEPLANT' && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Das Thema steht auf der Tagesordnung von {t.sitzung?.nr}. Änderungen hier ändern den Tagesordnungspunkt nicht.</MessageStrip>}
         <div className="portal-vs__thema-raster">
+        {/* am Rechner: Kopf und Stammdaten bleiben stehen, nur Beschreibung, Antworten und der Rest scrollen; Schritte rechts für sich */}
+        <div className="portal-vs__thema-links">
         <FormGrid>
           <FieldBox label="Thema" required wide><Input className="portal-vs__thema-titel" style={{ width: '100%' }} value={f.titel} readonly={!rw} maxlength={200} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
           <FieldBox label="Priorität">
@@ -255,6 +257,9 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
                    valueState={f.dauer_min && !(Number(f.dauer_min) >= 1 && Number(f.dauer_min) <= 600) ? 'Negative' : 'None'}
                    onInput={(e) => setF({ ...f, dauer_min: e.target.value })} />
           </FieldBox>
+        </FormGrid>
+        <div className="portal-vs__thema-scroll">
+        <FormGrid>
           <FieldBox label="Beschreibung" wide>
             {rw
               ? <FormatEditor label="Beschreibung" rows={6} value={f.beschreibung} onChange={(v) => setF({ ...f, beschreibung: v })} placeholder="Worum geht es, was soll entschieden werden, Hintergrund …" />
@@ -355,6 +360,11 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             </FieldBox>
           )}
         </FormGrid>
+        <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>
+          Fällt eine Vorstandssitzung in den Zeitraum, wird das Thema dort vorgeschlagen – bei einer neuen Sitzung mit Tagesordnungsvorschlag gleich eingeplant.
+        </Text>
+        </div>
+        </div>
         {/* Checklistenschritte: am Rechner in der zweiten Spalte, sonst darunter */}
         <aside className="portal-vs__thema-seite">
           <FormGrid columns={1}>
@@ -368,9 +378,6 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           </FormGrid>
         </aside>
         </div>
-        <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>
-          Fällt eine Vorstandssitzung in den Zeitraum, wird das Thema dort vorgeschlagen – bei einer neuen Sitzung mit Tagesordnungsvorschlag gleich eingeplant.
-        </Text>
       </>)}
       {zusammen && t && <ZusammenfuehrenDialog ziel={t} onClose={() => setZusammen(false)} onFertig={() => { setZusammen(false); onGeaendert(); laden(); }} />}
       {verketten && t && <VerkettenDialog ziel={{ thema: t.id }} onClose={() => setVerketten(false)} onFertig={() => { setVerketten(false); onGeaendert(); laden(); }} />}
