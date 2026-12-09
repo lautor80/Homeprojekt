@@ -80,7 +80,7 @@ export async function hilfeRoutes(app: FastifyInstance) {
   app.get('/api/hilfe', angemeldet, async (req) => {
     const [videos, neuigkeiten, gelesen, persoenlich] = await Promise.all([
       sql`select id, art, titel, beschreibung, pfade, reihenfolge, dateiname, groesse, (inhalt is not null) as datei,
-                 (anleitung is not null) as pdf, anleitung_name, anleitung_groesse, geaendert_am
+                 (anleitung is not null) as pdf, anleitung_name, anleitung_groesse, geaendert_am, ausgeblendet
             from core.hilfe_videos order by reihenfolge, titel`,
       sql`select id, schluessel, titel, text, pfad, to_char(datum, 'YYYY-MM-DD') as datum, ausgeblendet,
                  (pdf is not null) as pdf, pdf_name, pdf_groesse from core.neuigkeiten order by datum desc, id desc`,
@@ -130,6 +130,16 @@ export async function hilfeRoutes(app: FastifyInstance) {
     { action: 'HILFE_VIDEO', reason: b.titel });
     if (!n.count) throw new BusinessError('Video nicht gefunden.', 404);
     return { text: 'Gesichert.' };
+  });
+
+  /** einzelnen Eintrag aus- oder wieder einblenden (09.12.2026) – ohne Titel, Zuordnung oder Datei anzufassen */
+  app.put('/api/hilfe/videos/:id/ausgeblendet', pflegen, async (req) => {
+    const { id: vid } = id.parse(req.params);
+    const b = z.object({ ausgeblendet: z.boolean() }).parse(req.body);
+    const n = await change(req, (tx) => tx`update core.hilfe_videos set ausgeblendet = ${b.ausgeblendet} where id = ${vid}`,
+    { action: 'HILFE_VIDEO', reason: b.ausgeblendet ? 'ausgeblendet' : 'eingeblendet' });
+    if (!n.count) throw new BusinessError('Eintrag nicht gefunden.', 404);
+    return { text: b.ausgeblendet ? 'Ausgeblendet – nur noch hier in der Pflege sichtbar.' : 'Wieder eingeblendet.' };
   });
 
   /** Datei des Videos (Rumpf = das Video selbst, Content-Type video/mp4 …); ersetzt eine vorhandene */

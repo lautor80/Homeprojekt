@@ -19,6 +19,8 @@ export interface HilfeVideo {
   titel: string; beschreibung: string; pfade: string[]; reihenfolge: number;
   dateiname: string; groesse: number; datei: boolean; geaendert_am: string;
   pdf?: boolean; anleitung_name?: string; anleitung_groesse?: number;
+  /** nur in der Pflege sichtbar (09.12.2026) */
+  ausgeblendet?: boolean;
 }
 export type HilfeArt = 'hilfe' | 'dokument';
 /** Vereinsdokument (Satzung, Ordnungen, Protokolle) statt Hilfe zu einer App */

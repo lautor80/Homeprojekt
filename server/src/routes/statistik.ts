@@ -106,7 +106,7 @@ export async function statistikRoutes(app: FastifyInstance) {
          ${q.pfad ? sql`and n.pfad = ${q.pfad}` : sql``}
          ${q.user ? sql`and n.user_id = ${q.user}::uuid` : sql``}
        group by u.id, u.username, u.display_name, n.pfad
-       order by anzahl desc, name, n.pfad`;
+       order by max(n.zeit) desc, name, n.pfad`; // zuletzt aufgerufene zuerst (Spalte „Zuletzt“ absteigend)
     return rows.map((r) => ({ id: r.id, username: r.username, name: r.name, pfad: r.pfad, anzahl: Number(r.anzahl), zuletzt: r.zuletzt }));
   });
 }

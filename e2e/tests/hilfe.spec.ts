@@ -57,7 +57,7 @@ test('Hilfe: PDF-Anleitung, Startseite, Hinweis beim ersten Öffnen, Fragezeiche
     // App „Hilfe und Videos“: je Eintrag eigene Knöpfe für Video und Anleitung – hier nur die Anleitung
     await page.goto('/hilfe');
     await seiteFertig(page);
-    const kachel = page.locator(`ui5-card[data-hilfe-id="${id}"]`);
+    const kachel = page.locator(`[data-hilfe-id="${id}"]`);
     await expect(kachel.locator('ui5-button', { hasText: 'Anleitung (PDF)' })).toBeVisible();
     await expect(kachel.locator('ui5-button', { hasText: 'Video ansehen' })).toHaveCount(0);
     await kachel.locator('ui5-button', { hasText: 'Anleitung (PDF)' }).click();
@@ -107,7 +107,7 @@ test('Was ist neu: Glocke leuchtet rot bei Ungelesenem, Neuigkeit mit PDF', asyn
     const dialog = page.locator('ui5-dialog[open]');
     await expect(dialog).toContainText('Infoblatt Wintertraining');
     // PDF im eigenen, schließbaren Dialog über der Glocke – nicht im neuen Tab
-    await dialog.locator('ui5-link', { hasText: 'PDF öffnen' }).click();
+    await dialog.locator('ui5-button', { hasText: 'PDF öffnen' }).click();
     const pdfDialog = page.locator('ui5-dialog[open][header-text="Infoblatt Wintertraining"]');
     await expect(pdfDialog.locator('iframe')).toHaveCount(1);
     await pdfDialog.locator('ui5-button', { hasText: 'Schließen' }).click();
@@ -140,6 +140,13 @@ test('Vereinsdokumente: eigener Bereich in „Hilfe und Videos“, nicht am Frag
     const dialog = page.locator('ui5-dialog[open][header-text="Satzung des Vereins"]');
     await expect(dialog.locator('iframe')).toHaveCount(1);
     await dialog.locator('ui5-button', { hasText: 'Schließen' }).click();
+
+    // einzeln ausgeblendet: nicht mehr in „Hilfe und Videos“, nur noch in der Pflege
+    const aus = await page.request.put(`/api/hilfe/videos/${id}/ausgeblendet`, { data: { ausgeblendet: true }, headers: kopf });
+    expect(aus.status(), await aus.text()).toBe(200);
+    await page.reload();
+    await seiteFertig(page);
+    await expect(page.locator(`[data-hilfe-id="${id}"]`)).toHaveCount(0);
 
     // in der App selbst kein Hilfe-Eintrag: das Fragezeichen führt zu „Hilfe und Videos“
     await page.goto('/admin/rollen');

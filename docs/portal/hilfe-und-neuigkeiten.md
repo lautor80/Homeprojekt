@@ -98,6 +98,17 @@ für beide Bereiche.
   Regel `istDokument` in `web/src/hilfe.ts`, Liste `dokumente` in `web/src/hilfeKontext.tsx`; Tests `server/test/hilfe.test.ts`,
   `server/test/hilfe_regeln.test.ts`, `e2e/tests/hilfe.spec.ts`.
 
+## Einzelne Einträge ausblenden und Listenformat (seit 09.12.2026)
+
+- In der Pflege (Administration → Einstellungen → Hilfe und Neuigkeiten) lässt sich jedes Erklärvideo, jede Anleitung und jedes
+  Vereinsdokument über das Augen-Symbol einzeln **ausblenden** und wieder einblenden, ohne es zu löschen. Ausgeblendete Einträge
+  erscheinen nur noch in der Pflege (Kennzeichen „ausgeblendet“), nicht in „Hilfe und Videos“, nicht am Knopf „Hilfe“ und nicht im
+  Hinweis beim ersten Öffnen einer App. Neuigkeiten konnten schon vorher ausgeblendet werden. Spalte `core.hilfe_videos.ausgeblendet`
+  (Migration 029), `PUT /api/hilfe/videos/:id/ausgeblendet`.
+- „Hilfe und Videos“ und „Was ist neu“ zeigen ihre Einträge im Format der Liste des Vereinskalenders: Datumsblock links (bei Videos
+  und Dokumenten der Stand, bei Neuigkeiten das Datum), fetter Titel mit Infozeile, Knöpfe rechts. Erklärvideos und Dokumente je App
+  ein Abschnitt, Neuigkeiten je Monat ein Abschnitt (`web/src/components/HilfeListe.tsx`, Styles `portal-hl__…` in `hilfe.css`).
+
 ## Was ist neu
 
 - **Automatisch:** Neue Apps kommen aus der Versionsliste (`web/src/versionen.json`, erzeugt von `scripts/versionen.mjs` aus den
