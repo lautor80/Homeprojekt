@@ -145,6 +145,13 @@ export function registerAuth(app: FastifyInstance): void {
   });
 }
 
+/**
+ * API-Schlüssel für die Basis (Modul „core“, 09.12.2026): Nur wenige Kernschnittstellen sind per Schlüssel erreichbar – zurzeit der
+ * Massenupload für Hilfe und Neuigkeiten (Skript auf dem eigenen Rechner). Welche Rechte vergeben werden dürfen, steht an der
+ * Berechtigung selbst (permissions.ts, api: true); hier, unter welchen Pfaden sie wirken.
+ */
+export const KERN_API_PFADE = ['/api/hilfe/'];
+
 const API_KEY_RE = /^pk_([a-z0-9_]+?)_[A-Za-z0-9_-]{32,}$/;
 const keyFailures = new Zaehler(15 * 60_000);
 
@@ -157,13 +164,15 @@ async function apiKeyAuth(req: FastifyRequest, reply: FastifyReply, key: string)
                  where key_hash = ${sha256(key)} and active
                    and (expires_on is null or expires_on >= current_date)`
     : [];
-  if (!k || !modulAktiv(k.module)) {
+  if (!k || (k.module !== 'core' && !modulAktiv(k.module))) {
     keyFailures.zaehlen(req.ip);
     return reply.code(401).send({ message: 'Ungültiger, gesperrter oder abgelaufener API-Schlüssel.' });
   }
   const path = req.url.split('?')[0];
-  if (path !== '/api/key' && !path.startsWith(`/api/m/${k.module}/`)) {
-    return reply.code(403).send({ message: `Dieser API-Schlüssel gilt nur für das Modul „${k.module}“.` });
+  const erlaubt = k.module === 'core' ? KERN_API_PFADE.some((p) => path.startsWith(p)) : path.startsWith(`/api/m/${k.module}/`);
+  if (path !== '/api/key' && !erlaubt) {
+    return reply.code(403).send({ message: k.module === 'core' ? `Dieser API-Schlüssel gilt nur für ${KERN_API_PFADE.join(', ')}.`
+      : `Dieser API-Schlüssel gilt nur für das Modul „${k.module}“.` });
   }
   // nur Berechtigungen des eigenen Moduls zählen
   const perms = (k.permissions as string[]).filter((p) => p.startsWith(`${k.module}.`));

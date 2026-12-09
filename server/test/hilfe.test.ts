@@ -148,3 +148,65 @@ test('Neuigkeiten: eigene anlegen, automatische beschreiben oder ausblenden, gel
 
   assert.equal((await admin('DELETE', `/api/hilfe/neuigkeiten/${neu.body.id}`)).status, 200);
 });
+
+test('Massenupload: neu, Video und PDF gleichen Namens zusammen, gleicher Name = neue Version, alte Doppel weg', async () => {
+  const hoch = (name: string, inhalt: Buffer, typ: string, h = admin, query = '') =>
+    h('POST', `/api/hilfe/dateien${query}`, inhalt, { 'content-type': typ, 'x-dateiname': encodeURIComponent(name) });
+  const PDF = Buffer.from('%PDF-1.4 Anleitung');
+  // altes Doppel aus Einzel-Uploads: zwei Einträge mit derselben Datei
+  const alt = (await admin('POST', '/api/hilfe/videos', { titel: 'alt' })).body.id as number;
+  await admin('PUT', `/api/hilfe/videos/${alt}/datei`, VIDEO, { 'content-type': 'video/mp4', 'x-dateiname': 'TCO_Schulung_Massen.mp4' });
+
+  let r = await hoch('TCO_Schulung_Massen.mp4', VIDEO, 'video/mp4', admin, '?pfade=/tco/platz');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.aktion, 'ersetzt');
+  const id = r.body.id as number;
+  assert.equal(id, alt);
+
+  // neues Video → neuer Eintrag mit Titel aus dem Dateinamen und den Apps aus ?pfade
+  r = await hoch('TCO_Erklaervideo_Platz_buchen.mp4', VIDEO, 'application/octet-stream', admin, '?pfade=/tco/platz');
+  assert.equal(r.body.aktion, 'neu', JSON.stringify(r.body));
+  const neu = r.body.id as number;
+  // PDF gleichen Namens kommt zum Video
+  r = await hoch('TCO_Erklaervideo_Platz_buchen.pdf', PDF, 'application/pdf');
+  assert.deepEqual([r.body.aktion, r.body.id], ['ergaenzt', neu]);
+  // gleiches PDF noch mal = neue Version
+  r = await hoch('tco_erklaervideo_platz_buchen.PDF', Buffer.from('%PDF-1.7 neu'), 'application/pdf');
+  assert.deepEqual([r.body.aktion, r.body.id], ['ersetzt', neu]);
+
+  let liste = (await admin('GET', '/api/hilfe')).body.videos as { id: number; titel: string; pfade: string[]; datei: boolean; pdf: boolean; anleitung_groesse: number }[];
+  const e = liste.find((v) => v.id === neu)!;
+  assert.deepEqual([e.titel, e.pfade, e.datei, e.pdf, e.anleitung_groesse], ['Erklärvideo Platz buchen', ['/tco/platz'], true, true, 12]);
+
+  // Doppel: zweiter Eintrag mit derselben Datei (wie früher per Einzel-Upload) – der Massenupload räumt auf
+  const doppel = (await admin('POST', '/api/hilfe/videos', { titel: 'doppel' })).body.id as number;
+  await admin('PUT', `/api/hilfe/videos/${doppel}/datei`, VIDEO, { 'content-type': 'video/mp4', 'x-dateiname': 'TCO_Schulung_Massen.mp4' });
+  r = await hoch('TCO_Schulung_Massen.mp4', VIDEO, 'video/mp4');
+  assert.deepEqual([r.body.aktion, r.body.id, r.body.doppelte], ['ersetzt', doppel, 1]);
+  liste = (await admin('GET', '/api/hilfe')).body.videos;
+  assert.ok(!liste.some((v) => v.id === alt), 'leerer Doppel-Eintrag gelöscht');
+
+  // falscher Typ, kein PDF, keine Berechtigung
+  assert.equal((await hoch('bild.png', Buffer.from('x'), 'image/png')).status, 415);
+  assert.equal((await hoch('falsch.pdf', Buffer.from('kein pdf'), 'application/pdf')).status, 400);
+  assert.equal((await hoch('x.mp4', VIDEO, 'video/mp4', mitglied)).status, 403);
+  for (const v of liste) await admin('DELETE', `/api/hilfe/videos/${v.id}`);
+});
+
+test('API-Schlüssel der Basis: nur Hilfe-Upload, nur mit api-Recht', async () => {
+  assert.equal((await admin('POST', '/api/admin/api-keys', { module: 'core', name: 'zuviel', permissions: ['core.users:edit'] })).status, 400);
+  const k = await admin('POST', '/api/admin/api-keys', { module: 'core', name: 'Claude Rechner', permissions: ['core.hilfe:edit'] });
+  assert.equal(k.status, 200, JSON.stringify(k.body));
+  const key = k.body.key as string;
+  assert.match(key, /^pk_core_/);
+  const mitKey = (method: string, path: string, payload?: unknown, h: Record<string, string> = {}) =>
+    app.inject({ method: method as 'GET', url: path, payload: payload as Buffer, headers: { authorization: `Bearer ${key}`, ...h } });
+  const r = await mitKey('POST', '/api/hilfe/dateien', VIDEO, { 'content-type': 'video/mp4', 'x-dateiname': 'Per_Skript.mp4' });
+  assert.equal(r.statusCode, 200, r.body);
+  assert.equal(JSON.parse(r.body).aktion, 'neu');
+  assert.equal((await mitKey('GET', '/api/admin/users')).statusCode, 403, 'nur /api/hilfe/');
+  assert.equal((await mitKey('GET', '/api/key')).statusCode, 200);
+  const [b] = await sql`select username from core.change_header where object_type = 'HILFE_VIDEO' and reason = 'Massenupload Per_Skript.mp4'`;
+  assert.equal(b.username, 'api:Claude Rechner');
+  await admin('DELETE', `/api/hilfe/videos/${JSON.parse(r.body).id}`);
+});

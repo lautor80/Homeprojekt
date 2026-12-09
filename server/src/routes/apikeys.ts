@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { sql } from '../db.js';
 import { change, requireAuth, sha256 } from '../auth.js';
 import { activeModules } from '../modules.js';
+import { corePermissions } from '../permissions.js';
 import { BusinessError } from '../errors.js';
 import { heute } from '../datum.js';
 
@@ -18,7 +19,8 @@ const keyBody = z.object({
 
 /** Prüft, dass nur Berechtigungen des gewählten Moduls vergeben werden. */
 function modulRechte(module: string, perms: string[]): string[] {
-  const m = activeModules().find((x) => x.id === module);
+  // Basis: nur Kernrechte, die ausdrücklich für Schlüssel gedacht sind (z. B. Massenupload der Hilfe)
+  const m = module === 'core' ? { permissions: corePermissions.filter((p) => p.api) } : activeModules().find((x) => x.id === module);
   if (!m) throw new BusinessError(`Modul „${module}“ ist nicht aktiv.`);
   const erlaubt = new Set(m.permissions.map((p) => p.id));
   const falsch = perms.filter((p) => !erlaubt.has(p));
@@ -37,7 +39,7 @@ export async function apiKeyRoutes(app: FastifyInstance) {
   });
 
   app.get('/api/admin/api-keys', { preHandler: requireAuth('core.apikeys:display') }, async () => {
-    const mods = new Map(activeModules().map((m) => [m.id, m.name]));
+    const mods = new Map([['core', 'Basis'], ...activeModules().map((m) => [m.id, m.name] as [string, string])]);
     const rows = await sql`
       select id, module, name, prefix, permissions, to_char(expires_on, 'YYYY-MM-DD') as expires_on, active,
              created_at, created_by, last_used_at, last_used_ip

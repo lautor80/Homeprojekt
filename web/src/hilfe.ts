@@ -136,3 +136,18 @@ export function ungelesen(liste: Neuigkeit[], gelesen: string[], heute: string, 
 }
 
 export const groesseMb = (b: number) => `${(b / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
+
+/** Text für den Vergleich von Dateinamen und App-Namen: klein, Umlaute ausgeschrieben, nur Buchstaben und Ziffern */
+const vergleich = (s: string) => ` ${s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  .replace(/\.[a-z0-9]{2,4}$/, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
+
+/**
+ * Massenupload (09.12.2026): Apps, deren Name im Dateinamen steht („TCO_Erklaervideo_Platz_buchen.mp4“ → Platz buchen) – als
+ * Vorschlag für neue Einträge. Steht ein kürzerer App-Name in einem längeren (Zeiten in Meine Zeiten), zählt nur der längere.
+ */
+export function appsVorschlagen(dateiname: string, apps: AppEintrag[]): string[] {
+  const n = vergleich(dateiname);
+  const treffer = apps.map((a) => ({ a, t: vergleich(a.text) })).filter((x) => x.t.trim().length >= 4 && n.includes(x.t));
+  const laengste = treffer.filter((x) => !treffer.some((y) => y.t.length > x.t.length && y.t.includes(x.t)));
+  return [...new Set(laengste.map((x) => x.a.pfad))];
+}
