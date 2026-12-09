@@ -13,7 +13,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useCan } from '../session';
 import { toast } from '../toast';
 import { SperrHinweis, useSperre } from '../sperre';
-import { PermissionEditor, type PermGroup } from '../components/PermissionEditor';
+import { nurApiRechte, PermissionEditor, type PermGroup } from '../components/PermissionEditor';
 import { PortalTabelle } from '../components/ResponsiveTable';
 import { DIALOG_BREITE } from '../geraet';
 
@@ -32,7 +32,8 @@ export function ApiKeysPage() {
   const darfAendern = can('core.apikeys:edit');
   const keys = useLoad(() => api.get<ApiKey[]>('/api/admin/api-keys'));
   const catalog = useLoad(() => api.get<PermGroup[]>('/api/admin/permissions'));
-  const modules = useMemo(() => (catalog.data ?? []).filter((g) => g.module !== 'core'), [catalog.data]);
+  // Basis nur mit den Rechten, die für Schlüssel gedacht sind (z. B. Hilfe-Massenupload), Fachmodule vollständig
+  const modules = useMemo(() => (catalog.data ?? []).map((g) => (g.module === 'core' ? nurApiRechte(g) : g)).filter((g): g is PermGroup => !!g), [catalog.data]);
   const [edit, setEdit] = useState<Edit | null>(null);
   const original = edit?.id ? (keys.data ?? []).find((k) => k.id === edit.id) : undefined;
   const sperre = useSperre('API_KEY', original ? `${original.module}/${original.name}` : null, darfAendern, { bezeichnung: `API-Schlüssel ${edit?.name ?? ''}` });
@@ -192,8 +193,11 @@ export function ApiKeysPage() {
 function SchluesselDialog({ shown, onClose }: { shown: { key: string; module: string } | null; onClose: () => void }) {
   const beispiel = shown
     ? `curl -H "Authorization: Bearer ${shown.key}" ${location.origin}/api/key\n\n` +
-      `curl -H "Authorization: Bearer ${shown.key}" -H "Content-Type: application/json" \\\n` +
-      `     -d '{ ... }' ${location.origin}/api/m/${shown.module}/...`
+      (shown.module === 'core'
+        ? `curl -H "Authorization: Bearer ${shown.key}" -H "x-dateiname: Platz_buchen.mp4" \\\n` +
+          `     -H "Content-Type: video/mp4" --data-binary @Platz_buchen.mp4 ${location.origin}/api/hilfe/dateien`
+        : `curl -H "Authorization: Bearer ${shown.key}" -H "Content-Type: application/json" \\\n` +
+          `     -d '{ ... }' ${location.origin}/api/m/${shown.module}/...`)
     : '';
   const kopieren = async () => {
     await navigator.clipboard?.writeText(shown!.key);

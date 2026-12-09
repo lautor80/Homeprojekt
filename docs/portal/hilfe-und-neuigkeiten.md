@@ -29,6 +29,47 @@ gepflegt wird mit dem Recht `core.hilfe:edit` unter **Administration → Einstel
   Sie steht im Hilfe-Dialog unter dem Video („Anleitung (PDF)“, öffnet im neuen Tab) und in „Hilfe und Videos“. Hochladen,
   ersetzen und entfernen in der Pflege beim Eintrag.
 
+## Massenupload und Zuordnung in der Tabelle (seit 09.12.2026)
+
+- **Viele Dateien auf einmal:** In der Pflege Videos (MP4, M4V, WebM, MOV) und PDF-Anleitungen ins Ablagefeld ziehen oder
+  anklicken und mehrere auswählen. Sie werden nacheinander hochgeladen; darunter steht je Datei, was passiert ist.
+- **Zuordnung über den Dateinamen** (`server/src/lib/hilfe-dateien.ts`):
+  1. **Gleicher Dateiname** (Groß-/Kleinschreibung egal) = **neue Version**: die Datei des vorhandenen Eintrags wird ersetzt,
+     die alte ist damit gelöscht. Gibt es den Namen mehrfach (alte Doppel), bleibt der zuletzt geänderte Eintrag; bei den
+     übrigen wird die Datei entfernt, leere Einträge werden gelöscht.
+  2. **Gleicher Name ohne Endung** (`TCO_Schulung_Platz_buchen.mp4` und `.pdf`) = ein Eintrag mit Video und Anleitung.
+  3. Sonst ein **neuer Eintrag**; Titel aus dem Dateinamen („TCO_Erklaervideo_Platz_buchen“ → „Erklärvideo Platz buchen“).
+- **App-Vorschlag:** Steht der Name einer App im Dateinamen (`…_Platz_buchen` → „Platz buchen“), wird ein neuer Eintrag ihr
+  gleich zugeordnet (`appsVorschlagen` in `web/src/hilfe.ts`). Namensregel: `TCO_<Art>_<App>.mp4/.pdf`, Art = Erklaervideo,
+  Schulung oder Marketing.
+- **Tabelle:** Alle Einträge als Tabelle (Filter und Sortierung im Spaltenkopf). Apps werden **direkt in der Zeile** zugeordnet
+  (Mehrfachauswahl, sofort gesichert). Symbole je Zeile: Video ansehen, Anleitung öffnen, Bearbeiten, Anleitung entfernen, Löschen.
+- **Drag & Drop überall auf der Seite:** Auch die Dateifelder in „Einzeln hinzufügen“, „Bearbeiten“ und bei Neuigkeiten (PDF)
+  nehmen Dateien per Ziehen an (gemeinsames Ablagefeld `AblageFlaeche` aus `web/src/ablage.tsx`).
+
+### Hochladen per Skript (eigener Rechner, Claude)
+
+Das Portal läuft beim Verein, eine Claude-Sitzung in der Cloud erreicht es nicht. Vom eigenen Rechner aus (auch aus Claude
+Desktop bzw. Claude Code dort) geht es mit einem API-Schlüssel:
+
+1. **Administration → API-Schlüssel → Anlegen**, Projekt **„Basis“**, Recht **„Hilfe und Neuigkeiten pflegen“**. Ein Schlüssel der
+   Basis gilt nur für `/api/hilfe/…` (`KERN_API_PFADE` in `server/src/auth.ts`); vergeben werden dürfen nur Kernrechte mit
+   `api: true` (`server/src/permissions.ts`).
+2. Ordner hochladen:
+   ```bash
+   PORTAL_URL=https://portal.tc-oberthal.de PORTAL_API_KEY=pk_core_… node scripts/hilfe-hochladen.mjs ~/Videos/TCO --probe   # nur auflisten
+   PORTAL_URL=https://portal.tc-oberthal.de PORTAL_API_KEY=pk_core_… node scripts/hilfe-hochladen.mjs ~/Videos/TCO
+   ```
+   Einzelne Datei mit curl: `curl -H "Authorization: Bearer pk_core_…" -H "x-dateiname: TCO_Schulung_Platz_buchen.pdf"
+   -H "Content-Type: application/pdf" --data-binary @TCO_Schulung_Platz_buchen.pdf https://…/api/hilfe/dateien`
+   Liegt im Ordner eine `katalog.json` (`{ filme: [{ name, pfad, titel, … }] }`, `name` = Dateiname ohne Endung, wie im Projektordner
+   „Videos“), nimmt das Skript App-Pfad und Titel neuer Einträge von dort.
+3. Apps in der Tabelle prüfen bzw. zuordnen.
+
+Schnittstelle: `POST /api/hilfe/dateien` – Rumpf = die Datei, Name im Kopf `x-dateiname` (URL-kodiert), Typ aus
+`Content-Type` oder der Endung; `?pfade=/tco/platz,/tco/x` und `?titel=…` gelten nur für neu angelegte Einträge. Antwort:
+`{ id, titel, aktion: neu | ersetzt | ergaenzt, doppelte, text }`. Änderungsbeleg „Massenupload <Datei>“.
+
 ## Was ist neu
 
 - **Automatisch:** Neue Apps kommen aus der Versionsliste (`web/src/versionen.json`, erzeugt von `scripts/versionen.mjs` aus den
@@ -49,7 +90,8 @@ gepflegt wird mit dem Recht `core.hilfe:edit` unter **Administration → Einstel
 | Teil | Ort |
 | --- | --- |
 | Tabellen | `server/migrations/024_hilfe.sql` (`core.hilfe_videos`, `core.neuigkeiten`, `core.neuigkeiten_gelesen`), `025_hilfe_anleitung.sql` (PDF), `026_neuigkeit_pdf.sql` (PDF zur Neuigkeit) |
-| API | `server/src/routes/hilfe.ts` (`/api/hilfe`, Videos, Neuigkeiten, gelesen) |
+| API | `server/src/routes/hilfe.ts` (`/api/hilfe`, Videos, Neuigkeiten, gelesen, Massenupload `/api/hilfe/dateien`) |
+| Massenupload: Zuordnung über den Dateinamen | `server/src/lib/hilfe-dateien.ts`, Skript `scripts/hilfe-hochladen.mjs` |
 | Regeln (wer sieht was, was ist neu) | `web/src/hilfe.ts`, geprüft in `server/test/hilfe_regeln.test.ts` |
 | Bereitstellung für die Oberfläche | `web/src/hilfeKontext.tsx` (`useHilfe`), um die Shell (`ShellMitHilfe`) |
 | Knopf „Hilfe“, Video-Dialog, Hinweis beim ersten Öffnen | `web/src/components/HilfeVideos.tsx` |

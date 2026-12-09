@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as CellInstance } from '@ui5/webcomponents-react';
 import { useNavigate } from 'react-router-dom';
 import {
   Button, Card, CardHeader, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, MultiComboBox, MultiComboBoxItem,
@@ -8,8 +9,12 @@ import { AppPage } from '../components/AppPage';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { FussLeiste } from '../components/DialogFuss';
 import { FieldBox, FormGrid, TextField } from '../components/FormFields';
-import { AnleitungKnopf, VideoDialog } from '../components/HilfeVideos';
-import { api } from '../api';
+import { anleitungUrl, VideoDialog } from '../components/HilfeVideos';
+import { ResponsiveTable } from '../components/ResponsiveTable';
+import { IconAktionen, iconSpalte } from '../components/IconAktionen';
+import { fmtDateTime } from '../components/ChangeHistory';
+import { AblageFlaeche, type AblageZiel } from '../ablage';
+import { api, qs } from '../api';
 import { heute } from '../datum';
 import { toast } from '../toast';
 import { useHilfe } from '../hilfeKontext';
@@ -18,7 +23,7 @@ import { enabledModules } from '../modules';
 import { navAufbauen } from '../shell/nav';
 import { NeuigkeitZeile } from '../shell/NeuigkeitenDialog';
 import { datumLang } from '../versionen';
-import { appsAusNav, groesseMb, neuigkeitenBilden, neuigkeitPdfUrl, type AppEintrag, type HilfeVideo, type Neuigkeit } from '../hilfe';
+import { appsAusNav, appsVorschlagen, groesseMb, neuigkeitenBilden, neuigkeitPdfUrl, type AppEintrag, type HilfeVideo, type Neuigkeit } from '../hilfe';
 import { DIALOG_BREITE } from '../geraet';
 
 const P_PFLEGEN = 'core.hilfe:edit';
@@ -104,6 +109,10 @@ const appName = (apps: AppEintrag[], pfad: string) => {
 
 interface VideoForm { id?: number; titel: string; beschreibung: string; pfade: string[]; reihenfolge: number; datei: File | null; pdf: File | null; pdfDa?: boolean; videoDa?: boolean }
 
+/** Ergebnis eines Uploads (POST /api/hilfe/dateien) */
+interface UploadErgebnis { id: number; titel: string; aktion: 'neu' | 'ersetzt' | 'ergaenzt'; doppelte: number; text: string }
+const ANNEHMEN = '.mp4,.m4v,.webm,.mov,.pdf,video/mp4,video/webm,video/quicktime,application/pdf';
+
 function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
   const hilfe = useHilfe()!;
   const [form, setForm] = useState<VideoForm | null>(null);
@@ -111,6 +120,9 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
   const [abspielen, setAbspielen] = useState<HilfeVideo | null>(null);
   const [pdfWeg, setPdfWeg] = useState<HilfeVideo | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fortschritt, setFortschritt] = useState<string | null>(null);
+  const [protokoll, setProtokoll] = useState<{ text: string; fehler?: boolean }[]>([]);
+  const zuordnung = useRef(Promise.resolve());
   const videos = hilfe.daten!.videos;
 
   async function sichern() {
@@ -128,38 +140,108 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
     } catch (e) { toast((e as Error).message, 6000); } finally { setBusy(false); }
   }
 
+  /** Massenupload: Datei für Datei; der Server ordnet über den Dateinamen zu (neue Version, Video + PDF, neu) */
+  async function hochladen(files: File[]): Promise<string> {
+    const liste: { text: string; fehler?: boolean }[] = [];
+    let ok = 0;
+    try {
+      for (const [i, f] of files.entries()) {
+        setFortschritt(`Lädt hoch: ${i + 1} von ${files.length} – ${f.name} (${groesseMb(f.size)})`);
+        try {
+          const pfade = appsVorschlagen(f.name, apps).join(',');
+          const r = await api.datei<UploadErgebnis>(`/api/hilfe/dateien${qs({ pfade })}`, f);
+          liste.push({ text: r.text }); ok++;
+        } catch (e) { liste.push({ text: `${f.name}: ${(e as Error).message}`, fehler: true }); }
+        setProtokoll([...liste]);
+      }
+    } finally {
+      setFortschritt(null);
+      await hilfe.neuLaden();
+    }
+    return `${ok} von ${files.length} Dateien hochgeladen${ok < files.length ? ' – Fehler siehe Liste' : ''}. Apps jetzt in der Tabelle zuordnen.`;
+  }
+
+  /** Apps direkt in der Tabelle zuordnen – nacheinander gesichert, damit schnelle Klicks sich nicht überholen */
+  function appsSetzen(v: HilfeVideo, pfade: string[]) {
+    zuordnung.current = zuordnung.current.then(async () => {
+      try {
+        await api.put(`/api/hilfe/videos/${v.id}`, { titel: v.titel, beschreibung: v.beschreibung, pfade, reihenfolge: v.reihenfolge });
+        await hilfe.neuLaden();
+      } catch (e) { toast((e as Error).message, 6000); }
+    });
+  }
+
+  const ziel: AblageZiel = { titel: 'Hilfe und Neuigkeiten', annehmen: hochladen };
+  const spalten = useMemo<AnalyticalTableColumnDefinition[]>(() => [
+    {
+      Header: 'Titel', accessor: 'titel', id: 'titel', minWidth: 170,
+      Cell: ({ row }: CellInstance) => (
+        <span style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <span>{row.original.titel}</span>
+          {!row.original.datei && !row.original.pdf && <ObjectStatus state="Critical">ohne Datei</ObjectStatus>}
+        </span>
+      ),
+    },
+    {
+      Header: 'Apps (leer = für alle)', id: 'apps', minWidth: 230,
+      accessor: (v: Record<string, any>) => (v.pfade.length ? (v.pfade as string[]).map((p) => appName(apps, p)).join(', ') : 'für alle'),
+      Cell: ({ row }: CellInstance) => {
+        const v = row.original as HilfeVideo;
+        if (!darf) return v.pfade.length ? v.pfade.map((p) => appName(apps, p)).join(', ') : 'für alle';
+        return (
+          <MultiComboBox data-kein-autofill style={{ width: '100%' }} filter="Contains" placeholder="für alle" accessibleName={`Apps zu ${v.titel}`}
+                         onSelectionChange={(e) => appsSetzen(v, e.detail.items.map((i) => i.dataset.pfad!))}>
+            {apps.map((a) => <MultiComboBoxItem key={a.pfad} data-pfad={a.pfad} text={a.text} additionalText={a.gruppe} selected={v.pfade.includes(a.pfad)} />)}
+          </MultiComboBox>
+        );
+      },
+    },
+    { Header: 'Video', id: 'video', minWidth: 140, accessor: (v: Record<string, any>) => (v.datei ? `${v.dateiname} · ${groesseMb(v.groesse)}` : '') },
+    { Header: 'Anleitung (PDF)', id: 'pdf', minWidth: 140, accessor: (v: Record<string, any>) => (v.pdf ? `${v.anleitung_name || 'Anleitung.pdf'} · ${groesseMb(v.anleitung_groesse ?? 0)}` : '') },
+    { Header: 'Geändert', id: 'geaendert', width: 150, accessor: (v: Record<string, any>) => (v.geaendert_am ? fmtDateTime(v.geaendert_am) : '') },
+    {
+      Header: '', id: 'aktionen', width: iconSpalte(darf ? 5 : 2), minWidth: iconSpalte(darf ? 5 : 2), disableSortBy: true, disableFilters: true,
+      Cell: ({ row }: CellInstance) => {
+        const v = row.original as HilfeVideo;
+        return (
+          <IconAktionen items={[
+            { icon: 'play', text: 'Video ansehen', hidden: !v.datei, onClick: () => setAbspielen(v) },
+            { icon: 'pdf-attachment', text: 'Anleitung öffnen', hidden: !v.pdf, onClick: () => window.open(anleitungUrl(v.id), '_blank', 'noopener') },
+            { icon: 'edit', text: 'Bearbeiten (Titel, Beschreibung, Dateien)', hidden: !darf,
+              onClick: () => setForm({ id: v.id, titel: v.titel, beschreibung: v.beschreibung, pfade: v.pfade, reihenfolge: v.reihenfolge, datei: null, pdf: null, pdfDa: v.pdf, videoDa: v.datei }) },
+            { icon: 'decline', text: 'Anleitung entfernen (Video bleibt)', hidden: !darf || !v.pdf, onClick: () => setPdfWeg(v) },
+            { icon: 'delete', text: 'Löschen', hidden: !darf, onClick: () => setLoeschen(v) },
+          ]} />
+        );
+      },
+    },
+  ], [apps, darf]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <>
       <MessageStrip hideCloseButton style={{ marginBottom: '0.75rem' }}>
-        Ein Video ohne App sehen alle. Ein Video zu Apps sehen alle, die eine dieser Apps im Menü haben – in der App selbst über den Knopf „Hilfe“.
-        Am besten MP4 (H.264), höchstens 200 MB. Dazu kann eine Anleitung als PDF gehören (Schulungsunterlage, höchstens 30 MB) – oder nur ein PDF ohne Video.
+        Mehrere Videos und PDF-Anleitungen auf einmal hierher ziehen. Gleicher Dateiname = neue Version (die alte wird ersetzt),
+        gleicher Name als Video und PDF = ein Eintrag mit Video und Anleitung. Apps danach direkt in der Tabelle zuordnen – ohne App sehen alle
+        den Eintrag, sonst alle mit einer dieser Apps (Knopf „Hilfe“ in der App). Videos am besten als MP4 (höchstens 200 MB), PDFs höchstens 30 MB.
       </MessageStrip>
-      {darf && <Button icon="add" design="Emphasized" style={{ marginBottom: '0.75rem' }}
-                       onClick={() => setForm({ titel: '', beschreibung: '', pfade: [], reihenfolge: 0, datei: null, pdf: null })}>Video oder PDF hinzufügen</Button>}
-      {!videos.length && <Text style={{ display: 'block' }}>Noch keine Erklärvideos.</Text>}
-      <ul className="portal-neuigkeiten">
-        {videos.map((v) => (
-          <li key={v.id}>
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
-              <Title level="H6">{v.titel}</Title>
-              {!v.datei && !v.pdf && <ObjectStatus state="Critical">ohne Datei</ObjectStatus>}
-              {v.pdf && <ObjectStatus state="Information" icon={<Icon name="pdf-attachment" />}>Anleitung</ObjectStatus>}
-              <Text className="portal-muted">{v.pfade.length ? v.pfade.map((p) => appName(apps, p)).join(', ') : 'für alle'}{v.datei ? ` · ${groesseMb(v.groesse)}` : ''}{v.pdf ? ` · PDF ${groesseMb(v.anleitung_groesse ?? 0)}` : ''}</Text>
-            </div>
-            {v.beschreibung && <Text style={{ display: 'block', whiteSpace: 'pre-line' }}>{v.beschreibung}</Text>}
-            <div style={{ display: 'flex', gap: '0.25rem', marginTop: '0.25rem' }}>
-              {v.datei && <Button icon="play" design="Transparent" onClick={() => setAbspielen(v)}>Ansehen</Button>}
-              <AnleitungKnopf v={v} design="Transparent" />
-              {darf && v.pdf && <Button icon="decline" design="Transparent" onClick={() => setPdfWeg(v)}>Anleitung entfernen</Button>}
-              {darf && <Button icon="edit" design="Transparent"
-                               onClick={() => setForm({ id: v.id, titel: v.titel, beschreibung: v.beschreibung, pfade: v.pfade, reihenfolge: v.reihenfolge, datei: null, pdf: null, pdfDa: v.pdf, videoDa: v.datei })}>Bearbeiten</Button>}
-              {darf && <Button icon="delete" design="Transparent" onClick={() => setLoeschen(v)}>Löschen</Button>}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {darf && (
+        <div style={{ marginBottom: '0.75rem' }}>
+          <AblageFlaeche ziel={ziel} accept={ANNEHMEN} deaktiviert={!!fortschritt} groesse="Dot" titel="Videos und PDFs hier ablegen"
+                         text="Mehrere Dateien hierher ziehen oder klicken zum Auswählen (MP4, WebM, MOV, PDF)" />
+          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+            <Button icon="add" onClick={() => setForm({ titel: '', beschreibung: '', pfade: [], reihenfolge: 0, datei: null, pdf: null })}>Einzeln hinzufügen</Button>
+          </div>
+        </div>
+      )}
+      {fortschritt && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fortschritt}</MessageStrip>}
+      {protokoll.length > 0 && !fortschritt && (
+        <MessageStrip design={protokoll.some((p) => p.fehler) ? 'Critical' : 'Positive'} style={{ marginBottom: '0.75rem' }} onClose={() => setProtokoll([])}>
+          <ul style={{ margin: 0, paddingLeft: '1.1rem' }}>{protokoll.map((p, i) => <li key={i} style={p.fehler ? { fontWeight: 'bold' } : undefined}>{p.text}</li>)}</ul>
+        </MessageStrip>
+      )}
+      <ResponsiveTable columns={spalten} data={videos} noDataText="Noch keine Erklärvideos oder Anleitungen." ansichtId="hilfe-eintraege" />
       {form && (
-        <Dialog open headerText={form.id ? 'Video bearbeiten' : 'Video hinzufügen'} onClose={() => setForm(null)} style={{ width: DIALOG_BREITE.M }}
+        <Dialog open headerText={form.id ? 'Eintrag bearbeiten' : 'Video oder PDF hinzufügen'} onClose={() => setForm(null)} style={{ width: DIALOG_BREITE.M }}
                 footer={<FussLeiste endContent={<>
                   <Button design="Emphasized" disabled={busy || !form.titel.trim() || (!form.id && !form.datei && !form.pdf)} onClick={sichern}>{busy ? 'Lädt hoch …' : 'Sichern'}</Button>
                   <Button onClick={() => setForm(null)}>Abbrechen</Button>
@@ -177,18 +259,18 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
               <Input type="Number" value={String(form.reihenfolge)} onInput={(e) => setForm({ ...form, reihenfolge: Number(e.target.value) || 0 })} style={{ width: '8rem' }} />
             </FieldBox>
             <FieldBox label={form.videoDa ? 'Neues Video (leer = bisheriges behalten)' : 'Videodatei'}>
-              <input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={(e) => setForm({ ...form, datei: e.target.files?.[0] ?? null })} />
-              {form.datei && <Text className="portal-muted">{form.datei.name} · {groesseMb(form.datei.size)}</Text>}
+              <DateiFeld datei={form.datei} accept="video/mp4,video/webm,video/quicktime,.mp4,.m4v,.webm,.mov" text="Video hierher ziehen oder klicken"
+                         onDatei={(datei) => setForm((f) => (f ? { ...f, datei, titel: f.titel || titelAusDatei(datei.name) } : f))} />
             </FieldBox>
             <FieldBox label={form.pdfDa ? 'Neue Anleitung als PDF (leer = bisherige behalten)' : 'Anleitung als PDF (optional)'}>
-              <input type="file" accept="application/pdf" onChange={(e) => setForm({ ...form, pdf: e.target.files?.[0] ?? null })} />
-              {form.pdf && <Text className="portal-muted">{form.pdf.name} · {groesseMb(form.pdf.size)}</Text>}
+              <DateiFeld datei={form.pdf} accept="application/pdf,.pdf" text="PDF hierher ziehen oder klicken"
+                         onDatei={(pdf) => setForm((f) => (f ? { ...f, pdf, titel: f.titel || titelAusDatei(pdf.name) } : f))} />
             </FieldBox>
             {!form.id && <Text className="portal-muted">Video oder PDF – mindestens eins von beiden.</Text>}
           </FormGrid>
         </Dialog>
       )}
-      <ConfirmDialog open={!!loeschen} title="Video löschen" danger confirmText="Löschen" text={`„${loeschen?.titel}“ wird gelöscht.`}
+      <ConfirmDialog open={!!loeschen} title="Eintrag löschen" danger confirmText="Löschen" text={`„${loeschen?.titel}“ wird mit Video und Anleitung gelöscht.`}
                      onCancel={() => setLoeschen(null)}
                      onConfirm={async () => {
                        const v = loeschen!; setLoeschen(null);
@@ -201,6 +283,20 @@ function VideosPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }) {
                        try { toast((await api.del<{ text: string }>(`/api/hilfe/videos/${v.id}/anleitung`)).text); await hilfe.neuLaden(); } catch (e) { toast((e as Error).message, 6000); }
                      }} />
       {abspielen && <VideoDialog videos={[abspielen]} onClose={() => setAbspielen(null)} />}
+    </>
+  );
+}
+
+/** Titelvorschlag aus dem Dateinamen (wie der Server beim Massenupload) */
+const titelAusDatei = (name: string) => name.replace(/\.[^.]*$/, '').replace(/[_\s]+/g, ' ').trim().replace(/^TCO\s+/i, '').replace(/Erklaer/g, 'Erklär');
+
+/** Eine Datei für ein Formularfeld: hineinziehen oder klicken (gemeinsames Ablagefeld, ../ablage.tsx) */
+function DateiFeld({ datei, accept, text, onDatei }: { datei: File | null; accept: string; text: string; onDatei: (f: File) => void }) {
+  return (
+    <>
+      <AblageFlaeche kompakt multiple={false} accept={accept} text={text}
+                     ziel={{ titel: 'diesem Feld', annehmen: (f) => { onDatei(f[0]); return `${f[0].name} übernommen – mit „Sichern“ hochladen.`; } }} />
+      {datei && <Text className="portal-muted">{datei.name} · {groesseMb(datei.size)}</Text>}
     </>
   );
 }
@@ -288,8 +384,8 @@ function NeuigkeitenPflege({ apps, darf }: { apps: AppEintrag[]; darf: boolean }
               <DatePicker value={form.datum} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" onChange={(e) => setForm({ ...form, datum: e.detail.value || heute() })} />
             </FieldBox>
             <FieldBox label={form.pdfDa ? 'Neues PDF (leer = bisheriges behalten)' : 'PDF anhängen (optional, höchstens 30 MB)'}>
-              <input type="file" accept="application/pdf" onChange={(e) => setForm({ ...form, pdf: e.target.files?.[0] ?? null })} />
-              {form.pdf && <Text className="portal-muted">{form.pdf.name} · {groesseMb(form.pdf.size)}</Text>}
+              <DateiFeld datei={form.pdf} accept="application/pdf,.pdf" text="PDF hierher ziehen oder klicken"
+                         onDatei={(pdf) => setForm((f) => (f ? { ...f, pdf } : f))} />
             </FieldBox>
             <FieldBox label="Ausgeblendet">
               <CheckBox checked={form.ausgeblendet} onChange={(e) => setForm({ ...form, ausgeblendet: e.target.checked })} />

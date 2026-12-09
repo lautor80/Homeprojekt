@@ -4,11 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  appsAusNav, appZuSeite, ersterBesuchHinweis, hinweisSchluessel, neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, vorTagen,
+  appsAusNav, appsVorschlagen, appZuSeite, ersterBesuchHinweis, hinweisSchluessel, neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, vorTagen,
   type HilfeVideo, type NeuigkeitGespeichert,
 } from '../../web/src/hilfe.js';
 import type { Version } from '../../web/src/versionen.js';
 import { bereich } from '../src/routes/hilfe.js';
+import { dateiArt, titelAusDateiname, zuordnen, type HilfeZeile } from '../src/lib/hilfe-dateien.js';
 
 const video = (id: number, pfade: string[], datei = true): HilfeVideo => ({
   id, titel: `Video ${id}`, beschreibung: '', pfade, reihenfolge: 0, dateiname: 'a.mp4', groesse: 1, datei, geaendert_am: '',
@@ -98,4 +99,28 @@ test('Hinweis beim ersten Öffnen: einmal je App, nur mit Hilfe, gemerkt als hil
   assert.equal(ersterBesuchHinweis(vs, apps, '/tco/platz', [hinweisSchluessel('/tco/platz')]), null, 'schon gesehen');
   assert.equal(ersterBesuchHinweis(vs, apps, '/', []), null, 'Startseite ist keine App');
   assert.equal(hinweisSchluessel('/tco/platz'), 'hilfe:/tco/platz');
+});
+
+test('Massenupload: Zuordnung über den Dateinamen, Titel und App-Vorschlag', () => {
+  const z = (id: number, dateiname: string, anleitung_name: string, tag: number): HilfeZeile =>
+    ({ id, dateiname, anleitung_name, datei: !!dateiname, pdf: !!anleitung_name, geaendert_am: `2026-12-0${tag}T10:00:00Z` });
+  const zeilen = [z(1, 'A.mp4', '', 1), z(2, 'a.MP4', 'b.pdf', 3), z(3, 'C.mp4', '', 2)];
+  assert.deepEqual(zuordnen(zeilen, 'a.mp4', 'video'), { ziel: 2, aktion: 'ersetzt', doppelte: [1] });
+  assert.deepEqual(zuordnen(zeilen, 'C.pdf', 'pdf'), { ziel: 3, aktion: 'ergaenzt', doppelte: [] });
+  assert.deepEqual(zuordnen(zeilen, 'b.webm', 'video'), { ziel: 2, aktion: 'ersetzt', doppelte: [] });
+  assert.deepEqual(zuordnen(zeilen, 'neu.pdf', 'pdf'), { ziel: null, aktion: 'neu', doppelte: [] });
+  assert.equal(titelAusDateiname('TCO_Erklaervideo_Platz_buchen.mp4'), 'Erklärvideo Platz buchen');
+  assert.equal(titelAusDateiname('TCO_Schulung_Meine_Daten.pdf'), 'Schulung Meine Daten');
+  assert.deepEqual(dateiArt('application/octet-stream', 'x.MOV'), { art: 'video', mime: 'video/quicktime' });
+  assert.equal(dateiArt('image/png', 'x.png'), null);
+
+  const apps = [
+    { pfad: '/tco/platz', text: 'Platz buchen', gruppe: '' }, { pfad: '/tco/zeiten', text: 'Zeiten', gruppe: '' },
+    { pfad: '/tco/meine-zeiten', text: 'Meine Zeiten', gruppe: '' }, { pfad: '/tco/verzehr', text: 'Mein Verzehr', gruppe: '' },
+    { pfad: '/tco/vorstand', text: 'Vorstandssitzungen', gruppe: '' },
+  ];
+  assert.deepEqual(appsVorschlagen('TCO_Erklaervideo_Platz_buchen.mp4', apps), ['/tco/platz']);
+  assert.deepEqual(appsVorschlagen('TCO_Schulung_Meine_Zeiten.pdf', apps), ['/tco/meine-zeiten']);
+  assert.deepEqual(appsVorschlagen('TCO_Schulung_Vorstandssitzungen.mp4', apps), ['/tco/vorstand']);
+  assert.deepEqual(appsVorschlagen('Imagevideo.mp4', apps), []);
 });

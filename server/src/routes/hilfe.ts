@@ -4,6 +4,7 @@ import { change, requireAuth } from '../auth.js';
 import { sql } from '../db.js';
 import { BusinessError } from '../errors.js';
 import { dateinameAusKopf } from '../lib/dateityp.js';
+import { dateiArt, titelAusDateiname, VIDEO_TYPEN, zuordnen, type HilfeZeile } from '../lib/hilfe-dateien.js';
 
 /**
  * Hilfe und Neuigkeiten (08.12.2026): Erklärvideos je App und „Was ist neu“ – für jeden angemeldeten Benutzer.
@@ -14,7 +15,6 @@ export const P_HILFE = { pflegen: 'core.hilfe:edit' };
 
 /** größtes Video: Erklärvideos sind kurz (1–3 Minuten, 10–30 MB) */
 export const VIDEO_MAX = 200 * 1024 * 1024;
-const VIDEO_TYPEN = ['video/mp4', 'video/webm', 'video/quicktime'];
 /** größte Anleitung (PDF mit Bildschirmfotos, meist 1–5 MB) */
 export const ANLEITUNG_MAX = 30 * 1024 * 1024;
 
@@ -45,12 +45,15 @@ export function bereich(range: string | undefined, groesse: number): { von: numb
   return { von, bis };
 }
 
+/** Dateiname aus dem Kopf x-dateiname, für Speicherung und Download unbedenklich */
+const dateiName = (req: FastifyRequest, standard: string) =>
+  dateinameAusKopf(req.headers['x-dateiname'], standard).replace(/[^\w.\- ()äöüÄÖÜß]/g, '_').slice(0, 200);
+
 /** hochgeladenes PDF prüfen (Rumpf = das PDF, Content-Type application/pdf) – für Anleitungen und Neuigkeiten */
 function pdfAusRumpf(req: FastifyRequest, standardName: string, wofuer: string): { datei: Buffer; name: string } {
   const datei = req.body;
   if (!Buffer.isBuffer(datei) || datei.subarray(0, 5).toString('latin1') !== '%PDF-') throw new BusinessError(`Bitte ${wofuer} als PDF hochladen.`);
-  const name = dateinameAusKopf(req.headers['x-dateiname'], standardName).replace(/[^\w.\- ()äöüÄÖÜß]/g, '_').slice(0, 200);
-  return { datei, name };
+  return { datei, name: dateiName(req, standardName) };
 }
 
 /** PDF im Browser öffnen (inline, mit Dateinamen) */
@@ -67,6 +70,8 @@ export async function hilfeRoutes(app: FastifyInstance) {
   // Videos als Binärdatei hochladen (nur in diesem Plugin, wie die Sicherung)
   app.addContentTypeParser(VIDEO_TYPEN, { parseAs: 'buffer', bodyLimit: VIDEO_MAX }, (_req, body, done) => done(null, body));
   app.addContentTypeParser('application/pdf', { parseAs: 'buffer', bodyLimit: ANLEITUNG_MAX }, (_req, body, done) => done(null, body));
+  // Massenupload per Skript: curl und Co. schicken Dateien oft ohne passenden Typ – die Endung entscheidet (lib/hilfe-dateien.ts)
+  app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: VIDEO_MAX }, (_req, body, done) => done(null, body));
 
   /** Alles für die Oberfläche: Videos (ohne Datei), Neuigkeiten des Admins und was dieser Benutzer schon gelesen hat */
   app.get('/api/hilfe', angemeldet, async (req) => {
@@ -128,12 +133,69 @@ export async function hilfeRoutes(app: FastifyInstance) {
     if (!VIDEO_TYPEN.includes(mime) || !Buffer.isBuffer(req.body)) throw new BusinessError('Bitte ein Video als MP4 (empfohlen), WebM oder MOV hochladen.');
     const datei = req.body;
     if (!datei.length) throw new BusinessError('Die Datei ist leer.');
-    const name = dateinameAusKopf(req.headers['x-dateiname'], 'video.mp4').replace(/[^\w.\- ()äöüÄÖÜß]/g, '_').slice(0, 200);
+    const name = dateiName(req, 'video.mp4');
     const n = await change(req, (tx) => tx`update core.hilfe_videos set inhalt = ${datei}, groesse = ${datei.length}, mime = ${mime},
                                              dateiname = ${name}, geaendert_am = now() where id = ${vid}`,
     { action: 'HILFE_VIDEO', reason: `Datei ${name}` });
     if (!n.count) throw new BusinessError('Video nicht gefunden.', 404);
     return { text: `Video hochgeladen (${(datei.length / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB).` };
+  });
+
+  /**
+   * Massenupload (09.12.2026): eine Datei je Aufruf (Video oder PDF, Rumpf = die Datei, Name im Kopf x-dateiname). Der Eintrag
+   * ergibt sich aus dem Dateinamen (lib/hilfe-dateien.ts): gleicher Name = neue Version (die alte wird ersetzt), gleicher Name
+   * ohne Endung = Video und Anleitung zusammen, sonst neu. ?pfade=/tco/platz,/tco/x und ?titel=… gelten nur für neue Einträge. Auch mit
+   * API-Schlüssel (Modul „Basis“, Recht core.hilfe:edit), z. B. per Skript scripts/hilfe-hochladen.mjs.
+   */
+  app.post('/api/hilfe/dateien', { ...pflegen, bodyLimit: VIDEO_MAX }, async (req) => {
+    const name = dateiName(req, '');
+    if (!name) throw new BusinessError('Bitte den Dateinamen im Kopf „x-dateiname“ mitschicken.');
+    const typ = dateiArt(String(req.headers['content-type'] ?? ''), name);
+    if (!typ || !Buffer.isBuffer(req.body)) throw new BusinessError(`${name}: nur Videos (MP4, WebM, MOV) und PDF-Anleitungen.`);
+    const datei = req.body;
+    if (!datei.length) throw new BusinessError(`${name}: Die Datei ist leer.`);
+    if (typ.art === 'pdf' && (datei.subarray(0, 5).toString('latin1') !== '%PDF-')) throw new BusinessError(`${name}: kein gültiges PDF.`);
+    if (typ.art === 'pdf' && datei.length > ANLEITUNG_MAX) throw new BusinessError(`${name}: Anleitungen höchstens 30 MB.`);
+    const q = z.object({ pfade: z.string().max(2000).default(''), titel: z.string().trim().max(200).default('') }).parse(req.query);
+    const pfade = q.pfade;
+    const appPfade = z.array(pfad.min(1)).max(30).parse(pfade.split(',').map((p) => p.trim()).filter(Boolean));
+
+    const ergebnis = await change(req, async (tx) => {
+      // nur ein Upload zur Zeit ordnet zu – sonst legen zwei gleichzeitige Dateien desselben Namens zwei Einträge an
+      await tx`select pg_advisory_xact_lock(hashtext('core.hilfe_videos:upload'))`;
+      const zeilen = await tx`select id, dateiname, anleitung_name, (inhalt is not null) as datei, (anleitung is not null) as pdf, geaendert_am
+                                from core.hilfe_videos`;
+      const z0 = zuordnen(zeilen.map((r) => ({ ...r, id: Number(r.id) }) as HilfeZeile), name, typ.art);
+      let id = z0.ziel;
+      let titel = q.titel || titelAusDateiname(name);
+      if (id === null) {
+        const [r] = await tx`insert into core.hilfe_videos (titel, pfade) values (${titel}, ${appPfade}) returning id`;
+        id = Number(r.id);
+      } else {
+        const [r] = await tx`select titel from core.hilfe_videos where id = ${id}`;
+        titel = r.titel as string;
+      }
+      if (typ.art === 'video') {
+        await tx`update core.hilfe_videos set inhalt = ${datei}, groesse = ${datei.length}, mime = ${typ.mime}, dateiname = ${name},
+                   geaendert_am = now() where id = ${id}`;
+      } else {
+        await tx`update core.hilfe_videos set anleitung = ${datei}, anleitung_groesse = ${datei.length}, anleitung_name = ${name},
+                   geaendert_am = now() where id = ${id}`;
+      }
+      // ältere Doppel mit demselben Dateinamen: diese Datei dort entfernen, leere Einträge löschen
+      for (const d of z0.doppelte) {
+        if (typ.art === 'video') await tx`update core.hilfe_videos set inhalt = null, groesse = 0, dateiname = '', geaendert_am = now() where id = ${d}`;
+        else await tx`update core.hilfe_videos set anleitung = null, anleitung_groesse = 0, anleitung_name = '', geaendert_am = now() where id = ${d}`;
+        await tx`delete from core.hilfe_videos where id = ${d} and inhalt is null and anleitung is null`;
+      }
+      return { id, titel, aktion: z0.aktion, doppelte: z0.doppelte.length };
+    }, { action: 'HILFE_VIDEO', reason: `Massenupload ${name}` });
+
+    const was = { neu: 'neu angelegt', ersetzt: 'neue Version, die alte ist ersetzt', ergaenzt: 'zum vorhandenen Eintrag hinzugefügt' }[ergebnis.aktion];
+    return {
+      ...ergebnis, art: typ.art, dateiname: name,
+      text: `${name}: ${was}${ergebnis.doppelte ? ` (${ergebnis.doppelte} ältere Doppel entfernt)` : ''}.`,
+    };
   });
 
   // ---- Anleitung als PDF (Schulungsunterlage) ------------------------------------------------------------------------

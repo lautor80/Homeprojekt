@@ -3,10 +3,17 @@ import { Button, CheckBox, Input, Switch } from '@ui5/webcomponents-react';
 import { useSession } from '../session';
 
 /** Katalog wie GET /api/admin/permissions (server/src/permissions.ts → PermissionGroup) */
-export interface PermDef { id: string; text: string; requires: string[] }
+export interface PermDef { id: string; text: string; requires: string[]; api?: boolean }
 export interface PermApp { name: string; permissions: PermDef[] }
 export interface PermArea { name: string; apps: PermApp[] }
-export interface PermGroup { module: string; name: string; permissions: { id: string; text: string }[]; areas: PermArea[] }
+export interface PermGroup { module: string; name: string; permissions: { id: string; text: string; api?: boolean }[]; areas: PermArea[] }
+
+/** Katalog der Basis auf die Rechte beschränken, die ein API-Schlüssel bekommen darf (api: true, z. B. Massenupload der Hilfe) */
+export function nurApiRechte(g: PermGroup): PermGroup | null {
+  const areas = g.areas.map((a) => ({ ...a, apps: a.apps.map((x) => ({ ...x, permissions: x.permissions.filter((p) => p.api) })).filter((x) => x.permissions.length) }))
+    .filter((a) => a.apps.length);
+  return areas.length ? { ...g, permissions: g.permissions.filter((p) => p.api), areas } : null;
+}
 
 interface Props {
   catalog: PermGroup[];

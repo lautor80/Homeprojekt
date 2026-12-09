@@ -15,6 +15,8 @@ export interface PermissionDef {
    * gilt automatisch als Voraussetzung jeder anderen Aktivität dieses Objekts.
    */
   requires?: string[];
+  /** Kernrecht, das auch an einen API-Schlüssel der Basis vergeben werden darf (Pfade: auth.ts KERN_API_PFADE) */
+  api?: boolean;
 }
 
 /** Eine App mit ihren Berechtigungen (Zeile in der Rollenpflege) */
@@ -45,7 +47,7 @@ export const corePermissions: PermissionDef[] = [
   { id: 'core.roles:edit', text: 'Rollen anlegen und ändern, auch in der Rollenmatrix', area: 'Benutzer und Rechte', app: 'Rollen und Rollenmatrix' },
   { id: 'core.settings:edit', text: 'Systemeinstellungen ändern (Kapitel „Portal“ der Einstellungen) und die Zugänge und Ablageregeln der Schnittstellen pflegen', area: 'Einstellungen', app: 'Einstellungen' },
   { id: 'core.funktionen:edit', text: 'Funktionen des Portals ein- und ausschalten: Anwendungen, Bereiche, Apps und einzelne Funktionen – abgeschaltet heißt für alle Benutzer nicht mehr sichtbar und nicht mehr nutzbar', area: 'Einstellungen', app: 'Funktionen' },
-  { id: 'core.hilfe:edit', text: 'Hilfe und Neuigkeiten pflegen: Erklärvideos hochladen und den Apps zuordnen, eigene Neuigkeiten schreiben, automatisch erkannte neue Apps beschreiben oder ausblenden (ansehen darf beides jeder Angemeldete)', area: 'Einstellungen', app: 'Hilfe und Neuigkeiten' },
+  { id: 'core.hilfe:edit', text: 'Hilfe und Neuigkeiten pflegen: Erklärvideos hochladen und den Apps zuordnen, eigene Neuigkeiten schreiben, automatisch erkannte neue Apps beschreiben oder ausblenden (ansehen darf beides jeder Angemeldete)', area: 'Einstellungen', app: 'Hilfe und Neuigkeiten', api: true },
   { id: 'core.apikeys:display', text: 'Schnittstellen: API-Schlüssel anzeigen (Reiter „API-Schlüssel“; die Zugänge der übrigen Reiter gehören zum Recht „Systemeinstellungen ändern“)', area: 'Schnittstellen', app: 'Schnittstellen' },
   { id: 'core.apikeys:edit', text: 'Schnittstellen: API-Schlüssel anlegen, ändern und sperren', area: 'Schnittstellen', app: 'Schnittstellen' },
   { id: 'core.audit:display', text: 'Änderungsbelege durchsuchen – alle Objekte der Anwendungen, für die der Benutzer mindestens ein weiteres Recht hat; Belege anderer Anwendungen bleiben verborgen', area: 'Protokolle', app: 'Änderungsbelege' },
