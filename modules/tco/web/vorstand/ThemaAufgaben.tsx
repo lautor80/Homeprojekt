@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Text,
   TextArea,
@@ -180,6 +181,7 @@ export function SchritteListe({ themaId, schritte, pflege, bis, onGeaendert }: {
 }) {
   const [dialog, setDialog] = useState<Schritt | 'neu' | null>(null);
   const [vorlage, setVorlage] = useState(false);
+  const [alsCl, setAlsCl] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [frage, setFrage] = useState<{ titel: string; text: string; danger?: boolean; tun: () => Promise<unknown> } | null>(null);
@@ -245,8 +247,12 @@ export function SchritteListe({ themaId, schritte, pflege, bis, onGeaendert }: {
         <div className="portal-vs__thema-knoepfe">
           <Button design="Transparent" icon="add" onClick={() => setDialog('neu')}>Schritt</Button>
           <Button design="Transparent" icon="activities" onClick={() => setVorlage(true)}>Aus Checkliste übernehmen</Button>
+          {schritte.some((s) => s.status !== 'ENTFAELLT') && (
+            <Button design="Transparent" icon="save" tooltip="Die Schritte als neue Checkliste speichern – zum Wiederverwenden, z. B. im nächsten Jahr" onClick={() => setAlsCl(true)}>Als Checkliste speichern</Button>
+          )}
         </div>
       )}
+      {alsCl && <AlsChecklisteDialog themaId={themaId} bis={bis} anzahl={schritte.filter((s) => s.status !== 'ENTFAELLT').length} onClose={() => setAlsCl(false)} />}
       {dialog && <SchrittDialog ziel={{ thema: themaId }} schritt={dialog === 'neu' ? null : dialog} onClose={() => setDialog(null)} onFertig={() => { setDialog(null); onGeaendert(); }} />}
       {vorlage && <VorlageDialog themaId={themaId} bis={bis} onClose={() => setVorlage(false)} onFertig={() => { setVorlage(false); onGeaendert(); }} />}
       <ConfirmDialog open={!!frage} title={frage?.titel ?? ''} text={frage?.text ?? ''} danger={frage?.danger} confirmText={frage?.danger ? 'Löschen' : 'OK'}
@@ -408,6 +414,63 @@ export function VorlageDialog({ themaId, bis, onClose, onFertig }: { themaId: nu
           <Text className="portal-muted portal-vs__klein">
             Jeder Schritt ohne Unterschritte wird eine Aufgabe. Steht in der Vorlage ein Name aus Vorstand oder Helfern, wird er verantwortlich,
             sonst der Einreicher bzw. ein Externer mit dem Namen aus der Vorlage. Danach lässt sich alles anpassen.
+          </Text>
+        </FormGrid>
+      )}
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- Dialog: Schritte als Checkliste speichern
+
+/**
+ * Gegenrichtung zu „Aus Checkliste übernehmen“: die Schritte des Themas (ohne „entfällt“) werden eine neue Checkliste.
+ * Termine relativ zu „spätestens bis“ (x Tage vorher), Verantwortliche wahlweise mit Namen; danach in der App Checklisten anpassen.
+ */
+export function AlsChecklisteDialog({ themaId, bis, anzahl, onClose }: { themaId: number; bis: string; anzahl: number; onClose: () => void }) {
+  const [info, setInfo] = useState<{ kategorien: { id: number; name: string }[]; checkliste_anlegen: boolean } | null>(null);
+  const [f, setF] = useState({ titel: '', kategorie_id: null as number | null, verantwortliche: true });
+  const navigate = useNavigate();
+  const [fertig, setFertig] = useState<{ id: number; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  useEffect(() => {
+    api.get<{ kategorien: { id: number; name: string }[]; checkliste_anlegen: boolean }>(`${VS}/vorlagen`).then(setInfo).catch((e) => setFehler(e.message));
+  }, []);
+  async function speichern() {
+    setBusy(true); setFehler(null);
+    try {
+      const r = await api.post<{ id: number; text: string }>(`${VS}/themen/${themaId}/als-checkliste`, { titel: f.titel.trim() || null, kategorie_id: f.kategorie_id, verantwortliche: f.verantwortliche });
+      toast(r.text); setFertig(r);
+    } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <Dialog open headerText="Schritte als Checkliste speichern" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
+            footer={<FussLeiste endContent={fertig ? <>
+              <Button design="Emphasized" icon="activities" onClick={() => navigate('/tco/checklisten')}>Zu den Checklisten</Button>
+              <Button onClick={onClose}>Schließen</Button>
+            </> : <>
+              <Button design="Emphasized" disabled={busy || !info?.checkliste_anlegen} onClick={speichern}>Checkliste anlegen</Button>
+              <Button onClick={onClose}>Abbrechen</Button>
+            </>} />}>
+      {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
+      {fertig ? <MessageStrip design="Positive" hideCloseButton>{fertig.text} Sie steht jetzt auch unter „Aus Checkliste übernehmen“ zur Wahl.</MessageStrip>
+        : !info ? <BusyIndicator active /> : (
+        <FormGrid columns={1}>
+          {!info.checkliste_anlegen && <MessageStrip design="Critical" hideCloseButton>Zum Anlegen einer Checkliste fehlt das Recht „Checklisten pflegen“.</MessageStrip>}
+          <FieldBox label="Titel der Checkliste">
+            <Input value={f.titel} maxlength={200} placeholder="wie das Thema" style={{ width: '100%' }} onInput={(e) => setF({ ...f, titel: e.target.value })} />
+          </FieldBox>
+          <FieldBox label="Kategorie">
+            <Select accessibleName="Kategorie" onChange={(e) => setF({ ...f, kategorie_id: Number((e.detail.selectedOption as HTMLElement).dataset.id) || null })}>
+              <Option data-id="" selected={!f.kategorie_id}>– keine –</Option>
+              {info.kategorien.map((k) => <Option key={k.id} data-id={k.id} selected={f.kategorie_id === k.id}>{k.name}</Option>)}
+            </Select>
+          </FieldBox>
+          <CheckBox text="Verantwortliche mit Namen übernehmen" checked={f.verantwortliche} onChange={(e) => setF({ ...f, verantwortliche: e.target.checked })} />
+          <Text className="portal-muted portal-vs__klein">
+            {anzahl} Schritt{anzahl === 1 ? '' : 'e'} (ohne „entfällt“) werden übernommen. Termine werden relativ zu „spätestens bis“ ({dat(bis)}) gespeichert,
+            z. B. „14 Tage vorher“ – beim nächsten Thema rechnen sie sich von dessen Zieldatum. Status und Verlauf kommen nicht mit.
           </Text>
         </FormGrid>
       )}

@@ -22,9 +22,10 @@ import { sitzungNr } from './regeln.js';
 import { systemEintrag, type Wer } from './anmerkungen.js';
 import {
   aenderungText, ART_TEXT, aufgabeLink, istOffen, linkBis, neuerToken, personZumNamen, SCHRITTE_MAX, schrittFrist, statusErlaubt, STATUS_TEXT,
-  vorlageFaellig, type SchrittArt, type SchrittFrist, type SchrittStatus,
+  vorlageFaellig, vorlageTageVor, type SchrittArt, type SchrittFrist, type SchrittStatus,
 } from './schritte-regeln.js';
 import { heute as tagHeute } from '../../../../server/src/datum.js';
+import { checklisteAnlegen, schrittAnlegen as clSchrittAnlegen } from '../checklisten/logik.js';
 
 export interface SchrittAnlage { id: number; dateiname: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null }
 export interface Schritt {
@@ -365,6 +366,32 @@ export async function vorlageUebernehmen(tx: Db, themaId: number, checklisteId: 
   }
   await systemEintrag(tx, themaId, `${schritte.length} Schritt${schritte.length === 1 ? '' : 'e'} aus der Checkliste „${c.titel}“ übernommen (Zieldatum ${dat(zieldatum)})`, z);
   return schritte.length;
+}
+
+/**
+ * Gegenrichtung zu vorlageUebernehmen: die Schritte eines Themas (ohne „entfällt“) als neue Checkliste speichern – zum
+ * Wiederverwenden, z. B. für die Eventplanung im nächsten Jahr. Termine werden relativ zu „spätestens bis“ des Themas
+ * („x Tage vorher“), Verantwortliche wahlweise mit Namen übernommen. Die Checkliste lässt sich danach in der App Checklisten anpassen.
+ */
+export async function alsChecklisteSpeichern(tx: Db, themaId: number, e: { titel?: string | null; kategorie_id?: number | null; verantwortliche: boolean },
+  z: Zugriff): Promise<{ id: number; titel: string; schritte: number }> {
+  const t = await themaFuerSchritte(tx, themaId, z, { auchAbgeschlossen: true });
+  const schritte = await tx`select titel, beschreibung, verantwortlich, faellig::text as faellig from tco.vs_schritte
+                             where thema_id = ${themaId} and status <> 'ENTFAELLT' order by pos, id`;
+  if (!schritte.length) throw new BusinessError('Das Thema hat noch keine Schritte.');
+  const titel = (e.titel ?? '').trim() || (t.titel as string);
+  const id = await checklisteAnlegen(tx, {
+    titel, kategorie_id: e.kategorie_id ?? null, verantwortlich: e.verantwortliche ? (t.einreicher as string) : null,
+    beschreibung: `Aus dem Thema „${t.titel as string}“ übernommen. Termine relativ zum Zieldatum (beim Thema: „spätestens bis“ ${dat(t.bis as string)}).`,
+  }, z.name);
+  for (const s of schritte) {
+    await clSchrittAnlegen(tx, id, {
+      titel: s.titel as string, beschreibung: (s.beschreibung as string) ?? null, verantwortlich: e.verantwortliche ? (s.verantwortlich as string) : null,
+      tage_vor: vorlageTageVor((s.faellig as string) ?? null, t.bis as string),
+    }, z.name);
+  }
+  await systemEintrag(tx, themaId, `${schritte.length} Schritt${schritte.length === 1 ? '' : 'e'} als Checkliste „${titel}“ gespeichert`, z);
+  return { id, titel, schritte: schritte.length };
 }
 
 /**

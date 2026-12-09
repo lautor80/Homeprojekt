@@ -110,6 +110,15 @@ export function personZumNamen<T extends { name: string }>(name: string | null |
 export const vorlageFaellig = (s: { tage_vor: number | null; faellig: string | null }, ziel: string): string | null => faelligAm(s, ziel);
 
 /**
+ * Gegenrichtung (Schritte eines Themas als Checkliste speichern): Termin → Tage vor dem Zieldatum (negativ = danach),
+ * so dass vorlageFaellig daraus beim nächsten Thema wieder den passenden Termin rechnet; ohne Termin keine Angabe.
+ */
+export function vorlageTageVor(faellig: string | null, ziel: string): number | null {
+  if (!faellig) return null;
+  return Math.round((Date.parse(`${ziel}T12:00:00Z`) - Date.parse(`${faellig}T12:00:00Z`)) / 86_400_000);
+}
+
+/**
  * Sichtbarkeit einer Anmerkung für einen Helfer: nur geteilte – und nur zu seinen Schritten oder zum Thema allgemein.
  * Der Vorstand sieht alles.
  */

@@ -13,10 +13,12 @@ import { mailtextFuellen } from '../mailtexte.js';
 import { DB, vereinLesen, type Db } from '../verein.js';
 import { anmerkungAnlegen, anmerkungenLesen, type Wer } from './anmerkungen.js';
 import { P_VS } from './logik.js';
+import { P_CL } from '../checklisten/routes.js';
+import { kategorienLesen } from '../checklisten/logik.js';
 import { meinMitglied } from './routen-basis.js';
 import {
   erinnerungFaellig, linkErneuern, mailDaten, meinSchritt, mitgliederSuchen, personenLesen, schrittAendern, schrittAnlegen, schritteLesen, schrittLoeschen,
-  schrittZumToken, statusSetzen, themaFuerHelfer, themaFuerSchritte, themaFuerTop, vorlagenLesen, vorlageUebernehmen, type Anlass, type Zugriff,
+  schrittZumToken, statusSetzen, themaFuerHelfer, themaFuerSchritte, themaFuerTop, vorlagenLesen, vorlageUebernehmen, alsChecklisteSpeichern, type Anlass, type Zugriff,
 } from './schritte.js';
 import { linkZustand, STATUS_TEXT, type SchrittStatus } from './schritte-regeln.js';
 import { themaAnlageAnlegen } from './themen.js';
@@ -141,7 +143,10 @@ export async function schritteRoutes(app: FastifyInstance) {
     const q = z.object({ q: z.string().max(100).default('') }).parse(req.query);
     return { personen: await mitgliederSuchen(DB, q.q) };
   });
-  app.get('/vorstand/vorlagen', lesen, async () => ({ vorlagen: await vorlagenLesen(DB) }));
+  app.get('/vorstand/vorlagen', lesen, async (req) => ({
+    vorlagen: await vorlagenLesen(DB), kategorien: (await kategorienLesen(DB)).filter((k) => k.aktiv !== false).map((k) => ({ id: k.id, name: k.name })),
+    /** Schritte eines Themas als Checkliste speichern */ checkliste_anlegen: can(req, P_CL.edit),
+  }));
 
   // ------------------------------------------------------------ Schritte verwalten (Einreicher oder Pflege)
   app.post('/vorstand/themen/:id/schritte', lesen, async (req) => {
@@ -222,6 +227,15 @@ export async function schritteRoutes(app: FastifyInstance) {
       m = await schrittMails(ids, 'ZUGEWIESEN', zugriff(req), req.log);
     }
     return { anzahl: n, text: [`${n} Schritt${n === 1 ? '' : 'e'} übernommen.`, mailText(m)].filter(Boolean).join(' ') };
+  });
+
+  /** Gegenrichtung: Schritte des Themas als neue Checkliste speichern (zusätzlich Recht „Checklisten pflegen“) */
+  app.post('/vorstand/themen/:id/als-checkliste', lesen, async (req) => {
+    const { id } = pId.parse(req.params);
+    if (!can(req, P_CL.edit)) throw new BusinessError('Zum Anlegen einer Checkliste fehlt das Recht „Checklisten pflegen“.', 403);
+    const b = z.object({ titel: z.string().trim().max(200).nullish(), kategorie_id: nr.nullish(), verantwortliche: z.boolean().default(true) }).parse(req.body);
+    const r = await change(req, (tx) => alsChecklisteSpeichern(tx, id, b, zugriff(req)), { action: 'VS_SCHRITT' });
+    return { ...r, text: `Checkliste „${r.titel}“ mit ${r.schritte} Schritt${r.schritte === 1 ? '' : 'en'} angelegt.` };
   });
 
   // ------------------------------------------------------------ Meine Aufgaben (Helfer und Vorstand, nur eigene Schritte)

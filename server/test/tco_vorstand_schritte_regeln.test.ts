@@ -88,3 +88,13 @@ test('Bezüge: Rücknahme streicht, Korrekturen werden gesammelt', () => {
   assert.deepEqual([...b.zurueckgenommen], [2]);
   assert.deepEqual(b.korrekturen.get(1), [2, 3]);
 });
+
+test('Als Checkliste speichern: Termin → Tage vor dem Zieldatum, und zurück derselbe Termin', async () => {
+  const { vorlageTageVor, vorlageFaellig } = await import('../../modules/tco/server/vorstand/schritte-regeln.js');
+  assert.equal(vorlageTageVor(null, '2027-02-25'), null);
+  assert.equal(vorlageTageVor('2027-02-11', '2027-02-25'), 14);
+  assert.equal(vorlageTageVor('2027-02-25', '2027-02-25'), 0);
+  assert.equal(vorlageTageVor('2027-03-04', '2027-02-25'), -7, 'nach dem Zieldatum');
+  assert.equal(vorlageTageVor('2027-04-01', '2027-03-01'), -31, 'über die Zeitumstellung');
+  assert.equal(vorlageFaellig({ tage_vor: vorlageTageVor('2027-01-31', '2027-02-25'), faellig: null }, '2028-02-25'), '2028-01-31');
+});
