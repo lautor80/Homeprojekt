@@ -131,3 +131,33 @@ test('Privat, Teilen, Ändern durch andere, Löschen', async () => {
   assert.equal((await pf('DELETE', `${C}/${meins}`)).status, 200);
   assert.equal((await pf('GET', `${C}/${meins}`)).status, 404);
 });
+
+test('Drilldown (B2): Zeitraum eines Eigenen Werts nach Merkmal, Mindestgruppe, Rechte', async () => {
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, geschlecht, eintritt) values
+    ('CK-03', 'Clara', 'Cockpit', 'W', '2094-03-02'), ('CK-04', 'Conny', 'Cockpit', 'W', '2094-03-05'), ('CK-05', 'Cleo', 'Cockpit', 'W', '2094-03-09'),
+    ('CK-06', 'Chris', 'Cockpit', 'M', '2094-03-20')`;
+  const ew = {
+    quelle: 'mitglieder', kennzahlen: [{ id: 'k1', name: 'Eintritte', funktion: 'ANZAHL', feld: null, filter: [], einheit: 'Personen', stellen: 0 }],
+    filter: [], zeitraum: { art: 'JAHR', stichtag: 'JAHRESENDE' }, gruppierung: { art: 'ZEIT', einheit: 'MONAT' }, berechnet: [],
+    ausgabe: { art: 'DIAGRAMM', diagramm: 'SAEULEN', reihen: [], linien: [], anteil: false, summe: true, ampel: [] },
+  };
+  let r = await admin('POST', '/api/m/tco/werte/definitionen', { name: 'Eintritte je Monat', definition: ew });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const key = `EW_${r.body.id}`;
+  r = await admin('POST', `${C}/aufschluesseln`, { schluessel: key, jahr: 2094, kategorie: 'Mär', feld: 'geschlecht' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.titel, 'Eintritte je Monat · Mär 2094');
+  assert.equal(r.body.feld, 'geschlecht');
+  assert.ok(r.body.felder.some((f: { ref: string }) => f.ref === 'geschlecht'));
+  assert.equal(r.body.tabelle.kopf[0], 'Geschlecht');
+  const zeilen = Object.fromEntries(r.body.tabelle.zeilen.map((z: string[]) => [z[0], z[1]]));
+  assert.equal(zeilen.W, '3', JSON.stringify(r.body.tabelle));
+  assert.ok(!('M' in zeilen), 'nur 1 Mann im März – unter der Mindestgruppe nicht einzeln');
+  assert.equal(r.body.personenbezogen, true);
+  r = await admin('POST', `${C}/aufschluesseln`, { schluessel: key, jahr: 2094, kategorie: 'Xyz' });
+  assert.equal(r.status, 400);
+  assert.equal((await admin('POST', `${C}/aufschluesseln`, { schluessel: 'MTG_KOMBI', jahr: 2094, kategorie: 'Mär' })).status, 400);
+  // ohne Leserecht der Quelle (Mitglieder): 403
+  const ohne = await benutzer('ckdrill', ['tco.cockpit:display']);
+  assert.equal((await ohne('POST', `${C}/aufschluesseln`, { schluessel: key, jahr: 2094, kategorie: 'Mär' })).status, 403);
+});

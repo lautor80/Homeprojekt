@@ -21,6 +21,7 @@ import { AuswahlBox } from '../components/AuswahlBox';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { heute } from '@core/datum';
 import { DIALOG_BREITE } from '../geraet';
+import { csvHerunterladen } from '../csv';
 
 interface User {
   id: string;
@@ -235,11 +236,7 @@ export function UsersPage() {
                     <Button icon="download" onClick={() => {
                       const zeilen = [['Adressnummer', 'Name', 'Anmeldename', 'E-Mail', 'Startkennwort', 'Hinweis'],
                         ...mg.angelegt.map((a) => [a.adrnr, a.name, a.username, a.email ?? '', a.startkennwort ?? '', a.hinweis])];
-                      const csv = zeilen.map((z) => z.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n');
-                      const a = document.createElement('a');
-                      a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
-                      a.download = `startkennwoerter_${heute()}.csv`;
-                      a.click();
+                      csvHerunterladen(`startkennwoerter_${heute()}.csv`, zeilen);
                     }}>Liste mit Startkennwörtern herunterladen</Button>
                   )}
                   <Button design="Emphasized" onClick={() => setMg(null)}>Schließen</Button>

@@ -65,3 +65,40 @@ test('Standard-Cockpit „Verein“ (B4): Bereiche der Vereinsübersicht nach Re
   assert.deepEqual(jugend.map((b) => b.schluessel), ['JUG_MITGL', 'JUG_TRAINING']);
   assert.deepEqual(standardBausteine(() => false), []);
 });
+
+test('Drilldown (B2): Zeiträume und abgeleitete Definition', async () => {
+  const { periodenAnfang, periodenEnde, aufschluesselnDefinition, merkmale } = await import('../../modules/tco/server/werte/aufschluesseln.js');
+  assert.equal(periodenAnfang('2026-03'), '2026-03-01');
+  assert.equal(periodenEnde('2026-02'), '2026-02-28');
+  assert.equal(periodenAnfang('2026-Q2'), '2026-04-01');
+  assert.equal(periodenEnde('2026-Q4'), '2026-12-31');
+  assert.equal(periodenEnde('2024'), '2024-12-31');
+  const q = {
+    tabelle: 'mitglieder', name: 'Mitglieder', beschreibung: '', freigegeben: true, leserecht: null, person: 'adrnr', zeitfeld: 'eintritt', bisfeld: 'austritt',
+    spalten: [
+      { name: 'adrnr', typ: 'TEXT', text: 'Adressnummer', gesperrt: false, immerGesperrt: false },
+      { name: 'ort', typ: 'TEXT', text: 'Ort', gesperrt: false, immerGesperrt: false },
+      { name: 'geschlecht', typ: 'TEXT', text: 'Geschlecht', gesperrt: false, immerGesperrt: false },
+      { name: 'iban', typ: 'TEXT', text: 'IBAN', gesperrt: true, immerGesperrt: true },
+      { name: 'eintritt', typ: 'DATUM', text: 'Eintritt', gesperrt: false, immerGesperrt: false },
+    ],
+    verknuepfungen: [], bekannt: true,
+  } as never;
+  assert.deepEqual(merkmale(q).map((f: { ref: string }) => f.ref), ['ort', 'geschlecht'], 'ohne Person, ohne Gesperrtes; bekannte Merkmale zuerst');
+  const d = {
+    quelle: 'mitglieder', kennzahlen: [{ id: 'k1', name: 'Eintritte', funktion: 'ANZAHL', feld: null, filter: [], einheit: '', stellen: 0 }], filter: [],
+    zeitraum: { art: 'JAHR', feld: null, bisFeld: null, stichtag: 'JAHRESENDE', datum: null }, gruppierung: { art: 'ZEIT', feld: null, einheit: 'MONAT' },
+    berechnet: [{ id: 'b1', name: 'Kum', formel: 'KUMULIERT(k1)', einheit: '', stellen: 0 }, { id: 'b2', name: 'Doppelt', formel: 'k1*2', einheit: '', stellen: 0 }],
+    ausgabe: { art: 'DIAGRAMM', diagramm: 'SAEULEN', reihen: [], linien: [], anteil: false, summe: true, ampel: [] },
+  } as never;
+  const fl = aufschluesselnDefinition(d, q, { key: '2026-03' }, 'geschlecht');
+  assert.deepEqual(fl.gruppierung, { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' });
+  assert.equal(fl.zeitraum.art, 'ALLE');
+  assert.deepEqual(fl.filter, [{ feld: 'eintritt', op: '>=', wert: '01.03.2026' }, { feld: 'eintritt', op: '<=', wert: '31.03.2026' }]);
+  assert.deepEqual(fl.berechnet.map((b: { id: string }) => b.id), ['b2'], 'Kumuliert/Vorjahr entfallen');
+  assert.equal(fl.ausgabe.art, 'TABELLE');
+  const best = aufschluesselnDefinition({ ...(d as object), zeitraum: { art: 'STICHTAG', stichtag: 'JAHRESENDE' } } as never, q, { key: '2026-Q1' }, 'ort');
+  assert.deepEqual([best.zeitraum.art, best.zeitraum.stichtag, best.zeitraum.datum], ['STICHTAG', 'DATUM', '31.03.2026']);
+  assert.deepEqual(best.filter, []);
+  assert.throws(() => aufschluesselnDefinition({ ...(d as object), gruppierung: { art: 'KEINE', einheit: 'MONAT' } } as never, q, { key: '2026-01' }, 'ort'), /je Monat/);
+});

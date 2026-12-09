@@ -18,6 +18,8 @@ import { useGemerkt } from '../dashboard/merken';
 import type { Kpi } from '../dashboard/typen';
 import { FolienDiagramm } from '../folien/FolienDiagramm';
 import type { KatalogEintrag, VorschauDiagramm, VorschauKpi } from '../folien/folien';
+import { csvHerunterladen } from '@core/csv';
+import { aufschluesselbar, diagrammTabelle, DrillDialog } from './DrillDialog';
 import '../dashboard/dashboard.css';
 import './cockpit.css';
 
@@ -77,17 +79,30 @@ function useInhalte(bausteine: Baustein[], jahr: number) {
 }
 
 /** Diagramm in der gemessenen Breite (eigene Komponente, damit die Messung beim ersten Zeichnen am Element hängt) */
-function DiagrammBaustein({ d }: { d: VorschauDiagramm }) {
+function DiagrammBaustein({ d, schluessel, jahr }: { d: VorschauDiagramm; schluessel: string; jahr: number }) {
   const [ref, breite] = useBreite();
+  const [drill, setDrill] = useState(false);
   return (
     <div ref={ref} className="portal-ck__diagramm">
-      {breite > 0 && <FolienDiagramm d={d} breite={breite} hoehe={Math.max(220, Math.min(340, Math.round(breite * 0.55)))} />}
+      {/* Drilldown (B2): Werte als Tabelle, Export, Sprung in die App; bei Auswertungen Zeitraum nach Merkmal aufschlüsseln */}
+      <div className="portal-ck__knoepfe">
+        <Button design="Transparent" icon={aufschluesselbar(schluessel) ? 'drill-down' : 'table-view'} tooltip={aufschluesselbar(schluessel) ? 'Werte und Aufschlüsselung' : 'Werte als Tabelle'}
+                onClick={() => setDrill(true)} />
+        <Button design="Transparent" icon="excel-attachment" tooltip="Als Excel (CSV)" onClick={() => csvHerunterladen(`${d.titel} ${jahr}`, diagrammTabelle(d))} />
+      </div>
+      {breite > 0 && (
+        <div className="portal-ck__klick" role="button" tabIndex={0} aria-label={`${d.titel}: Werte anzeigen`}
+             onClick={() => setDrill(true)} onKeyDown={(e) => { if (e.key === 'Enter') setDrill(true); }}>
+          <FolienDiagramm d={d} breite={breite} hoehe={Math.max(220, Math.min(340, Math.round(breite * 0.55)))} />
+        </div>
+      )}
+      {drill && <DrillDialog schluessel={schluessel} d={d} jahr={jahr} onClose={() => setDrill(false)} />}
     </div>
   );
 }
 
 /** Inhalt eines Bausteins: Kachel (mit Sprung in die App), Diagramm in gemessener Breite oder Tabelle (Handy: Karten) */
-function BausteinInhalt({ b, inhalt }: { b: Baustein; inhalt?: Inhalt }) {
+function BausteinInhalt({ b, inhalt, jahr }: { b: Baustein; inhalt?: Inhalt; jahr: number }) {
   const can = useCan();
   const navigate = useNavigate();
   if (!inhalt) return <div className="portal-ck__laedt"><BusyIndicator active size="S" /></div>;
@@ -97,14 +112,17 @@ function BausteinInhalt({ b, inhalt }: { b: Baustein; inhalt?: Inhalt }) {
     const ziel = z && can(z.recht) ? z : undefined;
     return <KpiTile kpi={kpiAus(inhalt.kpi)} app={ziel?.app} onPress={ziel ? () => navigate(ziel.pfad) : undefined} />;
   }
-  if (inhalt.diagramm) return <DiagrammBaustein d={inhalt.diagramm} />;
+  if (inhalt.diagramm) return <DiagrammBaustein d={inhalt.diagramm} schluessel={b.schluessel} jahr={jahr} />;
   if (inhalt.tabelle) {
     const t = inhalt.tabelle;
     const columns = t.kopf.map((k, i) => ({ Header: k, accessor: `s${i}`, hAlign: i ? 'End' as const : undefined }));
     const data = t.zeilen.map((z) => Object.fromEntries(z.map((w, i) => [`s${i}`, w])));
     return (
       <div className="portal-ck__tabelle">
-        <div className="portal-ck__titel">{t.titel}</div>
+        <div className="portal-ck__tabkopf">
+          <span className="portal-ck__titel">{t.titel}</span>
+          <Button design="Transparent" icon="excel-attachment" tooltip="Als Excel (CSV)" onClick={() => csvHerunterladen(`${t.titel} ${jahr}`, [t.kopf, ...t.zeilen])} />
+        </div>
         <ResponsiveTable columns={columns} data={data} ansicht={false} visibleRows={Math.min(12, Math.max(3, data.length))} />
       </div>
     );
@@ -285,7 +303,7 @@ export function Cockpits() {
                   <Button design="Transparent" icon="navigation-right-arrow" tooltip="Nach hinten" disabled={i === bausteine.length - 1} onClick={() => schieben(i, i + 1)} />
                   <Button design="Transparent" icon="decline" tooltip="Entfernen" onClick={() => setB(bausteine.filter((x) => x.id !== b.id))} />
                 </div>
-                <BausteinInhalt b={b} inhalt={inhalte[b.id]} />
+                <BausteinInhalt b={b} inhalt={inhalte[b.id]} jahr={jahr} />
               </div>
             ))}
           </div>
@@ -322,7 +340,7 @@ export function Cockpits() {
           {!aktiv.bausteine.length && <div className="portal-empty">Dieses Cockpit hat noch keine Bausteine.</div>}
           <div className="portal-ck__raster">
             {aktiv.bausteine.map((b) => (
-              <div key={b.id} className={`portal-ck__baustein portal-ck__baustein--b${b.breite}`}><BausteinInhalt b={b} inhalt={inhalte[b.id]} /></div>
+              <div key={b.id} className={`portal-ck__baustein portal-ck__baustein--b${b.breite}`}><BausteinInhalt b={b} inhalt={inhalte[b.id]} jahr={jahr} /></div>
             ))}
           </div>
           <Text className="portal-muted portal-small">
