@@ -1,4 +1,4 @@
-import type { FunktionDef } from '../../../server/src/funktionsschalter.js';
+import type { AppZeitraum, FunktionDef } from '../../../server/src/funktionsschalter.js';
 
 /**
  * Einzelne abschaltbare Funktionen des Vereinsmoduls (#232, F1; Administration → Einstellungen → Funktionen).
@@ -278,5 +278,16 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
     id: 'tco.kiverbrauch.abruf', app: 'Claude-Verbrauch', text: 'Täglicher Abruf',
     beschreibung: 'Der Job „Claude-Verbrauch abrufen“ holt den Verbrauch von TC Oberthal jede Nacht von Anthropic. Abgeschaltet nur noch von Hand („Jetzt abrufen“).',
     hinweis: 'Den ganzen Claude-Verbrauch von TC Oberthal schaltet die App „Claude-Verbrauch“ ab.',
+  },
+];
+
+/**
+ * Apps, die es nur in einem Zeitraum des Jahres gibt (Standard – änderbar unter Administration → Einstellungen → Funktionen).
+ * Außerhalb sind sie für alle aus wie mit dem Schalter; die Verwaltung (z. B. Anmeldematrix) ist eine eigene App und bleibt.
+ */
+export const TCO_ZEITRAEUME: AppZeitraum[] = [
+  {
+    app: 'Mannschaftsmeldung', von: '11-01', bis: '12-12',
+    grund: 'Die Mannschaftsmeldung für die nächste Saison läuft jedes Jahr im November bis Mitte Dezember; der Sportwart pflegt die Anmeldematrix ganzjährig.',
   },
 ];

@@ -6,7 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import type { PermissionDef } from './permissions.js';
 import type { SensitiveFieldDef } from './schutz.js';
 import type { Tx } from './db.js';
-import type { FunktionDef } from './funktionsschalter.js';
+import type { AppZeitraum, FunktionDef } from './funktionsschalter.js';
 
 export interface AuditObjectDef {
   type: string;
@@ -107,6 +107,11 @@ export interface ServerModule {
    * Ids mit Präfix „<modul>.“. Siehe server/src/funktionsschalter.ts.
    */
   funktionen?: FunktionDef[];
+  /**
+   * Apps, die es nur in einem Zeitraum des Jahres gibt (z. B. Mannschaftsmeldung 01.11.–12.12.) – Standard des Moduls,
+   * änderbar unter Administration → Einstellungen → Funktionen. Außerhalb wirkt das wie der Schalter „Aus“.
+   */
+  zeitraeume?: AppZeitraum[];
   /**
    * Jobs des Moduls (Administration → System → Jobs): Funktionen, die nach Plan oder von Hand als Lauf mit eigenem
    * Protokoll ausgeführt werden. Ids mit Präfix „<modul>.“. Siehe server/src/job-typen.ts.

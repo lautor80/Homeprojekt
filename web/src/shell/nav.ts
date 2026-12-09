@@ -1,6 +1,6 @@
 import type { NavEntry } from '../platform';
 import type { WebModule } from '../platform';
-import { appId } from '../session';
+import { appId, type AusserhalbZeitraum } from '../session';
 import { coreNav } from './core';
 import { EINSTELLUNGEN_PFAD, kapitelGruppen } from '../einstellungen';
 import { SCHNITTSTELLEN_PFAD, schnittstellenSichtbar } from '../schnittstellen';
@@ -31,6 +31,27 @@ export function abgeschaltetePfade(modules: WebModule[], an: (id: string) => boo
   const blaetter = (entries: NavEntry[], modul: string): string[] =>
     entries.flatMap((e) => [...(e.path && !an(appId(modul, e.text)) ? [e.path] : []), ...blaetter(e.children ?? [], modul)]);
   return [...modules.flatMap((m) => blaetter(m.nav, m.id)), ...blaetter([coreNav.admin], 'core')];
+}
+
+/**
+ * Liegt die Seite in einer App, die gerade nur außerhalb ihres Zeitraums ist (z. B. Mannschaftsmeldung nur 01.11.–12.12.)?
+ * Dann Zeitraum und Name der App – die Seite nennt, ab wann es sie wieder gibt, statt „nicht gefunden“.
+ */
+export function pfadAusserhalbZeitraum(modules: WebModule[], pfad: string, zeitraum: Record<string, AusserhalbZeitraum> = {}): (AusserhalbZeitraum & { app: string }) | null {
+  const suchen = (entries: NavEntry[], modul: string): (AusserhalbZeitraum & { app: string }) | null => {
+    for (const e of entries) {
+      const z = e.path && zeitraum[appId(modul, e.text)];
+      if (z && pfadAbgeschaltet(pfad, [e.path!])) return { ...z, app: e.text };
+      const tiefer = suchen(e.children ?? [], modul);
+      if (tiefer) return tiefer;
+    }
+    return null;
+  };
+  for (const m of modules) {
+    const t = suchen(m.nav, m.id);
+    if (t) return t;
+  }
+  return null;
 }
 
 export const pfadAbgeschaltet = (pfad: string, aus: string[]): boolean => aus.some((p) => pfad === p || pfad.startsWith(`${p}/`));

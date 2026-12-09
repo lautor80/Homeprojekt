@@ -11,7 +11,8 @@ import { VersionenDialog } from './VersionenDialog';
 import { SeitenRahmen } from './SeitenRahmen';
 import { coreRoutes } from './core';
 import { useNavHinweise } from '../navhinweis';
-import { abgeschaltetePfade, navAufbauen, pfadAbgeschaltet } from './nav';
+import { abgeschaltetePfade, navAufbauen, pfadAbgeschaltet, pfadAusserhalbZeitraum } from './nav';
+import { tagAnzeige } from '../datum';
 import { ArbeitsvorratWaechter } from '../arbeitsvorrat';
 import { enabledModules } from '../modules';
 import type { NavEntry, RouteDef } from '../platform';
@@ -39,6 +40,13 @@ function NoAccess() {
 
 function NotFound() {
   return <IllustratedMessage name="PageNotFound" titleText="Seite nicht gefunden" />;
+}
+
+/** App, die es nur in einem Zeitraum des Jahres gibt (z. B. Mannschaftsmeldung) – statt „nicht gefunden“: wann wieder */
+function AusserhalbZeitraum({ app, von, bis, ab }: { app: string; von: string; bis: string; ab: string }) {
+  const wieder = new Date(`${ab}T12:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return <IllustratedMessage name="NoActivities" titleText={`„${app}“ ist zurzeit geschlossen`}
+                             subtitleText={`Die App gibt es jedes Jahr vom ${tagAnzeige(von)} bis ${tagAnzeige(bis)} – wieder ab ${wieder}.`} />;
 }
 
 /** Shell samt Hilfe und Neuigkeiten (Knopf „Hilfe“ der Apps, Glocke „Was ist neu“): sichtbar ist, was im Menü des Benutzers steht */
@@ -206,7 +214,8 @@ export function Shell() {
           <Routes>
             {routes.map((r) => {
               const C = r.component;
-              const el: ReactElement = pfadAbgeschaltet(r.path, ausPfade) ? <NotFound />
+              const zu = pfadAbgeschaltet(r.path, ausPfade) ? pfadAusserhalbZeitraum(modules, r.path, me.aus?.zeitraum) : null;
+              const el: ReactElement = zu ? <AusserhalbZeitraum {...zu} /> : pfadAbgeschaltet(r.path, ausPfade) ? <NotFound />
                 : can(r.permission) ? <><Nutzung pfad={r.path} /><SeitenRahmen><C /></SeitenRahmen></> : <NoAccess />;
               return <Route key={r.path} path={r.path} element={el} />;
             })}

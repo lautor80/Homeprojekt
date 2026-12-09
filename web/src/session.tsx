@@ -13,12 +13,20 @@ export interface Me {
   };
   permissions: string[];
   /** Funktionsschalter (#232, F1): was für alle abgeschaltet ist – Rechte und Knoten (Apps „a:<modul>:<App>“, Funktionen) */
-  aus?: { rechte: string[]; ids: string[] };
+  aus?: {
+    rechte: string[];
+    ids: string[];
+    /** Apps (Id), die nur aus sind, weil heute nicht in ihrem Zeitraum liegt: Zeitraum („MM-TT“) und wieder da ab (JJJJ-MM-TT) */
+    zeitraum?: Record<string, AusserhalbZeitraum>;
+  };
   modules: string[];
   settings: Record<string, unknown>;
   /** aktive Version: Uhrzeit (ISO) und Kurzkennung des Commits; leer bei lokalem Start */
   version?: { zeit: string | null; sha: string | null };
 }
+
+/** App außerhalb ihres Zeitraums im Jahr (Funktionsschalter mit Zeitraum, Administration → Einstellungen → Funktionen) */
+export interface AusserhalbZeitraum { von: string; bis: string; ab: string }
 
 export interface Session {
   me: Me;

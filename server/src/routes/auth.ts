@@ -118,7 +118,8 @@ export async function authRoutes(app: FastifyInstance) {
       },
       permissions: [...u.permissions],
       // Funktionsschalter (#232, F1): was für alle abgeschaltet ist – Rechte und Knoten (Apps, Funktionen)
-      aus: { rechte: [...schalterZustand().rechte], ids: [...schalterZustand().ids] },
+      // dazu Apps, die nur außerhalb ihres Zeitraums aus sind – die Seite nennt dann, ab wann es sie wieder gibt
+      aus: { rechte: [...schalterZustand().rechte], ids: [...schalterZustand().ids], zeitraum: Object.fromEntries(schalterZustand().ausserhalb ?? []) },
       modules: activeModuleIds(),
       settings: await getPublicSettings(),
       // aktive Version: Uhrzeit und Kennung des Commits, aus dem das laufende Image gebaut wurde (leer bei lokalem Start)

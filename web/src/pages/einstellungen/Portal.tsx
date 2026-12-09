@@ -3,7 +3,7 @@ import { Button, Input, MessageStrip, Option, Panel, Select, Switch, Text } from
 import { FussLeiste } from '../../components/DialogFuss';
 import { api } from '../../api';
 import { useLoad } from '../../components/useLoad';
-import { FieldBox, FormGrid, TextField } from '../../components/FormFields';
+import { FieldBox, FormGrid, TagFeld, TextField } from '../../components/FormFields';
 import { ChangeHistoryButton } from '../../components/ChangeHistory';
 import { useCan, useFunktion, useSession } from '../../session';
 import { enabledModules } from '../../modules';
@@ -15,7 +15,7 @@ import { AblageFlaeche } from '../../ablage';
 import { Nachladen } from '../../shell/SeitenRahmen';
 import { heute } from '../../datum';
 import {
-  SAISONS, SAISON_NAME, SAISON_VORGABE, auftritt, saisonEinstellung, tagAnzeige, tagAusEingabe, type SaisonEinstellung,
+  SAISONS, SAISON_NAME, SAISON_VORGABE, auftritt, saisonEinstellung, type SaisonEinstellung,
 } from '../../saison';
 import { dateiLesen } from '../../datei';
 
@@ -159,19 +159,6 @@ function PortalOberflaeche() {
       </Panel>
       {e.fuss('org.color')}
     </>
-  );
-}
-
-/** Tag „1.12.“ – gespeichert als MM-TT; ungültige Eingaben bleiben stehen und werden rot markiert */
-function TagFeld({ label, wert, onChange }: { label: string; wert: string; onChange: (t: string) => void }) {
-  const [text, setText] = useState(tagAnzeige(wert));
-  useEffect(() => { setText(tagAnzeige(wert)); }, [wert]);
-  const ok = tagAusEingabe(text) !== null;
-  return (
-    <FieldBox label={label}>
-      <Input value={text} placeholder="T.M." valueState={ok ? 'None' : 'Negative'} style={{ width: '100%' }}
-             onInput={(e) => { setText(e.target.value); const t = tagAusEingabe(e.target.value); if (t) onChange(t); }} />
-    </FieldBox>
   );
 }
 

@@ -2,7 +2,7 @@
  * Integrationstest Funktionsschalter (#232, F1; Administration → Einstellungen → Funktionen):
  * Verzeichnis, Abschalten von Funktion, App, Bereich und Anwendung, Wirkung auf Rechte (auch für den Administrator),
  * auf Routen und auf die Sitzung der Oberfläche, Folgen über vorausgesetzte Rechte, Schutz der Administration,
- * Änderungsbeleg, verwaiste Einträge.
+ * Änderungsbeleg, verwaiste Einträge. Zeitraum je App (z. B. Mannschaftsmeldung nur 01.11.–12.12.).
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,8 +16,8 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
-const { alleKnoten, baum, berechnen, folgen, routenSchluessel, schalterVergessen } = await import('../src/lib/funktionen.js');
-const { appAktiv, appId, bereichId, funktionAktiv, modulId, rechtAbgeschaltet } = await import('../src/funktionsschalter.js');
+const { alleKnoten, ausserhalbAm, baum, berechnen, folgen, routenSchluessel, schalterLaden, schalterVergessen, zeitraeumeWirksam } = await import('../src/lib/funktionen.js');
+const { appAktiv, appId, bereichId, funktionAktiv, imZeitraum, modulId, naechsterBeginn, rechtAbgeschaltet, tagImJahrGueltig, zeitraumText } = await import('../src/funktionsschalter.js');
 const { hasPermission } = await import('../src/permissions.js');
 
 interface Knoten { id: string; art: string; text: string; fest?: string; aktiv: boolean; wirksam: boolean; folgen: string[]; betroffen?: string; kinder: Knoten[] }
@@ -42,12 +42,15 @@ const knoten = async (id: string) => {
 const ich = async () => (await call('GET', '/api/auth/me')).body as { permissions: string[]; aus: { rechte: string[]; ids: string[] } };
 
 const EP3 = 'tco.halle.ep3import';
+const MM = 'a:tco:Mannschaftsmeldung';
 const ABGLEICH = '/api/m/tco/halle/import/abgleich';
 
 before(async () => {
   await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
                     drop table if exists public.schema_migrations;`);
   await migrate(activeModules(), () => {});
+  // Mannschaftsmeldung gibt es nur 01.11.–12.12. – für die übrigen Tests ganzjährig, damit sie an jedem Tag gleich laufen
+  await sql`insert into core.funktionen (id, zeitraum_gesetzt) values (${MM}, true)`;
   app = await buildApp({ logger: false });
   await call('POST', '/api/setup', { orgName: 'Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
 });
@@ -128,7 +131,7 @@ test('Funktion abschalten: Route wird abgewiesen, Sitzung meldet es, der Rest de
   k = flach(r.body.baum as Knoten[]).find((x) => x.id === EP3)!;
   assert.deepEqual([k.aktiv, k.wirksam], [true, true]);
   assert.notEqual((await call('GET', ABGLEICH)).status, 403);
-  assert.deepEqual((await ich()).aus, { rechte: [], ids: [] });
+  assert.deepEqual((await ich()).aus, { rechte: [], ids: [], zeitraum: {} });
 });
 
 test('Funktion mit eigenem Recht: das Recht hat niemand mehr – auch der Administrator nicht', async () => {
@@ -141,7 +144,7 @@ test('Funktion mit eigenem Recht: das Recht hat niemand mehr – auch der Admini
   const r = await call('POST', '/api/m/tco/fi/geldkonto/tauschen', {});
   assert.equal(r.status, 403, JSON.stringify(r.body));
   assert.equal(r.body.code, 'FUNKTION_AUS');
-  assert.deepEqual((await ich()).aus, { rechte: ['tco.fi:geldkonto'], ids: ['tco.fi.geldkonto'] });
+  assert.deepEqual((await ich()).aus, { rechte: ['tco.fi:geldkonto'], ids: ['tco.fi.geldkonto'], zeitraum: {} });
   assert.notEqual((await call('GET', '/api/m/tco/fi/init')).status, 403, 'FI-Belege selbst laufen weiter');
   await schalten('tco.fi.geldkonto', true);
   assert.equal(hasPermission(new Set(['*']), 'tco.fi:geldkonto'), true);
@@ -171,7 +174,7 @@ test('App abschalten: alle Rechte der App, alles darunter und was ihre Rechte vo
   assert.notEqual((await call('GET', '/api/m/tco/fi/init')).status, 403, 'andere Apps laufen weiter');
 
   await schalten(id, true);
-  assert.deepEqual((await ich()).aus, { rechte: [], ids: [] });
+  assert.deepEqual((await ich()).aus, { rechte: [], ids: [], zeitraum: {} });
   assert.equal((await knoten(appId('tco', 'Hallenpreise'))).betroffen, undefined);
 });
 
@@ -226,7 +229,7 @@ test('Schutz: Administration, unbekannte und verwaiste Einträge', async () => {
   await sql`insert into core.funktionen (id, aktiv) values ('tco.frueher.einmal', false)`;
   let r = await call('GET', '/api/funktionen');
   assert.deepEqual(r.body.verwaist, ['tco.frueher.einmal']);
-  assert.deepEqual((await ich()).aus, { rechte: [], ids: [] });
+  assert.deepEqual((await ich()).aus, { rechte: [], ids: [], zeitraum: {} });
   r = await schalten('tco.frueher.einmal', true);
   assert.deepEqual(r.body.verwaist, []);
 });
@@ -282,7 +285,7 @@ test('Öffentliche Formulare: eigener Schalter für Antrag, Schnuppertraining un
   assert.deepEqual([q.aktiv, q.wirksam], [true, false], 'geht mit der App aus');
   await schalten(appId('tco', 'Hallenschlüssel'), true);
   assert.notEqual((await offen('GET', QUITTUNG)).status, 403);
-  assert.deepEqual((await ich()).aus, { rechte: [], ids: [] });
+  assert.deepEqual((await ich()).aus, { rechte: [], ids: [], zeitraum: {} });
 });
 
 test('Berechnung ohne Datenbank: Hülle über vorausgesetzte Rechte, Routenschlüssel, Folgen', () => {
@@ -306,4 +309,106 @@ test('Berechnung ohne Datenbank: Hülle über vorausgesetzte Rechte, Routenschl�
   // Folgen nennen nur Apps außerhalb des Knotens
   const mitglieder = alle.find((k) => k.id === appId('tco', 'Mitglieder'))!;
   assert.ok(!folgen(mitglieder, wurzeln).some((f) => f.startsWith('Mitglieder ') || f === 'Mitglieder'));
+});
+
+test('Zeitraum im Jahr: Tag liegt drin, nächster Beginn, über den Jahreswechsel, 29.02., Eingaben', () => {
+  const mm = { von: '11-01', bis: '12-12' };
+  assert.equal(imZeitraum(mm, '2026-11-01'), true);
+  assert.equal(imZeitraum(mm, '2026-12-12'), true);
+  assert.equal(imZeitraum(mm, '2026-12-13'), false);
+  assert.equal(imZeitraum(mm, '2026-10-31'), false);
+  assert.equal(naechsterBeginn(mm, '2026-12-08'), '2026-12-08', 'im Zeitraum: heute');
+  assert.equal(naechsterBeginn(mm, '2026-12-13'), '2027-11-01', 'nach dem Ende: nächstes Jahr');
+  assert.equal(naechsterBeginn(mm, '2026-03-01'), '2026-11-01', 'vor dem Beginn: dieses Jahr');
+  // über den Jahreswechsel
+  const winter = { von: '12-15', bis: '01-15' };
+  assert.ok(imZeitraum(winter, '2026-12-31') && imZeitraum(winter, '2027-01-10') && !imZeitraum(winter, '2027-02-01'));
+  assert.equal(naechsterBeginn(winter, '2027-02-01'), '2027-12-15');
+  // 29.02. als Beginn: in Jahren ohne Schalttag ab dem 01.03.
+  assert.equal(naechsterBeginn({ von: '02-29', bis: '03-31' }, '2026-01-10'), '2026-03-01');
+  assert.equal(naechsterBeginn({ von: '02-29', bis: '03-31' }, '2028-01-10'), '2028-02-29');
+  assert.deepEqual(['11-01', '02-29', '02-30', '13-01', '1-11', '11-1'].map(tagImJahrGueltig), [true, true, false, false, false, false]);
+  assert.equal(zeitraumText(mm), '01.11.–12.12.');
+});
+
+test('Zeitraum ohne Datenbank: Standard der Mannschaftsmeldung, eigener Zeitraum, außerhalb wie abgeschaltet', () => {
+  const wurzeln = baum();
+  const app = alleKnoten(wurzeln).find((k) => k.id === MM)!;
+  assert.deepEqual([app.zeitraum?.von, app.zeitraum?.bis], ['11-01', '12-12'], 'Standard des Vereinsmoduls');
+  // Standard, ganzjährig (null) und eigener Zeitraum
+  assert.deepEqual(zeitraeumeWirksam(new Map(), wurzeln).get(MM), { von: '11-01', bis: '12-12' });
+  assert.equal(zeitraeumeWirksam(new Map([[MM, null]]), wurzeln).has(MM), false);
+  assert.deepEqual(zeitraeumeWirksam(new Map([[appId('tco', 'Schaden melden'), { von: '04-01', bis: '10-31' }]]), wurzeln).get(appId('tco', 'Schaden melden')), { von: '04-01', bis: '10-31' });
+  // feste Apps der Administration bekommen keinen Zeitraum
+  assert.equal(zeitraeumeWirksam(new Map([[appId('core', 'Benutzer'), { von: '01-01', bis: '01-02' }]]), wurzeln).has(appId('core', 'Benutzer')), false);
+
+  const juni = berechnen(new Set(), wurzeln, ausserhalbAm(zeitraeumeWirksam(new Map(), wurzeln), '2026-06-15'));
+  assert.ok(juni.ids.has(MM) && juni.rechte.has('tco.mannschaftsmeldung:melden'), 'im Juni ist die Mannschaftsmeldung aus');
+  assert.ok(!juni.rechte.has('tco.anmeldematrix:display') && !juni.rechte.has('tco.anmeldematrix:edit'), 'die Anmeldematrix des Sportwarts bleibt');
+  assert.deepEqual(juni.ausserhalb?.get(MM), { von: '11-01', bis: '12-12', ab: '2026-11-01' });
+  const nov = berechnen(new Set(), wurzeln, ausserhalbAm(zeitraeumeWirksam(new Map(), wurzeln), '2026-11-15'));
+  assert.ok(!nov.ids.has(MM) && !nov.rechte.has('tco.mannschaftsmeldung:melden'), 'im November ist sie da');
+  // ist die App ohnehin abgeschaltet, zählt der Schalter – nicht der Zeitraum
+  const beides = berechnen(new Set([MM]), wurzeln, ausserhalbAm(zeitraeumeWirksam(new Map(), wurzeln), '2026-06-15'));
+  assert.ok(beides.ids.has(MM) && !beides.ausserhalb?.has(MM));
+});
+
+test('Zeitraum pflegen: Standard, außerhalb gesperrt mit Hinweis in der Sitzung, ganzjährig, eigener Zeitraum, Schutz', async () => {
+  const MELDEN = '/api/m/tco/mannschaftsmeldung/meine';
+  const zeitraum = (id: string, z: unknown) => call('PUT', '/api/funktionen/zeitraum', { id, zeitraum: z });
+
+  // zurück auf den Standard (01.11.–12.12.): im Juni gibt es die App nicht – auch nicht für den Administrator
+  let r = await zeitraum(MM, 'standard');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  let k = flach(r.body.baum as Knoten[]).find((x) => x.id === MM) as Knoten & { zeitraum?: unknown; zeitraumStandard?: unknown; zeitraumEigen?: boolean };
+  assert.deepEqual(k.zeitraum, { von: '11-01', bis: '12-12' });
+  assert.equal(k.zeitraumEigen, false);
+  await schalterLaden('2026-06-15');
+  assert.equal(rechtAbgeschaltet('tco.mannschaftsmeldung:melden'), true);
+  // der Administrator ist kein Mitglied: im Zeitraum käme „nur für Mitglieder“, außerhalb weist schon die Rechteprüfung ab
+  const melden = async () => (await call('GET', MELDEN)).body.code as string | undefined;
+  assert.equal(await melden(), 'FUNKTION_AUS');
+  assert.notEqual((await call('GET', '/api/m/tco/mannschaftsmeldung/abfragen')).status, 403, 'Anmeldematrix bleibt');
+  const me = await ich() as unknown as { aus: { ids: string[]; zeitraum: Record<string, unknown> } };
+  assert.ok(me.aus.ids.includes(MM));
+  assert.deepEqual(me.aus.zeitraum[MM], { von: '11-01', bis: '12-12', ab: '2026-11-01' });
+  k = flach((await call('GET', '/api/funktionen')).body.baum as Knoten[]).find((x) => x.id === MM) as typeof k;
+  // GET lädt mit dem heutigen Tag neu – je nach Datum außerhalb oder nicht; der Schalter selbst bleibt „an“
+  assert.equal(k.aktiv, true);
+
+  // im Meldezeitraum ist sie da
+  await schalterLaden('2026-11-20');
+  assert.equal(rechtAbgeschaltet('tco.mannschaftsmeldung:melden'), false);
+  assert.notEqual(await melden(), 'FUNKTION_AUS');
+
+  // eigener Zeitraum über den Jahreswechsel, mit Änderungsbeleg
+  r = await zeitraum(MM, { von: '12-15', bis: '01-15' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  await schalterLaden('2026-11-20');
+  assert.equal(rechtAbgeschaltet('tco.mannschaftsmeldung:melden'), true);
+  await schalterLaden('2027-01-02');
+  assert.equal(rechtAbgeschaltet('tco.mannschaftsmeldung:melden'), false);
+  const belege = await sql`select h.reason from core.change_header h where h.object_type = 'FUNKTION' and h.object_key = ${MM} and h.action = 'FUNKTION_ZEITRAUM'`;
+  assert.ok(belege.some((b) => b.reason === 'Mannschaftsmeldung: 15.12.–15.01.'), JSON.stringify(belege));
+
+  // jede andere App lässt sich ebenso beschränken
+  r = await zeitraum(appId('tco', 'Schaden melden'), { von: '04-01', bis: '10-31' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  await schalterLaden('2026-12-01');
+  assert.equal(rechtAbgeschaltet('tco.schaden:melden'), true);
+  assert.equal((await zeitraum(appId('tco', 'Schaden melden'), null)).status, 200);
+
+  // ungültig: kein Tag, gleicher Tag, keine App, feste App der Administration
+  assert.equal((await zeitraum(MM, { von: '02-30', bis: '03-01' })).status, 400);
+  assert.equal((await zeitraum(MM, { von: '05-01', bis: '05-01' })).status, 400);
+  assert.equal((await zeitraum(modulId('tco'), null)).status, 404);
+  assert.equal((await zeitraum(EP3, null)).status, 404);
+  assert.equal((await zeitraum(appId('core', 'Benutzer'), { von: '01-01', bis: '01-31' })).status, 400);
+  assert.equal((await call('PUT', '/api/funktionen/zeitraum', { id: MM, zeitraum: null }, true)).status, 401);
+
+  // ganzjährig: immer da
+  assert.equal((await zeitraum(MM, null)).status, 200);
+  await schalterLaden('2026-06-15');
+  assert.equal(rechtAbgeschaltet('tco.mannschaftsmeldung:melden'), false);
+  assert.deepEqual((await ich()).aus, { rechte: [], ids: [], zeitraum: {} });
 });

@@ -11,6 +11,10 @@
  * Die Logik hier ist rein (ohne Browser), damit sie Server-Tests prüfen können (server/test/saison.test.ts).
  */
 
+// Tag im Jahr („MM-TT“): eine Stelle für alle Apps (datum.ts) – hier weitergereicht, wie bisher von der Saison genutzt
+import { gueltigerTag, imZeitraum } from './datum';
+export { gueltigerTag, imZeitraum, tagAnzeige, tagAusEingabe } from './datum';
+
 export const SAISONS = ['winter', 'fruehling', 'sommer', 'herbst'] as const;
 export type Saison = (typeof SAISONS)[number];
 
@@ -49,8 +53,6 @@ export const SAISON_VORGABE: SaisonEinstellung = {
   ],
 };
 
-const TAG = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
-export const gueltigerTag = (t: unknown): t is string => typeof t === 'string' && TAG.test(t);
 
 /** gespeicherte Einstellung mit den Vorgaben ergänzen – fehlende oder kaputte Werte fallen auf die Vorgabe zurück */
 export function saisonEinstellung(roh: unknown): SaisonEinstellung {
@@ -79,10 +81,6 @@ export function saisonEinstellung(roh: unknown): SaisonEinstellung {
 /** MM-TT eines ISO-Datums (JJJJ-MM-TT) */
 const monatTag = (iso: string) => iso.slice(5, 10);
 
-/** liegt der Tag im Zeitraum von–bis (beide einschließlich, auch über den Jahreswechsel, z. B. 12-31 bis 01-01)? */
-export function imZeitraum(tag: string, von: string, bis: string): boolean {
-  return von <= bis ? tag >= von && tag <= bis : tag >= von || tag <= bis;
-}
 
 /** Jahreszeit zum Tag: die mit dem letzten Starttag bis heute, vor dem ersten Start die letzte des Vorjahres */
 export function saisonZumTag(tag: string, saisons: Record<Saison, SaisonEintrag>): Saison {
@@ -117,11 +115,3 @@ export function auftritt(roh: unknown, datum: string): Auftritt | null {
   };
 }
 
-/** „12-01“ ↔ „1.12.“ für die Eingabe in den Einstellungen */
-export const tagAnzeige = (t: string): string => (gueltigerTag(t) ? `${Number(t.slice(3))}.${Number(t.slice(0, 2))}.` : t);
-export function tagAusEingabe(text: string): string | null {
-  const m = /^\s*(\d{1,2})\.\s*(\d{1,2})\.?\s*$/.exec(text);
-  if (!m) return null;
-  const t = `${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`;
-  return gueltigerTag(t) ? t : null;
-}
