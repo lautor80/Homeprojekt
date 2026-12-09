@@ -173,6 +173,25 @@ test('Geplante Dauer: je Tagesordnungspunkt, aus dem Thema übernommen, in der E
   assert.equal((await call('DELETE', `${V}/themen/${th.body.id}`)).status, 200, 'Thema ist wieder geparkt und lässt sich löschen');
 });
 
+test('Infos, Beschlüsse, Aufgaben: Erfasser und Zeitpunkt, „geändert“ nur bei inhaltlicher Änderung', async () => {
+  const d = (await call('GET', `${V}/sitzungen/${sid}`)).body;
+  const tid = d.tops[0].id;
+  const r = await call('POST', `${V}/tops/${tid}/eintraege`, { art: 'INFO', text: 'Kassenwart meldet sich' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const lies = async () => (await call('GET', `${V}/sitzungen/${sid}`)).body.tops[0].eintraege.find((x: any) => x.id === r.body.id);
+  let e = await lies();
+  assert.equal(e.erstellt_von, 'Admin');
+  assert.ok(e.erstellt_am && Date.now() - Date.parse(e.erstellt_am) < 60_000);
+  assert.deepEqual([e.geaendert_am, e.geaendert_von], [null, null]);
+  assert.equal((await call('PUT', `${V}/eintraege/${r.body.id}`, { art: 'INFO', text: 'Kassenwart meldet sich' })).status, 200);
+  assert.equal((await lies()).geaendert_am, null, 'unverändert gesichert');
+  assert.equal((await call('PUT', `${V}/eintraege/${r.body.id}`, { art: 'INFO', text: 'Kassenwart meldet sich am 4.12.' })).status, 200);
+  e = await lies();
+  assert.equal(e.geaendert_von, 'Admin');
+  assert.ok(e.geaendert_am);
+  assert.equal((await call('DELETE', `${V}/eintraege/${r.body.id}`)).status, 200);
+});
+
 let top = 0, aufgabe = 0;
 test('Tagesordnung, Beschlüsse mit fortlaufender Nummer, Aufgaben, Gäste, Beschlussfähigkeit', async () => {
   let r = await call('POST', `${V}/sitzungen/${sid}/tops`, { titel: 'Sanierung Platz 4', verantwortlich: 'Platzwart', text: 'Zwei Angebote liegen vor.' });

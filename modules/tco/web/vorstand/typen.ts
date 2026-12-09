@@ -34,6 +34,8 @@ export interface Eintrag {
   folie: FolieDaten | null;
   /** Kurztext der Folie mit Titeln aus dem Katalog („L06 · 3 Kennzahlen + Diagramm · A Mitglieder gesamt · …“) */
   folie_kurz: string | null;
+  /** wer hat erfasst bzw. zuletzt inhaltlich geändert, und wann */
+  erstellt_am: string | null; erstellt_von: string | null; geaendert_am: string | null; geaendert_von: string | null;
 }
 export const EINTRAG_ART_TEXT: Record<Eintrag['art'], string> = { BESCHLUSS: 'Beschluss', AUFGABE: 'Aufgabe', INFO: 'Info', FOLIE: 'Folie' };
 export interface Top {
@@ -141,6 +143,14 @@ export const STAND_TEXT: Record<Stand, string> = { ERLEDIGT: 'erledigt', UEBERFA
 
 export const uhrzeit = (iso: string) => new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 export const tagIso = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+/** „25.11.2026 14:05“ (Europe/Berlin) */
+export const datumZeit = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+/** Erfasser und letzte Änderung eines Eintrags: „Torsten Laub · 25.11.2026 14:05 · geändert 26.11.2026 09:10 von Erika Muster“ */
+export function erfasstText(e: { erstellt_am: string | null; erstellt_von: string | null; geaendert_am: string | null; geaendert_von: string | null }): string {
+  const teile = [e.erstellt_von, e.erstellt_am && datumZeit(e.erstellt_am)].filter(Boolean);
+  if (e.geaendert_am) teile.push(`geändert ${datumZeit(e.geaendert_am)}${e.geaendert_von && e.geaendert_von !== e.erstellt_von ? ` von ${e.geaendert_von}` : ''}`);
+  return teile.join(' · ');
+}
 export const abstimmung = (e: { ja: number | null; nein: number | null; enthaltung: number | null; ergebnis: Ergebnis | null }) => {
   const z = [e.ja != null && `Ja ${e.ja}`, e.nein != null && `Nein ${e.nein}`, e.enthaltung != null && `Enth. ${e.enthaltung}`].filter(Boolean).join(' · ');
   return z;

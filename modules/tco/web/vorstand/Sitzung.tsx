@@ -17,7 +17,7 @@ import { useAblageZiel } from '@core/ablage';
 import { dat, dateiLesen, groesse, herunterladen } from '../util';
 import { istPraesentation } from '../../server/praesentation/folie';
 import {
-  abstimmung, istGv, tagIso, uhrzeit, VS,
+  abstimmung, erfasstText, istGv, tagIso, uhrzeit, VS,
   type Eintrag, type EventWahl, type SitzungDetail, type Status, type Teilnahme, type Top, type Uebersicht,
 } from './typen';
 import { FormatText } from './FormatText';
@@ -420,6 +420,7 @@ export function Sitzung() {
                       {e.art === 'AUFGABE' && (
                         <span className="portal-muted">{[e.verantwortlich, e.faellig && `bis ${dat(e.faellig)}`, e.erledigt_am && `erledigt ${dat(tagIso(e.erledigt_am))}${e.erledigt_von ? ` (${e.erledigt_von})` : ''}`].filter(Boolean).join(' · ') || ' '}</span>
                       )}
+                      {erfasstText(e) && <span className="portal-vs__erfasst" title="erfasst von · am · letzte Änderung">{erfasstText(e)}</span>}
                     </span>
                     {e.art === 'AUFGABE' && darfFolie && istPraesentation(e.verantwortlich) && (
                       <Button design="Transparent" icon="ppt-attachment" tooltip="Folie generieren" disabled={busy} onClick={() => folie(t)} />
