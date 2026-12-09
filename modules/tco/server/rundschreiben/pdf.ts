@@ -8,6 +8,7 @@ import { K } from '../paperless-kontexte.js';
 import { formatiertDrucken } from '../pdf/formatiert.js';
 import { bildMasse } from '../praesentation/pptx.js';
 import { BILD_ANTEIL, bildIds, bildTeile } from '../vorstand/format.js';
+import { htmlText } from './eigenes-html.js';
 import { nichtErreichtLesen, zaehlerLesen, ZAEHLER_LEER, type NichtErreicht, type Zaehler } from './versand.js';
 
 /**
@@ -138,13 +139,14 @@ export function rundschreibenDrucken(v: Verein, k: Kopf, z: Zaehler, anhaenge: s
 
 /** Ausdruck eines Rundschreibens aus der Datenbank */
 export async function rundschreibenPdf(db: Db, id: number): Promise<{ pdf: Buffer; titel: string; kopf: Kopf; zaehler: Zaehler }> {
-  const [k] = await db`select id, betreff, text, antwort_an, status, gesendet_am::text as gesendet_am, gesendet_von, absender, fertig_am::text as fertig_am
+  const [k] = await db`select id, betreff, text, html, antwort_an, status, gesendet_am::text as gesendet_am, gesendet_von, absender, fertig_am::text as fertig_am
                          from tco.rundschreiben where id = ${id}`;
   if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
-  const kopf = k as unknown as Kopf;
+  // eigenes HTML: im Ausdruck dessen Text (ohne Gestaltung)
+  const kopf = { ...k, text: k.html ? htmlText(k.html as string) : k.text } as unknown as Kopf;
   const zaehler = (await zaehlerLesen(db, [id])).get(id) ?? ZAEHLER_LEER;
   // Bilder im Text erscheinen an ihrer Stelle, die übrigen Dateien als Anhänge
-  const imText = new Set(bildIds(kopf.text));
+  const imText = new Set(k.html ? [] : bildIds(kopf.text));
   const alle = await db`select id, dateiname, mime, inhalt from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`;
   const bilder = new Map(alle.filter((a) => imText.has(Number(a.id)) && String(a.mime).startsWith('image/')).map((a) => [Number(a.id), Buffer.from(a.inhalt as Uint8Array)] as const));
   const anhaenge = alle.filter((a) => !bilder.has(Number(a.id))).map((a) => a.dateiname as string);

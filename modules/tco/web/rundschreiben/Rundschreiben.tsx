@@ -39,7 +39,9 @@ interface ListenZeile { id: number; betreff: string; status: Status; erstellt_vo
 /** schluessel: öffentliche Adresse eines Bildes (nur Bilder) – für Bilder im Text */
 interface Anhang { id: number; dateiname: string; mime: string; groesse: number; schluessel: string | null }
 interface Kopf {
-  id: number; betreff: string; text: string; antwort_an: string | null; auswahl: Auswahl; status: Status; hinweis: string | null; kopie_von: number | null;
+  id: number; betreff: string; text: string; antwort_an: string | null; auswahl: Auswahl;
+  /** eigenes HTML (ganze Mail, nur Platzhalter ersetzt); null = Editor-Text im Vereinslayout */
+  html?: string | null; status: Status; hinweis: string | null; kopie_von: number | null;
   erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null; gesendet_am: string | null; gesendet_von: string | null;
   absender: string | null; fertig_am: string | null; paperless_id: number | null; anhaenge: Anhang[]; zaehler: Zaehler;
   /** terminierter Versand (z. B. Einladung aus den Vorstandssitzungen) */
@@ -152,6 +154,8 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
   const [modusGewaehlt, setModus] = useState<Modus | null>(null);
   const datei = useRef<HTMLInputElement>(null);
   const bildDatei = useRef<HTMLInputElement>(null);
+  const htmlDatei = useRef<HTMLInputElement>(null);
+  const [htmlHinweis, setHtmlHinweis] = useState<string | null>(null);
   const editor = useRef<EditorSteuerung | null>(null);
   const edit = darf.edit;
 
@@ -217,6 +221,23 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
       if (neu?.schluessel) editor.current?.bildEinfuegen(neu.id, `${RS}/bild/${neu.schluessel}`);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); if (bildDatei.current) bildDatei.current.value = ''; }
   }
+  /** eigenes HTML setzen (bereinigt gespeichert) bzw. mit null entfernen */
+  async function htmlSetzen(html: string | null) {
+    setBusy(true); setError(null); setHtmlHinweis(null);
+    try {
+      const r = await api.put<{ html: string | null; entfernt: string[] }>(`${RS}/${id}/html`, { html });
+      setK((alt) => (alt ? { ...alt, html: r.html } : alt));
+      setP(null);
+      onGeaendert();
+      if (r.entfernt.length) setHtmlHinweis(`Beim Hochladen entfernt (in E-Mails nicht erlaubt oder unsicher): ${r.entfernt.join(', ')}.`);
+      toast(html == null ? 'Eigenes HTML entfernt – der Editor-Text gilt wieder' : 'Eigenes HTML übernommen');
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function htmlHochladen(files: FileList | null) {
+    const f = files?.[0];
+    if (htmlDatei.current) htmlDatei.current.value = '';
+    if (f) await htmlSetzen(await f.text());
+  }
   async function anhangWeg(a: Anhang) {
     setError(null);
     try {
@@ -248,7 +269,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
 
   if (!k) return error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : null;
   const groesse = k.anhaenge.reduce((s, a) => s + a.groesse, 0);
-  const imText = new Set(bildIds(k.text));
+  const imText = new Set(k.html ? [] : bildIds(k.text));
   const rollen = k.auswahl.rollen ?? [];
   const modus: Modus = modusGewaehlt ?? (k.auswahl.alle ? 'ALLE' : k.auswahl.gruppen.length || !rollen.length ? 'GRUPPEN' : 'ROLLEN');
   const nachGruppen = modus === 'GRUPPEN';
@@ -334,13 +355,36 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
           <FieldBox label="Antworten gehen an (leer = an mich als Absender)">
             <Input style={{ width: '100%' }} type="Email" value={k.antwort_an ?? ''} readonly={!edit} placeholder="z. B. vorstand@…" onInput={(e) => setze({ antwort_an: e.target.value || null })} />
           </FieldBox>
-          <FieldBox label="Text" required wide>
-            {edit
-              ? <FormatEditor label="Text des Rundschreibens" value={k.text} rows={14} onChange={(t) => setze({ text: t })} bilder={bildQuelle(k.anhaenge)} steuerung={editor} />
-              : <FormatText text={k.text} bilder={bildQuelle(k.anhaenge)} />}
-          </FieldBox>
+          {!k.html && (
+            <FieldBox label="Text" required wide>
+              {edit
+                ? <FormatEditor label="Text des Rundschreibens" value={k.text} rows={14} onChange={(t) => setze({ text: t })} bilder={bildQuelle(k.anhaenge)} steuerung={editor} />
+                : <FormatText text={k.text} bilder={bildQuelle(k.anhaenge)} />}
+            </FieldBox>
+          )}
         </FormGrid>
-        {edit && w && (
+        <input ref={htmlDatei} type="file" accept=".html,.htm,text/html" style={{ display: 'none' }} onChange={(e) => htmlHochladen(e.target.files)} />
+        {k.html && (
+          <>
+            <MessageStrip design="Information" hideCloseButton style={{ margin: '0.5rem 0' }}>
+              Eigenes HTML ({mb(k.html.length)}): Die E-Mail besteht nur aus diesem HTML, ersetzt werden nur die Platzhalter
+              {' '}{Object.keys(w?.platzhalter ?? { Anrede: '', Vorname: '', Nachname: '', Verein: '' }).map((x) => `{${x}}`).join(', ')}.
+              {' '}Bilder brauchen eine öffentliche Adresse (https://…); Anhänge gehen als Anhang mit. Vorschau und Testmail zeigen die fertige E-Mail.
+            </MessageStrip>
+            {htmlHinweis && <MessageStrip design="Critical" onClose={() => setHtmlHinweis(null)} style={{ marginBottom: '0.5rem' }}>{htmlHinweis}</MessageStrip>}
+            {/* abgeschottet: keine Skripte, Verknüpfungen öffnen in einem neuen Tab */}
+            <iframe title="Eigenes HTML" srcDoc={k.html} sandbox="allow-popups allow-popups-to-escape-sandbox"
+                    style={{ width: '100%', height: '28rem', border: '1px solid var(--sapList_BorderColor, #e5e5e5)', borderRadius: '0.25rem', background: '#fff' }} />
+            {edit && (
+              <FlexBox wrap="Wrap" style={{ gap: '0.5rem', marginTop: '0.5rem' }}>
+                <Button icon="upload" disabled={busy} onClick={() => htmlDatei.current?.click()}>Anderes HTML hochladen</Button>
+                <Button icon="decline" design="Transparent" disabled={busy} onClick={() => htmlSetzen(null)}
+                        tooltip="Zurück zum Editor – der Text im Editor ist noch da">Eigenes HTML entfernen</Button>
+              </FlexBox>
+            )}
+          </>
+        )}
+        {edit && w && !k.html && (
           <FlexBox alignItems="Center" wrap="Wrap" style={{ gap: '0.25rem 0.5rem', marginTop: '0.5rem' }}>
             <Button icon="picture" disabled={busy} onClick={() => bildDatei.current?.click()}
                     tooltip="Bild hochladen und an der Schreibmarke in den Text setzen – wird für die E-Mail verkleinert">Bild einfügen</Button>
@@ -349,6 +393,8 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
             {Object.entries(w.platzhalter).map(([name, text]) => (
               <Button key={name} design="Transparent" tooltip={text} onClick={() => editor.current?.einfuegen(`{${name}}`)}>{`{${name}}`}</Button>
             ))}
+            <Button icon="upload" design="Transparent" disabled={busy} style={{ marginLeft: 'auto' }} onClick={() => htmlDatei.current?.click()}
+                    tooltip="Fertiges HTML (z. B. aus einem Newsletter-Tool) als ganze E-Mail verwenden – Platzhalter wie {Anrede} werden ersetzt">Eigenes HTML hochladen</Button>
           </FlexBox>
         )}
       </Section>
@@ -416,7 +462,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
             )}
             {darf.senden && (
               <FlexBox justifyContent="End" style={{ marginTop: '0.75rem' }}>
-                <Button design="Emphasized" icon="paper-plane" disabled={busy || !p.anzahl.mails || !p.mail || !k.betreff.trim() || !k.text.trim()} onClick={() => setFrage('senden')}>
+                <Button design="Emphasized" icon="paper-plane" disabled={busy || !p.anzahl.mails || !p.mail || !k.betreff.trim() || !(k.html || k.text.trim())} onClick={() => setFrage('senden')}>
                   {`An ${mehrzahl(p.anzahl.mails, 'Adresse', 'Adressen')} senden`}
                 </Button>
               </FlexBox>
@@ -547,11 +593,14 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
       </Section>
 
       <Section title="Nachricht">
-        <FormatText text={k.text} bilder={bildQuelle(k.anhaenge)} />
-        {k.anhaenge.some((a) => !bildIds(k.text).includes(a.id)) && (
+        {k.html
+          ? <iframe title="Eigenes HTML" srcDoc={k.html} sandbox="allow-popups allow-popups-to-escape-sandbox"
+                    style={{ width: '100%', height: '28rem', border: '1px solid var(--sapList_BorderColor, #e5e5e5)', borderRadius: '0.25rem', background: '#fff' }} />
+          : <FormatText text={k.text} bilder={bildQuelle(k.anhaenge)} />}
+        {k.anhaenge.some((a) => k.html || !bildIds(k.text).includes(a.id)) && (
           <FlexBox alignItems="Center" wrap="Wrap" style={{ gap: '0.25rem 1rem', marginTop: '0.75rem' }}>
             <Label>Anhänge:</Label>
-            {k.anhaenge.filter((a) => !bildIds(k.text).includes(a.id)).map((a) => <Link key={a.id} onClick={() => download(`${RS}/${id}/anhaenge/${a.id}`, a.dateiname).catch((e) => setError((e as Error).message))}>{a.dateiname}</Link>)}
+            {k.anhaenge.filter((a) => k.html || !bildIds(k.text).includes(a.id)).map((a) => <Link key={a.id} onClick={() => download(`${RS}/${id}/anhaenge/${a.id}`, a.dateiname).catch((e) => setError((e as Error).message))}>{a.dateiname}</Link>)}
           </FlexBox>
         )}
       </Section>
