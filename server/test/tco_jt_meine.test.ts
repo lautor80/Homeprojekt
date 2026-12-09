@@ -138,6 +138,49 @@ test('Trainer sieht und ändert nur die eigenen Zeiten', async () => {
   assert.ok(!/Anna|Trainerin|0000000301/.test(r.text));
 });
 
+test('Trainingsfreie Tage aus dem Trainingsplan: Kennzeichnung, Trainingstage anlegen, Erfassung trotzdem möglich', async () => {
+  // November 2026: Allerheiligen (So 01.), Testferien Mo 23.–Fr 27., Sondertermin „kein Training“ Mo 16., mit Training Mo 09.
+  await sql`insert into tco.ferien (datum, jahr, ferien, feiertag) values ('2026-11-01', 2026, null, 'Allerheiligen'),
+              ('2026-11-23', 2026, 'Testferien', null), ('2026-11-24', 2026, 'Testferien', null), ('2026-11-25', 2026, 'Testferien', null),
+              ('2026-11-26', 2026, 'Testferien', null), ('2026-11-27', 2026, 'Testferien', null)`;
+  await sql`insert into tco.trainingsplan (jahr, sa_vor, so_vor, sa_nach, so_nach, freigegeben, geaendert_am, geaendert_von) values (2026, true, false, false, false, false, now(), 'test')`;
+  await sql`insert into tco.trainingsplan_termine (jahr, datum, titel, kein_training) values (2026, '2026-11-16', 'Vereinsmeisterschaft', true), (2026, '2026-11-09', 'Sichtung', false)`;
+
+  const anna = client();
+  assert.equal((await anna('POST', '/api/auth/login', { username: 'anna', password: 'neues-passwort' })).status, 200);
+  let r = await anna('GET', `${MZ}/monat?monat=202611`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.ferien, undefined, 'nur noch die trainingsfreien Tage aus dem Trainingsplan');
+  const frei = new Map(r.body.frei.map((f: any) => [f.datum, `${f.art} ${f.text}`]));
+  assert.equal(frei.get('2026-11-01'), 'FEIERTAG Allerheiligen');
+  assert.equal(frei.get('2026-11-16'), 'SONDER Vereinsmeisterschaft');
+  assert.equal(frei.get('2026-11-21'), 'FREI Wochenende vor den Ferien (Testferien)', 'Samstag vor den Ferien laut Plan frei – auch vor der Freigabe');
+  assert.equal(frei.get('2026-11-23'), 'FERIEN Testferien');
+  assert.equal(frei.has('2026-11-09'), false, 'Sondertermin mit Training');
+  assert.equal(frei.has('2026-11-02'), false);
+
+  // Trainingstage montags: 02., 09., 30. angelegt; 16. (Sondertermin) und 23. (Ferien) ausgelassen
+  r = await anna('POST', `${MZ}/generieren`, { monat: '202611', wochentage: [1], trainingsart: 'Jugendtraining' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.text, '3 Trainingstag(e) angelegt – bitte noch die Dauer eintragen. 2 Tag(e) sind laut Trainingsplan trainingsfrei und wurden ausgelassen.');
+  const tage = await sql`select to_char(datum, 'YYYY-MM-DD') as d from tco.jrueckm where adrnr = ${ANNA} and datum between '2026-11-01' and '2026-11-30' order by datum`;
+  assert.deepEqual(tage.map((x) => x.d), ['2026-11-02', '2026-11-09', '2026-11-30']);
+  r = await anna('POST', `${MZ}/generieren`, { monat: '202611', wochentage: [1], trainingsart: 'Jugendtraining' });
+  assert.equal(r.body.text, 'Kein Trainingstag angelegt. 2 Tag(e) sind laut Trainingsplan trainingsfrei und wurden ausgelassen.');
+
+  // an einem trainingsfreien Tag darf trotzdem erfasst werden (z. B. Camp) – der Nachweis kennzeichnet ihn
+  r = await anna('POST', `${MZ}/zeiten`, { datum: '2026-11-23', trainingsart: 'Jugendtraining', anzahl: 3 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await anna('POST', `${MZ}/zeiten`, { datum: '2026-11-02', trainingsart: 'Jugendtraining', anzahl: 1.5 });
+  const { nachweisDaten } = await import('../../modules/tco/server/jt/nachweis.js');
+  const n = await nachweisDaten(sql as never, ANNA, '202611');
+  assert.deepEqual(n.zeilen.map((z) => [z.datum, z.frei]), [['2026-11-02', null], ['2026-11-23', 'Testferien']]);
+  r = await anna('GET', `${MZ}/nachweis/pdf?monat=202611`);
+  assert.equal(r.status, 200);
+  assert.match(r.ct, /application\/pdf/);
+  await sql`delete from tco.jrueckm where adrnr = ${ANNA} and datum between '2026-11-01' and '2026-11-30'`;
+});
+
 test('Bezahlte Monate gesperrt, Nachweise sichtbar', async () => {
   const anna = client();
   assert.equal((await anna('POST', '/api/auth/login', { username: 'anna', password: 'neues-passwort' })).status, 200);

@@ -2,6 +2,7 @@ import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { useSession } from '../session';
 import { heute } from '../datum';
 import { auftritt, type Auftritt, type Stil } from '../saison';
+import { MOTIVE } from './saisonMotive';
 import './saison.css';
 
 /**
@@ -25,6 +26,9 @@ function zufall(start: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Zeiträume mit Lichterkette im Kopf */
+const KETTE = new Set<Stil>(['weihnachten', 'nikolaus', 'christkind']);
 
 /** Farben der Lichterkette – wie im Weihnachtsvideo, mit dem TCO-Orange */
 const BIRNEN = ['#E2701F', '#F4C24E', '#d8364a', '#fff6d8', '#7fd18b'];
@@ -61,7 +65,7 @@ export function SaisonKopf() {
   if (!a) return null;
   return (
     <div className={`portal-saison-kopf portal-saison--${a.stil}`} aria-hidden>
-      {a.stil === 'weihnachten' ? <div className="portal-saison-kopf__rahmen">{kette}</div> : <div className="portal-saison-linie" />}
+      {KETTE.has(a.stil) ? <div className="portal-saison-kopf__rahmen">{kette}</div> : <div className="portal-saison-linie" />}
     </div>
   );
 }
@@ -70,6 +74,9 @@ export function SaisonKopf() {
 const TEILCHEN: Partial<Record<Stil, { anzahl: number; klasse: string }>> = {
   winter: { anzahl: 28, klasse: 'flocke' },
   weihnachten: { anzahl: 28, klasse: 'flocke' },
+  nikolaus: { anzahl: 28, klasse: 'flocke' },
+  christkind: { anzahl: 22, klasse: 'flocke' },
+  silvester: { anzahl: 18, klasse: 'funke' },
   fruehling: { anzahl: 12, klasse: 'bluete' },
   herbst: { anzahl: 12, klasse: 'blatt' },
 };
@@ -80,7 +87,7 @@ function Teilchen({ stil }: { stil: Stil }) {
     if (!art) return [];
     const r = zufall(42);
     return Array.from({ length: art.anzahl }, (_, i) => {
-      const g = art.klasse === 'flocke' ? 3 + r() * 5 : 8 + r() * 6;
+      const g = art.klasse === 'flocke' ? 3 + r() * 5 : art.klasse === 'funke' ? 3 + r() * 3 : 8 + r() * 6;
       return (
         <i key={i} className={`portal-saison-teil portal-saison-teil--${art.klasse}`}
            style={{
@@ -94,81 +101,18 @@ function Teilchen({ stil }: { stil: Stil }) {
   return <span className="portal-saison-teilchen" aria-hidden>{liste}</span>;
 }
 
-/** ruhiges Motiv rechts im Band */
-function Motiv({ stil }: { stil: Stil }) {
-  const tanne = (x: number, h: number, schnee: boolean) => {
-    const w = h * 0.55;
-    let d = '';
-    for (let k = 0; k < 3; k++) {
-      const oben = 100 - h + k * h * 0.26, unten = 100 - h * 0.08 - (2 - k) * h * 0.2, ww = w * (0.55 + k * 0.22);
-      d += `M${x} ${oben}L${x + ww / 2} ${unten}L${x - ww / 2} ${unten}z`;
-    }
-    return (
-      <g key={x}>
-        <path d={d} className="portal-saison-motiv__tanne" />
-        {schnee && <path d={`M${x} ${100 - h}L${x + w * 0.14} ${100 - h + h * 0.18}L${x - w * 0.14} ${100 - h + h * 0.18}z`} className="portal-saison-motiv__schnee" />}
-      </g>
-    );
-  };
-  /** Christbaumkugel als Tennisball (gelbgrün mit Naht) oder im Vereinsorange */
-  const kugel = (x: number, faden: number, ball: boolean) => (
-    <g key={x} className="portal-saison-motiv__kugel">
-      <line x1={x} y1={0} x2={x} y2={faden} className="portal-saison-motiv__faden" />
-      <rect x={x - 2.5} y={faden - 1} width={5} height={4} rx={1} className="portal-saison-kette__fassung" />
-      <circle cx={x} cy={faden + 11} r={10} fill={ball ? '#d4e157' : '#E2701F'} />
-      {ball
-        ? <path d={`M${x - 8} ${faden + 5}Q${x - 1} ${faden + 11} ${x - 8} ${faden + 17}M${x + 8} ${faden + 5}Q${x + 1} ${faden + 11} ${x + 8} ${faden + 17}`} className="portal-saison-motiv__naht" />
-        : <circle cx={x - 3.5} cy={faden + 7} r={2.5} fill="#fff" opacity={0.55} />}
-    </g>
+/** ruhiges Motiv rechts im Band – eins der drei Bilder des Zeitraums (saisonMotive.tsx) */
+function Motiv({ a }: { a: Auftritt }) {
+  const datum = heute();
+  // Silvester zeigt das kommende Jahr, an Neujahr das gerade begonnene
+  const jahr = Number(datum.slice(0, 4)) + (datum.slice(5, 7) === '12' ? 1 : 0);
+  const bilder = MOTIVE[a.stil];
+  const zeichnen = bilder[a.bild % bilder.length]!;
+  return (
+    <svg className="portal-saison-motiv" viewBox="0 0 240 100" preserveAspectRatio="xMaxYMax meet" aria-hidden data-bild={a.bild}>
+      {zeichnen({ jahr })}
+    </svg>
   );
-  let inhalt: ReactNode = null;
-  if (stil === 'winter' || stil === 'weihnachten') {
-    inhalt = (
-      <>
-        <path d="M0 100Q60 82 120 92T240 88V100z" className="portal-saison-motiv__huegel" />
-        {[150, 190, 222].map((x, i) => tanne(x, [62, 80, 54][i]!, true))}
-        {stil === 'weihnachten' && [40, 78, 112].map((x, i) => kugel(x, [14, 30, 8][i]!, i !== 1))}
-      </>
-    );
-  } else if (stil === 'fruehling') {
-    inhalt = (
-      <>
-        <path d="M0 100Q80 86 160 94T240 90V100z" className="portal-saison-motiv__wiese" />
-        {[150, 178, 206].map((x, i) => (
-          <g key={x}>
-            <path d={`M${x} 96Q${x - 3} ${80 - i * 6} ${x} ${66 - i * 6}`} className="portal-saison-motiv__stiel" />
-            {[0, 72, 144, 216, 288].map((w) => (
-              <ellipse key={w} cx={x} cy={60 - i * 6} rx={4} ry={8} transform={`rotate(${w} ${x} ${66 - i * 6})`} className="portal-saison-motiv__bluete" />
-            ))}
-            <circle cx={x} cy={66 - i * 6} r={3.5} fill="#F4C24E" />
-          </g>
-        ))}
-      </>
-    );
-  } else if (stil === 'sommer') {
-    inhalt = (
-      <>
-        <g className="portal-saison-motiv__sonne">
-          {Array.from({ length: 12 }, (_, i) => <line key={i} x1={190} y1={8} x2={190} y2={0} transform={`rotate(${i * 30} 190 32)`} />)}
-          <circle cx={190} cy={32} r={16} />
-        </g>
-        <path d="M0 100Q90 84 180 92T240 88V100z" className="portal-saison-motiv__sand" />
-        {/* Tennisball */}
-        <circle cx={120} cy={84} r={9} fill="#d4e157" />
-        <path d="M113 78Q119 84 113 90M127 78Q121 84 127 90" className="portal-saison-motiv__naht" />
-      </>
-    );
-  } else if (stil === 'herbst') {
-    inhalt = (
-      <>
-        <path d="M0 100Q70 88 150 94T240 90V100z" className="portal-saison-motiv__laub" />
-        {[[160, 70, -20, '#c8501e'], [190, 58, 25, '#E2701F'], [214, 76, 60, '#b8862a']].map(([x, y, w, f]) => (
-          <path key={String(x)} d={`M${x} ${y}q10 -14 0 -26q-10 12 0 26z`} fill={f as string} transform={`rotate(${w} ${x} ${y})`} />
-        ))}
-      </>
-    );
-  }
-  return <svg className="portal-saison-motiv" viewBox="0 0 240 100" preserveAspectRatio="xMaxYMax meet" aria-hidden>{inhalt}</svg>;
 }
 
 /** Startseite: Band hinter Begrüßung und Datum – mit Gruß, Motiv und (wenn eingeschaltet) fallenden Teilchen */
@@ -177,7 +121,7 @@ export function SaisonBand({ className, kopf, rest }: { className: string; kopf:
   if (!a) return <div className={className}><div>{kopf}</div>{rest}</div>;
   return (
     <div className={`${className} portal-saison-band portal-saison--${a.stil}${a.bewegung ? '' : ' portal-saison--ruhig'}`} data-saison={a.saison}>
-      <Motiv stil={a.stil} />
+      <Motiv a={a} />
       <Teilchen stil={a.stil} />
       <div className="portal-saison-band__text">
         {kopf}

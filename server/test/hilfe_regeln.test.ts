@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  appsAusNav, appZuSeite, neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, vorTagen,
+  appsAusNav, appZuSeite, ersterBesuchHinweis, hinweisSchluessel, neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, vorTagen,
   type HilfeVideo, type NeuigkeitGespeichert,
 } from '../../web/src/hilfe.js';
 import type { Version } from '../../web/src/versionen.js';
@@ -82,4 +82,20 @@ test('Video stückweise: Range-Kopf', () => {
   assert.equal(bereich('bytes=100-', 100), false);
   assert.equal(bereich('bytes=5-1', 100), false);
   assert.equal(bereich('items=1-2', 100), null);
+});
+
+test('Hilfe zur Seite: Video oder Anleitung (PDF) – Einträge ohne beides zählen nicht', () => {
+  const nurPdf = { ...video(4, ['/tco/zeiten'], false), pdf: true };
+  const leer = video(5, ['/tco/zeiten'], false);
+  assert.deepEqual(videosZurSeite([nurPdf, leer, video(6, ['/tco/zeiten'])], ['/tco/zeiten'], '/tco/zeiten').map((v) => v.id), [4, 6]);
+});
+
+test('Hinweis beim ersten Öffnen: einmal je App, nur mit Hilfe, gemerkt als hilfe:<app>', () => {
+  const vs = [video(1, ['/tco/platz']), video(2, ['/tco/zeiten'])];
+  const apps = ['/tco/platz', '/tco/zeiten', '/tco/verzehr'];
+  assert.deepEqual(ersterBesuchHinweis(vs, apps, '/tco/platz/3', []), { app: '/tco/platz', videos: [vs[0]] }, 'auch auf Unterseiten');
+  assert.equal(ersterBesuchHinweis(vs, apps, '/tco/verzehr', []), null, 'ohne Hilfe kein Hinweis');
+  assert.equal(ersterBesuchHinweis(vs, apps, '/tco/platz', [hinweisSchluessel('/tco/platz')]), null, 'schon gesehen');
+  assert.equal(ersterBesuchHinweis(vs, apps, '/', []), null, 'Startseite ist keine App');
+  assert.equal(hinweisSchluessel('/tco/platz'), 'hilfe:/tco/platz');
 });

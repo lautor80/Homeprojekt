@@ -130,6 +130,21 @@ export function planBerechnen(jahr: number, ferien: Ferientag[], o: Optionen, te
   return tage;
 }
 
+/** Trainingsfreier Tag laut Trainingsplan – gemeinsame Grundlage für Trainingsplan, Meine Trainingszeiten, Zeitnachweis und Kalenderprüfung */
+export interface TrainingsfreierTag {
+  datum: string;
+  /** FEIERTAG, FERIEN (bzw. SONNTAG in den Ferien), FREI = Wochenende vor/nach den Ferien, SONDER = Sondertermin „kein Training“ */
+  art: Tagart;
+  /** Grund, z. B. „Herbstferien“, „Allerheiligen“, „Wochenende vor den Ferien (Osterferien)“, „Weihnachtsfeier“ */
+  text: string;
+}
+
+/** Die Tage ohne Training aus der Rechnung des Plans (optional auf einen Zeitraum begrenzt) */
+export function trainingsfreieTage(tage: Plantag[], von = '0000-01-01', bis = '9999-12-31'): TrainingsfreierTag[] {
+  return tage.filter((t) => !t.training && t.datum >= von && t.datum <= bis)
+    .map((t) => ({ datum: t.datum, art: t.art, text: t.art === 'SONDER' ? t.sonder.join(', ') : t.text ?? (t.sonder.join(', ') || 'Kein Training') }));
+}
+
 /** Zahlen für Kopf und Vorschau */
 export function planZahlen(tage: Plantag[]) {
   return {
@@ -200,4 +215,22 @@ export async function kalenderTermine(db: Db, jahr: number): Promise<{ id: numbe
                       where not abgesagt and beginn >= ${`${jahr}-01-01`}::date and beginn < ${`${jahr + 1}-01-01`}::date
                       order by beginn limit 400`;
   return r.map((x) => ({ id: x.id as number, datum: x.datum as string, titel: x.titel as string }));
+}
+
+/** Plan eines Jahres samt Ferien und berechneten Tagen (Trainingsplan-App und alle, die trainingsfreie Tage brauchen) */
+export async function planJahrLesen(db: Db, jahr: number): Promise<{ plan: Plan; ferien: Ferientag[]; tage: Plantag[] }> {
+  const plan = await planLesen(db, jahr);
+  const ferien = await ferienUmJahr(db, jahr);
+  return { plan, ferien, tage: planBerechnen(jahr, ferien, plan, plan.termine) };
+}
+
+/**
+ * Trainingsfreie Tage im Zeitraum laut Trainingsplan. Es zählt der gesicherte Plan des Jahres – auch vor der Freigabe
+ * (die Freigabe regelt nur, ob Mitglieder ihn sehen). Ist noch nichts gesichert, gelten die Vorgaben aus dem Vorjahr
+ * samt Ferien und Feiertagen, also mindestens das, was bisher galt.
+ */
+export async function trainingsfreiLesen(db: Db, von: string, bis: string): Promise<TrainingsfreierTag[]> {
+  const erg: TrainingsfreierTag[] = [];
+  for (let j = Number(von.slice(0, 4)); j <= Number(bis.slice(0, 4)); j++) erg.push(...trainingsfreieTage((await planJahrLesen(db, j)).tage, von, bis));
+  return erg;
 }

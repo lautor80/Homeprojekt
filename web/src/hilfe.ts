@@ -11,9 +11,11 @@ import type { Version } from './versionen';
  * Wer was sieht, folgt damit genau dem Menü (Rechte und Funktionsschalter, shell/nav.ts).
  */
 
+/** Hilfe-Eintrag: Erklärvideo (datei) und/oder Anleitung als PDF (pdf) zu Apps */
 export interface HilfeVideo {
   id: number; titel: string; beschreibung: string; pfade: string[]; reihenfolge: number;
   dateiname: string; groesse: number; datei: boolean; geaendert_am: string;
+  pdf?: boolean; anleitung_name?: string; anleitung_groesse?: number;
 }
 export interface NeuigkeitGespeichert {
   id: number; schluessel: string | null; titel: string; text: string; pfad: string; datum: string; ausgeblendet: boolean;
@@ -59,10 +61,25 @@ export function appZuSeite(apps: string[], seite: string): string | null {
 /** Darf der Benutzer das Video sehen? Ohne App für alle, sonst mit einer seiner Apps */
 export const videoSichtbar = (v: HilfeVideo, apps: string[]): boolean => !v.pfade.length || v.pfade.some((p) => apps.includes(p));
 
-/** Videos zur App der Seite (nur mit Datei) – für den Knopf „Hilfe“ */
+/** Eintrag mit Inhalt: Video oder Anleitung (PDF) hochgeladen */
+export const hatInhalt = (v: HilfeVideo): boolean => v.datei || !!v.pdf;
+
+/** Hilfe zur App der Seite (Video oder PDF) – für den Knopf „Hilfe“ */
 export function videosZurSeite(videos: HilfeVideo[], apps: string[], seite: string): HilfeVideo[] {
   const app = appZuSeite(apps, seite);
-  return app ? videos.filter((v) => v.datei && v.pfade.includes(app)) : [];
+  return app ? videos.filter((v) => hatInhalt(v) && v.pfade.includes(app)) : [];
+}
+
+/**
+ * Hinweis beim ersten Öffnen einer App mit Hilfe („Neu hier? Erklärvideo ansehen“): einmal je Benutzer und App.
+ * Gemerkt wird wie bei den Neuigkeiten (core.neuigkeiten_gelesen) unter 'hilfe:<pfad der App>'.
+ */
+export const hinweisSchluessel = (app: string) => `hilfe:${app}`;
+export function ersterBesuchHinweis(videos: HilfeVideo[], apps: string[], seite: string, gelesen: string[]): { app: string; videos: HilfeVideo[] } | null {
+  const app = appZuSeite(apps, seite);
+  if (!app || gelesen.includes(hinweisSchluessel(app))) return null;
+  const zur = videosZurSeite(videos, apps, seite);
+  return zur.length ? { app, videos: zur } : null;
 }
 
 /**

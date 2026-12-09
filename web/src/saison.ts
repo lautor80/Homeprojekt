@@ -19,7 +19,7 @@ export const SAISONS = ['winter', 'fruehling', 'sommer', 'herbst'] as const;
 export type Saison = (typeof SAISONS)[number];
 
 /** Motive, die das Portal zeichnen kann – je Jahreszeit eins, dazu die der Anlässe */
-export const STILE = [...SAISONS, 'weihnachten'] as const;
+export const STILE = [...SAISONS, 'weihnachten', 'nikolaus', 'christkind', 'silvester'] as const;
 export type Stil = (typeof STILE)[number];
 
 export const SAISON_NAME: Record<Saison, string> = { winter: 'Winter', fruehling: 'Frühling', sommer: 'Sommer', herbst: 'Herbst' };
@@ -34,6 +34,8 @@ export interface SaisonEinstellung {
   fest: string;
   /** fallende Flocken/Blätter auf der Startseite (ohne: nur das ruhige Motiv) */
   bewegung: boolean;
+  /** Bildwechsel: alle so viele Tage das nächste der drei Motive eines Zeitraums */
+  wechsel: number;
   saisons: Record<Saison, SaisonEintrag>;
   anlaesse: Anlass[];
 }
@@ -42,6 +44,7 @@ export const SAISON_VORGABE: SaisonEinstellung = {
   an: true,
   fest: '',
   bewegung: true,
+  wechsel: 3,
   saisons: {
     winter: { start: '12-01', gruss: 'Eine schöne Winterzeit' },
     fruehling: { start: '04-01', gruss: 'Die Freiluftsaison beginnt' },
@@ -49,7 +52,10 @@ export const SAISON_VORGABE: SaisonEinstellung = {
     herbst: { start: '10-01', gruss: 'Einen goldenen Herbst' },
   },
   anlaesse: [
-    { id: 'weihnachten', name: 'Weihnachten', stil: 'weihnachten', an: true, von: '12-01', bis: '12-26', gruss: 'Frohe Weihnachten' },
+    { id: 'weihnachten', name: 'Advent', stil: 'weihnachten', an: true, von: '12-01', bis: '12-26', gruss: 'Eine schöne Adventszeit' },
+    { id: 'nikolaus', name: 'Nikolaus', stil: 'nikolaus', an: true, von: '12-05', bis: '12-06', gruss: 'Frohen Nikolaus' },
+    { id: 'christkind', name: 'Weihnachten (Christkind)', stil: 'christkind', an: true, von: '12-24', bis: '12-26', gruss: 'Frohe Weihnachten' },
+    { id: 'silvester', name: 'Silvester und Neujahr', stil: 'silvester', an: true, von: '12-31', bis: '01-01', gruss: 'Guten Rutsch ins neue Jahr' },
   ],
 };
 
@@ -75,7 +81,8 @@ export function saisonEinstellung(roh: unknown): SaisonEinstellung {
     };
   });
   const fest = typeof r.fest === 'string' && (SAISONS.includes(r.fest as Saison) || anlaesse.some((a) => a.id === r.fest)) ? r.fest : '';
-  return { an: typeof r.an === 'boolean' ? r.an : v.an, fest, bewegung: typeof r.bewegung === 'boolean' ? r.bewegung : v.bewegung, saisons, anlaesse };
+  const wechsel = typeof r.wechsel === 'number' && Number.isInteger(r.wechsel) && r.wechsel >= 1 && r.wechsel <= 30 ? r.wechsel : v.wechsel;
+  return { an: typeof r.an === 'boolean' ? r.an : v.an, fest, bewegung: typeof r.bewegung === 'boolean' ? r.bewegung : v.bewegung, wechsel, saisons, anlaesse };
 }
 
 /** MM-TT eines ISO-Datums (JJJJ-MM-TT) */
@@ -95,6 +102,21 @@ export interface Auftritt {
   stil: Stil;
   gruss: string;
   bewegung: boolean;
+  /** welches der BILDER Motive des Zeitraums (0 … BILDER-1) – wechselt alle `wechsel` Tage */
+  bild: number;
+}
+
+/** Motive je Jahreszeit bzw. Anlass (web/src/shell/saisonMotive.tsx) */
+export const BILDER = 3;
+
+/** Länge eines Zeitraums in Tagen (über den Jahreswechsel gezählt) – der kürzere Anlass gewinnt */
+const tageVon = (t: string) => Date.UTC(2001, Number(t.slice(0, 2)) - 1, Number(t.slice(3)));
+const laenge = (a: Anlass) => ((tageVon(a.bis) - tageVon(a.von)) / 864e5 + 365) % 365;
+
+/** Bild zum Datum: fortlaufende Tageszahl / Wechsel – in jedem Zeitraum rollen die Motive der Reihe nach durch */
+export function bildZumTag(datum: string, wechsel: number): number {
+  const tag = Math.floor(Date.parse(`${datum.slice(0, 10)}T00:00:00Z`) / 864e5);
+  return Number.isFinite(tag) ? Math.floor(tag / Math.max(1, wechsel)) % BILDER : 0;
 }
 
 /** Auftritt für ein Datum (ISO, Kalendertag Europe/Berlin) – null, wenn die saisonale Gestaltung aus ist */
@@ -105,13 +127,16 @@ export function auftritt(roh: unknown, datum: string): Auftritt | null {
   const festerAnlass = e.anlaesse.find((a) => a.id === e.fest) ?? null;
   const saison: Saison = SAISONS.includes(e.fest as Saison) ? (e.fest as Saison)
     : festerAnlass ? saisonZumTag(festerAnlass.von, e.saisons) : saisonZumTag(tag, e.saisons);
-  const anlass = festerAnlass ?? (e.fest ? null : e.anlaesse.find((a) => a.an && imZeitraum(tag, a.von, a.bis)) ?? null);
+  // überschneiden sich Anlässe (Advent und Nikolaus), gilt der kürzere
+  const anlass = festerAnlass ?? (e.fest ? null : e.anlaesse.filter((a) => a.an && imZeitraum(tag, a.von, a.bis))
+    .sort((x, y) => laenge(x) - laenge(y))[0] ?? null);
   return {
     saison,
     anlass,
     stil: anlass?.stil ?? saison,
     gruss: (anlass?.gruss || e.saisons[saison].gruss).trim(),
     bewegung: e.bewegung,
+    bild: bildZumTag(datum, e.wechsel),
   };
 }
 

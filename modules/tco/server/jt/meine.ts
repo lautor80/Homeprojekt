@@ -5,9 +5,10 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { DB, paperless, plAktiv, vereinLesen } from '../verein.js';
 import { heute, runden } from '../format.js';
 import {
-  abrechnung, ARTEN, dokuLesen, ferienLesen, grenzen, istBezahlt, monatsname, saetzeLesen, satzAm, tageGenerieren, trainerLesen,
+  abrechnung, ARTEN, dokuLesen, generiertText, grenzen, istBezahlt, monatsname, saetzeLesen, satzAm, tageGenerieren, trainerLesen,
   zeitenLesen, zeitLoeschen, zeitSetzen, type Doku, type Trainer,
 } from './logik.js';
+import { trainingsfreiLesen } from '../trainingsplan/logik.js';
 import { nachweisAblegen, nachweisDaten, nachweisPdf } from './nachweis.js';
 import { einheitenSetzen, schnupperFuerTrainer } from '../schnupper/logik.js';
 import { P_SCHNUPPER } from '../schnupper/routes.js';
@@ -71,12 +72,13 @@ export async function meineZeitenRoutes(app: FastifyInstance) {
     const { von, bis } = grenzen(q.monat);
     const s = await saetzeLesen(DB);
     const zeiten = (await zeitenLesen(DB, q.monat, s)).filter((x) => x.adrnr === t.adrnr).map(({ zalias: _z, ...x }) => x);
-    const ferien = (await ferienLesen(DB, Number(q.monat.slice(0, 4)))).filter((f) => f.datum >= von && f.datum <= bis);
+    // trainingsfreie Tage laut Trainingsplan (Ferien, Feiertage, freie Wochenenden, Sondertermine „kein Training“)
+    const frei = await trainingsfreiLesen(DB, von, bis);
     const [abr] = await abrechnung(DB, q.monat, zeiten.map((x) => ({ ...x, zalias: '' })), [t]);
     const doku = await dokuLesen(DB, t.adrnr, q.monat);
     const betrag = runden(zeiten.reduce((x, z) => x + z.betrag, 0));
     return {
-      monat: q.monat, titel: monatsname(q.monat), von, bis, arten: ARTEN, ferien,
+      monat: q.monat, titel: monatsname(q.monat), von, bis, arten: ARTEN, frei,
       trainer: { name: t.name, satz: satzAm(s, t.adrnr, bis) || t.satz },
       zeiten, stunden: runden(zeiten.reduce((x, z) => x + z.anzahl, 0)), betrag,
       status: abr ? { text: abr.status.replace(/ · DOKID \d+$/, ''), state: abr.state } : { text: 'Keine Stunden', state: 'None' },
@@ -145,8 +147,8 @@ export async function meineZeitenRoutes(app: FastifyInstance) {
     const t = await meinTrainer(req);
     const b = z.object({ monat, wochentage: z.array(z.number().int().min(1).max(7)), trainingsart: art.default('Jugendtraining') }).parse(req.body);
     await monatOffen(t.adrnr, grenzen(b.monat).von);
-    const n = await change(req, (tx) => tageGenerieren(tx, t.adrnr, b.monat, b.wochentage, b.trainingsart), { action: 'JT_RUECKMELDUNG' });
-    return { text: n ? `${n} Trainingstag(e) angelegt – bitte noch die Dauer eintragen.` : 'Alle gewählten Tage sind bereits erfasst.' };
+    const r = await change(req, (tx) => tageGenerieren(tx, t.adrnr, b.monat, b.wochentage, b.trainingsart), { action: 'JT_RUECKMELDUNG' });
+    return { text: generiertText(r) };
   });
 
   /**

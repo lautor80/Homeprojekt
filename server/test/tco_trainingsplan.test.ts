@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ferienbloecke, istDatum, OPTIONEN_STANDARD, planBerechnen, planZahlen, plusTage, wochentag, type Ferientag } from '../../modules/tco/server/trainingsplan/logik.js';
+import { ferienbloecke, istDatum, OPTIONEN_STANDARD, planBerechnen, planZahlen, plusTage, trainingsfreieTage, wochentag, type Ferientag } from '../../modules/tco/server/trainingsplan/logik.js';
 
 /** Ferientage von–bis; mitWochenende = die Quelle liefert auch Samstag und Sonntag */
 function ferien(name: string, von: string, bis: string, mitWochenende = false): Ferientag[] {
@@ -131,4 +131,26 @@ test('Ohne geladene Ferien: nur Sonntage und Sondertermine; Schaltjahr hat 366 T
   assert.equal(tage.length, 366);
   assert.deepEqual([...new Set(tage.map((t) => t.art))].sort(), ['NORMAL', 'SONNTAG']);
   assert.equal(tage.every((t) => t.training), true);
+});
+
+test('Trainingsfreie Tage für die Trainerrückmeldung: Zeitraum, Art und Grund', () => {
+  const tage = planBerechnen(2026, F2026, { ...OPTIONEN_STANDARD, sa_vor: true }, [
+    { datum: '2026-12-12', titel: 'Weihnachtsfeier', kein_training: true },
+    { datum: '2026-12-05', titel: 'Nikolausturnier', kein_training: false },
+  ]);
+  const frei = trainingsfreieTage(tage, '2026-12-01', '2026-12-31');
+  const je = new Map(frei.map((f) => [f.datum, f]));
+  // Sondertermin mit „kein Training“, Samstag vor den Weihnachtsferien, Ferien, Feiertag in den Ferien
+  assert.deepEqual(je.get('2026-12-12'), { datum: '2026-12-12', art: 'SONDER', text: 'Weihnachtsfeier' });
+  assert.deepEqual(je.get('2026-12-19'), { datum: '2026-12-19', art: 'FREI', text: 'Wochenende vor den Ferien (Weihnachtsferien)' });
+  assert.deepEqual(je.get('2026-12-21'), { datum: '2026-12-21', art: 'FERIEN', text: 'Weihnachtsferien' });
+  assert.deepEqual(je.get('2026-12-25'), { datum: '2026-12-25', art: 'FEIERTAG', text: '1. Weihnachtstag' });
+  // Sonntag in den Ferien ohne Training, Sondertermin mit Training und normale Tage nicht
+  assert.equal(je.get('2026-12-27')?.text, 'Weihnachtsferien');
+  assert.equal(je.has('2026-12-05'), false);
+  assert.equal(je.has('2026-12-07'), false);
+  assert.ok(frei.every((f) => f.datum >= '2026-12-01' && f.datum <= '2026-12-31'));
+  assert.equal(frei.length, tage.filter((t) => !t.training && t.datum.startsWith('2026-12')).length);
+  // ohne Zeitraum: alle Tage ohne Training
+  assert.equal(trainingsfreieTage(tage).length, tage.filter((t) => !t.training).length);
 });

@@ -15,7 +15,7 @@ import { AblageFlaeche } from '../../ablage';
 import { Nachladen } from '../../shell/SeitenRahmen';
 import { heute } from '../../datum';
 import {
-  SAISONS, SAISON_NAME, SAISON_VORGABE, auftritt, saisonEinstellung, type SaisonEinstellung,
+  BILDER, SAISONS, SAISON_NAME, SAISON_VORGABE, auftritt, saisonEinstellung, type SaisonEinstellung,
 } from '../../saison';
 import { dateiLesen } from '../../datei';
 
@@ -197,6 +197,10 @@ function PortalSaison() {
           </FieldBox>
           <FieldBox label="Bewegung (fallender Schnee, Blätter)">
             <Switch checked={w.bewegung} disabled={!w.an} onChange={(ev) => setze({ bewegung: ev.target.checked })} accessibleName="Bewegung" />
+          </FieldBox>
+          <FieldBox label={`Bildwechsel (${BILDER} Motive je Zeitraum) alle … Tage`}>
+            <Input type="Number" value={String(w.wechsel)} disabled={!w.an} style={{ width: '100%' }}
+                   onInput={(ev) => { const n = Number(ev.target.value); if (Number.isInteger(n) && n >= 1 && n <= 30) setze({ wechsel: n }); }} />
           </FieldBox>
         </FormGrid>
         <h4 style={{ margin: '1.25rem 0 0.5rem' }}>Jahreszeiten</h4>

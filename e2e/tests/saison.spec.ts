@@ -19,14 +19,15 @@ async function saison(page: Page, wert: unknown) {
 const kein_seitliches_rollen = (page: Page) =>
   page.locator('.portal-content').evaluate((el) => el.scrollWidth - el.clientWidth);
 
-test('Advent: Weihnachtsband und Lichterkette, feste Jahreszeit, ausgeschaltet', async ({ page }) => {
+test('Advent: Band und Lichterkette, feste Jahreszeit, ausgeschaltet', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-10T10:00:00+01:00'));
   await anmelden(page);
   await saison(page, null);
   await page.goto('/');
   const band = page.locator('.portal-saison-band');
   await expect(band).toHaveClass(/portal-saison--weihnachten/);
-  await expect(band).toContainText('Frohe Weihnachten');
+  await expect(band).toContainText('Eine schöne Adventszeit');
+  await expect(band.locator('.portal-saison-motiv[data-bild]')).toHaveCount(1);
   await expect(page.locator('.portal-saison-kopf .portal-saison-kette')).toHaveCount(1);
   expect(await kein_seitliches_rollen(page)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/saison-weihnachten.png' });

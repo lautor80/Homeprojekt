@@ -1,7 +1,7 @@
 /** Saisonale Gestaltung (web/src/saison.ts): Jahreszeit und Anlass nach Datum, Vorgaben, feste Wahl */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SAISON_VORGABE, auftritt, imZeitraum, saisonEinstellung, tagAnzeige, tagAusEingabe } from '../../web/src/saison.js';
+import { BILDER, SAISON_VORGABE, bildZumTag, auftritt, imZeitraum, saisonEinstellung, tagAnzeige, tagAusEingabe } from '../../web/src/saison.js';
 
 const am = (datum: string, roh: unknown = null) => {
   const a = auftritt(roh, datum);
@@ -9,8 +9,15 @@ const am = (datum: string, roh: unknown = null) => {
 };
 
 test('ohne Einstellung: Jahreszeiten nach den Vorgaben, Weihnachten überlagert den Winter', () => {
-  assert.equal(am('2026-12-08'), 'weihnachten|winter|Frohe Weihnachten');
-  assert.equal(am('2026-12-26'), 'weihnachten|winter|Frohe Weihnachten');
+  assert.equal(am('2026-12-04'), 'weihnachten|winter|Eine schöne Adventszeit');
+  assert.equal(am('2026-12-05'), 'nikolaus|winter|Frohen Nikolaus', 'der kürzere Anlass gewinnt gegen den Advent');
+  assert.equal(am('2026-12-06'), 'nikolaus|winter|Frohen Nikolaus');
+  assert.equal(am('2026-12-08'), 'weihnachten|winter|Eine schöne Adventszeit');
+  assert.equal(am('2026-12-24'), 'christkind|winter|Frohe Weihnachten');
+  assert.equal(am('2026-12-26'), 'christkind|winter|Frohe Weihnachten');
+  assert.equal(am('2026-12-31'), 'silvester|winter|Guten Rutsch ins neue Jahr');
+  assert.equal(am('2027-01-01'), 'silvester|winter|Guten Rutsch ins neue Jahr');
+  assert.equal(am('2027-01-02'), 'winter|winter|Eine schöne Winterzeit');
   assert.equal(am('2026-12-27'), 'winter|winter|Eine schöne Winterzeit');
   assert.equal(am('2027-02-28'), 'winter|winter|Eine schöne Winterzeit', 'vor dem ersten Start: letzte Jahreszeit des Vorjahres');
   assert.equal(am('2027-03-31'), 'winter|winter|Eine schöne Winterzeit');
@@ -25,7 +32,9 @@ test('eigene Starttage und Anlass-Zeiträume, auch über den Jahreswechsel', () 
   const roh = {
     an: true, fest: '', bewegung: true,
     saisons: { winter: { start: '11-15', gruss: 'Hallensaison' }, fruehling: { start: '03-20', gruss: '' }, sommer: { start: '06-21', gruss: '' }, herbst: { start: '09-23', gruss: '' } },
-    anlaesse: [{ id: 'weihnachten', an: true, von: '12-20', bis: '01-06', gruss: 'Frohe Feiertage' }],
+    anlaesse: [{ id: 'weihnachten', an: true, von: '12-20', bis: '01-06', gruss: 'Frohe Feiertage' },
+      { id: 'nikolaus', an: false, von: '12-05', bis: '12-06', gruss: '' }, { id: 'christkind', an: false, von: '12-24', bis: '12-26', gruss: '' },
+      { id: 'silvester', an: false, von: '12-31', bis: '01-01', gruss: '' }],
   };
   assert.equal(am('2026-11-20', roh), 'winter|winter|Hallensaison');
   assert.equal(am('2026-12-31', roh), 'weihnachten|winter|Frohe Feiertage');
@@ -38,10 +47,10 @@ test('eigene Starttage und Anlass-Zeiträume, auch über den Jahreswechsel', () 
 
 test('Anlass aus, Gestaltung aus, feste Wahl', () => {
   const basis = saisonEinstellung(null);
-  assert.equal(am('2026-12-08', { ...basis, anlaesse: [{ ...basis.anlaesse[0]!, an: false }] }), 'winter|winter|Eine schöne Winterzeit');
+  assert.equal(am('2026-12-08', { ...basis, anlaesse: basis.anlaesse.map((a) => ({ ...a, an: a.id !== 'weihnachten' })) }), 'winter|winter|Eine schöne Winterzeit');
   assert.equal(am('2026-12-08', { ...basis, an: false }), null);
   assert.equal(am('2026-12-08', { ...basis, fest: 'sommer' }), 'sommer|sommer|Einen sonnigen Sommer');
-  assert.equal(am('2027-07-01', { ...basis, fest: 'weihnachten' }), 'weihnachten|winter|Frohe Weihnachten');
+  assert.equal(am('2027-07-01', { ...basis, fest: 'christkind' }), 'christkind|winter|Frohe Weihnachten');
   assert.equal(am('2026-12-08', { ...basis, fest: 'gibtsnicht' })?.split('|')[0], 'weihnachten', 'unbekannte feste Wahl: automatisch');
 });
 
@@ -58,4 +67,16 @@ test('Eingabe der Tage als T.M.', () => {
   assert.equal(tagAusEingabe(' 26.12 '), '12-26');
   assert.equal(tagAusEingabe('31.13.'), null);
   assert.equal(tagAusEingabe('Weihnachten'), null);
+});
+
+test('drei Bilder je Zeitraum, Wechsel alle paar Tage', () => {
+  const tage = Array.from({ length: 12 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`);
+  const bilder = tage.map((t) => bildZumTag(t, 3));
+  assert.ok(bilder.every((b) => b >= 0 && b < BILDER));
+  // je drei Tage dasselbe Bild, dann das nächste
+  for (let i = 1; i < bilder.length; i++) assert.ok(bilder[i] === bilder[i - 1] || bilder[i] === (bilder[i - 1]! + 1) % BILDER);
+  assert.equal(new Set(bilder).size, BILDER, 'in zwölf Tagen kommen alle Bilder vor');
+  assert.equal(new Set(tage.slice(0, 2).map((t) => bildZumTag(t, 1))).size, 2, 'Wechsel täglich');
+  assert.equal(auftritt({ ...saisonEinstellung(null), wechsel: 3 }, '2026-12-10')!.bild, bildZumTag('2026-12-10', 3));
+  assert.equal(saisonEinstellung({ wechsel: 0 }).wechsel, SAISON_VORGABE.wechsel);
 });
