@@ -11,8 +11,13 @@ export const sql = postgres(config.databaseUrl, {
     // Parameter für "timestamp" (ohne Zeitzone, z. B. ${'2026-12-12 15:00'}::timestamp) als Ortszeit-Text unverändert senden.
     // Ohne das macht postgres.js daraus new Date(x).toISOString(): Läuft Node mit TZ=Europe/Berlin (Produktion), wird aus
     // 15:00 Ortszeit „14:00Z“ und Postgres verwirft das Z – die Zeit ist eine Stunde (Sommer: zwei) zu früh. Date-Objekte wie bisher.
-    // Gelesen wird unverändert (kein from: Spalten vom Typ timestamp kommen weiter als Date).
-    timestamp: { to: 1114, from: [], serialize: (x: unknown) => (x instanceof Date ? x.toISOString() : String(x)), parse: (x: string) => x },
+    // Gelesen werden Spalten vom Typ timestamp als Date in Ortszeit (wie bis postgres.js 3). Ab Version 4 liest postgres.js
+    // sie als UTC; ohne diesen Parser wäre z. B. eine Sperre „15:00“ unter TZ=Europe/Berlin plötzlich 16:00.
+    timestamp: {
+      to: 1114, from: [1114],
+      serialize: (x: unknown) => (x instanceof Date ? x.toISOString() : String(x)),
+      parse: (x: string) => new Date(x.replace(' ', 'T')),
+    },
   },
 });
 
