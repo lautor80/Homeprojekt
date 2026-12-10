@@ -19,7 +19,7 @@ const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
 const { empfaengerErmitteln, einsetzen, AUSWAHL_LEER } = await import('../../modules/tco/server/rundschreiben/empfaenger.js');
-const { versandAusloesen, versandLauf, versandWarten, versandWiederaufnehmen, ABBRUCH_NACH, UNTERBROCHEN } = await import('../../modules/tco/server/rundschreiben/versand.js');
+const { geplanteAusloesen, versandAusloesen, versandLauf, versandWarten, versandWiederaufnehmen, ABBRUCH_NACH, UNTERBROCHEN } = await import('../../modules/tco/server/rundschreiben/versand.js');
 type Person = import('../../modules/tco/server/rundschreiben/empfaenger.js').Person;
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -484,6 +484,46 @@ test('Eigenes HTML: bereinigt gespeichert, ist die ganze Mail, Platzhalter maski
   assert.equal(r.body.html, null);
   assert.equal((await admin('POST', `${R}/${id}/test`)).status, 400);
   await admin('DELETE', `${R}/${id}`);
+  mails.length = 0;
+});
+
+test('Sendedatum: planen (nur mit Senderecht, nicht in der Vergangenheit), aufheben, Job sendet zum Zeitpunkt', async () => {
+  let r = await admin('POST', R);
+  const id = r.body.id as number;
+  const morgen = new Date(Date.now() + 86_400_000).toISOString();
+  assert.equal((await admin('POST', `${R}/${id}/planen`, { zeitpunkt: morgen })).status, 400, 'ohne Betreff');
+  await admin('PUT', `${R}/${id}`, { betreff: 'Später', text: '{Anrede},\n\nbis bald!', antwort_an: null, auswahl: { ...ALLE, alle: false, dazu: [ANNA] } });
+  r = await admin('POST', `${R}/${id}/planen`, { zeitpunkt: new Date(Date.now() - 60_000).toISOString() });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /Vergangenheit/);
+  assert.equal((await admin('POST', `${R}/${id}/planen`, { zeitpunkt: '2027-01-01 10:00' })).status, 400, 'nur ISO mit Zeitzone');
+  const autor = client();
+  await autor('POST', '/api/auth/login', { username: 'rsautor', password: 'neues-passwort' });
+  assert.equal((await autor('POST', `${R}/${id}/planen`, { zeitpunkt: morgen })).status, 403, 'verfassen allein reicht nicht');
+
+  r = await admin('POST', `${R}/${id}/planen`, { zeitpunkt: morgen });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /wird am .* Uhr gesendet/);
+  let k = (await admin('GET', `${R}/${id}`)).body;
+  assert.equal(Date.parse(k.geplant_am), Date.parse(morgen));
+  assert.equal(k.geplant_von, 'Admin');
+  assert.equal(k.status, 'ENTWURF');
+  // noch nicht fällig: nichts geschieht
+  mails.length = 0;
+  assert.deepEqual((await geplanteAusloesen()).ids.includes(id), false);
+  // aufheben und erneut planen
+  r = await admin('POST', `${R}/${id}/planen`, { zeitpunkt: null });
+  assert.match(r.body.text, /aufgehoben/);
+  assert.equal((await admin('GET', `${R}/${id}`)).body.geplant_am, null);
+  await admin('POST', `${R}/${id}/planen`, { zeitpunkt: morgen });
+  // fällig: der Job löst aus, Absender ist, wer geplant hat
+  await sql`update tco.rundschreiben set geplant_am = now() - interval '1 minute' where id = ${id}`;
+  assert.deepEqual((await geplanteAusloesen()).ids, [id]);
+  await versandWarten(id);
+  k = (await admin('GET', `${R}/${id}`)).body;
+  assert.deepEqual([k.status, k.geplant_am, k.gesendet_von], ['FERTIG', null, 'Admin']);
+  assert.deepEqual(mails.map((m) => [m.an, m.betreff, m.absender]), [['anna@rs.example', 'Später', 'vorstand@tc-test.example']]);
+  assert.equal((await admin('POST', `${R}/${id}/planen`, { zeitpunkt: morgen })).status, 409, 'gesendet: nicht mehr planbar');
   mails.length = 0;
 });
 

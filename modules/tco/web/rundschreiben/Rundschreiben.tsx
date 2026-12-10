@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Button, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, ProgressIndicator,
+  Button, DateTimePicker, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, ProgressIndicator,
   Select, Text,
 } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
@@ -156,6 +156,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
   const bildDatei = useRef<HTMLInputElement>(null);
   const htmlDatei = useRef<HTMLInputElement>(null);
   const [htmlHinweis, setHtmlHinweis] = useState<string | null>(null);
+  const [sendeZeit, setSendeZeit] = useState('');
   const editor = useRef<EditorSteuerung | null>(null);
   const edit = darf.edit;
 
@@ -196,6 +197,14 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
     onGeaendert();
   });
   const loeschen = () => aktion(async () => { await api.del(`${RS}/${id}`); onWeg(); });
+  /** Sendedatum setzen (lokale Zeit aus dem Picker) bzw. mit null aufheben */
+  const planen = (lokal: string | null) => aktion(async () => {
+    const zeitpunkt = lokal ? new Date(lokal).toISOString() : null;
+    toast((await api.post<{ text: string }>(`${RS}/${id}/planen`, { zeitpunkt })).text, 6000);
+    setK(await api.get<Kopf>(`${RS}/${id}`));
+    setSendeZeit('');
+    onGeaendert();
+  });
 
   async function hochladen(files: FileList | null) {
     if (!files?.length || !k) return;
@@ -292,6 +301,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
         </FlexBox>
       )}
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ margin: '0.5rem 0' }}>{error}</MessageStrip>}
+      {k.hinweis && <MessageStrip design="Critical" hideCloseButton style={{ margin: '0.5rem 0' }}>{k.hinweis}</MessageStrip>}
 
       <Section title="1. Empfänger wählen">
         <FormGrid>
@@ -469,6 +479,25 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
             )}
             {!darf.senden && <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>Senden darf, wer die Berechtigung „Rundschreiben senden“ hat.</Text>}
           </>
+        )}
+        {darf.senden && (
+          <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--sapList_BorderColor, #e5e5e5)' }}>
+            {k.geplant_am && (
+              <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+                Terminiert: Versand am <b>{zeit(k.geplant_am)} Uhr</b>{k.geplant_von ? ` (geplant von ${k.geplant_von})` : ''} – er startet von selbst, spätestens
+                {' '}5 Minuten danach, mit den Empfängern dieses Augenblicks. Bis dahin lässt sich alles ändern.
+              </MessageStrip>
+            )}
+            <FlexBox alignItems="Center" wrap="Wrap" style={{ gap: '0.5rem' }}>
+              <Label>{k.geplant_am ? 'Anderes Sendedatum:' : 'Oder später senden – Sendedatum:'}</Label>
+              <DateTimePicker value={sendeZeit} valueFormat="yyyy-MM-dd'T'HH:mm" displayFormat="dd.MM.yyyy HH:mm" placeholder="TT.MM.JJJJ hh:mm"
+                              accessibleName="Sendedatum" onChange={(e) => setSendeZeit(e.detail.value)} />
+              <Button icon="date-time" disabled={busy || !sendeZeit || !k.betreff.trim() || !(k.html || k.text.trim())} onClick={() => planen(sendeZeit)}>
+                {k.geplant_am ? 'Umterminieren' : 'Terminieren'}
+              </Button>
+              {k.geplant_am && <Button icon="decline" design="Transparent" disabled={busy} onClick={() => planen(null)}>Terminierung aufheben</Button>}
+            </FlexBox>
+          </div>
         )}
       </Section>
 
