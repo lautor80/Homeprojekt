@@ -14,6 +14,10 @@ updates:
     ignore:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # vite 8.4 legt gemeinsame Teile wieder ins Hauptskript (2,46 MB statt 0,86 MB, e2e startpaket.spec.ts schlägt an).
+      # Bis das gelöst ist, bleibt vite auf 8.3.x – siehe docs/portal/abhaengigkeiten-updates.md
+      - dependency-name: vite
+        update-types: ["version-update:semver-minor"]
     groups:
       klein:
         update-types: [minor, patch]
