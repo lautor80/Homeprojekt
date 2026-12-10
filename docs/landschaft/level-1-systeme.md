@@ -242,7 +242,7 @@ flowchart LR
 | jt | 31 |
 | jubilaeen | 14 |
 | kalender | 32 |
-| kassenpruefung | 20 |
+| kassenpruefung | 21 |
 | konten | 5 |
 | lsvs | 9 |
 | mahnung | 16 |
