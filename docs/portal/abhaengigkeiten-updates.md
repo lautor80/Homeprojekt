@@ -20,6 +20,12 @@ selbst sind unverändert gültig.
   eine bzw. zwei Stunden verschiebt, liest `server/src/db.ts` sie jetzt ausdrücklich als Ortszeit.
 - `timestamptz`-Werte und `Date`-Parameter verhalten sich wie vorher (geprüft unter `TZ=Europe/Berlin`).
 
+**vite 8.4 (zurückgehalten):** Mit vite 8.4 wächst das Hauptskript von 0,86 MB auf 2,46 MB, weil
+gemeinsam genutzte Teile (Button, Dialog, Tabelle usw.) nicht mehr in eigene Nachlade-Pakete kommen.
+Der Browsertest `e2e/tests/startpaket.spec.ts` (Grenze 1 MB) schlägt deshalb an. vite bleibt vorerst
+auf `~8.3.6`, Dependabot schlägt für vite nur noch Patch-Updates vor (`.github/dependabot.yml`).
+Später prüfen: neue vite-Version oder `build.rolldownOptions` für die Aufteilung, dann die Sperre entfernen.
+
 ## Zurückgestellt
 
 - zod 4 (PR 592): größerer Umbau der Prüfschemas, bewusst noch nicht übernommen.
