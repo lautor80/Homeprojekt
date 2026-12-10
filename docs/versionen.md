@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 10.12.2026 | KW 50 | 110 | 13 | 8 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 10.12.2026 | KW 50 | 111 | 13 | 8 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 10.12.2026 · KW 50 · 110 Änderungen
+07.12.2026 – 10.12.2026 · KW 50 · 111 Änderungen
 
-Schwerpunkte: TC Oberthal 67 · Euroflex 2 · Vermietung 1 · Portalbasis 40
+Schwerpunkte: TC Oberthal 67 · Euroflex 2 · Vermietung 1 · Portalbasis 41
 
 **Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563)) · Meine Gutscheine (`/tco/meine-gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Gutscheine (`/tco/gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Meine Aufgaben (`/tco/meine-aufgaben`, [#568](https://github.com/lautor80/Homeprojekt/pull/568)) · Hilfe und Videos (`/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Hilfe und Neuigkeiten (`/admin/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Auswertungen (`/tco/auswertungen`, [#622](https://github.com/lautor80/Homeprojekt/pull/622)) · Cockpits (`/tco/cockpits`, [#623](https://github.com/lautor80/Homeprojekt/pull/623))
 
@@ -150,6 +150,7 @@ Schwerpunkte: TC Oberthal 67 · Euroflex 2 · Vermietung 1 · Portalbasis 40
 - 09.12.2026 [#629](https://github.com/lautor80/Homeprojekt/pull/629) Hallenabrechnung: nur noch Liste und Objekt rollen, die Seite nicht mehr
 - 09.12.2026 [#630](https://github.com/lautor80/Homeprojekt/pull/630) Hilfe und Videos im Kalenderformat, Einträge einzeln ausblenden, Statistik nach „Zuletzt“
 - 10.12.2026 [#636](https://github.com/lautor80/Homeprojekt/pull/636) Abhängigkeiten: postgres.js 4.2 und UI5 2.29 übernehmen
+- 10.12.2026 [#638](https://github.com/lautor80/Homeprojekt/pull/638) docs: Konzept Dateiablage (Paperless + Dateiordner)
 
 **Fehlerbehebung**
 
