@@ -64,14 +64,47 @@ export function fortschritt(s: Stand): Fortschritt {
   };
 }
 
-/** Darf die Prüfung mit diesem Ergebnis abgeschlossen werden? null = ja */
-export function abschlussFehler(s: Stand, a: { pruefer: string; datum: string | null; ergebnis: 'OHNE' | 'MIT' }): string | null {
+/** Ist die eigentliche Prüfung erledigt (Stichprobe gezogen, alle Bestände abgeglichen, alle Belege geprüft)? null = ja – Voraussetzung für Bestätigen und Abschluss */
+export function pruefungOffen(s: Stand): string | null {
   const f = fortschritt(s);
-  if (!a.pruefer.trim()) return 'Bitte die Namen der Kassenprüfer angeben.';
-  if (!a.datum) return 'Bitte den Tag der Prüfung angeben.';
   if (!f.belege) return 'Die Stichprobe ist leer – bitte zuerst Belege ziehen und prüfen.';
   if (f.bestaende_offen) return `${f.bestaende_offen} Bestand${f.bestaende_offen === 1 ? ' ist' : 'e sind'} noch nicht mit dem Kontoauszug bzw. der Zählung abgeglichen.`;
   if (f.belege_offen) return `${f.belege_offen} Beleg${f.belege_offen === 1 ? ' der Stichprobe ist' : 'e der Stichprobe sind'} noch nicht geprüft.`;
+  return null;
+}
+
+/** Link für den QR-Code: Kassenprüfung im Portal öffnen und dort bestätigen */
+export const bestaetigungLink = (portal: string, id: number) => `${portal.replace(/\/+$/, '')}/tco/kassenpruefung?bestaetigen=${id}`;
+
+/** Dankes-E-Mail an einen Kassenprüfer nach dem Abschluss (Prüfbericht im Anhang) */
+export function dankMail(d: { verein: string; jahr: number; name: string; ergebnis: 'OHNE' | 'MIT'; entlastung: boolean }): { betreff: string; text: string } {
+  const vorname = d.name.trim().split(/\s+/)[0] || d.name;
+  return {
+    betreff: `Kassenprüfung ${d.jahr} abgeschlossen – vielen Dank`,
+    text: [
+      `Hallo ${vorname},`,
+      '',
+      `die Kassenprüfung für das Geschäftsjahr ${d.jahr} ist abgeschlossen – ${d.ergebnis === 'OHNE' ? 'ohne Beanstandungen' : 'mit Beanstandungen'}`
+        + `${d.entlastung ? ', mit der Empfehlung, den Vorstand zu entlasten' : ''}.`,
+      '',
+      'Im Anhang findest du den Bericht der Kassenprüfer als PDF für die Generalversammlung.',
+      '',
+      `Herzlichen Dank für deine Zeit und die sorgfältige Prüfung – das ist für den ${d.verein} eine wichtige Unterstützung.`,
+      '',
+      'Viele Grüße',
+      `Der Vorstand des ${d.verein}`,
+    ].join('\n'),
+  };
+}
+
+/** Darf die Prüfung mit diesem Ergebnis abgeschlossen werden? null = ja */
+export function abschlussFehler(s: Stand, a: { pruefer: string; datum: string | null; ergebnis: 'OHNE' | 'MIT'; unbestaetigt?: string[] }): string | null {
+  if (!a.pruefer.trim()) return 'Bitte die Namen der Kassenprüfer angeben.';
+  if (!a.datum) return 'Bitte den Tag der Prüfung angeben.';
+  const offen = pruefungOffen(s);
+  if (offen) return offen;
+  if (a.unbestaetigt?.length) return `Noch nicht bestätigt: ${a.unbestaetigt.join(', ')} – jeder Kassenprüfer bestätigt die Prüfung im Portal oder per QR-Code.`;
+  const f = fortschritt(s);
   if (a.ergebnis === 'OHNE' && (f.belege_beanstandet || f.bestaende_abweichend || f.maengel_offen)) {
     return 'Das Ergebnis „ohne Beanstandungen“ passt nicht: Es gibt beanstandete Belege, abweichende Bestände oder offene Mängel.';
   }

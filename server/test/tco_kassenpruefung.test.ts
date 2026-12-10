@@ -49,7 +49,7 @@ before(async () => {
   await sql`insert into tco.fikontojahr (konto, jahr, aktiv) values ('1300', ${J}, false)`;
   await sql`insert into tco.fikonten (konto, name, kennzahl, zufallsstichprobe) values ('8002', 'Mitgliedsbeiträge', null, false)`;
   // Anfangsbestand der Bank gepflegt (100), Endbestand des Vorjahres weicht ab (90) – die Probe meldet das
-  await sql`insert into tco.fibankab (jahr, konto, anfangsbestand, endbestand) values (${J}, '1200', 100, null), (${J - 1}, '1200', null, 90)`;
+  await sql`insert into tco.fibankab (jahr, konto, anfangsbestand, endbestand) values (${J}, '1200', 100, null), (${J - 1}, '1200', null, 90), (${J + 1}, '1200', -350.5, null)`;
   await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values ('K1', 'Paula', 'Rüfer', '2000-01-01'), ('K2', 'Karl', 'Ontrolle', '2000-01-01')`;
   const b = (nr: string, konto: string, pos: number, tag: string, text: string, soll: number | null, haben: number | null) =>
     sql`insert into tco.fibuchungen (internenr, konto, posnr, jahr, monat, datum, text, betrag, soll, haben)
@@ -78,8 +78,13 @@ test('Prüfung anlegen: je Jahr eine, Prüfer aus dem Mitgliederstamm, Salden de
   const d = await lesen();
   assert.deepEqual([d.pruefer, d.pruefer_adrnr, d.pruefer_liste], ['Paula Rüfer', ['K1'], [{ adrnr: 'K1', name: 'Paula Rüfer' }]]);
   // 1300 ist im Kontenstamm für das Jahr nicht verwendet und fehlt
-  assert.deepEqual(d.bestaende.map((x: any) => [x.konto, x.name, x.saldo_anfang, x.bewegung, x.saldo_portal, x.saldo_beleg, x.stimmt, x.endbestand_vorjahr, x.anfang_stimmt]),
-    [['1000', 'Kasse', 0, 30, 30, null, null, null, null], ['1200', 'Bank', 100, -450.5, -350.5, null, null, 90, false]]);
+  // Probe Jahreswechsel: Endbestand Vorjahr (Kontenstamm bzw. Buchungen) gegen Anfang, Endbestand gegen Anfang des Folgejahres
+  assert.deepEqual(d.bestaende.map((x: any) => [x.konto, x.name, x.saldo_anfang, x.bewegung, x.saldo_portal, x.saldo_beleg, x.stimmt,
+    x.endbestand_vorjahr, x.endbestand_vorjahr_quelle, x.anfang_stimmt, x.anfang_folgejahr, x.ende_stimmt]),
+    [['1000', 'Kasse', 0, 30, 30, null, null, 0, 'Buchungen', true, null, null], ['1200', 'Bank', 100, -450.5, -350.5, null, null, 90, 'Kontenstamm', false, -350.5, true]]);
+  // ältere Prüfung ohne festgehaltenen Anfangsbestand: wird aus der Buchhaltung gelesen
+  await sql`update tco.kp_bestaende set saldo_anfang = null where pruefung_id = ${id}`;
+  assert.deepEqual((await lesen()).bestaende.map((x: any) => x.saldo_anfang), [0, 100]);
   assert.deepEqual([d.status, d.belege_im_jahr, d.belege.length, d.fortschritt.bestaende_offen], ['OFFEN', 6, 0, 2]);
   // Vorschlag für die nächste Prüfung: die Prüfer der letzten
   assert.deepEqual((await admin('GET', KP)).body.pruefer_vorschlag, [{ adrnr: 'K1', name: 'Paula Rüfer' }]);
@@ -136,6 +141,9 @@ test('Stichprobe: größte Beträge und Zufall, Beleg von Hand, nichts doppelt',
   assert.deepEqual([d.belege.length, (d.belege as Beleg[]).some((b) => b.internenr === 'KP006')], [5, false]);
   assert.match((await admin('POST', `${KP}/${id}/belege`, { internenr: 'KP006' })).body.text, /in die Stichprobe genommen/);
   assert.equal((await lesen()).belege.length, 6);
+  // Anzahl der Dokumente je Beleg (wie in FI Belege)
+  await sql`insert into tco.fipapermap (internenr, konto, doknr) values ('KP006', '1200', '11'), ('KP006', '1200', '12')`;
+  assert.equal((await lesen()).belege.find((b: any) => b.internenr === 'KP006').anhaenge, 2);
 });
 
 test('Prüfen, Feststellungen, Abschluss nur bei vollständiger Prüfung; danach gesperrt; Bericht als PDF', async () => {
@@ -161,11 +169,30 @@ test('Prüfen, Feststellungen, Abschluss nur bei vollständiger Prüfung; danach
   let d = await lesen();
   assert.deepEqual([d.fortschritt.belege_offen, d.fortschritt.belege_beanstandet, d.fortschritt.maengel_offen], [0, 1, 1]);
 
+  // Bestätigung je Prüfer: nur für das Mitglied der eigenen Anmeldung, das als Prüfer gewählt ist
+  assert.match((await admin('POST', `${KP}/${id}/bestaetigen`, {})).body.message, /keinem Mitglied zugeordnet/);
+  const [u] = await sql`select id from core.users where username = 'admin'`;
+  await sql`insert into tco.mitgliedera (adrnr) values ('K1') on conflict do nothing`;
+  await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) values (${u.id}, 'K1') on conflict (benutzer_id) do update set adrnr = excluded.adrnr`;
+  r = await admin('POST', `${KP}/${id}/bestaetigen`, { weg: 'QR' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match((await admin('POST', `${KP}/${id}/bestaetigen`, {})).body.text, /bereits bestätigt/);
+  d = await lesen();
+  assert.deepEqual(d.bestaetigungen.map((b: any) => [b.adrnr, b.weg, !!b.am]), [['K1', 'QR', true], ['K2', null, false]]);
+  assert.equal(d.ich_adrnr, 'K1');
+  assert.match((await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'MIT', entlastung: true })).body.message, /Noch nicht bestätigt: Karl Ontrolle/);
+  // der zweite Prüfer bestätigt mit eigener Anmeldung
+  await sql`insert into tco.kp_bestaetigungen (pruefung_id, adrnr, name, weg) values (${id}, 'K2', 'Karl Ontrolle', 'PORTAL')`;
+
   assert.match((await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'OHNE', entlastung: true })).body.message, /passt nicht/);
+  await sql`update tco.mitglieder set email = 'paula@example.org' where adrnr = 'K1'`;
   r = await admin('POST', `${KP}/${id}/abschliessen`, { ergebnis: 'MIT', entlastung: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
+  // Dank mit Prüfbericht per E-Mail: hier ist kein Mailversand eingerichtet bzw. keine Adresse – der Abschluss gilt trotzdem
+  assert.match(r.body.text, /Nicht gesendet: Paula Rüfer \(.*nicht eingerichtet.*\); Karl Ontrolle \(keine E-Mail-Adresse\)/);
   d = await lesen();
   assert.deepEqual([d.status, d.ergebnis, d.entlastung, d.abgeschlossen_von], ['ABGESCHLOSSEN', 'MIT', true, 'Admin']);
+  assert.match(d.versand_text, /Nicht gesendet/);
 
   // abgeschlossen: Prüfer ändern nichts mehr, der Kassenwart nimmt weiter Stellung
   assert.match((await admin('PUT', `${KP}/belege/${erster.id}`, { ergebnis: 'OK' })).body.message, /abgeschlossen/);
@@ -179,7 +206,9 @@ test('Prüfen, Feststellungen, Abschluss nur bei vollständiger Prüfung; danach
 
   // wieder öffnen; löschen geht nicht mehr, sobald Belege geprüft sind
   assert.equal((await admin('POST', `${KP}/${id}/oeffnen`, {})).status, 200);
-  assert.equal((await lesen()).status, 'OFFEN');
+  d = await lesen();
+  assert.equal(d.status, 'OFFEN');
+  assert.deepEqual(d.bestaetigungen.map((b: any) => b.am), [null, null], 'wieder geöffnet: neu bestätigen');
   assert.match((await admin('DELETE', `${KP}/${id}`)).body.message, /schon Belege geprüft/);
   assert.ok((await admin('GET', `/api/audit/object/KASSENPRUEFUNG/${id}`)).body.length >= 5, 'Änderungsbelege');
   assert.deepEqual(await buchungen(), vorher, 'die Buchhaltung bleibt unverändert');

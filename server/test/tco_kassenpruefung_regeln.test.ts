@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abschlussFehler, anfangStimmt, bestandDifferenz, bestandStimmt, fortschritt, stichprobeWaehlen, type Stand } from '../../modules/tco/server/kassenpruefung/regeln.js';
+import { abschlussFehler, anfangStimmt, bestaetigungLink, dankMail, pruefungOffen, bestandDifferenz, bestandStimmt, fortschritt, stichprobeWaehlen, type Stand } from '../../modules/tco/server/kassenpruefung/regeln.js';
 
 const belege = [
   { internenr: 'B1', betrag: 10 }, { internenr: 'B2', betrag: -950 }, { internenr: 'B3', betrag: 40 }, { internenr: 'B4', betrag: 700 },
@@ -64,4 +64,18 @@ test('Anfangsbestand: Probe gegen den Endbestand des Vorjahres', () => {
   assert.equal(anfangStimmt(100, 90), false);
   assert.equal(anfangStimmt(null, 90), null);
   assert.equal(anfangStimmt(100, null), null);
+});
+
+test('Abschluss verlangt die Bestätigung jedes Prüfers; Dankes-E-Mail', () => {
+  const ok: Stand = { bestaende: [{ saldo_portal: 1, saldo_beleg: 1 }], belege: [{ ergebnis: 'OK' }], feststellungen: [] };
+  const a = { pruefer: 'A, B', datum: '2026-02-01', ergebnis: 'OHNE' as const };
+  assert.match(abschlussFehler(ok, { ...a, unbestaetigt: ['B'] })!, /Noch nicht bestätigt: B/);
+  assert.equal(abschlussFehler(ok, { ...a, unbestaetigt: [] }), null);
+  assert.equal(pruefungOffen(ok), null);
+  assert.match(pruefungOffen({ ...ok, belege: [{ ergebnis: 'OFFEN' }] })!, /noch nicht geprüft/);
+  const m = dankMail({ verein: 'TC Test', jahr: 2025, name: 'Paula Rüfer', ergebnis: 'OHNE', entlastung: true });
+  assert.equal(m.betreff, 'Kassenprüfung 2025 abgeschlossen – vielen Dank');
+  assert.match(m.text, /^Hallo Paula,/);
+  assert.match(m.text, /ohne Beanstandungen, mit der Empfehlung, den Vorstand zu entlasten/);
+  assert.equal(bestaetigungLink('https://portal.example/', 7), 'https://portal.example/tco/kassenpruefung?bestaetigen=7');
 });

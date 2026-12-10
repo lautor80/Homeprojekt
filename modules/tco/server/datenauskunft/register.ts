@@ -441,6 +441,14 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'kassenpruefer_bestaetigung', gruppe: G.verein, titel: 'Kassenprüfungen: eigene Bestätigungen', tabelle: 'tco.kp_bestaetigungen', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.kp_pruefungen p on p.id = t.pruefung_id', sortierung: 't.erstellt_am',
+    felder: [
+      { spalte: 'jahr', titel: 'Geschäftsjahr', sql: 'p.jahr' }, { spalte: 'name', titel: 'Name' }, { spalte: 'weg', titel: 'Weg' },
+      { spalte: 'erstellt_am', titel: 'Bestätigt am', art: 'zeitpunkt' },
+    ],
+  },
+  {
     id: 'gruppen', gruppe: G.verein, titel: 'Mitgliedergruppen und Mannschaften', tabelle: 'tco.kal_gruppe_mitglieder', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.kal_gruppen g on g.id = t.gruppe_id', sortierung: 'g.name',
     felder: [{ spalte: 'gruppe', titel: 'Gruppe', sql: 'g.name' }, { spalte: 'rolle', titel: 'Rolle' }, { spalte: 'regel', titel: 'Über Regelwerk zugeordnet', art: 'janein' }],
