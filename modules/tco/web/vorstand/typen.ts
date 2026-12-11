@@ -55,7 +55,11 @@ export interface VerlaufPunkt {
 /** Punkt einer anderen Sitzung zur Auswahl beim Verketten */
 export interface PunktWahl { id: number; titel: string; status: Top['status']; kette: number; gleichnamig: boolean; sitzung_id: number; sitzung_nr: string; datum: string }
 export const TOP_STATUS_TEXT: Record<Top['status'], string> = { OFFEN: 'offen', ERLEDIGT: 'abgeschlossen', VERTAGT: 'vertagt' };
-export interface Anlage { id: number; top_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; paperless_id?: number | null; ablage_fehler?: string | null }
+export interface Anlage {
+  id: number; top_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; paperless_id?: number | null; ablage_fehler?: string | null;
+  /** 'PROTOKOLL' = das in Paperless abgelegte Protokoll (jüngste Version, ältere über „Versionen“) */
+  art?: 'PROTOKOLL' | null;
+}
 export interface SitzungDetail extends Sitzung {
   teilnehmer: Teilnehmer[]; tops: Top[]; anlagen: Anlage[];
   beschlussfaehig: { anwesend: number; gesamt: number; ok: boolean | null };

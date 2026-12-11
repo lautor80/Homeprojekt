@@ -207,7 +207,8 @@ class Protokolldruck extends Abschlussdruck {
       this.y += 4;
     }
 
-    const allg = s.anlagen.filter((a) => a.top_id == null && !(s.importiert && a.mime === 'text/markdown'));
+    // das abgelegte Protokoll selbst ist keine Anlage des Protokolls
+    const allg = s.anlagen.filter((a) => a.top_id == null && a.art !== 'PROTOKOLL' && !(s.importiert && a.mime === 'text/markdown'));
     if (allg.length) {
       this.platz(12);
       this.txt(LEFT, 'Anlagen', { bold: true, color: C.orangeDk });

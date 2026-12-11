@@ -30,6 +30,7 @@ import { SitzungZusatz } from './Generalversammlung';
 import { AnwesenheitAbschnitt } from './Anwesenheit';
 import { BeschlussStimmen, SignaturAbschnitt, useSignaturen } from './Signatur';
 import { FolieDialog } from './FolieDialog';
+import { ProtokollVersionen } from './ProtokollVersionen';
 import { EintragDialog, GastDialog, KopfDialog, LinkDialog, TopDialog, VeranstaltungDialog, type EintragForm, type GastForm, type KopfForm, type LinkForm, type TopForm } from './SitzungDialoge';
 import { OnlineKnopf, OnlineLeiste } from '../kalender/OnlineTeilnahme';
 import { dauerText, zeitplan, type Zeitplan } from '../../server/vorstand/zeitplan';
@@ -323,8 +324,9 @@ export function Sitzung() {
               <div key={a.id} className="portal-vs__anlage">
                 <Icon name={a.url ? 'chain-link' : a.mime === 'application/pdf' ? 'pdf-attachment' : a.mime.startsWith('image/') ? 'picture' : 'document'} />
                 {anlageLink(a)}
-                <span className="portal-muted">{a.top_id ? `TOP ${s.tops.find((t) => t.id === a.top_id)?.nr ?? ''}` : 'Sitzung'} · {a.url ? linkZiel(a.url) : groesse(a.groesse)}</span>
-                {rw && <Button design="Transparent" icon="delete" tooltip="Anlage löschen" onClick={() => setFrage({ titel: 'Anlage löschen', danger: true, text: `„${a.dateiname}“ löschen?`, tun: () => tun(() => api.del(`${VS}/sitzungen/${s.id}/anlagen/${a.id}`)) })} />}
+                <span className="portal-muted">{a.art === 'PROTOKOLL' ? 'Protokoll · Paperless, jüngste Version' : <>{a.top_id ? `TOP ${s.tops.find((t) => t.id === a.top_id)?.nr ?? ''}` : 'Sitzung'} · {a.url ? linkZiel(a.url) : groesse(a.groesse)}</>}</span>
+                {a.art === 'PROTOKOLL' && <ProtokollVersionen sitzungId={s.id} anlageId={a.id} />}
+                {rw && a.art !== 'PROTOKOLL' && <Button design="Transparent" icon="delete" tooltip="Anlage löschen" onClick={() => setFrage({ titel: 'Anlage löschen', danger: true, text: `„${a.dateiname}“ löschen?`, tun: () => tun(() => api.del(`${VS}/sitzungen/${s.id}/anlagen/${a.id}`)) })} />}
               </div>
             ))}
           </Section>
