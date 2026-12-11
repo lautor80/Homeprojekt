@@ -213,7 +213,7 @@ test('Einladung: Vorschlag, terminiert als Rundschreiben, Job löst zum Zeitpunk
   // noch nicht fällig: der Job tut nichts
   assert.deepEqual(await geplanteAusloesen(), { ids: [], fehler: [] });
   // Zeitpunkt erreicht
-  await sql`update tco.rundschreiben set geplant_am = now() - interval '1 minute' where id = ${rs}`;
+  await sql`update tco.rundschreiben_termine set zeitpunkt = now() - interval '1 minute' where rundschreiben_id = ${rs}`;
   assert.deepEqual((await geplanteAusloesen()).ids, [rs]);
   await versandWarten(rs);
   const [k] = await sql`select status, geplant_am, gesendet_von, absender from tco.rundschreiben where id = ${rs}`;

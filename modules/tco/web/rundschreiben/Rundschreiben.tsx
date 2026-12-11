@@ -35,7 +35,7 @@ type Status = 'ENTWURF' | 'VERSAND' | 'ANGEHALTEN' | 'FERTIG';
 interface Zaehler { gesamt: number; offen: number; gesendet: number; fehler: number; ohne_mail: number }
 interface Auswahl { alle: boolean; gruppen: number[]; alter: '' | 'ERWACHSENE' | 'JUGEND'; arten: string[]; dazu: string[]; ohne: string[]; rollen: string[] }
 type Modus = 'ALLE' | 'GRUPPEN' | 'ROLLEN';
-interface ListenZeile { id: number; betreff: string; status: Status; erstellt_von: string | null; geaendert_am: string; gesendet_am: string | null; gesendet_von: string | null; zaehler: Zaehler; geplant_am?: string | null }
+interface ListenZeile { id: number; betreff: string; status: Status; erstellt_von: string | null; geaendert_am: string; gesendet_am: string | null; gesendet_von: string | null; zaehler: Zaehler; geplant_am?: string | null; termine?: number }
 /** schluessel: öffentliche Adresse eines Bildes (nur Bilder) – für Bilder im Text */
 interface Anhang { id: number; dateiname: string; mime: string; groesse: number; schluessel: string | null }
 interface Kopf {
@@ -44,9 +44,16 @@ interface Kopf {
   html?: string | null; status: Status; hinweis: string | null; kopie_von: number | null;
   erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null; gesendet_am: string | null; gesendet_von: string | null;
   absender: string | null; fertig_am: string | null; paperless_id: number | null; anhaenge: Anhang[]; zaehler: Zaehler;
-  /** terminierter Versand (z. B. Einladung aus den Vorstandssitzungen) */
+  /** nächster Sendetermin (z. B. Einladung aus den Vorstandssitzungen) */
   geplant_am?: string | null; geplant_von?: string | null;
+  /** alle offenen Sendetermine, frühester zuerst */
+  termine?: Termin[];
+  /** von Terminen dieses Rundschreibens bereits gesendete Kopien */
+  termin_kopien?: { id: number; status: Status; gesendet_am: string | null; gesendet_von: string | null }[];
+  /** gesendet von einem Termin dieses Rundschreibens */
+  termin_aus?: number | null;
 }
+interface Termin { id: number; zeitpunkt: string; geplant_von: string | null }
 interface Werte {
   gruppen: { id: number; name: string; pfad: string; ebene: number; gesamt: number }[]; arten: { art: string; text: string; anzahl: number }[];
   personen: { adrnr: string; name: string; mitglied: boolean }[]; benutzer: { key: string; name: string; rollen: string[] }[];
@@ -122,7 +129,7 @@ export function Rundschreiben() {
             {liste?.map((z) => (
               <ListItemStandard key={z.id} data-id={z.id} type="Active" selected={z.id === id}
                                 icon={z.status === 'ENTWURF' ? 'edit' : z.status === 'FERTIG' ? 'email' : 'paper-plane'}
-                                description={z.status === 'ENTWURF' ? (z.geplant_am ? `Entwurf · terminiert für ${zeit(z.geplant_am)}` : `Entwurf · geändert ${zeit(z.geaendert_am)}`) : `${zeit(z.gesendet_am)} · ${z.gesendet_von ?? ''}`}
+                                description={z.status === 'ENTWURF' ? (z.geplant_am ? `Entwurf · terminiert für ${zeit(z.geplant_am)}${(z.termine ?? 0) > 1 ? ` (+${(z.termine ?? 0) - 1} weitere)` : ''}` : `Entwurf · geändert ${zeit(z.geaendert_am)}`) : `${zeit(z.gesendet_am)} · ${z.gesendet_von ?? ''}`}
                                 additionalText={z.status === 'ENTWURF' ? '' : z.status === 'FERTIG' ? (z.zaehler.fehler ? mehrzahl(z.zaehler.fehler, 'Fehler', 'Fehler') : `${z.zaehler.gesendet} gesendet`) : STATUS[z.status].text}
                                 additionalTextState={z.status === 'ENTWURF' ? 'None' : z.zaehler.fehler || z.status === 'ANGEHALTEN' ? 'Critical' : z.status === 'FERTIG' ? 'Positive' : 'Information'}>
                 {z.betreff || '(ohne Betreff)'}
@@ -197,14 +204,16 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
     onGeaendert();
   });
   const loeschen = () => aktion(async () => { await api.del(`${RS}/${id}`); onWeg(); });
-  /** Sendedatum setzen (lokale Zeit aus dem Picker) bzw. mit null aufheben */
-  const planen = (lokal: string | null) => aktion(async () => {
-    const zeitpunkt = lokal ? new Date(lokal).toISOString() : null;
-    toast((await api.post<{ text: string }>(`${RS}/${id}/planen`, { zeitpunkt })).text, 6000);
+  /** Sendetermine: weiteren Termin hinzufügen (lokale Zeit aus dem Picker), einen entfernen, alle aufheben */
+  const termin = (f: () => Promise<{ text: string }>) => aktion(async () => {
+    toast((await f()).text, 6000);
     setK(await api.get<Kopf>(`${RS}/${id}`));
     setSendeZeit('');
     onGeaendert();
   });
+  const terminHinzu = (lokal: string) => termin(() => api.post(`${RS}/${id}/termine`, { zeitpunkt: new Date(lokal).toISOString() }));
+  const terminWeg = (tid: number) => termin(() => api.del(`${RS}/${id}/termine/${tid}`));
+  const termineAufheben = () => termin(() => api.post(`${RS}/${id}/planen`, { zeitpunkt: null }));
 
   async function hochladen(files: FileList | null) {
     if (!files?.length || !k) return;
@@ -280,6 +289,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
   const groesse = k.anhaenge.reduce((s, a) => s + a.groesse, 0);
   const imText = new Set(k.html ? [] : bildIds(k.text));
   const rollen = k.auswahl.rollen ?? [];
+  const termine: Termin[] = k.termine ?? [];
   const modus: Modus = modusGewaehlt ?? (k.auswahl.alle ? 'ALLE' : k.auswahl.gruppen.length || !rollen.length ? 'GRUPPEN' : 'ROLLEN');
   const nachGruppen = modus === 'GRUPPEN';
   const nurRollen = modus === 'ROLLEN';
@@ -290,7 +300,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
     <>
       <ObjectHeader title={k.betreff || 'Neues Rundschreiben'} icon="edit"
                     subtitle={`Entwurf · angelegt von ${k.erstellt_von ?? '–'}${k.kopie_von ? ` · Vorlage: Rundschreiben ${k.kopie_von}` : ''}`}
-                    status={<><ObjectStatus state="None">Entwurf</ObjectStatus>{k.geplant_am && <ObjectStatus state="Information">terminiert für {zeit(k.geplant_am)}{k.geplant_von ? ` (${k.geplant_von})` : ''}</ObjectStatus>}{geaendert && <ObjectStatus state="Critical">nicht gesichert</ObjectStatus>}</>}
+                    status={<><ObjectStatus state="None">Entwurf</ObjectStatus>{k.geplant_am && <ObjectStatus state="Information">terminiert für {zeit(k.geplant_am)}{k.geplant_von ? ` (${k.geplant_von})` : ''}{termine.length > 1 ? ` · ${termine.length} Termine` : ''}</ObjectStatus>}{geaendert && <ObjectStatus state="Critical">nicht gesichert</ObjectStatus>}</>}
                     actions={<ChangeHistoryButton objectType="RUNDSCHREIBEN" objectKey={String(id)} />} />
       {edit && (
         <FlexBox wrap="Wrap" style={{ gap: '0.5rem', margin: '0.5rem 0' }}>
@@ -482,20 +492,46 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
         )}
         {darf.senden && (
           <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--sapList_BorderColor, #e5e5e5)' }}>
-            {k.geplant_am && (
-              <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
-                Terminiert: Versand am <b>{zeit(k.geplant_am)} Uhr</b>{k.geplant_von ? ` (geplant von ${k.geplant_von})` : ''} – er startet von selbst, spätestens
-                {' '}5 Minuten danach, mit den Empfängern dieses Augenblicks. Bis dahin lässt sich alles ändern.
-              </MessageStrip>
+            {termine.length > 0 && (
+              <>
+                <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+                  {termine.length === 1
+                    ? <>Terminiert: Versand am <b>{zeit(termine[0].zeitpunkt)} Uhr</b>{termine[0].geplant_von ? ` (geplant von ${termine[0].geplant_von})` : ''} – er startet von selbst, spätestens
+                      {' '}5 Minuten danach, mit den Empfängern dieses Augenblicks. Bis dahin lässt sich alles ändern.</>
+                    : <>{termine.length} Sendetermine: Zu jedem Termin geht das Rundschreiben mit dem Stand und den Empfängern dieses Augenblicks hinaus
+                      {' '}(spätestens 5 Minuten danach), jeweils als eigenes Rundschreiben mit Protokoll. Der Entwurf bleibt bis zum letzten Termin änderbar und
+                      {' '}wird mit diesem gesendet.</>}
+                </MessageStrip>
+                <ul style={{ margin: '0 0 0.5rem', paddingLeft: '1.25rem' }}>
+                  {termine.map((t, i) => (
+                    <li key={t.id}>
+                      <FlexBox alignItems="Center" style={{ gap: '0.5rem' }}>
+                        <Text><b>{zeit(t.zeitpunkt)} Uhr</b>{t.geplant_von ? ` · ${t.geplant_von}` : ''}{termine.length > 1 && i === termine.length - 1 ? ' · letzter Termin' : ''}</Text>
+                        <Button icon="decline" design="Transparent" disabled={busy} tooltip="Diesen Sendetermin entfernen" accessibleName={`Sendetermin ${zeit(t.zeitpunkt)} entfernen`}
+                                onClick={() => terminWeg(t.id)} />
+                      </FlexBox>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {(k.termin_kopien?.length ?? 0) > 0 && (
+              <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>
+                Bereits zu Terminen gesendet: {k.termin_kopien!.map((c) => `${zeit(c.gesendet_am)} (Rundschreiben ${c.id})`).join(', ')}
+              </Text>
             )}
             <FlexBox alignItems="Center" wrap="Wrap" style={{ gap: '0.5rem' }}>
-              <Label>{k.geplant_am ? 'Anderes Sendedatum:' : 'Oder später senden – Sendedatum:'}</Label>
+              <Label>{termine.length ? 'Weiterer Sendetermin:' : 'Oder später senden – Sendedatum:'}</Label>
               <DateTimePicker value={sendeZeit} valueFormat="yyyy-MM-dd'T'HH:mm" displayFormat="dd.MM.yyyy HH:mm" placeholder="TT.MM.JJJJ hh:mm"
                               accessibleName="Sendedatum" onChange={(e) => setSendeZeit(e.detail.value)} />
-              <Button icon="date-time" disabled={busy || !sendeZeit || !k.betreff.trim() || !(k.html || k.text.trim())} onClick={() => planen(sendeZeit)}>
-                {k.geplant_am ? 'Umterminieren' : 'Terminieren'}
+              <Button icon="date-time" disabled={busy || !sendeZeit || !k.betreff.trim() || !(k.html || k.text.trim())} onClick={() => terminHinzu(sendeZeit)}>
+                {termine.length ? 'Termin hinzufügen' : 'Terminieren'}
               </Button>
-              {k.geplant_am && <Button icon="decline" design="Transparent" disabled={busy} onClick={() => planen(null)}>Terminierung aufheben</Button>}
+              {termine.length > 0 && (
+                <Button icon="decline" design="Transparent" disabled={busy} onClick={termineAufheben}>
+                  {termine.length > 1 ? 'Alle Termine aufheben' : 'Terminierung aufheben'}
+                </Button>
+              )}
             </FlexBox>
           </div>
         )}
@@ -571,7 +607,7 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
 
   return (
     <>
-      <ObjectHeader title={k.betreff} icon="email" subtitle={`Rundschreiben ${k.id} · gesendet von ${k.gesendet_von ?? '–'}`}
+      <ObjectHeader title={k.betreff} icon="email" subtitle={`Rundschreiben ${k.id} · gesendet von ${k.gesendet_von ?? '–'}${k.termin_aus ? ` · Sendetermin von Rundschreiben ${k.termin_aus}` : ''}`}
                     status={<ObjectStatus state={z.fehler && k.status === 'FERTIG' ? 'Critical' : STATUS[k.status].state}>{STATUS[k.status].text}{z.fehler && k.status === 'FERTIG' ? ` – ${mehrzahl(z.fehler, 'Fehler', 'Fehler')}` : ''}</ObjectStatus>}
                     actions={<ChangeHistoryButton objectType="RUNDSCHREIBEN" objectKey={String(id)} />}>
         <Attributes>
