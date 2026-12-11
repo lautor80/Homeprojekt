@@ -15,3 +15,5 @@ fertig (Menü TC Oberthal → Vorstand → **Auswertungen**, `/tco/auswertungen`
 **Server:** keine neue Engine. Die Voransicht des Baukastens nimmt zusätzlich eine ungesicherte Basis-Definition (`POST /baukasten/vorschau` mit `basis`, Reihen `BASIS:<k>`); Sichern mit `BASIS:`-Reihen wird abgelehnt. Rechte wie bisher: Werte nur aus Quellen, deren Leserecht man hat.
 
 Tests `server/test/tco_auswertungen_logik.test.ts` (Designer-Regeln, ohne Datenbank) und der Abschnitt „Auswertungen-Designer“ in `server/test/tco_diagramm_baukasten.test.ts`. Ausführlich: [docs/werte/README.md](../werte/README.md), [docs/baukasten/README.md](../baukasten/README.md).
+
+**Geplant (Konzept #656):** mehrere Ebenen verknüpfter Tabellen und „hat viele“-Werte – siehe [Auswertungen über verknüpfte Tabellen](auswertungen-verknuepfte-tabellen.md).
