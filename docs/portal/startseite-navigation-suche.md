@@ -48,9 +48,22 @@ Ein Prüftest (`server/test/startseite_name.test.ts`) verlangt `stand` an jedem 
 Der Hinweis „n neu“ am Menüeintrag „Start“ merkt sich die bekannten Einträge ebenfalls auf dem Server (Einstellung
 `arbeitsvorrat.gesehen`), nicht mehr im Browser – auf dem zweiten Gerät ist also nichts „neu“, was man schon gesehen hat.
 
-## Suche auf der Startseite
+## Suche (Kopfzeile bzw. Startseite)
 
-Ein Suchfeld unter der Begrüßung. Ab zwei Zeichen, Enter öffnet den ersten Treffer, Esc leert das Feld.
+Wo das Suchfeld steht (Issue 671, Stand 11.12.2026):
+
+- **Rechner und Tablet quer (ab 901 px):** in der Kopfzeile links der Glocke, auf jeder Seite. Die Treffer klappen unter
+  dem Feld auf; Klick daneben oder Seitenwechsel schließt sie. **Strg+K** (Mac: Cmd+K) oder **/** springt von überall ins Feld.
+  Das Feld klappt nie zur Lupe ein. Mindestbreite 25rem, bis 1024 px 12rem (`web/src/styles.css`, Variable
+  `--_ui5_shellbar_search_field_width`) – ist sie zu groß, hält die UI5-ShellBar die Zeile für übervoll und legt das Feld
+  über die ganze Kopfzeile.
+- **Handy und Tablet hochkant (bis 900 px):** wie bisher auf der Startseite unter der Begrüßung (Wunsch Torsten: auf
+  Mobilgeräten bleibt die Suche, wo sie ist). Die Kopfzeile ist dort mit Logo, Glocke, Hilfe, Start und Avatar schon voll.
+  Die Grenze ist dieselbe wie bei „Navigation: automatisch“ (`BREITE.tablet` aus `web/src/geraet.ts`).
+
+Eine Komponente für beide Orte: `web/src/components/PortalSuche.tsx` (`ort="kopf"` in `shell/Shell.tsx` als `searchField`
+der ShellBar, `ort="start"` in `pages/HomePage.tsx`). Ab zwei Zeichen, Enter öffnet den ersten Treffer, Esc leert das Feld
+(zweites Esc schließt die Treffer).
 
 | Was | Woher | Wer sieht es |
 |---|---|---|
