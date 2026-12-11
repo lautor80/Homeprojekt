@@ -401,11 +401,9 @@ test('Folie einsetzen – neue Typen: Agenda hervorgehoben, Zeitstrahl verteilt,
   assert.doesNotMatch(xml, /\{\{(?!TABELLE)/);
 });
 
-test('Jahr der Zahlen ohne Vorgabe: GV = Berichtsjahr, sonst Sitzungsjahr, nie nach dem laufenden Jahr', () => {
-  assert.equal(zahlenJahr('GV', 2027, 2026), 2026); // GV 2027 im Dezember 2026 vorbereitet
-  assert.equal(zahlenJahr('GV', 2027, 2027), 2026); // in der GV selbst: Berichtsjahr
-  assert.equal(zahlenJahr('VORSTAND', 2026, 2026), 2026);
-  assert.equal(zahlenJahr('VORSTAND', 2027, 2026), 2026); // Sitzung im Januar, Folie im Dezember gepflegt
-  assert.equal(zahlenJahr('AO_GV', 2027, 2027), 2027); // außerordentliche GV hat keinen Berichtszeitraum
-  assert.equal(zahlenJahr('ERWEITERT', 2025, 2026), 2025);
+test('Jahr der Zahlen ohne Vorgabe: ordentliche GV = Berichtsjahr, sonst Sitzungsjahr', () => {
+  assert.equal(zahlenJahr('GV', 2027), 2026); // GV 2027 berichtet über 2026
+  assert.equal(zahlenJahr('VORSTAND', 2026), 2026);
+  assert.equal(zahlenJahr('ERWEITERT', 2025), 2025);
+  assert.equal(zahlenJahr('AO_GV', 2027), 2027); // außerordentliche GV hat keinen Berichtszeitraum
 });

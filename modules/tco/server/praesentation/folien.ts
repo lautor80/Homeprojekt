@@ -114,8 +114,8 @@ export async function katalogDiagramm(db: Db, key: string, jahr: number, titel: 
 export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: FolienKontext, c: Cache = new Map()): Promise<Aufgeloest> {
   const f = folieNormalisieren(roh);
   const l = layoutVon(f.layout);
-  // ohne eigenes Jahr: Berichtsjahr der Sitzung, höchstens das laufende Jahr (zahlenJahr)
-  const basisJahr = f.jahr ?? zahlenJahr(k.art, k.jahr, Number(heute().slice(0, 4)));
+  // ohne eigenes Jahr: Berichtsjahr der Sitzung (zahlenJahr – GV: Vorjahr)
+  const basisJahr = f.jahr ?? zahlenJahr(k.art, k.jahr);
   // zeigt ein Bereich das Vorjahr, tragen alle Katalog-Inhalte der Folie ihr Jahr im Titel
   const mitJahr = f.bereiche.some((b) => b.versatz === -1);
   const hinweise: string[] = [];

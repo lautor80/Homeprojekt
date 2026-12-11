@@ -28,8 +28,7 @@ export async function folienRoutes(app: FastifyInstance) {
                            from tco.vs_tops t join tco.vs_sitzungen s on s.id = t.sitzung_id where t.id = ${id}`;
     if (!t) throw new BusinessError('Den Tagesordnungspunkt gibt es nicht (mehr).', 404);
     const aufgaben = await DB`select text, verantwortlich from tco.vs_eintraege where top_id = ${id} and art = 'AUFGABE' order by pos, id`;
-    const lfd = Number(heute().slice(0, 4));
-    const jahr = Number(t.jahr) ? zahlenJahr(t.art as string, Number(t.jahr), lfd) : lfd;
+    const jahr = Number(t.jahr) ? zahlenJahr(t.art as string, Number(t.jahr)) : Number(heute().slice(0, 4));
     const kpis = new Set((await katalog(DB, jahr)).kpis.map((k) => k.key));
     const adresse = (await portalUrl())?.replace(/^https?:\/\//, '') ?? '';
     const r = folienAusTop({ titel: t.titel as string, text: (t.text as string) ?? null, aufgaben: aufgaben.map((a) => ({ text: a.text as string, verantwortlich: (a.verantwortlich as string) ?? null })) },

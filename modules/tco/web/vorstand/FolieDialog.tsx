@@ -64,8 +64,8 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
   const [fehler, setFehler] = useState<string | null>(null);
 
   const jahrZahl = /^\d{4}$/.test(jahr.trim()) ? Number(jahr.trim()) : null;
-  // leer: Berichtsjahr der Sitzung (GV: Vorjahr), höchstens das laufende Jahr – wie der Server (folieAufloesen)
-  const vorgabeJahr = zahlenJahr(s.art, s.jahr, new Date().getFullYear());
+  // leer: Berichtsjahr der Sitzung (GV: Vorjahr) – wie der Server (folieAufloesen)
+  const vorgabeJahr = zahlenJahr(s.art, s.jahr);
   const katalogJahr = jahrZahl ?? vorgabeJahr;
   useEffect(() => {
     let aktiv = true;
@@ -140,7 +140,7 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
             <FieldBox label="Titel" required wide><Input value={titel} maxlength={200} placeholder="Überschrift der Folie" onInput={(e) => setTitel(e.target.value)} /></FieldBox>
             <FieldBox label="Kopfzeile"><Input value={kopf} maxlength={200} placeholder={`TOP ${top.nr} · ${top.titel}`} onInput={(e) => setKopf(e.target.value)} /></FieldBox>
             <FieldBox label="Jahr der Zahlen">
-              <Input value={jahr} maxlength={4} placeholder={`leer = ${vorgabeJahr} (${vorgabeJahr === s.jahr ? 'Sitzungsjahr' : s.art === 'GV' && vorgabeJahr === s.jahr - 1 ? 'Berichtsjahr' : 'laufendes Jahr'})`} valueState={jahr.trim() && !jahrZahl ? 'Negative' : 'None'}
+              <Input value={jahr} maxlength={4} placeholder={`leer = ${vorgabeJahr} (${vorgabeJahr === s.jahr ? 'Sitzungsjahr' : 'Berichtsjahr'})`} valueState={jahr.trim() && !jahrZahl ? 'Negative' : 'None'}
                      onInput={(e) => setJahr(e.target.value.replace(/\D/g, ''))} />
             </FieldBox>
           </FormGrid>

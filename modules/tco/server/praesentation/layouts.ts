@@ -161,11 +161,10 @@ export interface FolieBereich {
 }
 /**
  * Jahr der Zahlen, wenn die Folie keins vorgibt: bei der ordentlichen Generalversammlung das Berichtsjahr
- * (Sitzungsjahr − 1, wie „Berichtszeitraum“ auf dem Deckblatt), sonst das Sitzungsjahr – nie später als das
- * laufende Jahr, denn für die Zukunft gibt es noch keine Zahlen (GV 2027, vorbereitet im Dezember 2026 → 2026).
+ * (Sitzungsjahr − 1, wie „Berichtszeitraum“ auf dem Deckblatt), sonst das Sitzungsjahr. Beispiel: GV 2027 → 2026.
  */
-export function zahlenJahr(art: string | null | undefined, sitzungsjahr: number, laufendesJahr: number): number {
-  return Math.min(art === 'GV' ? sitzungsjahr - 1 : sitzungsjahr, laufendesJahr);
+export function zahlenJahr(art: string | null | undefined, sitzungsjahr: number): number {
+  return art === 'GV' ? sitzungsjahr - 1 : sitzungsjahr;
 }
 
 /** Gespeicherte Folie (Spalte `folie` der Eintragsart FOLIE); jahr leer = zahlenJahr() der Sitzung */
