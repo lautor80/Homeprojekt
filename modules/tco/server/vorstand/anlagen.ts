@@ -4,18 +4,25 @@ import type { Db } from '../verein.js';
 import { linkPruefen } from './format.js';
 import { ANLAGE_MAX, ANLAGEN_SITZUNG_MAX, beruehren, sitzungFuerAenderung } from './logik.js';
 
-export async function anlageAnlegen(tx: Db, id: number, a: { top_id?: number | null; dateiname: string; mime: string; inhalt: Buffer }, wer: string, o: { auchFreigegeben?: boolean } = {}) {
+/**
+ * Datei als Anlage: neuer Inhalt (wird danach nach Paperless gegeben, siehe anlagen-ablage.ts) oder eine schon abgelegte
+ * Datei (paperless_id, z. B. beim Einplanen eines Themas) – dann wird nur die Verknüpfung übernommen.
+ */
+export type AnlageQuelle = { inhalt: Buffer } | { paperless_id: number; groesse: number };
+export async function anlageAnlegen(tx: Db, id: number, a: { top_id?: number | null; dateiname: string; mime: string } & AnlageQuelle, wer: string, o: { auchFreigegeben?: boolean } = {}) {
   await sitzungFuerAenderung(tx, id, o);
   if (a.top_id) {
     const [t] = await tx`select 1 from tco.vs_tops where id = ${a.top_id} and sitzung_id = ${id}`;
     if (!t) throw new BusinessError('Der Tagesordnungspunkt gehört nicht zu dieser Sitzung.');
   }
-  if (a.inhalt.length > ANLAGE_MAX) throw new BusinessError(`„${a.dateiname}“ ist zu groß (höchstens ${ANLAGE_MAX / 1024 / 1024} MB je Datei).`);
+  const groesse = 'inhalt' in a ? a.inhalt.length : a.groesse;
+  if (groesse > ANLAGE_MAX) throw new BusinessError(`„${a.dateiname}“ ist zu groß (höchstens ${ANLAGE_MAX / 1024 / 1024} MB je Datei).`);
   const [s] = await tx`select coalesce(sum(groesse), 0)::bigint as g from tco.vs_anlagen where sitzung_id = ${id}`;
-  if (Number(s.g) + a.inhalt.length > ANLAGEN_SITZUNG_MAX) throw new BusinessError(`Die Anlagen dieser Sitzung wären zusammen größer als ${ANLAGEN_SITZUNG_MAX / 1024 / 1024} MB.`);
+  if (Number(s.g) + groesse > ANLAGEN_SITZUNG_MAX) throw new BusinessError(`Die Anlagen dieser Sitzung wären zusammen größer als ${ANLAGEN_SITZUNG_MAX / 1024 / 1024} MB.`);
   const name = a.dateiname.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200);
-  const [r] = await tx`insert into tco.vs_anlagen (sitzung_id, top_id, dateiname, mime, groesse, inhalt, erstellt_von)
-                       values (${id}, ${a.top_id ?? null}, ${name}, ${a.mime}, ${a.inhalt.length}, ${a.inhalt}, ${wer}) returning id`;
+  const [r] = await tx`insert into tco.vs_anlagen (sitzung_id, top_id, dateiname, mime, groesse, inhalt, paperless_id, erstellt_von)
+                       values (${id}, ${a.top_id ?? null}, ${name}, ${a.mime}, ${groesse}, ${'inhalt' in a ? a.inhalt : null},
+                               ${'inhalt' in a ? null : a.paperless_id}, ${wer}) returning id`;
   await beruehren(tx, id, wer);
   return Number(r.id);
 }

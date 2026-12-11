@@ -4,6 +4,7 @@ import {
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { useAblageZiel } from '@core/ablage';
+import { AblageSymbol, type AblageStand } from './AnlageAblage';
 import { fehlerMelden } from '@core/fehler';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { DIALOG_BREITE, istKlein } from '@core/geraet';
@@ -302,7 +303,7 @@ function Verlauf({ l, istNeu }: { l: Anmerkung[]; istNeu: (a: Anmerkung) => bool
   );
 }
 
-function Dateien({ l, url }: { l: { id: number; dateiname: string; groesse: number; url: string | null; erstellt_von: string | null }[]; url: (a: { id: number; url: string | null }) => string }) {
+function Dateien({ l, url }: { l: ({ id: number; dateiname: string; groesse: number; erstellt_von: string | null } & AblageStand)[]; url: (a: { id: number; url: string | null }) => string }) {
   if (!l.length) return <Text className="portal-muted">keine</Text>;
   return (
     <div className="portal-vs__aufg-dateien">
@@ -310,6 +311,7 @@ function Dateien({ l, url }: { l: { id: number; dateiname: string; groesse: numb
         <Link key={a.id} href={url(a)} target="_blank" className="portal-vs__thema-anlage">
           <Icon name={a.url ? 'chain-link' : 'attachment'} /> {a.dateiname}
           <span className="portal-muted" style={{ marginLeft: '0.4rem' }}>{[a.url ? '' : groesse(a.groesse), a.erstellt_von ?? ''].filter(Boolean).join(' · ')}</span>
+          <AblageSymbol a={a} />
         </Link>
       ))}
     </div>

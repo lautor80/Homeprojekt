@@ -1,8 +1,8 @@
 # Dateiablage: wo hochgeladene Dateien liegen (Konzept, Variante C)
 
-Stand 10.12.2026 · Entscheidung Torsten: **Variante C (Mischung)**, Start mit Stufe 1: alle Anlagen der Vorstands-App
-(Dokumente und kleine Bilder an Aufgaben, Themen, Sitzungen und Tagesordnungspunkten) gehen nach Paperless, das Portal
-speichert nur die Verknüpfung. Noch nicht umgesetzt – Umsetzung später, siehe Issue „Dateiablage Stufe 1“.
+Stand 11.12.2026 · Entscheidung Torsten: **Variante C (Mischung)**. **Stufe 1 ist umgesetzt** (Issue 639): alle Anlagen der
+Vorstands-App (Dokumente und Bilder an Aufgaben, Themen, Sitzungen und Tagesordnungspunkten) gehen nach Paperless, das Portal
+speichert nur die Verknüpfung. Stufe 2 (Dateiordner) ist noch offen.
 
 ## Ziel
 
@@ -39,31 +39,41 @@ erzeugte PDFs (Rechnungen, Mahnungen, Abschluss, Haushalt, Rundschreiben-Archiv,
   werden schon heute als Paperless-Dokument verknüpft.
 - **Zuwendungsbestätigungen** brauchen das unveränderte Original samt Prüfsumme im Portal; die Kopie in Paperless gibt es bereits.
 
-## Stufe 1: Vorstands-Anlagen nach Paperless (ca. 1,5 Tage)
+## Stufe 1: Vorstands-Anlagen nach Paperless (umgesetzt 11.12.2026)
 
-Vorgabe: Das Portal speichert an Aufgabe, Thema, Sitzung bzw. Tagesordnungspunkt nur die Verknüpfung zum Paperless-Dokument.
+Vorgabe Torsten: Das Portal speichert an Aufgabe, Thema, Sitzung bzw. Tagesordnungspunkt nur die Verknüpfung zum
+Paperless-Dokument; Dateien lassen sich auf jedes dieser Elemente ziehen.
 
-- Neuer Ablagekontext `vs.anlage` in der zentralen Paperless-Zuordnung (Administration → Schnittstellen → Paperless).
-  Vorschlag: Titel = Dateiname, Korrespondent = wer hochlädt, Dokumenttyp „Vorstand Anlage“, Speicherpfad „Vorstand“,
-  Notiz = Thema/Aufgabe bzw. Sitzung/TOP, Feld DOKID. Alles in der Zuordnung änderbar.
-- `vs_anlagen` und `vs_themen_anlagen` bekommen `paperless_id` (plus `ablage_fehler`, `ablage_versuch`). Prüfregel neu:
-  entweder Link (`url`) oder Datei (`inhalt` oder `paperless_id`).
-- Hochladen: Die Datei wird angenommen und sofort nach Paperless gegeben (`kontextAblegen`, mit Nachlauf, falls Paperless
-  länger braucht). Sobald die Dokumentnummer da ist, wird `inhalt` geleert. Bis dahin – und wenn Paperless nicht erreichbar
-  ist – bleibt die Datei vorübergehend im Portal; ein Job versucht die Ablage erneut (Abstand wachsend), der Fehler ist an der
-  Anlage sichtbar. Ohne konfiguriertes Paperless bleibt alles wie heute.
-- Dateitypen, die Paperless ablehnt (z. B. ZIP, Markdown aus dem Protokoll-Import), bleiben mit Hinweis im Portal.
-  Alternative: beim Hochladen ablehnen – Entscheidung bei der Umsetzung.
-- Öffnen: das Portal holt das **Original** aus Paperless (`download(id, true)`) und reicht es mit der bisherigen
-  Rechteprüfung durch. Vorstand, Helfer und „Meine Aufgaben“ brauchen keinen Paperless-Zugang.
-- Löschen im Portal löst nur die Verknüpfung; das Dokument bleibt in Paperless (Archiv).
-- Kopieren statt Datei duplizieren: Beim Einplanen eines Themas in eine Sitzung (`themaZuordnen`) und beim Parken eines
-  Tagesordnungspunkts (`topParken`) wird heute der Dateiinhalt kopiert – künftig nur die `paperless_id`.
-- Präsentation: Folien mit Bildern aus Sitzungsanlagen (`praesentation/folien.ts`) holen das Bild aus Paperless.
-- Größengrenzen je Sitzung/Thema bleiben (zählen weiter `groesse`), damit niemand Paperless mit Riesendateien füllt.
-- Bestehende Anlagen: einmaliger Umzug über denselben Job; erst nach bestätigter Dokumentnummer wird `inhalt` geleert.
-- Links (URL-Anlagen) bleiben unverändert.
-- Tests: Ablage mit Paperless-Attrappe, Fehlerfall, Umzug, Kopieren beim Einplanen/Parken, Öffnen über Paperless.
+- **Ablagekontext** `vorstand.anlage` in der zentralen Paperless-Zuordnung (Administration → Schnittstellen → Paperless):
+  Titel = Dateiname ohne Endung, Dokumenttyp **„Anhänge“**, Speicherpfad **„Vorstandsprotokolle“** (Wunsch Torsten),
+  Korrespondent = Verein, Datum = Tag des Hochladens, Notiz „Anlage zu VS 2026/06 … – TOP „…“, hochgeladen von …“, Feld DOKID.
+  Platzhalter `{von}` (wer hochgeladen hat) steht zur Verfügung, falls der Korrespondent die Person sein soll. Fehlen Dokumenttyp
+  oder Speicherpfad in Paperless, wird trotzdem abgelegt (Warnung im Job-Protokoll) – bitte dort anlegen.
+- **Datenbank** (Migration 180): `paperless_id`, `ablage_fehler`, `ablage_versuch`, `ablage_am` an `tco.vs_anlagen` und
+  `tco.vs_themen_anlagen`; Prüfregel: entweder Link (`url`) oder Datei (`inhalt` und/oder `paperless_id`).
+- **Hochladen** (Knopf, Hineinziehen, Strg+V): die Datei wird angenommen und sofort im Hintergrund nach Paperless gegeben
+  (`modules/tco/server/vorstand/anlagen-ablage.ts`). Erst mit bestätigter Dokumentnummer wird `inhalt` geleert. Ist Paperless
+  nicht erreichbar oder noch nicht fertig, bleibt die Datei vorübergehend im Portal; der Job **„Vorstands-Anlagen in Paperless
+  ablegen“** (`tco.vorstand.anlagen_ablage`, alle 15 Minuten) versucht es mit wachsendem Abstand (5, 10, 20 … Minuten, höchstens
+  24 Stunden) erneut. Derselbe Job zieht die **bestehenden Anlagen** um. Von Hand („Jetzt ausführen“) ohne Wartezeit.
+- **Dieselbe Datei nur einmal:** vor dem Hochladen sucht das Portal in Paperless nach der Prüfsumme (MD5 des Originals,
+  bestätigt über die Metadaten); meldet Paperless ein Duplikat, wird das vorhandene Dokument verknüpft.
+- **Dateitypen**, die Paperless nicht annimmt (ZIP, Audio, Video, unbekannte Binärdateien), bleiben mit Hinweis im Portal.
+  Angenommen werden PDF, Bilder, Text/Markdown, Office-Dateien und E-Mails (Tika).
+- **Anzeige:** hinter dem Dateinamen ein Symbol „in Paperless (Dokument …)“ bzw. ein Warnsymbol mit dem Grund, warum die Datei
+  noch im Portal liegt.
+- **Öffnen:** das Portal holt das **Original** aus Paperless und reicht es mit der bisherigen Rechteprüfung durch (Sitzung, Thema,
+  Meine Aufgaben, Präsentationsfolien mit Bildern). Niemand braucht einen Paperless-Zugang. Gibt es das Dokument in Paperless
+  nicht mehr, sagt die Meldung das.
+- **Löschen** im Portal löst nur die Verknüpfung; das Dokument bleibt in Paperless.
+- **Einplanen/Parken** (`themaZuordnen`, `topParken`) übernehmen nur die Verknüpfung, die Datei wird nicht erneut hochgeladen.
+- **Hineinziehen auf jedes Element:** Sitzung (ganze Seite), jeder Tagesordnungspunkt, jedes Thema (Parkplatz-Tabelle und
+  Themen in der Sitzung, Themen-Dialog), jede Aufgabe in „Meine Aufgaben“ und die geöffnete Aufgabe. Gleiche Ablagefläche
+  und Meldung wie überall im Portal (`AblageFlaeche`, `@core/ablage`).
+- **Sicherung:** Das Portal sichert Paperless nicht (Entscheidung Torsten 11.12.2026); die Paperless-Dokumente müssen auf
+  dem Server bzw. NAS gesichert werden.
+- Ohne eingerichtetes Paperless bleibt alles wie bisher im Portal.
+- Tests: `server/test/tco_vorstand_anlagen_paperless.test.ts` (Paperless-Attrappe).
 
 ## Stufe 2: Dateiordner für Medien (ca. 1,5–2 Tage)
 
@@ -73,13 +83,12 @@ Vorgabe: Das Portal speichert an Aufgabe, Thema, Sitzung bzw. Tagesordnungspunkt
 - Umzug: Hilfe-Videos, Anleitungen, Vereinsdokumente, „Was ist neu“-PDFs, Präsentationsvorlagen.
 - Nebeneffekt: Videos lassen sich vorspulen, ohne dass das Portal die ganze Datei in den Speicher lädt.
 
-## Sicherung (gehört zu beiden Stufen)
+## Sicherung
 
-Das Backup des Stacks (`backup/backup.sh`) sichert heute die Portal- und die Paperless-**Datenbank**, aber nicht die
-Paperless-Dokumente (`PAPERLESS_PFAD/media`) und künftig nicht den Dateiordner. Beides muss in die nächtliche Sicherung
-und in die Sicherungsüberwachung, sonst sind Dateien nach dem Umzug schlechter gesichert als heute.
+Das Backup des Stacks (`backup/backup.sh`) sichert die Portal- und die Paperless-**Datenbank**, nicht die Paperless-Dokumente.
+Das bleibt so (Torsten, 11.12.2026: das Portal sichert Paperless nicht, es speichert nur die Verknüpfung). Die Dokumente sind
+über die Sicherung des Servers bzw. NAS abzudecken.
 
 ## Offen
 
 - Hochladen über den persönlichen Helfer-Link (ohne Anmeldung) gibt es nicht; nur „Meine Aufgaben“ kann Dateien anhängen.
-- Speicherpfad und Dokumenttyp für Vorstands-Anlagen in Paperless festlegen (Standard oben, änderbar in der Zuordnung).

@@ -55,7 +55,7 @@ export interface VerlaufPunkt {
 /** Punkt einer anderen Sitzung zur Auswahl beim Verketten */
 export interface PunktWahl { id: number; titel: string; status: Top['status']; kette: number; gleichnamig: boolean; sitzung_id: number; sitzung_nr: string; datum: string }
 export const TOP_STATUS_TEXT: Record<Top['status'], string> = { OFFEN: 'offen', ERLEDIGT: 'abgeschlossen', VERTAGT: 'vertagt' };
-export interface Anlage { id: number; top_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null }
+export interface Anlage { id: number; top_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; paperless_id?: number | null; ablage_fehler?: string | null }
 export interface SitzungDetail extends Sitzung {
   teilnehmer: Teilnehmer[]; tops: Top[]; anlagen: Anlage[];
   beschlussfaehig: { anwesend: number; gesamt: number; ok: boolean | null };
@@ -80,7 +80,7 @@ export interface AufgabeZeile extends Eintrag { sitzung_id: number; sitzung_nr: 
 
 // ---------------------------------------------------------------- Themenparkplatz
 export type ThemaStand = 'GEPARKT' | 'EINGEPLANT' | 'BESPROCHEN' | 'ABGESCHLOSSEN' | 'ZUSAMMENGEFUEHRT';
-export interface ThemaAnlage { id: number; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; schritt_id: number | null }
+export interface ThemaAnlage { id: number; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; schritt_id: number | null; paperless_id?: number | null; ablage_fehler?: string | null }
 export interface ThemaTeil {
   id: number; titel: string; beschreibung: string | null; einreicher: string; anlagen: ThemaAnlage[];
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number }; am: string | null; von: string | null;
@@ -100,7 +100,7 @@ export interface Thema {
 // ---------------------------------------------------------------- Checklistenschritte und Anmerkungen (Themenparkplatz)
 export type SchrittStatus = 'OFFEN' | 'IN_ARBEIT' | 'ERLEDIGT' | 'ENTFAELLT';
 export type SchrittArt = 'VORSTAND' | 'HELFER' | 'EXTERN';
-export interface SchrittAnlage { id: number; dateiname: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null }
+export interface SchrittAnlage { id: number; dateiname: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; paperless_id?: number | null; ablage_fehler?: string | null }
 export interface Schritt {
   id: number; thema_id: number; thema_titel: string; pos: number; titel: string; beschreibung: string | null;
   art: SchrittArt; art_text: string; adrnr: string | null; verantwortlich: string; login: boolean;

@@ -307,3 +307,7 @@
   .portal-vs__aufg-raster { grid-template-columns: minmax(0, 1fr); }
   .portal-vs__aufg-seite { padding-left: 0; border-left: 0; border-top: 1px solid var(--sapList_BorderColor); padding-top: 0.75rem; }
 }
+
+/* Anlagen in Paperless (Issue 639): Symbol hinter dem Dateinamen */
+.portal-vs__anlage-name { display: inline-flex; align-items: center; gap: 0.2rem; margin-right: 0.5rem; }
+.portal-vs__ablage { width: 0.875rem; height: 0.875rem; margin-left: 0.25rem; vertical-align: middle; color: var(--sapContent_IconColor); flex-shrink: 0; }

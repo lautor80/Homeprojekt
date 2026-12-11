@@ -348,6 +348,19 @@ export class Paperless {
     await this.request('POST', 'api/trash/', { documents: [id], action: 'empty' }, true).catch(() => undefined);
   }
 
+  /**
+   * Dokument mit derselben Datei (MD5 des Originals) – verhindert Duplikate, wenn dieselbe Datei an mehreren Stellen hängt.
+   * Treffer werden über die Metadaten (original_checksum) bestätigt: kennt eine Paperless-Fassung den Filter nicht, liefert
+   * sie sonst beliebige Dokumente.
+   */
+  async dokumentMitPruefsumme(md5: string): Promise<number | null> {
+    for (const d of await this.dokumenteErsteSeite({ checksum__iexact: md5 }, 5)) {
+      const m = await this.json<{ original_checksum?: string } | null>('GET', `api/documents/${d.id}/metadata/`).catch(() => null);
+      if (m?.original_checksum?.toLowerCase() === md5.toLowerCase()) return Number(d.id);
+    }
+    return null;
+  }
+
   async existiert(id: number): Promise<boolean> {
     const r = await this.request('GET', `api/documents/${id}/`, undefined, true);
     return r.ok;

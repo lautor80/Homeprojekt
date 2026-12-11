@@ -35,7 +35,7 @@ export const PRIO_TEXT: Record<number, string> = { 1: 'hoch', 2: 'mittel', 3: 'n
 /** Anlagen je Thema zusammen */
 export const THEMA_ANLAGEN_MAX = 30 * 1024 * 1024;
 
-export interface ThemaAnlage { id: number; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; schritt_id: number | null }
+export interface ThemaAnlage { id: number; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; schritt_id: number | null; paperless_id: number | null; ablage_fehler: string | null }
 export interface Thema {
   id: number; titel: string; beschreibung: string | null; prioritaet: 1 | 2 | 3; prioritaet_text: string;
   einreicher: string; eigenes: boolean; von: string; bis: string;
@@ -177,10 +177,11 @@ function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: st
 async function anlagenLesen(db: Db, ids: number[]): Promise<Map<number, ThemaAnlage[]>> {
   const m = new Map<number, ThemaAnlage[]>();
   if (!ids.length) return m;
-  for (const a of await db`select id, thema_id, dateiname, mime, groesse, url, erstellt_am, erstellt_von, schritt_id from tco.vs_themen_anlagen where thema_id = any(${ids}) order by id`) {
+  for (const a of await db`select id, thema_id, dateiname, mime, groesse, url, erstellt_am, erstellt_von, schritt_id, paperless_id, ablage_fehler from tco.vs_themen_anlagen where thema_id = any(${ids}) order by id`) {
     const l = m.get(Number(a.thema_id)) ?? [];
     l.push({ id: Number(a.id), dateiname: a.dateiname as string, mime: a.mime as string, groesse: Number(a.groesse), url: (a.url as string) ?? null,
-      erstellt_am: zeit(a.erstellt_am)!, erstellt_von: (a.erstellt_von as string) ?? null, schritt_id: a.schritt_id == null ? null : Number(a.schritt_id) });
+      erstellt_am: zeit(a.erstellt_am)!, erstellt_von: (a.erstellt_von as string) ?? null, schritt_id: a.schritt_id == null ? null : Number(a.schritt_id),
+      paperless_id: a.paperless_id == null ? null : Number(a.paperless_id), ablage_fehler: (a.ablage_fehler as string) ?? null });
     m.set(Number(a.thema_id), l);
   }
   return m;
@@ -406,9 +407,12 @@ export async function themaZuordnen(tx: Db, sitzungId: number, themaId: number, 
   const text = textMitTeilen((t.beschreibung as string) ?? null, teile.map((x) => ({ titel: x.titel as string, einreicher: x.einreicher as string, beschreibung: (x.beschreibung as string) ?? null })));
   const topId = await topAnlegen(tx, sitzungId, { titel: t.titel as string, verantwortlich: t.einreicher as string, text, dauer_min: t.dauer_min == null ? null : Number(t.dauer_min) }, wer, { kette });
   const themen = [themaId, ...teile.map((x) => Number(x.id))];
-  for (const a of await tx`select dateiname, mime, inhalt, url from tco.vs_themen_anlagen where thema_id = any(${themen}) order by array_position(${themen}::int[], thema_id), id`) {
+  // Dateien in Paperless: nur die Verknüpfung übernehmen (Issue 639); noch nicht abgelegte kommen mit Inhalt und werden über die
+  // Prüfsumme demselben Paperless-Dokument zugeordnet
+  for (const a of await tx`select dateiname, mime, inhalt, url, paperless_id, groesse from tco.vs_themen_anlagen where thema_id = any(${themen}) order by array_position(${themen}::int[], thema_id), id`) {
     if (a.url) await linkAnlegen(tx, sitzungId, { top_id: topId, url: a.url as string, bezeichnung: a.dateiname as string }, wer);
-    else await anlageAnlegen(tx, sitzungId, { top_id: topId, dateiname: a.dateiname as string, mime: a.mime as string, inhalt: Buffer.from(a.inhalt as Uint8Array) }, wer);
+    else await anlageAnlegen(tx, sitzungId, { top_id: topId, dateiname: a.dateiname as string, mime: a.mime as string,
+      ...(a.inhalt ? { inhalt: Buffer.from(a.inhalt as Uint8Array) } : { paperless_id: Number(a.paperless_id), groesse: Number(a.groesse) }) }, wer);
   }
   await tx`update tco.vs_themen set top_id = ${topId}, zuletzt_sitzung_id = ${alt ? Number(alt.sitzung_id) : (t.zuletzt_sitzung_id as number | null) ?? null},
                                     kette = (select coalesce(kette, id) from tco.vs_tops where id = ${topId}),
@@ -479,8 +483,9 @@ export async function topParken(tx: Db, topId: number, e: { prioritaet: 1 | 2 | 
               ${e.von}, ${e.bis}, ${topId}, ${Number(t.kette)}, ${wer.name}, ${wer.name})
       returning id`;
     themaId = Number(n.id);
-    await tx`insert into tco.vs_themen_anlagen (thema_id, dateiname, mime, groesse, inhalt, url, erstellt_von)
-             select ${themaId}, dateiname, mime, groesse, inhalt, url, coalesce(erstellt_von, ${wer.name}) from tco.vs_anlagen where top_id = ${topId} order by id`;
+    await tx`insert into tco.vs_themen_anlagen (thema_id, dateiname, mime, groesse, inhalt, url, paperless_id, ablage_fehler, ablage_versuch, erstellt_von)
+             select ${themaId}, dateiname, mime, groesse, inhalt, url, paperless_id, ablage_fehler, ablage_versuch, coalesce(erstellt_von, ${wer.name})
+               from tco.vs_anlagen where top_id = ${topId} order by id`;
   }
   const ergebnis = await themaParken(tx, themaId, wer.name);
   return { thema_id: themaId, ergebnis, neu: t.thema_id == null };

@@ -14,6 +14,7 @@ import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { useCan } from '@core/session';
 import { useAblageZiel } from '@core/ablage';
+import { AblageSymbol, AnlageZiel, ANLAGEN_URL, type AblageStand } from './AnlageAblage';
 import { dat, dateiLesen, groesse, herunterladen } from '../util';
 import { istPraesentation } from '../../server/praesentation/folie';
 import {
@@ -177,8 +178,11 @@ export function Sitzung() {
     await tun(() => anlagenSenden([...l], top_id));
   }
   const anlageWaehlen = (topId: number | null) => { anlageZiel.current = topId; datei.current?.click(); };
-  const anlageLink = (a: { id: number; dateiname: string; url: string | null }) => (
-    <Link key={a.id} href={a.url ?? `${VS}/sitzungen/${s.id}/anlagen/${a.id}`} target="_blank" tooltip={a.url ?? undefined}>{a.dateiname}</Link>
+  const anlageLink = (a: { id: number; dateiname: string } & AblageStand) => (
+    <span key={a.id} className="portal-vs__anlage-name">
+      <Link href={a.url ?? `${VS}/sitzungen/${s.id}/anlagen/${a.id}`} target="_blank" tooltip={a.url ?? undefined}>{a.dateiname}</Link>
+      <AblageSymbol a={a} />
+    </span>
   );
   const schieben = (i: number, um: number) => {
     const ids = s.tops.map((t) => t.id);
@@ -344,8 +348,10 @@ export function Sitzung() {
             {s.tops.map((t, i) => {
               const folien = t.eintraege.filter((e) => e.art === 'FOLIE');
               const hatFolien = folien.length > 0;
+              // Dateien auf den Tagesordnungspunkt ziehen: Anlage zu diesem TOP (Issue 639)
               return (
-              <article key={t.id} className={`portal-vs__top portal-vs__top--${t.status.toLowerCase()}`}>
+              <AnlageZiel key={t.id} titel={`TOP ${t.nr} „${t.titel}“`} url={ANLAGEN_URL.sitzung(s.id)} extra={{ top_id: t.id }} aus={!rw} onFertig={laden}>
+              <article className={`portal-vs__top portal-vs__top--${t.status.toLowerCase()}`}>
                 <header className="portal-vs__tkopf">
                   <span className="portal-vs__tnr">TOP {t.nr}</span>
                   <span className="portal-vs__ttitel">{t.titel}</span>
@@ -464,6 +470,7 @@ export function Sitzung() {
                   </div>
                 )}
               </article>
+              </AnlageZiel>
               );
             })}
           </Section>

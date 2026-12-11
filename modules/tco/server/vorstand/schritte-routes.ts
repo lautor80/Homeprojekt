@@ -22,6 +22,7 @@ import {
 } from './schritte.js';
 import { linkZustand, STATUS_TEXT, type SchrittStatus } from './schritte-regeln.js';
 import { themaAnlageAnlegen, themaLesen } from './themen.js';
+import { ablageAnstossen, anlageSenden, dateiAus, DATEI_SPALTEN } from './anlagen-ablage.js';
 
 /**
  * Themenparkplatz – Routen für Checklistenschritte, Anmerkungen, „Meine Aufgaben“ (Helfer) und den persönlichen Link.
@@ -343,6 +344,7 @@ export async function schritteRoutes(app: FastifyInstance) {
           { name: wer(req), userId: req.user?.id ?? null, alle: false }, { schritt_id: id, ohnePruefung: true });
       }
     }, { action: 'VS_SCHRITT' });
+    ablageAnstossen();
     return { text: `${b.dateien.length} Datei${b.dateien.length === 1 ? '' : 'en'} angehängt.` };
   });
 
@@ -352,10 +354,9 @@ export async function schritteRoutes(app: FastifyInstance) {
     const ich = await meinMitglied(DB, req.user?.id);
     const s = await meinSchritt(DB, p.id, ich?.adrnr ?? null);
     // alle Dateien des Themas der eigenen Aufgabe (Issue 643: Helfer sehen alles, was dem Thema zugeordnet ist)
-    const [a] = await DB`select dateiname, mime, inhalt, url from tco.vs_themen_anlagen where id = ${p.aid} and thema_id = ${s.thema_id}`;
+    const [a] = await DB.unsafe(`select ${DATEI_SPALTEN} from tco.vs_themen_anlagen where id = $1 and thema_id = $2`, [p.aid, s.thema_id]);
     if (!a) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
-    if (a.url) return reply.redirect(a.url as string);
-    return reply.type(a.mime as string).header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(a.dateiname as string)}`).send(Buffer.from(a.inhalt as Uint8Array));
+    return anlageSenden(reply, dateiAus(a));
   });
 
   // ------------------------------------------------------------ öffentlich: persönlicher Link
