@@ -327,6 +327,8 @@ export async function aufgaben(db: Db, o: { ablesen: boolean; ziel: boolean }, s
         titel: `Jahresziel überschritten: ${z.bezeichnung}`,
         text: `Hochrechnung ${stichtag.slice(0, 4)}: ${zahlDe(k.prognoseJahr!, 0)} ${einheit}, Ziel ${zahlDe(z.jahresziel!, 0)} ${einheit}`,
         datum: k.letzteAblesung?.datum ?? null, pfad: `${ZAEHLER_SEITE}/${z.id}`,
+        // die Hochrechnung ändert sich täglich – neu ist der Eintrag erst mit neuer Ablesung, neuem Ziel oder Jahr (#646)
+        stand: `${stichtag.slice(0, 4)}:${z.jahresziel}:${k.letzteAblesung?.datum ?? ''}`,
       });
     }
   }

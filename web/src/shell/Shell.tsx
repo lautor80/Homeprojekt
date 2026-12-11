@@ -28,9 +28,13 @@ import { glockeMarkieren } from './glocke';
 import { HilfeProvider, useHilfe } from '../hilfeKontext';
 import { appsAusNav, type HilfeVideo } from '../hilfe';
 import { VideoDialog } from '../components/HilfeVideos';
-import { BREITE, istKlein, DIALOG_BREITE } from '../geraet';
+import { BREITE, istKlein, useKlein, DIALOG_BREITE } from '../geraet';
+import { einstellungSetzen, useEinstellung, type Navigation } from '../benutzerEinstellungen';
 import { SaisonKopf } from './Saison';
 import { ZweiFaktorDialog } from './ZweiFaktorDialog';
+
+/** Navigation (#646): Bezeichnungen der persönlichen Einstellung im Benutzermenü */
+const NAVIGATION: Record<Navigation, string> = { auto: 'Automatisch (Handy und Tablet: Kacheln)', kacheln: 'Immer Kacheln', leiste: 'Immer Seitenleiste' };
 
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('') || '?';
@@ -67,6 +71,13 @@ export function Shell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(istKlein(BREITE.tablet));
+  // Navigation (#646, persönliche Einstellung): nur Kacheln der Startseite oder Seitenleiste – „automatisch“ = Kacheln bis Tablet
+  const navModus = useEinstellung('navigation');
+  const tabletOderHandy = useKlein(BREITE.tablet);
+  const nurKacheln = navModus === 'kacheln' || (navModus === 'auto' && tabletOderHandy);
+  // im Kachelmodus öffnet das Menüsymbol die Seitenleiste nur kurz (bis zur nächsten Auswahl)
+  const [leisteKurz, setLeisteKurz] = useState(false);
+  const leisteSichtbar = !nurKacheln || leisteKurz;
   const [menuOpen, setMenuOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [pushOpen, setPushOpen] = useState(false);
@@ -137,7 +148,12 @@ export function Shell() {
   const tag = (e: NavEntry) => { const n = neu(e); return n ? { 'data-neu': n > 99 ? '99+' : String(n), tooltip: `${e.text} – ${n} neue Aufgabe${n === 1 ? '' : 'n'}` } : {}; };
 
   /** Auf dem Handy liegt die Navigation über dem Inhalt: nach der Auswahl wieder einklappen */
-  const gehe = (path: string) => { navigate(path); if (istKlein(BREITE.handy)) setCollapsed(true); };
+  const gehe = (path: string) => { navigate(path); if (istKlein(BREITE.handy)) setCollapsed(true); setLeisteKurz(false); };
+  const navigationSetzen = (n: Navigation) => {
+    setMenuOpen(false); setLeisteKurz(false);
+    if (n !== 'kacheln') setCollapsed(istKlein(BREITE.tablet));
+    einstellungSetzen('navigation', n).then(() => toast(`Navigation: ${NAVIGATION[n]}`)).catch((e) => toast((e as Error).message, 6000));
+  };
   // externe Ziele (z. B. Fanshop) öffnen sich in einem neuen Tab – das Portal bleibt, wo es ist
   const oeffne = (e: NavEntry) => { if (e.extern) window.open(e.extern, '_blank', 'noopener,noreferrer'); else if (e.path) gehe(e.path); };
 
@@ -145,7 +161,8 @@ export function Shell() {
     !!path && (path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(path + '/'));
 
   // Stufe 2: Eintrag (direkt aufrufbar oder mit Stufe 3 aufklappbar), Stufe 3: Untereintrag
-  const eingerueckt = collapsed ? undefined : { display: 'block', marginInlineStart: '1.5rem' };
+  const seiteEingeklappt = nurKacheln ? false : collapsed;
+  const eingerueckt = seiteEingeklappt ? undefined : { display: 'block', marginInlineStart: '1.5rem' };
   const sub = (e: NavEntry) => (
     <SideNavigationSubItem key={e.path ?? e.text} text={e.text} icon={e.icon} {...tag(e)} selected={isSelected(e.path)}
                            style={eingerueckt} className={e.trenner ? 'portal-side__trenner' : undefined}
@@ -169,7 +186,7 @@ export function Shell() {
       <ArbeitsvorratWaechter />
       {waechter.map((w, i) => <w.component key={i} />)}
       <NavigationLayout
-        mode={collapsed ? 'Collapsed' : 'Expanded'}
+        mode={!leisteSichtbar ? 'Collapsed' : nurKacheln || !collapsed ? 'Expanded' : 'Collapsed'}
         style={{ height: '100%' }}
         header={
           <ShellBar
@@ -189,20 +206,26 @@ export function Shell() {
                 {kopfTitel}
               </ShellBarBranding>
             }
-            startButton={<Button icon="menu2" design="Transparent" tooltip="Navigation ein-/ausblenden" onClick={() => setCollapsed(!collapsed)} />}
+            startButton={<Button icon="menu2" design="Transparent" tooltip="Navigation ein-/ausblenden" accessibleName="Navigation ein-/ausblenden"
+                                 onClick={() => (nurKacheln ? setLeisteKurz(!leisteKurz) : setCollapsed(!collapsed))} />}
             profile={<Avatar initials={initials(me.user.displayName)} ref={(el) => { profileRef.current = el as HTMLElement | null; }} />}
             onProfileClick={() => setMenuOpen(true)}
             showNotifications
             notificationsCount={neuAnzahl ? (neuAnzahl > 99 ? '99+' : String(neuAnzahl)) : undefined}
             onNotificationsClick={() => setNeuOpen(true)}
           >
+            {/* Kachelmodus (#646): ohne Seitenleiste führt „Start“ zurück zu den Kacheln – mit der Zahl neuer Einträge im Arbeitsvorrat */}
+            {nurKacheln && location.pathname !== '/' && (
+              <ShellBarItem icon="home" text="Start" count={hinweise['/'] ? String(hinweise['/']) : undefined} {...{ 'stable-dom-ref': 'start' }}
+                            onClick={() => gehe('/')} />
+            )}
             <ShellBarItem icon="sys-help" text={hilfeHier.length ? 'Hilfe zu dieser App' : 'Hilfe und Videos'} {...{ 'stable-dom-ref': 'hilfe' }}
                           onClick={() => (hilfeHier.length ? setHilfeOffen(hilfeHier) : gehe('/hilfe'))} />
           </ShellBar>
         }
-        sideContent={
-          <div className={`portal-side${collapsed ? ' portal-side--eingeklappt' : ''}`}>
-          <SideNavigation collapsed={collapsed} className="portal-side__nav">
+        sideContent={!leisteSichtbar ? undefined : (
+          <div className={`portal-side${seiteEingeklappt ? ' portal-side--eingeklappt' : ''}`}>
+          <SideNavigation collapsed={seiteEingeklappt} className="portal-side__nav">
             {nav.map((e) =>
               e.children ? (
                 <SideNavigationGroup key={e.text} text={e.text} expanded>
@@ -214,12 +237,12 @@ export function Shell() {
             )}
           </SideNavigation>
           {widgets.length > 0 && (
-            <div className={`portal-side__widgets${collapsed ? ' portal-side__widgets--eingeklappt' : ''}`}>
-              {widgets.map((w, i) => <w.component key={i} collapsed={collapsed} />)}
+            <div className={`portal-side__widgets${seiteEingeklappt ? ' portal-side__widgets--eingeklappt' : ''}`}>
+              {widgets.map((w, i) => <w.component key={i} collapsed={seiteEingeklappt} />)}
             </div>
           )}
           </div>
-        }
+        )}
       >
         <div className="portal-content">
           {/* saisonale Leiste unter der Kopfzeile (im Advent die Lichterkette) – Einstellung „Saisonale Gestaltung“ */}
@@ -242,7 +265,11 @@ export function Shell() {
         opener={profileRef.current}
         onClose={() => setMenuOpen(false)}
         onSignOutClick={() => { setMenuOpen(false); logout(); }}
-        onItemClick={(e) => { const id = (e.detail.item as HTMLElement | undefined)?.dataset?.wechsel; if (id) wechseln(id); }}
+        onItemClick={(e) => {
+          const d = (e.detail.item as HTMLElement | undefined)?.dataset;
+          if (d?.wechsel) wechseln(d.wechsel);
+          if (d?.navigation) navigationSetzen(d.navigation as Navigation);
+        }}
         accounts={
           <UserMenuAccount
             titleText={me.user.displayName}
@@ -261,6 +288,12 @@ export function Shell() {
             ))}
           </UserMenuItem>
         )}
+        {/* Navigation (#646): persönliche Einstellung, gilt auf allen Geräten */}
+        <UserMenuItem icon="menu" text="Navigation" additionalText={NAVIGATION[navModus]}>
+          {(Object.keys(NAVIGATION) as Navigation[]).map((n) => (
+            <UserMenuItem key={n} icon={n === navModus ? 'accept' : 'border'} text={NAVIGATION[n]} data-navigation={n} />
+          ))}
+        </UserMenuItem>
         <UserMenuItem icon="learning-assistant" text="Hilfe und Videos" onClick={() => { setMenuOpen(false); gehe('/hilfe'); }} />
         <UserMenuItem icon="bell" text="Benachrichtigungen" onClick={() => { setMenuOpen(false); setPushOpen(true); }} />
         <UserMenuItem icon="key" text="Passwort ändern" onClick={() => { setMenuOpen(false); setPwOpen(true); }} />
