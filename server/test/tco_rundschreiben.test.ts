@@ -517,13 +517,94 @@ test('Sendedatum: planen (nur mit Senderecht, nicht in der Vergangenheit), aufhe
   assert.equal((await admin('GET', `${R}/${id}`)).body.geplant_am, null);
   await admin('POST', `${R}/${id}/planen`, { zeitpunkt: morgen });
   // fällig: der Job löst aus, Absender ist, wer geplant hat
-  await sql`update tco.rundschreiben set geplant_am = now() - interval '1 minute' where id = ${id}`;
+  await sql`update tco.rundschreiben_termine set zeitpunkt = now() - interval '1 minute' where rundschreiben_id = ${id}`;
   assert.deepEqual((await geplanteAusloesen()).ids, [id]);
   await versandWarten(id);
   k = (await admin('GET', `${R}/${id}`)).body;
   assert.deepEqual([k.status, k.geplant_am, k.gesendet_von], ['FERTIG', null, 'Admin']);
   assert.deepEqual(mails.map((m) => [m.an, m.betreff, m.absender]), [['anna@rs.example', 'Später', 'vorstand@tc-test.example']]);
   assert.equal((await admin('POST', `${R}/${id}/planen`, { zeitpunkt: morgen })).status, 409, 'gesendet: nicht mehr planbar');
+  mails.length = 0;
+});
+
+test('Mehrere Sendetermine: jeder Termin sendet mit dem Stand dieses Augenblicks, der letzte den Entwurf selbst', async () => {
+  let r = await admin('POST', R);
+  const id = r.body.id as number;
+  const jetzt = Date.now();
+  const h = (n: number) => new Date(jetzt + n * 3_600_000).toISOString();
+  await admin('PUT', `${R}/${id}`, { betreff: 'Einladung', text: '{Anrede},\n\nkommt alle!', antwort_an: null, auswahl: { ...ALLE, alle: false, dazu: [ANNA] } });
+  r = await admin('POST', `${R}/${id}/termine`, { zeitpunkt: h(1) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await admin('POST', `${R}/${id}/termine`, { zeitpunkt: h(48) });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.termine.length, 2);
+  assert.equal((await admin('POST', `${R}/${id}/termine`, { zeitpunkt: h(48) })).status, 409, 'derselbe Zeitpunkt nur einmal');
+  assert.equal((await admin('POST', `${R}/${id}/termine`, { zeitpunkt: new Date(Date.now() - 60_000).toISOString() })).status, 400, 'nicht in der Vergangenheit');
+  let k = (await admin('GET', `${R}/${id}`)).body;
+  assert.equal(Date.parse(k.geplant_am), Date.parse(h(1)), 'geplant_am = nächster Termin');
+  assert.equal(k.termine.length, 2);
+  // Termin entfernen und wieder hinzufügen
+  r = await admin('DELETE', `${R}/${id}/termine/${k.termine[1].id}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.termine.length, 1);
+  await admin('POST', `${R}/${id}/termine`, { zeitpunkt: h(48) });
+
+  // erster Termin fällig: eine Kopie geht hinaus, der Entwurf bleibt mit dem zweiten Termin stehen
+  mails.length = 0;
+  await sql`update tco.rundschreiben_termine set zeitpunkt = now() - interval '1 minute' where rundschreiben_id = ${id} and zeitpunkt < now() + interval '2 hours'`;
+  const erst = await geplanteAusloesen();
+  assert.equal(erst.ids.length, 1);
+  const kopie = erst.ids[0];
+  assert.notEqual(kopie, id);
+  await versandWarten(kopie);
+  const c = (await admin('GET', `${R}/${kopie}`)).body;
+  assert.deepEqual([c.status, c.termin_aus, c.kopie_von, c.gesendet_von], ['FERTIG', id, null, 'Admin']);
+  k = (await admin('GET', `${R}/${id}`)).body;
+  assert.equal(k.status, 'ENTWURF');
+  assert.equal(k.termine.length, 1);
+  assert.equal(Date.parse(k.geplant_am), Date.parse(k.termine[0].zeitpunkt));
+  assert.deepEqual(k.termin_kopien.map((x: { id: number }) => x.id), [kopie]);
+  assert.deepEqual(mails.map((m) => [m.an, m.betreff]), [['anna@rs.example', 'Einladung']]);
+
+  // Entwurf ändern: der nächste Termin sendet den neuen Stand – und, als letzter, den Entwurf selbst
+  await admin('PUT', `${R}/${id}`, { betreff: 'Erinnerung', text: '{Anrede},\n\nnicht vergessen!', antwort_an: null, auswahl: { ...ALLE, alle: false, dazu: [ANNA] } });
+  mails.length = 0;
+  await sql`update tco.rundschreiben_termine set zeitpunkt = now() - interval '1 minute' where rundschreiben_id = ${id}`;
+  assert.deepEqual((await geplanteAusloesen()).ids, [id]);
+  await versandWarten(id);
+  k = (await admin('GET', `${R}/${id}`)).body;
+  assert.deepEqual([k.status, k.geplant_am, k.termine.length], ['FERTIG', null, 0]);
+  assert.deepEqual(mails.map((m) => [m.an, m.betreff]), [['anna@rs.example', 'Erinnerung']]);
+  assert.equal((await admin('POST', `${R}/${id}/termine`, { zeitpunkt: h(1) })).status, 409, 'gesendet: keine Termine mehr');
+  mails.length = 0;
+});
+
+test('Mehrere Sendetermine zugleich fällig: nur eine E-Mail; Fehler entfernt nur die fälligen Termine', async () => {
+  let r = await admin('POST', R);
+  const id = r.body.id as number;
+  const h = (n: number) => new Date(Date.now() + n * 3_600_000).toISOString();
+  await admin('PUT', `${R}/${id}`, { betreff: 'Nachholen', text: '{Anrede}', antwort_an: null, auswahl: { ...ALLE, alle: false, dazu: [ANNA] } });
+  for (const n of [1, 2, 3]) assert.equal((await admin('POST', `${R}/${id}/termine`, { zeitpunkt: h(n) })).status, 200);
+  mails.length = 0;
+  await sql`update tco.rundschreiben_termine set zeitpunkt = zeitpunkt - interval '3 hours' where rundschreiben_id = ${id} and zeitpunkt < now() + interval '150 minutes'`;
+  const erg = await geplanteAusloesen();
+  assert.equal(erg.ids.length, 1, 'zwei fällige Termine → eine Kopie');
+  await versandWarten(erg.ids[0]);
+  assert.equal(mails.length, 1);
+  let k = (await admin('GET', `${R}/${id}`)).body;
+  assert.deepEqual([k.status, k.termine.length], ['ENTWURF', 1]);
+  // Fehler beim Auslösen (kein Empfänger): Termin entfällt, Hinweis am Entwurf, keine Kopie bleibt zurück
+  await admin('PUT', `${R}/${id}`, { betreff: 'Nachholen', text: '{Anrede}', antwort_an: null, auswahl: { ...ALLE, alle: false, dazu: [] } });
+  const vorher = (await sql`select count(*)::int as n from tco.rundschreiben where termin_aus = ${id}`)[0].n;
+  await sql`update tco.rundschreiben_termine set zeitpunkt = now() - interval '1 minute' where rundschreiben_id = ${id}`;
+  const f = await geplanteAusloesen();
+  assert.deepEqual(f.ids, []);
+  assert.equal(f.fehler.length, 1);
+  k = (await admin('GET', `${R}/${id}`)).body;
+  assert.deepEqual([k.status, k.termine.length, k.geplant_am], ['ENTWURF', 0, null]);
+  assert.match(k.hinweis, /Terminierter Versand nicht ausgelöst/);
+  assert.equal((await sql`select count(*)::int as n from tco.rundschreiben where termin_aus = ${id}`)[0].n, vorher);
+  await admin('DELETE', `${R}/${id}`);
   mails.length = 0;
 });
 
