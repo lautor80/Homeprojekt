@@ -12,7 +12,7 @@ import { ausKorb, folienplan } from '../praesentation/erzeugen.js';
 import { folienAusTop } from '../praesentation/folie.js';
 import { folieAufloesen, folienKontext, folienPptx, sitzungKontext, type FolienKontext } from '../praesentation/folien.js';
 import { deckblattFolie, deckblattGewuenscht, deckblattNoetig } from '../praesentation/deckblatt.js';
-import { LAYOUTS, type FolieDaten } from '../praesentation/layouts.js';
+import { LAYOUTS, type FolieDaten, zahlenJahr } from '../praesentation/layouts.js';
 import { folieRecht, wer, nr, pId, folieSchema } from './routen-basis.js';
 
 /** Routen der Folien der Vorstandssitzungen: „Folie generieren“ und Eintragsart FOLIE (praesentation/folien.ts) */
@@ -24,11 +24,11 @@ export async function folienRoutes(app: FastifyInstance) {
    */
   app.post('/vorstand/tops/:id/folie', { preHandler: requireAuth(P_VS.folie) }, async (req) => {
     const { id } = pId.parse(req.params);
-    const [t] = await DB`select t.id, t.titel, t.text, s.jahr, coalesce(s.datum, current_date)::text as datum
+    const [t] = await DB`select t.id, t.titel, t.text, s.jahr, s.art, coalesce(s.datum, current_date)::text as datum
                            from tco.vs_tops t join tco.vs_sitzungen s on s.id = t.sitzung_id where t.id = ${id}`;
     if (!t) throw new BusinessError('Den Tagesordnungspunkt gibt es nicht (mehr).', 404);
     const aufgaben = await DB`select text, verantwortlich from tco.vs_eintraege where top_id = ${id} and art = 'AUFGABE' order by pos, id`;
-    const jahr = Number(t.jahr) || Number(heute().slice(0, 4));
+    const jahr = Number(t.jahr) ? zahlenJahr(t.art as string, Number(t.jahr)) : Number(heute().slice(0, 4));
     const kpis = new Set((await katalog(DB, jahr)).kpis.map((k) => k.key));
     const adresse = (await portalUrl())?.replace(/^https?:\/\//, '') ?? '';
     const r = folienAusTop({ titel: t.titel as string, text: (t.text as string) ?? null, aufgaben: aufgaben.map((a) => ({ text: a.text as string, verantwortlich: (a.verantwortlich as string) ?? null })) },

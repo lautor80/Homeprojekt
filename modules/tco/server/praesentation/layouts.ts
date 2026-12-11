@@ -159,7 +159,15 @@ export interface FolieBereich {
   z: string; typ: BereichTyp; schluessel?: string | null; daten?: FolieDiagrammDaten | null; text?: string | null; anlage_id?: number | null;
   versatz?: 0 | -1; eintrag_id?: number | null; quelle?: Quelle | null;
 }
-/** Gespeicherte Folie (Spalte `folie` der Eintragsart FOLIE); jahr leer = Jahr der Sitzung */
+/**
+ * Jahr der Zahlen, wenn die Folie keins vorgibt: bei der ordentlichen Generalversammlung das Berichtsjahr
+ * (Sitzungsjahr − 1, wie „Berichtszeitraum“ auf dem Deckblatt), sonst das Sitzungsjahr. Beispiel: GV 2027 → 2026.
+ */
+export function zahlenJahr(art: string | null | undefined, sitzungsjahr: number): number {
+  return art === 'GV' ? sitzungsjahr - 1 : sitzungsjahr;
+}
+
+/** Gespeicherte Folie (Spalte `folie` der Eintragsart FOLIE); jahr leer = zahlenJahr() der Sitzung */
 export interface FolieDaten { layout: string; titel: string; kopf?: string | null; jahr?: number | null; notizen?: string | null; bereiche: FolieBereich[] }
 
 const kurz = (s: unknown, max: number) => (typeof s === 'string' || typeof s === 'number' ? String(s).trim().slice(0, max) : '');

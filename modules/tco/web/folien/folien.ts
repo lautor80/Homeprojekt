@@ -10,7 +10,7 @@ import { TCO } from '../util';
 const VS = `${TCO}/vorstand`;
 
 export {
-  AUTO_TEXT, BEREICH_TYPEN, FESTWERTE_MAX, KATALOG_TYPEN, LAYOUTS, QUELLEN, layoutVon, folieNormalisieren, leereBereiche, quelleVon,
+  AUTO_TEXT, BEREICH_TYPEN, FESTWERTE_MAX, KATALOG_TYPEN, LAYOUTS, QUELLEN, layoutVon, folieNormalisieren, leereBereiche, quelleVon, zahlenJahr,
   type BereichTyp, type FolieBereich, type FolieDaten, type FolieDiagrammArt, type FolieDiagrammDaten, type Layout, type LayoutBereich,
   type Quelle, type QuelleTyp,
 } from '../../server/praesentation/layouts';

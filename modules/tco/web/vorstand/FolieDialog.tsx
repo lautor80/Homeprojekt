@@ -17,7 +17,7 @@ import { herunterladen } from '../util';
 import {
   BEREICH_TYPEN, KATALOG_TYPEN, LAYOUTS, QUELLEN, downloadText, folieNormalisieren, folienUrl, layoutVon, leereBereiche, quelleVon,
   type BereichTyp, type DiagrammArt, type FolieBereich, type FolieDaten, type FolienDownload, type FolienKatalog, type KatalogEintrag,
-  type Quelle, type QuelleTyp,
+  type Quelle, type QuelleTyp, zahlenJahr,
 } from '../folien/folien';
 import { FolieVoransicht, LayoutMini, useFolienVoransicht } from '../folien/FolieVoransicht';
 import { VS, type Anlage, type Eintrag, type SitzungDetail, type Top } from './typen';
@@ -64,7 +64,9 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
   const [fehler, setFehler] = useState<string | null>(null);
 
   const jahrZahl = /^\d{4}$/.test(jahr.trim()) ? Number(jahr.trim()) : null;
-  const katalogJahr = jahrZahl ?? s.jahr;
+  // leer: Berichtsjahr der Sitzung (GV: Vorjahr) – wie der Server (folieAufloesen)
+  const vorgabeJahr = zahlenJahr(s.art, s.jahr);
+  const katalogJahr = jahrZahl ?? vorgabeJahr;
   useEffect(() => {
     let aktiv = true;
     api.get<FolienKatalog>(folienUrl.katalog(katalogJahr)).then((k) => { if (aktiv) setKatalog(k); }).catch((e: Error) => { if (aktiv) setFehler(e.message); });
@@ -138,7 +140,7 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
             <FieldBox label="Titel" required wide><Input value={titel} maxlength={200} placeholder="Überschrift der Folie" onInput={(e) => setTitel(e.target.value)} /></FieldBox>
             <FieldBox label="Kopfzeile"><Input value={kopf} maxlength={200} placeholder={`TOP ${top.nr} · ${top.titel}`} onInput={(e) => setKopf(e.target.value)} /></FieldBox>
             <FieldBox label="Jahr der Zahlen">
-              <Input value={jahr} maxlength={4} placeholder={`leer = ${s.jahr} (Sitzungsjahr)`} valueState={jahr.trim() && !jahrZahl ? 'Negative' : 'None'}
+              <Input value={jahr} maxlength={4} placeholder={`leer = ${vorgabeJahr} (${vorgabeJahr === s.jahr ? 'Sitzungsjahr' : 'Berichtsjahr'})`} valueState={jahr.trim() && !jahrZahl ? 'Negative' : 'None'}
                      onInput={(e) => setJahr(e.target.value.replace(/\D/g, ''))} />
             </FieldBox>
           </FormGrid>

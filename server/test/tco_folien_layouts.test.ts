@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { folieKurztext, folieNormalisieren, layoutVon, LAYOUTS, leereBereiche } from '../../modules/tco/server/praesentation/layouts.js';
+import { folieKurztext, folieNormalisieren, layoutVon, LAYOUTS, leereBereiche, zahlenJahr } from '../../modules/tco/server/praesentation/layouts.js';
 import { bildMasse, diagrammFuellen, folienPfade, lesen, reihenFarben } from '../../modules/tco/server/praesentation/pptx.js';
 
 const ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../modules/tco/server/assets');
@@ -399,4 +399,11 @@ test('Folie einsetzen – neue Typen: Agenda hervorgehoben, Zeitstrahl verteilt,
   assert.ok(spalten[0] > 3 * spalten[2], 'Aufgabe breiter als Fällig');
   assert.match(xml, /Angebot[\s\S]*Torsten[\s\S]*15\.03\.2093/);
   assert.doesNotMatch(xml, /\{\{(?!TABELLE)/);
+});
+
+test('Jahr der Zahlen ohne Vorgabe: ordentliche GV = Berichtsjahr, sonst Sitzungsjahr', () => {
+  assert.equal(zahlenJahr('GV', 2027), 2026); // GV 2027 berichtet über 2026
+  assert.equal(zahlenJahr('VORSTAND', 2026), 2026);
+  assert.equal(zahlenJahr('ERWEITERT', 2025), 2025);
+  assert.equal(zahlenJahr('AO_GV', 2027), 2027); // außerordentliche GV hat keinen Berichtszeitraum
 });
