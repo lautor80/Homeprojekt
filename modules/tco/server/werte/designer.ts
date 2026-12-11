@@ -8,7 +8,7 @@
  * Werts. Die Server-Engines (werte/abfrage.ts, formel.ts, baukasten/quellen.ts) bleiben unverändert in Gebrauch.
  */
 import { FUNKTION_TEXT, type Definition, type FeldTyp, type Filter, type Funktion, type Kennzahl } from './modell.js';
-import { PALETTE, type Achse, type BkDefinition, type BkReihe, type BkTyp, type BkZeitraum } from '../baukasten/modell.js';
+import { PALETTE, type Achse, type BkDefinition, type BkReihe, type BkTyp, type BkZeitraum, type Raster } from '../baukasten/modell.js';
 
 /** Feld der Quelle mit Bezug („feld“ bzw. „verknuepfung.feld“) */
 export interface DesignerFeld { ref: string; typ: FeldTyp; text: string }
@@ -106,6 +106,8 @@ export interface Stil { typ: BkTyp; achse: Achse; farbe: string; an: boolean }
 /** Diagramm-Extras einer Auswertung; null = einfacher Eigener Wert */
 export interface Extras {
   zeitraum: BkZeitraum;
+  /** Raster eines Diagramms nur aus Reihen (mit Auswertung gilt die Gruppierung nach Zeit der Auswertung) */
+  raster?: Raster;
   werte: boolean;
   vorjahr: boolean;
   stapeln: boolean;
@@ -142,7 +144,7 @@ export function alsDiagramm(d: Definition | null, e: Extras, ewId: number | null
     return { id: ewId ? `EW:${ewId}:${k.id}` : `BASIS:${k.id}`, name: null, an: s.an, typ: s.typ, achse: s.achse, farbe: s.farbe, gestrichelt: false };
   }) : [];
   return {
-    reihen: [...eigene, ...e.reihen], zeitraum: e.zeitraum, raster: d?.gruppierung.einheit ?? 'MONAT',
+    reihen: [...eigene, ...e.reihen], zeitraum: e.zeitraum, raster: d?.gruppierung.einheit ?? e.raster ?? 'MONAT',
     werte: e.werte, vorjahr: e.vorjahr, stapeln: e.stapeln, ziel: e.ziel, basis: d ? ewId : null,
   };
 }
@@ -156,7 +158,7 @@ export function ausDiagramm(bk: BkDefinition): Extras {
     if (m) stil[m[1]] = { typ: r.typ, achse: r.achse, farbe: r.farbe, an: r.an };
     else reihen.push(r);
   }
-  return { zeitraum: bk.zeitraum, werte: bk.werte, vorjahr: bk.vorjahr, stapeln: bk.stapeln, ziel: bk.ziel, stil, reihen };
+  return { zeitraum: bk.zeitraum, raster: bk.raster, werte: bk.werte, vorjahr: bk.vorjahr, stapeln: bk.stapeln, ziel: bk.ziel, stil, reihen };
 }
 
 // ---------------------------------------------------------------- häufige Fragen

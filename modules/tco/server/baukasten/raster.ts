@@ -6,7 +6,7 @@
 import { perioden, type Periode } from '../werte/abfrage.js';
 import { vorjahrKey } from '../werte/ergebnis.js';
 import type { Diagramm, DiagrammAufbau } from '../praesentation/pptx.js';
-import { PALETTE, ZIEL_FARBE, type Achse, type BkDefinition, type BkTyp, type BkZeitraum, type GroessenArt, type Raster } from './modell.js';
+import { jahreVon, PALETTE, ZIEL_FARBE, type Achse, type BkDefinition, type BkTyp, type BkZeitraum, type GroessenArt, type Raster } from './modell.js';
 
 /** Werte einer Reihe je Zeitraum-Schlüssel (2026-03, 2026-Q1, 2026) */
 export type Werte = Map<string, number>;
@@ -14,11 +14,14 @@ export type Werte = Map<string, number>;
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * Zeitachse: JAHR = Januar bis Dezember des Jahres, LETZTE12/LETZTE24 = die letzten 12/24 Monate bis heute (einschließlich
- * des laufenden Monats). Bei Quartal/Jahr wird der Anfang auf ganze Quartale bzw. Jahre erweitert.
+ * Zeitachse: JAHR = Januar bis Dezember des Jahres, JAHRE2 … JAHRE10 = Januar des ersten bis Dezember des Jahres (also
+ * das Jahr und die 1 … 9 Jahre davor), LETZTE12/LETZTE24 = die letzten 12/24 Monate bis heute (einschließlich des laufenden
+ * Monats). Bei Quartal/Jahr wird der Anfang auf ganze Quartale bzw. Jahre erweitert.
  */
 export function zeitachse(z: BkZeitraum, raster: Raster, jahr: number, heute: string): Periode[] {
   if (z === 'JAHR') return perioden(`${jahr}-01-01`, `${jahr}-12-31`, raster);
+  const jahre = jahreVon(z);
+  if (jahre) return perioden(`${jahr - jahre + 1}-01-01`, `${jahr}-12-31`, raster);
   const n = z === 'LETZTE24' ? 24 : 12;
   const [j, m] = heute.split('-').map(Number);
   const start = j * 12 + (m - 1) - (n - 1);

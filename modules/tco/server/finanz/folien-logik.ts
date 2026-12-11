@@ -14,7 +14,13 @@ export const FIN_BEREICH = 'Einnahmen und Ausgaben';
 export const FIN_KPI_KEYS = [
   'FIN_EINNAHMEN', 'FIN_AUSGABEN', 'FIN_GEWINN_JAHR', 'FIN_GELDBESTAND', 'FIN_GELD_AB', 'FIN_GELD_DELTA',
   'FIN_LIQUIDITAET', 'FIN_OFFEN', 'FIN_FORDERUNG', 'FIN_KREDIT',
+  // je Platz 1 … 5 der Top-Konten eine Kennzahl (Layout L26 „5 Kennzahlen + Kommentare“)
+  'FIN_TOP_E1', 'FIN_TOP_E2', 'FIN_TOP_E3', 'FIN_TOP_E4', 'FIN_TOP_E5',
+  'FIN_TOP_A1', 'FIN_TOP_A2', 'FIN_TOP_A3', 'FIN_TOP_A4', 'FIN_TOP_A5',
 ] as const;
+/** Schlüssel der Top-Konten-Kennzahlen einer Art in der Reihenfolge Platz 1 … 5 */
+export const FIN_TOP_KEYS = (art: 'E' | 'A') => [1, 2, 3, 4, 5].map((i) => `FIN_TOP_${art}${i}` as (typeof FIN_KPI_KEYS)[number]);
+const TOP_ART = { E: 'Einnahmen', A: 'Ausgaben' } as const;
 export const FIN_TABELLEN_TITEL = {
   FIN_GELDKARTE: 'Kontostände Geldkonten',
   FIN_TOP5: 'Top 5 Einnahmen- und Ausgabenkonten',
@@ -92,7 +98,27 @@ export function finanzKacheln(d: FinanzDaten): Kpi[] {
       key: 'FIN_KREDIT', title: 'Kredite (Darlehen)', subtitle: `Saldo Kreditkonten ${jahr}`, value: zahl(l.kredit), state: l.kredit < 0 ? 'Negative' : 'None',
       details: 'negativ = Schuld des Vereins', icon: 'loan',
     }),
+    ...topKacheln(d, 'E'), ...topKacheln(d, 'A'),
   ];
+}
+
+/**
+ * Top-Konten als Kennzahlen (FIN_TOP_E1 … FIN_TOP_A5): je Platz das Konto mit Betrag des Jahres, Veränderung zum Vorjahr
+ * (€ und %) und Farbe wie die Top-5-Tabelle (Einnahmen mehr = grün, Ausgaben mehr = rot). Gibt es den Platz nicht: „–“.
+ */
+export function topKacheln(d: Pick<FinanzDaten, 'jahr' | 'einnahmen' | 'ausgaben'>, art: 'E' | 'A'): Kpi[] {
+  const liste = top5([...d.einnahmen, ...d.ausgaben], art);
+  return FIN_TOP_KEYS(art).map((key, i) => {
+    const t = liste[i];
+    if (!t) return kachel({ key, title: `${TOP_ART[art]} Platz ${i + 1}`, subtitle: `kein Konto in ${d.jahr}`, value: '–', icon: art === 'E' ? 'trend-up' : 'trend-down' });
+    const farbe = veraenderungFarbe(art, t.delta);
+    return kachel({
+      key, title: `${t.konto} ${t.name}`.trim(), subtitle: `Platz ${i + 1} ${TOP_ART[art]} ${d.jahr}`, value: zahl(t.wert),
+      delta: `(${prozentText(t)} zu ${d.jahr - 1})`, trend: trend(t.delta),
+      state: !farbe ? 'None' : farbe === F.gruen ? 'Positive' : 'Negative',
+      details: `${d.jahr - 1}: ${eurText(t.wert_vj)} · ${eurVz(t.delta)}`, icon: art === 'E' ? 'trend-up' : 'trend-down',
+    });
+  });
 }
 
 /** Kennzahlen ohne Leserecht der App: Hinweis statt Wert (Titel bleiben, damit Folien lesbar bleiben) */
@@ -100,7 +126,8 @@ export function finanzKachelnOhneRecht(): Kpi[] {
   const titel: Record<(typeof FIN_KPI_KEYS)[number], string> = {
     FIN_EINNAHMEN: 'Einnahmen', FIN_AUSGABEN: 'Ausgaben', FIN_GEWINN_JAHR: 'Gewinn', FIN_GELDBESTAND: 'Geldbestand', FIN_GELD_AB: 'Anfangsbestand',
     FIN_GELD_DELTA: 'Veränderung Geldbestand', FIN_LIQUIDITAET: 'Liquidität', FIN_OFFEN: 'Offene Rechnungen', FIN_FORDERUNG: 'Forderungen Clubhaus', FIN_KREDIT: 'Kredite (Darlehen)',
-  };
+    ...Object.fromEntries((['E', 'A'] as const).flatMap((a) => FIN_TOP_KEYS(a).map((k, i) => [k, `${TOP_ART[a]} Platz ${i + 1}`]))),
+  } as Record<(typeof FIN_KPI_KEYS)[number], string>;
   return FIN_KPI_KEYS.map((key) => kachel({ key, title: titel[key], subtitle: KEIN_RECHT, value: '–', details: KEIN_RECHT, icon: '' }));
 }
 

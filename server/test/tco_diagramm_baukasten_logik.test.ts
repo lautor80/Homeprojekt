@@ -6,7 +6,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { alsPptx, alsTabelle, diagrammAufbauen, jahreDerAchse, monateVon, verdichten, zeitachse, type ReiheDaten } from '../../modules/tco/server/baukasten/raster.js';
 import { excelLesen, zahlDeutsch, zellenLesen } from '../../modules/tco/server/baukasten/excel.js';
-import { ewReihe, istEd, katalogReihe, leereDefinition, PALETTE, type BkDefinition, type BkReihe } from '../../modules/tco/server/baukasten/modell.js';
+import { ewReihe, istEd, jahreVon, katalogReihe, leereDefinition, PALETTE, rasterVorschlag, ZEITRAUM_TEXT, type BkDefinition, type BkReihe } from '../../modules/tco/server/baukasten/modell.js';
+import { definitionSchema } from '../../modules/tco/server/baukasten/schema.js';
+import { alsDiagramm, ausDiagramm, extrasNeu } from '../../modules/tco/server/werte/designer.js';
+import type { Definition } from '../../modules/tco/server/werte/modell.js';
 import { aufbauFuellen, diagrammFuellen, folienPfade, lesen, schreiben, teilText, type Diagramm } from '../../modules/tco/server/praesentation/pptx.js';
 import { folieEinsetzen } from '../../modules/tco/server/praesentation/folien-bau.js';
 import { readFileSync } from 'node:fs';
@@ -14,6 +17,32 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+test('Zeitachse: letzte 2 … 10 Jahre bis zum Jahr (Sitzung bzw. gewählt), Raster-Vorschlag, Schema', () => {
+  const j10 = zeitachse('JAHRE10', 'JAHR', 2026, '2026-12-11');
+  assert.deepEqual(j10.map((p) => p.key), ['2017', '2018', '2019', '2020', '2021', '2022', '2023', '2024', '2025', '2026']);
+  assert.equal(j10[9].ende, '2026-12-31');
+  assert.equal(zeitachse('JAHRE10', 'MONAT', 2026, '2026-12-11').length, 120);
+  const q2 = zeitachse('JAHRE2', 'QUARTAL', 2025, '2026-12-11');
+  assert.deepEqual(q2.map((p) => p.label), ['Q1 24', 'Q2 24', 'Q3 24', 'Q4 24', 'Q1 25', 'Q2 25', 'Q3 25', 'Q4 25']);
+  assert.equal(jahreVon('JAHRE7'), 7);
+  assert.equal(jahreVon('LETZTE24'), null);
+  assert.equal(ZEITRAUM_TEXT.JAHRE10, 'Letzte 10 Jahre');
+  assert.deepEqual(['JAHRE2', 'JAHRE3', 'JAHRE5', 'JAHRE10', 'JAHR'].map((z) => rasterVorschlag(z as never)), ['MONAT', 'QUARTAL', 'JAHR', 'JAHR', 'MONAT']);
+  // Vorjahr gestrichelt braucht ein Jahr mehr
+  assert.deepEqual(jahreDerAchse(zeitachse('JAHRE3', 'JAHR', 2026, '2026-12-11'), true), [2023, 2024, 2025, 2026]);
+  assert.equal(definitionSchema.parse({ ...leereDefinition(), zeitraum: 'JAHRE10' }).zeitraum, 'JAHRE10');
+  assert.throws(() => definitionSchema.parse({ ...leereDefinition(), zeitraum: 'JAHRE11' }));
+});
+
+test('Diagramm nur aus Reihen: Raster der Extras wird gesichert und wieder gelesen', () => {
+  const x = { ...extrasNeu({ zeitraum: { art: 'JAHR' } } as Definition), zeitraum: 'JAHRE10' as const, raster: 'JAHR' as const };
+  const bk = alsDiagramm(null, x, null);
+  assert.equal(bk.raster, 'JAHR');
+  assert.equal(bk.zeitraum, 'JAHRE10');
+  assert.equal(ausDiagramm(bk).raster, 'JAHR');
+  assert.equal(alsDiagramm(null, { ...x, raster: undefined }, null).raster, 'MONAT');
+});
 
 test('Zeitachse: Jahr, letzte 12/24 Monate, Quartal und Jahr auf ganze Zeiträume erweitert', () => {
   assert.deepEqual(zeitachse('JAHR', 'MONAT', 2094, '2026-12-05').map((p) => p.key), Array.from({ length: 12 }, (_x, i) => `2094-${String(i + 1).padStart(2, '0')}`));

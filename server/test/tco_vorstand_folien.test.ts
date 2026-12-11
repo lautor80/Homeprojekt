@@ -75,10 +75,10 @@ test('Folien: ohne Anmeldung kein Zugriff', async () => {
   assert.equal((await anonym('GET', `${V}/folien/katalog`)).status, 401);
 });
 
-test('Katalog: 25 Layouts und Inhalte der Präsentationen', async () => {
+test('Katalog: 26 Layouts und Inhalte der Präsentationen', async () => {
   const r = await admin('GET', `${V}/folien/katalog?jahr=2091`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.layouts.length, 25);
+  assert.equal(r.body.layouts.length, 26);
   assert.ok(r.body.kpis.some((k: { key: string }) => k.key === 'PORTAL_BENUTZER'));
   assert.ok(r.body.diagramme.some((k: { key: string; art: string }) => k.key === 'FIN_MONATE' && k.art === 'SAEULEN'));
   assert.ok(r.body.diagramme.some((k: { key: string; art: string }) => k.key === 'MTG_KOMBI' && k.art === 'KOMBI'));

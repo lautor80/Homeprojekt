@@ -2,7 +2,7 @@
  * Diagramm-Baukasten: Prüfung der Eingaben (zod).
  */
 import { z } from 'zod';
-import { MAX_REIHEN, type BkDefinition } from './modell.js';
+import { BK_ZEITRAEUME, MAX_REIHEN, type BkDefinition } from './modell.js';
 
 const reihe = z.object({
   id: z.string().max(60).regex(/^(EW:\d{1,9}:[kb]\d{1,3}|KAT:[A-Z0-9_]{1,30}:\d{1,2}|BASIS:[kb]\d{1,3})$/, 'Ungültige Reihe'),
@@ -16,7 +16,7 @@ const reihe = z.object({
 
 export const definitionSchema: z.ZodType<BkDefinition, z.ZodTypeDef, unknown> = z.object({
   reihen: z.array(reihe).max(MAX_REIHEN, `Höchstens ${MAX_REIHEN} Reihen`),
-  zeitraum: z.enum(['JAHR', 'LETZTE12', 'LETZTE24']).default('JAHR'),
+  zeitraum: z.enum(BK_ZEITRAEUME).default('JAHR'),
   raster: z.enum(['MONAT', 'QUARTAL', 'JAHR']).default('MONAT'),
   werte: z.boolean().default(false),
   vorjahr: z.boolean().default(false),

@@ -23,7 +23,9 @@ Seit 09.12.2026 im Designer **Auswertungen**: Ein Eigenes Diagramm entsteht dort
    - **Farbe** aus der Palette der Vereinsübersicht: Blau `#0070F2`, Orange `#E76500`, Grün `#188918`, Rot `#BB0000`, dazu Lila `#7800A4` und Petrol `#00A3A3`,
    - **gestrichelt**.
 3. **Zeitraum**: *Jahr* (in Folien das Jahr der Sitzung bzw. in Präsentationen das gewählte Jahr; in der App das Jahr der Voransicht),
-   *Letzte 12 Monate* oder *Letzte 24 Monate* (jeweils bis heute, einschließlich des laufenden Monats).
+   *Letzte 12 Monate* oder *Letzte 24 Monate* (jeweils bis heute, einschließlich des laufenden Monats) oder *Letzte 2 … 10 Jahre*
+   (`JAHRE2` … `JAHRE10`: Januar des ersten bis Dezember des Jahres – Folie: Jahr der Sitzung, Cockpit/Präsentation: gewähltes Jahr,
+   App: Jahr der Voransicht; die Werte werden je Kalenderjahr gerechnet, Jahre ohne Daten bleiben leer bzw. 0).
    **Raster**: Monat, Quartal, Jahr – bei Quartal/Jahr beginnt der Zeitraum am Anfang des ersten Quartals bzw. Jahres.
 4. **Optionen**: *Werte zeigen* (Zahlen an Punkten und Säulen), *Vorjahr gestrichelt* (je Linie eine zusätzliche gestrichelte Reihe
    „… Vorjahr“ in derselben Farbe und an derselben Achse), *Säulen stapeln*, *Ziellinie* (Wert, Achse L/R, Beschriftung; konstante,
@@ -122,5 +124,5 @@ Funktionsschalter (*Einstellungen → Funktionen*, App *Diagramm-Baukasten*): di
 
 Definition (`tco.baukasten_diagramme.definition`, `baukasten/modell.ts`):
 `{ reihen: [{ id: 'EW:<id>:<k1|b1>' | 'KAT:<SCHLUESSEL>:<n>', name, an, typ: 'linie'|'saeulen', achse: 'L'|'R', farbe: '#RRGGBB', gestrichelt }],
-zeitraum: 'JAHR'|'LETZTE12'|'LETZTE24', raster: 'MONAT'|'QUARTAL'|'JAHR', werte, vorjahr, stapeln, ziel: { wert, achse, text } | null }`.
+zeitraum: 'JAHR'|'LETZTE12'|'LETZTE24'|'JAHRE2' … 'JAHRE10', raster: 'MONAT'|'QUARTAL'|'JAHR', werte, vorjahr, stapeln, ziel: { wert, achse, text } | null }`.
 Änderungsbelege: Objekt *Diagramm-Baukasten: eigenes Diagramm* (`BAUKASTEN_DIA`).

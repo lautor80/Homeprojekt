@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { BusyIndicator, Button, Dialog, Input, MessageStrip, Option, Select, Text } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, Dialog, Input, MessageStrip, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
@@ -20,7 +20,7 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { DIAGRAMM_ERSATZ } from '@core/components/diagramm';
 import {
-  DIAGRAMM_LAYOUTS, FESTWERTE_MAX, folienUrl, layoutVon,
+  DIAGRAMM_LAYOUTS, FESTWERTE_MAX, folienUrl, kommentarBereich, layoutVon, mitKommentar,
   type BereichTyp, type DiagrammArt, type FolieBereich, type Layout, type FolieDiagrammDaten, type FolienZiel, type ReihenTyp,
 } from './folien';
 import { LayoutMini } from './FolieVoransicht';
@@ -34,9 +34,24 @@ export interface ZurFolieInfo {
   schluessel?: string; daten?: FestwerteQuelle; titel?: string; quelle?: string;
   /** Art des Inhalts (Vorgabe DIAGRAMM); KENNZAHL und TABELLE nur aus dem Katalog (`schluessel`) */
   typ?: ZielTyp;
+  /** vorgewähltes Layout (muss zu `typ` passen, sonst gilt die Vorgabe), z. B. L05 „Diagramm + Kommentar“ für die Top-5-Konten */
+  layout?: string;
+  /**
+   * mehrere Kennzahlen aus dem Katalog untereinander, je mit eigenem Kommentar daneben (Layout L26) – z. B. die Top-Konten
+   * Platz 1 … 5; `text` beschriftet das Kommentarfeld im Dialog (z. B. „Platz 1: 8100 Beiträge“). Hat Vorrang vor `schluessel`.
+   */
+  kennzahlen?: { schluessel: string; text: string }[];
 }
 /** Art des Inhalts, den „Zur Folie“ anlegt */
 export type ZielTyp = 'DIAGRAMM' | 'KENNZAHL' | 'TABELLE';
+/** Layouts für mehrere Kennzahlen mit je einem Kommentar (`kennzahlen`) */
+export const KENNZAHLEN_LAYOUTS = ['L26'] as const;
+/** Kennzahl i in den i-ten Kennzahl-Bereich des Layouts (überzählige fallen weg) */
+export function kennzahlenBereiche(l: Layout, schluessel: readonly string[]): FolieBereich[] {
+  const ziele = l.bereiche.filter((b) => b.typen.includes('KENNZAHL'));
+  return schluessel.slice(0, ziele.length).map((k, i) => ({ z: ziele[i].z, typ: 'KENNZAHL', schluessel: k }));
+}
+
 /** Layouts je Art (die erste ist die Vorgabe) */
 export const ZIEL_LAYOUTS: Record<ZielTyp, readonly string[]> = {
   DIAGRAMM: DIAGRAMM_LAYOUTS,
@@ -165,8 +180,14 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
   const [ziele, setZiele] = useState<FolienZiel[] | null>(null);
   const [sitzungId, setSitzungId] = useState<number | null>(null);
   const [topId, setTopId] = useState<number | null>(null);
-  const typ: ZielTyp = info.schluessel ? info.typ ?? 'DIAGRAMM' : 'DIAGRAMM';
-  const [layout, setLayout] = useState<string>(ZIEL_LAYOUTS[typ][0]);
+  const mehrere = info.kennzahlen?.length ? info.kennzahlen : null;
+  const katalog = !!(info.schluessel || mehrere);
+  const typ: ZielTyp = mehrere ? 'KENNZAHL' : info.schluessel ? info.typ ?? 'DIAGRAMM' : 'DIAGRAMM';
+  const moeglich: readonly string[] = mehrere ? KENNZAHLEN_LAYOUTS : ZIEL_LAYOUTS[typ];
+  const [layout, setLayout] = useState<string>(info.layout && moeglich.includes(info.layout) ? info.layout : moeglich[0]);
+  // ein Kommentar je Kennzahl (mehrere) bzw. einer für die Folie
+  const [kommentare, setKommentare] = useState<string[]>(() => (mehrere ?? [null]).map(() => ''));
+  const kommentarSetzen = (i: number, t: string) => setKommentare((k) => k.map((x, j) => (j === i ? t : x)));
   const [titel, setTitel] = useState(info.titel);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -188,8 +209,12 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
 
   const sitzung = ziele?.find((s) => s.id === sitzungId) ?? null;
   const top = sitzung?.tops.find((t) => t.id === topId) ?? null;
-  const layouts = useMemo(() => ZIEL_LAYOUTS[typ].map((c) => layoutVon(c)), [typ]);
-  const art = info.schluessel ? `Katalog-${ZIEL_TEXT[typ]} (aktuelle Daten zum Sitzungsjahr)` : `Festwerte der Grafik, Stand ${heuteText()}`;
+  const layouts = useMemo(() => moeglich.map((c) => layoutVon(c)), [moeglich]);
+  /** Bereiche des Inhalts (ohne Kommentar) für ein Layout */
+  const inhalt = (l: Layout): FolieBereich[] => (mehrere
+    ? kennzahlenBereiche(l, mehrere.map((k) => k.schluessel))
+    : info.schluessel ? katalogBereiche(l, typ, info.schluessel) : diagrammZiele(l, false).slice(-1).map((z) => ({ z, typ: 'DIAGRAMM' as const })));
+  const art = mehrere ? 'Katalog-Kennzahlen (aktuelle Daten zum Sitzungsjahr), je mit Kommentar' : info.schluessel ? `Katalog-${ZIEL_TEXT[typ]} (aktuelle Daten zum Sitzungsjahr)` : `Festwerte der Grafik, Stand ${heuteText()}`;
 
   async function anlegen() {
     if (!sitzung || !top) return;
@@ -198,7 +223,10 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
       const l = layoutVon(layout);
       const ziele = diagrammZiele(l, !!info.schluessel);
       let bereiche: FolieBereich[];
-      if (info.schluessel) {
+      if (mehrere) {
+        bereiche = kennzahlenBereiche(l, mehrere.map((k) => k.schluessel));
+        if (!bereiche.length) throw new Error(`Layout ${l.code} hat keinen Bereich für Kennzahlen.`);
+      } else if (info.schluessel) {
         bereiche = katalogBereiche(l, typ, info.schluessel);
         if (!bereiche.length) throw new Error(`Layout ${l.code} hat keinen Bereich für ${typ === 'KENNZAHL' ? 'Kennzahlen' : 'Tabellen'}.`);
       } else {
@@ -209,15 +237,21 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
         bereiche = [{ z, typ: 'DIAGRAMM', schluessel: null, daten: { ...d, stand: heuteText(), quelle: kuerzen(info.quelle ?? d.quelle ?? '', FESTWERTE_MAX.quelle) || null } }];
       }
       const t = titel.trim();
+      const mk = mitKommentar(l, bereiche, kommentare);
       await api.post(folienUrl.eintraege(top.id), {
         art: 'FOLIE', text: t,
-        folie: { layout: l.code, titel: t, kopf: `TOP ${top.nr} · ${top.titel}`, bereiche },
+        folie: { layout: l.code, titel: t, kopf: `TOP ${top.nr} · ${top.titel}`, bereiche: mk.bereiche, notizen: mk.notizen },
       });
       const text = `Folie „${t}“ in ${sitzung.nr}, TOP ${top.nr} ${top.titel} angelegt.`;
       toast(`${text} Weiter mit „Zur Sitzung“.`, 5000);
       setFertig({ sitzung, text });
     } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
   }
+
+  // Wohin der Kommentar kommt: freier Textbereich des Layouts oder (ohne Textbereich) die Notizen der Folie
+  const lGewaehlt = layoutVon(layout);
+  const kommentarImText = !!kommentarBereich(lGewaehlt, inhalt(lGewaehlt).map((b) => b.z));
+  const textLayout = layouts.find((l) => kommentarBereich(l, inhalt(l).map((b) => b.z)));
 
   const zurSitzung = () => { const id = fertig?.sitzung.id; onClose(); if (id) navigate(`/tco/vorstand/${id}`); };
 
@@ -273,14 +307,34 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
               <button key={l.code} type="button" role="radio" aria-checked={l.code === layout}
                       className={`portal-vs__folie-lwahl${l.code === layout ? ' portal-vs__folie-lwahl--an' : ''}`}
                       title={l.beschreibung} onClick={() => setLayout(l.code)}>
-                <LayoutMini layout={l} typen={zielTypen(l, typ, !!info.schluessel)} breite={96} />
+                <LayoutMini layout={l} typen={zielTypen(l, typ, katalog)} breite={96} />
                 <span className="portal-vs__folie-lcode">{l.code}</span>
                 <span className="portal-vs__folie-lname">{l.name}</span>
               </button>
             ))}
           </div>
+          <div className="portal-vs__folie-abschnitt">{mehrere ? 'Kommentar je Kennzahl (optional, steht daneben)' : 'Kommentar (optional)'}</div>
+          {mehrere ? mehrere.map((k, i) => (
+            <div key={k.schluessel} className="portal-vs__zf-kommentar">
+              <Text className="portal-vs__zf-kommentar-text">{k.text}</Text>
+              <TextArea rows={2} value={kommentare[i]} maxlength={10_000} accessibleName={`Kommentar zu ${k.text}`} placeholder="z. B. höher wegen Sommerfest"
+                        onInput={(e) => kommentarSetzen(i, e.target.value)} />
+            </div>
+          )) : (
+            <TextArea rows={3} value={kommentare[0]} maxlength={10_000} accessibleName="Kommentar auf der Folie" style={{ width: '100%' }}
+                      placeholder="Was soll man sehen? z. B. „Bewirtung höher wegen Sommerfest“ – eine Zeile je Punkt"
+                      onInput={(e) => kommentarSetzen(0, e.target.value)} />
+          )}
+          {!mehrere && kommentare[0].trim() && !kommentarImText && (
+            <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.25rem' }}>
+              {`${lGewaehlt.code} hat keinen Textbereich – der Kommentar steht in den Notizen der Folie.`}
+              {textLayout && <> <Button design="Transparent" onClick={() => setLayout(textLayout.code)}>{`${textLayout.code} „${textLayout.name}“ nehmen`}</Button></>}
+            </MessageStrip>
+          )}
           <Text className="portal-muted portal-vs__folie-hilfe">
-            {typ === 'DIAGRAMM'
+            {mehrere
+              ? 'Die Kennzahlen stehen untereinander, jeder Kommentar rechts neben seiner Kennzahl; Werte und Kommentare lassen sich in der Sitzung ändern.'
+              : typ === 'DIAGRAMM'
               ? 'Das Diagramm kommt in den ersten Diagrammbereich (Vorjahresvergleich L15: rechts, ein Katalog-Diagramm links zusätzlich als Vorjahr); weitere Bereiche (Kennzahlen, Text) bleiben leer und lassen sich in der Sitzung füllen.'
               : `Die ${ZIEL_TEXT[typ]} kommt in den ersten passenden Bereich${typ === 'KENNZAHL' ? ' (L13: als Große Zahl)' : ''}; weitere Bereiche bleiben leer und lassen sich in der Sitzung füllen.`}
           </Text>

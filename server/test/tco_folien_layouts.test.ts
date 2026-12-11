@@ -7,14 +7,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { folieKurztext, folieNormalisieren, layoutVon, LAYOUTS, leereBereiche } from '../../modules/tco/server/praesentation/layouts.js';
+import { folieKurztext, folieNormalisieren, kommentarBereich, layoutVon, LAYOUTS, leereBereiche, mitKommentar } from '../../modules/tco/server/praesentation/layouts.js';
 import { bildMasse, diagrammFuellen, folienPfade, lesen, reihenFarben } from '../../modules/tco/server/praesentation/pptx.js';
 
 const ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../modules/tco/server/assets');
 
-test('25 Layouts mit eindeutigen Codes; Bereiche im Inhaltsbereich, Vorgabe erlaubt', () => {
-  assert.equal(LAYOUTS.length, 25);
-  assert.deepEqual(LAYOUTS.map((l) => l.code), Array.from({ length: 25 }, (_x, i) => `L${String(i + 1).padStart(2, '0')}`));
+test('26 Layouts mit eindeutigen Codes; Bereiche im Inhaltsbereich, Vorgabe erlaubt', () => {
+  assert.equal(LAYOUTS.length, 26);
+  assert.deepEqual(LAYOUTS.map((l) => l.code), Array.from({ length: 26 }, (_x, i) => `L${String(i + 1).padStart(2, '0')}`));
   for (const l of LAYOUTS) {
     for (const b of l.bereiche) {
       assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= 100.001 && b.y + b.h <= 100.001, `${l.code} ${b.z} liegt außerhalb`);
@@ -399,4 +399,30 @@ test('Folie einsetzen – neue Typen: Agenda hervorgehoben, Zeitstrahl verteilt,
   assert.ok(spalten[0] > 3 * spalten[2], 'Aufgabe breiter als Fällig');
   assert.match(xml, /Angebot[\s\S]*Torsten[\s\S]*15\.03\.2093/);
   assert.doesNotMatch(xml, /\{\{(?!TABELLE)/);
+});
+
+test('Kommentare „Zur Folie“: freier Textbereich, L26 Kommentar neben seiner Kennzahl, ohne Textbereich in die Notizen', () => {
+  const l26 = layoutVon('L26');
+  assert.deepEqual(l26.bereiche.filter((b) => b.typen.includes('KENNZAHL')).map((b) => b.z), ['A', 'B', 'C', 'D', 'E']);
+  for (let i = 0; i < 5; i++) {
+    const k = l26.bereiche[i], t = l26.bereiche[i + 5];
+    assert.equal(k.y, t.y, 'Kommentar auf Höhe seiner Kennzahl');
+    assert.ok(t.x >= k.x + k.w, 'Kommentar rechts daneben');
+  }
+  const kpis = ['A', 'B', 'C', 'D', 'E'].map((z, i) => ({ z, typ: 'KENNZAHL' as const, schluessel: `FIN_TOP_E${i + 1}` }));
+  const r = mitKommentar(l26, kpis, ['eins', '', 'drei']);
+  assert.deepEqual(r.bereiche.filter((b) => b.typ === 'TEXT').map((b) => [b.z, b.text]), [['F', 'eins'], ['H', 'drei']]);
+  assert.equal(r.notizen, null);
+  // L05: Tabelle + Kommentar rechts; L08 ohne Textbereich → Notizen; leerer Kommentar ändert nichts
+  const tab = [{ z: 'A', typ: 'TABELLE' as const, schluessel: 'FIN_TOP5' }];
+  assert.deepEqual(mitKommentar(layoutVon('L05'), tab, 'Sommerfest').bereiche.at(-1), { z: 'B', typ: 'TEXT', text: 'Sommerfest' });
+  assert.deepEqual(mitKommentar(layoutVon('L08'), tab, ' Sommerfest '), { bereiche: tab, notizen: 'Sommerfest' });
+  assert.deepEqual(mitKommentar(layoutVon('L05'), tab, '  '), { bereiche: tab, notizen: null });
+  // automatische Texte (Titel L11) zählen nicht; L07: freier Bereich B (Vorgabe Text)
+  assert.equal(kommentarBereich(layoutVon('L11'), []), null);
+  assert.equal(kommentarBereich(layoutVon('L07'), ['A']), 'B');
+  // normalisiert bleibt die Zuordnung erhalten
+  const n = folieNormalisieren({ layout: 'L26', titel: 'Top 5', bereiche: r.bereiche });
+  assert.equal(n.bereiche.find((b) => b.z === 'H')!.text, 'drei');
+  assert.equal(n.bereiche.find((b) => b.z === 'C')!.schluessel, 'FIN_TOP_E3');
 });

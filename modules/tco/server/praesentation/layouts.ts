@@ -1,5 +1,5 @@
 /**
- * Folien in Vorstandssitzungen (Eintragsart „Folie“ im Tagesordnungspunkt): 25 Layouts mit festen Bereichen A, B, C …
+ * Folien in Vorstandssitzungen (Eintragsart „Folie“ im Tagesordnungspunkt): 26 Layouts mit festen Bereichen A, B, C …
  * (L25 „Deckblatt“ setzt der Export „Alle Folien der Sitzung“ auch automatisch an den Anfang, siehe deckblatt.ts).
  * Je Bereich wählt die Pflegemaske Typ und Inhalt (Kennzahl, Große Zahl, Diagramm, Tabelle aus dem Katalog der
  * Präsentationen, Text, Bild aus den Anlagen des TOP) oder einen automatischen Inhalt aus der Sitzung (Tagesordnung,
@@ -127,9 +127,45 @@ export const LAYOUTS: Layout[] = [
       b('C', 0, 91, 85, 7, ['TEXT'], 'TEXT', { auto: AUTO_TEXT.BERICHT }),
     ],
   },
+  {
+    // je Zeile eine Kennzahl links (z. B. Top-Konto Platz 1 … 5) und ihr Kommentar rechts daneben (A↔F … E↔J)
+    code: 'L26', name: '5 Kennzahlen + Kommentare', beschreibung: 'Kennzahlen untereinander, je ein Text daneben', bereiche: [
+      ...['A', 'B', 'C', 'D', 'E'].map((z, i) => b(z, 0, i * 20.5, 34, 18, ['KENNZAHL'])),
+      ...['F', 'G', 'H', 'I', 'J'].map((z, i) => b(z, 36, i * 20.5, 64, 18, ['TEXT'])),
+    ],
+  },
 ];
 
 export const layoutVon = (code: string | null | undefined): Layout => LAYOUTS.find((l) => l.code === code) ?? LAYOUTS[0];
+
+/**
+ * Bereiche für Kommentare („Zur Folie“ mit Kommentar): die noch freien Bereiche, die Text erlauben – zuerst die mit Text als
+ * Vorgabe, dann die übrigen, je in der Reihenfolge des Layouts (L26: F … J neben den Kennzahlen A … E). Automatische Texte
+ * (Termin, Dank, Deckblatt) zählen nicht. Leer = kein Platz für Text.
+ */
+export function kommentarBereiche(l: Layout, belegt: readonly string[]): string[] {
+  const frei = l.bereiche.filter((b) => !belegt.includes(b.z) && !b.auto && b.typen.includes('TEXT'));
+  return [...frei.filter((b) => b.vorgabe === 'TEXT'), ...frei.filter((b) => b.vorgabe !== 'TEXT')].map((b) => b.z);
+}
+/** erster Bereich für einen Kommentar oder null */
+export const kommentarBereich = (l: Layout, belegt: readonly string[]): string | null => kommentarBereiche(l, belegt)[0] ?? null;
+
+/**
+ * Bereiche plus Kommentare: Kommentar i in den i-ten freien Textbereich (leere Kommentare lassen ihren Bereich leer, damit
+ * die Zuordnung zur Kennzahl daneben bleibt); was keinen Platz findet, kommt in die Notizen der Folie.
+ */
+export function mitKommentar(l: Layout, bereiche: FolieBereich[], kommentare: string | readonly string[]): { bereiche: FolieBereich[]; notizen: string | null } {
+  const liste = (typeof kommentare === 'string' ? [kommentare] : kommentare).map((k) => k.trim());
+  const frei = kommentarBereiche(l, bereiche.map((b) => b.z));
+  const out = [...bereiche];
+  const notizen: string[] = [];
+  liste.forEach((t, i) => {
+    if (!t) return;
+    if (frei[i]) out.push({ z: frei[i], typ: 'TEXT', text: t });
+    else notizen.push(t);
+  });
+  return { bereiche: out, notizen: notizen.length ? notizen.join('\n\n') : null };
+}
 
 /**
  * Festwerte eines Diagramms, das nicht im Katalog steht (z. B. aus einer App über „Zur Folie“). Nur bei Typ DIAGRAMM;

@@ -12,8 +12,26 @@
  */
 
 export type Raster = 'MONAT' | 'QUARTAL' | 'JAHR';
-/** JAHR = Jahr der Sitzung bzw. übergebenes Jahr; LETZTE12/LETZTE24 = die letzten 12 bzw. 24 Monate bis heute */
-export type BkZeitraum = 'JAHR' | 'LETZTE12' | 'LETZTE24';
+/** Mehrjährige Zeiträume: die letzten 2 … 10 Kalenderjahre bis einschließlich des Jahres (der Sitzung bzw. gewählt) */
+export const JAHRE_ZEITRAEUME = ['JAHRE2', 'JAHRE3', 'JAHRE4', 'JAHRE5', 'JAHRE6', 'JAHRE7', 'JAHRE8', 'JAHRE9', 'JAHRE10'] as const;
+export type JahreZeitraum = (typeof JAHRE_ZEITRAEUME)[number];
+/**
+ * JAHR = Jahr der Sitzung bzw. übergebenes Jahr; LETZTE12/LETZTE24 = die letzten 12 bzw. 24 Monate bis heute;
+ * JAHRE2 … JAHRE10 = die letzten 2 … 10 Kalenderjahre bis einschließlich des Jahres (Januar des ersten bis Dezember des Jahres)
+ */
+export type BkZeitraum = 'JAHR' | 'LETZTE12' | 'LETZTE24' | JahreZeitraum;
+/** alle Zeiträume in der Reihenfolge der Auswahl (Prüfung in schema.ts) */
+export const BK_ZEITRAEUME = ['JAHR', 'LETZTE12', 'LETZTE24', ...JAHRE_ZEITRAEUME] as const satisfies readonly BkZeitraum[];
+/** Anzahl Jahre eines mehrjährigen Zeitraums, sonst null */
+export const jahreVon = (z: BkZeitraum): number | null => {
+  const m = /^JAHRE(\d{1,2})$/.exec(z);
+  return m ? Number(m[1]) : null;
+};
+/** Raster, das zu einem Zeitraum passt: ab 5 Jahren Jahr, ab 3 Jahren Quartal, sonst Monat (Vorschlag beim Wechsel) */
+export const rasterVorschlag = (z: BkZeitraum): Raster => {
+  const n = jahreVon(z) ?? 0;
+  return n >= 5 ? 'JAHR' : n >= 3 ? 'QUARTAL' : 'MONAT';
+};
 export type Achse = 'L' | 'R';
 export type BkTyp = 'linie' | 'saeulen';
 /** Bestandsgröße (im gröberen Raster zählt der letzte Wert) oder Flussgröße (Summe) */
@@ -56,7 +74,10 @@ export const ZIEL_FARBE = '#32363A';
 /** höchstens 8 Reihen (dazu je Linie das Vorjahr und die Ziellinie) */
 export const MAX_REIHEN = 8;
 
-export const ZEITRAUM_TEXT: Record<BkZeitraum, string> = { JAHR: 'Jahr (der Sitzung bzw. gewählt)', LETZTE12: 'Letzte 12 Monate', LETZTE24: 'Letzte 24 Monate' };
+export const ZEITRAUM_TEXT: Record<BkZeitraum, string> = {
+  JAHR: 'Jahr (der Sitzung bzw. gewählt)', LETZTE12: 'Letzte 12 Monate', LETZTE24: 'Letzte 24 Monate',
+  ...Object.fromEntries(JAHRE_ZEITRAEUME.map((z) => [z, `Letzte ${jahreVon(z)} Jahre`])) as Record<JahreZeitraum, string>,
+};
 export const RASTER_TEXT: Record<Raster, string> = { MONAT: 'Monat', QUARTAL: 'Quartal', JAHR: 'Jahr' };
 
 /** verfügbare Reihe (Liste im Baukasten) */

@@ -13,9 +13,9 @@ import { useKlein } from '@core/geraet';
 import { useFunktion } from '@core/session';
 import { TCO, dat, eur } from '../util';
 import { BalkenDiagramm, ErgebnisDiagramm, VerlaufDiagramm } from './Diagramme';
-import { FolienEcke, type ZurFolieInfo } from '../folien/ZurFolie';
+import { FolienEcke, ZurFolie, type ZurFolieInfo } from '../folien/ZurFolie';
 import { ZurPraesentation } from '../praesentation/ZurPraesentation';
-import { FIN_BEREICH, TOP5_KOPF, eurVz, prozentText, top5, veraenderungFarbe, type TopKonto } from '../../server/finanz/folien-logik';
+import { FIN_BEREICH, FIN_TOP_KEYS, TOP5_KOPF, eurVz, prozentText, top5, veraenderungFarbe, type TopKonto } from '../../server/finanz/folien-logik';
 
 /** Herkunft der Diagramme auf Folien („Zur Folie“) */
 const Q = 'Einnahmen und Ausgaben';
@@ -191,9 +191,7 @@ export function Finanz() {
               <ResponsiveTable titelSpalten={2} columns={geldSpalten} data={d.geldkonten} visibleRows={Math.max(d.geldkonten.length, 1)} noDataText="Keine Geldkonten mit Bestand oder Bewegung" />
             </Section>
 
-            <FolienEcke zurFolie={zf('TABELLE', 'FIN_TOP5', 'Top 5 Einnahmen- und Ausgabenkonten')}>
-              <Top5Konten jahr={jahr} einnahmen={d.einnahmen} ausgaben={d.ausgaben} />
-            </FolienEcke>
+            <Top5Konten jahr={jahr} einnahmen={d.einnahmen} ausgaben={d.ausgaben} folien={folienAn} />
 
             {d.profitcenter && <ProfitCenterBericht jahr={jahr} zeilen={d.profitcenter} klein={klein} />}
 
@@ -265,7 +263,7 @@ interface Top5Zeile extends Partial<TopKonto> { gruppe?: string; leer?: string }
  * Top 5 Einnahmen- und Ausgabenkonten nach Betrag mit Veränderung zum Vorjahr (Regeln wie die Tabelle FIN_TOP5 der
  * Präsentationen, server/finanz/folien-logik.ts): bei Einnahmen mehr = grün, bei Ausgaben mehr = rot; Vorjahr 0 → „neu“.
  */
-function Top5Konten({ jahr, einnahmen, ausgaben }: { jahr: number; einnahmen: KontoWert[]; ausgaben: KontoWert[] }) {
+function Top5Konten({ jahr, einnahmen, ausgaben, folien }: { jahr: number; einnahmen: KontoWert[]; ausgaben: KontoWert[]; folien: boolean }) {
   const daten = useMemo(() => {
     const block = (art: 'E' | 'A', name: string): Top5Zeile[] => {
       const liste = top5([...einnahmen, ...ausgaben], art);
@@ -291,7 +289,19 @@ function Top5Konten({ jahr, einnahmen, ausgaben }: { jahr: number; einnahmen: Ko
     spalte(kopf[5], 'prozent', (r) => (konto(r) ? <ObjectStatus state={farbe(r)} style={{ whiteSpace: 'nowrap' }}>{prozentText(r as TopKonto)}</ObjectStatus> : null), { minWidth: 120 }),
   ];
   return (
-    <Section title="Top 5 Konten" flush>
+    <Section title="Top 5 Konten" flush actions={folien && (
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        {(['E', 'A'] as const).map((art) => {
+          const name = art === 'E' ? 'Einnahmen' : 'Ausgaben';
+          const liste = top5([...einnahmen, ...ausgaben], art);
+          // je Platz eine Kennzahl (FIN_TOP_E1 …), Kommentar daneben – Layout L26
+          const kennzahlen = FIN_TOP_KEYS(art).map((schluessel, i) => ({ schluessel, text: liste[i] ? `Platz ${i + 1}: ${liste[i].konto} ${liste[i].name}` : `Platz ${i + 1}: –` }));
+          return <ZurFolie key={art} text={`${name} kommentieren`} titel={`Top 5 ${name}konten ${jahr}`} quelle={Q} kennzahlen={kennzahlen} />;
+        })}
+        {/* ganze Tabelle (beide Blöcke) mit einem Kommentar rechts – L05 „Diagramm + Kommentar“ */}
+        <ZurFolie text="Tabelle zur Folie" typ="TABELLE" schluessel="FIN_TOP5" layout="L05" titel="Top 5 Einnahmen- und Ausgabenkonten" quelle={Q} />
+      </div>
+    )}>
       <ResponsiveTable titelSpalten={2} columns={spalten} data={daten} visibleRows={daten.length} hervorheben={(r) => !!r.gruppe}
                        withRowHighlight highlightField={(r: Record<string, any>) => (r.gruppe ? 'Information' : 'None')} />
     </Section>

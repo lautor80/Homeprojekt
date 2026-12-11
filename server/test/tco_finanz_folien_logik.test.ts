@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { folienPfade, lesen, tabelleFuellen, type Tabelle } from '../../modules/tco/server/praesentation/pptx.js';
 import { breitenAus, zellStil } from '../../modules/tco/server/praesentation/tabelle-stil.js';
 import {
-  eurVz, finanzKacheln, finanzKachelnOhneRecht, FIN_KPI_KEYS, geldKarte, prozentText, top5, top5Tabelle, veraenderungFarbe, type FinanzDaten,
+  eurVz, finanzKacheln, finanzKachelnOhneRecht, FIN_KPI_KEYS, FIN_TOP_KEYS, geldKarte, prozentText, top5, top5Tabelle, veraenderungFarbe, type FinanzDaten,
 } from '../../modules/tco/server/finanz/folien-logik.js';
 import type { KontoWert } from '../../modules/tco/server/finanz/logik.js';
 
@@ -224,4 +224,21 @@ test('Tabelle Top 5: Zwischenzeilen Einnahmen/Ausgaben, Spalten Jahr/Vorjahr/Ver
   assert.deepEqual(t.rechts, [2, 3, 4, 5]);
   assert.deepEqual(top5Tabelle(daten(), 'A').zeilen.map((z) => z[0]), ['7001']);
   assert.deepEqual(top5Tabelle(daten({ einnahmen: [] }), 'E').zeilen, [['Keine Einnahmen in 2094/2095']]);
+});
+
+test('Top-Konten als Kennzahlen (L26): Platz 1 … 5 je Art, Vorjahr, Farbe; fehlende Plätze mit „–“', () => {
+  const k = new Map(finanzKacheln(daten()).map((x) => [x.key, x]));
+  const e1 = k.get('FIN_TOP_E1')!;
+  assert.match(e1.title, /^8001 /);
+  assert.equal(e1.subtitle, 'Platz 1 Einnahmen 2095');
+  assert.equal(e1.value, '1.000,00');
+  assert.equal(e1.delta, '(+100,0 % zu 2094)');
+  assert.equal(e1.state, 'Positive');
+  assert.equal(k.get('FIN_TOP_E2')!.state, 'None', 'keine Veränderung ohne Farbe');
+  assert.equal(k.get('FIN_TOP_E3')!.value, '–');
+  assert.equal(k.get('FIN_TOP_E3')!.title, 'Einnahmen Platz 3');
+  // Ausgaben: weniger als im Vorjahr = grün
+  assert.equal(k.get('FIN_TOP_A1')!.state, 'Positive');
+  assert.deepEqual(FIN_TOP_KEYS('A'), ['FIN_TOP_A1', 'FIN_TOP_A2', 'FIN_TOP_A3', 'FIN_TOP_A4', 'FIN_TOP_A5']);
+  assert.equal(finanzKachelnOhneRecht().find((x) => x.key === 'FIN_TOP_A2')!.title, 'Ausgaben Platz 2');
 });
