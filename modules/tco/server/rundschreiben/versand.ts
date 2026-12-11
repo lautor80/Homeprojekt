@@ -21,7 +21,7 @@ import { DB, plAktiv, vereinLesen, type Db } from '../verein.js';
 import { mailSenden, type MailAnhang } from '../kommunikation.js';
 import { adressenLesen, auswahlAus, benutzerAdressenLesen, einsetzen, empfaengerLesen, type Empfaenger } from './empfaenger.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
-import { bildIds } from '../vorstand/format.js';
+import { bildIds, bildIdsErsetzen } from '../vorstand/format.js';
 import { rundschreibenHtml, type Bild } from './html.js';
 import { htmlEinsetzen } from './eigenes-html.js';
 
@@ -202,51 +202,143 @@ export async function versandWiederaufnehmen(
 }
 
 // ---------------------------------------------------------------- Terminierter Versand
+/** höchstens so viele offene Sendetermine je Rundschreiben */
+export const TERMINE_MAX = 20;
+
+export interface Termin { id: number; zeitpunkt: string; geplant_von: string | null }
+
+/** offene Sendetermine eines Rundschreibens, frühester zuerst */
+export async function termineLesen(db: Db, id: number): Promise<Termin[]> {
+  const rows = await db`select id, zeitpunkt, geplant_von from tco.rundschreiben_termine where rundschreiben_id = ${id} order by zeitpunkt, id`;
+  return rows.map((r) => ({ id: Number(r.id), zeitpunkt: new Date(r.zeitpunkt as string).toISOString(), geplant_von: (r.geplant_von as string | null) ?? null }));
+}
+
+/** geplant_am/geplant_von/geplant_email am Rundschreiben = nächster offener Termin (Liste, Generalversammlung) */
+async function naechsterTerminSetzen(tx: Db, id: number): Promise<void> {
+  // liefert die Unterabfrage keine Zeile (kein Termin mehr), werden die Spalten leer
+  await tx`update tco.rundschreiben set (geplant_am, geplant_von, geplant_email) =
+             (select zeitpunkt, geplant_von, geplant_email from tco.rundschreiben_termine where rundschreiben_id = ${id} order by zeitpunkt, id limit 1)
+            where id = ${id}`;
+}
+
 /**
- * Rundschreiben mit Versandzeitpunkt (geplant_am, z. B. Einladung zur Generalversammlung aus den Vorstandssitzungen):
- * Ist der Zeitpunkt erreicht und das Rundschreiben noch ein Entwurf, wird der Versand ausgelöst – mit der Empfängerliste
- * dieses Augenblicks und dem Absender, der den Versand geplant hat. Gelingt das nicht (z. B. kein Empfänger, Mailversand
- * nicht eingerichtet), bleibt es Entwurf, der Zeitpunkt wird gelöscht und der Grund steht als Hinweis daran.
- * Job „tco.rundschreiben.wiederaufnahme“ (regelmäßig).
+ * Rundschreiben als Entwurf kopieren: Betreff, Text bzw. eigenes HTML, Antwortadresse, Empfängerauswahl und Anhänge.
+ * Bilder im Text verweisen danach auf die kopierten Anhänge (neue Id, neuer Schlüssel).
+ * `terminAus`: Kopie für einen Sendetermin dieses Entwurfs (sonst eine von Hand angelegte Vorlage, kopie_von).
+ */
+export async function rundschreibenKopieren(tx: Db, id: number, wer: string, o: { terminAus?: boolean } = {}): Promise<number> {
+  const [k] = await tx`select betreff, text, html, antwort_an, auswahl from tco.rundschreiben where id = ${id}`;
+  if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
+  const [r] = await tx`insert into tco.rundschreiben (betreff, text, html, antwort_an, auswahl, kopie_von, termin_aus, erstellt_von, geaendert_von)
+                       values (${k.betreff as string}, ${k.text as string}, ${(k.html as string | null) ?? null}, ${(k.antwort_an as string | null) ?? null},
+                               ${tx.json(auswahlAus(k.auswahl) as never)}, ${o.terminAus ? null : id}, ${o.terminAus ? id : null}, ${wer}, ${wer}) returning id`;
+  const neueIds = new Map<number, number>();
+  for (const a of await tx`select id from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`) {
+    const [n] = await tx`insert into tco.rundschreiben_anhaenge (rundschreiben_id, dateiname, mime, groesse, inhalt)
+                         select ${r.id}, dateiname, mime, groesse, inhalt from tco.rundschreiben_anhaenge where id = ${a.id} returning id`;
+    neueIds.set(Number(a.id), Number(n.id));
+  }
+  if (neueIds.size) await tx`update tco.rundschreiben set text = ${bildIdsErsetzen(k.text as string, neueIds)} where id = ${r.id}`;
+  return Number(r.id);
+}
+
+/**
+ * Fällige Sendetermine (Job „tco.rundschreiben.wiederaufnahme“, regelmäßig): Je Entwurf mit erreichtem Termin wird
+ * der Versand ausgelöst – mit dem Stand und der Empfängerliste dieses Augenblicks und dem, der den Termin geplant hat,
+ * als Absender. Ist danach noch ein Termin offen, geht eine Kopie hinaus (termin_aus = der Entwurf) und der Entwurf
+ * bleibt für die übrigen Termine stehen; der letzte Termin sendet den Entwurf selbst. Sind mehrere Termine zugleich
+ * fällig (z. B. nach einer Unterbrechung), geht die E-Mail nur einmal hinaus. Gelingt der Versand nicht (z. B. kein
+ * Empfänger, Mailversand nicht eingerichtet), entfallen die fälligen Termine und der Grund steht als Hinweis am Entwurf.
+ * Rückgabe: Ids der gesendeten Rundschreiben (Entwurf oder Kopie).
  */
 export async function geplanteAusloesen(log?: { warn: (o: unknown, t: string) => void; info: (o: unknown, t: string) => void }): Promise<{ ids: number[]; fehler: string[] }> {
-  const faellig = await DB`select id, betreff, geplant_von, geplant_email from tco.rundschreiben
-                            where status = 'ENTWURF' and geplant_am is not null and geplant_am <= now() order by geplant_am, id`;
+  const faellig = await DB`select r.id, r.betreff,
+                                  (select t.geplant_von from tco.rundschreiben_termine t where t.rundschreiben_id = r.id and t.zeitpunkt <= now()
+                                    order by t.zeitpunkt desc, t.id desc limit 1) as geplant_von
+                             from tco.rundschreiben r
+                            where r.status = 'ENTWURF'
+                              and exists (select 1 from tco.rundschreiben_termine t where t.rundschreiben_id = r.id and t.zeitpunkt <= now())
+                            order by (select min(t.zeitpunkt) from tco.rundschreiben_termine t where t.rundschreiben_id = r.id), r.id`;
   const ids: number[] = [];
   const fehler: string[] = [];
   for (const r of faellig) {
     const id = Number(r.id);
-    const wer = { name: (r.geplant_von as string) || 'system', email: (r.geplant_email as string) || null };
     try {
-      await withChange({ ...SYSTEM, username: wer.name, action: 'RUNDSCHREIBEN_GEPLANT' }, async (tx) => {
-        const erg = await empfaengerLesen(tx, auswahlAus((await tx`select auswahl from tco.rundschreiben where id = ${id}`)[0]?.auswahl));
-        await versandAusloesen(tx, id, wer, erg.empfaenger.length);
-        await tx`update tco.rundschreiben set geplant_am = null where id = ${id}`;
+      const gesendet = await withChange({ ...SYSTEM, username: (r.geplant_von as string) || 'system', action: 'RUNDSCHREIBEN_GEPLANT' }, async (tx) => {
+        const [rs] = await tx`select status from tco.rundschreiben where id = ${id} for update`;
+        if (rs?.status !== 'ENTWURF') return null;
+        // fällige Termine dieses Entwurfs verbrauchen – der späteste fällige bestimmt den Absender
+        const due = await tx`delete from tco.rundschreiben_termine where rundschreiben_id = ${id} and zeitpunkt <= now()
+                             returning zeitpunkt, geplant_von, geplant_email`;
+        if (!due.length) return null;
+        const letzter = [...due].sort((a, b) => Date.parse(String(b.zeitpunkt)) - Date.parse(String(a.zeitpunkt)))[0];
+        const wer = { name: (letzter.geplant_von as string) || 'system', email: (letzter.geplant_email as string) || null };
+        const [rest] = await tx`select count(*)::int as n from tco.rundschreiben_termine where rundschreiben_id = ${id}`;
+        const ziel = rest.n > 0 ? await rundschreibenKopieren(tx, id, wer.name, { terminAus: true }) : id;
+        const erg = await empfaengerLesen(tx, auswahlAus((await tx`select auswahl from tco.rundschreiben where id = ${ziel}`)[0]?.auswahl));
+        await versandAusloesen(tx, ziel, wer, erg.empfaenger.length);
+        if (ziel === id) await tx`update tco.rundschreiben set geplant_am = null, geplant_von = null, geplant_email = null where id = ${id}`;
+        else await naechsterTerminSetzen(tx, id);
+        return ziel;
       });
-      ids.push(id);
-      log?.info({ rundschreiben: id }, 'Rundschreiben: terminierter Versand ausgelöst');
-      void versandStarten(id, log);
+      if (gesendet == null) continue;
+      ids.push(gesendet);
+      log?.info({ rundschreiben: id, gesendet }, 'Rundschreiben: terminierter Versand ausgelöst');
+      void versandStarten(gesendet, log);
     } catch (e) {
       const grund = (e as Error).message;
       fehler.push(`Rundschreiben ${id} („${r.betreff as string}“): ${grund}`);
-      await withChange({ ...SYSTEM, action: 'RUNDSCHREIBEN_GEPLANT' }, (tx) => tx`
-        update tco.rundschreiben set geplant_am = null, hinweis = ${`Terminierter Versand nicht ausgelöst: ${grund}`}, geaendert_am = now()
-         where id = ${id} and status = 'ENTWURF'`);
+      await withChange({ ...SYSTEM, action: 'RUNDSCHREIBEN_GEPLANT' }, async (tx) => {
+        await tx`delete from tco.rundschreiben_termine where rundschreiben_id = ${id} and zeitpunkt <= now()`;
+        await tx`update tco.rundschreiben set hinweis = ${`Terminierter Versand nicht ausgelöst: ${grund}`}, geaendert_am = now()
+                  where id = ${id} and status = 'ENTWURF'`;
+        await naechsterTerminSetzen(tx, id);
+      });
       log?.warn({ rundschreiben: id, err: grund }, 'Rundschreiben: terminierter Versand nicht ausgelöst');
     }
   }
   return { ids, fehler };
 }
 
-/** Versand zu einem Zeitpunkt planen bzw. (zeitpunkt null) die Planung aufheben – nur für Entwürfe */
-export async function versandPlanen(tx: Db, id: number, zeitpunkt: string | null, wer: Ausloeser): Promise<void> {
+async function planbar(tx: Db, id: number): Promise<void> {
   const [rs] = await tx`select status from tco.rundschreiben where id = ${id} for update`;
   if (!rs) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
   if (rs.status !== 'ENTWURF') throw new BusinessError('Dieses Rundschreiben wurde bereits gesendet.', 409);
+}
+
+/** einen weiteren Sendetermin hinzufügen – nur für Entwürfe */
+export async function terminHinzufuegen(tx: Db, id: number, zeitpunkt: string, wer: Ausloeser): Promise<void> {
+  await planbar(tx, id);
+  if (Date.parse(zeitpunkt) <= Date.now()) throw new BusinessError('Der Versandzeitpunkt liegt in der Vergangenheit.');
+  const [s] = await tx`select count(*)::int as n, count(*) filter (where zeitpunkt = ${zeitpunkt}::timestamptz)::int as gleich
+                         from tco.rundschreiben_termine where rundschreiben_id = ${id}`;
+  if (s.gleich) throw new BusinessError('Zu diesem Zeitpunkt ist das Rundschreiben schon terminiert.', 409);
+  if (s.n >= TERMINE_MAX) throw new BusinessError(`Höchstens ${TERMINE_MAX} Sendetermine je Rundschreiben.`);
+  await tx`insert into tco.rundschreiben_termine (rundschreiben_id, zeitpunkt, geplant_von, geplant_email) values (${id}, ${zeitpunkt}, ${wer.name}, ${wer.email})`;
+  await tx`update tco.rundschreiben set hinweis = null, geaendert_am = now(), geaendert_von = ${wer.name} where id = ${id}`;
+  await naechsterTerminSetzen(tx, id);
+}
+
+/** einen Sendetermin entfernen */
+export async function terminEntfernen(tx: Db, id: number, terminId: number, wer: Ausloeser): Promise<void> {
+  await planbar(tx, id);
+  const r = await tx`delete from tco.rundschreiben_termine where id = ${terminId} and rundschreiben_id = ${id} returning id`;
+  if (!r.length) throw new BusinessError('Diesen Sendetermin gibt es nicht (mehr).', 404);
+  await tx`update tco.rundschreiben set geaendert_am = now(), geaendert_von = ${wer.name} where id = ${id}`;
+  await naechsterTerminSetzen(tx, id);
+}
+
+/**
+ * Versand zu genau einem Zeitpunkt planen (ersetzt alle Sendetermine, z. B. Einladung aus den Vorstandssitzungen)
+ * bzw. mit zeitpunkt null alle Termine aufheben – nur für Entwürfe
+ */
+export async function versandPlanen(tx: Db, id: number, zeitpunkt: string | null, wer: Ausloeser): Promise<void> {
+  await planbar(tx, id);
   if (zeitpunkt && Date.parse(zeitpunkt) <= Date.now()) throw new BusinessError('Der Versandzeitpunkt liegt in der Vergangenheit.');
-  await tx`update tco.rundschreiben set geplant_am = ${zeitpunkt}, geplant_von = ${zeitpunkt ? wer.name : null}, geplant_email = ${zeitpunkt ? wer.email : null},
-                                        hinweis = null, geaendert_am = now(), geaendert_von = ${wer.name}
-            where id = ${id}`;
+  await tx`delete from tco.rundschreiben_termine where rundschreiben_id = ${id}`;
+  if (zeitpunkt) await tx`insert into tco.rundschreiben_termine (rundschreiben_id, zeitpunkt, geplant_von, geplant_email) values (${id}, ${zeitpunkt}, ${wer.name}, ${wer.email})`;
+  await tx`update tco.rundschreiben set hinweis = null, geaendert_am = now(), geaendert_von = ${wer.name} where id = ${id}`;
+  await naechsterTerminSetzen(tx, id);
 }
 
 // ---------------------------------------------------------------- Auslösen, Fortsetzen, Wiederholen

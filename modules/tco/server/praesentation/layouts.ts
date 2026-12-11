@@ -130,8 +130,8 @@ export const LAYOUTS: Layout[] = [
   {
     // je Zeile eine Kennzahl links (z. B. Top-Konto Platz 1 … 5) und ihr Kommentar rechts daneben (A↔F … E↔J)
     code: 'L26', name: '5 Kennzahlen + Kommentare', beschreibung: 'Kennzahlen untereinander, je ein Text daneben', bereiche: [
-      ...['A', 'B', 'C', 'D', 'E'].map((z, i) => b(z, 0, i * 20.5, 34, 18, ['KENNZAHL'])),
-      ...['F', 'G', 'H', 'I', 'J'].map((z, i) => b(z, 36, i * 20.5, 64, 18, ['TEXT'])),
+      ...['A', 'B', 'C', 'D', 'E'].map((z, i) => b(z, 0, i * 20.5, 50, 18, ['KENNZAHL'])),
+      ...['F', 'G', 'H', 'I', 'J'].map((z, i) => b(z, 52, i * 20.5, 48, 18, ['TEXT'])),
     ],
   },
 ];

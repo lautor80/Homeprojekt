@@ -8,14 +8,13 @@ import { sperrText } from '../emailsperre.js';
 import { gruppenLesen } from '../gruppen/logik.js';
 import { ALTER, AUSWAHL_LEER, auswahlAus, auswahlWerte, einsetzen, empfaengerLesen, PLATZHALTER, WEG_TEXT, type Auswahl } from './empfaenger.js';
 import {
-  ANWENDUNG, erneutVormerken, versandPlanen, nichtErreichtLesen, versandAnhalten, versandAusloesen, versandFortsetzen, versandStarten,
-  ZAEHLER_LEER, zaehlerLesen,
+  ANWENDUNG, erneutVormerken, versandPlanen, nichtErreichtLesen, rundschreibenKopieren, terminEntfernen, terminHinzufuegen, termineLesen, versandAnhalten,
+  versandAusloesen, versandFortsetzen, versandStarten, ZAEHLER_LEER, zaehlerLesen,
 } from './versand.js';
 import { rundschreibenAblegen, rundschreibenPdf } from './pdf.js';
 import { mailInhalt, mailTeileLesen } from './versand.js';
 import { HTML_MAX, htmlBereinigen, htmlEinsetzen, htmlText } from './eigenes-html.js';
 import { rundschreibenHtml } from './html.js';
-import { bildIdsErsetzen } from '../vorstand/format.js';
 
 /**
  * App „Rundschreiben“: E-Mails an alle Mitglieder, an Mitgliedergruppen und/oder an die Benutzer gewählter Rollen
@@ -36,6 +35,9 @@ export const ANHANG_ANZAHL = 10;
 const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';
 const pId = z.object({ id: z.coerce.number().int().positive() });
 const pAnhang = pId.extend({ aid: z.coerce.number().int().positive() });
+const pTermin = pId.extend({ tid: z.coerce.number().int().positive() });
+const wer = (req: FastifyRequest) => ({ name: benutzer(req), email: (req.user?.email ?? '').trim() || null });
+const wann = (iso: string) => new Date(iso).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });
 /** Mitgliedsnummer oder „B:<Benutzer-Id>“ */
 const adrnr = z.string().trim().min(1).max(40);
 const EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
@@ -69,7 +71,7 @@ async function kopfLesen(db: Db, id: number) {
   const [k] = await db`
     select id, betreff, text, html, antwort_an, auswahl, status, hinweis, kopie_von, erstellt_am::text as erstellt_am, erstellt_von,
            geaendert_am::text as geaendert_am, geaendert_von, gesendet_am::text as gesendet_am, gesendet_von, absender,
-           fertig_am::text as fertig_am, paperless_id, paperless_am::text as paperless_am, geplant_am::text as geplant_am, geplant_von
+           fertig_am::text as fertig_am, paperless_id, paperless_am::text as paperless_am, geplant_am::text as geplant_am, geplant_von, termin_aus
       from tco.rundschreiben where id = ${id}`;
   if (!k) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
   return { ...k, id: Number(k.id), auswahl: auswahlAus(k.auswahl) } as Record<string, unknown> & { id: number; status: string; betreff: string; text: string; html: string | null; antwort_an: string | null; auswahl: Auswahl };
@@ -94,8 +96,9 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
 
   app.get('/rundschreiben', lesen, async () => {
     const liste = await DB`select id, betreff, status, hinweis, erstellt_am::text as erstellt_am, erstellt_von, geaendert_am::text as geaendert_am,
-                                  gesendet_am::text as gesendet_am, gesendet_von, paperless_id, geplant_am::text as geplant_am, geplant_von
-                             from tco.rundschreiben order by (status = 'ENTWURF') desc, coalesce(gesendet_am, geaendert_am) desc, id desc`;
+                                  gesendet_am::text as gesendet_am, gesendet_von, paperless_id, geplant_am::text as geplant_am, geplant_von,
+                                  (select count(*)::int from tco.rundschreiben_termine t where t.rundschreiben_id = r.id) as termine
+                             from tco.rundschreiben r order by (status = 'ENTWURF') desc, coalesce(gesendet_am, geaendert_am) desc, id desc`;
     const zaehler = await zaehlerLesen(DB, liste.map((r) => Number(r.id)));
     const v = await vereinLesen();
     return {
@@ -124,7 +127,12 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
   app.get('/rundschreiben/:id', lesen, async (req) => {
     const { id } = pId.parse(req.params);
     const k = await kopfLesen(DB, id);
-    return { ...k, anhaenge: await anhaengeLesen(DB, id), zaehler: (await zaehlerLesen(DB, [id])).get(id) ?? ZAEHLER_LEER };
+    // von Terminen dieses Entwurfs gesendete Kopien
+    const gesendet = await DB`select id, status, gesendet_am::text as gesendet_am, gesendet_von from tco.rundschreiben where termin_aus = ${id} order by gesendet_am, id`;
+    return {
+      ...k, anhaenge: await anhaengeLesen(DB, id), zaehler: (await zaehlerLesen(DB, [id])).get(id) ?? ZAEHLER_LEER,
+      termine: await termineLesen(DB, id), termin_kopien: gesendet.map((g) => ({ ...g, id: Number(g.id) })),
+    };
   });
 
   app.put('/rundschreiben/:id', pflegen, async (req) => {
@@ -152,20 +160,8 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
   /** Ein Rundschreiben (auch ein gesendetes) als Vorlage kopieren: Betreff, Text, Antwortadresse, Empfängerauswahl und Anhänge */
   app.post('/rundschreiben/:id/kopieren', pflegen, async (req) => {
     const { id } = pId.parse(req.params);
-    const k = await kopfLesen(DB, id);
-    const neu = await change(req, async (tx) => {
-      const [r] = await tx`insert into tco.rundschreiben (betreff, text, html, antwort_an, auswahl, kopie_von, erstellt_von, geaendert_von)
-                           values (${k.betreff}, ${k.text}, ${k.html}, ${k.antwort_an}, ${tx.json(k.auswahl as never)}, ${id}, ${benutzer(req)}, ${benutzer(req)}) returning id`;
-      // Anhänge einzeln kopieren: Bilder im Text verweisen auf die neuen Anhänge (neue Id, neuer Schlüssel)
-      const neueIds = new Map<number, number>();
-      for (const a of await tx`select id from tco.rundschreiben_anhaenge where rundschreiben_id = ${id} order by id`) {
-        const [n] = await tx`insert into tco.rundschreiben_anhaenge (rundschreiben_id, dateiname, mime, groesse, inhalt)
-                             select ${r.id}, dateiname, mime, groesse, inhalt from tco.rundschreiben_anhaenge where id = ${a.id} returning id`;
-        neueIds.set(Number(a.id), Number(n.id));
-      }
-      if (neueIds.size) await tx`update tco.rundschreiben set text = ${bildIdsErsetzen(k.text, neueIds)} where id = ${r.id}`;
-      return Number(r.id);
-    });
+    await kopfLesen(DB, id);
+    const neu = await change(req, (tx) => rundschreibenKopieren(tx, id, benutzer(req)));
     return { id: neu };
   });
 
@@ -296,28 +292,51 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
   app.post('/rundschreiben/:id/senden', senden, async (req) => {
     const { id } = pId.parse(req.params);
     const d = z.object({ mails: z.number().int().positive('Bitte zuerst die Empfänger prüfen.') }).parse(req.body);
-    const r = await change(req, (tx) => versandAusloesen(tx, id, { name: benutzer(req), email: (req.user?.email ?? '').trim() || null }, d.mails), { action: 'RUNDSCHREIBEN_SENDEN' });
+    const r = await change(req, (tx) => versandAusloesen(tx, id, wer(req), d.mails), { action: 'RUNDSCHREIBEN_SENDEN' });
     void versandStarten(id, app.log);
     return { ...r, text: `Der Versand an ${r.mails} E-Mail-Adresse${r.mails === 1 ? '' : 'n'} läuft im Hintergrund.` };
   });
 
+  /** Voraussetzungen, damit ein terminierter Versand später gelingt */
+  async function planbarPruefen(id: number, zeitpunkt: string) {
+    const k = await kopfLesen(DB, id);
+    if (!k.betreff.trim() || !(k.html || k.text.trim())) throw new BusinessError('Bitte zuerst Betreff und Text eingeben und sichern.');
+    if (!(await vereinLesen()).n8n_mail_url) throw new BusinessError('Der Mailversand ist nicht eingerichtet (Administration → Schnittstellen → E-Mail).');
+    if (Date.parse(zeitpunkt) > Date.now() + 366 * 86_400_000) throw new BusinessError('Das Sendedatum liegt mehr als ein Jahr in der Zukunft.');
+  }
+  const zeitpunktSchema = z.string().datetime({ offset: true });
+
   /**
-   * Sendedatum: Versand zu einem Zeitpunkt planen (zeitpunkt = ISO mit Zeitzone) bzw. mit null die Planung aufheben.
-   * Der Job „tco.rundschreiben.wiederaufnahme“ (alle 5 Minuten) löst ihn aus – mit der Empfängerliste dieses Augenblicks
-   * und dem, der geplant hat, als Absender. Bis dahin bleibt das Rundschreiben ein änderbarer Entwurf.
+   * Sendedatum: Versand zu genau einem Zeitpunkt planen (ersetzt alle Sendetermine; zeitpunkt = ISO mit Zeitzone) bzw.
+   * mit null alle Termine aufheben. Der Job „tco.rundschreiben.wiederaufnahme“ (alle 5 Minuten) löst ihn aus – mit der
+   * Empfängerliste dieses Augenblicks und dem, der geplant hat, als Absender. Bis dahin bleibt das Rundschreiben ein änderbarer Entwurf.
    */
   app.post('/rundschreiben/:id/planen', senden, async (req) => {
     const { id } = pId.parse(req.params);
-    const d = z.object({ zeitpunkt: z.string().datetime({ offset: true }).nullable() }).parse(req.body);
-    if (d.zeitpunkt) {
-      const k = await kopfLesen(DB, id);
-      if (!k.betreff.trim() || !(k.html || k.text.trim())) throw new BusinessError('Bitte zuerst Betreff und Text eingeben und sichern.');
-      if (!(await vereinLesen()).n8n_mail_url) throw new BusinessError('Der Mailversand ist nicht eingerichtet (Administration → Schnittstellen → E-Mail).');
-      if (Date.parse(d.zeitpunkt) > Date.now() + 366 * 86_400_000) throw new BusinessError('Das Sendedatum liegt mehr als ein Jahr in der Zukunft.');
-    }
-    await change(req, (tx) => versandPlanen(tx, id, d.zeitpunkt, { name: benutzer(req), email: (req.user?.email ?? '').trim() || null }), { action: 'RUNDSCHREIBEN_GEPLANT' });
-    const wann = d.zeitpunkt ? new Date(d.zeitpunkt).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }) : '';
-    return { text: d.zeitpunkt ? `Das Rundschreiben wird am ${wann} Uhr gesendet (spätestens 5 Minuten danach).` : 'Terminierung aufgehoben – das Rundschreiben bleibt Entwurf.' };
+    const d = z.object({ zeitpunkt: zeitpunktSchema.nullable() }).parse(req.body);
+    if (d.zeitpunkt) await planbarPruefen(id, d.zeitpunkt);
+    await change(req, (tx) => versandPlanen(tx, id, d.zeitpunkt, wer(req)), { action: 'RUNDSCHREIBEN_GEPLANT' });
+    return { text: d.zeitpunkt ? `Das Rundschreiben wird am ${wann(d.zeitpunkt)} Uhr gesendet (spätestens 5 Minuten danach).` : 'Terminierung aufgehoben – das Rundschreiben bleibt Entwurf.' };
+  });
+
+  /**
+   * Weiteren Sendetermin hinzufügen: Dasselbe Rundschreiben geht zu jedem Termin hinaus (z. B. Einladung und Erinnerung).
+   * Solange danach noch ein Termin offen ist, sendet der Job eine Kopie mit dem Stand dieses Augenblicks; der letzte Termin
+   * sendet das Rundschreiben selbst.
+   */
+  app.post('/rundschreiben/:id/termine', senden, async (req) => {
+    const { id } = pId.parse(req.params);
+    const d = z.object({ zeitpunkt: zeitpunktSchema }).parse(req.body);
+    await planbarPruefen(id, d.zeitpunkt);
+    await change(req, (tx) => terminHinzufuegen(tx, id, d.zeitpunkt, wer(req)), { action: 'RUNDSCHREIBEN_GEPLANT' });
+    return { text: `Sendetermin ${wann(d.zeitpunkt)} Uhr hinzugefügt.`, termine: await termineLesen(DB, id) };
+  });
+
+  app.delete('/rundschreiben/:id/termine/:tid', senden, async (req) => {
+    const { id, tid } = pTermin.parse(req.params);
+    await change(req, (tx) => terminEntfernen(tx, id, tid, wer(req)), { action: 'RUNDSCHREIBEN_GEPLANT' });
+    const termine = await termineLesen(DB, id);
+    return { text: termine.length ? 'Sendetermin entfernt.' : 'Letzter Sendetermin entfernt – das Rundschreiben bleibt Entwurf.', termine };
   });
 
   app.post('/rundschreiben/:id/anhalten', senden, async (req) => {
