@@ -690,6 +690,7 @@ export const QUELLEN: Quelle[] = [
 export const AUSNAHMEN: Record<string, string> = {
   'tco.familienverknuepfungen.adrnr_b': 'von der Quelle „Familienverknüpfungen“ über die Bedingung (adrnr_a oder adrnr_b) erfasst',
   'tco.da_protokoll.adrnr': 'Protokoll der Datenauskünfte selbst – erscheint in der App „Datenauskunft“ (Reiter Protokoll), nicht in der Auskunft',
+  'tco.halle_preisteile.adrnr': 'abgeleitete Auswertungstabelle (#656), täglich aus Hallenbuchungen und Hallenrechnungen neu aufgebaut – die Buchungen und Rechnungen selbst stehen in der Auskunft',
   'tco.nuliga_austritt_laeufe.adrnrs': 'technischer Einmal-Schlüssel des nuLiga-Austrittslaufs (Liste der freigegebenen Adressnummern, nach spätestens neun Tagen gelöscht) – das Ergebnis je Person steht in der Quelle „Austritt in nuLiga“',
 };
 
