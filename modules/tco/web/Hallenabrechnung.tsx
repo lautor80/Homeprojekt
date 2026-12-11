@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { feld } from '@core/components/Varianten';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AblageDialog } from '@core/ablage';
 import {
   BusyIndicator, Button, DatePicker, DateRangePicker, Dialog, FlexBox, Icon, Input, Label, Link, List, ListItemCustom, Tag,
@@ -60,6 +60,13 @@ const RG_SYMBOL: Record<string, { icon: string; klasse: string }> = {
 export function Hallenabrechnung() {
   const can = useCan();
   const navigate = useNavigate();
+  // Absprung aus anderen Apps (z. B. Sponsoren): ?kunde=NAME&rgnr=JJJJ_nnn öffnet die Person mit der Rechnung – alle Status
+  const [params] = useSearchParams();
+  const ziel = useState(() => {
+    const k = params.get('kunde');
+    if (k) Object.assign(merk, { kunde: k, status: ['1', '2', '3', '4', '5', '6'], suche: '' });
+    return params.get('rgnr');
+  })[0];
   const edit = can('tco.halle:edit');
   const versand = can('tco.halle:versand');
   const [status, setStatus] = useState(merk.status);
@@ -71,7 +78,7 @@ export function Hallenabrechnung() {
   const [kunde, setKunde] = useState<string | null>(merk.kunde);
   const [liste, setListe] = useState<{ personen: Person[]; gesamtOffen: number } | null>(null);
   const [detail, setDetail] = useState<PersonDetail | null>(null);
-  const [rgnr, setRgnr] = useState<string | null>(null);
+  const [rgnr, setRgnr] = useState<string | null>(ziel);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [csvAblage, setCsvAblage] = useState(false);
