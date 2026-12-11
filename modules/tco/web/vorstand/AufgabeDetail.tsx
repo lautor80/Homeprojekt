@@ -4,6 +4,7 @@ import {
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { useAblageZiel } from '@core/ablage';
+import { fehlerMelden } from '@core/fehler';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { DIALOG_BREITE, istKlein } from '@core/geraet';
 import { toast } from '@core/toast';
@@ -76,7 +77,7 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
       // angesehen: ab jetzt nichts mehr „neu“ – war etwas neu, zeigt die Liste es danach als gelesen
       if (erstes) {
         const warNeu = (x.schritte.find((y) => y.id === x.schritt_id)?.neu ?? 0) > 0;
-        api.post(`${basis}/gelesen`).then(() => { if (warNeu) onGeaendertRef.current(); }).catch(() => undefined);
+        api.post(`${basis}/gelesen`).then(() => { if (warNeu) onGeaendertRef.current(); }).catch(fehlerMelden('Gelesen-Markierungen'));
       }
     } catch (e) { setFehler((e as Error).message); }
   }, [basis]);
