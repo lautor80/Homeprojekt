@@ -268,7 +268,7 @@ flowchart LR
 | upload | 2 |
 | verzehr | 29 |
 | vorstand | 103 |
-| werte | 12 |
+| werte | 15 |
 | zaehler | 16 |
 | zahlung | 13 |
 | zuwendung | 18 |
