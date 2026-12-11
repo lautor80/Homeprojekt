@@ -300,3 +300,35 @@ test('Datenmodelle (Stufe 4): sichern mit Elternwegen, gleicher Name ersetzt, un
   assert.equal((await admin('DELETE', `${W}/modelle/${r.body.id}`)).status, 200);
   assert.equal((await admin('DELETE', `${W}/modelle/${r.body.id}`)).status, 404);
 });
+
+// ---------------------------------------------------------------- Stufe 5: Verbleib (Kohorte)
+test('Verbleib (Stufe 5): Anteil je Jahrgang nach n Jahren als Unterbedingung, Fehler ohne Gruppierung nach Zeit', () => {
+  const MG = quelle('mitglieder', [sp('adrnr', 'TEXT'), sp('eintritt', 'DATUM'), sp('austritt', 'DATUM')], [], { person: 'adrnr', zeitfeld: 'eintritt', bisfeld: 'austritt' });
+  const Q2 = new Map([[MG.tabelle, MG]]);
+  const v = { id: 'k2', name: 'nach 3 Jahren', funktion: 'VERBLEIB' as const, feld: 'austritt', jahre: 3, filter: [], einheit: '%', stellen: 0 };
+  const d = def({ quelle: 'mitglieder', kennzahlen: [v], zeitraum: { art: 'ALLE', stichtag: 'JAHRESENDE' }, gruppierung: { art: 'ZEIT', feld: 'eintritt', einheit: 'JAHR' } });
+  const a = abfrageBauen(Q2, d, O);
+  assert.match(a.text, /100\.0 \* count\(distinct t\."adrnr"\) filter \(where t\."eintritt" is not null and \(t\."eintritt" \+ \$\d+::int \* interval '1 year'\)::date <= \$\d+::date and \(t\."austritt" is null or t\."austritt" >= /);
+  assert.match(a.text, /to_char\(t\."eintritt", 'YYYY'\)/);
+  assert.throws(() => abfrageBauen(Q2, { ...d, gruppierung: { art: 'KEINE', einheit: 'MONAT' } }, O), /Gruppierung nach Zeit/);
+  assert.throws(() => abfrageBauen(Q2, { ...d, kennzahlen: [{ ...v, feld: 'adrnr' }] }, O), /Datumsfelder/);
+  assert.throws(() => abfrageBauen(Q2, { ...d, kennzahlen: [{ ...v, jahre: 99 }] }, O), /0 bis 30/);
+});
+
+test('Verbleib (Datenbank): Jahrgang 2010 nach 1, 2, 3 Jahren; junger Jahrgang ohne Wert; Vorlage „Wie lange bleiben sie?“', { skip: !mitDb }, async () => {
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, geschlecht, eintritt, austritt) values
+    ('VB-01', 'A', 'B', 'W', '2010-03-01', '2010-12-01'), ('VB-02', 'A', 'B', 'W', '2010-03-01', '2012-06-01'), ('VB-03', 'A', 'B', 'W', '2010-03-01', null),
+    ('VB-04', 'A', 'B', 'M', '2010-03-01', null), ('VB-05', 'A', 'B', 'M', '2010-03-01', null), ('VB-06', 'A', 'B', 'M', '2010-03-01', null),
+    ('VB-07', 'A', 'B', 'M', ${`${new Date().getFullYear()}-01-02`}, null), ('VB-08', 'A', 'B', 'M', ${`${new Date().getFullYear()}-01-02`}, null),
+    ('VB-09', 'A', 'B', 'M', ${`${new Date().getFullYear()}-01-02`}, null)`;
+  const { verbleibDefinition, haeufigeFragen } = await import('../../modules/tco/server/werte/designer.js');
+  const q = (await admin('GET', `${W}/quellen`)).body.find((x: { tabelle: string }) => x.tabelle === 'mitglieder');
+  assert.ok(haeufigeFragen(q).some((f: { titel: string }) => /Wie lange bleiben sie/.test(f.titel)));
+  const d = { ...verbleibDefinition(q, 'eintritt', 'austritt', [1, 2, 3]), filter: [{ feld: 'adrnr', op: 'BEGINNT', wert: 'VB-' }] };
+  const r = await admin('POST', `${W}/vorschau`, { definition: d, jahr: 2026 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.tabelle.kopf, ['Jahr', 'Jahrgang', 'nach 1 Jahr (%)', 'nach 2 Jahren (%)', 'nach 3 Jahren (%)']);
+  const z = r.body.tabelle.zeilen;
+  assert.deepEqual(z[0], ['2010', '6', '83', '83', '67'], JSON.stringify(z));
+  assert.deepEqual(z[1].slice(0, 3), [String(new Date().getFullYear()), '3', '–'], 'Jahrestag noch nicht erreicht → kein Wert');
+});

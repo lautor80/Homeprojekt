@@ -102,6 +102,17 @@ export const BEKANNT: Record<string, QuelleVorgabe> = {
     verknuepfungen: [{ feld: 'adrnr', tabelle: 'mitglieder', ziel: 'adrnr' }],
   },
   rgkopf: { name: 'Hallenrechnungen', leserecht: 'tco.halle:display' },
+  // #656 Stufe 5 (Verbleib der Schnupperer): nicht vorab freigegeben – Freigabe ist eine Entscheidung in „Datenquellen“
+  schnupper: {
+    name: 'Schnupperer', beschreibung: 'Anmeldungen zum Schnuppertraining – ohne Kontakt- und Freitextfelder', leserecht: 'tco.schnupper:display',
+    person: 'adrnr', zeitfeld: 'eingang',
+    feldtexte: {
+      adrnr: 'Adressnummer', nummer: 'Nummer', status: 'Status', eingang: 'Anmeldung am', alter_jahre: 'Alter', gespielt: 'Schon gespielt', stufe: 'Spielstärke',
+      einheit1: '1. Einheit', einheit2: '2. Einheit', trainer: 'Trainer', antrag: 'Mitgliedsantrag', angefangen: 'Angefangen', angefangen_am: 'Angefangen am',
+    },
+    gesperrt: ['erziehungsberechtigt', 'mitteilung', 'termine', 'ip', 'bearbeitet_von'],
+    verknuepfungen: [{ feld: 'adrnr', tabelle: 'mitglieder', ziel: 'adrnr' }],
+  },
   halle_preisteile: {
     name: 'Hallenstunden je Preisklasse', beschreibung: 'Hallenbuchungen zerlegt nach Preisklasse (Job „Hallenstunden je Preisklasse aktualisieren“)',
     leserecht: 'tco.halle:display', person: 'kunde', zeitfeld: 'datum',

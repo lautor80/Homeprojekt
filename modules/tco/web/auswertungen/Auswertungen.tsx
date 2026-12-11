@@ -496,11 +496,30 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                       <>
                         <Label>Berechnung</Label>
                         <div className="portal-ew__zeile">
-                          <Select style={{ width: '10rem' }} accessibleName="Berechnung" onChange={(e) => setK({ funktion: (e.detail.selectedOption as HTMLElement).dataset.f as Funktion })}>
+                          <Select style={{ width: '10rem' }} accessibleName="Berechnung" onChange={(e) => {
+                            const f = (e.detail.selectedOption as HTMLElement).dataset.f as Funktion;
+                            // Verbleib: Ende vorschlagen (Bis-Feld der Quelle), 1 Jahr, Prozent
+                            setK(f === 'VERBLEIB' ? { funktion: f, feld: k.feld && felder.find((x) => x.ref === k.feld)?.typ === 'DATUM' ? k.feld : q?.bisfeld ?? null, jahre: k.jahre ?? 1, einheit: '%', stellen: 0 }
+                              : { funktion: f, jahre: undefined });
+                          }}>
                             {(Object.keys(FUNKTION_TEXT) as Funktion[]).map((f) => <Option key={f} data-f={f} selected={f === k.funktion}>{FUNKTION_TEXT[f]}</Option>)}
                           </Select>
-                          <FeldWahl felder={felder} wert={k.feld} leer={k.funktion === 'ANZAHL' ? 'alle Zeilen' : 'Feld wählen'} breite="12rem" typen={typen} onWahl={(ref) => setK({ feld: ref })} />
+                          <FeldWahl felder={felder} wert={k.feld} leer={k.funktion === 'ANZAHL' ? 'alle Zeilen' : k.funktion === 'VERBLEIB' ? 'Ende wählen' : 'Feld wählen'} breite="12rem"
+                                    typen={k.funktion === 'VERBLEIB' ? ['DATUM'] : typen} onWahl={(ref) => setK({ feld: ref })} />
                         </div>
+                        {k.funktion === 'VERBLEIB' && (
+                          <>
+                            <div className="portal-ew__zeile">
+                              <Label>Noch dabei nach</Label>
+                              <Input style={{ width: '4.5rem' }} type="Number" value={String(k.jahre ?? 1)} accessibleName="Jahre"
+                                     onInput={(e) => setK({ jahre: Math.max(0, Math.min(30, Math.round(Number(e.target.value) || 0))) })} />
+                              <Label>Jahren</Label>
+                            </div>
+                            <Text className="portal-muted portal-small">Anteil eines Jahrgangs (Gruppierung nach Zeit = Beginn, z. B. Eintritt), dessen Ende leer ist oder
+                              nach dem Jahrestag liegt. Jahrgänge, die den Jahrestag noch nicht erreicht haben, zählen nicht mit. Die Filter unten gelten nur für
+                              „noch dabei“ (z. B. Mitglied geworden).</Text>
+                          </>
+                        )}
                       </>
                     )}
                     <div className="portal-ew__zeile">

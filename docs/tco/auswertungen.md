@@ -60,5 +60,15 @@ Tabellen ohne solches Recht bleiben gesperrt und werden genannt; Feldsperren ble
 Datenbaum unter *Als Modell* (z. B. „Hallenstunden › Mitglied“); gleicher Name ersetzt. Über die Auswahl *Datenmodell* daneben setzt
 ein Klick Datenquelle und Wege wieder – für alle mit `tco.werte:edit`. Ein Modell enthält keine Werte und keine Rechte: Die Liste zeigt
 nur Modelle mit lesbarer Datenquelle, Wege zu nicht lesbaren Tabellen erscheinen gesperrt. Ablage `tco.werte_modelle`, Änderungsbeleg
-*Auswertungen: Datenmodell*. Bewusst ein Klick und nicht
+*Auswertungen: Datenmodell*.
+
+**Verbleib je Jahrgang (Kohorte, #656, Stufe 5):** Berechnung **Verbleib** an einem Wert: Anteil in % der Personen eines Jahrgangs, die
+*n* Jahre nach ihrem Beginn noch dabei sind. Beginn = Datumsfeld der Gruppierung nach Zeit (z. B. Eintritt, Jahr), Ende = gewähltes
+Datumsfeld (z. B. Austritt; leer = noch dabei). Jahrgänge, deren Jahrestag noch nicht erreicht ist, zählen nicht mit (Wert „–“ statt
+100 %). Filter am Wert gelten nur für „noch dabei“. Häufige Frage **„Wie lange bleiben sie? (Verbleib je Jahrgang)“** bei Quellen mit
+Beginn und Ende (z. B. Mitglieder): Tabelle Jahrgang × nach 1, 2, 3, 5, 7, 10 Jahren. Für **Schnupperer** gibt es die Datenquelle
+*Schnupperer* (`schnupper`, Leserecht `tco.schnupper:display`, **nicht vorab freigegeben** – Kontaktdaten und Freitexte gesperrt):
+Gruppierung nach *Anmeldung am* (Jahr), Verbleib mit Ende *Mitglieder › Austritt* und dem Filter am Wert *Mitglieder › Eintritt ist
+nicht leer* (= Mitglied geworden). Hinweis: Für die Schnupperer 2026 gibt es Werte „nach 7 Jahren“ erst 2033; bis dahin zeigt der
+Verbleib nach Eintrittsjahr aus dem Mitgliederbestand, was zu erwarten ist. Bewusst ein Klick und nicht
 automatisch: neue Tabellen erscheinen erst nach einer Entscheidung in Auswertungen.

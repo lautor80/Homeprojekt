@@ -121,7 +121,7 @@ Funktionsschalter (*Einstellungen → Funktionen*, App *Eigene Werte*): die App 
   (`ServerModule.tabellenSchluessel`, dieselbe Liste wie die Beziehungsgrafik der Tabellenansicht) – Letztere nur, wenn die Zielspalte
   eindeutig ist (Primärschlüssel oder eindeutiger Index), damit sich keine Zeilen vervielfachen; Schlüssel werden als Text verglichen;
 - „hat viele“ (1:n, Umkehrung der Verknüpfungen) nur als Unterabfrage je Zeile der Datenquelle (Kennzahl mit `ueber` = `tabelle.spalte`,
-  `innen` = Berechnung je Zeile, `funktion` = Zusammenfassung) bzw. als `exists` (Filter `HAT`/`HAT_NICHT` mit `bedingungen`) – nie als Join;
+  `innen` = Berechnung je Zeile, `funktion` = Zusammenfassung; Funktion `VERBLEIB` mit `jahre`: Anteil je Jahrgang der Gruppierung nach Zeit) bzw. als `exists` (Filter `HAT`/`HAT_NICHT` mit `bedingungen`) – nie als Join;
 - jede Tabelle auf dem Pfad muss freigegeben sein, der Betrachter braucht ihr Leserecht, ihre Felder dürfen nicht gesperrt sein;
   ist eine Tabelle des Pfads personenbezogen, gilt die Mindestgruppe – außer die Definition hat `einzeln: true` **und** der Betrachter das
   Recht `tco.werte:einzeln` (#656; dann Hinweis im Ergebnis); der Designer zeigt gesperrte Wege mit Grund (`gesperrt` in `/quellen`);

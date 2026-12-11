@@ -6,7 +6,7 @@ import type { VorschauDiagramm } from '../folien/folien';
 export const EW = `${TCO}/werte`;
 
 export type FeldTyp = 'ZAHL' | 'DATUM' | 'TEXT' | 'JANEIN';
-export type Funktion = 'ANZAHL' | 'SUMME' | 'MITTEL' | 'MIN' | 'MAX' | 'EINDEUTIG';
+export type Funktion = 'ANZAHL' | 'SUMME' | 'MITTEL' | 'MIN' | 'MAX' | 'EINDEUTIG' | 'VERBLEIB';
 export type Operator = '=' | '<>' | '<' | '<=' | '>' | '>=' | 'ENTHAELT' | 'BEGINNT' | 'LEER' | 'NICHT_LEER' | 'LISTE' | 'RELATIV' | 'HAT' | 'HAT_NICHT';
 
 export interface Feld { name: string; typ: FeldTyp; text: string }
@@ -22,7 +22,7 @@ export interface QuelleInfo {
 
 export interface Filter { feld: string; op: Operator; wert: string; einheit?: 'TAG' | 'MONAT' | 'JAHR'; bedingungen?: Filter[] }
 /** ueber/innen: Wert aus einer Tabelle „hat viele“ (innen je Zeile der Quelle, funktion über die Gruppe), #656 */
-export interface Kennzahl { id: string; name: string; funktion: Funktion; feld?: string | null; filter: Filter[]; einheit: string; stellen: number; ueber?: string | null; innen?: Funktion | null }
+export interface Kennzahl { id: string; name: string; funktion: Funktion; feld?: string | null; filter: Filter[]; einheit: string; stellen: number; ueber?: string | null; innen?: Funktion | null; jahre?: number | null }
 export interface Berechnet { id: string; name: string; formel: string; einheit: string; stellen: number }
 export interface Definition {
   quelle: string;
@@ -52,7 +52,7 @@ export interface Vorschau {
 }
 
 export const FUNKTION_TEXT: Record<Funktion, string> = {
-  ANZAHL: 'Anzahl', SUMME: 'Summe', MITTEL: 'Mittelwert', MIN: 'Minimum', MAX: 'Maximum', EINDEUTIG: 'Anzahl eindeutig',
+  ANZAHL: 'Anzahl', SUMME: 'Summe', MITTEL: 'Mittelwert', MIN: 'Minimum', MAX: 'Maximum', EINDEUTIG: 'Anzahl eindeutig', VERBLEIB: 'Verbleib',
 };
 export const OPERATOR_TEXT: Record<Operator, string> = {
   '=': '=', '<>': '≠', '<': '<', '<=': '≤', '>': '>', '>=': '≥', ENTHAELT: 'enthält', BEGINNT: 'beginnt mit',
