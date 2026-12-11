@@ -222,6 +222,7 @@ flowchart LR
 | core:sperren | 5 |
 | core:statistik | 3 |
 | core:tabellen | 8 |
+| core:tabellen-fluss | 2 |
 | core:varianten | 3 |
 | core:verbindungen | 3 |
 | core:weltenwandler | 2 |
