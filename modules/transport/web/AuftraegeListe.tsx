@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
+import { useRestHoehe } from '@core/components/restHoehe';
 import { feld } from '@core/components/Varianten';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -202,27 +203,6 @@ function baum(list: ListRow[]): { rows: TreeRow[]; saldo: number } {
     return { id: art, text: `${art || 'Ohne Auftragsart'} (${anz})`, icon: 'shipping-status', isPos: false, einnahmen: ein, ausgaben: aus, saldo: ein - aus, subRows: sub };
   });
   return { rows, saldo: gesamt };
-}
-
-/**
- * Höhe bis zum unteren Fensterrand: Nur die Tabelle scrollt (visibleRowCountMode="Auto"),
- * Kopf und Spaltenüberschriften bleiben stehen – auch bei mehreren tausend Aufträgen.
- */
-function useRestHoehe(deps: unknown[]) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [hoehe, setHoehe] = useState(480);
-  useLayoutEffect(() => {
-    const messen = () => {
-      if (!ref.current) return;
-      setHoehe(Math.max(320, Math.floor(window.innerHeight - ref.current.getBoundingClientRect().top - 24)));
-    };
-    messen();
-    window.addEventListener('resize', messen);
-    const ro = new ResizeObserver(messen);
-    if (ref.current?.parentElement) ro.observe(ref.current.parentElement);
-    return () => { window.removeEventListener('resize', messen); ro.disconnect(); };
-  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
-  return { ref, hoehe };
 }
 
 const Saldo = ({ v }: { v: number }) => <ObjectStatus state={v < 0 ? 'Negative' : 'Positive'}><b>{betrag(v)} EUR</b></ObjectStatus>;
