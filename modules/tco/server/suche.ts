@@ -73,7 +73,7 @@ export async function suche(db: Db, req: FastifyRequest, begriff: string): Promi
        where name ilike ${q} or ansprechpartner ilike ${q}
        order by not aktiv, name limit ${N}`
     .then((r) => r.map((s) => ({
-      key: `SPONSOR:${s.id}`, art: 'Sponsoren', icon: 'customer-financial-fact-sheet', pfad: SPO_SEITE,
+      key: `SPONSOR:${s.id}`, art: 'Sponsoren', icon: 'customer-financial-fact-sheet', pfad: `${SPO_SEITE}?id=${s.id}`,
       titel: s.name as string, text: [s.ansprechpartner, s.ort, s.aktiv ? null : 'inaktiv'].filter(Boolean).join(' · '),
     }))));
 
