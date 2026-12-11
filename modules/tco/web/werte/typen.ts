@@ -7,17 +7,20 @@ export const EW = `${TCO}/werte`;
 
 export type FeldTyp = 'ZAHL' | 'DATUM' | 'TEXT' | 'JANEIN';
 export type Funktion = 'ANZAHL' | 'SUMME' | 'MITTEL' | 'MIN' | 'MAX' | 'EINDEUTIG';
-export type Operator = '=' | '<>' | '<' | '<=' | '>' | '>=' | 'ENTHAELT' | 'BEGINNT' | 'LEER' | 'NICHT_LEER' | 'LISTE' | 'RELATIV';
+export type Operator = '=' | '<>' | '<' | '<=' | '>' | '>=' | 'ENTHAELT' | 'BEGINNT' | 'LEER' | 'NICHT_LEER' | 'LISTE' | 'RELATIV' | 'HAT' | 'HAT_NICHT';
 
 export interface Feld { name: string; typ: FeldTyp; text: string }
 export interface QuelleInfo {
   tabelle: string; name: string; beschreibung: string; personenbezogen: boolean; zeitfeld: string | null; bisfeld: string | null;
   felder: Feld[];
   verknuepfungen: { feld: string; tabelle: string; name: string; personenbezogen: boolean; felder: Feld[] }[];
+  /** Tabellen „hat viele“ (1:n): ihre Spalte feld verweist auf diese Quelle (#656) */
+  kinder?: { tabelle: string; feld: string; name: string; personenbezogen: boolean; zeitfeld: string | null; felder: Feld[] }[];
 }
 
-export interface Filter { feld: string; op: Operator; wert: string; einheit?: 'TAG' | 'MONAT' | 'JAHR' }
-export interface Kennzahl { id: string; name: string; funktion: Funktion; feld?: string | null; filter: Filter[]; einheit: string; stellen: number }
+export interface Filter { feld: string; op: Operator; wert: string; einheit?: 'TAG' | 'MONAT' | 'JAHR'; bedingungen?: Filter[] }
+/** ueber/innen: Wert aus einer Tabelle „hat viele“ (innen je Zeile der Quelle, funktion über die Gruppe), #656 */
+export interface Kennzahl { id: string; name: string; funktion: Funktion; feld?: string | null; filter: Filter[]; einheit: string; stellen: number; ueber?: string | null; innen?: Funktion | null }
 export interface Berechnet { id: string; name: string; formel: string; einheit: string; stellen: number }
 export interface Definition {
   quelle: string;
@@ -50,6 +53,7 @@ export const FUNKTION_TEXT: Record<Funktion, string> = {
 export const OPERATOR_TEXT: Record<Operator, string> = {
   '=': '=', '<>': '≠', '<': '<', '<=': '≤', '>': '>', '>=': '≥', ENTHAELT: 'enthält', BEGINNT: 'beginnt mit',
   LEER: 'ist leer', NICHT_LEER: 'ist nicht leer', LISTE: 'ist einer von (;)', RELATIV: 'in den letzten …',
+  HAT: 'hat Einträge in', HAT_NICHT: 'hat keine Einträge in',
 };
 export const TYP_ICON: Record<FeldTyp, string> = { ZAHL: 'number-sign', DATUM: 'calendar', TEXT: 'text', JANEIN: 'checklist-item' };
 

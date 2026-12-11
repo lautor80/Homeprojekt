@@ -6,7 +6,7 @@
 /** Feldtyp aus Sicht der Berechnung */
 export type FeldTyp = 'ZAHL' | 'DATUM' | 'TEXT' | 'JANEIN';
 export type Funktion = 'ANZAHL' | 'SUMME' | 'MITTEL' | 'MIN' | 'MAX' | 'EINDEUTIG';
-export type Operator = '=' | '<>' | '<' | '<=' | '>' | '>=' | 'ENTHAELT' | 'BEGINNT' | 'LEER' | 'NICHT_LEER' | 'LISTE' | 'RELATIV';
+export type Operator = '=' | '<>' | '<' | '<=' | '>' | '>=' | 'ENTHAELT' | 'BEGINNT' | 'LEER' | 'NICHT_LEER' | 'LISTE' | 'RELATIV' | 'HAT' | 'HAT_NICHT';
 export type Einheit = 'TAG' | 'MONAT' | 'JAHR';
 export type ZeitEinheit = 'MONAT' | 'QUARTAL' | 'JAHR';
 export type DiagrammArt = 'LINIE' | 'SAEULEN' | 'KOMBI';
@@ -18,6 +18,7 @@ export const FUNKTION_TEXT: Record<Funktion, string> = {
 export const OPERATOR_TEXT: Record<Operator, string> = {
   '=': 'gleich', '<>': 'ungleich', '<': 'kleiner', '<=': 'kleiner gleich', '>': 'größer', '>=': 'größer gleich', ENTHAELT: 'enthält',
   BEGINNT: 'beginnt mit', LEER: 'ist leer', NICHT_LEER: 'ist nicht leer', LISTE: 'ist einer von (;-getrennt)', RELATIV: 'in den letzten …',
+  HAT: 'hat mindestens einen Eintrag in', HAT_NICHT: 'hat keinen Eintrag in',
 };
 
 /**
@@ -27,8 +28,17 @@ export const OPERATOR_TEXT: Record<Operator, string> = {
  */
 export type FeldRef = string;
 
-export interface Filter { feld: FeldRef; op: Operator; wert: string; einheit?: Einheit }
-export interface Kennzahl { id: string; name: string; funktion: Funktion; feld?: FeldRef | null; filter: Filter[]; einheit: string; stellen: number }
+/**
+ * Filter. Bei HAT/HAT_NICHT ist feld die Tabelle „hat viele“ als „tabelle.spalte“ (Spalte, die auf die Datenquelle verweist),
+ * bedingungen gelten für deren Zeilen (Feldbezüge ab dieser Tabelle).
+ */
+export interface Filter { feld: FeldRef; op: Operator; wert: string; einheit?: Einheit; bedingungen?: Filter[] }
+/**
+ * Kennzahl. Mit ueber („tabelle.spalte“, #656 Stufe 2) kommt der Wert aus einer Tabelle „hat viele“: innen = Berechnung je Zeile der
+ * Datenquelle (z. B. Summe Betrag der Verkäufe je Mitglied), funktion = Zusammenfassung über die Gruppe (Summe, Mittelwert …);
+ * feld und filter beziehen sich dann auf die Tabelle „hat viele“.
+ */
+export interface Kennzahl { id: string; name: string; funktion: Funktion; feld?: FeldRef | null; filter: Filter[]; einheit: string; stellen: number; ueber?: string | null; innen?: Funktion | null }
 export interface Berechnet { id: string; name: string; formel: string; einheit: string; stellen: number }
 export interface Zeitraum {
   /** ALLE ohne Einschränkung; JAHR = Jahr der Sitzung bzw. übergebenes Jahr; LETZTE12 = die letzten 12 Monate bis heute; STICHTAG = Bestand an einem Tag */
@@ -107,6 +117,8 @@ export interface Quelle {
   bisfeld: string | null;
   spalten: Spalte[];
   verknuepfungen: Verknuepfung[];
+  /** Tabellen „hat viele“ (1:n): ihre Spalte feld verweist auf die Spalte ziel dieser Tabelle – Umkehrung der Verknüpfungen */
+  kinder?: { tabelle: string; feld: string; ziel: string; herkunft: Verknuepfung['herkunft'] }[];
   /** im Code bekannt (sprechende Namen) oder nur automatisch erkannt */
   bekannt: boolean;
 }

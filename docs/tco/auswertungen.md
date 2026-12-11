@@ -29,3 +29,12 @@ Stundenpreis, Betrag, Kunde (EP3), Wochentag, Saison; abgerechnete Buchungen ken
 z. B. Gruppe *Mitglied › Geschlecht*). Offene, noch nicht abgerechnete Buchungen haben nur den EP3-Kunden. Aufgebaut vom Job
 **Hallenstunden je Preisklasse aktualisieren** (`tco.halle.preisteile`, täglich 04:30, *Jetzt ausführen* mit `tco.halle:edit`; Code
 `halle/preisteile.ts`); er ändert keine Buchungen und Rechnungen.
+
+**„Hat viele“ (#656, Stufe 2):** Unter den Verknüpfungen stehen die Tabellen, von denen zu einer Zeile der Datenquelle **mehrere Zeilen**
+gehören (Symbol Liste, z. B. Mitglieder → *Clubhaus: Verkäufe*). Aufgeklappt: *Anzahl Einträge* und die Zahlenfelder – ein Klick legt einen
+Wert **je Zeile der Datenquelle** an (z. B. Summe Betrag der Verkäufe je Mitglied), der über die Gruppe zusammengefasst wird: *Summe*,
+*Durchschnitt je Zeile*, *Minimum*, *Maximum* oder *Anzahl Zeilen mit Wert* (Pille öffnen). *Nur mit Einträgen* legt den Filter
+„hat Einträge in …“ an (umschaltbar auf „hat keine Einträge“, mit eigenen Bedingungen, z. B. Produkt = Bier). Der Zeitraum der Auswertung
+gilt auch für diese Einträge, sofern sie ein Datum haben (beim Stichtag: Jahr des Stichtags bis zum Stichtag). Technisch je Wert eine
+Unterabfrage statt eines Joins – Mitglieder werden so nie vervielfacht. Nicht möglich: verschachtelt („hat … in hat …“), beim Bestand je
+Zeitraum und aus einer Tabelle ohne Personen in eine personenbezogene (dann bei den Personen starten).

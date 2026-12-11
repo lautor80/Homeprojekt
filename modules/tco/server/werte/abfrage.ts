@@ -9,7 +9,7 @@
  *   - Operatoren, Funktionen und Zeiteinheiten aus festen Listen; berechnete Spalten sind fest im Code (quellen.ts).
  * Ausgeführt wird in rechnen.ts in einer lesenden Transaktion mit Zeitlimit.
  */
-import { MAX_EBENEN, MAX_GRUPPEN, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
+import { FUNKTION_TEXT as FUNKTION_NAME, MAX_EBENEN, MAX_GRUPPEN, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
 import { zahlLesen as zahl } from '../../../../server/src/zahlen.js';
 
 export class AbfrageFehler extends Error {}
@@ -147,13 +147,14 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
   const heuteSql = (() => { let s: string | null = null; return () => (s ??= p(jahreZurueck(o.heute, o.vorjahr ? 1 : 0), 'date')); })();
 
   /** Joins je Pfad („konto“, „konto.profitcenter“) – Eltern stehen immer vor ihren Kindern */
-  const joins = new Map<string, { alias: string; quelle: Quelle; ziel: string; von: string; feld: string; text: boolean }>();
+  type Joins = Map<string, { alias: string; quelle: Quelle; ziel: string; von: string; feld: string; text: boolean }>;
   interface Feld { sql: string; typ: FeldTyp; text: string; tabelle: string }
-  function feld(ref: string): Feld {
+  /** Feldbezüge ab einer Tabelle (Start-Quelle „t“ oder Tabelle einer Unterabfrage „hat viele“) auflösen */
+  const aufloeser = (basis: Quelle, basisAlias: string, joins: Joins, praefix: string) => (ref: string): Feld => {
     if (!REF.test(ref ?? '')) throw new AbfrageFehler(`Ungültiger Feldbezug „${String(ref).slice(0, 60)}“.`);
     const teile = ref.split('.');
     const name = teile.pop()!;
-    let qq = q!, alias = 't', pfad = '';
+    let qq = basis, alias = basisAlias, pfad = '';
     for (const h of teile) {
       const v = qq.verknuepfungen.find((x) => x.feld === h);
       if (!v) throw new AbfrageFehler(`„${h}“ ist keine Verknüpfung der Tabelle „${qq.name}“.`);
@@ -163,7 +164,7 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
       if (!z.spalten.some((s) => s.name === v.ziel && !s.sql)) throw new AbfrageFehler(`Zielfeld „${v.ziel}“ gibt es nicht.`);
       pfad = pfad ? `${pfad}.${h}` : h;
       let j = joins.get(pfad);
-      if (!j) { j = { alias: `j${joins.size + 1}`, quelle: z, ziel: v.ziel, von: alias, feld: v.feld, text: v.herkunft === 'SCHLUESSEL' }; joins.set(pfad, j); }
+      if (!j) { j = { alias: `${praefix}${joins.size + 1}`, quelle: z, ziel: v.ziel, von: alias, feld: v.feld, text: v.herkunft === 'SCHLUESSEL' }; joins.set(pfad, j); }
       qq = z; alias = j.alias;
     }
     const s = qq.spalten.find((x) => x.name === name);
@@ -172,6 +173,42 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
     let sql = s.sql ? `(${s.sql.replace(/\$A/g, alias).replace(/\$B/g, () => bezug())})` : `${alias}.${ident(s.name)}`;
     if (s.zeitstempel) sql = `(${sql})::date`;
     return { sql, typ: s.typ, text: s.text, tabelle: qq.tabelle };
+  };
+  // fachliche Schlüssel können in den Tabellen verschiedene Datentypen haben → als Text vergleichen
+  const gleich = (a: string, b: string, alsText: boolean) => (alsText ? `${a}::text = ${b}::text` : `${a} = ${b}`);
+  const joinSql = (joins: Joins) => [...joins.values()].map((j) =>
+    ` left join tco.${ident(j.quelle.tabelle)} ${j.alias} on ${gleich(`${j.alias}.${ident(j.ziel)}`, `${j.von}.${ident(j.feld)}`, j.text)}`).join('');
+  const joins: Joins = new Map();
+  const feld = aufloeser(q, 't', joins, 'j');
+
+  // ---------------------------------------------------------------- „hat viele“ (1:n, #656 Stufe 2)
+  /** weitere Tabellen in Unterabfragen (Rechteprüfung, Personenbezug) */
+  const unterTabellen: Quelle[] = [];
+  let unterNr = 0;
+  /** Unterabfrage über eine Tabelle, die auf die Start-Quelle verweist: from/where (Verknüpfung, Zeitraum, Bedingungen) */
+  function unter(ueber: string, bedingungen: Filter[], text: string): { von: string; wo: string; feld: (ref: string) => Feld; joins: Joins } {
+    const [kt, kf] = String(ueber).split('.');
+    const k = q!.kinder?.find((x) => x.tabelle === kt && x.feld === kf);
+    if (!k) throw new AbfrageFehler(`„${text}“: „${String(ueber).slice(0, 60)}“ ist keine Tabelle, die zu „${q!.name}“ gehört.`);
+    const z = quellen.get(k.tabelle);
+    if (!z || !z.freigegeben) throw new AbfrageFehler(`Die Tabelle „${z?.name ?? k.tabelle}“ ist nicht freigegeben.`);
+    if (!z.spalten.some((s) => s.name === k.feld && !s.sql) || !q!.spalten.some((s) => s.name === k.ziel && !s.sql)) throw new AbfrageFehler(`„${text}“: Verknüpfungsfeld fehlt.`);
+    if (!unterTabellen.includes(z)) unterTabellen.push(z);
+    const alias = `u${++unterNr}`;
+    const uj: Joins = new Map();
+    const f = aufloeser(z, alias, uj, `${alias}j`);
+    const wo = [gleich(`${alias}.${ident(k.feld)}`, `t.${ident(k.ziel)}`, k.herkunft === 'SCHLUESSEL')];
+    // Zeitraum der Auswertung gilt auch für die Zeilen der Tabelle (z. B. Verkäufe im Jahr), sofern sie ein Datumsfeld hat
+    if (z.zeitfeld && d.zeitraum.art !== 'ALLE') {
+      const zf = f(z.zeitfeld);
+      const [von, bis] = zr.von && zr.bis ? [zr.von, zr.bis] : zr.stichtag ? [`${zr.stichtag.slice(0, 4)}-01-01`, zr.stichtag] : [null, null];
+      if (von && bis && zf.typ === 'DATUM') wo.push(`${zf.sql} >= ${p(von, 'date')}`, `${zf.sql} <= ${p(bis, 'date')}`);
+    }
+    for (const b of bedingungen) {
+      if (b.op === 'HAT' || b.op === 'HAT_NICHT') throw new AbfrageFehler(`„${text}“: „hat …“ lässt sich nicht verschachteln.`);
+      wo.push(bedingungMit(f)(b));
+    }
+    return { von: `tco.${ident(z.tabelle)} ${alias}${joinSql(uj)}`, wo: wo.join(' and '), feld: f, joins: uj };
   }
 
   function wert(typ: FeldTyp, w: string, text: string): unknown {
@@ -186,7 +223,13 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
     return w;
   }
 
-  function bedingung(f: Filter): string {
+  const bedingungMit = (feld: (ref: string) => Feld) => (f: Filter): string => {
+    if (f.op === 'HAT' || f.op === 'HAT_NICHT') {
+      // „hat mindestens einen / keinen Eintrag in …“ – nur ab der Start-Quelle
+      if (feld !== startFeld) throw new AbfrageFehler('„hat …“ geht nur über Tabellen, die zur Datenquelle gehören.');
+      const u = unter(f.feld, f.bedingungen ?? [], 'Filter');
+      return `${f.op === 'HAT_NICHT' ? 'not ' : ''}exists (select 1 from ${u.von} where ${u.wo})`;
+    }
     const x = feld(f.feld);
     const w = f.wert ?? '';
     switch (f.op) {
@@ -210,7 +253,9 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
         if (!VERGLEICH.has(f.op)) throw new AbfrageFehler(`Unbekannter Operator „${String(f.op).slice(0, 20)}“.`);
         return `${x.sql} ${f.op} ${p(wert(x.typ, w, x.text), CAST[x.typ])}`;
     }
-  }
+  };
+  const startFeld = feld;
+  const bedingung = bedingungMit(feld);
 
   // ---------------------------------------------------------------- Zeitraum
   const wo: string[] = [];
@@ -247,6 +292,30 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
   const aggs: string[] = [];
   for (const k of d.kennzahlen) {
     if (!/^k\d{1,3}$/.test(k.id)) throw new AbfrageFehler(`Ungültige Id „${String(k.id).slice(0, 10)}“.`);
+    if (k.ueber) {
+      // Wert je Zeile der Start-Quelle aus der Tabelle „hat viele“ (innen), dann über die Gruppe zusammengefasst (außen)
+      if (bestand) throw new AbfrageFehler(`„${k.name}“: Werte aus „hat viele“ gehen nicht beim Bestand je Zeitraum – bitte nach Feld gruppieren oder Zeitraum ändern.`);
+      const u = unter(k.ueber, k.filter, k.name);
+      const innen = k.innen ?? 'ANZAHL';
+      const f = k.feld ? u.feld(k.feld) : null;
+      const zahl = () => { if (!f || f.typ !== 'ZAHL') throw new AbfrageFehler(`„${k.name}“: ${FUNKTION_NAME[innen]} braucht ein Zahlenfeld.`); return f.sql; };
+      let i: string;
+      switch (innen) {
+        case 'ANZAHL': i = `count(${f ? f.sql : '*'})`; break;
+        case 'EINDEUTIG': if (!f) throw new AbfrageFehler(`„${k.name}“: „Anzahl eindeutig“ braucht ein Feld.`); i = `count(distinct ${f.sql})`; break;
+        case 'SUMME': i = `coalesce(sum(${zahl()}), 0)`; break;
+        case 'MITTEL': i = `avg(${zahl()})`; break;
+        case 'MIN': i = `min(${zahl()})`; break;
+        case 'MAX': i = `max(${zahl()})`; break;
+        default: throw new AbfrageFehler(`Unbekannte Berechnung „${String(innen).slice(0, 20)}“.`);
+      }
+      const v = `(select ${i} from ${u.von} where ${u.wo})`;
+      const aussen: Record<string, string> = { SUMME: `coalesce(sum(${v}), 0)`, MITTEL: `avg(${v})`, MIN: `min(${v})`, MAX: `max(${v})`, ANZAHL: `count(*) filter (where coalesce(${v}, 0) <> 0)` };
+      const a = aussen[k.funktion];
+      if (!a) throw new AbfrageFehler(`„${k.name}“: zusammenfassen mit Summe, Mittelwert, Minimum, Maximum oder Anzahl.`);
+      aggs.push(`(${a})::float8 as ${ident(`w_${k.id}`)}`);
+      continue;
+    }
     const f = k.feld ? feld(k.feld) : null;
     const fil = k.filter.length ? ` filter (where ${k.filter.map(bedingung).join(' and ')})` : '';
     const zahl = () => { if (!f || f.typ !== 'ZAHL') throw new AbfrageFehler(`„${k.name}“: ${k.funktion === 'SUMME' ? 'Summe' : k.funktion === 'MITTEL' ? 'Mittelwert' : 'Minimum/Maximum'} braucht ein Zahlenfeld.`); return f.sql; };
@@ -283,16 +352,15 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
   }
 
   // ---------------------------------------------------------------- Personenbezug (Mindestgruppe)
-  const tabellen = [q.tabelle, ...[...joins.values()].map((j) => j.quelle.tabelle)];
+  const tabellen = [q.tabelle, ...[...joins.values()].map((j) => j.quelle.tabelle), ...unterTabellen.map((x) => x.tabelle)];
   let person: string | null = q.person ? `t.${ident(q.person)}` : null;
   if (!person) for (const j of joins.values()) if (j.quelle.person) { person = `${j.alias}.${ident(j.quelle.person)}`; break; }
+  if (!person && unterTabellen.some((x) => x.person)) {
+    throw new AbfrageFehler(`„${unterTabellen.find((x) => x.person)!.name}“ ist personenbezogen – dafür bitte bei einer Tabelle mit Personen starten (z. B. Mitglieder).`);
+  }
   if (person) aggs.push(`count(distinct ${person})::int as personen`);
 
-  // fachliche Schlüssel können in den Tabellen verschiedene Datentypen haben → als Text vergleichen
-  const vonSql = [...joins.values()].reduce((s, j) => {
-    const [a, b] = [`${j.alias}.${ident(j.ziel)}`, `${j.von}.${ident(j.feld)}`];
-    return `${s} left join tco.${ident(j.quelle.tabelle)} ${j.alias} on ${j.text ? `${a}::text = ${b}::text` : `${a} = ${b}`}`;
-  }, `tco.${ident(q.tabelle)} t`);
+  const vonSql = `tco.${ident(q.tabelle)} t${joinSql(joins)}`;
   const wobei = wo.length ? ` where ${wo.join(' and ')}` : '';
   let text: string;
   if (bestand) {

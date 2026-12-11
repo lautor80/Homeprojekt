@@ -77,4 +77,5 @@
 .portal-aw__knoten:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 1px; }
 .portal-aw__knoten-text { font-weight: 600; min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .portal-aw__beziehung { color: var(--sapInformativeColor); }
+.portal-aw__beziehung--viele { color: var(--sapCriticalColor); }
 .portal-aw__felder--ast { max-height: none; padding-left: 1.25rem; }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { Datenbaum } from './Datenbaum';
+import { Datenbaum, type Kind } from './Datenbaum';
 import {
   BusyIndicator, Button, CheckBox, Icon, Input, Label, MessageStrip, Option, Popover, SegmentedButton, SegmentedButtonItem, Select, Switch, Text, Title,
 } from '@ui5/webcomponents-react';
@@ -269,6 +269,22 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     exAendern({ ...(extras ?? extrasNeu(d!)), zeitraum: z, ...(!d && groeber ? { raster: v } : {}) });
     if (groeber) toast(`${ZEITRAUM_TEXT[z]}: Raster auf ${EINHEIT_TEXT[v]} gestellt – lässt sich unter „Raster“ ändern.`);
   };
+  // „hat viele“ (#656, Stufe 2)
+  const kindVon = (ueber: string | null | undefined) => q?.kinder?.find((k) => `${k.tabelle}.${k.feld}` === ueber);
+  const kindFelder = (k: Kind | undefined): FeldMitRef[] => (k ? k.felder.map((f) => ({ ...f, ref: f.name, gruppe: k.name })) : []);
+  const wertAusKind = (k: Kind, f: { name: string; text: string } | null) => {
+    if (!d) return;
+    if (d.kennzahlen.length >= 12) { toast('Höchstens 12 Kennzahlen.'); return; }
+    const id = naechsteId('k', d.kennzahlen);
+    const name = f ? `Summe ${f.text} (${k.name})` : `Anzahl ${k.name}`;
+    aendern({ ...d, kennzahlen: [...d.kennzahlen, { id, name, funktion: 'SUMME', innen: f ? 'SUMME' : 'ANZAHL', ueber: `${k.tabelle}.${k.feld}`, feld: f?.name ?? null, filter: [], einheit: '', stellen: f ? 2 : 0 }] });
+    setPop(id);
+  };
+  const hatFilter = (k: Kind) => {
+    if (!d) return;
+    aendern({ ...d, filter: [...d.filter, { feld: `${k.tabelle}.${k.feld}`, op: 'HAT', wert: '', bedingungen: [] }] });
+    setPop(`f-${d.filter.length}`);
+  };
   const feldKnopf = (f: FeldMitRef) => (
     <button key={f.ref} type="button" role="listitem" className={`portal-aw__feld portal-aw__feld--${f.typ === 'ZAHL' ? 'wert' : 'gruppe'}`} draggable
             title={f.gruppe} onDragStart={ziehen({ feld: { ref: f.ref, typ: f.typ, text: f.text } })} onClick={() => ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } })}>
@@ -363,7 +379,8 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                 </button>
                 {felder.filter((f) => !f.ref.includes('.')).map(feldKnopf)}
               </div>
-              {q && <Datenbaum quellen={quellen} start={q} offen={offenAlle} onUmschalten={umschalten} feld={feldKnopf} felder={felder} />}
+              {q && <Datenbaum quellen={quellen} start={q} offen={offenAlle} onUmschalten={umschalten} feld={feldKnopf} felder={felder}
+                                 onWert={darfEw && !extras ? wertAusKind : undefined} onHat={darfEw ? hatFilter : undefined} />}
             </>
           )}
           {mitReihen && reihen.length > 0 && (
@@ -443,20 +460,41 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                          text={`${k.name}${k.filter.length ? ' ⧩' : ''}`} offen={pop === k.id} onOeffnen={() => setPop(k.id)} onSchliessen={() => setPop(null)}
                          onWeg={d.kennzahlen.length > 1 ? () => aendern(kennzahlEntfernen(d, k.id)) : undefined}>
                     <Label>Name</Label><Input value={k.name} maxlength={80} onInput={(e) => setK({ name: e.target.value })} />
-                    <Label>Berechnung</Label>
-                    <div className="portal-ew__zeile">
-                      <Select style={{ width: '10rem' }} accessibleName="Berechnung" onChange={(e) => setK({ funktion: (e.detail.selectedOption as HTMLElement).dataset.f as Funktion })}>
-                        {(Object.keys(FUNKTION_TEXT) as Funktion[]).map((f) => <Option key={f} data-f={f} selected={f === k.funktion}>{FUNKTION_TEXT[f]}</Option>)}
-                      </Select>
-                      <FeldWahl felder={felder} wert={k.feld} leer={k.funktion === 'ANZAHL' ? 'alle Zeilen' : 'Feld wählen'} breite="12rem" typen={typen} onWahl={(ref) => setK({ feld: ref })} />
-                    </div>
+                    {k.ueber ? (
+                      <>
+                        <Label>Je Zeile von „{q?.name}“ aus „{kindVon(k.ueber)?.name ?? k.ueber}“</Label>
+                        <div className="portal-ew__zeile">
+                          <Select style={{ width: '10rem' }} accessibleName="Berechnung je Zeile" onChange={(e) => setK({ innen: (e.detail.selectedOption as HTMLElement).dataset.f as Funktion })}>
+                            {(['ANZAHL', 'SUMME', 'MITTEL', 'MIN', 'MAX'] as Funktion[]).map((f) => <Option key={f} data-f={f} selected={f === (k.innen ?? 'ANZAHL')}>{FUNKTION_TEXT[f]}</Option>)}
+                          </Select>
+                          <FeldWahl felder={kindFelder(kindVon(k.ueber))} wert={k.feld} leer={(k.innen ?? 'ANZAHL') === 'ANZAHL' ? 'Einträge' : 'Feld wählen'} breite="12rem"
+                                    typen={(k.innen ?? 'ANZAHL') === 'ANZAHL' ? undefined : ['ZAHL']} onWahl={(ref) => setK({ feld: ref })} />
+                        </div>
+                        <Label>Zusammengefasst über die Gruppe</Label>
+                        <Select style={{ width: '16rem' }} accessibleName="Zusammenfassung" onChange={(e) => setK({ funktion: (e.detail.selectedOption as HTMLElement).dataset.f as Funktion })}>
+                          {([['SUMME', 'Summe'], ['MITTEL', 'Durchschnitt je Zeile'], ['MIN', 'Minimum'], ['MAX', 'Maximum'], ['ANZAHL', 'Anzahl Zeilen mit Wert']] as [Funktion, string][])
+                            .map(([f, t]) => <Option key={f} data-f={f} selected={f === k.funktion}>{t}</Option>)}
+                        </Select>
+                        <Text className="portal-muted portal-small">Der Zeitraum der Auswertung gilt auch für diese Einträge (sofern sie ein Datum haben).</Text>
+                      </>
+                    ) : (
+                      <>
+                        <Label>Berechnung</Label>
+                        <div className="portal-ew__zeile">
+                          <Select style={{ width: '10rem' }} accessibleName="Berechnung" onChange={(e) => setK({ funktion: (e.detail.selectedOption as HTMLElement).dataset.f as Funktion })}>
+                            {(Object.keys(FUNKTION_TEXT) as Funktion[]).map((f) => <Option key={f} data-f={f} selected={f === k.funktion}>{FUNKTION_TEXT[f]}</Option>)}
+                          </Select>
+                          <FeldWahl felder={felder} wert={k.feld} leer={k.funktion === 'ANZAHL' ? 'alle Zeilen' : 'Feld wählen'} breite="12rem" typen={typen} onWahl={(ref) => setK({ feld: ref })} />
+                        </div>
+                      </>
+                    )}
                     <div className="portal-ew__zeile">
                       <Input style={{ width: '6rem' }} value={k.einheit} placeholder="Einheit" maxlength={12} accessibleName="Einheit" onInput={(e) => setK({ einheit: e.target.value })} />
                       <Input style={{ width: '4.5rem' }} type="Number" value={String(k.stellen)} accessibleName="Nachkommastellen" title="Nachkommastellen"
                              onInput={(e) => setK({ stellen: Math.max(0, Math.min(4, Number(e.target.value) || 0)) })} />
                     </div>
                     <Label>Nur für diese Kennzahl filtern</Label>
-                    <FilterListe felder={felder} liste={k.filter} onAendern={(l) => setK({ filter: l })} />
+                    <FilterListe felder={k.ueber ? kindFelder(kindVon(k.ueber)) : felder} liste={k.filter} onAendern={(l) => setK({ filter: l })} />
                     {extras && <><Label>Im Diagramm</Label><StilWahl s={s} onAendern={(p) => exAendern({ ...extras, stil: { ...extras.stil, [k.id]: { ...s, ...p } } })} /></>}
                     {!extras && d.ausgabe.art === 'DIAGRAMM' && d.ausgabe.diagramm === 'KOMBI' && (
                       <CheckBox text="als Linie (rechte Achse)" checked={d.ausgabe.linien.includes(k.id)}
@@ -508,8 +546,22 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                       aktion={<Button design="Transparent" icon="add" disabled={!felder.length} onClick={() => { aendern({ ...d, filter: [...d.filter, { feld: felder[0].ref, op: '=', wert: '' }] }); setPop(`f-${d.filter.length}`); }}>Filter</Button>}>
                 {d.filter.map((f, i) => (
                   <Pille key={i} id={`aw-f${i}`} art="filter" titel="Filter" offen={pop === `f-${i}`} onOeffnen={() => setPop(`f-${i}`)} onSchliessen={() => setPop(null)}
-                         text={filterText(f, feldText(f.feld))} onWeg={() => aendern({ ...d, filter: d.filter.filter((_x, j) => j !== i) })}>
-                    <FilterListe felder={felder} liste={[f]} onAendern={(l) => aendern({ ...d, filter: l.length ? d.filter.map((x, j) => (j === i ? l[0] : x)) : d.filter.filter((_x, j) => j !== i) })} />
+                         text={f.op === 'HAT' || f.op === 'HAT_NICHT' ? `${OPERATOR_TEXT[f.op]} ${kindVon(f.feld)?.name ?? f.feld}${f.bedingungen?.length ? ' ⧩' : ''}` : filterText(f, feldText(f.feld))}
+                         onWeg={() => aendern({ ...d, filter: d.filter.filter((_x, j) => j !== i) })}>
+                    {f.op === 'HAT' || f.op === 'HAT_NICHT' ? (
+                      <>
+                        <Select style={{ width: '16rem' }} accessibleName="Bedingung" onChange={(e) => aendern({ ...d, filter: d.filter.map((x, j) => (j === i ? { ...x, op: (e.detail.selectedOption as HTMLElement).dataset.op as Filter['op'] } : x)) })}>
+                          <Option data-op="HAT" selected={f.op === 'HAT'}>hat Einträge in „{kindVon(f.feld)?.name}“</Option>
+                          <Option data-op="HAT_NICHT" selected={f.op === 'HAT_NICHT'}>hat keine Einträge in „{kindVon(f.feld)?.name}“</Option>
+                        </Select>
+                        <Label>Nur Einträge, für die gilt</Label>
+                        <FilterListe felder={kindFelder(kindVon(f.feld))} liste={f.bedingungen ?? []}
+                                     onAendern={(l) => aendern({ ...d, filter: d.filter.map((x, j) => (j === i ? { ...x, bedingungen: l } : x)) })} />
+                        <Text className="portal-muted portal-small">Der Zeitraum der Auswertung gilt auch für diese Einträge (sofern sie ein Datum haben).</Text>
+                      </>
+                    ) : (
+                      <FilterListe felder={felder} liste={[f]} onAendern={(l) => aendern({ ...d, filter: l.length ? d.filter.map((x, j) => (j === i ? l[0] : x)) : d.filter.filter((_x, j) => j !== i) })} />
+                    )}
                   </Pille>
                 ))}
               </Ablage>

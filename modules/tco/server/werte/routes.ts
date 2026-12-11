@@ -52,6 +52,11 @@ function quelleAusgabe(quellen: Map<string, Quelle>, q: Quelle, darf: Darf) {
       const z = quellen.get(v.tabelle)!;
       return { feld: v.feld, tabelle: v.tabelle, name: z.name, personenbezogen: !!z.person, felder: felder(z) };
     }),
+    // Tabellen „hat viele“ (#656): nur lesbare; ihre Felder für Werte und Bedingungen
+    kinder: (q.kinder ?? []).filter((k) => lesbar(quellen.get(k.tabelle), darf)).map((k) => {
+      const z = quellen.get(k.tabelle)!;
+      return { tabelle: k.tabelle, feld: k.feld, name: z.name, personenbezogen: !!z.person, zeitfeld: z.zeitfeld, felder: felder(z) };
+    }),
   };
 }
 
