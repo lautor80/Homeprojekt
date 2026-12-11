@@ -196,3 +196,17 @@
 .portal-vs__zf-kommentar-text { padding-top: 0.4rem; font-size: var(--sapFontSmallSize); }
 .portal-vs__zf-kommentar ui5-textarea { width: 100%; }
 @media (max-width: 600px) { .portal-vs__zf-kommentar { grid-template-columns: 1fr; gap: 0.15rem; } }
+
+/* flache Kachel (L26): Inhalt passt in die Höhe einer Zeile, nichts wird abgeschnitten */
+.portal-vs__folie-flach {
+  box-sizing: border-box; height: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 14px;
+  background: #fff; border: 1px solid #E5E5E5; border-radius: 8px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); overflow: hidden;
+}
+.portal-vs__folie-flach-links { flex: 1 1 60%; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.portal-vs__folie-flach-links > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.portal-vs__folie-flach-links b { font-size: 20px; color: #32363A; }
+.portal-vs__folie-flach-links span { font-size: 15px; color: #6A6D70; }
+.portal-vs__folie-flach-links strong { font-size: 16px; color: #32363A; }
+.portal-vs__folie-flach-rechts { flex: 0 0 auto; max-width: 40%; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; white-space: nowrap; }
+.portal-vs__folie-flach-rechts span { font-size: 15px; color: #6A6D70; }
+.portal-vs__folie-flach-wert { font-size: 36px !important; color: #32363A; line-height: 1.1; }

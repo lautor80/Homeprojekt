@@ -115,8 +115,8 @@ Kopf der Seite (Sammelkorb, Bereich „Einnahmen und Ausgaben“). Im Kopf von �
 je ein Kommentar daneben) und **Tabelle zur Folie** (`FIN_TOP5`, Vorgabe L05 mit Kommentar rechts).
 
 **Top-Konten als Kennzahlen** (`topKacheln` in `finanz/folien-logik.ts`): je Platz das Konto (Titel „Konto Bezeichnung“,
-Untertitel „Platz n Einnahmen 2026“), Betrag des Jahres, Veränderung in % zum Vorjahr, Fußzeile Vorjahresbetrag und
-Veränderung in €; Farbe wie die Tabelle (Einnahmen mehr bzw. Ausgaben weniger = grün). Fehlt ein Platz: „–“. Die Kennzahl
+Untertitel „Platz n Einnahmen 2026“), Betrag des Jahres, Veränderung „+5,0 % · +2.412,50 €“, Fußzeile
+„Vorjahr 2025: 48.250,00 €“; Farbe wie die Tabelle (Einnahmen mehr bzw. Ausgaben weniger = grün). Fehlt ein Platz: „–“. Die Kennzahl
 hängt am Platz, nicht am Konto – im nächsten Jahr steht dort das dann größte Konto.
 
 ## Zeilenstile in Tabellen
@@ -225,7 +225,7 @@ der Vereinsübersicht (Hallenbuchungen, Jugendtraining mit einem Jahr) setzt es 
 | L23 | Tabelle + Kennzahlen | A Tabelle, B, C Kennzahl |
 | L24 | Schluss (dunkel) | A Text – leer = „Vielen Dank für die Aufmerksamkeit!“, B Bild (z. B. QR-Code als Anlage) |
 | L25 | Deckblatt (Vereinsorange) | Titel leer = Sitzungstitel; A Text – leer = Art der Sitzung in Großbuchstaben, B Text – leer = „Fr., 19. März 2027 · 19:30 Uhr · Ort“, C Text – leer = „Berichtszeitraum 01.01.–31.12.<Vorjahr>“ (nur GV) · „Versammlungsleitung: …“ |
-| L26 | 5 Kennzahlen + Kommentare | A–E Kennzahl untereinander (flache Kachel: Titel/Untertitel links, Wert rechts), F–J Text je daneben (A↔F … E↔J) – z. B. Top-Konten Platz 1–5 mit Kommentar je Konto |
+| L26 | 5 Kennzahlen + Kommentare | A–E Kennzahl untereinander, halbe Breite (flache Kachel: Titel, Untertitel, Fußzeile z. B. „Vorjahr 2025: …“ links, Wert mit Einheit und Veränderung rechts; Voransicht `FlacheKachel`), F–J Text je daneben (A↔F … E↔J) – z. B. Top-Konten Platz 1–5 mit Kommentar je Konto |
 
 **Bereichstypen** (`BEREICH_TYPEN`) und Angaben in `FolieBereich`:
 
