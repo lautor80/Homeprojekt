@@ -38,6 +38,8 @@ export interface Schritt {
   benachrichtigt_am: string | null;
   /** nur für die Pflege: persönlicher Link, gültig bis, WhatsApp-Link mit Text, E-Mail-Adresse vorhanden */
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;
+  /** Antworten zum Schritt (ohne Systemeinträge) und davon neu seit dem letzten Öffnen durch den Leser (mitZaehlern) */
+  antworten?: number; neu?: number;
 }
 export interface Person { adrnr: string; name: string; login: boolean; rolle?: string | null }
 export interface SchrittEingabe {
@@ -148,6 +150,42 @@ export async function schritteLesen(db: Db, f: SchrittFilter): Promise<Schritt[]
      order by ${f.themaIds ? db`s.thema_id, s.pos, s.id` : db`(s.status not in ('OFFEN', 'IN_ARBEIT')), s.faellig nulls last, s.thema_id, s.pos, s.id`}`;
   const anl = await schrittAnlagen(db, rows.map((r) => Number(r.id)));
   return rows.map((r) => schrittAus(r, f.stichtag, anl.get(Number(r.id)) ?? []));
+}
+
+/** Ohne „gelesen“-Zeile gilt der Einführungstag (Issue 643) als gelesen – ältere Anmerkungen sind nicht „neu“ */
+export const GELESEN_AB = '2026-12-11T00:00:00Z';
+
+/**
+ * Zähler je Schritt: Antworten (Notizen und Korrekturen, ohne Systemeinträge und Rücknahmen) und davon neu – von anderen
+ * geschrieben nach dem letzten Öffnen des Lesers. nurGeteilt: Helfer zählen nur, was sie sehen dürfen.
+ */
+export async function mitZaehlern(db: Db, l: Schritt[], o: { userId: string | null; nurGeteilt: boolean }): Promise<Schritt[]> {
+  if (!l.length) return l;
+  const rows = await db`
+    select a.schritt_id, count(*)::int as antworten,
+           count(*) filter (where (${o.userId}::uuid is null or a.erstellt_von_user is distinct from ${o.userId}::uuid)
+                              and a.erstellt_am > coalesce(g.gelesen_am, ${GELESEN_AB}::timestamptz))::int as neu
+      from tco.vs_anmerkungen a
+      left join tco.vs_schritte_gelesen g on g.schritt_id = a.schritt_id and g.user_id = ${o.userId}::uuid
+     where a.schritt_id = any(${l.map((s) => s.id)}) and a.art in ('NOTIZ', 'KORREKTUR')
+       and (not ${o.nurGeteilt}::boolean or a.sichtbarkeit = 'GETEILT')
+     group by a.schritt_id`;
+  const m = new Map(rows.map((r) => [Number(r.schritt_id), { antworten: Number(r.antworten), neu: o.userId ? Number(r.neu) : 0 }]));
+  return l.map((s) => ({ ...s, antworten: m.get(s.id)?.antworten ?? 0, neu: m.get(s.id)?.neu ?? 0 }));
+}
+
+/** bisher gelesen bis (für die Markierung „neu“) – ohne Eintrag der Einführungstag */
+export async function gelesenBis(db: Db, schrittId: number, userId: string | null | undefined): Promise<string> {
+  if (!userId) return GELESEN_AB;
+  const [g] = await db`select gelesen_am from tco.vs_schritte_gelesen where schritt_id = ${schrittId} and user_id = ${userId}::uuid`;
+  return g ? zeit(g.gelesen_am)! : GELESEN_AB;
+}
+
+/** Schritt im Portal angesehen: ab jetzt ist nichts mehr „neu“ für diesen Benutzer (eigener Aufruf, das Lesen ändert nichts) */
+export async function gelesenSetzen(db: Db, schrittId: number, userId: string | null | undefined): Promise<void> {
+  if (!userId) return;
+  await db`insert into tco.vs_schritte_gelesen (schritt_id, user_id) values (${schrittId}, ${userId}::uuid)
+           on conflict (schritt_id, user_id) do update set gelesen_am = now()`;
 }
 
 /** Pflege: persönlicher Link, WhatsApp und E-Mail zusätzlich (nur wer Schritte des Themas verwalten darf) */
@@ -461,7 +499,7 @@ export async function aufgaben(db: Db, o: { pflege: boolean; adrnr: string | nul
     } : {
       key: `VS_SCHRITT:${s.id}`, bereich: 'Vorstand', icon: 'task', state: s.frist === 'UEBERFAELLIG' ? 'Negative' : 'Critical', titel: kopf,
       text: `${s.verantwortlich} (${s.art_text}) · bis ${dat(s.faellig)} · Thema „${s.thema_titel}“`, datum: s.faellig ?? o.stichtag,
-      pfad: '/tco/vorstand?tab=aufgaben',
+      pfad: `/tco/vorstand?tab=aufgaben&schritt=${s.id}`,
       erledigen: { text: 'erledigt', url: `/vorstand/schritte/${s.id}/status`, body: { status: 'ERLEDIGT' } },
     };
   });
@@ -492,7 +530,7 @@ export async function mailDaten(db: Db, id: number, anlass: Anlass, portal: stri
   if (anlass === 'ERLEDIGT') {
     const an = (s.betreuer_email as string | null)?.trim();
     if (!an) return null;
-    return { schritt_id: id, an, anlass, mitLink: false, werte: { ...basis, Status: STATUS_TEXT[s.status as SchrittStatus], Link: `${portal.replace(/\/+$/, '')}/tco/vorstand?tab=aufgaben` } };
+    return { schritt_id: id, an, anlass, mitLink: false, werte: { ...basis, Status: STATUS_TEXT[s.status as SchrittStatus], Link: `${portal.replace(/\/+$/, '')}/tco/vorstand?tab=aufgaben&schritt=${id}` } };
   }
   const an = (s.email as string | null)?.trim();
   if (!an || !s.adrnr || !s.token) return null;

@@ -24,7 +24,7 @@ import {
   sitzungChecklisteZuordnen, sitzungSchrittAbhaken,
 } from './gv.js';
 import { ketteVonTop, punkteZurAuswahl, themaVerketten, topLoesen, topVerketten } from './verlauf.js';
-import { mitLinks, offeneZaehlen, schritteLesen } from './schritte.js';
+import { mitLinks, mitZaehlern, offeneZaehlen, schritteLesen } from './schritte.js';
 import { schritteRoutes } from './schritte-routes.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { meinMitglied, rechte, folieRecht, wer, nr, pId, text, teilnahme, kopfSchema, topSchema, eintragSchema, dateienSchema, dekodiert } from './routen-basis.js';
@@ -85,7 +85,7 @@ export async function vorstandRoutes(app: FastifyInstance) {
   app.get('/vorstand/aufgaben', lesen, async (req) => {
     const q = z.object({ offen: z.enum(['0', '1']).optional() }).parse(req.query);
     // dazu die Checklistenschritte der Themen – sie sind die Aufgaben aus dem Themenparkplatz
-    const schritte = await schritteLesen(DB, { offen: q.offen === '1', stichtag: heute() });
+    const schritte = await mitZaehlern(DB, await schritteLesen(DB, { offen: q.offen === '1', stichtag: heute() }), { userId: req.user?.id ?? null, nurGeteilt: false });
     return {
       aufgaben: await aufgabenLesen(DB, { offen: q.offen === '1' }), schritte: can(req, P_VS.edit) ? await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute()) : schritte,
       /** für den Filter „nur meine“ */

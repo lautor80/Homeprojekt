@@ -249,3 +249,61 @@
 .portal-vs__eingabe .portal-vs__bild { cursor: pointer; outline: 1px dashed transparent; }
 .portal-vs__eingabe .portal-vs__bild:hover { outline-color: var(--sapContent_FocusColor, #0070f2); }
 .portal-vs__bild--fehlt { min-height: 3rem; background: var(--sapList_HeaderBackground, #f5f6f7); border: 1px dashed var(--sapList_BorderColor, #d9d9d9); }
+
+/* ---------------------------------------------------------------- Aufgaben-Ansicht (Issue 643): neben der Liste bzw. als Dialog */
+.portal-vs__aufg { display: flex; flex-direction: column; gap: 0.75rem; }
+.portal-vs__aufg-kopf { display: flex; gap: 0.5rem; align-items: flex-start; }
+.portal-vs__aufg-titel { flex: 1; display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.portal-vs__aufg-titel .portal-vs__klein { margin-top: 0; }
+.portal-vs__aufg-titel h2 { margin: 0; font-size: var(--sapFontHeader4Size, 1.25rem); line-height: 1.25; overflow-wrap: anywhere; }
+.portal-vs__aufg-chips { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; }
+.portal-vs__aufg-nav { display: flex; align-items: center; gap: 0.125rem; flex: none; }
+.portal-vs__aufg-knoepfe { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.4rem 0; border-top: 1px solid var(--sapList_BorderColor);
+  border-bottom: 1px solid var(--sapList_BorderColor); position: sticky; top: 0; z-index: 1; background: inherit; }
+.portal-vs__aufg-raster { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem); gap: 1rem; align-items: start; }
+.portal-vs__aufg-haupt, .portal-vs__aufg-seite { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.portal-vs__aufg-seite { padding-left: 1rem; border-left: 1px solid var(--sapList_BorderColor); }
+.portal-vs__aufg-h { margin: 0 0 0.35rem; font-size: var(--sapFontSmallSize, 0.75rem); text-transform: uppercase; letter-spacing: 0.04em; color: var(--sapContent_LabelColor); }
+.portal-vs__aufg-haupt .portal-vs__umbruch { white-space: pre-wrap; }
+.portal-vs__aufg-thema { border: 1px solid var(--sapList_BorderColor); border-radius: var(--sapElement_BorderCornerRadius, 0.5rem); padding: 0.5rem 0.75rem;
+  display: flex; flex-direction: column; gap: 0.4rem; }
+.portal-vs__aufg-thema[open] > :not(summary) { margin-top: 0.4rem; display: block; }
+.portal-vs__aufg-thema > summary { cursor: pointer; font-weight: 600; }
+.portal-vs__aufg-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.75rem; margin: 0; }
+.portal-vs__aufg-kv dt { color: var(--sapContent_LabelColor); }
+.portal-vs__aufg-kv dd { margin: 0; }
+.portal-vs__aufg-dateien { display: flex; flex-direction: column; gap: 0.3rem; }
+.portal-vs__aufg-dateien .portal-vs__thema-anlage { overflow-wrap: anywhere; }
+.portal-vs__aufg-ablage { margin-top: 0.4rem; border: 2px dashed var(--sapList_BorderColor); border-radius: var(--sapElement_BorderCornerRadius, 0.5rem);
+  padding: 0.5rem; text-align: center; font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); }
+.portal-vs__aufg-schritte { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.portal-vs__aufg-schritte li { display: flex; gap: 0.5rem; align-items: flex-start; }
+.portal-vs__aufg-schritte ui5-object-status { min-width: 4.5rem; flex: none; white-space: nowrap; }
+.portal-vs__aufg-schritt--ich { font-weight: 700; }
+.portal-vs__anm-eintrag--neu { border-left-color: var(--sapCriticalColor); background: var(--sapList_SelectionBackgroundColor, transparent); }
+.portal-vs__aufg-zaehler { display: inline-flex; gap: 0.75rem; align-items: center; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); white-space: nowrap; }
+.portal-vs__aufg-zaehler ui5-icon { width: 0.875rem; height: 0.875rem; }
+.portal-vs__aufg-neu { color: var(--sapCriticalTextColor, var(--sapCriticalColor)); font-weight: 700; }
+.portal-vs__aufg-panel { padding: 0.75rem 1rem; }
+.portal-vs__aufg-dialog::part(content) { padding: 0.75rem 1rem; }
+/* Liste „Meine Aufgaben“: kompakte Zeilen */
+.portal-vs__aliste { display: flex; flex-direction: column; }
+.portal-vs__azeile { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.55rem 0.5rem; border-top: 1px solid var(--sapList_BorderColor); cursor: pointer;
+  border-radius: var(--sapElement_BorderCornerRadius, 0.25rem); }
+.portal-vs__azeile:first-child { border-top: 0; }
+.portal-vs__azeile:hover { background: var(--sapList_Hover_Background); }
+.portal-vs__azeile--aktiv { background: var(--sapList_SelectionBackgroundColor); }
+.portal-vs__azeile-kopf { display: flex; gap: 0.5rem; align-items: center; }
+.portal-vs__azeile-kopf b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.portal-vs__azeile-info { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; font-size: var(--sapFontSmallSize, 0.75rem); }
+.portal-vs__azeile-letzte { font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) {
+  .portal-vs__aufg-raster { grid-template-columns: minmax(0, 1fr); }
+  .portal-vs__aufg-seite { padding-left: 0; border-left: 0; border-top: 1px solid var(--sapList_BorderColor); padding-top: 0.75rem; }
+}
+/* schmale Detailspalte neben der Liste: einspaltig wie auf dem Tablet */
+.portal-vs__aufg { container-type: inline-size; }
+@container (max-width: 44rem) {
+  .portal-vs__aufg-raster { grid-template-columns: minmax(0, 1fr); }
+  .portal-vs__aufg-seite { padding-left: 0; border-left: 0; border-top: 1px solid var(--sapList_BorderColor); padding-top: 0.75rem; }
+}

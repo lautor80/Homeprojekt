@@ -24,7 +24,9 @@ import { FormatText } from './FormatText';
 import { ThemaDialog, ThemenParkplatz } from './Themen';
 import { SchritteTabelle } from './SchritteTabelle';
 import './vorstand.css';
-import { DIALOG_BREITE } from '@core/geraet';
+import { BREITE, DIALOG_BREITE, useKlein } from '@core/geraet';
+import { MasterDetail } from '@core/components/MasterDetail';
+import { AufgabeDialog, AufgabePanel } from './AufgabeDetail';
 
 /**
  * Vorstandssitzungen: Übersicht der Sitzungen (Protokolle), Themenparkplatz, Beschlussregister und Aufgaben aus allen Sitzungen.
@@ -44,6 +46,8 @@ export function Vorstand() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Reiter) || 'sitzungen';
+  // Aufgaben-Ansicht (Issue 643): ?tab=aufgaben&schritt=<id> – am Rechner neben der Liste, auf dem Handy als Dialog
+  const aufgabe = tab === 'aufgaben' ? Number(params.get('schritt')) || null : null;
   const [jahr, setJahr] = useState<number | null>(null);
   const [suche, setSuche] = useState('');
   const [d, setD] = useState<Uebersicht | null>(null);
@@ -89,10 +93,22 @@ export function Vorstand() {
   // „Meine“ wirkt nur, wenn der Benutzer einem Mitglied zugeordnet ist
   const meineFilter = nurMeine && !!ich;
   const meineSchritte = schritte && meineFilter ? schritte.filter((s) => s.adrnr === ich!.adrnr) : schritte;
+  // Absprung (Arbeitsvorrat, E-Mail) auf die Aufgabe eines anderen: „Alle“ zeigen, damit sie in der Liste steht
+  useEffect(() => {
+    if (aufgabe && schritte && meineFilter && schritte.some((s) => s.id === aufgabe && s.adrnr !== ich!.adrnr)) setNurMeine(false);
+  }, [aufgabe, schritte, meineFilter, ich]);
+  // Reihenfolge wie in der Tabelle (nach Thema gruppiert) – zum Blättern
+  const aufgabenIds = (meineSchritte ?? []).map((s, i) => ({ s, i })).sort((a, b) => a.s.thema_titel.localeCompare(b.s.thema_titel, 'de') || a.i - b.i).map((x) => x.s.id);
   const meineAufgaben = aufgaben && meineFilter ? aufgaben.filter((a) => istMeine(a.verantwortlich, ich!)) : aufgaben;
   useEffect(() => { if (tab === 'aufgaben') aufgabenLaden(); }, [tab, aufgabenLaden]);
 
-  const setTab = (t: string) => { const p = new URLSearchParams(params); p.set('tab', t); setParams(p, { replace: true }); };
+  const setTab = (t: string) => { const p = new URLSearchParams(params); p.set('tab', t); p.delete('schritt'); setParams(p, { replace: true }); };
+  const aufgabeWaehlen = (id: number | null) => {
+    const p = new URLSearchParams(params);
+    if (id) p.set('schritt', String(id)); else p.delete('schritt');
+    setParams(p, { replace: true });
+  };
+  const schmal = useKlein(BREITE.tabletQuer);
 
   const naechste = d?.kennzahlen.naechste ?? null;
 
@@ -210,7 +226,14 @@ export function Vorstand() {
             <Tab data-key="aufgaben" text={`Aufgaben (${offeneAufgaben} offen)`} icon="task" selected={tab === 'aufgaben'}>
               <Section flush plain>
                 <h3 className="portal-vs__zwischen">Aus dem Themenparkplatz (Checklistenschritte)</h3>
-                {!meineSchritte ? <BusyIndicator active /> : <SchritteTabelle schritte={meineSchritte} pflege={d.pflege} onThema={setThema} onGeaendert={() => { aufgabenLaden(); laden(); }} onFehler={setError} />}
+                {!meineSchritte ? <BusyIndicator active /> : aufgabe && !schmal ? (
+                  <MasterDetail masterWidth="24rem"
+                                master={<SchritteTabelle schritte={meineSchritte} pflege={d.pflege} aktiv={aufgabe} kompakt onAuswahl={aufgabeWaehlen} onThema={setThema} onGeaendert={() => { aufgabenLaden(); laden(); }} onFehler={setError} />}
+                                detail={<AufgabePanel schrittId={aufgabe} quelle="vorstand" ids={aufgabenIds} onWechsel={aufgabeWaehlen} onClose={() => aufgabeWaehlen(null)}
+                                                      onGeaendert={() => { aufgabenLaden(); laden(); }} onThema={setThema} />} />
+                ) : <SchritteTabelle schritte={meineSchritte} pflege={d.pflege} onAuswahl={aufgabeWaehlen} onThema={setThema} onGeaendert={() => { aufgabenLaden(); laden(); }} onFehler={setError} />}
+                {aufgabe && schmal && <AufgabeDialog schrittId={aufgabe} quelle="vorstand" ids={aufgabenIds} onWechsel={aufgabeWaehlen} onClose={() => aufgabeWaehlen(null)}
+                                                     onGeaendert={() => { aufgabenLaden(); laden(); }} onThema={(id) => { aufgabeWaehlen(null); setThema(id); }} />}
                 <h3 className="portal-vs__zwischen">Aus Protokollen</h3>
                 {!meineAufgaben ? <BusyIndicator active /> : <ResponsiveTable columns={aSpalten} data={meineAufgaben} noDataText={meineFilter ? 'Keine eigenen Aufgaben.' : 'Keine Aufgaben.'}
                                                                          groupable visibleRows={Math.min(Math.max(meineAufgaben.length, 3), 25)} />}
