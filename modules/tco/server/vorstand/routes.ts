@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { dateityp } from '../../../../server/src/lib/dateityp.js';
-import { DB, vereinLesen } from '../verein.js';
+import { DB, paperless, plAktiv, vereinLesen } from '../verein.js';
 import {
   aufgabeErledigt, aufgabenLesen, beschluesseLesen, cfgLesen, cfgSpeichern, eintragAendern, eintragAnlegen,
   eintragLoeschen, eventSetzen, eventsZurAuswahl, gastAnlegen, P_VS, rueckmeldungenUebernehmen, sitzungAendern, sitzungAnlegen,
@@ -347,9 +347,38 @@ export async function vorstandRoutes(app: FastifyInstance) {
 
   app.get('/vorstand/sitzungen/:id/anlagen/:aid', lesen, async (req, reply) => {
     const p = z.object({ id: nr, aid: nr }).parse(req.params);
-    const [a] = await DB.unsafe(`select ${DATEI_SPALTEN} from tco.vs_anlagen where id = $1 and sitzung_id = $2`, [p.aid, p.id]);
+    const [a] = await DB.unsafe(`select ${DATEI_SPALTEN}, art from tco.vs_anlagen where id = $1 and sitzung_id = $2`, [p.aid, p.id]);
     if (!a) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
-    return anlageSenden(reply, dateiAus(a));
+    // abgelegtes Protokoll: immer die jüngste Version
+    return anlageSenden(reply, { ...dateiAus(a), ...(a.art === 'PROTOKOLL' ? { version: 'NEUESTE' as const } : {}) });
+  });
+
+  /** Versionen des abgelegten Protokolls (Issue 666) – jüngste zuerst; nur für die Verknüpfung „Protokoll“ */
+  app.get('/vorstand/sitzungen/:id/anlagen/:aid/versionen', lesen, async (req) => {
+    const p = z.object({ id: nr, aid: nr }).parse(req.params);
+    const [a] = await DB`select paperless_id, art from tco.vs_anlagen where id = ${p.aid} and sitzung_id = ${p.id}`;
+    if (!a) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
+    if (a.art !== 'PROTOKOLL' || !a.paperless_id) return { versionen: [] };
+    const v = await vereinLesen();
+    if (!plAktiv(v)) return { versionen: [], fehler: 'Paperless ist nicht eingerichtet.' };
+    try {
+      const liste = await paperless(v).versionen(Number(a.paperless_id));
+      return { versionen: liste.map((x, i) => ({ id: x.id, label: x.label, added: x.added, nr: i + 1 })).reverse() };
+    } catch (e) {
+      return { versionen: [], fehler: `Die Versionen konnten nicht aus Paperless gelesen werden: ${(e as Error).message}` };
+    }
+  });
+
+  /** eine bestimmte Version des abgelegten Protokolls öffnen – nur Versionen dieses Dokuments */
+  app.get('/vorstand/sitzungen/:id/anlagen/:aid/versionen/:vid', lesen, async (req, reply) => {
+    const p = z.object({ id: nr, aid: nr, vid: nr }).parse(req.params);
+    const [a] = await DB.unsafe(`select ${DATEI_SPALTEN}, art from tco.vs_anlagen where id = $1 and sitzung_id = $2`, [p.aid, p.id]);
+    if (!a || a.art !== 'PROTOKOLL' || !a.paperless_id) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
+    const v = await vereinLesen();
+    if (!plAktiv(v)) throw new BusinessError('Paperless ist nicht eingerichtet (Administration → Schnittstellen).');
+    const ids = (await paperless(v).versionen(Number(a.paperless_id))).map((x) => x.id);
+    if (!ids.includes(p.vid)) throw new BusinessError('Diese Version gehört nicht zum Protokoll.', 404);
+    return anlageSenden(reply, { ...dateiAus(a), version: p.vid });
   });
 
   app.delete('/vorstand/sitzungen/:id/anlagen/:aid', pflege, async (req) => {

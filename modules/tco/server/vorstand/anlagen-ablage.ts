@@ -43,7 +43,11 @@ export function paperlessNimmt(mime: string): boolean {
 /** Wartezeit bis zum nächsten Versuch: 5 Minuten, dann doppelt so lang, höchstens 24 Stunden */
 export const wartezeitMinuten = (versuch: number) => Math.min(5 * 2 ** Math.max(0, versuch - 1), 24 * 60);
 
-export interface AnlageDatei { dateiname: string; mime: string; inhalt: Uint8Array | null; paperless_id: number | null }
+export interface AnlageDatei {
+  dateiname: string; mime: string; inhalt: Uint8Array | null; paperless_id: number | null;
+  /** Paperless-Dokument mit Versionen (abgelegtes Protokoll): die jüngste Version öffnen bzw. genau diese Version (id) */
+  version?: 'NEUESTE' | number;
+}
 
 /** Inhalt einer Anlage: noch im Portal oder als Original aus Paperless */
 export async function anlageInhalt(a: AnlageDatei, v?: Verein): Promise<Buffer> {
@@ -52,7 +56,9 @@ export async function anlageInhalt(a: AnlageDatei, v?: Verein): Promise<Buffer> 
   const ver = v ?? await vereinLesen();
   if (!plAktiv(ver)) throw new BusinessError('Die Datei liegt in Paperless, Paperless ist aber nicht eingerichtet (Administration → Schnittstellen).');
   try {
-    return (await paperless(ver).download(a.paperless_id, true)).data;
+    const pl = paperless(ver);
+    const id = a.version === 'NEUESTE' ? await pl.neuesteVersion(a.paperless_id) : typeof a.version === 'number' ? a.version : a.paperless_id;
+    return (await pl.download(id, true)).data;
   } catch (e) {
     if (e instanceof PaperlessError && e.status === 404) throw new BusinessError(`„${a.dateiname}“ gibt es in Paperless nicht mehr (Dokument ${a.paperless_id}).`, 404);
     throw new BusinessError(`„${a.dateiname}“ konnte nicht aus Paperless geladen werden: ${(e as Error).message}`, 502);

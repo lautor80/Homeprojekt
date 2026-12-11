@@ -55,6 +55,10 @@ const server = http.createServer((req, res) => {
     }
     if (/^\/api\/(correspondents|document_types|storage_paths|tags)\/$/.test(u) && req.method === 'POST') return send(201, { id: 50 + mock.next++, name: JSON.parse(body).name });
     if ((m = /^\/api\/documents\/(\d+)\/notes\/$/.exec(u))) return send(200, []);
+    if ((m = /^\/api\/documents\/(\d+)\/download\//.exec(u))) {
+      res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="v${m[1]}.pdf"` });
+      return res.end(`%PDF-v${m[1]}`);
+    }
     if ((m = /^\/api\/documents\/(\d+)\/$/.exec(u))) {
       const id = Number(m[1]);
       const d = mock.docs.get(id);
@@ -222,4 +226,39 @@ test('Freigabe legt das Protokoll in Paperless ab; erneute Freigabe = neue Versi
   r = await admin('GET', `${V}/sitzungen/${sitzung}/pdf`);
   assert.equal(r.status, 200);
   assert.equal(r.raw.subarray(0, 4).toString(), '%PDF');
+});
+
+test('Abgelegtes Protokoll als Verknüpfung in den Anlagen (Issue 666): eine Verknüpfung, jüngste Version, ältere aufklappbar', async () => {
+  const [k] = await sql`select paperless_id from tco.vs_sitzungen where id = ${sitzung}`;
+  const id = Number(k.paperless_id);
+  const versionen = [...mock.docs.get(id)!.versions];
+  assert.ok(versionen.length >= 2, 'Freigabe, erneute Freigabe und erneutes Ablegen');
+  const s = (await admin('GET', `${V}/sitzungen/${sitzung}`)).body;
+  const prot = s.anlagen.filter((a: { art: string | null }) => a.art === 'PROTOKOLL');
+  assert.equal(prot.length, 1, 'genau eine Verknüpfung, auch nach mehreren Versionen');
+  assert.deepEqual([prot[0].dateiname, prot[0].paperless_id, prot[0].top_id, prot[0].mime], ['Protokoll VS 2026/01.pdf', id, null, 'application/pdf']);
+  const aid = prot[0].id as number;
+  // Öffnen: jüngste Version
+  let r = await admin('GET', `${V}/sitzungen/${sitzung}/anlagen/${aid}`);
+  assert.equal(r.status, 200);
+  assert.equal(r.raw.toString(), `%PDF-v${versionen[versionen.length - 1]}`);
+  // Versionen: jüngste zuerst, einzeln zu öffnen; fremde Dokumente nicht
+  r = await admin('GET', `${V}/sitzungen/${sitzung}/anlagen/${aid}/versionen`);
+  assert.deepEqual(r.body.versionen.map((v: { id: number }) => v.id), [id, ...versionen].reverse());
+  assert.equal(r.body.versionen.at(-1).nr, 1);
+  r = await admin('GET', `${V}/sitzungen/${sitzung}/anlagen/${aid}/versionen/${id}`);
+  assert.equal(r.raw.toString(), `%PDF-v${id}`);
+  assert.equal((await admin('GET', `${V}/sitzungen/${sitzung}/anlagen/${aid}/versionen/99999`)).status, 404);
+  // nach Rücknahme der Freigabe: Verknüpfung bleibt, lässt sich nicht löschen
+  assert.equal((await admin('POST', `${V}/sitzungen/${sitzung}/status`, { status: 'ENTWURF', grund: 'Prüfung' })).status, 200);
+  r = await admin('DELETE', `${V}/sitzungen/${sitzung}/anlagen/${aid}`);
+  assert.equal(r.status, 409, JSON.stringify(r.body));
+  // erneut freigeben: weiterhin genau eine Verknüpfung, eine Version mehr
+  assert.equal((await admin('POST', `${V}/sitzungen/${sitzung}/status`, { status: 'FREIGEGEBEN' })).status, 200);
+  const [n] = await sql`select count(*)::int as n from tco.vs_anlagen where sitzung_id = ${sitzung} and art = 'PROTOKOLL'`;
+  assert.equal(n.n, 1);
+  assert.equal(mock.docs.get(id)!.versions.length, versionen.length + 1);
+  // das Protokoll-PDF führt sich nicht selbst als Anlage
+  r = await admin('GET', `${V}/sitzungen/${sitzung}/pdf`);
+  assert.doesNotMatch(r.raw.toString('latin1'), /Protokoll VS 2026\/01\.pdf/);
 });

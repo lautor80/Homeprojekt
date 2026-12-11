@@ -16,7 +16,24 @@ import { signaturenLesen } from './signatur.js';
  * Die Ablage läuft nach der Freigabe außerhalb ihrer Transaktion: Ist Paperless nicht erreichbar, bleibt das Protokoll freigegeben,
  * der Fehler steht an der Sitzung (paperless_fehler) und „Erneut ablegen“ holt es nach. Wurde das Protokoll schon einmal abgelegt
  * (Freigabe zurückgenommen und erneut erteilt), wird das PDF eine neue Version desselben Dokuments.
+ *
+ * Issue 666: Das abgelegte Protokoll steht als Verknüpfung in den Anlagen der Sitzung (tco.vs_anlagen, art = 'PROTOKOLL',
+ * je Sitzung genau eine). Eine neue Version ändert die Verknüpfung nicht – Öffnen zeigt die jüngste Version, die älteren
+ * sind über die Versionen erreichbar. Entsteht ein neues Dokument (z. B. das alte wurde in Paperless gelöscht), zeigt die
+ * Verknüpfung danach auf dieses.
  */
+
+/** Dateiname der Protokoll-Verknüpfung, z. B. „Protokoll VS 2026/06.pdf“ */
+export const protokollDateiname = (nr: string) => `Protokoll ${nr}.pdf`;
+
+/** Verknüpfung „Protokoll“ in den Anlagen der Sitzung anlegen bzw. auf das Paperless-Dokument nachführen */
+export async function protokollVerknuepfen(db: Db, sitzungId: number, paperlessId: number, nr: string, groesse: number, wer: string): Promise<void> {
+  await db`insert into tco.vs_anlagen (sitzung_id, top_id, dateiname, mime, groesse, paperless_id, art, erstellt_von)
+           values (${sitzungId}, null, ${protokollDateiname(nr)}, 'application/pdf', ${groesse}, ${paperlessId}, 'PROTOKOLL', ${wer})
+           on conflict (sitzung_id) where art = 'PROTOKOLL'
+           do update set paperless_id = excluded.paperless_id, dateiname = excluded.dateiname, groesse = excluded.groesse,
+                         ablage_fehler = null, ablage_am = now()`;
+}
 
 /** Korrespondent für Paperless: Mitglied des Benutzers als „Nachname Vorname“, sonst der Anzeigename */
 export async function korrespondentVon(db: Db, userId: string | null | undefined, anzeige: string): Promise<string> {
@@ -55,7 +72,10 @@ export async function protokollAblegen(sitzungId: number, benutzer: string): Pro
         benutzer,
         // Paperless braucht länger: Dokumentnummer im Hintergrund nachtragen
         nachlauf: {
-          fertig: async (n) => { await DB`update tco.vs_sitzungen set paperless_id = ${n.id}, paperless_am = now(), paperless_fehler = null where id = ${sitzungId}`; },
+          fertig: async (n) => {
+            await DB`update tco.vs_sitzungen set paperless_id = ${n.id}, paperless_am = now(), paperless_fehler = null where id = ${sitzungId}`;
+            await protokollVerknuepfen(DB, sitzungId, n.id, s.nr, pdf.length, benutzer);
+          },
           fehler: (e) => { void DB`update tco.vs_sitzungen set paperless_fehler = ${(e as Error).message.slice(0, 500)} where id = ${sitzungId}`.catch(() => undefined); },
         },
       });
@@ -64,6 +84,7 @@ export async function protokollAblegen(sitzungId: number, benutzer: string): Pro
     }
     await DB`update tco.vs_sitzungen set paperless_id = coalesce(${id}, paperless_id), paperless_am = case when ${id}::int is null then paperless_am else now() end,
                paperless_fehler = null where id = ${sitzungId}`;
+    if (id) await protokollVerknuepfen(DB, sitzungId, id, s.nr, pdf.length, benutzer);
     const nr = id ? ` (DOKID ${String(id).padStart(6, '0')})` : '';
     return {
       id, ok: true, warnungen,
