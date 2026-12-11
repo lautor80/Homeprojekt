@@ -12,7 +12,7 @@ import { activeModules } from '../modules.js';
 import { laufend as laufendJob, lesen as jobLesen, sicht } from '../backup-job.js';
 import { cfgLesen, cfgPruefen, naechsterVersuch, exportStarten, sicherungStarten, verbindungTesten, type ExportCfg } from '../backup-export.js';
 import {
-  aktiveSchemas, datei, dateipfad, dumps, dumpVerzeichnis, entpacken, istVerschluesselt, kurzinfo, liste, ordner, pruefen, ruecksichern, sichern, speichern, uebersicht,
+  aktiveSchemas, datei, dateipfad, dokumentStaende, dumps, dumpVerzeichnis, entpacken, istVerschluesselt, kurzinfo, liste, ordner, pruefen, ruecksichern, sichern, speichern, uebersicht,
 } from '../backup.js';
 
 /** Sicherung und Rücksicherung (Administration → System → Sicherung) */
@@ -36,9 +36,9 @@ export async function backupRoutes(app: FastifyInstance) {
   app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer', bodyLimit: 1024 * 1024 * 1024 }, (_req, body, done) => done(null, body));
 
   app.get('/api/backup', erstellen, async () => {
-    const [u, l, d] = await Promise.all([uebersicht(), liste(), dumps()]);
+    const [u, l, d, dok] = await Promise.all([uebersicht(), liste(), dumps(), dokumentStaende()]);
     const [letzte] = await sql`select value from core.settings where key = 'backup.letzte_ruecksicherung'`;
-    return { ...u, ...l, nacht: d, letzteRuecksicherung: letzte?.value ?? null, laufend: (() => { const j = laufendJob(); return j ? sicht(j) : null; })() };
+    return { ...u, ...l, nacht: d, dokumente: dok, letzteRuecksicherung: letzte?.value ?? null, laufend: (() => { const j = laufendJob(); return j ? sicht(j) : null; })() };
   });
 
   app.post('/api/backup', erstellen, async (req) => {

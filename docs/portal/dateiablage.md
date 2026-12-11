@@ -75,9 +75,10 @@ Vorgabe: Das Portal speichert an Aufgabe, Thema, Sitzung bzw. Tagesordnungspunkt
 
 ## Sicherung (gehört zu beiden Stufen)
 
-Das Backup des Stacks (`backup/backup.sh`) sichert heute die Portal- und die Paperless-**Datenbank**, aber nicht die
-Paperless-Dokumente (`PAPERLESS_PFAD/media`) und künftig nicht den Dateiordner. Beides muss in die nächtliche Sicherung
-und in die Sicherungsüberwachung, sonst sind Dateien nach dem Umzug schlechter gesichert als heute.
+Das Backup des Stacks (`backup/backup.sh`) sichert die Portal- und die Paperless-**Datenbank** und seit 11.12.2026 auch die
+**Paperless-Dokumente** (`media/documents`) als Tagesstände mit Hardlinks unter `paperless_dokumente/<datum>` (Issue 639, erster
+Schritt). Sichtbar unter Administration → Sicherung, Überwachung im Arbeitsvorrat; Rücksicherung siehe README. Offen: der
+Dateiordner aus Stufe 2 muss ebenso in die Sicherung.
 
 ## Offen
 

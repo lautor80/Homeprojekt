@@ -72,7 +72,7 @@ baut und startet alle Container und gibt die Adresse aus. Beim ersten Aufruf im 
 | `gotenberg` | PDF-Erzeugung |
 | `backup` | täglicher `pg_dump` nach `./data/backups`, Rotation nach `BACKUP_KEEP_DAYS` |
 | `caddy` | optional (`PORTAL_DOMAIN` gesetzt): HTTPS mit automatischem Zertifikat |
-| `paperless`, `paperless-db`, `paperless-redis`, `paperless-tika` | optional (Profil `paperless`): Paperless-ngx mit eigener Datenbank, Port `PAPERLESS_PORT` (8000); die Paperless-Datenbank sichert der `backup`-Container mit (`paperless_<datum>.dump`) |
+| `paperless`, `paperless-db`, `paperless-redis`, `paperless-tika` | optional (Profil `paperless`): Paperless-ngx mit eigener Datenbank, Port `PAPERLESS_PORT` (8000); die Paperless-Datenbank sichert der `backup`-Container mit (`paperless_<datum>.dump`), die Dokumente (`media/documents`) als Tagesstand unter `paperless_dokumente/<datum>` |
 | `n8n` | optional (Profil `n8n`): n8n für Mailversand und Importe, Port `N8N_PORT` (5678); Workflows in [`docs/n8n`](docs/n8n) |
 
 **Ablageorte** stehen in der `.env` und werden beim Installieren abgefragt, bei `./update.sh` in ältere
@@ -145,6 +145,28 @@ Start automatisch migriert. Daten und Backups liegen in den Volumes `portal_db`,
 # älter als ein Tag – sofort wiederholt (abgebrochen/sofortNachAbbruch in server/src/backup-export.ts).
 docker compose exec backup sh /backup.sh now  # Backup sofort
 docker compose logs -f app                    # Log ansehen
+```
+
+#### Paperless-Dokumente sichern und zurückspielen
+
+Der `backup`-Container sichert nachts neben der Paperless-Datenbank auch die Dokumente selbst (Ordner `media/documents`:
+Originale, Archiv-PDFs, Vorschaubilder). Jeder Lauf legt im Sicherungsordner einen vollständigen Tagesstand
+`paperless_dokumente/<JJJJ-MM-TT_hhmmss>` an; unveränderte Dateien sind Hardlinks auf den Vortag und belegen nur einmal
+Platz. Aufbewahrung wie bei den Datenbank-Sicherungen (`BACKUP_KEEP_DAYS`), der jüngste Stand bleibt immer. Kann das
+Sicherungsziel keine Hardlinks (manche Netzlaufwerke), wird ein einziger Stand fortgeschrieben (Hinweis im Protokoll).
+Die Stände stehen unter *Administration → System → Sicherung*; bleibt die Sicherung aus oder wird nur die Datenbank
+gesichert (z. B. Portainer-Stack nach dem Update nicht neu bereitgestellt), meldet es der Arbeitsvorrat.
+
+Zurückspielen (Datenbank und Dokumente vom selben Lauf verwenden):
+
+```bash
+docker compose stop paperless
+# 1. Dokumente: Stand in den Paperless-Ordner media/documents kopieren (vorher den alten Inhalt beiseitelegen)
+cp -a data/backups/paperless_dokumente/<datum>/. data/paperless/media/documents/
+# 2. Datenbank: paperless_<datum>.dump einspielen
+docker compose exec -T paperless-db pg_restore --clean --if-exists -U paperless -d paperless < data/backups/paperless_<datum>.dump
+docker compose start paperless
+docker compose exec paperless document_index reindex   # Suchindex neu aufbauen
 ```
 
 ## Entwicklung

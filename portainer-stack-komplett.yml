@@ -90,10 +90,53 @@ services:
       TZ: Europe/Berlin
     volumes:
       - ${BACKUP_PFAD:-portal_backups}:/backups
+      # Paperless-Dokumente schreibgeschützt: werden als Tagesstand nach /backups/paperless_dokumente gesichert
+      - paperless_media:/paperless-media:ro
     entrypoint:
       - sh
       - -c
       - |
+        # gleiche Funktion wie in backup/backup.sh (Test backup_skript prüft die Übereinstimmung)
+        DIR=/backups; KEEP=$${BACKUP_KEEP_DAYS}; MEDIA=/paperless-media
+        sichere_dokumente() {
+          [ -d "$$MEDIA/documents" ] || return 0
+          ziel="$$DIR/paperless_dokumente"; neu="$$ziel/$$1"; tmp="$$neu.tmp"
+          mkdir -p "$$ziel"; rm -rf "$$ziel"/*.tmp
+          vor=$$(ls -1d "$$ziel"/20* 2>/dev/null | tail -1); spiegel=""
+          if [ -z "$$vor" ]; then mkdir -p "$$tmp"
+          elif ! cp -al "$$vor" "$$tmp" 2>/dev/null; then
+            rm -rf "$$tmp"; echo "Hinweis: Sicherungsziel kann keine Hardlinks – Paperless-Dokumente werden als ein Stand fortgeschrieben"
+            mv "$$vor" "$$tmp" && spiegel=$$vor
+          fi
+          # Dateien, die es in Paperless nicht mehr gibt, entfallen auch im neuen Stand (der Vortag behält sie)
+          (cd "$$tmp" && find . -type f ! -name .stand) | while IFS= read -r f; do
+            [ -e "$$MEDIA/documents/$$f" ] || rm -f "$$tmp/$$f"
+          done
+          # neue und geänderte Dateien (Größe oder Zeitstempel) kopieren; vorher den Hardlink lösen, damit der Vortag unverändert bleibt
+          if (cd "$$MEDIA/documents" && find . -type f) | while IFS= read -r f; do
+               if [ ! -e "$$tmp/$$f" ] || [ "$$(stat -c '%s %Y' "$$MEDIA/documents/$$f")" != "$$(stat -c '%s %Y' "$$tmp/$$f")" ]; then
+                 mkdir -p "$$(dirname "$$tmp/$$f")" && rm -f "$$tmp/$$f" && cp -p "$$MEDIA/documents/$$f" "$$tmp/$$f" || exit 1
+               fi
+             done
+          then
+            n=$$( (cd "$$tmp" && find . -type f ! -name .stand) | wc -l | tr -d ' ')
+            rm -f "$$tmp/.stand"   # Hardlink auf den Vortag lösen
+            printf 'dateien=%s\ngroesse=%s\n' "$$n" "$$(du -sk "$$tmp" | cut -f1)" > "$$tmp/.stand"
+            mv "$$tmp" "$$neu"
+            echo "$$(date '+%F %T') Paperless-Dokumente gesichert: paperless_dokumente/$$1 ($$n Dateien)"
+            # Aufbewahrung wie bei den Datenbank-Sicherungen; der jüngste Stand bleibt immer
+            grenze=$$(date -d "@$$(( $$(date +%s) - KEEP * 86400 ))" +%Y%m%d)
+            for d in "$$ziel"/20*; do
+              [ "$$d" = "$$neu" ] && continue
+              [ "$$(basename "$$d" | cut -c1-10 | tr -d -)" -lt "$$grenze" ] && rm -rf "$$d" && echo "gelöscht: $$d"
+            done
+            return 0
+          fi
+          # fortgeschriebener Stand: nicht verwerfen, sondern unter altem Namen zurücklegen (beim nächsten Lauf wird ergänzt)
+          if [ -n "$$spiegel" ]; then mv "$$tmp" "$$spiegel"; else rm -rf "$$tmp"; fi
+          echo "$$(date '+%F %T') Sicherung der Paperless-Dokumente FEHLGESCHLAGEN"
+          return 1
+        }
         echo "Backup-Dienst aktiv: täglich um $${BACKUP_TIME}, Aufbewahrung $${BACKUP_KEEP_DAYS} Tage"
         last=""
         while true; do
@@ -108,6 +151,7 @@ services:
             fi
             p="/backups/paperless_$$(date +%Y-%m-%d_%H%M%S).dump"
             if PGPASSWORD="$${PAPERLESS_DB_PASSWORD}" pg_dump -Fc -h paperless-db -U paperless -d paperless -f "$$p.tmp" && pg_restore --list "$$p.tmp" >/dev/null 2>&1 && mv "$$p.tmp" "$$p"; then echo "Paperless-Backup erstellt: $$p"; else rm -f "$$p.tmp"; echo "Paperless-Backup FEHLGESCHLAGEN"; fi
+            sichere_dokumente "$$(basename "$$f" .dump | cut -d_ -f2-)" || ok=0
             if [ "$$ok" = 1 ]; then find /backups -name '*.dump' -type f -mtime +"$${BACKUP_KEEP_DAYS}" -print -delete; fi
             last="$$(date +%F)"
           fi

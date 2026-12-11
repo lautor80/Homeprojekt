@@ -14,7 +14,7 @@ import { can } from '../auth.js';
 import { sql } from '../db.js';
 import { activeModules } from '../modules.js';
 import { EXPORT_JOB, dumpVeraltet, exportHinweis } from '../backup-export.js';
-import { dumps } from '../backup.js';
+import { dokumentStaende, dumps } from '../backup.js';
 import { HINWEIS_GESEHEN, hinweisAufgaben, hinweisGesehen } from './hinweise.js';
 
 export interface Aufgabe {
@@ -48,6 +48,22 @@ export interface Aufgabe {
 
 export interface AufgabenGruppe { modul: string; name: string; aufgaben: Aufgabe[] }
 
+/**
+ * Hinweis zur Sicherung der Paperless-Dokumente: jüngster Tagesstand älter als 36 Stunden, oder die Paperless-Datenbank wird
+ * nachts gesichert, Dokumente aber nicht (Ordner im Backup-Dienst nicht eingebunden, z. B. Portainer-Stack nicht aktualisiert).
+ */
+export function dokumenteHinweis(juengsterStand: string | undefined, paperlessDump: string | undefined, jetzt = Date.now()): { titel: string; text: string; datum: string } | null {
+  if (juengsterStand && dumpVeraltet(juengsterStand, jetzt)) {
+    return { titel: 'Sicherung der Paperless-Dokumente ist ausgeblieben', datum: juengsterStand.slice(0, 10),
+      text: `Der jüngste Stand der Paperless-Dokumente (${juengsterStand.slice(0, 10)}) ist älter als 36 Stunden – das Protokoll des Containers „backup“ nennt den Grund.` };
+  }
+  if (!juengsterStand && paperlessDump && !dumpVeraltet(paperlessDump, jetzt)) {
+    return { titel: 'Paperless-Dokumente werden nicht gesichert', datum: paperlessDump.slice(0, 10),
+      text: 'Die Paperless-Datenbank wird nachts gesichert, die Dokumente selbst nicht. Den Backup-Dienst mit der aktuellen Stack-Datei neu bereitstellen (Ordner media wird eingebunden).' };
+  }
+  return null;
+}
+
 /** Einträge der Administration */
 export async function kernAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
   const out: Aufgabe[] = [];
@@ -61,7 +77,8 @@ export async function kernAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
     const h = b ? exportHinweis({ aktiv: !!b.aktiv, letzter_fehler: !!b.letzter_fehler, veraltet: !!b.veraltet, letzte_meldung: b.letzte_meldung, jobEingeplant: !!b.job, erfolg: b.erfolg }) : null;
     if (h) out.push({ key: 'BACKUP_EXPORT', bereich: 'Administration', icon: 'cloud', state: 'Negative', titel: h.titel, text: h.text, datum: b.lauf, pfad: h.pfad });
     // nächtliche Datenbank-Sicherung (pg_dump im Container „backup“): es gab schon Sicherungen, die jüngste ist aber älter als 36 Stunden
-    const [juengste] = await dumps();
+    const alleDumps = await dumps();
+    const [juengste] = alleDumps;
     if (dumpVeraltet(juengste?.geaendert)) {
       out.push({
         key: 'BACKUP_NACHT', bereich: 'Administration', icon: 'history', state: 'Negative', titel: 'Nächtliche Datenbank-Sicherung ist ausgeblieben',
@@ -69,6 +86,11 @@ export async function kernAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
         datum: juengste.geaendert.slice(0, 10), pfad: '/admin/sicherung',
       });
     }
+    // Paperless-Dokumente (Tagesstände im Sicherungsordner): ausgeblieben, oder Paperless-Datenbank wird gesichert, die Dokumente nicht
+    const [dok] = await dokumentStaende();
+    const paperlessDb = alleDumps.find((x) => x.name.startsWith('paperless_'));
+    const hd = dokumenteHinweis(dok?.zeit, paperlessDb?.geaendert);
+    if (hd) out.push({ key: 'BACKUP_DOKUMENTE', bereich: 'Administration', icon: 'documents', state: 'Negative', titel: hd.titel, text: hd.text, datum: hd.datum, pfad: '/admin/sicherung' });
   }
   // gemeldete Ereignisse des Kerns (V1), z. B. Störungen der Schnittstellen
   out.push(...await hinweisAufgaben(req, 'core'));

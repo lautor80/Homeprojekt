@@ -84,6 +84,8 @@ services:
     volumes:
       - ./backup/backup.sh:/backup.sh:ro
       - ${BACKUP_PFAD:-./data/backups}:/backups
+      # Paperless-Dokumente (nur bei Profil paperless gefüllt) schreibgeschützt: Tagesstände in BACKUP_PFAD/paperless_dokumente
+      - ${PAPERLESS_ABLAGE_PFAD:-${PAPERLESS_PFAD:-./data/paperless}}/media:/paperless-media:ro
     entrypoint: ["sh", "/backup.sh", "loop"]
 
   # Optional: HTTPS mit automatischem Let's-Encrypt-Zertifikat

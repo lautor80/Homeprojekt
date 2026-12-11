@@ -351,6 +351,24 @@ export async function dumps() {
   return out.sort((a, b) => b.geaendert.localeCompare(a.geaendert));
 }
 
+/**
+ * Tagesstände der Paperless-Dokumente (backup.sh, sichere_dokumente): Ordner paperless_dokumente/<JJJJ-MM-TT_hhmmss> im
+ * Sicherungsordner, je Stand eine Datei .stand mit Anzahl und Größe (KB). Jüngster zuerst.
+ */
+export async function dokumentStaende(dir = dumpVerzeichnis()) {
+  const basis = path.join(dir, 'paperless_dokumente');
+  const namen = (await fs.readdir(basis).catch(() => [] as string[])).filter((n) => /^\d{4}-\d{2}-\d{2}_\d{6}$/.test(n)).sort().reverse();
+  const out: { name: string; zeit: string; dateien: number | null; groesse: number | null }[] = [];
+  for (const name of namen) {
+    const st = await fs.readFile(path.join(basis, name, '.stand'), 'utf8').catch(() => '');
+    const wert = (k: string) => { const m = new RegExp(`^${k}=(\\d+)$`, 'm').exec(st); return m ? Number(m[1]) : null; };
+    const kb = wert('groesse');
+    const z = name.replace(/^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})(\d{2})$/, '$1T$2:$3:$4');
+    out.push({ name, zeit: z, dateien: wert('dateien'), groesse: kb === null ? null : kb * 1024 });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Prüfen und Rücksichern
 // ---------------------------------------------------------------------------

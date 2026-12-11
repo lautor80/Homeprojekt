@@ -28,6 +28,8 @@ interface Datei { name: string; groesse: number; geaendert: string; info: Kurz |
 interface Uebersicht {
   datenbank: number; schemas: SchemaInfo[]; pfad: string; dauerhaft: boolean; dateien: Datei[];
   nacht: { name: string; groesse: number; geaendert: string }[];
+  /** Tagesstände der Paperless-Dokumente (Backup-Dienst), jüngster zuerst */
+  dokumente: { name: string; zeit: string; dateien: number | null; groesse: number | null }[];
   letzteRuecksicherung: { zeitpunkt: string; datei: string; schemas: string[]; von: string; sicherheitskopie: string } | null;
   laufend: Job | null;
 }
@@ -273,6 +275,23 @@ export function BackupPage() {
           </>
         ) : <Text className="portal-muted">Keine nächtlichen Sicherungen sichtbar (Ordner nicht eingebunden oder noch keine Sicherung gelaufen).</Text>}
       </Section>
+
+      {!!d?.dokumente.length && (
+        <Section title="Paperless-Dokumente" count={d.dokumente.length}>
+          <div className="portal-bk__nacht">
+            {d.dokumente.slice(0, 14).map((s) => (
+              <div key={s.name} className="portal-row" style={{ justifyContent: 'space-between' }}>
+                <Text>{zeit(s.zeit)}</Text>
+                <Text className="portal-muted">{s.dateien === null ? 'Stand ohne Angaben' : `${s.dateien} Dateien`}{s.groesse === null ? '' : ` · ${mb(s.groesse)}`}</Text>
+              </div>
+            ))}
+          </div>
+          <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
+            Tagesstände des Paperless-Ordners „media/documents“ im Sicherungsordner unter paperless_dokumente. Unveränderte Dateien
+            belegen nur einmal Platz. Zurückspielen: siehe README, Abschnitt Sicherung.
+          </Text>
+        </Section>
+      )}
 
       <ConfirmDialog open={!!weg} danger title="Sicherung löschen" confirmText="Löschen" text={`Sicherung ${weg ?? ''} endgültig löschen?`}
                      onCancel={() => setWeg(null)}

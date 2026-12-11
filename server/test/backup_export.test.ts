@@ -411,6 +411,27 @@ test('Arbeitsvorrat nennt die Ursache: Job nicht eingeplant, Lauf gescheitert, S
   assert.equal(dumpVeraltet('kein Datum', jetzt), false);
 });
 
+test('Paperless-Dokumente: Tagesstände werden gelesen, Hinweis bei Ausbleiben oder fehlender Einbindung', async () => {
+  const { dokumentStaende } = await import('../src/backup.js');
+  const { dokumenteHinweis } = await import('../src/lib/arbeitsvorrat.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-dok-'));
+  assert.deepEqual(await dokumentStaende(dir), [], 'ohne Ordner keine Stände');
+  for (const n of ['2026-12-09_023000', '2026-12-10_023000', '2026-12-10_023000.tmp']) fs.mkdirSync(path.join(dir, 'paperless_dokumente', n), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'paperless_dokumente', '2026-12-10_023000', '.stand'), 'dateien=42\ngroesse=2048\n');
+  const st = await dokumentStaende(dir);
+  assert.deepEqual(st.map((x) => x.name), ['2026-12-10_023000', '2026-12-09_023000'], 'jüngster zuerst, halbe Stände (.tmp) zählen nicht');
+  assert.deepEqual(st[0], { name: '2026-12-10_023000', zeit: '2026-12-10T02:30:00', dateien: 42, groesse: 2048 * 1024 });
+  assert.equal(st[1].dateien, null);
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  const jetzt = Date.parse('2026-12-11T12:00:00');
+  assert.equal(dokumenteHinweis(undefined, undefined, jetzt), null, 'ohne Paperless kein Hinweis');
+  assert.equal(dokumenteHinweis('2026-12-11T02:30:00', '2026-12-11T02:30:00', jetzt), null);
+  assert.match(dokumenteHinweis('2026-12-09T02:30:00', '2026-12-11T02:30:00', jetzt)!.titel, /ausgeblieben/);
+  assert.match(dokumenteHinweis(undefined, '2026-12-11T02:30:00', jetzt)!.titel, /nicht gesichert/);
+  assert.equal(dokumenteHinweis(undefined, '2026-12-01T02:30:00', jetzt), null, 'Paperless längst abgeschaltet: kein Hinweis');
+});
+
 test('Export von Hand, Job nicht eingeplant: hängender Lauf wird beim Start vermerkt, Arbeitsvorrat nennt den Job', async () => {
   const status = async () => (await sql`select letzter_fehler, letzte_meldung from core.backup_export where id = 1`)[0];
   const haengt = () => sql`update core.backup_export set aktiv = true, letzter_fehler = false, letzte_meldung = ${LAEUFT},
