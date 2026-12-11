@@ -16,6 +16,7 @@ import {
   type Anmerkung, type PersonWahl, type Pruefung, type Schritt, type SchrittStatus, type ThemaDetail,
 } from './typen';
 import { DIALOG_BREITE } from '@core/geraet';
+import { AufgabeDialog, AufgabeZaehler } from './AufgabeDetail';
 
 /**
  * Themenparkplatz – Bausteine für Anmerkungen (unveränderlicher Verlauf) und Checklistenschritte (Aufgaben) eines Themas.
@@ -129,7 +130,7 @@ export function AnmerkungenVerlauf({ themaId, anmerkungen, pruefung, schritte, s
             <Button design="Emphasized" icon="paper-plane" disabled={!text.trim() || busy} onClick={absenden}>{bezug ? 'Korrektur sichern' : 'Antworten'}</Button>
           </div>
           <Text className="portal-muted portal-vs__klein">
-            {geteilt ? 'Sichtbar für den Vorstand und – zum Thema allgemein alle, zu einem Schritt nur dessen – Helfer. ' : 'Nur der Vorstand sieht diese Anmerkung. '}
+            {geteilt ? 'Sichtbar für den Vorstand und die Helfer mit Aufgaben in diesem Thema (über den persönlichen Link nur zum eigenen Schritt). ' : 'Nur der Vorstand sieht diese Anmerkung. '}
             Anmerkungen lassen sich nicht ändern oder löschen; Zeitpunkt und Name setzt das Portal.
           </Text>
         </div>
@@ -173,7 +174,7 @@ export function VerantwortlichAnzeige({ s }: { s: Pick<Schritt, 'verantwortlich'
 }
 
 /**
- * Schritte eines Themas mit Status, Verantwortlichem und Termin. pflege: anlegen, ändern, Status, Link kopieren, WhatsApp,
+ * Schritte eines Themas mit Status, Verantwortlichem und Termin; der Titel öffnet die Aufgaben-Ansicht. pflege: anlegen, ändern, Status, Link kopieren, WhatsApp,
  * per E-Mail benachrichtigen, löschen, aus einer Checkliste übernehmen.
  */
 export function SchritteListe({ themaId, schritte, pflege, bis, onGeaendert }: {
@@ -185,7 +186,8 @@ export function SchritteListe({ themaId, schritte, pflege, bis, onGeaendert }: {
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [frage, setFrage] = useState<{ titel: string; text: string; danger?: boolean; tun: () => Promise<unknown> } | null>(null);
-  const [offen, setOffen] = useState<number | null>(null);
+  /** Aufgaben-Ansicht (Issue 643) über dem Thema */
+  const [aufgabe, setAufgabe] = useState<number | null>(null);
 
   async function tun(fn: () => Promise<{ text?: string } | unknown>) {
     setBusy(true); setFehler(null);
@@ -206,22 +208,13 @@ export function SchritteListe({ themaId, schritte, pflege, bis, onGeaendert }: {
               <ObjectStatus state={SCHRITT_STATE[s.status]} inverted>{s.status_text}</ObjectStatus>
             </span>
             <span className="portal-vs__zelle2" style={{ flex: 1, minWidth: '12rem' }}>
-              <Link design={zu ? 'Subtle' : 'Default'} onClick={() => setOffen(offen === s.id ? null : s.id)}>{s.titel}</Link>
+              <Link design={zu ? 'Subtle' : 'Default'} onClick={() => setAufgabe(s.id)}>{s.titel}</Link>
               <span className="portal-muted portal-vs__schritt-info">
                 <VerantwortlichAnzeige s={s} /> · <TerminAnzeige s={s} />
                 {s.beschluss && <> · Beschluss {s.beschluss}</>}
-                {s.anlagen.length > 0 && <> · <Icon name="attachment" /> {s.anlagen.length}</>}
+                {((s.antworten ?? 0) > 0 || s.anlagen.length > 0) && <> · <AufgabeZaehler s={s} /></>}
                 {s.erledigt_am && <> · {s.status_text} {dat(s.erledigt_am.slice(0, 10))}{s.erledigt_von ? ` (${s.erledigt_von})` : ''}</>}
               </span>
-              {offen === s.id && (
-                <span className="portal-vs__schritt-mehr">
-                  {s.beschreibung && <span className="portal-vs__umbruch">{s.beschreibung}</span>}
-                  {s.betreuer && <span className="portal-muted">Betreuer: {s.betreuer}{s.benachrichtigt_am ? ` · benachrichtigt ${zeitpunkt(s.benachrichtigt_am)}` : ''}</span>}
-                  {s.anlagen.map((a) => <Link key={a.id} href={a.url ?? `${VS}/themen/${themaId}/anlagen/${a.id}`} target="_blank"><Icon name="attachment" /> {a.dateiname}</Link>)}
-                  {pflege && s.link && <span className="portal-muted portal-vs__mono">{s.link} (gültig bis {dat(s.link_bis)})</span>}
-                  {pflege && s.adrnr && !s.link && <span className="portal-muted">Der persönliche Link ist abgelaufen oder die Portaladresse fehlt – „Neuer Link“ erzeugt einen.</span>}
-                </span>
-              )}
             </span>
             {pflege && (
               <span className="portal-vs__schritt-knoepfe">
@@ -252,6 +245,7 @@ export function SchritteListe({ themaId, schritte, pflege, bis, onGeaendert }: {
           )}
         </div>
       )}
+      {aufgabe && <AufgabeDialog schrittId={aufgabe} quelle="vorstand" ids={schritte.map((s) => s.id)} onWechsel={setAufgabe} onClose={() => setAufgabe(null)} onGeaendert={onGeaendert} />}
       {alsCl && <AlsChecklisteDialog themaId={themaId} bis={bis} anzahl={schritte.filter((s) => s.status !== 'ENTFAELLT').length} onClose={() => setAlsCl(false)} />}
       {dialog && <SchrittDialog ziel={{ thema: themaId }} schritt={dialog === 'neu' ? null : dialog} onClose={() => setDialog(null)} onFertig={() => { setDialog(null); onGeaendert(); }} />}
       {vorlage && <VorlageDialog themaId={themaId} bis={bis} onClose={() => setVorlage(false)} onFertig={() => { setVorlage(false); onGeaendert(); }} />}

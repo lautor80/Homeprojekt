@@ -253,6 +253,7 @@ const mod: ServerModule = {
   id: 'wca',
   name: 'WCA Zeitenkontrolle',
   migrationsDir: path.join(APP_ROOT, 'modules', 'wca', 'server', 'migrations'),
+  tabellenBereiche: [{ bereich: B, app: A, tabellen: ['*'] }],
   permissions: [
     { area: B, app: A, id: P.auswertung, text: 'Auswertung anzeigen: Vollständigkeit, Billable, Kontierungs- und Textprüfung je Person' },
     { area: B, app: A, id: P.importDisplay, text: 'Importe der Tempo-Zeitexporte anzeigen' },

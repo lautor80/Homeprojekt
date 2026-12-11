@@ -376,6 +376,22 @@ export async function belegEntfernen(tx: Db, internenr: string, dok: number): Pr
   return rest.n;
 }
 
+/**
+ * #644: Hat dieser Benutzer den Beleg selbst in den letzten `minuten` an die Buchung gehängt? Dann darf er die Ablage
+ * ohne das Recht „Belegverknüpfung lösen“ rückgängig machen (Knopf „Rückgängig“ nach dem Hochladen). Quelle ist der Änderungsbeleg.
+ */
+export async function eigeneFrischeZuordnung(tx: Db, internenr: string, dok: number, benutzerId: string, minuten = 15): Promise<boolean> {
+  if (!benutzerId) return false; // API-Schlüssel: kein Benutzer, keine Ausnahme
+  const [r] = await tx`
+    select 1 from core.change_header h join core.change_item i on i.header_id = h.id and i.field = 'doknr'
+     where h.object_type = 'FIBELEG' and h.table_name = 'tco.fipapermap' and h.change_ind = 'I'
+       and h.object_key = ${internenr} and h.user_id = ${benutzerId}
+       and h.changed_at > now() - make_interval(mins => ${minuten})
+       and ltrim(i.new_value, '0') = ${String(dok)}
+     limit 1`;
+  return !!r;
+}
+
 export async function notizAnlegen(tx: Db, internenr: string, text: string, benutzer: string) {
   const t = text.trim().slice(0, 255);
   if (!t) throw new BusinessError('Leere Notiz');

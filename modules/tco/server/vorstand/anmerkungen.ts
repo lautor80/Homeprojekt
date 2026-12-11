@@ -30,7 +30,7 @@ const zeit = (z: unknown) => new Date(z as string).toISOString();
 /**
  * Anmerkungen eines Themas, chronologisch. helfer: nur, was dieser Helfer sehen darf (geteilt, Thema allgemein oder seine Schritte).
  */
-export async function anmerkungenLesen(db: Db, themaId: number, o: { helfer?: { schritte: number[] }; userId?: string | null } = {}): Promise<Anmerkung[]> {
+export async function anmerkungenLesen(db: Db, themaId: number, o: { helfer?: { schritte: number[] }; nurGeteilt?: boolean; userId?: string | null } = {}): Promise<Anmerkung[]> {
   const rows = await db`
     select a.id, a.thema_id, a.schritt_id, s.titel as schritt_titel, a.art, a.sichtbarkeit, a.text, a.bezug_id, a.weg, a.erstellt_am, a.erstellt_von, a.erstellt_von_user
       from tco.vs_anmerkungen a left join tco.vs_schritte s on s.id = a.schritt_id
@@ -47,6 +47,8 @@ export async function anmerkungenLesen(db: Db, themaId: number, o: { helfer?: { 
       eigene: !!o.userId && r.erstellt_von_user === o.userId && r.art !== 'SYSTEM' && r.art !== 'RUECKNAHME' && !b.zurueckgenommen.has(id),
     };
   });
+  // nurGeteilt: nur Geteiltes (z. B. für Wege ohne Anmeldung)
+  if (o.nurGeteilt) return alle.filter((a) => a.sichtbarkeit === 'GETEILT');
   return o.helfer ? alle.filter((a) => fuerHelferSichtbar(a, o.helfer!.schritte)) : alle;
 }
 

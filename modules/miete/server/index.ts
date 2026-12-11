@@ -56,6 +56,14 @@ const mod: ServerModule = {
   id: 'miete',
   name: 'Vermietung',
   migrationsDir: path.join(APP_ROOT, 'modules', 'miete', 'server', 'migrations'),
+  // Baum der Tabellenansicht (#641): Bereich und App wie in der Rollenpflege
+  tabellenBereiche: [
+    { bereich: 'Vermietung', app: 'Haus und Mieter', tabellen: ['objekt', 'einheiten', 'vertraege', 'konditionen'] },
+    { bereich: 'Vermietung', app: 'Laufende Kosten', tabellen: ['kosten*'] },
+    { bereich: 'Vermietung', app: 'Mieteinnahmen', tabellen: ['zahlungen'] },
+    { bereich: 'Vermietung', app: 'Nebenkostenabrechnung', tabellen: ['abrechnung*'] },
+    { bereich: 'Vermietung', app: 'Zähler', tabellen: ['zaehler', 'ablesungen'] },
+  ],
   paperlessKontexte: MIETE_KONTEXTE,
   verbindungen: [MIETE_PAPERLESS],
   // Claude-Verbrauch: Job „Claude-Verbrauch abrufen“ nur mit der Funktion „Täglicher Abruf“

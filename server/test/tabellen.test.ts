@@ -68,6 +68,22 @@ test('Tabellenliste und Struktur: nur core und aktive Module, Schutz je Spalte',
   assert.equal((await leser('GET', `${T}/core/gibtsnicht`)).status, 404);
 });
 
+test('Baum nach Bereich und App (#641): jede Tabelle von Kern und TCO ist eingeordnet', async () => {
+  const { bereichFinden } = await import('../src/tabellen-bereiche.js');
+  const liste = [{ bereich: 'B', app: 'kurz', tabellen: ['hh_*'] }, { bereich: 'B', app: 'lang', tabellen: ['hh_projekt*'] }, { bereich: 'B', app: 'genau', tabellen: ['hh_projekt_x'] }];
+  assert.equal(bereichFinden(liste, 'hh_plan').app, 'kurz');
+  assert.equal(bereichFinden(liste, 'hh_projekt_zeit').app, 'lang', 'längster Präfix gewinnt');
+  assert.equal(bereichFinden(liste, 'hh_projekt_x').app, 'genau', 'exakter Name gewinnt');
+  assert.equal(bereichFinden(liste, 'xyz').bereich, 'Nicht zugeordnet');
+
+  const r = await leser('GET', T);
+  const t = (n: string) => r.body.find((x: { schema: string; tabelle: string }) => `${x.schema}.${x.tabelle}` === n);
+  assert.deepEqual([t('tco.vs_sitzungen').bereich, t('tco.vs_sitzungen').app], ['Vorstand', 'Vorstandssitzungen']);
+  assert.deepEqual([t('core.users').bereich, t('core.users').app], ['Benutzer und Rechte', 'Benutzer']);
+  const offen = r.body.filter((x: { bereich: string }) => x.bereich === 'Nicht zugeordnet').map((x: { schema: string; tabelle: string }) => `${x.schema}.${x.tabelle}`);
+  assert.deepEqual(offen, [], 'neue Tabellen in server/src/tabellen-bereiche.ts bzw. modules/<modul>/server/tabellen-bereiche.ts eintragen');
+});
+
 test('Daten: Geheimnisse maskiert und nicht über Filter erratbar, Bankdaten nur mit Berechtigung', async () => {
   let r = await leser('POST', `${T}/core/users/daten`, { felder: ['username', 'password_hash'], filter: [{ spalte: 'username', op: 'EQ', wert: 'admin' }] });
   assert.equal(r.status, 200, JSON.stringify(r.body));

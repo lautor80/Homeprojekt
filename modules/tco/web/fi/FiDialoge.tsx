@@ -9,7 +9,7 @@ import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Ce
 import { api, qs } from '@core/api';
 import { usePdf } from '@core/components/PdfDialog';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
-import { useSession } from '@core/session';
+import { useCan, useSession } from '@core/session';
 import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { dat, eur } from '../util';
@@ -209,6 +209,8 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
 }) {
   const sperre = useSperre('FIBELEG', internenr, darf, { bezeichnung: `FI-Buchung ${internenr ?? ''}` });
   const edit = darf && sperre.eigen;
+  /** #644: Verknüpfung zu Paperless lösen nur mit eigenem Recht (Kassenwart) */
+  const loesen = useCan()('tco.fi:beleg_loesen');
   const [b, setB] = useState<BuchungInfo | null>(null);
   const [akt, setAkt] = useState<number | null>(null);
   const [notizen, setNotizen] = useState<{ notizen: { id: number; note: string; created: string; user?: any }[]; url: string } | null>(null);
@@ -253,7 +255,7 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
                                 additionalText={edit ? 'entfernen' : ''} />
             ))}
           </List>
-          {edit && akt && <Button design="Transparent" icon="delete" style={{ marginTop: '0.5rem' }} onClick={() => setEntfernen(akt)}>Beleg {akt} von der Buchung entfernen</Button>}
+          {edit && loesen && akt && <Button design="Transparent" icon="delete" style={{ marginTop: '0.5rem' }} onClick={() => setEntfernen(akt)}>Beleg {akt} von der Buchung entfernen</Button>}
           {!!b?.objekte?.length && (
             <div style={{ marginTop: '1rem' }}>
               <Title level="H6">Verknüpfte Objekte</Title>

@@ -19,17 +19,19 @@ import { heute } from '@core/datum';
 import { csvHerunterladen } from '@core/csv';
 import { fehlerMelden } from '../fehler';
 import { DIALOG_BREITE } from '../geraet';
+import { aufgeklappt, baumBauen, istKnoten, type BaumKnoten } from '../components/baum';
 
 /**
  * Tabellenansicht (Administration → System → Tabellenansicht, wie SE16): alle Tabellen der Schemas „core“ und der aktiven
- * Module mit Struktur und Inhalt. Übersicht als Baum nach Schema (Standard) oder als flache Liste. Selektion mit Bedingungen (=, ≠, <, ≤, >, ≥, Intervall, Muster, Liste, leer),
+ * Module mit Struktur und Inhalt. Übersicht als Baum Schema → Bereich → App → Tabelle (Standard, #641; Bereich und App wie in der
+ * Rollenpflege, Zuordnung in server/src/tabellen-bereiche.ts) oder als flache Liste. Selektion mit Bedingungen (=, ≠, <, ≤, >, ≥, Intervall, Muster, Liste, leer),
  * Feldauswahl, Sortierung, Gruppierung mit Kennzahlen (Anzahl, Summe, Durchschnitt, Min, Max) – alles serverseitig;
  * im Ergebnis zusätzlich Spaltenfilter, Sortierung und Gruppierung der Tabelle. Export als CSV.
  * Mit core.tabellen:edit: im Eintrag „Werte ändern“ – einzelne Werte eines Satzes ändern (ohne Änderungsbeleg).
  * Mit core.tabellen:delete: markierte Sätze löschen – sie landen 7 Tage im Papierkorb und lassen sich wiederherstellen (#34).
  * Geheimnisse (Hashes, Tokens, Passwörter) und Bankdaten ohne Berechtigung kommen maskiert vom Server.
  */
-interface Tabelle { schema: string; tabelle: string; beschreibung: string | null; art: string; zeilen: string; spalten: number; bytes: string }
+interface Tabelle { schema: string; tabelle: string; beschreibung: string | null; art: string; zeilen: string; spalten: number; bytes: string; bereich: string; app: string }
 interface Spalte {
   name: string; typ: string; basistyp: string; pflicht: boolean; vorschlag: string | null; beschreibung: string | null;
   schluessel: number | null; schutz: 'GEHEIM' | 'iban' | 'bic' | 'text' | null; numerisch: boolean;
@@ -62,7 +64,7 @@ const LEER: Selektion = { felder: [], filter: [], sortierung: [], nach: [], summ
 const groesse = (b: number) => (b >= 1048576 ? `${(b / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB` : `${Math.ceil(b / 1024).toLocaleString('de-DE')} KB`);
 const zahl = (n: number | string) => Number(n).toLocaleString('de-DE');
 /** Schemas in Worten (Baumansicht): Portal-Kern und Module */
-const SCHEMA_TEXT: Record<string, string> = { core: 'Portal (Kern)', tco: 'TC Oberthal', transport: 'Euroflex' };
+const SCHEMA_TEXT: Record<string, string> = { core: 'Portal (Kern)', tco: 'TC Oberthal', transport: 'Euroflex', miete: 'Vermietung', wca: 'WCA Zeitenkontrolle' };
 const schutzText = { GEHEIM: 'geheim (nie sichtbar)', iban: 'Bankdaten (IBAN)', bic: 'Bankdaten (BIC)', text: 'Bankdaten (Name)' };
 
 /** Auswahl je Tabelle für die Sitzung merken (Browser-Speicher, best effort) */
@@ -99,7 +101,7 @@ export function TabellenPage() {
   const [aendernFehler, setAendernFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const [suche, setSuche] = useState('');
-  /** Übersicht als Baum nach Schema (Standard) oder als flache Liste */
+  /** Übersicht als Baum nach Schema, Bereich und App (Standard) oder als flache Liste */
   const [darstellung, setDarstellung] = useState<'BAUM' | 'LISTE'>('BAUM');
 
   useEffect(() => {
@@ -157,11 +159,15 @@ export function TabellenPage() {
 
   const spalten = struktur?.spalten ?? [];
   const begriffe = suche.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const tabellen = (liste.data ?? []).filter((t) => begriffe.every((b) => `${t.schema}.${t.tabelle} ${t.beschreibung ?? ''}`.toLowerCase().includes(b)));
+  const tabellen = useMemo(() => (liste.data ?? []).filter((t) => begriffe.every((b) => `${t.schema}.${t.tabelle} ${t.beschreibung ?? ''} ${t.bereich} ${t.app}`.toLowerCase().includes(b))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [liste.data, suche]);
 
   // ------------------------------------------------------------------ Übersicht aller Tabellen
   const uebersicht: AnalyticalTableColumnDefinition[] = [
     { Header: 'Schema', accessor: 'schema', width: 110 },
+    { Header: 'Bereich', accessor: 'bereich', width: 170 },
+    { Header: 'App', accessor: 'app', width: 200 },
     { Header: 'Tabelle', accessor: 'tabelle', width: 220 },
     { Header: 'Art', accessor: 'art', width: 110 },
     { Header: 'Beschreibung', accessor: 'beschreibung' },
@@ -170,37 +176,44 @@ export function TabellenPage() {
     { Header: 'Größe', id: 'bytes', accessor: (t: Record<string, any>) => Number((t as Tabelle).bytes), width: 100, hAlign: 'End', Cell: ({ value }: Cell) => groesse(value) },
   ];
 
-  // Baum: je Schema ein Knoten mit Anzahl, Zeilen und Größe, darunter seine Tabellen
-  type Knoten = Tabelle & { knoten?: boolean; anzahl?: number; subRows?: Tabelle[] };
-  const baum: Knoten[] = useMemo(() => {
-    const schemas = [...new Set(tabellen.map((t) => t.schema))];
-    return schemas.map((schema) => {
-      const unter = tabellen.filter((t) => t.schema === schema);
-      return {
-        schema, tabelle: '', art: '', beschreibung: SCHEMA_TEXT[schema] ?? null, knoten: true, anzahl: unter.length, spalten: 0,
-        zeilen: String(unter.reduce((n, t) => n + Number(t.zeilen), 0)), bytes: String(unter.reduce((n, t) => n + Number(t.bytes), 0)), subRows: unter,
-      };
-    });
+  // Baum (#641): Schema → Bereich → App → Tabelle; Knoten zeigen Anzahl Tabellen, Zeilen und Größe ihrer Tabellen.
+  // Bereiche und Apps alphabetisch, „Nicht zugeordnet“ zuletzt; Schemas in der Reihenfolge des Servers (Kern zuerst)
+  type Zeile = BaumKnoten<Tabelle> | Tabelle;
+  const baum = useMemo(() => {
+    const schemaPos = new Map([...new Set(tabellen.map((t) => t.schema))].map((x, i) => [x, i]));
+    const rang = (x: string) => (x === 'Nicht zugeordnet' ? '\uffff' : x);
+    const sortiert = [...tabellen].sort((a, b) => schemaPos.get(a.schema)! - schemaPos.get(b.schema)!
+      || rang(a.bereich).localeCompare(rang(b.bereich), 'de') || rang(a.app).localeCompare(rang(b.app), 'de') || a.tabelle.localeCompare(b.tabelle));
+    return baumBauen<Tabelle>(sortiert, [(t) => t.schema, (t) => t.bereich, (t) => t.app]);
   }, [tabellen]);
+  const anzahl = (n: number) => (n === 1 ? '1 Tabelle' : `${n} Tabellen`);
+  const KNOTEN_ICON = ['database', 'folder', 'product'];
+  const summe = (x: Zeile, f: 'zeilen' | 'bytes') => (istKnoten(x) ? x.blaetter.reduce((n, t) => n + Number(t[f]), 0) : Number(x[f]));
   const baumSpalten: AnalyticalTableColumnDefinition[] = [
     {
-      Header: 'Schema / Tabelle', id: 'name', accessor: (t: Record<string, any>) => ((t as Knoten).knoten ? t.schema : t.tabelle), width: 300,
+      Header: 'Schema / Bereich / App / Tabelle', id: 'name', accessor: (t: Record<string, any>) => (istKnoten(t as Zeile) ? (t as BaumKnoten<Tabelle>).wert : t.tabelle), width: 380,
       Cell: ({ row }: Cell) => {
-        const t = row.original as Knoten;
-        return t.knoten
-          ? <span className="portal-row" style={{ gap: '0.5rem' }}><Icon name="database" /><b>{t.schema}</b><span className="portal-muted portal-small">{t.anzahl === 1 ? '1 Tabelle' : `${t.anzahl} Tabellen`}</span></span>
+        const t = row.original as Zeile;
+        return istKnoten(t)
+          ? <span className="portal-row" style={{ gap: '0.5rem' }}><Icon name={KNOTEN_ICON[t.ebene]} />{t.ebene < 2 ? <b>{t.wert}</b> : t.wert}<span className="portal-muted portal-small">{anzahl(t.blaetter.length)}</span></span>
           : <span className="portal-row" style={{ gap: '0.5rem' }}><Icon name={t.art === 'Tabelle' ? 'table-view' : 'show'} />{t.tabelle}</span>;
       },
     },
-    { Header: 'Art', accessor: 'art', width: 110 },
-    { Header: 'Beschreibung', accessor: 'beschreibung', Cell: ({ row, value }: Cell) => ((row.original as Knoten).knoten ? <b>{value}</b> : value ?? '') },
-    { Header: 'Zeilen (ca.)', id: 'zeilen', accessor: (t: Record<string, any>) => Number((t as Tabelle).zeilen), width: 120, hAlign: 'End', Cell: ({ value }: Cell) => zahl(value) },
-    { Header: 'Spalten', accessor: 'spalten', width: 90, hAlign: 'End', Cell: ({ row, value }: Cell) => ((row.original as Knoten).knoten ? '' : value) },
-    { Header: 'Größe', id: 'bytes', accessor: (t: Record<string, any>) => Number((t as Tabelle).bytes), width: 100, hAlign: 'End', Cell: ({ value }: Cell) => groesse(value) },
+    { Header: 'Art', id: 'art', accessor: (t: Record<string, any>) => (istKnoten(t as Zeile) ? '' : t.art), width: 110 },
+    {
+      Header: 'Beschreibung', id: 'beschreibung', accessor: (t: Record<string, any>) => {
+        const x = t as Zeile;
+        return istKnoten(x) ? (x.ebene === 0 ? SCHEMA_TEXT[x.wert] ?? '' : '') : x.beschreibung ?? '';
+      },
+      Cell: ({ row, value }: Cell) => (istKnoten(row.original as Zeile) ? <b>{value}</b> : value),
+    },
+    { Header: 'Zeilen (ca.)', id: 'zeilen', accessor: (t: Record<string, any>) => summe(t as Zeile, 'zeilen'), width: 120, hAlign: 'End', Cell: ({ value }: Cell) => zahl(value) },
+    { Header: 'Spalten', id: 'spalten', accessor: (t: Record<string, any>) => (istKnoten(t as Zeile) ? null : t.spalten), width: 90, hAlign: 'End', Cell: ({ value }: Cell) => value ?? '' },
+    { Header: 'Größe', id: 'bytes', accessor: (t: Record<string, any>) => summe(t as Zeile, 'bytes'), width: 100, hAlign: 'End', Cell: ({ value }: Cell) => groesse(value) },
   ];
-  // bei einer Suche alle Schemas mit Treffern aufgeklappt, sonst zugeklappt (nur die Schemas sichtbar)
+  // bei einer Suche alles aufgeklappt, sonst nur die Schemas (Bereiche sichtbar, Apps zu)
   const sucheAktiv = begriffe.length > 0;
-  const baumOffen = useMemo(() => (sucheAktiv ? Object.fromEntries(baum.map((_, i) => [String(i), true])) : {}), [sucheAktiv, baum]);
+  const baumOffen = useMemo(() => aufgeklappt(baum, sucheAktiv ? Infinity : 1), [sucheAktiv, baum]);
 
   // ------------------------------------------------------------------ Struktur der gewählten Tabelle
   const strukturSpalten: AnalyticalTableColumnDefinition[] = [
@@ -258,7 +271,7 @@ export function TabellenPage() {
       subtitle={struktur ? `${zahl(struktur.zeilen)} Einträge · ${spalten.length} Spalten` : liste.data ? `${liste.data.length} Tabellen` : undefined}
       actions={<>
         <AuswahlBox style={{ width: '22rem' }} placeholder="Tabelle wählen (Name oder Beschreibung)" wert={wahl ?? ''}
-                    eintraege={(liste.data ?? []).map((t) => ({ key: `${t.schema}.${t.tabelle}`, text: `${t.schema}.${t.tabelle}`, zusatz: t.beschreibung ?? `${zahl(t.zeilen)} Zeilen` }))}
+                    eintraege={(liste.data ?? []).map((t) => ({ key: `${t.schema}.${t.tabelle}`, text: `${t.schema}.${t.tabelle}`, zusatz: `${t.bereich} · ${t.app}${t.beschreibung ? ` – ${t.beschreibung}` : ''}` }))}
                     onWaehle={(k) => setWahl(k)} />
         {wahl && <Button icon="nav-back" onClick={() => setWahl(null)}>Alle Tabellen</Button>}
         {darfLoeschen && <Button icon="trash" onClick={() => setPapierkorb(true)}>Papierkorb</Button>}
@@ -270,21 +283,21 @@ export function TabellenPage() {
       {!wahl && (
         <>
           <div className="portal-row" style={{ marginBottom: '0.5rem' }}>
-            <Input data-kein-autofill icon={<Icon name="search" />} placeholder="Suchen: Schema, Tabelle, Beschreibung" value={suche} style={{ width: '22rem' }}
+            <Input data-kein-autofill icon={<Icon name="search" />} placeholder="Suchen: Tabelle, Bereich, App, Beschreibung" value={suche} style={{ width: '22rem' }}
                    onInput={(e) => setSuche(e.target.value)} showClearIcon />
             <SegmentedButton onSelectionChange={(e) => setDarstellung((e.detail.selectedItems[0] as HTMLElement).dataset.v as 'BAUM')}>
-              <SegmentedButtonItem data-v="BAUM" icon="tree" selected={darstellung === 'BAUM'}>Nach Schema</SegmentedButtonItem>
+              <SegmentedButtonItem data-v="BAUM" icon="tree" selected={darstellung === 'BAUM'}>Nach Bereich</SegmentedButtonItem>
               <SegmentedButtonItem data-v="LISTE" icon="list" selected={darstellung === 'LISTE'}>Liste</SegmentedButtonItem>
             </SegmentedButton>
           </div>
           {darstellung === 'BAUM' ? (
-            // neu aufbauen, wenn die Suche beginnt oder endet – dann gilt der passende Aufklappstand
-            <AnalyticalTable key={sucheAktiv ? 'suche' : 'alle'} columns={baumSpalten} data={baum} loading={liste.loading} isTreeTable sortable
+            // neu aufbauen, wenn die Liste geladen ist und wenn die Suche beginnt oder endet – dann gilt der passende Aufklappstand
+            <AnalyticalTable key={`${sucheAktiv ? 'suche' : 'alle'}-${liste.data ? 'da' : 'laedt'}`} columns={baumSpalten} data={baum} loading={liste.loading} isTreeTable sortable
                              reactTableOptions={{ initialState: { expanded: baumOffen }, autoResetExpanded: false } as never}
                              visibleRowCountMode="Auto" style={{ height: 'calc(100vh - 220px)' }}
                              onRowClick={(e) => {
-                               const r = e.detail.row as unknown as { original: Knoten; toggleRowExpanded?: () => void };
-                               if (r.original.knoten) r.toggleRowExpanded?.(); else setWahl(`${r.original.schema}.${r.original.tabelle}`);
+                               const r = e.detail.row as unknown as { original: Zeile; toggleRowExpanded?: () => void };
+                               if (istKnoten(r.original)) r.toggleRowExpanded?.(); else setWahl(`${r.original.schema}.${r.original.tabelle}`);
                              }} />
           ) : (
             <PortalTabelle columns={uebersicht} data={tabellen} loading={liste.loading} filterable sortable groupable

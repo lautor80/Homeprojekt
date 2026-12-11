@@ -45,6 +45,8 @@ export interface ServerModule {
    * Berechtigung maskiert (z. B. IBAN). Siehe server/src/schutz.ts.
    */
   sensitiveFields?: SensitiveFieldDef[];
+  /** Bereich und App je Tabelle des Modul-Schemas – Baum der Tabellenansicht (server/src/tabellen-bereiche.ts, #641) */
+  tabellenBereiche?: import('./tabellen-bereiche.js').TabellenBereich[];
   /** Absoluter Pfad zum Ordner mit *.sql-Migrationen (alphabetisch ausgeführt). */
   migrationsDir?: string;
   /** Registriert die Routen. Prefix /api/m/<id> wird automatisch gesetzt. */

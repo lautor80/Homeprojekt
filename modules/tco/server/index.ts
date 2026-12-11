@@ -236,6 +236,7 @@ async function routes(app: FastifyInstance) {
 }
 
 import { TCO_PUSH_ARTEN } from './push.js';
+import { TCO_TABELLEN } from './tabellen-bereiche.js';
 
 const tco: ServerModule = {
   id: 'tco',
@@ -401,6 +402,7 @@ const tco: ServerModule = {
     { area: 'Finanzen', app: 'FI-Belege', id: P_FI.buchen, text: 'Bankimport und manuelle Buchungen, Belege und Rechnungen zuordnen' },
     { area: 'Finanzen', app: 'FI-Belege', id: P_FI.storno, text: 'FI-Belege stornieren' },
     { area: 'Finanzen', app: 'FI-Belege', id: P_FI.geldkonto, text: 'Geldkonto bereits gebuchter FI-Belege austauschen (Umkontierung ohne Storno und ohne Änderungsbeleg; nicht in abgeschlossenen Perioden)', requires: [P_FI.display] },
+    { area: 'Finanzen', app: 'FI-Belege', id: P_FI.belegLoesen, text: 'Belegverknüpfung lösen: die Zuordnung eines Paperless-Belegs zu einer FI-Buchung aufheben (Kassenwart; gilt überall, wo Belege angezeigt werden, z. B. Kassenprüfung). Ohne dieses Recht kann nur die eigene Ablage in den ersten 15 Minuten rückgängig gemacht werden', requires: [P_FI.buchen] },
     { area: 'Finanzen', app: 'FI-Belege', id: P_FI.periode, text: 'FI-Perioden (Monate) abschließen und wieder öffnen – danach keine Buchungen, Stornos oder Änderungen darin', requires: [P_FI.display] },
     { area: 'Finanzen', app: 'Mahnwesen', id: P_MAHN.display, text: 'Mahnwesen ansehen: offene Posten mit Mahnstufe und nächstem Schritt, Vorschau des nächsten Laufs, Läufe mit Ergebnis je Posten, Mahnsperren; Vorschläge und nicht erreichbare Schuldner im Arbeitsvorrat' },
     { area: 'Finanzen', app: 'Mahnwesen', id: P_MAHN.execute, text: 'Mahnlauf von Hand starten, Vorschläge freigeben oder verwerfen (versendet Zahlungserinnerungen und Mahnungen per E-Mail), Zustellung per Brief/Anruf vermerken, Mahnsperren setzen und aufheben', requires: [P_MAHN.display] },
@@ -437,6 +439,7 @@ const tco: ServerModule = {
       text: 'Bankverbindung von Mitgliedern und Zahlern ändern', requires: [P_MG.edit] },
   ],
   sensitiveFields: BANK_FELDER,
+  tabellenBereiche: TCO_TABELLEN,
   paperlessKontexte: TCO_KONTEXTE,
   verbindungen: TCO_VERBINDUNGEN,
   funktionen: TCO_FUNKTIONEN,

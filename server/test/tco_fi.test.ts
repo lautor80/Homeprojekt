@@ -467,3 +467,43 @@ test('FI Hallenrechnung ohne Hallenmiete: Vorschlag je Erlöskonto, Rechnung ble
   r = await call('GET', `${F}/buchungen?von=2026-10-05&bis=2026-10-05&konto=1200`);
   assert.equal(r.body.zeilen.find((x: any) => x.internenr === '0000000100').rechnungMoeglich, false);
 });
+
+test('#644: Belegverknüpfung lösen nur mit Recht – eigene Ablage in den ersten 15 Minuten rückgängig', async () => {
+  let gcookie = '';
+  const gast = async (method: string, path: string, payload?: unknown) => {
+    const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { cookie: gcookie, 'x-portal-request': '1' } });
+    const set = res.headers['set-cookie'];
+    if (set) gcookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).join('; ');
+    return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null };
+  };
+  const [rolle] = await sql`insert into core.roles (id, name, description) values ('FI_TEST_BUCHER', 'FI-Test Bucher', '') returning id`;
+  await sql`insert into core.role_permissions (role_id, permission) values (${rolle.id}, 'tco.fi:display'), (${rolle.id}, 'tco.fi:buchen')`;
+  let r = await call('POST', '/api/admin/users', { username: 'fi-bucher', displayName: 'FI Bucher', password: 'geheim-geheim-1', roles: [rolle.id] });
+  assert.ok(r.status < 300, JSON.stringify(r.body));
+  await sql`update core.users set must_change_password = false where username = 'fi-bucher'`;
+  assert.equal((await gast('POST', '/api/auth/login', { username: 'fi-bucher', password: 'geheim-geheim-1' })).status, 200);
+
+  // fremde Zuordnung (Admin) darf der Bucher nicht lösen
+  await call('POST', `${F}/belege/zuordnen`, { internenr: ['0000000106'], doks: [990] });
+  r = await gast('POST', `${F}/belege/entfernen`, { internenr: '0000000106', dok: 990, grund: 'Versuch' });
+  assert.equal(r.status, 403, JSON.stringify(r.body));
+  assert.match(r.body.message, /Belegverknüpfung lösen/);
+
+  // eigene, frische Zuordnung: Rückgängig erlaubt
+  r = await gast('POST', `${F}/belege/zuordnen`, { internenr: ['0000000106'], doks: [991] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await gast('POST', `${F}/belege/entfernen`, { internenr: '0000000106', dok: 991, grund: 'Ablage rückgängig gemacht' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+
+  // Frist abgelaufen (Änderungsbelege sind unveränderlich, daher mit Frist 0 geprüft)
+  const { eigeneFrischeZuordnung } = await import('../../modules/tco/server/fi/buchen.js');
+  const [u] = await sql`select id from core.users where username = 'fi-bucher'`;
+  assert.equal(await eigeneFrischeZuordnung(sql as never, '0000000106', 991, u.id, 15), true);
+  assert.equal(await eigeneFrischeZuordnung(sql as never, '0000000106', 991, u.id, 0), false);
+  assert.equal(await eigeneFrischeZuordnung(sql as never, '0000000106', 990, u.id, 15), false, 'fremde Zuordnung');
+
+  // mit dem Recht (Kassenwart) geht es immer
+  await sql`insert into core.role_permissions (role_id, permission) values (${rolle.id}, 'tco.fi:beleg_loesen')`;
+  r = await gast('POST', `${F}/belege/entfernen`, { internenr: '0000000106', dok: 990, grund: 'Kassenwart' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+});

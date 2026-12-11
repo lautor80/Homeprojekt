@@ -11,17 +11,17 @@ import { heute } from '../format.js';
 import { mailSenden } from '../kommunikation.js';
 import { mailtextFuellen } from '../mailtexte.js';
 import { DB, vereinLesen, type Db } from '../verein.js';
-import { anmerkungAnlegen, anmerkungenLesen, type Wer } from './anmerkungen.js';
+import { anmerkungAnlegen, anmerkungenLesen, verlaufPruefen, type Wer } from './anmerkungen.js';
 import { P_VS } from './logik.js';
 import { P_CL } from '../checklisten/routes.js';
 import { kategorienLesen } from '../checklisten/logik.js';
 import { meinMitglied } from './routen-basis.js';
 import {
-  erinnerungFaellig, linkErneuern, mailDaten, meinSchritt, mitgliederSuchen, personenLesen, schrittAendern, schrittAnlegen, schritteLesen, schrittLoeschen,
+  darfSchritte, erinnerungFaellig, gelesenBis, gelesenSetzen, linkErneuern, mailDaten, meinSchritt, mitLinks, mitZaehlern, mitgliederSuchen, personenLesen, schrittAendern, schrittAnlegen, schritteLesen, schrittLoeschen,
   schrittZumToken, statusSetzen, themaFuerHelfer, themaFuerSchritte, themaFuerTop, vorlagenLesen, vorlageUebernehmen, alsChecklisteSpeichern, type Anlass, type Zugriff,
 } from './schritte.js';
 import { linkZustand, STATUS_TEXT, type SchrittStatus } from './schritte-regeln.js';
-import { themaAnlageAnlegen } from './themen.js';
+import { themaAnlageAnlegen, themaLesen } from './themen.js';
 
 /**
  * Themenparkplatz – Routen für Checklistenschritte, Anmerkungen, „Meine Aufgaben“ (Helfer) und den persönlichen Link.
@@ -187,6 +187,30 @@ export async function schritteRoutes(app: FastifyInstance) {
     return { text: 'Schritt gelöscht.' };
   });
 
+  /**
+   * Aufgaben-Ansicht für den Vorstand (Issue 643): der Schritt mit seinem ganzen Thema – Schritte (mit Link, WhatsApp, E-Mail
+   * für die Pflege), Anlagen, alle Anmerkungen und die Prüfung der Hash-Kette. „gelesen“ setzt erst POST …/gelesen.
+   */
+  app.get('/vorstand/schritte/:id/detail', lesen, async (req) => {
+    const { id } = pId.parse(req.params);
+    const [s] = await DB`select thema_id from tco.vs_schritte where id = ${id}`;
+    if (!s) throw new BusinessError('Den Schritt gibt es nicht (mehr).', 404);
+    const themaId = Number(s.thema_id);
+    const userId = req.user?.id ?? null;
+    const t = await themaLesen(DB, themaId, userId, heute());
+    const pflege = (await darfSchritte(DB, themaId, zugriff(req))) && t.stand !== 'ABGESCHLOSSEN' && t.stand !== 'ZUSAMMENGEFUEHRT';
+    let schritte = await mitZaehlern(DB, await schritteLesen(DB, { themaIds: [themaId], stichtag: heute() }), { userId, nurGeteilt: false });
+    if (pflege) schritte = await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute());
+    const antwort = { schritt_id: id, pflege, thema: t, schritte, anmerkungen: await anmerkungenLesen(DB, themaId, { userId }), pruefung: await verlaufPruefen(DB, themaId) };
+    return { ...antwort, neu_seit: await gelesenBis(DB, id, userId) };
+  });
+
+  app.post('/vorstand/schritte/:id/gelesen', lesen, async (req) => {
+    const { id } = pId.parse(req.params);
+    await gelesenSetzen(DB, id, req.user?.id);
+    return { ok: true };
+  });
+
   app.post('/vorstand/schritte/:id/status', lesen, async (req) => {
     const { id } = pId.parse(req.params);
     const b = z.object({ status: z.enum(['OFFEN', 'IN_ARBEIT', 'ERLEDIGT', 'ENTFAELLT']) }).parse(req.body);
@@ -243,13 +267,43 @@ export async function schritteRoutes(app: FastifyInstance) {
     meine(req);
     const ich = await meinMitglied(DB, req.user?.id);
     if (!ich) return { ich: null, schritte: [], themen: [] };
-    const schritte = await schritteLesen(DB, { adrnr: ich.adrnr, stichtag: heute() });
+    const schritte = await mitZaehlern(DB, await schritteLesen(DB, { adrnr: ich.adrnr, stichtag: heute() }), { userId: req.user?.id ?? null, nurGeteilt: !can(req, P_VS.display) });
     const themen = await themaFuerHelfer(DB, [...new Set(schritte.map((s) => s.thema_id))]);
     const eigene = schritte.map((s) => s.id);
     return {
       ich, schritte,
       themen: await Promise.all([...themen.values()].map(async (t) => ({ ...t, anmerkungen: await anmerkungenLesen(DB, t.id, { helfer: { schritte: eigene }, userId: req.user?.id ?? null }) }))),
     };
+  });
+
+  /**
+   * Aufgaben-Ansicht (Issue 643): eigene Aufgabe mit allem, was dem Thema zugeordnet ist – Beschreibung, alle Schritte, alle
+   * Dateien und die geteilten Anmerkungen aller Schritte (interne nur für den Vorstand). „gelesen“ setzt erst POST …/gelesen.
+   */
+  app.get('/vorstand/meine/schritte/:id/detail', angemeldet, async (req) => {
+    meine(req);
+    const { id } = pId.parse(req.params);
+    const ich = await meinMitglied(DB, req.user?.id);
+    const s = await meinSchritt(DB, id, ich?.adrnr ?? null);
+    const userId = req.user?.id ?? null;
+    // Torsten 2026-12-11: Helfer sehen alles zum Thema, interne Anmerkungen bleiben aber dem Vorstand vorbehalten
+    const nurGeteilt = !can(req, P_VS.display);
+    const t = await themaLesen(DB, s.thema_id, userId, heute());
+    const schritte = await mitZaehlern(DB, await schritteLesen(DB, { themaIds: [s.thema_id], stichtag: heute() }), { userId, nurGeteilt });
+    const antwort = {
+      schritt_id: id, pflege: false,
+      thema: { id: t.id, titel: t.titel, beschreibung: t.beschreibung, helfer_info: t.helfer_info, von: t.von, bis: t.bis, stand: t.stand, stand_text: t.stand_text, einreicher: t.einreicher, anlagen: t.anlagen },
+      schritte, anmerkungen: await anmerkungenLesen(DB, s.thema_id, { userId, nurGeteilt }),
+    };
+    return { ...antwort, neu_seit: await gelesenBis(DB, id, userId) };
+  });
+
+  app.post('/vorstand/meine/schritte/:id/gelesen', angemeldet, async (req) => {
+    meine(req);
+    const { id } = pId.parse(req.params);
+    await meinSchritt(DB, id, (await meinMitglied(DB, req.user?.id))?.adrnr ?? null);
+    await gelesenSetzen(DB, id, req.user?.id);
+    return { ok: true };
   });
 
   app.post('/vorstand/meine/schritte/:id/status', angemeldet, async (req) => {
@@ -296,8 +350,9 @@ export async function schritteRoutes(app: FastifyInstance) {
     meine(req);
     const p = z.object({ id: nr, aid: nr }).parse(req.params);
     const ich = await meinMitglied(DB, req.user?.id);
-    await meinSchritt(DB, p.id, ich?.adrnr ?? null);
-    const [a] = await DB`select dateiname, mime, inhalt, url from tco.vs_themen_anlagen where id = ${p.aid} and schritt_id = ${p.id}`;
+    const s = await meinSchritt(DB, p.id, ich?.adrnr ?? null);
+    // alle Dateien des Themas der eigenen Aufgabe (Issue 643: Helfer sehen alles, was dem Thema zugeordnet ist)
+    const [a] = await DB`select dateiname, mime, inhalt, url from tco.vs_themen_anlagen where id = ${p.aid} and thema_id = ${s.thema_id}`;
     if (!a) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
     if (a.url) return reply.redirect(a.url as string);
     return reply.type(a.mime as string).header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(a.dateiname as string)}`).send(Buffer.from(a.inhalt as Uint8Array));
