@@ -594,6 +594,7 @@ const tco: ServerModule = {
     { type: 'EING_KORRESPONDENT', text: 'Korrespondent Dokumenteneingang', permission: P_EING.display },
     { type: 'WERTE_DEF', text: 'Eigener Wert (Definition)', permission: P_WERTE.display },
     { type: 'WERTE_QUELLE', text: 'Eigene Werte: Freigabe einer Datenquelle', permission: P_WERTE.admin },
+    { type: 'WERTE_MODELL', text: 'Auswertungen: Datenmodell', permission: P_WERTE.display },
     { type: 'BAUKASTEN_DIA', text: 'Diagramm-Baukasten: eigenes Diagramm', permission: P_BK.display },
     { type: 'COCKPIT', text: 'Cockpit (Aufbau)', permission: P_COCKPIT.display },
   ],

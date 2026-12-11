@@ -137,6 +137,7 @@ Funktionsschalter (*Einstellungen → Funktionen*, App *Eigene Werte*): die App 
 | POST | `/vorschau` (`{ definition, jahr }`) | `tco.werte:display` + Leserecht |
 | POST, PUT, DELETE | `/definitionen`, `/definitionen/:id` | `tco.werte:edit` + Leserecht |
 | GET, PUT | `/datenquellen`, `/datenquellen/:tabelle` | `tco.werte:admin` |
+| GET, POST, DELETE | `/modelle`, `/modelle/:id` – Datenmodelle: Start-Tabelle + Wege (`pfade`), gleicher Name ersetzt (#656) | GET `tco.werte:display`, sonst `tco.werte:edit` |
 | POST | `/datenquellen/bereich` – alle Tabellen eines Bereichs (`bereich`, optional `app`) mit dem Anzeigerecht der App freigeben (#656) | `tco.werte:admin` |
 
 Änderungsbelege: Objekte *Eigener Wert (Definition)* (`WERTE_DEF`) und *Eigene Werte: Freigabe einer Datenquelle* (`WERTE_QUELLE`).

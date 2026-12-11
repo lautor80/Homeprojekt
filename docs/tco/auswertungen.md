@@ -53,5 +53,12 @@ Im Ergebnis steht der Hinweis „Einzelwerte: ohne Mindestgruppe“.
 **Freigabe je Bereich:** *Administration → Auswertungen: Datenquellen* gruppiert die Tabellen nach Bereich wie der Baum der
 Tabellenansicht (`tabellen-bereiche.ts`), mit App je Tabelle. *Alle freigeben* am Bereich zeigt die Liste und gibt alle noch gesperrten
 Tabellen frei – Leserecht ist ein schon gesetztes, sonst das **Anzeigerecht der App** (wer die App sehen darf, darf ihre Werte sehen).
-Tabellen ohne solches Recht bleiben gesperrt und werden genannt; Feldsperren bleiben bei der Vorgabe. Bewusst ein Klick und nicht
+Tabellen ohne solches Recht bleiben gesperrt und werden genannt; Feldsperren bleiben bei der Vorgabe. Nicht dabei sind technische Tabellen
+(Bereich *System*, nicht zugeordnete) und die Ablage der Auswertungen und Cockpits selbst – die bleiben einzeln freigebbar.
+
+**Datenmodelle (#656, Stufe 4):** Wer Auswertungen pflegen darf, sichert die gewählte Datenquelle mit den aufgeklappten Wegen im
+Datenbaum unter *Als Modell* (z. B. „Hallenstunden › Mitglied“); gleicher Name ersetzt. Über die Auswahl *Datenmodell* daneben setzt
+ein Klick Datenquelle und Wege wieder – für alle mit `tco.werte:edit`. Ein Modell enthält keine Werte und keine Rechte: Die Liste zeigt
+nur Modelle mit lesbarer Datenquelle, Wege zu nicht lesbaren Tabellen erscheinen gesperrt. Ablage `tco.werte_modelle`, Änderungsbeleg
+*Auswertungen: Datenmodell*. Bewusst ein Klick und nicht
 automatisch: neue Tabellen erscheinen erst nach einer Entscheidung in Auswertungen.
