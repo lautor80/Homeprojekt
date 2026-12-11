@@ -66,11 +66,67 @@ export const leereDefinition = (quelle: string): Definition => ({
 /** nächste freie Id k1, k2 … bzw. b1, b2 … */
 export const naechsteId = (p: 'k' | 'b', l: { id: string }[]) => `${p}${Math.max(0, ...l.map((x) => Number(x.id.slice(1)) || 0)) + 1}`;
 
-/** alle Felder einer Quelle mit Bezug („feld“ bzw. „verknuepfung.feld“) und Anzeigetext */
-export function alleFelder(q: QuelleInfo | undefined): (Feld & { ref: string; gruppe: string })[] {
-  if (!q) return [];
-  return [
-    ...q.felder.map((f) => ({ ...f, ref: f.name, gruppe: q.name })),
-    ...q.verknuepfungen.flatMap((v) => v.felder.map((f) => ({ ...f, ref: `${v.feld}.${f.name}`, text: `${v.name} › ${f.text}`, gruppe: `${v.name} (über ${v.feld})` }))),
-  ];
+export type FeldMitRef = Feld & { ref: string; gruppe: string };
+/** Verknüpfung „gehört zu“ (n:1) wie sie der Server liefert */
+export type Verknuepfung = QuelleInfo['verknuepfungen'][number];
+
+/** höchstens so viele Verknüpfungen hintereinander (wie MAX_EBENEN im Server, #656) */
+export const MAX_EBENEN = 3;
+
+/** Anzeigename einer Verknüpfung – gibt es mehrere zur selben Tabelle (Konto, Gegenkonto), mit der Spalte */
+export const verknuepfungText = (q: QuelleInfo, v: Verknuepfung) =>
+  (q.verknuepfungen.filter((x) => x.tabelle === v.tabelle).length > 1 ? `${v.name} (${v.feld})` : v.name);
+
+/** Tabelle am Ende eines Pfads („konto.profitcenter“) ab der Start-Quelle; '' = Start */
+export function quelleAmPfad(quellen: QuelleInfo[], start: QuelleInfo | undefined, pfad: string): QuelleInfo | undefined {
+  let q = start;
+  for (const h of pfad ? pfad.split('.') : []) {
+    const v = q?.verknuepfungen.find((x) => x.feld === h);
+    q = v ? quellen.find((x) => x.tabelle === v.tabelle) : undefined;
+  }
+  return q;
+}
+
+/** Text eines Pfads: „Konto › Tätigkeitsbereich“ */
+export function pfadText(quellen: QuelleInfo[], start: QuelleInfo | undefined, pfad: string): string {
+  const out: string[] = [];
+  let q = start;
+  for (const h of pfad ? pfad.split('.') : []) {
+    const v = q?.verknuepfungen.find((x) => x.feld === h);
+    if (!q || !v) return pfad;
+    out.push(verknuepfungText(q, v));
+    q = quellen.find((x) => x.tabelle === v.tabelle);
+  }
+  return out.join(' › ');
+}
+
+/** Pfade (Verknüpfungen) aller Feldbezüge einer Definition, mit allen Zwischenstufen */
+export function pfadeVon(d: Definition | null): string[] {
+  if (!d) return [];
+  const refs = [d.gruppierung.feld, d.zeitraum.feld, d.zeitraum.bisFeld, ...d.filter.map((f) => f.feld),
+    ...d.kennzahlen.flatMap((k) => [k.feld, ...k.filter.map((f) => f.feld)])];
+  const out = new Set<string>();
+  for (const r of refs) {
+    const t = (r ?? '').split('.').slice(0, -1);
+    for (let i = 1; i <= t.length; i++) out.add(t.slice(0, i).join('.'));
+  }
+  return [...out];
+}
+
+/**
+ * Felder mit Bezug („feld“ bzw. Pfad „verknuepfung.….feld“) und Anzeigetext: die Start-Quelle, alle direkt verknüpften Tabellen
+ * und zusätzlich die Tabellen an den übergebenen Pfaden (aufgeklappt im Datenbaum oder in der Definition verwendet).
+ */
+export function alleFelder(quellen: QuelleInfo[], start: QuelleInfo | undefined, pfade: Iterable<string> = []): FeldMitRef[] {
+  if (!start) return [];
+  const liste = new Set(['', ...start.verknuepfungen.map((v) => v.feld), ...pfade]);
+  const out: FeldMitRef[] = [];
+  for (const p of liste) {
+    if (p.split('.').length > MAX_EBENEN) continue;
+    const q = quelleAmPfad(quellen, start, p);
+    if (!q) continue;
+    const t = pfadText(quellen, start, p);
+    out.push(...q.felder.map((f) => ({ ...f, ref: p ? `${p}.${f.name}` : f.name, text: p ? `${t} › ${f.text}` : f.text, gruppe: p ? `${t} (über ${p.replace(/\./g, ' › ')})` : q.name })));
+  }
+  return out;
 }

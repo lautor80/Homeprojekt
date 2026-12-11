@@ -6,11 +6,24 @@
  *    Kündigungstermin (Ende minus Kündigungsfrist in Monaten) gekündigt ist. Das im Vertrag gepflegte Ende bleibt dabei
  *    stehen – das aktuelle Ende wird hier gerechnet. Liegt das Ende auf einem Monatsletzten, bleibt es ein Monatsletzter.
  *  - Gekündigte und beendete Verträge verlängern sich nicht: Es gilt das gepflegte Ende.
- *  - Abrechnung: einmal im Jahr im Abrechnungsmonat, solange der Vertrag in diesem Monat läuft und einen Betrag hat.
- *    Festgehalten wird nur von Hand „abgerechnet am“ und „bezahlt am“ – es entsteht keine Rechnung und keine Buchung.
+ *  - Abrechnungsplan (Issue 645):
+ *      JAEHRLICH  einmal im Jahr im Abrechnungsmonat der feste Betrag, solange der Vertrag in diesem Monat läuft;
+ *      VARIABEL   wie jährlich, aber mit eigenem Betrag je Jahr (ohne Eintrag gilt der Betrag des Vertrags);
+ *      EINMALIG   der Gesamtbetrag einmal im ersten Jahr (Jahr des Beginns), fällig ab dem Abrechnungsmonat,
+ *                 frühestens im Monat des Beginns.
+ *  - Abwicklung: RECHNUNG (Sponsoring mit Gegenleistung – Rechnung aus der App) oder SPENDE (keine Rechnung; die Zahlung
+ *    kommt auf ein Spendenkonto, die Zuwendungsbestätigung entsteht in der App Zuwendungsbestätigungen).
  */
 export const ARTEN = ['BANDE', 'TRIKOT', 'ANZEIGE', 'SACHLEISTUNG', 'SONSTIGES'] as const;
 export const STATUS = ['AKTIV', 'GEKUENDIGT', 'BEENDET'] as const;
+export const ABRECHNUNGSARTEN = ['JAEHRLICH', 'VARIABEL', 'EINMALIG'] as const;
+export const ABWICKLUNGEN = ['RECHNUNG', 'SPENDE'] as const;
+export type Abrechnungsart = (typeof ABRECHNUNGSARTEN)[number];
+export type Abwicklung = (typeof ABWICKLUNGEN)[number];
+export const ABRECHNUNGSART_TEXT: Record<Abrechnungsart, string> = {
+  JAEHRLICH: 'jährlich, fester Betrag', VARIABEL: 'jährlich, Betrag je Jahr', EINMALIG: 'einmalig im ersten Jahr (Gesamtbetrag)',
+};
+export const ABWICKLUNG_TEXT: Record<Abwicklung, string> = { RECHNUNG: 'Rechnung (Sponsoring)', SPENDE: 'Spende (Zuwendungsbestätigung)' };
 export type Art = (typeof ARTEN)[number];
 export type Status = (typeof STATUS)[number];
 export const ART_TEXT: Record<Art, string> = { BANDE: 'Bandenwerbung', TRIKOT: 'Trikot', ANZEIGE: 'Anzeige', SACHLEISTUNG: 'Sachleistung', SONSTIGES: 'Sonstiges' };
@@ -30,6 +43,10 @@ export interface VertragKern {
   kuendigungsfrist_monate: number;
   abrechnungsmonat: number;
   status: Status;
+  /** fehlt = JAEHRLICH (ältere Aufrufer) */
+  abrechnungsart?: Abrechnungsart;
+  /** nur VARIABEL: Betrag je Jahr; ohne Eintrag gilt `betrag` */
+  jahresbetraege?: Record<number, number>;
 }
 /** Merkliste eines Jahres */
 export interface Merk { abgerechnet_am: string | null; bezahlt_am: string | null }
@@ -133,15 +150,36 @@ export function kuendigungNaht(v: VertragKern, stichtag: string, tage = TAGE_FRI
  */
 export const planEnde = (v: VertragKern): string | null => (verlaengertSich(v) ? null : v.ende);
 
-/** Wird der Vertrag in diesem Jahr abgerechnet? Er muss im Abrechnungsmonat laufen (auch nur einen Tag) und einen Betrag haben. */
+/** vertragsgemäßer Betrag eines Abrechnungsjahres vor der Prüfung der Laufzeit: Betrag je Jahr (VARIABEL) oder Betrag des Vertrags */
+export function betragImJahr(v: VertragKern, jahr: number): number {
+  if (v.abrechnungsart === 'VARIABEL') {
+    const b = v.jahresbetraege?.[jahr];
+    if (b != null && Number.isFinite(b)) return b;
+  }
+  return v.betrag;
+}
+
+/** erster Tag, ab dem die Abrechnung des Jahres fällig ist */
+export function faelligAb(v: VertragKern, jahr: number): string {
+  const ab = monatsErster(jahr, v.abrechnungsmonat);
+  if (v.abrechnungsart !== 'EINMALIG') return ab;
+  const beginn = monatsErster(Number(v.beginn.slice(0, 4)), Number(v.beginn.slice(5, 7)));
+  return beginn > ab ? beginn : ab;
+}
+
+/**
+ * Wird der Vertrag in diesem Jahr abgerechnet? Er braucht einen Betrag; jährlich: Er muss im Abrechnungsmonat laufen
+ * (auch nur einen Tag); einmalig: nur im Jahr des Beginns.
+ */
 export function abrechnungImJahr(v: VertragKern, jahr: number): boolean {
-  if (!(v.betrag > 0)) return false;
+  if (!(betragImJahr(v, jahr) > 0)) return false;
+  if (v.abrechnungsart === 'EINMALIG') return jahr === Number(v.beginn.slice(0, 4));
   const e = planEnde(v);
   return v.beginn <= monatsLetzter(jahr, v.abrechnungsmonat) && (!e || e >= monatsErster(jahr, v.abrechnungsmonat));
 }
 
 /** vertragsgemäße Einnahme des Jahres (Soll) */
-export const jahresbetrag = (v: VertragKern, jahr: number): number => (abrechnungImJahr(v, jahr) ? v.betrag : 0);
+export const jahresbetrag = (v: VertragKern, jahr: number): number => (abrechnungImJahr(v, jahr) ? betragImJahr(v, jahr) : 0);
 
 export type AbrechnungStand = 'KEINE' | 'OFFEN' | 'FAELLIG' | 'ABGERECHNET' | 'BEZAHLT';
 export const ABRECHNUNG_TEXT: Record<AbrechnungStand, string> = { KEINE: '', OFFEN: 'noch nicht fällig', FAELLIG: 'fällig', ABGERECHNET: 'abgerechnet', BEZAHLT: 'bezahlt' };
@@ -154,12 +192,12 @@ export function abrechnungStand(v: VertragKern, jahr: number, stichtag: string, 
   if (merk?.bezahlt_am) return 'BEZAHLT';
   if (merk?.abgerechnet_am) return 'ABGERECHNET';
   if (!abrechnungImJahr(v, jahr)) return 'KEINE';
-  return stichtag >= monatsErster(jahr, v.abrechnungsmonat) ? 'FAELLIG' : 'OFFEN';
+  return stichtag >= faelligAb(v, jahr) ? 'FAELLIG' : 'OFFEN';
 }
 
 /** Filter „Abrechnung in diesem Monat fällig“: Abrechnungsmonat ist der Monat des Stichtags und für dieses Jahr ist noch nichts vermerkt */
 export function abrechnungDiesenMonat(v: VertragKern, stichtag: string, merk?: Merk | null): boolean {
-  return Number(stichtag.slice(5, 7)) === v.abrechnungsmonat && abrechnungStand(v, Number(stichtag.slice(0, 4)), stichtag, merk) === 'FAELLIG';
+  return stichtag.slice(0, 7) === faelligAb(v, Number(stichtag.slice(0, 4))).slice(0, 7) && abrechnungStand(v, Number(stichtag.slice(0, 4)), stichtag, merk) === 'FAELLIG';
 }
 
 /** Eingaben eines Vertrags prüfen – Text des Fehlers oder null */
@@ -169,5 +207,9 @@ export function vertragFehler(v: VertragKern): string | null {
   if (v.ende && v.ende < v.beginn) return 'Das Ende liegt vor dem Beginn.';
   if (v.status !== 'AKTIV' && !v.ende) return `Ein Vertrag mit Status „${STATUS_TEXT[v.status]}“ braucht ein Ende.`;
   if (v.verlaengerung_monate > 0 && !v.ende) return 'Automatische Verlängerung gibt es nur bei einem befristeten Vertrag – bitte ein Ende angeben oder die Verlängerung auf 0 setzen.';
+  if (v.abrechnungsart === 'EINMALIG') {
+    if (!v.ende) return 'Einmalige Abrechnung (Gesamtbetrag) gibt es nur bei einem befristeten Vertrag – bitte ein Ende angeben.';
+    if (v.verlaengerung_monate > 0) return 'Bei einmaliger Abrechnung bitte keine automatische Verlängerung – für die Zeit danach einen neuen Vertrag anlegen.';
+  }
   return null;
 }

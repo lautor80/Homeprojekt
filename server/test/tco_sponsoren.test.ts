@@ -208,7 +208,7 @@ test('Merkliste der Abrechnung: von Hand je Vertrag und Jahr – ohne Rechnung, 
 
   const d = await lesen();
   const s = d.sponsoren.find((x: any) => x.id === sid);
-  assert.deepEqual(v(s, bande).abrechnung, { stand: 'BEZAHLT', abgerechnet_am: HEUTE, bezahlt_am: HEUTE, notiz: 'RE 2026-017' });
+  assert.deepEqual(v(s, bande).abrechnung, { stand: 'BEZAHLT', abgerechnet_am: HEUTE, bezahlt_am: HEUTE, notiz: 'RE 2026-017', rechnung: null });
   assert.deepEqual([v(s, bande).abrechnungFaellig, v(s, bande).abrechnungDiesenMonat], [false, false]);
   assert.equal(v(s, trikot).abrechnung.stand, 'ABGERECHNET');
   assert.deepEqual([v(s, anzeige).abrechnung.stand, v(s, anzeige).abrechnungFaellig], ['FAELLIG', true]);
@@ -236,12 +236,12 @@ test('CSV: je Vertrag eine Zeile, Semikolon, deutsches Zahlenformat', async () =
   assert.match(r.typ, /text\/csv/);
   const zeilen = String(r.body).replace(/^﻿/, '').trim().split('\r\n');
   assert.ok(zeilen[0].startsWith('Sponsor;Ansprechpartner;Straße;PLZ;Ort;'));
-  assert.ok(zeilen[0].includes(`;Betrag ${JAHR};Abrechnung ${JAHR};Abgerechnet am;Bezahlt am;`));
+  assert.ok(zeilen[0].includes(`;Abrechnungsplan;Abwicklung;Betrag ${JAHR};Abrechnung ${JAHR};Rechnung;Abgerechnet am;Bezahlt am;`));
   const meine = zeilen.filter((z) => z.startsWith('SPO-Test Autohaus Netzroller;'));
   assert.equal(meine.length, 3);
   const b = meine.find((z) => z.includes('Bandenwerbung'))!;
   assert.ok(b.includes(';"Bande Platz 2; 3 m";300,00;'), b);
-  assert.ok(b.includes(';aktiv;300,00;bezahlt;'), b);
+  assert.ok(b.includes(';aktiv;jährlich, fester Betrag;Rechnung (Sponsoring);300,00;bezahlt;;'), b);
   assert.ok(b.includes(';RE 2026-017;'), b);
   assert.ok(meine.some((z) => z.includes(';Anzeige;Anzeige Vereinsheft;150,00;') && z.includes(';fällig;')));
 });

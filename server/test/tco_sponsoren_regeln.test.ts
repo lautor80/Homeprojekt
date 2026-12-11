@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  abrechnungDiesenMonat, abrechnungImJahr, abrechnungStand, istDatum, jahresbetrag, kuendigungBis, kuendigungNaht, laeuft, laeuftAus, laufzeit, planEnde, plusMonate, tageBis,
+  abrechnungDiesenMonat, abrechnungImJahr, abrechnungStand, betragImJahr, faelligAb, istDatum, jahresbetrag, kuendigungBis, kuendigungNaht, laeuft, laeuftAus, laufzeit, planEnde, plusMonate, tageBis,
   vertragFehler, verlaengertSich, type VertragKern,
 } from '../../modules/tco/server/sponsoren/regeln.js';
 
@@ -166,4 +166,27 @@ test('Eingabeprüfung eines Vertrags', () => {
   assert.match(vertragFehler(v({ ende: null, status: 'GEKUENDIGT' }))!, /„gekündigt“ braucht ein Ende/);
   assert.match(vertragFehler(v({ ende: null, status: 'BEENDET' }))!, /„beendet“ braucht ein Ende/);
   assert.match(vertragFehler(v({ ende: null, verlaengerung_monate: 12 }))!, /nur bei einem befristeten Vertrag/);
+});
+
+test('Abrechnungsplan: jährlich mit Betrag je Jahr (variabel)', () => {
+  const x = v({ abrechnungsart: 'VARIABEL', betrag: 200, jahresbetraege: { 2025: 500, 2026: 0 } });
+  assert.deepEqual([2024, 2025, 2026].map((j) => betragImJahr(x, j)), [200, 500, 0], 'ohne Eintrag gilt der Betrag des Vertrags');
+  assert.deepEqual([2024, 2025, 2026, 2027].map((j) => jahresbetrag(x, j)), [200, 500, 0, 0], '0 im Jahr = keine Abrechnung, 2027 außerhalb der Laufzeit');
+  assert.equal(abrechnungStand(x, 2026, '2026-06-01'), 'KEINE');
+  assert.equal(abrechnungStand(x, 2025, '2025-06-01'), 'FAELLIG');
+  assert.equal(jahresbetrag(v({ jahresbetraege: { 2025: 999 } }), 2025), 300, 'Beträge je Jahr zählen nur bei VARIABEL');
+});
+
+test('Abrechnungsplan: einmalig im ersten Jahr (Gesamtbetrag)', () => {
+  const x = v({ abrechnungsart: 'EINMALIG', betrag: 1500, beginn: '2026-05-01', ende: '2028-04-30', abrechnungsmonat: 3 });
+  assert.deepEqual([2025, 2026, 2027, 2028].map((j) => jahresbetrag(x, j)), [0, 1500, 0, 0]);
+  assert.equal(faelligAb(x, 2026), '2026-05-01', 'frühestens im Monat des Beginns');
+  assert.equal(faelligAb({ ...x, abrechnungsmonat: 9 }, 2026), '2026-09-01');
+  assert.equal(abrechnungStand(x, 2026, '2026-04-30'), 'OFFEN');
+  assert.equal(abrechnungStand(x, 2026, '2026-05-01'), 'FAELLIG');
+  assert.equal(abrechnungDiesenMonat(x, '2026-05-10'), true);
+  assert.equal(abrechnungStand(x, 2027, '2027-05-01'), 'KEINE', 'danach keine Abrechnung mehr');
+  assert.equal(vertragFehler(x), null);
+  assert.match(vertragFehler({ ...x, ende: null })!, /nur bei einem befristeten Vertrag/);
+  assert.match(vertragFehler({ ...x, verlaengerung_monate: 12 })!, /keine automatische Verlängerung/);
 });

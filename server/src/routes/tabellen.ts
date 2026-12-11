@@ -45,7 +45,7 @@ const GEHEIM = /(hash|token|passw|kennw|secret|_auth$|^n8n_.*_key$)/i;
 // Papierkorb: die gesicherte Zeile enthält ggf. Kennwort-Hashes und Bankdaten – in der Ansicht nie im Klartext
 const GEHEIM_SPALTEN = new Set(['core.sperren.sitzung', 'core.tabellen_papierkorb.zeile']);
 
-const ident = (s: string) => `"${s.replace(/"/g, '""')}"`;
+export const ident = (s: string) => `"${s.replace(/"/g, '""')}"`;
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
 const istGeheim = (schema: string, tabelle: string, spalte: string) => GEHEIM.test(spalte) || GEHEIM_SPALTEN.has(`${schema}.${tabelle}.${spalte}`);
 
@@ -58,16 +58,16 @@ function maskeSql(x: string, art: Schutzart): string {
   return `case when ${leer} then ${x} else regexp_replace(trim(${x}), '(\\S)\\S*', '\\1••', 'g') end`;
 }
 
-function schemas(): string[] {
+export function schemas(): string[] {
   return ['core', ...activeModules().map((m) => m.id)];
 }
 
-interface Spalte {
+export interface Spalte {
   name: string; typ: string; basistyp: string; pflicht: boolean; vorschlag: string | null; beschreibung: string | null;
   schluessel: number | null; schutz: 'GEHEIM' | Schutzart | null; numerisch: boolean;
 }
 
-async function spaltenLesen(schema: string, tabelle: string): Promise<Spalte[]> {
+export async function spaltenLesen(schema: string, tabelle: string): Promise<Spalte[]> {
   if (!schemas().includes(schema)) throw new BusinessError('Tabelle nicht gefunden.', 404);
   const rows = await sql`
     select a.attname as name, format_type(a.atttypid, a.atttypmod) as typ, t.typname as basistyp, t.typcategory as kategorie,
@@ -93,7 +93,7 @@ async function spaltenLesen(schema: string, tabelle: string): Promise<Spalte[]> 
 }
 
 /** Sichtbarer Ausdruck einer Spalte (maskiert, falls geschützt) – Grundlage für Anzeige, Filter, Sortierung, Gruppierung */
-function ausdruck(req: FastifyRequest, schema: string, tabelle: string, s: Spalte): string {
+export function ausdruck(req: FastifyRequest, schema: string, tabelle: string, s: Spalte): string {
   const c = `t.${ident(s.name)}`;
   if (s.schutz === 'GEHEIM') return `case when ${c} is null then null else '•••'::text end`;
   if (s.schutz) {
@@ -128,7 +128,7 @@ const datenBody = z.object({
   offset: z.number().int().min(0).default(0),
 });
 
-const pkSpalten = (spalten: Spalte[]) => spalten.filter((s) => s.schluessel).sort((x, y) => x.schluessel! - y.schluessel!);
+export const pkSpalten = (spalten: Spalte[]) => spalten.filter((s) => s.schluessel).sort((x, y) => x.schluessel! - y.schluessel!);
 
 /** Löschen erlaubt? echte Tabelle (keine Sicht), Primärschlüssel ohne geheime Spalte, nicht Papierkorb/Änderungsbelege */
 async function loeschbar(schema: string, tabelle: string, spalten: Spalte[]): Promise<boolean> {

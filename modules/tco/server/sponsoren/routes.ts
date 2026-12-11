@@ -4,18 +4,20 @@ import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { heute } from '../format.js';
 import { DB } from '../verein.js';
 import {
-  adressenLesen, csvSchreiben, merkSetzen, P_SPO, sponsorAendern, sponsorAnlegen, sponsorLoeschen, uebersicht, vertragAendern, vertragAnlegen, vertragLoeschen,
+  adressenLesen, csvSchreiben, merkSetzen, P_SPO, rechnungenErstellen, rechnungsVorschlag, sponsorAendern, sponsorAnlegen, sponsorLoeschen, uebersicht,
+  vertragAendern, vertragAnlegen, vertragLoeschen,
 } from './logik.js';
-import { ARTEN, istDatum, STATUS } from './regeln.js';
+import { ABRECHNUNGSARTEN, ABWICKLUNGEN, ARTEN, istDatum, STATUS } from './regeln.js';
 
 /**
  * Finanzen → Sponsoren: Sponsoren mit ihren Verträgen (Bandenwerbung, Trikot, Anzeige, Sachleistung, Sonstiges), Laufzeit mit
- * automatischer Verlängerung und Kündigungsfrist, Jahressummen, CSV und eine Merkliste der Abrechnung je Vertrag und Jahr.
+ * automatischer Verlängerung und Kündigungsfrist, Jahressummen, CSV, Abrechnung je Vertrag und Jahr und Rechnungen.
  *
  *  - tco.sponsoren:display  Übersicht, Summen und CSV ansehen
- *  - tco.sponsoren:edit     Sponsoren und Verträge pflegen, Merkliste „abgerechnet am / bezahlt am“ führen
+ *  - tco.sponsoren:edit     Sponsoren und Verträge pflegen, „abgerechnet am / bezahlt am“ von Hand vermerken
+ *  - tco.sponsoren:abrechnen  Rechnungen aus den Verträgen erstellen (Hallenrechnung, normaler Nummernkreis)
  *
- * Die Merkliste ist reine Notiz von Hand: Hier entsteht KEINE Rechnung, KEINE Sollstellung und KEIN FI-Beleg.
+ * Verträge mit Abwicklung SPENDE bekommen keine Rechnung (Zuwendungsbestätigung nach Zahlungseingang).
  * Auslaufende Verträge, ablaufende Kündigungsfristen und fällige Abrechnungen stehen im Arbeitsvorrat (./logik.ts, aufgaben).
  */
 export { P_SPO };
@@ -46,6 +48,14 @@ const vertragSchema = z.object({
   abrechnungsmonat: z.coerce.number().int().min(1, 'Bitte den Abrechnungsmonat wählen.').max(12),
   status: z.enum(STATUS).default('AKTIV'),
   notiz: txt(2000),
+  abrechnungsart: z.enum(ABRECHNUNGSARTEN).default('JAEHRLICH'),
+  abwicklung: z.enum(ABWICKLUNGEN).default('RECHNUNG'),
+  jahresbetraege: z.array(z.object({
+    jahr: jahrZ,
+    betrag: z.coerce.number().min(0, 'Der Betrag darf nicht negativ sein.').max(9_999_999).transform((n) => Math.round(n * 100) / 100),
+  })).max(30).default([])
+    .refine((l) => new Set(l.map((x) => x.jahr)).size === l.length, 'Jedes Jahr nur einmal angeben.')
+    .transform((l) => Object.fromEntries(l.map((x) => [x.jahr, x.betrag])) as Record<number, number>),
 });
 const merkSchema = z.object({ abgerechnet_am: tagOderLeer, bezahlt_am: tagOderLeer, notiz: txt(300) });
 
@@ -54,7 +64,23 @@ export async function sponsorenRoutes(app: FastifyInstance) {
   const pflege = { preHandler: requireAuth(P_SPO.edit) };
   const jahrVon = (req: FastifyRequest) => z.object({ jahr: jahrZ.optional() }).parse(req.query).jahr ?? Number(heute().slice(0, 4));
 
-  app.get('/sponsoren', lesen, async (req) => ({ ...(await uebersicht(DB, jahrVon(req), heute())), pflege: can(req, P_SPO.edit) }));
+  app.get('/sponsoren', lesen, async (req) => ({
+    ...(await uebersicht(DB, jahrVon(req), heute())), pflege: can(req, P_SPO.edit), abrechnen: can(req, P_SPO.abrechnen), halle: can(req, 'tco.halle:display'),
+  }));
+
+  // ---------------------------------------------------------------- Rechnungen
+  const abrechnen = { preHandler: requireAuth(P_SPO.abrechnen) };
+  /** Vorschlag: abzurechnende Verträge des Jahres je Sponsor */
+  app.get('/sponsoren/rechnungen', abrechnen, async (req) => ({ jahr: jahrVon(req), ...(await rechnungsVorschlag(DB, jahrVon(req), heute())) }));
+
+  app.post('/sponsoren/rechnungen', abrechnen, async (req) => {
+    const b = z.object({ jahr: jahrZ, vertraege: z.array(nr).min(1, 'Bitte mindestens einen Vertrag auswählen.').max(500) }).parse(req.body);
+    const r = await change(req, (tx) => rechnungenErstellen(tx, b.jahr, [...new Set(b.vertraege)], heute(), wer(req)), { action: 'SPO_RECHNUNG' });
+    return {
+      rechnungen: r,
+      text: r.length === 1 ? `Rechnung ${r[0].rgnr} für ${r[0].sponsor} erstellt.` : `${r.length} Rechnungen erstellt (${r.map((x) => x.rgnr).join(', ')}).`,
+    };
+  });
 
   app.get('/sponsoren/export.csv', lesen, async (req, reply) => {
     const jahr = jahrVon(req);

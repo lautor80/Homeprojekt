@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Link, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -16,15 +16,17 @@ import { download } from '@core/components/PdfDialog';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
-import { TCO, dat, eur } from '../util';
+import { RG_STATE, RG_STATUS, TCO, dat, eur } from '../util';
 import { zahlLesen } from '@core/zahlen';
 import { DIALOG_BREITE } from '@core/geraet';
+import './sponsoren.css';
 
 /**
  * Finanzen → Sponsoren: Sponsoren mit ihren Verträgen (Bandenwerbung, Trikot, Anzeige, Sachleistung, Sonstiges).
  * Je Sponsor ein Abschnitt mit seinen Verträgen und der Jahressumme; Filter für aktive, auslaufende, bald zu kündigende
- * und abzurechnende Verträge; Summen je Jahr; CSV. Die Abrechnung ist eine Merkliste („abgerechnet am“, „bezahlt am“) –
- * das Portal stellt hier keine Rechnung und bucht nichts. Laufzeit und Fristen rechnet der Server (sponsoren/regeln.ts).
+ * und abzurechnende Verträge; Summen je Jahr; CSV. Abrechnungsplan je Vertrag (jährlich fest, Betrag je Jahr, einmalig) und
+ * Abwicklung (Rechnung oder Spende). „Rechnungen erstellen“ legt je Sponsor eine Hallenrechnung an (Issue 645); bei Spenden
+ * bleibt es beim Vermerk von Hand. Laufzeit, Fristen und Beträge rechnet der Server (sponsoren/regeln.ts).
  */
 const SPO = `${TCO}/sponsoren`;
 
@@ -37,21 +39,27 @@ const STATUS_TEXT: Record<Status, string> = { AKTIV: 'aktiv', GEKUENDIGT: 'gekü
 const STATUS_STATE: Record<Status, State> = { AKTIV: 'Positive', GEKUENDIGT: 'Critical', BEENDET: 'None' };
 const ABR_TEXT: Record<AbrStand, string> = { KEINE: 'keine Abrechnung', OFFEN: 'noch nicht fällig', FAELLIG: 'fällig', ABGERECHNET: 'abgerechnet', BEZAHLT: 'bezahlt' };
 const ABR_STATE: Record<AbrStand, State> = { KEINE: 'None', OFFEN: 'None', FAELLIG: 'Critical', ABGERECHNET: 'Information', BEZAHLT: 'Positive' };
+type Plan = 'JAEHRLICH' | 'VARIABEL' | 'EINMALIG';
+type Abwicklung = 'RECHNUNG' | 'SPENDE';
+const PLAN_TEXT: Record<Plan, string> = { JAEHRLICH: 'jährlich, fester Betrag', VARIABEL: 'jährlich, Betrag je Jahr', EINMALIG: 'einmalig im ersten Jahr (Gesamtbetrag)' };
+const ABW_TEXT: Record<Abwicklung, string> = { RECHNUNG: 'Rechnung (Sponsoring mit Gegenleistung)', SPENDE: 'Spende ohne Gegenleistung (Zuwendungsbestätigung)' };
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
 interface Laufzeit { ende: string | null; verlaengerungen: number; kuendigenBis: string | null; tageBisEnde: number | null; tageBisKuendigung: number | null; endet: boolean; abgelaufen: boolean }
 interface Vertrag {
   id: number; sponsor_id: number; art: Art; bezeichnung: string; betrag: number; beginn: string; ende: string | null;
   verlaengerung_monate: number; kuendigungsfrist_monate: number; abrechnungsmonat: number; status: Status; notiz: string;
+  abrechnungsart: Plan; abwicklung: Abwicklung; jahresbetraege: Record<string, number>;
   laufzeit: Laufzeit; laeuft: boolean; laeuftAus: boolean; kuendigungNaht: boolean; abrechnungFaellig: boolean; abrechnungDiesenMonat: boolean;
-  jahresbetrag: number; abrechnung: { stand: AbrStand; abgerechnet_am: string | null; bezahlt_am: string | null; notiz: string };
+  jahresbetrag: number;
+  abrechnung: { stand: AbrStand; abgerechnet_am: string | null; bezahlt_am: string | null; notiz: string; rechnung: { rgnr: string; status: string } | null };
 }
 interface Sponsor {
   id: number; name: string; ansprechpartner: string; strasse: string; plz: string; ort: string; telefon: string; email: string; notiz: string; aktiv: boolean;
   adrnr: string | null; adresse: string | null; vertraege: Vertrag[]; jahressumme: number;
 }
 interface JahrSumme { jahr: number; soll: number; abgerechnet: number; bezahlt: number; vertraege: number }
-interface Daten { jahr: number; stichtag: string; sponsoren: Sponsor[]; summen: JahrSumme[]; pflege: boolean }
+interface Daten { jahr: number; stichtag: string; sponsoren: Sponsor[]; summen: JahrSumme[]; pflege: boolean; abrechnen: boolean; halle: boolean }
 
 /** Filter der Übersicht – auch als „?filter=“ aus dem Arbeitsvorrat */
 const FILTER = [
@@ -78,8 +86,9 @@ function LaufzeitZelle({ v }: { v: Vertrag }) {
     <div>
       <div>{dat(v.beginn)} – {l.ende ? dat(l.ende) : 'unbefristet'}</div>
       {l.kuendigenBis && (
-        <div className="portal-muted portal-small">
-          verlängert sich um {v.verlaengerung_monate} Mon.{l.verlaengerungen > 0 ? ` (seit ${dat(v.ende)} ${l.verlaengerungen}× verlängert)` : ''} · kündbar bis {dat(l.kuendigenBis)}
+        <div className="portal-muted portal-small spo-zeile">
+          <div>verlängert sich um {v.verlaengerung_monate} Mon.{l.verlaengerungen > 0 ? ` (${l.verlaengerungen}× seit ${dat(v.ende)})` : ''}</div>
+          <div>kündbar bis {dat(l.kuendigenBis)}</div>
         </div>
       )}
       {!l.kuendigenBis && v.kuendigungsfrist_monate > 0 && <div className="portal-muted portal-small">Kündigungsfrist {v.kuendigungsfrist_monate} Mon.</div>}
@@ -99,17 +108,49 @@ function StatusZelle({ v }: { v: Vertrag }) {
   );
 }
 
-function AbrechnungZelle({ v }: { v: Vertrag }) {
+function AbrechnungZelle({ v, sponsor, halle }: { v: Vertrag; sponsor: string; halle: boolean }) {
   const a = v.abrechnung;
+  const navigate = useNavigate();
   if (a.stand === 'KEINE') return <span className="portal-muted">–</span>;
+  const spende = v.abwicklung === 'SPENDE';
+  const text = spende && (a.stand === 'FAELLIG' || a.stand === 'OFFEN') ? (a.stand === 'FAELLIG' ? 'Spende erwartet' : 'Spende noch nicht fällig')
+    : spende && a.stand === 'ABGERECHNET' ? 'angefragt' : ABR_TEXT[a.stand];
+  // mit Rechnung: deren Status (in Bearbeitung, versendet, bezahlt …) sagt mehr als „abgerechnet“
+  if (a.rechnung) {
+    const rg = a.rechnung;
+    return (
+      <div className="spo-zeile">
+        <div><ObjectStatus state={RG_STATE[rg.status] ?? 'None'}>{RG_STATUS[rg.status] ?? 'Rechnung'}</ObjectStatus></div>
+        <div className="portal-small">
+          Rechnung{' '}{halle
+            ? <Link onClick={() => navigate(`/tco/halle?kunde=${encodeURIComponent(sponsor.trim().replace(/\s+/g, ' ').toUpperCase())}&rgnr=${rg.rgnr}`)}>{rg.rgnr}</Link>
+            : rg.rgnr}
+          {a.abgerechnet_am && <span className="portal-muted"> vom {dat(a.abgerechnet_am)}</span>}
+        </div>
+      </div>
+    );
+  }
   return (
-    <div>
-      <ObjectStatus state={ABR_STATE[a.stand]}>{ABR_TEXT[a.stand]}{a.stand === 'FAELLIG' || a.stand === 'OFFEN' ? ` (${MONATE[v.abrechnungsmonat - 1]})` : ''}</ObjectStatus>
+    <div className="spo-zeile">
+      <div><ObjectStatus state={ABR_STATE[a.stand]}>{text}{a.stand === 'FAELLIG' || a.stand === 'OFFEN' ? ` (${MONATE[v.abrechnungsmonat - 1]})` : ''}</ObjectStatus></div>
       {(a.abgerechnet_am || a.bezahlt_am || a.notiz) && (
         <div className="portal-muted portal-small">
-          {[a.abgerechnet_am && `abgerechnet ${dat(a.abgerechnet_am)}`, a.bezahlt_am && `bezahlt ${dat(a.bezahlt_am)}`, a.notiz].filter(Boolean).join(' · ')}
+          {[a.abgerechnet_am && `${spende ? 'angefragt' : 'abgerechnet'} ${dat(a.abgerechnet_am)}`, a.bezahlt_am && `bezahlt ${dat(a.bezahlt_am)}`, a.notiz].filter(Boolean).join(' · ')}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Betrag mit Abrechnungsplan und Abwicklung */
+function BetragZelle({ v, jahr }: { v: Vertrag; jahr: number }) {
+  return (
+    <div style={{ textAlign: 'end' }}>
+      <div>{eur(v.abrechnungsart === 'VARIABEL' ? v.jahresbetrag || v.betrag : v.betrag)}</div>
+      <div className="portal-muted portal-small">
+        {v.abrechnungsart === 'EINMALIG' ? 'einmalig' : v.abrechnungsart === 'VARIABEL' ? `je Jahr, variabel (${jahr})` : 'je Jahr'}
+        {v.abwicklung === 'SPENDE' ? ' · Spende' : ''}
+      </div>
     </div>
   );
 }
@@ -126,13 +167,14 @@ export function Sponsoren() {
   const [sponsorDlg, setSponsorDlg] = useState<Sponsor | 'neu' | null>(null);
   const [vertragDlg, setVertragDlg] = useState<{ sponsor: Sponsor; vertrag: Vertrag | null } | null>(null);
   const [merkDlg, setMerkDlg] = useState<{ sponsor: Sponsor; vertrag: Vertrag } | null>(null);
+  const [rgDlg, setRgDlg] = useState(false);
   const [frage, setFrage] = useState<Frage | null>(null);
   const filter: FilterKey = FILTER.find((f) => f.key === params.get('filter'))?.key ?? 'alle';
 
   const laden = useCallback(() => api.get<Daten>(`${SPO}?jahr=${jahr}`).then((x) => { setD(x); setError(null); }).catch((e) => setError((e as Error).message)), [jahr]);
   useEffect(() => { laden(); }, [laden]);
 
-  const fertig = (text?: string) => { if (text) toast(text); setSponsorDlg(null); setVertragDlg(null); setMerkDlg(null); laden(); };
+  const fertig = (text?: string) => { if (text) toast(text); setSponsorDlg(null); setVertragDlg(null); setMerkDlg(null); setRgDlg(false); laden(); };
   async function loeschen(reason: string) {
     if (!frage) return;
     try { const r = await api.del<{ text: string }>(frage.url, { reason }); setFrage(null); fertig(r.text); } catch (e) { setFrage(null); setError((e as Error).message); }
@@ -172,22 +214,22 @@ export function Sponsoren() {
       Header: 'Vertrag', accessor: 'bezeichnung', minWidth: 200,
       Cell: ({ row }: Cell) => { const v = row.original as Vertrag; return <div><div>{v.bezeichnung}</div><div className="portal-muted portal-small">{ART_TEXT[v.art]}{v.notiz ? ` · ${v.notiz}` : ''}</div></div>; },
     },
-    { Header: 'Betrag je Jahr', accessor: 'betrag', width: 130, hAlign: 'End', Cell: ({ row }: Cell) => eur((row.original as Vertrag).betrag) },
+    { Header: 'Betrag', accessor: 'betrag', width: 150, hAlign: 'End', Cell: ({ row }: Cell) => <BetragZelle v={row.original as Vertrag} jahr={dj} /> },
     { Header: 'Laufzeit', id: 'laufzeit', minWidth: 230, Cell: ({ row }: Cell) => <LaufzeitZelle v={row.original as Vertrag} /> },
     { Header: 'Status', accessor: 'status', minWidth: 170, Cell: ({ row }: Cell) => <StatusZelle v={row.original as Vertrag} /> },
-    { Header: `Abrechnung ${dj}`, id: 'abrechnung', minWidth: 190, Cell: ({ row }: Cell) => <AbrechnungZelle v={row.original as Vertrag} /> },
+    { Header: `Abrechnung ${dj}`, id: 'abrechnung', minWidth: 200, Cell: ({ row }: Cell) => <AbrechnungZelle v={row.original as Vertrag} sponsor={s.name} halle={!!d?.halle} /> },
     ...(d?.pflege ? [{
       id: 'aktionen', width: iconSpalte(4), disableSortBy: true, disableResizing: true,
       Cell: ({ row }: Cell) => {
         const v = row.original as Vertrag;
         return (
-          <div style={{ display: 'flex', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'nowrap' }}>
             <IconAktionen items={[
               { icon: 'edit', text: 'Vertrag ändern', onClick: () => setVertragDlg({ sponsor: s, vertrag: v }) },
-              { icon: 'money-bills', text: `Merkliste Abrechnung ${dj}: abgerechnet am / bezahlt am`, onClick: () => setMerkDlg({ sponsor: s, vertrag: v }) },
+              { icon: 'money-bills', text: `Abrechnung ${dj} von Hand vermerken: abgerechnet am / bezahlt am`, onClick: () => setMerkDlg({ sponsor: s, vertrag: v }) },
               { icon: 'delete', text: 'Vertrag löschen', onClick: () => setFrage({ titel: 'Vertrag löschen', text: `„${v.bezeichnung}“ von ${s.name} samt Merkliste löschen? Für einen ausgelaufenen Vertrag bitte stattdessen den Status „beendet“ setzen.`, url: `${SPO}/vertraege/${v.id}` }) },
             ]} />
-            <ChangeHistoryButton objectType="SPO_VERTRAG" objectKey={String(v.id)} />
+            <ChangeHistoryButton objectType="SPO_VERTRAG" objectKey={String(v.id)} kompakt />
           </div>
         );
       },
@@ -197,9 +239,10 @@ export function Sponsoren() {
   return (
     <AppPage
       title="Sponsoren"
-      subtitle="Bandenwerbung und Sponsorenverträge mit Laufzeit, Kündigungstermin und Merkliste der Abrechnung"
+      subtitle="Bandenwerbung und Sponsorenverträge mit Laufzeit, Kündigungstermin und Abrechnung"
       actions={<>
         {d?.pflege && <Button design="Emphasized" icon="add" onClick={() => setSponsorDlg('neu')}>Sponsor anlegen</Button>}
+        {d?.abrechnen && <Button icon="sales-order" onClick={() => setRgDlg(true)}>Rechnungen erstellen</Button>}
         <Button icon="download" onClick={csv}>CSV</Button>
       </>}
       header={
@@ -236,7 +279,7 @@ export function Sponsoren() {
           </Section>
           <Text className="portal-muted portal-small" style={{ display: 'block', margin: '0.25rem 0 1rem' }}>
             „Laut Vertrag“ zählt jeden Vertrag, der im Abrechnungsmonat des Jahres läuft; Verträge mit automatischer Verlängerung zählen weiter, bis sie gekündigt sind.
-            „Abgerechnet“ und „bezahlt“ stammen aus der Merkliste – das Portal stellt hier keine Rechnung und bucht nichts.
+            „Abgerechnet“ und „bezahlt“ kommen aus der Rechnung (Hallenabrechnung) oder aus dem Vermerk von Hand; Spenden bekommen keine Rechnung.
           </Text>
 
           {!liste.length && (
@@ -280,6 +323,7 @@ export function Sponsoren() {
 
       {sponsorDlg && <SponsorDialog sponsor={sponsorDlg === 'neu' ? null : sponsorDlg} onClose={() => setSponsorDlg(null)} onFertig={fertig} />}
       {vertragDlg && <VertragDialog sponsor={vertragDlg.sponsor} vertrag={vertragDlg.vertrag} onClose={() => setVertragDlg(null)} onFertig={fertig} />}
+      {rgDlg && d && <RechnungDialog jahr={d.jahr} halle={d.halle} onClose={() => setRgDlg(false)} onFertig={fertig} />}
       {merkDlg && d && <MerkDialog sponsor={merkDlg.sponsor} vertrag={merkDlg.vertrag} jahr={d.jahr} onClose={() => setMerkDlg(null)} onFertig={fertig} />}
       <ConfirmDialog open={!!frage} title={frage?.titel ?? ''} text={frage?.text ?? ''} confirmText="Löschen" danger askReason onConfirm={loeschen} onCancel={() => setFrage(null)} />
     </AppPage>
@@ -347,6 +391,8 @@ function VertragDialog({ sponsor, vertrag, onClose, onFertig }: { sponsor: Spons
     beginn: vertrag?.beginn ?? `${new Date().getFullYear()}-01-01`, ende: vertrag?.ende ?? '',
     verlaengerung_monate: String(vertrag?.verlaengerung_monate ?? 0), kuendigungsfrist_monate: String(vertrag?.kuendigungsfrist_monate ?? 0),
     abrechnungsmonat: vertrag?.abrechnungsmonat ?? 1, status: vertrag?.status ?? 'AKTIV' as Status, notiz: vertrag?.notiz ?? '',
+    abrechnungsart: vertrag?.abrechnungsart ?? 'JAEHRLICH' as Plan, abwicklung: vertrag?.abwicklung ?? 'RECHNUNG' as Abwicklung,
+    jahresbetraege: Object.fromEntries(Object.entries(vertrag?.jahresbetraege ?? {}).map(([j, b]) => [j, zahlText(b)])) as Record<string, string>,
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -357,7 +403,14 @@ function VertragDialog({ sponsor, vertrag, onClose, onFertig }: { sponsor: Spons
   async function sichern() {
     if (!Number.isFinite(betrag) || betrag < 0) { setError('Bitte den Betrag als Zahl angeben, z. B. 250,00.'); return; }
     setBusy(true); setError(null);
-    const body = { ...f, betrag, ende: f.ende || null, verlaengerung_monate: Number(f.verlaengerung_monate || 0), kuendigungsfrist_monate: Number(f.kuendigungsfrist_monate || 0) };
+    const jb = f.abrechnungsart === 'VARIABEL'
+      ? Object.entries(f.jahresbetraege).filter(([, t]) => t.trim()).map(([j, t]) => ({ jahr: Number(j), betrag: zahlAusText(t) }))
+      : [];
+    if (jb.some((x) => !Number.isFinite(x.betrag) || x.betrag < 0)) { setError('Bitte die Beträge je Jahr als Zahl angeben, z. B. 250,00.'); return; }
+    const body = {
+      ...f, betrag, ende: f.ende || null, verlaengerung_monate: Number(f.verlaengerung_monate || 0), kuendigungsfrist_monate: Number(f.kuendigungsfrist_monate || 0),
+      jahresbetraege: jb,
+    };
     try {
       const r = vertrag ? await api.put<{ text: string }>(`${SPO}/vertraege/${vertrag.id}`, body) : await api.post<{ text: string }>(`${SPO}/${sponsor.id}/vertraege`, body);
       onFertig(r.text);
@@ -378,15 +431,30 @@ function VertragDialog({ sponsor, vertrag, onClose, onFertig }: { sponsor: Spons
           </Select>
         </FieldBox>
         <TextField label="Bezeichnung" required value={f.bezeichnung} onChange={set('bezeichnung')} placeholder="z. B. Bande Platz 2, 3 m" />
-        <FieldBox label="Betrag je Jahr (€)">
+        <FieldBox label="Abrechnung" required>
+          <Select style={{ width: '100%' }} onChange={(e) => set('abrechnungsart')((e.detail.selectedOption as HTMLElement).dataset.k as Plan)}>
+            {(Object.keys(PLAN_TEXT) as Plan[]).map((a) => <Option key={a} data-k={a} selected={f.abrechnungsart === a}>{PLAN_TEXT[a]}</Option>)}
+          </Select>
+          {f.abrechnungsart === 'EINMALIG' && hilfe('Der Gesamtbetrag wird einmal im Jahr des Beginns abgerechnet – nur bei befristeten Verträgen ohne Verlängerung.')}
+        </FieldBox>
+        <FieldBox label="Abwicklung" required>
+          <Select style={{ width: '100%' }} onChange={(e) => set('abwicklung')((e.detail.selectedOption as HTMLElement).dataset.k as Abwicklung)}>
+            {(Object.keys(ABW_TEXT) as Abwicklung[]).map((a) => <Option key={a} data-k={a} selected={f.abwicklung === a}>{ABW_TEXT[a]}</Option>)}
+          </Select>
+          {hilfe(f.abwicklung === 'SPENDE'
+            ? 'Keine Rechnung: Die Zahlung kommt auf das Spendenkonto, die Bestätigung entsteht in den Zuwendungsbestätigungen. Nur ohne Gegenleistung (keine Werbung)!'
+            : 'Werbung gegen Geld (Bande, Logo, Anzeige) ist Sponsoring – dafür gibt es eine Rechnung, keine Spendenquittung.')}
+        </FieldBox>
+        <FieldBox label={f.abrechnungsart === 'EINMALIG' ? 'Gesamtbetrag (€)' : f.abrechnungsart === 'VARIABEL' ? 'Betrag je Jahr, Vorgabe (€)' : 'Betrag je Jahr (€)'}>
           <Input style={{ width: '100%' }} value={f.betrag} placeholder="0,00" data-kein-autofill onInput={(e) => set('betrag')(e.target.value)} />
+          {f.abrechnungsart === 'VARIABEL' && hilfe('Gilt für jedes Jahr ohne eigenen Betrag (unten).')}
           {f.art === 'SACHLEISTUNG' && hilfe('Bei einer Sachleistung ohne Rechnung den Betrag leer lassen – dann erscheint keine Abrechnung.')}
         </FieldBox>
         <FieldBox label="Abrechnungsmonat" required>
           <Select style={{ width: '100%' }} onChange={(e) => set('abrechnungsmonat')(Number((e.detail.selectedOption as HTMLElement).dataset.k))}>
             {MONATE.map((m, i) => <Option key={m} data-k={i + 1} selected={f.abrechnungsmonat === i + 1}>{m}</Option>)}
           </Select>
-          {hilfe('In diesem Monat ist die Jahresrechnung fällig.')}
+          {hilfe(f.abrechnungsart === 'EINMALIG' ? 'Ab diesem Monat (frühestens ab Beginn) ist die Rechnung fällig.' : 'In diesem Monat ist die Jahresrechnung fällig.')}
         </FieldBox>
         <FieldBox label="Beginn" required>
           <DatePicker style={{ width: '100%' }} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.beginn} onChange={(e) => set('beginn')(e.detail.value)} />
@@ -409,13 +477,132 @@ function VertragDialog({ sponsor, vertrag, onClose, onFertig }: { sponsor: Spons
           </Select>
           {f.status !== 'AKTIV' && hilfe('Gekündigte und beendete Verträge verlängern sich nicht – bitte das Ende angeben.')}
         </FieldBox>
+        {f.abrechnungsart === 'VARIABEL' && (
+          <FieldBox label="Beträge je Jahr (€)" wide>
+            <div className="spo-jahre">
+              {jahreFuer(f.beginn, f.ende).map((j) => (
+                <label key={j} className="spo-jahre__feld">
+                  <span className="portal-small">{j}</span>
+                  <Input value={f.jahresbetraege[j] ?? ''} placeholder={f.betrag || '0,00'} data-kein-autofill accessibleName={`Betrag ${j}`}
+                         onInput={(e) => setF((x) => ({ ...x, jahresbetraege: { ...x.jahresbetraege, [j]: e.target.value } }))} style={{ width: '100%' }} />
+                </label>
+              ))}
+            </div>
+            {hilfe('Leer = Vorgabe oben. Abgerechnet wird nur in Jahren, in denen der Vertrag im Abrechnungsmonat läuft.')}
+          </FieldBox>
+        )}
         <TextField label="Notiz" wide multiline value={f.notiz} onChange={set('notiz')} />
       </FormGrid>
     </Dialog>
   );
 }
 
-// ---------------------------------------------------------------- Merkliste der Abrechnung
+/** Jahre für die Eingabe der Beträge: vom Beginn bis zum Ende, unbefristet bis 4 Jahre nach heute (höchstens 10) */
+function jahreFuer(beginn: string, ende: string): number[] {
+  const von = Number((beginn || '').slice(0, 4)) || new Date().getFullYear();
+  const bis = ende ? Number(ende.slice(0, 4)) : Math.max(von, new Date().getFullYear()) + 4;
+  const out: number[] = [];
+  for (let j = von; j <= bis && out.length < 10; j++) out.push(j);
+  return out;
+}
+
+// ---------------------------------------------------------------- Rechnungen erstellen
+interface VorschlagVertrag { id: number; bezeichnung: string; betrag: number; stand: AbrStand; text: string }
+interface VorschlagSponsor { id: number; name: string; anschrift: string; email: string; hinweis: string | null; vertraege: VorschlagVertrag[]; summe: number }
+interface RgErgebnis { sponsor: string; rgnr: string; betrag: number; positionen: number }
+
+function RechnungDialog({ jahr, halle, onClose, onFertig }: { jahr: number; halle: boolean; onClose: () => void; onFertig: (text?: string) => void }) {
+  const navigate = useNavigate();
+  const [liste, setListe] = useState<VorschlagSponsor[] | null>(null);
+  const [konto, setKonto] = useState<{ konto: string | null; fehler: string | null }>({ konto: null, fehler: null });
+  const [wahl, setWahl] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [ergebnis, setErgebnis] = useState<{ text: string; rechnungen: RgErgebnis[] } | null>(null);
+  useEffect(() => {
+    api.get<{ sponsoren: VorschlagSponsor[]; konto: string | null; kontoFehler: string | null }>(`${SPO}/rechnungen?jahr=${jahr}`)
+      .then((r) => { setListe(r.sponsoren); setKonto({ konto: r.konto, fehler: r.kontoFehler }); setWahl(new Set(r.sponsoren.flatMap((s) => s.vertraege.filter((v) => v.stand === 'FAELLIG').map((v) => v.id)))); })
+      .catch((e) => setError((e as Error).message));
+  }, [jahr]);
+  const alle = liste?.flatMap((s) => s.vertraege) ?? [];
+  const gewaehlt = alle.filter((v) => wahl.has(v.id));
+  const anzahlRg = (liste ?? []).filter((s) => s.vertraege.some((v) => wahl.has(v.id))).length;
+  const umschalten = (ids: number[], an: boolean) => setWahl((w) => { const n = new Set(w); ids.forEach((i) => (an ? n.add(i) : n.delete(i))); return n; });
+
+  async function erstellen() {
+    setBusy(true); setError(null);
+    try { setErgebnis(await api.post<{ text: string; rechnungen: RgErgebnis[] }>(`${SPO}/rechnungen`, { jahr, vertraege: [...wahl] })); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+
+  return (
+    <Dialog open headerText={`Rechnungen erstellen – Sponsoring ${jahr}`} onClose={() => (ergebnis ? onFertig(ergebnis.text) : onClose())} style={{ width: DIALOG_BREITE.L }}
+            footer={<FussLeiste endContent={ergebnis ? <>
+              {halle && <Button design="Emphasized" icon="sales-order" onClick={() => navigate('/tco/halle')}>Zur Hallenabrechnung</Button>}
+              <Button onClick={() => onFertig(ergebnis.text)}>Schließen</Button>
+            </> : <>
+              <Button design="Emphasized" icon="sales-order" loading={busy} disabled={!gewaehlt.length || !!konto.fehler} onClick={erstellen}>
+                {anzahlRg === 1 ? '1 Rechnung erstellen' : `${anzahlRg} Rechnungen erstellen`}
+              </Button>
+              <Button onClick={onClose}>Abbrechen</Button>
+            </>} />}>
+      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
+      {!liste && !error && <BusyIndicator active delay={200} style={{ width: '100%' }} />}
+      {ergebnis && (
+        <>
+          <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '0.75rem' }}>{ergebnis.text}</MessageStrip>
+          <div className="spo-rg">
+            {ergebnis.rechnungen.map((r) => (
+              <div key={r.rgnr} className="spo-rg__zeile"><span>{r.rgnr} · {r.sponsor}</span><span>{eur(r.betrag)}</span></div>
+            ))}
+          </div>
+          <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.75rem' }}>
+            Die Rechnungen stehen „In Bearbeitung“ in der Hallenabrechnung – dort drucken und versenden (auch per Sammelversand). Der Zahlungseingang wird wie bei jeder Hallenrechnung gebucht.
+          </Text>
+        </>
+      )}
+      {liste && !ergebnis && (
+        <>
+          {konto.fehler && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>{konto.fehler}</MessageStrip>}
+          {!liste.length && <Empty>Für {jahr} ist kein Vertrag mehr abzurechnen.</Empty>}
+          {liste.length > 0 && (
+            <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.75rem' }}>
+              Je Sponsor entsteht eine neue Rechnung (normale Rechnungsnummer) mit einer Position je Vertrag. Vorgewählt sind die fälligen Verträge; noch nicht fällige lassen sich früher abrechnen.
+              Spenden fehlen hier bewusst – dafür gibt es keine Rechnung.{konto.konto ? ` Erlöskonto ${konto.konto}.` : ''}
+            </Text>
+          )}
+          {liste.map((s) => {
+            const ids = s.vertraege.map((v) => v.id);
+            const alleAn = ids.every((i) => wahl.has(i));
+            return (
+              <div key={s.id} className="spo-rg">
+                <div className="spo-rg__kopf">
+                  <CheckBox text={s.name} checked={alleAn} onChange={(e) => umschalten(ids, e.target.checked)} />
+                  <span className="portal-muted portal-small">{[s.anschrift, s.email].filter(Boolean).join(' · ')}</span>
+                </div>
+                {s.hinweis && <MessageStrip design="Critical" hideCloseButton style={{ margin: '0.25rem 0' }}>{s.hinweis}</MessageStrip>}
+                {s.vertraege.map((v) => (
+                  <div key={v.id} className="spo-rg__zeile">
+                    <CheckBox text={v.text} checked={wahl.has(v.id)} onChange={(e) => umschalten([v.id], e.target.checked)} />
+                    <span>
+                      {v.stand === 'OFFEN' && <ObjectStatus state="None" style={{ marginInlineEnd: '0.5rem' }}>noch nicht fällig</ObjectStatus>}
+                      {eur(v.betrag)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+          {gewaehlt.length > 0 && (
+            <div className="spo-rg__summe"><span>{gewaehlt.length === 1 ? '1 Vertrag' : `${gewaehlt.length} Verträge`}</span><strong>{eur(gewaehlt.reduce((n, v) => n + v.betrag, 0))}</strong></div>
+          )}
+        </>
+      )}
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- Abrechnung von Hand vermerken
 function MerkDialog({ sponsor, vertrag, jahr, onClose, onFertig }: { sponsor: Sponsor; vertrag: Vertrag; jahr: number; onClose: () => void; onFertig: (text?: string) => void }) {
   const [f, setF] = useState({ abgerechnet_am: vertrag.abrechnung.abgerechnet_am ?? '', bezahlt_am: vertrag.abrechnung.bezahlt_am ?? '', notiz: vertrag.abrechnung.notiz });
   const [busy, setBusy] = useState(false);
@@ -440,7 +627,7 @@ function MerkDialog({ sponsor, vertrag, jahr, onClose, onFertig }: { sponsor: Sp
   );
 
   return (
-    <Dialog open headerText={`Merkliste Abrechnung ${jahr}`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
+    <Dialog open headerText={`Abrechnung ${jahr} von Hand vermerken`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" icon="save" loading={busy} onClick={sichern}>Sichern</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -448,10 +635,14 @@ function MerkDialog({ sponsor, vertrag, jahr, onClose, onFertig }: { sponsor: Sp
             </>} />}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       <Text style={{ display: 'block', marginBottom: '0.75rem' }}>
-        {sponsor.name} · {vertrag.bezeichnung} · {eur(vertrag.betrag)} je Jahr, fällig im {MONATE[vertrag.abrechnungsmonat - 1]}
+        {sponsor.name} · {vertrag.bezeichnung} · {eur(vertrag.jahresbetrag || vertrag.betrag)}{vertrag.abrechnungsart === 'EINMALIG' ? ' einmalig' : ' je Jahr'}, fällig im {MONATE[vertrag.abrechnungsmonat - 1]}
       </Text>
       <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
-        Reine Merkliste: Das Portal stellt hier keine Rechnung, legt keine Sollstellung an und bucht nichts in FI.
+        {vertrag.abrechnung.rechnung
+          ? `Zu ${jahr} gibt es die Rechnung ${vertrag.abrechnung.rechnung.rgnr} – „abgerechnet“ und „bezahlt“ kommen von dort. Ein Vermerk hier geht vor.`
+          : vertrag.abwicklung === 'SPENDE'
+            ? 'Spende: keine Rechnung. Den Zahlungseingang hier vermerken; die Bestätigung kommt aus den Zuwendungsbestätigungen.'
+            : 'Nur für Rechnungen außerhalb des Portals – sonst „Rechnungen erstellen“. Ein Vermerk legt keine Rechnung an und bucht nichts.'}
       </MessageStrip>
       <FormGrid columns={1}>
         {feld('abgerechnet_am', 'Abgerechnet am')}

@@ -117,7 +117,9 @@ const mod: ServerModule = {
         const faellig = heute.slice(8) >= '06' ? o.offen : o.offen - s.miete - s.nk;
         if (faellig > 0.005) {
           out.push({ key: `MIETE_OFFEN:${o.vertrag_id}`, bereich: A, icon: 'lead', state: 'Critical', titel: `Miete offen: ${o.name} (${o.einheit})`,
-            text: `Seit Jahresbeginn sind ${r2(faellig).toLocaleString('de-DE', { minimumFractionDigits: 2 })} € offen.`, datum: heute, pfad: '/miete/einnahmen', betrag: r2(faellig) });
+            text: `Seit Jahresbeginn sind ${r2(faellig).toLocaleString('de-DE', { minimumFractionDigits: 2 })} € offen.`, datum: heute, pfad: '/miete/einnahmen', betrag: r2(faellig),
+            // Datum ist „heute“ – neu ist der Eintrag erst, wenn sich der offene Betrag ändert (#646)
+            stand: String(r2(faellig)) });
         }
       }
     }

@@ -15,3 +15,17 @@ fertig (Menü TC Oberthal → Vorstand → **Auswertungen**, `/tco/auswertungen`
 **Server:** keine neue Engine. Die Voransicht des Baukastens nimmt zusätzlich eine ungesicherte Basis-Definition (`POST /baukasten/vorschau` mit `basis`, Reihen `BASIS:<k>`); Sichern mit `BASIS:`-Reihen wird abgelehnt. Rechte wie bisher: Werte nur aus Quellen, deren Leserecht man hat.
 
 Tests `server/test/tco_auswertungen_logik.test.ts` (Designer-Regeln, ohne Datenbank) und der Abschnitt „Auswertungen-Designer“ in `server/test/tco_diagramm_baukasten.test.ts`. Ausführlich: [docs/werte/README.md](../werte/README.md), [docs/baukasten/README.md](../baukasten/README.md).
+
+**Verknüpfte Tabellen (#656):** Unter den Feldern der Datenquelle steht ein **Datenbaum** mit den Tabellen, zu denen eine Zeile „gehört“
+(🔗, z. B. Rechnungsposition › Hallenrechnung › Mitglied). Aufklappen zeigt deren Felder; anklicken oder ziehen wie gewohnt – die Pille
+zeigt den ganzen Pfad („Hallenrechnungen › Mitglieder › Geschlecht“). Bis zu 3 Ebenen; verwendete Pfade bleiben aufgeklappt. Verknüpfungen
+kommen aus Fremdschlüsseln, im Code hinterlegten Verknüpfungen und den fachlichen Schlüsseln der Tabellenansicht (adrnr, konto, rgnr_txt …),
+diese nur bei eindeutigem Ziel. Konzept und weitere Stufen: [Auswertungen über verknüpfte Tabellen](auswertungen-verknuepfte-tabellen.md).
+
+**Hallenstunden je Preisklasse (#656, Stufe 1b):** Datenquelle `halle_preisteile` (freigegeben, Leserecht `tco.halle:display`). Jede
+Hallenbuchung (Einzel und Abo, ohne Stornos und entfallene Sommer-Abos) ist in ihre Preisklassen zerlegt – mit derselben Preislogik wie die
+Hallenrechnung (`halle/preis.ts`): 16:00–17:30 ergibt 1 h *Tagespreis* und 0,5 h *Abendpreis*. Felder: Preisklasse, Art (Einzel/Abo), Stunden,
+Stundenpreis, Betrag, Kunde (EP3), Wochentag, Saison; abgerechnete Buchungen kennen Hallenrechnung und **Mitglied** (über `adrnr` verknüpft –
+z. B. Gruppe *Mitglied › Geschlecht*). Offene, noch nicht abgerechnete Buchungen haben nur den EP3-Kunden. Aufgebaut vom Job
+**Hallenstunden je Preisklasse aktualisieren** (`tco.halle.preisteile`, täglich 04:30, *Jetzt ausführen* mit `tco.halle:edit`; Code
+`halle/preisteile.ts`); er ändert keine Buchungen und Rechnungen.

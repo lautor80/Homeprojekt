@@ -76,7 +76,7 @@ test('Migration: anfangs freigegebene Quellen mit Leserecht, keine anderen', asy
   const q = await sql`select tabelle, freigegeben, leserecht from tco.werte_quellen order by tabelle`;
   assert.deepEqual(q.map((x) => [x.tabelle, x.freigegeben, x.leserecht]), [
     ['bookings', true, 'tco.halle:display'], ['fibuchungen', true, 'tco.fi:display'], ['forderungen', true, 'tco.clubhaus:display'],
-    ['jrueckm', true, 'tco.jt:display'], ['mitglieder', true, 'tco.mitglieder:display'], ['vz_posten', true, 'tco.verzehr:display'],
+    ['halle_preisteile', true, 'tco.halle:display'], ['jrueckm', true, 'tco.jt:display'], ['mitglieder', true, 'tco.mitglieder:display'], ['vz_posten', true, 'tco.verzehr:display'],
   ]);
 });
 
@@ -91,7 +91,7 @@ test('Ohne Anmeldung bzw. ohne Recht kein Zugriff', async () => {
 test('Datenquellen für den Designer: nur verwendbare Felder, Bank- und Kontaktdaten gesperrt, berechnete Felder', async () => {
   const r = await admin('GET', `${W}/quellen`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body.map((q: { tabelle: string }) => q.tabelle).sort(), ['bookings', 'fibuchungen', 'forderungen', 'jrueckm', 'mitglieder', 'vz_posten']);
+  assert.deepEqual(r.body.map((q: { tabelle: string }) => q.tabelle).sort(), ['bookings', 'fibuchungen', 'forderungen', 'halle_preisteile', 'jrueckm', 'mitglieder', 'vz_posten']);
   const m = r.body.find((q: { tabelle: string }) => q.tabelle === 'mitglieder');
   const namen = m.felder.map((f: { name: string }) => f.name);
   for (const g of ['iban1', 'bic1', 'abwkontoinh', 'email', 'telefon', 'vorname', 'nachname', 'strasse', 'mandatsrefenz', 'geburtsdatum']) assert.ok(!namen.includes(g), g);

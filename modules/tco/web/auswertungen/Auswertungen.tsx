@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { Datenbaum } from './Datenbaum';
 import {
   BusyIndicator, Button, CheckBox, Icon, Input, Label, MessageStrip, Option, Popover, SegmentedButton, SegmentedButtonItem, Select, Switch, Text, Title,
 } from '@ui5/webcomponents-react';
@@ -19,7 +20,7 @@ import { BK, PALETTE, type BkDefinition, type BkReihe, type DiagrammListe, type 
 import { FARB_NAME } from '../baukasten/typen';
 import { BK_ZEITRAEUME, JAHRE_ZEITRAEUME, jahreVon, rasterVorschlag, ZEITRAUM_TEXT, type BkZeitraum, type Raster } from '../../server/baukasten/modell';
 import {
-  alleFelder, EW, FUNKTION_TEXT, OPERATOR_TEXT, TYP_ICON,
+  alleFelder, EW, FUNKTION_TEXT, pfadeVon, type FeldMitRef, OPERATOR_TEXT, TYP_ICON,
   type DefListe, type Definition, type Feld, type Filter, type Funktion, type QuelleInfo, type Vorschau,
 } from '../werte/typen';
 import {
@@ -197,7 +198,16 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   }, [d, extras, jahr, name, geladen, mitExtras]);
 
   const q = quellen.find((x) => x.tabelle === d?.quelle);
-  const felder = useMemo(() => alleFelder(q), [q]);
+  // aufgeklappte Verknüpfungen im Datenbaum; verwendete Pfade sind immer offen
+  const [offen, setOffen] = useState<Set<string>>(new Set());
+  const genutzt = useMemo(() => pfadeVon(d), [d]);
+  const offenAlle = useMemo(() => new Set([...offen, ...genutzt]), [offen, genutzt]);
+  const felder = useMemo(() => alleFelder(quellen, q, offenAlle), [quellen, q, offenAlle]);
+  const umschalten = (p: string) => setOffen((o) => {
+    const n = new Set(o);
+    if (offenAlle.has(p)) { for (const x of [...n]) if (x === p || x.startsWith(`${p}.`)) n.delete(x); } else n.add(p);
+    return n;
+  });
   const fragen = useMemo(() => (q ? haeufigeFragen(q) : []), [q]);
 
   if (error && !geladen) return <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>;
@@ -259,6 +269,12 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     exAendern({ ...(extras ?? extrasNeu(d!)), zeitraum: z, ...(!d && groeber ? { raster: v } : {}) });
     if (groeber) toast(`${ZEITRAUM_TEXT[z]}: Raster auf ${EINHEIT_TEXT[v]} gestellt – lässt sich unter „Raster“ ändern.`);
   };
+  const feldKnopf = (f: FeldMitRef) => (
+    <button key={f.ref} type="button" role="listitem" className={`portal-aw__feld portal-aw__feld--${f.typ === 'ZAHL' ? 'wert' : 'gruppe'}`} draggable
+            title={f.gruppe} onDragStart={ziehen({ feld: { ref: f.ref, typ: f.typ, text: f.text } })} onClick={() => ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } })}>
+      <Icon name={TYP_ICON[f.typ]} className="portal-aw__feld-icon" />{f.ref.includes('.') ? f.text.slice(f.text.lastIndexOf(' › ') + 3) : f.text}
+    </button>
+  );
   const feldText = (ref: string | null | undefined) => felder.find((f) => f.ref === ref)?.text ?? ref ?? '';
 
   async function sichern() {
@@ -345,13 +361,9 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                 <button type="button" role="listitem" className="portal-aw__feld portal-aw__feld--wert" draggable onDragStart={ziehen({ feld: null })} onClick={() => ablegen({ feld: null })}>
                   <span className="portal-aw__feld-icon" aria-hidden="true">Σ</span>Anzahl
                 </button>
-                {felder.map((f) => (
-                  <button key={f.ref} type="button" role="listitem" className={`portal-aw__feld portal-aw__feld--${f.typ === 'ZAHL' ? 'wert' : 'gruppe'}`} draggable
-                          title={f.gruppe} onDragStart={ziehen({ feld: { ref: f.ref, typ: f.typ, text: f.text } })} onClick={() => ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } })}>
-                    <Icon name={TYP_ICON[f.typ]} className="portal-aw__feld-icon" />{f.text}
-                  </button>
-                ))}
+                {felder.filter((f) => !f.ref.includes('.')).map(feldKnopf)}
               </div>
+              {q && <Datenbaum quellen={quellen} start={q} offen={offenAlle} onUmschalten={umschalten} feld={feldKnopf} felder={felder} />}
             </>
           )}
           {mitReihen && reihen.length > 0 && (

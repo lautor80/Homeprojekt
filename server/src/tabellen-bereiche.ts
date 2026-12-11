@@ -20,7 +20,7 @@ export interface TabellenBereich {
 export const NICHT_ZUGEORDNET = 'Nicht zugeordnet';
 
 export const KERN_TABELLEN: TabellenBereich[] = [
-  { bereich: 'Benutzer und Rechte', app: 'Benutzer', tabellen: ['users', 'user_roles', 'sessions', 'password_tokens', 'zwei_faktor', 'zwei_faktor_codes'] },
+  { bereich: 'Benutzer und Rechte', app: 'Benutzer', tabellen: ['users', 'user_roles', 'sessions', 'password_tokens', 'zwei_faktor', 'zwei_faktor_codes', 'benutzer_einstellungen'] },
   { bereich: 'Benutzer und Rechte', app: 'Rollen und Rollenmatrix', tabellen: ['roles', 'role_permissions'] },
   { bereich: 'Schnittstellen', app: 'Schnittstellen', tabellen: ['api_keys', 'verbindungen', 'paperless_mapping'] },
   { bereich: 'Protokolle', app: 'Änderungsbelege', tabellen: ['change_header', 'change_item'] },
@@ -49,3 +49,22 @@ export function bereichFinden(liste: TabellenBereich[] | undefined, tabelle: str
   }
   return treffer ? { bereich: treffer.bereich, app: treffer.app } : { bereich: NICHT_ZUGEORDNET, app: NICHT_ZUGEORDNET };
 }
+
+/**
+ * Fachliche Schlüssel für die Beziehungsgrafik der Tabellenansicht (#641): Viele alte Tabellen (Port aus SAP) haben keine
+ * Fremdschlüssel in der Datenbank, hängen aber über gleichnamige Spalten zusammen (z. B. adrnr → Mitglied).
+ * Jede Tabelle im selben Schema (beim Kern: in allen Schemas) mit einer dieser Spalten gilt als „verweist auf“ die Stammtabelle –
+ * außer es gibt dafür schon einen echten Fremdschlüssel.
+ */
+export interface TabellenSchluessel {
+  /** Stammtabelle ohne Schema (Schema des Moduls bzw. core) */
+  tabelle: string;
+  /** Schlüsselspalte der Stammtabelle */
+  spalte: string;
+  /** Spaltennamen in anderen Tabellen, die auf diesen Schlüssel zeigen (Standard: derselbe Name) */
+  auch?: string[];
+}
+
+export const KERN_SCHLUESSEL: TabellenSchluessel[] = [
+  { tabelle: 'users', spalte: 'id', auch: ['benutzer_id', 'user_id'] },
+];

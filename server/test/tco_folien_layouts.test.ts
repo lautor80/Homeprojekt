@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { folieKurztext, folieNormalisieren, kommentarBereich, layoutVon, LAYOUTS, leereBereiche, mitKommentar } from '../../modules/tco/server/praesentation/layouts.js';
+import { folieKurztext, folieNormalisieren, kommentarBereich, layoutVon, LAYOUTS, leereBereiche, mitKommentar, zahlenJahr } from '../../modules/tco/server/praesentation/layouts.js';
 import { bildMasse, diagrammFuellen, folienPfade, lesen, reihenFarben } from '../../modules/tco/server/praesentation/pptx.js';
 
 const ASSETS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../modules/tco/server/assets');
@@ -425,4 +425,11 @@ test('Kommentare „Zur Folie“: freier Textbereich, L26 Kommentar neben seiner
   const n = folieNormalisieren({ layout: 'L26', titel: 'Top 5', bereiche: r.bereiche });
   assert.equal(n.bereiche.find((b) => b.z === 'H')!.text, 'drei');
   assert.equal(n.bereiche.find((b) => b.z === 'C')!.schluessel, 'FIN_TOP_E3');
+});
+
+test('Jahr der Zahlen ohne Vorgabe: ordentliche GV = Berichtsjahr, sonst Sitzungsjahr', () => {
+  assert.equal(zahlenJahr('GV', 2027), 2026); // GV 2027 berichtet über 2026
+  assert.equal(zahlenJahr('VORSTAND', 2026), 2026);
+  assert.equal(zahlenJahr('ERWEITERT', 2025), 2025);
+  assert.equal(zahlenJahr('AO_GV', 2027), 2027); // außerordentliche GV hat keinen Berichtszeitraum
 });

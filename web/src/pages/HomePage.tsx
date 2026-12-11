@@ -6,6 +6,7 @@ import type { HomeTile, NavEntry } from '../platform';
 import { Tile } from '../components/Tile';
 import { navAufbauen } from '../shell/nav';
 import { StartArbeitsvorrat } from '../arbeitsvorrat';
+import { StartSuche } from '../components/StartSuche';
 import { SaisonBand } from '../shell/Saison';
 import { useHilfe } from '../hilfeKontext';
 import '../components/hilfe.css';
@@ -37,7 +38,8 @@ export function HomePage() {
   const bereiche = nav.filter((e) => e.children?.length);
 
   const heute = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  const vorname = me.user.vorname || me.user.displayName.split(/\s+/)[0] || me.user.displayName;
+  // Vorname liefert der Server (Mitglied, Hallenkunde, sonst aus dem Anzeigenamen – „Laub, Torsten“ → Torsten)
+  const vorname = me.user.vorname || me.user.displayName;
   const kacheln = (l: NavEntry[]) => (
     <div className="portal-tiles">
       {l.map((e) => <Tile key={e.path} tile={kachel(e)} onOpen={() => (e.extern ? window.open(e.extern, '_blank', 'noopener,noreferrer') : navigate(e.path!))} />)}
@@ -50,6 +52,9 @@ export function HomePage() {
       <SaisonBand className="portal-home__head"
                   kopf={<h1 className="portal-home__greeting">Hallo {vorname}</h1>}
                   rest={<div className="portal-home__meta">{me.settings['org.name'] as string} · {heute}</div>} />
+
+      {/* Suche über Apps, Hilfe und Fachobjekte (#646) – Treffer nur aus Apps, die der Benutzer lesen darf */}
+      <StartSuche />
 
       {/* Arbeitsvorrat aller Anwendungen (#232, V2) – ohne Einträge unsichtbar */}
       <StartArbeitsvorrat />

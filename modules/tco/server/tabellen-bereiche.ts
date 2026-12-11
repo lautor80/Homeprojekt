@@ -1,4 +1,4 @@
-import type { TabellenBereich } from '../../../server/src/tabellen-bereiche.js';
+import type { TabellenBereich, TabellenSchluessel } from '../../../server/src/tabellen-bereiche.js';
 
 /**
  * Tabellen des TC Oberthal nach Bereich und App wie in der Rollenpflege (#641, Baum der Tabellenansicht).
@@ -73,4 +73,20 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   // Einstellungen
   { bereich: 'Einstellungen', app: 'Stammdaten', tabellen: ['verein', 'mailtexte'] },
   { bereich: 'Einstellungen', app: 'Online-Zahlung', tabellen: ['oz_*'] },
+];
+
+/**
+ * Fachliche Schlüssel der alten TCO-Tabellen (Beziehungsgrafik #641): wer z. B. eine Spalte adrnr hat, gehört zu einem Mitglied.
+ * Echte Fremdschlüssel kommen zusätzlich automatisch aus der Datenbank.
+ */
+export const TCO_SCHLUESSEL: TabellenSchluessel[] = [
+  { tabelle: 'mitglieder', spalte: 'adrnr', auch: ['adrnr', 'mitglied_adrnr'] },
+  { tabelle: 'fikonten', spalte: 'konto' },
+  { tabelle: 'fibuchungen', spalte: 'internenr' },
+  { tabelle: 'rgkopf', spalte: 'rgnr_txt' },
+  { tabelle: 'soll_kopf', spalte: 'laufid' },
+  { tabelle: 'projekte', spalte: 'projektnr' },
+  { tabelle: 'produkte', spalte: 'prod_key' },
+  { tabelle: 'bookings', spalte: 'bid' },
+  { tabelle: 'kunden', spalte: 'zuid' },
 ];

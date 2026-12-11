@@ -5,6 +5,8 @@ import {
   createSession, destroySession, hashPassword, istAltesHashformat, requireAuth, validatePassword, verifyPassword, changeCtx,
 } from '../auth.js';
 import { getPublicSettings } from './settings.js';
+import { vornameAusAnzeigename } from '../lib/name.js';
+import { einstellungSchreiben, einstellungenLesen } from '../lib/benutzerEinstellungen.js';
 import { loginErfassen } from './statistik.js';
 import { activeModuleIds, activeModules } from '../modules.js';
 import { schalterZustand } from '../funktionsschalter.js';
@@ -100,7 +102,7 @@ export async function authRoutes(app: FastifyInstance) {
   /** Alles, was die Oberfläche nach dem Login braucht. */
   app.get('/api/auth/me', { preHandler: requireAuth() }, async (req) => {
     const u = req.user!;
-    // Vorname für die Begrüßung: aus einem Modul (Mitglied, Hallenkunde), sonst das erste Wort des Anzeigenamens
+    // Vorname für die Begrüßung: aus einem Modul (Mitglied, Hallenkunde), sonst aus dem Anzeigenamen („Laub, Torsten“ → Torsten)
     let vorname: string | null = null;
     for (const m of activeModules()) {
       if (vorname || !m.vorname) continue;
@@ -111,11 +113,13 @@ export async function authRoutes(app: FastifyInstance) {
         id: u.id,
         username: u.username,
         displayName: u.displayName,
-        vorname: vorname || u.displayName.split(/[\s,(]+/).filter(Boolean)[0] || u.displayName,
+        vorname: vorname || vornameAusAnzeigename(u.displayName),
         email: u.email,
         mustChangePassword: u.mustChangePassword,
         roles: u.roles,
       },
+      // persönliche Einstellungen (#646) – gelten auf allen Geräten
+      einstellungen: u.apiKey ? null : await einstellungenLesen(u.id),
       permissions: [...u.permissions],
       // Funktionsschalter (#232, F1): was für alle abgeschaltet ist – Rechte und Knoten (Apps, Funktionen)
       // dazu Apps, die nur außerhalb ihres Zeitraums aus sind – die Seite nennt dann, ab wann es sie wieder gibt
@@ -125,6 +129,14 @@ export async function authRoutes(app: FastifyInstance) {
       // aktive Version: Uhrzeit und Kennung des Commits, aus dem das laufende Image gebaut wurde (leer bei lokalem Start)
       version: { zeit: process.env.PORTAL_VERSION_ZEIT || null, sha: (process.env.PORTAL_VERSION_SHA || '').slice(0, 7) || null },
     };
+  });
+
+  /** persönliche Einstellung speichern (#646) – Schlüssel und Werte prüft lib/benutzerEinstellungen.ts */
+  app.put('/api/auth/einstellungen/:schluessel', { preHandler: requireAuth() }, async (req, reply) => {
+    if (req.user!.apiKey) return reply.code(403).send({ message: 'Persönliche Einstellungen gibt es nur für angemeldete Benutzer.' });
+    const { schluessel } = req.params as { schluessel: string };
+    const b = z.object({ wert: z.unknown() }).parse(req.body);
+    return { wert: await einstellungSchreiben(req.user!.id, schluessel, b.wert) };
   });
 
   /**

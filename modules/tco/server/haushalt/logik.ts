@@ -919,6 +919,8 @@ export async function aufgaben(db: Db, heute = heuteText()): Promise<Aufgabe[]> 
       ? `Plan ${u.jahr}: ${eur(z.plan)} € · gebucht ${eur(z.ist)} € · Hochrechnung ${eur(z.hochrechnung)} €${z.bewertung.prozent !== null ? ` (${z.bewertung.prozent > 0 ? '+' : ''}${z.bewertung.prozent.toLocaleString('de-DE')} %)` : ''}`
       : `Im Haushaltsplan ${u.jahr} nicht geplant · gebucht ${eur(z.ist)} €`,
     datum: heute, pfad: '/tco/haushalt?tab=sollist', betrag: runden(z.hochrechnung - z.plan),
+    // Hochrechnung und Datum ändern sich täglich – gelesen bleibt gelesen, bis sich der Plan ändert (#646)
+    stand: `${u.jahr}:${z.plan}`,
     erledigen: { text: 'nicht mehr anzeigen', url: HINWEIS_AUS_URL, body: { schluessel: `HH:${z.konto}`, jahr: u.jahr, aus: true } },
   }));
 }

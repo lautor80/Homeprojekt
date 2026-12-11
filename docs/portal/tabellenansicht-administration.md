@@ -14,6 +14,24 @@ Name gewinnt, sonst der längste Präfix. Tabellen, die mehrere Apps nutzen, ste
 ohne Zuordnung erscheint unter *Nicht zugeordnet* – der Test `server/test/tabellen.test.ts` schlägt dann fehl. Der Baumaufbau
 selbst ist allgemein (`web/src/components/baum.ts`: `baumBauen`, `aufgeklappt`) und für andere gegliederte Listen wiederverwendbar.
 
+**Beziehungen** (#641, Reiter neben *Daten* und *Struktur*, auch aus einem Eintrag über *Beziehungen*):
+- *Ohne Wert*: Grafik der verknüpften Tabellen – links die Tabellen, auf die diese verweist, rechts die, die auf sie verweisen;
+  Pfeile beschriftet mit den Spalten. Bei mehr als 10 Tabellen auf einer Seite je Bereich gebündelt (anklicken klappt auf);
+  eine Tabelle anklicken öffnet sie.
+- *Mit Wert* (Spalte wählen, Wert eingeben, *Anzeigen*): Datensatz-Fluss wie ein Belegfluss. In der Mitte die gefundenen Sätze
+  (höchstens 10), links/rechts die verknüpften Sätze (je Beziehung höchstens 8, Rest als „+ n weitere“). Karte: App · Tabelle,
+  Schlüssel, Name/Titel und Status; die Leiste links zeigt den Status farbig (grün erledigt/bezahlt/aktiv, orange offen,
+  rot storniert/gekündigt, grau ohne Status). Satz anklicken klappt seine Verknüpfungen auf, *Nächster Schritt* alle offenen;
+  *In der Tabellenansicht öffnen* zeigt den Satz mit allen Feldern. Zoom mit +/−, *Einpassen*.
+- Durchgezogene Pfeile = Fremdschlüssel der Datenbank, gestrichelt = fachlicher Schlüssel: Viele alte Tabellen (aus SAP) haben
+  keine Fremdschlüssel, hängen aber über gleichnamige Spalten zusammen. Diese Schlüssel sind hinterlegt (Kern
+  `KERN_SCHLUESSEL` in `server/src/tabellen-bereiche.ts`: `benutzer_id`/`user_id` → `core.users`; TCO `TCO_SCHLUESSEL` in
+  `modules/tco/server/tabellen-bereiche.ts`: `adrnr` → Mitglied, `konto`, `internenr`, `rgnr_txt`, `laufid`, `projektnr`,
+  `prod_key`, `bid`, `zuid`). Neue Stammtabelle mit eigenem Schlüssel: dort eintragen.
+- Schutz: nur lesend; Werte maskiert wie in der Tabelle; geschützte Spalten (Bankdaten, Geheimnisse) sind kein Startwert;
+  Tabellen mit geschütztem Schlüssel (z. B. Sitzungen) erscheinen ohne Schlüssel. Die Grafik ist ein allgemeiner Baustein
+  (`web/src/components/Flussgrafik.tsx`) und lässt sich z. B. für einen Rechnungs-Belegfluss wiederverwenden.
+
 - **Übersicht**: Schema, Bereich, App, Tabelle, Art, Beschreibung (Tabellenkommentar), Zeilen (geschätzt), Spalten, Größe – suchbar,
   filter-, sortier- und gruppierbar; Klick oder Auswahlfeld oben öffnet die Tabelle.
 - **Struktur**: Spalte, Datentyp, Primärschlüssel (Position), Pflichtfeld, Vorschlagswert, Schutz, Spaltenkommentar.
