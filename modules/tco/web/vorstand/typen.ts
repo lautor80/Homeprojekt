@@ -108,6 +108,8 @@ export interface Schritt {
   erledigt_am: string | null; erledigt_von: string | null; sitzung: { id: number; nr: string } | null; beschluss: string | null; vorlage_id: number | null;
   anlagen: SchrittAnlage[]; benachrichtigt_am: string | null;
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;
+  /** Antworten zum Schritt (ohne Systemeinträge) und davon neu seit dem letzten Öffnen */
+  antworten?: number; neu?: number;
 }
 export interface Anmerkung {
   id: number; thema_id: number; schritt_id: number | null; schritt_titel: string | null;

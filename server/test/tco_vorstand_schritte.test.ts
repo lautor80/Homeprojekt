@@ -214,6 +214,51 @@ test('Meine Aufgaben (Helfer): nur eigene Schritte, Thema nur Titel und Kurzinfo
   assert.equal(v.anlagen.find((x: any) => x.dateiname === 'platz1.pdf').schritt_id, schritt.helfer);
 });
 
+test('Aufgaben-Ansicht (Issue 643): Helfer sehen alles zum Thema außer internen Anmerkungen; Zähler und „neu seit dem letzten Öffnen“', async () => {
+  const h = (await helfer('GET', `${V}/meine/schritte/${schritt.helfer}/detail`)).body;
+  assert.equal(h.schritt_id, schritt.helfer);
+  assert.equal((await helfer('POST', `${V}/meine/schritte/${schritt.helfer}/gelesen`)).status, 200);
+  assert.equal(h.pflege, false);
+  assert.equal(h.thema.titel, 'Bliestalcampus');
+  assert.ok('beschreibung' in h.thema, 'Beschreibung des Themas sichtbar');
+  assert.equal(h.schritte.length, 4, 'alle Schritte des Themas');
+  assert.ok(h.schritte.every((s: any) => s.link === undefined), 'ohne persönliche Links');
+  const texte = h.anmerkungen.map((a: any) => a.text);
+  assert.ok(!texte.includes('Angebot liegt vor'), 'intern bleibt intern');
+  assert.ok(h.anmerkungen.every((a: any) => a.sichtbarkeit === 'GETEILT'));
+  assert.ok(h.thema.anlagen.some((a: any) => a.dateiname === 'platz1.pdf'));
+  // fremde Aufgabe: nicht über den Helfer-Weg; Vorstandsweg nur mit Recht
+  assert.equal((await helfer('GET', `${V}/meine/schritte/${schritt.link}/detail`)).status, 404);
+  assert.equal((await helfer('GET', `${V}/schritte/${schritt.helfer}/detail`)).status, 403);
+  // Dateien des Themas darf der Helfer laden (auch solche anderer Schritte), fremde Themen nicht
+  const pdf = Buffer.from('%PDF-1.4\n%%EOF\n').toString('base64');
+  assert.equal((await call('POST', `${V}/themen/${thema}/anlagen`, { dateien: [{ name: 'lageplan.pdf', data: pdf }], schritt_id: schritt.vorstand })).status, 200);
+  const v = (await call('GET', `${V}/schritte/${schritt.helfer}/detail`)).body;
+  assert.equal((await call('POST', `${V}/schritte/${schritt.helfer}/gelesen`)).status, 200);
+  const lage = v.thema.anlagen.find((a: any) => a.dateiname === 'lageplan.pdf');
+  assert.equal(lage.schritt_id, schritt.vorstand, 'Datei zum Schritt aus der Aufgaben-Ansicht');
+  assert.equal((await helfer('GET', `${V}/meine/schritte/${schritt.helfer}/anlagen/${lage.id}`)).status, 200);
+  assert.ok(v.anmerkungen.some((a: any) => a.text === 'Angebot liegt vor'), 'Vorstand sieht interne');
+  assert.equal(v.pflege, true);
+  assert.ok(v.schritte.some((s: any) => s.link), 'Pflege mit Links');
+  // Antwort des Vorstands zum Schritt: für den Helfer neu, bis er die Aufgabe öffnet
+  assert.equal((await call('POST', `${V}/themen/${thema}/anmerkungen`, { text: 'Bitte auch Platz 4', sichtbarkeit: 'GETEILT', schritt_id: schritt.helfer })).status, 200);
+  assert.equal((await call('POST', `${V}/themen/${thema}/anmerkungen`, { text: 'nur intern', sichtbarkeit: 'INTERN', schritt_id: schritt.helfer })).status, 200);
+  const vorher = (await helfer('GET', `${V}/meine/schritte`)).body.schritte.find((s: any) => s.id === schritt.helfer);
+  assert.equal(vorher.neu, 1, 'die interne zählt für den Helfer nicht');
+  assert.equal(vorher.antworten, 2, 'eigene Anmerkung und die geteilte des Vorstands');
+  const offen = (await helfer('GET', `${V}/meine/schritte/${schritt.helfer}/detail`)).body;
+  assert.ok(offen.anmerkungen.find((a: any) => a.text === 'Bitte auch Platz 4').erstellt_am > offen.neu_seit, 'beim Öffnen als neu markiert');
+  assert.equal((await helfer('GET', `${V}/meine/schritte`)).body.schritte.find((s: any) => s.id === schritt.helfer).neu, 1, 'Lesen allein ändert nichts');
+  assert.equal((await helfer('POST', `${V}/meine/schritte/${schritt.helfer}/gelesen`)).status, 200);
+  assert.equal((await helfer('POST', `${V}/meine/schritte/${schritt.link}/gelesen`)).status, 404, 'nur eigene');
+  const nachher = (await helfer('GET', `${V}/meine/schritte`)).body.schritte.find((s: any) => s.id === schritt.helfer);
+  assert.equal(nachher.neu, 0, 'nach dem Öffnen nichts mehr neu');
+  const vs = (await call('GET', `${V}/aufgaben?offen=1`)).body.schritte.find((s: any) => s.id === schritt.helfer);
+  assert.equal(vs.antworten, 3, 'Vorstand zählt auch interne');
+  assert.equal(vs.neu, 0, 'der Vorstand hat die Aufgabe nach der Anmerkung des Helfers geöffnet, eigene zählen nicht');
+});
+
 test('Persönlicher Link: ohne Anmeldung ansehen, Stand melden, Anmerkung im Namen des Verantwortlichen; danach nur lesen', async () => {
   const [{ token }] = await sql`select token from tco.vs_schritte where id = ${schritt.link}`;
   const anonym = client();

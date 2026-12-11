@@ -10,7 +10,7 @@ import {
 } from './themen.js';
 import { heute } from '../format.js';
 import { anmerkungenLesen, verlaufPruefen } from './anmerkungen.js';
-import { darfSchritte, mitLinks, schritteLesen } from './schritte.js';
+import { darfSchritte, mitLinks, mitZaehlern, schritteLesen } from './schritte.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { rechte, wer, nr, pId, datum, text, themaSchema, linkSchema, dateienSchema, person, datei } from './routen-basis.js';
 
@@ -35,7 +35,7 @@ export async function themenRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const t = await themaLesen(DB, id, req.user?.id ?? null, heute());
     const darf = await darfSchritte(DB, id, person(req));
-    const schritte = await schritteLesen(DB, { themaIds: [id], stichtag: heute() });
+    const schritte = await mitZaehlern(DB, await schritteLesen(DB, { themaIds: [id], stichtag: heute() }), { userId: req.user?.id ?? null, nurGeteilt: false });
     return {
       ...t, schritte: darf ? await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute()) : schritte, schritte_pflege: darf,
       anmerkungen: await anmerkungenLesen(DB, id, { userId: req.user?.id ?? null }), pruefung: await verlaufPruefen(DB, id),
@@ -78,8 +78,15 @@ export async function themenRoutes(app: FastifyInstance) {
 
   app.post('/vorstand/themen/:id/anlagen', { ...lesen, bodyLimit: 25 * 1024 * 1024 }, async (req) => {
     const { id } = pId.parse(req.params);
-    const b = z.object({ dateien: dateienSchema.max(20) }).parse(req.body);
-    await change(req, async (tx) => { for (const d of b.dateien) await themaAnlageAnlegen(tx, id, datei(d), person(req)); }, { action: 'VS_THEMA' });
+    // schritt_id: Datei zu einem Schritt (Aufgaben-Ansicht, Issue 643) – steht beim Thema und im Verlauf des Schritts
+    const b = z.object({ dateien: dateienSchema.max(20), schritt_id: nr.nullish() }).parse(req.body);
+    await change(req, async (tx) => {
+      if (b.schritt_id) {
+        const [s] = await tx`select 1 from tco.vs_schritte where id = ${b.schritt_id} and thema_id = ${id}`;
+        if (!s) throw new BusinessError('Der Schritt gehört nicht zu diesem Thema.');
+      }
+      for (const d of b.dateien) await themaAnlageAnlegen(tx, id, datei(d), person(req), { schritt_id: b.schritt_id ?? null });
+    }, { action: 'VS_THEMA' });
     return { text: `${b.dateien.length} Anlage${b.dateien.length === 1 ? '' : 'n'} gesichert.` };
   });
 

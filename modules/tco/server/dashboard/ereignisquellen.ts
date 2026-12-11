@@ -131,6 +131,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'selbst:tco POST /gutscheine/meine/bestellen': { ohne: 'Bestellung mit Überweisung: die Rechnung im Hintergrund erscheint im Bankimport (Rechnungsnummer im Verwendungszweck), mit der Zuordnung wird der Gutschein gültig – unbezahlte sieht die Verwaltung unter Gutscheine' },
   'selbst:tco POST /gutscheine/meine/einloesen': { ohne: 'die Person löst den eigenen Gutschein ein – verrechnet wird automatisch mit ihren Hallenrechnungen, die Verwaltung muss nichts tun' },
   'meldung:tco POST /arbeitsstunden/meine/:id/loeschen': { ohne: 'das Mitglied zieht die eigene, noch nicht bestätigte Meldung zurück – der Eintrag im Arbeitsvorrat entfällt damit' },
+  'selbst:tco POST /vorstand/meine/schritte/:id/gelesen': { ohne: 'merkt sich nur, bis wann der Benutzer die Antworten seiner Aufgabe gesehen hat (Markierung „neu“)' },
   'selbst:tco POST /vorstand/meine/schritte/:id/status': { ohne: 'Stand der eigenen Aufgabe – steht im Verlauf des Themas, „erledigt“ meldet die E-Mail an den Betreuer; Überfälliges steht im Arbeitsvorrat (VS_SCHRITT)' },
   'selbst:tco POST /vorstand/meine/schritte/:id/anmerkungen': { ohne: 'Anmerkung zur eigenen Aufgabe – steht unveränderlich im Verlauf des Themas, das der Vorstand dort liest' },
   'selbst:tco POST /vorstand/meine/schritte/:id/anlagen': { ohne: 'Datei zur eigenen Aufgabe – steht beim Thema und als Eintrag im Verlauf' },

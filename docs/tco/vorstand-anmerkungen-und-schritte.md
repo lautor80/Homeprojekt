@@ -58,10 +58,10 @@ Ein **Schritt** (`tco.vs_schritte`) ist die Aufgabe selbst – mit Verweis auf d
 
 ## Helfer, „Meine Aufgaben“ und persönlicher Link
 
-- **Rolle „Helfer (Vorstandsaufgaben)“** (`VS_HELFER`, Recht `tco.vorstand:helfer`, Bereich *Mein Bereich*): Helfer sehen keine Vorstandssitzungen und
-  keine Themenbeschreibung, sondern in **Mein Bereich → Meine Aufgaben** (`/tco/meine-aufgaben`) nur ihre Schritte – je Thema Titel und die
-  **Kurzinfo für Helfer** (eigenes Feld am Thema), dazu die mit Helfern geteilten Anmerkungen. Sie setzen den Stand, schreiben Anmerkungen und hängen
-  Dateien an (Fotos, Belege; erscheinen am Thema als Anlage „zum Schritt“). Vorstandsmitglieder sehen dort ihre eigenen Schritte.
+- **Rolle „Helfer (Vorstandsaufgaben)“** (`VS_HELFER`, Recht `tco.vorstand:helfer`, Bereich *Mein Bereich*): Helfer sehen keine Vorstandssitzungen,
+  sondern in **Mein Bereich → Meine Aufgaben** (`/tco/meine-aufgaben`) ihre Schritte als kompakte Liste je Thema – mit Termin, Zählern für Antworten
+  (davon neu) und Dateien sowie der letzten Antwort. Ein Klick öffnet die **Aufgaben-Ansicht** (siehe unten). Dort setzen sie den Stand, antworten und
+  hängen Dateien an (Fotos, Belege; erscheinen am Thema als Anlage „zum Schritt“). Vorstandsmitglieder sehen dort ihre eigenen Schritte.
 - **Persönlicher Link** (`/aufgabe?t=…`, öffentliche Seite, Funktion „Persönlicher Link für Aufgaben“): wird für **jeden** Verantwortlichen aus dem
   Mitgliederstamm erzeugt – auch wenn er sich im Portal anmelden kann (Rückfallweg). Über den Link sieht er Aufgabe, Termin, Kurzinfo und die geteilten
   Anmerkungen zu seinem Schritt, meldet *Ich bin dran* / *Erledigt melden* und schreibt eine Anmerkung – im Verlauf mit seinem Namen und „per Link“.
@@ -76,3 +76,32 @@ Ein **Schritt** (`tco.vs_schritte`) ist die Aufgabe selbst – mit Verweis auf d
 - **Arbeitsvorrat:** überfällige und bald fällige Schritte für die Pflege (`VS_SCHRITT`, Bereich Vorstand, abhaken), die eigenen für den
   Verantwortlichen (`VS_MEINSCHRITT`, Bereich „Meine Aufgaben“, abhaken).
 - **Datenauskunft:** übernommene Aufgaben und eigene Anmerkungen erscheinen in der Auskunft des Mitglieds.
+
+## Aufgaben-Ansicht (Issue 643, Dezember 2026)
+
+Eine Ansicht für jede Aufgabe, gleich aus welcher Liste sie geöffnet wird (Komponente `AufgabeDetail`, `modules/tco/web/vorstand/AufgabeDetail.tsx`):
+
+| Liste | Öffnen | Darstellung |
+|---|---|---|
+| Mein Bereich → Meine Aufgaben | Klick auf die Zeile, Absprung `?schritt=<id>` (E-Mail, Arbeitsvorrat) | Rechner: rechts neben der Liste, Handy/Tablet hochkant: Dialog |
+| Vorstandssitzungen → Aufgaben | Klick auf Zeile oder Schritt, Absprung `?tab=aufgaben&schritt=<id>` | Rechner: neben einer schmalen Liste, Handy: Dialog |
+| Thema-Dialog und Tagesordnungspunkt (Checklistenschritte) | Klick auf den Schritt | Dialog über dem Thema |
+| Sitzung → Offene Aufgaben aus Themen | Klick auf den Schritt (der Thema-Link öffnet das Thema) | Dialog |
+
+Inhalt: Titel, Stand, Termin, Verantwortlicher; **Was ist zu tun** (Beschreibung des Schritts); **Zum Thema** (Kurzinfo, Beschreibung, Zeitraum,
+Anmerkungen zum Thema allgemein; Vorstand: „Ganzes Thema öffnen“); **Verlauf** der Antworten zum Schritt mit Eingabe; **Dateien zur Aufgabe**
+(hineinziehen, Strg+V, auswählen) und **Dateien zum Thema**; **Schritte im Thema** (eigene bzw. für den Vorstand alle zum Weiterklicken); Blättern
+durch die Liste (vorherige/nächste) und Schließen.
+
+- **Was Helfer sehen** (Torsten, 11.12.2026): alles, was dem Thema zugeordnet ist – Beschreibung, alle Schritte (ohne persönliche Links), alle Dateien
+  und die geteilten Anmerkungen aller Schritte. **Interne Anmerkungen** (Schloss) bleiben dem Vorstand vorbehalten. Der persönliche Link (ohne
+  Anmeldung) zeigt weiterhin nur Kurzinfo und die geteilten Anmerkungen des eigenen Schritts.
+- **Vorstand** antwortet wahlweise „für Helfer sichtbar“ (Vorgabe in der Aufgabe) oder „intern“; mit Pflegerecht gibt es Ändern, Wieder öffnen,
+  Entfällt, Link kopieren, WhatsApp und E-Mail direkt in der Ansicht.
+- **Neu seit dem letzten Öffnen:** Je Benutzer und Schritt merkt sich das Portal, wann er die Aufgabe zuletzt angesehen hat
+  (`tco.vs_schritte_gelesen`, Migration 177). Antworten anderer danach zählen als neu (Zähler in den Listen, Markierung im Verlauf). Ohne Eintrag gilt der
+  11.12.2026 als gelesen. Systemeinträge zählen nicht; Helfer zählen nur, was sie sehen.
+- **Server:** `GET /vorstand/schritte/:id/detail` (Vorstand), `GET /vorstand/meine/schritte/:id/detail` (eigene Aufgabe), jeweils mit `neu_seit`;
+  `POST …/gelesen` setzt den Zeitpunkt (eigener Aufruf, damit das Lesen nichts ändert). `POST /vorstand/themen/:id/anlagen` nimmt optional
+  `schritt_id`. Helfer laden über `GET /vorstand/meine/schritte/:id/anlagen/:aid` alle Dateien des Themas ihrer Aufgabe.
+- Die Aufgaben „Aus Protokollen“ (alte Protokollaufgaben) haben keinen Verlauf und keine Dateien; sie verweisen weiter auf ihre Sitzung.
