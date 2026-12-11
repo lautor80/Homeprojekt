@@ -10,6 +10,8 @@ import { ergebnisBauen, formelnPruefen, vorjahrNoetig, type Ergebnis, type Zeile
 import { zuKlein } from './mindestgruppe.js';
 import type { Definition, Quelle } from './modell.js';
 import { ohneRecht, verzeichnisLaden } from './verzeichnis.js';
+/** Recht „Einzelwerte sehen“ (#656), gleich P_WERTE.einzeln in katalog.ts; literal wegen Import-Kreis. */
+const RECHT_EINZELN = 'tco.werte:einzeln';
 
 /** Zeitlimit je Abfrage */
 export const ZEITLIMIT = '5s';
@@ -58,6 +60,9 @@ export async function berechnen(d: Definition, o: { jahr: number; heute?: string
   const a = abfrageBauen(quellen, d, bau);
   const fehlt = ohneRecht(quellen, a.tabellen, o.darf);
   if (fehlt) throw new KeinRecht(fehlt);
+  // „Einzelwerte zeigen“ an der Auswertung + Recht „Einzelwerte sehen“ beim Betrachter: keine Mindestgruppe (#656)
+  const einzeln = a.personenbezogen && !!d.einzeln && o.darf(RECHT_EINZELN);
+  if (einzeln) a.personenbezogen = false;
   const zeilen = await lauf(a);
   // Mindestgruppe: kleine Gruppen (Feld) in einer eigenen Abfrage zusammenfassen
   let sammel: Zeile | null = null;
@@ -68,7 +73,10 @@ export async function berechnen(d: Definition, o: { jahr: number; heute?: string
   let vor: Ergebnis | null = null;
   if (vorjahrNoetig(d)) {
     const av = abfrageBauen(quellen, d, { ...bau, vorjahr: true });
+    if (einzeln) av.personenbezogen = false;
     vor = ergebnisBauen(d, av, await lauf(av));
   }
-  return ergebnisBauen(d, a, zeilen, sammel, vor);
+  const e = ergebnisBauen(d, a, zeilen, sammel, vor);
+  if (einzeln) e.hinweise.unshift('Einzelwerte: ohne Mindestgruppe (Recht „Einzelwerte sehen“).');
+  return e;
 }

@@ -123,7 +123,8 @@ Funktionsschalter (*Einstellungen → Funktionen*, App *Eigene Werte*): die App 
 - „hat viele“ (1:n, Umkehrung der Verknüpfungen) nur als Unterabfrage je Zeile der Datenquelle (Kennzahl mit `ueber` = `tabelle.spalte`,
   `innen` = Berechnung je Zeile, `funktion` = Zusammenfassung) bzw. als `exists` (Filter `HAT`/`HAT_NICHT` mit `bedingungen`) – nie als Join;
 - jede Tabelle auf dem Pfad muss freigegeben sein, der Betrachter braucht ihr Leserecht, ihre Felder dürfen nicht gesperrt sein;
-  ist eine Tabelle des Pfads personenbezogen, gilt die Mindestgruppe;
+  ist eine Tabelle des Pfads personenbezogen, gilt die Mindestgruppe – außer die Definition hat `einzeln: true` **und** der Betrachter das
+  Recht `tco.werte:einzeln` (#656; dann Hinweis im Ergebnis); der Designer zeigt gesperrte Wege mit Grund (`gesperrt` in `/quellen`);
 - Ausführung (`werte/rechnen.ts`) in einer eigenen Transaktion mit `set transaction read only` und `set local statement_timeout = '5s'`;
   höchstens 500 Gruppen.
 
@@ -136,5 +137,6 @@ Funktionsschalter (*Einstellungen → Funktionen*, App *Eigene Werte*): die App 
 | POST | `/vorschau` (`{ definition, jahr }`) | `tco.werte:display` + Leserecht |
 | POST, PUT, DELETE | `/definitionen`, `/definitionen/:id` | `tco.werte:edit` + Leserecht |
 | GET, PUT | `/datenquellen`, `/datenquellen/:tabelle` | `tco.werte:admin` |
+| POST | `/datenquellen/bereich` – alle Tabellen eines Bereichs (`bereich`, optional `app`) mit dem Anzeigerecht der App freigeben (#656) | `tco.werte:admin` |
 
 Änderungsbelege: Objekte *Eigener Wert (Definition)* (`WERTE_DEF`) und *Eigene Werte: Freigabe einer Datenquelle* (`WERTE_QUELLE`).

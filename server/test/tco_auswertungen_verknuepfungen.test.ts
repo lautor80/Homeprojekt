@@ -76,6 +76,7 @@ function client() {
   };
 }
 const admin = client();
+let halleBenutzer: ReturnType<typeof client>;
 const W = '/api/m/tco/werte';
 
 async function benutzer(name: string, rechte: string[]) {
@@ -135,7 +136,7 @@ test('Vorschau: Rechnungsposition › Rechnung › Mitglied, gruppiert nach Gesc
   assert.deepEqual(r.body.tabelle.zeilen.map((z: string[]) => [z[0], z[1]]), [['M', '6,00'], ['W', '60,00'], ['Gesamt', '66,00']]);
   assert.equal(r.body.ergebnis.personenbezogen, true, 'Mitglied auf dem Pfad → Mindestgruppe');
   // Halle lesen, Mitglieder nicht → keine Teilwerte
-  const halle = await benutzer('vkhalle', ['tco.werte:display', 'tco.halle:display']);
+  const halle = halleBenutzer = await benutzer('vkhalle', ['tco.werte:display', 'tco.halle:display']);
   const h = await halle('POST', `${W}/vorschau`, { definition: d, jahr: 2094 });
   assert.equal(h.status, 403, JSON.stringify(h.body));
   assert.match(h.body.error ?? h.body.message ?? '', /Mitglieder/);
@@ -229,4 +230,54 @@ test('Hat viele (Datenbank): Verkäufe je Mitglied nach Geschlecht, Filter „ha
   assert.equal(f.body.kacheln[0].value, '4', 'nur VK-01 und VK-02 haben 2094 Bier gekauft (VK-05 nur 2093)');
   const q = (await admin('GET', `${W}/quellen`)).body.find((x: { tabelle: string }) => x.tabelle === 'mitglieder');
   assert.ok(q.kinder.some((k: { tabelle: string; feld: string }) => k.tabelle === 'vz_posten' && k.feld === 'adrnr'));
+});
+
+// ---------------------------------------------------------------- Stufe 3: Rechte auf dem Pfad, Freigabe je Bereich, Einzelwerte
+test('Rechte (Stufe 3): gesperrte Wege mit Grund im Datenbaum, Recht „Einzelwerte sehen“ hebt die Mindestgruppe auf', { skip: !mitDb }, async () => {
+  const halle = halleBenutzer;
+  const rk = (await halle('GET', `${W}/quellen`)).body.find((q: { tabelle: string }) => q.tabelle === 'rgkopf');
+  assert.ok(!rk.verknuepfungen.some((v: { tabelle: string }) => v.tabelle === 'mitglieder'), 'Mitglieder nicht lesbar → kein Weg');
+  const g = rk.gesperrt.find((x: { tabelle: string }) => x.tabelle === 'mitglieder');
+  assert.ok(g, JSON.stringify(rk.gesperrt));
+  assert.equal(g.art, 'EINS');
+  assert.match(g.grund, /Leserecht tco\.mitglieder:display \(Mitglieder › Mitglieder\)/);
+
+  // je Mitglied gruppiert, „Einzelwerte zeigen“ an: 1 Person je Gruppe → ohne Recht zusammengefasst, mit Recht sichtbar
+  const d = {
+    einzeln: true,
+    quelle: 'rgkopf', kennzahlen: [{ id: 'k1', name: 'Betrag', funktion: 'SUMME', feld: 'betrag', filter: [], einheit: '€', stellen: 2 }],
+    filter: [{ feld: 'rgnr_txt', op: 'BEGINNT', wert: '2094_90' }], zeitraum: { art: 'ALLE', stichtag: 'JAHRESENDE' },
+    gruppierung: { art: 'FELD', feld: 'adrnr', einheit: 'MONAT' }, berechnet: [],
+    ausgabe: { art: 'TABELLE', diagramm: 'SAEULEN', reihen: [], linien: [], anteil: false, summe: true, ampel: [] },
+  };
+  const ohne = await benutzer('vkohne', ['tco.werte:display', 'tco.halle:display', 'tco.mitglieder:display']);
+  const o = await ohne('POST', `${W}/vorschau`, { definition: d, jahr: 2094 });
+  assert.equal(o.status, 200, JSON.stringify(o.body));
+  assert.ok(!o.body.tabelle.zeilen.some((z: string[]) => z[0] === 'VK-01' && z[1] === '10,00'), JSON.stringify(o.body.tabelle.zeilen));
+  const mit = await benutzer('vkeinzeln', ['tco.werte:display', 'tco.werte:einzeln', 'tco.halle:display', 'tco.mitglieder:display']);
+  const m = await mit('POST', `${W}/vorschau`, { definition: d, jahr: 2094 });
+  assert.equal(m.status, 200, JSON.stringify(m.body));
+  assert.ok(m.body.tabelle.zeilen.some((z: string[]) => z[0] === 'VK-01' && z[1] === '10,00'), JSON.stringify(m.body.tabelle.zeilen));
+  assert.match(m.body.ergebnis.hinweise[0], /Einzelwerte/);
+  // ohne den Schalter gilt die Mindestgruppe auch mit Recht (bestehende Cockpits und Folien bleiben, wie sie sind)
+  const n = await mit('POST', `${W}/vorschau`, { definition: { ...d, einzeln: false }, jahr: 2094 });
+  assert.ok(!n.body.tabelle.zeilen.some((z: string[]) => z[0] === 'VK-01'), JSON.stringify(n.body.tabelle.zeilen));
+});
+
+test('Freigabe je Bereich (Stufe 3): alle Tabellen eines Bereichs mit dem Anzeigerecht ihrer App, bestehende bleiben', { skip: !mitDb }, async () => {
+  const vorher = (await admin('GET', `${W}/datenquellen`)).body;
+  const sp = vorher.quellen.filter((q: { bereich: string; app: string }) => q.bereich === 'Finanzen' && q.app === 'Sponsoren');
+  assert.ok(sp.length, 'Sponsoren-Tabellen gefunden');
+  assert.equal(sp[0].vorschlag, 'tco.sponsoren:display');
+  const r = await admin('POST', `${W}/datenquellen/bereich`, { bereich: 'Finanzen' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /^Finanzen: \d+ Tabellen? freigegeben/);
+  const nachher = (await admin('GET', `${W}/datenquellen`)).body.quellen.filter((q: { bereich: string }) => q.bereich === 'Finanzen');
+  for (const q of nachher.filter((x: { vorschlag: string | null; leserecht: string | null }) => x.vorschlag || x.leserecht)) assert.equal(q.freigegeben, true, q.tabelle);
+  const s = nachher.find((q: { tabelle: string }) => q.tabelle === sp[0].tabelle);
+  assert.equal(s.leserecht, 'tco.sponsoren:display');
+  // vorher freigegebene behalten ihr Leserecht
+  const fb = vorher.quellen.find((q: { tabelle: string; freigegeben: boolean }) => q.tabelle === 'fibuchungen');
+  if (fb?.freigegeben) assert.equal(nachher.find((q: { tabelle: string }) => q.tabelle === 'fibuchungen').leserecht, fb.leserecht);
+  assert.equal((await admin('POST', `${W}/datenquellen/bereich`, { bereich: 'Gibt es nicht' })).status, 404);
 });

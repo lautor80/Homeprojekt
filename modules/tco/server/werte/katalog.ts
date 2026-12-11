@@ -20,7 +20,8 @@ import { spaltenVon, type Definition, type DiagrammArt, type Quelle } from './mo
 import { berechnen, darfBetrachter, KeinRecht } from './rechnen.js';
 import { ohneRecht, verzeichnisLaden } from './verzeichnis.js';
 
-export const P_WERTE = { display: 'tco.werte:display', edit: 'tco.werte:edit', admin: 'tco.werte:admin' };
+/** einzeln: Einzelwerte personenbezogener Quellen sehen – ohne Mindestgruppe (#656, keiner Rolle vorgegeben) */
+export const P_WERTE = { display: 'tco.werte:display', edit: 'tco.werte:edit', admin: 'tco.werte:admin', einzeln: 'tco.werte:einzeln' };
 export const EW_BEREICH = 'Eigene Werte';
 const EW = /^EW_(\d{1,9})(?:_(\d{1,3}))?$/;
 export const istEw = (key: string) => EW.test(key);

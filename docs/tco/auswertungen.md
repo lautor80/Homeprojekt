@@ -38,3 +38,20 @@ Wert **je Zeile der Datenquelle** an (z. B. Summe Betrag der Verkäufe je Mitgli
 gilt auch für diese Einträge, sofern sie ein Datum haben (beim Stichtag: Jahr des Stichtags bis zum Stichtag). Technisch je Wert eine
 Unterabfrage statt eines Joins – Mitglieder werden so nie vervielfacht. Nicht möglich: verschachtelt („hat … in hat …“), beim Bestand je
 Zeitraum und aus einer Tabelle ohne Personen in eine personenbezogene (dann bei den Personen starten).
+
+**Rechte auf dem ganzen Pfad (#656, Stufe 3):** Jede Tabelle eines Pfads braucht Freigabe und Leserecht – geprüft bei jeder Berechnung,
+also auch für Betrachter eines Cockpits oder einer Folie. Wege zu Tabellen, die der Benutzer nicht lesen darf, stehen ausgegraut mit
+Schloss im Datenbaum, darunter der Grund („Dir fehlt das Leserecht tco.mitglieder:display (Mitglieder › Mitglieder)“ bzw. „nicht
+freigegeben“). Die Mindestgruppe gilt, sobald irgendeine Tabelle des Pfads personenbezogen ist.
+
+**Einzelwerte zeigen:** Neues Recht **Einzelwerte sehen** (`tco.werte:einzeln`, Rollenpflege *Vorstand › Auswertungen*, keiner Rolle
+vorgegeben). Wer es hat, sieht bei personenbezogenen Auswertungen den Schalter *Einzelwerte zeigen (ohne Mindestgruppe)* – z. B. für
+„Mitglied A bucht wie viele Stunden welcher Preisklasse“. Der Schalter gehört zur Auswertung; wirksam ist er nur für Betrachter mit dem
+Recht, alle anderen sehen weiter die Mindestgruppe. Bestehende Auswertungen, Cockpits und Folien bleiben unverändert (Schalter aus).
+Im Ergebnis steht der Hinweis „Einzelwerte: ohne Mindestgruppe“.
+
+**Freigabe je Bereich:** *Administration → Auswertungen: Datenquellen* gruppiert die Tabellen nach Bereich wie der Baum der
+Tabellenansicht (`tabellen-bereiche.ts`), mit App je Tabelle. *Alle freigeben* am Bereich zeigt die Liste und gibt alle noch gesperrten
+Tabellen frei – Leserecht ist ein schon gesetztes, sonst das **Anzeigerecht der App** (wer die App sehen darf, darf ihre Werte sehen).
+Tabellen ohne solches Recht bleiben gesperrt und werden genannt; Feldsperren bleiben bei der Vorgabe. Bewusst ein Klick und nicht
+automatisch: neue Tabellen erscheinen erst nach einer Entscheidung in Auswertungen.

@@ -16,6 +16,8 @@ export interface QuelleInfo {
   verknuepfungen: { feld: string; tabelle: string; name: string; personenbezogen: boolean; felder: Feld[] }[];
   /** Tabellen „hat viele“ (1:n): ihre Spalte feld verweist auf diese Quelle (#656) */
   kinder?: { tabelle: string; feld: string; name: string; personenbezogen: boolean; zeitfeld: string | null; felder: Feld[] }[];
+  /** Wege zu Tabellen, die es gibt, die der Benutzer aber nicht lesen darf – mit Grund (#656, Stufe 3) */
+  gesperrt?: { tabelle: string; feld: string; art: 'EINS' | 'VIELE'; name: string; grund: string }[];
 }
 
 export interface Filter { feld: string; op: Operator; wert: string; einheit?: 'TAG' | 'MONAT' | 'JAHR'; bedingungen?: Filter[] }
@@ -33,6 +35,8 @@ export interface Definition {
     art: 'KACHEL' | 'DIAGRAMM' | 'TABELLE'; diagramm: 'LINIE' | 'SAEULEN' | 'KOMBI'; reihen: string[]; linien: string[];
     anteil: boolean; summe: boolean; ampel: { kennzahl: string; gut: number; schlecht: number }[];
   };
+  /** Einzelwerte ohne Mindestgruppe – nur für Betrachter mit tco.werte:einzeln (#656) */
+  einzeln?: boolean;
 }
 
 export interface DefListe {

@@ -128,6 +128,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const an = useFunktion();
   const darfEw = can('tco.werte:edit');
   const darfBk = can('tco.baukasten:edit');
+  const darfEinzeln = can('tco.werte:einzeln');
   const mitReihen = can('tco.baukasten:display');
   const [name, setName] = useState('');
   const [beschreibung, setBeschreibung] = useState('');
@@ -348,7 +349,12 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
           )}
           {q?.beschreibung && <Text className="portal-muted portal-small">{q.beschreibung}</Text>}
           {(q?.personenbezogen || q?.verknuepfungen.some((v) => v.personenbezogen)) && (
-            <Text className="portal-muted portal-small">Personenbezogen: nur Gruppen mit mindestens 3 Personen, nie einzelne Zeilen.</Text>
+            <Text className="portal-muted portal-small">Personenbezogen: nur Gruppen mit mindestens 3 Personen, nie einzelne Zeilen{darfEinzeln ? ' – außer mit „Einzelwerte zeigen“' : ''}.</Text>
+          )}
+          {d && darfEinzeln && (q?.personenbezogen || q?.verknuepfungen.some((v) => v.personenbezogen)) && (
+            <CheckBox text="Einzelwerte zeigen (ohne Mindestgruppe)" checked={!!d.einzeln} disabled={!darfEw}
+                      title="Nur wer das Recht „Einzelwerte sehen“ hat, sieht Einzelwerte – für alle anderen gilt weiter die Mindestgruppe."
+                      onChange={(e) => aendern({ ...d, einzeln: e.target.checked || undefined })} />
           )}
           {d && (
             <>
