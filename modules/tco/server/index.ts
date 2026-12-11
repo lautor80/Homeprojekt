@@ -6,6 +6,7 @@ import { funktionAktiv } from '../../../server/src/funktionsschalter.js';
 import { APP_ROOT } from '../../../server/src/config.js';
 import { can, change, requireAuth } from '../../../server/src/auth.js';
 import { asset, DB, vereinLesen, type Db, type Verein } from './verein.js';
+import { suche } from './suche.js';
 import { ausfuehren, pruefen, TABELLEN } from './importer.js';
 import { entpacken, istZip } from '../../../server/src/lib/zip.js';
 import { BusinessError } from '../../../server/src/errors.js';
@@ -444,6 +445,8 @@ const tco: ServerModule = {
   jobs: TCO_JOBS,
   // Arbeitsvorrat der Startseite (#232, V2) – dieselben Einträge wie in der Vereinsübersicht
   arbeitsvorrat: (req) => arbeitsvorrat(DB, req),
+  // Suche auf der Startseite (#646): Mitglieder, Vorstand, Schäden, Inventar, Sponsoren – je nach Leserecht
+  suche: (req, begriff) => suche(DB, req, begriff),
   mailWiederholen, mailFolge, mailPersonen,
   // E-Mail-Adresse im Mitgliederstamm als unzustellbar vermerkt: Versand unterdrücken, Empfängerfehler und Rückläufer vermerken
   mailGesperrt, mailUnzustellbar,

@@ -1,0 +1,29 @@
+/* Suche auf der Startseite (#646) */
+.portal-suche { margin: 0 0 1.25rem; }
+.portal-suche__feld { width: 100%; max-width: 40rem; }
+.portal-suche__ergebnis {
+  margin-top: 0.5rem; max-width: 52rem;
+  border: 1px solid var(--sapList_BorderColor); border-radius: 0.75rem;
+  background: var(--sapTile_Background); box-shadow: var(--sapContent_Shadow0); overflow: hidden;
+}
+.portal-suche__gruppe + .portal-suche__gruppe { border-top: 1px solid var(--sapList_BorderColor); }
+.portal-suche__art {
+  margin: 0; padding: 0.5rem 1rem 0.25rem; font-size: var(--sapFontSmallSize); font-weight: 600;
+  color: var(--sapContent_LabelColor); text-transform: uppercase; letter-spacing: 0.03em;
+}
+.portal-suche__art span { font-weight: 400; margin-inline-start: 0.25rem; }
+.portal-suche__treffer {
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.75rem; padding: 0.4rem 1rem;
+  border: 0; background: none; color: var(--sapTextColor); font: inherit; text-align: start; cursor: pointer;
+}
+.portal-suche__treffer:hover { background: var(--sapList_Hover_Background); }
+.portal-suche__treffer:focus-visible { outline: var(--sapContent_FocusWidth) var(--sapContent_FocusStyle) var(--sapContent_FocusColor); outline-offset: -2px; }
+.portal-suche__icon { flex: none; color: var(--sapContent_IconColor); }
+.portal-suche__pfeil { flex: none; color: var(--sapContent_NonInteractiveIconColor); width: 0.875rem; }
+.portal-suche__inhalt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.portal-suche__titel { overflow-wrap: anywhere; }
+.portal-suche__text {
+  font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.portal-suche__hinweis { padding: 0.6rem 1rem; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); }

@@ -6,6 +6,7 @@ import type { HomeTile, NavEntry } from '../platform';
 import { Tile } from '../components/Tile';
 import { navAufbauen } from '../shell/nav';
 import { StartArbeitsvorrat } from '../arbeitsvorrat';
+import { StartSuche } from '../components/StartSuche';
 import { SaisonBand } from '../shell/Saison';
 import { useHilfe } from '../hilfeKontext';
 import '../components/hilfe.css';
@@ -51,6 +52,9 @@ export function HomePage() {
       <SaisonBand className="portal-home__head"
                   kopf={<h1 className="portal-home__greeting">Hallo {vorname}</h1>}
                   rest={<div className="portal-home__meta">{me.settings['org.name'] as string} · {heute}</div>} />
+
+      {/* Suche über Apps, Hilfe und Fachobjekte (#646) – Treffer nur aus Apps, die der Benutzer lesen darf */}
+      <StartSuche />
 
       {/* Arbeitsvorrat aller Anwendungen (#232, V2) – ohne Einträge unsichtbar */}
       <StartArbeitsvorrat />
