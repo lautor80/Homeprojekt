@@ -208,7 +208,7 @@ flowchart LR
 | core:apikeys | 6 |
 | core:arbeitsvorrat | 4 |
 | core:audit | 3 |
-| core:auth | 8 |
+| core:auth | 9 |
 | core:backup | 15 |
 | core:funktionen | 3 |
 | core:hilfe | 19 |
@@ -221,6 +221,7 @@ flowchart LR
 | core:setup | 2 |
 | core:sperren | 5 |
 | core:statistik | 3 |
+| core:suche | 1 |
 | core:tabellen | 8 |
 | core:tabellen-fluss | 2 |
 | core:varianten | 3 |
@@ -259,7 +260,7 @@ flowchart LR
 | schnupper | 8 |
 | soll | 12 |
 | spielpartner | 12 |
-| sponsoren | 10 |
+| sponsoren | 12 |
 | sport | 42 |
 | teilnehmer | 7 |
 | trainingsplan | 4 |
