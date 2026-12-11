@@ -29,7 +29,7 @@ export function FilterListe({ felder, liste, onAendern }: { felder: (Feld & { re
           <div key={i} className="portal-ew__zeile">
             <FeldWahl felder={felder} wert={f.feld} leer="Feld wählen" onWahl={(ref) => setze(i, { feld: ref ?? '' })} breite="12rem" />
             <Select style={{ width: '9rem' }} onChange={(e) => setze(i, { op: (e.detail.selectedOption as HTMLElement).dataset.op as Operator })}>
-              {(Object.keys(OPERATOR_TEXT) as Operator[]).filter((o) => o !== 'RELATIV' || typ === 'DATUM')
+              {(Object.keys(OPERATOR_TEXT) as Operator[]).filter((o) => (o !== 'RELATIV' || typ === 'DATUM') && o !== 'HAT' && o !== 'HAT_NICHT')
                 .map((o) => <Option key={o} data-op={o} selected={o === f.op}>{OPERATOR_TEXT[o]}</Option>)}
             </Select>
             {!ohneWert && <Input style={{ width: f.op === 'RELATIV' ? '4rem' : '9rem' }} value={f.wert} placeholder={typ === 'DATUM' ? 'TT.MM.JJJJ' : typ === 'JANEIN' ? 'ja / nein' : 'Wert'}

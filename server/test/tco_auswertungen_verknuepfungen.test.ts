@@ -173,3 +173,60 @@ test('Hallenstunden je Preisklasse: Buchung über zwei Preisklassen wird geteilt
   assert.equal(q.name, 'Hallenstunden je Preisklasse');
   assert.ok(q.verknuepfungen.some((x: { feld: string; tabelle: string }) => x.feld === 'adrnr' && x.tabelle === 'mitglieder'));
 });
+
+// ---------------------------------------------------------------- Stufe 2: „hat viele“
+const MG = quelle('mitglieder', [sp('adrnr', 'TEXT'), sp('geschlecht', 'TEXT'), sp('eintritt', 'DATUM')], [], {
+  person: 'adrnr', zeitfeld: 'eintritt', kinder: [{ tabelle: 'vz_posten', feld: 'adrnr', ziel: 'adrnr', herkunft: 'BEKANNT' }],
+});
+const VK = quelle('vz_posten', [sp('adrnr', 'TEXT'), sp('betrag', 'ZAHL'), sp('datum', 'DATUM'), sp('prod_key', 'TEXT')], [], { person: 'adrnr', zeitfeld: 'datum' });
+const Q2 = new Map([MG, VK].map((q) => [q.tabelle, q]));
+const def2 = (x: Partial<Definition> = {}): Definition => def({ quelle: 'mitglieder', zeitraum: { art: 'JAHR', stichtag: 'JAHRESENDE' },
+  kennzahlen: [{ id: 'k1', name: 'Mitglieder', funktion: 'ANZAHL', feld: null, filter: [], einheit: '', stellen: 0 }], ...x });
+
+test('Hat viele: Wert je Mitglied als Unterabfrage mit Zeitraum der Auswertung, außen zusammengefasst – keine Vervielfachung', () => {
+  const a = abfrageBauen(Q2, def2({ kennzahlen: [
+    { id: 'k1', name: 'Umsatz', funktion: 'SUMME', innen: 'SUMME', ueber: 'vz_posten.adrnr', feld: 'betrag', filter: [{ feld: 'prod_key', op: '=', wert: 'BIER' }], einheit: '€', stellen: 2 },
+    { id: 'k2', name: 'Käufe je Mitglied', funktion: 'MITTEL', innen: 'ANZAHL', ueber: 'vz_posten.adrnr', feld: null, filter: [], einheit: '', stellen: 1 },
+  ] }), O);
+  assert.match(a.text, /coalesce\(sum\(\(select coalesce\(sum\(u1\."betrag"\), 0\) from tco\."vz_posten" u1 where u1\."adrnr" = t\."adrnr" and u1\."datum" >= \$\d+::date and u1\."datum" <= \$\d+::date and u1\."prod_key" = \$\d+::text\)\), 0\)/);
+  assert.match(a.text, /avg\(\(select count\(\*\) from tco\."vz_posten" u2 where u2\."adrnr" = t\."adrnr"/);
+  assert.ok(!/join tco\."vz_posten"/.test(a.text), 'kein Join auf die Tabelle „hat viele“');
+  assert.deepEqual(a.tabellen, ['mitglieder', 'vz_posten'], 'Leserecht der Verkäufe wird geprüft');
+});
+
+test('Hat viele: Filter „hat mindestens einen / keinen“ mit Bedingungen; Fehler bei unbekannter Tabelle und Verschachtelung', () => {
+  const a = abfrageBauen(Q2, def2({ filter: [{ feld: 'vz_posten.adrnr', op: 'HAT', wert: '', bedingungen: [{ feld: 'betrag', op: '>', wert: '10' }] },
+    { feld: 'vz_posten.adrnr', op: 'HAT_NICHT', wert: '' }] }), O);
+  assert.match(a.text, / exists \(select 1 from tco\."vz_posten" u1 where u1\."adrnr" = t\."adrnr" and .* and u1\."betrag" > \$\d+::numeric\)/);
+  assert.match(a.text, /not exists \(select 1 from tco\."vz_posten" u2 /);
+  assert.throws(() => abfrageBauen(Q2, def2({ filter: [{ feld: 'gibts.adrnr', op: 'HAT', wert: '' }] }), O), /keine Tabelle, die zu „mitglieder“ gehört/);
+  assert.throws(() => abfrageBauen(Q2, def2({ filter: [{ feld: 'vz_posten.adrnr', op: 'HAT', wert: '', bedingungen: [{ feld: 'vz_posten.adrnr', op: 'HAT', wert: '' }] }] }), O), /verschachteln/);
+  assert.throws(() => abfrageBauen(Q2, def2({ zeitraum: { art: 'STICHTAG', stichtag: 'JAHRESENDE' }, gruppierung: { art: 'ZEIT', einheit: 'MONAT' },
+    kennzahlen: [{ id: 'k1', name: 'U', funktion: 'SUMME', innen: 'SUMME', ueber: 'vz_posten.adrnr', feld: 'betrag', filter: [], einheit: '', stellen: 0 }] }), O), /Bestand je Zeitraum/);
+});
+
+test('Hat viele (Datenbank): Verkäufe je Mitglied nach Geschlecht, Filter „hat Verkäufe“', { skip: !mitDb }, async () => {
+  await sql`insert into tco.vz_posten (datum, adrnr, prod_key, text, anzahl, preis, betrag) values
+    ('2094-02-01', 'VK-01', 'BIER', 'Bier', 1, 5, 5), ('2094-02-02', 'VK-01', 'BIER', 'Bier', 1, 5, 5), ('2094-03-01', 'VK-02', 'BIER', 'Bier', 2, 5, 10),
+    ('2094-03-01', 'VK-04', 'WASSER', 'Wasser', 1, 2, 2), ('2093-03-01', 'VK-05', 'BIER', 'Bier', 1, 50, 50)`;
+  const d = {
+    quelle: 'mitglieder', kennzahlen: [
+      { id: 'k1', name: 'Mitglieder', funktion: 'ANZAHL', feld: null, filter: [], einheit: '', stellen: 0 },
+      { id: 'k2', name: 'Umsatz', funktion: 'SUMME', innen: 'SUMME', ueber: 'vz_posten.adrnr', feld: 'betrag', filter: [], einheit: '€', stellen: 2 },
+      { id: 'k3', name: 'Käufer', funktion: 'ANZAHL', innen: 'ANZAHL', ueber: 'vz_posten.adrnr', feld: null, filter: [], einheit: '', stellen: 0 },
+    ],
+    filter: [{ feld: 'adrnr', op: 'BEGINNT', wert: 'VK-' }], zeitraum: { art: 'STICHTAG', stichtag: 'JAHRESENDE' },
+    gruppierung: { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' }, berechnet: [],
+    ausgabe: { art: 'TABELLE', diagramm: 'SAEULEN', reihen: [], linien: [], anteil: false, summe: true, ampel: [] },
+  };
+  const r = await admin('POST', `${W}/vorschau`, { definition: d, jahr: 2094 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  // Verkauf 2093 zählt nicht (Zeitraum: Jahr des Stichtags); Mitglieder werden nicht vervielfacht
+  assert.deepEqual(r.body.tabelle.zeilen.map((z: string[]) => z.slice(0, 4)), [['M', '3', '2,00', '1'], ['W', '3', '20,00', '2'], ['Gesamt', '6', '22,00', '3']]);
+  const f = await admin('POST', `${W}/vorschau`, { definition: { ...d, gruppierung: { art: 'KEINE', einheit: 'MONAT' }, kennzahlen: [d.kennzahlen[0]],
+    filter: [...d.filter, { feld: 'vz_posten.adrnr', op: 'HAT_NICHT', wert: '', bedingungen: [{ feld: 'text', op: '=', wert: 'Bier' }] }] }, jahr: 2094 });
+  assert.equal(f.status, 200, JSON.stringify(f.body));
+  assert.equal(f.body.kacheln[0].value, '4', 'nur VK-01 und VK-02 haben 2094 Bier gekauft (VK-05 nur 2093)');
+  const q = (await admin('GET', `${W}/quellen`)).body.find((x: { tabelle: string }) => x.tabelle === 'mitglieder');
+  assert.ok(q.kinder.some((k: { tabelle: string; feld: string }) => k.tabelle === 'vz_posten' && k.feld === 'adrnr'));
+});

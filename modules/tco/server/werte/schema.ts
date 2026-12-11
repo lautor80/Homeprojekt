@@ -8,12 +8,19 @@ const feldRef = z.string().trim().max(260).regex(/^[a-z_][a-z0-9_]*(\.[a-z_][a-z
 const id = (p: 'k' | 'b') => z.string().regex(p === 'k' ? /^k\d{1,3}$/ : /^b\d{1,3}$/, 'Ungültige Id');
 const text = (max: number) => z.string().trim().max(max);
 
-const filter = z.object({
+const OPS = ['=', '<>', '<', '<=', '>', '>=', 'ENTHAELT', 'BEGINNT', 'LEER', 'NICHT_LEER', 'LISTE', 'RELATIV'] as const;
+const einfacherFilter = z.object({
   feld: feldRef,
-  op: z.enum(['=', '<>', '<', '<=', '>', '>=', 'ENTHAELT', 'BEGINNT', 'LEER', 'NICHT_LEER', 'LISTE', 'RELATIV']),
+  op: z.enum(OPS),
   wert: z.string().max(500).default(''),
   einheit: z.enum(['TAG', 'MONAT', 'JAHR']).optional(),
 });
+/** Filter; „hat …“ (HAT/HAT_NICHT) mit Bedingungen für die Zeilen der Tabelle „hat viele“ (#656) */
+const filter = einfacherFilter.extend({
+  op: z.enum([...OPS, 'HAT', 'HAT_NICHT']),
+  bedingungen: z.array(einfacherFilter).max(10).optional(),
+});
+const ueberRef = z.string().trim().max(130).regex(/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/, 'Ungültige Tabelle „hat viele“');
 
 export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.object({
   quelle: z.string().trim().max(63).regex(/^[a-z_][a-z0-9_]*$/, 'Ungültige Datenquelle'),
@@ -23,6 +30,8 @@ export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.
     funktion: z.enum(['ANZAHL', 'SUMME', 'MITTEL', 'MIN', 'MAX', 'EINDEUTIG']),
     feld: feldRef.nullish().or(z.literal('').transform(() => null)),
     filter: z.array(filter).max(10).default([]),
+    ueber: ueberRef.nullish().or(z.literal('').transform(() => null)),
+    innen: z.enum(['ANZAHL', 'SUMME', 'MITTEL', 'MIN', 'MAX', 'EINDEUTIG']).nullish(),
     einheit: text(12).default(''),
     stellen: z.coerce.number().int().min(0).max(4).default(0),
   })).min(1, 'Mindestens eine Kennzahl').max(12),
