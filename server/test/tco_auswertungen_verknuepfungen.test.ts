@@ -281,3 +281,22 @@ test('Freigabe je Bereich (Stufe 3): alle Tabellen eines Bereichs mit dem Anzeig
   if (fb?.freigegeben) assert.equal(nachher.find((q: { tabelle: string }) => q.tabelle === 'fibuchungen').leserecht, fb.leserecht);
   assert.equal((await admin('POST', `${W}/datenquellen/bereich`, { bereich: 'Gibt es nicht' })).status, 404);
 });
+
+// ---------------------------------------------------------------- Stufe 4: Datenmodelle
+test('Datenmodelle (Stufe 4): sichern mit Elternwegen, gleicher Name ersetzt, ungültige Wege abgelehnt, Liste nur lesbare, löschen', { skip: !mitDb }, async () => {
+  const r = await admin('POST', `${W}/modelle`, { name: 'Rechnungsposition › Mitglied', quelle: 'rgpos', pfade: ['rgnr_txt.adrnr'] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  let l = (await admin('GET', `${W}/modelle`)).body;
+  assert.deepEqual(l.find((m: { id: number }) => m.id === r.body.id).pfade, ['rgnr_txt', 'rgnr_txt.adrnr'], 'Elternweg mitgesichert');
+  const r2 = await admin('POST', `${W}/modelle`, { name: 'Rechnungsposition › Mitglied', beschreibung: 'neu', quelle: 'rgpos', pfade: ['rgnr_txt'] });
+  assert.equal(r2.body.id, r.body.id, 'gleicher Name ersetzt');
+  assert.equal((await admin('POST', `${W}/modelle`, { name: 'x', quelle: 'rgpos', pfade: ['gibts.nicht'] })).status, 400);
+  assert.equal((await admin('POST', `${W}/modelle`, { name: 'x', quelle: 'rgpos', pfade: ['a.b.c.d'] })).status, 400);
+  assert.equal((await admin('POST', `${W}/modelle`, { name: 'Mitglied › Verkäufe', quelle: 'mitglieder', pfade: ['*vz_posten.adrnr'] })).status, 200);
+  // Benutzer ohne Leserecht Mitglieder sieht das Mitglieder-Modell nicht
+  l = (await halleBenutzer('GET', `${W}/modelle`)).body;
+  assert.deepEqual(l.map((m: { name: string }) => m.name), ['Rechnungsposition › Mitglied']);
+  assert.equal((await halleBenutzer('POST', `${W}/modelle`, { name: 'y', quelle: 'rgpos', pfade: [] })).status, 403, 'ohne tco.werte:edit');
+  assert.equal((await admin('DELETE', `${W}/modelle/${r.body.id}`)).status, 200);
+  assert.equal((await admin('DELETE', `${W}/modelle/${r.body.id}`)).status, 404);
+});

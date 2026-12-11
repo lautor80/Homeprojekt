@@ -11,6 +11,9 @@
  *   GET    /werte/datenquellen             alle Tabellen mit Status, Leserecht, Feldern (tco.werte:admin)
  *   PUT    /werte/datenquellen/:tabelle    freigeben/sperren, Leserecht, gesperrte Felder, Feldtexte (tco.werte:admin)
  *   POST   /werte/datenquellen/bereich     alle Tabellen eines Bereichs (oder einer App) freigeben (tco.werte:admin)
+ *   GET    /werte/modelle                  gesicherte Datenmodelle mit lesbarer Start-Tabelle (tco.werte:display)
+ *   POST   /werte/modelle                  Datenmodell sichern bzw. gleichnamiges ersetzen (tco.werte:edit)
+ *   DELETE /werte/modelle/:id              Datenmodell löschen (tco.werte:edit)
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -22,11 +25,11 @@ import { stilVorgabe } from '../praesentation/stil.js';
 import { AbfrageFehler } from './abfrage.js';
 import { diagramm, kacheln, tabelle, type Ergebnis } from './ergebnis.js';
 import { ewAktiv, gruppeText, P_WERTE } from './katalog.js';
-import type { Definition, Quelle } from './modell.js';
+import { MAX_EBENEN, type Definition, type Quelle } from './modell.js';
 import { berechnen, KeinRecht, pruefen, type Darf } from './rechnen.js';
 import { definitionKopf, definitionSchema, freigabeSchema } from './schema.js';
 import { ohneRecht, verzeichnisLaden, verzeichnisVergessen } from './verzeichnis.js';
-import { appLeserecht, bereichVon } from './bereiche.js';
+import { appLeserecht, bereichVon, sammelFreigabe } from './bereiche.js';
 
 export { P_WERTE } from './katalog.js';
 
@@ -42,6 +45,30 @@ async function fachlich<T>(f: () => Promise<T> | T): Promise<T> {
     if (e instanceof AbfrageFehler) throw new BusinessError(e.message);
     throw e;
   }
+}
+
+const modellSchema = z.object({
+  name: z.string().trim().min(1, 'Bitte einen Namen angeben').max(80),
+  beschreibung: z.string().trim().max(500).nullish().transform((x) => x || null),
+  quelle: z.string().trim().max(63).regex(/^[a-z_][a-z0-9_]*$/),
+  pfade: z.array(z.string().max(200).regex(/^(\*[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*|[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*){0,2})$/, 'Ungültiger Weg')).max(50),
+});
+
+/** Gibt es den Weg ab der Start-Tabelle? „a.b“ = Verknüpfungen „gehört zu“ (höchstens MAX_EBENEN), „*tabelle.feld“ = „hat viele“ */
+function pfadGueltig(quellen: Map<string, Quelle>, start: string, pfad: string): boolean {
+  if (pfad.startsWith('*')) {
+    const [t, f] = pfad.slice(1).split('.');
+    return !!quellen.get(start)?.kinder?.some((k) => k.tabelle === t && k.feld === f);
+  }
+  let q = quellen.get(start);
+  const teile = pfad.split('.');
+  if (teile.length > MAX_EBENEN) return false;
+  for (const f of teile) {
+    const v = q?.verknuepfungen.find((x) => x.feld === f);
+    if (!v) return false;
+    q = quellen.get(v.tabelle);
+  }
+  return !!q;
 }
 
 /** Warum eine Tabelle für den Benutzer nicht lesbar ist (Text für den Datenbaum) */
@@ -193,6 +220,39 @@ export async function werteRoutes(app: FastifyInstance) {
     return { text: `„${r.name}“ gelöscht.${f.n ? ` In ${f.n} Folie${f.n === 1 ? '' : 'n'} steht jetzt ein Hinweis statt der Werte.` : ''}` };
   });
 
+  // ---------------------------------------------------------------- Datenmodelle (#656, Stufe 4)
+  // Start-Tabelle + Pfade; keine Werte, keine Rechte – Pfade zu Tabellen ohne Leserecht blendet der Datenbaum ohnehin aus.
+  app.get('/werte/modelle', sehen, async (req) => {
+    const quellen = await verzeichnisLaden();
+    const darf = darfVon(req);
+    const rows = await DB`select id, name, beschreibung, quelle, pfade, angelegt_von, coalesce(geaendert_am, angelegt_am) as geaendert_am
+                          from tco.werte_modelle order by name`;
+    return rows.filter((r) => lesbar(quellen.get(r.quelle as string), darf))
+      .map((r) => ({ ...r, quelleName: quellen.get(r.quelle as string)!.name, pfade: (r.pfade as string[]).filter((p) => pfadGueltig(quellen, r.quelle as string, p)) }));
+  });
+  app.post('/werte/modelle', pflegen, async (req) => {
+    const b = modellSchema.parse(req.body);
+    const quellen = await verzeichnisLaden();
+    if (!lesbar(quellen.get(b.quelle), darfVon(req))) throw new BusinessError('Diese Datenquelle gibt es nicht oder du darfst sie nicht lesen.');
+    const falsch = b.pfade.filter((p) => !pfadGueltig(quellen, b.quelle, p));
+    if (falsch.length) throw new BusinessError(`Diese Wege gibt es nicht: ${falsch.join(', ')}`);
+    // Elternpfade mitsichern (a.b braucht a), doppelte entfernen
+    const pfade = [...new Set(b.pfade.flatMap((p) => p.startsWith('*') ? [p] : p.split('.').map((_, i, a) => a.slice(0, i + 1).join('.'))))].sort();
+    const [r] = await change(req, (tx) => tx`
+      insert into tco.werte_modelle (name, beschreibung, quelle, pfade, angelegt_von) values (${b.name}, ${b.beschreibung}, ${b.quelle}, ${pfade}, ${req.user!.username})
+      on conflict (name) do update set beschreibung = excluded.beschreibung, quelle = excluded.quelle, pfade = excluded.pfade,
+             geaendert_am = now(), geaendert_von = excluded.angelegt_von
+      returning id`, { action: 'WERTE_MODELL', reason: b.name });
+    return { id: r.id as number, text: `Datenmodell „${b.name}“ gesichert.` };
+  });
+  app.delete('/werte/modelle/:id', pflegen, async (req) => {
+    const { id } = pId.parse(req.params);
+    const [r] = await DB`select name from tco.werte_modelle where id = ${id}`;
+    if (!r) throw new BusinessError('Dieses Datenmodell gibt es nicht.', 404);
+    await change(req, (tx) => tx`delete from tco.werte_modelle where id = ${id}`, { action: 'WERTE_MODELL', reason: r.name as string });
+    return { text: `Datenmodell „${r.name}“ gelöscht.` };
+  });
+
   // ---------------------------------------------------------------- Administration: Datenquellen
   app.get('/werte/datenquellen', verwalten, async () => {
     verzeichnisVergessen();
@@ -208,6 +268,7 @@ export async function werteRoutes(app: FastifyInstance) {
       quellen: [...quellen.values()].sort((a, b) => Number(b.bekannt) - Number(a.bekannt) || a.name.localeCompare(b.name, 'de')).map((q) => ({
         tabelle: q.tabelle, name: q.name, beschreibung: q.beschreibung, bekannt: q.bekannt, freigegeben: q.freigegeben, leserecht: q.leserecht,
         ...bereichVon(q.tabelle), vorschlag: appLeserecht(katalog, bereichVon(q.tabelle).bereich, bereichVon(q.tabelle).app),
+        sammel: sammelFreigabe(bereichVon(q.tabelle)),
         personenbezogen: !!q.person, zeilen: zeilen.get(q.tabelle) ?? null, vorgabe: !frei.get(q.tabelle)?.gesperrt,
         geaendert_am: frei.get(q.tabelle)?.geaendert_am ?? null, geaendert_von: frei.get(q.tabelle)?.geaendert_von ?? null,
         verknuepfungen: q.verknuepfungen.map((v) => ({ feld: v.feld, tabelle: v.tabelle, name: quellen.get(v.tabelle)?.name ?? v.tabelle, herkunft: v.herkunft })),
@@ -227,7 +288,7 @@ export async function werteRoutes(app: FastifyInstance) {
     const katalog = permissionCatalog();
     const treffer = [...quellen.values()].filter((q) => { const x = bereichVon(q.tabelle); return x.bereich === b.bereich && (!b.app || x.app === b.app); });
     if (!treffer.length) throw new BusinessError(`Im Bereich „${b.bereich}“${b.app ? ` › ${b.app}` : ''} gibt es keine Tabellen.`, 404);
-    const neu = treffer.filter((q) => !q.freigegeben).map((q) => {
+    const neu = treffer.filter((q) => !q.freigegeben && sammelFreigabe(bereichVon(q.tabelle))).map((q) => {
       const x = bereichVon(q.tabelle);
       return { tabelle: q.tabelle, leserecht: q.leserecht ?? appLeserecht(katalog, x.bereich, x.app) };
     });

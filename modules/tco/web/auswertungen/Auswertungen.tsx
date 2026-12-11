@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Datenbaum, type Kind } from './Datenbaum';
+import { Datenmodelle, type Datenmodell } from './Datenmodelle';
 import {
   BusyIndicator, Button, CheckBox, Icon, Input, Label, MessageStrip, Option, Popover, SegmentedButton, SegmentedButtonItem, Select, Switch, Text, Title,
 } from '@ui5/webcomponents-react';
@@ -201,6 +202,13 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const genutzt = useMemo(() => pfadeVon(d), [d]);
   const offenAlle = useMemo(() => new Set([...offen, ...genutzt]), [offen, genutzt]);
   const felder = useMemo(() => alleFelder(quellen, q, offenAlle), [quellen, q, offenAlle]);
+  // Datenmodell (#656, Stufe 4): Datenquelle setzen (wie Auswahl oben) und die Wege aufklappen
+  const modellWaehlen = (m: Datenmodell) => {
+    const q2 = quellen.find((x) => x.tabelle === m.quelle);
+    if (!q2) return;
+    if (d?.quelle !== m.quelle) { aendern(haeufigeFragen(q2)[0].definition); if (extras && !edId) setExtras(null); }
+    setOffen(new Set(m.pfade));
+  };
   const umschalten = (p: string) => setOffen((o) => {
     const n = new Set(o);
     if (offenAlle.has(p)) { for (const x of [...n]) if (x === p || x.startsWith(`${p}.`)) n.delete(x); } else n.add(p);
@@ -347,6 +355,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
               {quellen.map((x) => <Option key={x.tabelle} data-t={x.tabelle} selected={x.tabelle === d?.quelle}>{x.name}</Option>)}
             </Select>
           )}
+          {darfEw && <Datenmodelle quelle={d?.quelle ?? null} offen={offenAlle} darfSichern={darfEw} onWaehlen={modellWaehlen} />}
           {q?.beschreibung && <Text className="portal-muted portal-small">{q.beschreibung}</Text>}
           {(q?.personenbezogen || q?.verknuepfungen.some((v) => v.personenbezogen)) && (
             <Text className="portal-muted portal-small">Personenbezogen: nur Gruppen mit mindestens 3 Personen, nie einzelne Zeilen{darfEinzeln ? ' – außer mit „Einzelwerte zeigen“' : ''}.</Text>
