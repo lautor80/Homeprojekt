@@ -1,5 +1,5 @@
 /**
- * Pflegemaske einer Folie (Eintragsart FOLIE im Tagesordnungspunkt): Titel, Kopfzeile, Jahr, Layout (26 Layouts als
+ * Pflegemaske einer Folie (Eintragsart FOLIE im Tagesordnungspunkt): Titel, Kopfzeile, Jahr, Layout (26 Layouts und eigene Layouts als
  * Miniaturen), Inhalt je Bereich (Kennzahl, Große Zahl, Diagramm, Tabelle aus dem Katalog der Präsentationen – je mit
  * Schalter „Vorjahr“ –, Text, Bild aus den Anlagen, Beschluss des TOP, Quelle für Personen/Zeitstrahl/Aufgaben,
  * Tagesordnung automatisch) und Sprechernotizen – rechts die Voransicht, wie sie in PowerPoint erscheint.
@@ -15,16 +15,17 @@ import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { toast } from '@core/toast';
 import { herunterladen } from '../util';
 import {
-  BEREICH_TYPEN, KATALOG_TYPEN, LAYOUTS, QUELLEN, downloadText, folieNormalisieren, folienUrl, layoutVon, leereBereiche, quelleVon,
-  type BereichTyp, type DiagrammArt, type FolieBereich, type FolieDaten, type FolienDownload, type FolienKatalog, type KatalogEintrag,
+  BEREICH_TYPEN, FREI_CODE, KATALOG_TYPEN, LAYOUTS, QUELLEN, aufteilungAusLayout, downloadText, eigenesLayout, folieNormalisieren, folienUrl, layoutVon, leereBereiche, quelleVon,
+  type BereichTyp, type EigeneAufteilung, type EigenesLayout, type DiagrammArt, type FolieBereich, type FolieDaten, type FolienDownload, type FolienKatalog, type KatalogEintrag,
   type Quelle, type QuelleTyp, zahlenJahr,
 } from '../folien/folien';
 import { FolieVoransicht, LayoutMini, useFolienVoransicht } from '../folien/FolieVoransicht';
+import { AufteilungEditor, mitVorgaben } from '../folien/AufteilungEditor';
 import { VS, type Anlage, type Eintrag, type SitzungDetail, type Top } from './typen';
 import './vorstand.css';
 import { DIALOG_BREITE } from '@core/geraet';
 
-const KATALOG_ART: Partial<Record<BereichTyp, keyof Omit<FolienKatalog, 'layouts'>>> = { KENNZAHL: 'kpis', ZAHL: 'kpis', DIAGRAMM: 'diagramme', TABELLE: 'tabellen' };
+const KATALOG_ART: Partial<Record<BereichTyp, keyof Omit<FolienKatalog, 'layouts' | 'eigene'>>> = { KENNZAHL: 'kpis', ZAHL: 'kpis', DIAGRAMM: 'diagramme', TABELLE: 'tabellen' };
 /** Hinweise unter automatischen Inhalten */
 const AUTO_HILFE: Partial<Record<Quelle | 'AGENDA', string>> = {
   AGENDA: 'Automatisch: alle Tagesordnungspunkte der Sitzung, dieser Punkt hervorgehoben.',
@@ -58,6 +59,11 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
   const [jahr, setJahr] = useState(start.jahr ? String(start.jahr) : '');
   const [notizen, setNotizen] = useState(start.notizen ?? '');
   const [layout, setLayout] = useState(start.layout);
+  /** eigene Aufteilung (nur Layout FREI, #655) */
+  const [eigen, setEigen] = useState<EigeneAufteilung | null>(start.eigen ?? null);
+  /** gesicherte eigene Layouts (Katalog, nach Sichern/Löschen neu geladen) */
+  const [eigene, setEigene] = useState<EigenesLayout[] | null>(null);
+  const [layoutName, setLayoutName] = useState(start.eigen?.name ?? '');
   const [bereiche, setBereiche] = useState<FolieBereich[]>(start.bereiche);
   const [katalog, setKatalog] = useState<FolienKatalog | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,13 +80,17 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
   }, [katalogJahr]);
 
   const folie: FolieDaten = useMemo(
-    () => folieNormalisieren({ layout, titel, kopf, jahr: jahrZahl, notizen, bereiche }),
-    [layout, titel, kopf, jahrZahl, notizen, bereiche],
+    // eigene Aufteilung: Vorgabe je Bereich = gewählter Typ (so zeigt die Miniatur der Folie die echten Typen)
+    () => folieNormalisieren({ layout, titel, kopf, jahr: jahrZahl, notizen, bereiche, eigen: eigen && { ...eigen, bereiche: mitVorgaben(eigen, Object.fromEntries(bereiche.map((x) => [x.z, x.typ]))) } }),
+    [layout, titel, kopf, jahrZahl, notizen, bereiche, eigen],
   );
   // Sprechernotizen erscheinen nicht auf der Folie – ändern sie sich, braucht es keine neue Voransicht
   const anfrage = useMemo(() => ({ top_id: top.id, folie: { ...folie, notizen: null } }), [top.id, folie]);
   const vorschau = useFolienVoransicht(anfrage, 400);
-  const lay = layoutVon(layout);
+  const lay = layoutVon(layout, eigen);
+  const frei = layout === FREI_CODE;
+  const eigeneListe = eigene ?? katalog?.eigene ?? [];
+  const typen = Object.fromEntries(bereiche.map((b) => [b.z, b.typ]));
   const leer = leereBereiche(folie);
 
   /** Beschlüsse dieses TOP (Auswahl für den Bereich „Beschluss“) */
@@ -92,12 +102,47 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
     return [...s.anlagen.filter((a) => bild(a) && a.top_id === top.id), ...s.anlagen.filter((a) => bild(a) && a.top_id == null)];
   }, [s.anlagen, top.id]);
 
-  const layoutWaehlen = (code: string) => {
-    if (code === layout) return;
-    const n = folieNormalisieren({ layout: code, bereiche });
+  const layoutWaehlen = (code: string, neuEigen?: EigeneAufteilung) => {
+    if (code === layout && !neuEigen) return;
+    const n = folieNormalisieren({ layout: code, bereiche, eigen: neuEigen });
     setLayout(n.layout);
+    setEigen(n.eigen ?? null);
+    if (n.eigen) setLayoutName(n.eigen.name ?? '');
     setBereiche(n.bereiche);
   };
+  /** eigene Aufteilung: vom aktuellen Layout ausgehend (Inhalte bleiben), sonst die bisherige */
+  const eigeneStarten = () => {
+    if (frei) return;
+    layoutWaehlen(FREI_CODE, { ...aufteilungAusLayout(layout), bereiche: aufteilungAusLayout(layout).bereiche.map((b) => ({ ...b, vorgabe: typen[b.z] ?? b.vorgabe })) });
+  };
+  /** Raster geändert: Bereiche anpassen (neue Bereiche mit ihrer Vorgabe, entfernte fallen weg) */
+  const aufteilungAendern = (a: EigeneAufteilung) => {
+    const n = folieNormalisieren({ layout: FREI_CODE, bereiche, eigen: { ...a, name: eigen?.name ?? null } });
+    setEigen(n.eigen ?? null);
+    setBereiche(n.bereiche);
+  };
+  async function eigeneLaden() {
+    const r = await api.get<{ eigene: EigenesLayout[] }>(folienUrl.layouts);
+    setEigene(r.eigene);
+  }
+  async function layoutSichern() {
+    if (!eigen || !layoutName.trim()) return;
+    setBusy(true); setFehler(null);
+    try {
+      const r = await api.post<{ id: number; text: string }>(folienUrl.layouts, { name: layoutName.trim(), bereiche: mitVorgaben(eigen, typen) });
+      setEigen({ ...eigen, name: layoutName.trim() });
+      toast(r.text);
+      await eigeneLaden();
+    } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
+  async function layoutLoeschen(l: EigenesLayout) {
+    setBusy(true); setFehler(null);
+    try {
+      const r = await api.del<{ text: string }>(`${folienUrl.layouts}/${l.id}`);
+      toast(r.text);
+      await eigeneLaden();
+    } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
   const bereichSetzen = (z: string, neu: Partial<FolieBereich>) => setBereiche((alt) => alt.map((b) => (b.z === z ? { ...b, ...neu } : b)));
 
   async function laden() {
@@ -151,14 +196,53 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
               <button key={l.code} type="button" role="radio" aria-checked={l.code === layout}
                       className={`portal-vs__folie-lwahl${l.code === layout ? ' portal-vs__folie-lwahl--an' : ''}`}
                       title={l.beschreibung} onClick={() => layoutWaehlen(l.code)}>
-                <LayoutMini layout={l} typen={l.code === layout ? Object.fromEntries(bereiche.map((b) => [b.z, b.typ])) : undefined} breite={96} />
+                <LayoutMini layout={l} typen={l.code === layout ? typen : undefined} breite={96} />
                 <span className="portal-vs__folie-lcode">{l.code}</span>
                 <span className="portal-vs__folie-lname">{l.name}</span>
               </button>
             ))}
+            {eigeneListe.map((l) => {
+              const an = frei && eigen?.name === l.name;
+              return (
+                <button key={`e${l.id}`} type="button" role="radio" aria-checked={an}
+                        className={`portal-vs__folie-lwahl portal-vs__folie-lwahl--eigen${an ? ' portal-vs__folie-lwahl--an' : ''}`}
+                        title={`Eigenes Layout${l.von ? ` von ${l.von}` : ''}`} onClick={() => layoutWaehlen(FREI_CODE, { name: l.name, bereiche: l.bereiche })}>
+                  <LayoutMini layout={eigenesLayout({ name: l.name, bereiche: l.bereiche })} typen={an ? typen : undefined} breite={96} />
+                  <span className="portal-vs__folie-lcode">eigen</span>
+                  <span className="portal-vs__folie-lname">{l.name}</span>
+                </button>
+              );
+            })}
+            <button type="button" role="radio" aria-checked={frei && !eigeneListe.some((l) => l.name === eigen?.name)}
+                    className={`portal-vs__folie-lwahl portal-vs__folie-lwahl--eigen${frei && !eigeneListe.some((l) => l.name === eigen?.name) ? ' portal-vs__folie-lwahl--an' : ''}`}
+                    title="Anzahl, Lage und Größe der Bereiche selbst festlegen – ausgehend vom gewählten Layout" onClick={eigeneStarten}>
+              {frei && eigen ? <LayoutMini layout={lay} typen={typen} breite={96} /> : <span className="portal-vs__folie-mini portal-vs__folie-eigen-neu" style={{ width: 96, height: 54 }}>+</span>}
+              <span className="portal-vs__folie-lcode">eigen</span>
+              <span className="portal-vs__folie-lname">Eigene Aufteilung</span>
+            </button>
           </div>
 
-          <div className="portal-vs__folie-abschnitt">Bereiche <span className="portal-muted">{lay.code} · {lay.name} – {lay.beschreibung}</span></div>
+          {frei && eigen && (
+            <>
+              <div className="portal-vs__folie-abschnitt">Aufteilung <span className="portal-muted">frei auf einem Raster von 12 × 6 Feldern, bis 12 Bereiche</span></div>
+              <AufteilungEditor wert={eigen} onChange={aufteilungAendern} typen={typen} />
+              <div className="portal-vs__folie-eigen-sichern">
+                <Input value={layoutName} maxlength={80} placeholder="Name, z. B. „Finanzen 3 + 1“" accessibleName="Name des eigenen Layouts"
+                       onInput={(e) => setLayoutName(e.target.value)} />
+                <Button icon="save" disabled={busy || !layoutName.trim()} onClick={layoutSichern}
+                        tooltip="Aufteilung mit den gewählten Typen als eigenes Layout sichern – für weitere Folien wählbar">
+                  {eigeneListe.some((l) => l.name === layoutName.trim()) ? 'Layout aktualisieren' : 'Als Layout sichern'}
+                </Button>
+                {(() => {
+                  const g = eigeneListe.find((l) => l.name === layoutName.trim());
+                  return g ? <Button icon="delete" design="Transparent" disabled={busy} onClick={() => layoutLoeschen(g)}>Layout löschen</Button> : null;
+                })()}
+              </div>
+              <span className="portal-muted portal-vs__folie-hilfe">Die Folie behält ihre Aufteilung, auch wenn das gesicherte Layout später geändert oder gelöscht wird.</span>
+            </>
+          )}
+
+          <div className="portal-vs__folie-abschnitt">Bereiche <span className="portal-muted">{frei ? lay.name : `${lay.code} · ${lay.name}`} – {lay.beschreibung}</span></div>
           <div className="portal-vs__folie-bereiche">
             {bereiche.map((b) => {
               const lb = lay.bereiche.find((x) => x.z === b.z);
@@ -270,7 +354,7 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
 
         <div className="portal-vs__folie-rechts">
           <div className="portal-vs__folie-abschnitt">Voransicht</div>
-          <FolieVoransicht v={vorschau.v} laedt={vorschau.laedt} fehler={vorschau.fehler} layout={layout} />
+          <FolieVoransicht v={vorschau.v} laedt={vorschau.laedt} fehler={vorschau.fehler} layout={layout} eigen={eigen} />
           {leer.length > 0 && (
             <MessageStrip design="Information" hideCloseButton>
               {leer.length === 1 ? `Bereich ${leer[0]} ist noch leer.` : `Bereiche ${leer.join(', ')} sind noch leer.`} Leere Bereiche bleiben auf der Folie frei.

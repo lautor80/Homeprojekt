@@ -210,7 +210,7 @@ export function Sitzung() {
   const anzahlFolien = s.tops.reduce((n, t) => n + t.eintraege.filter((e) => e.art === 'FOLIE').length, 0);
   /** beginnt die Sitzung schon mit einer Titelfolie (L11) oder einem Deckblatt (L25), kommt kein weiteres dazu */
   const ersteFolie = s.tops.flatMap((t) => t.eintraege.filter((e) => e.art === 'FOLIE'))[0];
-  const mitTitelfolie = !!ersteFolie?.folie && ['L11', 'L25'].includes(layoutVon(ersteFolie.folie.layout).code);
+  const mitTitelfolie = !!ersteFolie?.folie && ['L11', 'L25'].includes(layoutVon(ersteFolie.folie.layout, ersteFolie.folie.eigen).code);
 
   const aktionen = (
     <>
@@ -396,7 +396,7 @@ export function Sitzung() {
                 {t.eintraege.map((e) => (e.art === 'FOLIE' ? (
                   <div key={e.id} className="portal-vs__eintrag portal-vs__eintrag--folie">
                     <span className="portal-vs__art">Folie {folien.indexOf(e) + 1}</span>
-                    <LayoutMini layout={layoutVon(e.folie?.layout)} typen={Object.fromEntries((e.folie?.bereiche ?? []).map((b) => [b.z, b.typ]))} breite={112} />
+                    <LayoutMini layout={layoutVon(e.folie?.layout, e.folie?.eigen)} typen={Object.fromEntries((e.folie?.bereiche ?? []).map((b) => [b.z, b.typ]))} breite={112} />
                     <span className="portal-vs__etext">
                       <span>{e.text}</span>
                       {e.folie_kurz && <span className="portal-muted">{e.folie_kurz}</span>}

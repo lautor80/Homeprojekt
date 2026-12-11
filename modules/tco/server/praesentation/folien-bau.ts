@@ -2,10 +2,10 @@
  * Folien in Vorstandssitzungen: eine Folie aus der Vorlage `praesentation_folien.pptx` klonen und mit aufgelösten Inhalten
  * füllen – ohne Datenbank (Daten lädt folien.ts). Varianten eines Bereichs, die nicht gewählt sind, werden entfernt.
  */
-import { layoutVon, LAYOUTS, PERSONEN_MAX, ZEITSTRAHL_MAX, type BereichTyp, type FolieDiagrammDaten } from './layouts.js';
+import { FREI_CODE, layoutVon, LAYOUTS, PERSONEN_MAX, ZEITSTRAHL_MAX, type BereichTyp, type EigeneAufteilung, type FolieDiagrammDaten, type LayoutBereich } from './layouts.js';
 import { reihenTyp, stilVorgabe } from './stil.js';
 import {
-  absaetzeAendern, bildSetzen, diagrammTeil, folieKlonen, formenEntfernen, formenVerschieben, fuellen, reihenFarben, schriftFarbe, teilSetzen, verwaisteDiagrammeEntfernen, teilText, texteErsetzen,
+  absaetzeAendern, bildSetzen, diagrammTeil, folieEntfernen, folieKlonen, formenEntfernen, formenUebernehmen, formenVerschieben, fuellen, reihenFarben, schriftFarbe, teilSetzen, verwaisteDiagrammeEntfernen, teilText, texteErsetzen,
   type Diagramm, type Tabelle,
 } from './pptx.js';
 
@@ -41,7 +41,11 @@ export interface VorschauBereich {
   /** Jahr der Zahlen, wenn es vom Jahr der Folie abweicht (Vorjahr) */
   jahr?: number;
 }
-export interface FolieVoransicht { layout: string; titel: string; kopf: string; fuss: string; notizen: string; hinweise: string[]; bereiche: VorschauBereich[] }
+export interface FolieVoransicht {
+  layout: string;
+  /** nur bei Layout FREI: die eigene Aufteilung (#655) */
+  eigen?: EigeneAufteilung | null;
+  titel: string; kopf: string; fuss: string; notizen: string; hinweise: string[]; bereiche: VorschauBereich[] }
 
 /**
  * Festwerte (Diagramm, das nicht im Katalog steht) → Daten fürs Füllen und Voransicht. Titel mit „ (Stand …)“, wenn
@@ -129,15 +133,67 @@ function notizPfad(t: Map<string, Buffer>, folie: string): string | null {
 }
 
 /** Inhaltsbereich der Vorlage (Zoll) wie in layouts.ts; 1″ = 914400 EMU */
-const INHALT_X0 = 0.6, INHALT_X1 = 12.73, EMU = 914400;
+const INHALT_X0 = 0.6, INHALT_X1 = 12.73, INHALT_Y0 = 1.55, INHALT_Y1 = 6.65, EMU = 914400;
+/** Lage eines Bereichs auf der Folie in EMU */
+const lageEmu = (b: { x: number; y: number; w: number; h: number }) => ({
+  x: Math.round((INHALT_X0 + ((INHALT_X1 - INHALT_X0) * b.x) / 100) * EMU), y: Math.round((INHALT_Y0 + ((INHALT_Y1 - INHALT_Y0) * b.y) / 100) * EMU),
+  w: Math.round((((INHALT_X1 - INHALT_X0) * b.w) / 100) * EMU), h: Math.round((((INHALT_Y1 - INHALT_Y0) * b.h) / 100) * EMU),
+});
+
+/**
+ * Baustein der Vorlage für einen Bereich einer eigenen Aufteilung (#655): unter allen Bereichen der festen Layouts (ohne
+ * dunkle Folien und Deckblatt), die den Typ erlauben, der mit der ähnlichsten Größe (Breite und Höhe, logarithmisch) –
+ * so muss die Vorlage für eigene Aufteilungen nicht erweitert werden und Schriften bleiben nah an der Vorlage.
+ */
+export function bausteinFuer(typ: BereichTyp, ziel: { w: number; h: number }): { index: number; bereich: LayoutBereich } | null {
+  let best: { index: number; bereich: LayoutBereich; d: number } | null = null;
+  const bw = (INHALT_X1 - INHALT_X0) * ziel.w, bh = (INHALT_Y1 - INHALT_Y0) * ziel.h;
+  LAYOUTS.forEach((l, index) => {
+    if (l.dunkel || l.deckblatt) return;
+    for (const lb of l.bereiche) {
+      if (!lb.typen.includes(typ) || lb.auto) continue;
+      const d = Math.abs(Math.log(((INHALT_X1 - INHALT_X0) * lb.w) / bw)) + Math.abs(Math.log(((INHALT_Y1 - INHALT_Y0) * lb.h) / bh));
+      if (!best || d < best.d - 1e-9) best = { index, bereich: lb, d };
+    }
+  });
+  return best ? { index: (best as { index: number }).index, bereich: (best as { bereich: LayoutBereich }).bereich } : null;
+}
+
+/**
+ * Folie einer eigenen Aufteilung bauen: Rahmen (Kopf, Titel, Fuß, Logo) von L01 ohne dessen Bereich, dann je Bereich mit
+ * Inhalt die Formen seines Typs aus dem passenden Baustein (bausteinFuer) – umbenannt auf den Buchstaben des Bereichs und
+ * auf seine Lage skaliert. Leere Bereiche bleiben frei. Danach füllt folieEinsetzen die Folie wie jede andere.
+ */
+function eigeneFolie(t: Map<string, Buffer>, basis: string[], v: FolieVoransicht): string {
+  const l = layoutVon(FREI_CODE, v.eigen);
+  const neu = folieKlonen(t, basis[0], true);
+  formenEntfernen(t, neu, LAYOUTS[0].bereiche.map((b) => b.z));
+  const hilfe: string[] = [];
+  for (const b of v.bereiche) {
+    const lb = l.bereiche.find((y) => y.z === b.z);
+    if (!lb || b.leer) continue;
+    const q = bausteinFuer(b.typ, lb);
+    if (!q) continue;
+    const tmp = folieKlonen(t, basis[q.index], false);
+    hilfe.push(tmp);
+    const z0 = q.bereich.z, z1 = b.z;
+    // „A Kachel …“ → „F Kachel …“, {{A.titel}} → {{F.titel}}, {{DIAGRAMM:A}} → {{DIAGRAMM:F}}
+    const umbenennen = (s: string) => s.replace(new RegExp(`^${z0}(?= )`), z1).replace(new RegExp(`\\{\\{\\s*${z0}\\.`, 'g'), `{{${z1}.`)
+      .replace(new RegExp(`\\{\\{\\s*(DIAGRAMM|TABELLE):${z0}\\s*\\}\\}`, 'g'), `{{$1:${z1}}}`);
+    formenUebernehmen(t, tmp, neu, [`${z0} ${PRAEFIX[b.typ]}`], lageEmu(q.bereich), lageEmu(lb), umbenennen);
+  }
+  // Hilfsfolien weg – ihre Diagramme bleiben, wo die neue Folie sie nutzt
+  for (const h of hilfe) folieEntfernen(t, h);
+  return neu;
+}
 /** Farben der Vorlage: Orange (hervorgehoben), Grau (Zusätze) */
 const HERVOR = 'E2701F', GRAU = '6A6D70';
 
 /** Eine Folie aus der Vorlage (Folie des Layouts) klonen und füllen – ohne Datenbank */
 export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: FolieVoransicht, diagramme: Map<string, Diagramm>, bilder: Map<string, Buffer>, verein: string): { pfad: string; hinweise: string[] } {
   const hinweise: string[] = [];
-  const l = layoutVon(v.layout);
-  const neu = folieKlonen(t, basis[LAYOUTS.indexOf(l)], true);
+  const l = layoutVon(v.layout, v.eigen);
+  const neu = l.code === FREI_CODE ? eigeneFolie(t, basis, v) : folieKlonen(t, basis[LAYOUTS.indexOf(l)], true);
   const werte = new Map<string, string>([
     ['verein.name', verein], ['folie.titel', v.titel], ['folie.kopf', v.kopf], ['folie.fuss', v.fuss], ['folie.notizen', v.notizen],
   ]);
@@ -203,18 +259,23 @@ export function folieEinsetzen(t: Map<string, Buffer>, basis: string[], v: Folie
       return tab;
     },
   }, neu);
+  // eigene Aufteilung: feste Schriftgrößen (Tagesordnung, Personen) wie die Bausteine mit verkleinern (Bausteine sind ganzseitig)
+  const schrift = (z: string) => {
+    const lb = l.code === FREI_CODE ? l.bereiche.find((y) => y.z === z) : null;
+    return lb ? Math.max(0.6, Math.min(1, lb.w / 100, lb.h / 100)) : 1;
+  };
   for (const b of v.bereiche) {
     if (b.kpi) schriftFarbe(t, neu, `${b.z} Kachel Wert`, STATUS_FARBE[b.kpi.state] ?? STATUS_FARBE.None);
     if (b.zahl) schriftFarbe(t, neu, `${b.z} Zahl Wert`, STATUS_FARBE[b.zahl.state] ?? STATUS_FARBE.None);
     if (b.beschluss?.ergebnis) schriftFarbe(t, neu, `${b.z} Beschluss Ergebnis`, b.beschluss.ergebnis === 'ANGENOMMEN' ? STATUS_FARBE.Positive : STATUS_FARBE.Negative);
     if (b.agenda) {
       // dieser TOP fett und orange; Schriftgröße nach Zahl der Punkte
-      const sz = agendaGroesse(b.agenda.length), aktiv = b.agenda.findIndex((x) => x.aktiv);
+      const sz = Math.round((agendaGroesse(b.agenda.length) * schrift(b.z)) / 50) * 50, aktiv = b.agenda.findIndex((x) => x.aktiv);
       absaetzeAendern(t, neu, `${b.z} Agenda`, (p, i) => absatzFormat(p, i === aktiv ? { sz, fett: true, farbe: HERVOR } : { sz }));
     }
     if (b.personen) {
       // Name fett, Zusatz klein und grau
-      for (let s = 1; s <= 3; s++) absaetzeAendern(t, neu, `${b.z} Personen ${s}`, (p, i) => absatzFormat(p, i % 2 ? { sz: 1200, fett: false, farbe: GRAU } : { fett: true }));
+      for (let s = 1; s <= 3; s++) absaetzeAendern(t, neu, `${b.z} Personen ${s}`, (p, i) => absatzFormat(p, i % 2 ? { sz: Math.round((1200 * schrift(b.z)) / 50) * 50, fett: false, farbe: GRAU } : { fett: true }));
     }
     if (b.zeitstrahl && b.zeitstrahl.length && b.zeitstrahl.length < ZEITSTRAHL_MAX) {
       // Meilensteine gleichmäßig über die Breite des Bereichs verteilen (Vorlage: 6 Plätze)

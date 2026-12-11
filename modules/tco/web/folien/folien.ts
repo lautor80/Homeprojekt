@@ -2,7 +2,7 @@
  * Folien in Vorstandssitzungen (Eintragsart FOLIE): Typen der Server-Antworten (Katalog, Voransicht, Download) und
  * Abmessungen der Folie. Layouts, Bereiche und Regeln kommen aus server/praesentation/layouts.ts (ohne Datenbank).
  */
-import type { BereichTyp, FolieDaten, FolieDiagrammArt, Layout } from '../../server/praesentation/layouts';
+import type { BereichTyp, EigeneAufteilung, EigenerBereich, FolieDaten, FolieDiagrammArt, Layout } from '../../server/praesentation/layouts';
 import type { TabellenForm } from '../../server/praesentation/tabelle-stil';
 import { TCO } from '../util';
 
@@ -11,7 +11,8 @@ const VS = `${TCO}/vorstand`;
 
 export {
   AUTO_TEXT, BEREICH_TYPEN, FESTWERTE_MAX, KATALOG_TYPEN, LAYOUTS, QUELLEN, layoutVon, folieNormalisieren, kommentarBereich, leereBereiche, mitKommentar, quelleVon, zahlenJahr,
-  type BereichTyp, type FolieBereich, type FolieDaten, type FolieDiagrammArt, type FolieDiagrammDaten, type Layout, type LayoutBereich,
+  EIGEN_BUCHSTABEN, EIGEN_MAX, EIGEN_RASTER, EIGEN_TYPEN, FREI_CODE, aufteilungAusLayout, aufteilungAusZeilen, eigeneNormalisieren, eigenesLayout, prozentZuRaster, rasterZuProzent,
+  type EigeneAufteilung, type EigenerBereich, type BereichTyp, type FolieBereich, type FolieDaten, type FolieDiagrammArt, type FolieDiagrammDaten, type Layout, type LayoutBereich,
   type Quelle, type QuelleTyp,
 } from '../../server/praesentation/layouts';
 
@@ -22,8 +23,12 @@ export type ReihenTyp = 'linie' | 'saeulen';
 
 /** Eintrag im Katalog der Präsentationen; `bereich` gruppiert (z. B. „Mitglieder“) */
 export interface KatalogEintrag { key: string; titel: string; bereich: string }
+/** gesichertes eigenes Layout (#655) */
+export interface EigenesLayout { id: number; name: string; bereiche: EigenerBereich[]; von: string | null; am: string }
 export interface FolienKatalog {
   layouts: Layout[];
+  /** gesicherte eigene Layouts (frei angeordnete Bereiche) */
+  eigene?: EigenesLayout[];
   kpis: KatalogEintrag[];
   diagramme: (KatalogEintrag & { art: DiagrammArt })[];
   tabellen: KatalogEintrag[];
@@ -63,7 +68,10 @@ export type VorschauBereich = { z: string; typ: BereichTyp; leer: boolean } & {
   jahr?: number;
 };
 export interface FolieVoransicht {
-  layout: string; titel: string; kopf: string; fuss: string; hinweise: string[];
+  layout: string;
+  /** nur bei Layout FREI: die eigene Aufteilung */
+  eigen?: EigeneAufteilung | null;
+  titel: string; kopf: string; fuss: string; hinweise: string[];
   bereiche: VorschauBereich[];
 }
 /** Antwort aller Downloads (.pptx als base64) */
@@ -91,6 +99,8 @@ export const folienUrl = {
   ziele: `${VS}/folien/ziele`,
   /** neuen Eintrag (Folie) im TOP anlegen */
   eintraege: (topId: number) => `${VS}/tops/${topId}/eintraege`,
+  /** eigene Layouts (#655): GET Liste, POST sichern (gleicher Name überschreibt), DELETE …/:id */
+  layouts: `${VS}/folien/layouts`,
 };
 
 /** Antwort von GET /vorstand/folien/ziele: nicht freigegebene Sitzungen (neueste zuerst) mit ihren TOP */

@@ -196,3 +196,29 @@
 .portal-vs__zf-kommentar-text { padding-top: 0.4rem; font-size: var(--sapFontSmallSize); }
 .portal-vs__zf-kommentar ui5-textarea { width: 100%; }
 @media (max-width: 600px) { .portal-vs__zf-kommentar { grid-template-columns: 1fr; gap: 0.15rem; } }
+
+/* Eigene Aufteilung (#655): Raster-Editor 16:9-Inhaltsbereich, 12 × 6 Zellen */
+.portal-folien-raster { display: flex; flex-direction: column; gap: 0.4rem; }
+.portal-folien-raster__leiste { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.portal-folien-raster__flaeche {
+  position: relative; width: 100%; aspect-ratio: 12.13 / 5.1; box-sizing: border-box; touch-action: none; user-select: none; cursor: crosshair;
+  border: 1px solid var(--sapList_BorderColor); border-radius: 0.25rem; background-color: var(--sapGroup_ContentBackground);
+  background-image: linear-gradient(to right, var(--sapList_BorderColor) 1px, transparent 1px), linear-gradient(to bottom, var(--sapList_BorderColor) 1px, transparent 1px);
+}
+.portal-folien-raster__bereich, .portal-folien-raster__neu {
+  position: absolute; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem;
+  border: 1px solid var(--sapList_BorderColor); border-radius: 0.25rem; cursor: move; font-size: var(--sapFontSmallSize, 0.75rem); overflow: hidden;
+}
+.portal-folien-raster__bereich b { font-size: 1rem; }
+.portal-folien-raster__bereich--an { outline: 2px solid var(--sapSelectedColor, #0070f2); outline-offset: -2px; z-index: 1; }
+.portal-folien-raster__bereich:focus-visible { outline: var(--sapContent_FocusWidth, 0.125rem) var(--sapContent_FocusStyle, dotted) var(--sapContent_FocusColor); }
+.portal-folien-raster__bereich--nein { outline: 2px dashed var(--sapNegativeColor, #b00) !important; opacity: 0.7; }
+.portal-folien-raster__neu { border-style: dashed; background: var(--sapList_SelectionBackgroundColor); font-weight: 700; }
+.portal-folien-raster__griff {
+  position: absolute; right: 0; bottom: 0; width: 0.9rem; height: 0.9rem; cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, var(--sapContent_IconColor, #556b82) 50%); border-bottom-right-radius: 0.25rem;
+}
+.portal-vs__folie-lwahl--eigen .portal-vs__folie-lcode { color: var(--sapContent_LabelColor); }
+.portal-vs__folie-eigen-neu { display: flex !important; align-items: center; justify-content: center; font-size: 1.5rem; color: var(--sapContent_LabelColor); border-style: dashed; }
+.portal-vs__folie-eigen-sichern { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.portal-vs__folie-eigen-sichern ui5-input { flex: 1 1 14rem; }

@@ -227,6 +227,38 @@ der Vereinsübersicht (Hallenbuchungen, Jugendtraining mit einem Jahr) setzt es 
 | L25 | Deckblatt (Vereinsorange) | Titel leer = Sitzungstitel; A Text – leer = Art der Sitzung in Großbuchstaben, B Text – leer = „Fr., 19. März 2027 · 19:30 Uhr · Ort“, C Text – leer = „Berichtszeitraum 01.01.–31.12.<Vorjahr>“ (nur GV) · „Versammlungsleitung: …“ |
 | L26 | 5 Kennzahlen + Kommentare | A–E Kennzahl untereinander (flache Kachel: Titel/Untertitel links, Wert rechts), F–J Text je daneben (A↔F … E↔J) – z. B. Top-Konten Platz 1–5 mit Kommentar je Konto |
 
+### Eigene Aufteilung (#655)
+
+Neben L01–L26 kann eine Folie ihre Bereiche **frei aufteilen** – Anzahl, Lage, Größe und Inhalt je Bereich. In der
+Pflegemaske unter *Layout* die Kachel **Eigene Aufteilung** wählen: Sie startet mit der Aufteilung des gerade gewählten
+Layouts (Inhalte bleiben erhalten). Darunter erscheint der Abschnitt **Aufteilung** mit einem Raster von 12 × 6 Feldern
+(`AufteilungEditor.tsx`):
+
+- auf freier Fläche **ziehen** legt einen Bereich an (bis 12, Buchstaben A … L), einen Bereich ziehen verschiebt ihn, die
+  **Ecke unten rechts** ändert die Größe; Überlappungen werden nicht übernommen (rot gestrichelt).
+- Tastatur: Bereich mit Tab wählen, **Pfeiltasten** verschieben, **Umschalt + Pfeiltasten** ändern die Größe, **Entf** entfernt.
+- **Schnellstart**: Zeilen mit je n Spalten („3 oben, 1 unten“, „2 × 2“, „3 × 3“ …) oder „wie L06 …“ (Aufteilung eines festen Layouts).
+- Jeder Bereich kann jeden Typ tragen (`EIGEN_TYPEN`: Text, Kennzahl, Große Zahl, Diagramm, Tabelle, Bild, Tagesordnung,
+  Aufgaben, Beschluss, Personen, Zeitstrahl); Inhalt wie bei den festen Layouts in der Liste *Bereiche*.
+- **Als Layout sichern** (Name): Aufteilung mit den gewählten Typen als *eigenes Layout* sichern – es steht danach für alle
+  Folien neben L01–L26 in der Auswahl (gleicher Name = aktualisieren, *Layout löschen*). Recht: `tco.vorstand:edit` und
+  `tco.vorstand:folie`.
+
+Daten: Layout-Code `FREI`, die Aufteilung steht **in der Folie selbst** (`FolieDaten.eigen = { name, bereiche: [{ z, x, y, w, h,
+vorgabe }] }`, Lage in Prozent wie `LAYOUTS`). Eine Folie bleibt deshalb unverändert, wenn das gesicherte Layout später
+geändert oder gelöscht wird; „Folien aus Vorjahr“ übernimmt sie mit. Gesicherte Layouts: Tabelle `tco.vs_folien_layouts`
+(Migration 181, Änderungsbelege `VS_FOLIEN_LAYOUT`), Routen `GET/POST /vorstand/folien/layouts`, `DELETE …/layouts/:id`; der
+Katalog (`GET /vorstand/folien/katalog`) liefert sie als `eigene` mit. Regeln ohne Datenbank in `layouts.ts`
+(`eigeneNormalisieren`: Buchstaben A–L, 0–100 %, Mindestgröße 8 % × 10 %, höchstens 12 Bereiche; `rasterZuProzent` /
+`prozentZuRaster`: Raster mit 2 % bzw. 4 % Abstand an inneren Kanten; `aufteilungAusZeilen`, `aufteilungAusLayout`).
+
+**PowerPoint:** Die Vorlage braucht keine eigene Folie. `folien-bau.ts` (`eigeneFolie`) nimmt Kopf, Titel, Fuß und Logo von
+L01 und holt je gefülltem Bereich die Formen seines Typs aus dem **passenden Baustein** der Vorlage (`bausteinFuer`: Bereich
+eines festen Layouts mit diesem Typ und der ähnlichsten Breite und Höhe, ohne dunkle Folien und Deckblatt).
+`formenUebernehmen` (`pptx.ts`) rechnet Lage und Größe um (Tabellen mit Spaltenbreiten und Zeilenhöhen), verkleinert Schriften
+mit (höchstens auf 60 %), benennt Formen und Platzhalter auf den Buchstaben des Bereichs um und legt die Beziehungen
+(Diagramme, Bilder) in der Zielfolie neu an. Danach füllt `folieEinsetzen` die Folie wie jede andere. Leere Bereiche bleiben frei.
+
 **Bereichstypen** (`BEREICH_TYPEN`) und Angaben in `FolieBereich`:
 
 | Typ | Inhalt | Angaben |

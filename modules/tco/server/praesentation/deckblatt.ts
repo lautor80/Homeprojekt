@@ -51,7 +51,7 @@ export function deckblattTexte(k: DeckblattKontext): Record<'A' | 'B' | 'C', str
 
 /** Kommt beim Export der Sitzung ein Deckblatt an den Anfang? (gewünscht und erste Folie keine Titelfolie) */
 export function deckblattNoetig(gewuenscht: boolean, folien: { folie: Partial<FolieDaten> }[]): boolean {
-  return gewuenscht && !(folien.length && TITEL_LAYOUTS.includes(layoutVon(folien[0].folie.layout).code));
+  return gewuenscht && !(folien.length && TITEL_LAYOUTS.includes(layoutVon(folien[0].folie.layout, folien[0].folie.eigen).code));
 }
 
 /** Leeres Deckblatt: alles automatisch, Titel = Sitzungstitel */

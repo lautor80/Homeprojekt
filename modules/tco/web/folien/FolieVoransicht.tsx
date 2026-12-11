@@ -11,8 +11,8 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { KpiTile } from '../dashboard/KpiTile';
 import type { Kpi } from '../dashboard/typen';
 import {
-  BEREICH_TYPEN, INHALT, folienUrl, layoutVon,
-  type BereichTyp, type FolieAnfrage, type FolieVoransicht as Voransicht, type Layout, type VorschauBereich,
+  BEREICH_TYPEN, FREI_CODE, INHALT, folienUrl, layoutVon,
+  type BereichTyp, type EigeneAufteilung, type FolieAnfrage, type FolieVoransicht as Voransicht, type Layout, type VorschauBereich,
 } from './folien';
 import { FolienDiagramm } from './FolienDiagramm';
 import { zellFarbe, zellStil, type ZeilenStil } from '../../server/praesentation/tabelle-stil';
@@ -43,7 +43,7 @@ export function LayoutMini({ layout, typen, breite = 96, className }: {
   return (
     <span className={`portal-vs__folie-mini${folienArt(layout, 'portal-vs__folie-mini')}${className ? ` ${className}` : ''}`}
           style={{ width: breite, height: hoehe, fontSize: Math.max(8, Math.round(breite / 11)) }}
-          role="img" aria-label={`Layout ${layout.code} ${layout.name}: ${typText}`} title={`${layout.code} · ${layout.name} – ${layout.beschreibung}`}>
+          role="img" aria-label={`Layout ${layout.code === FREI_CODE ? '' : `${layout.code} `}${layout.name}: ${typText}`} title={`${layout.code === FREI_CODE ? '' : `${layout.code} · `}${layout.name} – ${layout.beschreibung}`}>
       {layout.deckblatt && <span className="portal-vs__folie-mini-logo" />}
       <span className="portal-vs__folie-mini-titel" />
       <span className="portal-vs__folie-mini-inhalt" style={{ left: `${INHALT.left}%`, top: `${INHALT.top}%`, width: `${INHALT.width}%`, height: `${INHALT.height}%` }}>
@@ -245,10 +245,12 @@ function BereichInhalt({ b, breite, hoehe }: { b: VorschauBereich; breite: numbe
 }
 
 /** Folie 16:9 mit Kopfzeile, Titel, Bereichen an ihrer Lage und Fußzeile; darunter die Hinweise des Servers */
-export function FolieVoransicht({ v, laedt, fehler, layout: layoutCode }: {
+export function FolieVoransicht({ v, laedt, fehler, layout: layoutCode, eigen }: {
   v: Voransicht | null; laedt?: boolean; fehler?: string | null;
   /** Layout, solange noch keine Voransicht da ist */
   layout?: string;
+  /** eigene Aufteilung (Layout FREI) – hat Vorrang vor der der Voransicht, damit Änderungen im Raster sofort sichtbar sind */
+  eigen?: EigeneAufteilung | null;
 }) {
   const buehne = useRef<HTMLDivElement>(null);
   const [faktor, setFaktor] = useState(0.5);
@@ -261,7 +263,7 @@ export function FolieVoransicht({ v, laedt, fehler, layout: layoutCode }: {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const layout = layoutVon(v?.layout ?? layoutCode);
+  const layout = layoutCode === FREI_CODE ? layoutVon(FREI_CODE, eigen ?? v?.eigen) : layoutVon(v?.layout ?? layoutCode, v?.eigen ?? eigen);
   const bereiche = new Map((v?.bereiche ?? []).map((b) => [b.z, b]));
   return (
     <div className="portal-vs__folie-vorschau">
@@ -306,7 +308,7 @@ export function FolieVoransichtDialog({ eintrag, nr, onClose, onHerunterladen }:
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>
             </>} />}>
       {eintrag.folie
-        ? <FolieVoransicht v={v} laedt={laedt} fehler={fehler} layout={eintrag.folie.layout} />
+        ? <FolieVoransicht v={v} laedt={laedt} fehler={fehler} layout={eintrag.folie.layout} eigen={eintrag.folie.eigen} />
         : <MessageStrip design="Critical" hideCloseButton>Zu diesem Eintrag ist keine Folie gespeichert.</MessageStrip>}
     </Dialog>
   );

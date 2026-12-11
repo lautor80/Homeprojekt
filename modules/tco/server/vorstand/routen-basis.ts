@@ -52,6 +52,15 @@ export const festwerteSchema = z.object({
   gestapelt: z.boolean().nullish().transform((x) => x ?? undefined),
 });
 /** Folie (Eintragsart FOLIE): Layout und Inhalt je Bereich (praesentation/layouts.ts) */
+/** eigene Aufteilung einer Folie bzw. eines gesicherten eigenen Layouts (praesentation/layouts.ts EigeneAufteilung) */
+export const aufteilungSchema = z.object({
+  name: z.string().max(80).nullish(),
+  bereiche: z.array(z.object({
+    z: z.string().max(2), x: z.coerce.number().min(0).max(100), y: z.coerce.number().min(0).max(100),
+    w: z.coerce.number().min(1).max(100), h: z.coerce.number().min(1).max(100),
+    vorgabe: z.enum(['KENNZAHL', 'DIAGRAMM', 'TABELLE', 'TEXT', 'BILD', 'ZAHL', 'AGENDA', 'AUFGABEN', 'BESCHLUSS', 'PERSONEN', 'ZEITSTRAHL']).default('TEXT'),
+  })).min(1, 'Bitte mindestens einen Bereich anlegen.').max(12, 'Höchstens 12 Bereiche.'),
+});
 export const folieSchema = z.object({
   layout: z.string().max(10), titel: z.string().max(200).default(''), kopf: z.string().max(200).nullish(),
   jahr: z.coerce.number().int().min(2000).max(2100).nullish(), notizen: z.string().max(10_000).nullish(),
@@ -63,7 +72,9 @@ export const folieSchema = z.object({
     versatz: z.union([z.literal(0), z.literal(-1)]).nullish().transform((x) => x ?? undefined),
     eintrag_id: z.coerce.number().int().positive().nullish(),
     quelle: z.enum(['JUBILARE', 'VORSTAND', 'TEXT', 'KALENDER', 'TOP', 'SITZUNG']).nullish(),
-  })).max(10).default([]),
+  })).max(12).default([]),
+  /** eigene Aufteilung (Layout FREI, #655); geprüft und begrenzt von folieNormalisieren (eigeneNormalisieren) */
+  eigen: aufteilungSchema.nullish(),
 });
 export const eintragSchema = z.object({
   art: z.enum(['BESCHLUSS', 'AUFGABE', 'INFO', 'FOLIE']), folie: folieSchema.nullish(), text: z.string().trim().min(1, 'Bitte einen Text angeben.').max(20_000),

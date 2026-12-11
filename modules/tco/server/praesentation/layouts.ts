@@ -136,7 +136,99 @@ export const LAYOUTS: Layout[] = [
   },
 ];
 
-export const layoutVon = (code: string | null | undefined): Layout => LAYOUTS.find((l) => l.code === code) ?? LAYOUTS[0];
+// ---------------------------------------------------------------- eigene Aufteilung (#655)
+
+/**
+ * Eigene Aufteilung einer Folie (Layout-Code `FREI`): Anzahl, Lage und Größe der Bereiche frei, je Bereich alle Typen.
+ * Die Aufteilung steht in der Folie selbst (`FolieDaten.eigen`) – die Folie bleibt so, auch wenn ein gesichertes eigenes
+ * Layout später geändert oder gelöscht wird. Lage wie bei LAYOUTS in Prozent des Inhaltsbereichs. Die Pflegemaske rastet
+ * auf ein Raster (EIGEN_RASTER) ein; PowerPoint baut die Bereiche aus den Bausteinen der Vorlage (folien-bau.ts eigeneFolie).
+ */
+export const FREI_CODE = 'FREI';
+/** alle Typen, die ein Bereich einer eigenen Aufteilung tragen kann */
+export const EIGEN_TYPEN: BereichTyp[] = ['TEXT', 'KENNZAHL', 'ZAHL', 'DIAGRAMM', 'TABELLE', 'BILD', 'AGENDA', 'AUFGABEN', 'BESCHLUSS', 'PERSONEN', 'ZEITSTRAHL'];
+/** höchstens 12 Bereiche (A … L), Mindestgröße in Prozent */
+export const EIGEN_MAX = 12;
+export const EIGEN_BUCHSTABEN = 'ABCDEFGHIJKL'.split('');
+export const EIGEN_MIN = { w: 8, h: 10 } as const;
+/** Raster der Pflegemaske: 12 Spalten × 6 Zeilen, Abstand zwischen Bereichen in Prozent (waagrecht 2 %, senkrecht 4 % ≈ 0,2″) */
+export const EIGEN_RASTER = { spalten: 12, zeilen: 6, abstandX: 2, abstandY: 4 } as const;
+export interface EigenerBereich { z: string; x: number; y: number; w: number; h: number; vorgabe: BereichTyp }
+export interface EigeneAufteilung { name?: string | null; bereiche: EigenerBereich[] }
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+/**
+ * Eigene Aufteilung prüfen: Buchstaben A … L (doppelte/unbekannte bekommen den nächsten freien), Lage im Inhaltsbereich
+ * (0 … 100, Mindestgröße), höchstens 12 Bereiche, Vorgabe-Typ aus EIGEN_TYPEN (sonst Text). Ohne Bereiche → ein Textbereich.
+ */
+export function eigeneNormalisieren(a: unknown): EigeneAufteilung {
+  const x = (a && typeof a === 'object' ? a : {}) as Partial<EigeneAufteilung>;
+  const roh = (Array.isArray(x.bereiche) ? x.bereiche : []).filter((b) => b && typeof b === 'object').slice(0, EIGEN_MAX);
+  const vergeben = new Set<string>();
+  const zahl = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  const bereiche = roh.map((b) => {
+    let z = typeof b.z === 'string' && EIGEN_BUCHSTABEN.includes(b.z) && !vergeben.has(b.z) ? b.z : '';
+    if (!z) z = EIGEN_BUCHSTABEN.find((c) => !vergeben.has(c) && !roh.some((o) => o.z === c)) ?? EIGEN_BUCHSTABEN.find((c) => !vergeben.has(c))!;
+    vergeben.add(z);
+    const w = Math.min(100, Math.max(EIGEN_MIN.w, zahl(b.w, 50))), h = Math.min(100, Math.max(EIGEN_MIN.h, zahl(b.h, 50)));
+    return {
+      z, x: r1(Math.min(100 - w, Math.max(0, zahl(b.x, 0)))), y: r1(Math.min(100 - h, Math.max(0, zahl(b.y, 0)))), w: r1(w), h: r1(h),
+      vorgabe: EIGEN_TYPEN.includes(b.vorgabe as BereichTyp) ? (b.vorgabe as BereichTyp) : 'TEXT',
+    };
+  });
+  const name = typeof x.name === 'string' && x.name.trim() ? x.name.trim().slice(0, 80) : null;
+  return { name, bereiche: bereiche.length ? bereiche : [{ z: 'A', x: 0, y: 0, w: 100, h: 100, vorgabe: 'TEXT' }] };
+}
+
+/** Layout zu einer eigenen Aufteilung (Code FREI, je Bereich alle Typen) */
+export function eigenesLayout(a: EigeneAufteilung | null | undefined): Layout {
+  const n = eigeneNormalisieren(a);
+  return {
+    code: FREI_CODE, name: n.name || 'Eigene Aufteilung', beschreibung: `${n.bereiche.length} frei angeordnete Bereiche`,
+    bereiche: n.bereiche.map((b) => ({ ...b, typen: EIGEN_TYPEN })),
+  };
+}
+
+/** Raster der Pflegemaske → Prozent (Abstand nur an inneren Kanten) und zurück */
+export function rasterZuProzent(c: { sp: number; ze: number; bs: number; bz: number }): { x: number; y: number; w: number; h: number } {
+  const { spalten: S, zeilen: Z, abstandX: gx, abstandY: gy } = EIGEN_RASTER;
+  const x0 = (c.sp / S) * 100 + (c.sp > 0 ? gx / 2 : 0), x1 = ((c.sp + c.bs) / S) * 100 - (c.sp + c.bs < S ? gx / 2 : 0);
+  const y0 = (c.ze / Z) * 100 + (c.ze > 0 ? gy / 2 : 0), y1 = ((c.ze + c.bz) / Z) * 100 - (c.ze + c.bz < Z ? gy / 2 : 0);
+  return { x: r1(x0), y: r1(y0), w: r1(x1 - x0), h: r1(y1 - y0) };
+}
+export function prozentZuRaster(b: { x: number; y: number; w: number; h: number }): { sp: number; ze: number; bs: number; bz: number } {
+  const { spalten: S, zeilen: Z } = EIGEN_RASTER;
+  const sp = Math.max(0, Math.min(S - 1, Math.round((b.x / 100) * S))), ze = Math.max(0, Math.min(Z - 1, Math.round((b.y / 100) * Z)));
+  return { sp, ze, bs: Math.max(1, Math.min(S - sp, Math.round(((b.x + b.w) / 100) * S) - sp)), bz: Math.max(1, Math.min(Z - ze, Math.round(((b.y + b.h) / 100) * Z) - ze)) };
+}
+
+/**
+ * Schnellstart: je Zeile die Zahl der Spalten (z. B. [3, 1] = drei Bereiche oben, einer unten), Zeilen gleich hoch.
+ * Höchstens 4 Zeilen, je Zeile 1 … 4 Spalten, zusammen höchstens 12 Bereiche.
+ */
+export function aufteilungAusZeilen(zeilen: number[], vorgabe: BereichTyp = 'TEXT'): EigeneAufteilung {
+  const zz = zeilen.slice(0, 4).map((n) => Math.max(1, Math.min(4, Math.round(n) || 1)));
+  const bereiche: EigenerBereich[] = [];
+  const hoch = EIGEN_RASTER.zeilen / zz.length;
+  zz.forEach((n, zi) => {
+    const breit = EIGEN_RASTER.spalten / n;
+    for (let s = 0; s < n && bereiche.length < EIGEN_MAX; s++) {
+      const ze = Math.round(zi * hoch), sp = Math.round(s * breit);
+      bereiche.push({ z: EIGEN_BUCHSTABEN[bereiche.length], ...rasterZuProzent({ sp, ze, bs: Math.round((s + 1) * breit) - sp, bz: Math.round((zi + 1) * hoch) - ze }), vorgabe });
+    }
+  });
+  return { bereiche };
+}
+
+/** Aufteilung eines festen Layouts als Ausgangspunkt (Typ der Bereiche = Vorgabe des Layouts) */
+export function aufteilungAusLayout(code: string): EigeneAufteilung {
+  const l = LAYOUTS.find((x) => x.code === code) ?? LAYOUTS[0];
+  return { bereiche: l.bereiche.slice(0, EIGEN_MAX).map((b) => ({ z: b.z, x: b.x, y: b.y, w: b.w, h: b.h, vorgabe: b.vorgabe })) };
+}
+
+/** Layout zu einem Code; `FREI` mit der eigenen Aufteilung der Folie */
+export const layoutVon = (code: string | null | undefined, eigen?: EigeneAufteilung | null): Layout =>
+  (code === FREI_CODE ? eigenesLayout(eigen) : LAYOUTS.find((l) => l.code === code) ?? LAYOUTS[0]);
 
 /**
  * Bereiche für Kommentare („Zur Folie“ mit Kommentar): die noch freien Bereiche, die Text erlauben – zuerst die mit Text als
@@ -204,7 +296,11 @@ export function zahlenJahr(art: string | null | undefined, sitzungsjahr: number)
 }
 
 /** Gespeicherte Folie (Spalte `folie` der Eintragsart FOLIE); jahr leer = zahlenJahr() der Sitzung */
-export interface FolieDaten { layout: string; titel: string; kopf?: string | null; jahr?: number | null; notizen?: string | null; bereiche: FolieBereich[] }
+export interface FolieDaten {
+  layout: string; titel: string; kopf?: string | null; jahr?: number | null; notizen?: string | null; bereiche: FolieBereich[];
+  /** nur bei Layout FREI: die eigene Aufteilung (#655) */
+  eigen?: EigeneAufteilung | null;
+}
 
 const kurz = (s: unknown, max: number) => (typeof s === 'string' || typeof s === 'number' ? String(s).trim().slice(0, max) : '');
 
@@ -248,7 +344,9 @@ export function quelleVon(typ: BereichTyp, q: unknown): Quelle | null {
  * eintrag_id, quelle) erscheinen nur bei den Typen, die sie nutzen – gespeicherte Folien L01–L10 bleiben unverändert.
  */
 export function folieNormalisieren(d: Partial<FolieDaten> & { titel?: string }): FolieDaten {
-  const l = layoutVon(d.layout);
+  const frei = d.layout === FREI_CODE;
+  const eigen = frei ? eigeneNormalisieren(d.eigen) : null;
+  const l = layoutVon(d.layout, eigen);
   const alt = new Map((d.bereiche ?? []).map((x) => [x.z, x]));
   const leer = (s: unknown) => (typeof s === 'string' && s.trim() ? s.trim() : null);
   return {
@@ -257,6 +355,7 @@ export function folieNormalisieren(d: Partial<FolieDaten> & { titel?: string }):
     kopf: leer(d.kopf),
     jahr: d.jahr && Number.isInteger(Number(d.jahr)) ? Number(d.jahr) : null,
     notizen: leer(d.notizen),
+    ...(eigen ? { eigen } : {}),
     bereiche: l.bereiche.map((lb) => {
       const x = alt.get(lb.z);
       const typ = x && lb.typen.includes(x.typ) ? x.typ : lb.vorgabe;
@@ -283,7 +382,7 @@ export function folieNormalisieren(d: Partial<FolieDaten> & { titel?: string }):
 
 /** Kurzbeschreibung für die Zeile im TOP: „L06 · 3 Kennzahlen + Diagramm · A Mitglieder gesamt · D …“ (titel je Schlüssel; Festwerte: Titel des Diagramms) */
 export function folieKurztext(d: FolieDaten, titel: (b: FolieBereich) => string | null = (b) => b.schluessel ?? null): string {
-  const l = layoutVon(d.layout);
+  const l = layoutVon(d.layout, d.eigen);
   const AUTO: Partial<Record<BereichTyp, (b: FolieBereich) => string | null>> = {
     AGENDA: () => 'Tagesordnung',
     AUFGABEN: (b) => (b.quelle === 'SITZUNG' ? 'Aufgaben der Sitzung' : 'Aufgaben'),
@@ -296,12 +395,12 @@ export function folieKurztext(d: FolieDaten, titel: (b: FolieBereich) => string 
       : titel(b) ?? (b.typ === 'DIAGRAMM' && !b.schluessel && b.daten ? b.daten.titel || 'Diagramm' : null);
     return t ? `${b.z} ${t}${b.versatz === -1 ? ' (Vorjahr)' : ''}` : null;
   }).filter(Boolean);
-  return [`${l.code} · ${l.name}`, ...teile].join(' · ');
+  return [l.code === FREI_CODE ? l.name : `${l.code} · ${l.name}`, ...teile].join(' · ');
 }
 
 /** Bereiche ohne Inhalt (für Hinweise in der Pflegemaske); automatische Inhalte (Tagesordnung, Aufgaben, Kalender, Jubilare, Vorstand, Termin/Dank) gelten als gefüllt */
 export function leereBereiche(d: FolieDaten): string[] {
-  const l = layoutVon(d.layout);
+  const l = layoutVon(d.layout, d.eigen);
   return d.bereiche.filter((b) => {
     if (b.typ === 'AGENDA' || b.typ === 'AUFGABEN') return false;
     if (b.typ === 'PERSONEN' || b.typ === 'ZEITSTRAHL') return (b.quelle ?? 'TEXT') === 'TEXT' && !b.text;
