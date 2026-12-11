@@ -3,6 +3,7 @@ import { rechnungAufteilung } from '../halle/daten.js';
 import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
+import { hasPermission } from '../../../../server/src/permissions.js';
 import { funktionAktiv, funktionAusText } from '../../../../server/src/funktionsschalter.js';
 import { F_BANKIMPORT, F_MANUELL, TCO_FUNKTIONEN } from '../funktionen.js';
 import { DB, liste, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
@@ -12,7 +13,7 @@ import {
   buchungenLesen, gegenkontoHistorie, kontenLesen, kontostand, offeneRechnungen, RG_STATUS, salden, zahlungen,
 } from './daten.js';
 import {
-  belegEntfernen, belegeZuordnen, notizAnlegen, rechnungVerknuepfen, rechnungZurBuchung, stornieren, umsaetzeBuchen, type Umsatz,
+  belegEntfernen, belegeZuordnen, eigeneFrischeZuordnung, notizAnlegen, rechnungVerknuepfen, rechnungZurBuchung, stornieren, umsaetzeBuchen, type Umsatz,
 } from './buchen.js';
 import { bankAbgleich } from './bank.js';
 import { buchungssatzBilden, tkontenLesen } from './tkonten.js';
@@ -54,6 +55,8 @@ export const P_FI = {
   periode: 'tco.fi:periode',
   /** Geldkonto gebuchter Belege austauschen (Ausnahme vom Änderungsschutz, ohne Änderungsbeleg) */
   geldkonto: 'tco.fi:geldkonto',
+  /** #644: Verknüpfung FI-Buchung ↔ Paperless-Beleg lösen (Kassenwart); eigene Ablage kurz danach rückgängig machen darf jeder Bucher */
+  belegLoesen: 'tco.fi:beleg_loesen',
 };
 
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');
@@ -420,6 +423,9 @@ export async function fiRoutes(app: FastifyInstance) {
     const b = z.object({ internenr: nr, dok: z.coerce.number().int().positive(), grund: z.string().trim().min(1, 'Bitte eine Begründung angeben') }).parse(req.body);
     const v = await vereinLesen();
     const rest = await change(req, async (tx) => {
+      if (!hasPermission(req.user!.permissions, P_FI.belegLoesen) && !(await eigeneFrischeZuordnung(tx, b.internenr, b.dok, req.user!.id))) {
+        throw new BusinessError('Belegverknüpfungen darf nur lösen, wer das Recht „FI-Belege: Belegverknüpfung lösen“ hat (Kassenwart). Ausnahme: die eigene Ablage in den ersten 15 Minuten rückgängig machen.', 403);
+      }
       const r = await belegEntfernen(tx, b.internenr, b.dok);
       await notizAnlegen(tx, b.internenr, `Beleg ${b.dok} entfernt: ${b.grund}`, benutzer(req));
       return r;
