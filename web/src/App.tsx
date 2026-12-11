@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { BusyIndicator, FlexBox, MessageStrip } from '@ui5/webcomponents-react';
 import { api, ApiError, SITZUNG_PRUEFEN } from './api';
 import { SessionContext, type Me, benutzerMerken } from './session';
+import { einstellungenUebernehmen } from './benutzerEinstellungen';
 import { ForcedPasswordPage, KennwortSetzenPage, LoginPage, SetupPage } from './pages/AuthPages';
 import { allModules, enabledModules } from './modules';
 import { ShellMitHilfe } from './shell/Shell';
@@ -145,6 +146,7 @@ export function App() {
     case 'ready':
       if (state.me.user.mustChangePassword) return <ForcedPasswordPage onDone={load} onLogout={logout} />;
       benutzerMerken(state.me.user.id); // für Speicher im Browser je Benutzer (z. B. Ablageordner)
+      einstellungenUebernehmen(state.me.einstellungen); // persönliche Einstellungen (#646)
       return (
         <SessionContext.Provider value={{ me: state.me, reload: load, logout }}>
           <ShellMitHilfe />

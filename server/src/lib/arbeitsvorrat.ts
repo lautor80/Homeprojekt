@@ -44,6 +44,12 @@ export interface Aufgabe {
    * „gesehen“). stand = Prüfsumme des Inhalts – ändert sich der Eintrag, erscheint er wieder.
    */
   gelesen?: { stand: string };
+  /**
+   * Was als Änderung zählt (#646): Ohne Angabe ist es eine Prüfsumme aus Titel, Text, Datum, Betrag und Unterpunkten.
+   * Einträge, deren Text oder Datum sich täglich von selbst ändert (Hochrechnung, „datum: heute“), geben hier an, was
+   * wirklich neu ist – sonst stünde ein gelesener Eintrag am nächsten Tag wieder da.
+   */
+  stand?: string;
 }
 
 export interface AufgabenGruppe { modul: string; name: string; aufgaben: Aufgabe[] }
@@ -88,9 +94,14 @@ function absolut(modul: string, a: Aufgabe): Aufgabe {
 /** Hinweis mit eigenem „gesehen“ (core.hinweise) – dafür gibt es kein „gelesen“ je Benutzer */
 const istHinweis = (a: Aufgabe) => a.erledigen?.url === HINWEIS_GESEHEN;
 
-/** Prüfsumme des Inhalts: Titel, Text, Datum, Betrag und die Unterpunkte (neue Buchung → Eintrag erscheint wieder) */
-function stand(a: Aufgabe): string {
-  const teile = [a.titel, a.text, a.datum ?? '', a.betrag ?? '', ...(a.kinder ?? []).map((k) => `${k.key}=${stand(k)}`)];
+/**
+ * Prüfsumme des Inhalts: Titel, Text, Datum, Betrag und die Unterpunkte (neue Buchung → Eintrag erscheint wieder).
+ * Gibt das Modul selbst an, was als Änderung zählt (Aufgabe.stand), gilt nur das – plus die Unterpunkte.
+ */
+export function stand(a: Aufgabe): string {
+  const teile = a.stand !== undefined
+    ? ['modul', a.stand, ...(a.kinder ?? []).map((k) => `${k.key}=${stand(k)}`)]
+    : [a.titel, a.text, a.datum ?? '', a.betrag ?? '', ...(a.kinder ?? []).map((k) => `${k.key}=${stand(k)}`)];
   return crypto.createHash('sha256').update(JSON.stringify(teile)).digest('hex').slice(0, 24);
 }
 

@@ -336,6 +336,8 @@ export async function projektAufgaben(db: Db, o: { genehmiger: boolean; leser: b
         titel: `Projektbudget überschritten: ${p.bezeichnung}`,
         text: `Budget ${eur(p.budget.kosten)} € · gebucht ${eur(p.ist.kosten)} € (Projekt ${p.projektnr})`,
         datum: heute, pfad: '/tco/haushalt?tab=sollist', betrag: runden(p.ist.kosten - p.budget.kosten),
+        // Datum ist „heute“ – neu ist der Eintrag erst, wenn sich Budget oder Gebuchtes ändern (#646)
+        stand: `${p.budget.kosten}:${p.ist.kosten}`,
         erledigen: { text: 'nicht mehr anzeigen', url: HINWEIS_AUS_URL, body: { schluessel: `HHPROJEKTBUDGET:${p.id}`, jahr: 0, aus: true } },
       });
     }

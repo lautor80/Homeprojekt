@@ -29,6 +29,7 @@ import { tabellenFlussRoutes } from './routes/tabellen-fluss.js';
 import { variantenRoutes } from './routes/varianten.js';
 import { funktionenRoutes, registerFunktionen } from './routes/funktionen.js';
 import { arbeitsvorratRoutes } from './routes/arbeitsvorrat.js';
+import { sucheRoutes } from './routes/suche.js';
 import { hilfeRoutes } from './routes/hilfe.js';
 import { pushRoutes } from './routes/push.js';
 import { jobRoutes } from './routes/jobs.js';
@@ -110,6 +111,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   await app.register(variantenRoutes);
   await app.register(funktionenRoutes);
   await app.register(arbeitsvorratRoutes);
+  await app.register(sucheRoutes);
   await app.register(hilfeRoutes);
   await app.register(pushRoutes);
   await app.register(jobRoutes);

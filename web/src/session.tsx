@@ -1,17 +1,20 @@
 import { createContext, useContext } from 'react';
+import type { Einstellungen } from './benutzerEinstellungen';
 
 export interface Me {
   user: {
     id: string;
     username: string;
     displayName: string;
-    /** Vorname für die Begrüßung (aus dem zugeordneten Mitglied bzw. Hallenkunden, sonst erstes Wort des Anzeigenamens) */
+    /** Vorname für die Begrüßung (aus dem zugeordneten Mitglied bzw. Hallenkunden, sonst aus dem Anzeigenamen – „Laub, Torsten“ → Torsten) */
     vorname?: string;
     email: string | null;
     mustChangePassword: boolean;
     roles: string[];
   };
   permissions: string[];
+  /** persönliche Einstellungen (#646), null bei API-Schlüsseln – lesen über benutzerEinstellungen.ts */
+  einstellungen?: Partial<Einstellungen> | null;
   /** Funktionsschalter (#232, F1): was für alle abgeschaltet ist – Rechte und Knoten (Apps „a:<modul>:<App>“, Funktionen) */
   aus?: {
     rechte: string[];

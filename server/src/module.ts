@@ -127,6 +127,11 @@ export interface ServerModule {
    */
   arbeitsvorrat?: (req: import('fastify').FastifyRequest) => Promise<import('./lib/arbeitsvorrat.js').Aufgabe[]>;
   /**
+   * Suche auf der Startseite (#646): Treffer des Moduls zum Suchbegriff. Wie beim Arbeitsvorrat prüft das Modul je
+   * Quelle selbst, ob der Benutzer die zugehörige App lesen darf (can) – ohne Recht keine Treffer. Siehe lib/suche.ts.
+   */
+  suche?: (req: import('fastify').FastifyRequest, begriff: string) => Promise<import('./lib/suche.js').Treffer[]>;
+  /**
    * Claude-Verbrauch (Administration → Einstellungen → <Anwendung> → Claude-Verbrauch, server/src/lib/kiverbrauch.ts):
    * Darf der Job „Claude-Verbrauch abrufen“ für diese Anwendung laufen? Üblich: funktionAktiv('<modul>.kiverbrauch.abruf').
    * Ohne Angabe läuft er, solange die App „Claude-Verbrauch“ an ist.
