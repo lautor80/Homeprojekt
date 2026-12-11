@@ -59,6 +59,8 @@ test('Treffer aus allen Apps, die der Benutzer lesen darf – mit Absprung', asy
   assert.ok(keys.some((k) => k.startsWith('INVENTAR:')));
   assert.ok(keys.some((k) => k.startsWith('SPONSOR:')));
   assert.equal(t.find((x) => x.key === 'MITGLIED:4711')?.pfad, '/tco/mitglieder?adrnr=4711');
+  const spo = t.find((x) => x.key.startsWith('SPONSOR:'));
+  assert.equal(spo?.pfad, `/tco/sponsoren?id=${spo?.key.slice(8)}`, 'Sponsor-Treffer öffnet den Sponsor direkt (Issue 654)');
   assert.equal(t.find((x) => x.key === 'MITGLIED:4711')?.titel, 'Mia Matchball');
   // Nachname vor Vorname und Adressnummer
   assert.ok((await suche(admin, 'Matchball Mia')).some((x) => x.key === 'MITGLIED:4711'));

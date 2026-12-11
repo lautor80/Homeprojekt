@@ -60,7 +60,7 @@ Ein Suchfeld unter der Begrüßung. Ab zwei Zeichen, Enter öffnet den ersten Tr
 | Vorstandssitzungen, Beschlüsse, Vorstandsthemen | Modul tco | `tco.vorstand:display` |
 | Schadensmeldungen | Modul tco | `tco.instandhaltung:display` |
 | Inventar | Modul tco | `tco.inventar:display` |
-| Sponsoren | Modul tco | `tco.sponsoren:display` |
+| Sponsoren (öffnet den Sponsor direkt, `?id=`) | Modul tco | `tco.sponsoren:display` |
 
 Fachobjekte liefern die Module über `ServerModule.suche(req, begriff)` (Kern: `server/src/lib/suche.ts`,
 `GET /api/suche?q=`); jede Quelle prüft das Leserecht ihrer App und liefert höchstens 8 Treffer. Gesucht wird „enthält“

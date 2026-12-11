@@ -170,6 +170,9 @@ export function Sponsoren() {
   const [rgDlg, setRgDlg] = useState(false);
   const [frage, setFrage] = useState<Frage | null>(null);
   const filter: FilterKey = FILTER.find((f) => f.key === params.get('filter'))?.key ?? 'alle';
+  /** „?id=“ aus der Startseiten-Suche (Issue 654): nur dieser Sponsor, mit allen Verträgen, auch wenn nicht aktiv */
+  const nurId = Number(params.get('id')) || null;
+  const alleZeigen = () => setParams((p) => { p.delete('id'); return p; }, { replace: true });
 
   const laden = useCallback(() => api.get<Daten>(`${SPO}?jahr=${jahr}`).then((x) => { setD(x); setError(null); }).catch((e) => setError((e as Error).message)), [jahr]);
   useEffect(() => { laden(); }, [laden]);
@@ -186,12 +189,13 @@ export function Sponsoren() {
   /** Sponsoren mit den Verträgen, die zum Filter passen; ohne Vertragsfilter auch Sponsoren ohne Vertrag */
   const liste = useMemo(() => {
     const q = suche.trim().toLowerCase();
+    if (nurId) return (d?.sponsoren ?? []).filter((s) => s.id === nurId);
     return (d?.sponsoren ?? [])
       .filter((s) => inaktive || s.aktiv)
       .map((s) => ({ ...s, vertraege: s.vertraege.filter((v) => passt(v, filter)) }))
       .filter((s) => (filter === 'alle' || s.vertraege.length > 0)
         && (!q || [s.name, s.ansprechpartner, s.ort, ...s.vertraege.map((v) => v.bezeichnung)].some((t) => t.toLowerCase().includes(q))));
-  }, [d, suche, inaktive, filter]);
+  }, [d, suche, inaktive, filter, nurId]);
   const summe = d?.summen.find((s) => s.jahr === jahr);
   const anzahlVertraege = liste.reduce((n, s) => n + s.vertraege.length, 0);
 
@@ -248,7 +252,7 @@ export function Sponsoren() {
       header={
         <Filters>
           <Filter label="Suche" width="14rem">
-            <Input value={suche} placeholder="Sponsor, Ort, Vertrag" showClearIcon onInput={(e) => setSuche(e.target.value)} style={{ width: '100%' }} />
+            <Input value={suche} placeholder="Sponsor, Ort, Vertrag" showClearIcon onInput={(e) => { setSuche(e.target.value); if (nurId) alleZeigen(); }} style={{ width: '100%' }} />
           </Filter>
           <Filter label="Verträge" width="17rem">
             <Select style={{ width: '100%' }} onChange={(e) => {
@@ -272,8 +276,15 @@ export function Sponsoren() {
     >
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem' }}>{error}</MessageStrip>}
       {!d && !error && <BusyIndicator active delay={200} style={{ width: '100%', marginTop: '2rem' }} />}
+      {d && nurId && (
+        <MessageStrip design={liste.length ? 'Information' : 'Critical'} hideCloseButton style={{ marginBottom: '0.75rem' }}>
+          {liste.length ? `Angezeigt wird nur „${liste[0].name}“.` : 'Diesen Sponsor gibt es nicht mehr.'}{' '}
+          <Link onClick={alleZeigen}>Alle Sponsoren zeigen</Link>
+        </MessageStrip>
+      )}
       {d && (
         <>
+          {!nurId && <>
           <Section title="Sponsoringeinnahmen je Jahr" flush>
             <ResponsiveTable columns={summenSpalten} data={d.summen} hervorheben={(r) => r.jahr === jahr} noDataText="Keine Verträge" />
           </Section>
@@ -281,13 +292,14 @@ export function Sponsoren() {
             „Laut Vertrag“ zählt jeden Vertrag, der im Abrechnungsmonat des Jahres läuft; Verträge mit automatischer Verlängerung zählen weiter, bis sie gekündigt sind.
             „Abgerechnet“ und „bezahlt“ kommen aus der Rechnung (Hallenabrechnung) oder aus dem Vermerk von Hand; Spenden bekommen keine Rechnung.
           </Text>
+          </>}
 
-          {!liste.length && (
+          {!liste.length && !nurId && (
             <Section title="Sponsoren">
               <Empty>{d.sponsoren.length ? 'Kein Sponsor passt zu den Filtern.' : 'Noch keine Sponsoren erfasst.'}</Empty>
             </Section>
           )}
-          {liste.length > 0 && <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>{liste.length} Sponsor{liste.length === 1 ? '' : 'en'} · {anzahlVertraege === 1 ? '1 Vertrag' : `${anzahlVertraege} Verträge`}</Text>}
+          {liste.length > 0 && !nurId && <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>{liste.length} Sponsor{liste.length === 1 ? '' : 'en'} · {anzahlVertraege === 1 ? '1 Vertrag' : `${anzahlVertraege} Verträge`}</Text>}
           {liste.map((s) => (
             <Section
               key={s.id}
@@ -314,7 +326,7 @@ export function Sponsoren() {
                 {s.notiz && <Attribute label="Notiz" wide>{s.notiz}</Attribute>}
               </Attributes>
               <div style={{ marginTop: '0.75rem' }}>
-                <ResponsiveTable columns={vertragSpalten(s)} data={s.vertraege} rowHeight={60} visibleRows={Math.max(s.vertraege.length, 1)} noDataText={filter === 'alle' ? 'Noch kein Vertrag.' : 'Kein Vertrag passt zum Filter.'} />
+                <ResponsiveTable columns={vertragSpalten(s)} data={s.vertraege} rowHeight={60} visibleRows={Math.max(s.vertraege.length, 1)} noDataText={filter === 'alle' || nurId ? 'Noch kein Vertrag.' : 'Kein Vertrag passt zum Filter.'} />
               </div>
             </Section>
           ))}
