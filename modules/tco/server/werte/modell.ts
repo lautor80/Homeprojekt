@@ -21,8 +21,9 @@ export const OPERATOR_TEXT: Record<Operator, string> = {
 };
 
 /**
- * Bezug auf ein Feld: „spalte“ der Quelle oder „verknuepfung.spalte“ – verknuepfung ist die Spalte der Quelle, über
- * deren Fremdschlüssel die verknüpfte Tabelle erreicht wird (z. B. „adrnr.geschlecht“ = Geschlecht des Mitglieds).
+ * Bezug auf ein Feld: „spalte“ der Quelle oder ein Pfad über bis zu MAX_EBENEN Verknüpfungen „gehört zu“ (n:1), z. B.
+ * „adrnr.geschlecht“ = Geschlecht des Mitglieds, „konto.profitcenter.name“ = Tätigkeitsbereich des Kontos einer Buchung.
+ * Jeder Pfadteil ist die Spalte der jeweils vorherigen Tabelle, über die die nächste erreicht wird (#656).
  */
 export type FeldRef = string;
 
@@ -85,8 +86,12 @@ export interface Verknuepfung {
   /** Zieltabelle (Schema tco) und Spalte */
   tabelle: string;
   ziel: string;
-  /** FK = Fremdschlüssel der Datenbank, BEKANNT = im Code hinterlegt (SAP-Tabellen ohne Fremdschlüssel) */
-  herkunft: 'FK' | 'BEKANNT';
+  /**
+   * FK = Fremdschlüssel der Datenbank, BEKANNT = im Code hinterlegt (SAP-Tabellen ohne Fremdschlüssel),
+   * SCHLUESSEL = fachlicher Schlüssel wie in der Tabellenansicht (ServerModule.tabellenSchluessel: adrnr, konto, rgnr_txt …),
+   * nur wenn die Zielspalte eindeutig ist (sonst würden Zeilen vervielfacht)
+   */
+  herkunft: 'FK' | 'BEKANNT' | 'SCHLUESSEL';
 }
 
 export interface Quelle {
@@ -106,6 +111,8 @@ export interface Quelle {
   bekannt: boolean;
 }
 
+/** höchstens so viele Verknüpfungen „gehört zu“ hintereinander (#656) */
+export const MAX_EBENEN = 3;
 /** Mindestgröße einer Gruppe in personenbezogenen Quellen */
 export const MINDESTGRUPPE = 3;
 /** höchstens so viele Gruppen je Ergebnis */

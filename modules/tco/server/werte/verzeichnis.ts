@@ -7,6 +7,8 @@ import type { Db } from '../verein.js';
 import { DB } from '../verein.js';
 import { BEKANNT, feldTyp, NIE_QUELLE, spalteGesperrt } from './quellen.js';
 import type { Quelle, Spalte, Verknuepfung } from './modell.js';
+import { TCO_SCHLUESSEL } from '../tabellen-bereiche.js';
+import type { TabellenSchluessel } from '../../../../server/src/tabellen-bereiche.js';
 
 let cache: { zeit: number; daten: Promise<Map<string, Quelle>> } | null = null;
 /** nach einer Änderung der Freigaben neu lesen */
@@ -37,6 +39,13 @@ async function lesen(db: Db): Promise<Map<string, Quelle>> {
       join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1]
       join pg_attribute af on af.attrelid = k.confrelid and af.attnum = k.confkey[1]
      where k.contype = 'f' and array_length(k.conkey, 1) = 1 and n.nspname = 'tco' and cn.nspname = 'tco'`;
+  // eindeutige Einzelspalten (Primärschlüssel, eindeutige Indizes) – Ziel einer Verknüpfung über einen fachlichen Schlüssel
+  const eindeutig = new Set((await db`
+    select c.relname::text as tabelle, a.attname::text as spalte
+      from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace
+      join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
+     where n.nspname = 'tco' and i.indisunique and i.indnatts = 1 and i.indpred is null and i.indexprs is null`)
+    .map((r) => `${r.tabelle}.${r.spalte}`));
   const frei = new Map((await db`select tabelle, name, freigegeben, leserecht, gesperrt, feldtexte from tco.werte_quellen`)
     .map((r) => [r.tabelle as string, r as unknown as FreigabeZeile]));
 
@@ -67,6 +76,7 @@ async function lesen(db: Db): Promise<Map<string, Quelle>> {
     const vk: Verknuepfung[] = [];
     for (const k of fks) if (k.tabelle === t && !vk.some((x) => x.feld === k.feld)) vk.push({ feld: k.feld as string, tabelle: k.ziel_tabelle as string, ziel: k.ziel as string, herkunft: 'FK' });
     for (const k of b?.verknuepfungen ?? []) if (!vk.some((x) => x.feld === k.feld)) vk.push({ ...k, herkunft: 'BEKANNT' });
+    for (const k of schluesselVerknuepfungen(t, cols.map((c) => c.name), eindeutig)) if (!vk.some((x) => x.feld === k.feld)) vk.push(k);
     const leserecht = f?.leserecht || b?.leserecht || null;
     out.set(t, {
       tabelle: t, name: f?.name || b?.name || t, beschreibung: b?.beschreibung ?? '',
@@ -76,6 +86,22 @@ async function lesen(db: Db): Promise<Map<string, Quelle>> {
       person: b?.person ?? (cols.some((c) => c.name === 'adrnr') ? 'adrnr' : null), zeitfeld: b?.zeitfeld ?? null, bisfeld: b?.bisfeld ?? null,
       spalten: sp, verknuepfungen: vk.filter((x) => jeTabelle.has(x.tabelle)), bekannt: !!b,
     });
+  }
+  return out;
+}
+
+/**
+ * Verknüpfungen über fachliche Schlüssel (dieselbe Liste wie die Beziehungsgrafik der Tabellenansicht, #641): Hat eine Tabelle eine
+ * Spalte mit dem Namen eines Schlüssels (z. B. adrnr, konto, rgnr_txt), gehört jede Zeile zu genau einer Zeile der Schlüsseltabelle –
+ * aber nur, wenn die Schlüsselspalte dort eindeutig ist; sonst würde die Verknüpfung Zeilen vervielfachen.
+ */
+export function schluesselVerknuepfungen(tabelle: string, spalten: string[], eindeutig: Set<string>, schluessel: TabellenSchluessel[] = TCO_SCHLUESSEL): Verknuepfung[] {
+  const out: Verknuepfung[] = [];
+  for (const k of schluessel) {
+    if (k.tabelle === tabelle || !eindeutig.has(`${k.tabelle}.${k.spalte}`)) continue;
+    for (const s of k.auch ?? [k.spalte]) {
+      if (spalten.includes(s) && !out.some((x) => x.feld === s)) out.push({ feld: s, tabelle: k.tabelle, ziel: k.spalte, herkunft: 'SCHLUESSEL' });
+    }
   }
   return out;
 }
