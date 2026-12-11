@@ -68,8 +68,8 @@ const LAYOUTS = [
   { code: 'L24', name: 'Schluss', dunkel: true, bereiche: [b('A', 0, 32, 60, 40, ['TEXT']), b('B', 68, 0, 32, 100, ['BILD'])] },
   { code: 'L25', name: 'Deckblatt', deckblatt: true, bereiche: [b('A', 0, 45, 85, 7, ['TEXT']), b('B', 0, 80, 85, 9, ['TEXT']), b('C', 0, 91, 85, 7, ['TEXT'])] },
   { code: 'L26', name: '5 Kennzahlen + Kommentare', bereiche: [
-    ...['A', 'B', 'C', 'D', 'E'].map((z, i) => b(z, 0, i * 20.5, 34, 18, ['KENNZAHL'])),
-    ...['F', 'G', 'H', 'I', 'J'].map((z, i) => b(z, 36, i * 20.5, 64, 18, ['TEXT']))] },
+    ...['A', 'B', 'C', 'D', 'E'].map((z, i) => b(z, 0, i * 20.5, 50, 18, ['KENNZAHL'])),
+    ...['F', 'G', 'H', 'I', 'J'].map((z, i) => b(z, 52, i * 20.5, 48, 18, ['TEXT']))] },
 ];
 
 // Inhaltsbereich der Folie (13,333″ × 7,5″) – wie im Kommentar von layouts.ts
@@ -156,14 +156,15 @@ function kennzahl(s, pres, z, r) {
 
 // flache Kachel (eine Zeile, z. B. L26): links Titel, Untertitel, Fußzeile; rechts Wert groß, darunter Veränderung und Einheit
 function kennzahlZeile(s, z, r) {
-  const p = 0.1, iw = r.w - 2 * p, lw = iw * 0.56, rx = r.x + p + lw + 0.05, rw = iw - lw - 0.05;
-  const untenY = r.y + r.h - p - 0.22;
-  text(s, `{{${z}.titel}}`, { x: r.x + p, y: r.y + p, w: lw, h: 0.28, fontSize: 12, bold: true, color: F.text, valign: 'top', fit: 'shrink', objectName: `${z} Kachel Titel` });
-  text(s, `{{${z}.untertitel}}`, { x: r.x + p, y: r.y + p + 0.28, w: lw, h: 0.22, fontSize: 10, color: F.grau, valign: 'top', objectName: `${z} Kachel Untertitel` });
-  text(s, `{{${z}.fuss}}`, { x: r.x + p, y: untenY, w: lw, h: 0.22, fontSize: 9, color: F.grau, valign: 'bottom', fit: 'shrink', objectName: `${z} Kachel Fuss` });
-  text(s, `{{${z}.wert}}`, { x: rx, y: r.y + p, w: rw, h: untenY - r.y - p, fontSize: 22, color: F.text, align: 'right', valign: 'middle', fit: 'shrink', objectName: `${z} Kachel Wert` });
-  text(s, `{{${z}.delta}}`, { x: rx, y: untenY, w: rw * 0.7, h: 0.22, fontSize: 9, color: F.grau, align: 'right', valign: 'bottom', objectName: `${z} Kachel Delta` });
-  text(s, `{{${z}.einheit}}`, { x: rx + rw * 0.7, y: untenY, w: rw * 0.3, h: 0.22, fontSize: 9, color: F.grau, align: 'right', valign: 'bottom', objectName: `${z} Kachel Einheit` });
+  // links Titel (Konto), Untertitel, Fußzeile (Vorjahr); rechts Wert groß, darunter Veränderung – alles mit Abstand zum Rand
+  const p = 0.12, iw = r.w - 2 * p, lw = iw * 0.6, rx = r.x + p + lw + 0.1, rw = iw - lw - 0.1;
+  const zeile = (r.h - 2 * p) / 3;
+  text(s, `{{${z}.titel}}`, { x: r.x + p, y: r.y + p, w: lw, h: zeile, fontSize: 13, bold: true, color: F.text, valign: 'middle', fit: 'shrink', objectName: `${z} Kachel Titel` });
+  text(s, `{{${z}.untertitel}}`, { x: r.x + p, y: r.y + p + zeile, w: lw, h: zeile, fontSize: 10, color: F.grau, valign: 'middle', fit: 'shrink', objectName: `${z} Kachel Untertitel` });
+  text(s, `{{${z}.fuss}}`, { x: r.x + p, y: r.y + p + 2 * zeile, w: lw, h: zeile, fontSize: 11, bold: true, color: F.text, valign: 'middle', fit: 'shrink', objectName: `${z} Kachel Fuss` });
+  text(s, `{{${z}.wert}}`, { x: rx, y: r.y + p, w: rw * 0.86, h: 2 * zeile, fontSize: 22, color: F.text, align: 'right', valign: 'middle', fit: 'shrink', objectName: `${z} Kachel Wert` });
+  text(s, `{{${z}.einheit}}`, { x: rx + rw * 0.86, y: r.y + p, w: rw * 0.14, h: 2 * zeile, fontSize: 11, color: F.grau, align: 'right', valign: 'middle', objectName: `${z} Kachel Einheit` });
+  text(s, `{{${z}.delta}}`, { x: rx, y: r.y + p + 2 * zeile, w: rw, h: zeile, fontSize: 10, color: F.grau, align: 'right', valign: 'middle', fit: 'shrink', objectName: `${z} Kachel Delta` });
 }
 
 function diagramm(s, pres, z, r) {

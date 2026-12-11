@@ -232,7 +232,8 @@ test('Top-Konten als Kennzahlen (L26): Platz 1 … 5 je Art, Vorjahr, Farbe; feh
   assert.match(e1.title, /^8001 /);
   assert.equal(e1.subtitle, 'Platz 1 Einnahmen 2095');
   assert.equal(e1.value, '1.000,00');
-  assert.equal(e1.delta, '(+100,0 % zu 2094)');
+  assert.equal(e1.delta, '+100,0 % · +500,00 €');
+  assert.equal(e1.details, 'Vorjahr 2094: 500,00 €');
   assert.equal(e1.state, 'Positive');
   assert.equal(k.get('FIN_TOP_E2')!.state, 'None', 'keine Veränderung ohne Farbe');
   assert.equal(k.get('FIN_TOP_E3')!.value, '–');

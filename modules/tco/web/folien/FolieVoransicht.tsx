@@ -90,6 +90,27 @@ const kpiAus = (k: NonNullable<VorschauBereich['kpi']>): Kpi => ({
   details: k.details, icon: '', hasDetail: false, todo: false,
 });
 
+/** Höhe (px der Voransicht), unter der eine Kennzahl als flache Kachel erscheint – wie kennzahlZeile der Vorlage */
+const FLACH = 140;
+const KPI_FARBE: Record<string, string> = { Positive: '#188918', Negative: '#BB0000', Critical: '#E76500', None: '#32363A' };
+
+/** flache Kachel: links Titel, Untertitel, Fußzeile (z. B. Vorjahr); rechts Wert mit Einheit, darunter die Veränderung */
+function FlacheKachel({ k }: { k: NonNullable<VorschauBereich['kpi']> }) {
+  return (
+    <div className="portal-vs__folie-flach">
+      <div className="portal-vs__folie-flach-links">
+        <b title={k.title}>{k.title}</b>
+        <span>{k.subtitle}</span>
+        <strong>{k.details}</strong>
+      </div>
+      <div className="portal-vs__folie-flach-rechts">
+        <div><span className="portal-vs__folie-flach-wert" style={{ color: KPI_FARBE[k.state] ?? KPI_FARBE.None }}>{k.value}</span> <span>{k.unit}</span></div>
+        <span>{k.delta}</span>
+      </div>
+    </div>
+  );
+}
+
 /** Text der Folie: Zeilen mit „• “ (bzw. „- “) als Aufzählung, sonst Absätze */
 function FolienText({ text }: { text: string }) {
   const teile: ReactNode[] = [];
@@ -150,6 +171,8 @@ function BereichInhalt({ b, breite, hoehe }: { b: VorschauBereich; breite: numbe
   if (b.leer) {
     return <div className="portal-vs__folie-leer"><b>Bereich {b.z} leer</b><span>{BEREICH_TYPEN[b.typ]}</span></div>;
   }
+  // flacher Bereich (z. B. L26 „5 Kennzahlen + Kommentare“): einzeilige Kachel wie in PowerPoint statt der hohen Kachel
+  if (b.typ === 'KENNZAHL' && b.kpi && hoehe < FLACH) return <FlacheKachel k={b.kpi} />;
   if (b.typ === 'KENNZAHL' && b.kpi) return <div className="portal-vs__folie-kpi"><KpiTile kpi={kpiAus(b.kpi)} /></div>;
   if (b.typ === 'DIAGRAMM' && b.diagramm) return <FolienDiagramm d={b.diagramm} breite={breite} hoehe={hoehe} />;
   if (b.typ === 'TABELLE' && b.tabelle) return <FolienTabelle t={b.tabelle} />;

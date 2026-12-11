@@ -114,9 +114,9 @@ export function topKacheln(d: Pick<FinanzDaten, 'jahr' | 'einnahmen' | 'ausgaben
     const farbe = veraenderungFarbe(art, t.delta);
     return kachel({
       key, title: `${t.konto} ${t.name}`.trim(), subtitle: `Platz ${i + 1} ${TOP_ART[art]} ${d.jahr}`, value: zahl(t.wert),
-      delta: `(${prozentText(t)} zu ${d.jahr - 1})`, trend: trend(t.delta),
+      delta: `${prozentText(t)} · ${eurVz(t.delta)}`, trend: trend(t.delta),
       state: !farbe ? 'None' : farbe === F.gruen ? 'Positive' : 'Negative',
-      details: `${d.jahr - 1}: ${eurText(t.wert_vj)} · ${eurVz(t.delta)}`, icon: art === 'E' ? 'trend-up' : 'trend-down',
+      details: `Vorjahr ${d.jahr - 1}: ${eurText(t.wert_vj)}`, icon: art === 'E' ? 'trend-up' : 'trend-down',
     });
   });
 }
