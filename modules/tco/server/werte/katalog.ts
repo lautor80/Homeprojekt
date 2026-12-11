@@ -46,10 +46,11 @@ async function eine(db: Db, key: string): Promise<{ zeile: DefZeile; n: number |
 export function gruppeText(quellen: Map<string, Quelle>, d: Definition): string {
   if (d.gruppierung.art === 'ZEIT') return d.gruppierung.einheit === 'JAHR' ? 'Jahr' : d.gruppierung.einheit === 'QUARTAL' ? 'Quartal' : 'Monat';
   const ref = d.gruppierung.feld ?? '';
-  const [a, b] = ref.split('.');
-  const q = quellen.get(d.quelle);
-  const ziel = b ? quellen.get(q?.verknuepfungen.find((v) => v.feld === a)?.tabelle ?? '') : q;
-  return ziel?.spalten.find((s) => s.name === (b ?? a))?.text ?? 'Gruppe';
+  const teile = ref.split('.');
+  const name = teile.pop()!;
+  let ziel = quellen.get(d.quelle);
+  for (const h of teile) ziel = quellen.get(ziel?.verknuepfungen.find((v) => v.feld === h)?.tabelle ?? '');
+  return ziel?.spalten.find((s) => s.name === name)?.text ?? 'Gruppe';
 }
 
 const kachelTitel = (z: DefZeile, name: string, anzahl: number) => (anzahl === 1 ? z.name : `${z.name}: ${name}`);

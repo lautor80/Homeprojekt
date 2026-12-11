@@ -9,7 +9,7 @@
  *   - Operatoren, Funktionen und Zeiteinheiten aus festen Listen; berechnete Spalten sind fest im Code (quellen.ts).
  * Ausgeführt wird in rechnen.ts in einer lesenden Transaktion mit Zeitlimit.
  */
-import { MAX_GRUPPEN, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
+import { MAX_EBENEN, MAX_GRUPPEN, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
 import { zahlLesen as zahl } from '../../../../server/src/zahlen.js';
 
 export class AbfrageFehler extends Error {}
@@ -127,8 +127,8 @@ export function zeitraumVon(d: Definition, o: BauOptionen): { von: string | null
   return { von: null, bis: null, stichtag: null, bezug: heute, text: 'gesamt' };
 }
 
-/** Feldbezug zerlegen; erlaubt sind „spalte“ und „verknuepfung.spalte“ */
-const REF = /^([a-z_][a-z0-9_]*)(?:\.([a-z_][a-z0-9_]*))?$/;
+/** Feldbezug: „spalte“ oder Pfad „verknuepfung.….spalte“ mit bis zu MAX_EBENEN Verknüpfungen */
+const REF = new RegExp(`^[a-z_][a-z0-9_]*(?:\\.[a-z_][a-z0-9_]*){0,${MAX_EBENEN}}$`);
 
 /**
  * Definition → SQL-Text und Parameter. quellen: Verzeichnis (alle Tabellen); wirft AbfrageFehler mit verständlicher Meldung.
@@ -146,22 +146,25 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
   const bezug = () => (bezugSql ??= p(zr.bezug, 'date'));
   const heuteSql = (() => { let s: string | null = null; return () => (s ??= p(jahreZurueck(o.heute, o.vorjahr ? 1 : 0), 'date')); })();
 
-  const joins = new Map<string, { alias: string; quelle: Quelle; ziel: string }>();
+  /** Joins je Pfad („konto“, „konto.profitcenter“) – Eltern stehen immer vor ihren Kindern */
+  const joins = new Map<string, { alias: string; quelle: Quelle; ziel: string; von: string; feld: string; text: boolean }>();
   interface Feld { sql: string; typ: FeldTyp; text: string; tabelle: string }
   function feld(ref: string): Feld {
-    const m = REF.exec(ref ?? '');
-    if (!m) throw new AbfrageFehler(`Ungültiger Feldbezug „${String(ref).slice(0, 60)}“.`);
-    let qq = q!, alias = 't', name = m[1];
-    if (m[2]) {
-      const v = q!.verknuepfungen.find((x) => x.feld === m[1]);
-      if (!v) throw new AbfrageFehler(`„${m[1]}“ ist keine Verknüpfung der Datenquelle „${q!.name}“.`);
+    if (!REF.test(ref ?? '')) throw new AbfrageFehler(`Ungültiger Feldbezug „${String(ref).slice(0, 60)}“.`);
+    const teile = ref.split('.');
+    const name = teile.pop()!;
+    let qq = q!, alias = 't', pfad = '';
+    for (const h of teile) {
+      const v = qq.verknuepfungen.find((x) => x.feld === h);
+      if (!v) throw new AbfrageFehler(`„${h}“ ist keine Verknüpfung der Tabelle „${qq.name}“.`);
       const z = quellen.get(v.tabelle);
       if (!z || !z.freigegeben) throw new AbfrageFehler(`Die verknüpfte Tabelle „${z?.name ?? v.tabelle}“ ist nicht freigegeben.`);
-      if (!q!.spalten.some((s) => s.name === v.feld && !s.sql)) throw new AbfrageFehler(`Verknüpfungsfeld „${v.feld}“ gibt es nicht.`);
+      if (!qq.spalten.some((s) => s.name === v.feld && !s.sql)) throw new AbfrageFehler(`Verknüpfungsfeld „${v.feld}“ gibt es nicht.`);
       if (!z.spalten.some((s) => s.name === v.ziel && !s.sql)) throw new AbfrageFehler(`Zielfeld „${v.ziel}“ gibt es nicht.`);
-      let j = joins.get(v.feld);
-      if (!j) { j = { alias: `j${joins.size + 1}`, quelle: z, ziel: v.ziel }; joins.set(v.feld, j); }
-      qq = z; alias = j.alias; name = m[2];
+      pfad = pfad ? `${pfad}.${h}` : h;
+      let j = joins.get(pfad);
+      if (!j) { j = { alias: `j${joins.size + 1}`, quelle: z, ziel: v.ziel, von: alias, feld: v.feld, text: v.herkunft === 'SCHLUESSEL' }; joins.set(pfad, j); }
+      qq = z; alias = j.alias;
     }
     const s = qq.spalten.find((x) => x.name === name);
     if (!s) throw new AbfrageFehler(`Das Feld „${ref}“ gibt es in „${qq.name}“ nicht.`);
@@ -285,8 +288,11 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
   if (!person) for (const j of joins.values()) if (j.quelle.person) { person = `${j.alias}.${ident(j.quelle.person)}`; break; }
   if (person) aggs.push(`count(distinct ${person})::int as personen`);
 
-  const vonSql = [...joins.entries()].reduce((s, [feldName, j]) =>
-    `${s} left join tco.${ident(j.quelle.tabelle)} ${j.alias} on ${j.alias}.${ident(j.ziel)} = t.${ident(feldName)}`, `tco.${ident(q.tabelle)} t`);
+  // fachliche Schlüssel können in den Tabellen verschiedene Datentypen haben → als Text vergleichen
+  const vonSql = [...joins.values()].reduce((s, j) => {
+    const [a, b] = [`${j.alias}.${ident(j.ziel)}`, `${j.von}.${ident(j.feld)}`];
+    return `${s} left join tco.${ident(j.quelle.tabelle)} ${j.alias} on ${j.text ? `${a}::text = ${b}::text` : `${a} = ${b}`}`;
+  }, `tco.${ident(q.tabelle)} t`);
   const wobei = wo.length ? ` where ${wo.join(' and ')}` : '';
   let text: string;
   if (bestand) {

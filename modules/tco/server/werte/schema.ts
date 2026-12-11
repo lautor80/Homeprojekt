@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import type { Definition } from './modell.js';
 
-const feldRef = z.string().trim().max(130).regex(/^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/, 'Ungültiger Feldbezug');
+const feldRef = z.string().trim().max(260).regex(/^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*){0,3}$/, 'Ungültiger Feldbezug');
 const id = (p: 'k' | 'b') => z.string().regex(p === 'k' ? /^k\d{1,3}$/ : /^b\d{1,3}$/, 'Ungültige Id');
 const text = (max: number) => z.string().trim().max(max);
 

@@ -13,7 +13,8 @@ Präsentationen und Folien der Vorstandssitzungen verwenden.
 Seit 09.12.2026 im Designer **Auswertungen**: Felder links anklicken oder auf die Ablagen *Gruppen*, *Werte*, *Filter* ziehen, rechts die Darstellung wählen (siehe [docs/tco/auswertungen.md](../tco/auswertungen.md)). Inhaltlich entsteht ein Eigener Wert weiterhin aus:
 
 1. **Datenquelle** – eine freigegebene Tabelle wählen. Links stehen ihre Felder mit Typ (Zahl, Datum, Text, Ja/Nein) und die
-   verknüpften Tabellen (über Fremdschlüssel bzw. im Code hinterlegte Verknüpfungen, z. B. Verzehr → Mitglied über `adrnr`).
+   verknüpften Tabellen (über Fremdschlüssel, im Code hinterlegte Verknüpfungen oder fachliche Schlüssel wie in der Tabellenansicht,
+   z. B. Verzehr → Mitglied über `adrnr`) – seit #656 über bis zu **3 Ebenen** (Rechnungsposition › Rechnung › Mitglied).
    Das „+“ an einem Feld legt eine Kennzahl dafür an (Zahl: Summe, sonst Anzahl eindeutig).
 2. **Wert**
    - **Kennzahlen** (bis 12): Name, Berechnung (*Anzahl, Summe, Mittelwert, Minimum, Maximum, Anzahl eindeutig*) über ein Feld,
@@ -114,8 +115,13 @@ Funktionsschalter (*Einstellungen → Funktionen*, App *Eigene Werte*): die App 
 
 - nur Tabellen und Felder aus dem Verzeichnis, nur freigegeben bzw. nicht gesperrt; Bezeichner aus dem Systemkatalog, zusätzlich gequotet;
 - alle Werte (Filter, Zeitraum, Stichtag, Listen) als Parameter mit festem Typ (`$n::date`, `$n::numeric`, …);
-- Operatoren, Berechnungen, Zeiteinheiten aus festen Listen; Feldbezüge nur `spalte` oder `verknuepfung.spalte` (geprüft per Muster und gegen das Verzeichnis);
-- Verknüpfungen nur entlang erkannter Fremdschlüssel bzw. der im Code hinterlegten Verknüpfungen;
+- Operatoren, Berechnungen, Zeiteinheiten aus festen Listen; Feldbezüge nur `spalte` oder ein Pfad `verknuepfung.….spalte` mit höchstens
+  3 Verknüpfungen (`MAX_EBENEN`, geprüft per Muster und Schritt für Schritt gegen das Verzeichnis);
+- Verknüpfungen nur „gehört zu“ (n:1) entlang erkannter Fremdschlüssel, der im Code hinterlegten Verknüpfungen oder fachlicher Schlüssel
+  (`ServerModule.tabellenSchluessel`, dieselbe Liste wie die Beziehungsgrafik der Tabellenansicht) – Letztere nur, wenn die Zielspalte
+  eindeutig ist (Primärschlüssel oder eindeutiger Index), damit sich keine Zeilen vervielfachen; Schlüssel werden als Text verglichen;
+- jede Tabelle auf dem Pfad muss freigegeben sein, der Betrachter braucht ihr Leserecht, ihre Felder dürfen nicht gesperrt sein;
+  ist eine Tabelle des Pfads personenbezogen, gilt die Mindestgruppe;
 - Ausführung (`werte/rechnen.ts`) in einer eigenen Transaktion mit `set transaction read only` und `set local statement_timeout = '5s'`;
   höchstens 500 Gruppen.
 
