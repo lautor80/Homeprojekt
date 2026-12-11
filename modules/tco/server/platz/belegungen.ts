@@ -23,6 +23,14 @@ export type BelegungEingabe = Omit<FesteBelegung, 'id' | 'quelle' | 'ext_id'>;
 
 const isoWt = (iso: string) => ((new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
 
+/**
+ * Findet die Belegung an diesem Tag statt? Einmalige Belegungen (von = bis) gelten an ihrem Tag, unabhängig von den
+ * gespeicherten Wochentagen (#672): Der Dialog blendet die Wochentage bei einem einzelnen Tag aus, gespeichert wurde trotzdem
+ * die Vorgabe „Mo“ – das Vereinsfrühstück am Sonntag, 31.01.2027, war darum nirgends belegt.
+ */
+const findetStatt = (f: { wochentage: string; datum_von: string; datum_bis: string }, iso: string) =>
+  iso >= f.datum_von && iso <= f.datum_bis && (f.datum_von === f.datum_bis || String(f.wochentage).includes(String(isoWt(iso))));
+
 export async function festeLesen(db: Db, von?: string, bis?: string, nurAktiv = false): Promise<FesteBelegung[]> {
   const rows = await db`
     select id, bezeichnung, art, plaetze, wochentage, datum_von::text, datum_bis::text,
@@ -55,7 +63,7 @@ export async function festeAbsagen(tx: Db, id: number, platzId: number, datum: s
     return `${f.bezeichnung} am ${dat(datum)} gilt wieder.`;
   }
   const plaetze = (f.plaetze ?? []).map(Number);
-  if (datum < f.dv || datum > f.db || !String(f.wochentage).includes(String(isoWt(datum))) || (plaetze.length && !plaetze.includes(platzId))) {
+  if (!findetStatt({ wochentage: f.wochentage, datum_von: f.dv, datum_bis: f.db }, datum) || (plaetze.length && !plaetze.includes(platzId))) {
     throw new BusinessError(`${f.bezeichnung} findet am ${dat(datum)} auf diesem Platz nicht statt.`);
   }
   await tx`insert into tco.platzbelegung_ausfall (schluessel, platz_id, datum, grund, angelegt_von) values (${k}, ${platzId}, ${datum}, ${o.grund ?? null}, ${o.wer})
@@ -74,7 +82,7 @@ export function festeTermine(liste: FesteBelegung[], platzIds: number[], von: st
     const start = f.datum_von > von ? f.datum_von : von;
     const ende = f.datum_bis < bis ? f.datum_bis : bis;
     for (let d = start; d <= ende; d = addTage(d, 1)) {
-      if (!f.wochentage.includes(String(isoWt(d)))) continue;
+      if (!findetStatt(f, d)) continue;
       for (const p of ziele) {
         if (f.ausfall?.includes(`${p}|${d}`)) continue; // abgesagt
         out.push({ id: f.id, platzId: p, datum: d, von: minuten(f.zeit_von), bis: f.zeit_bis === '24:00' ? 1440 : minuten(f.zeit_bis) || 1440, bezeichnung: f.bezeichnung, art: f.art,
@@ -85,20 +93,29 @@ export function festeTermine(liste: FesteBelegung[], platzIds: number[], von: st
   return out;
 }
 
+/** Wochentage, wie sie gespeichert werden: bei einem einzelnen Tag dessen Wochentag, sonst sortiert und ohne Doppelte */
+export const wochentageNormal = (e: Pick<BelegungEingabe, 'wochentage' | 'datum_von' | 'datum_bis'>) =>
+  (e.datum_von === e.datum_bis ? String(isoWt(e.datum_von)) : [...new Set(e.wochentage)].sort().join(''));
+
 function pruefen(e: BelegungEingabe) {
   if (!condense(e.bezeichnung)) throw new BusinessError('Bitte eine Bezeichnung angeben (z. B. „Jugendtraining“).');
-  if (!/^[1-7]{1,7}$/.test(e.wochentage)) throw new BusinessError('Bitte mindestens einen Wochentag wählen.');
   if (e.datum_bis < e.datum_von) throw new BusinessError('Das Ende liegt vor dem Beginn.');
+  if (!/^[1-7]{1,7}$/.test(e.wochentage)) throw new BusinessError('Bitte mindestens einen Wochentag wählen.');
+  // kürzer als eine Woche: mindestens einer der gewählten Wochentage muss im Zeitraum liegen – sonst gäbe es keinen Termin
+  let termin = false;
+  for (let d = e.datum_von; d <= e.datum_bis && !termin && d < addTage(e.datum_von, 7); d = addTage(d, 1)) termin = e.wochentage.includes(String(isoWt(d)));
+  if (!termin) throw new BusinessError('Im Zeitraum liegt keiner der gewählten Wochentage – die Belegung hätte keinen Termin.');
   const v = minuten(e.zeit_von);
   const b = e.zeit_bis === '24:00' ? 1440 : minuten(e.zeit_bis);
   if (b <= v) throw new BusinessError('Die Endzeit liegt vor der Startzeit.');
 }
 
-export async function festeSpeichern(tx: Db, id: number | null, e: BelegungEingabe): Promise<{ id: number; text: string }> {
+export async function festeSpeichern(tx: Db, id: number | null, eingabe: BelegungEingabe): Promise<{ id: number; text: string }> {
+  const e = { ...eingabe, wochentage: wochentageNormal(eingabe) };
   pruefen(e);
   const zeitBis = e.zeit_bis === '24:00' ? '00:00' : e.zeit_bis;
   const werte = {
-    bezeichnung: condense(e.bezeichnung), art: e.art, plaetze: e.plaetze, wochentage: [...new Set(e.wochentage)].sort().join(''),
+    bezeichnung: condense(e.bezeichnung), art: e.art, plaetze: e.plaetze, wochentage: e.wochentage,
     datum_von: e.datum_von, datum_bis: e.datum_bis, zeit_von: e.zeit_von, zeit_bis: zeitBis, hinweis: e.hinweis?.trim() || null, aktiv: e.aktiv,
   };
   if (id) {

@@ -870,6 +870,26 @@ test('Feste Belegungen (Jugendtraining) blockieren und erscheinen für alle; nur
   const training = p1.belegt.find((b: { von: string }) => b.von === '16:00');
   assert.deepEqual(training, { von: '16:00', bis: '18:00', eigen: false, fest: { art: 'TRAINING', bezeichnung: 'Jugendtraining', hinweis: 'U12' } });
   assert.ok(r.body.plaetze.every((p: { belegt: { von: string; fest?: { bezeichnung: string } }[] }) => p.belegt.some((b) => b.von === '08:00' && b.fest?.bezeichnung === 'Platzpflege')), 'Sperrzeit auf allen Plätzen');
+  // #672: einmalige Belegung mit der Dialog-Vorgabe „Mo“ an einem anderen Wochentag gilt an ihrem Tag (Vereinsfrühstück am Sonntag)
+  const d2 = tag(8);
+  const wt2 = String(((new Date(`${d2}T12:00:00Z`).getUTCDay() + 6) % 7) + 1);
+  r = await admin('POST', `${A}/feste`, { bezeichnung: 'Vereinsfrühstück', art: 'VERANSTALTUNG', plaetze: [], wochentage: wt2 === '1' ? '2' : '1', datum_von: d2, datum_bis: d2, zeit_von: '11:00', zeit_bis: '14:30' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const fruehId = r.body.id;
+  assert.equal((await sql`select wochentage from tco.platzbelegungen where id = ${fruehId}`)[0].wochentage, wt2, 'Wochentag des Tages gespeichert');
+  r = await bert('GET', `${P}/tag?datum=${d2}`);
+  assert.ok(r.body.plaetze.every((p: { belegt: { von: string; fest?: { bezeichnung: string } }[] }) => p.belegt.some((b) => b.von === '11:00' && b.fest?.bezeichnung === 'Vereinsfrühstück')), 'Veranstaltung auf allen Plätzen');
+  // alter Datenstand (falscher Wochentag gespeichert) gilt trotzdem an seinem Tag
+  await sql`update tco.platzbelegungen set wochentage = ${wt2 === '1' ? '2' : '1'} where id = ${fruehId}`;
+  r = await bert('POST', `${P}/pruefen`, { platz_id: platz1Id, datum: d2, von: '12:00', bis: '13:00' });
+  assert.match(r.body.fehler, /Vereinsfrühstück/);
+  await admin('DELETE', `${A}/feste/${fruehId}`);
+  // Zeitraum ohne einen der gewählten Wochentage: abgelehnt (es gäbe keinen Termin)
+  const wt3 = String(((new Date(`${tag(10)}T12:00:00Z`).getUTCDay() + 6) % 7) + 1);
+  r = await admin('POST', `${A}/feste`, { bezeichnung: 'Leer', art: 'SPERRE', plaetze: [], wochentage: wt3, datum_von: d2, datum_bis: tag(9), zeit_von: '08:00', zeit_bis: '09:00' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /keiner der gewählten Wochentage/);
+
   // an einem anderen Wochentag kein Training
   r = await bert('GET', `${P}/tag?datum=${tag(7)}`);
   assert.ok(!r.body.plaetze.find((p: { id: number }) => p.id === platz1Id).belegt.some((b: { fest?: unknown }) => b.fest));

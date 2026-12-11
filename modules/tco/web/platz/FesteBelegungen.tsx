@@ -14,6 +14,7 @@ import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { TCO, dat } from '../util';
 import { DIALOG_BREITE } from '@core/geraet';
+import { useRestHoehe, zeilenImRest } from '@core/components/restHoehe';
 
 /**
  * Feste Platzbelegungen ohne Buchung: Jugendtraining, Schnuppertraining, Sperrzeiten (z. B. Platzpflege), Veranstaltungen.
@@ -41,6 +42,8 @@ export function FesteBelegungen({ aktion, plaetze }: { aktion: Aktion; plaetze: 
   useEffect(() => { laden(); }, []);
   const heute = isoHeute();
   const zeilen = (liste ?? []).filter((f) => alte || f.datum_bis >= heute);
+  // Kopfzeile fixiert (#672): nur so viele Zeilen, wie bis zum Fensterrand passen – darunter steht noch der Hinweis
+  const rest = useRestHoehe([zeilen.length], { unten: 110, min: 0 });
   const platzText = (ids: number[]) => (ids.length ? ids.map((i) => plaetze.find((p) => p.id === i)?.name ?? `#${i}`).join(', ') : 'alle Plätze');
 
   const columns: AnalyticalTableColumnDefinition[] = [
@@ -48,7 +51,7 @@ export function FesteBelegungen({ aktion, plaetze }: { aktion: Aktion; plaetze: 
     { Header: 'Art', accessor: 'art', width: 120, Cell: ({ value }: Cell) => ARTEN[value as Art] },
     { Header: 'Plätze', id: 'plaetze', minWidth: 160, Cell: ({ row }: Cell) => platzText(row.original.plaetze) },
     { Header: 'Zeitraum', id: 'zeitraum', width: 200, Cell: ({ row }: Cell) => (row.original.datum_von === row.original.datum_bis ? dat(row.original.datum_von) : `${dat(row.original.datum_von)} – ${dat(row.original.datum_bis)}`) },
-    { Header: 'Tage', id: 'wt', width: 140, Cell: ({ row }: Cell) => (row.original.datum_von === row.original.datum_bis ? '–' : wtText(row.original.wochentage)) },
+    { Header: 'Tage', id: 'wt', width: 140, Cell: ({ row }: Cell) => wtText(row.original.wochentage) },
     { Header: 'Uhrzeit', id: 'zeit', width: 120, Cell: ({ row }: Cell) => `${row.original.zeit_von}–${row.original.zeit_bis}` },
     { Header: 'Quelle', accessor: 'quelle', width: 90, Cell: ({ value }: Cell) => (value === 'EP3' ? <ObjectStatus state="Information">EP3</ObjectStatus> : 'Portal') },
     { Header: 'Aktiv', accessor: 'aktiv', width: 80, Cell: ({ value }: Cell) => (value ? <ObjectStatus state="Positive">ja</ObjectStatus> : <ObjectStatus state="None">nein</ObjectStatus>) },
@@ -71,8 +74,10 @@ export function FesteBelegungen({ aktion, plaetze }: { aktion: Aktion; plaetze: 
         <Button design="Transparent" icon={alte ? 'filter' : 'history'} onClick={() => setAlte(!alte)}>{alte ? 'Nur aktuelle' : 'Auch vergangene'}</Button>
         <Button design="Emphasized" icon="add" onClick={() => setForm({ bezeichnung: 'Jugendtraining', art: 'TRAINING', plaetze: [], wochentage: '1', datum_von: heute, datum_bis: `${heute.slice(0, 4)}-09-30` > heute ? `${heute.slice(0, 4)}-09-30` : `${Number(heute.slice(0, 4)) + 1}-09-30`, zeit_von: '16:00', zeit_bis: '18:00', hinweis: null, aktiv: true })}>Neue Belegung</Button>
       </Toolbar>
-      <ResponsiveTable columns={columns} data={zeilen} loading={!liste} minRows={1} visibleRows={Math.min(Math.max(zeilen.length, 1), 15)} rowHeight={44}
-                       noDataText="Keine festen Belegungen – z. B. die Jugendtrainingszeiten hier anlegen" />
+      <div ref={rest.ref}>
+        <ResponsiveTable columns={columns} data={zeilen} loading={!liste} minRows={1} visibleRows={zeilenImRest(zeilen.length, rest.hoehe, 44)} rowHeight={44}
+                         noDataText="Keine festen Belegungen – z. B. die Jugendtrainingszeiten hier anlegen" />
+      </div>
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
         Feste Belegungen erscheinen im Buchungskalender für alle mit ihrer Bezeichnung und blockieren Buchungen (auch Serien und Abos).
         EP3-Events werden beim EP3-Import übernommen und dort gepflegt.
@@ -145,7 +150,7 @@ function FestDialog({ start, plaetze, onClose, onSave }: { start: Form; plaetze:
         </FieldBox>
         <FieldBox label="Aktiv"><Switch checked={f.aktiv} onChange={(e) => set('aktiv', e.target.checked)} /></FieldBox>
       </FormGrid>
-      <Label style={{ display: 'block', marginTop: '0.5rem' }}>{einmalig ? `Einmalig am ${dat(f.datum_von)}` : `${wtText(f.wochentage)} vom ${dat(f.datum_von)} bis ${dat(f.datum_bis)}`}, {f.zeit_von}–{f.zeit_bis} Uhr</Label>
+      <Label style={{ display: 'block', marginTop: '0.5rem' }}>{einmalig ? `Einmalig am ${wtText(String(((new Date(`${f.datum_von}T12:00:00Z`).getUTCDay() + 6) % 7) + 1))}, ${dat(f.datum_von)}` : `${wtText(f.wochentage)} vom ${dat(f.datum_von)} bis ${dat(f.datum_bis)}`}, {f.zeit_von}–{f.zeit_bis} Uhr</Label>
     </Dialog>,
     document.body,
   );
