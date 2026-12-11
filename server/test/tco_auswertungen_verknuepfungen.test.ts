@@ -140,3 +140,36 @@ test('Vorschau: Rechnungsposition › Rechnung › Mitglied, gruppiert nach Gesc
   assert.equal(h.status, 403, JSON.stringify(h.body));
   assert.match(h.body.error ?? h.body.message ?? '', /Mitglieder/);
 });
+
+test('Hallenstunden je Preisklasse: Buchung über zwei Preisklassen wird geteilt, Mitglied aus der Rechnung (Stufe 1b)', { skip: !mitDb }, async () => {
+  for (const [key, text, preis, von, bis] of [['005', 'Tagespreis', 12, '07:00', '17:00'], ['006', 'Abendpreis', 16, '17:00', '23:00']] as const) {
+    await sql`insert into tco.produkte (prod_key, valid_from, valid_to, text, preis, typ) values (${key}, '2090-01-01', '2099-12-31', ${text}, ${preis}, '2')`;
+    for (const t of ['MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG', 'SONNTAG']) {
+      await sql`insert into tco.prmatrix (prod_key, valid_from, valid_to, tag, zeit_von, zeit_bis) values (${key}, '2090-01-01', '2099-12-31', ${t}, ${von}, ${bis})`;
+    }
+  }
+  await sql`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, preis) values
+    ('VK-B1', '2094-11-03', '16:00', '17:30', 'KUNDE A', '1', 20), ('VK-B2', '2094-11-04', '18:00', '19:00', 'KUNDE B', '1', 16),
+    ('VK-B3', '2094-11-05', '10:00', '11:00', 'KUNDE C', '1', 12), ('VK-B4', '2094-11-06', '10:00', '11:00', 'KUNDE D', '2', 12)`;
+  await sql`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, preis) values ('2094_901', 2, 'VK-B1', '2094-11-03', '16:00', '17:30', '90', 20)`;
+  const { preisteileAufbauen } = await import('../../modules/tco/server/halle/preisteile.js');
+  const r = await preisteileAufbauen((await import('../src/db.js')).sql as never);
+  assert.deepEqual(r, { buchungen: 3, teile: 4, ohnePreis: 0 }, 'Stornierte Buchung nicht dabei');
+  const t = await sql`select bid, teil, preisklasse, stunden::float8 as stunden, betrag::float8 as betrag, adrnr from tco.halle_preisteile where bid = 'VK-B1' order by teil`;
+  assert.deepEqual(t.map((x) => ({ ...(x as object) })), [
+    { bid: 'VK-B1', teil: 1, preisklasse: 'Tagespreis', stunden: 1, betrag: 12, adrnr: 'VK-01' },
+    { bid: 'VK-B1', teil: 2, preisklasse: 'Abendpreis', stunden: 0.5, betrag: 8, adrnr: 'VK-01' },
+  ]);
+  // Auswertung: Stunden je Preisklasse (3 Kunden → Mindestgruppe erfüllt für den Gesamtwert)
+  const d = {
+    quelle: 'halle_preisteile', kennzahlen: [{ id: 'k1', name: 'Stunden', funktion: 'SUMME', feld: 'stunden', filter: [], einheit: 'h', stellen: 1 }],
+    filter: [], zeitraum: { art: 'ALLE', stichtag: 'JAHRESENDE' }, gruppierung: { art: 'KEINE', einheit: 'MONAT' }, berechnet: [],
+    ausgabe: { art: 'KACHEL', diagramm: 'SAEULEN', reihen: [], linien: [], anteil: false, summe: true, ampel: [] },
+  };
+  const v = await admin('POST', `${W}/vorschau`, { definition: d, jahr: 2094 });
+  assert.equal(v.status, 200, JSON.stringify(v.body));
+  assert.equal(v.body.kacheln[0].value, '3,5');
+  const q = (await admin('GET', `${W}/quellen`)).body.find((x: { tabelle: string }) => x.tabelle === 'halle_preisteile');
+  assert.equal(q.name, 'Hallenstunden je Preisklasse');
+  assert.ok(q.verknuepfungen.some((x: { feld: string; tabelle: string }) => x.feld === 'adrnr' && x.tabelle === 'mitglieder'));
+});
