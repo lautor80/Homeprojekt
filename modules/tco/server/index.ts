@@ -235,7 +235,7 @@ async function routes(app: FastifyInstance) {
 }
 
 import { TCO_PUSH_ARTEN } from './push.js';
-import { TCO_TABELLEN } from './tabellen-bereiche.js';
+import { TCO_SCHLUESSEL, TCO_TABELLEN } from './tabellen-bereiche.js';
 
 const tco: ServerModule = {
   id: 'tco',
@@ -440,6 +440,7 @@ const tco: ServerModule = {
   ],
   sensitiveFields: BANK_FELDER,
   tabellenBereiche: TCO_TABELLEN,
+  tabellenSchluessel: TCO_SCHLUESSEL,
   paperlessKontexte: TCO_KONTEXTE,
   verbindungen: TCO_VERBINDUNGEN,
   funktionen: TCO_FUNKTIONEN,

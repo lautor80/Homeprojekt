@@ -47,6 +47,8 @@ export interface ServerModule {
   sensitiveFields?: SensitiveFieldDef[];
   /** Bereich und App je Tabelle des Modul-Schemas – Baum der Tabellenansicht (server/src/tabellen-bereiche.ts, #641) */
   tabellenBereiche?: import('./tabellen-bereiche.js').TabellenBereich[];
+  /** fachliche Schlüssel ohne Fremdschlüssel in der Datenbank – Beziehungsgrafik der Tabellenansicht (#641) */
+  tabellenSchluessel?: import('./tabellen-bereiche.js').TabellenSchluessel[];
   /** Absoluter Pfad zum Ordner mit *.sql-Migrationen (alphabetisch ausgeführt). */
   migrationsDir?: string;
   /** Registriert die Routen. Prefix /api/m/<id> wird automatisch gesetzt. */

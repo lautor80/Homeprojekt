@@ -20,6 +20,7 @@ import { csvHerunterladen } from '@core/csv';
 import { fehlerMelden } from '../fehler';
 import { DIALOG_BREITE } from '../geraet';
 import { aufgeklappt, baumBauen, istKnoten, type BaumKnoten } from '../components/baum';
+import { TabellenBeziehungen } from './TabellenBeziehungen';
 
 /**
  * Tabellenansicht (Administration → System → Tabellenansicht, wie SE16): alle Tabellen der Schemas „core“ und der aktiven
@@ -90,7 +91,10 @@ export function TabellenPage() {
   const [wahl, setWahl] = useState<string | null>(null);
   const [struktur, setStruktur] = useState<Struktur | null>(null);
   const [sel, setSel] = useState<Selektion>(LEER);
-  const [ansicht, setAnsicht] = useState<'DATEN' | 'STRUKTUR'>('DATEN');
+  const [ansicht, setAnsicht] = useState<'DATEN' | 'STRUKTUR' | 'BEZIEHUNGEN'>('DATEN');
+  /** Beziehungsgrafik (#641): Start aus einem Eintrag heraus; Satz aus der Grafik in der Tabellenansicht öffnen (Filter auf den Schlüssel, dann ausführen) */
+  const [flussStart, setFlussStart] = useState<{ spalte: string; wert: string; nr: number } | null>(null);
+  const [oeffnen, setOeffnen] = useState<{ name: string; filter: Bedingung[]; laufen?: boolean } | null>(null);
   const [erg, setErg] = useState<Ergebnis | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,10 +115,26 @@ export function TabellenPage() {
     api.get<Struktur>(`/api/admin/tabellen/${encodeURIComponent(schema)}/${encodeURIComponent(tabelle)}`)
       .then((s) => { setStruktur(s); setSel(gemerkt(wahl) ?? LEER); }).catch((e) => setError(e.message));
   }, [wahl]);
+  useEffect(() => {
+    if (!oeffnen || oeffnen.laufen || !struktur || `${struktur.schema}.${struktur.tabelle}` !== oeffnen.name) return;
+    setSel({ ...LEER, filter: oeffnen.filter }); setOeffnen({ ...oeffnen, laufen: true });
+  }, [struktur, oeffnen]);
+  useEffect(() => {
+    if (!oeffnen?.laufen) return;
+    setOeffnen(null); void ausfuehren();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [oeffnen, sel]);
 
   // Ändern einzelner Werte (core.tabellen:edit): nur ungruppiert, mit Schlüssel der Zeile und für die vom Server freigegebenen Spalten
   const aenderbareSpalten = struktur?.aenderbar ?? [];
   const detailSchluessel = detailIdx !== null ? erg?.schluessel?.[detailIdx] ?? null : null;
+  /** erste Schlüsselspalte des geöffneten Eintrags als Startwert der Beziehungsgrafik (nur ungeschützt und im Ergebnis enthalten) */
+  const detailPk = (() => {
+    const pk = struktur?.spalten.find((s) => s.schluessel === 1 && !s.schutz);
+    const i = pk && erg ? erg.spalten.findIndex((s) => s.name === pk.name) : -1;
+    const w = i >= 0 && detail ? detail[i] : null;
+    return pk && w !== null ? { spalte: pk.name, wert: w } : null;
+  })();
   /** Wert einer Spalte vormerken; entspricht er wieder dem bisherigen, entfällt die Änderung */
   function setze1(spalte: string, neu: string | null, alt: string | null) {
     const n = { ...(bearbeiten ?? {}) };
@@ -309,7 +329,7 @@ export function TabellenPage() {
 
       {wahl && struktur && (
         <>
-          <Section title="Selektion" actions={<>
+          {ansicht !== 'BEZIEHUNGEN' && <Section title="Selektion" actions={<>
             <Button design="Emphasized" icon="media-play" loading={busy} onClick={() => ausfuehren()}>Ausführen</Button>
             <Button design="Transparent" icon="reset" onClick={() => { setSel(LEER); setErg(null); }}>Zurücksetzen</Button>
           </>}>
@@ -413,12 +433,13 @@ export function TabellenPage() {
                 </div>
               </div>
             </div>
-          </Section>
+          </Section>}
 
           <div className="portal-row" style={{ gap: '0.75rem', margin: '0.75rem 0 0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <SegmentedButton onSelectionChange={(e) => setAnsicht((e.detail.selectedItems[0] as HTMLElement).dataset.v as typeof ansicht)}>
               <SegmentedButtonItem data-v="DATEN" icon="table-view" selected={ansicht === 'DATEN'}>Daten</SegmentedButtonItem>
               <SegmentedButtonItem data-v="STRUKTUR" icon="tree" selected={ansicht === 'STRUKTUR'}>Struktur ({spalten.length})</SegmentedButtonItem>
+              <SegmentedButtonItem data-v="BEZIEHUNGEN" icon="org-chart" selected={ansicht === 'BEZIEHUNGEN'}>Beziehungen</SegmentedButtonItem>
             </SegmentedButton>
             {ansicht === 'DATEN' && erg && (
               <>
@@ -434,6 +455,15 @@ export function TabellenPage() {
             )}
           </div>
 
+          {ansicht === 'BEZIEHUNGEN' && (
+            <TabellenBeziehungen schema={struktur.schema} tabelle={struktur.tabelle} spalten={spalten} liste={liste.data ?? []} start={flussStart}
+                                 onTabelle={(n) => { setFlussStart(null); setWahl(n); }}
+                                 onSatz={(k) => {
+                                   setOeffnen({ name: `${k.schema}.${k.tabelle}`, filter: Object.entries(k.schluessel).map(([spalte, wert]) => ({ spalte, op: 'EQ' as Op, wert, bis: '' })) });
+                                   setFlussStart(null);
+                                   if (wahl === `${k.schema}.${k.tabelle}`) setStruktur((x) => (x ? { ...x } : x)); else setWahl(`${k.schema}.${k.tabelle}`);
+                                 }} />
+          )}
           {ansicht === 'STRUKTUR' && (
             <ResponsiveTable columns={strukturSpalten} data={spalten} filterable sortable visibleRows={Math.min(Math.max(spalten.length, 1), 25)} minRows={1} />
           )}
@@ -470,6 +500,8 @@ export function TabellenPage() {
                       {!bearbeiten && detailSchluessel && aenderbareSpalten.length > 0 && <Button icon="edit" onClick={() => { setBearbeiten({}); setAendernFehler(null); }}>Werte ändern</Button>}
                       {bearbeiten && <Button design="Emphasized" icon="save" loading={speichert} disabled={speichert || !Object.keys(bearbeiten).length} onClick={aendern}>Speichern</Button>}
                       {bearbeiten && <Button disabled={speichert} onClick={() => setBearbeiten(null)}>Abbrechen</Button>}
+                      {!bearbeiten && detailPk && <Button icon="org-chart" tooltip="Verknüpfte Einträge als Grafik"
+                                                          onClick={() => { setFlussStart({ ...detailPk, nr: Date.now() }); setAnsicht('BEZIEHUNGEN'); setDetail(null); }}>Beziehungen</Button>}
                       {!bearbeiten && <Button design="Emphasized" onClick={() => setDetail(null)}>Schließen</Button>}
                     </>} />}>
               {aendernFehler && <MessageStrip design="Negative" onClose={() => setAendernFehler(null)} style={{ marginBottom: '0.5rem' }}>{aendernFehler}</MessageStrip>}
