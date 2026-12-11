@@ -21,3 +21,11 @@ Tests `server/test/tco_auswertungen_logik.test.ts` (Designer-Regeln, ohne Datenb
 zeigt den ganzen Pfad („Hallenrechnungen › Mitglieder › Geschlecht“). Bis zu 3 Ebenen; verwendete Pfade bleiben aufgeklappt. Verknüpfungen
 kommen aus Fremdschlüsseln, im Code hinterlegten Verknüpfungen und den fachlichen Schlüsseln der Tabellenansicht (adrnr, konto, rgnr_txt …),
 diese nur bei eindeutigem Ziel. Konzept und weitere Stufen: [Auswertungen über verknüpfte Tabellen](auswertungen-verknuepfte-tabellen.md).
+
+**Hallenstunden je Preisklasse (#656, Stufe 1b):** Datenquelle `halle_preisteile` (freigegeben, Leserecht `tco.halle:display`). Jede
+Hallenbuchung (Einzel und Abo, ohne Stornos und entfallene Sommer-Abos) ist in ihre Preisklassen zerlegt – mit derselben Preislogik wie die
+Hallenrechnung (`halle/preis.ts`): 16:00–17:30 ergibt 1 h *Tagespreis* und 0,5 h *Abendpreis*. Felder: Preisklasse, Art (Einzel/Abo), Stunden,
+Stundenpreis, Betrag, Kunde (EP3), Wochentag, Saison; abgerechnete Buchungen kennen Hallenrechnung und **Mitglied** (über `adrnr` verknüpft –
+z. B. Gruppe *Mitglied › Geschlecht*). Offene, noch nicht abgerechnete Buchungen haben nur den EP3-Kunden. Aufgebaut vom Job
+**Hallenstunden je Preisklasse aktualisieren** (`tco.halle.preisteile`, täglich 04:30, *Jetzt ausführen* mit `tco.halle:edit`; Code
+`halle/preisteile.ts`); er ändert keine Buchungen und Rechnungen.

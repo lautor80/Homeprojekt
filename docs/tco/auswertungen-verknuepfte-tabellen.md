@@ -1,6 +1,6 @@
 # Auswertungen über verknüpfte Tabellen (Konzept, Issue #656)
 
-**Stand:** Vorschlag vom 11.12.2026; Torsten hat alle Stufen 1 bis 5 beauftragt. Umgesetzt: Stufe 1. Klickbares Mockup: Projektablage `Konzepte/auswertungen-656/mockup.html`
+**Stand:** Vorschlag vom 11.12.2026; Torsten hat alle Stufen 1 bis 5 beauftragt. Umgesetzt: Stufe 1, 1b. Klickbares Mockup: Projektablage `Konzepte/auswertungen-656/mockup.html`
 (Reiter *Auswertung bauen*, *Datenmodell ansehen*, *Rechte und Freigaben*, *Vorschlag und Alternativen*).
 
 ## Wunsch

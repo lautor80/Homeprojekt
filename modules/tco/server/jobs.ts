@@ -377,6 +377,23 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.halle.preisteile',
+    text: 'Hallenstunden je Preisklasse aktualisieren',
+    beschreibung: 'Zerlegt alle Hallenbuchungen (Einzel und Abo) in ihre Preisklassen – mit derselben Preislogik wie die Hallenrechnung – '
+      + 'und ergänzt Rechnung und Mitglied abgerechneter Buchungen. Datenquelle „Hallenstunden je Preisklasse“ der Auswertungen (#656). '
+      + 'Ändert keine Buchungen und keine Rechnungen.',
+    bereich: 'Finanzen → Hallenabrechnung',
+    standardPlan: { art: 'taeglich', uhrzeit: '04:30', wochentage: [] },
+    recht: 'tco.halle:edit',
+    ausfuehren: async (ctx) => {
+      const { preisteileAufbauen } = await import('./halle/preisteile.js');
+      const { sql } = await db();
+      const r = await sql.begin((tx) => preisteileAufbauen(tx as never));
+      if (r.ohnePreis) ctx.log(`${n(r.ohnePreis, 'Buchung', 'Buchungen')} ohne gültigen Hallenpreis übersprungen`, 'warnung');
+      return `${n(r.buchungen, 'Buchung', 'Buchungen')} in ${n(r.teile, 'Preisteil', 'Preisteile')} zerlegt.`;
+    },
+  },
+  {
     id: 'tco.halle.autozuordnung',
     text: 'Hallenbuchungen automatisch zuordnen',
     beschreibung: 'Ordnet alle erlaubten offenen Hallenbuchungen den Rechnungen zu – wie „Automatisch zuordnen“ in der Hallenabrechnung mit der '

@@ -102,6 +102,18 @@ export const BEKANNT: Record<string, QuelleVorgabe> = {
     verknuepfungen: [{ feld: 'adrnr', tabelle: 'mitglieder', ziel: 'adrnr' }],
   },
   rgkopf: { name: 'Hallenrechnungen', leserecht: 'tco.halle:display' },
+  halle_preisteile: {
+    name: 'Hallenstunden je Preisklasse', beschreibung: 'Hallenbuchungen zerlegt nach Preisklasse (Job „Hallenstunden je Preisklasse aktualisieren“)',
+    leserecht: 'tco.halle:display', person: 'kunde', zeitfeld: 'datum',
+    feldtexte: {
+      bid: 'Buchungs-ID', datum: 'Datum', teil: 'Teil', art: 'Art (Einzel/Abo)', prod_key: 'Preisschlüssel', preisklasse: 'Preisklasse', von: 'Von', bis: 'Bis',
+      stunden: 'Stunden', stundenpreis: 'Stundenpreis', betrag: 'Betrag', kunde: 'Kunde (EP3)', rgnr_txt: 'Hallenrechnung', adrnr: 'Mitglied (Rechnung)',
+    },
+    virtuell: [
+      { name: 'wochentag', typ: 'TEXT', text: 'Wochentag', sql: "(extract(isodow from $A.\"datum\")::int || ' ' || (array['Mo','Di','Mi','Do','Fr','Sa','So'])[extract(isodow from $A.\"datum\")::int])" },
+      { name: 'saison', typ: 'TEXT', text: 'Saison (Winter ab Oktober)', sql: "(case when extract(month from $A.\"datum\") >= 10 then extract(year from $A.\"datum\")::int || '/' || right((extract(year from $A.\"datum\")::int + 1)::text, 2) else (extract(year from $A.\"datum\")::int - 1) || '/' || right(extract(year from $A.\"datum\")::int::text, 2) end)" },
+    ],
+  },
 };
 
 /** Spalten, die nie freigegeben werden können (Bankdaten, Kennwörter, Schlüssel, Mandate) */
