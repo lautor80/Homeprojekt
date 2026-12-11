@@ -2,7 +2,7 @@
  * Eigene Werte: Prüfung der Eingaben (zod) – Definition, Freigabe einer Datenquelle.
  */
 import { z } from 'zod';
-import type { Definition } from './modell.js';
+import { MAX_VERBLEIB_JAHRE, type Definition } from './modell.js';
 
 const feldRef = z.string().trim().max(260).regex(/^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*){0,3}$/, 'Ungültiger Feldbezug');
 const id = (p: 'k' | 'b') => z.string().regex(p === 'k' ? /^k\d{1,3}$/ : /^b\d{1,3}$/, 'Ungültige Id');
@@ -27,11 +27,12 @@ export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.
   kennzahlen: z.array(z.object({
     id: id('k'),
     name: text(80).min(1, 'Bitte jeder Kennzahl einen Namen geben'),
-    funktion: z.enum(['ANZAHL', 'SUMME', 'MITTEL', 'MIN', 'MAX', 'EINDEUTIG']),
+    funktion: z.enum(['ANZAHL', 'SUMME', 'MITTEL', 'MIN', 'MAX', 'EINDEUTIG', 'VERBLEIB']),
     feld: feldRef.nullish().or(z.literal('').transform(() => null)),
     filter: z.array(filter).max(10).default([]),
     ueber: ueberRef.nullish().or(z.literal('').transform(() => null)),
     innen: z.enum(['ANZAHL', 'SUMME', 'MITTEL', 'MIN', 'MAX', 'EINDEUTIG']).nullish(),
+    jahre: z.coerce.number().int().min(0).max(MAX_VERBLEIB_JAHRE).nullish(),
     einheit: text(12).default(''),
     stellen: z.coerce.number().int().min(0).max(4).default(0),
   })).min(1, 'Mindestens eine Kennzahl').max(12),

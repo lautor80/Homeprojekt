@@ -9,7 +9,7 @@
  *   - Operatoren, Funktionen und Zeiteinheiten aus festen Listen; berechnete Spalten sind fest im Code (quellen.ts).
  * Ausgeführt wird in rechnen.ts in einer lesenden Transaktion mit Zeitlimit.
  */
-import { FUNKTION_TEXT as FUNKTION_NAME, MAX_EBENEN, MAX_GRUPPEN, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
+import { FUNKTION_TEXT as FUNKTION_NAME, MAX_EBENEN, MAX_GRUPPEN, MAX_VERBLEIB_JAHRE, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
 import { zahlLesen as zahl } from '../../../../server/src/zahlen.js';
 
 export class AbfrageFehler extends Error {}
@@ -288,6 +288,36 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
   }
   for (const f of d.filter) wo.push(bedingung(f));
 
+  // ---------------------------------------------------------------- Verbleib (Kohorte, #656 Stufe 5)
+  /**
+   * Anteil in % der Personen (bzw. Zeilen) einer Gruppe nach Zeit (Jahrgang), die k.jahre nach ihrem Beginn noch dabei sind.
+   * Beginn = Datumsfeld der Gruppierung, Ende = k.feld (leer = noch dabei). Nenner: alle, deren Jahrestag schon erreicht ist;
+   * Zähler: davon die, deren Ende leer ist oder nicht vor dem Jahrestag liegt und die die Bedingungen der Kennzahl erfüllen.
+   */
+  function verbleib(k: Definition['kennzahlen'][number]): string {
+    if (d.gruppierung.art !== 'ZEIT' || bestand) throw new AbfrageFehler(`„${k.name}“: Verbleib braucht eine Gruppierung nach Zeit (z. B. Eintrittsjahr) ohne Stichtag.`);
+    const n = Number(k.jahre);
+    if (!Number.isInteger(n) || n < 0 || n > MAX_VERBLEIB_JAHRE) throw new AbfrageFehler(`„${k.name}“: Jahre als ganze Zahl von 0 bis ${MAX_VERBLEIB_JAHRE} angeben.`);
+    const sRef = d.gruppierung.feld || d.zeitraum.feld || q!.zeitfeld;
+    if (!sRef) throw new AbfrageFehler(`„${k.name}“: Für den Verbleib bitte ein Datumsfeld für den Beginn wählen.`);
+    const s = feld(sRef);
+    if (!k.feld) throw new AbfrageFehler(`„${k.name}“: Für den Verbleib bitte das Feld für das Ende wählen (z. B. Austritt).`);
+    const e = feld(k.feld);
+    if (s.typ !== 'DATUM' || e.typ !== 'DATUM') throw new AbfrageFehler(`„${k.name}“: Beginn und Ende müssen Datumsfelder sein.`);
+    const tag = `(${s.sql} + ${p(n, 'int')} * interval '1 year')::date`;
+    const messbar = `${s.sql} is not null and ${tag} <= ${heuteSql()}`;
+    const bleibt = [`(${e.sql} is null or ${e.sql} >= ${tag})`, ...k.filter.map(bedingung)].join(' and ');
+    const wer = personSql() ?? '*';
+    const zaehl = (w: string) => `count(${wer === '*' ? '*' : `distinct ${wer}`}) filter (where ${w})`;
+    return `100.0 * ${zaehl(`${messbar} and ${bleibt}`)} / nullif(${zaehl(messbar)}, 0)`;
+  }
+  /** Personenspalte der Start-Quelle oder der ersten personenbezogenen verknüpften Tabelle (wie die Mindestgruppe) */
+  const personSql = (): string | null => {
+    if (q.person) return `t.${ident(q.person)}`;
+    for (const j of joins.values()) if (j.quelle.person) return `${j.alias}.${ident(j.quelle.person)}`;
+    return null;
+  };
+
   // ---------------------------------------------------------------- Kennzahlen
   const aggs: string[] = [];
   for (const k of d.kennzahlen) {
@@ -316,6 +346,7 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
       aggs.push(`(${a})::float8 as ${ident(`w_${k.id}`)}`);
       continue;
     }
+    if (k.funktion === 'VERBLEIB') { aggs.push(`(${verbleib(k)})::float8 as ${ident(`w_${k.id}`)}`); continue; }
     const f = k.feld ? feld(k.feld) : null;
     const fil = k.filter.length ? ` filter (where ${k.filter.map(bedingung).join(' and ')})` : '';
     const zahl = () => { if (!f || f.typ !== 'ZAHL') throw new AbfrageFehler(`„${k.name}“: ${k.funktion === 'SUMME' ? 'Summe' : k.funktion === 'MITTEL' ? 'Mittelwert' : 'Minimum/Maximum'} braucht ein Zahlenfeld.`); return f.sql; };

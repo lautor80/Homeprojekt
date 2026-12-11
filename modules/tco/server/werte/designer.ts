@@ -179,6 +179,27 @@ const grund = (q: QuelleKurz): Definition => ({
   ausgabe: { art: 'KACHEL', diagramm: 'SAEULEN', reihen: [], linien: [], anteil: false, summe: true, ampel: [] },
 });
 
+/** Jahre der Vorlage „Verbleib je Jahrgang“ */
+export const VERBLEIB_JAHRE = [1, 2, 3, 5, 7, 10];
+
+/**
+ * Verbleib je Jahrgang (#656, Stufe 5): Zeilen = Jahr des Beginns, Spalten = Größe des Jahrgangs und Anteil „noch dabei“ nach
+ * 1, 2, 3, 5, 7, 10 Jahren. beginn/ende = Datumsfelder (auch über Verknüpfungen, z. B. Schnupperer: eingang / adrnr.austritt).
+ */
+export function verbleibDefinition(q: QuelleKurz, beginn: string, ende: string, jahre = VERBLEIB_JAHRE): Definition {
+  const g = grund(q);
+  return {
+    ...g,
+    kennzahlen: [
+      { id: 'k1', name: 'Jahrgang', funktion: 'ANZAHL', feld: null, filter: [], einheit: '', stellen: 0 },
+      ...jahre.map((j, i) => ({ id: `k${i + 2}`, name: `nach ${j} Jahr${j === 1 ? '' : 'en'}`, funktion: 'VERBLEIB' as const, feld: ende, jahre: j, filter: [], einheit: '%', stellen: 0 })),
+    ],
+    zeitraum: { art: 'ALLE', feld: null, bisFeld: null, stichtag: 'JAHRESENDE', datum: null },
+    gruppierung: { art: 'ZEIT', feld: beginn, einheit: 'JAHR' },
+    ausgabe: { ...g.ausgabe, art: 'TABELLE', summe: true },
+  };
+}
+
 /** Felder, nach denen man typischerweise gruppiert (Text/Ja-Nein; bekannte Namen zuerst) */
 const MERKMAL = /geschlecht|art|kategorie|gruppe|status|platz|konto|rubrik|typ|klasse/i;
 
@@ -205,6 +226,7 @@ export function haeufigeFragen(q: QuelleKurz): Frage[] {
       });
     }
   }
+  if (q.zeitfeld && q.bisfeld) out.push({ titel: 'Wie lange bleiben sie? (Verbleib je Jahrgang)', definition: verbleibDefinition(q, q.zeitfeld, q.bisfeld) });
   const merkmal = [...q.felder.filter((f) => f.typ !== 'ZAHL' && f.typ !== 'DATUM')].sort((a, b) => Number(MERKMAL.test(b.name)) - Number(MERKMAL.test(a.name)))[0];
   if (merkmal) {
     out.push({

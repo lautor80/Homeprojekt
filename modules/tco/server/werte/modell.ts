@@ -5,7 +5,9 @@
 
 /** Feldtyp aus Sicht der Berechnung */
 export type FeldTyp = 'ZAHL' | 'DATUM' | 'TEXT' | 'JANEIN';
-export type Funktion = 'ANZAHL' | 'SUMME' | 'MITTEL' | 'MIN' | 'MAX' | 'EINDEUTIG';
+export type Funktion = 'ANZAHL' | 'SUMME' | 'MITTEL' | 'MIN' | 'MAX' | 'EINDEUTIG' | 'VERBLEIB';
+/** Verbleib (#656, Stufe 5): höchstens so viele Jahre nach dem Beginn */
+export const MAX_VERBLEIB_JAHRE = 30;
 export type Operator = '=' | '<>' | '<' | '<=' | '>' | '>=' | 'ENTHAELT' | 'BEGINNT' | 'LEER' | 'NICHT_LEER' | 'LISTE' | 'RELATIV' | 'HAT' | 'HAT_NICHT';
 export type Einheit = 'TAG' | 'MONAT' | 'JAHR';
 export type ZeitEinheit = 'MONAT' | 'QUARTAL' | 'JAHR';
@@ -13,7 +15,7 @@ export type DiagrammArt = 'LINIE' | 'SAEULEN' | 'KOMBI';
 export type AusgabeArt = 'KACHEL' | 'DIAGRAMM' | 'TABELLE';
 
 export const FUNKTION_TEXT: Record<Funktion, string> = {
-  ANZAHL: 'Anzahl', SUMME: 'Summe', MITTEL: 'Mittelwert', MIN: 'Minimum', MAX: 'Maximum', EINDEUTIG: 'Anzahl eindeutig',
+  ANZAHL: 'Anzahl', SUMME: 'Summe', MITTEL: 'Mittelwert', MIN: 'Minimum', MAX: 'Maximum', EINDEUTIG: 'Anzahl eindeutig', VERBLEIB: 'Verbleib',
 };
 export const OPERATOR_TEXT: Record<Operator, string> = {
   '=': 'gleich', '<>': 'ungleich', '<': 'kleiner', '<=': 'kleiner gleich', '>': 'größer', '>=': 'größer gleich', ENTHAELT: 'enthält',
@@ -38,7 +40,16 @@ export interface Filter { feld: FeldRef; op: Operator; wert: string; einheit?: E
  * Datenquelle (z. B. Summe Betrag der Verkäufe je Mitglied), funktion = Zusammenfassung über die Gruppe (Summe, Mittelwert …);
  * feld und filter beziehen sich dann auf die Tabelle „hat viele“.
  */
-export interface Kennzahl { id: string; name: string; funktion: Funktion; feld?: FeldRef | null; filter: Filter[]; einheit: string; stellen: number; ueber?: string | null; innen?: Funktion | null }
+export interface Kennzahl {
+  id: string; name: string; funktion: Funktion; feld?: FeldRef | null; filter: Filter[]; einheit: string; stellen: number; ueber?: string | null; innen?: Funktion | null;
+  /**
+   * Verbleib (Kohorte, #656 Stufe 5, funktion VERBLEIB): Anteil in % der Personen eines Jahrgangs, die `jahre` Jahre nach ihrem Beginn
+   * (Datumsfeld der Gruppierung nach Zeit) noch dabei sind – d. h. `feld` (Ende, z. B. Austritt) ist leer oder liegt danach.
+   * `filter` gilt nur für „noch dabei“ (z. B. Mitglied geworden), nicht für den Jahrgang. Jahrgänge, deren Jahrestag noch
+   * nicht erreicht ist, zählen nicht mit (kein Wert statt 100 %).
+   */
+  jahre?: number | null;
+}
 export interface Berechnet { id: string; name: string; formel: string; einheit: string; stellen: number }
 export interface Zeitraum {
   /** ALLE ohne Einschränkung; JAHR = Jahr der Sitzung bzw. übergebenes Jahr; LETZTE12 = die letzten 12 Monate bis heute; STICHTAG = Bestand an einem Tag */
