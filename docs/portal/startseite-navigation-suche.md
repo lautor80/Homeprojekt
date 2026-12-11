@@ -1,0 +1,70 @@
+# Startseite, Navigation und Suche (#646)
+
+Stand 11.12.2026. Ziel: Mitglieder und Vorstand finden alles von der Startseite aus, auf dem Handy ohne Seitenleiste.
+
+## Begrüßung „Hallo Vorname“
+
+Der Vorname kommt vom Server (`/api/auth/me`, `user.vorname`):
+
+1. aus dem zugeordneten Mitglied bzw. Hallenkunden (Modul `vorname`),
+2. sonst aus dem Anzeigenamen (`server/src/lib/name.ts`): „Laub, Torsten“ → Torsten, „Torsten Laub“ → Torsten,
+   „Dr. Mia Matchball (Jugend)“ → Mia.
+
+## Persönliche Einstellungen je Benutzer
+
+Tabelle `core.benutzer_einstellungen` (Migration 030), gilt auf allen Geräten. Erlaubte Schlüssel stehen mit Schema und
+Vorgabe in `server/src/lib/benutzerEinstellungen.ts` – unbekannte Schlüssel oder Werte lehnt der Server ab.
+
+- Lesen: mit `/api/auth/me` (`einstellungen`), in der Oberfläche `einstellung()` / `useEinstellung()` aus `web/src/benutzerEinstellungen.ts`
+- Schreiben: `PUT /api/auth/einstellungen/:schluessel` mit `{ wert }`, in der Oberfläche `einstellungSetzen()`
+
+Neue Einstellung: Schlüssel in beiden Dateien ergänzen (Server: Schema und Vorgabe, Oberfläche: Typ und Vorgabe).
+
+| Schlüssel | Werte | Zweck |
+|---|---|---|
+| `navigation` | `auto` (Vorgabe), `kacheln`, `leiste` | Navigation über Kacheln oder Seitenleiste |
+| `arbeitsvorrat.gesehen` | Liste von Schlüsseln oder `null` | bekannte Einträge für den Hinweis „n neu“ am Menüeintrag „Start“ |
+
+## Navigation: Kacheln oder Seitenleiste
+
+Benutzermenü (Avatar) → **Navigation**:
+
+- **Automatisch** (Vorgabe): Handy und Tablet bis 900 px nur Kacheln, am Rechner mit Seitenleiste
+- **Immer Kacheln**: auch am Rechner ohne Seitenleiste
+- **Immer Seitenleiste**: wie bisher, auf dem Handy eingeklappt
+
+Ohne Seitenleiste steht in der Kopfzeile der Knopf **Start** (Haus, mit der Zahl neuer Einträge im Arbeitsvorrat), das Logo
+führt ebenfalls zur Startseite. Das Menüsymbol öffnet die Seitenleiste bei Bedarf kurz, nach der Auswahl ist sie wieder weg.
+
+## Gelesen bleibt gelesen
+
+„gelesen“ im Arbeitsvorrat wird je Benutzer gespeichert (`core.arbeitsvorrat_gelesen`) mit einer Prüfsumme des Inhalts:
+Ändert sich der Eintrag, erscheint er wieder. Einträge, deren Text sich jeden Tag von selbst ändert (Hochrechnungen,
+`datum: heute`), geben mit `Aufgabe.stand` an, was wirklich als Änderung zählt – z. B. Budget überschritten: Jahr und Plan,
+Zähler-Jahresziel: Jahr, Ziel und letzte Ablesung, offene Miete: offener Betrag.
+
+Ein Prüftest (`server/test/startseite_name.test.ts`) verlangt `stand` an jedem Eintrag mit `datum: heute`.
+
+Der Hinweis „n neu“ am Menüeintrag „Start“ merkt sich die bekannten Einträge ebenfalls auf dem Server (Einstellung
+`arbeitsvorrat.gesehen`), nicht mehr im Browser – auf dem zweiten Gerät ist also nichts „neu“, was man schon gesehen hat.
+
+## Suche auf der Startseite
+
+Ein Suchfeld unter der Begrüßung. Ab zwei Zeichen, Enter öffnet den ersten Treffer, Esc leert das Feld.
+
+| Was | Woher | Wer sieht es |
+|---|---|---|
+| Apps (Name, Bereich) | Menü des Benutzers, im Browser | wer die App im Menü hat |
+| Erklärvideos und Anleitungen, Vereinsdokumente | Hilfe, im Browser | wie in „Hilfe und Videos“ |
+| Mitglieder (Name, Nummer, Ort) | Modul tco | `tco.mitglieder:display` |
+| Vorstandssitzungen, Beschlüsse, Vorstandsthemen | Modul tco | `tco.vorstand:display` |
+| Schadensmeldungen | Modul tco | `tco.instandhaltung:display` |
+| Inventar | Modul tco | `tco.inventar:display` |
+| Sponsoren | Modul tco | `tco.sponsoren:display` |
+
+Fachobjekte liefern die Module über `ServerModule.suche(req, begriff)` (Kern: `server/src/lib/suche.ts`,
+`GET /api/suche?q=`); jede Quelle prüft das Leserecht ihrer App und liefert höchstens 8 Treffer. Gesucht wird „enthält“
+in Namen, Nummern und Titeln, kein Volltext in Paperless. Eine Quelle, die scheitert, nimmt den anderen nichts weg
+(„Nicht durchsucht: …“). Neue Quelle: im Modul `suche` ergänzen, mit `can(req, <Leserecht>)` davor.
+
+Tests: `server/test/startseite_suche.test.ts`, `server/test/benutzer_einstellungen.test.ts`, Browser `e2e/tests/startseite.spec.ts`.

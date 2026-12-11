@@ -41,8 +41,11 @@ export function StartSuche() {
 
   const lokal = useMemo((): Treffer[] => {
     if (klein.length < MIN || !hilfe) return [];
-    const apps = hilfe.apps.filter((a) => passt(a.text, klein) || passt(a.gruppe, klein)).slice(0, 8)
-      .map((a): Treffer => ({ key: `APP:${a.pfad}`, art: 'Apps', icon: 'action', titel: a.text, text: a.gruppe, pfad: a.pfad }));
+    // Name der App zuerst, danach Apps, deren Bereich passt (z. B. „Mitglieder“ → alle Apps im Bereich Mitglieder)
+    const imNamen = hilfe.apps.filter((a) => passt(a.text, klein));
+    const imBereich = hilfe.apps.filter((a) => !passt(a.text, klein) && passt(a.gruppe, klein));
+    const apps = [...imNamen, ...imBereich].slice(0, 8)
+      .map((a): Treffer => ({ key: `APP:${a.pfad}`, art: 'Apps', icon: a.icon ?? 'action', titel: a.text, text: a.gruppe, pfad: a.pfad }));
     const v = (l: HilfeVideo[], art: string, icon: string) => l.filter((x) => passt(x.titel, klein) || passt(x.beschreibung, klein)).slice(0, 8)
       .map((x): Treffer => ({ key: `${art}:${x.id}`, art, icon, titel: x.titel, text: x.beschreibung, video: x }));
     return [...apps, ...v(hilfe.videos, 'Hilfe und Videos', 'learning-assistant'), ...v(hilfe.dokumente, 'Vereinsdokumente', 'document-text')];

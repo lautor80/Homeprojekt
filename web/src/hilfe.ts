@@ -56,7 +56,7 @@ export interface Neuigkeit {
 /** PDF einer eigenen Neuigkeit (öffnet im PdfDialog) */
 export const neuigkeitPdfUrl = (id: number) => `/api/hilfe/neuigkeiten/${id}/pdf`;
 
-export interface AppEintrag { pfad: string; text: string; gruppe: string }
+export interface AppEintrag { pfad: string; text: string; gruppe: string; icon?: string }
 
 /** so lange gilt eine Neuigkeit als neu (Hinweis an der Glocke) */
 export const NEU_TAGE = 30;
@@ -66,7 +66,7 @@ export const pfadPasst = (app: string, seite: string): boolean => !!app && (seit
 /** Apps des Menüs mit Pfad (ohne Start), mit der Gruppe darüber – für Auswahl und Anzeige */
 export function appsAusNav(nav: NavEntry[], gruppe = ''): AppEintrag[] {
   return nav.flatMap((e) => [
-    ...(e.path && e.path !== '/' && !e.extern ? [{ pfad: e.path, text: e.text, gruppe }] : []),
+    ...(e.path && e.path !== '/' && !e.extern ? [{ pfad: e.path, text: e.text, gruppe, icon: e.icon }] : []),
     ...appsAusNav(e.children ?? [], e.children ? (gruppe ? `${gruppe} › ${e.text}` : e.text) : gruppe),
   ]);
 }
