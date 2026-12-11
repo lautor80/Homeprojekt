@@ -156,6 +156,19 @@ export const K = {
       datum: '{datum}', notiz: '', felder: { SAP: 'true' },
     },
   },
+  vsAnlage: {
+    id: 'vorstand.anlage', text: 'Anlage der Vorstands-App (Sitzung, TOP, Thema, Aufgabe)',
+    beschreibung: 'Dateien und Bilder, die an eine Sitzung, einen Tagesordnungspunkt, ein Thema oder eine Aufgabe gehängt werden (Hochladen, Hineinziehen, Strg+V). '
+      + 'Die Datei liegt danach nur in Paperless, das Portal speichert die Verknüpfung (Issue 639). Datum ist der Tag des Hochladens.',
+    platzhalter: [PH.datei, { name: 'bezug', text: 'woran die Anlage hängt', beispiel: 'VS 2026/06 Vorstandssitzung Juni – TOP „Flutlicht Platz 3“' },
+      { name: 'art', text: 'Sitzung, Tagesordnungspunkt, Thema oder Aufgabe', beispiel: 'Tagesordnungspunkt' },
+      { name: 'von', text: 'wer hochgeladen hat', beispiel: 'Max Muster' }, { name: 'datum', text: 'Tag des Hochladens', beispiel: '2026-12-11' },
+      PH.verein, PH.heute, PH_DOKID],
+    standard: {
+      titel: '{datei|ohneEndung}', korrespondent: '{verein}', dokumenttyp: 'Anhänge', speicherpfad: 'Vorstandsprotokolle',
+      datum: '{datum}', notiz: 'Anlage zu {bezug}, hochgeladen von {von} (Vereinsportal)', felder: { DOKID: '{dokid}' },
+    },
+  },
   schluesselAusgabe: {
     id: 'schluessel.ausgabe', text: 'Schlüsselausgabe (Hallenschlüssel)',
     beschreibung: 'Beleg zur Ausgabe eines Hallenschlüssels mit der Online-Quittung des Empfängers; nach der Quittung wird derselbe Beleg als neue Version abgelegt.',

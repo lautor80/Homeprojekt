@@ -18,6 +18,7 @@ import { datenLaden, diagrammDef, diagrammLaden, reihenStil, reihenTyp, tabelleD
 import { deckblattTexte } from './deckblatt.js';
 import { AUTO_TEXT, BEREICH_TYPEN, layoutVon, LAYOUTS, PERSONEN_MAX, ZEITSTRAHL_MAX, type FolieDaten, folieNormalisieren, zahlenJahr } from './layouts.js';
 import { folieEntfernen, folienPfade, lesen, ordnen, schreiben, type Diagramm } from './pptx.js';
+import { anlageInhalt, dateiAus } from '../vorstand/anlagen-ablage.js';
 import {
   festwerteAufloesen, folieEinsetzen, personenAusText, textZeilen, zeitstrahlAusText, type DiagrammDaten, type FolieVoransicht, type KachelDaten, type VorschauBereich,
 } from './folien-bau.js';
@@ -157,10 +158,11 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
       else if (auto === AUTO_TEXT.TERMIN) v.text = terminText(k);
       else if (auto) v.text = auto;
     } else if (b.typ === 'BILD' && b.anlage_id) {
-      const [a] = await db`select id, dateiname, mime, inhalt from tco.vs_anlagen where id = ${b.anlage_id} and sitzung_id = ${k.sitzung_id} and url is null`;
+      const [a] = await db`select id, dateiname, mime, inhalt, paperless_id from tco.vs_anlagen where id = ${b.anlage_id} and sitzung_id = ${k.sitzung_id} and url is null`;
       if (a && String(a.mime).startsWith('image/')) {
         v.bild = { anlage_id: Number(a.id), dateiname: a.dateiname as string, url: `/api/m/tco/vorstand/sitzungen/${k.sitzung_id}/anlagen/${a.id}` };
-        bilder.set(b.z, Buffer.from(a.inhalt as Uint8Array));
+        // Bild aus dem Portal oder aus Paperless (Issue 639)
+        try { bilder.set(b.z, await anlageInhalt(dateiAus(a))); } catch (e) { hinweise.push(`Bereich ${b.z}: ${(e as Error).message}`); }
       } else hinweise.push(`Bereich ${b.z}: Das Bild gibt es nicht (mehr) in den Anlagen der Sitzung.`);
     } else if (b.typ === 'AGENDA') {
       const tops = await db`select id, titel from tco.vs_tops where sitzung_id = ${k.sitzung_id} order by pos, id`;

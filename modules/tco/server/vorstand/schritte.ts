@@ -27,7 +27,7 @@ import {
 import { heute as tagHeute } from '../../../../server/src/datum.js';
 import { checklisteAnlegen, schrittAnlegen as clSchrittAnlegen } from '../checklisten/logik.js';
 
-export interface SchrittAnlage { id: number; dateiname: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null }
+export interface SchrittAnlage { id: number; dateiname: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; paperless_id: number | null; ablage_fehler: string | null }
 export interface Schritt {
   id: number; thema_id: number; thema_titel: string; pos: number; titel: string; beschreibung: string | null;
   art: SchrittArt; art_text: string; adrnr: string | null; verantwortlich: string; login: boolean;
@@ -130,10 +130,11 @@ function schrittAus(r: Record<string, unknown>, stichtag: string, anlagen: Schri
 async function schrittAnlagen(db: Db, ids: number[]): Promise<Map<number, SchrittAnlage[]>> {
   const m = new Map<number, SchrittAnlage[]>();
   if (!ids.length) return m;
-  for (const a of await db`select id, schritt_id, dateiname, groesse, url, erstellt_am, erstellt_von from tco.vs_themen_anlagen where schritt_id = any(${ids}) order by id`) {
+  for (const a of await db`select id, schritt_id, dateiname, groesse, url, erstellt_am, erstellt_von, paperless_id, ablage_fehler from tco.vs_themen_anlagen where schritt_id = any(${ids}) order by id`) {
     const k = Number(a.schritt_id);
     m.set(k, [...(m.get(k) ?? []), { id: Number(a.id), dateiname: a.dateiname as string, groesse: Number(a.groesse), url: (a.url as string) ?? null,
-      erstellt_am: zeit(a.erstellt_am)!, erstellt_von: (a.erstellt_von as string) ?? null }]);
+      erstellt_am: zeit(a.erstellt_am)!, erstellt_von: (a.erstellt_von as string) ?? null,
+      paperless_id: a.paperless_id == null ? null : Number(a.paperless_id), ablage_fehler: (a.ablage_fehler as string) ?? null }]);
   }
   return m;
 }

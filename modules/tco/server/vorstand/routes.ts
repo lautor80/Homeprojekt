@@ -11,6 +11,7 @@ import {
   topsOrdnen, vorstandEintragen, vorstandLesen,
 } from './logik.js';
 import { markdownLesen } from './markdown.js';
+import { ablageAnstossen, anlageSenden, dateiAus, DATEI_SPALTEN } from './anlagen-ablage.js';
 import { protokollPdf } from './pdf.js';
 import { anwesenheitLesen, anwesenheitSetzen, einchecken, erfassungSetzen, sitzungZumCode } from './anwesenheit.js';
 import { istGv, kennzahlenUebersicht, STATUS_TEXT, TEILNAHME_TEXT } from './regeln.js';
@@ -332,6 +333,7 @@ export async function vorstandRoutes(app: FastifyInstance) {
     await change(req, async (tx) => {
       for (const d of dateien) await anlageAnlegen(tx, id, { top_id: b.top_id ?? null, dateiname: d.name, mime: dateityp(d.name, null, d.inhalt), inhalt: d.inhalt }, wer(req));
     }, { action: 'VS_ANLAGE' });
+    ablageAnstossen();
     return { text: `${dateien.length} Anlage${dateien.length === 1 ? '' : 'n'} gesichert.` };
   });
 
@@ -345,11 +347,9 @@ export async function vorstandRoutes(app: FastifyInstance) {
 
   app.get('/vorstand/sitzungen/:id/anlagen/:aid', lesen, async (req, reply) => {
     const p = z.object({ id: nr, aid: nr }).parse(req.params);
-    const [a] = await DB`select dateiname, mime, inhalt, url from tco.vs_anlagen where id = ${p.aid} and sitzung_id = ${p.id}`;
+    const [a] = await DB.unsafe(`select ${DATEI_SPALTEN} from tco.vs_anlagen where id = $1 and sitzung_id = $2`, [p.aid, p.id]);
     if (!a) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
-    if (a.url) return reply.redirect(a.url as string);
-    const mime = a.mime === 'text/markdown' ? 'text/plain; charset=utf-8' : (a.mime as string);
-    return reply.type(mime).header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(a.dateiname as string)}`).send(Buffer.from(a.inhalt as Uint8Array));
+    return anlageSenden(reply, dateiAus(a));
   });
 
   app.delete('/vorstand/sitzungen/:id/anlagen/:aid', pflege, async (req) => {

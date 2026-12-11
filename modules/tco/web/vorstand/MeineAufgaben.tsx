@@ -9,6 +9,7 @@ import { BREITE, useKlein } from '@core/geraet';
 import { SCHRITT_STATE, VS, type Anmerkung, type Schritt } from './typen';
 import { TerminAnzeige } from './ThemaAufgaben';
 import { AufgabeDialog, AufgabePanel, AufgabeZaehler } from './AufgabeDetail';
+import { AnlageZiel, ANLAGEN_URL } from './AnlageAblage';
 import './vorstand.css';
 
 /**
@@ -57,13 +58,16 @@ export function MeineAufgaben() {
       <div className="portal-vs__aliste" role="list">
         {sichtbar.filter((s) => s.thema_id === t.id).map((s) => {
           const l = letzte(t, s.id);
+          // Dateien auf die Aufgabe ziehen: Datei zur Aufgabe (Issue 639), solange sie offen ist
           return (
-            <div key={s.id} role="listitem" tabIndex={0} className={`portal-vs__azeile${s.id === gewaehlt ? ' portal-vs__azeile--aktiv' : ''}${offen(s) ? '' : ' portal-vs__schritt--zu'}`}
+            <AnlageZiel key={s.id} titel={`Aufgabe „${s.titel}“`} url={ANLAGEN_URL.meineAufgabe(s.id)} aus={!offen(s)} onFertig={laden}>
+            <div role="listitem" tabIndex={0} className={`portal-vs__azeile${s.id === gewaehlt ? ' portal-vs__azeile--aktiv' : ''}${offen(s) ? '' : ' portal-vs__schritt--zu'}`}
                  onClick={() => waehlen(s.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); waehlen(s.id); } }}>
               <span className="portal-vs__azeile-kopf"><b>{s.titel}</b><ObjectStatus state={SCHRITT_STATE[s.status]} inverted>{s.status_text}</ObjectStatus></span>
               <span className="portal-vs__azeile-info"><TerminAnzeige s={s} /><AufgabeZaehler s={s} />{s.betreuer && <span className="portal-muted">Ansprechpartner: {s.betreuer}</span>}</span>
               {l && <span className="portal-vs__azeile-letzte">{l.erstellt_von}: {l.text}</span>}
             </div>
+            </AnlageZiel>
           );
         })}
       </div>

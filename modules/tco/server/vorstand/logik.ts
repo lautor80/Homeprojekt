@@ -136,7 +136,7 @@ export interface Top {
   kette: number; verlauf_vorher: VerlaufPunkt[]; verlauf_nachher: VerlaufPunkt[];
 }
 /** Datei oder Verknüpfung (url gesetzt, dann ist dateiname die Bezeichnung und groesse 0) */
-export interface Anlage { id: number; top_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null }
+export interface Anlage { id: number; top_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; paperless_id: number | null; ablage_fehler: string | null }
 export interface SitzungDetail extends Sitzung {
   teilnehmer: Teilnehmer[]; tops: Top[]; anlagen: Anlage[];
   /** anwesende Mitglieder laut Anwesenheitsliste (QR-Code oder von Hand eingetragen, siehe anwesenheit.ts) – Namen, alphabetisch */
@@ -241,9 +241,10 @@ export async function sitzungLesen(db: Db, id: number): Promise<SitzungDetail> {
     t.verantwortlich = verantwortlicheAnzeigen(t.verantwortlich, personen);
     for (const e of t.eintraege) e.verantwortlich = verantwortlicheAnzeigen(e.verantwortlich, personen);
   }
-  const anlagen = (await db`select id, top_id, dateiname, mime, groesse, url, erstellt_am, erstellt_von from tco.vs_anlagen where sitzung_id = ${id} order by id`)
+  const anlagen = (await db`select id, top_id, dateiname, mime, groesse, url, erstellt_am, erstellt_von, paperless_id, ablage_fehler from tco.vs_anlagen where sitzung_id = ${id} order by id`)
     .map((a) => ({ id: Number(a.id), top_id: a.top_id == null ? null : Number(a.top_id), dateiname: a.dateiname as string, mime: a.mime as string,
-      groesse: Number(a.groesse), url: (a.url as string) ?? null, erstellt_am: tagZeit(a.erstellt_am)!, erstellt_von: (a.erstellt_von as string) ?? null }));
+      groesse: Number(a.groesse), url: (a.url as string) ?? null, erstellt_am: tagZeit(a.erstellt_am)!, erstellt_von: (a.erstellt_von as string) ?? null,
+      paperless_id: a.paperless_id == null ? null : Number(a.paperless_id), ablage_fehler: (a.ablage_fehler as string) ?? null }));
   const anwesende = (await db`select coalesce(nullif(trim(concat_ws(' ', m.vorname, m.nachname)), ''), a.adrnr) as name
                                 from tco.vs_anwesenheit a left join tco.mitglieder m on m.adrnr = a.adrnr
                                where a.sitzung_id = ${id} order by lower(m.nachname), lower(m.vorname), a.adrnr`).map((a) => a.name as string);

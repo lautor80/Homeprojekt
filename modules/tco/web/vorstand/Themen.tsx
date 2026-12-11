@@ -14,6 +14,7 @@ import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { useAblageZiel } from '@core/ablage';
+import { AblageSymbol, AnlageZiel, ANLAGEN_URL } from './AnlageAblage';
 import { dat, dateiLesen, groesse } from '../util';
 import { PRIO_STATE, THEMA_STATE, VS, zeitraum, type SitzungDetail, type Thema, type ThemaDetail, type ThemenDaten } from './typen';
 import { AnmerkungenVerlauf, Fortschritt, SchritteListe } from './ThemaAufgaben';
@@ -67,7 +68,9 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
   useEffect(() => { laden(); }, [laden]);
 
   const spalten: AnalyticalTableColumnDefinition[] = [
+    // Dateien auf das Thema ziehen: Anlage des Themas (Issue 639)
     { Header: 'Thema', accessor: 'titel', minWidth: 260, Cell: ({ row }: Cell) => (
+      <AnlageZiel titel={`Thema „${row.original.titel}“`} url={ANLAGEN_URL.thema(row.original.id)} aus={(row.original as Thema).stand === 'ABGESCHLOSSEN'} onFertig={laden}>
       <span className="portal-vs__zelle2">
         <span>
           <Link onClick={() => setDialog(row.original.id)}>{row.original.titel}</Link>
@@ -77,7 +80,8 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
           )}
         </span>
         {row.original.beschreibung && <span className="portal-muted portal-vs__kurz">{(row.original.beschreibung as string).replace(/[*_~`#>[\]()]/g, '').slice(0, 140)}</span>}
-      </span>) },
+      </span>
+      </AnlageZiel>) },
     { Header: 'Priorität', accessor: 'prioritaet', width: 100, Cell: ({ row }: Cell) => <ObjectStatus state={PRIO_STATE[row.original.prioritaet]}>{row.original.prioritaet_text}</ObjectStatus> },
     { Header: 'Einreicher', accessor: 'einreicher', width: 160 },
     { Header: 'Zeitraum', accessor: 'bis', width: 170, Cell: ({ row }: Cell) => zeitraum(row.original.von, row.original.bis) },
@@ -294,6 +298,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
                 <span key={a.id} className="portal-vs__thema-anlage">
                   <Icon name={a.url ? 'chain-link' : 'attachment'} />
                   <Link href={a.url ?? `${VS}/themen/${t.id}/anlagen/${a.id}`} target="_blank">{a.dateiname}</Link>
+                  <AblageSymbol a={a} />
                   {!a.url && <span className="portal-muted">{groesse(a.groesse)}</span>}
                   {a.schritt_id && <span className="portal-muted">· zum Schritt „{t.schritte.find((s) => s.id === a.schritt_id)?.titel ?? a.schritt_id}“{a.erstellt_von ? ` von ${a.erstellt_von}` : ''}</span>}
                   {rw && <Button design="Transparent" icon="decline" tooltip="Anlage entfernen" disabled={busy} onClick={() => tun(() => api.del(`${VS}/themen/${t.id}/anlagen/${a.id}`))} />}
@@ -416,7 +421,8 @@ export function ThemenInSitzung({ s, rw, stand, onGeaendert }: { s: SitzungDetai
 
   if (!d) return null;
   const zeile = (t: Thema, vorschlag: boolean) => (
-    <div key={t.id} className={`portal-vs__parkthema${vorschlag ? ' portal-vs__parkthema--vorschlag' : ''}`}>
+    <AnlageZiel key={t.id} titel={`Thema „${t.titel}“`} url={ANLAGEN_URL.thema(t.id)} aus={!rw} onFertig={laden}>
+    <div className={`portal-vs__parkthema${vorschlag ? ' portal-vs__parkthema--vorschlag' : ''}`}>
       <span className="portal-vs__zelle2">
         <Link onClick={() => oeffnen(t.id)}>{t.titel}</Link>
         <span className="portal-muted">
@@ -428,6 +434,7 @@ export function ThemenInSitzung({ s, rw, stand, onGeaendert }: { s: SitzungDetai
       </span>
       {rw && <Button design={vorschlag ? 'Emphasized' : 'Transparent'} icon="add" disabled={busy} tooltip="als Tagesordnungspunkt übernehmen" onClick={() => zuordnen([t.id])}>Zuordnen</Button>}
     </div>
+    </AnlageZiel>
   );
   return (
     <Section title="Themenparkplatz" count={d.vorgeschlagen.length + d.weitere.length}

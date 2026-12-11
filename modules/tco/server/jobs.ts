@@ -255,6 +255,22 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.vorstand.anlagen_ablage',
+    text: 'Vorstands-Anlagen in Paperless ablegen',
+    beschreibung: 'Gibt Anlagen der Vorstands-App (Sitzung, Tagesordnungspunkt, Thema, Aufgabe), die noch im Portal liegen, an Paperless und '
+      + 'speichert nur die Verknüpfung (Issue 639). Neue Anlagen werden schon beim Hochladen abgelegt; der Lauf holt nach, was dabei nicht '
+      + 'klappte (Abstand wachsend bis 24 Stunden), und zieht bestehende Anlagen um. Von Hand: alle offenen sofort, ohne Wartezeit.',
+    bereich: 'Vorstand → Vorstandssitzungen',
+    standardPlan: { art: 'intervall', minuten: 15 },
+    recht: 'tco.vorstand:edit',
+    ausfuehren: async (ctx) => {
+      const { anlagenAblegen } = await import('./vorstand/anlagen-ablage.js');
+      const r = await anlagenAblegen({ alle: ctx.manuell, log: ctx.log });
+      if (!r.abgelegt && !r.fehler.length && !r.offen && !r.imPortal) return nichts(ctx, r.text);
+      return r.text;
+    },
+  },
+  {
     id: 'tco.jubilaeen.geburtstag',
     text: 'Geburtstagsglückwünsche per E-Mail',
     beschreibung: 'Gratuliert allen Mitgliedern, die heute Geburtstag haben, per E-Mail – wie „Allen heute gratulieren“ in Mitglieder → Geburtstage '

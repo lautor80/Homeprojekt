@@ -1,0 +1,195 @@
+/**
+ * Dateiablage Stufe 1 (Issue 639): Anlagen der Vorstands-App liegen in Paperless, das Portal speichert nur die Verknüpfung.
+ *
+ * Gilt für tco.vs_anlagen (Sitzung, Tagesordnungspunkt) und tco.vs_themen_anlagen (Thema, Aufgabe/Schritt).
+ *  - Hochladen bleibt schnell: die Datei wird wie bisher im Portal gesichert (inhalt) und gleich danach im Hintergrund
+ *    nach Paperless gegeben (ablageAnstossen). Mit der Dokumentnummer wird inhalt geleert.
+ *  - Ist Paperless nicht erreichbar oder verarbeitet es noch, bleibt die Datei vorübergehend im Portal; der Job
+ *    „tco.vorstand.anlagen_ablage“ versucht es erneut (Abstand wächst: 5, 10, 20 … Minuten, höchstens 24 Stunden). Derselbe
+ *    Job zieht bestehende Anlagen um. Der letzte Fehler steht an der Anlage (ablage_fehler).
+ *  - Dateitypen, die Paperless nicht annimmt (z. B. ZIP), bleiben mit Hinweis im Portal (ablage_versuch = BLEIBT).
+ *  - Dieselbe Datei an mehreren Stellen (Thema → TOP, wieder geparkt) wird nur einmal abgelegt: Suche über die Prüfsumme.
+ *  - Öffnen: das Portal reicht das Original aus Paperless durch – Vorstand, Helfer und „Meine Aufgaben“ brauchen keinen
+ *    Paperless-Zugang; die Rechteprüfung bleibt bei der jeweiligen Route.
+ *  - Löschen im Portal löst nur die Verknüpfung, das Dokument bleibt in Paperless.
+ *  - Ohne eingerichtetes Paperless bleibt alles wie bisher im Portal.
+ */
+import crypto from 'node:crypto';
+import type { FastifyReply } from 'fastify';
+import { BusinessError } from '../../../../server/src/errors.js';
+import { PaperlessError, type Paperless } from '../../../../server/src/lib/paperless.js';
+import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js';
+import { heute } from '../format.js';
+import { K } from '../paperless-kontexte.js';
+import { DB, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
+import { sitzungNr } from './regeln.js';
+
+export type AnlageTabelle = 'vs_anlagen' | 'vs_themen_anlagen';
+const TABELLEN: AnlageTabelle[] = ['vs_anlagen', 'vs_themen_anlagen'];
+/** ablage_versuch für Dateien, die im Portal bleiben (Dateityp) */
+export const BLEIBT = 99;
+
+/**
+ * Dateitypen, die Paperless-ngx annimmt: PDF, Bilder, Text; Office-Dateien und E-Mails über Tika (im Stack eingeschaltet).
+ * Alles andere (ZIP, Audio, Video, unbekannte Binärdateien) bleibt im Portal.
+ */
+export function paperlessNimmt(mime: string): boolean {
+  const m = mime.toLowerCase().split(';')[0].trim();
+  if (m === 'application/pdf' || m.startsWith('text/') || m === 'message/rfc822') return true;
+  if (/^image\/(png|jpe?g|gif|tiff|webp|bmp)$/.test(m)) return true;
+  return /^application\/(msword|rtf|vnd\.ms-(excel|powerpoint)|vnd\.openxmlformats-officedocument\.|vnd\.oasis\.opendocument\.)/.test(m);
+}
+
+/** Wartezeit bis zum nächsten Versuch: 5 Minuten, dann doppelt so lang, höchstens 24 Stunden */
+export const wartezeitMinuten = (versuch: number) => Math.min(5 * 2 ** Math.max(0, versuch - 1), 24 * 60);
+
+export interface AnlageDatei { dateiname: string; mime: string; inhalt: Uint8Array | null; paperless_id: number | null }
+
+/** Inhalt einer Anlage: noch im Portal oder als Original aus Paperless */
+export async function anlageInhalt(a: AnlageDatei, v?: Verein): Promise<Buffer> {
+  if (a.inhalt) return Buffer.from(a.inhalt);
+  if (!a.paperless_id) throw new BusinessError('Zu dieser Anlage gibt es keine Datei.', 404);
+  const ver = v ?? await vereinLesen();
+  if (!plAktiv(ver)) throw new BusinessError('Die Datei liegt in Paperless, Paperless ist aber nicht eingerichtet (Administration → Schnittstellen).');
+  try {
+    return (await paperless(ver).download(a.paperless_id, true)).data;
+  } catch (e) {
+    if (e instanceof PaperlessError && e.status === 404) throw new BusinessError(`„${a.dateiname}“ gibt es in Paperless nicht mehr (Dokument ${a.paperless_id}).`, 404);
+    throw new BusinessError(`„${a.dateiname}“ konnte nicht aus Paperless geladen werden: ${(e as Error).message}`, 502);
+  }
+}
+
+/** Anlage im Browser öffnen (gemeinsam für Sitzung, Thema und Meine Aufgaben – die Rechte prüft die Route) */
+export async function anlageSenden(reply: FastifyReply, a: AnlageDatei & { url?: string | null }) {
+  if (a.url) return reply.redirect(a.url);
+  const daten = await anlageInhalt(a);
+  const mime = a.mime === 'text/markdown' ? 'text/plain; charset=utf-8' : a.mime;
+  return reply.type(mime).header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(a.dateiname)}`).send(daten);
+}
+
+/** Spalten zum Lesen einer Anlagendatei (mit Verknüpfung) */
+export const DATEI_SPALTEN = 'dateiname, mime, inhalt, url, paperless_id';
+export const dateiAus = (r: Record<string, unknown>): AnlageDatei & { url: string | null } => ({
+  dateiname: r.dateiname as string, mime: r.mime as string, inhalt: (r.inhalt as Uint8Array | null) ?? null,
+  paperless_id: r.paperless_id == null ? null : Number(r.paperless_id), url: (r.url as string | null) ?? null,
+});
+
+/** Platzhalter für die Zuordnung: woran hängt die Anlage */
+async function werte(t: AnlageTabelle, id: number, v: Verein): Promise<Record<string, unknown> | null> {
+  const [r] = t === 'vs_anlagen'
+    ? await DB`select a.dateiname, a.erstellt_von, (a.erstellt_am at time zone 'Europe/Berlin')::date::text as datum,
+                      s.jahr, s.lfd, s.reihe, s.titel as sitzung, tp.titel as top
+                 from tco.vs_anlagen a join tco.vs_sitzungen s on s.id = a.sitzung_id left join tco.vs_tops tp on tp.id = a.top_id where a.id = ${id}`
+    : await DB`select a.dateiname, a.erstellt_von, (a.erstellt_am at time zone 'Europe/Berlin')::date::text as datum,
+                      th.titel as thema, sc.titel as schritt
+                 from tco.vs_themen_anlagen a join tco.vs_themen th on th.id = a.thema_id left join tco.vs_schritte sc on sc.id = a.schritt_id where a.id = ${id}`;
+  if (!r) return null;
+  let bezug: string, art: string;
+  if (t === 'vs_anlagen') {
+    bezug = `${sitzungNr(Number(r.jahr), Number(r.lfd), (r.reihe as string) ?? 'VS')} ${r.sitzung}${r.top ? ` – TOP „${r.top}“` : ''}`;
+    art = r.top ? 'Tagesordnungspunkt' : 'Sitzung';
+  } else {
+    bezug = `Thema „${r.thema}“${r.schritt ? `, Aufgabe „${r.schritt}“` : ''}`;
+    art = r.schritt ? 'Aufgabe' : 'Thema';
+  }
+  return { datei: r.dateiname, bezug, art, von: (r.erstellt_von as string) || 'unbekannt', datum: r.datum, verein: v.name, heute: heute() };
+}
+
+/** Dokumentnummer aus der Paperless-Meldung „… is a duplicate of … (#123)“ */
+const duplikatVon = (msg: string) => (/duplicate|duplikat/i.test(msg) ? Number(/#(\d+)/.exec(msg)?.[1]) || null : null);
+
+/** eine Anlage nach Paperless geben; Rückgabe: Dokumentnummer, null = Paperless verarbeitet noch */
+async function ablegenEine(pl: Paperless, t: AnlageTabelle, id: number, v: Verein): Promise<{ docId: number | null; warnungen: string[] }> {
+  const [a] = await DB.unsafe(`select dateiname, mime, inhalt from tco.${t} where id = $1 and paperless_id is null and inhalt is not null`, [id]);
+  if (!a) return { docId: null, warnungen: [] };
+  const inhalt = Buffer.from(a.inhalt as Uint8Array);
+  const md5 = crypto.createHash('md5').update(inhalt).digest('hex');
+  const schon = await pl.dokumentMitPruefsumme(md5).catch(() => null);
+  if (schon) return { docId: schon, warnungen: [] };
+  const w = await werte(t, id, v);
+  if (!w) return { docId: null, warnungen: [] };
+  try {
+    const r = await kontextAblegen(pl, K.vsAnlage, 'tco', w, inhalt, a.dateiname as string, { mime: a.mime as string, warteSekunden: 60 });
+    return { docId: r.id, warnungen: r.warnungen };
+  } catch (e) {
+    const dup = duplikatVon((e as Error).message);
+    if (dup && await pl.existiert(dup).catch(() => false)) return { docId: dup, warnungen: [] };
+    throw e;
+  }
+}
+
+export interface AblageLauf { abgelegt: number; fehler: string[]; imPortal: number; offen: number; text: string }
+
+/**
+ * Offene Anlagen nach Paperless geben. alle = auch die, deren Wartezeit noch läuft (von Hand: „Jetzt ausführen“).
+ * Läufe hintereinander (eine Kette je Prozess), damit Hochladen und Job dieselbe Datei nicht doppelt ablegen.
+ */
+async function lauf(o: { alle?: boolean; max?: number; log?: (t: string, stufe?: 'info' | 'warnung') => void }): Promise<AblageLauf> {
+  const v = await vereinLesen();
+  const erg: AblageLauf = { abgelegt: 0, fehler: [], imPortal: 0, offen: 0, text: '' };
+  if (!plAktiv(v)) { erg.text = 'Paperless ist nicht eingerichtet – Anlagen bleiben im Portal.'; return erg; }
+  const pl = paperless(v);
+  const max = o.max ?? 200;
+  for (const t of TABELLEN) {
+    const ids = await DB.unsafe(`select id, mime, dateiname from tco.${t}
+       where paperless_id is null and inhalt is not null and ablage_versuch < ${BLEIBT}
+         and ($1 or ablage_am is null or ablage_am < now() - make_interval(mins => least(5 * power(2, greatest(ablage_versuch - 1, 0)), 1440)::int))
+       order by id limit ${max}`, [!!o.alle]);
+    for (const r of ids) {
+      const id = Number(r.id);
+      if (!paperlessNimmt(r.mime as string)) {
+        await DB.unsafe(`update tco.${t} set ablage_versuch = ${BLEIBT}, ablage_am = now(), ablage_fehler = $2 where id = $1`,
+          [id, `Dateityp ${r.mime} nimmt Paperless nicht an – die Datei bleibt im Portal.`]);
+        erg.imPortal++;
+        o.log?.(`„${r.dateiname}“ bleibt im Portal (Dateityp ${r.mime}).`);
+        continue;
+      }
+      try {
+        const { docId, warnungen } = await ablegenEine(pl, t, id, v);
+        for (const w of warnungen) o.log?.(`„${r.dateiname}“: ${w}`, 'warnung');
+        if (docId) {
+          // inhalt erst mit bestätigter Dokumentnummer leeren
+          await DB.unsafe(`update tco.${t} set paperless_id = $2, inhalt = null, ablage_fehler = null, ablage_am = now(), ablage_versuch = ablage_versuch + 1
+                            where id = $1 and paperless_id is null`, [id, docId]);
+          erg.abgelegt++;
+          o.log?.(`„${r.dateiname}“ in Paperless abgelegt (Dokument ${docId}).`);
+        } else {
+          await DB.unsafe(`update tco.${t} set ablage_fehler = $2, ablage_am = now(), ablage_versuch = ablage_versuch + 1 where id = $1`,
+            [id, 'Paperless verarbeitet die Datei noch – sie wird beim nächsten Lauf verknüpft.']);
+          erg.offen++;
+        }
+      } catch (e) {
+        const msg = (e as Error).message.slice(0, 500);
+        await DB.unsafe(`update tco.${t} set ablage_fehler = $2, ablage_am = now(), ablage_versuch = ablage_versuch + 1 where id = $1`, [id, msg]);
+        erg.fehler.push(`„${r.dateiname}“: ${msg}`);
+        o.log?.(`„${r.dateiname}“: ${msg}`, 'warnung');
+      }
+    }
+  }
+  erg.text = [
+    erg.abgelegt ? `${erg.abgelegt} Anlage${erg.abgelegt === 1 ? '' : 'n'} in Paperless abgelegt.` : '',
+    erg.offen ? `${erg.offen} in Verarbeitung.` : '',
+    erg.imPortal ? `${erg.imPortal} bleibt im Portal (Dateityp).` : '',
+    erg.fehler.length ? `${erg.fehler.length} fehlgeschlagen, neuer Versuch folgt.` : '',
+  ].filter(Boolean).join(' ') || 'Keine offenen Anlagen.';
+  return erg;
+}
+
+let kette: Promise<unknown> = Promise.resolve();
+export function anlagenAblegen(o: Parameters<typeof lauf>[0] = {}): Promise<AblageLauf> {
+  const p = kette.then(() => lauf(o));
+  kette = p.catch(() => undefined);
+  return p;
+}
+
+/** nach dem Hochladen: im Hintergrund ablegen (Fehler stehen an der Anlage, der Job wiederholt) */
+export function ablageAnstossen(): void {
+  void anlagenAblegen({}).catch(() => undefined);
+}
+
+/** Stand der Ablage einer Anlage für die Oberfläche */
+export interface AblageStand { paperless_id: number | null; ablage_fehler: string | null }
+export const ABLAGE_SPALTEN = 'paperless_id, ablage_fehler';
+export const ablageAus = (r: Record<string, unknown>): AblageStand => ({
+  paperless_id: r.paperless_id == null ? null : Number(r.paperless_id), ablage_fehler: (r.ablage_fehler as string | null) ?? null,
+});

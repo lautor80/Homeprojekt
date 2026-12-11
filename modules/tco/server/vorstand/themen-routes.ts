@@ -9,6 +9,7 @@ import {
   themenLesen, themenZuordnen, themenZusammenfuehren, themaTrennen, topParken,
 } from './themen.js';
 import { heute } from '../format.js';
+import { ablageAnstossen, anlageSenden, dateiAus, DATEI_SPALTEN } from './anlagen-ablage.js';
 import { anmerkungenLesen, verlaufPruefen } from './anmerkungen.js';
 import { darfSchritte, mitLinks, mitZaehlern, schritteLesen } from './schritte.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
@@ -87,6 +88,7 @@ export async function themenRoutes(app: FastifyInstance) {
       }
       for (const d of b.dateien) await themaAnlageAnlegen(tx, id, datei(d), person(req), { schritt_id: b.schritt_id ?? null });
     }, { action: 'VS_THEMA' });
+    ablageAnstossen();
     return { text: `${b.dateien.length} Anlage${b.dateien.length === 1 ? '' : 'n'} gesichert.` };
   });
 
@@ -99,11 +101,9 @@ export async function themenRoutes(app: FastifyInstance) {
 
   app.get('/vorstand/themen/:id/anlagen/:aid', lesen, async (req, reply) => {
     const p = z.object({ id: nr, aid: nr }).parse(req.params);
-    const [a] = await DB`select dateiname, mime, inhalt, url from tco.vs_themen_anlagen where id = ${p.aid} and thema_id = ${p.id}`;
+    const [a] = await DB.unsafe(`select ${DATEI_SPALTEN} from tco.vs_themen_anlagen where id = $1 and thema_id = $2`, [p.aid, p.id]);
     if (!a) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
-    if (a.url) return reply.redirect(a.url as string);
-    const mime = a.mime === 'text/markdown' ? 'text/plain; charset=utf-8' : (a.mime as string);
-    return reply.type(mime).header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(a.dateiname as string)}`).send(Buffer.from(a.inhalt as Uint8Array));
+    return anlageSenden(reply, dateiAus(a));
   });
 
   app.delete('/vorstand/themen/:id/anlagen/:aid', lesen, async (req) => {
