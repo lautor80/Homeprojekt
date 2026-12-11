@@ -87,6 +87,13 @@ async function lesen(db: Db): Promise<Map<string, Quelle>> {
       spalten: sp, verknuepfungen: vk.filter((x) => jeTabelle.has(x.tabelle)), bekannt: !!b,
     });
   }
+  // „hat viele“: Umkehrung aller Verknüpfungen „gehört zu“ (nicht auf sich selbst)
+  for (const q of out.values()) {
+    for (const v of q.verknuepfungen) {
+      const z = out.get(v.tabelle);
+      if (z && z !== q) (z.kinder ??= []).push({ tabelle: q.tabelle, feld: v.feld, ziel: v.ziel, herkunft: v.herkunft });
+    }
+  }
   return out;
 }
 
