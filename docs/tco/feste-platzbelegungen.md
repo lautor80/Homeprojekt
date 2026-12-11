@@ -1,3 +1,20 @@
 # Feste Platzbelegungen
 
 Jugendtraining, **Schnuppertraining** (#11, Migration `049_platzbelegung_schnupper.sql`), Sperrzeiten, Veranstaltungen (Platzverwaltung → Training & Sperrzeiten, EP3-Events per Import) – im Kalender für alle sichtbar, blockieren Buchungen; Kalender zeigt nur an dem Tag freigegebene Plätze
+
+## Einmalige Belegungen (#672, 11.12.2026)
+
+- Liegen „Von“ und „Bis“ auf demselben Tag, blendet der Dialog die Wochentage aus. Der Server speichert dann immer den
+  Wochentag dieses Tages (`wochentageNormal` in `modules/tco/server/platz/belegungen.ts`). Vorher blieb die Vorgabe „Mo“
+  stehen: das Vereinsfrühstück am Sonntag, 31.01.2027, erschien weder in „Platz buchen“ noch in der Belegung und blockierte
+  keine Buchung. Migration `182_platzbelegung_einmalig_wochentag.sql` berichtigt bestehende Einträge; zusätzlich gilt eine
+  einmalige Belegung beim Lesen (`festeTermine`, Absage) an ihrem Tag, gleich welcher Wochentag gespeichert ist.
+- Ein Zeitraum, in dem keiner der gewählten Wochentage liegt (z. B. Sa–So mit „Mo“), wird abgelehnt – die Belegung hätte
+  keinen Termin.
+- Die Spalte „Tage“ zeigt auch bei einem einzelnen Tag den Wochentag, der Dialog „Einmalig am So, 31.01.2027“.
+
+## Fixierte Kopfzeile
+
+Die Tabelle „Training & Sperrzeiten“ zeigt so viele Zeilen, wie bis zum Fensterrand passen, und scrollt darüber hinaus in
+sich – die Spaltenüberschriften bleiben stehen. Dafür gibt es den gemeinsamen Baustein `useRestHoehe` / `zeilenImRest`
+(`web/src/components/restHoehe.ts`), den auch die Auftragsliste (Transport) nutzt. Für weitere lange Tabellen wiederverwenden.
