@@ -66,7 +66,7 @@ export const pfadPasst = (app: string, seite: string): boolean => !!app && (seit
 /** Apps des Menüs mit Pfad (ohne Start), mit der Gruppe darüber – für Auswahl und Anzeige */
 export function appsAusNav(nav: NavEntry[], gruppe = ''): AppEintrag[] {
   return nav.flatMap((e) => [
-    ...(e.path && e.path !== '/' && !e.extern ? [{ pfad: e.path, text: e.text, gruppe, icon: e.icon }] : []),
+    ...(e.path && e.path !== '/' && !e.extern ? [{ pfad: e.path, text: e.text, gruppe, ...(e.icon ? { icon: e.icon } : {}) }] : []),
     ...appsAusNav(e.children ?? [], e.children ? (gruppe ? `${gruppe} › ${e.text}` : e.text) : gruppe),
   ]);
 }

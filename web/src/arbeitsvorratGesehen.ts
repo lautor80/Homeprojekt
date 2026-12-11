@@ -17,7 +17,8 @@ export function gesehenMerken(keys: string[]) {
   const alt = gesehen();
   const neu = [...new Set(keys)].sort();
   if (alt && alt.length === neu.length && [...alt].sort().every((k, i) => k === neu[i])) return;
-  einstellungSetzen('arbeitsvorrat.gesehen', neu.slice(-5000)).catch(() => undefined); // offline: gilt bis zum Neuladen
+  // offline: gilt bis zum Neuladen – kein Hinweis an den Benutzer, der Stand wird beim nächsten Blick erneut gespeichert
+  einstellungSetzen('arbeitsvorrat.gesehen', neu.slice(-5000)).catch((e) => console.warn('Arbeitsvorrat: „gesehen“ nicht gespeichert', e));
 }
 
 /**
