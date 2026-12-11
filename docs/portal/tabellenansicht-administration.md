@@ -2,10 +2,19 @@
 
 Administration → System → **Tabellenansicht** (Berechtigung `core.tabellen:display`) zeigt alle Tabellen und Sichten der
 Schemas `core` und der aktiven Module – wie SE16; Löschen nur mit eigener Berechtigung und Papierkorb (siehe unten).
-Die Übersicht ist ein **Baum nach Schema** (je Schema Anzahl Tabellen, Zeilen und Größe; Klick klappt auf, bei einer Suche sind
-alle Schemas mit Treffern aufgeklappt); der Umschalter *Liste* zeigt die bisherige flache Tabelle mit Filtern und Gruppierung.
+Die Übersicht ist ein **Baum Schema → Bereich → App → Tabelle** (#641; Umschalter *Nach Bereich*). Bereich und App heißen wie in
+der Rollenpflege (z. B. *tco → Finanzen → Haushaltsplan → hh_plan*), so findet man eine Tabelle dort, wo man auch ihre Rechte vergibt.
+Jeder Knoten zeigt Anzahl Tabellen, Zeilen und Größe darunter. Beim Öffnen sind die Schemas aufgeklappt (Bereiche sichtbar),
+bei einer Suche alles mit Treffern; die Suche findet auch Bereichs- und App-Namen (z. B. „Vorstand“). Der Umschalter *Liste*
+zeigt die flache Tabelle mit den Spalten Bereich und App, mit Filtern und Gruppierung.
 
-- **Übersicht**: Schema, Tabelle, Art, Beschreibung (Tabellenkommentar), Zeilen (geschätzt), Spalten, Größe – suchbar,
+**Zuordnung pflegen (Entwickler):** Kern in `server/src/tabellen-bereiche.ts`, Module über `tabellenBereiche` im Modul
+(TC Oberthal: `modules/tco/server/tabellen-bereiche.ts`). Einträge sind exakte Tabellennamen oder Präfixe mit `*`; ein exakter
+Name gewinnt, sonst der längste Präfix. Tabellen, die mehrere Apps nutzen, stehen bei der App, die sie pflegt. Eine neue Tabelle
+ohne Zuordnung erscheint unter *Nicht zugeordnet* – der Test `server/test/tabellen.test.ts` schlägt dann fehl. Der Baumaufbau
+selbst ist allgemein (`web/src/components/baum.ts`: `baumBauen`, `aufgeklappt`) und für andere gegliederte Listen wiederverwendbar.
+
+- **Übersicht**: Schema, Bereich, App, Tabelle, Art, Beschreibung (Tabellenkommentar), Zeilen (geschätzt), Spalten, Größe – suchbar,
   filter-, sortier- und gruppierbar; Klick oder Auswahlfeld oben öffnet die Tabelle.
 - **Struktur**: Spalte, Datentyp, Primärschlüssel (Position), Pflichtfeld, Vorschlagswert, Schutz, Spaltenkommentar.
 - **Selektion** (serverseitig, Auswahl je Tabelle für die Sitzung gemerkt; Ausführen auch mit F8/Strg+Enter):
