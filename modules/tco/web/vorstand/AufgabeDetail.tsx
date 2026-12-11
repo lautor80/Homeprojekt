@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  BusyIndicator, Button, CheckBox, Dialog, Icon, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text, TextArea,
+  BusyIndicator, Button, CheckBox, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { useAblageZiel } from '@core/ablage';
@@ -62,6 +62,7 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
   const [busy, setBusy] = useState(false);
   const [frage, setFrage] = useState<{ titel: string; text: string; danger?: boolean; tun: () => Promise<unknown> } | null>(null);
   const [aendern, setAendern] = useState(false);
+  const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
   const datei = useRef<HTMLInputElement>(null);
   const onGeaendertRef = useRef(onGeaendert);
   onGeaendertRef.current = onGeaendert;
@@ -82,7 +83,7 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
       }
     } catch (e) { setFehler((e as Error).message); }
   }, [basis]);
-  useEffect(() => { setD(null); setFehler(null); setText(''); laden(); }, [laden]);
+  useEffect(() => { setD(null); setFehler(null); setText(''); setLink(null); laden(); }, [laden]);
 
   const s = d?.schritte.find((x) => x.id === schrittId) ?? null;
   const offen = !!s && !zu(s);
@@ -114,6 +115,15 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
     await laden(); onGeaendert();
     return r.text;
   }
+  /** Link (Web-Adresse) zur Aufgabe – steht wie eine Datei bei der Aufgabe und im Thema */
+  const linkDazu = () => tun(async () => {
+    const body = { url: link!.url, bezeichnung: link!.bezeichnung.trim() || null };
+    const r = quelle === 'meine'
+      ? await api.post(`${basis}/links`, body)
+      : await api.post(`${VS}/themen/${d!.thema.id}/links`, { ...body, schritt_id: schrittId });
+    setLink(null);
+    return r;
+  });
   // Dateien hineinziehen oder mit Strg+V einfügen – solange die Aufgabe offen ist (Helfer) bzw. gepflegt werden darf
   const hochladenErlaubt = !!d && !!s && offen && (quelle === 'meine' || d.thema.stand !== 'ABGESCHLOSSEN');
   useAblageZiel(hochladenErlaubt ? { titel: `Aufgabe „${s!.titel}“`, annehmen: hochladen } : null);
@@ -239,12 +249,25 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
             </dl>
           </section>
           <section>
-            <h3 className="portal-vs__aufg-h">Dateien zur Aufgabe ({eigeneDateien.length})</h3>
+            <h3 className="portal-vs__aufg-h">Dateien und Links zur Aufgabe ({eigeneDateien.length})</h3>
             <Dateien l={eigeneDateien} url={anlageUrl} />
             {hochladenErlaubt && (<>
               <div className="portal-vs__aufg-ablage">
                 Dateien hierher ziehen, mit Strg+V einfügen oder <Link onClick={() => datei.current?.click()}>auswählen</Link>
+                {' · '}<Link onClick={() => setLink({ url: '', bezeichnung: '' })}>Link hinzufügen</Link>
               </div>
+              {link && (
+                <div className="portal-vs__aufg-link">
+                  <Input placeholder="https://…" value={link.url} accessibleName="Adresse (URL)" onInput={(e) => setLink({ ...link, url: e.target.value })}
+                         onKeyDown={(e) => { if (e.key === 'Enter' && link.url.trim() && !busy) linkDazu(); }} />
+                  <Input placeholder="Bezeichnung (optional)" value={link.bezeichnung} accessibleName="Bezeichnung" onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })}
+                         onKeyDown={(e) => { if (e.key === 'Enter' && link.url.trim() && !busy) linkDazu(); }} />
+                  <span className="portal-vs__aufg-link-knoepfe">
+                    <Button design="Emphasized" icon="add" disabled={!link.url.trim() || busy} onClick={linkDazu}>Hinzufügen</Button>
+                    <Button design="Transparent" icon="decline" tooltip="abbrechen" onClick={() => setLink(null)} />
+                  </span>
+                </div>
+              )}
               <input ref={datei} type="file" multiple hidden onChange={(e) => {
                 const l = [...(e.target.files ?? [])]; e.target.value = '';
                 hochladen(l).then((t) => t && toast(t)).catch((x) => setFehler((x as Error).message));
@@ -253,7 +276,7 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
           </section>
           {themaDateien.length > 0 && (
             <section>
-              <h3 className="portal-vs__aufg-h">Dateien zum Thema ({themaDateien.length})</h3>
+              <h3 className="portal-vs__aufg-h">Dateien und Links zum Thema ({themaDateien.length})</h3>
               <Dateien l={themaDateien} url={anlageUrl} />
             </section>
           )}

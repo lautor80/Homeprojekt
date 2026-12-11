@@ -276,6 +276,9 @@
 .portal-vs__aufg-dateien .portal-vs__thema-anlage { overflow-wrap: anywhere; }
 .portal-vs__aufg-ablage { margin-top: 0.4rem; border: 2px dashed var(--sapList_BorderColor); border-radius: var(--sapElement_BorderCornerRadius, 0.5rem);
   padding: 0.5rem; text-align: center; font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); }
+.portal-vs__aufg-link { display: grid; gap: 0.4rem; margin-top: 0.4rem; }
+.portal-vs__aufg-link ui5-input { width: 100%; }
+.portal-vs__aufg-link-knoepfe { display: flex; gap: 0.25rem; justify-content: flex-end; }
 .portal-vs__aufg-schritte { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .portal-vs__aufg-schritte li { display: flex; gap: 0.5rem; align-items: flex-start; }
 .portal-vs__aufg-schritte ui5-object-status { min-width: 4.5rem; flex: none; white-space: nowrap; }

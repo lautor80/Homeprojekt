@@ -374,6 +374,7 @@ export async function themaAnlageAnlegen(tx: Db, id: number, a: { dateiname: str
     if (!url) throw new BusinessError('Bitte eine vollständige Web-Adresse angeben, z. B. https://www.tc-oberthal.de/…');
     const name = (a.bezeichnung ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || new URL(url).hostname.replace(/^www\./, '');
     await tx`insert into tco.vs_themen_anlagen (thema_id, dateiname, mime, groesse, url, erstellt_von, schritt_id) values (${id}, ${name}, 'text/uri-list', 0, ${url}, ${wer.name}, ${schritt})`;
+    if (schritt) await systemEintrag(tx, id, `Link „${name}“ zum Schritt hinzugefügt`, wer, { schritt_id: schritt, sichtbarkeit: 'GETEILT' });
     return;
   }
   if (a.inhalt.length > ANLAGE_MAX) throw new BusinessError(`„${a.dateiname}“ ist zu groß (höchstens ${ANLAGE_MAX / 1024 / 1024} MB je Datei).`);
