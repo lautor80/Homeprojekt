@@ -1239,6 +1239,14 @@ const mod: ServerModule = {
   id: 'transport',
   name: 'Transport',
   migrationsDir: path.join(APP_ROOT, 'modules', 'transport', 'server', 'migrations'),
+  // Baum der Tabellenansicht (#641): Bereich und App wie in der Rollenpflege
+  tabellenBereiche: [
+    { bereich: 'Euroflex', app: 'Aufträge', tabellen: ['auftr*', 'fahrten', 'stops', 'traeger'] },
+    { bereich: 'Euroflex', app: 'Kontakte', tabellen: ['adressen'] },
+    { bereich: 'Euroflex', app: 'Posteingang', tabellen: ['eing_*', 'paperless_belege', 'beleg_profile'] },
+    { bereich: 'Euroflex', app: 'Produkte und Wertelisten', tabellen: ['produkte', 'werte'] },
+    { bereich: 'Euroflex', app: 'Einstellungen', tabellen: ['firma', 'mailtexte', 'workflow_einstellungen'] },
+  ],
   paperlessKontexte: TRANSPORT_KONTEXTE,
   verbindungen: TRANSPORT_VERBINDUNGEN,
   funktionen: TRANSPORT_FUNKTIONEN,

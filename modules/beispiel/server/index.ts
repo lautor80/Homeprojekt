@@ -38,6 +38,7 @@ const mod: ServerModule = {
   id: 'beispiel',
   name: 'Beispiel: Kontakte',
   migrationsDir: path.join(APP_ROOT, 'modules', 'beispiel', 'server', 'migrations'),
+  tabellenBereiche: [{ bereich: 'Beispiel: Kontakte', app: 'Kontakte', tabellen: ['*'] }],
   permissions: [
     { app: 'Kontakte', id: P.display, text: 'Kontakte anzeigen' },
     { app: 'Kontakte', id: P.edit, text: 'Kontakte anlegen und ändern' },

@@ -235,6 +235,7 @@ async function routes(app: FastifyInstance) {
 }
 
 import { TCO_PUSH_ARTEN } from './push.js';
+import { TCO_TABELLEN } from './tabellen-bereiche.js';
 
 const tco: ServerModule = {
   id: 'tco',
@@ -437,6 +438,7 @@ const tco: ServerModule = {
       text: 'Bankverbindung von Mitgliedern und Zahlern ändern', requires: [P_MG.edit] },
   ],
   sensitiveFields: BANK_FELDER,
+  tabellenBereiche: TCO_TABELLEN,
   paperlessKontexte: TCO_KONTEXTE,
   verbindungen: TCO_VERBINDUNGEN,
   funktionen: TCO_FUNKTIONEN,

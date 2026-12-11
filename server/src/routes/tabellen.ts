@@ -5,12 +5,13 @@ import { can, change, requireAuth } from '../auth.js';
 import { BusinessError } from '../errors.js';
 import { activeModules, sensitiveFields } from '../modules.js';
 import type { Schutzart } from '../schutz.js';
+import { bereichFinden, KERN_TABELLEN } from '../tabellen-bereiche.js';
 
 /**
  * Tabellenansicht (Administration → System → Tabellenansicht, wie SE16): alle Tabellen und Sichten der Schemas
  * „core“ und der aktiven Module mit Struktur und Inhalt – nur lesend.
  *
- *   GET  /api/admin/tabellen                         Tabellen mit Beschreibung, Zeilen (geschätzt), Spaltenzahl
+ *   GET  /api/admin/tabellen                         Tabellen mit Beschreibung, Zeilen (geschätzt), Spaltenzahl, Bereich und App (#641)
  *   GET  /api/admin/tabellen/:schema/:tabelle         Spalten (Typ, Pflicht, Vorschlagswert, Schlüssel, Schutz)
  *   POST /api/admin/tabellen/:schema/:tabelle/daten   Selektion: Felder, Filter, Sortierung, Gruppierung mit Summen
  *   POST /api/admin/tabellen/:schema/:tabelle/loeschen   markierte Sätze löschen → Papierkorb (core.tabellen:delete, #34)
@@ -364,7 +365,7 @@ export async function tabellenRoutes(app: FastifyInstance) {
   const darf = { preHandler: requireAuth(P_TABELLEN) };
 
   app.get('/api/admin/tabellen', darf, async () => {
-    return sql`
+    const rows = await sql`
       select n.nspname as schema, c.relname as tabelle, obj_description(c.oid, 'pg_class') as beschreibung,
              case c.relkind when 'v' then 'Sicht' when 'm' then 'Sicht (materialisiert)' else 'Tabelle' end as art,
              greatest(c.reltuples, 0)::bigint as zeilen,
@@ -373,6 +374,9 @@ export async function tabellenRoutes(app: FastifyInstance) {
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = any(${schemas()}) and c.relkind in ('r', 'p', 'v', 'm')
        order by n.nspname, c.relname`;
+    // Bereich und App je Tabelle (#641) – Baum Schema → Bereich → App → Tabelle
+    const zuordnung = new Map([['core', KERN_TABELLEN], ...activeModules().map((m) => [m.id, m.tabellenBereiche ?? []] as const)]);
+    return rows.map((r) => ({ ...r, ...bereichFinden(zuordnung.get(r.schema), r.tabelle) }));
   });
 
   app.get('/api/admin/tabellen/:schema/:tabelle', darf, async (req) => {
