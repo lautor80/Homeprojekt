@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 11.12.2026 | KW 50 | 125 | 13 | 8 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 11.12.2026 | KW 50 | 126 | 13 | 8 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 11.12.2026 · KW 50 · 125 Änderungen
+07.12.2026 – 11.12.2026 · KW 50 · 126 Änderungen
 
-Schwerpunkte: TC Oberthal 77 · Euroflex 2 · Vermietung 1 · Portalbasis 45
+Schwerpunkte: TC Oberthal 78 · Euroflex 2 · Vermietung 1 · Portalbasis 45
 
 **Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563)) · Meine Gutscheine (`/tco/meine-gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Gutscheine (`/tco/gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Meine Aufgaben (`/tco/meine-aufgaben`, [#568](https://github.com/lautor80/Homeprojekt/pull/568)) · Hilfe und Videos (`/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Hilfe und Neuigkeiten (`/admin/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Auswertungen (`/tco/auswertungen`, [#622](https://github.com/lautor80/Homeprojekt/pull/622)) · Cockpits (`/tco/cockpits`, [#623](https://github.com/lautor80/Homeprojekt/pull/623))
 
@@ -96,6 +96,7 @@ Schwerpunkte: TC Oberthal 77 · Euroflex 2 · Vermietung 1 · Portalbasis 45
 - 11.12.2026 [#661](https://github.com/lautor80/Homeprojekt/pull/661) Auswertungen: „hat viele“ als Wert je Zeile und Filter „hat Einträge“ (#656, Stufe 2)
 - 11.12.2026 [#662](https://github.com/lautor80/Homeprojekt/pull/662) Auswertungen: Rechte auf dem Pfad sichtbar, Freigabe je Bereich, Einzelwerte zeigen (#656, Stufe 3)
 - 11.12.2026 [#663](https://github.com/lautor80/Homeprojekt/pull/663) Sponsoren: Suchtreffer öffnet den Sponsor direkt (?id=) (Issue 654)
+- 11.12.2026 [#664](https://github.com/lautor80/Homeprojekt/pull/664) Auswertungen: Datenmodelle sichern und wiederverwenden (#656, Stufe 4)
 
 **Fehlerbehebung**
 
