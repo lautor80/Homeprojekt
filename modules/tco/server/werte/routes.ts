@@ -10,6 +10,7 @@
  *   POST/PUT/DELETE /werte/definitionen    anlegen, ändern, löschen (tco.werte:edit)
  *   GET    /werte/datenquellen             alle Tabellen mit Status, Leserecht, Feldern (tco.werte:admin)
  *   PUT    /werte/datenquellen/:tabelle    freigeben/sperren, Leserecht, gesperrte Felder, Feldtexte (tco.werte:admin)
+ *   POST   /werte/datenquellen/bereich     alle Tabellen eines Bereichs (oder einer App) freigeben (tco.werte:admin)
  */
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -25,6 +26,7 @@ import type { Definition, Quelle } from './modell.js';
 import { berechnen, KeinRecht, pruefen, type Darf } from './rechnen.js';
 import { definitionKopf, definitionSchema, freigabeSchema } from './schema.js';
 import { ohneRecht, verzeichnisLaden, verzeichnisVergessen } from './verzeichnis.js';
+import { appLeserecht, bereichVon } from './bereiche.js';
 
 export { P_WERTE } from './katalog.js';
 
@@ -42,6 +44,14 @@ async function fachlich<T>(f: () => Promise<T> | T): Promise<T> {
   }
 }
 
+/** Warum eine Tabelle für den Benutzer nicht lesbar ist (Text für den Datenbaum) */
+function sperrGrund(q: Quelle | undefined, darf: Darf): string {
+  const { bereich, app } = q ? bereichVon(q.tabelle) : { bereich: '', app: '' };
+  const wo = bereich ? ` (${bereich} › ${app})` : '';
+  if (!q || !q.freigegeben || !q.leserecht) return `Für Auswertungen nicht freigegeben${wo} – Freigabe in „Datenquellen“.`;
+  return darf(q.leserecht) ? '' : `Dir fehlt das Leserecht ${q.leserecht}${wo}.`;
+}
+
 /** Quelle für den Designer: nur verwendbare Felder, nur lesbare Verknüpfungen */
 function quelleAusgabe(quellen: Map<string, Quelle>, q: Quelle, darf: Darf) {
   const felder = (x: Quelle) => x.spalten.filter((s) => !s.gesperrt).map((s) => ({ name: s.name, typ: s.typ, text: s.text }));
@@ -56,6 +66,14 @@ function quelleAusgabe(quellen: Map<string, Quelle>, q: Quelle, darf: Darf) {
     kinder: (q.kinder ?? []).filter((k) => lesbar(quellen.get(k.tabelle), darf)).map((k) => {
       const z = quellen.get(k.tabelle)!;
       return { tabelle: k.tabelle, feld: k.feld, name: z.name, personenbezogen: !!z.person, zeitfeld: z.zeitfeld, felder: felder(z) };
+    }),
+    // Stufe 3 (#656): Wege, die es gibt, aber nicht für diesen Benutzer – im Datenbaum ausgegraut mit Grund
+    gesperrt: [
+      ...q.verknuepfungen.map((v) => ({ ...v, art: 'EINS' as const })),
+      ...(q.kinder ?? []).map((k) => ({ ...k, art: 'VIELE' as const })),
+    ].filter((v) => !lesbar(quellen.get(v.tabelle), darf)).map((v) => {
+      const z = quellen.get(v.tabelle);
+      return { tabelle: v.tabelle, feld: v.feld, art: v.art, name: z?.name ?? v.tabelle, grund: sperrGrund(z, darf) };
     }),
   };
 }
@@ -183,16 +201,55 @@ export async function werteRoutes(app: FastifyInstance) {
     const zeilen = new Map((await DB`select c.relname::text as tabelle, greatest(c.reltuples, 0)::bigint as n from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'tco' and c.relkind in ('r', 'p')`)
       .map((r) => [r.tabelle as string, Number(r.n)]));
     const { permissionCatalog } = await import('../../../../server/src/modules.js');
-    const rechte = permissionCatalog().flatMap((g) => g.areas.flatMap((a) => a.apps.flatMap((x) => x.permissions.map((p) => ({ id: p.id, text: `${g.name} › ${x.name}: ${p.text}` })))));
+    const katalog = permissionCatalog();
+    const rechte = katalog.flatMap((g) => g.areas.flatMap((a) => a.apps.flatMap((x) => x.permissions.map((p) => ({ id: p.id, text: `${g.name} › ${x.name}: ${p.text}` })))));
     return {
       rechte,
       quellen: [...quellen.values()].sort((a, b) => Number(b.bekannt) - Number(a.bekannt) || a.name.localeCompare(b.name, 'de')).map((q) => ({
         tabelle: q.tabelle, name: q.name, beschreibung: q.beschreibung, bekannt: q.bekannt, freigegeben: q.freigegeben, leserecht: q.leserecht,
+        ...bereichVon(q.tabelle), vorschlag: appLeserecht(katalog, bereichVon(q.tabelle).bereich, bereichVon(q.tabelle).app),
         personenbezogen: !!q.person, zeilen: zeilen.get(q.tabelle) ?? null, vorgabe: !frei.get(q.tabelle)?.gesperrt,
         geaendert_am: frei.get(q.tabelle)?.geaendert_am ?? null, geaendert_von: frei.get(q.tabelle)?.geaendert_von ?? null,
         verknuepfungen: q.verknuepfungen.map((v) => ({ feld: v.feld, tabelle: v.tabelle, name: quellen.get(v.tabelle)?.name ?? v.tabelle, herkunft: v.herkunft })),
         felder: q.spalten.map((s) => ({ name: s.name, typ: s.typ, text: s.text, gesperrt: s.gesperrt, immer: s.immerGesperrt, berechnet: !!s.sql })),
       })),
+    };
+  });
+
+  // Freigabe je Bereich (#656, Stufe 3): alle noch gesperrten Tabellen eines Bereichs (oder nur einer App) mit einem Klick.
+  // Leserecht = bisheriges Leserecht der Tabelle, sonst Anzeigerecht der App; Tabellen ohne beides bleiben gesperrt.
+  // Feldsperren bleiben bei der Vorgabe (Bankdaten, Kennwörter, Schlüssel immer; Kontaktdaten, Namen, Freitexte vorgabemäßig).
+  app.post('/werte/datenquellen/bereich', verwalten, async (req) => {
+    const b = z.object({ bereich: z.string().trim().min(1).max(80), app: z.string().trim().max(80).nullish() }).parse(req.body);
+    verzeichnisVergessen();
+    const quellen = await verzeichnisLaden();
+    const { permissionCatalog } = await import('../../../../server/src/modules.js');
+    const katalog = permissionCatalog();
+    const treffer = [...quellen.values()].filter((q) => { const x = bereichVon(q.tabelle); return x.bereich === b.bereich && (!b.app || x.app === b.app); });
+    if (!treffer.length) throw new BusinessError(`Im Bereich „${b.bereich}“${b.app ? ` › ${b.app}` : ''} gibt es keine Tabellen.`, 404);
+    const neu = treffer.filter((q) => !q.freigegeben).map((q) => {
+      const x = bereichVon(q.tabelle);
+      return { tabelle: q.tabelle, leserecht: q.leserecht ?? appLeserecht(katalog, x.bereich, x.app) };
+    });
+    const frei = neu.filter((x) => x.leserecht);
+    const ohne = neu.filter((x) => !x.leserecht).map((x) => quellen.get(x.tabelle)!.name);
+    if (frei.length) {
+      await change(req, async (tx) => {
+        for (const x of frei) {
+          await tx`
+            insert into tco.werte_quellen (tabelle, freigegeben, leserecht, geaendert_am, geaendert_von)
+            values (${x.tabelle}, true, ${x.leserecht}, now(), ${req.user!.username})
+            on conflict (tabelle) do update set freigegeben = true, leserecht = coalesce(tco.werte_quellen.leserecht, excluded.leserecht),
+                   geaendert_am = now(), geaendert_von = excluded.geaendert_von`;
+        }
+      }, { action: 'WERTE_QUELLE', reason: `${b.bereich}${b.app ? ` › ${b.app}` : ''}: ${frei.length} freigegeben` });
+    }
+    verzeichnisVergessen();
+    const wo = `${b.bereich}${b.app ? ` › ${b.app}` : ''}`;
+    return {
+      freigegeben: frei.map((x) => x.tabelle), ohneLeserecht: ohne,
+      text: frei.length ? `${wo}: ${frei.length} Tabelle${frei.length === 1 ? '' : 'n'} freigegeben.${ohne.length ? ` Ohne Leserecht gesperrt geblieben: ${ohne.join(', ')}.` : ''}`
+        : ohne.length ? `${wo}: keine freigegeben – ohne Leserecht: ${ohne.join(', ')}.` : `${wo}: alles war schon freigegeben.`,
     };
   });
 

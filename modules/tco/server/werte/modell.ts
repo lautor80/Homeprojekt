@@ -71,6 +71,12 @@ export interface Definition {
   gruppierung: Gruppierung;
   berechnet: Berechnet[];
   ausgabe: Ausgabe;
+  /**
+   * Einzelwerte zeigen (#656, Stufe 3): personenbezogene Werte ohne Mindestgruppe – wirkt nur für Betrachter mit dem Recht
+   * „Einzelwerte sehen“ (tco.werte:einzeln), für alle anderen gilt die Mindestgruppe weiter. Bewusst je Auswertung, damit
+   * bestehende Cockpits und Folien nicht plötzlich Einzelwerte zeigen.
+   */
+  einzeln?: boolean;
 }
 
 // ---------------------------------------------------------------- Datenquellen

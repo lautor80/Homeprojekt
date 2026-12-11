@@ -9,6 +9,20 @@ import { MAX_EBENEN, quelleAmPfad, TYP_ICON, verknuepfungText, type FeldMitRef, 
  */
 export type Kind = NonNullable<QuelleInfo['kinder']>[number];
 
+/** Gesperrter Weg (Stufe 3): sichtbar, aber nicht aufklappbar; der Grund steht im Tooltip und für Screenreader im Text */
+function Gesperrt({ g }: { g: NonNullable<QuelleInfo['gesperrt']>[number] }) {
+  return (
+    <li>
+      <span className="portal-aw__knoten portal-aw__knoten--gesperrt" title={g.grund}>
+        <Icon name="locked" className="portal-aw__feld-icon" accessibleName="gesperrt" />
+        <Icon name={g.art === 'EINS' ? 'chain-link' : 'list'} className="portal-aw__feld-icon" />
+        <span className="portal-aw__knoten-text">{g.name}</span>
+        <span className="portal-aw__grund">{g.grund}</span>
+      </span>
+    </li>
+  );
+}
+
 export function Datenbaum({ quellen, start, offen, onUmschalten, feld, felder, onWert, onHat }: {
   quellen: QuelleInfo[];
   start: QuelleInfo;
@@ -30,7 +44,8 @@ export function Datenbaum({ quellen, start, offen, onUmschalten, feld, felder, o
     if (!q || ebene >= MAX_EBENEN) return null;
     // nicht direkt zurück zur Tabelle, von der man kommt (Mitglied › Verkauf › Mitglied)
     const vs = q.verknuepfungen.filter((v) => v.tabelle !== herkunft);
-    if (!vs.length) return null;
+    const zu = (q.gesperrt ?? []).filter((g) => g.art === 'EINS' && g.grund && g.tabelle !== herkunft);
+    if (!vs.length && !zu.length) return null;
     return (
       <ul className="portal-aw__baum">
         {vs.map((v) => {
@@ -58,13 +73,15 @@ export function Datenbaum({ quellen, start, offen, onUmschalten, feld, felder, o
             </li>
           );
         })}
+        {zu.map((g) => <Gesperrt key={`-${g.feld}`} g={g} />)}
       </ul>
     );
   };
+  const kinderZu = onWert ? (start.gesperrt ?? []).filter((g) => g.art === 'VIELE' && g.grund) : [];
   return (
     <>
       {ast('', 0, null)}
-      {kinder.length > 0 && (
+      {(kinder.length > 0 || kinderZu.length > 0) && (
         <ul className="portal-aw__baum" aria-label="Tabellen „hat viele“">
           {kinder.map((k) => {
             const p = `*${k.tabelle}.${k.feld}`;
@@ -96,6 +113,7 @@ export function Datenbaum({ quellen, start, offen, onUmschalten, feld, felder, o
               </li>
             );
           })}
+          {kinderZu.map((g) => <Gesperrt key={`-*${g.tabelle}.${g.feld}`} g={g} />)}
         </ul>
       )}
     </>

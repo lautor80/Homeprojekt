@@ -64,6 +64,7 @@ export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.
     summe: z.boolean().default(true),
     ampel: z.array(z.object({ kennzahl: z.string().max(5), gut: z.coerce.number(), schlecht: z.coerce.number() })).max(24).default([]),
   }).default({}),
+  einzeln: z.boolean().optional(),
 }) as unknown as z.ZodType<Definition, z.ZodTypeDef, unknown>;
 
 export const definitionKopf = z.object({

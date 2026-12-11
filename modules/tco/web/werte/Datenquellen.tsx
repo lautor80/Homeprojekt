@@ -11,12 +11,15 @@ import { DIALOG_BREITE } from '@core/geraet';
  * Administration → Einstellungen → „Eigene Werte: Datenquellen“ (Recht tco.werte:admin): alle Tabellen des Vereins mit
  * Status (freigegeben/gesperrt), Leserecht und Personenbezug. Je Tabelle: freigeben oder sperren, Leserecht wählen (wer es hat,
  * darf die Werte sehen), Felder sperren/freigeben, Feldtexte. Bankdaten, Kennwörter und Schlüssel sind immer gesperrt.
+ * Gruppiert nach Bereich wie die Tabellenansicht; je Bereich „Alle freigeben“ mit dem Anzeigerecht der jeweiligen App (#656, Stufe 3).
  */
 interface DqFeld { name: string; typ: FeldTyp; text: string; gesperrt: boolean; immer: boolean; berechnet: boolean }
 interface Dq {
   tabelle: string; name: string; beschreibung: string; bekannt: boolean; freigegeben: boolean; leserecht: string | null; personenbezogen: boolean;
+  /** Bereich und App wie im Baum der Tabellenansicht; vorschlag = Anzeigerecht der App (#656, Stufe 3) */
+  bereich: string; app: string; vorschlag: string | null;
   zeilen: number | null; vorgabe: boolean; geaendert_am: string | null; geaendert_von: string | null;
-  verknuepfungen: { feld: string; tabelle: string; name: string; herkunft: 'FK' | 'BEKANNT' }[];
+  verknuepfungen: { feld: string; tabelle: string; name: string; herkunft: 'FK' | 'BEKANNT' | 'SCHLUESSEL' }[];
   felder: DqFeld[];
 }
 interface Antwort { rechte: { id: string; text: string }[]; quellen: Dq[] }
@@ -90,16 +93,48 @@ function Pflege({ q, rechte, onClose }: { q: Dq; rechte: Antwort['rechte']; onCl
   );
 }
 
+/** Bestätigung „Bereich freigeben“: zeigt, welche Tabellen mit welchem Leserecht freigegeben werden */
+function BereichFreigeben({ bereich, quellen, recht, onClose }: { bereich: string; quellen: Dq[]; recht: (id: string | null) => string; onClose: (neu: boolean) => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const offen = quellen.filter((q) => !q.freigegeben);
+  const mit = offen.filter((q) => q.leserecht ?? q.vorschlag);
+  const ohne = offen.filter((q) => !(q.leserecht ?? q.vorschlag));
+  async function los() {
+    try {
+      const r = await api.post<{ text: string }>(`${EW}/datenquellen/bereich`, { bereich });
+      toast(r.text);
+      onClose(true);
+    } catch (e) { setError((e as Error).message); }
+  }
+  return (
+    <Dialog open headerText={`Bereich „${bereich}“ freigeben`} onClose={() => onClose(false)} style={{ width: DIALOG_BREITE.L }}
+            footer={<FussLeiste endContent={<>
+              <Button design="Emphasized" disabled={!mit.length} onClick={los}>{mit.length} freigeben</Button>
+              <Button design="Transparent" onClick={() => onClose(false)}>Abbrechen</Button>
+            </>} />}>
+      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      <Text>Diese Tabellen werden für Auswertungen freigegeben. Sehen darf die Werte, wer das Leserecht hat – vorgeschlagen ist das
+        Anzeigerecht der App. Feldsperren bleiben bei der Vorgabe; personenbezogene Werte nur ab 3 Personen.</Text>
+      <ul className="portal-ew__bereich-liste">
+        {mit.map((q) => <li key={q.tabelle}><b>{q.name}</b> <span className="portal-muted portal-small">{q.app} · {recht(q.leserecht ?? q.vorschlag)}</span></li>)}
+      </ul>
+      {ohne.length > 0 && <MessageStrip design="Critical" hideCloseButton>Ohne Leserecht, bleiben gesperrt (einzeln pflegen): {ohne.map((q) => q.name).join(', ')}</MessageStrip>}
+    </Dialog>
+  );
+}
+
 export function Datenquellen() {
   const [d, setD] = useState<Antwort | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [wahl, setWahl] = useState<Dq | null>(null);
   const [nurFrei, setNurFrei] = useState(false);
+  const [bereich, setBereich] = useState<string | null>(null);
   const laden = () => api.get<Antwort>(`${EW}/datenquellen`).then(setD).catch((e) => setError((e as Error).message));
   useEffect(() => { laden(); }, []);
   if (!d) return error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : <BusyIndicator active />;
   const recht = (id: string | null) => (id ? d.rechte.find((r) => r.id === id)?.text ?? id : '–');
   const liste = d.quellen.filter((q) => !nurFrei || q.freigegeben);
+  const bereiche = [...new Set(liste.map((q) => q.bereich))].sort((a, b) => a.localeCompare(b, 'de'));
   return (
     <div>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
@@ -110,10 +145,17 @@ export function Datenquellen() {
       <CheckBox text="Nur freigegebene" checked={nurFrei} onChange={(e) => setNurFrei(e.target.checked)} />
       <div className="portal-tabrahmen"><table className="portal-ew__tabelle portal-ew__liste">
         <thead><tr><th>Tabelle</th><th>Status</th><th>Leserecht</th><th>Personen</th><th className="portal-ew__zahl">Zeilen</th><th className="portal-ew__zahl">Felder</th></tr></thead>
-        <tbody>
-          {liste.map((q) => (
+        {bereiche.map((b) => { const alle = d.quellen.filter((q) => q.bereich === b); const frei = alle.filter((q) => q.freigegeben).length; return (
+        <tbody key={b}>
+          <tr className="portal-ew__bereich">
+            <th colSpan={6} scope="rowgroup">
+              <span>{b}</span> <span className="portal-muted portal-small">{frei} von {alle.length} freigegeben</span>
+              {frei < alle.length && <Button design="Transparent" icon="unlocked" onClick={() => setBereich(b)}>Alle freigeben</Button>}
+            </th>
+          </tr>
+          {liste.filter((q) => q.bereich === b).map((q) => (
             <tr key={q.tabelle} className="portal-ew__klick" onClick={() => setWahl(q)}>
-              <td><b>{q.name}</b> <span className="portal-muted portal-small">{q.tabelle}</span></td>
+              <td><b>{q.name}</b> <span className="portal-muted portal-small">{q.app} · {q.tabelle}</span></td>
               <td><ObjectStatus state={q.freigegeben ? 'Positive' : 'None'} icon={<Icon name={q.freigegeben ? 'unlocked' : 'locked'} />}>{q.freigegeben ? 'freigegeben' : 'gesperrt'}</ObjectStatus></td>
               <td className="portal-small">{recht(q.leserecht)}</td>
               <td>{q.personenbezogen ? 'ja' : ''}</td>
@@ -121,8 +163,10 @@ export function Datenquellen() {
               <td className="portal-ew__zahl">{q.felder.filter((f) => !f.gesperrt).length} / {q.felder.length}</td>
             </tr>
           ))}
-        </tbody>
+        </tbody>); })}
       </table></div>
+      {bereich && <BereichFreigeben bereich={bereich} quellen={d.quellen.filter((q) => q.bereich === bereich)} recht={recht}
+                                    onClose={(neu) => { setBereich(null); if (neu) laden(); }} />}
       {wahl && <Pflege q={wahl} rechte={d.rechte} onClose={(neu) => { setWahl(null); if (neu) laden(); }} />}
     </div>
   );

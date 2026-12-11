@@ -77,5 +77,10 @@
 .portal-aw__knoten:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 1px; }
 .portal-aw__knoten-text { font-weight: 600; min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .portal-aw__beziehung { color: var(--sapInformativeColor); }
+/* gesperrter Weg (#656, Stufe 3): sichtbar mit Grund, nicht aufklappbar */
+.portal-aw__knoten--gesperrt { flex-wrap: wrap; cursor: default; color: var(--sapContent_LabelColor); }
+.portal-aw__knoten--gesperrt:hover { background: transparent; }
+.portal-aw__knoten--gesperrt .portal-aw__knoten-text { font-weight: 400; }
+.portal-aw__grund { flex-basis: 100%; padding-left: 2.75rem; font-size: var(--sapFontSmallSize); }
 .portal-aw__beziehung--viele { color: var(--sapCriticalColor); }
 .portal-aw__felder--ast { max-height: none; padding-left: 1.25rem; }

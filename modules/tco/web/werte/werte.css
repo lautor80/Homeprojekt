@@ -30,3 +30,8 @@
 .portal-ew__summe td { font-weight: bold; border-top: 2px solid var(--sapList_BorderColor); }
 .portal-ew__klick { cursor: pointer; }
 .portal-ew__klick:hover td { background: var(--sapList_Hover_Background); }
+/* Datenquellen gruppiert nach Bereich (#656, Stufe 3) */
+.portal-ew__bereich th { background: var(--sapGroup_TitleBackground, var(--sapList_GroupHeaderBackground)); color: var(--sapTextColor); font-weight: 600; }
+.portal-ew__bereich th > * { vertical-align: middle; margin-right: 0.5rem; }
+.portal-ew__bereich-liste { margin: 0.5rem 0; padding-left: 1.25rem; }
+.portal-ew__bereich-liste li { margin: 0.25rem 0; }
