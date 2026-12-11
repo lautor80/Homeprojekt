@@ -137,6 +137,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'selbst:tco POST /vorstand/meine/schritte/:id/status': { ohne: 'Stand der eigenen Aufgabe – steht im Verlauf des Themas, „erledigt“ meldet die E-Mail an den Betreuer; Überfälliges steht im Arbeitsvorrat (VS_SCHRITT)' },
   'selbst:tco POST /vorstand/meine/schritte/:id/anmerkungen': { ohne: 'Anmerkung zur eigenen Aufgabe – steht unveränderlich im Verlauf des Themas, das der Vorstand dort liest' },
   'selbst:tco POST /vorstand/meine/schritte/:id/anlagen': { ohne: 'Datei zur eigenen Aufgabe – steht beim Thema und als Eintrag im Verlauf' },
+  'selbst:tco POST /vorstand/meine/schritte/:id/links': { ohne: 'Link zur eigenen Aufgabe – steht wie eine Datei beim Thema und als Eintrag im Verlauf' },
   'selbst:tco POST /jt/meine/freigeben': { aufgabe: 'JT' },
   'selbst:tco POST /jt/meine/oeffnung': { aufgabe: 'JT' },
   'selbst:tco POST /jt/meine/zeiten': { ohne: 'Erfassung der eigenen Zeiten – das Ereignis ist die Freigabe des Monats' },
