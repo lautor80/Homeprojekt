@@ -6,9 +6,10 @@ import type { HomeTile, NavEntry } from '../platform';
 import { Tile } from '../components/Tile';
 import { navAufbauen } from '../shell/nav';
 import { StartArbeitsvorrat } from '../arbeitsvorrat';
-import { StartSuche } from '../components/StartSuche';
 import { SaisonBand } from '../shell/Saison';
 import { useHilfe } from '../hilfeKontext';
+import { PortalSuche } from '../components/PortalSuche';
+import { BREITE, useKlein } from '../geraet';
 import '../components/hilfe.css';
 
 
@@ -26,6 +27,8 @@ export function HomePage() {
   const an = useFunktion();
   const navigate = useNavigate();
   const modules = enabledModules(me.modules);
+  // Suche: auf Handy und Tablet hochkant (bis 900 px) auf der Startseite, sonst in der Kopfzeile (#671, gleiche Grenze wie shell/Shell.tsx)
+  const handy = useKlein(BREITE.tablet);
 
   // Zusatzangaben je Pfad aus den Modul-Kacheln
   const extra = new Map<string, HomeTile>();
@@ -53,8 +56,8 @@ export function HomePage() {
                   kopf={<h1 className="portal-home__greeting">Hallo {vorname}</h1>}
                   rest={<div className="portal-home__meta">{me.settings['org.name'] as string} · {heute}</div>} />
 
-      {/* Suche über Apps, Hilfe und Fachobjekte (#646) – Treffer nur aus Apps, die der Benutzer lesen darf */}
-      <StartSuche />
+      {/* Suche (#646): auf dem Handy hier, ab Tablet in der Kopfzeile links der Glocke (#671) */}
+      {handy && <PortalSuche ort="start" />}
 
       {/* Arbeitsvorrat aller Anwendungen (#232, V2) – ohne Einträge unsichtbar */}
       <StartArbeitsvorrat />

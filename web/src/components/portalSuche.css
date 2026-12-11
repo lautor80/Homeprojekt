@@ -1,10 +1,17 @@
-/* Suche auf der Startseite (#646) */
-.portal-suche { margin: 0 0 1.25rem; }
-.portal-suche__feld { width: 100%; max-width: 40rem; }
+/* Portalsuche (#646, #671): Kopfzeile links der Glocke (Rechner, Tablet) bzw. Startseite (Handy) */
+.portal-suche--kopf { display: flex; align-items: center; width: 100%; }
+.portal-suche--start { margin: 0 0 1.25rem; }
+.portal-suche__feld { width: 100%; min-width: 0; }
+.portal-suche--start .portal-suche__feld { max-width: 40rem; }
 .portal-suche__ergebnis {
-  margin-top: 0.5rem; max-width: 52rem;
   border: 1px solid var(--sapList_BorderColor); border-radius: 0.75rem;
   background: var(--sapTile_Background); box-shadow: var(--sapContent_Shadow0); overflow: hidden;
+}
+.portal-suche--start .portal-suche__ergebnis { margin-top: 0.5rem; max-width: 52rem; }
+/* Kopfzeile: eigene Ebene unter der Kopfzeile (Lage per Skript), über dem Seiteninhalt, unter Dialogen */
+body > .portal-suche__ergebnis {
+  position: fixed; z-index: 90; max-height: calc(100dvh - 5rem); overflow-y: auto;
+  background: var(--sapGroup_ContentBackground, var(--sapTile_Background)); box-shadow: var(--sapContent_Shadow2);
 }
 .portal-suche__gruppe + .portal-suche__gruppe { border-top: 1px solid var(--sapList_BorderColor); }
 .portal-suche__art {

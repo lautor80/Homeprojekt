@@ -28,6 +28,7 @@ import { glockeMarkieren } from './glocke';
 import { HilfeProvider, useHilfe } from '../hilfeKontext';
 import { appsAusNav, type HilfeVideo } from '../hilfe';
 import { VideoDialog } from '../components/HilfeVideos';
+import { PortalSuche } from '../components/PortalSuche';
 import { BREITE, istKlein, useKlein, DIALOG_BREITE } from '../geraet';
 import { einstellungSetzen, useEinstellung, type Navigation } from '../benutzerEinstellungen';
 import { SaisonKopf } from './Saison';
@@ -74,6 +75,8 @@ export function Shell() {
   // Navigation (#646, persönliche Einstellung): nur Kacheln der Startseite oder Seitenleiste – „automatisch“ = Kacheln bis Tablet
   const navModus = useEinstellung('navigation');
   const tabletOderHandy = useKlein(BREITE.tablet);
+  // Suche (#671): am Rechner und Tablet quer in der Kopfzeile, auf Handy und Tablet hochkant (bis 900 px) auf der Startseite
+  const sucheImKopf = !tabletOderHandy;
   const nurKacheln = navModus === 'kacheln' || (navModus === 'auto' && tabletOderHandy);
   // im Kachelmodus öffnet das Menüsymbol die Seitenleiste nur kurz (bis zur nächsten Auswahl)
   const [leisteKurz, setLeisteKurz] = useState(false);
@@ -210,6 +213,11 @@ export function Shell() {
                                  onClick={() => (nurKacheln ? setLeisteKurz(!leisteKurz) : setCollapsed(!collapsed))} />}
             profile={<Avatar initials={initials(me.user.displayName)} ref={(el) => { profileRef.current = el as HTMLElement | null; }} />}
             onProfileClick={() => setMenuOpen(true)}
+            // Suche (#671): links der Glocke, auf jeder Seite sichtbar, nie zur Lupe eingeklappt – auf dem Handy auf der Startseite
+            searchField={sucheImKopf ? <PortalSuche ort="kopf" /> : undefined}
+            showSearchField={sucheImKopf}
+            disableSearchCollapse
+            hideSearchButton
             showNotifications
             notificationsCount={neuAnzahl ? (neuAnzahl > 99 ? '99+' : String(neuAnzahl)) : undefined}
             onNotificationsClick={() => setNeuOpen(true)}
