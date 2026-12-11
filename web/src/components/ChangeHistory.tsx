@@ -103,7 +103,8 @@ const baumSpalten: AnalyticalTableColumnDefinition[] = [
 ];
 
 /** Button "Änderungshistorie" für eine Objektseite – zeigt alle Belege eines Objekts, gruppiert nach Tag und Benutzer. */
-export function ChangeHistoryButton({ objectType, objectKey }: { objectType: string; objectKey: string }) {
+/** `kompakt`: nur das Symbol (Text im Tooltip) – für Aktionsspalten in Tabellen, wo der Text abgeschnitten würde */
+export function ChangeHistoryButton({ objectType, objectKey, kompakt }: { objectType: string; objectKey: string; kompakt?: boolean }) {
   const [open, setOpen] = useState(false);
   const [docs, setDocs] = useState<ChangeDoc[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,9 +122,9 @@ export function ChangeHistoryButton({ objectType, objectKey }: { objectType: str
 
   return (
     <>
-      <Button icon="history" design="Transparent" onClick={show}>
-        Änderungshistorie
-      </Button>
+      {kompakt
+        ? <Button icon="history" design="Transparent" tooltip="Änderungshistorie" accessibleName="Änderungshistorie" onClick={(e) => { e.stopPropagation(); show(); }} />
+        : <Button icon="history" design="Transparent" onClick={show}>Änderungshistorie</Button>}
       {createPortal(<Dialog
         open={open}
         onClose={() => setOpen(false)}

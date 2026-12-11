@@ -350,7 +350,7 @@ const mod: WebModule = {
             { text: 'Haushaltsplan', icon: 'simulate', path: '/tco/haushalt', permission: 'tco.haushalt:display' },
             { text: 'Projekte', icon: 'gantt-bars', path: '/tco/projekte', permission: 'tco.projekte:display' },
             { text: 'Zuwendungsbestätigungen', icon: 'signature', path: '/tco/zuwendung', permission: 'tco.zuwendung:display' },
-            // Sponsoren und Bandenwerbung: Verträge mit Laufzeit, Merkliste der Abrechnung (keine Rechnung, keine Buchung)
+            // Sponsoren und Bandenwerbung: Verträge mit Laufzeit, Abrechnungsplan, Rechnungen (Hallenrechnung) bzw. Spende
             { text: 'Sponsoren', icon: 'customer-financial-fact-sheet', path: '/tco/sponsoren', permission: 'tco.sponsoren:display' },
             { text: 'Kontenstamm', icon: 'list', path: '/tco/konten', permission: 'tco.konten:display' },
           ],
