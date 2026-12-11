@@ -12,8 +12,8 @@ import { ausKorb, folienplan } from '../praesentation/erzeugen.js';
 import { folienAusTop } from '../praesentation/folie.js';
 import { folieAufloesen, folienKontext, folienPptx, sitzungKontext, type FolienKontext } from '../praesentation/folien.js';
 import { deckblattFolie, deckblattGewuenscht, deckblattNoetig } from '../praesentation/deckblatt.js';
-import { LAYOUTS, type FolieDaten, zahlenJahr } from '../praesentation/layouts.js';
-import { folieRecht, wer, nr, pId, folieSchema } from './routen-basis.js';
+import { LAYOUTS, eigeneNormalisieren, type FolieDaten, zahlenJahr } from '../praesentation/layouts.js';
+import { aufteilungSchema, folieRecht, wer, nr, pId, folieSchema } from './routen-basis.js';
 
 /** Routen der Folien der Vorstandssitzungen: „Folie generieren“ und Eintragsart FOLIE (praesentation/folien.ts) */
 export async function folienRoutes(app: FastifyInstance) {
@@ -83,7 +83,34 @@ export async function folienRoutes(app: FastifyInstance) {
   /** Layouts und Inhalte zur Auswahl (Katalog der Präsentationen) */
   app.get('/vorstand/folien/katalog', folieRechte, async (req) => {
     const q = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(() => Number(heute().slice(0, 4))) }).parse(req.query);
-    return { layouts: LAYOUTS, ...(await katalog(DB, q.jahr)) };
+    return { layouts: LAYOUTS, eigene: await eigeneLayouts(), ...(await katalog(DB, q.jahr)) };
+  });
+
+  // ---------------------------------------------------------------- eigene Layouts (#655)
+  /** gesicherte eigene Layouts (frei angeordnete Bereiche), nach Name */
+  const eigeneLayouts = async () => (await DB`
+      select id, name, bereiche, coalesce(geaendert_von, angelegt_von) as von, coalesce(geaendert_am, angelegt_am) as am
+        from tco.vs_folien_layouts order by name`)
+    .map((r) => ({ id: Number(r.id), name: r.name as string, bereiche: eigeneNormalisieren({ bereiche: r.bereiche }).bereiche, von: (r.von as string) ?? null, am: r.am as Date }));
+  app.get('/vorstand/folien/layouts', folieRechte, async () => ({ eigene: await eigeneLayouts() }));
+  /** eigenes Layout sichern; gleicher Name = überschreiben (gesicherte Folien behalten ihre Kopie der Aufteilung) */
+  app.post('/vorstand/folien/layouts', { preHandler: requireAuth(P_VS.edit) }, async (req) => {
+    folieRecht(req, 'FOLIE');
+    const b = aufteilungSchema.extend({ name: z.string().trim().min(1, 'Bitte einen Namen angeben.').max(80) }).parse(req.body);
+    const bereiche = eigeneNormalisieren(b).bereiche;
+    const [r] = await change(req, (tx) => tx`
+      insert into tco.vs_folien_layouts (name, bereiche, angelegt_von) values (${b.name}, ${tx.json(bereiche as never)}, ${wer(req)})
+      on conflict (name) do update set bereiche = excluded.bereiche, geaendert_am = now(), geaendert_von = excluded.angelegt_von
+      returning id, (xmax <> 0) as geaendert`, { action: 'VS_FOLIEN_LAYOUT', reason: b.name });
+    return { id: Number(r.id), text: `Layout „${b.name}“ ${r.geaendert ? 'aktualisiert' : 'gesichert'}.` };
+  });
+  app.delete('/vorstand/folien/layouts/:id', { preHandler: requireAuth(P_VS.edit) }, async (req) => {
+    folieRecht(req, 'FOLIE');
+    const { id } = pId.parse(req.params);
+    const [r] = await DB`select name from tco.vs_folien_layouts where id = ${id}`;
+    if (!r) throw new BusinessError('Dieses Layout gibt es nicht (mehr).', 404);
+    await change(req, (tx) => tx`delete from tco.vs_folien_layouts where id = ${id}`, { action: 'VS_FOLIEN_LAYOUT', reason: r.name as string });
+    return { text: `Layout „${r.name}“ gelöscht. Folien, die es nutzen, bleiben unverändert.` };
   });
   /** Voransicht einer (auch ungesicherten) Folie: Inhalte je Bereich mit den Daten von heute */
   app.post('/vorstand/folien/voransicht', folieRechte, async (req) => {

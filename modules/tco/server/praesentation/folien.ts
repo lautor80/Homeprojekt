@@ -114,7 +114,7 @@ export async function katalogDiagramm(db: Db, key: string, jahr: number, titel: 
 /** Inhalte einer Folie auflösen (Kennzahlen, Diagramme, Tabellen, Texte, Bilder und automatische Inhalte der Sitzung) */
 export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: FolienKontext, c: Cache = new Map()): Promise<Aufgeloest> {
   const f = folieNormalisieren(roh);
-  const l = layoutVon(f.layout);
+  const l = layoutVon(f.layout, f.eigen);
   // ohne eigenes Jahr: Berichtsjahr der Sitzung (zahlenJahr – GV: Vorjahr)
   const basisJahr = f.jahr ?? zahlenJahr(k.art, k.jahr);
   // zeigt ein Bereich das Vorjahr, tragen alle Katalog-Inhalte der Folie ihr Jahr im Titel
@@ -223,7 +223,7 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
   const titel = f.titel || (sitzungsTitel ? k.sitzung_titel : k.top_titel);
   return {
     vorschau: {
-      layout: l.code, titel, kopf: f.kopf ?? (sitzungsTitel ? k.sitzung_nr : `TOP ${k.top_nr} · ${k.top_titel}`),
+      layout: l.code, ...(f.eigen ? { eigen: f.eigen } : {}), titel, kopf: f.kopf ?? (sitzungsTitel ? k.sitzung_nr : `TOP ${k.top_nr} · ${k.top_titel}`),
       fuss: `${k.sitzung_nr} ${k.sitzung_titel} · Stand ${dat(heute())}`, notizen: f.notizen ?? '', hinweise, bereiche,
     },
     bilder, diagramme,

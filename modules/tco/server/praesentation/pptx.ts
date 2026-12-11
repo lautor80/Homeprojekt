@@ -488,6 +488,55 @@ export function rahmenBreite(t: Teile, folie: string, cx: number): void {
     /\{\{\s*DIAGRAMM/.test(objektNamen(g).join(' ')) ? g.replace(/(<p:xfrm>\s*<a:off\b[^>]*\/>\s*<a:ext\b[^>]*\bcx=")\d+(")/, `$1${Math.round(cx)}$2`) : g));
 }
 
+/** Rechteck in EMU */
+export interface Rechteck { x: number; y: number; w: number; h: number }
+const FORM = /<p:sp>[\s\S]*?<\/p:sp>|<p:cxnSp>[\s\S]*?<\/p:cxnSp>|<p:pic>[\s\S]*?<\/p:pic>|<p:graphicFrame>[\s\S]*?<\/p:graphicFrame>/g;
+
+/**
+ * Formen einer Folie (Name beginnt mit einem der Präfixe) in eine andere Folie übernehmen – für eigene Aufteilungen (#655):
+ * Lage und Größe werden vom Rechteck `von` auf das Rechteck `nach` umgerechnet (Tabellen: Spaltenbreiten und Zeilenhöhen
+ * mit), Schriften bei Verkleinerung mit (höchstens auf 60 %), Namen und Platzhalter umbenannt (`umbenennen` auf Namen,
+ * Alternativtexte und Texte). Beziehungen der Formen (Diagramme, Bilder) bekommen in der Zielfolie neue Kennungen.
+ */
+export function formenUebernehmen(t: Teile, quelle: string, ziel: string, praefixe: string[], von: Rechteck, nach: Rechteck, umbenennen: (s: string) => string): void {
+  const kx = nach.w / von.w, ky = nach.h / von.h;
+  const ks = Math.max(0.6, Math.min(1, kx, ky));
+  const qRels = rels(t, quelle);
+  let zRelXml = txt(t, relsPfad(ziel)) || '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  const teile: string[] = [];
+  for (const m of txt(t, quelle).matchAll(FORM)) {
+    const name = formName(m[0]);
+    if (!praefixe.some((p) => passt(name, p))) continue;
+    let x = m[0]
+      .replace(/(<a:off x=")(-?\d+)(" y=")(-?\d+)(")/g, (_a, a: string, ox: string, b: string, oy: string, c: string) =>
+        `${a}${Math.round(nach.x + (Number(ox) - von.x) * kx)}${b}${Math.round(nach.y + (Number(oy) - von.y) * ky)}${c}`)
+      .replace(/(<a:ext cx=")(\d+)(" cy=")(\d+)(")/g, (_a, a: string, cx: string, b: string, cy: string, c: string) =>
+        `${a}${Math.round(Number(cx) * kx)}${b}${Math.round(Number(cy) * ky)}${c}`)
+      .replace(/(<a:gridCol w=")(\d+)(")/g, (_a, a: string, w: string, c: string) => `${a}${Math.round(Number(w) * kx)}${c}`)
+      .replace(/(<a:tr h=")(\d+)(")/g, (_a, a: string, h: string, c: string) => `${a}${Math.round(Number(h) * ky)}${c}`)
+      .replace(/(<p:cNvPr\b[^>]*?\bname=")([^"]*)(")/g, (_a, a: string, n: string, c: string) => `${a}${esc(umbenennen(unesc(n)))}${c}`)
+      .replace(/(<p:cNvPr\b[^>]*?\bdescr=")([^"]*)(")/g, (_a, a: string, n: string, c: string) => `${a}${esc(umbenennen(unesc(n)))}${c}`)
+      .replace(/(<a:t>)([^<]*)(<\/a:t>)/g, (_a, a: string, n: string, c: string) => `${a}${esc(umbenennen(unesc(n)))}${c}`);
+    if (ks < 0.95) x = x.replace(/(<a:(?:rPr|defRPr|endParaRPr)\b[^>]*\bsz=")(\d+)(")/g, (_a, a: string, sz: string, c: string) => `${a}${Math.max(600, Math.round((Number(sz) * ks) / 50) * 50)}${c}`);
+    // Beziehungen (r:id, r:embed, r:link) in der Zielfolie neu anlegen
+    x = x.replace(/\br:(id|embed|link)="([^"]+)"/g, (_a, art: string, id: string) => {
+      const r = qRels.find((y) => y.id === id);
+      if (!r) return `r:${art}="${id}"`;
+      const neu = neueRelId(zRelXml);
+      zRelXml = zRelXml.replace('</Relationships>', `<Relationship Id="${neu}" Type="${r.typ}" Target="${esc(r.target)}"/></Relationships>`);
+      return `r:${art}="${neu}"`;
+    });
+    teile.push(x);
+  }
+  if (!teile.length) return;
+  // Kennungen der Formen (cNvPr id) in der Zielfolie eindeutig halten
+  const zXml = txt(t, ziel);
+  let id = Math.max(1, ...[...zXml.matchAll(/<p:cNvPr\b[^>]*\bid="(\d+)"/g)].map((m) => Number(m[1])));
+  const neu = teile.map((x) => x.replace(/(<p:cNvPr\b[^>]*\bid=")(\d+)(")/g, (_a, a: string, _i: string, c: string) => `${a}${++id}${c}`)).join('');
+  setze(t, ziel, zXml.replace(/<\/p:spTree>/, `${neu}</p:spTree>`));
+  setze(t, relsPfad(ziel), zRelXml);
+}
+
 // ---------------------------------------------------------------- Folien klonen / entfernen / ordnen
 
 function naechste(t: Teile, prefix: string, ext: string): { pfad: string; nr: number } {
