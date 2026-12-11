@@ -94,8 +94,15 @@ export async function themenRoutes(app: FastifyInstance) {
 
   app.post('/vorstand/themen/:id/links', lesen, async (req) => {
     const { id } = pId.parse(req.params);
-    const b = linkSchema.parse(req.body);
-    await change(req, (tx) => themaAnlageAnlegen(tx, id, b, person(req)), { action: 'VS_THEMA' });
+    // schritt_id: Link zu einem Schritt (Aufgaben-Ansicht) – wie Dateien zur Aufgabe
+    const b = linkSchema.extend({ schritt_id: nr.nullish() }).parse(req.body);
+    await change(req, async (tx) => {
+      if (b.schritt_id) {
+        const [s] = await tx`select 1 from tco.vs_schritte where id = ${b.schritt_id} and thema_id = ${id}`;
+        if (!s) throw new BusinessError('Der Schritt gehört nicht zu diesem Thema.');
+      }
+      await themaAnlageAnlegen(tx, id, { url: b.url, bezeichnung: b.bezeichnung ?? null }, person(req), { schritt_id: b.schritt_id ?? null });
+    }, { action: 'VS_THEMA' });
     return { text: 'Verknüpfung hinzugefügt.' };
   });
 

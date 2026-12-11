@@ -15,7 +15,7 @@ import { anmerkungAnlegen, anmerkungenLesen, verlaufPruefen, type Wer } from './
 import { P_VS } from './logik.js';
 import { P_CL } from '../checklisten/routes.js';
 import { kategorienLesen } from '../checklisten/logik.js';
-import { meinMitglied } from './routen-basis.js';
+import { linkSchema, meinMitglied } from './routen-basis.js';
 import {
   darfSchritte, erinnerungFaellig, gelesenBis, gelesenSetzen, linkErneuern, mailDaten, meinSchritt, mitLinks, mitZaehlern, mitgliederSuchen, personenLesen, schrittAendern, schrittAnlegen, schritteLesen, schrittLoeschen,
   schrittZumToken, statusSetzen, themaFuerHelfer, themaFuerSchritte, themaFuerTop, vorlagenLesen, vorlageUebernehmen, alsChecklisteSpeichern, type Anlass, type Zugriff,
@@ -346,6 +346,18 @@ export async function schritteRoutes(app: FastifyInstance) {
     }, { action: 'VS_SCHRITT' });
     ablageAnstossen();
     return { text: `${b.dateien.length} Datei${b.dateien.length === 1 ? '' : 'en'} angehängt.` };
+  });
+
+  app.post('/vorstand/meine/schritte/:id/links', angemeldet, async (req) => {
+    meine(req);
+    const { id } = pId.parse(req.params);
+    const b = linkSchema.parse(req.body);
+    const ich = await meinMitglied(DB, req.user?.id);
+    const s = await meinSchritt(DB, id, ich?.adrnr ?? null);
+    if (s.status === 'ERLEDIGT' || s.status === 'ENTFAELLT') throw new BusinessError('Die Aufgabe ist abgeschlossen.');
+    await change(req, (tx) => themaAnlageAnlegen(tx, s.thema_id, { url: b.url, bezeichnung: b.bezeichnung ?? null },
+      { name: wer(req), userId: req.user?.id ?? null, alle: false }, { schritt_id: id, ohnePruefung: true }), { action: 'VS_SCHRITT' });
+    return { text: 'Link hinzugefügt.' };
   });
 
   app.get('/vorstand/meine/schritte/:id/anlagen/:aid', angemeldet, async (req, reply) => {

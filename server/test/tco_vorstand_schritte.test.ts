@@ -212,6 +212,15 @@ test('Meine Aufgaben (Helfer): nur eigene Schritte, Thema nur Titel und Kurzinfo
   const a = v.anmerkungen.find((x: any) => x.text === 'Fotos von Platz 1–3 fertig');
   assert.deepEqual([a.erstellt_von, a.sichtbarkeit, a.schritt_id], ['VSS helfer', 'GETEILT', schritt.helfer]);
   assert.equal(v.anlagen.find((x: any) => x.dateiname === 'platz1.pdf').schritt_id, schritt.helfer);
+  // Links zur Aufgabe: vom Helfer über „Meine Aufgaben“, vom Vorstand über das Thema mit schritt_id
+  assert.equal((await helfer('POST', `${V}/meine/schritte/${schritt.helfer}/links`, { url: 'https://cloud.tc-oberthal.de/s/platz', bezeichnung: 'Fotos Plätze' })).status, 200);
+  assert.equal((await helfer('POST', `${V}/meine/schritte/${schritt.helfer}/links`, { url: 'kein link' })).status, 400);
+  assert.equal((await helfer('POST', `${V}/meine/schritte/${schritt.link}/links`, { url: 'https://example.org' })).status, 404);
+  assert.equal((await call('POST', `${V}/themen/${thema}/links`, { url: 'https://www.tc-oberthal.de/plan', schritt_id: schritt.helfer })).status, 200);
+  const w = (await call('GET', `${V}/themen/${thema}`)).body;
+  assert.equal(w.anlagen.find((x: any) => x.dateiname === 'Fotos Plätze').schritt_id, schritt.helfer);
+  assert.equal(w.anlagen.find((x: any) => x.dateiname === 'tc-oberthal.de').schritt_id, schritt.helfer);
+  for (const x of w.anlagen.filter((y: any) => y.url)) assert.equal((await call('DELETE', `${V}/themen/${thema}/anlagen/${x.id}`)).status, 200);
 });
 
 test('Aufgaben-Ansicht (Issue 643): Helfer sehen alles zum Thema außer internen Anmerkungen; Zähler und „neu seit dem letzten Öffnen“', async () => {
