@@ -147,7 +147,7 @@ test('Auswertungen: Extras → Baukasten-Definition (Vorschau BASIS:, gesichert 
 test('Auswertungen: häufige Fragen passen zur Quelle und sind gültige Eigene Werte', () => {
   const fragen = haeufigeFragen(QUELLE);
   assert.deepEqual(fragen.map((f) => f.titel), [
-    'Wie viele insgesamt?', 'Wie viele je Monat?', 'Bestand am Monatsende', 'Wie viele nach Geschlecht?', 'Beitrag je Monat',
+    'Wie viele insgesamt?', 'Wie viele je Monat?', 'Bestand am Monatsende', 'Wie lange bleiben sie? (Verbleib je Jahrgang)', 'Wie viele nach Geschlecht?', 'Beitrag je Monat',
   ]);
   for (const f of fragen) assert.doesNotThrow(() => ewSchema.parse(f.definition), f.titel);
   // ohne Zeitfeld nur, was geht
