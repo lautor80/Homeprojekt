@@ -109,8 +109,15 @@ Recht stehen die Schlüssel nicht im Katalog; vorhandene Folien zeigen „–“
 Ausgaben““ statt der Werte. **Funktionsschalter** `tco.finanz.praesentation` („Einnahmen und Ausgaben in Präsentationen und
 Folien“, App *Einnahmen und Ausgaben*): abgeschaltet keine Schlüssel und keine Knöpfe „Zur Folie“/„Zur Präsentation“ in der App.
 
-**In der App:** „Zur Folie“ an den vier Kacheln (Kennzahl), an der Karte „Kontostände Geldkonten“ und an „Top 5 Konten“
-(Tabelle), „Zur Präsentation“ im Kopf der Seite (Sammelkorb, Bereich „Einnahmen und Ausgaben“).
+**In der App:** „Zur Folie“ an den vier Kacheln (Kennzahl) und an der Karte „Kontostände Geldkonten“, „Zur Präsentation“ im
+Kopf der Seite (Sammelkorb, Bereich „Einnahmen und Ausgaben“). Im Kopf von „Top 5 Konten“: **Einnahmen kommentieren** /
+**Ausgaben kommentieren** (Layout L26: Kennzahlen `FIN_TOP_E1` … `FIN_TOP_E5` bzw. `FIN_TOP_A1` … `FIN_TOP_A5` untereinander,
+je ein Kommentar daneben) und **Tabelle zur Folie** (`FIN_TOP5`, Vorgabe L05 mit Kommentar rechts).
+
+**Top-Konten als Kennzahlen** (`topKacheln` in `finanz/folien-logik.ts`): je Platz das Konto (Titel „Konto Bezeichnung“,
+Untertitel „Platz n Einnahmen 2026“), Betrag des Jahres, Veränderung in % zum Vorjahr, Fußzeile Vorjahresbetrag und
+Veränderung in €; Farbe wie die Tabelle (Einnahmen mehr bzw. Ausgaben weniger = grün). Fehlt ein Platz: „–“. Die Kennzahl
+hängt am Platz, nicht am Konto – im nächsten Jahr steht dort das dann größte Konto.
 
 ## Zeilenstile in Tabellen
 
@@ -152,7 +159,7 @@ Die Kennzahlen `PORTAL_*` stehen auch im Katalog (Bereich *Portal*) für Sammelk
 ## Folien in Vorstandssitzungen (Eintragsart „Folie“)
 
 Je Tagesordnungspunkt lassen sich Folien als Einträge anlegen (Pflegemaske mit Layout-Auswahl und Inhalt je Bereich,
-Voransicht, Download). Die 25 Layouts und ihre Bereiche stehen in `modules/tco/server/praesentation/layouts.ts`
+Voransicht, Download). Die 26 Layouts und ihre Bereiche stehen in `modules/tco/server/praesentation/layouts.ts`
 (Prozentlage im Inhaltsbereich 0,6…12,73″ × 1,55…6,65″, erlaubte Typen). Die Vorlage
 `assets/praesentation_folien.pptx` enthält je Layout eine Folie (Folie n = Layout n) mit allen Varianten je Bereich
 übereinander – Objektnamen „Z Kachel …“, „Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}“, „Z Tabelle {{TABELLE:Z}}“,
@@ -189,7 +196,7 @@ Achse; PowerPoint `grouping="stacked"`, `overlap=100`), die Voransicht stapelt e
 der Vereinsübersicht (Hallenbuchungen, Jugendtraining mit einem Jahr) setzt es von selbst; in der Pflegemaske schaltet
 **Säulen gestapelt** am Festwerte-Diagramm um (auch für bestehende Folien).
 
-### Layouts L01–L25
+### Layouts L01–L26
 
 | Code | Name | Bereiche (Typen) |
 |---|---|---|
@@ -218,6 +225,7 @@ der Vereinsübersicht (Hallenbuchungen, Jugendtraining mit einem Jahr) setzt es 
 | L23 | Tabelle + Kennzahlen | A Tabelle, B, C Kennzahl |
 | L24 | Schluss (dunkel) | A Text – leer = „Vielen Dank für die Aufmerksamkeit!“, B Bild (z. B. QR-Code als Anlage) |
 | L25 | Deckblatt (Vereinsorange) | Titel leer = Sitzungstitel; A Text – leer = Art der Sitzung in Großbuchstaben, B Text – leer = „Fr., 19. März 2027 · 19:30 Uhr · Ort“, C Text – leer = „Berichtszeitraum 01.01.–31.12.<Vorjahr>“ (nur GV) · „Versammlungsleitung: …“ |
+| L26 | 5 Kennzahlen + Kommentare | A–E Kennzahl untereinander (flache Kachel: Titel/Untertitel links, Wert rechts), F–J Text je daneben (A↔F … E↔J) – z. B. Top-Konten Platz 1–5 mit Kommentar je Konto |
 
 **Bereichstypen** (`BEREICH_TYPEN`) und Angaben in `FolieBereich`:
 
@@ -284,6 +292,12 @@ Layouts Kennzahl L13 (als Große Zahl), L03, L06, L09; Tabelle L08, L05, L07, L2
 Bereich. Genutzt in „Einnahmen und Ausgaben“ (Kacheln `FIN_EINNAHMEN`, `FIN_AUSGABEN`, `FIN_GEWINN_JAHR`, `FIN_GELDBESTAND`,
 Karte `FIN_GELDKARTE`, Tabelle `FIN_TOP5`). `FolienEcke fuellen` lässt die Karte die Höhe der Rasterzelle füllen.
 
+**Kommentar:** Der Dialog hat ein Feld *Kommentar (optional)*; er kommt in den ersten freien Textbereich des Layouts
+(`kommentarBereiche`/`mitKommentar` in `praesentation/layouts.ts`), ohne Textbereich in die Notizen der Folie (Hinweis mit
+Knopf auf ein Layout mit Text). `layout` gibt ein vorgewähltes Layout mit (Top-5-Tabelle: L05). **Mehrere Kennzahlen mit je
+einem Kommentar:** `kennzahlen: [{ schluessel, text }]` (Layout L26) – Kennzahl i in Bereich A … E, Kommentar i daneben in
+F … J; leere Kommentare lassen ihren Bereich leer, damit die Zuordnung bleibt.
+
 ## Schnittstellen (`/api/m/tco/praesentation/…`)
 
 | Methode | Pfad | Zweck |
@@ -313,7 +327,7 @@ PPTXGENJS=<pfad>/node_modules/pptxgenjs node docs/praesentation/folien-erzeugen.
 ```
 
 `folien-erzeugen.cjs` erzeugt die Vorlage für **Folien in Vorstandssitzungen** (`praesentation_folien.pptx`, ohne
-apply_theme): Folie n = Layout L01 … L25 aus `modules/tco/server/praesentation/layouts.ts` (die Layout-Daten stehen als
+apply_theme): Folie n = Layout L01 … L26 aus `modules/tco/server/praesentation/layouts.ts` (die Layout-Daten stehen als
 Kopie im Skript und müssen mit `layouts.ts` übereinstimmen), je Bereich alle erlaubten Typen übereinander mit den
 Objektnamen aus dem Vertrag (`Z Kachel …`, `Z Diagramm Linie/Saeulen/Kombi {{DIAGRAMM:Z}}`, `Z Tabelle {{TABELLE:Z}}`, `Z Text`, `Z Bild`,
 `Z Zahl …`, `Z Agenda`, `Z Aufgaben …`, `Z Beschluss …`, `Z Personen …`, `Z Zeit …`). Das Deckblatt (L25) hat eigene Objekte:

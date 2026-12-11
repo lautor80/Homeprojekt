@@ -32,7 +32,8 @@ function client() {
 const admin = client();
 const V = '/api/m/tco/vorstand';
 const P = '/api/m/tco/praesentation';
-const KPIS = ['FIN_EINNAHMEN', 'FIN_AUSGABEN', 'FIN_GEWINN_JAHR', 'FIN_GELDBESTAND', 'FIN_GELD_AB', 'FIN_GELD_DELTA', 'FIN_LIQUIDITAET', 'FIN_OFFEN', 'FIN_FORDERUNG', 'FIN_KREDIT'];
+const KPIS = ['FIN_EINNAHMEN', 'FIN_AUSGABEN', 'FIN_GEWINN_JAHR', 'FIN_GELDBESTAND', 'FIN_GELD_AB', 'FIN_GELD_DELTA', 'FIN_LIQUIDITAET', 'FIN_OFFEN', 'FIN_FORDERUNG', 'FIN_KREDIT',
+  ...['E', 'A'].flatMap((a) => [1, 2, 3, 4, 5].map((i) => `FIN_TOP_${a}${i}`))];
 const TABELLEN = ['FIN_GELDKARTE', 'FIN_TOP5', 'FIN_TOP5_EIN', 'FIN_TOP5_AUS'];
 const zahl = (v: number) => v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 

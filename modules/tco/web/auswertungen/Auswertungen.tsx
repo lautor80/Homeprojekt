@@ -18,6 +18,7 @@ import { ZurFolie } from '../folien/ZurFolie';
 import { ExcelDialog } from '../baukasten/ExcelDialog';
 import { BK, PALETTE, type BkDefinition, type BkReihe, type DiagrammListe, type Reihen, type Vorschau as BkVorschau } from '../baukasten/typen';
 import { FARB_NAME } from '../baukasten/typen';
+import { BK_ZEITRAEUME, JAHRE_ZEITRAEUME, jahreVon, rasterVorschlag, ZEITRAUM_TEXT, type BkZeitraum, type Raster } from '../../server/baukasten/modell';
 import {
   alleFelder, EW, FUNKTION_TEXT, pfadeVon, type FeldMitRef, OPERATOR_TEXT, TYP_ICON,
   type DefListe, type Definition, type Feld, type Filter, type Funktion, type QuelleInfo, type Vorschau,
@@ -52,7 +53,9 @@ const DARSTELLUNG: { d: Darstellung; text: string; icon: string }[] = [
 ];
 const EINHEIT_TEXT = { MONAT: 'Monat', QUARTAL: 'Quartal', JAHR: 'Jahr' } as const;
 const ZEITRAUM_EW = { ALLE: 'Gesamter Bestand', JAHR: 'Jahr', LETZTE12: 'Letzte 12 Monate', STICHTAG: 'Bestand am Stichtag' } as const;
-const ZEITRAUM_BK = { JAHR: 'Jahr', LETZTE12: 'Letzte 12 Monate', LETZTE24: 'Letzte 24 Monate' } as const;
+/** Zeiträume eines Diagramms (Extras): Jahr, letzte 12/24 Monate, letzte 2 … 10 Jahre */
+const ZEITRAUM_BK: Record<BkZeitraum, string> = { ...ZEITRAUM_TEXT, JAHR: 'Jahr' };
+const RASTER_RANG: Record<Raster, number> = { MONAT: 0, QUARTAL: 1, JAHR: 2 };
 const kurz = (s: string, n = 28) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /** Daten beim Ziehen eines Felds bzw. einer Reihe */
@@ -249,7 +252,24 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     }
     aendern(darstellungSetzen(d, x));
   };
-  const extraSetzen = (p: Partial<Extras>) => d && exAendern({ ...(extras ?? extrasNeu(d)), ...p });
+  const extraSetzen = (p: Partial<Extras>) => (extras || d) && exAendern({ ...(extras ?? extrasNeu(d!)), ...p });
+  /** Raster des Diagramms: mit Auswertung die Gruppierung nach Zeit, sonst das Raster der Extras */
+  const raster: Raster = d ? d.gruppierung.einheit : extras?.raster ?? 'MONAT';
+  const rasterSetzen = (r: Raster) => {
+    if (d) aendern({ ...d, gruppierung: { ...d.gruppierung, einheit: r } });
+    else extraSetzen({ raster: r });
+  };
+  /**
+   * Zeitraum des Diagramms (legt die Extras an, falls nötig). Mehrere Jahre: ist das Raster feiner als vorgeschlagen
+   * (ab 3 Jahren Quartal, ab 5 Jahren Jahr), wird es gröber gestellt – 10 Jahre in Monaten wären 120 Punkte.
+   */
+  const zeitraumWaehlen = (z: BkZeitraum) => {
+    const v = rasterVorschlag(z);
+    const groeber = jahreVon(z) && RASTER_RANG[raster] < RASTER_RANG[v];
+    if (d && groeber) setD({ ...d, gruppierung: { ...d.gruppierung, einheit: v } });
+    exAendern({ ...(extras ?? extrasNeu(d!)), zeitraum: z, ...(!d && groeber ? { raster: v } : {}) });
+    if (groeber) toast(`${ZEITRAUM_TEXT[z]}: Raster auf ${EINHEIT_TEXT[v]} gestellt – lässt sich unter „Raster“ ändern.`);
+  };
   // „hat viele“ (#656, Stufe 2)
   const kindVon = (ueber: string | null | undefined) => q?.kinder?.find((k) => `${k.tabelle}.${k.feld}` === ueber);
   const kindFelder = (k: Kind | undefined): FeldMitRef[] => (k ? k.felder.map((f) => ({ ...f, ref: f.name, gruppe: k.name })) : []);
@@ -602,12 +622,29 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
 
           <Label>Zeitraum</Label>
           {extras ? (
-            <Select style={{ width: '100%' }} accessibleName="Zeitraum" onChange={(e) => exAendern({ ...extras, zeitraum: (e.detail.selectedOption as HTMLElement).dataset.z as Extras['zeitraum'] })}>
-              {(Object.keys(ZEITRAUM_BK) as (keyof typeof ZEITRAUM_BK)[]).map((z) => <Option key={z} data-z={z} selected={z === extras.zeitraum}>{ZEITRAUM_BK[z]}</Option>)}
-            </Select>
+            <>
+              <Select style={{ width: '100%' }} accessibleName="Zeitraum" onChange={(e) => zeitraumWaehlen((e.detail.selectedOption as HTMLElement).dataset.z as BkZeitraum)}>
+                {BK_ZEITRAEUME.map((z) => <Option key={z} data-z={z} selected={z === extras.zeitraum}>{ZEITRAUM_BK[z]}</Option>)}
+              </Select>
+              <Label style={{ display: 'block' }}>Raster</Label>
+              <SegmentedButton accessibleName="Raster" onSelectionChange={(e) => rasterSetzen((e.detail.selectedItems[0] as HTMLElement).dataset.e as Raster)}>
+                {(['MONAT', 'QUARTAL', 'JAHR'] as const).map((x) => <SegmentedButtonItem key={x} data-e={x} selected={raster === x}>{EINHEIT_TEXT[x]}</SegmentedButtonItem>)}
+              </SegmentedButton>
+              {jahreVon(extras.zeitraum) && (
+                <Text className="portal-muted portal-small">
+                  {`${jahr - jahreVon(extras.zeitraum)! + 1} bis ${jahr} (Jahr oben rechts; auf Folien das Jahr der Sitzung, im Cockpit das gewählte Jahr).`}
+                </Text>
+              )}
+            </>
           ) : d && (
-            <Select style={{ width: '100%' }} accessibleName="Zeitraum" onChange={(e) => aendern({ ...d, zeitraum: { ...d.zeitraum, art: (e.detail.selectedOption as HTMLElement).dataset.z as Definition['zeitraum']['art'] } })}>
+            <Select style={{ width: '100%' }} accessibleName="Zeitraum" onChange={(e) => {
+              const z = (e.detail.selectedOption as HTMLElement).dataset.z as string;
+              if ((JAHRE_ZEITRAEUME as readonly string[]).includes(z)) zeitraumWaehlen(z as BkZeitraum);
+              else aendern({ ...d, zeitraum: { ...d.zeitraum, art: z as Definition['zeitraum']['art'] } });
+            }}>
               {(Object.keys(ZEITRAUM_EW) as (keyof typeof ZEITRAUM_EW)[]).map((z) => <Option key={z} data-z={z} selected={z === d.zeitraum.art}>{ZEITRAUM_EW[z]}</Option>)}
+              {/* mehrere Jahre gehen über ein Diagramm (Extras) – nur mit Gruppierung nach Zeit */}
+              {d.gruppierung.art === 'ZEIT' && mitReihen && JAHRE_ZEITRAEUME.map((z) => <Option key={z} data-z={z}>{ZEITRAUM_TEXT[z]}</Option>)}
             </Select>
           )}
           {d && extras && (

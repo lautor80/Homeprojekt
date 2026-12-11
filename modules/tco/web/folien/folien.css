@@ -190,3 +190,9 @@
   .portal-vs__folie-wert { grid-column: 2; }
 }
 @media (hover: none) { .portal-vs__zf-knopf.portal-vs__zf-ecke { opacity: 1; } }
+
+/* „Zur Folie“ mit mehreren Kennzahlen (L26): je Zeile Kennzahl-Beschriftung und Kommentar */
+.portal-vs__zf-kommentar { display: grid; grid-template-columns: minmax(8rem, 2fr) 3fr; gap: 0.5rem; align-items: start; margin-bottom: 0.35rem; }
+.portal-vs__zf-kommentar-text { padding-top: 0.4rem; font-size: var(--sapFontSmallSize); }
+.portal-vs__zf-kommentar ui5-textarea { width: 100%; }
+@media (max-width: 600px) { .portal-vs__zf-kommentar { grid-template-columns: 1fr; gap: 0.15rem; } }

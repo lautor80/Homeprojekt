@@ -1,4 +1,4 @@
-// Vorlage „Folien“ für Vorstandssitzungen (Eintragsart „Folie“ im TOP): 25 Folien = 25 Layouts L01 … L25.
+// Vorlage „Folien“ für Vorstandssitzungen (Eintragsart „Folie“ im TOP): 26 Folien = 26 Layouts L01 … L26.
 // Der Server (modules/tco/server/praesentation) nimmt Folie n für LAYOUTS[n-1], entfernt je Bereich die Objekte der nicht
 // gewählten Typen und füllt Platzhalter, Diagramme ({{DIAGRAMM:Z}}) und Tabellen ({{TABELLE:Z}}).
 // Objektnamen je Bereich Z (siehe Vertrag): „Z Kachel Rahmen/Titel/Untertitel/Wert/Delta/Fuss/Einheit“,
@@ -67,6 +67,9 @@ const LAYOUTS = [
     b('A', 0, 0, 66, 100, ['TABELLE']), b('B', 69, 0, 31, 47, ['KENNZAHL']), b('C', 69, 53, 31, 47, ['KENNZAHL'])] },
   { code: 'L24', name: 'Schluss', dunkel: true, bereiche: [b('A', 0, 32, 60, 40, ['TEXT']), b('B', 68, 0, 32, 100, ['BILD'])] },
   { code: 'L25', name: 'Deckblatt', deckblatt: true, bereiche: [b('A', 0, 45, 85, 7, ['TEXT']), b('B', 0, 80, 85, 9, ['TEXT']), b('C', 0, 91, 85, 7, ['TEXT'])] },
+  { code: 'L26', name: '5 Kennzahlen + Kommentare', bereiche: [
+    ...['A', 'B', 'C', 'D', 'E'].map((z, i) => b(z, 0, i * 20.5, 34, 18, ['KENNZAHL'])),
+    ...['F', 'G', 'H', 'I', 'J'].map((z, i) => b(z, 36, i * 20.5, 64, 18, ['TEXT']))] },
 ];
 
 // Inhaltsbereich der Folie (13,333″ × 7,5″) – wie im Kommentar von layouts.ts
@@ -136,6 +139,7 @@ const rahmen = (s, pres, o, name, schatten) => s.addShape(pres.shapes.ROUNDED_RE
 // ---- Bereichstypen ---------------------------------------------------------------------------------------------
 function kennzahl(s, pres, z, r) {
   rahmen(s, pres, r, `${z} Kachel Rahmen`, true);
+  if (r.h < 1.3) return kennzahlZeile(s, z, r);
   const p = r.h < 2 ? 0.14 : 0.2;
   const klein = r.h < 2.1 || r.w < 3.2;
   const iw = r.w - 2 * p;
@@ -148,6 +152,18 @@ function kennzahl(s, pres, z, r) {
   text(s, `{{${z}.delta}}`, { x: r.x + p + wertW + 0.05, y: wertY, w: iw - wertW - 0.05, h: wertH, fontSize: 11, color: F.grau, valign: 'middle', objectName: `${z} Kachel Delta` });
   text(s, `{{${z}.fuss}}`, { x: r.x + p, y: fussY, w: iw * 0.65, h: 0.25, fontSize: 10, color: F.grau, valign: 'bottom', objectName: `${z} Kachel Fuss` });
   text(s, `{{${z}.einheit}}`, { x: r.x + p + iw * 0.65, y: fussY, w: iw * 0.35, h: 0.25, fontSize: 10, color: F.grau, align: 'right', valign: 'bottom', objectName: `${z} Kachel Einheit` });
+}
+
+// flache Kachel (eine Zeile, z. B. L26): links Titel, Untertitel, Fußzeile; rechts Wert groß, darunter Veränderung und Einheit
+function kennzahlZeile(s, z, r) {
+  const p = 0.1, iw = r.w - 2 * p, lw = iw * 0.56, rx = r.x + p + lw + 0.05, rw = iw - lw - 0.05;
+  const untenY = r.y + r.h - p - 0.22;
+  text(s, `{{${z}.titel}}`, { x: r.x + p, y: r.y + p, w: lw, h: 0.28, fontSize: 12, bold: true, color: F.text, valign: 'top', fit: 'shrink', objectName: `${z} Kachel Titel` });
+  text(s, `{{${z}.untertitel}}`, { x: r.x + p, y: r.y + p + 0.28, w: lw, h: 0.22, fontSize: 10, color: F.grau, valign: 'top', objectName: `${z} Kachel Untertitel` });
+  text(s, `{{${z}.fuss}}`, { x: r.x + p, y: untenY, w: lw, h: 0.22, fontSize: 9, color: F.grau, valign: 'bottom', fit: 'shrink', objectName: `${z} Kachel Fuss` });
+  text(s, `{{${z}.wert}}`, { x: rx, y: r.y + p, w: rw, h: untenY - r.y - p, fontSize: 22, color: F.text, align: 'right', valign: 'middle', fit: 'shrink', objectName: `${z} Kachel Wert` });
+  text(s, `{{${z}.delta}}`, { x: rx, y: untenY, w: rw * 0.7, h: 0.22, fontSize: 9, color: F.grau, align: 'right', valign: 'bottom', objectName: `${z} Kachel Delta` });
+  text(s, `{{${z}.einheit}}`, { x: rx + rw * 0.7, y: untenY, w: rw * 0.3, h: 0.22, fontSize: 9, color: F.grau, align: 'right', valign: 'bottom', objectName: `${z} Kachel Einheit` });
 }
 
 function diagramm(s, pres, z, r) {

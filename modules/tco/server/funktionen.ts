@@ -64,13 +64,13 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
   // ---------------------------------------------------------------- Funktionen innerhalb der Apps
   {
     id: 'tco.vorstand.folie', app: 'Vorstandssitzungen', text: 'Folien in Sitzungen',
-    beschreibung: 'Eintragsart „Folie“ im Tagesordnungspunkt mit 25 Layouts (L25 Deckblatt), Pflegemaske, Voransicht und PowerPoint-Download (je Folie, TOP, Sitzung, Übernahme aus der letzten Sitzung) sowie „Folie generieren“ aus Aufgaben mit Verantwortlich „Präsentation“.',
+    beschreibung: 'Eintragsart „Folie“ im Tagesordnungspunkt mit 26 Layouts (L25 Deckblatt, L26 5 Kennzahlen + Kommentare), Pflegemaske, Voransicht und PowerPoint-Download (je Folie, TOP, Sitzung, Übernahme aus der letzten Sitzung) sowie „Folie generieren“ aus Aufgaben mit Verantwortlich „Präsentation“.',
     hinweis: 'Gesicherte Folien bleiben als Einträge erhalten und stehen weiter im Protokoll.',
     permissions: ['tco.vorstand:folie'],
   },
   {
     id: F_FIN_PRAES, app: 'Einnahmen und Ausgaben', text: 'Einnahmen und Ausgaben in Präsentationen und Folien',
-    beschreibung: 'Kennzahlen (Einnahmen, Ausgaben, Gewinn, Geldbestand, Liquidität …), die Karte „Kontostände Geldkonten“ und die Top-5-Konten im Katalog der Präsentationen (Bereich „Einnahmen und Ausgaben“) sowie „Zur Folie“ an Kacheln, Karte und Tabelle der App.',
+    beschreibung: 'Kennzahlen (Einnahmen, Ausgaben, Gewinn, Geldbestand, Liquidität …), die Karte „Kontostände Geldkonten“ und die Top-5-Konten (als Tabelle und je Platz 1–5 als Kennzahl) im Katalog der Präsentationen (Bereich „Einnahmen und Ausgaben“) sowie „Zur Folie“ an Kacheln, Karte und Top-5-Konten der App (mit Kommentar, Layout L26 je Konto).',
     hinweis: 'Abgeschaltet zeigen vorhandene Folien „gibt es nicht“ statt der Werte. Die App selbst bleibt nutzbar.',
   },
   {
