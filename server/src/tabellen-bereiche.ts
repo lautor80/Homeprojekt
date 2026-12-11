@@ -20,7 +20,7 @@ export interface TabellenBereich {
 export const NICHT_ZUGEORDNET = 'Nicht zugeordnet';
 
 export const KERN_TABELLEN: TabellenBereich[] = [
-  { bereich: 'Benutzer und Rechte', app: 'Benutzer', tabellen: ['users', 'user_roles', 'sessions', 'password_tokens', 'zwei_faktor', 'zwei_faktor_codes'] },
+  { bereich: 'Benutzer und Rechte', app: 'Benutzer', tabellen: ['users', 'user_roles', 'sessions', 'password_tokens', 'zwei_faktor', 'zwei_faktor_codes', 'benutzer_einstellungen'] },
   { bereich: 'Benutzer und Rechte', app: 'Rollen und Rollenmatrix', tabellen: ['roles', 'role_permissions'] },
   { bereich: 'Schnittstellen', app: 'Schnittstellen', tabellen: ['api_keys', 'verbindungen', 'paperless_mapping'] },
   { bereich: 'Protokolle', app: 'Änderungsbelege', tabellen: ['change_header', 'change_item'] },
