@@ -21,6 +21,11 @@ export const FIN_KPI_KEYS = [
 /** Schlüssel der Top-Konten-Kennzahlen einer Art in der Reihenfolge Platz 1 … 5 */
 export const FIN_TOP_KEYS = (art: 'E' | 'A') => [1, 2, 3, 4, 5].map((i) => `FIN_TOP_${art}${i}` as (typeof FIN_KPI_KEYS)[number]);
 const TOP_ART = { E: 'Einnahmen', A: 'Ausgaben' } as const;
+/** fester Name einer Top-Konten-Kennzahl („Einnahmen Platz 1“) – die Kennzahl hängt am Platz, nicht am Konto; sonst null */
+export function topPlatzTitel(key: string): string | null {
+  const m = /^FIN_TOP_([EA])([1-5])$/.exec(key);
+  return m ? `${TOP_ART[m[1] as 'E' | 'A']} Platz ${m[2]}` : null;
+}
 export const FIN_TABELLEN_TITEL = {
   FIN_GELDKARTE: 'Kontostände Geldkonten',
   FIN_TOP5: 'Top 5 Einnahmen- und Ausgabenkonten',

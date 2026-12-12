@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { folienPfade, lesen, tabelleFuellen, type Tabelle } from '../../modules/tco/server/praesentation/pptx.js';
 import { breitenAus, zellStil } from '../../modules/tco/server/praesentation/tabelle-stil.js';
 import {
-  eurVz, finanzKacheln, finanzKachelnOhneRecht, FIN_KPI_KEYS, FIN_TOP_KEYS, geldKarte, prozentText, top5, top5Tabelle, veraenderungFarbe, type FinanzDaten,
+  eurVz, finanzKacheln, finanzKachelnOhneRecht, FIN_KPI_KEYS, FIN_TOP_KEYS, topPlatzTitel, geldKarte, prozentText, top5, top5Tabelle, veraenderungFarbe, type FinanzDaten,
 } from '../../modules/tco/server/finanz/folien-logik.js';
 import type { KontoWert } from '../../modules/tco/server/finanz/logik.js';
 
@@ -242,4 +242,11 @@ test('Top-Konten als Kennzahlen (L26): Platz 1 … 5 je Art, Vorjahr, Farbe; feh
   assert.equal(k.get('FIN_TOP_A1')!.state, 'Positive');
   assert.deepEqual(FIN_TOP_KEYS('A'), ['FIN_TOP_A1', 'FIN_TOP_A2', 'FIN_TOP_A3', 'FIN_TOP_A4', 'FIN_TOP_A5']);
   assert.equal(finanzKachelnOhneRecht().find((x) => x.key === 'FIN_TOP_A2')!.title, 'Ausgaben Platz 2');
+});
+
+test('Top-Konten: fester Name je Platz (Katalog, Folien) unabhängig vom Konto', () => {
+  assert.equal(topPlatzTitel('FIN_TOP_E1'), 'Einnahmen Platz 1');
+  assert.equal(topPlatzTitel('FIN_TOP_A5'), 'Ausgaben Platz 5');
+  assert.equal(topPlatzTitel('FIN_EINNAHMEN'), null);
+  assert.equal(topPlatzTitel('FIN_TOP_E6'), null);
 });
