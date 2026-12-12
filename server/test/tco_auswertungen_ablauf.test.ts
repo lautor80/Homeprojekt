@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ablaufAus, ablaufLage, ablaufPosBereinigen, type AblaufNamen } from '../../modules/tco/server/werte/ablauf.js';
+import { ablaufAus, ablaufLage, ablaufPosBereinigen, feldEntfernen, feldGenutzt, genutzteFelder, verbindungPruefen, verbindungsZiel, type AblaufNamen } from '../../modules/tco/server/werte/ablauf.js';
 import type { Definition } from '../../modules/tco/server/werte/modell.js';
 import { definitionSchema } from '../../modules/tco/server/werte/schema.js';
 
@@ -83,4 +83,41 @@ test('Ablauf: Lage gehört zur Definition (Schema), rechnet nicht mit und ist be
   assert.throws(() => def({ ablauf: { pos: { start: { x: 1e9, y: 1 } } } }));
   const viele = Object.fromEntries(Array.from({ length: 81 }, (_x, i) => [`n${i}`, { x: 0, y: 0 }]));
   assert.throws(() => def({ ablauf: { pos: viele } }));
+});
+
+test('Ablauf L2: Verbindungen nur von Tabellen an Filter, Gruppe, Wert – mit Grund', () => {
+  for (const von of ['START', 'PFAD', 'HAT'] as const) {
+    assert.equal(verbindungPruefen(von, 'FILTER'), null);
+    assert.equal(verbindungPruefen(von, 'WERT'), null);
+  }
+  assert.equal(verbindungPruefen('START', 'GRUPPE'), null);
+  assert.match(verbindungPruefen('HAT', 'GRUPPE')!, /mehrfach/);
+  assert.match(verbindungPruefen('START', 'PFAD')!, /Beziehungen/);
+  assert.match(verbindungPruefen('PFAD', 'START')!, /Beziehungen/);
+  assert.match(verbindungPruefen('START', 'ERGEBNIS')!, /Werte-Knoten/);
+  assert.match(verbindungPruefen('START', 'BERECHNET')!, /Werte/);
+  assert.match(verbindungPruefen('FILTER', 'GRUPPE')!, /beginnen an einer Tabelle/);
+  assert.match(verbindungPruefen('WERT', 'ERGEBNIS')!, /beginnen an einer Tabelle/);
+  assert.ok(verbindungPruefen(undefined, 'WERT'));
+  assert.equal(verbindungsZiel('GRUPPE'), 'GRUPPE');
+  assert.equal(verbindungsZiel('FILTER'), 'FILTER');
+  assert.equal(verbindungsZiel('WERT'), 'WERT');
+});
+
+test('Ablauf L2: Feldhaken – verwendete Felder und Feld überall herausnehmen', () => {
+  const d = def({ zeitraum: { art: 'JAHR', feld: 'datum', stichtag: 'JAHRESENDE' }, ausgabe: { art: 'TABELLE', diagramm: 'SAEULEN', reihen: ['k1'], linien: ['k1'], anteil: false, summe: true, ampel: [{ kennzahl: 'k1', gut: 1, schlecht: 0 }] } });
+  assert.deepEqual([...genutzteFelder(d)].sort(), ['adrnr.geschlecht', 'adrnr.status', 'betrag', 'datum']);
+  assert.ok(feldGenutzt(d, 'betrag'));
+  // Kennzahl über das Feld fällt weg, samt Ausgabe-Bezügen
+  const a = feldEntfernen(d, 'betrag');
+  assert.deepEqual(a.kennzahlen.map((k) => k.id), ['k2']);
+  assert.deepEqual(a.ausgabe.reihen, []);
+  assert.deepEqual(a.ausgabe.ampel, []);
+  // Gruppe aufheben, Filter weg, Zeitraum auf Vorgabe
+  assert.equal(feldEntfernen(d, 'adrnr.geschlecht').gruppierung.art, 'KEINE');
+  assert.equal(feldEntfernen(d, 'adrnr.status').filter.length, 0);
+  assert.equal(feldEntfernen(d, 'datum').zeitraum.feld, null);
+  // die letzte Kennzahl wird zu „Anzahl“
+  const e = feldEntfernen(def({ kennzahlen: [{ id: 'k1', name: 'Umsatz', funktion: 'SUMME', feld: 'betrag', filter: [], einheit: '', stellen: 2 }], berechnet: [] }), 'betrag');
+  assert.deepEqual(e.kennzahlen.map((k) => [k.id, k.funktion, k.feld]), [['k1', 'ANZAHL', null]]);
 });
