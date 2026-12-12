@@ -42,12 +42,11 @@ ins nächste Protokoll, mit derselben Beschlussnummer.
    **„Umlaufbeschlüsse seit der letzten Sitzung“** nach der Genehmigung des Protokolls an. Angenommene werden ein Beschluss-Eintrag
    mit derselben Nummer und den Stimmen, die anderen ein Info-Eintrag. Ist schon eine Sitzung geplant, wird gleich beim Abschluss
    übertragen. Der Übertrag mit Stimmen gilt nur für Vorstandssitzungen; die GV bekommt die Liste (Punkt 7).
-7. **Generalversammlung** (Wunsch Torsten 12.12.2026): Beim Anlegen einer ordentlichen GV mit Tagesordnungsvorschlag entsteht nach
-   dem Bericht des Präsidenten der Punkt **„Umlaufbeschlüsse des Vorstands seit der letzten Generalversammlung“** mit allen
-   *angenommenen* Umlaufbeschlüssen seit der letzten GV (ohne frühere GV: das Jahr davor), je Zeile Nummer, Titel, Datum und
-   Vorstandsprotokoll. Nur wenn es welche gibt. Kommen später weitere dazu, zeigt die GV den Hinweis *Liste erneuern*; eigener
-   Text im Punkt bleibt dabei erhalten (Liste steht in einem eigenen Block). Nicht zustande gekommene sind keine Beschlüsse und
-   fehlen bewusst; außerordentliche GV ohne Liste.
+7. **Generalversammlung (optional):** Umlaufbeschlüsse sind vor allem für die nächste Vorstandssitzung wichtig (Torsten 12.12.2026).
+   In einer ordentlichen GV zeigt ein Hinweis, wie viele angenommene Umlaufbeschlüsse es seit der letzten GV gibt (ohne frühere GV:
+   das Jahr davor). Mit *Als Punkt aufnehmen* entsteht nach dem Bericht des Präsidenten der Punkt **„Umlaufbeschlüsse des Vorstands
+   seit der letzten Generalversammlung“** (je Zeile Nummer, Titel, Datum, Vorstandsprotokoll). Kommen später weitere dazu:
+   *Liste erneuern*; eigener Text im Punkt bleibt erhalten. Nicht zustande gekommene fehlen bewusst; außerordentliche GV ohne Hinweis.
 8. **Zurückziehen:** Antragsteller oder wer pflegt, solange der Umlauf läuft.
 
 **Erinnerung:** am letzten Tag der Frist an alle ohne Stimme (Job), zusätzlich von Hand über *Erinnern* (Recht pflegen).

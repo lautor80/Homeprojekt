@@ -386,8 +386,8 @@ export function UmlaufUebertrag({ sitzungId, rw, onUebernehmen }: { sitzungId: n
     return (
       <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
         {d.gv.anzahl === 1 ? 'Ein angenommener Umlaufbeschluss' : `${d.gv.anzahl} angenommene Umlaufbeschlüsse`} seit der letzten Generalversammlung ({dat(d.gv.von)} bis {dat(d.gv.bis)})
-        {d.gv.vorhanden ? ' – die Liste in der Tagesordnung ist nicht mehr aktuell.' : ' – noch nicht in der Tagesordnung.'}
-        <Button design="Transparent" icon="approvals" style={{ marginLeft: '0.5rem' }} onClick={los}>{d.gv.vorhanden ? 'Liste erneuern' : 'In die Tagesordnung aufnehmen'}</Button>
+        {d.gv.vorhanden ? ' – die Liste in der Tagesordnung ist nicht mehr aktuell.' : ' – bei Bedarf als eigenen Punkt nach dem Bericht des Präsidenten aufnehmen (optional).'}
+        <Button design="Transparent" icon="approvals" style={{ marginLeft: '0.5rem' }} onClick={los}>{d.gv.vorhanden ? 'Liste erneuern' : 'Als Punkt aufnehmen'}</Button>
       </MessageStrip>
     );
   }
