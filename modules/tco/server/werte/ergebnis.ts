@@ -6,7 +6,7 @@
 import { AbfrageFehler, type Abfrage, periodenLabel } from './abfrage.js';
 import { brauchtVorjahr, FormelFehler, namensAufloesung, parsen, rechnen, referenzen, type Kontext, type Reihe } from './formel.js';
 import { gesamtErlaubt, KLEIN_KEY, kleinLabel, mindestgruppe } from './mindestgruppe.js';
-import { alleAusgaben, MAX_GRUPPEN, MAX_LISTE, spaltenVon, type Definition } from './modell.js';
+import { alleAusgaben, alleKennzahlen, MAX_GRUPPEN, MAX_LISTE, spaltenVon, zweigVon, type Definition } from './modell.js';
 
 /** Zeile der Datenbank: g = Gruppe, gesamt = Gesamtzeile, w_<id> = Kennzahl, personen = Personen (personenbezogen) */
 export type Zeile = Record<string, unknown>;
@@ -31,7 +31,7 @@ export interface Ergebnis {
 
 const zahl = (x: unknown): number | null => (x === null || x === undefined ? null : Number.isFinite(Number(x)) ? Number(x) : null);
 /** Ohne Datenzeile: Anzahl/Summe 0, sonst kein Wert */
-const nullwert = (d: Definition, id: string) => (['ANZAHL', 'SUMME', 'EINDEUTIG'].includes(d.kennzahlen.find((k) => k.id === id)?.funktion ?? '') ? 0 : null);
+const nullwert = (d: Definition, id: string) => (['ANZAHL', 'SUMME', 'EINDEUTIG'].includes(alleKennzahlen(d).find((k) => k.id === id)?.funktion ?? '') ? 0 : null);
 
 /** Braucht die Definition das Vorjahr (Kachel mit Vorjahr – in irgendeinem Ergebnis – oder VORJAHR in einer Formel)? */
 export function vorjahrNoetig(d: Definition): boolean {
@@ -47,7 +47,7 @@ export function formelnPruefen(d: Definition): void {
   const namen = namensAufloesung(alle);
   const ids = new Set(alle.map((s) => s.id));
   if (ids.size !== alle.length) throw new AbfrageFehler('Jede Kennzahl braucht eine eigene Id.');
-  const bekannt = new Set(d.kennzahlen.map((k) => k.id));
+  const bekannt = new Set(alleKennzahlen(d).map((k) => k.id));
   for (const b of d.berechnet) {
     let k;
     try { k = parsen(b.formel, namen); } catch (e) { throw new AbfrageFehler(`Berechnetes Feld „${b.name}“: ${(e as Error).message}.`); }
@@ -61,6 +61,7 @@ export function formelnPruefen(d: Definition): void {
   }
   // weitere Ergebnisse (#704, E1): eine Liste rechnet Zeilen statt Gruppen – daneben gibt es nichts weiter darzustellen
   if (d.ausgabe.art === 'LISTE' && d.ergebnisse?.length) throw new AbfrageFehler('Eine Liste kann keine weiteren Ergebnisse haben – erst die weiteren Ergebnisse entfernen.');
+  if (d.ausgabe.art === 'LISTE' && d.zweige?.length) throw new AbfrageFehler('Eine Liste gibt es nur ohne weitere Zweige – erst die weiteren Zweige entfernen.');
 }
 
 /** Schlüssel im Vorjahr zu einem Schlüssel (Zeit: Jahr − 1, Feld: gleich) */
@@ -141,8 +142,19 @@ export function ergebnisBauen(d: Definition, a: Abfrage, zeilen: Zeile[], sammel
     hinweise.push(a.gruppiert ? 'Gesamtwert ausgeblendet (sonst ließen sich Gruppen mit weniger als 3 Personen errechnen).' : 'Weniger als 3 Personen – Wert ausgeblendet.');
   }
 
-  // berechnete Felder
-  const namen = namensAufloesung(spalten);
+  felderRechnen(d, { gruppen, werte, gesamt, gruppiert: a.gruppiert }, vor, zeit, gesamtOk);
+  if (!a.gruppiert) for (const s of spalten) werte[s.id] = [];
+  return {
+    gruppen, spalten, werte, gesamt, vorjahr: vor ? vor.gesamt : null, hinweise, gekuerzt,
+    zeitraumText: a.zeitraumText, personenbezogen: a.personenbezogen, gruppiert: a.gruppiert,
+  };
+}
+
+/** berechnete Felder der Definition in werte/gesamt eintragen (je Gruppe und gesamt; vor = Ergebnis des Vorjahrs für VORJAHR()) */
+function felderRechnen(d: Definition, e: Pick<Ergebnis, 'gruppen' | 'werte' | 'gesamt' | 'gruppiert'>, vor: Ergebnis | null, zeit: boolean, gesamtOk: boolean) {
+  const { gruppen, werte, gesamt } = e;
+  const a = { gruppiert: e.gruppiert };
+  const namen = namensAufloesung(spaltenVon(d));
   const vorG: Kontext | undefined = vor ? {
     n: gruppen.length,
     wert: (id) => {
@@ -160,16 +172,11 @@ export function ergebnisBauen(d: Definition, a: Abfrage, zeilen: Zeile[], sammel
       const k = parsen(b.formel, namen);
       werte[b.id] = rechnen(k, ctxG).map((x, i) => (gruppen[i]?.verborgen ? null : x));
       gesamt[b.id] = gesamtOk ? rechnen(k, ctxT)[0] ?? null : null;
-    } catch (e) {
-      if (e instanceof FormelFehler) throw new AbfrageFehler(`Berechnetes Feld „${b.name}“: ${e.message}.`);
-      throw e;
+    } catch (x) {
+      if (x instanceof FormelFehler) throw new AbfrageFehler(`Berechnetes Feld „${b.name}“: ${x.message}.`);
+      throw x;
     }
   }
-  if (!a.gruppiert) for (const s of spalten) werte[s.id] = [];
-  return {
-    gruppen, spalten, werte, gesamt, vorjahr: vor ? vor.gesamt : null, hinweise, gekuerzt,
-    zeitraumText: a.zeitraumText, personenbezogen: a.personenbezogen, gruppiert: a.gruppiert,
-  };
 }
 
 // ---------------------------------------------------------------- Ausgaben
@@ -194,13 +201,15 @@ export function ampel(v: number | null, a?: { gut: number; schlecht: number }): 
 
 /** Kacheln je Kennzahl (n = 1 … in der Reihenfolge Kennzahlen, berechnete Felder) */
 export function kacheln(d: Definition, e: Ergebnis, schluessel = '', nurGezeigte = false): Kachel[] {
+  // Schlüssel nach der Stelle in der Definition (nicht im Ergebnis – das kann bei Zweigen nur einen Teil der Spalten enthalten)
+  const stelle = new Map(spaltenVon(d).map((s, i) => [s.id, i + 1]));
   const alle = e.spalten.map((s, i): Kachel => {
     const v = e.gesamt[s.id] ?? null;
     const vj = e.vorjahr ? e.vorjahr[s.id] ?? null : null;
     const diff = v !== null && vj !== null ? v - vj : null;
     const delta = diff === null ? undefined : `(${diff > 0 ? '+' : ''}${zahlText(diff, s.stellen)})`;
     return {
-      key: schluessel ? `${schluessel}_${i + 1}` : s.id, title: s.name, subtitle: e.zeitraumText, value: zahlText(v, s.stellen), unit: s.einheit,
+      key: schluessel ? `${schluessel}_${stelle.get(s.id) ?? i + 1}` : s.id, title: s.name, subtitle: e.zeitraumText, value: zahlText(v, s.stellen), unit: s.einheit,
       delta, trend: diff === null || diff === 0 ? 'None' : diff > 0 ? 'Up' : 'Down', state: ampel(v, d.ausgabe.ampel.find((a) => a.kennzahl === s.id)),
       details: e.vorjahr ? `Vorjahr: ${zahlText(vj, s.stellen)}${s.einheit ? ` ${s.einheit}` : ''}` : e.hinweise[0] ?? '',
       icon: '', hasDetail: false, todo: false, wert: v, vorjahr: vj,
@@ -278,4 +287,82 @@ export function tabelle(d: Definition, e: Ergebnis, gruppeText = 'Gruppe'): { ko
   }
   if (!zeilen.length || (e.gruppiert && !e.gruppen.length)) zeilen.push([e.hinweise[0] ?? 'Keine Daten', ...reihen.flatMap(() => (d.ausgabe.anteil && e.gruppiert ? ['', ''] : ['']))]);
   return { kopf, zeilen };
+}
+
+// ---------------------------------------------------------------- Zweige zusammenführen (#704, Stufe Z1)
+
+/** Ergebnis eines Zweigs (eigene Abfrage) samt Vorjahr – Grundlage für das Zusammenführen */
+export interface Teil { zweig: string; name: string; gruppierung: Definition['gruppierung']; e: Ergebnis; vor: Ergebnis | null }
+
+/** Spalten, die eine Ausgabe zeigt (reihen leer = alle), samt allem, was ihre berechneten Felder brauchen */
+export function benoetigt(d: Definition, alle = false): Set<string> {
+  const sp = spaltenVon(d);
+  const out = new Set(alle || !d.ausgabe.reihen.length ? sp.map((s) => s.id) : d.ausgabe.reihen);
+  const namen = namensAufloesung(sp);
+  for (let neu = true; neu;) {
+    neu = false;
+    for (const b of d.berechnet) {
+      if (!out.has(b.id)) continue;
+      let refs: string[] = [];
+      try { refs = [...referenzen(parsen(b.formel, namen))]; } catch { /* Formelfehler meldet formelnPruefen */ }
+      for (const r of refs) if (!out.has(r)) { out.add(r); neu = true; }
+    }
+  }
+  return out;
+}
+
+const gruppenSchluessel = (g: Definition['gruppierung']) => (g.art === 'KEINE' ? 'KEINE' : `${g.art}|${g.feld ?? ''}|${g.art === 'ZEIT' ? g.einheit : ''}`);
+
+/** Gruppen und Werte mehrerer Zweig-Ergebnisse nebeneinander: Gruppen vereinigt (Reihenfolge des ersten Zweigs), fehlende Werte leer */
+function nebeneinander(liste: Ergebnis[], gruppiert: boolean): Pick<Ergebnis, 'gruppen' | 'werte' | 'gesamt'> {
+  const gruppen: Gruppe[] = [];
+  const offen = new Map<string, boolean>(); // Gruppe → in irgendeinem Zweig sichtbar
+  if (gruppiert) {
+    for (const e of liste) for (const g of e.gruppen) {
+      if (!offen.has(g.key)) { gruppen.push({ ...g, verborgen: undefined }); offen.set(g.key, false); }
+      if (!g.verborgen) offen.set(g.key, true);
+    }
+    for (const g of gruppen) if (!offen.get(g.key)) g.verborgen = true;
+  }
+  const werte: Record<string, Reihe> = {};
+  const gesamt: Record<string, number | null> = {};
+  for (const e of liste) {
+    const idx = new Map(e.gruppen.map((g, i) => [g.key, i]));
+    for (const s of e.spalten) {
+      if (s.berechnet) continue;
+      werte[s.id] = gruppiert ? gruppen.map((g) => { const i = idx.get(g.key); return i === undefined ? null : e.werte[s.id]?.[i] ?? null; }) : [];
+      gesamt[s.id] = e.gesamt[s.id] ?? null;
+    }
+  }
+  return { gruppen, werte, gesamt };
+}
+
+/**
+ * Ergebnis einer Ausgabe aus den Zweig-Ergebnissen: nur die Zweige, deren Kennzahlen die Ausgabe braucht (`ids`). Gleiche Gruppierung →
+ * Gruppen zusammengeführt; unterschiedliche → nur Gesamtwerte (Kacheln gehen immer). Berechnete Felder rechnen danach über alle Zweige.
+ */
+export function zusammenfuehren(d: Definition, teile: Teil[], ids: Set<string>): Ergebnis {
+  const zweige = new Set([...ids].map((id) => zweigVon(d, id)).filter((x): x is string => !!x));
+  let genutzt = teile.filter((t) => zweige.has(t.zweig));
+  if (!genutzt.length) genutzt = teile.slice(0, 1);
+  const gleich = new Set(genutzt.map((t) => gruppenSchluessel(t.gruppierung))).size === 1;
+  const gruppiert = gleich && genutzt[0].e.gruppiert;
+  const hinweise: string[] = [];
+  if (!gleich && genutzt.some((t) => t.e.gruppiert)) hinweise.push('Werte aus unterschiedlich gruppierten Zweigen – hier nur die Gesamtwerte.');
+  for (const t of genutzt) for (const h of t.e.hinweise) hinweise.push(genutzt.length > 1 ? `${t.name}: ${h}` : h);
+  const jetzt = nebeneinander(genutzt.map((t) => t.e), gruppiert);
+  const mitVor = genutzt.every((t) => t.vor);
+  const vorTeile = mitVor ? nebeneinander(genutzt.map((t) => t.vor!), gleich && genutzt[0].vor!.gruppiert) : null;
+  const vor: Ergebnis | null = vorTeile ? { ...genutzt[0].vor!, ...vorTeile, gruppiert: gleich && genutzt[0].vor!.gruppiert } : null;
+  const dB: Definition = { ...d, berechnet: d.berechnet.filter((b) => ids.has(b.id)) };
+  const zeit = genutzt[0].gruppierung.art === 'ZEIT';
+  if (vor) felderRechnen(dB, vor, null, zeit, true);
+  felderRechnen(dB, { ...jetzt, gruppiert }, vor, zeit, true);
+  const spalten = spaltenVon(d).filter((s) => ids.has(s.id) && s.id in jetzt.gesamt);
+  if (!gruppiert) for (const s of spalten) jetzt.werte[s.id] = [];
+  return {
+    gruppen: gruppiert ? jetzt.gruppen : [], spalten, werte: jetzt.werte, gesamt: jetzt.gesamt, vorjahr: vor ? vor.gesamt : null, hinweise,
+    gekuerzt: genutzt.some((t) => t.e.gekuerzt), zeitraumText: genutzt[0].e.zeitraumText,
+    personenbezogen: genutzt.some((t) => t.e.personenbezogen), gruppiert,
+  };
 }

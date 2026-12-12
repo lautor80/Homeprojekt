@@ -382,3 +382,46 @@ test('Mehrere Ergebnisse (#704, E1): Vorschau je Ergebnis, Katalog EW_<id>_E<n>,
   r = await admin('POST', `${V}/folien/voransicht`, { top_id: tid, folie: { ...folie, bereiche: [{ z: 'D', typ: 'DIAGRAMM', schluessel: `EW_${id}_E9` }] } });
   assert.ok(r.body.hinweise.some((h: string) => /gibt es nicht/.test(h)), JSON.stringify(r.body.hinweise));
 });
+
+test('Zweige (#704, Z1): Vorschau mit zwei Zweigen, Formel über Zweige, Rechte aller Zweige', async () => {
+  const aus = def().ausgabe;
+  const zweig = { id: 'z2', name: 'Seit 2093', filter: [{ feld: 'eintritt', op: '>=', wert: '01.01.2093' }], gruppierung: { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' },
+    kennzahlen: [{ ...anzahl, id: 'k201', name: 'Neu' }] };
+  const d = def({
+    kennzahlen: [anzahl], gruppierung: { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' }, ausgabe: { ...aus, art: 'TABELLE', reihen: ['k1', 'k201', 'b1'] },
+    zweige: [zweig],
+    berechnet: [{ id: 'b1', name: 'Neu je Mitglied', formel: 'k201 / k1', einheit: '', stellen: 2 }],
+    ergebnisse: [{ ...aus, id: 'e2', name: 'Kacheln', art: 'KACHEL', reihen: ['k201'] }],
+  });
+  let r = await vorschau(admin, d);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.tabelle.kopf, ['Geschlecht', 'Mitglieder', 'Neu je Mitglied', 'Neu']);
+  assert.deepEqual(r.body.weitere[0].kacheln.map((k: { title: string }) => k.title), ['Neu']);
+  assert.ok(r.body.ergebnis.gruppiert);
+
+  // Zweig ohne Gruppe: das gruppierte Ergebnis zeigt nur Gesamtwerte, die Kachel geht
+  const d2 = { ...d, zweige: [{ ...zweig, gruppierung: { art: 'KEINE', einheit: 'MONAT' } }] };
+  r = await vorschau(admin, d2);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(r.body.ergebnis.hinweise.some((h: string) => /unterschiedlich gruppierten/.test(h)), JSON.stringify(r.body.ergebnis.hinweise));
+  assert.equal(r.body.weitere[0].kacheln.length, 1);
+
+  // Fehler in einem Zweig wird mit seinem Namen gemeldet; gesperrtes Feld im Zweig geht nicht
+  r = await vorschau(admin, { ...d, zweige: [{ ...zweig, filter: [{ feld: 'iban1', op: 'NICHT_LEER', wert: '' }] }] });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message ?? JSON.stringify(r.body), /Seit 2093/);
+
+  // Sichern und Katalog: Kacheln aller Zweige, Schlüssel bleiben (Zweig-Kennzahlen hinten)
+  r = await admin('POST', `${W}/definitionen`, { name: 'Mit Zweigen', definition: d });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.id;
+  r = await admin('GET', '/api/m/tco/praesentation/katalog?jahr=2093');
+  assert.deepEqual(r.body.kpis.filter((x: { key: string }) => x.key.startsWith(`EW_${id}_`)).map((x: { key: string }) => x.key), [`EW_${id}_1`, `EW_${id}_2`, `EW_${id}_3`]);
+
+  // Leserecht: Zweig über eine Verknüpfung zu einer Tabelle ohne Leserecht → nicht im Katalog des Betrachters
+  const kasse = await benutzer('ewzweig', ['tco.werte:display', 'tco.clubhaus:display', 'tco.praesentation:display', 'tco.dashboard:display']);
+  const vz = def({ quelle: 'vz_posten', zeitraum: { art: 'JAHR', stichtag: 'JAHRESENDE' }, kennzahlen: [{ ...anzahl, id: 'k1' }],
+    zweige: [{ id: 'z2', name: 'Frauen', filter: [{ feld: 'adrnr.geschlecht', op: '=', wert: 'W' }], gruppierung: { art: 'KEINE', einheit: 'MONAT' }, kennzahlen: [{ ...anzahl, id: 'k201' }] }] });
+  r = await vorschau(kasse, vz);
+  assert.equal(r.status, 403, JSON.stringify(r.body));
+});

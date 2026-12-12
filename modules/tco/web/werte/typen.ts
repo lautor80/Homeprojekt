@@ -32,6 +32,8 @@ export interface Ausgabe {
 }
 /** weiteres Ergebnis (#704, E1): eigene Darstellung derselben Berechnung; Ergebnis 1 ist `ausgabe` (keine Liste) */
 export interface WeiteresErgebnis extends Ausgabe { id: string; name: string }
+/** Zweig (#704, Z1): eigene Filter, Gruppe und Kennzahlen ab der Start-Tabelle; Zweig 1 sind filter/gruppierung/kennzahlen */
+export interface Zweig { id: string; name: string; filter: Filter[]; gruppierung: Definition['gruppierung']; kennzahlen: Kennzahl[] }
 export interface Definition {
   quelle: string;
   kennzahlen: Kennzahl[];
@@ -42,6 +44,8 @@ export interface Definition {
   ausgabe: Ausgabe;
   /** weitere Ergebnisse (#704, E1) */
   ergebnisse?: WeiteresErgebnis[];
+  /** weitere Zweige (#704, Z1) */
+  zweige?: Zweig[];
   /** Einzelwerte ohne Mindestgruppe – nur für Betrachter mit tco.werte:einzeln (#656) */
   einzeln?: boolean;
   /** Ablauf-Ansicht (#704): Lage verschobener Knoten, rechnet nicht mit */

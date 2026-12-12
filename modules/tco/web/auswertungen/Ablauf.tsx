@@ -18,7 +18,7 @@ import type { Definition } from '../werte/typen';
  */
 /** Feld eines Tabellen-Knotens (Feldhaken) */
 export interface KnotenFeld { ref: string; text: string; typ: Feld['typ'] }
-export type PlusArt = 'GEHOERT' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNUNG' | 'ERGEBNIS';
+export type PlusArt = 'GEHOERT' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNUNG' | 'ERGEBNIS' | 'ZWEIG';
 const PLUS: { art: PlusArt; text: string; icon: string }[] = [
   { art: 'GEHOERT', text: 'Gehört zu … (verknüpfte Tabelle)', icon: 'chain-link' },
   { art: 'HAT', text: 'Hat viele … (zusammengefasst)', icon: 'list' },
@@ -26,6 +26,7 @@ const PLUS: { art: PlusArt; text: string; icon: string }[] = [
   { art: 'GRUPPE', text: 'Gruppieren', icon: 'group-2' },
   { art: 'WERT', text: 'Wert (Anzahl, Summe …)', icon: 'sum' },
   { art: 'BERECHNUNG', text: 'Berechnung (Formel)', icon: 'simulate' },
+  { art: 'ZWEIG', text: 'Zweig (eigene Filter, Gruppe und Werte)', icon: 'split' },
   { art: 'ERGEBNIS', text: 'Weiteres Ergebnis (eigene Darstellung)', icon: 'business-objects-experience' },
 ];
 

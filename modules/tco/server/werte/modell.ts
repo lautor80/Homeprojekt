@@ -89,6 +89,18 @@ export interface WeiteresErgebnis extends Ausgabe { id: string; name: string }
 /** höchstens so viele Ergebnisse je Auswertung (Ergebnis 1 mitgezählt) */
 export const MAX_ERGEBNISSE = 6;
 
+/**
+ * Zweig (#704, Stufe Z1): ab der Start-Tabelle eigene Filter, eigene Gruppierung und eigene Kennzahlen – z. B. „aktive Mitglieder“
+ * und „Neueintritte“ nebeneinander. Zweig 1 sind filter/gruppierung/kennzahlen der Definition; weitere stehen in `zweige` (z2, z3 …).
+ * Datenquelle, Zeitraum und „Einzelwerte“ gelten für alle Zweige. Jeder Zweig ist eine eigene Abfrage; ein Ergebnis zeigt Werte aus
+ * mehreren Zweigen nebeneinander (gleiche Gruppierung: Gruppen zusammengeführt, sonst nur Gesamtwerte). Kennzahl-Ids sind über alle
+ * Zweige eindeutig (Zweig n vergibt k<n>01, k<n>02 …); berechnete Felder gehören zur Auswertung und dürfen alle Kennzahlen nutzen.
+ * Eine Liste gibt es nur ohne weitere Zweige.
+ */
+export interface Zweig { id: string; name: string; filter: Filter[]; gruppierung: Gruppierung; kennzahlen: Kennzahl[] }
+/** höchstens so viele Zweige je Auswertung (Zweig 1 mitgezählt) */
+export const MAX_ZWEIGE = 6;
+
 export interface Definition {
   quelle: string;
   kennzahlen: Kennzahl[];
@@ -99,6 +111,8 @@ export interface Definition {
   ausgabe: Ausgabe;
   /** weitere Ergebnisse (#704, Stufe E1) – siehe WeiteresErgebnis */
   ergebnisse?: WeiteresErgebnis[];
+  /** weitere Zweige (#704, Stufe Z1) – siehe Zweig */
+  zweige?: Zweig[];
   /**
    * Einzelwerte zeigen (#656, Stufe 3): personenbezogene Werte ohne Mindestgruppe – wirkt nur für Betrachter mit dem Recht
    * „Einzelwerte sehen“ (tco.werte:einzeln), für alle anderen gilt die Mindestgruppe weiter. Bewusst je Auswertung, damit
@@ -169,10 +183,14 @@ export const MINDESTGRUPPE = 3;
 /** höchstens so viele Gruppen je Ergebnis */
 export const MAX_GRUPPEN = 500;
 
-/** Kennzahlen und berechnete Felder in Reihenfolge (n = 1 … für die Kachel-Schlüssel EW_<id>_<n>) */
-export const spaltenVon = (d: Pick<Definition, 'kennzahlen' | 'berechnet'>) =>
+/**
+ * Kennzahlen und berechnete Felder in Reihenfolge (n = 1 … für die Kachel-Schlüssel EW_<id>_<n>): Kennzahlen von Zweig 1, berechnete
+ * Felder, dann die Kennzahlen der weiteren Zweige (#704, Z1 – hinten, damit vorhandene Schlüssel beim Anlegen eines Zweigs bleiben).
+ */
+export const spaltenVon = (d: Pick<Definition, 'kennzahlen' | 'berechnet'> & { zweige?: Zweig[] }) =>
   [...d.kennzahlen.map((k) => ({ id: k.id, name: k.name, einheit: k.einheit, stellen: k.stellen, berechnet: false })),
-    ...d.berechnet.map((b) => ({ id: b.id, name: b.name, einheit: b.einheit, stellen: b.stellen, berechnet: true }))];
+    ...d.berechnet.map((b) => ({ id: b.id, name: b.name, einheit: b.einheit, stellen: b.stellen, berechnet: true })),
+    ...(d.zweige ?? []).flatMap((z) => z.kennzahlen.map((k) => ({ id: k.id, name: k.name, einheit: k.einheit, stellen: k.stellen, berechnet: false })))];
 
 /**
  * Sicht auf ein Ergebnis (#704, Stufe E1): die Definition mit dessen Ausgabe – Kachel, Diagramm und Tabelle (ergebnis.ts) rechnen damit
@@ -192,4 +210,28 @@ export const alleAusgaben = (d: Pick<Definition, 'ausgabe' | 'ergebnisse'>): Aus
 export function ausgabenOhne(d: Pick<Definition, 'ausgabe' | 'ergebnisse'>, bleibt: (id: string) => boolean): Pick<Definition, 'ausgabe' | 'ergebnisse'> {
   const ohne = <A extends Ausgabe>(a: A): A => ({ ...a, reihen: a.reihen.filter(bleibt), linien: a.linien.filter(bleibt), ampel: a.ampel.filter((x) => bleibt(x.kennzahl)) });
   return { ausgabe: ohne(d.ausgabe), ...(d.ergebnisse ? { ergebnisse: d.ergebnisse.map(ohne) } : {}) };
+}
+
+/** Zweig 1 heißt im Ablauf und in den Ergebnissen so */
+export const ZWEIG1 = 'z1';
+/** alle Kennzahlen über alle Zweige (#704, Z1) */
+export const alleKennzahlen = (d: Pick<Definition, 'kennzahlen' | 'zweige'>): Kennzahl[] => [...d.kennzahlen, ...(d.zweige ?? []).flatMap((z) => z.kennzahlen)];
+/** Zweig einer Kennzahl (z1 = Zweig 1); undefined = keine Kennzahl */
+export function zweigVon(d: Pick<Definition, 'kennzahlen' | 'zweige'>, id: string): string | undefined {
+  if (d.kennzahlen.some((k) => k.id === id)) return ZWEIG1;
+  return d.zweige?.find((z) => z.kennzahlen.some((k) => k.id === id))?.id;
+}
+
+/**
+ * Ein Zweig als eigene Definition (#704, Z1): Quelle, Zeitraum und Einzelwerte der Auswertung, Filter/Gruppe/Kennzahlen des Zweigs,
+ * ohne berechnete Felder, weitere Ergebnisse und Zweige (die rechnet erst das Zusammenführen). Die Ausgabe ist neutral (Tabelle).
+ */
+export function zweigDefinition(d: Definition, id: string): Definition {
+  const z = id === ZWEIG1 ? d : d.zweige?.find((x) => x.id === id);
+  if (!z) throw new Error(`Zweig ${id} gibt es nicht.`);
+  return {
+    quelle: d.quelle, zeitraum: d.zeitraum, einzeln: d.einzeln,
+    filter: z.filter, gruppierung: z.gruppierung, kennzahlen: z.kennzahlen, berechnet: [],
+    ausgabe: { ...d.ausgabe, art: 'TABELLE', reihen: [], linien: [], ampel: [], spalten: undefined, sortierung: null },
+  };
 }

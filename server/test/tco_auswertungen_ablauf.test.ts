@@ -272,3 +272,45 @@ test('Ablauf: mehrere Ergebnisse (E1) – Knoten je Ergebnis, Werte nur zu den E
   // bei einer Liste gibt es keine weiteren Ergebnis-Knoten
   assert.equal(ablaufAus({ ...d, ausgabe: { ...aus, art: 'LISTE', spalten: ['betrag'] } }, NAMEN).knoten.filter((k) => k.art === 'ERGEBNIS').length, 1);
 });
+
+test('Ablauf: Zweige (Z1) – Filter/Gruppe je Zweig, Werte am Zweig, entfernen, Feld überall heraus', async () => {
+  const { zweigSicht, zweigZurueck, zweigNeu, zweigEntfernen, filterKnoten, gruppeKnoten } = await import('../../modules/tco/server/werte/ablauf.js');
+  const z2 = { id: 'z2', name: 'Frauen', filter: [{ feld: 'adrnr.geschlecht', op: '=' as const, wert: 'W' }], gruppierung: { art: 'FELD' as const, feld: 'adrnr.status', einheit: 'MONAT' as const },
+    kennzahlen: [{ id: 'k201', name: 'Umsatz Frauen', funktion: 'SUMME' as const, feld: 'betrag', filter: [], einheit: '', stellen: 0 }] };
+  const d = def({ zweige: [z2], berechnet: [{ id: 'b1', name: 'Anteil', formel: 'k201 / k1', einheit: '', stellen: 0 }] });
+  const { knoten, kanten } = ablaufAus(d, NAMEN);
+  const f2 = knoten.find((k) => k.id === filterKnoten('z2'))!;
+  assert.equal(f2.zweig, 'z2');
+  assert.equal(f2.kopf, 'Frauen · Filter');
+  assert.equal(knoten.find((k) => k.id === 'filter')!.kopf, 'Zweig 1 · Filter und Zeitraum');
+  assert.equal(knoten.find((k) => k.id === 'wert:k201')!.zweig, 'z2');
+  const ids = new Set(kanten.map((e) => e.id));
+  for (const e of ['start>filter:z2', 'filter:z2>gruppe:z2', 'gruppe:z2>wert:k201', 'feld:adrnr>filter:z2', 'feld:adrnr>gruppe:z2']) assert.ok(ids.has(e), e);
+  assert.equal(gruppeKnoten(null), 'gruppe');
+  // Sicht und zurück
+  const t = zweigSicht(d, 'z2');
+  assert.deepEqual(t.kennzahlen.map((k) => k.id), ['k201']);
+  assert.deepEqual(t.berechnet, []);
+  const r = zweigZurueck(d, { ...t, filter: [] }, 'z2');
+  assert.deepEqual(r.zweige![0].filter, []);
+  assert.deepEqual(r.kennzahlen.map((k) => k.id), ['k1', 'k2']);
+  assert.equal(r.berechnet.length, 1);
+  // neuer Zweig: Gruppierung wie Zweig 1, Kennzahl k301
+  const n = zweigNeu(d)!;
+  assert.equal(n.id, 'z3');
+  assert.equal(n.kennzahlen[0].id, 'k301');
+  assert.deepEqual(n.gruppierung, d.gruppierung);
+  // Feld überall heraus (auch im Zweig), Zweig-Filter entfernt den Zweig samt Formel, die ihn braucht
+  const ohne = feldEntfernen(d, 'adrnr.geschlecht');
+  assert.deepEqual(ohne.zweige![0].filter, []);
+  assert.equal(ohne.gruppierung.art, 'KEINE');
+  assert.equal(knotenEntfernbar(d, { art: 'FILTER', zweig: 'z2' }), true);
+  const weg = knotenEntfernen(d, { art: 'FILTER', zweig: 'z2' });
+  assert.equal(weg.zweige, undefined);
+  assert.deepEqual(weg.berechnet, []);
+  assert.deepEqual(zweigEntfernen(d, 'z2').berechnet, []);
+  // letzter Wert eines Zweigs bleibt, Gruppe des Zweigs entfernen
+  assert.equal(knotenEntfernbar(d, { art: 'WERT', bezug: 'k201', zweig: 'z2' }), false);
+  assert.equal(knotenEntfernen(d, { art: 'GRUPPE', zweig: 'z2' }).zweige![0].gruppierung.art, 'KEINE');
+  assert.equal(knotenEntfernen(d, { art: 'GRUPPE', zweig: 'z2' }).gruppierung.art, 'FELD', 'Zweig 1 bleibt gruppiert');
+});

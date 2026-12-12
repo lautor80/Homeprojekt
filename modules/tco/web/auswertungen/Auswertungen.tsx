@@ -24,7 +24,7 @@ import { FARB_NAME } from '../baukasten/typen';
 import { BK_ZEITRAEUME, JAHRE_ZEITRAEUME, jahreVon, rasterVorschlag, ZEITRAUM_TEXT, type BkZeitraum, type Raster } from '../../server/baukasten/modell';
 import {
   alleFelder, EW, FUNKTION_TEXT, MAX_EBENEN, pfadeVon, quelleAmPfad, verknuepfungText, type FeldMitRef, OPERATOR_TEXT, TYP_ICON,
-  type DefListe, type Definition, type Feld, type Filter, type Funktion, type QuelleInfo, type Vorschau,
+  type DefListe, type Definition, type Feld, type Zweig, type Filter, type Funktion, type QuelleInfo, type Vorschau,
 } from '../werte/typen';
 import {
   alsDiagramm, ausDiagramm, darstellungSetzen, darstellungVon, darstellungVorschlag, extrasNeu, feldAblegen, FORMEL_FUNKTIONEN, haeufigeFragen,
@@ -32,7 +32,7 @@ import {
 } from '../../server/werte/designer';
 import { FeldWahl, FilterListe } from './felder';
 import {
-  ablaufAus, ABLAUF_ERGEBNIS, ABLAUF_FILTER, ABLAUF_GRUPPE, ABLAUF_START, ergebnisKnoten, feldEntfernen, genutzteFelder, hatKnoten, knotenEntfernbar, knotenEntfernen, pfadKnoten, verbindungsZiel, wertKnoten,
+  ablaufAus, ABLAUF_ERGEBNIS, ABLAUF_FILTER, ABLAUF_GRUPPE, ABLAUF_START, ergebnisKnoten, feldEntfernen, filterKnoten, zweigNeu, zweigSicht, zweigZurueck, genutzteFelder, hatKnoten, knotenEntfernbar, knotenEntfernen, pfadKnoten, verbindungsZiel, wertKnoten,
   type AblaufKnoten, type AblaufNamen,
 } from '../../server/werte/ablauf';
 import type { KnotenFeld, PlusArt } from './Ablauf';
@@ -165,7 +165,11 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const mitReihen = can('tco.baukasten:display');
   const [name, setName] = useState('');
   const [beschreibung, setBeschreibung] = useState('');
-  const [d, setD] = useState<Definition | null>(null);
+  /** ganze Auswertung; d = Sicht auf den gewählten Zweig (#704, Z1) – Designer-Teile arbeiten mit d, aendern schreibt zurück */
+  const [dGanz, setDGanz] = useState<Definition | null>(null);
+  const [zweigWahl, setZweigWahl] = useState<string | null>(null);
+  const zW = dGanz && zweigWahl && dGanz.ausgabe.art !== 'LISTE' && dGanz.zweige?.some((z) => z.id === zweigWahl) ? zweigWahl : null;
+  const d = useMemo(() => (dGanz ? zweigSicht(dGanz as AblaufDefinition, zW) as unknown as Definition : null), [dGanz, zW]);
   const [extras, setExtras] = useState<Extras | null>(null);
   const [ewId, setEwId] = useState<number | null>(start.ew ?? null);
   const [edId, setEdId] = useState<number | null>(start.ed ?? null);
@@ -188,7 +192,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   useEffect(() => {
     if (!start.ew && !start.ed) {
       const q0 = quellen.find((x) => x.tabelle === 'mitglieder') ?? quellen[0];
-      if (q0) setD(haeufigeFragen(q0)[0].definition);
+      if (q0) setDGanz(haeufigeFragen(q0)[0].definition);
       else setExtras({ ...extrasNeu({ zeitraum: { art: 'JAHR' } } as Definition) });
       return;
     }
@@ -205,7 +209,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
           const r = await api.get<{ name: string; beschreibung: string | null; definition: Definition }>(`${EW}/definitionen/${basis}`);
           // Lage der Knoten (Ablauf-Ansicht) getrennt halten – sie rechnet nicht mit und soll die Vorschau nicht neu auslösen
           const { ablauf, ...def } = r.definition;
-          setName(r.name); setBeschreibung(r.beschreibung ?? ''); setD(def); setPos(ablauf?.pos ?? {}); setEwId(basis);
+          setName(r.name); setBeschreibung(r.beschreibung ?? ''); setDGanz(def); setPos(ablauf?.pos ?? {}); setEwId(basis);
         }
       } catch (e) { setError((e as Error).message); }
       setGeladen(true);
@@ -213,8 +217,9 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   }, [start.ew, start.ed, quellen]);
 
   // Live-Vorschau: kurz nach der letzten Änderung neu rechnen
-  const mitExtras = !!extras && (!d || d.gruppierung.art === 'ZEIT');
+  const mitExtras = !!extras && (!dGanz || dGanz.gruppierung.art === 'ZEIT');
   useEffect(() => {
+    const d = dGanz;
     if (!geladen || (!d && !extras)) return;
     const n = ++lauf.current;
     const t = setTimeout(() => {
@@ -229,19 +234,20 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
         .finally(() => { if (n === lauf.current) setRechnet(false); });
     }, 500);
     return () => clearTimeout(t);
-  }, [d, extras, jahr, name, geladen, mitExtras]);
+  }, [dGanz, extras, jahr, name, geladen, mitExtras]);
 
   const q = quellen.find((x) => x.tabelle === d?.quelle);
   // aufgeklappte Verknüpfungen im Datenbaum; verwendete Pfade sind immer offen
   const [offen, setOffen] = useState<Set<string>>(new Set());
-  const genutzt = useMemo(() => pfadeVon(d), [d]);
+  // verwendete Pfade aller Zweige
+  const genutzt = useMemo(() => [...pfadeVon(dGanz), ...(dGanz?.zweige ?? []).flatMap((z) => pfadeVon({ ...dGanz!, filter: z.filter, gruppierung: z.gruppierung, kennzahlen: z.kennzahlen }))], [dGanz]);
   const offenAlle = useMemo(() => new Set([...offen, ...genutzt]), [offen, genutzt]);
   const felder = useMemo(() => alleFelder(quellen, q, offenAlle), [quellen, q, offenAlle]);
   // Datenmodell (#656, Stufe 4): Datenquelle setzen (wie Auswahl oben) und die Wege aufklappen
   const modellWaehlen = (m: Datenmodell) => {
     const q2 = quellen.find((x) => x.tabelle === m.quelle);
     if (!q2) return;
-    if (d?.quelle !== m.quelle) { aendern(haeufigeFragen(q2)[0].definition); if (extras && !edId) setExtras(null); }
+    if (d?.quelle !== m.quelle) { aendernGanz(haeufigeFragen(q2)[0].definition); setZweigWahl(null); if (extras && !edId) setExtras(null); }
     setOffen(new Set(m.pfade));
   };
   const umschalten = (p: string) => setOffen((o) => {
@@ -267,7 +273,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     },
     kind: (u) => q?.kinder?.find((k) => `${k.tabelle}.${k.feld}` === u)?.name ?? u,
   }), [q, quellen, felder, d?.quelle]);
-  const ablaufKnoten = useMemo(() => (d ? ablaufAus(d as AblaufDefinition, ablaufNamen, offenAlle).knoten : []), [d, ablaufNamen, offenAlle]);
+  const ablaufKnoten = useMemo(() => (dGanz ? ablaufAus(dGanz as AblaufDefinition, ablaufNamen, offenAlle).knoten : []), [dGanz, ablaufNamen, offenAlle]);
   // Feldhaken (L2): Felder je Tabellen-Knoten, verwendete Feldbezüge
   const felderJe = useMemo(() => {
     const out: Record<string, KnotenFeld[]> = {};
@@ -278,18 +284,24 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     }
     return out;
   }, [ablaufKnoten, felder, ablaufNamen]);
-  const feldGenutzt = useMemo(() => (d ? genutzteFelder(d as AblaufDefinition) : new Set<string>()), [d]);
+  const feldGenutzt = useMemo(() => (dGanz ? genutzteFelder(dGanz as AblaufDefinition) : new Set<string>()), [dGanz]);
   /** Auswahl nach einer gezogenen Verbindung (L2): Feld für ein Ziel bzw. verknüpfte Tabelle */
   const [auswahl, setAuswahl] = useState<{ titel: string; text?: string; eintraege: { key: string; text: string; icon: string; grund?: string; los: () => void }[] } | null>(null);
 
   if (error && !geladen) return <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>;
   if (!geladen || (!d && !extras)) return <BusyIndicator active />;
 
-  const aendern = (nd: Definition) => { setD(nd); setGeaendert(true); };
-  // Sicht auf das gewählte Ergebnis (#704, E1): dS/aendernS für alles, was zur Darstellung gehört
-  const ergW = d && !extras && d.ausgabe.art !== 'LISTE' && ergWahl && d.ergebnisse?.some((x) => x.id === ergWahl) ? ergWahl : null;
-  const dS = d ? sichtVon(d, ergW) : d;
-  const aendernS = (nd: Definition) => { if (d) aendern(sichtZurueck(d, nd, ergW)); };
+  /** ganze Auswertung setzen */
+  const aendernGanz = (nd: Definition) => { setDGanz(nd); setGeaendert(true); };
+  /** Änderung an der Sicht des gewählten Zweigs (d) */
+  const aendern = (nd: Definition) => aendernGanz(dGanz ? zweigZurueck(dGanz as AblaufDefinition, nd as AblaufDefinition, zW) as unknown as Definition : nd);
+  /** Änderung an der Sicht eines bestimmten Zweigs */
+  const sichtIn = (zid: string | null | undefined) => (dGanz ? zweigSicht(dGanz as AblaufDefinition, zid) as unknown as Definition : null);
+  const aendernIn = (zid: string | null | undefined, nd: Definition) => aendernGanz(dGanz ? zweigZurueck(dGanz as AblaufDefinition, nd as AblaufDefinition, zid) as unknown as Definition : nd);
+  // Sicht auf das gewählte Ergebnis (#704, E1): dS/aendernS für alles, was zur Darstellung gehört (immer auf der ganzen Auswertung)
+  const ergW = dGanz && !extras && dGanz.ausgabe.art !== 'LISTE' && ergWahl && dGanz.ergebnisse?.some((x) => x.id === ergWahl) ? ergWahl : null;
+  const dS = dGanz ? sichtVon(dGanz, ergW) : dGanz;
+  const aendernS = (nd: Definition) => { if (dGanz) aendernGanz(sichtZurueck(dGanz, nd, ergW)); };
   const exAendern = (x: Extras | null) => { setExtras(x); setGeaendert(true); };
   const ablegen = (z: Zug, ablage?: Ablage) => {
     if ('reihe' in z) { reiheDazu(z.reihe); return; }
@@ -304,7 +316,8 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     const r = feldAblegen(d, z.feld, ablage ?? (z.feld && extras && z.feld.typ !== 'DATUM' && z.feld.typ !== 'ZAHL' ? 'FILTER' : undefined));
     if (typeof r === 'string') { toast(r); return; }
     // nach dem Gruppieren die vorgeschlagene Darstellung übernehmen
-    aendern(r.gruppierung.art !== d.gruppierung.art || r.gruppierung.feld !== d.gruppierung.feld ? darstellungSetzen(r, darstellungVorschlag(r)) : r);
+    // (in einem weiteren Zweig nicht – die Darstellung gehört der ganzen Auswertung)
+    aendern(!zW && (r.gruppierung.art !== d.gruppierung.art || r.gruppierung.feld !== d.gruppierung.feld) ? darstellungSetzen(r, darstellungVorschlag(r)) : r);
   };
   const spalteDazu = (ref: string) => {
     if (!d) return;
@@ -326,8 +339,9 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
 
   const spalten = d ? [...d.kennzahlen, ...d.berechnet] : [];
   const darstellung = dS ? darstellungVon(dS) : 'KOMBI';
-  const vorschlag = d ? darstellungVorschlag(d, extras?.reihen.length ?? 0) : 'KOMBI';
+  const vorschlag = dGanz ? darstellungVorschlag(dGanz, extras?.reihen.length ?? 0) : 'KOMBI';
   const darstellungWaehlen = (x: Darstellung) => {
+    const d = dGanz;
     if (!d || !dS) return;
     if (ergW) { aendernS(darstellungSetzen(dS, x)); return; }
     if (extras) {
@@ -339,7 +353,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
       });
       exAendern({ ...extras, stil });
     }
-    aendern(darstellungSetzen(d, x));
+    aendernGanz(darstellungSetzen(d, x));
   };
   const extraSetzen = (p: Partial<Extras>) => (extras || d) && exAendern({ ...(extras ?? extrasNeu(d!)), ...p });
   /** Raster des Diagramms: mit Auswertung die Gruppierung nach Zeit, sonst das Raster der Extras */
@@ -355,24 +369,26 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const zeitraumWaehlen = (z: BkZeitraum) => {
     const v = rasterVorschlag(z);
     const groeber = jahreVon(z) && RASTER_RANG[raster] < RASTER_RANG[v];
-    if (d && groeber) setD({ ...d, gruppierung: { ...d.gruppierung, einheit: v } });
+    if (d && groeber && dGanz) setDGanz(zweigZurueck(dGanz as AblaufDefinition, { ...d, gruppierung: { ...d.gruppierung, einheit: v } } as AblaufDefinition, zW) as unknown as Definition);
     exAendern({ ...(extras ?? extrasNeu(d!)), zeitraum: z, ...(!d && groeber ? { raster: v } : {}) });
     if (groeber) toast(`${ZEITRAUM_TEXT[z]}: Raster auf ${EINHEIT_TEXT[v]} gestellt – lässt sich unter „Raster“ ändern.`);
   };
   // „hat viele“ (#656, Stufe 2)
   const kindVon = (ueber: string | null | undefined) => q?.kinder?.find((k) => `${k.tabelle}.${k.feld}` === ueber);
   const kindFelder = (k: Kind | undefined): FeldMitRef[] => (k ? k.felder.map((f) => ({ ...f, ref: f.name, gruppe: k.name })) : []);
-  const wertAusKind = (k: Kind, f: { name: string; text: string } | null) => {
+  const wertAusKind = (k: Kind, f: { name: string; text: string } | null, zid: string | null = zW) => {
+    const d = sichtIn(zid);
     if (!d) return;
     if (d.kennzahlen.length >= 12) { toast('Höchstens 12 Kennzahlen.'); return; }
     const id = naechsteId('k', d.kennzahlen);
     const name = f ? `Summe ${f.text} (${k.name})` : `Anzahl ${k.name}`;
-    aendern({ ...d, kennzahlen: [...d.kennzahlen, { id, name, funktion: 'SUMME', innen: f ? 'SUMME' : 'ANZAHL', ueber: `${k.tabelle}.${k.feld}`, feld: f?.name ?? null, filter: [], einheit: '', stellen: f ? 2 : 0 }] });
+    aendernIn(zid, { ...d, kennzahlen: [...d.kennzahlen, { id, name, funktion: 'SUMME', innen: f ? 'SUMME' : 'ANZAHL', ueber: `${k.tabelle}.${k.feld}`, feld: f?.name ?? null, filter: [], einheit: '', stellen: f ? 2 : 0 }] });
     setPop(id);
   };
-  const hatFilter = (k: Kind) => {
+  const hatFilter = (k: Kind, zid: string | null = zW) => {
+    const d = sichtIn(zid);
     if (!d) return;
-    aendern({ ...d, filter: [...d.filter, { feld: `${k.tabelle}.${k.feld}`, op: 'HAT', wert: '', bedingungen: [] }] });
+    aendernIn(zid, { ...d, filter: [...d.filter, { feld: `${k.tabelle}.${k.feld}`, op: 'HAT', wert: '', bedingungen: [] }] });
     setPop(`f-${d.filter.length}`);
   };
   const feldKnopf = (f: FeldMitRef) => (
@@ -388,12 +404,12 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     try {
       let ew = ewId;
       if (d) {
-        const body = { name: name.trim(), beschreibung: beschreibung.trim() || null, definition: Object.keys(pos).length ? { ...d, ablauf: { pos } } : d };
+        const body = { name: name.trim(), beschreibung: beschreibung.trim() || null, definition: Object.keys(pos).length ? { ...dGanz, ablauf: { pos } } : dGanz };
         const r = ew ? await api.put<{ id: number; text: string }>(`${EW}/definitionen/${ew}`, body) : await api.post<{ id: number; text: string }>(`${EW}/definitionen`, body);
         ew = r.id; setEwId(r.id);
       }
       if (extras && (!d || d.gruppierung.art === 'ZEIT')) {
-        const body = { titel: name.trim(), definition: alsDiagramm(d, extras, ew) };
+        const body = { titel: name.trim(), definition: alsDiagramm(dGanz, extras, ew) };
         const r = edId ? await api.put<{ id: number }>(`${BK}/diagramme/${edId}`, body) : await api.post<{ id: number }>(`${BK}/diagramme`, body);
         setEdId(r.id);
       }
@@ -431,22 +447,51 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     setWahl(k?.id ?? null);
     setPop(null);
     if (k?.art === 'ERGEBNIS') setErgWahl(k.bezug ?? null);
+    // Zweig des Knotens (#704, Z1): Filter, Gruppe, Wert gehören einem Zweig, Berechnungen zu Zweig 1
+    if (k && (k.art === 'FILTER' || k.art === 'GRUPPE' || k.art === 'WERT' || k.art === 'BERECHNET')) setZweigWahl(k.zweig ?? null);
+    const d = k ? sichtIn(k.zweig) : null;
     if (!k || !d) return;
     if (k.art === 'PFAD' && k.bezug) setOffen((o) => new Set([...o, k.bezug!]));
     if (k.art === 'WERT' && k.bezug) popSpaeter(k.bezug);
     if (k.art === 'BERECHNET' && k.bezug) popSpaeter(`b-${k.bezug}`);
     if (k.art === 'GRUPPE' && d.gruppierung.art !== 'KEINE') popSpaeter('g');
   };
+  /**
+   * Neuer Zweig (#704, Z1): eigene Filter, Gruppe (wie Zweig 1) und „Anzahl“. Damit die vorhandenen Ergebnisse nicht plötzlich
+   * den neuen Wert zeigen, bekommen sie ihre bisherigen Werte fest; der neue Wert bekommt ein eigenes Ergebnis (falls noch Platz).
+   */
+  const zweigAnlegen = () => {
+    const d = dGanz;
+    if (!d) return;
+    if (d.ausgabe.art === 'LISTE') { toast('Eine Liste gibt es nur ohne weitere Zweige – erst eine andere Darstellung wählen.', 5000); return; }
+    if (extras) { toast('Mit Diagramm-Extras gibt es nur einen Zweig.', 5000); return; }
+    const z = zweigNeu(d as AblaufDefinition);
+    if (!z) { toast('Höchstens 6 Zweige.'); return; }
+    const bisher = [...d.kennzahlen, ...d.berechnet, ...(d.zweige ?? []).flatMap((x) => x.kennzahlen)].map((x) => x.id);
+    const fest = <A extends Definition['ausgabe']>(a: A): A => (a.reihen.length ? a : { ...a, reihen: bisher });
+    const weitere = (d.ergebnisse ?? []).map(fest);
+    const k = z.kennzahlen[0].id;
+    const platz = weitere.length + 1 < MAX_ERGEBNISSE;
+    const eid = `e${Math.max(1, ...weitere.map((x) => Number(x.id.slice(1)) || 0)) + 1}`;
+    aendernGanz({
+      ...d, zweige: [...(d.zweige ?? []), z as Zweig], ausgabe: fest(d.ausgabe),
+      ergebnisse: platz ? [...weitere, { ...d.ausgabe, reihen: [k], linien: [], ampel: [], spalten: undefined, sortierung: undefined, id: eid, name: z.name }] : weitere,
+    });
+    setZweigWahl(z.id); setWahl(filterKnoten(z.id));
+    toast(platz ? `„${z.name}“ angelegt – mit eigenem Ergebnis. Filter, Gruppe und Werte gelten nur für diesen Zweig.` : `„${z.name}“ angelegt. Den Wert einem Ergebnis zuordnen (Haken in der Darstellung).`, 6000);
+  };
   /** „Schritt“: nur, was an dieser Stelle Sinn ergibt – Verknüpfungen über den Datenbaum (keine freien Joins) */
   const plus = (art: PlusArt) => {
     if (!d) return;
+    if (art === 'ZWEIG') { zweigAnlegen(); return; }
     if (art === 'ERGEBNIS') {
+      const d = dGanz!;
       if (d.ausgabe.art === 'LISTE') { toast('Eine Liste gibt es nur als einziges Ergebnis – erst eine andere Darstellung wählen.', 5000); return; }
       if (extras) { toast('Mit Diagramm-Extras gibt es nur ein Ergebnis.', 5000); return; }
       const weitere = d.ergebnisse ?? [];
       if (weitere.length + 1 >= MAX_ERGEBNISSE) { toast(`Höchstens ${MAX_ERGEBNISSE} Ergebnisse.`); return; }
       const id = `e${Math.max(1, ...weitere.map((x) => Number(x.id.slice(1)) || 0)) + 1}`;
-      aendern({ ...d, ergebnisse: [...weitere, { art: 'KACHEL', diagramm: 'SAEULEN', reihen: [], linien: [], anteil: false, summe: true, ampel: [], id, name: `Ergebnis ${weitere.length + 2}` }] });
+      aendernGanz({ ...d, ergebnisse: [...weitere, { art: 'KACHEL', diagramm: 'SAEULEN', reihen: [], linien: [], anteil: false, summe: true, ampel: [], id, name: `Ergebnis ${weitere.length + 2}` }] });
       setErgWahl(id); setWahl(ergebnisKnoten(id));
       return;
     }
@@ -480,11 +525,13 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   };
 
   /** Knoten entfernen (✕ am gewählten Knoten, Entf/Rücktaste): das, wofür er steht, aus der Definition nehmen */
-  const knotenEntfernbarFn = (k: AblaufKnoten) => !!d && knotenEntfernbar(d as AblaufDefinition, k);
+  const knotenEntfernbarFn = (k: AblaufKnoten) => !!dGanz && knotenEntfernbar(dGanz as AblaufDefinition, k);
   const knotenWeg = (k: AblaufKnoten) => {
+    const d = dGanz;
     if (!d || !knotenEntfernbar(d as AblaufDefinition, k)) return;
     const r = knotenEntfernen(d as AblaufDefinition, k) as unknown as Definition;
-    aendern(r.gruppierung.art !== d.gruppierung.art ? darstellungSetzen(r, 'KACHEL') : r);
+    aendernGanz(r.gruppierung.art !== d.gruppierung.art ? darstellungSetzen(r, 'KACHEL') : r);
+    if (k.art === 'FILTER' && k.zweig) setZweigWahl(null);
     // eine aufgeklappte Verknüpfung (auch tiefere) zuklappen, sonst bliebe sie als leerer Knoten stehen
     if (k.art === 'PFAD' && k.bezug) setOffen((o) => new Set([...o].filter((x) => x !== k.bezug && !x.startsWith(`${k.bezug}.`))));
     if (k.art === 'ERGEBNIS') setErgWahl(null);
@@ -495,25 +542,32 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const feldHaken = (f: KnotenFeld, an: boolean) => {
     if (!d) return;
     if (an) { ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } }); return; }
+    // Haken weg: das Feld aus allen Zweigen nehmen
+    const dg = dGanz!;
     if (d.ausgabe.art === 'LISTE') {
       // Liste: nur aus Spalten, Sortierung und Filtern nehmen – Werte und Gruppe bleiben für einen Wechsel zurück unverändert
       aendern({ ...d, filter: d.filter.filter((x) => x.feld !== f.ref), ausgabe: { ...d.ausgabe, spalten: (d.ausgabe.spalten ?? []).filter((r) => r !== f.ref), sortierung: d.ausgabe.sortierung?.feld === f.ref ? null : d.ausgabe.sortierung } });
       return;
     }
-    const r = feldEntfernen(d as AblaufDefinition, f.ref) as unknown as Definition;
-    aendern(r.gruppierung.art !== d.gruppierung.art ? darstellungSetzen(r, 'KACHEL') : r);
+    const r = feldEntfernen(dg as AblaufDefinition, f.ref) as unknown as Definition;
+    aendernGanz(r.gruppierung.art !== dg.gruppierung.art ? darstellungSetzen(r, 'KACHEL') : r);
   };
   const verbinden = (von: AblaufKnoten, nach: AblaufKnoten) => {
-    if (!d) return;
+    // im Zweig des Ziels arbeiten (#704, Z1)
+    const zid = nach.zweig ?? null;
+    const d = sichtIn(zid);
+    const dg = dGanz;
+    if (!d || !dg) return;
+    if (nach.art === 'FILTER' || nach.art === 'GRUPPE' || nach.art === 'WERT') setZweigWahl(zid);
     // Stufe E1 (#704): Wert einem Ergebnis zuordnen
     if ((von.art === 'WERT' || von.art === 'BERECHNET') && nach.art === 'ERGEBNIS' && von.bezug) {
-      const a = nach.bezug ? d.ergebnisse?.find((x) => x.id === nach.bezug) : d.ausgabe;
+      const a = nach.bezug ? dg.ergebnisse?.find((x) => x.id === nach.bezug) : dg.ausgabe;
       if (!a) return;
       if (!a.reihen.length || a.reihen.includes(von.bezug)) { toast(`„${nach.titel}“ zeigt „${von.titel}“ schon.`); return; }
-      const ids = [...d.kennzahlen, ...d.berechnet].map((x) => x.id);
+      const ids = [...dg.kennzahlen, ...dg.berechnet, ...(dg.zweige ?? []).flatMap((x) => x.kennzahlen)].map((x) => x.id);
       const neu = [...a.reihen, von.bezug];
       const reihen = neu.length >= ids.length ? [] : ids.filter((x) => neu.includes(x));
-      aendern(nach.bezug ? { ...d, ergebnisse: d.ergebnisse!.map((x) => (x.id === nach.bezug ? { ...x, reihen } : x)) } : { ...d, ausgabe: { ...d.ausgabe, reihen } });
+      aendernGanz(nach.bezug ? { ...dg, ergebnisse: dg.ergebnisse!.map((x) => (x.id === nach.bezug ? { ...x, reihen } : x)) } : { ...dg, ausgabe: { ...dg.ausgabe, reihen } });
       setWahl(nach.id); setErgWahl(nach.bezug ?? null);
       return;
     }
@@ -521,11 +575,11 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     if (von.art === 'HAT') {
       const kind = kindVon(von.bezug);
       if (!kind) return;
-      if (ziel === 'FILTER') { hatFilter(kind); setWahl(ABLAUF_FILTER); return; }
+      if (ziel === 'FILTER') { hatFilter(kind, zid); setWahl(nach.id); return; }
       setAuswahl({
         titel: `Neuer Wert aus „${kind.name}“`, text: 'Je Zeile der Datenquelle zusammengefasst – so wird nichts doppelt gezählt.',
-        eintraege: [{ key: '', text: 'Anzahl Einträge', icon: 'sum', los: () => wertAusKind(kind, null) },
-          ...kind.felder.filter((f) => f.typ === 'ZAHL').map((f) => ({ key: f.name, text: `Summe ${f.text}`, icon: TYP_ICON[f.typ], los: () => wertAusKind(kind, f) }))],
+        eintraege: [{ key: '', text: 'Anzahl Einträge', icon: 'sum', los: () => wertAusKind(kind, null, zid) },
+          ...kind.felder.filter((f) => f.typ === 'ZAHL').map((f) => ({ key: f.name, text: `Summe ${f.text}`, icon: TYP_ICON[f.typ], los: () => wertAusKind(kind, f, zid) }))],
       });
       return;
     }
@@ -534,12 +588,20 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     if (k?.ueber) { toast('Dieser Wert kommt aus einer Tabelle „hat viele“ – sein Feld wählst du in der Pille.'); return; }
     const setzen = (f: KnotenFeld) => {
       if (ziel === 'SPALTE') { spalteDazu(f.ref); setWahl(nach.id); return; }
-      if (ziel === 'GRUPPE') { ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } }, 'GRUPPE'); setWahl(ABLAUF_GRUPPE); return; }
-      if (ziel === 'FILTER') { ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } }, 'FILTER'); setWahl(ABLAUF_FILTER); popSpaeter(`f-${d.filter.length}`); return; }
+      if (ziel === 'GRUPPE' || ziel === 'FILTER') {
+        // wie ablegen, aber im Zweig des Ziels
+        const x = feldAblegen(d, { ref: f.ref, typ: f.typ, text: f.text }, ziel);
+        if (typeof x === 'string') { toast(x); return; }
+        const neu = !zid && ziel === 'GRUPPE' && (x.gruppierung.art !== d.gruppierung.art || x.gruppierung.feld !== d.gruppierung.feld) ? darstellungSetzen(x, darstellungVorschlag(x)) : x;
+        aendernIn(zid, neu);
+        setWahl(nach.id);
+        if (ziel === 'FILTER') popSpaeter(`f-${d.filter.length}`);
+        return;
+      }
       if (!k) return;
       const braucht = ['SUMME', 'MITTEL', 'MIN', 'MAX'].includes(k.funktion);
       const funktion = k.funktion === 'VERBLEIB' ? (f.typ === 'DATUM' ? 'VERBLEIB' : 'EINDEUTIG') : braucht && f.typ !== 'ZAHL' ? 'EINDEUTIG' : k.funktion === 'ANZAHL' ? (f.typ === 'ZAHL' ? 'SUMME' : 'EINDEUTIG') : k.funktion;
-      aendern({ ...d, kennzahlen: d.kennzahlen.map((x) => (x.id === k.id ? { ...x, feld: f.ref, funktion } : x)) });
+      aendernIn(zid, { ...d, kennzahlen: d.kennzahlen.map((x) => (x.id === k.id ? { ...x, feld: f.ref, funktion } : x)) });
       setWahl(nach.id); popSpaeter(k.id);
     };
     const passend = ziel === 'WERT' && k?.funktion === 'VERBLEIB' ? liste.filter((f) => f.typ === 'DATUM') : liste;
@@ -572,7 +634,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
         <Section title="Daten" className="portal-ew__spalte portal-aw__daten">
           {quellen.length > 0 && (
             <Select style={{ width: '100%' }} accessibleName="Datenquelle" disabled={!darfEw}
-                    onChange={(e) => { const t = (e.detail.selectedOption as HTMLElement).dataset.t!; const q2 = quellen.find((x) => x.tabelle === t); if (q2) { aendern(haeufigeFragen(q2)[0].definition); if (extras && !edId) setExtras(null); } }}>
+                    onChange={(e) => { const t = (e.detail.selectedOption as HTMLElement).dataset.t!; const q2 = quellen.find((x) => x.tabelle === t); if (q2) { aendernGanz(haeufigeFragen(q2)[0].definition); setZweigWahl(null); if (extras && !edId) setExtras(null); } }}>
               {!d && <Option data-t="" selected>– nur Reihen –</Option>}
               {quellen.map((x) => <Option key={x.tabelle} data-t={x.tabelle} selected={x.tabelle === d?.quelle}>{x.name}</Option>)}
             </Select>
@@ -627,7 +689,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
               <span className="portal-muted portal-small">Häufige Fragen:</span>
               {fragen.map((f) => (
                 <Button key={f.titel} design="Transparent" className="portal-aw__frage" onClick={() => {
-                  aendern(f.definition);
+                  aendernGanz(f.definition); setZweigWahl(null);
                   if (!name.trim()) setName(f.titel.replace(/\?$/, ''));
                   if (extras && !edId) setExtras(null);
                 }}>{f.titel}</Button>
@@ -638,12 +700,16 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   );
   const ablagenTeil = (
     <>
+            {dGanz && !extras && dGanz.ausgabe.art !== 'LISTE' && (
+              <ZweigLeiste d={dGanz} gewaehlt={zW} darf={darfEw} onAnlegen={zweigAnlegen} onAendern={aendernGanz}
+                           onWahl={(id) => { setZweigWahl(id); setPop(null); if (ansicht === 'ABLAUF') setWahl(filterKnoten(id)); }} />
+            )}
             {d && (
               <Ablage titel="Gruppen" leer="Datum oder Merkmal hierher – ohne Gruppe entsteht eine Kachel" onDrop={(z) => ablegen(z, 'GRUPPE')}>
                 {d.gruppierung.art !== 'KEINE' && (
                   <Pille id="aw-gruppe" art="gruppe" titel="Gruppierung" offen={pop === 'g'} onOeffnen={() => setPop('g')} onSchliessen={() => setPop(null)}
                          text={d.gruppierung.art === 'ZEIT' ? `je ${EINHEIT_TEXT[d.gruppierung.einheit]}${d.gruppierung.feld ? ` · ${kurz(feldText(d.gruppierung.feld), 18)}` : ''}` : feldText(d.gruppierung.feld)}
-                         onWeg={extras ? undefined : () => aendern(darstellungSetzen({ ...d, gruppierung: { ...d.gruppierung, art: 'KEINE', feld: null } }, 'KACHEL'))}>
+                         onWeg={extras ? undefined : () => { const x = { ...d, gruppierung: { ...d.gruppierung, art: 'KEINE' as const, feld: null } }; aendern(zW ? x : darstellungSetzen(x, 'KACHEL')); }}>
                     {d.gruppierung.art === 'ZEIT' ? (
                       <>
                         <Label>Raster</Label>
@@ -666,7 +732,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
               </Ablage>
             )}
             <Ablage titel="Werte" leer="Kennzahl hierher" onDrop={(z) => ablegen(z, 'WERT')}
-                    aktion={d && <Button design="Transparent" icon="add" disabled={d.berechnet.length >= 12} onClick={() => {
+                    aktion={d && !zW && <Button design="Transparent" icon="add" disabled={d.berechnet.length >= 12} onClick={() => {
                       const id = naechsteId('b', d.berechnet);
                       aendern({ ...d, berechnet: [...d.berechnet, { id, name: `Berechnung ${d.berechnet.length + 1}`, formel: spalten.map((s) => s.id).slice(0, 2).join(' / '), einheit: '', stellen: 1 }] });
                       setPop(`b-${id}`);
@@ -834,7 +900,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const darstellungTeil = (
         <Section title="Darstellung" className="portal-ew__spalte portal-aw__darstellung">
           {d && !extras && d.ausgabe.art !== 'LISTE' && (
-            <ErgebnisLeiste d={d} gewaehlt={ergW} onAendern={aendern}
+            <ErgebnisLeiste d={dGanz!} gewaehlt={ergW} onAendern={aendernGanz}
                             onWahl={(id) => { setErgWahl(id); if (ansicht === 'ABLAUF') setWahl(id ? ergebnisKnoten(id) : ABLAUF_ERGEBNIS); }} />
           )}
           {d && (
@@ -987,7 +1053,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
         <div className="portal-aw__ablauf">
           <div className="portal-aw__leinwand" style={schmal ? { height: `${Math.max(420, ablaufKnoten.length * 118 + 100)}px` } : undefined}>
             <Suspense fallback={<BusyIndicator active />}>
-              <Ablauf d={d} namen={ablaufNamen} offen={offenAlle} pos={pos} gewaehlt={wahl} schmal={schmal} darfAendern={darfEw}
+              <Ablauf d={dGanz!} namen={ablaufNamen} offen={offenAlle} pos={pos} gewaehlt={wahl} schmal={schmal} darfAendern={darfEw}
                       onWahl={knotenWaehlen} onPos={(p) => { setPos(p); setGeaendert(true); }} onPlus={plus}
                       felderJe={felderJe} genutzt={feldGenutzt} onFeld={feldHaken} onVerbinden={verbinden} onWeiter={weiter}
                       entfernbar={knotenEntfernbarFn} onEntfernen={knotenWeg} />
@@ -1046,7 +1112,8 @@ function ErgebnisLeiste({ d, gewaehlt, onWahl, onAendern }: {
   d: Definition; gewaehlt: string | null; onWahl: (id: string | null) => void; onAendern: (d: Definition) => void;
 }) {
   const weitere = d.ergebnisse ?? [];
-  const spalten = [...d.kennzahlen, ...d.berechnet];
+  // Werte weiterer Zweige mit dem Namen des Zweigs, damit gleich benannte Werte unterscheidbar bleiben
+  const spalten = [...d.kennzahlen, ...d.berechnet, ...(d.zweige ?? []).flatMap((z) => z.kennzahlen.map((k) => ({ ...k, name: `${k.name} (${z.name})` })))];
   const e = gewaehlt ? weitere.find((x) => x.id === gewaehlt) : undefined;
   const a = e ?? d.ausgabe;
   const gezeigt = a.reihen.length ? a.reihen : spalten.map((x) => x.id);
@@ -1094,6 +1161,41 @@ function ErgebnisLeiste({ d, gewaehlt, onWahl, onAendern }: {
             {spalten.map((x) => <CheckBox key={x.id} text={x.name} checked={gezeigt.includes(x.id)} onChange={(ev) => umschalten(x.id, ev.target.checked)} />)}
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Zweige einer Auswertung (#704, Z1): wählen, anlegen, benennen, entfernen. Filter, Gruppe und Werte darunter gelten für den gewählten
+ * Zweig; Datenquelle, Zeitraum und Darstellung für alle.
+ */
+function ZweigLeiste({ d, gewaehlt, darf, onWahl, onAnlegen, onAendern }: {
+  d: Definition; gewaehlt: string | null; darf: boolean; onWahl: (id: string | null) => void; onAnlegen: () => void; onAendern: (d: Definition) => void;
+}) {
+  const zweige = d.zweige ?? [];
+  const z = gewaehlt ? zweige.find((x) => x.id === gewaehlt) : undefined;
+  return (
+    <div className="portal-aw__zweige">
+      <div className="portal-aw__zweig-leiste" role="radiogroup" aria-label="Zweig">
+        {[{ id: null as string | null, name: 'Zweig 1' }, ...zweige].map((x) => (zweige.length > 0 || x.id) && (
+          <button key={x.id ?? 'z1'} type="button" role="radio" aria-checked={gewaehlt === x.id}
+                  className={`portal-aw__zweig${gewaehlt === x.id ? ' portal-aw__zweig--an' : ''}`} onClick={() => onWahl(x.id)}>
+            <Icon name="split" />{kurz(x.name, 18)}
+          </button>
+        ))}
+        {darf && zweige.length + 1 < 6 && (
+          <button type="button" className="portal-aw__zweig" onClick={onAnlegen} title="Weiterer Zweig: eigene Filter, eigene Gruppe, eigene Werte – z. B. aktive Mitglieder und Neueintritte nebeneinander">
+            <Icon name="add" />Zweig
+          </button>
+        )}
+      </div>
+      {z && (
+        <div className="portal-ew__zeile">
+          <Input value={z.name} maxlength={80} accessibleName="Name des Zweigs"
+                 onInput={(x) => onAendern({ ...d, zweige: zweige.map((y) => (y.id === z.id ? { ...y, name: x.target.value } : y)) })} />
+          <Text className="portal-muted portal-small">Filter, Gruppe und Werte hier gelten nur für diesen Zweig.</Text>
+        </div>
       )}
     </div>
   );

@@ -9,7 +9,8 @@
  * Gestrichelte Kanten zeigen, aus welcher verknüpften Tabelle ein Feld in Filter, Gruppe oder Wert fließt.
  * Ohne Abhängigkeiten (Web und Tests nutzen dieselbe Logik).
  */
-import { ausgabenOhne, type Definition } from './modell.js';
+import { alleKennzahlen, ausgabenOhne, MAX_ZWEIGE, spaltenVon, ZWEIG1, type Definition, type Zweig } from './modell.js';
+import { namensAufloesung, parsen, referenzen } from './formel.js';
 
 export type AblaufArt = 'START' | 'PFAD' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNET' | 'ERGEBNIS';
 export interface AblaufKnoten {
@@ -25,6 +26,8 @@ export interface AblaufKnoten {
   zeile: number;
   /** Pfad der Verknüpfung (PFAD), Tabelle „hat viele“ (HAT) oder Id der Kennzahl (WERT/BERECHNET) */
   bezug?: string;
+  /** Zweig des Knotens (FILTER, GRUPPE, WERT; #704, Z1) – fehlt bei Zweig 1 und Knoten, die allen gehören */
+  zweig?: string;
 }
 /** senkrecht: beide Knoten in derselben Spalte – Kante von unten nach oben statt von rechts nach links */
 export interface AblaufKante { id: string; von: string; nach: string; gestrichelt?: boolean; text?: string; senkrecht?: boolean }
@@ -46,6 +49,9 @@ export const ABLAUF_ERGEBNIS = 'ergebnis';
 export const pfadKnoten = (p: string) => `pfad:${p}`;
 export const hatKnoten = (ueber: string) => `hat:${ueber}`;
 export const wertKnoten = (id: string) => `wert:${id}`;
+/** Filter- und Gruppen-Knoten eines Zweigs (#704, Z1) – Zweig 1 sind ABLAUF_FILTER/ABLAUF_GRUPPE */
+export const filterKnoten = (z?: string | null) => (!z || z === ZWEIG1 ? ABLAUF_FILTER : `${ABLAUF_FILTER}:${z}`);
+export const gruppeKnoten = (z?: string | null) => (!z || z === ZWEIG1 ? ABLAUF_GRUPPE : `${ABLAUF_GRUPPE}:${z}`);
 /** weiteres Ergebnis (#704, E1) – Ergebnis 1 ist ABLAUF_ERGEBNIS */
 export const ergebnisKnoten = (id: string) => `${ABLAUF_ERGEBNIS}:${id}`;
 
@@ -59,20 +65,67 @@ const FUNKTION: Record<string, string> = { ANZAHL: 'Anzahl', SUMME: 'Summe', MIT
 export const pfadVonRef = (ref: string | null | undefined) => (ref ?? '').split('.').slice(0, -1).join('.');
 const istHat = (op: string) => op === 'HAT' || op === 'HAT_NICHT';
 
-/** Wer verwendet welches Feld (Knoten-Id, Feldbezug) – Basis für Chips und gestrichelte Kanten */
+// ---------------------------------------------------------------- Zweige (#704, Z1): ein Zweig als Definition und zurück
+
+/**
+ * Teil eines Zweigs als Definition: Filter, Gruppe und Kennzahlen des Zweigs, alles andere (Quelle, Zeitraum, Ausgaben) der Auswertung.
+ * Ohne weitere Zweige; berechnete Felder nur bei Zweig 1. So arbeiten Designer und Regeln (feldAblegen, feldEntfernen …) je Zweig
+ * wie bisher; zweigZurueck schreibt das Ergebnis zurück. zid leer/z1 = Zweig 1.
+ */
+export function zweigSicht(d: Definition, zid?: string | null): Definition {
+  const { zweige: _z, ...ohne } = d;
+  if (!zid || zid === ZWEIG1) return ohne;
+  const z = d.zweige?.find((x) => x.id === zid);
+  return z ? { ...ohne, filter: z.filter, gruppierung: z.gruppierung, kennzahlen: z.kennzahlen, berechnet: [] } : ohne;
+}
+/** Änderung an einer Zweig-Sicht zurück: Filter/Gruppe/Kennzahlen in den Zweig, Ausgaben, Zeitraum usw. in die Auswertung */
+export function zweigZurueck(d: Definition, t: Definition, zid?: string | null): Definition {
+  const z = zid && zid !== ZWEIG1 ? d.zweige?.find((x) => x.id === zid) : undefined;
+  if (!z) return { ...t, ...(d.zweige ? { zweige: d.zweige } : {}) };
+  return {
+    ...t, filter: d.filter, gruppierung: d.gruppierung, kennzahlen: d.kennzahlen, berechnet: d.berechnet,
+    zweige: d.zweige!.map((x) => (x.id === zid ? { ...x, filter: t.filter, gruppierung: t.gruppierung, kennzahlen: t.kennzahlen } : x)),
+  };
+}
+/** eine Regel auf jeden Zweig anwenden (Zweig 1 zuerst) */
+function jeZweig(d: Definition, f: (t: Definition, zid: string) => Definition): Definition {
+  let x = zweigZurueck(d, f(zweigSicht(d, ZWEIG1), ZWEIG1), ZWEIG1);
+  for (const z of d.zweige ?? []) x = zweigZurueck(x, f(zweigSicht(x, z.id), z.id), z.id);
+  return x;
+}
+
+/** Neuer Zweig (#704, Z1): Gruppierung wie Zweig 1, „Anzahl“ mit Id k<n>01; null = schon MAX_ZWEIGE */
+export function zweigNeu(d: Definition): Zweig | null {
+  const belegt = new Set((d.zweige ?? []).map((z) => z.id));
+  const n = [2, 3, 4, 5, 6, 7, 8, 9].find((i) => !belegt.has(`z${i}`));
+  if (!n || (d.zweige?.length ?? 0) + 1 >= MAX_ZWEIGE) return null;
+  return {
+    id: `z${n}`, name: `Zweig ${n}`, filter: [], gruppierung: { ...d.gruppierung },
+    kennzahlen: [{ id: `k${n}01`, name: `Anzahl Zweig ${n}`, funktion: 'ANZAHL', feld: null, filter: [], einheit: '', stellen: 0 }],
+  };
+}
+
+/** Wer verwendet welches Feld (Knoten-Id, Feldbezug) – Basis für Chips und gestrichelte Kanten; mit allen Zweigen */
 function verwendungen(d: Definition): { knoten: string; ref: string }[] {
+  const out = verwendungenZweig(zweigSicht(d, ZWEIG1), ZWEIG1);
+  if (d.ausgabe.art !== 'LISTE') for (const z of d.zweige ?? []) out.push(...verwendungenZweig(zweigSicht(d, z.id), z.id));
+  return out;
+}
+function verwendungenZweig(d: Definition, zid: string): { knoten: string; ref: string }[] {
   const out: { knoten: string; ref: string }[] = [];
   const dazu = (knoten: string, ref: string | null | undefined) => { if (ref) out.push({ knoten, ref }); };
-  dazu(ABLAUF_FILTER, d.zeitraum.art !== 'ALLE' ? d.zeitraum.feld : null);
-  dazu(ABLAUF_FILTER, d.zeitraum.art === 'STICHTAG' ? d.zeitraum.bisFeld : null);
-  for (const f of d.filter) if (!istHat(f.op)) dazu(ABLAUF_FILTER, f.feld);
+  if (zid === ZWEIG1) {
+    dazu(ABLAUF_FILTER, d.zeitraum.art !== 'ALLE' ? d.zeitraum.feld : null);
+    dazu(ABLAUF_FILTER, d.zeitraum.art === 'STICHTAG' ? d.zeitraum.bisFeld : null);
+  }
+  for (const f of d.filter) if (!istHat(f.op)) dazu(filterKnoten(zid), f.feld);
   // Liste (L3): Spalten und Sortierung gehen direkt ins Ergebnis, Gruppe und Kennzahlen zählen nicht
   if (d.ausgabe.art === 'LISTE') {
     for (const r of d.ausgabe.spalten ?? []) dazu(ABLAUF_ERGEBNIS, r);
     dazu(ABLAUF_ERGEBNIS, d.ausgabe.sortierung?.feld);
     return out;
   }
-  dazu(ABLAUF_GRUPPE, d.gruppierung.art !== 'KEINE' ? d.gruppierung.feld : null);
+  dazu(gruppeKnoten(zid), d.gruppierung.art !== 'KEINE' ? d.gruppierung.feld : null);
   for (const k of d.kennzahlen) {
     if (k.ueber) continue; // Felder „hat viele“ gehören zur Tabelle „hat viele“
     dazu(wertKnoten(k.id), k.feld);
@@ -109,54 +162,63 @@ export function ablaufAus(d: Definition, namen: AblaufNamen, offen: Iterable<str
   }
   const kinder = new Map<string, string[]>();
   const kindDazu = (ueber: string, chip: string) => kinder.set(ueber, [...new Set([...(kinder.get(ueber) ?? []), chip].filter(Boolean))]);
-  for (const k of d.kennzahlen) if (k.ueber) kindDazu(k.ueber, k.feld ? namen.feld(k.feld) : '');
-  for (const f of d.filter) if (istHat(f.op)) kindDazu(f.feld, '');
+  const zweige = d.ausgabe.art === 'LISTE' ? [] : d.zweige ?? [];
+  for (const k of [...d.kennzahlen, ...zweige.flatMap((z) => z.kennzahlen)]) if (k.ueber) kindDazu(k.ueber, k.feld ? namen.feld(k.feld) : '');
+  for (const f of [...d.filter, ...zweige.flatMap((z) => z.filter)]) if (istHat(f.op)) kindDazu(f.feld, '');
   for (const [ueber, chips] of kinder) {
     knoten.push({ id: hatKnoten(ueber), art: 'HAT', kopf: 'hat viele (zusammengefasst)', titel: namen.kind(ueber), chips, spalte: 0, zeile: zeile++, bezug: ueber });
     kante(ABLAUF_START, hatKnoten(ueber), { gestrichelt: true });
   }
 
-  // ---- Filter, Gruppe
-  const filterChips = [
-    d.zeitraum.art === 'ALLE' ? 'gesamter Bestand' : `${ZEITRAUM[d.zeitraum.art]}${d.zeitraum.feld ? ` · ${namen.feld(d.zeitraum.feld)}` : ''}`,
-    ...d.filter.map((f) => (istHat(f.op) ? `${f.op === 'HAT' ? 'hat' : 'hat kein'} ${namen.kind(f.feld)}` : namen.feld(f.feld))),
-  ];
-  knoten.push({ id: ABLAUF_FILTER, art: 'FILTER', kopf: 'Filter und Zeitraum', titel: d.filter.length ? `${d.filter.length} Filter` : 'ohne Filter', chips: filterChips, spalte: 1, zeile: 0 });
-  const g = d.gruppierung;
-  knoten.push({
-    id: ABLAUF_GRUPPE, art: 'GRUPPE', kopf: 'Gruppieren', spalte: 1, zeile: 1,
-    titel: d.ausgabe.art === 'LISTE' ? 'zählt bei einer Liste nicht' : g.art === 'KEINE' ? 'ohne Gruppe' : g.art === 'ZEIT' ? `je ${EINHEIT[g.einheit]}` : `nach ${g.feld ? namen.feld(g.feld) : '…'}`,
-    chips: g.art === 'ZEIT' && g.feld ? [namen.feld(g.feld)] : [],
+  // ---- Filter, Gruppe – je Zweig (#704, Z1: Zweig 1 oben, weitere darunter; der Zeitraum gilt für alle und steht bei Zweig 1)
+  const liste = d.ausgabe.art === 'LISTE';
+  const mitZweigen = zweige.length > 0;
+  const teile = [{ id: ZWEIG1, name: 'Zweig 1', filter: d.filter, gruppierung: d.gruppierung, kennzahlen: d.kennzahlen }, ...zweige];
+  teile.forEach((z, i) => {
+    const zw = z.id === ZWEIG1 ? undefined : z.id;
+    const vor = mitZweigen ? `${z.name} · ` : '';
+    const filterChips = [
+      ...(z.id === ZWEIG1 ? [d.zeitraum.art === 'ALLE' ? 'gesamter Bestand' : `${ZEITRAUM[d.zeitraum.art]}${d.zeitraum.feld ? ` · ${namen.feld(d.zeitraum.feld)}` : ''}`] : []),
+      ...z.filter.map((f) => (istHat(f.op) ? `${f.op === 'HAT' ? 'hat' : 'hat kein'} ${namen.kind(f.feld)}` : namen.feld(f.feld))),
+    ];
+    knoten.push({ id: filterKnoten(zw), art: 'FILTER', kopf: `${vor}${z.id === ZWEIG1 ? 'Filter und Zeitraum' : 'Filter'}`, titel: z.filter.length ? `${z.filter.length} Filter` : 'ohne Filter', chips: filterChips, spalte: 1, zeile: 2 * i, zweig: zw });
+    const g = z.gruppierung;
+    knoten.push({
+      id: gruppeKnoten(zw), art: 'GRUPPE', kopf: `${vor}Gruppieren`, spalte: 1, zeile: 2 * i + 1, zweig: zw,
+      titel: liste ? 'zählt bei einer Liste nicht' : g.art === 'KEINE' ? 'ohne Gruppe' : g.art === 'ZEIT' ? `je ${EINHEIT[g.einheit]}` : `nach ${g.feld ? namen.feld(g.feld) : '…'}`,
+      chips: g.art === 'ZEIT' && g.feld ? [namen.feld(g.feld)] : [],
+    });
+    kante(ABLAUF_START, filterKnoten(zw));
+    kante(filterKnoten(zw), gruppeKnoten(zw));
   });
-  kante(ABLAUF_START, ABLAUF_FILTER);
-  kante(ABLAUF_FILTER, ABLAUF_GRUPPE);
 
   // ---- Werte (bei einer Liste nicht – sie zeigt Zeilen mit Spalten); jeder Wert führt in die Ergebnisse, die ihn zeigen (reihen leer = alle)
-  const liste = d.ausgabe.art === 'LISTE';
   const weitere = liste ? [] : d.ergebnisse ?? [];
   const zuErgebnissen = (id: string) => {
     if (!d.ausgabe.reihen.length || d.ausgabe.reihen.includes(id)) kante(wertKnoten(id), ABLAUF_ERGEBNIS);
     for (const e of weitere) if (!e.reihen.length || e.reihen.includes(id)) kante(wertKnoten(id), ergebnisKnoten(e.id));
   };
-  if (!liste) d.kennzahlen.forEach((k, i) => {
+  let wz = 0;
+  if (!liste) for (const z of teile) for (const k of z.kennzahlen) {
+    const zw = z.id === ZWEIG1 ? undefined : z.id;
     const wie = k.ueber ? `${FUNKTION[k.innen ?? 'ANZAHL']} je Zeile, ${FUNKTION[k.funktion]}` : FUNKTION[k.funktion];
     knoten.push({
-      id: wertKnoten(k.id), art: 'WERT', kopf: `Wert · ${wie}`, titel: k.name, spalte: 2, zeile: i, bezug: k.id,
+      id: wertKnoten(k.id), art: 'WERT', kopf: `Wert · ${wie}`, titel: k.name, spalte: 2, zeile: wz++, bezug: k.id, zweig: zw,
       chips: [...(k.feld && !k.ueber ? [namen.feld(k.feld)] : []), ...(k.filter.length ? [`${k.filter.length} eigene Filter`] : [])],
     });
-    kante(ABLAUF_GRUPPE, wertKnoten(k.id));
+    kante(gruppeKnoten(zw), wertKnoten(k.id));
     if (k.ueber) kante(hatKnoten(k.ueber), wertKnoten(k.id), { gestrichelt: true });
     zuErgebnissen(k.id);
-  });
-  if (!liste) d.berechnet.forEach((b, i) => {
-    knoten.push({ id: wertKnoten(b.id), art: 'BERECHNET', kopf: 'Berechnung', titel: b.name, chips: [b.formel.length > 28 ? `${b.formel.slice(0, 27)}…` : b.formel].filter(Boolean), spalte: 2, zeile: d.kennzahlen.length + i, bezug: b.id });
+  }
+  if (!liste) d.berechnet.forEach((b) => {
+    knoten.push({ id: wertKnoten(b.id), art: 'BERECHNET', kopf: 'Berechnung', titel: b.name, chips: [b.formel.length > 28 ? `${b.formel.slice(0, 27)}…` : b.formel].filter(Boolean), spalte: 2, zeile: wz++, bezug: b.id });
     kante(ABLAUF_GRUPPE, wertKnoten(b.id));
     zuErgebnissen(b.id);
   });
 
   // ---- Ergebnis(se): mittig neben den Werten, weitere Ergebnisse darunter
   const a = d.ausgabe;
-  const werte = liste ? 1 : d.kennzahlen.length + d.berechnet.length;
+  const werte = liste ? 1 : wz;
   const oben = Math.max(0, (werte - 1 - weitere.length) / 2);
   const artText = (x: Pick<Definition['ausgabe'], 'art' | 'diagramm'>) => (x.art === 'DIAGRAMM' ? `Diagramm · ${DIAGRAMM[x.diagramm]}` : AUSGABE[x.art]);
   if (liste) kante(ABLAUF_FILTER, ABLAUF_ERGEBNIS);
@@ -254,6 +316,9 @@ export function feldGenutzt(d: Definition, ref: string): boolean {
  * die Gruppe wird aufgehoben, ein Datumsfeld des Zeitraums auf die Vorgabe der Quelle zurückgesetzt.
  */
 export function feldEntfernen(d: Definition, ref: string): Definition {
+  return jeZweig(d, (t) => feldEntfernenZweig(t, ref));
+}
+function feldEntfernenZweig(d: Definition, ref: string): Definition {
   const ohne = <T extends { feld: string }>(l: T[]) => l.filter((f) => f.feld !== ref);
   let kennzahlen = d.kennzahlen.filter((k) => k.ueber || k.feld !== ref).map((k) => (k.ueber ? k : { ...k, filter: ohne(k.filter) }));
   const weg = new Set(d.kennzahlen.filter((k) => !kennzahlen.some((x) => x.id === k.id)).map((k) => k.id));
@@ -283,11 +348,14 @@ export function feldEntfernen(d: Definition, ref: string): Definition {
   };
 }
 
-/** Kennzahlen/Berechnungen herausnehmen, samt Reihen, Linien und Ampeln der Ausgabe; die letzte Kennzahl wird zu „Anzahl“ */
+/** Kennzahlen/Berechnungen herausnehmen (in allen Zweigen), samt Reihen, Linien und Ampeln; die letzte Kennzahl eines Zweigs wird „Anzahl“ */
 function werteOhne(d: Definition, ids: Set<string>): Definition {
+  return jeZweig(d, (t) => werteOhneZweig(t, ids));
+}
+function werteOhneZweig(d: Definition, ids: Set<string>): Definition {
   let kennzahlen = d.kennzahlen.filter((k) => !ids.has(k.id));
   const weg = new Set(ids);
-  if (!kennzahlen.length && d.kennzahlen.length) {
+  if (!kennzahlen.length && d.kennzahlen.some((k) => ids.has(k.id))) {
     const k0 = d.kennzahlen[0];
     kennzahlen = [{ ...k0, name: 'Anzahl', funktion: 'ANZAHL', feld: null, filter: [], ueber: null, innen: null, jahre: undefined }];
     weg.delete(k0.id);
@@ -305,12 +373,14 @@ function werteOhne(d: Definition, ids: Set<string>): Definition {
  * Lässt sich der Knoten im Ablauf entfernen? Start und Ergebnis nie, die letzte Kennzahl nicht (eine Auswertung braucht einen Wert),
  * Filter und Gruppe nur, wenn dort etwas eingestellt ist.
  */
-export function knotenEntfernbar(d: Definition, k: Pick<AblaufKnoten, 'art' | 'bezug'>): boolean {
+export function knotenEntfernbar(d: Definition, k: Pick<AblaufKnoten, 'art' | 'bezug' | 'zweig'>): boolean {
+  const t = zweigSicht(d, k.zweig);
   switch (k.art) {
-    case 'WERT': return d.kennzahlen.length > 1;
+    case 'WERT': return t.kennzahlen.length > 1;
     case 'BERECHNET': case 'PFAD': case 'HAT': return !!k.bezug;
-    case 'FILTER': return d.filter.length > 0;
-    case 'GRUPPE': return d.ausgabe.art !== 'LISTE' && d.gruppierung.art !== 'KEINE';
+    // Filter eines weiteren Zweigs (#704, Z1) steht für den Zweig – entfernen nimmt den ganzen Zweig heraus
+    case 'FILTER': return k.zweig ? !!d.zweige?.some((z) => z.id === k.zweig) : d.filter.length > 0;
+    case 'GRUPPE': return d.ausgabe.art !== 'LISTE' && t.gruppierung.art !== 'KEINE';
     // nur weitere Ergebnisse (#704, E1); Ergebnis 1 bleibt
     case 'ERGEBNIS': return !!k.bezug && !!d.ergebnisse?.some((e) => e.id === k.bezug);
     default: return false;
@@ -323,17 +393,17 @@ export function knotenEntfernbar(d: Definition, k: Pick<AblaufKnoten, 'art' | 'b
  * verknüpfte Tabelle → alle Felder dieser Tabelle (und tieferer Verknüpfungen) überall heraus; „hat viele“ → deren Werte und Filter weg.
  * Nicht entfernbare Knoten lassen die Definition unverändert.
  */
-export function knotenEntfernen(d: Definition, k: Pick<AblaufKnoten, 'art' | 'bezug'>): Definition {
+export function knotenEntfernen(d: Definition, k: Pick<AblaufKnoten, 'art' | 'bezug' | 'zweig'>): Definition {
   if (!knotenEntfernbar(d, k)) return d;
   const b = k.bezug ?? '';
   switch (k.art) {
     case 'WERT': case 'BERECHNET': return werteOhne(d, new Set([b]));
-    case 'FILTER': return { ...d, filter: [] };
-    case 'GRUPPE': return { ...d, gruppierung: { ...d.gruppierung, art: 'KEINE', feld: null } };
+    case 'FILTER': return k.zweig ? zweigEntfernen(d, k.zweig) : { ...d, filter: [] };
+    case 'GRUPPE': { const t = zweigSicht(d, k.zweig); return zweigZurueck(d, { ...t, gruppierung: { ...t.gruppierung, art: 'KEINE', feld: null } }, k.zweig); }
     case 'ERGEBNIS': return { ...d, ergebnisse: (d.ergebnisse ?? []).filter((e) => e.id !== b) };
     case 'HAT': {
-      const r = werteOhne(d, new Set(d.kennzahlen.filter((x) => x.ueber === b).map((x) => x.id)));
-      return { ...r, filter: r.filter.filter((f) => !(istHat(f.op) && f.feld === b)) };
+      const r = werteOhne(d, new Set(alleKennzahlen(d).filter((x) => x.ueber === b).map((x) => x.id)));
+      return jeZweig(r, (t) => ({ ...t, filter: t.filter.filter((f) => !(istHat(f.op) && f.feld === b)) }));
     }
     case 'PFAD': {
       const unter = (ref: string) => { const p = pfadVonRef(ref); return p === b || p.startsWith(`${b}.`); };
@@ -344,9 +414,30 @@ export function knotenEntfernen(d: Definition, k: Pick<AblaufKnoten, 'art' | 'be
           ausgabe: { ...d.ausgabe, spalten: (d.ausgabe.spalten ?? []).filter((r) => !unter(r)), sortierung: d.ausgabe.sortierung?.feld && unter(d.ausgabe.sortierung.feld) ? null : d.ausgabe.sortierung },
         };
       }
-      const refs = new Set([...verwendungen(d).map((n) => n.ref), ...d.filter.filter((f) => !istHat(f.op)).map((f) => f.feld)].filter(unter));
+      const refs = new Set([...verwendungen(d).map((n) => n.ref), ...[d.filter, ...(d.zweige ?? []).map((z) => z.filter)].flat().filter((f) => !istHat(f.op)).map((f) => f.feld)].filter(unter));
       return [...refs].reduce((x, ref) => feldEntfernen(x, ref), d);
     }
     default: return d;
   }
+}
+
+/**
+ * Zweig entfernen (#704, Z1): seine Kennzahlen fallen aus allen Ergebnissen, berechnete Felder, die sie brauchen, fallen mit weg.
+ */
+export function zweigEntfernen(d: Definition, zid: string): Definition {
+  const z = d.zweige?.find((x) => x.id === zid);
+  if (!z) return d;
+  const weg = new Set(z.kennzahlen.map((k) => k.id));
+  const namen = namensAufloesung(spaltenVon(d));
+  for (let neu = true; neu;) {
+    neu = false;
+    for (const b of d.berechnet) {
+      if (weg.has(b.id)) continue;
+      let refs: string[] = [];
+      try { refs = [...referenzen(parsen(b.formel, namen))]; } catch { continue; }
+      if (refs.some((x) => weg.has(x))) { weg.add(b.id); neu = true; }
+    }
+  }
+  const zweige = d.zweige!.filter((x) => x.id !== zid);
+  return { ...d, zweige: zweige.length ? zweige : undefined, berechnet: d.berechnet.filter((b) => !weg.has(b.id)), ...ausgabenOhne(d, (id) => !weg.has(id)) };
 }

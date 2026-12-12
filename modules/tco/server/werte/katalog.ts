@@ -10,15 +10,13 @@
  * Abgeschaltet (App „Eigene Werte“ oder Funktion „Eigene Werte in Präsentationen“) gibt es keine EW-Schlüssel.
  */
 import { funktionAktiv, rechtAbgeschaltet } from '../../../../server/src/funktionsschalter.js';
-import { heute } from '../format.js';
 import type { Db } from '../verein.js';
 import { F_WERTE_PRAES } from '../funktionen.js';
 import { titelMerken } from '../praesentation/titel.js';
 import type { Diagramm, Tabelle } from '../praesentation/pptx.js';
-import { abfrageBauen } from './abfrage.js';
 import { diagramm, kacheln, tabelle, type Kachel } from './ergebnis.js';
 import { ergebnisSicht, spaltenVon, type Definition, type DiagrammArt, type Quelle } from './modell.js';
-import { berechnen, darfBetrachter, KeinRecht } from './rechnen.js';
+import { berechnen, darfBetrachter, KeinRecht, pruefen } from './rechnen.js';
 import { ohneRecht, verzeichnisLaden } from './verzeichnis.js';
 
 /** einzeln: Einzelwerte personenbezogener Quellen sehen – ohne Mindestgruppe (#656, keiner Rolle vorgegeben) */
@@ -76,12 +74,12 @@ export async function ewKatalog(db: Db): Promise<EwKatalog> {
   if (!defs.length) return out;
   const quellen = await verzeichnisLaden(db);
   const darf = darfBetrachter();
-  const h = heute();
   for (const z of defs) {
     let gruppiert: boolean;
     const liste = z.definition.ausgabe.art === 'LISTE';
     try {
-      const a = abfrageBauen(quellen, z.definition, { jahr: Number(h.slice(0, 4)), heute: h });
+      // alle Zweige (#704, Z1): ohne Leserecht auf eine ihrer Tabellen erscheint die Auswertung nicht
+      const a = pruefen(quellen, z.definition, () => true);
       if (ohneRecht(quellen, a.tabellen, darf)) continue;
       gruppiert = a.gruppiert;
     } catch { continue; }
@@ -151,7 +149,7 @@ export async function ewKpis(db: Db, jahr: number): Promise<(Kachel & { bereich:
     const sp = spaltenVon(z.definition);
     let k: Kachel[];
     try {
-      k = kacheln(z.definition, await berechnen(z.definition, { jahr, darf }), `EW_${z.id}`);
+      k = kacheln(z.definition, await berechnen(z.definition, { jahr, darf, alle: true }), `EW_${z.id}`);
     } catch (x) {
       const text = x instanceof KeinRecht ? x.message : `Nicht berechenbar: ${hinweisText(x)}`;
       k = sp.map((s, i): Kachel => ({

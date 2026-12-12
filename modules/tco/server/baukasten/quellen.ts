@@ -99,7 +99,7 @@ async function ewWerte(z: EwZeile, raster: BkDefinition['raster'], jahre: number
   for (const j of [...jahre].reverse()) {
     if (gedeckt.has(String(j))) continue;
     try {
-      const e = await berechnen(d, { jahr: j, darf });
+      const e = await berechnen(d, { jahr: j, darf, alle: true });
       e.gruppen.forEach((g, i) => {
         gedeckt.add(g.key.slice(0, 4));
         if (g.verborgen || g.sammel) return;
