@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react';
 import { Button, Text } from '@ui5/webcomponents-react';
+import { nachgeladen } from '../nachladen';
 
 /**
  * PDF-Anzeige für alle Vorschauen im Portal (12.12.2026): Am Rechner zeigt der Browser das PDF selbst im Rahmen (Suchen,
@@ -21,10 +22,13 @@ export function kannPdfEinbetten(): boolean {
 type PdfJs = typeof import('pdfjs-dist');
 let pdfjs: Promise<PdfJs> | null = null;
 function pdfjsLaden(): Promise<PdfJs> {
-  pdfjs ??= Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]).then(([lib, worker]) => {
+  // über nachgeladen(): fehlt das Paket nach einem Update, lädt die Seite einmal neu (nachladen.ts)
+  pdfjs ??= nachgeladen(() => Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')])).then(([lib, worker]) => {
     lib.GlobalWorkerOptions.workerSrc = worker.default;
     return lib;
   });
+  // fehlgeschlagenes Laden nicht merken – beim nächsten Öffnen erneut versuchen
+  pdfjs.catch(() => { pdfjs = null; });
   return pdfjs;
 }
 
