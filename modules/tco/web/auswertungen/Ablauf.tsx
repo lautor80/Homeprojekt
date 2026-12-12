@@ -18,7 +18,7 @@ import type { Definition } from '../werte/typen';
  */
 /** Feld eines Tabellen-Knotens (Feldhaken) */
 export interface KnotenFeld { ref: string; text: string; typ: Feld['typ'] }
-export type PlusArt = 'GEHOERT' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNUNG';
+export type PlusArt = 'GEHOERT' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNUNG' | 'ERGEBNIS' | 'ZWEIG' | 'AUSWAHL';
 const PLUS: { art: PlusArt; text: string; icon: string }[] = [
   { art: 'GEHOERT', text: 'Gehört zu … (verknüpfte Tabelle)', icon: 'chain-link' },
   { art: 'HAT', text: 'Hat viele … (zusammengefasst)', icon: 'list' },
@@ -26,28 +26,41 @@ const PLUS: { art: PlusArt; text: string; icon: string }[] = [
   { art: 'GRUPPE', text: 'Gruppieren', icon: 'group-2' },
   { art: 'WERT', text: 'Wert (Anzahl, Summe …)', icon: 'sum' },
   { art: 'BERECHNUNG', text: 'Berechnung (Formel)', icon: 'simulate' },
+  { art: 'ZWEIG', text: 'Zweig (eigene Filter, Gruppe und Werte)', icon: 'split' },
+  { art: 'AUSWAHL', text: 'Gruppen auswählen (z. B. nur Anzahl über 10)', icon: 'sort' },
+  { art: 'ERGEBNIS', text: 'Weiteres Ergebnis (eigene Darstellung)', icon: 'business-objects-experience' },
 ];
 
 const ICON: Record<AblaufArt, string> = {
-  START: 'table-view', PFAD: 'chain-link', HAT: 'list', FILTER: 'filter', GRUPPE: 'group-2', WERT: 'sum', BERECHNET: 'simulate', ERGEBNIS: 'business-objects-experience',
+  START: 'table-view', PFAD: 'chain-link', HAT: 'list', FILTER: 'filter', GRUPPE: 'group-2', WERT: 'sum', BERECHNET: 'simulate', AUSWAHL: 'sort', ERGEBNIS: 'business-objects-experience',
 };
 
 type KnotenDaten = {
   k: AblaufKnoten; schmal: boolean; verbinden: boolean; liste: boolean;
   felder?: KnotenFeld[]; genutzt?: Set<string>; auf?: boolean; onAuf?: () => void; onFeld?: (f: KnotenFeld, an: boolean) => void;
+  /** nur bei entfernbaren Knoten: ✕ am gewählten Knoten (auch Entf/Rücktaste) */
+  onWeg?: () => void;
 };
 const istTabelle = (a: AblaufArt) => a === 'START' || a === 'PFAD' || a === 'HAT';
-const istZiel = (a: AblaufArt, liste: boolean) => a === 'FILTER' || a === 'GRUPPE' || a === 'WERT' || (liste && a === 'ERGEBNIS');
+/** Ergebnis: bei einer Liste Ziel für Felder (Spalten), sonst für Werte (Stufe E1: Wert einem Ergebnis zuordnen) */
+const istZiel = (a: AblaufArt) => a === 'FILTER' || a === 'GRUPPE' || a === 'WERT' || a === 'ERGEBNIS';
+/** Wo eine Verbindung beginnen kann: Tabellen (Feld bringen), Werte (Stufe E1: einem Ergebnis zuordnen) */
+const istQuelle = (a: AblaufArt, liste: boolean) => istTabelle(a) || (!liste && (a === 'WERT' || a === 'BERECHNET'));
 function AwKnoten({ data, selected }: NodeProps<Node<KnotenDaten>>) {
-  const { k, schmal, verbinden, liste, felder, genutzt, auf, onAuf, onFeld } = data;
+  const { k, schmal, verbinden, liste, felder, genutzt, auf, onAuf, onFeld, onWeg } = data;
   // während eine Verbindung gezogen wird, nimmt der ganze Knoten sie an (nicht nur der kleine Punkt)
   const zieht = useConnection((c) => c.inProgress);
-  const ziel = verbinden && istZiel(k.art, liste);
+  const ziel = verbinden && istZiel(k.art);
+  const quelle = verbinden && istQuelle(k.art, liste);
   return (
     <div className={`portal-aw__fluss-knoten portal-aw__fluss-knoten--${k.art.toLowerCase()}${selected ? ' portal-aw__fluss-knoten--an' : ''}`} style={{ width: ABLAUF_B }}>
       {k.art !== 'START' && <Handle id="l" type="target" position={schmal ? Position.Top : Position.Left} isConnectable={ziel} isConnectableStart={false}
                                     className={ziel && zieht ? 'portal-aw__fluss-ziel' : undefined} />}
       {k.art !== 'START' && !schmal && <Handle id="t" type="target" position={Position.Top} isConnectable={false} />}
+      {onWeg && selected && (
+        <button type="button" className="portal-aw__fluss-weg nodrag" aria-label={`${k.titel} entfernen`} title="Entfernen (Entf)"
+                onClick={(e) => { e.stopPropagation(); onWeg(); }}>✕</button>
+      )}
       <div className="portal-aw__fluss-kopf"><Icon name={ICON[k.art]} className="portal-aw__feld-icon" />{k.kopf}</div>
       <div className="portal-aw__fluss-titel">{k.titel}</div>
       {k.chips.length > 0 && (
@@ -75,16 +88,17 @@ function AwKnoten({ data, selected }: NodeProps<Node<KnotenDaten>>) {
           )}
         </>
       )}
-      {k.art !== 'ERGEBNIS' && <Handle id="r" type="source" position={schmal ? Position.Bottom : Position.Right} isConnectable={verbinden && istTabelle(k.art)}
-                                       isConnectableEnd={false} className={verbinden && istTabelle(k.art) ? 'portal-aw__fluss-quelle' : undefined}
-                                       title={verbinden && istTabelle(k.art) ? 'Ziehen: an Filter, Gruppe oder Wert – oder ins Leere für eine verknüpfte Tabelle' : undefined} />}
+      {k.art !== 'ERGEBNIS' && <Handle id="r" type="source" position={schmal ? Position.Bottom : Position.Right} isConnectable={quelle}
+                                       isConnectableEnd={false} className={quelle ? 'portal-aw__fluss-quelle' : undefined}
+                                       title={!quelle ? undefined : istTabelle(k.art) ? 'Ziehen: an Filter, Gruppe oder Wert – oder ins Leere für eine verknüpfte Tabelle'
+                                         : 'Ziehen: an ein Ergebnis – es zeigt diesen Wert dann'} />}
       {k.art !== 'ERGEBNIS' && !schmal && <Handle id="b" type="source" position={Position.Bottom} isConnectable={false} />}
     </div>
   );
 }
 const TYPEN = { aw: AwKnoten };
 
-export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAendern, onWahl, onPos, onPlus, felderJe, genutzt, onFeld, onVerbinden, onWeiter }: {
+export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAendern, onWahl, onPos, onPlus, felderJe, genutzt, onFeld, onVerbinden, onWeiter, entfernbar, onEntfernen }: {
   d: Definition;
   namen: AblaufNamen;
   /** aufgeklappte Verknüpfungen (auch ohne verwendetes Feld als Knoten) */
@@ -105,22 +119,31 @@ export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAen
   onVerbinden: (von: AblaufKnoten, nach: AblaufKnoten) => void;
   /** von einer Tabelle ins Leere gezogen: verknüpfte Tabelle wählen */
   onWeiter: (von: AblaufKnoten) => void;
+  /** Knoten entfernen (✕ am gewählten Knoten, Entf/Rücktaste) – ändert die Definition, die Knoten folgen */
+  entfernbar: (k: AblaufKnoten) => boolean;
+  onEntfernen: (k: AblaufKnoten) => void;
 }) {
   const [auf, setAuf] = useState<Set<string>>(new Set());
   // Feldhaken: immer die aktuelle Funktion des Designers, ohne die Knoten bei jedem Neuzeichnen neu zu setzen
   const feldRef = useRef(onFeld);
   useEffect(() => { feldRef.current = onFeld; }, [onFeld]);
   const feldSetzen = useMemo(() => (f: KnotenFeld, an: boolean) => feldRef.current(f, an), []);
+  const wegRef = useRef(onEntfernen);
+  useEffect(() => { wegRef.current = onEntfernen; }, [onEntfernen]);
   const verbinden = darfAendern && !schmal;
   const { knoten, kanten } = useMemo(() => ablaufAus(d as Parameters<typeof ablaufAus>[0], namen, offen), [d, namen, offen]);
   const lage = useMemo(() => ablaufLage(knoten, schmal, pos), [knoten, schmal, pos]);
-  const alsNodes = () => knoten.map((k): Node<KnotenDaten> => ({
-    id: k.id, type: 'aw', position: lage[k.id], selected: k.id === gewaehlt, draggable: darfAendern && !schmal,
+  const alsNodes = () => knoten.map((k): Node<KnotenDaten> => {
+    const weg = darfAendern && entfernbar(k);
+    return {
+    id: k.id, type: 'aw', position: lage[k.id], selected: k.id === gewaehlt, draggable: darfAendern && !schmal, deletable: weg,
     data: {
+      onWeg: weg ? () => wegRef.current(k) : undefined,
       k, schmal, verbinden, liste: d.ausgabe.art === 'LISTE', felder: felderJe[k.id], genutzt, auf: auf.has(k.id), onFeld: darfAendern ? feldSetzen : undefined,
       onAuf: () => setAuf((a) => { const n = new Set(a); if (n.has(k.id)) n.delete(k.id); else n.add(k.id); return n; }),
     },
-  }));
+    };
+  });
   // gleich mit Knoten starten, damit „Einpassen“ beim ersten Zeichnen alle Knoten kennt
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<KnotenDaten>>(alsNodes());
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,7 +179,10 @@ export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAen
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={TYPEN} onNodesChange={onNodesChange} onInit={(i) => { flow.current = i; }}
                onNodeClick={(_e, n) => onWahl(n.data.k)} onPaneClick={() => onWahl(null)}
                onNodeDragStop={(_e, n) => onPos(ablaufPosBereinigen({ ...pos, [n.id]: n.position }, knoten))}
-               nodesConnectable={verbinden} isValidConnection={pruefen} connectionRadius={30} deleteKeyCode={null}
+               nodesConnectable={verbinden} isValidConnection={pruefen} connectionRadius={30}
+               deleteKeyCode={darfAendern ? ['Delete', 'Backspace'] : null}
+               /* Entf/Rücktaste: nicht React Flow löschen lassen, sondern die Definition ändern – die Knoten werden daraus neu abgeleitet */
+               onBeforeDelete={async ({ nodes: weg }) => { for (const n of weg) wegRef.current(n.data.k); return false; }}
                onConnect={(c) => { const a = knotenVon(c.source); const b = knotenVon(c.target); if (a && b) onVerbinden(a, b); }}
                onConnectEnd={(e, st) => {
                  const von = knotenVon(st.fromNode?.id);
@@ -166,7 +192,7 @@ export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAen
                  const el = document.elementFromPoint(pt.clientX, pt.clientY)?.closest('.react-flow__node') as HTMLElement | null;
                  const nach = knotenVon(st.toNode?.id ?? el?.dataset.id);
                  if (nach && nach.id !== von.id) toast(verbindungPruefen(von.art, nach.art, liste) ?? 'Verbindung nicht möglich.', 6000);
-                 else if (!nach) onWeiter(von);
+                 else if (!nach && istTabelle(von.art)) onWeiter(von);
                }}
                panOnDrag={!schmal} zoomOnScroll={!schmal} zoomOnPinch={!schmal} preventScrolling={!schmal} edgesFocusable={false} minZoom={0.3} maxZoom={1.6}
                fitView fitViewOptions={{ padding: '24px', maxZoom: 1 }} proOptions={{ hideAttribution: true }}

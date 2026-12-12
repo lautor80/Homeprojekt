@@ -24,6 +24,21 @@ export interface Filter { feld: string; op: Operator; wert: string; einheit?: 'T
 /** ueber/innen: Wert aus einer Tabelle „hat viele“ (innen je Zeile der Quelle, funktion über die Gruppe), #656 */
 export interface Kennzahl { id: string; name: string; funktion: Funktion; feld?: string | null; filter: Filter[]; einheit: string; stellen: number; ueber?: string | null; innen?: Funktion | null; jahre?: number | null }
 export interface Berechnet { id: string; name: string; formel: string; einheit: string; stellen: number }
+export interface Ausgabe {
+  art: 'KACHEL' | 'DIAGRAMM' | 'TABELLE' | 'LISTE'; diagramm: 'LINIE' | 'SAEULEN' | 'KOMBI'; reihen: string[]; linien: string[];
+  anteil: boolean; summe: boolean; ampel: { kennzahl: string; gut: number; schlecht: number }[];
+  /** Liste (#704, L3): Spalten und Sortierung */
+  spalten?: string[]; sortierung?: { feld: string; absteigend: boolean } | null;
+}
+/** weiteres Ergebnis (#704, E1): eigene Darstellung derselben Berechnung; Ergebnis 1 ist `ausgabe` (keine Liste) */
+export interface WeiteresErgebnis extends Ausgabe { id: string; name: string }
+/** Zweig (#704, Z1): eigene Filter, Gruppe und Kennzahlen ab der Start-Tabelle; Zweig 1 sind filter/gruppierung/kennzahlen */
+export interface Zweig { id: string; name: string; filter: Filter[]; gruppierung: Definition['gruppierung']; kennzahlen: Kennzahl[] }
+export type AuswahlOperator = '<' | '<=' | '>' | '>=' | '=' | '<>';
+export interface GruppenAuswahl {
+  bedingungen: { kennzahl: string; op: AuswahlOperator; wert: number }[];
+  rang?: { kennzahl: string; anzahl: number; absteigend: boolean } | null;
+}
 export interface Definition {
   quelle: string;
   kennzahlen: Kennzahl[];
@@ -31,12 +46,13 @@ export interface Definition {
   zeitraum: { art: 'ALLE' | 'JAHR' | 'LETZTE12' | 'STICHTAG'; feld?: string | null; bisFeld?: string | null; stichtag: 'JAHRESENDE' | 'HEUTE' | 'DATUM'; datum?: string | null };
   gruppierung: { art: 'KEINE' | 'ZEIT' | 'FELD'; feld?: string | null; einheit: 'MONAT' | 'QUARTAL' | 'JAHR' };
   berechnet: Berechnet[];
-  ausgabe: {
-    art: 'KACHEL' | 'DIAGRAMM' | 'TABELLE' | 'LISTE'; diagramm: 'LINIE' | 'SAEULEN' | 'KOMBI'; reihen: string[]; linien: string[];
-    anteil: boolean; summe: boolean; ampel: { kennzahl: string; gut: number; schlecht: number }[];
-    /** Liste (#704, L3): Spalten und Sortierung */
-    spalten?: string[]; sortierung?: { feld: string; absteigend: boolean } | null;
-  };
+  ausgabe: Ausgabe;
+  /** weitere Ergebnisse (#704, E1) */
+  ergebnisse?: WeiteresErgebnis[];
+  /** weitere Zweige (#704, Z1) */
+  zweige?: Zweig[];
+  /** Gruppen auswählen (#704, K1): nur Gruppen mit passenden Werten bzw. die größten/kleinsten n */
+  auswahl?: GruppenAuswahl;
   /** Einzelwerte ohne Mindestgruppe – nur für Betrachter mit tco.werte:einzeln (#656) */
   einzeln?: boolean;
   /** Ablauf-Ansicht (#704): Lage verschobener Knoten, rechnet nicht mit */
@@ -48,11 +64,15 @@ export interface DefListe {
   definitionen: { id: number; name: string; beschreibung: string | null; quelle: string; quelleName: string; ausgabe: string; gruppiert: boolean; kennzahlen: number; angelegt_von: string | null; geaendert_am: string | null; angelegt_am: string }[];
 }
 
-export interface Vorschau {
-  ergebnis: { hinweise: string[]; zeitraumText: string; personenbezogen: boolean; gekuerzt: boolean; gruppen: { key: string; label: string }[] };
+export interface VorschauAusgabe {
   kacheln: (Kpi & { wert: number | null; vorjahr: number | null })[];
   diagramm: VorschauDiagramm;
   tabelle: { kopf: string[]; zeilen: string[][] };
+}
+export interface Vorschau extends VorschauAusgabe {
+  ergebnis: { hinweise: string[]; zeitraumText: string; personenbezogen: boolean; gekuerzt: boolean; gruppen: { key: string; label: string }[] };
+  /** weitere Ergebnisse (#704, E1): dieselbe Berechnung je Ergebnis dargestellt */
+  weitere?: (VorschauAusgabe & { id: string; name: string })[];
 }
 
 export const FUNKTION_TEXT: Record<Funktion, string> = {

@@ -25,8 +25,8 @@ import { stilVorgabe } from '../praesentation/stil.js';
 import { AbfrageFehler } from './abfrage.js';
 import { diagramm, kacheln, tabelle, type Ergebnis } from './ergebnis.js';
 import { ewAktiv, gruppeText, P_WERTE } from './katalog.js';
-import { MAX_EBENEN, type Definition, type Quelle } from './modell.js';
-import { berechnen, KeinRecht, pruefen, type Darf } from './rechnen.js';
+import { ergebnisSicht, MAX_EBENEN, type Definition, type Quelle } from './modell.js';
+import { KeinRecht, pruefen, rechner, type Darf } from './rechnen.js';
 import { definitionKopf, definitionSchema, freigabeSchema } from './schema.js';
 import { ohneRecht, verzeichnisLaden, verzeichnisVergessen } from './verzeichnis.js';
 import { appLeserecht, bereichVon, sammelFreigabe } from './bereiche.js';
@@ -105,18 +105,33 @@ function quelleAusgabe(quellen: Map<string, Quelle>, q: Quelle, darf: Darf) {
   };
 }
 
-/** Ausgabe einer Berechnung: Ergebnis, Kacheln, Diagramm (mit Farben wie die Folien-Voransicht), Tabelle */
-function ausgabe(quellen: Map<string, Quelle>, d: Definition, e: Ergebnis, titel: string) {
+/** Darstellung eines Ergebnisses: Kacheln, Diagramm (mit Farben wie die Folien-Voransicht), Tabelle */
+function darstellung(quellen: Map<string, Quelle>, d: Definition, e: Ergebnis, titel: string) {
   const dia = diagramm(d, e);
   const typen = dia.serien.map((s) => s.typ ?? (d.ausgabe.diagramm === 'LINIE' ? 'linie' as const : 'saeulen' as const));
   return {
-    ergebnis: e,
-    kacheln: kacheln(d, e),
+    kacheln: kacheln(d, e, '', true),
     diagramm: {
       titel, art: d.ausgabe.diagramm, kategorien: dia.kategorien,
       serien: dia.serien.map((s, i) => { const st = stilVorgabe(d.ausgabe.diagramm, i, typen); return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt, typ: typen[i] }; }),
     },
     tabelle: tabelle(d, e, gruppeText(quellen, d)),
+  };
+}
+
+/**
+ * Ausgabe einer Berechnung: Ergebnis, Darstellung von Ergebnis 1 und der weiteren Ergebnisse (#704, E1 – gerechnet wird einmal;
+ * mit Zweigen bekommt jedes Ergebnis die Werte seiner Zweige zusammengeführt)
+ */
+function ausgabe(quellen: Map<string, Quelle>, d: Definition, je: (sicht: Definition) => Ergebnis, titel: string) {
+  const e = je(d);
+  return {
+    ergebnis: e,
+    ...darstellung(quellen, d, e, titel),
+    weitere: (d.ergebnisse ?? []).map((x) => {
+      const s = ergebnisSicht(d, x.id);
+      return { id: x.id, name: x.name, ...darstellung(quellen, s, je(s), `${titel}: ${x.name}`) };
+    }),
   };
 }
 
@@ -178,13 +193,13 @@ export async function werteRoutes(app: FastifyInstance) {
     const { jahr } = jahrQ.parse(req.query);
     const r = await zeileLesen(id);
     const d = definitionSchema.parse(r.definition);
-    return fachlich(async () => ausgabe(await verzeichnisLaden(), d, await berechnen(d, { jahr, darf: darfVon(req) }), r.name as string));
+    return fachlich(async () => ausgabe(await verzeichnisLaden(), d, await rechner(d, { jahr, darf: darfVon(req) }), r.name as string));
   });
 
   app.post('/werte/vorschau', sehen, async (req) => {
     const b = z.object({ definition: definitionSchema, jahr: z.coerce.number().int().min(2000).max(2100).optional(), name: z.string().max(120).optional() }).parse(req.body);
     const jahr = b.jahr ?? Number(heute().slice(0, 4));
-    return fachlich(async () => ausgabe(await verzeichnisLaden(), b.definition, await berechnen(b.definition, { jahr, darf: darfVon(req) }), b.name || 'Vorschau'));
+    return fachlich(async () => ausgabe(await verzeichnisLaden(), b.definition, await rechner(b.definition, { jahr, darf: darfVon(req) }), b.name || 'Vorschau'));
   });
 
   const sichernPruefen = async (req: FastifyRequest, d: Definition) => fachlich(async () => pruefen(await verzeichnisLaden(), d, darfVon(req)));

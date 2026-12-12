@@ -6,9 +6,9 @@ import { can } from '../../../../server/src/auth.js';
 import { aktuelleAnfrage } from '../../../../server/src/kontext.js';
 import { heute } from '../format.js';
 import { abfrageBauen, AbfrageFehler, type Abfrage, type BauOptionen } from './abfrage.js';
-import { ergebnisBauen, formelnPruefen, listeBauen, vorjahrNoetig, type Ergebnis, type Zeile } from './ergebnis.js';
+import { benoetigt, ergebnisBauen, formelnPruefen, gruppenAuswaehlen, listeBauen, vorjahrNoetig, zusammenfuehren, type Ergebnis, type Teil, type Zeile } from './ergebnis.js';
 import { zuKlein } from './mindestgruppe.js';
-import type { Definition, Quelle } from './modell.js';
+import { zweigDefinition, ZWEIG1, type Definition, type Quelle } from './modell.js';
 import { ohneRecht, verzeichnisLaden } from './verzeichnis.js';
 /** Recht „Einzelwerte sehen“ (#656), gleich P_WERTE.einzeln in katalog.ts; literal wegen Import-Kreis. */
 const RECHT_EINZELN = 'tco.werte:einzeln';
@@ -44,16 +44,62 @@ async function lauf(a: Abfrage): Promise<Zeile[]> {
   }
 }
 
-/** Prüfen, ohne zu rechnen (beim Sichern): Felder, Formeln, Rechte */
+/** Prüfen, ohne zu rechnen (beim Sichern): Felder, Formeln, Rechte – aller Zweige (#704, Z1; tabellen = alle verwendeten) */
 export function pruefen(quellen: Map<string, Quelle>, d: Definition, darf: Darf): Abfrage {
   formelnPruefen(d);
-  const a = abfrageBauen(quellen, d, { jahr: Number(heute().slice(0, 4)), heute: heute() });
+  const bau = { jahr: Number(heute().slice(0, 4)), heute: heute() };
+  const a = abfrageBauen(quellen, d.zweige?.length ? zweigDefinition(d, ZWEIG1) : d, bau);
+  for (const z of d.zweige ?? []) {
+    try {
+      a.tabellen = [...new Set([...a.tabellen, ...abfrageBauen(quellen, zweigDefinition(d, z.id), bau).tabellen])];
+    } catch (e) { throw e instanceof AbfrageFehler ? new AbfrageFehler(`${z.name}: ${e.message}`) : e; }
+  }
   const fehlt = ohneRecht(quellen, a.tabellen, darf);
   if (fehlt) throw new KeinRecht(fehlt);
   return a;
 }
 
-export async function berechnen(d: Definition, o: { jahr: number; heute?: string; darf: Darf }): Promise<Ergebnis> {
+export interface RechenOptionen { jahr: number; heute?: string; darf: Darf }
+
+/**
+ * Definition berechnen. Mit Zweigen (#704, Z1) rechnet jeder Zweig für sich; das Ergebnis enthält die Werte, die die Ausgabe zeigt
+ * (alle: alle Kennzahlen – für Kacheln und Reihen, die sich jede Spalte einzeln nehmen).
+ */
+export async function berechnen(d: Definition, o: RechenOptionen & { alle?: boolean }): Promise<Ergebnis> {
+  if (!d.zweige?.length) return einzelnRechnen(d, o);
+  formelnPruefen(d);
+  return gruppenAuswaehlen(d, zusammenfuehren(d, await zweigeBerechnen(d, o), benoetigt(d, o.alle)));
+}
+
+/**
+ * Einmal rechnen, je Ausgabe darstellen (#704, E1/Z1): liefert das Ergebnis zu einer Sicht der Definition (ergebnisSicht) –
+ * ohne Zweige dasselbe Ergebnis für alle, mit Zweigen je Sicht zusammengeführt.
+ */
+export async function rechner(d: Definition, o: RechenOptionen): Promise<(sicht: Definition) => Ergebnis> {
+  if (!d.zweige?.length) { const e = await einzelnRechnen(d, o); return () => e; }
+  formelnPruefen(d);
+  const teile = await zweigeBerechnen(d, o);
+  return (s) => gruppenAuswaehlen(s, zusammenfuehren(s, teile, benoetigt(s)));
+}
+
+/** jeden Zweig als eigene Definition rechnen (Vorjahr, wenn die ganze Auswertung es braucht) */
+async function zweigeBerechnen(d: Definition, o: RechenOptionen): Promise<Teil[]> {
+  const vorjahr = vorjahrNoetig(d);
+  const out: Teil[] = [];
+  for (const z of [{ id: ZWEIG1, name: 'Zweig 1', gruppierung: d.gruppierung }, ...(d.zweige ?? [])]) {
+    const zd = zweigDefinition(d, z.id);
+    try {
+      const { e, vor } = await einzelnMitVorjahr(zd, o, vorjahr);
+      out.push({ zweig: z.id, name: z.name, gruppierung: z.gruppierung, e, vor });
+    } catch (x) { throw x instanceof AbfrageFehler && z.id !== ZWEIG1 ? new AbfrageFehler(`${z.name}: ${x.message}`) : x; }
+  }
+  return out;
+}
+
+const einzelnRechnen = async (d: Definition, o: RechenOptionen) => gruppenAuswaehlen(d, (await einzelnMitVorjahr(d, o, vorjahrNoetig(d))).e);
+
+/** eine Definition ohne Zweige rechnen; vorjahr = Vorjahr mitrechnen (für Kacheln und VORJAHR in Formeln) */
+async function einzelnMitVorjahr(d: Definition, o: RechenOptionen, vorjahr: boolean): Promise<{ e: Ergebnis; vor: Ergebnis | null }> {
   const quellen = await verzeichnisLaden();
   formelnPruefen(d);
   const bau: BauOptionen = { jahr: o.jahr, heute: o.heute ?? heute() };
@@ -71,7 +117,7 @@ export async function berechnen(d: Definition, o: { jahr: number; heute?: string
     }
     const e = listeBauen(a, await lauf(a));
     if (einzeln) e.hinweise.unshift('Einzelwerte: Liste mit Personen (Recht „Einzelwerte sehen“).');
-    return e;
+    return { e, vor: null };
   }
   if (einzeln) a.personenbezogen = false;
   const zeilen = await lauf(a);
@@ -82,12 +128,12 @@ export async function berechnen(d: Definition, o: { jahr: number; heute?: string
     if (klein.length) sammel = (await lauf(abfrageBauen(quellen, d, { ...bau, zusammen: klein })))[0] ?? null;
   }
   let vor: Ergebnis | null = null;
-  if (vorjahrNoetig(d)) {
+  if (vorjahr) {
     const av = abfrageBauen(quellen, d, { ...bau, vorjahr: true });
     if (einzeln) av.personenbezogen = false;
     vor = ergebnisBauen(d, av, await lauf(av));
   }
   const e = ergebnisBauen(d, a, zeilen, sammel, vor);
   if (einzeln) e.hinweise.unshift('Einzelwerte: ohne Mindestgruppe (Recht „Einzelwerte sehen“).');
-  return e;
+  return { e, vor };
 }

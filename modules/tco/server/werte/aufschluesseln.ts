@@ -7,7 +7,8 @@
  *   Bestand (Stichtag):      Stichtag = Ende des Zeitraums
  */
 import { AbfrageFehler, datumDe, type Periode } from './abfrage.js';
-import type { Definition, Quelle } from './modell.js';
+import { spaltenVon, type Definition, type Quelle } from './modell.js';
+import { namensAufloesung, parsen, referenzen } from './formel.js';
 
 /** Merkmale zum Aufschlüsseln: Text- und Ja/Nein-Felder der Quelle (ohne gesperrte); bekannte Merkmale zuerst */
 const MERKMAL = /geschlecht|art|kategorie|gruppe|status|platz|konto|rubrik|typ|klasse|ort/i;
@@ -39,10 +40,12 @@ export function aufschluesselnDefinition(d: Definition, q: Quelle, p: Pick<Perio
   if (d.gruppierung.art !== 'ZEIT') throw new AbfrageFehler('Aufschlüsseln geht nur bei Werten je Monat, Quartal oder Jahr.');
   // ein Stichtag/Ende nach heute (laufender Monat) ist erlaubt – die Engine rechnet mit den vorhandenen Daten
   const ende = p.ende ?? periodenEnde(p.key);
+  // nur Zweig 1 (#704, Z1): weitere Zweige und Ergebnisse gehören nicht zur Aufschlüsselung
+  const { zweige: _zweige, ergebnisse: _ergebnisse, ...nurZweig1 } = d;
   const basis: Definition = {
-    ...d,
+    ...nurZweig1,
     gruppierung: { art: 'FELD', feld, einheit: d.gruppierung.einheit },
-    berechnet: d.berechnet.filter((b) => !/VORJAHR\s*\(|KUMULIERT\s*\(/i.test(b.formel)),
+    berechnet: d.berechnet.filter((b) => !/VORJAHR\s*\(|KUMULIERT\s*\(/i.test(b.formel) && nurZweig1Formel(d, b.formel)),
     ausgabe: { ...d.ausgabe, art: 'TABELLE', reihen: [], linien: [], ampel: [], summe: true },
   };
   if (d.zeitraum.art === 'STICHTAG') {
@@ -55,4 +58,13 @@ export function aufschluesselnDefinition(d: Definition, q: Quelle, p: Pick<Perio
     zeitraum: { ...d.zeitraum, art: 'ALLE' },
     filter: [...d.filter, { feld: zf, op: '>=', wert: datumDe(periodenAnfang(p.key)) }, { feld: zf, op: '<=', wert: datumDe(ende) }],
   };
+}
+
+/** Formel nutzt nur Kennzahlen von Zweig 1 (#704, Z1) – sonst fehlt ihr in der Aufschlüsselung ein Wert */
+function nurZweig1Formel(d: Definition, formel: string): boolean {
+  if (!d.zweige?.length) return true;
+  try {
+    const erlaubt = new Set([...d.kennzahlen, ...d.berechnet].map((x) => x.id));
+    return [...referenzen(parsen(formel, namensAufloesung(spaltenVon(d))))].every((r) => erlaubt.has(r));
+  } catch { return false; }
 }

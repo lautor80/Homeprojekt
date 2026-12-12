@@ -326,3 +326,141 @@ test('Löschen: aus dem Katalog verschwunden, Hinweis auf Folien', async () => {
   const k = await admin('GET', '/api/m/tco/praesentation/katalog?jahr=2093');
   assert.ok(!JSON.stringify(k.body).includes(`EW_${ewId}`));
 });
+
+test('Mehrere Ergebnisse (#704, E1): Vorschau je Ergebnis, Katalog EW_<id>_E<n>, Folie mit weiterem Ergebnis', async () => {
+  const anzahl2 = { ...anzahl, id: 'k2', name: 'Frauen', filter: [{ feld: 'geschlecht', op: '=', wert: 'W' }] };
+  const aus = def().ausgabe;
+  const d = def({
+    kennzahlen: [anzahl, anzahl2], gruppierung: { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' }, ausgabe: { ...aus, art: 'DIAGRAMM' },
+    ergebnisse: [
+      { ...aus, id: 'e2', name: 'Nur Frauen', art: 'DIAGRAMM', diagramm: 'LINIE', reihen: ['k2'] },
+      { ...aus, id: 'e3', name: 'Übersicht', art: 'TABELLE' },
+      { ...aus, id: 'e4', name: 'Kachel Frauen', art: 'KACHEL', reihen: ['k2'] },
+    ],
+  });
+  let r = await vorschau(admin, d);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.diagramm.serien.map((s: { name: string }) => s.name), ['Mitglieder', 'Frauen']);
+  assert.deepEqual(r.body.weitere.map((w: { id: string }) => w.id), ['e2', 'e3', 'e4']);
+  assert.deepEqual(r.body.weitere[0].diagramm.serien.map((s: { name: string }) => s.name), ['Frauen']);
+  assert.equal(r.body.weitere[0].diagramm.art, 'LINIE');
+  assert.equal(r.body.weitere[1].tabelle.kopf.length, 3, 'Gruppe + zwei Kennzahlen');
+  assert.deepEqual(r.body.weitere[2].kacheln.map((k: { title: string }) => k.title), ['Frauen']);
+
+  // Prüfung: Liste nur als Ergebnis 1 und dann ohne weitere, unbekannte Kennzahl in einem Ergebnis, doppelte Ids
+  assert.equal((await vorschau(admin, { ...d, ergebnisse: [{ ...aus, id: 'e2', name: 'x', art: 'LISTE' }] })).status, 400);
+  assert.equal((await vorschau(admin, { ...d, ausgabe: { ...aus, art: 'LISTE', spalten: ['geschlecht'] } })).status, 400);
+  assert.equal((await vorschau(admin, { ...d, ergebnisse: [{ ...aus, id: 'e2', name: 'x', reihen: ['k9'] }] })).status, 400);
+  assert.equal((await vorschau(admin, { ...d, ergebnisse: [{ ...aus, id: 'e2', name: 'x' }, { ...aus, id: 'e2', name: 'y' }] })).status, 400);
+
+  r = await admin('POST', `${W}/definitionen`, { name: 'Mehrere Ergebnisse', definition: d });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.id;
+  r = await admin('GET', `${W}/definitionen/${id}/ergebnis?jahr=2093`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.weitere.length, 3);
+
+  r = await admin('GET', '/api/m/tco/praesentation/katalog?jahr=2093');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.diagramme.find((x: { key: string }) => x.key === `EW_${id}_E2`), { key: `EW_${id}_E2`, titel: 'Mehrere Ergebnisse: Nur Frauen', bereich: 'Eigene Werte', art: 'LINIE' });
+  assert.ok(r.body.tabellen.some((x: { key: string }) => x.key === `EW_${id}_E3`));
+  assert.ok(!JSON.stringify(r.body).includes(`EW_${id}_E4`), 'Kachel-Ergebnisse sind die Kacheln EW_<id>_<n>');
+  assert.ok(r.body.kpis.some((x: { key: string }) => x.key === `EW_${id}_2`));
+
+  r = await admin('POST', `${V}/sitzungen`, { titel: 'Ergebnisse-Sitzung', art: 'VORSTAND', datum: '2093-11-02', vorlage: false });
+  const sid = r.body.id;
+  await admin('POST', `${V}/sitzungen/${sid}/tops`, { titel: 'Werte', status: 'OFFEN' });
+  const tid = (await admin('GET', `${V}/sitzungen/${sid}`)).body.tops[0].id;
+  const folie = { layout: 'L06', titel: 'Weiteres Ergebnis', bereiche: [{ z: 'D', typ: 'DIAGRAMM', schluessel: `EW_${id}_E2` }] };
+  r = await admin('POST', `${V}/folien/voransicht`, { top_id: tid, folie });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const dd = r.body.bereiche.find((b: { z: string }) => b.z === 'D');
+  assert.equal(dd.diagramm.titel, 'Mehrere Ergebnisse: Nur Frauen');
+  assert.deepEqual(dd.diagramm.serien.map((s: { name: string }) => s.name), ['Frauen']);
+  assert.ok(!r.body.hinweise.some((h: string) => /gibt es nicht/.test(h)), JSON.stringify(r.body.hinweise));
+  // unbekanntes Ergebnis: gibt es nicht
+  r = await admin('POST', `${V}/folien/voransicht`, { top_id: tid, folie: { ...folie, bereiche: [{ z: 'D', typ: 'DIAGRAMM', schluessel: `EW_${id}_E9` }] } });
+  assert.ok(r.body.hinweise.some((h: string) => /gibt es nicht/.test(h)), JSON.stringify(r.body.hinweise));
+});
+
+test('Zweige (#704, Z1): Vorschau mit zwei Zweigen, Formel über Zweige, Rechte aller Zweige', async () => {
+  const aus = def().ausgabe;
+  const zweig = { id: 'z2', name: 'Seit 2093', filter: [{ feld: 'eintritt', op: '>=', wert: '01.01.2093' }], gruppierung: { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' },
+    kennzahlen: [{ ...anzahl, id: 'k201', name: 'Neu' }] };
+  const d = def({
+    kennzahlen: [anzahl], gruppierung: { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' }, ausgabe: { ...aus, art: 'TABELLE', reihen: ['k1', 'k201', 'b1'] },
+    zweige: [zweig],
+    berechnet: [{ id: 'b1', name: 'Neu je Mitglied', formel: 'k201 / k1', einheit: '', stellen: 2 }],
+    ergebnisse: [{ ...aus, id: 'e2', name: 'Kacheln', art: 'KACHEL', reihen: ['k201'] }],
+  });
+  let r = await vorschau(admin, d);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.tabelle.kopf, ['Geschlecht', 'Mitglieder', 'Neu je Mitglied', 'Neu']);
+  assert.deepEqual(r.body.weitere[0].kacheln.map((k: { title: string }) => k.title), ['Neu']);
+  assert.ok(r.body.ergebnis.gruppiert);
+
+  // Zweig ohne Gruppe: das gruppierte Ergebnis zeigt nur Gesamtwerte, die Kachel geht
+  const d2 = { ...d, zweige: [{ ...zweig, gruppierung: { art: 'KEINE', einheit: 'MONAT' } }] };
+  r = await vorschau(admin, d2);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(r.body.ergebnis.hinweise.some((h: string) => /unterschiedlich gruppierten/.test(h)), JSON.stringify(r.body.ergebnis.hinweise));
+  assert.equal(r.body.weitere[0].kacheln.length, 1);
+
+  // Fehler in einem Zweig wird mit seinem Namen gemeldet; gesperrtes Feld im Zweig geht nicht
+  r = await vorschau(admin, { ...d, zweige: [{ ...zweig, filter: [{ feld: 'iban1', op: 'NICHT_LEER', wert: '' }] }] });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message ?? JSON.stringify(r.body), /Seit 2093/);
+
+  // Sichern und Katalog: Kacheln aller Zweige, Schlüssel bleiben (Zweig-Kennzahlen hinten)
+  r = await admin('POST', `${W}/definitionen`, { name: 'Mit Zweigen', definition: d });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.id;
+  r = await admin('GET', '/api/m/tco/praesentation/katalog?jahr=2093');
+  assert.deepEqual(r.body.kpis.filter((x: { key: string }) => x.key.startsWith(`EW_${id}_`)).map((x: { key: string }) => x.key), [`EW_${id}_1`, `EW_${id}_2`, `EW_${id}_3`]);
+
+  // Leserecht: Zweig über eine Verknüpfung zu einer Tabelle ohne Leserecht → nicht im Katalog des Betrachters
+  const kasse = await benutzer('ewzweig', ['tco.werte:display', 'tco.clubhaus:display', 'tco.praesentation:display', 'tco.dashboard:display']);
+  const vz = def({ quelle: 'vz_posten', zeitraum: { art: 'JAHR', stichtag: 'JAHRESENDE' }, kennzahlen: [{ ...anzahl, id: 'k1' }],
+    zweige: [{ id: 'z2', name: 'Frauen', filter: [{ feld: 'adrnr.geschlecht', op: '=', wert: 'W' }], gruppierung: { art: 'KEINE', einheit: 'MONAT' }, kennzahlen: [{ ...anzahl, id: 'k201' }] }] });
+  r = await vorschau(kasse, vz);
+  assert.equal(r.status, 403, JSON.stringify(r.body));
+});
+
+test('Gruppen auswählen (#704, K1): Bedingung und Rang auf dem fertigen Ergebnis, Mindestgruppe bleibt, Prüfung beim Sichern', async () => {
+  const aus = def().ausgabe;
+  const d = def({ gruppierung: { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' }, ausgabe: { ...aus, art: 'TABELLE' } });
+  const zeilen = (r: { body: { tabelle: { zeilen: string[][] } } }) => r.body.tabelle.zeilen.map((z) => z[0]);
+  let r = await vorschau(admin, d);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const alle = zeilen(r);
+  assert.equal(alle.length, 3, alle.join('|')); // W (3 Personen), M + D zusammengefasst (3 Personen), Gesamt
+  assert.equal(alle.at(-1), 'Gesamt');
+
+  // Mindestens 3: beide Gruppen bleiben; mehr als 3: keine Gruppe, aber Gesamt bleibt
+  r = await vorschau(admin, { ...d, auswahl: { bedingungen: [{ kennzahl: 'k1', op: '>=', wert: 3 }] } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(zeilen(r), alle);
+  r = await vorschau(admin, { ...d, auswahl: { bedingungen: [{ kennzahl: 'k1', op: '>', wert: 3 }] } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(zeilen(r).filter((x) => x !== 'Gesamt' && !x.startsWith('Gruppenauswahl')), []);
+  assert.match(r.body.ergebnis.hinweise[0], /Gruppenauswahl: 0 von 2 Gruppen/);
+  assert.equal(r.body.ergebnis.gesamt.k1, 6);
+
+  // die größte Gruppe nach Anzahl (Gleichstand: bisherige Reihenfolge)
+  r = await vorschau(admin, { ...d, auswahl: { bedingungen: [], rang: { kennzahl: 'k1', anzahl: 1, absteigend: true } } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.ergebnis.gruppen.length, 1);
+  assert.equal(r.body.ergebnis.gesamt.k1, 6);
+
+  // mit weiterem Zweig und Werten daraus: die Auswahl rechnet auf dem zusammengeführten Ergebnis
+  const zweig = { id: 'z2', name: 'Seit 2093', filter: [{ feld: 'eintritt', op: '>=', wert: '01.01.2093' }], gruppierung: { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' },
+    kennzahlen: [{ ...anzahl, id: 'k201', name: 'Neu' }] };
+  r = await vorschau(admin, { ...d, zweige: [zweig], auswahl: { bedingungen: [{ kennzahl: 'k1', op: '>=', wert: 3 }] } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+
+  // Sichern prüft die Auswahl: unbekannter Wert → 400; gültig → gesichert und im Katalog
+  r = await admin('POST', `${W}/definitionen`, { name: 'Auswahl falsch', definition: { ...d, auswahl: { bedingungen: [{ kennzahl: 'k9', op: '>', wert: 1 }] } } });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  r = await admin('POST', `${W}/definitionen`, { name: 'Auswahl', definition: { ...d, auswahl: { bedingungen: [{ kennzahl: 'k1', op: '>=', wert: 3 }] } } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+});

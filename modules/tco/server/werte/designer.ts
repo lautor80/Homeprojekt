@@ -7,7 +7,7 @@
  * Säulen, Stapeln oder „letzte 24 Monate“ – entsteht dazu ein Eigenes Diagramm (Baukasten) mit `basis` = Id des Eigenen
  * Werts. Die Server-Engines (werte/abfrage.ts, formel.ts, baukasten/quellen.ts) bleiben unverändert in Gebrauch.
  */
-import { FUNKTION_TEXT, type Definition, type FeldTyp, type Filter, type Funktion, type Kennzahl } from './modell.js';
+import { ausgabenOhne, FUNKTION_TEXT, type Definition, type FeldTyp, type Filter, type Funktion, type Kennzahl } from './modell.js';
 import { PALETTE, type Achse, type BkDefinition, type BkReihe, type BkTyp, type BkZeitraum, type Raster } from '../baukasten/modell.js';
 
 /** Feld der Quelle mit Bezug („feld“ bzw. „verknuepfung.feld“) */
@@ -67,12 +67,11 @@ export function feldAblegen(d: Definition, feld: DesignerFeld | null, ablage: Ab
 /** Kennzahl entfernen – mit Ausgabe-Bezügen (Reihen, Linien, Ampel); die letzte bleibt (mindestens eine) */
 export function kennzahlEntfernen(d: Definition, id: string): Definition {
   if (d.kennzahlen.length <= 1 && d.kennzahlen[0]?.id === id) return d;
-  const weg = (l: string[]) => l.filter((x) => x !== id);
   return {
     ...d,
     kennzahlen: d.kennzahlen.filter((k) => k.id !== id),
     berechnet: d.berechnet.filter((b) => b.id !== id),
-    ausgabe: { ...d.ausgabe, reihen: weg(d.ausgabe.reihen), linien: weg(d.ausgabe.linien), ampel: d.ausgabe.ampel.filter((a) => a.kennzahl !== id) },
+    ...ausgabenOhne(d, (x) => x !== id),
   };
 }
 
