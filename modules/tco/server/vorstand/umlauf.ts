@@ -161,12 +161,17 @@ export async function umlaufZaehler(db: Db, adrnr: string | null): Promise<{ off
 
 export interface UmlaufEingabe {
   thema_id?: number | null; titel: string; text: string; begruendung?: string | null; betrag?: number | null; frist: string;
+  /** je Umlauf (Issue 689): einstimmig oder Mehrheit – leer = Vorgabe aus den Einstellungen. Mehrheit braucht eine Grundlage */
+  regel?: UmlaufRegel | null; grundlage?: string | null;
   folge_titel?: string | null; folge_adrnr?: string | null; folge_faellig?: string | null;
 }
 
 /** Umlauf starten; ohne Thema entsteht eines im Parkplatz. Ergebnis: Id und Hinweise (z. B. Mitglieder ohne Portalzugang) */
 export async function umlaufAnlegen(tx: Db, e: UmlaufEingabe, wer: Wer & { alle: boolean }, heute: string): Promise<{ id: number; thema_id: number; hinweise: string[] }> {
-  const cfg = await umlaufCfgLesen(tx);
+  const vorgabe = await umlaufCfgLesen(tx);
+  // Regel je Umlauf: Mehrheit nur mit Grundlage (Satzung/Geschäftsordnung) – sonst gilt § 32 Abs. 3 BGB: alle müssen zustimmen
+  const regel: UmlaufRegel = e.regel ?? vorgabe.regel;
+  const cfg = { ...vorgabe, regel, grundlage: regel === 'MEHRHEIT' ? leer(e.grundlage) ?? vorgabe.grundlage : null };
   const titel = leer(e.titel), text = leer(e.text);
   if (!titel) throw new BusinessError('Bitte den Umlaufbeschluss benennen.');
   if (!text) throw new BusinessError('Bitte den Wortlaut des Beschlusses angeben – über genau diesen Text wird abgestimmt.');
@@ -174,7 +179,9 @@ export async function umlaufAnlegen(tx: Db, e: UmlaufEingabe, wer: Wer & { alle:
   if (ff) throw new BusinessError(ff);
   const bf = betragFehler(e.betrag ?? null, cfg.betrag_max);
   if (bf) throw new BusinessError(bf);
-  if (cfg.regel === 'MEHRHEIT' && !cfg.grundlage) throw new BusinessError('Für „Mehrheit“ fehlt in den Einstellungen die Grundlage (Satzung bzw. Geschäftsordnung).');
+  if (cfg.regel === 'MEHRHEIT' && !cfg.grundlage) {
+    throw new BusinessError('„Mehrheit reicht“ geht nur mit einer Grundlage (Satzung bzw. Geschäftsordnung) – ohne sie müssen nach § 32 Abs. 3 BGB alle zustimmen.');
+  }
   const alle = await berechtigteLesen(tx, cfg);
   if (!alle.length) throw new BusinessError('Es gibt keine Vorstandsmitglieder für den Umlauf – bitte die Gruppe in den Einstellungen prüfen.');
   const ohne = alle.filter((b) => !b.login).map((b) => b.name);
