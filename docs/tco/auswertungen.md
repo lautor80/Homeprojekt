@@ -16,7 +16,7 @@ fertig (Menü TC Oberthal → Vorstand → **Auswertungen**, `/tco/auswertungen`
 
 Tests `server/test/tco_auswertungen_logik.test.ts` (Designer-Regeln, ohne Datenbank) und der Abschnitt „Auswertungen-Designer“ in `server/test/tco_diagramm_baukasten.test.ts`. Ausführlich: [docs/werte/README.md](../werte/README.md), [docs/baukasten/README.md](../baukasten/README.md).
 
-**Ablauf-Ansicht (#704):** Umschalter *Formular | Ablauf* über dem Designer – dieselbe Auswertung als Knoten auf einer freien Leinwand (Tabellen → Filter → Gruppe → Werte → Ergebnis), Knoten anklicken zum Einstellen, frei verschieben, *Schritt* fügt hinzu; Verbindungen von einer Tabelle an Filter, Gruppe oder Wert ziehen (vom Portal geprüft), Feldhaken im Tabellen-Knoten. Siehe [Auswertungen als Ablauf](auswertungen-ablauf.md).
+**Ablauf-Ansicht (#704):** Umschalter *Formular | Ablauf* über dem Designer – dieselbe Auswertung als Knoten auf einer freien Leinwand (Tabellen → Filter → Gruppe → Werte → Ergebnis), Knoten anklicken zum Einstellen, frei verschieben, *Schritt* fügt hinzu; Verbindungen von einer Tabelle an Filter, Gruppe oder Wert ziehen (vom Portal geprüft), Feldhaken im Tabellen-Knoten. Neue Darstellung **Liste**: einzelne Zeilen mit gewählten Spalten (bis 500 Zeilen), bei Personenbezug nur mit *Einzelwerte* und Recht `tco.werte:einzeln`. Siehe [Auswertungen als Ablauf](auswertungen-ablauf.md).
 
 **Verknüpfte Tabellen (#656):** Unter den Feldern der Datenquelle steht ein **Datenbaum** mit den Tabellen, zu denen eine Zeile „gehört“
 (🔗, z. B. Rechnungsposition › Hallenrechnung › Mitglied). Aufklappen zeigt deren Felder; anklicken oder ziehen wie gewohnt – die Pille

@@ -32,8 +32,10 @@ export interface Definition {
   gruppierung: { art: 'KEINE' | 'ZEIT' | 'FELD'; feld?: string | null; einheit: 'MONAT' | 'QUARTAL' | 'JAHR' };
   berechnet: Berechnet[];
   ausgabe: {
-    art: 'KACHEL' | 'DIAGRAMM' | 'TABELLE'; diagramm: 'LINIE' | 'SAEULEN' | 'KOMBI'; reihen: string[]; linien: string[];
+    art: 'KACHEL' | 'DIAGRAMM' | 'TABELLE' | 'LISTE'; diagramm: 'LINIE' | 'SAEULEN' | 'KOMBI'; reihen: string[]; linien: string[];
     anteil: boolean; summe: boolean; ampel: { kennzahl: string; gut: number; schlecht: number }[];
+    /** Liste (#704, L3): Spalten und Sortierung */
+    spalten?: string[]; sortierung?: { feld: string; absteigend: boolean } | null;
   };
   /** Einzelwerte ohne Mindestgruppe – nur für Betrachter mit tco.werte:einzeln (#656) */
   einzeln?: boolean;

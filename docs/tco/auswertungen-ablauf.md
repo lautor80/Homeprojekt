@@ -1,6 +1,6 @@
 # Auswertungen als Ablauf (Workflow-Editor, Issue #704)
 
-Status: **Stufen L1 und L2 fertig** (12.12.2026). Torsten hat die **freie Leinwand in Schritten** gewählt (statt der geführten
+Status: **Stufen L1, L2 und L3 fertig** (12.12.2026). Torsten hat die **freie Leinwand in Schritten** gewählt (statt der geführten
 Flussgrafik). Mockup im Projektordner `Konzepte/workflow-704/`, Bilder der Umsetzung unter `Screenshots/ablauf-704/`.
 
 ## Bedienung (Stufe L1)
@@ -28,6 +28,15 @@ bearbeiten dieselbe Auswertung.
     (würde mehrfach zählen), Verbindungen ab Filter/Gruppe/Wert.
 - **Feldhaken (L2)**: *Felder (n)* im Tabellen-Knoten aufklappen; Haken setzen legt das Feld dort ab, wo es meist hingehört (wie
   Anklicken im Formular), Haken entfernen nimmt es überall heraus (Kennzahlen darüber fallen weg, die letzte wird „Anzahl“).
+- **Ergebnis „Liste“ (L3)**: Unter *Darstellung* (Ergebnis-Knoten oder Formular) **Liste** wählen. Statt zusammenzufassen zeigt
+  die Auswertung einzelne Zeilen mit den gewählten **Spalten** (bis 12, auch aus „gehört zu“-Tabellen), sortierbar nach einem Feld
+  (auf-/absteigend), höchstens 500 Zeilen (mit Hinweis, wenn abgeschnitten). Spalten kommen per Feldhaken, Anklicken eines Felds,
+  Verbindung Tabelle → Ergebnis oder über die Spaltenliste; Gruppe und Werte zählen bei einer Liste nicht. Beim Umschalten schlägt
+  das Portal Gruppenfeld und Kennzahl-Felder als Spalten vor. Die Liste geht wie jede Tabelle in Cockpits, auf Folien (Tabelle)
+  und in den CSV-Export.
+- **Rechte bei Listen**: Sobald eine beteiligte Tabelle Personenbezug hat, zeigt der Server die Liste nur, wenn an der Auswertung
+  *Einzelwerte* eingeschaltet ist **und** der Betrachter das Recht `tco.werte:einzeln` hat; sonst erscheint ein Hinweis statt der
+  Zeilen. Leserecht und Freigabe der Tabellen prüft der Server wie immer bei jeder Berechnung.
 - Knoten löschen per Taste gibt es nicht (Löschen über das × der Pille rechts).
 
 Code: `modules/tco/server/werte/ablauf.ts` (Knoten/Kanten/Anordnung aus der Definition, ohne Abhängigkeiten),
@@ -88,7 +97,7 @@ Ein Feldhaken legt das Feld dort ab, wo es meist hingehört (gleiche Regel wie d
 - **L1** ✓ Leinwand mit Knoten aus der Auswertung, frei verschiebbar, Einstellungen per Klick, Umschalter Formular/Ablauf.
 - **L2** ✓ Verbindungen selbst ziehen – das Portal prüft jede Verbindung (nur bekannte Beziehungen, 1:n nur zusammengefasst, gesperrte
   Tabellen mit Grund) –, Feldhaken im Tabellen-Knoten.
-- **L3** Ergebnis *Liste* (Zeilen mit gewählten Spalten) für Cockpits, Folien, CSV; Personenbezug nur mit `tco.werte:einzeln`.
+- **L3** ✓ Ergebnis *Liste* (Zeilen mit gewählten Spalten) für Cockpits, Folien, CSV; Personenbezug nur mit `tco.werte:einzeln`.
 - optional: zweite Quelle über die Zeitachse, Auswertung als Start einer anderen.
 
 Schutz bleibt in allen Stufen: Rechte, Freigabe und Mindestgruppe prüft der Server bei jeder Berechnung; freie 1:n-Joins gibt es nicht.

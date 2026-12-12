@@ -2,7 +2,7 @@
  * Eigene Werte: Prüfung der Eingaben (zod) – Definition, Freigabe einer Datenquelle.
  */
 import { z } from 'zod';
-import { MAX_VERBLEIB_JAHRE, type Definition } from './modell.js';
+import { MAX_LISTE_SPALTEN, MAX_VERBLEIB_JAHRE, type Definition } from './modell.js';
 
 const feldRef = z.string().trim().max(260).regex(/^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*){0,3}$/, 'Ungültiger Feldbezug');
 const id = (p: 'k' | 'b') => z.string().regex(p === 'k' ? /^k\d{1,3}$/ : /^b\d{1,3}$/, 'Ungültige Id');
@@ -57,13 +57,15 @@ export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.
     stellen: z.coerce.number().int().min(0).max(4).default(0),
   })).max(12).default([]),
   ausgabe: z.object({
-    art: z.enum(['KACHEL', 'DIAGRAMM', 'TABELLE']).default('KACHEL'),
+    art: z.enum(['KACHEL', 'DIAGRAMM', 'TABELLE', 'LISTE']).default('KACHEL'),
     diagramm: z.enum(['LINIE', 'SAEULEN', 'KOMBI']).default('SAEULEN'),
     reihen: z.array(z.string().max(5)).max(24).default([]),
     linien: z.array(z.string().max(5)).max(24).default([]),
     anteil: z.boolean().default(false),
     summe: z.boolean().default(true),
     ampel: z.array(z.object({ kennzahl: z.string().max(5), gut: z.coerce.number(), schlecht: z.coerce.number() })).max(24).default([]),
+    spalten: z.array(feldRef).max(MAX_LISTE_SPALTEN, `Höchstens ${MAX_LISTE_SPALTEN} Spalten`).optional(),
+    sortierung: z.object({ feld: feldRef, absteigend: z.boolean().default(false) }).nullish(),
   }).default({}),
   einzeln: z.boolean().optional(),
   ablauf: z.object({

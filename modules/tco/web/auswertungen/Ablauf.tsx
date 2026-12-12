@@ -33,16 +33,16 @@ const ICON: Record<AblaufArt, string> = {
 };
 
 type KnotenDaten = {
-  k: AblaufKnoten; schmal: boolean; verbinden: boolean;
+  k: AblaufKnoten; schmal: boolean; verbinden: boolean; liste: boolean;
   felder?: KnotenFeld[]; genutzt?: Set<string>; auf?: boolean; onAuf?: () => void; onFeld?: (f: KnotenFeld, an: boolean) => void;
 };
 const istTabelle = (a: AblaufArt) => a === 'START' || a === 'PFAD' || a === 'HAT';
-const istZiel = (a: AblaufArt) => a === 'FILTER' || a === 'GRUPPE' || a === 'WERT';
+const istZiel = (a: AblaufArt, liste: boolean) => a === 'FILTER' || a === 'GRUPPE' || a === 'WERT' || (liste && a === 'ERGEBNIS');
 function AwKnoten({ data, selected }: NodeProps<Node<KnotenDaten>>) {
-  const { k, schmal, verbinden, felder, genutzt, auf, onAuf, onFeld } = data;
+  const { k, schmal, verbinden, liste, felder, genutzt, auf, onAuf, onFeld } = data;
   // während eine Verbindung gezogen wird, nimmt der ganze Knoten sie an (nicht nur der kleine Punkt)
   const zieht = useConnection((c) => c.inProgress);
-  const ziel = verbinden && istZiel(k.art);
+  const ziel = verbinden && istZiel(k.art, liste);
   return (
     <div className={`portal-aw__fluss-knoten portal-aw__fluss-knoten--${k.art.toLowerCase()}${selected ? ' portal-aw__fluss-knoten--an' : ''}`} style={{ width: ABLAUF_B }}>
       {k.art !== 'START' && <Handle id="l" type="target" position={schmal ? Position.Top : Position.Left} isConnectable={ziel} isConnectableStart={false}
@@ -117,7 +117,7 @@ export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAen
   const alsNodes = () => knoten.map((k): Node<KnotenDaten> => ({
     id: k.id, type: 'aw', position: lage[k.id], selected: k.id === gewaehlt, draggable: darfAendern && !schmal,
     data: {
-      k, schmal, verbinden, felder: felderJe[k.id], genutzt, auf: auf.has(k.id), onFeld: darfAendern ? feldSetzen : undefined,
+      k, schmal, verbinden, liste: d.ausgabe.art === 'LISTE', felder: felderJe[k.id], genutzt, auf: auf.has(k.id), onFeld: darfAendern ? feldSetzen : undefined,
       onAuf: () => setAuf((a) => { const n = new Set(a); if (n.has(k.id)) n.delete(k.id); else n.add(k.id); return n; }),
     },
   }));
@@ -126,7 +126,8 @@ export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAen
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setNodes(alsNodes()); }, [knoten, lage, gewaehlt, schmal, darfAendern, setNodes, felderJe, genutzt, auf, feldSetzen]);
   const knotenVon = (id: string | null | undefined) => knoten.find((k) => k.id === id);
-  const pruefen = (c: Connection | Edge) => verbindungPruefen(knotenVon(c.source)?.art, knotenVon(c.target)?.art) === null;
+  const liste = d.ausgabe.art === 'LISTE';
+  const pruefen = (c: Connection | Edge) => verbindungPruefen(knotenVon(c.source)?.art, knotenVon(c.target)?.art, liste) === null;
   // kommt ein Knoten dazu oder fällt einer weg: neu einpassen
   const flow = useRef<ReactFlowInstance<Node<KnotenDaten>> | null>(null);
   const anzahl = knoten.length;
@@ -164,7 +165,7 @@ export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAen
                  const pt = 'changedTouches' in e ? e.changedTouches[0] : e;
                  const el = document.elementFromPoint(pt.clientX, pt.clientY)?.closest('.react-flow__node') as HTMLElement | null;
                  const nach = knotenVon(st.toNode?.id ?? el?.dataset.id);
-                 if (nach && nach.id !== von.id) toast(verbindungPruefen(von.art, nach.art) ?? 'Verbindung nicht möglich.', 6000);
+                 if (nach && nach.id !== von.id) toast(verbindungPruefen(von.art, nach.art, liste) ?? 'Verbindung nicht möglich.', 6000);
                  else if (!nach) onWeiter(von);
                }}
                panOnDrag={!schmal} zoomOnScroll={!schmal} zoomOnPinch={!schmal} preventScrolling={!schmal} edgesFocusable={false} minZoom={0.3} maxZoom={1.6}

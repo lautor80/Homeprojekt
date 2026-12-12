@@ -121,3 +121,79 @@ test('Ablauf L2: Feldhaken – verwendete Felder und Feld überall herausnehmen'
   const e = feldEntfernen(def({ kennzahlen: [{ id: 'k1', name: 'Umsatz', funktion: 'SUMME', feld: 'betrag', filter: [], einheit: '', stellen: 2 }], berechnet: [] }), 'betrag');
   assert.deepEqual(e.kennzahlen.map((k) => [k.id, k.funktion, k.feld]), [['k1', 'ANZAHL', null]]);
 });
+
+// ---------------------------------------------------------------- Stufe L3: Ergebnis „Liste“
+import { abfrageBauen } from '../../modules/tco/server/werte/abfrage.js';
+import { listeBauen, tabelle, vorjahrNoetig, zelleText } from '../../modules/tco/server/werte/ergebnis.js';
+import { darstellungSetzen } from '../../modules/tco/server/werte/designer.js';
+import type { Quelle, Spalte } from '../../modules/tco/server/werte/modell.js';
+
+const sp = (name: string, typ: Spalte['typ']): Spalte => ({ name, typ, text: name, gesperrt: false, immerGesperrt: false });
+const quelle = (tabelle: string, spalten: Spalte[], verknuepfungen: Quelle['verknuepfungen'] = [], x: Partial<Quelle> = {}): Quelle => ({
+  tabelle, name: tabelle, beschreibung: '', freigegeben: true, leserecht: `tco.${tabelle}:display`, person: null, zeitfeld: null, bisfeld: null,
+  bekannt: true, spalten, verknuepfungen, ...x,
+});
+const VZ = quelle('vz_posten', [sp('adrnr', 'TEXT'), sp('betrag', 'ZAHL'), sp('datum', 'DATUM'), sp('text', 'TEXT')], [{ feld: 'adrnr', tabelle: 'mitglieder', ziel: 'adrnr', herkunft: 'SCHLUESSEL' }], { zeitfeld: 'datum' });
+const MG = quelle('mitglieder', [sp('adrnr', 'TEXT'), sp('name', 'TEXT'), sp('geschlecht', 'TEXT')], [], { person: 'adrnr' });
+const QL = new Map([VZ, MG].map((q) => [q.tabelle, q]));
+const O = { jahr: 2026, heute: '2026-12-12' };
+const liste = (p: Partial<Definition['ausgabe']> = {}, x: Partial<Definition> = {}) => def({
+  ausgabe: { art: 'LISTE', diagramm: 'SAEULEN', reihen: [], linien: [], anteil: false, summe: true, ampel: [], spalten: ['text', 'betrag'], ...p },
+  filter: [{ feld: 'betrag', op: '>', wert: '0' }], gruppierung: { art: 'KEINE', einheit: 'MONAT' }, ...x,
+});
+
+test('Liste L3: Abfrage mit Spalten, Filter, Zeitraum, Sortierung und Grenze – ohne Kennzahlen', () => {
+  const a = abfrageBauen(QL, liste({ sortierung: { feld: 'betrag', absteigend: true } }), O);
+  assert.match(a.text, /^select t\."text" as "c0", t\."betrag" as "c1" from tco\."vz_posten" t where /);
+  assert.match(a.text, /order by t\."betrag" desc nulls last, 1, 2 limit 501$/);
+  assert.ok(!/count\(|sum\(/.test(a.text), 'keine Kennzahlen');
+  assert.deepEqual(a.liste, [{ text: 'text', typ: 'TEXT' }, { text: 'betrag', typ: 'ZAHL' }]);
+  assert.equal(a.personenbezogen, false);
+  // Spalte über eine Verknüpfung → personenbezogen
+  const p = abfrageBauen(QL, liste({ spalten: ['adrnr.name', 'betrag'] }), O);
+  assert.match(p.text, /left join tco\."mitglieder" j1/);
+  assert.equal(p.personenbezogen, true);
+  assert.deepEqual(p.tabellen, ['vz_posten', 'mitglieder']);
+  assert.throws(() => abfrageBauen(QL, liste({ spalten: [] }), O), /mindestens ein Feld/);
+  const gesperrt = new Map(QL); gesperrt.set('mitglieder', { ...MG, spalten: [sp('adrnr', 'TEXT'), { ...sp('name', 'TEXT'), gesperrt: true }] });
+  assert.throws(() => abfrageBauen(gesperrt, liste({ spalten: ['adrnr.name'] }), O), /gesperrt/);
+});
+
+test('Liste L3: Zeilen als Text, Grenze 500 mit Hinweis, Tabelle = Liste, kein Vorjahr', () => {
+  const a = abfrageBauen(QL, liste({ spalten: ['text', 'betrag', 'datum'] }), O);
+  const e = listeBauen(a, [{ c0: 'Bier', c1: 3.5, c2: '2026-05-01' }, { c0: null, c1: 2, c2: null }]);
+  assert.deepEqual(e.liste!.kopf, ['text', 'betrag', 'datum']);
+  assert.deepEqual(e.liste!.zeilen, [['Bier', '3,50', '01.05.2026'], ['', '2', '']]);
+  assert.deepEqual(tabelle(liste(), e), e.liste);
+  const viele = listeBauen(a, Array.from({ length: 501 }, (_x, i) => ({ c0: `x${i}`, c1: i, c2: null })));
+  assert.equal(viele.liste!.zeilen.length, 500);
+  assert.ok(viele.gekuerzt && /ersten 500/.test(viele.hinweise[0]));
+  assert.deepEqual(listeBauen(a, []).liste!.zeilen, [['Keine Daten', '', '']]);
+  assert.equal(zelleText(true, 'JANEIN'), 'Ja');
+  assert.equal(vorjahrNoetig(liste()), false);
+});
+
+test('Liste L3: Darstellung, Ablauf und Verbindungen', () => {
+  // Wechsel zu Liste schlägt die verwendeten Felder als Spalten vor
+  const d = darstellungSetzen(def(), 'LISTE');
+  assert.equal(d.ausgabe.art, 'LISTE');
+  assert.deepEqual(d.ausgabe.spalten, ['adrnr.geschlecht', 'betrag']);
+  assert.deepEqual(darstellungSetzen({ ...d, ausgabe: { ...d.ausgabe, art: 'TABELLE' } }, 'LISTE').ausgabe.spalten, ['adrnr.geschlecht', 'betrag'], 'Spalten bleiben');
+  const { knoten, kanten } = ablaufAus(d, NAMEN);
+  assert.ok(!knoten.some((k) => k.art === 'WERT'), 'Liste ohne Werte-Knoten');
+  const erg = knoten.find((k) => k.id === 'ergebnis')!;
+  assert.equal(erg.titel, 'Liste');
+  assert.deepEqual(erg.chips, ['geschlecht', 'betrag']);
+  assert.ok(kanten.some((e) => e.id === 'filter>ergebnis'));
+  assert.equal(knoten.find((k) => k.id === 'gruppe')!.titel, 'zählt bei einer Liste nicht');
+  assert.ok(kanten.some((e) => e.id === 'feld:adrnr>ergebnis' && e.gestrichelt));
+  assert.deepEqual([...genutzteFelder(d)].sort(), ['adrnr.geschlecht', 'adrnr.status', 'betrag'].sort());
+  assert.equal(verbindungPruefen('START', 'ERGEBNIS', true), null);
+  assert.match(verbindungPruefen('HAT', 'ERGEBNIS', true)!, /vervielfachen/);
+  assert.equal(verbindungsZiel('ERGEBNIS'), 'SPALTE');
+  assert.deepEqual(feldEntfernen(d, 'betrag').ausgabe.spalten, ['adrnr.geschlecht']);
+  // Schema: Liste mit Spalten und Sortierung
+  const s = def({ ausgabe: { art: 'LISTE', spalten: ['text'], sortierung: { feld: 'text' } } as unknown as Definition['ausgabe'] });
+  assert.deepEqual(s.ausgabe.sortierung, { feld: 'text', absteigend: false });
+  assert.throws(() => def({ ausgabe: { art: 'LISTE', spalten: Array.from({ length: 13 }, (_x, i) => `f${i}`) } as unknown as Definition['ausgabe'] }));
+});
