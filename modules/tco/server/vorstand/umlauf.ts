@@ -389,12 +389,12 @@ export async function gvUmlaufStand(db: Db, sitzungId: number) {
 
 /**
  * Ordentliche GV: Punkt „Umlaufbeschlüsse des Vorstands seit der letzten Generalversammlung“ nach dem Bericht des Präsidenten
- * anlegen bzw. seine Liste erneuern (eigener Block im Text, übriger Text bleibt). Beim Anlegen der GV nur, wenn es welche gibt.
+ * anlegen bzw. seine Liste erneuern (eigener Block im Text, übriger Text bleibt). Optional: nur auf Knopfdruck in der GV
+ * (Torsten 12.12.2026 – Umlaufbeschlüsse sind vor allem für die nächste Vorstandssitzung wichtig).
  */
-export async function umlaeufeFuerGv(tx: Db, sitzungId: number, wer: string, o: { nurWennVorhanden?: boolean } = {}): Promise<number> {
+export async function umlaeufeFuerGv(tx: Db, sitzungId: number, wer: string): Promise<number> {
   const st = await gvUmlaufStand(tx, sitzungId);
   if (!st) throw new BusinessError('Die Liste der Umlaufbeschlüsse gibt es nur für die ordentliche Generalversammlung.');
-  if (o.nurWennVorhanden && !st.anzahl && !st.top_id) return 0;
   const s = await sitzungFuerAenderung(tx, sitzungId);
   let topId = st.top_id;
   let text: string | null = null;

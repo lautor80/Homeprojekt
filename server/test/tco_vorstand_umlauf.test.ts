@@ -252,10 +252,15 @@ test('Übersicht: Liste mit Filter, Zähler; Übertrag beim Anlegen der nächste
   assert.ok(tops.some((t) => t.titel === 'Umlaufbeschlüsse seit der letzten Sitzung'), JSON.stringify(tops));
 });
 
-test('Generalversammlung: beim Anlegen Punkt mit den angenommenen Umlaufbeschlüssen seit der letzten GV; Liste erneuern behält eigenen Text', async () => {
+test('Generalversammlung: optional Punkt mit den angenommenen Umlaufbeschlüssen seit der letzten GV; Liste erneuern behält eigenen Text', async () => {
   let r = await admin('POST', `${V}/sitzungen`, { titel: 'Generalversammlung', art: 'GV', datum: addTage(H, 40), vorlage: true });
   ok(r);
   const gv = r.body.id as number;
+  // optional: beim Anlegen kein Punkt, aber der Hinweis; erst der Knopf legt ihn an
+  assert.equal((await sql`select 1 from tco.vs_tops where sitzung_id = ${gv} and titel like 'Umlaufbeschlüsse%'`).length, 0);
+  r = await admin('GET', `${V}/sitzungen/${gv}/umlauf`);
+  assert.deepEqual([r.body.gv.vorhanden, r.body.gv.anzahl > 0], [false, true]);
+  ok(await admin('POST', `${V}/sitzungen/${gv}/umlauf`));
   const tops = await sql`select id, titel, text from tco.vs_tops where sitzung_id = ${gv} order by pos`;
   const i = tops.findIndex((t) => t.titel === 'Umlaufbeschlüsse des Vorstands seit der letzten Generalversammlung');
   assert.ok(i > 0, JSON.stringify(tops.map((t) => t.titel)));

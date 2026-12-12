@@ -432,11 +432,7 @@ async function tagesordnungVorschlagen(tx: Db, sitzungId: number, datum: string,
     for (const t of gvTagesordnung(art as 'GV' | 'AO_GV', Number(datum.slice(0, 4)), cfg)) {
       await tx`insert into tco.vs_tops (sitzung_id, pos, titel, verantwortlich) values (${sitzungId}, ${p++}, ${t.titel}, ${t.verantwortlich})`;
     }
-    // ordentliche GV: angenommene Umlaufbeschlüsse seit der letzten GV als eigener Punkt (umlauf.ts, dynamisch wegen Zyklus)
-    if (art === 'GV') {
-      const { umlaeufeFuerGv } = await import('./umlauf.js');
-      await umlaeufeFuerGv(tx, sitzungId, wer, { nurWennVorhanden: true });
-    }
+    // Umlaufbeschlüsse seit der letzten GV sind optional: Hinweis mit Knopf in der GV (umlauf.ts umlaeufeFuerGv), nicht automatisch
     return;
   }
   const [vor] = await tx`select id, jahr, lfd from tco.vs_sitzungen where id <> ${sitzungId} and reihe = 'VS' and datum < ${datum}::date order by datum desc, id desc limit 1`;
