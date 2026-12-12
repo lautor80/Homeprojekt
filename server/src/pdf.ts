@@ -30,6 +30,23 @@ export async function htmlToPdf(html: string, opts: PdfOptions = {}): Promise<Bu
   return Buffer.from(await res.arrayBuffer());
 }
 
+/**
+ * Wandelt eine Office-Datei (z. B. PowerPoint) über Gotenberg (LibreOffice) in ein PDF um – je Folie eine Seite.
+ * `wartenMs` begrenzt die Wartezeit (Vorgabe 60 s), damit ein hängender Dienst keinen Druck blockiert.
+ */
+export async function officeZuPdf(name: string, daten: Buffer, o: { wartenMs?: number } = {}): Promise<Buffer> {
+  const form = new FormData();
+  form.append('files', new Blob([new Uint8Array(daten)]), name);
+  let res: Response;
+  try {
+    res = await fetch(`${config.gotenbergUrl}/forms/libreoffice/convert`, { method: 'POST', body: form, signal: AbortSignal.timeout(o.wartenMs ?? 60_000) });
+  } catch {
+    throw new BusinessError('PDF-Dienst (Gotenberg) nicht erreichbar.', 503);
+  }
+  if (!res.ok) throw new BusinessError(`Umwandlung in PDF fehlgeschlagen (${res.status}).`, 502);
+  return Buffer.from(await res.arrayBuffer());
+}
+
 /** Bildtypen, die sich als eigene Seite in ein PDF übernehmen lassen */
 export const BILD_MIME = /^image\/(png|jpe?g|gif|webp|bmp)$/i;
 export const istPdf = (mime: string | null | undefined, name: string) => /^application\/pdf$/i.test(mime ?? '') || /\.pdf$/i.test(name);

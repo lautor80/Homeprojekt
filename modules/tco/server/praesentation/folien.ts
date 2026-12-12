@@ -51,6 +51,29 @@ export async function folienKontext(db: Db, topId: number): Promise<FolienKontex
   };
 }
 
+/**
+ * Gesicherte Folien (Einträge der Art FOLIE) mit Kontext, Reihenfolge TOP, dann Eintrag – für eine Folie, einen TOP oder
+ * die ganze Sitzung (Herunterladen und Einbetten ins Protokoll-PDF).
+ */
+export async function gesicherteFolien(db: Db, wo: { eintrag?: number; top?: number; sitzung?: number }): Promise<{ id: number; folie: Partial<FolieDaten>; kontext: FolienKontext }[]> {
+  const rows = await db`
+    select x.id, x.top_id, x.text, x.folie from tco.vs_eintraege x join tco.vs_tops t on t.id = x.top_id
+     where x.art = 'FOLIE'
+       and (${wo.eintrag ?? null}::int is null or x.id = ${wo.eintrag ?? null}::int)
+       and (${wo.top ?? null}::int is null or x.top_id = ${wo.top ?? null}::int)
+       and (${wo.sitzung ?? null}::int is null or t.sitzung_id = ${wo.sitzung ?? null}::int)
+     order by t.pos, t.id, x.pos, x.id`;
+  const k = new Map<number, FolienKontext | null>();
+  const out: { id: number; folie: Partial<FolieDaten>; kontext: FolienKontext }[] = [];
+  for (const r of rows) {
+    const tid = Number(r.top_id);
+    if (!k.has(tid)) k.set(tid, await folienKontext(db, tid));
+    const kx = k.get(tid);
+    if (kx) out.push({ id: Number(r.id), folie: { ...(r.folie as FolieDaten), titel: r.text as string }, kontext: kx });
+  }
+  return out;
+}
+
 /** Kontext einer Sitzung ohne TOP (Deckblatt, auch wenn die Sitzung keine Folien hat) */
 export async function sitzungKontext(db: Db, sitzungId: number): Promise<FolienKontext | null> {
   const [r] = await db`
