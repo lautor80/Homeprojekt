@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { addCustomCSS } from '@ui5/webcomponents-base/dist/Theming.js';
 
 /**
  * Bildschirmbreiten des Portals (Geräte-Prüfung 08.12.2026) – an einer Stelle statt achtmal kopiert. Dieselben Werte stehen
@@ -54,3 +55,21 @@ export const DIALOG_BREITE = {
   XL: 'min(64rem, 96vw)',
   XXL: 'min(84rem, 96vw)',
 } as const;
+
+/**
+ * Seitentitel auf dem Handy (12.12.2026): Die Knöpfe rechts im Titel (Importieren, Hauptaktion, Hilfe – sie wandern bewusst nie
+ * ins „…“-Menü) beanspruchen ihre volle Breite; die DynamicPage ließ dem Titel daneben nur den Rest – „Vorstandssitzungen“
+ * stand mit einem Buchstaben je Zeile. Bis 600 px steht der Titel jetzt über die volle Breite, darunter der Untertitel,
+ * darunter die Knöpfe. Die Bereiche liegen im Shadow DOM ohne „part“ – daher über die offizielle UI5-Schnittstelle addCustomCSS.
+ */
+export function seitentitelAnpassen() {
+  addCustomCSS('ui5-dynamic-page-title', `
+@media (max-width: ${BREITE.handy}px) {
+  .ui5-dynamic-page-title--wrapper { display: contents; }
+  .ui5-dynamic-page-title--heading { order: 1; width: 100%; }
+  .ui5-dynamic-page-title--subheading { order: 2; max-width: 100%; }
+  .ui5-dynamic-page-title--content { order: 3; padding-left: 0; }
+  .ui5-dynamic-page-title--actions { order: 4; min-width: 0 !important; margin-top: 0.25rem; }
+  ::slotted([ui5-toolbar][slot="actionsBar"]) { padding-left: 0; }
+}`);
+}

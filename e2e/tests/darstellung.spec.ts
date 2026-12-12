@@ -41,6 +41,22 @@ test.describe('Handy (360 px)', () => {
     expect(c, 'dritte Kachel in der nächsten Reihe').toBeGreaterThan(a);
   });
 
+  test('Seitentitel über volle Breite, Kennzahlen im Kopf als Raster mit zwei Spalten', async ({ page }) => {
+    // 12.12.2026: Knöpfe im Titel drückten „Vorstandssitzungen“ auf einen Buchstaben je Zeile; Kennzahlen standen kreuz und quer
+    await oeffnen(page, '/tco/vorstand');
+    const titel = page.locator('ui5-dynamic-page-title ui5-title[slot="heading"]').first();
+    expect((await titel.boundingBox())!.width, 'Titel hat die volle Breite').toBeGreaterThan(250);
+    const knopf = page.locator('ui5-dynamic-page-title ui5-button', { hasText: 'Neue Sitzung' }).first();
+    expect((await knopf.boundingBox())!.y, 'Knöpfe unter dem Titel').toBeGreaterThan((await titel.boundingBox())!.y + 10);
+    const kpi = page.locator('.portal-filters__kennzahlen > .portal-filter');
+    await expect(kpi).toHaveCount(6);
+    const b = await Promise.all([0, 1, 2, 3].map(async (i) => (await kpi.nth(i).boundingBox())!));
+    expect(Math.round(b[0].y), 'zwei Kennzahlen nebeneinander').toBe(Math.round(b[1].y));
+    expect(b[2].y, 'dritte in der nächsten Reihe').toBeGreaterThan(b[0].y);
+    expect(Math.round(b[2].x), 'Spalten fluchten').toBe(Math.round(b[0].x));
+    expect(Math.round(b[3].x), 'Spalten fluchten').toBe(Math.round(b[1].x));
+  });
+
   test('Umschalter zeigen vollen Text, Inhalt hat Seitenrand', async ({ page }) => {
     await oeffnen(page, '/admin/benutzer');
     const eintraege = page.locator('ui5-segmented-button-item');

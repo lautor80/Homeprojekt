@@ -484,6 +484,30 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
 }
 .portal-filter--end { margin-left: auto; text-align: right; }
 .portal-filter--end .portal-filter__label { text-align: right; }
+/* Kennzahlen gesammelt rechts (Filters.tsx): neben den Filtern, solange alle in eine Reihe passen – sonst als Ganzes in eine
+   eigene Zeile (statt 5 + 1 neben den Filtern); erst wenn sie auch dort nicht passen, brechen sie rechtsbündig um */
+.portal-filters__kennzahlen {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 0.75rem 1.5rem;
+}
+.portal-filters__kennzahlen > .portal-filter--end { margin-left: 0; }
+@media (min-width: 601px) and (max-width: 900px) {
+  /* Tablet: viele Kennzahlen in eigener Zeile, gleichmäßig auf Spalten verteilt (kein einzelner Rest in der letzten Reihe) */
+  .portal-filters__kennzahlen[data-viele] { flex-basis: 100%; display: grid; grid-template-columns: repeat(var(--portal-kpi-spalten), minmax(0, 1fr)); justify-items: end; }
+}
+@media (max-width: 600px) {
+  /* Handy: Filter je eine Zeile, Kennzahlen als Raster mit zwei gleich breiten Spalten, linksbündig;
+     Beschriftung oben, Wert unten – auch wenn eine Beschriftung zweizeilig ist */
+  .portal-filters > .portal-filter { max-width: 100%; }
+  .portal-filters__kennzahlen { flex-basis: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 0.75rem 1rem; }
+  .portal-filters__kennzahlen > .portal-filter { justify-content: space-between; text-align: left; }
+  .portal-filters__kennzahlen .portal-filter__label { text-align: left; white-space: normal; }
+}
 
 /* Kennzahl im Kopfbereich (z. B. "Gesamt offen") */
 .portal-kpi {
