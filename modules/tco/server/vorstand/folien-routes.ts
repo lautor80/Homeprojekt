@@ -10,7 +10,7 @@ import { portalUrl } from '../../../../server/src/kennwort.js';
 import { DIAGRAMME, katalog, TABELLEN } from '../praesentation/bausteine.js';
 import { ausKorb, folienplan } from '../praesentation/erzeugen.js';
 import { folienAusTop } from '../praesentation/folie.js';
-import { folieAufloesen, folienKontext, folienPptx, sitzungKontext, type FolienKontext } from '../praesentation/folien.js';
+import { folieAufloesen, folienKontext, folienPptx, gesicherteFolien, sitzungKontext } from '../praesentation/folien.js';
 import { deckblattFolie, deckblattGewuenscht, deckblattNoetig } from '../praesentation/deckblatt.js';
 import { LAYOUTS, eigeneNormalisieren, type FolieDaten, zahlenJahr } from '../praesentation/layouts.js';
 import { aufteilungSchema, folieRecht, wer, nr, pId, folieSchema } from './routen-basis.js';
@@ -48,24 +48,7 @@ export async function folienRoutes(app: FastifyInstance) {
     if (!k) throw new BusinessError('Den Tagesordnungspunkt gibt es nicht (mehr).', 404);
     return k;
   };
-  /** gesicherte Folien (Einträge) mit Kontext, Reihenfolge TOP, dann Eintrag */
-  const gesicherte = async (wo: { eintrag?: number; top?: number; sitzung?: number }) => {
-    const rows = await DB`
-      select x.id, x.top_id, x.text, x.folie from tco.vs_eintraege x join tco.vs_tops t on t.id = x.top_id
-       where x.art = 'FOLIE'
-         and (${wo.eintrag ?? null}::int is null or x.id = ${wo.eintrag ?? null}::int)
-         and (${wo.top ?? null}::int is null or x.top_id = ${wo.top ?? null}::int)
-         and (${wo.sitzung ?? null}::int is null or t.sitzung_id = ${wo.sitzung ?? null}::int)
-       order by t.pos, t.id, x.pos, x.id`;
-    const k = new Map<number, FolienKontext>();
-    const out: { folie: Partial<FolieDaten>; kontext: FolienKontext }[] = [];
-    for (const r of rows) {
-      const tid = Number(r.top_id);
-      if (!k.has(tid)) k.set(tid, await kontext(tid));
-      out.push({ folie: { ...(r.folie as FolieDaten), titel: r.text as string }, kontext: k.get(tid)! });
-    }
-    return out;
-  };
+  const gesicherte = (wo: { eintrag?: number; top?: number; sitzung?: number }) => gesicherteFolien(DB, wo);
 
   /** Folie im TOP nach oben/unten schieben */
   app.post('/vorstand/eintraege/:id/verschieben', pflege, async (req) => {

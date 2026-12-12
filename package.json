@@ -26,6 +26,7 @@
     "@fastify/static": "^11.0.0",
     "@node-rs/argon2": "^2.2.2",
     "fastify": "^5.12.8",
+    "pdf-lib": "^1.17.1",
     "pdfkit": "^0.21.0",
     "postgres": "^4.3.0",
     "qrcode": "^1.5.4",

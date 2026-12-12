@@ -7,6 +7,7 @@ import { abstimmungText, ART_TEXT, istGv, TEILNAHME_TEXT, verlaufKurz } from './
 import { formatiertDrucken, PDF_BLAU, PDF_TEXTFARBE } from '../pdf/formatiert.js';
 import { signaturenLesen, stimmenLesen, type Signaturen, type StimmenEintrag } from './signatur.js';
 import { STIMME_TEXT, signaturStandText, VOTUM_TEXT, type Votum } from './signatur-regeln.js';
+import { einbettungLaden, folienEinsetzen, type Einbettung, type EinbettungOptionen, type FolienPlatz } from './protokoll-einbettung.js';
 
 /**
  * Protokoll einer Vorstandssitzung bzw. Generalversammlung als PDF – im Layout der übrigen Vereinsdrucke (Kopfband, Karten, Folgekopf, Fußzeile).
@@ -21,10 +22,43 @@ const BLAU = PDF_BLAU;
 const RAHMEN = { BESCHLUSS: BLAU, AUFGABE: 'E76500', ERLEDIGT: GRUEN } as const;
 const VOTUM_FARBE: Record<Votum, string> = { ZUSTIMMUNG: GRUEN, ENTHALTUNG: C.grau, ABLEHNUNG: ROT };
 /** Anlage im Druck: Datei mit Namen, Link als anklickbare Bezeichnung mit Adresse */
+/** Breite der Folien und Bilder beim TOP (mm, Inhalt 174 mm) und höchste Bildhöhe */
+const FELD_BREITE = 110;
+const BILD_HOEHE = 80;
 const anlageText = (a: { dateiname: string; url: string | null }) => (a.url ? `[${a.dateiname.replace(/[[\]]/g, '')}](${a.url}) (${a.url})` : a.dateiname);
 
 class Protokolldruck extends Abschlussdruck {
-  constructor(v: Verein, readonly s: SitzungDetail, titel: string, readonly sig: Signaturen, readonly stimmen: StimmenEintrag[]) { super(v, Number(s.datum.slice(0, 4)), titel); }
+  /** frei gehaltene Felder für Folien – nach dem Druck gefüllt (protokoll-einbettung.ts) */
+  readonly plaetze: FolienPlatz[] = [];
+  constructor(v: Verein, readonly s: SitzungDetail, titel: string, readonly sig: Signaturen, readonly stimmen: StimmenEintrag[], readonly eb: Einbettung) {
+    super(v, Number(s.datum.slice(0, 4)), titel);
+  }
+
+  /** Folie verkleinert beim TOP: Bezeichnung, darunter ein frei gehaltenes Feld, in das die Folienseite (mit feinem Rahmen) gesetzt wird */
+  folieFeld(e: Eintrag, folie: number) {
+    const w = FELD_BREITE, h = Math.round(w * this.eb.folienFormat * 10) / 10;
+    this.platz(h + 9);
+    this.formatiert(`Folie: ${e.text}`, { einzug: 2, size: 8, color: C.grau });
+    const x = LEFT + 2, y = this.y - 2;
+    this.plaetze.push({ seite: this.p.pageCount() - 1, x, y, w, h, folie });
+    this.y = y + h + 5;
+  }
+
+  /** Bild-Anlage verkleinert beim TOP (Seitenverhältnis bleibt; höchstens FELD_BREITE × BILD_HOEHE mm) */
+  bildFeld(name: string, daten: Buffer) {
+    let bw: number, bh: number;
+    try {
+      const img = (this.p.doc as unknown as { openImage(d: Buffer): { width: number; height: number } }).openImage(daten);
+      const f = Math.min(FELD_BREITE / img.width, BILD_HOEHE / img.height);
+      bw = img.width * f; bh = img.height * f;
+    } catch { return false; }
+    this.platz(bh + 9);
+    this.formatiert(`Bild: ${name}`, { einzug: 2, size: 8, color: C.grau });
+    const y = this.y - 2;
+    this.p.image(daten, LEFT + 2, y, bw, bh);
+    this.y = y + bh + 5;
+    return true;
+  }
 
   /**
    * Eintrag in einem farbigen Rahmen: links ein kräftiger Balken, darum eine feine Linie, oben links ein Symbol. Der Inhalt wird
@@ -195,6 +229,8 @@ class Protokolldruck extends Abschlussdruck {
             this.formatiert(e.text, { einzug: 9 });
             if (erledigt) this.absatz(`erledigt am ${dat(e.erledigt_am!.slice(0, 10))}${e.erledigt_von ? ` (${e.erledigt_von})` : ''}`, { einzug: 9, size: 7.5, color: GRUEN });
           });
+        } else if (e.art === 'FOLIE' && this.eb.folien.has(e.id)) {
+          this.folieFeld(e, this.eb.folien.get(e.id)!);
         } else if (e.art === 'FOLIE') {
           this.formatiert(`Folie: ${e.text}${e.folie_kurz ? ` (${e.folie_kurz})` : ''}`, { einzug: 2, size: 8, color: C.grau });
         } else {
@@ -202,7 +238,12 @@ class Protokolldruck extends Abschlussdruck {
         }
         this.y += 1.5;
       }
-      const anl = s.anlagen.filter((a) => a.top_id === t.id);
+      // Bilder (PNG/JPEG) verkleinert beim TOP; die übrigen Anlagen als Zeile
+      const gezeigt = new Set<number>();
+      for (const a of s.anlagen.filter((x) => x.top_id === t.id && this.eb.bilder.has(x.id))) {
+        if (this.bildFeld(a.dateiname, this.eb.bilder.get(a.id)!)) gezeigt.add(a.id);
+      }
+      const anl = s.anlagen.filter((a) => a.top_id === t.id && !gezeigt.has(a.id));
       if (anl.length) this.formatiert(`Anlagen: ${anl.map(anlageText).join('; ')}`, { einzug: 2, size: 7.5, color: C.grau });
       this.y += 4;
     }
@@ -237,10 +278,23 @@ class Protokolldruck extends Abschlussdruck {
   }
 }
 
-export async function protokollPdf(db: Db, v: Verein, id: number): Promise<{ pdf: Buffer; titel: string; s: SitzungDetail }> {
+/** Protokoll als PDF – Folien und Bilder stehen verkleinert beim jeweiligen TOP (protokoll-einbettung.ts) */
+export async function protokollPdf(db: Db, v: Verein, id: number, o: EinbettungOptionen = {}): Promise<{ pdf: Buffer; titel: string; s: SitzungDetail }> {
   const s = await sitzungLesen(db, id);
   const titel = `Protokoll ${s.nr} ${s.titel} ${dat(s.datum)}`;
-  const d = new Protokolldruck(v, s, titel, await signaturenLesen(db, id, { s }), await stimmenLesen(db, id));
-  d.drucken();
-  return { pdf: await d.render(), titel, s };
+  const eb = await einbettungLaden(db, v, id, o);
+  const sig = await signaturenLesen(db, id, { s }), stimmen = await stimmenLesen(db, id);
+  const druck = async (e: Einbettung) => {
+    const d = new Protokolldruck(v, s, titel, sig, stimmen, e);
+    d.drucken();
+    return { d, pdf: await d.render() };
+  };
+  const { d, pdf } = await druck(eb);
+  if (!eb.folienPdf || !d.plaetze.length) return { pdf, titel, s };
+  try {
+    return { pdf: await folienEinsetzen(pdf, eb.folienPdf, d.plaetze), titel, s };
+  } catch {
+    // Einsetzen fehlgeschlagen: neu drucken, Folien wieder als Textzeile (keine leeren Felder)
+    return { pdf: (await druck({ ...eb, folien: new Map(), folienPdf: null })).pdf, titel, s };
+  }
 }
