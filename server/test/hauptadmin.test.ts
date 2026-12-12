@@ -71,8 +71,8 @@ test('Hauptadministrator wird nie ersetzt', async () => {
   assert.equal((await vertretung('POST', '/api/admin/roles/ADMIN/entziehen', { benutzer: [hid] })).status, 400);
 
   // auch der Hauptadministrator selbst kann sich nicht sperren oder die Rolle abgeben
-  assert.equal((await haupt('PUT', `/api/admin/users/${hid}`, { displayName: 'Admin', email: '', roles: [], active: true })).status, 409);
-  assert.equal((await haupt('PUT', `/api/admin/users/${hid}`, { displayName: 'Admin', email: '', roles: ['ADMIN'], active: false })).status, 409);
+  assert.equal((await haupt('PUT', `/api/admin/users/${hid}`, { displayName: 'Admin', email: '', roles: [], active: true })).status, 400);
+  assert.equal((await haupt('PUT', `/api/admin/users/${hid}`, { displayName: 'Admin', email: '', roles: ['ADMIN'], active: false })).status, 400);
   // eigene Angaben ändern geht
   assert.equal((await haupt('PUT', `/api/admin/users/${hid}`, { displayName: 'Admin Haupt', email: 'admin@example.org', roles: ['ADMIN'], active: true })).status, 200);
 

@@ -1,12 +1,13 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { useState } from 'react';
-import { Button, DatePicker, Dialog, Icon, Input, Label, MessageStrip, Option, RadioButton, Select, SuggestionItem, Text } from '@ui5/webcomponents-react';
+import { Button, DatePicker, Dialog, Icon, Input, Label, MessageStrip, Option, RadioButton, Select, Text } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { dat } from '../util';
 import { ART_TEXT, tagIso, uhrzeit, VS, type Art, type Eintrag, type EventWahl, type SitzungDetail, type Top } from './typen';
 import { FormatEditor } from './FormatText';
+import { NamenFeld } from './NamenFeld';
 import { DIALOG_BREITE } from '@core/geraet';
 
 /** Bearbeitungsdialoge einer Vorstandssitzung (Kopfdaten, Tagesordnungspunkt, Beschluss/Aufgabe/Info, Gast, Link, Veranstaltung) */
@@ -18,18 +19,17 @@ export type GastForm = { name: string; rolle: string };
 /** Verknüpfung (URL) als Anlage: zur Sitzung (top_id null) oder zum Tagesordnungspunkt */
 export type LinkForm = { top_id: number | null; url: string; bezeichnung: string };
 
-/** gemeinsame Props: Formularstand, Sitzung, Namensvorschläge; sichern() zeigt Fehler, lädt neu und liefert true bei Erfolg */
+/** gemeinsame Props: Formularstand, Sitzung (Teilnehmer für die Namensfelder); sichern() zeigt Fehler, lädt neu und liefert true bei Erfolg */
 interface DialogProps<F> {
   f: F;
   setzen: Dispatch<SetStateAction<F | null>>;
   s: SitzungDetail;
-  namen: string[];
   busy: boolean;
   sichern: (fn: () => Promise<unknown>) => Promise<boolean>;
   onClose: () => void;
 }
 
-export function KopfDialog({ f, setzen, s, namen, busy, sichern, onClose }: DialogProps<KopfForm>) {
+export function KopfDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps<KopfForm>) {
   return (
     <Dialog open headerText="Kopfdaten" onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.titel.trim() || busy} onClick={async () => { if (await sichern(() => api.put(`${VS}/sitzungen/${s.id}`, f))) onClose(); }}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
@@ -49,15 +49,15 @@ export function KopfDialog({ f, setzen, s, namen, busy, sichern, onClose }: Dial
           <Input value={f.online_link} type="URL" icon={<Icon name="video" />} placeholder="https://teams.microsoft.com/…" style={{ width: '100%' }}
                  onInput={(e) => setzen({ ...f, online_link: e.target.value })} />
         </FieldBox>
-        <FieldBox label="Sitzungsleitung"><Input value={f.leitung} showSuggestions onInput={(e) => setzen({ ...f, leitung: e.target.value })}>{namen.map((n) => <SuggestionItem key={n} text={n} />)}</Input></FieldBox>
-        <FieldBox label="Protokoll"><Input value={f.protokoll_von} showSuggestions onInput={(e) => setzen({ ...f, protokoll_von: e.target.value })}>{namen.map((n) => <SuggestionItem key={n} text={n} />)}</Input></FieldBox>
+        <FieldBox label="Sitzungsleitung"><NamenFeld value={f.leitung} teilnehmer={s.teilnehmer} accessibleName="Sitzungsleitung" onChange={(v) => setzen({ ...f, leitung: v })} /></FieldBox>
+        <FieldBox label="Protokoll"><NamenFeld value={f.protokoll_von} teilnehmer={s.teilnehmer} accessibleName="Protokoll" onChange={(v) => setzen({ ...f, protokoll_von: v })} /></FieldBox>
         <FieldBox label="Vorbemerkung" wide><FormatEditor label="Vorbemerkung" rows={3} value={f.bemerkung} onChange={(v) => setzen({ ...f, bemerkung: v })} /></FieldBox>
       </FormGrid>
     </Dialog>
   );
 }
 
-export function TopDialog({ f, setzen, s, namen, busy, sichern, onClose }: DialogProps<TopForm>) {
+export function TopDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps<TopForm>) {
   return (
     <Dialog open headerText={f.id ? 'Tagesordnungspunkt' : 'Neuer Tagesordnungspunkt'} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.titel.trim() || busy} onClick={async () => {
@@ -66,7 +66,7 @@ export function TopDialog({ f, setzen, s, namen, busy, sichern, onClose }: Dialo
             }}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <FormGrid>
         <FieldBox label="Titel" required><Input value={f.titel} onInput={(e) => setzen({ ...f, titel: e.target.value })} /></FieldBox>
-        <FieldBox label="Bericht / verantwortlich"><Input value={f.verantwortlich} showSuggestions onInput={(e) => setzen({ ...f, verantwortlich: e.target.value })}>{namen.map((n) => <SuggestionItem key={n} text={n} />)}</Input></FieldBox>
+        <FieldBox label="Bericht / verantwortlich"><NamenFeld value={f.verantwortlich} teilnehmer={s.teilnehmer} accessibleName="Bericht / verantwortlich" onChange={(v) => setzen({ ...f, verantwortlich: v })} /></FieldBox>
         <FieldBox label="Geplante Dauer (Minuten)">
           <Input type="Number" value={f.dauer_min} icon={<Icon name="time-entry-request" />} placeholder="z. B. 15" accessibleName="Geplante Dauer in Minuten"
                  valueState={f.dauer_min && !(Number(f.dauer_min) >= 1 && Number(f.dauer_min) <= 600) ? 'Negative' : 'None'}
@@ -78,7 +78,7 @@ export function TopDialog({ f, setzen, s, namen, busy, sichern, onClose }: Dialo
   );
 }
 
-export function EintragDialog({ f, setzen, s, namen, busy, sichern, onClose }: DialogProps<EintragForm>) {
+export function EintragDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps<EintragForm>) {
   return (
     <Dialog open headerText={`${f.id ? '' : 'Neue '}${f.art === 'BESCHLUSS' ? 'Beschluss' : f.art === 'AUFGABE' ? 'Aufgabe' : 'Info'}`} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.text.trim() || busy} onClick={async () => {
@@ -105,7 +105,7 @@ export function EintragDialog({ f, setzen, s, namen, busy, sichern, onClose }: D
           {!f.id && <Text className="portal-muted" style={{ gridColumn: '1 / -1' }}>Die Beschlussnummer wird beim Sichern fortlaufend je Jahr vergeben.</Text>}
         </>)}
         {f.art === 'AUFGABE' && (<>
-          <FieldBox label="Verantwortlich"><Input value={f.verantwortlich} showSuggestions onInput={(e) => setzen({ ...f, verantwortlich: e.target.value })}>{namen.map((n) => <SuggestionItem key={n} text={n} />)}</Input></FieldBox>
+          <FieldBox label="Verantwortlich"><NamenFeld value={f.verantwortlich} teilnehmer={s.teilnehmer} accessibleName="Verantwortlich" onChange={(v) => setzen({ ...f, verantwortlich: v })} /></FieldBox>
           <FieldBox label="Fällig bis"><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.faellig} onChange={(e) => setzen({ ...f, faellig: e.detail.value })} /></FieldBox>
         </>)}
       </FormGrid>
@@ -113,19 +113,19 @@ export function EintragDialog({ f, setzen, s, namen, busy, sichern, onClose }: D
   );
 }
 
-export function GastDialog({ f, setzen, s, namen, busy, sichern, onClose }: DialogProps<GastForm>) {
+export function GastDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps<GastForm>) {
   return (
     <Dialog open headerText="Gast" onClose={onClose} style={{ width: DIALOG_BREITE.S }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.name.trim() || busy} onClick={async () => { if (await sichern(() => api.post(`${VS}/sitzungen/${s.id}/gaeste`, f))) onClose(); }}>Eintragen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <FormGrid columns={1}>
-        <FieldBox label="Name" required><Input value={f.name} onInput={(e) => setzen({ ...f, name: e.target.value })} /></FieldBox>
+        <FieldBox label="Name" required><NamenFeld value={f.name} teilnehmer={[]} placeholder="Mitglied suchen oder Namen eingeben" accessibleName="Name des Gasts" onChange={(v) => setzen({ ...f, name: v })} /></FieldBox>
         <FieldBox label="Funktion / Anlass"><Input value={f.rolle} placeholder="z. B. Jugendtrainer, zu TOP 4" onInput={(e) => setzen({ ...f, rolle: e.target.value })} /></FieldBox>
       </FormGrid>
     </Dialog>
   );
 }
 
-export function LinkDialog({ f, setzen, s, namen, busy, sichern, onClose }: DialogProps<LinkForm>) {
+export function LinkDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps<LinkForm>) {
   return (
     <Dialog open headerText={`Link hinzufügen${f.top_id ? ` – TOP ${s.tops.find((t) => t.id === f.top_id)?.nr ?? ''}` : ''}`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.url.trim() || busy} onClick={async () => {

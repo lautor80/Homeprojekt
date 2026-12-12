@@ -116,6 +116,10 @@ export async function adminRoutes(app: FastifyInstance) {
     const body = userBase.extend({ active: z.boolean() }).parse(req.body);
     await change(req, async (tx) => {
       await hauptadminSchutz(tx, req, id);
+      const [h] = await tx`select hauptadmin from core.users where id = ${id}`;
+      if (h?.hauptadmin && (!body.active || !body.roles.includes('ADMIN'))) {
+        throw new BusinessError('Der Hauptadministrator bleibt aktiv und behält die Rolle Administrator.');
+      }
       await tx`update core.users
                   set display_name = ${body.displayName}, email = ${body.email || null}, active = ${body.active}
                 where id = ${id}`;

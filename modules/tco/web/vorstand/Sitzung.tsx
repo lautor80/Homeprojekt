@@ -170,8 +170,6 @@ export function Sitzung() {
   const gaeste = s.teilnehmer.filter((t) => t.art === 'GAST');
   const offen = vsListe.filter((t) => t.status === 'OFFEN').length;
   const bf = s.beschlussfaehig;
-  // Vorschläge für Verantwortliche immer „Vorname Nachname“ (die Teilnehmerliste führt „Nachname, Vorname“)
-  const namen = s.teilnehmer.map((t) => (t.name.includes(',') ? t.name.split(',').map((x) => x.trim()).reverse().join(' ') : t.name));
 
   async function hochladen(l: FileList | null) {
     if (!l?.length || !s) return;
@@ -480,15 +478,15 @@ export function Sitzung() {
       </div>
 
       {/* ---- Dialoge */}
-      {kopf && <KopfDialog f={kopf} setzen={setKopf} s={s} namen={namen} busy={busy} sichern={tun} onClose={() => setKopf(null)} />}
+      {kopf && <KopfDialog f={kopf} setzen={setKopf} s={s} busy={busy} sichern={tun} onClose={() => setKopf(null)} />}
 
-      {top && <TopDialog f={top} setzen={setTop} s={s} namen={namen} busy={busy} sichern={tun} onClose={() => setTop(null)} />}
+      {top && <TopDialog f={top} setzen={setTop} s={s} busy={busy} sichern={tun} onClose={() => setTop(null)} />}
 
-      {eintrag && <EintragDialog f={eintrag} setzen={setEintrag} s={s} namen={namen} busy={busy} sichern={tun} onClose={() => setEintrag(null)} />}
+      {eintrag && <EintragDialog f={eintrag} setzen={setEintrag} s={s} busy={busy} sichern={tun} onClose={() => setEintrag(null)} />}
 
-      {gast && <GastDialog f={gast} setzen={setGast} s={s} namen={namen} busy={busy} sichern={tun} onClose={() => setGast(null)} />}
+      {gast && <GastDialog f={gast} setzen={setGast} s={s} busy={busy} sichern={tun} onClose={() => setGast(null)} />}
 
-      {link && <LinkDialog f={link} setzen={setLink} s={s} namen={namen} busy={busy} sichern={tun} onClose={() => setLink(null)} />}
+      {link && <LinkDialog f={link} setzen={setLink} s={s} busy={busy} sichern={tun} onClose={() => setLink(null)} />}
 
       {ev && <VeranstaltungDialog s={s} events={ev} onClose={() => setEv(null)} onSetzen={async (b) => { if (await tun(() => api.post(`${VS}/sitzungen/${s.id}/veranstaltung`, b))) setEv(null); }} />}
 
