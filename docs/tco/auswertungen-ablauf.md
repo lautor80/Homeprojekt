@@ -1,7 +1,29 @@
 # Auswertungen als Ablauf (Workflow-Editor, Issue #704)
 
-Status: **Konzept** (12.12.2026), wartet auf Torstens Entscheidung. Mockup mit Bildern im Projektordner
-`Konzepte/workflow-704/` (mockup.html, 01–05 als PNG).
+Status: **Stufe L1 fertig** (12.12.2026). Torsten hat die **freie Leinwand in Schritten** gewählt (statt der geführten
+Flussgrafik). Mockup im Projektordner `Konzepte/workflow-704/`, Bilder der Umsetzung unter `Screenshots/ablauf-704/`.
+
+## Bedienung (Stufe L1)
+
+Im Designer (Vorstand → Auswertungen) oben **Formular | Ablauf** umschalten; die Wahl merkt sich der Browser. Beide Ansichten
+bearbeiten dieselbe Auswertung.
+
+- **Leinwand** (React Flow): Spalten *Tabellen* (Start, „gehört zu“, „hat viele“) → *Filter* über *Gruppieren* → *Werte*
+  (je Kennzahl und Berechnung ein Knoten) → *Ergebnis*. Gestrichelte Pfeile zeigen, aus welcher verknüpften Tabelle ein Feld in
+  Filter, Gruppe oder Wert fließt. Chips im Knoten = verwendete Felder bzw. Einstellungen.
+- **Knoten anklicken**: Rechts erscheinen dessen Einstellungen mit denselben Bausteinen wie im Formular – Tabellen-Knoten zeigen
+  Datenquelle, Felder und Datenbaum; Werte-, Gruppen- und Berechnungs-Knoten öffnen ihre Pille direkt; der Ergebnis-Knoten zeigt
+  Darstellung und Zeitraum. Darunter immer die Live-Vorschau.
+- **Frei verschieben** (Maus/Touch), Zoom und *Einpassen* unten rechts, **Anordnen** setzt die automatische Anordnung zurück. Die
+  Lage wird mit der Auswertung gesichert (`definition.ablauf.pos`), rechnet aber nicht mit.
+- **Schritt** fügt hinzu: Filter, Wert, Berechnung direkt; *Gruppieren*, *Gehört zu* und *Hat viele* führen zum passenden Knoten
+  (Datenbaum) – verknüpft wird nur über die bekannten Beziehungen.
+- **Handy** (bis 700 px): Knoten untereinander, die Seite scrollt normal (kein Verschieben/Zoomen auf der Leinwand).
+- Bewusst nicht in L1: Verbindungen selbst ziehen, Knoten per Taste löschen (Löschen über das × der Pille rechts).
+
+Code: `modules/tco/server/werte/ablauf.ts` (Knoten/Kanten/Anordnung aus der Definition, ohne Abhängigkeiten),
+`modules/tco/web/auswertungen/Ablauf.tsx` (Leinwand, wird erst beim Umschalten geladen), Test
+`server/test/tco_auswertungen_ablauf.test.ts`.
 
 ## Wunsch
 
@@ -52,7 +74,17 @@ Damit wirken Kacheln (`EW_<id>_<n>`), Cockpits, Folien, Abos und CSV-Export ohne
 
 Ein Feldhaken legt das Feld dort ab, wo es meist hingehört (gleiche Regel wie das Anklicken im Designer).
 
-## Stufen (Claude-Arbeitszeit)
+## Stufen freie Leinwand (Entscheidung Torsten 12.12.2026)
+
+- **L1** ✓ Leinwand mit Knoten aus der Auswertung, frei verschiebbar, Einstellungen per Klick, Umschalter Formular/Ablauf.
+- **L2** Verbindungen selbst ziehen – das Portal prüft jede Verbindung (nur bekannte Beziehungen, 1:n nur zusammengefasst, gesperrte
+  Tabellen mit Grund) –, Feldhaken im Tabellen-Knoten.
+- **L3** Ergebnis *Liste* (Zeilen mit gewählten Spalten) für Cockpits, Folien, CSV; Personenbezug nur mit `tco.werte:einzeln`.
+- optional: zweite Quelle über die Zeitachse, Auswertung als Start einer anderen.
+
+Schutz bleibt in allen Stufen: Rechte, Freigabe und Mindestgruppe prüft der Server bei jeder Berechnung; freie 1:n-Joins gibt es nicht.
+
+## Ursprüngliche Stufen (Konzept, Claude-Arbeitszeit)
 
 - **W1** Ablauf-Ansicht: Knoten aus der Definition, „+“-Auswahl, Einstellungen über die vorhandenen Dialoge, Feldhaken im
   Tabellen-Knoten, Live-Vorschau, Flussgrafik um Auswahl und „+“ erweitert, Handy untereinander – 2–2,5 h
