@@ -87,6 +87,11 @@ const unterlage = (art: '' | '1' | '2' | '3' | '4' | '5', name: string, wann: st
 });
 
 /** Platzhalter der E-Mails zu Aufgaben aus dem Themenparkplatz (Zuweisung, Erinnerung) */
+const UMLAUF_PLATZHALTER: Record<string, string> = {
+  Vorname: 'Vorname des Vorstandsmitglieds', Titel: 'Titel des Umlaufs', Beschluss: 'Wortlaut des Beschlusses', Begruendung: 'Begründung',
+  Betrag: 'Betrag (oder „–“)', Frist: 'letzter Tag der Abstimmung (TT.MM.JJJJ)', Regel: 'einstimmig bzw. Mehrheit', Antragsteller: 'wer den Umlauf gestartet hat',
+  Link: 'Absprung zur Abstimmung im Portal', Ergebnis: 'Ergebnis (nur Ergebnis-Mail)', Nummer: 'Beschlussnummer, wenn angenommen', Stimmen: 'Stimmen mit Namen (nur Ergebnis-Mail)',
+};
 const AUFGABE_PLATZHALTER: Record<string, string> = {
   Vorname: 'Vorname des Verantwortlichen', Schritt: 'Titel des Schritts', Thema: 'Titel des Themas', Termin: 'Termin (TT.MM.JJJJ) oder „ohne Termin“',
   Beschreibung: 'Beschreibung des Schritts', Info: 'Kurzinfo zum Thema für Helfer', Betreuer: 'wer die Aufgabe zugewiesen hat (Vorstand)',
@@ -305,6 +310,38 @@ export const MAILTEXTE: MailtextDef[] = [
       betreff: `${v.name}: erledigt – „{Schritt}“`,
       text: 'Hallo,\n\n{Verantwortlich} hat die Aufgabe „{Schritt}“ (Thema „{Thema}“, Termin {Termin}) als {Status} gemeldet.\n\n'
         + 'Verlauf und Anmerkungen stehen beim Thema: {Link}\n\n' + `${v.name}`,
+    }),
+  },
+  // ---- Vorstand: Umlaufbeschluss (vorstand/umlauf-versand.ts)
+  {
+    schluessel: 'vorstand.umlauf.start', bereich: 'Vorstand', name: 'Umlaufbeschluss: bitte abstimmen',
+    wann: 'Vorstandssitzungen → Umlaufbeschluss starten – an jedes Vorstandsmitglied, das abstimmen darf',
+    platzhalter: UMLAUF_PLATZHALTER, pflicht: ['Link'],
+    standard: (v) => ({
+      betreff: `${v.name}: Umlaufbeschluss „{Titel}“ – bitte bis {Frist} abstimmen`,
+      text: 'Hallo {Vorname},\n\n{Antragsteller} bittet den Vorstand um einen Umlaufbeschluss:\n\n{Beschluss}\n\nBegründung: {Begruendung}\nBetrag: {Betrag}\n'
+        + 'Regel: {Regel}\nAbstimmen bis: {Frist}\n\nHier stimmst du ab (Zustimmung, Ablehnung, Enthaltung oder „In Sitzung besprechen“):\n{Link}\n\n'
+        + `Viele Grüße\n${v.name}`,
+    }),
+  },
+  {
+    schluessel: 'vorstand.umlauf.erinnerung', bereich: 'Vorstand', name: 'Umlaufbeschluss: Erinnerung am letzten Tag',
+    wann: 'Job „Umlaufbeschlüsse: Frist und Erinnerung“ am letzten Tag der Frist – nur an Vorstandsmitglieder ohne Stimme',
+    platzhalter: UMLAUF_PLATZHALTER, pflicht: ['Link'],
+    standard: (v) => ({
+      betreff: `${v.name}: heute letzter Tag – Umlaufbeschluss „{Titel}“`,
+      text: 'Hallo {Vorname},\n\nheute endet die Abstimmung über den Umlaufbeschluss „{Titel}“ ({Regel}). Deine Stimme fehlt noch:\n{Link}\n\n'
+        + `Viele Grüße\n${v.name}`,
+    }),
+  },
+  {
+    schluessel: 'vorstand.umlauf.ergebnis', bereich: 'Vorstand', name: 'Umlaufbeschluss: Ergebnis',
+    wann: 'sobald ein Umlaufbeschluss entschieden ist (alle haben abgestimmt, „In Sitzung besprechen“ oder Fristende) – an alle Vorstandsmitglieder des Umlaufs',
+    platzhalter: UMLAUF_PLATZHALTER,
+    standard: (v) => ({
+      betreff: `${v.name}: Umlaufbeschluss „{Titel}“ – {Ergebnis}`,
+      text: 'Hallo {Vorname},\n\nder Umlaufbeschluss „{Titel}“ ist entschieden: {Ergebnis} {Nummer}\n\nStimmen: {Stimmen}\n\n'
+        + 'Er kommt in das Protokoll der nächsten Vorstandssitzung. Einzelheiten: {Link}\n\n' + `Viele Grüße\n${v.name}`,
     }),
   },
   rahmen('schluessel.rahmen', 'Hallenschlüssel', 'Hallenschlüssel: Benachrichtigungen an Mitglied und Schlüsselwart zu Antrag, Ausgabe und Rückgabe'),

@@ -76,6 +76,8 @@ export interface Uebersicht {
   themen: { geparkt: number; verspaetet: number; bald: number };
   /** Checklistenschritte der Themen: offen, davon überfällig */
   schritte: { offen: number; ueberfaellig: number };
+  /** Umlaufbeschlüsse: laufend, davon wartet auf meine Stimme, abgeschlossen und noch nicht im Protokoll */
+  umlauf: { offen: number; meine: number; uebertrag: number };
   /** Kacheln: unabhängig von Suche und Jahresfilter der Liste (nur Beschlüsse im gewählten Jahr) */
   kennzahlen: { naechste: SitzungZeile | null; entwurf: number; aufgaben_offen: number; beschluesse: number };
 }
@@ -99,6 +101,8 @@ export interface Thema {
   anlagen: ThemaAnlage[];
   /** in dieses Hauptthema zusammengeführt bzw. hierher zusammengeführte Themen */
   zusammengefuehrt_in: { id: number; titel: string; am: string | null; von: string | null } | null; teile: ThemaTeil[];
+  /** laufender oder letzter Umlaufbeschluss zu diesem Thema */
+  umlauf: { id: number; status: 'OFFEN' | 'ANGENOMMEN' | 'NICHT_ZUSTANDE' | 'SITZUNG' | 'ZURUECKGEZOGEN'; nr: string | null; frist: string } | null;
   kette: number | null; verlauf?: VerlaufPunkt[]; erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
 }
 // ---------------------------------------------------------------- Checklistenschritte und Anmerkungen (Themenparkplatz)

@@ -322,6 +322,27 @@ export const TCO_JOBS: JobDef[] = [
       return `${n(r.faellig, 'Aufgabe', 'Aufgaben')} fällig, ${n(r.gesendet, 'Erinnerung', 'Erinnerungen')} gesendet.`;
     },
   },
+  {
+    id: 'tco.vorstand.umlauf',
+    text: 'Umlaufbeschlüsse: Frist und Erinnerung',
+    beschreibung: 'Schließt Umlaufbeschlüsse ab, deren Frist abgelaufen ist (Ergebnis nach der Regel des Umlaufs, Ergebnis-Mail, Stimmliste nach '
+      + 'Paperless, Übertrag in die nächste geplante Vorstandssitzung), und erinnert am letzten Tag der Frist alle, die noch nicht abgestimmt haben '
+      + '(je Umlauf einmal). Entschiedene Umläufe (alle haben abgestimmt oder „In Sitzung besprechen“) schließt schon die Stimme selbst ab.',
+    bereich: 'Vorstand → Vorstandssitzungen',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.vorstand:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Vorstandssitzungen'));
+      if (aus) return aus;
+      const { umlaufLauf } = await import('./vorstand/umlauf-versand.js');
+      const log = protokoll(ctx);
+      const r = await umlaufLauf({ name: ctx.von.name, userId: ctx.von.id }, log);
+      log.ende();
+      for (const h of r.hinweise) ctx.log(h, 'warnung');
+      if (!r.abgeschlossen && !r.erinnert) return nichts(ctx, 'Kein Umlauf ist abgelaufen, keine Erinnerung fällig.');
+      return `${n(r.abgeschlossen, 'Umlauf', 'Umläufe')} abgeschlossen, ${n(r.erinnert, 'Erinnerung', 'Erinnerungen')} gesendet.`;
+    },
+  },
   // ---------------------------------------------------------------- Stapelfunktionen, bisher nur per Knopf (Vorgabe: nicht eingeplant)
   {
     id: 'tco.jt.ferien',

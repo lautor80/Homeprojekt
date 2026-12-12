@@ -359,7 +359,9 @@ export async function nummernOrdnen(tx: Db): Promise<number> {
 
 export async function naechsteBeschlussNr(tx: Db, jahr: number) {
   await tx`select pg_advisory_xact_lock(hashtext('tco.vs_beschluss'), ${jahr})`;
-  const [n] = await tx`select coalesce(max(nr_lfd), 0) + 1 as n from tco.vs_eintraege where nr_jahr = ${jahr}`;
+  // gemeinsame Reihe mit den Umlaufbeschlüssen (umlauf.ts) – die Nummer bleibt beim Übertrag ins Protokoll gleich
+  const [n] = await tx`select coalesce(greatest((select max(nr_lfd) from tco.vs_eintraege where nr_jahr = ${jahr}),
+                                                (select max(nr_lfd) from tco.vs_umlauf where nr_jahr = ${jahr})), 0) + 1 as n`;
   return Number(n.n);
 }
 
@@ -447,6 +449,10 @@ async function tagesordnungVorschlagen(tx: Db, sitzungId: number, datum: string,
   // Themenparkplatz: vertagte Themen der Vorsitzung, dann die Themen, in deren Zeitraum die Sitzung fällt (vor „Verschiedenes“)
   await themenZuordnen(tx, sitzungId, vertagt.filter((x) => x.thema_id != null).map((x) => Number(x.thema_id)), wer);
   await vorschlaegeEinplanen(tx, sitzungId, wer);
+  // Umlaufbeschlüsse seit der letzten Sitzung (umlauf.ts): eigener Punkt nach der Genehmigung des Protokolls
+  // dynamisch: umlauf.ts importiert selbst logik.ts (sonst Zyklus beim Laden)
+  const { umlaeufeUebertragen } = await import('./umlauf.js');
+  await umlaeufeUebertragen(tx, sitzungId, wer);
 }
 
 export async function sitzungAnlegen(tx: Db, e: KopfEingabe & { event_id?: number | null; event_anlegen?: boolean; vorlage?: boolean }, wer: string): Promise<number> {

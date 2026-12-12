@@ -316,8 +316,9 @@ export async function statusSetzen(tx: Db, id: number, status: SchrittStatus, we
     throw new BusinessError(s.status === status ? `Der Schritt ist schon „${STATUS_TEXT[status]}“.`
       : `Von „${STATUS_TEXT[s.status as SchrittStatus]}“ nach „${STATUS_TEXT[status]}“ – das darf nur der Einreicher des Themas oder wer Vorstandssitzungen pflegt.`, 403);
   }
-  const [t] = await tx`select abgeschlossen_am from tco.vs_themen where id = ${s.thema_id}`;
-  if (t?.abgeschlossen_am) throw new BusinessError('Das Thema ist abgeschlossen.');
+  const [t] = await tx`select abgeschlossen_am, exists (select 1 from tco.vs_umlauf u where u.folge_schritt_id = ${id}) as umlauf_folge from tco.vs_themen where id = ${s.thema_id}`;
+  // Folgeaufgabe eines angenommenen Umlaufbeschlusses: das Thema ist damit abgeschlossen, die Aufgabe bleibt abzuhaken (umlauf.ts)
+  if (t?.abgeschlossen_am && !t.umlauf_folge) throw new BusinessError('Das Thema ist abgeschlossen.');
   const fertig = !istOffen(status);
   await tx`update tco.vs_schritte set status = ${status}, erledigt_am = ${fertig ? new Date() : null}, erledigt_von = ${fertig ? wer.name : null},
                                       geaendert_am = now(), geaendert_von = ${wer.name} where id = ${id}`;

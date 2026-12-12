@@ -507,6 +507,22 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'vorstand_umlauf_stimmen', gruppe: G.verein, titel: 'Vorstand: Stimmen zu Umlaufbeschlüssen', tabelle: 'tco.vs_umlauf_stimmen', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.vs_umlauf u on u.id = t.umlauf_id', sortierung: 't.erstellt_am',
+    felder: [
+      { spalte: 'umlauf', titel: 'Umlaufbeschluss', sql: 'u.titel' }, { spalte: 'stimme', titel: 'Stimme' }, { spalte: 'kommentar', titel: 'Kommentar' },
+      { spalte: 'weg', titel: 'Abgegeben über' }, { spalte: 'erstellt_am', titel: 'Zeitpunkt', art: 'zeitpunkt' },
+    ],
+  },
+  {
+    id: 'vorstand_umlauf_folge', gruppe: G.verein, titel: 'Vorstand: vorgesehene Folgeaufgaben aus Umlaufbeschlüssen', tabelle: 'tco.vs_umlauf', bezug: 'folge_adrnr', art: 'adrnr',
+    sortierung: 't.id',
+    felder: [
+      { spalte: 'titel', titel: 'Umlaufbeschluss' }, { spalte: 'folge_titel', titel: 'Aufgabe' }, { spalte: 'folge_faellig', titel: 'Termin', art: 'datum' },
+      { spalte: 'status', titel: 'Stand' },
+    ],
+  },
+  {
     id: 'vorstand_schritte', gruppe: G.verein, titel: 'Vorstand: übernommene Aufgaben (Themenparkplatz)', tabelle: 'tco.vs_schritte', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.vs_themen th on th.id = t.thema_id', sortierung: 't.id',
     felder: [

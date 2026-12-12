@@ -1,0 +1,253 @@
+/**
+ * Integrationstest Umlaufbeschluss (Vorstandssitzungen): starten aus einem Thema oder neu, nur Berechtigte stimmen und nur für sich,
+ * Stimmen unveränderlich, einstimmig angenommen mit Nummer aus der Reihe der Beschlüsse, Folgeaufgabe, Thema abgeschlossen,
+ * Übertrag in die nächste Sitzung (TOP „Umlaufbeschlüsse seit der letzten Sitzung“), „In Sitzung besprechen“ → Parkplatz,
+ * Fristende per Job, Betragsgrenze, Mitglieder ohne Zugang, Einstellungen, Stimmliste als PDF, Arbeitsvorrat.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
+process.env.DATABASE_URL = url;
+process.env.PORTAL_MODULES = 'tco';
+
+const { sql } = await import('../src/db.js');
+const { migrate } = await import('../src/migrate.js');
+const { activeModules } = await import('../src/modules.js');
+const { buildApp } = await import('../src/app.js');
+const { heute } = await import('../src/datum.js');
+const { addTage } = await import('../../modules/tco/server/format.js');
+
+let app: Awaited<ReturnType<typeof buildApp>>;
+function client() {
+  let cookie = '';
+  return async (method: string, path: string, payload?: unknown) => {
+    const res = await app.inject({ method: method as 'GET', url: path, payload: payload as object, headers: { cookie, 'x-portal-request': '1' } });
+    const set = res.headers['set-cookie'];
+    if (set) cookie = (Array.isArray(set) ? set : [set]).map((c) => c.split(';')[0]).join('; ');
+    const ct = String(res.headers['content-type'] ?? '');
+    return { status: res.statusCode, body: ct.includes('json') ? JSON.parse(res.body) : res.body, raw: res.rawPayload, ct };
+  };
+}
+type Client = ReturnType<typeof client>;
+const admin = client();
+let anna: Client, ben: Client, cora: Client, dora: Client;
+const V = '/api/m/tco/vorstand';
+const ANNA = '0000000881', BEN = '0000000882', CORA = '0000000883', DORA = '0000000884';
+const H = heute();
+let gruppe = 0;
+
+async function anmelden(name: string) {
+  const c = client();
+  assert.equal((await c('POST', '/api/auth/login', { username: name, password: 'start-passwort' })).status, 200);
+  assert.equal((await c('POST', '/api/auth/password', { current: 'start-passwort', next: 'neues-passwort' })).status, 200);
+  return c;
+}
+const ok = (r: { status: number; body: unknown }, code = 200) => assert.equal(r.status, code, JSON.stringify(r.body));
+
+before(async () => {
+  await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
+                    drop table if exists public.schema_migrations;`);
+  await migrate(activeModules(), () => {});
+  app = await buildApp({ logger: false });
+  await admin('POST', '/api/setup', { orgName: 'TC Test', username: 'admin', displayName: 'Admin', password: 'geheim-geheim' });
+  ok(await admin('PUT', '/api/settings', { 'portal.url': 'https://portal.example.org' }));
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values
+    (${ANNA}, 'Anna', 'Aufschlag', '2020-01-01'), (${BEN}, 'Ben', 'Breakball', '2020-01-01'), (${CORA}, 'Cora', 'Cross', '2020-01-01'), (${DORA}, 'Dora', 'Drop', '2020-01-01')`;
+  await sql`insert into tco.mitgliedera (adrnr) values (${ANNA}), (${BEN}), (${CORA}), (${DORA}) on conflict do nothing`;
+  [{ id: gruppe }] = await sql`insert into tco.kal_gruppen (name) values ('Vorstand') returning id`;
+  await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${gruppe}, ${ANNA}, 'Präsidentin'), (${gruppe}, ${BEN}, 'Kassenwart'), (${gruppe}, ${CORA}, 'Sportwartin')`;
+  for (const [u, a] of [['ul-anna', ANNA], ['ul-ben', BEN], ['ul-cora', CORA], ['ul-dora', DORA]] as const) {
+    ok(await admin('POST', '/api/admin/users', { username: u, displayName: u, password: 'start-passwort', roles: ['MITGLIED'] }));
+    await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) select id, ${a} from core.users where username = ${u}`;
+  }
+  anna = await anmelden('ul-anna'); ben = await anmelden('ul-ben'); cora = await anmelden('ul-cora'); dora = await anmelden('ul-dora');
+});
+after(async () => { await app?.close(); await sql.end(); });
+
+let umlauf = 0, thema = 0, sitzung = 0;
+
+test('Einstellungen: Vorgabe einstimmig und 500 €; Mehrheit nur mit Grundlage', async () => {
+  let r = await admin('GET', `${V}/einstellungen`);
+  ok(r);
+  assert.deepEqual([r.body.umlauf.regel, r.body.umlauf.betrag_max, r.body.umlauf.frist_tage], ['EINSTIMMIG', 500, 7]);
+  r = await admin('PUT', `${V}/einstellungen`, { gruppe_id: null, umlauf: { regel: 'MEHRHEIT', grundlage: '', betrag_max: 500, frist_tage: 7, gruppe_id: null } });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /Satzung/);
+  r = await admin('GET', `${V}/umlauf/vorlage`);
+  ok(r);
+  assert.deepEqual(r.body.berechtigte.map((b: { name: string; login: boolean }) => [b.name, b.login]), [['Anna Aufschlag', true], ['Ben Breakball', true], ['Cora Cross', true]]);
+  assert.equal(r.body.frist, addTage(H, 7));
+});
+
+test('Starten: Frist, Betragsgrenze; ohne Thema entsteht eines im Parkplatz', async () => {
+  let r = await admin('POST', `${V}/umlauf`, { titel: 'Neue Netze', text: 'Für die Plätze 1–3 werden neue Netze gekauft.', frist: addTage(H, 1) });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /mindestens 2 Tage/);
+  r = await admin('POST', `${V}/umlauf`, { titel: 'Neue Netze', text: 'Für die Plätze 1–3 werden neue Netze gekauft.', betrag: 650, frist: addTage(H, 5) });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /über der Grenze/);
+  r = await admin('POST', `${V}/umlauf`, {
+    titel: 'Neue Netze', text: 'Für die Plätze 1–3 werden neue Netze für 450 € gekauft.', begruendung: 'Die alten sind gerissen.', betrag: 450, frist: addTage(H, 5),
+    folge_titel: 'Netze bestellen', folge_adrnr: BEN, folge_faellig: addTage(H, 20),
+  });
+  ok(r);
+  umlauf = r.body.id; thema = r.body.thema_id;
+  assert.match(r.body.hinweise.join(' '), /E-Mail-Versand ist nicht eingerichtet/);
+  const [t] = await sql`select titel, beschreibung, abgeschlossen_am from tco.vs_themen where id = ${thema}`;
+  assert.deepEqual([t.titel, t.beschreibung, t.abgeschlossen_am], ['Neue Netze', 'Die alten sind gerissen.', null]);
+  // Thema im Umlauf: nicht abschließen, nicht in eine Sitzung nehmen, kein zweiter Umlauf
+  r = await admin('POST', `${V}/umlauf`, { thema_id: thema, titel: 'Noch einmal', text: 'x', frist: addTage(H, 5) });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /schon ein Umlaufbeschluss/);
+});
+
+test('Abstimmen: nur Berechtigte, nur für sich; unveränderlich; Arbeitsvorrat zeigt die eigene offene Abstimmung', async () => {
+  // Dora ist nicht im Vorstand, Admin hat kein Mitglied
+  ok(await dora('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ZUSTIMMUNG' }), 403);
+  ok(await admin('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ZUSTIMMUNG' }), 403);
+  // Dora sieht den Umlauf nicht
+  ok(await dora('GET', `${V}/umlauf/${umlauf}`), 403);
+  let r = await anna('GET', `${V}/umlauf/${umlauf}`);
+  ok(r);
+  assert.deepEqual([r.body.berechtigt, r.body.umlauf.darf_abstimmen, r.body.umlauf.meine], [true, true, null]);
+  r = await anna('GET', '/api/arbeitsvorrat');
+  if (r.status === 200) assert.ok(JSON.stringify(r.body).includes(`VS_UMLAUF:${umlauf}`), 'offene Abstimmung im Arbeitsvorrat');
+  // eine fremde Adressnummer in der Anfrage zählt nicht
+  r = await anna('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ABLEHNUNG', adrnr: BEN });
+  ok(r);
+  ok(await anna('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ZUSTIMMUNG', kommentar: 'Passt.' }));
+  ok(await ben('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ZUSTIMMUNG', weg: 'HANDY' }));
+  await assert.rejects(sql`update tco.vs_umlauf_stimmen set stimme = 'ABLEHNUNG' where adrnr = ${ANNA}`, /unveränderlich/);
+  await assert.rejects(sql`delete from tco.vs_umlauf_stimmen where adrnr = ${ANNA}`, /unveränderlich/);
+  r = await admin('GET', `${V}/umlauf/${umlauf}`);
+  assert.deepEqual([r.body.umlauf.status, r.body.umlauf.zaehlung.zustimmung, r.body.umlauf.zaehlung.abgegeben, r.body.umlauf.verlauf.length], ['OFFEN', 2, 2, 3]);
+  // „In Sitzung besprechen“ braucht eine Begründung
+  ok(await cora('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'SITZUNG' }), 400);
+});
+
+test('Einstimmig angenommen: Nummer aus der Reihe, Folgeaufgabe, Thema abgeschlossen, Übertrag in die nächste Sitzung', async () => {
+  // eine geplante Sitzung in der Zukunft mit Beschluss B …/001
+  let r = await admin('POST', `${V}/sitzungen`, { titel: 'Vorstandssitzung', art: 'VORSTAND', datum: addTage(H, 10), vorlage: false });
+  ok(r);
+  sitzung = r.body.id;
+  for (const t of ['Begrüßung', 'Genehmigung des Protokolls VS 2026/01', 'Verschiedenes']) ok(await admin('POST', `${V}/sitzungen/${sitzung}/tops`, { titel: t }));
+  const [begr] = await sql`select id from tco.vs_tops where sitzung_id = ${sitzung} order by pos limit 1`;
+  ok(await admin('POST', `${V}/tops/${begr.id}/eintraege`, { art: 'BESCHLUSS', text: 'Tagesordnung genehmigt.' }));
+  r = await cora('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ZUSTIMMUNG' });
+  ok(r);
+  assert.equal(r.body.abgeschlossen, true);
+  const jahr = Number(H.slice(0, 4));
+  const [u] = await sql`select status, nr_jahr, nr_lfd, folge_schritt_id, sitzung_id, eintrag_id, ja, nein, enthaltung from tco.vs_umlauf where id = ${umlauf}`;
+  assert.deepEqual([u.status, u.nr_jahr, u.nr_lfd, u.sitzung_id, u.ja, u.nein, u.enthaltung], ['ANGENOMMEN', jahr, 2, sitzung, 3, 0, 0]);
+  const [s] = await sql`select titel, adrnr, faellig::text as faellig, status from tco.vs_schritte where id = ${u.folge_schritt_id}`;
+  assert.deepEqual([s.titel, s.adrnr, s.faellig, s.status], ['Netze bestellen', BEN, addTage(H, 20), 'OFFEN']);
+  const [t] = await sql`select abgeschlossen_am, abschluss_grund from tco.vs_themen where id = ${thema}`;
+  assert.ok(t.abgeschlossen_am);
+  assert.equal(t.abschluss_grund, `Umlaufbeschluss B ${jahr}/002`);
+  // Folgeaufgabe lässt sich trotz abgeschlossenem Thema abhaken
+  ok(await admin('POST', `${V}/schritte/${u.folge_schritt_id}/status`, { status: 'ERLEDIGT' }));
+  // Übertrag: TOP nach der Genehmigung des Protokolls, Beschluss mit derselben Nummer, Zeile mit Stimmen
+  const tops = await sql`select id, titel, text from tco.vs_tops where sitzung_id = ${sitzung} order by pos`;
+  assert.deepEqual(tops.map((x) => x.titel), ['Begrüßung', 'Genehmigung des Protokolls VS 2026/01', 'Umlaufbeschlüsse seit der letzten Sitzung', 'Verschiedenes']);
+  assert.match(tops[2].text, new RegExp(`B ${jahr}/002 „Neue Netze“`));
+  assert.match(tops[2].text, /Zustimmung: Anna Aufschlag, Ben Breakball, Cora Cross/);
+  const [e] = await sql`select art, nr_jahr, nr_lfd, ergebnis, ja from tco.vs_eintraege where id = ${u.eintrag_id}`;
+  assert.deepEqual([e.art, e.nr_lfd, e.ergebnis, e.ja], ['BESCHLUSS', 2, 'ANGENOMMEN', 3]);
+  // der nächste Beschluss der Sitzung zählt weiter
+  r = await admin('POST', `${V}/tops/${begr.id}/eintraege`, { art: 'BESCHLUSS', text: 'Noch ein Beschluss.' });
+  ok(r);
+  const [n3] = await sql`select nr_lfd from tco.vs_eintraege where id = ${r.body.id}`;
+  assert.equal(n3.nr_lfd, 3);
+  // abstimmen nach dem Abschluss geht nicht
+  ok(await anna('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ABLEHNUNG' }), 400);
+  // Stimmliste als PDF
+  r = await admin('GET', `${V}/umlauf/${umlauf}/pdf`);
+  ok(r);
+  assert.ok(r.raw.subarray(0, 5).toString() === '%PDF-');
+});
+
+test('„In Sitzung besprechen“: Umlauf endet sofort, Thema bleibt geparkt mit hoher Priorität; aus einem Thema gestartet', async () => {
+  let r = await admin('POST', `${V}/themen`, { titel: 'Vereinsfahrt', beschreibung: 'Bus für 40 Personen', prioritaet: 3, von: H, bis: addTage(H, 20) });
+  ok(r);
+  const th = r.body.id;
+  r = await admin('POST', `${V}/umlauf`, { thema_id: th, titel: 'Vereinsfahrt buchen', text: 'Der Bus wird gebucht.', frist: addTage(H, 4) });
+  ok(r);
+  const id = r.body.id;
+  // während des Umlaufs: Thema nicht abschließen, nicht zuordnen
+  r = await admin('POST', `${V}/themen/${th}/abschliessen`, { grund: 'egal' });
+  assert.ok(r.status >= 400, JSON.stringify(r.body));
+  r = await admin('GET', `${V}/sitzungen/${sitzung}/themen`);
+  if (r.status === 200) assert.ok(!JSON.stringify(r.body.vorgeschlagen ?? []).includes('"Vereinsfahrt"'), 'nicht vorgeschlagen');
+  r = await ben('POST', `${V}/umlauf/${id}/stimme`, { stimme: 'SITZUNG', kommentar: 'Zu teuer, bitte besprechen.' });
+  ok(r);
+  assert.equal(r.body.abgeschlossen, true);
+  const [u] = await sql`select status, nr_lfd, sitzung_id from tco.vs_umlauf where id = ${id}`;
+  assert.deepEqual([u.status, u.nr_lfd, u.sitzung_id], ['SITZUNG', null, sitzung]);
+  const [t] = await sql`select abgeschlossen_am, prioritaet from tco.vs_themen where id = ${th}`;
+  assert.deepEqual([t.abgeschlossen_am, t.prioritaet], [null, 1]);
+  const [e] = await sql`select x.art, x.text from tco.vs_umlauf u join tco.vs_eintraege x on x.id = u.eintrag_id where u.id = ${id}`;
+  assert.equal(e.art, 'INFO');
+  assert.match(e.text, /in die Sitzung verschoben/);
+  // Kommentar steht im Verlauf des Themas
+  const [a] = await sql`select text from tco.vs_anmerkungen where thema_id = ${th} and text like '%Zu teuer%'`;
+  assert.ok(a);
+});
+
+test('Fristende per Job: fehlende Stimme = nicht zustande; Zurückziehen; Mitglied ohne Zugang verhindert einstimmigen Umlauf', async () => {
+  let r = await admin('POST', `${V}/umlauf`, { titel: 'Kaffeemaschine', text: 'Eine Kaffeemaschine für 120 € wird gekauft.', betrag: 120, frist: addTage(H, 3) });
+  ok(r);
+  const id = r.body.id;
+  ok(await anna('POST', `${V}/umlauf/${id}/stimme`, { stimme: 'ZUSTIMMUNG' }));
+  // Frist künstlich vorbei
+  await sql`update tco.vs_umlauf set frist = ${addTage(H, -1)}::date where id = ${id}`;
+  ok(await anna('POST', `${V}/umlauf/${id}/stimme`, { stimme: 'ZUSTIMMUNG' }), 400);
+  r = await admin('POST', '/api/admin/jobs/tco.vorstand.umlauf/run', {});
+  if (r.status !== 200) {
+    const { umlaufLauf } = await import('../../modules/tco/server/vorstand/umlauf-versand.js');
+    await umlaufLauf({ name: 'Test', userId: null }, { warn: () => undefined });
+  }
+  for (let i = 0; i < 50; i++) {
+    const [x] = await sql`select status from tco.vs_umlauf where id = ${id}`;
+    if (x.status !== 'OFFEN') break;
+    await new Promise((res) => setTimeout(res, 100));
+  }
+  const [u] = await sql`select status, ergebnis_text from tco.vs_umlauf where id = ${id}`;
+  assert.equal(u.status, 'NICHT_ZUSTANDE');
+  assert.match(u.ergebnis_text, /keine Stimme von Ben Breakball, Cora Cross/);
+
+  r = await anna('POST', `${V}/umlauf`, { titel: 'x', text: 'y', frist: addTage(H, 3) });
+  assert.equal(r.status, 403, 'ohne Recht Vorstandssitzungen ansehen kein Start');
+  r = await admin('POST', `${V}/umlauf`, { titel: 'Zurückziehen', text: 'Wird zurückgezogen.', frist: addTage(H, 3) });
+  ok(r);
+  ok(await admin('POST', `${V}/umlauf/${r.body.id}/zurueckziehen`, { grund: 'hat sich erledigt' }));
+  const [z] = await sql`select status, sitzung_id from tco.vs_umlauf where id = ${r.body.id}`;
+  assert.deepEqual([z.status, z.sitzung_id], ['ZURUECKGEZOGEN', null]);
+
+  // Dora kommt in den Vorstand, aber ohne Portalzugang
+  await sql`delete from tco.mitglied_benutzer where adrnr = ${DORA}`;
+  await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${gruppe}, ${DORA}, 'Beisitzerin')`;
+  r = await admin('POST', `${V}/umlauf`, { titel: 'Ohne Dora', text: 'Geht nicht.', frist: addTage(H, 3) });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /Dora Drop hat keinen Portalzugang/);
+});
+
+test('Übersicht: Liste mit Filter, Zähler; Übertrag beim Anlegen der nächsten Sitzung', async () => {
+  let r = await admin('GET', `${V}/umlauf?status=ABGESCHLOSSEN`);
+  ok(r);
+  assert.ok(r.body.umlaeufe.length >= 4);
+  assert.ok(r.body.umlaeufe.every((u: { status: string }) => u.status !== 'OFFEN'));
+  // „Kaffeemaschine“ wurde abgeschlossen, als die Sitzung schon geplant war → übertragen; neue Sitzung übernimmt nichts doppelt
+  r = await admin('GET', `${V}`);
+  ok(r);
+  assert.equal(r.body.umlauf.uebertrag, 0);
+  const [k] = await sql`select sitzung_id from tco.vs_umlauf where titel = 'Kaffeemaschine'`;
+  assert.equal(k.sitzung_id, sitzung);
+  // Eintrag gelöscht → wieder offen für den Übertrag, neue Sitzung mit Vorschlag nimmt ihn auf
+  await sql`update tco.vs_umlauf set sitzung_id = null, eintrag_id = null where titel = 'Kaffeemaschine'`;
+  r = await admin('POST', `${V}/sitzungen`, { titel: 'Vorstandssitzung', art: 'VORSTAND', datum: addTage(H, 30), vorlage: true });
+  ok(r);
+  const tops = await sql`select titel from tco.vs_tops where sitzung_id = ${r.body.id} order by pos`;
+  assert.ok(tops.some((t) => t.titel === 'Umlaufbeschlüsse seit der letzten Sitzung'), JSON.stringify(tops));
+});

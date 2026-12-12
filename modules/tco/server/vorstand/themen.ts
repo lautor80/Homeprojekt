@@ -24,7 +24,7 @@ import type { Db } from '../verein.js';
 import { linkPruefen } from './format.js';
 import { ANLAGE_MAX, namensPersonen, topAnlegen, verantwortlicheNormal } from './logik.js';
 import { anlageAnlegen, linkAnlegen } from './anlagen.js';
-import { sitzungNr, verantwortlicheAnzeigen } from './regeln.js';
+import { beschlussNr, sitzungNr, verantwortlicheAnzeigen } from './regeln.js';
 import { verlaufLesen, type VerlaufPunkt } from './verlauf.js';
 import { hatAnmerkungen, systemEintrag } from './anmerkungen.js';
 import { fortschrittJeThema, offeneAnzahl, offeneEntfallen } from './schritte.js';
@@ -38,6 +38,8 @@ export const THEMA_ANLAGEN_MAX = 30 * 1024 * 1024;
 export interface ThemaAnlage { id: number; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; schritt_id: number | null; paperless_id: number | null; ablage_fehler: string | null }
 export interface Thema {
   id: number; titel: string; beschreibung: string | null; prioritaet: 1 | 2 | 3; prioritaet_text: string;
+  /** letzter Umlaufbeschluss zum Thema (umlauf.ts) – OFFEN = Abstimmung läuft */
+  umlauf: { id: number; status: string; nr: string | null; frist: string } | null;
   einreicher: string; eigenes: boolean; von: string; bis: string;
   /** Kurzinfo für Helfer (die Beschreibung sehen nur Vorstand und Pflege) */
   helfer_info: string | null;
@@ -141,13 +143,15 @@ const THEMA_SQL = (db: Db) => db`
   th.*, h.titel as haupt_titel, t.status as top_status, t.sitzung_id as top_sitzung, coalesce(th.kette, t.kette, t.id) as kette_k,
   coalesce(t.sitzung_id, th.zuletzt_sitzung_id) as s_id,
   s.jahr as s_jahr, s.lfd as s_lfd, s.reihe as s_reihe, s.status as s_status,
-  coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum)::text as s_datum`;
+  coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum)::text as s_datum,
+  ul.id as u_id, ul.status as u_status, ul.nr_jahr as u_nr_jahr, ul.nr_lfd as u_nr_lfd, ul.frist::text as u_frist`;
 const THEMA_FROM = (db: Db) => db`
   tco.vs_themen th
   left join tco.vs_themen h on h.id = th.zusammengefuehrt_in
   left join tco.vs_tops t on t.id = th.top_id
   left join tco.vs_sitzungen s on s.id = coalesce(t.sitzung_id, th.zuletzt_sitzung_id)
-  left join tco.kal_events e on e.id = s.event_id`;
+  left join tco.kal_events e on e.id = s.event_id
+  left join lateral (select u.id, u.status, u.nr_jahr, u.nr_lfd, u.frist from tco.vs_umlauf u where u.thema_id = th.id order by u.id desc limit 1) ul on true`;
 
 const OHNE_SCHRITTE = { gesamt: 0, erledigt: 0, offen: 0, ueberfaellig: 0 };
 
@@ -169,6 +173,7 @@ function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: st
     anlagen,
     zusammengefuehrt_in: r.zusammengefuehrt_in == null ? null
       : { id: Number(r.zusammengefuehrt_in), titel: (r.haupt_titel as string) ?? '', am: zeit(r.zusammengefuehrt_am), von: (r.zusammengefuehrt_von as string) ?? null },
+    umlauf: r.u_id == null ? null : { id: Number(r.u_id), status: r.u_status as string, nr: r.u_nr_lfd ? beschlussNr(Number(r.u_nr_jahr), Number(r.u_nr_lfd)) : null, frist: r.u_frist as string },
     teile, kette: r.kette_k == null ? null : Number(r.kette_k), erstellt_am: zeit(r.erstellt_am)!, erstellt_von: (r.erstellt_von as string) ?? null,
     geaendert_am: zeit(r.geaendert_am)!, geaendert_von: (r.geaendert_von as string) ?? null,
   };
@@ -247,7 +252,8 @@ async function sitzungDatum(db: Db, sitzungId: number): Promise<{ datum: string;
 export async function themenFuerSitzung(db: Db, sitzungId: number, userId: string | null, stichtag: string): Promise<{ vorgeschlagen: Thema[]; weitere: Thema[] }> {
   const s = await sitzungDatum(db, sitzungId);
   if (!s) return { vorgeschlagen: [], weitere: [] };
-  const geparkt = (await themenLesen(db, { offen: true, userId, stichtag })).filter((t) => t.stand === 'GEPARKT');
+  // Themen im laufenden Umlauf werden gerade online entschieden – nicht vorschlagen
+  const geparkt = (await themenLesen(db, { offen: true, userId, stichtag })).filter((t) => t.stand === 'GEPARKT' && t.umlauf?.status !== 'OFFEN');
   // gerade in dieser Sitzung wieder geparkt/vertagt: nicht erneut vorschlagen
   const hier = (t: Thema) => t.sitzung?.id === sitzungId;
   const vorgeschlagen = geparkt.filter((t) => imZeitraum(t, s.datum) && !hier(t)).sort(vorschlagOrdnung);
@@ -257,6 +263,12 @@ export async function themenFuerSitzung(db: Db, sitzungId: number, userId: strin
 }
 
 // ---------------------------------------------------------------- ändern
+
+/** Thema im laufenden Umlaufbeschluss: nicht einplanen und nicht abschließen (umlauf.ts) */
+async function umlaufSperre(tx: Db, themaId: number, meldung: string) {
+  const [u] = await tx`select 1 from tco.vs_umlauf where thema_id = ${themaId} and status = 'OFFEN'`;
+  if (u) throw new BusinessError(meldung);
+}
 
 async function themaFuerAenderung(tx: Db, id: number, o: { userId: string | null; alle: boolean }) {
   const [t] = await tx`select th.*, tp.status as top_status from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id where th.id = ${id} for update of th`;
@@ -294,6 +306,7 @@ export async function themaAbschliessen(tx: Db, id: number, zu: boolean, grund: 
   o: { offeneEntfallen?: boolean } = {}) {
   const t = await themaFuerAenderung(tx, id, wer);
   if (zu && t.top_status === 'OFFEN') throw new BusinessError('Das Thema ist in einer Sitzung eingeplant – dort abschließen oder erst wieder parken.');
+  if (zu) await umlaufSperre(tx, id, 'Zum Thema läuft ein Umlaufbeschluss – erst den Umlauf zurückziehen, dann abschließen.');
   if (zu) {
     const offen = await offeneAnzahl(tx, id);
     if (offen && !o.offeneEntfallen) {
@@ -311,6 +324,8 @@ export async function themaLoeschen(tx: Db, id: number, wer: { name: string; use
   const t = await themaFuerAenderung(tx, id, wer);
   if (t.top_id || t.zuletzt_sitzung_id) throw new BusinessError('Das Thema war schon in einer Sitzung – statt löschen bitte abschließen.');
   const [s] = await tx`select 1 from tco.vs_schritte where thema_id = ${id} limit 1`;
+  const [u] = await tx`select 1 from tco.vs_umlauf where thema_id = ${id} limit 1`;
+  if (u) throw new BusinessError('Zum Thema gibt es einen Umlaufbeschluss – statt löschen bitte abschließen.');
   if (s || await hatAnmerkungen(tx, id)) throw new BusinessError('Zum Thema gibt es schon Schritte oder Anmerkungen – statt löschen bitte abschließen.');
   await tx`delete from tco.vs_themen where id = ${id}`;
 }
@@ -399,6 +414,7 @@ export async function themaZuordnen(tx: Db, sitzungId: number, themaId: number, 
   if (!t) throw new BusinessError('Das Thema gibt es nicht (mehr).', 404);
   const stand = themaStand({ abgeschlossen: !!t.abgeschlossen_am, top_status: (t.top_status as 'OFFEN' | 'ERLEDIGT' | 'VERTAGT' | null) ?? null, zusammengefuehrt: t.zusammengefuehrt_in != null });
   if (stand !== 'GEPARKT') throw new BusinessError(`„${t.titel}“ ist nicht mehr geparkt (${STAND_TEXT[stand]}).`);
+  await umlaufSperre(tx, themaId, `„${t.titel}“ wird gerade im Umlauf online abgestimmt – erst den Umlauf zurückziehen, dann in die Sitzung nehmen.`);
   // vorige Zuordnung (vertagter Punkt) merken
   const [alt] = t.top_id ? await tx`select sitzung_id, coalesce(kette, id) as kette from tco.vs_tops where id = ${t.top_id}` : [];
   // Verlauf: der neue Punkt setzt die Kette des Themas fort (bzw. die des vertagten Punkts)
@@ -498,7 +514,9 @@ export async function vorschlaegeEinplanen(tx: Db, sitzungId: number, wer: strin
   if (!s) return 0;
   const rows = await tx`
     select th.id, th.prioritaet, th.bis::text as bis from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id
-     where th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and (tp.id is null or tp.status = 'VERTAGT') and ${s.datum}::date between th.von and th.bis`;
+     where th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and (tp.id is null or tp.status = 'VERTAGT') and ${s.datum}::date between th.von and th.bis
+       -- Thema im laufenden Umlauf: nicht einplanen (es wird gerade online entschieden)
+       and not exists (select 1 from tco.vs_umlauf u where u.thema_id = th.id and u.status = 'OFFEN')`;
   const ids = rows.map((r) => ({ id: Number(r.id), prioritaet: Number(r.prioritaet), bis: r.bis as string })).sort(vorschlagOrdnung).map((r) => r.id);
   return themenZuordnen(tx, sitzungId, ids, wer);
 }

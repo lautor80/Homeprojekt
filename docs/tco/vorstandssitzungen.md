@@ -94,4 +94,4 @@ Tests: `server/test/tco_vorstand_anwesenheit_code.test.ts` (Code, Adresse, Vergl
 
 **Einreicher und Kürzel:** Der Einreicher eines Themas wird wie die Verantwortlichen im Protokoll beim Sichern in „Vorname Nachname“ gebracht (`verantwortlicheNormal`), alte Einträge wie „kaspe“ werden in der Anzeige aufgelöst. Zwei Buchstaben, mit denen kein Name anfängt, gelten als Kürzel aus Vor- und Nachname („kb“ = Konstantin Born), nur wenn eindeutig.
 
-**Umlaufbeschluss (Konzept, offen):** Online-Freigabe von Kleinigkeiten zwischen den Sitzungen – siehe [vorstand-umlaufbeschluss.md](vorstand-umlaufbeschluss.md).
+**Umlaufbeschluss:** Kleinigkeiten zwischen den Sitzungen online beschließen (Reiter *Umlaufbeschlüsse*, im Thema *Online abstimmen*), Ergebnis kommt als TOP ins nächste Protokoll – siehe [vorstand-umlaufbeschluss.md](vorstand-umlaufbeschluss.md).

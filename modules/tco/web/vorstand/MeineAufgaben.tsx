@@ -10,6 +10,7 @@ import { SCHRITT_STATE, VS, type Anmerkung, type Schritt } from './typen';
 import { TerminAnzeige } from './ThemaAufgaben';
 import { AufgabeDialog, AufgabePanel, AufgabeZaehler } from './AufgabeDetail';
 import { AnlageZiel, ANLAGEN_URL } from './AnlageAblage';
+import { MeineAbstimmungen } from './Umlauf';
 import './vorstand.css';
 
 /**
@@ -79,6 +80,7 @@ export function MeineAufgaben() {
     <AppPage title="Meine Aufgaben" subtitle={d?.ich ? `${d.ich.name} · ${anzahlOffen} offen${neu ? ` · ${neu} neue Antwort${neu === 1 ? '' : 'en'}` : ''}` : undefined}
              actions={<CheckBox text="auch erledigte" checked={alle} onChange={(e) => setAlle(e.target.checked)} />}>
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
+      {!gewaehlt && <MeineAbstimmungen />}
       {gewaehlt && !schmal ? (
         <MasterDetail masterWidth="26rem" master={liste} detail={<AufgabePanel schrittId={gewaehlt} {...ansicht} />} />
       ) : liste}

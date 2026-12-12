@@ -216,9 +216,10 @@ export async function schritteRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const b = z.object({ status: z.enum(['OFFEN', 'IN_ARBEIT', 'ERLEDIGT', 'ENTFAELLT']) }).parse(req.body);
     await change(req, async (tx) => {
-      const [s] = await tx`select thema_id from tco.vs_schritte where id = ${id}`;
+      const [s] = await tx`select thema_id, exists (select 1 from tco.vs_umlauf u where u.folge_schritt_id = ${id}) as umlauf_folge from tco.vs_schritte where id = ${id}`;
       if (!s) throw new BusinessError('Den Schritt gibt es nicht (mehr).', 404);
-      await themaFuerSchritte(tx, Number(s.thema_id), zugriff(req));
+      // Folgeaufgabe eines Umlaufbeschlusses: Thema ist mit der Annahme abgeschlossen, die Aufgabe bleibt abzuhaken
+      await themaFuerSchritte(tx, Number(s.thema_id), zugriff(req), { auchAbgeschlossen: !!s.umlauf_folge });
       await statusSetzen(tx, id, b.status, zugriff(req), 'PFLEGE');
     }, { action: 'VS_SCHRITT' });
     return { text: `Status: ${STATUS_TEXT[b.status]}.` };

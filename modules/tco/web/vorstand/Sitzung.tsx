@@ -36,6 +36,7 @@ import { OnlineKnopf, OnlineLeiste } from '../kalender/OnlineTeilnahme';
 import { dauerText, zeitplan, type Zeitplan } from '../../server/vorstand/zeitplan';
 import { FolieVoransichtDialog, LayoutMini } from '../folien/FolieVoransicht';
 import { downloadText, folienUrl, layoutVon, type FolienDownload } from '../folien/folien';
+import { UmlaufUebertrag } from './Umlauf';
 import './vorstand.css';
 import { DIALOG_BREITE } from '@core/geraet';
 
@@ -242,6 +243,7 @@ export function Sitzung() {
   return (
     <AppPage title={s.titel} subtitle={`${s.nr} · ${s.art_text} · ${dat(s.datum)}${s.beginn ? ` · ${s.beginn}${s.ende ? `–${s.ende}` : ''} Uhr` : ''}${s.ort ? ` · ${s.ort}` : ''}`} actions={aktionen}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      {(s.art === 'VORSTAND' || s.art === 'ERWEITERT') && <UmlaufUebertrag sitzungId={s.id} rw={rw} onUebernehmen={(fn) => { tun(fn); }} />}
       <ol className="portal-vs__status" aria-label="Status">
         {SCHRITTE.map((x, i) => {
           const akt = SCHRITTE.findIndex((y) => y.s === s.status);

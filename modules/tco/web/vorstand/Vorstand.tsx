@@ -23,6 +23,7 @@ import {
 import { FormatText } from './FormatText';
 import { ThemaDialog, ThemenParkplatz } from './Themen';
 import { SchritteTabelle } from './SchritteTabelle';
+import { UmlaufReiter } from './Umlauf';
 import './vorstand.css';
 import { BREITE, DIALOG_BREITE, useKlein } from '@core/geraet';
 import { MasterDetail } from '@core/components/MasterDetail';
@@ -33,7 +34,7 @@ import { AufgabeDialog, AufgabePanel } from './AufgabeDetail';
  * Neue Sitzung mit Veranstaltung im Vereinskalender, Einstellungen (Administration → Einstellungen), alte Protokolle aus Markdown importieren.
  * Die Sitzung selbst (Teilnehmer, Tagesordnung, Beschlüsse, Anlagen, Freigabe) steht in Sitzung.tsx (/tco/vorstand/:id).
  */
-type Reiter = 'sitzungen' | 'themen' | 'beschluesse' | 'aufgaben';
+type Reiter = 'sitzungen' | 'themen' | 'umlauf' | 'beschluesse' | 'aufgaben';
 /** Mitglied des angemeldeten Benutzers (GET /vorstand/aufgaben → ich) */
 interface Ich { adrnr: string; name: string; anzeige: string }
 /** Aufgabe aus einem Protokoll gehört mir: einer der Verantwortlichen („Vorname Nachname“, mehrere mit Komma) bin ich */
@@ -185,6 +186,8 @@ export function Vorstand() {
       <HeaderKpi label={d.schritte.ueberfaellig ? `Offene Aufgaben (${d.schritte.ueberfaellig} überfällig)` : 'Offene Aufgaben'}
                  value={<Link onClick={() => setTab('aufgaben')}>{offeneAufgaben}</Link>} state={d.schritte.ueberfaellig ? 'Negative' : 'None'} />
       <HeaderKpi label={`Beschlüsse${jahr ? ` ${jahr}` : ''}`} value={d.kennzahlen.beschluesse} />
+      <HeaderKpi label={d.umlauf.meine ? `Umlaufbeschlüsse (${d.umlauf.meine} warten auf Sie)` : 'Laufende Umlaufbeschlüsse'}
+                 value={<Link onClick={() => setTab('umlauf')}>{d.umlauf.offen}</Link>} state={d.umlauf.meine ? 'Critical' : 'None'} />
       <HeaderKpi label={parkplatzHinweis(d.themen) ? `Themenparkplatz (${parkplatzHinweis(d.themen)})` : 'Themenparkplatz'}
                  value={<Link onClick={() => setTab('themen')}><Icon name="bookmark" design={parkplatzDesign(d.themen)} accessibleName={d.themen.verspaetet ? 'verspätet' : d.themen.bald ? 'bald fällig' : 'geparkt'} /> {d.themen.geparkt}</Link>} />
     </Filters>
@@ -217,6 +220,10 @@ export function Vorstand() {
             </Tab>
             <Tab data-key="themen" text={`Themenparkplatz (${d.themen.geparkt})`} icon="bookmark" selected={tab === 'themen'}>
               {tab === 'themen' && <ThemenParkplatz onFehler={setError} />}
+            </Tab>
+            <Tab data-key="umlauf" text={`Umlaufbeschlüsse (${d.umlauf.offen} laufend)`} icon="approvals" selected={tab === 'umlauf'}
+                 additionalText={d.umlauf.meine ? `${d.umlauf.meine} für Sie` : undefined} design={d.umlauf.meine ? 'Critical' : 'Default'}>
+              {tab === 'umlauf' && <UmlaufReiter onFehler={setError} onThema={setThema} onGeaendert={laden} />}
             </Tab>
             <Tab data-key="beschluesse" text={`Beschlüsse (${beschluesse?.length ?? d.kennzahlen.beschluesse})`} icon="decision" selected={tab === 'beschluesse'}>
               <Section flush plain>
