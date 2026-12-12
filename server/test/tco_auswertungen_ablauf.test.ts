@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ablaufAus, ablaufLage, ablaufPosBereinigen, feldEntfernen, feldGenutzt, genutzteFelder, verbindungPruefen, verbindungsZiel, type AblaufNamen } from '../../modules/tco/server/werte/ablauf.js';
+import { ablaufAus, ablaufLage, ablaufPosBereinigen, feldEntfernen, feldGenutzt, genutzteFelder, knotenEntfernbar, knotenEntfernen, verbindungPruefen, verbindungsZiel, type AblaufNamen } from '../../modules/tco/server/werte/ablauf.js';
 import type { Definition } from '../../modules/tco/server/werte/modell.js';
 import { definitionSchema } from '../../modules/tco/server/werte/schema.js';
 
@@ -196,4 +196,48 @@ test('Liste L3: Darstellung, Ablauf und Verbindungen', () => {
   const s = def({ ausgabe: { art: 'LISTE', spalten: ['text'], sortierung: { feld: 'text' } } as unknown as Definition['ausgabe'] });
   assert.deepEqual(s.ausgabe.sortierung, { feld: 'text', absteigend: false });
   assert.throws(() => def({ ausgabe: { art: 'LISTE', spalten: Array.from({ length: 13 }, (_x, i) => `f${i}`) } as unknown as Definition['ausgabe'] }));
+});
+
+test('Ablauf: Knoten entfernen – was entfernbar ist und was aus der Definition fällt', () => {
+  const d = def({ ausgabe: { art: 'TABELLE', reihen: ['k1', 'b1'], linien: ['k1'], ampel: [{ kennzahl: 'k1', gut: 1, schlecht: 0 }] } as Definition['ausgabe'] });
+  // Start und Ergebnis nie
+  assert.equal(knotenEntfernbar(d, { art: 'START' }), false);
+  assert.equal(knotenEntfernbar(d, { art: 'ERGEBNIS' }), false);
+  // Wert: Kennzahl samt Reihe, Linie und Ampel weg
+  const ohneK1 = knotenEntfernen(d, { art: 'WERT', bezug: 'k1' });
+  assert.deepEqual(ohneK1.kennzahlen.map((k) => k.id), ['k2']);
+  assert.deepEqual(ohneK1.ausgabe.reihen, ['b1']);
+  assert.deepEqual(ohneK1.ausgabe.linien, []);
+  assert.deepEqual(ohneK1.ausgabe.ampel, []);
+  // die letzte Kennzahl bleibt
+  assert.equal(knotenEntfernbar(ohneK1, { art: 'WERT', bezug: 'k2' }), false);
+  assert.equal(knotenEntfernen(ohneK1, { art: 'WERT', bezug: 'k2' }), ohneK1);
+  // Berechnung
+  assert.deepEqual(knotenEntfernen(d, { art: 'BERECHNET', bezug: 'b1' }).berechnet, []);
+  // Filter und Gruppe
+  assert.deepEqual(knotenEntfernen(d, { art: 'FILTER' }).filter, []);
+  assert.equal(knotenEntfernbar(def({ filter: [] }), { art: 'FILTER' }), false);
+  const g = knotenEntfernen(d, { art: 'GRUPPE' }).gruppierung;
+  assert.equal(g.art, 'KEINE');
+  assert.equal(g.feld, null);
+  assert.equal(knotenEntfernbar(def({ gruppierung: { art: 'KEINE', feld: null, einheit: 'MONAT' } }), { art: 'GRUPPE' }), false);
+  // verknüpfte Tabelle: alle ihre Felder überall heraus – der Knoten verschwindet
+  const ohnePfad = knotenEntfernen(d, { art: 'PFAD', bezug: 'adrnr' });
+  assert.deepEqual(ohnePfad.filter, []);
+  assert.equal(ohnePfad.gruppierung.art, 'KEINE');
+  assert.ok(!ablaufAus(ohnePfad, NAMEN).knoten.some((k) => k.id === 'pfad:adrnr'));
+});
+
+test('Ablauf: Knoten „hat viele“ entfernen – Werte und Filter der Tabelle weg, zuletzt bleibt „Anzahl“', () => {
+  const d = def({
+    filter: [{ feld: 'halle_preisteile.adrnr', op: 'HAT', wert: '', bedingungen: [] }, { feld: 'adrnr.status', op: 'NICHT_LEER', wert: '', bedingungen: [] }],
+    kennzahlen: [{ id: 'k1', name: 'Stunden', funktion: 'SUMME', innen: 'SUMME', ueber: 'halle_preisteile.adrnr', feld: 'stunden', filter: [], einheit: '', stellen: 0 }],
+    berechnet: [],
+  });
+  const r = knotenEntfernen(d, { art: 'HAT', bezug: 'halle_preisteile.adrnr' });
+  assert.deepEqual(r.filter.map((f) => f.feld), ['adrnr.status']);
+  assert.equal(r.kennzahlen.length, 1);
+  assert.equal(r.kennzahlen[0].funktion, 'ANZAHL');
+  assert.equal(r.kennzahlen[0].ueber, null);
+  assert.ok(!ablaufAus(r, NAMEN).knoten.some((k) => k.art === 'HAT'));
 });

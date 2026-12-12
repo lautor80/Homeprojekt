@@ -32,7 +32,7 @@ import {
 } from '../../server/werte/designer';
 import { FeldWahl, FilterListe } from './felder';
 import {
-  ablaufAus, ABLAUF_FILTER, ABLAUF_GRUPPE, ABLAUF_START, feldEntfernen, genutzteFelder, hatKnoten, pfadKnoten, verbindungsZiel, wertKnoten,
+  ablaufAus, ABLAUF_FILTER, ABLAUF_GRUPPE, ABLAUF_START, feldEntfernen, genutzteFelder, hatKnoten, knotenEntfernbar, knotenEntfernen, pfadKnoten, verbindungsZiel, wertKnoten,
   type AblaufKnoten, type AblaufNamen,
 } from '../../server/werte/ablauf';
 import type { KnotenFeld, PlusArt } from './Ablauf';
@@ -438,6 +438,17 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     const id = naechsteId('b', d.berechnet);
     aendern({ ...d, berechnet: [...d.berechnet, { id, name: `Berechnung ${d.berechnet.length + 1}`, formel: [...d.kennzahlen, ...d.berechnet].map((x) => x.id).slice(0, 2).join(' / '), einheit: '', stellen: 1 }] });
     setWahl(wertKnoten(id)); popSpaeter(`b-${id}`);
+  };
+
+  /** Knoten entfernen (✕ am gewählten Knoten, Entf/Rücktaste): das, wofür er steht, aus der Definition nehmen */
+  const knotenEntfernbarFn = (k: AblaufKnoten) => !!d && knotenEntfernbar(d as AblaufDefinition, k);
+  const knotenWeg = (k: AblaufKnoten) => {
+    if (!d || !knotenEntfernbar(d as AblaufDefinition, k)) return;
+    const r = knotenEntfernen(d as AblaufDefinition, k) as unknown as Definition;
+    aendern(r.gruppierung.art !== d.gruppierung.art ? darstellungSetzen(r, 'KACHEL') : r);
+    // eine aufgeklappte Verknüpfung (auch tiefere) zuklappen, sonst bliebe sie als leerer Knoten stehen
+    if (k.art === 'PFAD' && k.bezug) setOffen((o) => new Set([...o].filter((x) => x !== k.bezug && !x.startsWith(`${k.bezug}.`))));
+    setWahl(null); setPop(null);
   };
 
   // ---- L2: Feldhaken und gezogene Verbindungen
@@ -910,7 +921,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
             <SegmentedButtonItem data-a="FORMULAR" icon="form" selected={ansicht === 'FORMULAR'}>Formular</SegmentedButtonItem>
             <SegmentedButtonItem data-a="ABLAUF" icon="org-chart" selected={ansicht === 'ABLAUF'}>Ablauf</SegmentedButtonItem>
           </SegmentedButton>
-          {ansicht === 'ABLAUF' && <Text className="portal-muted portal-small">Knoten anklicken zum Einstellen und frei verschieben; „Schritt“ fügt hinzu, was an dieser Stelle passt.</Text>}
+          {ansicht === 'ABLAUF' && <Text className="portal-muted portal-small">Knoten anklicken zum Einstellen und frei verschieben; „Schritt“ fügt hinzu, was an dieser Stelle passt; ✕ am gewählten Knoten oder Entf entfernt ihn.</Text>}
         </div>
       )}
       {ansicht === 'ABLAUF' && d ? (
@@ -919,7 +930,8 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
             <Suspense fallback={<BusyIndicator active />}>
               <Ablauf d={d} namen={ablaufNamen} offen={offenAlle} pos={pos} gewaehlt={wahl} schmal={schmal} darfAendern={darfEw}
                       onWahl={knotenWaehlen} onPos={(p) => { setPos(p); setGeaendert(true); }} onPlus={plus}
-                      felderJe={felderJe} genutzt={feldGenutzt} onFeld={feldHaken} onVerbinden={verbinden} onWeiter={weiter} />
+                      felderJe={felderJe} genutzt={feldGenutzt} onFeld={feldHaken} onVerbinden={verbinden} onWeiter={weiter}
+                      entfernbar={knotenEntfernbarFn} onEntfernen={knotenWeg} />
             </Suspense>
           </div>
           <div className="portal-ew__spalte portal-aw__ablauf-detail">

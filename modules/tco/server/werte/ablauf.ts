@@ -261,3 +261,68 @@ export function feldEntfernen(d: Definition, ref: string): Definition {
     },
   };
 }
+
+/** Kennzahlen/Berechnungen herausnehmen, samt Reihen, Linien und Ampeln der Ausgabe; die letzte Kennzahl wird zu „Anzahl“ */
+function werteOhne(d: Definition, ids: Set<string>): Definition {
+  let kennzahlen = d.kennzahlen.filter((k) => !ids.has(k.id));
+  const weg = new Set(ids);
+  if (!kennzahlen.length && d.kennzahlen.length) {
+    const k0 = d.kennzahlen[0];
+    kennzahlen = [{ ...k0, name: 'Anzahl', funktion: 'ANZAHL', feld: null, filter: [], ueber: null, innen: null, jahre: undefined }];
+    weg.delete(k0.id);
+  }
+  const bleibt = (id: string) => !weg.has(id);
+  return {
+    ...d,
+    kennzahlen,
+    berechnet: d.berechnet.filter((b) => bleibt(b.id)),
+    ausgabe: { ...d.ausgabe, reihen: d.ausgabe.reihen.filter(bleibt), linien: d.ausgabe.linien.filter(bleibt), ampel: d.ausgabe.ampel.filter((a) => bleibt(a.kennzahl)) },
+  };
+}
+
+/**
+ * Lässt sich der Knoten im Ablauf entfernen? Start und Ergebnis nie, die letzte Kennzahl nicht (eine Auswertung braucht einen Wert),
+ * Filter und Gruppe nur, wenn dort etwas eingestellt ist.
+ */
+export function knotenEntfernbar(d: Definition, k: Pick<AblaufKnoten, 'art' | 'bezug'>): boolean {
+  switch (k.art) {
+    case 'WERT': return d.kennzahlen.length > 1;
+    case 'BERECHNET': case 'PFAD': case 'HAT': return !!k.bezug;
+    case 'FILTER': return d.filter.length > 0;
+    case 'GRUPPE': return d.ausgabe.art !== 'LISTE' && d.gruppierung.art !== 'KEINE';
+    default: return false;
+  }
+}
+
+/**
+ * Knoten entfernen = das, wofür er steht, aus der Definition nehmen (die Knoten werden ja aus der Definition abgeleitet):
+ * Wert/Berechnung → Kennzahl weg; Filter → alle Filter weg (Zeitraum bleibt); Gruppe → ohne Gruppe;
+ * verknüpfte Tabelle → alle Felder dieser Tabelle (und tieferer Verknüpfungen) überall heraus; „hat viele“ → deren Werte und Filter weg.
+ * Nicht entfernbare Knoten lassen die Definition unverändert.
+ */
+export function knotenEntfernen(d: Definition, k: Pick<AblaufKnoten, 'art' | 'bezug'>): Definition {
+  if (!knotenEntfernbar(d, k)) return d;
+  const b = k.bezug ?? '';
+  switch (k.art) {
+    case 'WERT': case 'BERECHNET': return werteOhne(d, new Set([b]));
+    case 'FILTER': return { ...d, filter: [] };
+    case 'GRUPPE': return { ...d, gruppierung: { ...d.gruppierung, art: 'KEINE', feld: null } };
+    case 'HAT': {
+      const r = werteOhne(d, new Set(d.kennzahlen.filter((x) => x.ueber === b).map((x) => x.id)));
+      return { ...r, filter: r.filter.filter((f) => !(istHat(f.op) && f.feld === b)) };
+    }
+    case 'PFAD': {
+      const unter = (ref: string) => { const p = pfadVonRef(ref); return p === b || p.startsWith(`${b}.`); };
+      if (d.ausgabe.art === 'LISTE') {
+        // wie die Feldhaken: bei einer Liste nur Filter, Spalten und Sortierung – Werte und Gruppe bleiben für einen Wechsel zurück
+        return {
+          ...d, filter: d.filter.filter((f) => istHat(f.op) || !unter(f.feld)),
+          ausgabe: { ...d.ausgabe, spalten: (d.ausgabe.spalten ?? []).filter((r) => !unter(r)), sortierung: d.ausgabe.sortierung?.feld && unter(d.ausgabe.sortierung.feld) ? null : d.ausgabe.sortierung },
+        };
+      }
+      const refs = new Set([...verwendungen(d).map((n) => n.ref), ...d.filter.filter((f) => !istHat(f.op)).map((f) => f.feld)].filter(unter));
+      return [...refs].reduce((x, ref) => feldEntfernen(x, ref), d);
+    }
+    default: return d;
+  }
+}

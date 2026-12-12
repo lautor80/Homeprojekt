@@ -35,11 +35,13 @@ const ICON: Record<AblaufArt, string> = {
 type KnotenDaten = {
   k: AblaufKnoten; schmal: boolean; verbinden: boolean; liste: boolean;
   felder?: KnotenFeld[]; genutzt?: Set<string>; auf?: boolean; onAuf?: () => void; onFeld?: (f: KnotenFeld, an: boolean) => void;
+  /** nur bei entfernbaren Knoten: ✕ am gewählten Knoten (auch Entf/Rücktaste) */
+  onWeg?: () => void;
 };
 const istTabelle = (a: AblaufArt) => a === 'START' || a === 'PFAD' || a === 'HAT';
 const istZiel = (a: AblaufArt, liste: boolean) => a === 'FILTER' || a === 'GRUPPE' || a === 'WERT' || (liste && a === 'ERGEBNIS');
 function AwKnoten({ data, selected }: NodeProps<Node<KnotenDaten>>) {
-  const { k, schmal, verbinden, liste, felder, genutzt, auf, onAuf, onFeld } = data;
+  const { k, schmal, verbinden, liste, felder, genutzt, auf, onAuf, onFeld, onWeg } = data;
   // während eine Verbindung gezogen wird, nimmt der ganze Knoten sie an (nicht nur der kleine Punkt)
   const zieht = useConnection((c) => c.inProgress);
   const ziel = verbinden && istZiel(k.art, liste);
@@ -48,6 +50,10 @@ function AwKnoten({ data, selected }: NodeProps<Node<KnotenDaten>>) {
       {k.art !== 'START' && <Handle id="l" type="target" position={schmal ? Position.Top : Position.Left} isConnectable={ziel} isConnectableStart={false}
                                     className={ziel && zieht ? 'portal-aw__fluss-ziel' : undefined} />}
       {k.art !== 'START' && !schmal && <Handle id="t" type="target" position={Position.Top} isConnectable={false} />}
+      {onWeg && selected && (
+        <button type="button" className="portal-aw__fluss-weg nodrag" aria-label={`${k.titel} entfernen`} title="Entfernen (Entf)"
+                onClick={(e) => { e.stopPropagation(); onWeg(); }}>✕</button>
+      )}
       <div className="portal-aw__fluss-kopf"><Icon name={ICON[k.art]} className="portal-aw__feld-icon" />{k.kopf}</div>
       <div className="portal-aw__fluss-titel">{k.titel}</div>
       {k.chips.length > 0 && (
@@ -84,7 +90,7 @@ function AwKnoten({ data, selected }: NodeProps<Node<KnotenDaten>>) {
 }
 const TYPEN = { aw: AwKnoten };
 
-export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAendern, onWahl, onPos, onPlus, felderJe, genutzt, onFeld, onVerbinden, onWeiter }: {
+export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAendern, onWahl, onPos, onPlus, felderJe, genutzt, onFeld, onVerbinden, onWeiter, entfernbar, onEntfernen }: {
   d: Definition;
   namen: AblaufNamen;
   /** aufgeklappte Verknüpfungen (auch ohne verwendetes Feld als Knoten) */
@@ -105,22 +111,31 @@ export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAen
   onVerbinden: (von: AblaufKnoten, nach: AblaufKnoten) => void;
   /** von einer Tabelle ins Leere gezogen: verknüpfte Tabelle wählen */
   onWeiter: (von: AblaufKnoten) => void;
+  /** Knoten entfernen (✕ am gewählten Knoten, Entf/Rücktaste) – ändert die Definition, die Knoten folgen */
+  entfernbar: (k: AblaufKnoten) => boolean;
+  onEntfernen: (k: AblaufKnoten) => void;
 }) {
   const [auf, setAuf] = useState<Set<string>>(new Set());
   // Feldhaken: immer die aktuelle Funktion des Designers, ohne die Knoten bei jedem Neuzeichnen neu zu setzen
   const feldRef = useRef(onFeld);
   useEffect(() => { feldRef.current = onFeld; }, [onFeld]);
   const feldSetzen = useMemo(() => (f: KnotenFeld, an: boolean) => feldRef.current(f, an), []);
+  const wegRef = useRef(onEntfernen);
+  useEffect(() => { wegRef.current = onEntfernen; }, [onEntfernen]);
   const verbinden = darfAendern && !schmal;
   const { knoten, kanten } = useMemo(() => ablaufAus(d as Parameters<typeof ablaufAus>[0], namen, offen), [d, namen, offen]);
   const lage = useMemo(() => ablaufLage(knoten, schmal, pos), [knoten, schmal, pos]);
-  const alsNodes = () => knoten.map((k): Node<KnotenDaten> => ({
-    id: k.id, type: 'aw', position: lage[k.id], selected: k.id === gewaehlt, draggable: darfAendern && !schmal,
+  const alsNodes = () => knoten.map((k): Node<KnotenDaten> => {
+    const weg = darfAendern && entfernbar(k);
+    return {
+    id: k.id, type: 'aw', position: lage[k.id], selected: k.id === gewaehlt, draggable: darfAendern && !schmal, deletable: weg,
     data: {
+      onWeg: weg ? () => wegRef.current(k) : undefined,
       k, schmal, verbinden, liste: d.ausgabe.art === 'LISTE', felder: felderJe[k.id], genutzt, auf: auf.has(k.id), onFeld: darfAendern ? feldSetzen : undefined,
       onAuf: () => setAuf((a) => { const n = new Set(a); if (n.has(k.id)) n.delete(k.id); else n.add(k.id); return n; }),
     },
-  }));
+    };
+  });
   // gleich mit Knoten starten, damit „Einpassen“ beim ersten Zeichnen alle Knoten kennt
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<KnotenDaten>>(alsNodes());
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,7 +171,10 @@ export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAen
     <ReactFlow nodes={nodes} edges={edges} nodeTypes={TYPEN} onNodesChange={onNodesChange} onInit={(i) => { flow.current = i; }}
                onNodeClick={(_e, n) => onWahl(n.data.k)} onPaneClick={() => onWahl(null)}
                onNodeDragStop={(_e, n) => onPos(ablaufPosBereinigen({ ...pos, [n.id]: n.position }, knoten))}
-               nodesConnectable={verbinden} isValidConnection={pruefen} connectionRadius={30} deleteKeyCode={null}
+               nodesConnectable={verbinden} isValidConnection={pruefen} connectionRadius={30}
+               deleteKeyCode={darfAendern ? ['Delete', 'Backspace'] : null}
+               /* Entf/Rücktaste: nicht React Flow löschen lassen, sondern die Definition ändern – die Knoten werden daraus neu abgeleitet */
+               onBeforeDelete={async ({ nodes: weg }) => { for (const n of weg) wegRef.current(n.data.k); return false; }}
                onConnect={(c) => { const a = knotenVon(c.source); const b = knotenVon(c.target); if (a && b) onVerbinden(a, b); }}
                onConnectEnd={(e, st) => {
                  const von = knotenVon(st.fromNode?.id);
