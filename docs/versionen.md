@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 12.12.2026 | KW 50 | 145 | 13 | 8 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 12.12.2026 | KW 50 | 146 | 13 | 8 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 12.12.2026 · KW 50 · 145 Änderungen
+07.12.2026 – 12.12.2026 · KW 50 · 146 Änderungen
 
-Schwerpunkte: TC Oberthal 93 · Euroflex 2 · Vermietung 1 · Portalbasis 49
+Schwerpunkte: TC Oberthal 93 · Euroflex 2 · Vermietung 1 · Portalbasis 50
 
 **Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563)) · Meine Gutscheine (`/tco/meine-gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Gutscheine (`/tco/gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Meine Aufgaben (`/tco/meine-aufgaben`, [#568](https://github.com/lautor80/Homeprojekt/pull/568)) · Hilfe und Videos (`/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Hilfe und Neuigkeiten (`/admin/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Auswertungen (`/tco/auswertungen`, [#622](https://github.com/lautor80/Homeprojekt/pull/622)) · Cockpits (`/tco/cockpits`, [#623](https://github.com/lautor80/Homeprojekt/pull/623))
 
@@ -185,6 +185,7 @@ Schwerpunkte: TC Oberthal 93 · Euroflex 2 · Vermietung 1 · Portalbasis 49
 - 12.12.2026 [#682](https://github.com/lautor80/Homeprojekt/pull/682) Saisonale Gestaltung: zwölf Banner fürs Tennisjahr
 - 12.12.2026 [#683](https://github.com/lautor80/Homeprojekt/pull/683) PDF-Vorschau auf Handy und Tablet: Seiten mit pdf.js zeichnen
 - 12.12.2026 [#685](https://github.com/lautor80/Homeprojekt/pull/685) Hauptadministrator wird nie ersetzt, Notfallhandbuch; Livesuche in TOP-Namensfeldern (#667)
+- 12.12.2026 [#700](https://github.com/lautor80/Homeprojekt/pull/700) Konzept: Veröffentlichen aus dem Portal (Homepage, Facebook, Instagram)
 
 **Fehlerbehebung**
 
