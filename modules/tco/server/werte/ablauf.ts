@@ -1,0 +1,190 @@
+/**
+ * Ablauf-Ansicht der Auswertungen (#704): eine Auswertung (Definition) als Knoten und Kanten – wie ein Workflow-Editor.
+ * Keine eigene Engine und kein eigenes Format: Die Knoten werden immer AUS der Definition abgeleitet, jede Änderung am Knoten
+ * ändert die Definition. Gespeichert wird zusätzlich nur, wohin Knoten von Hand verschoben wurden (`definition.ablauf.pos`).
+ *
+ *   Tabellen (Start, „gehört zu“, „hat viele“) → Filter → Gruppieren → Werte → Ergebnis
+ *   (Spalten: Tabellen | Filter über Gruppe | Werte | Ergebnis)
+ *
+ * Gestrichelte Kanten zeigen, aus welcher verknüpften Tabelle ein Feld in Filter, Gruppe oder Wert fließt.
+ * Ohne Abhängigkeiten (Web und Tests nutzen dieselbe Logik).
+ */
+import type { Definition } from './modell.js';
+
+export type AblaufArt = 'START' | 'PFAD' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNET' | 'ERGEBNIS';
+export interface AblaufKnoten {
+  id: string;
+  art: AblaufArt;
+  /** kleine Kopfzeile, z. B. „gehört zu“ */
+  kopf: string;
+  titel: string;
+  /** verwendete Felder bzw. Einstellungen als Chips */
+  chips: string[];
+  /** Spalte (links → rechts) und Zeile der automatischen Anordnung */
+  spalte: number;
+  zeile: number;
+  /** Pfad der Verknüpfung (PFAD), Tabelle „hat viele“ (HAT) oder Id der Kennzahl (WERT/BERECHNET) */
+  bezug?: string;
+}
+/** senkrecht: beide Knoten in derselben Spalte – Kante von unten nach oben statt von rechts nach links */
+export interface AblaufKante { id: string; von: string; nach: string; gestrichelt?: boolean; text?: string; senkrecht?: boolean }
+export interface AblaufNamen {
+  /** Name der Datenquelle */
+  quelle: string;
+  /** Name der Tabelle am Ende eines Pfads, z. B. „Mitglieder“ */
+  pfad: (p: string) => string;
+  /** Text eines Feldbezugs (nur der Feldname, ohne Pfad) */
+  feld: (ref: string) => string;
+  /** Name einer Tabelle „hat viele“ (tabelle.spalte) */
+  kind: (ueber: string) => string;
+}
+
+export const ABLAUF_START = 'start';
+export const ABLAUF_FILTER = 'filter';
+export const ABLAUF_GRUPPE = 'gruppe';
+export const ABLAUF_ERGEBNIS = 'ergebnis';
+export const pfadKnoten = (p: string) => `pfad:${p}`;
+export const hatKnoten = (ueber: string) => `hat:${ueber}`;
+export const wertKnoten = (id: string) => `wert:${id}`;
+
+const ZEITRAUM: Record<Definition['zeitraum']['art'], string> = { ALLE: 'gesamter Bestand', JAHR: 'Jahr', LETZTE12: 'letzte 12 Monate', STICHTAG: 'Stichtag' };
+const EINHEIT: Record<Definition['gruppierung']['einheit'], string> = { MONAT: 'Monat', QUARTAL: 'Quartal', JAHR: 'Jahr' };
+const AUSGABE: Record<Definition['ausgabe']['art'], string> = { KACHEL: 'Kachel', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle' };
+const DIAGRAMM: Record<Definition['ausgabe']['diagramm'], string> = { LINIE: 'Linie', SAEULEN: 'Säulen', KOMBI: 'Kombi' };
+const FUNKTION: Record<string, string> = { ANZAHL: 'Anzahl', SUMME: 'Summe', MITTEL: 'Mittelwert', MIN: 'Minimum', MAX: 'Maximum', EINDEUTIG: 'eindeutig', VERBLEIB: 'Verbleib' };
+
+/** Pfad eines Feldbezugs („adrnr.geschlecht“ → „adrnr“, „name“ → „“) */
+export const pfadVonRef = (ref: string | null | undefined) => (ref ?? '').split('.').slice(0, -1).join('.');
+const istHat = (op: string) => op === 'HAT' || op === 'HAT_NICHT';
+
+/** Wer verwendet welches Feld (Knoten-Id, Feldbezug) – Basis für Chips und gestrichelte Kanten */
+function verwendungen(d: Definition): { knoten: string; ref: string }[] {
+  const out: { knoten: string; ref: string }[] = [];
+  const dazu = (knoten: string, ref: string | null | undefined) => { if (ref) out.push({ knoten, ref }); };
+  dazu(ABLAUF_FILTER, d.zeitraum.art !== 'ALLE' ? d.zeitraum.feld : null);
+  dazu(ABLAUF_FILTER, d.zeitraum.art === 'STICHTAG' ? d.zeitraum.bisFeld : null);
+  for (const f of d.filter) if (!istHat(f.op)) dazu(ABLAUF_FILTER, f.feld);
+  dazu(ABLAUF_GRUPPE, d.gruppierung.art !== 'KEINE' ? d.gruppierung.feld : null);
+  for (const k of d.kennzahlen) {
+    if (k.ueber) continue; // Felder „hat viele“ gehören zur Tabelle „hat viele“
+    dazu(wertKnoten(k.id), k.feld);
+    for (const f of k.filter) if (!istHat(f.op)) dazu(wertKnoten(k.id), f.feld);
+  }
+  return out;
+}
+
+/**
+ * Knoten und Kanten einer Definition. `offen` = zusätzlich aufgeklappte Verknüpfungen (z. B. im Datenbaum oder über „+“ angelegt),
+ * die noch kein Feld verwenden – sie erscheinen als Tabellen-Knoten ohne Chips.
+ */
+export function ablaufAus(d: Definition, namen: AblaufNamen, offen: Iterable<string> = []): { knoten: AblaufKnoten[]; kanten: AblaufKante[] } {
+  const knoten: AblaufKnoten[] = [];
+  const kanten: AblaufKante[] = [];
+  const kante = (von: string, nach: string, extra: Partial<AblaufKante> = {}) => kanten.push({ id: `${von}>${nach}`, von, nach, ...extra });
+  const nutz = verwendungen(d);
+
+  // ---- Tabellen: Start, Pfade (Baum), „hat viele“
+  const chipsAm = (pfad: string) => [...new Set(nutz.filter((n) => pfadVonRef(n.ref) === pfad).map((n) => namen.feld(n.ref)))];
+  knoten.push({ id: ABLAUF_START, art: 'START', kopf: 'Start · Tabelle', titel: namen.quelle, chips: chipsAm(''), spalte: 0, zeile: 0 });
+  const pfade = new Set<string>();
+  for (const p of [...nutz.map((n) => pfadVonRef(n.ref)), ...offen]) {
+    const t = p.split('.').filter(Boolean);
+    for (let i = 1; i <= t.length; i++) pfade.add(t.slice(0, i).join('.'));
+  }
+  // Baum-Reihenfolge: Eltern vor Kindern, Geschwister alphabetisch
+  const sortiert = [...pfade].sort((a, b) => a.localeCompare(b));
+  let zeile = 1;
+  for (const p of sortiert) {
+    const eltern = p.split('.').slice(0, -1).join('.');
+    knoten.push({ id: pfadKnoten(p), art: 'PFAD', kopf: `gehört zu${eltern ? ` (über ${namen.pfad(eltern)})` : ''}`, titel: namen.pfad(p), chips: chipsAm(p), spalte: 0, zeile: zeile++, bezug: p });
+    kante(eltern ? pfadKnoten(eltern) : ABLAUF_START, pfadKnoten(p));
+  }
+  const kinder = new Map<string, string[]>();
+  const kindDazu = (ueber: string, chip: string) => kinder.set(ueber, [...new Set([...(kinder.get(ueber) ?? []), chip].filter(Boolean))]);
+  for (const k of d.kennzahlen) if (k.ueber) kindDazu(k.ueber, k.feld ? namen.feld(k.feld) : '');
+  for (const f of d.filter) if (istHat(f.op)) kindDazu(f.feld, '');
+  for (const [ueber, chips] of kinder) {
+    knoten.push({ id: hatKnoten(ueber), art: 'HAT', kopf: 'hat viele (zusammengefasst)', titel: namen.kind(ueber), chips, spalte: 0, zeile: zeile++, bezug: ueber });
+    kante(ABLAUF_START, hatKnoten(ueber), { gestrichelt: true });
+  }
+
+  // ---- Filter, Gruppe
+  const filterChips = [
+    d.zeitraum.art === 'ALLE' ? 'gesamter Bestand' : `${ZEITRAUM[d.zeitraum.art]}${d.zeitraum.feld ? ` · ${namen.feld(d.zeitraum.feld)}` : ''}`,
+    ...d.filter.map((f) => (istHat(f.op) ? `${f.op === 'HAT' ? 'hat' : 'hat kein'} ${namen.kind(f.feld)}` : namen.feld(f.feld))),
+  ];
+  knoten.push({ id: ABLAUF_FILTER, art: 'FILTER', kopf: 'Filter und Zeitraum', titel: d.filter.length ? `${d.filter.length} Filter` : 'ohne Filter', chips: filterChips, spalte: 1, zeile: 0 });
+  const g = d.gruppierung;
+  knoten.push({
+    id: ABLAUF_GRUPPE, art: 'GRUPPE', kopf: 'Gruppieren', spalte: 1, zeile: 1,
+    titel: g.art === 'KEINE' ? 'ohne Gruppe' : g.art === 'ZEIT' ? `je ${EINHEIT[g.einheit]}` : `nach ${g.feld ? namen.feld(g.feld) : '…'}`,
+    chips: g.art === 'ZEIT' && g.feld ? [namen.feld(g.feld)] : [],
+  });
+  kante(ABLAUF_START, ABLAUF_FILTER);
+  kante(ABLAUF_FILTER, ABLAUF_GRUPPE);
+
+  // ---- Werte
+  d.kennzahlen.forEach((k, i) => {
+    const wie = k.ueber ? `${FUNKTION[k.innen ?? 'ANZAHL']} je Zeile, ${FUNKTION[k.funktion]}` : FUNKTION[k.funktion];
+    knoten.push({
+      id: wertKnoten(k.id), art: 'WERT', kopf: `Wert · ${wie}`, titel: k.name, spalte: 2, zeile: i, bezug: k.id,
+      chips: [...(k.feld && !k.ueber ? [namen.feld(k.feld)] : []), ...(k.filter.length ? [`${k.filter.length} eigene Filter`] : [])],
+    });
+    kante(ABLAUF_GRUPPE, wertKnoten(k.id));
+    if (k.ueber) kante(hatKnoten(k.ueber), wertKnoten(k.id), { gestrichelt: true });
+    kante(wertKnoten(k.id), ABLAUF_ERGEBNIS);
+  });
+  d.berechnet.forEach((b, i) => {
+    knoten.push({ id: wertKnoten(b.id), art: 'BERECHNET', kopf: 'Berechnung', titel: b.name, chips: [b.formel.length > 28 ? `${b.formel.slice(0, 27)}…` : b.formel].filter(Boolean), spalte: 2, zeile: d.kennzahlen.length + i, bezug: b.id });
+    kante(ABLAUF_GRUPPE, wertKnoten(b.id));
+    kante(wertKnoten(b.id), ABLAUF_ERGEBNIS);
+  });
+
+  // ---- Ergebnis
+  const a = d.ausgabe;
+  const werte = d.kennzahlen.length + d.berechnet.length;
+  knoten.push({
+    id: ABLAUF_ERGEBNIS, art: 'ERGEBNIS', kopf: 'Ergebnis', titel: a.art === 'DIAGRAMM' ? `Diagramm · ${DIAGRAMM[a.diagramm]}` : AUSGABE[a.art],
+    chips: [d.einzeln ? 'Einzelwerte' : '', a.art === 'TABELLE' && a.summe ? 'Gesamtzeile' : ''].filter(Boolean),
+    spalte: 3, zeile: Math.max(0, (werte - 1) / 2),
+  });
+
+  // ---- Felder aus verknüpften Tabellen → Filter/Gruppe/Wert (gestrichelt, je Paar einmal)
+  const gesehen = new Set<string>();
+  for (const n of nutz) {
+    const p = pfadVonRef(n.ref);
+    if (!p || gesehen.has(`${p}>${n.knoten}`)) continue;
+    gesehen.add(`${p}>${n.knoten}`);
+    kante(pfadKnoten(p), n.knoten, { gestrichelt: true, id: `feld:${p}>${n.knoten}` });
+  }
+  const spalte = new Map(knoten.map((k) => [k.id, k.spalte]));
+  for (const e of kanten) if (spalte.get(e.von) === spalte.get(e.nach)) e.senkrecht = true;
+  return { knoten, kanten };
+}
+
+/** Abstände der automatischen Anordnung */
+export const ABLAUF_B = 200;
+export const ABLAUF_H = 96;
+const ABST_X = 56;
+const ABST_Y = 22;
+
+/**
+ * Lage aller Knoten: von Hand verschobene aus `pos`, die übrigen nach Spalte/Zeile (breit) bzw. untereinander (schmal, Handy).
+ * Schmal ignoriert gespeicherte Lagen – die sind für die breite Leinwand gesetzt.
+ */
+export function ablaufLage(knoten: AblaufKnoten[], schmal: boolean, pos: Record<string, { x: number; y: number }> = {}): Record<string, { x: number; y: number }> {
+  const out: Record<string, { x: number; y: number }> = {};
+  if (schmal) {
+    const reihe = [...knoten].sort((a, b) => a.spalte - b.spalte || a.zeile - b.zeile);
+    reihe.forEach((k, i) => { out[k.id] = { x: k.art === 'PFAD' || k.art === 'HAT' ? 24 : 0, y: 56 + i * (ABLAUF_H + ABST_Y) }; }); // oben Platz für die Leiste „Schritt“
+    return out;
+  }
+  for (const k of knoten) out[k.id] = pos[k.id] ?? { x: k.spalte * (ABLAUF_B + ABST_X), y: k.zeile * (ABLAUF_H + ABST_Y) };
+  return out;
+}
+
+/** Nur Lagen von Knoten, die es noch gibt (entfernte Werte/Pfade fallen weg), gerundet */
+export function ablaufPosBereinigen(pos: Record<string, { x: number; y: number }>, knoten: AblaufKnoten[]): Record<string, { x: number; y: number }> {
+  const ids = new Set(knoten.map((k) => k.id));
+  return Object.fromEntries(Object.entries(pos).filter(([id]) => ids.has(id)).map(([id, p]) => [id, { x: Math.round(p.x), y: Math.round(p.y) }]));
+}

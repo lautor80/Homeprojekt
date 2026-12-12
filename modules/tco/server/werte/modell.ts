@@ -88,7 +88,12 @@ export interface Definition {
    * bestehende Cockpits und Folien nicht plötzlich Einzelwerte zeigen.
    */
   einzeln?: boolean;
+  /** Ablauf-Ansicht (#704): nur Anzeige – von Hand verschobene Knoten; rechnet nicht mit */
+  ablauf?: AblaufAnzeige;
 }
+
+/** Ablauf-Ansicht (#704): Lage der Knoten auf der Leinwand (Knoten-Id → Punkt); fehlende Knoten legt das Portal selbst */
+export interface AblaufAnzeige { pos?: Record<string, { x: number; y: number }> }
 
 // ---------------------------------------------------------------- Datenquellen
 

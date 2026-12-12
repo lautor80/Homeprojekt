@@ -66,6 +66,10 @@ export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.
     ampel: z.array(z.object({ kennzahl: z.string().max(5), gut: z.coerce.number(), schlecht: z.coerce.number() })).max(24).default([]),
   }).default({}),
   einzeln: z.boolean().optional(),
+  ablauf: z.object({
+    pos: z.record(z.string().max(80).regex(/^[a-z0-9_:.-]+$/i), z.object({ x: z.number().finite().min(-1e5).max(1e5), y: z.number().finite().min(-1e5).max(1e5) }))
+      .refine((r) => Object.keys(r).length <= 80, 'Zu viele Knoten').optional(),
+  }).optional(),
 }) as unknown as z.ZodType<Definition, z.ZodTypeDef, unknown>;
 
 export const definitionKopf = z.object({

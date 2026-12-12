@@ -86,3 +86,36 @@
 .portal-aw__felder--ast { max-height: none; padding-left: 1.25rem; }
 /* Datenmodelle (#656, Stufe 4) */
 .portal-aw__modelle { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.25rem 0; }
+
+/* Ablauf-Ansicht (#704): Leinwand (React Flow) links, Einstellungen des gewählten Knotens und Vorschau rechts */
+.portal-aw__ansicht { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }
+.portal-aw__ablauf { display: grid; grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 1024px) { .portal-aw__ablauf { grid-template-columns: minmax(0, 1fr); } }
+.portal-aw__leinwand { height: calc(100vh - 300px); min-height: 26rem; border-radius: 0.75rem; overflow: hidden;
+  border: 1px solid var(--sapList_BorderColor); background: var(--sapGroup_ContentBackground);
+  --xy-background-color: var(--sapGroup_ContentBackground); --xy-background-pattern-dots-color-default: var(--sapList_BorderColor);
+  --xy-edge-stroke-default: var(--sapContent_LabelColor); --xy-edge-stroke-width-default: 1.5;
+  --xy-controls-button-background-color-default: var(--sapButton_Background); --xy-controls-button-color-default: var(--sapButton_TextColor);
+  --xy-controls-button-background-color-hover-default: var(--sapButton_Hover_Background); --xy-controls-button-border-color-default: var(--sapButton_BorderColor); }
+@media (max-width: 1024px) { .portal-aw__leinwand { height: 30rem; } }
+.portal-aw__leinwand .react-flow__edge.portal-aw__fluss-kante--feld path { stroke-dasharray: 5 4; opacity: 0.7; }
+.portal-aw__leinwand .react-flow__handle { width: 4px; height: 4px; min-width: 0; min-height: 0; background: transparent; border: none; }
+.portal-aw__fluss-leiste { display: flex; gap: 0.5rem; }
+.portal-aw__ablauf-detail { position: sticky; top: 0.5rem; }
+@media (max-width: 1024px) { .portal-aw__ablauf-detail { position: static; } }
+
+.portal-aw__fluss-knoten { box-sizing: border-box; padding: 0.5rem 0.625rem; border-radius: 0.625rem; cursor: pointer;
+  background: var(--sapTile_Background, var(--sapList_Background)); color: var(--sapTextColor);
+  box-shadow: var(--sapContent_Shadow0); border: 1px solid var(--sapTile_BorderColor, var(--sapList_BorderColor));
+  border-left: 5px solid var(--aw-fluss-farbe, var(--sapNeutralBorderColor)); font-size: var(--sapFontSize); }
+.portal-aw__fluss-knoten--an { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 2px; }
+.portal-aw__fluss-knoten--start, .portal-aw__fluss-knoten--pfad, .portal-aw__fluss-knoten--hat { --aw-fluss-farbe: var(--sapInformativeColor); }
+.portal-aw__fluss-knoten--filter { --aw-fluss-farbe: var(--sapCriticalColor); }
+.portal-aw__fluss-knoten--gruppe { --aw-fluss-farbe: var(--sapIndicationColor_7, var(--sapChart_OrderedColor_5)); }
+.portal-aw__fluss-knoten--wert, .portal-aw__fluss-knoten--berechnet { --aw-fluss-farbe: var(--sapPositiveColor); }
+.portal-aw__fluss-knoten--ergebnis { --aw-fluss-farbe: var(--sapBrandColor); }
+.portal-aw__fluss-kopf { display: flex; align-items: center; gap: 0.25rem; color: var(--sapContent_LabelColor); font-size: 0.75rem; }
+.portal-aw__fluss-titel { font-weight: bold; margin-top: 0.125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.portal-aw__fluss-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.375rem; }
+.portal-aw__fluss-chip { padding: 0 0.375rem; border-radius: 0.625rem; line-height: 1.25rem; background: var(--sapNeutralBackgroundColor, var(--sapList_Hover_Background));
+  font-size: 0.75rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -37,6 +37,8 @@ export interface Definition {
   };
   /** Einzelwerte ohne Mindestgruppe – nur für Betrachter mit tco.werte:einzeln (#656) */
   einzeln?: boolean;
+  /** Ablauf-Ansicht (#704): Lage verschobener Knoten, rechnet nicht mit */
+  ablauf?: { pos?: Record<string, { x: number; y: number }> };
 }
 
 export interface DefListe {

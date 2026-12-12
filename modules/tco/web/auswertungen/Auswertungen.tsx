@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Datenbaum, type Kind } from './Datenbaum';
 import { Datenmodelle, type Datenmodell } from './Datenmodelle';
 import {
@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { Section } from '@core/components/Section';
 import { useBreite } from '@core/components/useBreite';
+import { BREITE, useKlein } from '@core/geraet';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
 import { KpiTile } from '../dashboard/KpiTile';
@@ -21,7 +22,7 @@ import { BK, PALETTE, type BkDefinition, type BkReihe, type DiagrammListe, type 
 import { FARB_NAME } from '../baukasten/typen';
 import { BK_ZEITRAEUME, JAHRE_ZEITRAEUME, jahreVon, rasterVorschlag, ZEITRAUM_TEXT, type BkZeitraum, type Raster } from '../../server/baukasten/modell';
 import {
-  alleFelder, EW, FUNKTION_TEXT, pfadeVon, type FeldMitRef, OPERATOR_TEXT, TYP_ICON,
+  alleFelder, EW, FUNKTION_TEXT, pfadeVon, quelleAmPfad, type FeldMitRef, OPERATOR_TEXT, TYP_ICON,
   type DefListe, type Definition, type Feld, type Filter, type Funktion, type QuelleInfo, type Vorschau,
 } from '../werte/typen';
 import {
@@ -29,6 +30,8 @@ import {
   kennzahlEntfernen, naechsteId, stilVon, type Ablage, type Darstellung, type DesignerFeld, type Extras, type Stil,
 } from '../../server/werte/designer';
 import { FeldWahl, FilterListe } from './felder';
+import { ablaufAus, ABLAUF_FILTER, ABLAUF_GRUPPE, ABLAUF_START, wertKnoten, type AblaufKnoten, type AblaufNamen } from '../../server/werte/ablauf';
+import type { PlusArt } from './Ablauf';
 import '../dashboard/dashboard.css';
 import '../vorstand/vorstand.css';
 import '../werte/werte.css';
@@ -62,6 +65,11 @@ const kurz = (s: string, n = 28) => (s.length > n ? `${s.slice(0, n - 1)}…` : 
 /** Daten beim Ziehen eines Felds bzw. einer Reihe */
 type Zug = { feld: DesignerFeld | null } | { reihe: string };
 const ZUG = 'application/x-portal-auswertung';
+/** Ablauf-Ansicht (#704): Leinwand mit React Flow erst laden, wenn sie gebraucht wird */
+const Ablauf = lazy(() => import('./Ablauf'));
+type Ansicht = 'FORMULAR' | 'ABLAUF';
+const ANSICHT_KEY = 'portal.auswertungen.ansicht';
+type AblaufDefinition = Parameters<typeof ablaufAus>[0];
 
 // ---------------------------------------------------------------- Pille mit Einstellungen (Popover)
 function Pille({ id, text, art, farbe, offen, onOeffnen, onSchliessen, onWeg, titel, children }: {
@@ -151,6 +159,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const [loeschen, setLoeschen] = useState(false);
   const [pop, setPop] = useState<string | null>(null);
   const [tabelle, setTabelle] = useState(false);
+  const [pos, setPos] = useState<Record<string, { x: number; y: number }>>({});
   const lauf = useRef(0);
   const [vRef, vBreite] = useBreite();
 
@@ -173,7 +182,9 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
         }
         if (basis) {
           const r = await api.get<{ name: string; beschreibung: string | null; definition: Definition }>(`${EW}/definitionen/${basis}`);
-          setName(r.name); setBeschreibung(r.beschreibung ?? ''); setD(r.definition); setEwId(basis);
+          // Lage der Knoten (Ablauf-Ansicht) getrennt halten – sie rechnet nicht mit und soll die Vorschau nicht neu auslösen
+          const { ablauf, ...def } = r.definition;
+          setName(r.name); setBeschreibung(r.beschreibung ?? ''); setD(def); setPos(ablauf?.pos ?? {}); setEwId(basis);
         }
       } catch (e) { setError((e as Error).message); }
       setGeladen(true);
@@ -218,6 +229,22 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     return n;
   });
   const fragen = useMemo(() => (q ? haeufigeFragen(q) : []), [q]);
+  // Ablauf-Ansicht (#704): dieselbe Auswertung als Knoten; Lage verschobener Knoten getrennt von der Definition
+  const schmal = useKlein(BREITE.klein);
+  const [ansicht, setAnsicht] = useState<Ansicht>(() => (localStorage.getItem(ANSICHT_KEY) === 'ABLAUF' ? 'ABLAUF' : 'FORMULAR'));
+  const [wahl, setWahl] = useState<string | null>(null);
+  const ablaufNamen = useMemo<AblaufNamen>(() => ({
+    quelle: q?.name ?? d?.quelle ?? '',
+    pfad: (p) => quelleAmPfad(quellen, q, p)?.name ?? p,
+    feld: (ref) => {
+      const f = felder.find((x) => x.ref === ref);
+      if (f) return f.text.includes(' › ') ? f.text.slice(f.text.lastIndexOf(' › ') + 3) : f.text;
+      for (const k of q?.kinder ?? []) { const kf = k.felder.find((x) => x.name === ref); if (kf) return kf.text; }
+      return ref;
+    },
+    kind: (u) => q?.kinder?.find((k) => `${k.tabelle}.${k.feld}` === u)?.name ?? u,
+  }), [q, quellen, felder, d?.quelle]);
+  const ablaufKnoten = useMemo(() => (d ? ablaufAus(d as AblaufDefinition, ablaufNamen, offenAlle).knoten : []), [d, ablaufNamen, offenAlle]);
 
   if (error && !geladen) return <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>;
   if (!geladen || (!d && !extras)) return <BusyIndicator active />;
@@ -307,7 +334,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     try {
       let ew = ewId;
       if (d) {
-        const body = { name: name.trim(), beschreibung: beschreibung.trim() || null, definition: d };
+        const body = { name: name.trim(), beschreibung: beschreibung.trim() || null, definition: Object.keys(pos).length ? { ...d, ablauf: { pos } } : d };
         const r = ew ? await api.put<{ id: number; text: string }>(`${EW}/definitionen/${ew}`, body) : await api.post<{ id: number; text: string }>(`${EW}/definitionen`, body);
         ew = r.id; setEwId(r.id);
       }
@@ -338,35 +365,52 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const hoehe = breite < 520 ? 280 : 360;
   const bereiche = [...new Set(reihen.map((r) => r.bereich))];
 
-  return (
-    <AppPage title={name || (ewId || edId ? 'Auswertung' : 'Neue Auswertung')} subtitle={q ? `Datenquelle: ${q.name}` : extras ? 'Reihen aus mehreren Quellen' : undefined}
-             actions={<Button design="Transparent" icon="nav-back" onClick={() => onZurueck(geaendert || !!ewId || !!edId)}>Zur Liste</Button>}
-             footer={<FussLeiste endContent={<>
-               {schluessel && <ZurFolie schluessel={schluessel} titel={name || 'Auswertung'} quelle="Auswertungen" text="Auf Folie" disabled={geaendert}
-                                        typ={!edId && d?.ausgabe.art === 'KACHEL' ? 'KENNZAHL' : !edId && d?.ausgabe.art === 'TABELLE' ? 'TABELLE' : undefined} />}
-               {darfSichern && <Button design="Emphasized" icon="save" disabled={!name.trim() || !geaendert} onClick={sichern}>Sichern</Button>}
-               {darfSichern && (ewId || edId) && <Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Löschen</Button>}
-             </>} />}>
-      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
-      {!an('tco.werte.praesentation') && (
-        <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
-          „Eigene Werte in Präsentationen und Folien“ ist abgeschaltet – gesicherte Auswertungen erscheinen nicht im Katalog der Präsentationen.
-        </MessageStrip>
-      )}
-      <div className="portal-ew__kopf">
-        <div><Label required>Name</Label><Input style={{ width: '100%' }} value={name} maxlength={120} readonly={!darfSichern} placeholder="z. B. Mitglieder je Monat"
-                                                onInput={(e) => { setName(e.target.value); setGeaendert(true); }} /></div>
-        <div><Label>Beschreibung</Label><Input style={{ width: '100%' }} value={beschreibung} maxlength={1000} readonly={!darfSichern || !d}
-                                              onInput={(e) => { setBeschreibung(e.target.value); setGeaendert(true); }} /></div>
-        <div><Label>Jahr der Vorschau</Label>
-          <Select style={{ width: '100%' }} onChange={(e) => setJahr(Number((e.detail.selectedOption as HTMLElement).dataset.j))}>
-            {JAHRE.map((j) => <Option key={j} data-j={j} selected={j === jahr}>{String(j)}</Option>)}
-          </Select>
-        </div>
-      </div>
+  // ---------------------------------------------------------------- Ablauf-Ansicht (#704)
+  const ansichtSetzen = (a: Ansicht) => { setAnsicht(a); localStorage.setItem(ANSICHT_KEY, a); setWahl(null); setPop(null); };
+  const popSpaeter = (p: string) => setTimeout(() => setPop(p), 60);
+  const knotenWaehlen = (k: AblaufKnoten | null) => {
+    setWahl(k?.id ?? null);
+    setPop(null);
+    if (!k || !d) return;
+    if (k.art === 'PFAD' && k.bezug) setOffen((o) => new Set([...o, k.bezug!]));
+    if (k.art === 'WERT' && k.bezug) popSpaeter(k.bezug);
+    if (k.art === 'BERECHNET' && k.bezug) popSpaeter(`b-${k.bezug}`);
+    if (k.art === 'GRUPPE' && d.gruppierung.art !== 'KEINE') popSpaeter('g');
+  };
+  /** „Schritt“: nur, was an dieser Stelle Sinn ergibt – Verknüpfungen über den Datenbaum (keine freien Joins) */
+  const plus = (art: PlusArt) => {
+    if (!d) return;
+    if (art === 'GEHOERT' || art === 'HAT') {
+      setWahl(ABLAUF_START);
+      toast(art === 'GEHOERT' ? 'Rechts im Datenbaum eine Verknüpfung (🔗) aufklappen und ein Feld anklicken.' : 'Rechts im Datenbaum unter „hat viele“ einen Wert oder „Nur mit Einträgen“ anlegen.', 5000);
+      return;
+    }
+    if (art === 'GRUPPE') {
+      setWahl(ABLAUF_GRUPPE);
+      if (d.gruppierung.art === 'KEINE') toast('Ein Datum oder Merkmal auf „Gruppen“ ziehen – oder im Start-Knoten anklicken.', 5000); else popSpaeter('g');
+      return;
+    }
+    if (art === 'FILTER') {
+      if (!felder.length) return;
+      aendern({ ...d, filter: [...d.filter, { feld: felder[0].ref, op: '=', wert: '' }] });
+      setWahl(ABLAUF_FILTER); popSpaeter(`f-${d.filter.length}`);
+      return;
+    }
+    if (art === 'WERT') {
+      if (d.kennzahlen.length >= 12) { toast('Höchstens 12 Kennzahlen.'); return; }
+      const id = naechsteId('k', d.kennzahlen);
+      aendern({ ...d, kennzahlen: [...d.kennzahlen, { id, name: `Anzahl ${d.kennzahlen.length + 1}`, funktion: 'ANZAHL', feld: null, filter: [], einheit: '', stellen: 0 }] });
+      setWahl(wertKnoten(id)); popSpaeter(id);
+      return;
+    }
+    if (d.berechnet.length >= 12) { toast('Höchstens 12 Berechnungen.'); return; }
+    const id = naechsteId('b', d.berechnet);
+    aendern({ ...d, berechnet: [...d.berechnet, { id, name: `Berechnung ${d.berechnet.length + 1}`, formel: [...d.kennzahlen, ...d.berechnet].map((x) => x.id).slice(0, 2).join(' / '), einheit: '', stellen: 1 }] });
+    setWahl(wertKnoten(id)); popSpaeter(`b-${id}`);
+  };
 
-      <div className="portal-aw__raster">
-        {/* ---------------------------------------------------------------- links: Daten */}
+  // Teile des Designers: im Formular drei Spalten, in der Ablauf-Ansicht (#704) neben der Leinwand je nach gewähltem Knoten
+  const datenTeil = (
         <Section title="Daten" className="portal-ew__spalte portal-aw__daten">
           {quellen.length > 0 && (
             <Select style={{ width: '100%' }} accessibleName="Datenquelle" disabled={!darfEw}
@@ -417,9 +461,9 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
             </details>
           )}
         </Section>
-
-        {/* ---------------------------------------------------------------- Mitte: Ablagen und Vorschau */}
-        <div className="portal-ew__spalte">
+  );
+  const fragenTeil = (
+    <>
           {fragen.length > 0 && (
             <div className="portal-aw__fragen" aria-label="Häufige Fragen">
               <span className="portal-muted portal-small">Häufige Fragen:</span>
@@ -432,7 +476,10 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
               ))}
             </div>
           )}
-          <Section title="Auswertung" status={rechnet ? <BusyIndicator active size="S" /> : undefined}>
+    </>
+  );
+  const ablagenTeil = (
+    <>
             {d && (
               <Ablage titel="Gruppen" leer="Datum oder Merkmal hierher – ohne Gruppe entsteht eine Kachel" onDrop={(z) => ablegen(z, 'GRUPPE')}>
                 {d.gruppierung.art !== 'KEINE' && (
@@ -600,7 +647,9 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                 ))}
               </Ablage>
             )}
-
+    </>
+  );
+  const vorschauTeil = (
             <div className="portal-ew__vorschau" ref={vRef}>
               {vFehler && <MessageStrip design="Critical" hideCloseButton>{vFehler}</MessageStrip>}
               {ewV?.ergebnis.hinweise.map((h) => <MessageStrip key={h} design="Information" hideCloseButton className="portal-ew__hinweis">{h}</MessageStrip>)}
@@ -622,10 +671,8 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                 )}
               </div>
             </div>
-          </Section>
-        </div>
-
-        {/* ---------------------------------------------------------------- rechts: Darstellung */}
+  );
+  const darstellungTeil = (
         <Section title="Darstellung" className="portal-ew__spalte portal-aw__darstellung">
           {d && (
             <div className="portal-aw__arten" role="radiogroup" aria-label="Darstellung">
@@ -729,7 +776,79 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
             Eine Auswertung ist Kachel, Diagramm oder Tabelle und steht nach dem Sichern in Folien und Sammelkorb – berechnet mit den Rechten der Betrachter.
           </Text>
         </Section>
+  );
+  const rechnetStatus = rechnet ? <BusyIndicator active size="S" /> : undefined;
+  const wahlArt = ablaufKnoten.find((k) => k.id === wahl)?.art ?? null;
+  return (
+    <AppPage title={name || (ewId || edId ? 'Auswertung' : 'Neue Auswertung')} subtitle={q ? `Datenquelle: ${q.name}` : extras ? 'Reihen aus mehreren Quellen' : undefined}
+             actions={<Button design="Transparent" icon="nav-back" onClick={() => onZurueck(geaendert || !!ewId || !!edId)}>Zur Liste</Button>}
+             footer={<FussLeiste endContent={<>
+               {schluessel && <ZurFolie schluessel={schluessel} titel={name || 'Auswertung'} quelle="Auswertungen" text="Auf Folie" disabled={geaendert}
+                                        typ={!edId && d?.ausgabe.art === 'KACHEL' ? 'KENNZAHL' : !edId && d?.ausgabe.art === 'TABELLE' ? 'TABELLE' : undefined} />}
+               {darfSichern && <Button design="Emphasized" icon="save" disabled={!name.trim() || !geaendert} onClick={sichern}>Sichern</Button>}
+               {darfSichern && (ewId || edId) && <Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Löschen</Button>}
+             </>} />}>
+      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      {!an('tco.werte.praesentation') && (
+        <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+          „Eigene Werte in Präsentationen und Folien“ ist abgeschaltet – gesicherte Auswertungen erscheinen nicht im Katalog der Präsentationen.
+        </MessageStrip>
+      )}
+      <div className="portal-ew__kopf">
+        <div><Label required>Name</Label><Input style={{ width: '100%' }} value={name} maxlength={120} readonly={!darfSichern} placeholder="z. B. Mitglieder je Monat"
+                                                onInput={(e) => { setName(e.target.value); setGeaendert(true); }} /></div>
+        <div><Label>Beschreibung</Label><Input style={{ width: '100%' }} value={beschreibung} maxlength={1000} readonly={!darfSichern || !d}
+                                              onInput={(e) => { setBeschreibung(e.target.value); setGeaendert(true); }} /></div>
+        <div><Label>Jahr der Vorschau</Label>
+          <Select style={{ width: '100%' }} onChange={(e) => setJahr(Number((e.detail.selectedOption as HTMLElement).dataset.j))}>
+            {JAHRE.map((j) => <Option key={j} data-j={j} selected={j === jahr}>{String(j)}</Option>)}
+          </Select>
+        </div>
       </div>
+
+      {d && (
+        <div className="portal-aw__ansicht">
+          <SegmentedButton accessibleName="Ansicht" onSelectionChange={(e) => ansichtSetzen((e.detail.selectedItems[0] as HTMLElement).dataset.a as Ansicht)}>
+            <SegmentedButtonItem data-a="FORMULAR" icon="form" selected={ansicht === 'FORMULAR'}>Formular</SegmentedButtonItem>
+            <SegmentedButtonItem data-a="ABLAUF" icon="org-chart" selected={ansicht === 'ABLAUF'}>Ablauf</SegmentedButtonItem>
+          </SegmentedButton>
+          {ansicht === 'ABLAUF' && <Text className="portal-muted portal-small">Knoten anklicken zum Einstellen und frei verschieben; „Schritt“ fügt hinzu, was an dieser Stelle passt.</Text>}
+        </div>
+      )}
+      {ansicht === 'ABLAUF' && d ? (
+        <div className="portal-aw__ablauf">
+          <div className="portal-aw__leinwand" style={schmal ? { height: `${Math.max(420, ablaufKnoten.length * 118 + 100)}px` } : undefined}>
+            <Suspense fallback={<BusyIndicator active />}>
+              <Ablauf d={d} namen={ablaufNamen} offen={offenAlle} pos={pos} gewaehlt={wahl} schmal={schmal} darfAendern={darfEw}
+                      onWahl={knotenWaehlen} onPos={(p) => { setPos(p); setGeaendert(true); }} onPlus={plus} />
+            </Suspense>
+          </div>
+          <div className="portal-ew__spalte portal-aw__ablauf-detail">
+            {wahlArt === 'START' || wahlArt === 'PFAD' || wahlArt === 'HAT' ? datenTeil
+              : wahlArt === 'ERGEBNIS' ? darstellungTeil
+                : (
+                  <Section title={wahlArt === 'FILTER' ? 'Filter' : wahlArt === 'GRUPPE' ? 'Gruppieren' : wahlArt ? 'Werte' : 'Auswertung'}>
+                    {!wahlArt && <Text className="portal-muted portal-small">Einen Knoten wählen, um ihn einzustellen – oder mit einer häufigen Frage beginnen.</Text>}
+                    {!wahlArt && fragenTeil}
+                    {ablagenTeil}
+                  </Section>
+                )}
+            <Section title="Ergebnis (Vorschau)" status={rechnetStatus}>{vorschauTeil}</Section>
+          </div>
+        </div>
+      ) : (
+        <div className="portal-aw__raster">
+          {datenTeil}
+          <div className="portal-ew__spalte">
+            {fragenTeil}
+            <Section title="Auswertung" status={rechnetStatus}>
+              {ablagenTeil}
+              {vorschauTeil}
+            </Section>
+          </div>
+          {darstellungTeil}
+        </div>
+      )}
       <ConfirmDialog open={loeschen} danger title="Auswertung löschen" confirmText="Löschen"
                      text={`„${name}“ löschen? Folien, die sie verwenden, zeigen danach einen Hinweis statt der Werte.`}
                      onCancel={() => setLoeschen(false)} onConfirm={entfernen} />
