@@ -12,8 +12,9 @@ ins nächste Protokoll, mit derselben Beschlussnummer.
   zustimmen. Eine Enthaltung oder eine fehlende Stimme heißt: **kein Beschluss**.
 - Satzung oder Geschäftsordnung des Vorstands können das ändern (§ 40 BGB). Darum ist **einstimmig die Vorgabe**. „Mehrheit“
   lässt sich nur einstellen, wenn die Stelle in Satzung/GO angegeben wird (Pflichtfeld).
-- **Offen (Torsten):** Was sagt die TCO-Satzung zu Umlaufbeschlüssen und wer zählt dazu (§ 26-Vorstand oder erweiterter Vorstand)?
-  Bis dahin: einstimmig, Vorstandsgruppe der App, Betragsgrenze 500 €.
+- **Entschieden (Torsten, 12.12.2026):** Die Satzung schließt Umlaufbeschlüsse nicht aus. Abstimmen darf **nur der Vorstand**,
+  nicht der erweiterte Vorstand. In den Einstellungen muss die Gruppe für Umlaufbeschlüsse daher nur den Vorstand enthalten;
+  Untergruppen zählen mit. Wer abstimmt, zeigt der Dialog „Umlaufbeschluss starten“. Vorgabe weiter einstimmig, 500 €.
 
 ## 2. Ablauf
 
