@@ -17,4 +17,5 @@ Jugendtraining, **Schnuppertraining** (#11, Migration `049_platzbelegung_schnupp
 
 Die Tabelle „Training & Sperrzeiten“ zeigt so viele Zeilen, wie bis zum Fensterrand passen, und scrollt darüber hinaus in
 sich – die Spaltenüberschriften bleiben stehen. Dafür gibt es den gemeinsamen Baustein `useRestHoehe` / `zeilenImRest`
-(`web/src/components/restHoehe.ts`), den auch die Auftragsliste (Transport) nutzt. Für weitere lange Tabellen wiederverwenden.
+(`web/src/components/restHoehe.ts`), den auch die Auftragsliste (Transport) nutzt. Seit 12.12.2026 ebenso in der
+Platzverwaltung: Abos, Benutzer-Zuordnung, Zugänge (Registrierungen, EP3-Kunden). Für weitere lange Tabellen wiederverwenden.
