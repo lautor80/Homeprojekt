@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PdfAnzeige } from '@core/components/PdfAnzeige';
 import { createPortal } from 'react-dom';
 import { Button, Dialog, Icon, Link, MessageStrip, Text, TextArea } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
@@ -69,7 +70,7 @@ export function DokumentPopup({ nr, docId, titel, datei, link, edit, onClose, on
         <div style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           {vorschauFehler && <MessageStrip design="Information" hideCloseButton>{vorschauFehler}</MessageStrip>}
           {!vorschau && !vorschauFehler && <Text className="portal-muted">Lade Vorschau …</Text>}
-          {vorschau?.art === 'pdf' && <iframe title="Vorschau" src={vorschau.url} style={{ flex: 1, width: '100%', border: 'none' }} />}
+          {vorschau?.art === 'pdf' && <PdfAnzeige title="Vorschau" src={vorschau.url} style={{ flex: 1, width: '100%', border: 'none' }} />}
           {vorschau?.art === 'bild' && <div style={{ flex: 1, overflow: 'auto' }}><img alt={titel} src={vorschau.url} style={{ maxWidth: '100%' }} /></div>}
         </div>
         <div style={{ flex: '0 0 22rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: 0, borderLeft: '1px solid var(--sapGroup_ContentBorderColor)', paddingLeft: '1rem' }}>
