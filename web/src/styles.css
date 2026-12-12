@@ -499,6 +499,9 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
   color: var(--sapTextColor);
   white-space: nowrap;
 }
+/* Links und Symbole in einer Kennzahl so groß wie die Zahl daneben (z. B. „Nächste Sitzung“ neben „Beschlüsse“) */
+.portal-kpi__value ui5-link { font-size: inherit; font-weight: inherit; line-height: inherit; }
+.portal-kpi__value ui5-icon { width: 1.25rem; height: 1.25rem; vertical-align: -0.1em; }
 .portal-kpi__value--Positive { color: var(--sapPositiveTextColor); }
 .portal-kpi__value--Negative { color: var(--sapNegativeTextColor); }
 .portal-kpi__value--Critical { color: var(--sapCriticalTextColor); }

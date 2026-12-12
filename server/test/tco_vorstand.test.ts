@@ -194,6 +194,9 @@ test('Infos, Beschlüsse, Aufgaben: Erfasser und Zeitpunkt, „geändert“ nur 
 
 let top = 0, aufgabe = 0;
 test('Tagesordnung, Beschlüsse mit fortlaufender Nummer, Aufgaben, Gäste, Beschlussfähigkeit', async () => {
+  // Jahresauswahl nur mit Jahren, in denen es Beschlüsse gibt (das gewählte Jahr bleibt auswählbar)
+  assert.ok(!(await call('GET', V)).body.jahre.includes(2090), 'Sitzung ohne Beschluss: Jahr fehlt');
+  assert.ok((await call('GET', `${V}?jahr=2090`)).body.jahre.includes(2090), 'gewähltes Jahr bleibt');
   let r = await call('POST', `${V}/sitzungen/${sid}/tops`, { titel: 'Sanierung Platz 4', verantwortlich: 'Platzwart', text: 'Zwei Angebote liegen vor.' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   top = r.body.id;
@@ -212,6 +215,7 @@ test('Tagesordnung, Beschlüsse mit fortlaufender Nummer, Aufgaben, Gäste, Besc
     ['BESCHLUSS', 'B 2090/001', 'ANGENOMMEN', 2], ['BESCHLUSS', 'B 2090/002', 'ABGELEHNT', 0], ['AUFGABE', null, null, null], ['INFO', null, null, null],
   ]);
   assert.equal(e[2].faellig, '2000-01-01');
+  assert.ok((await call('GET', V)).body.jahre.includes(2090), 'mit Beschluss: Jahr auswählbar');
   // aus einem Beschluss wird keine Aufgabe (die Nummer bleibt)
   r = await call('PUT', `${V}/eintraege/${e[0].id}`, { art: 'AUFGABE', text: 'x' });
   assert.equal(r.status, 400);

@@ -57,7 +57,13 @@ export async function vorstandRoutes(app: FastifyInstance) {
   app.get('/vorstand', lesen, async (req) => {
     const q = z.object({ jahr: z.coerce.number().int().min(1900).max(2999).optional(), suche: z.string().max(200).optional() }).parse(req.query);
     const cfg = await cfgLesen(DB);
-    const jahre = (await DB`select distinct jahr from tco.vs_sitzungen order by jahr desc`).map((r) => Number(r.jahr));
+    // Jahresauswahl: nur Jahre mit mindestens einem Beschluss (Sitzung oder angenommener Umlauf), dazu ein gewähltes Jahr
+    const jahre = (await DB`
+      select jahr from (
+        select s.jahr from tco.vs_sitzungen s join tco.vs_tops t on t.sitzung_id = s.id join tco.vs_eintraege x on x.top_id = t.id and x.art = 'BESCHLUSS'
+        union select nr_jahr from tco.vs_umlauf where status = 'ANGENOMMEN' and nr_jahr is not null
+        union select ${q.jahr ?? null}::int
+      ) j where jahr is not null order by jahr desc`).map((r) => Number(r.jahr));
     const gefiltert = q.jahr != null || !!q.suche?.trim();
     const alle = await sitzungenLesen(DB);
     return {
