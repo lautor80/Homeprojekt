@@ -14,6 +14,7 @@ import { TCO } from '../util';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { fehlerMelden } from '@core/fehler';
 import { DIALOG_BREITE } from '@core/geraet';
+import { useRestHoehe, zeilenImRest } from '@core/components/restHoehe';
 
 /**
  * Zugänge zur Platzbuchung (Platzverwaltung):
@@ -68,6 +69,8 @@ export function Registrierungen({ aktion, onOffen }: { aktion: Aktion; onOffen: 
   const [alle, setAlle] = useState(false);
   const [frei, setFrei] = useState<Registrierung | null>(null);
   const [weg, setWeg] = useState<Registrierung | null>(null);
+  // Kopfzeile fixiert (#672): so viele Zeilen, wie bis zum Fensterrand passen – darunter steht noch der Hinweis
+  const rest = useRestHoehe([liste?.length], { unten: 130, min: 0 });
   const laden = () => api.get<Registrierung[]>(`${PA}/registrierungen?status=${alle ? 'ALLE' : 'OFFEN'}`).then((r) => { setListe(r); onOffen(r.filter((x) => x.status === 'OFFEN').length); });
   useEffect(() => { setListe(null); laden(); }, [alle]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -117,7 +120,9 @@ export function Registrierungen({ aktion, onOffen }: { aktion: Aktion; onOffen: 
         <ToolbarSpacer />
         <Button design="Transparent" icon={alle ? 'filter' : 'history'} onClick={() => setAlle(!alle)}>{alle ? 'Nur offene' : 'Auch erledigte'}</Button>
       </Toolbar>
-      <ResponsiveTable minRows={1} columns={columns} data={liste ?? []} loading={!liste} visibleRows={Math.min(Math.max(liste?.length ?? 0, 1), 15)} rowHeight={52} noDataText="Keine Registrierungen" />
+      <div ref={rest.ref}>
+        <ResponsiveTable minRows={1} columns={columns} data={liste ?? []} loading={!liste} visibleRows={zeilenImRest(liste?.length ?? 0, rest.hoehe, 52)} rowHeight={52} noDataText="Keine Registrierungen" />
+      </div>
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
         Freigegebene Benutzer erhalten ausschließlich die Systemrolle „Hallennutzer“ – nur eigene Einzelbuchungen. Weitere Rechte vergibt nur die Benutzerpflege.
         Mit nachgewiesenem EP3-Konto gilt das bisherige EP3-Kennwort weiter; sonst das bei der Registrierung gewählte.
@@ -193,6 +198,8 @@ export function Ep3Abgleich({ aktion }: { aktion: Aktion }) {
   const laden = () => api.get<Ep3Kunde[]>(`${PA}/ep3`).then(setListe);
   useEffect(() => { laden(); }, []);
   const zeilen = (liste ?? []).filter((k) => (!nurOffen || (!k.benutzer && !k.mitglied)) && (!nurAktiv || k.buchungen > 0) && (!suche || `${k.name} ${k.alias} ${k.email ?? ''}`.toLowerCase().includes(suche.toLowerCase())));
+  // Kopfzeile fixiert (#672): so viele Zeilen, wie bis zum Fensterrand passen – darunter steht noch der Hinweis
+  const rest = useRestHoehe([zeilen.length], { unten: 170, min: 0 });
 
   const columns: AnalyticalTableColumnDefinition[] = [
     { Header: 'EP3-Kunde', id: 'kunde', minWidth: 200, Cell: ({ row }: Cell) => { const k = row.original as Ep3Kunde; return <div style={{ lineHeight: 1.3 }}><Text>{k.name || k.alias}</Text><br /><Label>{k.alias} · {k.zuid}{k.email ? ` · ${k.email}` : ''}</Label></div>; } },
@@ -230,7 +237,9 @@ export function Ep3Abgleich({ aktion }: { aktion: Aktion }) {
         <Button design="Transparent" icon={nurOffen ? 'filter' : 'clear-filter'} onClick={() => setNurOffen(!nurOffen)}>{nurOffen ? 'Nur ohne Zuordnung' : 'Alle'}</Button>
         <Input placeholder="Suchen" value={suche} onInput={(e) => setSuche(e.target.value)} style={{ width: '14rem' }} />
       </Toolbar>
-      <ResponsiveTable minRows={1} columns={columns} data={zeilen} loading={!liste} visibleRows={Math.min(Math.max(zeilen.length, 1), 20)} rowHeight={52} noDataText="Keine EP3-Kunden ohne Zuordnung" />
+      <div ref={rest.ref}>
+        <ResponsiveTable minRows={1} columns={columns} data={zeilen} loading={!liste} visibleRows={zeilenImRest(zeilen.length, rest.hoehe, 52)} rowHeight={52} noDataText="Keine EP3-Kunden ohne Zuordnung" />
+      </div>
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
         Der Kundenimport legt für alle EP3-Kunden mit mindestens einer Buchung in den letzten 12 Monaten automatisch Hallennutzer an (sichtbar unter Administration → Benutzer und Rechte → Benutzer): Anmeldename = E-Mail-Adresse (sonst EP3-Alias), Anzeigename „Nachname, Vorname“,
         Rolle Hallennutzer; Mitglieder werden über ZUID, E-Mail oder Name zugeordnet. Wurde das EP3-Kennwort importiert (Spalte PW), gilt es weiter – sonst muss es in der

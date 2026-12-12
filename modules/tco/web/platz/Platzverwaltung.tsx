@@ -31,6 +31,7 @@ import { AboTermineDialog } from './AboTermine';
 import { datumLesen, passtZuTagen } from './belegungDatum';
 import { PlatzSperreDialog } from './PlatzSperre';
 import { DIALOG_BREITE } from '@core/geraet';
+import { useRestHoehe, zeilenImRest } from '@core/components/restHoehe';
 
 /**
  * Platzverwaltung: Plätze (Freiplätze/Halle) mit Gültigkeit, Öffnungszeiten, Zeitraster, Buchungsdauern,
@@ -897,6 +898,8 @@ function Abos({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
   ], [darfTermine]);
   const t = useTabellenAnsicht({ spalten: columns, stand, onStand: setStand, aktiv: true, pflicht: ['bid', 'aktion'], titel: 'Abo-Tabelle anpassen' });
   const tabellenOptionen = useMemo(() => ({ ...t.optionen }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Kopfzeile fixiert (#672): so viele Zeilen, wie bis zum Fensterrand passen – darunter steht noch der Hinweis
+  const rest = useRestHoehe([abos?.length], { unten: 150, min: 0 });
   const alle = useMemo(() => abos ?? [], [abos]);
   const zeilen = useMemo(() => abosFiltern(alle, filter), [alle, filter]);
   const plaetze = useMemo(() => aboPlaetze(alle, filter.platz), [alle, filter.platz]);
@@ -939,8 +942,11 @@ function Abos({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
         {gefiltert && <Button design="Transparent" icon="clear-filter" onClick={() => setFilter({ ...LEERER_ABO_FILTER })}>Filter zurücksetzen</Button>}
       </div>
       {t.leiste}
-      <AnalyticalTable minRows={1} columns={aktionenVorn(t.spalten)} data={zeilen} loading={!abos} visibleRows={Math.max(zeilen.length, 1)} {...t.tabelle} reactTableOptions={tabellenOptionen}
-                       noDataText={gefiltert || stand.filter.length ? 'Kein Abo passt zum Filter.' : 'Keine laufenden oder kürzlich beendeten Abos'} />
+      <div ref={rest.ref}>
+        <AnalyticalTable minRows={1} columns={aktionenVorn(t.spalten)} data={zeilen} loading={!abos} visibleRows={zeilenImRest(zeilen.length, rest.hoehe, 44)} rowHeight={44}
+                         {...t.tabelle} reactTableOptions={tabellenOptionen}
+                         noDataText={gefiltert || stand.filter.length ? 'Kein Abo passt zum Filter.' : 'Keine laufenden oder kürzlich beendeten Abos'} />
+      </div>
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
         Laufende Abos – im Portal angelegte und aus EP3 übernommene (Herkunft) – sowie beendete der letzten 180 Tage. Neue Abos legt der Hallenwart über die Serienbuchung an
         (auch mehrere Plätze, zweiwöchentlich oder monatlich). Mitglieder sehen ihre Abos mit Preis in „Platz buchen“, können sie aber nicht ändern;
@@ -984,6 +990,8 @@ export function BenutzerZuordnung({ aktion }: { aktion: Aktion }) {
   useEffect(() => { laden(); }, []);
   const [stand, setStand] = useState(0);
   const liste = (d?.benutzer ?? []).filter((b) => !suche || `${b.name} ${b.username} ${b.mitglied ?? ''}`.toLowerCase().includes(suche.toLowerCase()));
+  // Kopfzeile fixiert (#672): so viele Zeilen, wie bis zum Fensterrand passen – darunter steht noch der Hinweis
+  const rest = useRestHoehe([liste.length], { unten: 110, min: 0 });
   // Im Dropdown sehen, wem ein Mitglied schon gehört – sonst scheitert die Auswahl scheinbar wortlos (Fehler steht oben)
   const inhaber = new Map((d?.benutzer ?? []).filter((b) => b.adrnr).map((b) => [b.adrnr!, b.name]));
   const eintraege = (d?.mitglieder ?? []).map((m) => ({ key: m.adrnr, text: m.name, zusatz: inhaber.has(m.adrnr) ? `${m.adrnr} · ${inhaber.get(m.adrnr)}` : m.adrnr }));
@@ -1015,7 +1023,9 @@ export function BenutzerZuordnung({ aktion }: { aktion: Aktion }) {
         <ToolbarSpacer />
         <Input placeholder="Suchen" value={suche} onInput={(e) => setSuche(e.target.value)} style={{ width: '14rem' }} />
       </Toolbar>
-      <ResponsiveTable minRows={1} columns={columns} data={liste} loading={!d} visibleRows={Math.min(Math.max(liste.length, 1), 15)} rowHeight={48} noDataText="Keine Benutzer" />
+      <div ref={rest.ref}>
+        <ResponsiveTable minRows={1} columns={columns} data={liste} loading={!d} visibleRows={zeilenImRest(liste.length, rest.hoehe, 48)} rowHeight={48} noDataText="Keine Benutzer" />
+      </div>
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
         Gebucht wird immer für das Mitglied, dem der angemeldete Benutzer zugeordnet ist (dieselbe Zuordnung wie bei „Meine Trainingszeiten“).
         Zusätzlich braucht der Benutzer die Berechtigung „Platz buchen“ (Rollenpflege → Tennishalle).
