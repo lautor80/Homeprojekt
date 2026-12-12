@@ -158,9 +158,10 @@ export function Fortschritt({ f }: { f: { gesamt: number; erledigt: number; uebe
   );
 }
 
-export function TerminAnzeige({ s }: { s: Pick<Schritt, 'faellig' | 'frist'> }) {
-  if (!s.faellig) return <span className="portal-muted">ohne Termin</span>;
-  return s.frist ? <ObjectStatus state={s.frist === 'UEBERFAELLIG' ? 'Negative' : 'Critical'}>bis {dat(s.faellig)}</ObjectStatus> : <span>bis {dat(s.faellig)}</span>;
+export function TerminAnzeige({ s }: { s: Pick<Schritt, 'faellig' | 'frist'> & Partial<Pick<Schritt, 'fertig' | 'status'>> }) {
+  const anteil = s.fertig && s.fertig < 100 && s.status !== 'ERLEDIGT' ? ` · ${s.fertig} % erledigt` : '';
+  if (!s.faellig) return <span className="portal-muted">ohne Termin{anteil}</span>;
+  return s.frist ? <><ObjectStatus state={s.frist === 'UEBERFAELLIG' ? 'Negative' : 'Critical'}>bis {dat(s.faellig)}</ObjectStatus>{anteil}</> : <span>bis {dat(s.faellig)}{anteil}</span>;
 }
 
 /** Verantwortlicher mit Art und Zugang */

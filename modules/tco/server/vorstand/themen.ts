@@ -202,6 +202,8 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
   const rows = await db`
     select ${THEMA_SQL(db)} from ${THEMA_FROM(db)}
      where (${o.ids ?? null}::int[] is null or th.id = any(${o.ids ?? null}::int[]))
+       -- Projektthemen (Issue 692) stehen nicht im Themenparkplatz, nur gezielt (ids)
+       and (${o.ids ?? null}::int[] is not null or not th.nur_projekt)
        and (${!!o.offen}::boolean = false or (th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and (t.id is null or t.status <> 'ERLEDIGT')))
      order by (th.zusammengefuehrt_in is not null), (th.abgeschlossen_am is not null), (t.status is not distinct from 'ERLEDIGT'), th.prioritaet, th.bis, th.id`;
   const ids = rows.map((r) => Number(r.id));
@@ -521,7 +523,7 @@ export async function vorschlaegeEinplanen(tx: Db, sitzungId: number, wer: strin
   if (!s) return 0;
   const rows = await tx`
     select th.id, th.prioritaet, th.bis::text as bis from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id
-     where th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and (tp.id is null or tp.status = 'VERTAGT') and ${s.datum}::date between th.von and th.bis
+     where th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and not th.nur_projekt and (tp.id is null or tp.status = 'VERTAGT') and ${s.datum}::date between th.von and th.bis
        -- Thema im laufenden Umlauf: nicht einplanen (es wird gerade online entschieden)
        and not exists (select 1 from tco.vs_umlauf u where u.thema_id = th.id and u.status = 'OFFEN')`;
   const ids = rows.map((r) => ({ id: Number(r.id), prioritaet: Number(r.prioritaet), bis: r.bis as string })).sort(vorschlagOrdnung).map((r) => r.id);

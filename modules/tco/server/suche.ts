@@ -49,7 +49,7 @@ export async function suche(db: Db, req: FastifyRequest, begriff: string): Promi
     }))));
     quellen.push(db`
         select id, titel, einreicher, abgeschlossen_am from tco.vs_themen
-         where titel ilike ${q} or beschreibung ilike ${q}
+         where (titel ilike ${q} or beschreibung ilike ${q}) and not nur_projekt
          order by abgeschlossen_am is not null, geaendert_am desc limit ${N}`
       .then((r) => r.map((t) => ({
         key: `VS_THEMA:${t.id}`, art: 'Vorstandsthemen', icon: 'lightbulb', pfad: '/tco/vorstand?tab=themen',

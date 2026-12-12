@@ -124,6 +124,8 @@ export interface Schritt {
   anlagen: SchrittAnlage[]; benachrichtigt_am: string | null;
   /** Projekt (Issue 692): vom Thema geerbt, änderbar */
   projekt: ProjektKurz | null;
+  /** Fortschritt in % (Vorgang im Projekt) und ob die Aufgabe nur im Projekt angelegt wurde (Projektthema) */
+  fertig?: number; nur_projekt?: boolean;
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;
   /** Antworten zum Schritt (ohne Systemeinträge) und davon neu seit dem letzten Öffnen */
   antworten?: number; neu?: number;

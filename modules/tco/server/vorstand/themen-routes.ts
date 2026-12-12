@@ -36,7 +36,8 @@ export async function themenRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const t = await themaLesen(DB, id, req.user?.id ?? null, heute());
     const darf = await darfSchritte(DB, id, person(req));
-    const schritte = await mitZaehlern(DB, await schritteLesen(DB, { themaIds: [id], stichtag: heute() }), { userId: req.user?.id ?? null, nurGeteilt: false });
+    // mit den Aufgaben des Projekts (Issue 692): auch Vorgänge aus der Projektplanung und aus anderen Tagesordnungspunkten
+    const schritte = await mitZaehlern(DB, await schritteLesen(DB, { themaIds: [id], mitProjekt: !!t.projekt, stichtag: heute() }), { userId: req.user?.id ?? null, nurGeteilt: false });
     return {
       ...t, schritte: darf ? await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute()) : schritte, schritte_pflege: darf,
       anmerkungen: await anmerkungenLesen(DB, id, { userId: req.user?.id ?? null }), pruefung: await verlaufPruefen(DB, id),

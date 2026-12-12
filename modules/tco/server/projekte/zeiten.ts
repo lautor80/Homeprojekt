@@ -33,9 +33,9 @@ const cent = (v: number) => Math.round(Number((v * 100).toPrecision(12))) / 100;
 
 export async function zeitenLesen(db: Db, f: { projekt?: number; adrnr?: string }): Promise<Zeit[]> {
   const rows = await db`
-    select z.id, z.projekt_id, p.bezeichnung as projekt, z.vorgang_id, v.bezeichnung as vorgang, z.adrnr, z.name, z.datum::text as datum, z.stunden::float8 as stunden,
+    select z.id, z.projekt_id, p.bezeichnung as projekt, z.vorgang_id, v.titel as vorgang, z.adrnr, z.name, z.datum::text as datum, z.stunden::float8 as stunden,
            z.taetigkeit, z.status, z.grund, z.erfasst_von, z.entschieden_von, z.entschieden_am::text as entschieden_am
-      from tco.hh_projekt_zeit z join tco.hh_projekt p on p.id = z.projekt_id left join tco.hh_projekt_vorgang v on v.id = z.vorgang_id
+      from tco.hh_projekt_zeit z join tco.hh_projekt p on p.id = z.projekt_id left join tco.vs_schritte v on v.id = z.vorgang_id
      where ${f.projekt === undefined ? db`true` : db`z.projekt_id = ${f.projekt}`} and ${f.adrnr === undefined ? db`true` : db`z.adrnr = ${f.adrnr}`}
      order by z.datum desc, z.id desc`;
   return rows.map((z) => ({
@@ -90,7 +90,9 @@ export async function meldbareProjekte(db: Db, adrnr: string): Promise<Meldbares
      where p.status = any(${MELDBAR}) and (p.offen_fuer_alle or exists (select 1 from tco.hh_projekt_arbeit a where a.projekt_id = p.id and a.adrnr = ${adrnr}))
      order by p.bezeichnung, p.id`;
   if (!pr.length) return [];
-  const vg = await db`select id, projekt_id, bezeichnung from tco.hh_projekt_vorgang where projekt_id = any(${pr.map((p) => Number(p.id))}) order by projekt_id, pos, id`;
+  // Vorgänge = Aufgaben mit dem Projekt (Issue 692), in der Reihenfolge der Projektplanung
+  const vg = await db`select id, projekt_id, titel as bezeichnung from tco.vs_schritte where projekt_id = any(${pr.map((p) => Number(p.id))})
+                       order by projekt_id, projekt_pos nulls last, faellig nulls last, id`;
   return pr.map((p) => ({
     id: Number(p.id), bezeichnung: p.bezeichnung, eingeplant: !!p.eingeplant,
     vorgaenge: vg.filter((v) => v.projekt_id === p.id).map((v, i) => ({ id: Number(v.id), nr: i + 1, bezeichnung: v.bezeichnung })),
@@ -101,7 +103,7 @@ export interface ZeitEingabe { projekt_id: number; vorgang_id?: number | null; d
 
 async function vorgangPruefen(tx: Db, projekt: number, vorgang: number | null | undefined) {
   if (!vorgang) return;
-  const [v] = await tx`select 1 from tco.hh_projekt_vorgang where id = ${vorgang} and projekt_id = ${projekt}`;
+  const [v] = await tx`select 1 from tco.vs_schritte where id = ${vorgang} and projekt_id = ${projekt}`;
   if (!v) throw new BusinessError('Der Vorgang gehört nicht zu diesem Projekt.');
 }
 function eingabePruefen(e: ZeitEingabe) {

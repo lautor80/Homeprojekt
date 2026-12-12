@@ -4,6 +4,7 @@ import type { Db } from '../verein.js';
 import { projektLesen, type Projekt } from '../haushalt/projekte.js';
 import { sitzungNr } from '../vorstand/regeln.js';
 import { zeitenLesen, zeitenSummen, type Zeit, type ZeitSummen } from './zeiten.js';
+import { vorgaengeLesen, vorgaengeSichern, type VorgangEingabe } from './vorgaenge.js';
 import {
   arbeitWert, materialSumme, PlanungFehler, ressourcenSummen, terminieren, type RessourcenSummen, type VorgangEin,
 } from './planung.js';
@@ -20,6 +21,9 @@ export interface Vorgang {
   beginn_fix: string | null;
   dauer: number; fertig: number; verantwortlich: string | null; notiz: string | null;
   vorgaenger: { id: number; nr: number; abstand: number }[];
+  /** Aufgabe = Vorgang (Issue 692): Mitglied, spätestens am, Status, Thema (Projektthema oder Sitzungsthema) */
+  adrnr: string | null; faellig: string | null; status: string;
+  thema: { id: number; titel: string; nur_projekt: boolean; top_id: number | null };
   /** gerechnet */
   beginn: string; ende: string; puffer: number; kritisch: boolean;
 }
@@ -48,9 +52,15 @@ const letzterTag = (monat: string) => { const [j, m] = monat.split('-').map(Numb
 
 export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
   const [kopf] = await db`select stundensatz::float8 as stundensatz, offen_fuer_alle, antrag_paperless_id, antrag_paperless_am::text as am from tco.hh_projekt where id = ${p.id}`;
-  const vg = await db`select id, bezeichnung, beginn::text as beginn, dauer, fertig, verantwortlich, notiz from tco.hh_projekt_vorgang where projekt_id = ${p.id} order by pos, id`;
-  const ids = vg.map((v) => Number(v.id));
-  const vor = ids.length ? await db`select vorgang_id, vorgaenger_id, abstand from tco.hh_projekt_vorgang_vor where vorgang_id = any(${ids}) order by vorgaenger_id` : [];
+  // Vorgänge = Aufgaben mit diesem Projekt (Issue 692); ohne Dauer (z. B. aus einer Sitzung) ein Tag, mit Termin als Meilenstein am Termin
+  const { zeilen, vor: vorRoh } = await vorgaengeLesen(db, p.id);
+  const vg = zeilen.map((x) => ({
+    id: x.id, bezeichnung: x.titel, beginn: x.beginn ?? (x.dauer == null && x.faellig ? x.faellig : null), dauer: x.dauer ?? (x.faellig ? 0 : 1),
+    fertig: x.fertig, verantwortlich: x.verantwortlich, notiz: x.beschreibung, adrnr: x.adrnr, faellig: x.faellig, status: x.status, thema: x.thema,
+    beginn_fix: x.beginn,
+  }));
+  const ids = vg.map((v) => v.id);
+  const vor = vorRoh.map((x) => ({ vorgang_id: x.schritt_id, vorgaenger_id: x.vorgaenger_id, abstand: x.abstand }));
   const ar = await db`select id, vorgang_id, adrnr, name, taetigkeit, personen, stunden::float8 as stunden, satz::float8 as satz from tco.hh_projekt_arbeit where projekt_id = ${p.id} order by id`;
   const ma = await db`select id, vorgang_id, bezeichnung, menge::float8 as menge, einheit, preis::float8 as preis, lieferant, beschafft from tco.hh_projekt_material where projekt_id = ${p.id} order by id`;
   const stundensatz = Number(kopf?.stundensatz ?? 0);
@@ -63,8 +73,8 @@ export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
   const vorgaenge: Vorgang[] = vg.map((v, i) => {
     const t = plan.termine.get(String(v.id))!;
     return {
-      id: Number(v.id), nr: i + 1, bezeichnung: v.bezeichnung, beginn_fix: v.beginn ?? null, dauer: Number(v.dauer), fertig: Number(v.fertig),
-      verantwortlich: v.verantwortlich ?? null, notiz: v.notiz ?? null,
+      id: v.id, nr: i + 1, bezeichnung: v.bezeichnung, beginn_fix: v.beginn_fix, dauer: v.dauer, fertig: v.fertig,
+      verantwortlich: v.verantwortlich ?? null, notiz: v.notiz ?? null, adrnr: v.adrnr, faellig: v.faellig, status: v.status, thema: v.thema,
       vorgaenger: vor.filter((x) => x.vorgang_id === v.id).map((x) => ({ id: Number(x.vorgaenger_id), nr: nr.get(Number(x.vorgaenger_id))!, abstand: Number(x.abstand) })).sort((a, b) => a.nr - b.nr),
       ...t,
     };
@@ -130,7 +140,9 @@ export interface PlanungEingabe {
   /** auch nicht eingeplante Mitglieder dürfen Stunden melden */
   offen_fuer_alle?: boolean;
   /** key: beliebige Kennung der Zeile (bestehende ID oder Platzhalter) – darauf verweisen Vorgänger, Arbeit und Material */
-  vorgaenge: { key: string; bezeichnung: string; beginn?: string | null; dauer: number; fertig: number; verantwortlich?: string | null; notiz?: string | null; vorgaenger: { key: string; abstand: number }[] }[];
+  vorgaenge: VorgangEingabe[];
+  /** Aufgaben aus Sitzungsthemen, die vom Projekt gelöst werden (fehlen sie nur in vorgaenge, bleiben sie) */
+  loesen?: number[];
   arbeit: { vorgang?: string | null; adrnr?: string | null; name: string; taetigkeit?: string | null; personen: number; stunden: number; satz?: number | null }[];
   material: { vorgang?: string | null; bezeichnung: string; menge: number; einheit?: string | null; preis: number; lieferant?: string | null; beschafft?: boolean }[];
 }
@@ -141,7 +153,7 @@ const leer = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null)
  * Termin- und Ressourcenplanung eines Projekts als Ganzes sichern. Geprüft wird vorher, dass die Abhängigkeiten
  * aufgehen (kein Kreis). Ein abgeschlossenes Projekt wird nicht mehr geändert. Die Kostenpositionen bleiben unberührt.
  */
-export async function planungSichern(tx: Db, id: number, e: PlanungEingabe): Promise<void> {
+export async function planungSichern(tx: Db, id: number, e: PlanungEingabe, wer: { name: string; userId: string | null }): Promise<void> {
   const [p] = await tx`select status, beginn::text as beginn from tco.hh_projekt where id = ${id} for update`;
   if (!p) throw new BusinessError(`Projekt ${id} nicht gefunden.`, 404);
   if (p.status === 'ABGESCHLOSSEN') throw new BusinessError('Das Projekt ist abgeschlossen – die Planung wird nicht mehr geändert.');
@@ -163,32 +175,8 @@ export async function planungSichern(tx: Db, id: number, e: PlanungEingabe): Pro
             where id = ${id} and (stundensatz is distinct from ${runden(e.stundensatz)} or offen_fuer_alle is distinct from ${!!e.offen_fuer_alle})`;
   await tx`delete from tco.hh_projekt_arbeit where projekt_id = ${id}`;
   await tx`delete from tco.hh_projekt_material where projekt_id = ${id}`;
-  // Vorgänge behalten ihre ID (key = bestehende ID): gemeldete Stunden hängen daran. Entfallene werden gelöscht, neue angelegt.
-  const alt = new Set((await tx`select id from tco.hh_projekt_vorgang where projekt_id = ${id}`).map((x) => Number(x.id)));
-  const bleibt = e.vorgaenge.map((v) => Number(v.key)).filter((n) => alt.has(n));
-  await tx`delete from tco.hh_projekt_vorgang where projekt_id = ${id} and not (id = any(${bleibt}::int[]))`;
-  await tx`delete from tco.hh_projekt_vorgang_vor where vorgang_id = any(${bleibt}::int[])`;
-  const neu = new Map<string, number>();
-  for (const [i, v] of e.vorgaenge.entries()) {
-    const da = alt.has(Number(v.key)) ? Number(v.key) : null;
-    if (da) {
-      await tx`update tco.hh_projekt_vorgang set pos = ${i + 1}, bezeichnung = ${v.bezeichnung.trim()}, beginn = ${v.beginn || null}, dauer = ${v.dauer}, fertig = ${v.fertig},
-                      verantwortlich = ${leer(v.verantwortlich)}, notiz = ${leer(v.notiz)} where id = ${da}`;
-      neu.set(v.key, da);
-    } else {
-      const [r] = await tx`insert into tco.hh_projekt_vorgang (projekt_id, pos, bezeichnung, beginn, dauer, fertig, verantwortlich, notiz)
-                           values (${id}, ${i + 1}, ${v.bezeichnung.trim()}, ${v.beginn || null}, ${v.dauer}, ${v.fertig}, ${leer(v.verantwortlich)}, ${leer(v.notiz)}) returning id`;
-      neu.set(v.key, Number(r.id));
-    }
-  }
-  for (const v of e.vorgaenge) {
-    const gesehen = new Set<string>();
-    for (const x of v.vorgaenger) {
-      if (gesehen.has(x.key)) continue;
-      gesehen.add(x.key);
-      await tx`insert into tco.hh_projekt_vorgang_vor (vorgang_id, vorgaenger_id, abstand) values (${neu.get(v.key)!}, ${neu.get(x.key)!}, ${x.abstand})`;
-    }
-  }
+  // Vorgänge = Aufgaben (Issue 692): behalten ihre ID (key = bestehende ID) – gemeldete Stunden hängen daran
+  const neu = await vorgaengeSichern(tx, id, e.vorgaenge, wer, e.loesen ?? []);
   for (const a of e.arbeit) {
     await tx`insert into tco.hh_projekt_arbeit (projekt_id, vorgang_id, adrnr, name, taetigkeit, personen, stunden, satz)
              values (${id}, ${a.vorgang ? neu.get(a.vorgang)! : null}, ${leer(a.adrnr)}, ${a.name.trim()}, ${leer(a.taetigkeit)}, ${leer(a.adrnr) ? 1 : a.personen}, ${a.stunden}, ${a.satz ?? null})`;

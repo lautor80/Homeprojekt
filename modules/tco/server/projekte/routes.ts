@@ -46,9 +46,11 @@ const planungSchema = z.object({
   vorgaenge: z.array(z.object({
     key, bezeichnung: z.string().trim().min(1, 'Bitte den Vorgang benennen').max(160), beginn: datum.nullish().or(z.literal('').transform(() => null)),
     dauer: z.coerce.number().int('Die Dauer in ganzen Tagen angeben').min(0).max(3660), fertig: z.coerce.number().int().min(0).max(100).default(0),
-    verantwortlich: text(100), notiz: text(1000),
+    verantwortlich: text(120), notiz: text(10_000), adrnr: z.string().trim().max(20).nullish(),
+    faellig: datum.nullish().or(z.literal('').transform(() => null)),
     vorgaenger: z.array(z.object({ key, abstand: z.coerce.number().int().min(-366).max(3660).default(0) })).max(50).default([]),
   })).max(300),
+  loesen: z.array(z.coerce.number().int().positive()).max(300).default([]),
   arbeit: z.array(z.object({
     vorgang: key.nullish(), adrnr: z.string().trim().max(20).nullish(), name: z.string().trim().min(1, 'Bitte angeben, wer arbeitet').max(120), taetigkeit: text(200),
     personen: z.coerce.number().int().min(1).max(500).default(1), stunden: zahl, satz: betragOpt.transform((v) => v ?? null).refine((v) => v === null || v >= 0, 'Bitte keinen negativen Satz'),
@@ -125,7 +127,7 @@ export async function projekteRoutes(app: FastifyInstance) {
   app.put('/projekte/:id/planung', planen, async (req) => {
     const { id } = pId.parse(req.params);
     const b = planungSchema.parse(req.body);
-    await change(req, (tx) => planungSichern(tx, id, b), { action: 'HH_PROJEKT_PLANUNG' });
+    await change(req, (tx) => planungSichern(tx, id, b, { name: benutzer(req), userId: req.user?.id ?? null }), { action: 'HH_PROJEKT_PLANUNG' });
     return projektSicht(DB, id);
   });
 
