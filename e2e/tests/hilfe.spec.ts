@@ -35,7 +35,7 @@ test('Hilfe: PDF-Anleitung, Startseite, Hinweis beim ersten Öffnen, Fragezeiche
     // nur ein PDF da: der Hinweis öffnet direkt die Anleitung in ihrem eigenen, schließbaren Dialog (kein neuer Tab)
     await hinweis.locator('ui5-button', { hasText: 'Anleitung öffnen' }).click();
     const pdfDialog = page.locator('ui5-dialog[open][header-text="Anleitung: Rollen pflegen"]');
-    await expect(pdfDialog.locator('iframe')).toHaveCount(1);
+    await expect(pdfDialog.locator('iframe, .portal-pdf')).toHaveCount(1);
     await pdfDialog.locator('ui5-button', { hasText: 'Schließen' }).click();
     await expect(page.locator('ui5-dialog[open]')).toHaveCount(0);
 
@@ -48,7 +48,7 @@ test('Hilfe: PDF-Anleitung, Startseite, Hinweis beim ersten Öffnen, Fragezeiche
     await expect(hilfeDialog).toContainText('Rollen pflegen');
     // Video und Anleitung getrennt: die Anleitung liegt als eigener Dialog darüber, Schließen führt zur Hilfe zurück
     await hilfeDialog.locator('ui5-button', { hasText: 'Anleitung (PDF)' }).click();
-    await expect(pdfDialog.locator('iframe')).toHaveCount(1);
+    await expect(pdfDialog.locator('iframe, .portal-pdf')).toHaveCount(1);
     await pdfDialog.locator('ui5-button', { hasText: 'Schließen' }).click();
     await expect(pdfDialog).toHaveCount(0);
     await expect(page.locator('ui5-dialog[open]')).toHaveCount(1);
@@ -61,7 +61,7 @@ test('Hilfe: PDF-Anleitung, Startseite, Hinweis beim ersten Öffnen, Fragezeiche
     await expect(kachel.locator('ui5-button', { hasText: 'Anleitung (PDF)' })).toBeVisible();
     await expect(kachel.locator('ui5-button', { hasText: 'Video ansehen' })).toHaveCount(0);
     await kachel.locator('ui5-button', { hasText: 'Anleitung (PDF)' }).click();
-    await expect(pdfDialog.locator('iframe')).toHaveCount(1);
+    await expect(pdfDialog.locator('iframe, .portal-pdf')).toHaveCount(1);
     await pdfDialog.locator('ui5-button', { hasText: 'Schließen' }).click();
     await expect(page.locator('ui5-dialog[open]')).toHaveCount(0);
 
@@ -109,7 +109,7 @@ test('Was ist neu: Glocke leuchtet rot bei Ungelesenem, Neuigkeit mit PDF', asyn
     // PDF im eigenen, schließbaren Dialog über der Glocke – nicht im neuen Tab
     await dialog.locator('ui5-button', { hasText: 'PDF öffnen' }).click();
     const pdfDialog = page.locator('ui5-dialog[open][header-text="Infoblatt Wintertraining"]');
-    await expect(pdfDialog.locator('iframe')).toHaveCount(1);
+    await expect(pdfDialog.locator('iframe, .portal-pdf')).toHaveCount(1);
     await pdfDialog.locator('ui5-button', { hasText: 'Schließen' }).click();
     await expect(pdfDialog).toHaveCount(0);
     await page.locator('ui5-dialog[open] ui5-button', { hasText: 'Schließen' }).click();
@@ -138,7 +138,7 @@ test('Vereinsdokumente: eigener Bereich in „Hilfe und Videos“, nicht am Frag
     await expect(bereich).toContainText('Vereinsdokumente');
     await bereich.locator(`[data-hilfe-id="${id}"] ui5-button`, { hasText: 'Öffnen (PDF)' }).click();
     const dialog = page.locator('ui5-dialog[open][header-text="Satzung des Vereins"]');
-    await expect(dialog.locator('iframe')).toHaveCount(1);
+    await expect(dialog.locator('iframe, .portal-pdf')).toHaveCount(1);
     await dialog.locator('ui5-button', { hasText: 'Schließen' }).click();
 
     // einzeln ausgeblendet: nicht mehr in „Hilfe und Videos“, nur noch in der Pflege

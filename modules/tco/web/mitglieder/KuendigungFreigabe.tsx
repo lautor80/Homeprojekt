@@ -5,6 +5,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { Attribute, Attributes } from '@core/components/Attributes';
 import { download, usePdf } from '@core/components/PdfDialog';
+import { PdfAnzeige } from '@core/components/PdfAnzeige';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { DIALOG_BREITE } from '@core/geraet';
@@ -96,7 +97,7 @@ function KuendigungFreigabeDialog({ id, onClose }: { id: number; onClose: () => 
           )}
           {freigegeben && pdf.error && <MessageStrip design="Negative" hideCloseButton>{pdf.error}</MessageStrip>}
           {freigegeben && !pdf.blobUrl && !pdf.error && <BusyIndicator active style={{ display: 'block' }} />}
-          {freigegeben && pdf.blobUrl && <iframe title="Kündigungsbestätigung" src={pdf.blobUrl} style={{ flex: 1, minHeight: '50vh', width: '100%', border: '1px solid var(--sapList_BorderColor)' }} />}
+          {freigegeben && pdf.blobUrl && <PdfAnzeige title="Kündigungsbestätigung" src={pdf.blobUrl} style={{ flex: 1, minHeight: '50vh', width: '100%', border: '1px solid var(--sapList_BorderColor)' }} />}
           {erledigt && <MessageStrip design="Information" hideCloseButton>{k.status === 'ABGELEHNT' ? 'Diese Kündigung wurde abgelehnt.' : k.gesendet ? 'Die Kündigungsbestätigung ist versendet.' : 'Abgeschlossen ohne E-Mail.'}</MessageStrip>}
         </div>
       )}

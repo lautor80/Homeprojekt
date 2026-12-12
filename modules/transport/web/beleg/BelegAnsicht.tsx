@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PdfAnzeige } from '@core/components/PdfAnzeige';
 import { createPortal } from 'react-dom';
 import { Button, Dialog, MessageStrip, Text } from '@ui5/webcomponents-react';
 import { DialogFuss } from '@core/components/DialogFuss';
@@ -50,7 +51,7 @@ export function BelegAnsicht({ quelle, onClose }: { quelle: BelegQuelle; onClose
         <div style={{ flex: '1 1 55%', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           {fehler && <MessageStrip design="Information" hideCloseButton>{fehler}</MessageStrip>}
           {!vorschau && !fehler && <Text className="portal-muted">Lade Vorschau …</Text>}
-          {vorschau?.art === 'pdf' && <iframe title="Beleg" src={vorschau.url} style={{ flex: 1, width: '100%', border: 'none' }} />}
+          {vorschau?.art === 'pdf' && <PdfAnzeige title="Beleg" src={vorschau.url} style={{ flex: 1, width: '100%', border: 'none' }} />}
           {vorschau?.art === 'bild' && <div style={{ flex: 1, overflow: 'auto' }}><img alt={quelle.dateiName} src={vorschau.url} style={{ maxWidth: '100%' }} /></div>}
         </div>
         <div style={{ flex: '1 1 45%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: 0, borderLeft: '1px solid var(--sapGroup_ContentBorderColor)', paddingLeft: '1rem' }}>

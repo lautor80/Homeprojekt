@@ -3,6 +3,7 @@ import { BREITE, istKlein, DIALOG_BREITE } from '../geraet';
 import { Button, Dialog, MessageStrip } from '@ui5/webcomponents-react';
 import { FussLeiste } from './DialogFuss';
 import { createPortal } from 'react-dom';
+import { PdfAnzeige } from './PdfAnzeige';
 
 /** Blob mit PDF-Inhalt („%PDF-“ in den ersten 1024 Bytes) als application/pdf; sonst null */
 export async function alsPdf(b: Blob): Promise<Blob | null> {
@@ -101,7 +102,7 @@ export function PdfDialog({ url, title, filename, actions, onClose }: {
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>
             </>} />}>
       {(error || dlError) && <MessageStrip design="Negative" hideCloseButton>{error ?? dlError}</MessageStrip>}
-      {blobUrl && <iframe ref={rahmen} title="PDF" src={blobUrl} style={{ width: '100%', height: '100%', border: 'none' }} />}
+      {blobUrl && <PdfAnzeige rahmenRef={rahmen} title="PDF" src={blobUrl} style={{ width: '100%', height: '100%', border: 'none' }} />}
     </Dialog>,
     document.body,
   );

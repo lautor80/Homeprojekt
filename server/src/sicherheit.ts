@@ -13,7 +13,7 @@ export const F_CSP = 'core.sicherheit.csp';
 
 /**
  * Content-Security-Policy der Oberfläche: Skripte nur vom Portal selbst (eingeschleustes Skript läuft nicht),
- * Bilder/Schriften auch eingebettet (Logo, QR-Codes), PDF-Vorschau über blob:, keine fremden Ziele, kein Einbetten
+ * Bilder/Schriften auch eingebettet (Logo, QR-Codes), PDF-Vorschau über blob: (auch lesen – pdf.js auf dem Handy, Teilen), keine fremden Ziele, kein Einbetten
  * des Portals in fremde Seiten. Formatvorlagen dürfen eingebettet sein (UI5 setzt sie zur Laufzeit).
  */
 export const CSP = [
@@ -22,7 +22,7 @@ export const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' blob:",
   "frame-src 'self' blob: data:",
   "object-src 'self' blob:",
   "worker-src 'self'",
