@@ -38,8 +38,8 @@ export const coreNav: { home: NavEntry; hilfe: NavEntry; admin: NavEntry } = {
         text: 'Benutzer und Rechte', icon: 'user-settings',
         children: [
           { text: 'Benutzer', icon: 'group', path: '/admin/benutzer', permission: 'core.users:display', stichworte: 'Berechtigungen Rechte Zugang Login Anmeldung Passwort' },
-          { text: 'Rollen', icon: 'role', path: '/admin/rollen', permission: 'core.roles:display', stichworte: 'Berechtigungen Rechte App-Berechtigungen Zugriff' },
-          { text: 'Rollenmatrix', icon: 'grid', path: '/admin/rollenmatrix', permission: 'core.roles:display', stichworte: 'Berechtigungen Rechte App-Berechtigungen Zugriff Übersicht' },
+          { text: 'Rollen', icon: 'role', path: '/admin/rollen', permission: 'core.roles:display', stichworte: 'Berechtigungen Berechtigungsapp Berechtigungsverwaltung Rechte App-Berechtigungen Zugriff' },
+          { text: 'Rollenmatrix', icon: 'grid', path: '/admin/rollenmatrix', permission: 'core.roles:display', stichworte: 'Berechtigungen Berechtigungsapp Berechtigungsübersicht Rechte App-Berechtigungen Zugriff Übersicht' },
         ],
       },
       {
