@@ -13,7 +13,7 @@ import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import { monatKurz, PROJEKT_STATE, ProjektDialog, type Projekt, type ProjektListe } from '../haushalt/Projekte';
 import { euro, zahlText } from '../haushalt/typen';
-import { Gantt, type GanttVorgang } from './Gantt';
+import { Gantt, type GanttBearbeiten, type GanttVorgang } from './Gantt';
 import '../haushalt/haushalt.css';
 import './projekte.css';
 import { heute } from '@core/datum';
@@ -38,6 +38,12 @@ interface Termin { beginn: string; ende: string; tage: number; fertig: number }
 interface Vorgang extends GanttVorgang {
   beginn_fix: string | null; verantwortlich: string | null; notiz: string | null; adrnr: string | null; faellig: string | null; status: string;
   thema: { id: number; titel: string; nur_projekt: boolean; top_id: number | null };
+  /** Plan/Ist: Planstunden aus dem Ressourcenplan, bestätigte und gemeldete Stunden; Zahl der Dateien */
+  stunden: { plan: number; ist: number; gemeldet: number }; anlagen: number;
+}
+interface Dokument {
+  id: number; dateiname: string; url: string | null; paperless_id: number | null; groesse: number; erstellt_am: string; erstellt_von: string;
+  thema_id: number; thema: string; schritt_id: number | null; vorgang: string | null;
 }
 interface Arbeit { id: number; vorgang_id: number | null; adrnr: string | null; name: string; taetigkeit: string | null; personen: number; stunden: number; satz: number | null; satz_gilt: number; wert: number }
 interface Material { id: number; vorgang_id: number | null; bezeichnung: string; menge: number; einheit: string | null; preis: number; lieferant: string | null; beschafft: boolean; summe: number }
@@ -45,7 +51,7 @@ type ZeitStatus = 'GEMELDET' | 'BESTAETIGT' | 'ABGELEHNT';
 export interface Zeit { id: number; projekt_id: number; projekt: string; vorgang_id: number | null; vorgang: string | null; adrnr: string | null; name: string; datum: string; stunden: number; taetigkeit: string | null; status: ZeitStatus; status_text: string; grund: string | null; erfasst_von: string | null; entschieden_von: string | null }
 interface Ist { stunden: number; wert: number; gemeldet: number; personen: { name: string; adrnr: string | null; geplant: number; gemeldet: number; bestaetigt: number; offen: number }[] }
 export const ZEIT_STATE: Record<ZeitStatus, 'Critical' | 'Positive' | 'Negative'> = { GEMELDET: 'Critical', BESTAETIGT: 'Positive', ABGELEHNT: 'Negative' };
-interface Planung { stundensatz: number; offen_fuer_alle: boolean; zeiten: Zeit[]; ist: Ist; vorgaenge: Vorgang[]; arbeit: Arbeit[]; material: Material[]; termin: Termin; summen: Summen; paperless: { id: number; am: string } | null }
+interface Planung { stundensatz: number; offen_fuer_alle: boolean; zeiten: Zeit[]; ist: Ist; vorgaenge: Vorgang[]; arbeit: Arbeit[]; material: Material[]; termin: Termin; summen: Summen; paperless: { id: number; am: string } | null; dokumente: Dokument[] }
 /** Themen im Vorstand, die das Projekt bedienen (Issue 692) */
 interface VorstandThema { id: number; titel: string; abgeschlossen: boolean; top: { id: number; sitzung_id: number; sitzung_nr: string; datum: string; status: string } | null }
 interface Sicht { projekt: Projekt; planung: Planung; vorstand: VorstandThema[] }
@@ -90,6 +96,8 @@ export function Projektplanung() {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<Projekt | 'neu' | null>(null);
   const [pdf, setPdf] = useState(false);
+  /** Projektbericht (Stand, Plan/Ist je Vorgang) als PDF */
+  const [bericht, setBericht] = useState(false);
   const [zeit, setZeit] = useState<{ adrnr: string; name: string; datum: string; vorgang: string; stunden: string; taetigkeit: string } | null>(null);
   const [weisen, setWeisen] = useState<Zeit | null>(null);
   /** Vorgang im Dialog: lange Beschreibung und externer Verantwortlicher */
@@ -229,6 +237,19 @@ export function Projektplanung() {
   const kpi = (label: string, wert: string, zusatz?: string, state?: 'Negative' | 'Positive') => (
     <div className="pj-kpi"><span>{label}</span><b>{state ? <ObjectStatus state={state}>{wert}</ObjectStatus> : wert}</b>{zusatz && <small>{zusatz}</small>}</div>
   );
+  /** interaktives Gantt (nur PC): Ziehen ändert frühesten Beginn bzw. Dauer, Punkt → Vorgang setzt eine Abhängigkeit */
+  const zeileVon = (id: number) => (e ? e.v.findIndex((x) => x.key === String(id)) : -1);
+  const ganttBearbeiten: GanttBearbeiten = {
+    aendern: (id, n) => { const i = zeileVon(id); if (i >= 0) setV(i, n.beginn ? { beginn: n.beginn } : { dauer: String(n.dauer ?? 0) }); },
+    verbinden: (von, nach) => {
+      const i = zeileVon(nach), j = zeileVon(von);
+      if (i < 0 || j < 0 || !e) return;
+      const teile = e.v[i].vor.split(/[;,\s]+/).filter(Boolean);
+      if (teile.some((t) => t.replace(/[+-]\d+$/, '') === String(j + 1))) return;
+      setV(i, { vor: [...teile, String(j + 1)].join('; ') });
+    },
+    oeffnen: (id) => { const i = zeileVon(id); if (i >= 0 && e) setVDetail({ i, v: { ...e.v[i] } }); },
+  };
   const gantt = pl && (pl.vorgaenge.length
     ? <Gantt vorgaenge={pl.vorgaenge} beginn={pl.termin.beginn} ende={pl.termin.ende} />
     : <Empty>Noch keine Vorgänge. Im Reiter „Termine“ die Arbeitsschritte mit Dauer anlegen und über „nach“ voneinander abhängig machen.</Empty>);
@@ -264,6 +285,19 @@ export function Projektplanung() {
               ))}
             </ul>
           ) : <Empty>Noch in keiner Vorstandssitzung. „Im Vorstand besprechen“ legt ein Thema im Themenparkplatz an; im Tagesordnungspunkt lässt sich das Projekt auch direkt eintragen.</Empty>}
+        </Section>
+        <Section title="Dokumente" count={pl.dokumente.length + (pl.paperless ? 1 : 0)}>
+          {pl.dokumente.length || pl.paperless ? (
+            <ul className="pj-vorstand">
+              {pl.paperless && <li><Link onClick={() => setPdf(true)}>Projektantrag</Link><Text className="portal-muted"> · in Paperless abgelegt am {dat(pl.paperless.am)}</Text></li>}
+              {pl.dokumente.map((d) => (
+                <li key={d.id}>
+                  <Link href={d.url ?? `${PJ}/${p.id}/dokumente/${d.id}`} target="_blank" tooltip={d.url ?? undefined}>{d.dateiname}</Link>
+                  <Text className="portal-muted"> · {d.vorgang ? `Vorgang „${d.vorgang}“` : d.thema === 'Projekt' ? 'Projekt' : `Thema „${d.thema}“`} · {d.erstellt_von}, {dat(d.erstellt_am.slice(0, 10))}</Text>
+                </li>
+              ))}
+            </ul>
+          ) : <Empty>Noch keine Dokumente. Dateien hängt man an die Aufgabe (Vorgang) oder an das Thema im Vorstand, z. B. per Drag & Drop. Sie erscheinen dann hier.</Empty>}
         </Section>
       </Tab>
 
@@ -311,7 +345,7 @@ export function Projektplanung() {
           {e.v.length === 0 ? <Empty>Noch keine Vorgänge. Der erste beginnt mit dem Projekt ({dat(pl.termin.beginn)}), jeder weitere nach seinem Vorgänger.</Empty> : (
             <div className="hh-roll">
               <table className="hh-tab pj-tab">
-                <thead><tr><th>Nr.</th><th>Vorgang</th><th>Dauer (Tage)</th><th>nach</th><th>frühestens am</th><th>Beginn</th><th>Ende</th><th className="z">Puffer</th><th>erledigt %</th><th>spätestens am</th><th>Verantwortlich</th><th /></tr></thead>
+                <thead><tr><th>Nr.</th><th>Vorgang</th><th>Dauer (Tage)</th><th>nach</th><th>frühestens am</th><th>Beginn</th><th>Ende</th><th className="z">Puffer</th><th>erledigt %</th><th className="z">Plan / Ist (Std.)</th><th>spätestens am</th><th>Verantwortlich</th><th /></tr></thead>
                 <tbody>
                   {e.v.map((x, i) => {
                     const g = pl.vorgaenge.find((y) => String(y.id) === x.key);
@@ -330,6 +364,11 @@ export function Projektplanung() {
                         <td>{g ? (g.dauer ? dat(g.ende) : <span className="portal-muted">Meilenstein</span>) : ''}</td>
                         <td className="z">{g ? (g.kritisch ? <ObjectStatus state="Critical">kritisch</ObjectStatus> : `${g.puffer} T.`) : ''}</td>
                         <td className="schmal"><Input key={`e${x.key}:${x.fertig}`} readonly={!aenderbar} value={x.fertig} accessibleName={`Erledigt ${x.bezeichnung}`} onChange={(ev) => { if (ev.target.value !== x.fertig) setV(i, { fertig: ev.target.value }); }} /></td>
+                        <td className="z">{g && (g.stunden.plan || g.stunden.ist || g.stunden.gemeldet) ? (<>
+                          <ObjectStatus state={g.stunden.plan && g.stunden.ist > g.stunden.plan ? 'Critical' : 'None'}>{std(g.stunden.plan)} / {std(g.stunden.ist)}</ObjectStatus>
+                          {g.stunden.gemeldet > 0 && <small className="pj-herkunft">+ {std(g.stunden.gemeldet)} gemeldet</small>}
+                        </>) : <span className="portal-muted">–</span>}
+                          {g && g.anlagen > 0 && <small className="pj-herkunft">{g.anlagen} {g.anlagen === 1 ? 'Datei' : 'Dateien'}</small>}</td>
                         <td className="datum">
                           <DatePicker key={`s${x.key}:${x.faellig}`} readonly={!aenderbar} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={x.faellig} accessibleName={`Spätestens am ${x.bezeichnung}`}
                                       valueState={g && x.faellig && g.ende > x.faellig ? 'Critical' : 'None'} onChange={(ev) => { if (ev.detail.value !== x.faellig) setV(i, { faellig: ev.detail.value }); }}>
@@ -359,7 +398,9 @@ export function Projektplanung() {
             </div>
           )}
         </Section>
-        <Section title="Gantt-Diagramm" status={pl.vorgaenge.length > 0 && <Text className="portal-muted portal-small">{dat(pl.termin.beginn)} – {dat(pl.termin.ende)} · {pl.termin.tage} Tage · {pl.termin.fertig} % erledigt</Text>}>{gantt}</Section>
+        <Section title="Gantt-Diagramm" status={pl.vorgaenge.length > 0 && <Text className="portal-muted portal-small">{dat(pl.termin.beginn)} – {dat(pl.termin.ende)} · {pl.termin.tage} Tage · {pl.termin.fertig} % erledigt</Text>}>
+          {pl.vorgaenge.length ? <Gantt vorgaenge={pl.vorgaenge} beginn={pl.termin.beginn} ende={pl.termin.ende} bearbeiten={aenderbar && !busy ? ganttBearbeiten : undefined} /> : gantt}
+        </Section>
       </Tab>
 
       <Tab data-key="ressourcen" text="Ressourcen" icon="group" additionalText={String(pl.arbeit.length + pl.material.length)} selected={tab === 'ressourcen'}>
@@ -493,6 +534,7 @@ export function Projektplanung() {
                <Button icon="nav-back" onClick={zurueck}>Übersicht</Button>
                <ObjectStatus state={PROJEKT_STATE[p.status]} inverted>{p.status_text}</ObjectStatus>
                <Button icon="edit" onClick={() => setDialog(p)}>{pflege ? 'Stammdaten, Kosten, Antrag stellen' : 'Stammdaten und Kosten'}</Button>
+               <Button icon="business-objects-experience" onClick={() => setBericht(true)}>Projektbericht (PDF)</Button>
                <Button icon="pdf-attachment" design="Emphasized" onClick={() => setPdf(true)}>Projektantrag (PDF)</Button>
              </> : pflege ? <Button design="Emphasized" icon="add" onClick={() => setDialog('neu')}>Neues Projekt</Button> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
@@ -567,6 +609,8 @@ export function Projektplanung() {
       <ConfirmDialog open={!!weisen} title="Stunden zurückweisen" confirmText="Zurückweisen" askReason danger
                      text={weisen ? `${std(weisen.stunden)} Stunden von ${weisen.name} am ${dat(weisen.datum)} zurückweisen? Die Begründung sieht das Mitglied unter „Meine Zeiten“.` : ''}
                      onCancel={() => setWeisen(null)} onConfirm={(grund) => { const w = weisen; setWeisen(null); if (w) tun(() => api.post<Sicht>(`${PJ}/zeiten/${w.id}/status`, { status: 'ABGELEHNT', grund })); }} />
+      <PdfDialog url={bericht && p ? `${PJ}/${p.id}/bericht.pdf` : null} title={p ? `Projektbericht ${p.bezeichnung}` : ''}
+                 filename={p ? `Projektbericht ${p.bezeichnung}.pdf` : 'Projektbericht.pdf'} onClose={() => setBericht(false)} />
       <PdfDialog url={pdf && p ? `${PJ}/${p.id}/pdf` : null} title={p ? `Projektantrag ${p.bezeichnung}` : ''} filename={p ? `Projektantrag ${p.bezeichnung}.pdf` : 'Projektantrag.pdf'}
                  onClose={() => setPdf(false)}
                  actions={pflege && l?.paperless && p ? (

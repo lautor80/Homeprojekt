@@ -11,11 +11,12 @@ import { P_PROJEKT, projekteLesen, projektLoeschen, projektnummernVorschlag, pro
 import { betragOpt, projektSchema } from '../haushalt/routes.js';
 import { materialUebernehmen, mitgliederLesen, planungKennzahlen, planungSichern, projektSicht } from './logik.js';
 import { meinMitglied, meldbareProjekte, zeitEntscheiden, zeitErfassen, zeitLoeschen, zeitMelden, zeitenLesen, zeitZurueckziehen } from './zeiten.js';
-import { antragAblegen, antragPdf } from './pdf.js';
+import { antragAblegen, antragPdf, berichtPdf } from './pdf.js';
 import { projektLesen } from '../haushalt/projekte.js';
 import { P_VS } from '../vorstand/logik.js';
 import { themaAnlegen } from '../vorstand/themen.js';
 import { addTage, heute } from '../format.js';
+import { anlageSenden, dateiAus, DATEI_SPALTEN } from '../vorstand/anlagen-ablage.js';
 
 /**
  * Berechtigungsobjekte der App „Projekte“ (Projekte des Haushaltsplans mit Termin- und Ressourcenplanung):
@@ -83,6 +84,16 @@ export async function projekteRoutes(app: FastifyInstance) {
   });
 
   app.get('/projekte/:id', lesen, async (req) => projektSicht(DB, pId.parse(req.params).id));
+
+  /** Datei einer Aufgabe bzw. eines Themas, das das Projekt bedient (Issue 692, Stufe 3) – ohne Recht auf die Vorstandssitzungen */
+  app.get('/projekte/:id/dokumente/:aid', lesen, async (req, reply) => {
+    const p = z.object({ id: z.coerce.number().int().positive(), aid: z.coerce.number().int().positive() }).parse(req.params);
+    const [a] = await DB.unsafe(`select ${DATEI_SPALTEN.split(',').map((x) => `a.${x.trim()}`).join(', ')}
+                                   from tco.vs_themen_anlagen a join tco.vs_themen th on th.id = a.thema_id left join tco.vs_schritte sc on sc.id = a.schritt_id
+                                  where a.id = $1 and (sc.projekt_id = $2 or (a.schritt_id is null and th.projekt_id = $2))`, [p.aid, p.id]);
+    if (!a) throw new BusinessError('Die Datei gehört nicht (mehr) zu diesem Projekt.', 404);
+    return anlageSenden(reply, dateiAus(a));
+  });
 
   /**
    * „Im Vorstand besprechen“ (Issue 692): legt ein Thema im Themenparkplatz mit diesem Projekt an (Besprechung in den
@@ -187,6 +198,12 @@ export async function projekteRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- Projektantrag: PDF und Paperless
+  /** Projektbericht (Issue 692, Stufe 4): Fortschritt, Plan/Ist je Vorgang, Stunden je Person, Vorstand, Dokumente */
+  app.get('/projekte/:id/bericht.pdf', lesen, async (req, reply) => {
+    const { pdf, titel } = await berichtPdf(DB, await vereinLesen(), pId.parse(req.params).id);
+    return reply.type('application/pdf').header('content-disposition', `inline; filename="${titel.replace(/[^\wäöüÄÖÜß .()-]/g, '_')}.pdf"`).send(pdf);
+  });
+
   app.get('/projekte/:id/pdf', lesen, async (req, reply) => {
     const { pdf, titel } = await antragPdf(DB, await vereinLesen(), pId.parse(req.params).id);
     return reply.type('application/pdf').header('content-disposition', `inline; filename="${titel.replace(/[^\wäöüÄÖÜß .()-]/g, '_')}.pdf"`).send(pdf);

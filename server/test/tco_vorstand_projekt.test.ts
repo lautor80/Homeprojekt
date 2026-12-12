@@ -188,3 +188,27 @@ test('Status und Fortschritt gekoppelt, in beide Richtungen; entfernen löscht b
   const [linien] = await sql`select projekt_id, status from tco.vs_schritte where titel = 'Linien setzen'`;
   assert.deepEqual([linien.projekt_id, linien.status], [null, 'ERLEDIGT'], 'mit Verlauf: bleibt am Projektthema, vom Projekt gelöst');
 });
+
+test('Plan/Ist je Vorgang und Dokumente auf allen Ebenen (Stufe 3)', async () => {
+  const s = (await call('GET', `${P}/${p2}`)).body.planung;
+  const belag = s.vorgaenge.find((v: any) => v.bezeichnung === 'Belag abtragen');
+  const r = await call('PUT', `${P}/${p2}/planung`, { ...planung(s.vorgaenge.map(alsEingabe)),
+    arbeit: [{ vorgang: String(belag.id), name: 'Helfer', personen: 2, stunden: 4 }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  await sql`insert into tco.hh_projekt_zeit (projekt_id, vorgang_id, name, datum, stunden, status) values
+    (${p2}, ${belag.id}, 'Helfer', '2026-05-02', 3, 'BESTAETIGT'), (${p2}, ${belag.id}, 'Helfer', '2026-05-03', 2, 'GEMELDET')`;
+  const [th] = await sql`select thema_id from tco.vs_schritte where id = ${belag.id}`;
+  await sql`insert into tco.vs_themen_anlagen (thema_id, schritt_id, dateiname, mime, groesse, inhalt, erstellt_von)
+            values (${th.thema_id}, ${belag.id}, 'Angebot.txt', 'text/plain', 5, ${Buffer.from('Hallo')}, 'Test')`;
+  const pl = (await call('GET', `${P}/${p2}`)).body.planung;
+  const v = pl.vorgaenge.find((x: any) => x.id === belag.id);
+  assert.deepEqual([v.stunden, v.anlagen], [{ plan: 8, ist: 3, gemeldet: 2 }, 1]);
+  const d = pl.dokumente.find((x: any) => x.dateiname === 'Angebot.txt');
+  assert.equal(d.vorgang, 'Belag abtragen');
+  const datei = await call('GET', `${P}/${p2}/dokumente/${d.id}`);
+  assert.equal(datei.status, 200);
+  assert.equal((await call('GET', `${P}/${p1}/dokumente/${d.id}`)).status, 404, 'nur im eigenen Projekt');
+  // im Vorstand: Plan/Ist an der Aufgabe
+  const t = (await call('GET', `${V}/themen/${th.thema_id}`)).body;
+  assert.deepEqual(t.schritte.find((x: any) => x.id === belag.id).stunden, { plan: 8, ist: 3 });
+});

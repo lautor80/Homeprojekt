@@ -44,6 +44,8 @@ export interface Schritt {
   fertig: number;
   /** liegt am Projektthema (nur im Projekt angelegt, nicht im Themenparkplatz) */
   nur_projekt: boolean;
+  /** Plan/Ist im Projekt (Issue 692, Stufe 3): Planstunden aus dem Ressourcenplan, bestätigte Stunden – nur mit Projekt */
+  stunden: { plan: number; ist: number } | null;
   /** nur für die Pflege: persönlicher Link, gültig bis, WhatsApp-Link mit Text, E-Mail-Adresse vorhanden */
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;
   /** Antworten zum Schritt (ohne Systemeinträge) und davon neu seit dem letzten Öffnen durch den Leser (mitZaehlern) */
@@ -117,7 +119,9 @@ async function verantwortlicher(tx: Db, e: SchrittEingabe): Promise<{ art: Schri
 // ---------------------------------------------------------------- lesen
 
 const SCHRITT_SQL = (db: Db) => db`
-  s.*, th.titel as thema_titel, th.nur_projekt, vs.jahr as s_jahr, vs.lfd as s_lfd, vs.reihe as s_reihe, e.nr_jahr, e.nr_lfd,
+  s.*, th.titel as thema_titel, th.nur_projekt,
+  case when s.projekt_id is not null then (select coalesce(sum(a.personen * a.stunden), 0) from tco.hh_projekt_arbeit a where a.vorgang_id = s.id)::float8 end as plan_std,
+  case when s.projekt_id is not null then (select coalesce(sum(z.stunden), 0) from tco.hh_projekt_zeit z where z.vorgang_id = s.id and z.status = 'BESTAETIGT')::float8 end as ist_std, vs.jahr as s_jahr, vs.lfd as s_lfd, vs.reihe as s_reihe, e.nr_jahr, e.nr_lfd,
   exists (select 1 from tco.mitglied_benutzer mb where mb.adrnr = s.adrnr) as login,
   pj.id as pj_id, pj.projektnr as pj_nr, pj.bezeichnung as pj_bez, pj.status as pj_status`;
 const SCHRITT_FROM = (db: Db) => db`
@@ -137,6 +141,7 @@ function schrittAus(r: Record<string, unknown>, stichtag: string, anlagen: Schri
     beschluss: r.nr_jahr ? `${r.nr_jahr}/${String(r.nr_lfd).padStart(2, '0')}` : null, vorlage_id: r.vorlage_id == null ? null : Number(r.vorlage_id),
     anlagen, benachrichtigt_am: zeit(r.benachrichtigt_am), projekt: projektAus(r),
     fertig: istOffen(status) ? Math.min(Number(r.fertig ?? 0), 99) : 100, nur_projekt: !!r.nur_projekt,
+    stunden: r.plan_std == null ? null : { plan: Number(r.plan_std), ist: Number(r.ist_std ?? 0) },
   };
 }
 

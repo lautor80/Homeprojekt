@@ -239,6 +239,16 @@ test('Fehler: Kreis in den Abhängigkeiten, unbekanntes Mitglied, Ressource an f
   assert.deepEqual((await call('GET', `${P}/${id}`)).body.planung, vorher);
 });
 
+test('Projektbericht als PDF – mit und ohne Planung (Issue 692)', async () => {
+  let r = await call('GET', `${P}/${id}/bericht.pdf`);
+  assert.equal(r.status, 200);
+  assert.match(r.typ, /application\/pdf/);
+  assert.equal(r.roh.subarray(0, 5).toString(), '%PDF-');
+  const leer = (await call('POST', P, { bezeichnung: 'PP-Test Bericht leer', beginn: '2081-07', ende: '2081-07', positionen: [] })).body.id;
+  r = await call('GET', `${P}/${leer}/bericht.pdf`);
+  assert.equal(r.roh.subarray(0, 5).toString(), '%PDF-');
+});
+
 test('Projektantrag als PDF – mit und ohne Planung', async () => {
   let r = await call('GET', `${P}/${id}/pdf`);
   assert.equal(r.status, 200);

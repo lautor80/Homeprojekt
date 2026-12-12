@@ -24,6 +24,8 @@ export interface Vorgang {
   /** Aufgabe = Vorgang (Issue 692): Mitglied, spätestens am, Status, Thema (Projektthema oder Sitzungsthema) */
   adrnr: string | null; faellig: string | null; status: string;
   thema: { id: number; titel: string; nur_projekt: boolean; top_id: number | null };
+  /** Plan/Ist (Issue 692, Stufe 3): Planstunden aus dem Ressourcenplan, bestätigte und noch offene Meldungen; Zahl der Dateien */
+  stunden: { plan: number; ist: number; gemeldet: number }; anlagen: number;
   /** gerechnet */
   beginn: string; ende: string; puffer: number; kritisch: boolean;
 }
@@ -46,6 +48,27 @@ export interface Planung {
   termin: { beginn: string; ende: string; tage: number; fertig: number };
   summen: RessourcenSummen;
   paperless: { id: number; am: string } | null;
+  /** alle Dateien und Links der Vorgänge und der Themen im Vorstand, die das Projekt bedienen */
+  dokumente: ProjektDokument[];
+}
+export interface ProjektDokument {
+  id: number; dateiname: string; url: string | null; paperless_id: number | null; groesse: number; erstellt_am: string; erstellt_von: string;
+  thema_id: number; thema: string; schritt_id: number | null; vorgang: string | null;
+}
+
+/** Dateien eines Projekts: an seinen Aufgaben (Vorgängen) und an den Themen, die es bedienen */
+export async function projektDokumente(db: Db, projektId: number): Promise<ProjektDokument[]> {
+  const rows = await db`
+    select a.id, a.dateiname, a.url, a.paperless_id, a.groesse, a.erstellt_am::text as erstellt_am, a.erstellt_von, a.thema_id, a.schritt_id,
+           th.titel as thema, th.nur_projekt, sc.titel as vorgang
+      from tco.vs_themen_anlagen a join tco.vs_themen th on th.id = a.thema_id left join tco.vs_schritte sc on sc.id = a.schritt_id
+     where sc.projekt_id = ${projektId} or (a.schritt_id is null and th.projekt_id = ${projektId})
+     order by a.erstellt_am desc, a.id desc`;
+  return rows.map((a) => ({
+    id: Number(a.id), dateiname: a.dateiname as string, url: (a.url as string) ?? null, paperless_id: a.paperless_id == null ? null : Number(a.paperless_id),
+    groesse: Number(a.groesse ?? 0), erstellt_am: a.erstellt_am as string, erstellt_von: a.erstellt_von as string,
+    thema_id: Number(a.thema_id), thema: a.nur_projekt ? 'Projekt' : a.thema as string, schritt_id: a.schritt_id == null ? null : Number(a.schritt_id), vorgang: (a.vorgang as string) ?? null,
+  }));
 }
 
 const letzterTag = (monat: string) => { const [j, m] = monat.split('-').map(Number); return `${monat}-${String(new Date(Date.UTC(j, m, 0)).getUTCDate()).padStart(2, '0')}`; };
@@ -76,6 +99,7 @@ export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
       id: v.id, nr: i + 1, bezeichnung: v.bezeichnung, beginn_fix: v.beginn_fix, dauer: v.dauer, fertig: v.fertig,
       verantwortlich: v.verantwortlich ?? null, notiz: v.notiz ?? null, adrnr: v.adrnr, faellig: v.faellig, status: v.status, thema: v.thema,
       vorgaenger: vor.filter((x) => x.vorgang_id === v.id).map((x) => ({ id: Number(x.vorgaenger_id), nr: nr.get(Number(x.vorgaenger_id))!, abstand: Number(x.abstand) })).sort((a, b) => a.nr - b.nr),
+      stunden: { plan: 0, ist: 0, gemeldet: 0 }, anlagen: 0,
       ...t,
     };
   });
@@ -89,6 +113,15 @@ export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
   });
   const tage = vorgaenge.reduce((s, v) => s + Math.max(v.dauer, 1), 0);
   const zeiten = await zeitenLesen(db, { projekt: p.id });
+  const dokumente = await projektDokumente(db, p.id);
+  for (const v of vorgaenge) {
+    v.stunden = {
+      plan: runden(arbeit.filter((a) => a.vorgang_id === v.id).reduce((s, a) => s + a.personen * a.stunden, 0)),
+      ist: runden(zeiten.filter((z) => z.vorgang_id === v.id && z.status === 'BESTAETIGT').reduce((s, z) => s + z.stunden, 0)),
+      gemeldet: runden(zeiten.filter((z) => z.vorgang_id === v.id && z.status === 'GEMELDET').reduce((s, z) => s + z.stunden, 0)),
+    };
+    v.anlagen = dokumente.filter((d) => d.schritt_id === v.id).length;
+  }
   return {
     stundensatz, offen_fuer_alle: !!kopf?.offen_fuer_alle, vorgaenge, arbeit, material,
     zeiten, ist: zeitenSummen(zeiten, arbeit, stundensatz),
@@ -97,6 +130,7 @@ export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
       : { beginn: `${p.beginn}-01`, ende: letzterTag(p.ende), tage: 0, fertig: 0 },
     summen: ressourcenSummen(arbeit, material, stundensatz),
     paperless: kopf?.antrag_paperless_id ? { id: Number(kopf.antrag_paperless_id), am: kopf.am } : null,
+    dokumente,
   };
 }
 
