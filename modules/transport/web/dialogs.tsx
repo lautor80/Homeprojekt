@@ -4,6 +4,7 @@ import {
   Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
+import { PdfAnzeige } from '@core/components/PdfAnzeige';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { toast } from '@core/toast';
@@ -110,7 +111,7 @@ export function DocsDialog({ docs, onClose }: { docs: Doc[] | null; onClose: () 
           {nichtGespeichert} Das PDF steht nur in dieser Vorschau – bei Bedarf „Herunterladen“.
         </MessageStrip>
       )}
-      {blobUrl && <iframe title="PDF" src={blobUrl} style={{ width: '100%', height: `calc(100% - ${3 + (pfade.length ? 3 : 0) + (nichtGespeichert ? 4 : 0)}rem)`, border: 'none' }} />}
+      {blobUrl && <PdfAnzeige title="PDF" src={blobUrl} style={{ width: '100%', height: `calc(100% - ${3 + (pfade.length ? 3 : 0) + (nichtGespeichert ? 4 : 0)}rem)`, border: 'none' }} />}
     </Dialog>
   );
 }

@@ -1069,3 +1069,15 @@ ui5-tab > * { font-family: var(--sapFontFamily, "72", "72full", Arial, Helvetica
 .portal-versionen__liste { list-style: none; margin: 0; padding: 0; }
 .portal-versionen__liste li { padding: 0.2rem 0; border-bottom: 1px solid var(--sapList_BorderColor); line-height: 1.35; }
 .portal-versionen__liste li:last-child { border-bottom: none; }
+
+/* ---------------------------------------------------------------------------
+   PDF-Anzeige auf Handy und Tablet (web/src/components/PdfAnzeige.tsx, 12.12.2026): Seiten von pdf.js gezeichnet
+   --------------------------------------------------------------------------- */
+.portal-pdf { border: 1px solid var(--sapList_BorderColor); }
+.portal-pdf__leiste {
+  display: flex; align-items: center; gap: 0.25rem; padding: 0.125rem 0.5rem;
+  position: sticky; top: 0; left: 0; z-index: 1;
+  background: var(--sapList_Background); border-bottom: 1px solid var(--sapList_BorderColor);
+}
+.portal-pdf__seiten { flex: 1 0 auto; padding: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.portal-pdf__seite { flex: none; margin-inline: auto; background: #fff; box-shadow: var(--sapContent_Shadow0); }

@@ -4,6 +4,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { usePdf } from '@core/components/PdfDialog';
+import { PdfAnzeige } from '@core/components/PdfAnzeige';
 import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import { F } from './typen';
@@ -127,7 +128,7 @@ export function UeberweisungDialog({ onClose }: { onClose: () => void }) {
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', height: '100%' }}>
           <div style={{ flex: '3 1 28rem', minHeight: '24rem', display: 'flex', flexDirection: 'column' }}>
             {pdfFehler && <MessageStrip design="Negative" hideCloseButton>{pdfFehler}</MessageStrip>}
-            {blobUrl ? <iframe title="Voransicht des Belegs" src={blobUrl} style={{ flex: 1, width: '100%', minHeight: '24rem', border: '1px solid var(--sapList_BorderColor)' }} />
+            {blobUrl ? <PdfAnzeige title="Voransicht des Belegs" src={blobUrl} style={{ flex: 1, width: '100%', minHeight: '24rem', border: '1px solid var(--sapList_BorderColor)' }} />
               : !pdfFehler && <BusyIndicator active style={{ display: 'block', margin: '2rem auto' }} />}
           </div>
           <div style={{ flex: '2 1 22rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', minWidth: 0 }}>

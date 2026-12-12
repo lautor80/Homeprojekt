@@ -8,6 +8,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { usePdf } from '@core/components/PdfDialog';
+import { PdfAnzeige } from '@core/components/PdfAnzeige';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { useCan, useSession } from '@core/session';
 import { toast } from '@core/toast';
@@ -77,7 +78,7 @@ export function BelegVorschau({ id, hoehe = '60vh' }: { id: number | null; hoehe
   if (!id) return <FlexBox alignItems="Center" justifyContent="Center" style={{ height: hoehe, color: 'var(--sapContent_LabelColor)' }}>Keine Vorschau</FlexBox>;
   if (error) return <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>;
   return blobUrl
-    ? <iframe title={`Beleg ${id}`} src={blobUrl} style={{ width: '100%', height: hoehe, border: '1px solid var(--sapList_BorderColor)' }} />
+    ? <PdfAnzeige title={`Beleg ${id}`} src={blobUrl} style={{ width: '100%', height: hoehe, border: '1px solid var(--sapList_BorderColor)' }} />
     : <FlexBox alignItems="Center" justifyContent="Center" style={{ height: hoehe }}>Beleg wird geladen …</FlexBox>;
 }
 
