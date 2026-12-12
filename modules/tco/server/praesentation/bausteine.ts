@@ -25,7 +25,7 @@ import { gueltigerPlan, planLesen, sollIst } from '../haushalt/logik.js';
 import { FARBE, reihenTyp, stilVorgabe, type DiagrammArt, type ReihenStil } from './stil.js';
 import { ewDef, ewDiagramm, ewKatalog, ewKpis, ewTabelle, istEw } from '../werte/katalog.js';
 import { edDef, edDiagramm, edKatalog, edTitel, istEd } from '../baukasten/katalog.js';
-import { FIN_BEREICH, FIN_TABELLEN_TITEL, finAktiv, finDarf, finKpis, finTabelle, istFin } from '../finanz/praesentation.js';
+import { FIN_BEREICH, FIN_TABELLEN_TITEL, finAktiv, finDarf, finKpis, finTabelle, istFin, topPlatzTitel } from '../finanz/praesentation.js';
 
 /** Art der Diagramme (KOMBI: Säulen links + Linien rechts) und Stil der Reihen: stil.ts (ohne Datenbank) */
 export { FARBE, reihenTyp, stilVorgabe, type DiagrammArt, type ReihenStil } from './stil.js';
@@ -172,8 +172,16 @@ async function alleKpis(db: Db, jahr: number): Promise<(Kpi & { bereich: string 
     [FIN_BEREICH, await finKpis(db, jahr)],
   ];
   const alle = b.flatMap(([bereich, l]) => l.filter((k) => !k.todo).map((k) => ({ ...k, bereich })));
-  for (const k of alle) titelMerken(k.key, k.title);
+  // Top-Konten: fester Name „Einnahmen Platz 1“ statt des Kontos, das gerade auf dem Platz steht
+  for (const k of alle) titelMerken(k.key, topPlatzTitel(k.key) ?? k.title);
   return alle;
+}
+
+/** Titel im Katalog: Top-Konten als „Einnahmen Platz 1 (aktuell: 8100 Beiträge)“, damit klar ist, dass der Platz zählt */
+function katalogTitel(k: Kpi): string {
+  const p = topPlatzTitel(k.key);
+  if (!p) return k.title;
+  return k.value === '–' ? p : `${p} (aktuell: ${k.title})`;
 }
 
 export async function katalog(db: Db, jahr: number): Promise<Katalog> {
@@ -184,7 +192,7 @@ export async function katalog(db: Db, jahr: number): Promise<Katalog> {
   // Einnahmen und Ausgaben: nur mit Leserecht der App und eingeschalteter Funktion
   const fin = finAktiv() && finDarf();
   return {
-    kpis: [...(await alleKpis(db, jahr)).filter((k) => fin || k.bereich !== FIN_BEREICH).map((k) => ({ key: k.key, titel: k.title, bereich: k.bereich })), ...ew.kpis],
+    kpis: [...(await alleKpis(db, jahr)).filter((k) => fin || k.bereich !== FIN_BEREICH).map((k) => ({ key: k.key, titel: katalogTitel(k), bereich: k.bereich })), ...ew.kpis],
     diagramme: [...Object.entries(DIAGRAMME).map(([key, d]) => ({ key, titel: d.titel, bereich: d.bereich, art: d.art })), ...ew.diagramme, ...ed],
     tabellen: [...Object.entries(TABELLEN).filter(([key]) => fin || !istFin(key)).map(([key, t]) => ({ key, titel: t.titel, bereich: t.bereich })), ...ew.tabellen],
   };

@@ -20,7 +20,7 @@ import {
   FIN_TABELLEN_TITEL, KEIN_RECHT, finanzKacheln, finanzKachelnOhneRecht, geldKarte, top5Tabelle, type FinTabelle, type FinanzDaten,
 } from './folien-logik.js';
 
-export { FIN_BEREICH, FIN_KPI_KEYS, FIN_TABELLEN_TITEL } from './folien-logik.js';
+export { FIN_BEREICH, FIN_KPI_KEYS, FIN_TABELLEN_TITEL, topPlatzTitel } from './folien-logik.js';
 
 /** Funktion eingeschaltet und App nicht abgeschaltet */
 export const finAktiv = () => funktionAktiv(F_FIN_PRAES) && !rechtAbgeschaltet(P_FINANZ.display);
