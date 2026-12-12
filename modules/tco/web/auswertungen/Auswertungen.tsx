@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Datenbaum, type Kind } from './Datenbaum';
 import { Datenmodelle, type Datenmodell } from './Datenmodelle';
 import {
@@ -14,6 +14,7 @@ import { useBreite } from '@core/components/useBreite';
 import { BREITE, useKlein } from '@core/geraet';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
+import { nachSeite } from '@core/nachladen';
 import { KpiTile } from '../dashboard/KpiTile';
 import { FolienDiagramm } from '../folien/FolienDiagramm';
 import { ZurFolie } from '../folien/ZurFolie';
@@ -66,7 +67,7 @@ const kurz = (s: string, n = 28) => (s.length > n ? `${s.slice(0, n - 1)}…` : 
 type Zug = { feld: DesignerFeld | null } | { reihe: string };
 const ZUG = 'application/x-portal-auswertung';
 /** Ablauf-Ansicht (#704): Leinwand mit React Flow erst laden, wenn sie gebraucht wird */
-const Ablauf = lazy(() => import('./Ablauf'));
+const Ablauf = nachSeite(() => import('./Ablauf'), 'default');
 type Ansicht = 'FORMULAR' | 'ABLAUF';
 const ANSICHT_KEY = 'portal.auswertungen.ansicht';
 type AblaufDefinition = Parameters<typeof ablaufAus>[0];
