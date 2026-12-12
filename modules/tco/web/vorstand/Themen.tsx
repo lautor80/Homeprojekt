@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { ProjektFeld, projektText } from './ProjektFeld';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem,
   SuggestionItem, Text, TextArea,
@@ -64,7 +65,9 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
   const navigate = useNavigate();
   const [offen, setOffen] = useState(true);
   const [d, setD] = useState<ThemenDaten | null>(null);
-  const [dialog, setDialog] = useState<number | 'neu' | null>(null);
+  // Absprung aus der App Projekte (Issue 692): /tco/vorstand?tab=themen&thema=<id> öffnet das Thema
+  const [params] = useSearchParams();
+  const [dialog, setDialog] = useState<number | 'neu' | null>(() => Number(params.get('thema')) || null);
   const laden = useCallback(() => api.get<ThemenDaten>(`${VS}/themen${qs({ offen: offen ? 1 : 0 })}`).then(setD).catch((e) => onFehler(e.message)), [offen, onFehler]);
   useEffect(() => { laden(); }, [laden]);
 
@@ -78,6 +81,11 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
           {(row.original as Thema).teile.length > 0 && (
             <ObjectStatus state="Information" icon={<Icon name="combine" />} style={{ marginLeft: '0.4rem' }}
                           title={(row.original as Thema).teile.map((x) => x.titel).join(' · ')}>+{(row.original as Thema).teile.length} zusammengeführt</ObjectStatus>
+          )}
+          {(row.original as Thema).projekt && (
+            <ObjectStatus state="Indication06" icon={<Icon name="gantt-bars" />} style={{ marginLeft: '0.4rem' }} title="Projekt aus der App Projekte">
+              {projektText((row.original as Thema).projekt!)}
+            </ObjectStatus>
           )}
         </span>
         {row.original.beschreibung && <span className="portal-muted portal-vs__kurz">{(row.original.beschreibung as string).replace(/[*_~`#>[\]()]/g, '').slice(0, 140)}</span>}
@@ -111,7 +119,7 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
 
 // ---------------------------------------------------------------- Dialog: einreichen, ändern, Anlagen, abschließen
 
-type Form = { titel: string; beschreibung: string; prioritaet: 1 | 2 | 3; einreicher: string; von: string; bis: string; helfer_info: string; dauer_min: string };
+type Form = { titel: string; beschreibung: string; prioritaet: 1 | 2 | 3; einreicher: string; von: string; bis: string; helfer_info: string; dauer_min: string; projekt_id: number | null };
 type Neu = { dateien: { name: string; data: string; groesse: number }[]; links: { url: string; bezeichnung: string }[] };
 
 export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
@@ -124,7 +132,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [f, setF] = useState<Form | null>(id ? null : ((): Form => {
     const h = new Date();
     const bis = new Date(h); bis.setMonth(bis.getMonth() + 3);
-    return { titel: '', beschreibung: '', prioritaet: 2, einreicher: daten.ich, von: tagIsoLokal(h), bis: tagIsoLokal(bis), helfer_info: '', dauer_min: '' };
+    return { titel: '', beschreibung: '', prioritaet: 2, einreicher: daten.ich, von: tagIsoLokal(h), bis: tagIsoLokal(bis), helfer_info: '', dauer_min: '', projekt_id: null };
   })());
   const [neu, setNeu] = useState<Neu>({ dateien: [], links: [] });
   const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
@@ -144,7 +152,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
     try {
       const x = await api.get<ThemaDetail>(`${VS}/themen/${aktiv}`);
       setT(x);
-      setF((alt) => alt ?? { titel: x.titel, beschreibung: x.beschreibung ?? '', prioritaet: x.prioritaet, einreicher: x.einreicher, von: x.von, bis: x.bis, helfer_info: x.helfer_info ?? '', dauer_min: x.dauer_min ? String(x.dauer_min) : '' });
+      setF((alt) => alt ?? { titel: x.titel, beschreibung: x.beschreibung ?? '', prioritaet: x.prioritaet, einreicher: x.einreicher, von: x.von, bis: x.bis, helfer_info: x.helfer_info ?? '', dauer_min: x.dauer_min ? String(x.dauer_min) : '', projekt_id: x.projekt?.id ?? null });
     } catch (e) { setFehler((e as Error).message); }
   }, [aktiv]);
   useEffect(() => { laden(); }, [laden]);
@@ -275,6 +283,9 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             <Input type="Number" value={f.dauer_min} readonly={!rw} placeholder="z. B. 15" accessibleName="Geplante Dauer in Minuten"
                    valueState={f.dauer_min && !(Number(f.dauer_min) >= 1 && Number(f.dauer_min) <= 600) ? 'Negative' : 'None'}
                    onInput={(e) => setF({ ...f, dauer_min: e.target.value })} />
+          </FieldBox>
+          <FieldBox label="Projekt">
+            <ProjektFeld value={f.projekt_id} projekt={t?.projekt} readonly={!rw} onChange={(id) => setF({ ...f, projekt_id: id })} />
           </FieldBox>
         </FormGrid>
         <div className="portal-vs__thema-scroll">

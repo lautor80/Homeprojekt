@@ -3,6 +3,9 @@ import type { FolieDaten } from '../../server/praesentation/layouts';
 
 export const VS = `${TCO}/vorstand`;
 
+/** Projekt aus der App Projekte (Issue 692) */
+export interface ProjektKurz { id: number; nr: string | null; bezeichnung: string; status: string }
+
 export type Status = 'GEPLANT' | 'LAEUFT' | 'ENTWURF' | 'FREIGEGEBEN';
 export type Teilnahme = 'OFFEN' | 'ANWESEND' | 'ENTSCHULDIGT' | 'FEHLT';
 export type Ergebnis = 'ANGENOMMEN' | 'ABGELEHNT';
@@ -42,6 +45,8 @@ export interface Top {
   id: number; pos: number; nr: number; titel: string; verantwortlich: string | null; text: string | null; status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT'; eintraege: Eintrag[];
   /** aus dem Themenparkplatz */
   thema_id: number | null;
+  /** Projekt des Themas (Issue 692) */
+  projekt: ProjektKurz | null;
   /** geplante Dauer in Minuten */
   dauer_min: number | null;
   /** Verlauf über mehrere Sitzungen: frühere und spätere Behandlungen desselben Themas */
@@ -94,6 +99,8 @@ export interface ThemaTeil {
 export interface Thema {
   id: number; titel: string; beschreibung: string | null; prioritaet: 1 | 2 | 3; prioritaet_text: string;
   einreicher: string; eigenes: boolean; von: string; bis: string; helfer_info: string | null; dauer_min: number | null;
+  /** Projekt aus der App Projekte (Issue 692) – gilt auch für den Tagesordnungspunkt */
+  projekt: ProjektKurz | null;
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean; frist: 'VERSPAETET' | 'BALD' | null;
   sitzung: { id: number; nr: string; datum: string; status: Status; top_id: number | null; vertagt: boolean } | null;
@@ -115,6 +122,10 @@ export interface Schritt {
   betreuer: string | null; faellig: string | null; status: SchrittStatus; status_text: string; frist: 'UEBERFAELLIG' | 'BALD' | null;
   erledigt_am: string | null; erledigt_von: string | null; sitzung: { id: number; nr: string } | null; beschluss: string | null; vorlage_id: number | null;
   anlagen: SchrittAnlage[]; benachrichtigt_am: string | null;
+  /** Projekt (Issue 692): vom Thema geerbt, änderbar */
+  projekt: ProjektKurz | null;
+  /** Fortschritt in % (Vorgang im Projekt) und ob die Aufgabe nur im Projekt angelegt wurde (Projektthema) */
+  fertig?: number; nur_projekt?: boolean;
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;
   /** Antworten zum Schritt (ohne Systemeinträge) und davon neu seit dem letzten Öffnen */
   antworten?: number; neu?: number;

@@ -28,10 +28,11 @@ import { ketteVonTop, punkteZurAuswahl, themaVerketten, topLoesen, topVerketten 
 import { mitLinks, mitZaehlern, offeneZaehlen, schritteLesen } from './schritte.js';
 import { schritteRoutes } from './schritte-routes.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
-import { meinMitglied, rechte, folieRecht, wer, nr, pId, text, teilnahme, kopfSchema, topSchema, eintragSchema, dateienSchema, dekodiert } from './routen-basis.js';
+import { meinMitglied, person, rechte, folieRecht, wer, nr, pId, text, teilnahme, kopfSchema, topSchema, eintragSchema, dateienSchema, dekodiert } from './routen-basis.js';
 import { anlageAnlegen, anlageLoeschen, linkAnlegen } from './anlagen.js';
 import { importAusfuehren } from './protokoll-import.js';
 import { folienRoutes } from './folien-routes.js';
+import { projekteZurWahl, topProjektSetzen } from './projekt.js';
 import { themenRoutes } from './themen-routes.js';
 import { signaturRoutes } from './signatur-routes.js';
 import { umlaufRoutes } from './umlauf-routes.js';
@@ -296,6 +297,20 @@ export async function vorstandRoutes(app: FastifyInstance) {
     const b = topSchema.parse(req.body);
     await change(req, (tx) => topAendern(tx, id, b, wer(req)), { action: 'VS_TOP' });
     return { text: 'Gesichert.' };
+  });
+
+  // ---------------------------------------------------------------- Projekt (Issue 692)
+  /** Projekte zur Auswahl an Thema, Tagesordnungspunkt und Aufgabe – ohne eigenes Recht auf die App Projekte */
+  app.get('/vorstand/projekte', lesen, async (req) => {
+    const q = z.object({ auch: nr.optional() }).parse(req.query);
+    return { projekte: await projekteZurWahl(DB, q.auch ?? null) };
+  });
+  /** Projekt am Tagesordnungspunkt = am Thema des Punkts (null löst es) */
+  app.put('/vorstand/tops/:id/projekt', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ projekt_id: nr.nullable() }).parse(req.body);
+    await change(req, (tx) => topProjektSetzen(tx, id, b.projekt_id, person(req)), { action: 'VS_TOP' });
+    return { text: b.projekt_id ? 'Projekt zugeordnet.' : 'Projekt gelöst.' };
   });
 
   // ---------------------------------------------------------------- Folien (folien-routes.ts)

@@ -15,7 +15,7 @@ const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 
-interface Treffer { key: string; art: string; titel: string; pfad: string }
+interface Treffer { key: string; art: string; titel: string; text?: string; pfad: string }
 let app: Awaited<ReturnType<typeof buildApp>>;
 function client() {
   let cookie = '';
@@ -78,4 +78,26 @@ test('Platzhalter sind normale Zeichen, zu kurze Begriffe suchen nichts', async 
   assert.deepEqual(await suche(admin, '%%'), []);
   assert.deepEqual(await suche(admin, 'm'), []);
   assert.equal((await client()('GET', '/api/suche?q=matchball')).status, 401);
+});
+
+test('Aufgaben, Rechnungsnummern und reine Hallenbenutzer (#693)', async () => {
+  const [{ id: th }] = await sql`insert into tco.vs_themen (titel, einreicher, von, bis) values ('Flutlicht', 'Mia Matchball', '2026-01-01', '2026-12-31') returning id`;
+  const [{ id: sc }] = await sql`insert into tco.vs_schritte (thema_id, titel, art, adrnr, verantwortlich, faellig)
+                                 values (${th}, 'Angebote Flutlichtmasten einholen', 'VORSTAND', '4711', 'Mia Matchball', '2026-03-01') returning id`;
+  await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, betrag) values ('2026_052', 2026, 52, 'KARL KUNDE', 120.5), ('2026_053', 2026, 53, 'MIA MATCHBALL', 10)`;
+  await sql`insert into tco.bookings (bid, datum, kunde) values ('B1', '2026-01-10', 'KARL KUNDE'), ('B2', '2026-01-11', 'MIA MATCHBALL')`;
+
+  const a = (await suche(admin, 'flutlichtmasten')).find((x) => x.key === `VS_AUFGABE:${sc}`);
+  assert.equal(a?.pfad, `/tco/vorstand?tab=aufgaben&schritt=${sc}`);
+  assert.match(a?.text ?? '', /Mia Matchball · fällig 01\.03\.2026 · offen · Thema Flutlicht/);
+
+  for (const q of ['2026_052', '2026/052', '2026-052']) {
+    const r = (await suche(admin, q)).find((x) => x.key === 'RECHNUNG:2026_052');
+    assert.equal(r?.pfad, '/tco/halle?kunde=KARL%20KUNDE&rgnr=2026_052', q);
+    assert.equal(r?.text, 'Karl Kunde · 120,50 €');
+  }
+  const h = await suche(admin, 'kunde');
+  assert.equal(h.find((x) => x.key === 'HALLENKUNDE:KARL KUNDE')?.titel, 'Karl Kunde');
+  assert.ok(!(await suche(admin, 'matchball')).some((x) => x.key.startsWith('HALLENKUNDE:')), 'Mitglieder kommen nicht doppelt');
+  assert.ok(!(await suche(inventar, '2026_052')).length, 'ohne Recht Halle keine Rechnung');
 });

@@ -17,6 +17,8 @@ export interface NavEntry {
   extern?: string;
   /** Eintrag nur sichtbar mit dieser Berechtigung */
   permission?: string;
+  /** weitere Suchbegriffe für die Portalsuche, z. B. „Berechtigungen“ für die App „Rollen“ (#693) */
+  stichworte?: string;
   children?: NavEntry[];
   /** Trennlinie in der Seitenleiste über diesem Eintrag (Stufe 3) – entfällt von selbst, wenn darüber nichts sichtbar ist */
   trenner?: boolean;

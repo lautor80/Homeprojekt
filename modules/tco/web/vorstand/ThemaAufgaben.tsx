@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ProjektFeld } from './ProjektFeld';
 import { useNavigate } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Text,
@@ -157,9 +158,10 @@ export function Fortschritt({ f }: { f: { gesamt: number; erledigt: number; uebe
   );
 }
 
-export function TerminAnzeige({ s }: { s: Pick<Schritt, 'faellig' | 'frist'> }) {
-  if (!s.faellig) return <span className="portal-muted">ohne Termin</span>;
-  return s.frist ? <ObjectStatus state={s.frist === 'UEBERFAELLIG' ? 'Negative' : 'Critical'}>bis {dat(s.faellig)}</ObjectStatus> : <span>bis {dat(s.faellig)}</span>;
+export function TerminAnzeige({ s }: { s: Pick<Schritt, 'faellig' | 'frist'> & Partial<Pick<Schritt, 'fertig' | 'status'>> }) {
+  const anteil = s.fertig && s.fertig < 100 && s.status !== 'ERLEDIGT' ? ` · ${s.fertig} % erledigt` : '';
+  if (!s.faellig) return <span className="portal-muted">ohne Termin{anteil}</span>;
+  return s.frist ? <><ObjectStatus state={s.frist === 'UEBERFAELLIG' ? 'Negative' : 'Critical'}>bis {dat(s.faellig)}</ObjectStatus>{anteil}</> : <span>bis {dat(s.faellig)}{anteil}</span>;
 }
 
 /** Verantwortlicher mit Art und Zugang */
@@ -272,6 +274,8 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
   const [f, setF] = useState({
     titel: schritt?.titel ?? vorschlag?.titel ?? '', beschreibung: schritt?.beschreibung ?? '', faellig: schritt?.faellig ?? '',
     adrnr: schritt?.adrnr ?? vorschlag?.adrnr ?? null as string | null, extern: schritt?.art === 'EXTERN' ? schritt.verantwortlich : '', benachrichtigen: true,
+    /** Projekt (Issue 692): neue Aufgabe ohne Wahl = wie das Thema (undefined), sonst die Wahl */
+    projekt_id: (schritt ? schritt.projekt?.id ?? null : undefined) as number | null | undefined,
   });
   const [wahl, setWahl] = useState<Wahl>(schritt?.art === 'EXTERN' ? 'EXTERN' : schritt?.art === 'HELFER' ? 'HELFER' : 'VORSTAND');
   const [suche, setSuche] = useState('');
@@ -301,7 +305,8 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
 
   async function sichern() {
     setBusy(true); setFehler(null);
-    const body = { titel: f.titel, beschreibung: f.beschreibung || null, faellig: f.faellig || null, adrnr, extern: wahl === 'EXTERN' ? f.extern : null, benachrichtigen: f.benachrichtigen && !!adrnr };
+    const body = { titel: f.titel, beschreibung: f.beschreibung || null, faellig: f.faellig || null, adrnr, extern: wahl === 'EXTERN' ? f.extern : null, benachrichtigen: f.benachrichtigen && !!adrnr,
+      ...(f.projekt_id === undefined ? {} : { projekt_id: f.projekt_id }) };
     try {
       const r = schritt ? await api.put<{ text: string }>(`${VS}/schritte/${schritt.id}`, body)
         : 'thema' in ziel ? await api.post<{ text: string }>(`${VS}/themen/${ziel.thema}/schritte`, body)
@@ -354,6 +359,10 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
           </FieldBox>
           <FieldBox label="Termin">
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.faellig} onChange={(e) => setF({ ...f, faellig: e.detail.value })} />
+          </FieldBox>
+          <FieldBox label="Projekt">
+            <ProjektFeld value={f.projekt_id ?? null} projekt={schritt?.projekt} leerText={schritt ? '– kein Projekt –' : '– wie das Thema –'}
+                         onChange={(id) => setF({ ...f, projekt_id: id ?? (schritt ? null : undefined) })} />
           </FieldBox>
           <FieldBox label="Beschreibung" wide>
             <TextArea rows={3} growing growingMaxRows={10} value={f.beschreibung} maxlength={10000} placeholder="Was ist genau zu tun? (sieht auch der Verantwortliche)"

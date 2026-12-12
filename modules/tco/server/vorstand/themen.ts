@@ -28,6 +28,7 @@ import { beschlussNr, sitzungNr, verantwortlicheAnzeigen } from './regeln.js';
 import { verlaufLesen, type VerlaufPunkt } from './verlauf.js';
 import { hatAnmerkungen, systemEintrag } from './anmerkungen.js';
 import { fortschrittJeThema, offeneAnzahl, offeneEntfallen } from './schritte.js';
+import { projektAus, projektPruefen, themaProjektSetzen, type ProjektKurz } from './projekt.js';
 
 export type ThemaStand = 'GEPARKT' | 'EINGEPLANT' | 'BESPROCHEN' | 'ABGESCHLOSSEN' | 'ZUSAMMENGEFUEHRT';
 export const STAND_TEXT: Record<ThemaStand, string> = { GEPARKT: 'geparkt', EINGEPLANT: 'eingeplant', BESPROCHEN: 'besprochen', ABGESCHLOSSEN: 'abgeschlossen', ZUSAMMENGEFUEHRT: 'zusammengeführt' };
@@ -45,6 +46,8 @@ export interface Thema {
   helfer_info: string | null;
   /** geplante Dauer in Minuten – wird beim Einplanen in den Tagesordnungspunkt übernommen */
   dauer_min: number | null;
+  /** Projekt aus der App Projekte (Issue 692) – gilt auch für den Tagesordnungspunkt des Themas */
+  projekt: ProjektKurz | null;
   /** Checklistenschritte: gesamt (ohne „entfällt“), erledigt, offen, davon überfällig */
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean;
@@ -66,7 +69,7 @@ export interface ThemaTeil {
   id: number; titel: string; beschreibung: string | null; einreicher: string; anlagen: ThemaAnlage[];
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number }; am: string | null; von: string | null;
 }
-export interface ThemaEingabe { titel: string; beschreibung?: string | null; prioritaet: 1 | 2 | 3; einreicher?: string | null; von: string; bis: string; helfer_info?: string | null; dauer_min?: number | null }
+export interface ThemaEingabe { titel: string; beschreibung?: string | null; prioritaet: 1 | 2 | 3; einreicher?: string | null; von: string; bis: string; helfer_info?: string | null; dauer_min?: number | null; /** undefined = unverändert, null = lösen */ projekt_id?: number | null }
 
 const leer = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
 const zeit = (z: unknown) => (z ? new Date(z as string).toISOString() : null);
@@ -144,13 +147,15 @@ const THEMA_SQL = (db: Db) => db`
   coalesce(t.sitzung_id, th.zuletzt_sitzung_id) as s_id,
   s.jahr as s_jahr, s.lfd as s_lfd, s.reihe as s_reihe, s.status as s_status,
   coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum)::text as s_datum,
-  ul.id as u_id, ul.status as u_status, ul.nr_jahr as u_nr_jahr, ul.nr_lfd as u_nr_lfd, ul.frist::text as u_frist`;
+  ul.id as u_id, ul.status as u_status, ul.nr_jahr as u_nr_jahr, ul.nr_lfd as u_nr_lfd, ul.frist::text as u_frist,
+  pj.id as pj_id, pj.projektnr as pj_nr, pj.bezeichnung as pj_bez, pj.status as pj_status`;
 const THEMA_FROM = (db: Db) => db`
   tco.vs_themen th
   left join tco.vs_themen h on h.id = th.zusammengefuehrt_in
   left join tco.vs_tops t on t.id = th.top_id
   left join tco.vs_sitzungen s on s.id = coalesce(t.sitzung_id, th.zuletzt_sitzung_id)
   left join tco.kal_events e on e.id = s.event_id
+  left join tco.hh_projekt pj on pj.id = th.projekt_id
   left join lateral (select u.id, u.status, u.nr_jahr, u.nr_lfd, u.frist from tco.vs_umlauf u where u.thema_id = th.id order by u.id desc limit 1) ul on true`;
 
 const OHNE_SCHRITTE = { gesamt: 0, erledigt: 0, offen: 0, ueberfaellig: 0 };
@@ -163,7 +168,7 @@ function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: st
   return {
     id: Number(r.id), titel: r.titel as string, beschreibung: (r.beschreibung as string) ?? null, prioritaet: prio, prioritaet_text: PRIO_TEXT[prio],
     einreicher: r.einreicher as string, eigenes: !!userId && r.einreicher_user === userId, von: r.von as string, bis,
-    helfer_info: (r.helfer_info as string) ?? null, dauer_min: r.dauer_min == null ? null : Number(r.dauer_min), schritte_stand: schritte,
+    helfer_info: (r.helfer_info as string) ?? null, dauer_min: r.dauer_min == null ? null : Number(r.dauer_min), projekt: projektAus(r), schritte_stand: schritte,
     stand, stand_text: STAND_TEXT[stand], ueberfaellig: stand === 'GEPARKT' && bis < stichtag, frist: themaFrist({ stand, von: r.von as string }, stichtag),
     sitzung: r.s_id ? {
       id: Number(r.s_id), nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd), r.s_reihe as string), datum: r.s_datum as string, status: r.s_status as string,
@@ -197,6 +202,8 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
   const rows = await db`
     select ${THEMA_SQL(db)} from ${THEMA_FROM(db)}
      where (${o.ids ?? null}::int[] is null or th.id = any(${o.ids ?? null}::int[]))
+       -- Projektthemen (Issue 692) stehen nicht im Themenparkplatz, nur gezielt (ids)
+       and (${o.ids ?? null}::int[] is not null or not th.nur_projekt)
        and (${!!o.offen}::boolean = false or (th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and (t.id is null or t.status <> 'ERLEDIGT')))
      order by (th.zusammengefuehrt_in is not null), (th.abgeschlossen_am is not null), (t.status is not distinct from 'ERLEDIGT'), th.prioritaet, th.bis, th.id`;
   const ids = rows.map((r) => Number(r.id));
@@ -280,10 +287,11 @@ async function themaFuerAenderung(tx: Db, id: number, o: { userId: string | null
 
 export async function themaAnlegen(tx: Db, e: ThemaEingabe, wer: { name: string; userId: string | null }): Promise<number> {
   zeitraumPruefen(e.von, e.bis);
+  await projektPruefen(tx, e.projekt_id);
   const [r] = await tx`
-    insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, helfer_info, dauer_min, erstellt_von, geaendert_von)
+    insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, helfer_info, dauer_min, projekt_id, erstellt_von, geaendert_von)
     values (${e.titel.trim()}, ${leer(e.beschreibung)}, ${e.prioritaet}, ${(await verantwortlicheNormal(tx, e.einreicher)) ?? wer.name}, ${wer.userId}, ${e.von}, ${e.bis}, ${leer(e.helfer_info)}, ${e.dauer_min ?? null},
-            ${wer.name}, ${wer.name})
+            ${e.projekt_id ?? null}, ${wer.name}, ${wer.name})
     returning id`;
   return Number(r.id);
 }
@@ -296,6 +304,7 @@ export async function themaAendern(tx: Db, id: number, e: ThemaEingabe, wer: { n
                                     geaendert_am = now(), geaendert_von = ${wer.name}
             where id = ${id}`;
   if (e.dauer_min !== undefined) await tx`update tco.vs_themen set dauer_min = ${e.dauer_min} where id = ${id}`;
+  if (e.projekt_id !== undefined) await themaProjektSetzen(tx, id, e.projekt_id, wer);
 }
 
 /**
@@ -514,7 +523,7 @@ export async function vorschlaegeEinplanen(tx: Db, sitzungId: number, wer: strin
   if (!s) return 0;
   const rows = await tx`
     select th.id, th.prioritaet, th.bis::text as bis from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id
-     where th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and (tp.id is null or tp.status = 'VERTAGT') and ${s.datum}::date between th.von and th.bis
+     where th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and not th.nur_projekt and (tp.id is null or tp.status = 'VERTAGT') and ${s.datum}::date between th.von and th.bis
        -- Thema im laufenden Umlauf: nicht einplanen (es wird gerade online entschieden)
        and not exists (select 1 from tco.vs_umlauf u where u.thema_id = th.id and u.status = 'OFFEN')`;
   const ids = rows.map((r) => ({ id: Number(r.id), prioritaet: Number(r.prioritaet), bis: r.bis as string })).sort(vorschlagOrdnung).map((r) => r.id);

@@ -1,18 +1,20 @@
 import type { Dispatch, SetStateAction } from 'react';
+import { ProjektFeld } from './ProjektFeld';
 import { useState } from 'react';
 import { Button, DatePicker, Dialog, Icon, Input, Label, MessageStrip, Option, RadioButton, Select, Text } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { dat } from '../util';
-import { ART_TEXT, tagIso, uhrzeit, VS, type Art, type Eintrag, type EventWahl, type SitzungDetail, type Top } from './typen';
+import { ART_TEXT, tagIso, uhrzeit, VS, type Art, type Eintrag, type EventWahl, type ProjektKurz, type SitzungDetail, type Top } from './typen';
 import { FormatEditor } from './FormatText';
 import { NamenFeld } from './NamenFeld';
 import { DIALOG_BREITE } from '@core/geraet';
 
 /** Bearbeitungsdialoge einer Vorstandssitzung (Kopfdaten, Tagesordnungspunkt, Beschluss/Aufgabe/Info, Gast, Link, Veranstaltung) */
 export type KopfForm = { titel: string; art: Art; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string; online_link: string };
-export type TopForm = { id?: number; titel: string; verantwortlich: string; text: string; status: Top['status']; /** Minuten, leer = keine */ dauer_min: string };
+export type TopForm = { id?: number; titel: string; verantwortlich: string; text: string; status: Top['status']; /** Minuten, leer = keine */ dauer_min: string;
+  /** Projekt am Thema des Punkts (Issue 692) – projekt_alt: Stand beim Öffnen */ projekt_id: number | null; projekt_alt: number | null; projekt: ProjektKurz | null };
 export type EintragForm = { id?: number; top_id: number; art: Eintrag['art']; text: string; ja: string; nein: string; enthaltung: string; ergebnis: '' | 'ANGENOMMEN' | 'ABGELEHNT'; verantwortlich: string; faellig: string };
 const zahlOderNull = (s: string) => (s.trim() === '' ? null : Number(s));
 export type GastForm = { name: string; rolle: string };
@@ -61,7 +63,12 @@ export function TopDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps<
   return (
     <Dialog open headerText={f.id ? 'Tagesordnungspunkt' : 'Neuer Tagesordnungspunkt'} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.titel.trim() || busy} onClick={async () => {
-              const ok = await sichern(() => (f.id ? api.put(`${VS}/tops/${f.id}`, f) : api.post(`${VS}/sitzungen/${s.id}/tops`, f)));
+              const ok = await sichern(async () => {
+                const r = f.id ? await api.put(`${VS}/tops/${f.id}`, f) : await api.post<{ id: number }>(`${VS}/sitzungen/${s.id}/tops`, f);
+                const id = f.id ?? (r as { id: number }).id;
+                if (f.projekt_id !== f.projekt_alt) await api.put(`${VS}/tops/${id}/projekt`, { projekt_id: f.projekt_id });
+                return r;
+              });
               if (ok) onClose();
             }}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <FormGrid>
@@ -71,6 +78,9 @@ export function TopDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps<
           <Input type="Number" value={f.dauer_min} icon={<Icon name="time-entry-request" />} placeholder="z. B. 15" accessibleName="Geplante Dauer in Minuten"
                  valueState={f.dauer_min && !(Number(f.dauer_min) >= 1 && Number(f.dauer_min) <= 600) ? 'Negative' : 'None'}
                  onInput={(e) => setzen({ ...f, dauer_min: e.target.value })} />
+        </FieldBox>
+        <FieldBox label="Projekt (gilt für das Thema und seine Aufgaben)">
+          <ProjektFeld value={f.projekt_id} projekt={f.projekt} onChange={(id) => setzen({ ...f, projekt_id: id })} />
         </FieldBox>
         <FieldBox label="Protokolltext" wide><FormatEditor label="Protokolltext" rows={12} value={f.text} onChange={(v) => setzen({ ...f, text: v })} placeholder="Was wurde besprochen? Beschlüsse und Aufgaben werden darunter einzeln erfasst." /></FieldBox>
       </FormGrid>

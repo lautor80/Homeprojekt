@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { projektText } from './ProjektFeld';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, Dialog, Icon, Label, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem,
@@ -192,7 +193,8 @@ export function Sitzung() {
     tun(() => api.post(`${VS}/sitzungen/${s.id}/reihenfolge`, { tops: ids }));
   };
   const plan = zeitplan(s.beginn, s.ende, s.tops.map((t) => t.dauer_min));
-  const topForm = (t: Top): TopForm => ({ id: t.id, titel: t.titel, verantwortlich: t.verantwortlich ?? '', text: t.text ?? '', status: t.status, dauer_min: t.dauer_min ? String(t.dauer_min) : '' });
+  const topForm = (t: Top): TopForm => ({ id: t.id, titel: t.titel, verantwortlich: t.verantwortlich ?? '', text: t.text ?? '', status: t.status, dauer_min: t.dauer_min ? String(t.dauer_min) : '',
+    projekt_id: t.projekt?.id ?? null, projekt_alt: t.projekt?.id ?? null, projekt: t.projekt });
   const kopfOeffnen = () => setKopf({
     titel: s.titel, art: s.art, datum: s.datum, beginn: s.beginn ?? '', ende: s.ende ?? '', ort: s.ort ?? '', leitung: s.leitung ?? '',
     protokoll_von: s.protokoll_von ?? '', bemerkung: s.bemerkung ?? '', online_link: s.online_link ?? '',
@@ -344,7 +346,7 @@ export function Sitzung() {
                    status={<ZeitplanStand plan={plan} />}
                    actions={rw ? <>
                      <Button design="Transparent" icon="bookmark" tooltip="Themen aus dem Themenparkplatz in die Tagesordnung aufnehmen" onClick={() => setAusPark(true)}>Aus dem Parkplatz</Button>
-                     <Button design="Transparent" icon="add" onClick={() => setTop({ titel: '', verantwortlich: '', text: '', status: 'OFFEN', dauer_min: '' })}>Tagesordnungspunkt</Button>
+                     <Button design="Transparent" icon="add" onClick={() => setTop({ titel: '', verantwortlich: '', text: '', status: 'OFFEN', dauer_min: '', projekt_id: null, projekt_alt: null, projekt: null })}>Tagesordnungspunkt</Button>
                    </> : undefined}>
             {!s.tops.length && <Empty>Noch keine Tagesordnungspunkte.</Empty>}
             {s.tops.map((t, i) => {
@@ -358,6 +360,7 @@ export function Sitzung() {
                   <span className="portal-vs__tnr">TOP {t.nr}</span>
                   <span className="portal-vs__ttitel">{t.titel}</span>
                   {t.thema_id && <ObjectStatus state="Indication05" icon={<Icon name="bookmark" />} title="aus dem Themenparkplatz">Parkplatz</ObjectStatus>}
+                  {t.projekt && <ObjectStatus state="Indication06" icon={<Icon name="gantt-bars" />} title="Projekt aus der App Projekte">{projektText(t.projekt)}</ObjectStatus>}
                   {t.verlauf_vorher.length > 0 && <ObjectStatus state="Information" icon={<Icon name="history" />} title="wurde schon in früheren Sitzungen behandelt">fortgesetzt</ObjectStatus>}
                   {t.verantwortlich && <span className="portal-muted">{t.verantwortlich}</span>}
                   {(t.dauer_min || plan.start[i]) && (

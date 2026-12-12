@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer, Text,
+  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Link, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -17,6 +17,8 @@ import { Gantt, type GanttVorgang } from './Gantt';
 import '../haushalt/haushalt.css';
 import './projekte.css';
 import { heute } from '@core/datum';
+import { useCan } from '@core/session';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 /**
  * App „Projekte“: die Projekte des Haushaltsplans mit allem, was zur Umsetzung gehört. Die Kostenplanung (Positionen,
@@ -32,7 +34,11 @@ const MELDBAR = ['GENEHMIGT', 'UMSETZUNG'];
 
 interface Summen { stunden: number; eigenleistung: number; personen: number; material: number; material_beschafft: number }
 interface Termin { beginn: string; ende: string; tage: number; fertig: number }
-interface Vorgang extends GanttVorgang { beginn_fix: string | null; verantwortlich: string | null; notiz: string | null }
+/** Vorgang = Aufgabe im Vorstand (Issue 692): Mitglied, spätestens am, Status und Thema (Projektthema oder Sitzungsthema) */
+interface Vorgang extends GanttVorgang {
+  beginn_fix: string | null; verantwortlich: string | null; notiz: string | null; adrnr: string | null; faellig: string | null; status: string;
+  thema: { id: number; titel: string; nur_projekt: boolean; top_id: number | null };
+}
 interface Arbeit { id: number; vorgang_id: number | null; adrnr: string | null; name: string; taetigkeit: string | null; personen: number; stunden: number; satz: number | null; satz_gilt: number; wert: number }
 interface Material { id: number; vorgang_id: number | null; bezeichnung: string; menge: number; einheit: string | null; preis: number; lieferant: string | null; beschafft: boolean; summe: number }
 type ZeitStatus = 'GEMELDET' | 'BESTAETIGT' | 'ABGELEHNT';
@@ -40,17 +46,19 @@ export interface Zeit { id: number; projekt_id: number; projekt: string; vorgang
 interface Ist { stunden: number; wert: number; gemeldet: number; personen: { name: string; adrnr: string | null; geplant: number; gemeldet: number; bestaetigt: number; offen: number }[] }
 export const ZEIT_STATE: Record<ZeitStatus, 'Critical' | 'Positive' | 'Negative'> = { GEMELDET: 'Critical', BESTAETIGT: 'Positive', ABGELEHNT: 'Negative' };
 interface Planung { stundensatz: number; offen_fuer_alle: boolean; zeiten: Zeit[]; ist: Ist; vorgaenge: Vorgang[]; arbeit: Arbeit[]; material: Material[]; termin: Termin; summen: Summen; paperless: { id: number; am: string } | null }
-interface Sicht { projekt: Projekt; planung: Planung }
+/** Themen im Vorstand, die das Projekt bedienen (Issue 692) */
+interface VorstandThema { id: number; titel: string; abgeschlossen: boolean; top: { id: number; sitzung_id: number; sitzung_nr: string; datum: string; status: string } | null }
+interface Sicht { projekt: Projekt; planung: Planung; vorstand: VorstandThema[] }
 type Zeile = Projekt & { termin: Termin; summen: Summen; vorgaenge: number; ist: { stunden: number; gemeldet: number; wert: number } };
 interface Liste extends Omit<ProjektListe, 'projekte'> {
   projekte: Zeile[]; pflege: boolean; konten: { konto: string; name: string; art: 'E' | 'A' }[]; mitglieder: { adrnr: string; name: string }[]; paperless: boolean; jahr: number;
 }
 
 /** Entwurf der Planung in der Oberfläche: Zahlen als Text (deutsche Schreibweise), Vorgänger als „1; 2+3“ */
-interface VZ { key: string; bezeichnung: string; beginn: string; dauer: string; fertig: string; verantwortlich: string; vor: string }
+interface VZ { key: string; bezeichnung: string; beginn: string; dauer: string; fertig: string; verantwortlich: string; adrnr: string; notiz: string; faellig: string; vor: string }
 interface AZ { vorgang: string; adrnr: string; name: string; taetigkeit: string; personen: string; stunden: string; satz: string }
 interface MZ { vorgang: string; bezeichnung: string; menge: string; einheit: string; preis: string; lieferant: string; beschafft: boolean }
-interface Entwurf { stundensatz: string; offen: boolean; v: VZ[]; a: AZ[]; m: MZ[] }
+interface Entwurf { stundensatz: string; offen: boolean; v: VZ[]; a: AZ[]; m: MZ[]; /** entfernte Aufgaben aus Sitzungsthemen: nur vom Projekt lösen */ loesen?: number[] }
 
 const std = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const vorText = (v: Vorgang) => v.vorgaenger.map((x) => `${x.nr}${x.abstand ? `${x.abstand > 0 ? '+' : ''}${x.abstand}` : ''}`).join('; ');
@@ -58,7 +66,7 @@ function entwurfAus(p: Planung): Entwurf {
   const key = (id: number | null) => (id === null ? '' : String(id));
   return {
     stundensatz: zahlText(p.stundensatz), offen: p.offen_fuer_alle,
-    v: p.vorgaenge.map((x) => ({ key: String(x.id), bezeichnung: x.bezeichnung, beginn: x.beginn_fix ?? '', dauer: String(x.dauer), fertig: String(x.fertig), verantwortlich: x.verantwortlich ?? '', vor: vorText(x) })),
+    v: p.vorgaenge.map((x) => ({ key: String(x.id), bezeichnung: x.bezeichnung, beginn: x.beginn_fix ?? '', dauer: String(x.dauer), fertig: String(x.fertig), verantwortlich: x.verantwortlich ?? '', adrnr: x.adrnr ?? '', notiz: x.notiz ?? '', faellig: x.faellig ?? '', vor: vorText(x) })),
     a: p.arbeit.map((x) => ({ vorgang: key(x.vorgang_id), adrnr: x.adrnr ?? '', name: x.name, taetigkeit: x.taetigkeit ?? '', personen: String(x.personen), stunden: zahlText(x.stunden), satz: x.satz === null ? '' : zahlText(x.satz) })),
     m: p.material.map((x) => ({ vorgang: key(x.vorgang_id), bezeichnung: x.bezeichnung, menge: zahlText(x.menge), einheit: x.einheit ?? '', preis: zahlText(x.preis), lieferant: x.lieferant ?? '', beschafft: x.beschafft })),
   };
@@ -84,16 +92,38 @@ export function Projektplanung() {
   const [pdf, setPdf] = useState(false);
   const [zeit, setZeit] = useState<{ adrnr: string; name: string; datum: string; vorgang: string; stunden: string; taetigkeit: string } | null>(null);
   const [weisen, setWeisen] = useState<Zeit | null>(null);
+  /** Vorgang im Dialog: lange Beschreibung und externer Verantwortlicher */
+  const [vDetail, setVDetail] = useState<{ i: number; v: VZ } | null>(null);
 
   const laden = useCallback(() => api.get<Liste>(PJ).then(setL).catch((x) => setError((x as Error).message)), []);
   useEffect(() => { laden(); }, [laden]);
+  const can = useCan();
+  const navigate = useNavigate();
+  // Absprung aus dem Vorstand (Issue 692): /tco/projekte?id=<projekt>
+  const [params] = useSearchParams();
+  useEffect(() => {
+    const id = Number(params.get('id'));
+    if (id) api.get<Sicht>(`${PJ}/${id}`).then((x) => { setS(x); setE(entwurfAus(x.planung)); }).catch((x) => setError((x as Error).message));
+  }, [params]);
   const zeigen = (x: Sicht) => { setS(x); setE(entwurfAus(x.planung)); };
   const oeffnen = (id: number) => { setError(null); api.get<Sicht>(`${PJ}/${id}`).then((x) => { zeigen(x); setTab('uebersicht'); }).catch((x) => setError((x as Error).message)); };
   const zurueck = () => { setS(null); setE(null); setError(null); laden(); };
 
   const pflege = !!l?.pflege;
   const p = s?.projekt ?? null, pl = s?.planung ?? null;
+  const vorstand = s?.vorstand ?? [];
   const aenderbar = pflege && !!p && p.status !== 'ABGESCHLOSSEN';
+
+  /** Thema im Themenparkplatz mit diesem Projekt anlegen (Issue 692) */
+  async function imVorstand() {
+    if (!p) return;
+    setBusy(true); setError(null);
+    try {
+      const r = await api.post<{ thema_id: number; text: string }>(`${PJ}/${p.id}/vorstand`, {});
+      toast(r.text);
+      zeigen(await api.get<Sicht>(`${PJ}/${p.id}`));
+    } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
+  }
 
   /** Entwurf übernehmen und sofort sichern – der Server rechnet Termine und Summen neu */
   async function sichern(neu: Entwurf) {
@@ -104,7 +134,9 @@ export function Projektplanung() {
     try {
       body = {
         stundensatz: neu.stundensatz, offen_fuer_alle: neu.offen,
-        vorgaenge: neu.v.map((x, i) => ({ key: x.key, bezeichnung: x.bezeichnung, beginn: x.beginn || null, dauer: x.dauer.trim() === '' ? 0 : Number(x.dauer), fertig: Number(x.fertig) || 0, verantwortlich: x.verantwortlich, vorgaenger: vorLesen(x.vor, neu.v, i) })),
+        vorgaenge: neu.v.map((x, i) => ({ key: x.key, bezeichnung: x.bezeichnung, beginn: x.beginn || null, dauer: x.dauer.trim() === '' ? 0 : Number(x.dauer), fertig: Number(x.fertig) || 0,
+          verantwortlich: x.verantwortlich, adrnr: x.adrnr || null, notiz: x.notiz, faellig: x.faellig || null, vorgaenger: vorLesen(x.vor, neu.v, i) })),
+        loesen: neu.loesen ?? [],
         arbeit: neu.a.filter((x) => x.adrnr !== '?').map((x) => ({ vorgang: x.vorgang || null, adrnr: x.adrnr || null, name: x.name, taetigkeit: x.taetigkeit, personen: Number(x.personen) || 1, stunden: x.stunden, satz: x.satz })),
         material: neu.m.map((x) => ({ vorgang: x.vorgang || null, bezeichnung: x.bezeichnung, menge: x.menge, einheit: x.einheit, preis: x.preis, lieferant: x.lieferant, beschafft: x.beschafft })),
       };
@@ -131,7 +163,10 @@ export function Projektplanung() {
       const n = Number(m[1]);
       return n === i + 1 ? [] : [`${n > i + 1 ? n - 1 : n}${m[2] ?? ''}`];
     }).join('; ');
-    sichern({ ...e, v: e.v.filter((_, k) => k !== i).map((x) => ({ ...x, vor: neuNr(x.vor) })), a: e.a.map((x) => (x.vorgang === key ? { ...x, vorgang: '' } : x)), m: e.m.map((x) => (x.vorgang === key ? { ...x, vorgang: '' } : x)) });
+    // Aufgaben aus einer Sitzung bleiben dort und werden nur vom Projekt gelöst
+    const alt = pl?.vorgaenge.find((y) => String(y.id) === key);
+    const loesen = alt && !alt.thema.nur_projekt ? [alt.id] : [];
+    sichern({ ...e, loesen, v: e.v.filter((_, k) => k !== i).map((x) => ({ ...x, vor: neuNr(x.vor) })), a: e.a.map((x) => (x.vorgang === key ? { ...x, vorgang: '' } : x)), m: e.m.map((x) => (x.vorgang === key ? { ...x, vorgang: '' } : x)) });
   }
   function verschieben(i: number, um: number) {
     if (!e) return;
@@ -214,6 +249,22 @@ export function Projektplanung() {
           {p.beschreibung && <Text style={{ display: 'block', marginTop: '0.75rem', whiteSpace: 'pre-line' }}>{p.beschreibung}</Text>}
         </Section>
         <Section title="Terminplan" count={pl.vorgaenge.length}>{gantt}</Section>
+        <Section title="Im Vorstand" count={vorstand.length}
+                 actions={can('tco.vorstand:display') && p.status !== 'ABGESCHLOSSEN'
+                   ? <Button design="Transparent" icon="add" disabled={busy} onClick={() => imVorstand()}>Im Vorstand besprechen</Button> : undefined}>
+          {vorstand.length ? (
+            <ul className="pj-vorstand">
+              {vorstand.map((v) => (
+                <li key={v.id}>
+                  {can('tco.vorstand:display')
+                    ? <Link onClick={() => navigate(v.top ? `/tco/vorstand/${v.top.sitzung_id}` : `/tco/vorstand?tab=themen&thema=${v.id}`)}>{v.titel}</Link>
+                    : <Text>{v.titel}</Text>}
+                  <Text className="portal-muted">{v.top ? ` · ${v.top.sitzung_nr} am ${dat(v.top.datum)}` : v.abgeschlossen ? ' · abgeschlossen' : ' · im Themenparkplatz'}</Text>
+                </li>
+              ))}
+            </ul>
+          ) : <Empty>Noch in keiner Vorstandssitzung. „Im Vorstand besprechen“ legt ein Thema im Themenparkplatz an; im Tagesordnungspunkt lässt sich das Projekt auch direkt eintragen.</Empty>}
+        </Section>
       </Tab>
 
       <Tab data-key="kosten" text="Kosten und Finanzierung" icon="money-bills" additionalText={String(p.positionen.length)} selected={tab === 'kosten'}>
@@ -256,18 +307,22 @@ export function Projektplanung() {
         <Section title="Vorgänge" count={e.v.length} flush
                  status={<Text className="portal-muted portal-small">„nach“: Zeilennummern der Vorgänger, z. B. „1; 2+3“ = nach Vorgang 1 und frühestens 3 Tage nach Vorgang 2 · Dauer 0 = Meilenstein</Text>}
                  actions={aenderbar && <Button design="Transparent" icon="add" disabled={busy}
-                   onClick={() => sichern({ ...e, v: [...e.v, { key: neuerKey(), bezeichnung: 'Neuer Vorgang', beginn: '', dauer: '7', fertig: '0', verantwortlich: '', vor: e.v.length ? String(e.v.length) : '' }] })}>Vorgang</Button>}>
+                   onClick={() => sichern({ ...e, v: [...e.v, { key: neuerKey(), bezeichnung: 'Neuer Vorgang', beginn: '', dauer: '7', fertig: '0', verantwortlich: '', adrnr: '', notiz: '', faellig: '', vor: e.v.length ? String(e.v.length) : '' }] })}>Vorgang</Button>}>
           {e.v.length === 0 ? <Empty>Noch keine Vorgänge. Der erste beginnt mit dem Projekt ({dat(pl.termin.beginn)}), jeder weitere nach seinem Vorgänger.</Empty> : (
             <div className="hh-roll">
               <table className="hh-tab pj-tab">
-                <thead><tr><th>Nr.</th><th>Vorgang</th><th>Dauer (Tage)</th><th>nach</th><th>frühestens am</th><th>Beginn</th><th>Ende</th><th className="z">Puffer</th><th>erledigt %</th><th>Verantwortlich</th><th /></tr></thead>
+                <thead><tr><th>Nr.</th><th>Vorgang</th><th>Dauer (Tage)</th><th>nach</th><th>frühestens am</th><th>Beginn</th><th>Ende</th><th className="z">Puffer</th><th>erledigt %</th><th>spätestens am</th><th>Verantwortlich</th><th /></tr></thead>
                 <tbody>
                   {e.v.map((x, i) => {
                     const g = pl.vorgaenge.find((y) => String(y.id) === x.key);
                     return (
                       <tr key={i}>
                         <td>{i + 1}</td>
-                        <td className="breit"><Input key={`b${x.key}`} readonly={!aenderbar} value={x.bezeichnung} maxlength={160} accessibleName={`Vorgang ${i + 1}`} onChange={(ev) => { const t = ev.target.value.trim(); if (t && t !== x.bezeichnung) setV(i, { bezeichnung: t }); }} /></td>
+                        <td className="breit">
+                          <Input key={`b${x.key}`} readonly={!aenderbar} value={x.bezeichnung} maxlength={160} accessibleName={`Vorgang ${i + 1}`} onChange={(ev) => { const t = ev.target.value.trim(); if (t && t !== x.bezeichnung) setV(i, { bezeichnung: t }); }} />
+                          {g && !g.thema.nur_projekt && <small className="pj-herkunft">aus der Sitzung: <Link onClick={() => navigate(`/tco/vorstand?tab=themen&thema=${g.thema.id}`)}>{g.thema.titel}</Link></small>}
+                          {x.notiz && <small className="pj-herkunft" title={x.notiz}>{x.notiz.length > 80 ? `${x.notiz.slice(0, 80)} …` : x.notiz}</small>}
+                        </td>
                         <td className="schmal"><Input key={`d${x.key}:${x.dauer}`} readonly={!aenderbar} value={x.dauer} accessibleName={`Dauer ${x.bezeichnung}`} onChange={(ev) => { if (ev.target.value !== x.dauer) setV(i, { dauer: ev.target.value }); }} /></td>
                         <td className="schmal"><Input key={`v${x.key}:${x.vor}`} readonly={!aenderbar} value={x.vor} placeholder="–" accessibleName={`Vorgänger ${x.bezeichnung}`} onChange={(ev) => { if (ev.target.value !== x.vor) setV(i, { vor: ev.target.value }); }} /></td>
                         <td className="datum"><DatePicker key={`f${x.key}:${x.beginn}`} readonly={!aenderbar} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={x.beginn} accessibleName={`Frühester Beginn ${x.bezeichnung}`} onChange={(ev) => { if (ev.detail.value !== x.beginn) setV(i, { beginn: ev.detail.value }); }} /></td>
@@ -275,8 +330,23 @@ export function Projektplanung() {
                         <td>{g ? (g.dauer ? dat(g.ende) : <span className="portal-muted">Meilenstein</span>) : ''}</td>
                         <td className="z">{g ? (g.kritisch ? <ObjectStatus state="Critical">kritisch</ObjectStatus> : `${g.puffer} T.`) : ''}</td>
                         <td className="schmal"><Input key={`e${x.key}:${x.fertig}`} readonly={!aenderbar} value={x.fertig} accessibleName={`Erledigt ${x.bezeichnung}`} onChange={(ev) => { if (ev.target.value !== x.fertig) setV(i, { fertig: ev.target.value }); }} /></td>
-                        <td className="mittel"><Input key={`w${x.key}`} readonly={!aenderbar} value={x.verantwortlich} maxlength={100} accessibleName={`Verantwortlich ${x.bezeichnung}`} onChange={(ev) => { if (ev.target.value !== x.verantwortlich) setV(i, { verantwortlich: ev.target.value }); }} /></td>
+                        <td className="datum">
+                          <DatePicker key={`s${x.key}:${x.faellig}`} readonly={!aenderbar} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={x.faellig} accessibleName={`Spätestens am ${x.bezeichnung}`}
+                                      valueState={g && x.faellig && g.ende > x.faellig ? 'Critical' : 'None'} onChange={(ev) => { if (ev.detail.value !== x.faellig) setV(i, { faellig: ev.detail.value }); }}>
+                            {g && x.faellig && g.ende > x.faellig && <div slot="valueStateMessage">Geplantes Ende {dat(g.ende)} liegt nach dem spätesten Termin.</div>}
+                          </DatePicker>
+                        </td>
+                        <td className="mittel">
+                          <AuswahlBox eintraege={x.adrnr || !x.verantwortlich ? mitglieder : [{ key: '~', text: x.verantwortlich, zusatz: 'extern' }, ...mitglieder]}
+                                      wert={x.adrnr || (x.verantwortlich ? '~' : '')} max={60} readonly={!aenderbar} placeholder="Mitglied suchen" style={{ minWidth: '12rem' }}
+                                      onWaehle={(k) => {
+                                        if (k === '~') return;
+                                        const m = k ? l?.mitglieder.find((y) => y.adrnr === k) : null;
+                                        if ((m?.adrnr ?? '') !== x.adrnr || !k) setV(i, { adrnr: m?.adrnr ?? '', verantwortlich: m?.name ?? '' });
+                                      }} />
+                        </td>
                         <td>{aenderbar && <>
+                          <Button design="Transparent" icon="edit" tooltip="Beschreibung und externer Verantwortlicher" accessibleName={`${x.bezeichnung} bearbeiten`} disabled={busy} onClick={() => setVDetail({ i, v: { ...x } })} />
                           <Button design="Transparent" icon="navigation-up-arrow" tooltip="Nach oben" accessibleName={`${x.bezeichnung} nach oben`} disabled={busy || i === 0} onClick={() => verschieben(i, -1)} />
                           <Button design="Transparent" icon="navigation-down-arrow" tooltip="Nach unten" accessibleName={`${x.bezeichnung} nach unten`} disabled={busy || i === e.v.length - 1} onClick={() => verschieben(i, 1)} />
                           <Button design="Transparent" icon="delete" tooltip="Vorgang entfernen" accessibleName={`${x.bezeichnung} entfernen`} disabled={busy} onClick={() => vorgangWeg(i)} />
@@ -464,6 +534,33 @@ export function Projektplanung() {
                 </Select></label>
             </div>
             <label className="hh-feld"><span>Tätigkeit</span><Input style={{ width: '100%' }} value={zeit.taetigkeit} maxlength={300} onInput={(ev) => setZeit({ ...zeit, taetigkeit: ev.target.value })} /></label>
+          </div>
+        )}
+      </Dialog>
+      <Dialog open={!!vDetail} headerText={vDetail ? `Vorgang ${vDetail.i + 1}: ${vDetail.v.bezeichnung}` : ''} onClose={() => setVDetail(null)}
+              footer={<FussLeiste endContent={<>
+                <Button design="Emphasized" disabled={busy || !vDetail?.v.bezeichnung.trim()}
+                        onClick={() => { const d = vDetail; setVDetail(null); if (d) setV(d.i, { bezeichnung: d.v.bezeichnung.trim(), notiz: d.v.notiz, adrnr: d.v.adrnr, verantwortlich: d.v.verantwortlich, faellig: d.v.faellig }); }}>Übernehmen</Button>
+                <Button onClick={() => setVDetail(null)}>Abbrechen</Button>
+              </>} />}>
+        {vDetail && (
+          <div className="hh-dialog" style={{ width: 'min(40rem, 90vw)' }}>
+            <Text className="portal-muted">Der Vorgang ist zugleich die Aufgabe im Vorstand: Beschreibung, Verantwortlicher und „spätestens am“ sieht der Verantwortliche unter „Meine Aufgaben“.</Text>
+            <label className="hh-feld"><span>Vorgang</span>
+              <Input style={{ width: '100%' }} value={vDetail.v.bezeichnung} maxlength={160} onInput={(ev) => setVDetail({ ...vDetail, v: { ...vDetail.v, bezeichnung: ev.target.value } })} /></label>
+            <label className="hh-feld"><span>Beschreibung</span>
+              <TextArea rows={5} growing growingMaxRows={14} value={vDetail.v.notiz} maxlength={10000} placeholder="Was ist genau zu tun?"
+                        onInput={(ev) => setVDetail({ ...vDetail, v: { ...vDetail.v, notiz: ev.target.value } })} /></label>
+            <div className="hh-leiste" style={{ paddingBottom: 0 }}>
+              <label className="hh-feld" style={{ flex: '1 1 14rem' }}><span>Verantwortlich (Mitglied)</span>
+                <AuswahlBox eintraege={mitglieder} wert={vDetail.v.adrnr} max={60} placeholder="Mitglied suchen" style={{ width: '100%' }}
+                            onWaehle={(k) => { const m = k ? l?.mitglieder.find((y) => y.adrnr === k) : null; setVDetail({ ...vDetail, v: { ...vDetail.v, adrnr: m?.adrnr ?? '', verantwortlich: m?.name ?? (vDetail.v.adrnr ? '' : vDetail.v.verantwortlich) } }); }} /></label>
+              <label className="hh-feld"><span>spätestens am</span>
+                <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={vDetail.v.faellig} onChange={(ev) => setVDetail({ ...vDetail, v: { ...vDetail.v, faellig: ev.detail.value } })} /></label>
+            </div>
+            {!vDetail.v.adrnr && <label className="hh-feld"><span>oder extern (Firma, Person ohne Mitgliedschaft)</span>
+              <Input style={{ width: '100%' }} value={vDetail.v.verantwortlich} maxlength={120} placeholder="leer = Projektverantwortlicher"
+                     onInput={(ev) => setVDetail({ ...vDetail, v: { ...vDetail.v, verantwortlich: ev.target.value } })} /></label>}
           </div>
         )}
       </Dialog>

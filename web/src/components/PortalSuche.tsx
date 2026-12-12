@@ -13,7 +13,7 @@ import './portalSuche.css';
  *  - am Rechner und Tablet quer in der Kopfzeile links der Glocke, auf jeder Seite (ort „kopf“)
  *  - auf Handy und Tablet hochkant (bis 900 px) wie bisher auf der Startseite unter der Begrüßung (ort „start“, Wunsch Torsten 11.12.2026)
  *  - Apps (Menü des Benutzers), Erklärvideos/Anleitungen und Vereinsdokumente: hier im Browser
- *  - Fachobjekte (Mitglieder, Vorstand, Schäden, Inventar, Sponsoren …): GET /api/suche – jede App nur mit Leserecht
+ *  - Fachobjekte (Mitglieder, Vorstand, Aufgaben, Rechnungen, Hallenbenutzer, Schäden, Inventar, Sponsoren …): GET /api/suche – jede App nur mit Leserecht
  * In der Kopfzeile klappen die Treffer darunter auf (eigene Ebene am <body>, weil die ShellBar ihren Inhalt abschneidet),
  * auf der Startseite stehen sie direkt unter dem Feld.
  * Enter öffnet den ersten Treffer, Esc leert das Feld, Strg+K oder „/“ springt von überall ins Feld.
@@ -53,8 +53,9 @@ export function PortalSuche({ ort, slot }: { ort: 'kopf' | 'start'; slot?: strin
   const lokal = useMemo((): Treffer[] => {
     if (klein.length < MIN || !hilfe) return [];
     // Name der App zuerst, danach Apps, deren Bereich passt (z. B. „Mitglieder“ → alle Apps im Bereich Mitglieder)
-    const imNamen = hilfe.apps.filter((a) => passt(a.text, klein));
-    const imBereich = hilfe.apps.filter((a) => !passt(a.text, klein) && passt(a.gruppe, klein));
+    // Stichwörter zählen wie der Name (z. B. „Berechtigungen“ → Rollen, Rollenmatrix, Benutzer)
+    const imNamen = hilfe.apps.filter((a) => passt(a.text, klein) || passt(a.stichworte, klein));
+    const imBereich = hilfe.apps.filter((a) => !imNamen.includes(a) && passt(a.gruppe, klein));
     const apps = [...imNamen, ...imBereich].slice(0, 8)
       .map((a): Treffer => ({ key: `APP:${a.pfad}`, art: 'Apps', icon: a.icon ?? 'action', titel: a.text, text: a.gruppe, pfad: a.pfad }));
     const v = (l: HilfeVideo[], art: string, icon: string) => l.filter((x) => passt(x.titel, klein) || passt(x.beschreibung, klein)).slice(0, 8)
@@ -133,8 +134,8 @@ export function PortalSuche({ ort, slot }: { ort: 'kopf' | 'start'; slot?: strin
   return (
     <div className={`portal-suche portal-suche--${ort}`} role="search" slot={slot}>
       <Input ref={(el) => { feldRef.current = el as HTMLElement | null; }} className="portal-suche__feld" type="Search" value={begriff} showClearIcon
-             placeholder={kopf ? 'Im Portal suchen …' : 'Suchen: Apps, Hilfe, Mitglieder, Sitzungen, Schäden …'} accessibleName="Im Portal suchen (Strg+K)"
-             title="Apps, Hilfe, Mitglieder, Sitzungen, Schäden … suchen (Strg+K)"
+             placeholder={kopf ? 'Im Portal suchen …' : 'Suchen: Apps, Mitglieder, Aufgaben, Rechnungen, Sitzungen …'} accessibleName="Im Portal suchen (Strg+K)"
+             title="Apps, Hilfe, Mitglieder, Aufgaben, Rechnungen, Sitzungen, Schäden … suchen (Strg+K)"
              icon={<Icon name="search" />}
              onFocus={() => setOffen(true)}
              onInput={(e) => { setBegriff(e.target.value ?? ''); setOffen(true); }}

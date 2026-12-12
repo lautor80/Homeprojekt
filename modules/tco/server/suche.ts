@@ -11,8 +11,16 @@ import { P_IH } from './instandhaltung/logik.js';
 import { P_INV } from './inventar/logik.js';
 import { P_SPO, SPO_SEITE } from './sponsoren/logik.js';
 import { beschluesseLesen, P_VS, sitzungenLesen } from './vorstand/logik.js';
+import { meinMitglied } from './vorstand/routen-basis.js';
 
 export const P_MITGLIEDER = 'tco.mitglieder:display';
+/** wie P_HALLE.display (halle/routes.ts) – hier als Text, damit die Suche die Hallen-Routen nicht lädt */
+const P_HALLE_LESEN = 'tco.halle:display';
+
+const AUFGABE_STATUS: Record<string, string> = { OFFEN: 'offen', IN_ARBEIT: 'in Arbeit', ERLEDIGT: 'erledigt', ENTFAELLT: 'entfällt' };
+/** EP3-Namen stehen in Großschrift: „MAX MUSTERMANN“ → „Max Mustermann“ */
+const nameSchoen = (n: string | null) => (n ? n.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (z) => z.toUpperCase()) : null);
+const euro = (b: number | null) => (b == null ? null : `${b.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`);
 
 export async function suche(db: Db, req: FastifyRequest, begriff: string): Promise<Treffer[]> {
   const q = enthaelt(begriff);
@@ -41,11 +49,54 @@ export async function suche(db: Db, req: FastifyRequest, begriff: string): Promi
     }))));
     quellen.push(db`
         select id, titel, einreicher, abgeschlossen_am from tco.vs_themen
-         where titel ilike ${q} or beschreibung ilike ${q}
+         where (titel ilike ${q} or beschreibung ilike ${q}) and not nur_projekt
          order by abgeschlossen_am is not null, geaendert_am desc limit ${N}`
       .then((r) => r.map((t) => ({
         key: `VS_THEMA:${t.id}`, art: 'Vorstandsthemen', icon: 'lightbulb', pfad: '/tco/vorstand?tab=themen',
         titel: t.titel as string, text: [t.einreicher, t.abgeschlossen_am ? 'abgeschlossen' : 'offen'].filter(Boolean).join(' · '),
+      }))));
+  }
+
+  // Aufgaben: der Vorstand findet alle, Helfer nur die eigenen (öffnet „Meine Aufgaben“ mit der Aufgabe)
+  const alleAufgaben = can(req, P_VS.display);
+  if (alleAufgaben || can(req, P_VS.helfer)) quellen.push((async () => {
+    const ich = alleAufgaben ? null : await meinMitglied(db, req.user?.id);
+    if (!alleAufgaben && !ich) return [];
+    const r = await db`
+        select s.id, s.titel, s.verantwortlich, s.status, s.faellig::text as faellig, t.titel as thema
+          from tco.vs_schritte s join tco.vs_themen t on t.id = s.thema_id
+         where (s.titel ilike ${q} or s.beschreibung ilike ${q} or s.verantwortlich ilike ${q})
+           and (${ich?.adrnr ?? null}::text is null or s.adrnr = ${ich?.adrnr ?? null})
+         order by s.status in ('ERLEDIGT', 'ENTFAELLT'), s.faellig nulls last, s.id desc limit ${N}`;
+    return r.map((a) => ({
+      key: `VS_AUFGABE:${a.id}`, art: 'Aufgaben', icon: 'task',
+      pfad: alleAufgaben ? `/tco/vorstand?tab=aufgaben&schritt=${a.id}` : `/tco/meine-aufgaben?schritt=${a.id}`,
+      titel: a.titel as string,
+      text: [a.verantwortlich, a.faellig ? `fällig ${dat(a.faellig)}` : null, AUFGABE_STATUS[a.status as string] ?? null, `Thema ${a.thema}`].filter(Boolean).join(' · '),
+    }));
+  })());
+
+  if (can(req, P_HALLE_LESEN)) {
+    // Rechnungsnummer JJJJ_nnn – auch mit / oder - getippt
+    const rg = begriff.trim().replace(/^(\d{4})[/\-\s]?(\d{1,4})$/, '$1_$2');
+    quellen.push(db`
+        select rgnr_txt, kunde, betrag::float8 as betrag, angelegt_am::text as am from tco.rgkopf
+         where rgnr_txt ilike ${enthaelt(rg)} order by jahr desc nulls last, rgnr desc nulls last limit ${N}`
+      .then((r) => r.map((x) => ({
+        key: `RECHNUNG:${x.rgnr_txt}`, art: 'Rechnungen', icon: 'sales-document',
+        pfad: `/tco/halle?kunde=${encodeURIComponent(x.kunde ?? '')}&rgnr=${encodeURIComponent(x.rgnr_txt)}`,
+        titel: `Rechnung ${x.rgnr_txt}`, text: [nameSchoen(x.kunde), euro(x.betrag), x.am ? dat(x.am) : null].filter(Boolean).join(' · '),
+      }))));
+    // reine Hallenbenutzer: Namen aus Buchungen und Rechnungen, die keinem Mitglied gehören (die findet „Mitglieder“)
+    quellen.push(db`
+        select k.kunde from (select kunde from tco.rgkopf where kunde ilike ${q} union select kunde from tco.bookings where kunde ilike ${q}) k
+         where coalesce(trim(k.kunde), '') <> ''
+           and not exists (select 1 from tco.mitglieder m
+                            where replace(upper(trim(coalesce(m.vorname, '') || ' ' || coalesce(m.nachname, ''))), 'ß', 'SS') = upper(trim(k.kunde)))
+         order by k.kunde limit ${N}`
+      .then((r) => r.map((x) => ({
+        key: `HALLENKUNDE:${x.kunde}`, art: 'Hallenbenutzer', icon: 'customer', pfad: `/tco/halle?kunde=${encodeURIComponent(x.kunde)}`,
+        titel: nameSchoen(x.kunde) ?? x.kunde, text: 'Hallenbenutzer ohne Mitgliedschaft',
       }))));
   }
 

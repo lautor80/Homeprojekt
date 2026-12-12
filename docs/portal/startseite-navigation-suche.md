@@ -67,10 +67,13 @@ der ShellBar, `ort="start"` in `pages/HomePage.tsx`). Ab zwei Zeichen, Enter öf
 
 | Was | Woher | Wer sieht es |
 |---|---|---|
-| Apps (Name, Bereich) | Menü des Benutzers, im Browser | wer die App im Menü hat |
+| Apps (Name, Stichwörter, Bereich; z. B. „Berechtigungen“ → Rollen, Rollenmatrix, Benutzer – Feld `stichworte` am Menüeintrag) | Menü des Benutzers, im Browser | wer die App im Menü hat |
 | Erklärvideos und Anleitungen, Vereinsdokumente | Hilfe, im Browser | wie in „Hilfe und Videos“ |
 | Mitglieder (Name, Nummer, Ort) | Modul tco | `tco.mitglieder:display` |
 | Vorstandssitzungen, Beschlüsse, Vorstandsthemen | Modul tco | `tco.vorstand:display` |
+| Aufgaben (Titel, Beschreibung, Verantwortlich; öffnet die Aufgabe) | Modul tco | `tco.vorstand:display` alle, `tco.vorstand:helfer` nur die eigenen (Meine Aufgaben) |
+| Rechnungen (Nummer JJJJ_nnn, auch „2026/052“ oder „2026-052“; öffnet die Rechnung in der Hallenabrechnung) | Modul tco | `tco.halle:display` |
+| Hallenbenutzer ohne Mitgliedschaft (Namen aus Buchungen und Rechnungen) | Modul tco | `tco.halle:display` |
 | Schadensmeldungen | Modul tco | `tco.instandhaltung:display` |
 | Inventar | Modul tco | `tco.inventar:display` |
 | Sponsoren (öffnet den Sponsor direkt, `?id=`) | Modul tco | `tco.sponsoren:display` |
@@ -79,5 +82,10 @@ Fachobjekte liefern die Module über `ServerModule.suche(req, begriff)` (Kern: `
 `GET /api/suche?q=`); jede Quelle prüft das Leserecht ihrer App und liefert höchstens 8 Treffer. Gesucht wird „enthält“
 in Namen, Nummern und Titeln, kein Volltext in Paperless. Eine Quelle, die scheitert, nimmt den anderen nichts weg
 („Nicht durchsucht: …“). Neue Quelle: im Modul `suche` ergänzen, mit `can(req, <Leserecht>)` davor.
+
+**Laufzeit (#693):** Alle Quellen laufen parallel, je höchstens 8 Treffer; die Antwort dauert so lange wie die langsamste
+Quelle. „Enthält“ (`ilike '%…%'`) nutzt keinen normalen Index, Buchungen und Rechnungen werden also ganz gelesen. Bei
+einigen zehntausend Zeilen sind das wenige Millisekunden; erst ab mehreren hunderttausend Zeilen lohnt ein
+Trigramm-Index (`pg_trgm`). Die Oberfläche fragt erst nach einer Tipp-Pause von 250 ms und ab 2 Zeichen.
 
 Tests: `server/test/startseite_suche.test.ts`, `server/test/benutzer_einstellungen.test.ts`, Browser `e2e/tests/startseite.spec.ts`.

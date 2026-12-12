@@ -27,6 +27,8 @@ import {
 import { heute as tagHeute } from '../../../../server/src/datum.js';
 import { checklisteAnlegen, schrittAnlegen as clSchrittAnlegen } from '../checklisten/logik.js';
 
+import { projektAus, type ProjektKurz } from './projekt-typ.js';
+
 export interface SchrittAnlage { id: number; dateiname: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; paperless_id: number | null; ablage_fehler: string | null }
 export interface Schritt {
   id: number; thema_id: number; thema_titel: string; pos: number; titel: string; beschreibung: string | null;
@@ -36,6 +38,12 @@ export interface Schritt {
   sitzung: { id: number; nr: string } | null; beschluss: string | null; vorlage_id: number | null;
   anlagen: SchrittAnlage[];
   benachrichtigt_am: string | null;
+  /** Projekt (Issue 692): beim Anlegen vom Thema geerbt, änderbar */
+  projekt: ProjektKurz | null;
+  /** Fortschritt in Prozent (erledigt/entfällt = 100) – Vorgang und Aufgabe sind dasselbe (Issue 692) */
+  fertig: number;
+  /** liegt am Projektthema (nur im Projekt angelegt, nicht im Themenparkplatz) */
+  nur_projekt: boolean;
   /** nur für die Pflege: persönlicher Link, gültig bis, WhatsApp-Link mit Text, E-Mail-Adresse vorhanden */
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;
   /** Antworten zum Schritt (ohne Systemeinträge) und davon neu seit dem letzten Öffnen durch den Leser (mitZaehlern) */
@@ -46,6 +54,8 @@ export interface SchrittEingabe {
   titel: string; beschreibung?: string | null; faellig?: string | null;
   /** Mitglied (Vorstand oder Helfer) – oder extern mit Name */
   adrnr?: string | null; extern?: string | null;
+  /** Projekt: undefined = vom Thema erben (anlegen) bzw. unverändert (ändern), null = ohne */
+  projekt_id?: number | null;
 }
 
 const leer = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
@@ -107,11 +117,13 @@ async function verantwortlicher(tx: Db, e: SchrittEingabe): Promise<{ art: Schri
 // ---------------------------------------------------------------- lesen
 
 const SCHRITT_SQL = (db: Db) => db`
-  s.*, th.titel as thema_titel, vs.jahr as s_jahr, vs.lfd as s_lfd, vs.reihe as s_reihe, e.nr_jahr, e.nr_lfd,
-  exists (select 1 from tco.mitglied_benutzer mb where mb.adrnr = s.adrnr) as login`;
+  s.*, th.titel as thema_titel, th.nur_projekt, vs.jahr as s_jahr, vs.lfd as s_lfd, vs.reihe as s_reihe, e.nr_jahr, e.nr_lfd,
+  exists (select 1 from tco.mitglied_benutzer mb where mb.adrnr = s.adrnr) as login,
+  pj.id as pj_id, pj.projektnr as pj_nr, pj.bezeichnung as pj_bez, pj.status as pj_status`;
 const SCHRITT_FROM = (db: Db) => db`
   tco.vs_schritte s join tco.vs_themen th on th.id = s.thema_id
-  left join tco.vs_sitzungen vs on vs.id = s.sitzung_id left join tco.vs_eintraege e on e.id = s.eintrag_id`;
+  left join tco.vs_sitzungen vs on vs.id = s.sitzung_id left join tco.vs_eintraege e on e.id = s.eintrag_id
+  left join tco.hh_projekt pj on pj.id = s.projekt_id`;
 
 function schrittAus(r: Record<string, unknown>, stichtag: string, anlagen: SchrittAnlage[]): Schritt {
   const status = r.status as SchrittStatus;
@@ -123,7 +135,8 @@ function schrittAus(r: Record<string, unknown>, stichtag: string, anlagen: Schri
     status_text: STATUS_TEXT[status], frist: schrittFrist({ status, faellig }, stichtag), erledigt_am: zeit(r.erledigt_am), erledigt_von: (r.erledigt_von as string) ?? null,
     sitzung: r.sitzung_id ? { id: Number(r.sitzung_id), nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd), r.s_reihe as string) } : null,
     beschluss: r.nr_jahr ? `${r.nr_jahr}/${String(r.nr_lfd).padStart(2, '0')}` : null, vorlage_id: r.vorlage_id == null ? null : Number(r.vorlage_id),
-    anlagen, benachrichtigt_am: zeit(r.benachrichtigt_am),
+    anlagen, benachrichtigt_am: zeit(r.benachrichtigt_am), projekt: projektAus(r),
+    fertig: istOffen(status) ? Math.min(Number(r.fertig ?? 0), 99) : 100, nur_projekt: !!r.nur_projekt,
   };
 }
 
@@ -139,16 +152,22 @@ async function schrittAnlagen(db: Db, ids: number[]): Promise<Map<number, Schrit
   return m;
 }
 
-export interface SchrittFilter { themaIds?: number[]; ids?: number[]; adrnr?: string; offen?: boolean; stichtag: string }
+export interface SchrittFilter {
+  themaIds?: number[]; ids?: number[]; adrnr?: string; offen?: boolean; stichtag: string;
+  /** mit themaIds: dazu die Aufgaben der Projekte dieser Themen (Issue 692), sortiert nach Fälligkeit */
+  mitProjekt?: boolean;
+}
 
 export async function schritteLesen(db: Db, f: SchrittFilter): Promise<Schritt[]> {
   const rows = await db`
     select ${SCHRITT_SQL(db)} from ${SCHRITT_FROM(db)}
-     where (${f.themaIds ?? null}::int[] is null or s.thema_id = any(${f.themaIds ?? null}::int[]))
+     where (${f.themaIds ?? null}::int[] is null or s.thema_id = any(${f.themaIds ?? null}::int[])
+            or (${!!f.mitProjekt}::boolean and s.projekt_id in (select x.projekt_id from tco.vs_themen x where x.id = any(${f.themaIds ?? null}::int[]) and x.projekt_id is not null)))
        and (${f.ids ?? null}::int[] is null or s.id = any(${f.ids ?? null}::int[]))
        and (${f.adrnr ?? null}::text is null or s.adrnr = ${f.adrnr ?? null}::text)
        and (not ${!!f.offen}::boolean or s.status in ('OFFEN', 'IN_ARBEIT'))
-     order by ${f.themaIds ? db`s.thema_id, s.pos, s.id` : db`(s.status not in ('OFFEN', 'IN_ARBEIT')), s.faellig nulls last, s.thema_id, s.pos, s.id`}`;
+     order by ${f.themaIds && f.mitProjekt ? db`(s.status not in ('OFFEN', 'IN_ARBEIT')), s.faellig nulls last, s.thema_id, s.pos, s.id`
+       : f.themaIds ? db`s.thema_id, s.pos, s.id` : db`(s.status not in ('OFFEN', 'IN_ARBEIT')), s.faellig nulls last, s.thema_id, s.pos, s.id`}`;
   const anl = await schrittAnlagen(db, rows.map((r) => Number(r.id)));
   return rows.map((r) => schrittAus(r, f.stichtag, anl.get(Number(r.id)) ?? []));
 }
@@ -255,6 +274,18 @@ export async function darfSchritte(db: Db, themaId: number, z: Zugriff): Promise
 
 // ---------------------------------------------------------------- ändern
 
+/** Projekt einer neuen bzw. geänderten Aufgabe: angegeben (geprüft) oder das des Themas */
+async function projektFuerSchritt(tx: Db, themaId: number, projektId: number | null | undefined): Promise<number | null> {
+  if (projektId === undefined) {
+    const [t] = await tx`select projekt_id from tco.vs_themen where id = ${themaId}`;
+    return t?.projekt_id == null ? null : Number(t.projekt_id);
+  }
+  if (projektId === null) return null;
+  const [p] = await tx`select 1 from tco.hh_projekt where id = ${projektId}`;
+  if (!p) throw new BusinessError('Das Projekt gibt es nicht (mehr).', 404);
+  return projektId;
+}
+
 function terminPruefen(faellig: string | null | undefined) {
   if (faellig && !/^\d{4}-\d{2}-\d{2}$/.test(faellig)) throw new BusinessError('Termin im Format JJJJ-MM-TT.');
 }
@@ -265,16 +296,20 @@ export async function schrittAnlegen(tx: Db, themaId: number, e: SchrittEingabe,
   terminPruefen(e.faellig);
   const titel = leer(e.titel);
   if (!titel) throw new BusinessError('Bitte den Schritt benennen.');
-  const [n] = await tx`select count(*)::int as n, coalesce(max(pos), 0)::int as pos from tco.vs_schritte where thema_id = ${themaId}`;
-  if (Number(n.n) >= SCHRITTE_MAX) throw new BusinessError(`Höchstens ${SCHRITTE_MAX} Schritte je Thema.`);
+  const [n] = await tx`select count(*)::int as n, coalesce(max(pos), 0)::int as pos,
+                              (select nur_projekt from tco.vs_themen where id = ${themaId}) as nur_projekt
+                         from tco.vs_schritte where thema_id = ${themaId}`;
+  // am Projektthema gilt die Grenze der Projektplanung (300 Vorgänge), nicht die der Checkliste
+  if (!n.nur_projekt && Number(n.n) >= SCHRITTE_MAX) throw new BusinessError(`Höchstens ${SCHRITTE_MAX} Schritte je Thema.`);
   const v = await verantwortlicher(tx, e);
   const token = v.adrnr ? neuerToken() : null;
+  const projekt = await projektFuerSchritt(tx, themaId, e.projekt_id);
   const [r] = await tx`
     insert into tco.vs_schritte (thema_id, pos, titel, beschreibung, art, adrnr, verantwortlich, betreuer, betreuer_user, faellig,
-                                 sitzung_id, eintrag_id, vorlage_id, token, token_bis, erstellt_von, geaendert_von)
+                                 sitzung_id, eintrag_id, vorlage_id, token, token_bis, projekt_id, erstellt_von, geaendert_von)
     values (${themaId}, ${Number(n.pos) + 1}, ${titel.slice(0, 200)}, ${leer(e.beschreibung)}, ${v.art}, ${v.adrnr}, ${v.name}, ${z.name}, ${z.userId},
             ${e.faellig || null}, ${o.sitzung_id ?? null}, ${o.eintrag_id ?? null}, ${o.vorlage_id ?? null},
-            ${token}, ${token ? linkBis(e.faellig || null, heute) : null}, ${z.name}, ${z.name})
+            ${token}, ${token ? linkBis(e.faellig || null, heute) : null}, ${projekt}, ${z.name}, ${z.name})
     returning id`;
   const id = Number(r.id);
   // zum Thema (nicht zum Schritt): ein frisch angelegter Schritt lässt sich so noch löschen – auch das steht dann im Verlauf
@@ -300,6 +335,7 @@ export async function schrittAendern(tx: Db, id: number, e: SchrittEingabe, z: Z
                                       betreuer = ${wechsel ? z.name : alt.betreuer}, betreuer_user = ${wechsel ? z.userId : alt.betreuer_user},
                                       geaendert_am = now(), geaendert_von = ${z.name}
             where id = ${id}`;
+  if (e.projekt_id !== undefined) await tx`update tco.vs_schritte set projekt_id = ${await projektFuerSchritt(tx, Number(alt.thema_id), e.projekt_id)} where id = ${id}`;
   const text = aenderungText(titel, { titel: alt.titel, verantwortlich: alt.verantwortlich, faellig: alt.faellig ?? null, status: alt.status },
     { titel, verantwortlich: v.name, faellig, status: alt.status });
   if (text) await systemEintrag(tx, Number(alt.thema_id), text, z, { schritt_id: id, sichtbarkeit: 'GETEILT' });
@@ -320,8 +356,10 @@ export async function statusSetzen(tx: Db, id: number, status: SchrittStatus, we
   // Folgeaufgabe eines angenommenen Umlaufbeschlusses: das Thema ist damit abgeschlossen, die Aufgabe bleibt abzuhaken (umlauf.ts)
   if (t?.abgeschlossen_am && !t.umlauf_folge) throw new BusinessError('Das Thema ist abgeschlossen.');
   const fertig = !istOffen(status);
+  // Fortschritt folgt dem Status (Vorgang = Aufgabe): erledigt 100 %, wieder offen 0 %, in Arbeit höchstens 99 %
+  const prozent = status === 'ERLEDIGT' ? 100 : status === 'OFFEN' ? 0 : status === 'IN_ARBEIT' ? Math.min(Number(s.fertig ?? 0), 99) : Number(s.fertig ?? 0);
   await tx`update tco.vs_schritte set status = ${status}, erledigt_am = ${fertig ? new Date() : null}, erledigt_von = ${fertig ? wer.name : null},
-                                      geaendert_am = now(), geaendert_von = ${wer.name} where id = ${id}`;
+                                      fertig = ${prozent}, geaendert_am = now(), geaendert_von = ${wer.name} where id = ${id}`;
   await systemEintrag(tx, Number(s.thema_id), `Schritt „${s.titel}“: ${STATUS_TEXT[s.status as SchrittStatus]} → ${STATUS_TEXT[status]}`, wer,
     { schritt_id: id, sichtbarkeit: 'GETEILT', weg });
   return { thema_id: Number(s.thema_id), titel: s.titel as string, betreuer_user: (s.betreuer_user as string) ?? null, verantwortlich: s.verantwortlich as string };

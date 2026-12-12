@@ -12,6 +12,10 @@ import { betragOpt, projektSchema } from '../haushalt/routes.js';
 import { materialUebernehmen, mitgliederLesen, planungKennzahlen, planungSichern, projektSicht } from './logik.js';
 import { meinMitglied, meldbareProjekte, zeitEntscheiden, zeitErfassen, zeitLoeschen, zeitMelden, zeitenLesen, zeitZurueckziehen } from './zeiten.js';
 import { antragAblegen, antragPdf } from './pdf.js';
+import { projektLesen } from '../haushalt/projekte.js';
+import { P_VS } from '../vorstand/logik.js';
+import { themaAnlegen } from '../vorstand/themen.js';
+import { addTage, heute } from '../format.js';
 
 /**
  * Berechtigungsobjekte der App „Projekte“ (Projekte des Haushaltsplans mit Termin- und Ressourcenplanung):
@@ -42,9 +46,11 @@ const planungSchema = z.object({
   vorgaenge: z.array(z.object({
     key, bezeichnung: z.string().trim().min(1, 'Bitte den Vorgang benennen').max(160), beginn: datum.nullish().or(z.literal('').transform(() => null)),
     dauer: z.coerce.number().int('Die Dauer in ganzen Tagen angeben').min(0).max(3660), fertig: z.coerce.number().int().min(0).max(100).default(0),
-    verantwortlich: text(100), notiz: text(1000),
+    verantwortlich: text(120), notiz: text(10_000), adrnr: z.string().trim().max(20).nullish(),
+    faellig: datum.nullish().or(z.literal('').transform(() => null)),
     vorgaenger: z.array(z.object({ key, abstand: z.coerce.number().int().min(-366).max(3660).default(0) })).max(50).default([]),
   })).max(300),
+  loesen: z.array(z.coerce.number().int().positive()).max(300).default([]),
   arbeit: z.array(z.object({
     vorgang: key.nullish(), adrnr: z.string().trim().max(20).nullish(), name: z.string().trim().min(1, 'Bitte angeben, wer arbeitet').max(120), taetigkeit: text(200),
     personen: z.coerce.number().int().min(1).max(500).default(1), stunden: zahl, satz: betragOpt.transform((v) => v ?? null).refine((v) => v === null || v >= 0, 'Bitte keinen negativen Satz'),
@@ -78,6 +84,22 @@ export async function projekteRoutes(app: FastifyInstance) {
 
   app.get('/projekte/:id', lesen, async (req) => projektSicht(DB, pId.parse(req.params).id));
 
+  /**
+   * „Im Vorstand besprechen“ (Issue 692): legt ein Thema im Themenparkplatz mit diesem Projekt an (Besprechung in den
+   * nächsten 30 Tagen, Einreicher = wer klickt). Braucht zusätzlich das Recht, Vorstandssitzungen anzusehen.
+   */
+  app.post('/projekte/:id/vorstand', lesen, async (req) => {
+    if (!can(req, P_VS.display)) throw new BusinessError('Für den Themenparkplatz fehlt die Berechtigung (Vorstandssitzungen ansehen).', 403);
+    const { id } = pId.parse(req.params);
+    const b = z.object({ titel: z.string().trim().max(200).nullish() }).parse(req.body ?? {});
+    const p = await projektLesen(DB, id);
+    const h = heute();
+    const themaId = await change(req, (tx) => themaAnlegen(tx, {
+      titel: b?.titel || p.bezeichnung, beschreibung: p.beschreibung ?? null, prioritaet: 2, von: h, bis: addTage(h, 30), projekt_id: id,
+    }, { name: benutzer(req), userId: req.user?.id ?? null }), { action: 'VS_THEMA' });
+    return { thema_id: themaId, text: 'Thema im Themenparkplatz angelegt.' };
+  });
+
   // ---------------------------------------------------------------- Stammdaten, Kosten, Genehmigung (Funktionen des Haushaltsplans)
   app.post('/projekte', planen, async (req) => {
     const b = projektSchema.parse(req.body);
@@ -105,7 +127,7 @@ export async function projekteRoutes(app: FastifyInstance) {
   app.put('/projekte/:id/planung', planen, async (req) => {
     const { id } = pId.parse(req.params);
     const b = planungSchema.parse(req.body);
-    await change(req, (tx) => planungSichern(tx, id, b), { action: 'HH_PROJEKT_PLANUNG' });
+    await change(req, (tx) => planungSichern(tx, id, b, { name: benutzer(req), userId: req.user?.id ?? null }), { action: 'HH_PROJEKT_PLANUNG' });
     return projektSicht(DB, id);
   });
 
