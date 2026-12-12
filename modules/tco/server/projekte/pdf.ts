@@ -172,6 +172,108 @@ class Antragsdruck extends Abschlussdruck {
   }
 }
 
+/**
+ * Projektbericht (Issue 692, Stufe 4): Stand des Projekts für Vorstand und Mitglieder – Fortschritt, Plan/Ist der Stunden
+ * je Vorgang (Vorgang = Aufgabe im Vorstand), Stunden je Person, Material, Termine im Vorstand und Dokumente.
+ */
+export const berichtTitel = (s: ProjektSicht) => `Projektbericht ${s.projekt.bezeichnung}`;
+
+class Berichtsdruck extends Antragsdruck {
+  berichtKopf() {
+    const { projekt: p, planung: pl } = this.s;
+    this.kopfband('PROJEKTBERICHT', this.kurz(p.bezeichnung, 112, 10));
+    const plan = pl.summen.stunden, ist = pl.ist.stunden;
+    this.kennzahl(LEFT, 'STAND', dat(heute()));
+    this.kennzahl(52, 'ERLEDIGT', `${pl.termin.fertig} %`);
+    this.kennzahl(82, 'STUNDEN PLAN / IST', `${zahl(plan, 0)} / ${zahl(ist, ist % 1 ? 1 : 0)}`, plan && ist > plan ? ROT : C.ink);
+    this.kennzahl(128, 'ENDE GEPLANT', pl.vorgaenge.length ? dat(pl.termin.ende) : monat(p.ende));
+    this.kennzahl(164, 'STATUS', this.kurz(p.status_text, 28, 9.5));
+    const zeile = [p.verantwortlich ? `Verantwortlich: ${p.verantwortlich}` : '', p.projektnr ? `Projektnummer: ${p.projektnr}` : '',
+      `Kosten ${betragText(p.budget.kosten)}`, pl.summen.material ? `Material ${betragText(pl.summen.material)} (beschafft ${betragText(pl.summen.material_beschafft)})` : ''].filter(Boolean).join(' · ');
+    this.txt(LEFT, this.kurz(zeile, 180, 8), { color: C.grau }); this.y += 7;
+  }
+
+  planIst() {
+    const { vorgaenge } = this.s.planung;
+    if (!vorgaenge.length) return;
+    const h = this.s.planung.termin.beginn <= heute() ? heute() : null;
+    this.karteBeginnen('Vorgänge: Plan und Ist', [{ x: 22, text: 'Nr.', align: 'L' }, { x: 30, text: 'Vorgang', align: 'L' }, { x: 92, text: 'Verantwortlich', align: 'L' },
+      { x: 124, text: 'Ende', align: 'L' }, { x: 142, text: 'Stand', align: 'L' }, { x: 166, text: 'Plan', align: 'R' }, { x: 177, text: 'Ist', align: 'R' }, { x: 188, text: '±', align: 'R' }]);
+    for (const v of vorgaenge) {
+      this.zeilePlatz();
+      const verspaetet = h && v.fertig < 100 && v.ende < h;
+      this.txt(22, String(v.nr), { color: C.grau });
+      this.txt(30, this.kurz(v.bezeichnung, 60), { bold: v.kritisch });
+      this.txt(92, this.kurz(v.verantwortlich ?? '', 30, 7), { size: 7 });
+      this.txt(124, v.dauer ? dat(v.ende) : dat(v.beginn), { color: verspaetet ? ROT : C.ink });
+      this.txt(142, v.status === 'ENTFAELLT' ? 'entfällt' : v.fertig >= 100 ? 'erledigt' : `${v.fertig} %`, { size: 7.5 });
+      const d = v.stunden.ist - v.stunden.plan;
+      this.txt(166, v.stunden.plan ? zahl(v.stunden.plan, v.stunden.plan % 1 ? 1 : 0) : '–', { align: 'R' });
+      this.txt(177, v.stunden.ist ? zahl(v.stunden.ist, v.stunden.ist % 1 ? 1 : 0) : '–', { align: 'R' });
+      this.txt(188, v.stunden.plan || v.stunden.ist ? `${d > 0 ? '+' : ''}${zahl(d, d % 1 ? 1 : 0)}` : '', { align: 'R', color: v.stunden.plan && d > 0 ? ROT : C.ink });
+      this.zeileLinie();
+    }
+    const sp = vorgaenge.reduce((n, v) => n + v.stunden.plan, 0), si = vorgaenge.reduce((n, v) => n + v.stunden.ist, 0);
+    this.zeilePlatz();
+    this.txt(30, 'Summe der Vorgänge', { bold: true });
+    this.txt(166, zahl(sp, sp % 1 ? 1 : 0), { bold: true, align: 'R' });
+    this.txt(177, zahl(si, si % 1 ? 1 : 0), { bold: true, align: 'R' });
+    this.zeileLinie();
+    const ohne = this.s.planung.ist.stunden - si;
+    this.karteBeenden(`Plan: Personen × Stunden aus dem Ressourcenplan; Ist: bestätigte Stunden. Rot: Ende überschritten bzw. mehr Stunden als geplant.${ohne > 0.01 ? ` Dazu ${zahl(ohne, 1)} bestätigte Stunden ohne Vorgang.` : ''}`);
+  }
+
+  personen() {
+    const { ist } = this.s.planung;
+    if (!ist.personen.length) return;
+    this.karteBeginnen('Stunden je Person', [{ x: 22, text: 'Wer', align: 'L' }, { x: 128, text: 'geplant', align: 'R' }, { x: 148, text: 'bestätigt', align: 'R' },
+      { x: 168, text: 'gemeldet', align: 'R' }, { x: 188, text: 'offen', align: 'R' }]);
+    const z = (n: number) => (n ? zahl(n, n % 1 ? 1 : 0) : '–');
+    for (const x of ist.personen) {
+      this.zeilePlatz();
+      this.txt(22, this.kurz(x.name, 100));
+      this.txt(128, z(x.geplant), { align: 'R' });
+      this.txt(148, z(x.bestaetigt), { align: 'R' });
+      this.txt(168, z(x.gemeldet), { align: 'R' });
+      this.txt(188, z(x.offen), { align: 'R' });
+      this.zeileLinie();
+    }
+    this.karteBeenden(`Wert der bestätigten Eigenleistung: ${betragText(ist.wert)}.`);
+  }
+
+  vorstandUndDokumente() {
+    const { vorstand, planung } = this.s;
+    if (vorstand.length) {
+      this.platz(12 + vorstand.length * 4.4);
+      this.txt(LEFT, 'Im Vorstand', { bold: true, color: C.orangeDk });
+      this.y += 5;
+      for (const v of vorstand) this.absatz(`${v.titel} – ${v.top ? `${v.top.sitzung_nr} am ${dat(v.top.datum)}` : v.abgeschlossen ? 'abgeschlossen' : 'im Themenparkplatz'}`, 7.5);
+      this.y += 5;
+    }
+    if (planung.dokumente.length) {
+      this.platz(12 + Math.min(planung.dokumente.length, 6) * 4.4);
+      this.txt(LEFT, 'Dokumente', { bold: true, color: C.orangeDk });
+      this.y += 5;
+      for (const d of planung.dokumente) this.absatz(`${d.dateiname} – ${d.vorgang ? `Vorgang „${d.vorgang}“` : d.thema === 'Projekt' ? 'Projekt' : `Thema „${d.thema}“`}, ${d.erstellt_von}, ${dat(d.erstellt_am.slice(0, 10))}${d.paperless_id ? ' (Paperless)' : ''}`, 7.5);
+      this.y += 5;
+    }
+  }
+}
+
+export async function berichtPdf(db: Db, v: Verein, id: number): Promise<{ pdf: Buffer; titel: string }> {
+  const sicht = await projektSicht(db, id);
+  const titel = berichtTitel(sicht);
+  const d = new Berichtsdruck(v, sicht, titel);
+  d.teilBeginnen(titel);
+  d.berichtKopf();
+  d.planIst();
+  d.termine();
+  d.personen();
+  d.material();
+  d.vorstandUndDokumente();
+  return { pdf: await d.render(), titel };
+}
+
 export async function antragPdf(db: Db, v: Verein, id: number): Promise<{ pdf: Buffer; titel: string; sicht: ProjektSicht }> {
   const sicht = await projektSicht(db, id);
   const titel = antragTitel(sicht);

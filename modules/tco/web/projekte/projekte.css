@@ -28,3 +28,11 @@
 .pj-tab td.schmal ui5-input { min-width: 4.5rem; width: 5rem; }
 .pj-tab td.datum ui5-date-picker { width: 9.5rem; }
 .pj-vorstand { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
+/* interaktives Gantt (Issue 692, Stufe 5) – nur mit Maus */
+.pj-gantt svg.aktiv .balken { cursor: grab; }
+.pj-gantt svg.aktiv .balken.zieht { cursor: grabbing; opacity: 0.75; }
+.pj-gantt .griff { fill: transparent; cursor: ew-resize; }
+.pj-gantt .anker { fill: var(--sapList_Background); stroke: var(--sapContent_LabelColor); stroke-width: 1.25; cursor: crosshair; opacity: 0; }
+.pj-gantt svg.aktiv g:hover .anker, .pj-gantt .anker:focus { opacity: 1; }
+.pj-gantt .pfeil.neu { stroke: var(--sapBrandColor); stroke-dasharray: 4 3; }
+.pj-gantt svg.aktiv { touch-action: none; user-select: none; }

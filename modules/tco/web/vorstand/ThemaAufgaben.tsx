@@ -158,8 +158,10 @@ export function Fortschritt({ f }: { f: { gesamt: number; erledigt: number; uebe
   );
 }
 
-export function TerminAnzeige({ s }: { s: Pick<Schritt, 'faellig' | 'frist'> & Partial<Pick<Schritt, 'fertig' | 'status'>> }) {
-  const anteil = s.fertig && s.fertig < 100 && s.status !== 'ERLEDIGT' ? ` · ${s.fertig} % erledigt` : '';
+const stdText = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+export function TerminAnzeige({ s }: { s: Pick<Schritt, 'faellig' | 'frist'> & Partial<Pick<Schritt, 'fertig' | 'status' | 'stunden'>> }) {
+  const anteil = (s.fertig && s.fertig < 100 && s.status !== 'ERLEDIGT' ? ` · ${s.fertig} % erledigt` : '')
+    + (s.stunden && (s.stunden.plan || s.stunden.ist) ? ` · Plan ${stdText(s.stunden.plan)} / Ist ${stdText(s.stunden.ist)} Std.` : '');
   if (!s.faellig) return <span className="portal-muted">ohne Termin{anteil}</span>;
   return s.frist ? <><ObjectStatus state={s.frist === 'UEBERFAELLIG' ? 'Negative' : 'Critical'}>bis {dat(s.faellig)}</ObjectStatus>{anteil}</> : <span>bis {dat(s.faellig)}{anteil}</span>;
 }
