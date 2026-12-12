@@ -1,6 +1,6 @@
 # Saisonale Gestaltung
 
-**Stand:** 08.12.2026
+**Stand:** 12.12.2026
 
 Das Portal bekommt je nach Datum einen dezenten Auftritt: eine Leiste unter der Kopfzeile und ein Band mit Gruß und Motiv
 auf der Startseite. Tabellen, Formulare, Dialoge und die Farben der Apps bleiben im Fiori-Standard, die Akzentfarbe bleibt.
@@ -20,6 +20,27 @@ Je Zeitraum gibt es **drei Motive**, die alle paar Tage wechseln (Vorgabe: alle 
 
 Überschneiden sich Anlässe (Advent und Nikolaus bzw. Christkind), gilt der **kürzere**.
 
+### Tennisjahr
+
+Zwölf Anlässe begleiten die Vereinssaison lückenlos vom 7.1. bis 30.11. (vorgegeben eingeschaltet, je Anlass abschaltbar,
+Zeiträume und Grüße änderbar). Im Dezember gelten weiter Advent, Nikolaus, Christkind und Silvester; vom 2.1. bis 6.1. der Winter.
+Je Anlass gibt es ein Motiv; die Linie im Kopf hat die Farbe des Anlasses.
+
+| Anlass (Vorgabe) | Motiv auf der Startseite | Teilchen |
+|---|---|---|
+| **Hallensaison** 7.1.–28.2. | Halle mit Lampen, blauer Teppichplatz | Schnee |
+| **Grand-Slam-Auftakt Melbourne** 17.1.–1.2. (überlagert die Hallensaison) | blauer Hartplatz, Sonne, fliegender Ball | hüpfende Bälle |
+| **Platzaufbereitung** 1.3.–10.4. | Sandplatz mit halb gelegten Linien, Walze, Ziegelmehl-Sack | Ziegelmehl |
+| **Saisoneröffnung** 11.4.–30.4. | Platz mit Netz, Wimpelkette, „Saison JJJJ“ | Konfetti |
+| **Medenrunde** 1.5.–24.5. | Anzeigetafel HEIM 5 : 4 GAST, gekreuzte Schläger | hüpfende Bälle |
+| **Sandplatz-Hochsaison** 25.5.–21.6. | Rutschspur mit Staubwolke | Ziegelmehl |
+| **Rasenwochen** 22.6.–14.7. | gestreifter Rasen, Erdbeerschale, violette Linie | Blüten |
+| **Sommerferien / Jugendcamp** 15.7.–15.8. | Ballkorb, Hütchen, Kinderschläger, Sonne | hüpfende Bälle |
+| **Clubmeisterschaften** 16.8.–6.9. | Siegertreppchen mit Pokal und Jahreszahl | Konfetti |
+| **Spätsommer** 7.9.–30.9. | tiefe Abendsonne hinter dem Platz | Funken |
+| **Saisonabschluss** 1.10.–25.10. | Laub auf dem Platz, Bank mit zwei Bier, Schläger | Laub |
+| **Plätze winterfest** 26.10.–30.11. | Platz unter Plane, Pfostenkappen, beleuchtete Halle | Laub |
+
 ## Zeitsteuerung
 
 Administration → Einstellungen → Portal → **Erscheinungsbild**, Block „Saisonale Gestaltung“:
@@ -29,7 +50,7 @@ Administration → Einstellungen → Portal → **Erscheinungsbild**, Block „S
 - **Jahreszeiten:** Starttag (T.M.) und Gruß je Jahreszeit. Jede gilt bis zum Start der nächsten; vor dem ersten Start im
   Jahr gilt die letzte des Vorjahres (Winter bis 31.3.).
 - **Anlässe:** eigener Zeitraum von–bis (auch über den Jahreswechsel, z. B. 20.12.–6.1.), an/aus und Gruß. Ein Anlass
-  überlagert die Jahreszeit. Weitere Anlässe (Ostern, Saisoneröffnung) kommen als Eintrag in
+  überlagert die Jahreszeit. Weitere Anlässe (z. B. Ostern) kommen als Eintrag in
   `SAISON_VORGABE.anlaesse` mit drei Motiven in `web/src/shell/saisonMotive.tsx` dazu.
 - **Bildwechsel:** alle … Tage das nächste der drei Motive (fortlaufend nach Datum, auf allen Geräten gleich).
 - **Bewegung:** fallender Schnee, Blüten und Laub. Ohne Bewegung – und immer bei „Bewegung reduzieren“ im System – liegen
