@@ -32,7 +32,7 @@ import {
 } from '../../server/werte/designer';
 import { FeldWahl, FilterListe } from './felder';
 import {
-  ablaufAus, ABLAUF_FILTER, ABLAUF_GRUPPE, ABLAUF_START, feldEntfernen, genutzteFelder, hatKnoten, knotenEntfernbar, knotenEntfernen, pfadKnoten, verbindungsZiel, wertKnoten,
+  ablaufAus, ABLAUF_ERGEBNIS, ABLAUF_FILTER, ABLAUF_GRUPPE, ABLAUF_START, ergebnisKnoten, feldEntfernen, genutzteFelder, hatKnoten, knotenEntfernbar, knotenEntfernen, pfadKnoten, verbindungsZiel, wertKnoten,
   type AblaufKnoten, type AblaufNamen,
 } from '../../server/werte/ablauf';
 import type { KnotenFeld, PlusArt } from './Ablauf';
@@ -75,6 +75,22 @@ const Ablauf = nachSeite(() => import('./Ablauf'), 'default');
 type Ansicht = 'FORMULAR' | 'ABLAUF';
 const ANSICHT_KEY = 'portal.auswertungen.ansicht';
 type AblaufDefinition = Parameters<typeof ablaufAus>[0];
+
+// ---------------------------------------------------------------- mehrere Ergebnisse (#704, E1)
+const MAX_ERGEBNISSE = 6;
+/** Sicht auf ein Ergebnis: die Definition mit dessen Ausgabe (null = Ergebnis 1) – Darstellung, Ampel, Linien wirken dann darauf */
+function sichtVon(d: Definition, id: string | null): Definition {
+  const e = id ? d.ergebnisse?.find((x) => x.id === id) : undefined;
+  if (!e) return d;
+  const { id: _id, name: _name, ...ausgabe } = e;
+  return { ...d, ausgabe };
+}
+/** Änderung an einer Sicht zurück in die Definition: die Ausgabe gehört zum gewählten Ergebnis, alles andere gilt für alle */
+function sichtZurueck(d: Definition, nd: Definition, id: string | null): Definition {
+  if (!id || !d.ergebnisse?.some((x) => x.id === id)) return nd;
+  const a = nd.ausgabe.art === 'LISTE' ? { ...nd.ausgabe, art: 'TABELLE' as const } : nd.ausgabe;
+  return { ...nd, ausgabe: d.ausgabe, ergebnisse: (nd.ergebnisse ?? d.ergebnisse).map((x) => (x.id === id ? { ...a, id: x.id, name: x.name } : x)) };
+}
 
 // ---------------------------------------------------------------- Pille mit Einstellungen (Popover)
 function Pille({ id, text, art, farbe, offen, onOeffnen, onSchliessen, onWeg, titel, children }: {
@@ -238,6 +254,8 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const schmal = useKlein(BREITE.klein);
   const [ansicht, setAnsicht] = useState<Ansicht>(() => (localStorage.getItem(ANSICHT_KEY) === 'ABLAUF' ? 'ABLAUF' : 'FORMULAR'));
   const [wahl, setWahl] = useState<string | null>(null);
+  /** gewähltes weiteres Ergebnis (#704, E1); null = Ergebnis 1 */
+  const [ergWahl, setErgWahl] = useState<string | null>(null);
   const ablaufNamen = useMemo<AblaufNamen>(() => ({
     quelle: q?.name ?? d?.quelle ?? '',
     pfad: (p) => quelleAmPfad(quellen, q, p)?.name ?? p,
@@ -268,6 +286,10 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   if (!geladen || (!d && !extras)) return <BusyIndicator active />;
 
   const aendern = (nd: Definition) => { setD(nd); setGeaendert(true); };
+  // Sicht auf das gewählte Ergebnis (#704, E1): dS/aendernS für alles, was zur Darstellung gehört
+  const ergW = d && !extras && d.ausgabe.art !== 'LISTE' && ergWahl && d.ergebnisse?.some((x) => x.id === ergWahl) ? ergWahl : null;
+  const dS = d ? sichtVon(d, ergW) : d;
+  const aendernS = (nd: Definition) => { if (d) aendern(sichtZurueck(d, nd, ergW)); };
   const exAendern = (x: Extras | null) => { setExtras(x); setGeaendert(true); };
   const ablegen = (z: Zug, ablage?: Ablage) => {
     if ('reihe' in z) { reiheDazu(z.reihe); return; }
@@ -303,10 +325,11 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const ziehen = (z: Zug) => (e: DragEvent) => { e.dataTransfer.setData(ZUG, JSON.stringify(z)); e.dataTransfer.effectAllowed = 'copy'; };
 
   const spalten = d ? [...d.kennzahlen, ...d.berechnet] : [];
-  const darstellung = d ? darstellungVon(d) : 'KOMBI';
+  const darstellung = dS ? darstellungVon(dS) : 'KOMBI';
   const vorschlag = d ? darstellungVorschlag(d, extras?.reihen.length ?? 0) : 'KOMBI';
   const darstellungWaehlen = (x: Darstellung) => {
-    if (!d) return;
+    if (!d || !dS) return;
+    if (ergW) { aendernS(darstellungSetzen(dS, x)); return; }
     if (extras) {
       // Extras: Säulen/Linie/Kombi setzen den Stil aller eigenen Kennzahlen
       const stil = { ...extras.stil };
@@ -391,7 +414,12 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
 
   const darfSichern = (!d || darfEw) && (!extras || darfBk);
   const schluessel = edId ? `ED_${edId}` : ewId ? `EW_${ewId}` : null;
-  const ewDiagramm = ewV?.diagramm;
+  // weiteres Ergebnis (#704, E1): eigener Schlüssel EW_<id>_E<n> für Diagramm und Tabelle; Kacheln bleiben EW_<id>_<n>
+  const folienSchluessel = schluessel && ergW && !edId && dS?.ausgabe.art !== 'KACHEL' ? `${schluessel}_E${ergW.slice(1)}` : schluessel;
+  // Vorschau des gewählten Ergebnisses (#704, E1): gerechnet wird einmal, dargestellt je Ergebnis
+  const ewW = ewV && ergW ? ewV.weitere?.find((x) => x.id === ergW) : undefined;
+  const ewS = ewV && ergW && ewW ? { ...ewV, ...ewW } : ewV;
+  const ewDiagramm = ewS?.diagramm;
   const breite = Math.max(320, Math.min(vBreite || 640, 960));
   const hoehe = breite < 520 ? 280 : 360;
   const bereiche = [...new Set(reihen.map((r) => r.bereich))];
@@ -402,6 +430,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const knotenWaehlen = (k: AblaufKnoten | null) => {
     setWahl(k?.id ?? null);
     setPop(null);
+    if (k?.art === 'ERGEBNIS') setErgWahl(k.bezug ?? null);
     if (!k || !d) return;
     if (k.art === 'PFAD' && k.bezug) setOffen((o) => new Set([...o, k.bezug!]));
     if (k.art === 'WERT' && k.bezug) popSpaeter(k.bezug);
@@ -411,6 +440,16 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   /** „Schritt“: nur, was an dieser Stelle Sinn ergibt – Verknüpfungen über den Datenbaum (keine freien Joins) */
   const plus = (art: PlusArt) => {
     if (!d) return;
+    if (art === 'ERGEBNIS') {
+      if (d.ausgabe.art === 'LISTE') { toast('Eine Liste gibt es nur als einziges Ergebnis – erst eine andere Darstellung wählen.', 5000); return; }
+      if (extras) { toast('Mit Diagramm-Extras gibt es nur ein Ergebnis.', 5000); return; }
+      const weitere = d.ergebnisse ?? [];
+      if (weitere.length + 1 >= MAX_ERGEBNISSE) { toast(`Höchstens ${MAX_ERGEBNISSE} Ergebnisse.`); return; }
+      const id = `e${Math.max(1, ...weitere.map((x) => Number(x.id.slice(1)) || 0)) + 1}`;
+      aendern({ ...d, ergebnisse: [...weitere, { art: 'KACHEL', diagramm: 'SAEULEN', reihen: [], linien: [], anteil: false, summe: true, ampel: [], id, name: `Ergebnis ${weitere.length + 2}` }] });
+      setErgWahl(id); setWahl(ergebnisKnoten(id));
+      return;
+    }
     if (art === 'GEHOERT' || art === 'HAT') {
       setWahl(ABLAUF_START);
       toast(art === 'GEHOERT' ? 'Rechts im Datenbaum eine Verknüpfung (🔗) aufklappen und ein Feld anklicken.' : 'Rechts im Datenbaum unter „hat viele“ einen Wert oder „Nur mit Einträgen“ anlegen.', 5000);
@@ -448,6 +487,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     aendern(r.gruppierung.art !== d.gruppierung.art ? darstellungSetzen(r, 'KACHEL') : r);
     // eine aufgeklappte Verknüpfung (auch tiefere) zuklappen, sonst bliebe sie als leerer Knoten stehen
     if (k.art === 'PFAD' && k.bezug) setOffen((o) => new Set([...o].filter((x) => x !== k.bezug && !x.startsWith(`${k.bezug}.`))));
+    if (k.art === 'ERGEBNIS') setErgWahl(null);
     setWahl(null); setPop(null);
   };
 
@@ -465,6 +505,18 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   };
   const verbinden = (von: AblaufKnoten, nach: AblaufKnoten) => {
     if (!d) return;
+    // Stufe E1 (#704): Wert einem Ergebnis zuordnen
+    if ((von.art === 'WERT' || von.art === 'BERECHNET') && nach.art === 'ERGEBNIS' && von.bezug) {
+      const a = nach.bezug ? d.ergebnisse?.find((x) => x.id === nach.bezug) : d.ausgabe;
+      if (!a) return;
+      if (!a.reihen.length || a.reihen.includes(von.bezug)) { toast(`„${nach.titel}“ zeigt „${von.titel}“ schon.`); return; }
+      const ids = [...d.kennzahlen, ...d.berechnet].map((x) => x.id);
+      const neu = [...a.reihen, von.bezug];
+      const reihen = neu.length >= ids.length ? [] : ids.filter((x) => neu.includes(x));
+      aendern(nach.bezug ? { ...d, ergebnisse: d.ergebnisse!.map((x) => (x.id === nach.bezug ? { ...x, reihen } : x)) } : { ...d, ausgabe: { ...d.ausgabe, reihen } });
+      setWahl(nach.id); setErgWahl(nach.bezug ?? null);
+      return;
+    }
     const ziel = verbindungsZiel(nach.art);
     if (von.art === 'HAT') {
       const kind = kindVon(von.bezug);
@@ -624,7 +676,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                 const setK = (p: Partial<typeof k>) => aendern({ ...d, kennzahlen: d.kennzahlen.map((x) => (x.id === k.id ? { ...x, ...p } : x)) });
                 const typen: Feld['typ'][] | undefined = ['SUMME', 'MITTEL', 'MIN', 'MAX'].includes(k.funktion) ? ['ZAHL'] : undefined;
                 return (
-                  <Pille key={k.id} id={`aw-${k.id}`} art="wert" farbe={extras || d.ausgabe.art === 'DIAGRAMM' ? s.farbe : undefined} titel="Kennzahl"
+                  <Pille key={k.id} id={`aw-${k.id}`} art="wert" farbe={extras || dS?.ausgabe.art === 'DIAGRAMM' ? s.farbe : undefined} titel="Kennzahl"
                          text={`${k.name}${k.filter.length ? ' ⧩' : ''}`} offen={pop === k.id} onOeffnen={() => setPop(k.id)} onSchliessen={() => setPop(null)}
                          onWeg={d.kennzahlen.length > 1 ? () => aendern(kennzahlEntfernen(d, k.id)) : undefined}>
                     <Label>Name</Label><Input value={k.name} maxlength={80} onInput={(e) => setK({ name: e.target.value })} />
@@ -683,11 +735,11 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                     <Label>Nur für diese Kennzahl filtern</Label>
                     <FilterListe felder={k.ueber ? kindFelder(kindVon(k.ueber)) : felder} liste={k.filter} onAendern={(l) => setK({ filter: l })} />
                     {extras && <><Label>Im Diagramm</Label><StilWahl s={s} onAendern={(p) => exAendern({ ...extras, stil: { ...extras.stil, [k.id]: { ...s, ...p } } })} /></>}
-                    {!extras && d.ausgabe.art === 'DIAGRAMM' && d.ausgabe.diagramm === 'KOMBI' && (
-                      <CheckBox text="als Linie (rechte Achse)" checked={d.ausgabe.linien.includes(k.id)}
-                                onChange={(e) => aendern({ ...d, ausgabe: { ...d.ausgabe, linien: e.target.checked ? [...d.ausgabe.linien, k.id] : d.ausgabe.linien.filter((x) => x !== k.id) } })} />
+                    {!extras && dS && dS.ausgabe.art === 'DIAGRAMM' && dS.ausgabe.diagramm === 'KOMBI' && (
+                      <CheckBox text="als Linie (rechte Achse)" checked={dS.ausgabe.linien.includes(k.id)}
+                                onChange={(e) => aendernS({ ...dS, ausgabe: { ...dS.ausgabe, linien: e.target.checked ? [...dS.ausgabe.linien, k.id] : dS.ausgabe.linien.filter((x) => x !== k.id) } })} />
                     )}
-                    {!extras && d.ausgabe.art === 'KACHEL' && <AmpelWahl d={d} id={k.id} onAendern={aendern} />}
+                    {!extras && dS && dS.ausgabe.art === 'KACHEL' && <AmpelWahl d={dS} id={k.id} onAendern={aendernS} />}
                   </Pille>
                 );
               })}
@@ -696,7 +748,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                 const setB = (p: Partial<typeof b>) => aendern({ ...d, berechnet: d.berechnet.map((x) => (x.id === b.id ? { ...x, ...p } : x)) });
                 const einfuegen = (t: string) => setB({ formel: `${b.formel}${b.formel && !/[(\s;]$/.test(b.formel) ? ' ' : ''}${t}` });
                 return (
-                  <Pille key={b.id} id={`aw-${b.id}`} art="wert" farbe={extras || d.ausgabe.art === 'DIAGRAMM' ? s.farbe : undefined} titel="Berechnung (Formel)"
+                  <Pille key={b.id} id={`aw-${b.id}`} art="wert" farbe={extras || dS?.ausgabe.art === 'DIAGRAMM' ? s.farbe : undefined} titel="Berechnung (Formel)"
                          text={`ƒ ${b.name}`} offen={pop === `b-${b.id}`} onOeffnen={() => setPop(`b-${b.id}`)} onSchliessen={() => setPop(null)}
                          onWeg={() => aendern(kennzahlEntfernen(d, b.id))}>
                     <Label>Name</Label><Input value={b.name} maxlength={80} onInput={(e) => setB({ name: e.target.value })} />
@@ -758,35 +810,42 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const vorschauTeil = (
             <div className="portal-ew__vorschau" ref={vRef}>
               {vFehler && <MessageStrip design="Critical" hideCloseButton>{vFehler}</MessageStrip>}
+              {ergW && ewW && <Text className="portal-muted portal-small">{`Vorschau: ${ewW.name}`}</Text>}
               {ewV?.ergebnis.hinweise.map((h) => <MessageStrip key={h} design="Information" hideCloseButton className="portal-ew__hinweis">{h}</MessageStrip>)}
               {bkV?.diagramm.hinweise.map((h) => <MessageStrip key={h} design="Information" hideCloseButton className="portal-ew__hinweis">{h}</MessageStrip>)}
-              {ewV && d && !mitExtras && d.ausgabe.art === 'KACHEL' && <div className="portal-ew__kacheln">{ewV.kacheln.map((k) => <KpiTile key={k.key} kpi={k} />)}</div>}
-              {ewDiagramm && d && !mitExtras && d.ausgabe.art === 'DIAGRAMM' && <FolienDiagramm d={ewDiagramm} breite={breite} hoehe={hoehe} />}
+              {ewS && dS && !mitExtras && dS.ausgabe.art === 'KACHEL' && <div className="portal-ew__kacheln">{ewS.kacheln.map((k) => <KpiTile key={k.key} kpi={k} />)}</div>}
+              {ewDiagramm && dS && !mitExtras && dS.ausgabe.art === 'DIAGRAMM' && <FolienDiagramm d={ewDiagramm} breite={breite} hoehe={hoehe} />}
               {bkV && bkV.diagramm.serien.length > 0 && <FolienDiagramm d={bkV.diagramm} breite={breite} hoehe={hoehe} />}
-              {((ewV && d && !mitExtras && (d.ausgabe.art === 'TABELLE' || d.ausgabe.art === 'LISTE')) || (tabelle && (ewV || bkV))) && (
-                <WerteTabelle t={bkV ? bkV.tabelle : ewV!.tabelle} />
+              {((ewS && dS && !mitExtras && (dS.ausgabe.art === 'TABELLE' || dS.ausgabe.art === 'LISTE')) || (tabelle && (ewS || bkV))) && (
+                <WerteTabelle t={bkV ? bkV.tabelle : ewS!.tabelle} />
               )}
               {ewV && <Text className="portal-muted portal-small">{ewV.ergebnis.zeitraumText}</Text>}
               <div className="portal-ew__zeile">
-                {(bkV || (ewV && d?.ausgabe.art === 'DIAGRAMM')) && (
+                {(bkV || (ewS && dS?.ausgabe.art === 'DIAGRAMM')) && (
                   <Button design="Transparent" icon="table-view" onClick={() => setTabelle(!tabelle)}>{tabelle ? 'Tabelle ausblenden' : 'Werte als Tabelle'}</Button>
                 )}
                 {/* Export (BI B2): Werte der Vorschau als CSV für Excel */}
                 {(bkV || ewV) && (
-                  <Button design="Transparent" icon="excel-attachment" onClick={() => { const t = bkV ? bkV.tabelle : ewV!.tabelle; csvHerunterladen(`${name.trim() || 'Auswertung'} ${jahr}`, [t.kopf, ...t.zeilen]); }}>Als Excel (CSV)</Button>
+                  <Button design="Transparent" icon="excel-attachment" onClick={() => { const t = bkV ? bkV.tabelle : ewS!.tabelle; csvHerunterladen(`${name.trim() || 'Auswertung'} ${jahr}`, [t.kopf, ...t.zeilen]); }}>Als Excel (CSV)</Button>
                 )}
               </div>
             </div>
   );
   const darstellungTeil = (
         <Section title="Darstellung" className="portal-ew__spalte portal-aw__darstellung">
+          {d && !extras && d.ausgabe.art !== 'LISTE' && (
+            <ErgebnisLeiste d={d} gewaehlt={ergW} onAendern={aendern}
+                            onWahl={(id) => { setErgWahl(id); if (ansicht === 'ABLAUF') setWahl(id ? ergebnisKnoten(id) : ABLAUF_ERGEBNIS); }} />
+          )}
           {d && (
             <div className="portal-aw__arten" role="radiogroup" aria-label="Darstellung">
               {DARSTELLUNG.map((x) => {
                 const gesperrt = !!extras && (x.d === 'KACHEL' || x.d === 'TABELLE');
+                // Liste nur als Ergebnis 1 und ohne weitere Ergebnisse (#704, E1) – sie rechnet Zeilen statt Gruppen
+                const ohneListe = x.d === 'LISTE' && (!!ergW || !!d.ergebnisse?.length);
                 return (
-                  <button key={x.d} type="button" role="radio" aria-checked={darstellung === x.d} disabled={gesperrt}
-                          title={gesperrt ? 'Mit Diagramm-Extras gibt es nur Diagramme' : x.d === vorschlag ? 'Vorschlag des Portals' : undefined}
+                  <button key={x.d} type="button" role="radio" aria-checked={darstellung === x.d} disabled={gesperrt || ohneListe}
+                          title={gesperrt ? 'Mit Diagramm-Extras gibt es nur Diagramme' : ohneListe ? 'Eine Liste gibt es nur als einziges Ergebnis' : x.d === vorschlag ? 'Vorschlag des Portals' : undefined}
                           className={`portal-aw__art${darstellung === x.d ? ' portal-aw__art--an' : ''}`} onClick={() => darstellungWaehlen(x.d)}>
                     <Icon name={x.icon} />{x.text}{x.d === vorschlag && <span className="portal-aw__empfohlen">empfohlen</span>}
                   </button>
@@ -797,10 +856,10 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
           {d && !extras && d.ausgabe.art === 'LISTE' && (
             <ListeSpalten d={d} felder={felder} feldText={feldText} onAendern={aendern} personen={!!(q?.personenbezogen || q?.verknuepfungen.some((v) => v.personenbezogen))} />
           )}
-          {d && !extras && d.ausgabe.art === 'TABELLE' && (
+          {dS && !extras && dS.ausgabe.art === 'TABELLE' && (
             <div className="portal-ew__optionen">
-              <CheckBox text="Anteil je Kennzahl" checked={d.ausgabe.anteil} onChange={(e) => aendern({ ...d, ausgabe: { ...d.ausgabe, anteil: e.target.checked } })} />
-              <CheckBox text="Gesamtzeile" checked={d.ausgabe.summe} onChange={(e) => aendern({ ...d, ausgabe: { ...d.ausgabe, summe: e.target.checked } })} />
+              <CheckBox text="Anteil je Kennzahl" checked={dS.ausgabe.anteil} onChange={(e) => aendernS({ ...dS, ausgabe: { ...dS.ausgabe, anteil: e.target.checked } })} />
+              <CheckBox text="Gesamtzeile" checked={dS.ausgabe.summe} onChange={(e) => aendernS({ ...dS, ausgabe: { ...dS.ausgabe, summe: e.target.checked } })} />
             </div>
           )}
 
@@ -859,7 +918,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
             </>
           )}
 
-          {(!d || d.gruppierung.art === 'ZEIT') && mitReihen && (
+          {(!d || (d.gruppierung.art === 'ZEIT' && !d.ergebnisse?.length)) && mitReihen && (
             <>
               <Title level="H6" className="portal-ew__untertitel">Diagramm-Extras</Title>
               <CheckBox text="Vorjahr gestrichelt" checked={!!extras?.vorjahr} onChange={(e) => extraSetzen({ vorjahr: e.target.checked })} />
@@ -881,8 +940,8 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
             </>
           )}
           <Text className="portal-muted portal-small portal-aw__katalog">
-            {schluessel ? `Im Katalog der Präsentationen: ${schluessel}${!edId && ewId ? ` (Kacheln EW_${ewId}_1 …)` : ''}. ` : ''}
-            Eine Auswertung ist Kachel, Diagramm oder Tabelle und steht nach dem Sichern in Folien und Sammelkorb – berechnet mit den Rechten der Betrachter.
+            {folienSchluessel ? `Im Katalog der Präsentationen: ${folienSchluessel}${!edId && ewId ? ` (Kacheln EW_${ewId}_1 …)` : ''}. ` : ''}
+            Eine Auswertung hat ein oder mehrere Ergebnisse (Kachel, Diagramm oder Tabelle) und steht nach dem Sichern in Folien und Sammelkorb – berechnet mit den Rechten der Betrachter.
           </Text>
         </Section>
   );
@@ -892,8 +951,8 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     <AppPage title={name || (ewId || edId ? 'Auswertung' : 'Neue Auswertung')} subtitle={q ? `Datenquelle: ${q.name}` : extras ? 'Reihen aus mehreren Quellen' : undefined}
              actions={<Button design="Transparent" icon="nav-back" onClick={() => onZurueck(geaendert || !!ewId || !!edId)}>Zur Liste</Button>}
              footer={<FussLeiste endContent={<>
-               {schluessel && <ZurFolie schluessel={schluessel} titel={name || 'Auswertung'} quelle="Auswertungen" text="Auf Folie" disabled={geaendert}
-                                        typ={!edId && d?.ausgabe.art === 'KACHEL' ? 'KENNZAHL' : !edId && (d?.ausgabe.art === 'TABELLE' || d?.ausgabe.art === 'LISTE') ? 'TABELLE' : undefined} />}
+               {folienSchluessel && <ZurFolie schluessel={folienSchluessel} titel={ergW && ewW ? `${name || 'Auswertung'}: ${ewW.name}` : name || 'Auswertung'} quelle="Auswertungen" text="Auf Folie" disabled={geaendert}
+                                        typ={!edId && dS?.ausgabe.art === 'KACHEL' ? 'KENNZAHL' : !edId && (dS?.ausgabe.art === 'TABELLE' || dS?.ausgabe.art === 'LISTE') ? 'TABELLE' : undefined} />}
                {darfSichern && <Button design="Emphasized" icon="save" disabled={!name.trim() || !geaendert} onClick={sichern}>Sichern</Button>}
                {darfSichern && (ewId || edId) && <Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Löschen</Button>}
              </>} />}>
@@ -979,6 +1038,64 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                      text={`„${name}“ löschen? Folien, die sie verwenden, zeigen danach einen Hinweis statt der Werte.`}
                      onCancel={() => setLoeschen(false)} onConfirm={entfernen} />
     </AppPage>
+  );
+}
+
+/** Ergebnisse einer Auswertung (#704, E1): wählen, anlegen, benennen, Kennzahlen zuordnen, entfernen */
+function ErgebnisLeiste({ d, gewaehlt, onWahl, onAendern }: {
+  d: Definition; gewaehlt: string | null; onWahl: (id: string | null) => void; onAendern: (d: Definition) => void;
+}) {
+  const weitere = d.ergebnisse ?? [];
+  const spalten = [...d.kennzahlen, ...d.berechnet];
+  const e = gewaehlt ? weitere.find((x) => x.id === gewaehlt) : undefined;
+  const a = e ?? d.ausgabe;
+  const gezeigt = a.reihen.length ? a.reihen : spalten.map((x) => x.id);
+  const setzen = (p: Partial<Definition['ausgabe']> & { name?: string }) => onAendern(e
+    ? { ...d, ergebnisse: weitere.map((x) => (x.id === e.id ? { ...x, ...p } : x)) }
+    : { ...d, ausgabe: { ...d.ausgabe, ...p } });
+  const umschalten = (id: string, an: boolean) => {
+    const l = an ? [...gezeigt, id] : gezeigt.filter((x) => x !== id);
+    if (!l.length) { toast('Ein Ergebnis zeigt mindestens einen Wert.'); return; }
+    setzen({ reihen: l.length >= spalten.length ? [] : spalten.map((x) => x.id).filter((x) => l.includes(x)) });
+  };
+  const neu = () => {
+    if (weitere.length + 1 >= MAX_ERGEBNISSE) { toast(`Höchstens ${MAX_ERGEBNISSE} Ergebnisse.`); return; }
+    const n = Math.max(1, ...weitere.map((x) => Number(x.id.slice(1)) || 0)) + 1;
+    const id = `e${n}`;
+    onAendern({ ...d, ergebnisse: [...weitere, { art: 'KACHEL', diagramm: 'SAEULEN', reihen: [], linien: [], anteil: false, summe: true, ampel: [], id, name: `Ergebnis ${weitere.length + 2}` }] });
+    onWahl(id);
+  };
+  return (
+    <div className="portal-aw__ergebnisse">
+      <div className="portal-aw__arten" role="radiogroup" aria-label="Ergebnis">
+        {[{ id: null as string | null, name: weitere.length ? 'Ergebnis 1' : 'Ergebnis' }, ...weitere].map((x) => (
+          <button key={x.id ?? 'e1'} type="button" role="radio" aria-checked={gewaehlt === x.id}
+                  className={`portal-aw__art${gewaehlt === x.id ? ' portal-aw__art--an' : ''}`} onClick={() => onWahl(x.id)}>
+            <Icon name="business-objects-experience" />{kurz(x.name, 18)}
+          </button>
+        ))}
+        {weitere.length + 1 < MAX_ERGEBNISSE && (
+          <button type="button" className="portal-aw__art" onClick={neu} title="Weiteres Ergebnis mit eigener Darstellung und eigenen Werten">
+            <Icon name="add" />Ergebnis
+          </button>
+        )}
+      </div>
+      {e && (
+        <div className="portal-ew__zeile">
+          <Input value={e.name} maxlength={80} accessibleName="Name des Ergebnisses" onInput={(x) => setzen({ name: x.target.value })} />
+          <Button design="Transparent" icon="delete" tooltip="Ergebnis entfernen"
+                  onClick={() => { onAendern({ ...d, ergebnisse: weitere.filter((x) => x.id !== e.id) }); onWahl(null); }}>Entfernen</Button>
+        </div>
+      )}
+      {(weitere.length > 0 || a.reihen.length > 0) && (
+        <>
+          <Label>Werte in diesem Ergebnis</Label>
+          <div className="portal-ew__optionen">
+            {spalten.map((x) => <CheckBox key={x.id} text={x.name} checked={gezeigt.includes(x.id)} onChange={(ev) => umschalten(x.id, ev.target.checked)} />)}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

@@ -3,13 +3,13 @@
  * Keine eigene Engine und kein eigenes Format: Die Knoten werden immer AUS der Definition abgeleitet, jede Änderung am Knoten
  * ändert die Definition. Gespeichert wird zusätzlich nur, wohin Knoten von Hand verschoben wurden (`definition.ablauf.pos`).
  *
- *   Tabellen (Start, „gehört zu“, „hat viele“) → Filter → Gruppieren → Werte → Ergebnis
+ *   Tabellen (Start, „gehört zu“, „hat viele“) → Filter → Gruppieren → Werte → Ergebnis (Stufe E1: mehrere Ergebnisse, je mit eigenen Werten)
  *   (Spalten: Tabellen | Filter über Gruppe | Werte | Ergebnis)
  *
  * Gestrichelte Kanten zeigen, aus welcher verknüpften Tabelle ein Feld in Filter, Gruppe oder Wert fließt.
  * Ohne Abhängigkeiten (Web und Tests nutzen dieselbe Logik).
  */
-import type { Definition } from './modell.js';
+import { ausgabenOhne, type Definition } from './modell.js';
 
 export type AblaufArt = 'START' | 'PFAD' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNET' | 'ERGEBNIS';
 export interface AblaufKnoten {
@@ -46,6 +46,8 @@ export const ABLAUF_ERGEBNIS = 'ergebnis';
 export const pfadKnoten = (p: string) => `pfad:${p}`;
 export const hatKnoten = (ueber: string) => `hat:${ueber}`;
 export const wertKnoten = (id: string) => `wert:${id}`;
+/** weiteres Ergebnis (#704, E1) – Ergebnis 1 ist ABLAUF_ERGEBNIS */
+export const ergebnisKnoten = (id: string) => `${ABLAUF_ERGEBNIS}:${id}`;
 
 const ZEITRAUM: Record<Definition['zeitraum']['art'], string> = { ALLE: 'gesamter Bestand', JAHR: 'Jahr', LETZTE12: 'letzte 12 Monate', STICHTAG: 'Stichtag' };
 const EINHEIT: Record<Definition['gruppierung']['einheit'], string> = { MONAT: 'Monat', QUARTAL: 'Quartal', JAHR: 'Jahr' };
@@ -129,8 +131,13 @@ export function ablaufAus(d: Definition, namen: AblaufNamen, offen: Iterable<str
   kante(ABLAUF_START, ABLAUF_FILTER);
   kante(ABLAUF_FILTER, ABLAUF_GRUPPE);
 
-  // ---- Werte (bei einer Liste nicht – sie zeigt Zeilen mit Spalten)
+  // ---- Werte (bei einer Liste nicht – sie zeigt Zeilen mit Spalten); jeder Wert führt in die Ergebnisse, die ihn zeigen (reihen leer = alle)
   const liste = d.ausgabe.art === 'LISTE';
+  const weitere = liste ? [] : d.ergebnisse ?? [];
+  const zuErgebnissen = (id: string) => {
+    if (!d.ausgabe.reihen.length || d.ausgabe.reihen.includes(id)) kante(wertKnoten(id), ABLAUF_ERGEBNIS);
+    for (const e of weitere) if (!e.reihen.length || e.reihen.includes(id)) kante(wertKnoten(id), ergebnisKnoten(e.id));
+  };
   if (!liste) d.kennzahlen.forEach((k, i) => {
     const wie = k.ueber ? `${FUNKTION[k.innen ?? 'ANZAHL']} je Zeile, ${FUNKTION[k.funktion]}` : FUNKTION[k.funktion];
     knoten.push({
@@ -139,24 +146,30 @@ export function ablaufAus(d: Definition, namen: AblaufNamen, offen: Iterable<str
     });
     kante(ABLAUF_GRUPPE, wertKnoten(k.id));
     if (k.ueber) kante(hatKnoten(k.ueber), wertKnoten(k.id), { gestrichelt: true });
-    kante(wertKnoten(k.id), ABLAUF_ERGEBNIS);
+    zuErgebnissen(k.id);
   });
   if (!liste) d.berechnet.forEach((b, i) => {
     knoten.push({ id: wertKnoten(b.id), art: 'BERECHNET', kopf: 'Berechnung', titel: b.name, chips: [b.formel.length > 28 ? `${b.formel.slice(0, 27)}…` : b.formel].filter(Boolean), spalte: 2, zeile: d.kennzahlen.length + i, bezug: b.id });
     kante(ABLAUF_GRUPPE, wertKnoten(b.id));
-    kante(wertKnoten(b.id), ABLAUF_ERGEBNIS);
+    zuErgebnissen(b.id);
   });
 
-  // ---- Ergebnis
+  // ---- Ergebnis(se): mittig neben den Werten, weitere Ergebnisse darunter
   const a = d.ausgabe;
   const werte = liste ? 1 : d.kennzahlen.length + d.berechnet.length;
+  const oben = Math.max(0, (werte - 1 - weitere.length) / 2);
+  const artText = (x: Pick<Definition['ausgabe'], 'art' | 'diagramm'>) => (x.art === 'DIAGRAMM' ? `Diagramm · ${DIAGRAMM[x.diagramm]}` : AUSGABE[x.art]);
   if (liste) kante(ABLAUF_FILTER, ABLAUF_ERGEBNIS);
   knoten.push({
-    id: ABLAUF_ERGEBNIS, art: 'ERGEBNIS', kopf: 'Ergebnis', titel: a.art === 'DIAGRAMM' ? `Diagramm · ${DIAGRAMM[a.diagramm]}` : AUSGABE[a.art],
+    id: ABLAUF_ERGEBNIS, art: 'ERGEBNIS', kopf: weitere.length ? 'Ergebnis 1' : 'Ergebnis', titel: artText(a),
     chips: liste ? (a.spalten ?? []).map((r) => namen.feld(r))
       : [d.einzeln ? 'Einzelwerte' : '', a.art === 'TABELLE' && a.summe ? 'Gesamtzeile' : ''].filter(Boolean),
-    spalte: liste ? 2 : 3, zeile: Math.max(0, (werte - 1) / 2),
+    spalte: liste ? 2 : 3, zeile: oben,
   });
+  weitere.forEach((e, i) => knoten.push({
+    id: ergebnisKnoten(e.id), art: 'ERGEBNIS', kopf: `Ergebnis ${i + 2} · ${artText(e)}`, titel: e.name, bezug: e.id,
+    chips: e.art === 'TABELLE' && e.summe ? ['Gesamtzeile'] : [], spalte: 3, zeile: oben + i + 1,
+  }));
 
   // ---- Felder aus verknüpften Tabellen → Filter/Gruppe/Wert (gestrichelt, je Paar einmal)
   const gesehen = new Set<string>();
@@ -205,11 +218,17 @@ export type VerbindungsZiel = 'FILTER' | 'GRUPPE' | 'WERT' | 'SPALTE';
 
 /**
  * Darf von Knoten `von` nach `nach` eine Verbindung gezogen werden? null = ja, sonst der Grund (für den Hinweis).
- * Verbindungen beginnen immer an einer Tabelle und bringen ein Feld in Filter, Gruppe oder Wert. Tabellen untereinander verbinden
+ * Verbindungen beginnen an einer Tabelle und bringen ein Feld in Filter, Gruppe oder Wert – oder (Stufe E1) an einem Wert und ordnen ihn
+ * einem Ergebnis zu. Tabellen untereinander verbinden
  * sich nur über bekannte Beziehungen (ins Leere ziehen) – so gibt es keine freien Joins und keine Wege an Rechten vorbei.
  */
 export function verbindungPruefen(von: AblaufArt | undefined, nach: AblaufArt | undefined, liste = false): string | null {
   if (!von || !nach) return 'Knoten nicht gefunden.';
+  // Stufe E1 (#704): ein Wert lässt sich einem Ergebnis zuordnen (das Ergebnis zeigt ihn dann)
+  if (von === 'WERT' || von === 'BERECHNET') {
+    if (nach !== 'ERGEBNIS') return 'Von einem Wert führt eine Verbindung nur zu einem Ergebnis – das zeigt den Wert dann.';
+    return liste ? 'Eine Liste zeigt Zeilen mit Spalten – Werte zählen dabei nicht.' : null;
+  }
   if (von !== 'START' && von !== 'PFAD' && von !== 'HAT') return 'Verbindungen beginnen an einer Tabelle – sie bringen ein Feld in Filter, Gruppe oder Wert.';
   if (nach === 'START' || nach === 'PFAD' || nach === 'HAT') return 'Tabellen verbinden sich nur über ihre Beziehungen: von der Tabelle ins Leere ziehen und die verknüpfte Tabelle wählen.';
   if (nach === 'ERGEBNIS' && liste) return von === 'HAT' ? 'Eine Liste zeigt Zeilen der Datenquelle – Felder aus „hat viele“ würden Zeilen vervielfachen.' : null;
@@ -244,6 +263,7 @@ export function feldEntfernen(d: Definition, ref: string): Definition {
     weg.delete(k0.id);
   }
   const bleibt = (id: string) => !weg.has(id);
+  const o = ausgabenOhne(d, bleibt);
   return {
     ...d,
     kennzahlen,
@@ -254,8 +274,9 @@ export function feldEntfernen(d: Definition, ref: string): Definition {
       feld: d.zeitraum.feld === ref ? null : d.zeitraum.feld,
       bisFeld: d.zeitraum.bisFeld === ref ? null : d.zeitraum.bisFeld,
     },
+    ...o,
     ausgabe: {
-      ...d.ausgabe, reihen: d.ausgabe.reihen.filter(bleibt), linien: d.ausgabe.linien.filter(bleibt), ampel: d.ausgabe.ampel.filter((a) => bleibt(a.kennzahl)),
+      ...o.ausgabe,
       ...(d.ausgabe.spalten ? { spalten: d.ausgabe.spalten.filter((r) => r !== ref) } : {}),
       ...(d.ausgabe.sortierung?.feld === ref ? { sortierung: null } : {}),
     },
@@ -276,7 +297,7 @@ function werteOhne(d: Definition, ids: Set<string>): Definition {
     ...d,
     kennzahlen,
     berechnet: d.berechnet.filter((b) => bleibt(b.id)),
-    ausgabe: { ...d.ausgabe, reihen: d.ausgabe.reihen.filter(bleibt), linien: d.ausgabe.linien.filter(bleibt), ampel: d.ausgabe.ampel.filter((a) => bleibt(a.kennzahl)) },
+    ...ausgabenOhne(d, bleibt),
   };
 }
 
@@ -290,13 +311,15 @@ export function knotenEntfernbar(d: Definition, k: Pick<AblaufKnoten, 'art' | 'b
     case 'BERECHNET': case 'PFAD': case 'HAT': return !!k.bezug;
     case 'FILTER': return d.filter.length > 0;
     case 'GRUPPE': return d.ausgabe.art !== 'LISTE' && d.gruppierung.art !== 'KEINE';
+    // nur weitere Ergebnisse (#704, E1); Ergebnis 1 bleibt
+    case 'ERGEBNIS': return !!k.bezug && !!d.ergebnisse?.some((e) => e.id === k.bezug);
     default: return false;
   }
 }
 
 /**
  * Knoten entfernen = das, wofür er steht, aus der Definition nehmen (die Knoten werden ja aus der Definition abgeleitet):
- * Wert/Berechnung → Kennzahl weg; Filter → alle Filter weg (Zeitraum bleibt); Gruppe → ohne Gruppe;
+ * Wert/Berechnung → Kennzahl weg; weiteres Ergebnis → weg; Filter → alle Filter weg (Zeitraum bleibt); Gruppe → ohne Gruppe;
  * verknüpfte Tabelle → alle Felder dieser Tabelle (und tieferer Verknüpfungen) überall heraus; „hat viele“ → deren Werte und Filter weg.
  * Nicht entfernbare Knoten lassen die Definition unverändert.
  */
@@ -307,6 +330,7 @@ export function knotenEntfernen(d: Definition, k: Pick<AblaufKnoten, 'art' | 'be
     case 'WERT': case 'BERECHNET': return werteOhne(d, new Set([b]));
     case 'FILTER': return { ...d, filter: [] };
     case 'GRUPPE': return { ...d, gruppierung: { ...d.gruppierung, art: 'KEINE', feld: null } };
+    case 'ERGEBNIS': return { ...d, ergebnisse: (d.ergebnisse ?? []).filter((e) => e.id !== b) };
     case 'HAT': {
       const r = werteOhne(d, new Set(d.kennzahlen.filter((x) => x.ueber === b).map((x) => x.id)));
       return { ...r, filter: r.filter.filter((f) => !(istHat(f.op) && f.feld === b)) };

@@ -23,7 +23,7 @@ import { portalKpis } from './folie.js';
 import { titelMerken } from './titel.js';
 import { gueltigerPlan, planLesen, sollIst } from '../haushalt/logik.js';
 import { FARBE, reihenTyp, stilVorgabe, type DiagrammArt, type ReihenStil } from './stil.js';
-import { ewDef, ewDiagramm, ewKatalog, ewKpis, ewTabelle, istEw } from '../werte/katalog.js';
+import { ewDef, ewDiagramm, ewErgebnisTitel, ewKatalog, ewKpis, ewTabelle, istEw } from '../werte/katalog.js';
 import { edDef, edDiagramm, edKatalog, edTitel, istEd } from '../baukasten/katalog.js';
 import { FIN_BEREICH, FIN_TABELLEN_TITEL, finAktiv, finDarf, finKpis, finTabelle, istFin, topPlatzTitel } from '../finanz/praesentation.js';
 
@@ -271,6 +271,8 @@ export async function datenLaden(db: Db, jahr: number, eingaben: { titel?: strin
   }
   // Eigene Diagramme: Titel bekannt machen (bekannt(), Platzhalter {{DIAGRAMM:ED_<id>}})
   for (const [k, t] of await edTitel(db)) werte.set(`${k}.titel`, t);
+  // weitere Ergebnisse der Eigenen Werte (#704, E1): Titel bekannt machen ({{DIAGRAMM:EW_<id>_E<n>}}, {{TABELLE:…}})
+  for (const [k, t] of await ewErgebnisTitel(db)) werte.set(`${k}.titel`, t);
   const l = await liquiditaet(db, Number(h.slice(0, 4)), Number(h.slice(5, 7)));
   for (const [k, x] of [['geld', l.geld], ['forderung', l.forderung], ['rechnungen', l.rechnungen.summe], ['kredit', l.kredit], ['summe', l.liquiditaet]] as const) werte.set(`liq.${k}`, de(x));
   werte.set('liq.monat', `${String(l.monat).padStart(2, '0')}/${l.jahr}`);

@@ -6,7 +6,7 @@
 import { AbfrageFehler, type Abfrage, periodenLabel } from './abfrage.js';
 import { brauchtVorjahr, FormelFehler, namensAufloesung, parsen, rechnen, referenzen, type Kontext, type Reihe } from './formel.js';
 import { gesamtErlaubt, KLEIN_KEY, kleinLabel, mindestgruppe } from './mindestgruppe.js';
-import { MAX_GRUPPEN, MAX_LISTE, spaltenVon, type Definition } from './modell.js';
+import { alleAusgaben, MAX_GRUPPEN, MAX_LISTE, spaltenVon, type Definition } from './modell.js';
 
 /** Zeile der Datenbank: g = Gruppe, gesamt = Gesamtzeile, w_<id> = Kennzahl, personen = Personen (personenbezogen) */
 export type Zeile = Record<string, unknown>;
@@ -33,10 +33,10 @@ const zahl = (x: unknown): number | null => (x === null || x === undefined ? nul
 /** Ohne Datenzeile: Anzahl/Summe 0, sonst kein Wert */
 const nullwert = (d: Definition, id: string) => (['ANZAHL', 'SUMME', 'EINDEUTIG'].includes(d.kennzahlen.find((k) => k.id === id)?.funktion ?? '') ? 0 : null);
 
-/** Braucht die Definition das Vorjahr (Kachel mit Vorjahr oder VORJAHR in einer Formel)? */
+/** Braucht die Definition das Vorjahr (Kachel mit Vorjahr – in irgendeinem Ergebnis – oder VORJAHR in einer Formel)? */
 export function vorjahrNoetig(d: Definition): boolean {
   if (d.zeitraum.art === 'ALLE' || d.ausgabe.art === 'LISTE') return false;
-  if (d.ausgabe.art === 'KACHEL') return true;
+  if (alleAusgaben(d).some((a) => a.art === 'KACHEL')) return true;
   const namen = namensAufloesung(spaltenVon(d));
   return d.berechnet.some((b) => { try { return brauchtVorjahr(parsen(b.formel, namen)); } catch { return false; } });
 }
@@ -54,9 +54,13 @@ export function formelnPruefen(d: Definition): void {
     for (const r of referenzen(k)) if (!bekannt.has(r)) throw new AbfrageFehler(`Berechnetes Feld „${b.name}“: „${alle.find((s) => s.id === r)?.name ?? r}“ steht erst weiter unten (oder ist das Feld selbst).`);
     bekannt.add(b.id);
   }
-  for (const id of [...d.ausgabe.reihen, ...d.ausgabe.linien, ...d.ausgabe.ampel.map((a) => a.kennzahl)]) {
-    if (!ids.has(id)) throw new AbfrageFehler(`Ausgabe: Kennzahl „${id}“ gibt es nicht.`);
+  for (const a of alleAusgaben(d)) {
+    for (const id of [...a.reihen, ...a.linien, ...a.ampel.map((x) => x.kennzahl)]) {
+      if (!ids.has(id)) throw new AbfrageFehler(`Ausgabe: Kennzahl „${id}“ gibt es nicht.`);
+    }
   }
+  // weitere Ergebnisse (#704, E1): eine Liste rechnet Zeilen statt Gruppen – daneben gibt es nichts weiter darzustellen
+  if (d.ausgabe.art === 'LISTE' && d.ergebnisse?.length) throw new AbfrageFehler('Eine Liste kann keine weiteren Ergebnisse haben – erst die weiteren Ergebnisse entfernen.');
 }
 
 /** Schlüssel im Vorjahr zu einem Schlüssel (Zeit: Jahr − 1, Feld: gleich) */
@@ -189,8 +193,8 @@ export function ampel(v: number | null, a?: { gut: number; schlecht: number }): 
 }
 
 /** Kacheln je Kennzahl (n = 1 … in der Reihenfolge Kennzahlen, berechnete Felder) */
-export function kacheln(d: Definition, e: Ergebnis, schluessel = ''): Kachel[] {
-  return e.spalten.map((s, i) => {
+export function kacheln(d: Definition, e: Ergebnis, schluessel = '', nurGezeigte = false): Kachel[] {
+  const alle = e.spalten.map((s, i): Kachel => {
     const v = e.gesamt[s.id] ?? null;
     const vj = e.vorjahr ? e.vorjahr[s.id] ?? null : null;
     const diff = v !== null && vj !== null ? v - vj : null;
@@ -202,6 +206,8 @@ export function kacheln(d: Definition, e: Ergebnis, schluessel = ''): Kachel[] {
       icon: '', hasDetail: false, todo: false, wert: v, vorjahr: vj,
     };
   });
+  // nurGezeigte (#704, E1): nur die Kennzahlen dieses Ergebnisses; die Schlüssel behalten ihre Nummer
+  return nurGezeigte && d.ausgabe.reihen.length ? alle.filter((_k, i) => d.ausgabe.reihen.includes(e.spalten[i].id)) : alle;
 }
 
 const gezeigt = (d: Definition, e: Ergebnis) => (d.ausgabe.reihen.length ? e.spalten.filter((s) => d.ausgabe.reihen.includes(s.id)) : e.spalten);

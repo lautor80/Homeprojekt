@@ -80,6 +80,15 @@ export interface Ausgabe {
   spalten?: FeldRef[];
   sortierung?: { feld: FeldRef; absteigend: boolean } | null;
 }
+/**
+ * Weiteres Ergebnis (#704, Stufe E1): dieselbe Berechnung in einer eigenen Darstellung mit eigener Auswahl der Kennzahlen
+ * (`reihen`, leer = alle). Ergebnis 1 ist `ausgabe`; weitere stehen in `ergebnisse` (Id e2, e3 …). Eine Liste gibt es nur als Ergebnis 1,
+ * weil sie eine andere Abfrage braucht (Zeilen statt Gruppen) – mit einer Liste als Ergebnis 1 gibt es keine weiteren Ergebnisse.
+ */
+export interface WeiteresErgebnis extends Ausgabe { id: string; name: string }
+/** höchstens so viele Ergebnisse je Auswertung (Ergebnis 1 mitgezählt) */
+export const MAX_ERGEBNISSE = 6;
+
 export interface Definition {
   quelle: string;
   kennzahlen: Kennzahl[];
@@ -88,6 +97,8 @@ export interface Definition {
   gruppierung: Gruppierung;
   berechnet: Berechnet[];
   ausgabe: Ausgabe;
+  /** weitere Ergebnisse (#704, Stufe E1) – siehe WeiteresErgebnis */
+  ergebnisse?: WeiteresErgebnis[];
   /**
    * Einzelwerte zeigen (#656, Stufe 3): personenbezogene Werte ohne Mindestgruppe – wirkt nur für Betrachter mit dem Recht
    * „Einzelwerte sehen“ (tco.werte:einzeln), für alle anderen gilt die Mindestgruppe weiter. Bewusst je Auswertung, damit
@@ -162,3 +173,23 @@ export const MAX_GRUPPEN = 500;
 export const spaltenVon = (d: Pick<Definition, 'kennzahlen' | 'berechnet'>) =>
   [...d.kennzahlen.map((k) => ({ id: k.id, name: k.name, einheit: k.einheit, stellen: k.stellen, berechnet: false })),
     ...d.berechnet.map((b) => ({ id: b.id, name: b.name, einheit: b.einheit, stellen: b.stellen, berechnet: true }))];
+
+/**
+ * Sicht auf ein Ergebnis (#704, Stufe E1): die Definition mit dessen Ausgabe – Kachel, Diagramm und Tabelle (ergebnis.ts) rechnen damit
+ * wie mit Ergebnis 1. id null/unbekannt = Ergebnis 1.
+ */
+export function ergebnisSicht(d: Definition, id: string | null | undefined): Definition {
+  const e = id ? d.ergebnisse?.find((x) => x.id === id) : undefined;
+  if (!e) return d;
+  const { id: _id, name: _name, ...ausgabe } = e;
+  return { ...d, ausgabe };
+}
+
+/** Alle Ausgaben: Ergebnis 1 und die weiteren (für Prüfungen, die jede Ausgabe betreffen) */
+export const alleAusgaben = (d: Pick<Definition, 'ausgabe' | 'ergebnisse'>): Ausgabe[] => [d.ausgabe, ...(d.ergebnisse ?? [])];
+
+/** Kennzahlen aus allen Ausgaben nehmen (Reihen, Linien, Ampeln) – nach dem Entfernen von Kennzahlen; bleibt(id) = behalten */
+export function ausgabenOhne(d: Pick<Definition, 'ausgabe' | 'ergebnisse'>, bleibt: (id: string) => boolean): Pick<Definition, 'ausgabe' | 'ergebnisse'> {
+  const ohne = <A extends Ausgabe>(a: A): A => ({ ...a, reihen: a.reihen.filter(bleibt), linien: a.linien.filter(bleibt), ampel: a.ampel.filter((x) => bleibt(x.kennzahl)) });
+  return { ausgabe: ohne(d.ausgabe), ...(d.ergebnisse ? { ergebnisse: d.ergebnisse.map(ohne) } : {}) };
+}

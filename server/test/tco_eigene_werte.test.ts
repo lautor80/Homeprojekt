@@ -326,3 +326,59 @@ test('Löschen: aus dem Katalog verschwunden, Hinweis auf Folien', async () => {
   const k = await admin('GET', '/api/m/tco/praesentation/katalog?jahr=2093');
   assert.ok(!JSON.stringify(k.body).includes(`EW_${ewId}`));
 });
+
+test('Mehrere Ergebnisse (#704, E1): Vorschau je Ergebnis, Katalog EW_<id>_E<n>, Folie mit weiterem Ergebnis', async () => {
+  const anzahl2 = { ...anzahl, id: 'k2', name: 'Frauen', filter: [{ feld: 'geschlecht', op: '=', wert: 'W' }] };
+  const aus = def().ausgabe;
+  const d = def({
+    kennzahlen: [anzahl, anzahl2], gruppierung: { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' }, ausgabe: { ...aus, art: 'DIAGRAMM' },
+    ergebnisse: [
+      { ...aus, id: 'e2', name: 'Nur Frauen', art: 'DIAGRAMM', diagramm: 'LINIE', reihen: ['k2'] },
+      { ...aus, id: 'e3', name: 'Übersicht', art: 'TABELLE' },
+      { ...aus, id: 'e4', name: 'Kachel Frauen', art: 'KACHEL', reihen: ['k2'] },
+    ],
+  });
+  let r = await vorschau(admin, d);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.diagramm.serien.map((s: { name: string }) => s.name), ['Mitglieder', 'Frauen']);
+  assert.deepEqual(r.body.weitere.map((w: { id: string }) => w.id), ['e2', 'e3', 'e4']);
+  assert.deepEqual(r.body.weitere[0].diagramm.serien.map((s: { name: string }) => s.name), ['Frauen']);
+  assert.equal(r.body.weitere[0].diagramm.art, 'LINIE');
+  assert.equal(r.body.weitere[1].tabelle.kopf.length, 3, 'Gruppe + zwei Kennzahlen');
+  assert.deepEqual(r.body.weitere[2].kacheln.map((k: { title: string }) => k.title), ['Frauen']);
+
+  // Prüfung: Liste nur als Ergebnis 1 und dann ohne weitere, unbekannte Kennzahl in einem Ergebnis, doppelte Ids
+  assert.equal((await vorschau(admin, { ...d, ergebnisse: [{ ...aus, id: 'e2', name: 'x', art: 'LISTE' }] })).status, 400);
+  assert.equal((await vorschau(admin, { ...d, ausgabe: { ...aus, art: 'LISTE', spalten: ['geschlecht'] } })).status, 400);
+  assert.equal((await vorschau(admin, { ...d, ergebnisse: [{ ...aus, id: 'e2', name: 'x', reihen: ['k9'] }] })).status, 400);
+  assert.equal((await vorschau(admin, { ...d, ergebnisse: [{ ...aus, id: 'e2', name: 'x' }, { ...aus, id: 'e2', name: 'y' }] })).status, 400);
+
+  r = await admin('POST', `${W}/definitionen`, { name: 'Mehrere Ergebnisse', definition: d });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.id;
+  r = await admin('GET', `${W}/definitionen/${id}/ergebnis?jahr=2093`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.weitere.length, 3);
+
+  r = await admin('GET', '/api/m/tco/praesentation/katalog?jahr=2093');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.diagramme.find((x: { key: string }) => x.key === `EW_${id}_E2`), { key: `EW_${id}_E2`, titel: 'Mehrere Ergebnisse: Nur Frauen', bereich: 'Eigene Werte', art: 'LINIE' });
+  assert.ok(r.body.tabellen.some((x: { key: string }) => x.key === `EW_${id}_E3`));
+  assert.ok(!JSON.stringify(r.body).includes(`EW_${id}_E4`), 'Kachel-Ergebnisse sind die Kacheln EW_<id>_<n>');
+  assert.ok(r.body.kpis.some((x: { key: string }) => x.key === `EW_${id}_2`));
+
+  r = await admin('POST', `${V}/sitzungen`, { titel: 'Ergebnisse-Sitzung', art: 'VORSTAND', datum: '2093-11-02', vorlage: false });
+  const sid = r.body.id;
+  await admin('POST', `${V}/sitzungen/${sid}/tops`, { titel: 'Werte', status: 'OFFEN' });
+  const tid = (await admin('GET', `${V}/sitzungen/${sid}`)).body.tops[0].id;
+  const folie = { layout: 'L06', titel: 'Weiteres Ergebnis', bereiche: [{ z: 'D', typ: 'DIAGRAMM', schluessel: `EW_${id}_E2` }] };
+  r = await admin('POST', `${V}/folien/voransicht`, { top_id: tid, folie });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const dd = r.body.bereiche.find((b: { z: string }) => b.z === 'D');
+  assert.equal(dd.diagramm.titel, 'Mehrere Ergebnisse: Nur Frauen');
+  assert.deepEqual(dd.diagramm.serien.map((s: { name: string }) => s.name), ['Frauen']);
+  assert.ok(!r.body.hinweise.some((h: string) => /gibt es nicht/.test(h)), JSON.stringify(r.body.hinweise));
+  // unbekanntes Ergebnis: gibt es nicht
+  r = await admin('POST', `${V}/folien/voransicht`, { top_id: tid, folie: { ...folie, bereiche: [{ z: 'D', typ: 'DIAGRAMM', schluessel: `EW_${id}_E9` }] } });
+  assert.ok(r.body.hinweise.some((h: string) => /gibt es nicht/.test(h)), JSON.stringify(r.body.hinweise));
+});

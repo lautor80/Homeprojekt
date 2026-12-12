@@ -18,7 +18,7 @@ import type { Definition } from '../werte/typen';
  */
 /** Feld eines Tabellen-Knotens (Feldhaken) */
 export interface KnotenFeld { ref: string; text: string; typ: Feld['typ'] }
-export type PlusArt = 'GEHOERT' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNUNG';
+export type PlusArt = 'GEHOERT' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNUNG' | 'ERGEBNIS';
 const PLUS: { art: PlusArt; text: string; icon: string }[] = [
   { art: 'GEHOERT', text: 'Gehört zu … (verknüpfte Tabelle)', icon: 'chain-link' },
   { art: 'HAT', text: 'Hat viele … (zusammengefasst)', icon: 'list' },
@@ -26,6 +26,7 @@ const PLUS: { art: PlusArt; text: string; icon: string }[] = [
   { art: 'GRUPPE', text: 'Gruppieren', icon: 'group-2' },
   { art: 'WERT', text: 'Wert (Anzahl, Summe …)', icon: 'sum' },
   { art: 'BERECHNUNG', text: 'Berechnung (Formel)', icon: 'simulate' },
+  { art: 'ERGEBNIS', text: 'Weiteres Ergebnis (eigene Darstellung)', icon: 'business-objects-experience' },
 ];
 
 const ICON: Record<AblaufArt, string> = {
@@ -39,12 +40,16 @@ type KnotenDaten = {
   onWeg?: () => void;
 };
 const istTabelle = (a: AblaufArt) => a === 'START' || a === 'PFAD' || a === 'HAT';
-const istZiel = (a: AblaufArt, liste: boolean) => a === 'FILTER' || a === 'GRUPPE' || a === 'WERT' || (liste && a === 'ERGEBNIS');
+/** Ergebnis: bei einer Liste Ziel für Felder (Spalten), sonst für Werte (Stufe E1: Wert einem Ergebnis zuordnen) */
+const istZiel = (a: AblaufArt) => a === 'FILTER' || a === 'GRUPPE' || a === 'WERT' || a === 'ERGEBNIS';
+/** Wo eine Verbindung beginnen kann: Tabellen (Feld bringen), Werte (Stufe E1: einem Ergebnis zuordnen) */
+const istQuelle = (a: AblaufArt, liste: boolean) => istTabelle(a) || (!liste && (a === 'WERT' || a === 'BERECHNET'));
 function AwKnoten({ data, selected }: NodeProps<Node<KnotenDaten>>) {
   const { k, schmal, verbinden, liste, felder, genutzt, auf, onAuf, onFeld, onWeg } = data;
   // während eine Verbindung gezogen wird, nimmt der ganze Knoten sie an (nicht nur der kleine Punkt)
   const zieht = useConnection((c) => c.inProgress);
-  const ziel = verbinden && istZiel(k.art, liste);
+  const ziel = verbinden && istZiel(k.art);
+  const quelle = verbinden && istQuelle(k.art, liste);
   return (
     <div className={`portal-aw__fluss-knoten portal-aw__fluss-knoten--${k.art.toLowerCase()}${selected ? ' portal-aw__fluss-knoten--an' : ''}`} style={{ width: ABLAUF_B }}>
       {k.art !== 'START' && <Handle id="l" type="target" position={schmal ? Position.Top : Position.Left} isConnectable={ziel} isConnectableStart={false}
@@ -81,9 +86,10 @@ function AwKnoten({ data, selected }: NodeProps<Node<KnotenDaten>>) {
           )}
         </>
       )}
-      {k.art !== 'ERGEBNIS' && <Handle id="r" type="source" position={schmal ? Position.Bottom : Position.Right} isConnectable={verbinden && istTabelle(k.art)}
-                                       isConnectableEnd={false} className={verbinden && istTabelle(k.art) ? 'portal-aw__fluss-quelle' : undefined}
-                                       title={verbinden && istTabelle(k.art) ? 'Ziehen: an Filter, Gruppe oder Wert – oder ins Leere für eine verknüpfte Tabelle' : undefined} />}
+      {k.art !== 'ERGEBNIS' && <Handle id="r" type="source" position={schmal ? Position.Bottom : Position.Right} isConnectable={quelle}
+                                       isConnectableEnd={false} className={quelle ? 'portal-aw__fluss-quelle' : undefined}
+                                       title={!quelle ? undefined : istTabelle(k.art) ? 'Ziehen: an Filter, Gruppe oder Wert – oder ins Leere für eine verknüpfte Tabelle'
+                                         : 'Ziehen: an ein Ergebnis – es zeigt diesen Wert dann'} />}
       {k.art !== 'ERGEBNIS' && !schmal && <Handle id="b" type="source" position={Position.Bottom} isConnectable={false} />}
     </div>
   );
@@ -184,7 +190,7 @@ export default function Ablauf({ d, namen, offen, pos, gewaehlt, schmal, darfAen
                  const el = document.elementFromPoint(pt.clientX, pt.clientY)?.closest('.react-flow__node') as HTMLElement | null;
                  const nach = knotenVon(st.toNode?.id ?? el?.dataset.id);
                  if (nach && nach.id !== von.id) toast(verbindungPruefen(von.art, nach.art, liste) ?? 'Verbindung nicht möglich.', 6000);
-                 else if (!nach) onWeiter(von);
+                 else if (!nach && istTabelle(von.art)) onWeiter(von);
                }}
                panOnDrag={!schmal} zoomOnScroll={!schmal} zoomOnPinch={!schmal} preventScrolling={!schmal} edgesFocusable={false} minZoom={0.3} maxZoom={1.6}
                fitView fitViewOptions={{ padding: '24px', maxZoom: 1 }} proOptions={{ hideAttribution: true }}

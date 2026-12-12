@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ablaufAus, ablaufLage, ablaufPosBereinigen, feldEntfernen, feldGenutzt, genutzteFelder, knotenEntfernbar, knotenEntfernen, verbindungPruefen, verbindungsZiel, type AblaufNamen } from '../../modules/tco/server/werte/ablauf.js';
+import { ablaufAus, ablaufLage, ergebnisKnoten, ablaufPosBereinigen, feldEntfernen, feldGenutzt, genutzteFelder, knotenEntfernbar, knotenEntfernen, verbindungPruefen, verbindungsZiel, type AblaufNamen } from '../../modules/tco/server/werte/ablauf.js';
 import type { Definition } from '../../modules/tco/server/werte/modell.js';
 import { definitionSchema } from '../../modules/tco/server/werte/schema.js';
 
@@ -97,7 +97,11 @@ test('Ablauf L2: Verbindungen nur von Tabellen an Filter, Gruppe, Wert – mit G
   assert.match(verbindungPruefen('START', 'ERGEBNIS')!, /Werte-Knoten/);
   assert.match(verbindungPruefen('START', 'BERECHNET')!, /Werte/);
   assert.match(verbindungPruefen('FILTER', 'GRUPPE')!, /beginnen an einer Tabelle/);
-  assert.match(verbindungPruefen('WERT', 'ERGEBNIS')!, /beginnen an einer Tabelle/);
+  // Stufe E1: Werte lassen sich Ergebnissen zuordnen – nicht aber Filtern o. ä., und nicht bei einer Liste
+  assert.equal(verbindungPruefen('WERT', 'ERGEBNIS'), null);
+  assert.equal(verbindungPruefen('BERECHNET', 'ERGEBNIS'), null);
+  assert.match(verbindungPruefen('WERT', 'FILTER')!, /nur zu einem Ergebnis/);
+  assert.match(verbindungPruefen('WERT', 'ERGEBNIS', true)!, /Liste/);
   assert.ok(verbindungPruefen(undefined, 'WERT'));
   assert.equal(verbindungsZiel('GRUPPE'), 'GRUPPE');
   assert.equal(verbindungsZiel('FILTER'), 'FILTER');
@@ -240,4 +244,31 @@ test('Ablauf: Knoten „hat viele“ entfernen – Werte und Filter der Tabelle 
   assert.equal(r.kennzahlen[0].funktion, 'ANZAHL');
   assert.equal(r.kennzahlen[0].ueber, null);
   assert.ok(!ablaufAus(r, NAMEN).knoten.some((k) => k.art === 'HAT'));
+});
+
+test('Ablauf: mehrere Ergebnisse (E1) – Knoten je Ergebnis, Werte nur zu den Ergebnissen, die sie zeigen; weitere Ergebnisse entfernbar', () => {
+  const aus = def().ausgabe;
+  const d = def({ ergebnisse: [{ ...aus, id: 'e2', name: 'Umsatz allein', art: 'KACHEL', reihen: ['k1'] }, { ...aus, id: 'e3', name: 'Alles', art: 'DIAGRAMM', diagramm: 'LINIE', reihen: [] }] });
+  const { knoten, kanten } = ablaufAus(d, NAMEN);
+  const erg = knoten.filter((k) => k.art === 'ERGEBNIS');
+  assert.deepEqual(erg.map((k) => k.id), ['ergebnis', ergebnisKnoten('e2'), ergebnisKnoten('e3')]);
+  assert.equal(erg[0].kopf, 'Ergebnis 1');
+  assert.equal(erg[1].titel, 'Umsatz allein');
+  assert.match(erg[2].kopf, /Ergebnis 3 · Diagramm · Linie/);
+  const ids = new Set(kanten.map((e) => e.id));
+  assert.ok(ids.has('wert:k1>ergebnis:e2'));
+  assert.ok(!ids.has('wert:k2>ergebnis:e2'), 'k2 gehört nicht zu Ergebnis 2');
+  for (const w of ['k1', 'k2', 'b1']) { assert.ok(ids.has(`wert:${w}>ergebnis:e3`)); assert.ok(ids.has(`wert:${w}>ergebnis`)); }
+  // Ergebnis 1 mit Auswahl: nur diese Werte
+  const nur = ablaufAus({ ...d, ausgabe: { ...aus, reihen: ['k2'] } }, NAMEN).kanten.map((e) => e.id);
+  assert.ok(nur.includes('wert:k2>ergebnis') && !nur.includes('wert:k1>ergebnis'));
+  // entfernen: nur weitere Ergebnisse
+  assert.equal(knotenEntfernbar(d, { art: 'ERGEBNIS' }), false);
+  assert.equal(knotenEntfernbar(d, { art: 'ERGEBNIS', bezug: 'e2' }), true);
+  assert.deepEqual(knotenEntfernen(d, { art: 'ERGEBNIS', bezug: 'e2' }).ergebnisse!.map((e) => e.id), ['e3']);
+  // eine Kennzahl entfernen nimmt sie auch aus den weiteren Ergebnissen
+  assert.deepEqual(knotenEntfernen(d, { art: 'WERT', bezug: 'k1' }).ergebnisse![0].reihen, []);
+  assert.deepEqual(feldEntfernen(d, 'betrag').ergebnisse![0].reihen, [], 'Kennzahl über das Feld fällt weg');
+  // bei einer Liste gibt es keine weiteren Ergebnis-Knoten
+  assert.equal(ablaufAus({ ...d, ausgabe: { ...aus, art: 'LISTE', spalten: ['betrag'] } }, NAMEN).knoten.filter((k) => k.art === 'ERGEBNIS').length, 1);
 });

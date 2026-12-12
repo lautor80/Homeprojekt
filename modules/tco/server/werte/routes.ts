@@ -25,7 +25,7 @@ import { stilVorgabe } from '../praesentation/stil.js';
 import { AbfrageFehler } from './abfrage.js';
 import { diagramm, kacheln, tabelle, type Ergebnis } from './ergebnis.js';
 import { ewAktiv, gruppeText, P_WERTE } from './katalog.js';
-import { MAX_EBENEN, type Definition, type Quelle } from './modell.js';
+import { ergebnisSicht, MAX_EBENEN, type Definition, type Quelle } from './modell.js';
 import { berechnen, KeinRecht, pruefen, type Darf } from './rechnen.js';
 import { definitionKopf, definitionSchema, freigabeSchema } from './schema.js';
 import { ohneRecht, verzeichnisLaden, verzeichnisVergessen } from './verzeichnis.js';
@@ -105,18 +105,26 @@ function quelleAusgabe(quellen: Map<string, Quelle>, q: Quelle, darf: Darf) {
   };
 }
 
-/** Ausgabe einer Berechnung: Ergebnis, Kacheln, Diagramm (mit Farben wie die Folien-Voransicht), Tabelle */
-function ausgabe(quellen: Map<string, Quelle>, d: Definition, e: Ergebnis, titel: string) {
+/** Darstellung eines Ergebnisses: Kacheln, Diagramm (mit Farben wie die Folien-Voransicht), Tabelle */
+function darstellung(quellen: Map<string, Quelle>, d: Definition, e: Ergebnis, titel: string) {
   const dia = diagramm(d, e);
   const typen = dia.serien.map((s) => s.typ ?? (d.ausgabe.diagramm === 'LINIE' ? 'linie' as const : 'saeulen' as const));
   return {
-    ergebnis: e,
-    kacheln: kacheln(d, e),
+    kacheln: kacheln(d, e, '', true),
     diagramm: {
       titel, art: d.ausgabe.diagramm, kategorien: dia.kategorien,
       serien: dia.serien.map((s, i) => { const st = stilVorgabe(d.ausgabe.diagramm, i, typen); return { name: s.name, werte: s.werte, farbe: st.farbe, gestrichelt: !!st.gestrichelt, typ: typen[i] }; }),
     },
     tabelle: tabelle(d, e, gruppeText(quellen, d)),
+  };
+}
+
+/** Ausgabe einer Berechnung: Ergebnis, Darstellung von Ergebnis 1 und der weiteren Ergebnisse (#704, E1 – gerechnet wird einmal) */
+function ausgabe(quellen: Map<string, Quelle>, d: Definition, e: Ergebnis, titel: string) {
+  return {
+    ergebnis: e,
+    ...darstellung(quellen, d, e, titel),
+    weitere: (d.ergebnisse ?? []).map((x) => ({ id: x.id, name: x.name, ...darstellung(quellen, ergebnisSicht(d, x.id), e, `${titel}: ${x.name}`) })),
   };
 }
 

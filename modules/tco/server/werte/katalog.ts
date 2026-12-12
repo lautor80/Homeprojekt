@@ -2,7 +2,8 @@
  * Eigene Werte im Katalog der Präsentationen (praesentation/bausteine.ts): gesicherte Definitionen erscheinen im Bereich
  * „Eigene Werte“ – als Diagramm und Tabelle unter `EW_<id>` (nur mit Gruppierung) und je Kennzahl als Kachel unter
  * `EW_<id>_<n>` (n = 1 … in der Reihenfolge Kennzahlen, berechnete Felder). Damit stehen sie in der Folien-Pflegemaske,
- * im Sammelkorb und bei „Zur Folie“ zur Auswahl.
+ * im Sammelkorb und bei „Zur Folie“ zur Auswahl. Weitere Ergebnisse (#704, E1) stehen als Diagramm bzw. Tabelle unter `EW_<id>_E<n>`
+ * (n = Nummer der Ergebnis-Id e<n>); ihre Kennzahlen sind dieselben wie die Kacheln `EW_<id>_<n>`.
  *
  * Berechnet wird mit den Rechten des Betrachters (Anfragekontext): Wer das Leserecht der Quelle nicht hat, sieht die
  * Definition nicht im Katalog; in einer vorhandenen Folie steht statt der Werte ein Hinweis.
@@ -16,14 +17,14 @@ import { titelMerken } from '../praesentation/titel.js';
 import type { Diagramm, Tabelle } from '../praesentation/pptx.js';
 import { abfrageBauen } from './abfrage.js';
 import { diagramm, kacheln, tabelle, type Kachel } from './ergebnis.js';
-import { spaltenVon, type Definition, type DiagrammArt, type Quelle } from './modell.js';
+import { ergebnisSicht, spaltenVon, type Definition, type DiagrammArt, type Quelle } from './modell.js';
 import { berechnen, darfBetrachter, KeinRecht } from './rechnen.js';
 import { ohneRecht, verzeichnisLaden } from './verzeichnis.js';
 
 /** einzeln: Einzelwerte personenbezogener Quellen sehen – ohne Mindestgruppe (#656, keiner Rolle vorgegeben) */
 export const P_WERTE = { display: 'tco.werte:display', edit: 'tco.werte:edit', admin: 'tco.werte:admin', einzeln: 'tco.werte:einzeln' };
 export const EW_BEREICH = 'Eigene Werte';
-const EW = /^EW_(\d{1,9})(?:_(\d{1,3}))?$/;
+const EW = /^EW_(\d{1,9})(?:_(\d{1,3})|_E(\d{1,2}))?$/;
 export const istEw = (key: string) => EW.test(key);
 
 /** Gibt es EW-Schlüssel gerade? (App und Funktion an) */
@@ -35,13 +36,22 @@ async function liste(db: Db): Promise<DefZeile[]> {
   const r = await db`select id, name, beschreibung, quelle, definition from tco.werte_definitionen order by name, id`;
   return r.map((x) => ({ id: Number(x.id), name: x.name as string, beschreibung: (x.beschreibung as string) ?? null, quelle: x.quelle as string, definition: x.definition as Definition }));
 }
-async function eine(db: Db, key: string): Promise<{ zeile: DefZeile; n: number | null } | null> {
+/** Definition zum Schlüssel; erg = weiteres Ergebnis (EW_<id>_E<n>) – dann ist definition schon dessen Sicht, unbekannte Ergebnisse = null */
+async function eine(db: Db, key: string): Promise<{ zeile: DefZeile; n: number | null; erg: string | null } | null> {
   const m = EW.exec(key);
   if (!m || !ewAktiv()) return null;
   const [r] = await db`select id, name, beschreibung, quelle, definition from tco.werte_definitionen where id = ${Number(m[1])}`;
   if (!r) return null;
-  return { zeile: { id: Number(r.id), name: r.name as string, beschreibung: (r.beschreibung as string) ?? null, quelle: r.quelle as string, definition: r.definition as Definition }, n: m[2] ? Number(m[2]) : null };
+  const zeile: DefZeile = { id: Number(r.id), name: r.name as string, beschreibung: (r.beschreibung as string) ?? null, quelle: r.quelle as string, definition: r.definition as Definition };
+  if (!m[3]) return { zeile, n: m[2] ? Number(m[2]) : null, erg: null };
+  const erg = `e${Number(m[3])}`;
+  const x = zeile.definition.ergebnisse?.find((e) => e.id === erg);
+  if (!x || zeile.definition.ausgabe.art === 'LISTE') return null;
+  return { zeile: { ...zeile, name: `${zeile.name}: ${x.name}`, definition: ergebnisSicht(zeile.definition, erg) }, n: null, erg };
 }
+
+/** Schlüssel eines weiteren Ergebnisses (#704, E1) */
+export const ewErgebnisKey = (id: number, erg: string) => `EW_${id}_E${erg.slice(1)}`;
 
 /** Text der Spalte „Gruppe“ einer Tabelle */
 export function gruppeText(quellen: Map<string, Quelle>, d: Definition): string {
@@ -87,6 +97,14 @@ export async function ewKatalog(db: Db): Promise<EwKatalog> {
     else if (gruppiert) {
       out.diagramme.push({ key: `EW_${z.id}`, titel: z.name, bereich: EW_BEREICH, art: z.definition.ausgabe.diagramm });
       out.tabellen.push({ key: `EW_${z.id}`, titel: z.name, bereich: EW_BEREICH });
+      // weitere Ergebnisse (#704, E1): Diagramm bzw. Tabelle je Ergebnis; Kachel-Ergebnisse sind die Kacheln EW_<id>_<n>
+      for (const x of z.definition.ergebnisse ?? []) {
+        const key = ewErgebnisKey(z.id, x.id), titel = `${z.name}: ${x.name}`;
+        if (x.art === 'KACHEL') continue;
+        titelMerken(key, titel);
+        if (x.art === 'DIAGRAMM') out.diagramme.push({ key, titel, bereich: EW_BEREICH, art: x.diagramm });
+        else out.tabellen.push({ key, titel, bereich: EW_BEREICH });
+      }
     }
   }
   return out;
@@ -146,6 +164,17 @@ export async function ewKpis(db: Db, jahr: number): Promise<(Kachel & { bereich:
       titelMerken(x.key, titel);
       out.push({ ...x, title: titel, bereich: EW_BEREICH });
     }
+  }
+  return out;
+}
+
+/** Titel der weiteren Ergebnisse (#704, E1) je Schlüssel EW_<id>_E<n> – macht deren Platzhalter in Folien bekannt (bausteine.bekannt) */
+export async function ewErgebnisTitel(db: Db): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!ewAktiv()) return out;
+  for (const z of await liste(db)) {
+    if (z.definition.ausgabe?.art === 'LISTE') continue;
+    for (const x of z.definition.ergebnisse ?? []) if (x.art !== 'KACHEL') out.set(ewErgebnisKey(z.id, x.id), `${z.name}: ${x.name}`);
   }
   return out;
 }

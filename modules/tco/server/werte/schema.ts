@@ -2,7 +2,7 @@
  * Eigene Werte: Prüfung der Eingaben (zod) – Definition, Freigabe einer Datenquelle.
  */
 import { z } from 'zod';
-import { MAX_LISTE_SPALTEN, MAX_VERBLEIB_JAHRE, type Definition } from './modell.js';
+import { MAX_ERGEBNISSE, MAX_LISTE_SPALTEN, MAX_VERBLEIB_JAHRE, type Definition } from './modell.js';
 
 const feldRef = z.string().trim().max(260).regex(/^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*){0,3}$/, 'Ungültiger Feldbezug');
 const id = (p: 'k' | 'b') => z.string().regex(p === 'k' ? /^k\d{1,3}$/ : /^b\d{1,3}$/, 'Ungültige Id');
@@ -21,6 +21,19 @@ const filter = einfacherFilter.extend({
   bedingungen: z.array(einfacherFilter).max(10).optional(),
 });
 const ueberRef = z.string().trim().max(130).regex(/^[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*$/, 'Ungültige Tabelle „hat viele“');
+
+/** Ausgabe (Ergebnis 1) bzw. Grundlage eines weiteren Ergebnisses */
+const ausgabeSchema = z.object({
+  art: z.enum(['KACHEL', 'DIAGRAMM', 'TABELLE', 'LISTE']).default('KACHEL'),
+  diagramm: z.enum(['LINIE', 'SAEULEN', 'KOMBI']).default('SAEULEN'),
+  reihen: z.array(z.string().max(5)).max(24).default([]),
+  linien: z.array(z.string().max(5)).max(24).default([]),
+  anteil: z.boolean().default(false),
+  summe: z.boolean().default(true),
+  ampel: z.array(z.object({ kennzahl: z.string().max(5), gut: z.coerce.number(), schlecht: z.coerce.number() })).max(24).default([]),
+  spalten: z.array(feldRef).max(MAX_LISTE_SPALTEN, `Höchstens ${MAX_LISTE_SPALTEN} Spalten`).optional(),
+  sortierung: z.object({ feld: feldRef, absteigend: z.boolean().default(false) }).nullish(),
+});
 
 export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.object({
   quelle: z.string().trim().max(63).regex(/^[a-z_][a-z0-9_]*$/, 'Ungültige Datenquelle'),
@@ -56,17 +69,14 @@ export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.
     einheit: text(12).default(''),
     stellen: z.coerce.number().int().min(0).max(4).default(0),
   })).max(12).default([]),
-  ausgabe: z.object({
-    art: z.enum(['KACHEL', 'DIAGRAMM', 'TABELLE', 'LISTE']).default('KACHEL'),
-    diagramm: z.enum(['LINIE', 'SAEULEN', 'KOMBI']).default('SAEULEN'),
-    reihen: z.array(z.string().max(5)).max(24).default([]),
-    linien: z.array(z.string().max(5)).max(24).default([]),
-    anteil: z.boolean().default(false),
-    summe: z.boolean().default(true),
-    ampel: z.array(z.object({ kennzahl: z.string().max(5), gut: z.coerce.number(), schlecht: z.coerce.number() })).max(24).default([]),
-    spalten: z.array(feldRef).max(MAX_LISTE_SPALTEN, `Höchstens ${MAX_LISTE_SPALTEN} Spalten`).optional(),
-    sortierung: z.object({ feld: feldRef, absteigend: z.boolean().default(false) }).nullish(),
-  }).default({}),
+  ausgabe: ausgabeSchema.default({}),
+  // weitere Ergebnisse (#704, Stufe E1): wie die Ausgabe, aber ohne Liste (die braucht eine eigene Abfrage)
+  ergebnisse: z.array(ausgabeSchema.extend({
+    id: z.string().regex(/^e\d{1,2}$/, 'Ungültige Id eines Ergebnisses'),
+    name: text(80).min(1, 'Bitte jedem Ergebnis einen Namen geben'),
+    art: z.enum(['KACHEL', 'DIAGRAMM', 'TABELLE']).default('KACHEL'),
+  })).max(MAX_ERGEBNISSE - 1, `Höchstens ${MAX_ERGEBNISSE} Ergebnisse`)
+    .refine((l) => new Set(l.map((e) => e.id)).size === l.length, 'Jedes Ergebnis braucht eine eigene Id').optional(),
   einzeln: z.boolean().optional(),
   ablauf: z.object({
     pos: z.record(z.string().max(80).regex(/^[a-z0-9_:.-]+$/i), z.object({ x: z.number().finite().min(-1e5).max(1e5), y: z.number().finite().min(-1e5).max(1e5) }))
