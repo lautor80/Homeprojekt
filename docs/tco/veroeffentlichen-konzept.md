@@ -34,7 +34,7 @@ vorbelegt für Vorstand und eine neue Rolle *Pressewart*).
 - **Je Kanal ein Häkchen** und eine eigene Textfassung, vorbelegt aus dem Haupttext: Homepage = Titel + langer Text + Beitragsbild + Kategorie;
   Facebook = kurzer Text + Link; Instagram = Bildunterschrift (max. 2.200 Zeichen, max. 30 Hashtags, **Links sind dort nicht anklickbar** → „Link in Bio“).
 - **Ablauf:** *Entwurf* → *zur Freigabe* → *freigegeben* → *geplant* / *veröffentlicht* (je Kanal mit Status, Fehlertext und Link zum fertigen Beitrag).
-  Vier-Augen-Prinzip einstellbar: wer schreibt, darf nicht selbst freigeben (Standard: an).
+  **Vier-Augen-Prinzip (Pflicht):** wer schreibt, darf nicht selbst freigeben.
 - **Nachträglich:** Ändern und Löschen gehen bei WordPress und Facebook über die gespeicherte Beitrags-Nr. des Kanals; **Instagram-Beiträge
   lassen sich über die Schnittstelle nicht bearbeiten** (nur die Bildunterschrift eingeschränkt) – darum dort besonders sorgfältig freigeben.
 - **Vorschau** je Kanal, so wie er aussieht (Quadrat-/Hochformat-Zuschnitt bei Instagram).
@@ -108,10 +108,10 @@ und keine eigene Textfassung je Kanal im Portal, Bildrechte-Prüfung nur für de
 
 | Stufe | Inhalt | Voraussetzungen (bei euch) | Aufwand (Claude-Zeit) |
 |---|---|---|---|
-| **S1 Beiträge + Homepage als Entwurf** | App *Beiträge*, Editor, Bilder (EXIF weg), Bildrechte-Prüfung, Freigabe, Anbindung WordPress, Beitrag landet als **Entwurf** in WordPress | WordPress-Benutzer „Portal“ (Rolle Autor), Anwendungspasswort, HTTPS; Anwendungspasswörter nicht durch Hoster/Sicherheits-Plugin abgeschaltet | ca. 5 Std. |
+| **S1 Beiträge + Homepage als Entwurf** | App *Beiträge*, Editor, Bilder (EXIF weg), Bildrechte-Prüfung, Freigabe, Anbindung WordPress, Beitrag landet als **Entwurf** in WordPress | WordPress-Benutzer „Portal“ (Rolle Autor), Anwendungspasswort, HTTPS; Anwendungspasswörter nicht durch ein Sicherheits-Plugin abgeschaltet (Homepage selbst gehostet) | ca. 5 Std. |
 | **S2 Homepage direkt + geplant** | direkt veröffentlichen, terminieren, ändern/löschen, Kategorien, Vorlagen „aus Termin / Spielergebnis / Turnier“ | Kategorien in WordPress festlegen | ca. 2,5 Std. |
 | **S3 Facebook-Seite** | Kanal Facebook (Bild + Text / Link), Token-Prüfung täglich, Ändern/Löschen | Vereinsseite, Meta-Entwicklerkonto, Meta-App (Anleitung aus dem Portal), Seiten- oder Systembenutzer-Token | ca. 3 Std. (+ ca. 1 Std. eure Einrichtung) |
-| **S4 Instagram** | Kanal Instagram, JPEG-Umwandlung, Zuschnitt mit Vorschau, Karussell, öffentliche Bild-Adresse | Instagram-Professional-Konto, mit der Facebook-Seite verknüpft (oder Instagram-Login), Rechte in der Meta-App | ca. 3 Std. |
+| **S4 Instagram** | Kanal Instagram, JPEG-Umwandlung, Zuschnitt mit Vorschau, Karussell, öffentliche Bild-Adresse | Instagram auf **Business** umstellen (heute vermutlich privat; Verknüpfung mit der Seite besteht), Rechte in der Meta-App | ca. 3 Std. |
 | **S5 Komfort (optional)** | Beitragskalender, Reichweite je Beitrag (Insights), Widerrufsliste je Person, Hinweis auf der Startseite „Beitrag wartet auf Freigabe“ | – | ca. 2–3 Std. |
 
 Gesamt S1–S4 ca. **13–14 Std.**, mit S5 ca. 16 Std. S1 ist allein schon nutzbar.
@@ -122,7 +122,7 @@ Gesamt S1–S4 ca. **13–14 Std.**, mit S5 ca. 16 Std. S1 ist allein schon nutz
 
 | Schritt | Wer | Was | Ergebnis |
 |---|---|---|---|
-| 0 | Torsten / Vorstand | Offene Fragen 1–5 beantworten, WordPress-Benutzer „Portal“ + Anwendungspasswort anlegen, Einwilligungstext prüfen | Startfreigabe für S1 |
+| 0 | Torsten / Vorstand | Konzept lesen und freigeben, Freigeber festlegen, WordPress-Benutzer „Portal“ + Anwendungspasswort anlegen, Einwilligungstext prüfen | Startfreigabe für S1 |
 | 1 | Claude | **S1** bauen (Arbeitspakete unten), PR, CI grün, Merge | Beiträge landen als Entwurf in WordPress |
 | 2 | Pressewart | 2–3 echte Beiträge über S1 schreiben, in WordPress prüfen | Rückmeldung zu Texten, Kategorien, Bildgrößen |
 | 3 | Claude | **S2** bauen | Homepage direkt und geplant |
@@ -152,7 +152,7 @@ Schritt 4 kann parallel zu 1–3 laufen. Ohne Meta-Zugang endet der Plan nach S2
 
 | Risiko | Gegenmaßnahme |
 |---|---|
-| Hoster/Sicherheits-Plugin sperrt Anwendungspasswörter oder REST | Verbindungstest in S1 als Erstes; sonst Plugin-Weg aus #640 |
+| Sicherheits-Plugin im eigenen WordPress sperrt Anwendungspasswörter oder REST | Verbindungstest in S1 als Erstes; Plugin-Einstellung anpassen (selbst gehostet) |
 | Meta ändert Bedingungen (App-Prüfung, Rechte) | Kanäle getrennt; Homepage funktioniert unabhängig |
 | Token wird ungültig (Person scheidet aus) | Systembenutzer-Token, tägliche Prüfung |
 | Bild ohne Einwilligung veröffentlicht | Pflichtprüfung vor Freigabe, Widerrufsliste, Löschen über die Schnittstelle |
@@ -171,13 +171,15 @@ Schritt 4 kann parallel zu 1–3 laufen. Ohne Meta-Zugang endet der Plan nach S2
 Der eigentliche Aufwand ist die **Einrichtung der Meta-App** (einmalig) und das Erneuern des Tokens, falls die verknüpfte Person ausscheidet –
 darum Systembenutzer-Token im Business Portfolio des Vereins empfohlen.
 
-## Offene Fragen
+## Antworten von Torsten (12.12.2026)
 
-1. Habt ihr eine **Facebook-Seite** (keine Gruppe, kein Privatprofil) und ein **Instagram-Business-/Creator-Konto**? Sind sie verknüpft? Wer ist Admin?
-2. Wer schreibt Beiträge, wer gibt frei (Pressewart, Vorstand)? Vier-Augen-Prinzip als Pflicht?
-3. Bei welchem Hoster liegt die Homepage, und ist ein Sicherheits-Plugin aktiv, das Anwendungspasswörter abschaltet?
-4. Soll S1 den Beitrag nur als **Entwurf** nach WordPress schicken (sicherer Start) oder gleich veröffentlichen?
-5. Reicht die bestehende Einwilligung „Verwendung Bild/Name“ im Mitgliedsantrag auch für **Social Media** (Text der Einwilligung prüfen)? Wenn sie nur „Homepage“ nennt, braucht es eine erweiterte Einwilligung.
+1. **Facebook-Seite und Instagram sind verknüpft**, Instagram ist aber vermutlich **kein Business-Konto**. → Voraussetzung für S4: Instagram in der App auf *Professional → Business* (oder Creator) umstellen. Das ist kostenlos, dauert wenige Minuten, Beiträge und Follower bleiben erhalten. Danach in den Einstellungen der Facebook-Seite prüfen, dass das Instagram-Konto dort als verknüpftes Konto steht (eine Verknüpfung nur in der Kontenübersicht von Meta reicht nicht). Dann geht Weg (b): ein Seiten-Token für Facebook und Instagram.
+2. **Vier-Augen-Prinzip ist Pflicht** → im Portal fest eingebaut, keine Einstellung zum Abschalten (Mockup angepasst).
+3. **Homepage wird selbst gehostet** → Anwendungspasswörter und REST-Schnittstelle habt ihr selbst in der Hand (kein Hoster-Verbot). Auch das Plugin aus #640 ist damit möglich.
+4. **Die Einwilligung im Mitgliedsantrag deckt Homepage und Social Media ab** → die Bildrechte-Prüfung kann sich direkt auf das Feld „Verwendung Bild/Name“ stützen.
+5. **Noch offen:** Wer gibt frei (Vorschlag: Vorstand + neue Rolle *Pressewart*)? Soll S1 zuerst nur Entwürfe nach WordPress schicken (Vorschlag: ja, als Einstellung, später abschaltbar)?
+
+Torsten liest zuerst das Konzept; **gebaut wird erst nach seiner Freigabe.**
 
 ## Quellen (Stand 12.12.2026)
 
