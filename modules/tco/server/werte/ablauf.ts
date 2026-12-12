@@ -188,3 +188,62 @@ export function ablaufPosBereinigen(pos: Record<string, { x: number; y: number }
   const ids = new Set(knoten.map((k) => k.id));
   return Object.fromEntries(Object.entries(pos).filter(([id]) => ids.has(id)).map(([id, p]) => [id, { x: Math.round(p.x), y: Math.round(p.y) }]));
 }
+
+// ---------------------------------------------------------------- Stufe L2: Verbindungen selbst ziehen, Feldhaken
+
+/** Ziel einer gezogenen Verbindung: Feld einer Tabelle für Filter, Gruppe oder einen Wert */
+export type VerbindungsZiel = 'FILTER' | 'GRUPPE' | 'WERT';
+
+/**
+ * Darf von Knoten `von` nach `nach` eine Verbindung gezogen werden? null = ja, sonst der Grund (für den Hinweis).
+ * Verbindungen beginnen immer an einer Tabelle und bringen ein Feld in Filter, Gruppe oder Wert. Tabellen untereinander verbinden
+ * sich nur über bekannte Beziehungen (ins Leere ziehen) – so gibt es keine freien Joins und keine Wege an Rechten vorbei.
+ */
+export function verbindungPruefen(von: AblaufArt | undefined, nach: AblaufArt | undefined): string | null {
+  if (!von || !nach) return 'Knoten nicht gefunden.';
+  if (von !== 'START' && von !== 'PFAD' && von !== 'HAT') return 'Verbindungen beginnen an einer Tabelle – sie bringen ein Feld in Filter, Gruppe oder Wert.';
+  if (nach === 'START' || nach === 'PFAD' || nach === 'HAT') return 'Tabellen verbinden sich nur über ihre Beziehungen: von der Tabelle ins Leere ziehen und die verknüpfte Tabelle wählen.';
+  if (nach === 'ERGEBNIS') return 'Das Ergebnis bekommt seine Zahlen über die Werte-Knoten – die Verbindung an einen Wert ziehen.';
+  if (nach === 'BERECHNET') return 'Berechnungen rechnen mit Werten, nicht mit Feldern – erst einen Wert anlegen.';
+  if (von === 'HAT' && nach === 'GRUPPE') return 'Nach einer Tabelle „hat viele“ lässt sich nicht gruppieren – jede Zeile würde mehrfach gezählt. Werte daraus werden je Zeile zusammengefasst.';
+  return null;
+}
+
+/** Ziel-Art einer erlaubten Verbindung */
+export const verbindungsZiel = (nach: AblaufArt): VerbindungsZiel => (nach === 'FILTER' ? 'FILTER' : nach === 'GRUPPE' ? 'GRUPPE' : 'WERT');
+
+/** Alle verwendeten Feldbezüge (für die Feldhaken) */
+export const genutzteFelder = (d: Definition): Set<string> => new Set(verwendungen(d).map((n) => n.ref));
+
+/** Wird der Feldbezug irgendwo verwendet (Zeitraum, Filter, Gruppe, Kennzahl, Filter einer Kennzahl)? */
+export function feldGenutzt(d: Definition, ref: string): boolean {
+  return verwendungen(d).some((n) => n.ref === ref);
+}
+
+/**
+ * Feldhaken entfernen: das Feld überall herausnehmen. Kennzahlen über das Feld fallen weg (die letzte wird zu „Anzahl“),
+ * die Gruppe wird aufgehoben, ein Datumsfeld des Zeitraums auf die Vorgabe der Quelle zurückgesetzt.
+ */
+export function feldEntfernen(d: Definition, ref: string): Definition {
+  const ohne = <T extends { feld: string }>(l: T[]) => l.filter((f) => f.feld !== ref);
+  let kennzahlen = d.kennzahlen.filter((k) => k.ueber || k.feld !== ref).map((k) => (k.ueber ? k : { ...k, filter: ohne(k.filter) }));
+  const weg = new Set(d.kennzahlen.filter((k) => !kennzahlen.some((x) => x.id === k.id)).map((k) => k.id));
+  if (!kennzahlen.length) {
+    const k0 = d.kennzahlen[0];
+    kennzahlen = [{ ...k0, name: 'Anzahl', funktion: 'ANZAHL', feld: null, filter: ohne(k0.filter), jahre: undefined }];
+    weg.delete(k0.id);
+  }
+  const bleibt = (id: string) => !weg.has(id);
+  return {
+    ...d,
+    kennzahlen,
+    filter: ohne(d.filter),
+    gruppierung: d.gruppierung.feld === ref ? { ...d.gruppierung, art: 'KEINE', feld: null } : d.gruppierung,
+    zeitraum: {
+      ...d.zeitraum,
+      feld: d.zeitraum.feld === ref ? null : d.zeitraum.feld,
+      bisFeld: d.zeitraum.bisFeld === ref ? null : d.zeitraum.bisFeld,
+    },
+    ausgabe: { ...d.ausgabe, reihen: d.ausgabe.reihen.filter(bleibt), linien: d.ausgabe.linien.filter(bleibt), ampel: d.ausgabe.ampel.filter((a) => bleibt(a.kennzahl)) },
+  };
+}

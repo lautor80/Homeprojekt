@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type DragEvent, type Re
 import { Datenbaum, type Kind } from './Datenbaum';
 import { Datenmodelle, type Datenmodell } from './Datenmodelle';
 import {
-  BusyIndicator, Button, CheckBox, Icon, Input, Label, MessageStrip, Option, Popover, SegmentedButton, SegmentedButtonItem, Select, Switch, Text, Title,
+  BusyIndicator, Button, CheckBox, Dialog, Icon, Input, Label, MessageStrip, Option, Popover, SegmentedButton, SegmentedButtonItem, Select, Switch, Text, Title,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { csvHerunterladen } from '@core/csv';
@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { Section } from '@core/components/Section';
 import { useBreite } from '@core/components/useBreite';
-import { BREITE, useKlein } from '@core/geraet';
+import { BREITE, DIALOG_BREITE, istKlein, useKlein } from '@core/geraet';
 import { useCan, useFunktion } from '@core/session';
 import { toast } from '@core/toast';
 import { nachSeite } from '@core/nachladen';
@@ -23,7 +23,7 @@ import { BK, PALETTE, type BkDefinition, type BkReihe, type DiagrammListe, type 
 import { FARB_NAME } from '../baukasten/typen';
 import { BK_ZEITRAEUME, JAHRE_ZEITRAEUME, jahreVon, rasterVorschlag, ZEITRAUM_TEXT, type BkZeitraum, type Raster } from '../../server/baukasten/modell';
 import {
-  alleFelder, EW, FUNKTION_TEXT, pfadeVon, quelleAmPfad, type FeldMitRef, OPERATOR_TEXT, TYP_ICON,
+  alleFelder, EW, FUNKTION_TEXT, MAX_EBENEN, pfadeVon, quelleAmPfad, verknuepfungText, type FeldMitRef, OPERATOR_TEXT, TYP_ICON,
   type DefListe, type Definition, type Feld, type Filter, type Funktion, type QuelleInfo, type Vorschau,
 } from '../werte/typen';
 import {
@@ -31,8 +31,11 @@ import {
   kennzahlEntfernen, naechsteId, stilVon, type Ablage, type Darstellung, type DesignerFeld, type Extras, type Stil,
 } from '../../server/werte/designer';
 import { FeldWahl, FilterListe } from './felder';
-import { ablaufAus, ABLAUF_FILTER, ABLAUF_GRUPPE, ABLAUF_START, wertKnoten, type AblaufKnoten, type AblaufNamen } from '../../server/werte/ablauf';
-import type { PlusArt } from './Ablauf';
+import {
+  ablaufAus, ABLAUF_FILTER, ABLAUF_GRUPPE, ABLAUF_START, feldEntfernen, genutzteFelder, hatKnoten, pfadKnoten, verbindungsZiel, wertKnoten,
+  type AblaufKnoten, type AblaufNamen,
+} from '../../server/werte/ablauf';
+import type { KnotenFeld, PlusArt } from './Ablauf';
 import '../dashboard/dashboard.css';
 import '../vorstand/vorstand.css';
 import '../werte/werte.css';
@@ -246,6 +249,19 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     kind: (u) => q?.kinder?.find((k) => `${k.tabelle}.${k.feld}` === u)?.name ?? u,
   }), [q, quellen, felder, d?.quelle]);
   const ablaufKnoten = useMemo(() => (d ? ablaufAus(d as AblaufDefinition, ablaufNamen, offenAlle).knoten : []), [d, ablaufNamen, offenAlle]);
+  // Feldhaken (L2): Felder je Tabellen-Knoten, verwendete Feldbezüge
+  const felderJe = useMemo(() => {
+    const out: Record<string, KnotenFeld[]> = {};
+    for (const k of ablaufKnoten) {
+      if (k.art !== 'START' && k.art !== 'PFAD') continue;
+      const p = k.art === 'PFAD' ? `${k.bezug}.` : '';
+      out[k.id] = felder.filter((f) => f.ref.startsWith(p) && !f.ref.slice(p.length).includes('.')).map((f) => ({ ref: f.ref, typ: f.typ, text: ablaufNamen.feld(f.ref) }));
+    }
+    return out;
+  }, [ablaufKnoten, felder, ablaufNamen]);
+  const feldGenutzt = useMemo(() => (d ? genutzteFelder(d as AblaufDefinition) : new Set<string>()), [d]);
+  /** Auswahl nach einer gezogenen Verbindung (L2): Feld für ein Ziel bzw. verknüpfte Tabelle */
+  const [auswahl, setAuswahl] = useState<{ titel: string; text?: string; eintraege: { key: string; text: string; icon: string; grund?: string; los: () => void }[] } | null>(null);
 
   if (error && !geladen) return <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>;
   if (!geladen || (!d && !extras)) return <BusyIndicator active />;
@@ -408,6 +424,64 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     const id = naechsteId('b', d.berechnet);
     aendern({ ...d, berechnet: [...d.berechnet, { id, name: `Berechnung ${d.berechnet.length + 1}`, formel: [...d.kennzahlen, ...d.berechnet].map((x) => x.id).slice(0, 2).join(' / '), einheit: '', stellen: 1 }] });
     setWahl(wertKnoten(id)); popSpaeter(`b-${id}`);
+  };
+
+  // ---- L2: Feldhaken und gezogene Verbindungen
+  const feldHaken = (f: KnotenFeld, an: boolean) => {
+    if (!d) return;
+    if (an) { ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } }); return; }
+    const r = feldEntfernen(d as AblaufDefinition, f.ref) as unknown as Definition;
+    aendern(r.gruppierung.art !== d.gruppierung.art ? darstellungSetzen(r, 'KACHEL') : r);
+  };
+  const verbinden = (von: AblaufKnoten, nach: AblaufKnoten) => {
+    if (!d) return;
+    const ziel = verbindungsZiel(nach.art);
+    if (von.art === 'HAT') {
+      const kind = kindVon(von.bezug);
+      if (!kind) return;
+      if (ziel === 'FILTER') { hatFilter(kind); setWahl(ABLAUF_FILTER); return; }
+      setAuswahl({
+        titel: `Neuer Wert aus „${kind.name}“`, text: 'Je Zeile der Datenquelle zusammengefasst – so wird nichts doppelt gezählt.',
+        eintraege: [{ key: '', text: 'Anzahl Einträge', icon: 'sum', los: () => wertAusKind(kind, null) },
+          ...kind.felder.filter((f) => f.typ === 'ZAHL').map((f) => ({ key: f.name, text: `Summe ${f.text}`, icon: TYP_ICON[f.typ], los: () => wertAusKind(kind, f) }))],
+      });
+      return;
+    }
+    const liste = felderJe[von.id] ?? [];
+    const k = nach.art === 'WERT' ? d.kennzahlen.find((x) => x.id === nach.bezug) : undefined;
+    if (k?.ueber) { toast('Dieser Wert kommt aus einer Tabelle „hat viele“ – sein Feld wählst du in der Pille.'); return; }
+    const setzen = (f: KnotenFeld) => {
+      if (ziel === 'GRUPPE') { ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } }, 'GRUPPE'); setWahl(ABLAUF_GRUPPE); return; }
+      if (ziel === 'FILTER') { ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } }, 'FILTER'); setWahl(ABLAUF_FILTER); popSpaeter(`f-${d.filter.length}`); return; }
+      if (!k) return;
+      const braucht = ['SUMME', 'MITTEL', 'MIN', 'MAX'].includes(k.funktion);
+      const funktion = k.funktion === 'VERBLEIB' ? (f.typ === 'DATUM' ? 'VERBLEIB' : 'EINDEUTIG') : braucht && f.typ !== 'ZAHL' ? 'EINDEUTIG' : k.funktion === 'ANZAHL' ? (f.typ === 'ZAHL' ? 'SUMME' : 'EINDEUTIG') : k.funktion;
+      aendern({ ...d, kennzahlen: d.kennzahlen.map((x) => (x.id === k.id ? { ...x, feld: f.ref, funktion } : x)) });
+      setWahl(nach.id); popSpaeter(k.id);
+    };
+    const passend = ziel === 'WERT' && k?.funktion === 'VERBLEIB' ? liste.filter((f) => f.typ === 'DATUM') : liste;
+    setAuswahl({
+      titel: `Feld aus „${von.titel}“ für ${ziel === 'GRUPPE' ? 'die Gruppe' : ziel === 'FILTER' ? 'einen neuen Filter' : `„${nach.titel}“`}`,
+      eintraege: passend.map((f) => ({ key: f.ref, text: f.text, icon: TYP_ICON[f.typ], los: () => setzen(f) })),
+    });
+  };
+  /** ins Leere gezogen: verknüpfte Tabellen dieser Tabelle (nur bekannte Beziehungen, gesperrte mit Grund) */
+  const weiter = (von: AblaufKnoten) => {
+    if (!d || !q) return;
+    if (von.art === 'HAT') { toast('Aus einer Tabelle „hat viele“ geht es nicht weiter – Werte daraus werden je Zeile zusammengefasst.', 6000); return; }
+    const pfad = von.art === 'PFAD' ? von.bezug ?? '' : '';
+    const tiefe = pfad ? pfad.split('.').length : 0;
+    if (tiefe >= MAX_EBENEN) { toast(`Höchstens ${MAX_EBENEN} Verknüpfungen hintereinander.`); return; }
+    const q2 = quelleAmPfad(quellen, q, pfad);
+    if (!q2) return;
+    const zu = (p: string) => () => { setOffen((o) => new Set([...o, p])); setWahl(pfadKnoten(p)); };
+    const eintraege = [
+      ...q2.verknuepfungen.map((v) => { const p = pfad ? `${pfad}.${v.feld}` : v.feld; return { key: p, text: `gehört zu ${verknuepfungText(q2, v)}`, icon: 'chain-link', los: zu(p) }; }),
+      ...(q2.gesperrt ?? []).filter((g) => g.art === 'EINS' && g.grund).map((g) => ({ key: `x:${g.tabelle}.${g.feld}`, text: `gehört zu ${g.name}`, icon: 'locked', grund: g.grund, los: () => undefined })),
+      ...(von.art === 'START' ? (q.kinder ?? []).map((k) => ({ key: `h:${k.tabelle}.${k.feld}`, text: `hat viele ${k.name} (Anzahl Einträge)`, icon: 'list', los: () => { wertAusKind(k, null); setWahl(hatKnoten(`${k.tabelle}.${k.feld}`)); } })) : []),
+      ...(von.art === 'START' ? (q.gesperrt ?? []).filter((g) => g.art === 'VIELE' && g.grund).map((g) => ({ key: `y:${g.tabelle}.${g.feld}`, text: `hat viele ${g.name}`, icon: 'locked', grund: g.grund, los: () => undefined })) : []),
+    ];
+    setAuswahl({ titel: `Weiter von „${von.titel}“`, text: eintraege.length ? 'Nur Tabellen mit einer bekannten Beziehung – so entstehen keine falschen Verknüpfungen.' : 'Zu dieser Tabelle gibt es keine weiteren Beziehungen.', eintraege });
   };
 
   // Teile des Designers: im Formular drei Spalten, in der Ablauf-Ansicht (#704) neben der Leinwand je nach gewähltem Knoten
@@ -821,7 +895,8 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
           <div className="portal-aw__leinwand" style={schmal ? { height: `${Math.max(420, ablaufKnoten.length * 118 + 100)}px` } : undefined}>
             <Suspense fallback={<BusyIndicator active />}>
               <Ablauf d={d} namen={ablaufNamen} offen={offenAlle} pos={pos} gewaehlt={wahl} schmal={schmal} darfAendern={darfEw}
-                      onWahl={knotenWaehlen} onPos={(p) => { setPos(p); setGeaendert(true); }} onPlus={plus} />
+                      onWahl={knotenWaehlen} onPos={(p) => { setPos(p); setGeaendert(true); }} onPlus={plus}
+                      felderJe={felderJe} genutzt={feldGenutzt} onFeld={feldHaken} onVerbinden={verbinden} onWeiter={weiter} />
             </Suspense>
           </div>
           <div className="portal-ew__spalte portal-aw__ablauf-detail">
@@ -849,6 +924,21 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
           </div>
           {darstellungTeil}
         </div>
+      )}
+      {auswahl && (
+        <Dialog open headerText={auswahl.titel} stretch={istKlein()} style={{ width: DIALOG_BREITE.S }} onClose={() => setAuswahl(null)}
+                footer={<FussLeiste endContent={<Button design="Transparent" onClick={() => setAuswahl(null)}>Abbrechen</Button>} />}>
+          {auswahl.text && <Text className="portal-muted portal-small">{auswahl.text}</Text>}
+          <div className="portal-aw__felder portal-aw__auswahl" role="list">
+            {auswahl.eintraege.map((x) => (
+              <button key={x.key} type="button" role="listitem" disabled={!!x.grund} title={x.grund}
+                      className={`portal-aw__feld${x.grund ? ' portal-aw__knoten--gesperrt' : ''}`} onClick={() => { setAuswahl(null); x.los(); }}>
+                <Icon name={x.icon} className="portal-aw__feld-icon" />{x.text}
+                {x.grund && <span className="portal-aw__grund">{x.grund}</span>}
+              </button>
+            ))}
+          </div>
+        </Dialog>
       )}
       <ConfirmDialog open={loeschen} danger title="Auswertung löschen" confirmText="Löschen"
                      text={`„${name}“ löschen? Folien, die sie verwenden, zeigen danach einen Hinweis statt der Werte.`}

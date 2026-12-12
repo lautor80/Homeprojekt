@@ -1,6 +1,6 @@
 # Auswertungen als Ablauf (Workflow-Editor, Issue #704)
 
-Status: **Stufe L1 fertig** (12.12.2026). Torsten hat die **freie Leinwand in Schritten** gewählt (statt der geführten
+Status: **Stufen L1 und L2 fertig** (12.12.2026). Torsten hat die **freie Leinwand in Schritten** gewählt (statt der geführten
 Flussgrafik). Mockup im Projektordner `Konzepte/workflow-704/`, Bilder der Umsetzung unter `Screenshots/ablauf-704/`.
 
 ## Bedienung (Stufe L1)
@@ -19,7 +19,16 @@ bearbeiten dieselbe Auswertung.
 - **Schritt** fügt hinzu: Filter, Wert, Berechnung direkt; *Gruppieren*, *Gehört zu* und *Hat viele* führen zum passenden Knoten
   (Datenbaum) – verknüpft wird nur über die bekannten Beziehungen.
 - **Handy** (bis 700 px): Knoten untereinander, die Seite scrollt normal (kein Verschieben/Zoomen auf der Leinwand).
-- Bewusst nicht in L1: Verbindungen selbst ziehen, Knoten per Taste löschen (Löschen über das × der Pille rechts).
+- **Verbindungen ziehen (L2)**: Am blauen Punkt rechts einer Tabelle ziehen –
+  - auf *Filter*, *Gruppieren* oder einen *Wert*: Feld der Tabelle wählen (neuer Filter, Gruppe, Feld des Werts). Aus einer Tabelle
+    „hat viele“: neuer Wert je Zeile zusammengefasst bzw. Filter „hat Einträge“.
+  - ins Leere: verknüpfte Tabellen dieser Tabelle wählen (nur bekannte Beziehungen, gesperrte grau mit Grund; ab der Start-Tabelle
+    auch „hat viele“).
+  - Was nicht geht, sagt ein Hinweis: Tabelle an Tabelle (nur über Beziehungen), an Ergebnis oder Berechnung, „hat viele“ an Gruppe
+    (würde mehrfach zählen), Verbindungen ab Filter/Gruppe/Wert.
+- **Feldhaken (L2)**: *Felder (n)* im Tabellen-Knoten aufklappen; Haken setzen legt das Feld dort ab, wo es meist hingehört (wie
+  Anklicken im Formular), Haken entfernen nimmt es überall heraus (Kennzahlen darüber fallen weg, die letzte wird „Anzahl“).
+- Knoten löschen per Taste gibt es nicht (Löschen über das × der Pille rechts).
 
 Code: `modules/tco/server/werte/ablauf.ts` (Knoten/Kanten/Anordnung aus der Definition, ohne Abhängigkeiten),
 `modules/tco/web/auswertungen/Ablauf.tsx` (Leinwand, wird erst beim Umschalten geladen), Test
@@ -77,7 +86,7 @@ Ein Feldhaken legt das Feld dort ab, wo es meist hingehört (gleiche Regel wie d
 ## Stufen freie Leinwand (Entscheidung Torsten 12.12.2026)
 
 - **L1** ✓ Leinwand mit Knoten aus der Auswertung, frei verschiebbar, Einstellungen per Klick, Umschalter Formular/Ablauf.
-- **L2** Verbindungen selbst ziehen – das Portal prüft jede Verbindung (nur bekannte Beziehungen, 1:n nur zusammengefasst, gesperrte
+- **L2** ✓ Verbindungen selbst ziehen – das Portal prüft jede Verbindung (nur bekannte Beziehungen, 1:n nur zusammengefasst, gesperrte
   Tabellen mit Grund) –, Feldhaken im Tabellen-Knoten.
 - **L3** Ergebnis *Liste* (Zeilen mit gewählten Spalten) für Cockpits, Folien, CSV; Personenbezug nur mit `tco.werte:einzeln`.
 - optional: zweite Quelle über die Zeitachse, Auswertung als Start einer anderen.
