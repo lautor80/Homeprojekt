@@ -415,7 +415,358 @@ const HERBST: Zeichnung[] = [
   ),
 ];
 
+
+// ------------------------------------------------------------------ Tennisjahr (12.12.2026)
+// Je Abschnitt der Vereinssaison ein Motiv (Platz in Perspektive, Netz, Ball, Schläger …); ein Bild je Zeitraum – der
+// Bildwechsel greift erst, wenn ein Zeitraum mehrere Bilder hat. Farben und Bausteine in saison.css.
+
+/** Hallensaison (07.01.–28.02.) */
+const HALLENSAISON: Zeichnung[] = [
+  () => (
+    <>
+      <path d="M104 100V60Q172 6 240 54V100Z" className="portal-saison-motiv__halle" />
+      <path d="M104 60Q172 6 240 54" fill="none" stroke="#3a6ea5" strokeWidth="2" strokeOpacity=".7" />
+      <path d="M140 35V100M172 26V100M206 31V100" stroke="#3a6ea5" strokeOpacity=".3" strokeWidth="1" />
+      <path d="M152 41L136 74H180L164 41Z" className="portal-saison-motiv__licht" />
+      <path d="M196 41L184 74H226L208 41Z" className="portal-saison-motiv__licht" />
+      <rect x="152" y="38" width="12" height="3" rx="1" fill="#fff3c4" />
+      <rect x="196" y="38" width="12" height="3" rx="1" fill="#fff3c4" />
+      <path d="M96 100L130 58H236L240 100Z" fill="rgba(47,109,176,.28)" />
+      <path d="M118 100L146 64H222L234 100Z" fill="#2f6db0" />
+      <path d="M118 100L146 64H222L234 100M125.8 90H230.7M138.2 74H225.3M178.2 90L181.8 74" fill="none" stroke="#fff" strokeWidth="1.1" strokeOpacity=".9" />
+      <path d="M131 76.5H229V82H132Z" className="portal-saison-motiv__netz" />
+      <path d="M131 76.5H229" stroke="#fff" strokeWidth="1.3" />
+      <path d="M130 75V83M230 75V83" stroke="#4a4a4a" strokeWidth="1.6" />
+      <g>
+      <circle cx="204" cy="90" r="4" fill="#d4e157" />
+      <path d="M200.8 87.76Q203.6 90 200.8 92.24M207.2 87.76Q204.4 90 207.2 92.24" className="portal-saison-motiv__naht" />
+      </g>
+      <path d="M0 100Q50 91 104 95V100Z" className="portal-saison-motiv__huegel" />
+    </>
+  ),
+];
+
+/** Grand-Slam-Auftakt Melbourne (17.01.–01.02.) */
+const MELBOURNE: Zeichnung[] = [
+  () => (
+    <>
+      <g className="portal-saison-motiv__sonne">
+      <circle cx="214" cy="20" r="9" />
+      <path d="M227 20L231 20M223.19 29.19L226.02 32.02M214 33L214 37M204.81 29.19L201.98 32.02M201 20L197 20M204.81 10.81L201.98 7.98M214 7L214 3M223.19 10.81L226.02 7.98" />
+      </g>
+      <path d="M96 100L130 58H236L240 100Z" fill="rgba(27,95,168,.45)" />
+      <path d="M118 100L146 64H222L234 100Z" fill="#2a86d6" />
+      <path d="M118 100L146 64H222L234 100M125.8 90H230.7M138.2 74H225.3M178.2 90L181.8 74" fill="none" stroke="#fff" strokeWidth="1.1" strokeOpacity=".9" />
+      <path d="M131 76.5H229V82H132Z" className="portal-saison-motiv__netz" />
+      <path d="M131 76.5H229" stroke="#fff" strokeWidth="1.3" />
+      <path d="M130 75V83M230 75V83" stroke="#4a4a4a" strokeWidth="1.6" />
+      <path d="M138 50h18M146 45h12M142 55h12" stroke="#d4e157" strokeWidth="1.4" strokeLinecap="round" opacity=".75" />
+      <g>
+      <circle cx="164" cy="50" r="4.5" fill="#d4e157" />
+      <path d="M160.4 47.48Q163.55 50 160.4 52.52M167.6 47.48Q164.45 50 167.6 52.52" className="portal-saison-motiv__naht" />
+      </g>
+    </>
+  ),
+];
+
+/** Platzaufbereitung (01.03.–10.04.) */
+const PLATZAUFBEREITUNG: Zeichnung[] = [
+  () => (
+    <>
+      <path d="M0 100Q60 90 120 94T240 90V100Z" className="portal-saison-motiv__wiese" />
+      <path d="M118 100L146 64H222L234 100Z" fill="#c4552b" opacity=".8" />
+      <path d="M146 64H222M118 100L146 64" fill="none" stroke="#fff" strokeWidth="1.1" strokeDasharray="6 5" strokeOpacity=".85" />
+      <g transform="translate(140 80) scale(1)">
+      <path d="M30 7L52 -20H60" fill="none" stroke="#4a4f55" strokeWidth="2.2" strokeLinecap="round" />
+      <rect x="0" y="0" width="36" height="14" rx="7" fill="#6b7179" />
+      <rect x="2" y="1.5" width="32" height="3.5" rx="1.75" fill="#fff" opacity=".22" />
+      </g>
+      <path d="M206 98V80Q206 76 210 76H228Q232 76 232 80V98Z" fill="#e9dcc4" />
+      <path d="M208 76Q219 70 230 76" fill="#d8c6a4" />
+      <text x="219" y="90.5" textAnchor="middle" className="portal-saison-motiv__etikett">ZIEGEL</text>
+    </>
+  ),
+];
+
+/** Saisoneröffnung (11.04.–30.04.) */
+const SAISONEROEFFNUNG: Zeichnung[] = [
+  ({ jahr }) => (
+    <>
+      <path d="M0 100Q60 86 120 92T240 86V100Z" className="portal-saison-motiv__wiese" />
+      <path d="M96 100L130 58H236L240 100Z" fill="rgba(143,207,106,.4)" />
+      <path d="M118 100L146 64H222L234 100Z" fill="#c4552b" />
+      <path d="M118 100L146 64H222L234 100M125.8 90H230.7M138.2 74H225.3M178.2 90L181.8 74" fill="none" stroke="#fff" strokeWidth="1.1" strokeOpacity=".9" />
+      <path d="M131 76.5H229V82H132Z" className="portal-saison-motiv__netz" />
+      <path d="M131 76.5H229" stroke="#fff" strokeWidth="1.3" />
+      <path d="M130 75V83M230 75V83" stroke="#4a4a4a" strokeWidth="1.6" />
+      <path d="M110 14Q175 38 240 16" fill="none" className="portal-saison-motiv__faden" />
+      <path d="M113.8 16.71L121.8 16.71L117.8 25.71Z" fill="#e2701f" />
+      <path d="M124.98 20.03L132.98 20.03L128.98 29.03Z" fill="#ffffff" />
+      <path d="M136.16 22.66L144.16 22.66L140.16 31.66Z" fill="#d4e157" />
+      <path d="M147.34 24.61L155.34 24.61L151.34 33.61Z" fill="#e2701f" />
+      <path d="M158.52 25.88L166.52 25.88L162.52 34.88Z" fill="#ffffff" />
+      <path d="M169.7 26.48L177.7 26.48L173.7 35.48Z" fill="#d4e157" />
+      <path d="M180.88 26.39L188.88 26.39L184.88 35.39Z" fill="#e2701f" />
+      <path d="M192.06 25.62L200.06 25.62L196.06 34.62Z" fill="#ffffff" />
+      <path d="M203.24 24.17L211.24 24.17L207.24 33.17Z" fill="#d4e157" />
+      <path d="M214.42 22.04L222.42 22.04L218.42 31.04Z" fill="#e2701f" />
+      <path d="M225.6 19.23L233.6 19.23L229.6 28.23Z" fill="#ffffff" />
+      <text x="112" y="44" className="portal-saison-motiv__jahr">Saison {jahr}</text>
+      <path d="M150 72Q168 32 192 42" fill="none" stroke="#d4e157" strokeWidth="1.2" strokeDasharray="2 3" opacity=".8" />
+      <g>
+      <circle cx="196" cy="44" r="4" fill="#d4e157" />
+      <path d="M192.8 41.76Q195.6 44 192.8 46.24M199.2 41.76Q196.4 44 199.2 46.24" className="portal-saison-motiv__naht" />
+      </g>
+    </>
+  ),
+];
+
+/** Medenrunde (01.05.–24.05.) */
+const MEDENSPIELE: Zeichnung[] = [
+  () => (
+    <>
+      <path d="M0 100Q60 88 120 93T240 88V100Z" className="portal-saison-motiv__wiese" />
+      <path d="M164 66V98M220 66V98" stroke="#4a4f55" strokeWidth="3" />
+      <rect x="150" y="16" width="84" height="52" rx="4" className="portal-saison-motiv__tafel" />
+      <text x="192" y="27" textAnchor="middle" className="portal-saison-motiv__tafeltitel">MEDENSPIEL</text>
+      <text x="171" y="39" textAnchor="middle" className="portal-saison-motiv__tafelname">HEIM</text>
+      <text x="213" y="39" textAnchor="middle" className="portal-saison-motiv__tafelname">GAST</text>
+      <text x="171" y="61" textAnchor="middle" className="portal-saison-motiv__ziffer">5</text>
+      <text x="192" y="59" textAnchor="middle" className="portal-saison-motiv__ziffer">:</text>
+      <text x="213" y="61" textAnchor="middle" className="portal-saison-motiv__ziffer">4</text>
+      <g transform="translate(126 99) rotate(-24) scale(0.85)">
+      <ellipse cx="0" cy="-22" rx="11" ry="14" fill="#e2701f" fillOpacity=".12" stroke="#e2701f" strokeWidth="2.6" />
+      <path d="M-6 -33V-11M-2 -35.5V-8.5M2 -35.5V-8.5M6 -33V-11M-10 -28H10M-11 -22H11M-10 -16H10M-7 -11.5H7M-7 -32.5H7" className="portal-saison-motiv__saite" />
+      <path d="M-4 -8.5L-2 0H2L4 -8.5" fill="#e2701f" />
+      <rect x="-2.2" y="-.5" width="4.4" height="16" rx="1.6" className="portal-saison-motiv__griff" />
+      </g>
+      <g transform="translate(130 99) rotate(24) scale(0.85)">
+      <ellipse cx="0" cy="-22" rx="11" ry="14" fill="#2f7d4f" fillOpacity=".12" stroke="#2f7d4f" strokeWidth="2.6" />
+      <path d="M-6 -33V-11M-2 -35.5V-8.5M2 -35.5V-8.5M6 -33V-11M-10 -28H10M-11 -22H11M-10 -16H10M-7 -11.5H7M-7 -32.5H7" className="portal-saison-motiv__saite" />
+      <path d="M-4 -8.5L-2 0H2L4 -8.5" fill="#2f7d4f" />
+      <rect x="-2.2" y="-.5" width="4.4" height="16" rx="1.6" className="portal-saison-motiv__griff" />
+      </g>
+      <g>
+      <circle cx="146" cy="94" r="4" fill="#d4e157" />
+      <path d="M142.8 91.76Q145.6 94 142.8 96.24M149.2 91.76Q146.4 94 149.2 96.24" className="portal-saison-motiv__naht" />
+      </g>
+    </>
+  ),
+];
+
+/** Sandplatz-Hochsaison (25.05.–21.06.) */
+const SANDPLATZ: Zeichnung[] = [
+  () => (
+    <>
+      <path d="M96 100L130 58H236L240 100Z" fill="rgba(200,80,30,.32)" />
+      <path d="M118 100L146 64H222L234 100Z" fill="#c4552b" />
+      <path d="M118 100L146 64H222L234 100M125.8 90H230.7M138.2 74H225.3M178.2 90L181.8 74" fill="none" stroke="#fff" strokeWidth="1.1" strokeOpacity=".9" />
+      <path d="M131 76.5H229V82H132Z" className="portal-saison-motiv__netz" />
+      <path d="M131 76.5H229" stroke="#fff" strokeWidth="1.3" />
+      <path d="M130 75V83M230 75V83" stroke="#4a4a4a" strokeWidth="1.6" />
+      <path d="M146 96Q168 91 190 92" stroke="#e8a07a" strokeWidth="5" strokeLinecap="round" opacity=".75" fill="none" />
+      <circle cx="193" cy="89" r="3" fill="#e8a07a" opacity=".6" />
+      <circle cx="199" cy="86" r="2.2" fill="#e8a07a" opacity=".5" />
+      <circle cx="189" cy="85" r="1.8" fill="#e8a07a" opacity=".45" />
+      <path d="M176 60Q190 40 202 64" fill="none" stroke="#d4e157" strokeWidth="1.2" strokeDasharray="2 3" opacity=".8" />
+      <g>
+      <circle cx="204" cy="68" r="4" fill="#d4e157" />
+      <path d="M200.8 65.76Q203.6 68 200.8 70.24M207.2 65.76Q204.4 68 207.2 70.24" className="portal-saison-motiv__naht" />
+      </g>
+    </>
+  ),
+];
+
+/** Rasenwochen (22.06.–14.07.) */
+const RASEN: Zeichnung[] = [
+  () => (
+    <>
+      <defs>
+      <clipPath id="tco-rasen-clip">
+      <path d="M96 100L130 58H236L240 100Z" />
+      </clipPath>
+      </defs>
+      <g clipPath="url(#tco-rasen-clip)">
+      <rect x="90" y="56" width="152" height="46" fill="#4f9a3a" />
+      <rect x="90" y="62" width="152" height="6" fill="#63ad4c" />
+      <rect x="90" y="74" width="152" height="7" fill="#63ad4c" />
+      <rect x="90" y="87" width="152" height="8" fill="#63ad4c" />
+      </g>
+      <path d="M118 100L146 64H222L234 100M125.8 90H230.7M138.2 74H225.3M178.2 90L181.8 74" fill="none" stroke="#fff" strokeWidth="1.1" strokeOpacity=".9" />
+      <path d="M131 76.5H229V82H132Z" className="portal-saison-motiv__netz" />
+      <path d="M131 76.5H229" stroke="#fff" strokeWidth="1.3" />
+      <path d="M130 75V83M230 75V83" stroke="#4a4a4a" strokeWidth="1.6" />
+      <g>
+      <circle cx="196" cy="58" r="4" fill="#d4e157" />
+      <path d="M192.8 55.76Q195.6 58 192.8 60.24M199.2 55.76Q196.4 58 199.2 60.24" className="portal-saison-motiv__naht" />
+      </g>
+      <ellipse cx="114" cy="86" rx="4" ry="5" fill="#d7263d" />
+      <ellipse cx="124" cy="84" rx="4" ry="5" fill="#d7263d" />
+      <ellipse cx="134" cy="86" rx="4" ry="5" fill="#d7263d" />
+      <ellipse cx="124" cy="80" rx="5" ry="2.6" fill="#fffbe9" />
+      <path d="M111 81.5l3 1.5 3-1.5M121 79.5l3 1.5 3-1.5M131 81.5l3 1.5 3-1.5" fill="none" stroke="#3f8f3a" strokeWidth="1.2" />
+      <path d="M104 88H144Q142 100 124 100Q106 100 104 88Z" fill="#fff" opacity=".95" />
+      <path d="M104 88H144" stroke="#6b3fa0" strokeWidth="1.6" />
+    </>
+  ),
+];
+
+/** Sommerferien / Jugendcamp (15.07.–15.08.) */
+const JUGENDCAMP: Zeichnung[] = [
+  () => (
+    <>
+      <g className="portal-saison-motiv__sonne">
+      <circle cx="222" cy="18" r="9" />
+      <path d="M235 18L239 18M231.19 27.19L234.02 30.02M222 31L222 35M212.81 27.19L209.98 30.02M209 18L205 18M212.81 8.81L209.98 5.98M222 5L222 1M231.19 8.81L234.02 5.98" />
+      </g>
+      <path d="M0 100Q60 88 120 93T240 88V100Z" className="portal-saison-motiv__wiese" />
+      <path d="M180 98L186 76M204 98L198 76" stroke="#4a4f55" strokeWidth="2" />
+      <g>
+      <circle cx="184" cy="62" r="3.4" fill="#d4e157" />
+      <path d="M181.28 60.1Q183.66 62 181.28 63.9M186.72 60.1Q184.34 62 186.72 63.9" className="portal-saison-motiv__naht" />
+      </g>
+      <g>
+      <circle cx="193" cy="66" r="3.4" fill="#d4e157" />
+      <path d="M190.28 64.1Q192.66 66 190.28 67.9M195.72 64.1Q193.34 66 195.72 67.9" className="portal-saison-motiv__naht" />
+      </g>
+      <g>
+      <circle cx="201" cy="60" r="3.4" fill="#d4e157" />
+      <path d="M198.28 58.1Q200.66 60 198.28 61.9M203.72 58.1Q201.34 60 203.72 61.9" className="portal-saison-motiv__naht" />
+      </g>
+      <g>
+      <circle cx="188" cy="54" r="3.4" fill="#d4e157" />
+      <path d="M185.28 52.1Q187.66 54 185.28 55.9M190.72 52.1Q188.34 54 190.72 55.9" className="portal-saison-motiv__naht" />
+      </g>
+      <path d="M174 50H210L206 76H178Z" fill="none" stroke="#6b7179" strokeWidth="1.6" />
+      <path d="M174.6 58H209.4M175.7 66H208.3M183 50V76M192 50V76M201 50V76" stroke="#6b7179" strokeWidth=".7" />
+      <g>
+      <circle cx="180" cy="46" r="4" fill="#d4e157" />
+      <path d="M176.8 43.76Q179.6 46 176.8 48.24M183.2 43.76Q180.4 46 183.2 48.24" className="portal-saison-motiv__naht" />
+      </g>
+      <g>
+      <circle cx="189" cy="44" r="4" fill="#d4e157" />
+      <path d="M185.8 41.76Q188.6 44 185.8 46.24M192.2 41.76Q189.4 44 192.2 46.24" className="portal-saison-motiv__naht" />
+      </g>
+      <g>
+      <circle cx="198" cy="45" r="4" fill="#d4e157" />
+      <path d="M194.8 42.76Q197.6 45 194.8 47.24M201.2 42.76Q198.4 45 201.2 47.24" className="portal-saison-motiv__naht" />
+      </g>
+      <g>
+      <circle cx="206" cy="47" r="3.6" fill="#d4e157" />
+      <path d="M203.12 44.98Q205.64 47 203.12 49.02M208.88 44.98Q206.36 47 208.88 49.02" className="portal-saison-motiv__naht" />
+      </g>
+      <path d="M140 98L145 86L150 98Z" fill="#e2701f" />
+      <path d="M222 98L227 86L232 98Z" fill="#e2701f" />
+      <g transform="translate(160 99) rotate(-14) scale(0.72)">
+      <ellipse cx="0" cy="-22" rx="11" ry="14" fill="#1e7fc9" fillOpacity=".12" stroke="#1e7fc9" strokeWidth="2.6" />
+      <path d="M-6 -33V-11M-2 -35.5V-8.5M2 -35.5V-8.5M6 -33V-11M-10 -28H10M-11 -22H11M-10 -16H10M-7 -11.5H7M-7 -32.5H7" className="portal-saison-motiv__saite" />
+      <path d="M-4 -8.5L-2 0H2L4 -8.5" fill="#1e7fc9" />
+      <rect x="-2.2" y="-.5" width="4.4" height="16" rx="1.6" className="portal-saison-motiv__griff" />
+      </g>
+    </>
+  ),
+];
+
+/** Clubmeisterschaften (16.08.–06.09.) */
+const CLUBMEISTERSCHAFTEN: Zeichnung[] = [
+  ({ jahr }) => (
+    <>
+      <rect x="150" y="78" width="26" height="22" className="portal-saison-motiv__podest" />
+      <rect x="176" y="66" width="26" height="34" className="portal-saison-motiv__podest" />
+      <rect x="202" y="84" width="26" height="16" className="portal-saison-motiv__podest" />
+      <text x="163" y="93" textAnchor="middle" className="portal-saison-motiv__podestzahl">2</text>
+      <text x="189" y="83" textAnchor="middle" className="portal-saison-motiv__podestzahl">1</text>
+      <text x="215" y="96" textAnchor="middle" className="portal-saison-motiv__podestzahl">3</text>
+      <path d="M180 38Q173 38 174 44Q175 49 181 48M198 38Q205 38 204 44Q203 49 197 48" fill="none" stroke="#c9a94a" strokeWidth="2" />
+      <path d="M180 34H198Q198 51 189 53Q180 51 180 34Z" className="portal-saison-motiv__pokal" />
+      <path d="M184 37Q184 46 188 50" fill="none" stroke="#fff" strokeWidth="1.2" opacity=".6" />
+      <rect x="187.5" y="53" width="3" height="7" fill="#c9a94a" />
+      <rect x="183" y="60" width="12" height="5" rx="1" fill="#b8862a" />
+      <g>
+      <circle cx="189" cy="29" r="3.4" fill="#d4e157" />
+      <path d="M186.28 27.1Q188.66 29 186.28 30.9M191.72 27.1Q189.34 29 191.72 30.9" className="portal-saison-motiv__naht" />
+      </g>
+      <text x="116" y="94" className="portal-saison-motiv__jahr">{jahr}</text>
+    </>
+  ),
+];
+
+/** Spätsommer (07.09.–30.09.) */
+const SPAETSOMMER: Zeichnung[] = [
+  () => (
+    <>
+      <circle cx="196" cy="66" r="28" fill="#f4a24e" opacity=".55" />
+      <circle cx="196" cy="66" r="18" fill="#f4c24e" opacity=".6" />
+      <path d="M150 26q3-3 6 0q3-3 6 0M166 18q2.4-2.4 4.8 0q2.4-2.4 4.8 0" stroke="#3b2a1a" strokeWidth="1.1" fill="none" opacity=".7" />
+      <path d="M0 100Q60 86 120 90T240 84V100Z" fill="#7a3a2a" opacity=".3" />
+      <path d="M96 100L130 58H236L240 100Z" fill="rgba(122,58,42,.35)" />
+      <path d="M118 100L146 64H222L234 100Z" fill="#b54d29" />
+      <path d="M118 100L146 64H222L234 100M125.8 90H230.7M138.2 74H225.3M178.2 90L181.8 74" fill="none" stroke="#fff" strokeWidth="1.1" strokeOpacity=".9" />
+      <path d="M131 76.5H229V82H132Z" className="portal-saison-motiv__netz" />
+      <path d="M131 76.5H229" stroke="#fff" strokeWidth="1.3" />
+      <path d="M130 75V83M230 75V83" stroke="#4a4a4a" strokeWidth="1.6" />
+      <g>
+      <circle cx="170" cy="58" r="3.6" fill="#d4e157" />
+      <path d="M167.12 55.98Q169.64 58 167.12 60.02M172.88 55.98Q170.36 58 172.88 60.02" className="portal-saison-motiv__naht" />
+      </g>
+    </>
+  ),
+];
+
+/** Saisonabschluss (01.10.–25.10.) */
+const SAISONABSCHLUSS: Zeichnung[] = [
+  () => (
+    <>
+      <path d="M96 100L130 58H236L240 100Z" fill="rgba(200,80,30,.3)" />
+      <path d="M118 100L146 64H222L234 100Z" fill="#c4552b" />
+      <path d="M118 100L146 64H222L234 100M125.8 90H230.7M138.2 74H225.3M178.2 90L181.8 74" fill="none" stroke="#fff" strokeWidth="1.1" strokeOpacity=".9" />
+      <path d="M130 75V83M230 75V83" stroke="#4a4a4a" strokeWidth="1.6" />
+      <ellipse cx="160" cy="80" rx="3.2" ry="1.6" transform="rotate(20 160 80)" fill="#c8501e" opacity=".85" />
+      <ellipse cx="196" cy="90" rx="3.2" ry="1.6" transform="rotate(-30 196 90)" fill="#b8862a" opacity=".85" />
+      <ellipse cx="214" cy="72" rx="3.2" ry="1.6" transform="rotate(60 214 72)" fill="#d2691e" opacity=".85" />
+      <ellipse cx="176" cy="96" rx="3.2" ry="1.6" transform="rotate(10 176 96)" fill="#b8862a" opacity=".85" />
+      <ellipse cx="150" cy="92" rx="3.2" ry="1.6" transform="rotate(-50 150 92)" fill="#d2691e" opacity=".85" />
+      <path d="M106 76H150" stroke="#8a6a4a" strokeWidth="3" />
+      <path d="M106 85H150" stroke="#8a6a4a" strokeWidth="4" />
+      <path d="M110 76V98M146 76V98" stroke="#5a4632" strokeWidth="2.4" />
+      <path d="M118 70h6l-1 13h-4zM130 70h6l-1 13h-4z" fill="#f4c24e" opacity=".85" />
+      <path d="M118 70q3-3.5 6 0M130 70q3-3.5 6 0" fill="#fff" />
+      <g transform="translate(158 99) rotate(-12) scale(0.8)">
+      <ellipse cx="0" cy="-22" rx="11" ry="14" fill="#e2701f" fillOpacity=".12" stroke="#e2701f" strokeWidth="2.6" />
+      <path d="M-6 -33V-11M-2 -35.5V-8.5M2 -35.5V-8.5M6 -33V-11M-10 -28H10M-11 -22H11M-10 -16H10M-7 -11.5H7M-7 -32.5H7" className="portal-saison-motiv__saite" />
+      <path d="M-4 -8.5L-2 0H2L4 -8.5" fill="#e2701f" />
+      <rect x="-2.2" y="-.5" width="4.4" height="16" rx="1.6" className="portal-saison-motiv__griff" />
+      </g>
+    </>
+  ),
+];
+
+/** Plätze winterfest (26.10.–30.11.) */
+const WINTERFEST: Zeichnung[] = [
+  () => (
+    <>
+      <path d="M146 66Q194 26 240 58V100H146Z" className="portal-saison-motiv__halle" />
+      <path d="M146 66Q194 26 240 58" fill="none" stroke="#6b7f99" strokeWidth="2" strokeOpacity=".7" />
+      <rect x="198" y="48" width="18" height="9" rx="1" fill="#fff3c4" opacity=".85" />
+      <path d="M96 100L130 58H236L240 100Z" fill="rgba(107,127,153,.3)" />
+      <path d="M118 100L146 64H222L234 100Z" className="portal-saison-motiv__plane" />
+      <path d="M132 100L154 64M162 100L176 64M192 100L198 64M220 100L216 64M122 92H232M134 76H226" stroke="#fff" strokeOpacity=".35" strokeWidth="1" />
+      <path d="M130 74V84M230 74V84" stroke="#4a4a4a" strokeWidth="1.6" />
+      <rect x="127.5" y="72" width="5" height="3" rx="1" fill="#e2701f" />
+      <rect x="227.5" y="72" width="5" height="3" rx="1" fill="#e2701f" />
+      <g transform="translate(98 84) scale(0.75)">
+      <path d="M30 7L52 -20H60" fill="none" stroke="#4a4f55" strokeWidth="2.2" strokeLinecap="round" />
+      <rect x="0" y="0" width="36" height="14" rx="7" fill="#6b7179" />
+      <rect x="2" y="1.5" width="32" height="3.5" rx="1.75" fill="#fff" opacity=".22" />
+      </g>
+    </>
+  ),
+];
+
 export const MOTIVE: Record<Stil, Zeichnung[]> = {
   winter: WINTER, weihnachten: ADVENT, nikolaus: NIKOLAUS, christkind: CHRISTKIND, silvester: SILVESTER,
   fruehling: FRUEHLING, sommer: SOMMER, herbst: HERBST,
+  hallensaison: HALLENSAISON, melbourne: MELBOURNE, platzaufbereitung: PLATZAUFBEREITUNG, saisoneroeffnung: SAISONEROEFFNUNG,
+  medenspiele: MEDENSPIELE, sandplatz: SANDPLATZ, rasen: RASEN, jugendcamp: JUGENDCAMP, clubmeisterschaften: CLUBMEISTERSCHAFTEN,
+  spaetsommer: SPAETSOMMER, saisonabschluss: SAISONABSCHLUSS, winterfest: WINTERFEST,
 };

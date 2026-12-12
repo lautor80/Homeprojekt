@@ -18,8 +18,14 @@ export { gueltigerTag, imZeitraum, tagAnzeige, tagAusEingabe } from './datum';
 export const SAISONS = ['winter', 'fruehling', 'sommer', 'herbst'] as const;
 export type Saison = (typeof SAISONS)[number];
 
+/** Tennisjahr (12.12.2026): je Abschnitt der Vereinssaison ein Anlass mit eigenem Motiv – Hallensaison bis Winterpause */
+export const TENNIS_STILE = [
+  'hallensaison', 'melbourne', 'platzaufbereitung', 'saisoneroeffnung', 'medenspiele', 'sandplatz',
+  'rasen', 'jugendcamp', 'clubmeisterschaften', 'spaetsommer', 'saisonabschluss', 'winterfest',
+] as const;
+
 /** Motive, die das Portal zeichnen kann – je Jahreszeit eins, dazu die der Anlässe */
-export const STILE = [...SAISONS, 'weihnachten', 'nikolaus', 'christkind', 'silvester'] as const;
+export const STILE = [...SAISONS, 'weihnachten', 'nikolaus', 'christkind', 'silvester', ...TENNIS_STILE] as const;
 export type Stil = (typeof STILE)[number];
 
 export const SAISON_NAME: Record<Saison, string> = { winter: 'Winter', fruehling: 'Frühling', sommer: 'Sommer', herbst: 'Herbst' };
@@ -56,6 +62,19 @@ export const SAISON_VORGABE: SaisonEinstellung = {
     { id: 'nikolaus', name: 'Nikolaus', stil: 'nikolaus', an: true, von: '12-05', bis: '12-06', gruss: 'Frohen Nikolaus' },
     { id: 'christkind', name: 'Weihnachten (Christkind)', stil: 'christkind', an: true, von: '12-24', bis: '12-26', gruss: 'Frohe Weihnachten' },
     { id: 'silvester', name: 'Silvester und Neujahr', stil: 'silvester', an: true, von: '12-31', bis: '01-01', gruss: 'Guten Rutsch ins neue Jahr' },
+    // Tennisjahr: lückenlos vom 7.1. bis 30.11.; Melbourne ist kürzer und überlagert die Hallensaison
+    { id: 'hallensaison', name: 'Hallensaison', stil: 'hallensaison', an: true, von: '01-07', bis: '02-28', gruss: 'Hallensaison – drinnen läuft der Ball weiter' },
+    { id: 'melbourne', name: 'Grand-Slam-Auftakt Melbourne', stil: 'melbourne', an: true, von: '01-17', bis: '02-01', gruss: 'Grand-Slam-Auftakt in Melbourne – heiße Matches, warme Halle' },
+    { id: 'platzaufbereitung', name: 'Platzaufbereitung', stil: 'platzaufbereitung', an: true, von: '03-01', bis: '04-10', gruss: 'Die Plätze werden hergerichtet – bald geht’s raus!' },
+    { id: 'saisoneroeffnung', name: 'Saisoneröffnung', stil: 'saisoneroeffnung', an: true, von: '04-11', bis: '04-30', gruss: 'Saisoneröffnung – die Freiplätze sind offen!' },
+    { id: 'medenspiele', name: 'Medenrunde', stil: 'medenspiele', an: true, von: '05-01', bis: '05-24', gruss: 'Medenrunde – Daumen drücken für unsere Mannschaften' },
+    { id: 'sandplatz', name: 'Sandplatz-Hochsaison', stil: 'sandplatz', an: true, von: '05-25', bis: '06-21', gruss: 'Sandplatz-Hochsaison – Rutschen ausdrücklich erlaubt' },
+    { id: 'rasen', name: 'Rasenwochen', stil: 'rasen', an: true, von: '06-22', bis: '07-14', gruss: 'Rasenwochen – ganz in Weiß, mit Erdbeeren' },
+    { id: 'jugendcamp', name: 'Sommerferien / Jugendcamp', stil: 'jugendcamp', an: true, von: '07-15', bis: '08-15', gruss: 'Sommerferien – Tenniscamp für unsere Jugend' },
+    { id: 'clubmeisterschaften', name: 'Clubmeisterschaften', stil: 'clubmeisterschaften', an: true, von: '08-16', bis: '09-06', gruss: 'Clubmeisterschaften – wer holt sich den Pokal?' },
+    { id: 'spaetsommer', name: 'Spätsommer', stil: 'spaetsommer', an: true, von: '09-07', bis: '09-30', gruss: 'Spätsommer – Abendmatches, solange das Licht reicht' },
+    { id: 'saisonabschluss', name: 'Saisonabschluss', stil: 'saisonabschluss', an: true, von: '10-01', bis: '10-25', gruss: 'Saisonabschluss – danke für eine tolle Freiluftsaison!' },
+    { id: 'winterfest', name: 'Plätze winterfest', stil: 'winterfest', an: true, von: '10-26', bis: '11-30', gruss: 'Die Freiplätze gehen in die Winterpause – die Halle ruft' },
   ],
 };
 

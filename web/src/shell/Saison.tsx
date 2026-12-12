@@ -70,7 +70,7 @@ export function SaisonKopf() {
   );
 }
 
-/** Teilchen je Motiv: Schnee, Blüten, Laub – der Sommer bleibt ruhig */
+/** Teilchen je Motiv: Schnee, Blüten, Laub, im Tennisjahr auch hüpfende Bälle und Ziegelmehl – der Sommer bleibt ruhig */
 const TEILCHEN: Partial<Record<Stil, { anzahl: number; klasse: string }>> = {
   winter: { anzahl: 28, klasse: 'flocke' },
   weihnachten: { anzahl: 28, klasse: 'flocke' },
@@ -79,7 +79,22 @@ const TEILCHEN: Partial<Record<Stil, { anzahl: number; klasse: string }>> = {
   silvester: { anzahl: 18, klasse: 'funke' },
   fruehling: { anzahl: 12, klasse: 'bluete' },
   herbst: { anzahl: 12, klasse: 'blatt' },
+  hallensaison: { anzahl: 18, klasse: 'flocke' },
+  melbourne: { anzahl: 6, klasse: 'ball' },
+  platzaufbereitung: { anzahl: 16, klasse: 'staub' },
+  saisoneroeffnung: { anzahl: 20, klasse: 'funke' },
+  medenspiele: { anzahl: 6, klasse: 'ball' },
+  sandplatz: { anzahl: 18, klasse: 'staub' },
+  rasen: { anzahl: 12, klasse: 'bluete' },
+  jugendcamp: { anzahl: 7, klasse: 'ball' },
+  clubmeisterschaften: { anzahl: 22, klasse: 'funke' },
+  spaetsommer: { anzahl: 10, klasse: 'funke' },
+  saisonabschluss: { anzahl: 16, klasse: 'blatt' },
+  winterfest: { anzahl: 10, klasse: 'blatt' },
 };
+
+/** Größe der Teilchen in px je Art (von, Spanne) */
+const GROESSE: Record<string, [number, number]> = { flocke: [3, 5], funke: [3, 3], ball: [7, 3], staub: [2, 3] };
 
 function Teilchen({ stil }: { stil: Stil }) {
   const art = TEILCHEN[stil];
@@ -87,7 +102,8 @@ function Teilchen({ stil }: { stil: Stil }) {
     if (!art) return [];
     const r = zufall(42);
     return Array.from({ length: art.anzahl }, (_, i) => {
-      const g = art.klasse === 'flocke' ? 3 + r() * 5 : art.klasse === 'funke' ? 3 + r() * 3 : 8 + r() * 6;
+      const [von, spanne] = GROESSE[art.klasse] ?? [8, 6];
+      const g = von + r() * spanne;
       return (
         <i key={i} className={`portal-saison-teil portal-saison-teil--${art.klasse}`}
            style={{

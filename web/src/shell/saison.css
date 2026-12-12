@@ -146,3 +146,57 @@
   .portal-saison-band { padding: 1rem; min-height: 6.5rem; }
   .portal-saison-motiv { width: 55%; opacity: 0.6; }
 }
+
+/* Tennisjahr (12.12.2026): Farben, Bausteine und Teilchen der zwölf Tennis-Anlässe (web/src/saison.ts TENNIS_STILE) */
+
+/* Farben je Saison (gleiches Schema wie winter/weihnachten/...) */
+.portal-saison--hallensaison        { --saison-a: #3a6ea5; --saison-b: #e6eef7; --saison-linie: #e2701f; }
+.portal-saison--melbourne           { --saison-a: #1e7fc9; --saison-b: #e5f2fb; --saison-linie: #1e7fc9; }
+.portal-saison--platzaufbereitung   { --saison-a: #b5562a; --saison-b: #f8ece4; --saison-linie: #c8501e; }
+.portal-saison--saisoneroeffnung    { --saison-a: #e2701f; --saison-b: #fdf1e4; --saison-linie: #e2701f; }
+.portal-saison--medenspiele         { --saison-a: #2f7d4f; --saison-b: #eaf5ee; --saison-linie: #e2701f; }
+.portal-saison--sandplatz           { --saison-a: #c4552b; --saison-b: #fbebe2; --saison-linie: #c8501e; }
+.portal-saison--rasen               { --saison-a: #3f8f3a; --saison-b: #edf7e9; --saison-linie: #6b3fa0; }
+.portal-saison--jugendcamp          { --saison-a: #f0a020; --saison-b: #fdf4e0; --saison-linie: #e2701f; }
+.portal-saison--clubmeisterschaften { --saison-a: #c9a94a; --saison-b: #fbf6e6; --saison-linie: #e2701f; }
+.portal-saison--spaetsommer         { --saison-a: #d9603b; --saison-b: #fbe9e1; --saison-linie: #f4c24e; }
+.portal-saison--saisonabschluss     { --saison-a: #c8501e; --saison-b: #fbeee2; --saison-linie: #b8862a; }
+.portal-saison--winterfest          { --saison-a: #6b7f99; --saison-b: #edf0f4; --saison-linie: #7fb3dc; }
+
+/* Grußzeile: dort nachschärfen, wo --saison-a zu hell ist */
+.portal-saison--jugendcamp .portal-saison-band__gruss,
+.portal-saison--clubmeisterschaften .portal-saison-band__gruss { color: color-mix(in srgb, #b8862a 75%, var(--sapTextColor)); }
+.portal-saison--rasen .portal-saison-band__gruss { color: color-mix(in srgb, #6b3fa0 60%, var(--sapTextColor)); }
+.portal-saison--saisoneroeffnung .portal-saison-motiv__jahr { fill: #e2701f; }
+
+/* Neue Motiv-Bausteine */
+.portal-saison-motiv__halle  { fill: var(--saison-a); opacity: .2; }
+.portal-saison-motiv__licht  { fill: #fff3c4; opacity: .22; }
+.portal-saison-motiv__netz   { fill: #14202a; opacity: .35; }
+.portal-saison-motiv__saite  { fill: none; stroke: var(--sapTextColor, #1d2d3e); stroke-opacity: .35; stroke-width: .6; }
+.portal-saison-motiv__griff  { fill: #5a4632; }
+.portal-saison-motiv__tafel  { fill: #24342c; }
+.portal-saison-motiv__tafeltitel { font: 700 6px var(--sapFontFamily, Arial, sans-serif); letter-spacing: .08em; fill: #fff; opacity: .8; }
+.portal-saison-motiv__tafelname  { font: 600 6px var(--sapFontFamily, Arial, sans-serif); fill: #fff; opacity: .7; }
+.portal-saison-motiv__ziffer { font: 700 18px var(--sapFontHeaderFamily, var(--sapFontFamily, Arial, sans-serif)); fill: #f4c24e; }
+.portal-saison-motiv__etikett { font: 700 4.4px var(--sapFontFamily, Arial, sans-serif); letter-spacing: .02em; fill: #c4552b; }
+.portal-saison-motiv__podest { fill: var(--saison-a); opacity: .6; }
+.portal-saison-motiv__podestzahl { font: 700 11px var(--sapFontHeaderFamily, var(--sapFontFamily, Arial, sans-serif)); fill: #fff; }
+.portal-saison-motiv__pokal  { fill: #f4c24e; }
+.portal-saison-motiv__plane  { fill: #7f8ea3; opacity: .8; }
+
+/* Neue Teilchen: Tennisball (hüpft) und Ziegelmehl-Staub */
+.portal-saison-teil--ball { animation-name: portal-saison-hupf; animation-timing-function: ease-in-out; }
+.portal-saison-teil--ball b { background: #d4e157; border-radius: 50%; box-shadow: inset -1px -1px 0 rgba(0, 0, 0, .18); }
+.portal-saison-teil--staub b { background: #c8501e; border-radius: 50%; opacity: .45; }
+.portal-saison-teil--staub:nth-child(3n) b { background: #e8a07a; }
+
+@keyframes portal-saison-hupf {
+  0%   { top: -12%; opacity: 1; }
+  40%  { top: 84%; }
+  55%  { top: 52%; }
+  70%  { top: 84%; }
+  80%  { top: 70%; }
+  90%  { top: 84%; opacity: 1; }
+  100% { top: 84%; opacity: 0; }
+}
