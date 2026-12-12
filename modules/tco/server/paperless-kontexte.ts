@@ -156,6 +156,17 @@ export const K = {
       datum: '{datum}', notiz: '', felder: { SAP: 'true' },
     },
   },
+  vsUmlauf: {
+    id: 'vorstand.umlauf', text: 'Umlaufbeschluss des Vorstands (Stimmliste)',
+    beschreibung: 'Nach dem Abschluss eines Umlaufbeschlusses wird die Stimmliste (Wortlaut, Stimme und Zeitpunkt je Vorstandsmitglied, Ergebnis) als PDF abgelegt. Datum ist der Tag des Abschlusses.',
+    platzhalter: [{ name: 'nummer', text: 'Beschlussnummer (nur angenommen)', beispiel: 'B 2026/014' }, { name: 'titel', text: 'Titel des Umlaufs', beispiel: 'Neue Netze Platz 1–3' },
+      { name: 'ergebnis', text: 'Ergebnis', beispiel: 'angenommen' }, { name: 'datum', text: 'Tag des Abschlusses', beispiel: '2026-12-19' },
+      { name: 'antragsteller', text: 'wer den Umlauf gestartet hat', beispiel: 'Max Muster' }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
+    standard: {
+      titel: 'Umlaufbeschluss {nummer} {titel}', korrespondent: '{verein}', dokumenttyp: 'Protokoll Vorstandsitzung', speicherpfad: 'Vorstandsprotokolle',
+      datum: '{datum}', notiz: 'Umlaufbeschluss „{titel}“: {ergebnis} (gestartet von {antragsteller}, Vereinsportal)', felder: { SAP: 'true' },
+    },
+  },
   vsAnlage: {
     id: 'vorstand.anlage', text: 'Anlage der Vorstands-App (Sitzung, TOP, Thema, Aufgabe)',
     beschreibung: 'Dateien und Bilder, die an eine Sitzung, einen Tagesordnungspunkt, ein Thema oder eine Aufgabe gehängt werden (Hochladen, Hineinziehen, Strg+V). '

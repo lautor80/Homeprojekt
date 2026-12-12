@@ -267,7 +267,7 @@ flowchart LR
 | turnier | 41 |
 | upload | 2 |
 | verzehr | 29 |
-| vorstand | 109 |
+| vorstand | 121 |
 | werte | 15 |
 | zaehler | 16 |
 | zahlung | 13 |

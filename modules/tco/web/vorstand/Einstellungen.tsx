@@ -4,31 +4,39 @@ import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { toast } from '@core/toast';
+import { zahlLesen } from '@core/zahlen';
 import { VS, wahljahr, type Uebersicht } from './typen';
 
-type Daten = Pick<Uebersicht, 'cfg' | 'vorstand' | 'gruppen'>;
+type UmlaufCfg = { regel: 'EINSTIMMIG' | 'MEHRHEIT'; grundlage: string | null; betrag_max: number | null; frist_tage: number; gruppe_id: number | null; gruppe: string | null };
+type Daten = Pick<Uebersicht, 'cfg' | 'vorstand' | 'gruppen'> & { umlauf: UmlaufCfg };
 
 /**
  * Kapitel „Vorstandssitzungen“ der Einstellungen (Administration → Einstellungen → TC Oberthal, #232 E1): Vorstandsgruppe
  * (Teilnehmer neuer Sitzungen) und Generalversammlung (Wahljahr, Einladungsfrist). Die App Vorstandssitzungen springt per
- * Zahnrad hierher.
+ * Zahnrad hierher. Dazu die Regeln für Umlaufbeschlüsse (docs/tco/vorstand-umlaufbeschluss.md).
  */
 export function VorstandKapitel() {
   const [d, setD] = useState<Daten | null>(null);
   const [g, setG] = useState<number | null>(null);
   const [gv, setGv] = useState({ wahl_letzte: '', wahl_turnus: '', gv_frist_tage: '' });
+  const [ul, setUl] = useState({ regel: 'EINSTIMMIG' as UmlaufCfg['regel'], grundlage: '', betrag_max: '', frist_tage: '', gruppe_id: null as number | null });
   const [fehler, setFehler] = useState<string | null>(null);
   const laden = () => api.get<Daten>(`${VS}/einstellungen`).then((r) => {
     setD(r);
     setG(r.cfg.automatisch ? null : r.cfg.gruppe_id);
     setGv({ wahl_letzte: String(r.cfg.wahl_letzte), wahl_turnus: String(r.cfg.wahl_turnus), gv_frist_tage: String(r.cfg.gv_frist_tage) });
+    setUl({ regel: r.umlauf.regel, grundlage: r.umlauf.grundlage ?? '', betrag_max: r.umlauf.betrag_max == null ? '' : String(r.umlauf.betrag_max).replace('.', ','),
+            frist_tage: String(r.umlauf.frist_tage), gruppe_id: r.umlauf.gruppe_id });
   }).catch((e) => setFehler((e as Error).message));
   useEffect(() => { laden(); }, []);
 
   async function sichern() {
     setFehler(null);
+    if (Number.isNaN(zahlLesen(ul.betrag_max))) { setFehler('Die Betragsgrenze ist keine Zahl (z. B. 500 oder 1.000,00; leer = keine Grenze).'); return; }
     try {
-      await api.put(`${VS}/einstellungen`, { gruppe_id: g, wahl_letzte: Number(gv.wahl_letzte), wahl_turnus: Number(gv.wahl_turnus), gv_frist_tage: Number(gv.gv_frist_tage) });
+      await api.put(`${VS}/einstellungen`, { gruppe_id: g, wahl_letzte: Number(gv.wahl_letzte), wahl_turnus: Number(gv.wahl_turnus), gv_frist_tage: Number(gv.gv_frist_tage),
+        umlauf: { regel: ul.regel, grundlage: ul.grundlage.trim() || null, betrag_max: zahlLesen(ul.betrag_max),
+                  frist_tage: Number(ul.frist_tage), gruppe_id: ul.gruppe_id } });
       toast('Einstellungen gesichert');
       await laden();
     } catch (e) { setFehler((e as Error).message); }
@@ -66,6 +74,31 @@ export function VorstandKapitel() {
         <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>
           Der Punkt „Neuwahlen“ kommt nur im Wahljahr in die Tagesordnung (nächstes: {wahljahr.naechstes(new Date().getFullYear(), { wahl_letzte: Number(gv.wahl_letzte) || d.cfg.wahl_letzte, wahl_turnus: Number(gv.wahl_turnus) || d.cfg.wahl_turnus })}).
           Die Einladungsfrist laut Satzung prüft der Einladungsdialog. Checkliste: „Generalversammlung vorbereiten“ in der App Checklisten.
+        </Text>
+        <h3 className="portal-vs__zwischen">Umlaufbeschlüsse (online abstimmen zwischen den Sitzungen)</h3>
+        <FormGrid>
+          <FieldBox label="Angenommen, wenn">
+            <Select onChange={(e) => setUl({ ...ul, regel: (e.detail.selectedOption as HTMLElement).dataset.r as UmlaufCfg['regel'] })} style={{ width: '100%' }}>
+              <Option data-r="EINSTIMMIG" selected={ul.regel === 'EINSTIMMIG'}>alle zustimmen (gesetzliche Regel)</Option>
+              <Option data-r="MEHRHEIT" selected={ul.regel === 'MEHRHEIT'}>Mehrheit der abgegebenen Stimmen</Option>
+            </Select>
+          </FieldBox>
+          <FieldBox label={ul.regel === 'MEHRHEIT' ? 'Grundlage in Satzung/Geschäftsordnung (Pflicht)' : 'Grundlage in Satzung/Geschäftsordnung'}>
+            <Input value={ul.grundlage} placeholder="z. B. § 12 Abs. 4 Satzung" valueState={ul.regel === 'MEHRHEIT' && !ul.grundlage.trim() ? 'Negative' : 'None'}
+                   onInput={(e) => setUl({ ...ul, grundlage: e.target.value })} />
+          </FieldBox>
+          <FieldBox label="Betragsgrenze (€, leer = keine)"><Input value={ul.betrag_max} onInput={(e) => setUl({ ...ul, betrag_max: e.target.value })} /></FieldBox>
+          <FieldBox label="Standardfrist (Tage)"><Input type="Number" value={ul.frist_tage} onInput={(e) => setUl({ ...ul, frist_tage: e.target.value })} /></FieldBox>
+          <FieldBox label="Wer stimmt ab" wide>
+            <Select onChange={(e) => setUl({ ...ul, gruppe_id: Number((e.detail.selectedOption as HTMLElement).dataset.g) || null })} style={{ width: '100%' }}>
+              <Option data-g="" selected={ul.gruppe_id === null}>wie die Vorstandsgruppe oben</Option>
+              {liste.map((x) => <Option key={x.id} data-g={x.id} selected={ul.gruppe_id === x.id}>{x.text}</Option>)}
+            </Select>
+          </FieldBox>
+        </FormGrid>
+        <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>
+          Ohne Sitzung braucht ein Vorstandsbeschluss nach § 32 Abs. 3 BGB die Zustimmung aller (Textform genügt). Mehrheit nur, wenn Satzung oder Geschäftsordnung es erlauben.
+          Wer „In Sitzung besprechen“ wählt, beendet den Umlauf; das Thema kommt dann mit hoher Priorität in die nächste Sitzung. Die Betragsgrenze verhindert, dass größere Ausgaben am Vorstand vorbei per Umlauf laufen.
         </Text>
       </>)}
       <FussLeiste style={{ marginTop: '1rem' }} endContent={<Button design="Emphasized" icon="save" disabled={!d} onClick={sichern}>Sichern</Button>} />

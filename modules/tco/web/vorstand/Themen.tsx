@@ -20,6 +20,7 @@ import { PRIO_STATE, THEMA_STATE, VS, zeitraum, type SitzungDetail, type Thema, 
 import { AnmerkungenVerlauf, Fortschritt, SchritteListe } from './ThemaAufgaben';
 import { FormatEditor, FormatText } from './FormatText';
 import { ThemaVerlauf, VerkettenDialog } from './Verlauf';
+import { UmlaufAnsicht, UmlaufStarten } from './Umlauf';
 import { DIALOG_BREITE } from '@core/geraet';
 
 /**
@@ -130,6 +131,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [frage, setFrage] = useState<{ titel: string; text: string; grund?: boolean; danger?: boolean; tun: (g: string) => Promise<unknown> } | null>(null);
+  /** Umlaufbeschluss: Dialog „Online abstimmen“ bzw. laufenden Umlauf anzeigen */
+  const [umlauf, setUmlauf] = useState<'NEU' | number | null>(null);
   const [verketten, setVerketten] = useState(false);
   const [zusammen, setZusammen] = useState(false);
   /** Kurzinfo für Helfer: selten gebraucht – per Knopf eingeblendet */
@@ -206,6 +209,9 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
                       tun: (g) => tun(() => api.post(`${VS}/themen/${t.id}/abschliessen`, { abgeschlossen: true, grund: g, offene_entfallen: t.schritte_stand.offen > 0 })),
                     })}>Abschließen</Button>)}
                 {darf && !t.sitzung && !t.zusammengefuehrt_in && !t.teile.length && <Button icon="delete" design="Transparent" tooltip="Thema löschen" disabled={busy} onClick={() => setFrage({ titel: 'Thema löschen', danger: true, text: `„${t.titel}“ samt Anlagen löschen?`, tun: () => tun(() => api.del(`${VS}/themen/${t.id}`), true) })} />}
+                {darf && t.stand === 'GEPARKT' && !t.zusammengefuehrt_in && t.umlauf?.status !== 'OFFEN' && (
+                  <Button icon="approvals" disabled={busy} tooltip="Kleinigkeit zwischen den Sitzungen online beschließen lassen (Umlaufbeschluss)" onClick={() => setUmlauf('NEU')}>Online abstimmen</Button>
+                )}
                 <ChangeHistoryButton objectType="VS_THEMA" objectKey={String(t.id)} />
               </> : undefined}
               endContent={<>
@@ -219,6 +225,15 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             <ThemaStandAnzeige t={t} onSitzung={(sid) => { onClose(); navigate(`/tco/vorstand/${sid}`); }} />
             <span className="portal-muted">eingereicht {dat(tagIsoLokal(new Date(t.erstellt_am)))}{t.erstellt_von ? ` von ${t.erstellt_von}` : ''}</span>
           </div>
+        )}
+        {t?.umlauf && (
+          <MessageStrip design={t.umlauf.status === 'OFFEN' ? 'Information' : t.umlauf.status === 'ANGENOMMEN' ? 'Positive' : 'Critical'} hideCloseButton style={{ marginBottom: '0.5rem' }}>
+            {t.umlauf.status === 'OFFEN' ? `Umlaufbeschluss läuft bis ${dat(t.umlauf.frist)} – das Thema wird solange in keine Sitzung eingeplant.`
+              : t.umlauf.status === 'ANGENOMMEN' ? `Im Umlauf beschlossen${t.umlauf.nr ? ` (${t.umlauf.nr})` : ''}.`
+              : t.umlauf.status === 'SITZUNG' ? 'Umlauf beendet: soll in der Sitzung besprochen werden.'
+              : t.umlauf.status === 'ZURUECKGEZOGEN' ? 'Der letzte Umlaufbeschluss wurde zurückgezogen.' : 'Der letzte Umlaufbeschluss ist nicht zustande gekommen.'}
+            {' '}<Link onClick={() => setUmlauf(t.umlauf!.id)}>Anzeigen</Link>
+          </MessageStrip>
         )}
         {t && !darf && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Ändern kann nur der Einreicher oder wer Vorstandssitzungen pflegt.</MessageStrip>}
         {t?.zusammengefuehrt_in && (
@@ -389,6 +404,13 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
       <ConfirmDialog open={!!frage} title={frage?.titel ?? ''} text={frage?.text ?? ''} askReason={frage?.grund} danger={frage?.danger}
                      confirmText={frage?.danger ? 'Löschen' : 'OK'} onCancel={() => setFrage(null)}
                      onConfirm={async (g) => { const x = frage; setFrage(null); await x?.tun(g); }} />
+      {umlauf === 'NEU' && t && <UmlaufStarten thema={t} onClose={() => setUmlauf(null)} onFertig={(uid) => { onGeaendert(); laden(); setUmlauf(uid); }} />}
+      {typeof umlauf === 'number' && (
+        <Dialog open headerText="Umlaufbeschluss" onClose={() => setUmlauf(null)} style={{ width: DIALOG_BREITE.L }}
+                footer={<FussLeiste endContent={<Button onClick={() => setUmlauf(null)}>Schließen</Button>} />}>
+          <UmlaufAnsicht id={umlauf} onGeaendert={() => { onGeaendert(); laden(); }} />
+        </Dialog>
+      )}
     </Dialog>
   );
 }

@@ -34,6 +34,8 @@ import { importAusfuehren } from './protokoll-import.js';
 import { folienRoutes } from './folien-routes.js';
 import { themenRoutes } from './themen-routes.js';
 import { signaturRoutes } from './signatur-routes.js';
+import { umlaufRoutes } from './umlauf-routes.js';
+import { umlaufCfgLesen, umlaufCfgSpeichern, umlaufZaehler } from './umlauf.js';
 import { korrespondentVon, protokollAblegen } from './protokoll-ablage.js';
 
 /**
@@ -69,6 +71,8 @@ export async function vorstandRoutes(app: FastifyInstance) {
       themen: themenZaehlen(await themenLesen(DB, { offen: true, stichtag: heute() })),
       // Checklistenschritte der Themen (Aufgaben): offen, davon überfällig – zählen zu „Offene Aufgaben“
       schritte: await offeneZaehlen(DB, heute()),
+      // Umlaufbeschlüsse: laufend, davon ohne eigene Stimme, noch nicht im Protokoll
+      umlauf: await umlaufZaehler(DB, (await meinMitglied(DB, req.user?.id))?.adrnr ?? null),
     };
   });
 
@@ -98,7 +102,7 @@ export async function vorstandRoutes(app: FastifyInstance) {
   app.get('/vorstand/einstellungen', pflege, async () => {
     const cfg = await cfgLesen(DB);
     return {
-      cfg, vorstand: await vorstandLesen(DB, cfg.gruppe_id),
+      cfg, vorstand: await vorstandLesen(DB, cfg.gruppe_id), umlauf: await umlaufCfgLesen(DB),
       gruppen: (await DB`select id, name, parent_id from tco.kal_gruppen where aktiv order by lower(name), id`).map((g) => ({ id: Number(g.id), name: g.name as string, parent_id: g.parent_id == null ? null : Number(g.parent_id) })),
     };
   });
@@ -109,9 +113,18 @@ export async function vorstandRoutes(app: FastifyInstance) {
       // Generalversammlung: Jahr der letzten Wahl, Wahlturnus, Einladungsfrist, Checkliste
       wahl_letzte: z.coerce.number().int().min(1900).max(2999).optional(), wahl_turnus: z.coerce.number().int().min(1).max(10).optional(),
       gv_frist_tage: z.coerce.number().int().min(0).max(120).optional(), gv_checkliste_id: nr.nullable().optional(),
+      // Umlaufbeschluss: Regel, Grundlage (Pflicht bei Mehrheit), Betragsgrenze (leer = keine), Standardfrist, eigene Gruppe
+      umlauf: z.object({
+        regel: z.enum(['EINSTIMMIG', 'MEHRHEIT']), grundlage: z.string().max(300).nullish(),
+        betrag_max: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(10_000_000).nullable()),
+        frist_tage: z.coerce.number().int().min(2).max(60), gruppe_id: nr.nullable(),
+      }).optional(),
     }).parse(req.body);
-    const { gruppe_id, ...gv } = b;
-    await change(req, (tx) => cfgSpeichern(tx, gruppe_id, gv), { action: 'VS_CFG' });
+    const { gruppe_id, umlauf, ...gv } = b;
+    await change(req, async (tx) => {
+      await cfgSpeichern(tx, gruppe_id, gv);
+      if (umlauf) await umlaufCfgSpeichern(tx, { ...umlauf, grundlage: umlauf.grundlage ?? null });
+    }, { action: 'VS_CFG' });
     return { text: 'Gesichert.' };
   });
 
@@ -393,6 +406,7 @@ export async function vorstandRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- Checklistenschritte, Anmerkungen, Helfer, Link
   await schritteRoutes(app);
   await signaturRoutes(app);
+  await umlaufRoutes(app);
 
   // ---------------------------------------------------------------- Verlauf über mehrere Sitzungen (Kette)
   /** Punkte anderer Sitzungen zum Verketten (gleichnamige zuerst); top = Punkt bzw. thema = Thema, für das gewählt wird */

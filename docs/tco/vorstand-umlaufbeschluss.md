@@ -1,0 +1,83 @@
+# Vorstand: Umlaufbeschluss (online abstimmen zwischen den Sitzungen)
+
+Stand 12.12.2026 · umgesetzt (Variante C, Entscheidung Torsten 12.12.2026) · Migration 184.
+
+Kleinigkeiten zwischen zwei Sitzungen beschließt der Vorstand online. Das Ergebnis kommt automatisch als Tagesordnungspunkt
+ins nächste Protokoll, mit derselben Beschlussnummer.
+
+## 1. Rechtlicher Rahmen
+
+- Der Vorstand beschließt wie die Mitgliederversammlung (§ 28 BGB verweist auf §§ 32, 34 BGB).
+- Ohne Sitzung gilt ein Beschluss nach § 32 Abs. 3 BGB (seit 21.03.2023, Textform) nur, wenn **alle** Vorstandsmitglieder
+  zustimmen. Eine Enthaltung oder eine fehlende Stimme heißt: **kein Beschluss**.
+- Satzung oder Geschäftsordnung des Vorstands können das ändern (§ 40 BGB). Darum ist **einstimmig die Vorgabe**. „Mehrheit“
+  lässt sich nur einstellen, wenn die Stelle in Satzung/GO angegeben wird (Pflichtfeld).
+- **Offen (Torsten):** Was sagt die TCO-Satzung zu Umlaufbeschlüssen und wer zählt dazu (§ 26-Vorstand oder erweiterter Vorstand)?
+  Bis dahin: einstimmig, Vorstandsgruppe der App, Betragsgrenze 500 €.
+
+## 2. Ablauf
+
+1. **Starten** (Recht *Vorstandssitzungen ansehen*): im Thema des Parkplatzes **Online abstimmen** (Einreicher oder wer pflegt,
+   Thema muss geparkt sein) oder im Reiter *Umlaufbeschlüsse* → *Umlaufbeschluss starten* (dann entsteht das Thema mit).
+   Pflicht: Titel, Wortlaut, Frist (Vorgabe aus den Einstellungen, 2–60 Tage). Optional: Begründung, Betrag, Folgeaufgabe
+   (Titel, wer, bis wann). Anlagen hängen am Thema.
+   Gesperrt: Betrag über der Grenze; bei *einstimmig* ein Vorstandsmitglied ohne Portal-Zugang (es könnte nie zustimmen).
+2. **Benachrichtigen:** Push und E-Mail (Vorlage *vorstand.umlauf.start*) an alle, die abstimmen. Die Abstimmung steht in
+   *Meine Aufgaben* und im Arbeitsvorrat („Abstimmen: …“).
+3. **Abstimmen** (nur für sich selbst, Person aus der Anmeldung, am PC oder Handy unter `/tco/umlauf?u=<id>`):
+   **Zustimmung**, **Ablehnung**, **Enthaltung** oder **In Sitzung besprechen** (braucht einen Kommentar). Bis zum Abschluss gilt
+   die letzte Stimme. Jede Stimme wird mit Zeitpunkt und dem Hash des Wortlauts gespeichert und lässt sich nicht ändern oder löschen
+   (Trigger `vs_umlauf_stimme_sperre`). Ein Kommentar erscheint auch als Anmerkung am Thema.
+4. **Auswerten** – sofort, sobald das Ergebnis feststeht, sonst nach Fristende (Job):
+   - *einstimmig*: angenommen, wenn alle zugestimmt haben; sonst *nicht zustande gekommen*, sobald alle abgestimmt haben oder die Frist vorbei ist.
+   - *Mehrheit*: entschieden, wenn alle abgestimmt haben oder die Frist vorbei ist; angenommen, wenn mehr Zustimmung als Ablehnung
+     und mindestens die Hälfte abgestimmt hat.
+   - *In Sitzung besprechen* beendet den Umlauf sofort.
+5. **Folgen:**
+   - *angenommen*: Beschlussnummer *B Jahr/lfd* (gemeinsame Reihe mit den Protokollbeschlüssen), Folgeaufgabe als Schritt am Thema,
+     Thema abgeschlossen („Umlaufbeschluss B …“).
+   - sonst: Thema bleibt im Parkplatz (bei *In Sitzung besprechen* mit Priorität hoch).
+   - Ergebnismail an alle, Stimmliste als PDF nach Paperless (wenn aktiv).
+6. **Nächstes Protokoll:** *Tagesordnung vorschlagen* (oder der Hinweis in der Sitzung *In diese Sitzung übernehmen*) legt den TOP
+   **„Umlaufbeschlüsse seit der letzten Sitzung“** nach der Genehmigung des Protokolls an. Angenommene werden ein Beschluss-Eintrag
+   mit derselben Nummer und den Stimmen, die anderen ein Info-Eintrag. Ist schon eine Sitzung geplant, wird gleich beim Abschluss
+   übertragen. Nur für Vorstandssitzungen, nicht für die Generalversammlung.
+7. **Zurückziehen:** Antragsteller oder wer pflegt, solange der Umlauf läuft.
+
+**Erinnerung:** am letzten Tag der Frist an alle ohne Stimme (Job), zusätzlich von Hand über *Erinnern* (Recht pflegen).
+
+Während ein Umlauf läuft, wird das Thema in keine Sitzung eingeplant, nicht abgeschlossen und nicht gelöscht.
+
+## 3. Einstellungen
+
+Administration → Einstellungen → TC Oberthal → Vorstandssitzungen, Abschnitt *Umlaufbeschlüsse* (`tco.vs_cfg.umlauf_*`):
+
+| Feld | Vorgabe | Bedeutung |
+|---|---|---|
+| Angenommen, wenn | alle zustimmen | oder Mehrheit (nur mit Grundlage) |
+| Grundlage | leer | Stelle in Satzung/GO, steht auf der Stimmliste |
+| Betragsgrenze | 500 € | darüber kein Umlauf; leer = keine Grenze |
+| Standardfrist | 7 Tage | 2–60 |
+| Wer stimmt ab | Vorstandsgruppe | eigene Gruppe möglich (z. B. nur § 26-Vorstand) |
+
+Die Liste der Abstimmenden wird beim Start festgehalten (`vs_umlauf.berechtigte`).
+
+## 4. Technik
+
+| Teil | Wo |
+|---|---|
+| Tabellen `tco.vs_umlauf`, `tco.vs_umlauf_stimmen`, Spalten in `vs_cfg` | `modules/tco/server/migrations/184_vs_umlauf.sql` |
+| Regeln ohne Datenbank (Auswertung, Frist, Betrag, Protokollzeile) | `modules/tco/server/vorstand/umlauf-regeln.ts` |
+| Anlegen, Abstimmen, Abschluss, Übertrag ins Protokoll, Arbeitsvorrat | `modules/tco/server/vorstand/umlauf.ts` |
+| Push/Mail, Stimmliste-PDF, Paperless (`vorstand.umlauf`), Job `tco.vorstand.umlauf` (stündlich) | `modules/tco/server/vorstand/umlauf-versand.ts`, `jobs.ts` |
+| Routen `/api/tco/vorstand/umlauf…`, `/vorstand/meine/umlauf`, `/vorstand/sitzungen/:id/umlauf` | `modules/tco/server/vorstand/umlauf-routes.ts` |
+| Oberfläche: Reiter, Dialog, Handy-Seite `/tco/umlauf`, *Meine Aufgaben*, Hinweis in der Sitzung | `modules/tco/web/vorstand/Umlauf.tsx` |
+| Tests | `server/test/tco_vorstand_umlauf_regeln.test.ts`, `server/test/tco_vorstand_umlauf.test.ts` |
+
+Änderungsbelege: Objekt `VS_UMLAUF`. Push-Art `tco:VS_UMLAUF` (abbestellbar). Mailvorlagen `vorstand.umlauf.start|erinnerung|ergebnis`.
+
+## 5. Bewusst nicht gemacht
+
+- **Wortlaut ändern** während des Umlaufs: nicht möglich. Zurückziehen und neu starten, damit keine Stimme zu einem anderen Text zählt.
+- **„Kleinigkeit“ prüfen**: Die App setzt nur die Betragsgrenze. Satzungsthemen, Personalentscheidungen, Beiträge gehören in die Sitzung (Hinweis im Dialog).
+- **WhatsApp-Abstimmung** als Alternative: rechtlich schwächer (kein fester Wortlaut, Stimmen verstreut) und kein automatischer Protokolleintrag.
