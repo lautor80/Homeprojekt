@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 12.12.2026 | KW 50 | 150 | 13 | 8 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 12.12.2026 | KW 50 | 151 | 13 | 8 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 12.12.2026 · KW 50 · 150 Änderungen
+07.12.2026 – 12.12.2026 · KW 50 · 151 Änderungen
 
-Schwerpunkte: TC Oberthal 95 · Euroflex 2 · Vermietung 1 · Portalbasis 52
+Schwerpunkte: TC Oberthal 96 · Euroflex 2 · Vermietung 1 · Portalbasis 52
 
 **Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563)) · Meine Gutscheine (`/tco/meine-gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Gutscheine (`/tco/gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Meine Aufgaben (`/tco/meine-aufgaben`, [#568](https://github.com/lautor80/Homeprojekt/pull/568)) · Hilfe und Videos (`/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Hilfe und Neuigkeiten (`/admin/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Auswertungen (`/tco/auswertungen`, [#622](https://github.com/lautor80/Homeprojekt/pull/622)) · Cockpits (`/tco/cockpits`, [#623](https://github.com/lautor80/Homeprojekt/pull/623))
 
@@ -114,6 +114,7 @@ Schwerpunkte: TC Oberthal 95 · Euroflex 2 · Vermietung 1 · Portalbasis 52
 - 12.12.2026 [#696](https://github.com/lautor80/Homeprojekt/pull/696) Protokoll-PDF: Folien und Bilder beim jeweiligen TOP
 - 12.12.2026 [#701](https://github.com/lautor80/Homeprojekt/pull/701) Suche erweitert (#693) und Projekt im Vorstand Stufe 1+2 (#692)
 - 12.12.2026 [#705](https://github.com/lautor80/Homeprojekt/pull/705) Umlaufbeschluss: einstimmig oder Mehrheit je Umlauf (#689)
+- 12.12.2026 [#706](https://github.com/lautor80/Homeprojekt/pull/706) Projekt im Vorstand Stufe 3–5: Plan/Ist, Dokumente, Projektbericht, interaktives Gantt (#692)
 
 **Fehlerbehebung**
 
