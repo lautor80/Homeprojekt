@@ -38,6 +38,7 @@ export async function setupRoutes(app: FastifyInstance) {
                            values (${body.username}, ${body.displayName}, ${body.email || null}, ${h})
                            returning id`;
       await tx`insert into core.user_roles (user_id, role_id) values (${u.id}, 'ADMIN')`;
+      await tx`select core.hauptadmin_sicherstellen()`; // wer einrichtet, ist Hauptadministrator (wird nie ersetzt)
       return u.id as string;
     });
     if (!userId) return reply.code(409).send({ message: 'Das System ist bereits eingerichtet.' });

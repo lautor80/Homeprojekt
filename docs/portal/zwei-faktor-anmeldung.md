@@ -9,7 +9,7 @@
 
 Danach fragt die Anmeldung nach dem Kennwort zusätzlich nach dem Code. Statt des App-Codes geht auch ein Notfallcode; nach einer solchen Anmeldung erinnert ein Hinweis daran, im Benutzermenü nachzusehen, wie viele noch übrig sind. Dort gibt es auch **„Neue Notfallcodes“** und **„Abschalten“** (beides nur mit Kennwort).
 
-**Handy und Notfallcodes verloren:** In der Benutzerverwaltung zeigt die Spalte „2FA“, wer sie eingerichtet hat. Im Benutzer-Dialog setzt **„Zwei-Faktor zurücksetzen“** (Recht `core.users:edit`) sie zurück; der Benutzer meldet sich dann wieder nur mit dem Kennwort an und kann sie neu einrichten. Nur nach sicherer Identifikation der Person.
+**Handy und Notfallcodes verloren:** In der Benutzerverwaltung zeigt die Spalte „2FA“, wer sie eingerichtet hat. Im Benutzer-Dialog setzt **„Zwei-Faktor zurücksetzen“** (Recht `core.users:edit`) sie zurück; der Benutzer meldet sich dann wieder nur mit dem Kennwort an und kann sie neu einrichten. Nur nach sicherer Identifikation der Person. Ausnahme: beim **Hauptadministrator** kann das niemand anderes – Vorgehen siehe [Notfallhandbuch](notfallhandbuch.md).
 
 **Technik**
 - TOTP nach RFC 6238 (SHA-1, 30 s, 6 Stellen), Toleranz ±1 Zeitschritt; jeder Code gilt nur einmal (`letzter_schritt`). Umsetzung ohne Fremdbibliothek in `server/src/zweifaktor.ts`, Routen in `server/src/routes/zweifaktor.ts`.

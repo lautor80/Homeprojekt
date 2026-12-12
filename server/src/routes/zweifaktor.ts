@@ -6,6 +6,7 @@ import { sql, type Tx } from '../db.js';
 import { change, requireAuth, verifyPassword } from '../auth.js';
 import { BusinessError } from '../errors.js';
 import { getPublicSettings } from './settings.js';
+import { hauptadminSchutz } from './admin.js';
 import {
   codePruefen, istNotfallcode, neuesGeheimnis, notfallcodeHash, notfallcodes, otpauthLink,
 } from '../zweifaktor.js';
@@ -126,6 +127,7 @@ export async function zweiFaktorRoutes(app: FastifyInstance) {
   app.post('/api/admin/users/:id/zwei-faktor/zuruecksetzen', { preHandler: requireAuth('core.users:edit') }, async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     const r = await change(req, async (tx) => {
+      await hauptadminSchutz(tx, req, id);
       await tx`delete from core.zwei_faktor_codes where user_id = ${id}`;
       return tx`delete from core.zwei_faktor where user_id = ${id} returning 1`;
     }, { action: 'ZWEI_FAKTOR_ZURUECKSETZEN', reason: 'durch Administrator' });

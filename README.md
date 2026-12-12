@@ -47,6 +47,7 @@ Verwaltung und Grundlagen im Einzelnen:
 - [E-Mail-Versand (n8n)](docs/portal/e-mail-versand-n8n.md)
 - [API-Schlüssel für Fremdsysteme](docs/portal/api-schluessel-fuer-fremdsysteme.md)
 - [Sicherheit](docs/portal/sicherheit.md)
+- [Notfallhandbuch und Hauptadministrator](docs/portal/notfallhandbuch.md)
 
 ## Installation
 
