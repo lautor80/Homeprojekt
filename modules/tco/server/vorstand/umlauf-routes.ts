@@ -9,7 +9,7 @@ import { datum, meinMitglied, nr, person, pId, wer } from './routen-basis.js';
 import { personenLesen } from './schritte.js';
 import type { Ich } from './signatur.js';
 import {
-  berechtigteLesen, naechsteSitzung, umlaeufeLesen, umlaeufeUebertragen, umlaufAbstimmen, umlaufAnlegen, umlaufCfgLesen, umlaufLesen, umlaufZaehler,
+  berechtigteLesen, naechsteSitzung, umlaeufeLesen, gvUmlaufStand, umlaeufeFuerGv, umlaeufeUebertragen, umlaufAbstimmen, umlaufAnlegen, umlaufCfgLesen, umlaufLesen, umlaufZaehler,
   umlaufZurueckziehen,
 } from './umlauf.js';
 import { benachrichtigen, nachAbschluss, stimmlisteAblegen, stimmlistePdf } from './umlauf-versand.js';
@@ -139,6 +139,9 @@ export async function umlaufRoutes(app: FastifyInstance) {
   /** Sitzung: wie viele Umläufe warten auf den Übertrag – und ob diese Sitzung die nächste ist */
   app.get('/vorstand/sitzungen/:id/umlauf', lesen, async (req) => {
     const { id } = pId.parse(req.params);
+    // ordentliche GV: Liste der angenommenen Umlaufbeschlüsse seit der letzten GV
+    const gv = await gvUmlaufStand(DB, id);
+    if (gv) return { gv: { anzahl: gv.anzahl, aktuell: gv.aktuell, vorhanden: gv.top_id != null, von: gv.zeitraum.von, bis: gv.zeitraum.bis }, ausstehend: 0, naechste: false, uebertragen: [] };
     const z0 = await umlaufZaehler(DB, null);
     return { ausstehend: z0.uebertrag, naechste: (await naechsteSitzung(DB, heute())) === id,
       uebertragen: (await DB`select id, titel, status, nr_jahr, nr_lfd from tco.vs_umlauf where sitzung_id = ${id} order by id`).map((r) => ({ id: Number(r.id), titel: r.titel as string, status: r.status as string })) };
@@ -147,6 +150,10 @@ export async function umlaufRoutes(app: FastifyInstance) {
   /** abgeschlossene Umläufe in das Protokoll dieser Sitzung übernehmen */
   app.post('/vorstand/sitzungen/:id/umlauf', pflege, async (req) => {
     const { id } = pId.parse(req.params);
+    if (await gvUmlaufStand(DB, id)) {
+      const n = await change(req, (tx) => umlaeufeFuerGv(tx, id, wer(req)), { action: 'VS_SITZUNG', reason: 'Liste der Umlaufbeschlüsse erneuert' });
+      return { text: `Liste im Punkt „Umlaufbeschlüsse des Vorstands seit der letzten Generalversammlung“ erneuert (${n === 1 ? 'ein Beschluss' : `${n} Beschlüsse`}).` };
+    }
     const n = await change(req, (tx) => umlaeufeUebertragen(tx, id, wer(req)), { action: 'VS_SITZUNG', reason: 'Umlaufbeschlüsse übernommen' });
     return { text: n ? `${n} Umlaufbeschl${n === 1 ? 'uss' : 'üsse'} in den Tagesordnungspunkt „Umlaufbeschlüsse seit der letzten Sitzung“ übernommen.` : 'Es gibt keine Umlaufbeschlüsse zu übernehmen.' };
   });

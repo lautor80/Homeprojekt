@@ -251,3 +251,29 @@ test('Übersicht: Liste mit Filter, Zähler; Übertrag beim Anlegen der nächste
   const tops = await sql`select titel from tco.vs_tops where sitzung_id = ${r.body.id} order by pos`;
   assert.ok(tops.some((t) => t.titel === 'Umlaufbeschlüsse seit der letzten Sitzung'), JSON.stringify(tops));
 });
+
+test('Generalversammlung: beim Anlegen Punkt mit den angenommenen Umlaufbeschlüssen seit der letzten GV; Liste erneuern behält eigenen Text', async () => {
+  let r = await admin('POST', `${V}/sitzungen`, { titel: 'Generalversammlung', art: 'GV', datum: addTage(H, 40), vorlage: true });
+  ok(r);
+  const gv = r.body.id as number;
+  const tops = await sql`select id, titel, text from tco.vs_tops where sitzung_id = ${gv} order by pos`;
+  const i = tops.findIndex((t) => t.titel === 'Umlaufbeschlüsse des Vorstands seit der letzten Generalversammlung');
+  assert.ok(i > 0, JSON.stringify(tops.map((t) => t.titel)));
+  assert.match(String(tops[i - 1].titel), /^Bericht des Präsidenten/);
+  assert.match(String(tops[i].text), /\*\*B \d{4}\/002\*\* „Neue Netze“ – beschlossen am/);
+  assert.doesNotMatch(String(tops[i].text), /Kaffeemaschine/, 'nicht angenommene stehen nicht in der Liste');
+  // aktuell → kein Hinweis; eigener Text bleibt beim Erneuern erhalten
+  r = await admin('GET', `${V}/sitzungen/${gv}/umlauf`);
+  ok(r);
+  assert.equal(r.body.gv.aktuell, true);
+  await sql`update tco.vs_tops set text = ${`Der Präsident erläutert.\n\n${String(tops[i].text)}`} where id = ${tops[i].id}`;
+  await sql`update tco.vs_umlauf set titel = 'Neue Netze 2' where titel = 'Neue Netze' and status = 'ANGENOMMEN'`;
+  r = await admin('GET', `${V}/sitzungen/${gv}/umlauf`);
+  assert.equal(r.body.gv.aktuell, false);
+  ok(await admin('POST', `${V}/sitzungen/${gv}/umlauf`));
+  const [t] = await sql`select text from tco.vs_tops where id = ${tops[i].id}`;
+  assert.match(String(t.text), /^Der Präsident erläutert\./);
+  assert.match(String(t.text), /„Neue Netze 2“/);
+  assert.equal((String(t.text).match(/<!-- Umlaufbeschlüsse -->/g) ?? []).length, 1, 'Block nur einmal');
+  await sql`update tco.vs_umlauf set titel = 'Neue Netze' where titel = 'Neue Netze 2'`;
+});

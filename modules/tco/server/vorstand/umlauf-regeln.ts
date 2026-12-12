@@ -128,3 +128,34 @@ export function protokollZeile(u: {
 /** Adresse der Abstimmung (Handy, E-Mail, Push) – die Person kommt aus der Anmeldung, der Link trägt kein Geheimnis */
 export const umlaufPfad = (id: number) => `/tco/umlauf?u=${id}`;
 export const umlaufLink = (portal: string, id: number) => `${portal.replace(/\/+$/, '')}${umlaufPfad(id)}`;
+
+// ---------------------------------------------------------------- Generalversammlung: Liste der Umlaufbeschlüsse
+
+/** Tagesordnungspunkt der GV mit den angenommenen Umlaufbeschlüssen seit der letzten GV (nach dem Bericht des Präsidenten) */
+export const UMLAUF_GV_TOP = 'Umlaufbeschlüsse des Vorstands seit der letzten Generalversammlung';
+export const UMLAUF_GV_ANFANG = '<!-- Umlaufbeschlüsse -->';
+export const UMLAUF_GV_ENDE = '<!-- /Umlaufbeschlüsse -->';
+
+/** Zeitraum: nach der letzten ordentlichen GV bis einschließlich dieser; ohne frühere GV im Portal das Jahr davor */
+export function gvUmlaufZeitraum(datum: string, letzteGv: string | null): { von: string; bis: string } {
+  if (letzteGv && letzteGv < datum) return { von: addTage(letzteGv, 1), bis: datum };
+  return { von: addTage(`${Number(datum.slice(0, 4)) - 1}${datum.slice(4)}`, 1), bis: datum };
+}
+
+/** Block für den Text des GV-Punkts: je angenommenem Umlaufbeschluss eine Zeile, ältester zuerst */
+export function gvUmlaufBlock(z: { von: string; bis: string }, l: { nr: string | null; titel: string; ende: string; sitzung: string | null }[]): string {
+  const kopf = `Angenommene Umlaufbeschlüsse vom ${dat(z.von)} bis ${dat(z.bis)} (zur Kenntnis):`;
+  const zeilen = l.length
+    ? l.map((u) => `- ${u.nr ? `**${u.nr}** ` : ''}„${u.titel}“ – beschlossen am ${dat(u.ende)}${u.sitzung ? `, im Protokoll ${u.sitzung}` : ''}`)
+    : ['- keine Umlaufbeschlüsse in diesem Zeitraum'];
+  return [UMLAUF_GV_ANFANG, kopf, '', ...zeilen, UMLAUF_GV_ENDE].join('\n');
+}
+
+/** Block im Text ersetzen bzw. anhängen – übriger Text des Punkts bleibt */
+export function gvUmlaufEinsetzen(text: string | null | undefined, block: string): string {
+  const t = text ?? '';
+  const a = t.indexOf(UMLAUF_GV_ANFANG);
+  const e = t.indexOf(UMLAUF_GV_ENDE);
+  if (a >= 0 && e > a) return `${t.slice(0, a)}${block}${t.slice(e + UMLAUF_GV_ENDE.length)}`;
+  return t.trim() ? `${t.trimEnd()}\n\n${block}` : block;
+}
