@@ -2,6 +2,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { runden } from '../format.js';
 import type { Db } from '../verein.js';
 import { projektLesen, type Projekt } from '../haushalt/projekte.js';
+import { sitzungNr } from '../vorstand/regeln.js';
 import { zeitenLesen, zeitenSummen, type Zeit, type ZeitSummen } from './zeiten.js';
 import {
   arbeitWert, materialSumme, PlanungFehler, ressourcenSummen, terminieren, type RessourcenSummen, type VorgangEin,
@@ -89,10 +90,29 @@ export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
   };
 }
 
-export interface ProjektSicht { projekt: Projekt; planung: Planung }
+/** Thema im Vorstand, das dieses Projekt bedient (Issue 692) – mit Tagesordnungspunkt, falls eingeplant oder besprochen */
+export interface VorstandThema {
+  id: number; titel: string; abgeschlossen: boolean;
+  top: { id: number; sitzung_id: number; sitzung_nr: string; datum: string; status: string } | null;
+}
+export interface ProjektSicht { projekt: Projekt; planung: Planung; vorstand: VorstandThema[] }
 export async function projektSicht(db: Db, id: number): Promise<ProjektSicht> {
   const projekt = await projektLesen(db, id);
-  return { projekt, planung: await planungLesen(db, projekt) };
+  return { projekt, planung: await planungLesen(db, projekt), vorstand: await vorstandThemen(db, id) };
+}
+
+export async function vorstandThemen(db: Db, projektId: number): Promise<VorstandThema[]> {
+  const r = await db`
+    select th.id, th.titel, th.abgeschlossen_am, t.id as top_id, t.status as top_status, s.id as s_id, s.jahr, s.lfd, s.reihe,
+           coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum)::text as datum
+      from tco.vs_themen th left join tco.vs_tops t on t.id = th.top_id left join tco.vs_sitzungen s on s.id = t.sitzung_id
+      left join tco.kal_events e on e.id = s.event_id
+     where th.projekt_id = ${projektId} and th.zusammengefuehrt_in is null
+     order by coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) desc nulls first, th.id desc`;
+  return r.map((x) => ({
+    id: Number(x.id), titel: x.titel as string, abgeschlossen: !!x.abgeschlossen_am,
+    top: x.top_id ? { id: Number(x.top_id), sitzung_id: Number(x.s_id), sitzung_nr: sitzungNr(Number(x.jahr), Number(x.lfd), x.reihe as string), datum: x.datum as string, status: x.top_status as string } : null,
+  }));
 }
 
 /** Kennzahlen der Planung je Projekt für die Übersicht (ein Lesen für alle) */

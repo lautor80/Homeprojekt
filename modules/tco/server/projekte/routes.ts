@@ -12,6 +12,10 @@ import { betragOpt, projektSchema } from '../haushalt/routes.js';
 import { materialUebernehmen, mitgliederLesen, planungKennzahlen, planungSichern, projektSicht } from './logik.js';
 import { meinMitglied, meldbareProjekte, zeitEntscheiden, zeitErfassen, zeitLoeschen, zeitMelden, zeitenLesen, zeitZurueckziehen } from './zeiten.js';
 import { antragAblegen, antragPdf } from './pdf.js';
+import { projektLesen } from '../haushalt/projekte.js';
+import { P_VS } from '../vorstand/logik.js';
+import { themaAnlegen } from '../vorstand/themen.js';
+import { addTage, heute } from '../format.js';
 
 /**
  * Berechtigungsobjekte der App „Projekte“ (Projekte des Haushaltsplans mit Termin- und Ressourcenplanung):
@@ -77,6 +81,22 @@ export async function projekteRoutes(app: FastifyInstance) {
   });
 
   app.get('/projekte/:id', lesen, async (req) => projektSicht(DB, pId.parse(req.params).id));
+
+  /**
+   * „Im Vorstand besprechen“ (Issue 692): legt ein Thema im Themenparkplatz mit diesem Projekt an (Besprechung in den
+   * nächsten 30 Tagen, Einreicher = wer klickt). Braucht zusätzlich das Recht, Vorstandssitzungen anzusehen.
+   */
+  app.post('/projekte/:id/vorstand', lesen, async (req) => {
+    if (!can(req, P_VS.display)) throw new BusinessError('Für den Themenparkplatz fehlt die Berechtigung (Vorstandssitzungen ansehen).', 403);
+    const { id } = pId.parse(req.params);
+    const b = z.object({ titel: z.string().trim().max(200).nullish() }).parse(req.body ?? {});
+    const p = await projektLesen(DB, id);
+    const h = heute();
+    const themaId = await change(req, (tx) => themaAnlegen(tx, {
+      titel: b?.titel || p.bezeichnung, beschreibung: p.beschreibung ?? null, prioritaet: 2, von: h, bis: addTage(h, 30), projekt_id: id,
+    }, { name: benutzer(req), userId: req.user?.id ?? null }), { action: 'VS_THEMA' });
+    return { thema_id: themaId, text: 'Thema im Themenparkplatz angelegt.' };
+  });
 
   // ---------------------------------------------------------------- Stammdaten, Kosten, Genehmigung (Funktionen des Haushaltsplans)
   app.post('/projekte', planen, async (req) => {

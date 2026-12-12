@@ -41,6 +41,8 @@ const schrittSchema = z.object({
   titel: z.string().trim().min(1, 'Bitte den Schritt benennen.').max(200), beschreibung: z.string().max(10_000).nullish(),
   faellig: datum.nullish().or(z.literal('').transform(() => null)), adrnr: z.string().max(20).nullish(), extern: z.string().max(120).nullish(),
   benachrichtigen: z.boolean().default(true),
+  /** Projekt (Issue 692): fehlt = vom Thema erben bzw. unverändert, null = ohne */
+  projekt_id: nr.nullish(),
 });
 const anmerkungSchema = z.object({
   text: z.string().max(10_000), sichtbarkeit: z.enum(['INTERN', 'GETEILT']).default('INTERN'), schritt_id: nr.nullish(),

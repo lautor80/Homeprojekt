@@ -26,3 +26,4 @@
 .pj-tab td.mittel ui5-input, .pj-tab td.mittel ui5-select, .pj-tab td.mittel ui5-combobox { min-width: 9rem; width: 100%; }
 .pj-tab td.schmal ui5-input { min-width: 4.5rem; width: 5rem; }
 .pj-tab td.datum ui5-date-picker { width: 9.5rem; }
+.pj-vorstand { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }

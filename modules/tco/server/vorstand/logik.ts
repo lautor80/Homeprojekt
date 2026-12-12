@@ -5,6 +5,7 @@
  * Der Vorstand ist die Mitgliedergruppe aus der Einstellung (tco.vs_cfg) – ohne Einstellung die Gruppe mit dem Namen
  * „Vorstand“ –, samt ihrer Untergruppen. Die Rolle eines Mitglieds ist seine Rolle in der Gruppe, sonst der Name der Untergruppe.
  */
+import { projektAus, type ProjektKurz } from './projekt-typ.js';
 import { folieKurztext, folieNormalisieren, type FolieDaten } from '../praesentation/layouts.js';
 import { katalogTitel } from '../praesentation/titel.js';
 import { BusinessError } from '../../../../server/src/errors.js';
@@ -132,6 +133,8 @@ export interface Top {
   dauer_min: number | null;
   /** aus dem Themenparkplatz (Thema-Id) */
   thema_id: number | null;
+  /** Projekt des Themas (Issue 692) */
+  projekt: ProjektKurz | null;
   /** Kette zusammenhängender Punkte über mehrere Sitzungen und deren Verlauf (frühere und spätere Behandlungen) */
   kette: number; verlauf_vorher: VerlaufPunkt[]; verlauf_nachher: VerlaufPunkt[];
 }
@@ -226,10 +229,12 @@ export async function sitzungLesen(db: Db, id: number): Promise<SitzungDetail> {
     id: Number(t.id), adrnr: (t.adrnr as string) ?? null, name: t.name as string, rolle: (t.rolle as string) ?? null,
     art: t.art as Teilnehmer['art'], status: t.status as Teilnahme, rueckmeldung: (t.rueckmeldung as string) ?? null,
   }));
-  const tops = (await db`select t.id, t.pos, t.titel, t.verantwortlich, t.text, t.status, t.dauer_min, th.id as thema_id, coalesce(t.kette, t.id) as kette
-                           from tco.vs_tops t left join tco.vs_themen th on th.top_id = t.id where t.sitzung_id = ${id} order by t.pos, t.id`)
+  const tops = (await db`select t.id, t.pos, t.titel, t.verantwortlich, t.text, t.status, t.dauer_min, th.id as thema_id, coalesce(t.kette, t.id) as kette,
+                                  pj.id as pj_id, pj.projektnr as pj_nr, pj.bezeichnung as pj_bez, pj.status as pj_status
+                           from tco.vs_tops t left join tco.vs_themen th on th.top_id = t.id left join tco.hh_projekt pj on pj.id = th.projekt_id
+                          where t.sitzung_id = ${id} order by t.pos, t.id`)
     .map((t, i): Top => ({ id: Number(t.id), pos: Number(t.pos), nr: i + 1, titel: t.titel as string, verantwortlich: (t.verantwortlich as string) ?? null,
-      text: (t.text as string) ?? null, status: t.status as Top['status'], dauer_min: t.dauer_min == null ? null : Number(t.dauer_min), eintraege: [] as Eintrag[], thema_id: t.thema_id == null ? null : Number(t.thema_id),
+      text: (t.text as string) ?? null, status: t.status as Top['status'], dauer_min: t.dauer_min == null ? null : Number(t.dauer_min), eintraege: [] as Eintrag[], thema_id: t.thema_id == null ? null : Number(t.thema_id), projekt: projektAus(t),
       kette: Number(t.kette), verlauf_vorher: [], verlauf_nachher: [] }));
   const verlauf = await verlaufLesen(db, tops.map((t) => t.kette));
   for (const t of tops) {

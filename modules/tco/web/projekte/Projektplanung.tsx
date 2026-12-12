@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer, Text,
+  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Link, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer, Text,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -17,6 +17,8 @@ import { Gantt, type GanttVorgang } from './Gantt';
 import '../haushalt/haushalt.css';
 import './projekte.css';
 import { heute } from '@core/datum';
+import { useCan } from '@core/session';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 /**
  * App „Projekte“: die Projekte des Haushaltsplans mit allem, was zur Umsetzung gehört. Die Kostenplanung (Positionen,
@@ -40,7 +42,9 @@ export interface Zeit { id: number; projekt_id: number; projekt: string; vorgang
 interface Ist { stunden: number; wert: number; gemeldet: number; personen: { name: string; adrnr: string | null; geplant: number; gemeldet: number; bestaetigt: number; offen: number }[] }
 export const ZEIT_STATE: Record<ZeitStatus, 'Critical' | 'Positive' | 'Negative'> = { GEMELDET: 'Critical', BESTAETIGT: 'Positive', ABGELEHNT: 'Negative' };
 interface Planung { stundensatz: number; offen_fuer_alle: boolean; zeiten: Zeit[]; ist: Ist; vorgaenge: Vorgang[]; arbeit: Arbeit[]; material: Material[]; termin: Termin; summen: Summen; paperless: { id: number; am: string } | null }
-interface Sicht { projekt: Projekt; planung: Planung }
+/** Themen im Vorstand, die das Projekt bedienen (Issue 692) */
+interface VorstandThema { id: number; titel: string; abgeschlossen: boolean; top: { id: number; sitzung_id: number; sitzung_nr: string; datum: string; status: string } | null }
+interface Sicht { projekt: Projekt; planung: Planung; vorstand: VorstandThema[] }
 type Zeile = Projekt & { termin: Termin; summen: Summen; vorgaenge: number; ist: { stunden: number; gemeldet: number; wert: number } };
 interface Liste extends Omit<ProjektListe, 'projekte'> {
   projekte: Zeile[]; pflege: boolean; konten: { konto: string; name: string; art: 'E' | 'A' }[]; mitglieder: { adrnr: string; name: string }[]; paperless: boolean; jahr: number;
@@ -87,13 +91,33 @@ export function Projektplanung() {
 
   const laden = useCallback(() => api.get<Liste>(PJ).then(setL).catch((x) => setError((x as Error).message)), []);
   useEffect(() => { laden(); }, [laden]);
+  const can = useCan();
+  const navigate = useNavigate();
+  // Absprung aus dem Vorstand (Issue 692): /tco/projekte?id=<projekt>
+  const [params] = useSearchParams();
+  useEffect(() => {
+    const id = Number(params.get('id'));
+    if (id) api.get<Sicht>(`${PJ}/${id}`).then((x) => { setS(x); setE(entwurfAus(x.planung)); }).catch((x) => setError((x as Error).message));
+  }, [params]);
   const zeigen = (x: Sicht) => { setS(x); setE(entwurfAus(x.planung)); };
   const oeffnen = (id: number) => { setError(null); api.get<Sicht>(`${PJ}/${id}`).then((x) => { zeigen(x); setTab('uebersicht'); }).catch((x) => setError((x as Error).message)); };
   const zurueck = () => { setS(null); setE(null); setError(null); laden(); };
 
   const pflege = !!l?.pflege;
   const p = s?.projekt ?? null, pl = s?.planung ?? null;
+  const vorstand = s?.vorstand ?? [];
   const aenderbar = pflege && !!p && p.status !== 'ABGESCHLOSSEN';
+
+  /** Thema im Themenparkplatz mit diesem Projekt anlegen (Issue 692) */
+  async function imVorstand() {
+    if (!p) return;
+    setBusy(true); setError(null);
+    try {
+      const r = await api.post<{ thema_id: number; text: string }>(`${PJ}/${p.id}/vorstand`, {});
+      toast(r.text);
+      zeigen(await api.get<Sicht>(`${PJ}/${p.id}`));
+    } catch (x) { setError((x as Error).message); } finally { setBusy(false); }
+  }
 
   /** Entwurf übernehmen und sofort sichern – der Server rechnet Termine und Summen neu */
   async function sichern(neu: Entwurf) {
@@ -214,6 +238,22 @@ export function Projektplanung() {
           {p.beschreibung && <Text style={{ display: 'block', marginTop: '0.75rem', whiteSpace: 'pre-line' }}>{p.beschreibung}</Text>}
         </Section>
         <Section title="Terminplan" count={pl.vorgaenge.length}>{gantt}</Section>
+        <Section title="Im Vorstand" count={vorstand.length}
+                 actions={can('tco.vorstand:display') && p.status !== 'ABGESCHLOSSEN'
+                   ? <Button design="Transparent" icon="add" disabled={busy} onClick={() => imVorstand()}>Im Vorstand besprechen</Button> : undefined}>
+          {vorstand.length ? (
+            <ul className="pj-vorstand">
+              {vorstand.map((v) => (
+                <li key={v.id}>
+                  {can('tco.vorstand:display')
+                    ? <Link onClick={() => navigate(v.top ? `/tco/vorstand/${v.top.sitzung_id}` : `/tco/vorstand?tab=themen&thema=${v.id}`)}>{v.titel}</Link>
+                    : <Text>{v.titel}</Text>}
+                  <Text className="portal-muted">{v.top ? ` · ${v.top.sitzung_nr} am ${dat(v.top.datum)}` : v.abgeschlossen ? ' · abgeschlossen' : ' · im Themenparkplatz'}</Text>
+                </li>
+              ))}
+            </ul>
+          ) : <Empty>Noch in keiner Vorstandssitzung. „Im Vorstand besprechen“ legt ein Thema im Themenparkplatz an; im Tagesordnungspunkt lässt sich das Projekt auch direkt eintragen.</Empty>}
+        </Section>
       </Tab>
 
       <Tab data-key="kosten" text="Kosten und Finanzierung" icon="money-bills" additionalText={String(p.positionen.length)} selected={tab === 'kosten'}>

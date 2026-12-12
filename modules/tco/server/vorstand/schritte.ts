@@ -27,6 +27,8 @@ import {
 import { heute as tagHeute } from '../../../../server/src/datum.js';
 import { checklisteAnlegen, schrittAnlegen as clSchrittAnlegen } from '../checklisten/logik.js';
 
+import { projektAus, type ProjektKurz } from './projekt-typ.js';
+
 export interface SchrittAnlage { id: number; dateiname: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; paperless_id: number | null; ablage_fehler: string | null }
 export interface Schritt {
   id: number; thema_id: number; thema_titel: string; pos: number; titel: string; beschreibung: string | null;
@@ -36,6 +38,8 @@ export interface Schritt {
   sitzung: { id: number; nr: string } | null; beschluss: string | null; vorlage_id: number | null;
   anlagen: SchrittAnlage[];
   benachrichtigt_am: string | null;
+  /** Projekt (Issue 692): beim Anlegen vom Thema geerbt, änderbar */
+  projekt: ProjektKurz | null;
   /** nur für die Pflege: persönlicher Link, gültig bis, WhatsApp-Link mit Text, E-Mail-Adresse vorhanden */
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;
   /** Antworten zum Schritt (ohne Systemeinträge) und davon neu seit dem letzten Öffnen durch den Leser (mitZaehlern) */
@@ -46,6 +50,8 @@ export interface SchrittEingabe {
   titel: string; beschreibung?: string | null; faellig?: string | null;
   /** Mitglied (Vorstand oder Helfer) – oder extern mit Name */
   adrnr?: string | null; extern?: string | null;
+  /** Projekt: undefined = vom Thema erben (anlegen) bzw. unverändert (ändern), null = ohne */
+  projekt_id?: number | null;
 }
 
 const leer = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
@@ -108,10 +114,12 @@ async function verantwortlicher(tx: Db, e: SchrittEingabe): Promise<{ art: Schri
 
 const SCHRITT_SQL = (db: Db) => db`
   s.*, th.titel as thema_titel, vs.jahr as s_jahr, vs.lfd as s_lfd, vs.reihe as s_reihe, e.nr_jahr, e.nr_lfd,
-  exists (select 1 from tco.mitglied_benutzer mb where mb.adrnr = s.adrnr) as login`;
+  exists (select 1 from tco.mitglied_benutzer mb where mb.adrnr = s.adrnr) as login,
+  pj.id as pj_id, pj.projektnr as pj_nr, pj.bezeichnung as pj_bez, pj.status as pj_status`;
 const SCHRITT_FROM = (db: Db) => db`
   tco.vs_schritte s join tco.vs_themen th on th.id = s.thema_id
-  left join tco.vs_sitzungen vs on vs.id = s.sitzung_id left join tco.vs_eintraege e on e.id = s.eintrag_id`;
+  left join tco.vs_sitzungen vs on vs.id = s.sitzung_id left join tco.vs_eintraege e on e.id = s.eintrag_id
+  left join tco.hh_projekt pj on pj.id = s.projekt_id`;
 
 function schrittAus(r: Record<string, unknown>, stichtag: string, anlagen: SchrittAnlage[]): Schritt {
   const status = r.status as SchrittStatus;
@@ -123,7 +131,7 @@ function schrittAus(r: Record<string, unknown>, stichtag: string, anlagen: Schri
     status_text: STATUS_TEXT[status], frist: schrittFrist({ status, faellig }, stichtag), erledigt_am: zeit(r.erledigt_am), erledigt_von: (r.erledigt_von as string) ?? null,
     sitzung: r.sitzung_id ? { id: Number(r.sitzung_id), nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd), r.s_reihe as string) } : null,
     beschluss: r.nr_jahr ? `${r.nr_jahr}/${String(r.nr_lfd).padStart(2, '0')}` : null, vorlage_id: r.vorlage_id == null ? null : Number(r.vorlage_id),
-    anlagen, benachrichtigt_am: zeit(r.benachrichtigt_am),
+    anlagen, benachrichtigt_am: zeit(r.benachrichtigt_am), projekt: projektAus(r),
   };
 }
 
@@ -255,6 +263,18 @@ export async function darfSchritte(db: Db, themaId: number, z: Zugriff): Promise
 
 // ---------------------------------------------------------------- ändern
 
+/** Projekt einer neuen bzw. geänderten Aufgabe: angegeben (geprüft) oder das des Themas */
+async function projektFuerSchritt(tx: Db, themaId: number, projektId: number | null | undefined): Promise<number | null> {
+  if (projektId === undefined) {
+    const [t] = await tx`select projekt_id from tco.vs_themen where id = ${themaId}`;
+    return t?.projekt_id == null ? null : Number(t.projekt_id);
+  }
+  if (projektId === null) return null;
+  const [p] = await tx`select 1 from tco.hh_projekt where id = ${projektId}`;
+  if (!p) throw new BusinessError('Das Projekt gibt es nicht (mehr).', 404);
+  return projektId;
+}
+
 function terminPruefen(faellig: string | null | undefined) {
   if (faellig && !/^\d{4}-\d{2}-\d{2}$/.test(faellig)) throw new BusinessError('Termin im Format JJJJ-MM-TT.');
 }
@@ -269,12 +289,13 @@ export async function schrittAnlegen(tx: Db, themaId: number, e: SchrittEingabe,
   if (Number(n.n) >= SCHRITTE_MAX) throw new BusinessError(`Höchstens ${SCHRITTE_MAX} Schritte je Thema.`);
   const v = await verantwortlicher(tx, e);
   const token = v.adrnr ? neuerToken() : null;
+  const projekt = await projektFuerSchritt(tx, themaId, e.projekt_id);
   const [r] = await tx`
     insert into tco.vs_schritte (thema_id, pos, titel, beschreibung, art, adrnr, verantwortlich, betreuer, betreuer_user, faellig,
-                                 sitzung_id, eintrag_id, vorlage_id, token, token_bis, erstellt_von, geaendert_von)
+                                 sitzung_id, eintrag_id, vorlage_id, token, token_bis, projekt_id, erstellt_von, geaendert_von)
     values (${themaId}, ${Number(n.pos) + 1}, ${titel.slice(0, 200)}, ${leer(e.beschreibung)}, ${v.art}, ${v.adrnr}, ${v.name}, ${z.name}, ${z.userId},
             ${e.faellig || null}, ${o.sitzung_id ?? null}, ${o.eintrag_id ?? null}, ${o.vorlage_id ?? null},
-            ${token}, ${token ? linkBis(e.faellig || null, heute) : null}, ${z.name}, ${z.name})
+            ${token}, ${token ? linkBis(e.faellig || null, heute) : null}, ${projekt}, ${z.name}, ${z.name})
     returning id`;
   const id = Number(r.id);
   // zum Thema (nicht zum Schritt): ein frisch angelegter Schritt lässt sich so noch löschen – auch das steht dann im Verlauf
@@ -300,6 +321,7 @@ export async function schrittAendern(tx: Db, id: number, e: SchrittEingabe, z: Z
                                       betreuer = ${wechsel ? z.name : alt.betreuer}, betreuer_user = ${wechsel ? z.userId : alt.betreuer_user},
                                       geaendert_am = now(), geaendert_von = ${z.name}
             where id = ${id}`;
+  if (e.projekt_id !== undefined) await tx`update tco.vs_schritte set projekt_id = ${await projektFuerSchritt(tx, Number(alt.thema_id), e.projekt_id)} where id = ${id}`;
   const text = aenderungText(titel, { titel: alt.titel, verantwortlich: alt.verantwortlich, faellig: alt.faellig ?? null, status: alt.status },
     { titel, verantwortlich: v.name, faellig, status: alt.status });
   if (text) await systemEintrag(tx, Number(alt.thema_id), text, z, { schritt_id: id, sichtbarkeit: 'GETEILT' });
