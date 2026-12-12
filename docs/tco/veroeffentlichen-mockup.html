@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beiträge veröffentlichen – Mockup</title>
+<style>
+/* Mockup im Fiori-Stil des Portals: Seitentitel, Reiter, Karten. Bilder sind Platzhalter (Farbflächen). */
+:root {
+  --bg: #f5f6f7; --surface: #fff; --surface-2: #f2f4f6; --text: #1d2d3e; --label: #556b82; --border: #d5dadd;
+  --brand: #0070f2; --brand-ink: #fff; --tco: #e8781f;
+  --positive: #256f3a; --positive-bg: #ebf5ec; --critical: #b44f00; --critical-bg: #fff3e0;
+  --negative: #aa0808; --negative-bg: #ffeaea; --info: #0064d9; --info-bg: #e8f1fd;
+  --font: "72", Arial, Helvetica, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.45; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px 48px; }
+.shell { background: #fff; border-bottom: 1px solid var(--border); }
+.shell .wrap { display: flex; gap: 12px; align-items: center; padding-block: 10px; }
+.logo { width: 28px; height: 28px; border-radius: 50%; background: var(--tco); }
+.shell span { color: var(--label); }
+.kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 20px 0 12px; }
+h1 { font-size: 24px; margin: 0; } h2 { font-size: 17px; margin: 0 0 10px; } h3 { font-size: 14px; margin: 14px 0 6px; }
+.unter { color: var(--label); }
+.reiter { display: flex; gap: 4px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.reiter button { border: 0; background: none; padding: 10px 14px; font: inherit; color: var(--label); border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; }
+.reiter button.an { color: var(--brand); border-bottom-color: var(--brand); font-weight: 700; }
+.seite { display: none; padding-top: 16px; } .seite.an { display: block; }
+.karte { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.raster { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+@media (max-width: 900px) { .raster { grid-template-columns: 1fr; } }
+.knopf { border: 1px solid var(--brand); background: #fff; color: var(--brand); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+.knopf.haupt { background: var(--brand); color: var(--brand-ink); }
+.knopf.neg { border-color: var(--negative); color: var(--negative); }
+.reihe { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--label); font-weight: 400; font-size: 13px; }
+.status { display: inline-block; border-radius: 10px; padding: 1px 8px; font-size: 12px; white-space: nowrap; }
+.s-ok { background: var(--positive-bg); color: var(--positive); } .s-warn { background: var(--critical-bg); color: var(--critical); }
+.s-neg { background: var(--negative-bg); color: var(--negative); } .s-info { background: var(--info-bg); color: var(--info); }
+.s-grau { background: var(--surface-2); color: var(--label); }
+.kanal { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 5px; color: #fff; font-size: 11px; font-weight: 700; margin-right: 2px; }
+.k-wp { background: #21759b; } .k-fb { background: #1877f2; } .k-ig { background: linear-gradient(45deg, #f09433, #dc2743, #bc1888); }
+.k-aus { opacity: .25; }
+label { display: block; color: var(--label); font-size: 13px; margin: 10px 0 4px; }
+input[type=text], textarea, select { width: 100%; font: inherit; border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; background: #fff; }
+textarea { min-height: 110px; resize: vertical; }
+.werkzeug { display: flex; gap: 4px; border: 1px solid var(--border); border-bottom: 0; border-radius: 6px 6px 0 0; padding: 4px; background: var(--surface-2); }
+.werkzeug span { padding: 2px 8px; border-radius: 4px; color: var(--label); }
+.werkzeug + textarea { border-radius: 0 0 6px 6px; }
+.bilder { display: flex; gap: 8px; flex-wrap: wrap; }
+.bild { width: 120px; height: 90px; border-radius: 8px; position: relative; overflow: hidden; border: 1px solid var(--border); }
+.bild small { position: absolute; left: 4px; bottom: 4px; background: rgba(0,0,0,.6); color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+.b1 { background: linear-gradient(160deg, #c96a2c 0 55%, #3d7d3a 55%); } .b2 { background: linear-gradient(200deg, #2f6db3, #9cc3e6); }
+.b3 { background: linear-gradient(120deg, #c96a2c, #e7b27a); }
+.plus { display: flex; align-items: center; justify-content: center; color: var(--brand); border-style: dashed; background: #fff; }
+.kanalblock { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+.kanalblock .titel { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.zaehler { color: var(--label); font-size: 12px; text-align: right; }
+.hinweis { border-radius: 8px; padding: 8px 10px; margin: 10px 0; }
+.h-warn { background: var(--critical-bg); color: var(--critical); } .h-neg { background: var(--negative-bg); color: var(--negative); }
+.h-info { background: var(--info-bg); color: var(--info); } .h-ok { background: var(--positive-bg); color: var(--positive); }
+.vorschau-reiter { display: flex; gap: 6px; margin-bottom: 10px; }
+.vorschau-reiter button { border: 1px solid var(--border); background: #fff; border-radius: 16px; padding: 4px 12px; font: inherit; cursor: pointer; }
+.vorschau-reiter button.an { border-color: var(--brand); color: var(--brand); font-weight: 700; }
+.vs { display: none; } .vs.an { display: block; }
+.wp { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.wp .wpkopf { background: #fff; border-bottom: 3px solid var(--tco); padding: 8px 12px; font-weight: 700; color: var(--tco); }
+.wp .wpbild { height: 150px; } .wp .wptext { padding: 10px 12px; } .wp .wptext h4 { margin: 0 0 4px; font-size: 17px; }
+.fb, .ig { border: 1px solid var(--border); border-radius: 8px; max-width: 360px; background: #fff; }
+.fb .kopfz, .ig .kopfz { display: flex; gap: 8px; align-items: center; padding: 8px 10px; }
+.fb .kopfz .logo, .ig .kopfz .logo { width: 30px; height: 30px; }
+.fb .text { padding: 0 10px 8px; } .fb .fbbild { height: 190px; }
+.ig .igbild { aspect-ratio: 4 / 5; position: relative; } .ig .igbild .rahmen { position: absolute; inset: 0; border: 2px dashed rgba(255,255,255,.8); }
+.ig .text { padding: 8px 10px; font-size: 13px; }
+.punkte { display: flex; gap: 4px; justify-content: center; padding: 6px; } .punkte i { width: 6px; height: 6px; border-radius: 50%; background: #c4c4c4; } .punkte i:first-child { background: var(--brand); }
+.person { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.ablauf { display: flex; gap: 0; flex-wrap: wrap; margin: 6px 0 4px; }
+.ablauf div { padding: 6px 14px 6px 20px; background: var(--surface-2); color: var(--label); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%); margin-right: -6px; font-size: 13px; }
+.ablauf div.fertig { background: var(--positive-bg); color: var(--positive); } .ablauf div.jetzt { background: var(--brand); color: #fff; font-weight: 700; }
+.handy-reihe { display: flex; gap: 24px; flex-wrap: wrap; }
+.handy { width: 340px; border: 10px solid #1d2d3e; border-radius: 32px; background: var(--bg); overflow: hidden; }
+.handy .hkopf { background: #fff; padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 700; display: flex; justify-content: space-between; }
+.handy .hinhalt { padding: 10px; min-height: 560px; }
+.handy .karte { padding: 12px; border-radius: 10px; margin-bottom: 10px; }
+.handy .unten { position: sticky; bottom: 0; background: #fff; border-top: 1px solid var(--border); padding: 10px; display: flex; gap: 8px; }
+.handy .unten .knopf { flex: 1; padding: 10px; }
+.gross { font-size: 22px; font-weight: 700; }
+.kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kachel { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+.kachel .unter { font-size: 13px; }
+code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="shell"><div class="wrap"><div class="logo"></div><b>TC Oberthal</b><span>Kommunikation → Beiträge</span></div></div>
+<div class="wrap">
+  <div class="kopf">
+    <div><h1>Beiträge</h1><div class="unter">Einmal schreiben, freigeben, auf Homepage, Facebook und Instagram veröffentlichen</div></div>
+    <div class="reihe"><button class="knopf">Aus Termin</button><button class="knopf">Aus Spielergebnis</button><button class="knopf haupt">Neuer Beitrag</button></div>
+  </div>
+  <nav class="reiter" id="reiter">
+    <button data-s="liste" class="an">1 Übersicht</button>
+    <button data-s="beitrag">2 Beitrag bearbeiten</button>
+    <button data-s="bildrechte">3 Bildrechte</button>
+    <button data-s="freigabe">4 Freigabe</button>
+    <button data-s="anbindung">5 Schnittstellen</button>
+    <button data-s="handy">6 Handy</button>
+  </nav>
+
+  <!-- 1 Übersicht -->
+  <section class="seite an" id="liste">
+    <div class="kacheln">
+      <div class="kachel"><div class="gross">2</div><div class="unter">warten auf Freigabe</div></div>
+      <div class="kachel"><div class="gross">1</div><div class="unter">geplant</div></div>
+      <div class="kachel"><div class="gross">14</div><div class="unter">veröffentlicht 2026</div></div>
+      <div class="kachel"><div class="gross" style="color:var(--negative)">1</div><div class="unter">Fehler bei einem Kanal</div></div>
+    </div>
+    <div class="karte">
+      <div class="reihe" style="justify-content:space-between"><h2>Alle Beiträge</h2><div class="reihe"><input type="text" placeholder="Suchen" style="width:200px"><select style="width:160px"><option>Alle Status</option></select></div></div>
+      <table>
+        <thead><tr><th>Beitrag</th><th>Kanäle</th><th>Status</th><th>Termin</th><th>Verfasst von</th></tr></thead>
+        <tbody>
+          <tr><td><b>Weihnachtsfeier 2026 – Rückblick</b><br><span class="unter">3 Bilder · 2 Personen erkennbar</span></td>
+            <td><span class="kanal k-wp">W</span><span class="kanal k-fb">f</span><span class="kanal k-ig">IG</span></td>
+            <td><span class="status s-warn">zur Freigabe</span></td><td>–</td><td>Anna Becker</td></tr>
+          <tr><td><b>Herren 40 gewinnen 5:4 gegen TC Neunkirchen</b><br><span class="unter">aus Spielbericht · 1 Bild</span></td>
+            <td><span class="kanal k-wp">W</span><span class="kanal k-fb">f</span><span class="kanal k-ig k-aus">IG</span></td>
+            <td><span class="status s-warn">zur Freigabe</span></td><td>–</td><td>Mark Weber</td></tr>
+          <tr><td><b>Hallenturnier im Januar – jetzt anmelden</b><br><span class="unter">aus Termin 17.01.2027 · Link zur Anmeldung</span></td>
+            <td><span class="kanal k-wp">W</span><span class="kanal k-fb">f</span><span class="kanal k-ig">IG</span></td>
+            <td><span class="status s-info">geplant</span></td><td>15.12.2026, 18:00</td><td>Torsten Laub</td></tr>
+          <tr><td><b>Schnuppertraining für Kinder</b><br><span class="unter">1 Bild · keine Personen</span></td>
+            <td><span class="kanal k-wp">W</span><span class="kanal k-fb">f</span><span class="kanal k-ig">IG</span></td>
+            <td><span class="status s-ok">veröffentlicht</span> <span class="status s-neg">Instagram: Bildformat</span></td><td>05.12.2026</td><td>Anna Becker</td></tr>
+          <tr><td><b>Platzabdeckung über den Winter</b><br><span class="unter">nur Text</span></td>
+            <td><span class="kanal k-wp">W</span><span class="kanal k-fb k-aus">f</span><span class="kanal k-ig k-aus">IG</span></td>
+            <td><span class="status s-grau">Entwurf</span></td><td>–</td><td>Torsten Laub</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 2 Beitrag bearbeiten -->
+  <section class="seite" id="beitrag">
+    <div class="ablauf"><div class="fertig">Entwurf</div><div class="jetzt">Kanäle &amp; Texte</div><div>Bildrechte</div><div>zur Freigabe</div><div>freigegeben</div><div>veröffentlicht</div></div>
+    <div class="raster">
+      <div>
+        <div class="karte">
+          <h2>Inhalt</h2>
+          <label>Titel</label><input type="text" value="Weihnachtsfeier 2026 – Rückblick">
+          <label>Text (wie im Rundschreiben-Editor)</label>
+          <div class="werkzeug"><span><b>B</b></span><span><i>I</i></span><span>Liste</span><span>Link</span><span>Bild</span></div>
+          <textarea>Über 80 Mitglieder haben am Samstag im Clubhaus gefeiert. Danke an das Festteam für Glühwein, Waffeln und die Tombola! Der Erlös von 640 € geht an die Jugendabteilung.</textarea>
+          <label>Bilder (Reihenfolge = Karussell, Bild 1 = Beitragsbild)</label>
+          <div class="bilder">
+            <div class="bild b1"><small>1 · 2 Personen</small></div>
+            <div class="bild b2"><small>2 · keine</small></div>
+            <div class="bild b3"><small>3 · keine</small></div>
+            <div class="bild plus">+ Bild</div>
+          </div>
+          <div class="hinweis h-info">Beim Hochladen werden Ort (GPS) und Kameradaten entfernt und das Bild auf 2048 px verkleinert.</div>
+          <label>Link (optional)</label><input type="text" value="https://tc-oberthal.de/jugend">
+        </div>
+        <div class="karte">
+          <h2>Kanäle</h2>
+          <div class="kanalblock">
+            <div class="titel"><label style="margin:0;color:var(--text)"><input type="checkbox" checked> <span class="kanal k-wp">W</span> Homepage (WordPress)</label><span class="status s-ok">verbunden</span></div>
+            <label>Kategorie</label><select><option>Vereinsleben</option><option>Sport</option><option>Jugend</option></select>
+            <label><input type="checkbox"> erst als Entwurf in WordPress anlegen</label>
+          </div>
+          <div class="kanalblock">
+            <div class="titel"><label style="margin:0;color:var(--text)"><input type="checkbox" checked> <span class="kanal k-fb">f</span> Facebook-Seite</label><span class="status s-ok">verbunden</span></div>
+            <label>Text für Facebook (vorbelegt, änderbar)</label>
+            <textarea style="min-height:70px">Was für ein Abend! 🎄 Über 80 Mitglieder bei unserer Weihnachtsfeier – 640 € für die Jugend. Mehr Bilder auf unserer Homepage:</textarea>
+            <div class="zaehler">Link wird angehängt</div>
+          </div>
+          <div class="kanalblock">
+            <div class="titel"><label style="margin:0;color:var(--text)"><input type="checkbox" checked> <span class="kanal k-ig">IG</span> Instagram</label><span class="status s-ok">verbunden</span></div>
+            <label>Bildunterschrift</label>
+            <textarea style="min-height:70px">Was für ein Abend! 🎄 Über 80 Mitglieder bei unserer Weihnachtsfeier. 640 € gehen an unsere Jugend. Link in Bio. #tcoberthal #tennis #weihnachtsfeier</textarea>
+            <div class="zaehler">142 / 2.200 Zeichen · 3 / 30 Hashtags · Links sind auf Instagram nicht anklickbar</div>
+            <label>Zuschnitt</label><select><option>Hochformat 4:5 (empfohlen)</option><option>Quadrat 1:1</option><option>Querformat 1,91:1</option></select>
+          </div>
+          <label>Veröffentlichen</label>
+          <div class="reihe"><label style="margin:0;color:var(--text)"><input type="radio" name="w" checked> sofort nach Freigabe</label><label style="margin:0;color:var(--text)"><input type="radio" name="w"> am</label><input type="text" value="13.12.2026 18:00" style="width:160px"></div>
+        </div>
+        <div class="reihe"><button class="knopf">Sichern</button><button class="knopf haupt">Weiter zu Bildrechte</button></div>
+      </div>
+      <div>
+        <div class="karte" style="position:sticky;top:12px">
+          <h2>Vorschau</h2>
+          <div class="vorschau-reiter" id="vr"><button data-v="v-wp" class="an">Homepage</button><button data-v="v-fb">Facebook</button><button data-v="v-ig">Instagram</button></div>
+          <div class="vs an" id="v-wp"><div class="wp"><div class="wpkopf">TC Oberthal · Vereinsleben</div><div class="wpbild b1"></div><div class="wptext"><h4>Weihnachtsfeier 2026 – Rückblick</h4><div class="unter">12. Dezember 2026</div><p>Über 80 Mitglieder haben am Samstag im Clubhaus gefeiert. Danke an das Festteam für Glühwein, Waffeln und die Tombola! …</p></div></div></div>
+          <div class="vs" id="v-fb"><div class="fb"><div class="kopfz"><div class="logo"></div><div><b>TC Oberthal</b><br><span class="unter" style="font-size:12px">Gerade eben · 🌐</span></div></div><div class="text">Was für ein Abend! 🎄 Über 80 Mitglieder bei unserer Weihnachtsfeier – 640 € für die Jugend. Mehr Bilder auf unserer Homepage: <span style="color:var(--brand)">tc-oberthal.de/…</span></div><div class="fbbild b1"></div><div class="unter" style="padding:8px 10px">👍 Gefällt mir · 💬 Kommentieren · ↗ Teilen</div></div></div>
+          <div class="vs" id="v-ig"><div class="ig"><div class="kopfz"><div class="logo"></div><b>tc_oberthal</b></div><div class="igbild b1"><div class="rahmen"></div></div><div class="punkte"><i></i><i></i><i></i></div><div class="text"><b>tc_oberthal</b> Was für ein Abend! 🎄 Über 80 Mitglieder bei unserer Weihnachtsfeier. 640 € gehen an unsere Jugend. Link in Bio. <span style="color:#00376b">#tcoberthal #tennis #weihnachtsfeier</span></div></div><div class="unter" style="margin-top:6px">Gestrichelt: Zuschnitt 4:5. Bild wird als JPEG übertragen.</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 Bildrechte -->
+  <section class="seite" id="bildrechte">
+    <div class="ablauf"><div class="fertig">Entwurf</div><div class="fertig">Kanäle &amp; Texte</div><div class="jetzt">Bildrechte</div><div>zur Freigabe</div><div>freigegeben</div><div>veröffentlicht</div></div>
+    <div class="raster">
+      <div class="karte">
+        <h2>Bild 1 – erkennbare Personen</h2>
+        <div class="bild b1" style="width:100%;height:220px"></div>
+        <label>Sind auf dem Bild Personen erkennbar?</label>
+        <div class="reihe"><label style="margin:0;color:var(--text)"><input type="radio" name="p" checked> Ja</label><label style="margin:0;color:var(--text)"><input type="radio" name="p"> Nein (z. B. Plätze, Gruppe von hinten)</label></div>
+        <label>Personen aus der Mitgliederliste markieren</label><input type="text" placeholder="Name tippen …">
+        <div class="person"><span><b>Sabine Hoffmann</b> · 47 J.</span><span class="status s-ok">Einwilligung Bild/Name: ja</span></div>
+        <div class="person"><span><b>Lukas Schmitt</b> · 15 J.</span><span class="status s-neg">Einwilligung: nein</span></div>
+        <div class="person"><span><b>Gäste / Externe</b></span><label style="margin:0;color:var(--text)"><input type="checkbox"> Einwilligung liegt mir vor</label></div>
+        <div class="hinweis h-neg"><b>Freigabe nicht möglich:</b> Für Lukas Schmitt (minderjährig) liegt keine Einwilligung zur Verwendung von Bild und Name vor. Bild entfernen, Person unkenntlich machen oder Einwilligung der Eltern im Mitgliedsstamm nachtragen.</div>
+        <div class="reihe"><button class="knopf neg">Bild 1 entfernen</button><button class="knopf">Einwilligung anfragen (E-Mail an Eltern)</button></div>
+      </div>
+      <div>
+        <div class="karte">
+          <h2>Prüfung</h2>
+          <div class="person"><span>Bild 1</span><span class="status s-neg">1 Person ohne Einwilligung</span></div>
+          <div class="person"><span>Bild 2</span><span class="status s-ok">keine Personen</span></div>
+          <div class="person"><span>Bild 3</span><span class="status s-ok">keine Personen</span></div>
+          <div class="person"><span>Namen im Text</span><span class="status s-ok">keine Mitgliedernamen gefunden</span></div>
+          <div class="hinweis h-warn">Kinder unter 18: Vorschlag ohne Nachnamen im Text.</div>
+        </div>
+        <div class="karte">
+          <h2>Woher kommt die Einwilligung?</h2>
+          <p class="unter">Mitgliedsstamm, Feld „Verwendung Bild/Name“ (aus dem Mitgliedsantrag). Ein Widerruf dort zeigt alle veröffentlichten Beiträge mit dieser Person zum Löschen an.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 Freigabe -->
+  <section class="seite" id="freigabe">
+    <div class="ablauf"><div class="fertig">Entwurf</div><div class="fertig">Kanäle &amp; Texte</div><div class="fertig">Bildrechte</div><div class="jetzt">zur Freigabe</div><div>freigegeben</div><div>veröffentlicht</div></div>
+    <div class="raster">
+      <div class="karte">
+        <h2>Herren 40 gewinnen 5:4 gegen TC Neunkirchen</h2>
+        <div class="unter">Eingereicht von Mark Weber am 12.12.2026, 10:12 · aus Spielbericht Nr. 231</div>
+        <div class="hinweis h-ok">Bildrechte geprüft: 1 Bild, keine Personen ohne Einwilligung. Nur Mannschaftsergebnis, keine Einzelergebnisse.</div>
+        <div class="fb" style="max-width:none"><div class="kopfz"><div class="logo"></div><b>TC Oberthal</b></div><div class="text">Starker Auftritt! Unsere Herren 40 gewinnen das Heimspiel gegen den TC Neunkirchen mit 5:4. Nächstes Spiel: 19.01. auswärts.</div><div class="fbbild b2" style="height:150px"></div></div>
+        <label>Kanäle</label>
+        <div><span class="kanal k-wp">W</span> Homepage, Kategorie Sport · <span class="kanal k-fb">f</span> Facebook · <span class="kanal k-ig k-aus">IG</span> Instagram nicht gewählt</div>
+        <label>Kommentar an Mark (bei Zurückgeben Pflicht)</label><textarea style="min-height:60px" placeholder="z. B. Bitte noch den Mannschaftsführer erwähnen"></textarea>
+        <div class="reihe" style="margin-top:10px"><button class="knopf neg">Zurückgeben</button><button class="knopf">Freigeben und planen …</button><button class="knopf haupt">Freigeben und jetzt veröffentlichen</button></div>
+        <div class="hinweis h-info">Vier-Augen-Prinzip: Mark kann seinen eigenen Beitrag nicht freigeben (Einstellung, Standard an).</div>
+      </div>
+      <div class="karte">
+        <h2>Nach dem Veröffentlichen (Beispiel)</h2>
+        <table>
+          <tr><th>Kanal</th><th>Status</th><th></th></tr>
+          <tr><td><span class="kanal k-wp">W</span> Homepage</td><td><span class="status s-ok">veröffentlicht 10:31</span></td><td><a href="#">ansehen</a> · <a href="#">ändern</a></td></tr>
+          <tr><td><span class="kanal k-fb">f</span> Facebook</td><td><span class="status s-ok">veröffentlicht 10:31</span></td><td><a href="#">ansehen</a> · <a href="#">löschen</a></td></tr>
+          <tr><td><span class="kanal k-ig">IG</span> Instagram</td><td><span class="status s-neg">Fehler</span><br><span class="unter">Seitenverhältnis 2:1 nicht erlaubt</span></td><td><a href="#">zuschneiden &amp; erneut</a></td></tr>
+        </table>
+        <div class="hinweis h-warn">Instagram-Beiträge lassen sich über die Schnittstelle nicht bearbeiten, nur löschen.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 Schnittstellen -->
+  <section class="seite" id="anbindung">
+    <div class="unter" style="margin-bottom:10px">Administration → Schnittstellen, neuer Reiter „Homepage &amp; Social Media“ (Geheimnisse maskiert wie beim Paperless-Token)</div>
+    <div class="raster">
+      <div>
+        <div class="karte">
+          <h2><span class="kanal k-wp">W</span> Homepage (WordPress)</h2>
+          <label>Adresse der Homepage</label><input type="text" value="https://tc-oberthal.de">
+          <label>WordPress-Benutzer (Rolle Autor)</label><input type="text" value="portal">
+          <label>Anwendungspasswort</label><input type="text" value="•••• •••• •••• •••• •••• ••••">
+          <div class="reihe" style="margin-top:10px"><button class="knopf">Verbindung testen</button><span class="status s-ok">OK – darf Beiträge anlegen, 3 Kategorien gefunden</span></div>
+        </div>
+        <div class="karte">
+          <h2><span class="kanal k-fb">f</span> Facebook-Seite <span class="kanal k-ig">IG</span> Instagram</h2>
+          <label>Meta-App-ID</label><input type="text" value="1234567890">
+          <label>Seiten- oder Systembenutzer-Token</label><input type="text" value="EAAG••••••••••••••••">
+          <label>Facebook-Seite</label><select><option>TC Oberthal (Seite 1029…)</option></select>
+          <label>Instagram-Konto (mit der Seite verknüpft)</label><select><option>@tc_oberthal (Business)</option></select>
+          <div class="reihe" style="margin-top:10px"><button class="knopf">Verbindung testen</button><span class="status s-ok">Token gültig, läuft nicht ab · Recht CREATE_CONTENT</span></div>
+          <div class="hinweis h-info">Das Portal prüft das Token täglich und meldet sich, wenn es ungültig wird (z. B. Passwortwechsel der verknüpften Person). Empfohlen: Systembenutzer im Meta Business Portfolio des Vereins.</div>
+        </div>
+      </div>
+      <div class="karte">
+        <h2>Einrichtung Meta Schritt für Schritt</h2>
+        <ol>
+          <li>Instagram-Konto auf <b>Professional (Business)</b> umstellen und mit der Facebook-Seite verknüpfen.</li>
+          <li>Auf developers.facebook.com eine App vom Typ <b>Business</b> anlegen.</li>
+          <li>Produkte „Facebook Login for Business“ und „Instagram“ hinzufügen.</li>
+          <li>Rechte: <code>pages_manage_posts</code>, <code>pages_read_engagement</code>, <code>pages_show_list</code>, <code>instagram_basic</code>, <code>instagram_content_publish</code>.</li>
+          <li>Im Business Portfolio einen <b>Systembenutzer</b> anlegen, Seite und Instagram-Konto zuweisen, Token erzeugen.</li>
+          <li>Token hier eintragen, <b>Verbindung testen</b>.</li>
+        </ol>
+        <p class="unter">Nur eigene Konten → Standard Access, keine App-Prüfung durch Meta.</p>
+        <h3>Einstellungen</h3>
+        <label><input type="checkbox" checked> Vier-Augen-Prinzip (wer schreibt, gibt nicht frei)</label>
+        <label><input type="checkbox" checked> Bei Minderjährigen keine Nachnamen vorschlagen</label>
+        <label>Standard-Hashtags Instagram</label><input type="text" value="#tcoberthal #tennis">
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 Handy -->
+  <section class="seite" id="handy">
+    <div class="handy-reihe">
+      <div class="handy">
+        <div class="hkopf"><span>‹ Neuer Beitrag</span><span style="color:var(--brand)">Sichern</span></div>
+        <div class="hinhalt">
+          <div class="karte"><label style="margin-top:0">Titel</label><input type="text" value="Jugend-Clubmeisterschaft"><label>Text</label><textarea style="min-height:80px">Spannende Finals bei bestem Wetter …</textarea></div>
+          <div class="karte"><label style="margin-top:0">Bilder</label><div class="bilder"><div class="bild b3" style="width:90px;height:70px"></div><div class="bild plus" style="width:90px;height:70px">📷 Kamera</div></div></div>
+          <div class="karte"><label style="margin-top:0">Kanäle</label>
+            <label style="color:var(--text)"><input type="checkbox" checked> <span class="kanal k-wp">W</span> Homepage</label>
+            <label style="color:var(--text)"><input type="checkbox" checked> <span class="kanal k-fb">f</span> Facebook</label>
+            <label style="color:var(--text)"><input type="checkbox" checked> <span class="kanal k-ig">IG</span> Instagram</label></div>
+        </div>
+        <div class="unten"><button class="knopf">Vorschau</button><button class="knopf haupt">Zur Freigabe</button></div>
+      </div>
+      <div class="handy">
+        <div class="hkopf"><span>‹ Freigabe</span><span class="status s-warn">2 offen</span></div>
+        <div class="hinhalt">
+          <div class="karte"><b>Weihnachtsfeier 2026 – Rückblick</b><div class="unter">Anna Becker · vor 20 Min.</div><div class="bild b1" style="width:100%;height:160px;margin-top:8px"></div>
+            <div class="hinweis h-neg">1 Person ohne Einwilligung – Freigabe gesperrt</div></div>
+          <div class="karte"><b>Herren 40 gewinnen 5:4</b><div class="unter">Mark Weber · vor 32 Min.</div><div class="hinweis h-ok">Bildrechte geprüft</div>
+            <div class="reihe"><button class="knopf neg" style="flex:1">Zurück</button><button class="knopf haupt" style="flex:1">Freigeben</button></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+document.getElementById('reiter').addEventListener('click', e => {
+  const s = e.target.dataset.s; if (!s) return;
+  document.querySelectorAll('#reiter button').forEach(b => b.classList.toggle('an', b.dataset.s === s));
+  document.querySelectorAll('.seite').forEach(x => x.classList.toggle('an', x.id === s));
+  history.replaceState(null, '', '#' + s);
+});
+document.getElementById('vr').addEventListener('click', e => {
+  const v = e.target.dataset.v; if (!v) return;
+  document.querySelectorAll('#vr button').forEach(b => b.classList.toggle('an', b.dataset.v === v));
+  document.querySelectorAll('.vs').forEach(x => x.classList.toggle('an', x.id === v));
+});
+const start = location.hash.slice(1);
+if (start) document.querySelector(`#reiter button[data-s="${start}"]`)?.click();
+</script>
+</body>
+</html>
