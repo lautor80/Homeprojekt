@@ -7,3 +7,5 @@ dessen Rechten neu. Der angemeldete Benutzer ist mit „(Anmeldung)“ markiert 
 Schranken: Ziel muss aktiv sein, die Rolle haben und keinen offenen Kennwortwechsel; zu einem Administrator (Rolle `ADMIN`) nur, wenn
 die Sitzung von einem Administrator begonnen wurde (`core.sessions.ursprung_user_id`). API: `GET/POST /api/auth/weltenwandler`;
 jeder Wechsel steht im Server-Protokoll.
+
+Zum **Hauptadministrator** wechselt niemand – auch kein anderer Administrator (siehe [Notfallhandbuch](notfallhandbuch.md)).

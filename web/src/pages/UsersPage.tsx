@@ -32,6 +32,8 @@ interface User {
   mustChangePassword: boolean;
   /** Zwei-Faktor-Anmeldung eingerichtet (freiwillig, im Benutzermenü) */
   zweiFaktor: boolean;
+  /** Hauptadministrator: wird nie ersetzt (nicht löschen, sperren, Rolle ADMIN entziehen); Zugang ändert nur er selbst */
+  hauptadmin?: boolean;
   lastLoginAt: string | null;
   roles: string[];
 }
@@ -70,7 +72,9 @@ export function UsersPage() {
   const roles = useLoad(() => (can('core.roles:display') ? api.get<Role[]>('/api/admin/roles') : Promise.resolve([] as Role[])));
   const [edit, setEdit] = useState<Edit | null>(null);
   const sperre = useSperre('USER', edit && !edit.isNew ? edit.username : null, darfAendern, { bezeichnung: `Benutzer ${edit?.username ?? ''}` });
-  const mayEdit = darfAendern && sperre.eigen;
+  // Hauptadministrator: Zugang ändert nur er selbst (der Server prüft das ebenfalls)
+  const fremderHauptadmin = !!edit?.hauptadmin && edit.id !== me.user.id;
+  const mayEdit = darfAendern && sperre.eigen && !fremderHauptadmin;
   const [pwFor, setPwFor] = useState<User | null>(null);
   const [newPw, setNewPw] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -188,6 +192,7 @@ export function UsersPage() {
       Cell: ({ row }: CellInstance) => {
         const u = row.original as User;
         const status = u.active ? <ObjectStatus state="Positive">Aktiv</ObjectStatus> : <ObjectStatus state="Negative">Gesperrt</ObjectStatus>;
+        if (u.hauptadmin) return <div className="portal-row" style={{ flexWrap: 'nowrap' }}>{status}<ObjectStatus state="Information" icon={<Icon name="shield" />}>Hauptadmin</ObjectStatus></div>;
         if (!darfAendern || u.id === me.user.id) return status;
         return (
           // Klick auf den Schalter öffnet nicht den Bearbeiten-Dialog
@@ -315,7 +320,7 @@ export function UsersPage() {
             startContent={!edit?.isNew && edit?.username ? <ChangeHistoryButton objectType="USER" objectKey={edit.username} /> : undefined}
             endContent={
               <>
-                {mayEdit && !edit?.isNew && edit?.id !== me.user.id && (
+                {mayEdit && !edit?.isNew && edit?.id !== me.user.id && !edit?.hauptadmin && (
                   <Button icon="delete" design="Negative" onClick={() => { setError(null); setLoeschen(edit as User); }}>Löschen</Button>
                 )}
                 {mayEdit && !edit?.isNew && (
@@ -334,6 +339,12 @@ export function UsersPage() {
         {edit && (
           <>
             <SperrHinweis s={sperre} />
+            {edit.hauptadmin && (
+              <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '1rem' }}>
+                Hauptadministrator: wird nie ersetzt – nicht löschbar, nicht sperrbar, die Rolle Administrator bleibt.
+                {fremderHauptadmin ? ' Name, E-Mail, Kennwort und Rollen ändert nur der Hauptadministrator selbst.' : ''}
+              </MessageStrip>
+            )}
             {error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '1rem' }}>{error}</MessageStrip>}
             <FormGrid>
               <TextField label="Benutzername" required value={edit.username} readonly={!edit.isNew || !mayEdit}
@@ -352,7 +363,7 @@ export function UsersPage() {
                   )}
                 </>
               ) : (
-                <CheckField label="Aktiv" checked={!!edit.active} readonly={!mayEdit} onChange={(v) => setEdit({ ...edit, active: v })} />
+                <CheckField label="Aktiv" checked={!!edit.active} readonly={!mayEdit || !!edit.hauptadmin} onChange={(v) => setEdit({ ...edit, active: v })} />
               )}
               <FieldBox label="Rollen" wide>
                 <MultiComboBox

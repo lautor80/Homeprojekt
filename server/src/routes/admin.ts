@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { sql, type Tx } from '../db.js';
 import { can, change, hashPassword, requireAuth, validatePassword } from '../auth.js';
@@ -17,10 +17,26 @@ async function assertAdminRemains(tx: Tx) {
   if (n === 0) throw new BusinessError('Es muss mindestens ein aktiver Administrator bestehen bleiben.');
 }
 
-async function setUserRoles(tx: Tx, userId: string, roles: string[]) {
+/**
+ * Hauptadministrator (core.users.hauptadmin, Migration 031): wird nie ersetzt. Löschen, Sperren und das Entziehen der
+ * Rolle ADMIN verhindert die Datenbank; hier zusätzlich: Seinen Zugang (Name, E-Mail, Kennwort, Einmal-Link, zweiter Faktor,
+ * Rollen) ändert nur er selbst – sonst könnte ein anderer Administrator über E-Mail oder Kennwort den Zugang übernehmen.
+ */
+export async function hauptadminSchutz(tx: Tx, req: FastifyRequest, userId: string) {
+  const [u] = await tx`select hauptadmin from core.users where id = ${userId}`;
+  if (u?.hauptadmin && req.user?.id !== userId) {
+    throw new BusinessError('Den Zugang des Hauptadministrators kann nur der Hauptadministrator selbst ändern.', 403);
+  }
+}
+
+async function setUserRoles(tx: Tx, userId: string, roles: string[], req?: FastifyRequest) {
   const current = (await tx`select role_id from core.user_roles where user_id = ${userId}`).map((r) => r.role_id as string);
   const remove = current.filter((r) => !roles.includes(r));
   const add = roles.filter((r) => !current.includes(r));
+  // Die Rolle Administrator vergeben oder entziehen nur Administratoren (sonst könnte sich ein Benutzerpfleger selbst dazu machen)
+  if (req && (remove.includes('ADMIN') || add.includes('ADMIN')) && !req.user?.roles.includes('ADMIN')) {
+    throw new BusinessError('Die Rolle Administrator kann nur ein Administrator vergeben oder entziehen.', 403);
+  }
   if (remove.length) await tx`delete from core.user_roles where user_id = ${userId} and role_id = any(${remove})`;
   for (const r of add) await tx`insert into core.user_roles (user_id, role_id) values (${userId}, ${r})`;
 }
@@ -45,7 +61,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return sql`
       select u.id, u.username, u.display_name as "displayName", u.email, u.active,
              u.must_change_password as "mustChangePassword", u.last_login_at as "lastLoginAt",
-             u.created_at as "createdAt",
+             u.created_at as "createdAt", u.hauptadmin,
              exists(select 1 from core.zwei_faktor z where z.user_id = u.id and z.aktiv_seit is not null) as "zweiFaktor",
              coalesce(array_agg(ur.role_id order by ur.role_id) filter (where ur.role_id is not null), '{}') as roles
         from core.users u left join core.user_roles ur on ur.user_id = u.id
@@ -77,7 +93,7 @@ export async function adminRoutes(app: FastifyInstance) {
         insert into core.users (username, display_name, email, password_hash, must_change_password)
         values (${body.username}, ${body.displayName}, ${body.email || null}, ${h}, ${!body.einmalLink})
         returning id`;
-      await setUserRoles(tx, u.id, body.roles);
+      await setUserRoles(tx, u.id, body.roles, req);
       // Versand in der Transaktion: schlägt er fehl, wird der Benutzer nicht angelegt
       if (body.einmalLink) await kennwortLinkSenden(tx, u.id, 'SETZEN', req.ip);
       return u.id as string;
@@ -88,7 +104,10 @@ export async function adminRoutes(app: FastifyInstance) {
   /** Einmal-Link „Kennwort festlegen“ an einen bestehenden Benutzer senden (statt neuem Startkennwort) */
   app.post('/api/admin/users/:id/kennwort-link', { preHandler: requireAuth('core.users:edit') }, async (req) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
-    const an = await change(req, (tx) => kennwortLinkSenden(tx, id, 'SETZEN', req.ip), { action: 'KENNWORT_LINK' });
+    const an = await change(req, async (tx) => {
+      await hauptadminSchutz(tx, req, id);
+      return kennwortLinkSenden(tx, id, 'SETZEN', req.ip);
+    }, { action: 'KENNWORT_LINK' });
     return { text: `Link zum Festlegen des Kennworts an ${an} gesendet (${GUELTIG_STUNDEN.SETZEN} Stunden gültig).` };
   });
 
@@ -96,10 +115,15 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     const body = userBase.extend({ active: z.boolean() }).parse(req.body);
     await change(req, async (tx) => {
+      await hauptadminSchutz(tx, req, id);
+      const [h] = await tx`select hauptadmin from core.users where id = ${id}`;
+      if (h?.hauptadmin && (!body.active || !body.roles.includes('ADMIN'))) {
+        throw new BusinessError('Der Hauptadministrator bleibt aktiv und behält die Rolle Administrator.');
+      }
       await tx`update core.users
                   set display_name = ${body.displayName}, email = ${body.email || null}, active = ${body.active}
                 where id = ${id}`;
-      await setUserRoles(tx, id, body.roles);
+      await setUserRoles(tx, id, body.roles, req);
       await assertAdminRemains(tx);
       if (!body.active) await tx`delete from core.sessions where user_id = ${id}`;
     });
@@ -112,6 +136,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { aktiv } = z.object({ aktiv: z.boolean() }).parse(req.body);
     if (!aktiv && id === req.user!.id) throw new BusinessError('Der eigene Benutzer kann nicht gesperrt werden.');
     const [u] = await change(req, async (tx) => {
+      await hauptadminSchutz(tx, req, id);
       const r = await tx`update core.users set active = ${aktiv} where id = ${id} returning username, display_name`;
       if (!r.length) throw new BusinessError('Benutzer nicht gefunden.', 404);
       await assertAdminRemains(tx);
@@ -130,8 +155,9 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
     if (id === req.user!.id) throw new BusinessError('Der eigene Benutzer kann nicht gelöscht werden.');
     const u = await change(req, async (tx) => {
-      const [u] = await tx`select username, display_name from core.users where id = ${id} for update`;
+      const [u] = await tx`select username, display_name, hauptadmin from core.users where id = ${id} for update`;
       if (!u) throw new BusinessError('Benutzer nicht gefunden.', 404);
+      if (u.hauptadmin) throw new BusinessError('Der Hauptadministrator kann nicht gelöscht werden.');
       const gruende: string[] = [];
       for (const m of activeModules()) {
         const g = await m.benutzerLoeschenSperre?.(tx, id);
@@ -154,6 +180,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if (err) return reply.code(400).send({ message: err });
     const h = await hashPassword(password);
     await change(req, async (tx) => {
+      await hauptadminSchutz(tx, req, id);
       await tx`update core.users set password_hash = ${h}, must_change_password = true where id = ${id}`;
       await tx`delete from core.sessions where user_id = ${id}`;
     }, { action: 'PASSWORT_RESET' });
@@ -331,6 +358,9 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.string() }).parse(req.params);
     const { benutzer } = z.object({ benutzer: z.array(z.string().uuid()).min(1, 'Bitte mindestens einen Benutzer wählen.') }).parse(req.body);
     if (id === 'ADMIN') {
+      if (!req.user?.roles.includes('ADMIN')) throw new BusinessError('Die Rolle Administrator kann nur ein Administrator entziehen.', 403);
+      const [h] = await sql`select 1 from core.users where hauptadmin and id = any(${benutzer}::uuid[])`;
+      if (h) throw new BusinessError('Dem Hauptadministrator kann die Rolle Administrator nicht entzogen werden.');
       if (benutzer.includes(req.user!.id)) throw new BusinessError('Die eigene Administratorrolle kann nicht entzogen werden.');
       const [{ n }] = await sql`select count(*)::int as n from core.user_roles ur join core.users u on u.id = ur.user_id
                                  where ur.role_id = 'ADMIN' and u.active and not (u.id = any(${benutzer}::uuid[]))`;

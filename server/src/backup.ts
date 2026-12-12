@@ -490,6 +490,8 @@ export async function ruecksichern(inhalt: Inhalt, schemas: string[]): Promise<{
     for (const s of seqs) {
       await tx.unsafe(`select setval('${s.seq.replace(/'/g, "''")}', coalesce((select max(${q(s.spalte)}) from ${s.tab}), 0) + 1, false)`);
     }
+    // Sicherung von vor dem Hauptadministrator (Migration 031): ältesten aktiven Administrator kennzeichnen
+    if (schemas.includes('core')) await tx`select core.hauptadmin_sicherstellen()`;
     // 4. Fremdschlüssel prüfen (Trigger waren aus)
     const fk = await fremdschluesselPruefen(tx, schemas);
     if (fk.fehler.length) throw new BusinessError(`Rücksicherung abgebrochen – die Daten passen nicht zusammen:\n${fk.fehler.join('\n')}\nTipp: zusammengehörige Bereiche gemeinsam zurücksichern (z. B. Basis und Fachbereiche).`);

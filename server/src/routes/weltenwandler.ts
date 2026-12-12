@@ -25,14 +25,15 @@ async function ziele(req: FastifyRequest) {
   if (!s) return [];
   const rows = await sql`
     select u.id::text as id, u.username, u.display_name as name,
-           exists(select 1 from core.user_roles a where a.user_id = u.id and a.role_id = 'ADMIN') as admin,
+           exists(select 1 from core.user_roles a where a.user_id = u.id and a.role_id = 'ADMIN') as admin, u.hauptadmin,
            (select string_agg(r.name, ', ' order by r.name) from core.user_roles x join core.roles r on r.id = x.role_id
              where x.user_id = u.id and x.role_id <> ${WELTENWANDLER}) as rollen
       from core.users u join core.user_roles ur on ur.user_id = u.id and ur.role_id = ${WELTENWANDLER}
      where u.active and not u.must_change_password
      order by u.display_name, u.username`;
   return rows
-    .filter((r) => r.id === s.ursprung || s.ursprungAdmin || !r.admin)
+    // zum Hauptadministrator nie – nur er selbst kehrt zu sich zurück
+    .filter((r) => r.id === s.ursprung || (!r.hauptadmin && (s.ursprungAdmin || !r.admin)))
     .map((r) => ({ id: r.id as string, username: r.username as string, name: r.name as string, rollen: (r.rollen as string | null) ?? '', ursprung: r.id === s.ursprung }));
 }
 
