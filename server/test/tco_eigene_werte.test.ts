@@ -425,3 +425,42 @@ test('Zweige (#704, Z1): Vorschau mit zwei Zweigen, Formel über Zweige, Rechte 
   r = await vorschau(kasse, vz);
   assert.equal(r.status, 403, JSON.stringify(r.body));
 });
+
+test('Gruppen auswählen (#704, K1): Bedingung und Rang auf dem fertigen Ergebnis, Mindestgruppe bleibt, Prüfung beim Sichern', async () => {
+  const aus = def().ausgabe;
+  const d = def({ gruppierung: { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' }, ausgabe: { ...aus, art: 'TABELLE' } });
+  const zeilen = (r: { body: { tabelle: { zeilen: string[][] } } }) => r.body.tabelle.zeilen.map((z) => z[0]);
+  let r = await vorschau(admin, d);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const alle = zeilen(r);
+  assert.equal(alle.length, 3, alle.join('|')); // W (3 Personen), M + D zusammengefasst (3 Personen), Gesamt
+  assert.equal(alle.at(-1), 'Gesamt');
+
+  // Mindestens 3: beide Gruppen bleiben; mehr als 3: keine Gruppe, aber Gesamt bleibt
+  r = await vorschau(admin, { ...d, auswahl: { bedingungen: [{ kennzahl: 'k1', op: '>=', wert: 3 }] } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(zeilen(r), alle);
+  r = await vorschau(admin, { ...d, auswahl: { bedingungen: [{ kennzahl: 'k1', op: '>', wert: 3 }] } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(zeilen(r).filter((x) => x !== 'Gesamt' && !x.startsWith('Gruppenauswahl')), []);
+  assert.match(r.body.ergebnis.hinweise[0], /Gruppenauswahl: 0 von 2 Gruppen/);
+  assert.equal(r.body.ergebnis.gesamt.k1, 6);
+
+  // die größte Gruppe nach Anzahl (Gleichstand: bisherige Reihenfolge)
+  r = await vorschau(admin, { ...d, auswahl: { bedingungen: [], rang: { kennzahl: 'k1', anzahl: 1, absteigend: true } } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.ergebnis.gruppen.length, 1);
+  assert.equal(r.body.ergebnis.gesamt.k1, 6);
+
+  // mit weiterem Zweig und Werten daraus: die Auswahl rechnet auf dem zusammengeführten Ergebnis
+  const zweig = { id: 'z2', name: 'Seit 2093', filter: [{ feld: 'eintritt', op: '>=', wert: '01.01.2093' }], gruppierung: { art: 'FELD', feld: 'geschlecht', einheit: 'MONAT' },
+    kennzahlen: [{ ...anzahl, id: 'k201', name: 'Neu' }] };
+  r = await vorschau(admin, { ...d, zweige: [zweig], auswahl: { bedingungen: [{ kennzahl: 'k1', op: '>=', wert: 3 }] } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+
+  // Sichern prüft die Auswahl: unbekannter Wert → 400; gültig → gesichert und im Katalog
+  r = await admin('POST', `${W}/definitionen`, { name: 'Auswahl falsch', definition: { ...d, auswahl: { bedingungen: [{ kennzahl: 'k9', op: '>', wert: 1 }] } } });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  r = await admin('POST', `${W}/definitionen`, { name: 'Auswahl', definition: { ...d, auswahl: { bedingungen: [{ kennzahl: 'k1', op: '>=', wert: 3 }] } } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+});

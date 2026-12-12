@@ -6,7 +6,7 @@ import { can } from '../../../../server/src/auth.js';
 import { aktuelleAnfrage } from '../../../../server/src/kontext.js';
 import { heute } from '../format.js';
 import { abfrageBauen, AbfrageFehler, type Abfrage, type BauOptionen } from './abfrage.js';
-import { benoetigt, ergebnisBauen, formelnPruefen, listeBauen, vorjahrNoetig, zusammenfuehren, type Ergebnis, type Teil, type Zeile } from './ergebnis.js';
+import { benoetigt, ergebnisBauen, formelnPruefen, gruppenAuswaehlen, listeBauen, vorjahrNoetig, zusammenfuehren, type Ergebnis, type Teil, type Zeile } from './ergebnis.js';
 import { zuKlein } from './mindestgruppe.js';
 import { zweigDefinition, ZWEIG1, type Definition, type Quelle } from './modell.js';
 import { ohneRecht, verzeichnisLaden } from './verzeichnis.js';
@@ -68,7 +68,7 @@ export interface RechenOptionen { jahr: number; heute?: string; darf: Darf }
 export async function berechnen(d: Definition, o: RechenOptionen & { alle?: boolean }): Promise<Ergebnis> {
   if (!d.zweige?.length) return einzelnRechnen(d, o);
   formelnPruefen(d);
-  return zusammenfuehren(d, await zweigeBerechnen(d, o), benoetigt(d, o.alle));
+  return gruppenAuswaehlen(d, zusammenfuehren(d, await zweigeBerechnen(d, o), benoetigt(d, o.alle)));
 }
 
 /**
@@ -79,7 +79,7 @@ export async function rechner(d: Definition, o: RechenOptionen): Promise<(sicht:
   if (!d.zweige?.length) { const e = await einzelnRechnen(d, o); return () => e; }
   formelnPruefen(d);
   const teile = await zweigeBerechnen(d, o);
-  return (s) => zusammenfuehren(s, teile, benoetigt(s));
+  return (s) => gruppenAuswaehlen(s, zusammenfuehren(s, teile, benoetigt(s)));
 }
 
 /** jeden Zweig als eigene Definition rechnen (Vorjahr, wenn die ganze Auswertung es braucht) */
@@ -96,7 +96,7 @@ async function zweigeBerechnen(d: Definition, o: RechenOptionen): Promise<Teil[]
   return out;
 }
 
-const einzelnRechnen = async (d: Definition, o: RechenOptionen) => (await einzelnMitVorjahr(d, o, vorjahrNoetig(d))).e;
+const einzelnRechnen = async (d: Definition, o: RechenOptionen) => gruppenAuswaehlen(d, (await einzelnMitVorjahr(d, o, vorjahrNoetig(d))).e);
 
 /** eine Definition ohne Zweige rechnen; vorjahr = Vorjahr mitrechnen (für Kacheln und VORJAHR in Formeln) */
 async function einzelnMitVorjahr(d: Definition, o: RechenOptionen, vorjahr: boolean): Promise<{ e: Ergebnis; vor: Ergebnis | null }> {

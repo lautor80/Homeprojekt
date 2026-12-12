@@ -6,7 +6,7 @@
 import { AbfrageFehler, type Abfrage, periodenLabel } from './abfrage.js';
 import { brauchtVorjahr, FormelFehler, namensAufloesung, parsen, rechnen, referenzen, type Kontext, type Reihe } from './formel.js';
 import { gesamtErlaubt, KLEIN_KEY, kleinLabel, mindestgruppe } from './mindestgruppe.js';
-import { alleAusgaben, alleKennzahlen, MAX_GRUPPEN, MAX_LISTE, spaltenVon, zweigVon, type Definition } from './modell.js';
+import { alleAusgaben, alleKennzahlen, AUSWAHL_OPERATOREN, MAX_AUSWAHL_BEDINGUNGEN, MAX_GRUPPEN, MAX_LISTE, spaltenVon, zweigVon, type Definition } from './modell.js';
 
 /** Zeile der Datenbank: g = Gruppe, gesamt = Gesamtzeile, w_<id> = Kennzahl, personen = Personen (personenbezogen) */
 export type Zeile = Record<string, unknown>;
@@ -58,6 +58,17 @@ export function formelnPruefen(d: Definition): void {
     for (const id of [...a.reihen, ...a.linien, ...a.ampel.map((x) => x.kennzahl)]) {
       if (!ids.has(id)) throw new AbfrageFehler(`Ausgabe: Kennzahl „${id}“ gibt es nicht.`);
     }
+  }
+  // Gruppen auswählen (#704, K1): nur Kennzahlen und berechnete Felder, Zahlen, bei einer Liste gibt es keine Gruppen
+  if (d.auswahl) {
+    if (d.ausgabe.art === 'LISTE') throw new AbfrageFehler('Eine Liste hat keine Gruppen – die Gruppenauswahl bitte entfernen.');
+    if (d.auswahl.bedingungen.length > MAX_AUSWAHL_BEDINGUNGEN) throw new AbfrageFehler(`Gruppenauswahl: höchstens ${MAX_AUSWAHL_BEDINGUNGEN} Bedingungen.`);
+    for (const b of d.auswahl.bedingungen) {
+      if (!ids.has(b.kennzahl)) throw new AbfrageFehler(`Gruppenauswahl: Wert „${b.kennzahl}“ gibt es nicht.`);
+      if (!AUSWAHL_OPERATOREN.includes(b.op)) throw new AbfrageFehler('Gruppenauswahl: unbekannter Vergleich.');
+      if (!Number.isFinite(b.wert)) throw new AbfrageFehler('Gruppenauswahl: bitte eine Zahl eingeben.');
+    }
+    if (d.auswahl.rang && !ids.has(d.auswahl.rang.kennzahl)) throw new AbfrageFehler(`Gruppenauswahl: Wert „${d.auswahl.rang.kennzahl}“ gibt es nicht.`);
   }
   // weitere Ergebnisse (#704, E1): eine Liste rechnet Zeilen statt Gruppen – daneben gibt es nichts weiter darzustellen
   if (d.ausgabe.art === 'LISTE' && d.ergebnisse?.length) throw new AbfrageFehler('Eine Liste kann keine weiteren Ergebnisse haben – erst die weiteren Ergebnisse entfernen.');
@@ -298,6 +309,9 @@ export interface Teil { zweig: string; name: string; gruppierung: Definition['gr
 export function benoetigt(d: Definition, alle = false): Set<string> {
   const sp = spaltenVon(d);
   const out = new Set(alle || !d.ausgabe.reihen.length ? sp.map((s) => s.id) : d.ausgabe.reihen);
+  // die Gruppenauswahl (#704, K1) wertet Spalten aus, die die Ausgabe selbst nicht zeigen muss
+  for (const b of d.auswahl?.bedingungen ?? []) out.add(b.kennzahl);
+  if (d.auswahl?.rang) out.add(d.auswahl.rang.kennzahl);
   const namen = namensAufloesung(sp);
   for (let neu = true; neu;) {
     neu = false;
@@ -365,4 +379,38 @@ export function zusammenfuehren(d: Definition, teile: Teil[], ids: Set<string>):
     gekuerzt: genutzt.some((t) => t.e.gekuerzt), zeitraumText: genutzt[0].e.zeitraumText,
     personenbezogen: genutzt.some((t) => t.e.personenbezogen), gruppiert,
   };
+}
+
+// ---------------------------------------------------------------- Gruppen auswählen (#704, Stufe K1)
+
+const VERGLEICH_AUSWAHL: Record<string, (a: number, b: number) => boolean> = {
+  '<': (a, b) => a < b, '<=': (a, b) => a <= b, '>': (a, b) => a > b, '>=': (a, b) => a >= b, '=': (a, b) => a === b, '<>': (a, b) => a !== b,
+};
+
+/**
+ * Letzter Schritt der Kette: Gruppen behalten, deren Werte alle Bedingungen erfüllen, dann ggf. die besten n nach einem Wert.
+ * Arbeitet nur auf dem fertigen Ergebnis – ausgeblendete Gruppen (Mindestgruppe) bleiben ausgeblendet und fehlende Werte erfüllen keine
+ * Bedingung; die Gesamtwerte bleiben unverändert. Ohne Gruppen gibt es nichts auszuwählen (Hinweis, Ergebnis unverändert).
+ */
+export function gruppenAuswaehlen(d: Definition, e: Ergebnis): Ergebnis {
+  const a = d.auswahl;
+  if (!a || (!a.bedingungen.length && !a.rang) || e.liste) return e;
+  if (!e.gruppiert) return { ...e, hinweise: [...e.hinweise, 'Gruppenauswahl: ohne gemeinsame Gruppierung gibt es keine Gruppen auszuwählen – sie gilt hier nicht.'] };
+  const wert = (id: string, i: number) => e.werte[id]?.[i] ?? null;
+  const fehlt = [...a.bedingungen.map((b) => b.kennzahl), ...(a.rang ? [a.rang.kennzahl] : [])].find((id) => !e.werte[id]);
+  if (fehlt) throw new AbfrageFehler(`Gruppenauswahl: Wert „${e.spalten.find((s) => s.id === fehlt)?.name ?? fehlt}“ steht in diesem Ergebnis nicht zur Verfügung.`);
+  let idx = e.gruppen.map((_g, i) => i).filter((i) => !e.gruppen[i].verborgen && a.bedingungen.every((b) => {
+    const v = wert(b.kennzahl, i);
+    return v !== null && VERGLEICH_AUSWAHL[b.op](v, b.wert);
+  }));
+  if (a.rang) {
+    const r = a.rang, s = r.absteigend ? -1 : 1;
+    // fehlende Werte ans Ende; bei Gleichstand bleibt die bisherige Reihenfolge
+    idx = idx.map((i) => ({ i, v: wert(r.kennzahl, i) })).sort((x, y) => (x.v === null ? 1 : y.v === null ? -1 : s * (x.v - y.v)) || x.i - y.i).map((x) => x.i).slice(0, r.anzahl);
+  }
+  const von = e.gruppen.filter((g) => !g.verborgen).length;
+  const werte = Object.fromEntries(Object.entries(e.werte).map(([id, r]) => [id, idx.map((i) => r[i] ?? null)]));
+  const hinweis = `Gruppenauswahl: ${idx.length} von ${von} Gruppen${idx.length ? '' : ' – keine erfüllt die Bedingungen'}; „Gesamt“ zählt alle Gruppen.`;
+  // ohne Treffer zeigt die Tabelle den ersten Hinweis anstelle der Zeilen – das soll die Auswahl sein, nicht die Mindestgruppe
+  return { ...e, gruppen: idx.map((i) => e.gruppen[i]), werte, hinweise: idx.length ? [...e.hinweise, hinweis] : [hinweis, ...e.hinweise] };
 }

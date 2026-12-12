@@ -2,7 +2,7 @@
  * Eigene Werte: Prüfung der Eingaben (zod) – Definition, Freigabe einer Datenquelle.
  */
 import { z } from 'zod';
-import { MAX_ERGEBNISSE, MAX_LISTE_SPALTEN, MAX_VERBLEIB_JAHRE, MAX_ZWEIGE, type Definition } from './modell.js';
+import { AUSWAHL_OPERATOREN, MAX_AUSWAHL_BEDINGUNGEN, MAX_ERGEBNISSE, MAX_LISTE_SPALTEN, MAX_VERBLEIB_JAHRE, MAX_ZWEIGE, type Definition } from './modell.js';
 
 const feldRef = z.string().trim().max(260).regex(/^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*){0,3}$/, 'Ungültiger Feldbezug');
 const id = (p: 'k' | 'b') => z.string().regex(p === 'k' ? /^k\d{1,3}$/ : /^b\d{1,3}$/, 'Ungültige Id');
@@ -92,6 +92,19 @@ export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.
     kennzahlen: z.array(kennzahlSchema).min(1, 'Jeder Zweig braucht mindestens eine Kennzahl').max(12),
   })).max(MAX_ZWEIGE - 1, `Höchstens ${MAX_ZWEIGE} Zweige`)
     .refine((l) => new Set(l.map((x) => x.id)).size === l.length, 'Jeder Zweig braucht eine eigene Id').optional(),
+  // Gruppen auswählen (#704, Stufe K1): Bedingungen an Werten und/oder die besten n
+  auswahl: z.object({
+    bedingungen: z.array(z.object({
+      kennzahl: z.string().regex(/^[kb]\d{1,4}$/, 'Ungültige Kennzahl'),
+      op: z.enum(AUSWAHL_OPERATOREN as [string, ...string[]]),
+      wert: z.coerce.number().finite().min(-1e12).max(1e12),
+    })).max(MAX_AUSWAHL_BEDINGUNGEN, `Höchstens ${MAX_AUSWAHL_BEDINGUNGEN} Bedingungen`).default([]),
+    rang: z.object({
+      kennzahl: z.string().regex(/^[kb]\d{1,4}$/, 'Ungültige Kennzahl'),
+      anzahl: z.coerce.number().int().min(1).max(500),
+      absteigend: z.boolean().default(true),
+    }).nullish(),
+  }).optional(),
   einzeln: z.boolean().optional(),
   ablauf: z.object({
     pos: z.record(z.string().max(80).regex(/^[a-z0-9_:.-]+$/i), z.object({ x: z.number().finite().min(-1e5).max(1e5), y: z.number().finite().min(-1e5).max(1e5) }))

@@ -101,6 +101,23 @@ export interface Zweig { id: string; name: string; filter: Filter[]; gruppierung
 /** höchstens so viele Zweige je Auswertung (Zweig 1 mitgezählt) */
 export const MAX_ZWEIGE = 6;
 
+/**
+ * Gruppen auswählen (#704, Stufe K1 – „Kette“): Schritt NACH den Werten – nur Gruppen behalten, deren Wert eine Bedingung erfüllt
+ * (z. B. „Anzahl > 10“), und/oder die besten n nach einem Wert (`rang`). Reihenfolge der Schritte ist fest:
+ * Filter → Gruppieren → Werte → Auswahl → Ergebnis. Wirkt auf das fertige Ergebnis (nach Mindestgruppe, Zusammenführen und berechneten
+ * Feldern) und kann daher nie mehr zeigen als die Abfrage ohnehin liefert; die Gesamtwerte bleiben die über alle Gruppen.
+ * Ohne Gruppierung (oder bei unterschiedlich gruppierten Zweigen) gibt es nichts auszuwählen – dann gilt sie nicht.
+ */
+export type AuswahlOperator = '<' | '<=' | '>' | '>=' | '=' | '<>';
+export const AUSWAHL_OPERATOREN: AuswahlOperator[] = ['<', '<=', '>', '>=', '=', '<>'];
+export interface AuswahlBedingung { kennzahl: string; op: AuswahlOperator; wert: number }
+export interface GruppenAuswahl {
+  bedingungen: AuswahlBedingung[];
+  /** die besten (absteigend) bzw. kleinsten `anzahl` Gruppen nach `kennzahl`, geordnet danach */
+  rang?: { kennzahl: string; anzahl: number; absteigend: boolean } | null;
+}
+export const MAX_AUSWAHL_BEDINGUNGEN = 6;
+
 export interface Definition {
   quelle: string;
   kennzahlen: Kennzahl[];
@@ -113,6 +130,8 @@ export interface Definition {
   ergebnisse?: WeiteresErgebnis[];
   /** weitere Zweige (#704, Stufe Z1) – siehe Zweig */
   zweige?: Zweig[];
+  /** Gruppen auswählen (#704, Stufe K1) – siehe GruppenAuswahl */
+  auswahl?: GruppenAuswahl;
   /**
    * Einzelwerte zeigen (#656, Stufe 3): personenbezogene Werte ohne Mindestgruppe – wirkt nur für Betrachter mit dem Recht
    * „Einzelwerte sehen“ (tco.werte:einzeln), für alle anderen gilt die Mindestgruppe weiter. Bewusst je Auswertung, damit
@@ -206,10 +225,22 @@ export function ergebnisSicht(d: Definition, id: string | null | undefined): Def
 /** Alle Ausgaben: Ergebnis 1 und die weiteren (für Prüfungen, die jede Ausgabe betreffen) */
 export const alleAusgaben = (d: Pick<Definition, 'ausgabe' | 'ergebnisse'>): Ausgabe[] => [d.ausgabe, ...(d.ergebnisse ?? [])];
 
-/** Kennzahlen aus allen Ausgaben nehmen (Reihen, Linien, Ampeln) – nach dem Entfernen von Kennzahlen; bleibt(id) = behalten */
-export function ausgabenOhne(d: Pick<Definition, 'ausgabe' | 'ergebnisse'>, bleibt: (id: string) => boolean): Pick<Definition, 'ausgabe' | 'ergebnisse'> {
+/**
+ * Kennzahlen aus allen Ausgaben nehmen (Reihen, Linien, Ampeln) und aus der Gruppenauswahl – nach dem Entfernen von Kennzahlen;
+ * bleibt(id) = behalten. Eine Auswahl ohne Bedingung und ohne Rang entfällt.
+ */
+export function ausgabenOhne(d: Pick<Definition, 'ausgabe' | 'ergebnisse' | 'auswahl'>, bleibt: (id: string) => boolean): Pick<Definition, 'ausgabe' | 'ergebnisse' | 'auswahl'> {
   const ohne = <A extends Ausgabe>(a: A): A => ({ ...a, reihen: a.reihen.filter(bleibt), linien: a.linien.filter(bleibt), ampel: a.ampel.filter((x) => bleibt(x.kennzahl)) });
-  return { ausgabe: ohne(d.ausgabe), ...(d.ergebnisse ? { ergebnisse: d.ergebnisse.map(ohne) } : {}) };
+  const a = d.auswahl && {
+    bedingungen: d.auswahl.bedingungen.filter((b) => bleibt(b.kennzahl)),
+    rang: d.auswahl.rang && bleibt(d.auswahl.rang.kennzahl) ? d.auswahl.rang : null,
+  };
+  return {
+    ausgabe: ohne(d.ausgabe),
+    ...(d.ergebnisse ? { ergebnisse: d.ergebnisse.map(ohne) } : {}),
+    // ausdrücklich undefined, wenn nichts bleibt – so überschreibt es die alte Auswahl beim Zusammenfügen mit `...d`
+    ...(a ? { auswahl: a.bedingungen.length || a.rang ? a : undefined } : {}),
+  };
 }
 
 /** Zweig 1 heißt im Ablauf und in den Ergebnissen so */

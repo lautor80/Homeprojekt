@@ -32,7 +32,7 @@ import {
 } from '../../server/werte/designer';
 import { FeldWahl, FilterListe } from './felder';
 import {
-  ablaufAus, ABLAUF_ERGEBNIS, ABLAUF_FILTER, ABLAUF_GRUPPE, ABLAUF_START, ergebnisKnoten, feldEntfernen, filterKnoten, zweigNeu, zweigSicht, zweigZurueck, genutzteFelder, hatKnoten, knotenEntfernbar, knotenEntfernen, pfadKnoten, verbindungsZiel, wertKnoten,
+  ablaufAus, ABLAUF_AUSWAHL, ABLAUF_ERGEBNIS, ABLAUF_FILTER, ABLAUF_GRUPPE, ABLAUF_START, ergebnisKnoten, feldEntfernen, filterKnoten, zweigNeu, zweigSicht, zweigZurueck, genutzteFelder, hatKnoten, knotenEntfernbar, knotenEntfernen, pfadKnoten, verbindungsZiel, wertKnoten,
   type AblaufKnoten, type AblaufNamen,
 } from '../../server/werte/ablauf';
 import type { KnotenFeld, PlusArt } from './Ablauf';
@@ -480,10 +480,24 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     setZweigWahl(z.id); setWahl(filterKnoten(z.id));
     toast(platz ? `„${z.name}“ angelegt – mit eigenem Ergebnis. Filter, Gruppe und Werte gelten nur für diesen Zweig.` : `„${z.name}“ angelegt. Den Wert einem Ergebnis zuordnen (Haken in der Darstellung).`, 6000);
   };
+  /** Gruppen auswählen (#704, K1): braucht Gruppen; legt eine erste Bedingung auf den ersten Wert an */
+  const auswahlAnlegen = () => {
+    const d = dGanz;
+    if (!d) return;
+    if (d.ausgabe.art === 'LISTE' || extras) { toast('Die Gruppenauswahl gibt es nicht bei einer Liste oder mit Diagramm-Extras.', 5000); return; }
+    if (d.auswahl) { setWahl(ABLAUF_AUSWAHL); return; }
+    if (d.gruppierung.art === 'KEINE' && !(d.zweige ?? []).some((z) => z.gruppierung.art !== 'KEINE')) {
+      toast('Ohne Gruppierung gibt es nichts auszuwählen – erst gruppieren (Datum oder Merkmal).', 5000);
+      return;
+    }
+    aendernGanz({ ...d, auswahl: { bedingungen: [{ kennzahl: d.kennzahlen[0].id, op: '>', wert: 0 }], rang: null } });
+    setWahl(ABLAUF_AUSWAHL);
+  };
   /** „Schritt“: nur, was an dieser Stelle Sinn ergibt – Verknüpfungen über den Datenbaum (keine freien Joins) */
   const plus = (art: PlusArt) => {
     if (!d) return;
     if (art === 'ZWEIG') { zweigAnlegen(); return; }
+    if (art === 'AUSWAHL') { auswahlAnlegen(); return; }
     if (art === 'ERGEBNIS') {
       const d = dGanz!;
       if (d.ausgabe.art === 'LISTE') { toast('Eine Liste gibt es nur als einziges Ergebnis – erst eine andere Darstellung wählen.', 5000); return; }
@@ -703,6 +717,9 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
             {dGanz && !extras && dGanz.ausgabe.art !== 'LISTE' && (
               <ZweigLeiste d={dGanz} gewaehlt={zW} darf={darfEw} onAnlegen={zweigAnlegen} onAendern={aendernGanz}
                            onWahl={(id) => { setZweigWahl(id); setPop(null); if (ansicht === 'ABLAUF') setWahl(filterKnoten(id)); }} />
+            )}
+            {dGanz && !extras && dGanz.ausgabe.art !== 'LISTE' && darfEw && (dGanz.auswahl || dGanz.gruppierung.art !== 'KEINE') && (
+              <AuswahlLeiste d={dGanz} onAendern={aendernGanz} />
             )}
             {d && (
               <Ablage titel="Gruppen" leer="Datum oder Merkmal hierher – ohne Gruppe entsteht eine Kachel" onDrop={(z) => ablegen(z, 'GRUPPE')}>
@@ -1063,7 +1080,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
             {wahlArt === 'START' || wahlArt === 'PFAD' || wahlArt === 'HAT' ? datenTeil
               : wahlArt === 'ERGEBNIS' ? darstellungTeil
                 : (
-                  <Section title={wahlArt === 'FILTER' ? 'Filter' : wahlArt === 'GRUPPE' ? 'Gruppieren' : wahlArt ? 'Werte' : 'Auswertung'}>
+                  <Section title={wahlArt === 'FILTER' ? 'Filter' : wahlArt === 'GRUPPE' ? 'Gruppieren' : wahlArt === 'AUSWAHL' ? 'Gruppen auswählen' : wahlArt ? 'Werte' : 'Auswertung'}>
                     {!wahlArt && <Text className="portal-muted portal-small">Einen Knoten wählen, um ihn einzustellen – oder mit einer häufigen Frage beginnen.</Text>}
                     {!wahlArt && fragenTeil}
                     {ablagenTeil}
@@ -1197,6 +1214,78 @@ function ZweigLeiste({ d, gewaehlt, darf, onWahl, onAnlegen, onAendern }: {
           <Text className="portal-muted portal-small">Filter, Gruppe und Werte hier gelten nur für diesen Zweig.</Text>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Gruppen auswählen (#704, Stufe K1): letzter Schritt vor dem Ergebnis – nur Gruppen mit passenden Werten und/oder die größten bzw.
+ * kleinsten n. Die Gesamtwerte bleiben die über alle Gruppen.
+ */
+function AuswahlLeiste({ d, onAendern }: { d: Definition; onAendern: (d: Definition) => void }) {
+  const a = d.auswahl;
+  const spalten = [...d.kennzahlen, ...d.berechnet, ...(d.zweige ?? []).flatMap((z) => z.kennzahlen.map((k) => ({ ...k, name: `${k.name} (${z.name})` })))];
+  if (!spalten.length) return null;
+  const setzen = (x: NonNullable<Definition['auswahl']> | undefined) => {
+    const { auswahl: _alt, ...ohne } = d;
+    onAendern(x ? { ...ohne, auswahl: x } : ohne);
+  };
+  if (!a) {
+    return (
+      <div className="portal-aw__auswahl-block">
+        <Button design="Transparent" icon="sort" onClick={() => setzen({ bedingungen: [{ kennzahl: spalten[0].id, op: '>', wert: 0 }], rang: null })}
+                tooltip="Nach den Werten nur bestimmte Gruppen behalten – z. B. Gruppen mit Anzahl über 10 oder die 5 größten">Gruppen auswählen …</Button>
+      </div>
+    );
+  }
+  const OPS = ['>', '>=', '<', '<=', '=', '<>'] as const;
+  const OPTEXT: Record<string, string> = { '>': 'größer als', '>=': 'mindestens', '<': 'kleiner als', '<=': 'höchstens', '=': 'gleich', '<>': 'ungleich' };
+  const aendereB = (i: number, p: Partial<(typeof a.bedingungen)[number]>) => setzen({ ...a, bedingungen: a.bedingungen.map((b, j) => (j === i ? { ...b, ...p } : b)) });
+  const spalteWahl = (id: string, an: (id: string) => void, name: string) => (
+    <Select style={{ width: '12rem' }} accessibleName={name} onChange={(e) => an((e.detail.selectedOption as HTMLElement).dataset.k!)}>
+      {spalten.map((x) => <Option key={x.id} data-k={x.id} selected={x.id === id}>{x.name}</Option>)}
+    </Select>
+  );
+  const rang = a.rang ?? null;
+  return (
+    <div className="portal-aw__auswahl-block" role="group" aria-label="Gruppen auswählen">
+      <div className="portal-ew__zeile">
+        <Label>Gruppen auswählen: nur Gruppen, bei denen …</Label>
+        <Button design="Transparent" icon="delete" tooltip="Gruppenauswahl entfernen" onClick={() => setzen(undefined)}>Entfernen</Button>
+      </div>
+      {a.bedingungen.map((b, i) => (
+        <div className="portal-ew__zeile" key={i}>
+          {spalteWahl(b.kennzahl, (k) => aendereB(i, { kennzahl: k }), 'Wert')}
+          <Select style={{ width: '8rem' }} accessibleName="Vergleich" onChange={(e) => aendereB(i, { op: (e.detail.selectedOption as HTMLElement).dataset.o as typeof b.op })}>
+            {OPS.map((o) => <Option key={o} data-o={o} selected={o === b.op}>{OPTEXT[o]}</Option>)}
+          </Select>
+          <Input style={{ width: '6rem' }} type="Number" value={String(b.wert)} accessibleName="Wert"
+                 onInput={(e) => { const n = Number(e.target.value); if (Number.isFinite(n)) aendereB(i, { wert: n }); }} />
+          <Button design="Transparent" icon="decline" tooltip="Bedingung entfernen" accessibleName="Bedingung entfernen"
+                  onClick={() => { const l = a.bedingungen.filter((_b, j) => j !== i); if (!l.length && !rang) setzen(undefined); else setzen({ ...a, bedingungen: l }); }} />
+        </div>
+      ))}
+      <div className="portal-ew__zeile">
+        {a.bedingungen.length < 6 && (
+          <Button design="Transparent" icon="add" onClick={() => setzen({ ...a, bedingungen: [...a.bedingungen, { kennzahl: spalten[0].id, op: '>', wert: 0 }] })}>Bedingung</Button>
+        )}
+        <CheckBox text="nur die größten bzw. kleinsten …" checked={!!rang}
+                  onChange={(e) => setzen({ ...a, rang: e.target.checked ? { kennzahl: spalten[0].id, anzahl: 5, absteigend: true } : null })} />
+      </div>
+      {rang && (
+        <div className="portal-ew__zeile">
+          <Select style={{ width: '8rem' }} accessibleName="größte oder kleinste"
+                  onChange={(e) => setzen({ ...a, rang: { ...rang, absteigend: (e.detail.selectedOption as HTMLElement).dataset.r === 'g' } })}>
+            <Option data-r="g" selected={rang.absteigend}>die größten</Option>
+            <Option data-r="k" selected={!rang.absteigend}>die kleinsten</Option>
+          </Select>
+          <Input style={{ width: '5rem' }} type="Number" value={String(rang.anzahl)} accessibleName="Anzahl der Gruppen"
+                 onInput={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 500) setzen({ ...a, rang: { ...rang, anzahl: n } }); }} />
+          <Label>nach</Label>
+          {spalteWahl(rang.kennzahl, (k) => setzen({ ...a, rang: { ...rang, kennzahl: k } }), 'Sortieren nach')}
+        </div>
+      )}
+      <Text className="portal-muted portal-small">Wirkt nach den Werten auf das fertige Ergebnis; „Gesamt“ zählt weiter alle Gruppen. Gilt nur, wenn die Werte gleich gruppiert sind.</Text>
     </div>
   );
 }

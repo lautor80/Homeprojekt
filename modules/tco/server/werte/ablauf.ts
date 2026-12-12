@@ -3,7 +3,8 @@
  * Keine eigene Engine und kein eigenes Format: Die Knoten werden immer AUS der Definition abgeleitet, jede Änderung am Knoten
  * ändert die Definition. Gespeichert wird zusätzlich nur, wohin Knoten von Hand verschoben wurden (`definition.ablauf.pos`).
  *
- *   Tabellen (Start, „gehört zu“, „hat viele“) → Filter → Gruppieren → Werte → Ergebnis (Stufe E1: mehrere Ergebnisse, je mit eigenen Werten)
+ *   Tabellen (Start, „gehört zu“, „hat viele“) → Filter → Gruppieren → Werte → [Auswahl der Gruppen, Stufe K1] → Ergebnis
+ *   (Stufe E1: mehrere Ergebnisse, je mit eigenen Werten; Stufe K1: feste Reihenfolge der Schritte, die Auswahl wirkt auf das fertige Ergebnis)
  *   (Spalten: Tabellen | Filter über Gruppe | Werte | Ergebnis)
  *
  * Gestrichelte Kanten zeigen, aus welcher verknüpften Tabelle ein Feld in Filter, Gruppe oder Wert fließt.
@@ -12,7 +13,7 @@
 import { alleKennzahlen, ausgabenOhne, MAX_ZWEIGE, spaltenVon, ZWEIG1, type Definition, type Zweig } from './modell.js';
 import { namensAufloesung, parsen, referenzen } from './formel.js';
 
-export type AblaufArt = 'START' | 'PFAD' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNET' | 'ERGEBNIS';
+export type AblaufArt = 'START' | 'PFAD' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNET' | 'AUSWAHL' | 'ERGEBNIS';
 export interface AblaufKnoten {
   id: string;
   art: AblaufArt;
@@ -46,6 +47,8 @@ export const ABLAUF_START = 'start';
 export const ABLAUF_FILTER = 'filter';
 export const ABLAUF_GRUPPE = 'gruppe';
 export const ABLAUF_ERGEBNIS = 'ergebnis';
+/** Gruppen auswählen (#704, K1) */
+export const ABLAUF_AUSWAHL = 'auswahl';
 export const pfadKnoten = (p: string) => `pfad:${p}`;
 export const hatKnoten = (ueber: string) => `hat:${ueber}`;
 export const wertKnoten = (id: string) => `wert:${id}`;
@@ -219,6 +222,9 @@ export function ablaufAus(d: Definition, namen: AblaufNamen, offen: Iterable<str
   // ---- Ergebnis(se): mittig neben den Werten, weitere Ergebnisse darunter
   const a = d.ausgabe;
   const werte = liste ? 1 : wz;
+  // Gruppen auswählen (#704, K1): zwischen Werten und Ergebnissen, die Ergebnisse rücken eine Spalte nach rechts
+  const auswahl = !liste && d.auswahl && (d.auswahl.bedingungen.length || d.auswahl.rang) ? d.auswahl : null;
+  const ergSpalte = auswahl ? 4 : 3;
   const oben = Math.max(0, (werte - 1 - weitere.length) / 2);
   const artText = (x: Pick<Definition['ausgabe'], 'art' | 'diagramm'>) => (x.art === 'DIAGRAMM' ? `Diagramm · ${DIAGRAMM[x.diagramm]}` : AUSGABE[x.art]);
   if (liste) kante(ABLAUF_FILTER, ABLAUF_ERGEBNIS);
@@ -226,12 +232,25 @@ export function ablaufAus(d: Definition, namen: AblaufNamen, offen: Iterable<str
     id: ABLAUF_ERGEBNIS, art: 'ERGEBNIS', kopf: weitere.length ? 'Ergebnis 1' : 'Ergebnis', titel: artText(a),
     chips: liste ? (a.spalten ?? []).map((r) => namen.feld(r))
       : [d.einzeln ? 'Einzelwerte' : '', a.art === 'TABELLE' && a.summe ? 'Gesamtzeile' : ''].filter(Boolean),
-    spalte: liste ? 2 : 3, zeile: oben,
+    spalte: liste ? 2 : ergSpalte, zeile: oben,
   });
   weitere.forEach((e, i) => knoten.push({
     id: ergebnisKnoten(e.id), art: 'ERGEBNIS', kopf: `Ergebnis ${i + 2} · ${artText(e)}`, titel: e.name, bezug: e.id,
-    chips: e.art === 'TABELLE' && e.summe ? ['Gesamtzeile'] : [], spalte: 3, zeile: oben + i + 1,
+    chips: e.art === 'TABELLE' && e.summe ? ['Gesamtzeile'] : [], spalte: ergSpalte, zeile: oben + i + 1,
   }));
+  if (auswahl) {
+    const name = (id: string) => spaltenVon(d).find((s) => s.id === id)?.name ?? id;
+    knoten.push({
+      id: ABLAUF_AUSWAHL, art: 'AUSWAHL', kopf: 'Gruppen auswählen', spalte: 3, zeile: oben + weitere.length / 2,
+      titel: auswahl.rang ? `${auswahl.rang.absteigend ? 'größte' : 'kleinste'} ${auswahl.rang.anzahl}` : `${auswahl.bedingungen.length} Bedingung${auswahl.bedingungen.length === 1 ? '' : 'en'}`,
+      chips: [...auswahl.bedingungen.map((b) => `${name(b.kennzahl)} ${b.op} ${b.wert}`), ...(auswahl.rang ? [`nach ${name(auswahl.rang.kennzahl)}`] : [])],
+    });
+    for (const id of new Set([...auswahl.bedingungen.map((b) => b.kennzahl), ...(auswahl.rang ? [auswahl.rang.kennzahl] : [])])) {
+      if (knoten.some((k) => k.id === wertKnoten(id))) kante(wertKnoten(id), ABLAUF_AUSWAHL, { gestrichelt: true });
+    }
+    kante(ABLAUF_AUSWAHL, ABLAUF_ERGEBNIS);
+    for (const e of weitere) kante(ABLAUF_AUSWAHL, ergebnisKnoten(e.id));
+  }
 
   // ---- Felder aus verknüpften Tabellen → Filter/Gruppe/Wert (gestrichelt, je Paar einmal)
   const gesehen = new Set<string>();
@@ -286,6 +305,7 @@ export type VerbindungsZiel = 'FILTER' | 'GRUPPE' | 'WERT' | 'SPALTE';
  */
 export function verbindungPruefen(von: AblaufArt | undefined, nach: AblaufArt | undefined, liste = false): string | null {
   if (!von || !nach) return 'Knoten nicht gefunden.';
+  if (nach === 'AUSWAHL' || von === 'AUSWAHL') return 'Die Gruppenauswahl hängt fest zwischen Werten und Ergebnissen – ihre Bedingungen stellst du am Knoten ein.';
   // Stufe E1 (#704): ein Wert lässt sich einem Ergebnis zuordnen (das Ergebnis zeigt ihn dann)
   if (von === 'WERT' || von === 'BERECHNET') {
     if (nach !== 'ERGEBNIS') return 'Von einem Wert führt eine Verbindung nur zu einem Ergebnis – das zeigt den Wert dann.';
@@ -381,6 +401,7 @@ export function knotenEntfernbar(d: Definition, k: Pick<AblaufKnoten, 'art' | 'b
     // Filter eines weiteren Zweigs (#704, Z1) steht für den Zweig – entfernen nimmt den ganzen Zweig heraus
     case 'FILTER': return k.zweig ? !!d.zweige?.some((z) => z.id === k.zweig) : d.filter.length > 0;
     case 'GRUPPE': return d.ausgabe.art !== 'LISTE' && t.gruppierung.art !== 'KEINE';
+    case 'AUSWAHL': return !!d.auswahl;
     // nur weitere Ergebnisse (#704, E1); Ergebnis 1 bleibt
     case 'ERGEBNIS': return !!k.bezug && !!d.ergebnisse?.some((e) => e.id === k.bezug);
     default: return false;
@@ -400,6 +421,7 @@ export function knotenEntfernen(d: Definition, k: Pick<AblaufKnoten, 'art' | 'be
     case 'WERT': case 'BERECHNET': return werteOhne(d, new Set([b]));
     case 'FILTER': return k.zweig ? zweigEntfernen(d, k.zweig) : { ...d, filter: [] };
     case 'GRUPPE': { const t = zweigSicht(d, k.zweig); return zweigZurueck(d, { ...t, gruppierung: { ...t.gruppierung, art: 'KEINE', feld: null } }, k.zweig); }
+    case 'AUSWAHL': { const { auswahl: _a, ...ohne } = d; return ohne; }
     case 'ERGEBNIS': return { ...d, ergebnisse: (d.ergebnisse ?? []).filter((e) => e.id !== b) };
     case 'HAT': {
       const r = werteOhne(d, new Set(alleKennzahlen(d).filter((x) => x.ueber === b).map((x) => x.id)));

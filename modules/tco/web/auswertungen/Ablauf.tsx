@@ -18,7 +18,7 @@ import type { Definition } from '../werte/typen';
  */
 /** Feld eines Tabellen-Knotens (Feldhaken) */
 export interface KnotenFeld { ref: string; text: string; typ: Feld['typ'] }
-export type PlusArt = 'GEHOERT' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNUNG' | 'ERGEBNIS' | 'ZWEIG';
+export type PlusArt = 'GEHOERT' | 'HAT' | 'FILTER' | 'GRUPPE' | 'WERT' | 'BERECHNUNG' | 'ERGEBNIS' | 'ZWEIG' | 'AUSWAHL';
 const PLUS: { art: PlusArt; text: string; icon: string }[] = [
   { art: 'GEHOERT', text: 'Gehört zu … (verknüpfte Tabelle)', icon: 'chain-link' },
   { art: 'HAT', text: 'Hat viele … (zusammengefasst)', icon: 'list' },
@@ -27,11 +27,12 @@ const PLUS: { art: PlusArt; text: string; icon: string }[] = [
   { art: 'WERT', text: 'Wert (Anzahl, Summe …)', icon: 'sum' },
   { art: 'BERECHNUNG', text: 'Berechnung (Formel)', icon: 'simulate' },
   { art: 'ZWEIG', text: 'Zweig (eigene Filter, Gruppe und Werte)', icon: 'split' },
+  { art: 'AUSWAHL', text: 'Gruppen auswählen (z. B. nur Anzahl über 10)', icon: 'sort' },
   { art: 'ERGEBNIS', text: 'Weiteres Ergebnis (eigene Darstellung)', icon: 'business-objects-experience' },
 ];
 
 const ICON: Record<AblaufArt, string> = {
-  START: 'table-view', PFAD: 'chain-link', HAT: 'list', FILTER: 'filter', GRUPPE: 'group-2', WERT: 'sum', BERECHNET: 'simulate', ERGEBNIS: 'business-objects-experience',
+  START: 'table-view', PFAD: 'chain-link', HAT: 'list', FILTER: 'filter', GRUPPE: 'group-2', WERT: 'sum', BERECHNET: 'simulate', AUSWAHL: 'sort', ERGEBNIS: 'business-objects-experience',
 };
 
 type KnotenDaten = {

@@ -34,6 +34,11 @@ export interface Ausgabe {
 export interface WeiteresErgebnis extends Ausgabe { id: string; name: string }
 /** Zweig (#704, Z1): eigene Filter, Gruppe und Kennzahlen ab der Start-Tabelle; Zweig 1 sind filter/gruppierung/kennzahlen */
 export interface Zweig { id: string; name: string; filter: Filter[]; gruppierung: Definition['gruppierung']; kennzahlen: Kennzahl[] }
+export type AuswahlOperator = '<' | '<=' | '>' | '>=' | '=' | '<>';
+export interface GruppenAuswahl {
+  bedingungen: { kennzahl: string; op: AuswahlOperator; wert: number }[];
+  rang?: { kennzahl: string; anzahl: number; absteigend: boolean } | null;
+}
 export interface Definition {
   quelle: string;
   kennzahlen: Kennzahl[];
@@ -46,6 +51,8 @@ export interface Definition {
   ergebnisse?: WeiteresErgebnis[];
   /** weitere Zweige (#704, Z1) */
   zweige?: Zweig[];
+  /** Gruppen auswählen (#704, K1): nur Gruppen mit passenden Werten bzw. die größten/kleinsten n */
+  auswahl?: GruppenAuswahl;
   /** Einzelwerte ohne Mindestgruppe – nur für Betrachter mit tco.werte:einzeln (#656) */
   einzeln?: boolean;
   /** Ablauf-Ansicht (#704): Lage verschobener Knoten, rechnet nicht mit */
