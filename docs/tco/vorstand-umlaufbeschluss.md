@@ -21,6 +21,10 @@ ins nächste Protokoll, mit derselben Beschlussnummer.
    Thema muss geparkt sein) oder im Reiter *Umlaufbeschlüsse* → *Umlaufbeschluss starten* (dann entsteht das Thema mit).
    Pflicht: Titel, Wortlaut, Frist (Vorgabe aus den Einstellungen, 2–60 Tage). Optional: Begründung, Betrag, Folgeaufgabe
    (Titel, wer, bis wann). Anlagen hängen am Thema.
+   **Regel je Umlauf** (Issue 689): *Angenommen, wenn* „alle zustimmen“ oder „die Mehrheit reicht“, vorbelegt aus den
+   Einstellungen. Für *Mehrheit* ist die **Grundlage** Pflicht (vorbelegt aus den Einstellungen, je Umlauf änderbar, z. B.
+   „§ 9 GO“); sie steht im Umlauf und im Protokoll. Gedacht für kleine Ausgaben bis zur Betragsgrenze (z. B. Balleinkauf),
+   die damit dokumentiert sind. Ohne Regelung in Satzung/GO bleibt rechtlich nur *einstimmig* (§ 32 Abs. 3 BGB).
    Gesperrt: Betrag über der Grenze; bei *einstimmig* ein Vorstandsmitglied ohne Portal-Zugang (es könnte nie zustimmen).
 2. **Benachrichtigen:** Push und E-Mail (Vorlage *vorstand.umlauf.start*) an alle, die abstimmen. Die Abstimmung steht in
    *Meine Aufgaben* und im Arbeitsvorrat („Abstimmen: …“).

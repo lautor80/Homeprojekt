@@ -58,7 +58,7 @@ export const umlaufPfad = (id: number) => `/tco/umlauf?u=${id}`;
 
 interface Vorlage {
   cfg: { regel: 'EINSTIMMIG' | 'MEHRHEIT'; grundlage: string | null; betrag_max: number | null; frist_tage: number };
-  regel_text: string; berechtigte: { adrnr: string; name: string; rolle: string | null; login: boolean }[];
+  regel_text: string; regeln: Record<'EINSTIMMIG' | 'MEHRHEIT', string>; berechtigte: { adrnr: string; name: string; rolle: string | null; login: boolean }[];
   frist: string; frist_min: string; frist_max: string; personen: { adrnr: string; name: string }[];
 }
 
@@ -67,24 +67,25 @@ export function UmlaufStarten({ thema, onClose, onFertig }: {
   thema?: { id: number; titel: string; beschreibung: string | null } | null; onClose: () => void; onFertig: (id: number) => void;
 }) {
   const [v, setV] = useState<Vorlage | null>(null);
-  const [f, setF] = useState({ titel: thema?.titel ?? '', text: '', begruendung: thema?.beschreibung ?? '', betrag: '', frist: '', folge: false, folge_titel: '', folge_adrnr: '', folge_faellig: '' });
+  const [f, setF] = useState({ titel: thema?.titel ?? '', text: '', begruendung: thema?.beschreibung ?? '', betrag: '', frist: '', regel: '' as '' | 'EINSTIMMIG' | 'MEHRHEIT', grundlage: '', folge: false, folge_titel: '', folge_adrnr: '', folge_faellig: '' });
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    api.get<Vorlage>(`${VS}/umlauf/vorlage`).then((r) => { setV(r); setF((x) => ({ ...x, frist: x.frist || r.frist })); }).catch((e) => setFehler((e as Error).message));
+    api.get<Vorlage>(`${VS}/umlauf/vorlage`).then((r) => { setV(r); setF((x) => ({ ...x, frist: x.frist || r.frist, regel: x.regel || r.cfg.regel, grundlage: x.grundlage || r.cfg.grundlage || '' })); }).catch((e) => setFehler((e as Error).message));
   }, []);
   const betrag = zahlLesen(f.betrag);
   const zuHoch = betrag != null && v?.cfg.betrag_max != null && betrag > v.cfg.betrag_max;
   const ohne = v?.berechtigte.filter((b) => !b.login) ?? [];
-  const blockiert = v?.cfg.regel === 'EINSTIMMIG' && ohne.length > 0;
-  const ok = !!v && f.titel.trim() && f.text.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.frist) && !zuHoch && !blockiert && (betrag == null || !Number.isNaN(betrag))
+  const regel = f.regel || v?.cfg.regel || 'EINSTIMMIG';
+  const blockiert = regel === 'EINSTIMMIG' && ohne.length > 0;
+  const ok = !!v && f.titel.trim() && f.text.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.frist) && !zuHoch && !blockiert && (regel === 'EINSTIMMIG' || !!f.grundlage.trim()) && (betrag == null || !Number.isNaN(betrag))
     && (!f.folge || (f.folge_titel.trim() && f.folge_adrnr));
 
   async function starten() {
     setBusy(true); setFehler(null);
     try {
       const r = await api.post<{ id: number; text: string; hinweise: string[] }>(`${VS}/umlauf`, {
-        thema_id: thema?.id ?? null, titel: f.titel, text: f.text, begruendung: f.begruendung || null, betrag, frist: f.frist,
+        thema_id: thema?.id ?? null, titel: f.titel, text: f.text, begruendung: f.begruendung || null, betrag, frist: f.frist, regel, grundlage: regel === 'MEHRHEIT' ? f.grundlage : null,
         folge_titel: f.folge ? f.folge_titel : null, folge_adrnr: f.folge ? f.folge_adrnr : null, folge_faellig: f.folge ? f.folge_faellig || null : null,
       });
       toast([r.text, ...r.hinweise].join(' '), r.hinweise.length ? 8000 : 4000);
@@ -98,7 +99,7 @@ export function UmlaufStarten({ thema, onClose, onFertig }: {
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
       {!v ? <BusyIndicator active /> : (<>
         <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
-          Für Kleinigkeiten zwischen den Sitzungen. Regel: {v.regel_text}{v.cfg.grundlage ? ` (${v.cfg.grundlage})` : ''}.
+          Für Kleinigkeiten zwischen den Sitzungen, z. B. Balleinkauf.
           {v.cfg.betrag_max != null ? ` Bis ${eur(v.cfg.betrag_max)}.` : ''} Satzungsfragen, Personal, Beiträge und Ausschlüsse gehören in die Sitzung.
           Jede Stimme „In Sitzung besprechen“ beendet den Umlauf. Das Ergebnis kommt automatisch ins nächste Protokoll.
         </MessageStrip>
@@ -121,6 +122,20 @@ export function UmlaufStarten({ thema, onClose, onFertig }: {
             <Input value={f.betrag} placeholder="leer = kein Betrag" valueState={zuHoch ? 'Negative' : 'None'} onInput={(e) => setF({ ...f, betrag: e.target.value })}
                    valueStateMessage={<div>Über der Grenze für Umlaufbeschlüsse – bitte in der Sitzung beschließen.</div>} />
           </FieldBox>
+          <FieldBox label="Angenommen, wenn" wide>
+            <SegmentedButton accessibleName="Regel" onSelectionChange={(e) => setF({ ...f, regel: ((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.r as 'EINSTIMMIG' | 'MEHRHEIT') ?? 'EINSTIMMIG' })}>
+              <SegmentedButtonItem data-r="EINSTIMMIG" selected={regel === 'EINSTIMMIG'}>alle zustimmen</SegmentedButtonItem>
+              <SegmentedButtonItem data-r="MEHRHEIT" selected={regel === 'MEHRHEIT'}>die Mehrheit reicht</SegmentedButtonItem>
+            </SegmentedButton>
+            <Text className="portal-muted portal-small">{v.regeln[regel]}</Text>
+          </FieldBox>
+          {regel === 'MEHRHEIT' && (
+            <FieldBox label="Grundlage für die Mehrheit" required wide>
+              <Input value={f.grundlage} maxlength={500} placeholder="z. B. § 8 Abs. 4 Satzung oder Geschäftsordnung des Vorstands" valueState={f.grundlage.trim() ? 'None' : 'Critical'}
+                     onInput={(e) => setF({ ...f, grundlage: e.target.value })} style={{ width: '100%' }} />
+              <Text className="portal-muted portal-small">Ohne Regelung in Satzung oder Geschäftsordnung müssen nach § 32 Abs. 3 BGB alle zustimmen. Die Grundlage steht im Protokoll.</Text>
+            </FieldBox>
+          )}
           <FieldBox label="Abstimmen bis (einschließlich)" required>
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.frist} minDate={v.frist_min} maxDate={v.frist_max} onChange={(e) => setF({ ...f, frist: e.detail.value })} />
           </FieldBox>

@@ -282,3 +282,18 @@ test('Generalversammlung: optional Punkt mit den angenommenen Umlaufbeschlüssen
   assert.equal((String(t.text).match(/<!-- Umlaufbeschlüsse -->/g) ?? []).length, 1, 'Block nur einmal');
   await sql`update tco.vs_umlauf set titel = 'Neue Netze' where titel = 'Neue Netze 2'`;
 });
+
+test('Regel je Umlauf (Issue 689): Mehrheit nur mit Grundlage, sonst einstimmig nach den Einstellungen', async () => {
+  const basis = { titel: 'Bälle', text: 'Es werden 10 Dosen Bälle für 90 € gekauft.', betrag: 90, frist: addTage(H, 5) };
+  let r = await admin('POST', `${V}/umlauf`, { ...basis, regel: 'MEHRHEIT' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /§ 32 Abs\. 3 BGB/);
+  r = await admin('POST', `${V}/umlauf`, { ...basis, regel: 'MEHRHEIT', grundlage: '§ 9 Abs. 2 Geschäftsordnung' });
+  ok(r);
+  const [u] = await sql`select regel, grundlage from tco.vs_umlauf where id = ${r.body.id}`;
+  assert.deepEqual([u.regel, u.grundlage], ['MEHRHEIT', '§ 9 Abs. 2 Geschäftsordnung']);
+  // ohne Angabe gilt die Vorgabe (einstimmig) – mit Dora ohne Portalzugang käme der Umlauf nie zustande
+  r = await admin('POST', `${V}/umlauf`, { ...basis, titel: 'Bälle 2', grundlage: 'wird ignoriert' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /einstimmiger Umlauf/);
+});

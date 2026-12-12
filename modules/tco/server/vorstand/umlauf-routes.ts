@@ -58,7 +58,7 @@ export async function umlaufRoutes(app: FastifyInstance) {
     const h = heute();
     const p = await personenLesen(DB);
     return {
-      cfg, regel_text: UMLAUF_REGEL_TEXT[cfg.regel], berechtigte: await berechtigteLesen(DB, cfg), frist: addTage(h, cfg.frist_tage),
+      cfg, regel_text: UMLAUF_REGEL_TEXT[cfg.regel], regeln: UMLAUF_REGEL_TEXT, berechtigte: await berechtigteLesen(DB, cfg), frist: addTage(h, cfg.frist_tage),
       frist_min: addTage(h, FRIST_MIN), frist_max: addTage(h, FRIST_MAX), personen: [...p.vorstand, ...p.helfer.filter((x) => !p.vorstand.some((v) => v.adrnr === x.adrnr))],
     };
   });
@@ -83,6 +83,7 @@ export async function umlaufRoutes(app: FastifyInstance) {
       thema_id: nr.nullish(), titel: z.string().trim().min(1, 'Bitte den Umlaufbeschluss benennen.').max(200),
       text: z.string().trim().min(1, 'Bitte den Wortlaut angeben.').max(20_000), begruendung: z.string().max(20_000).nullish(),
       betrag: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(10_000_000).nullish()), frist: datum,
+      regel: z.enum(['EINSTIMMIG', 'MEHRHEIT']).nullish(), grundlage: z.string().trim().max(500).nullish(),
       folge_titel: z.string().max(200).nullish(), folge_adrnr: z.string().max(20).nullish(), folge_faellig: datum.nullish().or(z.literal('').transform(() => null)),
     }).parse(req.body);
     const p = person(req);
