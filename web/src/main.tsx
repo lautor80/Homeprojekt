@@ -11,6 +11,7 @@ import { App } from './App';
 import { autofillSperren } from './autofill';
 import { erscheinungInitialisieren } from './theme';
 import { dichteInitialisieren } from './dichte';
+import { seitentitelAnpassen } from './geraet';
 import './styles.css';
 
 setLanguage('de');
@@ -18,6 +19,7 @@ setLanguage('de');
 setDefaultFontLoading(false);
 erscheinungInitialisieren();
 dichteInitialisieren();
+seitentitelAnpassen();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
