@@ -69,19 +69,22 @@ export async function ewKatalog(db: Db): Promise<EwKatalog> {
   const h = heute();
   for (const z of defs) {
     let gruppiert: boolean;
+    const liste = z.definition.ausgabe.art === 'LISTE';
     try {
       const a = abfrageBauen(quellen, z.definition, { jahr: Number(h.slice(0, 4)), heute: h });
       if (ohneRecht(quellen, a.tabellen, darf)) continue;
       gruppiert = a.gruppiert;
     } catch { continue; }
-    const sp = spaltenVon(z.definition);
+    // Liste: keine Kacheln (die Kennzahlen zählen nicht), nur als Tabelle
+    const sp = liste ? [] : spaltenVon(z.definition);
     sp.forEach((s, i) => {
       const key = `EW_${z.id}_${i + 1}`, titel = kachelTitel(z, s.name, sp.length);
       out.kpis.push({ key, titel, bereich: EW_BEREICH });
       titelMerken(key, titel);
     });
     titelMerken(`EW_${z.id}`, z.name);
-    if (gruppiert) {
+    if (liste) out.tabellen.push({ key: `EW_${z.id}`, titel: z.name, bereich: EW_BEREICH });
+    else if (gruppiert) {
       out.diagramme.push({ key: `EW_${z.id}`, titel: z.name, bereich: EW_BEREICH, art: z.definition.ausgabe.diagramm });
       out.tabellen.push({ key: `EW_${z.id}`, titel: z.name, bereich: EW_BEREICH });
     }

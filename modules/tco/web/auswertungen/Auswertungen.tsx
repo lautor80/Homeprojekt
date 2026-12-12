@@ -58,6 +58,7 @@ const DARSTELLUNG: { d: Darstellung; text: string; icon: string }[] = [
   { d: 'LINIE', text: 'Linie', icon: 'line-chart' },
   { d: 'KOMBI', text: 'Kombi', icon: 'line-chart-dual-axis' },
   { d: 'TABELLE', text: 'Tabelle', icon: 'table-view' },
+  { d: 'LISTE', text: 'Liste', icon: 'list' },
 ];
 const EINHEIT_TEXT = { MONAT: 'Monat', QUARTAL: 'Quartal', JAHR: 'Jahr' } as const;
 const ZEITRAUM_EW = { ALLE: 'Gesamter Bestand', JAHR: 'Jahr', LETZTE12: 'Letzte 12 Monate', STICHTAG: 'Bestand am Stichtag' } as const;
@@ -271,11 +272,24 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const ablegen = (z: Zug, ablage?: Ablage) => {
     if ('reihe' in z) { reiheDazu(z.reihe); return; }
     if (!d) { toast('Erst eine Datenquelle wählen.'); return; }
+    // Liste (#704, L3): ein Feld wird zur Spalte (Filter bleiben Filter)
+    if (d.ausgabe.art === 'LISTE' && ablage !== 'FILTER') {
+      if (!z.feld) { toast('Eine Liste zeigt Zeilen – „Anzahl“ passt dazu nicht. Ein Feld als Spalte wählen.'); return; }
+      spalteDazu(z.feld.ref);
+      return;
+    }
     if (extras && ablage === 'GRUPPE' && z.feld && z.feld.typ !== 'DATUM') { toast('Diagramm-Extras brauchen die Gruppierung nach Zeit – erst die Extras entfernen.'); return; }
     const r = feldAblegen(d, z.feld, ablage ?? (z.feld && extras && z.feld.typ !== 'DATUM' && z.feld.typ !== 'ZAHL' ? 'FILTER' : undefined));
     if (typeof r === 'string') { toast(r); return; }
     // nach dem Gruppieren die vorgeschlagene Darstellung übernehmen
     aendern(r.gruppierung.art !== d.gruppierung.art || r.gruppierung.feld !== d.gruppierung.feld ? darstellungSetzen(r, darstellungVorschlag(r)) : r);
+  };
+  const spalteDazu = (ref: string) => {
+    if (!d) return;
+    const l = d.ausgabe.spalten ?? [];
+    if (l.includes(ref)) { toast('Diese Spalte ist schon dabei.'); return; }
+    if (l.length >= 12) { toast('Höchstens 12 Spalten.'); return; }
+    aendern({ ...d, ausgabe: { ...d.ausgabe, spalten: [...l, ref] } });
   };
   const reiheDazu = (id: string) => {
     if (d && d.gruppierung.art !== 'ZEIT') { toast('Reihen anderer Quellen passen nur zu einer Gruppierung nach Zeit – erst nach Zeit gruppieren.'); return; }
@@ -430,6 +444,11 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
   const feldHaken = (f: KnotenFeld, an: boolean) => {
     if (!d) return;
     if (an) { ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } }); return; }
+    if (d.ausgabe.art === 'LISTE') {
+      // Liste: nur aus Spalten, Sortierung und Filtern nehmen – Werte und Gruppe bleiben für einen Wechsel zurück unverändert
+      aendern({ ...d, filter: d.filter.filter((x) => x.feld !== f.ref), ausgabe: { ...d.ausgabe, spalten: (d.ausgabe.spalten ?? []).filter((r) => r !== f.ref), sortierung: d.ausgabe.sortierung?.feld === f.ref ? null : d.ausgabe.sortierung } });
+      return;
+    }
     const r = feldEntfernen(d as AblaufDefinition, f.ref) as unknown as Definition;
     aendern(r.gruppierung.art !== d.gruppierung.art ? darstellungSetzen(r, 'KACHEL') : r);
   };
@@ -451,6 +470,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     const k = nach.art === 'WERT' ? d.kennzahlen.find((x) => x.id === nach.bezug) : undefined;
     if (k?.ueber) { toast('Dieser Wert kommt aus einer Tabelle „hat viele“ – sein Feld wählst du in der Pille.'); return; }
     const setzen = (f: KnotenFeld) => {
+      if (ziel === 'SPALTE') { spalteDazu(f.ref); setWahl(nach.id); return; }
       if (ziel === 'GRUPPE') { ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } }, 'GRUPPE'); setWahl(ABLAUF_GRUPPE); return; }
       if (ziel === 'FILTER') { ablegen({ feld: { ref: f.ref, typ: f.typ, text: f.text } }, 'FILTER'); setWahl(ABLAUF_FILTER); popSpaeter(`f-${d.filter.length}`); return; }
       if (!k) return;
@@ -461,7 +481,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
     };
     const passend = ziel === 'WERT' && k?.funktion === 'VERBLEIB' ? liste.filter((f) => f.typ === 'DATUM') : liste;
     setAuswahl({
-      titel: `Feld aus „${von.titel}“ für ${ziel === 'GRUPPE' ? 'die Gruppe' : ziel === 'FILTER' ? 'einen neuen Filter' : `„${nach.titel}“`}`,
+      titel: `Feld aus „${von.titel}“ für ${ziel === 'GRUPPE' ? 'die Gruppe' : ziel === 'FILTER' ? 'einen neuen Filter' : ziel === 'SPALTE' ? 'eine Spalte der Liste' : `„${nach.titel}“`}`,
       eintraege: passend.map((f) => ({ key: f.ref, text: f.text, icon: TYP_ICON[f.typ], los: () => setzen(f) })),
     });
   };
@@ -732,7 +752,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
               {ewV && d && !mitExtras && d.ausgabe.art === 'KACHEL' && <div className="portal-ew__kacheln">{ewV.kacheln.map((k) => <KpiTile key={k.key} kpi={k} />)}</div>}
               {ewDiagramm && d && !mitExtras && d.ausgabe.art === 'DIAGRAMM' && <FolienDiagramm d={ewDiagramm} breite={breite} hoehe={hoehe} />}
               {bkV && bkV.diagramm.serien.length > 0 && <FolienDiagramm d={bkV.diagramm} breite={breite} hoehe={hoehe} />}
-              {((ewV && d && !mitExtras && d.ausgabe.art === 'TABELLE') || (tabelle && (ewV || bkV))) && (
+              {((ewV && d && !mitExtras && (d.ausgabe.art === 'TABELLE' || d.ausgabe.art === 'LISTE')) || (tabelle && (ewV || bkV))) && (
                 <WerteTabelle t={bkV ? bkV.tabelle : ewV!.tabelle} />
               )}
               {ewV && <Text className="portal-muted portal-small">{ewV.ergebnis.zeitraumText}</Text>}
@@ -762,6 +782,9 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
                 );
               })}
             </div>
+          )}
+          {d && !extras && d.ausgabe.art === 'LISTE' && (
+            <ListeSpalten d={d} felder={felder} feldText={feldText} onAendern={aendern} personen={!!(q?.personenbezogen || q?.verknuepfungen.some((v) => v.personenbezogen))} />
           )}
           {d && !extras && d.ausgabe.art === 'TABELLE' && (
             <div className="portal-ew__optionen">
@@ -859,7 +882,7 @@ function Designer({ start, quellen, reihen, onZurueck }: { start: Start; quellen
              actions={<Button design="Transparent" icon="nav-back" onClick={() => onZurueck(geaendert || !!ewId || !!edId)}>Zur Liste</Button>}
              footer={<FussLeiste endContent={<>
                {schluessel && <ZurFolie schluessel={schluessel} titel={name || 'Auswertung'} quelle="Auswertungen" text="Auf Folie" disabled={geaendert}
-                                        typ={!edId && d?.ausgabe.art === 'KACHEL' ? 'KENNZAHL' : !edId && d?.ausgabe.art === 'TABELLE' ? 'TABELLE' : undefined} />}
+                                        typ={!edId && d?.ausgabe.art === 'KACHEL' ? 'KENNZAHL' : !edId && (d?.ausgabe.art === 'TABELLE' || d?.ausgabe.art === 'LISTE') ? 'TABELLE' : undefined} />}
                {darfSichern && <Button design="Emphasized" icon="save" disabled={!name.trim() || !geaendert} onClick={sichern}>Sichern</Button>}
                {darfSichern && (ewId || edId) && <Button design="Transparent" icon="delete" onClick={() => setLoeschen(true)}>Löschen</Button>}
              </>} />}>
@@ -987,7 +1010,44 @@ function WerteTabelle({ t }: { t: { kopf: string[]; zeilen: string[][] } }) {
 }
 
 // ---------------------------------------------------------------- Liste
-const AUSGABE_TEXT: Record<string, string> = { KACHEL: 'Kachel', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle' };
+const AUSGABE_TEXT: Record<string, string> = { KACHEL: 'Kachel', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle', LISTE: 'Liste' };
+
+/** Liste (#704, L3): Spalten (Reihenfolge, entfernen, hinzufügen) und Sortierung */
+function ListeSpalten({ d, felder, feldText, onAendern, personen }: {
+  d: Definition; felder: FeldMitRef[]; feldText: (ref: string) => string; onAendern: (d: Definition) => void; personen: boolean;
+}) {
+  const l = d.ausgabe.spalten ?? [];
+  const setzen = (spalten: string[]) => onAendern({ ...d, ausgabe: { ...d.ausgabe, spalten } });
+  const tauschen = (i: number) => { const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; setzen(n); };
+  const sort = d.ausgabe.sortierung ?? null;
+  return (
+    <div className="portal-ew__optionen portal-aw__liste">
+      <Label>Spalten</Label>
+      {!l.length && <Text className="portal-muted portal-small">Noch keine – Felder anklicken (links bzw. Feldhaken im Ablauf) oder hier wählen.</Text>}
+      <ol className="portal-aw__spalten">
+        {l.map((r, i) => (
+          <li key={r}>
+            <span className="portal-aw__spalte-text">{feldText(r)}</span>
+            <Button design="Transparent" icon="navigation-up-arrow" tooltip="Nach vorn" disabled={i === 0} onClick={() => tauschen(i)} />
+            <Button design="Transparent" icon="decline" tooltip="Spalte entfernen" onClick={() => setzen(l.filter((x) => x !== r))} />
+          </li>
+        ))}
+      </ol>
+      {l.length < 12 && <FeldWahl felder={felder.filter((f) => !l.includes(f.ref))} wert={null} leer="+ Spalte hinzufügen" onWahl={(ref) => ref && setzen([...l, ref])} />}
+      <Label>Sortieren nach</Label>
+      <div className="portal-ew__zeile">
+        <FeldWahl felder={felder} wert={sort?.feld} leer="Spaltenreihenfolge" breite="12rem"
+                  onWahl={(ref) => onAendern({ ...d, ausgabe: { ...d.ausgabe, sortierung: ref ? { feld: ref, absteigend: sort?.absteigend ?? false } : null } })} />
+        <CheckBox text="absteigend" checked={!!sort?.absteigend} disabled={!sort}
+                  onChange={(e) => sort && onAendern({ ...d, ausgabe: { ...d.ausgabe, sortierung: { ...sort, absteigend: e.target.checked } } })} />
+      </div>
+      <Text className="portal-muted portal-small">
+        Eine Liste zeigt einzelne Zeilen (höchstens 500) mit Filtern und Zeitraum; Gruppen und Werte zählen dabei nicht.
+        {personen ? ' Personenbezogen: sichtbar nur mit „Einzelwerte zeigen“ und dem Recht „Einzelwerte sehen“.' : ''}
+      </Text>
+    </div>
+  );
+}
 interface Zeile { key: string; start: Start; name: string; art: string; quelle: string; katalog: string; geaendert: string }
 
 export function Auswertungen() {

@@ -6,7 +6,7 @@
 import { AbfrageFehler, type Abfrage, periodenLabel } from './abfrage.js';
 import { brauchtVorjahr, FormelFehler, namensAufloesung, parsen, rechnen, referenzen, type Kontext, type Reihe } from './formel.js';
 import { gesamtErlaubt, KLEIN_KEY, kleinLabel, mindestgruppe } from './mindestgruppe.js';
-import { MAX_GRUPPEN, spaltenVon, type Definition } from './modell.js';
+import { MAX_GRUPPEN, MAX_LISTE, spaltenVon, type Definition } from './modell.js';
 
 /** Zeile der Datenbank: g = Gruppe, gesamt = Gesamtzeile, w_<id> = Kennzahl, personen = Personen (personenbezogen) */
 export type Zeile = Record<string, unknown>;
@@ -25,6 +25,8 @@ export interface Ergebnis {
   zeitraumText: string;
   personenbezogen: boolean;
   gruppiert: boolean;
+  /** Liste (#704, L3): fertige Zeilen statt Gruppen × Kennzahlen */
+  liste?: { kopf: string[]; zeilen: string[][] };
 }
 
 const zahl = (x: unknown): number | null => (x === null || x === undefined ? null : Number.isFinite(Number(x)) ? Number(x) : null);
@@ -33,7 +35,7 @@ const nullwert = (d: Definition, id: string) => (['ANZAHL', 'SUMME', 'EINDEUTIG'
 
 /** Braucht die Definition das Vorjahr (Kachel mit Vorjahr oder VORJAHR in einer Formel)? */
 export function vorjahrNoetig(d: Definition): boolean {
-  if (d.zeitraum.art === 'ALLE') return false;
+  if (d.zeitraum.art === 'ALLE' || d.ausgabe.art === 'LISTE') return false;
   if (d.ausgabe.art === 'KACHEL') return true;
   const namen = namensAufloesung(spaltenVon(d));
   return d.berechnet.some((b) => { try { return brauchtVorjahr(parsen(b.formel, namen)); } catch { return false; } });
@@ -212,8 +214,34 @@ export function diagramm(d: Definition, e: Ergebnis): { kategorien: string[]; se
   return { kategorien: e.gruppen.map((g) => g.label), serien: reihen.map((s) => ({ name: s.name, werte: e.werte[s.id].map((x) => x ?? 0), typ: typ(s.id) })) };
 }
 
-/** Tabelle: Gruppen × Kennzahlen, auf Wunsch mit Anteil je Kennzahl und Gesamtzeile */
+/** Wert einer Listenzelle als Text: Zahl deutsch, Datum TT.MM.JJJJ, Ja/Nein */
+export function zelleText(v: unknown, typ: 'ZAHL' | 'DATUM' | 'TEXT' | 'JANEIN'): string {
+  if (v === null || v === undefined || v === '') return '';
+  if (typ === 'ZAHL') { const n = Number(v); return Number.isFinite(n) ? zahlText(n, Number.isInteger(n) ? 0 : 2) : String(v); }
+  if (typ === 'DATUM') {
+    const s = v instanceof Date ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}` : String(v).slice(0, 10);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    return m ? `${m[3]}.${m[2]}.${m[1]}` : s;
+  }
+  if (typ === 'JANEIN') return v === true || v === 't' || v === 'true' ? 'Ja' : 'Nein';
+  return String(v);
+}
+
+/** Liste (#704, L3): Zeilen der Abfrage → Ergebnis mit fertiger Tabelle; mehr als MAX_LISTE Zeilen werden abgeschnitten */
+export function listeBauen(a: Abfrage, zeilen: Zeile[]): Ergebnis {
+  const sp = a.liste ?? [];
+  const gekuerzt = zeilen.length > MAX_LISTE;
+  const z = zeilen.slice(0, MAX_LISTE).map((r) => sp.map((s, i) => zelleText(r[`c${i}`], s.typ)));
+  return {
+    gruppen: [], spalten: [], werte: {}, gesamt: {}, vorjahr: null, gekuerzt, zeitraumText: a.zeitraumText, personenbezogen: a.personenbezogen, gruppiert: false,
+    hinweise: [...(gekuerzt ? [`Nur die ersten ${MAX_LISTE} Zeilen – bitte filtern oder sortieren.`] : []), ...(z.length ? [] : ['Keine Daten'])],
+    liste: { kopf: sp.map((s) => s.text), zeilen: z.length ? z : [['Keine Daten', ...sp.slice(1).map(() => '')]] },
+  };
+}
+
+/** Tabelle: Gruppen × Kennzahlen, auf Wunsch mit Anteil je Kennzahl und Gesamtzeile (Liste: deren Zeilen) */
 export function tabelle(d: Definition, e: Ergebnis, gruppeText = 'Gruppe'): { kopf: string[]; zeilen: string[][] } {
+  if (e.liste) return e.liste;
   const reihen = gezeigt(d, e);
   const kopf = [e.gruppiert ? gruppeText : 'Zeitraum'];
   for (const s of reihen) {

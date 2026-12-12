@@ -130,3 +130,7 @@
 .portal-aw__fluss-felder label { display: flex; align-items: center; gap: 0.25rem; font-size: 0.8125rem; padding: 0.125rem 0; cursor: pointer; }
 .portal-aw__fluss-felder input { margin: 0; accent-color: var(--sapButton_Emphasized_Background); }
 .portal-aw__auswahl { max-height: 60vh; margin-top: 0.5rem; }
+/* L3: Spalten einer Liste */
+.portal-aw__spalten { margin: 0; padding: 0 0 0 1.25rem; }
+.portal-aw__spalten li { display: flex; align-items: center; gap: 0.25rem; }
+.portal-aw__spalte-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

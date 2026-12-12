@@ -9,7 +9,7 @@
  *   - Operatoren, Funktionen und Zeiteinheiten aus festen Listen; berechnete Spalten sind fest im Code (quellen.ts).
  * Ausgeführt wird in rechnen.ts in einer lesenden Transaktion mit Zeitlimit.
  */
-import { FUNKTION_TEXT as FUNKTION_NAME, MAX_EBENEN, MAX_GRUPPEN, MAX_VERBLEIB_JAHRE, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
+import { FUNKTION_TEXT as FUNKTION_NAME, MAX_EBENEN, MAX_GRUPPEN, MAX_LISTE, MAX_VERBLEIB_JAHRE, type Definition, type Einheit, type FeldTyp, type Filter, type Quelle, type ZeitEinheit } from './modell.js';
 import { zahlLesen as zahl } from '../../../../server/src/zahlen.js';
 
 export class AbfrageFehler extends Error {}
@@ -27,6 +27,8 @@ export interface Abfrage {
   bestand: boolean;
   gruppiert: boolean;
   zeitraumText: string;
+  /** Liste (#704, L3): Spalten in der Reihenfolge c0, c1 … der Zeilen */
+  liste?: { text: string; typ: FeldTyp }[];
 }
 
 export interface BauOptionen {
@@ -287,6 +289,24 @@ export function abfrageBauen(quellen: Map<string, Quelle>, d: Definition, o: Bau
     }
   }
   for (const f of d.filter) wo.push(bedingung(f));
+
+  // ---------------------------------------------------------------- Liste (#704, Stufe L3): einzelne Zeilen statt Kennzahlen
+  if (d.ausgabe.art === 'LISTE') {
+    const spalten = d.ausgabe.spalten ?? [];
+    if (!spalten.length) throw new AbfrageFehler('Für eine Liste bitte mindestens ein Feld als Spalte wählen.');
+    const fs = spalten.map((r) => feld(r));
+    const s = d.ausgabe.sortierung?.feld ? feld(d.ausgabe.sortierung.feld) : null;
+    const ordnung = s ? `${s.sql} ${d.ausgabe.sortierung!.absteigend ? 'desc' : 'asc'} nulls last, ` : '';
+    const tab = [q.tabelle, ...[...joins.values()].map((j) => j.quelle.tabelle)];
+    const pers = !!q.person || [...joins.values()].some((j) => !!j.quelle.person);
+    const sel = fs.map((f, i) => `${f.sql} as ${ident(`c${i}`)}`).join(', ');
+    const w = wo.length ? ` where ${wo.join(' and ')}` : '';
+    return {
+      text: `select ${sel} from tco.${ident(q.tabelle)} t${joinSql(joins)}${w} order by ${ordnung}${fs.map((_f, i) => i + 1).join(', ')} limit ${MAX_LISTE + 1}`,
+      params, tabellen: [...new Set(tab)], personenbezogen: pers, perioden: null, bestand: false, gruppiert: false, zeitraumText: zr.text,
+      liste: fs.map((f) => ({ text: f.text, typ: f.typ })),
+    };
+  }
 
   // ---------------------------------------------------------------- Verbleib (Kohorte, #656 Stufe 5)
   /**

@@ -6,7 +6,7 @@ import { can } from '../../../../server/src/auth.js';
 import { aktuelleAnfrage } from '../../../../server/src/kontext.js';
 import { heute } from '../format.js';
 import { abfrageBauen, AbfrageFehler, type Abfrage, type BauOptionen } from './abfrage.js';
-import { ergebnisBauen, formelnPruefen, vorjahrNoetig, type Ergebnis, type Zeile } from './ergebnis.js';
+import { ergebnisBauen, formelnPruefen, listeBauen, vorjahrNoetig, type Ergebnis, type Zeile } from './ergebnis.js';
 import { zuKlein } from './mindestgruppe.js';
 import type { Definition, Quelle } from './modell.js';
 import { ohneRecht, verzeichnisLaden } from './verzeichnis.js';
@@ -62,6 +62,17 @@ export async function berechnen(d: Definition, o: { jahr: number; heute?: string
   if (fehlt) throw new KeinRecht(fehlt);
   // „Einzelwerte zeigen“ an der Auswertung + Recht „Einzelwerte sehen“ beim Betrachter: keine Mindestgruppe (#656)
   const einzeln = a.personenbezogen && !!d.einzeln && o.darf(RECHT_EINZELN);
+  // Liste (#704, L3): zeigt einzelne Zeilen – bei Personenbezug nur mit Schalter und Recht „Einzelwerte sehen“
+  if (a.liste) {
+    if (a.personenbezogen && !einzeln) {
+      throw new AbfrageFehler(d.einzeln
+        ? 'Diese Liste zeigt einzelne Personen – sichtbar nur mit dem Recht „Einzelwerte sehen“.'
+        : 'Eine Liste aus personenbezogenen Daten zeigt einzelne Personen – dafür an der Auswertung „Einzelwerte zeigen“ einschalten (nur mit dem Recht „Einzelwerte sehen“).');
+    }
+    const e = listeBauen(a, await lauf(a));
+    if (einzeln) e.hinweise.unshift('Einzelwerte: Liste mit Personen (Recht „Einzelwerte sehen“).');
+    return e;
+  }
   if (einzeln) a.personenbezogen = false;
   const zeilen = await lauf(a);
   // Mindestgruppe: kleine Gruppen (Feld) in einer eigenen Abfrage zusammenfassen

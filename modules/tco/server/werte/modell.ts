@@ -12,7 +12,10 @@ export type Operator = '=' | '<>' | '<' | '<=' | '>' | '>=' | 'ENTHAELT' | 'BEGI
 export type Einheit = 'TAG' | 'MONAT' | 'JAHR';
 export type ZeitEinheit = 'MONAT' | 'QUARTAL' | 'JAHR';
 export type DiagrammArt = 'LINIE' | 'SAEULEN' | 'KOMBI';
-export type AusgabeArt = 'KACHEL' | 'DIAGRAMM' | 'TABELLE';
+export type AusgabeArt = 'KACHEL' | 'DIAGRAMM' | 'TABELLE' | 'LISTE';
+/** Liste (#704, Stufe L3): höchstens so viele Zeilen, höchstens so viele Spalten */
+export const MAX_LISTE = 500;
+export const MAX_LISTE_SPALTEN = 12;
 
 export const FUNKTION_TEXT: Record<Funktion, string> = {
   ANZAHL: 'Anzahl', SUMME: 'Summe', MITTEL: 'Mittelwert', MIN: 'Minimum', MAX: 'Maximum', EINDEUTIG: 'Anzahl eindeutig', VERBLEIB: 'Verbleib',
@@ -73,6 +76,9 @@ export interface Ausgabe {
   anteil: boolean;
   summe: boolean;
   ampel: Ampel[];
+  /** Liste (#704, Stufe L3): Spalten (Feldbezüge) und Sortierung; die Kennzahlen zählen bei einer Liste nicht */
+  spalten?: FeldRef[];
+  sortierung?: { feld: FeldRef; absteigend: boolean } | null;
 }
 export interface Definition {
   quelle: string;

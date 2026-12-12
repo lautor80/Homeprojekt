@@ -49,7 +49,7 @@ export const wertKnoten = (id: string) => `wert:${id}`;
 
 const ZEITRAUM: Record<Definition['zeitraum']['art'], string> = { ALLE: 'gesamter Bestand', JAHR: 'Jahr', LETZTE12: 'letzte 12 Monate', STICHTAG: 'Stichtag' };
 const EINHEIT: Record<Definition['gruppierung']['einheit'], string> = { MONAT: 'Monat', QUARTAL: 'Quartal', JAHR: 'Jahr' };
-const AUSGABE: Record<Definition['ausgabe']['art'], string> = { KACHEL: 'Kachel', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle' };
+const AUSGABE: Record<Definition['ausgabe']['art'], string> = { KACHEL: 'Kachel', DIAGRAMM: 'Diagramm', TABELLE: 'Tabelle', LISTE: 'Liste' };
 const DIAGRAMM: Record<Definition['ausgabe']['diagramm'], string> = { LINIE: 'Linie', SAEULEN: 'Säulen', KOMBI: 'Kombi' };
 const FUNKTION: Record<string, string> = { ANZAHL: 'Anzahl', SUMME: 'Summe', MITTEL: 'Mittelwert', MIN: 'Minimum', MAX: 'Maximum', EINDEUTIG: 'eindeutig', VERBLEIB: 'Verbleib' };
 
@@ -64,6 +64,12 @@ function verwendungen(d: Definition): { knoten: string; ref: string }[] {
   dazu(ABLAUF_FILTER, d.zeitraum.art !== 'ALLE' ? d.zeitraum.feld : null);
   dazu(ABLAUF_FILTER, d.zeitraum.art === 'STICHTAG' ? d.zeitraum.bisFeld : null);
   for (const f of d.filter) if (!istHat(f.op)) dazu(ABLAUF_FILTER, f.feld);
+  // Liste (L3): Spalten und Sortierung gehen direkt ins Ergebnis, Gruppe und Kennzahlen zählen nicht
+  if (d.ausgabe.art === 'LISTE') {
+    for (const r of d.ausgabe.spalten ?? []) dazu(ABLAUF_ERGEBNIS, r);
+    dazu(ABLAUF_ERGEBNIS, d.ausgabe.sortierung?.feld);
+    return out;
+  }
   dazu(ABLAUF_GRUPPE, d.gruppierung.art !== 'KEINE' ? d.gruppierung.feld : null);
   for (const k of d.kennzahlen) {
     if (k.ueber) continue; // Felder „hat viele“ gehören zur Tabelle „hat viele“
@@ -117,14 +123,15 @@ export function ablaufAus(d: Definition, namen: AblaufNamen, offen: Iterable<str
   const g = d.gruppierung;
   knoten.push({
     id: ABLAUF_GRUPPE, art: 'GRUPPE', kopf: 'Gruppieren', spalte: 1, zeile: 1,
-    titel: g.art === 'KEINE' ? 'ohne Gruppe' : g.art === 'ZEIT' ? `je ${EINHEIT[g.einheit]}` : `nach ${g.feld ? namen.feld(g.feld) : '…'}`,
+    titel: d.ausgabe.art === 'LISTE' ? 'zählt bei einer Liste nicht' : g.art === 'KEINE' ? 'ohne Gruppe' : g.art === 'ZEIT' ? `je ${EINHEIT[g.einheit]}` : `nach ${g.feld ? namen.feld(g.feld) : '…'}`,
     chips: g.art === 'ZEIT' && g.feld ? [namen.feld(g.feld)] : [],
   });
   kante(ABLAUF_START, ABLAUF_FILTER);
   kante(ABLAUF_FILTER, ABLAUF_GRUPPE);
 
-  // ---- Werte
-  d.kennzahlen.forEach((k, i) => {
+  // ---- Werte (bei einer Liste nicht – sie zeigt Zeilen mit Spalten)
+  const liste = d.ausgabe.art === 'LISTE';
+  if (!liste) d.kennzahlen.forEach((k, i) => {
     const wie = k.ueber ? `${FUNKTION[k.innen ?? 'ANZAHL']} je Zeile, ${FUNKTION[k.funktion]}` : FUNKTION[k.funktion];
     knoten.push({
       id: wertKnoten(k.id), art: 'WERT', kopf: `Wert · ${wie}`, titel: k.name, spalte: 2, zeile: i, bezug: k.id,
@@ -134,7 +141,7 @@ export function ablaufAus(d: Definition, namen: AblaufNamen, offen: Iterable<str
     if (k.ueber) kante(hatKnoten(k.ueber), wertKnoten(k.id), { gestrichelt: true });
     kante(wertKnoten(k.id), ABLAUF_ERGEBNIS);
   });
-  d.berechnet.forEach((b, i) => {
+  if (!liste) d.berechnet.forEach((b, i) => {
     knoten.push({ id: wertKnoten(b.id), art: 'BERECHNET', kopf: 'Berechnung', titel: b.name, chips: [b.formel.length > 28 ? `${b.formel.slice(0, 27)}…` : b.formel].filter(Boolean), spalte: 2, zeile: d.kennzahlen.length + i, bezug: b.id });
     kante(ABLAUF_GRUPPE, wertKnoten(b.id));
     kante(wertKnoten(b.id), ABLAUF_ERGEBNIS);
@@ -142,11 +149,13 @@ export function ablaufAus(d: Definition, namen: AblaufNamen, offen: Iterable<str
 
   // ---- Ergebnis
   const a = d.ausgabe;
-  const werte = d.kennzahlen.length + d.berechnet.length;
+  const werte = liste ? 1 : d.kennzahlen.length + d.berechnet.length;
+  if (liste) kante(ABLAUF_FILTER, ABLAUF_ERGEBNIS);
   knoten.push({
     id: ABLAUF_ERGEBNIS, art: 'ERGEBNIS', kopf: 'Ergebnis', titel: a.art === 'DIAGRAMM' ? `Diagramm · ${DIAGRAMM[a.diagramm]}` : AUSGABE[a.art],
-    chips: [d.einzeln ? 'Einzelwerte' : '', a.art === 'TABELLE' && a.summe ? 'Gesamtzeile' : ''].filter(Boolean),
-    spalte: 3, zeile: Math.max(0, (werte - 1) / 2),
+    chips: liste ? (a.spalten ?? []).map((r) => namen.feld(r))
+      : [d.einzeln ? 'Einzelwerte' : '', a.art === 'TABELLE' && a.summe ? 'Gesamtzeile' : ''].filter(Boolean),
+    spalte: liste ? 2 : 3, zeile: Math.max(0, (werte - 1) / 2),
   });
 
   // ---- Felder aus verknüpften Tabellen → Filter/Gruppe/Wert (gestrichelt, je Paar einmal)
@@ -192,17 +201,18 @@ export function ablaufPosBereinigen(pos: Record<string, { x: number; y: number }
 // ---------------------------------------------------------------- Stufe L2: Verbindungen selbst ziehen, Feldhaken
 
 /** Ziel einer gezogenen Verbindung: Feld einer Tabelle für Filter, Gruppe oder einen Wert */
-export type VerbindungsZiel = 'FILTER' | 'GRUPPE' | 'WERT';
+export type VerbindungsZiel = 'FILTER' | 'GRUPPE' | 'WERT' | 'SPALTE';
 
 /**
  * Darf von Knoten `von` nach `nach` eine Verbindung gezogen werden? null = ja, sonst der Grund (für den Hinweis).
  * Verbindungen beginnen immer an einer Tabelle und bringen ein Feld in Filter, Gruppe oder Wert. Tabellen untereinander verbinden
  * sich nur über bekannte Beziehungen (ins Leere ziehen) – so gibt es keine freien Joins und keine Wege an Rechten vorbei.
  */
-export function verbindungPruefen(von: AblaufArt | undefined, nach: AblaufArt | undefined): string | null {
+export function verbindungPruefen(von: AblaufArt | undefined, nach: AblaufArt | undefined, liste = false): string | null {
   if (!von || !nach) return 'Knoten nicht gefunden.';
   if (von !== 'START' && von !== 'PFAD' && von !== 'HAT') return 'Verbindungen beginnen an einer Tabelle – sie bringen ein Feld in Filter, Gruppe oder Wert.';
   if (nach === 'START' || nach === 'PFAD' || nach === 'HAT') return 'Tabellen verbinden sich nur über ihre Beziehungen: von der Tabelle ins Leere ziehen und die verknüpfte Tabelle wählen.';
+  if (nach === 'ERGEBNIS' && liste) return von === 'HAT' ? 'Eine Liste zeigt Zeilen der Datenquelle – Felder aus „hat viele“ würden Zeilen vervielfachen.' : null;
   if (nach === 'ERGEBNIS') return 'Das Ergebnis bekommt seine Zahlen über die Werte-Knoten – die Verbindung an einen Wert ziehen.';
   if (nach === 'BERECHNET') return 'Berechnungen rechnen mit Werten, nicht mit Feldern – erst einen Wert anlegen.';
   if (von === 'HAT' && nach === 'GRUPPE') return 'Nach einer Tabelle „hat viele“ lässt sich nicht gruppieren – jede Zeile würde mehrfach gezählt. Werte daraus werden je Zeile zusammengefasst.';
@@ -210,7 +220,7 @@ export function verbindungPruefen(von: AblaufArt | undefined, nach: AblaufArt | 
 }
 
 /** Ziel-Art einer erlaubten Verbindung */
-export const verbindungsZiel = (nach: AblaufArt): VerbindungsZiel => (nach === 'FILTER' ? 'FILTER' : nach === 'GRUPPE' ? 'GRUPPE' : 'WERT');
+export const verbindungsZiel = (nach: AblaufArt): VerbindungsZiel => (nach === 'FILTER' ? 'FILTER' : nach === 'GRUPPE' ? 'GRUPPE' : nach === 'ERGEBNIS' ? 'SPALTE' : 'WERT');
 
 /** Alle verwendeten Feldbezüge (für die Feldhaken) */
 export const genutzteFelder = (d: Definition): Set<string> => new Set(verwendungen(d).map((n) => n.ref));
@@ -244,6 +254,10 @@ export function feldEntfernen(d: Definition, ref: string): Definition {
       feld: d.zeitraum.feld === ref ? null : d.zeitraum.feld,
       bisFeld: d.zeitraum.bisFeld === ref ? null : d.zeitraum.bisFeld,
     },
-    ausgabe: { ...d.ausgabe, reihen: d.ausgabe.reihen.filter(bleibt), linien: d.ausgabe.linien.filter(bleibt), ampel: d.ausgabe.ampel.filter((a) => bleibt(a.kennzahl)) },
+    ausgabe: {
+      ...d.ausgabe, reihen: d.ausgabe.reihen.filter(bleibt), linien: d.ausgabe.linien.filter(bleibt), ampel: d.ausgabe.ampel.filter((a) => bleibt(a.kennzahl)),
+      ...(d.ausgabe.spalten ? { spalten: d.ausgabe.spalten.filter((r) => r !== ref) } : {}),
+      ...(d.ausgabe.sortierung?.feld === ref ? { sortierung: null } : {}),
+    },
   };
 }

@@ -15,7 +15,7 @@ export interface DesignerFeld { ref: string; typ: FeldTyp; text: string }
 /** Ablagen des Designers: Gruppen (x-Achse), Werte (Kennzahlen), Filter */
 export type Ablage = 'GRUPPE' | 'WERT' | 'FILTER';
 /** Darstellung, wie sie der Designer anbietet */
-export type Darstellung = 'KACHEL' | 'SAEULEN' | 'LINIE' | 'KOMBI' | 'TABELLE';
+export type Darstellung = 'KACHEL' | 'SAEULEN' | 'LINIE' | 'KOMBI' | 'TABELLE' | 'LISTE';
 
 export const MAX_KENNZAHLEN = 12;
 
@@ -90,6 +90,12 @@ export function darstellungVorschlag(d: Definition, extraReihen = 0): Darstellun
 /** gewählte Darstellung in die Ausgabe des Eigenen Werts übernehmen */
 export function darstellungSetzen(d: Definition, x: Darstellung): Definition {
   if (x === 'KACHEL' || x === 'TABELLE') return { ...d, ausgabe: { ...d.ausgabe, art: x } };
+  // Liste (#704, L3): ohne Spalten die schon verwendeten Felder vorschlagen (Gruppe, Felder der Kennzahlen), sonst bleiben sie
+  if (x === 'LISTE') {
+    const vorschlag = [d.gruppierung.art !== 'KEINE' ? d.gruppierung.feld : null, ...d.kennzahlen.filter((k) => !k.ueber).map((k) => k.feld)]
+      .filter((r): r is string => !!r);
+    return { ...d, ausgabe: { ...d.ausgabe, art: 'LISTE', spalten: d.ausgabe.spalten?.length ? d.ausgabe.spalten : [...new Set(vorschlag)].slice(0, 12) } };
+  }
   const linien = x === 'KOMBI' && !d.ausgabe.linien.length
     ? [...d.kennzahlen, ...d.berechnet].slice(1).map((k) => k.id)
     : d.ausgabe.linien;
