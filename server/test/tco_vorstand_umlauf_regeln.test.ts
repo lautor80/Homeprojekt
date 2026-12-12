@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auswerten, betragFehler, fristFehler, fristVorbei, letzteStimmen, ohneZugangFehler, protokollZeile, zaehlen, type UmlaufStimme, type UmlaufStimmZeile,
+  auswerten, betragFehler, fristFehler, fristVorbei, letzteStimmen, gvUmlaufBlock, gvUmlaufEinsetzen, gvUmlaufZeitraum, ohneZugangFehler, protokollZeile, zaehlen, type UmlaufStimme, type UmlaufStimmZeile,
 } from '../../modules/tco/server/vorstand/umlauf-regeln.js';
 
 const B = [{ adrnr: 'A', name: 'Anna', rolle: null }, { adrnr: 'B', name: 'Ben', rolle: null }, { adrnr: 'C', name: 'Cora', rolle: null }];
@@ -72,4 +72,17 @@ test('Zeile im Protokoll mit Nummer, Zeitraum, Stimmen und Ablage', () => {
   assert.match(z, /^\*\*B 2026\/014 „Neue Netze“\*\* – im Umlauf vom 12\.12\.2026 bis 15\.12\.2026 \(einstimmig erforderlich\): angenommen\./);
   assert.match(z, /Zustimmung: Anna, Ben/);
   assert.match(z, /DOKID 000042/);
+});
+
+test('GV: Zeitraum nach der letzten GV bzw. ein Jahr; Block ersetzen statt doppelt, eigener Text bleibt', () => {
+  assert.deepEqual(gvUmlaufZeitraum('2027-03-20', '2026-03-21'), { von: '2026-03-22', bis: '2027-03-20' });
+  assert.deepEqual(gvUmlaufZeitraum('2027-03-20', null), { von: '2026-03-21', bis: '2027-03-20' });
+  const b1 = gvUmlaufBlock({ von: '2026-03-22', bis: '2027-03-20' }, [{ nr: 'B 2026/007', titel: 'Netze', ende: '2026-05-04', sitzung: 'VS 2026/5' }]);
+  assert.match(b1, /- \*\*B 2026\/007\*\* „Netze“ – beschlossen am 04\.05\.2026, im Protokoll VS 2026\/5/);
+  assert.match(gvUmlaufBlock({ von: '2026-03-22', bis: '2027-03-20' }, []), /keine Umlaufbeschlüsse/);
+  const t1 = gvUmlaufEinsetzen('Eigener Text', b1);
+  assert.ok(t1.startsWith('Eigener Text\n\n'));
+  const b2 = gvUmlaufBlock({ von: '2026-03-22', bis: '2027-03-20' }, []);
+  const t2 = gvUmlaufEinsetzen(t1, b2);
+  assert.ok(t2.startsWith('Eigener Text') && t2.includes('keine Umlaufbeschlüsse') && !t2.includes('Netze'));
 });

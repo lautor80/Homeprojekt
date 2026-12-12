@@ -4,12 +4,12 @@ import { addTage, dat, heute } from '../format.js';
 import type { Db } from '../verein.js';
 import { systemEintrag, type Wer } from './anmerkungen.js';
 import { beruehren, cfgLesen, naechsteBeschlussNr, sitzungFuerAenderung, vorstandLesen } from './logik.js';
-import { beschlussNr } from './regeln.js';
+import { beschlussNr, sitzungNr } from './regeln.js';
 import { schrittAnlegen } from './schritte.js';
 import type { Ich } from './signatur.js';
 import { themaAnlegen, themaStand } from './themen.js';
 import {
-  auswerten, betragFehler, fristFehler, fristVorbei, letzteStimmen, ohneZugangFehler, protokollZeile, UMLAUF_STATUS_TEXT, UMLAUF_STIMME_TEXT, UMLAUF_TOP,
+  auswerten, betragFehler, fristFehler, fristVorbei, letzteStimmen, ohneZugangFehler, protokollZeile, gvUmlaufBlock, gvUmlaufEinsetzen, gvUmlaufZeitraum, UMLAUF_GV_TOP, UMLAUF_STATUS_TEXT, UMLAUF_STIMME_TEXT, UMLAUF_TOP,
   umlaufHash, umlaufPfad, zaehlen, type Auswertung, type Berechtigter, type UmlaufRegel, type UmlaufStatus, type UmlaufStimme, type UmlaufStimmZeile, type Zaehlung,
 } from './umlauf-regeln.js';
 
@@ -363,6 +363,55 @@ export async function umlaeufeUebertragen(tx: Db, sitzungId: number, wer: string
   await tx`update tco.vs_tops set text = ${text} where id = ${topId}`;
   await beruehren(tx, s.id, wer);
   return l.length;
+}
+
+// ---------------------------------------------------------------- Generalversammlung
+
+/** Stand der Liste für eine ordentliche GV: Zeitraum, erwarteter Block und ob der Punkt ihn schon so enthält */
+export async function gvUmlaufStand(db: Db, sitzungId: number) {
+  const [s] = await db`select art, datum::text as datum from tco.vs_sitzungen where id = ${sitzungId}`;
+  if (!s || s.art !== 'GV') return null;
+  const [vor] = await db`select max(datum)::text as d from tco.vs_sitzungen where art = 'GV' and id <> ${sitzungId} and datum < ${s.datum}::date`;
+  const z = gvUmlaufZeitraum(s.datum as string, (vor?.d as string) ?? null);
+  const rows = await db`
+    select u.titel, u.nr_jahr, u.nr_lfd, (u.abgeschlossen_am at time zone 'Europe/Berlin')::date::text as ende, x.jahr as s_jahr, x.lfd as s_lfd
+      from tco.vs_umlauf u left join tco.vs_sitzungen x on x.id = u.sitzung_id
+     where u.status = 'ANGENOMMEN' and (u.abgeschlossen_am at time zone 'Europe/Berlin')::date between ${z.von}::date and ${z.bis}::date
+     order by u.abgeschlossen_am, u.id`;
+  const l = rows.map((r) => ({
+    nr: beschlussNr(Number(r.nr_jahr), Number(r.nr_lfd)), titel: r.titel as string, ende: r.ende as string,
+    sitzung: r.s_jahr == null ? null : sitzungNr(Number(r.s_jahr), Number(r.s_lfd)),
+  }));
+  const block = gvUmlaufBlock(z, l);
+  const [top] = await db`select id, text from tco.vs_tops where sitzung_id = ${sitzungId} and titel = ${UMLAUF_GV_TOP} limit 1`;
+  return { zeitraum: z, anzahl: l.length, block, top_id: top ? Number(top.id) : null, aktuell: !!top && String(top.text ?? '').includes(block) };
+}
+
+/**
+ * Ordentliche GV: Punkt „Umlaufbeschlüsse des Vorstands seit der letzten Generalversammlung“ nach dem Bericht des Präsidenten
+ * anlegen bzw. seine Liste erneuern (eigener Block im Text, übriger Text bleibt). Beim Anlegen der GV nur, wenn es welche gibt.
+ */
+export async function umlaeufeFuerGv(tx: Db, sitzungId: number, wer: string, o: { nurWennVorhanden?: boolean } = {}): Promise<number> {
+  const st = await gvUmlaufStand(tx, sitzungId);
+  if (!st) throw new BusinessError('Die Liste der Umlaufbeschlüsse gibt es nur für die ordentliche Generalversammlung.');
+  if (o.nurWennVorhanden && !st.anzahl && !st.top_id) return 0;
+  const s = await sitzungFuerAenderung(tx, sitzungId);
+  let topId = st.top_id;
+  let text: string | null = null;
+  if (topId == null) {
+    const tops = await tx`select id, pos, titel from tco.vs_tops where sitzung_id = ${sitzungId} order by pos, id`;
+    const nach = tops.find((t) => /^bericht des pr(ä|ae)sident/i.test(String(t.titel))) ?? tops[0];
+    const pos = nach ? Number(nach.pos) + 1 : 0;
+    await tx`update tco.vs_tops set pos = pos + 1 where sitzung_id = ${sitzungId} and pos >= ${pos}`;
+    const [t] = await tx`insert into tco.vs_tops (sitzung_id, pos, titel, verantwortlich) values (${sitzungId}, ${pos}, ${UMLAUF_GV_TOP}, 'Präsident') returning id`;
+    topId = Number(t.id);
+  } else {
+    const [t] = await tx`select text from tco.vs_tops where id = ${topId}`;
+    text = (t?.text as string) ?? null;
+  }
+  await tx`update tco.vs_tops set text = ${gvUmlaufEinsetzen(text, st.block)} where id = ${topId}`;
+  await beruehren(tx, s.id, wer);
+  return st.anzahl;
 }
 
 // ---------------------------------------------------------------- Meine Aufgaben, Arbeitsvorrat

@@ -372,19 +372,31 @@ export function MeineAbstimmungen() {
 
 // ---------------------------------------------------------------- Hinweis in der Sitzung: abgeschlossene Umläufe übernehmen
 
-/** Streifen in der Sitzung (VS, nicht freigegeben): abgeschlossene Umläufe, die noch in keinem Protokoll stehen, übernehmen */
+/** Streifen in der Sitzung: VS – abgeschlossene Umläufe übernehmen; ordentliche GV – Liste der Umlaufbeschlüsse seit der letzten GV erneuern */
 export function UmlaufUebertrag({ sitzungId, rw, onUebernehmen }: { sitzungId: number; rw: boolean; onUebernehmen: (fn: () => Promise<{ text: string }>) => void }) {
-  const [d, setD] = useState<{ ausstehend: number; naechste: boolean } | null>(null);
-  useEffect(() => { api.get<{ ausstehend: number; naechste: boolean }>(`${VS}/sitzungen/${sitzungId}/umlauf`).then(setD).catch(() => setD(null)); }, [sitzungId]);
-  if (!rw || !d?.ausstehend) return null;
+  type Stand = { ausstehend: number; naechste: boolean; gv?: { anzahl: number; aktuell: boolean; vorhanden: boolean; von: string; bis: string } };
+  const [d, setD] = useState<Stand | null>(null);
+  const laden = useCallback(() => api.get<Stand>(`${VS}/sitzungen/${sitzungId}/umlauf`).then(setD).catch(() => setD(null)), [sitzungId]);
+  useEffect(() => { laden(); }, [laden]);
+  if (!rw || !d) return null;
+  const los = () => onUebernehmen(async () => { const r = await api.post<{ text: string }>(`${VS}/sitzungen/${sitzungId}/umlauf`); await laden(); return r; });
+  if (d.gv) {
+    // GV: nur melden, wenn die Liste fehlt (es gibt Beschlüsse) oder nicht mehr stimmt
+    if (d.gv.aktuell || (!d.gv.vorhanden && !d.gv.anzahl)) return null;
+    return (
+      <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+        {d.gv.anzahl === 1 ? 'Ein angenommener Umlaufbeschluss' : `${d.gv.anzahl} angenommene Umlaufbeschlüsse`} seit der letzten Generalversammlung ({dat(d.gv.von)} bis {dat(d.gv.bis)})
+        {d.gv.vorhanden ? ' – die Liste in der Tagesordnung ist nicht mehr aktuell.' : ' – noch nicht in der Tagesordnung.'}
+        <Button design="Transparent" icon="approvals" style={{ marginLeft: '0.5rem' }} onClick={los}>{d.gv.vorhanden ? 'Liste erneuern' : 'In die Tagesordnung aufnehmen'}</Button>
+      </MessageStrip>
+    );
+  }
+  if (!d.ausstehend) return null;
   const n = d.ausstehend;
   return (
     <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
       {n === 1 ? 'Ein abgeschlossener Umlaufbeschluss steht' : `${n} abgeschlossene Umlaufbeschlüsse stehen`} noch in keinem Protokoll.
-      <Button design="Transparent" icon="approvals" style={{ marginLeft: '0.5rem' }}
-              onClick={() => onUebernehmen(async () => { const r = await api.post<{ text: string }>(`${VS}/sitzungen/${sitzungId}/umlauf`); setD({ ...d, ausstehend: 0 }); return r; })}>
-        In diese Sitzung übernehmen
-      </Button>
+      <Button design="Transparent" icon="approvals" style={{ marginLeft: '0.5rem' }} onClick={los}>In diese Sitzung übernehmen</Button>
     </MessageStrip>
   );
 }
