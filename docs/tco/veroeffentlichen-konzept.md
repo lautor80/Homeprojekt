@@ -2,6 +2,8 @@
 
 Stand 12.12.2026 · Status: **Konzept, nichts gebaut** · Issues: #697 Homepage (S1, S2), #698 Facebook (S3), #699 Instagram (S4)
 
+**Mockup:** [veroeffentlichen-mockup.html](veroeffentlichen-mockup.html) (bedienbar, 6 Reiter: Übersicht, Beitrag bearbeiten mit Vorschau je Kanal, Bildrechte, Freigabe, Schnittstellen, Handy). Umsetzungsplan: Abschnitt [Plan](#plan).
+
 ## Ziel
 
 Ein Beitrag (Neuigkeit, Termin, Spielergebnis, Turnier) wird **einmal im Portal** geschrieben, mit Bild versehen, vom Vorstand
@@ -113,6 +115,47 @@ und keine eigene Textfassung je Kanal im Portal, Bildrechte-Prüfung nur für de
 | **S5 Komfort (optional)** | Beitragskalender, Reichweite je Beitrag (Insights), Widerrufsliste je Person, Hinweis auf der Startseite „Beitrag wartet auf Freigabe“ | – | ca. 2–3 Std. |
 
 Gesamt S1–S4 ca. **13–14 Std.**, mit S5 ca. 16 Std. S1 ist allein schon nutzbar.
+
+## Plan
+
+### Ablauf über die Zeit
+
+| Schritt | Wer | Was | Ergebnis |
+|---|---|---|---|
+| 0 | Torsten / Vorstand | Offene Fragen 1–5 beantworten, WordPress-Benutzer „Portal“ + Anwendungspasswort anlegen, Einwilligungstext prüfen | Startfreigabe für S1 |
+| 1 | Claude | **S1** bauen (Arbeitspakete unten), PR, CI grün, Merge | Beiträge landen als Entwurf in WordPress |
+| 2 | Pressewart | 2–3 echte Beiträge über S1 schreiben, in WordPress prüfen | Rückmeldung zu Texten, Kategorien, Bildgrößen |
+| 3 | Claude | **S2** bauen | Homepage direkt und geplant |
+| 4 | Torsten | Meta: Seite + Instagram Professional verknüpfen, Meta-App + Systembenutzer-Token (Anleitung in Reiter 5 des Mockups) | Token |
+| 5 | Claude | **S3** und **S4** bauen (eine PR je Stufe) | Facebook und Instagram |
+| 6 | Claude | **S5** nach Bedarf | Komfort |
+
+Schritt 4 kann parallel zu 1–3 laufen. Ohne Meta-Zugang endet der Plan nach S2 mit einem vollwertigen Homepage-Kanal.
+
+### Arbeitspakete S1 (ca. 5 Std.)
+
+1. **Datenmodell** (Migration, Schema `tco`): `beitraege` (Titel, Text, Link, Herkunft + Herkunfts-Id, Status, verfasst_von, freigegeben_von/-am, geplant_am, `erstellt_*`/`geaendert_*`), `beitrag_bilder` (Reihenfolge, Datei, Personen-erkennbar, Zuschnitt), `beitrag_personen` (Bild, Mitglied oder „extern bestätigt“), `beitrag_kanaele` (Kanal, an/aus, eigener Text, Kategorie, Status, externe Id, Link, Fehler, veröffentlicht_am). Änderungsbelege wie bei den anderen Apps.
+2. **Server** `modules/tco/server/beitraege/`: `logik.ts` (Statuswechsel, Vier-Augen-Regel, Bildrechte-Prüfung gegen Mitgliedsstamm `checkbox2` und Alter – ohne Datenbank testbar), `routes.ts`, `kanal.ts` (gemeinsame Schnittstelle `veroeffentlichen/aendern/loeschen/pruefen`), `kanal-wordpress.ts`. Bilder: EXIF entfernen und verkleinern beim Hochladen.
+3. **Anbindung** `tco.wordpress` in *Schnittstellen* (neuer Reiter „Homepage & Social Media“) mit Verbindungstest (Benutzerrechte, Kategorien lesen).
+4. **Oberfläche** `modules/tco/web/beitraege/`: Liste mit Kacheln (Variante wie andere Tabellen-Apps), Bearbeiten mit Editor aus Rundschreiben, Bildliste, Kanalblöcke, Vorschau; Reiter Bildrechte; Freigabe-Ansicht; Handy-tauglich.
+5. **Rechte und Rolle** `tco.beitrag:display/edit/freigeben`, Rolle *Pressewart*; Menüeintrag *Kommunikation → Beiträge*; Glocke „Beitrag wartet auf Freigabe“.
+6. **Tests**: Logik (Status, Vier-Augen, Bildrechte inkl. Minderjährige), WordPress-Kanal gegen nachgebaute REST-Antworten, Route-Rechte; Doku `docs/tco/beitraege.md`.
+
+### Arbeitspakete S2–S5 (Kurzform)
+
+- **S2:** Job `tco.beitraege.planen` (alle 5 Min., wie Rundschreiben), Statusabgleich WordPress, Ändern/Löschen, Vorlagen aus Kalendertermin, Spielbericht (nur Mannschaftsergebnis), Turnier.
+- **S3:** `kanal-facebook.ts`, Anbindung `tco.meta` (ein Token für Facebook und Instagram), Job `tco.meta.tokenpruefung` (täglich, meldet ungültiges Token an Admins).
+- **S4:** `kanal-instagram.ts` (Container, Warten, Veröffentlichen, Karussell), JPEG-Umwandlung und Zuschnitt, öffentliche Bild-Adresse mit Schlüssel (Muster Rundschreiben-Bilder, 7 Tage gültig), Zeichen- und Hashtag-Zähler.
+- **S5:** Beitragskalender, Reichweite (Insights), Widerrufsliste je Person, Startseiten-Hinweis.
+
+### Risiken
+
+| Risiko | Gegenmaßnahme |
+|---|---|
+| Hoster/Sicherheits-Plugin sperrt Anwendungspasswörter oder REST | Verbindungstest in S1 als Erstes; sonst Plugin-Weg aus #640 |
+| Meta ändert Bedingungen (App-Prüfung, Rechte) | Kanäle getrennt; Homepage funktioniert unabhängig |
+| Token wird ungültig (Person scheidet aus) | Systembenutzer-Token, tägliche Prüfung |
+| Bild ohne Einwilligung veröffentlicht | Pflichtprüfung vor Freigabe, Widerrufsliste, Löschen über die Schnittstelle |
 
 ## Laufende Kosten
 
