@@ -753,6 +753,8 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
   assert.equal(r.body.saison, 'Winter 2026/27');
   const tage = r.body.spieltage.map((t: any) => t.datum);
   assert.deepEqual(tage, ['2026-11-14', '2026-11-21', '2026-11-28'], 'Jugend und Spieltage ohne Bericht fehlen, Reihenfolge nach Datum');
+  // gespielter Spieltag ohne Spielbericht (05.12., TC Oberthal 2) fehlt nicht stillschweigend
+  assert.deepEqual(r.body.ohneBericht.map((o: any) => [o.datum, o.mannschaft, o.heim, o.auswaerts]), [['2026-12-05', 'Herren', 'TC Oberthal 2', false]]);
   const st = (datum: string, name: string) => r.body.spieltage.find((t: any) => t.datum === datum).einsaetze.find((e: any) => e.name === name);
   // 21.11. mit Verknüpfung
   assert.deepEqual(['stand', 'rgnr', 'betrag', 'hauptzahler', 'quelle'].map((k) => st('2026-11-21', 'Anton Eins')[k]), ['ABGERECHNET', rg, 10, false, 'LINK']);

@@ -38,12 +38,22 @@ export function istJugend(liga: string): boolean {
 }
 
 /**
+ * Vereinsname ohne das, was in den Stammdaten oft dazusteht, in nuLiga aber fehlt: Rechtsform („e.V.“, „e. V.“), Gründungsjahr
+ * („TC Oberthal 1975 e.V.“) und die ausgeschriebene Form („Tennisclub“/„Tennis-Club“ = „TC“). Ohne das galten bei einem
+ * Stammdaten-Namen wie „TC Oberthal e.V.“ nur noch die Spielgemeinschaften als eigene Mannschaft (13.12.2026).
+ */
+export function vereinsKern(name: string): string {
+  return klein(name).replace(/\be\.?\s?v\.?(?=\s|$)/g, ' ').replace(/\b(1[89]|20)\d{2}\b/g, ' ')
+    .replace(/\btennis[\s-]?club\b/g, 'tc').replace(/\s+/g, ' ').trim();
+}
+
+/**
  * Ist die Mannschaft eine eigene? Gleicher Verein wie der eigene („TC Oberthal 2“) oder eine Spielgemeinschaft („SG …“),
  * in deren Namen der Ort des eigenen Vereins vorkommt („SG Altenkessel/Oberthal 1“).
  */
 export function istEigeneMannschaft(team: string, eigenerVerein: string | null): boolean {
   if (!eigenerVerein) return false;
-  const v = klein(vereinUndNummer(team).verein), e = klein(eigenerVerein);
+  const v = vereinsKern(vereinUndNummer(team).verein), e = vereinsKern(eigenerVerein);
   if (v === e) return true;
   const ort = e.split(' ').filter((t) => t.length > 2 && !/^(tc|tv|tus|sv|tsv|sc|ev|e\.v\.|tk|tg)$/.test(t)).pop();
   return /^(sg|spg|spielgemeinschaft)\b/.test(v) && !!ort && v.split(/[\s/,-]+/).includes(ort);

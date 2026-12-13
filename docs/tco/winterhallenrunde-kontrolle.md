@@ -22,6 +22,15 @@ Oben Kennzahlen (Spieler, Einsätze, abgerechnet, offen, ausgelassen, Betrag, da
 **Drucken** öffnet eine Druckansicht (A4 quer, ohne Farben lesbar) in derselben Reihenfolge; über den Druckdialog des Browsers auch als
 PDF speicherbar. **Excel** lädt beide Teile als CSV (Semikolon, für Excel).
 
+## Spieltage ohne Spielbericht und eigene Mannschaften (13.12.2026)
+
+- **Gespielte Spieltage ohne Spielbericht** (oder mit leerem Bericht) stehen oben als Hinweis und im Ausdruck als Abschnitt 3 – mit Absprung
+  zum Spielbericht. Ohne Bericht sind die eingesetzten Spieler nicht bekannt; vorher fehlten solche Spieltage unbemerkt. Heimspiele trägt
+  der Mannschaftsführer ein, Auswärtsspiele kommen aus nuLiga (siehe [spielberichte.md](spielberichte.md)).
+- **Eigene Mannschaft trotz abweichendem Vereinsnamen:** Steht in den Stammdaten „TC Oberthal e.V.“ (oder mit Gründungsjahr bzw.
+  „Tennisclub“), galten nur noch Spielgemeinschaften als eigene Mannschaft – „TC Oberthal 1“ und damit auch die Damen fehlten in der
+  Kontrolle **und** in *Aus Spielbericht*. `vereinsKern()` in `halle/spieltag-anteile.ts` vergleicht jetzt ohne Rechtsform und Jahr.
+
 ## Woher der Stand kommt
 
 - **Beim Abrechnen gespeichert** (`tco.sb_verrechnung`, Migration 198): Der Dialog *Rechnungen ohne Hallenbuchung* gibt beim Buchen eines

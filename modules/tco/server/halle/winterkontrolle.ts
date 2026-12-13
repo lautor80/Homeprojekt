@@ -42,6 +42,8 @@ export interface KontrollSpieler {
 export interface Winterkontrolle {
   saison: string | null; saisons: string[];
   spieltage: KontrollSpieltag[]; spieler: KontrollSpieler[];
+  /** gespielte Spieltage eigener Mannschaften ohne Spielbericht – ohne Bericht sind die Einsätze nicht bekannt, sie fehlen sonst unbemerkt */
+  ohneBericht: { id: number; datum: string; mannschaft: string; heim: string; gast: string; auswaerts: boolean }[];
   summe: { spieler: number; einsaetze: number; abgerechnet: number; offen: number; ausgelassen: number; betrag: number; bezahlt: number };
 }
 
@@ -53,14 +55,19 @@ const runden = (n: number) => Math.round(n * 100) / 100;
 
 export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Winterkontrolle> {
   const verein = await eigenerVerein(db);
-  const alle = await db`select s.id, s.saison, s.datum::text as datum, s.liga, s.heim, s.gast, s.verrechnet_am, b.daten
-                          from tco.sb_spieltage s join tco.sb_berichte b on b.spieltag_id = s.id
+  const alle = await db`select s.id, s.saison, s.datum::text as datum, s.liga, s.heim, s.gast, s.verrechnet_am, b.daten, (b.spieltag_id is not null) as bericht,
+                               (s.datum <= current_date) as gespielt
+                          from tco.sb_spieltage s left join tco.sb_berichte b on b.spieltag_id = s.id
                          order by s.datum, s.uhrzeit nulls last, s.id`;
-  const winter = alle.filter((r) => istWinterhallenrunde(r.datum as string) && !istJugend(r.liga as string));
+  const winter = alle.filter((r) => istWinterhallenrunde(r.datum as string) && !istJugend(r.liga as string) && eigeneSeiten(r.heim as string, r.gast as string, verein).length > 0);
   const saisons = [...new Set(winter.map((r) => r.saison as string))].sort().reverse();
   const saison = saisonWahl && saisons.includes(saisonWahl) ? saisonWahl : saisons[0] ?? null;
-  const rows = winter.filter((r) => r.saison === saison);
-  const leer: Winterkontrolle = { saison, saisons, spieltage: [], spieler: [], summe: { spieler: 0, einsaetze: 0, abgerechnet: 0, offen: 0, ausgelassen: 0, betrag: 0, bezahlt: 0 } };
+  // ohne Spielbericht bzw. mit leerem Bericht (keine Spieler der eigenen Seite): nur bereits gespielte Termine
+  const ohne = (r: (typeof winter)[number]) => ({ id: r.id as number, datum: r.datum as string, mannschaft: konkurrenzAusLiga(r.liga as string), heim: r.heim as string, gast: r.gast as string,
+    auswaerts: !eigeneSeiten(r.heim as string, r.gast as string, verein).includes('a') });
+  const ohneBericht = winter.filter((r) => r.saison === saison && !r.bericht && r.gespielt).map(ohne);
+  const rows = winter.filter((r) => r.saison === saison && r.bericht);
+  const leer: Winterkontrolle = { saison, saisons, spieltage: [], spieler: [], ohneBericht, summe: { spieler: 0, einsaetze: 0, abgerechnet: 0, offen: 0, ausgelassen: 0, betrag: 0, bezahlt: 0 } };
   if (!rows.length) return leer;
 
   const ids = rows.map((r) => r.id as number);
@@ -93,7 +100,7 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
     const seiten = eigeneSeiten(r.heim as string, r.gast as string, verein);
     if (!seiten.length) continue;
     const einsaetze = einsaetzeZaehlen(r.daten as SbDaten, seiten, 'beide', await gegnerSpieler(db, r as never, seiten));
-    if (!einsaetze.length) continue;
+    if (!einsaetze.length) { if (r.gespielt) ohneBericht.push(ohne(r)); continue; }
     const mannschaft = konkurrenzAusLiga(r.liga as string);
     const verrechnet = !!r.verrechnet_am;
     // Text bis einschließlich der Heimmannschaft genügt (der Positionstext ist auf 80 Zeichen gekürzt, ggf. mit „für <Name> – “ davor)
@@ -138,7 +145,7 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
   const liste = [...spieler.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const alleEinsaetze = spieltage.flatMap((s) => s.einsaetze);
   return {
-    saison, saisons, spieltage, spieler: liste,
+    saison, saisons, spieltage, spieler: liste, ohneBericht: ohneBericht.sort((a, b) => a.datum.localeCompare(b.datum)),
     summe: {
       spieler: liste.length, einsaetze: alleEinsaetze.length,
       abgerechnet: alleEinsaetze.filter((z) => z.stand === 'ABGERECHNET').length, offen: alleEinsaetze.filter((z) => z.stand === 'OFFEN').length,
