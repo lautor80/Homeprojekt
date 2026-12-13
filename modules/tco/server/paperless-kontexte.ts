@@ -98,6 +98,15 @@ export const K = {
       { name: 'kosten', text: 'geplante Kosten', beispiel: 18500 }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: '{titel}', korrespondent: '{verein}', speicherpfad: 'Buchhaltung', datum: '{heute}', felder: { Betrag: '{kosten}', DOKID: '{dokid}' } },
   },
+  foerderung: {
+    id: 'projekt.foerderung', text: 'Förderschreiben (Antrag, Verwendungsnachweis)',
+    beschreibung: 'Fertige Fassung eines Förderschreibens zu einem Projekt (App Projekte → Reiter Förderung → Schreiben → In Paperless ablegen).',
+    platzhalter: [{ name: 'titel', text: 'Titel des Schreibens', beispiel: 'Antrag Zuschuss Hallenbeleuchtung – Ministerium' }, { name: 'projekt', text: 'Bezeichnung des Projekts', beispiel: 'Hallenbeleuchtung' },
+      { name: 'projektnr', text: 'Projektnummer der FI-Buchungen', beispiel: 'P2025-03' }, { name: 'foerderstelle', text: 'Förderstelle', beispiel: 'Ministerium für Inneres, Bauen und Sport' },
+      { name: 'art', text: 'Art des Schreibens', beispiel: 'Antrag' }, { name: 'aktenzeichen', text: 'Aktenzeichen der Förderstelle', beispiel: 'SPK-2025-0147' },
+      { name: 'datum', text: 'Datum des Schreibens', beispiel: '2025-05-15' }, PH.verein, PH.heute, PH.benutzer, PH_DOKID],
+    standard: { titel: '{titel}', korrespondent: '{foerderstelle}', speicherpfad: 'Buchhaltung', datum: '{datum}', felder: { DOKID: '{dokid}' } },
+  },
   lsvs: {
     id: 'lsvs.bestandsmeldung', text: 'LSVS-Bestandsmeldung (Ausdruck eines Laufs)',
     beschreibung: 'Ausdruck der Zahlen, die mit einem Lauf der LSVS-Bestandsmeldung als Austauschdatei für das LSVSnet erzeugt wurden.',
