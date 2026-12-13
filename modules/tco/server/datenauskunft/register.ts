@@ -556,6 +556,14 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'projekt_foerderung', gruppe: G.verein, titel: 'Projekte: unterschreibt Förderanträge', tabelle: 'tco.foe_foerderung', bezug: 'unterzeichner_adrnr', art: 'adrnr',
+    join: 'left join tco.hh_projekt p on p.id = t.projekt_id left join tco.foe_stellen s on s.id = t.stelle_id', sortierung: 't.id',
+    felder: [
+      { spalte: 'projekt', titel: 'Projekt', sql: 'p.bezeichnung' }, { spalte: 'stelle', titel: 'Förderstelle', sql: 's.name' },
+      { spalte: 'status', titel: 'Stand' }, { spalte: 'antwort_privat', titel: 'Rückantwort an die Privatanschrift' },
+    ],
+  },
+  {
     id: 'projekt_zeit', gruppe: G.verein, titel: 'Projekte: gemeldete Stunden', tabelle: 'tco.hh_projekt_zeit', bezug: 'adrnr', art: 'adrnr', sortierung: 't.datum, t.id',
     felder: [
       { spalte: 'projekt_id', titel: 'Projekt', art: 'zahl' }, { spalte: 'datum', titel: 'Datum', art: 'datum' }, { spalte: 'stunden', titel: 'Stunden', art: 'zahl' },

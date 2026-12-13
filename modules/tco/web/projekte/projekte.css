@@ -36,3 +36,16 @@
 .pj-gantt svg.aktiv g:hover .anker, .pj-gantt .anker:focus { opacity: 1; }
 .pj-gantt .pfeil.neu { stroke: var(--sapBrandColor); stroke-dasharray: 4 3; }
 .pj-gantt svg.aktiv { touch-action: none; user-select: none; }
+/* Reiter „Förderung“ und Dialog „Förderschreiben (Word)“ */
+.pj-foe { display: grid; gap: 0.75rem; padding: 0.75rem; }
+.pj-foe-karte { border: 1px solid var(--sapList_BorderColor); border-radius: 0.5rem; padding: 0.75rem 1rem; background: var(--sapList_Background); }
+.pj-foe-kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 0.75rem; }
+.pj-foe-kopf b { font-size: 1rem; }
+.pj-foe-kopf small { display: block; }
+.pj-foe-fuss { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.75rem; }
+.pj-foe-haken { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.pj-foe-pruef { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.5rem 1.25rem; }
+.pj-foe-pruef ul { margin: 0.25rem 0 0; padding: 0; list-style: none; }
+.pj-foe-pruef li { font-size: var(--sapFontSmallSize, 0.75rem); padding: 0.1rem 0; }
+.pj-foe-pruef li.ok { color: var(--sapPositiveTextColor, var(--sapTextColor)); }
+.pj-foe-pruef li.fehlt { color: var(--sapCriticalTextColor, var(--sapTextColor)); font-weight: bold; }

@@ -90,6 +90,18 @@ function VereinFormular({ teile }: { teile: Teil[] }) {
         </FormGrid>
       </Panel>
       )}
+      {mit('verein') && (
+      <Panel headerText="Angaben für Förderanträge" fixed style={{ marginTop: '1rem' }}>
+        <FormGrid>
+          <TextField label="Telefon des Vereins" value={t('telefon')} onChange={s('telefon')} readonly={ro} />
+          <TextField label="Gründungsjahr" type="Number" value={v.gruendungsjahr == null ? '' : String(v.gruendungsjahr)} onChange={s('gruendungsjahr')} readonly={ro} />
+          <TextField label="Vereinsregister (Amtsgericht, Nummer)" value={t('vereinsregister')} onChange={s('vereinsregister')} readonly={ro} placeholder="z. B. Amtsgericht Saarbrücken VR 12345" />
+          <TextField label="Vereinszweck (wie in der Satzung)" multiline wide value={t('vereinszweck')} onChange={s('vereinszweck')} readonly={ro} />
+          <TextField label="Sportanlage: Lage, Eigentums- und Besitzverhältnisse" multiline wide value={t('sportanlage')} onChange={s('sportanlage')} readonly={ro}
+                     placeholder="z. B. Grundstück im Eigentum der Gemeinde, Erbpacht bis 2050; Halle im Eigentum des Vereins" />
+        </FormGrid>
+      </Panel>
+      )}
       {mit('logo') && (
         <FormGrid>
           <FieldBox label="Logo für das Kopfband (weiß auf Orange)">

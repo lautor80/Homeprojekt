@@ -14,6 +14,7 @@ import { H, TCO, eur } from './util';
 // (Geräte-Prüfung 08.12.2026 – sie hielten ihre ganze App im Startpaket fest)
 const MailtexteKapitel = nachSeite(() => import('./einstellungen/Mailtexte'), 'MailtexteKapitel');
 const Kontenfindung = nachSeite(() => import('./einstellungen/Kontenfindung'), 'Kontenfindung');
+const FoerderungKapitel = nachSeite(() => import('./einstellungen/Foerderung'), 'FoerderungKapitel');
 const OnlineZahlungKapitel = nachSeite(() => import('./zahlung/OnlineZahlung'), 'OnlineZahlungKapitel');
 const ZahlungErgebnis = nachSeite(() => import('./zahlung/ZahlungErgebnis'), 'ZahlungErgebnis');
 const ImportTab = nachSeite(() => import('./Stammdaten'), 'ImportTab');
@@ -207,6 +208,8 @@ const mod: WebModule = {
     // Online-Zahlung (SumUp, PayPal): Anbieter, Verrechnungskonten, Ziele – und die Übersicht der Zahlversuche mit Klärungsfällen
     { id: 'onlinezahlung', text: 'Online-Zahlung', icon: 'credit-card', permission: 'tco.onlinezahlung:display|tco.onlinezahlung:admin', component: OnlineZahlungKapitel },
     { id: 'haushalt', text: 'Haushaltsplan', icon: 'expense-report', permission: 'tco.haushalt:admin', component: HaushaltKapitel },
+    // Förderstellen und Word-Vorlagen für Förderanträge der Projekte
+    { id: 'foerderung', text: 'Förderung', icon: 'lead', permission: 'tco.projekte:edit', component: FoerderungKapitel },
     { id: 'beitragseinzug', text: 'Beitragseinzug', icon: 'money-bills', permission: 'tco.soll:glaeubiger', component: GlaeubigerKapitel },
     { id: 'hallenschluessel', text: 'Hallenschlüssel', icon: 'key', permission: 'tco.schluessel:admin', component: SchluesselKapitel },
     { id: 'clubhaus', text: 'Clubhaus', icon: 'meal', permission: 'tco.clubhaus:edit', component: ClubhausKapitel },

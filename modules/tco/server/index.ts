@@ -72,6 +72,7 @@ import { jubilaeenRoutes, P_JUB } from './jubilaeen/routes.js';
 import { arbeitsstundenRoutes, P_AS } from './arbeitsstunden/routes.js';
 import { haushaltRoutes, P_HH } from './haushalt/routes.js';
 import { P_PROJ, P_PZ, projekteRoutes } from './projekte/routes.js';
+import { foerderungRoutes } from './foerderung/routes.js';
 import { zuwendungRoutes } from './zuwendung/routes.js';
 import { P_ZUW } from './zuwendung/logik.js';
 import { mahnungRoutes, P_MAHN } from './mahnung/routes.js';
@@ -107,6 +108,9 @@ const vereinSchema = z.object({
   fi_feld_betrag: z.string().trim().min(1).optional(),
   fi_feld_sap: z.string().trim().min(1).optional(),
   mg_ansprechpartner: z.string().optional(),
+  // Förderanträge (Projekte → Förderung)
+  telefon: z.string().max(60).nullish(), vereinszweck: z.string().max(300).nullish(), gruendungsjahr: z.string().max(20).nullish(),
+  vereinsregister: z.string().max(200).nullish(), sportanlage: z.string().max(4000).nullish(),
 });
 
 async function routes(app: FastifyInstance) {
@@ -123,6 +127,7 @@ async function routes(app: FastifyInstance) {
     const alt = await vereinLesen();
     const FI = ['fi_bankkonten', 'fi_manuell_konten', 'fi_beleg_typen', 'fi_beleg_pfad', 'fi_feld_beleg', 'fi_feld_betrag', 'fi_feld_sap'] as const;
     for (const k of FI) if (d[k] === undefined) d[k] = alt[k];
+    const fa = alt as unknown as Record<string, string | null>;
     await change(req, (tx) => tx`
       update tco.verein set name = ${d.name}, strasse = ${d.strasse ?? null}, plz_ort = ${d.plz_ort ?? null}, iban = ${d.iban},
              bic = ${d.bic ?? null}, bank = ${d.bank ?? null}, steuernr = ${d.steuernr ?? null}, ansprechpartner = ${d.ansprechpartner ?? null},
@@ -130,7 +135,11 @@ async function routes(app: FastifyInstance) {
              halle_stichtag = ${d.halle_stichtag}, halle_ausschluss = ${d.halle_ausschluss}, halle_plaetze = ${d.halle_plaetze ?? alt.halle_plaetze},
              fi_bankkonten = ${d.fi_bankkonten}, fi_manuell_konten = ${d.fi_manuell_konten}, fi_beleg_typen = ${d.fi_beleg_typen},
              fi_beleg_pfad = ${d.fi_beleg_pfad}, fi_feld_beleg = ${d.fi_feld_beleg}, fi_feld_betrag = ${d.fi_feld_betrag},
-             fi_feld_sap = ${d.fi_feld_sap}, mg_ansprechpartner = ${d.mg_ansprechpartner ?? alt.mg_ansprechpartner ?? ''}, updated_at = now()
+             fi_feld_sap = ${d.fi_feld_sap}, mg_ansprechpartner = ${d.mg_ansprechpartner ?? alt.mg_ansprechpartner ?? ''},
+             telefon = ${d.telefon === undefined ? fa.telefon : d.telefon || null}, vereinszweck = ${d.vereinszweck === undefined ? fa.vereinszweck : d.vereinszweck || null},
+             gruendungsjahr = ${d.gruendungsjahr === undefined ? fa.gruendungsjahr : d.gruendungsjahr || null},
+             vereinsregister = ${d.vereinsregister === undefined ? fa.vereinsregister : d.vereinsregister || null},
+             sportanlage = ${d.sportanlage === undefined ? fa.sportanlage : d.sportanlage || null}, updated_at = now()
        where id = 1`);
     return { ok: true };
   });
@@ -229,6 +238,7 @@ async function routes(app: FastifyInstance) {
   await zahlungRoutes(app);
   await haushaltRoutes(app);
   await projekteRoutes(app);
+  await foerderungRoutes(app);
   await mahnungRoutes(app);
   await sponsorenRoutes(app);
   await datenauskunftRoutes(app);

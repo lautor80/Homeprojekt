@@ -14,6 +14,7 @@ import { TCO, dat } from '../util';
 import { monatKurz, PROJEKT_STATE, ProjektDialog, type Projekt, type ProjektListe } from '../haushalt/Projekte';
 import { euro, zahlText } from '../haushalt/typen';
 import { Gantt, type GanttBearbeiten, type GanttVorgang } from './Gantt';
+import { FoerderSchreibenDialog, FoerderungReiter, useFoerderung } from './Foerderung';
 import '../haushalt/haushalt.css';
 import './projekte.css';
 import { heute } from '@core/datum';
@@ -102,6 +103,8 @@ export function Projektplanung() {
   const [weisen, setWeisen] = useState<Zeit | null>(null);
   /** Vorgang im Dialog: lange Beschreibung und externer Verantwortlicher */
   const [vDetail, setVDetail] = useState<{ i: number; v: VZ } | null>(null);
+  /** Dialog „Förderschreiben (Word)“: Förderung oder 'wahl' (aus dem Kopf) */
+  const [word, setWord] = useState<number | 'wahl' | null>(null);
 
   const laden = useCallback(() => api.get<Liste>(PJ).then(setL).catch((x) => setError((x as Error).message)), []);
   useEffect(() => { laden(); }, [laden]);
@@ -120,6 +123,7 @@ export function Projektplanung() {
   const pflege = !!l?.pflege;
   const p = s?.projekt ?? null, pl = s?.planung ?? null;
   const vorstand = s?.vorstand ?? [];
+  const foe = useFoerderung(p?.id ?? null);
   const aenderbar = pflege && !!p && p.status !== 'ABGESCHLOSSEN';
 
   /** Thema im Themenparkplatz mit diesem Projekt anlegen (Issue 692) */
@@ -524,6 +528,10 @@ export function Projektplanung() {
           )}
         </Section>
       </Tab>
+
+      <Tab data-key="foerderung" text="Förderung" icon="lead" additionalText={foe.d ? String(foe.d.foerderungen.length) : undefined} selected={tab === 'foerderung'}>
+        <FoerderungReiter foe={foe} mitglieder={mitglieder} aenderbar={aenderbar} onWord={(fid) => setWord(fid)} onFehler={setError} />
+      </Tab>
     </TabContainer>
   );
 
@@ -535,6 +543,7 @@ export function Projektplanung() {
                <ObjectStatus state={PROJEKT_STATE[p.status]} inverted>{p.status_text}</ObjectStatus>
                <Button icon="edit" onClick={() => setDialog(p)}>{pflege ? 'Stammdaten, Kosten, Antrag stellen' : 'Stammdaten und Kosten'}</Button>
                <Button icon="business-objects-experience" onClick={() => setBericht(true)}>Projektbericht (PDF)</Button>
+               {pflege && <Button icon="doc-attachment" onClick={() => { if (foe.d?.foerderungen.length) setWord('wahl'); else { setTab('foerderung'); toast('Bitte zuerst im Reiter „Förderung“ die Förderstelle eintragen.', 4000); } }}>Förderschreiben (Word)</Button>}
                <Button icon="pdf-attachment" design="Emphasized" onClick={() => setPdf(true)}>Projektantrag (PDF)</Button>
              </> : pflege ? <Button design="Emphasized" icon="add" onClick={() => setDialog('neu')}>Neues Projekt</Button> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
@@ -624,6 +633,7 @@ export function Projektplanung() {
                      } catch (x) { setError((x as Error).message); setPdf(false); }
                    }}>In Paperless ablegen</Button>
                  ) : undefined} />
+      <FoerderSchreibenDialog foe={foe} fid={word} onClose={() => setWord(null)} />
     </AppPage>
   );
 }
