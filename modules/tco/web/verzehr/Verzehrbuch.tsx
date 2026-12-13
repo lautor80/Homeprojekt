@@ -59,7 +59,7 @@ export function Verzehrbuch() {
   const warnen = (w?: string[]) => { if (w?.length) setError(w.join('\n')); };
 
   return (
-    <AppPage actions={admin ? <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Verzehr)" onClick={() => { window.location.assign(einstellungLink('tco', 'verzehr')); }} /> : undefined}
+    <AppPage actions={admin ? <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Clubhaus und Verzehr → Verzehr)" onClick={() => { window.location.assign(einstellungLink('tco', 'verzehr')); }} /> : undefined}
              varianten={{ repid: 'tco.verzehrbuch', ansicht: { tab }, onAnwenden: (a) => { setTab(feld(a, 'tab', tab)); } }} title="Verzehrbuch" subtitle="Clubhaus-Verzehr: Positionen, Belege, Monatsabschluss, Preisliste">
       <div className="portal-vz portal-vz--breit">
         {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}

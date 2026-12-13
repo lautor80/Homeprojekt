@@ -298,10 +298,10 @@ export async function fiRoutes(app: FastifyInstance) {
     const funktion = TCO_FUNKTIONEN.find((f) => f.id === (modus === 'bank' ? F_BANKIMPORT : F_MANUELL))!;
     if (!funktionAktiv(funktion.id)) throw new BusinessError(funktionAusText(funktion.text), 403);
     if (modus === 'bank' && !bank.includes(b.konto)) {
-      throw new BusinessError(`Konto ${b.konto} ist nicht als Konto mit Bankdatei hinterlegt (Administration → Einstellungen → TC Oberthal → Finanzen).`);
+      throw new BusinessError(`Konto ${b.konto} ist nicht als Konto mit Bankdatei hinterlegt (Administration → Einstellungen → TC Oberthal → Finanzen → Konten und Bank).`);
     }
     if (modus === 'manuell' && !manuellKonten.includes(b.konto)) {
-      throw new BusinessError(`Konto ${b.konto} ist nicht für manuelle Buchungen hinterlegt (Administration → Einstellungen → TC Oberthal → Finanzen).`);
+      throw new BusinessError(`Konto ${b.konto} ist nicht für manuelle Buchungen hinterlegt (Administration → Einstellungen → TC Oberthal → Finanzen → Konten und Bank).`);
     }
     const umsaetze: Umsatz[] = b.umsaetze.map((u) => ({
       konto: b.konto, ...u,

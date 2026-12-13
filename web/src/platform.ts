@@ -68,7 +68,14 @@ export interface EinstellungsKapitel {
   component: ComponentType;
   /** zusätzlich sichtbar, wenn … (z. B. „Erscheinungsbild“ für alle, die das Logo ihrer Anwendung pflegen dürfen) */
   auch?: (modules: WebModule[], can: (p?: string) => boolean) => boolean;
+  /**
+   * Fachkapitel (Issue 680): Kapitel mit derselben Gruppe stehen links als EIN Eintrag (z. B. „Tennishalle“) und rechts als
+   * Abschnitte nebeneinander. Jeder Abschnitt behält sein Recht und seine Adresse (?kapitel=<modul>.<id>); die Gruppe ist
+   * sichtbar, sobald man einen ihrer Abschnitte sehen darf. Ohne Gruppe bleibt das Kapitel ein eigener Eintrag.
+   */
+  gruppe?: EinstellungsGruppe;
 }
+export interface EinstellungsGruppe { id: string; text: string; icon: string }
 
 /**
  * Logo einer Anwendung (#232, E2): gepflegt werden alle Logos an einer Stelle – Einstellungen → Portal → Erscheinungsbild.

@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import {
-  Button, DatePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Panel, SegmentedButton,
-  SegmentedButtonItem, Text,
+  Button, CheckBox, DatePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Option, Panel, SegmentedButton,
+  SegmentedButtonItem, Select, Text,
 } from '@ui5/webcomponents-react';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -17,8 +17,9 @@ import { SperrHinweis, useSperre } from '@core/sperre';
 import { AblageFlaeche } from '@core/ablage';
 import { TCO, dateiLesen } from './util';
 import { fehlerMelden } from '@core/fehler';
+import { EinText, type Mailtext } from './einstellungen/Mailtexte';
 
-type Verein = Record<string, string | number | null>;
+type Verein = Record<string, string | number | boolean | null>;
 
 /**
  * Bisherige App „Stammdaten“ (#232, E1 und S4): Ihre Inhalte stehen jetzt in den beiden Apps der Administration –
@@ -30,14 +31,16 @@ export function ZuVereinEinstellungen() { return <Navigate to={einstellungLink('
 /**
  * Einstellungen des Vereins (tco.verein) – ein Datensatz, gepflegt in Teilen an der Stelle, an die sie gehören (#232, E1/S1):
  *   verein       Einstellungen → TC Oberthal → Verein und Bank
- *   halle        Einstellungen → TC Oberthal → Tennishalle
- *   fikonten     Einstellungen → TC Oberthal → Finanzen
+ *   halle        Einstellungen → TC Oberthal → Tennishalle → Abrechnung (mit dem Zahlungsziel der Hallenrechnung)
+ *   versand      Einstellungen → TC Oberthal → Tennishalle → Rechnungsversand (Sammelversand als Job, Issue 680)
+ *   fikonten     Einstellungen → TC Oberthal → Finanzen → Konten und Bank
  *   fipaperless  Schnittstellen → Paperless → TC Oberthal (offene Belege: Dokumenttypen, Speicherpfad, Custom Fields)
  * Jeder Teil lädt und sichert den ganzen Datensatz und hält dieselbe Sperre – es kann immer nur einer gleichzeitig pflegen.
  */
-type Teil = 'verein' | 'logo' | 'halle' | 'fikonten' | 'fipaperless';
+type Teil = 'verein' | 'logo' | 'halle' | 'versand' | 'fikonten' | 'fipaperless';
 export function VereinTab() { return <VereinFormular teile={['verein']} />; }
 export function VereinHalle() { return <VereinFormular teile={['halle']} />; }
+export function VereinHalleVersand() { return <VereinFormular teile={['versand']} />; }
 export function VereinFinanzen() { return <VereinFormular teile={['fikonten']} />; }
 export function VereinFiPaperless() { return <VereinFormular teile={['fipaperless']} />; }
 /** Logo des Kopfbands – gepflegt im Kapitel Portal → Erscheinungsbild (#232, E2: alle Logos an einer Stelle) */
@@ -81,7 +84,6 @@ function VereinFormular({ teile }: { teile: Teil[] }) {
           <TextField label="Bank" value={t('bank')} onChange={s('bank')} readonly={ro} />
           <TextField label="IBAN" value={t('iban')} onChange={s('iban')} readonly={ro} />
           <TextField label="BIC" value={t('bic')} onChange={s('bic')} readonly={ro} />
-          <TextField label="Zahlungsziel Hallenrechnung (Tage)" type="Number" value={String(v.zahlungsziel_tage ?? 8)} onChange={s('zahlungsziel_tage')} readonly={ro} />
           <TextField label="Ansprechpartner in Mitglieder-Mails (eine Zeile je Person: Name – Aufgabe – Telefon)" multiline wide
                      value={t('mg_ansprechpartner')} onChange={s('mg_ansprechpartner')} readonly={ro} />
           <FieldBox label="Logo für das Kopfband">
@@ -128,11 +130,51 @@ function VereinFormular({ teile }: { teile: Teil[] }) {
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={t('halle_stichtag')} readonly={ro} onChange={(e) => setV({ ...v, halle_stichtag: e.detail.value })} />
           </FieldBox>
           <TextField label="EP3-Namen ohne Abrechnung (durch Komma getrennt)" value={t('halle_ausschluss')} onChange={s('halle_ausschluss')} readonly={ro} />
+          <TextField label="Zahlungsziel Hallenrechnung (Tage)" type="Number" value={String(v.zahlungsziel_tage ?? 8)} onChange={s('zahlungsziel_tage')} readonly={ro} />
           <TextField label="Plätze mit Abo-Abrechnung auch im Sommer 01.05.–30.09. (EP3-Platzname oder -Nummer, durch Komma)" value={t('halle_plaetze')} onChange={s('halle_plaetze')} readonly={ro} placeholder="Halle" />
         </FormGrid>
       </Panel>
 
       )}
+
+      {mit('versand') && (() => {
+        const absender = [...new Map(((v.mail_absender ?? []) as unknown as { email: string; name?: string | null }[]).map((a) => [a.email.toLowerCase(), a])).values()];
+        const gewaehlt = t('halle_versand_absender');
+        const fehlt = !!gewaehlt && !absender.some((a) => a.email.toLowerCase() === gewaehlt.toLowerCase());
+        return (
+          <>
+            <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+              Der Job „Hallenrechnungen: Sammelversand per E-Mail“ verschickt die Rechnungen „In Bearbeitung“ wie der Dialog „Sammelversand“ der Hallenabrechnung –
+              je Empfänger eine E-Mail mit allen seinen Rechnungen. Ein Empfänger ist erst an der Reihe, wenn die Summe seiner offenen Rechnungen den Mindestbetrag
+              erreicht; darunter bleibt alles liegen und wächst bis zum nächsten Lauf. Wann der Job läuft, steht unter{' '}
+              <Link onClick={() => { window.location.assign('/admin/jobs'); }}>Administration → System → Jobs</Link> (Vorgabe: montags 09:00, nicht eingeplant).
+            </MessageStrip>
+            <Panel headerText="Sammelversand als Job" fixed>
+              <FormGrid>
+                <TextField label="Mindestbetrag je Empfänger (€) – Summe seiner offenen Rechnungen" type="Number" value={String(v.halle_versand_mindestbetrag ?? 20)}
+                           onChange={s('halle_versand_mindestbetrag')} readonly={ro} />
+                <FieldBox label="Absender (aus Schnittstellen → E-Mail → Absender)">
+                  <Select style={{ width: '100%' }} disabled={ro} valueState={fehlt ? 'Critical' : 'None'}
+                          onChange={(e) => setV({ ...v, halle_versand_absender: (e.detail.selectedOption as HTMLElement).dataset.a ?? '' })}>
+                    <Option data-a="" selected={!gewaehlt}>– kein Absender: der Job versendet nichts –</Option>
+                    {fehlt && <Option data-a={gewaehlt} selected>{gewaehlt} (nicht mehr gepflegt)</Option>}
+                    {absender.map((a) => <Option key={a.email} data-a={a.email} selected={a.email.toLowerCase() === gewaehlt.toLowerCase()}>{a.name ? `${a.name} <${a.email}>` : a.email}</Option>)}
+                  </Select>
+                </FieldBox>
+                <FieldBox label="Probelauf">
+                  <CheckBox wrappingType="Normal" text="Nur prüfen, nichts versenden – das Protokoll des Laufs zeigt, wer eine E-Mail bekäme" disabled={ro}
+                            checked={v.halle_versand_pruefen !== false} onChange={(e) => setV({ ...v, halle_versand_pruefen: e.target.checked })} />
+                </FieldBox>
+              </FormGrid>
+              {!absender.length && (
+                <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.5rem' }}>
+                  In der Anbindung „E-Mail-Versand“ ist noch kein Absender gepflegt (Administration → Schnittstellen → E-Mail). Ohne Absender versendet der Job nichts.
+                </MessageStrip>
+              )}
+            </Panel>
+          </>
+        );
+      })()}
 
       {mit('fikonten') && (
       <Panel headerText="FI-Belege: Konten" fixed>
@@ -159,7 +201,29 @@ function VereinFormular({ teile }: { teile: Teil[] }) {
         <ChangeHistoryButton objectType="TCO_VEREIN" objectKey="1" />
         {!ro && <Button design="Emphasized" loading={busy} onClick={save}>Sichern</Button>}
       </>} />
+      {mit('versand') && <VersandMailtext />}
     </>
+  );
+}
+
+/**
+ * Text der Sammel-E-Mail im Abschnitt „Rechnungsversand“: derselbe Text wie unter Einstellungen → E-Mail-Texte
+ * („Hallenrechnung“) – hier direkt änderbar, gesichert an derselben Stelle (keine Doppelpflege).
+ */
+function VersandMailtext() {
+  const [text, setText] = useState<Mailtext | null>(null);
+  const laden = useCallback(() => api.get<Mailtext[]>(`${TCO}/mailtexte`).then((l) => setText(l.find((x) => x.schluessel === 'halle.rechnung') ?? null)).catch(fehlerMelden('E-Mail-Text')), []);
+  useEffect(() => { laden(); }, [laden]);
+  if (!text) return null;
+  return (
+    <div style={{ marginTop: '1.5rem' }}>
+      <div className="portal-schnitt__bereich">Text der E-Mail</div>
+      <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>
+        Gilt für den Job und als Vorbelegung im Dialog „Sammelversand“. Derselbe Text steht unter Einstellungen → TC Oberthal → E-Mail-Texte.
+        Im Sammelversand hängt die Rechnung an; der Satz mit dem Download-Link entfällt dort.
+      </Text>
+      <EinText key={`${text.geaendert?.am ?? ''}:${text.eigen ? 1 : 0}`} t={text} onGeaendert={laden} />
+    </div>
   );
 }
 

@@ -58,7 +58,7 @@ test('tco-Jobs: Ausführungsrecht ist ein vorhandenes Recht, die bisherigen Läu
   }
   assert.equal(TCO_JOBS.find((x) => x.id === 'tco.mahnung.automatik')!.recht, 'tco.mahnung:execute');
   // neu angemeldete Knopf-Funktionen ändern den Betrieb nicht: nicht eingeplant
-  for (const id of ['tco.jt.ferien', 'tco.halle.ep3import', 'tco.eingang.mailabruf', 'tco.halle.autozuordnung', 'tco.clubhaus.belege']) {
+  for (const id of ['tco.jt.ferien', 'tco.halle.ep3import', 'tco.eingang.mailabruf', 'tco.halle.autozuordnung', 'tco.halle.sammelversand', 'tco.clubhaus.belege']) {
     assert.equal(TCO_JOBS.find((x) => x.id === id)?.standardEingeplant, false, `${id}: nur von Hand bzw. bewusst einplanen`);
   }
 });
@@ -127,6 +127,35 @@ test('Job „Hallenbuchungen automatisch zuordnen“: nur erlaubte Buchungen (Vo
   const j = TCO_JOBS.find((x) => x.id === 'tco.halle.autozuordnung');
   assert.equal(j?.recht, 'tco.halle:edit');
   assert.equal(j?.bereich, 'Finanzen → Hallenabrechnung');
+});
+
+test('Sammelversand der Hallenrechnungen als Job (Issue 680): Auswahl nach Mindestbetrag je Empfänger, Jobdefinition', async () => {
+  const { versandAuswahl } = await import('../../modules/tco/server/halle/versandauswahl.js');
+  const r = (rgnr: string, name: string, adrnr: string | null, betrag: number, hinweis: string | null = null) =>
+    ({ rgnr, kunde: name.toUpperCase(), name, adrnr, betrag, email: hinweis ? '' : `${name.split(' ')[0].toLowerCase()}@example.org`, hinweis });
+  const vorschlag = [
+    r('1', 'Anna Zwei', '01', 12.1), r('2', 'Anna Zwei', '01', 7.9),            // erst zusammen 20,00 €: genau die Grenze
+    r('3', 'Bert Klein', '02', 19.99),                                           // ein Cent darunter
+    r('4', 'Cora Ohne', '03', 30, 'Keine E-Mail-Adresse gepflegt'),              // ab der Grenze, nicht versendbar
+    r('5', 'Dora Leer', '04', 25), r('6', 'Dora Leer', '04', 0, 'Rechnung hat keine Positionen'),
+    r('7', 'FREMD', null, 5, 'Keine Kundendaten'), r('8', 'FREMD', null, 5, 'Keine Kundendaten'),   // ohne Adressnummer: Name der Rechnung
+  ];
+  const { faellig, wartend } = versandAuswahl(vorschlag, 20);
+  assert.deepEqual(faellig.map((g) => [g.name, g.summe, g.versendbar.map((x) => x.rgnr), g.gesperrt.map((x) => x.rgnr)]), [
+    ['Anna Zwei', 20, ['1', '2'], []], ['Cora Ohne', 30, [], ['4']], ['Dora Leer', 25, ['5'], ['6']],
+  ]);
+  assert.equal(faellig[0].email, 'anna@example.org');
+  assert.deepEqual(wartend.map((g) => [g.name, g.summe]), [['Bert Klein', 19.99], ['FREMD', 10]]);
+  // Grenze 0: alles ist fällig; negative Grenze wie 0
+  assert.equal(versandAuswahl(vorschlag, 0).wartend.length, 0);
+  assert.equal(versandAuswahl(vorschlag, -5).faellig.length, 5);
+  assert.deepEqual(versandAuswahl([], 20), { faellig: [], wartend: [] });
+
+  const j = TCO_JOBS.find((x) => x.id === 'tco.halle.sammelversand');
+  assert.ok(j, 'Job fehlt');
+  assert.equal(j!.recht, 'tco.halle:versand', 'Recht wie der Dialog Sammelversand');
+  assert.equal(j!.bereich, 'Finanzen → Hallenabrechnung');
+  assert.deepEqual(j!.standardPlan, { art: 'taeglich', uhrzeit: '09:00', wochentage: [1] }, 'montags 09:00');
 });
 
 test('Geburtstagsglückwünsche: unter Mitglieder, nicht eingeplant, Recht „gratulieren“, ohne Unterschrift kein Versand', () => {

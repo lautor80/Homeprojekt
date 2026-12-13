@@ -18,7 +18,7 @@ import { texteMischen } from './texte.js';
 /**
  * App „Zuwendungsbestätigungen“ (Finanzen): Vorschlagsliste der Spenden je Jahr und Spender, Vorschau, Ausstellen von
  * Einzel- und Sammelbestätigungen (auch als Jahreslauf), Ablage des Doppels in Paperless, Versand per E-Mail oder Druck,
- * Storno. Einstellungen im Kapitel Administration → Einstellungen → TC Oberthal → Zuwendungsbestätigungen.
+ * Storno. Einstellungen im Kapitel Administration → Einstellungen → TC Oberthal → Finanzen → Zuwendungsbestätigungen.
  */
 
 const benutzer = (req: FastifyRequest) => req.user?.displayName || req.user?.username || 'unbekannt';

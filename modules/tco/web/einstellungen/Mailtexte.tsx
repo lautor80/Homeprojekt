@@ -8,7 +8,7 @@ import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 
 interface Vorlage { betreff: string; text: string }
-interface Mailtext {
+export interface Mailtext {
   schluessel: string; bereich: string; name: string; wann: string; pflicht: string[];
   platzhalter: { name: string; text: string }[]; standard: Vorlage; eigen: Vorlage | null; geaendert: { von: string; am: string } | null;
 }
@@ -41,10 +41,11 @@ export function MailtexteKapitel() {
   );
 }
 
-function EinText({ t, onGeaendert }: { t: Mailtext; onGeaendert: () => void }) {
+/** Ein E-Mail-Text zum Auf- und Zuklappen – auch im Fachkapitel verwendbar (z. B. Tennishalle → Rechnungsversand): dieselben Daten, keine Doppelpflege */
+export function EinText({ t, onGeaendert, offen: anfangs = false }: { t: Mailtext; onGeaendert: () => void; offen?: boolean }) {
   const start = t.eigen ?? t.standard;
   const [v, setV] = useState<Vorlage>(start);
-  const [offen, setOffen] = useState(false);
+  const [offen, setOffen] = useState(anfangs);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const geaendert = v.betreff !== start.betreff || v.text !== start.text;

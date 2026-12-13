@@ -75,7 +75,7 @@ export function autoErlaubt(vorschau: { kunde: string; ziel: string; buchungen: 
 /** Job „Geburtstagsglückwünsche per E-Mail“: ohne Unterschrift kein Versand (Sicherheitsvorgabe nach dem Einspielen). Ohne Datenbank testbar. */
 export function geburtstagCfgFehler(unterschrift: string): string | null {
   return unterschrift.trim() ? null
-    : 'Keine Unterschrift für automatische Glückwünsche eingetragen (Administration → Einstellungen → TC Oberthal → Geburtstage und Jubiläen) – nichts gesendet.';
+    : 'Keine Unterschrift für automatische Glückwünsche eingetragen (Administration → Einstellungen → TC Oberthal → Mitglieder → Geburtstage und Jubiläen) – nichts gesendet.';
 }
 
 export const TCO_JOBS: JobDef[] = [
@@ -104,7 +104,7 @@ export const TCO_JOBS: JobDef[] = [
     id: 'tco.platz.erinnerung',
     text: 'Platz buchen: Erinnerung vor dem Termin',
     beschreibung: 'Erinnert die Buchenden an Termine, die in den nächsten Stunden beginnen – ob, wie lange vorher und über welchen Weg, '
-      + 'steht unter Einstellungen → TC Oberthal → Platzbuchung: Benachrichtigungen. Jeder Termin wird höchstens einmal erinnert; wer erst '
+      + 'steht unter Einstellungen → TC Oberthal → Tennishalle → Platzbuchung: Benachrichtigungen. Jeder Termin wird höchstens einmal erinnert; wer erst '
       + 'kurz vorher gebucht hat, bekommt keine Erinnerung. „Jetzt ausführen“ wirkt wie der Lauf nach Plan.',
     bereich: 'Tennishalle → Platz buchen',
     standardPlan: { art: 'intervall', minuten: 15 },
@@ -501,6 +501,68 @@ export const TCO_JOBS: JobDef[] = [
       for (const k of liste) ctx.log(`${k.kunde}: ${n(k.buchungen.length, 'Buchung', 'Buchungen')} → ${k.ziel === 'NEU' ? 'neue Rechnung' : k.ziel}`);
       ctx.log(r.text, /übersprungen|Gesperrte/.test(r.text) ? 'warnung' : 'info');
       return r.text;
+    },
+  },
+  {
+    id: 'tco.halle.sammelversand',
+    text: 'Hallenrechnungen: Sammelversand per E-Mail',
+    beschreibung: 'Versendet die Hallenrechnungen „In Bearbeitung“ per E-Mail – wie der Dialog „Sammelversand“ der Hallenabrechnung: je Empfänger eine '
+      + 'E-Mail mit allen seinen Rechnungen, Neudruck nach Paperless, Status „Versendet“. Ein Empfänger ist erst an der Reihe, wenn die Summe seiner '
+      + 'offenen Rechnungen den Mindestbetrag erreicht. Mindestbetrag, Probelauf („nur prüfen“), Absender und Text stehen unter '
+      + 'Einstellungen → TC Oberthal → Tennishalle → Rechnungsversand.',
+    bereich: 'Finanzen → Hallenabrechnung',
+    standardPlan: { art: 'taeglich', uhrzeit: '09:00', wochentage: [1] },
+    standardEingeplant: false,
+    recht: 'tco.halle:versand',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Hallenabrechnung'));
+      if (aus) return aus;
+      const { DB, vereinLesen } = await import('./verein.js');
+      const { versandVorschlag, sammelversand } = await import('./halle/sammelversand.js');
+      const { versandAuswahl } = await import('./halle/versandauswahl.js');
+      const { eur } = await import('./format.js');
+      const { withChange } = await db();
+      const v = await vereinLesen();
+      const grenze = v.halle_versand_mindestbetrag;
+      const { faellig, wartend } = versandAuswahl(await versandVorschlag(DB), grenze);
+      const rest = wartend.length
+        ? `${n(wartend.length, 'Empfänger wartet', 'Empfänger warten')} unter dem Mindestbetrag von ${eur(grenze)} (zusammen ${eur(wartend.reduce((s, g) => s + g.summe, 0))})`
+        : '';
+      if (!faellig.length) {
+        return nichts(ctx, rest ? `Nichts zu versenden: ${rest}.` : 'Keine Hallenrechnung „In Bearbeitung“ – nichts zu versenden.');
+      }
+      const WO = 'Einstellungen → TC Oberthal → Tennishalle → Rechnungsversand';
+      const pruefen = v.halle_versand_pruefen;
+      const absender = v.mail_absender.find((a) => a.email.toLowerCase() === v.halle_versand_absender.trim().toLowerCase());
+      if (!absender) {
+        const grund = v.halle_versand_absender
+          ? `Der gewählte Absender ${v.halle_versand_absender} ist in der Anbindung „E-Mail-Versand“ nicht mehr gepflegt`
+          : 'Es ist kein Absender gewählt';
+        ctx.log(`${grund} (${WO}) – ${pruefen ? 'ohne Absender würde nichts versendet' : 'nichts versendet'}.`, 'warnung');
+        if (!pruefen) return `Nichts versendet: kein Absender. ${n(faellig.length, 'Empfänger', 'Empfänger')} ab ${eur(grenze)} warten.`;
+      }
+      if (pruefen) ctx.log(`Probelauf („Nur prüfen, nichts versenden“ ist eingeschaltet, ${WO}): Es wird nichts gedruckt und nichts versendet.`);
+      const z = { empfaenger: 0, rechnungen: 0, fehler: 0 };
+      for (const g of faellig) {
+        if (ctx.signal.aborted) { ctx.log('Abgebrochen – die übrigen Empfänger bleiben für den nächsten Lauf liegen.', 'warnung'); break; }
+        // ab der Grenze fällt auf, was sich nicht versenden lässt – darunter wäre es bei jedem Lauf dieselbe Warnung
+        for (const r of g.gesperrt) ctx.log(`${g.name} (${r.rgnr}, ${eur(r.betrag)}): ${r.hinweis} – nicht versendet`, 'warnung');
+        if (!g.versendbar.length) continue;
+        const rgnrs = g.versendbar.map((r) => r.rgnr);
+        if (pruefen) {
+          ctx.log(`Probelauf: ${g.name} <${g.email}> bekäme ${n(rgnrs.length, 'Rechnung', 'Rechnungen')} (${rgnrs.join(', ')}), Summe ${eur(g.summe)}`);
+          z.empfaenger++; z.rechnungen += rgnrs.length;
+          continue;
+        }
+        const zeilen = await sammelversand(DB, v, (fn) => withChange(aenderung(ctx, 'SAMMELVERSAND', 'Job'), fn), { rgnrs, benutzer: ctx.von.name, absender });
+        for (const x of zeilen) {
+          ctx.log(`${x.quelle}: ${x.text}`, x.ok ? 'info' : 'warnung');
+          if (x.ok) { z.empfaenger++; z.rechnungen += x.rgnrs.length; } else z.fehler++;
+        }
+      }
+      if (rest) ctx.log(`${rest}.`);
+      return `${pruefen ? 'Probelauf: ' : ''}${n(z.rechnungen, 'Rechnung', 'Rechnungen')} an ${n(z.empfaenger, 'Empfänger', 'Empfänger')} `
+        + `${pruefen ? 'wären zu versenden' : 'versendet'}${z.fehler ? `, ${n(z.fehler, 'Fehler', 'Fehler')}` : ''}${rest ? ` · ${rest}` : ''}`;
     },
   },
   {

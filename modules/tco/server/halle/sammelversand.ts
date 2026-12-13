@@ -1,6 +1,6 @@
 import { type Db, type Verein } from '../verein.js';
 import { condense } from '../format.js';
-import { kontaktLesen, type Kontakt } from '../kommunikation.js';
+import { kontaktLesen, type Kontakt, type MailAbsender } from '../kommunikation.js';
 import { adrnrErmitteln, positionenLesen, rechnungenLesen } from './daten.js';
 import { mailTexte, mailVersand, type Schreiber } from './versand.js';
 import { rechnungenPerLastschrift } from './lastschrift.js';
@@ -72,8 +72,9 @@ export interface VersandZeile { quelle: string; ok: boolean; text: string; rgnrs
  * seinen gewählten Rechnungen. Fehler eines Empfängers halten die übrigen nicht auf; das Ergebnis
  * ist ein Protokoll je Empfänger. Betreff und Text kommen als Vorlage mit Platzhaltern aus dem Dialog; unverändert
  * (oder ohne Angabe) gilt der Standardtext mit Einzahl/Mehrzahl je nach Anzahl der Rechnungen.
+ * `absender` (Job, Issue 680): fester Absender statt des angemeldeten Benutzers.
  */
-export async function sammelversand(db: Db, v: Verein, w: Schreiber, d: { rgnrs: string[]; benutzer: string; betreff?: string; text?: string }): Promise<VersandZeile[]> {
+export async function sammelversand(db: Db, v: Verein, w: Schreiber, d: { rgnrs: string[]; benutzer: string; betreff?: string; text?: string; absender?: MailAbsender }): Promise<VersandZeile[]> {
   // Text des Vereins (Einstellungen → E-Mail-Texte) gilt wie ein im Dialog geänderter Text: je Empfänger gefüllt, ohne Einzahl/Mehrzahl
   const vereinstext = await sammelVorlageEigen(db);
   const vorlage = vereinstext ?? sammelMailVorlage(v);
@@ -106,7 +107,7 @@ export async function sammelversand(db: Db, v: Verein, w: Schreiber, d: { rgnrs:
       const { betreff, text } = geaendert
         ? { betreff: fuellen(eigen.betreff, vorname, rgnrs), text: fuellen(eigen.text, vorname, rgnrs) }
         : mailTexte(v, vorname, rgnrs, null, null, await rechnungenPerLastschrift(db, v, rgnrs));
-      const r = await mailVersand(db, v, w, { rgnrs, an: email, betreff, text, neudruck: true, entwurf: false, benutzer: d.benutzer });
+      const r = await mailVersand(db, v, w, { rgnrs, an: email, betreff, text, neudruck: true, entwurf: false, benutzer: d.benutzer, absender: d.absender });
       zeilen.push({ quelle, ok: r.status === 'gesendet', text: [r.text, ...r.warnungen].join(' · '), rgnrs });
     } catch (e) {
       zeilen.push({ quelle, ok: false, text: (e as Error).message, rgnrs });
