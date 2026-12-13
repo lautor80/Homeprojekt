@@ -22,10 +22,11 @@ import { sitzungNr } from './regeln.js';
 import { systemEintrag, type Wer } from './anmerkungen.js';
 import {
   aenderungText, ART_TEXT, aufgabeLink, istOffen, linkBis, neuerToken, personZumNamen, SCHRITTE_MAX, schrittFrist, statusErlaubt, STATUS_TEXT,
-  vorlageFaellig, vorlageTageVor, type SchrittArt, type SchrittFrist, type SchrittStatus,
+  vorlageTageVor, type SchrittArt, type SchrittFrist, type SchrittStatus,
 } from './schritte-regeln.js';
 import { heute as tagHeute } from '../../../../server/src/datum.js';
-import { checklisteAnlegen, schrittAnlegen as clSchrittAnlegen } from '../checklisten/logik.js';
+import { checklisteAnlegen, faelligAm, schrittAnlegen as clSchrittAnlegen } from '../checklisten/logik.js';
+import { anlagenZurAufgabe } from '../checklisten/anlagen.js';
 
 import { projektAus, type ProjektKurz } from './projekt-typ.js';
 
@@ -44,6 +45,10 @@ export interface Schritt {
   fertig: number;
   /** liegt am Projektthema (nur im Projekt angelegt, nicht im Themenparkplatz) */
   nur_projekt: boolean;
+  /** liegt an einem Checklistenthema (nur aus einer Checkliste entstanden, nicht im Themenparkplatz – Issue 713) */
+  nur_checkliste: boolean;
+  /** Herkunft aus einer Checkliste: die Checkliste und – wenn für einen Termin angelegt – der Bezug (der Haken dort folgt der Aufgabe) */
+  checkliste: { id: number; titel: string; bezug_id: number | null } | null;
   /** Plan/Ist im Projekt (Issue 692, Stufe 3): Planstunden aus dem Ressourcenplan, bestätigte Stunden – nur mit Projekt */
   stunden: { plan: number; ist: number } | null;
   /** nur für die Pflege: persönlicher Link, gültig bis, WhatsApp-Link mit Text, E-Mail-Adresse vorhanden */
@@ -119,7 +124,7 @@ async function verantwortlicher(tx: Db, e: SchrittEingabe): Promise<{ art: Schri
 // ---------------------------------------------------------------- lesen
 
 const SCHRITT_SQL = (db: Db) => db`
-  s.*, th.titel as thema_titel, th.nur_projekt,
+  s.*, th.titel as thema_titel, th.nur_projekt, th.nur_checkliste, cl.id as cl_id, cl.titel as cl_titel,
   case when s.projekt_id is not null then (select coalesce(sum(a.personen * a.stunden), 0) from tco.hh_projekt_arbeit a where a.vorgang_id = s.id)::float8 end as plan_std,
   case when s.projekt_id is not null then (select coalesce(sum(z.stunden), 0) from tco.hh_projekt_zeit z where z.vorgang_id = s.id and z.status = 'BESTAETIGT')::float8 end as ist_std, vs.jahr as s_jahr, vs.lfd as s_lfd, vs.reihe as s_reihe, e.nr_jahr, e.nr_lfd,
   exists (select 1 from tco.mitglied_benutzer mb where mb.adrnr = s.adrnr) as login,
@@ -127,7 +132,8 @@ const SCHRITT_SQL = (db: Db) => db`
 const SCHRITT_FROM = (db: Db) => db`
   tco.vs_schritte s join tco.vs_themen th on th.id = s.thema_id
   left join tco.vs_sitzungen vs on vs.id = s.sitzung_id left join tco.vs_eintraege e on e.id = s.eintrag_id
-  left join tco.hh_projekt pj on pj.id = s.projekt_id`;
+  left join tco.hh_projekt pj on pj.id = s.projekt_id
+  left join tco.cl_checklisten cl on cl.id = coalesce(s.vorlage_id, th.checkliste_id)`;
 
 function schrittAus(r: Record<string, unknown>, stichtag: string, anlagen: SchrittAnlage[]): Schritt {
   const status = r.status as SchrittStatus;
@@ -140,7 +146,8 @@ function schrittAus(r: Record<string, unknown>, stichtag: string, anlagen: Schri
     sitzung: r.sitzung_id ? { id: Number(r.sitzung_id), nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd), r.s_reihe as string) } : null,
     beschluss: r.nr_jahr ? `${r.nr_jahr}/${String(r.nr_lfd).padStart(2, '0')}` : null, vorlage_id: r.vorlage_id == null ? null : Number(r.vorlage_id),
     anlagen, benachrichtigt_am: zeit(r.benachrichtigt_am), projekt: projektAus(r),
-    fertig: istOffen(status) ? Math.min(Number(r.fertig ?? 0), 99) : 100, nur_projekt: !!r.nur_projekt,
+    fertig: istOffen(status) ? Math.min(Number(r.fertig ?? 0), 99) : 100, nur_projekt: !!r.nur_projekt, nur_checkliste: !!r.nur_checkliste,
+    checkliste: r.cl_id == null ? null : { id: Number(r.cl_id), titel: r.cl_titel as string, bezug_id: r.cl_bezug_id == null ? null : Number(r.cl_bezug_id) },
     stunden: r.plan_std == null ? null : { plan: Number(r.plan_std), ist: Number(r.ist_std ?? 0) },
   };
 }
@@ -296,13 +303,13 @@ function terminPruefen(faellig: string | null | undefined) {
 }
 
 export async function schrittAnlegen(tx: Db, themaId: number, e: SchrittEingabe, z: Zugriff, heute: string,
-  o: { sitzung_id?: number | null; eintrag_id?: number | null; vorlage_id?: number | null } = {}): Promise<number> {
+  o: { sitzung_id?: number | null; eintrag_id?: number | null; vorlage_id?: number | null; cl_schritt_id?: number | null; cl_bezug_id?: number | null } = {}): Promise<number> {
   await themaFuerSchritte(tx, themaId, z);
   terminPruefen(e.faellig);
   const titel = leer(e.titel);
   if (!titel) throw new BusinessError('Bitte den Schritt benennen.');
   const [n] = await tx`select count(*)::int as n, coalesce(max(pos), 0)::int as pos,
-                              (select nur_projekt from tco.vs_themen where id = ${themaId}) as nur_projekt
+                              (select nur_projekt or cl_bezug_id is not null from tco.vs_themen where id = ${themaId}) as nur_projekt
                          from tco.vs_schritte where thema_id = ${themaId}`;
   // am Projektthema gilt die Grenze der Projektplanung (300 Vorgänge), nicht die der Checkliste
   if (!n.nur_projekt && Number(n.n) >= SCHRITTE_MAX) throw new BusinessError(`Höchstens ${SCHRITTE_MAX} Schritte je Thema.`);
@@ -311,10 +318,10 @@ export async function schrittAnlegen(tx: Db, themaId: number, e: SchrittEingabe,
   const projekt = await projektFuerSchritt(tx, themaId, e.projekt_id);
   const [r] = await tx`
     insert into tco.vs_schritte (thema_id, pos, titel, beschreibung, art, adrnr, verantwortlich, betreuer, betreuer_user, faellig,
-                                 sitzung_id, eintrag_id, vorlage_id, token, token_bis, projekt_id, erstellt_von, geaendert_von)
+                                 sitzung_id, eintrag_id, vorlage_id, cl_schritt_id, cl_bezug_id, token, token_bis, projekt_id, erstellt_von, geaendert_von)
     values (${themaId}, ${Number(n.pos) + 1}, ${titel.slice(0, 200)}, ${leer(e.beschreibung)}, ${v.art}, ${v.adrnr}, ${v.name}, ${z.name}, ${z.userId},
             ${e.faellig || null}, ${o.sitzung_id ?? null}, ${o.eintrag_id ?? null}, ${o.vorlage_id ?? null},
-            ${token}, ${token ? linkBis(e.faellig || null, heute) : null}, ${projekt}, ${z.name}, ${z.name})
+            ${o.cl_schritt_id ?? null}, ${o.cl_bezug_id ?? null}, ${token}, ${token ? linkBis(e.faellig || null, heute) : null}, ${projekt}, ${z.name}, ${z.name})
     returning id`;
   const id = Number(r.id);
   // zum Thema (nicht zum Schritt): ein frisch angelegter Schritt lässt sich so noch löschen – auch das steht dann im Verlauf
@@ -367,6 +374,15 @@ export async function statusSetzen(tx: Db, id: number, status: SchrittStatus, we
                                       fertig = ${prozent}, geaendert_am = now(), geaendert_von = ${wer.name} where id = ${id}`;
   await systemEintrag(tx, Number(s.thema_id), `Schritt „${s.titel}“: ${STATUS_TEXT[s.status as SchrittStatus]} → ${STATUS_TEXT[status]}`, wer,
     { schritt_id: id, sichtbarkeit: 'GETEILT', weg });
+  // Aufgabe aus einem Checklistenpunkt für einen Termin (Issue 713): der Haken in der Checkliste folgt der Aufgabe
+  if (s.cl_schritt_id && s.cl_bezug_id) {
+    if (status === 'ERLEDIGT') {
+      await tx`insert into tco.cl_erledigt (bezug_id, schritt_id, erledigt_von, notiz) values (${s.cl_bezug_id}, ${s.cl_schritt_id}, ${wer.name}, 'über die Aufgabe erledigt')
+               on conflict (bezug_id, schritt_id) do nothing`;
+    } else if (s.status === 'ERLEDIGT' && istOffen(status)) {
+      await tx`delete from tco.cl_erledigt where bezug_id = ${s.cl_bezug_id} and schritt_id = ${s.cl_schritt_id}`;
+    }
+  }
   return { thema_id: Number(s.thema_id), titel: s.titel as string, betreuer_user: (s.betreuer_user as string) ?? null, verantwortlich: s.verantwortlich as string };
 }
 
@@ -419,36 +435,78 @@ export async function vorlagenLesen(db: Db) {
   return rows.map((r) => ({ id: Number(r.id), titel: r.titel as string, kategorie: (r.kategorie as string) ?? null, verantwortlich: (r.verantwortlich as string) ?? null, schritte: Number(r.schritte) }));
 }
 
+export interface VorlageOptionen {
+  /** nur dieser Punkt: ein Punkt ohne Unterpunkte wird ein Schritt, bei einem Knoten werden es seine Unterpunkte (Issue 713) */
+  punkt_id?: number | null;
+  /** für diesen Termin der Checkliste: die Aufgaben halten den Haken dort aktuell; schon erledigte oder vorhandene Punkte werden übersprungen */
+  bezug_id?: number | null;
+  /** nur diese Punkte (ohne Unterpunkte) – für den Job, der einzelne fällige Punkte anlegt */
+  nur?: number[];
+  /** ohne die Sammelzeile im Verlauf (der Aufrufer schreibt eine eigene) */
+  still?: boolean;
+}
+
 /**
- * Schritte aus einer Checkliste übernehmen: jeder Schritt ohne Unterschritte wird ein Schritt des Themas. Termin relativ zum
- * Zieldatum (Standard: „spätestens bis“ des Themas) bzw. das feste Datum der Vorlage. Verantwortlich: der Name aus der
- * Vorlage, wenn er im Vorstand oder bei den Helfern vorkommt, sonst der Einreicher bzw. – ist auch der nicht zuzuordnen –
- * extern mit dem Namen aus der Vorlage.
+ * Schritte aus einer Checkliste übernehmen: jeder Schritt ohne Unterschritte wird ein Schritt des Themas – die ganze
+ * Checkliste oder nur ein Punkt bzw. Knoten (o.punkt_id). Texte, Dokumente und Links des Punkts gehen mit (Verknüpfung,
+ * keine Kopie der Datei). Termin relativ zum Zieldatum (Standard: „spätestens bis“ des Themas) bzw. das feste Datum der
+ * Vorlage. Verantwortlich: der Name aus der Vorlage, wenn er im Vorstand oder bei den Helfern vorkommt, sonst der
+ * Einreicher bzw. – ist auch der nicht zuzuordnen – extern mit dem Namen aus der Vorlage. Rückgabe: die neuen Schritte.
  */
-export async function vorlageUebernehmen(tx: Db, themaId: number, checklisteId: number, ziel: string | null, z: Zugriff, heute: string): Promise<number> {
+export async function vorlageUebernehmen(tx: Db, themaId: number, checklisteId: number, ziel: string | null, z: Zugriff, heute: string, o: VorlageOptionen = {}): Promise<number[]> {
   const t = await themaFuerSchritte(tx, themaId, z);
-  const [c] = await tx`select id, titel, verantwortlich from tco.cl_checklisten where id = ${checklisteId}`;
+  const [c] = await tx`select id, titel, verantwortlich, jaehrlich from tco.cl_checklisten where id = ${checklisteId}`;
   if (!c) throw new BusinessError('Die Checkliste gibt es nicht (mehr).', 404);
+  let punkt: string | null = null;
+  if (o.punkt_id) {
+    const [p] = await tx`select titel from tco.cl_schritte where id = ${o.punkt_id} and checkliste_id = ${checklisteId}`;
+    if (!p) throw new BusinessError('Den Punkt gibt es in dieser Checkliste nicht (mehr).', 404);
+    punkt = p.titel as string;
+  }
+  if (o.bezug_id) {
+    const [b] = await tx`select 1 from tco.cl_bezuege where id = ${o.bezug_id} and checkliste_id = ${checklisteId}`;
+    if (!b) throw new BusinessError('Der Termin gehört nicht zu dieser Checkliste.');
+  }
+  // Blätter in Baumreihenfolge (pfad = Positionen von der Wurzel); mit punkt_id nur der Teilbaum darunter
   const schritte = await tx`
+    with recursive baum as (
+      select s.id, s.parent_id, array[s.pos, s.id] as pfad from tco.cl_schritte s
+       where s.checkliste_id = ${checklisteId} and (case when ${o.punkt_id ?? null}::int is null then s.parent_id is null else s.id = ${o.punkt_id ?? null}::int end)
+      union all
+      select s.id, s.parent_id, b.pfad || array[s.pos, s.id] from tco.cl_schritte s join baum b on s.parent_id = b.id
+    )
     select s.id, s.titel, s.beschreibung, s.verantwortlich, s.tage_vor, s.faellig::text as faellig
-      from tco.cl_schritte s where s.checkliste_id = ${checklisteId} and not exists (select 1 from tco.cl_schritte u where u.parent_id = s.id)
-     order by s.parent_id nulls first, s.pos, s.id`;
-  if (!schritte.length) throw new BusinessError(`„${c.titel}“ hat keine Schritte.`);
+      from baum b join tco.cl_schritte s on s.id = b.id
+     where not exists (select 1 from tco.cl_schritte u where u.parent_id = s.id)
+       and (${o.nur ?? null}::int[] is null or s.id = any(${o.nur ?? null}::int[]))
+       and (${o.bezug_id ?? null}::int is null or (
+             not exists (select 1 from tco.cl_erledigt e where e.bezug_id = ${o.bezug_id ?? null}::int and e.schritt_id = s.id)
+         and not exists (select 1 from tco.vs_schritte v where v.cl_bezug_id = ${o.bezug_id ?? null}::int and v.cl_schritt_id = s.id)))
+     order by b.pfad`;
+  if (!schritte.length) {
+    throw new BusinessError(o.bezug_id ? 'Für diesen Termin ist nichts mehr offen – alle Punkte sind erledigt oder haben schon eine Aufgabe.'
+      : punkt ? `„${punkt}“ hat keine Punkte zum Übernehmen.` : `„${c.titel}“ hat keine Schritte.`);
+  }
   const p = await personenLesen(tx);
   const alle = [...p.vorstand, ...p.helfer];
   const einreicher = personZumNamen(t.einreicher as string, alle);
   const zieldatum = ziel && /^\d{4}-\d{2}-\d{2}$/.test(ziel) ? ziel : (t.bis as string);
+  const ids: number[] = [];
   for (const s of schritte) {
     const name = (s.verantwortlich as string | null) ?? (c.verantwortlich as string | null);
     const person = personZumNamen(name, alle) ?? (name ? null : einreicher);
-    await schrittAnlegen(tx, themaId, {
+    const id = await schrittAnlegen(tx, themaId, {
       titel: s.titel as string, beschreibung: (s.beschreibung as string) ?? null,
-      faellig: vorlageFaellig({ tage_vor: s.tage_vor == null ? null : Number(s.tage_vor), faellig: (s.faellig as string) ?? null }, zieldatum),
+      faellig: faelligAm({ tage_vor: s.tage_vor == null ? null : Number(s.tage_vor), faellig: (s.faellig as string) ?? null }, zieldatum, !!c.jaehrlich),
       adrnr: person?.adrnr ?? null, extern: person ? null : (name ?? (t.einreicher as string)),
-    }, z, heute, { vorlage_id: checklisteId });
+    }, z, heute, { vorlage_id: checklisteId, cl_schritt_id: Number(s.id), cl_bezug_id: o.bezug_id ?? null });
+    await anlagenZurAufgabe(tx, checklisteId, Number(s.id), themaId, id, z.name);
+    ids.push(id);
   }
-  await systemEintrag(tx, themaId, `${schritte.length} Schritt${schritte.length === 1 ? '' : 'e'} aus der Checkliste „${c.titel}“ übernommen (Zieldatum ${dat(zieldatum)})`, z);
-  return schritte.length;
+  if (!o.still) {
+    await systemEintrag(tx, themaId, `${ids.length} Schritt${ids.length === 1 ? '' : 'e'} aus der Checkliste „${c.titel}“${punkt ? `, Punkt „${punkt}“,` : ''} übernommen (Zieldatum ${dat(zieldatum)})`, z);
+  }
+  return ids;
 }
 
 /**

@@ -10,7 +10,7 @@ import { VS } from './typen';
  * (Sitzung, Tagesordnungspunkt, Thema, Aufgabe). Die Datei geht nach dem Hochladen nach Paperless, das Portal behält nur
  * die Verknüpfung; bis dahin (oder wenn Paperless nicht erreichbar ist) liegt sie vorübergehend im Portal.
  */
-export interface AblageStand { url: string | null; paperless_id?: number | null; ablage_fehler?: string | null }
+export interface AblageStand { url: string | null; paperless_id?: number | null; ablage_fehler?: string | null; immich_id?: string | null; art?: string | null }
 
 /** kleines Symbol hinter dem Dateinamen: in Paperless abgelegt bzw. Ablage gescheitert (Grund im Tooltip) */
 export function AblageSymbol({ a }: { a: AblageStand }) {
@@ -19,7 +19,8 @@ export function AblageSymbol({ a }: { a: AblageStand }) {
     const t = `In Paperless abgelegt (Dokument ${String(a.paperless_id).padStart(6, '0')}) – das Portal speichert nur die Verknüpfung`;
     return <Icon name="documents" className="portal-vs__ablage" accessibleName={t} showTooltip />;
   }
-  if (a.ablage_fehler) return <Icon name="alert" design="Critical" className="portal-vs__ablage" accessibleName={`Noch nicht in Paperless: ${a.ablage_fehler}`} showTooltip />;
+  if (a.immich_id) return <Icon name="picture" className="portal-vs__ablage" accessibleName="In Immich abgelegt – das Portal speichert nur die Verknüpfung" showTooltip />;
+  if (a.ablage_fehler) return <Icon name="alert" design="Critical" className="portal-vs__ablage" accessibleName={`Noch nicht in ${a.art === 'BILD' ? 'Immich' : 'Paperless'}: ${a.ablage_fehler}`} showTooltip />;
   return null;
 }
 

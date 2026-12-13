@@ -284,6 +284,29 @@ gehört zum alten TOP). Objektnamen der neuen Typen in der Vorlage: „Z Zahl Ra
 „Z Beschluss Rahmen/Akzent/Nr/Text/Ja/Nein/Enthaltung/Ergebnis“, „Z Personen Titel“, „Z Personen 1/2/3“, „Z Zeit Linie“,
 „Z Zeit i Punkt/Datum/Text“ (i = 1 … 6; unbenutzte entfernt, übrige verschoben).
 
+### Bild direkt in der Folie hochladen, Ablage in Immich
+
+Jeder Bereich vom Typ **Bild** hat in der Pflegemaske die Schaltfläche **„Bild hochladen“** (PNG, JPEG, GIF). Am Handy
+bietet der Dateidialog die Kamera an – ein Foto landet ohne Umweg in der Folie. Das Bild wird Anlage des
+Tagesordnungspunkts (`tco.vs_anlagen`, `art = 'BILD'`), ist sofort im Bereich ausgewählt und steht auch anderen Folien
+des Punkts zur Wahl.
+
+- **Ablage:** Folienbilder gehen **nicht nach Paperless** (kein Archivdokument). Ist die Schnittstelle **Immich**
+  eingerichtet (Administration → Schnittstellen → Reiter „Immich“: Adresse, API-Schlüssel, Album – Vorgabe
+  „Vereinsportal“), legt der Ablagelauf der Vorstands-Anlagen das Bild dort ab, ordnet es dem Album zu und das Portal
+  behält nur die Kennung (`immich_id`, `inhalt` wird geleert). Ohne Immich bleibt das Bild im Portal; sobald Immich
+  eingerichtet ist, ziehen vorhandene Folienbilder beim nächsten Lauf um.
+- **Abruf:** Voransicht, PowerPoint und „Öffnen“ holen das Original aus Immich (`anlageInhalt`).
+- **Störung:** Ist Immich nicht erreichbar, bleibt das Bild im Portal, der Fehler steht an der Anlage und als Hinweis im
+  Arbeitsvorrat (Schnittstelle `tco.immich`); der nächste Lauf holt es nach. Dasselbe Bild wird in Immich nur einmal
+  gespeichert (Prüfsumme).
+- **API-Schlüssel in Immich:** Rechte `asset.upload`, `asset.download` (bzw. `asset.read`), `album.read`, `album.create`,
+  `albumAsset.create`, `user.read` genügen. Der Verbindungstest meldet den angemeldeten Benutzer und legt das Album an.
+- **Löschen** einer Anlage im Portal löst nur die Verknüpfung; das Bild bleibt in Immich.
+- Code: `server/src/lib/immich.ts` (Client, wiederverwendbar), `modules/tco/server/immich.ts` (Verbindung),
+  `vorstand/anlagen-ablage.ts` (`bilderNachImmich`), Migration `187_vs_anlagen_immich.sql`,
+  Test `server/test/tco_vorstand_anlagen_immich.test.ts` (Immich-Attrappe).
+
 ### Deckblatt (L25) beim Export der Sitzung
 
 Regeln in `modules/tco/server/praesentation/deckblatt.ts` (ohne Datenbank). Aussehen (16:9): ganze Folie TCO-Orange

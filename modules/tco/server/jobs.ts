@@ -323,6 +323,33 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.checklisten.aufgaben',
+    text: 'Aufgaben aus Checklisten anlegen',
+    beschreibung: 'Legt aus offenen Checklistenpunkten automatisch Aufgaben an, sobald die Fälligkeit näher rückt als die an der Checkliste eingestellte '
+      + 'Frist („Aufgaben … Tage vor Fälligkeit anlegen“). Für jährliche Checklisten entsteht vorher der Termin des Jahres. Die Aufgaben stehen unter '
+      + 'Vorstandssitzungen → Aufgaben im Abschnitt „Aus Checklisten“ und bei den Verantwortlichen unter „Meine Aufgaben“; Mitglieder mit E-Mail-Adresse '
+      + 'werden benachrichtigt. Je Punkt und Termin entsteht höchstens eine Aufgabe; Punkte, die länger als 30 Tage überfällig sind, bleiben ohne.',
+    bereich: 'Vorstand → Checklisten',
+    standardPlan: { art: 'taeglich', uhrzeit: '06:40', wochentage: [] },
+    recht: 'tco.checklisten:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Checklisten') ?? appAus('Vorstandssitzungen'));
+      if (aus) return aus;
+      const { aufgabenLauf } = await import('./vorstand/checklisten-aufgaben.js');
+      const { schrittMails } = await import('./vorstand/schritte-routes.js');
+      const { heute } = await import('./format.js');
+      const r = await aufgabenLauf({ name: ctx.von.name, userId: ctx.von.id }, heute(), ctx.log);
+      if (!r.termine && !r.aufgaben && !r.hinweise.length) return nichts(ctx, 'Kein Checklistenpunkt ist fällig.');
+      const log = protokoll(ctx);
+      const m = r.ids.length ? await schrittMails(r.ids, 'ZUGEWIESEN', { name: ctx.von.name, userId: ctx.von.id }, log) : { gesendet: 0, hinweise: [] as string[] };
+      log.ende();
+      // Externe und Mitglieder ohne E-Mail-Adresse: nur Information, die Aufgabe steht trotzdem in der Übersicht
+      for (const h of m.hinweise) ctx.log(h);
+      return [r.termine ? `${n(r.termine, 'Jahrestermin', 'Jahrestermine')} angelegt.` : '', `${n(r.aufgaben, 'Aufgabe', 'Aufgaben')} angelegt, ${n(m.gesendet, 'Benachrichtigung', 'Benachrichtigungen')} gesendet.`,
+        r.hinweise.length ? `${n(r.hinweise.length, 'Hinweis', 'Hinweise')} im Protokoll.` : ''].filter(Boolean).join(' ');
+    },
+  },
+  {
     id: 'tco.vorstand.umlauf',
     text: 'Umlaufbeschlüsse: Frist und Erinnerung',
     beschreibung: 'Schließt Umlaufbeschlüsse ab, deren Frist abgelaufen ist (Ergebnis nach der Regel des Umlaufs, Ergebnis-Mail, Stimmliste nach '

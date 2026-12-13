@@ -365,13 +365,20 @@ export async function vorstandRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- Anlagen
   app.post('/vorstand/sitzungen/:id/anlagen', { ...pflege, bodyLimit: 25 * 1024 * 1024 }, async (req) => {
     const { id } = pId.parse(req.params);
-    const b = z.object({ top_id: nr.nullish(), dateien: dateienSchema.max(20) }).parse(req.body);
+    // bild: in einer Folie hochgeladene Bilder – nur Bilddateien, Ablage in Immich bzw. im Portal statt in Paperless
+    const b = z.object({ top_id: nr.nullish(), dateien: dateienSchema.max(20), bild: z.boolean().default(false) }).parse(req.body);
     const dateien = b.dateien.map((d) => ({ name: d.name, inhalt: Buffer.from(d.data.replace(/^data:[^,]*,/, ''), 'base64') }));
+    const ids: number[] = [];
     await change(req, async (tx) => {
-      for (const d of dateien) await anlageAnlegen(tx, id, { top_id: b.top_id ?? null, dateiname: d.name, mime: dateityp(d.name, null, d.inhalt), inhalt: d.inhalt }, wer(req));
+      for (const d of dateien) {
+        const mime = dateityp(d.name, null, d.inhalt);
+        if (b.bild && !/^image\/(png|jpeg|gif)$/.test(mime)) throw new BusinessError(`„${d.name}“ ist kein Bild für eine Folie (PNG, JPEG oder GIF).`);
+        ids.push(await anlageAnlegen(tx, id, { top_id: b.top_id ?? null, dateiname: d.name, mime, inhalt: d.inhalt, art: b.bild ? 'BILD' : null }, wer(req)));
+      }
     }, { action: 'VS_ANLAGE' });
     ablageAnstossen();
-    return { text: `${dateien.length} Anlage${dateien.length === 1 ? '' : 'n'} gesichert.` };
+    // ids: Kennungen der neuen Anlagen in der Reihenfolge der Dateien (z. B. Bild direkt in der Folie hochladen)
+    return { text: `${dateien.length} Anlage${dateien.length === 1 ? '' : 'n'} gesichert.`, ids };
   });
 
   /** Verknüpfung (URL) als Anlage zur Sitzung oder zum Tagesordnungspunkt */

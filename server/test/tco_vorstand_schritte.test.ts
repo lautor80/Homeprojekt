@@ -338,9 +338,10 @@ test('Vorlage: Schritte aus einer Checkliste mit Termin relativ zum Zieldatum un
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const d = (await call('GET', `${V}/themen/${t}`)).body;
   assert.deepEqual(d.schritte.map((s: any) => [s.titel, s.faellig, s.verantwortlich, s.art]), [
-    ['Saal buchen', '2090-02-01', 'Gastwirt Meier', 'EXTERN'],
+    // Reihenfolge wie in der Checkliste (Baum): erst die Unterpunkte von „Einladung“, dann „Saal buchen“
     ['Einladung drucken', '2090-03-10', 'Muster, Erika', 'VORSTAND'],
     ['Einladung versenden', '2090-03-17', 'Muster, Erika', 'VORSTAND'],
+    ['Saal buchen', '2090-02-01', 'Gastwirt Meier', 'EXTERN'],
   ]);
 });
 

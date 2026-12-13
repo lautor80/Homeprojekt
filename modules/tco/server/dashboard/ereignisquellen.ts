@@ -38,6 +38,8 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'schnittstelle:tco.ep3': { ueberwacht: 'V_EP3' },
   'schnittstelle:tco.stunden': { ueberwacht: 'V_STUNDEN' },
   'schnittstelle:tco.ferien': { ueberwacht: 'V_FERIEN' },
+  // Ablage der Folienbilder: scheitert sie, steht die Störung im Arbeitsvorrat und der Fehler an der Anlage; der Job versucht es erneut
+  'schnittstelle:tco.immich': { ueberwacht: 'V_IMMICH' },
   // Online-Zahlung: scheitert der Anbieter beim Start, sieht es der Käufer sofort; beim Prüfen bleibt die Zahlung offen und der Job versucht es wieder
   'schnittstelle:tco.sumup': { ohne: 'Fehler beim Start sieht der Käufer sofort; offene Zahlungen prüft der Job erneut, eingegangene, nicht verbuchte stehen als OZ_KLAEREN im Arbeitsvorrat' },
   'schnittstelle:tco.paypal': { ohne: 'Fehler beim Start sieht der Käufer sofort; offene Zahlungen prüft der Job erneut, eingegangene, nicht verbuchte stehen als OZ_KLAEREN im Arbeitsvorrat' },
@@ -69,6 +71,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.mahnung.automatik': { aufgabe: ['MAHN_VORSCHLAG', 'MAHN_KLAEREN', 'MAHN_UNERREICHBAR', 'MAHN_LAUF'] },
   'job:tco.jubilaeen.geburtstag': { ohne: 'Ergebnis je Mitglied im Laufprotokoll (gesendet, schon gratuliert, ohne E-Mail-Adresse als Warnung); gesendete Glückwünsche stehen in der App „Geburtstage und Jubiläen“ und im E-Mail-Protokoll' },
   'job:tco.vorstand.erinnerung': { aufgabe: ['VS_SCHRITT', 'VS_MEINSCHRITT'] },
+  'job:tco.checklisten.aufgaben': { aufgabe: ['VS_SCHRITT', 'VS_MEINSCHRITT'] },
   'job:tco.vorstand.umlauf': { aufgabe: ['VS_UMLAUF', 'VS_UMLAUF_UEBERTRAG'] },
   'job:tco.rundschreiben.wiederaufnahme': { ohne: 'setzt nur einen bereits ausgelösten Versand fort – Stand und Fehler je Empfänger stehen in der App „Rundschreiben“, ein angehaltener Versand mit Grund' },
   // TC Oberthal: Stapelfunktionen, bisher nur per Knopf (Vorgabe nicht eingeplant)

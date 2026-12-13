@@ -65,7 +65,9 @@ export const TOP_STATUS_TEXT: Record<Top['status'], string> = { OFFEN: 'offen', 
 export interface Anlage {
   id: number; top_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; paperless_id?: number | null; ablage_fehler?: string | null;
   /** 'PROTOKOLL' = das in Paperless abgelegte Protokoll (jüngste Version, ältere über „Versionen“) */
-  art?: 'PROTOKOLL' | null;
+  /** 'BILD' = in einer Folie hochgeladenes Bild (Ablage in Immich, sonst im Portal) */
+  art?: 'PROTOKOLL' | 'BILD' | null;
+  immich_id?: string | null;
 }
 export interface SitzungDetail extends Sitzung {
   teilnehmer: Teilnehmer[]; tops: Top[]; anlagen: Anlage[];
@@ -103,6 +105,8 @@ export interface Thema {
   einreicher: string; eigenes: boolean; von: string; bis: string; helfer_info: string | null; dauer_min: number | null;
   /** Projekt aus der App Projekte (Issue 692) – gilt auch für den Tagesordnungspunkt */
   projekt: ProjektKurz | null;
+  /** Checklistenthema (Issue 713): nur aus einer Checkliste entstanden, steht (noch) nicht im Themenparkplatz */
+  nur_checkliste?: boolean;
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean; frist: 'VERSPAETET' | 'BALD' | null;
   sitzung: { id: number; nr: string; datum: string; status: Status; top_id: number | null; vertagt: boolean } | null;
@@ -132,6 +136,8 @@ export interface Schritt {
   projekt: ProjektKurz | null;
   /** Fortschritt in % (Vorgang im Projekt) und ob die Aufgabe nur im Projekt angelegt wurde (Projektthema) */
   fertig?: number; nur_projekt?: boolean;
+  /** nur aus einer Checkliste entstanden (Checklistenthema, nicht im Themenparkplatz – Issue 713); Herkunft aus einer Checkliste */
+  nur_checkliste?: boolean; checkliste?: { id: number; titel: string; bezug_id: number | null } | null;
   /** Plan/Ist im Projekt: Planstunden aus dem Ressourcenplan, bestätigte Stunden */
   stunden?: { plan: number; ist: number } | null;
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;
