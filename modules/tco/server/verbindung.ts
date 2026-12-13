@@ -1,5 +1,6 @@
 import { heute } from './format.js';
 import { qualifizierungAuftrag } from './upload/qualifizierung-auftrag.js';
+import { IMMICH_VERBINDUNG } from './immich.js';
 import { authHeader, paperlessDef, type Verbindung, type VerbindungDef } from '../../../server/src/lib/verbindungen.js';
 
 /**
@@ -61,6 +62,8 @@ export async function qualifizierungAnstossen(v: Verbindung, dokumentId: number,
 export const TCO_VERBINDUNGEN: VerbindungDef[] = [
   // eigener Paperless-Zugang des Vereins (#232, S5) – der bisherige gemeinsame Zugang „paperless“ bleibt hier bestehen
   paperlessDef('tco', 'TC Oberthal'),
+  // Fotoverwaltung: Ablage der in Folien hochgeladenen Bilder (immich.ts)
+  IMMICH_VERBINDUNG,
   {
     id: V_STUNDEN, text: 'Rückmeldungen Jugendtraining (n8n)', reiter: 'Trainerstunden',
     beschreibung: 'Liest die Stundenrückmeldungen der Trainer aus Nextcloud über den n8n-Webhook TCO_N8N_STUNDEN. Anmeldung am Webhook mit Benutzer und Passwort, sofern n8n sie verlangt.',

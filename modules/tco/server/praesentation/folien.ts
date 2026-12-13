@@ -181,7 +181,7 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
       else if (auto === AUTO_TEXT.TERMIN) v.text = terminText(k);
       else if (auto) v.text = auto;
     } else if (b.typ === 'BILD' && b.anlage_id) {
-      const [a] = await db`select id, dateiname, mime, inhalt, paperless_id from tco.vs_anlagen where id = ${b.anlage_id} and sitzung_id = ${k.sitzung_id} and url is null`;
+      const [a] = await db`select id, dateiname, mime, inhalt, paperless_id, immich_id from tco.vs_anlagen where id = ${b.anlage_id} and sitzung_id = ${k.sitzung_id} and url is null`;
       if (a && String(a.mime).startsWith('image/')) {
         v.bild = { anlage_id: Number(a.id), dateiname: a.dateiname as string, url: `/api/m/tco/vorstand/sitzungen/${k.sitzung_id}/anlagen/${a.id}` };
         // Bild aus dem Portal oder aus Paperless (Issue 639)

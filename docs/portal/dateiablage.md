@@ -74,6 +74,9 @@ Paperless-Dokument; Dateien lassen sich auf jedes dieser Elemente ziehen.
   dem Server bzw. NAS gesichert werden.
 - Ohne eingerichtetes Paperless bleibt alles wie bisher im Portal.
 - Tests: `server/test/tco_vorstand_anlagen_paperless.test.ts` (Paperless-Attrappe).
+- **Ausnahme Folienbilder (13.12.2026):** In einer Folie hochgeladene Bilder (`art = 'BILD'`) gehen nicht nach Paperless,
+  sondern – wenn eingerichtet – nach **Immich** (Schnittstelle `tco.immich`), sonst bleiben sie im Portal. Details:
+  `docs/praesentation/README.md`, Abschnitt „Bild direkt in der Folie hochladen“.
 
 ## Stufe 2: Dateiordner für Medien (ca. 1,5–2 Tage)
 
