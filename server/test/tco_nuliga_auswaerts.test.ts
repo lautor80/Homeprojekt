@@ -17,7 +17,7 @@ const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { auswaertsImportieren, jetztLaden } = await import('../../modules/tco/server/sport/nuliga-bericht-abruf.js');
-const { berichtLesen, berichtSpeichern, spieltageLesen } = await import('../../modules/tco/server/sport/spielbericht.js');
+const { berichtLesen, berichtSpeichern, istAuswaerts, spieltageLesen } = await import('../../modules/tco/server/sport/spielbericht.js');
 const { leererBericht } = await import('../../modules/tco/server/sport/spielbericht-logik.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -140,4 +140,10 @@ test('Auswärtsspiel: im Portal eingereichter Bericht wird nicht überschrieben,
   e = await auswaertsImportieren(sql as never, st, HEUTE, imTx, () => {}, { stammName: 'TC Oberthal', lade, wartenMs: 0 });
   assert.equal(e.geaendert, 1);
   assert.equal((await berichtLesen(sql as never, ids['13'])).quelle, 'nuliga');
+});
+
+test('Auswärtsspiel auch als Spielgemeinschaft erkannt', () => {
+  assert.equal(istAuswaerts({ heim: 'TZ DJK Sulzbachtal 1', gast: 'SG Altenk./Oberthal 2' }, 'TC Oberthal'), true);
+  assert.equal(istAuswaerts({ heim: 'SG Altenk./Oberthal 2', gast: 'TC Morscholz 1' }, 'TC Oberthal'), false);
+  assert.equal(istAuswaerts({ heim: 'TC Oberthal 1', gast: 'TC Oberthal 2' }, 'TC Oberthal'), false, 'Vereinsduell');
 });

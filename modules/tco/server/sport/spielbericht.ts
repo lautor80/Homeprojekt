@@ -24,6 +24,7 @@ import { spielplanLesen } from '../kalender/spielplan.js';
 import { konkurrenzZurLiga, meldelisteLesen } from './meldeliste.js';
 import { berichtWerten, datenMitFormat, saisonZu, vereinUndNummer, type SbDaten, type SbSpieler } from './spielbericht-logik.js';
 import { nuligaDaten, type NuDaten } from './nuliga-uebertragung.js';
+import { istEigeneMannschaft } from '../halle/spieltag-anteile.js';
 
 export type BerichtStatus = 'entwurf' | 'eingereicht' | 'geprueft' | 'uebertragen';
 
@@ -211,7 +212,7 @@ export async function berichtLesen(db: Db, id: number) {
   return {
     spieltag: s,
     /** Auswärtsspiel: der Bericht kommt aus nuLiga (der Gastgeber erfasst ihn) und wird im Portal nicht gepflegt */
-    auswaerts: eigen.length > 0 && !eigen.includes('heim'),
+    auswaerts: istAuswaerts(s, verein),
     quelle: (b?.quelle ?? 'portal') as 'portal' | 'nuliga',
     nuligaMeeting: (b?.nuliga_meeting ?? null) as string | null,
     heim: await seite(s.heim), gast: await seite(s.gast),
@@ -342,11 +343,10 @@ export async function uebertragenSetzen(tx: Db, id: number, ja: boolean, wer: st
 
 export const AUSWAERTS_TEXT = 'Auswärtsspiele werden im Portal nicht erfasst – der Spielbericht kommt aus nuLiga (dort trägt ihn der Gastgeber ein). Mit „Jetzt aus nuLiga laden“ lässt er sich sofort holen.';
 
-/** Auswärtsspiel: nur der Gast gehört zum eigenen Verein (Vereinsduell und unbekannter Verein zählen als Heimspiel) */
+/** Auswärtsspiel: nur der Gast gehört zum eigenen Verein bzw. einer SG mit ihm (Vereinsduell und unbekannter Verein zählen als Heimspiel) */
 export function istAuswaerts(st: { heim: string; gast: string }, verein: string | null): boolean {
-  if (!verein) return false;
-  const v = verein.toLowerCase();
-  return vereinUndNummer(st.gast).verein.toLowerCase() === v && vereinUndNummer(st.heim).verein.toLowerCase() !== v;
+  // eigene Mannschaft auch als Spielgemeinschaft („SG Altenk./Oberthal 2“) – wie in der Hallenabrechnung
+  return istEigeneMannschaft(st.gast, verein) && !istEigeneMannschaft(st.heim, verein);
 }
 
 /**
