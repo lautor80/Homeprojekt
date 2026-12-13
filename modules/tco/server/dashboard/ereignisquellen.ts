@@ -37,6 +37,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'schnittstelle:mail': { hinweis: 'MAIL_FEHLER' },
   'schnittstelle:tco.ep3': { ueberwacht: 'V_EP3' },
   'schnittstelle:tco.wordpress': { aufgabe: 'PUB_FEHLER' },
+  'schnittstelle:tco.facebook': { aufgabe: ['PUB_FEHLER', 'PUB_FACEBOOK'] },
   'schnittstelle:tco.stunden': { ueberwacht: 'V_STUNDEN' },
   'schnittstelle:tco.ferien': { ueberwacht: 'V_FERIEN' },
   // Ablage der Folienbilder: scheitert sie, steht die Störung im Arbeitsvorrat und der Fehler an der Anlage; der Job versucht es erneut
@@ -65,6 +66,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.platz.abolauf': { aufgabe: ['ABO_FREIGABE', 'ABO_MAIL', 'ABO_BEWERBUNG'] },
   'job:tco.instandhaltung.lauf': { aufgabe: 'SCHADEN' },
   'job:tco.veroeffentlichen.planen': { aufgabe: 'PUB_FEHLER' },
+  'job:tco.veroeffentlichen.facebook': { aufgabe: 'PUB_FACEBOOK' },
   'job:tco.vorstand.anlagen_ablage': { ohne: 'Ablage der Vorstands-Anlagen in Paperless – der Fehler steht an der Anlage (Warnsymbol), der Lauf wiederholt selbst; Störungen meldet der Planer (Quelle JOB)' },
   'job:tco.platz.erinnerung': { ohne: 'Nachricht an die Buchenden vor ihrem Termin – nichts zu erledigen; E-Mail-Fehler stehen im E-Mail-Protokoll (core:MAIL_FEHLER), Störungen des Laufs meldet der Planer (Quelle JOB)' },
   'job:tco.platz.frei': { ohne: 'Nachricht an Mitglieder, deren vorgemerkte Zeit frei geworden ist – nichts zu erledigen; E-Mail-Fehler stehen im E-Mail-Protokoll, Störungen des Laufs meldet der Planer (Quelle JOB)' },
@@ -79,6 +81,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   // TC Oberthal: Stapelfunktionen, bisher nur per Knopf (Vorgabe nicht eingeplant)
   'job:tco.jt.ferien': { ohne: 'Abruf überwacht (V_FERIEN, Schnittstelle „Schulferien“): Störungen stehen im Arbeitsvorrat; fehlende Ferien zeigt die Abrechnung Jugendtraining' },
   'job:tco.halle.ep3import': { ohne: 'Abruf überwacht (V_EP3): Störungen stehen im Arbeitsvorrat; das Ergebnis je Datei steht im Laufprotokoll, offene Buchungen in der Hallenabrechnung' },
+  'job:tco.halle.sammelversand': { ohne: 'versendet Hallenrechnungen ab dem Mindestbetrag je Empfänger – je Empfänger eine Zeile im Laufprotokoll; nicht Versendbares (keine E-Mail-Adresse, kein Absender) steht als Warnung im Lauf, die Rechnungen bleiben „In Bearbeitung“ in der Hallenabrechnung' },
   'job:tco.halle.autozuordnung': { ohne: 'ordnet nur offene, bereits gespielte Buchungen zu – je Kunde und Ziel im Laufprotokoll, Ergebnis in der Hallenabrechnung; Übersprungenes steht als Warnung im Lauf' },
   'job:tco.clubhaus.belege': { aufgabe: 'CH_RG_PRUEFEN' },
   'job:tco.zahlung.pruefen': { aufgabe: 'OZ_KLAEREN' },

@@ -140,7 +140,7 @@ Alle drei Stufen aus Abschnitt 7 sind umgesetzt: App *Finanzen → Haushaltsplan
 
 ### Entscheidungen zu den offenen Fragen (Abschnitt 8)
 
-Sie gelten, bis der Vorstand anderes sagt; was eine Einstellung ist, steht unter *Administration → Einstellungen → TC Oberthal → Haushaltsplan*.
+Sie gelten, bis der Vorstand anderes sagt; was eine Einstellung ist, steht unter *Administration → Einstellungen → TC Oberthal → Finanzen → Haushaltsplan*.
 
 | Frage | Entscheidung |
 |---|---|

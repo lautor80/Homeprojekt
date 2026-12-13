@@ -12,7 +12,7 @@ import { dat, wtag } from '../util';
 import { htmlTabelle } from '../kalender/Massenanlage';
 import { spieltageOrdnen, vereinUndNummer, vorPortalOhneErgebnis } from '../../server/sport/spielbericht-logik';
 import {
-  BERICHT_STATUS, SB, lkText, saisonHeute, type ListeDetail, type ListeKopf, type ListeVorschau, type Spieltage, type SpieltagZeile, type VorschauSpieltag,
+  SB, lkText, statusAnzeige, saisonHeute, type ListeDetail, type ListeKopf, type ListeVorschau, type Spieltage, type SpieltagZeile, type VorschauSpieltag,
 } from './spielbericht-api';
 import { MannschaftenReiter, PruefungReiter } from './SpielberichtePruefung';
 import './spielerdaten.css';
@@ -258,6 +258,19 @@ export function Spielberichte() {
     } catch (e) { setError((e as Error).message); } finally { setLoeschen(null); }
   }
 
+  const [auswaertsBusy, setAuswaertsBusy] = useState(false);
+  const [auswaertsHinweise, setAuswaertsHinweise] = useState<string[] | null>(null);
+  /** alle Auswärtsspiele der laufenden Runde aus nuLiga übernehmen (zum Nachholen; sonst macht das der nächtliche Abgleich) */
+  async function auswaertsLaden() {
+    setAuswaertsBusy(true); setError(null); setAuswaertsHinweise(null);
+    try {
+      const r = await api.post<{ text: string; hinweise: string[] }>(`${SB}/nuliga/auswaerts`, {});
+      toast(r.text, 8000);
+      if (r.hinweise.length) setAuswaertsHinweise(r.hinweise);
+      await laden();
+    } catch (e) { setError((e as Error).message); } finally { setAuswaertsBusy(false); }
+  }
+
   const ergebnis = (z: SpieltagZeile) => (z.punkte ? `${z.punkte[0]}:${z.punkte[1]}` : z.fertig ? `${z.fertig}/${z.anzahl} Spiele` : '');
 
   return (
@@ -276,21 +289,34 @@ export function Spielberichte() {
                 <CheckBox text="nur meine Mannschaften" checked={meineZuerst} onChange={(e) => setNurMeine(e.target.checked)} />
               )}
               <Button design="Transparent" icon="refresh" tooltip="Aktualisieren" onClick={laden} />
+              {darfImport && (
+                <Button icon="download-from-cloud" disabled={auswaertsBusy} onClick={auswaertsLaden}
+                        tooltip="Spielberichte der laufenden Runde aus nuLiga übernehmen: alle Auswärtsspiele und Heimspiele, die im Portal noch nicht erfasst sind (macht sonst der nächtliche Abgleich)">
+                  {auswaertsBusy ? 'Spielberichte werden geladen …' : 'Spielberichte aus nuLiga laden'}
+                </Button>
+              )}
             </div>
+            {auswaertsHinweise && (
+              <MessageStrip design="Critical" onClose={() => setAuswaertsHinweise(null)} style={{ margin: '0.5rem 0' }}>
+                <b>Nicht übernommen:</b>
+                <ul style={{ margin: '0.25rem 0 0 1.1rem', padding: 0 }}>{auswaertsHinweise.map((h) => <li key={h}>{h}</li>)}</ul>
+              </MessageStrip>
+            )}
             <div className="portal-sd__rahmen portal-tabrahmen">
               <table className="portal-sd__tabelle portal-spb__liste">
                 <thead><tr><th>Datum</th><th>Liga</th><th>Heim</th><th>Gast</th><th>Ort</th><th>Meldelisten</th><th>Spielbericht</th><th>Ergebnis</th><th /></tr></thead>
                 <tbody>
                   {zeilen.map((z) => {
-                    const st = BERICHT_STATUS[z.status];
+                    const st = statusAnzeige(z.status, z.quelle);
                     return (
                       <tr key={z.id} className="portal-spb__klick" onClick={() => navigate(`/tco/spielberichte/${z.id}`)}>
                         <td style={{ whiteSpace: 'nowrap' }}><b>{wtag(z.datum)} {dat(z.datum)}</b>{z.uhrzeit && <div className="portal-muted portal-small">{z.uhrzeit} Uhr</div>}</td>
                         <td>{z.liga}{z.nr && <div className="portal-muted portal-small">Spiel-Nr. {z.nr}</div>}</td>
-                        <td>{z.heim}</td><td>{z.gast}</td>
+                        <td>{z.heim}</td><td>{z.gast}{z.auswaerts && <div className="portal-muted portal-small">auswärts</div>}</td>
                         <td className="portal-muted">{[z.halle, z.platz].filter(Boolean).join(', ')}</td>
                         <td className="portal-small">{z.listeHeim ? 'Heim ✓' : 'Heim –'} · {z.listeGast ? 'Gast ✓' : 'Gast –'}</td>
                         <td><ObjectStatus state={st.state}>{st.text}</ObjectStatus>{z.status === 'entwurf' && <div className="portal-muted portal-small">{z.freigaben ? `${z.freigaben} Freigabe${z.freigaben === 1 ? '' : 'n'}` : 'noch keine Freigabe'}</div>}
+                          {z.quelle === 'nuliga' && z.nuliga_hinweis && <div className="portal-small" style={{ color: 'var(--sapCriticalTextColor)' }}>mit Hinweisen</div>}
                           {z.status === 'entwurf' && z.rueckgabe && <div className="portal-small" style={{ color: 'var(--sapCriticalTextColor)' }}>zurückgegeben: {z.rueckgabe}</div>}</td>
                         <td><b>{ergebnis(z)}</b></td>
                         <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: 'nowrap' }}>

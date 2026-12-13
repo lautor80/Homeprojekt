@@ -14,7 +14,7 @@ import { dat, wtag } from '../util';
 import {
   berichtWerten, doppelSumme, FORMATE, spielerKey, spielerPasst, spielerZuText, vergebeneSpieler, MATCHPUNKTE, formatAnpassen, type MatchErgebnis, type SbDaten, type SbFormat, type SbMatch, type SbSpieler, type SbWertung,
 } from '../../server/sport/spielbericht-logik';
-import { BERICHT_STATUS, SB, lkText, zeitpunkt, type BerichtAntwort, type Seite, type Spieltage } from './spielbericht-api';
+import { SB, lkText, statusAnzeige, zeitpunkt, type BerichtAntwort, type Seite, type Spieltage } from './spielbericht-api';
 import { FotoUebernehmen, NuligaUebertragung } from './SpielberichtWerkzeuge';
 import './spielerdaten.css';
 import './spielbericht.css';
@@ -118,7 +118,10 @@ export function Spielbericht() {
   }
   const st = r.spieltag;
   const w = berichtWerten(d, { a: r.heim.nr, b: r.gast.nr });
-  const edit = r.darf;
+  // Auswärtsspiel: der Bericht kommt aus nuLiga (Gastgeber) und wird hier nur angezeigt
+  // Heimspiel, das schon aus nuLiga übernommen wurde: ebenfalls nur Anzeige
+  const auswaerts = !!r.auswaerts || r.quelle === 'nuliga';
+  const edit = r.darf && !auswaerts;
   const eingereicht = r.status !== 'entwurf';
   const gesperrt = !edit || eingereicht || busy;
   const aendern = (fn: (x: SbDaten) => void) => { const n = structuredClone(d); fn(n); setD(n); setDirty(true); };
@@ -197,7 +200,8 @@ export function Spielbericht() {
     : <span style={{ color: 'var(--sapCriticalTextColor)' }}>{wer}: keine Meldeliste – Namen frei eintragen oder unter Spielberichte → Meldelisten importieren</span>);
 
   const sieger = w.sieger === 'a' ? st.heim : w.sieger === 'b' ? st.gast : w.sieger === 'x' ? 'Unentschieden' : 'noch offen';
-  const status = BERICHT_STATUS[r.gespeichert ? r.status : 'kein'];
+  const status = statusAnzeige(r.gespeichert ? r.status : 'kein', r.gespeichert ? r.quelle : null);
+  const nuligaLaden = () => aktion(() => api.post<{ text: string }>(`${SB}/${id}/nuliga-laden`));
 
   return (
     <AppPage title="Spielbericht" subtitle={`${st.heim} – ${st.gast} · ${st.liga} · ${wtag(st.datum)} ${dat(st.datum)}${st.uhrzeit ? `, ${st.uhrzeit} Uhr` : ''}`}
@@ -213,9 +217,31 @@ export function Spielbericht() {
                <Button design="Transparent" disabled={busy || !dirty} onClick={() => { setD(r.daten); setDirty(false); }}>Verwerfen</Button>
              </> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.75rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
+      {auswaerts && (
+        <MessageStrip design={r.quelle === 'nuliga' ? (r.nuliga?.hinweis ? 'Critical' : 'Information') : 'Critical'} hideCloseButton style={{ marginBottom: '0.75rem' }}>
+          <div>
+            {r.auswaerts
+              ? <><b>Auswärtsspiel:</b> Den Spielbericht trägt der Gastgeber in nuLiga ein – hier wird er nur angezeigt und für die Hallenabrechnung genutzt.{' '}</>
+              : <><b>Aus nuLiga:</b> Dieser Spielbericht wurde direkt in nuLiga erfasst – hier wird er nur angezeigt und für die Hallenabrechnung genutzt.{' '}</>}
+            {r.quelle === 'nuliga' && r.nuliga?.am
+              ? <>Aus nuLiga übernommen am {zeitpunkt(r.nuliga.am)}{r.nuliga.von ? ` (${r.nuliga.von})` : ''}; Korrekturen holt der nächtliche Abgleich zwei Wochen lang nach.</>
+              : <>Noch nicht aus nuLiga übernommen – der nächtliche Abgleich holt ihn, sobald der Gastgeber das Ergebnis eingetragen hat.</>}
+          </div>
+          {r.quelle === 'nuliga' && r.nuliga?.hinweis && <div style={{ marginTop: '0.25rem' }}><b>Hinweise:</b> {r.nuliga.hinweis}</div>}
+          {(r.darf || r.pruefen) && (r.quelle === 'nuliga' || !r.gespeichert || r.status === 'entwurf') && (
+            <Button icon="download-from-cloud" disabled={busy} onClick={nuligaLaden} style={{ marginTop: '0.4rem' }}
+                    tooltip="Spielbericht sofort aus nuLiga holen (öffentliche Seite, ohne Anmeldung)">Jetzt aus nuLiga laden</Button>
+          )}
+        </MessageStrip>
+      )}
       {r.rueckgabe && r.status === 'entwurf' && (
         <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.75rem' }}>
           <b>Vom Sportwart zurückgegeben</b> ({r.rueckgabe.von}, {zeitpunkt(r.rueckgabe.am)}): {r.rueckgabe.text} – bitte korrigieren, sichern, freigeben lassen und erneut einreichen.
+        </MessageStrip>
+      )}
+      {r.status === 'entwurf' && r.nuliga?.hinweis && !r.nuliga.am && (
+        <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
+          <b>nuLiga:</b> {r.nuliga.hinweis}
         </MessageStrip>
       )}
       {r.status === 'eingereicht' && r.eingereicht && (
@@ -229,7 +255,7 @@ export function Spielbericht() {
           {r.nuliga?.hinweis && <> <b>Letzter Sammellauf:</b> {r.nuliga.hinweis}</>}
         </MessageStrip>
       )}
-      {r.status === 'uebertragen' && r.nuliga && (
+      {r.status === 'uebertragen' && r.nuliga && r.quelle !== 'nuliga' && (
         <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '0.75rem' }}>
           In nuLiga übertragen am {zeitpunkt(r.nuliga.am)} von {r.nuliga.von}.
         </MessageStrip>
@@ -270,6 +296,7 @@ export function Spielbericht() {
         </div>
       </Section>
 
+      {!auswaerts && (
       <Section title="Foto und nuLiga">
         <div className="portal-spb__drei portal-spb__werkzeuge">
           <div>
@@ -277,6 +304,13 @@ export function Spielbericht() {
             <FotoUebernehmen id={String(id)} daten={d} ki={!!r.ki} gesperrt={gesperrt}
                              onUebernehmen={(n) => { setD(n); setDirty(true); }} />
           </div>
+          {edit && r.status === 'entwurf' && !w.fertig && (
+            <div>
+              <div className="portal-spb__label">Schon in nuLiga erfasst?</div>
+              <Button icon="download-from-cloud" disabled={busy || dirty} onClick={nuligaLaden}
+                      tooltip="Steht der Spielbericht schon in nuLiga (z. B. vom SG-Partner eingetragen), wird er von dort schreibgeschützt übernommen">Aus nuLiga laden</Button>
+            </div>
+          )}
           <div>
             <div className="portal-spb__label">Nach nuLiga übertragen</div>
             <NuligaUebertragung id={String(id)} bereit={r.gespeichert && !dirty}
@@ -284,6 +318,7 @@ export function Spielbericht() {
           </div>
         </div>
       </Section>
+      )}
 
       <Section title={`Einzel (${w.summeEinzel.punkte[0]}:${w.summeEinzel.punkte[1]})`}>
         {hinweise(w.hinweiseEinzel)}
@@ -381,6 +416,7 @@ export function Spielbericht() {
         </Section>
       </div>
 
+      {!auswaerts && (<>
       <Section title="Freigabe statt Unterschrift">
         <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>
           Den gesicherten Bericht bestätigt der Mannschaftsführer der eigenen Mannschaft mit seinem Namen. Die Freigabe des Gegners ist freiwillig
@@ -449,6 +485,7 @@ export function Spielbericht() {
           </Text>
         </Section>
       )}
+      </>)}
       {rueckgabe !== null && createPortal(
         <Dialog open headerText="An den Mannschaftsführer zurückgeben" onClose={() => setRueckgabe(null)} style={{ width: DIALOG_BREITE.S }}
                 footer={<FussLeiste endContent={<>

@@ -60,3 +60,12 @@
 /* Homepage-Bausteine (#640) */
 .pub-baustein { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.375rem 0.5rem; border: 1px solid var(--sapList_BorderColor); border-radius: 0.375rem; }
 .pub-baustein__kurz { font-family: var(--sapFontFamily, monospace); font-size: 0.8125rem; background: var(--sapList_AlternatingBackground, #f5f6f7); padding: 0.125rem 0.375rem; border-radius: 0.25rem; align-self: flex-start; user-select: all; }
+
+/* Facebook-Vorschau: reiner Text, Bilder als Raster */
+.pub-vorschau--facebook { margin-top: 0.75rem; }
+.pub-vorschau--facebook .pub-vorschau__kopf { color: #1877f2; border-bottom-color: #1877f2; }
+.pub-vorschau__schlicht { white-space: pre-wrap; }
+.pub-vorschau__raster { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.pub-vorschau__raster--eins { grid-template-columns: 1fr; }
+.pub-vorschau__raster img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.pub-vorschau__raster--eins img { aspect-ratio: auto; max-height: 20rem; }

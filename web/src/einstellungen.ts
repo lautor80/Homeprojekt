@@ -31,5 +31,24 @@ export function kapitelGruppen(modules: WebModule[], can: (p?: string) => boolea
   ].map((g) => ({ ...g, kapitel: g.kapitel.filter((k) => can(k.permission) || !!k.auch?.(modules, can)) })).filter((g) => g.kapitel.length > 0);
 }
 
+/** Eintrag der Kapitelliste: ein einzelnes Kapitel oder ein Fachkapitel mit seinen (sichtbaren) Abschnitten */
+export interface KapitelEintrag { id: string; text: string; icon?: string; gruppe: boolean; abschnitte: EinstellungsKapitel[] }
+
+/**
+ * Kapitel einer Anwendung zu Einträgen der Kapitelliste zusammenfassen: Kapitel mit derselben Gruppe bilden einen Eintrag
+ * an der Stelle des ersten, in der angemeldeten Reihenfolge. Übergeben werden nur die Kapitel, die der Benutzer sehen darf –
+ * so erscheint eine Gruppe genau dann, wenn mindestens ein Abschnitt erlaubt ist.
+ */
+export function kapitelEintraege(kapitel: EinstellungsKapitel[]): KapitelEintrag[] {
+  const out: KapitelEintrag[] = [];
+  for (const k of kapitel) {
+    const g = k.gruppe;
+    const da = g ? out.find((e) => e.gruppe && e.id === g.id) : undefined;
+    if (da) da.abschnitte.push(k);
+    else out.push(g ? { id: g.id, text: g.text, icon: g.icon, gruppe: true, abschnitte: [k] } : { id: k.id, text: k.text, icon: k.icon, gruppe: false, abschnitte: [k] });
+  }
+  return out;
+}
+
 /** Adresse eines Kapitels – für das Zahnrad in den Fach-Apps: gepflegt wird an einer Stelle, gefunden von beiden Seiten */
 export const einstellungLink = (modul: string, kapitel: string): string => `${EINSTELLUNGEN_PFAD}?kapitel=${modul}.${kapitel}`;

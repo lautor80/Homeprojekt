@@ -43,6 +43,12 @@ export interface Verein {
   halle_stichtag: string;
   halle_ausschluss: string;
   halle_plaetze: string;
+  /** Sammelversand als Job (Issue 680): Mindestbetrag je Empfänger, Probelauf, Adresse des gewählten Absenders */
+  halle_versand_mindestbetrag: number;
+  halle_versand_pruefen: boolean;
+  halle_versand_absender: string;
+  /** Altersgrenze in Wochen: älteste Rechnung so alt → auch unter dem Mindestbetrag versenden (0 = aus) */
+  halle_versand_wochen: number;
   fi_bankkonten: string;
   fi_manuell_konten: string;
   fi_beleg_typen: string;
@@ -74,7 +80,7 @@ export async function vereinLesen(db: Db = DB): Promise<Verein> {
   const mail = await mailVerbindung(db);
   const [ep3, stunden, ferien] = await Promise.all([verbindungLesen('tco.ep3', db), verbindungLesen('tco.stunden', db), verbindungLesen('tco.ferien', db)]);
   return {
-    ...(v as unknown as Verein), paperless_url: pl.url, paperless_token: pl.token, paperless_freigabe_url: pl.freigabeUrl,
+    ...(v as unknown as Verein), halle_versand_mindestbetrag: Number(v?.halle_versand_mindestbetrag ?? 20), paperless_url: pl.url, paperless_token: pl.token, paperless_freigabe_url: pl.freigabeUrl,
     n8n_mail_url: mail.url || null, n8n_mail_key: mail.auth_art === 'header' ? mail.geheimnis : null, mail_absender: absenderListe(mail),
     n8n_ep3_url: ep3.url || null, n8n_ep3_auth: authHeader(ep3).Authorization ?? null, n8n_ep3_user: ep3.auth_user,
     n8n_stunden_url: stunden.url || null, n8n_stunden_auth: authHeader(stunden).Authorization ?? null, n8n_stunden_user: stunden.auth_user,

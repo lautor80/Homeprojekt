@@ -13,7 +13,7 @@ import {
   rechnungenLesen, statusSetzen, zuordnen, type Selektion,
 } from './daten.js';
 import { ep3Abgleich, ep3Importieren, ep3UeberN8n, zeitraumDerBuchungen, type ImportDetail } from './ep3.js';
-import { MAIL_PLATZHALTER, sammelMailVorlageLesen, sammelversand, versandVorschlag } from './sammelversand.js';
+import { MAIL_PLATZHALTER, sammelMailVorlageLesen, sammelversand, versandSperreSetzen, versandSperren, versandVorschlag } from './sammelversand.js';
 import { rechnungMailText } from './mailtext.js';
 import {
   mailTexte, mailVersand, paperlessNotiz, rechnungDrucken, rechnungPdfErzeugen, whatsappBestaetigen, whatsappText,
@@ -457,6 +457,14 @@ export async function halleRoutes(app: FastifyInstance) {
       zeilen,
       text: `Sammelversand: ${ok.reduce((s, x) => s + x.rgnrs.length, 0)} Rechnung(en) an ${ok.length} Empfänger versendet${zeilen.length - ok.length ? `, ${zeilen.length - ok.length} Fehler` : ''}`,
     };
+  });
+
+  /** Sperre je Kunde („nie automatisch versenden“, Issue 680): Liste für die Einstellungen, Setzen/Aufheben auch im Dialog */
+  app.get('/halle/sammelversand/sperren', { preHandler: requireAuth(P_HALLE.versand) }, async () => versandSperren(DB));
+  app.put('/halle/sammelversand/sperren/:adrnr', { preHandler: requireAuth(P_HALLE.versand) }, async (req) => {
+    const { adrnr } = z.object({ adrnr: z.string().regex(/^\d{1,10}$/) }).parse(req.params);
+    const d = z.object({ gesperrt: z.boolean(), grund: z.string().max(200).optional() }).parse(req.body);
+    return change(req, (tx) => versandSperreSetzen(tx, { adrnr, ...d, benutzer: benutzer(req) }), { action: 'VERSANDSPERRE' });
   });
 
   // ---------------------------------------------------------------- Hallenpreise

@@ -1,6 +1,6 @@
 # Platz buchen → Benachrichtigungen, Kalendereintrag und Plätze sperren
 
-**Einstellungen** (*Administration → Einstellungen → TC Oberthal → Platzbuchung: Benachrichtigungen*, Recht `tco.platz:admin`): je Anlass, ob und auf
+**Einstellungen** (*Administration → Einstellungen → TC Oberthal → Tennishalle → Platzbuchung: Benachrichtigungen*, Recht `tco.platz:admin`): je Anlass, ob und auf
 welchem Weg die Buchenden eine Nachricht bekommen – *aus*, *E-Mail*, *Push*, *Push, ohne Push-Gerät E-Mail* oder *Push und E-Mail*. Vorgabe:
 
 | Anlass | Vorgabe | wann |

@@ -24,7 +24,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 /**
  * App „Mahnwesen“ (Finanzen): offene Posten mit Mahnstufe und nächstem Schritt, Vorschau und Vorschlag des nächsten Laufs,
  * Läufe mit Ergebnis je Posten, nicht per E-Mail erreichbare Schuldner, Mahnsperren. Die Einstellungen (Automatik, Zeitplan,
- * Stufen) stehen unter Administration → Einstellungen → TC Oberthal → Mahnwesen.
+ * Stufen) stehen unter Administration → Einstellungen → TC Oberthal → Finanzen → Mahnwesen.
  */
 const M = `${TCO}/mahnung`;
 
@@ -274,7 +274,7 @@ export function Mahnwesen() {
 
   return (
     <AppPage title="Mahnwesen" subtitle="Zahlungserinnerungen und Mahnungen für offene Hallenrechnungen und Verzehrabrechnungen"
-             actions={darf.admin ? <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Mahnwesen)" onClick={() => navigate(einstellungLink('tco', 'mahnwesen'))} /> : undefined}
+             actions={darf.admin ? <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Finanzen → Mahnwesen)" onClick={() => navigate(einstellungLink('tco', 'mahnwesen'))} /> : undefined}
              header={d ? (
                <FlexBox wrap="Wrap" style={{ gap: '0.5rem 2rem' }}>
                  <HeaderKpi label={`${d.kennzahlen.offen} offene Posten`} value={eur(d.kennzahlen.offen_betrag)} />

@@ -32,7 +32,8 @@ import {
 
 export const QUELLE_NULIGA = 'NULIGA';
 
-async function holen(init?: { method?: string; body?: URLSearchParams; headers?: Record<string, string> }, url = `${NULIGA_BASIS}?club=${NULIGA_CLUB}`): Promise<string> {
+/** Seite von stb.liga.nu holen (öffentlich, ohne Anmeldung; Zeichensatz aus der Antwort) */
+export async function holen(init?: { method?: string; body?: URLSearchParams; headers?: Record<string, string> }, url = `${NULIGA_BASIS}?club=${NULIGA_CLUB}`): Promise<string> {
   const res = await fetch(url, {
     ...init, headers: { 'User-Agent': 'TC-Oberthal-Vereinsportal', ...(init?.headers ?? {}) }, signal: AbortSignal.timeout(30_000),
   });
@@ -471,6 +472,8 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
 export async function nuligaLauf(
   heute: string, wer: string, imTx: <T>(fn: (tx: Db) => Promise<T>) => Promise<T>, log: (t: string, stufe?: 'info' | 'warnung') => void,
   clubs: string[] = [NULIGA_CLUB],
+  /** Datenbank für die Spielberichte der Auswärtsspiele (ohne: werden nicht übernommen) */
+  db?: Db,
 ): Promise<string> {
   const z = suchzeitraum(heute);
   const staende: NuligaStand[] = [];
@@ -493,9 +496,23 @@ export async function nuligaLauf(
   const r = await imTx((tx) => medenspieleAbgleichen(tx, stand, heute, wer, z.von));
   for (const p of r.protokoll) log(p);
   for (const w of r.warnungen) log(w, 'warnung');
+  // Auswärtsspiele: Spielbericht aus nuLiga übernehmen (neue Ergebnisse und Korrekturen der letzten zwei Wochen)
+  let auswaerts = '';
+  if (db) {
+    try {
+      const { auswaertsImportieren } = await import('../sport/nuliga-bericht-abruf.js');
+      const [v] = await db`select name from tco.verein where id = 1`;
+      const ab = new Date(`${heute}T12:00:00Z`); ab.setUTCDate(ab.getUTCDate() - 14);
+      const e = await auswaertsImportieren(db, stand, heute, imTx, log, { stammName: (v?.name as string | null) ?? null, abDatum: ab.toISOString().slice(0, 10) });
+      if (e.neu || e.geaendert) auswaerts = `; Spielberichte aus nuLiga: ${e.neu} neu, ${e.geaendert} aktualisiert`;
+    } catch (e) {
+      log(`Spielberichte der Auswärtsspiele aus nuLiga fehlgeschlagen – ${(e as Error).message}`, 'warnung');
+    }
+  }
   const anzahl = stand.spiele.filter((s) => s.b.datum >= z.von).length;
   return `${anzahl} Spiel(e) in nuLiga (${r.heim ?? 0} Heim, ${r.auswaerts ?? 0} auswärts): ${r.neu} neu, ${r.geaendert} geändert, ${r.unveraendert} unverändert, ${r.abgesagt} abgesagt; `
     + `${r.gesperrt} mit Platzsperre${r.ohneSperre ? `, ${r.ohneSperre} ohne` : ''}`
     + `${r.meldelisten ? `; Spielberichte: ${r.spieltage} Spieltag(e), Spieler von ${r.meldelisten} Mannschaft(en)` : ''}`
+    + auswaerts
     + `${r.warnungen.length ? ` – ${r.warnungen.length} Hinweis(e) im Protokoll` : ''}.`;
 }

@@ -108,6 +108,6 @@ export const BESTAETIGUNG = 'Ich habe die Übersicht geprüft: Zahlen je Jahrgan
 
 /** Datei nur mit vollständigem Kopf – sonst lehnt das LSVSnet sie ab */
 export function bestandPruefen(b: Bestand) {
-  if (b.fehlt.length) throw new BusinessError(`Für die Bestandsmeldung fehlt unter Einstellungen → TC Oberthal → LSVS-Bestandsmeldung: ${b.fehlt.join(', ')}.`);
+  if (b.fehlt.length) throw new BusinessError(`Für die Bestandsmeldung fehlt unter Einstellungen → TC Oberthal → Mitglieder → LSVS-Bestandsmeldung: ${b.fehlt.join(', ')}.`);
   if (!b.summe.gesamt) throw new BusinessError('Zum Stichtag gibt es keine Mitglieder mit Geburtsdatum und Geschlecht.');
 }

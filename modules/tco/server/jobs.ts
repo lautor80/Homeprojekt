@@ -75,7 +75,7 @@ export function autoErlaubt(vorschau: { kunde: string; ziel: string; buchungen: 
 /** Job „Geburtstagsglückwünsche per E-Mail“: ohne Unterschrift kein Versand (Sicherheitsvorgabe nach dem Einspielen). Ohne Datenbank testbar. */
 export function geburtstagCfgFehler(unterschrift: string): string | null {
   return unterschrift.trim() ? null
-    : 'Keine Unterschrift für automatische Glückwünsche eingetragen (Administration → Einstellungen → TC Oberthal → Geburtstage und Jubiläen) – nichts gesendet.';
+    : 'Keine Unterschrift für automatische Glückwünsche eingetragen (Administration → Einstellungen → TC Oberthal → Mitglieder → Geburtstage und Jubiläen) – nichts gesendet.';
 }
 
 export const TCO_JOBS: JobDef[] = [
@@ -104,7 +104,7 @@ export const TCO_JOBS: JobDef[] = [
     id: 'tco.platz.erinnerung',
     text: 'Platz buchen: Erinnerung vor dem Termin',
     beschreibung: 'Erinnert die Buchenden an Termine, die in den nächsten Stunden beginnen – ob, wie lange vorher und über welchen Weg, '
-      + 'steht unter Einstellungen → TC Oberthal → Platzbuchung: Benachrichtigungen. Jeder Termin wird höchstens einmal erinnert; wer erst '
+      + 'steht unter Einstellungen → TC Oberthal → Tennishalle → Platzbuchung: Benachrichtigungen. Jeder Termin wird höchstens einmal erinnert; wer erst '
       + 'kurz vorher gebucht hat, bekommt keine Erinnerung. „Jetzt ausführen“ wirkt wie der Lauf nach Plan.',
     bereich: 'Tennishalle → Platz buchen',
     standardPlan: { art: 'intervall', minuten: 15 },
@@ -257,7 +257,7 @@ export const TCO_JOBS: JobDef[] = [
   {
     id: 'tco.veroeffentlichen.planen',
     text: 'Veröffentlichen: geplante Beiträge übertragen',
-    beschreibung: 'Überträgt freigegebene Beiträge, deren geplanter Zeitpunkt erreicht ist, auf die Homepage (WordPress). '
+    beschreibung: 'Überträgt freigegebene Beiträge, deren geplanter Zeitpunkt erreicht ist, auf die Homepage (WordPress) und auf Facebook. '
       + 'Schlägt eine Übertragung fehl, steht der Fehler am Beitrag und im Arbeitsvorrat; „Erneut übertragen“ in der App holt sie nach.',
     bereich: 'Mitglieder → Veröffentlichen',
     standardPlan: { art: 'intervall', minuten: 5 },
@@ -272,6 +272,24 @@ export const TCO_JOBS: JobDef[] = [
       for (const b of r) for (const e of b.ergebnisse) ctx.log(`Beitrag ${b.id} „${b.titel}“: ${e.text}`, e.ok ? 'info' : 'warnung');
       const fehler = r.filter((b) => b.ergebnisse.some((e) => !e.ok)).length;
       return `${r.length} Beitrag/Beiträge übertragen${fehler ? `, davon ${fehler} mit Fehler` : ''}.`;
+    },
+  },
+  {
+    id: 'tco.veroeffentlichen.facebook',
+    text: 'Veröffentlichen: Facebook-Zugang prüfen',
+    beschreibung: 'Prüft täglich, ob der Seiten-Token der Facebook-Seite noch gilt (Administration → Schnittstellen → Facebook). '
+      + 'Ist er abgelaufen oder entzogen, steht „Facebook-Zugang erneuern“ im Arbeitsvorrat, bis ein gültiger Token eingetragen ist. Der Lauf legt bei Facebook nichts an.',
+    bereich: 'Mitglieder → Veröffentlichen',
+    standardPlan: { art: 'taeglich', uhrzeit: '06:40', wochentage: [] },
+    recht: 'tco.veroeffentlichen:freigeben',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Veröffentlichen'));
+      if (aus) return aus;
+      const { facebookPruefen } = await import('./veroeffentlichen/logik.js');
+      const r = await facebookPruefen();
+      if (!r.eingerichtet) return nichts(ctx, r.text);
+      if (!r.ok) ctx.log(r.text, 'warnung');
+      return r.ok ? r.text : `Facebook-Zugang nicht in Ordnung: ${r.text}`;
     },
   },
   {
@@ -504,6 +522,77 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.halle.sammelversand',
+    text: 'Hallenrechnungen: Sammelversand per E-Mail',
+    beschreibung: 'Versendet die Hallenrechnungen „In Bearbeitung“ per E-Mail – wie der Dialog „Sammelversand“ der Hallenabrechnung: je Empfänger eine '
+      + 'E-Mail mit allen seinen Rechnungen, Neudruck nach Paperless, Status „Versendet“. Ein Empfänger ist erst an der Reihe, wenn die Summe seiner '
+      + 'offenen Rechnungen den Mindestbetrag erreicht oder die älteste Rechnung die Altersgrenze überschreitet; gesperrte Kunden bleiben aus. '
+      + 'Mindestbetrag, Altersgrenze, Sperren, Probelauf („nur prüfen“), Absender und Text stehen unter '
+      + 'Einstellungen → TC Oberthal → Tennishalle → Rechnungsversand.',
+    bereich: 'Finanzen → Hallenabrechnung',
+    standardPlan: { art: 'taeglich', uhrzeit: '09:00', wochentage: [1] },
+    standardEingeplant: false,
+    recht: 'tco.halle:versand',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Hallenabrechnung') ?? funktionAus('tco.halle.sammelversand', 'Sammelversand'));
+      if (aus) return aus;
+      const { DB, vereinLesen } = await import('./verein.js');
+      const { versandVorschlag, sammelversand } = await import('./halle/sammelversand.js');
+      const { versandAuswahl } = await import('./halle/versandauswahl.js');
+      const { eur } = await import('./format.js');
+      const { withChange } = await db();
+      const v = await vereinLesen();
+      const grenze = v.halle_versand_mindestbetrag;
+      const { heute, dat } = await import('./format.js');
+      const wochen = v.halle_versand_wochen;
+      const { faellig, wartend, ausgenommen } = versandAuswahl(await versandVorschlag(DB), { mindestbetrag: grenze, wochen, heute: heute() });
+      const summe = (l: { summe: number }[]) => eur(l.reduce((s, g) => s + g.summe, 0));
+      const rest = [
+        wartend.length ? `${n(wartend.length, 'Empfänger wartet', 'Empfänger warten')} unter dem Mindestbetrag von ${eur(grenze)} (zusammen ${summe(wartend)})` : '',
+        ausgenommen.length ? `${n(ausgenommen.length, 'Empfänger ist', 'Empfänger sind')} vom automatischen Versand ausgenommen (zusammen ${summe(ausgenommen)})` : '',
+      ].filter(Boolean).join(' · ');
+      const ausnahmen = () => { for (const g of ausgenommen) ctx.log(`${g.name}: gesperrt für den automatischen Versand – ${n(g.versendbar.length + g.gesperrt.length, 'Rechnung', 'Rechnungen')}, ${eur(g.summe)} bleiben liegen`); };
+      if (!faellig.length) {
+        ausnahmen();
+        return nichts(ctx, rest ? `Nichts zu versenden: ${rest}.` : 'Keine Hallenrechnung „In Bearbeitung“ – nichts zu versenden.');
+      }
+      const WO = 'Einstellungen → TC Oberthal → Tennishalle → Rechnungsversand';
+      const pruefen = v.halle_versand_pruefen;
+      const absender = v.mail_absender.find((a) => a.email.toLowerCase() === v.halle_versand_absender.trim().toLowerCase());
+      if (!absender) {
+        const grund = v.halle_versand_absender
+          ? `Der gewählte Absender ${v.halle_versand_absender} ist in der Anbindung „E-Mail-Versand“ nicht mehr gepflegt`
+          : 'Es ist kein Absender gewählt';
+        ctx.log(`${grund} (${WO}) – ${pruefen ? 'ohne Absender würde nichts versendet' : 'nichts versendet'}.`, 'warnung');
+        if (!pruefen) return `Nichts versendet: kein Absender. ${n(faellig.length, 'Empfänger', 'Empfänger')} ab ${eur(grenze)} warten.`;
+      }
+      if (pruefen) ctx.log(`Probelauf („Nur prüfen, nichts versenden“ ist eingeschaltet, ${WO}): Es wird nichts gedruckt und nichts versendet.`);
+      const z = { empfaenger: 0, rechnungen: 0, fehler: 0 };
+      for (const g of faellig) {
+        if (ctx.signal.aborted) { ctx.log('Abgebrochen – die übrigen Empfänger bleiben für den nächsten Lauf liegen.', 'warnung'); break; }
+        // ab der Grenze fällt auf, was sich nicht versenden lässt – darunter wäre es bei jedem Lauf dieselbe Warnung
+        for (const r of g.gesperrt) ctx.log(`${g.name} (${r.rgnr}, ${eur(r.betrag)}): ${r.hinweis} – nicht versendet`, 'warnung');
+        if (!g.versendbar.length) continue;
+        const rgnrs = g.versendbar.map((r) => r.rgnr);
+        const alter = g.grund === 'ALTER' ? ` – unter dem Mindestbetrag, älteste Rechnung vom ${dat(g.aelteste!)} (Altersgrenze ${n(wochen, 'Woche', 'Wochen')})` : '';
+        if (pruefen) {
+          ctx.log(`Probelauf: ${g.name} <${g.email}> bekäme ${n(rgnrs.length, 'Rechnung', 'Rechnungen')} (${rgnrs.join(', ')}), Summe ${eur(g.summe)}${alter}`);
+          z.empfaenger++; z.rechnungen += rgnrs.length;
+          continue;
+        }
+        const zeilen = await sammelversand(DB, v, (fn) => withChange(aenderung(ctx, 'SAMMELVERSAND', 'Job'), fn), { rgnrs, benutzer: ctx.von.name, absender });
+        for (const x of zeilen) {
+          ctx.log(`${x.quelle}: ${x.text}${x.ok ? alter : ''}`, x.ok ? 'info' : 'warnung');
+          if (x.ok) { z.empfaenger++; z.rechnungen += x.rgnrs.length; } else z.fehler++;
+        }
+      }
+      ausnahmen();
+      if (rest) ctx.log(`${rest}.`);
+      return `${pruefen ? 'Probelauf: ' : ''}${n(z.rechnungen, 'Rechnung', 'Rechnungen')} an ${n(z.empfaenger, 'Empfänger', 'Empfänger')} `
+        + `${pruefen ? 'wären zu versenden' : 'versendet'}${z.fehler ? `, ${n(z.fehler, 'Fehler', 'Fehler')}` : ''}${rest ? ` · ${rest}` : ''}`;
+    },
+  },
+  {
     id: 'tco.clubhaus.belege',
     text: 'Getränkerechnungen aus neuen Belegen anlegen',
     beschreibung: 'Legt für jeden Getränkebeleg in Paperless mit gefülltem Feld „JSON“, der noch keiner Rechnung zugeordnet ist, die '
@@ -577,7 +666,8 @@ export const TCO_JOBS: JobDef[] = [
       + 'trägt sie in den Vereinskalender ein (Art „Mannschaft / Spieltag“, mit Platzzuordnung) und sperrt die Freiplätze als '
       + '„Medenspiel <Altersklasse>“ – nur vom 1. Mai bis 30. September und nur die Freiplätze 1–5, nie die Halle: '
       + '4er-Mannschaft 2 Plätze für 5 Stunden, 6er-Mannschaft 3 Plätze für 6 Stunden. Verlegungen werden nachgeführt, Buchungen nie storniert (Konflikte im Protokoll). '
-      + 'Für die App Spielberichte: Spieltag je Begegnung und die Spieler aller beteiligten Vereine (auch der Gäste) aus der nuLiga-Vereinsmeldeliste der Konkurrenz (alle Spieler, Mannschaft aus den Mannschaftsportraits) in die Meldelisten.',
+      + 'Für die App Spielberichte: Spieltag je Begegnung und die Spieler aller beteiligten Vereine (auch der Gäste) aus der nuLiga-Vereinsmeldeliste der Konkurrenz (alle Spieler, Mannschaft aus den Mannschaftsportraits) in die Meldelisten. '
+      + 'Auswärtsspiele: Den Spielbericht (Aufstellung und Sätze) trägt der Gastgeber in nuLiga ein – er wird schreibgeschützt übernommen (für Anzeige und Hallenabrechnung), Korrekturen zwei Wochen lang nachgezogen.',
     bereich: 'Allgemein → Vereinskalender',
     standardPlan: { art: 'taeglich', uhrzeit: '04:20', wochentage: [] },
     recht: 'tco.kalender:edit',
@@ -590,7 +680,7 @@ export const TCO_JOBS: JobDef[] = [
       const { withChange, sql } = await db();
       const [v] = await sql`select nuliga_vereine from tco.verein where id = 1`;
       return nuligaLauf(heute(), ctx.von.name, (fn) => withChange(aenderung(ctx, 'KAL_EVENT', 'nuLiga-Medenspiele'), fn), (t, stufe) => ctx.log(t, stufe ?? 'info'),
-        nuligaVereine(v?.nuliga_vereine as string | null));
+        nuligaVereine(v?.nuliga_vereine as string | null), sql as never);
     },
   },
   {

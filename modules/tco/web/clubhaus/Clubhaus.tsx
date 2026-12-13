@@ -51,7 +51,7 @@ export function Clubhaus() {
   return (
     <AppPage varianten={{ repid: 'tco.clubhaus', ansicht: { jahr, tab }, onAnwenden: (a) => { setJahr(feld(a, 'jahr', jahr)); setTab(feld(a, 'tab', tab)); } }} title={`Clubhausabrechnung ${jahr}`} subtitle={d ? `Getränkerechnungen, Forderungsliste gegenüber ${d.cfg.wirt} und Getränkeabsatz` : ''}
              actions={<>
-               {edit && <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Clubhaus)" onClick={() => { window.location.assign(einstellungLink('tco', 'clubhaus')); }} />}
+               {edit && <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Clubhaus und Verzehr → Clubhaus)" onClick={() => { window.location.assign(einstellungLink('tco', 'clubhaus')); }} />}
                <Label>Jahr</Label>
                <Select style={{ width: '7rem' }} onChange={(e) => setJahr(Number((e.detail.selectedOption as HTMLElement).dataset.j))}>
                  {(d?.jahre ?? [jahr]).map((j) => <Option key={j} data-j={j} selected={j === jahr}>{j}</Option>)}

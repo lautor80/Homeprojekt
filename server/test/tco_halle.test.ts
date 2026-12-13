@@ -714,6 +714,34 @@ test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Ma
   assert.equal((await sql`select count(*)::int as n from tco.rgpos`)[0].n, vorher);
 });
 
+test('Hallenabrechnung aus Spielbericht: nur eigene Spieler (Gegner aus seiner Meldeliste nie), keine Jugend', async () => {
+  // Auswärtsspiel der SG (wie 12.12.2026): Gegner versehentlich auch auf unserer Seite eingetragen
+  const sp = (rang: number, name: string, id_nr: string | null) => ({ rang, name, id_nr });
+  const U1 = sp(1, 'Benjamin Hartl', '28877001'), U2 = sp(2, 'Lennox Lerch', null), G1 = sp(1, 'Jan Kolsch', '55001'), G2 = sp(2, 'Tim Zenz', '55002');
+  const m = (a: unknown[], b: unknown[]) => ({ a, b, saetze: [[6, 2], [6, 3], [null, null]], wertung: 'gespielt', sieger: null });
+  const daten = { format: '4er', osr: '', zuschauer: null, beginn: '', ende: '', bemerkungen: '',
+    einzel: [m([G1], [U1]), m([G2], [U2]), m([G1], [G1]), m([G2], [G2])], doppel: [m([G1, G2], [U1, U2]), m([G1, G2], [G1, G2])] };
+  const [a] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
+    ('Winter 2026/27', '2026-12-12', 'Herren Verbandsliga VL', 'TZ DJK Sulzbachtal 1', 'SG Altenk./Oberthal 2') returning id`;
+  const [j] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
+    ('Winter 2026/27', '2026-11-22', 'Junioren U15 Bezirksliga', 'TC Oberthal 1', 'TV Jugenddorf 1') returning id`;
+  await sql`insert into tco.sb_berichte (spieltag_id, daten) values (${a.id}, ${sql.json(daten as never)}), (${j.id}, ${sql.json(daten as never)})`;
+  const [lg] = await sql`insert into tco.sb_meldelisten (saison, verein, konkurrenz) values ('Winter 2026/27', 'TZ DJK Sulzbachtal', 'Herren') returning id`;
+  await sql`insert into tco.sb_meldespieler (liste_id, rang, nachname, vorname, id_nr) values (${lg.id}, 1, 'Kolsch', 'Jan', '55001'), (${lg.id}, 2, 'Zenz', 'Tim', null)`;
+
+  let r = await call('GET', `${H}/sammel/spieltage`);
+  assert.ok(!r.body.some((x: any) => x.id === j.id), 'Jugend wird nicht angeboten');
+  const t = r.body.find((x: any) => x.id === a.id);
+  assert.deepEqual([t.eigene, t.spieler], [['SG Altenk./Oberthal 2'], 2]);
+  r = await call('POST', `${H}/sammel/spieltag`, { id: a.id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.treffer.map((x: any) => x.zeile.replace(/ \(.*/, '')), ['Benjamin Hartl', 'Lennox Lerch']);
+  assert.deepEqual(r.body.ausgelassen, ['Jan Kolsch', 'Tim Zenz']);
+  r = await call('POST', `${H}/sammel/spieltag`, { id: j.id });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message ?? JSON.stringify(r.body), /Jugendmannschaften/);
+});
+
 test('Sammelrechnung: bestehende Rechnungen je Person, gezielt anhängen, Splitbuchung', async () => {
   // Groß hat aus dem vorigen Test eine offene Rechnung (In Bearbeitung)
   let r = await call('POST', `${H}/sammel/rechnungen`, { keys: ['M:0000000701', 'M:0000000703', 'M:9999999999'] });
@@ -1044,4 +1072,122 @@ test('Job „Hallenbuchungen automatisch zuordnen“: ordnet alle erlaubten offe
   const r2 = await TCO_JOBS.find((j) => j.id === 'tco.halle.autozuordnung')!.ausfuehren(ctx as never);
   assert.doesNotMatch(String(r2), /JOB SPIELER/);
   assert.ok(!zeilen.some((z) => z.startsWith('JOB SPIELER')), 'kein zweites Mal zugeordnet');
+});
+
+test('Job „Sammelversand per E-Mail“ (Issue 680): Mindestbetrag je Empfänger, Probelauf, Absender aus den Einstellungen', async () => {
+  const { TCO_JOBS } = await import('../../modules/tco/server/jobs.js');
+  const job = TCO_JOBS.find((j) => j.id === 'tco.halle.sammelversand')!;
+  // alles, was aus den Tests davor noch „In Bearbeitung“ ist, aus dem Weg
+  await sql`update tco.rgkopf set status = '3' where status = '1'`;
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, strasse, plz, ort, email) values
+            ('0000000961', 'Jana', 'Jobtest', '2020-01-01', 'Hauptstr. 7', '66649', 'Oberthal', 'jana@example.org'),
+            ('0000000962', 'Kurt', 'Kleinbetrag', '2020-01-01', 'Hauptstr. 8', '66649', 'Oberthal', 'kurt@example.org'),
+            ('0000000963', 'Nora', 'Niemail', '2020-01-01', 'Hauptstr. 9', '66649', 'Oberthal', null)`;
+  await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, adrnr, betrag, status) values
+            ('2026_961', 2026, 961, 'JANA JOBTEST', '0000000961', 0, '1'), ('2026_962', 2026, 962, 'JANA JOBTEST', '0000000961', 0, '1'),
+            ('2026_963', 2026, 963, 'KURT KLEINBETRAG', '0000000962', 0, '1'), ('2026_964', 2026, 964, 'NORA NIEMAIL', '0000000963', 0, '1')`;
+  // Jana: 12 + 9 = 21 € (erst zusammen über der Grenze), Kurt: 15 € (darunter), Nora: 25 € ohne E-Mail-Adresse
+  for (const [rg, preis] of [['2026_961', 12], ['2026_962', 9], ['2026_963', 15], ['2026_964', 25]] as const) {
+    const p = await call('POST', `${H}/rechnungen/${rg}/positionen`, { prod_key: '093', menge: 1, preis, beschreibung: 'Job Sammelversand' });
+    assert.equal(p.status, 200, JSON.stringify(p.body));
+  }
+  const zeilen: { t: string; s: string }[] = [];
+  let leer = 0;
+  const lauf = async (manuell = true) => {
+    zeilen.length = 0;
+    const ctx = { laufId: 1, manuell, von: { id: null, name: 'system (Jobplanung)' }, signal: new AbortController().signal,
+      log: (t: string, s = 'info') => { zeilen.push({ t, s }); }, leer: () => { leer++; } };
+    return String(await job.ausfuehren(ctx as never));
+  };
+  const protokoll = () => zeilen.map((z) => `${z.s}: ${z.t}`).join('\n');
+  const status = async (rg: string) => (await sql`select status from tco.rgkopf where rgnr_txt = ${rg}`)[0].status;
+  const einstellen = async (e: Record<string, unknown>) => {
+    const v = (await call('GET', '/api/m/tco/verein')).body;
+    const r = await call('PUT', '/api/m/tco/verein', { ...v, ...e });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+  };
+
+  // Vorgabe nach der Installation: 20 €, Probelauf an, kein Absender
+  let v = (await call('GET', '/api/m/tco/verein')).body;
+  assert.deepEqual([v.halle_versand_mindestbetrag, v.halle_versand_pruefen, v.halle_versand_absender], [20, true, '']);
+  assert.equal((await call('PUT', '/api/m/tco/verein', { ...v, halle_versand_mindestbetrag: -1 })).status, 400);
+
+  // Probelauf: nichts gedruckt, nichts versendet – das Protokoll zeigt, wer eine E-Mail bekäme
+  let mails = mock.mails.length;
+  let text = await lauf();
+  assert.match(text, /^Probelauf: 2 Rechnungen an 1 Empfänger wären zu versenden · 1 Empfänger wartet unter dem Mindestbetrag von 20,00 €/, protokoll());
+  assert.ok(zeilen.some((z) => z.s === 'info' && /Probelauf: Jana Jobtest <jana@example.org> bekäme 2 Rechnungen \(2026_961, 2026_962\), Summe 21,00 €/.test(z.t)), protokoll());
+  assert.ok(zeilen.some((z) => z.s === 'warnung' && /kein Absender gewählt/.test(z.t)), protokoll());
+  assert.ok(zeilen.some((z) => z.s === 'warnung' && /Nora Niemail \(2026_964, 25,00 €\): Keine E-Mail-Adresse gepflegt/.test(z.t)), protokoll());
+  assert.ok(!zeilen.some((z) => /Kurt/.test(z.t)), 'unter der Grenze: keine Zeile je Empfänger');
+  assert.equal(mock.mails.length, mails);
+  assert.equal(await status('2026_961'), '1');
+
+  // scharf, aber ohne Absender: nichts versendet, Warnung
+  await einstellen({ halle_versand_pruefen: false });
+  text = await lauf();
+  assert.match(text, /^Nichts versendet: kein Absender/);
+  assert.equal(mock.mails.length, mails);
+
+  // Absender aus der Anbindung „E-Mail-Versand“ gewählt: eine E-Mail an Jana mit beiden Rechnungen, Absender wie eingestellt
+  assert.equal((await call('PUT', '/api/verbindungen/mail', { einstellungen: { absender: [{ anwendung: 'KASSE', email: 'kasse@tc-oberthal.example', name: 'Kassenwart' }] } })).status, 200);
+  await einstellen({ halle_versand_absender: 'kasse@tc-oberthal.example' });
+  text = await lauf();
+  assert.match(text, /^2 Rechnungen an 1 Empfänger versendet · 1 Empfänger wartet/, protokoll());
+  assert.equal(mock.mails.length, mails + 1);
+  const m = mock.mails.at(-1);
+  assert.deepEqual([m.an, m.absender, m.absender_name, m.anwendung], ['jana@example.org', 'kasse@tc-oberthal.example', 'Kassenwart', 'HALLENRECHNUNG']);
+  assert.match(m.text, /^Hallo Jana,/);
+  assert.equal(m.anhaenge.length, 2);
+  assert.deepEqual([await status('2026_961'), await status('2026_962'), await status('2026_963'), await status('2026_964')], ['3', '3', '1', '1']);
+  assert.ok(zeilen.some((z) => z.s === 'warnung' && /Nora Niemail/.test(z.t)), 'ab der Grenze bleibt die fehlende Adresse eine Warnung');
+
+  // Kurt wächst über die Grenze: 15 + 6 = 21 € → im nächsten Lauf dabei
+  mails = mock.mails.length;
+  await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, adrnr, betrag, status) values ('2026_965', 2026, 965, 'KURT KLEINBETRAG', '0000000962', 0, '1')`;
+  assert.equal((await call('POST', `${H}/rechnungen/2026_965/positionen`, { prod_key: '093', menge: 1, preis: 6, beschreibung: 'Job Sammelversand' })).status, 200);
+  text = await lauf();
+  assert.match(text, /^2 Rechnungen an 1 Empfänger versendet$/, protokoll());
+  assert.equal(mock.mails.at(-1).an, 'kurt@example.org');
+
+  // nichts mehr fällig (Nora unter einer höheren Grenze): Planlauf wird nicht aufbewahrt, keine Warnung
+  await einstellen({ halle_versand_mindestbetrag: '30' });
+  leer = 0;
+  text = await lauf(false);
+  assert.match(text, /^Nichts zu versenden: 1 Empfänger wartet unter dem Mindestbetrag von 30,00 €/);
+  assert.equal(leer, 1);
+  assert.ok(!zeilen.some((z) => z.s === 'warnung'), protokoll());
+  v = (await call('GET', '/api/m/tco/verein')).body;
+  assert.equal(v.halle_versand_mindestbetrag, 30);
+
+  // Altersgrenze: Rechnung von Nora (25 €, unter 30 €) ist 9 Wochen alt → bei 8 Wochen fällig; ohne E-Mail-Adresse jetzt Warnung
+  assert.equal(v.halle_versand_wochen, 0);
+  assert.equal((await call('PUT', '/api/m/tco/verein', { ...v, halle_versand_wochen: 200 })).status, 400);
+  await sql`update tco.rgkopf set angelegt_am = current_date - 63 where rgnr_txt = '2026_964'`;
+  await sql`update tco.mitglieder set email = 'nora@example.org' where adrnr = '0000000963'`;
+  await einstellen({ halle_versand_wochen: 8, halle_versand_pruefen: true });
+  text = await lauf();
+  assert.match(text, /^Probelauf: 1 Rechnung an 1 Empfänger wären zu versenden$/, protokoll());
+  assert.ok(zeilen.some((z) => /Nora Niemail <nora@example.org> bekäme 1 Rechnung \(2026_964\), Summe 25,00 € – unter dem Mindestbetrag, älteste Rechnung vom \d\d\.\d\d\.\d{4} \(Altersgrenze 8 Wochen\)/.test(z.t)), protokoll());
+
+  // Sperre je Kunde: der Job lässt Nora aus (Info, keine Warnung); im Dialog bleibt sie versendbar und ist gekennzeichnet
+  assert.equal((await call('PUT', `${H}/sammelversand/sperren/0000009999`, { gesperrt: true })).status, 400);
+  let sp = await call('PUT', `${H}/sammelversand/sperren/0000000963`, { gesperrt: true, grund: 'zahlt bar' });
+  assert.equal(sp.status, 200, JSON.stringify(sp.body));
+  sp = await call('GET', `${H}/sammelversand/sperren`);
+  assert.deepEqual(sp.body.map((x: any) => [x.adrnr, x.name, x.grund, x.gesperrt_von]), [['0000000963', 'Nora Niemail', 'zahlt bar', 'Admin']]);
+  const vs = (await call('GET', `${H}/sammelversand`)).body.find((x: any) => x.rgnr === '2026_964');
+  assert.deepEqual([vs.sperre, vs.hinweis], [true, null]);
+  await einstellen({ halle_versand_pruefen: false });
+  mails = mock.mails.length;
+  text = await lauf();
+  assert.match(text, /^Nichts zu versenden: 1 Empfänger ist vom automatischen Versand ausgenommen \(zusammen 25,00 €\)/, protokoll());
+  assert.ok(zeilen.some((z) => z.s === 'info' && /Nora Niemail: gesperrt für den automatischen Versand/.test(z.t)), protokoll());
+  assert.equal(mock.mails.length, mails);
+  // Sperre aufheben: jetzt geht die Rechnung über die Altersgrenze hinaus
+  assert.equal((await call('PUT', `${H}/sammelversand/sperren/0000000963`, { gesperrt: false })).status, 200);
+  text = await lauf();
+  assert.match(text, /^1 Rechnung an 1 Empfänger versendet$/, protokoll());
+  assert.equal(mock.mails.at(-1).an, 'nora@example.org');
+  assert.equal(await status('2026_964'), '3');
 });
