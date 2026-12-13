@@ -281,6 +281,12 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
     /** Projekt (Issue 692): neue Aufgabe ohne Wahl = wie das Thema (undefined), sonst die Wahl */
     projekt_id: (schritt ? schritt.projekt?.id ?? null : undefined) as number | null | undefined,
   });
+  /** nur „Neue Aufgabe“ ohne Thema: Checkliste bzw. Punkt, deren Punkte die Schritte der Aufgabe werden */
+  const frei = !schritt && 'frei' in ziel;
+  const [cl, setCl] = useState<{ id: number; titel: string } | null>(null);
+  const [clPunkt, setClPunkt] = useState<{ id: number; titel: string } | null>(null);
+  /** Name der Aufgabe folgt der Auswahl, solange er nicht von Hand geändert wurde */
+  const titelVor = (neu: string, alt: string) => setF((x) => (!x.titel.trim() || x.titel === alt ? { ...x, titel: neu } : x));
   const [wahl, setWahl] = useState<Wahl>(schritt?.art === 'EXTERN' ? 'EXTERN' : schritt?.art === 'HELFER' ? 'HELFER' : 'VORSTAND');
   const [suche, setSuche] = useState('');
   const [treffer, setTreffer] = useState<PersonWahl[]>([]);
@@ -304,12 +310,12 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
   const liste = wahl === 'VORSTAND' ? personen?.vorstand ?? [] : wahl === 'HELFER' ? personen?.helfer ?? [] : [];
   const adrnr = wahl === 'EXTERN' ? null : wahl === 'MITGLIED' ? gewaehlt?.adrnr ?? null : f.adrnr && liste.some((p) => p.adrnr === f.adrnr) ? f.adrnr : null;
   const person = wahl === 'MITGLIED' ? gewaehlt : liste.find((p) => p.adrnr === adrnr) ?? null;
-  const ok = !!f.titel.trim() && (wahl === 'EXTERN' ? !!f.extern.trim() : !!adrnr);
+  const ok = !!f.titel.trim() && (cl ? true : wahl === 'EXTERN' ? !!f.extern.trim() : !!adrnr);
   const neuerWer = !schritt || (adrnr ?? null) !== (schritt.adrnr ?? null);
 
   async function sichern() {
     setBusy(true); setFehler(null);
-    const body = { titel: f.titel, beschreibung: f.beschreibung || null, faellig: f.faellig || null, adrnr, extern: wahl === 'EXTERN' ? f.extern : null, benachrichtigen: f.benachrichtigen && !!adrnr,
+    const body = { titel: f.titel, beschreibung: f.beschreibung || null, faellig: f.faellig || null, adrnr, extern: wahl === 'EXTERN' ? f.extern : null, benachrichtigen: f.benachrichtigen && (!!adrnr || !!cl), ...(cl ? { checkliste_id: cl.id, punkt_id: clPunkt?.id ?? null } : {}),
       ...(f.projekt_id === undefined ? {} : { projekt_id: f.projekt_id }) };
     try {
       const r = schritt ? await api.put<{ text: string }>(`${VS}/schritte/${schritt.id}`, body)
@@ -322,7 +328,7 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
   }
 
   return (
-    <Dialog open headerText={schritt ? 'Schritt ändern' : 'frei' in ziel ? 'Neue Aufgabe ohne Thema' : 'Neuer Schritt (Aufgabe)'} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
+    <Dialog open headerText={schritt ? 'Schritt ändern' : 'frei' in ziel ? 'Neue Aufgabe' : 'Neuer Schritt (Aufgabe)'} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={!ok || busy} onClick={sichern}>{schritt ? 'Sichern' : 'Anlegen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -330,8 +336,19 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
       {!personen ? <BusyIndicator active /> : (
         <FormGrid>
-          <FieldBox label={!schritt && 'frei' in ziel ? 'Aufgabe' : 'Schritt'} required wide><Input style={{ width: '100%' }} value={f.titel} maxlength={200} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
-          <FieldBox label="Verantwortlich" required wide>
+          {frei && (<>
+            <ChecklistenWahl wahl={cl?.id ?? null} punkt={clPunkt?.id ?? null} leerText="– ohne Checkliste –" onFehler={setFehler}
+                             onWahl={(id, titel) => { titelVor(id ? titel : '', clPunkt?.titel ?? cl?.titel ?? ''); setCl(id ? { id, titel } : null); setClPunkt(null); }}
+                             onPunkt={(id, titel) => { titelVor(id ? titel : cl?.titel ?? '', clPunkt?.titel ?? cl?.titel ?? ''); setClPunkt(id ? { id, titel } : null); }} />
+            {cl && (
+              <MessageStrip design="Information" hideCloseButton style={{ gridColumn: '1 / -1' }}>
+                Die Punkte {clPunkt ? 'unter dem gewählten Punkt' : 'der Checkliste'} werden die Schritte dieser Aufgabe – mit ihren Hinweisen, Dokumenten und Links.
+                Verantwortlich ist, wer in der Checkliste steht; die Person unten gilt für Punkte ohne Namen. Der Termin ist das Zieldatum, von dem „x Tage vorher“ gerechnet wird.
+              </MessageStrip>
+            )}
+          </>)}
+          <FieldBox label={frei ? 'Aufgabe' : 'Schritt'} required wide><Input style={{ width: '100%' }} value={f.titel} maxlength={200} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
+          <FieldBox label={cl ? 'Verantwortlich (für Punkte ohne Namen)' : 'Verantwortlich'} required={!cl} wide>
             <SegmentedButton accessibleName="Art des Verantwortlichen" onSelectionChange={(e) => setWahl(((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.w as Wahl) ?? 'VORSTAND')}>
               {WAHL.map((x) => <SegmentedButtonItem key={x.w} data-w={x.w} selected={wahl === x.w}>{x.text}</SegmentedButtonItem>)}
             </SegmentedButton>
@@ -365,7 +382,7 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
                 : 'Mit Portalzugang: die Aufgabe steht unter „Meine Aufgaben“. Ein persönlicher Link wird trotzdem erzeugt – als Rückfallweg.'}
             </Text>
           </FieldBox>
-          <FieldBox label="Termin">
+          <FieldBox label={cl ? 'Zieldatum' : 'Termin'}>
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.faellig} onChange={(e) => setF({ ...f, faellig: e.detail.value })} />
           </FieldBox>
           <FieldBox label="Projekt">
@@ -388,23 +405,51 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
   );
 }
 
+/**
+ * Auswahl einer Checkliste und – wahlweise – eines Punkts oder Knotens daraus. Gemeinsam für „Schritte aus einer Checkliste
+ * übernehmen“ (Thema) und „Neue Aufgabe“ (ohne Thema).
+ */
+export function ChecklistenWahl({ wahl, punkt, pflicht, leerText = '– bitte wählen –', onWahl, onPunkt, onFehler }: {
+  wahl: number | null; punkt: number | null; pflicht?: boolean; leerText?: string;
+  onWahl: (id: number | null, titel: string) => void; onPunkt: (id: number | null, titel: string) => void; onFehler: (m: string) => void;
+}) {
+  const [l, setL] = useState<{ id: number; titel: string; kategorie: string | null; schritte: number }[] | null>(null);
+  const [punkte, setPunkte] = useState<{ id: number; titel: string; nr: string; ebene: number; blatt: boolean; termin_text: string; anlagen: number }[] | null>(null);
+  useEffect(() => { api.get<{ vorlagen: NonNullable<typeof l> }>(`${VS}/vorlagen`).then((r) => setL(r.vorlagen)).catch((e) => onFehler(e.message)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setPunkte(null);
+    if (wahl) api.get<{ punkte: NonNullable<typeof punkte> }>(`${VS}/vorlagen/${wahl}/punkte`).then((r) => setPunkte(r.punkte)).catch((e) => onFehler(e.message));
+  }, [wahl]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!l) return <BusyIndicator active />;
+  if (!l.length) return <Text className="portal-muted">Es gibt noch keine Checklisten (Vorstand → Checklisten).</Text>;
+  return (<>
+    <FieldBox label="Checkliste" required={pflicht}>
+      <Select accessibleName="Checkliste" onChange={(e) => { const id = Number((e.detail.selectedOption as HTMLElement).dataset.id) || null; onWahl(id, l.find((c) => c.id === id)?.titel ?? ''); }}>
+        <Option data-id="" selected={!wahl}>{leerText}</Option>
+        {l.map((c) => <Option key={c.id} data-id={c.id} selected={wahl === c.id}>{c.titel}{c.kategorie ? ` (${c.kategorie})` : ''} · {c.schritte} Schritte</Option>)}
+      </Select>
+    </FieldBox>
+    {wahl && punkte && punkte.length > 0 && (
+      <FieldBox label="Was übernehmen?">
+        <Select accessibleName="Punkt der Checkliste" onChange={(e) => { const id = Number((e.detail.selectedOption as HTMLElement).dataset.id) || null; onPunkt(id, punkte.find((x) => x.id === id)?.titel ?? ''); }}>
+          <Option data-id="" selected={!punkt}>die ganze Checkliste</Option>
+          {punkte.map((x) => <Option key={x.id} data-id={x.id} selected={punkt === x.id}>{'\u00a0\u00a0'.repeat(x.ebene - 1)}{x.nr} {x.titel}{x.blatt ? '' : ' (mit Unterpunkten)'}{x.anlagen ? ` · ${x.anlagen} Dok.` : ''}</Option>)}
+        </Select>
+      </FieldBox>
+    )}
+  </>);
+}
+
 // ---------------------------------------------------------------- Dialog: Schritte aus einer Checkliste übernehmen
 
 export function VorlageDialog({ themaId, bis, onClose, onFertig }: { themaId: number; bis: string; onClose: () => void; onFertig: () => void }) {
-  const [l, setL] = useState<{ id: number; titel: string; kategorie: string | null; schritte: number }[] | null>(null);
   const [wahl, setWahl] = useState<number | null>(null);
   /** einzelner Punkt oder Knoten statt der ganzen Checkliste (Issue 713) */
-  const [punkte, setPunkte] = useState<{ id: number; titel: string; nr: string; ebene: number; blatt: boolean; termin_text: string; anlagen: number }[] | null>(null);
   const [punkt, setPunkt] = useState<number | null>(null);
   const [ziel, setZiel] = useState(bis);
   const [mail, setMail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
-  useEffect(() => { api.get<{ vorlagen: { id: number; titel: string; kategorie: string | null; schritte: number }[] }>(`${VS}/vorlagen`).then((r) => setL(r.vorlagen)).catch((e) => setFehler(e.message)); }, []);
-  useEffect(() => {
-    setPunkte(null); setPunkt(null);
-    if (wahl) api.get<{ punkte: NonNullable<typeof punkte> }>(`${VS}/vorlagen/${wahl}/punkte`).then((r) => setPunkte(r.punkte)).catch((e) => setFehler(e.message));
-  }, [wahl]);
   async function uebernehmen() {
     setBusy(true); setFehler(null);
     try { const r = await api.post<{ text: string }>(`${VS}/themen/${themaId}/vorlage`, { checkliste_id: wahl, punkt_id: punkt, ziel, benachrichtigen: mail }); toast(r.text); onFertig(); }
@@ -417,22 +462,9 @@ export function VorlageDialog({ themaId, bis, onClose, onFertig }: { themaId: nu
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
-      {!l ? <BusyIndicator active /> : !l.length ? <Empty>Es gibt noch keine Checklisten (Vorstand → Checklisten).</Empty> : (
+      {(
         <FormGrid columns={1}>
-          <FieldBox label="Checkliste" required>
-            <Select accessibleName="Checkliste" onChange={(e) => setWahl(Number((e.detail.selectedOption as HTMLElement).dataset.id) || null)}>
-              <Option data-id="" selected={!wahl}>– bitte wählen –</Option>
-              {l.map((c) => <Option key={c.id} data-id={c.id} selected={wahl === c.id}>{c.titel}{c.kategorie ? ` (${c.kategorie})` : ''} · {c.schritte} Schritte</Option>)}
-            </Select>
-          </FieldBox>
-          {wahl && punkte && punkte.length > 0 && (
-            <FieldBox label="Was übernehmen?">
-              <Select accessibleName="Punkt der Checkliste" onChange={(e) => setPunkt(Number((e.detail.selectedOption as HTMLElement).dataset.id) || null)}>
-                <Option data-id="" selected={!punkt}>die ganze Checkliste</Option>
-                {punkte.map((p) => <Option key={p.id} data-id={p.id} selected={punkt === p.id}>{'\u00a0\u00a0'.repeat(p.ebene - 1)}{p.nr} {p.titel}{p.blatt ? '' : ' (mit Unterpunkten)'}{p.anlagen ? ` · ${p.anlagen} Dok.` : ''}</Option>)}
-              </Select>
-            </FieldBox>
-          )}
+          <ChecklistenWahl wahl={wahl} punkt={punkt} pflicht onWahl={(id) => { setWahl(id); setPunkt(null); }} onPunkt={(id) => setPunkt(id)} onFehler={setFehler} />
           <FieldBox label="Zieldatum (Termine „x Tage vorher“ rechnen davon)">
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={ziel} onChange={(e) => setZiel(e.detail.value)} />
           </FieldBox>
