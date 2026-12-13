@@ -87,7 +87,10 @@ export function HandbuchDialog({ kapitel, videos = [], onVideo, onClose }: { kap
   return (
     <Dialog open headerText={id === kapitel.id ? `Hilfe: ${kapitel.titel}` : 'Hilfe'} onClose={onClose} style={{ width: DIALOG_BREITE.XL }} className="portal-hilfe-dialog"
             footer={<FussLeiste endContent={<>
-              {videos.some((v) => v.datei) && onVideo && <Button icon="play" onClick={onVideo}>Erklärvideo ansehen</Button>}
+              {/* auch eine Anleitung ohne Video (nur PDF) bleibt vom Kapitel aus erreichbar */}
+              {videos.length > 0 && onVideo && (videos.some((v) => v.datei)
+                ? <Button icon="play" onClick={onVideo}>Erklärvideo ansehen</Button>
+                : <Button icon="pdf-attachment" onClick={onVideo}>Anleitung ansehen</Button>)}
               <Button icon="course-book" onClick={() => gehe(handbuchPfad(id))}>Ganzes Handbuch</Button>
               <Button design="Emphasized" onClick={onClose}>Schließen</Button>
             </>} />}>

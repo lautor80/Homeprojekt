@@ -44,7 +44,10 @@ test('Hilfe: PDF-Anleitung, Startseite, Hinweis beim ersten Öffnen, Fragezeiche
     await seiteFertig(page);
     await expect(page.locator('ui5-message-strip.portal-hilfe-hinweis')).toHaveCount(0);
     await page.locator('ui5-shellbar ui5-button[data-ui5-stable="hilfe"]').click();
-    const hilfeDialog = page.locator('ui5-dialog[open]');
+    // die App hat ein Kapitel im Anwenderhandbuch: das Fragezeichen zeigt es, die Anleitung ist von dort erreichbar
+    const kapitelDialog = page.locator('ui5-dialog[open][header-text="Hilfe: Benutzer und Rollen"]');
+    await kapitelDialog.locator('ui5-button', { hasText: 'Anleitung ansehen' }).click();
+    const hilfeDialog = page.locator('ui5-dialog[open]:not([header-text="Hilfe: Benutzer und Rollen"])');
     await expect(hilfeDialog).toContainText('Rollen pflegen');
     // Video und Anleitung getrennt: die Anleitung liegt als eigener Dialog darüber, Schließen führt zur Hilfe zurück
     await hilfeDialog.locator('ui5-button', { hasText: 'Anleitung (PDF)' }).click();
@@ -148,12 +151,15 @@ test('Vereinsdokumente: eigener Bereich in „Hilfe und Videos“, nicht am Frag
     await seiteFertig(page);
     await expect(page.locator(`[data-hilfe-id="${id}"]`)).toHaveCount(0);
 
-    // in der App selbst kein Hilfe-Eintrag: das Fragezeichen führt zu „Hilfe und Videos“
+    // in der App selbst kein Hilfe-Eintrag dafür: das Fragezeichen zeigt nur das Kapitel des Handbuchs, ohne die Satzung
     await page.goto('/admin/rollen');
     await seiteFertig(page);
     await expect(page.locator('ui5-message-strip.portal-hilfe-hinweis')).toHaveCount(0);
     await page.locator('ui5-shellbar ui5-button[data-ui5-stable="hilfe"]').click();
-    await expect(page).toHaveURL(/\/hilfe$/);
+    const kapitelDialog = page.locator('ui5-dialog[open][header-text="Hilfe: Benutzer und Rollen"]');
+    await expect(kapitelDialog).toContainText('Rollenmatrix');
+    await expect(kapitelDialog).not.toContainText('Satzung');
+    await expect(kapitelDialog.locator('ui5-button', { hasText: /Anleitung ansehen|Erklärvideo ansehen/ })).toHaveCount(0);
     expect(fehler).toEqual([]);
   } finally {
     await page.request.delete(`/api/hilfe/videos/${id}`, { headers: kopf });
