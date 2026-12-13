@@ -1,0 +1,94 @@
+/**
+ * Kanal Homepage: WordPress-REST-Schnittstelle (seit WordPress 5.6 eingebaut, kein Plugin). Anmeldung mit Benutzer und
+ * Anwendungspasswort (Basic Auth, nur über HTTPS) – eigener WordPress-Benutzer mit Rolle „Autor“ empfohlen.
+ *
+ *  - Bilder:   POST /wp/v2/media (Rohdaten, Content-Disposition) → id, source_url
+ *  - Beitrag:  POST /wp/v2/posts bzw. /wp/v2/posts/<id> (ändern) mit title, content, status, featured_media, categories
+ *  - Zurücknehmen: DELETE /wp/v2/posts/<id> (in den Papierkorb, nicht endgültig)
+ *  - Test:     GET /wp/v2/users/me?context=edit (Anmeldung, Recht publish_posts) und GET /wp/v2/categories
+ */
+import { authHeader, type Verbindung } from '../../../../server/src/lib/verbindungen.js';
+import { wpApi } from './regeln.js';
+
+export const V_WORDPRESS = 'tco.wordpress';
+
+export interface WpMedium { id: number; url: string }
+export interface WpBeitrag { id: number; link: string; status: string }
+export interface WpKategorie { id: number; name: string; anzahl: number }
+
+export class WpFehler extends Error {}
+
+async function aufruf(v: Verbindung, pfad: string, init: RequestInit = {}, timeout = 30_000): Promise<unknown> {
+  if (!v.url.trim()) throw new WpFehler('Die Homepage ist nicht eingerichtet (Administration → Schnittstellen → Homepage).');
+  let res: Response;
+  try {
+    res = await fetch(`${wpApi(v.url)}${pfad}`, {
+      ...init, headers: { Accept: 'application/json', ...authHeader(v), ...(init.headers as Record<string, string> ?? {}) }, signal: AbortSignal.timeout(timeout),
+    });
+  } catch (e) {
+    throw new WpFehler(`Homepage nicht erreichbar: ${(e as Error).message}`);
+  }
+  const text = await res.text();
+  let j: unknown = null;
+  try { j = text ? JSON.parse(text) : null; } catch { /* kein JSON */ }
+  if (!res.ok) {
+    const m = (j as { message?: string; code?: string } | null);
+    if (res.status === 401) throw new WpFehler('Anmeldung an der Homepage abgelehnt – Benutzer oder Anwendungspasswort stimmen nicht (oder ein Sicherheits-Plugin sperrt Anwendungspasswörter).');
+    if (res.status === 403) throw new WpFehler(`Der WordPress-Benutzer darf das nicht${m?.message ? `: ${strip(m.message)}` : ''} – Rolle „Autor“ oder höher nötig.`);
+    if (res.status === 404 && !m?.code) throw new WpFehler('Die WordPress-Schnittstelle (/wp-json) wurde nicht gefunden – stimmt die Adresse der Homepage?');
+    throw new WpFehler(`WordPress meldet ${res.status}${m?.message ? `: ${strip(m.message)}` : `: ${text.replace(/\s+/g, ' ').slice(0, 200)}`}`);
+  }
+  if (j === null && text) throw new WpFehler('Die Homepage antwortet nicht mit JSON – stimmt die Adresse?');
+  return j;
+}
+const strip = (s: string) => s.replace(/<[^>]+>/g, '').trim();
+
+export async function medienHochladen(v: Verbindung, dateiname: string, mime: string, inhalt: Buffer, alt: string): Promise<WpMedium> {
+  const r = await aufruf(v, '/wp/v2/media', {
+    method: 'POST',
+    headers: { 'Content-Type': mime, 'Content-Disposition': `attachment; filename="${dateiname.replace(/[^\w.-]+/g, '_')}"` },
+    body: new Uint8Array(inhalt),
+  }, 120_000) as { id?: number; source_url?: string };
+  if (!r?.id) throw new WpFehler('WordPress hat das Bild nicht angenommen.');
+  // Alternativtext nachtragen – Fehler dabei sind unerheblich
+  if (alt) await aufruf(v, `/wp/v2/media/${r.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ alt_text: alt }) }).catch(() => undefined);
+  return { id: r.id, url: r.source_url ?? '' };
+}
+
+export interface WpDaten { title: string; content: string; status: 'draft' | 'publish'; featured_media: number; categories: number[] }
+
+export async function beitragSenden(v: Verbindung, id: string | null, d: WpDaten): Promise<WpBeitrag> {
+  const r = await aufruf(v, id ? `/wp/v2/posts/${encodeURIComponent(id)}` : '/wp/v2/posts', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d),
+  }) as { id?: number; link?: string; status?: string };
+  if (!r?.id) throw new WpFehler('WordPress hat den Beitrag nicht angenommen.');
+  return { id: r.id, link: r.link ?? '', status: r.status ?? d.status };
+}
+
+/** in den Papierkorb von WordPress (nicht endgültig) */
+export async function beitragZuruecknehmen(v: Verbindung, id: string): Promise<void> {
+  await aufruf(v, `/wp/v2/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export async function kategorienLesen(v: Verbindung): Promise<WpKategorie[]> {
+  const r = await aufruf(v, '/wp/v2/categories?per_page=100&orderby=name') as { id: number; name: string; count?: number }[];
+  return (Array.isArray(r) ? r : []).map((k) => ({ id: k.id, name: strip(k.name), anzahl: k.count ?? 0 }));
+}
+
+/** Verbindungstest: Anmeldung, Recht zum Veröffentlichen, Kategorien – ändert nichts */
+export async function wpPruefen(v: Verbindung): Promise<{ ok: boolean; text: string }> {
+  if (!v.url.trim()) return { ok: false, text: 'Adresse der Homepage fehlt.' };
+  if (v.auth_art !== 'basic' || !v.auth_user || !v.geheimnis) return { ok: false, text: 'Bitte WordPress-Benutzer und Anwendungspasswort eintragen.' };
+  try {
+    const me = await aufruf(v, '/wp/v2/users/me?context=edit') as { name?: string; capabilities?: Record<string, boolean> };
+    const kat = await kategorienLesen(v);
+    const darf = !!me?.capabilities?.publish_posts;
+    const upload = !!me?.capabilities?.upload_files;
+    if (!darf || !upload) {
+      return { ok: false, text: `Angemeldet als „${me?.name ?? v.auth_user}“, aber ohne Recht ${!darf ? 'Beiträge zu veröffentlichen' : 'Bilder hochzuladen'} – Rolle „Autor“ oder höher nötig.` };
+    }
+    return { ok: true, text: `Verbunden als „${me?.name ?? v.auth_user}“: darf Beiträge und Bilder veröffentlichen, ${kat.length} Kategorie(n) gefunden.` };
+  } catch (e) {
+    return { ok: false, text: (e as Error).message };
+  }
+}

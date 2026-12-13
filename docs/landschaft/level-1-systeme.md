@@ -15,7 +15,7 @@ flowchart LR
       B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Cockpits<br/>Vereinskalender<br/>Fanshop"]
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Auswertungen<br/>Checklisten"]
       B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Meine Gutscheine<br/>Spielpartner finden"]
-      B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
+      B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
       B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenschlüssel<br/>Gutscheine<br/>Serienbuchung<br/>Platzverwaltung<br/>Produkte und Preise"]
@@ -25,7 +25,7 @@ flowchart LR
       B_Dokumente["<b>Dokumente</b><br/>Dokumenteneingang<br/>Dokumenten-Upload"]
     end
     AUTH["1 · Anmeldung & Rollen<br/>core.users · Sessions"]
-    ANB["2 · Anbindungen<br/>Rückmeldungen Jugendtraining (n8n)<br/>Schulferien Saarland (n8n)<br/>EP3-Export Hallenbuchungen (n8n)<br/>Maileingang jetzt abrufen (n8n)<br/>Paperless-Qualifizierung (n8n)<br/>SumUp (Online-Zahlung)<br/>PayPal (Online-Zahlung)<br/>Paperless-ngx TC Oberthal<br/>E-Mail-Versand (n8n)<br/>Nextcloud<br/>Euroflex E-Mail-Versand (Outlook 365, n8n)<br/>Paperless-ngx Euroflex"]
+    ANB["2 · Anbindungen<br/>Homepage (WordPress)<br/>Rückmeldungen Jugendtraining (n8n)<br/>Schulferien Saarland (n8n)<br/>EP3-Export Hallenbuchungen (n8n)<br/>Maileingang jetzt abrufen (n8n)<br/>Paperless-Qualifizierung (n8n)<br/>SumUp (Online-Zahlung)<br/>PayPal (Online-Zahlung)<br/>Paperless-ngx TC Oberthal<br/>E-Mail-Versand (n8n)<br/>Nextcloud<br/>Euroflex E-Mail-Versand (Outlook 365, n8n)<br/>Paperless-ngx Euroflex"]
     RT["5 · Laufzeit<br/>db · gotenberg · backup · caddy · paperless-db · paperless-redis · paperless-tika · paperless · n8n"]
     N8N["n8n<br/>Euroflex Maileingang<br/>Euroflex Mailversand<br/>TCO EP3 Import Portal<br/>TCO Maileingang<br/>TCO Mailversand<br/>TCO Paperless Qualifizierung"]
     PL[("Paperless-ngx")]
@@ -95,6 +95,7 @@ flowchart LR
 | Mitglieder | Mitglieder | `/tco/mitglieder` | `tco.mitglieder:display` | Stammdaten, Verträge, SEPA, Unterlagen |
 | Mitglieder | Mitgliedergruppen | `/tco/gruppen` | `tco.gruppen:display` | Kategorien, Gruppen und Mannschaften im Baum |
 | Mitglieder | Rundschreiben | `/tco/rundschreiben` | `tco.rundschreiben:display` | E-Mails an alle Mitglieder oder Gruppen, Versandprotokoll |
+| Mitglieder | Veröffentlichen | `/tco/veroeffentlichen` | `tco.veroeffentlichen:display` | Beiträge für die Homepage schreiben, Bildrechte prüfen, freigeben |
 | Mitglieder | Mitgliedsanträge | `/tco/mitgliedsantraege` | `tco.antraege:display` |  |
 | Mitglieder | Zugänge | `/tco/zugaenge` | `tco.registrierung:mitglied\|tco.platz:admin` |  |
 | Mitglieder | Mitgliedsbeiträge | `/tco/beitraege` | `tco.beitraege:display` | Beitragsarten und Beträge je Zeitraum |
@@ -161,6 +162,7 @@ flowchart LR
 
 | Kennung | Bezeichnung | n8n-Workflow | Beschreibung | Quelle |
 |---|---|---|---|---|
+| `tco.wordpress` | Homepage (WordPress) |  | Beiträge aus der App „Veröffentlichen“ auf die Vereinshomepage übertragen (WordPress-REST-Schnittstelle, kein Plugin nötig).  | `modules/tco/server/verbindung.ts` |
 | `tco.stunden` | Rückmeldungen Jugendtraining (n8n) |  | Liest die Stundenrückmeldungen der Trainer aus Nextcloud über den n8n-Webhook TCO_N8N_STUNDEN. Anmeldung am Webhook mit Benutzer und Passwort, sofern n8n sie verlangt. | `modules/tco/server/verbindung.ts` |
 | `tco.ferien` | Schulferien Saarland (n8n) |  | Ferien und Feiertage je Jahr über den n8n-Webhook ferien-saarland. Anmeldung wie bei den Rückmeldungen. | `modules/tco/server/verbindung.ts` |
 | `tco.ep3` | EP3-Export Hallenbuchungen (n8n) | TCO EP3 Import Portal | Übernahme der Hallenbuchungen und Kunden aus dem EP3-Buchungssystem über n8n. Der Test ruft den Export ab, übernimmt aber nichts. | `modules/tco/server/verbindung.ts` |
@@ -266,6 +268,7 @@ flowchart LR
 | trainingsplan | 4 |
 | turnier | 41 |
 | upload | 2 |
+| veroeffentlichen | 21 |
 | verzehr | 29 |
 | vorstand | 131 |
 | werte | 15 |

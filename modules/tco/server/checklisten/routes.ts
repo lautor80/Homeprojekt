@@ -47,6 +47,8 @@ export async function checklistenRoutes(app: FastifyInstance) {
     events: await eventsZurAuswahl(DB), stand_text: STAND_TEXT, import_spalten: IMPORT_SPALTEN, max_stufen: MAX_STUFEN, pflege: can(req, P_CL.edit),
     /** Aufgaben aus Punkten anlegen (Issue 713): Checklisten pflegen und Vorstandssitzungen ansehen */
     aufgaben: can(req, P_CL.edit) && can(req, 'tco.vorstand:display'),
+    /** Ressorts des Vorstands zur Auswahl (Issue 687) */
+    ressorts: (await DB`select id, name from tco.vs_ressorts where aktiv order by position, lower(name)`).map((r) => ({ id: Number(r.id), name: r.name as string })),
   }));
 
   app.get('/checklisten/:id', lesen, async (req) => checklisteLesen(DB, pId.parse(req.params).id));
@@ -175,6 +177,8 @@ export async function checklistenRoutes(app: FastifyInstance) {
       aufgaben_tage: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().int().min(0).max(365).nullable()),
       /** jährlicher Stichtag „MM-TT“; leer = keine Wiederholung */
       jaehrlich: z.preprocess((v) => (v === '' ? null : v), z.string().regex(/^\d{2}-\d{2}$/, 'Stichtag als MM-TT').nullable()),
+      /** Ressort des Vorstands; fehlt = unverändert, null = keines */
+      ressort_id: z.coerce.number().int().positive().nullable().optional(),
     }).parse(req.body);
     await change(req, (tx) => einstellungenSpeichern(tx, id, b, wer(req)), { action: 'CL_AENDERN' });
     return { text: 'Gesichert.' };

@@ -44,3 +44,22 @@
 .portal-cl__anlagen li { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .portal-cl__anlagen li ui5-link { overflow-wrap: anywhere; }
 .portal-cl__anlagen li ui5-button { margin-left: auto; }
+
+/* Drei Bereiche wie bei Thema, Aufgabe und Tagesordnungspunkt: Inhalt (Kopf, Gültig für) | Schritte | Dokumente und Links.
+   Breit (≥ 90rem Platz): drei Spalten; mittel (≥ 62rem): oben Inhalt und Dokumente nebeneinander, darunter die Schritte
+   in voller Breite (die Tabelle braucht den Platz); schmal: alles untereinander, Dokumente vor den Schritten. */
+.portal-cl__rahmen { container-type: inline-size; }
+.portal-cl__raster { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'inhalt' 'anlagen' 'schritte'; gap: 0 1.25rem; align-items: start; }
+.portal-cl__inhalt { grid-area: inhalt; min-width: 0; }
+.portal-cl__schritte { grid-area: schritte; min-width: 0; }
+.portal-cl__anlagenspalte { grid-area: anlagen; min-width: 0; }
+.portal-cl__anlagen-punkte { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--sapList_BorderColor); }
+@container (min-width: 62rem) {
+  .portal-cl__raster { grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem); grid-template-areas: 'inhalt anlagen' 'schritte schritte'; }
+}
+@container (min-width: 90rem) {
+  .portal-cl__raster { grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr) minmax(16rem, 22rem); grid-template-areas: 'inhalt schritte anlagen'; }
+}
+.portal-cl__anlagenspalte .portal-cl__zwei { grid-template-columns: minmax(0, 1fr); }
+.portal-cl__anlagenspalte .portal-cl__dialog { width: auto; min-width: 0; }
+.portal-cl__anlagenspalte .portal-section { min-width: 0; }

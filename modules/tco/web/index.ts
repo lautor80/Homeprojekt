@@ -83,6 +83,7 @@ const Mitglieder = nachSeite(() => import('./mitglieder/Mitglieder'), 'Mitgliede
 const Gruppen = nachSeite(() => import('./gruppen/Gruppen'), 'Gruppen');
 const Altersklassen = nachSeite(() => import('./gruppen/Altersklassen'), 'Altersklassen');
 const Rundschreiben = nachSeite(() => import('./rundschreiben/Rundschreiben'), 'Rundschreiben');
+const Veroeffentlichen = nachSeite(() => import('./veroeffentlichen/Veroeffentlichen'), 'Veroeffentlichen');
 const Praesentationen = nachSeite(() => import('./praesentation/Praesentationen'), 'Praesentationen');
 const SpielerdatenApp = nachSeite(() => import('./sport/SpielerdatenApp'), 'SpielerdatenApp');
 const ZuNuligaAustritten = nachSeite(() => import('./sport/SpielerdatenApp'), 'ZuNuligaAustritten');
@@ -277,6 +278,8 @@ const mod: WebModule = {
             { text: 'Mitglieder', icon: 'employee', path: '/tco/mitglieder', permission: 'tco.mitglieder:display' },
             { text: 'Mitgliedergruppen', icon: 'tree', path: '/tco/gruppen', permission: 'tco.gruppen:display' },
             { text: 'Rundschreiben', icon: 'email', path: '/tco/rundschreiben', permission: 'tco.rundschreiben:display' },
+            // Beiträge für Homepage (WordPress), später Facebook und Instagram – mit Bildrechte-Prüfung und Freigabe im Vier-Augen-Prinzip
+            { text: 'Veröffentlichen', icon: 'paper-plane', path: '/tco/veroeffentlichen', permission: 'tco.veroeffentlichen:display' },
             { text: 'Mitgliedsanträge', icon: 'personnel-view', path: '/tco/mitgliedsantraege', permission: 'tco.antraege:display' },
             // Zugänge (#232, N3): Registrierungen von Mitgliedern und Hallennutzern, Zuordnung, EP3-Abgleich an einer Stelle
             { text: 'Zugänge', icon: 'add-employee', path: '/tco/zugaenge', permission: 'tco.registrierung:mitglied|tco.platz:admin' },
@@ -376,6 +379,8 @@ const mod: WebModule = {
     { path: '/tco/gruppen', component: Gruppen, permission: 'tco.gruppen:display' },
     { path: '/tco/altersklassen', component: Altersklassen, permission: 'tco.altersklassen:display' },
     { path: '/tco/rundschreiben', component: Rundschreiben, permission: 'tco.rundschreiben:display' },
+    { path: '/tco/veroeffentlichen', component: Veroeffentlichen, permission: 'tco.veroeffentlichen:display' },
+    { path: '/tco/veroeffentlichen/:id', component: Veroeffentlichen, permission: 'tco.veroeffentlichen:display' },
     { path: '/tco/halle', component: Hallenabrechnung, permission: 'tco.halle:display' },
     { path: '/tco/hallen-lastschrift', component: HallenLastschrift, permission: 'tco.halle:lastschrift' },
     // bisherige App „Hallenpreise“: jetzt die Sicht „Hallenpreise (Wochenplan)“ von „Produkte und Preise“ – alte Adresse bleibt gültig
@@ -487,6 +492,7 @@ const mod: WebModule = {
     { text: 'Mitglieder', subtitle: 'Stammdaten, Verträge, SEPA, Unterlagen', icon: 'group', path: '/tco/mitglieder', permission: 'tco.mitglieder:display', kpi: kpiMitglieder },
     { text: 'Mitgliedergruppen', subtitle: 'Kategorien, Gruppen und Mannschaften im Baum', icon: 'tree', path: '/tco/gruppen', permission: 'tco.gruppen:display' },
     { text: 'Rundschreiben', subtitle: 'E-Mails an alle Mitglieder oder Gruppen, Versandprotokoll', icon: 'email', path: '/tco/rundschreiben', permission: 'tco.rundschreiben:display' },
+    { text: 'Veröffentlichen', subtitle: 'Beiträge für die Homepage schreiben, Bildrechte prüfen, freigeben', icon: 'paper-plane', path: '/tco/veroeffentlichen', permission: 'tco.veroeffentlichen:display' },
     { text: 'Mitgliedsbeiträge', subtitle: 'Beitragsarten und Beträge je Zeitraum', icon: 'money-bills', path: '/tco/beitraege', permission: 'tco.beitraege:display' },
     { text: 'Mitglieder-Analyse', subtitle: 'Altersstruktur, Ein-/Austritte, Beiträge, Varianten', icon: 'pie-chart', path: '/tco/analyse', permission: 'tco.analyse:display' },
     { text: 'Datenauskunft', subtitle: 'Auskunft über gespeicherte Daten (Art. 15 DSGVO), Löschfristen ausgetretener Mitglieder', icon: 'shield', path: '/tco/datenauskunft', permission: 'tco.datenauskunft:display' },

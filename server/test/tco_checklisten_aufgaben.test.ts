@@ -256,3 +256,35 @@ test('Job ist angemeldet und im Arbeitsvorrat abgesichert', async () => {
   assert.ok(j);
   assert.equal(j!.recht, 'tco.checklisten:edit');
 });
+
+test('Ressort an der Checkliste (Issue 687): Aufgaben ohne Verantwortlichen gehen an das Ressort, bei Abwesenheit an die Vertretung', async () => {
+  const [{ id: rid }] = await sql`update tco.vs_ressorts set adrnr = 'CLA-2', vertretung_adrnr = 'CLA-1' where name = 'Sport' returning id`;
+  const c = ok(await call('POST', `${M}/checklisten`, { titel: 'Pflichttermine Sport' })).id;
+  const p1 = ok(await call('POST', `${M}/checklisten/${c}/schritte`, { titel: 'Mannschaften melden' })).id;
+  const p2 = ok(await call('POST', `${M}/checklisten/${c}/schritte`, { titel: 'Hallenzeiten beantragen' })).id;
+  ok(await call('PUT', `${M}/checklisten/${c}/einstellungen`, { aufgaben_tage: null, jaehrlich: null, ressort_id: rid }));
+  const d = ok(await call('GET', `${M}/checklisten`));
+  assert.ok(d.ressorts.some((r: any) => r.id === rid && r.name === 'Sport'));
+  assert.deepEqual([d.checklisten.find((x: any) => x.id === c).ressort_id, d.checklisten.find((x: any) => x.id === c).ressort], [rid, 'Sport']);
+  // ohne Angabe bleibt das Ressort, unbekanntes Ressort wird abgelehnt
+  ok(await call('PUT', `${M}/checklisten/${c}/einstellungen`, { aufgaben_tage: 7, jaehrlich: null }));
+  assert.equal((await sql`select ressort_id from tco.cl_checklisten where id = ${c}`)[0].ressort_id, rid);
+  assert.equal((await call('PUT', `${M}/checklisten/${c}/einstellungen`, { aufgaben_tage: 7, jaehrlich: null, ressort_id: 99999 })).status, 400);
+
+  const r1 = ok(await call('POST', `${M}/vorstand/aufgaben/aus-checkliste`, { punkt_id: p1, ziel: addTage(H, 20) }));
+  const [s1] = await sql`select adrnr from tco.vs_schritte where thema_id = ${r1.thema_id} and cl_schritt_id = ${p1}`;
+  assert.equal(s1.adrnr, 'CLA-2');
+  assert.equal((await sql`select ressort_id from tco.vs_themen where id = ${r1.thema_id}`)[0].ressort_id, rid);
+
+  // zuständige Person abwesend: die Vertretung übernimmt
+  await sql`update tco.vs_ressorts set abwesend_von = ${addTage(H, -1)}, abwesend_bis = ${addTage(H, 5)} where id = ${rid}`;
+  const r2 = ok(await call('POST', `${M}/vorstand/aufgaben/aus-checkliste`, { punkt_id: p2, ziel: addTage(H, 20) }));
+  const [s2] = await sql`select adrnr from tco.vs_schritte where thema_id = ${r2.thema_id} and cl_schritt_id = ${p2}`;
+  assert.equal(s2.adrnr, 'CLA-1');
+
+  // Kopie behält das Ressort; Ressort weg = Checkliste ohne Ressort
+  const k = ok(await call('POST', `${M}/checklisten/${c}/kopieren`, { titel: 'Pflichttermine Sport 2' })).id;
+  assert.equal((await sql`select ressort_id from tco.cl_checklisten where id = ${k}`)[0].ressort_id, rid);
+  ok(await call('PUT', `${M}/checklisten/${c}/einstellungen`, { aufgaben_tage: null, jaehrlich: null, ressort_id: null }));
+  assert.equal((await sql`select ressort_id from tco.cl_checklisten where id = ${c}`)[0].ressort_id, null);
+});

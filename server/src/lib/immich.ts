@@ -7,6 +7,7 @@
  *               { id, status: created | duplicate } – ein Duplikat liefert die Kennung des vorhandenen Bildes
  *   Album       GET /api/albums, POST /api/albums { albumName }, PUT /api/albums/:id/assets { ids }
  *   Original    GET /api/assets/:id/original
+ *   Vorschau    GET /api/assets/:id/thumbnail?size=preview (verkleinert), Angaben GET /api/assets/:id
  *
  * Die Adresse ist die der Immich-Oberfläche (z. B. http://immich-server:2283 oder https://fotos.example.org), ohne /api.
  */
@@ -82,6 +83,18 @@ export class Immich {
   /** Bilder ins Album legen (schon enthaltene meldet Immich je Bild, das ist kein Fehler) */
   async insAlbum(albumId: string, ids: string[]): Promise<void> {
     await this.post(`/albums/${encodeURIComponent(albumId)}/assets`, { ids }, 'PUT');
+  }
+
+  /** Angaben zu einem Bild: Dateiname und Art (IMAGE, VIDEO …) */
+  async info(id: string): Promise<{ dateiname: string; art: string }> {
+    const a = await this.json<{ originalFileName?: string; type?: string }>(`/assets/${encodeURIComponent(id)}`);
+    return { dateiname: a.originalFileName ?? '', art: a.type ?? '' };
+  }
+
+  /** verkleinerte Fassung eines Bildes (Immich-Vorschau, JPEG oder WebP, ohne Kamera- und Ortsdaten) */
+  async vorschau(id: string): Promise<{ inhalt: Buffer; mime: string }> {
+    const res = await this.ruf(`/assets/${encodeURIComponent(id)}/thumbnail?size=preview`, { headers: { Accept: 'image/*' } });
+    return { inhalt: Buffer.from(await res.arrayBuffer()), mime: (res.headers.get('content-type') ?? '').split(';')[0].trim() };
   }
 
   /** Originaldatei eines Bildes */

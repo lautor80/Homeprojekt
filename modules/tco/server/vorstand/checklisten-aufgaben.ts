@@ -52,9 +52,10 @@ async function checklistenThema(tx: Db, o: { checkliste: { id: number; titel: st
   }
   const bis = o.bis >= heute ? o.bis : heute;
   const [n] = await tx`
-    insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, nur_checkliste, checkliste_id, cl_bezug_id, erstellt_von, geaendert_von)
+    insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, nur_checkliste, checkliste_id, cl_bezug_id, erstellt_von, geaendert_von, ressort_id)
     values (${o.titel.slice(0, 200)}, ${`Aus der Checkliste „${o.checkliste.titel}“${o.bezug ? ` für „${o.bezug.titel}“ am ${dat(o.bezug.termin)}` : ''}.`}, 2,
-            ${wer.userId ? wer.name : (leer(o.checkliste.verantwortlich) ?? 'Vorstand')}, ${wer.userId}, ${heute}, ${bis}, true, ${o.checkliste.id}, ${o.bezug?.id ?? null}, ${wer.name}, ${wer.name})
+            ${wer.userId ? wer.name : (leer(o.checkliste.verantwortlich) ?? 'Vorstand')}, ${wer.userId}, ${heute}, ${bis}, true, ${o.checkliste.id}, ${o.bezug?.id ?? null}, ${wer.name}, ${wer.name},
+            (select ressort_id from tco.cl_checklisten where id = ${o.checkliste.id}))
     returning id`;
   const id = Number(n.id);
   // Dokumente und Links der ganzen Checkliste stehen am Thema

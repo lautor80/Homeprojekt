@@ -19,6 +19,7 @@ import type { Db } from '../verein.js';
 import { mobilnummer, whatsappLink } from '../kommunikation.js';
 import { cfgLesen, vorstandLesen } from './logik.js';
 import { sitzungNr } from './regeln.js';
+import { vertretungAktiv } from './ressort-regeln.js';
 import { systemEintrag, type Wer } from './anmerkungen.js';
 import {
   aenderungText, ART_TEXT, aufgabeLink, istOffen, linkBis, neuerToken, personZumNamen, SCHRITTE_MAX, schrittFrist, statusErlaubt, STATUS_TEXT,
@@ -264,7 +265,7 @@ export interface Zugriff { name: string; userId: string | null; alle: boolean }
 
 /** Thema für Änderungen an seinen Schritten: Einreicher oder Pflege; abgeschlossene Themen nur nach Wiederöffnen */
 export async function themaFuerSchritte(tx: Db, themaId: number, z: Zugriff, o: { auchAbgeschlossen?: boolean } = {}) {
-  const [t] = await tx`select id, titel, einreicher, einreicher_user, bis::text as bis, abgeschlossen_am from tco.vs_themen where id = ${themaId} for update`;
+  const [t] = await tx`select id, titel, einreicher, einreicher_user, bis::text as bis, abgeschlossen_am, ressort_id from tco.vs_themen where id = ${themaId} for update`;
   if (!t) throw new BusinessError('Das Thema gibt es nicht (mehr).', 404);
   if (!z.alle && (!z.userId || t.einreicher_user !== z.userId)) throw new BusinessError('Schritte verwaltet der Einreicher des Themas oder wer Vorstandssitzungen pflegt.', 403);
   if (t.abgeschlossen_am && !o.auchAbgeschlossen) throw new BusinessError('Das Thema ist abgeschlossen – erst wieder parken.');
@@ -455,7 +456,7 @@ export interface VorlageOptionen {
  */
 export async function vorlageUebernehmen(tx: Db, themaId: number, checklisteId: number, ziel: string | null, z: Zugriff, heute: string, o: VorlageOptionen = {}): Promise<number[]> {
   const t = await themaFuerSchritte(tx, themaId, z);
-  const [c] = await tx`select id, titel, verantwortlich, jaehrlich from tco.cl_checklisten where id = ${checklisteId}`;
+  const [c] = await tx`select id, titel, verantwortlich, jaehrlich, ressort_id from tco.cl_checklisten where id = ${checklisteId}`;
   if (!c) throw new BusinessError('Die Checkliste gibt es nicht (mehr).', 404);
   let punkt: string | null = null;
   if (o.punkt_id) {
@@ -490,11 +491,13 @@ export async function vorlageUebernehmen(tx: Db, themaId: number, checklisteId: 
   const p = await personenLesen(tx);
   const alle = [...p.vorstand, ...p.helfer];
   const einreicher = personZumNamen(t.einreicher as string, alle);
+  // Ressort der Checkliste (sonst des Themas): wer dafür handelt, übernimmt Punkte ohne eigene verantwortliche Person
+  const ressortPerson = await ressortHandelt(tx, (c.ressort_id ?? t.ressort_id) as number | null, heute, alle);
   const zieldatum = ziel && /^\d{4}-\d{2}-\d{2}$/.test(ziel) ? ziel : (t.bis as string);
   const ids: number[] = [];
   for (const s of schritte) {
     const name = (s.verantwortlich as string | null) ?? (c.verantwortlich as string | null);
-    const person = personZumNamen(name, alle) ?? (name ? null : einreicher);
+    const person = personZumNamen(name, alle) ?? (name ? null : ressortPerson ?? einreicher);
     const id = await schrittAnlegen(tx, themaId, {
       titel: s.titel as string, beschreibung: (s.beschreibung as string) ?? null,
       faellig: faelligAm({ tage_vor: s.tage_vor == null ? null : Number(s.tage_vor), faellig: (s.faellig as string) ?? null }, zieldatum, !!c.jaehrlich),
@@ -507,6 +510,16 @@ export async function vorlageUebernehmen(tx: Db, themaId: number, checklisteId: 
     await systemEintrag(tx, themaId, `${ids.length} Schritt${ids.length === 1 ? '' : 'e'} aus der Checkliste „${c.titel}“${punkt ? `, Punkt „${punkt}“,` : ''} übernommen (Zieldatum ${dat(zieldatum)})`, z);
   }
   return ids;
+}
+
+/** Person, die zum Stichtag für ein Ressort handelt (zuständig, bei aktiver Vertretung die Vertretung) – nur wenn sie wählbar ist */
+async function ressortHandelt(tx: Db, ressortId: number | null, stichtag: string, personen: Person[]): Promise<Person | null> {
+  if (!ressortId) return null;
+  const [r] = await tx`select adrnr, vertretung_adrnr, abwesend_von::text as abwesend_von, abwesend_bis::text as abwesend_bis
+                         from tco.vs_ressorts where id = ${ressortId} and aktiv`;
+  if (!r) return null;
+  const adrnr = vertretungAktiv(r as never, stichtag) ? r.vertretung_adrnr as string : r.adrnr as string | null;
+  return personen.find((p) => p.adrnr === adrnr) ?? null;
 }
 
 /**

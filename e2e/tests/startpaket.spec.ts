@@ -62,7 +62,14 @@ test('jeder Reiter der Schnittstellen lädt nach und geht ohne Fehler auf', asyn
   const namen = await page.locator('ui5-tab').evaluateAll((t) => t.map((x) => x.getAttribute('text') ?? ''));
   expect(namen.length, 'Reiter').toBeGreaterThan(1);
   for (const name of namen) {
-    await page.getByRole('tab', { name, exact: true }).first().click();
+    // passen nicht alle Reiter in die Zeile, stehen die übrigen im Menü „Weitere“
+    const reiter = page.getByRole('tab', { name, exact: true }).first();
+    if (await reiter.isVisible()) await reiter.click();
+    else {
+      await page.locator('ui5-tabcontainer .ui5-tc__overflow--end').first().click();
+      await page.locator('.ui5-tab-overflow-itemContent-wrapper').filter({ has: page.getByText(name, { exact: true }) }).first().click();
+    }
+    await expect(page.locator('ui5-tab[selected]')).toHaveAttribute('text', name);
     await fertig(page, `Reiter „${name}“`, fehler);
   }
   expect(fehler).toEqual([]);

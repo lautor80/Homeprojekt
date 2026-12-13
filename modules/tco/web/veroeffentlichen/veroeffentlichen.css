@@ -1,0 +1,58 @@
+/* Veröffentlichen: Kacheln als Filter, Beitrag in zwei Spalten (Pflege links, Vorschau rechts), Bilder mit Bildrechten */
+.pub-kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.5rem; margin-bottom: 0.75rem; }
+.pub-kachel { display: flex; flex-direction: column; align-items: flex-start; gap: 0.125rem; padding: 0.5rem 0.75rem; min-height: 2.75rem; cursor: pointer; text-align: start;
+  font: inherit; color: var(--sapTextColor); background: var(--sapGroup_ContentBackground, #fff); border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: 0.5rem; }
+.pub-kachel:hover { background: var(--sapList_Hover_Background, #f5f6f7); }
+.pub-kachel:focus-visible { outline: 2px solid var(--sapContent_FocusColor, #0064d9); outline-offset: 1px; }
+.pub-kachel--an { border-color: var(--sapSelectedColor, #0064d9); box-shadow: inset 0 0 0 1px var(--sapSelectedColor, #0064d9); }
+.pub-kachel__zahl { font-size: 1.375rem; font-weight: bold; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.pub-kachel__zahl--critical { color: var(--sapCriticalTextColor, #b44f00); }
+.pub-kachel__zahl--negative { color: var(--sapNegativeTextColor, #aa0808); }
+.pub-kachel__zahl--positive { color: var(--sapPositiveTextColor, #256f3a); }
+.pub-kachel__zahl--information { color: var(--sapInformativeTextColor, #0064d9); }
+.pub-kachel__text { font-size: 0.8125rem; color: var(--sapContent_LabelColor, #556b82); }
+
+.pub-kanal { display: inline-flex; align-items: center; justify-content: center; min-width: 1.375rem; height: 1.375rem; padding: 0 0.125rem; border-radius: 0.3125rem;
+  color: #fff; font-size: 0.6875rem; font-weight: bold; line-height: 1; }
+.pub-kanal--wordpress { background: #21759b; }
+.pub-kanal--facebook { background: #1877f2; }
+.pub-kanal--instagram { background: #c13584; }
+.pub-kanal--aus { opacity: 0.35; }
+
+.pub-spalten { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 1rem; align-items: start; }
+.pub-spalten__rechts { position: sticky; top: 0.5rem; }
+@media (max-width: 1100px) {
+  .pub-spalten { grid-template-columns: minmax(0, 1fr); }
+  .pub-spalten__rechts { position: static; }
+}
+
+.pub-bild { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0.75rem; padding: 0.75rem 0; border-bottom: 1px solid var(--sapList_BorderColor, #e5e5e5); }
+.pub-bild:first-of-type { padding-top: 0; }
+.pub-bild__bild { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 0.5rem; border: 1px solid var(--sapList_BorderColor, #e5e5e5); background: var(--sapShell_Background, #eef0f2); }
+.pub-bild__daten { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.pub-person { gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--sapList_BorderColor, #e5e5e5); }
+@media (max-width: 600px) {
+  .pub-bild { grid-template-columns: minmax(0, 1fr); }
+  .pub-bild__bild { aspect-ratio: 16 / 9; }
+}
+/* Kamera-Knopf nur auf Geräten mit Fingerbedienung (dort öffnet er direkt die Kamera) */
+.pub-nur-handy { display: none; }
+@media (pointer: coarse) { .pub-nur-handy { display: inline-block; } }
+
+.pub-kanalblock { border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: 0.5rem; padding: 0.25rem 0.75rem 0.5rem; margin-bottom: 0.5rem; }
+.pub-kanalblock--aus { padding-bottom: 0.25rem; }
+
+.pub-stand { margin-top: 0.75rem; }
+.pub-stand__zeile { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; padding: 0.5rem 0; border-top: 1px solid var(--sapList_BorderColor, #e5e5e5); }
+.pub-stand__fehler { display: block; color: var(--sapNegativeTextColor, #aa0808); font-size: 0.8125rem; }
+@media (max-width: 600px) { .pub-stand__zeile { grid-template-columns: minmax(0, 1fr); } }
+
+/* Vorschau: so ähnlich wie der Beitrag auf der Homepage (Vereinsorange im Kopf) */
+.pub-vorschau { border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: 0.5rem; overflow: hidden; background: var(--sapGroup_ContentBackground, #fff); }
+.pub-vorschau__kopf { padding: 0.5rem 0.75rem; font-weight: bold; color: #b9561a; border-bottom: 3px solid #e8781f; }
+.pub-vorschau__bild { display: block; width: 100%; max-height: 16rem; object-fit: cover; }
+.pub-vorschau__bild--weiter { margin-top: 0.5rem; border-radius: 0.25rem; max-height: none; }
+.pub-vorschau__text { padding: 0.75rem; overflow-wrap: anywhere; }
+.pub-vorschau__text h3 { margin: 0 0 0.5rem; font-size: 1.125rem; }
+.pub-vorschau__text p { margin: 0 0 0.75rem; line-height: 1.5; }
+.pub-vorschau__text ul, .pub-vorschau__text ol { margin: 0 0 0.75rem; padding-inline-start: 1.5rem; }
