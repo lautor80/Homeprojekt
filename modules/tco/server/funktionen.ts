@@ -143,6 +143,11 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
       'POST /halle/sammel/dokid', 'POST /halle/sammel/verwerfen', 'POST /halle/sammel', 'GET /halle/sammel/spieltage', 'POST /halle/sammel/spieltag'],
   },
   {
+    id: 'tco.halle.winterkontrolle', app: 'Hallenabrechnung', text: 'Kontrolle Winterhallenrunde',
+    beschreibung: 'Alle eingesetzten Spieler der Winterhallenrunde je Spieler und je Spieltag: abgerechnet (mit Rechnung und Zahler), offen oder ausgelassen – zum Drucken und als Excel.',
+    routen: ['GET /halle/winterkontrolle'],
+  },
+  {
     id: 'tco.halle.versand', app: 'Hallenabrechnung', text: 'Rechnungen drucken und versenden',
     beschreibung: 'Hallenrechnungen drucken und versenden – in Paperless, per E-Mail und per WhatsApp, einzeln und gesammelt.',
     permissions: ['tco.halle:versand'],

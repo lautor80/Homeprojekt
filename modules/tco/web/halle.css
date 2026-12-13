@@ -168,3 +168,29 @@
 
 /* Telefon: Die umbrechende Filterleiste ist dort sehr hoch – haftend ließe sie der Tabelle darunter kaum Platz */
 @media (max-width: 700px) { .portal-az__leiste { position: static; } }
+
+/* Kontrolle Winterhallenrunde: erst je Spieler, darunter je Spieltag mit Status */
+.portal-wk { display: flex; flex-direction: column; gap: 0.75rem; }
+.portal-wk__leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.portal-wk__kpis { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.portal-wk__kpi { border: 1px solid var(--sapList_BorderColor); border-radius: 0.625rem; padding: 0.375rem 0.75rem; min-width: 8rem; }
+.portal-wk__kpi b { display: block; font-size: 1.25rem; }
+.portal-wk__kpi span { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); }
+.portal-wk__titel { margin: 0.5rem 0 0; font-size: var(--sapFontHeader5Size, 1rem); }
+.portal-wk__scroll { overflow-x: auto; }
+.portal-wk__tab { border-collapse: collapse; width: 100%; font-size: var(--sapFontSize); }
+.portal-wk__tab th, .portal-wk__tab td { border-bottom: 1px solid var(--sapList_BorderColor); padding: 0.375rem 0.5rem; text-align: left; vertical-align: top; white-space: nowrap; }
+.portal-wk__tab th { background: var(--sapList_HeaderBackground); color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); position: sticky; top: 0; }
+.portal-wk__tab .r { text-align: right; }
+.portal-wk__tab .c { text-align: center; }
+.portal-wk__grp td { background: var(--sapList_HeaderBackground); font-weight: bold; }
+.portal-wk__summe td { font-weight: bold; border-top: 2px solid var(--sapTextColor); border-bottom: 0; }
+.portal-wk__gast { margin-left: 0.375rem; border: 1px solid currentColor; border-radius: 0.375rem; padding: 0 0.375rem; font-size: var(--sapFontSmallSize); color: var(--sapIndicationColor_7, #a100c2); }
+.portal-wk__st { display: inline-block; border-radius: 0.375rem; padding: 0 0.5rem; font-size: var(--sapFontSmallSize); font-weight: bold; }
+.portal-wk__st--ok { background: var(--sapSuccessBackground); color: var(--sapPositiveTextColor); }
+.portal-wk__st--be { background: var(--sapInformationBackground); color: var(--sapInformativeTextColor); }
+.portal-wk__st--of { background: var(--sapWarningBackground); color: var(--sapCriticalTextColor); }
+.portal-wk__st--au { background: var(--sapNeutralBackground); color: var(--sapNeutralTextColor); }
+.portal-wk__link { color: var(--sapLinkColor); cursor: pointer; }
+.portal-wk__link:hover { text-decoration: underline; }
+.portal-wk__tab td.portal-wk__rg { white-space: normal; min-width: 12rem; }

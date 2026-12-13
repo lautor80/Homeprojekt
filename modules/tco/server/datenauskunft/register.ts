@@ -173,6 +173,15 @@ export const QUELLEN: Quelle[] = [
     felder: [{ spalte: 'grund', titel: 'Grund' }, { spalte: 'gesperrt_am', titel: 'Gesperrt am', art: 'zeitpunkt' }, { spalte: 'gesperrt_von', titel: 'Gesperrt von' }],
   },
   {
+    id: 'sb_verrechnung', gruppe: G.rechnung, titel: 'Winterhallenrunde: abgerechnete Einsätze', tabelle: 'tco.sb_verrechnung', bezug: 'adrnr', art: 'adrnr',
+    hinweis: 'Auf welcher Rechnung der Einsatz an einem Spieltag abgerechnet wurde (Kontrolle Winterhallenrunde).',
+    felder: [{ spalte: 'spieler', titel: 'Spieler' }, { spalte: 'rgnr_txt', titel: 'Rechnung' }, { spalte: 'betrag', titel: 'Betrag', art: 'betrag' }, { spalte: 'angelegt_am', titel: 'Abgerechnet am', art: 'zeitpunkt' }],
+  },
+  {
+    id: 'sb_verrechnung_zahler', gruppe: G.rechnung, titel: 'Winterhallenrunde: Einsätze anderer, die diese Person als Hauptzahler zahlt', tabelle: 'tco.sb_verrechnung', bezug: 'zahler_adrnr', art: 'adrnr',
+    felder: [{ spalte: 'spieler', titel: 'Spieler' }, { spalte: 'rgnr_txt', titel: 'Rechnung' }, { spalte: 'betrag', titel: 'Betrag', art: 'betrag' }, { spalte: 'angelegt_am', titel: 'Abgerechnet am', art: 'zeitpunkt' }],
+  },
+  {
     id: 'halle_zahlart', gruppe: G.bank, titel: 'Zahlart der Hallenrechnungen (Mandat)', tabelle: 'tco.halle_zahlart', bezug: 'adrnr', art: 'adrnr',
     felder: [
       { spalte: 'zahlart', titel: 'Zahlart' }, { spalte: 'kontoinhaber', titel: 'Kontoinhaber', art: 'inhaber' }, { spalte: 'iban', titel: 'IBAN', art: 'iban' },
