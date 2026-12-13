@@ -119,7 +119,8 @@ export function Spielbericht() {
   const st = r.spieltag;
   const w = berichtWerten(d, { a: r.heim.nr, b: r.gast.nr });
   // Auswärtsspiel: der Bericht kommt aus nuLiga (Gastgeber) und wird hier nur angezeigt
-  const auswaerts = !!r.auswaerts;
+  // Heimspiel, das schon aus nuLiga übernommen wurde: ebenfalls nur Anzeige
+  const auswaerts = !!r.auswaerts || r.quelle === 'nuliga';
   const edit = r.darf && !auswaerts;
   const eingereicht = r.status !== 'entwurf';
   const gesperrt = !edit || eingereicht || busy;
@@ -219,7 +220,9 @@ export function Spielbericht() {
       {auswaerts && (
         <MessageStrip design={r.quelle === 'nuliga' ? (r.nuliga?.hinweis ? 'Critical' : 'Information') : 'Critical'} hideCloseButton style={{ marginBottom: '0.75rem' }}>
           <div>
-            <b>Auswärtsspiel:</b> Den Spielbericht trägt der Gastgeber in nuLiga ein – hier wird er nur angezeigt und für die Hallenabrechnung genutzt.{' '}
+            {r.auswaerts
+              ? <><b>Auswärtsspiel:</b> Den Spielbericht trägt der Gastgeber in nuLiga ein – hier wird er nur angezeigt und für die Hallenabrechnung genutzt.{' '}</>
+              : <><b>Aus nuLiga:</b> Dieser Spielbericht wurde direkt in nuLiga erfasst – hier wird er nur angezeigt und für die Hallenabrechnung genutzt.{' '}</>}
             {r.quelle === 'nuliga' && r.nuliga?.am
               ? <>Aus nuLiga übernommen am {zeitpunkt(r.nuliga.am)}{r.nuliga.von ? ` (${r.nuliga.von})` : ''}; Korrekturen holt der nächtliche Abgleich zwei Wochen lang nach.</>
               : <>Noch nicht aus nuLiga übernommen – der nächtliche Abgleich holt ihn, sobald der Gastgeber das Ergebnis eingetragen hat.</>}
@@ -301,6 +304,13 @@ export function Spielbericht() {
             <FotoUebernehmen id={String(id)} daten={d} ki={!!r.ki} gesperrt={gesperrt}
                              onUebernehmen={(n) => { setD(n); setDirty(true); }} />
           </div>
+          {edit && r.status === 'entwurf' && !w.fertig && (
+            <div>
+              <div className="portal-spb__label">Schon in nuLiga erfasst?</div>
+              <Button icon="download-from-cloud" disabled={busy || dirty} onClick={nuligaLaden}
+                      tooltip="Steht der Spielbericht schon in nuLiga (z. B. vom SG-Partner eingetragen), wird er von dort schreibgeschützt übernommen">Aus nuLiga laden</Button>
+            </div>
+          )}
           <div>
             <div className="portal-spb__label">Nach nuLiga übertragen</div>
             <NuligaUebertragung id={String(id)} bereit={r.gespeichert && !dirty}

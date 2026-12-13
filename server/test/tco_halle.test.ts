@@ -715,6 +715,34 @@ test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Ma
   assert.equal((await sql`select count(*)::int as n from tco.rgpos`)[0].n, vorher);
 });
 
+test('Hallenabrechnung aus Spielbericht: nur eigene Spieler (Gegner aus seiner Meldeliste nie), keine Jugend', async () => {
+  // Auswärtsspiel der SG (wie 12.12.2026): Gegner versehentlich auch auf unserer Seite eingetragen
+  const sp = (rang: number, name: string, id_nr: string | null) => ({ rang, name, id_nr });
+  const U1 = sp(1, 'Benjamin Hartl', '28877001'), U2 = sp(2, 'Lennox Lerch', null), G1 = sp(1, 'Jan Kolsch', '55001'), G2 = sp(2, 'Tim Zenz', '55002');
+  const m = (a: unknown[], b: unknown[]) => ({ a, b, saetze: [[6, 2], [6, 3], [null, null]], wertung: 'gespielt', sieger: null });
+  const daten = { format: '4er', osr: '', zuschauer: null, beginn: '', ende: '', bemerkungen: '',
+    einzel: [m([G1], [U1]), m([G2], [U2]), m([G1], [G1]), m([G2], [G2])], doppel: [m([G1, G2], [U1, U2]), m([G1, G2], [G1, G2])] };
+  const [a] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
+    ('Winter 2026/27', '2026-12-12', 'Herren Verbandsliga VL', 'TZ DJK Sulzbachtal 1', 'SG Altenk./Oberthal 2') returning id`;
+  const [j] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
+    ('Winter 2026/27', '2026-11-22', 'Junioren U15 Bezirksliga', 'TC Oberthal 1', 'TV Jugenddorf 1') returning id`;
+  await sql`insert into tco.sb_berichte (spieltag_id, daten) values (${a.id}, ${sql.json(daten as never)}), (${j.id}, ${sql.json(daten as never)})`;
+  const [lg] = await sql`insert into tco.sb_meldelisten (saison, verein, konkurrenz) values ('Winter 2026/27', 'TZ DJK Sulzbachtal', 'Herren') returning id`;
+  await sql`insert into tco.sb_meldespieler (liste_id, rang, nachname, vorname, id_nr) values (${lg.id}, 1, 'Kolsch', 'Jan', '55001'), (${lg.id}, 2, 'Zenz', 'Tim', null)`;
+
+  let r = await call('GET', `${H}/sammel/spieltage`);
+  assert.ok(!r.body.some((x: any) => x.id === j.id), 'Jugend wird nicht angeboten');
+  const t = r.body.find((x: any) => x.id === a.id);
+  assert.deepEqual([t.eigene, t.spieler], [['SG Altenk./Oberthal 2'], 2]);
+  r = await call('POST', `${H}/sammel/spieltag`, { id: a.id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.treffer.map((x: any) => x.zeile.replace(/ \(.*/, '')), ['Benjamin Hartl', 'Lennox Lerch']);
+  assert.deepEqual(r.body.ausgelassen, ['Jan Kolsch', 'Tim Zenz']);
+  r = await call('POST', `${H}/sammel/spieltag`, { id: j.id });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message ?? JSON.stringify(r.body), /Jugendmannschaften/);
+});
+
 test('Sammelrechnung: bestehende Rechnungen je Person, gezielt anhängen, Splitbuchung', async () => {
   // Groß hat aus dem vorigen Test eine offene Rechnung (In Bearbeitung)
   let r = await call('POST', `${H}/sammel/rechnungen`, { keys: ['M:0000000701', 'M:0000000703', 'M:9999999999'] });

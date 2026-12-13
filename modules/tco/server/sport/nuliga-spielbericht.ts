@@ -7,8 +7,8 @@
  *
  * Aufbau der Seite: Überschrift „<Liga> <Heim> : <Gast> - 7:7, Termin: Sa. 07.11.2026 17:00“, darunter je eine Tabelle
  * „Einzel“ und „Doppel“ mit den Zeilen
- *   Nr. | Name, Vorname (Rang, LK) | Nr. | Name, Vorname (Rang, LK) | 1.Satz | 2.Satz | 3.Satz | Matches | Sätze | Games
- * (im Doppel stehen die beiden Partner in einer Zelle untereinander). Gelesen wird über die Form der Zeile – die letzten
+ *   Nr. | Name, Vorname (Rang, LK) | … | Nr. | Name, Vorname (Rang, LK) | … | 1.Satz | 2.Satz | 3.Satz | Matches | Sätze | Games
+ * (im Doppel: Positionen „1<br>4“ | Doppel-Nr. | beide Partner untereinander – je Seite). Gelesen wird über die Form der Zeile – die letzten
  * drei Zellen sind Matches/Sätze/Games, die drei davor die Sätze, davor die Spieler –, nicht über feste Spaltennummern.
  *
  * Zuordnung der Spieler: über den Rang der Meldeliste, am Nachnamen gegengeprüft; sonst über den Namen. Wer in der
@@ -100,9 +100,10 @@ export function spielberichtLesen(html: string): NuBericht | null {
     if (zellen.length < 8 || zellen.every((c) => c.kopf)) continue;
     const ende = zellen.slice(-3), saetzeZ = zellen.slice(-6, -3), vorn = zellen.slice(0, -6);
     if (!ende.every((c) => c.text === '' || paar(c.text))) continue;
-    // Spielerzellen: bei „Nr. | Spieler | Nr. | Spieler“ die zweite und vierte, sonst die ersten beiden Zellen mit Text
-    const mitText = vorn.filter((c) => !/^\d{0,2}\.?$/.test(c.text));
-    const [zh, zg] = vorn.length === 4 ? [vorn[1], vorn[3]] : vorn.length === 2 ? [vorn[0], vorn[1]] : [mitText[0], mitText[1]];
+    // Spielerzellen: die ersten beiden Zellen mit Namen (Buchstaben). Daneben stehen je nach Zeile laufende Nr. und
+    // Positionsnummern – im Doppel „1<br>4“ (zwei Zahlen), deshalb zählt nur, wo Buchstaben stehen
+    const namen = vorn.filter((c) => /[a-zäöüß]{2}/i.test(c.text));
+    const [zh, zg] = namen;
     const heim = zh ? spielerAusZelle(zh.html) : [], gast = zg ? spielerAusZelle(zg.html) : [];
     if (!heim.length && !gast.length) continue;   // Summenzeile
     const m: NuBerichtMatch = {

@@ -30,6 +30,14 @@ export function istWinterhallenrunde(datum: string): boolean {
 const klein = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 
 /**
+ * Jugendmannschaft (wird nie abgerechnet – für Mitglieder immer kostenlos): Junioren/Juniorinnen, Jugend, Knaben/Mädchen,
+ * Altersklassen U8–U21 („Ju U15“, „U12 Mixed“), Midcourt, Klein- und Großfeld
+ */
+export function istJugend(liga: string): boolean {
+  return /\b(ju|jun|junioren|juniorinnen|jugend|knaben|m(ä|ae)d(chen)?|bambini|midcourt|kleinfeld|gro(ß|ss)feld)\b|\bu\s?([89]|1\d|2[01])\b/i.test(liga);
+}
+
+/**
  * Ist die Mannschaft eine eigene? Gleicher Verein wie der eigene („TC Oberthal 2“) oder eine Spielgemeinschaft („SG …“),
  * in deren Namen der Ort des eigenen Vereins vorkommt („SG Altenkessel/Oberthal 1“).
  */
@@ -41,6 +49,13 @@ export function istEigeneMannschaft(team: string, eigenerVerein: string | null):
   return /^(sg|spg|spielgemeinschaft)\b/.test(v) && !!ort && v.split(/[\s/,-]+/).includes(ort);
 }
 
+/** Spieler der Gegnerseite, die nicht zu uns gehören: Schlüssel wie `spielerKey` (ID-Nr. und Name) */
+export function gegnerSchluessel(gegner: { id_nr: string | null; vorname: string; nachname: string }[], eigene: { id_nr: string | null; vorname: string; nachname: string }[]): Set<string> {
+  const k = (p: { id_nr: string | null; vorname: string; nachname: string }) => [p.id_nr?.trim() ? `id:${p.id_nr.trim()}` : '', `n:${klein(`${p.vorname} ${p.nachname}`)}`].filter(Boolean);
+  const unsere = new Set(eigene.flatMap(k));
+  return new Set(gegner.flatMap(k).filter((x) => !unsere.has(x)));
+}
+
 /** Seiten (a = Heim, b = Gast), deren Einsätze zählen – beide bei einem Vereinsduell */
 export function eigeneSeiten(heim: string, gast: string, eigenerVerein: string | null): ('a' | 'b')[] {
   return [istEigeneMannschaft(heim, eigenerVerein) && 'a', istEigeneMannschaft(gast, eigenerVerein) && 'b'].filter((x): x is 'a' | 'b' => !!x);
@@ -48,10 +63,14 @@ export function eigeneSeiten(heim: string, gast: string, eigenerVerein: string |
 
 export interface Einsatz { key: string; name: string; id_nr: string | null; einzel: number; doppel: number; einsaetze: number }
 
-const spielerKey = (s: SbSpieler) => (s.id_nr?.trim() ? `id:${s.id_nr.trim()}` : `n:${klein(s.name)}`);
+export const spielerKey = (s: SbSpieler) => (s.id_nr?.trim() ? `id:${s.id_nr.trim()}` : `n:${klein(s.name)}`);
 
-/** Einsätze je Spieler der eigenen Seite(n), in der Reihenfolge des ersten Auftretens (Einzel vor Doppel) */
-export function einsaetzeZaehlen(d: SbDaten, seiten: ('a' | 'b')[], art: EinsatzArt = 'beide'): Einsatz[] {
+/**
+ * Einsätze je Spieler der eigenen Seite(n), in der Reihenfolge des ersten Auftretens (Einzel vor Doppel).
+ * `gegner`: Schlüssel der Spieler aus der Meldeliste des Gegners (ohne die eigenen) – sie zählen nie, auch wenn sie
+ * versehentlich auf der eigenen Seite stehen.
+ */
+export function einsaetzeZaehlen(d: SbDaten, seiten: ('a' | 'b')[], art: EinsatzArt = 'beide', gegner: Set<string> = new Set()): Einsatz[] {
   const m = new Map<string, Einsatz>();
   const zaehle = (matches: SbDaten['einzel'], feld: 'einzel' | 'doppel') => {
     for (const match of matches) {
@@ -59,6 +78,7 @@ export function einsaetzeZaehlen(d: SbDaten, seiten: ('a' | 'b')[], art: Einsatz
         for (const s of match[seite] ?? []) {
           if (!s || !s.name?.trim()) continue;
           const k = spielerKey(s);
+          if (gegner.has(k) || gegner.has(`n:${klein(s.name)}`)) continue;
           const e = m.get(k) ?? { key: k, name: s.name.trim(), id_nr: s.id_nr?.trim() || null, einzel: 0, doppel: 0, einsaetze: 0 };
           e[feld]++;
           e.einsaetze++;
