@@ -235,6 +235,7 @@ flowchart LR
 | eingang | 30 |
 | fi | 31 |
 | finanz | 3 |
+| foerderung | 17 |
 | forecast | 1 |
 | gruppen | 13 |
 | gutschein | 14 |
