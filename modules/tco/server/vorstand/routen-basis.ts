@@ -85,6 +85,8 @@ export const themaSchema = z.object({
   titel: z.string().trim().min(1, 'Bitte das Thema benennen.').max(200), beschreibung: text(100_000),
   prioritaet: z.coerce.number().int().min(1).max(3).default(2).transform((p) => p as 1 | 2 | 3), einreicher: text(120),
   von: datum, bis: datum, helfer_info: text(2000), dauer_min: dauer, projekt_id: nr.nullish(),
+  // Zuständigkeiten (Issue 687): Ressort und voraussichtlicher Betrag (fehlt = unverändert, leer = keiner)
+  ressort_id: nr.nullish(), betrag: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(10_000_000).nullish()),
 });
 export const linkSchema = z.object({ url: z.string().trim().min(1, 'Bitte die Adresse angeben.').max(2000), bezeichnung: z.string().max(200).nullish() });
 export const dateienSchema = z.array(z.object({ name: z.string().trim().min(1).max(250), data: z.string() })).min(1, 'Bitte mindestens eine Datei wählen.').max(500);

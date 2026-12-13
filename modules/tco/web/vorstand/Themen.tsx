@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ProjektFeld, projektText } from './ProjektFeld';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem,
-  SuggestionItem, Text, TextArea,
+  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem,
+  Select, SuggestionItem, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
@@ -22,7 +22,10 @@ import { AnmerkungenVerlauf, Fortschritt, SchritteListe } from './ThemaAufgaben'
 import { FormatEditor, FormatText } from './FormatText';
 import { ThemaVerlauf, VerkettenDialog } from './Verlauf';
 import { UmlaufAnsicht, UmlaufStarten } from './Umlauf';
-import { DIALOG_BREITE } from '@core/geraet';
+import { DIALOG_BREITE, useKlein } from '@core/geraet';
+import { zahlLesen } from '@core/zahlen';
+import { betragEntscheidung } from '../../server/vorstand/ressort-regeln';
+import { useRessorts } from './Ressorts';
 
 /**
  * Themenparkplatz der Vorstandssitzungen: Themen sammeln, beschreiben, priorisieren (hoch/mittel/niedrig), mit Anlagen und
@@ -82,6 +85,12 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
             <ObjectStatus state="Information" icon={<Icon name="combine" />} style={{ marginLeft: '0.4rem' }}
                           title={(row.original as Thema).teile.map((x) => x.titel).join(' · ')}>+{(row.original as Thema).teile.length} zusammengeführt</ObjectStatus>
           )}
+          {(row.original as Thema).ressort && (
+            <ObjectStatus state="Indication08" icon={<Icon name="org-chart" />} style={{ marginLeft: '0.4rem' }}
+                          title={`Ressort${(row.original as Thema).ressort!.zustaendig ? ` – zuständig: ${(row.original as Thema).ressort!.zustaendig}` : ''}`}>
+              {(row.original as Thema).ressort!.name}
+            </ObjectStatus>
+          )}
           {(row.original as Thema).projekt && (
             <ObjectStatus state="Indication06" icon={<Icon name="gantt-bars" />} style={{ marginLeft: '0.4rem' }} title="Projekt aus der App Projekte">
               {projektText((row.original as Thema).projekt!)}
@@ -119,7 +128,7 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
 
 // ---------------------------------------------------------------- Dialog: einreichen, ändern, Anlagen, abschließen
 
-type Form = { titel: string; beschreibung: string; prioritaet: 1 | 2 | 3; einreicher: string; von: string; bis: string; helfer_info: string; dauer_min: string; projekt_id: number | null };
+type Form = { titel: string; beschreibung: string; prioritaet: 1 | 2 | 3; einreicher: string; von: string; bis: string; helfer_info: string; dauer_min: string; projekt_id: number | null; ressort_id: number | null; betrag: string };
 type Neu = { dateien: { name: string; data: string; groesse: number }[]; links: { url: string; bezeichnung: string }[] };
 
 export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
@@ -132,7 +141,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [f, setF] = useState<Form | null>(id ? null : ((): Form => {
     const h = new Date();
     const bis = new Date(h); bis.setMonth(bis.getMonth() + 3);
-    return { titel: '', beschreibung: '', prioritaet: 2, einreicher: daten.ich, von: tagIsoLokal(h), bis: tagIsoLokal(bis), helfer_info: '', dauer_min: '', projekt_id: null };
+    return { titel: '', beschreibung: '', prioritaet: 2, einreicher: daten.ich, von: tagIsoLokal(h), bis: tagIsoLokal(bis), helfer_info: '', dauer_min: '', projekt_id: null, ressort_id: null, betrag: '' };
   })());
   const [neu, setNeu] = useState<Neu>({ dateien: [], links: [] });
   const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
@@ -145,6 +154,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [zusammen, setZusammen] = useState(false);
   /** Kurzinfo für Helfer: selten gebraucht – per Knopf eingeblendet */
   const [helferInfo, setHelferInfo] = useState(false);
+  /** ab 1400 px Breite stehen die Anlagen in einer dritten Spalte */
+  const dreiSpalten = !useKlein(1399);
   const datei = useRef<HTMLInputElement>(null);
 
   const laden = useCallback(async () => {
@@ -152,7 +163,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
     try {
       const x = await api.get<ThemaDetail>(`${VS}/themen/${aktiv}`);
       setT(x);
-      setF((alt) => alt ?? { titel: x.titel, beschreibung: x.beschreibung ?? '', prioritaet: x.prioritaet, einreicher: x.einreicher, von: x.von, bis: x.bis, helfer_info: x.helfer_info ?? '', dauer_min: x.dauer_min ? String(x.dauer_min) : '', projekt_id: x.projekt?.id ?? null });
+      setF((alt) => alt ?? { titel: x.titel, beschreibung: x.beschreibung ?? '', prioritaet: x.prioritaet, einreicher: x.einreicher, von: x.von, bis: x.bis, helfer_info: x.helfer_info ?? '', dauer_min: x.dauer_min ? String(x.dauer_min) : '', projekt_id: x.projekt?.id ?? null,
+        ressort_id: x.ressort?.id ?? null, betrag: x.betrag == null ? '' : String(x.betrag).replace('.', ',') });
     } catch (e) { setFehler((e as Error).message); }
   }, [aktiv]);
   useEffect(() => { laden(); }, [laden]);
@@ -171,7 +183,12 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
       return r.text;
     },
   } : null);
-  const ok = !!f && !!f.titel.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.von) && /^\d{4}-\d{2}-\d{2}$/.test(f.bis) && f.bis >= f.von;
+  // Zuständigkeit (Issue 687): Ressort mit zuständiger Person und Hinweis, wer über den Betrag entscheidet
+  const [rd] = useRessorts();
+  const ressort = rd?.ressorts.find((r) => r.id === f?.ressort_id) ?? (t?.ressort && t.ressort.id === f?.ressort_id ? { ...t.ressort, betrag_max: t.ressort.grenze } : null);
+  const betrag = zahlLesen(f?.betrag ?? '');
+  const entscheidung = rd && betrag != null && !Number.isNaN(betrag) ? betragEntscheidung(betrag, ressort && { name: ressort.name, betrag_max: ressort.betrag_max, zustaendig: ressort.handelt && ressort.vertretung_aktiv ? `${ressort.handelt} (Vertretung)` : ressort.handelt }, rd.grenzen) : null;
+  const ok = !!f && !!f.titel.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.von) && /^\d{4}-\d{2}-\d{2}$/.test(f.bis) && f.bis >= f.von && !Number.isNaN(betrag);
 
   async function tun(fn: () => Promise<unknown>, schliessen = false) {
     setBusy(true); setFehler(null);
@@ -186,7 +203,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
 
   async function sichern() {
     if (!f) return;
-    const body = { ...f, einreicher: f.einreicher.trim() || null, helfer_info: f.helfer_info.trim() || null };
+    const body = { ...f, einreicher: f.einreicher.trim() || null, helfer_info: f.helfer_info.trim() || null, betrag: zahlLesen(f.betrag) };
     if (t) await tun(() => api.put(`${VS}/themen/${t.id}`, body), true);
     else await tun(() => api.post(`${VS}/themen`, { ...body, dateien: neu.dateien.map(({ name, data }) => ({ name, data })), links: neu.links }), true);
   }
@@ -204,6 +221,46 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
     setLink(null);
   }
 
+  const anlagenFeld = f && (
+    <FieldBox label={`Anlagen (${t ? t.anlagen.length : neu.dateien.length + neu.links.length})`} wide>
+      <div className="portal-vs__thema-anlagen">
+        {t?.anlagen.map((a) => (
+          <span key={a.id} className="portal-vs__thema-anlage">
+            <Icon name={a.url ? 'chain-link' : 'attachment'} />
+            <Link href={a.url ?? `${VS}/themen/${t.id}/anlagen/${a.id}`} target="_blank">{a.dateiname}</Link>
+            <AblageSymbol a={a} />
+            {!a.url && <span className="portal-muted">{groesse(a.groesse)}</span>}
+            {a.schritt_id && <span className="portal-muted">· zum Schritt „{t.schritte.find((s) => s.id === a.schritt_id)?.titel ?? a.schritt_id}“{a.erstellt_von ? ` von ${a.erstellt_von}` : ''}</span>}
+            {rw && <Button design="Transparent" icon="decline" tooltip="Anlage entfernen" disabled={busy} onClick={() => tun(() => api.del(`${VS}/themen/${t.id}/anlagen/${a.id}`))} />}
+          </span>
+        ))}
+        {!t && neu.dateien.map((a, i) => (
+          <span key={`d${i}`} className="portal-vs__thema-anlage"><Icon name="attachment" />{a.name}<span className="portal-muted">{groesse(a.groesse)}</span>
+            <Button design="Transparent" icon="decline" tooltip="entfernen" onClick={() => setNeu({ ...neu, dateien: neu.dateien.filter((_, j) => j !== i) })} /></span>
+        ))}
+        {!t && neu.links.map((a, i) => (
+          <span key={`l${i}`} className="portal-vs__thema-anlage"><Icon name="chain-link" />{a.bezeichnung || a.url}
+            <Button design="Transparent" icon="decline" tooltip="entfernen" onClick={() => setNeu({ ...neu, links: neu.links.filter((_, j) => j !== i) })} /></span>
+        ))}
+        {!(t?.anlagen.length || neu.dateien.length || neu.links.length) && <span className="portal-muted">{rw ? 'noch keine – Dateien hierher ziehen, mit Strg+V einfügen oder' : 'keine'}</span>}
+        {rw && (
+          <span className="portal-vs__thema-knoepfe">
+            <Button design="Transparent" icon="attachment" disabled={busy} onClick={() => datei.current?.click()}>Datei</Button>
+            <Button design="Transparent" icon="chain-link" disabled={busy} onClick={() => setLink({ url: '', bezeichnung: '' })}>Link</Button>
+          </span>
+        )}
+        {link && (
+          <span className="portal-vs__thema-link">
+            <Input placeholder="https://…" value={link.url} onInput={(e) => setLink({ ...link, url: e.target.value })} style={{ flex: '2 1 14rem' }} />
+            <Input placeholder="Bezeichnung (optional)" value={link.bezeichnung} onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })} style={{ flex: '1 1 10rem' }} />
+            <Button icon="add" disabled={!link.url.trim() || busy} onClick={linkDazu}>Hinzufügen</Button>
+            <Button design="Transparent" icon="decline" onClick={() => setLink(null)} />
+          </span>
+        )}
+      </div>
+      <input ref={datei} type="file" multiple hidden onChange={(e) => { dateienGewaehlt(e.target.files); e.target.value = ''; }} />
+    </FieldBox>
+  );
   const titel = !aktiv ? 'Thema parken' : t ? `Thema: ${t.titel}` : 'Thema';
   return (
     <Dialog open headerText={titel} onClose={onClose} style={{ width: DIALOG_BREITE.XXL }} className="portal-vs__thema-dialog"
@@ -261,7 +318,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           </MessageStrip>
         )}
         {t?.stand === 'EINGEPLANT' && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Das Thema steht auf der Tagesordnung von {t.sitzung?.nr}. Änderungen hier ändern den Tagesordnungspunkt nicht.</MessageStrip>}
-        <div className="portal-vs__thema-raster">
+        <div className={`portal-vs__thema-raster${dreiSpalten ? ' portal-vs__thema-raster--drei' : ''}`}>
         {/* am Rechner: Kopf und Stammdaten bleiben stehen, nur Beschreibung, Antworten und der Rest scrollen; Schritte rechts für sich */}
         <div className="portal-vs__thema-links">
         <FormGrid>
@@ -294,9 +351,39 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           <FieldBox label="Projekt">
             <ProjektFeld value={f.projekt_id} projekt={t?.projekt} readonly={!rw} onChange={(id) => setF({ ...f, projekt_id: id })} />
           </FieldBox>
+          {(rd?.ressorts.length || t?.ressort) ? (
+            <FieldBox label="Ressort (Zuständigkeit)">
+              <Select accessibleName="Ressort" disabled={!rw} style={{ width: '100%' }} onChange={(e) => setF({ ...f, ressort_id: Number((e.detail.selectedOption as HTMLElement).dataset.r) || null })}>
+                <Option data-r="" selected={f.ressort_id == null}>– kein Ressort –</Option>
+                {t?.ressort && !rd?.ressorts.some((r) => r.id === t.ressort!.id) && <Option data-r={t.ressort.id} selected={f.ressort_id === t.ressort.id}>{t.ressort.name}</Option>}
+                {(rd?.ressorts ?? []).map((r) => <Option key={r.id} data-r={r.id} selected={f.ressort_id === r.id}>{r.name}{r.zustaendig ? ` – ${r.zustaendig}` : ''}</Option>)}
+              </Select>
+              {ressort && (
+                <Text className="portal-muted portal-small">
+                  {ressort.zustaendig ? `Zuständig: ${ressort.zustaendig}` : 'Noch niemand zuständig'}{ressort.vertretung ? ` · Vertretung: ${ressort.vertretung}${ressort.vertretung_aktiv ? ' (vertritt derzeit)' : ''}` : ''}
+                </Text>
+              )}
+            </FieldBox>
+          ) : null}
+          <FieldBox label="Voraussichtlicher Betrag (€)">
+            <Input value={f.betrag} readonly={!rw} placeholder="leer = kein Betrag" accessibleName="Voraussichtlicher Betrag in Euro" valueState={Number.isNaN(betrag) ? 'Negative' : 'None'}
+                   onInput={(e) => setF({ ...f, betrag: e.target.value })} />
+          </FieldBox>
+          {entscheidung && (
+            <FieldBox label="Wer entscheidet" wide>
+              <MessageStrip design={entscheidung.stufe === 'RESSORT' ? 'Positive' : entscheidung.stufe === 'UMLAUF' ? 'Information' : 'Critical'} hideCloseButton>
+                {entscheidung.text}
+                {entscheidung.stufe === 'UMLAUF' && t && darf && t.stand === 'GEPARKT' && !t.zusammengefuehrt_in && t.umlauf?.status !== 'OFFEN' && t.umlauf?.status !== 'ANGENOMMEN' && (
+                  <> <Link onClick={() => setUmlauf('NEU')}>Online abstimmen</Link></>
+                )}
+              </MessageStrip>
+            </FieldBox>
+          )}
         </FormGrid>
         <div className="portal-vs__thema-scroll">
         <FormGrid>
+          {/* Anlagen: am breiten Bildschirm eigene dritte Spalte, sonst vor der Beschreibung – immer ohne Scrollen sichtbar (Rückmeldung Torsten 13.12.2026) */}
+          {!dreiSpalten && anlagenFeld}
           <FieldBox label="Beschreibung" wide>
             {rw
               ? <FormatEditor label="Beschreibung" rows={6} value={f.beschreibung} onChange={(v) => setF({ ...f, beschreibung: v })} placeholder="Worum geht es, was soll entschieden werden, Hintergrund …" />
@@ -325,44 +412,6 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
               </Button>
             </div>
           )}
-          <FieldBox label="Anlagen" wide>
-            <div className="portal-vs__thema-anlagen">
-              {t?.anlagen.map((a) => (
-                <span key={a.id} className="portal-vs__thema-anlage">
-                  <Icon name={a.url ? 'chain-link' : 'attachment'} />
-                  <Link href={a.url ?? `${VS}/themen/${t.id}/anlagen/${a.id}`} target="_blank">{a.dateiname}</Link>
-                  <AblageSymbol a={a} />
-                  {!a.url && <span className="portal-muted">{groesse(a.groesse)}</span>}
-                  {a.schritt_id && <span className="portal-muted">· zum Schritt „{t.schritte.find((s) => s.id === a.schritt_id)?.titel ?? a.schritt_id}“{a.erstellt_von ? ` von ${a.erstellt_von}` : ''}</span>}
-                  {rw && <Button design="Transparent" icon="decline" tooltip="Anlage entfernen" disabled={busy} onClick={() => tun(() => api.del(`${VS}/themen/${t.id}/anlagen/${a.id}`))} />}
-                </span>
-              ))}
-              {!t && neu.dateien.map((a, i) => (
-                <span key={`d${i}`} className="portal-vs__thema-anlage"><Icon name="attachment" />{a.name}<span className="portal-muted">{groesse(a.groesse)}</span>
-                  <Button design="Transparent" icon="decline" tooltip="entfernen" onClick={() => setNeu({ ...neu, dateien: neu.dateien.filter((_, j) => j !== i) })} /></span>
-              ))}
-              {!t && neu.links.map((a, i) => (
-                <span key={`l${i}`} className="portal-vs__thema-anlage"><Icon name="chain-link" />{a.bezeichnung || a.url}
-                  <Button design="Transparent" icon="decline" tooltip="entfernen" onClick={() => setNeu({ ...neu, links: neu.links.filter((_, j) => j !== i) })} /></span>
-              ))}
-              {!(t?.anlagen.length || neu.dateien.length || neu.links.length) && <span className="portal-muted">keine</span>}
-              {rw && (
-                <span className="portal-vs__thema-knoepfe">
-                  <Button design="Transparent" icon="attachment" disabled={busy} onClick={() => datei.current?.click()}>Datei</Button>
-                  <Button design="Transparent" icon="chain-link" disabled={busy} onClick={() => setLink({ url: '', bezeichnung: '' })}>Link</Button>
-                </span>
-              )}
-              {link && (
-                <span className="portal-vs__thema-link">
-                  <Input placeholder="https://…" value={link.url} onInput={(e) => setLink({ ...link, url: e.target.value })} style={{ flex: '2 1 14rem' }} />
-                  <Input placeholder="Bezeichnung (optional)" value={link.bezeichnung} onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })} style={{ flex: '1 1 10rem' }} />
-                  <Button icon="add" disabled={!link.url.trim() || busy} onClick={linkDazu}>Hinzufügen</Button>
-                  <Button design="Transparent" icon="decline" onClick={() => setLink(null)} />
-                </span>
-              )}
-            </div>
-            <input ref={datei} type="file" multiple hidden onChange={(e) => { dateienGewaehlt(e.target.files); e.target.value = ''; }} />
-          </FieldBox>
           {t && !t.zusammengefuehrt_in && (t.teile.length > 0 || (daten.pflege && t.stand === 'GEPARKT')) && (
             <FieldBox label={`Zusammengeführte Themen${t.teile.length ? ` (${t.teile.length})` : ''}`} wide>
               <div className="portal-vs__teile">
@@ -408,13 +457,15 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           <FormGrid columns={1}>
             {t ? (
               <FieldBox label={`Checklistenschritte (Aufgaben)${t.schritte.length ? ` – ${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt` : ''}`} wide>
-                <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis} onGeaendert={() => { onGeaendert(); laden(); }} />
+                <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis}
+                               vorschlag={t.ressort?.handelt_adrnr ? { adrnr: t.ressort.handelt_adrnr, hinweis: `Ressort ${t.ressort.name}${t.ressort.vertretung_aktiv ? ' (als Vertretung)' : ''}` } : null} onGeaendert={() => { onGeaendert(); laden(); }} />
               </FieldBox>
             ) : (
               <FieldBox label="Checklistenschritte (Aufgaben)" wide><Text className="portal-muted">Schritte mit Verantwortlichen und Terminen lassen sich nach dem Parken hinzufügen.</Text></FieldBox>
             )}
           </FormGrid>
         </aside>
+        {dreiSpalten && <aside className="portal-vs__thema-seite portal-vs__thema-anlagenspalte"><FormGrid columns={1}>{anlagenFeld}</FormGrid></aside>}
         </div>
       </>)}
       {zusammen && t && <ZusammenfuehrenDialog ziel={t} onClose={() => setZusammen(false)} onFertig={() => { setZusammen(false); onGeaendert(); laden(); }} />}
@@ -422,7 +473,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
       <ConfirmDialog open={!!frage} title={frage?.titel ?? ''} text={frage?.text ?? ''} askReason={frage?.grund} danger={frage?.danger}
                      confirmText={frage?.danger ? 'Löschen' : 'OK'} onCancel={() => setFrage(null)}
                      onConfirm={async (g) => { const x = frage; setFrage(null); await x?.tun(g); }} />
-      {umlauf === 'NEU' && t && <UmlaufStarten thema={t} onClose={() => setUmlauf(null)} onFertig={(uid) => { onGeaendert(); laden(); setUmlauf(uid); }} />}
+      {umlauf === 'NEU' && t && <UmlaufStarten thema={{ ...t, betrag: Number.isNaN(betrag) ? t.betrag : betrag ?? t.betrag }} onClose={() => setUmlauf(null)} onFertig={(uid) => { onGeaendert(); laden(); setUmlauf(uid); }} />}
       {typeof umlauf === 'number' && (
         <Dialog open headerText="Umlaufbeschluss" onClose={() => setUmlauf(null)} style={{ width: DIALOG_BREITE.L }}
                 footer={<FussLeiste endContent={<Button onClick={() => setUmlauf(null)}>Schließen</Button>} />}>

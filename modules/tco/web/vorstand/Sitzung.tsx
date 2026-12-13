@@ -361,6 +361,10 @@ export function Sitzung() {
                   <span className="portal-vs__ttitel">{t.titel}</span>
                   {t.thema_id && <ObjectStatus state="Indication05" icon={<Icon name="bookmark" />} title="aus dem Themenparkplatz">Parkplatz</ObjectStatus>}
                   {t.projekt && <ObjectStatus state="Indication06" icon={<Icon name="gantt-bars" />} title="Projekt aus der App Projekte">{projektText(t.projekt)}</ObjectStatus>}
+                  {t.ressort && (
+                    <ObjectStatus state="Indication08" icon={<Icon name="org-chart" />}
+                                  title={t.ressort.handelt ? `Ressort – zuständig: ${t.ressort.handelt}${t.ressort.vertretung_aktiv ? ' (Vertretung)' : ''}` : 'Ressort'}>{t.ressort.name}</ObjectStatus>
+                  )}
                   {t.verlauf_vorher.length > 0 && <ObjectStatus state="Information" icon={<Icon name="history" />} title="wurde schon in früheren Sitzungen behandelt">fortgesetzt</ObjectStatus>}
                   {t.verantwortlich && <span className="portal-muted">{t.verantwortlich}</span>}
                   {(t.dauer_min || plan.start[i]) && (
@@ -397,6 +401,9 @@ export function Sitzung() {
                 </header>
                 <TopVerlauf titel={t.titel} vorher={t.verlauf_vorher} nachher={t.verlauf_nachher} rw={rw}
                             onLoesen={() => setFrage({ titel: 'Verkettung lösen', text: `TOP ${t.nr} „${t.titel}“ aus dem Verlauf lösen? Die übrigen Punkte bleiben untereinander verkettet.`, tun: () => tun(() => api.del(`${VS}/tops/${t.id}/verketten`)) })} />
+                {/* Drei Bereiche wie im Thema: Protokoll (Text, Einträge) · Aufgaben des Themas · Anlagen – nebeneinander, wenn der Platz reicht */}
+                <div className="portal-vs__top-raster">
+                <div className="portal-vs__top-haupt">
                 {t.text ? <FormatText text={t.text} className="portal-vs__text" /> : rw ? <Link className="portal-vs__klein" onClick={() => setTop(topForm(t))}>Protokolltext erfassen …</Link> : null}
                 {t.eintraege.map((e) => (e.art === 'FOLIE' ? (
                   <div key={e.id} className="portal-vs__eintrag portal-vs__eintrag--folie">
@@ -450,10 +457,12 @@ export function Sitzung() {
                     {rw && <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={() => setFrage({ titel: 'Eintrag löschen', danger: true, text: `${e.art === 'BESCHLUSS' ? `Beschluss ${e.nr} löschen? Die Nummer wird nicht neu vergeben.` : 'Eintrag löschen?'}`, tun: () => tun(() => api.del(`${VS}/eintraege/${e.id}`)) })} />}
                   </div>
                 )))}
-                {t.thema_id && <ThemaSchritteImTop themaId={t.thema_id} stand={schrittStand} onGeaendert={() => undefined} />}
-                {s.anlagen.some((a) => a.top_id === t.id) && (
+                </div>
+                <div className="portal-vs__top-spalte">{t.thema_id && <ThemaSchritteImTop themaId={t.thema_id} stand={schrittStand} onGeaendert={() => undefined} />}</div>
+                <div className="portal-vs__top-spalte">{s.anlagen.some((a) => a.top_id === t.id) && (
                   <div className="portal-vs__tanlagen"><Icon name="attachment" /> {s.anlagen.filter((a) => a.top_id === t.id).map(anlageLink)}</div>
-                )}
+                )}</div>
+                </div>
                 {rw && (
                   <div className="portal-vs__tfuss">
                     <Button design="Transparent" icon="add" onClick={() => eintragNeu(t, 'BESCHLUSS')}>Beschluss</Button>
@@ -523,7 +532,9 @@ export function Sitzung() {
       )}
       {verketten && <VerkettenDialog ziel={{ top: verketten }} onClose={() => setVerketten(null)} onFertig={() => { setVerketten(null); laden(); }} />}
       {schritt && (
-        <SchrittDialog ziel={{ top: schritt.top, eintrag: schritt.eintrag }} schritt={null} onClose={() => setSchritt(null)} onFertig={() => { setSchritt(null); setSchrittStand((x) => x + 1); laden(); }} />
+        <SchrittDialog ziel={{ top: schritt.top, eintrag: schritt.eintrag }} schritt={null}
+                       vorschlag={((r) => (r?.handelt_adrnr ? { adrnr: r.handelt_adrnr, hinweis: `Ressort ${r.name}${r.vertretung_aktiv ? ' (als Vertretung)' : ''}` } : undefined))(s?.tops.find((x) => x.id === schritt.top)?.ressort)}
+                       onClose={() => setSchritt(null)} onFertig={() => { setSchritt(null); setSchrittStand((x) => x + 1); laden(); }} />
       )}
       {thema !== null && s && (
         <ThemaDialog id={thema} daten={{ vorstand: s.teilnehmer.filter((x) => x.art === 'VORSTAND').map((x) => x.name), ich: '', pflege: s.pflege }}

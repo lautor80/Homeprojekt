@@ -181,8 +181,10 @@ export function VerantwortlichAnzeige({ s }: { s: Pick<Schritt, 'verantwortlich'
  * Schritte eines Themas mit Status, Verantwortlichem und Termin; der Titel öffnet die Aufgaben-Ansicht. pflege: anlegen, ändern, Status, Link kopieren, WhatsApp,
  * per E-Mail benachrichtigen, löschen, aus einer Checkliste übernehmen.
  */
-export function SchritteListe({ themaId, schritte, pflege, bis, onGeaendert }: {
+export function SchritteListe({ themaId, schritte, pflege, bis, vorschlag, onGeaendert }: {
   themaId: number; schritte: Schritt[]; pflege: boolean; bis: string; onGeaendert: () => void;
+  /** Vorschlag für den Verantwortlichen neuer Schritte: zuständige Person des Ressorts am Thema (Issue 687) */
+  vorschlag?: { adrnr: string | null; hinweis: string } | null;
 }) {
   const [dialog, setDialog] = useState<Schritt | 'neu' | null>(null);
   const [vorlage, setVorlage] = useState(false);
@@ -251,7 +253,7 @@ export function SchritteListe({ themaId, schritte, pflege, bis, onGeaendert }: {
       )}
       {aufgabe && <AufgabeDialog schrittId={aufgabe} quelle="vorstand" ids={schritte.map((s) => s.id)} onWechsel={setAufgabe} onClose={() => setAufgabe(null)} onGeaendert={onGeaendert} />}
       {alsCl && <AlsChecklisteDialog themaId={themaId} bis={bis} anzahl={schritte.filter((s) => s.status !== 'ENTFAELLT').length} onClose={() => setAlsCl(false)} />}
-      {dialog && <SchrittDialog ziel={{ thema: themaId }} schritt={dialog === 'neu' ? null : dialog} onClose={() => setDialog(null)} onFertig={() => { setDialog(null); onGeaendert(); }} />}
+      {dialog && <SchrittDialog ziel={{ thema: themaId }} schritt={dialog === 'neu' ? null : dialog} vorschlag={vorschlag?.adrnr ? { adrnr: vorschlag.adrnr, hinweis: vorschlag.hinweis } : undefined} onClose={() => setDialog(null)} onFertig={() => { setDialog(null); onGeaendert(); }} />}
       {vorlage && <VorlageDialog themaId={themaId} bis={bis} onClose={() => setVorlage(false)} onFertig={() => { setVorlage(false); onGeaendert(); }} />}
       <ConfirmDialog open={!!frage} title={frage?.titel ?? ''} text={frage?.text ?? ''} danger={frage?.danger} confirmText={frage?.danger ? 'Löschen' : 'OK'}
                      onCancel={() => setFrage(null)} onConfirm={async () => { const x = frage; setFrage(null); await x?.tun(); }} />
@@ -269,7 +271,7 @@ const WAHL: { w: Wahl; text: string }[] = [{ w: 'VORSTAND', text: 'Vorstand' }, 
  * (Mitglieder mit Zugang und Rolle „Helfer“), weiteres Mitglied (nur über den persönlichen Link) oder extern (nur Name).
  */
 export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
-  ziel: { thema: number } | { top: number; eintrag?: number | null } | { frei: true }; schritt: Schritt | null; vorschlag?: { titel?: string; adrnr?: string | null };
+  ziel: { thema: number } | { top: number; eintrag?: number | null } | { frei: true }; schritt: Schritt | null; vorschlag?: { titel?: string; adrnr?: string | null; /** woher der Vorschlag kommt, z. B. „Ressort Sport“ */ hinweis?: string };
   onClose: () => void; onFertig: () => void;
 }) {
   const [personen, setPersonen] = useState<{ vorstand: PersonWahl[]; helfer: PersonWahl[] } | null>(null);
@@ -341,6 +343,9 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
             ) : (
               <Text className="portal-muted">{wahl === 'HELFER' ? 'Noch keine Helfer: Mitgliedern mit Portalzugang die Rolle „Helfer (Vorstandsaufgaben)“ geben – oder „Mitglied (Link)“ wählen.' : 'Keine Vorstandsgruppe gefunden.'}</Text>
             ))}
+            {!schritt && wahl === 'VORSTAND' && vorschlag?.hinweis && vorschlag.adrnr && adrnr === vorschlag.adrnr && (
+              <Text className="portal-muted portal-small">Vorschlag: zuständig für das {vorschlag.hinweis}.</Text>
+            )}
             {wahl === 'MITGLIED' && (<>
               {gewaehlt ? (
                 <span className="portal-vs__thema-anlage"><Icon name="employee" /> {gewaehlt.name}{gewaehlt.login ? ' (hat Portalzugang)' : ''}
