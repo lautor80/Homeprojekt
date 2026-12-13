@@ -20,6 +20,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
+import { fehlerMelden } from '@core/fehler';
 import { DIAGRAMM_ERSATZ } from '@core/components/diagramm';
 import {
   DIAGRAMM_LAYOUTS, FESTWERTE_MAX, FREI_CODE, eigenesLayoutFest, folienUrl, kommentarBereich, layoutVon, mitKommentar,
@@ -205,7 +206,7 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
   const [eigene, setEigene] = useState<EigenesLayout[]>([]);
   useEffect(() => {
     let aktiv = true;
-    api.get<{ eigene: EigenesLayout[] }>(folienUrl.layouts).then((r) => { if (aktiv) setEigene(eigenePassend(r.eigene ?? [], typ, mehrere?.length ?? 1)); }).catch(() => undefined);
+    api.get<{ eigene: EigenesLayout[] }>(folienUrl.layouts).then((r) => { if (aktiv) setEigene(eigenePassend(r.eigene ?? [], typ, mehrere?.length ?? 1)); }).catch(fehlerMelden('Eigene Layouts laden'));
     return () => { aktiv = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { Section } from '@core/components/Section';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
+import { fehlerMelden } from '@core/fehler';
 import { TCO, dateiLesen, herunterladen } from '../util';
 import { LayoutMini } from '../folien/FolieVoransicht';
 import { eigenesLayoutFest, type EigenerBereich } from '../folien/folien';
@@ -62,7 +63,7 @@ function Sammelkorb() {
   /** gesicherte eigene Layouts der Folien (#655); null = Standardvorlage mit einem Inhalt je Folie */
   const [layouts, setLayouts] = useState<{ id: number; name: string; bereiche: EigenerBereich[] }[]>([]);
   const [layoutId, setLayoutId] = useState<number | null>(null);
-  useEffect(() => { api.get<{ id: number; name: string; bereiche: EigenerBereich[] }[]>(`${PR}/korb/layouts`).then(setLayouts).catch(() => undefined); }, []);
+  useEffect(() => { api.get<{ id: number; name: string; bereiche: EigenerBereich[] }[]>(`${PR}/korb/layouts`).then(setLayouts).catch(fehlerMelden('Eigene Layouts laden')); }, []);
   const layoutGewaehlt = layouts.find((l) => l.id === layoutId) ?? null;
   useEffect(() => { api.get<Katalog>(`${PR}/katalog?jahr=${jahr}`).then(setKatalog).catch((e) => setError(e.message)); }, [jahr]);
   useEffect(() => { api.get<KorbEintrag[]>(`${PR}/korb`).then(setKorb).catch((e) => setError(e.message)); }, []);
