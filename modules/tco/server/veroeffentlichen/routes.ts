@@ -9,9 +9,9 @@ import { linkPruefen } from '../vorstand/format.js';
 import { DB } from '../verein.js';
 import {
   aendern, anlegen, ausSpielberichtAnlegen, ausTerminAnlegen, beitragLesen, bildAendern, bildHinzufuegen, bildInhalt, bildLoeschen, bildVerschieben, cfgLesen, cfgSetzen,
-  einreichen, freigeben, kanaeleVorgabe, liste, loeschen, personenAuswahl, uebertragen, ueberarbeiten, vorlagenAuswahl, wpText, zurueckgeben, zuruecknehmen, type Wer,
+  einreichen, facebookBereit, freigeben, kanaeleVorgabe, liste, loeschen, personenAuswahl, uebertragen, ueberarbeiten, vorlagenAuswahl, wpText, zurueckgeben, zuruecknehmen, type Wer,
 } from './logik.js';
-import { BILD_MAX_BYTES, immichFotoId, KANAELE, KANAELE_FERTIG, P_PUB, TEXT_MAX, TITEL_MAX, vierAugen } from './regeln.js';
+import { BILD_MAX_BYTES, fbText, immichFotoId, KANAELE, KANAELE_FERTIG, KANAL_TEXT, KANAL_TEXT_MAX, P_PUB, TEXT_MAX, TITEL_MAX, vierAugen } from './regeln.js';
 import { kategorienLesen, V_WORDPRESS, WpFehler } from './wordpress.js';
 
 /**
@@ -37,7 +37,7 @@ const linkZ = z.union([z.string().trim().max(500), z.null()]).optional().transfo
 const zeitZ = z.union([z.string().datetime({ offset: true }), z.literal(''), z.null()]).optional().transform((v) => v || null);
 const kanalZ = z.object({
   kanal: z.enum(KANAELE), aktiv: z.boolean(),
-  text: z.string().max(2200, 'Der Text für den Kanal darf höchstens 2.200 Zeichen lang sein.').nullish().transform((v) => v?.trim() || null),
+  text: z.string().max(KANAL_TEXT_MAX, 'Der Text für den Kanal darf höchstens 2.200 Zeichen lang sein.').nullish().transform((v) => v?.trim() || null),
   kategorie: z.union([nr, z.null()]).optional().transform((v) => v ?? null),
 });
 const eingabeZ = z.object({
@@ -86,6 +86,8 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
     return {
       ...b,
       html: wpText(b.text),
+      // Text, wie er (mit dem gesicherten Stand) auf Facebook steht – dort gibt es keine Formatierung
+      facebook_text: fbText(b, b.kanaele.find((k) => k.kanal === 'FACEBOOK')?.text, b.bilder.length > 0),
       darf: {
         edit: can(req, P_PUB.edit),
         freigeben: can(req, P_PUB.freigeben),
@@ -98,7 +100,7 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
   app.get('/veroeffentlichen', lesen, async (req) => {
     const wp = await verbindungLesen(V_WORDPRESS);
     return {
-      liste: await liste(DB), cfg: await cfgLesen(DB), kanaele_fertig: KANAELE_FERTIG, wordpress: eingerichtet(wp), immich: !!(await immichLesen()),
+      liste: await liste(DB), cfg: await cfgLesen(DB), kanaele_fertig: KANAELE_FERTIG, wordpress: eingerichtet(wp), facebook: await facebookBereit(), immich: !!(await immichLesen()),
       darf: { edit: can(req, P_PUB.edit), freigeben: can(req, P_PUB.freigeben), schnittstellen: can(req, 'core.settings:edit') },
     };
   });
@@ -127,9 +129,10 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
   app.post('/veroeffentlichen', pflege, async (req) => {
     const d = z.object({ aus: z.enum(['FREI', 'TERMIN', 'SPIELBERICHT']).default('FREI'), id: nr.optional() }).parse(req.body ?? {});
     if (d.aus !== 'FREI' && !d.id) throw new BusinessError('Bitte die Vorlage wählen.');
+    const vorgabe = await kanaeleVorgabe();
     const id = await change(req, (tx) => (d.aus === 'TERMIN' ? ausTerminAnlegen(tx, d.id!, wer(req))
       : d.aus === 'SPIELBERICHT' ? ausSpielberichtAnlegen(tx, d.id!, wer(req))
-        : anlegen(tx, { titel: '', text: '', link: null, geplant_am: null, kanaele: kanaeleVorgabe() }, wer(req))), { action: 'PUB_ANLEGEN' });
+        : anlegen(tx, { titel: '', text: '', link: null, geplant_am: null, kanaele: vorgabe }, wer(req))), { action: 'PUB_ANLEGEN' });
     return { id };
   });
 
@@ -246,7 +249,9 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
     const fehler = ergebnisse.filter((e) => !e.ok);
     return {
       ...(await voll(req, id)), ergebnisse,
-      meldung: fehler.length ? `Freigegeben, aber nicht übertragen: ${fehler.map((e) => e.text).join(' ')}` : `Freigegeben und ${ergebnisse.map((e) => e.text).join(', ') || 'übertragen'}.`,
+      meldung: !fehler.length ? `Freigegeben und ${ergebnisse.map((e) => e.text).join(', ') || 'übertragen'}.`
+        : fehler.length === ergebnisse.length ? `Freigegeben, aber nicht übertragen: ${fehler.map((e) => e.text).join(' ')}`
+          : `Freigegeben und ${ergebnisse.filter((e) => e.ok).map((e) => e.text).join(', ')}. Nicht übertragen: ${fehler.map((e) => `${KANAL_TEXT[e.kanal]} – ${e.text}`).join(' ')}`,
     };
   });
 
@@ -270,6 +275,6 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const { kanal } = z.object({ kanal: z.enum(KANAELE) }).parse(req.body);
     await zuruecknehmen(DB, id, kanal, wer(req).name);
-    return { ...(await voll(req, id)), meldung: 'Zurückgenommen (in WordPress im Papierkorb).' };
+    return { ...(await voll(req, id)), meldung: kanal === 'FACEBOOK' ? 'Zurückgenommen (bei Facebook gelöscht).' : 'Zurückgenommen (in WordPress im Papierkorb).' };
   });
 }

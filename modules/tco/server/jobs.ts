@@ -257,7 +257,7 @@ export const TCO_JOBS: JobDef[] = [
   {
     id: 'tco.veroeffentlichen.planen',
     text: 'Veröffentlichen: geplante Beiträge übertragen',
-    beschreibung: 'Überträgt freigegebene Beiträge, deren geplanter Zeitpunkt erreicht ist, auf die Homepage (WordPress). '
+    beschreibung: 'Überträgt freigegebene Beiträge, deren geplanter Zeitpunkt erreicht ist, auf die Homepage (WordPress) und auf Facebook. '
       + 'Schlägt eine Übertragung fehl, steht der Fehler am Beitrag und im Arbeitsvorrat; „Erneut übertragen“ in der App holt sie nach.',
     bereich: 'Mitglieder → Veröffentlichen',
     standardPlan: { art: 'intervall', minuten: 5 },
@@ -272,6 +272,24 @@ export const TCO_JOBS: JobDef[] = [
       for (const b of r) for (const e of b.ergebnisse) ctx.log(`Beitrag ${b.id} „${b.titel}“: ${e.text}`, e.ok ? 'info' : 'warnung');
       const fehler = r.filter((b) => b.ergebnisse.some((e) => !e.ok)).length;
       return `${r.length} Beitrag/Beiträge übertragen${fehler ? `, davon ${fehler} mit Fehler` : ''}.`;
+    },
+  },
+  {
+    id: 'tco.veroeffentlichen.facebook',
+    text: 'Veröffentlichen: Facebook-Zugang prüfen',
+    beschreibung: 'Prüft täglich, ob der Seiten-Token der Facebook-Seite noch gilt (Administration → Schnittstellen → Facebook). '
+      + 'Ist er abgelaufen oder entzogen, steht „Facebook-Zugang erneuern“ im Arbeitsvorrat, bis ein gültiger Token eingetragen ist. Der Lauf legt bei Facebook nichts an.',
+    bereich: 'Mitglieder → Veröffentlichen',
+    standardPlan: { art: 'taeglich', uhrzeit: '06:40', wochentage: [] },
+    recht: 'tco.veroeffentlichen:freigeben',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Veröffentlichen'));
+      if (aus) return aus;
+      const { facebookPruefen } = await import('./veroeffentlichen/logik.js');
+      const r = await facebookPruefen();
+      if (!r.eingerichtet) return nichts(ctx, r.text);
+      if (!r.ok) ctx.log(r.text, 'warnung');
+      return r.ok ? r.text : `Facebook-Zugang nicht in Ordnung: ${r.text}`;
     },
   },
   {
