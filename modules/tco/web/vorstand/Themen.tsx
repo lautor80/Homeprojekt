@@ -22,7 +22,7 @@ import { AnmerkungenVerlauf, Fortschritt, SchritteListe } from './ThemaAufgaben'
 import { FormatEditor, FormatText } from './FormatText';
 import { ThemaVerlauf, VerkettenDialog } from './Verlauf';
 import { UmlaufAnsicht, UmlaufStarten } from './Umlauf';
-import { DIALOG_BREITE } from '@core/geraet';
+import { DIALOG_BREITE, useKlein } from '@core/geraet';
 import { zahlLesen } from '@core/zahlen';
 import { betragEntscheidung } from '../../server/vorstand/ressort-regeln';
 import { useRessorts } from './Ressorts';
@@ -154,6 +154,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [zusammen, setZusammen] = useState(false);
   /** Kurzinfo für Helfer: selten gebraucht – per Knopf eingeblendet */
   const [helferInfo, setHelferInfo] = useState(false);
+  /** ab 1400 px Breite stehen die Anlagen in einer dritten Spalte */
+  const dreiSpalten = !useKlein(1399);
   const datei = useRef<HTMLInputElement>(null);
 
   const laden = useCallback(async () => {
@@ -219,6 +221,46 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
     setLink(null);
   }
 
+  const anlagenFeld = f && (
+    <FieldBox label={`Anlagen (${t ? t.anlagen.length : neu.dateien.length + neu.links.length})`} wide>
+      <div className="portal-vs__thema-anlagen">
+        {t?.anlagen.map((a) => (
+          <span key={a.id} className="portal-vs__thema-anlage">
+            <Icon name={a.url ? 'chain-link' : 'attachment'} />
+            <Link href={a.url ?? `${VS}/themen/${t.id}/anlagen/${a.id}`} target="_blank">{a.dateiname}</Link>
+            <AblageSymbol a={a} />
+            {!a.url && <span className="portal-muted">{groesse(a.groesse)}</span>}
+            {a.schritt_id && <span className="portal-muted">· zum Schritt „{t.schritte.find((s) => s.id === a.schritt_id)?.titel ?? a.schritt_id}“{a.erstellt_von ? ` von ${a.erstellt_von}` : ''}</span>}
+            {rw && <Button design="Transparent" icon="decline" tooltip="Anlage entfernen" disabled={busy} onClick={() => tun(() => api.del(`${VS}/themen/${t.id}/anlagen/${a.id}`))} />}
+          </span>
+        ))}
+        {!t && neu.dateien.map((a, i) => (
+          <span key={`d${i}`} className="portal-vs__thema-anlage"><Icon name="attachment" />{a.name}<span className="portal-muted">{groesse(a.groesse)}</span>
+            <Button design="Transparent" icon="decline" tooltip="entfernen" onClick={() => setNeu({ ...neu, dateien: neu.dateien.filter((_, j) => j !== i) })} /></span>
+        ))}
+        {!t && neu.links.map((a, i) => (
+          <span key={`l${i}`} className="portal-vs__thema-anlage"><Icon name="chain-link" />{a.bezeichnung || a.url}
+            <Button design="Transparent" icon="decline" tooltip="entfernen" onClick={() => setNeu({ ...neu, links: neu.links.filter((_, j) => j !== i) })} /></span>
+        ))}
+        {!(t?.anlagen.length || neu.dateien.length || neu.links.length) && <span className="portal-muted">{rw ? 'noch keine – Dateien hierher ziehen, mit Strg+V einfügen oder' : 'keine'}</span>}
+        {rw && (
+          <span className="portal-vs__thema-knoepfe">
+            <Button design="Transparent" icon="attachment" disabled={busy} onClick={() => datei.current?.click()}>Datei</Button>
+            <Button design="Transparent" icon="chain-link" disabled={busy} onClick={() => setLink({ url: '', bezeichnung: '' })}>Link</Button>
+          </span>
+        )}
+        {link && (
+          <span className="portal-vs__thema-link">
+            <Input placeholder="https://…" value={link.url} onInput={(e) => setLink({ ...link, url: e.target.value })} style={{ flex: '2 1 14rem' }} />
+            <Input placeholder="Bezeichnung (optional)" value={link.bezeichnung} onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })} style={{ flex: '1 1 10rem' }} />
+            <Button icon="add" disabled={!link.url.trim() || busy} onClick={linkDazu}>Hinzufügen</Button>
+            <Button design="Transparent" icon="decline" onClick={() => setLink(null)} />
+          </span>
+        )}
+      </div>
+      <input ref={datei} type="file" multiple hidden onChange={(e) => { dateienGewaehlt(e.target.files); e.target.value = ''; }} />
+    </FieldBox>
+  );
   const titel = !aktiv ? 'Thema parken' : t ? `Thema: ${t.titel}` : 'Thema';
   return (
     <Dialog open headerText={titel} onClose={onClose} style={{ width: DIALOG_BREITE.XXL }} className="portal-vs__thema-dialog"
@@ -269,7 +311,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           </MessageStrip>
         )}
         {t?.stand === 'EINGEPLANT' && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Das Thema steht auf der Tagesordnung von {t.sitzung?.nr}. Änderungen hier ändern den Tagesordnungspunkt nicht.</MessageStrip>}
-        <div className="portal-vs__thema-raster">
+        <div className={`portal-vs__thema-raster${dreiSpalten ? ' portal-vs__thema-raster--drei' : ''}`}>
         {/* am Rechner: Kopf und Stammdaten bleiben stehen, nur Beschreibung, Antworten und der Rest scrollen; Schritte rechts für sich */}
         <div className="portal-vs__thema-links">
         <FormGrid>
@@ -333,45 +375,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
         </FormGrid>
         <div className="portal-vs__thema-scroll">
         <FormGrid>
-          {/* Anlagen vor der Beschreibung: ohne Scrollen sichtbar (Rückmeldung Torsten 13.12.2026) */}
-          <FieldBox label={`Anlagen (${t ? t.anlagen.length : neu.dateien.length + neu.links.length})`} wide>
-            <div className="portal-vs__thema-anlagen">
-              {t?.anlagen.map((a) => (
-                <span key={a.id} className="portal-vs__thema-anlage">
-                  <Icon name={a.url ? 'chain-link' : 'attachment'} />
-                  <Link href={a.url ?? `${VS}/themen/${t.id}/anlagen/${a.id}`} target="_blank">{a.dateiname}</Link>
-                  <AblageSymbol a={a} />
-                  {!a.url && <span className="portal-muted">{groesse(a.groesse)}</span>}
-                  {a.schritt_id && <span className="portal-muted">· zum Schritt „{t.schritte.find((s) => s.id === a.schritt_id)?.titel ?? a.schritt_id}“{a.erstellt_von ? ` von ${a.erstellt_von}` : ''}</span>}
-                  {rw && <Button design="Transparent" icon="decline" tooltip="Anlage entfernen" disabled={busy} onClick={() => tun(() => api.del(`${VS}/themen/${t.id}/anlagen/${a.id}`))} />}
-                </span>
-              ))}
-              {!t && neu.dateien.map((a, i) => (
-                <span key={`d${i}`} className="portal-vs__thema-anlage"><Icon name="attachment" />{a.name}<span className="portal-muted">{groesse(a.groesse)}</span>
-                  <Button design="Transparent" icon="decline" tooltip="entfernen" onClick={() => setNeu({ ...neu, dateien: neu.dateien.filter((_, j) => j !== i) })} /></span>
-              ))}
-              {!t && neu.links.map((a, i) => (
-                <span key={`l${i}`} className="portal-vs__thema-anlage"><Icon name="chain-link" />{a.bezeichnung || a.url}
-                  <Button design="Transparent" icon="decline" tooltip="entfernen" onClick={() => setNeu({ ...neu, links: neu.links.filter((_, j) => j !== i) })} /></span>
-              ))}
-              {!(t?.anlagen.length || neu.dateien.length || neu.links.length) && <span className="portal-muted">{rw ? 'noch keine – Dateien hierher ziehen, mit Strg+V einfügen oder' : 'keine'}</span>}
-              {rw && (
-                <span className="portal-vs__thema-knoepfe">
-                  <Button design="Transparent" icon="attachment" disabled={busy} onClick={() => datei.current?.click()}>Datei</Button>
-                  <Button design="Transparent" icon="chain-link" disabled={busy} onClick={() => setLink({ url: '', bezeichnung: '' })}>Link</Button>
-                </span>
-              )}
-              {link && (
-                <span className="portal-vs__thema-link">
-                  <Input placeholder="https://…" value={link.url} onInput={(e) => setLink({ ...link, url: e.target.value })} style={{ flex: '2 1 14rem' }} />
-                  <Input placeholder="Bezeichnung (optional)" value={link.bezeichnung} onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })} style={{ flex: '1 1 10rem' }} />
-                  <Button icon="add" disabled={!link.url.trim() || busy} onClick={linkDazu}>Hinzufügen</Button>
-                  <Button design="Transparent" icon="decline" onClick={() => setLink(null)} />
-                </span>
-              )}
-            </div>
-            <input ref={datei} type="file" multiple hidden onChange={(e) => { dateienGewaehlt(e.target.files); e.target.value = ''; }} />
-          </FieldBox>
+          {/* Anlagen: am breiten Bildschirm eigene dritte Spalte, sonst vor der Beschreibung – immer ohne Scrollen sichtbar (Rückmeldung Torsten 13.12.2026) */}
+          {!dreiSpalten && anlagenFeld}
           <FieldBox label="Beschreibung" wide>
             {rw
               ? <FormatEditor label="Beschreibung" rows={6} value={f.beschreibung} onChange={(v) => setF({ ...f, beschreibung: v })} placeholder="Worum geht es, was soll entschieden werden, Hintergrund …" />
@@ -453,6 +458,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             )}
           </FormGrid>
         </aside>
+        {dreiSpalten && <aside className="portal-vs__thema-seite portal-vs__thema-anlagenspalte"><FormGrid columns={1}>{anlagenFeld}</FormGrid></aside>}
         </div>
       </>)}
       {zusammen && t && <ZusammenfuehrenDialog ziel={t} onClose={() => setZusammen(false)} onFertig={() => { setZusammen(false); onGeaendert(); laden(); }} />}

@@ -235,6 +235,10 @@
   .portal-vs__thema-links { display: flex; flex-direction: column; min-height: 0; }
   .portal-vs__thema-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: 0.5rem;
     padding: 0.5rem 0.5rem 0.5rem 0; border-top: 1px solid var(--sapList_BorderColor); }
+  /* breiter Bildschirm: Anlagen als dritte Spalte (Themen.tsx, dreiSpalten) – Einträge untereinander */
+  .portal-vs__thema-raster--drei { grid-template-columns: minmax(0, 5fr) minmax(18rem, 3fr) minmax(14rem, 2fr); }
+  .portal-vs__thema-anlagenspalte .portal-vs__thema-anlagen { flex-direction: column; align-items: flex-start; }
+  .portal-vs__thema-anlagenspalte .portal-vs__thema-anlage { max-width: 100%; overflow-wrap: anywhere; }
   .portal-vs__thema-dialog .portal-vs__thema-seite { position: static; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; }
 }
 /* Antworten hängen sichtbar an der Beschreibung (eingerückt, mit Linie) */
