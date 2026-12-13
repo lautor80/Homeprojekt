@@ -45,16 +45,21 @@ test('Format: fehlender Kopf, Teil oder Stand fällt mit dem Dateinamen auf', ()
   assert.throws(() => kapitelLesen('tco', 'x.md', '---\ntitel: A\nteil: 1\nstand: 2026-01-01\napps: tco/x\n---\n'), /kein Pfad/);
 });
 
-const kopf = (id: string, teil: number, apps: string[]): KapitelKopf => ({ id, modul: 'tco', titel: id, teil, reihenfolge: 1, apps, fuer: '', stand: '2026-12-13', abschnitte: ['Passwort vergessen'] });
+const kopf = (id: string, teil: number, apps: string[], sichtbar: string[] = []): KapitelKopf => ({ id, modul: 'tco', titel: id, teil, reihenfolge: 1, apps, sichtbar, fuer: '', stand: '2026-12-13', abschnitte: ['Passwort vergessen'] });
 const INHALT: HandbuchInhalt = {
   titel: 'Anwenderhandbuch',
   teile: [{ modul: 'tco', nr: 1, titel: 'Erste Schritte', text: '' }, { modul: 'tco', nr: 2, titel: 'Mein Bereich', text: '' }, { modul: 'tco', nr: 5, titel: 'Finanzen', text: '' }],
   kapitel: [kopf('anmelden', 1, []), kopf('platz', 2, ['/tco/platz-buchen']), kopf('fi', 5, ['/tco/fi'])],
 };
+const TECHNIK = kopf('technik', 8, [], ['/admin/einstellungen']);
 
 test('Wer sieht was: Kapitel ohne App alle, sonst nur mit der App im Menü; Teile ohne Kapitel entfallen', () => {
   assert.equal(kapitelSichtbar(INHALT.kapitel[0], []), true);
   assert.equal(kapitelSichtbar(INHALT.kapitel[2], ['/tco/platz-buchen']), false);
+  // „sichtbar“: nur für wer die App hat, aber nicht das Kapitel am Knopf „Hilfe“ der App
+  assert.equal(kapitelSichtbar(TECHNIK, ['/tco/platz-buchen']), false);
+  assert.equal(kapitelSichtbar(TECHNIK, ['/admin/einstellungen']), true);
+  assert.equal(kapitelZurSeite([TECHNIK], ['/admin/einstellungen'], '/admin/einstellungen'), null);
   const mitglied = sichtbaresHandbuch(INHALT, ['/tco/platz-buchen']);
   assert.deepEqual(mitglied.kapitel.map((k) => k.id), ['anmelden', 'platz']);
   assert.deepEqual(mitglied.teile.map((t) => t.nr), [1, 2]);
@@ -72,10 +77,13 @@ test('Knopf „Hilfe“: Kapitel zur App der Seite, auch auf Unterseiten; Suche 
 
 // ---- die ausgelieferten Kapitel -----------------------------------------------------------------------------------
 
-/** Apps im Menü des Vereinsmoduls (modules/tco/web/index.ts) */
+/** Apps im Menü: Vereinsmodul (modules/tco/web/index.ts) und Administration der Portalbasis (web/src/shell/core.tsx) */
 function menuePfade(): string[] {
-  const quelle = fs.readFileSync(path.join(WURZEL, 'modules', 'tco', 'web', 'index.ts'), 'utf8');
-  return [...new Set([...quelle.matchAll(/\{ text: '[^']+', icon: '[^']+', path: '(\/tco\/[^']+)'/g)].map((m) => m[1]))];
+  const aus = (datei: string, muster: RegExp) => [...fs.readFileSync(path.join(WURZEL, datei), 'utf8').matchAll(muster)].map((m) => m[1]);
+  return [...new Set([
+    ...aus('modules/tco/web/index.ts', /\{ text: '[^']+', icon: '[^']+', path: '(\/tco\/[^']+)'/g),
+    ...aus('web/src/shell/core.tsx', /\{ text: '[^']+', icon: '[^']+', path: '(\/admin\/[^']+)'/g),
+  ])];
 }
 
 test('Kapitel des Vereinsportals: lesbar, mit Inhalt, Apps gibt es im Menü, Verweise haben ein Ziel', () => {
@@ -87,8 +95,9 @@ test('Kapitel des Vereinsportals: lesbar, mit Inhalt, Apps gibt es im Menü, Ver
   for (const k of h.kapitel) {
     assert.ok(k.bloecke.length >= 3, `${k.id}: zu wenig Inhalt`);
     assert.ok(k.abschnitte.length >= 1, `${k.id}: ohne Zwischenüberschrift (##)`);
+    for (const a of k.sichtbar) assert.ok(menue.includes(a), `${k.id}: App ${a} (sichtbar) steht nicht im Menü`);
     for (const a of k.apps) {
-      assert.ok(menue.includes(a), `${k.id}: App ${a} steht nicht im Menü (modules/tco/web/index.ts)`);
+      assert.ok(menue.includes(a), `${k.id}: App ${a} steht nicht im Menü (modules/tco/web/index.ts, web/src/shell/core.tsx)`);
       // der Knopf „Hilfe“ öffnet genau ein Kapitel je App
       assert.equal(app.get(a), undefined, `${k.id}: App ${a} hat schon das Kapitel ${app.get(a)}`);
       app.set(a, k.id);

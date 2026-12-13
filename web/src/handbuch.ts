@@ -17,13 +17,17 @@ export type Block =
   | { art: 'ablauf'; schritte: { wer: string; was: string }[] };
 
 export interface KapitelKopf {
-  id: string; modul: string; titel: string; teil: number; reihenfolge: number; apps: string[]; fuer: string; stand: string; abschnitte: string[];
+  id: string; modul: string; titel: string; teil: number; reihenfolge: number; apps: string[]; sichtbar?: string[]; fuer: string; stand: string; abschnitte: string[];
 }
 export interface Kapitel extends KapitelKopf { bloecke: Block[] }
 export interface Teil { modul: string; nr: number; titel: string; text: string }
 export interface HandbuchInhalt { titel: string; teile: Teil[]; kapitel: KapitelKopf[] }
 
-export const kapitelSichtbar = (k: KapitelKopf, apps: string[]): boolean => !k.apps.length || k.apps.some((a) => apps.includes(a));
+/** ohne App und ohne „sichtbar“ für alle; sonst, wer eine der Apps (oder der in „sichtbar“ genannten) im Menü hat */
+export function kapitelSichtbar(k: KapitelKopf, apps: string[]): boolean {
+  const alle = [...k.apps, ...(k.sichtbar ?? [])];
+  return !alle.length || alle.some((a) => apps.includes(a));
+}
 
 /** Handbuch dieses Benutzers: nur seine Kapitel, Teile ohne Kapitel entfallen */
 export function sichtbaresHandbuch(h: HandbuchInhalt, apps: string[]): HandbuchInhalt {

@@ -7,7 +7,7 @@ import path from 'node:path';
  * Lesen der Dateien (ohne Datenbank, geprüft in server/test/handbuch.test.ts); Anzeige in der Hilfe (web/src/components/Handbuch.tsx),
  * Ausdruck als PDF in handbuch-pdf.ts. Beschreibung: docs/portal/anwenderhandbuch.md
  *
- * Format einer Kapiteldatei: Kopf zwischen zwei Zeilen „---“ (titel, teil, reihenfolge, apps, fuer, stand), danach Text mit
+ * Format einer Kapiteldatei: Kopf zwischen zwei Zeilen „---“ (titel, teil, reihenfolge, apps, sichtbar, fuer, stand), danach Text mit
  * wenigen Zeichen: „## “/„### “ Überschrift, „1. “ Schritt, „- “ Aufzählung, „> “ Hinweis, „| a | b |“ Tabelle (erste Zeile =
  * Kopf), **fett**, [Text](kapitel:<id>) Verweis auf ein Kapitel, [Text](/pfad) Verweis auf eine App, und die Skizze
  * „```ablauf“ … „```“ mit einer Zeile „Wer: Was“ je Schritt. Die Anzeige baut daraus Elemente – HTML aus dem Text gibt es nicht.
@@ -31,6 +31,8 @@ export interface KapitelKopf {
   reihenfolge: number;
   /** Apps (Portalpfade), zu denen das Kapitel gehört: Wer eine davon im Menü hat, sieht es; ohne App sehen es alle */
   apps: string[];
+  /** nur sichtbar für, wer eine dieser Apps hat – ohne dass der Knopf „Hilfe“ dort dieses Kapitel öffnet (z. B. Anhang Technik für Admins) */
+  sichtbar: string[];
   /** für wen, als Text („Mitglieder“) */
   fuer: string;
   /** Stand JJJJ-MM-TT */
@@ -107,12 +109,13 @@ export function kapitelLesen(modul: string, datei: string, inhalt: string): Kapi
   if (!titel) throw new Error(`${datei}: „titel“ fehlt.`);
   if (!Number.isInteger(teil) || teil < 1) throw new Error(`${datei}: „teil“ fehlt (Nummer des Teils aus inhalt.json).`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(stand)) throw new Error(`${datei}: „stand“ fehlt (JJJJ-MM-TT).`);
-  const apps = (kopf.get('apps') ?? '').split(',').map((a) => a.trim()).filter(Boolean);
-  const falsch = apps.find((a) => !/^\/[\w\-/]+$/.test(a));
+  const liste = (k: string) => (kopf.get(k) ?? '').split(',').map((a) => a.trim()).filter(Boolean);
+  const apps = liste('apps'), sichtbar = liste('sichtbar');
+  const falsch = [...apps, ...sichtbar].find((a) => !/^\/[\w\-/]+$/.test(a));
   if (falsch) throw new Error(`${datei}: „${falsch}“ ist kein Pfad einer App.`);
   const bloecke = bloeckeLesen(m[2]);
   return {
-    id: `${modul}-${datei.replace(/\.md$/, '')}`, modul, titel, teil, reihenfolge: Number(kopf.get('reihenfolge') ?? 100) || 100, apps,
+    id: `${modul}-${datei.replace(/\.md$/, '')}`, modul, titel, teil, reihenfolge: Number(kopf.get('reihenfolge') ?? 100) || 100, apps, sichtbar,
     fuer: kopf.get('fuer') ?? '', stand, abschnitte: bloecke.flatMap((b) => (b.art === 'titel' && b.stufe === 2 ? [b.text] : [])), bloecke,
   };
 }
