@@ -595,7 +595,8 @@ export const TCO_JOBS: JobDef[] = [
       + 'trägt sie in den Vereinskalender ein (Art „Mannschaft / Spieltag“, mit Platzzuordnung) und sperrt die Freiplätze als '
       + '„Medenspiel <Altersklasse>“ – nur vom 1. Mai bis 30. September und nur die Freiplätze 1–5, nie die Halle: '
       + '4er-Mannschaft 2 Plätze für 5 Stunden, 6er-Mannschaft 3 Plätze für 6 Stunden. Verlegungen werden nachgeführt, Buchungen nie storniert (Konflikte im Protokoll). '
-      + 'Für die App Spielberichte: Spieltag je Begegnung und die Spieler aller beteiligten Vereine (auch der Gäste) aus der nuLiga-Vereinsmeldeliste der Konkurrenz (alle Spieler, Mannschaft aus den Mannschaftsportraits) in die Meldelisten.',
+      + 'Für die App Spielberichte: Spieltag je Begegnung und die Spieler aller beteiligten Vereine (auch der Gäste) aus der nuLiga-Vereinsmeldeliste der Konkurrenz (alle Spieler, Mannschaft aus den Mannschaftsportraits) in die Meldelisten. '
+      + 'Auswärtsspiele: Den Spielbericht (Aufstellung und Sätze) trägt der Gastgeber in nuLiga ein – er wird schreibgeschützt übernommen (für Anzeige und Hallenabrechnung), Korrekturen zwei Wochen lang nachgezogen.',
     bereich: 'Allgemein → Vereinskalender',
     standardPlan: { art: 'taeglich', uhrzeit: '04:20', wochentage: [] },
     recht: 'tco.kalender:edit',
@@ -608,7 +609,7 @@ export const TCO_JOBS: JobDef[] = [
       const { withChange, sql } = await db();
       const [v] = await sql`select nuliga_vereine from tco.verein where id = 1`;
       return nuligaLauf(heute(), ctx.von.name, (fn) => withChange(aenderung(ctx, 'KAL_EVENT', 'nuLiga-Medenspiele'), fn), (t, stufe) => ctx.log(t, stufe ?? 'info'),
-        nuligaVereine(v?.nuliga_vereine as string | null));
+        nuligaVereine(v?.nuliga_vereine as string | null), sql as never);
     },
   },
   {
