@@ -243,6 +243,13 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             {' '}<Link onClick={() => setUmlauf(t.umlauf!.id)}>Anzeigen</Link>
           </MessageStrip>
         )}
+        {t?.nur_checkliste && (
+          <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
+            Diese Aufgaben gehören zu keinem Tagesordnungspunkt (ohne Thema angelegt oder aus einer Checkliste entstanden) – deshalb steht dieser Eintrag nicht im Themenparkplatz.
+            {darf && <Button design="Transparent" icon="bookmark" disabled={busy} style={{ marginLeft: '0.5rem' }} tooltip="Danach lässt sich das Thema wie jedes andere in eine Sitzung übernehmen"
+                             onClick={() => tun(() => api.post(`${VS}/themen/${t.id}/in-parkplatz`))}>In den Themenparkplatz aufnehmen</Button>}
+          </MessageStrip>
+        )}
         {t && !darf && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Ändern kann nur der Einreicher oder wer Vorstandssitzungen pflegt.</MessageStrip>}
         {t?.zusammengefuehrt_in && (
           <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>

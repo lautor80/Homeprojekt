@@ -1,7 +1,8 @@
 /**
  * Dateiablage Stufe 1 (Issue 639): Anlagen der Vorstands-App liegen in Paperless, das Portal speichert nur die Verknüpfung.
  *
- * Gilt für tco.vs_anlagen (Sitzung, Tagesordnungspunkt) und tco.vs_themen_anlagen (Thema, Aufgabe/Schritt).
+ * Gilt für tco.vs_anlagen (Sitzung, Tagesordnungspunkt), tco.vs_themen_anlagen (Thema, Aufgabe/Schritt) und
+ * tco.cl_anlagen (Checkliste, Checklistenpunkt – Issue 713).
  *  - Hochladen bleibt schnell: die Datei wird wie bisher im Portal gesichert (inhalt) und gleich danach im Hintergrund
  *    nach Paperless gegeben (ablageAnstossen). Mit der Dokumentnummer wird inhalt geleert.
  *  - Ist Paperless nicht erreichbar oder verarbeitet es noch, bleibt die Datei vorübergehend im Portal; der Job
@@ -31,8 +32,8 @@ import { K } from '../paperless-kontexte.js';
 import { DB, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import { sitzungNr } from './regeln.js';
 
-export type AnlageTabelle = 'vs_anlagen' | 'vs_themen_anlagen';
-const TABELLEN: AnlageTabelle[] = ['vs_anlagen', 'vs_themen_anlagen'];
+export type AnlageTabelle = 'vs_anlagen' | 'vs_themen_anlagen' | 'cl_anlagen';
+const TABELLEN: AnlageTabelle[] = ['vs_anlagen', 'vs_themen_anlagen', 'cl_anlagen'];
 /** ablage_versuch für Dateien, die im Portal bleiben (Dateityp) */
 export const BLEIBT = 99;
 
@@ -106,6 +107,10 @@ async function werte(t: AnlageTabelle, id: number, v: Verein): Promise<Record<st
     ? await DB`select a.dateiname, a.erstellt_von, (a.erstellt_am at time zone 'Europe/Berlin')::date::text as datum,
                       s.jahr, s.lfd, s.reihe, s.titel as sitzung, tp.titel as top
                  from tco.vs_anlagen a join tco.vs_sitzungen s on s.id = a.sitzung_id left join tco.vs_tops tp on tp.id = a.top_id where a.id = ${id}`
+    : t === 'cl_anlagen'
+    ? await DB`select a.dateiname, a.erstellt_von, (a.erstellt_am at time zone 'Europe/Berlin')::date::text as datum,
+                      c.titel as checkliste, sc.titel as punkt
+                 from tco.cl_anlagen a join tco.cl_checklisten c on c.id = a.checkliste_id left join tco.cl_schritte sc on sc.id = a.schritt_id where a.id = ${id}`
     : await DB`select a.dateiname, a.erstellt_von, (a.erstellt_am at time zone 'Europe/Berlin')::date::text as datum,
                       th.titel as thema, sc.titel as schritt
                  from tco.vs_themen_anlagen a join tco.vs_themen th on th.id = a.thema_id left join tco.vs_schritte sc on sc.id = a.schritt_id where a.id = ${id}`;
@@ -114,6 +119,9 @@ async function werte(t: AnlageTabelle, id: number, v: Verein): Promise<Record<st
   if (t === 'vs_anlagen') {
     bezug = `${sitzungNr(Number(r.jahr), Number(r.lfd), (r.reihe as string) ?? 'VS')} ${r.sitzung}${r.top ? ` – TOP „${r.top}“` : ''}`;
     art = r.top ? 'Tagesordnungspunkt' : 'Sitzung';
+  } else if (t === 'cl_anlagen') {
+    bezug = `Checkliste „${r.checkliste}“${r.punkt ? `, Punkt „${r.punkt}“` : ''}`;
+    art = r.punkt ? 'Checklistenpunkt' : 'Checkliste';
   } else {
     bezug = `Thema „${r.thema}“${r.schritt ? `, Aufgabe „${r.schritt}“` : ''}`;
     art = r.schritt ? 'Aufgabe' : 'Thema';

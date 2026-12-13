@@ -103,6 +103,8 @@ export interface Thema {
   einreicher: string; eigenes: boolean; von: string; bis: string; helfer_info: string | null; dauer_min: number | null;
   /** Projekt aus der App Projekte (Issue 692) – gilt auch für den Tagesordnungspunkt */
   projekt: ProjektKurz | null;
+  /** Checklistenthema (Issue 713): nur aus einer Checkliste entstanden, steht (noch) nicht im Themenparkplatz */
+  nur_checkliste?: boolean;
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean; frist: 'VERSPAETET' | 'BALD' | null;
   sitzung: { id: number; nr: string; datum: string; status: Status; top_id: number | null; vertagt: boolean } | null;
@@ -128,6 +130,8 @@ export interface Schritt {
   projekt: ProjektKurz | null;
   /** Fortschritt in % (Vorgang im Projekt) und ob die Aufgabe nur im Projekt angelegt wurde (Projektthema) */
   fertig?: number; nur_projekt?: boolean;
+  /** nur aus einer Checkliste entstanden (Checklistenthema, nicht im Themenparkplatz – Issue 713); Herkunft aus einer Checkliste */
+  nur_checkliste?: boolean; checkliste?: { id: number; titel: string; bezug_id: number | null } | null;
   /** Plan/Ist im Projekt: Planstunden aus dem Ressourcenplan, bestätigte Stunden */
   stunden?: { plan: number; ist: number } | null;
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;

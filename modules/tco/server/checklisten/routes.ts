@@ -1,13 +1,18 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
+import { BusinessError } from '../../../../server/src/errors.js';
 import { DB, vereinLesen } from '../verein.js';
 import {
   abhaken, bezugLoeschen, checklisteAendern, checklisteAnlegen, checklisteKopieren, checklisteLesen, checklisteLoeschen, checklistenLesen,
   eventsZuordnen, eventsZurAuswahl, kategorieLoeschen, kategorienLesen, kategorieSpeichern, personenLesen, schrittAendern, schrittAnlegen,
-  schritteKopieren, schritteOrdnen, schrittLoeschen, STAND_TEXT, terminZuordnen, importAusfuehren, importLesen, IMPORT_SPALTEN, MAX_STUFEN, kategorieSetzen, schrittVerschieben,
+  schritteKopieren, schritteOrdnen, schrittLoeschen, STAND_TEXT, terminZuordnen, einstellungenSpeichern, importAusfuehren, importLesen, IMPORT_SPALTEN, MAX_STUFEN, kategorieSetzen, schrittVerschieben,
 } from './logik.js';
 import { checklistePdf } from './pdf.js';
+import { anlageAnlegen, anlageLoeschen } from './anlagen.js';
+import { ablageAnstossen, anlageSenden, dateiAus, DATEI_SPALTEN } from '../vorstand/anlagen-ablage.js';
+import { datei, dateienSchema, linkSchema } from '../vorstand/routen-basis.js';
+import { hakenZurAufgabe } from '../vorstand/checklisten-aufgaben.js';
 
 /**
  * Berechtigungsobjekte Checklisten:
@@ -40,6 +45,8 @@ export async function checklistenRoutes(app: FastifyInstance) {
   app.get('/checklisten', lesen, async (req) => ({
     checklisten: await checklistenLesen(DB), kategorien: await kategorienLesen(DB), personen: await personenLesen(DB),
     events: await eventsZurAuswahl(DB), stand_text: STAND_TEXT, import_spalten: IMPORT_SPALTEN, max_stufen: MAX_STUFEN, pflege: can(req, P_CL.edit),
+    /** Aufgaben aus Punkten anlegen (Issue 713): Checklisten pflegen und Vorstandssitzungen ansehen */
+    aufgaben: can(req, P_CL.edit) && can(req, 'tco.vorstand:display'),
   }));
 
   app.get('/checklisten/:id', lesen, async (req) => checklisteLesen(DB, pId.parse(req.params).id));
@@ -152,8 +159,55 @@ export async function checklistenRoutes(app: FastifyInstance) {
   app.post('/checklisten/bezuege/:id/schritte/:schritt', pflege, async (req) => {
     const p = z.object({ id: nr, schritt: nr }).parse(req.params);
     const b = z.object({ erledigt: z.boolean(), notiz: text(500) }).parse(req.body);
-    await change(req, (tx) => abhaken(tx, p.id, p.schritt, b, wer(req)), { action: 'CL_ABHAKEN' });
-    return { text: b.erledigt ? 'Erledigt.' : 'Wieder offen.' };
+    // gibt es zu Punkt und Termin eine Aufgabe (Issue 713), folgt sie dem Haken
+    const aufgabe = await change(req, async (tx) => {
+      await abhaken(tx, p.id, p.schritt, b, wer(req));
+      return hakenZurAufgabe(tx, p.id, p.schritt, b.erledigt, { name: wer(req), userId: req.user?.id ?? null });
+    }, { action: 'CL_ABHAKEN' });
+    return { text: `${b.erledigt ? 'Erledigt.' : 'Wieder offen.'}${aufgabe ? ` Die Aufgabe dazu ist ebenfalls ${b.erledigt ? 'erledigt' : 'wieder offen'}.` : ''}` };
+  });
+
+  // ---------------------------------------------------------------- Wiederholung und Aufgaben (Issue 688/713)
+  app.put('/checklisten/:id/einstellungen', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({
+      /** Aufgaben so viele Tage vor der Fälligkeit automatisch anlegen; leer = nie */
+      aufgaben_tage: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().int().min(0).max(365).nullable()),
+      /** jährlicher Stichtag „MM-TT“; leer = keine Wiederholung */
+      jaehrlich: z.preprocess((v) => (v === '' ? null : v), z.string().regex(/^\d{2}-\d{2}$/, 'Stichtag als MM-TT').nullable()),
+    }).parse(req.body);
+    await change(req, (tx) => einstellungenSpeichern(tx, id, b, wer(req)), { action: 'CL_AENDERN' });
+    return { text: 'Gesichert.' };
+  });
+
+  // ---------------------------------------------------------------- Dokumente und Links (Issue 713): Ablage in Paperless
+  /** schritt_id leer = zur ganzen Checkliste */
+  app.post('/checklisten/:id/anlagen', { ...pflege, bodyLimit: 25 * 1024 * 1024 }, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ dateien: dateienSchema.max(20), schritt_id: nr.nullish() }).parse(req.body);
+    await change(req, async (tx) => { for (const d of b.dateien) await anlageAnlegen(tx, id, b.schritt_id ?? null, datei(d), wer(req)); }, { action: 'CL_ANLAGE' });
+    ablageAnstossen();
+    return { text: `${b.dateien.length} Dokument${b.dateien.length === 1 ? '' : 'e'} gesichert – die Ablage in Paperless läuft.` };
+  });
+
+  app.post('/checklisten/:id/links', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = linkSchema.extend({ schritt_id: nr.nullish() }).parse(req.body);
+    await change(req, (tx) => anlageAnlegen(tx, id, b.schritt_id ?? null, { url: b.url, bezeichnung: b.bezeichnung ?? null }, wer(req)), { action: 'CL_ANLAGE' });
+    return { text: 'Verknüpfung hinzugefügt.' };
+  });
+
+  app.get('/checklisten/anlagen/:id', lesen, async (req, reply) => {
+    const { id } = pId.parse(req.params);
+    const [a] = await DB.unsafe(`select ${DATEI_SPALTEN} from tco.cl_anlagen where id = $1`, [id]);
+    if (!a) throw new BusinessError('Das Dokument gibt es nicht (mehr).', 404);
+    return anlageSenden(reply, dateiAus(a));
+  });
+
+  app.delete('/checklisten/anlagen/:id', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    await change(req, (tx) => anlageLoeschen(tx, id, wer(req)), { action: 'CL_ANLAGE' });
+    return { text: 'Verknüpfung entfernt – ein Dokument bleibt in Paperless.' };
   });
 
   // ---------------------------------------------------------------- Kategorien

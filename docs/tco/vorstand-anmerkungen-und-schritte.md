@@ -38,6 +38,9 @@ Ein **Schritt** (`tco.vs_schritte`) ist die Aufgabe selbst – mit Verweis auf d
 - **Aus Checkliste übernehmen:** Jeder Schritt ohne Unterschritte einer Checkliste (Vorstand → Checklisten) wird ein Schritt; Termin „x Tage
   vorher“ relativ zu einem Zieldatum (Vorgabe: „spätestens bis“ des Themas) bzw. das feste Datum der Vorlage; ein Name aus der Vorlage wird
   Vorstand oder Helfer zugeordnet, sonst Einreicher bzw. Extern.
+- **Einzelner Punkt, Aufgaben nur aus Checklisten, automatisch vor der Fälligkeit** (Issue 713): statt der ganzen Checkliste ein Punkt oder
+  Knoten; Aufgaben ohne Thema im Abschnitt *Aus Checklisten* der Aufgabenübersicht; Job und jährliche Wiederholung – siehe
+  [checklisten.md](checklisten.md#dokumente-aufgaben-und-jährliche-wiederholung-issue-713-und-688).
 - **Als Checkliste speichern** (Gegenrichtung, Knopf neben *Aus Checkliste übernehmen*, sobald es Schritte gibt): die Schritte des Themas
   (ohne „entfällt“, auch bei abgeschlossenen Themen) werden eine neue Checkliste – Titel (Vorgabe: Titel des Themas), Kategorie, Verantwortliche
   wahlweise mit Namen; Termine als „x Tage vorher/danach“ relativ zu „spätestens bis“, ohne Termin ohne Terminbezug. Status und Verlauf kommen
@@ -105,3 +108,20 @@ durch die Liste (vorherige/nächste) und Schließen.
   `POST …/gelesen` setzt den Zeitpunkt (eigener Aufruf, damit das Lesen nichts ändert). `POST /vorstand/themen/:id/anlagen` nimmt optional
   `schritt_id`. Helfer laden über `GET /vorstand/meine/schritte/:id/anlagen/:aid` alle Dateien des Themas ihrer Aufgabe.
 - Die Aufgaben „Aus Protokollen“ (alte Protokollaufgaben) haben keinen Verlauf und keine Dateien; sie verweisen weiter auf ihre Sitzung.
+
+## Aufgabe ohne Thema
+
+Nicht jede Aufgabe gehört zu einem Thema des Themenparkplatzes oder zu einem Tagesordnungspunkt („Schlüssel nachmachen
+lassen“). Unter **Vorstandssitzungen → Aufgaben → „Neue Aufgabe“** entsteht sie direkt – mit Verantwortlichem, Termin und
+Benachrichtigung wie jeder Schritt – und steht im Abschnitt **„Ohne Thema“**.
+
+- Technisch liegt sie an einem eigenen Eintrag gleichen Namens, der nicht im Themenparkplatz und nicht in der Suche
+  erscheint (dasselbe Kennzeichen wie bei Aufgaben aus Checklisten, `vs_themen.nur_checkliste`, nur ohne Checkliste). Dadurch
+  gibt es **keine zweite Art von Aufgabe**: Verlauf, Dateien und Links, „Meine Aufgaben“, der persönliche Link und die
+  Erinnerungen funktionieren unverändert.
+- Wird aus der Aufgabe doch ein Fall für die Sitzung: Aufgabe öffnen → zum Eintrag → **„In den Themenparkplatz aufnehmen“**.
+  Ab dann ist es ein gewöhnliches Thema und kann Tagesordnungspunkt werden; weitere Schritte lassen sich dort ergänzen.
+- Anlegen darf, wer die Vorstandssitzungen sehen darf (wie beim Einreichen eines Themas); ändern der Anleger oder wer
+  Vorstandssitzungen pflegt. Route: `POST /api/m/tco/vorstand/aufgaben`, Logik `freieAufgabe` in
+  `modules/tco/server/vorstand/checklisten-aufgaben.ts`.
+
