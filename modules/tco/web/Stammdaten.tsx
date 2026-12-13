@@ -146,13 +146,15 @@ function VereinFormular({ teile }: { teile: Teil[] }) {
             <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.75rem' }}>
               Der Job „Hallenrechnungen: Sammelversand per E-Mail“ verschickt die Rechnungen „In Bearbeitung“ wie der Dialog „Sammelversand“ der Hallenabrechnung –
               je Empfänger eine E-Mail mit allen seinen Rechnungen. Ein Empfänger ist erst an der Reihe, wenn die Summe seiner offenen Rechnungen den Mindestbetrag
-              erreicht; darunter bleibt alles liegen und wächst bis zum nächsten Lauf. Wann der Job läuft, steht unter{' '}
+              erreicht; darunter bleibt alles liegen und wächst bis zum nächsten Lauf – längstens bis zur Altersgrenze. Wann der Job läuft, steht unter{' '}
               <Link onClick={() => { window.location.assign('/admin/jobs'); }}>Administration → System → Jobs</Link> (Vorgabe: montags 09:00, nicht eingeplant).
             </MessageStrip>
             <Panel headerText="Sammelversand als Job" fixed>
               <FormGrid>
                 <TextField label="Mindestbetrag je Empfänger (€) – Summe seiner offenen Rechnungen" type="Number" value={String(v.halle_versand_mindestbetrag ?? 20)}
                            onChange={s('halle_versand_mindestbetrag')} readonly={ro} />
+                <TextField label="Altersgrenze in Wochen – danach auch unter dem Mindestbetrag versenden (0 = aus)" type="Number" value={String(v.halle_versand_wochen ?? 0)}
+                           onChange={s('halle_versand_wochen')} readonly={ro} />
                 <FieldBox label="Absender (aus Schnittstellen → E-Mail → Absender)">
                   <Select style={{ width: '100%' }} disabled={ro} valueState={fehlt ? 'Critical' : 'None'}
                           onChange={(e) => setV({ ...v, halle_versand_absender: (e.detail.selectedOption as HTMLElement).dataset.a ?? '' })}>
@@ -201,8 +203,43 @@ function VereinFormular({ teile }: { teile: Teil[] }) {
         <ChangeHistoryButton objectType="TCO_VEREIN" objectKey="1" />
         {!ro && <Button design="Emphasized" loading={busy} onClick={save}>Sichern</Button>}
       </>} />
+      {mit('versand') && <VersandSperren />}
       {mit('versand') && <VersandMailtext />}
     </>
+  );
+}
+
+interface Sperre { adrnr: string; name: string; grund: string; gesperrt_am: string; gesperrt_von: string | null }
+
+/**
+ * Sperre je Kunde im Abschnitt „Rechnungsversand“: Empfänger, die der Job nie automatisch anschreibt. Gesetzt wird die
+ * Sperre im Dialog „Sammelversand“ der Hallenabrechnung (Schloss am Empfänger) – hier steht die Liste zum Aufheben.
+ */
+function VersandSperren() {
+  const can = useCan();
+  const darf = can('tco.halle:versand');
+  const [liste, setListe] = useState<Sperre[]>([]);
+  const laden = useCallback(() => { if (darf) api.get<Sperre[]>(`${TCO}/halle/sammelversand/sperren`).then(setListe).catch(fehlerMelden('Versandsperren')); }, [darf]);
+  useEffect(() => { laden(); }, [laden]);
+  const aufheben = (x: Sperre) => api.put<{ text: string }>(`${TCO}/halle/sammelversand/sperren/${x.adrnr}`, { gesperrt: false })
+    .then((r) => { toast(r.text); laden(); }).catch(fehlerMelden('Versandsperre'));
+  return (
+    <div style={{ marginTop: '1.5rem' }}>
+      <div className="portal-schnitt__bereich">Nie automatisch versenden</div>
+      <Text className="portal-muted portal-small" style={{ display: 'block', marginBottom: '0.5rem' }}>
+        Diese Empfänger lässt der Job aus – unabhängig von Betrag und Alter. Im Dialog „Sammelversand“ und einzeln bleiben ihre Rechnungen versendbar.
+        Gesperrt wird im Dialog „Sammelversand“ der Hallenabrechnung über das Schloss am Empfänger.
+      </Text>
+      {!darf && <Text className="portal-muted">Die Liste sieht, wer Hallenrechnungen versenden darf.</Text>}
+      {darf && !liste.length && <Text className="portal-muted">Kein Empfänger gesperrt.</Text>}
+      {liste.map((x) => (
+        <FlexBox key={x.adrnr} alignItems="Center" style={{ gap: '0.75rem', flexWrap: 'wrap', padding: '0.25rem 0', borderBottom: '1px solid var(--sapList_BorderColor)' }}>
+          <Text style={{ fontWeight: 'bold', minWidth: '12rem' }}>{x.name || x.adrnr}</Text>
+          <Text className="portal-muted portal-small" style={{ flex: 1 }}>gesperrt am {x.gesperrt_am.split('-').reverse().join('.')}{x.gesperrt_von ? ` von ${x.gesperrt_von}` : ''}{x.grund ? ` – ${x.grund}` : ''}</Text>
+          <Button design="Transparent" icon="unlocked" onClick={() => aufheben(x)}>Sperre aufheben</Button>
+        </FlexBox>
+      ))}
+    </div>
   );
 }
 

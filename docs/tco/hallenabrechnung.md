@@ -28,6 +28,7 @@ Migration `195_halle_rechnungsversand.sql`):
 |---|---|---|
 | Mindestbetrag je Empfänger | 20,00 € | Grenze für die Summe der offenen Rechnungen; 0 = alles versenden |
 | Nur prüfen, nichts versenden | **an** | Probelauf: nichts wird gedruckt oder versendet, das Protokoll zeigt je Empfänger, wer eine E-Mail bekäme |
+| Altersgrenze in Wochen | 0 (aus) | Ist die älteste Rechnung eines Empfängers so viele Wochen alt, wird auch unter dem Mindestbetrag versendet – sonst blieben Kleinbeträge liegen, wenn jemand nicht mehr bucht. Leere Rechnungen (0 €) löst das Alter nicht aus |
 | Absender | keiner | Auswahl aus den Absendern der Anbindung „E-Mail-Versand“ (*Schnittstellen → E-Mail*). Ohne Absender versendet der Job nichts (Warnung) |
 | Text der E-Mail | Standardtext | derselbe Text wie *E-Mail-Texte → Hallenrechnung* – eine Stelle, zwei Zugänge |
 
@@ -39,9 +40,12 @@ Protokoll des Probelaufs prüfen, wer eine E-Mail bekäme. 3. Haken „Nur prüf
 
 **Verhalten im Lauf:** Abbruch in der Jobs-App wirkt zwischen zwei Empfängern; der Fehler eines Empfängers hält die übrigen nicht auf (Warnzeile). Ist nichts fällig,
 wird ein Planlauf nicht aufbewahrt. Die E-Mails gehen mit dem gewählten Absender hinaus (nicht mit der Adresse dessen, der den Job startet) und stehen im Mailprotokoll
-unter der Anwendung `HALLENRECHNUNG`. Ist die App *Hallenabrechnung* abgeschaltet, ruht der Job.
+unter der Anwendung `HALLENRECHNUNG`. Ist die App *Hallenabrechnung* oder die Funktion *Sammelversand* abgeschaltet (Einstellungen → Funktionen), ruht der Job.
 
-**Bewusst nicht gebaut:** eine Altersgrenze („spätestens nach n Wochen auch unter dem Mindestbetrag versenden“) und eine Sperre je Kunde („nie automatisch“). Beides
-ließe sich im Abschnitt *Rechnungsversand* ergänzen.
+**Sperre je Kunde („nie automatisch versenden“).** Im Dialog *Sammelversand* der Hallenabrechnung nimmt das Schloss am Empfänger ihn vom Job aus (Recht
+`tco.halle:versand`, Tabelle `tco.halle_versand_sperre`, `GET /halle/sammelversand/sperren`, `PUT /halle/sammelversand/sperren/:adrnr`). Der Job lässt gesperrte
+Empfänger unabhängig von Betrag und Alter aus und nennt sie im Protokoll als Info, nicht als Warnung. Im Dialog und im Einzelversand bleiben ihre Rechnungen
+versendbar. Die Liste der Sperren mit „Sperre aufheben“ steht im Abschnitt *Rechnungsversand* der Einstellungen. Sperren lassen sich nur für Empfänger mit
+Kundendaten setzen (Mitglied oder Kunde).
 
 Tests: `server/test/tco_jobs.test.ts` (Auswahl, Jobdefinition), `server/test/tco_halle.test.ts` (Probelauf, Absender, Versand, Mindestbetrag).

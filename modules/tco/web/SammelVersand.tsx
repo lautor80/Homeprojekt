@@ -18,6 +18,8 @@ import { zahlLesen } from '@core/zahlen';
 interface Vorschlag {
   rgnr: string; kunde: string; name: string; adrnr: string | null; betrag: number; positionen: number; angelegt_am: string | null;
   email: string; vorname: string; wiedereroeffnet: boolean; hinweis: string | null;
+  /** Empfänger ist vom automatischen Versand (Job) ausgenommen */
+  sperre: boolean;
 }
 interface Vorlage { betreff: string; text: string; platzhalter: string[] }
 interface Zeile { quelle: string; ok: boolean; text: string; rgnrs: string[] }
@@ -68,6 +70,15 @@ export function SammelVersandDialog({ open, onClose, onDone }: { open: boolean; 
     if (x.hinweis) return;
     setAuswahl((a) => { const n = new Set(a); if (an) n.add(x.rgnr); else n.delete(x.rgnr); return n; });
   };
+
+  /** Sperre je Kunde (Issue 680): „nie automatisch versenden“ – gilt nur für den Job, hier bleibt die Rechnung wählbar */
+  async function sperren(x: Vorschlag) {
+    if (!x.adrnr) return;
+    try {
+      await api.put(`${H}/sammelversand/sperren/${x.adrnr}`, { gesperrt: !x.sperre });
+      setDaten((d) => d?.map((y) => (y.adrnr === x.adrnr ? { ...y, sperre: !x.sperre } : y)) ?? d);
+    } catch (e) { setError((e as Error).message); }
+  }
 
   /** je Empfänger ein Aufruf: Druck, Ablage und E-Mail – der Fortschritt bleibt sichtbar, Fehler halten die übrigen nicht auf */
   async function versenden() {
@@ -191,7 +202,18 @@ export function SammelVersandDialog({ open, onClose, onDone }: { open: boolean; 
                           <Text>{x.rgnr}</Text>
                           {x.wiedereroeffnet && <div><ObjectStatus state="Critical">wieder eröffnet</ObjectStatus></div>}
                         </td>
-                        <td><Text>{x.name}</Text></td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                            <Text>{x.name}</Text>
+                            {x.adrnr && (
+                              <Button design="Transparent" icon={x.sperre ? 'locked' : 'unlocked'}
+                                      tooltip={x.sperre ? 'Vom Job ausgenommen (nie automatisch versenden) – Sperre aufheben' : 'Diesen Empfänger vom Job ausnehmen: nie automatisch versenden'}
+                                      accessibleName={x.sperre ? `Sperre für ${x.name} aufheben` : `${x.name} vom automatischen Versand ausnehmen`}
+                                      onClick={(e) => { e.stopPropagation(); sperren(x); }} />
+                            )}
+                          </div>
+                          {x.sperre && <div><ObjectStatus state="Information">nie automatisch (Job)</ObjectStatus></div>}
+                        </td>
                         <td>
                           {x.email
                             ? <ObjectStatus state="Positive" showDefaultIcon>{x.email}</ObjectStatus>
@@ -210,7 +232,7 @@ export function SammelVersandDialog({ open, onClose, onDone }: { open: boolean; 
           )}
           <Text className="portal-muted portal-small">
             Vorgeschlagen werden alle Rechnungen im Status „In Bearbeitung“. Der Versand erfolgt ausschließlich per E-Mail, je Empfänger
-            eine E-Mail mit allen gewählten Rechnungen als Anhang.{gesperrt.length ? ` ${gesperrt.length} Rechnung(en) sind nicht versendbar.` : ''}
+            eine E-Mail mit allen gewählten Rechnungen als Anhang. Das Schloss am Empfänger nimmt ihn vom automatischen Versand (Job) aus.{gesperrt.length ? ` ${gesperrt.length} Rechnung(en) sind nicht versendbar.` : ''}
           </Text>
         </>}
 

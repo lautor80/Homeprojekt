@@ -508,14 +508,15 @@ export const TCO_JOBS: JobDef[] = [
     text: 'Hallenrechnungen: Sammelversand per E-Mail',
     beschreibung: 'Versendet die Hallenrechnungen „In Bearbeitung“ per E-Mail – wie der Dialog „Sammelversand“ der Hallenabrechnung: je Empfänger eine '
       + 'E-Mail mit allen seinen Rechnungen, Neudruck nach Paperless, Status „Versendet“. Ein Empfänger ist erst an der Reihe, wenn die Summe seiner '
-      + 'offenen Rechnungen den Mindestbetrag erreicht. Mindestbetrag, Probelauf („nur prüfen“), Absender und Text stehen unter '
+      + 'offenen Rechnungen den Mindestbetrag erreicht oder die älteste Rechnung die Altersgrenze überschreitet; gesperrte Kunden bleiben aus. '
+      + 'Mindestbetrag, Altersgrenze, Sperren, Probelauf („nur prüfen“), Absender und Text stehen unter '
       + 'Einstellungen → TC Oberthal → Tennishalle → Rechnungsversand.',
     bereich: 'Finanzen → Hallenabrechnung',
     standardPlan: { art: 'taeglich', uhrzeit: '09:00', wochentage: [1] },
     standardEingeplant: false,
     recht: 'tco.halle:versand',
     ausfuehren: async (ctx) => {
-      const aus = abgeschaltet(ctx, appAus('Hallenabrechnung'));
+      const aus = abgeschaltet(ctx, appAus('Hallenabrechnung') ?? funktionAus('tco.halle.sammelversand', 'Sammelversand'));
       if (aus) return aus;
       const { DB, vereinLesen } = await import('./verein.js');
       const { versandVorschlag, sammelversand } = await import('./halle/sammelversand.js');
@@ -524,11 +525,17 @@ export const TCO_JOBS: JobDef[] = [
       const { withChange } = await db();
       const v = await vereinLesen();
       const grenze = v.halle_versand_mindestbetrag;
-      const { faellig, wartend } = versandAuswahl(await versandVorschlag(DB), grenze);
-      const rest = wartend.length
-        ? `${n(wartend.length, 'Empfänger wartet', 'Empfänger warten')} unter dem Mindestbetrag von ${eur(grenze)} (zusammen ${eur(wartend.reduce((s, g) => s + g.summe, 0))})`
-        : '';
+      const { heute, dat } = await import('./format.js');
+      const wochen = v.halle_versand_wochen;
+      const { faellig, wartend, ausgenommen } = versandAuswahl(await versandVorschlag(DB), { mindestbetrag: grenze, wochen, heute: heute() });
+      const summe = (l: { summe: number }[]) => eur(l.reduce((s, g) => s + g.summe, 0));
+      const rest = [
+        wartend.length ? `${n(wartend.length, 'Empfänger wartet', 'Empfänger warten')} unter dem Mindestbetrag von ${eur(grenze)} (zusammen ${summe(wartend)})` : '',
+        ausgenommen.length ? `${n(ausgenommen.length, 'Empfänger ist', 'Empfänger sind')} vom automatischen Versand ausgenommen (zusammen ${summe(ausgenommen)})` : '',
+      ].filter(Boolean).join(' · ');
+      const ausnahmen = () => { for (const g of ausgenommen) ctx.log(`${g.name}: gesperrt für den automatischen Versand – ${n(g.versendbar.length + g.gesperrt.length, 'Rechnung', 'Rechnungen')}, ${eur(g.summe)} bleiben liegen`); };
       if (!faellig.length) {
+        ausnahmen();
         return nichts(ctx, rest ? `Nichts zu versenden: ${rest}.` : 'Keine Hallenrechnung „In Bearbeitung“ – nichts zu versenden.');
       }
       const WO = 'Einstellungen → TC Oberthal → Tennishalle → Rechnungsversand';
@@ -549,17 +556,19 @@ export const TCO_JOBS: JobDef[] = [
         for (const r of g.gesperrt) ctx.log(`${g.name} (${r.rgnr}, ${eur(r.betrag)}): ${r.hinweis} – nicht versendet`, 'warnung');
         if (!g.versendbar.length) continue;
         const rgnrs = g.versendbar.map((r) => r.rgnr);
+        const alter = g.grund === 'ALTER' ? ` – unter dem Mindestbetrag, älteste Rechnung vom ${dat(g.aelteste!)} (Altersgrenze ${n(wochen, 'Woche', 'Wochen')})` : '';
         if (pruefen) {
-          ctx.log(`Probelauf: ${g.name} <${g.email}> bekäme ${n(rgnrs.length, 'Rechnung', 'Rechnungen')} (${rgnrs.join(', ')}), Summe ${eur(g.summe)}`);
+          ctx.log(`Probelauf: ${g.name} <${g.email}> bekäme ${n(rgnrs.length, 'Rechnung', 'Rechnungen')} (${rgnrs.join(', ')}), Summe ${eur(g.summe)}${alter}`);
           z.empfaenger++; z.rechnungen += rgnrs.length;
           continue;
         }
         const zeilen = await sammelversand(DB, v, (fn) => withChange(aenderung(ctx, 'SAMMELVERSAND', 'Job'), fn), { rgnrs, benutzer: ctx.von.name, absender });
         for (const x of zeilen) {
-          ctx.log(`${x.quelle}: ${x.text}`, x.ok ? 'info' : 'warnung');
+          ctx.log(`${x.quelle}: ${x.text}${x.ok ? alter : ''}`, x.ok ? 'info' : 'warnung');
           if (x.ok) { z.empfaenger++; z.rechnungen += x.rgnrs.length; } else z.fehler++;
         }
       }
+      ausnahmen();
       if (rest) ctx.log(`${rest}.`);
       return `${pruefen ? 'Probelauf: ' : ''}${n(z.rechnungen, 'Rechnung', 'Rechnungen')} an ${n(z.empfaenger, 'Empfänger', 'Empfänger')} `
         + `${pruefen ? 'wären zu versenden' : 'versendet'}${z.fehler ? `, ${n(z.fehler, 'Fehler', 'Fehler')}` : ''}${rest ? ` · ${rest}` : ''}`;

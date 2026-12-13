@@ -1131,4 +1131,35 @@ test('Job „Sammelversand per E-Mail“ (Issue 680): Mindestbetrag je Empfänge
   assert.ok(!zeilen.some((z) => z.s === 'warnung'), protokoll());
   v = (await call('GET', '/api/m/tco/verein')).body;
   assert.equal(v.halle_versand_mindestbetrag, 30);
+
+  // Altersgrenze: Rechnung von Nora (25 €, unter 30 €) ist 9 Wochen alt → bei 8 Wochen fällig; ohne E-Mail-Adresse jetzt Warnung
+  assert.equal(v.halle_versand_wochen, 0);
+  assert.equal((await call('PUT', '/api/m/tco/verein', { ...v, halle_versand_wochen: 200 })).status, 400);
+  await sql`update tco.rgkopf set angelegt_am = current_date - 63 where rgnr_txt = '2026_964'`;
+  await sql`update tco.mitglieder set email = 'nora@example.org' where adrnr = '0000000963'`;
+  await einstellen({ halle_versand_wochen: 8, halle_versand_pruefen: true });
+  text = await lauf();
+  assert.match(text, /^Probelauf: 1 Rechnung an 1 Empfänger wären zu versenden$/, protokoll());
+  assert.ok(zeilen.some((z) => /Nora Niemail <nora@example.org> bekäme 1 Rechnung \(2026_964\), Summe 25,00 € – unter dem Mindestbetrag, älteste Rechnung vom \d\d\.\d\d\.\d{4} \(Altersgrenze 8 Wochen\)/.test(z.t)), protokoll());
+
+  // Sperre je Kunde: der Job lässt Nora aus (Info, keine Warnung); im Dialog bleibt sie versendbar und ist gekennzeichnet
+  assert.equal((await call('PUT', `${H}/sammelversand/sperren/0000009999`, { gesperrt: true })).status, 400);
+  let sp = await call('PUT', `${H}/sammelversand/sperren/0000000963`, { gesperrt: true, grund: 'zahlt bar' });
+  assert.equal(sp.status, 200, JSON.stringify(sp.body));
+  sp = await call('GET', `${H}/sammelversand/sperren`);
+  assert.deepEqual(sp.body.map((x: any) => [x.adrnr, x.name, x.grund, x.gesperrt_von]), [['0000000963', 'Nora Niemail', 'zahlt bar', 'Admin']]);
+  const vs = (await call('GET', `${H}/sammelversand`)).body.find((x: any) => x.rgnr === '2026_964');
+  assert.deepEqual([vs.sperre, vs.hinweis], [true, null]);
+  await einstellen({ halle_versand_pruefen: false });
+  mails = mock.mails.length;
+  text = await lauf();
+  assert.match(text, /^Nichts zu versenden: 1 Empfänger ist vom automatischen Versand ausgenommen \(zusammen 25,00 €\)/, protokoll());
+  assert.ok(zeilen.some((z) => z.s === 'info' && /Nora Niemail: gesperrt für den automatischen Versand/.test(z.t)), protokoll());
+  assert.equal(mock.mails.length, mails);
+  // Sperre aufheben: jetzt geht die Rechnung über die Altersgrenze hinaus
+  assert.equal((await call('PUT', `${H}/sammelversand/sperren/0000000963`, { gesperrt: false })).status, 200);
+  text = await lauf();
+  assert.match(text, /^1 Rechnung an 1 Empfänger versendet$/, protokoll());
+  assert.equal(mock.mails.at(-1).an, 'nora@example.org');
+  assert.equal(await status('2026_964'), '3');
 });
