@@ -21,11 +21,12 @@ import {
 } from '../folien/folien';
 import { FolieVoransicht, LayoutMini, useFolienVoransicht } from '../folien/FolieVoransicht';
 import { AufteilungEditor, mitVorgaben } from '../folien/AufteilungEditor';
+import { ImmichAuswahl } from '../immich/ImmichAuswahl';
 import { VS, type Anlage, type Eintrag, type SitzungDetail, type Top } from './typen';
 import './vorstand.css';
 import { DIALOG_BREITE } from '@core/geraet';
 
-const KATALOG_ART: Partial<Record<BereichTyp, keyof Omit<FolienKatalog, 'layouts' | 'eigene'>>> = { KENNZAHL: 'kpis', ZAHL: 'kpis', DIAGRAMM: 'diagramme', TABELLE: 'tabellen' };
+const KATALOG_ART: Partial<Record<BereichTyp, keyof Omit<FolienKatalog, 'layouts' | 'eigene' | 'immich'>>> = { KENNZAHL: 'kpis', ZAHL: 'kpis', DIAGRAMM: 'diagramme', TABELLE: 'tabellen' };
 /** Hinweise unter automatischen Inhalten */
 const AUTO_HILFE: Partial<Record<Quelle | 'AGENDA', string>> = {
   AGENDA: 'Automatisch: alle Tagesordnungspunkte der Sitzung, dieser Punkt hervorgehoben.',
@@ -119,6 +120,20 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert, onAnlagen }
       toast('Bild hochgeladen und als Anlage zum Tagesordnungspunkt gesichert.');
     } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
   }
+  /** Bereich, für den gerade ein Foto aus Immich gewählt wird */
+  const [immichZiel, setImmichZiel] = useState<string | null>(null);
+  async function ausImmich(foto: { id: string }) {
+    const z = immichZiel;
+    setImmichZiel(null);
+    if (!z) return;
+    setBusy(true); setFehler(null);
+    try {
+      const r = await api.post<{ text: string; ids?: number[] }>(`${VS}/sitzungen/${s.id}/anlagen/immich`, { top_id: top.id, foto: foto.id });
+      await onAnlagen?.();
+      if (r.ids?.[0]) bereichSetzen(z, { anlage_id: r.ids[0] });
+      toast(`${r.text} Das Portal speichert nur die Verknüpfung.`);
+    } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
 
   const layoutWaehlen = (code: string, neuEigen?: EigeneAufteilung) => {
     if (code === layout && !neuEigen) return;
@@ -197,6 +212,8 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert, onAnlagen }
                 <Button onClick={onClose}>Abbrechen</Button>
               </>} />}>
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
+      {immichZiel && <ImmichAuswahl onClose={() => setImmichZiel(null)} onWahl={ausImmich}
+                                    hinweis="Das Foto bleibt in Immich; die Folie zeigt eine verkleinerte Fassung ohne Orts- und Kameradaten." />}
       <input ref={bildDatei} type="file" accept="image/png,image/jpeg,image/gif" hidden aria-label="Bild hochladen"
              onChange={(e) => { void bildHochladen(e.target.files?.[0]); e.target.value = ''; }} />
       <div className="portal-vs__folie-dialog">
@@ -351,8 +368,14 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert, onAnlagen }
                       );
                     })()}
                     {b.typ === 'BILD' && (
-                      <Button icon="camera" disabled={busy} onClick={() => { bildZiel.current = b.z; bildDatei.current?.click(); }}
-                              tooltip="Bild vom Gerät wählen oder am Handy fotografieren – es wird Anlage dieses Tagesordnungspunkts und in Immich abgelegt (ohne Immich im Portal)">Bild hochladen</Button>
+                      <div className="portal-vs__folie-bildknoepfe">
+                        <Button icon="camera" disabled={busy} onClick={() => { bildZiel.current = b.z; bildDatei.current?.click(); }}
+                                tooltip="Bild vom Gerät wählen oder am Handy fotografieren – es wird Anlage dieses Tagesordnungspunkts und in Immich abgelegt (ohne Immich im Portal)">Bild hochladen</Button>
+                        {katalog?.immich && (
+                          <Button icon="picture" disabled={busy} onClick={() => setImmichZiel(b.z)}
+                                  tooltip="Ein vorhandenes Foto aus einem Immich-Album wählen – das Portal speichert nur die Verknüpfung">Aus Immich wählen</Button>
+                        )}
+                      </div>
                     )}
                     {b.typ === 'BILD' && (
                       bilder.length ? (

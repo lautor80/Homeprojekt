@@ -22,6 +22,18 @@ const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
 
 // ---------------------------------------------------------------- Immich-Attrappe
 const mock = { bilder: new Map<string, { datei: Buffer; name: string; sha1: string }>(), alben: new Map<string, { name: string; ids: string[] }>(), uploads: 0, stoerung: false };
+/** vorhandene Fotos in Immich (nicht vom Portal hochgeladen): Handyfoto (HEIC), Video, Foto mit WebP-Vorschau */
+const F_HEIC = '11111111-1111-4111-8111-111111111111', F_VIDEO = '22222222-2222-4222-8222-222222222222', F_WEBP = '33333333-3333-4333-8333-333333333333';
+const ALBUM = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+/** kleinstes JPEG mit Maßen (SOF0, 4 × 3) – genügt für die Größenermittlung der Folie */
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0x03, 0x00, 0x04, 0x01, 0x01, 0x11, 0x00, 0xff, 0xd9]);
+const WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.from([4, 0, 0, 0]), Buffer.from('WEBP')]);
+const fotos = new Map<string, { name: string; type: string; vorschau: Buffer; mime: string }>([
+  [F_HEIC, { name: 'IMG_0815.HEIC', type: 'IMAGE', vorschau: JPEG, mime: 'image/jpeg' }],
+  [F_VIDEO, { name: 'Ballwechsel.mov', type: 'VIDEO', vorschau: JPEG, mime: 'image/jpeg' }],
+  [F_WEBP, { name: 'Sommerfest.jpg', type: 'IMAGE', vorschau: WEBP, mime: 'image/webp' }],
+]);
+const suchen: unknown[] = [];
 const server = http.createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on('data', (c) => chunks.push(c));
@@ -33,7 +45,7 @@ const server = http.createServer((req, res) => {
     if (mock.stoerung) return send(503, { message: 'Wartung' });
     let m: RegExpExecArray | null;
     if (u === '/api/users/me') return send(200, { name: 'Portal', email: 'portal@example.org' });
-    if (u === '/api/albums' && req.method === 'GET') return send(200, [...mock.alben.entries()].map(([id, a]) => ({ id, albumName: a.name })));
+    if (u === '/api/albums' && req.method === 'GET') return send(200, [...mock.alben.entries()].map(([id, a]) => ({ id, albumName: a.name, assetCount: a.ids.length })));
     if (u === '/api/albums' && req.method === 'POST') {
       const id = `album-${mock.alben.size + 1}`;
       mock.alben.set(id, { name: JSON.parse(raw.toString('utf8')).albumName, ids: [] });
@@ -69,6 +81,23 @@ const server = http.createServer((req, res) => {
       const id = `bild-${mock.bilder.size + 1}`; mock.uploads++;
       mock.bilder.set(id, { datei, name, sha1 });
       return send(201, { id, status: 'created' });
+    }
+    if (u === '/api/search/metadata' && req.method === 'POST') {
+      const q = JSON.parse(raw.toString('utf8')) as { albumIds?: string[]; type?: string };
+      suchen.push(q);
+      const items = [...fotos.entries()].filter(([, f]) => f.type === q.type).map(([id, f]) => ({ id, originalFileName: f.name, type: f.type, localDateTime: '2026-07-04T15:00:00.000Z' }));
+      return send(200, { assets: { items: q.albumIds && q.albumIds[0] !== ALBUM ? [] : items, count: items.length, nextPage: null } });
+    }
+    if ((m = /^\/api\/assets\/([^/]+)\/thumbnail\?size=(thumbnail|preview)$/.exec(u))) {
+      const f = fotos.get(m[1]);
+      if (!f) return send(404, {});
+      res.writeHead(200, { 'content-type': f.mime });
+      return res.end(f.vorschau);
+    }
+    if ((m = /^\/api\/assets\/([^/]+)$/.exec(u)) && req.method === 'GET') {
+      const f = fotos.get(m[1]);
+      if (!f) return send(400, { message: 'Not found or no asset.read access' });
+      return send(200, { id: m[1], originalFileName: f.name, type: f.type });
     }
     if ((m = /^\/api\/assets\/([^/]+)\/original$/.exec(u))) {
       const b = mock.bilder.get(m[1]);
@@ -200,4 +229,60 @@ test('gewöhnliche Anlage (ohne „bild“) geht nicht nach Immich', async () =>
   const z = await zeile(r.body.ids[0]);
   assert.deepEqual([z.art, z.immich_id, z.im_portal], [null, null, true]);
   assert.equal(mock.uploads, 2);
+});
+
+test('Foto aus Immich wählen: Alben, Fotos ohne Videos, Miniatur – nur mit Recht', async () => {
+  mock.alben.set(ALBUM, { name: 'Sommerfest 2026', ids: [F_HEIC, F_VIDEO, F_WEBP] });
+  let r = await admin('GET', '/api/m/tco/immich/alben');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.eingerichtet, true);
+  assert.equal(r.body.album, 'Vorstand');
+  assert.deepEqual(r.body.alben.map((a: { name: string; anzahl: number }) => [a.name, a.anzahl]), [['Sommerfest 2026', 3], ['Vorstand', 2]]);
+  r = await admin('GET', `/api/m/tco/immich/bilder?album=${ALBUM}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.bilder.map((b: { id: string; dateiname: string }) => b.dateiname), ['IMG_0815.HEIC', 'Sommerfest.jpg']);
+  assert.deepEqual(suchen.at(-1), { type: 'IMAGE', size: 200, albumIds: [ALBUM] });
+  r = await admin('GET', '/api/m/tco/immich/bilder');
+  assert.equal(r.body.bilder.length, 2);
+  assert.equal((suchen.at(-1) as { albumIds?: string[] }).albumIds, undefined);
+  assert.equal((await admin('GET', '/api/m/tco/immich/bilder?album=kein-album')).status, 400);
+  const m = await admin('GET', `/api/m/tco/immich/bilder/${F_HEIC}/miniatur`);
+  assert.equal(m.status, 200);
+  assert.equal(m.headers['content-type'], 'image/jpeg');
+  assert.ok(m.raw.equals(JPEG));
+  // ohne Anmeldung nichts
+  const ohne = await app.inject({ method: 'GET', url: '/api/m/tco/immich/alben' });
+  assert.equal(ohne.statusCode, 401);
+});
+
+test('Foto aus Immich in die Folie: nur Verknüpfung, verkleinerte Fassung für Öffnen und PowerPoint, kein erneutes Hochladen', async () => {
+  const uploads = mock.uploads;
+  let r = await admin('POST', `${V}/sitzungen/${sitzung}/anlagen/immich`, { top_id: top, foto: F_HEIC });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /IMG_0815\.jpg/);
+  const id = r.body.ids[0] as number;
+  const [z] = await sql`select dateiname, mime, art, immich_id, inhalt is not null as im_portal, groesse from tco.vs_anlagen where id = ${id}`;
+  assert.deepEqual([z.dateiname, z.mime, z.art, z.immich_id, z.im_portal, Number(z.groesse)], ['IMG_0815.jpg', 'image/jpeg', 'BILD', `vorschau:${F_HEIC}`, false, JPEG.length]);
+  // der Ablagelauf fasst die Verknüpfung nicht an
+  const lauf = await anlagenAblegen({ alle: true });
+  assert.equal(lauf.immich, 0);
+  assert.equal(mock.uploads, uploads);
+  const d = await admin('GET', `${V}/sitzungen/${sitzung}/anlagen/${id}`);
+  assert.equal(d.status, 200);
+  assert.ok(d.raw.equals(JPEG), 'Öffnen liefert die verkleinerte Fassung, nicht das Original');
+  const folie = { layout: 'L10', titel: 'Sommerfest', bereiche: [{ z: 'A', typ: 'BILD', anlage_id: id }, { z: 'B', typ: 'TEXT', text: 'Danke an alle Helfer' }] };
+  const p = await admin('POST', `${V}/folien/pptx`, { top_id: top, folie });
+  assert.equal(p.status, 200, JSON.stringify(p.body));
+  assert.deepEqual(p.body.hinweise, []);
+  // Katalog der Pflegemaske meldet: Immich ist eingerichtet
+  assert.equal((await admin('GET', `${V}/folien/katalog`)).body.immich, true);
+  // Video, WebP-Vorschau, unbekanntes Foto, keine Kennung
+  r = await admin('POST', `${V}/sitzungen/${sitzung}/anlagen/immich`, { top_id: top, foto: F_VIDEO });
+  assert.equal(r.status, 400); assert.match(r.body.message, /kein Foto/);
+  r = await admin('POST', `${V}/sitzungen/${sitzung}/anlagen/immich`, { top_id: top, foto: F_WEBP });
+  assert.equal(r.status, 400); assert.match(r.body.message, /Vorschauformat auf JPEG/);
+  r = await admin('POST', `${V}/sitzungen/${sitzung}/anlagen/immich`, { top_id: top, foto: '44444444-4444-4444-8444-444444444444' });
+  assert.equal(r.status, 502); assert.match(r.body.message, /findet der Immich-Zugang/);
+  r = await admin('POST', `${V}/sitzungen/${sitzung}/anlagen/immich`, { top_id: top, foto: 'bild-1' });
+  assert.equal(r.status, 400);
 });

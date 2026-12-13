@@ -12,6 +12,7 @@ import { ausKorb, folienplan } from '../praesentation/erzeugen.js';
 import { folienAusTop } from '../praesentation/folie.js';
 import { folieAufloesen, folienKontext, folienPptx, gesicherteFolien, sitzungKontext } from '../praesentation/folien.js';
 import { deckblattFolie, deckblattGewuenscht, deckblattNoetig } from '../praesentation/deckblatt.js';
+import { immichLesen } from '../immich.js';
 import { LAYOUTS, eigeneNormalisieren, type FolieDaten, zahlenJahr } from '../praesentation/layouts.js';
 import { aufteilungSchema, folieRecht, wer, nr, pId, folieSchema } from './routen-basis.js';
 
@@ -66,7 +67,8 @@ export async function folienRoutes(app: FastifyInstance) {
   /** Layouts und Inhalte zur Auswahl (Katalog der Präsentationen) */
   app.get('/vorstand/folien/katalog', folieRechte, async (req) => {
     const q = z.object({ jahr: z.coerce.number().int().min(2000).max(2100).default(() => Number(heute().slice(0, 4))) }).parse(req.query);
-    return { layouts: LAYOUTS, eigene: await eigeneLayouts(), ...(await katalog(DB, q.jahr)) };
+    // immich: Schnittstelle eingerichtet – die Pflegemaske bietet dann „Aus Immich wählen“ an
+    return { layouts: LAYOUTS, eigene: await eigeneLayouts(), immich: !!(await immichLesen()), ...(await katalog(DB, q.jahr)) };
   });
 
   // ---------------------------------------------------------------- eigene Layouts (#655)

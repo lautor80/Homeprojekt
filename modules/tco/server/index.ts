@@ -27,6 +27,7 @@ import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
 import { P_PUB, veroeffentlichenRoutes } from './veroeffentlichen/routes.js';
 import { homepageRoutes } from './homepage/routes.js';
 import { handbuchRoutes } from './handbuch/routes.js';
+import { immichRoutes } from './immich-routes.js';
 import { P_HB } from './handbuch/logik.js';
 import { kontenRoutes, P_KONTEN } from './konten/routes.js';
 import { finanzRoutes, P_FINANZ } from './finanz/routes.js';
@@ -211,6 +212,7 @@ async function routes(app: FastifyInstance) {
   await veroeffentlichenRoutes(app);
   await homepageRoutes(app);
   await handbuchRoutes(app);
+  await immichRoutes(app);
   await kontenRoutes(app);
   await produkteRoutes(app);
   await antragRoutes(app);

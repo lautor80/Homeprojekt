@@ -4,6 +4,8 @@
  * als Katalog-Diagramm (`schluessel`, Live-Daten zum Sitzungsjahr) oder mit den Festwerten der Grafik (`daten`, Stand heute).
  * Mit `typ` KENNZAHL bzw. TABELLE auch für Kacheln und Tabellen aus dem Katalog (immer mit `schluessel`): Layouts mit
  * passendem Bereich (Kennzahl: L13 Große Zahl, L03, L06, L09; Tabelle: L08, L05, L07, L23), Bereich = der erste passende.
+ * Dazu die gesicherten eigenen Layouts (#655), die einen Bereich dieser Art haben (`eigenePassend`): dort zählt der beim
+ * Sichern gewählte Typ je Bereich.
  *
  * Sichtbar nur mit tco.vorstand:folie und tco.vorstand:edit (Funktionsschalter „Folien in Sitzungen“ wirkt über die Rechte).
  * `FolienEcke` setzt den Knopf absolut in die rechte obere Ecke einer Grafik, ohne deren Layout zu verschieben;
@@ -20,8 +22,8 @@ import { useCan } from '@core/session';
 import { toast } from '@core/toast';
 import { DIAGRAMM_ERSATZ } from '@core/components/diagramm';
 import {
-  DIAGRAMM_LAYOUTS, FESTWERTE_MAX, folienUrl, kommentarBereich, layoutVon, mitKommentar,
-  type BereichTyp, type DiagrammArt, type FolieBereich, type Layout, type FolieDiagrammDaten, type FolienZiel, type ReihenTyp,
+  DIAGRAMM_LAYOUTS, FESTWERTE_MAX, FREI_CODE, eigenesLayoutFest, folienUrl, kommentarBereich, layoutVon, mitKommentar,
+  type BereichTyp, type DiagrammArt, type EigenesLayout, type FolieBereich, type Layout, type FolieDiagrammDaten, type FolienZiel, type ReihenTyp,
 } from './folien';
 import { LayoutMini } from './FolieVoransicht';
 import './folien.css';
@@ -50,6 +52,20 @@ export const KENNZAHLEN_LAYOUTS = ['L26'] as const;
 export function kennzahlenBereiche(l: Layout, schluessel: readonly string[]): FolieBereich[] {
   const ziele = l.bereiche.filter((b) => b.typen.includes('KENNZAHL'));
   return schluessel.slice(0, ziele.length).map((k, i) => ({ z: ziele[i].z, typ: 'KENNZAHL', schluessel: k }));
+}
+
+/** Schlüssel eines eigenen Layouts in der Auswahl */
+const eigenSchluessel = (id: number) => `eigen:${id}`;
+/**
+ * Gesicherte eigene Layouts, die den Inhalt aufnehmen können: mindestens ein Bereich mit dem passenden Typ
+ * (Diagramm; Kennzahl oder Große Zahl; Tabelle). Bei mehreren Kennzahlen muss jede einen Kennzahl-Bereich finden.
+ */
+export function eigenePassend(eigene: readonly EigenesLayout[], typ: ZielTyp, anzahl = 1): EigenesLayout[] {
+  return eigene.filter((e) => {
+    const l = eigenesLayoutFest(e);
+    if (anzahl > 1) return l.bereiche.filter((b) => b.typen.includes('KENNZAHL')).length >= anzahl;
+    return typ === 'DIAGRAMM' ? diagrammZiele(l, false).length > 0 : !!inhaltZiel(l, typ);
+  });
 }
 
 /** Layouts je Art (die erste ist die Vorgabe) */
@@ -185,6 +201,17 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
   const typ: ZielTyp = mehrere ? 'KENNZAHL' : info.schluessel ? info.typ ?? 'DIAGRAMM' : 'DIAGRAMM';
   const moeglich: readonly string[] = mehrere ? KENNZAHLEN_LAYOUTS : ZIEL_LAYOUTS[typ];
   const [layout, setLayout] = useState<string>(info.layout && moeglich.includes(info.layout) ? info.layout : moeglich[0]);
+  /** gesicherte eigene Layouts mit passendem Bereich; ein Fehler beim Laden lässt nur die festen Layouts übrig */
+  const [eigene, setEigene] = useState<EigenesLayout[]>([]);
+  useEffect(() => {
+    let aktiv = true;
+    api.get<{ eigene: EigenesLayout[] }>(folienUrl.layouts).then((r) => { if (aktiv) setEigene(eigenePassend(r.eigene ?? [], typ, mehrere?.length ?? 1)); }).catch(() => undefined);
+    return () => { aktiv = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** gewähltes Layout: festes Layout oder eigenes (Bereiche nur mit ihrem gesicherten Typ) */
+  const eigenGewaehlt = eigene.find((e) => eigenSchluessel(e.id) === layout) ?? null;
+  const gewaehlt = (): Layout => (eigenGewaehlt ? eigenesLayoutFest(eigenGewaehlt) : layoutVon(layout));
   // ein Kommentar je Kennzahl (mehrere) bzw. einer für die Folie
   const [kommentare, setKommentare] = useState<string[]>(() => (mehrere ?? [null]).map(() => ''));
   const kommentarSetzen = (i: number, t: string) => setKommentare((k) => k.map((x, j) => (j === i ? t : x)));
@@ -210,6 +237,7 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
   const sitzung = ziele?.find((s) => s.id === sitzungId) ?? null;
   const top = sitzung?.tops.find((t) => t.id === topId) ?? null;
   const layouts = useMemo(() => moeglich.map((c) => layoutVon(c)), [moeglich]);
+  const nameVon = (l: Layout) => (l.code === FREI_CODE ? `„${l.name}“` : l.code);
   /** Bereiche des Inhalts (ohne Kommentar) für ein Layout */
   const inhalt = (l: Layout): FolieBereich[] => (mehrere
     ? kennzahlenBereiche(l, mehrere.map((k) => k.schluessel))
@@ -220,17 +248,17 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
     if (!sitzung || !top) return;
     setBusy(true); setFehler(null);
     try {
-      const l = layoutVon(layout);
+      const l = gewaehlt();
       const ziele = diagrammZiele(l, !!info.schluessel);
       let bereiche: FolieBereich[];
       if (mehrere) {
         bereiche = kennzahlenBereiche(l, mehrere.map((k) => k.schluessel));
-        if (!bereiche.length) throw new Error(`Layout ${l.code} hat keinen Bereich für Kennzahlen.`);
+        if (!bereiche.length) throw new Error(`Layout ${nameVon(l)} hat keinen Bereich für Kennzahlen.`);
       } else if (info.schluessel) {
         bereiche = katalogBereiche(l, typ, info.schluessel);
-        if (!bereiche.length) throw new Error(`Layout ${l.code} hat keinen Bereich für ${typ === 'KENNZAHL' ? 'Kennzahlen' : 'Tabellen'}.`);
+        if (!bereiche.length) throw new Error(`Layout ${nameVon(l)} hat keinen Bereich für ${typ === 'KENNZAHL' ? 'Kennzahlen' : 'Tabellen'}.`);
       } else {
-        if (!ziele.length) throw new Error(`Layout ${l.code} hat keinen Bereich für Diagramme.`);
+        if (!ziele.length) throw new Error(`Layout ${nameVon(l)} hat keinen Bereich für Diagramme.`);
         const z = ziele[ziele.length - 1];
         const d = typeof info.daten === 'function' ? info.daten() : info.daten;
         if (!d || !d.kategorien.length || !d.serien.length) throw new Error('Die Grafik hat keine Werte für eine Folie.');
@@ -240,7 +268,10 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
       const mk = mitKommentar(l, bereiche, kommentare);
       await api.post(folienUrl.eintraege(top.id), {
         art: 'FOLIE', text: t,
-        folie: { layout: l.code, titel: t, kopf: `TOP ${top.nr} · ${top.titel}`, bereiche: mk.bereiche, notizen: mk.notizen },
+        folie: {
+          layout: l.code, titel: t, kopf: `TOP ${top.nr} · ${top.titel}`, bereiche: mk.bereiche, notizen: mk.notizen,
+          ...(eigenGewaehlt ? { eigen: { name: eigenGewaehlt.name, bereiche: eigenGewaehlt.bereiche } } : {}),
+        },
       });
       const text = `Folie „${t}“ in ${sitzung.nr}, TOP ${top.nr} ${top.titel} angelegt.`;
       toast(`${text} Weiter mit „Zur Sitzung“.`, 5000);
@@ -249,7 +280,7 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
   }
 
   // Wohin der Kommentar kommt: freier Textbereich des Layouts oder (ohne Textbereich) die Notizen der Folie
-  const lGewaehlt = layoutVon(layout);
+  const lGewaehlt = gewaehlt();
   const kommentarImText = !!kommentarBereich(lGewaehlt, inhalt(lGewaehlt).map((b) => b.z));
   const textLayout = layouts.find((l) => kommentarBereich(l, inhalt(l).map((b) => b.z)));
 
@@ -312,6 +343,19 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
                 <span className="portal-vs__folie-lname">{l.name}</span>
               </button>
             ))}
+            {eigene.map((e) => {
+              const k = eigenSchluessel(e.id);
+              const l = eigenesLayoutFest(e);
+              return (
+                <button key={k} type="button" role="radio" aria-checked={k === layout}
+                        className={`portal-vs__folie-lwahl portal-vs__folie-lwahl--eigen${k === layout ? ' portal-vs__folie-lwahl--an' : ''}`}
+                        title={`Eigenes Layout${e.von ? ` von ${e.von}` : ''}`} onClick={() => setLayout(k)}>
+                  <LayoutMini layout={l} breite={96} />
+                  <span className="portal-vs__folie-lcode">eigen</span>
+                  <span className="portal-vs__folie-lname">{e.name}</span>
+                </button>
+              );
+            })}
           </div>
           <div className="portal-vs__folie-abschnitt">{mehrere ? 'Kommentar je Kennzahl (optional, steht daneben)' : 'Kommentar (optional)'}</div>
           {mehrere ? mehrere.map((k, i) => (
@@ -327,7 +371,7 @@ function ZurFolieDialog({ info, onClose }: { info: ZurFolieInfo & { titel: strin
           )}
           {!mehrere && kommentare[0].trim() && !kommentarImText && (
             <MessageStrip design="Information" hideCloseButton style={{ marginTop: '0.25rem' }}>
-              {`${lGewaehlt.code} hat keinen Textbereich – der Kommentar steht in den Notizen der Folie.`}
+              {`${nameVon(lGewaehlt)} hat keinen Textbereich – der Kommentar steht in den Notizen der Folie.`}
               {textLayout && <> <Button design="Transparent" onClick={() => setLayout(textLayout.code)}>{`${textLayout.code} „${textLayout.name}“ nehmen`}</Button></>}
             </MessageStrip>
           )}

@@ -25,3 +25,7 @@
 .portal-pr-feld { display: grid; gap: 0.125rem; margin-top: 0.5rem; }
 .portal-pr-feld ui5-textarea { width: 100%; }
 .portal-pr-feld-liste { display: grid; gap: 0.5rem; }
+
+/* Sammelkorb: Aufteilung der Folien (Standard oder eigenes Layout) */
+.portal-pr-aufteilung { margin-top: 0.75rem; }
+.portal-pr-aufteilung__wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }

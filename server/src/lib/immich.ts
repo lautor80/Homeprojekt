@@ -8,6 +8,9 @@
  *   Album       GET /api/albums, POST /api/albums { albumName }, PUT /api/albums/:id/assets { ids }
  *   Original    GET /api/assets/:id/original
  *   Vorschau    GET /api/assets/:id/thumbnail?size=preview (verkleinert), Angaben GET /api/assets/:id
+ *   Auswahl     GET /api/albums (Alben), POST /api/search/metadata { albumIds, type: 'IMAGE', size } (Fotos, neueste zuerst –
+ *               die Album-Antwort selbst enthält in neueren Immich-Versionen keine Fotos mehr), Miniatur
+ *               GET /api/assets/:id/thumbnail?size=thumbnail (Rechte: asset.read, asset.view)
  *
  * Die Adresse ist die der Immich-Oberfläche (z. B. http://immich-server:2283 oder https://fotos.example.org), ohne /api.
  */
@@ -83,6 +86,24 @@ export class Immich {
   /** Bilder ins Album legen (schon enthaltene meldet Immich je Bild, das ist kein Fehler) */
   async insAlbum(albumId: string, ids: string[]): Promise<void> {
     await this.post(`/albums/${encodeURIComponent(albumId)}/assets`, { ids }, 'PUT');
+  }
+
+  /** Alben des Zugangs (eigene und geteilte), nach Name */
+  async alben(): Promise<{ id: string; name: string; anzahl: number }[]> {
+    const alle = await this.json<{ id: string; albumName?: string; assetCount?: number }[]>('/albums');
+    return alle.map((a) => ({ id: a.id, name: a.albumName ?? '', anzahl: Number(a.assetCount ?? 0) })).sort((x, y) => x.name.localeCompare(y.name, 'de'));
+  }
+  /** Fotos (ohne Videos), neueste zuerst: eines Albums oder – ohne Album – alle des Zugangs; höchstens `max` */
+  async bilder(albumId: string | null, max = 200): Promise<{ id: string; dateiname: string; datum: string | null }[]> {
+    const r = await this.post<{ assets?: { items?: { id: string; originalFileName?: string; localDateTime?: string; fileCreatedAt?: string; type?: string }[] } }>(
+      '/search/metadata', { type: 'IMAGE', size: Math.min(Math.max(max, 1), 1000), ...(albumId ? { albumIds: [albumId] } : {}) });
+    return (r.assets?.items ?? []).filter((x) => !x.type || x.type === 'IMAGE')
+      .map((x) => ({ id: x.id, dateiname: x.originalFileName ?? '', datum: x.localDateTime ?? x.fileCreatedAt ?? null }));
+  }
+  /** Miniatur eines Fotos für die Auswahl (klein, WebP oder JPEG) */
+  async miniatur(id: string): Promise<{ inhalt: Buffer; mime: string }> {
+    const res = await this.ruf(`/assets/${encodeURIComponent(id)}/thumbnail?size=thumbnail`, { headers: { Accept: 'image/*' } });
+    return { inhalt: Buffer.from(await res.arrayBuffer()), mime: (res.headers.get('content-type') ?? '').split(';')[0].trim() };
   }
 
   /** Angaben zu einem Bild: Dateiname und Art (IMAGE, VIDEO …) */

@@ -307,6 +307,43 @@ des Punkts zur Wahl.
   `vorstand/anlagen-ablage.ts` (`bilderNachImmich`), Migration `187_vs_anlagen_immich.sql`,
   Test `server/test/tco_vorstand_anlagen_immich.test.ts` (Immich-Attrappe).
 
+### Vorhandenes Foto aus Immich wählen
+
+Neben „Bild hochladen“ steht im Bild-Bereich **„Aus Immich wählen“** (nur wenn die Schnittstelle Immich eingerichtet ist):
+Album wählen (oder „Neueste Fotos“), Miniaturen ansehen, nach Dateiname oder Datum filtern, Foto übernehmen.
+
+- **Nur Verknüpfung:** Das Foto bleibt in Immich, nichts wird kopiert oder erneut hochgeladen. Die Anlage trägt
+  `immich_id = 'vorschau:<Kennung>'` (`IMMICH_VORSCHAU`). Voransicht, PowerPoint und „Öffnen“ holen dann die **verkleinerte
+  Fassung** von Immich (JPEG, ohne Orts- und Kameradaten) – so passen auch Handyfotos (HEIC) in die Folie und die Datei
+  bleibt klein. Vom Portal hochgeladene Bilder (ohne Vorsatz) kommen weiter als Original.
+- **Grenzen:** je Album die neuesten 200 Fotos, keine Videos. Liefert Immich die Vorschau nicht als JPEG (Einstellung
+  „Vorschauformat“ auf WebP), lehnt das Portal das Foto mit einem Hinweis auf diese Einstellung ab.
+- **Rechte des API-Schlüssels zusätzlich:** `asset.read` (Suche) und `asset.view` (Miniaturen, Vorschau).
+- **Wiederverwendung:** Derselbe Dialog (`modules/tco/web/immich/ImmichAuswahl.tsx`, Routen `/immich/alben`,
+  `/immich/bilder`, `/immich/bilder/:id/miniatur` in `immich-routes.ts`) steht auch in „Veröffentlichen“ unter
+  „Aus Immich“ („Aus den Alben wählen“, der Link auf ein Foto geht weiterhin). Zugriff mit `tco.vorstand:folie` oder
+  `tco.veroeffentlichen:edit`; der Browser spricht nie selbst mit Immich.
+- Immich-Schnittstelle geprüft gegen die veröffentlichte API-Beschreibung (Stand 13.12.2026): Die Album-Antwort enthält
+  keine Fotos mehr, deshalb läuft die Liste über `POST /api/search/metadata`.
+
+### Eigene Layouts in „Zur Folie“ und im Sammelkorb (#655, Stufe 2)
+
+- **„Zur Folie“** (Knopf an Diagrammen, Kennzahlen, Tabellen): Unter den festen Layouts stehen die gesicherten eigenen
+  Layouts, die einen Bereich der passenden Art haben (`eigenePassend`). Es zählt der Typ, der beim Sichern je Bereich
+  gewählt war (`eigenesLayoutFest`): Das Diagramm landet im Diagrammbereich, der Kommentar im freien Textbereich, sonst
+  in den Notizen. Die Folie bekommt wie in der Pflegemaske eine Kopie der Aufteilung.
+- **Sammelkorb** (App „Präsentationen“): Auswahl „Aufteilung der Folien“ – *Standard* (ein Inhalt je Folie,
+  Standardvorlage) oder ein eigenes Layout. Mit eigenem Layout (`praesentation/korb-eigen.ts`, Folienvorlage der
+  Vorstandssitzungen):
+  - Die Einträge füllen der Reihe nach die Bereiche ihrer Art (Kennzahl → Kennzahl/Große Zahl, Diagramm, Tabelle,
+    Textfolie → Text). Ist kein passender Bereich mehr frei oder hat ein Eintrag einen eigenen Folientitel, beginnt
+    eine neue Folie.
+  - Kommentare stehen im ersten freien Textbereich, sonst in den Notizen.
+  - Hat das Layout gar keinen Bereich dieser Art, bekommt der Eintrag eine eigene Folie (L13, L04/L05, L08, L01);
+    Kapitel = L02. Titelfolie (L11) und Schluss (L24) kommen automatisch dazu.
+  - Routen: `GET /praesentation/korb/layouts`, `POST /praesentation/korb/erzeugen` mit `layout_id`.
+- Tests: `tco_praesentation.test.ts` (Sammelkorb mit eigenem Layout), `tco_folien_eigen.test.ts`.
+
 ### Deckblatt (L25) beim Export der Sitzung
 
 Regeln in `modules/tco/server/praesentation/deckblatt.ts` (ohne Datenbank). Aussehen (16:9): ganze Folie TCO-Orange

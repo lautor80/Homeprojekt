@@ -247,7 +247,7 @@ export async function folieAufloesen(db: Db, roh: Partial<FolieDaten>, k: Folien
   return {
     vorschau: {
       layout: l.code, ...(f.eigen ? { eigen: f.eigen } : {}), titel, kopf: f.kopf ?? (sitzungsTitel ? k.sitzung_nr : `TOP ${k.top_nr} · ${k.top_titel}`),
-      fuss: `${k.sitzung_nr} ${k.sitzung_titel} · Stand ${dat(heute())}`, notizen: f.notizen ?? '', hinweise, bereiche,
+      fuss: `${[k.sitzung_nr, k.sitzung_titel].filter(Boolean).join(' ')} · Stand ${dat(heute())}`, notizen: f.notizen ?? '', hinweise, bereiche,
     },
     bilder, diagramme,
   };

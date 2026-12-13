@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { dateityp } from '../../../../server/src/lib/dateityp.js';
+import { ImmichError } from '../../../../server/src/lib/immich.js';
+import { IMMICH_VORSCHAU, immichLesen } from '../immich.js';
 import { DB, paperless, plAktiv, vereinLesen } from '../verein.js';
 import {
   aufgabeErledigt, aufgabenLesen, beschluesseLesen, cfgLesen, cfgSpeichern, eintragAendern, eintragAnlegen,
@@ -379,6 +381,38 @@ export async function vorstandRoutes(app: FastifyInstance) {
     ablageAnstossen();
     // ids: Kennungen der neuen Anlagen in der Reihenfolge der Dateien (z. B. Bild direkt in der Folie hochladen)
     return { text: `${dateien.length} Anlage${dateien.length === 1 ? '' : 'n'} gesichert.`, ids };
+  });
+
+  /**
+   * Vorhandenes Foto aus Immich als Bild für eine Folie übernehmen: Das Portal speichert nur die Verknüpfung
+   * („vorschau:<Kennung>“) und holt für Voransicht und PowerPoint die verkleinerte Fassung (JPEG) – nichts wird kopiert
+   * oder erneut nach Immich hochgeladen.
+   */
+  app.post('/vorstand/sitzungen/:id/anlagen/immich', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ top_id: nr.nullish(), foto: z.string().uuid('Das ist keine Kennung eines Immich-Fotos.') }).parse(req.body);
+    const i = await immichLesen();
+    if (!i) throw new BusinessError('Immich ist nicht eingerichtet (Administration → Schnittstellen → Immich).');
+    let info: { dateiname: string; art: string }, bild: { inhalt: Buffer; mime: string };
+    try {
+      info = await i.immich.info(b.foto);
+      if (info.art && info.art !== 'IMAGE') throw new BusinessError('Das ist in Immich kein Foto (z. B. ein Video).');
+      bild = await i.immich.vorschau(b.foto);
+    } catch (e) {
+      if (e instanceof ImmichError) throw new BusinessError(e.status === 404 || e.status === 400 ? 'Dieses Foto findet der Immich-Zugang des Portals nicht (mehr).' : e.message, e.status === 404 ? 404 : 502);
+      throw e;
+    }
+    const mime = dateityp('bild', null, bild.inhalt);
+    if (!/^image\/(png|jpeg|gif)$/.test(mime)) {
+      throw new BusinessError('Immich liefert die verkleinerte Fassung nicht als JPEG – so passt sie nicht in PowerPoint. Bitte in Immich unter Administration → Einstellungen → Bild das Vorschauformat auf JPEG stellen.');
+    }
+    const endung = mime === 'image/png' ? 'png' : mime === 'image/gif' ? 'gif' : 'jpg';
+    const dateiname = `${(info.dateiname || 'immich').replace(/\.[^.]*$/, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 140) || 'immich'}.${endung}`;
+    let neu = 0;
+    await change(req, async (tx) => {
+      neu = await anlageAnlegen(tx, id, { top_id: b.top_id ?? null, dateiname, mime, immich_id: `${IMMICH_VORSCHAU}${b.foto}`, groesse: bild.inhalt.length, art: 'BILD' }, wer(req));
+    }, { action: 'VS_ANLAGE' });
+    return { text: `„${dateiname}“ aus Immich übernommen.`, ids: [neu] };
   });
 
   /** Verknüpfung (URL) als Anlage zur Sitzung oder zum Tagesordnungspunkt */

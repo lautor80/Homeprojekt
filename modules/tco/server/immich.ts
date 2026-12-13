@@ -14,6 +14,17 @@ export const IMMICH_ALBUM = 'Vereinsportal';
 const zugang = (v: Verbindung) => ({ url: v.url, key: v.geheimnis });
 export const immichAlbum = (v: Verbindung) => String(v.einstellungen.album ?? '').trim() || IMMICH_ALBUM;
 
+/**
+ * Kennung eines in Immich ausgewählten (nicht vom Portal hochgeladenen) Fotos: „vorschau:<Kennung>“. Das Portal holt dann
+ * die verkleinerte Fassung (JPEG, ohne Kamera- und Ortsdaten) statt des Originals – Handyfotos (HEIC) passen so in eine
+ * Folie, die Datei bleibt klein. Ohne Vorsatz: vom Portal abgelegtes Bild, es gilt das Original.
+ */
+export const IMMICH_VORSCHAU = 'vorschau:';
+/** Bild zu einer gespeicherten Kennung (immich_id) laden */
+export async function immichBild(immich: Immich, kennung: string): Promise<Buffer> {
+  return kennung.startsWith(IMMICH_VORSCHAU) ? (await immich.vorschau(kennung.slice(IMMICH_VORSCHAU.length))).inhalt : immich.original(kennung);
+}
+
 /** Immich-Client des Vereins oder null, wenn nichts eingerichtet ist */
 export async function immichLesen(): Promise<{ immich: Immich; album: string } | null> {
   const v = await verbindungLesen(V_IMMICH);

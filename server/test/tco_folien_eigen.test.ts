@@ -138,3 +138,10 @@ test('PowerPoint mit eigener Aufteilung: alle Typen an ihrer Lage, umbenannt und
   const notizen = [...fertig.keys()].filter((k) => /^ppt\/notesSlides\/notesSlide\d+\.xml$/.test(k)).map((k) => fertig.get(k)!.toString('utf8')).join('');
   assert.match(notizen, /Notiz eigen/);
 });
+
+test('eigenes Layout für das automatische Füllen: jeder Bereich nimmt nur seinen gesicherten Typ', async () => {
+  const { eigenesLayoutFest } = await import('../../modules/tco/server/praesentation/layouts.js');
+  const l = eigenesLayoutFest({ name: 'Mix', bereiche: [{ z: 'A', x: 0, y: 0, w: 40, h: 100, vorgabe: 'ZAHL' }, { z: 'B', x: 44, y: 0, w: 56, h: 100, vorgabe: 'DIAGRAMM' }] });
+  assert.equal(l.code, 'FREI');
+  assert.deepEqual(l.bereiche.map((b) => [b.z, b.typen]), [['A', ['ZAHL']], ['B', ['DIAGRAMM']]]);
+});
