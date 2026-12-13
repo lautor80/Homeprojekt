@@ -1,6 +1,6 @@
 # Förderung von Projekten (Förderanträge als Word)
 
-**Reiter Förderung in der App Projekte** (`/tco/projekte`, Migration `192_foerderung.sql`, Code `modules/tco/server/foerderung`, `server/src/lib/docxvorlage.ts`, Oberfläche `modules/tco/web/projekte/Foerderung.tsx` und Einstellungen `modules/tco/web/einstellungen/Foerderung.tsx`). Aus den Daten, die das Portal schon kennt, entsteht der Förderantrag oder der Verwendungsnachweis als **Word-Datei**. Was fehlt, ist im Word gelb markiert („[bitte ergänzen: …]“) und wird dort von Hand ergänzt. Word statt PDF, weil die Förderstellen unterschriebene Schreiben erwarten und Freitexte fast immer noch angepasst werden.
+**Reiter Förderung in der App Projekte** (`/tco/projekte`, Migration `193_foerderung.sql`, Code `modules/tco/server/foerderung`, `server/src/lib/docxvorlage.ts`, Oberfläche `modules/tco/web/projekte/Foerderung.tsx` und Einstellungen `modules/tco/web/einstellungen/Foerderung.tsx`). Aus den Daten, die das Portal schon kennt, entsteht der Förderantrag oder der Verwendungsnachweis als **Word-Datei**. Was fehlt, ist im Word gelb markiert („[bitte ergänzen: …]“) und wird dort von Hand ergänzt. Word statt PDF, weil die Förderstellen unterschriebene Schreiben erwarten und Freitexte fast immer noch angepasst werden.
 
 ## Förderungen je Projekt
 
