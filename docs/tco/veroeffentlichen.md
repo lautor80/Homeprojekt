@@ -2,6 +2,7 @@
 
 Stand 13.12.2026 · umgesetzt: Stufe S1 und S2 aus dem [Konzept](veroeffentlichen-konzept.md) (Issue #697) · Migration 192.
 Facebook (#698) und Instagram (#699) folgen als eigene Stufen und sind in der App schon als Kanal vorgesehen.
+Die Gegenrichtung (die Homepage holt Termine, Ergebnisse und Sponsoren aus dem Portal) beschreibt [Homepage-Bausteine](homepage-bausteine.md).
 
 Ein Beitrag wird im Portal einmal geschrieben, auf Bildrechte geprüft, von einer zweiten Person freigegeben und dann
 auf die Homepage übertragen. App: **Mitglieder → Veröffentlichen** (`/tco/veroeffentlichen`).

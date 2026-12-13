@@ -59,6 +59,8 @@ const eventSchema = z.object({
   gebuehr: z.coerce.number().positive('Bitte die Teilnahmegebühr als Betrag angeben.').max(10000).nullish(), gebuehr_konto: z.string().trim().max(20).nullish(),
   /** Link zur Online-Teilnahme (z. B. Teams); fehlt das Feld, bleibt er unverändert */
   online_link: z.string().max(2000).nullish(),
+  /** „Auf der Homepage zeigen“; fehlt das Feld, bleibt es unverändert */
+  homepage: z.boolean().optional(),
 });
 
 /** Nachgerückte per Push aufs Handy benachrichtigen (sie und ihre Familien) */

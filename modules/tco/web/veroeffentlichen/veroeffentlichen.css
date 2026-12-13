@@ -56,3 +56,7 @@
 .pub-vorschau__text h3 { margin: 0 0 0.5rem; font-size: 1.125rem; }
 .pub-vorschau__text p { margin: 0 0 0.75rem; line-height: 1.5; }
 .pub-vorschau__text ul, .pub-vorschau__text ol { margin: 0 0 0.75rem; padding-inline-start: 1.5rem; }
+
+/* Homepage-Bausteine (#640) */
+.pub-baustein { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.375rem 0.5rem; border: 1px solid var(--sapList_BorderColor); border-radius: 0.375rem; }
+.pub-baustein__kurz { font-family: var(--sapFontFamily, monospace); font-size: 0.8125rem; background: var(--sapList_AlternatingBackground, #f5f6f7); padding: 0.125rem 0.375rem; border-radius: 0.25rem; align-self: flex-start; user-select: all; }

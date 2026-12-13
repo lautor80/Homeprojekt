@@ -35,13 +35,15 @@ export interface Event {
   gebuehr?: number | null; gebuehr_konto?: string | null;
   /** Link zur Online-Teilnahme (z. B. Teams-Meeting) – sehen alle, die die Veranstaltung sehen */
   online_link?: string | null;
+  /** „Auf der Homepage zeigen“ (Issue 640) – öffentlich über die Homepage-Bausteine; fehlt das Feld beim Speichern, bleibt es unverändert */
+  homepage?: boolean;
 }
 export interface EventDaten extends Omit<Event, 'id' | 'erstellt_von' | 'gebuehr' | 'gebuehr_konto'> { }
 
 const EVENT_FELDER = (db: Db) => db`
   e.id, e.titel, e.beschreibung, e.ort, e.kategorie, e.beginn, e.ende, e.ganztags, e.anmeldung, e.anmeldeschluss, e.max_teilnehmer,
   e.begleitung, e.teilnehmer_sichtbar, e.gruppen, e.abgesagt, e.erstellt_von, (e.nuliga_id is not null) as medenspiel,
-  e.gebuehr::float8 as gebuehr, e.gebuehr_konto, e.online_link`;
+  e.gebuehr::float8 as gebuehr, e.gebuehr_konto, e.online_link, e.homepage`;
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 const eventAus = (r: Record<string, unknown>): Event => ({
   ...(r as unknown as Event), beginn: iso(r.beginn)!, ende: iso(r.ende), anmeldeschluss: iso(r.anmeldeschluss), gruppen: (r.gruppen as number[]) ?? [],
@@ -314,6 +316,7 @@ export async function eventSpeichern(tx: Db, id: number | null, d: EventDaten, w
     max_teilnehmer: d.max_teilnehmer || null, begleitung: d.begleitung, teilnehmer_sichtbar: d.teilnehmer_sichtbar, gruppen: [...new Set(d.gruppen)], abgesagt: d.abgesagt,
     // nicht mitgeschickt (Massenanlage, nuLiga-Abgleich): Link bleibt unverändert
     ...(d.online_link !== undefined ? { online_link: onlineLinkPruefen(d.online_link) } : {}),
+    ...(d.homepage !== undefined ? { homepage: d.homepage } : {}),
   };
   if (id) {
     const r = await tx`update tco.kal_events set ${tx(werte as never)} where id = ${id}`;

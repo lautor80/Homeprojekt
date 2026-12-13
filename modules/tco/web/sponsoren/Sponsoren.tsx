@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Link, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
@@ -57,6 +57,8 @@ interface Vertrag {
 interface Sponsor {
   id: number; name: string; ansprechpartner: string; strasse: string; plz: string; ort: string; telefon: string; email: string; notiz: string; aktiv: boolean;
   adrnr: string | null; adresse: string | null; vertraege: Vertrag[]; jahressumme: number;
+  /** Vereinshomepage (#640) */
+  homepage: boolean; homepage_link: string | null; hat_logo: boolean; logo_stand: string | null;
 }
 interface JahrSumme { jahr: number; soll: number; abgerechnet: number; bezahlt: number; vertraege: number }
 interface Daten { jahr: number; stichtag: string; sponsoren: Sponsor[]; summen: JahrSumme[]; pflege: boolean; abrechnen: boolean; halle: boolean }
@@ -348,6 +350,10 @@ function SponsorDialog({ sponsor, onClose, onFertig }: { sponsor: Sponsor | null
     name: sponsor?.name ?? '', ansprechpartner: sponsor?.ansprechpartner ?? '', strasse: sponsor?.strasse ?? '', plz: sponsor?.plz ?? '', ort: sponsor?.ort ?? '',
     telefon: sponsor?.telefon ?? '', email: sponsor?.email ?? '', notiz: sponsor?.notiz ?? '', aktiv: sponsor?.aktiv ?? true, adrnr: sponsor?.adrnr ?? null as string | null,
   });
+  // Vereinshomepage (#640): eigener Aufruf, das Logo wird sofort gesichert
+  const [hp, setHp] = useState({ homepage: sponsor?.homepage ?? false, link: sponsor?.homepage_link ?? '' });
+  const [logo, setLogo] = useState<{ da: boolean; stand: string }>({ da: !!sponsor?.hat_logo, stand: sponsor?.logo_stand ?? '' });
+  const datei = useRef<HTMLInputElement>(null);
   const [adressen, setAdressen] = useState<{ adrnr: string; name: string; ort: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -358,9 +364,31 @@ function SponsorDialog({ sponsor, onClose, onFertig }: { sponsor: Sponsor | null
   async function sichern() {
     setBusy(true); setError(null);
     try {
-      const r = sponsor ? await api.put<{ text: string }>(`${SPO}/${sponsor.id}`, f) : await api.post<{ text: string }>(SPO, f);
+      const r: { id?: number; text: string } = sponsor ? await api.put<{ text: string }>(`${SPO}/${sponsor.id}`, f) : await api.post<{ id: number; text: string }>(SPO, f);
+      const id = sponsor?.id ?? r.id;
+      if (hp.homepage !== (sponsor?.homepage ?? false) || hp.link.trim() !== (sponsor?.homepage_link ?? '')) {
+        await api.put(`${SPO}/${id}/homepage`, { homepage: hp.homepage, link: hp.link.trim() || null });
+      }
       onFertig(r.text);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+
+  async function logoHochladen(files: FileList | null) {
+    const file = files?.[0];
+    if (!file || !sponsor) return;
+    if (file.size > 1024 * 1024) { setError('Das Logo ist zu groß (höchstens 1 MB).'); return; }
+    setBusy(true); setError(null);
+    try {
+      const data = await new Promise<string>((ok, nein) => { const l = new FileReader(); l.onload = () => ok(String(l.result)); l.onerror = () => nein(new Error('Die Datei lässt sich nicht lesen.')); l.readAsDataURL(file); });
+      await api.put(`${SPO}/${sponsor.id}/logo`, { data });
+      setLogo({ da: true, stand: String(Date.now()) });
+      toast('Logo gesichert');
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); if (datei.current) datei.current.value = ''; }
+  }
+  async function logoEntfernen() {
+    if (!sponsor) return;
+    setBusy(true); setError(null);
+    try { await api.del(`${SPO}/${sponsor.id}/logo`); setLogo({ da: false, stand: '' }); toast('Logo entfernt'); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
   return (
@@ -388,6 +416,18 @@ function SponsorDialog({ sponsor, onClose, onFertig }: { sponsor: Sponsor | null
           </FieldBox>
         )}
         <TextField label="Notiz" wide multiline value={f.notiz} onChange={set('notiz')} />
+        <CheckField label="Auf der Vereinshomepage zeigen" checked={hp.homepage} onChange={(v) => setHp((x) => ({ ...x, homepage: v }))} />
+        <TextField label="Internetadresse des Sponsors (Link am Logo)" value={hp.link} onChange={(v) => setHp((x) => ({ ...x, link: v }))} />
+        <FieldBox label="Logo für die Homepage (PNG, JPG oder WebP, höchstens 1 MB)" wide>
+          {sponsor ? (
+            <div className="portal-spo__logo">
+              {logo.da && <img src={`${SPO}/${sponsor.id}/logo?v=${logo.stand}`} alt={`Logo ${sponsor.name}`} />}
+              <Button icon="upload" disabled={busy} onClick={() => datei.current?.click()}>{logo.da ? 'Logo ersetzen' : 'Logo hochladen'}</Button>
+              {logo.da && <Button icon="delete" design="Transparent" disabled={busy} onClick={logoEntfernen}>Entfernen</Button>}
+              <input ref={datei} type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={(e) => logoHochladen(e.target.files)} />
+            </div>
+          ) : <Text className="portal-muted">Das Logo lässt sich hochladen, sobald der Sponsor angelegt ist.</Text>}
+        </FieldBox>
       </FormGrid>
     </Dialog>
   );

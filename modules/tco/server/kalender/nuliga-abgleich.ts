@@ -444,11 +444,11 @@ export async function medenspieleAbgleichen(tx: Db, stand: NuligaStand, heute: s
     } else {
       const gruppe = gruppeId != null ? { id: gruppeId } : gruppeZurLiga(m.name, gruppen) ?? gruppeZurLiga(m.altersklasse, gruppen);
       await tx`insert into tco.kal_events (titel, ort, beschreibung, kategorie, beginn, ende, ganztags, anmeldung, gruppen, erstellt_von, nuliga_id,
-                                           nuliga_konkurrenz, nuliga_nr, nuliga_verein, nuliga_saison)
+                                           nuliga_konkurrenz, nuliga_nr, nuliga_verein, nuliga_saison, homepage)
                values (${t.titel}, ${t.ort}, ${t.beschreibung}, 'MANNSCHAFT', (${b.datum}::date + ${zeit}::time) at time zone 'Europe/Berlin',
                        case when ${ende}::int > 0 then ((${b.datum}::date + ${zeit}::time) at time zone 'Europe/Berlin') + make_interval(mins => ${ende}::int) end,
                        ${!b.uhrzeit}, true, ${gruppe ? [gruppe.id] : []}::int[], ${wer}, ${key},
-                       ${condense(em.konkurrenz)}, ${em.nr}, ${verein}, ${saisonZu(b.datum)})`;
+                       ${condense(em.konkurrenz)}, ${em.nr}, ${verein}, ${saisonZu(b.datum)}, ${heim})`;   // Heimspiele: „Auf der Homepage zeigen“ vorbelegt (#640)
       r.neu++;
       r.protokoll.push(`${tag}: angelegt${t.ort ? ` (${t.ort})` : ''}`);
     }
