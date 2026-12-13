@@ -245,7 +245,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
         )}
         {t?.nur_checkliste && (
           <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
-            Diese Aufgaben sind aus einer Checkliste entstanden und gehören zu keinem Tagesordnungspunkt – das Thema steht deshalb nicht im Themenparkplatz.
+            Diese Aufgaben gehören zu keinem Tagesordnungspunkt (ohne Thema angelegt oder aus einer Checkliste entstanden) – deshalb steht dieser Eintrag nicht im Themenparkplatz.
             {darf && <Button design="Transparent" icon="bookmark" disabled={busy} style={{ marginLeft: '0.5rem' }} tooltip="Danach lässt sich das Thema wie jedes andere in eine Sitzung übernehmen"
                              onClick={() => tun(() => api.post(`${VS}/themen/${t.id}/in-parkplatz`))}>In den Themenparkplatz aufnehmen</Button>}
           </MessageStrip>

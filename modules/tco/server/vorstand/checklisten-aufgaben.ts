@@ -22,7 +22,7 @@ import { faelligAm, jahresTermine, terminZuordnen } from '../checklisten/logik.j
 import { anlagenZurAufgabe } from '../checklisten/anlagen.js';
 import { systemEintrag, type Wer } from './anmerkungen.js';
 import { istOffen, type SchrittStatus } from './schritte-regeln.js';
-import { statusSetzen, themaFuerSchritte, vorlageUebernehmen, type Zugriff } from './schritte.js';
+import { schrittAnlegen, statusSetzen, themaFuerSchritte, vorlageUebernehmen, type SchrittEingabe, type Zugriff } from './schritte.js';
 
 /** Punkte, die länger als so viele Tage überfällig sind, bekommen keine automatische Aufgabe mehr (kein Schwall beim Einschalten) */
 export const ALT_TAGE = 30;
@@ -92,12 +92,32 @@ export async function aufgabenAusPunkt(tx: Db, e: AusPunkt, z: Zugriff, heute: s
   return { thema_id: thema.id, ids, titel };
 }
 
+/**
+ * Aufgabe ohne Thema: sie liegt an einem eigenen, nicht im Themenparkplatz sichtbaren Thema gleichen Namens (dasselbe
+ * Kennzeichen nur_checkliste, aber ohne Checkliste) – so behält sie Verlauf, Dateien und Links wie jede Aufgabe und kann
+ * später mit „In den Themenparkplatz aufnehmen“ zum Thema einer Sitzung werden. Anlegen darf, wer Themen einreichen darf.
+ */
+export async function freieAufgabe(tx: Db, e: SchrittEingabe, z: Zugriff, heute: string): Promise<{ thema_id: number; id: number }> {
+  const titel = leer(e.titel);
+  if (!titel) throw new BusinessError('Bitte die Aufgabe benennen.');
+  if (e.faellig && !/^\d{4}-\d{2}-\d{2}$/.test(e.faellig)) throw new BusinessError('Termin im Format JJJJ-MM-TT.');
+  const bis = e.faellig && e.faellig >= heute ? e.faellig : addTage(heute, 365);
+  const [n] = await tx`
+    insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, nur_checkliste, erstellt_von, geaendert_von)
+    values (${titel.slice(0, 200)}, 'Aufgabe ohne Thema.', 2, ${z.name}, ${z.userId}, ${heute}, ${bis}, true, ${z.name}, ${z.name})
+    returning id`;
+  const thema_id = Number(n.id);
+  // das Thema gehört dem Anleger: schrittAnlegen prüft das Recht wie bei jedem eigenen Thema
+  const id = await schrittAnlegen(tx, thema_id, { ...e, projekt_id: e.projekt_id ?? null }, z, heute);
+  return { thema_id, id };
+}
+
 /** Checklistenthema in den Themenparkplatz aufnehmen: ab dann ein gewöhnliches Thema (kann Tagesordnungspunkt werden) */
 export async function themaEinblenden(tx: Db, themaId: number, z: Zugriff) {
   await themaFuerSchritte(tx, themaId, z, { auchAbgeschlossen: true });
   const r = await tx`update tco.vs_themen set nur_checkliste = false, geaendert_am = now(), geaendert_von = ${z.name} where id = ${themaId} and nur_checkliste returning id`;
   if (!r.length) throw new BusinessError('Das Thema steht schon im Themenparkplatz.');
-  await systemEintrag(tx, themaId, 'Aus den Checklisten-Aufgaben in den Themenparkplatz aufgenommen', z);
+  await systemEintrag(tx, themaId, 'In den Themenparkplatz aufgenommen (vorher Aufgabe ohne Thema bzw. aus einer Checkliste)', z);
 }
 
 /**

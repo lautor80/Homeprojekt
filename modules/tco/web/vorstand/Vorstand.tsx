@@ -28,6 +28,7 @@ import './vorstand.css';
 import { BREITE, DIALOG_BREITE, useKlein } from '@core/geraet';
 import { MasterDetail } from '@core/components/MasterDetail';
 import { AufgabeDialog, AufgabePanel } from './AufgabeDetail';
+import { SchrittDialog } from './ThemaAufgaben';
 
 /**
  * Vorstandssitzungen: Übersicht der Sitzungen (Protokolle), Themenparkplatz, Beschlussregister und Aufgaben aus allen Sitzungen.
@@ -62,6 +63,7 @@ export function Vorstand() {
   const [ich, setIch] = useState<Ich | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [neu, setNeu] = useState(false);
+  const [freiNeu, setFreiNeu] = useState(false);
   const [imp, setImp] = useState(false);
 
   // Absprung aus dem Arbeitsvorrat: /tco/vorstand?sitzung=<id>
@@ -233,9 +235,13 @@ export function Vorstand() {
             <Tab data-key="aufgaben" text={`Aufgaben (${offeneAufgaben} offen)`} icon="task" selected={tab === 'aufgaben'}>
               <Section flush plain>
                 {/* Aufgaben aus dem Themenparkplatz – und, in einem eigenen Abschnitt, die nur aus Checklisten entstandenen (Issue 713) */}
-                {([['Aus dem Themenparkplatz (Checklistenschritte)', false, meineFilter ? 'Keine eigenen Aufgaben.' : 'Keine Aufgaben.'],
-                   ['Aus Checklisten', true, 'Keine Aufgabe, die nur aus einer Checkliste entstanden ist. Anlegen: Vorstand → Checklisten, am Punkt „Als Aufgabe anlegen“ – oder automatisch vor der Fälligkeit.']] as const).map(([kopf, ausCl, leerText]) => {
-                  const liste = meineSchritte?.filter((s) => !!s.nur_checkliste === ausCl);
+                {/* Aufgabe ohne Thema: liegt an einem eigenen, nicht im Themenparkplatz sichtbaren Thema – anlegen darf jeder im Vorstand */}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.5rem' }}><Button icon="add" design="Emphasized" onClick={() => setFreiNeu(true)}>Neue Aufgabe</Button></div>
+                {([['Aus dem Themenparkplatz (Checklistenschritte)', 'thema', meineFilter ? 'Keine eigenen Aufgaben.' : 'Keine Aufgaben.'],
+                   ['Ohne Thema', 'frei', 'Keine Aufgabe ohne Thema. Anlegen: „Neue Aufgabe“.'],
+                   ['Aus Checklisten', 'cl', 'Keine Aufgabe, die nur aus einer Checkliste entstanden ist. Anlegen: Vorstand → Checklisten, am Punkt „Als Aufgabe anlegen“ – oder automatisch vor der Fälligkeit.']] as const).map(([kopf, art, leerText]) => {
+                  const ausCl = art !== 'thema';
+                  const liste = meineSchritte?.filter((s) => (!s.nur_checkliste ? 'thema' : s.checkliste ? 'cl' : 'frei') === art);
                   const neuLaden = () => { aufgabenLaden(); laden(); };
                   return (
                     <div key={kopf}>
@@ -249,6 +255,7 @@ export function Vorstand() {
                     </div>
                   );
                 })}
+                {freiNeu && <SchrittDialog ziel={{ frei: true }} schritt={null} onClose={() => setFreiNeu(false)} onFertig={() => { setFreiNeu(false); aufgabenLaden(); laden(); }} />}
                 {aufgabe && schmal && <AufgabeDialog schrittId={aufgabe} quelle="vorstand" ids={aufgabenIds} onWechsel={aufgabeWaehlen} onClose={() => aufgabeWaehlen(null)}
                                                      onGeaendert={() => { aufgabenLaden(); laden(); }} onThema={(id) => { aufgabeWaehlen(null); setThema(id); }} />}
                 <h3 className="portal-vs__zwischen">Aus Protokollen</h3>

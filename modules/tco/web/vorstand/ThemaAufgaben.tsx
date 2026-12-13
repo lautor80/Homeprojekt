@@ -269,7 +269,7 @@ const WAHL: { w: Wahl; text: string }[] = [{ w: 'VORSTAND', text: 'Vorstand' }, 
  * (Mitglieder mit Zugang und Rolle „Helfer“), weiteres Mitglied (nur über den persönlichen Link) oder extern (nur Name).
  */
 export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
-  ziel: { thema: number } | { top: number; eintrag?: number | null }; schritt: Schritt | null; vorschlag?: { titel?: string; adrnr?: string | null };
+  ziel: { thema: number } | { top: number; eintrag?: number | null } | { frei: true }; schritt: Schritt | null; vorschlag?: { titel?: string; adrnr?: string | null };
   onClose: () => void; onFertig: () => void;
 }) {
   const [personen, setPersonen] = useState<{ vorstand: PersonWahl[]; helfer: PersonWahl[] } | null>(null);
@@ -311,6 +311,7 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
       ...(f.projekt_id === undefined ? {} : { projekt_id: f.projekt_id }) };
     try {
       const r = schritt ? await api.put<{ text: string }>(`${VS}/schritte/${schritt.id}`, body)
+        : 'frei' in ziel ? await api.post<{ text: string }>(`${VS}/aufgaben`, body)
         : 'thema' in ziel ? await api.post<{ text: string }>(`${VS}/themen/${ziel.thema}/schritte`, body)
         : await api.post<{ text: string }>(`${VS}/tops/${ziel.top}/schritte`, { ...body, eintrag_id: ziel.eintrag ?? null });
       toast(r.text);
@@ -319,7 +320,7 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
   }
 
   return (
-    <Dialog open headerText={schritt ? 'Schritt ändern' : 'Neuer Schritt (Aufgabe)'} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
+    <Dialog open headerText={schritt ? 'Schritt ändern' : 'frei' in ziel ? 'Neue Aufgabe ohne Thema' : 'Neuer Schritt (Aufgabe)'} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={!ok || busy} onClick={sichern}>{schritt ? 'Sichern' : 'Anlegen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -327,7 +328,7 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
       {!personen ? <BusyIndicator active /> : (
         <FormGrid>
-          <FieldBox label="Schritt" required wide><Input style={{ width: '100%' }} value={f.titel} maxlength={200} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
+          <FieldBox label={!schritt && 'frei' in ziel ? 'Aufgabe' : 'Schritt'} required wide><Input style={{ width: '100%' }} value={f.titel} maxlength={200} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
           <FieldBox label="Verantwortlich" required wide>
             <SegmentedButton accessibleName="Art des Verantwortlichen" onSelectionChange={(e) => setWahl(((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.w as Wahl) ?? 'VORSTAND')}>
               {WAHL.map((x) => <SegmentedButtonItem key={x.w} data-w={x.w} selected={wahl === x.w}>{x.text}</SegmentedButtonItem>)}
@@ -363,7 +364,7 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.faellig} onChange={(e) => setF({ ...f, faellig: e.detail.value })} />
           </FieldBox>
           <FieldBox label="Projekt">
-            <ProjektFeld value={f.projekt_id ?? null} projekt={schritt?.projekt} leerText={schritt ? '– kein Projekt –' : '– wie das Thema –'}
+            <ProjektFeld value={f.projekt_id ?? null} projekt={schritt?.projekt} leerText={schritt || 'frei' in ziel ? '– kein Projekt –' : '– wie das Thema –'}
                          onChange={(id) => setF({ ...f, projekt_id: id ?? (schritt ? null : undefined) })} />
           </FieldBox>
           <FieldBox label="Beschreibung" wide>

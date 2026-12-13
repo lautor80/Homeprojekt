@@ -23,7 +23,7 @@ import {
 import { linkZustand, STATUS_TEXT, type SchrittStatus } from './schritte-regeln.js';
 import { themaAnlageAnlegen, themaLesen } from './themen.js';
 import { ablageAnstossen, anlageSenden, dateiAus, DATEI_SPALTEN } from './anlagen-ablage.js';
-import { aufgabenAusPunkt, themaEinblenden } from './checklisten-aufgaben.js';
+import { aufgabenAusPunkt, freieAufgabe, themaEinblenden } from './checklisten-aufgaben.js';
 
 /**
  * Themenparkplatz – Routen für Checklistenschritte, Anmerkungen, „Meine Aufgaben“ (Helfer) und den persönlichen Link.
@@ -284,6 +284,14 @@ export async function schritteRoutes(app: FastifyInstance) {
     }
     const n = r.ids.length;
     return { thema_id: r.thema_id, ids: r.ids, anzahl: n, text: [`${n} Aufgabe${n === 1 ? '' : 'n'} angelegt – zu finden unter Vorstandssitzungen → Aufgaben → „Aus Checklisten“.`, mailText(m)].filter(Boolean).join(' ') };
+  });
+
+  /** Aufgabe ohne Thema anlegen – steht unter Aufgaben → „Ohne Thema“ */
+  app.post('/vorstand/aufgaben', lesen, async (req) => {
+    const { benachrichtigen, ...b } = schrittSchema.parse(req.body);
+    const r = await change(req, (tx) => freieAufgabe(tx, b, zugriff(req), heute()), { action: 'VS_SCHRITT' });
+    const m = benachrichtigen && b.adrnr ? await schrittMails([r.id], 'ZUGEWIESEN', zugriff(req), req.log) : { gesendet: 0, hinweise: [] };
+    return { id: r.id, thema_id: r.thema_id, text: ['Aufgabe angelegt – zu finden unter Aufgaben → „Ohne Thema“.', mailText(m)].filter(Boolean).join(' ') };
   });
 
   /** Checklistenthema in den Themenparkplatz aufnehmen – danach kann es Tagesordnungspunkt einer Sitzung werden */

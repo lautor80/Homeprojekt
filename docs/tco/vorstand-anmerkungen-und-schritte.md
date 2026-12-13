@@ -108,3 +108,20 @@ durch die Liste (vorherige/nächste) und Schließen.
   `POST …/gelesen` setzt den Zeitpunkt (eigener Aufruf, damit das Lesen nichts ändert). `POST /vorstand/themen/:id/anlagen` nimmt optional
   `schritt_id`. Helfer laden über `GET /vorstand/meine/schritte/:id/anlagen/:aid` alle Dateien des Themas ihrer Aufgabe.
 - Die Aufgaben „Aus Protokollen“ (alte Protokollaufgaben) haben keinen Verlauf und keine Dateien; sie verweisen weiter auf ihre Sitzung.
+
+## Aufgabe ohne Thema
+
+Nicht jede Aufgabe gehört zu einem Thema des Themenparkplatzes oder zu einem Tagesordnungspunkt („Schlüssel nachmachen
+lassen“). Unter **Vorstandssitzungen → Aufgaben → „Neue Aufgabe“** entsteht sie direkt – mit Verantwortlichem, Termin und
+Benachrichtigung wie jeder Schritt – und steht im Abschnitt **„Ohne Thema“**.
+
+- Technisch liegt sie an einem eigenen Eintrag gleichen Namens, der nicht im Themenparkplatz und nicht in der Suche
+  erscheint (dasselbe Kennzeichen wie bei Aufgaben aus Checklisten, `vs_themen.nur_checkliste`, nur ohne Checkliste). Dadurch
+  gibt es **keine zweite Art von Aufgabe**: Verlauf, Dateien und Links, „Meine Aufgaben“, der persönliche Link und die
+  Erinnerungen funktionieren unverändert.
+- Wird aus der Aufgabe doch ein Fall für die Sitzung: Aufgabe öffnen → zum Eintrag → **„In den Themenparkplatz aufnehmen“**.
+  Ab dann ist es ein gewöhnliches Thema und kann Tagesordnungspunkt werden; weitere Schritte lassen sich dort ergänzen.
+- Anlegen darf, wer die Vorstandssitzungen sehen darf (wie beim Einreichen eines Themas); ändern der Anleger oder wer
+  Vorstandssitzungen pflegt. Route: `POST /api/m/tco/vorstand/aufgaben`, Logik `freieAufgabe` in
+  `modules/tco/server/vorstand/checklisten-aufgaben.ts`.
+

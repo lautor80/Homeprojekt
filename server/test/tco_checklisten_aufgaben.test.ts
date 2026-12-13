@@ -235,6 +235,21 @@ test('Jährliche Checkliste: der Job legt den Termin des Jahres an, feste Termin
   assert.equal(ok(await call('GET', `${M}/checklisten/${id}`)).bezuege.length, vorher);
 });
 
+test('Aufgabe ohne Thema: eigener, nicht im Themenparkplatz sichtbarer Eintrag – lässt sich später aufnehmen', async () => {
+  assert.equal((await call('POST', `${M}/vorstand/aufgaben`, { titel: ' ', adrnr: 'CLA-2' })).status, 400);
+  const r = ok(await call('POST', `${M}/vorstand/aufgaben`, { titel: 'Schlüssel nachmachen lassen', faellig: addTage(H, 10), adrnr: 'CLA-2', benachrichtigen: false }));
+  const a = ok(await call('GET', `${M}/vorstand/aufgaben`));
+  const s = a.schritte.find((x: any) => x.id === r.id);
+  assert.deepEqual([s.titel, s.thema_titel, s.nur_checkliste, s.checkliste, s.adrnr, s.faellig], ['Schlüssel nachmachen lassen', 'Schlüssel nachmachen lassen', true, null, 'CLA-2', addTage(H, 10)]);
+  const park = ok(await call('GET', `${M}/vorstand/themen`));
+  assert.ok(![...park.vorgeschlagen ?? [], ...park.weitere ?? [], ...park.themen ?? []].some((t: any) => t.id === r.thema_id));
+  // Status, Verlauf und Abschluss wie bei jeder Aufgabe
+  ok(await call('POST', `${M}/vorstand/schritte/${r.id}/status`, { status: 'ERLEDIGT' }));
+  ok(await call('POST', `${M}/vorstand/themen/${r.thema_id}/in-parkplatz`));
+  const [t] = await sql`select nur_checkliste, checkliste_id from tco.vs_themen where id = ${r.thema_id}`;
+  assert.deepEqual([t.nur_checkliste, t.checkliste_id], [false, null]);
+});
+
 test('Job ist angemeldet und im Arbeitsvorrat abgesichert', async () => {
   const { TCO_JOBS: jobs } = await import('../../modules/tco/server/jobs.js');
   const j = jobs.find((x: any) => x.id === 'tco.checklisten.aufgaben');
