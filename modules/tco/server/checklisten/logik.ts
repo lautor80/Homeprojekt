@@ -21,15 +21,32 @@ export const BALD_TAGE = 7;
 export interface Terminbezug { tage_vor: number | null; faellig: string | null }
 
 /** Fälligkeit eines Schritts für einen Termin: festes Datum geht vor, sonst Termin minus Tage; ohne beides offen */
-export function faelligAm(s: Terminbezug, termin: string | null): string | null {
-  if (s.faellig) return s.faellig;
+export function faelligAm(s: Terminbezug, termin: string | null, jaehrlich = false): string | null {
+  if (s.faellig) return jaehrlich && termin ? imJahr(s.faellig.slice(5), Number(termin.slice(0, 4))) : s.faellig;
   if (s.tage_vor === null || s.tage_vor === undefined || !termin) return null;
   return addTage(termin, -s.tage_vor);
 }
 
+/** Tag „MM-TT“ im Jahr; den 29.02. gibt es nur im Schaltjahr, sonst der 28.02. */
+export function imJahr(mmtt: string, jahr: number): string {
+  const schalt = (jahr % 4 === 0 && jahr % 100 !== 0) || jahr % 400 === 0;
+  return `${jahr}-${mmtt === '02-29' && !schalt ? '02-28' : mmtt}`;
+}
+
+/**
+ * Jährliche Checkliste (Issue 688): die Stichtage, für die es einen Termin geben soll – immer der des laufenden Jahres,
+ * der des Folgejahres ab `vorlauf` Tagen vor dessen frühester Fälligkeit (ohne Fälligkeiten: vor dem Stichtag).
+ */
+export function jahresTermine(mmtt: string, schritte: Terminbezug[], stichtag: string, vorlauf: number): string[] {
+  const jahr = Number(stichtag.slice(0, 4));
+  const naechster = imJahr(mmtt, jahr + 1);
+  const frueh = schritte.map((s) => faelligAm(s, naechster, true)).filter((f): f is string => !!f).sort()[0] ?? naechster;
+  return addTage(frueh, -vorlauf) <= stichtag ? [imJahr(mmtt, jahr), naechster] : [imJahr(mmtt, jahr)];
+}
+
 /** „14 Tage vorher“, „am Tag der Veranstaltung“, „3 Tage danach“, „bis 01.03.2027“ */
-export function terminText(s: Terminbezug): string {
-  if (s.faellig) return `bis ${s.faellig.slice(8, 10)}.${s.faellig.slice(5, 7)}.${s.faellig.slice(0, 4)}`;
+export function terminText(s: Terminbezug, jaehrlich = false): string {
+  if (s.faellig) return jaehrlich ? `jedes Jahr bis ${s.faellig.slice(8, 10)}.${s.faellig.slice(5, 7)}.` : `bis ${s.faellig.slice(8, 10)}.${s.faellig.slice(5, 7)}.${s.faellig.slice(0, 4)}`;
   if (s.tage_vor === null || s.tage_vor === undefined) return '';
   if (s.tage_vor === 0) return 'am Tag der Veranstaltung';
   const n = Math.abs(s.tage_vor);
@@ -102,7 +119,10 @@ export interface Schritt extends Terminbezug {
   id: number; pos: number; titel: string; beschreibung: string | null; verantwortlich: string | null; termin_text: string;
   /** Hierarchie: übergeordneter Schritt, Stufe 1–5, Gliederungsnummer („2.1“), Blatt = ohne Unterschritte (nur Blätter werden abgehakt) */
   parent_id: number | null; ebene: number; nr: string; blatt: boolean;
+  /** Dokumente (in Paperless) und Links am Punkt */
+  anlagen: Anlage[];
 }
+export interface Anlage { id: number; schritt_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; paperless_id: number | null; ablage_fehler: string | null; erstellt_am: string; erstellt_von: string | null }
 export interface Erledigt { am: string; von: string | null; notiz: string | null }
 export interface BezugSchritt {
   schritt_id: number; faellig: string | null; stand: Stand; erledigt: Erledigt | null;
@@ -117,6 +137,12 @@ export interface Checkliste {
   id: number; titel: string; beschreibung: string | null; kategorie_id: number | null; kategorie: string | null;
   verantwortlich: string | null; verantwortlich_id: string | null; kopie_von: number | null;
   erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
+  /** Aufgaben automatisch anlegen: so viele Tage vor der Fälligkeit (leer = nie) – Job „tco.checklisten.aufgaben“ */
+  aufgaben_tage: number | null;
+  /** jährliche Wiederholung: Stichtag „MM-TT“ (leer = keine) */
+  jaehrlich: string | null;
+  /** Dokumente und Links zur ganzen Checkliste */
+  anlagen: Anlage[];
   schritte: Schritt[]; bezuege: Bezug[];
 }
 
@@ -130,14 +156,18 @@ export async function kategorienLesen(db: Db): Promise<Kategorie[]> {
 export async function checklistenLesen(db: Db, ids?: number[], stichtag = heute()): Promise<Checkliste[]> {
   const alle = !ids;
   const liste = ids ?? [];
-  const kopf = await db<Omit<Checkliste, 'schritte' | 'bezuege'>[]>`
-    select c.id, c.titel, c.beschreibung, c.kategorie_id, k.name as kategorie, c.verantwortlich, c.verantwortlich_id, c.kopie_von,
+  const kopf = await db<Omit<Checkliste, 'schritte' | 'bezuege' | 'anlagen'>[]>`
+    select c.id, c.titel, c.beschreibung, c.kategorie_id, k.name as kategorie, c.verantwortlich, c.verantwortlich_id, c.kopie_von, c.aufgaben_tage, c.jaehrlich,
            c.erstellt_am, c.erstellt_von, c.geaendert_am, c.geaendert_von
     from tco.cl_checklisten c left join tco.cl_kategorien k on k.id = c.kategorie_id
     where ${alle} or c.id = any(${liste}) order by lower(c.titel), c.id`;
   if (!kopf.length) return [];
   const cids = kopf.map((c) => c.id);
-  const schritte = await db<(Omit<Schritt, 'termin_text' | 'ebene' | 'nr' | 'blatt'> & { checkliste_id: number })[]>`
+  const anlagen = await db<(Anlage & { checkliste_id: number })[]>`
+    select id, checkliste_id, schritt_id, dateiname, mime, groesse, url, paperless_id, ablage_fehler, erstellt_am, erstellt_von
+    from tco.cl_anlagen where checkliste_id = any(${cids}) order by id`;
+  const anl = (c: number, schritt: number | null) => anlagen.filter((a) => a.checkliste_id === c && a.schritt_id === schritt).map(({ checkliste_id: _c, ...a }) => a);
+  const schritte = await db<(Omit<Schritt, 'termin_text' | 'ebene' | 'nr' | 'blatt' | 'anlagen'> & { checkliste_id: number })[]>`
     select id, checkliste_id, parent_id, pos, titel, beschreibung, verantwortlich, tage_vor, faellig
     from tco.cl_schritte where checkliste_id = any(${cids}) order by checkliste_id, pos, id`;
   const bezuege = await db<{ id: number; checkliste_id: number; event_id: number | null; titel: string; termin: string; ort: string | null; abgesagt: boolean }[]>`
@@ -153,7 +183,7 @@ export async function checklistenLesen(db: Db, ids?: number[], stichtag = heute(
   return kopf.map((c) => {
     // Baumreihenfolge; je Schritt die Blätter darunter (für den Stand der Gruppen)
     const s: Schritt[] = baumOrdnen(schritte.filter((x) => x.checkliste_id === c.id))
-      .map(({ knoten: { checkliste_id: _c, ...x }, ebene, blatt, nr }) => ({ ...x, ebene, blatt, nr, termin_text: terminText(x) }));
+      .map(({ knoten: { checkliste_id: _c, ...x }, ebene, blatt, nr }) => ({ ...x, ebene, blatt, nr, termin_text: terminText(x, !!c.jaehrlich), anlagen: anl(c.id, x.id) }));
     const blaetter = new Map<number, number[]>();
     for (const [i, sch] of s.entries()) {
       if (sch.blatt) continue;
@@ -165,7 +195,7 @@ export async function checklistenLesen(db: Db, ids?: number[], stichtag = heute(
       const blatt = new Map<number, BezugSchritt>();
       for (const sch of s.filter((y) => y.blatt)) {
         const e = erl.get(`${x.id}|${sch.id}`);
-        const f = faelligAm(sch, x.termin);
+        const f = faelligAm(sch, x.termin, !!c.jaehrlich);
         blatt.set(sch.id, { schritt_id: sch.id, faellig: f, stand: stand(!!e, f, stichtag), erledigt: e ? { am: e.erledigt_am, von: e.erledigt_von, notiz: e.notiz } : null });
       }
       const zeilen: BezugSchritt[] = s.map((sch) => {
@@ -177,7 +207,7 @@ export async function checklistenLesen(db: Db, ids?: number[], stichtag = heute(
       // der Fortschritt einer Veranstaltung zählt nur, was abgehakt wird: die Blätter
       return { ...x, schritte: zeilen, fortschritt: fortschritt([...blatt.values()].map((z) => z.stand)) };
     });
-    return { ...c, schritte: s, bezuege: b };
+    return { ...c, anlagen: anl(c.id, null), schritte: s, bezuege: b };
   });
 }
 
@@ -241,6 +271,17 @@ export async function checklisteAendern(tx: Db, id: number, e: KopfEingabe, wer:
   const r = await tx`
     update tco.cl_checklisten set titel = ${e.titel.trim()}, beschreibung = ${leer(e.beschreibung)}, kategorie_id = ${e.kategorie_id ?? null},
            verantwortlich = ${v.name}, verantwortlich_id = ${v.id}, geaendert_am = now(), geaendert_von = ${wer}
+    where id = ${id} returning id`;
+  if (!r.length) throw new BusinessError('Checkliste nicht gefunden.', 404);
+}
+
+/** Wiederholung und Aufgaben (Issue 688/713): jährlicher Stichtag „MM-TT“ und Frist der automatischen Aufgabenanlage */
+export async function einstellungenSpeichern(tx: Db, id: number, e: { aufgaben_tage: number | null; jaehrlich: string | null }, wer: string) {
+  if (e.jaehrlich && !/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(e.jaehrlich)) throw new BusinessError('Stichtag als Tag und Monat angeben, z. B. 01.01.');
+  // 2028 ist ein Schaltjahr: der 29.02. ist erlaubt, der 30.02. oder 31.04. nicht
+  if (e.jaehrlich && new Date(`2028-${e.jaehrlich}T12:00:00Z`).toISOString().slice(5, 10) !== e.jaehrlich) throw new BusinessError('Diesen Tag gibt es nicht.');
+  const r = await tx`
+    update tco.cl_checklisten set aufgaben_tage = ${e.aufgaben_tage}, jaehrlich = ${e.jaehrlich}, geaendert_am = now(), geaendert_von = ${wer}
     where id = ${id} returning id`;
   if (!r.length) throw new BusinessError('Checkliste nicht gefunden.', 404);
 }

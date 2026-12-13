@@ -203,7 +203,7 @@ flowchart LR
 | arbeitsstunden | 16 |
 | baukasten | 7 |
 | beitraege | 8 |
-| checklisten | 20 |
+| checklisten | 25 |
 | clubhaus | 24 |
 | cockpit | 12 |
 | core:admin | 17 |
@@ -270,7 +270,7 @@ flowchart LR
 | upload | 2 |
 | veroeffentlichen | 21 |
 | verzehr | 29 |
-| vorstand | 123 |
+| vorstand | 127 |
 | werte | 15 |
 | zaehler | 16 |
 | zahlung | 13 |
