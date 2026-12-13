@@ -17,7 +17,7 @@ const CL = `${TCO}/checklisten`;
 
 export interface Anlage { id: number; schritt_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; paperless_id: number | null; ablage_fehler: string | null; erstellt_am: string; erstellt_von: string | null }
 interface Punkt { id: number; titel: string; nr: string; blatt: boolean; tage_vor: number | null; anlagen: Anlage[] }
-interface Liste { id: number; titel: string; aufgaben_tage: number | null; jaehrlich: string | null; anlagen: Anlage[]; schritte: Punkt[]; bezuege: { id: number; titel: string; termin: string; abgesagt: boolean }[] }
+interface Liste { id: number; titel: string; aufgaben_tage: number | null; jaehrlich: string | null; ressort_id?: number | null; anlagen: Anlage[]; schritte: Punkt[]; bezuege: { id: number; titel: string; termin: string; abgesagt: boolean }[] }
 
 const groesse = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -137,8 +137,8 @@ export const wiederholungText = (c: { jaehrlich: string | null; aufgaben_tage: n
   c.aufgaben_tage == null ? 'Aufgaben werden nicht automatisch angelegt' : `Aufgaben entstehen ${c.aufgaben_tage} Tag${c.aufgaben_tage === 1 ? '' : 'e'} vor der Fälligkeit`,
 ].join(' · ');
 
-export function EinstellungenDialog({ c, onClose, onFertig }: { c: Liste; onClose: () => void; onFertig: () => Promise<unknown> | void }) {
-  const [f, setF] = useState({ jaehrlich: !!c.jaehrlich, stichtag: alsTagMonat(c.jaehrlich) || '01.01.', aufgaben: c.aufgaben_tage != null, tage: String(c.aufgaben_tage ?? 14) });
+export function EinstellungenDialog({ c, ressorts, onClose, onFertig }: { c: Liste; ressorts: { id: number; name: string }[]; onClose: () => void; onFertig: () => Promise<unknown> | void }) {
+  const [f, setF] = useState({ jaehrlich: !!c.jaehrlich, stichtag: alsTagMonat(c.jaehrlich) || '01.01.', aufgaben: c.aufgaben_tage != null, tage: String(c.aufgaben_tage ?? 14), ressort: c.ressort_id ? String(c.ressort_id) : '' });
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   async function sichern() {
@@ -148,7 +148,7 @@ export function EinstellungenDialog({ c, onClose, onFertig }: { c: Liste; onClos
     if (f.aufgaben && (!Number.isInteger(tage) || tage < 0 || tage > 365)) { setFehler('Bitte die Tage als ganze Zahl von 0 bis 365 angeben.'); return; }
     setBusy(true); setFehler(null);
     try {
-      const r = await api.put<{ text: string }>(`${CL}/${c.id}/einstellungen`, { jaehrlich: stichtag, aufgaben_tage: f.aufgaben ? tage : null });
+      const r = await api.put<{ text: string }>(`${CL}/${c.id}/einstellungen`, { jaehrlich: stichtag, aufgaben_tage: f.aufgaben ? tage : null, ressort_id: f.ressort ? Number(f.ressort) : null });
       toast(r.text); await onFertig(); onClose();
     } catch (e) { setFehler((e as Error).message); setBusy(false); }
   }
@@ -177,6 +177,19 @@ export function EinstellungenDialog({ c, onClose, onFertig }: { c: Liste; onClos
               Gilt für jeden Termin, dem die Checkliste zugeordnet ist. Der Job „Aufgaben aus Checklisten anlegen“ läuft täglich: Aus jedem offenen Punkt wird so viele Tage
               vor seiner Fälligkeit eine Aufgabe für den Verantwortlichen (Punkt, sonst Checkliste). Sie steht unter Vorstandssitzungen → Aufgaben → „Aus Checklisten“ und
               bei „Meine Aufgaben“; wer eine E-Mail-Adresse hat, wird benachrichtigt. Wird die Aufgabe erledigt, ist auch der Punkt abgehakt – und umgekehrt.
+            </Text>
+          </>
+        )}
+        {ressorts.length > 0 && (
+          <>
+            <label className="portal-cl__feld"><span>Ressort im Vorstand</span>
+              <Select onChange={(e) => setF({ ...f, ressort: (e.detail.selectedOption as HTMLElement).dataset.id ?? '' })}>
+                <Option data-id="" selected={!f.ressort}>– kein Ressort –</Option>
+                {ressorts.map((r) => <Option key={r.id} data-id={String(r.id)} selected={f.ressort === String(r.id)}>{r.name}</Option>)}
+              </Select></label>
+            <Text className="portal-muted portal-small">
+              Aufgaben aus Punkten ohne eigene verantwortliche Person (und ohne Verantwortlichen der Checkliste) gehen an die Person, die für das Ressort zuständig ist,
+              bei aktiver Vertretung an die Vertretung. Das Thema der Aufgaben trägt das Ressort. Gepflegt werden Ressorts unter Vorstandssitzungen → Zuständigkeiten.
             </Text>
           </>
         )}
