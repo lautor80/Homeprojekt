@@ -264,7 +264,10 @@
 .portal-vs__aufg-nav { display: flex; align-items: center; gap: 0.125rem; flex: none; }
 .portal-vs__aufg-knoepfe { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.4rem 0; border-top: 1px solid var(--sapList_BorderColor);
   border-bottom: 1px solid var(--sapList_BorderColor); position: sticky; top: 0; z-index: 1; background: inherit; }
-.portal-vs__aufg-raster { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem); gap: 1rem; align-items: start; }
+/* Drei Bereiche wie im Thema-Dialog: Inhalt | Details und Schritte | Dateien und Links. Zwei Spalten: Dateien oben rechts, darunter Details. */
+.portal-vs__aufg-raster { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem); grid-template-rows: auto 1fr; gap: 1rem; align-items: start; }
+.portal-vs__aufg-haupt { grid-column: 1; grid-row: 1 / span 2; }
+.portal-vs__aufg-seite { grid-column: 2; }
 .portal-vs__aufg-haupt, .portal-vs__aufg-seite { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
 .portal-vs__aufg-seite { padding-left: 1rem; border-left: 1px solid var(--sapList_BorderColor); }
 .portal-vs__aufg-h { margin: 0 0 0.35rem; font-size: var(--sapFontSmallSize, 0.75rem); text-transform: uppercase; letter-spacing: 0.04em; color: var(--sapContent_LabelColor); }
@@ -305,14 +308,23 @@
 .portal-vs__azeile-info { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; font-size: var(--sapFontSmallSize, 0.75rem); }
 .portal-vs__azeile-letzte { font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) {
-  .portal-vs__aufg-raster { grid-template-columns: minmax(0, 1fr); }
+  .portal-vs__aufg-raster { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .portal-vs__aufg-haupt, .portal-vs__aufg-seite { grid-column: 1; grid-row: auto; }
   .portal-vs__aufg-seite { padding-left: 0; border-left: 0; border-top: 1px solid var(--sapList_BorderColor); padding-top: 0.75rem; }
 }
 /* schmale Detailspalte neben der Liste: einspaltig wie auf dem Tablet */
 .portal-vs__aufg { container-type: inline-size; }
 @container (max-width: 44rem) {
-  .portal-vs__aufg-raster { grid-template-columns: minmax(0, 1fr); }
+  .portal-vs__aufg-raster { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .portal-vs__aufg-haupt, .portal-vs__aufg-seite { grid-column: 1; grid-row: auto; }
   .portal-vs__aufg-seite { padding-left: 0; border-left: 0; border-top: 1px solid var(--sapList_BorderColor); padding-top: 0.75rem; }
+}
+/* breit (Dialog, breite Detailspalte): drei Spalten – Dateien und Links ganz rechts */
+@container (min-width: 62rem) {
+  .portal-vs__aufg-raster { grid-template-columns: minmax(0, 1fr) minmax(14rem, 17rem) minmax(14rem, 18rem); grid-template-rows: none; }
+  .portal-vs__aufg-haupt { grid-row: 1; }
+  .portal-vs__aufg-seite { grid-column: 2; grid-row: 1; }
+  .portal-vs__aufg-anlagen { grid-column: 3; }
 }
 
 /* Anlagen in Paperless (Issue 639): Symbol hinter dem Dateinamen */

@@ -237,17 +237,8 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
           )}
         </div>
 
-        <aside className="portal-vs__aufg-seite">
-          <section>
-            <h3 className="portal-vs__aufg-h">Details</h3>
-            <dl className="portal-vs__aufg-kv">
-              <dt>Termin</dt><dd>{s.faellig ? dat(s.faellig) : 'ohne Termin'}</dd>
-              {s.betreuer && <><dt>Ansprechpartner</dt><dd>{s.betreuer}</dd></>}
-              {s.sitzung && <><dt>Aus Sitzung</dt><dd>{s.sitzung.nr}{s.beschluss ? `, Beschluss ${s.beschluss}` : ''}</dd></>}
-              {pflege && s.benachrichtigt_am && <><dt>Benachrichtigt</dt><dd>{zeitpunkt(s.benachrichtigt_am)}</dd></>}
-              {pflege && s.link_bis && <><dt>Persönlicher Link</dt><dd>{s.link ? `gültig bis ${dat(s.link_bis)}` : 'abgelaufen'}</dd></>}
-            </dl>
-          </section>
+        {/* Dateien und Links: eigene Spalte – am breiten Bildschirm die dritte, sonst oben in der Seitenspalte (wie im Thema) */}
+        <aside className="portal-vs__aufg-seite portal-vs__aufg-anlagen">
           <section>
             <h3 className="portal-vs__aufg-h">Dateien und Links zur Aufgabe ({eigeneDateien.length})</h3>
             <Dateien l={eigeneDateien} url={anlageUrl} />
@@ -280,6 +271,19 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
               <Dateien l={themaDateien} url={anlageUrl} />
             </section>
           )}
+        </aside>
+
+        <aside className="portal-vs__aufg-seite">
+          <section>
+            <h3 className="portal-vs__aufg-h">Details</h3>
+            <dl className="portal-vs__aufg-kv">
+              <dt>Termin</dt><dd>{s.faellig ? dat(s.faellig) : 'ohne Termin'}</dd>
+              {s.betreuer && <><dt>Ansprechpartner</dt><dd>{s.betreuer}</dd></>}
+              {s.sitzung && <><dt>Aus Sitzung</dt><dd>{s.sitzung.nr}{s.beschluss ? `, Beschluss ${s.beschluss}` : ''}</dd></>}
+              {pflege && s.benachrichtigt_am && <><dt>Benachrichtigt</dt><dd>{zeitpunkt(s.benachrichtigt_am)}</dd></>}
+              {pflege && s.link_bis && <><dt>Persönlicher Link</dt><dd>{s.link ? `gültig bis ${dat(s.link_bis)}` : 'abgelaufen'}</dd></>}
+            </dl>
+          </section>
           {d.schritte.length > 1 && (
             <section>
               <h3 className="portal-vs__aufg-h">Schritte im Thema · {erledigt}/{gesamt} erledigt</h3>
@@ -374,7 +378,7 @@ export function AufgabePanel({ schrittId, quelle, ids, onWechsel, onClose, onGea
 /** Auf dem Handy und aus Dialogen (Thema, Sitzung) heraus: als Dialog */
 export function AufgabeDialog({ schrittId, quelle, ids, onWechsel, onClose, onGeaendert, onThema }: AnsichtProps) {
   return (
-    <Dialog open className="portal-vs__aufg-dialog" style={{ width: DIALOG_BREITE.XL }} stretch={istKlein()} onClose={onClose} accessibleName="Aufgabe">
+    <Dialog open className="portal-vs__aufg-dialog" style={{ width: DIALOG_BREITE.XXL }} stretch={istKlein()} onClose={onClose} accessibleName="Aufgabe">
       <AufgabeDetail schrittId={schrittId} quelle={quelle} onWechsel={onWechsel} onGeaendert={onGeaendert} onThema={onThema}
                      kopfRechts={<Navigation ids={ids} id={schrittId} onWechsel={onWechsel} onClose={onClose} />} />
     </Dialog>

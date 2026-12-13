@@ -1,6 +1,6 @@
 # Vorstand: Zuständigkeiten (Ressorts, Vertretung, Betragsgrenzen)
 
-Stand 13.12.2026 · umgesetzt (Issue 687) · Migration `187_vs_ressorts.sql`.
+Stand 13.12.2026 · umgesetzt (Issue 687) · Migration `188_vs_ressorts.sql`.
 
 Wer ist im Vorstand wofür zuständig, wer vertritt, und bis zu welchem Betrag darf ein Ressort allein entscheiden. Das Portal
 schlägt daraus den Verantwortlichen vor und weist auf einen nötigen Beschluss hin. Es **sperrt nichts**: maßgeblich bleiben
