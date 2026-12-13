@@ -64,10 +64,10 @@ interface Vorlage {
 
 /** Dialog „Umlaufbeschluss starten“ – mit Thema (aus dem Parkplatz) oder ohne (dann entsteht ein Thema) */
 export function UmlaufStarten({ thema, onClose, onFertig }: {
-  thema?: { id: number; titel: string; beschreibung: string | null } | null; onClose: () => void; onFertig: (id: number) => void;
+  thema?: { id: number; titel: string; beschreibung: string | null; betrag?: number | null } | null; onClose: () => void; onFertig: (id: number) => void;
 }) {
   const [v, setV] = useState<Vorlage | null>(null);
-  const [f, setF] = useState({ titel: thema?.titel ?? '', text: '', begruendung: thema?.beschreibung ?? '', betrag: '', frist: '', regel: '' as '' | 'EINSTIMMIG' | 'MEHRHEIT', grundlage: '', folge: false, folge_titel: '', folge_adrnr: '', folge_faellig: '' });
+  const [f, setF] = useState({ titel: thema?.titel ?? '', text: '', begruendung: thema?.beschreibung ?? '', betrag: thema?.betrag == null ? '' : String(thema.betrag).replace('.', ','), frist: '', regel: '' as '' | 'EINSTIMMIG' | 'MEHRHEIT', grundlage: '', folge: false, folge_titel: '', folge_adrnr: '', folge_faellig: '' });
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {

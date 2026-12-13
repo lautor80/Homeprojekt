@@ -29,6 +29,8 @@ export interface UmlaufCfg {
   regel: UmlaufRegel; grundlage: string | null; betrag_max: number | null; frist_tage: number;
   /** Gruppe für Umlaufbeschlüsse; leer = Vorstandsgruppe der Sitzungen */
   gruppe_id: number | null; gruppe: string | null;
+  /** Zuständigkeiten (Issue 687): bis zu diesem Betrag entscheidet ein Ressort allein; leer = wie betrag_max (ressort-regeln.ts) */
+  ressort_betrag_max: number | null;
 }
 
 const leer = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
@@ -36,16 +38,17 @@ const zeit = (z: unknown) => (z ? new Date(z as string).toISOString() : null);
 const anzeige = (m: { vorname?: string; nachname?: string; name?: string }) => [m.vorname, m.nachname].filter((x) => x && x.trim()).join(' ') || m.name || '';
 
 export async function umlaufCfgLesen(db: Db): Promise<UmlaufCfg> {
-  const [c] = await db`select c.umlauf_regel, c.umlauf_grundlage, c.umlauf_betrag_max, c.umlauf_frist_tage, c.umlauf_gruppe_id, g.name
+  const [c] = await db`select c.umlauf_regel, c.umlauf_grundlage, c.umlauf_betrag_max, c.umlauf_frist_tage, c.umlauf_gruppe_id, c.ressort_betrag_max, g.name
                          from tco.vs_cfg c left join tco.kal_gruppen g on g.id = c.umlauf_gruppe_id where c.id = 1`;
   return {
     regel: (c?.umlauf_regel as UmlaufRegel) ?? 'EINSTIMMIG', grundlage: (c?.umlauf_grundlage as string) ?? null,
     betrag_max: c?.umlauf_betrag_max == null ? null : Number(c.umlauf_betrag_max), frist_tage: Number(c?.umlauf_frist_tage ?? 7),
     gruppe_id: c?.umlauf_gruppe_id == null ? null : Number(c.umlauf_gruppe_id), gruppe: (c?.name as string) ?? null,
+    ressort_betrag_max: c?.ressort_betrag_max == null ? null : Number(c.ressort_betrag_max),
   };
 }
 
-export async function umlaufCfgSpeichern(tx: Db, c: Omit<UmlaufCfg, 'gruppe'>) {
+export async function umlaufCfgSpeichern(tx: Db, c: Omit<UmlaufCfg, 'gruppe' | 'ressort_betrag_max'> & { ressort_betrag_max?: number | null }) {
   if (c.regel === 'MEHRHEIT' && !leer(c.grundlage)) {
     throw new BusinessError('Mehrheit im Umlauf geht nur, wenn die Satzung oder eine Geschäftsordnung des Vorstands es erlaubt – bitte die Stelle angeben (z. B. „§ 12 Abs. 4 Satzung“).');
   }
@@ -55,6 +58,15 @@ export async function umlaufCfgSpeichern(tx: Db, c: Omit<UmlaufCfg, 'gruppe'>) {
   }
   await tx`update tco.vs_cfg set umlauf_regel = ${c.regel}, umlauf_grundlage = ${leer(c.grundlage)}, umlauf_betrag_max = ${c.betrag_max},
                                  umlauf_frist_tage = ${c.frist_tage}, umlauf_gruppe_id = ${c.gruppe_id} where id = 1`;
+  // Ressortgrenze: nie über der Umlaufgrenze (darüber entscheidet die Sitzung); undefined = unverändert
+  if (c.ressort_betrag_max !== undefined) {
+    if (c.ressort_betrag_max != null && c.betrag_max != null && c.ressort_betrag_max > c.betrag_max) {
+      throw new BusinessError('Die Grenze „Ressort entscheidet allein“ darf nicht über der Betragsgrenze für Umlaufbeschlüsse liegen – darüber entscheidet der Vorstand in der Sitzung.');
+    }
+    await tx`update tco.vs_cfg set ressort_betrag_max = ${c.ressort_betrag_max} where id = 1`;
+  }
+  // eigene Grenzen der Ressorts an eine gesenkte Umlaufgrenze angleichen
+  if (c.betrag_max != null) await tx`update tco.vs_ressorts set betrag_max = ${c.betrag_max} where betrag_max > ${c.betrag_max}`;
 }
 
 /** Berechtigte heute: Mitglieder der Umlauf-Gruppe (sonst Vorstandsgruppe) mit „Vorname Nachname“ und ob sie einen Portalzugang haben */

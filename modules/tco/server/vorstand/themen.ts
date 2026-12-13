@@ -29,6 +29,8 @@ import { verlaufLesen, type VerlaufPunkt } from './verlauf.js';
 import { hatAnmerkungen, systemEintrag } from './anmerkungen.js';
 import { fortschrittJeThema, offeneAnzahl, offeneEntfallen } from './schritte.js';
 import { projektAus, projektPruefen, themaProjektSetzen, type ProjektKurz } from './projekt.js';
+import { grenzenLesen, ressortPruefen, ressortsLesen, type Ressort } from './ressorts.js';
+import { betragEntscheidung, type Entscheidung, type Grenzen } from './ressort-regeln.js';
 
 export type ThemaStand = 'GEPARKT' | 'EINGEPLANT' | 'BESPROCHEN' | 'ABGESCHLOSSEN' | 'ZUSAMMENGEFUEHRT';
 export const STAND_TEXT: Record<ThemaStand, string> = { GEPARKT: 'geparkt', EINGEPLANT: 'eingeplant', BESPROCHEN: 'besprochen', ABGESCHLOSSEN: 'abgeschlossen', ZUSAMMENGEFUEHRT: 'zusammengeführt' };
@@ -48,6 +50,8 @@ export interface Thema {
   dauer_min: number | null;
   /** Projekt aus der App Projekte (Issue 692) – gilt auch für den Tagesordnungspunkt des Themas */
   projekt: ProjektKurz | null;
+  /** Zuständigkeit (Issue 687): Ressort mit zuständiger Person und Vertretung, voraussichtlicher Betrag und wer darüber entscheidet */
+  ressort: ThemaRessort | null; betrag: number | null; entscheidung: Entscheidung | null;
   /** Checklistenschritte: gesamt (ohne „entfällt“), erledigt, offen, davon überfällig */
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean;
@@ -65,11 +69,12 @@ export interface Thema {
   kette: number | null; verlauf?: VerlaufPunkt[];
   erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
 }
+export interface ThemaRessort { id: number; name: string; adrnr: string | null; zustaendig: string | null; vertretung_adrnr: string | null; vertretung: string | null; grenze: number | null }
 export interface ThemaTeil {
   id: number; titel: string; beschreibung: string | null; einreicher: string; anlagen: ThemaAnlage[];
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number }; am: string | null; von: string | null;
 }
-export interface ThemaEingabe { titel: string; beschreibung?: string | null; prioritaet: 1 | 2 | 3; einreicher?: string | null; von: string; bis: string; helfer_info?: string | null; dauer_min?: number | null; /** undefined = unverändert, null = lösen */ projekt_id?: number | null }
+export interface ThemaEingabe { titel: string; beschreibung?: string | null; prioritaet: 1 | 2 | 3; einreicher?: string | null; von: string; bis: string; helfer_info?: string | null; dauer_min?: number | null; /** undefined = unverändert, null = lösen */ projekt_id?: number | null; /** undefined = unverändert */ ressort_id?: number | null; betrag?: number | null }
 
 const leer = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
 const zeit = (z: unknown) => (z ? new Date(z as string).toISOString() : null);
@@ -169,6 +174,7 @@ function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: st
     id: Number(r.id), titel: r.titel as string, beschreibung: (r.beschreibung as string) ?? null, prioritaet: prio, prioritaet_text: PRIO_TEXT[prio],
     einreicher: r.einreicher as string, eigenes: !!userId && r.einreicher_user === userId, von: r.von as string, bis,
     helfer_info: (r.helfer_info as string) ?? null, dauer_min: r.dauer_min == null ? null : Number(r.dauer_min), projekt: projektAus(r), schritte_stand: schritte,
+    ressort: null, betrag: r.betrag == null ? null : Number(r.betrag), entscheidung: null,
     stand, stand_text: STAND_TEXT[stand], ueberfaellig: stand === 'GEPARKT' && bis < stichtag, frist: themaFrist({ stand, von: r.von as string }, stichtag),
     sitzung: r.s_id ? {
       id: Number(r.s_id), nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd), r.s_reihe as string), datum: r.s_datum as string, status: r.s_status as string,
@@ -211,6 +217,7 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
   const anl = await anlagenLesen(db, ids);
   const fs = await fortschrittJeThema(db, ids, o.stichtag);
   const l = rows.map((r) => themaAus(r, anl.get(Number(r.id)) ?? [], o.userId ?? null, o.stichtag, fs.get(Number(r.id)), teile.get(Number(r.id))));
+  await zustaendigkeitErgaenzen(db, l, rows);
   // Einreicher immer als „Vorname Nachname“ (auch alte Einträge wie „kaspe“) – wie die Verantwortlichen im Protokoll
   if (l.length) {
     const personen = await namensPersonen(db);
@@ -218,6 +225,18 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
     for (const t of l) { anzeigen(t); t.teile.forEach(anzeigen); }
   }
   return l;
+}
+
+/** Ressort und Entscheidungshinweis je Thema (nur wenn eines von beiden gepflegt ist) */
+async function zustaendigkeitErgaenzen(db: Db, l: Thema[], rows: readonly Record<string, unknown>[]) {
+  if (!rows.some((r) => r.ressort_id != null || r.betrag != null)) return;
+  const grenzen: Grenzen = await grenzenLesen(db);
+  const ressorts = new Map<number, Ressort>((await ressortsLesen(db, { alle: true, grenzen })).map((x) => [x.id, x]));
+  rows.forEach((r, i) => {
+    const x = r.ressort_id == null ? null : ressorts.get(Number(r.ressort_id)) ?? null;
+    l[i].ressort = x && { id: x.id, name: x.name, adrnr: x.adrnr, zustaendig: x.zustaendig, vertretung_adrnr: x.vertretung_adrnr, vertretung: x.vertretung, grenze: x.grenze };
+    l[i].entscheidung = betragEntscheidung(l[i].betrag, x, grenzen);
+  });
 }
 
 /** zusammengeführte Themen je Hauptthema (mit Anlagen und Stand der Schritte) */
@@ -288,10 +307,11 @@ async function themaFuerAenderung(tx: Db, id: number, o: { userId: string | null
 export async function themaAnlegen(tx: Db, e: ThemaEingabe, wer: { name: string; userId: string | null }): Promise<number> {
   zeitraumPruefen(e.von, e.bis);
   await projektPruefen(tx, e.projekt_id);
+  await ressortPruefen(tx, e.ressort_id);
   const [r] = await tx`
-    insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, helfer_info, dauer_min, projekt_id, erstellt_von, geaendert_von)
+    insert into tco.vs_themen (titel, beschreibung, prioritaet, einreicher, einreicher_user, von, bis, helfer_info, dauer_min, projekt_id, ressort_id, betrag, erstellt_von, geaendert_von)
     values (${e.titel.trim()}, ${leer(e.beschreibung)}, ${e.prioritaet}, ${(await verantwortlicheNormal(tx, e.einreicher)) ?? wer.name}, ${wer.userId}, ${e.von}, ${e.bis}, ${leer(e.helfer_info)}, ${e.dauer_min ?? null},
-            ${e.projekt_id ?? null}, ${wer.name}, ${wer.name})
+            ${e.projekt_id ?? null}, ${e.ressort_id ?? null}, ${e.betrag ?? null}, ${wer.name}, ${wer.name})
     returning id`;
   return Number(r.id);
 }
@@ -305,6 +325,8 @@ export async function themaAendern(tx: Db, id: number, e: ThemaEingabe, wer: { n
             where id = ${id}`;
   if (e.dauer_min !== undefined) await tx`update tco.vs_themen set dauer_min = ${e.dauer_min} where id = ${id}`;
   if (e.projekt_id !== undefined) await themaProjektSetzen(tx, id, e.projekt_id, wer);
+  if (e.ressort_id !== undefined) { await ressortPruefen(tx, e.ressort_id); await tx`update tco.vs_themen set ressort_id = ${e.ressort_id} where id = ${id}`; }
+  if (e.betrag !== undefined) await tx`update tco.vs_themen set betrag = ${e.betrag} where id = ${id}`;
 }
 
 /**

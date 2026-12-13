@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ProjektFeld, projektText } from './ProjektFeld';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem,
-  SuggestionItem, Text, TextArea,
+  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem,
+  Select, SuggestionItem, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
@@ -23,6 +23,9 @@ import { FormatEditor, FormatText } from './FormatText';
 import { ThemaVerlauf, VerkettenDialog } from './Verlauf';
 import { UmlaufAnsicht, UmlaufStarten } from './Umlauf';
 import { DIALOG_BREITE } from '@core/geraet';
+import { zahlLesen } from '@core/zahlen';
+import { betragEntscheidung } from '../../server/vorstand/ressort-regeln';
+import { useRessorts } from './Ressorts';
 
 /**
  * Themenparkplatz der Vorstandssitzungen: Themen sammeln, beschreiben, priorisieren (hoch/mittel/niedrig), mit Anlagen und
@@ -82,6 +85,12 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
             <ObjectStatus state="Information" icon={<Icon name="combine" />} style={{ marginLeft: '0.4rem' }}
                           title={(row.original as Thema).teile.map((x) => x.titel).join(' · ')}>+{(row.original as Thema).teile.length} zusammengeführt</ObjectStatus>
           )}
+          {(row.original as Thema).ressort && (
+            <ObjectStatus state="Indication08" icon={<Icon name="org-chart" />} style={{ marginLeft: '0.4rem' }}
+                          title={`Ressort${(row.original as Thema).ressort!.zustaendig ? ` – zuständig: ${(row.original as Thema).ressort!.zustaendig}` : ''}`}>
+              {(row.original as Thema).ressort!.name}
+            </ObjectStatus>
+          )}
           {(row.original as Thema).projekt && (
             <ObjectStatus state="Indication06" icon={<Icon name="gantt-bars" />} style={{ marginLeft: '0.4rem' }} title="Projekt aus der App Projekte">
               {projektText((row.original as Thema).projekt!)}
@@ -119,7 +128,7 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
 
 // ---------------------------------------------------------------- Dialog: einreichen, ändern, Anlagen, abschließen
 
-type Form = { titel: string; beschreibung: string; prioritaet: 1 | 2 | 3; einreicher: string; von: string; bis: string; helfer_info: string; dauer_min: string; projekt_id: number | null };
+type Form = { titel: string; beschreibung: string; prioritaet: 1 | 2 | 3; einreicher: string; von: string; bis: string; helfer_info: string; dauer_min: string; projekt_id: number | null; ressort_id: number | null; betrag: string };
 type Neu = { dateien: { name: string; data: string; groesse: number }[]; links: { url: string; bezeichnung: string }[] };
 
 export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
@@ -132,7 +141,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [f, setF] = useState<Form | null>(id ? null : ((): Form => {
     const h = new Date();
     const bis = new Date(h); bis.setMonth(bis.getMonth() + 3);
-    return { titel: '', beschreibung: '', prioritaet: 2, einreicher: daten.ich, von: tagIsoLokal(h), bis: tagIsoLokal(bis), helfer_info: '', dauer_min: '', projekt_id: null };
+    return { titel: '', beschreibung: '', prioritaet: 2, einreicher: daten.ich, von: tagIsoLokal(h), bis: tagIsoLokal(bis), helfer_info: '', dauer_min: '', projekt_id: null, ressort_id: null, betrag: '' };
   })());
   const [neu, setNeu] = useState<Neu>({ dateien: [], links: [] });
   const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
@@ -152,7 +161,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
     try {
       const x = await api.get<ThemaDetail>(`${VS}/themen/${aktiv}`);
       setT(x);
-      setF((alt) => alt ?? { titel: x.titel, beschreibung: x.beschreibung ?? '', prioritaet: x.prioritaet, einreicher: x.einreicher, von: x.von, bis: x.bis, helfer_info: x.helfer_info ?? '', dauer_min: x.dauer_min ? String(x.dauer_min) : '', projekt_id: x.projekt?.id ?? null });
+      setF((alt) => alt ?? { titel: x.titel, beschreibung: x.beschreibung ?? '', prioritaet: x.prioritaet, einreicher: x.einreicher, von: x.von, bis: x.bis, helfer_info: x.helfer_info ?? '', dauer_min: x.dauer_min ? String(x.dauer_min) : '', projekt_id: x.projekt?.id ?? null,
+        ressort_id: x.ressort?.id ?? null, betrag: x.betrag == null ? '' : String(x.betrag).replace('.', ',') });
     } catch (e) { setFehler((e as Error).message); }
   }, [aktiv]);
   useEffect(() => { laden(); }, [laden]);
@@ -171,7 +181,12 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
       return r.text;
     },
   } : null);
-  const ok = !!f && !!f.titel.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.von) && /^\d{4}-\d{2}-\d{2}$/.test(f.bis) && f.bis >= f.von;
+  // Zuständigkeit (Issue 687): Ressort mit zuständiger Person und Hinweis, wer über den Betrag entscheidet
+  const [rd] = useRessorts();
+  const ressort = rd?.ressorts.find((r) => r.id === f?.ressort_id) ?? (t?.ressort && t.ressort.id === f?.ressort_id ? { ...t.ressort, betrag_max: t.ressort.grenze } : null);
+  const betrag = zahlLesen(f?.betrag ?? '');
+  const entscheidung = rd && betrag != null && !Number.isNaN(betrag) ? betragEntscheidung(betrag, ressort && { name: ressort.name, betrag_max: ressort.betrag_max, zustaendig: ressort.zustaendig }, rd.grenzen) : null;
+  const ok = !!f && !!f.titel.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.von) && /^\d{4}-\d{2}-\d{2}$/.test(f.bis) && f.bis >= f.von && !Number.isNaN(betrag);
 
   async function tun(fn: () => Promise<unknown>, schliessen = false) {
     setBusy(true); setFehler(null);
@@ -186,7 +201,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
 
   async function sichern() {
     if (!f) return;
-    const body = { ...f, einreicher: f.einreicher.trim() || null, helfer_info: f.helfer_info.trim() || null };
+    const body = { ...f, einreicher: f.einreicher.trim() || null, helfer_info: f.helfer_info.trim() || null, betrag: zahlLesen(f.betrag) };
     if (t) await tun(() => api.put(`${VS}/themen/${t.id}`, body), true);
     else await tun(() => api.post(`${VS}/themen`, { ...body, dateien: neu.dateien.map(({ name, data }) => ({ name, data })), links: neu.links }), true);
   }
@@ -287,6 +302,34 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           <FieldBox label="Projekt">
             <ProjektFeld value={f.projekt_id} projekt={t?.projekt} readonly={!rw} onChange={(id) => setF({ ...f, projekt_id: id })} />
           </FieldBox>
+          {(rd?.ressorts.length || t?.ressort) ? (
+            <FieldBox label="Ressort (Zuständigkeit)">
+              <Select accessibleName="Ressort" disabled={!rw} style={{ width: '100%' }} onChange={(e) => setF({ ...f, ressort_id: Number((e.detail.selectedOption as HTMLElement).dataset.r) || null })}>
+                <Option data-r="" selected={f.ressort_id == null}>– kein Ressort –</Option>
+                {t?.ressort && !rd?.ressorts.some((r) => r.id === t.ressort!.id) && <Option data-r={t.ressort.id} selected={f.ressort_id === t.ressort.id}>{t.ressort.name}</Option>}
+                {(rd?.ressorts ?? []).map((r) => <Option key={r.id} data-r={r.id} selected={f.ressort_id === r.id}>{r.name}{r.zustaendig ? ` – ${r.zustaendig}` : ''}</Option>)}
+              </Select>
+              {ressort && (
+                <Text className="portal-muted portal-small">
+                  {ressort.zustaendig ? `Zuständig: ${ressort.zustaendig}` : 'Noch niemand zuständig'}{ressort.vertretung ? ` · Vertretung: ${ressort.vertretung}` : ''}
+                </Text>
+              )}
+            </FieldBox>
+          ) : null}
+          <FieldBox label="Voraussichtlicher Betrag (€)">
+            <Input value={f.betrag} readonly={!rw} placeholder="leer = kein Betrag" accessibleName="Voraussichtlicher Betrag in Euro" valueState={Number.isNaN(betrag) ? 'Negative' : 'None'}
+                   onInput={(e) => setF({ ...f, betrag: e.target.value })} />
+          </FieldBox>
+          {entscheidung && (
+            <FieldBox label="Wer entscheidet" wide>
+              <MessageStrip design={entscheidung.stufe === 'RESSORT' ? 'Positive' : entscheidung.stufe === 'UMLAUF' ? 'Information' : 'Critical'} hideCloseButton>
+                {entscheidung.text}
+                {entscheidung.stufe === 'UMLAUF' && t && darf && t.stand === 'GEPARKT' && !t.zusammengefuehrt_in && t.umlauf?.status !== 'OFFEN' && t.umlauf?.status !== 'ANGENOMMEN' && (
+                  <> <Link onClick={() => setUmlauf('NEU')}>Online abstimmen</Link></>
+                )}
+              </MessageStrip>
+            </FieldBox>
+          )}
         </FormGrid>
         <div className="portal-vs__thema-scroll">
         <FormGrid>
@@ -401,7 +444,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           <FormGrid columns={1}>
             {t ? (
               <FieldBox label={`Checklistenschritte (Aufgaben)${t.schritte.length ? ` – ${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt` : ''}`} wide>
-                <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis} onGeaendert={() => { onGeaendert(); laden(); }} />
+                <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis}
+                               vorschlag={t.ressort?.adrnr ? { adrnr: t.ressort.adrnr, hinweis: `Ressort ${t.ressort.name}` } : null} onGeaendert={() => { onGeaendert(); laden(); }} />
               </FieldBox>
             ) : (
               <FieldBox label="Checklistenschritte (Aufgaben)" wide><Text className="portal-muted">Schritte mit Verantwortlichen und Terminen lassen sich nach dem Parken hinzufügen.</Text></FieldBox>
@@ -415,7 +459,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
       <ConfirmDialog open={!!frage} title={frage?.titel ?? ''} text={frage?.text ?? ''} askReason={frage?.grund} danger={frage?.danger}
                      confirmText={frage?.danger ? 'Löschen' : 'OK'} onCancel={() => setFrage(null)}
                      onConfirm={async (g) => { const x = frage; setFrage(null); await x?.tun(g); }} />
-      {umlauf === 'NEU' && t && <UmlaufStarten thema={t} onClose={() => setUmlauf(null)} onFertig={(uid) => { onGeaendert(); laden(); setUmlauf(uid); }} />}
+      {umlauf === 'NEU' && t && <UmlaufStarten thema={{ ...t, betrag: Number.isNaN(betrag) ? t.betrag : betrag ?? t.betrag }} onClose={() => setUmlauf(null)} onFertig={(uid) => { onGeaendert(); laden(); setUmlauf(uid); }} />}
       {typeof umlauf === 'number' && (
         <Dialog open headerText="Umlaufbeschluss" onClose={() => setUmlauf(null)} style={{ width: DIALOG_BREITE.L }}
                 footer={<FussLeiste endContent={<Button onClick={() => setUmlauf(null)}>Schließen</Button>} />}>

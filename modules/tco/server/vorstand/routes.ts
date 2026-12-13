@@ -36,6 +36,7 @@ import { projekteZurWahl, topProjektSetzen } from './projekt.js';
 import { themenRoutes } from './themen-routes.js';
 import { signaturRoutes } from './signatur-routes.js';
 import { umlaufRoutes } from './umlauf-routes.js';
+import { ressortRoutes } from './ressort-routes.js';
 import { umlaufCfgLesen, umlaufCfgSpeichern, umlaufZaehler } from './umlauf.js';
 import { korrespondentVon, protokollAblegen } from './protokoll-ablage.js';
 
@@ -124,6 +125,8 @@ export async function vorstandRoutes(app: FastifyInstance) {
       umlauf: z.object({
         regel: z.enum(['EINSTIMMIG', 'MEHRHEIT']), grundlage: z.string().max(300).nullish(),
         betrag_max: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(10_000_000).nullable()),
+        // Zuständigkeiten (Issue 687): bis zu diesem Betrag entscheidet ein Ressort allein (leer = wie die Umlaufgrenze, fehlt = unverändert)
+        ressort_betrag_max: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(10_000_000).nullish()),
         frist_tage: z.coerce.number().int().min(2).max(60), gruppe_id: nr.nullable(),
       }).optional(),
     }).parse(req.body);
@@ -428,6 +431,7 @@ export async function vorstandRoutes(app: FastifyInstance) {
   await schritteRoutes(app);
   await signaturRoutes(app);
   await umlaufRoutes(app);
+  await ressortRoutes(app);
 
   // ---------------------------------------------------------------- Verlauf über mehrere Sitzungen (Kette)
   /** Punkte anderer Sitzungen zum Verketten (gleichnamige zuerst); top = Punkt bzw. thema = Thema, für das gewählt wird */
