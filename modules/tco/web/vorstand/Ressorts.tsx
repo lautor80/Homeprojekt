@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BusyIndicator, Button, CheckBox, Dialog, Input, Link, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Link, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -12,7 +12,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { toast } from '@core/toast';
 import { zahlLesen } from '@core/zahlen';
 import { useNavigate } from 'react-router-dom';
-import { eur } from '../util';
+import { dat, eur } from '../util';
 import { VS, type Ressort, type RessortDaten } from './typen';
 import { vorNach } from './namenSuche';
 
@@ -66,7 +66,16 @@ export function RessortReiter({ onFehler }: { onFehler: (t: string) => void }) {
         </span>
       );
     } },
-    { Header: 'Vertretung', accessor: 'vertretung', width: 180, Cell: ({ row }: Cell) => (row.original as Ressort).vertretung ?? '–' },
+    { Header: 'Vertretung', accessor: 'vertretung', width: 210, Cell: ({ row }: Cell) => {
+      const r = row.original as Ressort;
+      return (
+        <span className="portal-vs__zelle2">
+          <span>{r.vertretung ?? '–'}</span>
+          {r.vertretung_aktiv ? <ObjectStatus state="Information">vertritt bis {dat(r.abwesend_bis!)}</ObjectStatus>
+            : r.abwesend_von && r.abwesend_bis && <span className="portal-muted">vertritt {dat(r.abwesend_von)} bis {dat(r.abwesend_bis)}</span>}
+        </span>
+      );
+    } },
     { Header: 'Entscheidet allein bis', accessor: 'grenze', width: 190, Cell: ({ row }: Cell) => {
       const r = row.original as Ressort;
       return r.grenze == null ? '–' : <span>{eur(r.grenze)}{r.betrag_max == null && <span className="portal-muted"> (allgemein)</span>}</span>;
@@ -108,12 +117,14 @@ function RessortDialog({ ressort, daten, onClose, onFertig, onLoeschen }: {
   const [f, setF] = useState({
     name: ressort?.name ?? '', beschreibung: ressort?.beschreibung ?? '', adrnr: ressort?.adrnr ?? '', vertretung_adrnr: ressort?.vertretung_adrnr ?? '',
     betrag_max: ressort?.betrag_max == null ? '' : String(ressort.betrag_max).replace('.', ','), aktiv: ressort?.aktiv ?? true,
+    abwesend_von: ressort?.abwesend_von ?? '', abwesend_bis: ressort?.abwesend_bis ?? '',
   });
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const betrag = zahlLesen(f.betrag_max);
   const zuHoch = betrag != null && daten.grenzen.umlauf != null && betrag > daten.grenzen.umlauf;
-  const ok = !!f.name.trim() && !Number.isNaN(betrag) && !zuHoch && (!f.vertretung_adrnr || (!!f.adrnr && f.vertretung_adrnr !== f.adrnr));
+  const abwOk = (!f.abwesend_von && !f.abwesend_bis) || (!!f.abwesend_von && !!f.abwesend_bis && f.abwesend_bis >= f.abwesend_von && !!f.vertretung_adrnr);
+  const ok = !!f.name.trim() && !Number.isNaN(betrag) && !zuHoch && (!f.vertretung_adrnr || (!!f.adrnr && f.vertretung_adrnr !== f.adrnr)) && abwOk;
   const allgemein = daten.grenzen.ressort ?? daten.grenzen.umlauf;
   // Personen der Vorstandsgruppe; wer nicht mehr dabei ist, bleibt zur Anzeige wählbar
   const personen = [...daten.vorstand.map((p) => ({ adrnr: p.adrnr, text: [vorNach(p.name), p.rolle].filter(Boolean).join(' · ') })),
@@ -128,7 +139,8 @@ function RessortDialog({ ressort, daten, onClose, onFertig, onLoeschen }: {
 
   async function sichern() {
     setBusy(true); setFehler(null);
-    const body = { name: f.name, beschreibung: f.beschreibung.trim() || null, adrnr: f.adrnr || null, vertretung_adrnr: f.vertretung_adrnr || null, betrag_max: betrag, aktiv: f.aktiv };
+    const body = { name: f.name, beschreibung: f.beschreibung.trim() || null, adrnr: f.adrnr || null, vertretung_adrnr: f.vertretung_adrnr || null, betrag_max: betrag, aktiv: f.aktiv,
+      abwesend_von: f.vertretung_adrnr ? f.abwesend_von || null : null, abwesend_bis: f.vertretung_adrnr ? f.abwesend_bis || null : null };
     try {
       const r = ressort ? await api.put<{ text: string }>(`${VS}/ressorts/${ressort.id}`, body) : await api.post<{ text: string }>(`${VS}/ressorts`, body);
       toast(r.text);
@@ -151,10 +163,19 @@ function RessortDialog({ ressort, daten, onClose, onFertig, onLoeschen }: {
         <FieldBox label="Aufgabenbereich" wide><Input style={{ width: '100%' }} value={f.beschreibung} maxlength={500} placeholder="Stichworte, z. B. Mannschaften, Spielbetrieb, Bälle" onInput={(e) => setF({ ...f, beschreibung: e.target.value })} /></FieldBox>
         <FieldBox label="Zuständig (Vorstandsmitglied)">{wahl(f.adrnr, (a) => setF({ ...f, adrnr: a, vertretung_adrnr: a && f.vertretung_adrnr !== a ? f.vertretung_adrnr : '' }))}</FieldBox>
         <FieldBox label="Vertretung">{wahl(f.vertretung_adrnr, (a) => setF({ ...f, vertretung_adrnr: a }), f.adrnr || undefined)}</FieldBox>
+        {f.vertretung_adrnr && (<>
+          <FieldBox label="Zuständige Person abwesend von">
+            <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.abwesend_von} onChange={(e) => setF({ ...f, abwesend_von: e.detail.value })} />
+          </FieldBox>
+          <FieldBox label="bis (einschließlich)">
+            <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.abwesend_bis} valueState={abwOk ? 'None' : 'Negative'} onChange={(e) => setF({ ...f, abwesend_bis: e.detail.value })} />
+          </FieldBox>
+        </>)}
         {ressort && <FieldBox label="Verwendung" wide><CheckBox text="aktiv (in Themen wählbar)" checked={f.aktiv} onChange={(e) => setF({ ...f, aktiv: e.target.checked })} /></FieldBox>}
       </FormGrid>
       <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>
-        Zur Auswahl stehen die Mitglieder der Vorstandsgruppe. Beim Thema mit diesem Ressort wird die zuständige Person für neue Aufgaben vorgeschlagen.
+        Zur Auswahl stehen die Mitglieder der Vorstandsgruppe. Beim Thema mit diesem Ressort wird die zuständige Person für neue Aufgaben vorgeschlagen –
+        während einer eingetragenen Abwesenheit die Vertretung.
       </Text>
     </Dialog>
   );

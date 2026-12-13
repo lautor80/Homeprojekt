@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { DB } from '../verein.js';
 import { P_VS } from './logik.js';
-import { nr, pId, text, wer } from './routen-basis.js';
+import { datum, nr, pId, text, wer } from './routen-basis.js';
 import { grenzenLesen, ressortLoeschen, ressortSpeichern, ressortsLesen } from './ressorts.js';
 import { personenLesen } from './schritte.js';
 
@@ -16,6 +16,8 @@ const eingabe = z.object({
   name: z.string().trim().min(1, 'Bitte das Ressort benennen.').max(80), beschreibung: text(500),
   adrnr: z.string().max(20).nullish(), vertretung_adrnr: z.string().max(20).nullish(), betrag_max: betrag,
   position: z.coerce.number().int().min(0).max(9999).nullish(), aktiv: z.boolean().optional(),
+  // Abwesenheit der zuständigen Person: in dieser Zeit handelt die Vertretung (fehlt = unverändert, leer = keine)
+  abwesend_von: datum.nullish().or(z.literal('').transform(() => null)), abwesend_bis: datum.nullish().or(z.literal('').transform(() => null)),
 });
 
 export async function ressortRoutes(app: FastifyInstance) {

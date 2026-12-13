@@ -39,6 +39,20 @@ export function betragEntscheidung(betrag: number | null | undefined, ressort: {
   return { stufe: 'SITZUNG', text: `${warum}${ressort ? '' : ` über ${eur(betrag)}`}: über der Grenze für Umlaufbeschlüsse (${eur(g.umlauf)}) – bitte in der Sitzung beschließen.` };
 }
 
+/** Vertretung aktiv: die zuständige Person ist am Stichtag abwesend (von–bis einschließlich) und es gibt eine Vertretung */
+export function vertretungAktiv(r: { vertretung_adrnr: string | null; abwesend_von: string | null; abwesend_bis: string | null }, stichtag: string): boolean {
+  return !!r.vertretung_adrnr && !!r.abwesend_von && !!r.abwesend_bis && r.abwesend_von <= stichtag && stichtag <= r.abwesend_bis;
+}
+
+/** Abwesenheit prüfen (Fehlertext oder null) */
+export function abwesenheitFehler(e: { vertretung_adrnr: string | null; abwesend_von: string | null; abwesend_bis: string | null }): string | null {
+  if (!e.abwesend_von && !e.abwesend_bis) return null;
+  if (!e.abwesend_von || !e.abwesend_bis) return 'Bitte für die Abwesenheit Beginn und Ende angeben.';
+  if (e.abwesend_bis < e.abwesend_von) return 'Das Ende der Abwesenheit liegt vor dem Beginn.';
+  if (!e.vertretung_adrnr) return 'Eine Abwesenheit braucht eine Vertretung – bitte zuerst die Vertretung wählen.';
+  return null;
+}
+
 /** Eingabe eines Ressorts prüfen (Fehlertext oder null) */
 export function ressortFehler(e: { name: string; adrnr: string | null; vertretung_adrnr: string | null; betrag_max: number | null }, g: Grenzen): string | null {
   if (!e.name.trim()) return 'Bitte das Ressort benennen.';

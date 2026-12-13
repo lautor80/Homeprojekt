@@ -187,7 +187,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [rd] = useRessorts();
   const ressort = rd?.ressorts.find((r) => r.id === f?.ressort_id) ?? (t?.ressort && t.ressort.id === f?.ressort_id ? { ...t.ressort, betrag_max: t.ressort.grenze } : null);
   const betrag = zahlLesen(f?.betrag ?? '');
-  const entscheidung = rd && betrag != null && !Number.isNaN(betrag) ? betragEntscheidung(betrag, ressort && { name: ressort.name, betrag_max: ressort.betrag_max, zustaendig: ressort.zustaendig }, rd.grenzen) : null;
+  const entscheidung = rd && betrag != null && !Number.isNaN(betrag) ? betragEntscheidung(betrag, ressort && { name: ressort.name, betrag_max: ressort.betrag_max, zustaendig: ressort.handelt && ressort.vertretung_aktiv ? `${ressort.handelt} (Vertretung)` : ressort.handelt }, rd.grenzen) : null;
   const ok = !!f && !!f.titel.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.von) && /^\d{4}-\d{2}-\d{2}$/.test(f.bis) && f.bis >= f.von && !Number.isNaN(betrag);
 
   async function tun(fn: () => Promise<unknown>, schliessen = false) {
@@ -353,7 +353,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
               </Select>
               {ressort && (
                 <Text className="portal-muted portal-small">
-                  {ressort.zustaendig ? `Zuständig: ${ressort.zustaendig}` : 'Noch niemand zuständig'}{ressort.vertretung ? ` · Vertretung: ${ressort.vertretung}` : ''}
+                  {ressort.zustaendig ? `Zuständig: ${ressort.zustaendig}` : 'Noch niemand zuständig'}{ressort.vertretung ? ` · Vertretung: ${ressort.vertretung}${ressort.vertretung_aktiv ? ' (vertritt derzeit)' : ''}` : ''}
                 </Text>
               )}
             </FieldBox>
@@ -451,7 +451,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             {t ? (
               <FieldBox label={`Checklistenschritte (Aufgaben)${t.schritte.length ? ` – ${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt` : ''}`} wide>
                 <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis}
-                               vorschlag={t.ressort?.adrnr ? { adrnr: t.ressort.adrnr, hinweis: `Ressort ${t.ressort.name}` } : null} onGeaendert={() => { onGeaendert(); laden(); }} />
+                               vorschlag={t.ressort?.handelt_adrnr ? { adrnr: t.ressort.handelt_adrnr, hinweis: `Ressort ${t.ressort.name}${t.ressort.vertretung_aktiv ? ' (als Vertretung)' : ''}` } : null} onGeaendert={() => { onGeaendert(); laden(); }} />
               </FieldBox>
             ) : (
               <FieldBox label="Checklistenschritte (Aufgaben)" wide><Text className="portal-muted">Schritte mit Verantwortlichen und Terminen lassen sich nach dem Parken hinzufügen.</Text></FieldBox>

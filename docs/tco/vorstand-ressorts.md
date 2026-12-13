@@ -1,6 +1,6 @@
 # Vorstand: Zuständigkeiten (Ressorts, Vertretung, Betragsgrenzen)
 
-Stand 13.12.2026 · umgesetzt (Issue 687) · Migration `188_vs_ressorts.sql`.
+Stand 13.12.2026 · umgesetzt (Issue 687) · Migrationen `188_vs_ressorts.sql`, `190_vs_ressort_abwesenheit.sql`.
 
 Wer ist im Vorstand wofür zuständig, wer vertritt, und bis zu welchem Betrag darf ein Ressort allein entscheiden. Das Portal
 schlägt daraus den Verantwortlichen vor und weist auf einen nötigen Beschluss hin. Es **sperrt nichts**: maßgeblich bleiben
@@ -21,6 +21,13 @@ App **Vorstandssitzungen** → Reiter **Zuständigkeiten** (`/tco/vorstand?tab=r
 Bewusst **nicht** an der Rolle in der Mitgliedergruppe (`kal_gruppe_mitglieder.rolle`) gespeichert: Eine Rolle ist ein Amt
 (KassenwartIn), ein Ressort ein Aufgabenbereich mit Vertretung und Grenze; eine Person kann mehrere haben. Die Personen
 kommen aber aus der Gruppe, die Rolle wird in der Übersicht angezeigt.
+
+### Vertretung aktiv schalten (Abwesenheit)
+
+Im Ressort lässt sich eintragen, von wann bis wann die zuständige Person **abwesend** ist (Urlaub, Krankheit; beide Tage
+eingeschlossen, braucht eine Vertretung). In dieser Zeit **handelt die Vertretung**: Sie ist bei neuen Aufgaben vorgeschlagen,
+der Hinweis „Wer entscheidet“ nennt sie mit dem Zusatz „(Vertretung)“, die Übersicht zeigt „vertritt bis …“. Nach dem Ende
+gilt ohne weiteres Zutun wieder die zuständige Person. Bestehende Aufgaben werden nicht umgehängt.
 
 ## 2. Betragsgrenzen: eine Treppe für Ressorts und Umlaufbeschlüsse
 
@@ -46,8 +53,9 @@ kommen aber aus der Gruppe, die Rolle wird in der Übersicht angezeigt.
 - Mit Betrag erscheint **Wer entscheidet**: grün „Ressort kann allein entscheiden“, blau „Beschluss nötig, als
   Umlaufbeschluss online oder in der Sitzung“ mit dem Link **Online abstimmen** (der Betrag wird in den Umlauf übernommen),
   orange „über der Umlaufgrenze, bitte in der Sitzung beschließen“. Ohne Ressort entscheidet immer der Vorstand.
-- **Neue Aufgabe (Schritt) am Thema:** Als Verantwortlicher ist die zuständige Person des Ressorts vorgeschlagen und frei
-  änderbar.
+- **Neue Aufgabe (Schritt) am Thema oder am Tagesordnungspunkt:** Als Verantwortlicher ist die zuständige Person des
+  Ressorts vorgeschlagen (bei Abwesenheit die Vertretung) und frei änderbar.
+- **Tagesordnungspunkt:** Das Ressort des Themas steht als Kennzeichen am Punkt der Sitzung.
 
 ## 4. Technik
 
@@ -59,5 +67,5 @@ kommen aber aus der Gruppe, die Rolle wird in der Übersicht angezeigt.
 ## 5. Offen / später
 
 - Jährliche Pflichttermine einem Ressort zuordnen (kommt mit den Pflichtterminen, Issue 688).
-- Vertretung aktiv schalten (Abwesenheit von–bis), dann Vorschlag und Benachrichtigung an die Vertretung.
-- Ressort auch am Tagesordnungspunkt und im Protokoll ausweisen.
+- Bei Abwesenheit auch Benachrichtigungen bestehender Aufgaben an die Vertretung.
+- Ressort im Protokoll (PDF) ausweisen.

@@ -361,6 +361,10 @@ export function Sitzung() {
                   <span className="portal-vs__ttitel">{t.titel}</span>
                   {t.thema_id && <ObjectStatus state="Indication05" icon={<Icon name="bookmark" />} title="aus dem Themenparkplatz">Parkplatz</ObjectStatus>}
                   {t.projekt && <ObjectStatus state="Indication06" icon={<Icon name="gantt-bars" />} title="Projekt aus der App Projekte">{projektText(t.projekt)}</ObjectStatus>}
+                  {t.ressort && (
+                    <ObjectStatus state="Indication08" icon={<Icon name="org-chart" />}
+                                  title={t.ressort.handelt ? `Ressort – zuständig: ${t.ressort.handelt}${t.ressort.vertretung_aktiv ? ' (Vertretung)' : ''}` : 'Ressort'}>{t.ressort.name}</ObjectStatus>
+                  )}
                   {t.verlauf_vorher.length > 0 && <ObjectStatus state="Information" icon={<Icon name="history" />} title="wurde schon in früheren Sitzungen behandelt">fortgesetzt</ObjectStatus>}
                   {t.verantwortlich && <span className="portal-muted">{t.verantwortlich}</span>}
                   {(t.dauer_min || plan.start[i]) && (
@@ -528,7 +532,9 @@ export function Sitzung() {
       )}
       {verketten && <VerkettenDialog ziel={{ top: verketten }} onClose={() => setVerketten(null)} onFertig={() => { setVerketten(null); laden(); }} />}
       {schritt && (
-        <SchrittDialog ziel={{ top: schritt.top, eintrag: schritt.eintrag }} schritt={null} onClose={() => setSchritt(null)} onFertig={() => { setSchritt(null); setSchrittStand((x) => x + 1); laden(); }} />
+        <SchrittDialog ziel={{ top: schritt.top, eintrag: schritt.eintrag }} schritt={null}
+                       vorschlag={((r) => (r?.handelt_adrnr ? { adrnr: r.handelt_adrnr, hinweis: `Ressort ${r.name}${r.vertretung_aktiv ? ' (als Vertretung)' : ''}` } : undefined))(s?.tops.find((x) => x.id === schritt.top)?.ressort)}
+                       onClose={() => setSchritt(null)} onFertig={() => { setSchritt(null); setSchrittStand((x) => x + 1); laden(); }} />
       )}
       {thema !== null && s && (
         <ThemaDialog id={thema} daten={{ vorstand: s.teilnehmer.filter((x) => x.art === 'VORSTAND').map((x) => x.name), ich: '', pflege: s.pflege }}

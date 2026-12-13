@@ -69,7 +69,11 @@ export interface Thema {
   kette: number | null; verlauf?: VerlaufPunkt[];
   erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
 }
-export interface ThemaRessort { id: number; name: string; adrnr: string | null; zustaendig: string | null; vertretung_adrnr: string | null; vertretung: string | null; grenze: number | null }
+export interface ThemaRessort {
+  id: number; name: string; adrnr: string | null; zustaendig: string | null; vertretung_adrnr: string | null; vertretung: string | null; grenze: number | null;
+  /** wer heute handelt (bei Abwesenheit die Vertretung) */
+  handelt_adrnr: string | null; handelt: string | null; vertretung_aktiv: boolean;
+}
 export interface ThemaTeil {
   id: number; titel: string; beschreibung: string | null; einreicher: string; anlagen: ThemaAnlage[];
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number }; am: string | null; von: string | null;
@@ -217,7 +221,7 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
   const anl = await anlagenLesen(db, ids);
   const fs = await fortschrittJeThema(db, ids, o.stichtag);
   const l = rows.map((r) => themaAus(r, anl.get(Number(r.id)) ?? [], o.userId ?? null, o.stichtag, fs.get(Number(r.id)), teile.get(Number(r.id))));
-  await zustaendigkeitErgaenzen(db, l, rows);
+  await zustaendigkeitErgaenzen(db, l, rows, o.stichtag);
   // Einreicher immer als „Vorname Nachname“ (auch alte Einträge wie „kaspe“) – wie die Verantwortlichen im Protokoll
   if (l.length) {
     const personen = await namensPersonen(db);
@@ -228,14 +232,15 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
 }
 
 /** Ressort und Entscheidungshinweis je Thema (nur wenn eines von beiden gepflegt ist) */
-async function zustaendigkeitErgaenzen(db: Db, l: Thema[], rows: readonly Record<string, unknown>[]) {
+async function zustaendigkeitErgaenzen(db: Db, l: Thema[], rows: readonly Record<string, unknown>[], stichtag: string) {
   if (!rows.some((r) => r.ressort_id != null || r.betrag != null)) return;
   const grenzen: Grenzen = await grenzenLesen(db);
-  const ressorts = new Map<number, Ressort>((await ressortsLesen(db, { alle: true, grenzen })).map((x) => [x.id, x]));
+  const ressorts = new Map<number, Ressort>((await ressortsLesen(db, { alle: true, grenzen, stichtag })).map((x) => [x.id, x]));
   rows.forEach((r, i) => {
     const x = r.ressort_id == null ? null : ressorts.get(Number(r.ressort_id)) ?? null;
-    l[i].ressort = x && { id: x.id, name: x.name, adrnr: x.adrnr, zustaendig: x.zustaendig, vertretung_adrnr: x.vertretung_adrnr, vertretung: x.vertretung, grenze: x.grenze };
-    l[i].entscheidung = betragEntscheidung(l[i].betrag, x, grenzen);
+    l[i].ressort = x && { id: x.id, name: x.name, adrnr: x.adrnr, zustaendig: x.zustaendig, vertretung_adrnr: x.vertretung_adrnr, vertretung: x.vertretung, grenze: x.grenze,
+      handelt_adrnr: x.handelt_adrnr, handelt: x.handelt, vertretung_aktiv: x.vertretung_aktiv };
+    l[i].entscheidung = betragEntscheidung(l[i].betrag, x && { name: x.name, betrag_max: x.betrag_max, zustaendig: x.handelt && x.vertretung_aktiv ? `${x.handelt} (Vertretung)` : x.handelt }, grenzen);
   });
 }
 

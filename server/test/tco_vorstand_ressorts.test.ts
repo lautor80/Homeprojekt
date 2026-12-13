@@ -135,6 +135,36 @@ test('Thema mit Ressort und Betrag: zuständige Person, Vertretung und Hinweis, 
   assert.deepEqual(l.find((x) => x.titel === 'Sommerfest') && [l.find((x) => x.titel === 'Sommerfest')!.ressort, l.find((x) => x.titel === 'Sommerfest')!.entscheidung], [null, null]);
 });
 
+test('Abwesenheit: die Vertretung handelt – im Thema, im Hinweis und am Tagesordnungspunkt; danach wieder die zuständige Person', async () => {
+  const basis = { name: 'Sport', adrnr: CORA, vertretung_adrnr: ANNA, betrag_max: 150 };
+  let r = await admin('PUT', `${V}/ressorts/${sport}`, { ...basis, abwesend_von: addTage(H, 3), abwesend_bis: addTage(H, 1) });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /vor dem Beginn/);
+  r = await admin('PUT', `${V}/ressorts/${sport}`, { name: 'Sport', adrnr: CORA, vertretung_adrnr: null, abwesend_von: H, abwesend_bis: addTage(H, 5) });
+  assert.match(r.body.message, /braucht eine Vertretung/);
+  ok(await admin('PUT', `${V}/ressorts/${sport}`, { ...basis, abwesend_von: addTage(H, -2), abwesend_bis: addTage(H, 5) }));
+  let x = (await ressorts()).ressorts.find((y) => y.id === sport)! as R & { vertretung_aktiv: boolean; handelt: string };
+  assert.deepEqual([x.vertretung_aktiv, x.handelt, x.zustaendig], [true, 'Anna Aufschlag', 'Cora Cross']);
+  ok(await admin('PUT', `${V}/themen/${thema}`, { titel: 'Neue Bälle', prioritaet: 2, von: H, bis: addTage(H, 30), betrag: 100 }));
+  let t = (await admin('GET', `${V}/themen/${thema}`)).body;
+  assert.deepEqual([t.ressort.handelt_adrnr, t.ressort.vertretung_aktiv], [ANNA, true]);
+  assert.match(t.entscheidung.text, /Anna Aufschlag \(Vertretung\) kann allein entscheiden/);
+  // Tagesordnungspunkt zeigt das Ressort des Themas
+  const s = await admin('POST', `${V}/sitzungen`, { titel: 'Ressort-Sitzung', datum: addTage(H, 10), vorlage: false });
+  ok(s);
+  ok(await admin('POST', `${V}/sitzungen/${s.body.id}/themen`, { ids: [thema] }));
+  const d = (await admin('GET', `${V}/sitzungen/${s.body.id}`)).body;
+  assert.deepEqual([d.tops[0].ressort.name, d.tops[0].ressort.handelt_adrnr, d.tops[0].ressort.vertretung_aktiv], ['Sport', ANNA, true]);
+  ok(await admin('POST', `${V}/themen/${thema}/parken`));
+  // ohne die Felder bleibt die Abwesenheit, leer beendet sie
+  ok(await admin('PUT', `${V}/ressorts/${sport}`, basis));
+  assert.equal(((await ressorts()).ressorts.find((y) => y.id === sport)! as R & { vertretung_aktiv: boolean }).vertretung_aktiv, true);
+  ok(await admin('PUT', `${V}/ressorts/${sport}`, { ...basis, abwesend_von: null, abwesend_bis: null }));
+  x = (await ressorts()).ressorts.find((y) => y.id === sport)! as R & { vertretung_aktiv: boolean; handelt: string };
+  assert.deepEqual([x.vertretung_aktiv, x.handelt], [false, 'Cora Cross']);
+  ok(await admin('PUT', `${V}/themen/${thema}`, { titel: 'Neue Bälle', prioritaet: 2, von: H, bis: addTage(H, 30), betrag: 2500 }));
+});
+
 test('Umlaufgrenze senken gleicht eigene Ressortgrenzen an; ausgeschiedene Person wird gemeldet; löschen löst das Thema', async () => {
   ok(await admin('PUT', `${V}/einstellungen`, { gruppe_id: null, umlauf: { regel: 'EINSTIMMIG', grundlage: null, betrag_max: 100, frist_tage: 7, gruppe_id: null, ressort_betrag_max: null } }));
   let d = await ressorts();

@@ -47,6 +47,8 @@ export interface Top {
   thema_id: number | null;
   /** Projekt des Themas (Issue 692) */
   projekt: ProjektKurz | null;
+  /** Ressort des Themas (Issue 687) mit der Person, die heute handelt */
+  ressort: { id: number; name: string; handelt_adrnr: string | null; handelt: string | null; vertretung_aktiv: boolean } | null;
   /** geplante Dauer in Minuten */
   dauer_min: number | null;
   /** Verlauf über mehrere Sitzungen: frühere und spätere Behandlungen desselben Themas */
@@ -109,7 +111,8 @@ export interface Thema {
   /** in dieses Hauptthema zusammengeführt bzw. hierher zusammengeführte Themen */
   zusammengefuehrt_in: { id: number; titel: string; am: string | null; von: string | null } | null; teile: ThemaTeil[];
   /** Zuständigkeit (Issue 687): Ressort, voraussichtlicher Betrag und wer darüber entscheidet */
-  ressort: { id: number; name: string; adrnr: string | null; zustaendig: string | null; vertretung_adrnr: string | null; vertretung: string | null; grenze: number | null } | null;
+  ressort: { id: number; name: string; adrnr: string | null; zustaendig: string | null; vertretung_adrnr: string | null; vertretung: string | null; grenze: number | null;
+    handelt_adrnr: string | null; handelt: string | null; vertretung_aktiv: boolean } | null;
   betrag: number | null; entscheidung: { stufe: 'RESSORT' | 'UMLAUF' | 'SITZUNG'; text: string } | null;
   /** laufender oder letzter Umlaufbeschluss zu diesem Thema */
   umlauf: { id: number; status: 'OFFEN' | 'ANGENOMMEN' | 'NICHT_ZUSTANDE' | 'SITZUNG' | 'ZURUECKGEZOGEN'; nr: string | null; frist: string } | null;
@@ -154,6 +157,8 @@ export const zeitpunkt = (iso: string) => new Date(iso).toLocaleString('de-DE', 
 export interface Ressort {
   id: number; name: string; beschreibung: string | null; position: number; aktiv: boolean; adrnr: string | null; zustaendig: string | null; rolle: string | null;
   vertretung_adrnr: string | null; vertretung: string | null; betrag_max: number | null; grenze: number | null; hinweis: string | null; themen_offen: number;
+  /** Abwesenheit der zuständigen Person: in dieser Zeit handelt die Vertretung */
+  abwesend_von: string | null; abwesend_bis: string | null; vertretung_aktiv: boolean; handelt_adrnr: string | null; handelt: string | null;
 }
 export interface RessortDaten { ressorts: Ressort[]; grenzen: { ressort: number | null; umlauf: number | null }; pflege: boolean; vorstand: { adrnr: string; name: string; rolle: string | null }[] }
 export interface ThemenDaten { themen: Thema[]; vorstand: string[]; ich: string; pflege: boolean; freigabe: boolean }
