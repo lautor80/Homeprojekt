@@ -523,6 +523,16 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'vorstand_ressorts', gruppe: G.verein, titel: 'Vorstand: Zuständigkeit für ein Ressort', tabelle: 'tco.vs_ressorts', bezug: 'adrnr', art: 'adrnr',
+    sortierung: 't.position, t.id',
+    felder: [{ spalte: 'name', titel: 'Ressort' }, { spalte: 'beschreibung', titel: 'Aufgabenbereich' }, { spalte: 'betrag_max', titel: 'Entscheidet allein bis (€)' }],
+  },
+  {
+    id: 'vorstand_ressorts_vertretung', gruppe: G.verein, titel: 'Vorstand: Vertretung für ein Ressort', tabelle: 'tco.vs_ressorts', bezug: 'vertretung_adrnr', art: 'adrnr',
+    sortierung: 't.position, t.id',
+    felder: [{ spalte: 'name', titel: 'Ressort' }, { spalte: 'beschreibung', titel: 'Aufgabenbereich' }],
+  },
+  {
     id: 'vorstand_schritte', gruppe: G.verein, titel: 'Vorstand: übernommene Aufgaben (Themenparkplatz)', tabelle: 'tco.vs_schritte', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.vs_themen th on th.id = t.thema_id', sortierung: 't.id',
     felder: [
