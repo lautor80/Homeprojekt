@@ -715,6 +715,68 @@ test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Ma
   assert.equal((await sql`select count(*)::int as n from tco.rgpos`)[0].n, vorher);
 });
 
+test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rechnung, Hauptzahler, ausgelassen und offen', async () => {
+  // baut auf dem Spieltag 14.11.2026 des vorigen Tests auf (abgerechnet ohne Verknüpfung: Anton Eins und Bernd Zwei)
+  const sp = (rang: number, name: string, id_nr: string | null) => ({ rang, name, id_nr });
+  const P1 = sp(1, 'Anton Eins', '28877001'), P3 = sp(3, 'Gast Spieler', null), P4 = sp(4, 'Dieter Vier', '28877004');
+  const g = sp(1, 'Gegner X', '28877099');
+  const m = (a: unknown[], b: unknown[]) => ({ a, b, saetze: [[6, 2], [6, 3], [null, null]], wertung: 'gespielt', sieger: null });
+  const daten = { format: '4er', osr: '', zuschauer: null, beginn: '', ende: '', bemerkungen: '', einzel: [m([P1], [g]), m([P3], [g]), m([P4], [g])], doppel: [m([P1, P4], [g, g])] };
+  const [x] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
+    ('Winter 2026/27', '2026-11-21', 'Herren 40 Winter Bezirksliga', 'TC Oberthal 1', 'TV Zdorf 1') returning id`;
+  const [y] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
+    ('Winter 2026/27', '2026-11-28', 'Herren 40 Winter Bezirksliga', 'TV Wdorf 1', 'TC Oberthal 1') returning id`;
+  const [j] = await sql`insert into tco.sb_spieltage (saison, datum, liga, heim, gast) values
+    ('Winter 2026/27', '2026-11-29', 'Junioren U18 Winter', 'TC Oberthal 1', 'TV Jdorf 1') returning id`;
+  const daten2 = { ...daten, einzel: daten.einzel.map((e: any) => ({ ...e, a: e.b, b: e.a })), doppel: daten.doppel.map((e: any) => ({ ...e, a: e.b, b: e.a })) };
+  await sql`insert into tco.sb_berichte (spieltag_id, daten) values (${x.id}, ${sql.json(daten as never)}), (${y.id}, ${sql.json(daten2 as never)}), (${j.id}, ${sql.json(daten as never)})`;
+
+  // Spieltag 21.11.: Anton selbst, Dieter über den Hauptzahler Anton, der Gast bewusst ausgelassen
+  let r = await call('POST', `${H}/sammel/spieltag`, { id: x.id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const tr = Object.fromEntries(r.body.treffer.map((t: any) => [t.spielerName, t]));
+  assert.equal(tr['Gast Spieler'].spieler, 'n:gast spieler');
+  r = await call('POST', `${H}/sammel`, {
+    position: { prod_key: '093', beschreibung: 'Spielbericht 21.11.2026 TC Oberthal 1 - TV Zdorf 1', menge: '1', preis: null }, anhaengen: false, spieltagId: x.id,
+    empfaenger: [
+      { key: 'M:0000000721', rgnr: 'NEU', preis: 10, spieler: tr['Anton Eins'].spieler, spielerName: 'Anton Eins' },
+      { key: 'M:0000000724', rgnr: 'NEU', preis: 5, zahler: 'M:0000000721', spieler: tr['Dieter Vier'].spieler, spielerName: 'Dieter Vier' },
+    ],
+    ausgelassen: [{ spieler: tr['Gast Spieler'].spieler, spielerName: 'Gast Spieler', grund: 'zahlt Heimatverein' }],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const rg = r.body.rechnungen[0].rgnr;
+  assert.equal(r.body.rechnungen[1].rgnr, rg, 'Dieter auf Antons Rechnung');
+
+  r = await call('GET', `${H}/winterkontrolle`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.saison, 'Winter 2026/27');
+  const tage = r.body.spieltage.map((t: any) => t.datum);
+  assert.deepEqual(tage, ['2026-11-14', '2026-11-21', '2026-11-28'], 'Jugend und Spieltage ohne Bericht fehlen, Reihenfolge nach Datum');
+  const st = (datum: string, name: string) => r.body.spieltage.find((t: any) => t.datum === datum).einsaetze.find((e: any) => e.name === name);
+  // 21.11. mit Verknüpfung
+  assert.deepEqual(['stand', 'rgnr', 'betrag', 'hauptzahler', 'quelle'].map((k) => st('2026-11-21', 'Anton Eins')[k]), ['ABGERECHNET', rg, 10, false, 'LINK']);
+  assert.deepEqual(['stand', 'rgnr', 'betrag', 'hauptzahler', 'an'].map((k) => st('2026-11-21', 'Dieter Vier')[k]), ['ABGERECHNET', rg, 5, true, 'Anton Eins']);
+  assert.deepEqual(['stand', 'grund'].map((k) => st('2026-11-21', 'Gast Spieler')[k]), ['AUSGELASSEN', 'zahlt Heimatverein']);
+  // 14.11. ohne Verknüpfung: über den Positionstext; nicht übernommene Spieler gelten als ausgelassen
+  assert.deepEqual(['stand', 'betrag', 'quelle'].map((k) => st('2026-11-14', 'Anton Eins')[k]), ['ABGERECHNET', 6, 'TEXT']);
+  assert.equal(st('2026-11-14', 'Paul Fünf').stand, 'AUSGELASSEN');
+  // 28.11. (Auswärtsspiel, noch nicht abgerechnet): offen
+  assert.equal(st('2026-11-28', 'Dieter Vier').stand, 'OFFEN');
+  // je Spieler: Summen über alle Spieltage, Nichtmitglied gekennzeichnet
+  const anton = r.body.spieler.find((s: any) => s.name === 'Anton Eins');
+  assert.deepEqual(['mitglied', 'spieltage', 'abgerechnet', 'offen', 'betrag'].map((k) => anton[k]), [true, 3, 2, 1, 16]);
+  assert.equal(r.body.spieler.find((s: any) => s.name === 'Gast Spieler').mitglied, false);
+  assert.ok(!r.body.spieler.some((s: any) => s.name === 'Gegner X'), 'Gegner erscheinen nie');
+
+  // gelöschte Position: Einsatz wieder offen, mit Hinweis
+  await sql`delete from tco.rgpos where rgnr_txt = ${rg} and description like 'für Dieter Vier%'`;
+  r = await call('GET', `${H}/winterkontrolle`);
+  const d = r.body.spieltage.find((t: any) => t.datum === '2026-11-21').einsaetze.find((e: any) => e.name === 'Dieter Vier');
+  assert.equal(d.stand, 'OFFEN');
+  assert.match(d.grund, /gelöscht/);
+});
+
 test('Hallenabrechnung aus Spielbericht: nur eigene Spieler (Gegner aus seiner Meldeliste nie), keine Jugend', async () => {
   // Auswärtsspiel der SG (wie 12.12.2026): Gegner versehentlich auch auf unserer Seite eingetragen
   const sp = (rang: number, name: string, id_nr: string | null) => ({ rang, name, id_nr });

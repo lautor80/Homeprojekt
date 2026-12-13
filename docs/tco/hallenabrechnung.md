@@ -50,6 +50,10 @@ Kundendaten setzen (Mitglied oder Kunde).
 
 Tests: `server/test/tco_jobs.test.ts` (Auswahl, Jobdefinition), `server/test/tco_halle.test.ts` (Probelauf, Absender, Versand, Mindestbetrag).
 
+## Kontrolle Winterhallenrunde
+
+Welche eingesetzten Spieler (auch Nichtmitglieder) je Spieltag abgerechnet, offen oder ausgelassen sind – mit Rechnung, Hauptzahler und Status, zum Drucken und als Excel: siehe [winterhallenrunde-kontrolle.md](winterhallenrunde-kontrolle.md).
+
 ## Hauptzahler bei „Rechnungen ohne Hallenbuchung“
 
 Im Dialog *Rechnungen ohne Hallenbuchung* (Namensliste, Beleg, *Aus Spielbericht*) wird der Hauptzahler in derselben Auswahl gewählt wie die Zuordnung der Person

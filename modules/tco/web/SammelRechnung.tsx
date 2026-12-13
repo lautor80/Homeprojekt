@@ -39,6 +39,8 @@ interface Zeile {
   id: string; zeile: string; wahl: string; vorschlaege: Treffer['vorschlaege']; vorname: string; nachname: string; email: string; rgnr: string | null; betrag: string;
   /** Anteil an der Splitbuchung (Einsätze aus dem Spielbericht; sonst 1) und Herkunft SB = aus Spielbericht */
   gewicht: number; quelle?: 'SB';
+  /** aus Spielbericht: Schlüssel und Name des Spielers (Kontrolle Winterhallenrunde) und Grund, falls ausgelassen */
+  spieler?: string; spielerName?: string; grund?: string;
   /**
    * Hauptzahler (Schlüssel M:/K:): Die Position kommt auf dessen Rechnung. undefined = noch nicht vorbelegt (dann gilt der
    * abweichende Zahler des Mitgliederstamms), null = die Person zahlt selbst.
@@ -197,12 +199,12 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   });
   /** Spieler des Spieltags übernehmen (ersetzt zuvor übernommene) und Kosten anteilig der Einsätze aufteilen */
   const spieltagLaden = () => lauf('spieltag', async () => {
-    const r = await api.post<{ ausgelassen?: string[]; titel: string; datum: string; positionstext: string; produkt?: string | null; treffer: (Treffer & { gewicht: number })[] }>(`${H}/sammel/spieltag`, { id: spieltagId });
+    const r = await api.post<{ ausgelassen?: string[]; titel: string; datum: string; positionstext: string; produkt?: string | null; treffer: (Treffer & { gewicht: number; spieler: string; spielerName: string })[] }>(`${H}/sammel/spieltag`, { id: spieltagId });
     setSbSpieltag(Number(spieltagId));
     setZeilen((alt) => {
       const rest = alt.filter((z) => z.quelle !== 'SB');
       const da = new Set(rest.filter((z) => z.wahl !== 'NEU' && z.wahl !== 'AUS').map((z) => z.wahl));
-      return [...rest, ...r.treffer.map((t) => ({ ...zeileAus(t), quelle: 'SB' as const })).map((z) => (da.has(z.wahl) ? { ...z, wahl: 'AUS' } : z))];
+      return [...rest, ...r.treffer.map((t) => ({ ...zeileAus(t), quelle: 'SB' as const, spieler: t.spieler, spielerName: t.spielerName })).map((z) => (da.has(z.wahl) ? { ...z, wahl: 'AUS' } : z))];
     });
     setModus('SPLIT');
     // Winterhallenrunde: Produkt aus den Einstellungen (Vorgabe 400) vorbelegen, solange noch kein Produkt gewählt ist – sein Preis ist der Gesamtbetrag
@@ -229,10 +231,13 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
                                        anhaengen: false, belegDocId: beleg?.id ?? null,
                                        // Spieler aus dem Spielbericht dabei: Spieltag als verrechnet kennzeichnen
                                        spieltagId: aktiv.some((z) => z.quelle === 'SB') ? sbSpieltag : null,
+                                       // ausgelassene Spieler des Spieltags erscheinen in der Kontrolle Winterhallenrunde mit Grund
+                                       ausgelassen: zeilen.filter((z) => z.quelle === 'SB' && z.wahl === 'AUS' && z.spieler).map((z) => ({ spieler: z.spieler!, spielerName: z.spielerName ?? z.zeile, grund: z.grund || null })),
                                        empfaenger: aktiv.map((z) => ({
                                          ...(z.wahl === 'NEU' ? { neu: { vorname: z.vorname, nachname: z.nachname, email: z.email || null } } : { key: z.wahl }),
                                          rgnr: z.wahl === 'NEU' ? 'NEU' : z.rgnr ?? 'NEU',
                                          zahler: zahlerVon(z),
+                                         ...(z.quelle === 'SB' && z.spieler ? { spieler: z.spieler, spielerName: z.spielerName } : {}),
                                          // Splitbuchung bzw. abweichender Betrag: Preis je Person (Menge 1 bzw. Betrag ÷ Menge)
                                          preis: modus === 'SPLIT' ? anteile.get(z.id) : manuell(z) ? Math.round((zahl(z.betrag) / (menge || 1)) * 100) / 100 : undefined,
                                        })),
@@ -367,6 +372,9 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
                       <AuswahlBox eintraege={kand.filter((k) => k.key !== z.wahl).map((k) => ({ key: k.key, text: k.name, zusatz: k.info }))} wert={hz ?? ''}
                                   placeholder="Zahler suchen (Mitglied oder Kunde) …" style={{ width: '100%' }}
                                   onWaehle={(k) => setze(z.id, { zahler: k || null, rgnr: null })} />
+                    ) : z.wahl === 'AUS' && z.quelle === 'SB' ? (
+                      <Input value={z.grund ?? ''} maxlength={120} placeholder="Grund (erscheint in der Kontrolle), z. B. zahlt Heimatverein" accessibleName="Grund für Auslassen"
+                             onInput={(e) => setze(z.id, { grund: e.target.value })} />
                     ) : <span />}
                     <Button icon="delete" design="Transparent" tooltip="Zeile entfernen" onClick={() => setZeilen((l) => l.filter((x) => x.id !== z.id))} />
                     {z.wahl !== 'AUS' && (() => {

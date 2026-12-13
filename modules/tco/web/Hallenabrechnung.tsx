@@ -34,6 +34,7 @@ import {
 } from './util';
 import { AutoDialog } from './AutoZuordnung';
 import { SammelDialog } from './SammelRechnung';
+import { WinterKontrolleDialog } from './WinterKontrolle';
 import { SammelVersandDialog } from './SammelVersand';
 import './halle.css';
 import { MailDialog, MailtextDialog, PositionAendernDialog, PositionDialog, VersionenDialog, WhatsAppDialog, ZahlungenDialog } from './HalleDialoge';
@@ -106,6 +107,7 @@ export function Hallenabrechnung() {
   const [auto, setAuto] = useState(false);
   const [sammel, setSammel] = useState(false);
   const [sammelVersand, setSammelVersand] = useState(false);
+  const [winter, setWinter] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [protokoll, setProtokoll] = useState<Protokoll | null>(null);
 
@@ -252,6 +254,7 @@ export function Hallenabrechnung() {
         {edit && importNoetig && <Button icon="upload" onClick={() => setCsvAblage(true)}>CSV-Datei</Button>}
         {edit && an('tco.halle.auto') && <Button icon="add-process" onClick={() => setAuto(true)}>Automatisch zuordnen</Button>}
         {edit && an('tco.halle.sammelrechnung') && <Button icon="create-form" onClick={() => setSammel(true)}>Rechnung ohne Buchung</Button>}
+        {an('tco.halle.winterkontrolle') && <Button icon="checklist" tooltip="Alle eingesetzten Spieler der Winterhallenrunde: abgerechnet, offen oder ausgelassen – mit Rechnung und Zahler" onClick={() => setWinter(true)}>Kontrolle Winterhallenrunde</Button>}
         {versand && an('tco.halle.sammelversand') && <Button icon="paper-plane" tooltip="Rechnungen „In Bearbeitung“ gesammelt drucken und per E-Mail versenden" onClick={() => setSammelVersand(true)}>Sammelversand</Button>}
         <Button icon="lead" onClick={() => navigate('/tco/hallenpreise')}>Hallenpreise</Button>
       </>}
@@ -374,6 +377,7 @@ export function Hallenabrechnung() {
       <VersionenDialog info={versionen} onClose={() => setVersionen(null)} />
       <AutoDialog open={auto} onClose={() => setAuto(false)} onDone={(t) => { setAuto(false); toast(t, 6000); neuLaden(); }} />
       <SammelDialog open={sammel} onClose={() => setSammel(false)} onDone={(t) => { setSammel(false); toast(t, 6000); neuLaden(); }} />
+      <WinterKontrolleDialog open={winter} onClose={() => setWinter(false)} onAbrechnen={edit && an('tco.halle.sammelrechnung') ? () => { setWinter(false); setSammel(true); } : undefined} />
       <SammelVersandDialog open={sammelVersand} onClose={() => setSammelVersand(false)} onDone={(t) => { setSammelVersand(false); toast(t, 6000); neuLaden(); }} />
       <ConfirmDialog open={!!confirm} title={confirm?.titel ?? ''} text={confirm?.text ?? ''} askReason={confirm?.grund}
                      danger={confirm?.danger} confirmText={confirm?.ok}

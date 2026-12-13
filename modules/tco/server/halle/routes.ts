@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { belegLesen, belegVerwerfen, bildLesen, kandidaten, namenAbgleichen, rechnungenZuPersonen, sammelRechnungen, sammelSpieltage, spieltagPersonen } from './sammel.js';
+import { winterKontrolle } from './winterkontrolle.js';
 import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
@@ -245,6 +246,12 @@ export async function halleRoutes(app: FastifyInstance) {
     return { ...(await spieltagPersonen(DB, id)), produkt: (await vereinLesen()).halle_spieltag_produkt || null };
   });
 
+  /** Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rechnung, Zahler und Stand */
+  app.get('/halle/winterkontrolle', { preHandler: requireAuth(P_HALLE.display) }, async (req) => {
+    const { saison } = z.object({ saison: z.string().max(20).optional() }).parse(req.query);
+    return winterKontrolle(DB, saison || undefined);
+  });
+
   /** Sammelrechnung verworfen: neu abgelegten, nicht verknüpften Beleg wieder löschen */
   app.post('/halle/sammel/verwerfen', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
     const { dokid } = z.object({ dokid: z.coerce.number().int().positive() }).parse(req.body);
@@ -259,6 +266,8 @@ export async function halleRoutes(app: FastifyInstance) {
         rgnr: z.string().max(20).nullish(),
         // Hauptzahler: Position auf dessen Rechnung (Vorgabe: abweichender Zahler des Mitgliederstamms)
         zahler: z.string().regex(/^[MK]:\w+$/).nullish(),
+        // aus Spielbericht: Schlüssel und Name des Spielers (Kontrolle Winterhallenrunde)
+        spieler: z.string().max(120).nullish(), spielerName: z.string().max(120).nullish(),
         preis: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte den Betrag je Person als Zahl erfassen' }).nullish()),
         neu: z.object({ vorname: z.string().max(60).default(''), nachname: z.string().max(60), email: z.string().max(120).nullish(), strasse: z.string().max(80).nullish(), plz: z.string().max(10).nullish(), ort: z.string().max(60).nullish() }).nullish(),
       })).min(1, 'Bitte mindestens eine Person auswählen.').max(300),
@@ -270,6 +279,7 @@ export async function halleRoutes(app: FastifyInstance) {
       anhaengen: z.boolean().default(true),
       belegDocId: z.coerce.number().int().positive().nullish(),
       spieltagId: z.coerce.number().int().positive().nullish(),
+      ausgelassen: z.array(z.object({ spieler: z.string().max(120), spielerName: z.string().max(120), grund: z.string().max(120).nullish() })).max(100).optional(),
     }).parse(req.body);
     const r = await change(req, (tx) => sammelRechnungen(tx, { ...b, benutzer: benutzer(req) }), { action: 'SAMMELRECHNUNG' });
     // neue Rechnungen zählen je Rechnung (mehrere Kinder eines Hauptzahlers teilen sich eine)

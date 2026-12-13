@@ -130,7 +130,7 @@ export interface SammelSpieltag {
  * nie abgerechnet, auch wenn sie im Spielbericht auf unserer Seite stehen (z. B. Spalten vertauscht)
  */
 /** eigener Verein: Name aus den Stammdaten (TC Oberthal), sonst der Verein, der in den meisten Spieltagen vorkommt */
-async function eigenerVerein(db: Db): Promise<string | null> {
+export async function eigenerVerein(db: Db): Promise<string | null> {
   const [v] = await db`select name from tco.verein where id = 1`;
   const name = String(v?.name ?? '').replace(/\s+/g, ' ').trim();
   const teams = await db`select heim, gast from tco.sb_spieltage`;
@@ -139,7 +139,7 @@ async function eigenerVerein(db: Db): Promise<string | null> {
   return name && alle.some((t) => istEigeneMannschaft(t, name)) ? name : eigenerVereinAus(alle);
 }
 
-async function gegnerSpieler(db: Db, s: { saison: string; liga: string; heim: string; gast: string }, seiten: ('a' | 'b')[]): Promise<Set<string>> {
+export async function gegnerSpieler(db: Db, s: { saison: string; liga: string; heim: string; gast: string }, seiten: ('a' | 'b')[]): Promise<Set<string>> {
   const listen = await db`select l.id, l.verein, l.konkurrenz from tco.sb_meldelisten l where l.saison = ${s.saison}`;
   const liste = (team: string) => konkurrenzZurLiga(s.liga, listen.filter((l) => String(l.verein).toLowerCase() === vereinUndNummer(team).verein.toLowerCase()) as never as { id: number; konkurrenz: string }[]);
   const spieler = async (teams: string[]) => {
@@ -183,7 +183,8 @@ export async function sammelSpieltage(db: Db): Promise<SammelSpieltag[]> {
 /** Text des Spielberichts (wie Titel des Spielbericht-PDFs) – Positionstext der Rechnung, höchstens 80 Zeichen */
 export const spielberichtText = (datum: string, heim: string, gast: string) => `Spielbericht ${dat(datum)} ${heim} - ${gast}`.slice(0, 80);
 
-export interface SpieltagTreffer extends Treffer { gewicht: number; einzel: number; doppel: number }
+/** spieler/spielerName: Schlüssel und Name im Spielbericht – der Dialog gibt sie beim Buchen zurück (Kontrolle Winterhallenrunde) */
+export interface SpieltagTreffer extends Treffer { gewicht: number; einzel: number; doppel: number; spieler: string; spielerName: string }
 
 /**
  * Spieler der eigenen Mannschaft(en) eines Spieltags mit ihren Einsätzen (Gewicht für die Kostenaufteilung). Zuordnung
@@ -221,7 +222,7 @@ export async function spieltagPersonen(db: Db, id: number) {
     const basis: Treffer = k
       ? { zeile, vorschlaege: [{ ...k, punkte: 100 }], vorname: k.vorname, nachname: k.nachname }
       : { ...(namenAbgleichen(e.name, liste)[0] ?? { vorschlaege: [], vorname: '', nachname: e.name }), zeile };
-    return { ...basis, gewicht: e.einsaetze, einzel: e.einzel, doppel: e.doppel };
+    return { ...basis, gewicht: e.einsaetze, einzel: e.einzel, doppel: e.doppel, spieler: e.key, spielerName: e.name };
   });
   return { ausgelassen, titel: `${konkurrenzAusLiga(s.liga as string)}: ${s.heim} – ${s.gast}`, datum: s.datum as string, positionstext: spielberichtText(s.datum as string, s.heim as string, s.gast as string), treffer };
 }
@@ -332,11 +333,13 @@ export async function rechnungenZuPersonen(db: Db, keys: string[]): Promise<Reco
  */
 export async function sammelRechnungen(tx: Db, d: {
   /** zahler: Hauptzahler (Schlüssel M:/K:) – die Position kommt mit „für <Person>“ auf dessen Rechnung; rgnr meint dann dessen Rechnung */
-  empfaenger: (Empfaenger & { rgnr?: string | null; preis?: number | null; zahler?: string | null })[];
+  empfaenger: (Empfaenger & { rgnr?: string | null; preis?: number | null; zahler?: string | null; spieler?: string | null; spielerName?: string | null })[];
   position: { prod_key: string; beschreibung?: string | null; menge: number; preis?: number | null }; anhaengen: boolean;
   belegDocId?: number | null;
   /** Personen aus diesem Spielbericht übernommen: Spieltag als verrechnet kennzeichnen (wird nicht erneut angeboten) */
   spieltagId?: number | null;
+  /** Spieler des Spieltags, die bewusst nicht abgerechnet werden (mit Grund) – erscheinen in der Kontrolle als „ausgelassen“ */
+  ausgelassen?: { spieler: string; spielerName: string; grund?: string | null }[];
   benutzer?: string;
 }) {
   if (!d.empfaenger.length) throw new BusinessError('Bitte mindestens eine Person auswählen.');
@@ -379,6 +382,19 @@ export async function sammelRechnungen(tx: Db, d: {
     if (z) await tx`update tco.rgpos set description = left(${`für ${k.name} – `} || coalesce(description, ''), 80) where rgnr_txt = ${rgnr} and rgpos = ${p.rgpos}`;
     if (d.belegDocId) await tx`update tco.rgpos set beleg_doc_id = ${d.belegDocId} where rgnr_txt = ${rgnr} and rgpos = ${p.rgpos}`;
     ergebnis.push({ name: k.name, rgnr, neu, kundeNeu: !e.key, betrag: p.betrag, ...(z ? { zahler: z.name } : {}) });
+    // Kontrolle Winterhallenrunde: festhalten, auf welcher Position der Einsatz dieses Spielers abgerechnet ist
+    if (d.spieltagId && e.spieler) {
+      await tx`insert into tco.sb_verrechnung (spieltag_id, spieler_key, spieler, stand, adrnr, zahler_adrnr, rgnr_txt, rgpos, betrag, angelegt_von)
+               values (${d.spieltagId}, ${e.spieler}, ${e.spielerName || k.name}, 'A', ${k.adrnr}, ${z?.adrnr ?? null}, ${rgnr}, ${p.rgpos}, ${p.betrag}, ${d.benutzer ?? null})
+               on conflict (spieltag_id, spieler_key) do nothing`;
+    }
+  }
+  if (d.spieltagId && ergebnis.length) {
+    for (const a of d.ausgelassen ?? []) {
+      await tx`insert into tco.sb_verrechnung (spieltag_id, spieler_key, spieler, stand, grund, angelegt_von)
+               values (${d.spieltagId}, ${a.spieler}, ${a.spielerName}, 'X', ${a.grund?.trim() || null}, ${d.benutzer ?? null})
+               on conflict (spieltag_id, spieler_key) do nothing`;
+    }
   }
   if (d.spieltagId && ergebnis.length) {
     const [ok] = await tx`update tco.sb_spieltage set verrechnet_am = now(), verrechnet_von = ${d.benutzer ?? null}
