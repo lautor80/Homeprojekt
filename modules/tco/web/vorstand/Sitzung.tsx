@@ -397,6 +397,9 @@ export function Sitzung() {
                 </header>
                 <TopVerlauf titel={t.titel} vorher={t.verlauf_vorher} nachher={t.verlauf_nachher} rw={rw}
                             onLoesen={() => setFrage({ titel: 'Verkettung lösen', text: `TOP ${t.nr} „${t.titel}“ aus dem Verlauf lösen? Die übrigen Punkte bleiben untereinander verkettet.`, tun: () => tun(() => api.del(`${VS}/tops/${t.id}/verketten`)) })} />
+                {/* Drei Bereiche wie im Thema: Protokoll (Text, Einträge) · Aufgaben des Themas · Anlagen – nebeneinander, wenn der Platz reicht */}
+                <div className="portal-vs__top-raster">
+                <div className="portal-vs__top-haupt">
                 {t.text ? <FormatText text={t.text} className="portal-vs__text" /> : rw ? <Link className="portal-vs__klein" onClick={() => setTop(topForm(t))}>Protokolltext erfassen …</Link> : null}
                 {t.eintraege.map((e) => (e.art === 'FOLIE' ? (
                   <div key={e.id} className="portal-vs__eintrag portal-vs__eintrag--folie">
@@ -450,10 +453,12 @@ export function Sitzung() {
                     {rw && <Button design="Transparent" icon="delete" tooltip="Löschen" onClick={() => setFrage({ titel: 'Eintrag löschen', danger: true, text: `${e.art === 'BESCHLUSS' ? `Beschluss ${e.nr} löschen? Die Nummer wird nicht neu vergeben.` : 'Eintrag löschen?'}`, tun: () => tun(() => api.del(`${VS}/eintraege/${e.id}`)) })} />}
                   </div>
                 )))}
-                {t.thema_id && <ThemaSchritteImTop themaId={t.thema_id} stand={schrittStand} onGeaendert={() => undefined} />}
-                {s.anlagen.some((a) => a.top_id === t.id) && (
+                </div>
+                <div className="portal-vs__top-spalte">{t.thema_id && <ThemaSchritteImTop themaId={t.thema_id} stand={schrittStand} onGeaendert={() => undefined} />}</div>
+                <div className="portal-vs__top-spalte">{s.anlagen.some((a) => a.top_id === t.id) && (
                   <div className="portal-vs__tanlagen"><Icon name="attachment" /> {s.anlagen.filter((a) => a.top_id === t.id).map(anlageLink)}</div>
-                )}
+                )}</div>
+                </div>
                 {rw && (
                   <div className="portal-vs__tfuss">
                     <Button design="Transparent" icon="add" onClick={() => eintragNeu(t, 'BESCHLUSS')}>Beschluss</Button>
