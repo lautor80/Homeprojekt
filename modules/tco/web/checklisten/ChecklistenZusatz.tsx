@@ -30,7 +30,8 @@ export function AnlagenKnopf({ anzahl, pflege, titel, text, onClick }: { anzahl:
   );
 }
 
-export function AnlagenDialog({ c, punkt, pflege, onClose, onGeaendert }: { c: Liste; punkt: Punkt | null; pflege: boolean; onClose: () => void; onGeaendert: () => Promise<unknown> | void }) {
+/** Dokumente und Links einer Checkliste (punkt = null) oder eines Punkts: Liste, Hochladen (auch Ziehen und Ablegen) und Link */
+export function AnlagenInhalt({ c, punkt, pflege, onGeaendert }: { c: Liste; punkt: Punkt | null; pflege: boolean; onGeaendert: () => Promise<unknown> | void }) {
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [link, setLink] = useState({ url: '', bezeichnung: '' });
@@ -43,49 +44,85 @@ export function AnlagenDialog({ c, punkt, pflege, onClose, onGeaendert }: { c: L
   }
   const hochladen = async (files: File[]) => { if (files.length) await tun(async () => api.post<{ text: string }>(`${CL}/${c.id}/anlagen`, { ...extra, dateien: await dateienLesen(files) })); };
   return (
+    <AnlageZiel titel={punkt ? punkt.titel : c.titel} url={`${CL}/${c.id}/anlagen`} extra={extra} aus={!pflege} onFertig={onGeaendert}>
+      <div className="portal-cl__dialog">
+        {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
+        {anlagen.length === 0 ? <Text className="portal-muted">Noch kein Dokument und kein Link.</Text> : (
+          <AnlagenListe anlagen={anlagen} pflege={pflege} busy={busy} onLoeschen={(a) => tun(() => api.del<{ text: string }>(`${CL}/anlagen/${a.id}`))} />
+        )}
+        {pflege && (
+          <>
+            <div className="portal-row">
+              <Button icon="upload" disabled={busy} onClick={() => datei.current?.click()}>Dokument hochladen</Button>
+              <input ref={datei} type="file" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void hochladen(f); }} />
+              <Text className="portal-muted portal-small">oder Dateien hierher ziehen</Text>
+            </div>
+            <div className="portal-cl__zwei">
+              <label className="portal-cl__feld"><span>Link (Web-Adresse)</span>
+                <Input value={link.url} placeholder="https://…" onInput={(e) => setLink({ ...link, url: e.target.value })} /></label>
+              <label className="portal-cl__feld"><span>Bezeichnung</span>
+                <Input value={link.bezeichnung} maxlength={200} onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })} /></label>
+            </div>
+            <div className="portal-row">
+              <Button icon="add" disabled={busy || !link.url.trim()} onClick={() => tun(async () => { const r = await api.post<{ text: string }>(`${CL}/${c.id}/links`, { ...extra, ...link }); setLink({ url: '', bezeichnung: '' }); return r; })}>Link hinzufügen</Button>
+            </div>
+            <Text className="portal-muted portal-small">
+              Dokumente werden in Paperless abgelegt – das Portal speichert nur die Verknüpfung. Wird aus dem Punkt eine Aufgabe, gehen Dokumente und Links mit.
+            </Text>
+          </>
+        )}
+      </div>
+    </AnlageZiel>
+  );
+}
+
+function AnlagenListe({ anlagen, pflege, busy, onLoeschen }: { anlagen: Anlage[]; pflege: boolean; busy?: boolean; onLoeschen?: (a: Anlage) => void }) {
+  return (
+    <ul className="portal-cl__anlagen">
+      {anlagen.map((a) => (
+        <li key={a.id}>
+          <Icon name={a.url ? 'chain-link' : 'document'} />
+          <Link href={`/api${CL}/anlagen/${a.id}`} target="_blank" rel="noreferrer">{a.dateiname}</Link>
+          <AblageSymbol a={a} />
+          <span className="portal-muted portal-small">{a.url ? 'Link' : groesse(a.groesse)}{a.erstellt_von ? ` · ${a.erstellt_von}` : ''}</span>
+          {pflege && onLoeschen && <Button design="Transparent" icon="delete" tooltip="Verknüpfung entfernen (ein Dokument bleibt in Paperless)" accessibleName={`${a.dateiname} entfernen`} disabled={busy}
+                                           onClick={() => onLoeschen(a)} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function AnlagenDialog({ c, punkt, pflege, onClose, onGeaendert }: { c: Liste; punkt: Punkt | null; pflege: boolean; onClose: () => void; onGeaendert: () => Promise<unknown> | void }) {
+  return (
     <Dialog open headerText={punkt ? `Dokumente und Links – ${punkt.nr} ${punkt.titel}` : `Dokumente und Links – ${c.titel}`} onClose={onClose}
             footer={<FussLeiste endContent={<Button onClick={onClose}>Schließen</Button>} />}>
-      <AnlageZiel titel={punkt ? punkt.titel : c.titel} url={`${CL}/${c.id}/anlagen`} extra={extra} aus={!pflege} onFertig={onGeaendert}>
-        <div className="portal-cl__dialog">
-          {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
-          {anlagen.length === 0 ? <Text className="portal-muted">Noch kein Dokument und kein Link.</Text> : (
-            <ul className="portal-cl__anlagen">
-              {anlagen.map((a) => (
-                <li key={a.id}>
-                  <Icon name={a.url ? 'chain-link' : 'document'} />
-                  <Link href={`/api${CL}/anlagen/${a.id}`} target="_blank" rel="noreferrer">{a.dateiname}</Link>
-                  <AblageSymbol a={a} />
-                  <span className="portal-muted portal-small">{a.url ? 'Link' : groesse(a.groesse)}{a.erstellt_von ? ` · ${a.erstellt_von}` : ''}</span>
-                  {pflege && <Button design="Transparent" icon="delete" tooltip="Verknüpfung entfernen (ein Dokument bleibt in Paperless)" accessibleName={`${a.dateiname} entfernen`} disabled={busy}
-                                     onClick={() => tun(() => api.del<{ text: string }>(`${CL}/anlagen/${a.id}`))} />}
-                </li>
-              ))}
-            </ul>
-          )}
-          {pflege && (
-            <>
-              <div className="portal-row">
-                <Button icon="upload" disabled={busy} onClick={() => datei.current?.click()}>Dokument hochladen</Button>
-                <input ref={datei} type="file" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void hochladen(f); }} />
-                <Text className="portal-muted portal-small">oder Dateien hierher ziehen</Text>
-              </div>
-              <div className="portal-cl__zwei">
-                <label className="portal-cl__feld"><span>Link (Web-Adresse)</span>
-                  <Input value={link.url} placeholder="https://…" onInput={(e) => setLink({ ...link, url: e.target.value })} /></label>
-                <label className="portal-cl__feld"><span>Bezeichnung</span>
-                  <Input value={link.bezeichnung} maxlength={200} onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })} /></label>
-              </div>
-              <div className="portal-row">
-                <Button icon="add" disabled={busy || !link.url.trim()} onClick={() => tun(async () => { const r = await api.post<{ text: string }>(`${CL}/${c.id}/links`, { ...extra, ...link }); setLink({ url: '', bezeichnung: '' }); return r; })}>Link hinzufügen</Button>
-              </div>
-              <Text className="portal-muted portal-small">
-                Dokumente werden in Paperless abgelegt – das Portal speichert nur die Verknüpfung. Wird aus dem Punkt eine Aufgabe, gehen Dokumente und Links mit.
-              </Text>
-            </>
-          )}
-        </div>
-      </AnlageZiel>
+      <AnlagenInhalt c={c} punkt={punkt} pflege={pflege} onGeaendert={onGeaendert} />
     </Dialog>
+  );
+}
+
+/**
+ * Dritte Spalte der Checkliste (wie Anlagen bei Thema, Aufgabe und Tagesordnungspunkt): Dokumente und Links der Checkliste
+ * mit Hochladen, darunter die Dokumente an einzelnen Punkten – sofort sichtbar, ohne Dialog. Ein Punkt öffnet seinen Dialog.
+ */
+export function AnlagenSpalte({ c, pflege, onGeaendert, onPunkt }: { c: Liste; pflege: boolean; onGeaendert: () => Promise<unknown> | void; onPunkt: (id: number) => void }) {
+  const punkte = c.schritte.filter((s) => s.anlagen.length > 0);
+  return (
+    <>
+      <AnlagenInhalt c={c} punkt={null} pflege={pflege} onGeaendert={onGeaendert} />
+      {punkte.length > 0 && (
+        <div className="portal-cl__anlagen-punkte">
+          <span className="portal-cl__klein">An Punkten</span>
+          {punkte.map((s) => (
+            <div key={s.id}>
+              <Link onClick={() => onPunkt(s.id)} accessibleName={`Dokumente und Links zu ${s.titel}`}>{s.nr} {s.titel}</Link>
+              <AnlagenListe anlagen={s.anlagen} pflege={false} />
+            </div>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 

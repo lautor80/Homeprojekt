@@ -16,7 +16,7 @@ import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import '../gruppen/gruppen.css';
 import './checklisten.css';
-import { AnlagenDialog, AnlagenKnopf, AufgabeDialog, EinstellungenDialog, wiederholungText, type Anlage } from './ChecklistenZusatz';
+import { AnlagenDialog, AnlagenKnopf, AnlagenSpalte, AufgabeDialog, EinstellungenDialog, wiederholungText, type Anlage } from './ChecklistenZusatz';
 
 /**
  * Checklisten für Veranstaltungen: Kategorien, verantwortliche Person, Schritte mit Terminbezug. Eine Checkliste gilt für
@@ -474,7 +474,9 @@ export function Checklisten() {
   );
 
   const detail = d && c && (
-    <>
+    <div className="portal-cl__rahmen">
+    <div className="portal-cl__raster">
+      <div className="portal-cl__inhalt">
       <Section title="Checkliste" actions={pflege && <Button design="Transparent" icon="edit" onClick={() => kopfAendern(c)}>Ändern</Button>}>
         <div className="portal-cl__zwei">
           <div className="portal-cl__feld"><span>Kategorie</span><Text>{c.kategorie ?? '–'}</Text></div>
@@ -486,8 +488,6 @@ export function Checklisten() {
           <Icon name="history" />
           <Text>{wiederholungText(c)}</Text>
           {pflege && <Button design="Transparent" icon="edit" onClick={() => setEinstellungen(true)}>Wiederholung und Aufgaben</Button>}
-          <div style={{ flex: 1 }} />
-          <AnlagenKnopf anzahl={c.anlagen.length} pflege={pflege} titel={c.titel} text={`Dokumente und Links (${c.anlagen.length})`} onClick={() => setAnlagenZu(0)} />
         </div>
       </Section>
 
@@ -509,6 +509,15 @@ export function Checklisten() {
           )}
       </Section>
 
+      </div>
+
+      <aside className="portal-cl__anlagenspalte" aria-label="Dokumente und Links">
+        <Section title="Dokumente und Links" count={c.anlagen.length + c.schritte.reduce((n, x) => n + x.anlagen.length, 0)}>
+          <AnlagenSpalte c={c} pflege={pflege} onGeaendert={laden} onPunkt={(id) => setAnlagenZu(id)} />
+        </Section>
+      </aside>
+
+      <div className="portal-cl__schritte">
       <Section title={b ? `Schritte – ${b.titel}, ${dat(b.termin)}` : 'Schritte'} count={c.schritte.length} flush
                actions={<>
                  {b && pflege && <Button design="Transparent" icon="decline" onClick={() => setFrage({
@@ -570,7 +579,9 @@ export function Checklisten() {
             </div>
           )}
       </Section>
-    </>
+      </div>
+    </div>
+    </div>
   );
 
   const pdfUrl = (alle: boolean) => (c ? `${CL}/${c.id}/pdf${!alle && b ? `?bezug=${b.id}` : ''}` : null);
