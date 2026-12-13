@@ -168,5 +168,3 @@
 
 /* Telefon: Die umbrechende Filterleiste ist dort sehr hoch – haftend ließe sie der Tabelle darunter kaum Platz */
 @media (max-width: 700px) { .portal-az__leiste { position: static; } }
-/* Hauptzahler je Zeile („Rechnung an“): steht vor der Auswahl der Rechnung, bricht auf dem Telefon um */
-.portal-sr__zahler { grid-column: 1 / -1; order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }

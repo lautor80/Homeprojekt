@@ -685,6 +685,7 @@ test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Ma
     ['M:0000000725', 1, 0, 1],     // ohne ID-Nr. über den Namen
   ]);
   assert.match(r.body.treffer[0].zeile, /Anton Eins \(1× Einzel, 1× Doppel\)/);
+  assert.equal(r.body.produkt, '400', 'Produkt der Winterhallenrunde aus den Einstellungen (Vorgabe 400)');
   r = await call('POST', `${H}/sammel/spieltag`, { id: s.id });
   assert.equal(r.status, 400);
   assert.match(r.body.message ?? JSON.stringify(r.body), /Winterhallenrunde/);

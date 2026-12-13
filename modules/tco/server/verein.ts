@@ -49,6 +49,8 @@ export interface Verein {
   halle_versand_absender: string;
   /** Altersgrenze in Wochen: älteste Rechnung so alt → auch unter dem Mindestbetrag versenden (0 = aus) */
   halle_versand_wochen: number;
+  /** Produkt, das beim Übernehmen eines Spieltags der Winterhallenrunde vorbelegt wird (leer = keines) */
+  halle_spieltag_produkt: string;
   fi_bankkonten: string;
   fi_manuell_konten: string;
   fi_beleg_typen: string;

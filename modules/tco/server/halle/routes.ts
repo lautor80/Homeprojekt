@@ -241,7 +241,8 @@ export async function halleRoutes(app: FastifyInstance) {
   /** Spieler eines Spieltags mit ihren Einsätzen (Einzel und Doppel) als Gewicht für die Aufteilung */
   app.post('/halle/sammel/spieltag', { preHandler: requireAuth(P_HALLE.edit) }, async (req) => {
     const { id } = z.object({ id: z.coerce.number().int().positive('Bitte einen Spieltag wählen.') }).parse(req.body);
-    return spieltagPersonen(DB, id);
+    // Produkt der Winterhallenrunde aus den Einstellungen: der Dialog belegt es vor, solange noch keines gewählt ist
+    return { ...(await spieltagPersonen(DB, id)), produkt: (await vereinLesen()).halle_spieltag_produkt || null };
   });
 
   /** Sammelrechnung verworfen: neu abgelegten, nicht verknüpften Beleg wieder löschen */
