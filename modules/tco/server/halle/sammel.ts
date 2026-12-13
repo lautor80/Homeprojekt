@@ -16,7 +16,11 @@ import { vereinUndNummer } from '../sport/spielbericht-logik.js';
  * gegen Mitglieder und Kunden abgeglichen – die Entscheidung trifft der Benutzer.
  */
 
-export interface Kandidat { key: string; art: 'M' | 'K'; name: string; kunde: string; adrnr: string; info: string; vorname: string; nachname: string }
+export interface Kandidat {
+  key: string; art: 'M' | 'K'; name: string; kunde: string; adrnr: string; info: string; vorname: string; nachname: string;
+  /** abweichender Zahler laut Mitgliederstamm (Schlüssel M:…) – Vorgabe für „Rechnung an“; fehlt, wenn die Person selbst zahlt */
+  zahler?: string | null; zahlerName?: string | null;
+}
 
 const norm = (s: string) => s.toLowerCase()
   .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
@@ -38,8 +42,11 @@ const gleich = (a: string, b: string) => a === b || (a.length >= 5 && b.length >
 
 /** Mitglieder (ohne lange Ausgetretene) und Kunden ohne Mitgliedschaft */
 export async function kandidaten(db: Db): Promise<Kandidat[]> {
-  const m = await db`select adrnr, vorname, nachname, ort, austritt::text as austritt from tco.mitglieder
-                      where austritt is null or austritt >= current_date - interval '2 years' order by nachname, vorname`;
+  // abweichender Zahler (adrnrkih) wie bei der Platzbuchung (platz/logik.ts zahlerVon): an ihn geht die Rechnung
+  const m = await db`select m.adrnr, m.vorname, m.nachname, m.ort, m.austritt::text as austritt, z.adrnr as z_adrnr, z.vorname as z_vorname, z.nachname as z_nachname
+                       from tco.mitglieder m
+                       left join tco.mitglieder z on z.adrnr = case when coalesce(trim(m.adrnrkih), '') ~ '^0*$' then null else trim(m.adrnrkih) end and z.adrnr <> m.adrnr
+                      where m.austritt is null or m.austritt >= current_date - interval '2 years' order by m.nachname, m.vorname`;
   const k = await db`select distinct on (zuid) zuid, vorname, nachname, wohnort, email from tco.kunden
                       where zuid not in (select zuid from tco.mitgliedera where zuid is not null) and coalesce(status, '') not in ('deleted')
                       order by zuid, zalias`;
@@ -49,6 +56,7 @@ export async function kandidaten(db: Db): Promise<Kandidat[]> {
       key: `M:${x.adrnr}`, art: 'M' as const, adrnr: x.adrnr, name: name(x.vorname, x.nachname), kunde: name(x.vorname, x.nachname).toUpperCase(),
       vorname: x.vorname ?? '', nachname: x.nachname ?? '',
       info: `Mitglied${x.ort ? ` · ${x.ort}` : ''}${x.austritt ? ' · ausgetreten' : ''}`,
+      zahler: x.z_adrnr ? `M:${x.z_adrnr}` : null, zahlerName: x.z_adrnr ? name(x.z_vorname, x.z_nachname) : null,
     })),
     ...k.filter((x) => name(x.vorname, x.nachname)).map((x) => ({
       key: `K:${x.zuid}`, art: 'K' as const, adrnr: adrnrAusZuid(x.zuid), name: name(x.vorname, x.nachname), kunde: name(x.vorname, x.nachname).toUpperCase(),
@@ -323,7 +331,8 @@ export async function rechnungenZuPersonen(db: Db, keys: string[]): Promise<Reco
  * `preis` je Empfänger überschreibt den Einzelpreis (Splitbuchung: Gesamtbetrag auf Personen verteilt).
  */
 export async function sammelRechnungen(tx: Db, d: {
-  empfaenger: (Empfaenger & { rgnr?: string | null; preis?: number | null })[];
+  /** zahler: Hauptzahler (Schlüssel M:/K:) – die Position kommt mit „für <Person>“ auf dessen Rechnung; rgnr meint dann dessen Rechnung */
+  empfaenger: (Empfaenger & { rgnr?: string | null; preis?: number | null; zahler?: string | null })[];
   position: { prod_key: string; beschreibung?: string | null; menge: number; preis?: number | null }; anhaengen: boolean;
   belegDocId?: number | null;
   /** Personen aus diesem Spielbericht übernommen: Spieltag als verrechnet kennzeichnen (wird nicht erneut angeboten) */
@@ -331,34 +340,45 @@ export async function sammelRechnungen(tx: Db, d: {
   benutzer?: string;
 }) {
   if (!d.empfaenger.length) throw new BusinessError('Bitte mindestens eine Person auswählen.');
-  const ergebnis: { name: string; rgnr: string; neu: boolean; kundeNeu: boolean; betrag: number }[] = [];
+  const ergebnis: { name: string; rgnr: string; neu: boolean; kundeNeu: boolean; betrag: number; zahler?: string }[] = [];
   const doppelt = new Set<string>();
+  /** in diesem Lauf verwendete Rechnung je Rechnungsempfänger – Kinder desselben Hauptzahlers kommen auf EINE Rechnung */
+  const jeEmpfaenger = new Map<string, string>();
   for (const e of d.empfaenger) {
     const k = e.key ? await kandidatLesen(tx, e.key) : e.neu ? await kundeAnlegen(tx, e.neu) : null;
     if (!k) continue;
     if (doppelt.has(k.adrnr)) continue;
     doppelt.add(k.adrnr);
+    // Rechnungsempfänger: die Person selbst oder ihr Hauptzahler
+    const z = e.zahler && e.zahler !== k.key ? await kandidatLesen(tx, e.zahler) : null;
+    const an = z ?? k;
     let rgnr: string | null = null;
     if (e.rgnr && e.rgnr !== 'NEU') {
-      // gewählte Rechnung muss zur Person gehören und noch Positionen aufnehmen
-      const [r] = await tx`select rgnr_txt from tco.rgkopf where rgnr_txt = ${e.rgnr} and (adrnr = ${k.adrnr} or (adrnr is null and upper(trim(kunde)) = ${k.kunde}))`;
-      if (!r) throw new BusinessError(`Rechnung ${e.rgnr} gehört nicht zu ${k.name}.`);
-      if (!rgAenderbar(await kopfLesen(tx, e.rgnr))) throw new BusinessError(`Rechnung ${e.rgnr} (${k.name}) nimmt keine Positionen mehr auf.`);
+      // gewählte Rechnung muss zum Rechnungsempfänger gehören und noch Positionen aufnehmen
+      const [r] = await tx`select rgnr_txt from tco.rgkopf where rgnr_txt = ${e.rgnr} and (adrnr = ${an.adrnr} or (adrnr is null and upper(trim(kunde)) = ${an.kunde}))`;
+      if (!r) throw new BusinessError(`Rechnung ${e.rgnr} gehört nicht zu ${an.name}.`);
+      if (!rgAenderbar(await kopfLesen(tx, e.rgnr))) throw new BusinessError(`Rechnung ${e.rgnr} (${an.name}) nimmt keine Positionen mehr auf.`);
       rgnr = e.rgnr;
-      await tx`update tco.rgkopf set adrnr = ${k.adrnr} where rgnr_txt = ${rgnr} and adrnr is null`;
+      await tx`update tco.rgkopf set adrnr = ${an.adrnr} where rgnr_txt = ${rgnr} and adrnr is null`;
+    } else if (jeEmpfaenger.has(an.adrnr)) {
+      // der Rechnungsempfänger hat in diesem Lauf schon eine Rechnung (eigene Position oder die eines Kindes): dieselbe verwenden
+      rgnr = jeEmpfaenger.get(an.adrnr)!;
     } else if (!e.rgnr && d.anhaengen) {
-      const [r] = await tx`select rgnr_txt from tco.rgkopf where adrnr = ${k.adrnr} and status = '1' order by rgnr_txt desc limit 1`;
+      const [r] = await tx`select rgnr_txt from tco.rgkopf where adrnr = ${an.adrnr} and status = '1' order by rgnr_txt desc limit 1`;
       if (r && rgAenderbar(await kopfLesen(tx, r.rgnr_txt))) rgnr = r.rgnr_txt;
     }
     const neu = !rgnr;
     if (!rgnr) {
-      rgnr = await rechnungAnlegen(tx, k.kunde);
-      await tx`update tco.rgkopf set adrnr = ${k.adrnr} where rgnr_txt = ${rgnr}`;
+      rgnr = await rechnungAnlegen(tx, an.kunde);
+      await tx`update tco.rgkopf set adrnr = ${an.adrnr} where rgnr_txt = ${rgnr}`;
     }
+    jeEmpfaenger.set(an.adrnr, rgnr);
     const preisJe = e.preis ?? null;
     const p = await manuellePosition(tx, rgnr, preisJe !== null ? { ...d.position, preis: preisJe } : d.position, { preisVorgabe: preisJe !== null });
+    // auf der Rechnung des Hauptzahlers steht, für wen die Position ist (wie „für <Spieler>“ bei der Platzbuchung)
+    if (z) await tx`update tco.rgpos set description = left(${`für ${k.name} – `} || coalesce(description, ''), 80) where rgnr_txt = ${rgnr} and rgpos = ${p.rgpos}`;
     if (d.belegDocId) await tx`update tco.rgpos set beleg_doc_id = ${d.belegDocId} where rgnr_txt = ${rgnr} and rgpos = ${p.rgpos}`;
-    ergebnis.push({ name: k.name, rgnr, neu, kundeNeu: !e.key, betrag: p.betrag });
+    ergebnis.push({ name: k.name, rgnr, neu, kundeNeu: !e.key, betrag: p.betrag, ...(z ? { zahler: z.name } : {}) });
   }
   if (d.spieltagId && ergebnis.length) {
     const [ok] = await tx`update tco.sb_spieltage set verrechnet_am = now(), verrechnet_von = ${d.benutzer ?? null}

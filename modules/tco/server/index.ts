@@ -117,6 +117,7 @@ const vereinSchema = z.object({
   halle_versand_pruefen: z.boolean().optional(),
   halle_versand_absender: z.string().trim().max(200).optional(),
   halle_versand_wochen: z.coerce.number().int('Bitte ganze Wochen angeben').min(0).max(104).optional(),
+  halle_spieltag_produkt: z.string().trim().max(20).optional(),
   // Förderanträge (Projekte → Förderung)
   telefon: z.string().max(60).nullish(), vereinszweck: z.string().max(300).nullish(), gruendungsjahr: z.string().max(20).nullish(),
   vereinsregister: z.string().max(200).nullish(), sportanlage: z.string().max(4000).nullish(),
@@ -148,7 +149,8 @@ async function routes(app: FastifyInstance) {
              halle_versand_mindestbetrag = ${d.halle_versand_mindestbetrag ?? alt.halle_versand_mindestbetrag},
              halle_versand_pruefen = ${d.halle_versand_pruefen ?? alt.halle_versand_pruefen},
              halle_versand_absender = ${d.halle_versand_absender ?? alt.halle_versand_absender},
-             halle_versand_wochen = ${d.halle_versand_wochen ?? alt.halle_versand_wochen}, mg_ansprechpartner = ${d.mg_ansprechpartner ?? alt.mg_ansprechpartner ?? ''},
+             halle_versand_wochen = ${d.halle_versand_wochen ?? alt.halle_versand_wochen},
+             halle_spieltag_produkt = ${d.halle_spieltag_produkt ?? alt.halle_spieltag_produkt}, mg_ansprechpartner = ${d.mg_ansprechpartner ?? alt.mg_ansprechpartner ?? ''},
              telefon = ${d.telefon === undefined ? fa.telefon : d.telefon || null}, vereinszweck = ${d.vereinszweck === undefined ? fa.vereinszweck : d.vereinszweck || null},
              gruendungsjahr = ${d.gruendungsjahr === undefined ? fa.gruendungsjahr : d.gruendungsjahr || null},
              vereinsregister = ${d.vereinsregister === undefined ? fa.vereinsregister : d.vereinsregister || null},

@@ -132,6 +132,7 @@ function VereinFormular({ teile }: { teile: Teil[] }) {
           <TextField label="EP3-Namen ohne Abrechnung (durch Komma getrennt)" value={t('halle_ausschluss')} onChange={s('halle_ausschluss')} readonly={ro} />
           <TextField label="Zahlungsziel Hallenrechnung (Tage)" type="Number" value={String(v.zahlungsziel_tage ?? 8)} onChange={s('zahlungsziel_tage')} readonly={ro} />
           <TextField label="Plätze mit Abo-Abrechnung auch im Sommer 01.05.–30.09. (EP3-Platzname oder -Nummer, durch Komma)" value={t('halle_plaetze')} onChange={s('halle_plaetze')} readonly={ro} placeholder="Halle" />
+          <TextField label="Produkt für Spieltage der Winterhallenrunde (Schlüssel, vorbelegt bei „Aus Spielbericht“; leer = keines)" value={t('halle_spieltag_produkt')} onChange={s('halle_spieltag_produkt')} readonly={ro} placeholder="400" />
         </FormGrid>
       </Panel>
 

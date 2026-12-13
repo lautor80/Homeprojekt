@@ -14,13 +14,15 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { dateiLesen } from '@core/datei';
 
 /**
- * Rechnungen ohne Hallenbuchung (z. B. „Teilnahme Winterhallenrunde“): eine Position, je Person eine Rechnung.
+ * Rechnungen ohne Hallenbuchung (z. B. „Teilnahme Winterhallenrunde“): eine Position, je Person eine Rechnung – oder auf der
+ * Rechnung ihres Hauptzahlers: ein weiterer Eintrag in der Auswahl der Zuordnung („… – Rechnung an <Zahler>“), vorbelegt mit dem
+ * abweichenden Zahler des Mitgliederstamms; „Rechnung an anderen Zahler …“ öffnet die Suche in derselben Zeile.
  * Personen einzeln suchen, als Namensliste einfügen oder per Bild aus der Zwischenablage (Texterkennung über Paperless).
  * Jede erkannte Zeile wird zur Entscheidung vorgelegt: Mitglied/Kunde aus den Vorschlägen, neuer Kunde oder auslassen.
  * „Aus Spielbericht“: Spieler eines Spieltags der Winterhallenrunde (TC Oberthal bzw. SG) übernehmen; der Gesamtbetrag
  * wird anteilig ihrer Einsätze (Einzel und Doppel) verteilt; der Spieltag gilt danach als verrechnet und wird nicht erneut angeboten.
  */
-interface Kandidat { key: string; art: 'M' | 'K'; name: string; info: string }
+interface Kandidat { key: string; art: 'M' | 'K'; name: string; info: string; zahler?: string | null; zahlerName?: string | null }
 interface Treffer { zeile: string; vorschlaege: (Kandidat & { punkte: number })[]; vorname: string; nachname: string; gewicht?: number }
 /** Spieltag der Winterhallenrunde mit Spielbericht (eigene Mannschaft bzw. SG) */
 interface Spieltag { id: number; datum: string; uhrzeit: string | null; liga: string; heim: string; gast: string; status: string; mannschaft: string; eigene: string[]; spieler: number; einzel: number; doppel: number }
@@ -37,7 +39,15 @@ interface Zeile {
   id: string; zeile: string; wahl: string; vorschlaege: Treffer['vorschlaege']; vorname: string; nachname: string; email: string; rgnr: string | null; betrag: string;
   /** Anteil an der Splitbuchung (Einsätze aus dem Spielbericht; sonst 1) und Herkunft SB = aus Spielbericht */
   gewicht: number; quelle?: 'SB';
+  /**
+   * Hauptzahler (Schlüssel M:/K:): Die Position kommt auf dessen Rechnung. undefined = noch nicht vorbelegt (dann gilt der
+   * abweichende Zahler des Mitgliederstamms), null = die Person zahlt selbst.
+   */
+  zahler?: string | null;
+  /** „Rechnung an anderen Zahler …“ gewählt: Suche nach dem Zahler in der Zeile anzeigen */
+  zahlerSuche?: boolean;
 }
+
 /** bestehende Rechnung einer Person */
 interface PersonRechnung { rgnr: string; status: string; betrag: number; angelegt_am: string | null; versendet: string | null; aenderbar: boolean }
 const zahl = (v: string) => zahlLesen(v) ?? 0;
@@ -82,8 +92,12 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
       .then((r) => setProdukte([...r.produkte, ...(r.sonstige ?? [])].filter((p) => p.valid_from <= h && p.valid_to >= h))).catch(fehlerMelden('Produkte'));
   }, [open]);
 
+  /** Hauptzahler der Zeile: gewählt, sonst der abweichende Zahler laut Mitgliederstamm */
+  const zahlerVon = (z: Zeile): string | null => (z.wahl === 'NEU' || z.wahl === 'AUS' ? null : z.zahler !== undefined ? z.zahler : kand.find((k) => k.key === z.wahl)?.zahler ?? null);
+  /** Rechnungsempfänger der Zeile: der Hauptzahler, sonst die Person selbst */
+  const ziel = (z: Zeile): string => zahlerVon(z) ?? z.wahl;
   // nach Auswahl der Person: bestehende Rechnungen laden und – falls änderbar – als Ziel vorschlagen
-  const offeneKeys = zeilen.map((z) => z.wahl).filter((k) => /^[MK]:/.test(k) && !(k in rgs));
+  const offeneKeys = zeilen.map(ziel).filter((k) => /^[MK]:/.test(k) && !(k in rgs));
   useEffect(() => {
     if (!open || !offeneKeys.length) return;
     api.post<Record<string, PersonRechnung[]>>(`${H}/sammel/rechnungen`, { keys: [...new Set(offeneKeys)] })
@@ -91,10 +105,10 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
       .catch(() => setRgs((alt) => ({ ...alt, ...Object.fromEntries(offeneKeys.map((k) => [k, []])) })));
   }, [open, offeneKeys.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (zeilen.some((z) => z.rgnr === null && z.wahl in rgs)) {
-      setZeilen((l) => l.map((z) => (z.rgnr === null && z.wahl in rgs ? { ...z, rgnr: rgs[z.wahl].find((x) => x.aenderbar)?.rgnr ?? 'NEU' } : z)));
+    if (zeilen.some((z) => z.rgnr === null && ziel(z) in rgs)) {
+      setZeilen((l) => l.map((z) => (z.rgnr === null && ziel(z) in rgs ? { ...z, rgnr: rgs[ziel(z)].find((x) => x.aenderbar)?.rgnr ?? 'NEU' } : z)));
     }
-  }, [rgs, zeilen]);
+  }, [rgs, zeilen]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return null;
 
   /** eigener, nicht verwendeter Beleg wird beim Verwerfen bzw. Ersetzen in Paperless wieder gelöscht */
@@ -109,6 +123,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   const einzel = preisFrei ? (zahlLesen(pos.preis) ?? 0) : produkt?.preis ?? 0;
   const menge = (zahlLesen(pos.menge) || 0);
   const aktiv = zeilen.filter((z) => z.wahl !== 'AUS');
+  const zahlerFehlt = aktiv.some((z) => z.zahlerSuche && !zahlerVon(z));
   const fehlerNeu = aktiv.some((z) => z.wahl === 'NEU' && !z.nachname.trim());
   // Beträge je Person: fester Preis × Menge oder Anteil am Gesamtbetrag; manuell geänderte Beträge zählen vorab
   const manuell = (z: Zeile) => z.betrag.trim() !== '' && Number.isFinite(zahl(z.betrag));
@@ -131,6 +146,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   const preisFehlt = preisFrei && modus === 'JE' && (!pos.preis.trim() || !Number.isFinite(einzel));
   const betragFalsch = aktiv.some((z) => z.betrag.trim() !== '' && !manuell(z));
   const pruefung = aktiv.some((z) => z.rgnr === null && z.wahl !== 'NEU');
+  const ueberZahler = aktiv.filter((z) => zahlerVon(z)).length;
   /** Gründe, warum (noch) nicht gesichert werden kann – stehen sichtbar über der Fußzeile (#29) */
   const sperren = [
     !aktiv.length && 'Unter „2 · Personen“ ist noch keine Person ausgewählt.',
@@ -139,6 +155,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
     !!pos.prod_key && modus === 'JE' && !(menge > 0) && 'Die Menge muss größer als null sein.',
     preisFehlt && 'Unter „1 · Rechnungsposition“ fehlt der Preis.',
     fehlerNeu && 'Bei einem neuen Kunden fehlt der Nachname.',
+    zahlerFehlt && 'Bei „Rechnung an anderen Zahler“ fehlt der Zahler.',
     betragFalsch && 'Ein Betrag je Person ist keine Zahl.',
     splitFehler,
     pruefung && 'Die Rechnungen der Personen werden noch geprüft …',
@@ -180,7 +197,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   });
   /** Spieler des Spieltags übernehmen (ersetzt zuvor übernommene) und Kosten anteilig der Einsätze aufteilen */
   const spieltagLaden = () => lauf('spieltag', async () => {
-    const r = await api.post<{ ausgelassen?: string[]; titel: string; datum: string; positionstext: string; treffer: (Treffer & { gewicht: number })[] }>(`${H}/sammel/spieltag`, { id: spieltagId });
+    const r = await api.post<{ ausgelassen?: string[]; titel: string; datum: string; positionstext: string; produkt?: string | null; treffer: (Treffer & { gewicht: number })[] }>(`${H}/sammel/spieltag`, { id: spieltagId });
     setSbSpieltag(Number(spieltagId));
     setZeilen((alt) => {
       const rest = alt.filter((z) => z.quelle !== 'SB');
@@ -188,9 +205,12 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
       return [...rest, ...r.treffer.map((t) => ({ ...zeileAus(t), quelle: 'SB' as const })).map((z) => (da.has(z.wahl) ? { ...z, wahl: 'AUS' } : z))];
     });
     setModus('SPLIT');
-    if (!gesamt.trim() && Number.isFinite(einzel) && einzel > 0) setGesamt(komma(Math.round(einzel * (menge || 1) * 100) / 100));
+    // Winterhallenrunde: Produkt aus den Einstellungen (Vorgabe 400) vorbelegen, solange noch kein Produkt gewählt ist – sein Preis ist der Gesamtbetrag
+    const vorgabe = !pos.prod_key ? produkte.find((p) => p.prod_key === r.produkt) : undefined;
+    if (vorgabe) { if (!gesamt.trim() && vorgabe.preis) setGesamt(komma(vorgabe.preis)); }
+    else if (!gesamt.trim() && Number.isFinite(einzel) && einzel > 0) setGesamt(komma(Math.round(einzel * (menge || 1) * 100) / 100));
     // Winterhallenrunde: Text des Spielberichts als Positionstext übernehmen
-    setPos((p) => ({ ...p, beschreibung: r.positionstext }));
+    setPos((p) => ({ ...p, ...(vorgabe ? { prod_key: vorgabe.prod_key, preis: komma(vorgabe.preis) } : {}), beschreibung: r.positionstext }));
     const n = r.treffer.reduce((x, t) => x + t.gewicht, 0);
     const weg = r.ausgelassen?.length ? ` Nicht übernommen (Meldeliste des Gegners): ${r.ausgelassen.join(', ')}.` : '';
     setSbText(`${r.titel} am ${datumKurz(r.datum)}: ${r.treffer.length} Spieler, ${n} Einsätze (Einzel und Doppel) – Kosten werden anteilig verteilt.${weg}`);
@@ -199,7 +219,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
 
   return createPortal(
     <Dialog open headerText="Rechnungen ohne Hallenbuchung" onClose={schliessen} style={{ width: DIALOG_BREITE.XL }} resizable
-            footer={<FussLeiste startContent={<Text>{aktiv.length} Person(en) · {aktiv.filter((z) => z.rgnr && z.rgnr !== 'NEU' && z.wahl !== 'NEU').length} an bestehende Rechnung · zusammen {eur(summe)}</Text>}
+            footer={<FussLeiste startContent={<Text>{aktiv.length} Person(en) · {aktiv.filter((z) => z.rgnr && z.rgnr !== 'NEU' && z.wahl !== 'NEU').length} an bestehende Rechnung{ueberZahler ? ` · ${ueberZahler} über Hauptzahler` : ''} · zusammen {eur(summe)}</Text>}
                          endContent={<>
                            <Button design="Emphasized" icon="create" disabled={!!busy || !posOk || sperren.length > 0}
                                    tooltip={sperren.length ? sperren.join(' ') : 'Positionen auf neue bzw. die gewählten bestehenden Rechnungen buchen'}
@@ -212,12 +232,13 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
                                        empfaenger: aktiv.map((z) => ({
                                          ...(z.wahl === 'NEU' ? { neu: { vorname: z.vorname, nachname: z.nachname, email: z.email || null } } : { key: z.wahl }),
                                          rgnr: z.wahl === 'NEU' ? 'NEU' : z.rgnr ?? 'NEU',
+                                         zahler: zahlerVon(z),
                                          // Splitbuchung bzw. abweichender Betrag: Preis je Person (Menge 1 bzw. Betrag ÷ Menge)
                                          preis: modus === 'SPLIT' ? anteile.get(z.id) : manuell(z) ? Math.round((zahl(z.betrag) / (menge || 1)) * 100) / 100 : undefined,
                                        })),
                                      });
                                      onDone(r.text);
-                                   })}>{aktiv.length} Rechnung(en) erzeugen</Button>
+                                   })}>{aktiv.length} Position(en) auf Rechnungen buchen</Button>
                            <Button onClick={schliessen}>Abbrechen</Button>
                          </>} />}>
       <div className="portal-sr" onPaste={einfuegen}>
@@ -309,6 +330,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
             <div className="portal-sr__liste">
               {zeilen.map((z) => {
                 const best = z.vorschlaege[0];
+                const hz = zahlerVon(z);
                 return (
                   <div key={z.id} className={`portal-sr__zeile${z.wahl === 'AUS' ? ' portal-sr__zeile--aus' : ''}`}>
                     <div className="portal-sr__quelle">
@@ -316,8 +338,22 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
                       {best ? <ObjectStatus state={best.punkte >= 90 ? 'Positive' : 'Critical'}>{best.punkte >= 90 ? 'eindeutig' : 'bitte prüfen'}</ObjectStatus>
                         : z.wahl !== 'NEU' || z.zeile !== 'Neuer Kunde' ? <ObjectStatus state="Negative">nicht gefunden</ObjectStatus> : null}
                     </div>
-                    <Select style={{ width: '100%' }} onChange={(e) => setze(z.id, { wahl: (e.detail.selectedOption as HTMLElement).dataset.k!, rgnr: null })}>
-                      {z.vorschlaege.map((v) => <Option key={v.key} data-k={v.key} selected={z.wahl === v.key}>{v.name} – {v.info}</Option>)}
+                    <Select style={{ width: '100%' }} accessibleName="Zuordnung" onChange={(e) => {
+                      // Eintrag = Person [+ Zahler]: „|S“ die Person selbst, „|Z“ ihr Hauptzahler laut Mitgliederstamm, „|A“ anderer Zahler (Suche)
+                      const [k, wer] = (e.detail.selectedOption as HTMLElement).dataset.k!.split('|');
+                      const stammZahler = kand.find((v) => v.key === k)?.zahler ?? null;
+                      setze(z.id, wer === 'A' ? { rgnr: null, zahlerSuche: true, zahler: hz && hz !== stammZahler ? hz : null }
+                        : { wahl: k, rgnr: null, zahlerSuche: false, zahler: wer === 'Z' ? undefined : wer === 'S' ? null : undefined });
+                    }}>
+                      {z.vorschlaege.flatMap((v) => {
+                        const meine = z.wahl === v.key;
+                        const st = kand.find((k) => k.key === v.key);
+                        return [
+                          <Option key={v.key} data-k={`${v.key}|S`} selected={meine && !hz && !z.zahlerSuche}>{v.name} – {v.info}</Option>,
+                          ...(st?.zahler ? [<Option key={`${v.key}|Z`} data-k={`${v.key}|Z`} selected={meine && hz === st.zahler && !z.zahlerSuche}>{v.name} – Rechnung an {st.zahlerName} (Hauptzahler)</Option>] : []),
+                          ...(meine ? [<Option key={`${v.key}|A`} data-k={`${v.key}|A`} selected={!!z.zahlerSuche}>{v.name} – Rechnung an anderen Zahler …</Option>] : []),
+                        ];
+                      })}
                       <Option data-k="NEU" selected={z.wahl === 'NEU'}>Neuen Kunden anlegen</Option>
                       <Option data-k="AUS" selected={z.wahl === 'AUS'}>Auslassen</Option>
                     </Select>
@@ -327,17 +363,23 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
                         <Input value={z.nachname} placeholder="Nachname *" valueState={z.nachname.trim() ? 'None' : 'Negative'} onInput={(e) => setze(z.id, { nachname: e.target.value })} />
                         <Input value={z.email} placeholder="E-Mail" onInput={(e) => setze(z.id, { email: e.target.value })} />
                       </div>
+                    ) : z.zahlerSuche ? (
+                      <AuswahlBox eintraege={kand.filter((k) => k.key !== z.wahl).map((k) => ({ key: k.key, text: k.name, zusatz: k.info }))} wert={hz ?? ''}
+                                  placeholder="Zahler suchen (Mitglied oder Kunde) …" style={{ width: '100%' }}
+                                  onWaehle={(k) => setze(z.id, { zahler: k || null, rgnr: null })} />
                     ) : <span />}
                     <Button icon="delete" design="Transparent" tooltip="Zeile entfernen" onClick={() => setZeilen((l) => l.filter((x) => x.id !== z.id))} />
                     {z.wahl !== 'AUS' && (() => {
-                      const liste = rgs[z.wahl] ?? [];
+                      const an = ziel(z);
+                      const stamm = kand.find((k) => k.key === z.wahl);
+                      const liste = rgs[an] ?? [];
                       const offen = liste.filter((x) => x.aenderbar);
                       const gesperrt = liste.filter((x) => !x.aenderbar);
                       return (
                         <div className="portal-sr__ziel">
                           {z.wahl === 'NEU'
                             ? <Text className="portal-muted portal-small">Neuer Kunde → neue Rechnung</Text>
-                            : !(z.wahl in rgs) ? <BusyIndicator active size="S" text="Rechnungen werden geprüft …" />
+                            : !(an in rgs) ? <BusyIndicator active size="S" text="Rechnungen werden geprüft …" />
                               : (
                                 <Select style={{ width: '100%' }} onChange={(e) => setze(z.id, { rgnr: (e.detail.selectedOption as HTMLElement).dataset.r! })}
                                         accessibleName="Rechnung für diese Position">
@@ -347,8 +389,9 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
                               )}
                           <Input value={z.betrag} placeholder={eur(anteile.get(z.id) ?? 0)} style={{ width: '100%' }} accessibleName="Betrag dieser Person"
                                  onInput={(e) => setze(z.id, { betrag: e.target.value })} valueState={z.betrag && !manuell(z) ? 'Negative' : 'None'} />
-                          {z.wahl in rgs && (
+                          {an in rgs && (
                             <span className="portal-muted portal-small portal-sr__ziel-info">
+                              {hz ? `Rechnung an ${kand.find((k) => k.key === hz)?.name ?? 'den Hauptzahler'}, Position „für ${stamm?.name ?? z.zeile} – …“ · ` : ''}
                               {offen.length ? `${offen.length} offene Rechnung(en) – Position kann angehängt werden` : 'keine offene Rechnung'}
                               {gesperrt.length ? ` · ${gesperrt.map((x) => rgText(x)).join(', ')} bereits versendet` : ''}
                             </span>
@@ -362,7 +405,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
             </div>
             <FlexBox wrap="Wrap" alignItems="Center" style={{ gap: '0.5rem' }}>
               <Text className="portal-small">Alle Zeilen:</Text>
-              <Button design="Transparent" onClick={() => setZeilen((l) => l.map((z) => ({ ...z, rgnr: z.wahl in rgs ? rgs[z.wahl].find((x) => x.aenderbar)?.rgnr ?? 'NEU' : z.rgnr })))}>an offene Rechnung anhängen</Button>
+              <Button design="Transparent" onClick={() => setZeilen((l) => l.map((z) => ({ ...z, rgnr: ziel(z) in rgs ? rgs[ziel(z)].find((x) => x.aenderbar)?.rgnr ?? 'NEU' : z.rgnr })))}>an offene Rechnung anhängen</Button>
               <Button design="Transparent" onClick={() => setZeilen((l) => l.map((z) => ({ ...z, rgnr: 'NEU' })))}>neue Rechnungen</Button>
               <Button design="Transparent" disabled={!zeilen.some((z) => z.betrag)} onClick={() => setZeilen((l) => l.map((z) => ({ ...z, betrag: '' })))}>Beträge zurücksetzen</Button>
             </FlexBox>

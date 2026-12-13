@@ -685,6 +685,7 @@ test('Rechnung ohne Hallenbuchung aus Spielbericht: Winterhallenrunde, eigene Ma
     ['M:0000000725', 1, 0, 1],     // ohne ID-Nr. über den Namen
   ]);
   assert.match(r.body.treffer[0].zeile, /Anton Eins \(1× Einzel, 1× Doppel\)/);
+  assert.equal(r.body.produkt, '400', 'Produkt der Winterhallenrunde aus den Einstellungen (Vorgabe 400)');
   r = await call('POST', `${H}/sammel/spieltag`, { id: s.id });
   assert.equal(r.status, 400);
   assert.match(r.body.message ?? JSON.stringify(r.body), /Winterhallenrunde/);
@@ -1190,4 +1191,59 @@ test('Job „Sammelversand per E-Mail“ (Issue 680): Mindestbetrag je Empfänge
   assert.match(text, /^1 Rechnung an 1 Empfänger versendet$/, protokoll());
   assert.equal(mock.mails.at(-1).an, 'nora@example.org');
   assert.equal(await status('2026_964'), '3');
+});
+
+test('Rechnungen ohne Hallenbuchung: Hauptzahler – Positionen der Kinder auf der Rechnung des Zahlers, Vorgabe aus dem Mitgliederstamm', async () => {
+  // Vater mit zwei Söhnen: Lennart hat den Vater als abweichenden Zahler im Stamm, Jonas nicht (Hauptzahler nur für diese Abrechnung)
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, strasse, plz, ort, email, adrnrkih) values
+            ('0000000971', 'Bernd', 'Zahlmann', '2020-01-01', 'Hauptstr. 1', '66649', 'Oberthal', 'bernd@example.org', null),
+            ('0000000972', 'Lennart', 'Zahlmann', '2020-01-01', 'Hauptstr. 1', '66649', 'Oberthal', null, '0000000971'),
+            ('0000000973', 'Jonas', 'Zahlmann', '2020-01-01', 'Hauptstr. 1', '66649', 'Oberthal', null, null)`;
+  // Kandidaten: der abweichende Zahler steht als Vorgabe dabei
+  let r = await call('GET', `${H}/sammel/kandidaten`);
+  const kd = (adrnr: string) => r.body.find((x: any) => x.key === `M:${adrnr}`);
+  assert.deepEqual([kd('0000000972').zahler, kd('0000000972').zahlerName], ['M:0000000971', 'Bernd Zahlmann']);
+  assert.deepEqual([kd('0000000973').zahler, kd('0000000971').zahler], [null, null]);
+
+  // beide Söhne über den Vater, der Vater selbst mit eigener Position: EINE neue Rechnung auf den Vater mit drei Positionen
+  r = await call('POST', `${H}/sammel`, {
+    position: { prod_key: '093', beschreibung: 'Spielbericht 05.12.2026 TC Oberthal 1 - TV Scheidt 1', menge: '1', preis: '10' }, anhaengen: false,
+    empfaenger: [
+      { key: 'M:0000000972', rgnr: 'NEU', zahler: 'M:0000000971', preis: 12 },
+      { key: 'M:0000000971', rgnr: 'NEU', preis: 20 },
+      { key: 'M:0000000973', rgnr: 'NEU', zahler: 'M:0000000971', preis: 8 },
+    ],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const rgnr = r.body.rechnungen[0].rgnr;
+  assert.deepEqual(r.body.rechnungen.map((x: any) => [x.name, x.rgnr, x.zahler ?? null]),
+    [['Lennart Zahlmann', rgnr, 'Bernd Zahlmann'], ['Bernd Zahlmann', rgnr, null], ['Jonas Zahlmann', rgnr, 'Bernd Zahlmann']]);
+  assert.match(r.body.text, /^3 Person\(en\): 1 neue Rechnung\(en\), 2× an bestehende Rechnung angehängt, 2× über den Hauptzahler – zusammen 40,00 €/);
+  const [kopf] = await sql`select kunde, adrnr, betrag::float8 as betrag from tco.rgkopf where rgnr_txt = ${rgnr}`;
+  assert.deepEqual([kopf.kunde, kopf.adrnr, kopf.betrag], ['BERND ZAHLMANN', '0000000971', 40]);
+  const pos = await sql`select description, preis::float8 as preis from tco.rgpos where rgnr_txt = ${rgnr} order by rgpos`;
+  assert.deepEqual(pos.map((p) => [p.description, p.preis]), [
+    ['für Lennart Zahlmann – Spielbericht 05.12.2026 TC Oberthal 1 - TV Scheidt 1', 12],
+    ['Spielbericht 05.12.2026 TC Oberthal 1 - TV Scheidt 1', 20],
+    ['für Jonas Zahlmann – Spielbericht 05.12.2026 TC Oberthal 1 - TV Scheidt 1', 8],
+  ]);
+  assert.ok(pos.every((p) => p.description.length <= 80));
+  // die Söhne haben keine eigene Rechnung bekommen
+  assert.equal((await sql`select 1 from tco.rgkopf where adrnr in ('0000000972', '0000000973')`).length, 0);
+
+  // gewählte Rechnung muss dem Hauptzahler gehören; an seine offene Rechnung lässt sich anhängen
+  const fremd = (await sql`select rgnr_txt from tco.rgkopf where adrnr is distinct from '0000000971' and status = '1' limit 1`)[0]?.rgnr_txt
+    ?? (await call('POST', `${H}/sammel`, { position: { prod_key: '093', beschreibung: 'Fremd', menge: '1', preis: '1' }, anhaengen: false, empfaenger: [{ key: 'M:0000000973', rgnr: 'NEU' }] })).body.rechnungen[0].rgnr;
+  r = await call('POST', `${H}/sammel`, { position: { prod_key: '093', beschreibung: 'Nachtrag', menge: '1', preis: '5' }, anhaengen: false, empfaenger: [{ key: 'M:0000000972', rgnr: fremd, zahler: 'M:0000000971' }] });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /gehört nicht zu Bernd Zahlmann/);
+  r = await call('POST', `${H}/sammel`, { position: { prod_key: '093', beschreibung: 'Nachtrag', menge: '1', preis: '5' }, anhaengen: false, empfaenger: [{ key: 'M:0000000972', rgnr, zahler: 'M:0000000971' }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.rechnungen[0].rgnr, r.body.rechnungen[0].neu], [rgnr, false]);
+  assert.equal((await sql`select betrag::float8 as betrag from tco.rgkopf where rgnr_txt = ${rgnr}`)[0].betrag, 45);
+  // Zahler = die Person selbst zählt nicht als Hauptzahler; ohne Angabe bleibt alles wie bisher (eigene Rechnung)
+  r = await call('POST', `${H}/sammel`, { position: { prod_key: '093', beschreibung: 'Selbst', menge: '1', preis: '3' }, anhaengen: false, empfaenger: [{ key: 'M:0000000972', rgnr: 'NEU', zahler: 'M:0000000972' }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.rechnungen[0].zahler, undefined);
+  assert.equal((await sql`select adrnr from tco.rgkopf where rgnr_txt = ${r.body.rechnungen[0].rgnr}`)[0].adrnr, '0000000972');
 });
