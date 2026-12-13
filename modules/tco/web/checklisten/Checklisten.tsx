@@ -16,7 +16,7 @@ import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import '../gruppen/gruppen.css';
 import './checklisten.css';
-import { AnlagenDialog, AnlagenKnopf, AufgabeDialog, EinstellungenDialog, wiederholungText, type Anlage } from './ChecklistenZusatz';
+import { AnlagenDialog, AnlagenKnopf, AnlagenSpalte, AufgabeDialog, EinstellungenDialog, wiederholungText, type Anlage } from './ChecklistenZusatz';
 
 /**
  * Checklisten für Veranstaltungen: Kategorien, verantwortliche Person, Schritte mit Terminbezug. Eine Checkliste gilt für
@@ -45,11 +45,11 @@ interface Checkliste {
   id: number; titel: string; beschreibung: string | null; kategorie_id: number | null; kategorie: string | null;
   verantwortlich: string | null; verantwortlich_id: string | null; geaendert_am: string; geaendert_von: string | null;
   /** Aufgaben automatisch so viele Tage vor der Fälligkeit anlegen (leer = nie); jährlicher Stichtag „MM-TT“ */
-  aufgaben_tage: number | null; jaehrlich: string | null; anlagen: Anlage[];
+  aufgaben_tage: number | null; jaehrlich: string | null; ressort_id: number | null; ressort: string | null; anlagen: Anlage[];
   schritte: Schritt[]; bezuege: Bezug[];
 }
 interface Event { id: number; titel: string; termin: string; ort: string | null; abgesagt: boolean }
-interface Daten { checklisten: Checkliste[]; kategorien: Kategorie[]; personen: { id: string; name: string }[]; events: Event[]; stand_text: Record<Stand, string>; import_spalten: string[]; max_stufen: number; pflege: boolean; /** darf Aufgaben anlegen (Vorstandssitzungen ansehen) */ aufgaben: boolean }
+interface Daten { checklisten: Checkliste[]; kategorien: Kategorie[]; personen: { id: string; name: string }[]; events: Event[]; stand_text: Record<Stand, string>; import_spalten: string[]; max_stufen: number; pflege: boolean; /** darf Aufgaben anlegen (Vorstandssitzungen ansehen) */ aufgaben: boolean; /** Ressorts des Vorstands zur Auswahl */ ressorts: { id: number; name: string }[] }
 /** Zeile des Baums: Kategorie (k; null = „Ohne Kategorie“), Checkliste (c) oder Schritt (s in c) */
 interface Zeile { id: string; text: string; art: 'K' | 'C' | 'S'; k?: Kategorie | null; c?: Checkliste; s?: Schritt; subRows?: Zeile[] }
 type Tabelle = { toggleAllRowsExpanded?: (v: boolean) => void; toggleRowExpanded?: (id: string, v?: boolean) => void };
@@ -474,11 +474,14 @@ export function Checklisten() {
   );
 
   const detail = d && c && (
-    <>
+    <div className="portal-cl__rahmen">
+    <div className="portal-cl__raster">
+      <div className="portal-cl__inhalt">
       <Section title="Checkliste" actions={pflege && <Button design="Transparent" icon="edit" onClick={() => kopfAendern(c)}>Ändern</Button>}>
         <div className="portal-cl__zwei">
           <div className="portal-cl__feld"><span>Kategorie</span><Text>{c.kategorie ?? '–'}</Text></div>
           <div className="portal-cl__feld"><span>Verantwortlich</span><Text>{c.verantwortlich ?? '–'}</Text></div>
+          {c.ressort && <div className="portal-cl__feld"><span>Ressort im Vorstand</span><Text>{c.ressort}</Text></div>}
           <div className="portal-cl__feld"><span>Zuletzt geändert</span><Text>{tagZeit(c.geaendert_am)}{c.geaendert_von ? ` · ${c.geaendert_von}` : ''}</Text></div>
         </div>
         {c.beschreibung && <Text style={{ display: 'block', marginTop: '0.75rem', whiteSpace: 'pre-line' }}>{c.beschreibung}</Text>}
@@ -486,8 +489,6 @@ export function Checklisten() {
           <Icon name="history" />
           <Text>{wiederholungText(c)}</Text>
           {pflege && <Button design="Transparent" icon="edit" onClick={() => setEinstellungen(true)}>Wiederholung und Aufgaben</Button>}
-          <div style={{ flex: 1 }} />
-          <AnlagenKnopf anzahl={c.anlagen.length} pflege={pflege} titel={c.titel} text={`Dokumente und Links (${c.anlagen.length})`} onClick={() => setAnlagenZu(0)} />
         </div>
       </Section>
 
@@ -509,6 +510,15 @@ export function Checklisten() {
           )}
       </Section>
 
+      </div>
+
+      <aside className="portal-cl__anlagenspalte" aria-label="Dokumente und Links">
+        <Section title="Dokumente und Links" count={c.anlagen.length + c.schritte.reduce((n, x) => n + x.anlagen.length, 0)}>
+          <AnlagenSpalte c={c} pflege={pflege} onGeaendert={laden} onPunkt={(id) => setAnlagenZu(id)} />
+        </Section>
+      </aside>
+
+      <div className="portal-cl__schritte">
       <Section title={b ? `Schritte – ${b.titel}, ${dat(b.termin)}` : 'Schritte'} count={c.schritte.length} flush
                actions={<>
                  {b && pflege && <Button design="Transparent" icon="decline" onClick={() => setFrage({
@@ -570,7 +580,9 @@ export function Checklisten() {
             </div>
           )}
       </Section>
-    </>
+      </div>
+    </div>
+    </div>
   );
 
   const pdfUrl = (alle: boolean) => (c ? `${CL}/${c.id}/pdf${!alle && b ? `?bezug=${b.id}` : ''}` : null);
@@ -604,7 +616,7 @@ export function Checklisten() {
       {c && anlagenZu !== null && (anlagenZu === 0 || c.schritte.some((s) => s.id === anlagenZu)) && (
         <AnlagenDialog c={c} punkt={c.schritte.find((s) => s.id === anlagenZu) ?? null} pflege={pflege} onClose={() => setAnlagenZu(null)} onGeaendert={laden} />
       )}
-      {c && einstellungen && <EinstellungenDialog c={c} onClose={() => setEinstellungen(false)} onFertig={laden} />}
+      {c && einstellungen && <EinstellungenDialog c={c} ressorts={d?.ressorts ?? []} onClose={() => setEinstellungen(false)} onFertig={laden} />}
       {c && aufgabeAus !== null && c.schritte.some((s) => s.id === aufgabeAus) && (
         <AufgabeDialog c={c} punkt={c.schritte.find((s) => s.id === aufgabeAus)!} bezugId={b?.id ?? null} onClose={() => setAufgabeAus(null)} onFertig={laden} />
       )}

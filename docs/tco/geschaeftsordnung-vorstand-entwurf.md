@@ -53,14 +53,14 @@ Hinweise zum Entwurf:
 
 | Betrag je Vorgang | Wer entscheidet |
 | --- | --- |
-| bis **[200 €]** | das zuständige Ressort allein |
-| über [200 €] bis **[500 €]** | Beschluss des Vorstands; ein Umlaufbeschluss (§ 7) genügt |
-| über [500 €] | Beschluss des Vorstands in einer Sitzung |
+| bis zur **Ressortgrenze** | das zuständige Ressort allein |
+| über der Ressortgrenze bis zur **Umlaufgrenze** | Beschluss des Vorstands; ein Umlaufbeschluss (§ 7) genügt |
+| über der Umlaufgrenze | Beschluss des Vorstands in einer Sitzung |
 
-3. Abweichende Grenzen für einzelne Ressorts: [Finanzen bis 500 € für laufende, vertraglich festgelegte Zahlungen; sonst keine].
+3. Die Höhe der Ressortgrenze und der Umlaufgrenze legt der Vorstand durch einfachen Beschluss fest, auf Wunsch auch je Ressort verschieden. Die Ressortgrenze ist nie höher als die Umlaufgrenze. Die geltenden Beträge werden im Vereinsportal gepflegt (Vorstandssitzungen, Reiter *Zuständigkeiten*, dort *Grenzen ändern* und je Ressort) und sind dort für alle Vorstandsmitglieder sichtbar. Eine Änderung der Beträge ist keine Änderung dieser Geschäftsordnung. Zum Inkrafttreten gelten: Ressortgrenze [200 €], Umlaufgrenze [500 €].
 4. Unabhängig vom Betrag entscheidet immer der Vorstand in einer Sitzung über: Verträge mit einer Laufzeit über einem Jahr, Arbeits- und Trainerverträge, Darlehen, Beiträge und Gebühren (soweit nicht die Mitgliederversammlung zuständig ist), Ausschluss von Mitgliedern.
 5. Dringende Ausgaben zur Abwehr von Schäden (zum Beispiel Wasserschaden, Sturmschaden) darf das Ressort Anlage zusammen mit dem oder der [PräsidentIn] sofort veranlassen. Der Vorstand wird unverzüglich informiert und beschließt nachträglich.
-6. Zahlungen führt das Ressort Finanzen aus. Belege werden im Portal abgelegt. Bei Ausgaben über [200 €] gilt das Vier-Augen-Prinzip: Wer bestellt, gibt die Zahlung nicht selbst frei.
+6. Zahlungen führt das Ressort Finanzen aus. Belege werden im Portal abgelegt. Bei Ausgaben über der Ressortgrenze gilt das Vier-Augen-Prinzip: Wer bestellt, gibt die Zahlung nicht selbst frei.
 
 ## § 6 Sitzungen
 
@@ -73,7 +73,7 @@ Hinweise zum Entwurf:
 
 ## § 7 Umlaufbeschluss
 
-1. Zwischen den Sitzungen kann der Vorstand in Textform über das Vereinsportal beschließen (Umlaufbeschluss). Zulässig sind Angelegenheiten bis zur Betragsgrenze nach § 5 Abs. 2 und Angelegenheiten ohne finanzielle Auswirkung; ausgenommen sind die Fälle des § 5 Abs. 4.
+1. Zwischen den Sitzungen kann der Vorstand in Textform über das Vereinsportal beschließen (Umlaufbeschluss). Zulässig sind Angelegenheiten bis zur Umlaufgrenze nach § 5 und Angelegenheiten ohne finanzielle Auswirkung; ausgenommen sind die Fälle des § 5 Abs. 4.
 2. Abstimmen dürfen die Mitglieder des Vorstands [nicht der erweiterte Vorstand]. Die Frist beträgt in der Regel [sieben Tage].
 3. Der Beschluss ist angenommen, wenn [alle Vorstandsmitglieder zustimmen / mehr Mitglieder zustimmen als ablehnen und mindestens die Hälfte der Vorstandsmitglieder abgestimmt hat].
 4. Verlangt ein Vorstandsmitglied die Beratung in einer Sitzung, ist der Umlauf beendet und das Thema kommt auf die Tagesordnung der nächsten Sitzung.
@@ -93,7 +93,7 @@ Diese Geschäftsordnung tritt mit Beschluss des Vorstands vom [Datum] in Kraft. 
 
 ## Fragen an den Vorstand zum Entwurf
 
-1. **Ressortgrenze 200 €:** passt der Betrag, oder lieber 100 € bzw. je Ressort verschieden? Im Portal gilt bis zu einer Entscheidung die Umlaufgrenze von 500 € auch als Ressortgrenze.
+1. **Betragsgrenzen:** Die Geschäftsordnung nennt keine festen Beträge mehr, sondern verweist auf die im Portal gepflegten Werte (§ 5 Abs. 3). So muss sie nicht geändert werden, wenn der Vorstand die Grenzen anpasst. Startwerte: Ressort 200 €, Umlauf 500 €. Solange im Portal keine Ressortgrenze eingetragen ist, gilt dort die Umlaufgrenze auch als Ressortgrenze.
 2. **§ 7 Abs. 3 Mehrheit im Umlauf:** Ohne Regelung gilt § 32 Abs. 3 BGB (alle müssen zustimmen). Soll die Geschäftsordnung die Mehrheit erlauben, muss die Satzung dem Vorstand eine Geschäftsordnung mit solchen Regeln gestatten. Bitte gegen die Satzung prüfen.
 3. **Ämter und Vertretungen in § 2:** die Zuordnung ist ein Vorschlag nach den Rollen der Vorstandsgruppe im Portal.
 4. **Stimmengleichheit in § 6 Abs. 4** und **Einladungsfrist** nach Wunsch des Vorstands bzw. laut Satzung.

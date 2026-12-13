@@ -139,6 +139,8 @@ export interface Checkliste {
   erstellt_am: string; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
   /** Aufgaben automatisch anlegen: so viele Tage vor der Fälligkeit (leer = nie) – Job „tco.checklisten.aufgaben“ */
   aufgaben_tage: number | null;
+  /** Ressort des Vorstands (Issue 687): übernimmt Aufgaben aus Punkten ohne eigene verantwortliche Person */
+  ressort_id: number | null; ressort: string | null;
   /** jährliche Wiederholung: Stichtag „MM-TT“ (leer = keine) */
   jaehrlich: string | null;
   /** Dokumente und Links zur ganzen Checkliste */
@@ -158,8 +160,8 @@ export async function checklistenLesen(db: Db, ids?: number[], stichtag = heute(
   const liste = ids ?? [];
   const kopf = await db<Omit<Checkliste, 'schritte' | 'bezuege' | 'anlagen'>[]>`
     select c.id, c.titel, c.beschreibung, c.kategorie_id, k.name as kategorie, c.verantwortlich, c.verantwortlich_id, c.kopie_von, c.aufgaben_tage, c.jaehrlich,
-           c.erstellt_am, c.erstellt_von, c.geaendert_am, c.geaendert_von
-    from tco.cl_checklisten c left join tco.cl_kategorien k on k.id = c.kategorie_id
+           c.ressort_id, r.name as ressort, c.erstellt_am, c.erstellt_von, c.geaendert_am, c.geaendert_von
+    from tco.cl_checklisten c left join tco.cl_kategorien k on k.id = c.kategorie_id left join tco.vs_ressorts r on r.id = c.ressort_id
     where ${alle} or c.id = any(${liste}) order by lower(c.titel), c.id`;
   if (!kopf.length) return [];
   const cids = kopf.map((c) => c.id);
@@ -276,12 +278,14 @@ export async function checklisteAendern(tx: Db, id: number, e: KopfEingabe, wer:
 }
 
 /** Wiederholung und Aufgaben (Issue 688/713): jährlicher Stichtag „MM-TT“ und Frist der automatischen Aufgabenanlage */
-export async function einstellungenSpeichern(tx: Db, id: number, e: { aufgaben_tage: number | null; jaehrlich: string | null }, wer: string) {
+export async function einstellungenSpeichern(tx: Db, id: number, e: { aufgaben_tage: number | null; jaehrlich: string | null; ressort_id?: number | null }, wer: string) {
+  if (e.ressort_id != null && !(await tx`select 1 from tco.vs_ressorts where id = ${e.ressort_id} and aktiv`).length) throw new BusinessError('Das Ressort gibt es nicht (mehr).');
   if (e.jaehrlich && !/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(e.jaehrlich)) throw new BusinessError('Stichtag als Tag und Monat angeben, z. B. 01.01.');
   // 2028 ist ein Schaltjahr: der 29.02. ist erlaubt, der 30.02. oder 31.04. nicht
   if (e.jaehrlich && new Date(`2028-${e.jaehrlich}T12:00:00Z`).toISOString().slice(5, 10) !== e.jaehrlich) throw new BusinessError('Diesen Tag gibt es nicht.');
   const r = await tx`
-    update tco.cl_checklisten set aufgaben_tage = ${e.aufgaben_tage}, jaehrlich = ${e.jaehrlich}, geaendert_am = now(), geaendert_von = ${wer}
+    update tco.cl_checklisten set aufgaben_tage = ${e.aufgaben_tage}, jaehrlich = ${e.jaehrlich},
+           ressort_id = case when ${e.ressort_id === undefined} then ressort_id else ${e.ressort_id ?? null}::int end, geaendert_am = now(), geaendert_von = ${wer}
     where id = ${id} returning id`;
   if (!r.length) throw new BusinessError('Checkliste nicht gefunden.', 404);
 }
@@ -300,8 +304,8 @@ export async function checklisteKopieren(tx: Db, id: number, o: { titel?: string
   if (!c) throw new BusinessError('Checkliste nicht gefunden.', 404);
   const titel = leer(o.titel) ?? kopieTitel(c.titel as string, (await tx`select titel from tco.cl_checklisten`).map((x) => x.titel as string));
   const [n] = await tx`
-    insert into tco.cl_checklisten (titel, beschreibung, kategorie_id, verantwortlich, verantwortlich_id, kopie_von, erstellt_von, geaendert_von)
-    values (${titel}, ${c.beschreibung}, ${c.kategorie_id}, ${c.verantwortlich}, ${c.verantwortlich_id}, ${id}, ${wer}, ${wer}) returning id`;
+    insert into tco.cl_checklisten (titel, beschreibung, kategorie_id, verantwortlich, verantwortlich_id, kopie_von, erstellt_von, geaendert_von, ressort_id)
+    values (${titel}, ${c.beschreibung}, ${c.kategorie_id}, ${c.verantwortlich}, ${c.verantwortlich_id}, ${id}, ${wer}, ${wer}, ${c.ressort_id ?? null}) returning id`;
   const wurzeln = (await tx`select id from tco.cl_schritte where checkliste_id = ${id} and parent_id is null order by pos, id`).map((x) => x.id as number);
   for (const [i, w] of wurzeln.entries()) await teilbaumKopieren(tx, w, n.id as number, null, i + 1);
   if (o.bezuege) {
