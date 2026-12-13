@@ -288,7 +288,19 @@ export async function schritteRoutes(app: FastifyInstance) {
 
   /** Aufgabe ohne Thema anlegen – steht unter Aufgaben → „Ohne Thema“ */
   app.post('/vorstand/aufgaben', lesen, async (req) => {
-    const { benachrichtigen, ...b } = schrittSchema.parse(req.body);
+    const { benachrichtigen, checkliste_id, punkt_id, ...b } = schrittSchema.extend({ checkliste_id: nr.nullish(), punkt_id: nr.nullish() }).parse(req.body);
+    if (checkliste_id || punkt_id) {
+      // mit Checkliste bzw. Punkt: dieselbe Übernahme wie „Als Aufgabe anlegen“ in der App Checklisten – die Punkte werden die Schritte
+      const r = await change(req, (tx) => aufgabenAusPunkt(tx, { checkliste_id: checkliste_id ?? null, punkt_id: punkt_id ?? null, ziel: b.faellig || null,
+        titel: b.titel, beschreibung: b.beschreibung ?? null, ersatz_adrnr: b.adrnr ?? null }, zugriff(req), heute()), { action: 'VS_SCHRITT' });
+      let m = { gesendet: 0, hinweise: [] as string[] };
+      if (benachrichtigen) {
+        const ids = (await DB`select id from tco.vs_schritte where id = any(${r.ids}) and benachrichtigt_am is null and adrnr is not null`).map((x) => Number(x.id));
+        m = await schrittMails(ids, 'ZUGEWIESEN', zugriff(req), req.log);
+      }
+      const n = r.ids.length;
+      return { id: r.ids[0], ids: r.ids, thema_id: r.thema_id, text: [`„${r.titel}“ mit ${n} Schritt${n === 1 ? '' : 'en'} aus der Checkliste angelegt – zu finden unter Aufgaben → „Aus Checklisten“.`, mailText(m)].filter(Boolean).join(' ') };
+    }
     const r = await change(req, (tx) => freieAufgabe(tx, b, zugriff(req), heute()), { action: 'VS_SCHRITT' });
     const m = benachrichtigen && b.adrnr ? await schrittMails([r.id], 'ZUGEWIESEN', zugriff(req), req.log) : { gesendet: 0, hinweise: [] };
     return { id: r.id, thema_id: r.thema_id, text: ['Aufgabe angelegt – zu finden unter Aufgaben → „Ohne Thema“.', mailText(m)].filter(Boolean).join(' ') };

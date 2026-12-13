@@ -250,6 +250,29 @@ test('Aufgabe ohne Thema: eigener, nicht im Themenparkplatz sichtbarer Eintrag �
   assert.deepEqual([t.nur_checkliste, t.checkliste_id], [false, null]);
 });
 
+test('Neue Aufgabe mit Checkliste bzw. Punkt: die Punkte werden Schritte, Dokumente und Links gehen mit', async () => {
+  // Knoten „Aufbau“ unter eigenem Namen; „x Tage vorher“ braucht das Zieldatum
+  assert.equal((await call('POST', `${M}/vorstand/aufgaben`, { titel: 'Aufbau Herbstfest', checkliste_id: cl, punkt_id: punkt.aufbau })).status, 400);
+  const ziel = addTage(H, 40);
+  const r = ok(await call('POST', `${M}/vorstand/aufgaben`, { titel: 'Aufbau Herbstfest', beschreibung: 'Wie im Sommer', faellig: ziel, checkliste_id: cl, punkt_id: punkt.aufbau, adrnr: 'CLA-1', benachrichtigen: false }));
+  assert.equal(r.ids.length, 2);
+  const a = ok(await call('GET', `${M}/vorstand/aufgaben`));
+  const neu = a.schritte.filter((s: any) => s.thema_id === r.thema_id);
+  assert.deepEqual(neu.map((s: any) => [s.titel, s.faellig, s.thema_titel, s.checkliste.titel]).sort(), [
+    ['Strom legen', ziel, 'Aufbau Herbstfest', 'Sommerfest'], ['Zelt stellen', addTage(ziel, -1), 'Aufbau Herbstfest', 'Sommerfest'],
+  ]);
+  assert.deepEqual(neu.find((s: any) => s.titel === 'Zelt stellen').anlagen.map((x: any) => x.dateiname), ['aufbauplan.txt']);
+  const [t] = await sql`select beschreibung, nur_checkliste from tco.vs_themen where id = ${r.thema_id}`;
+  assert.ok(t.nur_checkliste && String(t.beschreibung).startsWith('Wie im Sommer'));
+  // ganze Checkliste ohne Punkt: alle Punkte ohne Unterpunkte
+  const [{ n }] = await sql`select count(*)::int as n from tco.cl_schritte s where s.checkliste_id = ${cl} and not exists (select 1 from tco.cl_schritte u where u.parent_id = s.id)`;
+  const g = ok(await call('POST', `${M}/vorstand/aufgaben`, { titel: 'Herbstfest', faellig: ziel, checkliste_id: cl, benachrichtigen: false }));
+  assert.equal(g.ids.length, n);
+  // Punkt aus einer anderen Checkliste wird abgelehnt
+  const [andere] = await sql`select id from tco.cl_checklisten where id <> ${cl} limit 1`;
+  assert.equal((await call('POST', `${M}/vorstand/aufgaben`, { titel: 'x', faellig: ziel, checkliste_id: andere.id, punkt_id: punkt.aufbau })).status, 400);
+});
+
 test('Job ist angemeldet und im Arbeitsvorrat abgesichert', async () => {
   const { TCO_JOBS: jobs } = await import('../../modules/tco/server/jobs.js');
   const j = jobs.find((x: any) => x.id === 'tco.checklisten.aufgaben');

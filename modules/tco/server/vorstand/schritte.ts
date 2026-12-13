@@ -445,6 +445,8 @@ export interface VorlageOptionen {
   nur?: number[];
   /** ohne die Sammelzeile im Verlauf (der Aufrufer schreibt eine eigene) */
   still?: boolean;
+  /** verantwortlich, wenn weder Punkt noch Checkliste jemanden nennen (vor Ressort und Einreicher) */
+  ersatz_adrnr?: string | null;
 }
 
 /**
@@ -494,10 +496,12 @@ export async function vorlageUebernehmen(tx: Db, themaId: number, checklisteId: 
   // Ressort der Checkliste (sonst des Themas): wer dafür handelt, übernimmt Punkte ohne eigene verantwortliche Person
   const ressortPerson = await ressortHandelt(tx, (c.ressort_id ?? t.ressort_id) as number | null, heute, alle);
   const zieldatum = ziel && /^\d{4}-\d{2}-\d{2}$/.test(ziel) ? ziel : (t.bis as string);
+  const ersatz = o.ersatz_adrnr ? alle.find((x) => x.adrnr === o.ersatz_adrnr) ?? null : null;
+  if (o.ersatz_adrnr && !ersatz) throw new BusinessError('Die gewählte Person gehört weder zum Vorstand noch zu den Helfern.');
   const ids: number[] = [];
   for (const s of schritte) {
     const name = (s.verantwortlich as string | null) ?? (c.verantwortlich as string | null);
-    const person = personZumNamen(name, alle) ?? (name ? null : ressortPerson ?? einreicher);
+    const person = personZumNamen(name, alle) ?? (name ? null : ersatz ?? ressortPerson ?? einreicher);
     const id = await schrittAnlegen(tx, themaId, {
       titel: s.titel as string, beschreibung: (s.beschreibung as string) ?? null,
       faellig: faelligAm({ tage_vor: s.tage_vor == null ? null : Number(s.tage_vor), faellig: (s.faellig as string) ?? null }, zieldatum, !!c.jaehrlich),

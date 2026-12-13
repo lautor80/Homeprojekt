@@ -115,6 +115,12 @@ Nicht jede Aufgabe gehört zu einem Thema des Themenparkplatzes oder zu einem Ta
 lassen“). Unter **Vorstandssitzungen → Aufgaben → „Neue Aufgabe“** entsteht sie direkt – mit Verantwortlichem, Termin und
 Benachrichtigung wie jeder Schritt – und steht im Abschnitt **„Ohne Thema“**.
 
+- **Mit Checkliste:** Im selben Dialog lässt sich eine Checkliste und darin wahlweise ein Punkt oder Knoten wählen. Dann
+  werden die Punkte (ohne Unterpunkte) die **Schritte** der Aufgabe – mit Hinweisen, Dokumenten und Links; die Dokumente
+  und Links der ganzen Checkliste stehen an der Aufgabe. Der Name wird vorgeschlagen und lässt sich ändern, der Termin ist
+  das Zieldatum für „x Tage vorher“, die gewählte Person gilt für Punkte, bei denen die Checkliste niemanden nennt. Es ist
+  dieselbe Übernahme wie „Als Aufgabe anlegen“ in der App Checklisten (`aufgabenAusPunkt`); die Aufgabe steht dann unter
+  „Aus Checklisten“. Auswahl in der Oberfläche: `ChecklistenWahl` (auch im Dialog „Schritte aus einer Checkliste übernehmen“).
 - Technisch liegt sie an einem eigenen Eintrag gleichen Namens, der nicht im Themenparkplatz und nicht in der Suche
   erscheint (dasselbe Kennzeichen wie bei Aufgaben aus Checklisten, `vs_themen.nur_checkliste`, nur ohne Checkliste). Dadurch
   gibt es **keine zweite Art von Aufgabe**: Verlauf, Dateien und Links, „Meine Aufgaben“, der persönliche Link und die

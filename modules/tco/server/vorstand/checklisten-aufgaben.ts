@@ -63,33 +63,47 @@ async function checklistenThema(tx: Db, o: { checkliste: { id: number; titel: st
   return { id, neu: true, abgeschlossen: false };
 }
 
-export interface AusPunkt { punkt_id: number; bezug_id?: number | null; ziel?: string | null }
+export interface AusPunkt {
+  /** Punkt oder Knoten – oder ohne Punkt die ganze Checkliste (checkliste_id) */
+  punkt_id?: number | null; checkliste_id?: number | null; bezug_id?: number | null; ziel?: string | null;
+  /** eigener Name und Beschreibung der Aufgabe (Dialog „Neue Aufgabe“); ohne: Name des Punkts bzw. der Checkliste */
+  titel?: string | null; beschreibung?: string | null;
+  /** verantwortlich für Punkte, bei denen weder Punkt noch Checkliste jemanden nennen */
+  ersatz_adrnr?: string | null;
+}
 
 /**
- * Aus einem Checklistenpunkt Aufgaben anlegen, die zu keinem Thema und keinem Tagesordnungspunkt gehören: ein Punkt ohne
- * Unterpunkte wird eine Aufgabe, bei einem Knoten werden es seine Unterpunkte. Zieldatum: der Termin (Bezug), sonst
- * `ziel` – nötig, sobald ein Punkt „x Tage vorher“ fällig ist.
+ * Aus einem Checklistenpunkt – oder der ganzen Checkliste – Aufgaben anlegen, die zu keinem Thema und keinem
+ * Tagesordnungspunkt gehören: ein Punkt ohne Unterpunkte wird eine Aufgabe, bei einem Knoten bzw. der ganzen Checkliste
+ * werden es die Unterpunkte (Schritte). Zieldatum: der Termin (Bezug), sonst `ziel` – nötig, sobald ein Punkt „x Tage
+ * vorher“ fällig ist. Texte, Dokumente und Links gehen mit (vorlageUebernehmen).
  */
 export async function aufgabenAusPunkt(tx: Db, e: AusPunkt, z: Zugriff, heute: string): Promise<{ thema_id: number; ids: number[]; titel: string }> {
-  const [p] = await tx`
-    select s.id, s.titel, c.id as cid, c.titel as ctitel, c.verantwortlich
-      from tco.cl_schritte s join tco.cl_checklisten c on c.id = s.checkliste_id where s.id = ${e.punkt_id}`;
-  if (!p) throw new BusinessError('Den Checklistenpunkt gibt es nicht (mehr).', 404);
+  const [p] = e.punkt_id
+    ? await tx`select s.id, s.titel, c.id as cid, c.titel as ctitel, c.verantwortlich
+                 from tco.cl_schritte s join tco.cl_checklisten c on c.id = s.checkliste_id where s.id = ${e.punkt_id}`
+    : await tx`select null::int as id, c.titel, c.id as cid, c.titel as ctitel, c.verantwortlich from tco.cl_checklisten c where c.id = ${e.checkliste_id ?? 0}`;
+  if (!p) throw new BusinessError(e.punkt_id ? 'Den Checklistenpunkt gibt es nicht (mehr).' : 'Die Checkliste gibt es nicht (mehr).', 404);
+  if (e.punkt_id && e.checkliste_id && Number(p.cid) !== e.checkliste_id) throw new BusinessError('Der Punkt gehört nicht zu dieser Checkliste.');
   const bezug = e.bezug_id ? await bezugLesen(tx, e.bezug_id) : null;
   if (e.bezug_id && (!bezug || bezug.checkliste_id !== Number(p.cid))) throw new BusinessError('Der Termin gehört nicht zu dieser Checkliste.');
   if (e.ziel && !/^\d{4}-\d{2}-\d{2}$/.test(e.ziel)) throw new BusinessError('Zieldatum im Format JJJJ-MM-TT.');
   const ziel = bezug?.termin ?? e.ziel ?? null;
   if (!ziel) {
     const [r] = await tx`
-      with recursive baum as (select id from tco.cl_schritte where id = ${e.punkt_id} union all select s.id from tco.cl_schritte s join baum b on s.parent_id = b.id)
+      with recursive baum as (
+        select id from tco.cl_schritte where checkliste_id = ${Number(p.cid)} and (case when ${e.punkt_id ?? null}::int is null then parent_id is null else id = ${e.punkt_id ?? null}::int end)
+        union all select s.id from tco.cl_schritte s join baum b on s.parent_id = b.id)
       select exists (select 1 from baum b join tco.cl_schritte s on s.id = b.id where s.tage_vor is not null) as relativ`;
     if (r.relativ) throw new BusinessError('Die Termine der Punkte beziehen sich auf einen Termin („x Tage vorher“) – bitte einen Termin der Checkliste wählen oder ein Zieldatum angeben.');
   }
   const c = { id: Number(p.cid), titel: p.ctitel as string, verantwortlich: (p.verantwortlich as string) ?? null };
-  const titel = bezug ? `${c.titel} – ${bezug.titel}` : (p.titel as string);
+  const titel = leer(e.titel) ?? (bezug ? `${c.titel} – ${bezug.titel}` : (p.titel as string));
   const thema = await checklistenThema(tx, { checkliste: c, bezug, titel, bis: ziel ?? heute }, z, heute);
   if (thema.abgeschlossen) throw new BusinessError('Das Thema zu diesem Termin ist abgeschlossen – bitte erst wieder öffnen (Vorstandssitzungen → Themenparkplatz).');
-  const ids = await vorlageUebernehmen(tx, thema.id, c.id, ziel ?? heute, thema.neu ? { ...z, alle: true } : z, heute, { punkt_id: e.punkt_id, bezug_id: bezug?.id ?? null });
+  if (thema.neu && leer(e.beschreibung)) await tx`update tco.vs_themen set beschreibung = ${leer(e.beschreibung)} || E'\n\n' || beschreibung where id = ${thema.id}`;
+  const ids = await vorlageUebernehmen(tx, thema.id, c.id, ziel ?? heute, thema.neu ? { ...z, alle: true } : z, heute,
+    { punkt_id: e.punkt_id ?? null, bezug_id: bezug?.id ?? null, ersatz_adrnr: e.ersatz_adrnr ?? null });
   return { thema_id: thema.id, ids, titel };
 }
 
