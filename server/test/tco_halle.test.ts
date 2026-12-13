@@ -762,7 +762,9 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
   assert.deepEqual(['stand', 'grund'].map((k) => st('2026-11-21', 'Gast Spieler')[k]), ['AUSGELASSEN', 'zahlt Heimatverein']);
   // 14.11. ohne Verknüpfung: über den Positionstext; nicht übernommene Spieler gelten als ausgelassen
   assert.deepEqual(['stand', 'betrag', 'quelle'].map((k) => st('2026-11-14', 'Anton Eins')[k]), ['ABGERECHNET', 6, 'TEXT']);
-  assert.equal(st('2026-11-14', 'Paul Fünf').stand, 'AUSGELASSEN');
+  assert.equal(st('2026-11-14', 'Paul Fünf').stand, 'UNKLAR', 'alte Abrechnung ohne Verknüpfung: nicht zugeordnet statt ausgelassen');
+  assert.equal(r.body.summe.unklar, 3);
+  assert.equal(r.body.summe.ausgelassen, 1, 'ausgelassen nur, wenn bewusst gewählt');
   // 28.11. (Auswärtsspiel, noch nicht abgerechnet): offen
   assert.equal(st('2026-11-28', 'Dieter Vier').stand, 'OFFEN');
   // je Spieler: Summen über alle Spieltage, Nichtmitglied gekennzeichnet

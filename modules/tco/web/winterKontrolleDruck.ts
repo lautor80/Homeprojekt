@@ -6,7 +6,7 @@ import { eur } from './util';
  */
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
-export interface DruckSumme { spieler: number; spieltage: number; einzel: number; doppel: number; abgerechnet: number; offen: number; ausgelassen: number; betrag: number; bezahlt: number }
+export interface DruckSumme { spieler: number; spieltage: number; einzel: number; doppel: number; abgerechnet: number; offen: number; ausgelassen: number; unklar: number; betrag: number; bezahlt: number }
 
 export function druckSeite(d: { titel: string; stand: string; filterText: string; z1: string; z2: string; summe: DruckSumme; textHinweis: boolean; ohneBericht: string[] }): string {
   const s = d.summe;
@@ -20,10 +20,10 @@ th{border-bottom:2px solid #000}.r{text-align:right}.c{text-align:center}.grp td
 <h1>${esc(d.titel)}</h1><div class="sub">Stand ${esc(d.stand)} · ${esc(d.filterText)} · alle eingesetzten Spieler, auch Nichtmitglieder</div>
 <h2>1 · Alle Einsätze je Spieler</h2>
 <table><thead><tr><th>Spieler</th><th>Mitglied</th><th>Mannschaft</th><th class="c">Spieltage</th><th class="c">Einzel</th><th class="c">Doppel</th><th class="c">abger.</th><th class="c">offen</th><th class="c">ausgel.</th><th class="r">Betrag</th><th class="r">bezahlt</th><th>Rechnungen</th></tr></thead>
-<tbody>${d.z1}<tr class="sum"><td colspan="3">Gesamt · ${s.spieler} Spieler</td><td class="c">${s.spieltage}</td><td class="c">${s.einzel}</td><td class="c">${s.doppel}</td><td class="c">${s.abgerechnet}</td><td class="c">${s.offen}</td><td class="c">${s.ausgelassen}</td><td class="r">${eur(s.betrag)}</td><td class="r">${eur(s.bezahlt)}</td><td></td></tr></tbody></table>
+<tbody>${d.z1}<tr class="sum"><td colspan="3">Gesamt · ${s.spieler} Spieler</td><td class="c">${s.spieltage}</td><td class="c">${s.einzel}</td><td class="c">${s.doppel}</td><td class="c">${s.abgerechnet}</td><td class="c">${s.offen}</td><td class="c">${s.ausgelassen}${s.unklar ? ` + ${s.unklar} ?` : ''}</td><td class="r">${eur(s.betrag)}</td><td class="r">${eur(s.bezahlt)}</td><td></td></tr></tbody></table>
 <h2>2 · Je Spieltag</h2>
 <table><thead><tr><th>Spieler</th><th>Mitglied</th><th>Einsätze</th><th class="r">Betrag</th><th>Rechnung</th><th>Rechnung an</th><th>Status</th><th>bezahlt am</th></tr></thead><tbody>${d.z2}</tbody></table>
 ${d.ohneBericht.length ? `<h2>3 · Gespielte Spieltage ohne Spielbericht (Einsätze nicht bekannt)</h2><div>${d.ohneBericht.map(esc).join('<br>')}</div>` : ''}
-<div class="fuss">E = Einzel, D = Doppel.${d.textHinweis ? ' * über den Positionstext zugeordnet (Abrechnung vor dieser Auswertung).' : ''} Portal ${esc(document.title.split('·').pop()?.trim() || '')}</div>
+<div class="fuss">E = Einzel, D = Doppel.${s.unklar ? ' „?“ bzw. nicht zugeordnet: Spieltag abgerechnet, bevor je Spieler die Rechnung gespeichert wurde; keine Rechnung mit dem Text des Spielberichts gefunden – kann trotzdem bezahlt sein.' : ''}${d.textHinweis ? ' * über den Positionstext zugeordnet (Abrechnung vor dieser Auswertung).' : ''} Portal ${esc(document.title.split('·').pop()?.trim() || '')}</div>
 <script>window.onload=function(){window.print()}</script></body></html>`;
 }

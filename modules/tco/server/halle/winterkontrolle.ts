@@ -11,10 +11,12 @@ import { eigenerVerein, gegnerSpieler, spielberichtText } from './sammel.js';
  *  1. `tco.sb_verrechnung` – beim Buchen aus dem Dialog „Rechnungen ohne Hallenbuchung“ geschrieben (abgerechnet/ausgelassen).
  *  2. Ältere Abrechnungen ohne diese Verknüpfung: Rechnungspositionen mit dem Text des Spielberichts, dem Spieler über
  *     „für <Name>“ bzw. den Rechnungsempfänger zugeordnet (`quelle: 'TEXT'`, im Bericht als „über Text zugeordnet“).
- *  3. Spieltag verrechnet, Spieler aber nirgends gefunden: „nicht abgerechnet“ (ausgelassen ohne Grund).
+ *  3. Spieltag verrechnet, Spieler aber nirgends gefunden: bei einer Abrechnung ohne Verknüpfung (vor dieser Auswertung)
+ *     „nicht zugeordnet“ (UNKLAR) – er kann trotzdem abgerechnet und bezahlt sein, etwa mit anderem Positionstext; bei einer
+ *     Abrechnung mit Verknüpfung „ausgelassen“ (die Zeile wurde im Dialog entfernt).
  *  4. sonst offen.
  */
-export type KontrollStand = 'ABGERECHNET' | 'OFFEN' | 'AUSGELASSEN';
+export type KontrollStand = 'ABGERECHNET' | 'OFFEN' | 'AUSGELASSEN' | 'UNKLAR';
 
 export interface KontrollEinsatz {
   /** Schlüssel des Spielers im Spielbericht */
@@ -37,14 +39,14 @@ export interface KontrollSpieler {
   key: string; name: string; mitglied: boolean; mannschaften: string[];
   einzel: number; doppel: number; spieltage: number;
   /** Spieltage je Stand und Summen */
-  abgerechnet: number; offen: number; ausgelassen: number; betrag: number; bezahlt: number;
+  abgerechnet: number; offen: number; ausgelassen: number; unklar: number; betrag: number; bezahlt: number;
 }
 export interface Winterkontrolle {
   saison: string | null; saisons: string[];
   spieltage: KontrollSpieltag[]; spieler: KontrollSpieler[];
   /** gespielte Spieltage eigener Mannschaften ohne Spielbericht – ohne Bericht sind die Einsätze nicht bekannt, sie fehlen sonst unbemerkt */
   ohneBericht: { id: number; datum: string; mannschaft: string; heim: string; gast: string; auswaerts: boolean }[];
-  summe: { spieler: number; einsaetze: number; abgerechnet: number; offen: number; ausgelassen: number; betrag: number; bezahlt: number };
+  summe: { spieler: number; einsaetze: number; abgerechnet: number; offen: number; ausgelassen: number; unklar: number; betrag: number; bezahlt: number };
 }
 
 /** Name als sortierte Wortmenge – „Eins, Anton“ und „ANTON EINS“ sind dieselbe Person */
@@ -67,7 +69,7 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
     auswaerts: !eigeneSeiten(r.heim as string, r.gast as string, verein).includes('a') });
   const ohneBericht = winter.filter((r) => r.saison === saison && !r.bericht && r.gespielt).map(ohne);
   const rows = winter.filter((r) => r.saison === saison && r.bericht);
-  const leer: Winterkontrolle = { saison, saisons, spieltage: [], spieler: [], ohneBericht, summe: { spieler: 0, einsaetze: 0, abgerechnet: 0, offen: 0, ausgelassen: 0, betrag: 0, bezahlt: 0 } };
+  const leer: Winterkontrolle = { saison, saisons, spieltage: [], spieler: [], ohneBericht, summe: { spieler: 0, einsaetze: 0, abgerechnet: 0, offen: 0, ausgelassen: 0, unklar: 0, betrag: 0, bezahlt: 0 } };
   if (!rows.length) return leer;
 
   const ids = rows.map((r) => r.id as number);
@@ -80,6 +82,8 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
       left join tco.rgkopf k on k.rgnr_txt = v.rgnr_txt
      where v.spieltag_id = any(${ids}::int[])`;
   const link = new Map(links.map((l) => [`${l.spieltag_id}|${l.spieler_key}`, l]));
+  /** Spieltage, die schon mit Verknüpfung abgerechnet wurden */
+  const mitLink = new Set(links.map((l) => l.spieltag_id as number));
 
   // 2. Positionen mit dem Text eines Spielberichts (für Abrechnungen vor der Verknüpfung)
   const texte = await db`
@@ -125,19 +129,21 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
         return { ...basis, stand: 'ABGERECHNET', betrag: t.betrag as number, rgnr: t.rgnr_txt as string, rgStatus: t.status as string, bezahlt: (t.bezahlt ?? null) as string | null,
           an: titel(t.kunde as string | null), hauptzahler: String(t.description).startsWith('für '), kunde: (t.kunde ?? null) as string | null, grund: null, quelle: 'TEXT' };
       }
-      if (verrechnet) return { ...basis, ...nichts, stand: 'AUSGELASSEN', grund: 'bei der Abrechnung des Spieltags nicht übernommen' };
+      if (verrechnet && mitLink.has(r.id as number)) return { ...basis, ...nichts, stand: 'AUSGELASSEN', grund: 'bei der Abrechnung aus der Liste entfernt' };
+      if (verrechnet) return { ...basis, ...nichts, stand: 'UNKLAR', grund: 'Spieltag ist abgerechnet, aber keine Rechnung mit dem Text des Spielberichts gefunden' };
       return { ...basis, ...nichts, stand: 'OFFEN' };
     });
     spieltage.push({ id: r.id as number, datum: r.datum as string, liga: r.liga as string, mannschaft, heim: r.heim as string, gast: r.gast as string, verrechnet, einsaetze: zeilen });
     for (const z of zeilen) {
       const s = spieler.get(z.key) ?? {
         key: z.key, name: z.name, mitglied: z.key.startsWith('id:') ? mitId.has(z.key.slice(3)) || mitName.has(nameSchluessel(z.name)) : mitName.has(nameSchluessel(z.name)),
-        mannschaften: [], einzel: 0, doppel: 0, spieltage: 0, abgerechnet: 0, offen: 0, ausgelassen: 0, betrag: 0, bezahlt: 0,
+        mannschaften: [], einzel: 0, doppel: 0, spieltage: 0, abgerechnet: 0, offen: 0, ausgelassen: 0, unklar: 0, betrag: 0, bezahlt: 0,
       };
       if (!s.mannschaften.includes(mannschaft)) s.mannschaften.push(mannschaft);
       s.einzel += z.einzel; s.doppel += z.doppel; s.spieltage++;
       if (z.stand === 'ABGERECHNET') { s.abgerechnet++; s.betrag = runden(s.betrag + (z.betrag ?? 0)); if (z.rgStatus === '4') s.bezahlt = runden(s.bezahlt + (z.betrag ?? 0)); }
       else if (z.stand === 'OFFEN') s.offen++;
+      else if (z.stand === 'UNKLAR') s.unklar++;
       else s.ausgelassen++;
       spieler.set(z.key, s);
     }
@@ -149,7 +155,7 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
     summe: {
       spieler: liste.length, einsaetze: alleEinsaetze.length,
       abgerechnet: alleEinsaetze.filter((z) => z.stand === 'ABGERECHNET').length, offen: alleEinsaetze.filter((z) => z.stand === 'OFFEN').length,
-      ausgelassen: alleEinsaetze.filter((z) => z.stand === 'AUSGELASSEN').length,
+      ausgelassen: alleEinsaetze.filter((z) => z.stand === 'AUSGELASSEN').length, unklar: alleEinsaetze.filter((z) => z.stand === 'UNKLAR').length,
       betrag: runden(liste.reduce((x, s) => x + s.betrag, 0)), bezahlt: runden(liste.reduce((x, s) => x + s.bezahlt, 0)),
     },
   };
