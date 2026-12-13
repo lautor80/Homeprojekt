@@ -1,0 +1,111 @@
+# Anwenderhandbuch
+
+Seit 13.12.2026. Das Anwenderhandbuch erklärt die **Bedienung** des Portals in der Sprache der Anwender, ein Kapitel je App.
+Jeder sieht nur die Kapitel zu den Apps, die er im Menü hat. Es ergänzt die Erklärvideos in **Hilfe und Videos** und ist
+getrennt vom **Vereinshandbuch** (Zuständigkeiten, Abläufe im Verein, Notfallplan – `docs/tco/vereinshandbuch.md`):
+Das Vereinshandbuch beantwortet „Wie läuft es im Verein?“, das Anwenderhandbuch „Wie bediene ich das Portal?“.
+
+## Für Anwender
+
+- **Hilfe und Videos** (`/hilfe`): oben das Band **Anwenderhandbuch** mit *Handbuch öffnen* und *Als PDF*. Bei einer Suche
+  stehen passende Kapitel direkt im Band.
+- **Handbuch** (`/hilfe/handbuch`): links das Inhaltsverzeichnis nach Teilen, rechts das Kapitel (Adresse
+  `/hilfe/handbuch/<kapitel>`, lässt sich verschicken). Suche über Titel und Zwischenüberschriften. Auf dem Handy entweder
+  Inhaltsverzeichnis oder Kapitel, mit *Inhalt* zurück.
+- **Knopf „Hilfe“ in jeder App** und das **Fragezeichen** der Kopfzeile öffnen das Kapitel der App im Dialog. Gibt es zur App
+  auch ein Erklärvideo, steht *Erklärvideo ansehen* im Fuß; *Ganzes Handbuch* springt ins Handbuch.
+- **Portalsuche** (Kopfzeile, Startseite): findet Kapitel als Gruppe *Handbuch*.
+- **Als PDF**: das ganze Handbuch, genau mit den Kapiteln, die man selbst sieht – Deckblatt im Vereinslayout, Inhaltsverzeichnis
+  mit Seitenzahlen, jedes Kapitel auf einer neuen Seite, Skizzen als Kästen mit Pfeilen. Öffnet im PDF-Dialog des Portals
+  (Drucken, Teilen, Herunterladen). Braucht keinen PDF-Dienst (Gotenberg).
+
+## Kapitel schreiben
+
+Die Kapitel sind Textdateien im Repository und werden mit dem Portal ausgeliefert. Damit hat das Handbuch immer den Stand der
+laufenden Version, es gibt nichts hochzuladen. **Wer eine App ändert, passt im selben Pull Request ihr Kapitel an.**
+
+Ordner je Modul: `modules/<modul>/anwenderhandbuch/` (TC Oberthal: `modules/tco/anwenderhandbuch/`) mit
+
+- `inhalt.json`: Titel und Teile `{ "titel": "Anwenderhandbuch", "teile": [{ "nr": 1, "titel": "Erste Schritte", "text": "…" }] }`
+- je Kapitel eine Datei `<name>.md`; die Kennung des Kapitels ist `<modul>-<name>` (z. B. `tco-meine-arbeitsstunden`).
+
+```markdown
+---
+titel: Meine Arbeitsstunden
+teil: 2
+reihenfolge: 40
+apps: /tco/meine-arbeitsstunden
+fuer: Mitglieder
+stand: 2026-12-13
+---
+Wofür ist das? Zwei Sätze ohne Fachwörter.
+
+## So meldest du Stunden
+
+1. Öffne **Meine Arbeitsstunden**.
+2. …
+
+## Was passiert danach?
+
+```ablauf
+Mitglied: Stunden melden
+Vorstand: Meldung prüfen
+```
+
+> Hinweis in einem Kasten.
+
+| Feld | Bedeutung |
+| --- | --- |
+| Soll | … |
+```
+
+| Kopf | Bedeutung |
+| --- | --- |
+| `titel` | wie die Kachel bzw. der Menüeintrag |
+| `teil` | Nummer aus `inhalt.json` |
+| `reihenfolge` | Reihenfolge im Teil (kleiner = weiter oben) |
+| `apps` | Pfade der Apps, durch Komma getrennt. Leer = Kapitel für alle (z. B. Anmelden). Je App höchstens ein Kapitel |
+| `fuer` | für wen, als Text („Mitglieder“, „Vorstand“) |
+| `stand` | Datum der letzten inhaltlichen Änderung |
+
+Text: `## ` Abschnitt (erscheint in der Suche), `### ` Unterabschnitt, `1. ` Schritte, `- ` Aufzählung, `> ` Hinweis, Tabellen mit
+Kopfzeile, `**fett**` für die Namen von Knöpfen und Feldern, `[Text](kapitel:tco-meine-zeiten)` Verweis auf ein Kapitel,
+`[Text](/tco/meine-zeiten)` Verweis auf eine App, und die **Skizze „wer ist wann dran“** als Block `ablauf` mit einer Zeile
+`Rolle: Tätigkeit` je Schritt. Anderes (HTML, Adressen nach außen) bleibt Text.
+
+**Aufbau eines Kapitels** (Vorschlag aus dem Entwurf vom 13.12.2026): Wofür ist das? · So geht es (Schritte mit den Namen der
+Knöpfe) · Was passiert danach? (mit Skizze, wenn mehrere Rollen beteiligt sind) · Gut zu wissen · Wenn etwas nicht klappt
+(Tabelle Problem/Lösung). Anrede „du“ wie in den Anleitungen der Hilfe.
+
+**Teile** (TC Oberthal): 1 Erste Schritte · 2 Mein Bereich · 3 Mithelfen · 4 Vorstandsarbeit · 5 Finanzen ·
+6 Auswerten und Präsentieren · 7 Verwaltung des Portals.
+
+## Prüfung
+
+`server/test/handbuch_regeln.test.ts` (ohne Datenbank) prüft das Format und jedes ausgelieferte Kapitel: lesbar, mit Inhalt und
+Zwischenüberschrift, jede App steht im Menü (`modules/tco/web/index.ts`), höchstens ein Kapitel je App, Verweise haben ein Ziel.
+Eine **Sperrklinke** zählt die Apps im Menü ohne Kapitel (`OHNE_KAPITEL_HOECHSTENS`, Start 68): Die Zahl darf nur sinken. Wer ein
+Kapitel schreibt, senkt sie; eine neue App ohne Kapitel fällt auf. Dazu `server/test/handbuch.test.ts` (API, PDF) und
+`e2e/tests/handbuch.spec.ts` (Oberfläche).
+
+## Technik
+
+| Teil | Ort |
+| --- | --- |
+| Format, Lesen der Dateien | `server/src/lib/handbuch.ts` |
+| PDF (pdfkit, ohne Gotenberg) | `server/src/lib/handbuch-pdf.ts` |
+| API | `server/src/routes/handbuch.ts`: `GET /api/hilfe/handbuch` (Inhalt ohne Text), `GET /api/hilfe/handbuch/kapitel/:id`, `GET /api/hilfe/handbuch/pdf?kapitel=a,b` – für jeden Angemeldeten |
+| Ordner und Druckfarbe je Modul | `ServerModule.anwenderhandbuch` (`server/src/module.ts`); TC Oberthal: Vereinsorange und weißes Logo (`modules/tco/server/index.ts`) |
+| Wer sieht was, Kapitel zur Seite | `web/src/handbuch.ts`, bereitgestellt in `web/src/hilfeKontext.tsx` |
+| Anzeige, Dialog am Knopf „Hilfe“ | `web/src/components/Handbuch.tsx`, `HilfeZurSeite` in `web/src/components/HilfeVideos.tsx` |
+| Seite | `web/src/pages/HandbuchPage.tsx`, Band in `web/src/pages/HilfePage.tsx`, Styles `portal-hb__…` in `web/src/components/hilfe.css` |
+
+**Sichtbarkeit:** wie bei den Erklärvideos entscheidet die Oberfläche nach dem Menü. Die Texte erklären nur die Bedienung und
+sind nicht vertraulich; die API liefert jedem Angemeldeten alle Kapitel.
+
+## Offen
+
+- Weitere Kapitel schreiben (Reihenfolge-Vorschlag: Teil 1 und 2 für Mitglieder, dann Vorstand, dann Finanzen).
+- Bildschirmfotos in Kapiteln, automatisch aus den Browsertests aufgenommen.
+- Eigener Vereinshinweis je Kapitel, im Portal pflegbar.
+- Die bisherigen Anleitungen in `docs/anleitung` (Anmelden für Hallenbucher, Halle buchen) als Kapitel übernehmen.

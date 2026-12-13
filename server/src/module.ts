@@ -49,6 +49,11 @@ export interface ServerModule {
   tabellenBereiche?: import('./tabellen-bereiche.js').TabellenBereich[];
   /** fachliche Schlüssel ohne Fremdschlüssel in der Datenbank – Beziehungsgrafik der Tabellenansicht (#641) */
   tabellenSchluessel?: import('./tabellen-bereiche.js').TabellenSchluessel[];
+  /**
+   * Anwenderhandbuch des Moduls (server/src/lib/handbuch.ts): Ordner mit inhalt.json und je Kapitel einer .md-Datei –
+   * erscheint in „Hilfe und Videos“ und am Knopf „Hilfe“ der Apps. marke = Name, Farbe und Logo für den Ausdruck als PDF.
+   */
+  anwenderhandbuch?: { verzeichnis: string; marke?: () => Promise<import('./lib/handbuch-pdf.js').Marke> };
   /** Absoluter Pfad zum Ordner mit *.sql-Migrationen (alphabetisch ausgeführt). */
   migrationsDir?: string;
   /** Registriert die Routen. Prefix /api/m/<id> wird automatisch gesetzt. */

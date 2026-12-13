@@ -1,0 +1,125 @@
+/**
+ * Anwenderhandbuch (13.12.2026): Format der Kapiteldateien (server/src/lib/handbuch.ts), wer welches Kapitel sieht
+ * (web/src/handbuch.ts), Ausdruck als PDF – und die Kapitel selbst: Jede Datei muss lesbar sein, auf eine App zeigen, die es
+ * im Menü gibt, und darf nur auf vorhandene Kapitel verweisen. Ohne Datenbank.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { bloeckeLesen, kapitelLesen, klartext, ordnerLesen, stuecke, verweise, zusammen, type Kapitel } from '../src/lib/handbuch.js';
+import { handbuchDrucken, kapitelText } from '../src/lib/handbuch-pdf.js';
+import { handbuchPdfUrl, kapitelPasst, kapitelSichtbar, kapitelZurSeite, sichtbaresHandbuch, type HandbuchInhalt, type KapitelKopf } from '../../web/src/handbuch.js';
+
+const WURZEL = path.resolve(import.meta.dirname, '..', '..');
+const TCO = path.join(WURZEL, 'modules', 'tco', 'anwenderhandbuch');
+const DATEI = `---\ntitel: Platz buchen\nteil: 2\nreihenfolge: 20\napps: /tco/platz-buchen, /tco/serienbuchung\nfuer: Mitglieder\nstand: 2026-12-13\n---\n`;
+
+test('Format: Kopf, Überschriften, Schritte, Hinweis, Tabelle, Skizze', () => {
+  const k = kapitelLesen('tco', 'platz-buchen.md', `${DATEI}Erster Satz\ngeht weiter.\n\n## So geht es\n\n1. Öffne **Platz buchen**.\n2. Wähle den Tag.\n\n- eins\n- zwei\n\n> Gut zu wissen:\n> gilt immer.\n\n| Feld | Bedeutung |\n| --- | --- |\n| Soll | so **viel** |\n\n\`\`\`ablauf\nMitglied: buchen\nHallenwart: prüfen\n\`\`\`\n\n### Klein\n`);
+  assert.deepEqual({ id: k.id, titel: k.titel, teil: k.teil, reihenfolge: k.reihenfolge, apps: k.apps, fuer: k.fuer, stand: k.stand },
+    { id: 'tco-platz-buchen', titel: 'Platz buchen', teil: 2, reihenfolge: 20, apps: ['/tco/platz-buchen', '/tco/serienbuchung'], fuer: 'Mitglieder', stand: '2026-12-13' });
+  assert.deepEqual(k.abschnitte, ['So geht es']);
+  assert.deepEqual(k.bloecke.map((b) => b.art), ['absatz', 'titel', 'liste', 'liste', 'hinweis', 'tabelle', 'ablauf', 'titel']);
+  const [absatz, , schritte, punkte, hinweis, tabelle, ablauf] = k.bloecke;
+  assert.equal(absatz.art === 'absatz' && klartext(absatz.z), 'Erster Satz geht weiter.');
+  assert.deepEqual(schritte.art === 'liste' && [schritte.nummeriert, schritte.punkte[0]], [true, [{ t: 'Öffne ' }, { t: 'Platz buchen', fett: true }, { t: '.' }]]);
+  assert.equal(punkte.art === 'liste' && punkte.nummeriert, false);
+  assert.equal(hinweis.art === 'hinweis' && klartext(hinweis.z), 'Gut zu wissen: gilt immer.');
+  assert.deepEqual(tabelle.art === 'tabelle' && [tabelle.kopf, tabelle.zeilen.length, klartext(tabelle.zeilen[0][1])], [['Feld', 'Bedeutung'], 1, 'so viel']);
+  assert.deepEqual(ablauf.art === 'ablauf' && ablauf.schritte, [{ wer: 'Mitglied', was: 'buchen' }, { wer: 'Hallenwart', was: 'prüfen' }]);
+});
+
+test('Format: Verweise auf Kapitel und Apps; fremde Adressen bleiben Text (kein HTML, keine Links nach außen)', () => {
+  assert.deepEqual(stuecke('Siehe [Meine Zeiten](kapitel:tco-meine-zeiten) oder [die App](/tco/meine-zeiten), nicht [x](https://boese.example) <b>.'), [
+    { t: 'Siehe ' }, { t: 'Meine Zeiten', kapitel: 'tco-meine-zeiten' }, { t: ' oder ' }, { t: 'die App', pfad: '/tco/meine-zeiten' },
+    { t: ', nicht ' }, { t: '[x](https://boese.example)' }, { t: ' <b>.' },
+  ]);
+  assert.deepEqual(bloeckeLesen(''), []);
+});
+
+test('Format: fehlender Kopf, Teil oder Stand fällt mit dem Dateinamen auf', () => {
+  assert.throws(() => kapitelLesen('tco', 'x.md', 'ohne Kopf'), /x\.md: Kopf/);
+  assert.throws(() => kapitelLesen('tco', 'x.md', '---\ntitel: A\nstand: 2026-01-01\n---\n'), /x\.md: „teil“/);
+  assert.throws(() => kapitelLesen('tco', 'x.md', '---\ntitel: A\nteil: 1\n---\n'), /x\.md: „stand“/);
+  assert.throws(() => kapitelLesen('tco', 'x.md', '---\ntitel: A\nteil: 1\nstand: 2026-01-01\napps: tco/x\n---\n'), /kein Pfad/);
+});
+
+const kopf = (id: string, teil: number, apps: string[]): KapitelKopf => ({ id, modul: 'tco', titel: id, teil, reihenfolge: 1, apps, fuer: '', stand: '2026-12-13', abschnitte: ['Passwort vergessen'] });
+const INHALT: HandbuchInhalt = {
+  titel: 'Anwenderhandbuch',
+  teile: [{ modul: 'tco', nr: 1, titel: 'Erste Schritte', text: '' }, { modul: 'tco', nr: 2, titel: 'Mein Bereich', text: '' }, { modul: 'tco', nr: 5, titel: 'Finanzen', text: '' }],
+  kapitel: [kopf('anmelden', 1, []), kopf('platz', 2, ['/tco/platz-buchen']), kopf('fi', 5, ['/tco/fi'])],
+};
+
+test('Wer sieht was: Kapitel ohne App alle, sonst nur mit der App im Menü; Teile ohne Kapitel entfallen', () => {
+  assert.equal(kapitelSichtbar(INHALT.kapitel[0], []), true);
+  assert.equal(kapitelSichtbar(INHALT.kapitel[2], ['/tco/platz-buchen']), false);
+  const mitglied = sichtbaresHandbuch(INHALT, ['/tco/platz-buchen']);
+  assert.deepEqual(mitglied.kapitel.map((k) => k.id), ['anmelden', 'platz']);
+  assert.deepEqual(mitglied.teile.map((t) => t.nr), [1, 2]);
+  assert.equal(handbuchPdfUrl(mitglied.kapitel), '/api/hilfe/handbuch/pdf?kapitel=anmelden%2Cplatz');
+});
+
+test('Knopf „Hilfe“: Kapitel zur App der Seite, auch auf Unterseiten; Suche über Titel und Zwischenüberschriften', () => {
+  const apps = ['/tco/platz-buchen', '/tco/fi'];
+  assert.equal(kapitelZurSeite(INHALT.kapitel, apps, '/tco/platz-buchen')?.id, 'platz');
+  assert.equal(kapitelZurSeite(INHALT.kapitel, apps, '/tco/fi/2026/17')?.id, 'fi');
+  assert.equal(kapitelZurSeite(INHALT.kapitel, apps, '/tco/mitglieder'), null);
+  assert.equal(kapitelPasst(INHALT.kapitel[0], 'passwort'), true);
+  assert.equal(kapitelPasst(INHALT.kapitel[0], 'rechnung'), false);
+});
+
+// ---- die ausgelieferten Kapitel -----------------------------------------------------------------------------------
+
+/** Apps im Menü des Vereinsmoduls (modules/tco/web/index.ts) */
+function menuePfade(): string[] {
+  const quelle = fs.readFileSync(path.join(WURZEL, 'modules', 'tco', 'web', 'index.ts'), 'utf8');
+  return [...new Set([...quelle.matchAll(/\{ text: '[^']+', icon: '[^']+', path: '(\/tco\/[^']+)'/g)].map((m) => m[1]))];
+}
+
+test('Kapitel des Vereinsportals: lesbar, mit Inhalt, Apps gibt es im Menü, Verweise haben ein Ziel', () => {
+  const h = ordnerLesen('tco', TCO);
+  assert.ok(h.kapitel.length >= 2);
+  const menue = menuePfade();
+  const ids = new Set(h.kapitel.map((k) => k.id));
+  const app = new Map<string, string>();
+  for (const k of h.kapitel) {
+    assert.ok(k.bloecke.length >= 3, `${k.id}: zu wenig Inhalt`);
+    assert.ok(k.abschnitte.length >= 1, `${k.id}: ohne Zwischenüberschrift (##)`);
+    for (const a of k.apps) {
+      assert.ok(menue.includes(a), `${k.id}: App ${a} steht nicht im Menü (modules/tco/web/index.ts)`);
+      // der Knopf „Hilfe“ öffnet genau ein Kapitel je App
+      assert.equal(app.get(a), undefined, `${k.id}: App ${a} hat schon das Kapitel ${app.get(a)}`);
+      app.set(a, k.id);
+    }
+    for (const v of verweise(k)) assert.ok(ids.has(v), `${k.id}: Verweis auf unbekanntes Kapitel ${v}`);
+  }
+  // Reihenfolge: nach Teil, darin nach „reihenfolge“
+  assert.deepEqual(h.kapitel.map((k) => k.teil), [...h.kapitel.map((k) => k.teil)].sort((a, b) => a - b));
+});
+
+/**
+ * Das Handbuch wächst kapitelweise: So viele Apps des Menüs haben noch kein Kapitel. Die Zahl darf nur sinken –
+ * wer ein Kapitel schreibt, senkt sie hier; eine neue App ohne Kapitel fällt auf.
+ */
+const OHNE_KAPITEL_HOECHSTENS = 68;
+
+test('Sperrklinke: Apps im Menü ohne Kapitel werden nicht mehr', () => {
+  const mit = new Set(ordnerLesen('tco', TCO).kapitel.flatMap((k) => k.apps));
+  const ohne = menuePfade().filter((p) => !mit.has(p));
+  assert.ok(ohne.length <= OHNE_KAPITEL_HOECHSTENS,
+    `${ohne.length} Apps ohne Kapitel im Anwenderhandbuch (höchstens ${OHNE_KAPITEL_HOECHSTENS}). Bitte ein Kapitel in modules/tco/anwenderhandbuch anlegen:\n${ohne.join('\n')}`);
+  assert.equal(ohne.length, OHNE_KAPITEL_HOECHSTENS, `Gut: nur noch ${ohne.length} Apps ohne Kapitel – bitte OHNE_KAPITEL_HOECHSTENS auf ${ohne.length} senken.`);
+});
+
+test('PDF: Deckblatt, Inhaltsverzeichnis und je Kapitel eine Seite; unbekannte Verweise werden zu Text', async () => {
+  const h = zusammen([ordnerLesen('tco', TCO)]);
+  const pdf = await handbuchDrucken(h, h.kapitel, { name: 'TC Test e.V.', farbe: 'E2701F' }, '2026-12-13');
+  assert.equal(pdf.subarray(0, 5).toString('latin1'), '%PDF-');
+  const seiten = (pdf.toString('latin1').match(/\/Type \/Page\b/g) ?? []).length;
+  assert.ok(seiten >= 2 + h.kapitel.length, `${seiten} Seiten`);
+  assert.match(kapitelText(h.kapitel.find((k) => k.id === 'tco-meine-arbeitsstunden') as Kapitel), /Vorstand: Meldung prüfen/);
+  const fremd = zusammen([{ titel: 'T', teile: [], kapitel: [kapitelLesen('x', 'a.md', '---\ntitel: A\nteil: 1\nstand: 2026-01-01\n---\nSiehe [B](kapitel:x-b).')] }]);
+  assert.deepEqual(fremd.kapitel[0].bloecke[0], { art: 'absatz', z: [{ t: 'Siehe ' }, { t: 'B' }, { t: '.' }] });
+});

@@ -5,6 +5,7 @@ import { Icon, Input } from '@ui5/webcomponents-react';
 import { api } from '../api';
 import { useHilfe } from '../hilfeKontext';
 import type { HilfeVideo } from '../hilfe';
+import { handbuchPfad, kapitelPasst } from '../handbuch';
 import { VideoDialog } from './HilfeVideos';
 import './portalSuche.css';
 
@@ -60,7 +61,10 @@ export function PortalSuche({ ort, slot }: { ort: 'kopf' | 'start'; slot?: strin
       .map((a): Treffer => ({ key: `APP:${a.pfad}`, art: 'Apps', icon: a.icon ?? 'action', titel: a.text, text: a.gruppe, pfad: a.pfad }));
     const v = (l: HilfeVideo[], art: string, icon: string) => l.filter((x) => passt(x.titel, klein) || passt(x.beschreibung, klein)).slice(0, 8)
       .map((x): Treffer => ({ key: `${art}:${x.id}`, art, icon, titel: x.titel, text: x.beschreibung, video: x }));
-    return [...apps, ...v(hilfe.videos, 'Hilfe und Videos', 'learning-assistant'), ...v(hilfe.dokumente, 'Vereinsdokumente', 'document-text')];
+    // Kapitel des Anwenderhandbuchs: Titel und Zwischenüberschriften (handbuch.ts)
+    const buch = (hilfe.handbuch?.kapitel ?? []).filter((k) => kapitelPasst(k, klein)).slice(0, 8)
+      .map((k): Treffer => ({ key: `HANDBUCH:${k.id}`, art: 'Handbuch', icon: 'course-book', titel: k.titel, text: k.abschnitte.find((a) => passt(a, klein)) ?? (k.fuer ? `Für ${k.fuer}` : undefined), pfad: handbuchPfad(k.id) }));
+    return [...apps, ...buch, ...v(hilfe.videos, 'Hilfe und Videos', 'learning-assistant'), ...v(hilfe.dokumente, 'Vereinsdokumente', 'document-text')];
   }, [klein, hilfe]);
 
   const alle = useMemo(() => [...lokal, ...(server?.fuer === b ? server.treffer : [])], [lokal, server, b]);

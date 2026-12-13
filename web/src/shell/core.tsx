@@ -23,6 +23,7 @@ const JobsPage = nachSeite(() => import('../pages/JobsPage'), 'JobsPage');
 // Hilfe und Neuigkeiten: erst beim Öffnen geladen (nachladen.ts)
 const HilfePage = nachSeite(() => import('../pages/HilfePage'), 'HilfePage');
 const HilfePflegePage = nachSeite(() => import('../pages/HilfePage'), 'HilfePflegePage');
+const HandbuchPage = nachSeite(() => import('../pages/HandbuchPage'), 'HandbuchPage');
 
 export const coreNav: { home: NavEntry; hilfe: NavEntry; admin: NavEntry } = {
   home: { text: 'Start', icon: 'home', path: '/' },
@@ -90,6 +91,9 @@ export const coreRoutes: RouteDef[] = [
   { path: '/admin/einstellungen', component: EinstellungenPage },
   { path: '/admin/funktionen', component: FunktionenPage, permission: 'core.funktionen:edit' },
   { path: '/hilfe', component: HilfePage },
+  // Anwenderhandbuch: Kapitel zu den eigenen Apps (pages/HandbuchPage.tsx)
+  { path: '/hilfe/handbuch', component: HandbuchPage },
+  { path: '/hilfe/handbuch/:id', component: HandbuchPage },
   { path: '/admin/hilfe', component: HilfePflegePage, permission: 'core.hilfe:edit' },
   // App „Schnittstellen“ (#232, S1); die bisherigen Adressen springen in den passenden Reiter
   // ohne eigenes Recht: Die App zeigt die Reiter, die der Benutzer sehen darf (web/src/schnittstellen.ts)

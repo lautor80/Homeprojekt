@@ -27,6 +27,8 @@ import { Section } from '../components/Section';
 import { datumLang } from '../versionen';
 import { appsAusNav, appsVorschlagen, groesseMb, istDokument, neuigkeitenBilden, neuigkeitPdfUrl, type AppEintrag, type HilfeArt, type HilfeVideo, type Neuigkeit } from '../hilfe';
 import { DIALOG_BREITE } from '../geraet';
+import { handbuchPdfUrl, handbuchPfad } from '../handbuch';
+import { PdfDialog } from '../components/PdfDialog';
 
 const P_PFLEGEN = 'core.hilfe:edit';
 
@@ -40,6 +42,7 @@ export function HilfePage() {
   const navigate = useNavigate();
   const [video, setVideo] = useState<{ liste: HilfeVideo[]; start?: number } | null>(null);
   const [suche, setSuche] = useState('');
+  const [handbuchPdf, setHandbuchPdf] = useState(false);
   if (!hilfe) return null;
   const s = suche.trim().toLowerCase();
   const passt = (t: string) => !s || t.toLowerCase().includes(s);
@@ -51,8 +54,19 @@ export function HilfePage() {
   const neuigkeiten = hilfe.neuigkeiten.filter((n) => passt(`${n.titel} ${n.text} ${n.modul ?? ''}`)).slice(0, 60);
 
   return (
-    <AppPage title="Hilfe und Videos" subtitle="Erklärvideos zu deinen Apps, Vereinsdokumente und was es Neues im Portal gibt"
+    <AppPage title="Hilfe und Videos" subtitle="Handbuch und Erklärvideos zu deinen Apps, Vereinsdokumente und was es Neues im Portal gibt"
              actions={<Input placeholder="Suchen" value={suche} showClearIcon onInput={(e) => setSuche(e.target.value)} style={{ width: '14rem' }} />}>
+      {hilfe.handbuch && (
+        <Section title="Anwenderhandbuch" count={hilfe.handbuch.kapitel.length}
+                 actions={<><Button icon="course-book" design="Emphasized" onClick={() => navigate(handbuchPfad())}>Handbuch öffnen</Button>
+                   <Button icon="pdf-attachment" onClick={() => setHandbuchPdf(true)}>Als PDF</Button></>}>
+          <div className="portal-hb__start" data-bereich="handbuch">
+            <span>Schritt für Schritt durch das Portal: {hilfe.handbuch.kapitel.length === 1 ? 'ein Kapitel' : `${hilfe.handbuch.kapitel.length} Kapitel`} zu deinen Apps. In jeder App öffnet der Knopf „Hilfe“ das passende Kapitel.</span>
+            {hilfe.handbuch.kapitel.filter((k) => passt(`${k.titel} ${k.abschnitte.join(' ')}`)).slice(0, s ? 12 : 0)
+              .map((k) => <Button key={k.id} design="Transparent" icon="document-text" onClick={() => navigate(handbuchPfad(k.id))}>{k.titel}</Button>)}
+          </div>
+        </Section>
+      )}
       {(hilfe.dokumente.length > 0) && (
         <div data-bereich="vereinsdokumente">
           <Title level="H4" style={{ margin: '0.5rem 0' }}>Vereinsdokumente</Title>
@@ -78,6 +92,7 @@ export function HilfePage() {
         </Section>
       ))}
       {video && <VideoDialog videos={video.liste} start={video.start} onClose={() => setVideo(null)} />}
+      {handbuchPdf && hilfe.handbuch && <PdfDialog url={handbuchPdfUrl(hilfe.handbuch.kapitel)} title="Anwenderhandbuch" filename="Anwenderhandbuch.pdf" onClose={() => setHandbuchPdf(false)} />}
     </AppPage>
   );
 }

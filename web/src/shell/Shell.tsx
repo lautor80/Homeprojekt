@@ -27,7 +27,8 @@ import { NeuigkeitenDialog } from './NeuigkeitenDialog';
 import { glockeMarkieren } from './glocke';
 import { HilfeProvider, useHilfe } from '../hilfeKontext';
 import { appsAusNav, type HilfeVideo } from '../hilfe';
-import { VideoDialog } from '../components/HilfeVideos';
+import type { KapitelKopf } from '../handbuch';
+import { HilfeZurSeite } from '../components/HilfeVideos';
 import { PortalSuche } from '../components/PortalSuche';
 import { BREITE, istKlein, useKlein, DIALOG_BREITE } from '../geraet';
 import { einstellungSetzen, useEinstellung, type Navigation } from '../benutzerEinstellungen';
@@ -100,8 +101,10 @@ export function Shell() {
   const shellbarRef = useRef<HTMLElement | null>(null);
   useEffect(() => glockeMarkieren(shellbarRef.current, neuAnzahl > 0), [neuAnzahl]);
   // Hilfe immer erreichbar (Fragezeichen in der Kopfzeile): Hilfe zur geöffneten App, sonst die App „Hilfe und Videos“
-  const [hilfeOffen, setHilfeOffen] = useState<HilfeVideo[] | null>(null);
+  const [hilfeOffen, setHilfeOffen] = useState<{ videos: HilfeVideo[]; kapitel: KapitelKopf | null } | null>(null);
   const hilfeHier = hilfe?.videosZurSeite(location.pathname) ?? [];
+  const kapitelHier = hilfe?.kapitelZurSeite(location.pathname) ?? null;
+  const hatHilfeHier = hilfeHier.length > 0 || !!kapitelHier;
   // Push-Nachrichten: Anmeldung dieses Geräts nach dem Anmelden auffrischen (nur wenn der Benutzer sie hier eingeschaltet hat)
   useEffect(() => { void pushAuffrischen(me.user.id); }, [me.user.id]);
   const [dunkel, setDunkel] = useState(aktuelleErscheinung() === 'dunkel');
@@ -227,8 +230,8 @@ export function Shell() {
               <ShellBarItem icon="home" text="Start" count={hinweise['/'] ? String(hinweise['/']) : undefined} {...{ 'stable-dom-ref': 'start' }}
                             onClick={() => gehe('/')} />
             )}
-            <ShellBarItem icon="sys-help" text={hilfeHier.length ? 'Hilfe zu dieser App' : 'Hilfe und Videos'} {...{ 'stable-dom-ref': 'hilfe' }}
-                          onClick={() => (hilfeHier.length ? setHilfeOffen(hilfeHier) : gehe('/hilfe'))} />
+            <ShellBarItem icon="sys-help" text={hatHilfeHier ? 'Hilfe zu dieser App' : 'Hilfe und Videos'} {...{ 'stable-dom-ref': 'hilfe' }}
+                          onClick={() => (hatHilfeHier ? setHilfeOffen({ videos: hilfeHier, kapitel: kapitelHier }) : gehe('/hilfe'))} />
           </ShellBar>
         }
         sideContent={!leisteSichtbar ? undefined : (
@@ -321,7 +324,7 @@ export function Shell() {
         {pwOpen && <ChangePasswordForm onDone={() => { setPwOpen(false); toast('Passwort geändert'); }} />}
       </Dialog>
       <Neuigkeiten offen={neuOpen} setOffen={setNeuOpen} onApp={gehe} />
-      {hilfeOffen && <VideoDialog videos={hilfeOffen} titel={hilfeOffen.length > 1 ? 'Hilfe zu dieser App' : undefined} onClose={() => setHilfeOffen(null)} />}
+      {hilfeOffen && <HilfeZurSeite kapitel={hilfeOffen.kapitel} videos={hilfeOffen.videos} onClose={() => setHilfeOffen(null)} />}
     </AblageProvider>
   );
 }

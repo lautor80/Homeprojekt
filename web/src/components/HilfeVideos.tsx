@@ -5,6 +5,8 @@ import { PdfDialog } from './PdfDialog';
 import './hilfe.css';
 import { useHilfe } from '../hilfeKontext';
 import { hinweisSchluessel, type HilfeVideo } from '../hilfe';
+import type { KapitelKopf } from '../handbuch';
+import { HandbuchDialog } from './Handbuch';
 import { DIALOG_BREITE } from '../geraet';
 
 export const videoUrl = (id: number) => `/api/hilfe/videos/${id}/datei`;
@@ -65,23 +67,36 @@ export function VideoDialog({ videos, start, titel, onClose }: { videos: HilfeVi
 }
 
 /**
- * Knopf „Hilfe“ im Kopf jeder App (AppPage): erscheint nur, wenn es zur App der Seite Erklärvideos gibt.
- * null, solange keine da sind – die App braucht dafür nichts zu tun.
+ * Hilfe zur App einer Seite: das Kapitel des Anwenderhandbuchs (mit „Erklärvideo ansehen“, wenn es eins gibt), sonst die
+ * Erklärvideos. Gemeinsam für den Knopf „Hilfe“ der App und das Fragezeichen der Kopfzeile.
+ */
+export function HilfeZurSeite({ kapitel, videos, onClose }: { kapitel: KapitelKopf | null; videos: HilfeVideo[]; onClose: () => void }) {
+  const [video, setVideo] = useState(!kapitel);
+  if (kapitel && !video) return <HandbuchDialog kapitel={kapitel} videos={videos} onVideo={() => setVideo(true)} onClose={onClose} />;
+  // aus dem Kapitel geöffnet: Schließen führt dorthin zurück
+  return <VideoDialog videos={videos} titel={videos.length > 1 ? 'Hilfe zu dieser App' : undefined} onClose={kapitel ? () => setVideo(false) : onClose} />;
+}
+
+/**
+ * Knopf „Hilfe“ im Kopf jeder App (AppPage): erscheint nur, wenn es zur App der Seite ein Kapitel im Anwenderhandbuch oder
+ * Erklärvideos gibt. null, solange nichts da ist – die App braucht dafür nichts zu tun.
  */
 export function useHilfeKnopf() {
   const hilfe = useHilfe();
-  const videos = hilfe?.videosZurSeite(window.location.pathname) ?? [];
-  return videos.length ? <HilfeKnopf videos={videos} data-hilfe /> : null;
+  const seite = window.location.pathname;
+  const videos = hilfe?.videosZurSeite(seite) ?? [];
+  const kapitel = hilfe?.kapitelZurSeite(seite) ?? null;
+  return videos.length || kapitel ? <HilfeKnopf videos={videos} kapitel={kapitel} data-hilfe /> : null;
 }
 
 /** ein Element (kein Fragment): die Werkzeugleiste der Seite macht aus jedem Teil eines Fragments einen eigenen Eintrag */
-function HilfeKnopf({ videos }: { videos: HilfeVideo[]; 'data-hilfe'?: boolean }) {
+function HilfeKnopf({ videos, kapitel }: { videos: HilfeVideo[]; kapitel: KapitelKopf | null; 'data-hilfe'?: boolean }) {
   const [offen, setOffen] = useState(false);
   return (
     <span>
-      <Button icon="sys-help" design="Transparent" tooltip={`Hilfe zu dieser App: ${videos.map(inhaltText).join(', ')}`}
+      <Button icon="sys-help" design="Transparent" tooltip={`Hilfe zu dieser App: ${[kapitel ? 'Handbuch' : null, ...videos.map(inhaltText)].filter(Boolean).join(', ')}`}
               accessibleName="Hilfe und Erklärvideos" onClick={() => setOffen(true)}>Hilfe</Button>
-      {offen && <VideoDialog videos={videos} titel={videos.length > 1 ? 'Hilfe zu dieser App' : undefined} onClose={() => setOffen(false)} />}
+      {offen && <HilfeZurSeite kapitel={kapitel} videos={videos} onClose={() => setOffen(false)} />}
     </span>
   );
 }
