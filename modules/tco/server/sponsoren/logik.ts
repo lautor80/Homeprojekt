@@ -55,6 +55,8 @@ export interface SponsorZeile extends SponsorEingabe {
   id: number;
   /** Name des verknüpften Mitglieds (Adressnummer), sonst null */
   adresse: string | null;
+  /** Vereinshomepage (#640): zeigen, Link, Logo vorhanden, Stand des Logos (für die Bildadresse) */
+  homepage: boolean; homepage_link: string | null; hat_logo: boolean; logo_stand: string | null;
   vertraege: VertragZeile[];
   jahressumme: number;
 }
@@ -117,6 +119,7 @@ export function jahrSumme(jahr: number, vertraege: VertragRoh[], merk: Map<strin
 export async function uebersicht(db: Db, jahr: number, stichtag: string): Promise<Uebersicht> {
   const sponsoren = await db`
     select s.id::int as id, s.name, s.ansprechpartner, s.strasse, s.plz, s.ort, s.telefon, s.email, s.notiz, s.aktiv, s.adrnr,
+           s.homepage, s.homepage_link, (s.logo is not null) as hat_logo, (extract(epoch from s.logo_stand))::bigint::text as logo_stand,
            nullif(trim(concat_ws(' ', m.vorname, m.nachname)), '') as adresse
       from tco.spo_sponsoren s left join tco.mitglieder m on m.adrnr = s.adrnr
      order by lower(s.name), s.id` as unknown as Omit<SponsorZeile, 'vertraege' | 'jahressumme'>[];

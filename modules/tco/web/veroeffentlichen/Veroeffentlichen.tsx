@@ -80,7 +80,7 @@ export function Veroeffentlichen() {
   const [u, setU] = useState<Uebersicht | null>(null);
   const [filter, setFilter] = useState<Filter>(() => (['entwurf', 'freigabe', 'geplant', 'fertig', 'fehler'].includes(query.get('filter') ?? '') ? query.get('filter') as Filter : 'alle'));
   const [error, setError] = useState<string | null>(null);
-  const [dlg, setDlg] = useState<'vorlage' | 'cfg' | null>(null);
+  const [dlg, setDlg] = useState<'vorlage' | 'cfg' | 'bausteine' | null>(null);
 
   const laden = useCallback(() => api.get<Uebersicht>(V).then(setU).catch((e) => setError((e as Error).message)), []);
   useEffect(() => { laden(); }, [laden]);
@@ -104,6 +104,7 @@ export function Veroeffentlichen() {
              actions={(
                <>
                  {darf.freigeben && <Button icon="action-settings" design="Transparent" onClick={() => setDlg('cfg')}>Einstellungen</Button>}
+                 {darf.freigeben && <Button icon="world" design="Transparent" tooltip="Was die Homepage aus dem Portal holt: Termine, Mitmachen, Ergebnisse, Sponsoren" onClick={() => setDlg('bausteine')}>Homepage-Bausteine</Button>}
                  {darf.edit && <Button icon="copy" onClick={() => setDlg('vorlage')}>Aus Termin / Spielbericht</Button>}
                  {darf.edit && <Button icon="add" design="Emphasized" onClick={() => neu()}>Neuer Beitrag</Button>}
                </>
@@ -146,6 +147,7 @@ export function Veroeffentlichen() {
         detail={id && u ? <Detail key={id} id={id} cfg={u.cfg} wordpress={u.wordpress} immich={u.immich} fertig={u.kanaele_fertig} onGeaendert={laden} onWeg={() => { oeffnen(null); laden(); }} /> : null}
       />
       {dlg === 'vorlage' && <VorlageDialog onClose={() => setDlg(null)} onWahl={(b) => { setDlg(null); neu(b); }} />}
+      {dlg === 'bausteine' && <BausteineDialog onClose={() => setDlg(null)} />}
       {dlg === 'cfg' && u && <CfgDialog cfg={u.cfg} onClose={() => setDlg(null)} onFertig={() => { setDlg(null); laden(); }} />}
     </AppPage>
   );
@@ -559,6 +561,65 @@ function ImmichDialog({ onClose, onWahl }: { onClose: () => void; onWahl: (link:
           Das Foto in Immich öffnen und die Adresse aus dem Browser kopieren. Das Portal holt eine verkleinerte Fassung ohne Orts- und Kameradaten
           und speichert sie am Beitrag. Die Bildrechte werden danach wie bei jedem anderen Bild abgefragt.
         </Text>
+      </FlexBox>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- Homepage-Bausteine (#640)
+interface HpDaten {
+  cfg: { termine: boolean; mitmachen: boolean; ergebnisse: boolean; sponsoren: boolean };
+  stand: { termine: number; ergebnisse: number; sponsoren: number; sponsoren_ohne_logo: number };
+  portal: string | null; basis: string; plugin_version: string;
+}
+const HP = `${V.replace(/\/veroeffentlichen$/, '')}/homepage`;
+
+/** Was die Homepage aus dem Portal holt (WordPress-Plugin „TCO Portal“): je Baustein ein Schalter, Kurzbefehl und aktueller Stand */
+function BausteineDialog({ onClose }: { onClose: () => void }) {
+  const [d, setD] = useState<HpDaten | null>(null);
+  const [c, setC] = useState<HpDaten['cfg'] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { api.get<HpDaten>(`${HP}/einstellungen`).then((r) => { setD(r); setC(r.cfg); }).catch((e) => setError((e as Error).message)); }, []);
+  async function sichern() {
+    if (!c) return;
+    setBusy(true); setError(null);
+    try { await api.put(`${HP}/einstellungen`, c); toast('Homepage-Bausteine gesichert'); onClose(); } catch (e) { setError((e as Error).message); setBusy(false); }
+  }
+  const zeilen: { key: keyof HpDaten['cfg']; titel: string; kurz: string; stand: string }[] = d ? [
+    { key: 'termine', titel: 'Termine', kurz: '[tco_termine anzahl="5"]', stand: `${d.stand.termine} kommende Termine mit „Auf der Vereinshomepage zeigen“ (Haken im Vereinskalender)` },
+    { key: 'mitmachen', titel: 'Mitmachen', kurz: '[tco_mitmachen]', stand: 'Knöpfe zu Schnuppertraining und Mitgliedsantrag' },
+    { key: 'ergebnisse', titel: 'Mannschaftsergebnisse', kurz: '[tco_ergebnisse anzahl="10"]', stand: `${d.stand.ergebnisse} entschiedene Spielberichte, nur das Mannschaftsergebnis ohne Spielernamen` },
+    { key: 'sponsoren', titel: 'Sponsoren', kurz: '[tco_sponsoren]',
+      stand: `${d.stand.sponsoren} Sponsoren mit „Auf der Vereinshomepage zeigen“${d.stand.sponsoren_ohne_logo ? `, davon ${d.stand.sponsoren_ohne_logo} ohne Logo (erscheinen mit Namen)` : ''}` },
+  ] : [];
+  return (
+    <Dialog open headerText="Homepage-Bausteine" className="portal-dialog--klein" onClose={onClose}
+            footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={busy || !c} onClick={sichern}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+      <FlexBox direction="Column" style={{ gap: '0.5rem', width: 'min(560px, 84vw)' }}>
+        {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
+        <Text>
+          Die Homepage holt diese Inhalte selbst aus dem Portal, ohne doppelte Pflege. Öffentlich ist nur, was hier eingeschaltet
+          und am einzelnen Termin bzw. Sponsor angehakt ist.
+        </Text>
+        {d && !d.portal && <MessageStrip design="Critical" hideCloseButton>Die Portal-Adresse ist nicht eingerichtet (Administration → Einstellungen). Bis dahin gilt {d.basis}.</MessageStrip>}
+        {c && zeilen.map((z) => (
+          <div key={z.key} className="pub-baustein">
+            <CheckBox text={z.titel} checked={c[z.key]} onChange={(e) => setC({ ...c, [z.key]: e.target.checked })} />
+            <Text className="portal-muted portal-small">{z.stand}</Text>
+            <code className="pub-baustein__kurz">{z.kurz}</code>
+          </div>
+        ))}
+        {d && (
+          <>
+            <Label style={{ marginTop: '0.5rem' }}>WordPress-Plugin „TCO Portal“ (Version {d.plugin_version})</Label>
+            <Text className="portal-muted portal-small">
+              Einmal herunterladen und in WordPress unter Plugins → Installieren → Plugin hochladen einspielen und aktivieren. Danach die
+              Kurzbefehle oben in eine Seite einfügen (Block „Shortcode“). Die Homepage speichert die Daten 15 Minuten zwischen.
+            </Text>
+            <FlexBox><Button icon="download" onClick={() => { window.location.href = `${HP}/plugin.zip`; }}>Plugin herunterladen</Button></FlexBox>
+          </>
+        )}
       </FlexBox>
     </Dialog>
   );

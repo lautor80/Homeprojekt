@@ -44,6 +44,7 @@ interface Ev {
   medenspiel?: boolean;
   /** Link zur Online-Teilnahme (z. B. Teams-Meeting) */
   online_link?: string | null;
+  homepage?: boolean;
   /** weitere Personen anmeldbar (Veranstaltung/Arbeitseinsatz immer, sonst nur mit Schalter „Begleitpersonen erfassen“) */
   begleitung_moeglich: boolean;
   zusagen: number; begleitpersonen: number; absagen: number; vielleicht: number;
@@ -540,6 +541,8 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
     anmeldeschluss: lokal(e.anmeldeschluss ?? null), max: e.max_teilnehmer ? String(e.max_teilnehmer) : '', begleitung: !!e.begleitung,
     sichtbar: e.teilnehmer_sichtbar ?? true, gruppen: e.gruppen ?? [], abgesagt: !!e.abgesagt,
     gebuehr: e.gebuehr ? String(e.gebuehr).replace('.', ',') : '', konto: e.gebuehr_konto ?? '', online: e.online_link ?? '',
+    // neu: vorbelegt bei Veranstaltung und Turnier (#640); beim Ändern gilt, was gespeichert ist
+    homepage: e.homepage ?? (!e.id && ['VERANSTALTUNG', 'TURNIER'].includes(e.kategorie ?? 'VERANSTALTUNG')),
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -551,7 +554,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
         ganztags: f.ganztags, anmeldung: f.anmeldung, anmeldeschluss: f.anmeldung ? ausLokal(f.anmeldeschluss) : null, max_teilnehmer: f.max ? Number(f.max) : null,
         begleitung: f.begleitung, teilnehmer_sichtbar: f.sichtbar, gruppen: f.gruppen, abgesagt: f.abgesagt,
         gebuehr: f.anmeldung && f.gebuehr.trim() ? (zahlLesen(f.gebuehr.trim()) ?? 0) : null, gebuehr_konto: f.anmeldung && f.gebuehr.trim() ? f.konto.trim() || null : null,
-        online_link: f.online.trim() || null,
+        online_link: f.online.trim() || null, homepage: f.homepage,
       };
       const r = e.id ? await api.put<{ text: string }>(`${K}/${e.id}`, body) : await api.post<{ text: string }>(K, body);
       onGespeichert(r.text);
@@ -566,7 +569,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
         <Input value={f.titel} maxlength={120} onInput={(x) => setF({ ...f, titel: x.target.value })} />
         <div className="portal-kal__zwei">
           <div><Label>Art</Label>
-            <Select style={{ width: '100%' }} onChange={(x) => setF({ ...f, kategorie: (x.detail.selectedOption as HTMLElement).dataset.k! })}>
+            <Select style={{ width: '100%' }} onChange={(x) => { const k = (x.detail.selectedOption as HTMLElement).dataset.k!; setF({ ...f, kategorie: k, ...(e.id ? {} : { homepage: ['VERANSTALTUNG', 'TURNIER'].includes(k) }) }); }}>
               {Object.entries(d.kategorien).map(([k, t]) => <Option key={k} data-k={k} selected={f.kategorie === k}>{t}</Option>)}
             </Select>
           </div>
@@ -603,6 +606,7 @@ function EventDialog({ e, d, onClose, onGespeichert }: { e: Partial<Ev>; d: Date
             <CheckBox text="Mitglieder sehen, wer zugesagt hat" checked={f.sichtbar} onChange={(x) => setF({ ...f, sichtbar: x.target.checked })} />
           </>
         )}
+        <CheckBox text="Auf der Vereinshomepage zeigen (öffentlich: Titel, Zeit, Ort, Beschreibung)" checked={f.homepage} onChange={(x) => setF({ ...f, homepage: x.target.checked })} />
         {e.id && <CheckBox text="Veranstaltung abgesagt" checked={f.abgesagt} onChange={(x) => setF({ ...f, abgesagt: x.target.checked })} />}
       </div>
     </Dialog>,

@@ -25,6 +25,7 @@ import { gruppenRoutes, P_GR } from './gruppen/routes.js';
 import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
 import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
 import { P_PUB, veroeffentlichenRoutes } from './veroeffentlichen/routes.js';
+import { homepageRoutes } from './homepage/routes.js';
 import { kontenRoutes, P_KONTEN } from './konten/routes.js';
 import { finanzRoutes, P_FINANZ } from './finanz/routes.js';
 import { beitraegeRoutes, P_BEITRAEGE } from './beitraege/routes.js';
@@ -197,6 +198,7 @@ async function routes(app: FastifyInstance) {
   await gruppenRoutes(app);
   await rundschreibenRoutes(app);
   await veroeffentlichenRoutes(app);
+  await homepageRoutes(app);
   await kontenRoutes(app);
   await produkteRoutes(app);
   await antragRoutes(app);

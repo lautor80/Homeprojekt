@@ -14,3 +14,7 @@
 
 /* Zellen der Vertragstabelle: Zusatzzeilen nicht abschneiden, sondern kürzen */
 .spo-zeile > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+
+/* Logo für die Vereinshomepage (#640) */
+.portal-spo__logo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.portal-spo__logo img { max-height: 3.5rem; max-width: 12rem; object-fit: contain; background: var(--sapList_Background); border: 1px solid var(--sapList_BorderColor); border-radius: 0.25rem; padding: 0.25rem; }

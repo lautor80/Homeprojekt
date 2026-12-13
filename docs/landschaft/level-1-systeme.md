@@ -240,6 +240,7 @@ flowchart LR
 | gutschein | 14 |
 | halle | 55 |
 | haushalt | 28 |
+| homepage | 12 |
 | index | 6 |
 | instandhaltung | 31 |
 | inventar | 10 |
