@@ -22,7 +22,8 @@ export function PruefungReiter({ zeilen, onAktualisieren }: { zeilen: SpieltagZe
   const [error, setError] = useState<string | null>(null);
   const reihe = (s: string) => zeilen.filter((z) => z.status === s).sort((a, b) => a.datum.localeCompare(b.datum));
   const eingereicht = reihe('eingereicht'), geprueft = reihe('geprueft');
-  const uebertragen = reihe('uebertragen').slice(-10).reverse();
+  // Auswärtsspiele aus nuLiga gehören nicht zur Prüfung
+  const uebertragen = reihe('uebertragen').filter((z) => z.quelle !== 'nuliga').slice(-10).reverse();
   const zurueck = zeilen.filter((z) => z.status === 'entwurf' && z.rueckgabe);
 
   async function kopieren() {

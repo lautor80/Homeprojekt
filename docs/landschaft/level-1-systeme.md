@@ -25,7 +25,7 @@ flowchart LR
       B_Dokumente["<b>Dokumente</b><br/>Dokumenteneingang<br/>Dokumenten-Upload"]
     end
     AUTH["1 · Anmeldung & Rollen<br/>core.users · Sessions"]
-    ANB["2 · Anbindungen<br/>Homepage (WordPress)<br/>Rückmeldungen Jugendtraining (n8n)<br/>Schulferien Saarland (n8n)<br/>EP3-Export Hallenbuchungen (n8n)<br/>Maileingang jetzt abrufen (n8n)<br/>Paperless-Qualifizierung (n8n)<br/>SumUp (Online-Zahlung)<br/>PayPal (Online-Zahlung)<br/>Paperless-ngx TC Oberthal<br/>E-Mail-Versand (n8n)<br/>Nextcloud<br/>Euroflex E-Mail-Versand (Outlook 365, n8n)<br/>Paperless-ngx Euroflex"]
+    ANB["2 · Anbindungen<br/>Homepage (WordPress)<br/>Facebook-Seite<br/>Rückmeldungen Jugendtraining (n8n)<br/>Schulferien Saarland (n8n)<br/>EP3-Export Hallenbuchungen (n8n)<br/>Maileingang jetzt abrufen (n8n)<br/>Paperless-Qualifizierung (n8n)<br/>SumUp (Online-Zahlung)<br/>PayPal (Online-Zahlung)<br/>Paperless-ngx TC Oberthal<br/>E-Mail-Versand (n8n)<br/>Nextcloud<br/>Euroflex E-Mail-Versand (Outlook 365, n8n)<br/>Paperless-ngx Euroflex"]
     RT["5 · Laufzeit<br/>db · gotenberg · backup · caddy · paperless-db · paperless-redis · paperless-tika · paperless · n8n"]
     N8N["n8n<br/>Euroflex Maileingang<br/>Euroflex Mailversand<br/>TCO EP3 Import Portal<br/>TCO Maileingang<br/>TCO Mailversand<br/>TCO Paperless Qualifizierung"]
     PL[("Paperless-ngx")]
@@ -164,6 +164,7 @@ flowchart LR
 | Kennung | Bezeichnung | n8n-Workflow | Beschreibung | Quelle |
 |---|---|---|---|---|
 | `tco.wordpress` | Homepage (WordPress) |  | Beiträge aus der App „Veröffentlichen“ auf die Vereinshomepage übertragen (WordPress-REST-Schnittstelle, kein Plugin nötig).  | `modules/tco/server/verbindung.ts` |
+| `tco.facebook` | Facebook-Seite |  | Beiträge aus der App „Veröffentlichen“ auf die Facebook-Seite des Vereins übertragen (Graph-Schnittstelle von Meta).  | `modules/tco/server/verbindung.ts` |
 | `tco.stunden` | Rückmeldungen Jugendtraining (n8n) |  | Liest die Stundenrückmeldungen der Trainer aus Nextcloud über den n8n-Webhook TCO_N8N_STUNDEN. Anmeldung am Webhook mit Benutzer und Passwort, sofern n8n sie verlangt. | `modules/tco/server/verbindung.ts` |
 | `tco.ferien` | Schulferien Saarland (n8n) |  | Ferien und Feiertage je Jahr über den n8n-Webhook ferien-saarland. Anmeldung wie bei den Rückmeldungen. | `modules/tco/server/verbindung.ts` |
 | `tco.ep3` | EP3-Export Hallenbuchungen (n8n) | TCO EP3 Import Portal | Übernahme der Hallenbuchungen und Kunden aus dem EP3-Buchungssystem über n8n. Der Test ruft den Export ab, übernimmt aber nichts. | `modules/tco/server/verbindung.ts` |
@@ -267,7 +268,7 @@ flowchart LR
 | soll | 12 |
 | spielpartner | 12 |
 | sponsoren | 12 |
-| sport | 42 |
+| sport | 44 |
 | teilnehmer | 7 |
 | trainingsplan | 4 |
 | turnier | 41 |

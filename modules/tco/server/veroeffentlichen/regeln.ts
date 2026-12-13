@@ -1,7 +1,8 @@
 /**
  * Veröffentlichen – Regeln ohne Datenbank (auch von der Oberfläche genutzt): Status und Übergänge, Vier-Augen-Prinzip,
- * Bildrechte-Prüfung, Vorlagen-Texte und die Umwandlung des Beitrags in einen WordPress-Beitrag.
+ * Bildrechte-Prüfung, Vorlagen-Texte und die Umwandlung des Beitrags in einen WordPress-Beitrag bzw. den Text für Facebook.
  */
+import { gliederungVon, textLesen, type Stueck } from '../vorstand/format.js';
 
 export const STATUS = ['ENTWURF', 'ZUR_FREIGABE', 'GEPLANT', 'VEROEFFENTLICHT'] as const;
 export type Status = typeof STATUS[number];
@@ -12,8 +13,12 @@ export const STATUS_TEXT: Record<Status, string> = {
 export const KANAELE = ['WORDPRESS', 'FACEBOOK', 'INSTAGRAM'] as const;
 export type Kanal = typeof KANAELE[number];
 export const KANAL_TEXT: Record<Kanal, string> = { WORDPRESS: 'Homepage', FACEBOOK: 'Facebook', INSTAGRAM: 'Instagram' };
-/** Kanäle, die das Portal schon bedienen kann – Facebook (#698) und Instagram (#699) folgen */
-export const KANAELE_FERTIG: readonly Kanal[] = ['WORDPRESS'];
+/** Kanäle, die das Portal schon bedienen kann – Instagram (#699) folgt */
+export const KANAELE_FERTIG: readonly Kanal[] = ['WORDPRESS', 'FACEBOOK'];
+/** Wo der Kanal eingerichtet wird (Administration → Schnittstellen → …) */
+export const KANAL_REITER: Record<Kanal, string> = { WORDPRESS: 'Homepage', FACEBOOK: 'Facebook', INSTAGRAM: 'Instagram' };
+/** höchste Länge des eigenen Textes je Kanal */
+export const KANAL_TEXT_MAX = 2200;
 
 export const KANAL_STATUS = ['OFFEN', 'OK', 'FEHLER', 'ZURUECKGENOMMEN'] as const;
 export type KanalStatus = typeof KANAL_STATUS[number];
@@ -112,13 +117,18 @@ export function bildrechtePruefen(bilder: BildInfo[], text = ''): Bildrechte {
 export interface Kern { titel: string; text: string; kanaele: { kanal: Kanal; aktiv: boolean }[] }
 
 /** Was fehlt, bevor der Beitrag zur Freigabe gehen kann (leer = nichts) */
-export function einreichenFehler(k: Kern, rechte: Bildrechte): string[] {
+export function einreichenFehler(k: Kern, rechte: Bildrechte, nichtEingerichtet: readonly Kanal[] = []): string[] {
   const f: string[] = [];
   if (!k.titel.trim()) f.push('Bitte einen Titel angeben.');
   if (!k.text.trim()) f.push('Bitte einen Text schreiben.');
   const aktiv = k.kanaele.filter((x) => x.aktiv);
   if (!aktiv.length) f.push('Bitte mindestens einen Kanal wählen.');
-  for (const x of aktiv) if (!KANAELE_FERTIG.includes(x.kanal)) f.push(`${KANAL_TEXT[x.kanal]} ist noch nicht angebunden – bitte das Häkchen entfernen.`);
+  for (const x of aktiv) {
+    if (!KANAELE_FERTIG.includes(x.kanal)) f.push(`${KANAL_TEXT[x.kanal]} ist noch nicht angebunden – bitte das Häkchen entfernen.`);
+    else if (nichtEingerichtet.includes(x.kanal)) {
+      f.push(`${KANAL_TEXT[x.kanal]} ist nicht eingerichtet (Administration → Schnittstellen → ${KANAL_REITER[x.kanal]}) – bitte einrichten oder das Häkchen entfernen.`);
+    }
+  }
   return [...f, ...rechte.fehler];
 }
 
@@ -175,6 +185,45 @@ export function wpInhalt(textHtml: string, link: string | null, weitere: WpBild[
   if (link) teile.push(`<p><a href="${escHtml(link)}">Mehr erfahren</a></p>`);
   for (const b of weitere) teile.push(`<figure class="wp-block-image"><img src="${escHtml(b.url)}" alt="${escHtml(b.alt)}"/></figure>`);
   return teile.filter(Boolean).join('\n');
+}
+
+// ---------------------------------------------------------------- Facebook
+
+/** Bildzeilen des Editors ({Bild:12}) gehören nicht in den Text eines Kanals */
+const BILDZEILE = /^\{Bild:\d+(\|\w+)?\}$/;
+
+/** Stücke einer Zeile als reiner Text: Verknüpfungen mit Bezeichnung als „Bezeichnung (Adresse)“, Durchgestrichenes entfällt */
+function zeileSchlicht(z: Stueck[]): string {
+  let out = '';
+  z.forEach((s, i) => {
+    if (s.durch) return;
+    out += s.text;
+    const href = s.href && !s.href.startsWith('mailto:') ? s.href : null;
+    if (!href || z[i + 1]?.href === s.href) return;
+    // Bezeichnung über alle Stücke derselben Verknüpfung
+    let j = i, name = '';
+    while (j >= 0 && z[j].href === s.href) name = z[j--].text + name;
+    const kurz = (x: string) => x.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '').toLowerCase();
+    if (kurz(name) !== kurz(href)) out += ` (${href})`;
+  });
+  return out;
+}
+
+/**
+ * Text des Facebook-Beitrags. Facebook kennt keine Formatierung: Titel, Leerzeile, der Text ohne Formatzeichen
+ * (Listen mit „•“ bzw. Nummern, Verknüpfungen ausgeschrieben). Ein eigener Text für Facebook ersetzt Titel und Text.
+ * Die Verknüpfung „Mehr erfahren“ steht am Ende, wenn Bilder dabei sind – ohne Bilder zeigt Facebook sie als Vorschau.
+ */
+export function fbText(b: { titel: string; text: string; link: string | null }, eigen: string | null | undefined, mitBildern: boolean): string {
+  const koerper = (t: string) => textLesen(t.split('\n').filter((z) => !BILDZEILE.test(z.trim())).join('\n')).map((x) => (x.art === 'absatz'
+    ? x.zeilen.map(zeileSchlicht).join('\n')
+    : x.punkte.map((z, i) => {
+      const g = gliederungVon(x, i);
+      return `${'  '.repeat(g.ebene)}${g.nummeriert ? `${g.nr}.` : '•'} ${zeileSchlicht(z)}`;
+    }).join('\n'))).join('\n\n').trim();
+  const teile = eigen?.trim() ? [koerper(eigen)] : [b.titel.trim(), koerper(b.text)];
+  if (b.link && mitBildern) teile.push(`Mehr erfahren: ${b.link}`);
+  return teile.filter(Boolean).join('\n\n');
 }
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';

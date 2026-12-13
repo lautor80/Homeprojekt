@@ -11,6 +11,9 @@ export const BERICHT_STATUS: Record<string, { text: string; state: 'None' | 'Inf
   geprueft: { text: 'geprüft', state: 'Positive' },
   uebertragen: { text: 'in nuLiga', state: 'Positive' },
 };
+/** Anzeige des Status; Berichte von Auswärtsspielen kommen aus nuLiga */
+export const statusAnzeige = (status: keyof typeof BERICHT_STATUS, quelle?: string | null) =>
+  (quelle === 'nuliga' ? { text: 'aus nuLiga', state: 'Positive' as const } : BERICHT_STATUS[status]);
 export type BerichtStatus = 'entwurf' | 'eingereicht' | 'geprueft' | 'uebertragen';
 
 export interface SpieltagZeile {
@@ -21,6 +24,10 @@ export interface SpieltagZeile {
   /** der angemeldete Benutzer darf den Bericht bearbeiten (alle Mannschaften oder eigene als Mannschaftsführer) */
   darf: boolean;
   listeHeim: number | null; listeGast: number | null;
+  /** Bericht aus nuLiga übernommen (Auswärtsspiel); null = kein Bericht */
+  quelle?: 'portal' | 'nuliga' | null;
+  /** Auswärtsspiel – der Bericht kommt aus nuLiga und wird im Portal nicht gepflegt */
+  auswaerts?: boolean;
 }
 export interface Spieltage { saisons: string[]; zeilen: SpieltagZeile[]; mannschaftsfuehrer: boolean }
 export interface Mannschaften {
@@ -47,6 +54,10 @@ export interface Seite {
 export interface BerichtAntwort {
   spieltag: { id: number; saison: string; datum: string; uhrzeit: string | null; nr: string; halle: string; platz: string; liga: string; heim: string; gast: string };
   heim: Seite; gast: Seite;
+  /** Auswärtsspiel: Bericht aus nuLiga, schreibgeschützt */
+  auswaerts?: boolean;
+  quelle?: 'portal' | 'nuliga';
+  nuligaMeeting?: string | null;
   daten: SbDaten; gespeichert: boolean; status: BerichtStatus; stand: string | null;
   freigaben: { heim: Freigabe | null; gast: Freigabe | null; osr: Freigabe | null };
   /** Pflicht-Freigaben (eigene Mannschaft); die des Gegners ist freiwillig */

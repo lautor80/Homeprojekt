@@ -257,7 +257,7 @@ export const TCO_JOBS: JobDef[] = [
   {
     id: 'tco.veroeffentlichen.planen',
     text: 'Veröffentlichen: geplante Beiträge übertragen',
-    beschreibung: 'Überträgt freigegebene Beiträge, deren geplanter Zeitpunkt erreicht ist, auf die Homepage (WordPress). '
+    beschreibung: 'Überträgt freigegebene Beiträge, deren geplanter Zeitpunkt erreicht ist, auf die Homepage (WordPress) und auf Facebook. '
       + 'Schlägt eine Übertragung fehl, steht der Fehler am Beitrag und im Arbeitsvorrat; „Erneut übertragen“ in der App holt sie nach.',
     bereich: 'Mitglieder → Veröffentlichen',
     standardPlan: { art: 'intervall', minuten: 5 },
@@ -272,6 +272,24 @@ export const TCO_JOBS: JobDef[] = [
       for (const b of r) for (const e of b.ergebnisse) ctx.log(`Beitrag ${b.id} „${b.titel}“: ${e.text}`, e.ok ? 'info' : 'warnung');
       const fehler = r.filter((b) => b.ergebnisse.some((e) => !e.ok)).length;
       return `${r.length} Beitrag/Beiträge übertragen${fehler ? `, davon ${fehler} mit Fehler` : ''}.`;
+    },
+  },
+  {
+    id: 'tco.veroeffentlichen.facebook',
+    text: 'Veröffentlichen: Facebook-Zugang prüfen',
+    beschreibung: 'Prüft täglich, ob der Seiten-Token der Facebook-Seite noch gilt (Administration → Schnittstellen → Facebook). '
+      + 'Ist er abgelaufen oder entzogen, steht „Facebook-Zugang erneuern“ im Arbeitsvorrat, bis ein gültiger Token eingetragen ist. Der Lauf legt bei Facebook nichts an.',
+    bereich: 'Mitglieder → Veröffentlichen',
+    standardPlan: { art: 'taeglich', uhrzeit: '06:40', wochentage: [] },
+    recht: 'tco.veroeffentlichen:freigeben',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Veröffentlichen'));
+      if (aus) return aus;
+      const { facebookPruefen } = await import('./veroeffentlichen/logik.js');
+      const r = await facebookPruefen();
+      if (!r.eingerichtet) return nichts(ctx, r.text);
+      if (!r.ok) ctx.log(r.text, 'warnung');
+      return r.ok ? r.text : `Facebook-Zugang nicht in Ordnung: ${r.text}`;
     },
   },
   {
@@ -648,7 +666,8 @@ export const TCO_JOBS: JobDef[] = [
       + 'trägt sie in den Vereinskalender ein (Art „Mannschaft / Spieltag“, mit Platzzuordnung) und sperrt die Freiplätze als '
       + '„Medenspiel <Altersklasse>“ – nur vom 1. Mai bis 30. September und nur die Freiplätze 1–5, nie die Halle: '
       + '4er-Mannschaft 2 Plätze für 5 Stunden, 6er-Mannschaft 3 Plätze für 6 Stunden. Verlegungen werden nachgeführt, Buchungen nie storniert (Konflikte im Protokoll). '
-      + 'Für die App Spielberichte: Spieltag je Begegnung und die Spieler aller beteiligten Vereine (auch der Gäste) aus der nuLiga-Vereinsmeldeliste der Konkurrenz (alle Spieler, Mannschaft aus den Mannschaftsportraits) in die Meldelisten.',
+      + 'Für die App Spielberichte: Spieltag je Begegnung und die Spieler aller beteiligten Vereine (auch der Gäste) aus der nuLiga-Vereinsmeldeliste der Konkurrenz (alle Spieler, Mannschaft aus den Mannschaftsportraits) in die Meldelisten. '
+      + 'Auswärtsspiele: Den Spielbericht (Aufstellung und Sätze) trägt der Gastgeber in nuLiga ein – er wird schreibgeschützt übernommen (für Anzeige und Hallenabrechnung), Korrekturen zwei Wochen lang nachgezogen.',
     bereich: 'Allgemein → Vereinskalender',
     standardPlan: { art: 'taeglich', uhrzeit: '04:20', wochentage: [] },
     recht: 'tco.kalender:edit',
@@ -661,7 +680,7 @@ export const TCO_JOBS: JobDef[] = [
       const { withChange, sql } = await db();
       const [v] = await sql`select nuliga_vereine from tco.verein where id = 1`;
       return nuligaLauf(heute(), ctx.von.name, (fn) => withChange(aenderung(ctx, 'KAL_EVENT', 'nuLiga-Medenspiele'), fn), (t, stufe) => ctx.log(t, stufe ?? 'info'),
-        nuligaVereine(v?.nuliga_vereine as string | null));
+        nuligaVereine(v?.nuliga_vereine as string | null), sql as never);
     },
   },
   {

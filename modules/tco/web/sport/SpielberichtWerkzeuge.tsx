@@ -22,7 +22,7 @@ import { DIALOG_BREITE } from '@core/geraet';
  */
 interface Hinweis { bereich: string; text: string }
 interface Vorschlag {
-  daten: SbDaten; hinweise: Hinweis[]; quelle: 'texterkennung' | 'ki'; text: string;
+  daten: SbDaten; hinweise: Hinweis[]; quelle: 'texterkennung' | 'ki' | 'nuliga'; text: string;
   erkannt: { einzel: number; doppel: number; spieler: number; saetze: number };
 }
 
@@ -60,6 +60,32 @@ function fotoVorbereiten(f: File): Promise<string> {
     img.onerror = () => { URL.revokeObjectURL(url); err(new Error(`„${f.name}“ konnte nicht gelesen werden (Format nicht unterstützt?).`)); };
     img.src = url;
   });
+}
+
+const QUELLE = { texterkennung: 'Texterkennung', ki: 'KI', nuliga: 'nuLiga' } as const;
+
+/** Meldung nach dem Übernehmen (Foto oder KI): was übernommen wurde, Hinweise zum Prüfen, „Rückgängig“ */
+function VorschlagMeldung({ v, onClose, onRueckgaengig }: { v: Vorschlag; onClose: () => void; onRueckgaengig: () => void }) {
+  const e = v.erkannt;
+  return (
+    <MessageStrip design={v.hinweise.length ? 'Critical' : 'Positive'} onClose={onClose} style={{ marginTop: '0.5rem' }}>
+      <div>
+        <b>{QUELLE[v.quelle]}:</b> {e.einzel} Einzel, {e.doppel} Doppel, {e.spieler} Spieler und {e.saetze} Ergebnisse übernommen
+        {' '}– noch nicht gesichert. Bitte jede Zeile mit dem Bogen vergleichen.
+      </div>
+      {v.hinweise.length > 0 && (
+        <ul style={{ margin: '0.35rem 0 0.35rem 1.1rem', padding: 0 }}>
+          {v.hinweise.map((h, i) => <li key={i}><b>{h.bereich}:</b> {h.text}</li>)}
+        </ul>
+      )}
+      <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <Button design="Transparent" icon="undo" onClick={onRueckgaengig}>Rückgängig</Button>
+        <details><summary className="portal-small">gelesener Text</summary>
+          <pre style={{ whiteSpace: 'pre-wrap', fontSize: '0.75rem', maxHeight: '14rem', overflow: 'auto' }}>{v.text}</pre>
+        </details>
+      </div>
+    </MessageStrip>
+  );
 }
 
 export function FotoUebernehmen({ id, daten, ki, gesperrt, onUebernehmen }: {
@@ -101,7 +127,6 @@ export function FotoUebernehmen({ id, daten, ki, gesperrt, onUebernehmen }: {
     }
   }
 
-  const e = ergebnis?.v.erkannt;
   return (
     <div>
       {/* Kamera: capture öffnet direkt die Kamera. Galerie / Datei: ohne capture – Fotomediathek, Dateien und PDF
@@ -123,25 +148,7 @@ export function FotoUebernehmen({ id, daten, ki, gesperrt, onUebernehmen }: {
       {bogen && <PdfDialog url={`${SB}/${id}/bogen?format=${daten.format}`} title="Erfassungsbogen" filename={`Erfassungsbogen ${id}.pdf`} onClose={() => setBogen(false)} />}
       {busy && <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.5rem' }}><BusyIndicator active size="S" /><Text>{busy}</Text></div>}
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ marginTop: '0.5rem' }}>{fehler}</MessageStrip>}
-      {ergebnis && e && (
-        <MessageStrip design={ergebnis.v.hinweise.length ? 'Critical' : 'Positive'} onClose={() => setErgebnis(null)} style={{ marginTop: '0.5rem' }}>
-          <div>
-            <b>{ergebnis.v.quelle === 'ki' ? 'KI' : 'Texterkennung'}:</b> {e.einzel} Einzel, {e.doppel} Doppel, {e.spieler} Spieler und {e.saetze} Ergebnisse übernommen
-            {' '}– noch nicht gesichert. Bitte jede Zeile mit dem Bogen vergleichen.
-          </div>
-          {ergebnis.v.hinweise.length > 0 && (
-            <ul style={{ margin: '0.35rem 0 0.35rem 1.1rem', padding: 0 }}>
-              {ergebnis.v.hinweise.map((h, i) => <li key={i}><b>{h.bereich}:</b> {h.text}</li>)}
-            </ul>
-          )}
-          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <Button design="Transparent" icon="undo" onClick={() => { onUebernehmen(ergebnis.vorher); setErgebnis(null); }}>Rückgängig</Button>
-            <details><summary className="portal-small">gelesener Text</summary>
-              <pre style={{ whiteSpace: 'pre-wrap', fontSize: '0.75rem', maxHeight: '14rem', overflow: 'auto' }}>{ergebnis.v.text}</pre>
-            </details>
-          </div>
-        </MessageStrip>
-      )}
+      {ergebnis && <VorschlagMeldung v={ergebnis.v} onClose={() => setErgebnis(null)} onRueckgaengig={() => { onUebernehmen(ergebnis.vorher); setErgebnis(null); }} />}
     </div>
   );
 }

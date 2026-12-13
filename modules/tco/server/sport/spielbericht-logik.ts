@@ -349,12 +349,16 @@ export function vereinUndNummer(team: string): { verein: string; nr: number } {
   return { verein: t, nr: 1 };
 }
 
+/** noch nichts erfasst: keine Spieler, keine Sätze, keine Wertung „Aufgabe“/„kampflos“ */
+export function berichtLeer(d: SbDaten): boolean {
+  return [...d.einzel, ...d.doppel].every((m) => !m.a.some(Boolean) && !m.b.some(Boolean) && m.saetze.every(([x, y]) => x == null && y == null));
+}
+
 /** Daten des Berichts; ohne Bericht oder bei noch leerem Bericht im Format der Mannschaftsmeldung (4er/6er, sonst 6er) */
 export function datenMitFormat(d: SbDaten | undefined, format: string | null | undefined): SbDaten {
   const f = format === '4er' || format === '6er' ? format : null;
   if (!d) return leererBericht(f ?? '6er');
-  const leer = [...d.einzel, ...d.doppel].every((m) => !m.a.some(Boolean) && !m.b.some(Boolean) && m.saetze.every(([x, y]) => x == null && y == null));
-  return f && leer && d.format !== f ? formatAnpassen(d, f) : d;
+  return f && berichtLeer(d) && d.format !== f ? formatAnpassen(d, f) : d;
 }
 
 /** Reihenfolge der Spieltage: aufsteigend nach Datum und Uhrzeit – der früheste oben, der späteste am Ende */

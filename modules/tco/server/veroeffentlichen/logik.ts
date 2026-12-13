@@ -1,7 +1,8 @@
 /**
  * Veröffentlichen – Datenzugriff und Ablauf: Beiträge, Bilder mit Bildrechten, Kanäle, Freigabe im Vier-Augen-Prinzip,
- * Übertragung zur Homepage (WordPress), geplante Veröffentlichung (Job), Vorlagen aus Termin und Spielbericht, Arbeitsvorrat.
- * Regeln ohne Datenbank in ./regeln.ts, die WordPress-Schnittstelle in ./wordpress.ts.
+ * Übertragung zur Homepage (WordPress) und auf die Facebook-Seite, geplante Veröffentlichung (Job), tägliche Prüfung des
+ * Facebook-Zugangs, Vorlagen aus Termin und Spielbericht, Arbeitsvorrat.
+ * Regeln ohne Datenbank in ./regeln.ts, die Schnittstellen in ./wordpress.ts und ./facebook.ts.
  */
 import { BusinessError } from '../../../../server/src/errors.js';
 import { withChange, type ChangeContext } from '../../../../server/src/db.js';
@@ -13,10 +14,13 @@ import { textHtml } from '../rundschreiben/html.js';
 import { berichtWerten, type SbDaten } from '../sport/spielbericht-logik.js';
 import { eigenerVereinAus } from '../sport/spielbericht.js';
 import {
-  alterAm, ausSpielergebnis, ausTermin, bildrechtePruefen, BILDER_MAX, einreichenFehler, KANAELE, KANAELE_FERTIG, PUB_SEITE, vierAugen, wpInhalt,
+  alterAm, ausSpielergebnis, ausTermin, bildrechtePruefen, BILDER_MAX, einreichenFehler, fbText, KANAELE, KANAELE_FERTIG, KANAL_TEXT, PUB_SEITE, vierAugen, wpInhalt,
   type BildInfo, type Bildrechte, type Kanal, type KanalStatus, type PersonInfo, type Status,
 } from './regeln.js';
 import { beitragSenden, beitragZuruecknehmen, medienHochladen, V_WORDPRESS, WpFehler } from './wordpress.js';
+import {
+  fbBeitragAendern, fbBeitragAnlegen, fbBeitragLoeschen, fbBildHochladen, fbEingerichtet, FbFehler, fbPruefen, fbTokenStand, V_FACEBOOK,
+} from './facebook.js';
 
 export interface Wer { name: string; id: string | null }
 
@@ -89,7 +93,9 @@ export async function beitragLesen(db: Db, id: number, stichtag = heute()): Prom
   const bilder = await bilderLesen(db, id, stichtag);
   const kanaele = await kanaeleLesen(db, id);
   const bildrechte = bildrechtePruefen(bilder, `${k.titel}\n${k.text}`);
-  return { ...k, bilder, kanaele, bildrechte, fehlt: einreichenFehler({ titel: k.titel, text: k.text, kanaele }, bildrechte) };
+  // Facebook kennt keinen Entwurf und keine Warteschlange: ohne eingerichteten Zugang lässt sich der Kanal nicht wählen
+  const ohne: Kanal[] = kanaele.some((x) => x.kanal === 'FACEBOOK' && x.aktiv) && !(await facebookBereit()) ? ['FACEBOOK'] : [];
+  return { ...k, bilder, kanaele, bildrechte, fehlt: einreichenFehler({ titel: k.titel, text: k.text, kanaele }, bildrechte, ohne) };
 }
 
 export interface ListenZeile {
@@ -134,8 +140,13 @@ async function kanaeleSchreiben(tx: Db, id: number, kanaele: KanalEingabe[]) {
   }
 }
 
-/** Vorgabe der Kanäle eines neuen Beitrags: die angebundenen an */
-export const kanaeleVorgabe = (): KanalEingabe[] => KANAELE.map((k) => ({ kanal: k, aktiv: KANAELE_FERTIG.includes(k), text: null, kategorie: null }));
+export const facebookBereit = async (): Promise<boolean> => fbEingerichtet(await verbindungLesen(V_FACEBOOK));
+
+/** Vorgabe der Kanäle eines neuen Beitrags: die Homepage an, Facebook nur, wenn der Zugang eingerichtet ist */
+export const kanaeleVorgabe = async (): Promise<KanalEingabe[]> => {
+  const fb = await facebookBereit();
+  return KANAELE.map((k) => ({ kanal: k, aktiv: k === 'FACEBOOK' ? fb : KANAELE_FERTIG.includes(k), text: null, kategorie: null }));
+};
 
 export async function anlegen(tx: Db, d: Eingabe & { herkunft?: string; herkunft_id?: number | null }, wer: Wer): Promise<number> {
   const [r] = await tx`
@@ -143,7 +154,7 @@ export async function anlegen(tx: Db, d: Eingabe & { herkunft?: string; herkunft
     values (${d.titel}, ${d.text}, ${d.link}, ${d.geplant_am}, ${d.herkunft ?? 'FREI'}, ${d.herkunft_id ?? null}, ${wer.name}, ${wer.id}, ${wer.name}, ${wer.id})
     returning id`;
   const id = r.id as number;
-  await kanaeleSchreiben(tx, id, d.kanaele.length ? d.kanaele : kanaeleVorgabe());
+  await kanaeleSchreiben(tx, id, d.kanaele.length ? d.kanaele : await kanaeleVorgabe());
   return id;
 }
 
@@ -157,7 +168,7 @@ export async function aendern(tx: Db, id: number, d: Eingabe, wer: Wer): Promise
 export async function loeschen(tx: Db, id: number): Promise<string> {
   const k = await entwurf(tx, id);
   const [l] = await tx`select count(*)::int as n from tco.pub_kanaele where beitrag_id = ${id} and status = 'OK' and extern_id is not null`;
-  if (l.n) throw new BusinessError('Der Beitrag steht noch auf der Homepage – bitte erst dort zurücknehmen.', 409);
+  if (l.n) throw new BusinessError('Der Beitrag steht noch auf der Homepage oder bei Facebook – bitte erst dort zurücknehmen.', 409);
   await tx`delete from tco.pub_beitraege where id = ${id}`;
   return k.titel || `Beitrag ${id}`;
 }
@@ -313,6 +324,73 @@ async function wordpressSenden(db: Db, id: number): Promise<Ergebnis> {
   }
 }
 
+/** Stand, mit dem der Beitrag bei Facebook steht: Bilder (Reihenfolge) und Verknüpfung lassen sich dort nicht nachträglich ändern */
+interface FbStand { fotos: Record<string, string>; bilder: number[]; link: string | null }
+
+async function fbFehlerMerken(v: { geheimnis: string | null }, text: string | null) {
+  await withChange(SYSTEM, (tx) => tx`
+    update tco.pub_cfg set fb_fehler = ${text}, fb_geprueft_am = now(), fb_token_stand = ${fbTokenStand(v as never)} where id = 1`);
+}
+
+/**
+ * Facebook: neuer Beitrag mit Text und Bildern (bzw. Verknüpfung). Beim erneuten Übertragen wird nur der Text geändert;
+ * haben sich Bilder oder Verknüpfung geändert, wird der alte Beitrag gelöscht und neu angelegt (Kommentare gehen dabei verloren).
+ */
+async function facebookSenden(db: Db, id: number): Promise<Ergebnis> {
+  const v = await verbindungLesen(V_FACEBOOK);
+  const b = await beitragLesen(db, id);
+  const [kz] = await db`select extern_id, medien from tco.pub_kanaele where beitrag_id = ${id} and kanal = 'FACEBOOK'`;
+  const k = b.kanaele.find((x) => x.kanal === 'FACEBOOK')!;
+  const alt = (kz?.medien ?? {}) as Partial<FbStand>;
+  const fotos: Record<string, string> = { ...(alt.fotos ?? {}) };
+  const bilder = b.bilder.map((x) => x.id);
+  const text = fbText(b, k.text, bilder.length > 0);
+  const externId = k.status === 'ZURUECKGENOMMEN' ? null : (kz?.extern_id as string | null) ?? null;
+  let rest: string | null = null;
+  try {
+    let r: { id: string; link: string };
+    const gleich = !!externId && JSON.stringify(alt.bilder ?? []) === JSON.stringify(bilder) && (alt.link ?? null) === (b.link ?? null);
+    if (externId && gleich) {
+      r = await fbBeitragAendern(v, externId, text);
+    } else {
+      for (const bild of b.bilder) {
+        if (fotos[bild.id]) continue;       // schon hochgeladen, aber noch an keinem Beitrag (Fehler beim letzten Versuch)
+        const inhalt = await bildInhalt(db, id, bild.id);
+        if (inhalt) fotos[bild.id] = await fbBildHochladen(v, inhalt.dateiname, inhalt.mime, inhalt.inhalt);
+      }
+      r = await fbBeitragAnlegen(v, { text, link: b.link, bilder: bilder.map((x) => fotos[x]).filter(Boolean) });
+      // erst wenn der neue Beitrag steht, den alten entfernen – scheitert das, bleibt er bei Facebook und steht als Hinweis am Kanal
+      if (externId) {
+        await fbBeitragLoeschen(v, externId).catch(() => { rest = 'Der bisherige Beitrag ließ sich bei Facebook nicht löschen – bitte dort von Hand entfernen.'; });
+      }
+    }
+    const stand: FbStand = { fotos: {}, bilder, link: b.link ?? null };
+    await withChange(SYSTEM, (tx) => tx`
+      update tco.pub_kanaele set status = 'OK', extern_id = ${r.id}, extern_link = ${r.link}, extern_status = 'publish',
+             medien = ${tx.json(stand as never)}, fehler = ${rest}, veroeffentlicht_am = coalesce(veroeffentlicht_am, now()), geaendert_am = now()
+       where beitrag_id = ${id} and kanal = 'FACEBOOK'`);
+    return { kanal: 'FACEBOOK', ok: true, text: `auf Facebook veröffentlicht${rest ? ` (${rest})` : ''}`, link: r.link };
+  } catch (e) {
+    const text2 = e instanceof FbFehler ? e.message : `Unerwarteter Fehler: ${(e as Error).message}`;
+    const stand: FbStand = { fotos, bilder: alt.bilder ?? [], link: alt.link ?? null };
+    await withChange(SYSTEM, (tx) => tx`
+      update tco.pub_kanaele set status = 'FEHLER', fehler = ${text2}, medien = ${tx.json(stand as never)}, geaendert_am = now()
+       where beitrag_id = ${id} and kanal = 'FACEBOOK'`);
+    // abgelaufener Zugang: gleich als eigener Hinweis in den Arbeitsvorrat, nicht erst mit der täglichen Prüfung
+    if (e instanceof FbFehler && e.token) await fbFehlerMerken(v, text2);
+    return { kanal: 'FACEBOOK', ok: false, text: text2, link: null };
+  }
+}
+
+/** Job: prüft täglich, ob der Facebook-Zugang noch gilt – das Ergebnis steht im Arbeitsvorrat, bis es wieder stimmt */
+export async function facebookPruefen(): Promise<{ eingerichtet: boolean; ok: boolean; text: string }> {
+  const v = await verbindungLesen(V_FACEBOOK);
+  if (!fbEingerichtet(v)) return { eingerichtet: false, ok: true, text: 'Facebook ist nicht eingerichtet.' };
+  const r = await fbPruefen(v);
+  await fbFehlerMerken(v, r.ok ? null : r.text);
+  return { eingerichtet: true, ...r };
+}
+
 /**
  * Freigegebenen Beitrag in alle gewählten Kanäle übertragen (neu oder Änderung). Fehler je Kanal stehen am Kanal und im
  * Arbeitsvorrat; der Beitrag gilt als veröffentlicht, sobald die Übertragung gelaufen ist („Erneut übertragen“ holt Fehler nach).
@@ -322,21 +400,25 @@ export async function uebertragen(db: Db, id: number, wer: string): Promise<Erge
   if (!k.freigegeben_am) throw new BusinessError('Der Beitrag ist nicht freigegeben.', 409);
   const kanaele = (await kanaeleLesen(db, id)).filter((x) => x.aktiv && KANAELE_FERTIG.includes(x.kanal));
   const out: Ergebnis[] = [];
-  for (const x of kanaele) if (x.kanal === 'WORDPRESS') out.push(await wordpressSenden(db, id));
+  for (const x of kanaele) {
+    if (x.kanal === 'WORDPRESS') out.push(await wordpressSenden(db, id));
+    if (x.kanal === 'FACEBOOK') out.push(await facebookSenden(db, id));
+  }
   await withChange({ ...SYSTEM, username: wer }, (tx) => tx`
     update tco.pub_beitraege set status = 'VEROEFFENTLICHT', veroeffentlicht_am = coalesce(veroeffentlicht_am, now()) where id = ${id}`);
   return out;
 }
 
-/** Beitrag aus einem Kanal zurücknehmen (WordPress: Papierkorb) */
+/** Beitrag aus einem Kanal zurücknehmen (WordPress: Papierkorb, Facebook: gelöscht) */
 export async function zuruecknehmen(db: Db, id: number, kanal: Kanal, wer: string): Promise<void> {
   const [k] = await db`select extern_id, status from tco.pub_kanaele where beitrag_id = ${id} and kanal = ${kanal}`;
   if (!k?.extern_id || k.status === 'ZURUECKGENOMMEN') throw new BusinessError('Der Beitrag steht in diesem Kanal nicht (mehr).', 409);
-  if (kanal !== 'WORDPRESS') throw new BusinessError('Dieser Kanal ist noch nicht angebunden.');
+  if (!KANAELE_FERTIG.includes(kanal)) throw new BusinessError(`${KANAL_TEXT[kanal]} ist noch nicht angebunden.`);
   try {
-    await beitragZuruecknehmen(await verbindungLesen(V_WORDPRESS), k.extern_id as string);
+    if (kanal === 'FACEBOOK') await fbBeitragLoeschen(await verbindungLesen(V_FACEBOOK), k.extern_id as string);
+    else await beitragZuruecknehmen(await verbindungLesen(V_WORDPRESS), k.extern_id as string);
   } catch (e) {
-    throw new BusinessError(e instanceof WpFehler ? e.message : (e as Error).message, 502);
+    throw new BusinessError(e instanceof WpFehler || e instanceof FbFehler ? e.message : (e as Error).message, 502);
   }
   await withChange({ ...SYSTEM, username: wer, action: 'PUB_ZURUECKNEHMEN' }, (tx) => tx`
     update tco.pub_kanaele set status = 'ZURUECKGENOMMEN', extern_link = null, extern_status = null, medien = '{}'::jsonb, fehler = null, geaendert_am = now()
@@ -357,7 +439,7 @@ export async function ausTerminAnlegen(tx: Db, eventId: number, wer: Wer): Promi
   const [e] = await tx`select titel, beschreibung, ort, beginn::text as beginn, ganztags from tco.kal_events where id = ${eventId}`;
   if (!e) throw new BusinessError('Diesen Termin gibt es nicht (mehr).', 404);
   const v = ausTermin({ titel: e.titel as string, beschreibung: e.beschreibung as string | null, ort: e.ort as string | null, beginn: e.beginn as string, ganztags: !!e.ganztags });
-  return anlegen(tx, { ...v, link: null, geplant_am: null, kanaele: kanaeleVorgabe(), herkunft: 'TERMIN', herkunft_id: eventId }, wer);
+  return anlegen(tx, { ...v, link: null, geplant_am: null, kanaele: await kanaeleVorgabe(), herkunft: 'TERMIN', herkunft_id: eventId }, wer);
 }
 
 export async function ausSpielberichtAnlegen(tx: Db, spieltagId: number, wer: Wer): Promise<number> {
@@ -370,7 +452,7 @@ export async function ausSpielberichtAnlegen(tx: Db, spieltagId: number, wer: We
   const teams = await tx`select heim, gast from tco.sb_spieltage`;
   const verein = eigenerVereinAus(teams.flatMap((t) => [t.heim as string, t.gast as string])) ?? '';
   const v = ausSpielergebnis({ liga: s.liga as string, heim: s.heim as string, gast: s.gast as string, datum: s.datum as string, punkte: w.summe.punkte, verein });
-  return anlegen(tx, { ...v, link: null, geplant_am: null, kanaele: kanaeleVorgabe(), herkunft: 'SPIELBERICHT', herkunft_id: spieltagId }, wer);
+  return anlegen(tx, { ...v, link: null, geplant_am: null, kanaele: await kanaeleVorgabe(), herkunft: 'SPIELBERICHT', herkunft_id: spieltagId }, wer);
 }
 
 /** Auswahl für die Vorlagen: kommende und kürzliche Termine, entschiedene Spielberichte der letzten 60 Tage */
@@ -407,6 +489,18 @@ export async function aufgaben(db: Db, o: { freigeben: boolean; edit: boolean; b
         titel: fehler.length === 1 ? `Beitrag nicht übertragen: ${fehler[0].titel}` : `${fehler.length} Beiträge nicht übertragen`,
         text: `${fehler[0].fehler ?? ''} · In der App „Veröffentlichen“ erneut übertragen.`, datum: fehler[0].datum as string, pfad: `${PUB_SEITE}?filter=fehler`,
       });
+    }
+    // Facebook-Zugang abgelaufen oder entzogen (tägliche Prüfung bzw. Fehler beim Übertragen) – gilt nur für den geprüften Token
+    const [c] = await db`select fb_fehler, fb_geprueft_am::date::text as datum, fb_token_stand from tco.pub_cfg where id = 1`;
+    if (c?.fb_fehler) {
+      const v = await verbindungLesen(V_FACEBOOK);
+      if (fbEingerichtet(v) && fbTokenStand(v) === c.fb_token_stand) {
+        out.push({
+          key: 'PUB_FACEBOOK', bereich: 'Mitglieder', icon: 'disconnected', state: 'Negative',
+          titel: 'Facebook-Zugang erneuern', text: `${c.fb_fehler as string} · Bis dahin lassen sich Beiträge nicht auf Facebook übertragen.`,
+          datum: c.datum as string, pfad: PUB_SEITE,
+        });
+      }
     }
   }
   if (o.edit && o.benutzer) {
