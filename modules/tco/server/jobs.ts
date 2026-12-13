@@ -255,6 +255,26 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.veroeffentlichen.planen',
+    text: 'Veröffentlichen: geplante Beiträge übertragen',
+    beschreibung: 'Überträgt freigegebene Beiträge, deren geplanter Zeitpunkt erreicht ist, auf die Homepage (WordPress). '
+      + 'Schlägt eine Übertragung fehl, steht der Fehler am Beitrag und im Arbeitsvorrat; „Erneut übertragen“ in der App holt sie nach.',
+    bereich: 'Mitglieder → Veröffentlichen',
+    standardPlan: { art: 'intervall', minuten: 5 },
+    recht: 'tco.veroeffentlichen:freigeben',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Veröffentlichen'));
+      if (aus) return aus;
+      const { geplanteVeroeffentlichen } = await import('./veroeffentlichen/logik.js');
+      const { DB } = await import('./verein.js');
+      const r = await geplanteVeroeffentlichen(DB);
+      if (!r.length) return nichts(ctx, 'Kein geplanter Beitrag fällig.');
+      for (const b of r) for (const e of b.ergebnisse) ctx.log(`Beitrag ${b.id} „${b.titel}“: ${e.text}`, e.ok ? 'info' : 'warnung');
+      const fehler = r.filter((b) => b.ergebnisse.some((e) => !e.ok)).length;
+      return `${r.length} Beitrag/Beiträge übertragen${fehler ? `, davon ${fehler} mit Fehler` : ''}.`;
+    },
+  },
+  {
     id: 'tco.vorstand.anlagen_ablage',
     text: 'Vorstands-Anlagen in Paperless ablegen',
     beschreibung: 'Gibt Anlagen der Vorstands-App (Sitzung, Tagesordnungspunkt, Thema, Aufgabe), die noch im Portal liegen, an Paperless und '

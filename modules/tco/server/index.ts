@@ -24,6 +24,7 @@ import { mitgliederRoutes, P_MG } from './mitglieder/routes.js';
 import { gruppenRoutes, P_GR } from './gruppen/routes.js';
 import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
 import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
+import { P_PUB, veroeffentlichenRoutes } from './veroeffentlichen/routes.js';
 import { kontenRoutes, P_KONTEN } from './konten/routes.js';
 import { finanzRoutes, P_FINANZ } from './finanz/routes.js';
 import { beitraegeRoutes, P_BEITRAEGE } from './beitraege/routes.js';
@@ -195,6 +196,7 @@ async function routes(app: FastifyInstance) {
   await folgejahrRoutes(app);
   await gruppenRoutes(app);
   await rundschreibenRoutes(app);
+  await veroeffentlichenRoutes(app);
   await kontenRoutes(app);
   await produkteRoutes(app);
   await antragRoutes(app);
@@ -314,6 +316,9 @@ const tco: ServerModule = {
     { area: 'Mitglieder', app: 'Rundschreiben', id: P_RS.display, text: 'Rundschreiben ansehen: Entwürfe, gesendete Rundschreiben und das Versandprotokoll je Empfänger (Namen und E-Mail-Adressen der Mitglieder)' },
     { area: 'Mitglieder', app: 'Rundschreiben', id: P_RS.edit, text: 'Rundschreiben verfassen: Entwürfe anlegen, ändern, kopieren und löschen, Anhänge, Empfänger wählen und prüfen, Testmail an sich selbst', requires: [P_RS.display] },
     { area: 'Mitglieder', app: 'Rundschreiben', id: P_RS.execute, text: 'Rundschreiben senden: Versand an die Mitglieder auslösen, anhalten und fortsetzen, Fehlgeschlagene erneut senden, in Paperless ablegen', requires: [P_RS.display] },
+    { area: 'Mitglieder', app: 'Veröffentlichen', id: P_PUB.display, text: 'Beiträge für Homepage und Social Media ansehen: Entwürfe, Beiträge zur Freigabe, geplante und veröffentlichte Beiträge mit Bildern, markierten Personen und dem Stand je Kanal' },
+    { area: 'Mitglieder', app: 'Veröffentlichen', id: P_PUB.edit, text: 'Beiträge schreiben: anlegen (auch aus Termin oder Spielbericht), Text, Bilder, erkennbare Personen markieren (Einwilligung Bild/Name aus dem Mitgliedsstamm), Kanäle wählen, zur Freigabe einreichen, überarbeiten, Entwürfe löschen', requires: [P_PUB.display] },
+    { area: 'Mitglieder', app: 'Veröffentlichen', id: P_PUB.freigeben, text: 'Beiträge freigeben und veröffentlichen (Vier-Augen-Prinzip: nie den selbst geschriebenen oder zuletzt bearbeiteten Beitrag), zurückgeben, erneut übertragen, von der Homepage zurücknehmen, Einstellungen', requires: [P_PUB.display] },
     { area: 'Mitglieder', app: 'Mitgliedsanträge', id: P_ANTRAG.display, text: 'Online-Mitgliedsanträge ansehen (Bankdaten nur mit der Bankdaten-Berechtigung im Klartext)' },
     { area: 'Mitglieder', app: 'Mitgliedsanträge', id: P_ANTRAG.edit, text: 'Online-Mitgliedsanträge prüfen, ablehnen und übernehmen (legt Mitglieder, Verträge, SEPA-Mandat und Benutzer an)', requires: [P_ANTRAG.display, 'tco.mitglieder:edit'] },
     { area: 'Mitglieder', app: 'Zugänge', id: P_REG, text: 'Registrierungen von Mitgliedern prüfen (Abgleich Geburtsdatum/Mitgliedsnummer), freigeben (Rolle Mitglied) oder ablehnen – Aufgabe des Kassenwarts' },
@@ -574,6 +579,8 @@ const tco: ServerModule = {
     { type: 'MITGLIED', text: 'Mitglied', permission: P_MG.display, sperrtAuch: ['SCHLUESSEL', 'KOMMPREF'] },
     { type: 'MG_FAMILIE', text: 'Familienverknüpfung zwischen zwei Personen', permission: P_MG.display },
     { type: 'RUNDSCHREIBEN', text: 'Rundschreiben an Mitglieder', permission: P_RS.display },
+    { type: 'PUB_BEITRAG', text: 'Beitrag für Homepage und Social Media (Text, Bilder, Personen, Kanäle, Freigabe)', permission: P_PUB.display },
+    { type: 'PUB_CFG', text: 'Einstellungen Veröffentlichen', permission: P_PUB.display },
     { type: 'KUENDIGUNG', text: 'Kündigung durch das Mitglied (Freigabe)', permission: P_MG.display },
     { type: 'MG_AENDERUNG', text: 'Beitragswechsel/Jugendtraining durch das Mitglied (Freigabe)', permission: P_MG.display },
     { type: 'EHRUNG', text: 'Ehrung eines Mitglieds (Geburtstag, Vereinsjubiläum, Sonstiges)', permission: P_MG.display },

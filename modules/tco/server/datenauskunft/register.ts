@@ -606,6 +606,15 @@ export const QUELLEN: Quelle[] = [
 
   // ---------------------------------------------------------------- Kommunikation
   {
+    id: 'veroeffentlichen_bilder', gruppe: G.komm, titel: 'Veröffentlichte Beiträge (auf einem Bild markiert)', tabelle: 'tco.pub_bild_personen', bezug: 'adrnr', art: 'adrnr',
+    join: 'join tco.pub_bilder pb on pb.id = t.bild_id join tco.pub_beitraege b on b.id = pb.beitrag_id', sortierung: 'b.id, pb.pos',
+    felder: [
+      { spalte: 'titel', titel: 'Beitrag', sql: 'b.titel' }, { spalte: 'dateiname', titel: 'Bild', sql: 'pb.dateiname' }, { spalte: 'status', titel: 'Status', sql: 'b.status' },
+      { spalte: 'veroeffentlicht_am', titel: 'Veröffentlicht am', art: 'zeitpunkt', sql: 'b.veroeffentlicht_am' },
+    ],
+    hinweis: 'Beiträge für Homepage und soziale Medien, auf deren Bildern die Person markiert ist.',
+  },
+  {
     id: 'rundschreiben', gruppe: G.komm, titel: 'Rundschreiben (als Empfänger)', tabelle: 'tco.rundschreiben_empfaenger', bezug: 'adrnrs', art: 'adrnr',
     bedingung: 't.adrnrs && {ids}', join: 'left join tco.rundschreiben r on r.id = t.rundschreiben_id', sortierung: 't.id',
     felder: [

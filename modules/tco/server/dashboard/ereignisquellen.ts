@@ -36,6 +36,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'schnittstelle:miete.paperless': { hinweis: 'PAPERLESS' },
   'schnittstelle:mail': { hinweis: 'MAIL_FEHLER' },
   'schnittstelle:tco.ep3': { ueberwacht: 'V_EP3' },
+  'schnittstelle:tco.wordpress': { aufgabe: 'PUB_FEHLER' },
   'schnittstelle:tco.stunden': { ueberwacht: 'V_STUNDEN' },
   'schnittstelle:tco.ferien': { ueberwacht: 'V_FERIEN' },
   // Online-Zahlung: scheitert der Anbieter beim Start, sieht es der Käufer sofort; beim Prüfen bleibt die Zahlung offen und der Job versucht es wieder
@@ -61,6 +62,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.cockpit.abos': { ohne: 'nur persönliche Meldungen unter der Glocke – Fehler stehen im Lauf (Störung über den Planer, Quelle JOB)' },
   'job:tco.platz.abolauf': { aufgabe: ['ABO_FREIGABE', 'ABO_MAIL', 'ABO_BEWERBUNG'] },
   'job:tco.instandhaltung.lauf': { aufgabe: 'SCHADEN' },
+  'job:tco.veroeffentlichen.planen': { aufgabe: 'PUB_FEHLER' },
   'job:tco.vorstand.anlagen_ablage': { ohne: 'Ablage der Vorstands-Anlagen in Paperless – der Fehler steht an der Anlage (Warnsymbol), der Lauf wiederholt selbst; Störungen meldet der Planer (Quelle JOB)' },
   'job:tco.platz.erinnerung': { ohne: 'Nachricht an die Buchenden vor ihrem Termin – nichts zu erledigen; E-Mail-Fehler stehen im E-Mail-Protokoll (core:MAIL_FEHLER), Störungen des Laufs meldet der Planer (Quelle JOB)' },
   'job:tco.platz.frei': { ohne: 'Nachricht an Mitglieder, deren vorgemerkte Zeit frei geworden ist – nichts zu erledigen; E-Mail-Fehler stehen im E-Mail-Protokoll, Störungen des Laufs meldet der Planer (Quelle JOB)' },

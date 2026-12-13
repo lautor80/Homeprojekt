@@ -38,6 +38,8 @@ import { aufgaben as vorstandAufgaben, P_VS } from '../vorstand/logik.js';
 import { aufgaben as schrittAufgaben } from '../vorstand/schritte.js';
 import { aufgaben as umlaufAufgaben } from '../vorstand/umlauf.js';
 import { aufgaben as sponsorenAufgaben, P_SPO } from '../sponsoren/logik.js';
+import { aufgaben as veroeffentlichenAufgaben } from '../veroeffentlichen/logik.js';
+import { P_PUB } from '../veroeffentlichen/regeln.js';
 import { aufgaben as spielberichtAufgaben } from '../sport/spielbericht.js';
 import { aufgaben as nuligaAustrittAufgaben } from '../sport/nuliga-austritt.js';
 
@@ -95,6 +97,9 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   }
   // Sponsoren: auslaufende Verträge, ablaufende Kündigungsfristen (Vorstand) und fällige Abrechnungen (Kassenwart) – je Art ein Eintrag
   if (can(req, P_SPO.display)) out.push(...await sponsorenAufgaben(db, heute()));
+  if (can(req, P_PUB.freigeben) || can(req, P_PUB.edit)) {
+    out.push(...await veroeffentlichenAufgaben(db, { freigeben: can(req, P_PUB.freigeben), edit: can(req, P_PUB.edit), benutzer: req.user?.id ?? null }));
+  }
 
   // Online-Zahlung: bezahlt, aber nicht automatisch verbucht (Rechnung schon bezahlt, Periode abgeschlossen …) – Kassenwart klärt
   if (can(req, 'tco.onlinezahlung:display')) {

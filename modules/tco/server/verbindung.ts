@@ -1,5 +1,6 @@
 import { heute } from './format.js';
 import { qualifizierungAuftrag } from './upload/qualifizierung-auftrag.js';
+import { wpPruefen } from './veroeffentlichen/wordpress.js';
 import { authHeader, paperlessDef, type Verbindung, type VerbindungDef } from '../../../server/src/lib/verbindungen.js';
 
 /**
@@ -61,6 +62,15 @@ export async function qualifizierungAnstossen(v: Verbindung, dokumentId: number,
 export const TCO_VERBINDUNGEN: VerbindungDef[] = [
   // eigener Paperless-Zugang des Vereins (#232, S5) – der bisherige gemeinsame Zugang „paperless“ bleibt hier bestehen
   paperlessDef('tco', 'TC Oberthal'),
+  {
+    id: 'tco.wordpress', text: 'Homepage (WordPress)', reiter: 'Homepage',
+    beschreibung: 'Beiträge aus der App „Veröffentlichen“ auf die Vereinshomepage übertragen (WordPress-REST-Schnittstelle, kein Plugin nötig). '
+      + 'In WordPress einen eigenen Benutzer mit der Rolle „Autor“ anlegen und in dessen Profil ein Anwendungspasswort erzeugen (Benutzer → Profil → Anwendungspasswörter). '
+      + 'Der Test meldet sich an und liest die Kategorien, legt aber nichts an.',
+    auth: ['basic'],
+    felder: { url: 'Adresse der Homepage (z. B. https://www.tc-oberthal.de)', auth_user: 'WordPress-Benutzer', geheimnis: 'Anwendungspasswort' },
+    pruefen: wpPruefen,
+  },
   {
     id: V_STUNDEN, text: 'Rückmeldungen Jugendtraining (n8n)', reiter: 'Trainerstunden',
     beschreibung: 'Liest die Stundenrückmeldungen der Trainer aus Nextcloud über den n8n-Webhook TCO_N8N_STUNDEN. Anmeldung am Webhook mit Benutzer und Passwort, sofern n8n sie verlangt.',

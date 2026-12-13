@@ -1,6 +1,6 @@
 # Konzept: Veröffentlichen aus dem Portal (Homepage, Facebook, Instagram)
 
-Stand 12.12.2026 · Status: **Konzept, nichts gebaut** · Issues: #697 Homepage (S1, S2), #698 Facebook (S3), #699 Instagram (S4)
+Stand 13.12.2026 · Status: **S1 und S2 gebaut** (13.12.2026, siehe [Veröffentlichen](veroeffentlichen.md)), S3 bis S5 offen · Issues: #697 Homepage (S1, S2), #698 Facebook (S3), #699 Instagram (S4)
 
 **Mockup:** [veroeffentlichen-mockup.html](veroeffentlichen-mockup.html) (bedienbar, 6 Reiter: Übersicht, Beitrag bearbeiten mit Vorschau je Kanal, Bildrechte, Freigabe, Schnittstellen, Handy). Umsetzungsplan: Abschnitt [Plan](#plan).
 
