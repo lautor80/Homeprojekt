@@ -7,3 +7,45 @@ Schlüsselliste (Text, Menge, Einzelpreis und Konto nachträglich änderbar, sol
 **Sonstige Produkte (Schlüssel 400–999, Einstellungen → Produkte) in der manuellen Erfassung:** *Neue Position* und *Rechnungen ohne Hallenbuchung* (Belegerfassung mit Namensliste/DOKID) bieten sie zusätzlich zu den Hallenprodukten an (`GET /halle/preise` → Liste `sonstige`, die Hallenpreispflege bleibt unberührt); Text und Preis werden aus dem Produkt vorbelegt, Einzelpreis und Konto sind änderbar (Produkt ohne Preis verlangt einen Einzelpreis), bei *Gesamtbetrag aufteilen* wird der Produktpreis als Gesamtbetrag vorbelegt und auf die Personen verteilt (Recht wie bisher `tco.halle:edit`), Kontierung je Position als eigene Spalte (Erlöskonto der Position, sonst des Produkts, sonst Hallenmiete), Rechnungs-PDF mit GiroCode, Ablage in Paperless (Neudruck = neue Version, Freigabelink, Metadaten; alle Fassungen im Portal abrufbar – Fassungen eines Neudrucks über `GET /halle/paperless/:id/pdf?root=<Stammdokument>`, geprüft gegen das Dokument der Rechnung), Versand per E-Mail (n8n-Workflow „TCO Mailversand“, Absender = Bearbeiter), **Sammelversand** (alle Rechnungen „In Bearbeitung“ als Vorschlag, Auswahl über Wertgrenze, Anzeige der gepflegten E-Mail-Adresse je Empfänger, nach Freigabe Druck und Versand ausschließlich per E-Mail – je Empfänger eine E-Mail, Betreff und Text der E-Mail bei der Freigabe sichtbar und änderbar mit den Platzhaltern `{Vorname}` und `{Rechnungsnummer}` und Vorschau, Ergebnis als Protokolltabelle; `GET/POST /halle/sammelversand`, `GET /halle/sammelversand/mailtext`, Berechtigung `tco.halle:versand`), Zahlung mit **Splitbuchung nach Erlöskonten** der Produkte, WhatsApp und Mailentwurf, Wiedereröffnen versendeter Rechnungen mit Begründung, Hallenpreise mit Prüfung – Pflege als **Wochenplan** (sieben Wochentage nebeneinander je Preisgruppe Einzel Winter/Sommer bzw. Abo und Zeitraum: Preis wählen und als Block in den Plan ziehen, Blöcke verlängern/verschieben/auf andere Tage übernehmen, neuer Zeitraum kopiert den Vorgänger) oder in Tabellen
 
 **Gutscheine und Zehnerkarten:** Hat die Person Guthaben, setzt die Zuordnung von Buchungen automatisch je Gutschein eine eigene Position mit negativem Betrag dazu und bildet sie bei jeder Änderung der Buchungen neu; die Einlösung lässt sich nicht von Hand entfernen oder ändern. Einzelheiten: [Gutscheine und Zehnerkarten](gutscheine.md).
+
+## Sammelversand als Job (Issue 680)
+
+Der Job **„Hallenrechnungen: Sammelversand per E-Mail“** (`tco.halle.sammelversand`, *Administration → System → Jobs*, Bereich *Finanzen → Hallenabrechnung*) verschickt
+die Rechnungen „In Bearbeitung“ ohne Dialog. Er verwendet dieselben Funktionen wie der Dialog *Sammelversand* (`versandVorschlag`, `sammelversand` in
+`modules/tco/server/halle/sammelversand.ts`): gleiche Prüfungen, Neudruck nach Paperless mit Notiz, Status „Versendet“, je Empfänger **eine** E-Mail mit allen seinen Rechnungen.
+
+**Mindestbetrag je Empfänger.** Maßgeblich ist die Summe aller Rechnungen „In Bearbeitung“ eines Empfängers (nicht die einzelne Rechnung). Erst ab der Grenze geht die
+E-Mail hinaus; darunter bleibt alles liegen und wächst bis zum nächsten Lauf weiter. Die Auswahl steht als reine Logik in `halle/versandauswahl.ts` (`versandAuswahl`).
+
+**Was sich nicht versenden lässt** (keine E-Mail-Adresse, keine Kundendaten, keine Positionen): unter der Grenze erscheint es nur in der Summenzeile, **ab der Grenze als
+Warnung** im Protokoll (der Lauf endet mit „Warnung“). So gibt es keine Dauerwarnung für Kleinbeträge; die Rechnung bleibt „In Bearbeitung“ und kann in der
+Hallenabrechnung gedruckt oder nach Pflege der Adresse versendet werden.
+
+**Einstellungen** (*Administration → Einstellungen → TC Oberthal → Tennishalle → Rechnungsversand*, Recht `tco.stammdaten:edit`, gespeichert in `tco.verein`,
+Migration `196_halle_rechnungsversand.sql`):
+
+| Einstellung | Vorgabe | Wirkung |
+|---|---|---|
+| Mindestbetrag je Empfänger | 20,00 € | Grenze für die Summe der offenen Rechnungen; 0 = alles versenden |
+| Nur prüfen, nichts versenden | **an** | Probelauf: nichts wird gedruckt oder versendet, das Protokoll zeigt je Empfänger, wer eine E-Mail bekäme |
+| Altersgrenze in Wochen | 0 (aus) | Ist die älteste Rechnung eines Empfängers so viele Wochen alt, wird auch unter dem Mindestbetrag versendet – sonst blieben Kleinbeträge liegen, wenn jemand nicht mehr bucht. Leere Rechnungen (0 €) löst das Alter nicht aus |
+| Absender | keiner | Auswahl aus den Absendern der Anbindung „E-Mail-Versand“ (*Schnittstellen → E-Mail*). Ohne Absender versendet der Job nichts (Warnung) |
+| Text der E-Mail | Standardtext | derselbe Text wie *E-Mail-Texte → Hallenrechnung* – eine Stelle, zwei Zugänge |
+
+Der Zeitplan steht nicht in den Einstellungen, sondern am Job: Vorgabe **montags 09:00, nicht eingeplant**. „Jetzt ausführen“ verlangt zusätzlich das Recht
+`tco.halle:versand` (wie der Dialog).
+
+**In Betrieb nehmen:** 1. Absender in *Schnittstellen → E-Mail* pflegen und im Abschnitt *Rechnungsversand* wählen. 2. Job von Hand starten („Jetzt ausführen“) und im
+Protokoll des Probelaufs prüfen, wer eine E-Mail bekäme. 3. Haken „Nur prüfen“ entfernen. 4. Job einplanen.
+
+**Verhalten im Lauf:** Abbruch in der Jobs-App wirkt zwischen zwei Empfängern; der Fehler eines Empfängers hält die übrigen nicht auf (Warnzeile). Ist nichts fällig,
+wird ein Planlauf nicht aufbewahrt. Die E-Mails gehen mit dem gewählten Absender hinaus (nicht mit der Adresse dessen, der den Job startet) und stehen im Mailprotokoll
+unter der Anwendung `HALLENRECHNUNG`. Ist die App *Hallenabrechnung* oder die Funktion *Sammelversand* abgeschaltet (Einstellungen → Funktionen), ruht der Job.
+
+**Sperre je Kunde („nie automatisch versenden“).** Im Dialog *Sammelversand* der Hallenabrechnung nimmt das Schloss am Empfänger ihn vom Job aus (Recht
+`tco.halle:versand`, Tabelle `tco.halle_versand_sperre`, `GET /halle/sammelversand/sperren`, `PUT /halle/sammelversand/sperren/:adrnr`). Der Job lässt gesperrte
+Empfänger unabhängig von Betrag und Alter aus und nennt sie im Protokoll als Info, nicht als Warnung. Im Dialog und im Einzelversand bleiben ihre Rechnungen
+versendbar. Die Liste der Sperren mit „Sperre aufheben“ steht im Abschnitt *Rechnungsversand* der Einstellungen. Sperren lassen sich nur für Empfänger mit
+Kundendaten setzen (Mitglied oder Kunde).
+
+Tests: `server/test/tco_jobs.test.ts` (Auswahl, Jobdefinition), `server/test/tco_halle.test.ts` (Probelauf, Absender, Versand, Mindestbetrag).

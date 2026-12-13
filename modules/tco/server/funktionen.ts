@@ -150,8 +150,8 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
   },
   {
     id: 'tco.halle.sammelversand', app: 'Hallenabrechnung', text: 'Sammelversand',
-    beschreibung: 'Rechnungen „In Bearbeitung“ gesammelt drucken und per E-Mail versenden.',
-    routen: ['GET /halle/sammelversand', 'GET /halle/sammelversand/mailtext', 'POST /halle/sammelversand'],
+    beschreibung: 'Rechnungen „In Bearbeitung“ gesammelt drucken und per E-Mail versenden – im Dialog und als Job.',
+    routen: ['GET /halle/sammelversand', 'GET /halle/sammelversand/mailtext', 'POST /halle/sammelversand', 'PUT /halle/sammelversand/sperren/:adrnr'],
   },
   {
     id: 'tco.halle.whatsapp', app: 'Hallenabrechnung', text: 'Versand per WhatsApp',

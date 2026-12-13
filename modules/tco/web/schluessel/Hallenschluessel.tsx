@@ -117,7 +117,7 @@ export function Hallenschluessel() {
           {daten.darf.admin && altdatenAn && <Button design="Transparent" icon="paste" onClick={() => setDlg('altdaten')}>Altdaten einfügen</Button>}
           {daten.darf.admin && <Button design="Transparent" icon="compare" onClick={() => setDlg('abgleich')}>FI-Abgleich</Button>}
           {daten.darf.admin && <Button design="Transparent" icon="lead" tooltip="Historische Ausgaben ohne Rechnung: Ausgeber und Wert setzen, FI-Buchungen erzeugen" onClick={() => setDlg('nachbuchen')}>Altfälle buchen</Button>}
-          {daten.darf.admin && <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Hallenschlüssel)" onClick={() => navigate(einstellungLink('tco', 'hallenschluessel'))} />}
+          {daten.darf.admin && <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Tennishalle → Hallenschlüssel)" onClick={() => navigate(einstellungLink('tco', 'hallenschluessel'))} />}
           <Button design="Transparent" icon="refresh" tooltip="Neu laden" onClick={laden} />
         </div>
       </div>

@@ -78,7 +78,7 @@ export function HallenLastschrift() {
       {init && init.fehlt.length > 0 && (
         <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>
           Gläubigerdaten unvollständig: {init.fehlt.join(', ')} –{' '}
-          <Link onClick={() => window.location.assign(einstellungLink('tco', 'beitragseinzug'))}>Einstellungen → Beitragseinzug</Link>.
+          <Link onClick={() => window.location.assign(einstellungLink('tco', 'beitragseinzug'))}>Einstellungen → Finanzen → Beitragseinzug</Link>.
         </MessageStrip>
       )}
       {init && !init.cfg.aktiv && (

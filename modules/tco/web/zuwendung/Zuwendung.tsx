@@ -222,7 +222,7 @@ export function Zuwendung() {
     <AppPage title="Zuwendungsbestätigungen" subtitle="Spendenbescheinigungen für Geldspenden nach § 10b EStG – Einzel- und Sammelbestätigung, Doppel in Paperless"
              actions={<>
                {lauf && <Button design="Emphasized" icon="process" disabled={gesperrt || !bereit.length} onClick={() => { setLaufMail(false); setLauffrage(true); }}>Jahreslauf {jahr}</Button>}
-               {darf.admin && <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Zuwendungsbestätigungen)" onClick={() => navigate(einstellungLink('tco', 'zuwendung'))} />}
+               {darf.admin && <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Finanzen → Zuwendungsbestätigungen)" onClick={() => navigate(einstellungLink('tco', 'zuwendung'))} />}
              </>}
              header={(
                <Filters>

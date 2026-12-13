@@ -172,7 +172,7 @@ export const TCO_VERBINDUNGEN: VerbindungDef[] = [
     header_name: 'Authorization',
     felder: { url: 'Webhook-URL (z. B. http://n8n:5678/webhook/tco-paperless-qualifizieren)' },
   },
-  // Online-Zahlung (Echtzeit): Zugangsdaten der Anbieter – eingeschaltet und mit Konten versehen unter Einstellungen → Online-Zahlung
+  // Online-Zahlung (Echtzeit): Zugangsdaten der Anbieter – eingeschaltet und mit Konten versehen unter Einstellungen → Finanzen → Online-Zahlung
   {
     id: 'tco.sumup', text: 'SumUp (Online-Zahlung)', reiter: 'Online-Zahlung',
     beschreibung: 'SumUp Hosted Checkout: Karte, Apple Pay, Google Pay auf der Bezahlseite von SumUp. API-Schlüssel (sup_sk_…) aus dem SumUp-Konto → '

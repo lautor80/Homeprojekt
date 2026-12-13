@@ -200,7 +200,7 @@ export async function mahnungRoutes(app: FastifyInstance) {
     return { ok: true, text: 'Mahnsperre aufgehoben.' };
   });
 
-  // ---------------------------------------------------------------- Einstellungen (Administration → Einstellungen → TC Oberthal → Mahnwesen)
+  // ---------------------------------------------------------------- Einstellungen (Administration → Einstellungen → TC Oberthal → Finanzen → Mahnwesen)
   app.get('/mahnung/einstellungen', admin, async () => {
     const cfg = await cfgLesen(DB);
     const [v] = await DB`select zahlungsziel_tage, email from tco.verein where id = 1`;

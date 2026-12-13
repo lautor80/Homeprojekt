@@ -42,7 +42,7 @@ export const STANDARD_STUFEN: Stufe[] = [
 
 const mail = z.string().trim().max(200).refine((x) => !x || /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(x), 'Bitte eine gültige E-Mail-Adresse angeben');
 
-/** Einstellungen des Mahnwesens (Administration → Einstellungen → TC Oberthal → Mahnwesen) */
+/** Einstellungen des Mahnwesens (Administration → Einstellungen → TC Oberthal → Finanzen → Mahnwesen) */
 export const CFG_SCHEMA = z.object({
   aktiv: z.boolean(),
   modus: z.enum(['VORSCHLAG', 'SENDEN']),

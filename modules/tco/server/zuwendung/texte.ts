@@ -4,7 +4,7 @@
  * Die Vorgaben sind dem amtlichen Muster des BMF (Schreiben vom 07.11.2013, Anlagen „Bestätigung über Geldzuwendungen/
  * Mitgliedsbeitrag“ und „Sammelbestätigung“) NACHGEBILDET – aus dem Gedächtnis, ohne Abgleich mit der Quelle. Sie sind
  * deshalb ausdrücklich keine amtliche Fassung: Der Verein gleicht den Wortlaut vor der ersten Ausstellung mit dem
- * amtlichen Muster ab (Einstellungen → Zuwendungsbestätigungen) und ändert ihn dort, wenn er abweicht.
+ * amtlichen Muster ab (Einstellungen → Finanzen → Zuwendungsbestätigungen) und ändert ihn dort, wenn er abweicht.
  * Reine Daten ohne weitere Importe.
  */
 

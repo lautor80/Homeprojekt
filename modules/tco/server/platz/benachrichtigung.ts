@@ -14,7 +14,7 @@ import { jetzt, minutenBis, QUELLE, wochentagText } from './logik.js';
 /**
  * Platz buchen → Benachrichtigungen an die Buchenden: Bestätigung (Kalendereintrag im Anhang), Erinnerung vor dem Termin,
  * Absage oder Verlegung durch den Verein (auch Platzsperre). Was wann über welchen Weg geht, legt der Verein fest
- * (Einstellungen → TC Oberthal → Platzbuchung: Benachrichtigungen, tco.platz_cfg); jedes Mitglied schaltet die Push-Arten
+ * (Einstellungen → TC Oberthal → Tennishalle → Platzbuchung: Benachrichtigungen, tco.platz_cfg); jedes Mitglied schaltet die Push-Arten
  * zusätzlich unter Benutzermenü → Benachrichtigungen ab.
  *
  * Weg je Anlass: aus, E-Mail, Push, „Push, ohne Push-Gerät E-Mail“ oder Push und E-Mail. Wer Push auf einem Gerät
