@@ -6,6 +6,9 @@ Wer ist im Vorstand wofür zuständig, wer vertritt, und bis zu welchem Betrag d
 schlägt daraus den Verantwortlichen vor und weist auf einen nötigen Beschluss hin. Es **sperrt nichts**: maßgeblich bleiben
 Satzung und Geschäftsordnung. Die Geschäftsordnung selbst liegt als Dokument unter *Vereinsdokumente* (Hilfe); ein Entwurf
 steht in [geschaeftsordnung-vorstand-entwurf.md](geschaeftsordnung-vorstand-entwurf.md).
+Die Geschäftsordnung nennt keine festen Beträge, sondern verweist auf die hier gepflegten Grenzen (Entscheidung Torsten
+13.12.2026: „pflegbar“). Ändert der Vorstand eine Grenze per Beschluss, trägt er sie im Portal ein; die Geschäftsordnung
+bleibt unverändert.
 
 ## 1. Ressorts pflegen
 
