@@ -13,13 +13,20 @@
  *    Paperless-Zugang; die Rechteprüfung bleibt bei der jeweiligen Route.
  *  - Löschen im Portal löst nur die Verknüpfung, das Dokument bleibt in Paperless.
  *  - Ohne eingerichtetes Paperless bleibt alles wie bisher im Portal.
+ *
+ * Bilder, die in einer Folie hochgeladen werden (art = 'BILD'), gehen nicht nach Paperless: Ist Immich eingerichtet
+ * (immich.ts), legt derselbe Lauf sie dort im Album ab und das Portal behält nur die Kennung (immich_id); ohne Immich
+ * bleiben sie im Portal und ziehen um, sobald Immich eingerichtet wird. Öffnen und Folien holen das Original aus Immich.
  */
 import crypto from 'node:crypto';
 import type { FastifyReply } from 'fastify';
 import { BusinessError } from '../../../../server/src/errors.js';
+import { ImmichError } from '../../../../server/src/lib/immich.js';
 import { PaperlessError, type Paperless } from '../../../../server/src/lib/paperless.js';
 import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js';
 import { heute } from '../format.js';
+import { tcoSchnittstelle } from '../hinweise.js';
+import { IMMICH_NAME, immichLesen, V_IMMICH } from '../immich.js';
 import { K } from '../paperless-kontexte.js';
 import { DB, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import { sitzungNr } from './regeln.js';
@@ -45,6 +52,8 @@ export const wartezeitMinuten = (versuch: number) => Math.min(5 * 2 ** Math.max(
 
 export interface AnlageDatei {
   dateiname: string; mime: string; inhalt: Uint8Array | null; paperless_id: number | null;
+  /** Bild liegt in Immich (in einer Folie hochgeladen) */
+  immich_id?: string | null;
   /** Paperless-Dokument mit Versionen (abgelegtes Protokoll): die jüngste Version öffnen bzw. genau diese Version (id) */
   version?: 'NEUESTE' | number;
 }
@@ -52,6 +61,16 @@ export interface AnlageDatei {
 /** Inhalt einer Anlage: noch im Portal oder als Original aus Paperless */
 export async function anlageInhalt(a: AnlageDatei, v?: Verein): Promise<Buffer> {
   if (a.inhalt) return Buffer.from(a.inhalt);
+  if (a.immich_id) {
+    const i = await immichLesen();
+    if (!i) throw new BusinessError('Das Bild liegt in Immich, Immich ist aber nicht eingerichtet (Administration → Schnittstellen).');
+    try {
+      return await i.immich.original(a.immich_id);
+    } catch (e) {
+      if (e instanceof ImmichError && e.status === 404) throw new BusinessError(`„${a.dateiname}“ gibt es in Immich nicht mehr.`, 404);
+      throw new BusinessError(`„${a.dateiname}“ konnte nicht aus Immich geladen werden: ${(e as Error).message}`, 502);
+    }
+  }
   if (!a.paperless_id) throw new BusinessError('Zu dieser Anlage gibt es keine Datei.', 404);
   const ver = v ?? await vereinLesen();
   if (!plAktiv(ver)) throw new BusinessError('Die Datei liegt in Paperless, Paperless ist aber nicht eingerichtet (Administration → Schnittstellen).');
@@ -74,10 +93,11 @@ export async function anlageSenden(reply: FastifyReply, a: AnlageDatei & { url?:
 }
 
 /** Spalten zum Lesen einer Anlagendatei (mit Verknüpfung) */
-export const DATEI_SPALTEN = 'dateiname, mime, inhalt, url, paperless_id';
+export const DATEI_SPALTEN = 'dateiname, mime, inhalt, url, paperless_id, immich_id';
 export const dateiAus = (r: Record<string, unknown>): AnlageDatei & { url: string | null } => ({
   dateiname: r.dateiname as string, mime: r.mime as string, inhalt: (r.inhalt as Uint8Array | null) ?? null,
   paperless_id: r.paperless_id == null ? null : Number(r.paperless_id), url: (r.url as string | null) ?? null,
+  immich_id: (r.immich_id as string | null) ?? null,
 });
 
 /** Platzhalter für die Zuordnung: woran hängt die Anlage */
@@ -124,7 +144,7 @@ async function ablegenEine(pl: Paperless, t: AnlageTabelle, id: number, v: Verei
   }
 }
 
-export interface AblageLauf { abgelegt: number; fehler: string[]; imPortal: number; offen: number; text: string }
+export interface AblageLauf { abgelegt: number; fehler: string[]; imPortal: number; offen: number; text: string; immich: number }
 
 /**
  * Offene Anlagen nach Paperless geben. alle = auch die, deren Wartezeit noch läuft (von Hand: „Jetzt ausführen“).
@@ -132,13 +152,14 @@ export interface AblageLauf { abgelegt: number; fehler: string[]; imPortal: numb
  */
 async function lauf(o: { alle?: boolean; max?: number; log?: (t: string, stufe?: 'info' | 'warnung') => void }): Promise<AblageLauf> {
   const v = await vereinLesen();
-  const erg: AblageLauf = { abgelegt: 0, fehler: [], imPortal: 0, offen: 0, text: '' };
-  if (!plAktiv(v)) { erg.text = 'Paperless ist nicht eingerichtet – Anlagen bleiben im Portal.'; return erg; }
-  const pl = paperless(v);
+  const erg: AblageLauf = { abgelegt: 0, fehler: [], imPortal: 0, offen: 0, text: '', immich: 0 };
   const max = o.max ?? 200;
+  await bilderNachImmich(erg, { ...o, max });
+  if (!plAktiv(v)) { erg.text = [immichText(erg), 'Paperless ist nicht eingerichtet – Anlagen bleiben im Portal.'].filter(Boolean).join(' '); return erg; }
+  const pl = paperless(v);
   for (const t of TABELLEN) {
     const ids = await DB.unsafe(`select id, mime, dateiname from tco.${t}
-       where paperless_id is null and inhalt is not null and ablage_versuch < ${BLEIBT}
+       where paperless_id is null and immich_id is null and art is distinct from 'BILD' and inhalt is not null and ablage_versuch < ${BLEIBT}
          and ($1 or ablage_am is null or ablage_am < now() - make_interval(mins => least(5 * power(2, greatest(ablage_versuch - 1, 0)), 1440)::int))
        order by id limit ${max}`, [!!o.alle]);
     for (const r of ids) {
@@ -173,12 +194,52 @@ async function lauf(o: { alle?: boolean; max?: number; log?: (t: string, stufe?:
     }
   }
   erg.text = [
+    immichText(erg),
     erg.abgelegt ? `${erg.abgelegt} Anlage${erg.abgelegt === 1 ? '' : 'n'} in Paperless abgelegt.` : '',
     erg.offen ? `${erg.offen} in Verarbeitung.` : '',
     erg.imPortal ? `${erg.imPortal} bleibt im Portal (Dateityp).` : '',
     erg.fehler.length ? `${erg.fehler.length} fehlgeschlagen, neuer Versuch folgt.` : '',
   ].filter(Boolean).join(' ') || 'Keine offenen Anlagen.';
   return erg;
+}
+
+const immichText = (e: AblageLauf) => (e.immich ? `${e.immich} Bild${e.immich === 1 ? '' : 'er'} in Immich abgelegt.` : '');
+
+/**
+ * In Folien hochgeladene Bilder (art = 'BILD') nach Immich geben und ins Album legen; ohne eingerichtetes Immich bleiben sie
+ * im Portal. Fehler stehen an der Anlage, der nächste Lauf versucht es erneut (Wartezeit wie bei Paperless).
+ */
+async function bilderNachImmich(erg: AblageLauf, o: { alle?: boolean; max: number; log?: (t: string, stufe?: 'info' | 'warnung') => void }): Promise<void> {
+  const i = await immichLesen();
+  if (!i) return;
+  let albumId: string | null = null;
+  for (const t of TABELLEN) {
+    const rows = await DB.unsafe(`select id, mime, dateiname, inhalt, erstellt_am from tco.${t}
+       where art = 'BILD' and immich_id is null and paperless_id is null and inhalt is not null
+         and ($1 or ablage_am is null or ablage_am < now() - make_interval(mins => least(5 * power(2, greatest(ablage_versuch - 1, 0)), 1440)::int))
+       order by id limit ${o.max}`, [!!o.alle]);
+    for (const r of rows) {
+      const id = Number(r.id);
+      try {
+        const neu = await tcoSchnittstelle(V_IMMICH, IMMICH_NAME, async () => {
+          const b = await i.immich.hochladen(Buffer.from(r.inhalt as Uint8Array), r.dateiname as string, r.mime as string, new Date(r.erstellt_am as unknown as Date));
+          albumId ??= await i.immich.album(i.album);
+          await i.immich.insAlbum(albumId, [b.id]);
+          return b.id;
+        });
+        // inhalt erst mit bestätigter Kennung leeren
+        await DB.unsafe(`update tco.${t} set immich_id = $2, inhalt = null, ablage_fehler = null, ablage_am = now(), ablage_versuch = ablage_versuch + 1
+                          where id = $1 and immich_id is null`, [id, neu]);
+        erg.immich++;
+        o.log?.(`„${r.dateiname}“ in Immich abgelegt (Album „${i.album}“).`);
+      } catch (e) {
+        const msg = (e as Error).message.slice(0, 500);
+        await DB.unsafe(`update tco.${t} set ablage_fehler = $2, ablage_am = now(), ablage_versuch = ablage_versuch + 1 where id = $1`, [id, msg]);
+        erg.fehler.push(`„${r.dateiname}“: ${msg}`);
+        o.log?.(`„${r.dateiname}“: ${msg}`, 'warnung');
+      }
+    }
+  }
 }
 
 let kette: Promise<unknown> = Promise.resolve();
@@ -196,6 +257,7 @@ export function ablageAnstossen(): void {
 /** Stand der Ablage einer Anlage für die Oberfläche */
 export interface AblageStand { paperless_id: number | null; ablage_fehler: string | null }
 export const ABLAGE_SPALTEN = 'paperless_id, ablage_fehler';
+// immich_id führt nur die Anlagenliste der Sitzung (logik.ts sitzungLesen) – dort entstehen die Folienbilder
 export const ablageAus = (r: Record<string, unknown>): AblageStand => ({
   paperless_id: r.paperless_id == null ? null : Number(r.paperless_id), ablage_fehler: (r.ablage_fehler as string | null) ?? null,
 });

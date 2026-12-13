@@ -1,6 +1,7 @@
 import { heute } from './format.js';
 import { qualifizierungAuftrag } from './upload/qualifizierung-auftrag.js';
 import { wpPruefen } from './veroeffentlichen/wordpress.js';
+import { IMMICH_VERBINDUNG } from './immich.js';
 import { authHeader, paperlessDef, type Verbindung, type VerbindungDef } from '../../../server/src/lib/verbindungen.js';
 
 /**
@@ -62,6 +63,8 @@ export async function qualifizierungAnstossen(v: Verbindung, dokumentId: number,
 export const TCO_VERBINDUNGEN: VerbindungDef[] = [
   // eigener Paperless-Zugang des Vereins (#232, S5) – der bisherige gemeinsame Zugang „paperless“ bleibt hier bestehen
   paperlessDef('tco', 'TC Oberthal'),
+  // Fotoverwaltung: Ablage der in Folien hochgeladenen Bilder (immich.ts)
+  IMMICH_VERBINDUNG,
   {
     id: 'tco.wordpress', text: 'Homepage (WordPress)', reiter: 'Homepage',
     beschreibung: 'Beiträge aus der App „Veröffentlichen“ auf die Vereinshomepage übertragen (WordPress-REST-Schnittstelle, kein Plugin nötig). '

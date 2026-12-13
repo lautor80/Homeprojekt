@@ -1,0 +1,45 @@
+/**
+ * Immich des Vereins (Administration → Schnittstellen → Immich): Ablage der Bilder, die in Folien der Vorstandssitzungen
+ * hochgeladen werden. Zugang in core.verbindungen (Adresse, API-Schlüssel, Album). Ohne Zugang bleiben die Bilder im Portal.
+ */
+import { BusinessError } from '../../../server/src/errors.js';
+import { Immich, immichKonfiguriert } from '../../../server/src/lib/immich.js';
+import { verbindungLesen, type Verbindung, type VerbindungDef } from '../../../server/src/lib/verbindungen.js';
+
+export const V_IMMICH = 'tco.immich';
+export const IMMICH_NAME = 'Immich (Bilder)';
+/** Album, in das neue Bilder kommen, wenn keins eingetragen ist */
+export const IMMICH_ALBUM = 'Vereinsportal';
+
+const zugang = (v: Verbindung) => ({ url: v.url, key: v.geheimnis });
+export const immichAlbum = (v: Verbindung) => String(v.einstellungen.album ?? '').trim() || IMMICH_ALBUM;
+
+/** Immich-Client des Vereins oder null, wenn nichts eingerichtet ist */
+export async function immichLesen(): Promise<{ immich: Immich; album: string } | null> {
+  const v = await verbindungLesen(V_IMMICH);
+  return immichKonfiguriert(zugang(v)) ? { immich: new Immich(zugang(v)), album: immichAlbum(v) } : null;
+}
+
+export const IMMICH_VERBINDUNG: VerbindungDef = {
+  id: V_IMMICH, text: 'Immich (Bilder)', reiter: 'Immich',
+  beschreibung: 'Fotoverwaltung des Vereins. Bilder, die in einer Folie der Vorstandssitzungen hochgeladen werden, legt das Portal hier ab und '
+    + 'speichert selbst nur die Verknüpfung. Ohne Eintrag bleiben diese Bilder im Portal. Anmeldung mit einem API-Schlüssel aus Immich '
+    + '(Kontoeinstellungen → API-Schlüssel; Rechte: Bilder hochladen, lesen und herunterladen, Alben lesen, anlegen und füllen).',
+  auth: ['header'],
+  header_name: 'x-api-key',
+  felder: { url: 'Adresse von Immich (z. B. http://immich-server:2283)', geheimnis: 'API-Schlüssel' },
+  zusatz: [{ key: 'album', text: 'Album für neue Bilder', platzhalter: IMMICH_ALBUM }],
+  einstellungen: (e) => {
+    const album = String(e.album ?? '').trim();
+    if (album.length > 100) throw new BusinessError('Album: höchstens 100 Zeichen.');
+    return album ? { album } : {};
+  },
+  pruefen: async (v) => {
+    if (!immichKonfiguriert(zugang(v))) return { ok: false, text: 'Adresse und API-Schlüssel fehlen.' };
+    const immich = new Immich(zugang(v), 20_000);
+    const ich = await immich.ich();
+    const album = immichAlbum(v);
+    await immich.album(album);
+    return { ok: true, text: `Verbunden als ${ich.name || ich.email || 'Benutzer des API-Schlüssels'}; Album „${album}“ ist vorhanden.` };
+  },
+};

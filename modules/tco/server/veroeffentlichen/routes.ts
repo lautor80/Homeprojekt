@@ -3,13 +3,15 @@ import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { eingerichtet, verbindungLesen } from '../../../../server/src/lib/verbindungen.js';
+import { ImmichError } from '../../../../server/src/lib/immich.js';
+import { immichLesen } from '../immich.js';
 import { linkPruefen } from '../vorstand/format.js';
 import { DB } from '../verein.js';
 import {
   aendern, anlegen, ausSpielberichtAnlegen, ausTerminAnlegen, beitragLesen, bildAendern, bildHinzufuegen, bildInhalt, bildLoeschen, bildVerschieben, cfgLesen, cfgSetzen,
   einreichen, freigeben, kanaeleVorgabe, liste, loeschen, personenAuswahl, uebertragen, ueberarbeiten, vorlagenAuswahl, wpText, zurueckgeben, zuruecknehmen, type Wer,
 } from './logik.js';
-import { BILD_MAX_BYTES, KANAELE, KANAELE_FERTIG, P_PUB, TEXT_MAX, TITEL_MAX, vierAugen } from './regeln.js';
+import { BILD_MAX_BYTES, immichFotoId, KANAELE, KANAELE_FERTIG, P_PUB, TEXT_MAX, TITEL_MAX, vierAugen } from './regeln.js';
 import { kategorienLesen, V_WORDPRESS, WpFehler } from './wordpress.js';
 
 /**
@@ -49,6 +51,7 @@ const eingabeZ = z.object({
 function bildart(b: Buffer): string | null {
   if (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 12 && b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
   return null;
 }
 
@@ -95,7 +98,7 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
   app.get('/veroeffentlichen', lesen, async (req) => {
     const wp = await verbindungLesen(V_WORDPRESS);
     return {
-      liste: await liste(DB), cfg: await cfgLesen(DB), kanaele_fertig: KANAELE_FERTIG, wordpress: eingerichtet(wp),
+      liste: await liste(DB), cfg: await cfgLesen(DB), kanaele_fertig: KANAELE_FERTIG, wordpress: eingerichtet(wp), immich: !!(await immichLesen()),
       darf: { edit: can(req, P_PUB.edit), freigeben: can(req, P_PUB.freigeben), schnittstellen: can(req, 'core.settings:edit') },
     };
   });
@@ -151,10 +154,42 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
     const d = z.object({ dateiname: z.string().trim().min(1).max(150), data: z.string().min(1) }).parse(req.body);
     const roh = Buffer.from(d.data.replace(/^data:[^,]*,/, ''), 'base64');
     const mime = bildart(roh);
-    if (!mime) throw new BusinessError('Es gehen nur Bilder (JPG, PNG).');
+    if (!mime) throw new BusinessError('Es gehen nur Bilder (JPG, PNG, WebP).');
     const inhalt = mime === 'image/jpeg' ? ohneMetadaten(roh) : roh;
     if (inhalt.length > BILD_MAX_BYTES) throw new BusinessError(`Das Bild ist zu groß (höchstens ${BILD_MAX_BYTES / 1024 / 1024} MB).`);
     const dateiname = d.dateiname.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');
+    await change(req, (tx) => bildHinzufuegen(tx, id, { dateiname, mime, inhalt }, wer(req)));
+    return voll(req, id);
+  });
+
+  /**
+   * Bild aus Immich übernehmen: Link auf das Foto (oder dessen Kennung). Das Portal holt die verkleinerte Fassung über die
+   * Schnittstelle „Immich“ und speichert sie wie ein hochgeladenes Bild – der Beitrag hängt danach nicht mehr an Immich.
+   */
+  app.post('/veroeffentlichen/:id/bilder/immich', pflege, async (req) => {
+    const { id } = pId.parse(req.params);
+    const { link } = z.object({ link: z.string().trim().min(1, 'Bitte den Link auf das Foto einfügen.').max(500) }).parse(req.body);
+    const foto = immichFotoId(link);
+    if (!foto) throw new BusinessError('In dem Link steckt kein einzelnes Foto. Bitte das Foto in Immich öffnen und die Adresse aus dem Browser kopieren (…/photos/…).');
+    const z0 = await immichLesen();
+    if (!z0) throw new BusinessError('Immich ist nicht eingerichtet (Administration → Schnittstellen → Immich).');
+    let bild: { inhalt: Buffer; mime: string }, info: { dateiname: string; art: string };
+    try {
+      info = await z0.immich.info(foto);
+      if (info.art && info.art !== 'IMAGE') throw new BusinessError('Das ist in Immich kein Foto (z. B. ein Video).');
+      bild = await z0.immich.vorschau(foto);
+    } catch (e) {
+      if (e instanceof ImmichError) {
+        throw new BusinessError(e.status === 404 || e.status === 400 ? 'Dieses Foto findet der Immich-Zugang des Portals nicht. Es muss dem Benutzer des API-Schlüssels gehören oder mit ihm geteilt sein.' : e.message);
+      }
+      throw e;
+    }
+    const mime = bildart(bild.inhalt);
+    if (!mime) throw new BusinessError('Immich hat kein verwendbares Bild geliefert (JPG, PNG oder WebP).');
+    const inhalt = mime === 'image/jpeg' ? ohneMetadaten(bild.inhalt) : bild.inhalt;
+    if (inhalt.length > BILD_MAX_BYTES) throw new BusinessError(`Das Bild ist zu groß (höchstens ${BILD_MAX_BYTES / 1024 / 1024} MB).`);
+    const endung = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+    const dateiname = `${(info.dateiname || 'immich').replace(/\.[^.]*$/, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 140) || 'immich'}.${endung}`;
     await change(req, (tx) => bildHinzufuegen(tx, id, { dateiname, mime, inhalt }, wer(req)));
     return voll(req, id);
   });

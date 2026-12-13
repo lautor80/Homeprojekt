@@ -380,3 +380,60 @@ test('Vorlagen: aus Termin und aus Spielbericht (nur Mannschaftsergebnis, keine 
   const v = (await anna('GET', `${V}/vorlagen`)).body;
   assert.ok(v.spiele.some((x: any) => x.id === s.id));
 });
+
+test('Bild aus Immich: Link auf das Foto, verkleinerte Fassung ohne EXIF; Album-Link, Video und fremdes Foto erklärt', async () => {
+  const { immichFotoId } = await import('../../modules/tco/server/veroeffentlichen/regeln.js');
+  const FOTO = '3fa85f64-5717-4562-b3fc-2c963f66afa6', VIDEO = '11111111-2222-4333-8444-555555555555', FREMD = '99999999-2222-4333-8444-555555555555';
+  assert.equal(immichFotoId(`https://fotos.example.org/photos/${FOTO}`), FOTO);
+  assert.equal(immichFotoId(`https://fotos.example.org/albums/${VIDEO}/photos/${FOTO.toUpperCase()}?x=1`), FOTO);
+  assert.equal(immichFotoId(`https://fotos.example.org/share/abcDEF/photos/${FOTO}`), FOTO);
+  assert.equal(immichFotoId(` ${FOTO} `), FOTO);
+  assert.equal(immichFotoId(`https://fotos.example.org/albums/${VIDEO}`), null);
+  assert.equal(immichFotoId('https://fotos.example.org/share/abcDEF'), null);
+
+  const aufrufe: string[] = [];
+  const immich = http.createServer((req, res) => {
+    aufrufe.push(`${req.method} ${req.url} ${req.headers['x-api-key']}`);
+    const json = (code: number, o: unknown) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (req.headers['x-api-key'] !== 'schluessel') return json(401, {});
+    const m = /^\/api\/assets\/([0-9a-f-]+)(\/thumbnail\?size=preview)?$/.exec(req.url ?? '');
+    if (!m || m[1] === FREMD) return json(400, { message: 'Not found or no asset.read access' });
+    if (!m[2]) return json(200, { id: m[1], originalFileName: 'IMG_4711.HEIC', type: m[1] === VIDEO ? 'VIDEO' : 'IMAGE' });
+    res.writeHead(200, { 'content-type': 'image/jpeg' }); res.end(JPEG_EXIF);
+  });
+  await new Promise<void>((ok) => immich.listen(0, '127.0.0.1', ok));
+  const url = `http://127.0.0.1:${(immich.address() as { port: number }).port}`;
+  try {
+    let r = await anna('POST', V, {});
+    const id = r.body.id;
+    assert.equal((await anna('GET', V)).body.immich, false);
+    r = await anna('POST', `${V}/${id}/bilder/immich`, { link: `${url}/photos/${FOTO}` });
+    assert.equal(r.status, 400);
+    assert.match(r.body.error ?? r.body.message, /Immich ist nicht eingerichtet/);
+
+    r = await admin('PUT', '/api/verbindungen/tco.immich', { url, auth_art: 'header', header_name: 'x-api-key', geheimnis: 'schluessel' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    verbindungenCacheLeeren();
+    assert.equal((await anna('GET', V)).body.immich, true);
+
+    r = await anna('POST', `${V}/${id}/bilder/immich`, { link: `${url}/albums/${VIDEO}` });
+    assert.match(r.body.error ?? r.body.message, /kein einzelnes Foto/);
+    r = await anna('POST', `${V}/${id}/bilder/immich`, { link: `${url}/photos/${VIDEO}` });
+    assert.match(r.body.error ?? r.body.message, /kein Foto/);
+    r = await anna('POST', `${V}/${id}/bilder/immich`, { link: `${url}/photos/${FREMD}` });
+    assert.match(r.body.error ?? r.body.message, /findet der Immich-Zugang des Portals nicht/);
+    assert.equal((await leser('POST', `${V}/${id}/bilder/immich`, { link: FOTO })).status, 403);
+
+    r = await anna('POST', `${V}/${id}/bilder/immich`, { link: `${url}/share/abc/photos/${FOTO}` });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.bilder.length, 1);
+    assert.equal(r.body.bilder[0].dateiname, 'IMG_4711.jpg');
+    assert.equal(r.body.bilder[0].personen, null, 'Bildrechte werden wie bei jedem Bild abgefragt');
+    const [gespeichert] = await sql`select inhalt, mime from tco.pub_bilder where id = ${r.body.bilder[0].id}`;
+    assert.equal(gespeichert.mime, 'image/jpeg');
+    assert.ok(!Buffer.from(gespeichert.inhalt).includes(Buffer.from('Exif')), 'ohne EXIF gespeichert');
+    assert.ok(aufrufe.includes(`GET /api/assets/${FOTO}/thumbnail?size=preview schluessel`));
+  } finally {
+    await new Promise((ok) => immich.close(ok));
+  }
+});

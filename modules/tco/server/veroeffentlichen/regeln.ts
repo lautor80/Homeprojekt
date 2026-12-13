@@ -177,6 +177,18 @@ export function wpInhalt(textHtml: string, link: string | null, weitere: WpBild[
   return teile.filter(Boolean).join('\n');
 }
 
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+/**
+ * Kennung des Fotos aus einem Immich-Link: …/photos/<Kennung> (auch aus einem Album, einer Person oder einer Freigabe:
+ * …/albums/<Album>/photos/<Kennung>, …/share/<Schlüssel>/photos/<Kennung>) oder die Kennung allein.
+ * Der Link auf ein ganzes Album oder eine Freigabe ohne einzelnes Foto ergibt null.
+ */
+export function immichFotoId(link: string): string | null {
+  const t = link.trim().toLowerCase();
+  if (new RegExp(`^${UUID}$`).test(t)) return t;
+  return new RegExp(`/photos/(${UUID})(?:[/?#]|$)`).exec(t)?.[1] ?? null;
+}
+
 /** Basisadresse der WordPress-REST-Schnittstelle aus der Adresse der Homepage */
 export function wpApi(url: string): string {
   const u = url.trim().replace(/\/+$/, '');

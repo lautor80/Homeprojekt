@@ -1,6 +1,6 @@
 # Veröffentlichen: Beiträge für die Homepage (WordPress)
 
-Stand 13.12.2026 · umgesetzt: Stufe S1 und S2 aus dem [Konzept](veroeffentlichen-konzept.md) (Issue #697) · Migration 187.
+Stand 13.12.2026 · umgesetzt: Stufe S1 und S2 aus dem [Konzept](veroeffentlichen-konzept.md) (Issue #697) · Migration 188.
 Facebook (#698) und Instagram (#699) folgen als eigene Stufen und sind in der App schon als Kanal vorgesehen.
 
 Ein Beitrag wird im Portal einmal geschrieben, auf Bildrechte geprüft, von einer zweiten Person freigegeben und dann
@@ -11,6 +11,12 @@ auf die Homepage übertragen. App: **Mitglieder → Veröffentlichen** (`/tco/ve
 1. **Entwurf:** Titel, Text (gleicher Editor wie in Rundschreiben und Vorstand), optional ein Link und bis zu 10 Bilder.
    Das erste Bild ist das Beitragsbild. Statt leer zu beginnen: **Aus Termin / Spielbericht** (Termin des Vereinskalenders
    oder Mannschaftsergebnis eines Spieltags; bei Spielberichten nur das Mannschaftsergebnis, keine Einzelspieler).
+   **Bilder** kommen auf drei Wegen: *Bild hinzufügen* (Datei vom Gerät), *Kamera* (am Handy direkt aufnehmen) oder
+   *Aus Immich*: das Foto in Immich öffnen, die Adresse aus dem Browser kopieren (`…/photos/…`, auch aus einem Album
+   oder einer Freigabe) und einfügen. Das Portal holt über die Schnittstelle Immich die verkleinerte Fassung und
+   speichert sie am Beitrag; der Beitrag hängt danach nicht mehr an Immich. Der Knopf erscheint nur, wenn Immich unter
+   *Administration → Schnittstellen → Immich* eingerichtet ist, und das Foto muss für den Benutzer des API-Schlüssels
+   sichtbar sein. Der Link auf ein ganzes Album oder ein Video wird mit einer Erklärung abgelehnt.
 2. **Bildrechte:** je Bild die Frage „Sind Personen erkennbar?“. Bei „Ja“ werden die Mitglieder markiert; das Portal
    liest die Einwilligung aus dem Mitgliedsstamm (Feld „Verwendung Bild/Name“ aus dem Mitgliedsantrag).
    - Fehlt bei einer markierten Person die Einwilligung, lässt sich der Beitrag **nicht einreichen**.
@@ -60,7 +66,7 @@ Neue Rolle **Pressewart**: schreibt und reicht ein, gibt nicht frei. Die Schnitt
 
 ## 4. Was übertragen wird
 
-- Bilder werden schon im Browser verkleinert (längste Seite 1600 px, JPEG) und auf dem Server ohne Ort (GPS) und
+- Hochgeladene Bilder werden schon im Browser verkleinert (längste Seite 1600 px, JPEG), aus Immich kommt die Vorschau-Fassung (JPEG oder WebP). Alle werden auf dem Server ohne Ort (GPS) und
   Kameradaten gespeichert. Höchstens 4 MB je Bild.
 - WordPress bekommt: Titel, Text als HTML, erstes Bild als Beitragsbild, weitere Bilder unter dem Text, den Link als
   Absatz „Mehr erfahren“, die Kategorie.
@@ -89,6 +95,7 @@ Neue Rolle **Pressewart**: schreibt und reicht ein, gibt nicht frei. Die Schnitt
 
 ## 7. Noch nicht enthalten
 
+- Fotos in Immich durchblättern und auswählen (bisher über den Link des Fotos).
 - Facebook (#698), Instagram (#699), eigene Textfassung je Kanal.
 - Vorlage „aus Turnier“ (bisher Termin und Spielbericht).
 - Rückmeldung, ob ein als Entwurf übertragener Beitrag in WordPress inzwischen veröffentlicht wurde.

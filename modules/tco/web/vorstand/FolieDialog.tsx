@@ -7,13 +7,13 @@
  * erste Auswahl „Festwerte: …“ im Inhalt; die Wahl eines Katalog-Diagramms ersetzt sie. Ab zwei Säulenreihen schaltet
  * „Säulen gestapelt“ zwischen nebeneinander und übereinander um.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, CheckBox, Dialog, Input, MessageStrip, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { toast } from '@core/toast';
-import { herunterladen } from '../util';
+import { dateiLesen, herunterladen } from '../util';
 import {
   BEREICH_TYPEN, FREI_CODE, KATALOG_TYPEN, LAYOUTS, QUELLEN, aufteilungAusLayout, downloadText, eigenesLayout, folieNormalisieren, folienUrl, layoutVon, leereBereiche, quelleVon,
   type BereichTyp, type EigeneAufteilung, type EigenesLayout, type DiagrammArt, type FolieBereich, type FolieDaten, type FolienDownload, type FolienKatalog, type KatalogEintrag,
@@ -45,13 +45,15 @@ const ART_TEXT: Record<DiagrammArt, string> = { LINIE: 'Linie', SAEULEN: 'Säule
 /** Wert der Auswahl „Festwerte“ im Inhalt eines Diagramm-Bereichs */
 const FEST = '__FESTWERTE__';
 
-export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
+export function FolieDialog({ s, top, eintrag, onClose, onGesichert, onAnlagen }: {
   s: SitzungDetail; top: Top;
   /** gesicherte Folie bearbeiten; ohne: neue Folie (Layout L06, Kopfzeile „TOP n · Titel“) */
   eintrag?: Eintrag;
   onClose: () => void;
   /** nach dem Sichern (Sitzung neu laden) */
   onGesichert: () => void;
+  /** nach dem Hochladen eines Bildes: Sitzung neu laden (Anlagen), der Dialog bleibt offen */
+  onAnlagen?: () => unknown;
 }) {
   const start = useMemo(() => folieNormalisieren(eintrag?.folie ?? { layout: 'L06', titel: eintrag?.text ?? '', kopf: `TOP ${top.nr} · ${top.titel}` }), [eintrag, top]);
   const [titel, setTitel] = useState(eintrag?.text ?? start.titel);
@@ -101,6 +103,22 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
     const bild = (a: Anlage) => !a.url && a.mime.startsWith('image/');
     return [...s.anlagen.filter((a) => bild(a) && a.top_id === top.id), ...s.anlagen.filter((a) => bild(a) && a.top_id == null)];
   }, [s.anlagen, top.id]);
+
+  /** Bild direkt hochladen (oder am Handy fotografieren): wird Anlage dieses TOP und gleich in den Bereich gesetzt */
+  const bildDatei = useRef<HTMLInputElement>(null);
+  const bildZiel = useRef<string | null>(null);
+  async function bildHochladen(f: File | undefined) {
+    const z = bildZiel.current;
+    if (!f || !z) return;
+    if (!f.type.startsWith('image/')) { setFehler('Bitte ein Bild wählen (PNG, JPEG oder GIF).'); return; }
+    setBusy(true); setFehler(null);
+    try {
+      const r = await api.post<{ text: string; ids?: number[] }>(`${VS}/sitzungen/${s.id}/anlagen`, { top_id: top.id, bild: true, dateien: [{ name: f.name || 'Foto.jpg', data: await dateiLesen(f) }] });
+      await onAnlagen?.();
+      if (r.ids?.[0]) bereichSetzen(z, { anlage_id: r.ids[0] });
+      toast('Bild hochgeladen und als Anlage zum Tagesordnungspunkt gesichert.');
+    } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  }
 
   const layoutWaehlen = (code: string, neuEigen?: EigeneAufteilung) => {
     if (code === layout && !neuEigen) return;
@@ -179,6 +197,8 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
                 <Button onClick={onClose}>Abbrechen</Button>
               </>} />}>
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)} style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
+      <input ref={bildDatei} type="file" accept="image/png,image/jpeg,image/gif" hidden aria-label="Bild hochladen"
+             onChange={(e) => { void bildHochladen(e.target.files?.[0]); e.target.value = ''; }} />
       <div className="portal-vs__folie-dialog">
         <div className="portal-vs__folie-maske">
           <FormGrid>
@@ -331,13 +351,17 @@ export function FolieDialog({ s, top, eintrag, onClose, onGesichert }: {
                       );
                     })()}
                     {b.typ === 'BILD' && (
+                      <Button icon="camera" disabled={busy} onClick={() => { bildZiel.current = b.z; bildDatei.current?.click(); }}
+                              tooltip="Bild vom Gerät wählen oder am Handy fotografieren – es wird Anlage dieses Tagesordnungspunkts und in Immich abgelegt (ohne Immich im Portal)">Bild hochladen</Button>
+                    )}
+                    {b.typ === 'BILD' && (
                       bilder.length ? (
                         <Select accessibleName={`Bild Bereich ${b.z}`} onChange={(e) => { const a = Number((e.detail.selectedOption as HTMLElement).dataset.a); bereichSetzen(b.z, { anlage_id: a || null }); }}>
                           <Option data-a="" selected={!b.anlage_id}>– Bild wählen –</Option>
                           {b.anlage_id && !bilder.some((a) => a.id === b.anlage_id) && <Option data-a={String(b.anlage_id)} selected>Anlage {b.anlage_id} (nicht mehr vorhanden)</Option>}
                           {bilder.map((a) => <Option key={a.id} data-a={String(a.id)} selected={b.anlage_id === a.id}>{a.dateiname} · {a.top_id ? `TOP ${top.nr}` : 'Sitzung'}</Option>)}
                         </Select>
-                      ) : <span className="portal-muted portal-vs__folie-hilfe">Keine Bilder – zuerst ein Bild als Anlage zum TOP hochladen (Knopf „Anlage“).</span>
+                      ) : <span className="portal-muted portal-vs__folie-hilfe">Noch keine Bilder in den Anlagen – hier hochladen oder am Handy fotografieren.</span>
                     )}
                   </div>
                 </div>

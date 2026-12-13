@@ -39,6 +39,8 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'schnittstelle:tco.wordpress': { aufgabe: 'PUB_FEHLER' },
   'schnittstelle:tco.stunden': { ueberwacht: 'V_STUNDEN' },
   'schnittstelle:tco.ferien': { ueberwacht: 'V_FERIEN' },
+  // Ablage der Folienbilder: scheitert sie, steht die Störung im Arbeitsvorrat und der Fehler an der Anlage; der Job versucht es erneut
+  'schnittstelle:tco.immich': { ueberwacht: 'V_IMMICH' },
   // Online-Zahlung: scheitert der Anbieter beim Start, sieht es der Käufer sofort; beim Prüfen bleibt die Zahlung offen und der Job versucht es wieder
   'schnittstelle:tco.sumup': { ohne: 'Fehler beim Start sieht der Käufer sofort; offene Zahlungen prüft der Job erneut, eingegangene, nicht verbuchte stehen als OZ_KLAEREN im Arbeitsvorrat' },
   'schnittstelle:tco.paypal': { ohne: 'Fehler beim Start sieht der Käufer sofort; offene Zahlungen prüft der Job erneut, eingegangene, nicht verbuchte stehen als OZ_KLAEREN im Arbeitsvorrat' },

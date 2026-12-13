@@ -268,7 +268,7 @@ flowchart LR
 | trainingsplan | 4 |
 | turnier | 41 |
 | upload | 2 |
-| veroeffentlichen | 20 |
+| veroeffentlichen | 21 |
 | verzehr | 29 |
 | vorstand | 123 |
 | werte | 15 |

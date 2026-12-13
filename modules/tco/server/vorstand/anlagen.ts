@@ -8,8 +8,8 @@ import { ANLAGE_MAX, ANLAGEN_SITZUNG_MAX, beruehren, sitzungFuerAenderung } from
  * Datei als Anlage: neuer Inhalt (wird danach nach Paperless gegeben, siehe anlagen-ablage.ts) oder eine schon abgelegte
  * Datei (paperless_id, z. B. beim Einplanen eines Themas) – dann wird nur die Verknüpfung übernommen.
  */
-export type AnlageQuelle = { inhalt: Buffer } | { paperless_id: number; groesse: number };
-export async function anlageAnlegen(tx: Db, id: number, a: { top_id?: number | null; dateiname: string; mime: string } & AnlageQuelle, wer: string, o: { auchFreigegeben?: boolean } = {}) {
+export type AnlageQuelle = { inhalt: Buffer } | { paperless_id: number; groesse: number } | { immich_id: string; groesse: number };
+export async function anlageAnlegen(tx: Db, id: number, a: { top_id?: number | null; dateiname: string; mime: string; art?: 'BILD' | null } & AnlageQuelle, wer: string, o: { auchFreigegeben?: boolean } = {}) {
   await sitzungFuerAenderung(tx, id, o);
   if (a.top_id) {
     const [t] = await tx`select 1 from tco.vs_tops where id = ${a.top_id} and sitzung_id = ${id}`;
@@ -20,9 +20,10 @@ export async function anlageAnlegen(tx: Db, id: number, a: { top_id?: number | n
   const [s] = await tx`select coalesce(sum(groesse), 0)::bigint as g from tco.vs_anlagen where sitzung_id = ${id} and art is distinct from 'PROTOKOLL'`;
   if (Number(s.g) + groesse > ANLAGEN_SITZUNG_MAX) throw new BusinessError(`Die Anlagen dieser Sitzung wären zusammen größer als ${ANLAGEN_SITZUNG_MAX / 1024 / 1024} MB.`);
   const name = a.dateiname.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200);
-  const [r] = await tx`insert into tco.vs_anlagen (sitzung_id, top_id, dateiname, mime, groesse, inhalt, paperless_id, erstellt_von)
+  // art BILD: in einer Folie hochgeladenes Bild – Ablage in Immich statt Paperless (anlagen-ablage.ts)
+  const [r] = await tx`insert into tco.vs_anlagen (sitzung_id, top_id, dateiname, mime, groesse, inhalt, paperless_id, immich_id, art, erstellt_von)
                        values (${id}, ${a.top_id ?? null}, ${name}, ${a.mime}, ${groesse}, ${'inhalt' in a ? a.inhalt : null},
-                               ${'inhalt' in a ? null : a.paperless_id}, ${wer}) returning id`;
+                               ${'paperless_id' in a ? a.paperless_id : null}, ${'immich_id' in a ? a.immich_id : null}, ${a.art ?? null}, ${wer}) returning id`;
   await beruehren(tx, id, wer);
   return Number(r.id);
 }

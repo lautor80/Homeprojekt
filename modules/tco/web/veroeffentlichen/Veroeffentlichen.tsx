@@ -48,7 +48,7 @@ interface ListenZeile {
   rueckgabe_text: string | null; kanaele: { kanal: Kanal; status: KanalStatus; link: string | null; fehler: string | null }[];
 }
 interface Cfg { wp_status: 'draft' | 'publish'; wp_kategorie: number | null }
-interface Uebersicht { liste: ListenZeile[]; cfg: Cfg; kanaele_fertig: Kanal[]; wordpress: boolean; darf: Darf }
+interface Uebersicht { liste: ListenZeile[]; cfg: Cfg; kanaele_fertig: Kanal[]; wordpress: boolean; immich: boolean; darf: Darf }
 interface Kategorie { id: number; name: string; anzahl: number }
 interface Person { adrnr: string; name: string; minderjaehrig: boolean; einwilligung: boolean }
 type Filter = 'alle' | 'entwurf' | 'freigabe' | 'geplant' | 'fertig' | 'fehler';
@@ -143,7 +143,7 @@ export function Veroeffentlichen() {
             ))}
           </List>
         )}
-        detail={id && u ? <Detail key={id} id={id} cfg={u.cfg} wordpress={u.wordpress} fertig={u.kanaele_fertig} onGeaendert={laden} onWeg={() => { oeffnen(null); laden(); }} /> : null}
+        detail={id && u ? <Detail key={id} id={id} cfg={u.cfg} wordpress={u.wordpress} immich={u.immich} fertig={u.kanaele_fertig} onGeaendert={laden} onWeg={() => { oeffnen(null); laden(); }} /> : null}
       />
       {dlg === 'vorlage' && <VorlageDialog onClose={() => setDlg(null)} onWahl={(b) => { setDlg(null); neu(b); }} />}
       {dlg === 'cfg' && u && <CfgDialog cfg={u.cfg} onClose={() => setDlg(null)} onFertig={() => { setDlg(null); laden(); }} />}
@@ -152,11 +152,12 @@ export function Veroeffentlichen() {
 }
 
 // ---------------------------------------------------------------- Beitrag
-function Detail({ id, cfg, wordpress, fertig, onGeaendert, onWeg }: { id: number; cfg: Cfg; wordpress: boolean; fertig: Kanal[]; onGeaendert: () => void; onWeg: () => void }) {
+function Detail({ id, cfg, wordpress, immich, fertig, onGeaendert, onWeg }: { id: number; cfg: Cfg; wordpress: boolean; immich: boolean; fertig: Kanal[]; onGeaendert: () => void; onWeg: () => void }) {
   const [b, setB] = useState<Beitrag | null>(null);
   const [geaendert, setGeaendert] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [immichDlg, setImmichDlg] = useState(false);
   const [frage, setFrage] = useState<'loeschen' | 'zurueck' | 'freigeben' | 'zuruecknehmen' | null>(null);
   const [kategorien, setKategorien] = useState<Kategorie[]>([]);
   const [personen, setPersonen] = useState<Person[] | null>(null);
@@ -211,6 +212,11 @@ function Detail({ id, cfg, wordpress, fertig, onGeaendert, onWeg }: { id: number
       if (datei.current) datei.current.value = '';
       if (kamera.current) kamera.current.value = '';
     }
+  }
+  async function ausImmich(link: string) {
+    if (geaendert && !(await sichern())) return;
+    setImmichDlg(false);
+    await tun(() => api.post<Beitrag>(`${V}/${id}/bilder/immich`, { link }));
   }
   const bildSetzen = (bild: Bild, x: Partial<{ personen: boolean | null; extern_ok: boolean; adrnrn: string[] }>) => nachSichern(() => api.put<Beitrag>(`${V}/${id}/bilder/${bild.id}`, {
     personen: bild.personen, extern_ok: bild.extern_ok, adrnrn: bild.markiert.map((m) => m.adrnr), ...x,
@@ -280,6 +286,7 @@ function Detail({ id, cfg, wordpress, fertig, onGeaendert, onWeg }: { id: number
                    actions={edit && b.bilder.length < BILDER_MAX ? (
                      <>
                        <Button icon="camera" className="pub-nur-handy" disabled={busy} onClick={() => kamera.current?.click()}>Kamera</Button>
+                       {immich && <Button icon="chain-link" disabled={busy} tooltip="Foto aus Immich über seinen Link übernehmen" onClick={() => setImmichDlg(true)}>Aus Immich</Button>}
                        <Button icon="add-photo" disabled={busy} onClick={() => datei.current?.click()}>Bild hinzufügen</Button>
                      </>
                    ) : undefined}>
@@ -469,6 +476,7 @@ function Detail({ id, cfg, wordpress, fertig, onGeaendert, onWeg }: { id: number
         </div>
       </div>
 
+      {immichDlg && <ImmichDialog onClose={() => setImmichDlg(false)} onWahl={ausImmich} />}
       <ConfirmDialog open={frage === 'loeschen'} danger title="Beitrag löschen?" confirmText="Löschen" text="Der Entwurf wird mit seinen Bildern gelöscht."
                      onCancel={() => setFrage(null)} onConfirm={() => { setFrage(null); loeschen(); }} />
       <ConfirmDialog open={frage === 'zurueck'} askReason title="Beitrag zurückgeben?" confirmText="Zurückgeben"
@@ -539,6 +547,23 @@ function VorlageDialog({ onClose, onWahl }: { onClose: () => void; onWahl: (b: {
 }
 
 // ---------------------------------------------------------------- Einstellungen
+function ImmichDialog({ onClose, onWahl }: { onClose: () => void; onWahl: (link: string) => void }) {
+  const [link, setLink] = useState('');
+  return (
+    <Dialog open headerText="Bild aus Immich" className="portal-dialog--klein" onClose={onClose}
+            footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!link.trim()} onClick={() => onWahl(link.trim())}>Übernehmen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+      <FlexBox direction="Column" style={{ gap: '0.5rem', minWidth: 'min(460px, 84vw)' }}>
+        <Label>Link auf das Foto</Label>
+        <Input style={{ width: '100%' }} value={link} placeholder="https://…/photos/…" maxlength={500} onInput={(e) => setLink(e.target.value)} />
+        <Text className="portal-muted portal-small">
+          Das Foto in Immich öffnen und die Adresse aus dem Browser kopieren. Das Portal holt eine verkleinerte Fassung ohne Orts- und Kameradaten
+          und speichert sie am Beitrag. Die Bildrechte werden danach wie bei jedem anderen Bild abgefragt.
+        </Text>
+      </FlexBox>
+    </Dialog>
+  );
+}
+
 function CfgDialog({ cfg, onClose, onFertig }: { cfg: Cfg; onClose: () => void; onFertig: () => void }) {
   const [c, setC] = useState(cfg);
   const [kategorien, setKategorien] = useState<Kategorie[]>([]);
