@@ -48,6 +48,8 @@ export interface Thema {
   dauer_min: number | null;
   /** Projekt aus der App Projekte (Issue 692) – gilt auch für den Tagesordnungspunkt des Themas */
   projekt: ProjektKurz | null;
+  /** Checklistenthema (Issue 713): nur aus einer Checkliste entstanden, steht (noch) nicht im Themenparkplatz */
+  nur_checkliste: boolean;
   /** Checklistenschritte: gesamt (ohne „entfällt“), erledigt, offen, davon überfällig */
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };
   stand: ThemaStand; stand_text: string; ueberfaellig: boolean;
@@ -168,7 +170,7 @@ function themaAus(r: Record<string, unknown>, anlagen: ThemaAnlage[], userId: st
   return {
     id: Number(r.id), titel: r.titel as string, beschreibung: (r.beschreibung as string) ?? null, prioritaet: prio, prioritaet_text: PRIO_TEXT[prio],
     einreicher: r.einreicher as string, eigenes: !!userId && r.einreicher_user === userId, von: r.von as string, bis,
-    helfer_info: (r.helfer_info as string) ?? null, dauer_min: r.dauer_min == null ? null : Number(r.dauer_min), projekt: projektAus(r), schritte_stand: schritte,
+    helfer_info: (r.helfer_info as string) ?? null, dauer_min: r.dauer_min == null ? null : Number(r.dauer_min), projekt: projektAus(r), nur_checkliste: !!r.nur_checkliste, schritte_stand: schritte,
     stand, stand_text: STAND_TEXT[stand], ueberfaellig: stand === 'GEPARKT' && bis < stichtag, frist: themaFrist({ stand, von: r.von as string }, stichtag),
     sitzung: r.s_id ? {
       id: Number(r.s_id), nr: sitzungNr(Number(r.s_jahr), Number(r.s_lfd), r.s_reihe as string), datum: r.s_datum as string, status: r.s_status as string,
@@ -203,7 +205,8 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
     select ${THEMA_SQL(db)} from ${THEMA_FROM(db)}
      where (${o.ids ?? null}::int[] is null or th.id = any(${o.ids ?? null}::int[]))
        -- Projektthemen (Issue 692) stehen nicht im Themenparkplatz, nur gezielt (ids)
-       and (${o.ids ?? null}::int[] is not null or not th.nur_projekt)
+       -- ebenso Checklistenthemen (Issue 713), bis sie in den Themenparkplatz aufgenommen werden
+       and (${o.ids ?? null}::int[] is not null or not (th.nur_projekt or th.nur_checkliste))
        and (${!!o.offen}::boolean = false or (th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and (t.id is null or t.status <> 'ERLEDIGT')))
      order by (th.zusammengefuehrt_in is not null), (th.abgeschlossen_am is not null), (t.status is not distinct from 'ERLEDIGT'), th.prioritaet, th.bis, th.id`;
   const ids = rows.map((r) => Number(r.id));
@@ -523,7 +526,7 @@ export async function vorschlaegeEinplanen(tx: Db, sitzungId: number, wer: strin
   if (!s) return 0;
   const rows = await tx`
     select th.id, th.prioritaet, th.bis::text as bis from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id
-     where th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and not th.nur_projekt and (tp.id is null or tp.status = 'VERTAGT') and ${s.datum}::date between th.von and th.bis
+     where th.abgeschlossen_am is null and th.zusammengefuehrt_in is null and not th.nur_projekt and not th.nur_checkliste and (tp.id is null or tp.status = 'VERTAGT') and ${s.datum}::date between th.von and th.bis
        -- Thema im laufenden Umlauf: nicht einplanen (es wird gerade online entschieden)
        and not exists (select 1 from tco.vs_umlauf u where u.thema_id = th.id and u.status = 'OFFEN')`;
   const ids = rows.map((r) => ({ id: Number(r.id), prioritaet: Number(r.prioritaet), bis: r.bis as string })).sort(vorschlagOrdnung).map((r) => r.id);

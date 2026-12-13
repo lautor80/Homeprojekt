@@ -14,7 +14,7 @@ import { DB, vereinLesen, type Db } from '../verein.js';
 import { anmerkungAnlegen, anmerkungenLesen, verlaufPruefen, type Wer } from './anmerkungen.js';
 import { P_VS } from './logik.js';
 import { P_CL } from '../checklisten/routes.js';
-import { kategorienLesen } from '../checklisten/logik.js';
+import { checklisteLesen, kategorienLesen } from '../checklisten/logik.js';
 import { linkSchema, meinMitglied } from './routen-basis.js';
 import {
   darfSchritte, erinnerungFaellig, gelesenBis, gelesenSetzen, linkErneuern, mailDaten, meinSchritt, mitLinks, mitZaehlern, mitgliederSuchen, personenLesen, schrittAendern, schrittAnlegen, schritteLesen, schrittLoeschen,
@@ -23,6 +23,7 @@ import {
 import { linkZustand, STATUS_TEXT, type SchrittStatus } from './schritte-regeln.js';
 import { themaAnlageAnlegen, themaLesen } from './themen.js';
 import { ablageAnstossen, anlageSenden, dateiAus, DATEI_SPALTEN } from './anlagen-ablage.js';
+import { aufgabenAusPunkt, themaEinblenden } from './checklisten-aufgaben.js';
 
 /**
  * Themenparkplatz – Routen für Checklistenschritte, Anmerkungen, „Meine Aufgaben“ (Helfer) und den persönlichen Link.
@@ -151,6 +152,16 @@ export async function schritteRoutes(app: FastifyInstance) {
     /** Schritte eines Themas als Checkliste speichern */ checkliste_anlegen: can(req, P_CL.edit),
   }));
 
+  /** Punkte einer Checkliste zur Auswahl (Issue 713): einzelner Punkt oder Knoten statt der ganzen Checkliste; dazu ihre Termine */
+  app.get('/vorstand/vorlagen/:id/punkte', lesen, async (req) => {
+    const c = await checklisteLesen(DB, pId.parse(req.params).id);
+    return {
+      id: c.id, titel: c.titel, jaehrlich: c.jaehrlich,
+      punkte: c.schritte.map((s) => ({ id: s.id, titel: s.titel, nr: s.nr, ebene: s.ebene, blatt: s.blatt, termin_text: s.termin_text, relativ: s.tage_vor != null, anlagen: s.anlagen.length })),
+      bezuege: c.bezuege.filter((b) => !b.abgesagt).map((b) => ({ id: b.id, titel: b.titel, termin: b.termin })),
+    };
+  });
+
   // ------------------------------------------------------------ Schritte verwalten (Einreicher oder Pflege)
   app.post('/vorstand/themen/:id/schritte', lesen, async (req) => {
     const { id } = pId.parse(req.params);
@@ -247,14 +258,39 @@ export async function schritteRoutes(app: FastifyInstance) {
   /** Schritte aus einer Checkliste übernehmen */
   app.post('/vorstand/themen/:id/vorlage', lesen, async (req) => {
     const { id } = pId.parse(req.params);
-    const b = z.object({ checkliste_id: nr, ziel: datum.nullish(), benachrichtigen: z.boolean().default(false) }).parse(req.body);
-    const n = await change(req, (tx) => vorlageUebernehmen(tx, id, b.checkliste_id, b.ziel ?? null, zugriff(req), heute()), { action: 'VS_SCHRITT' });
+    // punkt_id: nur dieser Punkt (ohne Unterpunkte ein Schritt) bzw. die Unterpunkte dieses Knotens (Issue 713)
+    const b = z.object({ checkliste_id: nr, punkt_id: nr.nullish(), ziel: datum.nullish(), benachrichtigen: z.boolean().default(false) }).parse(req.body);
+    const neu = await change(req, (tx) => vorlageUebernehmen(tx, id, b.checkliste_id, b.ziel ?? null, zugriff(req), heute(), { punkt_id: b.punkt_id ?? null }), { action: 'VS_SCHRITT' });
+    const n = neu.length;
     let m = { gesendet: 0, hinweise: [] as string[] };
     if (b.benachrichtigen) {
-      const ids = (await DB`select id from tco.vs_schritte where thema_id = ${id} and vorlage_id = ${b.checkliste_id} and benachrichtigt_am is null and adrnr is not null`).map((r) => Number(r.id));
+      const ids = (await DB`select id from tco.vs_schritte where id = any(${neu}) and benachrichtigt_am is null and adrnr is not null`).map((r) => Number(r.id));
       m = await schrittMails(ids, 'ZUGEWIESEN', zugriff(req), req.log);
     }
     return { anzahl: n, text: [`${n} Schritt${n === 1 ? '' : 'e'} übernommen.`, mailText(m)].filter(Boolean).join(' ') };
+  });
+
+  /**
+   * Aufgaben aus einem Checklistenpunkt, die zu keinem Thema und keinem Tagesordnungspunkt gehören (Issue 713): ein Punkt
+   * ohne Unterpunkte wird eine Aufgabe, bei einem Knoten seine Unterpunkte. Sie stehen unter Aufgaben → „Aus Checklisten“.
+   */
+  app.post('/vorstand/aufgaben/aus-checkliste', lesen, async (req) => {
+    const b = z.object({ punkt_id: nr, bezug_id: nr.nullish(), ziel: datum.nullish().or(z.literal('')), benachrichtigen: z.boolean().default(false) }).parse(req.body);
+    const r = await change(req, (tx) => aufgabenAusPunkt(tx, { punkt_id: b.punkt_id, bezug_id: b.bezug_id ?? null, ziel: b.ziel || null }, zugriff(req), heute()), { action: 'VS_SCHRITT' });
+    let m = { gesendet: 0, hinweise: [] as string[] };
+    if (b.benachrichtigen) {
+      const ids = (await DB`select id from tco.vs_schritte where id = any(${r.ids}) and benachrichtigt_am is null and adrnr is not null`).map((x) => Number(x.id));
+      m = await schrittMails(ids, 'ZUGEWIESEN', zugriff(req), req.log);
+    }
+    const n = r.ids.length;
+    return { thema_id: r.thema_id, ids: r.ids, anzahl: n, text: [`${n} Aufgabe${n === 1 ? '' : 'n'} angelegt – zu finden unter Vorstandssitzungen → Aufgaben → „Aus Checklisten“.`, mailText(m)].filter(Boolean).join(' ') };
+  });
+
+  /** Checklistenthema in den Themenparkplatz aufnehmen – danach kann es Tagesordnungspunkt einer Sitzung werden */
+  app.post('/vorstand/themen/:id/in-parkplatz', lesen, async (req) => {
+    const { id } = pId.parse(req.params);
+    await change(req, (tx) => themaEinblenden(tx, id, zugriff(req)), { action: 'VS_THEMA' });
+    return { text: 'In den Themenparkplatz aufgenommen – das Thema kann jetzt in eine Sitzung übernommen werden.' };
   });
 
   /** Gegenrichtung: Schritte des Themas als neue Checkliste speichern (zusätzlich Recht „Checklisten pflegen“) */
