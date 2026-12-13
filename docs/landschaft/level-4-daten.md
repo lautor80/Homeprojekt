@@ -54,6 +54,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.gs_cfg` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  |  |
 | `tco.gs_gutscheine` |  | ● | ● |  |  | ● |  | ● |  |  |  |  |  | ● |
 | `tco.halle_geklaert` |  |  |  |  |  |  |  | ● | ● |  |  |  |  |  |
+| `tco.halle_versand_sperre` |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |
 | `tco.ih_anhang` |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |
 | `tco.ih_anlage` |  | ● | ● |  |  | ● |  | ● | ● |  |  |  |  |  |
 | `tco.ih_anlage_kategorie` |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |
