@@ -109,7 +109,7 @@ export function Sollstellung() {
   return (
     <AppPage title="Sollstellungen" subtitle="Beitragseinzug per SEPA-Lastschrift – verbucht wird die Gutschrift im Bankimport der FI Belege"
              actions={<>
-               {can('tco.soll:glaeubiger') && <Button design="Transparent" icon="action-settings" tooltip="Gläubigerdaten (Administration → Einstellungen → TC Oberthal → Beitragseinzug)" onClick={zuGlaeubiger} />}
+               {can('tco.soll:glaeubiger') && <Button design="Transparent" icon="action-settings" tooltip="Gläubigerdaten (Administration → Einstellungen → TC Oberthal → Finanzen → Beitragseinzug)" onClick={zuGlaeubiger} />}
                {edit && <Button design="Emphasized" icon="add" onClick={() => setAnsicht('neu')}>Neue Sollstellung</Button>}
              </>}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
@@ -117,7 +117,7 @@ export function Sollstellung() {
       {init && init.fehlt.length > 0 && (
         <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>
           Gläubigerdaten unvollständig: {init.fehlt.join(', ')}. Ohne diese Angaben kann keine Lastschriftdatei erzeugt werden –{' '}
-          <Link onClick={zuGlaeubiger}>Administration → Einstellungen → TC Oberthal → Beitragseinzug</Link>.
+          <Link onClick={zuGlaeubiger}>Administration → Einstellungen → TC Oberthal → Finanzen → Beitragseinzug</Link>.
         </MessageStrip>
       )}
       <Title level="H5" style={{ margin: '1rem 0 0.5rem' }}>Lastschriftläufe ({init?.laeufe.length ?? 0})</Title>

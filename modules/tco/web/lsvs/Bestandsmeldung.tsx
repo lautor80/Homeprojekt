@@ -129,7 +129,7 @@ export function Bestandsmeldung() {
 
   return (
     <AppPage title="LSVS-Bestandsmeldung" subtitle="Jährliche Mitgliedermeldung an den Landessportverband für das Saarland (Austauschdatei für das LSVSnet)"
-             actions={darf.admin ? <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → LSVS-Bestandsmeldung)" onClick={() => navigate(einstellungLink('tco', 'lsvs'))} /> : undefined}>
+             actions={darf.admin ? <Button design="Transparent" icon="action-settings" tooltip="Einstellungen (Administration → Einstellungen → TC Oberthal → Mitglieder → LSVS-Bestandsmeldung)" onClick={() => navigate(einstellungLink('tco', 'lsvs'))} /> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       {info && <MessageStrip design="Information" onClose={() => setInfo(null)} style={{ marginBottom: '0.5rem' }}>{info}</MessageStrip>}
       <TabContainer onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key as typeof tab)}>

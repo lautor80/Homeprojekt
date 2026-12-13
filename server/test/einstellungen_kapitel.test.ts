@@ -137,3 +137,32 @@ test('Kontenfindung: ein Kapitel zeigt alle Kontenangaben und führt zur jeweili
   assert.ok(!/api\.(put|post|del)\b/.test(k), 'Kontenfindung speichert nichts');
   for (const ziel of ['finanzen', 'beitragseinzug', 'clubhaus', 'verzehr', 'hallenschluessel', 'onlinezahlung']) assert.ok(k.includes(`einstellungLink('tco', '${ziel}')`), `Absprung nach „${ziel}“`);
 });
+
+test('Einstellungen: Fachkapitel des Vereins (Issue 680) – Abschnitte je Gruppe, zusammenhängend, Rechte unverändert', () => {
+  const text = lesen('modules/tco/web/index.ts');
+  const start = text.search(/\beinstellungen: \[/);
+  const liste = [...text.slice(start, text.indexOf('],', start)).matchAll(/\{ id: '([^']+)', text: '([^']+)'[^}]*permission: '([^']+)'[^}]*?(?:, gruppe: (G_[A-Z]+))? \}/g)]
+    .map(([, id, t, permission, gruppe]) => ({ id, text: t, permission, gruppe: gruppe ?? null }));
+  assert.equal(liste.length, KAPITEL.tco.length, 'jedes Kapitel erkannt');
+  const namen = Object.fromEntries([...text.matchAll(/const (G_[A-Z]+): EinstellungsGruppe = \{ id: '([^']+)', text: '([^']+)'/g)].map(([, k, , t]) => [k, t]));
+  const jeGruppe = (g: string) => liste.filter((k) => k.gruppe && namen[k.gruppe] === g).map((k) => k.text);
+  assert.deepEqual(jeGruppe('Tennishalle'), ['Abrechnung', 'Rechnungsversand', 'Platzbuchung: Benachrichtigungen', 'Hallenschlüssel']);
+  assert.deepEqual(jeGruppe('Finanzen'), ['Konten und Bank', 'Beitragseinzug', 'Mahnwesen', 'Online-Zahlung', 'Zuwendungsbestätigungen', 'Haushaltsplan']);
+  assert.deepEqual(jeGruppe('Clubhaus und Verzehr'), ['Clubhaus', 'Verzehr']);
+  assert.deepEqual(jeGruppe('Mitglieder'), ['Geburtstage und Jubiläen', 'LSVS-Bestandsmeldung', 'Datenauskunft']);
+  assert.deepEqual(liste.filter((k) => !k.gruppe).map((k) => k.id),
+    ['verein', 'vorstand', 'instandhaltung', 'foerderung', 'kontenfindung', 'mailtexte', 'werte', 'claude'], 'unverändert einzelne Kapitel');
+  // die Abschnitte einer Gruppe stehen beieinander – die Gruppe erscheint an der Stelle ihres ersten Abschnitts
+  const folge = liste.map((k) => k.gruppe).filter((g, i, a) => g !== a[i - 1]);
+  assert.equal(new Set(folge.filter(Boolean)).size, folge.filter(Boolean).length, 'Gruppen nicht auseinandergerissen');
+  // jeder Abschnitt behält sein bisheriges Recht – niemand gewinnt oder verliert Einstellungen
+  const recht = Object.fromEntries(liste.map((k) => [k.id, k.permission]));
+  assert.deepEqual([recht.tennishalle, recht.rechnungsversand, recht.platzbuchung, recht.hallenschluessel, recht.finanzen, recht.beitragseinzug, recht.mahnwesen, recht.haushalt,
+    recht.zuwendung, recht.clubhaus, recht.verzehr, recht.jubilaeen, recht.lsvs, recht.datenauskunft],
+  ['tco.stammdaten:edit', 'tco.stammdaten:edit', 'tco.platz:admin', 'tco.schluessel:admin', 'tco.stammdaten:edit', 'tco.soll:glaeubiger', 'tco.mahnung:admin', 'tco.haushalt:admin',
+    'tco.zuwendung:admin', 'tco.clubhaus:edit', 'tco.verzehr:admin', 'tco.jubilaeen:edit', 'tco.lsvs:admin', 'tco.datenauskunft:admin']);
+  // die App fasst zusammen, ohne die Adressen zu ändern: in der Adresse steht der Abschnitt
+  const seite = lesen('web/src/pages/EinstellungenPage.tsx');
+  assert.match(seite, /kapitelEintraege\(g\.kapitel\)/);
+  assert.match(lesen('web/src/einstellungen.ts'), /export function kapitelEintraege/);
+});

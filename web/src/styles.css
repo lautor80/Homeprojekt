@@ -921,6 +921,11 @@ ui5-busy-indicator { max-width: 100%; }
 .portal-einst__eintrag:hover { background: var(--sapList_Hover_Background); }
 .portal-einst__eintrag--aktiv { background: var(--sapList_SelectionBackgroundColor); font-weight: bold; box-shadow: inset 3px 0 0 var(--sapSelectedColor); }
 .portal-einst__inhalt { min-width: 0; }
+/* Abschnitte eines Fachkapitels (Issue 680): Reiterzeile über dem Inhalt, bricht auf dem Telefon um */
+.portal-einst__abschnitte { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }
+.portal-einst__abschnitt { min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--sapContent_LabelColor); font: inherit; cursor: pointer; }
+.portal-einst__abschnitt:hover { color: var(--sapTextColor); background: var(--sapList_Hover_Background); }
+.portal-einst__abschnitt--aktiv { color: var(--sapSelectedColor); font-weight: bold; border-bottom-color: var(--sapSelectedColor); }
 @media (max-width: 900px) {
   .portal-einst { grid-template-columns: minmax(0, 1fr); }
   .portal-einst__kapitel { position: static; }

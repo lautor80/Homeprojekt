@@ -253,7 +253,7 @@ export const MAILTEXTE: MailtextDef[] = [
   // ---- Tennishalle
   {
     schluessel: 'halle.rechnung', bereich: 'Tennishalle', name: 'Hallenrechnung',
-    wann: 'Hallenrechnungen → per E-Mail senden und Sammelversand (Vorbelegung im Dialog, dort noch änderbar). Der Standardtext unterscheidet eine und mehrere Rechnungen; ein eigener Text gilt für beides',
+    wann: 'Hallenrechnungen → per E-Mail senden und Sammelversand (Vorbelegung im Dialog, dort noch änderbar) sowie der Job „Sammelversand per E-Mail“ (fester Text). Der Standardtext unterscheidet eine und mehrere Rechnungen; ein eigener Text gilt für beides',
     platzhalter: { Vorname: 'Vorname (ohne Angabe „zusammen“)', Rechnungsnummer: 'Rechnungsnummer(n), mit Komma getrennt', Download: 'Satz mit dem Link zum Herunterladen (leer ohne Link, z. B. im Sammelversand)' },
     pflicht: ['Rechnungsnummer'], standard: (v) => hallenrechnungText(v, '{Vorname}', ['{Rechnungsnummer}'], null, '{Download}'),
   },

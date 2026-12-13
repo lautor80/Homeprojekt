@@ -316,7 +316,7 @@ export function halleLastschriften(pos: Pick<HallePos, 'adrnr' | 'kontoinhaber' 
 /** Lauf erzeugen: Vorschlag neu ermitteln, abgewählte Rechnungen (`ohne`) weglassen, Datei prüfen, sichern */
 export async function halleLaufErzeugen(tx: Db, cfg: Konfig, p: { faellig: string; ohne: string[] }, benutzer: string) {
   const fehlt = konfigFehlt(cfg);
-  if (fehlt.length) throw new BusinessError(`Gläubigerdaten unvollständig: ${fehlt.join(', ')} (Einstellungen → Beitragseinzug).`);
+  if (fehlt.length) throw new BusinessError(`Gläubigerdaten unvollständig: ${fehlt.join(', ')} (Einstellungen → Finanzen → Beitragseinzug).`);
   if (p.faellig < heute()) throw new BusinessError('Die Fälligkeit liegt in der Vergangenheit.');
   await tx`select pg_advisory_xact_lock(hashtext('tco.soll_kopf'))`;
   const v = await halleVorschlag(tx, p.faellig);

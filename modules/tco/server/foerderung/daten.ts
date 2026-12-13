@@ -307,7 +307,7 @@ export async function foerderWerte(db: Db, projektId: number, fid: number, o: Op
       'gemeinnuetzigkeit.satz': `Der ${art} des Finanzamts ${leer(zc.finanzamt) ?? ''} vom ${dat(zc.bescheid_datum)}${vz ? ` (Veranlagungszeitraum ${vz})` : ''} ist im Anhang enthalten.`.replace('Finanzamts  vom', 'Finanzamts vom'),
     });
     const b = bescheidPruefen(zc, datum);
-    if (!b.ok) hinweise.push({ art: 'Negative', text: `Gemeinnützigkeit: ${b.text} Bitte den aktuellen Bescheid unter Einstellungen → Zuwendungsbestätigungen eintragen.` });
+    if (!b.ok) hinweise.push({ art: 'Negative', text: `Gemeinnützigkeit: ${b.text} Bitte den aktuellen Bescheid unter Einstellungen → Finanzen → Zuwendungsbestätigungen eintragen.` });
   } else {
     Object.assign(w, { 'gemeinnuetzigkeit.kurz': null, 'gemeinnuetzigkeit.finanzamt': null, 'gemeinnuetzigkeit.datum': null, 'gemeinnuetzigkeit.satz': null });
   }

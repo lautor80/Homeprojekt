@@ -88,7 +88,7 @@ export async function halleLastschriftRoutes(app: FastifyInstance) {
     }).parse(req.body);
     if (c.aktiv) {
       const fehlt = konfigFehlt(await konfigLesen(DB, await vereinLesen()));
-      if (fehlt.length) throw new BusinessError(`Vor dem Einschalten bitte die Gläubigerdaten ergänzen (Einstellungen → Beitragseinzug): ${fehlt.join(', ')}.`);
+      if (fehlt.length) throw new BusinessError(`Vor dem Einschalten bitte die Gläubigerdaten ergänzen (Einstellungen → Finanzen → Beitragseinzug): ${fehlt.join(', ')}.`);
     }
     await change(req, (tx) => lsKonfigSpeichern(tx, c, benutzer(req)));
     return { text: c.aktiv ? 'Gespeichert – Hallenbucher werden beim nächsten Aufruf nach der Zahlart gefragt.' : 'Gespeichert.' };

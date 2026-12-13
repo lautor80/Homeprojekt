@@ -2,7 +2,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { PaperlessError } from '../../../../server/src/lib/paperless.js';
 import { paperless, plAktiv, type Db, type Verein } from '../verein.js';
 import { condense, dat, heute, eur } from '../format.js';
-import { kontaktLesen, mailSenden, whatsappLink, type Kontakt, type MailAnhang } from '../kommunikation.js';
+import { kontaktLesen, mailSenden, whatsappLink, type Kontakt, type MailAbsender, type MailAnhang } from '../kommunikation.js';
 import { adrnrErmitteln, positionenLesen, statusSetzen } from './daten.js';
 import { rechnungPdf } from './pdf.js';
 import { rechnungZahlart } from './lastschrift.js';
@@ -185,6 +185,8 @@ export function whatsappText(v: Verein, vorname: string) {
 
 export async function mailVersand(db: Db, v: Verein, w: Schreiber, d: {
   rgnrs: string[]; an: string; cc?: string; betreff: string; text: string; neudruck: boolean; entwurf: boolean; benutzer: string;
+  /** fester Absender (Sammelversand als Job) – sonst der angemeldete Benutzer bzw. der Ersatzabsender der Anwendung */
+  absender?: MailAbsender;
 }) {
   if (!d.rgnrs.length) throw new BusinessError('Bitte mindestens eine Rechnung auswählen');
   if (!d.an.trim()) throw new BusinessError('Für diese Person ist keine E-Mail-Adresse hinterlegt');
@@ -209,6 +211,7 @@ export async function mailVersand(db: Db, v: Verein, w: Schreiber, d: {
       modus: d.entwurf ? 'entwurf' : 'senden', anwendung: 'HALLENRECHNUNG', objekt: d.rgnrs.join(','),
       an: d.an.trim(), cc: d.cc?.trim(), betreff: d.betreff, text: d.text, benutzer: d.benutzer, anhaenge,
       folge: d.entwurf ? undefined : { art: 'HALLENRECHNUNG', rgnrs: d.rgnrs },
+      ...(d.absender ? { persoenlich: false, absender: d.absender.email, absender_name: d.absender.name || v.name, antwort_an: d.absender.antwort_an || undefined } : {}),
     });
   } catch (e) {
     throw new BusinessError(`Versand fehlgeschlagen: ${(e as Error).message}${gedruckt.length ? ` (bereits gedruckt: ${gedruckt.join(', ')})` : ''}`);

@@ -58,7 +58,7 @@ test('tco-Jobs: Ausführungsrecht ist ein vorhandenes Recht, die bisherigen Läu
   }
   assert.equal(TCO_JOBS.find((x) => x.id === 'tco.mahnung.automatik')!.recht, 'tco.mahnung:execute');
   // neu angemeldete Knopf-Funktionen ändern den Betrieb nicht: nicht eingeplant
-  for (const id of ['tco.jt.ferien', 'tco.halle.ep3import', 'tco.eingang.mailabruf', 'tco.halle.autozuordnung', 'tco.clubhaus.belege']) {
+  for (const id of ['tco.jt.ferien', 'tco.halle.ep3import', 'tco.eingang.mailabruf', 'tco.halle.autozuordnung', 'tco.halle.sammelversand', 'tco.clubhaus.belege']) {
     assert.equal(TCO_JOBS.find((x) => x.id === id)?.standardEingeplant, false, `${id}: nur von Hand bzw. bewusst einplanen`);
   }
 });
@@ -97,6 +97,8 @@ test('Funktionsschalter: abgeschaltete App läuft nach Plan nicht (Lauf verworfe
     ['tco.halle.autozuordnung', ['tco.halle.auto']],
     ['tco.halle.autozuordnung', [appId('tco', 'Hallenabrechnung')]],
     ['tco.eingang.mailabruf', [appId('tco', 'Dokumenteneingang')]],
+    ['tco.halle.sammelversand', ['tco.halle.sammelversand']],
+    ['tco.halle.sammelversand', [appId('tco', 'Hallenabrechnung')]],
     ['tco.clubhaus.belege', [appId('tco', 'Clubhausabrechnung')]],
   ];
   for (const [id, ids] of faelle) {
@@ -127,6 +129,52 @@ test('Job „Hallenbuchungen automatisch zuordnen“: nur erlaubte Buchungen (Vo
   const j = TCO_JOBS.find((x) => x.id === 'tco.halle.autozuordnung');
   assert.equal(j?.recht, 'tco.halle:edit');
   assert.equal(j?.bereich, 'Finanzen → Hallenabrechnung');
+});
+
+test('Sammelversand der Hallenrechnungen als Job (Issue 680): Auswahl nach Mindestbetrag je Empfänger, Jobdefinition', async () => {
+  const { versandAuswahl } = await import('../../modules/tco/server/halle/versandauswahl.js');
+  const r = (rgnr: string, name: string, adrnr: string | null, betrag: number, hinweis: string | null = null) =>
+    ({ rgnr, kunde: name.toUpperCase(), name, adrnr, betrag, email: hinweis ? '' : `${name.split(' ')[0].toLowerCase()}@example.org`, hinweis });
+  const vorschlag = [
+    r('1', 'Anna Zwei', '01', 12.1), r('2', 'Anna Zwei', '01', 7.9),            // erst zusammen 20,00 €: genau die Grenze
+    r('3', 'Bert Klein', '02', 19.99),                                           // ein Cent darunter
+    r('4', 'Cora Ohne', '03', 30, 'Keine E-Mail-Adresse gepflegt'),              // ab der Grenze, nicht versendbar
+    r('5', 'Dora Leer', '04', 25), r('6', 'Dora Leer', '04', 0, 'Rechnung hat keine Positionen'),
+    r('7', 'FREMD', null, 5, 'Keine Kundendaten'), r('8', 'FREMD', null, 5, 'Keine Kundendaten'),   // ohne Adressnummer: Name der Rechnung
+  ];
+  const { faellig, wartend } = versandAuswahl(vorschlag, { mindestbetrag: 20 });
+  assert.deepEqual(faellig.map((g) => [g.name, g.summe, g.versendbar.map((x) => x.rgnr), g.gesperrt.map((x) => x.rgnr)]), [
+    ['Anna Zwei', 20, ['1', '2'], []], ['Cora Ohne', 30, [], ['4']], ['Dora Leer', 25, ['5'], ['6']],
+  ]);
+  assert.equal(faellig[0].email, 'anna@example.org');
+  assert.deepEqual(wartend.map((g) => [g.name, g.summe]), [['Bert Klein', 19.99], ['FREMD', 10]]);
+  // Grenze 0: alles ist fällig; negative Grenze wie 0
+  assert.equal(versandAuswahl(vorschlag, { mindestbetrag: 0 }).wartend.length, 0);
+  assert.equal(versandAuswahl(vorschlag, { mindestbetrag: -5 }).faellig.length, 5);
+  assert.deepEqual(versandAuswahl([], { mindestbetrag: 20 }), { faellig: [], wartend: [], ausgenommen: [] });
+
+  // Altersgrenze: älteste Rechnung mindestens n Wochen alt → auch unter dem Mindestbetrag fällig; 0 Wochen = aus
+  const alt = (rgnr: string, name: string, adrnr: string, betrag: number, angelegt_am: string, sperre = false) => ({ ...r(rgnr, name, adrnr, betrag), angelegt_am, sperre });
+  const klein = [
+    alt('10', 'Emil Alt', '10', 8, '2026-10-01'), alt('11', 'Emil Alt', '10', 4, '2026-12-01'),   // älteste 01.10.: am 26.11. genau 8 Wochen
+    alt('12', 'Fritz Neu', '11', 8, '2026-11-20'),
+    alt('13', 'Gerd Leer', '12', 0, '2026-01-01'),                                                  // leere Rechnung: Alter löst nichts aus
+    alt('14', 'Hans Gesperrt', '13', 500, '2026-01-01', true),                                      // Sperre geht vor Betrag und Alter
+  ];
+  let a = versandAuswahl(klein, { mindestbetrag: 20, wochen: 8, heute: '2026-11-26' });
+  assert.deepEqual(a.faellig.map((g) => [g.name, g.grund, g.aelteste, g.summe]), [['Emil Alt', 'ALTER', '2026-10-01', 12]]);
+  assert.deepEqual(a.wartend.map((g) => g.name), ['Fritz Neu', 'Gerd Leer']);
+  assert.deepEqual(a.ausgenommen.map((g) => [g.name, g.summe]), [['Hans Gesperrt', 500]]);
+  a = versandAuswahl(klein, { mindestbetrag: 20, wochen: 8, heute: '2026-11-25' });
+  assert.equal(a.faellig.length, 0, 'einen Tag vor Ablauf der 8 Wochen noch nicht');
+  assert.equal(versandAuswahl(klein, { mindestbetrag: 20, wochen: 0, heute: '2027-12-31' }).faellig.length, 0, '0 Wochen: keine Altersgrenze');
+  assert.equal(versandAuswahl(klein, { mindestbetrag: 10, wochen: 8, heute: '2026-11-26' }).faellig[0].grund, 'BETRAG', 'Betrag geht vor Alter');
+
+  const j = TCO_JOBS.find((x) => x.id === 'tco.halle.sammelversand');
+  assert.ok(j, 'Job fehlt');
+  assert.equal(j!.recht, 'tco.halle:versand', 'Recht wie der Dialog Sammelversand');
+  assert.equal(j!.bereich, 'Finanzen → Hallenabrechnung');
+  assert.deepEqual(j!.standardPlan, { art: 'taeglich', uhrzeit: '09:00', wochentage: [1] }, 'montags 09:00');
 });
 
 test('Geburtstagsglückwünsche: unter Mitglieder, nicht eingeplant, Recht „gratulieren“, ohne Unterschrift kein Versand', () => {

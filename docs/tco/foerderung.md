@@ -25,7 +25,7 @@ Was das Portal einsetzt (vollständige Liste im Kapitel Einstellungen → Förde
 | Unterschrift | Mitglied (Name, Anschrift nur bei Rückantwort privat, Telefon, E-Mail), Funktion aus den Ressorts des Vorstands |
 | Mitglieder | Bestand am 1.1. nach Altersgruppen und Geschlecht (wie LSVS-Bestandsmeldung) |
 | Mannschaften | Mannschaftsmeldung nach Konkurrenz |
-| Gemeinnützigkeit | Einstellungen → Zuwendungsbestätigungen (Finanzamt, Bescheid), mit Warnung bei veraltetem Bescheid |
+| Gemeinnützigkeit | Einstellungen → Finanzen → Zuwendungsbestätigungen (Finanzamt, Bescheid), mit Warnung bei veraltetem Bescheid |
 | Beschluss | Beschluss im Tagesordnungspunkt des Projekts, sonst Umlaufbeschluss, sonst Genehmigung des Projekts |
 | Termine | Vorgänge des Projekts (ohne die Frist-Aufgaben) |
 | Kosten, Finanzierung | Kostenplanung je Vorgang, Eigenmittel, Zuschüsse, Eigenleistung als unbarer Wert |

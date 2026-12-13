@@ -1,6 +1,6 @@
 # Online-Zahlung (SumUp, PayPal)
 
-fertig (Kapitel **Administration → Einstellungen → TC Oberthal → Online-Zahlung**, Zugangsdaten unter **Administration → Schnittstellen → Online-Zahlung**; Migration `158_online_zahlung.sql`, Code `modules/tco/server/zahlung` und `modules/tco/web/zahlung`; Änderungsbelege unter *Online-Zahlung*; setzt Issue #558 um).
+fertig (Kapitel **Administration → Einstellungen → TC Oberthal → Finanzen → Online-Zahlung**, Zugangsdaten unter **Administration → Schnittstellen → Online-Zahlung**; Migration `158_online_zahlung.sql`, Code `modules/tco/server/zahlung` und `modules/tco/web/zahlung`; Änderungsbelege unter *Online-Zahlung*; setzt Issue #558 um).
 
 **Wofür:** Mitglieder und Hallennutzer bezahlen sofort („Jetzt bezahlen“) über die Bezahlseite des Anbieters – Kartendaten und PayPal-Konten berühren das Portal nie:
 
@@ -16,7 +16,7 @@ Jedes Ziel lässt sich im Kapitel einzeln abschalten. Thekenbelege sind nicht da
 
 1. Im **Kontenstamm** je Anbieter ein Verrechnungskonto anlegen (z. B. „SumUp online“, „PayPal“).
 2. **Schnittstellen → Online-Zahlung:** *SumUp* – API-Schlüssel (`sup_sk_…`) und Händlercode; für Tests den Schlüssel eines Test-Händlerkontos. *PayPal* – Client-ID und Secret einer REST-App; Adresse `https://api-m.sandbox.paypal.com` zum Testen, `https://api-m.paypal.com` für echte Zahlungen. *Verbindung prüfen* testet den Zugang.
-3. **Einstellungen → Online-Zahlung:** Anbieter einschalten, Verrechnungskonten eintragen (Pflicht, je Anbieter ein eigenes), Ziele und Grenzen für Gutscheine (Vorgabe 10–300 €) wählen. Das Kapitel zeigt die Webhook-Adressen (`…/api/m/tco/zahlung/webhook/sumup` bzw. `…/paypal`) – bei PayPal in der REST-App als Webhook für *Checkout order approved* und *Payment capture completed* eintragen; SumUp bekommt sie mit jeder Zahlung. Die **Adresse des Portals** muss eingetragen sein (Rücksprung).
+3. **Einstellungen → Finanzen → Online-Zahlung:** Anbieter einschalten, Verrechnungskonten eintragen (Pflicht, je Anbieter ein eigenes), Ziele und Grenzen für Gutscheine (Vorgabe 10–300 €) wählen. Das Kapitel zeigt die Webhook-Adressen (`…/api/m/tco/zahlung/webhook/sumup` bzw. `…/paypal`) – bei PayPal in der REST-App als Webhook für *Checkout order approved* und *Payment capture completed* eintragen; SumUp bekommt sie mit jeder Zahlung. Die **Adresse des Portals** muss eingetragen sein (Rücksprung).
 
 **Ablauf:** Der Server legt die Zahlung beim Anbieter an (Referenz `TCO-OZ-nnnnnn`) und leitet auf dessen Bezahlseite. Je Rechnung bzw. Gebühr gibt es höchstens eine laufende Bezahlseite (30 Minuten); ein zweiter Klick führt auf dieselbe, ein anderer Anbieter geht erst danach. Nach der Zahlung kommt der Käufer auf die Ergebnisseite `/zahlung-ergebnis` (auch ohne gültige Sitzung, ohne Namen und Codes).
 **Bezahlt** ist eine Zahlung nur, wenn der Anbieter sie auf Nachfrage bestätigt – mit genau dem Betrag in EUR. Der Rücksprung und die Webhooks sind nur ein Anstoß zur Nachfrage (Webhooks kommen ohne Sitzung und ohne CSRF-Kopf herein, `WEBHOOK_PFAD` in `server/src/auth.ts`, und tragen selbst nichts ein). PayPal wird nach der Freigabe durch den Käufer vom Portal eingezogen (idempotent über die Referenz). Der Job **Online-Zahlungen prüfen** (`tco.zahlung.pruefen`, alle 10 Minuten) fragt alles nach, was noch offen ist; nach 48 Stunden gilt eine Zahlung als abgelaufen.

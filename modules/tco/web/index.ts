@@ -7,11 +7,16 @@ import { Ablage } from './upload/Ablage';
 import { tcoZusatz } from './dashboard/ArbeitsvorratZusatz';
 import { BuchungssperreWaechter } from './platz/Buchungssperre';
 import { api } from '@core/api';
-import type { TileKpi } from '@core/platform';
+import type { EinstellungsGruppe, TileKpi } from '@core/platform';
 import { H, TCO, eur } from './util';
 
 // Kapitel der Einstellungen, Abschnitte der Schnittstellen, öffentliche Seiten und weitere Seiten: ebenfalls erst bei Bedarf
 // (Geräte-Prüfung 08.12.2026 – sie hielten ihre ganze App im Startpaket fest)
+/** Fachkapitel der Einstellungen (Issue 680) – die Abschnitte stehen unten in „einstellungen“ */
+const G_HALLE: EinstellungsGruppe = { id: 'g-tennishalle', text: 'Tennishalle', icon: 'building' };
+const G_FINANZEN: EinstellungsGruppe = { id: 'g-finanzen', text: 'Finanzen', icon: 'loan' };
+const G_CLUBHAUS: EinstellungsGruppe = { id: 'g-clubhaus', text: 'Clubhaus und Verzehr', icon: 'meal' };
+const G_MITGLIEDER: EinstellungsGruppe = { id: 'g-mitglieder', text: 'Mitglieder', icon: 'group-2' };
 const MailtexteKapitel = nachSeite(() => import('./einstellungen/Mailtexte'), 'MailtexteKapitel');
 const Kontenfindung = nachSeite(() => import('./einstellungen/Kontenfindung'), 'Kontenfindung');
 const FoerderungKapitel = nachSeite(() => import('./einstellungen/Foerderung'), 'FoerderungKapitel');
@@ -21,6 +26,7 @@ const ImportTab = nachSeite(() => import('./Stammdaten'), 'ImportTab');
 const VereinFinanzen = nachSeite(() => import('./Stammdaten'), 'VereinFinanzen');
 const VereinFiPaperless = nachSeite(() => import('./Stammdaten'), 'VereinFiPaperless');
 const VereinHalle = nachSeite(() => import('./Stammdaten'), 'VereinHalle');
+const VereinHalleVersand = nachSeite(() => import('./Stammdaten'), 'VereinHalleVersand');
 const VereinLogo = nachSeite(() => import('./Stammdaten'), 'VereinLogo');
 const VereinTab = nachSeite(() => import('./Stammdaten'), 'VereinTab');
 const ZuVereinEinstellungen = nachSeite(() => import('./Stammdaten'), 'ZuVereinEinstellungen');
@@ -200,30 +206,40 @@ const mod: WebModule = {
   ],
   benutzerAktionen: [{ component: RollenabgleichKnopf, permission: 'core.users:edit' }],
   logos: [{ id: 'kopfband', text: 'Kopfband (weiß auf Orange)', permission: 'tco.stammdaten:edit', component: VereinLogo }],
+  // Fachkapitel (Issue 680): Abschnitte mit derselben Gruppe stehen als ein Kapitel in der Liste. Jeder Abschnitt behält sein
+  // Recht und seine Adresse – Absprünge aus den Fach-Apps (einstellungLink) bleiben gültig, keine Rechte ändern sich.
   einstellungen: [
     { id: 'verein', text: 'Verein und Bank', icon: 'group', permission: 'tco.stammdaten:edit', component: VereinTab },
-    { id: 'tennishalle', text: 'Tennishalle', icon: 'building', permission: 'tco.stammdaten:edit', component: VereinHalle },
-    { id: 'platzbuchung', text: 'Platzbuchung: Benachrichtigungen', icon: 'bell', permission: 'tco.platz:admin', component: PlatzBenachrichtigungKapitel },
-    { id: 'finanzen', text: 'Finanzen', icon: 'loan', permission: 'tco.stammdaten:edit', component: VereinFinanzen },
-    // Übersicht über alle Kapitel: welcher Vorgang bebucht welches Konto (#232, E4)
-    { id: 'kontenfindung', text: 'Kontenfindung', icon: 'accounting-document-verification', permission: 'tco.stammdaten:edit|tco.soll:glaeubiger|tco.clubhaus:display|tco.verzehr:display|tco.schluessel:admin|tco.gutschein:display|tco.onlinezahlung:admin', component: Kontenfindung },
+    // --- Tennishalle
+    { id: 'tennishalle', text: 'Abrechnung', icon: 'building', permission: 'tco.stammdaten:edit', component: VereinHalle, gruppe: G_HALLE },
+    // Sammelversand der Hallenrechnungen als Job: Mindestbetrag, Probelauf, Absender, Text
+    { id: 'rechnungsversand', text: 'Rechnungsversand', icon: 'email', permission: 'tco.stammdaten:edit', component: VereinHalleVersand, gruppe: G_HALLE },
+    { id: 'platzbuchung', text: 'Platzbuchung: Benachrichtigungen', icon: 'bell', permission: 'tco.platz:admin', component: PlatzBenachrichtigungKapitel, gruppe: G_HALLE },
+    { id: 'hallenschluessel', text: 'Hallenschlüssel', icon: 'key', permission: 'tco.schluessel:admin', component: SchluesselKapitel, gruppe: G_HALLE },
+    // --- Finanzen
+    { id: 'finanzen', text: 'Konten und Bank', icon: 'loan', permission: 'tco.stammdaten:edit', component: VereinFinanzen, gruppe: G_FINANZEN },
+    { id: 'beitragseinzug', text: 'Beitragseinzug', icon: 'money-bills', permission: 'tco.soll:glaeubiger', component: GlaeubigerKapitel, gruppe: G_FINANZEN },
+    { id: 'mahnwesen', text: 'Mahnwesen', icon: 'monitor-payments', permission: 'tco.mahnung:admin', component: MahnKapitel, gruppe: G_FINANZEN },
     // Online-Zahlung (SumUp, PayPal): Anbieter, Verrechnungskonten, Ziele – und die Übersicht der Zahlversuche mit Klärungsfällen
-    { id: 'onlinezahlung', text: 'Online-Zahlung', icon: 'credit-card', permission: 'tco.onlinezahlung:display|tco.onlinezahlung:admin', component: OnlineZahlungKapitel },
-    { id: 'haushalt', text: 'Haushaltsplan', icon: 'expense-report', permission: 'tco.haushalt:admin', component: HaushaltKapitel },
+    { id: 'onlinezahlung', text: 'Online-Zahlung', icon: 'credit-card', permission: 'tco.onlinezahlung:display|tco.onlinezahlung:admin', component: OnlineZahlungKapitel, gruppe: G_FINANZEN },
+    { id: 'zuwendung', text: 'Zuwendungsbestätigungen', icon: 'signature', permission: 'tco.zuwendung:admin', component: ZuwendungKapitel, gruppe: G_FINANZEN },
+    { id: 'haushalt', text: 'Haushaltsplan', icon: 'expense-report', permission: 'tco.haushalt:admin', component: HaushaltKapitel, gruppe: G_FINANZEN },
+    // --- Clubhaus und Verzehr
+    { id: 'clubhaus', text: 'Clubhaus', icon: 'meal', permission: 'tco.clubhaus:edit', component: ClubhausKapitel, gruppe: G_CLUBHAUS },
+    { id: 'verzehr', text: 'Verzehr', icon: 'cart', permission: 'tco.verzehr:admin', component: VerzehrKapitel, gruppe: G_CLUBHAUS },
+    // --- Mitglieder
+    { id: 'jubilaeen', text: 'Geburtstage und Jubiläen', icon: 'favorite', permission: 'tco.jubilaeen:edit', component: JubilaeenKapitel, gruppe: G_MITGLIEDER },
+    { id: 'lsvs', text: 'LSVS-Bestandsmeldung', icon: 'official-service', permission: 'tco.lsvs:admin', component: LsvsKapitel, gruppe: G_MITGLIEDER },
+    { id: 'datenauskunft', text: 'Datenauskunft', icon: 'shield', permission: 'tco.datenauskunft:admin', component: DatenauskunftKapitel, gruppe: G_MITGLIEDER },
+    // --- einzelne Kapitel
+    { id: 'vorstand', text: 'Vorstandssitzungen', icon: 'meeting-room', permission: 'tco.vorstand:edit', component: VorstandKapitel },
+    { id: 'instandhaltung', text: 'Instandhaltung', icon: 'technical-object', permission: 'tco.instandhaltung:admin', component: InstandhaltungKapitel },
     // Förderstellen und Word-Vorlagen für Förderanträge der Projekte
     { id: 'foerderung', text: 'Förderung', icon: 'lead', permission: 'tco.projekte:edit', component: FoerderungKapitel },
-    { id: 'beitragseinzug', text: 'Beitragseinzug', icon: 'money-bills', permission: 'tco.soll:glaeubiger', component: GlaeubigerKapitel },
-    { id: 'hallenschluessel', text: 'Hallenschlüssel', icon: 'key', permission: 'tco.schluessel:admin', component: SchluesselKapitel },
-    { id: 'clubhaus', text: 'Clubhaus', icon: 'meal', permission: 'tco.clubhaus:edit', component: ClubhausKapitel },
-    { id: 'verzehr', text: 'Verzehr', icon: 'cart', permission: 'tco.verzehr:admin', component: VerzehrKapitel },
-    { id: 'instandhaltung', text: 'Instandhaltung', icon: 'technical-object', permission: 'tco.instandhaltung:admin', component: InstandhaltungKapitel },
+    // Übersichten über alle Kapitel – dieselben Daten wie in den Fachkapiteln, keine Doppelpflege:
+    // welcher Vorgang bebucht welches Konto (#232, E4) und alle E-Mail-Texte
+    { id: 'kontenfindung', text: 'Kontenfindung', icon: 'accounting-document-verification', permission: 'tco.stammdaten:edit|tco.soll:glaeubiger|tco.clubhaus:display|tco.verzehr:display|tco.schluessel:admin|tco.gutschein:display|tco.onlinezahlung:admin', component: Kontenfindung },
     { id: 'mailtexte', text: 'E-Mail-Texte', icon: 'email', permission: 'tco.stammdaten:edit', component: MailtexteKapitel },
-    { id: 'lsvs', text: 'LSVS-Bestandsmeldung', icon: 'official-service', permission: 'tco.lsvs:admin', component: LsvsKapitel },
-    { id: 'zuwendung', text: 'Zuwendungsbestätigungen', icon: 'signature', permission: 'tco.zuwendung:admin', component: ZuwendungKapitel },
-    { id: 'mahnwesen', text: 'Mahnwesen', icon: 'monitor-payments', permission: 'tco.mahnung:admin', component: MahnKapitel },
-    { id: 'vorstand', text: 'Vorstandssitzungen', icon: 'meeting-room', permission: 'tco.vorstand:edit', component: VorstandKapitel },
-    { id: 'jubilaeen', text: 'Geburtstage und Jubiläen', icon: 'favorite', permission: 'tco.jubilaeen:edit', component: JubilaeenKapitel },
-    { id: 'datenauskunft', text: 'Datenauskunft', icon: 'shield', permission: 'tco.datenauskunft:admin', component: DatenauskunftKapitel },
     // Eigene Werte: Tabellen freigeben/sperren, Leserecht, Felder sperren, Feldtexte
     { id: 'werte', text: 'Eigene Werte: Datenquellen', icon: 'database', permission: 'tco.werte:admin', component: Datenquellen },
     { id: 'claude', text: 'Claude-Verbrauch', icon: 'line-chart', permission: 'tco.kiverbrauch:display', component: claudeVerbrauch('tco', 'tco.kiverbrauch.abruf') },

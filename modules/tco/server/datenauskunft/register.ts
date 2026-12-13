@@ -168,6 +168,11 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'halle_versand_sperre', gruppe: G.rechnung, titel: 'Hallenrechnungen: vom automatischen Versand ausgenommen', tabelle: 'tco.halle_versand_sperre', bezug: 'adrnr', art: 'adrnr',
+    hinweis: 'Rechnungen dieser Person verschickt der Job „Sammelversand per E-Mail“ nicht von selbst.',
+    felder: [{ spalte: 'grund', titel: 'Grund' }, { spalte: 'gesperrt_am', titel: 'Gesperrt am', art: 'zeitpunkt' }, { spalte: 'gesperrt_von', titel: 'Gesperrt von' }],
+  },
+  {
     id: 'halle_zahlart', gruppe: G.bank, titel: 'Zahlart der Hallenrechnungen (Mandat)', tabelle: 'tco.halle_zahlart', bezug: 'adrnr', art: 'adrnr',
     felder: [
       { spalte: 'zahlart', titel: 'Zahlart' }, { spalte: 'kontoinhaber', titel: 'Kontoinhaber', art: 'inhaber' }, { spalte: 'iban', titel: 'IBAN', art: 'iban' },
