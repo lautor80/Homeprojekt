@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 13.12.2026 | KW 50 | 165 | 13 | 9 |
+| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 13.12.2026 | KW 50 | 166 | 13 | 9 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
@@ -17,9 +17,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.6 (in Arbeit)
 
-07.12.2026 – 13.12.2026 · KW 50 · 165 Änderungen
+07.12.2026 – 13.12.2026 · KW 50 · 166 Änderungen
 
-Schwerpunkte: TC Oberthal 108 · Euroflex 2 · Vermietung 1 · Portalbasis 54
+Schwerpunkte: TC Oberthal 108 · Euroflex 2 · Vermietung 1 · Portalbasis 55
 
 **Neue Apps:** Kassenprüfung (`/tco/kassenpruefung`, [#563](https://github.com/lautor80/Homeprojekt/pull/563)) · Meine Gutscheine (`/tco/meine-gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Gutscheine (`/tco/gutscheine`, [#564](https://github.com/lautor80/Homeprojekt/pull/564)) · Meine Aufgaben (`/tco/meine-aufgaben`, [#568](https://github.com/lautor80/Homeprojekt/pull/568)) · Hilfe und Videos (`/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Hilfe und Neuigkeiten (`/admin/hilfe`, [#597](https://github.com/lautor80/Homeprojekt/pull/597)) · Auswertungen (`/tco/auswertungen`, [#622](https://github.com/lautor80/Homeprojekt/pull/622)) · Cockpits (`/tco/cockpits`, [#623](https://github.com/lautor80/Homeprojekt/pull/623)) · Veröffentlichen (`/tco/veroeffentlichen`, [#718](https://github.com/lautor80/Homeprojekt/pull/718))
 
@@ -205,6 +205,7 @@ Schwerpunkte: TC Oberthal 108 · Euroflex 2 · Vermietung 1 · Portalbasis 54
 - 12.12.2026 [#703](https://github.com/lautor80/Homeprojekt/pull/703) Handy: Seitentitel über volle Breite, Kennzahlen im Kopf als sauberes Raster
 - 12.12.2026 [#707](https://github.com/lautor80/Homeprojekt/pull/707) Doku Umlaufbeschluss: nur der Vorstand stimmt ab
 - 12.12.2026 [#708](https://github.com/lautor80/Homeprojekt/pull/708) Konzept #704: Auswertungen als Ablauf (Workflow-Editor)
+- 13.12.2026 [#637](https://github.com/lautor80/Homeprojekt/pull/637) build(deps-dev): Bump vite from 8.3.6 to 8.3.8 in the klein group
 
 **Fehlerbehebung**
 
