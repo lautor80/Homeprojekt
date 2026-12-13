@@ -102,8 +102,8 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.rgpos` |  |  | ● |  |  |  |  | ● | ● |  | ● |  |  | ● |
 | `tco.rgtz` |  | ● | ● |  |  | ● |  | ● | ● |  | ● |  |  | ● |
 | `tco.sb_berichte` |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |
-| `tco.sb_meldelisten` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
-| `tco.sb_meldespieler` |  |  |  |  |  |  | ● |  |  |  |  |  |  |  |
+| `tco.sb_meldelisten` |  |  | ● |  |  |  | ● |  |  |  |  |  |  | ● |
+| `tco.sb_meldespieler` |  |  | ● |  |  |  | ● |  |  |  |  |  |  | ● |
 | `tco.sb_spieltage` |  |  | ● |  |  |  | ● |  |  |  |  |  |  | ● |
 | `tco.schluessel` | ● |  | ● |  |  |  |  | ● | ● | ● | ● |  | ● | ● |
 | `tco.schluessel_cfg` |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |
@@ -118,7 +118,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.soll_pos` |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
 | `tco.trentgelt` |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
 | `tco.upload_folge` |  | ● | ● |  |  | ● |  | ● | ● |  |  |  |  |  |
-| `tco.verein` |  |  |  |  | ● |  | ● | ● | ● |  |  |  |  |  |
+| `tco.verein` |  |  | ● |  | ● |  | ● | ● | ● |  |  |  |  | ● |
 | `tco.vertraege` | ● | ● |  |  |  |  |  | ● | ● |  |  |  | ● |  |
 | `tco.vertragsangebote` | ● |  |  |  |  |  |  | ● | ● |  |  |  | ● |  |
 | `tco.vz_belege` |  | ● |  |  | ● |  |  | ● | ● |  |  |  |  |  |
