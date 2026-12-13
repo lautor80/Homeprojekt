@@ -1,6 +1,7 @@
 import { heute } from './format.js';
 import { qualifizierungAuftrag } from './upload/qualifizierung-auftrag.js';
 import { wpPruefen } from './veroeffentlichen/wordpress.js';
+import { FB_ADRESSE, FB_VERSION, fbEinstellungen, fbPruefen } from './veroeffentlichen/facebook.js';
 import { IMMICH_VERBINDUNG } from './immich.js';
 import { authHeader, paperlessDef, type Verbindung, type VerbindungDef } from '../../../server/src/lib/verbindungen.js';
 
@@ -73,6 +74,21 @@ export const TCO_VERBINDUNGEN: VerbindungDef[] = [
     auth: ['basic'],
     felder: { url: 'Adresse der Homepage (z. B. https://www.tc-oberthal.de)', auth_user: 'WordPress-Benutzer', geheimnis: 'Anwendungspasswort' },
     pruefen: wpPruefen,
+  },
+  {
+    id: 'tco.facebook', text: 'Facebook-Seite', reiter: 'Facebook',
+    beschreibung: 'Beiträge aus der App „Veröffentlichen“ auf die Facebook-Seite des Vereins übertragen (Graph-Schnittstelle von Meta). '
+      + 'Nötig sind eine eigene Meta-App (developers.facebook.com, kostenlos) und daraus ein dauerhafter Seiten-Token mit den Rechten '
+      + 'pages_manage_posts, pages_read_engagement und pages_show_list – die Schritte stehen in der Dokumentation „Veröffentlichen“. '
+      + 'Der Test meldet sich an und prüft, ob der Token zur Seite gehört, legt aber nichts an. Das Portal prüft den Zugang täglich und meldet im Arbeitsvorrat, wenn er abläuft.',
+    auth: ['token'],
+    felder: { url: `Adresse der Schnittstelle (${FB_ADRESSE})`, geheimnis: 'Seiten-Token (Page Access Token)' },
+    zusatz: [
+      { key: 'seite', text: 'Kennung der Facebook-Seite (Seiten-ID, nur Ziffern)', platzhalter: 'z. B. 100064812345678' },
+      { key: 'version', text: 'Version der Schnittstelle', platzhalter: FB_VERSION },
+    ],
+    einstellungen: fbEinstellungen,
+    pruefen: fbPruefen,
   },
   {
     id: V_STUNDEN, text: 'Rückmeldungen Jugendtraining (n8n)', reiter: 'Trainerstunden',

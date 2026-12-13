@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Button, CheckBox, DateTimePicker, Dialog, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option,
-  RadioButton, SegmentedButton, SegmentedButtonItem, Select, Text,
+  RadioButton, SegmentedButton, SegmentedButtonItem, Select, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { fehlerMelden } from '@core/fehler';
@@ -19,7 +19,7 @@ import { TCO } from '../util';
 import { FormatEditor, FormatText } from '../vorstand/FormatText';
 import { fotoVerkleinern } from '../instandhaltung/foto';
 import {
-  BILDER_MAX, KANAL_STATUS_TEXT, KANAL_TEXT, STATUS_TEXT, type Bildrechte, type Kanal, type KanalStatus, type PersonInfo, type Status,
+  BILDER_MAX, KANAL_STATUS_TEXT, KANAL_TEXT, KANAL_TEXT_MAX, STATUS_TEXT, type Bildrechte, type Kanal, type KanalStatus, type PersonInfo, type Status,
 } from '../../server/veroeffentlichen/regeln';
 import './veroeffentlichen.css';
 
@@ -41,14 +41,14 @@ interface Beitrag {
   id: number; titel: string; text: string; link: string | null; herkunft: string; status: Status; geplant_am: string | null;
   rueckgabe_text: string | null; rueckgabe_am: string | null; rueckgabe_von: string | null; eingereicht_am: string | null; eingereicht_von: string | null;
   freigegeben_am: string | null; freigegeben_von: string | null; veroeffentlicht_am: string | null; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
-  bilder: Bild[]; kanaele: KanalZeile[]; bildrechte: Bildrechte; fehlt: string[]; html: string; darf: Darf; meldung?: string;
+  bilder: Bild[]; kanaele: KanalZeile[]; bildrechte: Bildrechte; fehlt: string[]; html: string; facebook_text: string; darf: Darf; meldung?: string;
 }
 interface ListenZeile {
   id: number; titel: string; status: Status; geplant_am: string | null; veroeffentlicht_am: string | null; geaendert_am: string; erstellt_von: string | null; bilder: number;
   rueckgabe_text: string | null; kanaele: { kanal: Kanal; status: KanalStatus; link: string | null; fehler: string | null }[];
 }
 interface Cfg { wp_status: 'draft' | 'publish'; wp_kategorie: number | null }
-interface Uebersicht { liste: ListenZeile[]; cfg: Cfg; kanaele_fertig: Kanal[]; wordpress: boolean; immich: boolean; darf: Darf }
+interface Uebersicht { liste: ListenZeile[]; cfg: Cfg; kanaele_fertig: Kanal[]; wordpress: boolean; facebook: boolean; immich: boolean; darf: Darf }
 interface Kategorie { id: number; name: string; anzahl: number }
 interface Person { adrnr: string; name: string; minderjaehrig: boolean; einwilligung: boolean }
 type Filter = 'alle' | 'entwurf' | 'freigabe' | 'geplant' | 'fertig' | 'fehler';
@@ -100,7 +100,7 @@ export function Veroeffentlichen() {
   const liste = u?.liste.filter((z) => passt(z, filter)) ?? [];
   const darf = u?.darf ?? { edit: false, freigeben: false };
   return (
-    <AppPage title="Veröffentlichen" subtitle="Beiträge einmal schreiben, Bildrechte prüfen, im Vier-Augen-Prinzip freigeben und auf der Homepage veröffentlichen"
+    <AppPage title="Veröffentlichen" subtitle="Beiträge einmal schreiben, Bildrechte prüfen, im Vier-Augen-Prinzip freigeben und auf der Homepage und der Facebook-Seite veröffentlichen"
              actions={(
                <>
                  {darf.freigeben && <Button icon="action-settings" design="Transparent" onClick={() => setDlg('cfg')}>Einstellungen</Button>}
@@ -144,7 +144,7 @@ export function Veroeffentlichen() {
             ))}
           </List>
         )}
-        detail={id && u ? <Detail key={id} id={id} cfg={u.cfg} wordpress={u.wordpress} immich={u.immich} fertig={u.kanaele_fertig} onGeaendert={laden} onWeg={() => { oeffnen(null); laden(); }} /> : null}
+        detail={id && u ? <Detail key={id} id={id} cfg={u.cfg} wordpress={u.wordpress} facebook={u.facebook} immich={u.immich} fertig={u.kanaele_fertig} onGeaendert={laden} onWeg={() => { oeffnen(null); laden(); }} /> : null}
       />
       {dlg === 'vorlage' && <VorlageDialog onClose={() => setDlg(null)} onWahl={(b) => { setDlg(null); neu(b); }} />}
       {dlg === 'bausteine' && <BausteineDialog onClose={() => setDlg(null)} />}
@@ -154,13 +154,14 @@ export function Veroeffentlichen() {
 }
 
 // ---------------------------------------------------------------- Beitrag
-function Detail({ id, cfg, wordpress, immich, fertig, onGeaendert, onWeg }: { id: number; cfg: Cfg; wordpress: boolean; immich: boolean; fertig: Kanal[]; onGeaendert: () => void; onWeg: () => void }) {
+function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onWeg }: { id: number; cfg: Cfg; wordpress: boolean; facebook: boolean; immich: boolean; fertig: Kanal[]; onGeaendert: () => void; onWeg: () => void }) {
   const [b, setB] = useState<Beitrag | null>(null);
   const [geaendert, setGeaendert] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [immichDlg, setImmichDlg] = useState(false);
   const [frage, setFrage] = useState<'loeschen' | 'zurueck' | 'freigeben' | 'zuruecknehmen' | null>(null);
+  const [zurKanal, setZurKanal] = useState<Kanal>('WORDPRESS');
   const [kategorien, setKategorien] = useState<Kategorie[]>([]);
   const [personen, setPersonen] = useState<Person[] | null>(null);
   const datei = useRef<HTMLInputElement>(null);
@@ -231,6 +232,8 @@ function Detail({ id, cfg, wordpress, immich, fertig, onGeaendert, onWeg }: { id
 
   if (!b) return error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : null;
   const wp = b.kanaele.find((k) => k.kanal === 'WORDPRESS')!;
+  const fb = b.kanaele.find((k) => k.kanal === 'FACEBOOK')!;
+  const mitFb = fertig.includes('FACEBOOK');
   const aufHomepage = b.kanaele.some((k) => k.status === 'OK' && k.extern_id);
   const pruefung = (bildId: number) => b.bildrechte.bilder.find((p) => p.bild_id === bildId);
   const geplant = !!b.geplant_am;
@@ -380,6 +383,32 @@ function Detail({ id, cfg, wordpress, immich, fertig, onGeaendert, onWeg }: { id
                 </FormGrid>
               )}
             </div>
+            {mitFb && (
+              <div className={`pub-kanalblock${facebook || fb.aktiv ? '' : ' pub-kanalblock--aus'}`}>
+                <FlexBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap">
+                  <CheckBox checked={fb.aktiv} disabled={!edit || (!facebook && !fb.aktiv)} onChange={(e) => setzeKanal('FACEBOOK', { aktiv: e.target.checked })}
+                            text="Facebook-Seite" />
+                  <FlexBox alignItems="Center" style={{ gap: '0.5rem' }}>
+                    <KanalMarke kanal="FACEBOOK" aus={!facebook} />
+                    <ObjectStatus state={facebook ? 'Positive' : 'None'}>{facebook ? 'angebunden' : 'nicht eingerichtet'}</ObjectStatus>
+                  </FlexBox>
+                </FlexBox>
+                {!facebook && <Text className="portal-muted portal-small">Einrichten unter Administration → Schnittstellen → Facebook (Seiten-Token der Vereinsseite).</Text>}
+                {fb.aktiv && (
+                  <>
+                    <FieldBox label="Eigener Text für Facebook (leer = Titel und Text des Beitrags)">
+                      <TextArea value={fb.text ?? ''} rows={3} growing growingMaxRows={10} maxlength={KANAL_TEXT_MAX} disabled={!edit} style={{ width: '100%' }}
+                                placeholder="z. B. kürzer und lockerer als auf der Homepage" accessibleName="Eigener Text für Facebook"
+                                onInput={(e) => setzeKanal('FACEBOOK', { text: e.target.value || null })} />
+                    </FieldBox>
+                    <Text className="portal-muted portal-small">
+                      Auf Facebook ist der Beitrag mit der Freigabe sofort öffentlich – einen Entwurf gibt es dort nicht. Fett, kursiv und Farben entfallen,
+                      {' '}Aufzählungen und Verknüpfungen bleiben lesbar; die Vorschau rechts zeigt den Text nach dem Sichern.
+                    </Text>
+                  </>
+                )}
+              </div>
+            )}
             {(['FACEBOOK', 'INSTAGRAM'] as Kanal[]).filter((k) => !fertig.includes(k)).map((k) => (
               <div key={k} className="pub-kanalblock pub-kanalblock--aus">
                 <FlexBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap">
@@ -449,14 +478,14 @@ function Detail({ id, cfg, wordpress, immich, fertig, onGeaendert, onWeg }: { id
                     <FlexBox alignItems="Center" style={{ gap: '0.5rem' }}><KanalMarke kanal={k.kanal} /><Text>{KANAL_TEXT[k.kanal]}</Text></FlexBox>
                     <div>
                       <ObjectStatus state={KANAL_STATE[k.status]}>
-                        {k.status === 'OK' ? (k.extern_status === 'publish' ? 'veröffentlicht' : 'als Entwurf in WordPress') : KANAL_STATUS_TEXT[k.status]}
+                        {k.status === 'OK' ? (k.extern_status === 'publish' ? 'veröffentlicht' : 'als Entwurf in WordPress') : k.status === 'ZURUECKGENOMMEN' && k.kanal === 'FACEBOOK' ? 'bei Facebook gelöscht' : KANAL_STATUS_TEXT[k.status]}
                         {k.status === 'OK' && k.veroeffentlicht_am ? ` · ${zeit(k.veroeffentlicht_am)}` : ''}
                       </ObjectStatus>
                       {k.fehler && <Text className="pub-stand__fehler">{k.fehler}</Text>}
                     </div>
                     <FlexBox wrap="Wrap" style={{ gap: '0.25rem' }}>
                       {k.status === 'OK' && k.extern_link && <Link href={k.extern_link} target="_blank">ansehen</Link>}
-                      {b.darf.freigeben && k.status === 'OK' && <Button design="Transparent" disabled={busy} onClick={() => setFrage('zuruecknehmen')}>Zurücknehmen</Button>}
+                      {b.darf.freigeben && k.status === 'OK' && <Button design="Transparent" disabled={busy} onClick={() => { setZurKanal(k.kanal); setFrage('zuruecknehmen'); }}>Zurücknehmen</Button>}
                     </FlexBox>
                   </div>
                 ))}
@@ -473,7 +502,8 @@ function Detail({ id, cfg, wordpress, immich, fertig, onGeaendert, onWeg }: { id
 
         <div className="pub-spalten__rechts">
           <Section title="Vorschau">
-            <Vorschau b={b} id={id} kategorie={kategorien.find((k) => k.id === (wp.kategorie ?? cfg.wp_kategorie))?.name ?? null} />
+            {(wp.aktiv || !fb.aktiv) && <Vorschau b={b} id={id} kategorie={kategorien.find((k) => k.id === (wp.kategorie ?? cfg.wp_kategorie))?.name ?? null} />}
+            {mitFb && fb.aktiv && <VorschauFacebook b={b} id={id} />}
           </Section>
         </div>
       </div>
@@ -487,11 +517,17 @@ function Detail({ id, cfg, wordpress, immich, fertig, onGeaendert, onWeg }: { id
       <ConfirmDialog open={frage === 'freigeben'} title="Beitrag freigeben?" confirmText="Freigeben"
                      text={b.geplant_am && new Date(b.geplant_am) > new Date()
                        ? `„${b.titel}“ wird am ${zeit(b.geplant_am)} Uhr von selbst übertragen.`
-                       : `„${b.titel}“ wird jetzt auf die Homepage übertragen – ${wp.extern_status === 'publish' || cfg.wp_status === 'publish' ? 'und ist dort sofort öffentlich sichtbar' : 'als Entwurf in WordPress'}.`}
+                       : [
+                         wp.aktiv ? `„${b.titel}“ wird jetzt auf die Homepage übertragen – ${wp.extern_status === 'publish' || cfg.wp_status === 'publish' ? 'und ist dort sofort öffentlich sichtbar' : 'als Entwurf in WordPress'}.` : '',
+                         mitFb && fb.aktiv ? `${wp.aktiv ? 'Auf der Facebook-Seite' : `„${b.titel}“ wird jetzt auf der Facebook-Seite veröffentlicht und`} ist ${wp.aktiv ? 'er' : 'dort'} sofort öffentlich sichtbar.` : '',
+                       ].filter(Boolean).join(' ')}
                      onCancel={() => setFrage(null)} onConfirm={() => { setFrage(null); tun(() => api.post<Beitrag>(`${V}/${id}/freigeben`)); }} />
-      <ConfirmDialog open={frage === 'zuruecknehmen'} danger title="Von der Homepage zurücknehmen?" confirmText="Zurücknehmen"
-                     text="Der Beitrag wandert in WordPress in den Papierkorb und ist auf der Homepage nicht mehr zu sehen. Im Portal bleibt er erhalten."
-                     onCancel={() => setFrage(null)} onConfirm={() => { setFrage(null); tun(() => api.post<Beitrag>(`${V}/${id}/zuruecknehmen`, { kanal: 'WORDPRESS' })); }} />
+      <ConfirmDialog open={frage === 'zuruecknehmen'} danger title={zurKanal === 'FACEBOOK' ? 'Bei Facebook löschen?' : 'Von der Homepage zurücknehmen?'}
+                     confirmText={zurKanal === 'FACEBOOK' ? 'Löschen' : 'Zurücknehmen'}
+                     text={zurKanal === 'FACEBOOK'
+                       ? 'Der Beitrag wird auf der Facebook-Seite endgültig gelöscht, mit seinen Kommentaren und „Gefällt mir“-Angaben. Im Portal bleibt er erhalten und lässt sich neu übertragen.'
+                       : 'Der Beitrag wandert in WordPress in den Papierkorb und ist auf der Homepage nicht mehr zu sehen. Im Portal bleibt er erhalten.'}
+                     onCancel={() => setFrage(null)} onConfirm={() => { setFrage(null); tun(() => api.post<Beitrag>(`${V}/${id}/zuruecknehmen`, { kanal: zurKanal })); }} />
     </>
   );
 }
@@ -512,6 +548,24 @@ function Vorschau({ b, id, kategorie }: { b: Beitrag; id: number; kategorie: str
         {b.link && <p><a href={b.link} target="_blank" rel="noreferrer">Mehr erfahren</a></p>}
         {weitere.map((x) => <img key={x.id} className="pub-vorschau__bild pub-vorschau__bild--weiter" src={`${V}/${id}/bilder/${x.id}`} alt="" loading="lazy" />)}
       </div>
+    </div>
+  );
+}
+
+/** Facebook-Vorschau: reiner Text (ohne Formatierung), darunter die Bilder bzw. ohne Bilder die Verknüpfung */
+function VorschauFacebook({ b, id }: { b: Beitrag; id: number }) {
+  return (
+    <div className="pub-vorschau pub-vorschau--facebook">
+      <div className="pub-vorschau__kopf">Facebook</div>
+      <div className="pub-vorschau__text">
+        <p className="pub-vorschau__schlicht">{b.facebook_text || '(ohne Text)'}</p>
+        {!b.bilder.length && b.link && <p><a href={b.link} target="_blank" rel="noreferrer">{b.link}</a></p>}
+      </div>
+      {b.bilder.length > 0 && (
+        <div className={`pub-vorschau__raster${b.bilder.length === 1 ? ' pub-vorschau__raster--eins' : ''}`}>
+          {b.bilder.map((x) => <img key={x.id} src={`${V}/${id}/bilder/${x.id}`} alt="" loading="lazy" />)}
+        </div>
+      )}
     </div>
   );
 }
