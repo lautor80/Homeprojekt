@@ -24,7 +24,8 @@ interface Spieler {
   key: string; name: string; mitglied: boolean; mannschaften: string[]; einzel: number; doppel: number; spieltage: number;
   abgerechnet: number; offen: number; ausgelassen: number; betrag: number; bezahlt: number;
 }
-interface Daten { saison: string | null; saisons: string[]; spieltage: Spieltag[]; spieler: Spieler[] }
+interface OhneBericht { id: number; datum: string; mannschaft: string; heim: string; gast: string; auswaerts: boolean }
+interface Daten { saison: string | null; saisons: string[]; spieltage: Spieltag[]; spieler: Spieler[]; ohneBericht: OhneBericht[] }
 
 const dat = (d: string | null) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '');
 const einsatzText = (e: { einzel: number; doppel: number }, kurz = false) =>
@@ -87,11 +88,12 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
       ausgelassen: alle.filter((e) => e.stand === 'AUSGELASSEN').length,
       betrag: Math.round(spieler.reduce((x, s) => x + s.betrag, 0) * 100) / 100, bezahlt: Math.round(spieler.reduce((x, s) => x + s.bezahlt, 0) * 100) / 100,
     };
-    return { spieltage, spieler, summe, mitglied };
+    const ohneBericht = d.ohneBericht.filter((o) => !mannschaft || o.mannschaft === mannschaft);
+    return { spieltage, spieler, summe, mitglied, ohneBericht };
   }, [d, mannschaft, nurOffen, nurGaeste]);
 
   if (!open) return null;
-  const mannschaften = [...new Set((d?.spieltage ?? []).map((s) => s.mannschaft))].sort();
+  const mannschaften = [...new Set([...(d?.spieltage ?? []), ...(d?.ohneBericht ?? [])].map((s) => s.mannschaft))].sort();
   const titel = `Kontrolle Winterhallenrunde${d?.saison ? ` ${d.saison}` : ''}`;
   const filterText = [mannschaft || 'alle Mannschaften ohne Jugend', nurOffen && 'nur offene', nurGaeste && 'nur Nichtmitglieder'].filter(Boolean).join(' · ');
   const rechnung = (e: Einsatz) => {
@@ -109,7 +111,8 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
       return `<tr class="grp"><td colspan="8">${dat(t.datum)} · ${esc(t.mannschaft)} · ${esc(t.heim)} – ${esc(t.gast)} · ${esc(st.text)}${st.summe ? ` ${eur(st.summe)}` : ''}</td></tr>`
         + t.einsaetze.map((e) => `<tr><td>${esc(e.name)}</td><td>${sicht.mitglied.get(e.key) ? 'ja' : 'nein'}</td><td>${einsatzText(e, true)}</td><td class="r">${e.betrag !== null ? eur(e.betrag) : ''}</td><td>${esc(e.rgnr ?? '')}</td><td>${esc(anText(e))}</td><td>${e.stand === 'OFFEN' ? '<b>offen</b>' : esc(standText(e))}${e.grund ? ` – ${esc(e.grund)}` : ''}${e.quelle === 'TEXT' ? ' *' : ''}</td><td>${dat(e.bezahlt)}</td></tr>`).join('');
     }).join('');
-    const html = druckSeite({ titel, stand: dat(new Date().toLocaleDateString('sv-SE')), filterText, z1, z2, summe: s, textHinweis: sicht.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'TEXT')) });
+    const html = druckSeite({ titel, stand: dat(new Date().toLocaleDateString('sv-SE')), filterText, z1, z2, summe: s, textHinweis: sicht.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'TEXT')),
+      ohneBericht: sicht.ohneBericht.map((o) => `${dat(o.datum)} · ${o.mannschaft} · ${o.heim} – ${o.gast} (${o.auswaerts ? 'auswärts' : 'Heimspiel'})`) });
     const w = window.open('', '_blank');
     if (!w) { setError('Das Druckfenster wurde vom Browser blockiert – bitte Pop-ups für das Portal erlauben.'); return; }
     w.document.write(html);
@@ -153,6 +156,14 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
           <CheckBox text="nur Nichtmitglieder" checked={nurGaeste} onChange={(e) => setNurGaeste(e.target.checked)} />
         </div>
         {!d && !error && <BusyIndicator active size="M" style={{ display: 'block', margin: '2rem auto' }} />}
+        {sicht && sicht.ohneBericht.length > 0 && (
+          <MessageStrip design="Critical" hideCloseButton>
+            <b>{sicht.ohneBericht.length} gespielte{sicht.ohneBericht.length === 1 ? 'r' : ''} Spieltag{sicht.ohneBericht.length === 1 ? '' : 'e'} ohne Spielbericht</b> – ohne Bericht sind die eingesetzten Spieler nicht bekannt, sie fehlen unten:
+            {sicht.ohneBericht.map((o) => (
+              <div key={o.id}>{dat(o.datum)} · {o.mannschaft} · {o.heim} – {o.gast} ({o.auswaerts ? 'auswärts, kommt aus nuLiga' : 'Heimspiel'}) · <a className="portal-wk__link" onClick={() => { onClose(); navigate(`/tco/spielberichte/${o.id}`); }}>Spielbericht öffnen</a></div>
+            ))}
+          </MessageStrip>
+        )}
         {d && !d.spieltage.length && <MessageStrip design="Information" hideCloseButton>Keine Spieltage der Winterhallenrunde mit Spielbericht (1.10. bis 30.4.) gefunden.</MessageStrip>}
         {sicht && s && d?.spieltage.length ? (<>
           <div className="portal-wk__kpis">

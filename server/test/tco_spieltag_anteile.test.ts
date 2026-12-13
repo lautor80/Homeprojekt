@@ -15,6 +15,13 @@ test('Winterhallenrunde: 1. Oktober bis 30. April', () => {
 
 test('eigene Mannschaft: gleicher Verein oder Spielgemeinschaft mit dem eigenen Ort', () => {
   assert.ok(istEigeneMannschaft('TC Oberthal 2', 'TC Oberthal'));
+  // Stammdaten-Name mit Rechtsform, Gründungsjahr oder ausgeschrieben: eigene Mannschaften bleiben eigene (nicht nur die SG)
+  for (const stamm of ['TC Oberthal e.V.', 'TC Oberthal e. V.', 'TC Oberthal 1975 e.V.', 'Tennisclub Oberthal e.V.', 'Tennis-Club Oberthal']) {
+    assert.ok(istEigeneMannschaft('TC Oberthal 1', stamm), stamm);
+    assert.ok(istEigeneMannschaft('SG Altenkessel/Oberthal 1', stamm), `SG ${stamm}`);
+    assert.ok(!istEigeneMannschaft('TV Oberthal 1', stamm), `fremder Verein im selben Ort ${stamm}`);
+    assert.ok(!istEigeneMannschaft('TC Riegelsberg 2', stamm));
+  }
   assert.ok(istEigeneMannschaft('SG Altenkessel/Oberthal 1', 'TC Oberthal'));
   assert.ok(istEigeneMannschaft('SG Oberthal-Namborn', 'TC Oberthal'));
   assert.ok(!istEigeneMannschaft('SG Niedtal 1', 'TC Oberthal'));
