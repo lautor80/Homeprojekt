@@ -40,7 +40,7 @@ export function HandbuchText({ bloecke, onKapitel, onPfad }: { bloecke: Block[];
         if (b.art === 'hinweis') return <div key={i} className="portal-hb__hinweis">{st(b.z)}</div>;
         if (b.art === 'tabelle') {
           return (
-            <div key={i} className="portal-hb__rollen">
+            <div key={i} className="portal-tabrahmen">
               <table className="portal-hb__tabelle">
                 <thead><tr>{b.kopf.map((k, j) => <th key={j}>{k}</th>)}</tr></thead>
                 <tbody>{b.zeilen.map((z, k) => <tr key={k}>{z.map((c, j) => <td key={j} data-kopf={b.kopf[j]}>{st(c)}</td>)}</tr>)}</tbody>

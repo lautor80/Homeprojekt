@@ -151,7 +151,7 @@ ui5-dialog .portal-hl__aktion { grid-column: 2; justify-content: flex-start; }
   border-radius: 0.25rem;
   background: var(--sapList_AlternatingBackground, var(--sapBackgroundColor));
 }
-.portal-hb__rollen { overflow-x: auto; margin: 0 0 0.75rem; }
+.portal-hb__text .portal-tabrahmen { margin: 0 0 0.75rem; max-height: none; }
 .portal-hb__tabelle { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .portal-hb__tabelle th, .portal-hb__tabelle td {
   padding: 0.5rem 0.6rem;
@@ -194,7 +194,7 @@ ui5-dialog .portal-hl__aktion { grid-column: 2; justify-content: flex-start; }
 .portal-hb__was { display: block; }
 .portal-hb__start { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.25rem 0; }
 .portal-hb__start > span { flex: 1 1 14rem; }
-@media (max-width: 46rem) {
+@media (max-width: 700px) {
   .portal-hb { grid-template-columns: minmax(0, 1fr); }
   .portal-hb__inhalt { position: static; max-height: none; }
   /* Handy: entweder Inhaltsverzeichnis oder Kapitel */

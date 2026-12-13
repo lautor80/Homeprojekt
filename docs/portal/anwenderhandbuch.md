@@ -69,8 +69,8 @@ Vorstand: Meldung prüfen
 | `stand` | Datum der letzten inhaltlichen Änderung |
 
 Text: `## ` Abschnitt (erscheint in der Suche), `### ` Unterabschnitt, `1. ` Schritte, `- ` Aufzählung, `> ` Hinweis, Tabellen mit
-Kopfzeile, `**fett**` für die Namen von Knöpfen und Feldern, `[Text](kapitel:tco-meine-zeiten)` Verweis auf ein Kapitel,
-`[Text](/tco/meine-zeiten)` Verweis auf eine App, und die **Skizze „wer ist wann dran“** als Block `ablauf` mit einer Zeile
+Kopfzeile, `**fett**` für die Namen von Knöpfen und Feldern, Verweis auf ein Kapitel als `[Text]`, direkt dahinter `(kapitel:tco-meine-zeiten)`,
+Verweis auf eine App als `[Text]`, direkt dahinter `(/tco/meine-zeiten)`, und die **Skizze „wer ist wann dran“** als Block `ablauf` mit einer Zeile
 `Rolle: Tätigkeit` je Schritt. Anderes (HTML, Adressen nach außen) bleibt Text.
 
 **Aufbau eines Kapitels** (Vorschlag aus dem Entwurf vom 13.12.2026): Wofür ist das? · So geht es (Schritte mit den Namen der
