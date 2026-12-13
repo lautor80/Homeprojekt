@@ -1,0 +1,81 @@
+---
+titel: Technik: Einstellungen und Schnittstellen
+teil: 8
+reihenfolge: 10
+sichtbar: /admin/einstellungen, /admin/schnittstellen, /admin/funktionen, /admin/jobs, /admin/sicherung
+fuer: Administratoren
+stand: 2026-12-13
+---
+Dieses Kapitel erklärt für Administratoren, wie das Portal technisch aufgebaut ist, wo du was einstellst und was eine Einstellung bewirkt. Für die tägliche Arbeit im Verein brauchst du es nicht.
+
+## Wie das Portal aufgebaut ist
+
+Das Portal läuft auf einem eigenen Server in Docker. Dazu gehören mehrere Bausteine:
+
+| Baustein | Aufgabe |
+| --- | --- |
+| Portal (app) | Die Anwendung selbst: Oberfläche, Regeln, Berechnungen. |
+| Datenbank (PostgreSQL) | Alle Daten des Portals. |
+| Gotenberg | Wandelt Seiten in PDF um, etwa Rechnungen und Formulare. |
+| Sicherung (backup) | Sichert die Datenbank jede Nacht. |
+| Caddy (optional) | Stellt das Portal über HTTPS mit eigenem Zertifikat bereit. |
+| Paperless (optional) | Dokumentenablage für Belege, Rechnungen, Protokolle und Mitgliederakten. |
+| n8n (optional) | Ablaufsteuerung: E-Mails senden und empfangen, Schulferien, Trainerstunden. |
+
+Immich, Nextcloud, WordPress, Facebook, SumUp und PayPal sind eigene Systeme außerhalb des Portals. Das Portal spricht sie über die Schnittstellen an.
+
+```ablauf
+Mitglied: Arbeitet im Portal
+Portal: Speichert in der Datenbank
+Portal: Ruft n8n oder Paperless
+n8n: Sendet E-Mail
+```
+
+## Wo stelle ich was ein?
+
+| Was | Wo | Wirkung |
+| --- | --- | --- |
+| Server, Ports, Passwörter der Datenbank, aktive Module, Sicherungsordner, Uhrzeit der Datenbanksicherung | Datei .env auf dem Server (wird bei der Installation erzeugt) | Gilt erst nach Neustart der Container. Nur mit Zugang zum Server änderbar. |
+| Vereinsname, Logo, Farbe, Portal-Adresse | Administration → Einstellungen → Portal | Erscheint in Kopfzeile, PDFs und E-Mails. Die Portal-Adresse steht in allen Links, etwa in Einladungen und QR-Codes. |
+| Fachliche Regeln: Preise, Fristen, Konten, Texte | Administration → Einstellungen, je Fachkapitel | Wirkt sofort für alle. Jede Änderung steht in den Änderungsbelegen. |
+| Zugänge zu anderen Systemen | Administration → Schnittstellen | Siehe [Technik: Schnittstellen im Einzelnen](kapitel:tco-anhang-schnittstellen). |
+| Apps ein- und ausschalten, Zeitraum je App | Administration → Funktionen | Aus heißt: für alle unsichtbar, Daten bleiben. |
+| Hintergrundläufe | Administration → System → Jobs | Plan und Einplanung je Job, etwa Mahnwesen, Sammelversand, Erinnerungen, nuLiga-Abgleich, Sicherung. |
+| Wer darf was | Administration → Benutzerverwaltung | Rollen und Berechtigungen, siehe [Benutzer und Rollen](kapitel:tco-benutzer-rollen). |
+
+## Angebundene Dienste und was sie bewirken
+
+| Dienst | Wofür das Portal ihn nutzt | Ohne ihn |
+| --- | --- | --- |
+| n8n Mailversand | Alle ausgehenden E-Mails. | Es geht keine E-Mail hinaus. Das Portal zeigt das an, statt still zu scheitern. |
+| n8n Maileingang | Liest das Postfach für Belege und Rückmeldungen wie Unzustellbar-Meldungen. | Dokumenteneingang und Unzustellbar-Vermerke bleiben leer. |
+| Paperless | Ablage aller Dokumente, Belege zu FI-Buchungen, Freigabelinks in E-Mails. | Dokumente bleiben ohne Ablage, Belege lassen sich nicht verknüpfen. |
+| Nextcloud | Tägliche Sicherung außer Haus, Ablage des Dokumenteneingangs. | Die Sicherung liegt nur auf dem Server. Der Arbeitsvorrat warnt. |
+| nuLiga (öffentliche Seiten) | Medenspiele in den Kalender, Meldelisten, Spielberichte der Auswärtsspiele. Ohne Zugangsdaten. | Medenspiele müssen von Hand angelegt werden. |
+| Immich | Bilder in Folien und Beiträgen. | Bilder bleiben im Portal. Der Knopf „Aus Immich“ fehlt. |
+| WordPress und Facebook | Beiträge aus „Veröffentlichen“. Die Homepage holt außerdem Termine, Ergebnisse und Sponsoren über das Plugin „TCO Portal“. | Beiträge bleiben im Portal. |
+| SumUp und PayPal | Sofort bezahlen. | Bezahlt wird per Überweisung oder Lastschrift. |
+| Web-Push | Nachrichten aufs Handy. Die Schlüssel erzeugt das Portal selbst. | Es kommen nur E-Mails. |
+| KI (optional) | Liest Fotos von Spielberichtsbögen vor. Nur wenn auf dem Server ein Schlüssel hinterlegt ist. | Spielberichte werden von Hand erfasst. |
+
+## Sicherung und Wiederherstellung
+
+- Jede Nacht sichert der Baustein „backup“ die Datenbank, Uhrzeit und Aufbewahrung stehen in der .env.
+- Unter **Administration → System → Sicherung** erstellst du zusätzlich Sicherungen aller Daten und Einstellungen und lädst sie herunter.
+- Ist die Nextcloud eingerichtet und der Job eingeplant, geht jede Nacht eine Kopie dorthin.
+- Zurückgesichert wird mit dem Skript restore.sh auf dem Server oder in der App Sicherung.
+
+## Sicherheit
+
+- Kennwörter werden nur als Hash gespeichert. Zwei-Faktor-Anmeldung kann jeder Benutzer einschalten.
+- Zugangsdaten der Schnittstellen sind verschlüsselt und werden nie ganz angezeigt.
+- Jede Änderung an Daten erzeugt einen unveränderlichen Änderungsbeleg.
+- Sobald das Portal nur per HTTPS erreichbar ist, gehört in der .env der Schalter für sichere Cookies auf „true“.
+
+## Wenn etwas nicht klappt
+
+| Problem | Lösung |
+| --- | --- |
+| Links in E-Mails zeigen auf die falsche Adresse. | Prüfe die Portal-Adresse unter Einstellungen → Portal. |
+| PDFs werden nicht erzeugt. | Der Baustein Gotenberg läuft nicht. Prüfe die Container auf dem Server. |
+| Nach einem Update fehlt eine Funktion. | Prüfe unter Funktionen, ob sie ausgeschaltet ist. Neue Funktionen sind manchmal zuerst aus. |

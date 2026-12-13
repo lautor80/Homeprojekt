@@ -7,6 +7,7 @@
     { "nr": 4, "titel": "Vorstandsarbeit", "text": "Sitzungen, Aufgaben, Mitglieder, Sport, Jugend, Halle, Clubhaus und Anlage." },
     { "nr": 5, "titel": "Finanzen", "text": "Für Kassenwart und Kassenprüfer." },
     { "nr": 6, "titel": "Auswerten und Präsentieren", "text": "Kennzahlen, Auswertungen und Folien." },
-    { "nr": 7, "titel": "Verwaltung des Portals", "text": "Benutzer, Rollen, Einstellungen und Betrieb." }
+    { "nr": 7, "titel": "Verwaltung des Portals", "text": "Benutzer, Rollen, Einstellungen und Betrieb." },
+    { "nr": 8, "titel": "Anhang: Technik", "text": "Für Administratoren: wo was eingestellt wird, welche Systeme angebunden sind und was sie bewirken." }
   ]
 }

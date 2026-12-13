@@ -65,6 +65,7 @@ Vorstand: Meldung prüfen
 | `teil` | Nummer aus `inhalt.json` |
 | `reihenfolge` | Reihenfolge im Teil (kleiner = weiter oben) |
 | `apps` | Pfade der Apps, durch Komma getrennt. Leer = Kapitel für alle (z. B. Anmelden). Je App höchstens ein Kapitel |
+| `sichtbar` | weitere Pfade, die nur die Sichtbarkeit steuern, nicht den Knopf „Hilfe“: Wer eine davon im Menü hat, sieht das Kapitel. Für Kapitel ohne eigene App, die nicht alle sehen sollen (Anhang Technik: nur Administratoren) |
 | `fuer` | für wen, als Text („Mitglieder“, „Vorstand“) |
 | `stand` | Datum der letzten inhaltlichen Änderung |
 
@@ -78,14 +79,18 @@ Knöpfe) · Was passiert danach? (mit Skizze, wenn mehrere Rollen beteiligt sind
 (Tabelle Problem/Lösung). Anrede „du“ wie in den Anleitungen der Hilfe.
 
 **Teile** (TC Oberthal): 1 Erste Schritte · 2 Mein Bereich · 3 Mithelfen · 4 Vorstandsarbeit · 5 Finanzen ·
-6 Auswerten und Präsentieren · 7 Verwaltung des Portals.
+6 Auswerten und Präsentieren · 7 Verwaltung des Portals · 8 Anhang: Technik (Aufbau, wo was eingestellt wird, Schnittstellen
+und ihre Wirkung; sichtbar nur mit Administrations-Apps).
+
+**Stand 14.12.2026:** 55 Kapitel, jede App des Menüs (Verein und Administration) hat eines; verwandte Apps teilen sich ein
+Kapitel (z. B. Platzverwaltung und Serienbuchung). Das ganze Handbuch als PDF hat rund 80 Seiten.
 
 ## Prüfung
 
 `server/test/handbuch_regeln.test.ts` (ohne Datenbank) prüft das Format und jedes ausgelieferte Kapitel: lesbar, mit Inhalt und
-Zwischenüberschrift, jede App steht im Menü (`modules/tco/web/index.ts`), höchstens ein Kapitel je App, Verweise haben ein Ziel.
-Eine **Sperrklinke** zählt die Apps im Menü ohne Kapitel (`OHNE_KAPITEL_HOECHSTENS`, Start 68): Die Zahl darf nur sinken. Wer ein
-Kapitel schreibt, senkt sie; eine neue App ohne Kapitel fällt auf. Dazu `server/test/handbuch.test.ts` (API, PDF) und
+Zwischenüberschrift, jede App steht im Menü (`modules/tco/web/index.ts`, Verwaltung aus `web/src/shell/core.tsx`), höchstens ein Kapitel je App,
+Verweise haben ein Ziel. Eine **Sperrklinke** zählt die Apps im Menü ohne Kapitel (`OHNE_KAPITEL_HOECHSTENS`, Start 68, seit
+14.12.2026 **0**): Eine neue App ohne Kapitel lässt den Test scheitern – dann das Kapitel schreiben, nicht die Zahl erhöhen. Dazu `server/test/handbuch.test.ts` (API, PDF) und
 `e2e/tests/handbuch.spec.ts` (Oberfläche).
 
 ## Technik
@@ -105,7 +110,8 @@ sind nicht vertraulich; die API liefert jedem Angemeldeten alle Kapitel.
 
 ## Offen
 
-- Weitere Kapitel schreiben (Reihenfolge-Vorschlag: Teil 1 und 2 für Mitglieder, dann Vorstand, dann Finanzen).
+- Kapitel fachlich gegenlesen lassen (Vorstand, Kassenwart, Sportwart), besonders Abläufe, die die Kapitel aus der Doku
+  zusammenfassen.
 - Bildschirmfotos in Kapiteln, automatisch aus den Browsertests aufgenommen.
 - Eigener Vereinshinweis je Kapitel, im Portal pflegbar.
 - Die bisherigen Anleitungen in `docs/anleitung` (Anmelden für Hallenbucher, Halle buchen) als Kapitel übernehmen.

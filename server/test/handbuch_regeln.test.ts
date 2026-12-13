@@ -109,10 +109,10 @@ test('Kapitel des Vereinsportals: lesbar, mit Inhalt, Apps gibt es im Menü, Ver
 });
 
 /**
- * Das Handbuch wächst kapitelweise: So viele Apps des Menüs haben noch kein Kapitel. Die Zahl darf nur sinken –
- * wer ein Kapitel schreibt, senkt sie hier; eine neue App ohne Kapitel fällt auf.
+ * Jede App des Menüs hat ein Kapitel (seit 14.12.2026). Eine neue App ohne Kapitel fällt hier auf: Kapitel schreiben
+ * (Projektregel: das Anwenderhandbuch ist immer aktuell), nicht die Zahl erhöhen.
  */
-const OHNE_KAPITEL_HOECHSTENS = 68;
+const OHNE_KAPITEL_HOECHSTENS = 0;
 
 test('Sperrklinke: Apps im Menü ohne Kapitel werden nicht mehr', () => {
   const mit = new Set(ordnerLesen('tco', TCO).kapitel.flatMap((k) => k.apps));
