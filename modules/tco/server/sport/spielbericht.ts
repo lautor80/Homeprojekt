@@ -87,10 +87,11 @@ function listeZu<T extends ListeKopf>(listen: T[], saison: string, team: string,
 export async function spieltageLesen(db: Db) {
   const rows = await db`
     select s.id, s.saison, s.datum::text as datum, s.uhrzeit, s.nr, s.halle, s.platz, s.liga, s.heim, s.gast,
-           b.status, b.daten, b.heim_name, b.gast_name, b.rueckgabe_text, b.nuliga_hinweis, b.eingereicht_am::text, b.eingereicht_von
+           b.status, b.daten, b.heim_name, b.gast_name, b.rueckgabe_text, b.nuliga_hinweis, b.eingereicht_am::text, b.eingereicht_von, b.quelle
       from tco.sb_spieltage s left join tco.sb_berichte b on b.spieltag_id = s.id
      order by s.datum desc, s.uhrzeit nulls last, s.id`;
   const listen = await listenLesen(db);
+  const verein = eigenerVereinAus(rows.flatMap((r) => [r.heim as string, r.gast as string]));
   return {
     saisons: [...new Set(rows.map((r) => r.saison as string))],
     zeilen: rows.map((r) => {
@@ -104,6 +105,9 @@ export async function spieltageLesen(db: Db) {
         punkte: w && w.fertig ? w.summe.punkte : null, fertig: w?.fertig ?? 0, anzahl: w?.anzahl ?? 0,
         freigaben: (r.heim_name ? 1 : 0) + (r.gast_name ? 1 : 0),
         listeHeim: listeZu(listen, r.saison, r.heim, r.liga)?.id ?? null, listeGast: listeZu(listen, r.saison, r.gast, r.liga)?.id ?? null,
+        /** Bericht aus nuLiga übernommen (Auswärtsspiel) */
+        quelle: (r.quelle ?? null) as 'portal' | 'nuliga' | null,
+        auswaerts: istAuswaerts(r as never, verein),
       };
     }),
   };
@@ -188,7 +192,7 @@ export async function berichtLesen(db: Db, id: number) {
                               eingereicht_am::text, eingereicht_von, updated_at::text as stand,
                               geprueft_am::text, geprueft_von, nuliga_am::text, nuliga_von, nuliga_hinweis,
                               rueckgabe_text, rueckgabe_am::text, rueckgabe_von,
-                              gegner_email, versand_am::text, versand_an, versand_von, versand_fehler
+                              gegner_email, versand_am::text, versand_an, versand_von, versand_fehler, quelle, nuliga_meeting
                          from tco.sb_berichte where spieltag_id = ${id}`;
   const listen = await listenLesen(db);
   const teams = await db`select heim, gast from tco.sb_spieltage`;
@@ -206,6 +210,10 @@ export async function berichtLesen(db: Db, id: number) {
   };
   return {
     spieltag: s,
+    /** Auswärtsspiel: der Bericht kommt aus nuLiga (der Gastgeber erfasst ihn) und wird im Portal nicht gepflegt */
+    auswaerts: eigen.length > 0 && !eigen.includes('heim'),
+    quelle: (b?.quelle ?? 'portal') as 'portal' | 'nuliga',
+    nuligaMeeting: (b?.nuliga_meeting ?? null) as string | null,
     heim: await seite(s.heim), gast: await seite(s.gast),
     // ohne Bericht: Mannschaftsgröße aus der nuLiga-Mannschaftsmeldung (4er/6er), sonst 6er
     daten: datenMitFormat(b?.daten as SbDaten | undefined, s.format),
@@ -239,7 +247,9 @@ async function sperreEingereicht(tx: Db, id: number) {
 
 /** Entwurf sichern; eine inhaltliche Änderung setzt bereits erteilte Freigaben zurück */
 export async function berichtSpeichern(tx: Db, id: number, daten: SbDaten): Promise<string> {
-  await spieltag(tx, id);
+  const st = await spieltag(tx, id);
+  const teams = await tx`select heim, gast from tco.sb_spieltage`;
+  if (istAuswaerts(st, eigenerVereinAus(teams.flatMap((t) => [t.heim as string, t.gast as string])))) throw new BusinessError(AUSWAERTS_TEXT);
   const alt = await sperreEingereicht(tx, id);
   // Vergleich in der Datenbank: jsonb ordnet die Schlüssel, ein Textvergleich würde immer „geändert“ melden
   if (alt) {
@@ -323,9 +333,40 @@ export async function uebertragenSetzen(tx: Db, id: number, ja: boolean, wer: st
     ? await tx`update tco.sb_berichte set status = 'uebertragen', nuliga_am = now(), nuliga_von = ${wer}, nuliga_hinweis = null
                 where spieltag_id = ${id} and status = 'geprueft' returning spieltag_id`
     : await tx`update tco.sb_berichte set status = 'geprueft', nuliga_am = null, nuliga_von = null
-                where spieltag_id = ${id} and status = 'uebertragen' returning spieltag_id`;
+                where spieltag_id = ${id} and status = 'uebertragen' and quelle = 'portal' returning spieltag_id`;
   if (!r) throw new BusinessError(ja ? 'Als übertragen markiert werden können nur geprüfte Spielberichte.' : 'Der Spielbericht ist nicht als übertragen markiert.');
   return ja ? 'Als in nuLiga übertragen markiert.' : 'Markierung „in nuLiga übertragen“ zurückgenommen.';
+}
+
+// ---------------------------------------------------------------- Auswärtsspiele: Bericht aus nuLiga
+
+export const AUSWAERTS_TEXT = 'Auswärtsspiele werden im Portal nicht erfasst – der Spielbericht kommt aus nuLiga (dort trägt ihn der Gastgeber ein). Mit „Jetzt aus nuLiga laden“ lässt er sich sofort holen.';
+
+/** Auswärtsspiel: nur der Gast gehört zum eigenen Verein (Vereinsduell und unbekannter Verein zählen als Heimspiel) */
+export function istAuswaerts(st: { heim: string; gast: string }, verein: string | null): boolean {
+  if (!verein) return false;
+  const v = verein.toLowerCase();
+  return vereinUndNummer(st.gast).verein.toLowerCase() === v && vereinUndNummer(st.heim).verein.toLowerCase() !== v;
+}
+
+/**
+ * Spielbericht aus nuLiga speichern (Auswärtsspiel): Status „in nuLiga“, Herkunft nuLiga, ohne Freigaben; Hinweise der
+ * Übernahme am Bericht. Ein unveränderter Bericht wird nicht neu geschrieben. Rückgabe: angelegt, aktualisiert oder unverändert.
+ */
+export async function nuligaBerichtSpeichern(tx: Db, id: number, daten: SbDaten, meeting: string, hinweis: string | null, wer: string): Promise<'neu' | 'geaendert' | 'gleich'> {
+  const [alt] = await tx`select b.daten = ${tx.json(daten as never)}::jsonb as gleich, b.quelle, b.nuliga_hinweis, s.verrechnet_am
+                           from tco.sb_spieltage s left join tco.sb_berichte b on b.spieltag_id = s.id where s.id = ${id}`;
+  if (!alt) throw new BusinessError('Spieltag nicht gefunden.', 404);
+  if (alt.verrechnet_am && alt.quelle) throw new BusinessError('Der Spieltag ist bereits in der Hallenabrechnung verrechnet – der Spielbericht wird nicht mehr geändert.');
+  if (alt.gleich && alt.quelle === 'nuliga' && (alt.nuliga_hinweis ?? null) === hinweis) return 'gleich';
+  await tx`
+    insert into tco.sb_berichte (spieltag_id, daten, status, quelle, nuliga_meeting, nuliga_am, nuliga_von, nuliga_hinweis)
+    values (${id}, ${tx.json(daten as never)}, 'uebertragen', 'nuliga', ${meeting}, now(), ${wer}, ${hinweis})
+    on conflict (spieltag_id) do update set daten = excluded.daten, status = 'uebertragen', quelle = 'nuliga', nuliga_meeting = excluded.nuliga_meeting,
+      nuliga_am = now(), nuliga_von = excluded.nuliga_von, nuliga_hinweis = excluded.nuliga_hinweis,
+      heim_name = null, heim_am = null, heim_von = null, gast_name = null, gast_am = null, gast_von = null, osr_name = null, osr_am = null, osr_von = null,
+      eingereicht_am = null, eingereicht_von = null, geprueft_am = null, geprueft_von = null, rueckgabe_text = null, rueckgabe_am = null, rueckgabe_von = null`;
+  return alt.quelle ? 'geaendert' : 'neu';
 }
 
 // ---------------------------------------------------------------- Mannschaften und Mannschaftsführer

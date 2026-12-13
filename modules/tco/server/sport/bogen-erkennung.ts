@@ -25,7 +25,7 @@ export interface Vorschlag {
   daten: SbDaten;
   hinweise: Hinweis[];
   erkannt: { einzel: number; doppel: number; spieler: number; saetze: number };
-  quelle: 'texterkennung' | 'ki';
+  quelle: 'texterkennung' | 'ki' | 'nuliga';
   /** gelesener Text (zum Nachsehen) */
   text: string;
 }

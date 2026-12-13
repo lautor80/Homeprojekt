@@ -59,6 +59,8 @@ export interface NuBegegnung {
   /** Mannschaftsportrait in nuLiga (Team-Id und Runde aus dem Link der Mannschaft), sonst null */
   heimTeam?: NuTeamLink | null;
   gastTeam?: NuTeamLink | null;
+  /** nuLiga-Nummer des Spielberichts (Link „anzeigen“ in der Spalte „Spielbericht“) – nur wenn schon ein Ergebnis eingetragen ist */
+  meeting?: string;
 }
 
 export interface NuTeamLink { team: string; championship: string }
@@ -135,9 +137,20 @@ export function begegnungenLesen(html: string): NuBegegnung[] {
       datum, uhrzeit, nr, ort: w('ort'), platz: w('platz'), liga: w('liga'), heim: ohneRoute(w('heim')), gast: ohneRoute(w('gast')),
       bemerkung: w('bemerkung'), entfaellt: /zurückgezogen|abgesetzt|annulliert|ausgefallen/i.test(ganz),
       heimTeam: link('heim'), gastTeam: link('gast'),
+      ...(meetingNr(z.map((c) => c.html).join(' ')) ? { meeting: meetingNr(z.map((c) => c.html).join(' '))! } : {}),
     });
   }
   return out;
+}
+
+/** nuLiga-Nummer des Spielberichts aus dem Link „meetingReport?…meeting=…“ einer Zeile */
+export function meetingNr(html: string): string | null {
+  for (const a of html.matchAll(/href="([^"]*meetingReport[^"]*)"/gi)) {
+    const q = a[1].replace(/&amp;/g, '&');
+    const nr = new URLSearchParams(q.slice(q.indexOf('?') + 1)).get('meeting');
+    if (nr && /^\d{1,12}$/.test(nr)) return nr;
+  }
+  return null;
 }
 
 /** Team-Id und Runde aus dem Link „teamPortrait?…team=…&championship=…“ einer Zelle */

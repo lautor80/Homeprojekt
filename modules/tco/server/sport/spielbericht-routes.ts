@@ -18,6 +18,19 @@ import { bogenBild, fotoKi, fotoTexterkennung, kiVerfuegbar } from './bogen-lese
 import type { ListenSpieler } from './bogen-erkennung.js';
 import { bogenTitel, erfassungsbogenPdf } from './erfassungsbogen-pdf.js';
 import { lesezeichen, nuligaDaten } from './nuliga-uebertragung.js';
+import { auswaertsImportieren, importText, jetztLaden } from './nuliga-bericht-abruf.js';
+import { nuligaVereine } from '../kalender/nuliga-spielplan.js';
+import { nuligaAbrufen, staendeZusammen } from '../kalender/nuliga-abgleich.js';
+import { heute } from '../format.js';
+
+/** nuLiga-Vereine aus der Einstellung (Vereinskalender → „nuLiga-Vereine“) */
+const clubs = async () => { const [v] = await DB`select nuliga_vereine from tco.verein where id = 1`; return nuligaVereine(v?.nuliga_vereine as string | null); };
+/** Beginn der laufenden Runde: Winter ab 1. Oktober, Sommer ab 1. April */
+export function saisonBeginn(h: string): string {
+  const j = Number(h.slice(0, 4)), m = Number(h.slice(5, 7));
+  if (m >= 4 && m <= 9) return `${j}-04-01`;
+  return `${m >= 10 ? j : j - 1}-10-01`;
+}
 
 /**
  * Spielberichte (Sport → Spielberichte): Mannschaftsspieltage, Meldelisten (Import aus STB.LIGA.NU) und Spielbericht je
@@ -243,6 +256,32 @@ export async function spielberichtRoutes(app: FastifyInstance) {
     return body.ki
       ? fotoKi(bild, { heim: b.spieltag.heim, gast: b.spieltag.gast }, liste(b.heim), liste(b.gast), daten)
       : fotoTexterkennung(bild, liste(b.heim), liste(b.gast), daten);
+  });
+
+  /**
+   * Auswärtsspiel: Spielbericht jetzt aus nuLiga laden und schreibgeschützt speichern (öffentliche Seite, ohne Anmeldung).
+   * Darf, wer den Bericht bearbeiten dürfte (Mannschaftsführer der Mannschaft, erfassen), der Sportwart und wer importiert.
+   */
+  app.post('/sport/spielberichte/:id/nuliga-laden', pflege, async (req) => {
+    const { id: n } = id.parse(req.params);
+    if (!can(req, P_SB.pruefen) && !can(req, P_SB.import)) await erfassenErlaubt(req, n);
+    return { text: await jetztLaden(DB, n, await clubs(), wer(req), (fn) => change(req, fn, { action: 'SB_NULIGA_IMPORT' })) };
+  });
+  /** alle Auswärtsspiele der laufenden Runde (bis heute) aus nuLiga übernehmen – zum Nachholen */
+  app.post('/sport/spielberichte/nuliga/auswaerts', imp, async (req) => {
+    const h = heute();
+    const von = saisonBeginn(h);
+    const [v] = await DB`select name from tco.verein where id = 1`;
+    const protokoll: string[] = [];
+    const staende = [];
+    for (const c of await clubs()) {
+      try { staende.push(await nuligaAbrufen(von, h, () => {}, c)); } catch (e) { protokoll.push(`nuLiga-Verein ${c}: ${(e as Error).message}`); }
+    }
+    if (!staende.length) throw new BusinessError(`nuLiga ist gerade nicht erreichbar – ${protokoll.join(' ')}`);
+    const e = await auswaertsImportieren(DB, staendeZusammen(staende), h, (fn) => change(req, fn, { action: 'SB_NULIGA_IMPORT' }),
+      (t, stufe) => { if (stufe === 'warnung') protokoll.push(t.replace(/^Spielberichte: /, '')); },
+      { stammName: (v?.name as string | null) ?? null, wer: wer(req), wartenMs: 250 });
+    return { text: importText(e), hinweise: protokoll.slice(0, 20) };
   });
 
   app.get('/sport/spielberichte/:id/pdf', ansehen, async (req, reply) => {
