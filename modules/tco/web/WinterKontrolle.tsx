@@ -17,7 +17,7 @@ import { druckSeite, esc } from './winterKontrolleDruck';
 type Stand = 'ABGERECHNET' | 'OFFEN' | 'AUSGELASSEN' | 'UNKLAR';
 interface Einsatz {
   key: string; name: string; einzel: number; doppel: number; stand: Stand; betrag: number | null; rgnr: string | null; rgStatus: string | null;
-  bezahlt: string | null; an: string | null; hauptzahler: boolean; kunde: string | null; grund: string | null; quelle: 'LINK' | 'TEXT' | null;
+  bezahlt: string | null; an: string | null; hauptzahler: boolean; kunde: string | null; grund: string | null; quelle: 'LINK' | 'TEXT' | 'KONTO' | null;
 }
 interface Spieltag { id: number; datum: string; liga: string; mannschaft: string; heim: string; gast: string; verrechnet: boolean; einsaetze: Einsatz[] }
 interface Spieler {
@@ -31,10 +31,10 @@ const dat = (d: string | null) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.s
 const einsatzText = (e: { einzel: number; doppel: number }, kurz = false) =>
   [e.einzel && `${e.einzel}${kurz ? ' E' : ' Einzel'}`, e.doppel && `${e.doppel}${kurz ? ' D' : ' Doppel'}`].filter(Boolean).join(', ');
 /**
- * Status eines Einsatzes in Worten: Rechnungsstatus, offen, ausgelassen (bewusst keine Rechnung) oder nicht zugeordnet
- * (Spieltag vor dieser Auswertung abgerechnet, Rechnung des Spielers nicht gefunden – er kann trotzdem bezahlt haben)
+ * Status eines Einsatzes in Worten: Rechnungsstatus, offen, ausgelassen (bewusst keine Rechnung) oder keine Rechnung gefunden
+ * (Spieltag abgerechnet, aber weder gespeicherte Zuordnung noch Positionstext noch eine Position auf Konto 8009 für den Spieler)
  */
-const standText = (e: Einsatz) => (e.stand === 'OFFEN' ? 'offen' : e.stand === 'AUSGELASSEN' ? 'ausgelassen' : e.stand === 'UNKLAR' ? 'nicht zugeordnet' : RG_STATUS[e.rgStatus ?? ''] ?? 'abgerechnet');
+const standText = (e: Einsatz) => (e.stand === 'OFFEN' ? 'offen' : e.stand === 'AUSGELASSEN' ? 'ausgelassen' : e.stand === 'UNKLAR' ? 'keine Rechnung gefunden' : RG_STATUS[e.rgStatus ?? ''] ?? 'abgerechnet');
 const standKlasse = (e: Einsatz) => (e.stand === 'OFFEN' ? 'of' : e.stand === 'AUSGELASSEN' ? 'au' : e.stand === 'UNKLAR' ? 'un' : e.rgStatus === '4' ? 'ok' : 'be');
 const anText = (e: Einsatz) => (e.an ? `${e.an}${e.hauptzahler ? ' (Hauptzahler)' : ''}` : '');
 /** Kopf je Spieltag: Stand über alle Einsätze */
@@ -42,7 +42,7 @@ function spieltagStand(s: Spieltag): { text: string; k: string; summe: number } 
   const summe = Math.round(s.einsaetze.reduce((x, e) => x + (e.betrag ?? 0), 0) * 100) / 100;
   const abg = s.einsaetze.filter((e) => e.stand === 'ABGERECHNET');
   const unklar = s.einsaetze.filter((e) => e.stand === 'UNKLAR').length;
-  if (unklar) return { text: `abgerechnet, ${unklar} Spieler nicht zugeordnet`, k: 'un', summe };
+  if (unklar) return { text: `abgerechnet, ${unklar}× keine Rechnung gefunden`, k: 'un', summe };
   if (!abg.length && s.einsaetze.some((e) => e.stand === 'OFFEN')) return { text: 'noch nicht abgerechnet', k: 'of', summe };
   if (s.einsaetze.some((e) => e.stand === 'OFFEN')) return { text: 'teilweise abgerechnet', k: 'of', summe };
   if (abg.length && abg.every((e) => e.rgStatus === '4')) return { text: 'abgerechnet und bezahlt', k: 'ok', summe };
@@ -114,9 +114,10 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
     const z2 = sicht.spieltage.map((t) => {
       const st = spieltagStand(t);
       return `<tr class="grp"><td colspan="8">${dat(t.datum)} · ${esc(t.mannschaft)} · ${esc(t.heim)} – ${esc(t.gast)} · ${esc(st.text)}${st.summe ? ` ${eur(st.summe)}` : ''}</td></tr>`
-        + t.einsaetze.map((e) => `<tr><td>${esc(e.name)}</td><td>${sicht.mitglied.get(e.key) ? 'ja' : 'nein'}</td><td>${einsatzText(e, true)}</td><td class="r">${e.betrag !== null ? eur(e.betrag) : ''}</td><td>${esc(e.rgnr ?? '')}</td><td>${esc(anText(e))}</td><td>${e.stand === 'OFFEN' ? '<b>offen</b>' : e.stand === 'UNKLAR' ? '<b>nicht zugeordnet</b>' : esc(standText(e))}${e.grund && e.stand !== 'UNKLAR' ? ` – ${esc(e.grund)}` : ''}${e.quelle === 'TEXT' ? ' *' : ''}</td><td>${dat(e.bezahlt)}</td></tr>`).join('');
+        + t.einsaetze.map((e) => `<tr><td>${esc(e.name)}</td><td>${sicht.mitglied.get(e.key) ? 'ja' : 'nein'}</td><td>${einsatzText(e, true)}</td><td class="r">${e.betrag !== null ? eur(e.betrag) : ''}</td><td>${esc(e.rgnr ?? '')}</td><td>${esc(anText(e))}</td><td>${e.stand === 'OFFEN' ? '<b>offen</b>' : e.stand === 'UNKLAR' ? '<b>keine Rechnung gefunden</b>' : esc(standText(e))}${e.grund && e.stand !== 'UNKLAR' ? ` – ${esc(e.grund)}` : ''}${e.quelle === 'TEXT' ? ' *' : e.quelle === 'KONTO' ? ' **' : ''}</td><td>${dat(e.bezahlt)}</td></tr>`).join('');
     }).join('');
     const html = druckSeite({ titel, stand: dat(new Date().toLocaleDateString('sv-SE')), filterText, z1, z2, summe: s, textHinweis: sicht.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'TEXT')),
+      kontoHinweis: sicht.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'KONTO')),
       ohneBericht: sicht.ohneBericht.map((o) => `${dat(o.datum)} · ${o.mannschaft} · ${o.heim} – ${o.gast} (${o.auswaerts ? 'auswärts' : 'Heimspiel'})`) });
     const w = window.open('', '_blank');
     if (!w) { setError('Das Druckfenster wurde vom Browser blockiert – bitte Pop-ups für das Portal erlauben.'); return; }
@@ -127,13 +128,13 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
   function excel() {
     if (!sicht) return;
     const z: (string | number | null)[][] = [[titel], [], ['Alle Einsätze je Spieler'],
-      ['Spieler', 'Mitglied', 'Mannschaft', 'Spieltage', 'Einzel', 'Doppel', 'abgerechnet', 'offen', 'ausgelassen', 'nicht zugeordnet', 'Betrag', 'bezahlt', 'Rechnungen'],
+      ['Spieler', 'Mitglied', 'Mannschaft', 'Spieltage', 'Einzel', 'Doppel', 'abgerechnet', 'offen', 'ausgelassen', 'keine Rechnung gefunden', 'Betrag', 'bezahlt', 'Rechnungen'],
       ...sicht.spieler.map((p) => [p.name, p.mitglied ? 'ja' : 'nein', p.mannschaften.join(', '), p.spieltage, p.einzel, p.doppel, p.abgerechnet, p.offen, p.ausgelassen, p.unklar,
         eur(p.betrag), eur(p.bezahlt), p.rg.join(', ') + (p.zahler.length ? ` (an ${p.zahler.join(', ')})` : '')]),
       [], ['Je Spieltag'],
-      ['Datum', 'Mannschaft', 'Begegnung', 'Spieler', 'Mitglied', 'Einzel', 'Doppel', 'Betrag', 'Rechnung', 'Rechnung an', 'Status', 'Grund', 'bezahlt am'],
+      ['Datum', 'Mannschaft', 'Begegnung', 'Spieler', 'Mitglied', 'Einzel', 'Doppel', 'Betrag', 'Rechnung', 'Rechnung an', 'Status', 'Grund', 'bezahlt am', 'zugeordnet über'],
       ...sicht.spieltage.flatMap((t) => t.einsaetze.map((e) => [dat(t.datum), t.mannschaft, `${t.heim} – ${t.gast}`, e.name, sicht.mitglied.get(e.key) ? 'ja' : 'nein', e.einzel, e.doppel,
-        e.betrag !== null ? eur(e.betrag) : '', e.rgnr ?? '', anText(e), standText(e), e.grund ?? '', dat(e.bezahlt)])),
+        e.betrag !== null ? eur(e.betrag) : '', e.rgnr ?? '', anText(e), standText(e), e.grund ?? '', dat(e.bezahlt), e.quelle === 'LINK' ? 'gespeichert' : e.quelle === 'TEXT' ? 'Positionstext' : e.quelle === 'KONTO' ? 'Konto 8009' : ''])),
     ];
     csvHerunterladen(titel, z);
   }
@@ -171,15 +172,15 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
         )}
         {sicht && sicht.summe.unklar > 0 && (
           <MessageStrip design="Information" hideCloseButton>
-            <b>{sicht.summe.unklar}× „nicht zugeordnet“:</b> Diese Spieltage wurden abgerechnet, bevor das Portal je Spieler die Rechnung gespeichert hat. Für diese Spieler wurde keine Rechnung
-            mit dem Text des Spielberichts gefunden – sie können trotzdem abgerechnet und bezahlt sein. „Ausgelassen“ steht nur, wenn beim Abrechnen bewusst keine Rechnung erstellt wurde.
+            <b>{sicht.summe.unklar}× „keine Rechnung gefunden“:</b> Der Spieltag ist abgerechnet, für diese Spieler gibt es aber weder eine gespeicherte Zuordnung noch eine Position mit dem
+            Text des Spielberichts noch eine Position auf Konto 8009 unter ihrem Namen (auch nicht als „für …“ bei einem Hauptzahler). „Ausgelassen“ steht nur, wenn beim Abrechnen bewusst keine Rechnung erstellt wurde.
           </MessageStrip>
         )}
         {d && !d.spieltage.length && <MessageStrip design="Information" hideCloseButton>Keine Spieltage der Winterhallenrunde mit Spielbericht (1.10. bis 30.4.) gefunden.</MessageStrip>}
         {sicht && s && d?.spieltage.length ? (<>
           <div className="portal-wk__kpis">
             {[[s.spieler, 'eingesetzte Spieler'], [s.einsaetze, 'Einsätze (Einzel und Doppel)'], [s.abgerechnet, 'abgerechnet'], [s.offen, 'offen'],
-              [s.ausgelassen, 'ausgelassen'], ...(s.unklar ? [[s.unklar, 'nicht zugeordnet']] : []), [eur(s.betrag), 'abgerechnet'], [eur(s.bezahlt), 'davon bezahlt']].map(([w, t]) => (
+              [s.ausgelassen, 'ausgelassen'], ...(s.unklar ? [[s.unklar, 'keine Rechnung gefunden']] : []), [eur(s.betrag), 'abgerechnet'], [eur(s.bezahlt), 'davon bezahlt']].map(([w, t]) => (
               <div key={String(t)} className="portal-wk__kpi"><b>{w}</b><span>{t}</span></div>
             ))}
           </div>
@@ -196,7 +197,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
                     <td className="c">{p.spieltage}</td><td className="c">{p.einzel}</td><td className="c">{p.doppel}</td>
                     <td className="c">{p.abgerechnet || '–'}</td>
                     <td className="c">{p.offen ? <span className="portal-wk__st portal-wk__st--of">{p.offen}</span> : '–'}</td>
-                    <td className="c">{p.ausgelassen ? <span className="portal-wk__st portal-wk__st--au">{p.ausgelassen}</span> : '–'}{p.unklar ? <span className="portal-wk__st portal-wk__st--un" title="nicht zugeordnet: Spieltag abgerechnet, Rechnung des Spielers nicht gefunden"> {p.unklar} ?</span> : null}</td>
+                    <td className="c">{p.ausgelassen ? <span className="portal-wk__st portal-wk__st--au">{p.ausgelassen}</span> : '–'}{p.unklar ? <span className="portal-wk__st portal-wk__st--un" title="keine Rechnung gefunden: Spieltag abgerechnet, aber für den Spieler keine Rechnung (auch nicht auf Konto 8009)"> {p.unklar} ?</span> : null}</td>
                     <td className="r">{eur(p.betrag)}</td><td className="r">{eur(p.bezahlt)}</td>
                     <td className="portal-wk__rg">{p.rechnungen.map((e, i) => <span key={e.rgnr}>{i > 0 && ', '}<a className="portal-wk__link" onClick={() => rechnung(e)}>{e.rgnr}</a></span>)}
                       {p.zahler.length > 0 && ` (an ${p.zahler.join(', ')})`}</td>
@@ -233,7 +234,8 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
                         <td>{anText(e)}</td>
                         <td><span className={`portal-wk__st portal-wk__st--${standKlasse(e)}`}>{standText(e)}</span>
                           {e.grund && <span className="portal-muted portal-small"> {e.grund}</span>}
-                          {e.quelle === 'TEXT' && <span className="portal-muted portal-small" title="Abrechnung vor dieser Auswertung: über den Positionstext des Spielberichts zugeordnet"> (über Text zugeordnet)</span>}</td>
+                          {e.quelle === 'TEXT' && <span className="portal-muted portal-small" title="Abrechnung vor dieser Auswertung: über den Positionstext des Spielberichts zugeordnet"> (über Text zugeordnet)</span>}
+                          {e.quelle === 'KONTO' && <span className="portal-muted portal-small" title="Rechnungsposition der Person auf dem Erlöskonto 8009 im Zeitraum der Runde – der Spieltag selbst ist nicht gespeichert"> (über Konto 8009 zugeordnet)</span>}</td>
                         <td>{dat(e.bezahlt)}</td>
                       </tr>
                     )),

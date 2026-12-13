@@ -8,7 +8,7 @@ export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 
 export interface DruckSumme { spieler: number; spieltage: number; einzel: number; doppel: number; abgerechnet: number; offen: number; ausgelassen: number; unklar: number; betrag: number; bezahlt: number }
 
-export function druckSeite(d: { titel: string; stand: string; filterText: string; z1: string; z2: string; summe: DruckSumme; textHinweis: boolean; ohneBericht: string[] }): string {
+export function druckSeite(d: { titel: string; stand: string; filterText: string; z1: string; z2: string; summe: DruckSumme; textHinweis: boolean; kontoHinweis: boolean; ohneBericht: string[] }): string {
   const s = d.summe;
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${esc(d.titel)}</title><style>
 @page{size:A4 landscape;margin:12mm}body{font-family:Arial,Helvetica,sans-serif;font-size:10.5px;color:#000}
@@ -24,6 +24,6 @@ th{border-bottom:2px solid #000}.r{text-align:right}.c{text-align:center}.grp td
 <h2>2 · Je Spieltag</h2>
 <table><thead><tr><th>Spieler</th><th>Mitglied</th><th>Einsätze</th><th class="r">Betrag</th><th>Rechnung</th><th>Rechnung an</th><th>Status</th><th>bezahlt am</th></tr></thead><tbody>${d.z2}</tbody></table>
 ${d.ohneBericht.length ? `<h2>3 · Gespielte Spieltage ohne Spielbericht (Einsätze nicht bekannt)</h2><div>${d.ohneBericht.map(esc).join('<br>')}</div>` : ''}
-<div class="fuss">E = Einzel, D = Doppel.${s.unklar ? ' „?“ bzw. nicht zugeordnet: Spieltag abgerechnet, bevor je Spieler die Rechnung gespeichert wurde; keine Rechnung mit dem Text des Spielberichts gefunden – kann trotzdem bezahlt sein.' : ''}${d.textHinweis ? ' * über den Positionstext zugeordnet (Abrechnung vor dieser Auswertung).' : ''} Portal ${esc(document.title.split('·').pop()?.trim() || '')}</div>
+<div class="fuss">E = Einzel, D = Doppel.${s.unklar ? ' „?“ = keine Rechnung gefunden (Spieltag abgerechnet, für den Spieler keine Rechnung, auch nicht auf Konto 8009).' : ''}${d.kontoHinweis ? ' ** über Konto 8009 und den Namen zugeordnet.' : ''}${d.textHinweis ? ' * über den Positionstext zugeordnet (Abrechnung vor dieser Auswertung).' : ''} Portal ${esc(document.title.split('·').pop()?.trim() || '')}</div>
 <script>window.onload=function(){window.print()}</script></body></html>`;
 }

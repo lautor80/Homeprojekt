@@ -311,7 +311,7 @@ test('Hallenabrechnung: Import, Zuordnung, Rechnung, Druck, Versand', async () =
   assert.match(r.body.text, /nach Paperless gedruckt \(Dokument 100\)/);
   assert.equal(r.body.link, `http://127.0.0.1:${port}/share/slug100`);
   assert.deepEqual(mock.docs.get(100)!.meta, {
-    title: `Hallenrechnung ${rg}`, correspondent: 7, document_type: 1, storage_path: 2, created: new Date().toLocaleDateString('sv-SE'),
+    title: `Hallenrechnung ${rg}`, correspondent: 7, document_type: 1, storage_path: 2, created: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }),
     custom_fields: [{ field: 3, value: 'EUR85.00' }, { field: 4, value: rg }],
   });
   [k] = await sql`select status, doknr, gedruckt from tco.rgkopf where rgnr_txt = ${rg}`;
@@ -427,9 +427,10 @@ test('Hallenabrechnung: Import, Zuordnung, Rechnung, Druck, Versand', async () =
 
   // ---- abgerechnet wird erst nach dem Spieltermin: eine Buchung von heute, die noch nicht gespielt ist, wird weder
   //      vorgeschlagen noch zugeordnet – auch nicht über die automatische Zuordnung (früher: „bis heute“)
-  const jetztLokal = new Date();
-  if (jetztLokal.getHours() < 23 || jetztLokal.getMinutes() < 55) {
-    const heuteIso = `${jetztLokal.getFullYear()}-${String(jetztLokal.getMonth() + 1).padStart(2, '0')}-${String(jetztLokal.getDate()).padStart(2, '0')}`;
+  // Uhrzeit des Vereins (Europe/Berlin) wie im Server – sonst schlägt der Test fehl, wenn er unter UTC kurz vor Mitternacht läuft
+  const berlin = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' });
+  if (Number(berlin.slice(11, 13)) < 23) {
+    const heuteIso = berlin.slice(0, 10);
     await sql`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, assigned) values ('0000007300', ${heuteIso}, '23:00', '23:59', 'HEUTE SPIELER', '1', '')`;
     r = await call('GET', `${H}/auto`);
     const hb = r.body.find((x: any) => x.kunde === 'HEUTE SPIELER').buchungen.find((b: any) => b.bid === '0000007300');
@@ -762,8 +763,24 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
   assert.deepEqual(['stand', 'grund'].map((k) => st('2026-11-21', 'Gast Spieler')[k]), ['AUSGELASSEN', 'zahlt Heimatverein']);
   // 14.11. ohne Verknüpfung: über den Positionstext; nicht übernommene Spieler gelten als ausgelassen
   assert.deepEqual(['stand', 'betrag', 'quelle'].map((k) => st('2026-11-14', 'Anton Eins')[k]), ['ABGERECHNET', 6, 'TEXT']);
-  assert.equal(st('2026-11-14', 'Paul Fünf').stand, 'UNKLAR', 'alte Abrechnung ohne Verknüpfung: nicht zugeordnet statt ausgelassen');
+  assert.equal(st('2026-11-14', 'Paul Fünf').stand, 'UNKLAR', 'alte Abrechnung ohne Verknüpfung: keine Rechnung gefunden statt ausgelassen');
   assert.equal(r.body.summe.unklar, 3);
+  // Rechnung mit anderem Text auf Konto 8009: über Konto und Namen zugeordnet (Paul am 14.11., Dieter als „für …“ beim Hauptzahler Paul);
+  // eine Position auf einem anderen Konto und eine vor der Runde zählen nicht
+  await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, adrnr, status, angelegt_am, betrag, bezahlt) values ('2026_901', 2026, 901, 'PAUL FÜNF', '0000000725', '4', '2026-11-20', 21, '2026-11-25')`;
+  await sql`insert into tco.rgpos (rgnr_txt, rgpos, datum, dauer, prod_key, preis, description, erloeskonto) values
+    ('2026_901', 1, '2026-11-20', '1', '093', 7, 'Teilnahme Winterhallenrunde', '8009'),
+    ('2026_901', 2, '2026-11-20', '1', '093', 8, 'für Dieter Vier – Winterhallenrunde 28.11.', '8009'),
+    ('2026_901', 3, '2026-11-20', '1', '093', 6, 'Bälle', '8003'),
+    ('2026_901', 4, '2026-09-01', '1', '093', 5, 'Sommer', '8009')`;
+  r = await call('GET', `${H}/winterkontrolle`);
+  assert.deepEqual(['stand', 'rgnr', 'betrag', 'quelle', 'rgStatus', 'bezahlt'].map((k) => st('2026-11-14', 'Paul Fünf')[k]), ['ABGERECHNET', '2026_901', 7, 'KONTO', '4', '2026-11-25']);
+  assert.deepEqual(['stand', 'rgnr', 'betrag', 'hauptzahler', 'an'].map((k) => st('2026-11-28', 'Dieter Vier')[k]), ['ABGERECHNET', '2026_901', 8, true, 'Paul Fünf'], 'Datum im Text bestimmt den Spieltag');
+  assert.equal(st('2026-11-14', 'Dieter Vier').stand, 'UNKLAR', 'jede Position zählt nur einmal');
+  assert.equal(r.body.summe.unklar, 2);
+  await sql`delete from tco.rgpos where rgnr_txt = '2026_901'`;
+  await sql`delete from tco.rgkopf where rgnr_txt = '2026_901'`;
+  r = await call('GET', `${H}/winterkontrolle`);
   assert.equal(r.body.summe.ausgelassen, 1, 'ausgelassen nur, wenn bewusst gewählt');
   // 28.11. (Auswärtsspiel, noch nicht abgerechnet): offen
   assert.equal(st('2026-11-28', 'Dieter Vier').stand, 'OFFEN');
