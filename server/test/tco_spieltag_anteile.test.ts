@@ -4,7 +4,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anteileVerteilen, eigeneSeiten, einsaetzeZaehlen, istEigeneMannschaft, istWinterhallenrunde, konkurrenzAusLiga } from '../../modules/tco/server/halle/spieltag-anteile.js';
+import { leererBericht } from '../../modules/tco/server/sport/spielbericht-logik.js';
+import { anteileVerteilen, eigeneSeiten, einsaetzeZaehlen, gegnerSchluessel, istEigeneMannschaft, istJugend, istWinterhallenrunde, konkurrenzAusLiga } from '../../modules/tco/server/halle/spieltag-anteile.js';
 import type { SbDaten } from '../../modules/tco/server/sport/spielbericht-logik.js';
 
 test('Winterhallenrunde: 1. Oktober bis 30. April', () => {
@@ -61,4 +62,23 @@ test('Mannschaft aus der Liga: Konkurrenz vor Spielklasse bzw. Runde', () => {
   assert.equal(konkurrenzAusLiga('Herren 50 KL 3'), 'Herren 50');
   assert.equal(konkurrenzAusLiga('Herren Winter'), 'Herren');
   assert.equal(konkurrenzAusLiga('Mixed'), 'Mixed', 'ohne Spielklasse die ganze Liga');
+});
+
+test('Hallenabrechnung: Jugendmannschaften werden nie abgerechnet', () => {
+  for (const l of ['Ju U15 Bezirksliga', 'Junioren U18 Verbandsliga', 'Juniorinnen U12', 'Mäd U14 BL', 'Midcourt U10 Bezirksliga', 'U12 Mixed Kleinfeld', 'Knaben Bezirksliga']) assert.ok(istJugend(l), l);
+  for (const l of ['Herren 40 Verbandsliga VL 2', 'Damen Landesliga LL', 'Mixed Aktive LL', 'Herren VL', 'Herren 30 SL', 'H50 BL']) assert.ok(!istJugend(l), l);
+});
+
+test('Hallenabrechnung: Spieler aus der Meldeliste des Gegners zählen nie', () => {
+  const sp = (name: string, id: string | null) => ({ rang: 1, name, id_nr: id, mannschaft: 1 });
+  const d = leererBericht('4er');
+  d.einzel[0].a = [sp('Fritz Gegner', 'G1')]; d.einzel[0].b = [sp('Otto Unser', 'U1')];
+  // versehentlich auf unserer Seite (Gast): ein Gegner
+  d.einzel[1].a = [sp('Karl Gegner', 'G2')]; d.einzel[1].b = [sp('Fritz Gegner', 'G1')];
+  d.einzel[2].b = [sp('Paul Unser', null)];
+  const gegner = gegnerSchluessel([{ id_nr: 'G1', vorname: 'Fritz', nachname: 'Gegner' }, { id_nr: 'G2', vorname: 'Karl', nachname: 'Gegner' }, { id_nr: 'U1', vorname: 'Otto', nachname: 'Unser' }],
+    [{ id_nr: 'U1', vorname: 'Otto', nachname: 'Unser' }]);
+  assert.ok(!gegner.has('id:U1'), 'steht auch in unserer Liste (Spielgemeinschaft)');
+  assert.deepEqual(einsaetzeZaehlen(d, ['b'], 'beide', gegner).map((e) => e.name), ['Otto Unser', 'Paul Unser']);
+  assert.deepEqual(einsaetzeZaehlen(d, ['b']).map((e) => e.name), ['Otto Unser', 'Fritz Gegner', 'Paul Unser'], 'ohne Liste wie bisher');
 });

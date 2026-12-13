@@ -180,7 +180,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   });
   /** Spieler des Spieltags übernehmen (ersetzt zuvor übernommene) und Kosten anteilig der Einsätze aufteilen */
   const spieltagLaden = () => lauf('spieltag', async () => {
-    const r = await api.post<{ titel: string; datum: string; positionstext: string; treffer: (Treffer & { gewicht: number })[] }>(`${H}/sammel/spieltag`, { id: spieltagId });
+    const r = await api.post<{ ausgelassen?: string[]; titel: string; datum: string; positionstext: string; treffer: (Treffer & { gewicht: number })[] }>(`${H}/sammel/spieltag`, { id: spieltagId });
     setSbSpieltag(Number(spieltagId));
     setZeilen((alt) => {
       const rest = alt.filter((z) => z.quelle !== 'SB');
@@ -192,7 +192,8 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
     // Winterhallenrunde: Text des Spielberichts als Positionstext übernehmen
     setPos((p) => ({ ...p, beschreibung: r.positionstext }));
     const n = r.treffer.reduce((x, t) => x + t.gewicht, 0);
-    setSbText(`${r.titel} am ${datumKurz(r.datum)}: ${r.treffer.length} Spieler, ${n} Einsätze (Einzel und Doppel) – Kosten werden anteilig verteilt.`);
+    const weg = r.ausgelassen?.length ? ` Nicht übernommen (Meldeliste des Gegners): ${r.ausgelassen.join(', ')}.` : '';
+    setSbText(`${r.titel} am ${datumKurz(r.datum)}: ${r.treffer.length} Spieler, ${n} Einsätze (Einzel und Doppel) – Kosten werden anteilig verteilt.${weg}`);
   });
   const setze = (id: string, x: Partial<Zeile>) => setZeilen((l) => l.map((z) => (z.id === id ? { ...z, ...x } : z)));
 

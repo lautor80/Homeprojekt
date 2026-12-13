@@ -17,7 +17,7 @@ const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { auswaertsImportieren, jetztLaden } = await import('../../modules/tco/server/sport/nuliga-bericht-abruf.js');
-const { berichtLesen, berichtSpeichern, spieltageLesen } = await import('../../modules/tco/server/sport/spielbericht.js');
+const { berichtLesen, berichtSpeichern, istAuswaerts, spieltageLesen } = await import('../../modules/tco/server/sport/spielbericht.js');
 const { leererBericht } = await import('../../modules/tco/server/sport/spielbericht-logik.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -49,13 +49,14 @@ const begegnung = (nr: string, datum: string, heim: string, gast: string, meetin
 const STAND = {
   spiele: [
     begegnung('11', '2026-12-05', 'TC Fernstadt 1', 'TC Oberthal 1', '5001'),   // auswärts, mit Bericht
-    begegnung('12', '2026-12-06', 'TC Oberthal 1', 'TC Fernstadt 1', '5002'),   // Heimspiel – nie
+    begegnung('12', '2026-12-06', 'TC Oberthal 1', 'TC Fernstadt 1', '5002'),   // Heimspiel, im Portal erfasst – nie
     begegnung('13', '2026-12-19', 'TC Weitweg 1', 'TC Oberthal 1'),             // auswärts, noch ohne Ergebnis
   ],
 };
 const HEUTE = '2026-12-13';
 const imTx = <T>(fn: (tx: never) => Promise<T>) => sql.begin((tx) => fn(tx as never)) as Promise<T>;
 const ids: Record<string, number> = {};
+const erfasstNeu = () => { const d = leererBericht('4er'); d.einzel[0].saetze[0] = [6, 2]; return d; };
 
 before(async () => {
   await sql.unsafe(`drop schema if exists tco cascade; drop schema if exists transport cascade; drop schema if exists beispiel cascade; drop schema if exists core cascade;
@@ -68,6 +69,10 @@ before(async () => {
                           values ('Winter 2026/27', ${x.b.datum}, ${x.b.nr}, 'Herren 50 Bezirksliga', ${x.b.heim}, ${x.b.gast}, '4er') returning id`;
     ids[x.b.nr] = r.id as number;
   }
+  // Heimspiel ist im Portal erfasst
+  const erfasst = leererBericht('4er');
+  erfasst.einzel[0].saetze[0] = [6, 1];
+  await sql`insert into tco.sb_berichte (spieltag_id, daten) values (${ids['12']}, ${sql.json(erfasst as never)})`;
   // Meldeliste des eigenen Vereins (Gast) – die des Gastgebers fehlt
   const [l] = await sql`insert into tco.sb_meldelisten (saison, verein, konkurrenz) values ('Winter 2026/27', 'TC Oberthal', 'Herren 50') returning id`;
   for (const [rang, v] of [[1, 'Bernd'], [2, 'Dieter'], [3, 'Frank'], [4, 'Hans']] as const) {
@@ -89,7 +94,7 @@ test('Auswärtsspiel: Bericht aus nuLiga übernommen, Heimspiel und Spiel ohne E
   assert.equal(b.daten.einzel[0].b[0]?.id_nr, '99001', 'eigene Spieler aus der Meldeliste (für die Hallenabrechnung)');
   assert.equal(b.daten.einzel[0].a[0]?.name, 'Anton Fern', 'Gastgeber ohne Meldeliste: Name aus nuLiga');
   assert.match(b.nuliga?.hinweis ?? '', /keine Meldeliste/);
-  assert.equal((await berichtLesen(sql as never, ids['12'])).gespeichert, false, 'Heimspiel unberührt');
+  assert.equal((await berichtLesen(sql as never, ids['12'])).quelle, 'portal', 'im Portal erfasstes Heimspiel unberührt');
   assert.equal((await berichtLesen(sql as never, ids['12'])).auswaerts, false);
   const liste = await spieltageLesen(sql as never);
   const z = liste.zeilen.find((x) => x.id === ids['11'])!;
@@ -118,8 +123,8 @@ test('Auswärtsspiel: im Portal nicht erfassbar, verrechnet bleibt unverändert'
   await assert.rejects(sql.begin((tx) => berichtSpeichern(tx as never, ids['13'], leererBericht('4er'))), /Auswärtsspiele werden im Portal nicht erfasst/);
   await assert.rejects(sql.begin((tx) => berichtSpeichern(tx as never, ids['11'], leererBericht('4er'))), /nicht erfasst|übertragen/);
   // Heimspiel lässt sich weiter erfassen
-  assert.equal(await sql.begin((tx) => berichtSpeichern(tx as never, ids['12'], leererBericht('4er'))), 'Spielbericht angelegt.');
-  await assert.rejects(jetztLaden(sql as never, ids['12'], ['223'], 'Test', imTx, lade), /Nur Auswärtsspiele/);
+  assert.match(await sql.begin((tx) => berichtSpeichern(tx as never, ids['12'], erfasstNeu())), /gesichert/);
+  await assert.rejects(jetztLaden(sql as never, ids['12'], ['223'], 'Test', imTx, lade), /Heimspiel ist im Portal schon etwas erfasst/);
   await sql`update tco.sb_spieltage set verrechnet_am = now() where id = ${ids['11']}`;
   seite = bericht('6:0');
   const e = await auswaertsImportieren(sql as never, STAND, HEUTE, imTx, () => {}, { stammName: 'TC Oberthal', lade, wartenMs: 0 });
@@ -140,4 +145,23 @@ test('Auswärtsspiel: im Portal eingereichter Bericht wird nicht überschrieben,
   e = await auswaertsImportieren(sql as never, st, HEUTE, imTx, () => {}, { stammName: 'TC Oberthal', lade, wartenMs: 0 });
   assert.equal(e.geaendert, 1);
   assert.equal((await berichtLesen(sql as never, ids['13'])).quelle, 'nuliga');
+});
+
+test('Heimspiel ohne Erfassung im Portal (z. B. SG-Partner hat in nuLiga erfasst) wird übernommen', async () => {
+  const [h] = await sql`insert into tco.sb_spieltage (saison, datum, nr, liga, heim, gast, format)
+                        values ('Winter 2026/27', '2026-11-28', '14', 'Herren 50 Bezirksliga', 'SG Altenk./Oberthal 1', 'TC Bous 1', '4er') returning id`;
+  seite = bericht().replace('TC Fernstadt 1 : TC Oberthal 1 - 9:5, Termin: Sa. 05.12.2026', 'SG Altenk./Oberthal 1 : TC Bous 1 - 9:5, Termin: Sa. 28.11.2026');
+  const st = { spiele: [begegnung('14', '2026-11-28', 'SG Altenk./Oberthal 1', 'TC Bous 1', '5004')] };
+  const e = await auswaertsImportieren(sql as never, st, HEUTE, imTx, () => {}, { stammName: 'TC Oberthal', lade, wartenMs: 0 });
+  assert.equal(e.neu, 1);
+  const b = await berichtLesen(sql as never, h.id);
+  assert.equal(b.auswaerts, false);
+  assert.equal(b.quelle, 'nuliga');
+  assert.equal(b.status, 'uebertragen');
+});
+
+test('Auswärtsspiel auch als Spielgemeinschaft erkannt', () => {
+  assert.equal(istAuswaerts({ heim: 'TZ DJK Sulzbachtal 1', gast: 'SG Altenk./Oberthal 2' }, 'TC Oberthal'), true);
+  assert.equal(istAuswaerts({ heim: 'SG Altenk./Oberthal 2', gast: 'TC Morscholz 1' }, 'TC Oberthal'), false);
+  assert.equal(istAuswaerts({ heim: 'TC Oberthal 1', gast: 'TC Oberthal 2' }, 'TC Oberthal'), false, 'Vereinsduell');
 });

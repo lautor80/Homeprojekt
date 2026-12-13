@@ -504,7 +504,7 @@ export async function nuligaLauf(
       const [v] = await db`select name from tco.verein where id = 1`;
       const ab = new Date(`${heute}T12:00:00Z`); ab.setUTCDate(ab.getUTCDate() - 14);
       const e = await auswaertsImportieren(db, stand, heute, imTx, log, { stammName: (v?.name as string | null) ?? null, abDatum: ab.toISOString().slice(0, 10) });
-      if (e.neu || e.geaendert) auswaerts = `; Spielberichte Auswärtsspiele: ${e.neu} neu, ${e.geaendert} aktualisiert`;
+      if (e.neu || e.geaendert) auswaerts = `; Spielberichte aus nuLiga: ${e.neu} neu, ${e.geaendert} aktualisiert`;
     } catch (e) {
       log(`Spielberichte der Auswärtsspiele aus nuLiga fehlgeschlagen – ${(e as Error).message}`, 'warnung');
     }
