@@ -53,6 +53,7 @@ const Hallenschluessel = nachSeite(() => import('./schluessel/Hallenschluessel')
 const SchluesselKapitel = nachSeite(() => import('./schluessel/Hallenschluessel'), 'SchluesselKapitel');
 const SchluesselQuittung = nachSeite(() => import('./schluessel/SchluesselQuittung'), 'SchluesselQuittung');
 const AufgabeLink = nachSeite(() => import('./vorstand/AufgabeLink'), 'AufgabeLink');
+const Notfall = nachSeite(() => import('./handbuch/Notfall'), 'Notfall');
 const MahnKapitel = nachSeite(() => import('./mahnung/Mahnwesen'), 'MahnKapitel');
 const Mahnwesen = nachSeite(() => import('./mahnung/Mahnwesen'), 'Mahnwesen');
 const Datenauskunft = nachSeite(() => import('./datenauskunft/Datenauskunft'), 'Datenauskunft');
@@ -69,6 +70,7 @@ const Jugendtraining = nachSeite(() => import('./jt/Jugendtraining'), 'Jugendtra
 const MeinVerzehr = nachSeite(() => import('./verzehr/MeinVerzehr'), 'MeinVerzehr');
 const Theke = nachSeite(() => import('./verzehr/Theke'), 'Theke');
 const Kalender = nachSeite(() => import('./kalender/Kalender'), 'Kalender');
+const Handbuch = nachSeite(() => import('./handbuch/Handbuch'), 'Handbuch');
 const Checklisten = nachSeite(() => import('./checklisten/Checklisten'), 'Checklisten');
 const Trainingsplan = nachSeite(() => import('./trainingsplan/Trainingsplan'), 'Trainingsplan');
 const TrainingsplanAnsicht = nachSeite(() => import('./trainingsplan/Trainingsplan'), 'TrainingsplanAnsicht');
@@ -237,6 +239,8 @@ const mod: WebModule = {
         // eigene Übersichten aus Bausteinen des Katalogs (BI B1) – Rechte je Baustein
         { text: 'Cockpits', icon: 'kpi-managing-my-area', path: '/tco/cockpits', permission: 'tco.cockpit:display' },
         { text: 'Vereinskalender', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
+        // Organisation, Abläufe und Notfallplan (Issue 715) – öffentliche Kapitel zusätzlich ohne Anmeldung unter /notfall
+        { text: 'Vereinshandbuch', icon: 'notes', path: '/tco/handbuch', permission: 'tco.handbuch:display' },
         // externer Onlineshop des Vereins: Menüpunkt und Kachel öffnen ihn in einem neuen Tab
         { text: 'Fanshop', icon: 'retail-store', path: '/tco/fanshop', extern: 'https://tc-oberthal.fan12.de/', permission: 'tco.fanshop:display' },
         // Vorstand: eigener Ordner – Sitzungen und die Prozesslandschaft als U-Bahnplan, darunter (mit Trennlinie abgesetzt)
@@ -395,6 +399,7 @@ const mod: WebModule = {
     { path: '/tco/mein-trainingsplan', component: TrainingsplanAnsicht, permission: 'tco.trainingsplan:display' },
     { path: '/tco/clubhaus', component: Clubhaus, permission: 'tco.clubhaus:display' },
     { path: '/tco/kalender', component: Kalender, permission: 'tco.kalender:anmelden|tco.kalender:edit' },
+    { path: '/tco/handbuch', component: Handbuch, permission: 'tco.handbuch:display' },
     { path: '/tco/checklisten', component: Checklisten, permission: 'tco.checklisten:display' },
     { path: '/tco/vorstand', component: Vorstand, permission: 'tco.vorstand:display' },
     { path: '/tco/vorstand/:id', component: Sitzung, permission: 'tco.vorstand:display' },
@@ -479,6 +484,8 @@ const mod: WebModule = {
     // Rückkehr von der Bezahlseite (SumUp, PayPal) – auch ohne gültige Sitzung
     { pfad: '/zahlung-ergebnis', component: ZahlungErgebnis },
     { pfad: '/aufgabe', component: AufgabeLink },
+    // Ziel des QR-Codes am Notfall-Aushang (Vereinshandbuch)
+    { pfad: '/notfall', component: Notfall },
     { pfad: '/turnier', component: TurnierAnmeldung },
     { pfad: '/turnier-live', component: TurnierLive },
     { pfad: '/turnier-mein', component: TurnierMein },
@@ -514,6 +521,7 @@ const mod: WebModule = {
     { text: 'Platzverwaltung', subtitle: 'Plätze, Buchungsregeln, Belegung, Abos', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },
     { text: 'Clubhausabrechnung', subtitle: 'Getränkerechnungen, Forderungsliste, Absatz', icon: 'meal', path: '/tco/clubhaus', permission: 'tco.clubhaus:display', kpi: kpiClubhaus },
     { text: 'Vereinskalender', subtitle: 'Veranstaltungen, Mannschaften, An- und Abmeldung', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
+    { text: 'Vereinshandbuch', subtitle: 'Zuständigkeiten, Abläufe und Notfallplan – mit Aushang und QR-Code', icon: 'notes', path: '/tco/handbuch', permission: 'tco.handbuch:display' },
     { text: 'Checklisten', subtitle: 'Veranstaltungen vorbereiten: Schritte, Verantwortliche, Termine', icon: 'activities', path: '/tco/checklisten', permission: 'tco.checklisten:display' },
     { text: 'Auswertungen', subtitle: 'Kennzahlen, Tabellen und Diagramme in einem Designer zusammenklicken – für Präsentationen und Folien', icon: 'line-chart-dual-axis', path: '/tco/auswertungen', permission: 'tco.werte:display|tco.baukasten:display' },
     { text: 'Vorstandssitzungen', subtitle: 'Protokolle, Beschlüsse und Aufgaben des Vorstands', icon: 'meeting-room', path: '/tco/vorstand', permission: 'tco.vorstand:display' },
