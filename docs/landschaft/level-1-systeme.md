@@ -241,7 +241,7 @@ flowchart LR
 | forecast | 1 |
 | gruppen | 13 |
 | gutschein | 14 |
-| halle | 57 |
+| halle | 58 |
 | handbuch | 10 |
 | haushalt | 28 |
 | homepage | 12 |

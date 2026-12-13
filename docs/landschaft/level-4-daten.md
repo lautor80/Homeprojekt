@@ -105,6 +105,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.sb_meldelisten` |  |  | ● |  |  |  | ● |  |  |  |  |  |  | ● |
 | `tco.sb_meldespieler` |  |  | ● |  |  |  | ● |  |  |  |  |  |  | ● |
 | `tco.sb_spieltage` |  |  | ● |  |  |  | ● |  |  |  |  |  |  | ● |
+| `tco.sb_verrechnung` |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |
 | `tco.schluessel` | ● |  | ● |  |  |  |  | ● | ● | ● | ● |  | ● | ● |
 | `tco.schluessel_cfg` |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |
 | `tco.schluessel_verlauf` |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |
