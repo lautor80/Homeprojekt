@@ -36,4 +36,4 @@ PDF speicherbar. **Excel** lädt beide Teile als CSV (Semikolon, für Excel).
 Datenauskunft: `sb_verrechnung` (abgerechnete Person) und `sb_verrechnung_zahler` (Hauptzahler) im Register.
 
 Technik: `modules/tco/server/halle/winterkontrolle.ts` (`winterKontrolle`), Route `GET /halle/winterkontrolle?saison=`,
-Oberfläche `modules/tco/web/WinterKontrolle.tsx`. Test in `server/test/tco_halle.test.ts` („Kontrolle Winterhallenrunde“).
+Oberfläche `modules/tco/web/WinterKontrolle.tsx`, Druckseite `modules/tco/web/winterKontrolleDruck.ts`. Test in `server/test/tco_halle.test.ts` („Kontrolle Winterhallenrunde“).

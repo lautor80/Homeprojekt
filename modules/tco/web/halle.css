@@ -177,10 +177,9 @@
 .portal-wk__kpi b { display: block; font-size: 1.25rem; }
 .portal-wk__kpi span { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); }
 .portal-wk__titel { margin: 0.5rem 0 0; font-size: var(--sapFontHeader5Size, 1rem); }
-.portal-wk__scroll { overflow-x: auto; }
 .portal-wk__tab { border-collapse: collapse; width: 100%; font-size: var(--sapFontSize); }
 .portal-wk__tab th, .portal-wk__tab td { border-bottom: 1px solid var(--sapList_BorderColor); padding: 0.375rem 0.5rem; text-align: left; vertical-align: top; white-space: nowrap; }
-.portal-wk__tab th { background: var(--sapList_HeaderBackground); color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); position: sticky; top: 0; }
+.portal-wk__tab th { background: var(--sapList_HeaderBackground); color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); }
 .portal-wk__tab .r { text-align: right; }
 .portal-wk__tab .c { text-align: center; }
 .portal-wk__grp td { background: var(--sapList_HeaderBackground); font-weight: bold; }

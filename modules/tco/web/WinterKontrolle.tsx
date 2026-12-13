@@ -7,6 +7,7 @@ import { api, qs } from '@core/api';
 import { csvHerunterladen } from '@core/csv';
 import { DIALOG_BREITE } from '@core/geraet';
 import { H, RG_STATUS, eur } from './util';
+import { druckSeite, esc } from './winterKontrolleDruck';
 
 /**
  * Kontrolle Winterhallenrunde (docs/tco/winterhallenrunde-kontrolle.md): erst alle Einsätze je Spieler, darunter jeder
@@ -41,7 +42,6 @@ function spieltagStand(s: Spieltag): { text: string; k: string; summe: number } 
   if (abg.length && abg.every((e) => e.rgStatus === '4')) return { text: 'abgerechnet und bezahlt', k: 'ok', summe };
   return { text: abg.length ? 'abgerechnet, nicht alles bezahlt' : 'nicht abgerechnet', k: abg.length ? 'be' : 'au', summe };
 }
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 
 export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: boolean; onClose: () => void; onAbrechnen?: () => void }) {
   const navigate = useNavigate();
@@ -109,21 +109,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
       return `<tr class="grp"><td colspan="8">${dat(t.datum)} · ${esc(t.mannschaft)} · ${esc(t.heim)} – ${esc(t.gast)} · ${esc(st.text)}${st.summe ? ` ${eur(st.summe)}` : ''}</td></tr>`
         + t.einsaetze.map((e) => `<tr><td>${esc(e.name)}</td><td>${sicht.mitglied.get(e.key) ? 'ja' : 'nein'}</td><td>${einsatzText(e, true)}</td><td class="r">${e.betrag !== null ? eur(e.betrag) : ''}</td><td>${esc(e.rgnr ?? '')}</td><td>${esc(anText(e))}</td><td>${e.stand === 'OFFEN' ? '<b>offen</b>' : esc(standText(e))}${e.grund ? ` – ${esc(e.grund)}` : ''}${e.quelle === 'TEXT' ? ' *' : ''}</td><td>${dat(e.bezahlt)}</td></tr>`).join('');
     }).join('');
-    const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${esc(titel)}</title><style>
-@page{size:A4 landscape;margin:12mm}body{font-family:Arial,Helvetica,sans-serif;font-size:10.5px;color:#000}
-h1{font-size:15px;margin:0}.sub{margin:2px 0 8px;color:#333}h2{font-size:12px;margin:14px 0 4px}
-table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #bbb;padding:3px 5px;text-align:left;vertical-align:top}
-th{border-bottom:2px solid #000}.r{text-align:right}.c{text-align:center}.grp td{background:#eee;font-weight:bold;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.sum td{font-weight:bold;border-top:2px solid #000;border-bottom:0}tr{page-break-inside:avoid}thead{display:table-header-group}.fuss{margin-top:8px;color:#444}
-</style></head><body>
-<h1>${esc(titel)}</h1><div class="sub">Stand ${dat(new Date().toLocaleDateString('sv-SE'))} · ${esc(filterText)} · alle eingesetzten Spieler, auch Nichtmitglieder</div>
-<h2>1 · Alle Einsätze je Spieler</h2>
-<table><thead><tr><th>Spieler</th><th>Mitglied</th><th>Mannschaft</th><th class="c">Spieltage</th><th class="c">Einzel</th><th class="c">Doppel</th><th class="c">abger.</th><th class="c">offen</th><th class="c">ausgel.</th><th class="r">Betrag</th><th class="r">bezahlt</th><th>Rechnungen</th></tr></thead>
-<tbody>${z1}<tr class="sum"><td colspan="3">Gesamt · ${s.spieler} Spieler</td><td class="c">${s.spieltage}</td><td class="c">${s.einzel}</td><td class="c">${s.doppel}</td><td class="c">${s.abgerechnet}</td><td class="c">${s.offen}</td><td class="c">${s.ausgelassen}</td><td class="r">${eur(s.betrag)}</td><td class="r">${eur(s.bezahlt)}</td><td></td></tr></tbody></table>
-<h2>2 · Je Spieltag</h2>
-<table><thead><tr><th>Spieler</th><th>Mitglied</th><th>Einsätze</th><th class="r">Betrag</th><th>Rechnung</th><th>Rechnung an</th><th>Status</th><th>bezahlt am</th></tr></thead><tbody>${z2}</tbody></table>
-<div class="fuss">E = Einzel, D = Doppel.${sicht.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'TEXT')) ? ' * über den Positionstext zugeordnet (Abrechnung vor dieser Auswertung).' : ''} Portal ${esc(document.title.split('·').pop()?.trim() || '')}</div>
-<script>window.onload=function(){window.print()}</script></body></html>`;
+    const html = druckSeite({ titel, stand: dat(new Date().toLocaleDateString('sv-SE')), filterText, z1, z2, summe: s, textHinweis: sicht.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'TEXT')) });
     const w = window.open('', '_blank');
     if (!w) { setError('Das Druckfenster wurde vom Browser blockiert – bitte Pop-ups für das Portal erlauben.'); return; }
     w.document.write(html);
@@ -177,7 +163,7 @@ th{border-bottom:2px solid #000}.r{text-align:right}.c{text-align:center}.grp td
           </div>
 
           <h3 className="portal-wk__titel">1 · Alle Einsätze je Spieler</h3>
-          <div className="portal-wk__scroll">
+          <div className="portal-tabrahmen">
             <table className="portal-wk__tab">
               <thead><tr><th>Spieler</th><th>Mannschaft</th><th className="c">Spieltage</th><th className="c">Einzel</th><th className="c">Doppel</th><th className="c">abgerechnet</th><th className="c">offen</th><th className="c">ausgelassen</th><th className="r">Betrag</th><th className="r">bezahlt</th><th>Rechnungen</th></tr></thead>
               <tbody>
@@ -201,7 +187,7 @@ th{border-bottom:2px solid #000}.r{text-align:right}.c{text-align:center}.grp td
           </div>
 
           <h3 className="portal-wk__titel">2 · Je Spieltag mit Status</h3>
-          <div className="portal-wk__scroll">
+          <div className="portal-tabrahmen">
             <table className="portal-wk__tab">
               <thead><tr><th>Spieler</th><th>Einsätze</th><th className="r">Betrag</th><th>Rechnung</th><th>Rechnung an</th><th>Status</th><th>bezahlt am</th></tr></thead>
               <tbody>
