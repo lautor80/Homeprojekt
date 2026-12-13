@@ -291,8 +291,8 @@ export function Spielberichte() {
               <Button design="Transparent" icon="refresh" tooltip="Aktualisieren" onClick={laden} />
               {darfImport && (
                 <Button icon="download-from-cloud" disabled={auswaertsBusy} onClick={auswaertsLaden}
-                        tooltip="Spielberichte aller Auswärtsspiele der laufenden Runde aus nuLiga übernehmen (macht sonst der nächtliche Abgleich)">
-                  {auswaertsBusy ? 'Auswärtsspiele werden geladen …' : 'Auswärtsspiele aus nuLiga laden'}
+                        tooltip="Spielberichte der laufenden Runde aus nuLiga übernehmen: alle Auswärtsspiele und Heimspiele, die im Portal noch nicht erfasst sind (macht sonst der nächtliche Abgleich)">
+                  {auswaertsBusy ? 'Spielberichte werden geladen …' : 'Spielberichte aus nuLiga laden'}
                 </Button>
               )}
             </div>

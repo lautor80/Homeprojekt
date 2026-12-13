@@ -19,7 +19,7 @@ import type { ListenSpieler, Vorschlag } from './bogen-erkennung.js';
 import { ligaAusgeschrieben } from './meldeliste.js';
 import { begegnungFinden, berichtUrl, spielberichtLesen, vorschlagAusNuliga } from './nuliga-spielbericht.js';
 import { berichtLesen, nuligaBerichtSpeichern } from './spielbericht.js';
-import { berichtWerten, leererBericht, type SbDaten } from './spielbericht-logik.js';
+import { berichtLeer, berichtWerten, leererBericht, type SbDaten } from './spielbericht-logik.js';
 
 type Holen = typeof holen;
 type Bericht = Awaited<ReturnType<typeof berichtLesen>>;
@@ -107,9 +107,11 @@ const punkteText = (d: SbDaten) => { const p = berichtWerten(d).summe.punkte; re
 /** Knopf „Jetzt aus nuLiga laden“ im Spielbericht eines Auswärtsspiels: lesen und gleich speichern */
 export async function jetztLaden(db: Db, id: number, clubs: string[], wer: string, imTx: <T>(fn: (tx: Db) => Promise<T>) => Promise<T>, lade: Holen = holen): Promise<string> {
   const b = await berichtLesen(db, id);
-  if (!b.auswaerts) throw new BusinessError('Nur Auswärtsspiele werden aus nuLiga übernommen – Heimspiele erfasst der Mannschaftsführer im Portal.');
   if (b.quelle === 'portal' && b.gespeichert && b.status !== 'entwurf') {
-    throw new BusinessError('Zu diesem Auswärtsspiel gibt es schon einen im Portal eingereichten Spielbericht – er wird nicht überschrieben.');
+    throw new BusinessError('Zu diesem Spiel gibt es schon einen im Portal eingereichten Spielbericht – er wird nicht überschrieben.');
+  }
+  if (!b.auswaerts && b.quelle === 'portal' && b.gespeichert && !berichtLeer(b.daten)) {
+    throw new BusinessError('Zu diesem Heimspiel ist im Portal schon etwas erfasst – er wird nicht aus nuLiga überschrieben.');
   }
   const v = await vorschlagHolen(b, leererBericht(b.daten.format), clubs, lade);
   const r = await imTx((tx) => nuligaBerichtSpeichern(tx, id, v.daten, v.meeting, importHinweis(v), wer));
@@ -121,9 +123,9 @@ export async function jetztLaden(db: Db, id: number, clubs: string[], wer: strin
 export interface ImportErgebnis { neu: number; geaendert: number; gleich: number; uebersprungen: number }
 
 /**
- * Auswärtsspiele mit Spielbericht in nuLiga übernehmen (Job und Knopf „Auswärtsspiele aus nuLiga laden“). Nur gespielte
- * Begegnungen (bis heute), nur wenn der eigene Verein Gast ist. Übernommen wird, wenn es noch keinen Bericht gibt, der
- * Bericht schon aus nuLiga stammt (Korrekturen) oder ein Entwurf im Portal liegt. Nie: verrechnete Spieltage und im
+ * Spielberichte aus nuLiga übernehmen (Job und Knopf „Spielberichte aus nuLiga laden“), nur gespielte Begegnungen (bis
+ * heute). Auswärtsspiele: wenn es noch keinen Bericht gibt, der Bericht schon aus nuLiga stammt (Korrekturen) oder ein
+ * Entwurf im Portal liegt. Heimspiele: nur wenn im Portal noch nichts erfasst ist (kein Bericht oder leerer Entwurf). Nie: verrechnete Spieltage und im
  * Portal eingereichte Berichte. `abDatum`: ältere Begegnungen werden nicht mehr nachgezogen (Job: zwei Wochen).
  */
 export async function auswaertsImportieren(
@@ -141,13 +143,15 @@ export async function auswaertsImportieren(
     const { b } = x;
     if (!b.meeting || b.entfaellt || b.datum > heute || b.datum < abDatum || gesehen.has(b.meeting)) continue;
     gesehen.add(b.meeting);
-    if (istHeimspiel(b, eigen.get(x.club ?? NULIGA_CLUB) ?? null)) continue;
+    // Heimspiele nur, wenn im Portal noch nichts erfasst ist (z. B. direkt in nuLiga oder vom SG-Partner eingetragen)
+    const heim = istHeimspiel(b, eigen.get(x.club ?? NULIGA_CLUB) ?? null);
     const spiel = `${b.heim} – ${b.gast} (${deDatum(b.datum)})`;
     const [st] = await db`
-      select s.id, s.verrechnet_am, r.status, r.quelle from tco.sb_spieltage s left join tco.sb_berichte r on r.spieltag_id = s.id
+      select s.id, s.verrechnet_am, r.status, r.quelle, r.daten from tco.sb_spieltage s left join tco.sb_berichte r on r.spieltag_id = s.id
        where s.datum = ${b.datum} and lower(s.heim) = lower(${b.heim.replace(/\s+/g, ' ').trim()}) and lower(s.gast) = lower(${b.gast.replace(/\s+/g, ' ').trim()}) limit 1`;
     if (!st) { log(`Spielberichte: ${spiel} – kein Spieltag im Portal, nicht übernommen`); e.uebersprungen++; continue; }
     if (st.verrechnet_am && st.quelle) { e.uebersprungen++; continue; }
+    if (heim && st.quelle === 'portal' && (st.status !== 'entwurf' || !berichtLeer(st.daten as SbDaten))) continue;
     if (st.quelle === 'portal' && st.status !== 'entwurf') {
       log(`Spielberichte: ${spiel} – im Portal bereits eingereicht, nicht aus nuLiga überschrieben`, 'warnung');
       e.uebersprungen++; continue;
@@ -168,4 +172,4 @@ export async function auswaertsImportieren(
 }
 
 export const importText = (e: ImportErgebnis) =>
-  `${e.neu} Spielbericht(e) von Auswärtsspielen aus nuLiga übernommen, ${e.geaendert} aktualisiert, ${e.gleich} unverändert${e.uebersprungen ? `, ${e.uebersprungen} übersprungen (siehe Protokoll)` : ''}.`;
+  `${e.neu} Spielbericht(e) aus nuLiga übernommen, ${e.geaendert} aktualisiert, ${e.gleich} unverändert${e.uebersprungen ? `, ${e.uebersprungen} übersprungen (siehe Protokoll)` : ''}.`;

@@ -15,6 +15,9 @@ import { berichtLeer, berichtWerten, leererBericht } from '../../modules/tco/ser
 const sp = (rang: number, name: string, lk: string) => `<a href="/cgi-bin/WebObjects/nuLigaTENDE.woa/wa/playerPortrait?x=${rang}">${name}</a> (${rang}, LK${lk})`;
 const zeile = (nr: number, h: string, g: string, s: string[], m: string, sa: string, ga: string) =>
   `<tr><td>${nr}</td><td>${h}</td><td>${nr}</td><td>${g}</td>${[0, 1, 2].map((i) => `<td>${s[i] ?? ''}</td>`).join('')}<td>${m}</td><td>${sa}</td><td>${ga}</td></tr>`;
+/** Doppelzeile wie auf stb.liga.nu: Positionen | Doppel-Nr. | Namen – je Seite (12 Zellen) */
+const doppelZeile = (nr: number, ph: string, h: string, pg: string, g: string, s: string[], m: string, sa: string, ga: string) =>
+  `<tr><td>${ph}</td><td>${nr}</td><td>${h}</td><td>${pg}</td><td>${nr}</td><td>${g}</td>${[0, 1, 2].map((i) => `<td>${s[i] ?? ''}</td>`).join('')}<td>${m}</td><td>${sa}</td><td>${ga}</td></tr>`;
 
 const BERICHT = `<html><body><div id="content">
 <h1>Herren 40 Verbandsliga VL 2<br/>TV Lindental 1 : TC Oberthal 1 - 7:7, Termin: Sa. 07.11.2026 17:00</h1>
@@ -28,8 +31,8 @@ ${zeile(3, sp(12, 'Figge, Manuel', '10,4'), sp(9, 'Hartl, Benjamin', '12,7'), ['
 ${zeile(4, sp(14, 'Thal, Jens', '13,0'), sp(11, 'Born, Stefan', '14,1'), ['6:3', '2:1'], '1:0', '2:0', '14:4')}
 <tr><td colspan="7">Einzel gesamt</td><td>4:4</td><td>4:4</td><td>38:35</td></tr>
 <tr><th colspan="10">Doppel</th></tr>
-${zeile(1, `${sp(2, 'Kranz, Peter', '4,1')}<br/>${sp(3, '&Ouml;sterle, Marco', '4,2')}`, `${sp(1, 'Gruber, Axel', '5,3')}<br/>${sp(11, 'Born, Stefan', '14,1')}`, ['6:0', '6:1'], '1:0', '2:0', '12:1')}
-${zeile(2, `${sp(12, 'Figge, Manuel', '10,4')}<br/>${sp(14, 'Thal, Jens', '13,0')}`, `${sp(3, 'Hinz, Timo', '7,2')}<br/>${sp(9, 'Hartl, Benjamin', '12,7')}`, ['6:1', '5:7', '3:10'], '0:1', '1:2', '14:18')}
+${doppelZeile(5, '1<br/>2', `${sp(2, 'Kranz, Peter', '4,1')}<br/>${sp(3, '&Ouml;sterle, Marco', '4,2')}`, '1<br/>4', `${sp(1, 'Gruber, Axel', '5,3')}<br/>${sp(11, 'Born, Stefan', '14,1')}`, ['6:0', '6:1'], '1:0', '2:0', '12:1')}
+${doppelZeile(6, '3<br/>4', `${sp(12, 'Figge, Manuel', '10,4')}<br/>${sp(14, 'Thal, Jens', '13,0')}`, '2<br/>3', `${sp(3, 'Hinz, Timo', '7,2')}<br/>${sp(9, 'Hartl, Benjamin', '12,7')}`, ['6:1', '5:7', '3:10'], '0:1', '1:2', '14:18')}
 <tr><td colspan="7">Doppel gesamt</td><td>3:3</td><td>3:2</td><td>26:19</td></tr>
 <tr><td colspan="7">Gesamt</td><td>7:7</td><td>7:6</td><td>64:54</td></tr>
 </table>
@@ -52,6 +55,8 @@ test('nuLiga-Spielbericht: Kopf, Einzel, Doppel, Summenzeilen fallen weg', () =>
   assert.deepEqual(r.einzel[0].saetze, [[7, 5], [6, 2]]);
   assert.deepEqual(r.einzel[3].saetze, [[6, 3], [2, 1]], 'abgebrochenes Spiel');
   assert.deepEqual(r.doppel[1].gast.map((p) => p.rang), [3, 9]);
+  assert.deepEqual(r.doppel[0].heim.map((p) => p.nachname), ['Kranz', 'Österle'], 'Doppel: Positionszelle „1<br>2“ ist keine Spielerzelle');
+  assert.deepEqual(r.doppel[0].gast.map((p) => p.nachname), ['Gruber', 'Born']);
   assert.deepEqual(r.doppel[1].saetze, [[6, 1], [5, 7], [3, 10]]);
   assert.equal(spielberichtLesen('<h1>Kein Bericht</h1><table><tr><td>x</td></tr></table>'), null);
 });
