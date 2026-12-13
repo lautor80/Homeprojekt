@@ -26,6 +26,8 @@ import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
 import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
 import { P_PUB, veroeffentlichenRoutes } from './veroeffentlichen/routes.js';
 import { homepageRoutes } from './homepage/routes.js';
+import { handbuchRoutes } from './handbuch/routes.js';
+import { P_HB } from './handbuch/logik.js';
 import { kontenRoutes, P_KONTEN } from './konten/routes.js';
 import { finanzRoutes, P_FINANZ } from './finanz/routes.js';
 import { beitraegeRoutes, P_BEITRAEGE } from './beitraege/routes.js';
@@ -208,6 +210,7 @@ async function routes(app: FastifyInstance) {
   await rundschreibenRoutes(app);
   await veroeffentlichenRoutes(app);
   await homepageRoutes(app);
+  await handbuchRoutes(app);
   await kontenRoutes(app);
   await produkteRoutes(app);
   await antragRoutes(app);
@@ -269,6 +272,9 @@ const tco: ServerModule = {
     { area: 'Allgemein', app: 'Cockpits', id: P_COCKPIT.edit, text: 'Cockpits anlegen, ändern, kopieren, löschen und für alle freigeben; geteilte Cockpits ändern', requires: [P_COCKPIT.display] },
     { area: 'Allgemein', app: 'Vereinskalender', id: P_KAL.anmelden, text: 'Vereinskalender anzeigen und sich selbst zu Veranstaltungen an- bzw. abmelden (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Allgemein', app: 'Vereinskalender', id: P_KAL.edit, text: 'Veranstaltungen anlegen, ändern, absagen und löschen, Teilnehmerlisten (CSV), Rückmeldungen für Mitglieder setzen, Einladungen per E-Mail versenden, Gruppen/Mannschaften pflegen' },
+    // Vereinshandbuch (Issue 715): Organisation, Abläufe, Notfallplan – Kapitel „nur Vorstand“ zusätzlich mit tco.vorstand:display
+    { area: 'Allgemein', app: 'Vereinshandbuch', id: P_HB.display, text: 'Vereinshandbuch lesen und drucken: Kapitel für Mitglieder und öffentliche Kapitel (Notfallplan); Kapitel „nur Vorstand“ zusätzlich mit „Vorstandssitzungen ansehen“. Namen und Telefonnummern kommen aus den Zuständigkeiten' },
+    { area: 'Allgemein', app: 'Vereinshandbuch', id: P_HB.edit, text: 'Vereinshandbuch pflegen: Kapitel anlegen, ändern und löschen, Sichtbarkeit (öffentlich, Mitglieder, Vorstand), Platzhalter, als geprüft vermerken, Aushang „Notfall“ mit QR-Code drucken', requires: [P_HB.display] },
     { area: 'Allgemein', app: 'Fanshop', id: 'tco.fanshop:display', text: 'Fanshop: Kachel und Menüpunkt zum Onlineshop des Vereins (externe Seite, öffnet in neuem Tab)' },
     // Vorstand: eigener Ordner im Menü (Sitzungen, Prozesslandschaft, Präsentationen, Checklisten)
     { area: 'Vorstand', app: 'Vorstandssitzungen', id: P_VS.display, text: 'Vorstandssitzungen ansehen: Protokolle mit Teilnehmern, Tagesordnung, Beschlüssen, Aufgaben und Anlagen, Beschlussregister, PDF' },
@@ -575,6 +581,7 @@ const tco: ServerModule = {
     { type: 'KAL_EVENT', text: 'Veranstaltung (Vereinskalender)', permission: P_KAL.edit },
     { type: 'KAL_ANMELDUNG', text: 'An-/Abmeldung Veranstaltung', permission: P_KAL.edit },
     { type: 'KAL_GRUPPE', text: 'Mitgliedergruppe / Mannschaft', permission: P_KAL.edit },
+    { type: 'HB_KAPITEL', text: 'Vereinshandbuch (Kapitel)', permission: P_HB.edit },
     { type: 'CL_CHECKLISTE', text: 'Checkliste (Kopf, Schritte, Veranstaltungen, Stand)', permission: P_CL.display },
     { type: 'VS_SITZUNG', text: 'Vorstandssitzung (Kopf, Teilnehmer, Tagesordnung, Beschlüsse, Aufgaben)', permission: P_VS.display },
     { type: 'VS_CFG', text: 'Einstellung Vorstandssitzungen (Vorstandsgruppe)', permission: P_VS.display },

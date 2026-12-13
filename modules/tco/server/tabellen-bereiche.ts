@@ -27,6 +27,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   // Allgemein
   { bereich: 'Allgemein', app: 'Vereinskalender', tabellen: ['kal_*'] },
   { bereich: 'Allgemein', app: 'Cockpits', tabellen: ['cockpit*', 'baukasten_*', 'werte_*'] },
+  { bereich: 'Allgemein', app: 'Vereinshandbuch', tabellen: ['hb_*'] },
   // Finanzen
   { bereich: 'Finanzen', app: 'FI-Belege', tabellen: ['fi*', 'paperless'] },
   { bereich: 'Finanzen', app: 'Kontenstamm', tabellen: ['fikonten', 'fikontojahr'] },
