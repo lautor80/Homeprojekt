@@ -9,7 +9,11 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { Section } from '@core/components/Section';
 import { useCan } from '@core/session';
 import { toast } from '@core/toast';
+import { fehlerMelden } from '@core/fehler';
 import { TCO, dateiLesen, herunterladen } from '../util';
+import { LayoutMini } from '../folien/FolieVoransicht';
+import { eigenesLayoutFest, type EigenerBereich } from '../folien/folien';
+import '../folien/folien.css';
 import './praesentation.css';
 import { DIALOG_BREITE } from '@core/geraet';
 
@@ -56,6 +60,11 @@ function Sammelkorb() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [leeren, setLeeren] = useState(false);
+  /** gesicherte eigene Layouts der Folien (#655); null = Standardvorlage mit einem Inhalt je Folie */
+  const [layouts, setLayouts] = useState<{ id: number; name: string; bereiche: EigenerBereich[] }[]>([]);
+  const [layoutId, setLayoutId] = useState<number | null>(null);
+  useEffect(() => { api.get<{ id: number; name: string; bereiche: EigenerBereich[] }[]>(`${PR}/korb/layouts`).then(setLayouts).catch(fehlerMelden('Eigene Layouts laden')); }, []);
+  const layoutGewaehlt = layouts.find((l) => l.id === layoutId) ?? null;
   useEffect(() => { api.get<Katalog>(`${PR}/katalog?jahr=${jahr}`).then(setKatalog).catch((e) => setError(e.message)); }, [jahr]);
   useEffect(() => { api.get<KorbEintrag[]>(`${PR}/korb`).then(setKorb).catch((e) => setError(e.message)); }, []);
   const name = (e: KorbEintrag) => {
@@ -76,9 +85,9 @@ function Sammelkorb() {
     setBusy(true); setError(null);
     try {
       if (korb) await api.put(`${PR}/korb`, korb);
-      const r = await api.post<{ name: string; datei: string; folien: number }>(`${PR}/korb/erzeugen`, { jahr, titel: titel || null, untertitel: untertitel || null });
+      const r = await api.post<{ name: string; datei: string; folien: number; hinweise?: string[] }>(`${PR}/korb/erzeugen`, { jahr, titel: titel || null, untertitel: untertitel || null, layout_id: layoutGewaehlt?.id ?? null });
       herunterladen(r.name, r.datei);
-      toast(`Präsentation mit ${r.folien} Folien erstellt.`, 5000);
+      toast(`Präsentation mit ${r.folien} Folien erstellt.${r.hinweise?.length ? ` ${r.hinweise.join(' ')}` : ''}`, 5000);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
@@ -140,12 +149,27 @@ function Sammelkorb() {
               ))}
             </ol>
           )}
+          {!!layouts.length && (
+            <div className="portal-pr-aufteilung">
+              <Label>Aufteilung der Folien</Label>
+              <div className="portal-pr-aufteilung__wahl">
+                <Select accessibleName="Aufteilung der Folien" style={{ flex: '1 1 14rem', minWidth: 0 }}
+                        onChange={(e) => setLayoutId(Number((e.detail.selectedOption as HTMLElement).dataset.id) || null)}>
+                  <Option data-id="" selected={!layoutGewaehlt}>Standard – ein Inhalt je Folie</Option>
+                  {layouts.map((l) => <Option key={l.id} data-id={String(l.id)} selected={l.id === layoutId}>{`Eigenes Layout „${l.name}“`}</Option>)}
+                </Select>
+                {layoutGewaehlt && <LayoutMini layout={eigenesLayoutFest(layoutGewaehlt)} breite={96} />}
+              </div>
+            </div>
+          )}
           <FlexBox justifyContent="End" style={{ marginTop: '0.75rem', gap: '0.5rem' }}>
             <Button design="Emphasized" icon="download" disabled={busy || !korb?.length} onClick={erzeugen}>{busy ? 'Wird erstellt …' : 'PowerPoint erstellen'}</Button>
           </FlexBox>
           <Text className="portal-muted portal-small">
-            Titelfolie und „Vielen Dank“ kommen automatisch dazu; aufeinanderfolgende Kennzahlen stehen zu viert auf einer Folie.
-            Diagramme sind echte PowerPoint-Diagramme und bleiben in PowerPoint bearbeitbar.
+            {layoutGewaehlt
+              ? 'Die Einträge füllen der Reihe nach die Bereiche des eigenen Layouts (Kennzahl, Diagramm, Tabelle, Text je in den passenden Bereich); ist keiner mehr frei oder hat ein Eintrag einen eigenen Folientitel, beginnt eine neue Folie. Kommentare stehen im freien Textbereich, sonst in den Notizen. '
+              : 'Aufeinanderfolgende Kennzahlen stehen zu viert auf einer Folie. '}
+            Titelfolie und „Vielen Dank“ kommen automatisch dazu. Diagramme sind echte PowerPoint-Diagramme und bleiben in PowerPoint bearbeitbar.
           </Text>
         </Section>
       </div>

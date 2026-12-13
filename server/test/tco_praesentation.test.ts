@@ -93,6 +93,45 @@ test('Sammelkorb (Option C): anhängen, keine Doppelten, PowerPoint erzeugen', a
   assert.equal(r.body[0].art, 'KAPITEL');
 });
 
+test('Sammelkorb mit eigenem Layout: Einträge füllen die Bereiche, Kommentar in den Textbereich, ohne passenden Bereich eigene Folie', async () => {
+  const { korbFolien } = await import('../../modules/tco/server/praesentation/korb-eigen.js');
+  const bereiche = [
+    { z: 'A', x: 0, y: 0, w: 30, h: 45, vorgabe: 'KENNZAHL' }, { z: 'B', x: 34, y: 0, w: 66, h: 100, vorgabe: 'DIAGRAMM' }, { z: 'C', x: 0, y: 55, w: 30, h: 45, vorgabe: 'TEXT' },
+  ];
+  // reine Logik: zwei Diagramme passen nicht auf eine Folie; ein Titel beginnt eine neue Folie; Kommentar ohne freien Text → Notizen
+  const plan = korbFolien([
+    { id: '1', art: 'KPI', schluessel: 'MTG_GESAMT' }, { id: '2', art: 'DIAGRAMM', schluessel: 'MTG_MONATE', text: 'Leichtes Wachstum' },
+    { id: '3', art: 'DIAGRAMM', schluessel: 'MTG_MONATE', titel: 'Noch einmal' }, { id: '4', art: 'TEXT', text: 'Freitext' }, { id: '5', art: 'KPI', schluessel: 'MTG_GESAMT', text: 'Kommentar zwei' },
+    { id: '6', art: 'TABELLE', schluessel: 'HAL_ABR' }, { id: '7', art: 'DIAGRAMM', schluessel: 'GIBT_ES_NICHT' },
+  ], { name: 'Mix', bereiche: bereiche as never });
+  assert.deepEqual(plan.map((f) => [f.layout, f.titel, f.bereiche.map((b) => `${b.z}:${b.typ}`).join(' '), f.notizen ?? null]), [
+    ['FREI', 'Kennzahlen', 'A:KENNZAHL B:DIAGRAMM C:TEXT', null],
+    ['FREI', 'Noch einmal', 'B:DIAGRAMM C:TEXT A:KENNZAHL', 'Kommentar zwei'],
+    ['L08', plan[2].titel, 'A:TABELLE', null],
+  ]);
+  assert.equal(plan[0].bereiche[2].text, 'Leichtes Wachstum');
+  assert.equal(plan[0].eigen?.name, 'Mix');
+
+  // über die Schnittstelle: Layout sichern (Folien der Vorstandssitzungen), im Sammelkorb wählen
+  let r = await admin('POST', '/api/m/tco/vorstand/folien/layouts', { name: 'Mix', bereiche });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  r = await admin('GET', `${P}/korb/layouts`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.map((l: { name: string; bereiche: unknown[] }) => [l.name, l.bereiche.length]), [['Mix', 3]]);
+  const id = r.body[0].id as number;
+  assert.equal((await admin('POST', `${P}/korb/erzeugen`, { jahr: J, layout_id: 999_999 })).status, 404);
+  // Korb: Kapitel, Text „Ausblick“, Tabelle, Diagramm mit Kommentar, Kennzahl
+  r = await admin('POST', `${P}/korb/erzeugen`, { jahr: J, titel: 'Mitgliederversammlung', untertitel: 'Bericht', layout_id: id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const { t, pfade, text } = folienText(r.body.datei);
+  assert.equal(r.body.folien, 6);
+  assert.equal(pfade.length, 6, 'Titel, Kapitel, Text im eigenen Layout, Tabelle (eigene Folie), Diagramm + Kennzahl, Schluss');
+  for (const m of [/Mitgliederversammlung/, /Bericht/, /Finanzen/, /Ausblick/, /Neue Plätze &amp; mehr/, /Leichtes Wachstum/]) assert.match(text, m);
+  assert.ok([...t.keys()].some((k) => /^ppt\/charts\/chart\d+\.xml$/.test(k)), 'Diagramm vorhanden');
+  // ohne Recht auf Präsentationen keine Layouts
+  assert.equal((await anonym('GET', `${P}/korb/layouts`)).status, 401);
+});
+
 test('Vorlagen (Option B): Beispielvorlage hochladen, Platzhalter erkennen, füllen, löschen', async () => {
   const bsp = await admin('GET', `${P}/vorlagen/beispiel/datei`);
   assert.equal(bsp.status, 200);

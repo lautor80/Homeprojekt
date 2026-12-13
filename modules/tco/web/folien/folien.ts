@@ -11,7 +11,7 @@ const VS = `${TCO}/vorstand`;
 
 export {
   AUTO_TEXT, BEREICH_TYPEN, FESTWERTE_MAX, KATALOG_TYPEN, LAYOUTS, QUELLEN, layoutVon, folieNormalisieren, kommentarBereich, leereBereiche, mitKommentar, quelleVon, zahlenJahr,
-  EIGEN_BUCHSTABEN, EIGEN_MAX, EIGEN_RASTER, EIGEN_TYPEN, FREI_CODE, aufteilungAusLayout, aufteilungAusZeilen, eigeneNormalisieren, eigenesLayout, prozentZuRaster, rasterZuProzent,
+  EIGEN_BUCHSTABEN, EIGEN_MAX, EIGEN_RASTER, EIGEN_TYPEN, FREI_CODE, aufteilungAusLayout, aufteilungAusZeilen, eigeneNormalisieren, eigenesLayout, eigenesLayoutFest, prozentZuRaster, rasterZuProzent,
   type EigeneAufteilung, type EigenerBereich, type BereichTyp, type FolieBereich, type FolieDaten, type FolieDiagrammArt, type FolieDiagrammDaten, type Layout, type LayoutBereich,
   type Quelle, type QuelleTyp,
 } from '../../server/praesentation/layouts';
@@ -29,6 +29,8 @@ export interface FolienKatalog {
   layouts: Layout[];
   /** gesicherte eigene Layouts (frei angeordnete Bereiche) */
   eigene?: EigenesLayout[];
+  /** Schnittstelle Immich eingerichtet: Fotos lassen sich aus Immich wählen */
+  immich?: boolean;
   kpis: KatalogEintrag[];
   diagramme: (KatalogEintrag & { art: DiagrammArt })[];
   tabellen: KatalogEintrag[];

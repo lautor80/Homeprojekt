@@ -27,7 +27,7 @@ import { PaperlessError, type Paperless } from '../../../../server/src/lib/paper
 import { kontextAblegen } from '../../../../server/src/lib/paperless-mapping.js';
 import { heute } from '../format.js';
 import { tcoSchnittstelle } from '../hinweise.js';
-import { IMMICH_NAME, immichLesen, V_IMMICH } from '../immich.js';
+import { IMMICH_NAME, immichBild, immichLesen, V_IMMICH } from '../immich.js';
 import { K } from '../paperless-kontexte.js';
 import { DB, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import { sitzungNr } from './regeln.js';
@@ -66,7 +66,7 @@ export async function anlageInhalt(a: AnlageDatei, v?: Verein): Promise<Buffer> 
     const i = await immichLesen();
     if (!i) throw new BusinessError('Das Bild liegt in Immich, Immich ist aber nicht eingerichtet (Administration → Schnittstellen).');
     try {
-      return await i.immich.original(a.immich_id);
+      return await immichBild(i.immich, a.immich_id);
     } catch (e) {
       if (e instanceof ImmichError && e.status === 404) throw new BusinessError(`„${a.dateiname}“ gibt es in Immich nicht mehr.`, 404);
       throw new BusinessError(`„${a.dateiname}“ konnte nicht aus Immich geladen werden: ${(e as Error).message}`, 502);

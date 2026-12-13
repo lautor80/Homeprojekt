@@ -14,7 +14,7 @@ auf die Homepage übertragen. App: **Mitglieder → Veröffentlichen** (`/tco/ve
    Das erste Bild ist das Beitragsbild. Statt leer zu beginnen: **Aus Termin / Spielbericht** (Termin des Vereinskalenders
    oder Mannschaftsergebnis eines Spieltags; bei Spielberichten nur das Mannschaftsergebnis, keine Einzelspieler).
    **Bilder** kommen auf drei Wegen: *Bild hinzufügen* (Datei vom Gerät), *Kamera* (am Handy direkt aufnehmen) oder
-   *Aus Immich*: das Foto in Immich öffnen, die Adresse aus dem Browser kopieren (`…/photos/…`, auch aus einem Album
+   *Aus Immich*: „Aus den Alben wählen“ (Album, Miniaturen, Foto antippen – derselbe Dialog wie in den Folien) oder das Foto in Immich öffnen, die Adresse aus dem Browser kopieren (`…/photos/…`, auch aus einem Album
    oder einer Freigabe) und einfügen. Das Portal holt über die Schnittstelle Immich die verkleinerte Fassung und
    speichert sie am Beitrag; der Beitrag hängt danach nicht mehr an Immich. Der Knopf erscheint nur, wenn Immich unter
    *Administration → Schnittstellen → Immich* eingerichtet ist, und das Foto muss für den Benutzer des API-Schlüssels
@@ -153,7 +153,6 @@ Neue Rolle **Pressewart**: schreibt und reicht ein, gibt nicht frei. Die Schnitt
 
 ## 7. Noch nicht enthalten
 
-- Fotos in Immich durchblättern und auswählen (bisher über den Link des Fotos).
 - Instagram (#699); eigene Textfassung für die Homepage (für Facebook vorhanden).
 - Facebook: Videos, Umfragen, Beiträge im Namen von Personen, Auswertung von Reichweite und Kommentaren.
 - Vorlage „aus Turnier“ (bisher Termin und Spielbericht).

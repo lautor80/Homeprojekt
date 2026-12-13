@@ -12,6 +12,8 @@ import { heute } from '../format.js';
 import { bekannt, datenLaden, ewKoepfe, katalog } from './bausteine.js';
 import { ausKorb, ausVorlage, folienplan, type KorbEintrag } from './erzeugen.js';
 import { lesen, platzhalter } from './pptx.js';
+import { ausKorbEigen } from './korb-eigen.js';
+import { eigeneNormalisieren } from './layouts.js';
 
 export const P_PRAES = { display: 'tco.praesentation:display', edit: 'tco.praesentation:edit' };
 const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
@@ -69,13 +71,27 @@ export async function praesentationRoutes(app: FastifyInstance) {
     await korbSchreiben(userId(req), l);
     return { anzahl: l.length, text: da ? 'Ist bereits im Sammelkorb.' : `Zur Präsentation hinzugefügt (${l.length} im Sammelkorb).` };
   });
-  /** Präsentation aus dem Sammelkorb in der TCO-Standardvorlage */
+  /** gesicherte eigene Layouts (Folien der Vorstandssitzungen, #655) zur Wahl im Sammelkorb */
+  app.get('/praesentation/korb/layouts', sehen, async () =>
+    (await DB`select id, name, bereiche from tco.vs_folien_layouts order by name`)
+      .map((r) => ({ id: Number(r.id), name: r.name as string, bereiche: eigeneNormalisieren({ bereiche: r.bereiche }).bereiche })));
+  /**
+   * Präsentation aus dem Sammelkorb: in der TCO-Standardvorlage (ein Inhalt je Folie) oder – mit `layout_id` – verteilt auf
+   * die Bereiche eines gesicherten eigenen Layouts (korb-eigen.ts)
+   */
   app.post('/praesentation/korb/erzeugen', sehen, async (req) => {
-    const e = eingaben.parse(req.body ?? {});
+    const e = eingaben.extend({ layout_id: z.coerce.number().int().positive().nullish() }).parse(req.body ?? {});
     const l = await korbLesen(userId(req));
     if (!l.length) throw new BusinessError('Der Sammelkorb ist leer – bitte zuerst Inhalte hinzufügen.');
+    const name = dateiname(e.titel || `Praesentation ${e.jahr}`);
+    if (e.layout_id) {
+      const [lay] = await DB`select name, bereiche from tco.vs_folien_layouts where id = ${e.layout_id}`;
+      if (!lay) throw new BusinessError('Das gewählte eigene Layout gibt es nicht (mehr) – bitte ein anderes wählen.', 404);
+      const r = await ausKorbEigen(DB, l, e, eigeneNormalisieren({ name: lay.name, bereiche: lay.bereiche }));
+      return { name, folien: r.folien, datei: r.datei.toString('base64'), hinweise: r.hinweise };
+    }
     const datei = await ausKorb(DB, l, e);
-    return { name: dateiname(e.titel || `Praesentation ${e.jahr}`), folien: folienplan(l, await ewKoepfe(DB, l.map((x) => x.schluessel))).length + 2, datei: datei.toString('base64') };
+    return { name, folien: folienplan(l, await ewKoepfe(DB, l.map((x) => x.schluessel))).length + 2, datei: datei.toString('base64'), hinweise: [] };
   });
 
   // ---------------------------------------------------------------- Vorlagen (Option B)

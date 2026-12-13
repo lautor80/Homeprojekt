@@ -245,6 +245,7 @@ flowchart LR
 | handbuch | 10 |
 | haushalt | 28 |
 | homepage | 12 |
+| immich-routes | 3 |
 | index | 6 |
 | instandhaltung | 31 |
 | inventar | 10 |
@@ -258,7 +259,7 @@ flowchart LR
 | mannschaftsmeldung | 10 |
 | mitglieder | 84 |
 | platz | 96 |
-| praesentation | 11 |
+| praesentation | 12 |
 | produkte | 6 |
 | projekte | 18 |
 | prozessplan | 3 |
@@ -275,7 +276,7 @@ flowchart LR
 | upload | 2 |
 | veroeffentlichen | 21 |
 | verzehr | 29 |
-| vorstand | 131 |
+| vorstand | 132 |
 | werte | 15 |
 | zaehler | 16 |
 | zahlung | 13 |

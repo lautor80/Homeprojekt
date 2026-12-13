@@ -189,6 +189,15 @@ export function eigenesLayout(a: EigeneAufteilung | null | undefined): Layout {
   };
 }
 
+/**
+ * Eigene Aufteilung für das automatische Füllen („Zur Folie“, Sammelkorb): jeder Bereich nimmt nur den Typ, der beim
+ * Sichern gewählt war – so landet ein Diagramm im Diagrammbereich und nicht im ersten Bereich überhaupt.
+ */
+export function eigenesLayoutFest(a: EigeneAufteilung | null | undefined): Layout {
+  const l = eigenesLayout(a);
+  return { ...l, bereiche: l.bereiche.map((b) => ({ ...b, typen: [b.vorgabe] })) };
+}
+
 /** Raster der Pflegemaske → Prozent (Abstand nur an inneren Kanten) und zurück */
 export function rasterZuProzent(c: { sp: number; ze: number; bs: number; bz: number }): { x: number; y: number; w: number; h: number } {
   const { spalten: S, zeilen: Z, abstandX: gx, abstandY: gy } = EIGEN_RASTER;

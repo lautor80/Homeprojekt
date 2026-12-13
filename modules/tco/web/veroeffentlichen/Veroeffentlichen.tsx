@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ImmichAuswahl } from '../immich/ImmichAuswahl';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Button, CheckBox, DateTimePicker, Dialog, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option,
@@ -603,13 +604,20 @@ function VorlageDialog({ onClose, onWahl }: { onClose: () => void; onWahl: (b: {
 }
 
 // ---------------------------------------------------------------- Einstellungen
+/** Bild aus Immich: aus den Alben wählen (ImmichAuswahl, wie in den Folien) oder den Link auf das Foto einfügen */
 function ImmichDialog({ onClose, onWahl }: { onClose: () => void; onWahl: (link: string) => void }) {
   const [link, setLink] = useState('');
+  const [auswahl, setAuswahl] = useState(false);
+  if (auswahl) {
+    return <ImmichAuswahl onClose={() => setAuswahl(false)} onWahl={(f) => onWahl(f.id)}
+                          hinweis="Das Portal holt eine verkleinerte Fassung ohne Orts- und Kameradaten und speichert sie am Beitrag." />;
+  }
   return (
     <Dialog open headerText="Bild aus Immich" className="portal-dialog--klein" onClose={onClose}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!link.trim()} onClick={() => onWahl(link.trim())}>Übernehmen</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       <FlexBox direction="Column" style={{ gap: '0.5rem', minWidth: 'min(460px, 84vw)' }}>
-        <Label>Link auf das Foto</Label>
+        <Button icon="picture" design="Emphasized" onClick={() => setAuswahl(true)}>Aus den Alben wählen</Button>
+        <Label>oder Link auf das Foto</Label>
         <Input style={{ width: '100%' }} value={link} placeholder="https://…/photos/…" maxlength={500} onInput={(e) => setLink(e.target.value)} />
         <Text className="portal-muted portal-small">
           Das Foto in Immich öffnen und die Adresse aus dem Browser kopieren. Das Portal holt eine verkleinerte Fassung ohne Orts- und Kameradaten
