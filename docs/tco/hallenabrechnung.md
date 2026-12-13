@@ -22,7 +22,7 @@ Warnung** im Protokoll (der Lauf endet mit „Warnung“). So gibt es keine Daue
 Hallenabrechnung gedruckt oder nach Pflege der Adresse versendet werden.
 
 **Einstellungen** (*Administration → Einstellungen → TC Oberthal → Tennishalle → Rechnungsversand*, Recht `tco.stammdaten:edit`, gespeichert in `tco.verein`,
-Migration `195_halle_rechnungsversand.sql`):
+Migration `196_halle_rechnungsversand.sql`):
 
 | Einstellung | Vorgabe | Wirkung |
 |---|---|---|
