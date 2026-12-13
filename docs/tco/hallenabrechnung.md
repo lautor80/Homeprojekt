@@ -49,3 +49,21 @@ versendbar. Die Liste der Sperren mit „Sperre aufheben“ steht im Abschnitt *
 Kundendaten setzen (Mitglied oder Kunde).
 
 Tests: `server/test/tco_jobs.test.ts` (Auswahl, Jobdefinition), `server/test/tco_halle.test.ts` (Probelauf, Absender, Versand, Mindestbetrag).
+
+## Hauptzahler bei „Rechnungen ohne Hallenbuchung“
+
+Im Dialog *Rechnungen ohne Hallenbuchung* (Namensliste, Beleg, *Aus Spielbericht*) hat jede Person das Feld **Rechnung an**. Ist dort ein Hauptzahler gewählt, kommt
+die Position nicht auf eine Rechnung der Person, sondern auf die Rechnung des Hauptzahlers – mit dem Zusatz **„für <Name> – …“** vor dem Positionstext (höchstens 80
+Zeichen, der Text wird hinten gekürzt). Beispiel: Der Vater übernimmt die Einsätze seiner beiden Söhne aus dem Spielbericht; alle drei Positionen stehen auf seiner Rechnung.
+
+- **Vorgabe aus dem Mitgliederstamm:** Hat die Person einen *abweichenden Zahler* (`tco.mitglieder.adrnrkih` – derselbe, über den der Beitrag läuft und an den schon die
+  Rechnung einer Platzbuchung geht, `zahlerVon` in `platz/logik.ts`), ist er vorbelegt. Es gibt keine zweite Zahlerpflege.
+- **Je Abrechnung änderbar:** Ein anderer Hauptzahler (Mitglied oder Kunde) lässt sich je Zeile wählen oder leeren („die Person selbst“). Das gilt nur für diese
+  Abrechnung; dauerhaft wird der Zahler am Mitglied gepflegt.
+- **Eine Rechnung je Hauptzahler:** Mehrere Personen mit demselben Hauptzahler – und seine eigene Position – kommen in einem Lauf auf dieselbe Rechnung (neu oder die
+  gewählte offene Rechnung des Hauptzahlers). Eine gewählte Rechnung muss dem Hauptzahler gehören.
+- **Folgen:** Versand, Mahnung, Lastschrift und Sammelversand richten sich nach der Rechnung, also nach dem Hauptzahler. Die Person selbst erhält keine Rechnung.
+  Der Anteil je Person (z. B. nach Einsätzen) bleibt je Position sichtbar.
+
+Technik: `kandidaten()` liefert `zahler`/`zahlerName`, `sammelRechnungen()` nimmt je Empfänger `zahler` (`modules/tco/server/halle/sammel.ts`), `POST /halle/sammel`.
+Test in `server/test/tco_halle.test.ts` („Hauptzahler“).

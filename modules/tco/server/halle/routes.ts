@@ -256,6 +256,8 @@ export async function halleRoutes(app: FastifyInstance) {
       empfaenger: z.array(z.object({
         key: z.string().regex(/^[MK]:\w+$/).nullish(),
         rgnr: z.string().max(20).nullish(),
+        // Hauptzahler: Position auf dessen Rechnung (Vorgabe: abweichender Zahler des Mitgliederstamms)
+        zahler: z.string().regex(/^[MK]:\w+$/).nullish(),
         preis: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte den Betrag je Person als Zahl erfassen' }).nullish()),
         neu: z.object({ vorname: z.string().max(60).default(''), nachname: z.string().max(60), email: z.string().max(120).nullish(), strasse: z.string().max(80).nullish(), plz: z.string().max(10).nullish(), ort: z.string().max(60).nullish() }).nullish(),
       })).min(1, 'Bitte mindestens eine Person auswählen.').max(300),
@@ -269,16 +271,19 @@ export async function halleRoutes(app: FastifyInstance) {
       spieltagId: z.coerce.number().int().positive().nullish(),
     }).parse(req.body);
     const r = await change(req, (tx) => sammelRechnungen(tx, { ...b, benutzer: benutzer(req) }), { action: 'SAMMELRECHNUNG' });
-    const neu = r.filter((x) => x.neu).length;
+    // neue Rechnungen zählen je Rechnung (mehrere Kinder eines Hauptzahlers teilen sich eine)
+    const neu = new Set(r.filter((x) => x.neu).map((x) => x.rgnr)).size;
+    const angehaengt = r.filter((x) => !x.neu).length;
+    const ueberZahler = r.filter((x) => x.zahler).length;
     const kunden = r.filter((x) => x.kundeNeu).length;
     // Beleg in Paperless: Notiz, für welche Rechnungen er die Grundlage ist
     if (b.belegDocId && r.length) {
       const v = await vereinLesen();
-      await paperlessNotiz(v, b.belegDocId, `Grundlage für ${r.length} Rechnung(en) „${b.position.beschreibung || b.position.prod_key}“: ${r.map((x) => `${x.rgnr} (${x.name})`).join(', ')} – Portal ${benutzer(req)}, ${heute()}`);
+      await paperlessNotiz(v, b.belegDocId, `Grundlage für ${r.length} Rechnung(en) „${b.position.beschreibung || b.position.prod_key}“: ${r.map((x) => `${x.rgnr} (${x.name}${x.zahler ? `, Rechnung an ${x.zahler}` : ''})`).join(', ')} – Portal ${benutzer(req)}, ${heute()}`);
     }
     return {
       rechnungen: r,
-      text: `${r.length} Person(en): ${neu} neue Rechnung(en)${r.length - neu ? `, ${r.length - neu}× an bestehende Rechnung angehängt` : ''}${kunden ? `, ${kunden} Kunde(n) neu angelegt` : ''} – zusammen ${r.reduce((x, y) => x + y.betrag, 0).toLocaleString('de-DE', { minimumFractionDigits: 2 })} €.`,
+      text: `${r.length} Person(en): ${neu} neue Rechnung(en)${angehaengt ? `, ${angehaengt}× an bestehende Rechnung angehängt` : ''}${ueberZahler ? `, ${ueberZahler}× über den Hauptzahler` : ''}${kunden ? `, ${kunden} Kunde(n) neu angelegt` : ''} – zusammen ${r.reduce((x, y) => x + y.betrag, 0).toLocaleString('de-DE', { minimumFractionDigits: 2 })} €.`,
     };
   });
 
