@@ -63,7 +63,9 @@ export const TOP_STATUS_TEXT: Record<Top['status'], string> = { OFFEN: 'offen', 
 export interface Anlage {
   id: number; top_id: number | null; dateiname: string; mime: string; groesse: number; url: string | null; erstellt_am: string; erstellt_von: string | null; paperless_id?: number | null; ablage_fehler?: string | null;
   /** 'PROTOKOLL' = das in Paperless abgelegte Protokoll (jüngste Version, ältere über „Versionen“) */
-  art?: 'PROTOKOLL' | null;
+  /** 'BILD' = in einer Folie hochgeladenes Bild (Ablage in Immich, sonst im Portal) */
+  art?: 'PROTOKOLL' | 'BILD' | null;
+  immich_id?: string | null;
 }
 export interface SitzungDetail extends Sitzung {
   teilnehmer: Teilnehmer[]; tops: Top[]; anlagen: Anlage[];

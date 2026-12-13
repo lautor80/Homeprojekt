@@ -499,7 +499,7 @@ export function Sitzung() {
       {parkTop && <TopParkenDialog top={parkTop} onClose={() => setParkTop(null)} onFertig={() => { setParkTop(null); laden(); }} />}
       {folieDlg && (
         <FolieDialog s={s} top={folieDlg.top} eintrag={folieDlg.eintrag} onClose={() => setFolieDlg(null)}
-                     onGesichert={() => { setFolieDlg(null); laden(); }} />
+                     onGesichert={() => { setFolieDlg(null); laden(); }} onAnlagen={laden} />
       )}
       {folieSicht && (
         <FolieVoransichtDialog eintrag={folieSicht.e} nr={folieSicht.nr} onClose={() => setFolieSicht(null)}

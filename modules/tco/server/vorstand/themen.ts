@@ -435,10 +435,11 @@ export async function themaZuordnen(tx: Db, sitzungId: number, themaId: number, 
   const themen = [themaId, ...teile.map((x) => Number(x.id))];
   // Dateien in Paperless: nur die Verknüpfung übernehmen (Issue 639); noch nicht abgelegte kommen mit Inhalt und werden über die
   // Prüfsumme demselben Paperless-Dokument zugeordnet
-  for (const a of await tx`select dateiname, mime, inhalt, url, paperless_id, groesse from tco.vs_themen_anlagen where thema_id = any(${themen}) order by array_position(${themen}::int[], thema_id), id`) {
+  for (const a of await tx`select dateiname, mime, inhalt, url, paperless_id, immich_id, art, groesse from tco.vs_themen_anlagen where thema_id = any(${themen}) order by array_position(${themen}::int[], thema_id), id`) {
     if (a.url) await linkAnlegen(tx, sitzungId, { top_id: topId, url: a.url as string, bezeichnung: a.dateiname as string }, wer);
-    else await anlageAnlegen(tx, sitzungId, { top_id: topId, dateiname: a.dateiname as string, mime: a.mime as string,
-      ...(a.inhalt ? { inhalt: Buffer.from(a.inhalt as Uint8Array) } : { paperless_id: Number(a.paperless_id), groesse: Number(a.groesse) }) }, wer);
+    else await anlageAnlegen(tx, sitzungId, { top_id: topId, dateiname: a.dateiname as string, mime: a.mime as string, art: a.art === 'BILD' ? 'BILD' : null,
+      ...(a.inhalt ? { inhalt: Buffer.from(a.inhalt as Uint8Array) } : a.immich_id ? { immich_id: a.immich_id as string, groesse: Number(a.groesse) }
+        : { paperless_id: Number(a.paperless_id), groesse: Number(a.groesse) }) }, wer);
   }
   await tx`update tco.vs_themen set top_id = ${topId}, zuletzt_sitzung_id = ${alt ? Number(alt.sitzung_id) : (t.zuletzt_sitzung_id as number | null) ?? null},
                                     kette = (select coalesce(kette, id) from tco.vs_tops where id = ${topId}),
@@ -509,8 +510,8 @@ export async function topParken(tx: Db, topId: number, e: { prioritaet: 1 | 2 | 
               ${e.von}, ${e.bis}, ${topId}, ${Number(t.kette)}, ${wer.name}, ${wer.name})
       returning id`;
     themaId = Number(n.id);
-    await tx`insert into tco.vs_themen_anlagen (thema_id, dateiname, mime, groesse, inhalt, url, paperless_id, ablage_fehler, ablage_versuch, erstellt_von)
-             select ${themaId}, dateiname, mime, groesse, inhalt, url, paperless_id, ablage_fehler, ablage_versuch, coalesce(erstellt_von, ${wer.name})
+    await tx`insert into tco.vs_themen_anlagen (thema_id, dateiname, mime, groesse, inhalt, url, paperless_id, immich_id, art, ablage_fehler, ablage_versuch, erstellt_von)
+             select ${themaId}, dateiname, mime, groesse, inhalt, url, paperless_id, immich_id, case when art = 'BILD' then art end, ablage_fehler, ablage_versuch, coalesce(erstellt_von, ${wer.name})
                from tco.vs_anlagen where top_id = ${topId} order by id`;
   }
   const ergebnis = await themaParken(tx, themaId, wer.name);
