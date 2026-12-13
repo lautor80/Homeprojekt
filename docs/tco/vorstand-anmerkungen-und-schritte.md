@@ -38,6 +38,9 @@ Ein **Schritt** (`tco.vs_schritte`) ist die Aufgabe selbst – mit Verweis auf d
 - **Aus Checkliste übernehmen:** Jeder Schritt ohne Unterschritte einer Checkliste (Vorstand → Checklisten) wird ein Schritt; Termin „x Tage
   vorher“ relativ zu einem Zieldatum (Vorgabe: „spätestens bis“ des Themas) bzw. das feste Datum der Vorlage; ein Name aus der Vorlage wird
   Vorstand oder Helfer zugeordnet, sonst Einreicher bzw. Extern.
+- **Einzelner Punkt, Aufgaben nur aus Checklisten, automatisch vor der Fälligkeit** (Issue 713): statt der ganzen Checkliste ein Punkt oder
+  Knoten; Aufgaben ohne Thema im Abschnitt *Aus Checklisten* der Aufgabenübersicht; Job und jährliche Wiederholung – siehe
+  [checklisten.md](checklisten.md#dokumente-aufgaben-und-jährliche-wiederholung-issue-713-und-688).
 - **Als Checkliste speichern** (Gegenrichtung, Knopf neben *Aus Checkliste übernehmen*, sobald es Schritte gibt): die Schritte des Themas
   (ohne „entfällt“, auch bei abgeschlossenen Themen) werden eine neue Checkliste – Titel (Vorgabe: Titel des Themas), Kategorie, Verantwortliche
   wahlweise mit Namen; Termine als „x Tage vorher/danach“ relativ zu „spätestens bis“, ohne Termin ohne Terminbezug. Status und Verlauf kommen

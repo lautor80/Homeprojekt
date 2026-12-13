@@ -16,6 +16,7 @@ import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import '../gruppen/gruppen.css';
 import './checklisten.css';
+import { AnlagenDialog, AnlagenKnopf, AufgabeDialog, EinstellungenDialog, wiederholungText, type Anlage } from './ChecklistenZusatz';
 
 /**
  * Checklisten für Veranstaltungen: Kategorien, verantwortliche Person, Schritte mit Terminbezug. Eine Checkliste gilt für
@@ -34,6 +35,8 @@ interface Schritt {
   id: number; pos: number; titel: string; beschreibung: string | null; verantwortlich: string | null; tage_vor: number | null; faellig: string | null; termin_text: string;
   /** Hierarchie: übergeordneter Schritt, Stufe 1–5, Gliederungsnummer, Blatt = ohne Unterschritte */
   parent_id: number | null; ebene: number; nr: string; blatt: boolean;
+  /** Dokumente (in Paperless) und Links am Punkt (Issue 713) */
+  anlagen: Anlage[];
 }
 interface BezugSchritt { schritt_id: number; faellig: string | null; stand: Stand; erledigt: { am: string; von: string | null; notiz: string | null } | null; /** Schritt mit Unterschritten: Fortschritt über seine Blätter */ gruppe?: Fortschritt }
 interface Fortschritt { gesamt: number; erledigt: number; ueberfaellig: number; bald: number }
@@ -41,10 +44,12 @@ interface Bezug { id: number; event_id: number | null; titel: string; termin: st
 interface Checkliste {
   id: number; titel: string; beschreibung: string | null; kategorie_id: number | null; kategorie: string | null;
   verantwortlich: string | null; verantwortlich_id: string | null; geaendert_am: string; geaendert_von: string | null;
+  /** Aufgaben automatisch so viele Tage vor der Fälligkeit anlegen (leer = nie); jährlicher Stichtag „MM-TT“ */
+  aufgaben_tage: number | null; jaehrlich: string | null; anlagen: Anlage[];
   schritte: Schritt[]; bezuege: Bezug[];
 }
 interface Event { id: number; titel: string; termin: string; ort: string | null; abgesagt: boolean }
-interface Daten { checklisten: Checkliste[]; kategorien: Kategorie[]; personen: { id: string; name: string }[]; events: Event[]; stand_text: Record<Stand, string>; import_spalten: string[]; max_stufen: number; pflege: boolean }
+interface Daten { checklisten: Checkliste[]; kategorien: Kategorie[]; personen: { id: string; name: string }[]; events: Event[]; stand_text: Record<Stand, string>; import_spalten: string[]; max_stufen: number; pflege: boolean; /** darf Aufgaben anlegen (Vorstandssitzungen ansehen) */ aufgaben: boolean }
 /** Zeile des Baums: Kategorie (k; null = „Ohne Kategorie“), Checkliste (c) oder Schritt (s in c) */
 interface Zeile { id: string; text: string; art: 'K' | 'C' | 'S'; k?: Kategorie | null; c?: Checkliste; s?: Schritt; subRows?: Zeile[] }
 type Tabelle = { toggleAllRowsExpanded?: (v: boolean) => void; toggleRowExpanded?: (id: string, v?: boolean) => void };
@@ -130,6 +135,10 @@ export function Checklisten() {
   const [ziel, setZiel] = useState<number | null>(null);
   const [kategorien, setKategorien] = useState<{ neu: string } | null>(null);
   const [pdf, setPdf] = useState<string | null>(null);
+  /** Dokumente und Links: Punkt (id) bzw. die ganze Checkliste (0) */
+  const [anlagenZu, setAnlagenZu] = useState<number | null>(null);
+  const [einstellungen, setEinstellungen] = useState(false);
+  const [aufgabeAus, setAufgabeAus] = useState<number | null>(null);
   const [frage, setFrage] = useState<{ titel: string; text: string; tun: () => Promise<unknown> } | null>(null);
 
   const laden = useCallback(() => api.get<Daten>(CL).then(setD).catch((e) => setError(e.message)), []);
@@ -473,6 +482,13 @@ export function Checklisten() {
           <div className="portal-cl__feld"><span>Zuletzt geändert</span><Text>{tagZeit(c.geaendert_am)}{c.geaendert_von ? ` · ${c.geaendert_von}` : ''}</Text></div>
         </div>
         {c.beschreibung && <Text style={{ display: 'block', marginTop: '0.75rem', whiteSpace: 'pre-line' }}>{c.beschreibung}</Text>}
+        <div className="portal-row" style={{ marginTop: '0.75rem' }}>
+          <Icon name="history" />
+          <Text>{wiederholungText(c)}</Text>
+          {pflege && <Button design="Transparent" icon="edit" onClick={() => setEinstellungen(true)}>Wiederholung und Aufgaben</Button>}
+          <div style={{ flex: 1 }} />
+          <AnlagenKnopf anzahl={c.anlagen.length} pflege={pflege} titel={c.titel} text={`Dokumente und Links (${c.anlagen.length})`} onClick={() => setAnlagenZu(0)} />
+        </div>
       </Section>
 
       <Section title="Gültig für" count={c.bezuege.length}
@@ -526,7 +542,8 @@ export function Checklisten() {
                         {b && <td className="schmal mitte"><CheckBox accessibleName={s.blatt ? `${s.titel} erledigt` : `${s.titel}: alle Unterschritte erledigt`} checked={fertig} indeterminate={!s.blatt && !fertig && (z?.gruppe?.erledigt ?? 0) > 0}
                           disabled={!pflege || busy} title={s.blatt ? undefined : 'Hakt alle Unterschritte ab bzw. öffnet sie wieder'}
                           onChange={(e) => { const erledigt = e.target.checked; tun(() => api.post(`${CL}/bezuege/${b.id}/schritte/${s.id}`, { erledigt }).then(() => null)); }} /></td>}
-                        <td style={{ paddingLeft: `${0.625 + (s.ebene - 1) * 1.5}rem` }}><span className="portal-cl__titel"><span className="portal-cl__nr">{s.nr}</span> {s.titel}</span>{s.beschreibung && <span className="portal-cl__klein">{s.beschreibung}</span>}</td>
+                        <td style={{ paddingLeft: `${0.625 + (s.ebene - 1) * 1.5}rem` }}><span className="portal-cl__titel"><span className="portal-cl__nr">{s.nr}</span> {s.titel}
+                          {s.anlagen.length > 0 && <AnlagenKnopf anzahl={s.anlagen.length} pflege={pflege} titel={s.titel} onClick={() => setAnlagenZu(s.id)} />}</span>{s.beschreibung && <span className="portal-cl__klein">{s.beschreibung}</span>}</td>
                         <td>{s.verantwortlich ?? <span className="portal-muted">{s.blatt ? c.verantwortlich ?? '–' : ''}</span>}</td>
                         <td>{b ? (z?.faellig ? dat(z.faellig) : '–') : (s.blatt ? s.termin_text || '–' : '')}{b && s.blatt && s.termin_text && !s.faellig && <span className="portal-cl__klein">{s.termin_text}</span>}
                           {b && !s.blatt && z?.faellig && <span className="portal-cl__klein">nächster offener Unterschritt</span>}</td>
@@ -537,6 +554,8 @@ export function Checklisten() {
                             <Button design="Transparent" icon="navigation-up-arrow" tooltip="Nach oben (innerhalb der Stufe)" accessibleName={`${s.titel} nach oben`} disabled={reihe[0].id === s.id || busy} onClick={() => verschieben(i, -1)} />
                             <Button design="Transparent" icon="navigation-down-arrow" tooltip="Nach unten (innerhalb der Stufe)" accessibleName={`${s.titel} nach unten`} disabled={reihe.at(-1)!.id === s.id || busy} onClick={() => verschieben(i, 1)} />
                             {s.ebene < d.max_stufen && <Button design="Transparent" icon="add" tooltip="Unterschritt anlegen" accessibleName={`Unterschritt zu ${s.titel}`} onClick={() => setSchritt(schrittForm(c.id, undefined, s.id))} />}
+                            <Button design="Transparent" icon="attachment" tooltip="Dokumente und Links" accessibleName={`Dokumente und Links zu ${s.titel}`} onClick={() => setAnlagenZu(s.id)} />
+                            {d.aufgaben && <Button design="Transparent" icon="task" tooltip={s.blatt ? 'Als Aufgabe anlegen' : 'Als Aufgabe anlegen (Unterpunkte werden Schritte)'} accessibleName={`${s.titel} als Aufgabe anlegen`} onClick={() => setAufgabeAus(s.id)} />}
                             <Button design="Transparent" icon="edit" tooltip="Ändern oder umhängen" accessibleName={`${s.titel} ändern`} onClick={() => setSchritt(schrittForm(c.id, s))} />
                             <Button design="Transparent" icon="delete" tooltip="Löschen" accessibleName={`${s.titel} löschen`} onClick={() => setFrage({
                               titel: 'Schritt löschen', text: `Schritt „${s.titel}“ löschen${s.blatt ? '' : ' – mit allen Unterschritten'}? Er entfällt für alle zugeordneten Veranstaltungen.`, tun: () => api.del(`${CL}/schritte/${s.id}`),
@@ -580,6 +599,15 @@ export function Checklisten() {
       <BusyIndicator active={!d} delay={300} style={{ display: 'block', width: '100%' }}>
         <div className="portal-busy-inhalt">{c ? detail : uebersicht}</div>
       </BusyIndicator>
+
+      {/* ---------- Dokumente und Links, Wiederholung und Aufgaben (Issue 713/688) */}
+      {c && anlagenZu !== null && (anlagenZu === 0 || c.schritte.some((s) => s.id === anlagenZu)) && (
+        <AnlagenDialog c={c} punkt={c.schritte.find((s) => s.id === anlagenZu) ?? null} pflege={pflege} onClose={() => setAnlagenZu(null)} onGeaendert={laden} />
+      )}
+      {c && einstellungen && <EinstellungenDialog c={c} onClose={() => setEinstellungen(false)} onFertig={laden} />}
+      {c && aufgabeAus !== null && c.schritte.some((s) => s.id === aufgabeAus) && (
+        <AufgabeDialog c={c} punkt={c.schritte.find((s) => s.id === aufgabeAus)!} bezugId={b?.id ?? null} onClose={() => setAufgabeAus(null)} onFertig={laden} />
+      )}
 
       {/* ---------- Checkliste anlegen / ändern */}
       <Dialog open={!!kopf} headerText={kopf?.id ? 'Checkliste ändern' : 'Neue Checkliste'} onClose={() => setKopf(null)}

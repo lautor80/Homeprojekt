@@ -13,7 +13,7 @@ import { einstellungLink } from '@core/einstellungen';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { ImportDialog, ImportKnopf, type ImportSchritt } from '@core/components/ImportDialog';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
-import { Section } from '@core/components/Section';
+import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { dat, dateiLesen } from '../util';
 import {
@@ -232,13 +232,23 @@ export function Vorstand() {
             </Tab>
             <Tab data-key="aufgaben" text={`Aufgaben (${offeneAufgaben} offen)`} icon="task" selected={tab === 'aufgaben'}>
               <Section flush plain>
-                <h3 className="portal-vs__zwischen">Aus dem Themenparkplatz (Checklistenschritte)</h3>
-                {!meineSchritte ? <BusyIndicator active /> : aufgabe && !schmal ? (
-                  <MasterDetail masterWidth="24rem"
-                                master={<SchritteTabelle schritte={meineSchritte} pflege={d.pflege} aktiv={aufgabe} kompakt onAuswahl={aufgabeWaehlen} onThema={setThema} onGeaendert={() => { aufgabenLaden(); laden(); }} onFehler={setError} />}
-                                detail={<AufgabePanel schrittId={aufgabe} quelle="vorstand" ids={aufgabenIds} onWechsel={aufgabeWaehlen} onClose={() => aufgabeWaehlen(null)}
-                                                      onGeaendert={() => { aufgabenLaden(); laden(); }} onThema={setThema} />} />
-                ) : <SchritteTabelle schritte={meineSchritte} pflege={d.pflege} onAuswahl={aufgabeWaehlen} onThema={setThema} onGeaendert={() => { aufgabenLaden(); laden(); }} onFehler={setError} />}
+                {/* Aufgaben aus dem Themenparkplatz – und, in einem eigenen Abschnitt, die nur aus Checklisten entstandenen (Issue 713) */}
+                {([['Aus dem Themenparkplatz (Checklistenschritte)', false, meineFilter ? 'Keine eigenen Aufgaben.' : 'Keine Aufgaben.'],
+                   ['Aus Checklisten', true, 'Keine Aufgabe, die nur aus einer Checkliste entstanden ist. Anlegen: Vorstand → Checklisten, am Punkt „Als Aufgabe anlegen“ – oder automatisch vor der Fälligkeit.']] as const).map(([kopf, ausCl, leerText]) => {
+                  const liste = meineSchritte?.filter((s) => !!s.nur_checkliste === ausCl);
+                  const neuLaden = () => { aufgabenLaden(); laden(); };
+                  return (
+                    <div key={kopf}>
+                      <h3 className="portal-vs__zwischen">{kopf}</h3>
+                      {!liste ? <BusyIndicator active /> : ausCl && !liste.length ? <Empty>{leerText}</Empty> : aufgabe && !schmal && liste.some((s) => s.id === aufgabe) ? (
+                        <MasterDetail masterWidth="24rem"
+                                      master={<SchritteTabelle schritte={liste} pflege={d.pflege} aktiv={aufgabe} kompakt onAuswahl={aufgabeWaehlen} onThema={setThema} onGeaendert={neuLaden} onFehler={setError} />}
+                                      detail={<AufgabePanel schrittId={aufgabe} quelle="vorstand" ids={aufgabenIds} onWechsel={aufgabeWaehlen} onClose={() => aufgabeWaehlen(null)}
+                                                            onGeaendert={neuLaden} onThema={setThema} />} />
+                      ) : <SchritteTabelle schritte={liste} pflege={d.pflege} onAuswahl={aufgabeWaehlen} onThema={setThema} onGeaendert={neuLaden} onFehler={setError} />}
+                    </div>
+                  );
+                })}
                 {aufgabe && schmal && <AufgabeDialog schrittId={aufgabe} quelle="vorstand" ids={aufgabenIds} onWechsel={aufgabeWaehlen} onClose={() => aufgabeWaehlen(null)}
                                                      onGeaendert={() => { aufgabenLaden(); laden(); }} onThema={(id) => { aufgabeWaehlen(null); setThema(id); }} />}
                 <h3 className="portal-vs__zwischen">Aus Protokollen</h3>

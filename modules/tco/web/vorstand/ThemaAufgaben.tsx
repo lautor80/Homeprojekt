@@ -387,14 +387,21 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
 export function VorlageDialog({ themaId, bis, onClose, onFertig }: { themaId: number; bis: string; onClose: () => void; onFertig: () => void }) {
   const [l, setL] = useState<{ id: number; titel: string; kategorie: string | null; schritte: number }[] | null>(null);
   const [wahl, setWahl] = useState<number | null>(null);
+  /** einzelner Punkt oder Knoten statt der ganzen Checkliste (Issue 713) */
+  const [punkte, setPunkte] = useState<{ id: number; titel: string; nr: string; ebene: number; blatt: boolean; termin_text: string; anlagen: number }[] | null>(null);
+  const [punkt, setPunkt] = useState<number | null>(null);
   const [ziel, setZiel] = useState(bis);
   const [mail, setMail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   useEffect(() => { api.get<{ vorlagen: { id: number; titel: string; kategorie: string | null; schritte: number }[] }>(`${VS}/vorlagen`).then((r) => setL(r.vorlagen)).catch((e) => setFehler(e.message)); }, []);
+  useEffect(() => {
+    setPunkte(null); setPunkt(null);
+    if (wahl) api.get<{ punkte: NonNullable<typeof punkte> }>(`${VS}/vorlagen/${wahl}/punkte`).then((r) => setPunkte(r.punkte)).catch((e) => setFehler(e.message));
+  }, [wahl]);
   async function uebernehmen() {
     setBusy(true); setFehler(null);
-    try { const r = await api.post<{ text: string }>(`${VS}/themen/${themaId}/vorlage`, { checkliste_id: wahl, ziel, benachrichtigen: mail }); toast(r.text); onFertig(); }
+    try { const r = await api.post<{ text: string }>(`${VS}/themen/${themaId}/vorlage`, { checkliste_id: wahl, punkt_id: punkt, ziel, benachrichtigen: mail }); toast(r.text); onFertig(); }
     catch (e) { setFehler((e as Error).message); setBusy(false); }
   }
   return (
@@ -412,12 +419,21 @@ export function VorlageDialog({ themaId, bis, onClose, onFertig }: { themaId: nu
               {l.map((c) => <Option key={c.id} data-id={c.id} selected={wahl === c.id}>{c.titel}{c.kategorie ? ` (${c.kategorie})` : ''} · {c.schritte} Schritte</Option>)}
             </Select>
           </FieldBox>
+          {wahl && punkte && punkte.length > 0 && (
+            <FieldBox label="Was übernehmen?">
+              <Select accessibleName="Punkt der Checkliste" onChange={(e) => setPunkt(Number((e.detail.selectedOption as HTMLElement).dataset.id) || null)}>
+                <Option data-id="" selected={!punkt}>die ganze Checkliste</Option>
+                {punkte.map((p) => <Option key={p.id} data-id={p.id} selected={punkt === p.id}>{'\u00a0\u00a0'.repeat(p.ebene - 1)}{p.nr} {p.titel}{p.blatt ? '' : ' (mit Unterpunkten)'}{p.anlagen ? ` · ${p.anlagen} Dok.` : ''}</Option>)}
+              </Select>
+            </FieldBox>
+          )}
           <FieldBox label="Zieldatum (Termine „x Tage vorher“ rechnen davon)">
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={ziel} onChange={(e) => setZiel(e.detail.value)} />
           </FieldBox>
           <CheckBox text="Verantwortliche gleich per E-Mail benachrichtigen" checked={mail} onChange={(e) => setMail(e.target.checked)} />
           <Text className="portal-muted portal-vs__klein">
-            Jeder Schritt ohne Unterschritte wird eine Aufgabe. Steht in der Vorlage ein Name aus Vorstand oder Helfern, wird er verantwortlich,
+            Jeder Schritt ohne Unterschritte wird eine Aufgabe – von der ganzen Checkliste, einem Knoten (seine Unterpunkte) oder einem einzelnen Punkt.
+            Hinweise, Dokumente und Links des Punkts gehen mit. Steht in der Vorlage ein Name aus Vorstand oder Helfern, wird er verantwortlich,
             sonst der Einreicher bzw. ein Externer mit dem Namen aus der Vorlage. Danach lässt sich alles anpassen.
           </Text>
         </FormGrid>

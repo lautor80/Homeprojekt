@@ -45,6 +45,8 @@ export async function checklistenRoutes(app: FastifyInstance) {
   app.get('/checklisten', lesen, async (req) => ({
     checklisten: await checklistenLesen(DB), kategorien: await kategorienLesen(DB), personen: await personenLesen(DB),
     events: await eventsZurAuswahl(DB), stand_text: STAND_TEXT, import_spalten: IMPORT_SPALTEN, max_stufen: MAX_STUFEN, pflege: can(req, P_CL.edit),
+    /** Aufgaben aus Punkten anlegen (Issue 713): Checklisten pflegen und Vorstandssitzungen ansehen */
+    aufgaben: can(req, P_CL.edit) && can(req, 'tco.vorstand:display'),
   }));
 
   app.get('/checklisten/:id', lesen, async (req) => checklisteLesen(DB, pId.parse(req.params).id));
