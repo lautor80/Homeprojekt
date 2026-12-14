@@ -193,3 +193,4 @@
 .portal-wk__link { color: var(--sapLinkColor); cursor: pointer; }
 .portal-wk__link:hover { text-decoration: underline; }
 .portal-wk__tab td.portal-wk__rg { white-space: normal; min-width: 12rem; }
+.portal-wk__st--un { background: var(--sapIndicationColor_6_Background, #e1f4ff); color: var(--sapIndicationColor_6_TextColor, #046c7a); border: 1px dashed currentColor; }

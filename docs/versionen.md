@@ -136,6 +136,7 @@ Schwerpunkte: TC Oberthal 117 · Euroflex 2 · Vermietung 1 · Portalbasis 55
 - 13.12.2026 [#729](https://github.com/lautor80/Homeprojekt/pull/729) Rechnungen ohne Hallenbuchung: Hauptzahler je Person („Rechnung an“)
 - 13.12.2026 [#730](https://github.com/lautor80/Homeprojekt/pull/730) Kontrolle Winterhallenrunde: Einsätze je Spieler und je Spieltag, Druck und Excel
 - 13.12.2026 [#731](https://github.com/lautor80/Homeprojekt/pull/731) Winterhallenrunde: eigene Mannschaften trotz „e.V.“ im Vereinsnamen, Spieltage ohne Spielbericht sichtbar
+- 13.12.2026 [#733](https://github.com/lautor80/Homeprojekt/pull/733) Kontrolle Winterhallenrunde: Zuordnung der Rechnungen über Erlöskonto 8009 und Namen, Status „keine Rechnung gefunden“
 
 **Fehlerbehebung**
 

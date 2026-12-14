@@ -9,7 +9,7 @@ Gezählt werden nur Spieltage mit Spielbericht.
 
 ## Aufbau (Torsten 13.12.2026: „erst je Spieler, dann je Spieltag“)
 
-1. **Alle Einsätze je Spieler:** Mannschaft, Spieltage, Einzel, Doppel, davon abgerechnet / offen / ausgelassen, Betrag, bezahlt und die
+1. **Alle Einsätze je Spieler:** Mannschaft, Spieltage, Einzel, Doppel, davon abgerechnet / offen / ausgelassen / keine Rechnung gefunden, Betrag, bezahlt und die
    Rechnungen (Klick öffnet die Rechnung in der Hallenabrechnung; „an …“ nennt den Hauptzahler). Darunter die Gesamtsumme.
 2. **Je Spieltag mit Status:** Kopf mit Datum, Mannschaft, Begegnung und Stand des Spieltags (noch nicht / teilweise abgerechnet,
    abgerechnet, abgerechnet und bezahlt), Absprung zum Spielbericht und – solange offen – „jetzt abrechnen“. Je Spieler: Einsätze,
@@ -39,7 +39,21 @@ PDF speicherbar. **Excel** lädt beide Teile als CSV (Semikolon, für Excel).
   Zeile, z. B. „zahlt Heimatverein“).
 - **Ältere Abrechnungen** (vor dieser Auswertung): Zuordnung über den Positionstext „Spielbericht <Datum> <Heim> - <Gast>“ und den Namen
   (Rechnungsempfänger bzw. „für <Name> – …“ bei Hauptzahlern); im Bericht „über Text zugeordnet“, im Ausdruck mit *.
-- Spieltag verrechnet, Spieler nirgends gefunden: *ausgelassen* („bei der Abrechnung des Spieltags nicht übernommen“).
+- **Zuordnung über das Erlöskonto 8009** (Torsten 13.12.2026: „alle Buchungen seit dem 1.10. sind auf 8009 und den Namen sauber
+  zuzuordnen“): Für jeden Einsatz, der danach noch nicht feststeht, sucht die Kontrolle eine Rechnungsposition der Saison
+  (1.10. bis 30.9., Positionsdatum, ersatzweise Anlagedatum der Rechnung) mit Betrag über 0 und Erlöskonto **8009** (Konto der Position,
+  ersatzweise das des Produkts) und passendem **Namen**: Rechnungsempfänger (Name oder Adressnummer des Mitglieds) bzw. bei Hauptzahlern
+  der Name aus „für <Name> – …“. Jede Position zählt nur für **einen** Einsatz. Reihenfolge: zuerst Positionen, deren Text das Datum des
+  Spieltags nennt (z. B. „28.11.“), dann die älteste freie Position ab dem Spieltag, sonst die älteste freie überhaupt. Im Bericht
+  „über Konto 8009 zugeordnet“, im Ausdruck mit **, in Excel Spalte „zugeordnet über“.
+- **keine Rechnung gefunden:** Spieltag ist verrechnet, für den Spieler gibt es aber weder eine gespeicherte Abrechnung noch eine passende
+  Position. Das heißt **nicht** „bezahlt“ und nicht „bewusst ausgelassen“. *Ausgelassen* steht nur noch, wenn im Dialog ausdrücklich
+  *Auslassen* gewählt wurde (mit Grund).
+- **Grenzen der Zuordnung über das Konto:** Das Konto steht fest im Programm (`WINTER_KONTO` in `halle/winterkontrolle.ts`), es ist keine
+  Einstellung. Eine Sammelposition für mehrere Spieltage (eine Zeile, Menge 3) deckt nur **einen** Einsatz. Zahlt ein Hauptzahler ohne
+  „für <Name>“ im Text, wird die Position ihm selbst zugerechnet, nicht dem Kind. Abweichende Schreibweisen des Namens auf der Rechnung
+  werden nicht erkannt. Welche Position zu welchem Spieltag gehört, ist bei Positionen ohne Datum im Text eine Annahme (Reihenfolge) –
+  die Summe je Spieler stimmt, die Zeile je Spieltag kann vertauscht sein.
 - Wird eine abgerechnete Position später gelöscht, steht der Einsatz wieder auf *offen* mit Hinweis.
 
 Datenauskunft: `sb_verrechnung` (abgerechnete Person) und `sb_verrechnung_zahler` (Hauptzahler) im Register.
