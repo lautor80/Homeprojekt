@@ -4,27 +4,61 @@ teil: 5
 reihenfolge: 50
 apps: /tco/finanz, /tco/forecast
 fuer: Kassenwart, Vorstand
-stand: 2026-12-13
+stand: 2026-12-14
 ---
-Zwei Auswertungen für den Überblick: Wie steht der Verein finanziell, und was bringen die Beiträge im nächsten Jahr?
+Zwei Auswertungen für den Überblick: **Einnahmen und Ausgaben** zeigt, wie der Verein finanziell steht – im Jahr, je Monat, je Konto und je Profit-Center. Der **Beitragsforecast** rechnet aus den laufenden Verträgen hoch, was an Beiträgen hereinkommt.
 
-Du findest beide Apps im Menü unter **Finanzen**.
+Du findest beide Apps im Menü unter **Finanzen**. Beide lesen nur und ändern nichts an der Buchhaltung.
 
 ![Einnahmen und Ausgaben: Kennzahlen und Abgleich der Geldkonten (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/finanzen.png)
 
-## Einnahmen und Ausgaben
+## Einnahmen und Ausgaben: die Seite auf einen Blick
 
-- Kennzahlen: Einnahmen, Ausgaben, Gewinn und Geldbestand im gewählten Jahr.
-- Säulen je Monat und eine Tabelle über fünf Jahre.
-- Geldkonten mit Anfangsbestand, Zugang und Abgang.
-- **Liquidität** mit noch nicht bezahlten Rechnungen aus Halle, Verzehr und Beitragsläufen.
-- **Ergebnis je Profit-Center**, etwa Halle, Clubhaus oder Jugend, mit Vorjahr. Jede Zeile lässt sich bis auf die Konten aufklappen.
+Oben rechts wählst du das **Geschäftsjahr**; das Symbol mit den Pfeilen lädt neu. Mit **Zur Präsentation** (wenn eingeschaltet) und den kleinen Folien-Ecken an Kacheln und Diagrammen übernimmst du einen Bereich als Folie in die [Präsentationen](kapitel:tco-praesentationen).
 
-## Beitragsforecast
+Die Seite ist von oben nach unten aufgebaut:
 
-Rechnet aus den laufenden Verträgen hoch, was je Monat an Beiträgen hereinkommt, für dieses und das nächste Jahr, mit Vorjahr zum Vergleich. Aufklappen zeigt die Mitglieder.
+| Bereich | Inhalt |
+| --- | --- |
+| Kacheln | **Einnahmen** (Konten 8001–8999), **Ausgaben** (Konten 2001–7999), **Gewinn** (Einnahmen − Ausgaben) und **Geldbestand** (Summe der Geldkonten mit Veränderung) |
+| Abgleich Geldkonten | Anfangsbestand, Kontostand und Veränderung der Geldkonten gegen den Gewinn; die Differenz erklären Tilgungen, Geldtransit und durchlaufende Posten |
+| **Kontostände Geldkonten** | jedes Geldkonto mit Stand und Datum der letzten Buchung, dazu die Liquidität: Kontostand inklusive noch nicht bezahlter Rechnungen aus Halle, Verzehr und Beitragsläufen |
+| **Verlauf** | Säulen Einnahmen und Ausgaben je Monat |
+| **Monatsverlauf Geldkonten** | Linien je Geldkonto; wähle **Jahre** und **Geldkonten** zum Vergleich |
+| **Einnahmen und Ausgaben je Monat** | Tabelle mit Monat, Einnahmen, Ausgaben, Ergebnis und kumuliert; unten die Gesamtzeile |
+| **Einnahmen und Ausgaben je Geschäftsjahr** | dieselben Werte über die letzten Jahre |
+| **Geldkonten** | je Geldkonto Anfangsbestand, Zugang, Abgang und Endbestand |
+| **Top 5 Konten** | die größten Einnahme- und Ausgabekonten mit Veränderung zum Vorjahr |
+| **Ergebnis je Profit-Center** | Halle, Clubhaus, Jugendarbeit, Vereinsbetrieb, Turniere … mit Einnahmen, Ausgaben, Ergebnis, Vorjahr und Veränderung, dazu zwei Diagramme |
+| **Einnahmen je Konto**, **Ausgaben je Konto** | jedes Konto mit Betrag im Jahr |
+
+### Ergebnis je Profit-Center lesen
+
+Jede Zeile ist ein Profit-Center. Mit dem Pfeil klappst du sie auf und siehst die Konten dahinter. Die letzte Zeile **Gesamt (Gewinn)** ist die Summe. Grün heißt Überschuss bzw. Verbesserung, rot Fehlbetrag bzw. Verschlechterung. Konten ohne Profit-Center nennt der Hinweis unter der Tabelle; die Zuordnung pflegst du im [Kontenstamm](kapitel:tco-konten-produkte).
+
+## Beitragsforecast: die Seite auf einen Blick
+
+| Bereich | Inhalt |
+| --- | --- |
+| Kopf | **Basisjahr**, Schalter **Mitglieder anzeigen**, Kennzahlen **Beiträge** (Basisjahr), **Forecast** (Folgejahr) und **Veränderung**; Knopf **Neu berechnen** |
+| **Verlauf** | Säulen je Monat: Basisjahr gegen Forecast |
+| **Beiträge je Monat** | je Monat Vorjahr (grau), Basisjahr, Forecast (fett) und Veränderung |
+| **Beiträge je Vertragsart** | gruppiert nach Kategorie: je Vertragsart **Verträge**, **Beitragspreis**, Beträge der Jahre und **Veränderung** |
+
+Mit **Mitglieder anzeigen** stehen unter jeder Vertragsart die einzelnen Mitglieder. So siehst du, wer zum Forecast beiträgt.
+
+> Gerechnet wird je Monatserster: im Januar alle Beiträge, im Juli ohne Spende, in den übrigen Monaten das Jugendtraining. Grundlage sind die heute laufenden Verträge und die Beträge aus den [Mitgliedsbeiträgen](kapitel:tco-beitraege-sollstellung). Kündigungen zum Jahresende sind schon berücksichtigt; neue Mitglieder kommen erst mit ihrem Vertrag hinzu.
 
 ## Gut zu wissen
 
-- Beide Apps lesen nur. Sie ändern nichts an der Buchhaltung.
-- Welches Konto zu welchem Profit-Center gehört, steht im Kontenstamm.
+- Einnahmen und Ausgaben rechnen nach Zahlungsfluss (Einnahmen-Ausgaben-Rechnung), wie die [FI-Belege](kapitel:tco-fi-belege).
+- Stornierte Buchungen und ihre Stornos heben sich auf und erscheinen nicht.
+- Für den Jahresabschluss mit Anlagevermögen nutzt du [Jahresabschluss und Kassenprüfung](kapitel:tco-abschluss-kassenpruefung).
+
+## Wenn etwas nicht klappt
+
+| Problem | Lösung |
+| --- | --- |
+| Ein Monat fehlt oder ist zu niedrig. | Die Kontoauszüge des Monats sind noch nicht importiert. Bankimport in den FI-Belegen nachholen. |
+| Ein Profit-Center fehlt. | Den Konten ist noch kein Profit-Center zugeordnet. Im Kontenstamm nachtragen. |
+| Der Forecast weicht von der Sollstellung ab. | Der Forecast rechnet mit heutigen Verträgen und Beträgen; spätere Eintritte, Austritte oder individuelle Beträge verändern den Einzug. |
