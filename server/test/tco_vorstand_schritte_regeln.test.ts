@@ -54,8 +54,8 @@ test('Verlauf: Systemtext nennt nur, was sich geändert hat', () => {
   const alt = { titel: 'A', verantwortlich: 'Muster, Erika', faellig: '2026-12-01', status: 'OFFEN' as const };
   assert.equal(aenderungText('A', alt, alt), null);
   assert.equal(aenderungText('A', alt, { ...alt, verantwortlich: 'Laub, Torsten', faellig: null }),
-    'Schritt „A“: verantwortlich: Muster, Erika → Laub, Torsten · Termin: 01.12.2026 → ohne Termin');
-  assert.equal(aenderungText('B', alt, { ...alt, titel: 'B' }), 'Schritt „B“: umbenannt (vorher „A“)');
+    'Aufgabe „A“: verantwortlich: Muster, Erika → Laub, Torsten · Termin: 01.12.2026 → ohne Termin');
+  assert.equal(aenderungText('B', alt, { ...alt, titel: 'B' }), 'Aufgabe „B“: umbenannt (vorher „A“)');
 });
 
 test('Namen aus Vorlagen: Reihenfolge und Schreibweise egal', () => {

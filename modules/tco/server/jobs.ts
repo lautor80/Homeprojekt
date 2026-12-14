@@ -342,7 +342,7 @@ export const TCO_JOBS: JobDef[] = [
   {
     id: 'tco.vorstand.erinnerung',
     text: 'Erinnerung an Aufgaben aus dem Themenparkplatz',
-    beschreibung: 'Erinnert die Verantwortlichen offener Checklistenschritte per E-Mail, wenn der Termin in höchstens drei Tagen ist oder schon '
+    beschreibung: 'Erinnert die Verantwortlichen offener Aufgaben per E-Mail, wenn der Termin in höchstens drei Tagen ist oder schon '
       + 'vorbei – je Schritt höchstens einmal in sieben Tagen. Bei überfälligen Schritten geht eine Kopie an den Betreuer aus dem Vorstand. '
       + 'Die E-Mail nennt den Weg über „Meine Aufgaben“ (mit Portalzugang) und immer auch den persönlichen Link. Externe bekommen nichts.',
     bereich: 'Vorstand → Vorstandssitzungen',

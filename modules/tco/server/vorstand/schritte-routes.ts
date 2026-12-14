@@ -39,7 +39,7 @@ const nr = z.coerce.number().int().positive();
 const pId = z.object({ id: nr });
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');
 const schrittSchema = z.object({
-  titel: z.string().trim().min(1, 'Bitte den Schritt benennen.').max(200), beschreibung: z.string().max(10_000).nullish(),
+  titel: z.string().trim().min(1, 'Bitte die Aufgabe benennen.').max(200), beschreibung: z.string().max(10_000).nullish(),
   faellig: datum.nullish().or(z.literal('').transform(() => null)), adrnr: z.string().max(20).nullish(), extern: z.string().max(120).nullish(),
   benachrichtigen: z.boolean().default(true),
   /** Projekt (Issue 692): fehlt = vom Thema erben bzw. unverändert, null = ohne */
@@ -80,7 +80,7 @@ export async function schrittMails(ids: number[], anlass: Anlass, von: Wer, log:
   for (const id of ids) {
     const d = await mailDaten(DB, id, anlass, portal);
     if (!d) {
-      if (anlass !== 'ERLEDIGT') hinweise.push(`Schritt ${id}: keine E-Mail-Adresse oder extern – bitte den Link anders weitergeben.`);
+      if (anlass !== 'ERLEDIGT') hinweise.push(`Aufgabe ${id}: keine E-Mail-Adresse oder extern – bitte den Link anders weitergeben.`);
       continue;
     }
     try {
@@ -89,7 +89,7 @@ export async function schrittMails(ids: number[], anlass: Anlass, von: Wer, log:
         modus: 'senden', anwendung: 'Vorstandssitzungen', objekt: `VS_SCHRITT:${id}`, an: d.an, cc: d.cc ?? undefined, betreff: t.betreff, text: t.text,
         benutzer: von.name, anhaenge: [], persoenlich: false,
         // Mails mit persönlichem Link werden nie gespeichert – neu auslösen statt wiederholen
-        wiederholung: d.mitLink ? { art: 'NEU_AUSLOESEN', hinweis: 'Im Thema am Schritt „Benachrichtigen“ erneut senden (Vorstandssitzungen → Themenparkplatz).' } : undefined,
+        wiederholung: d.mitLink ? { art: 'NEU_AUSLOESEN', hinweis: 'Im Thema an der Aufgabe „Benachrichtigen“ erneut senden (Vorstandssitzungen → Themenparkplatz).' } : undefined,
       });
       if (r.status === 'fehler') { hinweise.push(`${d.werte.Verantwortlich}: ${r.fehler}`); continue; }
       gesendet++;
@@ -101,10 +101,10 @@ export async function schrittMails(ids: number[], anlass: Anlass, von: Wer, log:
         // Mit Schrittbezug zeigt der Verlauf den Schritt schon in der Kopfzeile – dann den Titel nicht im Text wiederholen
         const zumSchritt = anlass === 'ERLEDIGT';
         await anmerkungAnlegen(tx, { thema_id: Number(s.thema_id), schritt_id: zumSchritt ? null : id, art: 'SYSTEM', sichtbarkeit: zumSchritt ? 'INTERN' : 'GETEILT',
-          text: `${was}${zumSchritt ? ` zum Schritt „${s.titel}“` : ''} per E-Mail an ${d.an}`, weg: 'SYSTEM' }, von);
+          text: `${was}${zumSchritt ? ` zur Aufgabe „${s.titel}“` : ''} per E-Mail an ${d.an}`, weg: 'SYSTEM' }, von);
       });
     } catch (e) {
-      log.warn({ schritt: id, err: (e as Error).message }, 'Vorstandssitzungen: E-Mail zum Schritt nicht gesendet');
+      log.warn({ schritt: id, err: (e as Error).message }, 'Vorstandssitzungen: E-Mail zur Aufgabe nicht gesendet');
       hinweise.push(`${d.werte.Verantwortlich}: ${(e as Error).message}`);
     }
   }
@@ -168,7 +168,7 @@ export async function schritteRoutes(app: FastifyInstance) {
     const { benachrichtigen, ...b } = schrittSchema.parse(req.body);
     const sid = await change(req, (tx) => schrittAnlegen(tx, id, b, zugriff(req), heute()), { action: 'VS_SCHRITT' });
     const m = benachrichtigen && b.adrnr ? await schrittMails([sid], 'ZUGEWIESEN', zugriff(req), req.log) : { gesendet: 0, hinweise: [] };
-    return { id: sid, text: ['Schritt angelegt.', mailText(m)].filter(Boolean).join(' ') };
+    return { id: sid, text: ['Aufgabe angelegt.', mailText(m)].filter(Boolean).join(' ') };
   });
 
   /** Schritt aus der Sitzung (z. B. zu einem Beschluss): Thema des Punkts, sonst wird eines angelegt */
@@ -184,7 +184,7 @@ export async function schritteRoutes(app: FastifyInstance) {
       return { thema_id: t.thema_id, id: await schrittAnlegen(tx, t.thema_id, b, zugriff(req), heute(), { sitzung_id: t.sitzung_id, eintrag_id: eintrag_id ?? null }) };
     }, { action: 'VS_SCHRITT' });
     const m = benachrichtigen && b.adrnr ? await schrittMails([r.id], 'ZUGEWIESEN', zugriff(req), req.log) : { gesendet: 0, hinweise: [] };
-    return { ...r, text: ['Schritt angelegt – er steht beim Thema und unter Aufgaben.', mailText(m)].filter(Boolean).join(' ') };
+    return { ...r, text: ['Aufgabe angelegt – sie steht beim Thema und unter Aufgaben.', mailText(m)].filter(Boolean).join(' ') };
   });
 
   app.put('/vorstand/schritte/:id', lesen, async (req) => {
@@ -198,7 +198,7 @@ export async function schritteRoutes(app: FastifyInstance) {
   app.delete('/vorstand/schritte/:id', lesen, async (req) => {
     const { id } = pId.parse(req.params);
     await change(req, (tx) => schrittLoeschen(tx, id, zugriff(req)), { action: 'VS_SCHRITT' });
-    return { text: 'Schritt gelöscht.' };
+    return { text: 'Aufgabe gelöscht.' };
   });
 
   /**
@@ -208,7 +208,7 @@ export async function schritteRoutes(app: FastifyInstance) {
   app.get('/vorstand/schritte/:id/detail', lesen, async (req) => {
     const { id } = pId.parse(req.params);
     const [s] = await DB`select thema_id from tco.vs_schritte where id = ${id}`;
-    if (!s) throw new BusinessError('Den Schritt gibt es nicht (mehr).', 404);
+    if (!s) throw new BusinessError('Die Aufgabe gibt es nicht (mehr).', 404);
     const themaId = Number(s.thema_id);
     const userId = req.user?.id ?? null;
     const t = await themaLesen(DB, themaId, userId, heute());
@@ -230,7 +230,7 @@ export async function schritteRoutes(app: FastifyInstance) {
     const b = z.object({ status: z.enum(['OFFEN', 'IN_ARBEIT', 'ERLEDIGT', 'ENTFAELLT']) }).parse(req.body);
     await change(req, async (tx) => {
       const [s] = await tx`select thema_id, exists (select 1 from tco.vs_umlauf u where u.folge_schritt_id = ${id}) as umlauf_folge from tco.vs_schritte where id = ${id}`;
-      if (!s) throw new BusinessError('Den Schritt gibt es nicht (mehr).', 404);
+      if (!s) throw new BusinessError('Die Aufgabe gibt es nicht (mehr).', 404);
       // Folgeaufgabe eines Umlaufbeschlusses: Thema ist mit der Annahme abgeschlossen, die Aufgabe bleibt abzuhaken
       await themaFuerSchritte(tx, Number(s.thema_id), zugriff(req), { auchAbgeschlossen: !!s.umlauf_folge });
       await statusSetzen(tx, id, b.status, zugriff(req), 'PFLEGE');
@@ -248,7 +248,7 @@ export async function schritteRoutes(app: FastifyInstance) {
   app.post('/vorstand/schritte/:id/benachrichtigen', lesen, async (req) => {
     const { id } = pId.parse(req.params);
     const [s] = await DB`select thema_id from tco.vs_schritte where id = ${id}`;
-    if (!s) throw new BusinessError('Den Schritt gibt es nicht (mehr).', 404);
+    if (!s) throw new BusinessError('Die Aufgabe gibt es nicht (mehr).', 404);
     await change(req, (tx) => themaFuerSchritte(tx, Number(s.thema_id), zugriff(req)));
     const m = await schrittMails([id], 'ZUGEWIESEN', zugriff(req), req.log);
     if (!m.gesendet) throw new BusinessError(m.hinweise.join(' ') || 'Die E-Mail konnte nicht gesendet werden.');
@@ -267,7 +267,7 @@ export async function schritteRoutes(app: FastifyInstance) {
       const ids = (await DB`select id from tco.vs_schritte where id = any(${neu}) and benachrichtigt_am is null and adrnr is not null`).map((r) => Number(r.id));
       m = await schrittMails(ids, 'ZUGEWIESEN', zugriff(req), req.log);
     }
-    return { anzahl: n, text: [`${n} Schritt${n === 1 ? '' : 'e'} übernommen.`, mailText(m)].filter(Boolean).join(' ') };
+    return { anzahl: n, text: [`${n} Aufgabe${n === 1 ? '' : 'n'} übernommen.`, mailText(m)].filter(Boolean).join(' ') };
   });
 
   /**
@@ -299,7 +299,7 @@ export async function schritteRoutes(app: FastifyInstance) {
         m = await schrittMails(ids, 'ZUGEWIESEN', zugriff(req), req.log);
       }
       const n = r.ids.length;
-      return { id: r.ids[0], ids: r.ids, thema_id: r.thema_id, text: [`„${r.titel}“ mit ${n} Schritt${n === 1 ? '' : 'en'} aus der Checkliste angelegt – zu finden unter Aufgaben → „Aus Checklisten“.`, mailText(m)].filter(Boolean).join(' ') };
+      return { id: r.ids[0], ids: r.ids, thema_id: r.thema_id, text: [`„${r.titel}“ mit ${n} Aufgabe${n === 1 ? '' : 'n'} aus der Checkliste angelegt – zu finden unter Aufgaben.`, mailText(m)].filter(Boolean).join(' ') };
     }
     const r = await change(req, (tx) => freieAufgabe(tx, b, zugriff(req), heute()), { action: 'VS_SCHRITT' });
     const m = benachrichtigen && b.adrnr ? await schrittMails([r.id], 'ZUGEWIESEN', zugriff(req), req.log) : { gesendet: 0, hinweise: [] };

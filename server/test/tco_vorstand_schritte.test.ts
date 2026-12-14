@@ -320,7 +320,7 @@ test('Löschen und Abschließen: Thema mit Schritten nicht löschen; abschließe
   const d = (await call('GET', `${V}/themen/${thema}`)).body;
   assert.deepEqual(d.schritte.map((s: any) => s.status), ['ENTFAELLT', 'ENTFAELLT', 'ERLEDIGT', 'ENTFAELLT']);
   const sys = d.anmerkungen.filter((a: any) => a.art === 'SYSTEM').map((a: any) => a.text);
-  assert.ok(sys.includes('Schritt „Tippfehler“ (Niemand) gelöscht'));
+  assert.ok(sys.includes('Aufgabe „Tippfehler“ (Niemand) gelöscht'));
   assert.ok(sys.includes('Thema abgeschlossen: Vertrag unterschrieben'));
   assert.equal(d.pruefung.ok, true);
   assert.equal((await helfer('POST', `${V}/meine/schritte/${schritt.helfer}/status`, { status: 'ERLEDIGT' })).status, 403, 'abgeschlossenes Thema');
@@ -368,7 +368,7 @@ test('Als Checkliste speichern: Schritte des Themas werden eine Checkliste (Tage
   assert.equal((await call('POST', `${V}/themen/${t2}/vorlage`, { checkliste_id: r.body.id })).status, 200);
   const d = (await call('GET', `${V}/themen/${t2}`)).body;
   assert.deepEqual(d.schritte.map((s: any) => [s.titel, s.faellig]).sort(), [['Aufräumen', '2091-07-02'], ['Plakat', null], ['Termin finden', '2091-06-16']]);
-  assert.ok((await call('GET', `${V}/themen/${t}`)).body.anmerkungen.some((a: any) => a.text === '3 Schritte als Checkliste „Eventplanung 2090“ gespeichert'));
+  assert.ok((await call('GET', `${V}/themen/${t}`)).body.anmerkungen.some((a: any) => a.text === '3 Aufgaben als Checkliste „Eventplanung 2090“ gespeichert'));
 });
 
 test('Sitzung: Schritt aus einem Beschluss – das Thema des Punkts wird angelegt, der Beschluss steht am Schritt', async () => {

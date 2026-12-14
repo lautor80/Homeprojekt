@@ -103,7 +103,7 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
     { Header: 'Priorität', accessor: 'prioritaet', width: 100, Cell: ({ row }: Cell) => <ObjectStatus state={PRIO_STATE[row.original.prioritaet]}>{row.original.prioritaet_text}</ObjectStatus> },
     { Header: 'Einreicher', accessor: 'einreicher', width: 160 },
     { Header: 'Zeitraum', accessor: 'bis', width: 170, Cell: ({ row }: Cell) => zeitraum(row.original.von, row.original.bis) },
-    { Header: 'Schritte', id: 'schritte', width: 150, Cell: ({ row }: Cell) => <Fortschritt f={(row.original as Thema).schritte_stand} /> },
+    { Header: 'Aufgaben', id: 'schritte', width: 150, Cell: ({ row }: Cell) => <Fortschritt f={(row.original as Thema).schritte_stand} /> },
     { Header: 'Stand', accessor: 'stand', width: 220, Cell: ({ row }: Cell) => <ThemaStandAnzeige t={row.original as Thema} onSitzung={(id) => navigate(`/tco/vorstand/${id}`)} /> },
     { Header: 'Anlagen', accessor: 'anlagen', width: 85, Cell: ({ row }: Cell) => (row.original.anlagen.length ? <span><Icon name="attachment" /> {row.original.anlagen.length}</span> : '–') },
   ];
@@ -230,7 +230,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             <Link href={a.url ?? `${VS}/themen/${t.id}/anlagen/${a.id}`} target="_blank">{a.dateiname}</Link>
             <AblageSymbol a={a} />
             {!a.url && <span className="portal-muted">{groesse(a.groesse)}</span>}
-            {a.schritt_id && <span className="portal-muted">· zum Schritt „{t.schritte.find((s) => s.id === a.schritt_id)?.titel ?? a.schritt_id}“{a.erstellt_von ? ` von ${a.erstellt_von}` : ''}</span>}
+            {a.schritt_id && <span className="portal-muted">· zur Aufgabe „{t.schritte.find((s) => s.id === a.schritt_id)?.titel ?? a.schritt_id}“{a.erstellt_von ? ` von ${a.erstellt_von}` : ''}</span>}
             {rw && <Button design="Transparent" icon="decline" tooltip="Anlage entfernen" disabled={busy} onClick={() => tun(() => api.del(`${VS}/themen/${t.id}/anlagen/${a.id}`))} />}
           </span>
         ))}
@@ -270,7 +270,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
                   ? <Button icon="undo" disabled={busy} onClick={() => tun(() => api.post(`${VS}/themen/${t.id}/abschliessen`, { abgeschlossen: false }))}>Wieder parken</Button>
                   : <Button icon="accept" disabled={busy} onClick={() => setFrage({
                       titel: 'Thema abschließen', grund: true,
-                      text: `Das Thema wird ohne (weitere) Sitzung abgeschlossen – erledigt oder zurückgezogen. Bitte kurz begründen.${t.schritte_stand.offen ? ` Achtung: ${t.schritte_stand.offen === 1 ? 'ein Schritt ist' : `${t.schritte_stand.offen} Schritte sind`} noch offen – ${t.schritte_stand.offen === 1 ? 'er wird' : 'sie werden'} dabei auf „entfällt“ gesetzt.` : ''}`,
+                      text: `Das Thema wird ohne (weitere) Sitzung abgeschlossen – erledigt oder zurückgezogen. Bitte kurz begründen.${t.schritte_stand.offen ? ` Achtung: ${t.schritte_stand.offen === 1 ? 'eine Aufgabe ist' : `${t.schritte_stand.offen} Aufgaben sind`} noch offen – ${t.schritte_stand.offen === 1 ? 'er wird' : 'sie werden'} dabei auf „entfällt“ gesetzt.` : ''}`,
                       tun: (g) => tun(() => api.post(`${VS}/themen/${t.id}/abschliessen`, { abgeschlossen: true, grund: g, offene_entfallen: t.schritte_stand.offen > 0 })),
                     })}>Abschließen</Button>)}
                 {darf && !t.sitzung && !t.zusammengefuehrt_in && !t.teile.length && <Button icon="delete" design="Transparent" tooltip="Thema löschen" disabled={busy} onClick={() => setFrage({ titel: 'Thema löschen', danger: true, text: `„${t.titel}“ samt Anlagen löschen?`, tun: () => tun(() => api.del(`${VS}/themen/${t.id}`), true) })} />}
@@ -312,7 +312,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
             Zusammengeführt in <Link onClick={() => oeffnen(t.zusammengefuehrt_in!.id)}>„{t.zusammengefuehrt_in.titel}“</Link>
             {t.zusammengefuehrt_in.am ? ` am ${dat(tagIsoLokal(new Date(t.zusammengefuehrt_in.am)))}` : ''}{t.zusammengefuehrt_in.von ? ` von ${t.zusammengefuehrt_in.von}` : ''}.
-            {' '}Beschreibung, Anlagen, Schritte und Anmerkungen bleiben hier erhalten; ändern lässt sich das Thema erst nach dem Trennen.
+            {' '}Beschreibung, Anlagen, Aufgaben und Anmerkungen bleiben hier erhalten; ändern lässt sich das Thema erst nach dem Trennen.
             {daten.pflege && <Button design="Transparent" icon="split" disabled={busy} style={{ marginLeft: '0.5rem' }}
                                      onClick={() => tun(() => api.post(`${VS}/themen/${t.id}/trennen`))}>Trennen</Button>}
           </MessageStrip>
@@ -421,7 +421,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
                       <Link onClick={() => oeffnen(x.id)}>{x.titel}</Link>
                       <span className="portal-muted">
                         {x.einreicher}{x.anlagen.length ? <> · <Icon name="attachment" /> {x.anlagen.length}</> : null}
-                        {x.schritte_stand.gesamt ? ` · Schritte ${x.schritte_stand.erledigt}/${x.schritte_stand.gesamt}` : ''}
+                        {x.schritte_stand.gesamt ? ` · Aufgaben ${x.schritte_stand.erledigt}/${x.schritte_stand.gesamt}` : ''}
                         {x.am ? ` · zusammengeführt ${dat(tagIsoLokal(new Date(x.am)))}${x.von ? ` von ${x.von}` : ''}` : ''}
                       </span>
                     </span>
@@ -452,16 +452,16 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
         </Text>
         </div>
         </div>
-        {/* Checklistenschritte: am Rechner in der zweiten Spalte, sonst darunter */}
+        {/* Aufgaben: am Rechner in der zweiten Spalte, sonst darunter */}
         <aside className="portal-vs__thema-seite">
           <FormGrid columns={1}>
             {t ? (
-              <FieldBox label={`Checklistenschritte (Aufgaben)${t.schritte.length ? ` – ${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt` : ''}`} wide>
+              <FieldBox label={`Aufgaben${t.schritte.length ? ` – ${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt` : ''}`} wide>
                 <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis}
                                vorschlag={t.ressort?.handelt_adrnr ? { adrnr: t.ressort.handelt_adrnr, hinweis: `Ressort ${t.ressort.name}${t.ressort.vertretung_aktiv ? ' (als Vertretung)' : ''}` } : null} onGeaendert={() => { onGeaendert(); laden(); }} />
               </FieldBox>
             ) : (
-              <FieldBox label="Checklistenschritte (Aufgaben)" wide><Text className="portal-muted">Schritte mit Verantwortlichen und Terminen lassen sich nach dem Parken hinzufügen.</Text></FieldBox>
+              <FieldBox label="Aufgaben" wide><Text className="portal-muted">Aufgaben mit Verantwortlichen und Terminen lassen sich nach dem Parken hinzufügen.</Text></FieldBox>
             )}
           </FormGrid>
         </aside>
@@ -638,7 +638,7 @@ function ZusammenfuehrenDialog({ ziel, onClose, onFertig }: { ziel: Thema; onClo
             </>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
       <Text style={{ display: 'block', marginBottom: '0.5rem' }}>
-        Die gewählten Themen stehen danach nicht mehr einzeln im Parkplatz, sondern unter „{ziel.titel}“. Beschreibung, Anlagen, Schritte und
+        Die gewählten Themen stehen danach nicht mehr einzeln im Parkplatz, sondern unter „{ziel.titel}“. Beschreibung, Anlagen, Aufgaben und
         Anmerkungen bleiben unverändert bei ihnen – mit „Trennen“ wird jedes wieder ein eigenes geparktes Thema.
       </Text>
       {!liste ? <BusyIndicator active /> : !liste.length ? <Empty>Kein weiteres geparktes Thema zum Zusammenführen.</Empty>

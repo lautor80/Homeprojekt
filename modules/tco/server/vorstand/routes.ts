@@ -7,7 +7,7 @@ import { ImmichError } from '../../../../server/src/lib/immich.js';
 import { IMMICH_VORSCHAU, immichLesen } from '../immich.js';
 import { DB, paperless, plAktiv, vereinLesen } from '../verein.js';
 import {
-  aufgabeErledigt, aufgabenLesen, beschluesseLesen, cfgLesen, cfgSpeichern, eintragAendern, eintragAnlegen,
+  aufgabenLesen, beschluesseLesen, cfgLesen, cfgSpeichern, eintragAendern, eintragAnlegen,
   eintragLoeschen, eventSetzen, eventsZurAuswahl, gastAnlegen, P_VS, rueckmeldungenUebernehmen, sitzungAendern, sitzungAnlegen,
   sitzungenLesen, sitzungLesen, sitzungLoeschen, statusSetzen, teilnahmeAlle, teilnahmeSetzen, teilnehmerLoeschen, topAendern, topAnlegen, topLoeschen,
   topsOrdnen, vorstandEintragen, vorstandLesen,
@@ -27,7 +27,8 @@ import {
   sitzungChecklisteZuordnen, sitzungSchrittAbhaken,
 } from './gv.js';
 import { ketteVonTop, punkteZurAuswahl, themaVerketten, topLoesen, topVerketten } from './verlauf.js';
-import { mitLinks, mitZaehlern, offeneZaehlen, schritteLesen } from './schritte.js';
+import { mitLinks, mitZaehlern, offeneZaehlen, schritteLesen, type Zugriff } from './schritte.js';
+import { aufgabeZurZeile, aufgabeZurZeileEntfernen, zeileErledigt, zeilenUebernehmen } from './protokoll-aufgabe.js';
 import { schritteRoutes } from './schritte-routes.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { meinMitglied, person, rechte, folieRecht, wer, nr, pId, text, teilnahme, kopfSchema, topSchema, eintragSchema, dateienSchema, dekodiert } from './routen-basis.js';
@@ -53,6 +54,8 @@ import { korrespondentVon, protokollAblegen } from './protokoll-ablage.js';
  *  - tco.vorstand:helfer   „Meine Aufgaben“: nur die zugewiesenen Schritte, Status, Anmerkungen, Anlagen (schritte-routes.ts)
  */
 export { P_VS };
+
+const zugriff = (req: FastifyRequest): Zugriff => ({ name: wer(req), userId: req.user?.id ?? null, alle: can(req, P_VS.edit) });
 
 export async function vorstandRoutes(app: FastifyInstance) {
   const lesen = { preHandler: requireAuth(P_VS.display) };
@@ -102,7 +105,7 @@ export async function vorstandRoutes(app: FastifyInstance) {
     // dazu die Checklistenschritte der Themen – sie sind die Aufgaben aus dem Themenparkplatz
     const schritte = await mitZaehlern(DB, await schritteLesen(DB, { offen: q.offen === '1', stichtag: heute() }), { userId: req.user?.id ?? null, nurGeteilt: false });
     return {
-      aufgaben: await aufgabenLesen(DB, { offen: q.offen === '1' }), schritte: can(req, P_VS.edit) ? await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute()) : schritte,
+      aufgaben: await aufgabenLesen(DB, { offen: q.offen === '1', ohneAufgabe: true }), schritte: can(req, P_VS.edit) ? await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute()) : schritte,
       /** für den Filter „nur meine“ */
       ich: await meinMitglied(DB, req.user?.id),
     };
@@ -339,20 +342,24 @@ export async function vorstandRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const b = eintragSchema.parse(req.body);
     folieRecht(req, b.art);
-    return { id: await change(req, (tx) => eintragAnlegen(tx, id, b, wer(req)), { action: 'VS_EINTRAG' }) };
+    return change(req, async (tx) => {
+      const eid = await eintragAnlegen(tx, id, b, wer(req));
+      // „+ Aufgabe“ legt immer auch die vollwertige Aufgabe am Thema des Punkts an (protokoll-aufgabe.ts)
+      return { id: eid, schritt_id: b.art === 'AUFGABE' ? await aufgabeZurZeile(tx, eid, zugriff(req), heute()) : null };
+    }, { action: 'VS_EINTRAG' });
   });
 
   app.put('/vorstand/eintraege/:id', pflege, async (req) => {
     const { id } = pId.parse(req.params);
     const b = eintragSchema.parse(req.body);
     folieRecht(req, b.art);
-    await change(req, (tx) => eintragAendern(tx, id, b, wer(req)), { action: 'VS_EINTRAG' });
+    await change(req, async (tx) => { await eintragAendern(tx, id, b, wer(req)); if (b.art === 'AUFGABE') await aufgabeZurZeile(tx, id, zugriff(req), heute()); }, { action: 'VS_EINTRAG' });
     return { text: 'Gesichert.' };
   });
 
   app.delete('/vorstand/eintraege/:id', pflege, async (req) => {
     const { id } = pId.parse(req.params);
-    await change(req, (tx) => eintragLoeschen(tx, id, wer(req)), { action: 'VS_EINTRAG' });
+    await change(req, async (tx) => { await aufgabeZurZeileEntfernen(tx, id, zugriff(req)); await eintragLoeschen(tx, id, wer(req)); }, { action: 'VS_EINTRAG' });
     return { text: 'Eintrag gelöscht.' };
   });
 
@@ -360,8 +367,16 @@ export async function vorstandRoutes(app: FastifyInstance) {
   app.post('/vorstand/aufgaben/:id/erledigt', pflege, async (req) => {
     const { id } = pId.parse(req.params);
     const b = z.object({ erledigt: z.boolean() }).parse(req.body);
-    await change(req, (tx) => aufgabeErledigt(tx, id, b.erledigt, wer(req)), { action: 'VS_AUFGABE' });
+    await change(req, (tx) => zeileErledigt(tx, id, b.erledigt, zugriff(req)), { action: 'VS_AUFGABE' });
     return { text: b.erledigt ? 'Erledigt.' : 'Wieder offen.' };
+  });
+
+  /** Protokollzeile(n) ohne Aufgabe als vollwertige Aufgabe übernehmen: eine (id) oder alle offenen – das Protokoll bleibt, wie es ist */
+  app.post('/vorstand/aufgaben/uebernehmen', pflege, async (req) => {
+    const b = z.object({ id: nr.nullish() }).parse(req.body ?? {});
+    const r = await change(req, (tx) => zeilenUebernehmen(tx, b.id ?? null, zugriff(req), heute()), { action: 'VS_SCHRITT' });
+    return { ...r, text: r.angelegt ? `${r.angelegt === 1 ? 'Aufgabe' : `${r.angelegt} Aufgaben`} übernommen.${r.ohne ? ` ${r.ohne} bleiben nur im Protokoll (Folie oder abgeschlossenes Thema).` : ''}`
+      : 'Nichts zu übernehmen – die Zeilen bleiben nur im Protokoll (Folie oder abgeschlossenes Thema).' };
   });
 
   // ---------------------------------------------------------------- Anlagen

@@ -16,7 +16,7 @@ Du findest die App im Menü unter **Vorstand → Vorstandssitzungen**.
 | --- | --- |
 | Sitzungen | Alle Sitzungen mit Suche über Tagesordnung, Text und Beschlüsse. |
 | Beschlüsse | Das Beschlussregister über alle Sitzungen und Umläufe. |
-| Aufgaben | Offene und erledigte Aufgaben, gruppiert nach Thema: aus Protokollen, aus dem Parkplatz und aus Checklisten. |
+| Aufgaben | Alle Aufgaben in einer Liste, gruppiert nach Thema. Die Spalte **Herkunft** zeigt, woher eine Aufgabe kommt: Sitzung, Thema, Projekt, Checkliste oder ohne Thema. |
 | Themenparkplatz | Themen, die noch auf eine Sitzung warten. |
 | Umlaufbeschlüsse | Online-Abstimmungen zwischen den Sitzungen. |
 | Zuständigkeiten | Ressorts mit zuständiger Person, Vertretung und Betragsgrenze. |
@@ -26,7 +26,7 @@ Du findest die App im Menü unter **Vorstand → Vorstandssitzungen**.
 1. Tippe auf **Neue Sitzung**. Die Sitzung bekommt einen Termin im Vereinskalender, die Vorstandsmitglieder werden eingeladen.
 2. Plane die Tagesordnung: Tagesordnungspunkte anlegen oder Themen **Aus dem Parkplatz** übernehmen. Jeder Punkt kann eine geplante Dauer haben.
 3. Am Sitzungstag tippst du auf **Sitzung beginnen**. Wer da ist, meldet sich mit dem QR-Code am eigenen Handy an oder du setzt die Anwesenheit von Hand.
-4. Schreib je Punkt den Protokolltext, Beschlüsse und Aufgaben mit Verantwortlichem und Termin.
+4. Schreib je Punkt den Protokolltext, Beschlüsse und Aufgaben mit Verantwortlichem und Termin. Eine **Aufgabe** steht im Protokoll und zugleich in der Aufgabenliste.
 5. Tippe auf **Sitzung beenden**. Das Protokoll ist jetzt ein Entwurf.
 6. Jedes Vorstandsmitglied **signiert** das Protokoll: Zustimmung, Enthaltung oder Ablehnung, mit Kommentar.
 7. Der Protokollführer tippt auf **Freigeben**. Das Protokoll wird als PDF in Paperless abgelegt.
@@ -38,6 +38,16 @@ Vorstand: Protokoll signieren
 Protokollführer: Protokoll freigeben
 Helfer: Aufgaben erledigen
 ```
+
+## Aufgaben
+
+Es gibt nur eine Art von Aufgabe, egal wo du sie anlegst: in der Sitzung am Tagesordnungspunkt, im Thema, im Projekt, aus einer Checkliste oder frei mit **Neue Aufgabe**. Jede Aufgabe hat einen Verantwortlichen, einen Termin, einen Verlauf mit Antworten und eigene Dateien.
+
+- In der Sitzung legst du mit **Aufgabe** die Zeile im Protokoll an. Das Portal legt dazu die Aufgabe am Thema des Punkts an. Das Aufgaben-Symbol an der Zeile öffnet sie.
+- Hakst du die Zeile im Protokoll ab, ist auch die Aufgabe erledigt, und umgekehrt. Das geht auch nach der Freigabe des Protokolls.
+- Im Reiter **Aufgaben** schaltest du zwischen **Meine** und **Alle** um. Gruppieren, filtern und sortieren kannst du über die Spaltenköpfe, zum Beispiel nach Herkunft, Ressort oder Fälligkeit. Die Ansicht merkt sich das Portal.
+- Unter **Nur im Protokoll** stehen Aufgaben aus älteren oder importierten Protokollen. Mit dem Aufgaben-Symbol oder **Alle offenen als Aufgaben übernehmen** werden sie vollwertige Aufgaben. Das Protokoll selbst ändert sich dabei nicht.
+- Aufgaben mit Verantwortlich „Präsentation“ sind Anweisungen für eine Folie. Sie bleiben reine Protokollzeilen.
 
 ## Umlaufbeschluss
 
@@ -61,4 +71,5 @@ Im Reiter **Zuständigkeiten** pflegt der Vorstand je Ressort die zuständige Pe
 | --- | --- |
 | Ich kann nicht signieren. | Signieren darf nur, wer in der Teilnehmerliste steht und einem Mitglied zugeordnet ist. |
 | Ein Vorstandsmitglied fehlt in der Teilnehmerliste. | Teilnehmer sind die Mitglieder der Gruppe „Vorstand“. Ergänze die Person in den Mitgliedergruppen. |
+| Eine Aufgabe aus einem alten Protokoll fehlt in der Aufgabenliste. | Sie steht im Reiter Aufgaben unten unter **Nur im Protokoll**. Übernimm sie dort als Aufgabe. |
 | Das Protokoll ist schon freigegeben, enthält aber einen Fehler. | Mit **Freigabe zurücknehmen** und einer Begründung wird es wieder ein Entwurf. |

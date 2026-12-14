@@ -94,6 +94,10 @@ export function Vorstand() {
   }, [tab, jahr, suche]);
   const aufgabenLaden = useCallback(() => api.get<{ aufgaben: AufgabeZeile[]; schritte: Schritt[]; ich: Ich | null }>(`${VS}/aufgaben${qs({ offen: nurOffen ? 1 : 0 })}`)
     .then((r) => { setAufgaben(r.aufgaben); setSchritte(r.schritte); setIch(r.ich); }).catch((e) => setError(e.message)), [nurOffen]);
+  /** Protokollzeile(n) ohne Aufgabe als vollwertige Aufgaben übernehmen (eine oder alle offenen) */
+  const uebernehmen = async (id: number | null) => {
+    try { const r = await api.post<{ text: string }>(`${VS}/aufgaben/uebernehmen`, { id }); toast(r.text); aufgabenLaden(); laden(); } catch (e) { setError((e as Error).message); }
+  };
   // „Meine“ wirkt nur, wenn der Benutzer einem Mitglied zugeordnet ist
   const meineFilter = nurMeine && !!ich;
   const meineSchritte = schritte && meineFilter ? schritte.filter((s) => s.adrnr === ich!.adrnr) : schritte;
@@ -102,7 +106,7 @@ export function Vorstand() {
     if (aufgabe && schritte && meineFilter && schritte.some((s) => s.id === aufgabe && s.adrnr !== ich!.adrnr)) setNurMeine(false);
   }, [aufgabe, schritte, meineFilter, ich]);
   // Reihenfolge wie in der Tabelle (nach Thema gruppiert) – zum Blättern
-  const aufgabenIds = (meineSchritte ?? []).map((s, i) => ({ s, i })).sort((a, b) => a.s.thema_titel.localeCompare(b.s.thema_titel, 'de') || a.i - b.i).map((x) => x.s.id);
+  const aufgabenIds = (meineSchritte ?? []).map((s, i) => ({ s, i })).sort((a, b) => (a.s.gruppe ?? a.s.thema_titel).localeCompare(b.s.gruppe ?? b.s.thema_titel, 'de') || a.i - b.i).map((x) => x.s.id);
   const meineAufgaben = aufgaben && meineFilter ? aufgaben.filter((a) => istMeine(a.verantwortlich, ich!)) : aufgaben;
   useEffect(() => { if (tab === 'aufgaben') aufgabenLaden(); }, [tab, aufgabenLaden]);
 
@@ -146,6 +150,8 @@ export function Vorstand() {
     { Header: 'Stand', accessor: 'stand', width: 130, Cell: ({ row }: Cell) => <ObjectStatus state={STAND_STATE[(row.original as AufgabeZeile).stand]} inverted>{STAND_TEXT[(row.original as AufgabeZeile).stand]}</ObjectStatus> },
     { Header: 'Aus', accessor: 'sitzung_nr', width: 210, Cell: ({ row }: Cell) => (
       <span className="portal-vs__zelle2"><Link onClick={() => navigate(`/tco/vorstand/${row.original.sitzung_id}`)}>{row.original.sitzung_nr} · {dat(row.original.datum)}</Link><span className="portal-muted">{row.original.top}</span></span>) },
+    ...(d?.pflege ? [{ Header: '', id: 'uebernehmen', width: 60, Cell: ({ row }: Cell) => (
+      <Button design="Transparent" icon="task" tooltip="Als vollwertige Aufgabe übernehmen (Verlauf, Dateien, Erinnerung) – das Protokoll bleibt unverändert" onClick={() => uebernehmen(row.original.id)} />) } as AnalyticalTableColumnDefinition] : []),
     ...(d?.pflege ? [{ Header: '', id: 'haken', width: 120, Cell: ({ row }: Cell) => (
       <Button design="Transparent" icon={row.original.erledigt_am ? 'undo' : 'accept'} onClick={async () => {
         try {
@@ -238,32 +244,34 @@ export function Vorstand() {
             </Tab>
             <Tab data-key="aufgaben" text={`Aufgaben (${offeneAufgaben} offen)`} icon="task" selected={tab === 'aufgaben'}>
               <Section flush plain>
-                {/* Aufgaben aus dem Themenparkplatz – und, in einem eigenen Abschnitt, die nur aus Checklisten entstandenen (Issue 713) */}
-                {/* Aufgabe ohne Thema: liegt an einem eigenen, nicht im Themenparkplatz sichtbaren Thema – anlegen darf jeder im Vorstand */}
+                                {/* Aufgabe ohne Thema: liegt an einem eigenen, nicht im Themenparkplatz sichtbaren Thema – anlegen darf jeder im Vorstand */}
                 <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '0.5rem' }}><Button icon="add" design="Emphasized" onClick={() => setFreiNeu(true)}>Neue Aufgabe</Button></div>
-                {([['Aus dem Themenparkplatz (Checklistenschritte)', 'thema', meineFilter ? 'Keine eigenen Aufgaben.' : 'Keine Aufgaben.'],
-                   ['Ohne Thema', 'frei', 'Keine Aufgabe ohne Thema. Anlegen: „Neue Aufgabe“.'],
-                   ['Aus Checklisten', 'cl', 'Keine Aufgabe, die nur aus einer Checkliste entstanden ist. Anlegen: Vorstand → Checklisten, am Punkt „Als Aufgabe anlegen“ – oder automatisch vor der Fälligkeit.']] as const).map(([kopf, art, leerText]) => {
-                  const ausCl = art !== 'thema';
-                  const liste = meineSchritte?.filter((s) => (!s.nur_checkliste ? 'thema' : s.checkliste ? 'cl' : 'frei') === art);
+                {/* Eine Aufgabenliste (14.12.2026): alle Aufgaben in einer Tabelle – Herkunft und Ressort als Spalten, gruppierbar über den Spaltenkopf */}
+                {(() => {
+                  const liste = meineSchritte;
                   const neuLaden = () => { aufgabenLaden(); laden(); };
-                  return (
-                    <div key={kopf}>
-                      <h3 className="portal-vs__zwischen">{kopf}</h3>
-                      {!liste ? <BusyIndicator active /> : ausCl && !liste.length ? <Empty>{leerText}</Empty> : aufgabe && !schmal && liste.some((s) => s.id === aufgabe) ? (
-                        <MasterDetail masterWidth="24rem"
-                                      master={<SchritteTabelle schritte={liste} pflege={d.pflege} aktiv={aufgabe} kompakt onAuswahl={aufgabeWaehlen} onThema={setThema} onGeaendert={neuLaden} onFehler={setError} />}
-                                      detail={<AufgabePanel schrittId={aufgabe} quelle="vorstand" ids={aufgabenIds} onWechsel={aufgabeWaehlen} onClose={() => aufgabeWaehlen(null)}
-                                                            onGeaendert={neuLaden} onThema={setThema} />} />
-                      ) : <SchritteTabelle schritte={liste} pflege={d.pflege} onAuswahl={aufgabeWaehlen} onThema={setThema} onGeaendert={neuLaden} onFehler={setError} />}
-                    </div>
-                  );
-                })}
+                  const leer = meineFilter ? 'Keine eigenen Aufgaben.' : 'Keine Aufgaben. Anlegen: „Neue Aufgabe“, in der Sitzung am Tagesordnungspunkt, im Thema oder aus einer Checkliste.';
+                  return !liste ? <BusyIndicator active /> : !liste.length ? <Empty>{leer}</Empty> : aufgabe && !schmal && liste.some((s) => s.id === aufgabe) ? (
+                    <MasterDetail masterWidth="24rem"
+                                  master={<SchritteTabelle schritte={liste} pflege={d.pflege} aktiv={aufgabe} kompakt onAuswahl={aufgabeWaehlen} onThema={setThema} onGeaendert={neuLaden} onFehler={setError} />}
+                                  detail={<AufgabePanel schrittId={aufgabe} quelle="vorstand" ids={aufgabenIds} onWechsel={aufgabeWaehlen} onClose={() => aufgabeWaehlen(null)}
+                                                        onGeaendert={neuLaden} onThema={setThema} />} />
+                  ) : <SchritteTabelle schritte={liste} pflege={d.pflege} onAuswahl={aufgabeWaehlen} onThema={setThema} onGeaendert={neuLaden} onFehler={setError} />;
+                })()}
                 {freiNeu && <SchrittDialog ziel={{ frei: true }} schritt={null} onClose={() => setFreiNeu(false)} onFertig={() => { setFreiNeu(false); aufgabenLaden(); laden(); }} />}
                 {aufgabe && schmal && <AufgabeDialog schrittId={aufgabe} quelle="vorstand" ids={aufgabenIds} onWechsel={aufgabeWaehlen} onClose={() => aufgabeWaehlen(null)}
                                                      onGeaendert={() => { aufgabenLaden(); laden(); }} onThema={(id) => { aufgabeWaehlen(null); setThema(id); }} />}
-                <h3 className="portal-vs__zwischen">Aus Protokollen</h3>
-                {!meineAufgaben ? <BusyIndicator active /> : <ResponsiveTable columns={aSpalten} data={meineAufgaben} noDataText={meineFilter ? 'Keine eigenen Aufgaben.' : 'Keine Aufgaben.'}
+                {/* nur noch Protokollzeilen ohne Aufgabe am Thema: aus alten bzw. importierten Protokollen und „Präsentation“ */}
+                {!!meineAufgaben?.length && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                    <h3 className="portal-vs__zwischen">Nur im Protokoll (ältere Sitzungen, Folien)</h3>
+                    {d.pflege && meineAufgaben.some((a) => !a.erledigt_am) && (
+                      <Button design="Transparent" icon="task" tooltip="Alle offenen Zeilen dieser Liste werden vollwertige Aufgaben mit Verlauf, Dateien und Erinnerung – die Protokolle bleiben unverändert"
+                              onClick={() => uebernehmen(null)}>Alle offenen als Aufgaben übernehmen</Button>
+                    )}
+                  </div>
+                )}
+                {!meineAufgaben ? <BusyIndicator active /> : !!meineAufgaben.length && <ResponsiveTable columns={aSpalten} data={meineAufgaben} noDataText={meineFilter ? 'Keine eigenen Aufgaben.' : 'Keine Aufgaben.'}
                                                                          groupable visibleRows={Math.min(Math.max(meineAufgaben.length, 3), 25)} />}
               </Section>
             </Tab>

@@ -107,7 +107,7 @@ durch die Liste (vorherige/nächste) und Schließen.
 - **Server:** `GET /vorstand/schritte/:id/detail` (Vorstand), `GET /vorstand/meine/schritte/:id/detail` (eigene Aufgabe), jeweils mit `neu_seit`;
   `POST …/gelesen` setzt den Zeitpunkt (eigener Aufruf, damit das Lesen nichts ändert). `POST /vorstand/themen/:id/anlagen` nimmt optional
   `schritt_id`. Helfer laden über `GET /vorstand/meine/schritte/:id/anlagen/:aid` alle Dateien des Themas ihrer Aufgabe.
-- Die Aufgaben „Aus Protokollen“ (alte Protokollaufgaben) haben keinen Verlauf und keine Dateien; sie verweisen weiter auf ihre Sitzung.
+- Aufgaben „Nur im Protokoll“ (Zeilen aus älteren oder importierten Protokollen ohne Aufgabe am Thema) haben keinen Verlauf und keine Dateien; sie verweisen auf ihre Sitzung und lassen sich als vollwertige Aufgabe übernehmen. Neue Aufgaben aus einer Sitzung sind immer vollwertig – siehe „Eine Art Aufgabe“ in [vorstandssitzungen.md](vorstandssitzungen.md).
 
 ## Aufgabe ohne Thema
 
