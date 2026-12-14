@@ -19,8 +19,9 @@ Gezählt werden Spieltage mit Spielbericht und – ohne Bericht – Spieltage, d
 Oben Kennzahlen (Spieler, Einsätze, abgerechnet, offen, ausgelassen, Betrag, davon bezahlt); Filter Saison, Mannschaft, *nur offene*,
 *nur Nichtmitglieder* – die Filter wirken auf beide Teile, auf Ausdruck und Excel.
 
-**Drucken** öffnet eine Druckansicht (A4 quer, ohne Farben lesbar) in derselben Reihenfolge; über den Druckdialog des Browsers auch als
-PDF speicherbar. **Excel** lädt beide Teile als CSV (Semikolon, für Excel).
+**Drucken** zeigt den Ausdruck als PDF im TCO-Layout (DIN A4 hoch: oranges Kopfband mit Logo, Kennzahlen, Karten, Folgekopf und
+Fußzeile des Vereins) in derselben Reihenfolge und mit denselben Filtern; aus der PDF-Ansicht drucken, herunterladen oder teilen.
+Das PDF erzeugt der Server (`GET /api/m/tco/halle/winterkontrolle/pdf?saison=…&mannschaft=…&nurOffen=1&nurGaeste=1`). **Excel** lädt beide Teile als CSV (Semikolon, für Excel).
 
 ## Spieltage ohne Spielbericht und eigene Mannschaften (13.12.2026)
 
@@ -72,4 +73,4 @@ PDF speicherbar. **Excel** lädt beide Teile als CSV (Semikolon, für Excel).
 Datenauskunft: `sb_verrechnung` (abgerechnete Person) und `sb_verrechnung_zahler` (Hauptzahler) im Register.
 
 Technik: `modules/tco/server/halle/winterkontrolle.ts` (`winterKontrolle`), Route `GET /halle/winterkontrolle?saison=`,
-Oberfläche `modules/tco/web/WinterKontrolle.tsx`, Druckseite `modules/tco/web/winterKontrolleDruck.ts`. Test in `server/test/tco_halle.test.ts` („Kontrolle Winterhallenrunde“).
+Oberfläche `modules/tco/web/WinterKontrolle.tsx`, Filter und Summen (gemeinsam für Anzeige, Excel und Ausdruck) `modules/tco/server/halle/winterkontrolle-sicht.ts`, Ausdruck `modules/tco/server/halle/winterkontrolle-pdf.ts`. Test in `server/test/tco_halle.test.ts` („Kontrolle Winterhallenrunde“).
