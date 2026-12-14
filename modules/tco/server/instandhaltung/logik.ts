@@ -33,7 +33,7 @@ export interface Ich { id: string | null; name: string }
 export const AKTIONEN = {
   ANGELEGT: 'Gemeldet', STATUS: 'Status', ZUSTAENDIG: 'Zuständigkeit', FELD: 'Änderung', KOMMENTAR: 'Kommentar', FOTO: 'Foto',
   FOTO_GELOESCHT: 'Foto gelöscht', DOKUMENT: 'Dokument verknüpft', DOKUMENT_GELOEST: 'Dokument gelöst', SPERRE: 'Platzsperre', SPERRE_AUF: 'Sperre aufgehoben', MAIL: 'E-Mail', FORMULAR: 'Formular',
-  ERINNERUNG: 'Erinnerung', FOTOFRIST: 'Fotos gelöscht (Frist)',
+  ERINNERUNG: 'Erinnerung', FOTOFRIST: 'Fotos gelöscht (Frist)', VORSTAND: 'An den Vorstand',
 } as const;
 export type Aktion = keyof typeof AKTIONEN;
 

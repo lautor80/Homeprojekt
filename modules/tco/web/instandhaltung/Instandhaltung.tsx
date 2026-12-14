@@ -5,6 +5,7 @@ import {
   Select, Tab, TabContainer, Text, TextArea, Title,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
+import { AnDenVorstandDialog } from '../vorstand/AnDenVorstand';
 import { api } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { PdfDialog } from '@core/components/PdfDialog';
@@ -42,6 +43,9 @@ interface Detail extends Omit<Zeile, 'fotos' | 'dokumente'> {
   buchungen: { datum: string; von: string; bis: string; kunde: string }[];
   zustaendige: { id: string; name: string; rang: number }[];
   dokumente: { doc_id: number; art: string; titel: string; korrespondent: string; datum: string | null; am: string; von: string; fi: string[] }[];
+  /** „An den Vorstand geben“: Thema, das aus der Meldung entstanden ist, mit seinem Stand */
+  vorstand?: { id: number; titel: string; stand_text: string; ressort: string | null; eingereicht: string; sitzung: { id: number; nr: string } | null } | null;
+  vorstand_moeglich?: boolean; ressort_vorschlag?: number | null;
 }
 interface Bearbeiter { id: string; name: string; rollen: string[] }
 interface Daten { status: Texte; auswirkungen: Texte; typen: Texte; anlaesse: Texte; prioritaeten: Texte; dokarten: Texte; bearbeiter: Bearbeiter[]; zeilen: Zeile[] }
@@ -189,6 +193,9 @@ function Meldungen({ onError, ansicht: a, setAnsicht }: { onError: (e: string) =
 function DetailDialog({ id, daten, onClose, onError }: { id: number; daten: Daten; onClose: (neu: boolean) => void; onError: (e: string) => void }) {
   const can = useCan();
   const edit = can('tco.instandhaltung:edit');
+  const navigate = useNavigate();
+  /** Dialog „An den Vorstand geben“ */
+  const [vorstand, setVorstand] = useState(false);
   const [d, setD] = useState<Detail | null>(null);
   const [f, setF] = useState({
     status: '', prioritaet: 'MITTEL', geplant_bis: '', ende_ist: '',
@@ -257,6 +264,20 @@ function DetailDialog({ id, daten, onClose, onError }: { id: number; daten: Date
                   <img src={FOTO_URL(x.id)} alt={x.name} style={{ width: '7rem', height: '7rem', objectFit: 'cover', borderRadius: '0.5rem', border: x.art === 'NACHHER' ? '2px solid var(--sapPositiveColor)' : undefined }} />
                 </a>
               ))}
+            </div>
+          )}
+          {(d.vorstand || (d.vorstand_moeglich && d.offen)) && (
+            <div className="portal-row" style={{ gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+              {d.vorstand ? (<>
+                <Text><b>Beim Vorstand:</b></Text>
+                {can('tco.vorstand:display')
+                  ? <Link onClick={() => navigate(`/tco/vorstand?tab=themen&thema=${d.vorstand!.id}`)}>Thema „{d.vorstand.titel}“</Link>
+                  : <Text>Thema „{d.vorstand.titel}“</Text>}
+                <ObjectStatus state="Information" inverted>{d.vorstand.stand_text}{d.vorstand.sitzung ? ` ${d.vorstand.sitzung.nr}` : ''}</ObjectStatus>
+                <Text className="portal-muted">{d.vorstand.ressort ? `Ressort ${d.vorstand.ressort} · ` : ''}eingereicht {dat(d.vorstand.eingereicht)}</Text>
+              </>) : (
+                <Button icon="bookmark" disabled={busy} tooltip="Legt ein Thema im Themenparkplatz des Vorstands an – mit Text und Fotos der Meldung" onClick={() => setVorstand(true)}>An den Vorstand geben</Button>
+              )}
             </div>
           )}
           {d.formular_doc_id && (
@@ -393,6 +414,11 @@ function DetailDialog({ id, daten, onClose, onError }: { id: number; daten: Date
       {dokWahl && d && <DokumenteDialog id={d.id} arten={daten.dokarten} vorhanden={d.dokumente.map((x) => x.doc_id)}
                                          onClose={(neu) => { setDokWahl(false); if (neu) { setGeaendert(true); laden(); } }} />}
       <PdfDialog url={pdf?.url ?? null} title={pdf?.titel ?? ''} filename={`${pdf?.titel ?? 'Dokument'}.pdf`} onClose={() => setPdf(null)} />
+      {vorstand && d && (
+        <AnDenVorstandDialog url={`${I}/${d.id}/vorstand`} titel={`${d.kategorie}: ${d.anlage}`} ressortVorschlag={d.ressort_vorschlag} betrag={d.kosten}
+                             hinweis={`${d.fotos.length ? 'Text und Fotos' : 'Der Text'} der Meldung ${d.nummer} ${d.fotos.length ? 'werden' : 'wird'} in das Thema übernommen. Wer gemeldet hat, sieht im Verlauf, dass die Meldung beim Vorstand liegt.`}
+                             onClose={() => setVorstand(false)} onFertig={() => { setVorstand(false); setGeaendert(true); laden(); }} />
+      )}
       {formular && d && <FormularDialog d={d} anlaesse={daten.anlaesse} darfAblegen={edit} onClose={(neu) => { setFormular(false); if (neu) { setGeaendert(true); laden(); } }} />}
     </Dialog>
   );
