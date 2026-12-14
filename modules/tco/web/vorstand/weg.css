@@ -16,7 +16,7 @@
 .portal-weg .portal-weg__station--fertig > :is(button, div) { background: var(--sapSuccessBackground, #f1fdf6); color: var(--sapPositiveTextColor, #256f3a); }
 .portal-weg .portal-weg__station--aktiv > :is(button, div) { background: var(--sapBrandColor); color: var(--sapContent_ContrastTextColor, #fff); }
 .portal-weg__station--offen span { color: var(--sapContent_LabelColor); }
-@media (max-width: 720px) {
+@media (max-width: 700px) {
   .portal-weg { flex-direction: column; }
   .portal-weg__station > *, .portal-weg__station:first-child > *, .portal-weg__station:last-child > * { clip-path: none; border-radius: 0.4rem; padding: 0.35rem 0.75rem; flex-direction: row; gap: 0.5rem; align-items: baseline; }
 }
