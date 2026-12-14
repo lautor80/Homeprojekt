@@ -273,6 +273,12 @@ test('Zuordnung von Hand: Mitglied, Spender ohne Mitgliedschaft mit Name und Ans
   assert.equal((await kasse('PUT', `${Z}/quelle`, { key: k(bUmbuchung), ausschluss: null })).status, 200);
   assert.equal((await vorschlag()).ohne_spender.length, 1);
   assert.equal((await kasse('PUT', `${Z}/quelle`, { key: k(bUmbuchung), ausschluss: 'KEINE_SPENDE', grund: 'Umbuchung' })).status, 200);
+  // „Erledigt / irrelevant“: wird wie ein Ausschluss ignoriert und lässt sich wieder aufnehmen
+  assert.equal((await kasse('PUT', `${Z}/quelle`, { key: k(bUmbuchung), ausschluss: 'ERLEDIGT', grund: 'Bereits erfolgt' })).status, 200);
+  const ve = await vorschlag();
+  assert.deepEqual(ve.ausgeschlossen.map((q) => [q.key, q.ausschluss]), [[k(bUmbuchung), 'ERLEDIGT']]);
+  assert.deepEqual(ve.ohne_spender, []);
+  assert.equal((await kasse('PUT', `${Z}/quelle`, { key: k(bUmbuchung), ausschluss: 'KEINE_SPENDE', grund: 'Umbuchung' })).status, 200);
 });
 
 test('Rücklastschrift: ungeklärte Rückbuchung sperrt die Spende; geklärt wird sie ausgeschlossen', async () => {

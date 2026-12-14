@@ -10,7 +10,7 @@ import { mailtextFuellen } from '../mailtexte.js';
 import { K } from '../paperless-kontexte.js';
 import {
   ausstellen, bestaetigungenLesen, cfgAuswahl, cfgLesen, cfgSichern, dokumentBauen, jahreslauf, kopfLesen, merkmalSichern, P_ZUW, pdfLesen, rueckbuchungKlaeren,
-  spenderSichern, sperren, stornieren, vorschlag, bescheidPruefen, cfgFehlt, type KopfZeile,
+  spenderSichern, sperren, stornieren, vorschlag, bescheidPruefen, cfgFehlt, type KopfZeile, AUSSCHLUSS,
 } from './logik.js';
 import { zuwendungPdf, zuwendungTitel } from './pdf.js';
 import { texteMischen } from './texte.js';
@@ -154,7 +154,7 @@ export async function zuwendungRoutes(app: FastifyInstance) {
   app.put('/zuwendung/quelle', ausfuehren, async (req) => {
     const d = z.object({
       key: keyZ, spender: spenderZ.nullable().optional(), verzicht: z.boolean().optional(),
-      ausschluss: z.enum(['RUECKLAST', 'KEINE_SPENDE']).nullable().optional(), grund: z.string().max(300).nullish(),
+      ausschluss: z.enum(AUSSCHLUSS).nullable().optional(), grund: z.string().max(300).nullish(),
     }).parse(req.body);
     await change(req, (tx) => merkmalSichern(tx, d, benutzer(req)), { action: 'ZUW_QUELLE' });
     return { ok: true };

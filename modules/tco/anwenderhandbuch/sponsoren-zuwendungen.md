@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 70
 apps: /tco/sponsoren, /tco/zuwendung
 fuer: Kassenwart, Vorstand
-stand: 2026-12-13
+stand: 2026-12-14
 ---
 Hier verwaltest du Sponsoren mit ihren Verträgen, etwa für Bandenwerbung, und stellst Zuwendungsbestätigungen für Spenden aus.
 
@@ -32,5 +32,6 @@ Portal: Per E-Mail senden
 
 ## Gut zu wissen
 
+- Buchungen, die keine Bestätigung mehr brauchen – etwa weil sie schon außerhalb des Portals bestätigt wurden oder ein Zuschuss sind –, kennzeichnest du mit **Erledigt**. Sie stehen danach unter **Ausgeschlossen** und lassen sich dort wieder aufnehmen.
 - Eine ausgestellte Bestätigung lässt sich nur stornieren, nicht ändern.
 - Freistellungsbescheid und Unterschrift stehen in den Einstellungen unter Zuwendungsbestätigungen.

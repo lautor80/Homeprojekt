@@ -75,6 +75,7 @@ export function Zuwendung() {
   const [pdf, setPdf] = useState<{ url: string; titel: string; gedruckt?: string[] } | null>(null);
   const [offen, setOffen] = useState<Spender | null>(null);
   const [zuordnen, setZuordnen] = useState<Quelle | null>(null);
+  const [erledigt, setErledigt] = useState<Quelle | null>(null);
   const [klaeren, setKlaeren] = useState<Rueck | null>(null);
   const [storno, setStorno] = useState<Bestaetigung | null>(null);
   const [lauffrage, setLauffrage] = useState(false);
@@ -166,14 +167,14 @@ export function Zuwendung() {
     { Header: '', id: 'aktion', width: 130, Cell: ({ row }: Cell) => <Button design="Transparent" icon="detail-view" onClick={() => setOffen(row.original as Spender)}>Spenden</Button> },
   ];
 
-  const quellSpalten = (aktion: (q: Quelle) => ReactNode): AnalyticalTableColumnDefinition[] => [
+  const quellSpalten = (aktion: (q: Quelle) => ReactNode, breite = 150): AnalyticalTableColumnDefinition[] => [
     { Header: 'Datum', accessor: 'datum', width: 100, Cell: ({ value }: Cell) => dat(value) },
     { Header: 'Beleg', id: 'beleg', width: 90, accessor: (r: Record<string, unknown>) => beleg(r as unknown as Quelle) },
     { Header: 'Konto', accessor: 'konto', width: 70 },
     { Header: 'Buchungstext', accessor: 'text', minWidth: 220 },
     { Header: 'Betrag', accessor: 'betrag', width: 110, hAlign: 'End', Cell: ({ value }: Cell) => eur(value) },
     { Header: 'Hinweis', id: 'hinweis', minWidth: 220, Cell: ({ row }: Cell) => { const q = row.original as Quelle; return q.sperre ? <ObjectStatus state="Critical">{q.sperre}</ObjectStatus> : q.vorschlag ? <Text>Vorschlag: {q.vorschlag.name}</Text> : null; } },
-    { Header: '', id: 'aktion', width: 150, Cell: ({ row }: Cell) => aktion(row.original as Quelle) },
+    { Header: '', id: 'aktion', width: breite, Cell: ({ row }: Cell) => aktion(row.original as Quelle) },
   ];
 
   const listSpalten: AnalyticalTableColumnDefinition[] = [
@@ -271,7 +272,12 @@ export function Zuwendung() {
           {v && v.ohne_spender.length > 0 && (
             <Section title="Buchungen ohne erkannten Spender" count={v.ohne_spender.length} flush>
               <ResponsiveTable minRows={1} data={v.ohne_spender} visibleRows={Math.min(v.ohne_spender.length, 10)}
-                               columns={quellSpalten((q) => (darf.ausfuehren ? <Button design="Transparent" icon="person-placeholder" onClick={() => setZuordnen(q)}>Zuordnen</Button> : null))} />
+                               columns={quellSpalten((q) => (darf.ausfuehren ? (
+                                 <FlexBox style={{ gap: '0.25rem' }}>
+                                   <Button design="Transparent" icon="person-placeholder" onClick={() => setZuordnen(q)}>Zuordnen</Button>
+                                   <Button design="Transparent" icon="complete" tooltip="Als erledigt / irrelevant kennzeichnen – wird danach ignoriert" onClick={() => setErledigt(q)}>Erledigt</Button>
+                                 </FlexBox>
+                               ) : null), 250)} />
             </Section>
           )}
           {v && v.ausgeschlossen.length > 0 && (
@@ -295,8 +301,10 @@ export function Zuwendung() {
 
       {offen && <SpenderDialog s={offen} jahr={jahr} gesperrt={gesperrt} darf={darf.ausfuehren} onClose={() => setOffen(null)} onGeaendert={() => { setOffen(null); laden(); }}
                                onVorschau={(art, quellen) => setPdf({ url: `${Z}/vorschau/pdf?art=${art}&jahr=${jahr}&spender=${encodeURIComponent(offen.key)}${quellen ? `&quellen=${encodeURIComponent(quellen.join(','))}` : ''}`, titel: `Vorschau ${artText(art)} – ${offen.name}` })}
-                               onAusstellen={(art, quellen) => ausstellen(offen, art, quellen)} onZuordnen={(q) => { setOffen(null); setZuordnen(q); }} />}
+                               onAusstellen={(art, quellen) => ausstellen(offen, art, quellen)} onZuordnen={(q) => { setOffen(null); setZuordnen(q); }}
+                               onErledigt={(q) => { setOffen(null); setErledigt(q); }} />}
       {zuordnen && <ZuordnenDialog q={zuordnen} onClose={() => setZuordnen(null)} onFertig={() => { setZuordnen(null); laden(); }} />}
+      {erledigt && <ErledigtDialog q={erledigt} onClose={() => setErledigt(null)} onFertig={() => { setErledigt(null); laden(); }} />}
       {klaeren && <KlaerenDialog r={klaeren} quellen={alleQuellen} onClose={() => setKlaeren(null)} onFertig={() => { setKlaeren(null); laden(); }} />}
 
       <ConfirmDialog open={!!storno} danger askReason title={`${storno?.zbnr ?? ''} stornieren`} confirmText="Stornieren"
@@ -355,9 +363,9 @@ export function Zuwendung() {
 }
 
 /** Spenden eines Spenders: Auswahl, Verzicht, Vorschau, Einzel- bzw. Sammelbestätigung */
-function SpenderDialog({ s, jahr, gesperrt, darf, onClose, onGeaendert, onVorschau, onAusstellen, onZuordnen }: {
+function SpenderDialog({ s, jahr, gesperrt, darf, onClose, onGeaendert, onVorschau, onAusstellen, onZuordnen, onErledigt }: {
   s: Spender; jahr: number; gesperrt: boolean; darf: boolean; onClose: () => void; onGeaendert: () => void;
-  onVorschau: (art: 'EINZEL' | 'SAMMEL', quellen: string[] | null) => void; onAusstellen: (art: 'EINZEL' | 'SAMMEL', quellen: string[] | null) => void; onZuordnen: (q: Quelle) => void;
+  onVorschau: (art: 'EINZEL' | 'SAMMEL', quellen: string[] | null) => void; onAusstellen: (art: 'EINZEL' | 'SAMMEL', quellen: string[] | null) => void; onZuordnen: (q: Quelle) => void; onErledigt: (q: Quelle) => void;
 }) {
   const [wahl, setWahl] = useState<Set<string>>(new Set(s.offen.map((q) => q.key)));
   const [error, setError] = useState<string | null>(null);
@@ -381,6 +389,7 @@ function SpenderDialog({ s, jahr, gesperrt, darf, onClose, onGeaendert, onVorsch
         {modus === 'bestaetigt' && <ObjectStatus state={q.sperre ? 'Negative' : 'Positive'}>{q.zbnr}{q.sperre ? ` – ${q.sperre}` : ''}</ObjectStatus>}
         {modus === 'gesperrt' && <ObjectStatus state="Critical">{q.sperre}</ObjectStatus>}
         {modus === 'offen' && darf && <Button design="Transparent" icon="edit" tooltip="Anderen Spender zuordnen oder ausschließen" onClick={() => onZuordnen(q)} />}
+        {modus === 'offen' && darf && <Button design="Transparent" icon="complete" tooltip="Als erledigt / irrelevant kennzeichnen – wird danach ignoriert" onClick={() => onErledigt(q)} />}
       </td>
     </tr>
   );
@@ -417,7 +426,7 @@ function ZuordnenDialog({ q, onClose, onFertig }: { q: Quelle; onClose: () => vo
   const [wahl, setWahl] = useState<string | null>(q.spender ?? (q.vorschlag ? `M:${q.vorschlag.adrnr}` : null));
   const [neu, setNeu] = useState({ name: '', zusatz: '', strasse: '', plz: '', ort: '', email: '' });
   const [verzicht, setVerzicht] = useState(q.verzicht);
-  const [ausschluss, setAusschluss] = useState<'KEINE_SPENDE' | 'RUECKLAST'>('KEINE_SPENDE');
+  const [ausschluss, setAusschluss] = useState<'KEINE_SPENDE' | 'RUECKLAST' | 'ERLEDIGT'>('KEINE_SPENDE');
   const [grund, setGrund] = useState('');
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { api.get<Personen>(`${Z}/personen`).then(setP).catch((e) => setError(fehlerText(e))); }, []);
@@ -447,7 +456,7 @@ function ZuordnenDialog({ q, onClose, onFertig }: { q: Quelle; onClose: () => vo
         <Option data-m="M" selected={modus === 'M'}>Mitglied bzw. Zahler</Option>
         <Option data-m="X" selected={modus === 'X'}>Spender ohne Mitgliedschaft (bereits erfasst)</Option>
         <Option data-m="NEU" selected={modus === 'NEU'}>Spender ohne Mitgliedschaft neu erfassen</Option>
-        <Option data-m="AUS" selected={modus === 'AUS'}>Nicht bestätigen (keine Spende / Rücklastschrift)</Option>
+        <Option data-m="AUS" selected={modus === 'AUS'}>Nicht bestätigen (keine Spende / Rücklastschrift / erledigt)</Option>
       </Select>
       {modus === 'M' && <AuswahlBox eintraege={(p?.mitglieder ?? []).map((m) => ({ key: m.key, text: m.name, zusatz: m.ort }))} wert={wahl} onWaehle={setWahl} placeholder="Mitglied suchen …" style={{ width: '100%' }} max={50} />}
       {modus === 'X' && <AuswahlBox eintraege={(p?.spender ?? []).map((m) => ({ key: m.key, text: m.name, zusatz: m.ort }))} wert={wahl} onWaehle={setWahl} placeholder="Spender suchen …" style={{ width: '100%' }} max={50} />}
@@ -466,6 +475,7 @@ function ZuordnenDialog({ q, onClose, onFertig }: { q: Quelle; onClose: () => vo
           <Select onChange={(e) => setAusschluss((e.detail.selectedOption as HTMLElement).dataset.a as typeof ausschluss)}>
             <Option data-a="KEINE_SPENDE" selected={ausschluss === 'KEINE_SPENDE'}>Keine Spende (z. B. Beitrag, Entgelt, Umbuchung)</Option>
             <Option data-a="RUECKLAST" selected={ausschluss === 'RUECKLAST'}>Rücklastschrift – nicht zugeflossen</Option>
+            <Option data-a="ERLEDIGT" selected={ausschluss === 'ERLEDIGT'}>Erledigt / irrelevant (z. B. bereits außerhalb des Portals bestätigt)</Option>
           </Select>
           <Label required>Grund</Label>
           <Input value={grund} onInput={(e) => setGrund(e.target.value)} style={{ width: '100%' }} />
@@ -501,6 +511,41 @@ function KlaerenDialog({ r, quellen, onClose, onFertig }: { r: Rueck; quellen: M
       </Select>
       <Label required={!betrifft}>Grund / Bemerkung</Label>
       <Input value={grund} onInput={(e) => setGrund(e.target.value)} style={{ width: '100%' }} />
+    </Dialog>
+  );
+}
+
+const ERLEDIGT_GRUENDE = [
+  { k: 'BEREITS', text: 'Bereits erfolgt – Bestätigung außerhalb des Portals ausgestellt' },
+  { k: 'IRRELEVANT', text: 'Irrelevant – keine Bestätigung nötig (z. B. Zuschuss)' },
+] as const;
+
+/** Buchung als erledigt / irrelevant kennzeichnen: erscheint danach nur noch unter „Ausgeschlossen“ (wieder aufnehmbar) */
+function ErledigtDialog({ q, onClose, onFertig }: { q: Quelle; onClose: () => void; onFertig: () => void }) {
+  const [art, setArt] = useState<typeof ERLEDIGT_GRUENDE[number]['k']>('BEREITS');
+  const [bemerkung, setBemerkung] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  async function sichern() {
+    const basis = ERLEDIGT_GRUENDE.find((g) => g.k === art)!.text;
+    const grund = bemerkung.trim() ? `${basis} – ${bemerkung.trim()}` : basis;
+    try { await api.put(`${Z}/quelle`, { key: q.key, ausschluss: 'ERLEDIGT', grund: grund.slice(0, 300) }); toast('Als erledigt gekennzeichnet'); onFertig(); } catch (e) { setError(fehlerText(e)); }
+  }
+  return (
+    <Dialog open headerText="Als erledigt / irrelevant kennzeichnen" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
+            footer={<DialogFuss>
+              <Button design="Emphasized" icon="complete" onClick={sichern}>Kennzeichnen</Button>
+              <Button onClick={onClose}>Abbrechen</Button>
+            </DialogFuss>}>
+      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      <Text style={{ display: 'block', marginBottom: '0.75rem' }}>{dat(q.datum)} · Beleg {beleg(q)} · Konto {q.konto} · <b>{eur(q.betrag)}</b><br />{q.text}</Text>
+      <Select style={{ width: '100%', marginBottom: '0.75rem' }} onChange={(e) => setArt((e.detail.selectedOption as HTMLElement).dataset.k as typeof art)}>
+        {ERLEDIGT_GRUENDE.map((g) => <Option key={g.k} data-k={g.k} selected={art === g.k}>{g.text}</Option>)}
+      </Select>
+      <Label>Bemerkung (optional)</Label>
+      <Input value={bemerkung} onInput={(e) => setBemerkung(e.target.value)} placeholder="z. B. Bestätigung Nr. / Datum" style={{ width: '100%' }} />
+      <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.75rem' }}>
+        Die Buchung wird danach nicht mehr vorgeschlagen und steht unter „Ausgeschlossen“ – dort lässt sie sich jederzeit wieder aufnehmen.
+      </Text>
     </Dialog>
   );
 }
