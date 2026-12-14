@@ -104,7 +104,6 @@ const zeilen = (s: string | null | undefined) => (s && s.trim() ? s.replace(/\r/
 const std = (v: number) => zahl(v, v % 1 ? 1 : 0);
 const leer = (s: unknown) => (typeof s === 'string' && s.trim() ? s.trim() : null);
 const monat = (m: string) => `${['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'][Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-const letzterTag = (m: string) => { const [j, mm] = m.split('-').map(Number); return `${m.slice(0, 7)}-${String(new Date(Date.UTC(j, mm, 0)).getUTCDate()).padStart(2, '0')}`; };
 
 export interface Optionen { datum?: string | null; anlagen?: string[] | null }
 
@@ -162,8 +161,8 @@ export async function foerderWerte(db: Db, projektId: number, fid: number, o: Op
 
   // Projekt und Termine
   const vorgaenge = pl.vorgaenge.filter((x) => !fristIds.has(x.id));
-  const tBeginn = vorgaenge.length ? vorgaenge.reduce((m, x) => (x.beginn < m ? x.beginn : m), vorgaenge[0].beginn) : `${p.beginn}-01`;
-  const tEnde = vorgaenge.length ? vorgaenge.reduce((m, x) => (x.ende > m ? x.ende : m), vorgaenge[0].ende) : letzterTag(p.ende);
+  const tBeginn = vorgaenge.length ? vorgaenge.reduce((m, x) => (x.beginn < m ? x.beginn : m), vorgaenge[0].beginn) : p.beginn_tag;
+  const tEnde = vorgaenge.length ? vorgaenge.reduce((m, x) => (x.ende > m ? x.ende : m), vorgaenge[0].ende) : p.ende_tag;
   const [fertig] = await db`
     select bool_and(status in ('ERLEDIGT', 'ENTFAELLT')) as alle, max(erledigt_am)::date::text as am, count(*)::int as n
       from tco.vs_schritte where projekt_id = ${projektId} and not (id = any(${[...fristIds]}::int[]))`;

@@ -10,6 +10,13 @@ import {
 } from './projekt.js';
 import { bewerten, type Bewertung } from './vorschlag.js';
 import { betragText } from '../../../../server/src/zahlen.js';
+import { cfgLesen as vsCfgLesen, vorstandLesen } from '../vorstand/logik.js';
+
+/** Verantwortliche eines Projekts: nur Vorstandsmitglieder (Gruppe aus den Einstellungen der Vorstands-App), Anzeige „Vorname Nachname“ */
+export async function verantwortlicheLesen(db: Db): Promise<{ name: string; rolle: string | null }[]> {
+  const v = await vorstandLesen(db, (await vsCfgLesen(db)).gruppe_id);
+  return v.map((m) => ({ name: [m.vorname, m.nachname].filter(Boolean).join(' ').trim() || m.name, rolle: m.rolle }));
+}
 
 /**
  * Haushaltsplan – Projekte: Stammdaten, Genehmigung, Wirkung auf einen Plan und Soll-Ist je Projekt.
@@ -20,8 +27,10 @@ export const P_PROJEKT = { approve: 'tco.projekte:approve' };
 
 export interface Projekt {
   id: number; projektnr: string | null; bezeichnung: string; beschreibung: string | null; verantwortlich: string | null;
-  /** JJJJ-MM */
-  beginn: string; ende: string; bereich: string | null;
+  /** JJJJ-MM (Monatslogik: Verteilung, Liquidität) */
+  beginn: string; ende: string;
+  /** genauer Tag JJJJ-MM-TT (Eingabe im Dialog, Termine) */
+  beginn_tag: string; ende_tag: string; bereich: string | null;
   status: ProjektStatus; status_text: string; status_am: string | null; status_von: string | null; status_grund: string | null;
   positionen: (ProjektPosition & { id: number; art_text: string })[];
   budget: Budget;
@@ -35,6 +44,14 @@ export interface Projekt {
 
 const ym = (d: unknown) => String(d ?? '').slice(0, 7);
 const erster = (m: string | null | undefined) => (m ? `${m.slice(0, 7)}-01` : null);
+/** Tag aus der Eingabe: JJJJ-MM-TT unverändert; JJJJ-MM (ältere Aufrufer) = erster bzw. letzter Tag des Monats */
+const tagAus = (m: string, ende: boolean) => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(m)) return m;
+  if (!ende) return `${m}-01`;
+  const [j, mo] = m.split('-').map(Number);
+  return `${m}-${String(new Date(Date.UTC(j, mo, 0)).getUTCDate()).padStart(2, '0')}`;
+};
+const DATUM = /^\d{4}-\d{2}(-\d{2})?$/;
 
 /** Projektnummern aller Projekte des Haushaltsplans – ihre Buchungen sind Projektbuchungen */
 export async function projektnummern(db: Db): Promise<string[]> {
@@ -83,7 +100,7 @@ export async function projekteLesen(db: Db, cfg: { toleranz_gelb: number; tolera
     const status = p.status as ProjektStatus;
     return {
       id: Number(p.id), projektnr: p.projektnr ?? null, bezeichnung: p.bezeichnung, beschreibung: p.beschreibung ?? null, verantwortlich: p.verantwortlich ?? null,
-      beginn: ym(p.beginn), ende: ym(p.ende), bereich: p.bereich ?? null, status, status_text: STATUS_TEXT[status],
+      beginn: ym(p.beginn), ende: ym(p.ende), beginn_tag: String(p.beginn).slice(0, 10), ende_tag: String(p.ende).slice(0, 10), bereich: p.bereich ?? null, status, status_text: STATUS_TEXT[status],
       status_am: p.status_am ?? null, status_von: p.status_von ?? null, status_grund: p.status_grund ?? null, positionen, budget: b,
       ist: { kosten: i?.kosten ?? 0, einnahmen: i?.einnahmen ?? 0, buchungen: i?.buchungen ?? 0 },
       // Ist-Kosten gegen das Projektbudget – bewertet wie ein Ausgabenkonto
@@ -110,8 +127,20 @@ const FREI: ProjektStatus[] = ['IDEE', 'ZURUECKGESTELLT'];
 
 /** Projekt mit seinen Positionen anlegen bzw. ändern */
 export async function projektSichern(tx: Db, e: ProjektEingabe, benutzer: string, darfGenehmigen: boolean): Promise<number> {
-  if (!/^\d{4}-\d{2}$/.test(e.beginn) || !/^\d{4}-\d{2}$/.test(e.ende)) throw new BusinessError('Bitte Beginn und Ende als Monat angeben (JJJJ-MM).');
-  if (e.ende < e.beginn) throw new BusinessError('Das Ende des Projekts liegt vor dem Beginn.');
+  const gueltig = (t: string) => { const d = new Date(`${t}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === t; };
+  if (!DATUM.test(e.beginn) || !DATUM.test(e.ende) || !gueltig(tagAus(e.beginn, false)) || !gueltig(tagAus(e.ende, true))) {
+    throw new BusinessError('Bitte Beginn und Ende als Datum angeben (TT.MM.JJJJ).');
+  }
+  const beginn = tagAus(e.beginn, false), ende = tagAus(e.ende, true);
+  // Verantwortlich: nur Vorstandsmitglieder – ein bisheriger (älterer) Eintrag bleibt stehen, solange er nicht geändert wird
+  const verantwortlich = e.verantwortlich?.trim() || null;
+  if (verantwortlich) {
+    const [bisher] = e.id ? await tx`select verantwortlich from tco.hh_projekt where id = ${e.id}` : [];
+    if (bisher?.verantwortlich !== verantwortlich && !(await verantwortlicheLesen(tx)).some((v) => v.name === verantwortlich)) {
+      throw new BusinessError(`„${verantwortlich}“ ist kein Vorstandsmitglied – verantwortlich für ein Projekt kann nur der Vorstand sein.`);
+    }
+  }
+  if (ende < beginn) throw new BusinessError('Das Ende des Projekts liegt vor dem Beginn.');
   const nr = e.projektnr?.trim() || null;
   const stamm = await kontenStamm(tx);
   for (const p of e.positionen) {
@@ -134,11 +163,11 @@ export async function projektSichern(tx: Db, e: ProjektEingabe, benutzer: string
       throw new BusinessError(`Das Projekt ist ${STATUS_TEXT[alt.status as ProjektStatus]} – ändern kann es jetzt nur, wer Projekte genehmigen darf.`);
     }
     await tx`update tco.hh_projekt set projektnr = ${nr}, bezeichnung = ${e.bezeichnung.trim()}, beschreibung = ${e.beschreibung?.trim() || null},
-                    verantwortlich = ${e.verantwortlich?.trim() || null}, beginn = ${erster(e.beginn)}, ende = ${erster(e.ende)}, bereich = ${e.bereich || null} where id = ${id}`;
+                    verantwortlich = ${verantwortlich}, beginn = ${beginn}, ende = ${ende}, bereich = ${e.bereich || null} where id = ${id}`;
     await tx`delete from tco.hh_projekt_position where projekt_id = ${id}`;
   } else {
     const [n] = await tx`insert into tco.hh_projekt (projektnr, bezeichnung, beschreibung, verantwortlich, beginn, ende, bereich, status_von, angelegt_von)
-                         values (${nr}, ${e.bezeichnung.trim()}, ${e.beschreibung?.trim() || null}, ${e.verantwortlich?.trim() || null}, ${erster(e.beginn)}, ${erster(e.ende)},
+                         values (${nr}, ${e.bezeichnung.trim()}, ${e.beschreibung?.trim() || null}, ${verantwortlich}, ${beginn}, ${ende},
                                  ${e.bereich || null}, ${benutzer}, ${benutzer}) returning id`;
     id = Number(n.id);
     await tx`insert into tco.hh_projekt_verlauf (projekt_id, von, status) values (${id}, ${benutzer}, 'IDEE')`;

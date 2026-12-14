@@ -8,7 +8,7 @@ import { kontenStamm } from '../abschluss/logik.js';
 import { kontoart } from '../finanz/logik.js';
 import { cfgLesen } from '../haushalt/logik.js';
 import { ENTSCHEIDUNG, POSITION_TEXT, STATUS, STATUS_TEXT } from '../haushalt/projekt.js';
-import { P_PROJEKT, projekteLesen, projektLoeschen, projektnummernVorschlag, projektSichern, projektStatus } from '../haushalt/projekte.js';
+import { P_PROJEKT, verantwortlicheLesen, projekteLesen, projektLoeschen, projektnummernVorschlag, projektSichern, projektStatus } from '../haushalt/projekte.js';
 import { betragOpt, projektSchema } from '../haushalt/routes.js';
 import { materialUebernehmen, mitgliederLesen, planungKennzahlen, planungSichern, projektSicht } from './logik.js';
 import { meinMitglied, meldbareProjekte, zeitEntscheiden, zeitErfassen, zeitLoeschen, zeitMelden, zeitenLesen, zeitZurueckziehen } from './zeiten.js';
@@ -20,7 +20,9 @@ import { vorlagenLesen, vorlageUebernehmen } from '../vorstand/schritte.js';
 import { checklisteLesen } from '../checklisten/logik.js';
 import { projektThema } from './vorgaenge.js';
 import { addTage, heute } from '../format.js';
-import { anlageSenden, dateiAus, DATEI_SPALTEN } from '../vorstand/anlagen-ablage.js';
+import { ablageAnstossen, anlageSenden, dateiAus, DATEI_SPALTEN } from '../vorstand/anlagen-ablage.js';
+import { themaAnlageAnlegen } from '../vorstand/themen.js';
+import { datei, dateienSchema } from '../vorstand/routen-basis.js';
 
 /**
  * Berechtigungsobjekte der App „Projekte“ (Projekte des Haushaltsplans mit Termin- und Ressourcenplanung):
@@ -82,7 +84,7 @@ export async function projekteRoutes(app: FastifyInstance) {
       projektnummern: pflege ? await projektnummernVorschlag(DB) : [],
       konten: [...stamm.values()].filter((k) => !k.verrechnung).map((k) => ({ konto: k.konto, name: k.name, art: kontoart(String(k.konto).trim(), k.kennzahl) }))
         .filter((k) => k.art === 'E' || k.art === 'A').sort((a, b) => Number(a.konto) - Number(b.konto)),
-      mitglieder: pflege ? await mitgliederLesen(DB) : [],
+      mitglieder: pflege ? await mitgliederLesen(DB) : [], verantwortliche: pflege ? await verantwortlicheLesen(DB) : [],
       paperless: plAktiv(await vereinLesen()), jahr: new Date().getFullYear(),
     };
   });
@@ -97,6 +99,24 @@ export async function projekteRoutes(app: FastifyInstance) {
                                   where a.id = $1 and (sc.projekt_id = $2 or (a.schritt_id is null and th.projekt_id = $2))`, [p.aid, p.id]);
     if (!a) throw new BusinessError('Die Datei gehört nicht (mehr) zu diesem Projekt.', 404);
     return anlageSenden(reply, dateiAus(a));
+  });
+
+  /**
+   * Dateien direkt zum Projekt ablegen (Drag & Drop, Auswahl, Strg+V): dieselbe Ablage wie Anlagen an Themen im Vorstand –
+   * die Dateien liegen am Projektthema (nur_projekt, wird bei Bedarf angelegt) und gehen von dort wie alle Anlagen nach Paperless.
+   */
+  app.post('/projekte/:id/dokumente', { ...planen, bodyLimit: 25 * 1024 * 1024 }, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ dateien: dateienSchema.max(20) }).parse(req.body);
+    const wer = { name: benutzer(req), userId: req.user?.id ?? null };
+    await change(req, async (tx) => {
+      const p = await projektLesen(tx, id);
+      if (p.status === 'ABGESCHLOSSEN') throw new BusinessError('An ein abgeschlossenes Projekt lassen sich keine Dokumente mehr anhängen.');
+      const thema = await projektThema(tx, id, wer);
+      for (const d of b.dateien) await themaAnlageAnlegen(tx, thema, datei(d), { ...wer, alle: true });
+    }, { action: 'VS_THEMA' });
+    ablageAnstossen();
+    return { text: `${b.dateien.length} Dokument${b.dateien.length === 1 ? '' : 'e'} zum Projekt abgelegt.`, sicht: await projektSicht(DB, id) };
   });
 
   /**

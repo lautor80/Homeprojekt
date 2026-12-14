@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Button, CheckBox, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Button, CheckBox, DatePicker, Dialog, Input, MessageStrip, ObjectStatus, Option, Select, Text, TextArea } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { DialogFuss } from '@core/components/DialogFuss';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
+import { AuswahlBox, type AuswahlEintrag } from '@core/components/AuswahlBox';
 import { dat } from '../util';
 import { euro, HH, MON, zahlLesen, zahlText, type Init, type PlanSicht, type State } from './typen';
 
@@ -19,7 +20,7 @@ type Art = 'KOSTEN' | 'ZUSCHUSS' | 'SPENDE' | 'EIGENMITTEL' | 'DARLEHEN' | 'TILG
 type Verteilung = 'GLEICH' | 'MONAT' | 'HAND' | 'JAEHRLICH';
 interface Position { art: Art; art_text?: string; bezeichnung: string | null; betrag: number; konto: string | null; verteilung: Verteilung; von: string | null; bis: string | null; monate: Record<string, number> }
 export interface Projekt {
-  id: number; projektnr: string | null; bezeichnung: string; beschreibung: string | null; verantwortlich: string | null; beginn: string; ende: string; bereich: string | null;
+  id: number; projektnr: string | null; bezeichnung: string; beschreibung: string | null; verantwortlich: string | null; beginn: string; ende: string; beginn_tag: string; ende_tag: string; bereich: string | null;
   status: ProjektStatus; status_text: string; status_am: string | null; status_von: string | null; status_grund: string | null;
   positionen: Position[];
   budget: { kosten: number; finanzierung: number; zuschuss: number; spende: number; eigenmittel: number; darlehen: number; luecke: number; folge_jahr: number };
@@ -28,7 +29,7 @@ export interface Projekt {
   verlauf: { am: string; von: string; status: ProjektStatus; status_text: string; grund: string | null }[];
   uebergaenge: ProjektStatus[];
 }
-export interface ProjektListe { projekte: Projekt[]; darfGenehmigen: boolean; arten: Record<Art, string>; status: Record<ProjektStatus, string>; projektnummern: string[] }
+export interface ProjektListe { projekte: Projekt[]; darfGenehmigen: boolean; /** Vorstandsmitglieder – nur sie können verantwortlich sein */ verantwortliche?: { name: string; rolle: string | null }[]; arten: Record<Art, string>; status: Record<ProjektStatus, string>; projektnummern: string[] }
 
 export const PROJEKT_STATE: Record<ProjektStatus, State> = {
   IDEE: 'None', BEANTRAGT: 'Critical', GENEHMIGT: 'Positive', ABGELEHNT: 'Negative', ZURUECKGESTELLT: 'Information', UMSETZUNG: 'Positive', ABGESCHLOSSEN: 'None',
@@ -162,11 +163,17 @@ export function ProjektDialog({ p, l, init, edit, jahr, onClose, basis = `${HH}/
   const aenderbar = edit && frei && p?.status !== 'ABGESCHLOSSEN';
   const [f, setF] = useState({
     projektnr: p?.projektnr ?? '', bezeichnung: p?.bezeichnung ?? '', beschreibung: p?.beschreibung ?? '', verantwortlich: p?.verantwortlich ?? '',
-    beginn: p?.beginn ?? `${jahr}-01`, ende: p?.ende ?? `${jahr}-12`, bereich: p?.bereich ?? '',
+    beginn: p?.beginn_tag ?? `${jahr}-01-01`, ende: p?.ende_tag ?? `${jahr}-12-31`, bereich: p?.bereich ?? '',
   });
   const [pos, setPos] = useState<Zeile[]>(() => (p?.positionen ?? [{ art: 'KOSTEN', bezeichnung: null, betrag: 0, konto: null, verteilung: 'GLEICH', von: null, bis: null, monate: {} } as Position])
     .map((x) => ({ ...x, betrag: zahlText(x.betrag), hand: handText(x.monate) })));
   const [error, setError] = useState<string | null>(null);
+  // Livesuche: nur Vorstandsmitglieder; ein älterer freier Eintrag bleibt sichtbar, bis er geändert wird
+  const verantwortliche = useMemo(() => {
+    const v: AuswahlEintrag[] = (l.verantwortliche ?? []).map((x) => ({ key: x.name, text: x.name, zusatz: x.rolle ?? undefined }));
+    if (p?.verantwortlich && !v.some((x) => x.key === p.verantwortlich)) v.push({ key: p.verantwortlich, text: p.verantwortlich, zusatz: 'kein Vorstandsmitglied' });
+    return v;
+  }, [l.verantwortliche, p?.verantwortlich]);
   const [frage, setFrage] = useState<ProjektStatus | 'LOESCHEN' | null>(null);
   const setz = (i: number, n: Partial<Zeile>) => setPos(pos.map((x, k) => (k === i ? { ...x, ...n } : x)));
   async function tun(fn: () => Promise<unknown>) {
@@ -195,9 +202,15 @@ export function ProjektDialog({ p, l, init, edit, jahr, onClose, basis = `${HH}/
           {!frei && edit ? ' · Ändern kann das Projekt jetzt nur, wer Projekte genehmigen darf.' : ''}</Text>}
         <div className="hh-leiste" style={{ paddingBottom: 0 }}>
           <label className="hh-feld" style={{ flex: '2 1 18rem' }}><span>Bezeichnung</span><Input style={{ width: '100%' }} readonly={!aenderbar} value={f.bezeichnung} onInput={(e) => setF({ ...f, bezeichnung: e.target.value })} /></label>
-          <label className="hh-feld"><span>Verantwortlich</span><Input readonly={!aenderbar} value={f.verantwortlich} onInput={(e) => setF({ ...f, verantwortlich: e.target.value })} /></label>
-          <label className="hh-feld"><span>Beginn (JJJJ-MM)</span><Input style={{ width: '7.5rem' }} readonly={!aenderbar} value={f.beginn} onInput={(e) => setF({ ...f, beginn: e.target.value })} /></label>
-          <label className="hh-feld"><span>Ende (JJJJ-MM)</span><Input style={{ width: '7.5rem' }} readonly={!aenderbar} value={f.ende} onInput={(e) => setF({ ...f, ende: e.target.value })} /></label>
+          <label className="hh-feld"><span>Verantwortlich (Vorstand)</span>
+            <AuswahlBox eintraege={verantwortliche} wert={f.verantwortlich} readonly={!aenderbar} placeholder="Vorstandsmitglied suchen"
+                        onWaehle={(k) => setF({ ...f, verantwortlich: k ?? '' })} /></label>
+          <label className="hh-feld"><span>Beginn</span>
+            <DatePicker style={{ width: '9.5rem' }} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" readonly={!aenderbar} value={f.beginn}
+                        onChange={(e) => setF({ ...f, beginn: e.detail.value })} /></label>
+          <label className="hh-feld"><span>Ende</span>
+            <DatePicker style={{ width: '9.5rem' }} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" readonly={!aenderbar} value={f.ende}
+                        onChange={(e) => setF({ ...f, ende: e.detail.value })} /></label>
           <label className="hh-feld"><span>Tätigkeitsbereich</span>
             <Select disabled={!aenderbar} onChange={(e) => setF({ ...f, bereich: (e.detail.selectedOption as HTMLElement).dataset.b ?? '' })}>
               <Option data-b="" selected={!f.bereich}>–</Option>
@@ -235,8 +248,8 @@ export function ProjektDialog({ p, l, init, edit, jahr, onClose, basis = `${HH}/
                     {x.verteilung === 'HAND'
                       ? <td colSpan={2}><Input style={{ width: '17rem' }} readonly={!aenderbar} placeholder="2027-03: 4.500; 2027-04: 4.500" value={x.hand} onInput={(e) => setz(i, { hand: e.target.value })} /></td>
                       : <>
-                        <td><Input style={{ width: '6.5rem' }} readonly={!aenderbar} placeholder={x.verteilung === 'JAEHRLICH' ? 'nach Ende' : f.beginn} value={x.von ?? ''} onInput={(e) => setz(i, { von: e.target.value })} /></td>
-                        <td>{x.verteilung === 'MONAT' ? '' : <Input style={{ width: '6.5rem' }} readonly={!aenderbar} placeholder={x.verteilung === 'JAEHRLICH' ? 'unbefristet' : f.ende} value={x.bis ?? ''} onInput={(e) => setz(i, { bis: e.target.value })} />}</td>
+                        <td><Input style={{ width: '6.5rem' }} readonly={!aenderbar} placeholder={x.verteilung === 'JAEHRLICH' ? 'nach Ende' : f.beginn.slice(0, 7)} value={x.von ?? ''} onInput={(e) => setz(i, { von: e.target.value })} /></td>
+                        <td>{x.verteilung === 'MONAT' ? '' : <Input style={{ width: '6.5rem' }} readonly={!aenderbar} placeholder={x.verteilung === 'JAEHRLICH' ? 'unbefristet' : f.ende.slice(0, 7)} value={x.bis ?? ''} onInput={(e) => setz(i, { bis: e.target.value })} />}</td>
                       </>}
                     <td>{aenderbar && <Button design="Transparent" icon="delete" accessibleName="Position entfernen" onClick={() => setPos(pos.filter((_, k) => k !== i))} />}</td>
                   </tr>

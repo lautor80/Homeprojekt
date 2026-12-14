@@ -74,7 +74,6 @@ export async function projektDokumente(db: Db, projektId: number): Promise<Proje
   }));
 }
 
-const letzterTag = (monat: string) => { const [j, m] = monat.split('-').map(Number); return `${monat}-${String(new Date(Date.UTC(j, m, 0)).getUTCDate()).padStart(2, '0')}`; };
 
 export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
   const [kopf] = await db`select stundensatz::float8 as stundensatz, offen_fuer_alle, antrag_paperless_id, antrag_paperless_am::text as am from tco.hh_projekt where id = ${p.id}`;
@@ -94,7 +93,7 @@ export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
     key: String(v.id), bezeichnung: v.bezeichnung, beginn: v.beginn ?? null, dauer: Number(v.dauer),
     vorgaenger: vor.filter((x) => x.vorgang_id === v.id).map((x) => ({ key: String(x.vorgaenger_id), abstand: Number(x.abstand) })),
   }));
-  const plan = terminieren(`${p.beginn}-01`, ein);
+  const plan = terminieren(p.beginn_tag, ein);
   const nr = new Map(ids.map((id, i) => [id, i + 1]));
   const vorgaenge: Vorgang[] = vg.map((v, i) => {
     const t = plan.termine.get(String(v.id))!;
@@ -130,7 +129,7 @@ export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
     zeiten, ist: zeitenSummen(zeiten, arbeit, stundensatz),
     termin: vorgaenge.length
       ? { beginn: plan.beginn, ende: plan.ende, tage: plan.tage, fertig: Math.round(vorgaenge.reduce((s, v) => s + Math.max(v.dauer, 1) * v.fertig, 0) / tage) }
-      : { beginn: `${p.beginn}-01`, ende: letzterTag(p.ende), tage: 0, fertig: 0 },
+      : { beginn: p.beginn_tag, ende: p.ende_tag, tage: 0, fertig: 0 },
     summen: ressourcenSummen(arbeit, material, stundensatz),
     paperless: kopf?.antrag_paperless_id ? { id: Number(kopf.antrag_paperless_id), am: kopf.am } : null,
     dokumente,

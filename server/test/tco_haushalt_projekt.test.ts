@@ -166,7 +166,7 @@ test('Projekt planen und genehmigen: Statusfolge mit Begründung, eigenes Recht,
   genehmiger = await anmelden('volker', 'HHP_VORSTAND');
 
   let r = await planer('POST', `${H}/projekte`, {
-    projektnr: 'P71', bezeichnung: 'LED-Beleuchtung Halle', beschreibung: 'Umrüstung der Hallenbeleuchtung', verantwortlich: 'Hallenwart', beginn: Z.beginn, ende: Z.ende, bereich: 'C',
+    projektnr: 'P71', bezeichnung: 'LED-Beleuchtung Halle', beschreibung: 'Umrüstung der Hallenbeleuchtung', beginn: Z.beginn, ende: Z.ende, bereich: 'C',
     positionen: LED.map((p) => ({ ...p, betrag: String(p.betrag) })),
   });
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -175,6 +175,10 @@ test('Projekt planen und genehmigen: Statusfolge mit Begründung, eigenes Recht,
   platz = r.body.id;
   // Prüfungen: Konto passt nicht zur Art, Ende vor Beginn, „jährlich“ nur für Folgekosten
   assert.equal((await planer('POST', `${H}/projekte`, { bezeichnung: 'X', beginn: '2077-05', ende: '2077-01', positionen: [] })).status, 400);
+  // Verantwortlich nur aus dem Vorstand; Beginn/Ende auch als Tag
+  r = await planer('POST', `${H}/projekte`, { bezeichnung: 'X', verantwortlich: 'Hallenwart', beginn: '2077-01', ende: '2077-02', positionen: [] });
+  assert.equal(r.status, 400); assert.match(r.body.message, /kein Vorstandsmitglied/);
+  assert.equal((await planer('POST', `${H}/projekte`, { bezeichnung: 'X', beginn: '2077-02-30', ende: '2077-03-01', positionen: [] })).status, 400);
   r = await planer('POST', `${H}/projekte`, { bezeichnung: 'X', beginn: '2077-01', ende: '2077-02', positionen: [{ art: 'ZUSCHUSS', betrag: 1, verteilung: 'MONAT', konto: '4571' }] });
   assert.match(r.body.message, /kein Einnahmekonto/);
   r = await planer('POST', `${H}/projekte`, { bezeichnung: 'X', beginn: '2077-01', ende: '2077-02', positionen: [{ art: 'KOSTEN', betrag: 1, verteilung: 'JAEHRLICH' }] });
@@ -187,6 +191,7 @@ test('Projekt planen und genehmigen: Statusfolge mit Begründung, eigenes Recht,
   assert.ok(r.body.projektnummern.includes('P71'));
   const p = r.body.projekte.find((x: any) => x.id === led);
   assert.deepEqual([p.status, p.beginn, p.ende, p.positionen.length, p.budget.kosten, p.budget.luecke, p.ist.kosten, p.uebergaenge], ['IDEE', '2077-03', '2077-06', 6, 18000, 0, 0, ['BEANTRAGT']]);
+  assert.deepEqual([p.beginn_tag, p.ende_tag], ['2077-03-01', '2077-06-30'], 'Monat als Eingabe: erster bzw. letzter Tag');
 
   // genehmigen geht erst nach dem Antrag – und nur mit dem Recht dazu
   assert.equal((await genehmiger('POST', `${H}/projekte/${led}/status`, { status: 'GENEHMIGT' })).status, 400);

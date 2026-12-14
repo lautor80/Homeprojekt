@@ -14,7 +14,7 @@ import {
 } from './logik.js';
 import { haushaltAblegen, haushaltPdf } from './pdf.js';
 import { ENTSCHEIDUNG, POSITION_ARTEN, POSITION_TEXT, STATUS, STATUS_TEXT, VERTEILUNGEN } from './projekt.js';
-import { HINWEIS_AUS_URL, HINWEIS_SCHLUESSEL, hinweisSetzen, P_PROJEKT, projekteLesen, projektLoeschen, projektnummernVorschlag, projektSichern, projektStatus } from './projekte.js';
+import { HINWEIS_AUS_URL, HINWEIS_SCHLUESSEL, hinweisSetzen, P_PROJEKT, projekteLesen, verantwortlicheLesen, projektLoeschen, projektnummernVorschlag, projektSichern, projektStatus } from './projekte.js';
 import { METHODE_TEXT } from './vorschlag.js';
 import { zahlLesen } from '../../../../server/src/zahlen.js';
 
@@ -53,10 +53,12 @@ const cfgSchema = z.object({
 
 /** Projekt mit Kostenpositionen – auch die App „Projekte“ sichert damit (projekte/routes.ts) */
 const monat = z.string().regex(/^\d{4}-\d{2}$/, 'Monat im Format JJJJ-MM');
+/** Beginn/Ende des Projekts: Tag (JJJJ-MM-TT), Monat weiter erlaubt */
+const tagOderMonat = z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/, 'Datum im Format TT.MM.JJJJ');
 export const projektSchema = z.object({
   id: z.coerce.number().int().positive().nullish(), projektnr: z.string().trim().max(20).nullish(),
   bezeichnung: z.string().trim().min(1, 'Bitte eine Bezeichnung angeben').max(120), beschreibung: z.string().max(4000).nullish(),
-  verantwortlich: z.string().trim().max(100).nullish(), beginn: monat, ende: monat, bereich: z.enum(['A', 'B', 'C', 'D']).nullish(),
+  verantwortlich: z.string().trim().max(100).nullish(), beginn: tagOderMonat, ende: tagOderMonat, bereich: z.enum(['A', 'B', 'C', 'D']).nullish(),
   positionen: z.array(z.object({
     art: z.enum(POSITION_ARTEN), bezeichnung: z.string().trim().max(120).nullish(), betrag: betragOpt.transform((v) => v ?? 0),
     konto: z.string().trim().max(20).nullish(), verteilung: z.enum(VERTEILUNGEN), von: monat.nullish().or(z.literal('').transform(() => null)),
@@ -162,7 +164,7 @@ export async function haushaltRoutes(app: FastifyInstance) {
 
   /** Alle Projekte mit Budget, Ist aus FI und Verlauf der Genehmigung */
   app.get('/haushalt/projekte', lesen, async (req) => ({
-    projekte: await projekteLesen(DB, await cfgLesen(DB)), darfGenehmigen: can(req, P_PROJEKT.approve),
+    projekte: await projekteLesen(DB, await cfgLesen(DB)), darfGenehmigen: can(req, P_PROJEKT.approve), verantwortliche: await verantwortlicheLesen(DB),
     arten: POSITION_TEXT, status: STATUS_TEXT, projektnummern: await projektnummernVorschlag(DB),
   }));
 

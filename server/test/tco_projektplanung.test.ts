@@ -148,7 +148,7 @@ const planung = () => ({
 
 test('Projekt anlegen (Kostenplanung wie im Haushaltsplan) und in der Übersicht finden', async () => {
   let r = await call('POST', P, {
-    bezeichnung: 'PP-Test Platz 3 sanieren', verantwortlich: 'Sportwart', beginn: '2081-03', ende: '2081-05', bereich: 'C',
+    bezeichnung: 'PP-Test Platz 3 sanieren', beginn: '2081-03-01', ende: '2081-05-31', bereich: 'C',
     positionen: [{ art: 'KOSTEN', bezeichnung: 'Belag und Linien', betrag: '4.000', konto: '4581', verteilung: 'GLEICH' }, { art: 'ZUSCHUSS', bezeichnung: 'Sportbund', betrag: 1500, verteilung: 'MONAT', von: '2081-05' }],
   });
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -237,6 +237,18 @@ test('Fehler: Kreis in den Abhängigkeiten, unbekanntes Mitglied, Ressource an f
   (e.vorgaenge[0] as any).dauer = 2.5;
   assert.equal((await call('PUT', `${P}/${id}/planung`, e)).status, 400);
   assert.deepEqual((await call('GET', `${P}/${id}`)).body.planung, vorher);
+});
+
+test('Dokumente direkt zum Projekt ablegen (Drag & Drop): liegen am Projektthema und erscheinen im Projekt', async () => {
+  const data = Buffer.from('%PDF-1.4 Angebot').toString('base64');
+  const r = await call('POST', `${P}/${id}/dokumente`, { dateien: [{ name: 'Angebot Platzbau.pdf', data }] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.match(r.body.text, /1 Dokument zum Projekt abgelegt/);
+  const d = r.body.sicht.planung.dokumente.find((x: any) => x.dateiname === 'Angebot Platzbau.pdf');
+  assert.ok(d, 'Datei steht bei den Dokumenten');
+  assert.equal(d.thema, 'Projekt');
+  assert.equal(d.schritt_id, null);
+  assert.equal((await call('GET', `${P}/${id}/dokumente/${d.id}`)).status, 200);
 });
 
 test('Projektbericht als PDF – mit und ohne Planung (Issue 692)', async () => {

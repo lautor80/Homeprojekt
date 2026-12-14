@@ -22,6 +22,8 @@ import { VorlageDialog } from '../vorstand/ThemaAufgaben';
 import { WegLeiste, type WegStation } from '../vorstand/WegLeiste';
 import { ProjektBeschluesse, ProjektEntscheidHinweis, type ProjektBeschluss, type ProjektEntscheidung } from '../vorstand/ProjektEntscheid';
 import { useCan } from '@core/session';
+import { AblageFlaeche, useAblageZiel, type AblageZiel } from '@core/ablage';
+import { dateienLesen } from '../vorstand/AnlageAblage';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 /**
@@ -130,6 +132,16 @@ export function Projektplanung() {
   const vorstand = s?.vorstand ?? [];
   const foe = useFoerderung(p?.id ?? null);
   const aenderbar = pflege && !!p && p.status !== 'ABGESCHLOSSEN';
+  /** Dokumente direkt zum Projekt ablegen (Drag & Drop, Auswahl, Strg+V) – gleiche Ablage wie Anlagen im Vorstand (@core/ablage) */
+  const dokZiel: AblageZiel | null = aenderbar ? {
+    titel: `Projekt „${p!.bezeichnung}“`,
+    annehmen: async (files) => {
+      const r = await api.post<{ text: string; sicht: Sicht }>(`${PJ}/${p!.id}/dokumente`, { dateien: await dateienLesen(files) });
+      zeigen(r.sicht);
+      return r.text;
+    },
+  } : null;
+  useAblageZiel(dokZiel);
 
   /** Thema im Themenparkplatz mit diesem Projekt anlegen (Issue 692) */
   async function imVorstand() {
@@ -302,7 +314,7 @@ export function Projektplanung() {
           </>)}
         </Section>
         <Section title="Dokumente" count={pl.dokumente.length + (pl.paperless ? 1 : 0)}>
-          {pl.dokumente.length || pl.paperless ? (
+          {(() => { const inhalt = pl.dokumente.length || pl.paperless ? (
             <ul className="pj-vorstand">
               {pl.paperless && <li><Link onClick={() => setPdf(true)}>Projektantrag</Link><Text className="portal-muted"> · in Paperless abgelegt am {dat(pl.paperless.am)}</Text></li>}
               {pl.dokumente.map((d) => (
@@ -312,7 +324,14 @@ export function Projektplanung() {
                 </li>
               ))}
             </ul>
-          ) : <Empty>Noch keine Dokumente. Dateien hängt man an die Aufgabe (Vorgang) oder an das Thema im Vorstand, z. B. per Drag & Drop. Sie erscheinen dann hier.</Empty>}
+          ) : dokZiel ? null : <Empty>Noch keine Dokumente. Dateien hängt man an die Aufgabe (Vorgang) oder an das Thema im Vorstand. Sie erscheinen dann hier.</Empty>;
+            if (!dokZiel) return inhalt;
+            return (<>
+              {inhalt && <AblageFlaeche ziel={dokZiel}>{inhalt}</AblageFlaeche>}
+              <AblageFlaeche ziel={dokZiel} kompakt={!!inhalt} titel="Dokumente zum Projekt ablegen"
+                             text={inhalt ? undefined : 'Dateien hierher ziehen, klicken zum Auswählen oder Screenshot mit Strg+V einfügen. Dateien zu einem Vorgang hängt man an die Aufgabe.'} />
+            </>);
+          })()}
         </Section>
       </Tab>
 
