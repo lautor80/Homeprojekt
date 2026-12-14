@@ -87,6 +87,8 @@ Der Reiter **Kapazität** zeigt, wer im Vorstand wie stark belastet ist. Je Pers
 - Eine Signatur lässt sich nicht ändern oder löschen. Eine neue Meinung kommt als weitere Zeile dazu, es gilt die letzte.
 - Gehört ein Punkt zu einem Projekt, das noch beantragt ist, und ihr habt dazu beschlossen, fragt das Portal am Punkt mit **Projekt entscheiden**, ob das Projekt genehmigt, abgelehnt oder zurückgestellt wird. Es ändert das Projekt nie von selbst.
 - Oben im Thema zeigt die **Weg-Leiste**, wo ein Vorhaben steht: Thema, Sitzung oder Umlauf, Beschluss, Projekt, Aufgaben, Abschluss. Grün ist erledigt, die farbige Station ist als Nächstes dran. Ein Klick auf eine Station führt dorthin. Dieselbe Leiste steht im Projekt.
+- Anlagen sehen im Thema, im Umlaufbeschluss, in der Aufgabe und in der Checkliste gleich aus: Liste mit Paperless-Symbol und Größe, darunter das Feld zum Hineinziehen. Du kannst Dateien auf die Seite ziehen, auf das Feld klicken oder einen Screenshot mit Strg+V einfügen. **Link verknüpfen** hängt eine Web-Adresse an.
+- Wird aus einem Thema ein Vorhaben mit mehreren Schritten, legst du mit **Projekt anlegen** im Thema direkt ein Projekt an. Die Aufgaben werden Vorgänge im Projekt. Die Anlagen bleiben beim Thema und erscheinen im Projekt.
 - Punkte, die nicht fertig wurden, kannst du **vertagen** oder **wieder parken**.
 - Zu jedem Punkt kannst du eine Folie für die Präsentation in der Sitzung anlegen, siehe [Präsentationen](kapitel:tco-praesentationen).
 - Für die Generalversammlung gibt es eine eigene Art der Sitzung mit Stimmliste.

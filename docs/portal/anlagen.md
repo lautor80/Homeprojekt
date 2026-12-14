@@ -1,0 +1,56 @@
+# Anlagen: eine Darstellung in allen Anwendungen
+
+Stand 14.12.2026 · Entscheidung Torsten: Anlagen sehen überall so aus wie beim **Umlaufbeschluss**, und Dateien kommen überall
+per **Drag & Drop** dazu. Das gilt für jede Anwendung, die Dateien oder Links an einem Objekt führt.
+
+## Die Darstellung
+
+Komponente `web/src/components/AnlagenRahmen.tsx` (`@core/components/AnlagenRahmen`), Styles `anlagen.css`:
+
+1. **Rahmen „Anlagen (n)“**: eine `Section` mit Zähler. Die Überschrift darf passen („Dateien und Links zur Aufgabe“), der Aufbau nicht.
+2. **Liste**, je Eintrag eine Zeile:
+   - Symbol: Büroklammer für Dateien, Kette für Links.
+   - Name als Link. Er öffnet die Datei bzw. das Link-Ziel in einem neuen Tab.
+   - Ablage-Symbol: in Paperless bzw. Immich abgelegt, oder Ablage gescheitert mit dem Grund im Tooltip (`AblageSymbol`).
+   - Größe der Datei, grau.
+   - Herkunft bzw. Zusatz, grau, z. B. „aus Thema „…““, „Vorgang „…““, „zur Aufgabe „…““ oder wer die Anlage abgelegt hat.
+   - Entfernen (X), nur wenn die Anlage hier entfernt werden darf.
+3. **Ablagefläche** „Dateien hierher ziehen, klicken oder Strg+V“ (`AblageFlaeche` aus `@core/ablage`, kompakt).
+4. **„Link verknüpfen“**: zwei Felder (Adresse, Bezeichnung), *Hinzufügen*.
+5. **Hinweis**, grau: „Dateien gehen nach Paperless, das Portal speichert nur die Verknüpfung.“ (`ANLAGEN_HINWEIS`), bei Bedarf
+   mit einem Satz zum Bezug („Die Anlagen gehören zum Thema.“).
+
+Darüber hinaus nimmt die **ganze Seite bzw. der ganze Dialog** Dateien an, per Hineinziehen und mit Strg+V (`seitenZiel`, Standard an).
+Zeigt eine Seite zwei Rahmen, hat nur der eigentliche Ablageort `seitenZiel`. Ein Rahmen, der nur Referenzen zeigt, bekommt
+`seitenZiel={false}` und kein `hochladen`.
+
+## Regeln
+
+- **Keine eigene Anlagenliste mehr bauen.** Neue Anwendungen nutzen `AnlagenRahmen`; der Rahmen kennt keine Routen, die
+  Anwendung gibt `hochladen`, `verknuepfen` und je Anlage `entfernen` als Funktionen mit.
+- **Ohne Schreibrecht oder abgeschlossen**: `hochladen` und `verknuepfen` weglassen. Dann ist der Rahmen reine Anzeige ohne
+  Ablagefläche und ohne Hinweis.
+- **Referenzen statt Kopien**: Gehört eine Anlage einem anderen Objekt (z. B. dem Thema), zeigt die Anwendung sie mit Herkunft an.
+  Sie darf sie nicht kopieren und nicht entfernen; entfernt wird dort, wo die Anlage liegt.
+- **Vormerken** bei neuen Objekten (Thema parken, Umlauf starten): Die Anwendung hält die Dateien im Zustand und gibt sie als
+  Einträge ohne `href` mit `entfernen` aus. Angelegt werden sie mit dem Speichern.
+- Ablage nach Paperless und Immich: [Dateiablage](dateiablage.md).
+
+## Wo umgesetzt
+
+| Anwendung | Datei | Bemerkung |
+|---|---|---|
+| Umlaufbeschluss (Vorbild) | `modules/tco/web/vorstand/UmlaufAnlagen.tsx` | Anlagen des Themas; im Start-Dialog vorgemerkt |
+| Thema (Themenparkplatz) | `modules/tco/web/vorstand/Themen.tsx` | beim neuen Thema vorgemerkt |
+| Aufgabe (Vorstand, Meine Aufgaben) | `modules/tco/web/vorstand/AufgabeDetail.tsx` | zweiter Rahmen „zum Thema“ nur Anzeige |
+| Projekt | `modules/tco/web/projekte/Projektplanung.tsx` | eigene Anlagen am Projektthema; Anlagen der Themen und Vorgänge als Referenz |
+| Checkliste | `modules/tco/web/checklisten/ChecklistenZusatz.tsx` | Checkliste und Punkt |
+
+Noch mit eigener Darstellung (umstellen, wenn die Anwendung angefasst wird):
+
+- Sitzung und Tagesordnungspunkt (`Sitzung.tsx`): Versionen, Protokoll, TOP-Bezug.
+- Mitglieder-Dokumente (`mitglieder/Dokumente.tsx`): fragt je Datei den Dokumenttyp ab.
+- Transport-Auftrag (`transport/web/AuftragDokumente.tsx`): zerlegt E-Mails (.eml), Ablageordner.
+- Miete-Kosten, FI-Belege: Belege mit Zuordnung.
+
+Die Prüfung `server/test/anlagen_rahmen_regel.test.ts` stellt sicher, dass die umgestellten Anwendungen beim Rahmen bleiben.

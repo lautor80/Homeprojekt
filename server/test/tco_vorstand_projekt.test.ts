@@ -287,6 +287,37 @@ test('Checkliste im Projekt: Punkte werden Vorgänge, die Checkliste zeigt die V
   assert.equal((await call('POST', `${P}/${alt}/checkliste`, { checkliste_id: cl })).status, 400);
 });
 
+test('Projekt aus dem Thema anlegen: Aufgaben werden Vorgänge, Anlagen bleiben am Thema und erscheinen im Projekt', async () => {
+  const t = await call('POST', `${V}/themen`, { titel: 'Ballwand bauen', beschreibung: 'Ballwand an Platz 2', prioritaet: 2, von: '2091-01-01', bis: '2091-09-30',
+    links: [{ url: 'https://example.org/ballwand', bezeichnung: 'Hersteller' }] });
+  assert.equal(t.status, 200, JSON.stringify(t.body));
+  const thema = t.body.id;
+  const neu = (titel: string, faellig?: string) => call('POST', `${V}/themen/${thema}/schritte`, { benachrichtigen: false, extern: 'Platzwart', titel, faellig });
+  const a1 = (await neu('Angebote einholen')).body.id;
+  const a2 = (await neu('Fundament gießen', '2091-11-15')).body.id;
+  await sql`insert into tco.vs_themen_anlagen (thema_id, dateiname, mime, groesse, inhalt, erstellt_von)
+            values (${thema}, 'Skizze.txt', 'text/plain', 5, ${Buffer.from('Skizz')}, 'Test')`;
+
+  const r = await call('POST', `${P}/aus-thema/${thema}`, {});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual([r.body.vorgaenge, r.body.anlagen], [2, 2]);
+  const pid = r.body.projekt_id;
+  const s = (await call('GET', `${P}/${pid}`)).body;
+  assert.deepEqual([s.projekt.bezeichnung, s.projekt.beschreibung, s.projekt.status, s.projekt.ende_tag], ['Ballwand bauen', 'Ballwand an Platz 2', 'IDEE', '2091-11-15']);
+  assert.deepEqual(s.planung.vorgaenge.map((v: any) => v.id).sort(), [a1, a2].sort(), 'Aufgaben sind die Vorgänge');
+  // Anlagen bleiben am Thema – im Projekt referenziert (Herkunft Thema), keine Kopie
+  assert.deepEqual(s.planung.dokumente.map((d: any) => [d.dateiname, d.thema]).sort(), [['Hersteller', 'Ballwand bauen'], ['Skizze.txt', 'Ballwand bauen']]);
+  const [{ n }] = await sql`select count(*)::int as n from tco.vs_themen_anlagen where thema_id = ${thema}`;
+  assert.equal(n, 2);
+  const d = (await call('GET', `${V}/themen/${thema}`)).body;
+  assert.equal(d.projekt.id, pid);
+  assert.ok(d.anmerkungen.some((x: any) => x.art === 'SYSTEM' && /Ballwand bauen/.test(x.text)));
+  // ein zweites Mal geht nicht
+  const nochmal = await call('POST', `${P}/aus-thema/${thema}`, {});
+  assert.equal(nochmal.status, 400);
+  assert.match(nochmal.body.error ?? nochmal.body.message, /schon zu einem Projekt/);
+});
+
 test('Weg-Leiste im Thema und im Projekt (aus den Daten)', async () => {
   const [{ id: pb }] = await sql`select id from tco.hh_projekt where bezeichnung = 'Ballwand'`;
   const [{ id: th }] = await sql`select id from tco.vs_themen where projekt_id = ${pb} and not nur_projekt`;

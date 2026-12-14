@@ -21,9 +21,10 @@ import { themaAnlegen } from '../vorstand/themen.js';
 import { vorlagenLesen, vorlageUebernehmen } from '../vorstand/schritte.js';
 import { checklisteLesen } from '../checklisten/logik.js';
 import { projektThema } from './vorgaenge.js';
+import { projektAusThema } from './aus-thema.js';
 import { addTage, heute } from '../format.js';
 import { ablageAnstossen, anlageSenden, dateiAus, DATEI_SPALTEN } from '../vorstand/anlagen-ablage.js';
-import { themaAnlageAnlegen } from '../vorstand/themen.js';
+import { themaAnlageAnlegen, themaAnlageLoeschen } from '../vorstand/themen.js';
 import { datei, dateienSchema } from '../vorstand/routen-basis.js';
 
 /**
@@ -147,6 +148,34 @@ export async function projekteRoutes(app: FastifyInstance) {
     return { text: `${b.dateien.length} Dokument${b.dateien.length === 1 ? '' : 'e'} zum Projekt abgelegt.`, sicht: await projektSicht(DB, id) };
   });
 
+  /** Link zum Projekt verknüpfen – wie Dateien am Projektthema (Anlagen-Rahmen, docs/portal/anlagen.md) */
+  app.post('/projekte/:id/links', planen, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ url: z.string().trim().min(1).max(2000), bezeichnung: z.string().trim().max(200).nullish() }).parse(req.body);
+    const wer = { name: benutzer(req), userId: req.user?.id ?? null };
+    await change(req, async (tx) => {
+      const p = await projektLesen(tx, id);
+      if (p.status === 'ABGESCHLOSSEN') throw new BusinessError('An ein abgeschlossenes Projekt lassen sich keine Dokumente mehr anhängen.');
+      await themaAnlageAnlegen(tx, await projektThema(tx, id, wer), { url: b.url, bezeichnung: b.bezeichnung ?? null }, { ...wer, alle: true });
+    }, { action: 'VS_THEMA' });
+    return { text: 'Verknüpfung hinzugefügt.', sicht: await projektSicht(DB, id) };
+  });
+
+  /**
+   * Dokument aus dem Projekt entfernen – nur, was direkt am Projekt liegt (Projektthema, ohne Vorgang). Anlagen eines Themas
+   * oder einer Aufgabe gehören dorthin und werden dort entfernt; das Projekt zeigt sie nur an.
+   */
+  app.delete('/projekte/:id/dokumente/:aid', planen, async (req) => {
+    const p = z.object({ id: z.coerce.number().int().positive(), aid: z.coerce.number().int().positive() }).parse(req.params);
+    await change(req, async (tx) => {
+      const [a] = await tx`select a.thema_id from tco.vs_themen_anlagen a join tco.vs_themen th on th.id = a.thema_id
+                            where a.id = ${p.aid} and th.projekt_id = ${p.id} and th.nur_projekt and a.schritt_id is null`;
+      if (!a) throw new BusinessError('Das Dokument gehört zu einem Thema oder Vorgang – dort entfernen.', 404);
+      await themaAnlageLoeschen(tx, Number(a.thema_id), p.aid, { name: benutzer(req), userId: req.user?.id ?? null, alle: true });
+    }, { action: 'VS_THEMA' });
+    return { text: 'Dokument entfernt.', sicht: await projektSicht(DB, p.id) };
+  });
+
   /**
    * „Im Vorstand besprechen“ (Issue 692): legt ein Thema im Themenparkplatz mit diesem Projekt an (Besprechung in den
    * nächsten 30 Tagen, Einreicher = wer klickt). Braucht zusätzlich das Recht, Vorstandssitzungen anzusehen.
@@ -161,6 +190,23 @@ export async function projekteRoutes(app: FastifyInstance) {
       titel: b?.titel || p.bezeichnung, beschreibung: p.beschreibung ?? null, prioritaet: 2, von: h, bis: addTage(h, 30), projekt_id: id,
     }, { name: benutzer(req), userId: req.user?.id ?? null }), { action: 'VS_THEMA' });
     return { thema_id: themaId, text: 'Thema im Themenparkplatz angelegt.' };
+  });
+
+  /**
+   * Projekt aus einem Thema im Vorstand anlegen (aus-thema.ts): die Aufgaben werden Vorgänge, die Anlagen bleiben am Thema und
+   * erscheinen im Projekt. Braucht das Recht, Projekte zu planen, und das Recht, das Thema zu ändern (Einreicher oder Pflege).
+   */
+  app.post('/projekte/aus-thema/:id', planen, async (req) => {
+    if (!can(req, P_VS.display)) throw new BusinessError('Für Themen im Vorstand fehlt die Berechtigung (Vorstandssitzungen ansehen).', 403);
+    const { id } = pId.parse(req.params);
+    const b = z.object({ bezeichnung: z.string().trim().max(120).nullish() }).parse(req.body ?? {});
+    const r = await change(req, (tx) => projektAusThema(tx, id, {
+      heute: heute(), darfGenehmigen: can(req, P_PROJ.approve), bezeichnung: b.bezeichnung,
+      wer: { name: benutzer(req), userId: req.user?.id ?? null, alle: can(req, P_VS.edit) },
+    }), { action: 'VS_THEMA' });
+    const teile = [r.vorgaenge ? `${r.vorgaenge} Aufgabe${r.vorgaenge === 1 ? '' : 'n'} als Vorgänge übernommen` : null,
+      r.anlagen ? `${r.anlagen} Anlage${r.anlagen === 1 ? '' : 'n'} im Projekt verknüpft` : null].filter(Boolean);
+    return { ...r, text: `Projekt angelegt${teile.length ? ` – ${teile.join(', ')}` : ''}.` };
   });
 
   // ---------------------------------------------------------------- Stammdaten, Kosten, Genehmigung (Funktionen des Haushaltsplans)

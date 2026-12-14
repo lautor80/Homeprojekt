@@ -32,7 +32,8 @@ test('je Thema eine Datei mit Überschrift; Verweise im README und in docs/<modu
       assert.match(text, /^# \S/, `${d}: beginnt nicht mit einer Überschrift („# Name der Funktion“)`);
       assert.match(path.basename(d), /^(README|[a-z0-9]+(-[a-z0-9]+)*)\.md$/, `${d}: Dateiname in Kleinbuchstaben mit Bindestrichen`);
     }
-    for (const [, ziel] of text.matchAll(/\[[^\]\n]*\]\(([^)\s]+)\)/g)) {
+    // Beispiele in `Code` (z. B. `![Bild](bilder/<name>.png)` als Schreibregel) sind keine Verweise
+    for (const [, ziel] of text.replace(/`[^`\n]*`/g, '').matchAll(/\[[^\]\n]*\]\(([^)\s]+)\)/g)) {
       if (/^(https?:|mailto:|#)/.test(ziel)) continue;
       const p = path.normalize(path.join(path.dirname(d), ziel.split('#')[0]));
       if (!fs.existsSync(path.join(ROOT, p))) kaputt.push(`${d} → ${ziel}`);

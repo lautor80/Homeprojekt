@@ -1,0 +1,7 @@
+/* Anlagen-Rahmen (AnlagenRahmen.tsx) – eine Darstellung für Anlagen in allen Anwendungen */
+.portal-anl { margin: 0; }
+.portal-anl > .portal-section__body { display: flex; flex-direction: column; gap: 0.5rem; }
+.portal-anl__liste { display: flex; flex-direction: column; gap: 0.25rem; }
+.portal-anl__eintrag { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; max-width: 100%; overflow-wrap: anywhere; }
+.portal-anl__link { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.portal-anl__linkknopf { align-self: flex-start; }

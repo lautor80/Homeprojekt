@@ -42,6 +42,8 @@ Kassenwart: Kosten verfolgen
 - In der Übersicht des Projekts stehen unter **Im Vorstand** alle Themen, Sitzungen und Beschlüsse zum Projekt.
 - Wiederkehrende Abläufe musst du nicht neu tippen: Im Reiter **Termine** holt **Aufgaben aus Checkliste übernehmen** die Punkte einer Checkliste als Vorgänge ins Projekt, mit Terminen gerechnet vom Zieldatum.
 - Ein Projekt kann mit einem Thema der Vorstandssitzung verknüpft sein. Aufgaben daraus stehen bei den Verantwortlichen unter Meine Aufgaben.
+- Aus einem Thema im Themenparkplatz wird mit **Projekt anlegen** direkt ein Projekt. Die Aufgaben des Themas werden Vorgänge im Projekt. Die Anlagen bleiben beim Thema und stehen im Projekt unter **Anlagen** mit dem Zusatz „aus Thema …“.
+- Unter **Anlagen** ziehst du Dateien einfach auf die Seite oder fügst einen Screenshot mit Strg+V ein. Mit **Link verknüpfen** hängst du eine Web-Adresse an. Entfernen kannst du hier nur, was direkt am Projekt hängt. Anlagen eines Themas oder Vorgangs entfernst du dort.
 - Für Förderanträge übernimmt das Portal die Projektdaten.
 - Der Reiter **Kapazität** zeigt für jede eingeplante Person je Monat **Belastung / Angebot** in Stunden, mit „hier“ für den Anteil dieses Projekts. Rot heißt, die Person hat in dem Monat mehr Arbeit als Zeit. Die Zahlen rechnet das Portal nach jeder Änderung der Planung neu. Wie die Rechnung geht, steht bei den [Vorstandssitzungen](kapitel:tco-vorstandssitzungen) unter Kapazität.
 
