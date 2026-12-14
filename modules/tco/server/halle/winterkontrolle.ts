@@ -322,7 +322,9 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
   const richtProdukt = preise.length ? `${prodKey} ${String(preise[preise.length - 1].text ?? '').trim()}`.trim() : null;
   for (const t of spieltage) {
     if (t.ausRechnung) continue; // ohne Spielbericht sind die Einsätze nicht bekannt
-    const preis = preise.find((x) => (x.ab as string) <= t.datum && (x.bis as string) >= t.datum)?.preis as number | undefined;
+    // Preis am Spieltag; liegt der Spieltag vor dem ersten Gültigkeitsbeginn des Produkts (neu angelegt), gilt dessen erster Preis, danach der letzte
+    const preis = (preise.find((x) => (x.ab as string) <= t.datum && (x.bis as string) >= t.datum)
+      ?? (t.datum < (preise[0]?.ab as string) ? preise[0] : preise[preise.length - 1]))?.preis as number | undefined;
     if (!preis || preis <= 0) continue;
     const cent = anteileVerteilen(Math.round(preis * 100), t.einsaetze.map((z) => z.einzel + z.doppel));
     t.einsaetze = t.einsaetze.map((z, i) => (z.stand === 'ABGERECHNET' ? z : { ...z, richtpreis: cent[i] / 100 }));

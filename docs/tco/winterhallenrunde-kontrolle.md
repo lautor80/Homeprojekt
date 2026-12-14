@@ -89,7 +89,8 @@ Oberfläche `modules/tco/web/WinterKontrolle.tsx`, Filter und Summen (gemeinsam 
   Spieler des Spieltags verteilt – dieselbe Rechnung wie bei „Aus Spielbericht“. Je Spieler steht die Summe in der Spalte
   *ohne Rechnung*; im Ausdruck in Klammern. Der Wert zählt nie zu *abgerechnet* oder *bezahlt*. So hilft die Liste auch den
   Mannschaftsführern der Mannschaften, die nicht über den Verein abgerechnet werden. Spieltage ohne Spielbericht haben keinen
-  solchen Preis (Einsätze unbekannt); ohne Preis am Produkt bleibt die Spalte leer.
+  solchen Preis (Einsätze unbekannt); ohne Preis am Produkt bleibt die Spalte leer. Liegt ein Spieltag vor dem ersten
+  Gültigkeitsbeginn des Produkts, gilt dessen erster Preis.
 - **Grüner Haken:** Vor dem Namen steht ein grüner Haken, wenn alle Rechnungen des Spielers bezahlt sind (mindestens eine
   Rechnung, keine unbezahlte darunter). Im Ausdruck ist dann der Betrag unter *bezahlt* grün, in Excel gibt es die Spalte
   *alles bezahlt*.

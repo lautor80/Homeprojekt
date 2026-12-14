@@ -795,6 +795,9 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
   // 21.11. (50 €, Preis am Spieltag): nur der ausgelassene Gast, die Abgerechneten behalten ihren Rechnungsbetrag
   assert.equal(st('2026-11-21', 'Gast Spieler').richtpreis, 10);
   assert.equal(st('2026-11-21', 'Anton Eins').richtpreis ?? null, null);
+  // Produkt erst nach dem Spieltag gültig: dessen erster Preis gilt
+  await sql`update tco.produkte set valid_from = '2026-11-22' where prod_key = '400' and valid_to = '2026-11-25'`;
+  assert.equal((await call('GET', `${H}/winterkontrolle`)).body.spieltage.find((t: any) => t.datum === '2026-11-21').einsaetze.find((e: any) => e.name === 'Gast Spieler').richtpreis, 10);
   assert.equal(st('2026-11-21', 'Anton Eins').betrag, 10);
   {
     const { winterSicht: ws0 } = await import('../../modules/tco/server/halle/winterkontrolle-sicht.js');
