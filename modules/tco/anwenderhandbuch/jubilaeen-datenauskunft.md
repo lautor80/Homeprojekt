@@ -4,34 +4,86 @@ teil: 4
 reihenfolge: 70
 apps: /tco/jubilaeen, /tco/datenauskunft
 fuer: Vorstand
-stand: 2026-12-13
+stand: 2026-12-14
 ---
-Zwei Apps rund um die Mitgliederdaten: runde Geburtstage und Vereinsjubiläen für Glückwünsche und Ehrungen, und die Datenauskunft nach Datenschutzrecht.
+Zwei Apps rund um die Mitgliederdaten: **Geburtstage und Jubiläen** für Glückwünsche per E-Mail und Ehrungen, und die **Datenauskunft** nach Datenschutzrecht mit Übersicht der Löschfristen.
 
 Du findest beide im Menü unter **Mitglieder**.
 
 ![Geburtstage und Jubiläen mit Glückwunsch-Status (Beispiel mit erfundenen Namen)](bilder/jubilaeen.png)
 
-## Geburtstage und Jubiläen
+## Geburtstage und Jubiläen: die Seite auf einen Blick
 
-1. Wähle das Jahr.
-2. Die Reiter zeigen **Runde Geburtstage**, **Vereinsjubiläen** nach Eintrittsdatum, **Demnächst** (die nächsten 30 Tage) und **Ehrungen**.
-3. Hak ab, wer geehrt wurde. Mit dem Filter „nur noch nicht geehrt“ siehst du, was offen ist.
-4. Für die Sitzung oder die Generalversammlung druckst du eine Liste als PDF oder lädst sie als CSV.
+| Bereich | Was du dort findest |
+| --- | --- |
+| Kopf rechts | **Sonstige Ehrung** (z. B. Ehrenmitgliedschaft), **CSV**, **Druckliste** (PDF im Vereinslayout), Einstellungen |
+| Filter | **Jahr**, **Suche** (Name oder Mitgliedsnummer), **Monat** (oder ganzes Jahr), **nur noch nicht gratuliert** bzw. **nur noch nicht geehrt** |
+| Reiter | **Alle Geburtstage**, **Runde Geburtstage**, **Vereinsjubiläen** (nach Eintrittsdatum), **Demnächst** (die nächsten 30 Tage), **Ehrungen**, **Glückwünsche** |
 
-Welche Geburtstage und Jubiläen zählen, stellst du unter Einstellungen ein, zum Beispiel 10, 25 und 50 Jahre Mitgliedschaft.
+Haben heute Mitglieder Geburtstag, steht oben ein Hinweis mit Namen und **Allen heute gratulieren …**.
+
+### Die Spalten
+
+| Spalte | Inhalt | Was du anklicken kannst |
+| --- | --- | --- |
+| **Datum** | Tag des Anlasses | – |
+| **Name** | Mitglied | – |
+| **Anlass** | z. B. „60. Geburtstag“ oder „25 Jahre Mitglied“ | – |
+| **Geboren** bzw. **Eintritt** | Datum | – |
+| **E-Mail** | Adresse für den Glückwunsch | – |
+| **Ehrung** | „geehrt am …“ (Mauszeiger: durch wen, Notiz) | – |
+| **Glückwunsch** | „gratuliert …“ und Haken **erwünscht** (abwählen, wenn jemand keinen Glückwunsch möchte) | Haken |
+| (Knöpfe) | **Glückwunsch per E-Mail** bzw. **Erneut gratulieren**; **Ehrung festhalten** bzw. **Ehrung ändern oder zurücknehmen** | Knöpfe |
+
+### Gratulieren
+
+1. Klicke beim Mitglied den Briefumschlag.
+2. Prüfe **An**, wähle ein **Bild**, passe **Betreff** und **Text** an. Die **Vorschau** zeigt die E-Mail.
+3. Optional **Zugleich als Ehrung … festhalten**.
+4. **Glückwunsch senden**. Mit dem Knopf links schickst du dir zuerst eine Testmail.
+
+Die Vorlagen je Anlass stehen unter **Administration → Einstellungen → TC Oberthal → E-Mail-Texte (Glückwünsche)**. **Allen heute gratulieren …** schickt jedem den Text seiner Vorlage mit dir als Absender – außer wer keinen Glückwunsch möchte.
+
+### Ehrung festhalten
+
+**Mitglied**, **Anlass** (z. B. Verdienstnadel), **Geehrt am**, **Geehrt durch** und **Notiz** (z. B. Urkunde, Ehrennadel in Silber). **Zurücknehmen** löscht die Ehrung wieder.
+
+### Einstellungen
+
+**Runde Geburtstage (Alter)** (z. B. 50, 60, 70), **danach jedes Jahr** ab einem Alter, **Vereinsjubiläen** (Mitgliedsjahre, z. B. 10, 25, 50), Unterschrift und Bild für den automatischen Glückwunsch. **Vorgabe einsetzen** stellt die Standardwerte her.
 
 ## Datenauskunft
 
-Fragt ein Mitglied, was der Verein über es gespeichert hat, wählst du es hier aus. Das Portal sammelt alle Daten: Stammdaten, Bank, Verträge, Rechnungen, Buchungen, Sport, Kommunikation und Zugang.
+Die App hat drei Reiter:
 
-- Ausgabe als **PDF** mit Deckblatt für das Mitglied oder als JSON.
-- Jede Auskunft wird protokolliert.
-- Der Reiter zu den Löschfristen zeigt, welche Daten nach Ablauf der Frist gelöscht werden können. Gelöscht wird dabei nichts.
+| Reiter | Inhalt |
+| --- | --- |
+| **Auskunft** | Daten einer Person sammeln und ausgeben |
+| **Löschfristen** | welche ausgetretenen Mitglieder aufbewahrt werden müssen und bei wem die Frist abgelaufen ist |
+| **Protokoll** | wer wann welche Auskunft erzeugt hat |
 
-Mitglieder holen sich ihre Auskunft auch selbst unter **Meine Daten**.
+### Eine Auskunft erstellen
+
+1. Wähle das **Mitglied**.
+2. **Auskunft anzeigen** zeigt alle Daten im Portal: je Quelle (Stammdaten, Bank, Verträge, Rechnungen, Buchungen, Sport, Kommunikation, Zugang …) ein Abschnitt mit den Datensätzen. Darunter **Quellen ohne Daten zu dieser Person**, was **Auf Anfrage beim Vorstand** erhältlich ist und was **In dieser Auskunft nicht enthalten** ist.
+3. **PDF** erzeugt die Auskunft mit Deckblatt für das Mitglied; das Download-Symbol liefert alle Daten maschinenlesbar als JSON.
+
+Jede Auskunft wird protokolliert. Mitglieder holen sich ihre Auskunft auch selbst unter [Meine Daten](kapitel:tco-meine-daten).
+
+### Löschfristen
+
+Je ausgetretenem Mitglied: **Austritt**, **Aufbewahren bis**, **Abgelaufen ab**, **Status** und **Hinderungsgründe** (z. B. offene Rechnung). **Nur abgelaufene** bzw. **Alle zeigen** schaltet die Liste um; **CSV** lädt sie für Excel. Gelöscht wird dabei nichts. Die Aufbewahrungsdauer (Vorgabe: Ende des Austrittsjahres + 10 Jahre) stellst du in den Einstellungen ein.
 
 ## Gut zu wissen
 
-- Es erscheinen nur aktive Mitglieder, die am Tag des Anlasses Mitglied sind.
-- Geburtsdaten sieht nur, wer Mitglieder ansehen darf.
+- Es erscheinen nur aktive Mitglieder, die am Tag des Anlasses Mitglied sind. Am 29.02. Geborene stehen in Nicht-Schaltjahren am 01.03.
+- Geburtsdaten und Glückwünsche sieht nur, wer Mitglieder ansehen darf.
+- Wünscht jemand keinen Glückwunsch, geht nur noch die Testmail.
+
+## Wenn etwas nicht klappt
+
+| Problem | Lösung |
+| --- | --- |
+| Die E-Mail kommt ohne Logo an. | Die Portal-Adresse ist in den Einstellungen nicht eingerichtet. |
+| **Glückwunsch senden** ist grau. | Keine E-Mail-Adresse, kein Text oder das Mitglied wünscht keinen Glückwunsch. |
+| Ein Jubiläum fehlt. | Das Eintrittsdatum im Mitgliederstamm prüfen, und ob die Zahl der Jahre in den Einstellungen steht. |
