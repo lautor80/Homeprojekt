@@ -370,3 +370,33 @@ test('Soll-Ist je Projekt aus FI; keine Doppelzählung im Konto, kein Einfluss a
   const [n] = await sql`select count(*)::int as n from tco.fibuchungen`;
   assert.equal(n.n, nr * 2);
 });
+
+test('FI-Beleg mit einem Projekt verknüpfen: Projektnummer wird vergeben, Zahlung steht im Projekt, Storno hebt sie auf, lösen', async () => {
+  const fp = await import('../../modules/tco/server/fi/projekt.js');
+  const { projektSicht } = await import('../../modules/tco/server/projekte/logik.js');
+  const { stornieren } = await import('../../modules/tco/server/fi/buchen.js');
+  // Platzsanierung hat noch keine Projektnummer
+  assert.equal((await fp.projektWahl(db)).find((p) => p.id === platz)!.projektnr, null);
+  await buche('4571', '2078-02-03', 750, false);
+  const beleg = `7${String(nr).padStart(9, '0')}`;
+  await sql`insert into tco.fipapermap (internenr, konto, doknr, betrag) values (${beleg}, '4571', '0000000815', 750)`;
+  const r = await tx((t) => fp.projektZuordnen(t, beleg, platz));
+  assert.match(r.text, /mit Projekt „Sanierung Platz 3“ verknüpft/);
+  const pnr = r.projekt!.projektnr;
+  assert.match(pnr, /^P\d{3,}$/);
+  assert.deepEqual((await fp.projekteZuBelegen(db, [beleg])).get(beleg), { projektnr: pnr, id: platz, bezeichnung: 'Sanierung Platz 3' });
+  // im Projekt: eine Zeile auf dem Ausgabekonto (das Geldkonto zählt nicht), mit dem Paperless-Dokument
+  let s = await projektSicht(db, platz);
+  assert.equal(s.projekt.projektnr, pnr);
+  assert.deepEqual(s.planung.buchungen.zeilen.map((z) => [z.internenr, z.konto, z.art, z.betrag, z.belege, z.storniert]), [[beleg, '4571', 'A', 750, [815], false]]);
+  assert.deepEqual([s.planung.buchungen.kosten, s.planung.buchungen.einnahmen, s.projekt.ist.kosten], [750, 0, 750]);
+  // Storno bleibt am Projekt: die Summe geht auf null
+  const st = await tx((t) => stornieren(t, beleg, 'falsch gebucht', 'paula'));
+  s = await projektSicht(db, platz);
+  assert.deepEqual(s.planung.buchungen.zeilen.map((z) => [z.internenr, z.betrag, z.storniert, z.storno]), [[beleg, 750, true, false], [st.internenr, -750, false, true]]);
+  assert.equal(s.planung.buchungen.kosten, 0);
+  // lösen nimmt Beleg und Storno aus dem Projekt
+  await tx((t) => fp.projektZuordnen(t, beleg, null));
+  assert.equal((await projektSicht(db, platz)).planung.buchungen.zeilen.length, 0);
+  await assert.rejects(tx((t) => fp.projektZuordnen(t, '7999999999', platz)), /nicht gefunden/);
+});

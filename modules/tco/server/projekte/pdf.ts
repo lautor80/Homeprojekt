@@ -241,6 +241,32 @@ class Berichtsdruck extends Antragsdruck {
     this.karteBeenden(`Wert der bestätigten Eigenleistung: ${betragText(ist.wert)}.`);
   }
 
+  /** Zahlungen und Rechnungen: mit dem Projekt verknüpfte FI-Belege, Summe gegen die geplanten Kosten */
+  zahlungen() {
+    const { zeilen, kosten, einnahmen } = this.s.planung.buchungen;
+    if (!zeilen.length) return;
+    this.karteBeginnen('Zahlungen und Rechnungen', [{ x: 22, text: 'Datum', align: 'L' }, { x: 40, text: 'Beleg', align: 'L' }, { x: 58, text: 'Text', align: 'L' },
+      { x: 122, text: 'Konto', align: 'L' }, { x: 166, text: 'Ausgabe', align: 'R' }, { x: 188, text: 'Einnahme', align: 'R' }]);
+    for (const z of zeilen) {
+      this.zeilePlatz();
+      const grau = z.storno || z.storniert;
+      this.txt(22, dat(z.datum), { color: grau ? C.grau : C.ink });
+      this.txt(40, z.internenr, { size: 7.5, color: C.grau });
+      this.txt(58, this.kurz(`${z.text}${z.storniert ? ' (storniert)' : ''}${z.belege.length ? ` · Dok. ${z.belege.join(', ')}` : ''}`, 62, 7.5), { size: 7.5, color: grau ? C.grau : C.ink });
+      this.txt(122, this.kurz(`${z.konto} ${z.konto_name}`, 26, 7), { size: 7 });
+      if (z.art === 'A') this.txt(166, betragText(z.betrag), { align: 'R', color: grau ? C.grau : C.ink });
+      else this.txt(188, betragText(z.betrag), { align: 'R', color: grau ? C.grau : C.ink });
+      this.zeileLinie();
+    }
+    this.zeilePlatz();
+    this.txt(58, 'Summe', { bold: true });
+    this.txt(166, betragText(kosten), { bold: true, align: 'R' });
+    this.txt(188, betragText(einnahmen), { bold: true, align: 'R' });
+    this.zeileLinie();
+    const plan = this.s.projekt.budget.kosten;
+    this.karteBeenden(`Aus den FI-Belegen, die mit dem Projekt verknüpft sind. Geplante Kosten ${betragText(plan)}${plan ? ` – davon gebucht ${Math.round((kosten / plan) * 100)} %` : ''}.`);
+  }
+
   vorstandUndDokumente() {
     const { vorstand, planung } = this.s;
     if (vorstand.length) {
@@ -270,6 +296,7 @@ export async function berichtPdf(db: Db, v: Verein, id: number): Promise<{ pdf: 
   d.termine();
   d.personen();
   d.material();
+  d.zahlungen();
   d.vorstandUndDokumente();
   return { pdf: await d.render(), titel };
 }

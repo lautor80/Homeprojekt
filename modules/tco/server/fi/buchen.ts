@@ -340,8 +340,10 @@ export async function stornieren(tx: Db, internenr: string, grund: string, benut
     internenr: neu, konto: r.konto, posnr: r.posnr, jahr: r.jahr, monat: r.monat, datum: r.datum,
     text: kurz(`Storno ${internenr}: ${r.text ?? ''}`), betrag: r.betrag, soll: r.haben, haben: r.soll,
     belnr, gkonto: r.gkonto, storno_zu: internenr, erfasst_von: benutzer,
+    // das Storno bleibt am Projekt der Ursprungsbuchung – sonst zählte der stornierte Betrag dort weiter
+    projekt: r.projekt ?? null,
   }));
-  await tx`insert into tco.fibuchungen ${tx(zeilen as never, 'internenr', 'konto', 'posnr', 'jahr', 'monat', 'datum', 'text', 'betrag', 'soll', 'haben', 'belnr', 'gkonto', 'storno_zu', 'erfasst_von')}`;
+  await tx`insert into tco.fibuchungen ${tx(zeilen as never, 'internenr', 'konto', 'posnr', 'jahr', 'monat', 'datum', 'text', 'betrag', 'soll', 'haben', 'belnr', 'gkonto', 'storno_zu', 'erfasst_von', 'projekt')}`;
 
   const rechnungen = [...new Set(rows.map((r) => r.rgnr_txt).filter(Boolean))] as string[];
   for (const rg of rechnungen) await rechnungLoesen(tx, internenr, rg);

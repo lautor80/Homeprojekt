@@ -57,7 +57,9 @@ type ZeitStatus = 'GEMELDET' | 'BESTAETIGT' | 'ABGELEHNT';
 export interface Zeit { id: number; projekt_id: number; projekt: string; vorgang_id: number | null; vorgang: string | null; adrnr: string | null; name: string; datum: string; stunden: number; taetigkeit: string | null; status: ZeitStatus; status_text: string; grund: string | null; erfasst_von: string | null; entschieden_von: string | null }
 interface Ist { stunden: number; wert: number; gemeldet: number; personen: { name: string; adrnr: string | null; geplant: number; gemeldet: number; bestaetigt: number; offen: number }[] }
 export const ZEIT_STATE: Record<ZeitStatus, 'Critical' | 'Positive' | 'Negative'> = { GEMELDET: 'Critical', BESTAETIGT: 'Positive', ABGELEHNT: 'Negative' };
-interface Planung { stundensatz: number; offen_fuer_alle: boolean; zeiten: Zeit[]; ist: Ist; vorgaenge: Vorgang[]; arbeit: Arbeit[]; material: Material[]; termin: Termin; summen: Summen; paperless: { id: number; am: string } | null; dokumente: Dokument[] }
+/** Zahlung bzw. Rechnung: mit dem Projekt verknüpfter FI-Beleg (je Beleg und Konto) */
+interface Buchung { internenr: string; datum: string; text: string; belnr: string; konto: string; konto_name: string; art: 'A' | 'E'; betrag: number; belege: number[]; storniert: boolean; storno: boolean }
+interface Planung { buchungen: { zeilen: Buchung[]; kosten: number; einnahmen: number }; stundensatz: number; offen_fuer_alle: boolean; zeiten: Zeit[]; ist: Ist; vorgaenge: Vorgang[]; arbeit: Arbeit[]; material: Material[]; termin: Termin; summen: Summen; paperless: { id: number; am: string } | null; dokumente: Dokument[] }
 /** Themen im Vorstand, die das Projekt bedienen (Issue 692) */
 interface VorstandThema { id: number; titel: string; abgeschlossen: boolean; top: { id: number; sitzung_id: number; sitzung_nr: string; datum: string; status: string } | null }
 interface Sicht { projekt: Projekt; planung: Planung; vorstand: VorstandThema[]; beschluesse?: ProjektBeschluss[]; entscheidung?: ProjektEntscheidung | null; weg?: WegStation[] }
@@ -350,6 +352,29 @@ export function Projektplanung() {
                   <tr className="hh-summe"><td colSpan={4}>Kosten</td><td className="z">{euro(p.budget.kosten)}</td></tr>
                   <tr className="hh-summe"><td colSpan={4}>Finanzierung</td><td className="z">{euro(p.budget.finanzierung)}</td></tr>
                   {p.budget.luecke > 0 && <tr className="hh-summe"><td colSpan={4}>Noch nicht finanziert</td><td className="z"><ObjectStatus state="Negative">{euro(p.budget.luecke)}</ObjectStatus></td></tr>}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
+        <Section title="Zahlungen und Rechnungen" count={pl.buchungen.zeilen.length} flush
+                 status={pl.buchungen.zeilen.length ? <Text className="portal-muted portal-small">gebucht {euro(pl.buchungen.kosten)} von {euro(p.budget.kosten)} geplanten Kosten{pl.buchungen.einnahmen ? ` · Einnahmen ${euro(pl.buchungen.einnahmen)}` : ''}</Text> : undefined}>
+          {pl.buchungen.zeilen.length === 0 ? <Empty>Noch keine Zahlungen. In den FI-Belegen lässt sich ein Beleg über „Mit Projekt verknüpfen“ diesem Projekt zuordnen – er erscheint dann hier mit seinen Rechnungen und im Projektbericht.</Empty> : (
+            <div className="hh-roll">
+              <table className="hh-tab">
+                <thead><tr><th>Datum</th><th>Beleg</th><th>Text</th><th>Konto</th><th>Rechnung / Dokument</th><th className="z">Ausgabe</th><th className="z">Einnahme</th></tr></thead>
+                <tbody>
+                  {pl.buchungen.zeilen.map((x) => (
+                    <tr key={`${x.internenr}-${x.konto}`} className={x.storno || x.storniert ? 'portal-muted' : undefined}>
+                      <td>{dat(x.datum)}</td>
+                      <td>{can('tco.fi:display') ? <Link onClick={() => navigate(`/tco/fi?buchung=${x.internenr}`)}>{x.internenr}</Link> : x.internenr}</td>
+                      <td className="name">{x.text}{x.storniert && <small>storniert</small>}{x.storno && <small>Storno</small>}</td>
+                      <td>{x.konto} {x.konto_name}</td>
+                      <td>{x.belege.length ? x.belege.map((d, i) => <span key={d}>{i > 0 && ', '}<Link href={`${PJ}/${p.id}/belege/${d}`} target="_blank">Dokument {d}</Link></span>) : <span className="portal-muted">–</span>}</td>
+                      <td className="z">{x.art === 'A' ? euro(x.betrag) : ''}</td><td className="z">{x.art === 'E' ? euro(x.betrag) : ''}</td>
+                    </tr>
+                  ))}
+                  <tr className="hh-summe"><td colSpan={5}>Summe</td><td className="z">{euro(pl.buchungen.kosten)}</td><td className="z">{euro(pl.buchungen.einnahmen)}</td></tr>
                 </tbody>
               </table>
             </div>

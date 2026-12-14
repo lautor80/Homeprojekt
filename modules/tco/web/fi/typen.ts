@@ -4,7 +4,11 @@ import { betragLesen, betragText } from '@core/zahlen';
 export const F = `${TCO}/fi`;
 
 export interface Konto { konto: string; name: string; kennzahl: string | null; gruppe: string; aktiv: boolean }
-export interface FiInit { konten: Konto[]; bankkonten: string[]; manuellKonten: string[]; paperless: boolean; /** #3: letzter abgeschlossener Monat JJJJ-MM */ abgeschlossenBis: string | null }
+/** Projekt des Haushaltsplans zur Auswahl am Beleg */
+export interface FiProjekt { id: number; bezeichnung: string; projektnr: string | null; status_text: string }
+/** mit dem Beleg verknüpftes Projekt; id null = Projektnummer ohne Projekt im Haushaltsplan (ältere Buchung) */
+export interface BelegProjekt { projektnr: string; id: number | null; bezeichnung: string | null }
+export interface FiInit { projekte?: FiProjekt[]; konten: Konto[]; bankkonten: string[]; manuellKonten: string[]; paperless: boolean; /** #3: letzter abgeschlossener Monat JJJJ-MM */ abgeschlossenBis: string | null }
 
 /** Konten, an denen eine Hallenrechnung gewählt bzw. nachträglich zugeordnet werden kann: Hallenmiete (8003) und Sonstige Erlöse (8009) */
 export const rechnungsKonto = (konto: string | null | undefined) => konto === '8003' || konto === '8009';
@@ -16,6 +20,7 @@ export interface Zeile {
   sammel: number; /** Rechnung zuordenbar: Zeile auf 8003/8009 oder mit 8003/8009 als Gegenkonto */ rechnungMoeglich: boolean;
   /** Anzahl Gegenkontierungen der Buchung; > 1 = Aufteilung auf mehrere Gegenkonten */
   gegen: number;
+  projekt?: BelegProjekt | null;
 }
 export interface Salden { art: 'bestand' | 'zeitraum'; jahresanfang: number; quelle: string; tag: Record<string, number>; aktuell: number; aktuellDatum: string | null }
 export interface OffeneRechnung { rgnr_txt: string; kunde: string; betrag: number; gezahlt: number; offen: number; status: string }

@@ -21,6 +21,7 @@ import { abgeschlossenBis, abschliessen, oeffnen, periodenLesen } from './period
 import { P_BANK, bankSchutz } from '../bankdaten.js';
 import { belegLesen, offeneBelege, zuordnungLoesen, zuordnungMelden, type OffenerBeleg } from './belege.js';
 import { geldkontoTauschen, tauschKandidaten } from './geldkonto.js';
+import { projekteZuBelegen, projektWahl, projektZuordnen } from './projekt.js';
 import { ueberweisungBestaetigen, ueberweisungDokument, ueberweisungZahlung, ueberweisungsBelege } from './ueberweisung.js';
 import { dateiPruefen, dekodieren } from '../upload/logik.js';
 import { PaperlessError } from '../../../../server/src/lib/paperless.js';
@@ -90,6 +91,8 @@ export async function fiRoutes(app: FastifyInstance) {
       paperless: plAktiv(v),
       /** #3: letzter abgeschlossener Monat (JJJJ-MM) – Buchungen bis dahin sind gesperrt */
       abgeschlossenBis: await abgeschlossenBis(DB),
+      /** Projekte des Haushaltsplans, mit denen sich ein Beleg verknüpfen lässt */
+      projekte: await projektWahl(DB),
     };
   });
 
@@ -152,7 +155,7 @@ export async function fiRoutes(app: FastifyInstance) {
        where d.doc_id = any(${ids}) order by m.nummer`).map((o) => ({
       art: 'Schadensmeldung', nummer: o.nummer as string, text: `${o.anlage} – ${o.kategorie}`, doc_id: o.doc_id as number, pfad: `/tco/instandhaltung?id=${o.id}`,
     })) : [];
-    return { internenr: p.nr, zeilen, belege: ids, notizen, storniertDurch: storno?.internenr ?? null, objekte };
+    return { internenr: p.nr, zeilen, belege: ids, notizen, storniertDurch: storno?.internenr ?? null, objekte, projekt: (await projekteZuBelegen(DB, [p.nr])).get(p.nr) ?? null };
   });
 
   app.get('/fi/zahlungen', { preHandler: requireAuth(P_FI.display) }, async (req) => {
@@ -332,6 +335,12 @@ export async function fiRoutes(app: FastifyInstance) {
         + (rg ? `, ${rg} Rechnung(en) verknüpft` : '') + (bl ? `, ${bl} Beleg(e) zugeordnet` : '')
         + (erg.some((g) => g.rueck.length) ? `, Rücklastschrift: Hallenrechnung ${erg.flatMap((g) => g.rueck).join(', ')} wieder offen – bitte neu versenden` : ''),
     };
+  });
+
+  /** Beleg mit einem Projekt verknüpfen bzw. lösen (projekt_id null) – die Zahlung erscheint damit im Projekt und im Soll-Ist */
+  app.post('/fi/projekt', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const b = z.object({ internenr: nr, projekt_id: z.coerce.number().int().positive().nullable() }).parse(req.body);
+    return change(req, (tx) => projektZuordnen(tx, b.internenr, b.projekt_id), { action: 'FI_PROJEKT' });
   });
 
   app.post('/fi/storno', { preHandler: requireAuth(P_FI.storno) }, async (req) => {
