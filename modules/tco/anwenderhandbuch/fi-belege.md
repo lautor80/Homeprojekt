@@ -4,42 +4,265 @@ teil: 5
 reihenfolge: 30
 apps: /tco/fi
 fuer: Kassenwart
-stand: 2026-12-13
+stand: 2026-12-14
 ---
-Hier führt der Kassenwart die Buchhaltung: Kontoauszüge importieren, Zahlungen den Rechnungen zuordnen, Belege aus Paperless verknüpfen und Buchungen prüfen.
+In den FI-Belegen führst du die Buchhaltung des Vereins: Kontoauszüge einlesen, Kasse und Konten ohne Bankdatei von Hand buchen, Zahlungen den Hallenrechnungen zuordnen, Belege aus Paperless verknüpfen und falsche Buchungen stornieren. Jede Buchung bleibt unveränderlich – korrigiert wird nur über ein Storno.
 
 Du findest die App im Menü unter **Finanzen → FI-Belege**.
 
 ![FI-Belege: Kontobewegungen mit Gegenkonto, Beleg und Rechnung (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/fi-belege.png)
 
-## Kontoauszug importieren
+## Die Seite auf einen Blick
+
+| Bereich | Was du dort findest |
+| --- | --- |
+| Kopf rechts | die Knöpfe **Importieren**, **Manuelle Buchung**, **Teilzahlungen**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
+| Kopf links | Auswahl von **Buchungszeitraum** und **Konto**, Knopf **Go** |
+| Kopf ganz rechts | **Jahresanfang** und **Saldo aktuell** bei Geldkonten, sonst **Summe im Zeitraum** |
+| Über der Tabelle | Hinweise (z. B. abgeschlossene Perioden), Titel mit Konto und Zeitraum, Filter **Alle / Ohne Belege / Mit Belegen**, Umschalter **Liste / T-Konten** |
+| Tabelle | je Tag eine Gruppe mit Tagessaldo, darunter die Buchungen des Tages |
+
+Welche Knöpfe du siehst, hängt von deinen Rechten ab: Buchen, Stornieren, Geldkonto tauschen und Perioden abschließen sind jeweils eigene Rechte. Bankimport und manuelle Buchung lassen sich außerdem in den Einstellungen abschalten.
+
+## Buchungen anzeigen
+
+1. Wähle unter **Buchungszeitraum** einen festen Zeitraum, z. B. **Aktueller Monat**, **Vorheriges Quartal** oder **Vor 1 Jahr**. Für einen beliebigen Zeitraum wählst du **– Freie Eingabe –** und trägst daneben **Von – Bis** ein.
+2. Wähle das **Konto**. Du kannst nach Nummer oder Namen suchen; mit **Alle Konten** siehst du alle Buchungen des Zeitraums.
+3. Klicke auf **Go**.
+
+Rechts oben erscheinen die Kennzahlen des Kontos:
+
+- **Geldkonten** (Bank, Kasse, Darlehen): **Jahresanfang** mit dem Anfangsbestand des Jahres und **Saldo aktuell** mit dem Stand zum letzten Buchungstag. In der Tabelle steht in jeder Tageszeile der **Saldo** am Ende des Tages.
+- **Alle anderen Konten** (Erlöse, Aufwand, Anlagen): **Summe im Zeitraum**. In der Tageszeile steht die laufende **Summe**.
+
+Zeitraum, Konto, Filter und Anzeige bleiben erhalten, wenn du die Seite verlässt und zurückkommst. Als Ansicht gespeichert, stehen sie dir jederzeit wieder zur Verfügung – siehe [Bedienung](kapitel:tco-bedienung).
+
+### Filter und Anzeige
+
+- **Alle**, **Ohne Belege**, **Mit Belegen**: zeigt alle Buchungen oder nur die, an denen noch kein bzw. schon ein Paperless-Beleg hängt. Die Zahl in Klammern ist die Anzahl. **Ohne Belege** ist deine Liste offener Arbeit.
+- **Liste** zeigt die Buchungen als Tabelle, **T-Konten** zeigt dieselben Buchungen als T-Konten: je beteiligtem Konto links Soll, rechts Haben, darunter die Summen und der Saldo. Ein Klick auf die Belegnummer öffnet die Belege der Buchung.
+- Über den Spaltenkopf kannst du sortieren und filtern, mit dem Pfeil an der Tageszeile einen Tag zu- und aufklappen.
+
+## Die Spalten der Tabelle
+
+| Spalte | Inhalt | Was du anklicken kannst |
+| --- | --- | --- |
+| **Datum** | Buchungstag; in der Tageszeile mit der Anzahl der Buchungen | Pfeil: Tag zu- oder aufklappen |
+| **Beschreibung** | Buchungstext, höchstens 60 Zeichen sichtbar – den ganzen Text zeigt der Mauszeiger. Darunter Zusatzangaben (siehe unten) | Links unter dem Text |
+| **Gegenkonto** | Konto, auf das die Gegenbuchung ging | Kontoname: **Beleg einer früheren Zahlung übernehmen** |
+| **Beleg** | oben die interne Belegnummer, darunter **ext.** die Nummer aus dem Kontoauszug | – |
+| **Betrag** | grün = Geld kommt herein bzw. Erlös, rot = Geld geht hinaus bzw. Aufwand; in der Tageszeile Saldo oder Summe | – |
+| **Belege** | Büroklammer mit der Zahl der verknüpften Paperless-Dokumente: grün mit Beleg, rot ohne | Büroklammer: Belege ansehen · Symbol daneben: Beleg zuordnen · Datei auf die Spalte ziehen: ablegen und zuordnen |
+| **Rechnung** | die Hallenrechnung(en) zur Zahlung, je Rechnung eine Zeile; bei mehr als zwei die erste und **+N weitere** | Rechnungsnummer: Zahlungen zur Rechnung · **+N weitere**: alle Rechnungen · Auswahl **Rechnung zuordnen …** |
+| **Notiz** | Zahl der Notizen und die neueste Notiz | Notizsymbol: Notizen lesen und schreiben |
+| (Symbole) | Aktionen zur Buchung, siehe Abschnitt „Aktionen einer Buchung“ | jedes Symbol, Beschreibung beim Darüberfahren mit der Maus |
+
+Auf schmalen Bildschirmen fallen zuerst **Notiz**, dann **Rechnung** und **Gegenkonto** weg; die Aktionen stehen dann im Menü **…** direkt hinter dem Datum.
+
+### Zusatzangaben unter der Beschreibung
+
+- **n Gegenkontierungen · T-Konten**: Die Buchung ist auf mehrere Konten aufgeteilt (z. B. Hallenmiete und Winterhallenrunde). Der Link öffnet die Buchung als Buchungssatz: links alle Soll-, rechts alle Habenzeilen, oben die Kontrolle **Soll = Haben**.
+- **storniert durch …** (rot): Die Buchung wurde storniert; dahinter die Nummer der Stornobuchung.
+- **Storno zu …** (orange): Diese Buchung ist selbst die Stornobuchung.
+- **Projekt: …**: Die Buchung gehört zu einem Projekt. Ein Klick öffnet die Projektzuordnung.
+- Grauer Text: Hinweis zur Aufteilung, z. B. bei SumUp-Auszahlungen mit Gebühr.
+
+### Rechnung nachträglich zuordnen
+
+Bei Zahlungseingängen auf **Hallenmiete (8003)** oder **Sonstige Erlöse (8009)**, die noch keine Rechnung tragen, steht in der Spalte **Rechnung** die Auswahl **Rechnung zuordnen …** mit allen offenen Hallenrechnungen (Nummer, Kunde, offener Betrag).
+
+1. Öffne die Auswahl in der Zeile der Zahlung.
+2. Wähle die Rechnung. Die Rechnung gilt danach als bezahlt bzw. teilbezahlt.
+
+Ist eine Zahlung auf mehrere Rechnungen aufgeteilt und noch Betrag ohne Rechnung übrig, steht dort **… · weitere zuordnen …**. Gutschriften auf andere Konten bieten keine Rechnung an.
+
+## Aktionen einer Buchung
+
+Am Rechner stehen die Aktionen als Symbole am Ende jeder Zeile. Fahre mit der Maus darüber, um die Beschreibung zu sehen. Symbole, die für eine Buchung nicht passen, bleiben frei, damit die übrigen untereinander stehen.
+
+| Aktion | Wozu |
+| --- | --- |
+| **T-Konten der Buchung** | nur bei Buchungen mit mehreren Gegenkontierungen: zeigt den Buchungssatz |
+| **Beleg einer früheren Zahlung übernehmen** | für wiederkehrende Zahlungen ohne eigenen Beleg (Telefon, Strom, Versicherung): verknüpft den Beleg einer früheren Buchung desselben Gegenkontos, z. B. den Vertrag |
+| **Notizen** | Notizen zur Buchung lesen und schreiben (als Symbol nur, wenn die Spalte Notiz ausgeblendet ist) |
+| **Mit Projekt verknüpfen** / **Projekt ändern** | ordnet die Buchung einem Projekt aus dem Haushaltsplan zu |
+| **Stornieren** | erzeugt eine Gegenbuchung; gesperrt, wenn die Buchung schon storniert, selbst ein Storno oder ihre Periode abgeschlossen ist |
+
+**Beleg zuordnen** und **Belege anzeigen** findest du in der Spalte **Belege**. Auf Handy und Tablet hochkant stehen alle Aktionen im Menü **…**.
+
+### Beleg einer früheren Zahlung übernehmen
+
+1. Klicke auf das Symbol oder auf den Namen des **Gegenkontos**.
+2. Der Dialog zeigt die Buchungen auf diesem Gegenkonto aus den letzten 12 Monaten. Vorgefiltert sind **Nur Buchungen mit Paperless-Beleg** und **Nur Buchungen mit identischem Betrag**; nimm die Haken heraus, wenn du nichts findest.
+3. Klicke eine Buchung an; rechts erscheint ihr Beleg.
+4. Klicke auf **Beleg verknüpfen**. Der Beleg hängt danach an beiden Buchungen.
+
+### Notizen
+
+Notizen sind kurze Vermerke zur Buchung (höchstens 255 Zeichen), z. B. „Rückfrage beim Mitglied“. Jede Notiz zeigt, wer sie wann geschrieben hat. Löschen kannst du nur deine eigenen. Notizen sind auch in abgeschlossenen Perioden möglich.
+
+### Mit Projekt verknüpfen
+
+1. Wähle **Mit Projekt verknüpfen**.
+2. Suche das **Projekt** und klicke auf **Verknüpfen**.
+
+Die Zahlung erscheint dann im Projekt unter „Zahlungen und Rechnungen“ und im Projektbericht. Die Verknüpfung gilt für die ganze Buchung. Mit **Verknüpfung lösen** nimmst du sie zurück. Mehr dazu in [Haushalt und Projekte](kapitel:tco-haushalt-projekte).
+
+### Stornieren
+
+1. Wähle **Stornieren**.
+2. Gib einen **Stornogrund** ein, z. B. „Doppelbuchung“ oder „falsches Gegenkonto“. Er ist Pflicht.
+3. Klicke auf **Stornieren**.
+
+Das Portal bucht alle Positionen der Buchung mit gleichem Datum und Betrag zurück (Soll und Haben getauscht). Der Grund steht als Notiz an beiden Buchungen. War die Zahlung einer Rechnung zugeordnet, ist die Rechnung danach wieder offen. Die richtige Buchung erfasst du anschließend neu.
+
+> Eine Buchung, die gerade jemand anders bearbeitet, ist für dich gesperrt. Der Dialog sagt dir, wer sie geöffnet hat.
+
+## Belege aus Paperless
+
+### Belege ansehen
+
+Ein Klick auf die **Büroklammer** öffnet **Belege zu Buchung …**: links die Buchung, die Liste der Paperless-Dokumente, verknüpfte Objekte (z. B. eine Schadensmeldung) und die Notizen des Dokuments in Paperless mit **In Paperless öffnen**, rechts die Vorschau des gewählten Dokuments.
+
+### Beleg zuordnen
+
+1. Klicke auf das Symbol neben der Büroklammer (oder im Belegdialog auf **Beleg zuordnen**).
+2. Der Dialog listet alle Paperless-Dokumente, die noch keiner Buchung zugeordnet sind. Suche nach Titel oder Korrespondent oder gib die **Paperless-Dokument-ID** ein und klicke **Per ID hinzufügen** – so findest du auch Dokumente, die schon zugeordnet sind (z. B. ein Vertrag).
+3. Klicke eine Zeile an, um rechts die Vorschau zu sehen, und setze den Haken bei den passenden Dokumenten.
+4. Klicke auf **Zuordnen**.
+
+Haben mehrere Buchungen am selben Tag dieselbe externe Belegnummer (Sammelbeleg), wird der Beleg allen zugleich zugeordnet.
+
+### Datei oder Bildschirmfoto direkt ablegen
+
+- **Datei auf die Spalte Belege ziehen**: Die Datei wird in Paperless abgelegt und gleich dieser Buchung zugeordnet.
+- **Strg+V im geöffneten Belegdialog**: Ein Bildschirmfoto aus der Zwischenablage wird abgelegt und der Buchung zugeordnet.
+- **Strg+V auf der Seite, ohne Buchung**: Es entsteht ein offener Beleg, den der Bankimport später als Vorschlag anbietet.
+
+### Beleg von der Buchung entfernen
+
+Im Belegdialog: Dokument wählen, **Beleg … von der Buchung entfernen**, Begründung eingeben. Das darf nur, wer das Recht dazu hat (in der Regel der Kassenwart). Einen Beleg, den du selbst gerade abgelegt hast, kannst du in den ersten 15 Minuten mit **Rückgängig** wieder lösen.
+
+## Kontoauszug importieren (Importieren)
+
+Für Konten mit Bankdatei, z. B. das Vereinskonto 1200.
+
+![Bankimport, Schritt 1: Konto wählen und die CSV-Datei ablegen](bilder/fi-bankimport.png)
 
 1. Exportiere die Umsätze im Online-Banking als CSV.
-2. Lade die Datei über den **Bankimport** hoch.
-3. Das Portal ordnet jede Zahlung zu: zuerst über die Rechnungsnummer im Verwendungszweck, dann über den Namen des Zahlers, zuletzt über Betrag und Datum.
-4. Prüfe die Vorschläge und übernimm sie. Bei einer Hallenrechnung wird die Zahlung nach Erlöskonten aufgeteilt.
+2. Klicke auf **Importieren** und wähle das **Konto (FI)**.
+3. Ziehe die Datei in das Feld **Bankdatei (CSV) hier ablegen** oder klicke hinein, um sie auszuwählen.
+4. Oben stehen jetzt **Umsätze** (wie viele neu, wie viele schon gebucht), **Endsaldo Bank**, **Saldo lt. FI inkl. ausgewählter Umsätze** und die **Differenz zur Bank**. Ist alles gebucht, muss die Differenz null sein.
+5. Prüfe jeden neuen Umsatz (siehe unten) und klicke auf **Ausgewählte Umsätze buchen**.
+
+Der Dialog führt dich in vier Schritten: **Quelle wählen** (Konto und Datei), **Prüfen** (Vorschläge kontrollieren), **Übernehmen** (buchen) und **Protokoll** (was gebucht wurde).
+
+Jeder neue Umsatz ist eine Karte mit Haken, Datum, Zahler und Verwendungszweck, **Buchungstext**, **Notiz (optional)**, Betrag, Kontierung und Beleg. Der farbige Rand zeigt den Stand: grün = vollständig kontiert, blau = aus einer früheren Buchung vorgeschlagen, orange = Gegenkonto fehlt. Mit **Bereits gebuchte Umsätze einblenden** siehst du auch die schon gebuchten (grau).
+
+### Was das Portal vorschlägt
+
+- **Hallenrechnung**: Steht die Rechnungsnummer im Verwendungszweck oder passt der Betrag genau zu einer offenen Rechnung, wird die Zahlung je Erlöskonto der Rechnung aufgeteilt und die Rechnung beim Buchen ausgeglichen. Das Rechnungs-PDF ist als Beleg vorgeschlagen (**Vorschlag …** am Belegknopf).
+- **Sollstellung**: Lastschrifteinzüge werden dem Lauf der Sollstellung zugeordnet und je Position auf die Erlöskonten verteilt. Passt die Summe nicht, steht dort „Rücklastschrift?“. Von Hand wählst du einen Lauf über **Sollstellung zuordnen …**. Siehe [Beiträge und Sollstellung](kapitel:tco-beitraege-sollstellung).
+- **Rücklastschrift**: Erlös und Bankgebühr werden zurückgebucht, die Rechnung ist danach wieder offen – bitte neu versenden.
+- **Frühere Buchungen**: Für bekannte Zahler schlägt das Portal Gegenkonto, Text und Beleg aus der letzten passenden Buchung vor.
+
+Jede Zuordnung kannst du mit **Zuordnung aufheben** zurücknehmen.
+
+### Kontierung ändern und aufteilen
+
+- **Gegenkonto wählen …**: Konto per Nummer oder Name suchen. Konten, die im Jahr nicht in Verwendung sind, werden rot markiert.
+- **Aufteilen** bzw. **Weitere Position**: verteilt den Umsatz auf mehrere Konten, je Position mit Betrag und Text. Die erste Position nimmt den Rest auf.
+- **SumUp-Auszahlungen**: Position 1 Clubheimerträge (8005), Position 2 Kosten des Geldverkehrs mit der Gebühr als positivem Betrag – das Portal rechnet Einzahlung = Erlös − Gebühr.
+- **Hallenrechnung wählen …**: an Positionen auf 8003 und 8009. Der Rechnungsbezug bleibt stehen, auch wenn du das Konto änderst, bis du **keine Hallenrechnung** wählst.
+- **Beleg**: öffnet die Belegauswahl. Du kannst eine Datei auch direkt auf die Karte ziehen; sie wird beim Buchen zugeordnet. Ein Beleg, den du schon bei einem anderen Umsatz gewählt hast, wird nicht noch einmal angeboten.
+
+## Manuelle Buchung
+
+Für die Kasse und Konten ohne Bankdatei (z. B. Sparkasse) und für Umbuchungen zwischen Geldkonten.
+
+![Manuelle Buchung: eine Kasseneinnahme mit Gegenkonto, noch nicht gebucht (Beispiel, Beträge verfremdet)](bilder/fi-manuelle-buchung.png)
+
+1. Klicke auf **Manuelle Buchung** und wähle das **Konto (FI)**, z. B. 1000 Kasse. Oben siehst du den **Kontostand aktuell** und den **Kontostand neu inkl. erfasster Buchungen**.
+2. Trage **Datum**, **Buchungstext** und den Betrag ein: **+** für Einzahlung, **−** für Auszahlung (z. B. „-25,50“).
+3. Wähle das **Gegenkonto**. Für eine Umbuchung, z. B. Kasse an Bank, wählst du das andere Geldkonto als Gegenkonto.
+4. Ordne über **Beleg** den Kassenbeleg zu oder ziehe die Datei auf die Karte.
+5. Weitere Buchungen erfasst du mit **Weitere Buchung** oder **Kopieren** (übernimmt Text und Kontierung). **Entfernen** löscht eine noch nicht gebuchte Karte.
+6. Klicke auf **Erfasste Buchungen buchen**.
+
+**Kasseneinzahlung mit mehreren Zielkonten**: Klicke auf **Aufteilen** und erfasse je Zielkonto eine Position. Mit **Betrag aus Positionen** ergibt sich der Gesamtbetrag aus der Summe der Positionen, statt dass du ihn vorgibst; **Summenmodus aus** schaltet zurück.
+
+> Welche Konten für Bankimport und manuelle Buchung erlaubt sind, steht unter **Administration → Einstellungen → TC Oberthal → Finanzen → Konten und Bank**. Fehlt ein Konto, sagt dir der Dialog das.
+
+## Teilzahlungen
+
+**Teilzahlungen** zeigt alle Hallenrechnungen, die erst teilweise bezahlt sind: je Rechnung Kunde, Gesamtbetrag, gezahlt, offen (oder Überzahlung) und darunter jede einzelne Zahlung mit Beleg, Datum und Text. Ein Klick auf eine Rechnungsnummer in der Spalte **Rechnung** zeigt dasselbe für genau diese Rechnung. Hier wird nichts geändert; die Liste hilft beim Nachfassen offener Beträge. Siehe auch [Hallenabrechnung](kapitel:tco-hallenabrechnung).
+
+![Teilzahlungen: eine Hallenrechnung mit fünf Zahlungen (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/fi-teilzahlungen.png)
+
+## Überweisung an Einreicher
+
+Wenn ein Mitglied eine Auslage einreicht (z. B. Material für das Clubhaus), bekommt der Beleg in Paperless die Folgeaktion „Überweisung an Einreicher“.
+
+![Überweisung an Einreicher: offene Belege mit Einreicher und Absprung zu Vorschau und QR-Code (Beispiel mit erfundenen Namen)](bilder/fi-ueberweisung.png)
+
+1. Klicke auf **Überweisung an Einreicher**. Die Liste zeigt alle offenen Belege mit dieser Folgeaktion: Datum, Beleg, Titel, Korrespondent, Betrag, Einreicher, hochgeladen.
+2. Klicke einen Beleg an oder auf **Vorschau und QR-Code**.
+3. Links siehst du den Beleg, rechts **Einreicher**, **Mitglied**, **Empfänger** und **IBAN** aus dem Mitgliederstamm. Stimmt das Mitglied nicht, suche es in der Auswahl **Mitglied**.
+4. Prüfe **Wert (Euro)** und **Verwendungszweck**. Nach einer Änderung klicke **QR-Code neu erzeugen**.
+5. Scanne den QR-Code mit der Banking-App und führe die Überweisung aus. Neben dem Code steht genau, was er enthält. Die IBAN kannst du auch mit dem Kopiersymbol übernehmen.
+6. Klicke auf **Überweisung bestätigen**. Der Beleg bekommt in Paperless den Status „gezahlt“ und verschwindet aus der Liste.
+
+Mit **Zur Liste** gehst du zurück. Die Buchung selbst entsteht erst mit dem nächsten Kontoauszug im Bankimport; dort ist der Beleg dann vorgeschlagen.
 
 ```ablauf
-Kassenwart: Umsätze importieren
-Portal: Zahlungen zuordnen
-Kassenwart: Belege verknüpfen
-Kassenprüfer: Stichprobe prüfen
+Mitglied: Beleg hochladen
+Kassenwart: Überweisung per QR-Code ausführen
+Kassenwart: Überweisung bestätigen
+Kassenwart: Kontoauszug importieren
 ```
 
-## Buchungen ansehen
+## Geldkonto tauschen
 
-- Wähle Zeitraum und Konto. Bei Geldkonten siehst du Anfangsbestand, Tagessaldo und aktuellen Saldo, bei allen anderen die Summe im Zeitraum.
-- Jede Buchung zeigt den Beleg aus Paperless und verknüpfte Objekte, etwa eine Schadensmeldung oder eine Hallenrechnung.
-- Offene Belege aus Paperless, die noch keiner Buchung zugeordnet sind, stehen im Arbeitsvorrat.
+Für den seltenen Fall, dass Buchungen auf dem falschen Geldkonto gelandet sind (z. B. Konto 1210 statt 1200). Nur mit eigenem Recht.
+
+1. Klicke auf **Geldkonto tauschen**.
+2. Gib das **Bisherige Konto** ein, optional ein **Gegenkonto** und den Zeitraum **Datum von … bis**, und klicke **Belege suchen**.
+3. Markiere die Belege (oder **alle markieren**) und gib das **Neue Geldkonto** ein.
+4. Klicke auf **… Beleg(e) auf Konto … umkontieren**.
+
+> Das ist die einzige Änderung an gebuchten Belegen ohne Storno und ohne Änderungsbeleg. Betrag, Datum, Text und Gegenkonto bleiben, die Bestände beider Konten ändern sich. Belege in abgeschlossenen Perioden lassen sich nicht markieren.
+
+## Perioden abschließen
+
+Nach der Kassenprüfung oder zum Monatsende schließt du vergangene Monate ab, damit sich darin nichts mehr ändert.
+
+![FI-Perioden: abgeschlossene Monate mit Datum und Benutzer, je Monat „Ab hier öffnen“](bilder/fi-perioden.png)
+
+1. Klicke auf **Perioden** (bei schmalem Fenster im Menü **…** rechts neben den Knöpfen). Mit den Pfeilen wechselst du das **Geschäftsjahr**.
+2. Je Monat siehst du die Zahl der Buchungen und ob er offen oder abgeschlossen ist.
+3. Klicke beim gewünschten Monat auf **Bis hier abschließen**. Abgeschlossen wird immer lückenlos bis einschließlich dieses Monats; der laufende Monat bleibt offen.
+4. Musst du doch noch etwas korrigieren, klicke **Ab hier öffnen** und gib einen Grund an. Damit sind dieser und alle späteren Monate wieder offen.
+
+In abgeschlossenen Monaten sind keine Buchungen, Stornos und Änderungen mehr möglich. Belege, Notizen, Rechnungs- und Projektzuordnungen kannst du weiter pflegen. Über der Tabelle steht dann „Perioden bis MM/JJJJ sind abgeschlossen“. Siehe auch [Abschluss und Kassenprüfung](kapitel:tco-abschluss-kassenpruefung).
+
+## Änderungshistorie
+
+**Änderungshistorie** zeigt die Änderungsbelege der Buchung, deren Belegdialog oder Storno gerade geöffnet ist: wer wann einen Beleg zugeordnet oder entfernt, storniert oder eine Periode geöffnet hat.
 
 ## Gut zu wissen
 
 - Die Buchhaltung ist eine Einnahmen-Ausgaben-Rechnung. Gebucht wird, wenn das Geld fließt.
-- Welche Konten der Bankimport vorschlägt, regelt die Kontenfindung in den Einstellungen.
+- Buchungen sind unveränderlich. Falsches Konto oder falscher Betrag: stornieren und neu buchen.
+- Welche Konten der Bankimport vorschlägt, regelt die Kontenfindung in den Einstellungen; die Konten selbst pflegst du in [Konten und Produkte](kapitel:tco-konten-produkte).
+- Belege, die keiner Buchung zugeordnet sind, findest du auch im Arbeitsvorrat.
 
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |
 | --- | --- |
-| Eine Zahlung wird keiner Rechnung zugeordnet. | Der Verwendungszweck enthält keine Rechnungsnummer. Ordne sie von Hand zu. |
-| Der Saldo stimmt nicht mit der Bank überein. | Prüfe den Jahresanfangsbestand im Kontenstamm. |
+| Eine Zahlung wird keiner Rechnung zugeordnet. | Der Verwendungszweck enthält keine Rechnungsnummer und der Betrag passt nicht. Wähle im Bankimport **Hallenrechnung wählen …** oder nachträglich in der Spalte **Rechnung** **Rechnung zuordnen …**. |
+| Der Saldo stimmt nicht mit der Bank überein. | Im Bankimport auf **Differenz zur Bank** achten und **Bereits gebuchte Umsätze einblenden**. Prüfe sonst den Jahresanfangsbestand im Kontenstamm. |
+| **Stornieren** ist grau. | Die Buchung ist schon storniert, selbst ein Storno oder ihre Periode ist abgeschlossen. |
+| Knöpfe wie **Importieren** oder **Manuelle Buchung** fehlen. | Dir fehlt das Recht zum Buchen, oder die Funktion ist in den Einstellungen abgeschaltet. |
+| Hinweis „Paperless ist nicht eingerichtet“. | Ohne Paperless lassen sich keine Belege anzeigen oder zuordnen. Ein Administrator richtet es in den Einstellungen ein. |
+| Ein Dokument fehlt in der Belegauswahl. | Es ist schon einer anderen Buchung zugeordnet. Hole es mit **Per ID hinzufügen** dazu. |

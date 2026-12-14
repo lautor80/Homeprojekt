@@ -78,7 +78,7 @@ Verweis auf eine App als `[Text]`, direkt dahinter `(/tco/meine-zeiten)`, und di
 den Kapiteln, Name aus Kleinbuchstaben, Ziffern und Bindestrich, nur PNG. Fehlt die Datei oder ist sie kein PNG, fällt das im Test
 auf. Anzeige im Handbuch mit Rahmen und Bildunterschrift (Aufnahmen ab 1000 px Breite mit halber Pixelbreite, sonst in
 Originalgröße), im PDF in Satzbreite mit grauer Unterschrift. Ausgeliefert über `GET /api/hilfe/handbuch/bild/<modul>/<datei>`
-(nur Angemeldete, nur Dateien aus `bilder/`). Ein bis zwei Bilder je Kapitel, vor dem ersten Abschnitt; die Unterschrift sagt, was
+(nur Angemeldete, nur Dateien aus `bilder/`). Ein Übersichtsbild vor dem ersten Abschnitt, dazu je wichtigem Dialog ein Bild im passenden Abschnitt (seit 14.12.2026, Muster: FI-Belege); die Unterschrift sagt, was
 zu sehen ist, und „(Beispiel mit erfundenen Namen)“ bzw. „…, Beträge verfremdet“.
 
 **Personen in Bildern – das Repository ist öffentlich:** Bilder werden im echten Portal aufgenommen, nachdem
@@ -92,6 +92,8 @@ Freitexte (Spitznamen, Kunden- und Vertragsnummern in Buchungstexten), Sponsoren
 Seitentitel (ohne Kopfzeile und Lichterkette), Maus außerhalb, als PNG mit 256 Farben (25–120 KB).
 Ohne Bild (14.12.2026, App im Portal nicht erreichbar oder geschlossen): Meine Arbeitsstunden, Mein Verzehr, Theke, Zählerstände,
 Prozesslandschaft, Mannschaftsmeldung, Arbeitsstunden verwalten, Turniere, Instandhaltung; Bedienung und die Technik-Anhänge.
+
+**Tiefe (seit 14.12.2026, Muster `modules/tco/anwenderhandbuch/fi-belege.md`):** jedes Kapitel erklärt alle Funktionen der App – jeden Knopf im Kopf, jeden Dialog mit Feldern und Knöpfen, jede Tabellenspalte und was man in den Zellen anklicken kann. Gliederung: Die Seite auf einen Blick · Anzeigen/Filtern · Die Spalten der Tabelle (Spalte | Inhalt | Was du anklicken kannst) · Aktionen · je Knopf/Dialog ein Abschnitt · Gut zu wissen · Wenn etwas nicht klappt.
 
 **Aufbau eines Kapitels** (Vorschlag aus dem Entwurf vom 13.12.2026): Wofür ist das? · So geht es (Schritte mit den Namen der
 Knöpfe) · Was passiert danach? (mit Skizze, wenn mehrere Rollen beteiligt sind) · Gut zu wissen · Wenn etwas nicht klappt
