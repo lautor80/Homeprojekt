@@ -1,7 +1,8 @@
 import type { Db } from '../verein.js';
 import type { SbDaten } from '../sport/spielbericht-logik.js';
-import { eigeneSeiten, einsaetzeZaehlen, istJugend, istWinterhallenrunde, konkurrenzAusLiga } from './spieltag-anteile.js';
+import { anteileVerteilen, eigeneSeiten, einsaetzeZaehlen, istJugend, istWinterhallenrunde, konkurrenzAusLiga } from './spieltag-anteile.js';
 import { eigenerVerein, gegnerSpieler, spielberichtText } from './sammel.js';
+import { vereinLesen } from '../verein.js';
 
 /**
  * Kontrolle Winterhallenrunde (docs/tco/winterhallenrunde-kontrolle.md): alle eingesetzten Spieler der eigenen Mannschaften
@@ -19,6 +20,12 @@ import { eigenerVerein, gegnerSpieler, spielberichtText } from './sammel.js';
  *     Position der Saison mit „Winterhallenrunde“ und einem Datum im Text – egal auf welchem Konto (früher 8003 mit Produkt 093) – wird
  *     zu einem Spieltag dieses Datums zusammengefasst (`ausRechnung`, `quelle: 'RECHNUNG'`). Einzel/Doppel sind dann nicht bekannt.
  *     Jugend (Text) zählt nie, Daten mit Spielbericht bleiben bei ihrem Spieltag.
+ *
+ * Preis ohne Rechnung (`richtpreis`, Torsten 14.12.2026): Für jeden Einsatz ohne Rechnung – offen, ausgelassen, keine Rechnung gefunden –
+ * steht der Preis, den der Spieler nach den Hallenpreisen zu tragen hätte: Preis des Produkts für Spieltage der Winterhallenrunde
+ * (Einstellungen, Vorgabe 400) am Tag des Spiels, verteilt nach Einsätzen auf alle Spieler des Spieltags wie bei „Aus Spielbericht“.
+ * Hilft den Mannschaftsführern auch bei Mannschaften, die nicht über den Verein abgerechnet werden. Zählt nie zu „Betrag“/„bezahlt“.
+ *
  *  5. Nichts gefunden: Spieltag verrechnet → „keine Rechnung gefunden“ (UNKLAR; mit Verknüpfung abgerechnet → ausgelassen,
  *     die Zeile wurde im Dialog entfernt), sonst offen.
  */
@@ -34,6 +41,8 @@ export interface KontrollEinsatz {
   /** Kunde der Rechnung, wie in der Hallenabrechnung (Absprung /tco/halle?kunde=…&rgnr=…) */
   kunde: string | null;
   grund: string | null;
+  /** Preis ohne Rechnung: Anteil am Hallenpreis des Spieltags nach Einsätzen – nur gesetzt, wenn der Einsatz nicht abgerechnet ist */
+  richtpreis?: number | null;
   /** LINK = beim Buchen gespeichert, TEXT = über den Positionstext, KONTO = über das Erlöskonto der Winterhallenrunde und den Namen zugeordnet,
    *  RECHNUNG = Spieltag ohne Spielbericht, nur aus der Rechnungsposition („Winterhallenrunde <Datum>“) bekannt */
   quelle: 'LINK' | 'TEXT' | 'KONTO' | 'RECHNUNG' | null;
@@ -49,13 +58,17 @@ export interface KontrollSpieler {
   einzel: number; doppel: number; spieltage: number;
   /** Spieltage je Stand und Summen */
   abgerechnet: number; offen: number; ausgelassen: number; unklar: number; betrag: number; bezahlt: number;
+  /** Summe der Preise ohne Rechnung (richtpreis) */
+  richt: number;
 }
 export interface Winterkontrolle {
   saison: string | null; saisons: string[];
   spieltage: KontrollSpieltag[]; spieler: KontrollSpieler[];
   /** gespielte Spieltage eigener Mannschaften ohne Spielbericht – ohne Bericht sind die Einsätze nicht bekannt, sie fehlen sonst unbemerkt */
   ohneBericht: { id: number; datum: string; mannschaft: string; heim: string; gast: string; auswaerts: boolean }[];
-  summe: { spieler: number; einsaetze: number; abgerechnet: number; offen: number; ausgelassen: number; unklar: number; betrag: number; bezahlt: number };
+  summe: { spieler: number; einsaetze: number; abgerechnet: number; offen: number; ausgelassen: number; unklar: number; betrag: number; bezahlt: number; richt: number };
+  /** Produkt, aus dem der Preis ohne Rechnung kommt (Schlüssel und Text) – null: keines eingestellt */
+  richtProdukt: string | null;
 }
 
 /** Name als sortierte Wortmenge – „Eins, Anton“ und „ANTON EINS“ sind dieselbe Person */
@@ -114,7 +127,7 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
     auswaerts: !eigeneSeiten(r.heim as string, r.gast as string, verein).includes('a') });
   const ohneBericht = winter.filter((r) => r.saison === saison && !r.bericht && r.gespielt).map(ohne);
   const rows = winter.filter((r) => r.saison === saison && r.bericht);
-  const leer: Winterkontrolle = { saison, saisons, spieltage: [], spieler: [], ohneBericht, summe: { spieler: 0, einsaetze: 0, abgerechnet: 0, offen: 0, ausgelassen: 0, unklar: 0, betrag: 0, bezahlt: 0 } };
+  const leer: Winterkontrolle = { saison, saisons, spieltage: [], spieler: [], ohneBericht, summe: { spieler: 0, einsaetze: 0, abgerechnet: 0, offen: 0, ausgelassen: 0, unklar: 0, betrag: 0, bezahlt: 0, richt: 0 }, richtProdukt: null };
   if (!saison) return leer;
   // Beginn der Runde (1.10.): aus dem Namen der Saison („Winter 2026/27“), sonst aus dem ersten Spieltag
   const ersterTag = (rows[0] ?? winter.find((r) => r.saison === saison))?.datum as string | undefined;
@@ -303,16 +316,29 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
   }
   spieltage.sort((a, b) => a.datum.localeCompare(b.datum)); // stabil: innerhalb eines Tages bleibt die Reihenfolge (Uhrzeit)
 
+  // Preis ohne Rechnung: Hallenpreis des Spieltags (Produkt aus den Einstellungen, Preis am Spieltag) nach Einsätzen auf alle Spieler verteilt
+  const prodKey = ((await vereinLesen()).halle_spieltag_produkt ?? '').trim();
+  const preise = prodKey ? await db`select text, preis::float8 as preis, valid_from::text as ab, valid_to::text as bis from tco.produkte where prod_key = ${prodKey} and preis is not null order by valid_from` : [];
+  const richtProdukt = preise.length ? `${prodKey} ${String(preise[preise.length - 1].text ?? '').trim()}`.trim() : null;
+  for (const t of spieltage) {
+    if (t.ausRechnung) continue; // ohne Spielbericht sind die Einsätze nicht bekannt
+    const preis = preise.find((x) => (x.ab as string) <= t.datum && (x.bis as string) >= t.datum)?.preis as number | undefined;
+    if (!preis || preis <= 0) continue;
+    const cent = anteileVerteilen(Math.round(preis * 100), t.einsaetze.map((z) => z.einzel + z.doppel));
+    t.einsaetze = t.einsaetze.map((z, i) => (z.stand === 'ABGERECHNET' ? z : { ...z, richtpreis: cent[i] / 100 }));
+  }
+
   for (const t of spieltage) {
     const mannschaft = t.mannschaft;
     const zeilen = t.einsaetze;
     for (const z of zeilen) {
       const s = spieler.get(z.key) ?? {
         key: z.key, name: z.name, mitglied: z.key.startsWith('id:') ? mitId.has(z.key.slice(3)) || mitName.has(nameSchluessel(z.name)) : mitName.has(nameSchluessel(z.name)),
-        mannschaften: [], einzel: 0, doppel: 0, spieltage: 0, abgerechnet: 0, offen: 0, ausgelassen: 0, unklar: 0, betrag: 0, bezahlt: 0,
+        mannschaften: [], einzel: 0, doppel: 0, spieltage: 0, abgerechnet: 0, offen: 0, ausgelassen: 0, unklar: 0, betrag: 0, bezahlt: 0, richt: 0,
       };
       if (!s.mannschaften.includes(mannschaft)) s.mannschaften.push(mannschaft);
       s.einzel += z.einzel; s.doppel += z.doppel; s.spieltage++;
+      s.richt = runden(s.richt + (z.richtpreis ?? 0));
       if (z.stand === 'ABGERECHNET') { s.abgerechnet++; s.betrag = runden(s.betrag + (z.betrag ?? 0)); if (z.rgStatus === '4') s.bezahlt = runden(s.bezahlt + (z.betrag ?? 0)); }
       else if (z.stand === 'OFFEN') s.offen++;
       else if (z.stand === 'UNKLAR') s.unklar++;
@@ -323,12 +349,13 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
   const liste = [...spieler.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const alleEinsaetze = spieltage.flatMap((s) => s.einsaetze);
   return {
-    saison, saisons, spieltage, spieler: liste, ohneBericht: ohneBericht.sort((a, b) => a.datum.localeCompare(b.datum)),
+    saison, saisons, spieltage, spieler: liste, richtProdukt, ohneBericht: ohneBericht.sort((a, b) => a.datum.localeCompare(b.datum)),
     summe: {
       spieler: liste.length, einsaetze: alleEinsaetze.length,
       abgerechnet: alleEinsaetze.filter((z) => z.stand === 'ABGERECHNET').length, offen: alleEinsaetze.filter((z) => z.stand === 'OFFEN').length,
       ausgelassen: alleEinsaetze.filter((z) => z.stand === 'AUSGELASSEN').length, unklar: alleEinsaetze.filter((z) => z.stand === 'UNKLAR').length,
       betrag: runden(liste.reduce((x, s) => x + s.betrag, 0)), bezahlt: runden(liste.reduce((x, s) => x + s.bezahlt, 0)),
+      richt: runden(liste.reduce((x, s) => x + s.richt, 0)),
     },
   };
 }
