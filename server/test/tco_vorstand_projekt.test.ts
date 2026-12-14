@@ -212,3 +212,38 @@ test('Plan/Ist je Vorgang und Dokumente auf allen Ebenen (Stufe 3)', async () =>
   const t = (await call('GET', `${V}/themen/${th.thema_id}`)).body;
   assert.deepEqual(t.schritte.find((x: any) => x.id === belag.id).stunden, { plan: 8, ist: 3 });
 });
+
+test('Beschluss wirkt auf das Projekt: Hinweis am Punkt, im Thema und im Projekt, Entscheidung mit dem Beschluss als Grund', async () => {
+  const [{ id: pb }] = await sql`insert into tco.hh_projekt (bezeichnung, beginn, ende, status, status_am) values ('Ballwand', '2091-01-01', '2091-06-01', 'BEANTRAGT', now() - interval '1 hour') returning id`;
+  const sid = (await call('POST', `${V}/sitzungen`, { titel: 'Sitzung Ballwand', datum: '2091-04-10' })).body.id;
+  const top = (await call('POST', `${V}/sitzungen/${sid}/tops`, { titel: 'Ballwand bauen' })).body.id;
+  assert.equal((await call('PUT', `${V}/tops/${top}/projekt`, { projekt_id: pb })).status, 200);
+  const punkt = async () => (await call('GET', `${V}/sitzungen/${sid}`)).body.tops.find((x: any) => x.id === top);
+  // ohne Beschluss steht nichts aus
+  assert.equal((await punkt()).projekt_entscheidung, null);
+  assert.equal((await call('GET', `${P}/${pb}`)).body.entscheidung, null);
+
+  const b = await call('POST', `${V}/tops/${top}/eintraege`, { art: 'BESCHLUSS', text: 'Die Ballwand wird gebaut.', ja: 1, nein: 0, enthaltung: 0 });
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  const t = await punkt();
+  assert.equal(t.projekt_entscheidung?.vorschlag, 'GENEHMIGT');
+  assert.equal(t.projekt_entscheidung.beschluss.id, b.body.id);
+  assert.equal((await call('GET', `${V}/themen/${t.thema_id}`)).body.projekt_entscheidung?.projekt_id, pb, 'auch im Thema');
+  let sicht = (await call('GET', `${P}/${pb}`)).body;
+  assert.equal(sicht.entscheidung?.beschluss.id, b.body.id);
+  assert.equal(sicht.beschluesse.length, 1);
+
+  // ein fremder Beschluss und ein Beschluss bei einem anderen Schritt als der Entscheidung werden abgelehnt
+  assert.equal((await call('POST', `${P}/${pb}/status`, { status: 'GENEHMIGT', eintrag_id: 999999 })).status, 400);
+  assert.equal((await call('POST', `${P}/${pb}/status`, { status: 'IDEE', eintrag_id: b.body.id })).status, 400);
+
+  const r = await call('POST', `${P}/${pb}/status`, { status: 'GENEHMIGT', grund: 'Auflage: Lärmschutz', eintrag_id: b.body.id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  sicht = (await call('GET', `${P}/${pb}`)).body;
+  assert.equal(sicht.projekt.status, 'GENEHMIGT');
+  assert.equal(sicht.entscheidung, null, 'Hinweis ist weg');
+  const [v] = await sql`select grund, eintrag_id from tco.hh_projekt_verlauf where projekt_id = ${pb} order by id desc limit 1`;
+  assert.match(v.grund, /^Beschluss B 2091\/\d{3} vom 10\.04\.2091 \(.+\) – Auflage: Lärmschutz$/);
+  assert.equal(v.eintrag_id, b.body.id);
+  assert.equal((await punkt()).projekt_entscheidung, null);
+});

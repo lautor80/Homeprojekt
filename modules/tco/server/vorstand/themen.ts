@@ -28,6 +28,7 @@ import { beschlussNr, sitzungNr, verantwortlicheAnzeigen } from './regeln.js';
 import { verlaufLesen, type VerlaufPunkt } from './verlauf.js';
 import { hatAnmerkungen, systemEintrag } from './anmerkungen.js';
 import { fortschrittJeThema, offeneAnzahl, offeneEntfallen } from './schritte.js';
+import { offeneEntscheidungen, type ProjektEntscheidung } from './projekt-beschluss.js';
 import { projektAus, projektPruefen, themaProjektSetzen, type ProjektKurz } from './projekt.js';
 import { grenzenLesen, ressortPruefen, ressortsLesen, type Ressort } from './ressorts.js';
 import { betragEntscheidung, type Entscheidung, type Grenzen } from './ressort-regeln.js';
@@ -44,6 +45,8 @@ export interface Thema {
   /** letzter Umlaufbeschluss zum Thema (umlauf.ts) – OFFEN = Abstimmung läuft */
   umlauf: { id: number; status: string; nr: string | null; frist: string } | null;
   einreicher: string; eigenes: boolean; von: string; bis: string;
+  /** Projekt des Themas ist noch beantragt und es gibt einen Beschluss dazu: Entscheidung steht aus */
+  projekt_entscheidung?: ProjektEntscheidung | null;
   /** Kurzinfo für Helfer (die Beschreibung sehen nur Vorstand und Pflege) */
   helfer_info: string | null;
   /** geplante Dauer in Minuten – wird beim Einplanen in den Tagesordnungspunkt übernommen */
@@ -225,6 +228,12 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
   const fs = await fortschrittJeThema(db, ids, o.stichtag);
   const l = rows.map((r) => themaAus(r, anl.get(Number(r.id)) ?? [], o.userId ?? null, o.stichtag, fs.get(Number(r.id)), teile.get(Number(r.id))));
   await zustaendigkeitErgaenzen(db, l, rows, o.stichtag);
+  // Beschluss wirkt auf das Projekt: steht für das Projekt des Themas die Entscheidung aus? (projekt-beschluss.ts)
+  const pids = l.map((t) => t.projekt?.id).filter((x): x is number => !!x);
+  if (pids.length) {
+    const offen = await offeneEntscheidungen(db, pids);
+    for (const t of l) t.projekt_entscheidung = (t.projekt && offen.get(t.projekt.id)) || null;
+  }
   // Einreicher immer als „Vorname Nachname“ (auch alte Einträge wie „kaspe“) – wie die Verantwortlichen im Protokoll
   if (l.length) {
     const personen = await namensPersonen(db);

@@ -6,6 +6,7 @@
  * „Vorstand“ –, samt ihrer Untergruppen. Die Rolle eines Mitglieds ist seine Rolle in der Gruppe, sonst der Name der Untergruppe.
  */
 import { projektAus, type ProjektKurz } from './projekt-typ.js';
+import { offeneEntscheidungen, type ProjektEntscheidung } from './projekt-beschluss.js';
 import { folieKurztext, folieNormalisieren, type FolieDaten } from '../praesentation/layouts.js';
 import { katalogTitel } from '../praesentation/titel.js';
 import { BusinessError } from '../../../../server/src/errors.js';
@@ -137,6 +138,8 @@ export interface Top {
   thema_id: number | null;
   /** Projekt des Themas (Issue 692) */
   projekt: ProjektKurz | null;
+  /** Projekt des Punkts ist noch beantragt und es gibt einen Beschluss dazu: Entscheidung steht aus */
+  projekt_entscheidung?: ProjektEntscheidung | null;
   /** Ressort des Themas (Issue 687) mit der Person, die heute handelt */
   ressort: { id: number; name: string; handelt_adrnr: string | null; handelt: string | null; vertretung_aktiv: boolean } | null;
   /** Kette zusammenhängender Punkte über mehrere Sitzungen und deren Verlauf (frühere und spätere Behandlungen) */
@@ -244,6 +247,9 @@ export async function sitzungLesen(db: Db, id: number): Promise<SitzungDetail> {
     .map((t, i): Top => ({ id: Number(t.id), pos: Number(t.pos), nr: i + 1, titel: t.titel as string, verantwortlich: (t.verantwortlich as string) ?? null,
       text: (t.text as string) ?? null, status: t.status as Top['status'], dauer_min: t.dauer_min == null ? null : Number(t.dauer_min), eintraege: [] as Eintrag[], thema_id: t.thema_id == null ? null : Number(t.thema_id), projekt: projektAus(t), ressort: null,
       kette: Number(t.kette), verlauf_vorher: [], verlauf_nachher: [] }));
+  // Beschluss wirkt auf das Projekt: steht für das Projekt eines Punkts die Entscheidung aus? (projekt-beschluss.ts)
+  const offen = await offeneEntscheidungen(db, tops.map((t) => t.projekt?.id).filter((x): x is number => !!x));
+  for (const t of tops) t.projekt_entscheidung = (t.projekt && offen.get(t.projekt.id)) || null;
   // dynamisch: ressorts.ts importiert diese Datei (cfgLesen, vorstandLesen)
   const ressorts = await (await import('./ressorts.js')).ressortJeTop(db, tops.map((t) => t.id));
   for (const t of tops) t.ressort = ressorts.get(t.id) ?? null;

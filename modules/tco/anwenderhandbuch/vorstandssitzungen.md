@@ -61,6 +61,7 @@ Im Reiter **Zuständigkeiten** pflegt der Vorstand je Ressort die zuständige Pe
 
 - Beschlussfähig ist die Sitzung, wenn mehr als die Hälfte des Vorstands anwesend ist. Das zeigt die App an.
 - Eine Signatur lässt sich nicht ändern oder löschen. Eine neue Meinung kommt als weitere Zeile dazu, es gilt die letzte.
+- Gehört ein Punkt zu einem Projekt, das noch beantragt ist, und ihr habt dazu beschlossen, fragt das Portal am Punkt mit **Projekt entscheiden**, ob das Projekt genehmigt, abgelehnt oder zurückgestellt wird. Es ändert das Projekt nie von selbst.
 - Punkte, die nicht fertig wurden, kannst du **vertagen** oder **wieder parken**.
 - Zu jedem Punkt kannst du eine Folie für die Präsentation in der Sitzung anlegen, siehe [Präsentationen](kapitel:tco-praesentationen).
 - Für die Generalversammlung gibt es eine eigene Art der Sitzung mit Stimmliste.

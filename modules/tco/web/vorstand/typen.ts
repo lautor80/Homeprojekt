@@ -49,6 +49,8 @@ export interface Top {
   thema_id: number | null;
   /** Projekt des Themas (Issue 692) */
   projekt: ProjektKurz | null;
+  /** Projekt ist noch beantragt und es gibt einen Beschluss dazu: Entscheidung steht aus */
+  projekt_entscheidung?: import('../../server/vorstand/projekt-beschluss').ProjektEntscheidung | null;
   /** Ressort des Themas (Issue 687) mit der Person, die heute handelt */
   ressort: { id: number; name: string; handelt_adrnr: string | null; handelt: string | null; vertretung_aktiv: boolean } | null;
   /** geplante Dauer in Minuten */
@@ -107,6 +109,7 @@ export interface Thema {
   einreicher: string; eigenes: boolean; von: string; bis: string; helfer_info: string | null; dauer_min: number | null;
   /** Projekt aus der App Projekte (Issue 692) – gilt auch für den Tagesordnungspunkt */
   projekt: ProjektKurz | null;
+  projekt_entscheidung?: import('../../server/vorstand/projekt-beschluss').ProjektEntscheidung | null;
   /** Checklistenthema (Issue 713): nur aus einer Checkliste entstanden, steht (noch) nicht im Themenparkplatz */
   nur_checkliste?: boolean;
   schritte_stand: { gesamt: number; erledigt: number; offen: number; ueberfaellig: number };

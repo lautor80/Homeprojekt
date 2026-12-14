@@ -18,6 +18,7 @@ import { FoerderSchreibenDialog, FoerderungReiter, useFoerderung } from './Foerd
 import '../haushalt/haushalt.css';
 import './projekte.css';
 import { heute } from '@core/datum';
+import { ProjektBeschluesse, ProjektEntscheidHinweis, type ProjektBeschluss, type ProjektEntscheidung } from '../vorstand/ProjektEntscheid';
 import { useCan } from '@core/session';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -55,7 +56,7 @@ export const ZEIT_STATE: Record<ZeitStatus, 'Critical' | 'Positive' | 'Negative'
 interface Planung { stundensatz: number; offen_fuer_alle: boolean; zeiten: Zeit[]; ist: Ist; vorgaenge: Vorgang[]; arbeit: Arbeit[]; material: Material[]; termin: Termin; summen: Summen; paperless: { id: number; am: string } | null; dokumente: Dokument[] }
 /** Themen im Vorstand, die das Projekt bedienen (Issue 692) */
 interface VorstandThema { id: number; titel: string; abgeschlossen: boolean; top: { id: number; sitzung_id: number; sitzung_nr: string; datum: string; status: string } | null }
-interface Sicht { projekt: Projekt; planung: Planung; vorstand: VorstandThema[] }
+interface Sicht { projekt: Projekt; planung: Planung; vorstand: VorstandThema[]; beschluesse?: ProjektBeschluss[]; entscheidung?: ProjektEntscheidung | null }
 type Zeile = Projekt & { termin: Termin; summen: Summen; vorgaenge: number; ist: { stunden: number; gemeldet: number; wert: number } };
 interface Liste extends Omit<ProjektListe, 'projekte'> {
   projekte: Zeile[]; pflege: boolean; konten: { konto: string; name: string; art: 'E' | 'A' }[]; mitglieder: { adrnr: string; name: string }[]; paperless: boolean; jahr: number;
@@ -289,6 +290,12 @@ export function Projektplanung() {
               ))}
             </ul>
           ) : <Empty>Noch in keiner Vorstandssitzung. „Im Vorstand besprechen“ legt ein Thema im Themenparkplatz an; im Tagesordnungspunkt lässt sich das Projekt auch direkt eintragen.</Empty>}
+          {(s?.beschluesse?.length ?? 0) > 0 && (<>
+            <Text style={{ display: 'block', fontWeight: 600, margin: '0.75rem 0 0.25rem' }}>Beschlüsse</Text>
+            <ProjektBeschluesse beschluesse={s!.beschluesse!}
+                                onSitzung={can('tco.vorstand:display') ? (sid) => navigate(`/tco/vorstand/${sid}`) : undefined}
+                                onThema={can('tco.vorstand:display') ? (tid) => navigate(`/tco/vorstand?tab=themen&thema=${tid}`) : undefined} />
+          </>)}
         </Section>
         <Section title="Dokumente" count={pl.dokumente.length + (pl.paperless ? 1 : 0)}>
           {pl.dokumente.length || pl.paperless ? (
@@ -547,6 +554,8 @@ export function Projektplanung() {
                <Button icon="pdf-attachment" design="Emphasized" onClick={() => setPdf(true)}>Projektantrag (PDF)</Button>
              </> : pflege ? <Button design="Emphasized" icon="add" onClick={() => setDialog('neu')}>Neues Projekt</Button> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
+      {p && <ProjektEntscheidHinweis e={s?.entscheidung} projekt={p.bezeichnung} style={{ marginBottom: '0.5rem' }}
+                                     onFertig={() => api.get<Sicht>(`${PJ}/${p.id}`).then(zeigen).catch((x) => setError((x as Error).message))} />}
       {p && pl?.paperless && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Der Projektantrag liegt in Paperless (DOKID {String(pl.paperless.id).padStart(6, '0')}, zuletzt {dat(pl.paperless.am)}).</MessageStrip>}
       <BusyIndicator active={!l || busy} delay={400} style={{ display: 'block', width: '100%' }}>
         <div className="portal-busy-inhalt">{p ? detail : uebersicht}</div>

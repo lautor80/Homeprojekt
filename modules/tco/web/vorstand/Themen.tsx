@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ProjektFeld, projektText } from './ProjektFeld';
+import { ProjektEntscheidHinweis } from './ProjektEntscheid';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem,
@@ -291,6 +292,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             <span className="portal-muted">eingereicht {dat(tagIsoLokal(new Date(t.erstellt_am)))}{t.erstellt_von ? ` von ${t.erstellt_von}` : ''}</span>
           </div>
         )}
+        {t?.projekt && <ProjektEntscheidHinweis e={t.projekt_entscheidung} projekt={projektText(t.projekt)} onFertig={() => { onGeaendert(); laden(); }} style={{ marginBottom: '0.5rem' }} />}
         {t?.umlauf && (
           <MessageStrip design={t.umlauf.status === 'OFFEN' ? 'Information' : t.umlauf.status === 'ANGENOMMEN' ? 'Positive' : 'Critical'} hideCloseButton style={{ marginBottom: '0.5rem' }}>
             {t.umlauf.status === 'OFFEN' ? `Umlaufbeschluss läuft bis ${dat(t.umlauf.frist)} – das Thema wird solange in keine Sitzung eingeplant.`

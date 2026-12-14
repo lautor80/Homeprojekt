@@ -34,6 +34,8 @@ Kassenwart: Kosten verfolgen
 
 ## Gut zu wissen
 
+- Hat der Vorstand zu einem beantragten Projekt beschlossen (in der Sitzung oder im Umlauf), zeigt das Projekt oben einen gelben Hinweis. Mit **Projekt entscheiden** genehmigst du es, lehnst es ab oder stellst es zurück. Der Beschluss steht dann als Grund im Verlauf der Genehmigung. Das Portal ändert den Status nie von selbst.
+- In der Übersicht des Projekts stehen unter **Im Vorstand** alle Themen, Sitzungen und Beschlüsse zum Projekt.
 - Ein Projekt kann mit einem Thema der Vorstandssitzung verknüpft sein. Aufgaben daraus stehen bei den Verantwortlichen unter Meine Aufgaben.
 - Für Förderanträge übernimmt das Portal die Projektdaten.
 
@@ -41,4 +43,5 @@ Kassenwart: Kosten verfolgen
 
 | Problem | Lösung |
 | --- | --- |
+| Der Vorstand hat beschlossen, das Projekt steht aber noch auf „beantragt“. | Öffne das Projekt oder den Tagesordnungspunkt und wähle **Projekt entscheiden**. Dafür brauchst du das Recht „Projekte genehmigen“. |
 | Mitglieder können keine Stunden melden. | Das Projekt muss genehmigt und laufend sein, und die Mitglieder müssen eingeplant sein, oder es ist offen für alle. |

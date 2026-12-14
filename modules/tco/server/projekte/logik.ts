@@ -1,4 +1,5 @@
 import { BusinessError } from '../../../../server/src/errors.js';
+import { beschluesseJeProjekt, type ProjektBeschluss, type ProjektEntscheidung } from '../vorstand/projekt-beschluss.js';
 import { runden } from '../format.js';
 import type { Db } from '../verein.js';
 import { projektLesen, type Projekt } from '../haushalt/projekte.js';
@@ -139,10 +140,19 @@ export interface VorstandThema {
   id: number; titel: string; abgeschlossen: boolean;
   top: { id: number; sitzung_id: number; sitzung_nr: string; datum: string; status: string } | null;
 }
-export interface ProjektSicht { projekt: Projekt; planung: Planung; vorstand: VorstandThema[] }
+export interface ProjektSicht {
+  projekt: Projekt; planung: Planung; vorstand: VorstandThema[];
+  /** Beschlüsse zu den Themen des Projekts (Sitzung und Umlauf) und – falls das Projekt noch beantragt ist – die ausstehende Entscheidung */
+  beschluesse: ProjektBeschluss[]; entscheidung: ProjektEntscheidung | null;
+}
 export async function projektSicht(db: Db, id: number): Promise<ProjektSicht> {
   const projekt = await projektLesen(db, id);
-  return { projekt, planung: await planungLesen(db, projekt), vorstand: await vorstandThemen(db, id) };
+  const beschluesse = (await beschluesseJeProjekt(db, [id])).get(id) ?? [];
+  const neu = beschluesse.find((b) => b.neu);
+  return {
+    projekt, planung: await planungLesen(db, projekt), vorstand: await vorstandThemen(db, id), beschluesse,
+    entscheidung: neu ? { projekt_id: id, beschluss: neu, vorschlag: neu.ergebnis === 'ABGELEHNT' ? 'ABGELEHNT' : 'GENEHMIGT' } : null,
+  };
 }
 
 export async function vorstandThemen(db: Db, projektId: number): Promise<VorstandThema[]> {
