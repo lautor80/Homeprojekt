@@ -275,6 +275,9 @@ test('FI Splitbuchung: Hallenrechnung nach Erlöskonten der Produkte aufteilen',
   assert.deepEqual([tk.body.satz.internenr, tk.body.satz.summeSoll, tk.body.satz.summeHaben, tk.body.satz.ausgeglichen], [nr, 60, 60, true]);
   const li = await call('GET', `${F}/buchungen?von=2026-11-11&bis=2026-11-11&konto=1200`);
   assert.equal(li.body.zeilen.find((x: { internenr: string }) => x.internenr === nr).gegen, 3);
+  // die Geldkonto-Zeile trägt selbst keine Rechnung – die Liste nennt die Rechnungen der Buchung, eine weitere ist nicht zuordenbar
+  const bankZeile = li.body.zeilen.find((x: { internenr: string }) => x.internenr === nr);
+  assert.deepEqual([bankZeile.rgnr_txt, bankZeile.rechnungen, bankZeile.rechnungFrei], [null, ['2026_102'], false]);
   tk = await call('GET', `${F}/tkonten?von=2026-11-11&bis=2026-11-11&konto=1200`);
   assert.equal(tk.body.konten[0].konto, '1200');
   assert.equal(typeof tk.body.konten[0].vortrag, 'number', 'Geldkonto der Auswahl trägt den Vortrag');

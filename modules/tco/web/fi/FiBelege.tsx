@@ -195,11 +195,20 @@ export function FiBelege() {
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (z.rgnr_txt) return <Link onClick={() => setZahlRg(z.rgnr_txt)}>{z.rgnr_txt}</Link>;
+        // Aufteilung auf mehrere Rechnungen: Die Geldkonto-Zeile trägt selbst keine – alle Rechnungen der Buchung zeigen.
+        // Eine weitere lässt sich nur zuordnen, solange eine Erlöszeile der Buchung noch keine hat.
+        if (z.rechnungen?.length && !z.rechnungFrei) {
+          return (
+            <span title={z.rechnungen.join(', ')} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {z.rechnungen.map((rg, i) => <span key={rg}>{i > 0 && ', '}<Link onClick={() => setZahlRg(rg)}>{rg}</Link></span>)}
+            </span>
+          );
+        }
         if (!z.rechnungMoeglich || !z.internenr || z.storniert || z.stornoZu || !buchen || z.betrag === 0) return '';
         if ((rechnungsKonto(z.konto) ? z.betrag > 0 : z.betrag < 0)) return ''; // nur Zahlungseingänge
         return (
           <Select style={{ width: '100%' }} onChange={(e) => rechnungWaehlen(z, (e.detail.selectedOption as HTMLElement).dataset.key ?? '')}>
-            <Option data-key="" selected>Rechnung zuordnen …</Option>
+            <Option data-key="" selected>{z.rechnungen?.length ? `${z.rechnungen.join(', ')} · weitere zuordnen …` : 'Rechnung zuordnen …'}</Option>
             {(liste?.rechnungen ?? []).map((r) => (
               <Option key={r.rgnr_txt} data-key={r.rgnr_txt}>{r.rgnr_txt} – {r.kunde} · offen {eur(r.offen)}</Option>
             ))}
