@@ -8,14 +8,27 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.6](#version-06-in-arbeit) (in Arbeit) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 1 | 0 | 0 |
+| [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
 | [0.3](#version-03) | 16.11.2026 – 22.11.2026 | KW 47 | 81 | 13 | 21 |
 | [0.2](#version-02) | 09.11.2026 – 15.11.2026 | KW 46 | 306 | 40 | 25 |
 | [0.1](#version-01) | 07.11.2026 – 08.11.2026 | KW 45 | 93 | 2 | 29 |
 
-## Version 0.6 (in Arbeit)
+## Version 0.7 (in Arbeit)
+
+14.12.2026 – 14.12.2026 · KW 51 · 1 Änderungen
+
+Schwerpunkte: TC Oberthal 1
+
+### TC Oberthal
+
+**Neu und geändert**
+
+- 14.12.2026 [#733](https://github.com/lautor80/Homeprojekt/pull/733) Kontrolle Winterhallenrunde: Zuordnung über Erlöskonto 8009 und Namen
+
+## Version 0.6
 
 07.12.2026 – 13.12.2026 · KW 50 · 175 Änderungen
 
@@ -136,7 +149,6 @@ Schwerpunkte: TC Oberthal 117 · Euroflex 2 · Vermietung 1 · Portalbasis 55
 - 13.12.2026 [#729](https://github.com/lautor80/Homeprojekt/pull/729) Rechnungen ohne Hallenbuchung: Hauptzahler je Person („Rechnung an“)
 - 13.12.2026 [#730](https://github.com/lautor80/Homeprojekt/pull/730) Kontrolle Winterhallenrunde: Einsätze je Spieler und je Spieltag, Druck und Excel
 - 13.12.2026 [#731](https://github.com/lautor80/Homeprojekt/pull/731) Winterhallenrunde: eigene Mannschaften trotz „e.V.“ im Vereinsnamen, Spieltage ohne Spielbericht sichtbar
-- 13.12.2026 [#733](https://github.com/lautor80/Homeprojekt/pull/733) Kontrolle Winterhallenrunde: Zuordnung der Rechnungen über Erlöskonto 8009 und Namen, Status „keine Rechnung gefunden“
 
 **Fehlerbehebung**
 
