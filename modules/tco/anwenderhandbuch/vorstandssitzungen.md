@@ -57,6 +57,8 @@ Kleine Entscheidungen zwischen den Sitzungen beschließt der Vorstand online. Ei
 
 Im Reiter **Zuständigkeiten** pflegt der Vorstand je Ressort die zuständige Person, die Vertretung und bis zu welchem Betrag das Ressort allein entscheidet. Das Portal schlägt daraus Verantwortliche vor und setzt die Namen im Vereinshandbuch ein. Es sperrt nichts, maßgeblich bleiben Satzung und Geschäftsordnung.
 
+Trägst du am Thema einen Betrag ein, zeigt das Portal, wer darüber entscheidet. Gehört das Thema zu einem Projekt, nimmt das Portal ohne eigenen Betrag die geplanten Kosten des Projekts. Du musst die Zahl also nicht abtippen. Ein eigener Betrag am Thema geht vor.
+
 ## Gut zu wissen
 
 - Beschlussfähig ist die Sitzung, wenn mehr als die Hälfte des Vorstands anwesend ist. Das zeigt die App an.

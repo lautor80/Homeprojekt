@@ -67,7 +67,7 @@ test('Thema mit Projekt, Aufgaben erben, beim Wechsel ziehen nur geerbte mit', a
   assert.equal(t.status, 200, JSON.stringify(t.body));
   const thema = t.body.id;
   let d = (await call('GET', `${V}/themen/${thema}`)).body;
-  assert.deepEqual(d.projekt, { id: p1, nr: 'P-91-1', bezeichnung: 'Flutlicht', status: 'GENEHMIGT' });
+  assert.deepEqual(d.projekt, { id: p1, nr: 'P-91-1', bezeichnung: 'Flutlicht', status: 'GENEHMIGT', kosten: null });
 
   const neu = (b: object) => call('POST', `${V}/themen/${thema}/schritte`, { benachrichtigen: false, extern: 'Elektriker', ...b });
   const geerbt = (await neu({ titel: 'Angebote einholen' })).body.id;
@@ -246,4 +246,21 @@ test('Beschluss wirkt auf das Projekt: Hinweis am Punkt, im Thema und im Projekt
   assert.match(v.grund, /^Beschluss B 2091\/\d{3} vom 10\.04\.2091 \(.+\) – Auflage: Lärmschutz$/);
   assert.equal(v.eintrag_id, b.body.id);
   assert.equal((await punkt()).projekt_entscheidung, null);
+});
+
+test('Betrag aus dem Projekt: ohne eigenen Betrag zählen die geplanten Kosten, ein eigener Betrag geht vor', async () => {
+  const [{ id: pk }] = await sql`insert into tco.hh_projekt (bezeichnung, beginn, ende, status) values ('Zaun', '2091-01-01', '2091-06-01', 'IDEE') returning id`;
+  await sql`insert into tco.hh_projekt_position (projekt_id, art, bezeichnung, betrag, verteilung) values (${pk}, 'KOSTEN', 'Material', 300, 'GLEICH'), (${pk}, 'KOSTEN', 'Montage', 150, 'GLEICH'), (${pk}, 'ZUSCHUSS', 'Gemeinde', 100, 'GLEICH')`;
+  await sql`update tco.vs_cfg set umlauf_betrag_max = 500`;
+  const wahl = (await call('GET', `${V}/projekte`)).body.projekte.find((p: any) => p.id === pk);
+  assert.equal(wahl.kosten, 450, 'Auswahl liefert die Kosten');
+  const id = (await call('POST', `${V}/themen`, { titel: 'Zaun erneuern', prioritaet: 2, von: '2091-01-01', bis: '2091-03-31', projekt_id: pk })).body.id;
+  let d = (await call('GET', `${V}/themen/${id}`)).body;
+  assert.equal(d.betrag, null);
+  assert.equal(d.projekt.kosten, 450);
+  assert.equal(d.entscheidung?.stufe, 'UMLAUF', 'Hinweis rechnet mit den Kosten des Projekts');
+  assert.match(d.entscheidung.text, /450/);
+  assert.equal((await call('PUT', `${V}/themen/${id}`, { titel: 'Zaun erneuern', prioritaet: 2, von: '2091-01-01', bis: '2091-03-31', betrag: 900 })).status, 200);
+  d = (await call('GET', `${V}/themen/${id}`)).body;
+  assert.equal(d.entscheidung?.stufe, 'SITZUNG', 'eigener Betrag geht vor');
 });

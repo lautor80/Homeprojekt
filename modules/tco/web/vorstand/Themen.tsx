@@ -17,7 +17,7 @@ import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { useAblageZiel } from '@core/ablage';
 import { AblageSymbol, AnlageZiel, ANLAGEN_URL } from './AnlageAblage';
-import { dat, dateiLesen, groesse } from '../util';
+import { dat, dateiLesen, groesse, eur } from '../util';
 import { PRIO_STATE, THEMA_STATE, VS, zeitraum, type SitzungDetail, type Thema, type ThemaDetail, type ThemenDaten } from './typen';
 import { AnmerkungenVerlauf, Fortschritt, SchritteListe } from './ThemaAufgaben';
 import { FormatEditor, FormatText } from './FormatText';
@@ -151,6 +151,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [frage, setFrage] = useState<{ titel: string; text: string; grund?: boolean; danger?: boolean; tun: (g: string) => Promise<unknown> } | null>(null);
   /** Umlaufbeschluss: Dialog „Online abstimmen“ bzw. laufenden Umlauf anzeigen */
   const [umlauf, setUmlauf] = useState<'NEU' | number | null>(null);
+  /** geplante Kosten eines im Dialog neu gewählten Projekts (Betrag aus dem Projekt) */
+  const [pjKosten, setPjKosten] = useState<number | null>(null);
   const [verketten, setVerketten] = useState(false);
   const [zusammen, setZusammen] = useState(false);
   /** Kurzinfo für Helfer: selten gebraucht – per Knopf eingeblendet */
@@ -188,7 +190,10 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [rd] = useRessorts();
   const ressort = rd?.ressorts.find((r) => r.id === f?.ressort_id) ?? (t?.ressort && t.ressort.id === f?.ressort_id ? { ...t.ressort, betrag_max: t.ressort.grenze } : null);
   const betrag = zahlLesen(f?.betrag ?? '');
-  const entscheidung = rd && betrag != null && !Number.isNaN(betrag) ? betragEntscheidung(betrag, ressort && { name: ressort.name, betrag_max: ressort.betrag_max, zustaendig: ressort.handelt && ressort.vertretung_aktiv ? `${ressort.handelt} (Vertretung)` : ressort.handelt }, rd.grenzen) : null;
+  // Betrag aus dem Projekt: ohne eigenen Betrag zählen die geplanten Kosten des gewählten Projekts
+  const ausProjekt = f?.projekt_id == null ? null : f.projekt_id === t?.projekt?.id ? t.projekt.kosten ?? null : pjKosten;
+  const betragGilt = betrag ?? ausProjekt;
+  const entscheidung = rd && betragGilt != null && !Number.isNaN(betragGilt) ? betragEntscheidung(betragGilt, ressort && { name: ressort.name, betrag_max: ressort.betrag_max, zustaendig: ressort.handelt && ressort.vertretung_aktiv ? `${ressort.handelt} (Vertretung)` : ressort.handelt }, rd.grenzen) : null;
   const ok = !!f && !!f.titel.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.von) && /^\d{4}-\d{2}-\d{2}$/.test(f.bis) && f.bis >= f.von && !Number.isNaN(betrag);
 
   async function tun(fn: () => Promise<unknown>, schliessen = false) {
@@ -351,7 +356,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
                    onInput={(e) => setF({ ...f, dauer_min: e.target.value })} />
           </FieldBox>
           <FieldBox label="Projekt">
-            <ProjektFeld value={f.projekt_id} projekt={t?.projekt} readonly={!rw} onChange={(id) => setF({ ...f, projekt_id: id })} />
+            <ProjektFeld value={f.projekt_id} projekt={t?.projekt} readonly={!rw} onChange={(id, pj) => { setF({ ...f, projekt_id: id }); setPjKosten(pj?.kosten ?? null); }} />
           </FieldBox>
           {(rd?.ressorts.length || t?.ressort) ? (
             <FieldBox label="Ressort (Zuständigkeit)">
@@ -368,8 +373,9 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             </FieldBox>
           ) : null}
           <FieldBox label="Voraussichtlicher Betrag (€)">
-            <Input value={f.betrag} readonly={!rw} placeholder="leer = kein Betrag" accessibleName="Voraussichtlicher Betrag in Euro" valueState={Number.isNaN(betrag) ? 'Negative' : 'None'}
+            <Input value={f.betrag} readonly={!rw} placeholder={ausProjekt != null ? `leer = aus dem Projekt: ${eur(ausProjekt)}` : 'leer = kein Betrag'} accessibleName="Voraussichtlicher Betrag in Euro" valueState={Number.isNaN(betrag) ? 'Negative' : 'None'}
                    onInput={(e) => setF({ ...f, betrag: e.target.value })} />
+            {betrag == null && ausProjekt != null && <Text className="portal-muted portal-small">Aus dem Projekt: {eur(ausProjekt)} (geplante Kosten). Ein eigener Betrag hier geht vor.</Text>}
           </FieldBox>
           {entscheidung && (
             <FieldBox label="Wer entscheidet" wide>
@@ -475,7 +481,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
       <ConfirmDialog open={!!frage} title={frage?.titel ?? ''} text={frage?.text ?? ''} askReason={frage?.grund} danger={frage?.danger}
                      confirmText={frage?.danger ? 'Löschen' : 'OK'} onCancel={() => setFrage(null)}
                      onConfirm={async (g) => { const x = frage; setFrage(null); await x?.tun(g); }} />
-      {umlauf === 'NEU' && t && <UmlaufStarten thema={{ ...t, betrag: Number.isNaN(betrag) ? t.betrag : betrag ?? t.betrag }} onClose={() => setUmlauf(null)} onFertig={(uid) => { onGeaendert(); laden(); setUmlauf(uid); }} />}
+      {umlauf === 'NEU' && t && <UmlaufStarten thema={{ ...t, betrag: Number.isNaN(betrag) ? t.betrag : betragGilt ?? t.betrag }} onClose={() => setUmlauf(null)} onFertig={(uid) => { onGeaendert(); laden(); setUmlauf(uid); }} />}
       {typeof umlauf === 'number' && (
         <Dialog open headerText="Umlaufbeschluss" onClose={() => setUmlauf(null)} style={{ width: DIALOG_BREITE.L }}
                 footer={<FussLeiste endContent={<Button onClick={() => setUmlauf(null)}>Schließen</Button>} />}>

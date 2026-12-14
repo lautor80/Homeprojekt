@@ -8,7 +8,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import type { Db } from '../verein.js';
 import { systemEintrag, type Wer } from './anmerkungen.js';
 import { themaFuerTop } from './schritte.js';
-import { projektAus, projektText, type ProjektKurz } from './projekt-typ.js';
+import { PJ_KOSTEN_SQL, projektAus, projektText, type ProjektKurz } from './projekt-typ.js';
 
 export { projektAus, projektText, type ProjektKurz };
 
@@ -16,7 +16,7 @@ export { projektAus, projektText, type ProjektKurz };
 /** Projekte zur Auswahl: alle außer abgelehnten und abgeschlossenen – ein schon gewähltes bleibt dabei */
 export async function projekteZurWahl(db: Db, auchId: number | null = null): Promise<ProjektKurz[]> {
   const r = await db`
-    select id as pj_id, projektnr as pj_nr, bezeichnung as pj_bez, status as pj_status from tco.hh_projekt
+    select pj.id as pj_id, pj.projektnr as pj_nr, pj.bezeichnung as pj_bez, pj.status as pj_status, ${db.unsafe(PJ_KOSTEN_SQL('pj'))} as pj_kosten from tco.hh_projekt pj
      where status not in ('ABGELEHNT', 'ABGESCHLOSSEN') or id = ${auchId}
      order by beginn desc, bezeichnung`;
   return r.map((x) => projektAus(x)!);

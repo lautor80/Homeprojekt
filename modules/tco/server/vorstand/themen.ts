@@ -29,6 +29,7 @@ import { verlaufLesen, type VerlaufPunkt } from './verlauf.js';
 import { hatAnmerkungen, systemEintrag } from './anmerkungen.js';
 import { fortschrittJeThema, offeneAnzahl, offeneEntfallen } from './schritte.js';
 import { offeneEntscheidungen, type ProjektEntscheidung } from './projekt-beschluss.js';
+import { PJ_KOSTEN_SQL } from './projekt-typ.js';
 import { projektAus, projektPruefen, themaProjektSetzen, type ProjektKurz } from './projekt.js';
 import { grenzenLesen, ressortPruefen, ressortsLesen, type Ressort } from './ressorts.js';
 import { betragEntscheidung, type Entscheidung, type Grenzen } from './ressort-regeln.js';
@@ -162,7 +163,7 @@ const THEMA_SQL = (db: Db) => db`
   s.jahr as s_jahr, s.lfd as s_lfd, s.reihe as s_reihe, s.status as s_status,
   coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum)::text as s_datum,
   ul.id as u_id, ul.status as u_status, ul.nr_jahr as u_nr_jahr, ul.nr_lfd as u_nr_lfd, ul.frist::text as u_frist,
-  pj.id as pj_id, pj.projektnr as pj_nr, pj.bezeichnung as pj_bez, pj.status as pj_status`;
+  pj.id as pj_id, pj.projektnr as pj_nr, pj.bezeichnung as pj_bez, pj.status as pj_status, ${db.unsafe(PJ_KOSTEN_SQL('pj'))} as pj_kosten`;
 const THEMA_FROM = (db: Db) => db`
   tco.vs_themen th
   left join tco.vs_themen h on h.id = th.zusammengefuehrt_in
@@ -245,14 +246,15 @@ export async function themenLesen(db: Db, o: { offen?: boolean; ids?: number[]; 
 
 /** Ressort und Entscheidungshinweis je Thema (nur wenn eines von beiden gepflegt ist) */
 async function zustaendigkeitErgaenzen(db: Db, l: Thema[], rows: readonly Record<string, unknown>[], stichtag: string) {
-  if (!rows.some((r) => r.ressort_id != null || r.betrag != null)) return;
+  if (!rows.some((r) => r.ressort_id != null || r.betrag != null || r.pj_kosten != null)) return;
   const grenzen: Grenzen = await grenzenLesen(db);
   const ressorts = new Map<number, Ressort>((await ressortsLesen(db, { alle: true, grenzen, stichtag })).map((x) => [x.id, x]));
   rows.forEach((r, i) => {
     const x = r.ressort_id == null ? null : ressorts.get(Number(r.ressort_id)) ?? null;
     l[i].ressort = x && { id: x.id, name: x.name, adrnr: x.adrnr, zustaendig: x.zustaendig, vertretung_adrnr: x.vertretung_adrnr, vertretung: x.vertretung, grenze: x.grenze,
       handelt_adrnr: x.handelt_adrnr, handelt: x.handelt, vertretung_aktiv: x.vertretung_aktiv };
-    l[i].entscheidung = betragEntscheidung(l[i].betrag, x && { name: x.name, betrag_max: x.betrag_max, zustaendig: x.handelt && x.vertretung_aktiv ? `${x.handelt} (Vertretung)` : x.handelt }, grenzen);
+    // Betrag aus dem Projekt: ohne eigenen Betrag zählen die geplanten Kosten des Projekts
+    l[i].entscheidung = betragEntscheidung(l[i].betrag ?? l[i].projekt?.kosten ?? null, x && { name: x.name, betrag_max: x.betrag_max, zustaendig: x.handelt && x.vertretung_aktiv ? `${x.handelt} (Vertretung)` : x.handelt }, grenzen);
   });
 }
 

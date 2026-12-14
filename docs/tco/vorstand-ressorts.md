@@ -83,3 +83,5 @@ zuordnen (`tco.cl_checklisten.ressort_id`). Wirkung:
 - Das Thema, das die Aufgaben trägt, bekommt das Ressort (Hinweis „Wer entscheidet“, Ressort-Marke).
 - Kopien der Checkliste behalten das Ressort. Wird ein Ressort gelöscht, ist die Checkliste ohne Ressort.
 - In der Checkliste steht das Ressort im Kopf (*Ressort im Vorstand*).
+
+**Betrag aus dem Projekt (14.12.2026, Zusammenspiel Punkt 6):** Hat ein Thema ein Projekt und keinen eigenen Betrag, rechnet der Hinweis *Wer entscheidet* mit den **geplanten Kosten des Projekts** (Summe der Kostenpositionen, wie `budget().kosten`; `PJ_KOSTEN_SQL` in `vorstand/projekt-typ.ts`, geliefert als `Thema.projekt.kosten` und in der Projektauswahl `GET /vorstand/projekte`). Im Thema steht unter dem leeren Feld „Aus dem Projekt: 4.800,00 € (geplante Kosten)“, und ein Umlaufbeschluss aus dem Thema übernimmt den Betrag. Ein **eigener Betrag am Thema geht vor** (z. B. wenn nur über einen Teil des Projekts entschieden wird); gespeichert wird am Thema weiterhin nur der eigene Betrag, die Zahl aus dem Projekt bleibt also immer aktuell. Test `tco_vorstand_projekt.test.ts` (letzter Fall).

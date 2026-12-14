@@ -4,7 +4,7 @@ import type { FolieDaten } from '../../server/praesentation/layouts';
 export const VS = `${TCO}/vorstand`;
 
 /** Projekt aus der App Projekte (Issue 692) */
-export interface ProjektKurz { id: number; nr: string | null; bezeichnung: string; status: string }
+export interface ProjektKurz { id: number; nr: string | null; bezeichnung: string; status: string; /** geplante Kosten (nur am Thema und in der Auswahl) */ kosten?: number | null }
 
 export type Status = 'GEPLANT' | 'LAEUFT' | 'ENTWURF' | 'FREIGEGEBEN';
 export type Teilnahme = 'OFFEN' | 'ANWESEND' | 'ENTSCHULDIGT' | 'FEHLT';
