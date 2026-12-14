@@ -10,6 +10,7 @@ import { SaisonBand } from '../shell/Saison';
 import { useHilfe } from '../hilfeKontext';
 import { PortalSuche } from '../components/PortalSuche';
 import { BREITE, useKlein } from '../geraet';
+import { useFavoriten } from '../favoriten';
 import '../components/hilfe.css';
 
 
@@ -43,9 +44,12 @@ export function HomePage() {
   const heute = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   // Vorname liefert der Server (Mitglied, Hallenkunde, sonst aus dem Anzeigenamen – „Laub, Torsten“ → Torsten)
   const vorname = me.user.vorname || me.user.displayName;
+  // Favoriten: angepinnte Apps (Stern an jeder Kachel), aufgefüllt mit den häufig genutzten
+  const { favoriten, angepinnt, umschalten } = useFavoriten(nav);
+  const oeffnen = (e: NavEntry) => (e.extern ? window.open(e.extern, '_blank', 'noopener,noreferrer') : navigate(e.path!));
   const kacheln = (l: NavEntry[]) => (
     <div className="portal-tiles">
-      {l.map((e) => <Tile key={e.path} tile={kachel(e)} onOpen={() => (e.extern ? window.open(e.extern, '_blank', 'noopener,noreferrer') : navigate(e.path!))} />)}
+      {l.map((e) => <Tile key={e.path} tile={kachel(e)} onOpen={() => oeffnen(e)} stern={{ an: angepinnt.includes(e.path!), onUmschalten: () => umschalten(e.path!) }} />)}
     </div>
   );
 
@@ -64,6 +68,19 @@ export function HomePage() {
 
       {/* Hilfe gut sichtbar: Erklärvideos und Anleitungen zu den eigenen Apps (pages/HilfePage.tsx) */}
       <StartHilfe onOpen={() => navigate('/hilfe')} />
+
+      {/* Favoriten: angepinnt (Stern) und häufig genutzt – ganz oben, damit die wichtigsten Apps einen Klick entfernt sind */}
+      {favoriten.length > 0 && (
+        <section className="portal-bereich portal-bereich--favoriten">
+          <h2 className="portal-bereich__titel"><Icon name="favorite" />Favoriten</h2>
+          <div className="portal-tiles">
+            {favoriten.map((f) => (
+              <Tile key={f.pfad} tile={kachel(f.eintrag)} onOpen={() => oeffnen(f.eintrag)} zusatz={f.angepinnt ? undefined : 'häufig genutzt'}
+                    stern={{ an: f.angepinnt, onUmschalten: () => umschalten(f.pfad) }} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {bereiche.map((b) => {
         const direkt = (b.children ?? []).filter((c) => !c.children && c.path);

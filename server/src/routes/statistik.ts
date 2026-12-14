@@ -35,6 +35,15 @@ export async function statistikRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  /** Favoriten: eigene Aufrufe je Pfad in den letzten 30 Tagen, häufigste zuerst (die Oberfläche ordnet sie den Apps des Menüs zu) */
+  app.get('/api/nutzung/haeufig', { preHandler: requireAuth() }, async (req) => {
+    if (!req.user?.id) return [];
+    const rows = await sql`select pfad, count(*)::int as anzahl from core.nutzung
+                            where user_id::text = ${req.user.id} and art = 'APP' and pfad is not null and zeit > now() - interval '30 days'
+                            group by pfad order by anzahl desc, pfad limit 100`;
+    return rows.map((r) => ({ pfad: r.pfad as string, anzahl: r.anzahl as number }));
+  });
+
   /** Benutzer mit Rolle ADMIN (für den Filter „Administratoren ausblenden“) */
   const ohneAdmin = (aus: boolean) => (aus
     ? sql`and not exists (select 1 from core.user_roles ur where ur.user_id = n.user_id and ur.role_id = 'ADMIN')`

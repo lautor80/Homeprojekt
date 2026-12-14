@@ -12,9 +12,18 @@ Nach der Anmeldung landest du auf der Startseite. Von hier aus erreichst du alle
 - **Hallo und dein Vorname** stehen oben.
 - Darunter steht der **Arbeitsvorrat**, wenn es für dich etwas zu tun gibt, zum Beispiel einen neuen Mitgliedsantrag oder eine offene Schadensmeldung. Die Einträge sind nach Zuständigkeit gruppiert. Der Pfeil rechts springt direkt in die passende App. Mitglieder ohne Aufgaben im Verein sehen keinen Arbeitsvorrat.
 - Das Band **Erklärvideos und Anleitungen** führt zur Hilfe.
+- Darüber stehen deine **Favoriten**, sobald es welche gibt.
 - Darunter folgen die **Kacheln**, nach Bereichen geordnet: Mein Bereich, Mitglieder, Sport, Jugend, Tennishalle und so weiter. Manche Kacheln zeigen eine Kennzahl, etwa die Zahl offener Rechnungen.
 
 > Kommt ein neuer Eintrag in den Arbeitsvorrat, erscheint am Menüeintrag **Start** eine rote Zahl. Sobald du die Startseite öffnest, gilt er als gesehen.
+
+## Favoriten
+
+Apps, die du oft brauchst, stehen als **Favoriten** ganz oben auf der Startseite und in der Seitenleiste direkt unter **Start**.
+
+- Jede Kachel hat oben rechts einen **Stern**. Tippe ihn an, um die App anzupinnen. Ein zweiter Tipp löst sie wieder.
+- Solange du weniger als sechs Apps angepinnt hast, füllt das Portal die Zeile mit den Apps auf, die du in den letzten 30 Tagen am häufigsten geöffnet hast. Sie tragen den Hinweis **häufig genutzt**.
+- Angepinnte Apps stehen zuerst, in der Reihenfolge, in der du sie angepinnt hast. Deine Favoriten gelten auf allen Geräten.
 
 ## Kacheln oder Seitenleiste
 
