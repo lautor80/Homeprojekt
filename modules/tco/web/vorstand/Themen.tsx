@@ -129,6 +129,9 @@ export function ThemenParkplatz({ onFehler }: { onFehler: (t: string) => void })
   );
 }
 
+/** bis zu so vielen Aufgaben steht der Aufgabenrahmen im Thema offen, darüber ist er zugeklappt */
+const AUFGABEN_OFFEN_BIS = 6;
+
 // ---------------------------------------------------------------- Dialog: einreichen, ändern, Anlagen, abschließen
 
 type Form = { titel: string; beschreibung: string; prioritaet: 1 | 2 | 3; einreicher: string; von: string; bis: string; helfer_info: string; dauer_min: string; projekt_id: number | null; ressort_id: number | null; betrag: string };
@@ -161,6 +164,9 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [helferInfo, setHelferInfo] = useState(false);
   /** ab 1400 px Breite stehen die Anlagen in einer dritten Spalte */
   const dreiSpalten = !useKlein(1399);
+  /** ab 1800 px Breite (Rückmeldung Torsten 14.12.2026: alles ohne Scrollen): Dialog nutzt die Breite, vier Spalten –
+   *  Stammdaten mit Verlauf | Beschreibung und Antworten | Aufgaben | Anlagen */
+  const vierSpalten = !useKlein(1799);
 
   const laden = useCallback(async () => {
     if (!aktiv) return;
@@ -233,9 +239,51 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
         hinweis={t?.projekt ? `${ANLAGEN_HINWEIS} Die Anlagen gehören zum Thema und erscheinen auch im Projekt.` : ANLAGEN_HINWEIS} />
     </div>
   );
+  // Zusammengeführte Themen und Verlauf: in der Vier-Spalten-Ansicht unter den Stammdaten, sonst nach den Antworten
+  const zusatzFelder = f && (<>
+          {t && !t.zusammengefuehrt_in && (t.teile.length > 0 || (daten.pflege && t.stand === 'GEPARKT')) && (
+            <FieldBox label={`Zusammengeführte Themen${t.teile.length ? ` (${t.teile.length})` : ''}`} wide>
+              <div className="portal-vs__teile">
+                {t.teile.map((x) => (
+                  <div key={x.id} className="portal-vs__parkthema">
+                    <span className="portal-vs__zelle2" style={{ flex: 1 }}>
+                      <Link onClick={() => oeffnen(x.id)}>{x.titel}</Link>
+                      <span className="portal-muted">
+                        {x.einreicher}{x.anlagen.length ? <> · <Icon name="attachment" /> {x.anlagen.length}</> : null}
+                        {x.schritte_stand.gesamt ? ` · Aufgaben ${x.schritte_stand.erledigt}/${x.schritte_stand.gesamt}` : ''}
+                        {x.am ? ` · zusammengeführt ${dat(tagIsoLokal(new Date(x.am)))}${x.von ? ` von ${x.von}` : ''}` : ''}
+                      </span>
+                    </span>
+                    {daten.pflege && <Button design="Transparent" icon="split" disabled={busy} tooltip="Wieder als eigenes Thema parken"
+                                             onClick={() => tun(() => api.post(`${VS}/themen/${x.id}/trennen`))}>Trennen</Button>}
+                  </div>
+                ))}
+                {daten.pflege && t.stand === 'GEPARKT' && (
+                  <Button design="Transparent" icon="combine" disabled={busy} onClick={() => setZusammen(true)}>Themen hierher zusammenführen …</Button>
+                )}
+                {t.teile.length > 0 && <Text className="portal-muted">Wird das Thema eingeplant, kommen Beschreibungen und Anlagen der zusammengeführten Themen mit in den Tagesordnungspunkt.</Text>}
+              </div>
+            </FieldBox>
+          )}
+          {t && (
+            <FieldBox label="Verlauf in Sitzungen" wide>
+              <div className="portal-vs__thema-verlauf">
+                <ThemaVerlauf verlauf={t.verlauf ?? []} onSitzung={(sid) => { onClose(); navigate(`/tco/vorstand/${sid}`); }} />
+                {daten.pflege && t.stand !== 'ABGESCHLOSSEN' && (
+                  <Button design="Transparent" icon="connected" disabled={busy} onClick={() => setVerketten(true)}>Mit früherem Punkt verketten</Button>
+                )}
+              </div>
+            </FieldBox>
+          )}
+  </>);
+  const zeitraumHinweis = (
+    <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>
+      Fällt eine Vorstandssitzung in den Zeitraum, wird das Thema dort vorgeschlagen – bei einer neuen Sitzung mit Tagesordnungsvorschlag gleich eingeplant.
+    </Text>
+  );
   const titel = !aktiv ? 'Thema parken' : t ? `Thema: ${t.titel}` : 'Thema';
   return (
-    <Dialog open headerText={titel} onClose={onClose} style={{ width: DIALOG_BREITE.XXL }} className="portal-vs__thema-dialog"
+    <Dialog open headerText={titel} onClose={onClose} style={{ width: vierSpalten ? 'min(150rem, 96vw)' : DIALOG_BREITE.XXL }} className="portal-vs__thema-dialog"
             footer={<FussLeiste
               startContent={t ? <>
                 {darf && t.stand !== 'EINGEPLANT' && t.stand !== 'ZUSAMMENGEFUEHRT' && (t.stand === 'ABGESCHLOSSEN'
@@ -309,9 +357,10 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
           </MessageStrip>
         )}
         {t?.stand === 'EINGEPLANT' && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Das Thema steht auf der Tagesordnung von {t.sitzung?.nr}. Änderungen hier ändern den Tagesordnungspunkt nicht.</MessageStrip>}
-        <div className={`portal-vs__thema-raster${dreiSpalten ? ' portal-vs__thema-raster--drei' : ''}`}>
+        <div className={`portal-vs__thema-raster${vierSpalten ? ' portal-vs__thema-raster--vier' : dreiSpalten ? ' portal-vs__thema-raster--drei' : ''}`}>
         {/* am Rechner: Kopf und Stammdaten bleiben stehen, nur Beschreibung, Antworten und der Rest scrollen; Schritte rechts für sich */}
         <div className="portal-vs__thema-links">
+        <div className="portal-vs__thema-stamm">
         <FormGrid>
           <FieldBox label="Thema" required wide><Input className="portal-vs__thema-titel" style={{ width: '100%' }} value={f.titel} readonly={!rw} maxlength={200} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
           <FieldBox label="Priorität">
@@ -372,7 +421,10 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
               </MessageStrip>
             </FieldBox>
           )}
+          {vierSpalten && zusatzFelder}
         </FormGrid>
+        {vierSpalten && zeitraumHinweis}
+        </div>
         <div className="portal-vs__thema-scroll">
         <FormGrid>
           {/* Anlagen: am breiten Bildschirm eigene dritte Spalte, sonst vor der Beschreibung – immer ohne Scrollen sichtbar (Rückmeldung Torsten 13.12.2026) */}
@@ -405,58 +457,24 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
               </Button>
             </div>
           )}
-          {t && !t.zusammengefuehrt_in && (t.teile.length > 0 || (daten.pflege && t.stand === 'GEPARKT')) && (
-            <FieldBox label={`Zusammengeführte Themen${t.teile.length ? ` (${t.teile.length})` : ''}`} wide>
-              <div className="portal-vs__teile">
-                {t.teile.map((x) => (
-                  <div key={x.id} className="portal-vs__parkthema">
-                    <span className="portal-vs__zelle2" style={{ flex: 1 }}>
-                      <Link onClick={() => oeffnen(x.id)}>{x.titel}</Link>
-                      <span className="portal-muted">
-                        {x.einreicher}{x.anlagen.length ? <> · <Icon name="attachment" /> {x.anlagen.length}</> : null}
-                        {x.schritte_stand.gesamt ? ` · Aufgaben ${x.schritte_stand.erledigt}/${x.schritte_stand.gesamt}` : ''}
-                        {x.am ? ` · zusammengeführt ${dat(tagIsoLokal(new Date(x.am)))}${x.von ? ` von ${x.von}` : ''}` : ''}
-                      </span>
-                    </span>
-                    {daten.pflege && <Button design="Transparent" icon="split" disabled={busy} tooltip="Wieder als eigenes Thema parken"
-                                             onClick={() => tun(() => api.post(`${VS}/themen/${x.id}/trennen`))}>Trennen</Button>}
-                  </div>
-                ))}
-                {daten.pflege && t.stand === 'GEPARKT' && (
-                  <Button design="Transparent" icon="combine" disabled={busy} onClick={() => setZusammen(true)}>Themen hierher zusammenführen …</Button>
-                )}
-                {t.teile.length > 0 && <Text className="portal-muted">Wird das Thema eingeplant, kommen Beschreibungen und Anlagen der zusammengeführten Themen mit in den Tagesordnungspunkt.</Text>}
-              </div>
-            </FieldBox>
-          )}
-          {t && (
-            <FieldBox label="Verlauf in Sitzungen" wide>
-              <div className="portal-vs__thema-verlauf">
-                <ThemaVerlauf verlauf={t.verlauf ?? []} onSitzung={(sid) => { onClose(); navigate(`/tco/vorstand/${sid}`); }} />
-                {daten.pflege && t.stand !== 'ABGESCHLOSSEN' && (
-                  <Button design="Transparent" icon="connected" disabled={busy} onClick={() => setVerketten(true)}>Mit früherem Punkt verketten</Button>
-                )}
-              </div>
-            </FieldBox>
-          )}
+          {!vierSpalten && zusatzFelder}
         </FormGrid>
-        <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>
-          Fällt eine Vorstandssitzung in den Zeitraum, wird das Thema dort vorgeschlagen – bei einer neuen Sitzung mit Tagesordnungsvorschlag gleich eingeplant.
-        </Text>
+        {!vierSpalten && zeitraumHinweis}
         </div>
         </div>
         {/* Aufgaben: am Rechner in der zweiten Spalte, sonst darunter */}
         <aside className="portal-vs__thema-seite">
-          <FormGrid columns={1}>
-            {t ? (
-              <FieldBox label={`Aufgaben${t.schritte.length ? ` – ${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt` : ''}`} wide>
-                <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis}
-                               vorschlag={t.ressort?.handelt_adrnr ? { adrnr: t.ressort.handelt_adrnr, hinweis: `Ressort ${t.ressort.name}${t.ressort.vertretung_aktiv ? ' (als Vertretung)' : ''}` } : null} onGeaendert={() => { onGeaendert(); laden(); }} />
-              </FieldBox>
-            ) : (
-              <FieldBox label="Aufgaben" wide><Text className="portal-muted">Aufgaben mit Verantwortlichen und Terminen lassen sich nach dem Parken hinzufügen.</Text></FieldBox>
-            )}
-          </FormGrid>
+          {/* Aufgaben im selben Rahmen wie die Anlagen; bei vielen Aufgaben zugeklappt (Rückmeldung Torsten 14.12.2026) */}
+          {t ? (
+            <Section title="Aufgaben" count={t.schritte.length ? `${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt` : 0}
+                     einklappbar anfangsOffen={t.schritte.length <= AUFGABEN_OFFEN_BIS} className="portal-vs__thema-aufgaben"
+                     status={t.schritte_stand.ueberfaellig > 0 ? <ObjectStatus state="Negative">{t.schritte_stand.ueberfaellig} überfällig</ObjectStatus> : undefined}>
+              <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis}
+                             vorschlag={t.ressort?.handelt_adrnr ? { adrnr: t.ressort.handelt_adrnr, hinweis: `Ressort ${t.ressort.name}${t.ressort.vertretung_aktiv ? ' (als Vertretung)' : ''}` } : null} onGeaendert={() => { onGeaendert(); laden(); }} />
+            </Section>
+          ) : (
+            <Section title="Aufgaben" className="portal-vs__thema-aufgaben"><Text className="portal-muted">Aufgaben mit Verantwortlichen und Terminen lassen sich nach dem Parken hinzufügen.</Text></Section>
+          )}
         </aside>
         {dreiSpalten && <aside className="portal-vs__thema-seite portal-vs__thema-anlagenspalte"><FormGrid columns={1}>{anlagenFeld}</FormGrid></aside>}
         </div>

@@ -15,6 +15,8 @@ interface Props {
   plain?: boolean;
   /** Titelzeile klappt den Inhalt auf und zu; beim Öffnen der Seite immer geschlossen */
   einklappbar?: boolean;
+  /** mit `einklappbar`: zu Beginn offen statt geschlossen (z. B. nur wenige Einträge) */
+  anfangsOffen?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -24,9 +26,9 @@ interface Props {
  * optionaler Anzahl, Status und Aktionen. Ersetzt die Kombination
  * Panel + Toolbar + Title in den Modulseiten. Mit `einklappbar` ist der Inhalt zunächst zu und öffnet sich über die Titelzeile.
  */
-export function Section({ title, count, status, actions, flush, plain, einklappbar, className, children }: Props) {
+export function Section({ title, count, status, actions, flush, plain, einklappbar, anfangsOffen, className, children }: Props) {
   const hatKopf = title || status || actions;
-  const [offen, setOffen] = useState(false);
+  const [offen, setOffen] = useState(!!anfangsOffen);
   const id = useId();
   const zu = !!einklappbar && !offen;
   const titel = <>{title}{count !== undefined && <span className="portal-section__count"> ({count})</span>}</>;
