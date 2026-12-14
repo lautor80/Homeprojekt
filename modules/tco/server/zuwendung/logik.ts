@@ -30,6 +30,13 @@ export const BESCHEID = {
 export type BescheidArt = keyof typeof BESCHEID;
 /** Tage, die eine Rückbuchung (z. B. Rücklastschrift) nach der Spende liegen darf, um ihr zugerechnet zu werden */
 export const RUECK_TAGE = 70;
+/**
+ * Ausschluss einer Buchung von der Bestätigung: RUECKLAST (nicht zugeflossen), KEINE_SPENDE (Beitrag, Entgelt, Umbuchung),
+ * ERLEDIGT (bereits erfolgt bzw. irrelevant, z. B. außerhalb des Portals bestätigt oder Zuschuss ohne Bestätigungsbedarf)
+ */
+export const AUSSCHLUSS = ['RUECKLAST', 'KEINE_SPENDE', 'ERLEDIGT'] as const;
+export type Ausschluss = typeof AUSSCHLUSS[number];
+const AUSSCHLUSS_TEXT: Record<Ausschluss, string> = { RUECKLAST: 'Rücklastschrift – nicht zugeflossen', KEINE_SPENDE: 'Keine Spende', ERLEDIGT: 'Erledigt / irrelevant' };
 
 const liste = (s: string | null | undefined) => (s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 const artNorm = (a: unknown) => String(a ?? '').trim().replace(/^0+(?=\d)/, '');
@@ -255,9 +262,9 @@ export async function vorschlag(db: Db, v: Pick<Verein, 'name' | 'strasse' | 'pl
     const q: Quelle = {
       ...basis, betrag: runden(z.haben), herkunft: ausSoll ? 'SOLL' : 'FI', artname: ausSoll ? String(z.artname).trim() || 'Spende' : 'Spende',
       spender, spender_von: spenderVon, verzicht: !!z.verzicht, zbnr: z.zbnr ?? null, sperre: null,
-      ausschluss: z.ausschluss === 'RUECKLAST' || z.ausschluss === 'KEINE_SPENDE' ? z.ausschluss : null, grund: z.grund ?? null, vorschlag: null,
+      ausschluss: AUSSCHLUSS.includes(z.ausschluss) ? z.ausschluss : null, grund: z.grund ?? null, vorschlag: null,
     };
-    if (q.ausschluss) q.sperre = `${q.ausschluss === 'RUECKLAST' ? 'Rücklastschrift – nicht zugeflossen' : 'Keine Spende'}${q.grund ? `: ${q.grund}` : ''}`;
+    if (q.ausschluss) q.sperre = `${AUSSCHLUSS_TEXT[q.ausschluss as Ausschluss]}${q.grund ? `: ${q.grund}` : ''}`;
     else if (!z.geld) q.sperre = `Gegenkonto ${z.gkonto || '–'} ist kein Geldkonto – kein Zufluss (Umbuchung).`;
     else if (q.datum > stichtag) q.sperre = `Das Buchungsdatum ${dat(q.datum)} liegt in der Zukunft.`;
     spenden.push(q);
@@ -326,8 +333,8 @@ async function quellePruefen(tx: Db, k: { internenr: string; konto: string; posn
 
 export interface MerkmalEingabe {
   key: string; spender?: string | null; verzicht?: boolean;
-  /** RUECKLAST | KEINE_SPENDE schließt die Buchung aus, null nimmt den Ausschluss zurück */
-  ausschluss?: 'RUECKLAST' | 'KEINE_SPENDE' | null; grund?: string | null;
+  /** schließt die Buchung aus (siehe AUSSCHLUSS), null nimmt den Ausschluss zurück */
+  ausschluss?: Ausschluss | null; grund?: string | null;
 }
 
 /** Spender, Verzicht bzw. Ausschluss einer Spende von Hand festlegen (nicht für bereits bestätigte Spenden) */
