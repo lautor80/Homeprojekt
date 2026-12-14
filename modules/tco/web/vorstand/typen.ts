@@ -173,7 +173,7 @@ export interface Ressort {
   /** Abwesenheit der zuständigen Person: in dieser Zeit handelt die Vertretung */
   abwesend_von: string | null; abwesend_bis: string | null; vertretung_aktiv: boolean; handelt_adrnr: string | null; handelt: string | null;
 }
-export interface RessortDaten { ressorts: Ressort[]; grenzen: { ressort: number | null; umlauf: number | null }; pflege: boolean; vorstand: { adrnr: string; name: string; rolle: string | null }[] }
+export interface RessortDaten { ressorts: Ressort[]; grenzen: { ressort: number | null; umlauf: number | null }; pflege: boolean; /** Ressorts, in denen ich zuständig bin oder vertrete */ mein?: number[]; vorstand: { adrnr: string; name: string; rolle: string | null }[] }
 export interface ThemenDaten { themen: Thema[]; vorstand: string[]; ich: string; pflege: boolean; freigabe: boolean }
 export const PRIO_STATE: Record<number, 'Negative' | 'Critical' | 'None'> = { 1: 'Negative', 2: 'Critical', 3: 'None' };
 export const THEMA_STATE: Record<ThemaStand, 'None' | 'Information' | 'Positive' | 'Indication05' | 'Indication07'> = {

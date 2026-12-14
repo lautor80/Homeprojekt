@@ -57,6 +57,8 @@ Kleine Entscheidungen zwischen den Sitzungen beschließt der Vorstand online. Ei
 
 Im Reiter **Zuständigkeiten** pflegt der Vorstand je Ressort die zuständige Person, die Vertretung und bis zu welchem Betrag das Ressort allein entscheidet. Das Portal schlägt daraus Verantwortliche vor und setzt die Namen im Vereinshandbuch ein. Es sperrt nichts, maßgeblich bleiben Satzung und Geschäftsordnung.
 
+Bist du für ein Ressort zuständig oder vertrittst du es, öffnet der Reiter mit **Mein Ressort**: offene Themen, offene Aufgaben, Projekte und Checklisten deines Ressorts auf einen Blick. Ein Klick auf eine Zeile führt dich dorthin. Über **Alle Ressorts** siehst du die Liste, mit **Ansehen** den Überblick eines anderen Ressorts.
+
 Trägst du am Thema einen Betrag ein, zeigt das Portal, wer darüber entscheidet. Gehört das Thema zu einem Projekt, nimmt das Portal ohne eigenen Betrag die geplanten Kosten des Projekts. Du musst die Zahl also nicht abtippen. Ein eigener Betrag am Thema geht vor.
 
 ## Gut zu wissen

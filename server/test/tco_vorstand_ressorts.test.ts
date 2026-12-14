@@ -15,6 +15,7 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
+const { meineRessorts } = await import('../../modules/tco/server/vorstand/ressort-sicht.js');
 const { heute } = await import('../src/datum.js');
 const { addTage } = await import('../../modules/tco/server/format.js');
 
@@ -133,6 +134,30 @@ test('Thema mit Ressort und Betrag: zuständige Person, Vertretung und Hinweis, 
   ok(await admin('POST', `${V}/themen`, { titel: 'Sommerfest', prioritaet: 3, von: H, bis: addTage(H, 30) }));
   const l = (await admin('GET', `${V}/themen`)).body.themen as { titel: string; ressort: unknown; entscheidung: unknown }[];
   assert.deepEqual(l.find((x) => x.titel === 'Sommerfest') && [l.find((x) => x.titel === 'Sommerfest')!.ressort, l.find((x) => x.titel === 'Sommerfest')!.entscheidung], [null, null]);
+});
+
+test('Sicht „Mein Ressort“: Themen, Aufgaben, Projekte und Checklisten des Ressorts; zuständig und Vertretung sehen es als ihres', async () => {
+  const [{ id: pj }] = await sql`insert into tco.hh_projekt (bezeichnung, beginn, ende, status) values ('Ballmaschine', ${H}, ${addTage(H, 90)}, 'IDEE') returning id`;
+  ok(await admin('PUT', `${V}/themen/${thema}`, { titel: 'Neue Bälle', prioritaet: 2, von: H, bis: addTage(H, 30), projekt_id: pj }));
+  ok(await admin('POST', `${V}/themen/${thema}/schritte`, { titel: 'Angebote einholen', adrnr: CORA, faellig: addTage(H, -2), benachrichtigen: false }));
+  ok(await admin('POST', `${V}/themen/${thema}/schritte`, { titel: 'Bälle bestellen', adrnr: CORA, faellig: addTage(H, 20), benachrichtigen: false }));
+  const [{ id: cl }] = await sql`insert into tco.cl_checklisten (titel, ressort_id) values ('Saisoneröffnung', ${sport}) returning id`;
+  await sql`insert into tco.cl_bezuege (checkliste_id, termin) values (${cl}, ${addTage(H, -10)}), (${cl}, ${addTage(H, 40)})`;
+  const r = await admin('GET', `${V}/ressorts/${sport}/sicht`);
+  ok(r);
+  const d = r.body;
+  assert.equal(d.ressort.name, 'Sport');
+  assert.deepEqual(d.themen.map((t: any) => t.titel), ['Neue Bälle']);
+  assert.deepEqual(d.aufgaben.map((a: any) => a.titel), ['Angebote einholen', 'Bälle bestellen'], 'nach Fälligkeit');
+  assert.deepEqual(d.projekte.map((p: any) => [p.bezeichnung, p.status_text]), [['Ballmaschine', 'Idee / Entwurf']]);
+  assert.deepEqual(d.checklisten, [{ id: cl, titel: 'Saisoneröffnung', naechster: addTage(H, 40), jaehrlich: null }]);
+  assert.deepEqual(d.zahlen, { themen: 1, aufgaben: 2, ueberfaellig: 1, projekte: 1, checklisten: 1 });
+  assert.equal((await admin('GET', `${V}/ressorts/999999/sicht`)).status, 404);
+  // „Mein Ressort“: Cora ist zuständig, Anna vertritt, Ben hat keins; der Admin hat kein Mitglied
+  const l = (await ressorts()) as unknown as { ressorts: Parameters<typeof meineRessorts>[0]; mein: number[] };
+  assert.deepEqual([meineRessorts(l.ressorts, CORA), meineRessorts(l.ressorts, ANNA).includes(sport), meineRessorts(l.ressorts, DORA), l.mein], [[sport], true, [], []]);
+  ok(await admin('PUT', `${V}/themen/${thema}`, { titel: 'Neue Bälle', prioritaet: 2, von: H, bis: addTage(H, 30), projekt_id: null }));
+  await sql`delete from tco.vs_schritte where thema_id = ${thema}`;
 });
 
 test('Abwesenheit: die Vertretung handelt – im Thema, im Hinweis und am Tagesordnungspunkt; danach wieder die zuständige Person', async () => {

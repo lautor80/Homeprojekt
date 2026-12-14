@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Link, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Text } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -15,6 +15,7 @@ import { useNavigate } from 'react-router-dom';
 import { dat, eur } from '../util';
 import { VS, type Ressort, type RessortDaten } from './typen';
 import { vorNach } from './namenSuche';
+import { RessortSicht } from './RessortSicht';
 
 /**
  * Reiter „Zuständigkeiten“ der Vorstandssitzungen (Issue 687, docs/tco/vorstand-ressorts.md): Ressorts mit zuständigem
@@ -43,6 +44,11 @@ export function RessortReiter({ onFehler }: { onFehler: (t: string) => void }) {
   const [d, laden] = useRessorts(true);
   const [dialog, setDialog] = useState<Ressort | 'neu' | null>(null);
   const [frage, setFrage] = useState<Ressort | null>(null);
+  /** Sicht eines Ressorts (Themen, Aufgaben, Projekte, Checklisten); 'alle' = Tabelle. Wer ein Ressort hat, startet in „Mein Ressort“ */
+  const [sicht, setSicht] = useState<number | 'alle' | null>(null);
+  useEffect(() => { if (d && sicht == null) setSicht(d.mein?.[0] ?? 'alle'); }, [d, sicht]);
+  const mein = d?.mein ?? [];
+  const sichtRessort = typeof sicht === 'number' ? d?.ressorts.find((r) => r.id === sicht) : null;
 
   const spalten: AnalyticalTableColumnDefinition[] = [
     { Header: 'Ressort', accessor: 'name', minWidth: 220, Cell: ({ row }: Cell) => {
@@ -81,6 +87,9 @@ export function RessortReiter({ onFehler }: { onFehler: (t: string) => void }) {
       return r.grenze == null ? '–' : <span>{eur(r.grenze)}{r.betrag_max == null && <span className="portal-muted"> (allgemein)</span>}</span>;
     } },
     { Header: 'Offene Themen', accessor: 'themen_offen', width: 120 },
+    { Header: 'Überblick', id: 'sicht', width: 130, disableSortBy: true, Cell: ({ row }: Cell) => (
+      <Button design="Transparent" icon="inspection" tooltip="Themen, Aufgaben, Projekte und Checklisten dieses Ressorts" onClick={() => setSicht((row.original as Ressort).id)}>Ansehen</Button>
+    ) },
   ];
 
   return (
@@ -93,7 +102,15 @@ export function RessortReiter({ onFehler }: { onFehler: (t: string) => void }) {
         </Text>
         {d?.pflege && <Button design="Emphasized" icon="add" onClick={() => setDialog('neu')}>Ressort</Button>}
       </div>
-      {!d ? <BusyIndicator active /> : (
+      {d && (mein.length > 0 || typeof sicht === 'number') && (
+        <SegmentedButton accessibleName="Ansicht" style={{ marginBottom: '0.75rem' }}
+                         onSelectionChange={(e) => { const k = (e.detail.selectedItems[0] as HTMLElement).dataset.k!; setSicht(k === 'alle' ? 'alle' : Number(k)); }}>
+          {mein.map((id) => <SegmentedButtonItem key={id} data-k={id} selected={sicht === id}>{mein.length === 1 ? 'Mein Ressort' : `Mein Ressort: ${d.ressorts.find((r) => r.id === id)?.name ?? ''}`}</SegmentedButtonItem>)}
+          {sichtRessort && !mein.includes(sichtRessort.id) && <SegmentedButtonItem data-k={sichtRessort.id} selected>Ressort {sichtRessort.name}</SegmentedButtonItem>}
+          <SegmentedButtonItem data-k="alle" selected={sicht === 'alle'}>Alle Ressorts</SegmentedButtonItem>
+        </SegmentedButton>
+      )}
+      {!d ? <BusyIndicator active /> : typeof sicht === 'number' ? <RessortSicht id={sicht} /> : (
         <ResponsiveTable columns={spalten} data={d.ressorts} noDataText="Noch keine Ressorts." rowHeight={56} visibleRows={Math.min(Math.max(d.ressorts.length, 3), 20)} />
       )}
       {dialog && d && (
