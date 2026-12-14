@@ -292,6 +292,16 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
   gap: 0.25rem;
   flex-wrap: wrap;
 }
+/* einklappbarer Abschnitt: Titelzeile als Schalter, geschlossen ohne Trennlinie */
+.portal-section__klapp {
+  display: inline-flex; align-items: center; gap: 0.375rem; margin: 0; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; color: inherit; text-align: left;
+}
+.portal-section__klapp ui5-icon { width: 0.875rem; height: 0.875rem; color: var(--sapContent_IconColor); }
+.portal-section__klapp:focus-visible { outline: var(--sapContent_FocusWidth, 2px) solid var(--sapContent_FocusColor); outline-offset: 2px; border-radius: 0.25rem; }
+.portal-section--zu > .portal-section__head { border-bottom: 0; }
+/* Abschnitt in einem Abschnitt (z. B. Anlagen und Aufgaben eines Tagesordnungspunkts): gleiche Karte, Rahmen statt Schatten */
+.portal-section .portal-section { box-shadow: none; border: 1px solid var(--sapGroup_TitleBorderColor, var(--sapList_BorderColor)); margin-bottom: 0.5rem; }
 .portal-section__body { padding: 1rem; }
 .portal-section__body--flush { padding: 0; }           /* Tabellen ohne Innenabstand */
 .portal-section--plain { box-shadow: none; background: transparent; }
