@@ -51,7 +51,8 @@ export function RessortReiter({ onFehler }: { onFehler: (t: string) => void }) {
   const sichtRessort = typeof sicht === 'number' ? d?.ressorts.find((r) => r.id === sicht) : null;
 
   const spalten: AnalyticalTableColumnDefinition[] = [
-    { Header: 'Ressort', accessor: 'name', minWidth: 220, Cell: ({ row }: Cell) => {
+    // Spalten mit Mindestbreite teilen sich den freien Platz – sonst bekam „Ressort“ allein die ganze Restbreite
+    { Header: 'Ressort', accessor: 'name', minWidth: 240, Cell: ({ row }: Cell) => {
       const r = row.original as Ressort;
       return (
         <span className="portal-vs__zelle2">
@@ -63,8 +64,10 @@ export function RessortReiter({ onFehler }: { onFehler: (t: string) => void }) {
         </span>
       );
     } },
-    { Header: 'Zuständig', accessor: 'zustaendig', width: 220, Cell: ({ row }: Cell) => {
+    { Header: 'Zuständig', accessor: 'zustaendig', minWidth: 200, Cell: ({ row }: Cell) => {
       const r = row.original as Ressort;
+      // ohne Zuständigen nur der Hinweis („noch niemand zuständig“), nicht zusätzlich ein Strich darüber
+      if (!r.zustaendig && r.hinweis) return <ObjectStatus state="Critical">{r.hinweis}</ObjectStatus>;
       return (
         <span className="portal-vs__zelle2">
           <span>{r.zustaendig ?? '–'}</span>
@@ -72,7 +75,7 @@ export function RessortReiter({ onFehler }: { onFehler: (t: string) => void }) {
         </span>
       );
     } },
-    { Header: 'Vertretung', accessor: 'vertretung', width: 210, Cell: ({ row }: Cell) => {
+    { Header: 'Vertretung', accessor: 'vertretung', minWidth: 200, Cell: ({ row }: Cell) => {
       const r = row.original as Ressort;
       return (
         <span className="portal-vs__zelle2">
@@ -82,7 +85,7 @@ export function RessortReiter({ onFehler }: { onFehler: (t: string) => void }) {
         </span>
       );
     } },
-    { Header: 'Entscheidet allein bis', accessor: 'grenze', width: 190, Cell: ({ row }: Cell) => {
+    { Header: 'Entscheidet allein bis', accessor: 'grenze', minWidth: 180, Cell: ({ row }: Cell) => {
       const r = row.original as Ressort;
       return r.grenze == null ? '–' : <span>{eur(r.grenze)}{r.betrag_max == null && <span className="portal-muted"> (allgemein)</span>}</span>;
     } },

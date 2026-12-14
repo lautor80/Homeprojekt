@@ -305,8 +305,9 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
 .portal-section__body { padding: 1rem; }
 .portal-section__body--flush { padding: 0; }           /* Tabellen ohne Innenabstand */
 .portal-section--plain { box-shadow: none; background: transparent; }
-.portal-section--plain .portal-section__head { padding-left: 0; padding-right: 0; }
-.portal-section--plain .portal-section__body { padding: 0.75rem 0 0; }
+/* nur die eigene Titelzeile und der eigene Inhalt – Karten darin (z. B. „Mein Ressort“ im Reiter Zuständigkeiten) behalten ihren Innenabstand */
+.portal-section--plain > .portal-section__head { padding-left: 0; padding-right: 0; }
+.portal-section--plain > .portal-section__body { padding: 0.75rem 0 0; }
 
 /* ---------------------------------------------------------------------------
    Attribute (Beschriftung über Wert) – wie Formular-Anzeige im Fiori Object Page
