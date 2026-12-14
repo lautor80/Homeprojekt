@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 30
 apps: /tco/meine-gutscheine
 fuer: Mitglieder, Hallennutzer
-stand: 2026-12-13
+stand: 2026-12-14
 ---
 Hier löst du Gutscheine und Zehnerkarten ein, siehst dein Guthaben und kaufst neue Gutscheine zum Verschenken.
 
@@ -31,10 +31,11 @@ Das Guthaben gehört jetzt dir. Ein Code lässt sich nur einmal einlösen.
 
 ## So kaufst du einen Gutschein
 
-1. Tippe auf **Gutschein kaufen**.
-2. Wähle Gutschein mit Betrag oder Zehnerkarte.
-3. Tippe auf **Bestellen und überweisen**.
-4. Überweise den Betrag mit dem angezeigten Verwendungszweck oder scanne den GiroCode mit deiner Banking-App.
+1. Öffne den Abschnitt **Gutschein kaufen**.
+2. Wähle Gutschein mit **Betrag** oder Zehnerkarte.
+3. Trag bei Bedarf **Für (steht auf dem Gutschein)**, **Von** und eine **Widmung (optional)** ein. Ist er für dich selbst, kreuze **Für mich – gleich als mein Guthaben einlösen** an.
+4. Tippe auf **Bestellen und überweisen** (der Knopf nennt den Preis). Hat der Verein die Online-Zahlung eingeschaltet, gibt es zusätzlich Knöpfe für SumUp bzw. PayPal – dann gilt der Gutschein sofort.
+5. Der Dialog **Überweisung** zeigt **Empfänger**, **IBAN**, **BIC**, **Betrag** und **Verwendungszweck** sowie einen **GiroCode** – mit der Banking-App scannen, alle Angaben sind vorausgefüllt. **Fertig** schließt ihn.
 
 ```ablauf
 Mitglied: Gutschein bestellen
@@ -44,6 +45,13 @@ Mitglied: Code und PDF erhalten
 ```
 
 Erst wenn das Geld da ist, gilt der Gutschein. Dann findest du Code und PDF zum Verschenken unter **Gekauft**.
+
+## Die Listen
+
+| Abschnitt | Spalten |
+| --- | --- |
+| **Mein Guthaben** | **Gutschein** (Nummer und Art), **Wert**, **Verbraucht**, **Rest**, **Gültig bis**, **Stand** |
+| **Gekauft** | deine Bestellungen mit **Code**, **Wert**, **Stand** (wartet auf Zahlung, gültig …) und **PDF** zum Ausdrucken oder Verschicken; die Überweisungsangaben findest du hier jederzeit wieder |
 
 ## Gut zu wissen
 
