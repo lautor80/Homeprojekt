@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 4 | 0 | 0 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 5 | 0 | 0 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 14.12.2026 · KW 51 · 4 Änderungen
+14.12.2026 – 14.12.2026 · KW 51 · 5 Änderungen
 
-Schwerpunkte: TC Oberthal 4
+Schwerpunkte: TC Oberthal 5
 
 ### TC Oberthal
 
@@ -30,6 +30,7 @@ Schwerpunkte: TC Oberthal 4
 - 14.12.2026 [#733](https://github.com/lautor80/Homeprojekt/pull/733) Kontrolle Winterhallenrunde: Zuordnung über Erlöskonto 8009 und Namen
 - 14.12.2026 [#736](https://github.com/lautor80/Homeprojekt/pull/736) Vorstand: eine Art Aufgabe in der Sitzung, eine Aufgabenliste mit Herkunft und Ressort
 - 14.12.2026 [#737](https://github.com/lautor80/Homeprojekt/pull/737) Vorstand: Beschluss wirkt auf das Projekt, Betrag aus dem Projekt, Sicht „Mein Ressort“
+- 14.12.2026 [#738](https://github.com/lautor80/Homeprojekt/pull/738) Checkliste im Projekt, Weg-Leiste, Schadensmeldung an den Vorstand geben
 
 ## Version 0.6
 
