@@ -1,0 +1,64 @@
+---
+titel: Vorstandssitzungen
+teil: 4
+reihenfolge: 10
+apps: /tco/vorstand
+fuer: Vorstand
+stand: 2026-12-13
+---
+Hier plant und protokolliert der Vorstand seine Sitzungen: Tagesordnung, Anwesenheit, Protokoll, Beschlüsse und Aufgaben. Zwischen den Sitzungen beschließt er online im Umlauf. Auch die Zuständigkeiten der Ressorts stehen hier.
+
+Du findest die App im Menü unter **Vorstand → Vorstandssitzungen**.
+
+## Die Reiter
+
+| Reiter | Inhalt |
+| --- | --- |
+| Sitzungen | Alle Sitzungen mit Suche über Tagesordnung, Text und Beschlüsse. |
+| Beschlüsse | Das Beschlussregister über alle Sitzungen und Umläufe. |
+| Aufgaben | Offene und erledigte Aufgaben, gruppiert nach Thema: aus Protokollen, aus dem Parkplatz und aus Checklisten. |
+| Themenparkplatz | Themen, die noch auf eine Sitzung warten. |
+| Umlaufbeschlüsse | Online-Abstimmungen zwischen den Sitzungen. |
+| Zuständigkeiten | Ressorts mit zuständiger Person, Vertretung und Betragsgrenze. |
+
+## Eine Sitzung von Anfang bis Ende
+
+1. Tippe auf **Neue Sitzung**. Die Sitzung bekommt einen Termin im Vereinskalender, die Vorstandsmitglieder werden eingeladen.
+2. Plane die Tagesordnung: Tagesordnungspunkte anlegen oder Themen **Aus dem Parkplatz** übernehmen. Jeder Punkt kann eine geplante Dauer haben.
+3. Am Sitzungstag tippst du auf **Sitzung beginnen**. Wer da ist, meldet sich mit dem QR-Code am eigenen Handy an oder du setzt die Anwesenheit von Hand.
+4. Schreib je Punkt den Protokolltext, Beschlüsse und Aufgaben mit Verantwortlichem und Termin.
+5. Tippe auf **Sitzung beenden**. Das Protokoll ist jetzt ein Entwurf.
+6. Jedes Vorstandsmitglied **signiert** das Protokoll: Zustimmung, Enthaltung oder Ablehnung, mit Kommentar.
+7. Der Protokollführer tippt auf **Freigeben**. Das Protokoll wird als PDF in Paperless abgelegt.
+
+```ablauf
+Vorstand: Sitzung planen
+Vorstand: Sitzung durchführen
+Vorstand: Protokoll signieren
+Protokollführer: Protokoll freigeben
+Helfer: Aufgaben erledigen
+```
+
+## Umlaufbeschluss
+
+Kleine Entscheidungen zwischen den Sitzungen beschließt der Vorstand online. Ein geparktes Thema startest du mit **Online abstimmen** oder im Reiter **Umlaufbeschlüsse** mit **Umlaufbeschluss starten**. Jedes Vorstandsmitglied stimmt ab. Ohne andere Regel in Satzung oder Geschäftsordnung gilt: Nur wenn **alle** zustimmen, ist der Beschluss gefasst. Das Ergebnis kommt automatisch als Punkt ins nächste Protokoll.
+
+## Zuständigkeiten
+
+Im Reiter **Zuständigkeiten** pflegt der Vorstand je Ressort die zuständige Person, die Vertretung und bis zu welchem Betrag das Ressort allein entscheidet. Das Portal schlägt daraus Verantwortliche vor und setzt die Namen im Vereinshandbuch ein. Es sperrt nichts, maßgeblich bleiben Satzung und Geschäftsordnung.
+
+## Gut zu wissen
+
+- Beschlussfähig ist die Sitzung, wenn mehr als die Hälfte des Vorstands anwesend ist. Das zeigt die App an.
+- Eine Signatur lässt sich nicht ändern oder löschen. Eine neue Meinung kommt als weitere Zeile dazu, es gilt die letzte.
+- Punkte, die nicht fertig wurden, kannst du **vertagen** oder **wieder parken**.
+- Zu jedem Punkt kannst du eine Folie für die Präsentation in der Sitzung anlegen, siehe [Präsentationen](kapitel:tco-praesentationen).
+- Für die Generalversammlung gibt es eine eigene Art der Sitzung mit Stimmliste.
+
+## Wenn etwas nicht klappt
+
+| Problem | Lösung |
+| --- | --- |
+| Ich kann nicht signieren. | Signieren darf nur, wer in der Teilnehmerliste steht und einem Mitglied zugeordnet ist. |
+| Ein Vorstandsmitglied fehlt in der Teilnehmerliste. | Teilnehmer sind die Mitglieder der Gruppe „Vorstand“. Ergänze die Person in den Mitgliedergruppen. |
+| Das Protokoll ist schon freigegeben, enthält aber einen Fehler. | Mit **Freigabe zurücknehmen** und einer Begründung wird es wieder ein Entwurf. |

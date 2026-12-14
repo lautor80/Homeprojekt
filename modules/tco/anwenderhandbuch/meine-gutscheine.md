@@ -1,0 +1,58 @@
+---
+titel: Meine Gutscheine
+teil: 2
+reihenfolge: 30
+apps: /tco/meine-gutscheine
+fuer: Mitglieder, Hallennutzer
+stand: 2026-12-13
+---
+Hier löst du Gutscheine und Zehnerkarten ein, siehst dein Guthaben und kaufst neue Gutscheine zum Verschenken.
+
+Du findest die App im Menü unter **Mein Bereich → Meine Gutscheine**.
+
+## Zwei Arten
+
+| Art | Gilt für |
+| --- | --- |
+| Gutschein (Nummer G-…) | Einen Betrag in Euro für alles auf der Hallenrechnung, auch Bälle oder Pfand. |
+| Zehnerkarte (Nummer Z-…) | 10 Hallenstunden, egal zu welchem Tarif. Abos zählen nicht. |
+
+Beide gelten bis zum Ende des dritten Jahres nach dem Kauf.
+
+## So löst du einen Gutschein ein
+
+1. Öffne **Meine Gutscheine**.
+2. Gib den Einlösecode vom Gutschein ein (drei Gruppen mit je vier Zeichen) oder scanne den QR-Code mit dem Handy.
+3. Tippe auf **Einlösen**.
+
+Das Guthaben gehört jetzt dir. Ein Code lässt sich nur einmal einlösen.
+
+## So kaufst du einen Gutschein
+
+1. Tippe auf **Gutschein kaufen**.
+2. Wähle Gutschein mit Betrag oder Zehnerkarte.
+3. Tippe auf **Bestellen und überweisen**.
+4. Überweise den Betrag mit dem angezeigten Verwendungszweck oder scanne den GiroCode mit deiner Banking-App.
+
+```ablauf
+Mitglied: Gutschein bestellen
+Mitglied: Betrag überweisen
+Kassenwart: Zahlung zuordnen
+Mitglied: Code und PDF erhalten
+```
+
+Erst wenn das Geld da ist, gilt der Gutschein. Dann findest du Code und PDF zum Verschenken unter **Gekauft**.
+
+## Gut zu wissen
+
+- Das Guthaben wird automatisch auf deiner nächsten Hallenrechnung verrechnet. Du musst nichts tun.
+- Was zuerst verfällt, wird zuerst verbraucht.
+- Je Gutschein siehst du Wert, Verbrauch und Rest.
+
+## Wenn etwas nicht klappt
+
+| Problem | Lösung |
+| --- | --- |
+| „Code unbekannt“ | Prüfe die Zeichen. Verwechselbare Zeichen wie 0 und O kommen im Code nicht vor. |
+| Der Gutschein ist abgelaufen. | Sprich den Hallenwart an. |
+| Ich habe überwiesen, sehe aber keinen Code. | Der Kassenwart muss die Zahlung erst zuordnen. Das dauert ein paar Tage. |

@@ -5,7 +5,7 @@ import type { ServerModule } from '../../../server/src/module.js';
 import { funktionAktiv } from '../../../server/src/funktionsschalter.js';
 import { APP_ROOT } from '../../../server/src/config.js';
 import { can, change, requireAuth } from '../../../server/src/auth.js';
-import { asset, DB, vereinLesen, type Db, type Verein } from './verein.js';
+import { asset, DB, logoWeiss, vereinLesen, type Db, type Verein } from './verein.js';
 import { suche } from './suche.js';
 import { ausfuehren, pruefen, TABELLEN } from './importer.js';
 import { entpacken, istZip } from '../../../server/src/lib/zip.js';
@@ -638,6 +638,11 @@ const tco: ServerModule = {
     { type: 'COCKPIT', text: 'Cockpit (Aufbau)', permission: P_COCKPIT.display },
   ],
   migrationsDir: path.join(APP_ROOT, 'modules', 'tco', 'server', 'migrations'),
+  // Anwenderhandbuch: Kapitel als Textdateien (modules/tco/anwenderhandbuch), Ausdruck im Vereinslayout (Orange, weißes Logo)
+  anwenderhandbuch: {
+    verzeichnis: path.join(APP_ROOT, 'modules', 'tco', 'anwenderhandbuch'),
+    marke: async () => { const v = await vereinLesen(); return { name: v.name, farbe: 'E2701F', logo: logoWeiss(v) }; },
+  },
   routes,
 };
 

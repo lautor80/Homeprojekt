@@ -3,6 +3,7 @@ import { api } from './api';
 import { heute } from './datum';
 import { nachgeladen } from './nachladen';
 import { ersterBesuchHinweis, hatInhalt, istDokument, neuigkeitenBilden, ungelesen, videoSichtbar, videosZurSeite, type AppEintrag, type HilfeDaten, type HilfeVideo, type Neuigkeit } from './hilfe';
+import { kapitelZurSeite, sichtbaresHandbuch, type HandbuchInhalt, type KapitelKopf } from './handbuch';
 import type { Version, VersionenDaten } from './versionen';
 
 /**
@@ -23,6 +24,10 @@ export interface Hilfe {
   versionen: Version[];
   daten: HilfeDaten | null;
   videosZurSeite: (seite: string) => HilfeVideo[];
+  /** Anwenderhandbuch: die Kapitel, die der Benutzer sehen darf (handbuch.ts); null, solange nicht geladen oder ohne Kapitel */
+  handbuch: HandbuchInhalt | null;
+  /** Kapitel des Handbuchs zur App dieser Seite (Knopf „Hilfe“) */
+  kapitelZurSeite: (seite: string) => KapitelKopf | null;
   /** Hinweis beim ersten Öffnen der App dieser Seite (null = keiner) */
   hinweis: (seite: string) => { app: string; videos: HilfeVideo[] } | null;
   appText: (pfad: string) => string;
@@ -39,6 +44,11 @@ async function gelesenMelden(schluessel: string[]) {
   try { await api.post('/api/hilfe/neuigkeiten/gelesen', { schluessel }); } catch { /* s. o. */ }
 }
 
+/** Hintergrund: ohne Inhaltsverzeichnis fehlen nur Handbuch und Kapitel am Knopf „Hilfe“ – keine Meldung */
+async function buchLaden(): Promise<HandbuchInhalt | null> {
+  try { return await api.get<HandbuchInhalt>('/api/hilfe/handbuch'); } catch { return null; }
+}
+
 const HilfeContext = createContext<Hilfe | null>(null);
 /** null außerhalb der angemeldeten Oberfläche (öffentliche Seiten) */
 export const useHilfe = () => useContext(HilfeContext);
@@ -47,11 +57,14 @@ export const useHilfe = () => useContext(HilfeContext);
 export function HilfeProvider({ apps, children }: { apps: AppEintrag[]; children: ReactNode }) {
   const [daten, setDaten] = useState<HilfeDaten | null>(null);
   const [versionen, setVersionen] = useState<Version[]>([]);
+  const [buch, setBuch] = useState<HandbuchInhalt | null>(null);
   const neuLaden = useCallback(async () => {
     try { setDaten(await api.get<HilfeDaten>('/api/hilfe')); } catch { /* ohne Hilfe bleibt das Portal bedienbar – Knopf und Glocke fehlen dann */ }
   }, []);
   useEffect(() => {
     void neuLaden();
+    // Inhaltsverzeichnis des Anwenderhandbuchs (ohne Texte)
+    void buchLaden().then(setBuch);
     // Versionsliste erst nach dem Start holen (eigene Datei, nur für „Was ist neu“)
     const t = window.setTimeout(() => {
       void versionenLaden().then(setVersionen);
@@ -65,8 +78,11 @@ export function HilfeProvider({ apps, children }: { apps: AppEintrag[]; children
     const videos = sichtbar.filter((v) => !istDokument(v));
     const dokumente = sichtbar.filter(istDokument);
     const neuigkeiten = daten ? neuigkeitenBilden(versionen, daten.neuigkeiten, pfade, false, daten.persoenlich) : [];
+    const handbuch = buch ? sichtbaresHandbuch(buch, pfade) : null;
     return {
       apps, videos, dokumente, neuigkeiten, versionen, daten,
+      handbuch: handbuch?.kapitel.length ? handbuch : null,
+      kapitelZurSeite: (seite) => (handbuch ? kapitelZurSeite(handbuch.kapitel, pfade, seite) : null),
       neu: daten ? ungelesen(neuigkeiten, daten.gelesen, heute()) : [],
       videosZurSeite: (seite) => videosZurSeite(videos, pfade, seite),
       hinweis: (seite) => (daten ? ersterBesuchHinweis(videos, pfade, seite, daten.gelesen) : null),
@@ -79,6 +95,6 @@ export function HilfeProvider({ apps, children }: { apps: AppEintrag[]; children
       },
       neuLaden,
     };
-  }, [apps, daten, versionen, neuLaden]);
+  }, [apps, daten, versionen, buch, neuLaden]);
   return <HilfeContext.Provider value={wert}>{children}</HilfeContext.Provider>;
 }

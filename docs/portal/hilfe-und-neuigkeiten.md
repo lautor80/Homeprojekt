@@ -3,6 +3,8 @@
 Seit 08.12.2026. Zwei Bausteine der Portalbasis, die jede App ohne eigenen Code nutzt. Ansehen darf beides jeder Angemeldete,
 gepflegt wird mit dem Recht `core.hilfe:edit` unter **Administration → Einstellungen → Hilfe und Neuigkeiten**.
 
+**Anwenderhandbuch** (seit 13.12.2026): Kapitel je App, am Knopf „Hilfe“ und als PDF – siehe [anwenderhandbuch.md](anwenderhandbuch.md).
+
 ## Erklärvideos
 
 - **App „Hilfe und Videos“** (`/hilfe`, im Menü über der Administration und im Benutzermenü): alle Videos, die man sehen darf,
