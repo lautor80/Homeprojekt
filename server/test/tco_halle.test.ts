@@ -785,8 +785,8 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
   // 28.11. (Auswärtsspiel, noch nicht abgerechnet): offen
   assert.equal(st('2026-11-28', 'Dieter Vier').stand, 'OFFEN');
   // Preis ohne Rechnung: Hallenpreis des Spieltags (Produkt 400 aus den Einstellungen) nach Einsätzen verteilt – nur für nicht abgerechnete Einsätze
-  assert.equal(r.body.summe.richt, 0, 'ohne Preis am Produkt kein Preis ohne Rechnung');
   await sql`delete from tco.produkte where prod_key = '400'`;
+  assert.equal((await call('GET', `${H}/winterkontrolle`)).body.summe.richt, 0, 'ohne Produkt kein Preis ohne Rechnung');
   await sql`insert into tco.produkte (prod_key, valid_from, valid_to, text, preis) values ('400', '2026-01-01', '2026-11-25', 'Spieltag Winterhallenrunde', 50), ('400', '2026-11-26', '9999-12-31', 'Spieltag Winterhallenrunde', 80)`;
   r = await call('GET', `${H}/winterkontrolle`);
   assert.equal(r.body.richtProdukt, '400 Spieltag Winterhallenrunde');
