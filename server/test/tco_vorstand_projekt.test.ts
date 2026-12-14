@@ -286,3 +286,15 @@ test('Checkliste im Projekt: Punkte werden Vorgänge, die Checkliste zeigt die V
   const [{ id: alt }] = await sql`select id from tco.hh_projekt where bezeichnung = 'Alt'`;
   assert.equal((await call('POST', `${P}/${alt}/checkliste`, { checkliste_id: cl })).status, 400);
 });
+
+test('Weg-Leiste im Thema und im Projekt (aus den Daten)', async () => {
+  const [{ id: pb }] = await sql`select id from tco.hh_projekt where bezeichnung = 'Ballwand'`;
+  const [{ id: th }] = await sql`select id from tco.vs_themen where projekt_id = ${pb} and not nur_projekt`;
+  const t = (await call('GET', `${V}/themen/${th}`)).body;
+  assert.deepEqual(t.weg.map((s: any) => s.art), ['THEMA', 'SITZUNG', 'BESCHLUSS', 'PROJEKT', 'AUFGABEN', 'ABSCHLUSS']);
+  assert.match(t.weg[2].text, /^B 2091\/\d{3} · angenommen$/);
+  assert.equal(t.weg[3].stand, 'FERTIG', 'Projekt ist genehmigt');
+  const p = (await call('GET', `${P}/${pb}`)).body;
+  assert.deepEqual(p.weg.map((s: any) => s.art), t.weg.map((s: any) => s.art));
+  assert.deepEqual(p.weg[0].ziel, { art: 'thema', id: th });
+});

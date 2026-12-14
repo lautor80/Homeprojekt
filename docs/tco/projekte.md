@@ -32,4 +32,6 @@ Termine und Ressourcen sichern sich mit jeder Änderung (`PUT /projekte/:id/plan
 
 **Checkliste im Projekt (14.12.2026):** Im Reiter *Termine* übernimmt *Aufgaben aus Checkliste übernehmen* die Punkte einer Checkliste als Vorgänge; die Checkliste zeigt unter *Wird verwendet in* das Projekt mit Fortschritt – siehe [checklisten.md](checklisten.md).
 
+**Weg-Leiste (14.12.2026):** Über den Reitern zeigt das Projekt seinen Weg Thema → Sitzung/Umlauf → Beschluss → Projekt → Aufgaben → Abschluss – dieselbe Leiste wie im Thema, siehe [vorstandssitzungen.md](vorstandssitzungen.md).
+
 **Förderung (Reiter *Förderung*):** Zuschüsse je Förderstelle mit Stand, Bescheid und Frist für den Verwendungsnachweis; Antrag und Verwendungsnachweis entstehen als Word-Datei mit allen Daten, die das Portal kennt. Siehe [foerderung.md](foerderung.md).

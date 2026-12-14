@@ -34,6 +34,7 @@ Kassenwart: Kosten verfolgen
 
 ## Gut zu wissen
 
+- Die **Weg-Leiste** oben im Projekt zeigt, wo es steht: Thema im Vorstand, Sitzung oder Umlauf, Beschluss, Projekt, Aufgaben, Abschluss. Ein Klick auf eine Station führt dorthin.
 - Hat der Vorstand zu einem beantragten Projekt beschlossen (in der Sitzung oder im Umlauf), zeigt das Projekt oben einen gelben Hinweis. Mit **Projekt entscheiden** genehmigst du es, lehnst es ab oder stellst es zurück. Der Beschluss steht dann als Grund im Verlauf der Genehmigung. Das Portal ändert den Status nie von selbst.
 - In der Übersicht des Projekts stehen unter **Im Vorstand** alle Themen, Sitzungen und Beschlüsse zum Projekt.
 - Wiederkehrende Abläufe musst du nicht neu tippen: Im Reiter **Termine** holt **Aufgaben aus Checkliste übernehmen** die Punkte einer Checkliste als Vorgänge ins Projekt, mit Terminen gerechnet vom Zieldatum.

@@ -1,5 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import { beschluesseJeProjekt, type ProjektBeschluss, type ProjektEntscheidung } from '../vorstand/projekt-beschluss.js';
+import { wegZumProjekt } from '../vorstand/weg.js';
+import type { WegStation } from '../vorstand/weg-regeln.js';
 import { runden } from '../format.js';
 import type { Db } from '../verein.js';
 import { projektLesen, type Projekt } from '../haushalt/projekte.js';
@@ -144,6 +146,8 @@ export interface ProjektSicht {
   projekt: Projekt; planung: Planung; vorstand: VorstandThema[];
   /** Beschlüsse zu den Themen des Projekts (Sitzung und Umlauf) und – falls das Projekt noch beantragt ist – die ausstehende Entscheidung */
   beschluesse: ProjektBeschluss[]; entscheidung: ProjektEntscheidung | null;
+  /** Weg-Leiste: Thema → Sitzung/Umlauf → Beschluss → Projekt → Aufgaben → Abschluss */
+  weg: WegStation[];
 }
 export async function projektSicht(db: Db, id: number): Promise<ProjektSicht> {
   const projekt = await projektLesen(db, id);
@@ -152,6 +156,7 @@ export async function projektSicht(db: Db, id: number): Promise<ProjektSicht> {
   return {
     projekt, planung: await planungLesen(db, projekt), vorstand: await vorstandThemen(db, id), beschluesse,
     entscheidung: neu ? { projekt_id: id, beschluss: neu, vorschlag: neu.ergebnis === 'ABGELEHNT' ? 'ABGELEHNT' : 'GENEHMIGT' } : null,
+    weg: await wegZumProjekt(db, id),
   };
 }
 

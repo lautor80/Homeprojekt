@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ProjektFeld, projektText } from './ProjektFeld';
 import { ProjektEntscheidHinweis } from './ProjektEntscheid';
+import { WegLeiste } from './WegLeiste';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem,
@@ -297,6 +298,10 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             <span className="portal-muted">eingereicht {dat(tagIsoLokal(new Date(t.erstellt_am)))}{t.erstellt_von ? ` von ${t.erstellt_von}` : ''}</span>
           </div>
         )}
+        {t && !t.nur_checkliste && (
+          <WegLeiste stationen={t.weg}
+                     onZiel={(z) => { if (z.art === 'thema') return; onClose(); navigate(z.art === 'sitzung' ? `/tco/vorstand/${z.id}` : `/tco/projekte?id=${z.id}`); }} />
+        )}
         {t?.projekt && <ProjektEntscheidHinweis e={t.projekt_entscheidung} projekt={projektText(t.projekt)} onFertig={() => { onGeaendert(); laden(); }} style={{ marginBottom: '0.5rem' }} />}
         {t?.umlauf && (
           <MessageStrip design={t.umlauf.status === 'OFFEN' ? 'Information' : t.umlauf.status === 'ANGENOMMEN' ? 'Positive' : 'Critical'} hideCloseButton style={{ marginBottom: '0.5rem' }}>
@@ -376,6 +381,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
             <Input value={f.betrag} readonly={!rw} placeholder={ausProjekt != null ? `leer = aus dem Projekt: ${eur(ausProjekt)}` : 'leer = kein Betrag'} accessibleName="Voraussichtlicher Betrag in Euro" valueState={Number.isNaN(betrag) ? 'Negative' : 'None'}
                    onInput={(e) => setF({ ...f, betrag: e.target.value })} />
             {betrag == null && ausProjekt != null && <Text className="portal-muted portal-small">Aus dem Projekt: {eur(ausProjekt)} (geplante Kosten). Ein eigener Betrag hier geht vor.</Text>}
+            {betrag != null && !Number.isNaN(betrag) && ausProjekt != null && betrag !== ausProjekt && <Text className="portal-muted portal-small">Eigener Betrag. Das Projekt plant {eur(ausProjekt)}.</Text>}
           </FieldBox>
           {entscheidung && (
             <FieldBox label="Wer entscheidet" wide>
