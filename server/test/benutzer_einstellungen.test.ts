@@ -46,7 +46,7 @@ test('Begrüßung: „Laub, Torsten“ ergibt den Vornamen Torsten', async () =>
 
 test('Vorgaben, solange nichts gespeichert ist', async () => {
   const r = await admin('GET', '/api/auth/me');
-  assert.deepEqual(r.body.einstellungen, { navigation: 'auto', 'arbeitsvorrat.gesehen': null });
+  assert.deepEqual(r.body.einstellungen, { navigation: 'auto', 'arbeitsvorrat.gesehen': null, favoriten: [] });
 });
 
 test('gespeichert auf dem einen Gerät, gültig auf dem anderen', async () => {
@@ -66,6 +66,20 @@ test('unbekannte Schlüssel und ungültige Werte werden abgelehnt', async () => 
   assert.equal((await admin('PUT', '/api/auth/einstellungen/arbeitsvorrat.gesehen', { wert: 'A' })).status, 400);
   assert.equal((await admin('PUT', '/api/auth/einstellungen/__proto__', { wert: {} })).status, 400);
   assert.equal((await admin('GET', '/api/auth/me')).body.einstellungen.navigation, 'leiste', 'unverändert');
+});
+
+test('Favoriten: angepinnte Apps je Benutzer; häufig genutzte aus den eigenen Aufrufen der letzten 30 Tage', async () => {
+  assert.equal((await admin('PUT', '/api/auth/einstellungen/favoriten', { wert: ['/admin/users', '/beispiel/kontakte'] })).status, 200);
+  assert.deepEqual((await handy('GET', '/api/auth/me')).body.einstellungen.favoriten, ['/admin/users', '/beispiel/kontakte']);
+  assert.equal((await admin('PUT', '/api/auth/einstellungen/favoriten', { wert: ['https://boese.example'] })).status, 400);
+  const [u] = await sql`select id from core.users where username = 'admin'`;
+  await sql`insert into core.nutzung (user_id, art, pfad, zeit) values
+              (${u.id}, 'APP', '/admin/users', now() - interval '1 day'), (${u.id}, 'APP', '/admin/users', now() - interval '2 days'),
+              (${u.id}, 'APP', '/admin/roles', now() - interval '3 days'), (${u.id}, 'APP', '/admin/audit', now() - interval '40 days'),
+              (${u.id}, 'LOGIN', null, now())`;
+  const r = await admin('GET', '/api/nutzung/haeufig');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, [{ pfad: '/admin/users', anzahl: 2 }, { pfad: '/admin/roles', anzahl: 1 }]);
 });
 
 test('ohne Anmeldung kein Zugriff', async () => {

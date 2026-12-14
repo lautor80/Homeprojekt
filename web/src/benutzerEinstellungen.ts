@@ -10,8 +10,10 @@ export type Navigation = 'auto' | 'kacheln' | 'leiste';
 export interface Einstellungen {
   navigation: Navigation;
   'arbeitsvorrat.gesehen': string[] | null;
+  /** angepinnte Apps (Pfade), siehe favoriten.ts */
+  favoriten: string[];
 }
-const VORGABE: Einstellungen = { navigation: 'auto', 'arbeitsvorrat.gesehen': null };
+const VORGABE: Einstellungen = { navigation: 'auto', 'arbeitsvorrat.gesehen': null, favoriten: [] };
 const EREIGNIS = 'portal-benutzer-einstellung';
 
 let stand: Einstellungen = { ...VORGABE };

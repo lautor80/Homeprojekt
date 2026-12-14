@@ -184,6 +184,22 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
   outline-offset: -0.375rem;
 }
 
+/* Kachel mit Stern (Favorit): der Stern ist ein eigener Knopf über der Kachel */
+.portal-tile-rahmen { position: relative; display: flex; min-width: 0; }
+.portal-tile-rahmen > .portal-tile { flex: 1; min-width: 0; }
+.portal-tile-rahmen .portal-tile__title { padding-right: 1.25rem; }
+.portal-tile__stern {
+  position: absolute; top: 0.375rem; right: 0.375rem; display: flex; align-items: center; justify-content: center;
+  width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  color: var(--sapContent_NonInteractiveIconColor); opacity: 0.55; transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+.portal-tile__stern ui5-icon { width: 1rem; height: 1rem; color: inherit; }
+.portal-tile-rahmen:hover .portal-tile__stern, .portal-tile__stern:focus-visible { opacity: 1; }
+.portal-tile__stern:hover { background: var(--sapList_Hover_Background); }
+.portal-tile__stern:focus-visible { outline: 0.125rem solid var(--sapContent_FocusColor); outline-offset: -0.125rem; }
+.portal-tile__stern--an { opacity: 1; color: var(--sapCriticalElementColor, #e76500); }
+.portal-tile__zusatz { margin-top: 0.25rem; font-size: var(--sapFontSmallSize, 0.75rem); color: var(--sapContent_LabelColor); }
+
 .portal-tile__title {
   font-size: var(--sapFontLargeSize, 1rem);
   font-weight: 700;

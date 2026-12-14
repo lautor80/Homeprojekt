@@ -6,7 +6,10 @@ import type { HomeTile, TileKpi } from '../platform';
  * Kachel der Startseite im Stil des Fiori Launchpad (Horizon):
  * Titel und Untertitel oben, Symbol unten links, optionale Kennzahl unten rechts.
  */
-export function Tile({ tile, onOpen }: { tile: HomeTile; onOpen: () => void }) {
+export interface TileStern { an: boolean; onUmschalten: () => void }
+
+/** `stern`: Stern oben rechts zum Anpinnen als Favorit (eigener Knopf neben der Kachel, nicht in ihr) */
+export function Tile({ tile, onOpen, stern, zusatz }: { tile: HomeTile; onOpen: () => void; stern?: TileStern; zusatz?: string }) {
   const [kpi, setKpi] = useState<TileKpi | null | undefined>(tile.kpi ? undefined : null);
 
   useEffect(() => {
@@ -16,11 +19,12 @@ export function Tile({ tile, onOpen }: { tile: HomeTile; onOpen: () => void }) {
     return () => { aktiv = false; };
   }, [tile]);
 
-  return (
+  const kachel = (
     <button type="button" className="portal-tile" onClick={onOpen} aria-label={tile.text}>
       <div>
         <div className="portal-tile__title">{tile.text}</div>
         {tile.subtitle && <div className="portal-tile__subtitle">{tile.subtitle}</div>}
+        {zusatz && <div className="portal-tile__zusatz">{zusatz}</div>}
       </div>
       <div className="portal-tile__foot">
         <Icon name={tile.icon} className="portal-tile__icon" />
@@ -33,5 +37,15 @@ export function Tile({ tile, onOpen }: { tile: HomeTile; onOpen: () => void }) {
         )}
       </div>
     </button>
+  );
+  if (!stern) return kachel;
+  return (
+    <div className="portal-tile-rahmen">
+      {kachel}
+      <button type="button" className={`portal-tile__stern${stern.an ? ' portal-tile__stern--an' : ''}`} aria-pressed={stern.an} onClick={stern.onUmschalten}
+              title={stern.an ? 'Aus den Favoriten lösen' : 'Als Favorit anpinnen'} aria-label={`${tile.text}: ${stern.an ? 'aus den Favoriten lösen' : 'als Favorit anpinnen'}`}>
+        <Icon name={stern.an ? 'favorite' : 'unfavorite'} />
+      </button>
+    </div>
   );
 }

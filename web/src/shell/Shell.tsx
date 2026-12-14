@@ -32,6 +32,7 @@ import { HilfeZurSeite } from '../components/HilfeVideos';
 import { PortalSuche } from '../components/PortalSuche';
 import { BREITE, istKlein, useKlein, DIALOG_BREITE } from '../geraet';
 import { einstellungSetzen, useEinstellung, type Navigation } from '../benutzerEinstellungen';
+import { useFavoriten } from '../favoriten';
 import { SaisonKopf } from './Saison';
 import { ZweiFaktorDialog } from './ZweiFaktorDialog';
 
@@ -141,6 +142,8 @@ export function Shell() {
 
   // Navigation: Start, Fachmodule, Administration – gefiltert nach Berechtigung (gleiche Quelle wie die Startseite)
   const nav = useMemo(() => navAufbauen(modules, can, an), [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Favoriten (angepinnt und häufig genutzt) als eigene Gruppe direkt unter „Start“
+  const { favoriten } = useFavoriten(nav);
   // Funktionsschalter (#232, F1): Seiten abgeschalteter Apps gibt es nicht – auch nicht über die Adresszeile
   const ausPfade = useMemo(() => abgeschaltetePfade(modules, an), [me]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -177,8 +180,9 @@ export function Shell() {
   // Stufe-2-Gruppen sind eingeklappt; nur die Gruppe mit der geöffneten Seite klappt automatisch auf.
   // Der Benutzer kann jede Gruppe selbst auf- und zuklappen (der Zustand bleibt bis zum Seitenwechsel in eine andere Gruppe).
   const enthaeltAktiv = (e: NavEntry): boolean => !!e.children?.some((c) => isSelected(c.path) || enthaeltAktiv(c));
-  const item = (e: NavEntry, einruecken = false) => (
-    <SideNavigationItem key={e.path ?? e.text} text={e.text} icon={e.icon} {...tag(e)} selected={!e.children && isSelected(e.path)}
+  // `favorit`: Eintrag der Gruppe „Favoriten“ – ohne Auswahlmarke, die trägt der Eintrag an seinem Platz im Menü
+  const item = (e: NavEntry, einruecken = false, favorit = false) => (
+    <SideNavigationItem key={e.path ?? e.text} text={e.text} icon={e.icon} {...tag(e)} selected={!favorit && !e.children && isSelected(e.path)}
                         style={einruecken ? eingerueckt : undefined}
                         expanded={e.children ? enthaeltAktiv(e) : undefined} unselectable={!!e.children}
                         onClick={() => !e.children && oeffne(e)}>
@@ -237,7 +241,13 @@ export function Shell() {
         sideContent={!leisteSichtbar ? undefined : (
           <div className={`portal-side${seiteEingeklappt ? ' portal-side--eingeklappt' : ''}`}>
           <SideNavigation collapsed={seiteEingeklappt} className="portal-side__nav">
-            {nav.map((e) =>
+            {nav.slice(0, 1).map((e) => item(e))}
+            {favoriten.length > 0 && (
+              <SideNavigationGroup text="Favoriten" expanded>
+                {favoriten.map((f) => item({ ...f.eintrag, children: undefined, trenner: false }, false, true))}
+              </SideNavigationGroup>
+            )}
+            {nav.slice(1).map((e) =>
               e.children ? (
                 <SideNavigationGroup key={e.text} text={e.text} expanded>
                   {e.children.map((c) => item(c, !!e.einruecken))}
