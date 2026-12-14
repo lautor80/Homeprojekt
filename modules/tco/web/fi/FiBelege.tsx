@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { feld } from '@core/components/Varianten';
 import {
-  Button, DateRangePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Option, SegmentedButton,
+  Button, DateRangePicker, FlexBox, Label, Link, MessageStrip, ObjectStatus, Option, Popover, SegmentedButton,
   SegmentedButtonItem, Select, Text, Title,
 } from '@ui5/webcomponents-react';
-import { aktionenVorn, PortalTabelle } from '@core/components/ResponsiveTable';
+import { aktionenVorn, KARTEN_BIS, PortalTabelle } from '@core/components/ResponsiveTable';
+import { useKlein } from '@core/geraet';
+import type { MenuEntry } from '@core/components/MenuButton';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
@@ -27,6 +29,52 @@ import { AblageFlaeche, useAblageZiel } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
 import { F, ZEITRAEUME, betragFarbe, rechnungsKonto, zeitraum, type FiInit, type Liste, type Zeile } from './typen';
 import { zeitraumAusWert } from './zeitraumwert';
+
+/** Beschreibung: höchstens so viele Zeichen sichtbar (Spaltenbreite danach), voller Text im Tooltip (Benutzer, 14.12.2026) */
+const TEXT_ZEICHEN = 60;
+/** Breite eines Aktionssymbols am Rechner (Button + Abstand) */
+const SYMBOL_PX = 36;
+
+/**
+ * Rechnungen einer Buchung: je Rechnung eine eigene Zeile (Benutzer, 14.12.2026). In die Tabellenzeile passen zwei –
+ * bei mehr steht dort die erste und „+N weitere“, das alle untereinander in einem Popover zeigt.
+ */
+function RechnungsListe({ rechnungen, onRechnung }: { rechnungen: string[]; onRechnung: (rg: string) => void }) {
+  const id = `fi-rg-${useId().replace(/:/g, '')}`;
+  const [offen, setOffen] = useState(false);
+  const zeile = (rg: string) => (
+    <div key={rg} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      <Link onClick={() => { setOffen(false); onRechnung(rg); }}>{rg}</Link>
+    </div>
+  );
+  if (rechnungen.length <= 2) return <div style={{ lineHeight: 1.3 }}>{rechnungen.map(zeile)}</div>;
+  return (
+    <div style={{ lineHeight: 1.3 }}>
+      {zeile(rechnungen[0])}
+      <Link id={id} tooltip={rechnungen.join('\n')} onClick={() => setOffen(true)}>+{rechnungen.length - 1} weitere</Link>
+      {offen && (
+        <Popover open opener={id} placement="Bottom" headerText={`${rechnungen.length} Rechnungen`} onClose={() => setOffen(false)}>
+          <div style={{ lineHeight: 1.8, padding: '0 0.25rem' }}>{rechnungen.map(zeile)}</div>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Zeilenaktionen am Rechner direkt als Symbole mit Tooltip statt hinter „…“ (Benutzer, 14.12.2026). Ausgeblendete Aktionen
+ * behalten ihren Platz, damit die Symbole von Zeile zu Zeile untereinander stehen.
+ */
+function AktionsSymbole({ items }: { items: MenuEntry[] }) {
+  return (
+    <FlexBox alignItems="Center" style={{ gap: '0.125rem' }}>
+      {items.map((it) => (it.hidden
+        ? <span key={it.text} style={{ width: SYMBOL_PX - 2, flex: 'none' }} />
+        : <Button key={it.text} design="Transparent" icon={it.icon} tooltip={it.text} accessibleName={it.text} disabled={it.disabled}
+                  onClick={(e) => { e.stopPropagation(); it.onClick(); }} />))}
+    </FlexBox>
+  );
+}
 
 /** Filter bleiben beim Seitenwechsel erhalten; Start: aktueller Monat, Konto 1200 */
 const merk = { zr: 'monat', von: zeitraum('monat')![0], bis: zeitraum('monat')![1], konto: '1200', tab: 'alle' as 'alle' | 'ohne' | 'mit', sicht: 'liste' as 'liste' | 'tkonten' };
@@ -53,6 +101,10 @@ export function FiBelege() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const { warnungen, schliessen } = useWarnungen();
+  /** Rechner: Zeilenaktionen als Symbole; Handy/Tablet hochkant: weiter das Menü „…“ */
+  const symbole = !useKlein(KARTEN_BIS);
+  /** Spalte „Notiz“ ist unter 1350 px Tabellenbreite ausgeblendet – dann gehört „Notizen“ zu den Symbolen */
+  const notizSymbol = useKlein(1450);
 
   // Absprung aus verknüpften Objekten (z. B. Schadensmeldung): /tco/fi?buchung=<interne Nummer> öffnet die Belege der Buchung
   const [belege, setBelege] = useState<string | null>(() => new URLSearchParams(window.location.search).get('buchung'));
@@ -125,18 +177,19 @@ export function FiBelege() {
 
   const columns: AnalyticalTableColumnDefinition[] = useMemo(() => [
     {
-      Header: 'Datum', accessor: 'datum', id: 'datum', width: 150, disableGroupBy: false,
+      Header: 'Datum', accessor: 'datum', id: 'datum', width: 140, disableGroupBy: false,
       Cell: ({ value, row }: Cell) => (row.isGrouped
         ? <Text style={{ fontWeight: 'bold' }}>{dat(value)} ({row.subRows.length})</Text>
         : dat(value)),
     },
     {
-      Header: 'Beschreibung', accessor: 'text', minWidth: 220,
+      // feste Breite für rund TEXT_ZEICHEN Zeichen; den übrigen Platz bekommt die Notiz
+      Header: 'Beschreibung', accessor: 'text', width: Math.round(TEXT_ZEICHEN * 7.2) + 16, minWidth: 220,
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         return (
-          <div style={{ lineHeight: 1.3, padding: '0.25rem 0' }}>
-            <Text>{z.text}</Text>
+          <div style={{ lineHeight: 1.3, padding: '0.25rem 0', overflow: 'hidden' }} title={z.text}>
+            <Text maxLines={1}>{z.text}</Text>
             {(z.split || z.storniert || z.stornoZu) && <br />}
             {z.split && <Label>{z.split}</Label>}
             {z.gegen > 1 && z.internenr && <><br /><Link onClick={() => setTkNr(z.internenr)}>{z.gegen} Gegenkontierungen · T-Konten</Link></>}
@@ -191,18 +244,14 @@ export function FiBelege() {
       },
     },
     {
-      Header: 'Rechnung', accessor: 'rgnr_txt', width: 210, responsiveMinWidth: 1250,
+      Header: 'Rechnung', accessor: 'rgnr_txt', width: 170, responsiveMinWidth: 1250,
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (z.rgnr_txt) return <Link onClick={() => setZahlRg(z.rgnr_txt)}>{z.rgnr_txt}</Link>;
         // Aufteilung auf mehrere Rechnungen: Die Geldkonto-Zeile trägt selbst keine – alle Rechnungen der Buchung zeigen.
         // Eine weitere lässt sich nur zuordnen, solange eine Erlöszeile der Buchung noch keine hat.
         if (z.rechnungen?.length && !z.rechnungFrei) {
-          return (
-            <span title={z.rechnungen.join(', ')} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {z.rechnungen.map((rg, i) => <span key={rg}>{i > 0 && ', '}<Link onClick={() => setZahlRg(rg)}>{rg}</Link></span>)}
-            </span>
-          );
+          return <RechnungsListe rechnungen={z.rechnungen} onRechnung={setZahlRg} />;
         }
         if (!z.rechnungMoeglich || !z.internenr || z.storniert || z.stornoZu || !buchen || z.betrag === 0) return '';
         if ((rechnungsKonto(z.konto) ? z.betrag > 0 : z.betrag < 0)) return ''; // nur Zahlungseingänge
@@ -217,7 +266,8 @@ export function FiBelege() {
       },
     },
     {
-      Header: 'Notiz', accessor: 'notizen', width: 190, responsiveMinWidth: 1350,
+      // ohne feste Breite: nimmt den Platz, der neben der (jetzt schmaleren) Beschreibung frei bleibt
+      Header: 'Notiz', accessor: 'notizen', minWidth: 160, responsiveMinWidth: 1350,
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (!z.internenr) return '';
@@ -230,27 +280,26 @@ export function FiBelege() {
       },
     },
     {
-      Header: '', id: 'aktion', width: 60, disableSortBy: true,
+      // Rechner: die Aktionen, die nicht schon als Knopf in der Zeile stehen (Belege zuordnen/anzeigen: Spalte „Belege“)
+      Header: '', id: 'aktion', width: symbole ? (notizSymbol ? 5 : 4) * SYMBOL_PX + 12 : 60, disableSortBy: true,
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
         if (!z.internenr) return '';
-        return (
-          <MenuButton icon="overflow" design="Transparent" items={[
-            { text: 'Beleg zuordnen', icon: 'add-document', hidden: !buchen, onClick: () => setZuordnen(ziele(z)) },
-            { text: 'Belege anzeigen', icon: 'attachment', onClick: () => setBelege(z.internenr) },
-            { text: 'T-Konten der Buchung', icon: 'table-view', hidden: z.gegen < 2, onClick: () => setTkNr(z.internenr) },
-            { text: 'Beleg einer früheren Zahlung übernehmen', icon: 'history', hidden: !buchen || !z.gkonto, onClick: () => setGkZ(z) },
-            { text: 'Notizen', icon: 'notes', onClick: () => setNotizZ(z) },
-            { text: z.projekt ? 'Projekt ändern' : 'Mit Projekt verknüpfen', icon: 'chain-link', hidden: !buchen || !!z.stornoZu, onClick: () => setProjektZ(z) },
-            {
-              text: gesperrt(z.datum) ? 'Stornieren (Periode abgeschlossen)' : 'Stornieren', icon: 'undo', hidden: !storno,
-              disabled: !!z.storniert || !!z.stornoZu || gesperrt(z.datum), onClick: () => setStornoZ(z),
-            },
-          ]} />
-        );
+        const zuordnenE: MenuEntry = { text: 'Beleg zuordnen', icon: 'add-document', hidden: !buchen, onClick: () => setZuordnen(ziele(z)) };
+        const anzeigenE: MenuEntry = { text: 'Belege anzeigen', icon: 'attachment', onClick: () => setBelege(z.internenr) };
+        const tkontenE: MenuEntry = { text: 'T-Konten der Buchung', icon: 'table-view', hidden: z.gegen < 2, onClick: () => setTkNr(z.internenr) };
+        const frueherE: MenuEntry = { text: 'Beleg einer früheren Zahlung übernehmen', icon: 'history', hidden: !buchen || !z.gkonto, onClick: () => setGkZ(z) };
+        const notizE: MenuEntry = { text: 'Notizen', icon: 'notes', onClick: () => setNotizZ(z) };
+        const projektE: MenuEntry = { text: z.projekt ? 'Projekt ändern' : 'Mit Projekt verknüpfen', icon: 'chain-link', hidden: !buchen || !!z.stornoZu, onClick: () => setProjektZ(z) };
+        const stornoE: MenuEntry = {
+          text: gesperrt(z.datum) ? 'Stornieren (Periode abgeschlossen)' : 'Stornieren', icon: 'undo', hidden: !storno,
+          disabled: !!z.storniert || !!z.stornoZu || gesperrt(z.datum), onClick: () => setStornoZ(z),
+        };
+        if (symbole) return <AktionsSymbole items={[tkontenE, frueherE, ...(notizSymbol ? [notizE] : []), projektE, stornoE]} />;
+        return <MenuButton icon="overflow" design="Transparent" items={[zuordnenE, anzeigenE, tkontenE, frueherE, notizE, projektE, stornoE]} />;
       },
     },
-  ].map((c) => (c.id === 'datum' || c.Aggregated ? c : { ...c, Aggregated: () => null })) as AnalyticalTableColumnDefinition[], [salden, liste, buchen, storno, geladen, init?.paperless, init?.abgeschlossenBis]); // eslint-disable-line react-hooks/exhaustive-deps
+  ].map((c) => (c.id === 'datum' || c.Aggregated ? c : { ...c, Aggregated: () => null })) as AnalyticalTableColumnDefinition[], [salden, liste, buchen, storno, geladen, init?.paperless, init?.abgeschlossenBis, symbole, notizSymbol]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const header = (
     <FlexBox direction="Column" style={{ gap: '0.5rem' }}>
