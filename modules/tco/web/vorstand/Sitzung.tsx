@@ -470,7 +470,10 @@ export function Sitzung() {
                 </div>
                 <div className="portal-vs__top-spalte">{t.thema_id && <ThemaSchritteImTop themaId={t.thema_id} stand={schrittStand} onGeaendert={() => undefined} />}</div>
                 <div className="portal-vs__top-spalte">{s.anlagen.some((a) => a.top_id === t.id) && (
-                  <div className="portal-vs__tanlagen"><Icon name="attachment" /> {s.anlagen.filter((a) => a.top_id === t.id).map(anlageLink)}</div>
+                  <div className="portal-vs__tanlagen" role="group" aria-label="Anlagen zum Tagesordnungspunkt">
+                    <div className="portal-vs__tanlagen-kopf"><Icon name="attachment" /> Anlagen ({s.anlagen.filter((a) => a.top_id === t.id).length})</div>
+                    {s.anlagen.filter((a) => a.top_id === t.id).map(anlageLink)}
+                  </div>
                 )}</div>
                 </div>
                 {rw && (
