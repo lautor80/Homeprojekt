@@ -784,6 +784,34 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
   assert.equal(r.body.summe.ausgelassen, 1, 'ausgelassen nur, wenn bewusst gewählt');
   // 28.11. (Auswärtsspiel, noch nicht abgerechnet): offen
   assert.equal(st('2026-11-28', 'Dieter Vier').stand, 'OFFEN');
+  // Preis ohne Rechnung: Hallenpreis des Spieltags (Produkt 400 aus den Einstellungen) nach Einsätzen verteilt – nur für nicht abgerechnete Einsätze
+  await sql`delete from tco.produkte where prod_key = '400'`;
+  assert.equal((await call('GET', `${H}/winterkontrolle`)).body.summe.richt, 0, 'ohne Produkt kein Preis ohne Rechnung');
+  await sql`insert into tco.produkte (prod_key, valid_from, valid_to, text, preis) values ('400', '2026-01-01', '2026-11-25', 'Spieltag Winterhallenrunde', 50), ('400', '2026-11-26', '9999-12-31', 'Spieltag Winterhallenrunde', 80)`;
+  r = await call('GET', `${H}/winterkontrolle`);
+  assert.equal(r.body.richtProdukt, '400 Spieltag Winterhallenrunde');
+  // 28.11. (80 €): Anton 2 Einsätze, Gast 1, Dieter 2 – alle offen
+  assert.deepEqual(['Anton Eins', 'Gast Spieler', 'Dieter Vier'].map((n) => st('2026-11-28', n).richtpreis), [32, 16, 32]);
+  // 21.11. (50 €, Preis am Spieltag): nur der ausgelassene Gast, die Abgerechneten behalten ihren Rechnungsbetrag
+  assert.equal(st('2026-11-21', 'Gast Spieler').richtpreis, 10);
+  assert.equal(st('2026-11-21', 'Anton Eins').richtpreis ?? null, null);
+  // Produkt erst nach dem Spieltag gültig: dessen erster Preis gilt
+  await sql`update tco.produkte set valid_from = '2026-11-22' where prod_key = '400' and valid_to = '2026-11-25'`;
+  assert.equal((await call('GET', `${H}/winterkontrolle`)).body.spieltage.find((t: any) => t.datum === '2026-11-21').einsaetze.find((e: any) => e.name === 'Gast Spieler').richtpreis, 10);
+  assert.equal(st('2026-11-21', 'Anton Eins').betrag, 10);
+  {
+    const { winterSicht: ws0 } = await import('../../modules/tco/server/halle/winterkontrolle-sicht.js');
+    const a0 = ws0(r.body).spieler.find((s) => s.name === 'Anton Eins')!;
+    assert.equal(a0.richt, 32, 'Summe je Spieler nur aus Einsätzen ohne Rechnung');
+    assert.equal(a0.betrag, 16, 'Preis ohne Rechnung zählt nicht zum Betrag');
+    assert.equal(a0.allesBezahlt, false, 'offene Rechnungen: kein Haken');
+    // alle Rechnungen bezahlt → Haken
+    await sql`update tco.rgkopf set status = '4' where rgnr_txt in (select distinct rgnr from (select unnest(${a0.rg}::text[]) as rgnr) x)`;
+    const r2 = await call('GET', `${H}/winterkontrolle`);
+    assert.equal(ws0(r2.body).spieler.find((s) => s.name === 'Anton Eins')!.allesBezahlt, true);
+    assert.equal(ws0(r2.body).spieler.find((s) => s.name === 'Gast Spieler')!.allesBezahlt, false, 'ohne Rechnung kein Haken');
+    await sql`update tco.rgkopf set status = '1' where rgnr_txt = any(${a0.rg})`;
+  }
   // je Spieler: Summen über alle Spieltage, Nichtmitglied gekennzeichnet
   const anton = r.body.spieler.find((s: any) => s.name === 'Anton Eins');
   assert.deepEqual(['mitglied', 'spieltage', 'abgerechnet', 'offen', 'betrag'].map((k) => anton[k]), [true, 3, 2, 1, 16]);

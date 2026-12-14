@@ -23,6 +23,7 @@ const S2 = { name: 21, nameB: 40, mitgl: 64.5, eins: 69, betrag: 96, rg: 99, an:
 const ZH = 3.5; // Zeilenabstand innerhalb einer mehrzeiligen Tabellenzeile
 const GROESSE = 7.5;
 const ROT = 'B3261E';
+const GRUEN = '2B7A3D';
 
 class Winterdruck extends Abschlussdruck {
   kopf: Sp[] = [];
@@ -75,7 +76,9 @@ class Winterdruck extends Abschlussdruck {
         { ...this.zahlZelle(S1.off, p.offen, C.orangeDk), bold: p.offen > 0 },
         { x: S1.aus, zeilen: [`${p.ausgelassen || '–'}${p.unklar ? ` + ${p.unklar} ?` : ''}`], align: 'C', color: p.unklar ? ROT : p.ausgelassen ? C.ink : C.grau },
         { x: S1.betrag, zeilen: [eur(p.betrag)], align: 'R' },
-        { x: S1.bez, zeilen: [eur(p.bezahlt)], align: 'R' },
+        // Preis ohne Rechnung: grau in Klammern unter dem Betrag
+        ...(p.richt ? [{ x: S1.betrag, zeilen: ['', `(${eur(p.richt)})`], align: 'R' as Ausr, color: C.grau }] : []),
+        { x: S1.bez, zeilen: [eur(p.bezahlt)], align: 'R', color: p.allesBezahlt ? GRUEN : C.ink, bold: p.allesBezahlt },
         { x: S1.rg, zeilen: this.wrap(rg, S1.rgB, 7), color: C.grau },
       ]);
     }
@@ -89,7 +92,8 @@ class Winterdruck extends Abschlussdruck {
     fett(S1.betrag, eur(g.betrag), 'R'); fett(S1.bez, eur(g.bezahlt), 'R');
     this.y += 0.6;
     this.karteBeenden('SPT. = Spieltage, E = Einzel, D = Doppel; abger. / offen / ausg. (ausgelassen) zählen Spieltage je Stand. '
-      + 'Betrag = abgerechnete Einsätze, bezahlt = davon auf bezahlten Rechnungen.');
+      + 'Betrag = abgerechnete Einsätze, bezahlt = davon auf bezahlten Rechnungen; grün = alle Rechnungen des Spielers bezahlt.'
+      + (g.richt ? ' Betrag in Klammern = ohne Rechnung: Preis des Spieltags laut Hallenpreis, nach Einsätzen verteilt' + ` (zusammen ${eur(g.richt)}).` : ''));
   }
 
   spieltagTeil(s: Sicht) {
@@ -118,7 +122,7 @@ class Winterdruck extends Abschlussdruck {
           { x: S2.name, zeilen: this.wrap(e.name, S2.nameB) },
           { x: S2.mitgl, zeilen: [mitglied ? 'ja' : 'nein'], align: 'C', color: mitglied ? C.ink : C.orangeDk },
           { x: S2.eins, zeilen: [einsatzText(e, true) || '–'] },
-          { x: S2.betrag, zeilen: [e.betrag !== null ? eur(e.betrag) : ''], align: 'R' },
+          { x: S2.betrag, zeilen: [e.betrag !== null ? eur(e.betrag) : e.richtpreis ? `(${eur(e.richtpreis)})` : ''], align: 'R', color: e.betrag === null ? C.grau : C.ink },
           { x: S2.rg, zeilen: [e.rgnr ?? ''] },
           { x: S2.an, zeilen: this.wrap(anText(e), S2.anB) },
           { x: S2.st, zeilen: [...this.wrap(status, S2.stB), ...grund], bold: auffaellig, color: auffaellig ? ROT : C.ink },
@@ -132,6 +136,7 @@ class Winterdruck extends Abschlussdruck {
     const kontoHinweis = s.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'KONTO'));
     const rechnungHinweis = s.spieltage.some((t) => t.ausRechnung);
     this.karteBeenden(['E = Einzel, D = Doppel.',
+      s.summe.richt && 'Betrag in Klammern = ohne Rechnung: Preis laut Hallenpreis, nach Einsätzen verteilt.',
       s.summe.unklar && '„keine Rechnung gefunden“ = Spieltag abgerechnet, für den Spieler aber keine Rechnung (auch nicht auf Konto 8009).',
       kontoHinweis && '** über Konto 8009 und den Namen zugeordnet.',
       textHinweis && '* über den Positionstext zugeordnet (Abrechnung vor dieser Auswertung).',

@@ -80,3 +80,17 @@ Datenauskunft: `sb_verrechnung` (abgerechnete Person) und `sb_verrechnung_zahler
 
 Technik: `modules/tco/server/halle/winterkontrolle.ts` (`winterKontrolle`), Route `GET /halle/winterkontrolle?saison=`,
 Oberfläche `modules/tco/web/WinterKontrolle.tsx`, Filter und Summen (gemeinsam für Anzeige, Excel und Ausdruck) `modules/tco/server/halle/winterkontrolle-sicht.ts`, Ausdruck `modules/tco/server/halle/winterkontrolle-pdf.ts`. Test in `server/test/tco_halle.test.ts` („Kontrolle Winterhallenrunde“).
+
+## Preis ohne Rechnung und grüner Haken (14.12.2026)
+
+- **Preis ohne Rechnung:** Für jeden Einsatz ohne Rechnung (offen, ausgelassen, keine Rechnung gefunden) steht in der Spalte
+  *Betrag* grau und kursiv der Preis, den der Spieler nach den Hallenpreisen zu tragen hätte: Preis des Produkts für Spieltage
+  der Winterhallenrunde (Einstellungen → Tennishalle → Abrechnung, Vorgabe 400) am Tag des Spiels, nach Einsätzen auf alle
+  Spieler des Spieltags verteilt – dieselbe Rechnung wie bei „Aus Spielbericht“. Je Spieler steht die Summe in der Spalte
+  *ohne Rechnung*; im Ausdruck in Klammern. Der Wert zählt nie zu *abgerechnet* oder *bezahlt*. So hilft die Liste auch den
+  Mannschaftsführern der Mannschaften, die nicht über den Verein abgerechnet werden. Spieltage ohne Spielbericht haben keinen
+  solchen Preis (Einsätze unbekannt); ohne Preis am Produkt bleibt die Spalte leer. Liegt ein Spieltag vor dem ersten
+  Gültigkeitsbeginn des Produkts, gilt dessen erster Preis.
+- **Grüner Haken:** Vor dem Namen steht ein grüner Haken, wenn alle Rechnungen des Spielers bezahlt sind (mindestens eine
+  Rechnung, keine unbezahlte darunter). Im Ausdruck ist dann der Betrag unter *bezahlt* grün, in Excel gibt es die Spalte
+  *alles bezahlt*.

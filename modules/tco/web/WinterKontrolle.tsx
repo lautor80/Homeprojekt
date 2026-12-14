@@ -21,6 +21,9 @@ import {
  */
 type Daten = Pick<Winterkontrolle, 'saison' | 'saisons' | 'spieltage' | 'spieler' | 'ohneBericht'>;
 
+/** Preis ohne Rechnung (kursiv, grau): was der Spieler nach den Hallenpreisen zu tragen hätte – auch für Mannschaften, die nicht über den Verein abgerechnet werden */
+const RICHT_HINWEIS = 'Ohne Rechnung: Preis des Spieltags laut Hallenpreis (Produkt für Spieltage der Winterhallenrunde), nach Einsätzen auf die Spieler verteilt. Zählt nicht zu „abgerechnet“.';
+
 export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: boolean; onClose: () => void; onAbrechnen?: () => void }) {
   const navigate = useNavigate();
   const [saison, setSaison] = useState('');
@@ -57,13 +60,13 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
   function excel() {
     if (!sicht) return;
     const z: (string | number | null)[][] = [[titel], [], ['Alle Einsätze je Spieler'],
-      ['Spieler', 'Mitglied', 'Mannschaft', 'Spieltage', 'Einzel', 'Doppel', 'abgerechnet', 'offen', 'ausgelassen', 'keine Rechnung gefunden', 'Betrag', 'bezahlt', 'Rechnungen'],
+      ['Spieler', 'Mitglied', 'Mannschaft', 'Spieltage', 'Einzel', 'Doppel', 'abgerechnet', 'offen', 'ausgelassen', 'keine Rechnung gefunden', 'Betrag', 'bezahlt', 'alles bezahlt', 'ohne Rechnung (Preis)', 'Rechnungen'],
       ...sicht.spieler.map((p) => [p.name, p.mitglied ? 'ja' : 'nein', p.mannschaften.join(', '), p.spieltage, p.einzel, p.doppel, p.abgerechnet, p.offen, p.ausgelassen, p.unklar,
-        eur(p.betrag), eur(p.bezahlt), p.rg.join(', ') + (p.zahler.length ? ` (an ${p.zahler.join(', ')})` : '')]),
+        eur(p.betrag), eur(p.bezahlt), p.allesBezahlt ? 'ja' : '', p.richt ? eur(p.richt) : '', p.rg.join(', ') + (p.zahler.length ? ` (an ${p.zahler.join(', ')})` : '')]),
       [], ['Je Spieltag'],
-      ['Datum', 'Mannschaft', 'Begegnung', 'Spieler', 'Mitglied', 'Einzel', 'Doppel', 'Betrag', 'Rechnung', 'Rechnung an', 'Status', 'Grund', 'bezahlt am', 'zugeordnet über'],
+      ['Datum', 'Mannschaft', 'Begegnung', 'Spieler', 'Mitglied', 'Einzel', 'Doppel', 'Betrag', 'ohne Rechnung (Preis)', 'Rechnung', 'Rechnung an', 'Status', 'Grund', 'bezahlt am', 'zugeordnet über'],
       ...sicht.spieltage.flatMap((t) => t.einsaetze.map((e) => [dat(t.datum), t.mannschaft, `${t.heim} – ${t.gast}`, e.name, sicht.mitglied.get(e.key) ? 'ja' : 'nein', e.einzel, e.doppel,
-        e.betrag !== null ? eur(e.betrag) : '', e.rgnr ?? '', anText(e), standText(e), e.grund ?? '', dat(e.bezahlt), e.quelle === 'LINK' ? 'gespeichert' : e.quelle === 'TEXT' ? 'Positionstext' : e.quelle === 'KONTO' ? 'Konto 8009' : e.quelle === 'RECHNUNG' ? 'Rechnungsposition (ohne Spielbericht)' : ''])),
+        e.betrag !== null ? eur(e.betrag) : '', e.betrag === null && e.richtpreis ? eur(e.richtpreis) : '', e.rgnr ?? '', anText(e), standText(e), e.grund ?? '', dat(e.bezahlt), e.quelle === 'LINK' ? 'gespeichert' : e.quelle === 'TEXT' ? 'Positionstext' : e.quelle === 'KONTO' ? 'Konto 8009' : e.quelle === 'RECHNUNG' ? 'Rechnungsposition (ohne Spielbericht)' : ''])),
     ];
     csvHerunterladen(titel, z);
   }
@@ -109,7 +112,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
         {sicht && s && d?.spieltage.length ? (<>
           <div className="portal-wk__kpis">
             {[[s.spieler, 'eingesetzte Spieler'], [s.einsaetze, 'Einsätze (Einzel und Doppel)'], [s.abgerechnet, 'abgerechnet'], [s.offen, 'offen'],
-              [s.ausgelassen, 'ausgelassen'], ...(s.unklar ? [[s.unklar, 'keine Rechnung gefunden']] : []), [eur(s.betrag), 'abgerechnet'], [eur(s.bezahlt), 'davon bezahlt']].map(([w, t]) => (
+              [s.ausgelassen, 'ausgelassen'], ...(s.unklar ? [[s.unklar, 'keine Rechnung gefunden']] : []), [eur(s.betrag), 'abgerechnet'], [eur(s.bezahlt), 'davon bezahlt'], ...(s.richt ? [[eur(s.richt), 'ohne Rechnung (Preis)']] : [])].map(([w, t]) => (
               <div key={String(t)} className="portal-wk__kpi"><b>{w}</b><span>{t}</span></div>
             ))}
           </div>
@@ -117,23 +120,24 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
           <h3 className="portal-wk__titel">1 · Alle Einsätze je Spieler</h3>
           <div className="portal-tabrahmen">
             <table className="portal-wk__tab">
-              <thead><tr><th>Spieler</th><th>Mannschaft</th><th className="c">Spieltage</th><th className="c">Einzel</th><th className="c">Doppel</th><th className="c">abgerechnet</th><th className="c">offen</th><th className="c">ausgelassen</th><th className="r">Betrag</th><th className="r">bezahlt</th><th>Rechnungen</th></tr></thead>
+              <thead><tr><th>Spieler</th><th>Mannschaft</th><th className="c">Spieltage</th><th className="c">Einzel</th><th className="c">Doppel</th><th className="c">abgerechnet</th><th className="c">offen</th><th className="c">ausgelassen</th><th className="r">Betrag</th><th className="r">bezahlt</th><th className="r" title={RICHT_HINWEIS}>ohne Rechnung</th><th>Rechnungen</th></tr></thead>
               <tbody>
                 {sicht.spieler.map((p) => (
                   <tr key={p.key}>
-                    <td>{p.name}{!p.mitglied && <span className="portal-wk__gast">kein Mitglied</span>}</td>
+                    <td>{p.allesBezahlt && <span className="portal-wk__haken" title="alle Rechnungen bezahlt" aria-label="alle Rechnungen bezahlt">✓</span>}{p.name}{!p.mitglied && <span className="portal-wk__gast">kein Mitglied</span>}</td>
                     <td>{p.mannschaften.join(', ')}</td>
                     <td className="c">{p.spieltage}</td><td className="c">{p.einzel}</td><td className="c">{p.doppel}</td>
                     <td className="c">{p.abgerechnet || '–'}</td>
                     <td className="c">{p.offen ? <span className="portal-wk__st portal-wk__st--of">{p.offen}</span> : '–'}</td>
                     <td className="c">{p.ausgelassen ? <span className="portal-wk__st portal-wk__st--au">{p.ausgelassen}</span> : '–'}{p.unklar ? <span className="portal-wk__st portal-wk__st--un" title="keine Rechnung gefunden: Spieltag abgerechnet, aber für den Spieler keine Rechnung (auch nicht auf Konto 8009)"> {p.unklar} ?</span> : null}</td>
                     <td className="r">{eur(p.betrag)}</td><td className="r">{eur(p.bezahlt)}</td>
+                    <td className="r portal-wk__richt" title={p.richt ? RICHT_HINWEIS : undefined}>{p.richt ? eur(p.richt) : '–'}</td>
                     <td className="portal-wk__rg">{p.rechnungen.map((e, i) => <span key={e.rgnr}>{i > 0 && ', '}<a className="portal-wk__link" onClick={() => rechnung(e)}>{e.rgnr}</a></span>)}
                       {p.zahler.length > 0 && ` (an ${p.zahler.join(', ')})`}</td>
                   </tr>
                 ))}
                 <tr className="portal-wk__summe"><td colSpan={2}>Gesamt · {s.spieler} Spieler</td><td className="c">{s.spieltage}</td><td className="c">{s.einzel}</td><td className="c">{s.doppel}</td>
-                  <td className="c">{s.abgerechnet}</td><td className="c">{s.offen}</td><td className="c">{s.ausgelassen}{s.unklar ? ` + ${s.unklar} ?` : ''}</td><td className="r">{eur(s.betrag)}</td><td className="r">{eur(s.bezahlt)}</td><td /></tr>
+                  <td className="c">{s.abgerechnet}</td><td className="c">{s.offen}</td><td className="c">{s.ausgelassen}{s.unklar ? ` + ${s.unklar} ?` : ''}</td><td className="r">{eur(s.betrag)}</td><td className="r">{eur(s.bezahlt)}</td><td className="r portal-wk__richt">{s.richt ? eur(s.richt) : '–'}</td><td /></tr>
               </tbody>
             </table>
           </div>
@@ -160,7 +164,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
                       <tr key={`${t.id}|${e.key}`}>
                         <td>{e.name}{!sicht.mitglied.get(e.key) && <span className="portal-wk__gast">kein Mitglied</span>}</td>
                         <td>{einsatzText(e) || '–'}</td>
-                        <td className="r">{e.betrag !== null ? eur(e.betrag) : ''}</td>
+                        <td className="r">{e.betrag !== null ? eur(e.betrag) : e.richtpreis ? <span className="portal-wk__richt" title={RICHT_HINWEIS}>{eur(e.richtpreis)}</span> : ''}</td>
                         <td>{e.rgnr && <a className="portal-wk__link" onClick={() => rechnung(e)}>{e.rgnr}</a>}</td>
                         <td>{anText(e)}</td>
                         <td><span className={`portal-wk__st portal-wk__st--${standKlasse(e)}`}>{standText(e)}</span>
