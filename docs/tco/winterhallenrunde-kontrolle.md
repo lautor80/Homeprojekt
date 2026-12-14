@@ -16,8 +16,14 @@ Gezählt werden Spieltage mit Spielbericht und – ohne Bericht – Spieltage, d
    Betrag, Rechnung, Rechnung an (mit „(Hauptzahler)“), Status der Rechnung (In Bearbeitung, Versendet, Bezahlt …) bzw. *offen* oder
    *ausgelassen* mit Grund, bezahlt am.
 
-Oben Kennzahlen (Spieler, Einsätze, abgerechnet, offen, ausgelassen, Betrag, davon bezahlt); Filter Saison, Mannschaft, *nur offene*,
+Oben Kennzahlen (Spieler, Einsätze, abgerechnet, offen, ausgelassen, Betrag, davon bezahlt); Filter Saison, Mannschaften, *nur offene*,
 *nur Nichtmitglieder* – die Filter wirken auf beide Teile, auf Ausdruck und Excel.
+
+**Mannschaften** (Torsten 14.12.2026: „auch nach 1er und 2ter Mannschaft, Mehrfachauswahl“): Die Mannschaft trägt die Nummer der eigenen
+Mannschaft in römischen Ziffern – Konkurrenz aus der Liga plus Nummer aus dem eigenen Mannschaftsnamen, z. B. „Herren 30 VL“ mit
+„SG Altenk./Oberthal 2“ → **Herren 30 II**, „TC Oberthal 1“ in der Damen-Liga → **Damen I**; ohne Nummer im Namen nur die Konkurrenz.
+Im Filter sind mehrere Mannschaften wählbar (leer = alle). Spieltage nur aus Rechnungen bekommen die Nummer aus den Mannschaften
+ihrer Spieler, wenn sie eindeutig ist. Druck: `GET /halle/winterkontrolle/pdf?mannschaften=Herren 30 I|Herren 30 II` (mit „|“ getrennt).
 
 **Drucken** zeigt den Ausdruck als PDF im TCO-Layout (DIN A4 hoch: oranges Kopfband mit Logo, Kennzahlen, Karten, Folgekopf und
 Fußzeile des Vereins) in derselben Reihenfolge und mit denselben Filtern; aus der PDF-Ansicht drucken, herunterladen oder teilen.

@@ -80,6 +80,18 @@ export function mannschaftAusText(text: string): string | null {
   return k[2] ? `${art} ${k[2]}` : art;
 }
 
+const ROEMISCH = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+/**
+ * Mannschaft mit Nummer der eigenen Mannschaft (Torsten 14.12.2026: „auch nach 1er und 2ter Mannschaft“): Konkurrenz aus der Liga
+ * plus die Nummer aus dem eigenen Mannschaftsnamen in römischen Ziffern – „Herren 30 VL“ + „SG Altenk./Oberthal 2“ → „Herren 30 II“.
+ * Ohne Nummer im Namen nur die Konkurrenz.
+ */
+export function mannschaftMitNummer(liga: string, eigeneMannschaft: string | undefined): string {
+  const konkurrenz = konkurrenzAusLiga(liga);
+  const nr = Number(/\s(\d{1,2})\s*$/.exec(eigeneMannschaft ?? '')?.[1] ?? 0);
+  return nr > 0 && nr < ROEMISCH.length ? `${konkurrenz} ${ROEMISCH[nr]}` : konkurrenz;
+}
+
 const KEINE_RECHNUNG = 'Spieltag ist abgerechnet, aber für diesen Spieler wurde keine Rechnung gefunden';
 const runden = (n: number) => Math.round(n * 100) / 100;
 
@@ -96,7 +108,9 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
   const saisons = [...new Set(winter.map((r) => r.saison as string))].sort().reverse();
   const saison = saisonWahl && saisons.includes(saisonWahl) ? saisonWahl : saisons[0] ?? null;
   // ohne Spielbericht bzw. mit leerem Bericht (keine Spieler der eigenen Seite): nur bereits gespielte Termine
-  const ohne = (r: (typeof winter)[number]) => ({ id: r.id as number, datum: r.datum as string, mannschaft: konkurrenzAusLiga(r.liga as string), heim: r.heim as string, gast: r.gast as string,
+  /** Name der eigenen Mannschaft (bei einem Vereinsderby die Heimmannschaft) */
+  const eigene = (r: (typeof winter)[number]) => (eigeneSeiten(r.heim as string, r.gast as string, verein)[0] === 'b' ? r.gast : r.heim) as string;
+  const ohne = (r: (typeof winter)[number]) => ({ id: r.id as number, datum: r.datum as string, mannschaft: mannschaftMitNummer(r.liga as string, eigene(r)), heim: r.heim as string, gast: r.gast as string,
     auswaerts: !eigeneSeiten(r.heim as string, r.gast as string, verein).includes('a') });
   const ohneBericht = winter.filter((r) => r.saison === saison && !r.bericht && r.gespielt).map(ohne);
   const rows = winter.filter((r) => r.saison === saison && r.bericht);
@@ -156,7 +170,7 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
     if (!seiten.length) continue;
     const einsaetze = einsaetzeZaehlen(r.daten as SbDaten, seiten, 'beide', await gegnerSpieler(db, r as never, seiten));
     if (!einsaetze.length) { if (r.gespielt) ohneBericht.push(ohne(r)); continue; }
-    const mannschaft = konkurrenzAusLiga(r.liga as string);
+    const mannschaft = mannschaftMitNummer(r.liga as string, eigene(r));
     const verrechnet = !!r.verrechnet_am;
     // Text bis einschließlich der Heimmannschaft genügt (der Positionstext ist auf 80 Zeichen gekürzt, ggf. mit „für <Name> – “ davor)
     const sbText = spielberichtText(r.datum as string, r.heim as string, r.gast as string).slice(0, 45);
@@ -271,11 +285,16 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
   }
   for (const g of neu.values()) {
     // Mannschaft: aus dem Text (z. B. „HE40“), sonst die häufigste Mannschaft der Spieler in Spieltagen mit Bericht, sonst ein passender Termin ohne Bericht
-    const ausText = [...new Set(g.texte.map(mannschaftAusText).filter((m): m is string => !!m))];
+    const ausText0 = [...new Set(g.texte.map(mannschaftAusText).filter((m): m is string => !!m))];
     const zaehl = new Map<string, number>();
     for (const e of g.einsaetze) for (const m of new Set(bekannt.get(nameSchluessel(e.name))?.mannschaften ?? [])) zaehl.set(m, (zaehl.get(m) ?? 0) + 1);
     const max = Math.max(0, ...zaehl.values());
     const ausSpielern = [...zaehl].filter(([, n]) => n === max && n > 0).map(([m]) => m).sort();
+    // Text nennt nur die Konkurrenz („HE40“): Nummer aus den Mannschaften der Spieler ergänzen, wenn sie eindeutig ist
+    const ausText = ausText0.map((m) => {
+      const mitNr = [...new Set([...zaehl.keys()].filter((k) => k.startsWith(`${m} `) && /^[IVX]+$/.test(k.slice(m.length + 1))))];
+      return mitNr.length === 1 ? mitNr[0] : m;
+    });
     const termin = ohneBericht.filter((o) => o.datum === g.datum);
     const t1 = termin.length === 1 ? termin[0] : undefined;
     const mannschaft = ausText.length ? ausText.join(' / ') : t1?.mannschaft ?? (ausSpielern.length ? ausSpielern.join(' / ') : 'unbekannt');

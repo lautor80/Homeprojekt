@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { BusyIndicator, Button, CheckBox, Dialog, MessageStrip, Option, Select, Text } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, CheckBox, Dialog, MessageStrip, MultiComboBox, MultiComboBoxItem, Option, Select, Text } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api, qs } from '@core/api';
 import { csvHerunterladen } from '@core/csv';
@@ -26,7 +26,8 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
   const [saison, setSaison] = useState('');
   const [d, setD] = useState<Daten | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [mannschaft, setMannschaft] = useState('');
+  /** Mehrfachauswahl (leer = alle Mannschaften), je Mannschaft mit Nummer („Herren 30 I“, „Herren 30 II“) */
+  const [mannschaften, setMannschaften] = useState<string[]>([]);
   const [nurOffen, setNurOffen] = useState(false);
   const [nurGaeste, setNurGaeste] = useState(false);
   const [pdf, setPdf] = useState<string | null>(null);
@@ -37,10 +38,10 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
     api.get<Daten>(`${H}/winterkontrolle${qs({ saison: saison || undefined })}`).then((r) => { setD(r); if (!saison && r.saison) setSaison(r.saison); }).catch((e) => setError(e.message));
   }, [open, saison]);
 
-  const sicht = useMemo(() => (d ? winterSicht(d, { mannschaft, nurOffen, nurGaeste }) : null), [d, mannschaft, nurOffen, nurGaeste]);
+  const sicht = useMemo(() => (d ? winterSicht(d, { mannschaften, nurOffen, nurGaeste }) : null), [d, mannschaften, nurOffen, nurGaeste]);
 
   if (!open) return null;
-  const mannschaften = [...new Set([...(d?.spieltage ?? []), ...(d?.ohneBericht ?? [])].map((s) => s.mannschaft))].sort();
+  const auswahl = [...new Set([...(d?.spieltage ?? []), ...(d?.ohneBericht ?? [])].map((s) => s.mannschaft))].sort((a, b) => a.localeCompare(b, 'de'));
   const titel = `Kontrolle Winterhallenrunde${d?.saison ? ` ${d.saison}` : ''}`;
   const rechnung = (e: Einsatz) => {
     if (!e.rgnr) return;
@@ -50,7 +51,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
 
   /** Ausdruck im TCO-Layout (DIN A4): PDF vom Server mit Saison und Filtern der Anzeige */
   function drucken() {
-    setPdf(`${H}/winterkontrolle/pdf${qs({ saison: d?.saison ?? (saison || undefined), mannschaft: mannschaft || undefined, nurOffen: nurOffen ? '1' : undefined, nurGaeste: nurGaeste ? '1' : undefined })}`);
+    setPdf(`${H}/winterkontrolle/pdf${qs({ saison: d?.saison ?? (saison || undefined), mannschaften: mannschaften.length ? mannschaften.join('|') : undefined, nurOffen: nurOffen ? '1' : undefined, nurGaeste: nurGaeste ? '1' : undefined })}`);
   }
 
   function excel() {
@@ -82,10 +83,10 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
           <Select accessibleName="Saison" style={{ width: '11rem' }} disabled={!d?.saisons.length} onChange={(e) => setSaison((e.detail.selectedOption as HTMLElement).dataset.k!)}>
             {(d?.saisons.length ? d.saisons : [saison || '–']).map((x) => <Option key={x} data-k={x} selected={x === (d?.saison ?? saison)}>Saison {x}</Option>)}
           </Select>
-          <Select accessibleName="Mannschaft" style={{ width: '14rem' }} onChange={(e) => setMannschaft((e.detail.selectedOption as HTMLElement).dataset.k!)}>
-            <Option data-k="" selected={!mannschaft}>alle Mannschaften</Option>
-            {mannschaften.map((m) => <Option key={m} data-k={m} selected={m === mannschaft}>{m}</Option>)}
-          </Select>
+          <MultiComboBox accessibleName="Mannschaften" style={{ width: '18rem' }} placeholder="alle Mannschaften"
+                         onSelectionChange={(e) => setMannschaften(e.detail.items.map((i) => (i as HTMLElement).dataset.key!))}>
+            {auswahl.map((m) => <MultiComboBoxItem key={m} data-key={m} text={m} selected={mannschaften.includes(m)} />)}
+          </MultiComboBox>
           <CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} />
           <CheckBox text="nur Nichtmitglieder" checked={nurGaeste} onChange={(e) => setNurGaeste(e.target.checked)} />
         </div>
@@ -177,7 +178,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
           </div>
         </>) : null}
       </div>
-      <PdfDialog url={pdf} title={`${titel} (${filterTextBilden({ mannschaft, nurOffen, nurGaeste })})`} filename={`${titel.replace(/\//g, '-')}.pdf`} onClose={() => setPdf(null)} />
+      <PdfDialog url={pdf} title={`${titel} (${filterTextBilden({ mannschaften, nurOffen, nurGaeste })})`} filename={`${titel.replace(/\//g, '-')}.pdf`} onClose={() => setPdf(null)} />
     </Dialog>,
     document.body,
   );

@@ -3,9 +3,17 @@ import type { KontrollEinsatz, KontrollSpieler, KontrollSpieltag, Winterkontroll
 /**
  * Kontrolle Winterhallenrunde – gefilterte Sicht ohne Datenbank: dieselbe Rechnung für die Anzeige (WinterKontrolle.tsx),
  * Excel und den Ausdruck im TCO-Layout (winterkontrolle-pdf.ts), damit alle drei immer dasselbe zeigen.
- * Filter: Mannschaft (leer = alle), nur offene Einsätze, nur Nichtmitglieder. Die Summen je Spieler kommen aus den sichtbaren Spieltagen.
+ * Filter: Mannschaften (Mehrfachauswahl, leer = alle; je Mannschaft mit Nummer, z. B. „Herren 30 I“), nur offene Einsätze,
+ * nur Nichtmitglieder. Die Summen je Spieler kommen aus den sichtbaren Spieltagen.
  */
-export interface SichtFilter { mannschaft?: string; nurOffen?: boolean; nurGaeste?: boolean }
+export interface SichtFilter {
+  mannschaften?: string[];
+  /** @deprecated einzelne Mannschaft (alte Links) – wie `mannschaften: [mannschaft]` */
+  mannschaft?: string;
+  nurOffen?: boolean; nurGaeste?: boolean;
+}
+/** gewählte Mannschaften (leer = alle) */
+export const mannschaftenAusFilter = (f: SichtFilter): string[] => [...new Set([...(f.mannschaften ?? []), ...(f.mannschaft ? [f.mannschaft] : [])].filter(Boolean))];
 
 export interface SichtSpieler extends KontrollSpieler {
   /** je Rechnung der erste abgerechnete Einsatz (für den Absprung in die Hallenabrechnung) */
@@ -54,15 +62,17 @@ export function spieltagStand(s: KontrollSpieltag): { text: string; k: string; s
 }
 
 export const filterText = (f: SichtFilter) =>
-  [f.mannschaft || 'alle Mannschaften ohne Jugend', f.nurOffen && 'nur offene', f.nurGaeste && 'nur Nichtmitglieder'].filter(Boolean).join(' · ');
+  [mannschaftenAusFilter(f).join(', ') || 'alle Mannschaften ohne Jugend', f.nurOffen && 'nur offene', f.nurGaeste && 'nur Nichtmitglieder'].filter(Boolean).join(' · ');
 
 export const ohneBerichtText = (o: Winterkontrolle['ohneBericht'][number]) =>
   `${datText(o.datum)} · ${o.mannschaft} · ${o.heim} – ${o.gast} (${o.auswaerts ? 'auswärts' : 'Heimspiel'})`;
 
 export function winterSicht(d: Pick<Winterkontrolle, 'spieltage' | 'spieler' | 'ohneBericht'>, f: SichtFilter = {}): Sicht {
   const mitglied = new Map(d.spieler.map((s) => [s.key, s.mitglied]));
+  const gewaehlt = new Set(mannschaftenAusFilter(f));
+  const mannschaftPasst = (m: string) => !gewaehlt.size || gewaehlt.has(m);
   const passt = (e: KontrollEinsatz) => (!f.nurOffen || e.stand === 'OFFEN') && (!f.nurGaeste || !mitglied.get(e.key));
-  const spieltage = d.spieltage.filter((s) => !f.mannschaft || s.mannschaft === f.mannschaft)
+  const spieltage = d.spieltage.filter((s) => mannschaftPasst(s.mannschaft))
     .map((s) => ({ ...s, einsaetze: s.einsaetze.filter(passt) })).filter((s) => s.einsaetze.length);
   const keys = new Set(spieltage.flatMap((s) => s.einsaetze.map((e) => e.key)));
   // Summen je Spieler aus den sichtbaren Spieltagen (Filter Mannschaft wirkt auch oben)
@@ -88,6 +98,6 @@ export function winterSicht(d: Pick<Winterkontrolle, 'spieltage' | 'spieler' | '
     ausgelassen: alle.filter((e) => e.stand === 'AUSGELASSEN').length, unklar: alle.filter((e) => e.stand === 'UNKLAR').length,
     betrag: runden(spieler.reduce((x, s) => x + s.betrag, 0)), bezahlt: runden(spieler.reduce((x, s) => x + s.bezahlt, 0)),
   };
-  const ohneBericht = d.ohneBericht.filter((o) => !f.mannschaft || o.mannschaft === f.mannschaft);
+  const ohneBericht = d.ohneBericht.filter((o) => mannschaftPasst(o.mannschaft));
   return { spieltage, spieler, summe, mitglied, ohneBericht };
 }

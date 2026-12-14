@@ -755,7 +755,7 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
   const tage = r.body.spieltage.map((t: any) => t.datum);
   assert.deepEqual(tage, ['2026-11-14', '2026-11-21', '2026-11-28'], 'Jugend und Spieltage ohne Bericht fehlen, Reihenfolge nach Datum');
   // gespielter Spieltag ohne Spielbericht (05.12., TC Oberthal 2) fehlt nicht stillschweigend
-  assert.deepEqual(r.body.ohneBericht.map((o: any) => [o.datum, o.mannschaft, o.heim, o.auswaerts]), [['2026-12-05', 'Herren', 'TC Oberthal 2', false]]);
+  assert.deepEqual(r.body.ohneBericht.map((o: any) => [o.datum, o.mannschaft, o.heim, o.auswaerts]), [['2026-12-05', 'Herren II', 'TC Oberthal 2', false]], 'Mannschaft mit Nummer der eigenen Mannschaft');
   const st = (datum: string, name: string) => r.body.spieltage.find((t: any) => t.datum === datum).einsaetze.find((e: any) => e.name === name);
   // 21.11. mit Verknüpfung
   assert.deepEqual(['stand', 'rgnr', 'betrag', 'hauptzahler', 'quelle'].map((k) => st('2026-11-21', 'Anton Eins')[k]), ['ABGERECHNET', rg, 10, false, 'LINK']);
@@ -815,8 +815,8 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
     ('2026_902', 4, '2026-11-30', '1', '093', 11.5, 'Winterhallenrunde HE40 28.11.2026', '8003')`;
   r = await call('GET', `${H}/winterkontrolle`);
   const tage2 = r.body.spieltage.map((t: any) => [t.datum, t.mannschaft, !!t.ausRechnung, t.einsaetze.length]);
-  assert.deepEqual(tage2.filter((t: any) => t[2]), [['2026-10-17', 'Herren 40', true, 1], ['2026-11-07', 'Herren 40', true, 2]],
-    'Spieltage nur aus Rechnungen: 17.10. (Mannschaft aus den Einsätzen des Spielers) und 7.11. (HE40 aus dem Text); 14.11. hat einen Spielbericht, Jugend (U15) zählt nicht');
+  assert.deepEqual(tage2.filter((t: any) => t[2]), [['2026-10-17', 'Herren 40 I', true, 1], ['2026-11-07', 'Herren 40 I', true, 2]],
+    'Spieltage nur aus Rechnungen: 17.10. (Mannschaft aus den Einsätzen des Spielers) und 7.11. (HE40 aus dem Text, Nummer aus den Spielern); 14.11. hat einen Spielbericht, Jugend (U15) zählt nicht');
   const am = (datum: string, name: string) => r.body.spieltage.find((t: any) => t.datum === datum).einsaetze.find((e: any) => e.name === name);
   assert.deepEqual(['stand', 'rgnr', 'betrag', 'quelle', 'einzel', 'doppel'].map((k) => am('2026-11-07', 'Anton Eins')[k]), ['ABGERECHNET', '2026_902', 23.75, 'RECHNUNG', 0, 0]);
   assert.deepEqual(['hauptzahler', 'an'].map((k) => am('2026-11-07', 'Dieter Vier')[k]), [true, 'Anton Eins']);
@@ -827,6 +827,17 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
   // Spieltag mit Bericht (28.11.), Position auf 8003 nennt genau dieses Datum: abgerechnet über den Text, kein zweiter Spieltag
   assert.deepEqual(['stand', 'rgnr', 'betrag', 'quelle'].map((k) => am('2026-11-28', 'Anton Eins')[k]), ['ABGERECHNET', '2026_902', 11.5, 'TEXT']);
   assert.equal(r.body.spieltage.filter((t: any) => t.datum === '2026-11-28').length, 1);
+  // Filter Mannschaften: Mehrfachauswahl, je Mannschaft mit Nummer (Torsten 14.12.2026)
+  const sichtMod = await import('../../modules/tco/server/halle/winterkontrolle-sicht.js');
+  const ws = sichtMod.winterSicht;
+  assert.ok(r.body.spieltage.every((t: any) => t.mannschaft === 'Herren 40 I'), JSON.stringify(r.body.spieltage.map((t: any) => t.mannschaft)));
+  assert.equal(ws(r.body, { mannschaften: ['Herren 40 I'] }).spieltage.length, r.body.spieltage.length);
+  assert.equal(ws(r.body, { mannschaften: ['Herren 40 II'] }).spieltage.length, 0, 'II ist eine andere Mannschaft');
+  const beide = ws(r.body, { mannschaften: ['Herren 40 I', 'Herren II'] });
+  assert.deepEqual([beide.spieltage.length, beide.ohneBericht.map((o: any) => o.mannschaft)], [r.body.spieltage.length, ['Herren II']]);
+  assert.equal(sichtMod.filterText({ mannschaften: ['Herren 40 I', 'Herren II'] }), 'Herren 40 I, Herren II');
+  const pdf2 = await call('GET', `${H}/winterkontrolle/pdf?mannschaften=${encodeURIComponent('Herren 40 I|Herren II')}`);
+  assert.equal(pdf2.status, 200);
   await sql`delete from tco.rgpos where rgnr_txt in ('2026_902', '2026_903', '2026_904')`;
   await sql`delete from tco.rgkopf where rgnr_txt in ('2026_902', '2026_903', '2026_904')`;
   r = await call('GET', `${H}/winterkontrolle`);

@@ -257,10 +257,13 @@ export async function halleRoutes(app: FastifyInstance) {
   app.get('/halle/winterkontrolle/pdf', { preHandler: requireAuth(P_HALLE.display) }, async (req, reply) => {
     const q = z.object({
       saison: z.string().max(20).optional(), mannschaft: z.string().max(80).optional(),
+      /** Mehrfachauswahl, getrennt mit „|“ */
+      mannschaften: z.string().max(800).optional(),
       nurOffen: z.string().optional(), nurGaeste: z.string().optional(),
     }).parse(req.query);
+    const mannschaften = (q.mannschaften ?? '').split('|').map((m) => m.trim()).filter(Boolean);
     const { pdf, titel } = await winterkontrollePdf(await vereinLesen(), await winterKontrolle(DB, q.saison || undefined),
-      { mannschaft: q.mannschaft || undefined, nurOffen: q.nurOffen === '1', nurGaeste: q.nurGaeste === '1' });
+      { mannschaften, mannschaft: q.mannschaft || undefined, nurOffen: q.nurOffen === '1', nurGaeste: q.nurGaeste === '1' });
     return reply.type('application/pdf').header('content-disposition', `inline; filename="${titel.replace(/[^\wäöüÄÖÜß .()-]/g, '_')}.pdf"`).send(pdf);
   });
 
