@@ -19,7 +19,7 @@
 .spass-gegen { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); }
 
 .spass-pausen { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; }
-.spass-chip { padding: 0.125rem 0.5rem; border-radius: 1rem; background: var(--sapNeutralBackgroundColor, var(--sapList_Background));
+.spass-chip { padding: 0.125rem 0.5rem; border-radius: 1rem; background: var(--sapNeutralBackground, var(--sapList_Background));
   border: 1px solid var(--sapList_BorderColor); font-size: var(--sapFontSmallSize, 0.75rem); }
 
 .spass-tabelle { width: 100%; border-collapse: collapse; font-size: var(--sapFontSize); }

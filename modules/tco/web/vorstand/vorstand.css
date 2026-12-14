@@ -122,7 +122,12 @@
 .portal-vs__thema-link { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .portal-vs__parkkopf { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-weight: 600; margin: 0 0 0.25rem; }
 .portal-vs__parkthema { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0; border-top: 1px solid var(--sapList_BorderColor); }
-.portal-vs__parkthema--vorschlag { background: var(--sapInformationBackgroundColor, #f5faff); margin: 0 -0.5rem; padding: 0.4rem 0.5rem; border-radius: 0.25rem; }
+/* Vorschlag (Sitzung im Zeitraum): Karte im Theme-Hintergrund mit Akzentkante – hell wie dunkel lesbar */
+.portal-vs__parkthema--vorschlag {
+  margin: 0 0 0.375rem; padding: 0.45rem 0.5rem 0.45rem 0.625rem; border: 1px solid var(--sapList_BorderColor);
+  border-left: 3px solid var(--sapInformationBorderColor); border-radius: 0.375rem; background: var(--sapList_Background);
+}
+.portal-vs__parkthema--vorschlag:hover { background: var(--sapList_Hover_Background); }
 
 /* Verlauf eines Themas über mehrere Sitzungen */
 .portal-vs__verlauf { margin: 0.25rem 0 0.5rem; padding: 0.25rem 0.75rem; border-left: 3px solid var(--sapInformationBorderColor); background: var(--sapInformationBackground); border-radius: 0 0.375rem 0.375rem 0; }

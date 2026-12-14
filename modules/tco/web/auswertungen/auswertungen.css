@@ -60,7 +60,7 @@
 .portal-aw__art--an { border: 2px solid var(--sapContent_FocusColor); background: var(--sapList_SelectionBackgroundColor); }
 .portal-aw__art:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 1px; }
 .portal-aw__empfohlen { font-size: 0.625rem; line-height: 1rem; padding: 0 0.375rem; border-radius: 0.5rem;
-  background: var(--sapInformationBackgroundColor); color: var(--sapInformativeTextColor, var(--sapTextColor)); border: 1px solid var(--sapInformationBorderColor); }
+  background: var(--sapInformationBackground); color: var(--sapInformativeTextColor, var(--sapTextColor)); border: 1px solid var(--sapInformationBorderColor); }
 .portal-aw__katalog { margin-top: 0.5rem; }
 .portal-aw__weitere { margin-top: 0.75rem; }
 .portal-aw__weitere > summary { cursor: pointer; font-weight: bold; padding: 0.25rem 0; color: var(--sapTitleColor); }
@@ -123,7 +123,7 @@
 .portal-aw__fluss-kopf { display: flex; align-items: center; gap: 0.25rem; color: var(--sapContent_LabelColor); font-size: 0.75rem; }
 .portal-aw__fluss-titel { font-weight: bold; margin-top: 0.125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .portal-aw__fluss-chips { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.375rem; }
-.portal-aw__fluss-chip { padding: 0 0.375rem; border-radius: 0.625rem; line-height: 1.25rem; background: var(--sapNeutralBackgroundColor, var(--sapList_Hover_Background));
+.portal-aw__fluss-chip { padding: 0 0.375rem; border-radius: 0.625rem; line-height: 1.25rem; background: var(--sapNeutralBackground, var(--sapList_Hover_Background));
   font-size: 0.75rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* L2: Verbindungen ziehen (Punkt rechts an Tabellen), Ziel = ganzer Knoten während des Ziehens, Feldhaken im Knoten */
 .portal-aw__leinwand .react-flow__handle.portal-aw__fluss-quelle { width: 12px; height: 12px; right: -7px; border-radius: 50%;
