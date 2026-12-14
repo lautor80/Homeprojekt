@@ -248,7 +248,7 @@ flowchart LR
 | homepage | 12 |
 | immich-routes | 3 |
 | index | 6 |
-| instandhaltung | 31 |
+| instandhaltung | 32 |
 | inventar | 10 |
 | jt | 31 |
 | jubilaeen | 14 |
@@ -262,7 +262,7 @@ flowchart LR
 | platz | 96 |
 | praesentation | 12 |
 | produkte | 6 |
-| projekte | 18 |
+| projekte | 21 |
 | prozessplan | 3 |
 | rundschreiben | 25 |
 | schluessel | 25 |
