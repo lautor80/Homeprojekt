@@ -28,7 +28,7 @@
 }
 .portal-neuigkeiten > li.portal-neuigkeiten__neu {
   border-inline-start: 0.25rem solid var(--sapInformativeElementColor);
-  background: var(--sapInformationBackgroundColor);
+  background: var(--sapInformationBackground);
 }
 /* Listen im Format des Vereinskalenders (components/HilfeListe.tsx): Datumsblock, Titel mit Infozeile, Knöpfe rechts */
 .portal-hl__liste { display: flex; flex-direction: column; }
@@ -37,7 +37,7 @@
   padding: 0.625rem 1rem; border-bottom: 1px solid var(--sapList_BorderColor); color: var(--sapTextColor);
 }
 .portal-hl__ev:last-child { border-bottom: 0; }
-.portal-hl__ev--neu { border-inline-start: 0.25rem solid var(--sapInformativeElementColor); background: var(--sapInformationBackgroundColor); }
+.portal-hl__ev--neu { border-inline-start: 0.25rem solid var(--sapInformativeElementColor); background: var(--sapInformationBackground); }
 .portal-hl__datum { display: flex; flex-direction: column; align-items: center; border-radius: 0.5rem; padding: 0.25rem; background: var(--sapList_HeaderBackground, #f5f6f7); line-height: 1.1; }
 .portal-hl__wt, .portal-hl__mon { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); text-transform: uppercase; }
 .portal-hl__tag { font-size: 1.5rem; font-weight: 700; }

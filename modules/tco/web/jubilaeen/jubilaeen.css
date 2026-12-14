@@ -10,7 +10,7 @@
 .portal-jub__stufen { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.75rem 0 0; }
 .portal-jub__felder { display: flex; flex-direction: column; gap: 0.5rem; }
 /* heutige Geburtstage hervorheben, Hinweis „Allen heute gratulieren“ */
-.portal-jub__heute td { background: var(--sapInformationBackgroundColor, #fff8e6); }
+.portal-jub__heute td { background: var(--sapInformationBackground, #fff8e6); }
 .portal-jub__hinweis { margin-bottom: 0.5rem; }
 .portal-jub__liste { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.2rem; }
 /* Dialog „Gratulieren“: Eingaben links, Vorschau der E-Mail rechts */

@@ -16,7 +16,7 @@
 .portal-pb__punkt--training { background: var(--sapIndicationColor_6b, #e0f5ea); border: 1px solid var(--sapIndicationColor_6, #256f3a); }
 .portal-pb__punkt--schnupper { background: var(--sapIndicationColor_8b, #fdf0f7); border: 1px solid var(--sapIndicationColor_8, #c0399f); }
 .portal-pb__punkt--sperre { background: repeating-linear-gradient(135deg, var(--sapNeutralBackground, #eff1f2) 0 3px, var(--sapList_Background, #fff) 3px 6px); border: 1px solid var(--sapNeutralBorderColor, #788fa6); }
-.portal-pb__punkt--reserviert { background: repeating-linear-gradient(135deg, var(--sapCriticalBackground, #fef7f1) 0 3px, var(--sapCriticalColor, #e76500) 3px 4px); border: 1px solid var(--sapCriticalColor, #e76500); }
+.portal-pb__punkt--reserviert { background: repeating-linear-gradient(135deg, var(--sapWarningBackground, #fef7f1) 0 3px, var(--sapCriticalColor, #e76500) 3px 4px); border: 1px solid var(--sapCriticalColor, #e76500); }
 
 /* Rahmen rollt selbst in beide Richtungen (Höhe wie die Tabellen, s. „Fixierter Tabellenkopf“ in web/src/styles.css) –
    nur so bleibt die Kopfzeile mit den Platznamen stehen; gegen die Seite greift „sticky“ nicht.
@@ -137,7 +137,7 @@
 }
 /* gerade von jemand anderem ausgewählt (Sperre, noch nicht gebucht) */
 .portal-pb__block--reserviert {
-  background: repeating-linear-gradient(135deg, var(--sapCriticalBackground, #fef7f1) 0 0.5rem, transparent 0.5rem 1rem), var(--sapCriticalBackground, #fef7f1);
+  background: repeating-linear-gradient(135deg, var(--sapWarningBackground, #fef7f1) 0 0.5rem, transparent 0.5rem 1rem), var(--sapWarningBackground, #fef7f1);
   color: var(--sapCriticalTextColor, #aa5808); border-left: 0.25rem dashed var(--sapCriticalColor, #e76500);
 }
 .portal-pb__block--abo { background: var(--sapIndicationColor_7b, #fff3b8); border-left-color: var(--sapIndicationColor_7, #d27700); }

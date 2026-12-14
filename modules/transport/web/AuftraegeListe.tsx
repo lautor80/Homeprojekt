@@ -55,7 +55,7 @@ const ZAHLUNG: { key: ZahlungFilter; text: string }[] = [
 
 /** Aussehen der Symbole angelegt · abgerechnet · bezahlt – Farben aus dem Theme, offen gestrichelt (nicht nur über die Farbe erkennbar) */
 const SYMBOL_STIL: Record<SymbolZustand, CSSProperties> = {
-  erledigt: { color: 'var(--sapInformativeColor, var(--sapInformationColor))', background: 'var(--sapInformationBackgroundColor)', border: '1px solid var(--sapInformationBorderColor)' },
+  erledigt: { color: 'var(--sapInformativeColor, var(--sapInformationColor))', background: 'var(--sapInformationBackground)', border: '1px solid var(--sapInformationBorderColor)' },
   bezahlt: { color: 'var(--sapPositiveColor)', background: 'var(--sapSuccessBackground)', border: '1px solid var(--sapSuccessBorderColor)' },
   offen: { color: 'var(--sapContent_LabelColor)', background: 'transparent', border: '1px dashed var(--sapContent_LabelColor)' },
   ueberfaellig: { color: 'var(--sapCriticalColor)', background: 'var(--sapWarningBackground)', border: '1px solid var(--sapWarningBorderColor)' },
