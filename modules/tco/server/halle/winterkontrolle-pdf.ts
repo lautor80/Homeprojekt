@@ -110,14 +110,14 @@ class Winterdruck extends Abschlussdruck {
       this.y += 6.4;
       for (const e of t.einsaetze) {
         const mitglied = s.mitglied.get(e.key);
-        const marke = e.quelle === 'TEXT' ? ' *' : e.quelle === 'KONTO' ? ' **' : '';
+        const marke = e.quelle === 'TEXT' ? ' *' : e.quelle === 'KONTO' ? ' **' : e.quelle === 'RECHNUNG' ? ' ***' : '';
         const status = `${standText(e)}${marke}`;
         const grund = e.grund && e.stand !== 'UNKLAR' ? this.wrap(e.grund, S2.stB, 6.5) : [];
         const auffaellig = e.stand === 'OFFEN' || e.stand === 'UNKLAR';
         this.zeile([
           { x: S2.name, zeilen: this.wrap(e.name, S2.nameB) },
           { x: S2.mitgl, zeilen: [mitglied ? 'ja' : 'nein'], align: 'C', color: mitglied ? C.ink : C.orangeDk },
-          { x: S2.eins, zeilen: [einsatzText(e, true)] },
+          { x: S2.eins, zeilen: [einsatzText(e, true) || '–'] },
           { x: S2.betrag, zeilen: [e.betrag !== null ? eur(e.betrag) : ''], align: 'R' },
           { x: S2.rg, zeilen: [e.rgnr ?? ''] },
           { x: S2.an, zeilen: this.wrap(anText(e), S2.anB) },
@@ -130,10 +130,12 @@ class Winterdruck extends Abschlussdruck {
     this.y -= 1.4;
     const textHinweis = s.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'TEXT'));
     const kontoHinweis = s.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'KONTO'));
+    const rechnungHinweis = s.spieltage.some((t) => t.ausRechnung);
     this.karteBeenden(['E = Einzel, D = Doppel.',
       s.summe.unklar && '„keine Rechnung gefunden“ = Spieltag abgerechnet, für den Spieler aber keine Rechnung (auch nicht auf Konto 8009).',
       kontoHinweis && '** über Konto 8009 und den Namen zugeordnet.',
-      textHinweis && '* über den Positionstext zugeordnet (Abrechnung vor dieser Auswertung).'].filter(Boolean).join(' '));
+      textHinweis && '* über den Positionstext zugeordnet (Abrechnung vor dieser Auswertung).',
+      rechnungHinweis && '*** Spieltag ohne Spielbericht, aus den Rechnungspositionen „Winterhallenrunde <Datum>“ (Einzel/Doppel nicht bekannt).'].filter(Boolean).join(' '));
   }
 
   ohneBerichtTeil(s: Sicht) {

@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 5 | 0 | 0 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 6 | 0 | 0 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,14 +18,15 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 14.12.2026 · KW 51 · 5 Änderungen
+14.12.2026 – 14.12.2026 · KW 51 · 6 Änderungen
 
-Schwerpunkte: TC Oberthal 5
+Schwerpunkte: TC Oberthal 6
 
 ### TC Oberthal
 
 **Neu und geändert**
 
+- 14.12.2026 Kontrolle Winterhallenrunde: Spieltage ohne Spielbericht aus Rechnungspositionen
 - 14.12.2026 [#732](https://github.com/lautor80/Homeprojekt/pull/732) Anwenderhandbuch in der Hilfe mit PDF-Export, erste Kapitel
 - 14.12.2026 [#733](https://github.com/lautor80/Homeprojekt/pull/733) Kontrolle Winterhallenrunde: Zuordnung über Erlöskonto 8009 und Namen
 - 14.12.2026 [#736](https://github.com/lautor80/Homeprojekt/pull/736) Vorstand: eine Art Aufgabe in der Sitzung, eine Aufgabenliste mit Herkunft und Ressort
