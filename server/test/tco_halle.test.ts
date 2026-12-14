@@ -801,7 +801,8 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
     ('2026_902', 2, '2026-11-10', '1', '093', 23.75, 'für Dieter Vier – Winterhallenrunde HE40 7.11.2026', '8003'),
     ('2026_902', 3, '2026-11-10', '1', '093', 10, 'Winterhallenrunde U15 8.11.2026', '8003'),
     ('2026_903', 1, '2026-11-15', '1', '093', 23.75, 'Winterhallenrunde 14.11.2026', '8003'),
-    ('2026_904', 1, '2026-11-24', '1', '093', 23.75, 'Winterhallenrunde Sa. 17.10.2026', '8003')`;
+    ('2026_904', 1, '2026-11-24', '1', '093', 23.75, 'Winterhallenrunde Sa. 17.10.2026', '8003'),
+    ('2026_902', 4, '2026-11-30', '1', '093', 11.5, 'Winterhallenrunde HE40 28.11.2026', '8003')`;
   r = await call('GET', `${H}/winterkontrolle`);
   const tage2 = r.body.spieltage.map((t: any) => [t.datum, t.mannschaft, !!t.ausRechnung, t.einsaetze.length]);
   assert.deepEqual(tage2.filter((t: any) => t[2]), [['2026-10-17', 'Herren 40', true, 1], ['2026-11-07', 'Herren 40', true, 2]],
@@ -813,6 +814,9 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
     'dieselbe Person, derselbe Schlüssel – in Teil 1 eine Zeile');
   assert.equal(r.body.spieler.filter((s: any) => s.name === 'Anton Eins').length, 1);
   assert.ok(r.body.spieltage.every((t: any) => t.datum !== '2026-11-08'), 'Jugend nie');
+  // Spieltag mit Bericht (28.11.), Position auf 8003 nennt genau dieses Datum: abgerechnet über den Text, kein zweiter Spieltag
+  assert.deepEqual(['stand', 'rgnr', 'betrag', 'quelle'].map((k) => am('2026-11-28', 'Anton Eins')[k]), ['ABGERECHNET', '2026_902', 11.5, 'TEXT']);
+  assert.equal(r.body.spieltage.filter((t: any) => t.datum === '2026-11-28').length, 1);
   await sql`delete from tco.rgpos where rgnr_txt in ('2026_902', '2026_903', '2026_904')`;
   await sql`delete from tco.rgkopf where rgnr_txt in ('2026_902', '2026_903', '2026_904')`;
   r = await call('GET', `${H}/winterkontrolle`);

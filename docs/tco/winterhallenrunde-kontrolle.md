@@ -46,6 +46,9 @@ PDF speicherbar. **Excel** lädt beide Teile als CSV (Semikolon, für Excel).
   der Name aus „für <Name> – …“. Jede Position zählt nur für **einen** Einsatz. Reihenfolge: zuerst Positionen, deren Text das Datum des
   Spieltags nennt (z. B. „28.11.“), dann die älteste freie Position ab dem Spieltag, sonst die älteste freie überhaupt. Im Bericht
   „über Konto 8009 zugeordnet“, im Ausdruck mit **, in Excel Spalte „zugeordnet über“.
+- **Spieltag mit Bericht, Position auf anderem Konto** (Torsten 14.12.2026): Nach der Zuordnung über 8009 gilt für noch offene Einsätze
+  auch eine Position „Winterhallenrunde <Datum>“ mit **genau dem Datum** des Spieltags und dem Namen der Person – egal auf welchem Konto
+  (z. B. 8003, Produkt 093). Im Bericht „über Text zugeordnet“, im Ausdruck mit *.
 - **Spieltage ohne Spielbericht, nur aus Rechnungen** (Torsten 14.12.2026: „07.11., 17.10. und 14.11. sind abgerechnet“): Spieltage, die
   vor dem Import aus nuLiga abgerechnet wurden, stehen nicht unter Spielberichte – ihre Positionen lauten „Winterhallenrunde <Datum>“
   (z. B. „Winterhallenrunde HE40 7.11.2026“, „Winterhallenrunde Sa. 24.10.2026“) und liegen meist auf **8003** (Produkt 093). Nach den

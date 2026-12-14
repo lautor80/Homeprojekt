@@ -196,6 +196,15 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
     if (fuer) return nameSchluessel(fuer[1]) === ns;
     return nameSchluessel(String(x.kunde ?? '')) === ns || (!!adrnr && x.adrnr === adrnr);
   };
+  // Positionen „Winterhallenrunde <Datum>“ der Saison, egal auf welchem Konto (vor 8009 oft 8003, Produkt 093) – für Stufe 3a und 4
+  const ausRechnungen = await db`
+    select p.rgnr_txt, p.rgpos, p.description, coalesce(p.datum, k.angelegt_am)::text as datum,
+           (p.preis * case when p.dauer ~ '^[0-9]+([.,][0-9]+)?$' then replace(p.dauer, ',', '.')::numeric else 1 end)::float8 as betrag,
+           k.status, k.bezahlt::text as bezahlt, k.kunde, k.adrnr
+      from tco.rgpos p join tco.rgkopf k on k.rgnr_txt = p.rgnr_txt
+     where p.preis > 0 and p.description ilike '%winterhallenrunde%'
+       and coalesce(p.datum, k.angelegt_am) between ${`${startJahr}-10-01`}::date and ${`${startJahr + 1}-09-30`}::date
+     order by p.rgnr_txt, p.rgpos`;
   // zwei Durchgänge: zuerst Positionen, deren Text den Spieltag nennt (z. B. „… 28.11.“), danach der Reihe nach die
   // älteste freie Position ab dem Spieltag, sonst die älteste freie überhaupt
   for (const mitDatum of [true, false]) {
@@ -219,15 +228,20 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
     }
   }
 
-  // 4. Stufe: Spieltage ohne Spielbericht, nur über Rechnungspositionen „Winterhallenrunde <Datum>“ bekannt (Konto egal)
-  const ausRechnungen = await db`
-    select p.rgnr_txt, p.rgpos, p.description, coalesce(p.datum, k.angelegt_am)::text as datum,
-           (p.preis * case when p.dauer ~ '^[0-9]+([.,][0-9]+)?$' then replace(p.dauer, ',', '.')::numeric else 1 end)::float8 as betrag,
-           k.status, k.bezahlt::text as bezahlt, k.kunde, k.adrnr
-      from tco.rgpos p join tco.rgkopf k on k.rgnr_txt = p.rgnr_txt
-     where p.preis > 0 and p.description ilike '%winterhallenrunde%'
-       and coalesce(p.datum, k.angelegt_am) between ${`${startJahr}-10-01`}::date and ${`${startJahr + 1}-09-30`}::date
-     order by p.rgnr_txt, p.rgpos`;
+  // 3a. (nach Konto 8009) Spieltag mit Bericht, Position nennt genau dieses Datum („Winterhallenrunde HE40 7.11.2026“) – auch auf 8003 (Torsten 14.12.2026)
+  for (const t of spieltage) {
+    t.einsaetze = t.einsaetze.map((z) => {
+      if (z.stand === 'ABGERECHNET' || z.quelle === 'LINK') return z;
+      const ns = nameSchluessel(z.name);
+      const adrnr = (z.key.startsWith('id:') ? adrId.get(z.key.slice(3)) : undefined) ?? adrName.get(ns);
+      const x = ausRechnungen.find((y) => !benutzt.has(`${y.rgnr_txt}|${y.rgpos}`) && datumAusText(String(y.description ?? '')) === t.datum && gehoert(y as never, ns, adrnr));
+      if (!x) return z;
+      benutzt.add(`${x.rgnr_txt}|${x.rgpos}`);
+      return { ...z, stand: 'ABGERECHNET' as const, betrag: x.betrag as number, rgnr: x.rgnr_txt as string, rgStatus: x.status as string, bezahlt: (x.bezahlt ?? null) as string | null,
+        an: titel(x.kunde as string | null), hauptzahler: String(x.description).startsWith('für '), kunde: (x.kunde ?? null) as string | null, grund: null, quelle: 'TEXT' as const };
+    });
+  }
+  // 4. Stufe: Spieltage ohne Spielbericht, nur über Rechnungspositionen „Winterhallenrunde <Datum>“ bekannt (Konto egal; Abfrage oben)
   /** Spieler-Schlüssel und Mannschaften aus den Spieltagen mit Bericht – dieselbe Person bekommt denselben Schlüssel */
   const bekannt = new Map<string, { key: string; mannschaften: string[] }>();
   for (const t of spieltage) for (const z of t.einsaetze) {

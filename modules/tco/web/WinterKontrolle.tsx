@@ -237,7 +237,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
                         <td>{anText(e)}</td>
                         <td><span className={`portal-wk__st portal-wk__st--${standKlasse(e)}`}>{standText(e)}</span>
                           {e.grund && <span className="portal-muted portal-small"> {e.grund}</span>}
-                          {e.quelle === 'TEXT' && <span className="portal-muted portal-small" title="Abrechnung vor dieser Auswertung: über den Positionstext des Spielberichts zugeordnet"> (über Text zugeordnet)</span>}
+                          {e.quelle === 'TEXT' && <span className="portal-muted portal-small" title="Über den Positionstext zugeordnet: „Spielbericht <Datum> …“ oder „Winterhallenrunde <Datum>“ (auch auf Konto 8003) mit dem Namen der Person"> (über Text zugeordnet)</span>}
                           {e.quelle === 'RECHNUNG' && <span className="portal-muted portal-small" title="Spieltag ohne Spielbericht: aus der Rechnungsposition „Winterhallenrunde <Datum>“ (Konto egal)"> (aus Rechnungsposition)</span>}
                           {e.quelle === 'KONTO' && <span className="portal-muted portal-small" title="Rechnungsposition der Person auf dem Erlöskonto 8009 im Zeitraum der Runde – der Spieltag selbst ist nicht gespeichert"> (über Konto 8009 zugeordnet)</span>}</td>
                         <td>{dat(e.bezahlt)}</td>
