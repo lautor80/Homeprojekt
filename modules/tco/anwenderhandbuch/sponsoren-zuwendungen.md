@@ -10,6 +10,8 @@ Hier verwaltest du Sponsoren mit ihren Verträgen, etwa für Bandenwerbung, und 
 
 Du findest beide Apps im Menü unter **Finanzen**.
 
+![Sponsoren: Einnahmen je Jahr und Verträge je Sponsor (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/sponsoren.png)
+
 ## Sponsoren
 
 1. Lege den Sponsor mit Ansprechpartner und Anschrift an.

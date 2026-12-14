@@ -7,6 +7,8 @@ stand: 2026-12-14
 ---
 Nach der Anmeldung landest du auf der Startseite. Von hier aus erreichst du alle Apps, die du nutzen darfst. Was du siehst, hängt von deinen Aufgaben im Verein ab: Ein Mitglied sieht andere Kacheln als der Kassenwart.
 
+![Startseite mit Begrüßung, Arbeitsvorrat, Erklärvideos und Favoriten (Beispiel mit erfundenen Namen)](bilder/startseite.png)
+
 ## Die Startseite
 
 - **Hallo und dein Vorname** stehen oben.

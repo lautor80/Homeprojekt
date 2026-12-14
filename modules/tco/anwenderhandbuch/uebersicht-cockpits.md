@@ -10,6 +10,8 @@ Die Vereinsübersicht zeigt die wichtigsten Zahlen des Vereins auf einen Blick. 
 
 Du findest beide Apps im Menü unter **TC Oberthal**.
 
+![Vereinsübersicht: Kennzahlen und Mitgliederentwicklung](bilder/vereinsuebersicht.png)
+
 ## Vereinsübersicht
 
 1. Wähle oben das Geschäftsjahr.

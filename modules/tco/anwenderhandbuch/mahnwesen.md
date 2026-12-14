@@ -10,6 +10,8 @@ Das Mahnwesen erinnert an offene Rechnungen und Beiträge: erst mit einer freund
 
 Du findest die App im Menü unter **Finanzen → Mahnwesen**.
 
+![Mahnwesen: offene Posten mit nächstem Schritt (Beispiel mit erfundenen Namen)](bilder/mahnwesen.png)
+
 ## So läuft ein Mahnlauf
 
 ```ablauf

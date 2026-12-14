@@ -48,6 +48,18 @@ export function HandbuchText({ bloecke, onKapitel, onPfad }: { bloecke: Block[];
             </div>
           );
         }
+        if (b.art === 'bild') {
+          // Bildschirmfoto: breite Aufnahmen (ab 1000 px) haben doppelte Pixeldichte und erscheinen mit halber Pixelbreite,
+          // schmalere (Anleitungsbilder) in Originalgröße – höchstens so breit wie der Text
+          const f = b.breite >= 1000 ? 2 : 1;
+          return (
+            <figure key={i} className="portal-hb__bild">
+              <img src={`/api/hilfe/handbuch/bild/${encodeURIComponent(b.modul)}/${encodeURIComponent(b.datei)}`} alt={b.text} loading="lazy"
+                   width={Math.round(b.breite / f) || undefined} height={Math.round(b.hoehe / f) || undefined} />
+              {b.text && <figcaption>{b.text}</figcaption>}
+            </figure>
+          );
+        }
         // Skizze: wer ist wann dran
         return (
           <ol key={i} className="portal-hb__ablauf" aria-label="Ablauf: wer ist wann dran">

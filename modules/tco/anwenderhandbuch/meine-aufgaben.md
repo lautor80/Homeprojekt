@@ -10,6 +10,8 @@ Hier stehen die Aufgaben, die dir der Vorstand übertragen hat: aus Sitzungen, a
 
 Du findest die App im Menü unter **Mein Bereich → Meine Aufgaben**.
 
+![Meine Aufgaben: offene Abstimmungen und Aufgaben nach Thema (Beispiel mit erfundenen Namen)](bilder/meine-aufgaben.png)
+
 ## So bearbeitest du eine Aufgabe
 
 1. Öffne **Meine Aufgaben**. Die Aufgaben stehen je Thema mit Termin, Zahl der Antworten und Dateien.

@@ -10,6 +10,8 @@ Im Beitragsstamm stehen die Beiträge des Vereins mit ihren Beträgen. Die Solls
 
 Du findest die Mitgliedsbeiträge unter **Mitglieder**, die Sollstellungen unter **Finanzen**.
 
+![Mitgliedsbeiträge: Beitragsarten nach Turnus mit Betrag und laufenden Verträgen](bilder/beitraege.png)
+
 ## Beiträge pflegen
 
 - Jede Beitragsart hat Beträge je Zeitraum, lückenlos. Ein neuer Betrag ab einem Datum teilt den Zeitraum.

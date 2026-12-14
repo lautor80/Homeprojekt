@@ -62,3 +62,23 @@ test('Handbuch als PDF: gewählte Kapitel, unbekannte Auswahl wird abgelehnt', a
   assert.equal((await admin('GET', '/api/hilfe/handbuch/pdf?kapitel=gibt-es-nicht')).status, 400);
   assert.equal((await gast('GET', '/api/hilfe/handbuch/pdf')).status, 401);
 });
+
+test('Handbuch: Bildschirmfotos nur für Angemeldete, nur PNG aus dem Ordner bilder/; Kapitel liefern Größe und Modul', async () => {
+  const toc = await admin('GET', '/api/hilfe/handbuch');
+  let bild: { modul: string; datei: string; breite: number; hoehe: number } | undefined;
+  for (const k of toc.body.kapitel as { id: string }[]) {
+    const kap = await admin('GET', `/api/hilfe/handbuch/kapitel/${k.id}`);
+    bild = (kap.body.bloecke as { art: string }[]).find((b) => b.art === 'bild') as typeof bild;
+    if (bild) break;
+  }
+  assert.ok(bild, 'mindestens ein Kapitel hat ein Bild');
+  assert.ok(bild!.breite > 0 && bild!.hoehe > 0 && bild!.modul === 'tco');
+  const r = await admin('GET', `/api/hilfe/handbuch/bild/${bild!.modul}/${bild!.datei}`);
+  assert.equal(r.status, 200);
+  assert.match(r.ct, /image\/png/);
+  assert.equal(r.raw.subarray(1, 4).toString(), 'PNG');
+  assert.equal((await gast('GET', `/api/hilfe/handbuch/bild/${bild!.modul}/${bild!.datei}`)).status, 401);
+  assert.equal((await admin('GET', '/api/hilfe/handbuch/bild/tco/..%2F..%2Fpackage.json')).status, 404);
+  assert.equal((await admin('GET', '/api/hilfe/handbuch/bild/tco/gibt-es-nicht.png')).status, 404);
+  assert.equal((await admin('GET', '/api/hilfe/handbuch/bild/fremd/startseite.png')).status, 404);
+});

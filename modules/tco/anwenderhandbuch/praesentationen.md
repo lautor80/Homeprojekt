@@ -10,6 +10,8 @@ Aus den aktuellen Zahlen des Portals entstehen PowerPoint-Folien im Design des V
 
 Du findest die App im Menü unter **Vorstand → Präsentationen**.
 
+![Präsentationen: Sammelkorb links, Folien rechts](bilder/praesentationen.png)
+
 ## So erstellst du eine Präsentation
 
 1. Sammle Inhalte: In der Vereinsübersicht legt **Zur Präsentation** Kennzahlen, Diagramme und Tabellen in den Sammelkorb.

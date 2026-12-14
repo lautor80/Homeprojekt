@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bloeckeLesen, kapitelLesen, klartext, ordnerLesen, stuecke, verweise, zusammen, type Kapitel } from '../src/lib/handbuch.js';
+import { bloeckeLesen, kapitelLesen, klartext, ordnerLesen, pngGroesse, stuecke, verweise, zusammen, type Kapitel } from '../src/lib/handbuch.js';
 import { handbuchDrucken, kapitelText } from '../src/lib/handbuch-pdf.js';
 import { handbuchPdfUrl, kapitelPasst, kapitelSichtbar, kapitelZurSeite, sichtbaresHandbuch, type HandbuchInhalt, type KapitelKopf } from '../../web/src/handbuch.js';
 
@@ -131,4 +131,33 @@ test('PDF: Deckblatt, Inhaltsverzeichnis und je Kapitel eine Seite; unbekannte V
   assert.match(kapitelText(h.kapitel.find((k) => k.id === 'tco-meine-arbeitsstunden') as Kapitel), /Vorstand: Meldung prüfen/);
   const fremd = zusammen([{ titel: 'T', teile: [], kapitel: [kapitelLesen('x', 'a.md', '---\ntitel: A\nteil: 1\nstand: 2026-01-01\n---\nSiehe [B](kapitel:x-b).')] }]);
   assert.deepEqual(fremd.kapitel[0].bloecke[0], { art: 'absatz', z: [{ t: 'Siehe ' }, { t: 'B' }, { t: '.' }] });
+});
+
+test('Bilder (14.12.2026): eigene Zeile ![Unterschrift](bilder/x.png), Datei muss als PNG im Ordner bilder/ liegen; im PDF gedruckt', async () => {
+  const b = bloeckeLesen('Text davor\n![Dialog „Umlauf starten“](bilder/umlauf-starten.png)\nText danach');
+  assert.deepEqual(b.map((x) => x.art), ['absatz', 'bild', 'absatz'], 'ein Bild beendet den Absatz');
+  assert.deepEqual(b[1], { art: 'bild', modul: '', datei: 'umlauf-starten.png', text: 'Dialog „Umlauf starten“', breite: 0, hoehe: 0 });
+  assert.equal(bloeckeLesen('vorher ![x](https://fremd.example/a.png)')[0].art, 'absatz', 'fremde Adresse bleibt Text');
+  // kleines PNG (2 × 1 Pixel)
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000020000000108020000007b40e8dd0000000f49444154785e633c9162c4c0c00000077a0160b7b2858c0000000049454e44ae426082', 'hex');
+  assert.deepEqual(pngGroesse(png), { breite: 2, hoehe: 1 });
+  assert.equal(pngGroesse(Buffer.from('kein Bild')), null);
+  const ordner = fs.mkdtempSync(path.join(fs.mkdtempSync('/tmp/hb-'), 'm-'));
+  fs.writeFileSync(path.join(ordner, 'inhalt.json'), JSON.stringify({ teile: [{ nr: 2, titel: 'Mein Bereich' }] }));
+  fs.writeFileSync(path.join(ordner, 'platz-buchen.md'), `${DATEI}Vorher\n\n![Kalender](bilder/kalender.png)\n`);
+  assert.throws(() => ordnerLesen('tco', ordner), /bilder\/kalender\.png fehlt/);
+  fs.mkdirSync(path.join(ordner, 'bilder'));
+  fs.writeFileSync(path.join(ordner, 'bilder', 'kalender.png'), 'kein PNG');
+  assert.throws(() => ordnerLesen('tco', ordner), /ist kein PNG/);
+  fs.writeFileSync(path.join(ordner, 'bilder', 'kalender.png'), png);
+  const h = ordnerLesen('tco', ordner);
+  assert.deepEqual(h.kapitel[0].bloecke[1], { art: 'bild', modul: 'tco', datei: 'kalender.png', text: 'Kalender', breite: 2, hoehe: 1 });
+  fs.writeFileSync(path.join(ordner, 'platz-buchen.md'), `${DATEI}![x](bilder/Groß.png)\n`);
+  assert.throws(() => ordnerLesen('tco', ordner), /Bildname/);
+  // PDF: mit Bild größer als ohne, Bildunterschrift im Text
+  const k = h.kapitel;
+  const mit = await handbuchDrucken(h, k, { name: 'Test' }, '2026-12-14', () => png);
+  const ohne = await handbuchDrucken(h, k, { name: 'Test' }, '2026-12-14');
+  assert.ok(mit.length > ohne.length, 'Bild eingebettet');
+  assert.match(kapitelText(k[0]), /Kalender/);
 });

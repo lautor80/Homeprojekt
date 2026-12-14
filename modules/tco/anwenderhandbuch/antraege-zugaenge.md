@@ -10,6 +10,8 @@ Neue Mitglieder stellen ihren Antrag online. Hier prüfst du die Anträge und ü
 
 Du findest beide Apps im Menü unter **Mitglieder**.
 
+![Mitgliedsanträge: Kopfzeile mit Vertragsangebot und Link zum Antragsformular](bilder/mitgliedsantraege.png)
+
 ## Ein Antrag kommt herein
 
 Interessenten füllen das öffentliche Formular aus, auch für die ganze Familie, mit Beitragsart, SEPA-Mandat und Zustimmungen. Sie bekommen eine Eingangsbestätigung, du einen Eintrag im Arbeitsvorrat.

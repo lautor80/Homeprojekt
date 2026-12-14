@@ -10,6 +10,8 @@ Hier führt der Kassenwart die Buchhaltung: Kontoauszüge importieren, Zahlungen
 
 Du findest die App im Menü unter **Finanzen → FI-Belege**.
 
+![FI-Belege: Kontobewegungen mit Gegenkonto, Beleg und Rechnung (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/fi-belege.png)
+
 ## Kontoauszug importieren
 
 1. Exportiere die Umsätze im Online-Banking als CSV.

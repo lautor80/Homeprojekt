@@ -10,6 +10,8 @@ Die Stammdaten der Finanzen: der Kontenstamm für die Buchhaltung und alle Produ
 
 Du findest den Kontenstamm unter **Finanzen**, die Produkte unter **Tennishalle**.
 
+![Produkte und Preise mit Gültigkeit und Erlöskonto](bilder/produkte.png)
+
 ## Kontenstamm
 
 | Feld | Bedeutung |

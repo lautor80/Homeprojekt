@@ -54,7 +54,10 @@ class Druck {
 
 const hoehe = (zeilen: number, size: number) => zeilen * size * 0.47;
 
-function blockDrucken(d: Druck, b: Block, farbe: string) {
+/** liest ein Bildschirmfoto des Handbuchs (Modul, Dateiname) */
+export type BildQuelle = (modul: string, datei: string) => Buffer | null;
+
+function blockDrucken(d: Druck, b: Block, farbe: string, bild?: BildQuelle) {
   if (b.art === 'titel') {
     const size = b.stufe === 2 ? 13 : 11;
     d.y += b.stufe === 2 ? 4 : 2.5;
@@ -101,7 +104,28 @@ function blockDrucken(d: Druck, b: Block, farbe: string) {
     d.y += 2.5;
   } else if (b.art === 'ablauf') {
     ablaufDrucken(d, b.schritte, farbe);
+  } else if (b.art === 'bild') {
+    bildDrucken(d, b, bild);
   }
+}
+
+/** Bildschirmfoto: in Originalgröße (siehe unten), höchstens Satzbreite und 150 mm hoch;
+ *  darunter die Bildunterschrift. Fehlt die Datei, steht nur die Unterschrift da. */
+function bildDrucken(d: Druck, b: Extract<Block, { art: 'bild' }>, bild?: BildQuelle) {
+  const daten = bild?.(b.modul, b.datei);
+  const zeilen = d.umbrechen([{ t: b.text }], B, 8.5);
+  if (daten && b.breite && b.hoehe) {
+    // wie in der Anzeige: ab 1000 px doppelte Pixeldichte (≈ 192 dpi), schmalere Bilder ≈ 96 dpi
+    let w = Math.min(B, b.breite * (b.breite >= 1000 ? 0.132 : 0.264)), h = w * (b.hoehe / b.breite);
+    if (h > 150) { h = 150; w = h * (b.breite / b.hoehe); }
+    d.y += 1;
+    d.platz(h + hoehe(zeilen.length, 8.5) + 4);
+    d.p.rect(L - 0.3, d.y - 0.3, w + 0.6, h + 0.6, { stroke: LINIE, lw: 0.3 });
+    d.p.image(daten, L, d.y, w, h);
+    d.y += h + 5;
+  }
+  for (const l of zeilen) { d.platz(5); d.zeileAus(l, L, d.y, 8.5, GRAU); d.y += hoehe(1, 8.5); }
+  d.y += 3;
 }
 
 /** Skizze „wer ist wann dran“: je Schritt ein Kasten (oben die Rolle, darunter die Tätigkeit), Pfeile dazwischen, 4 je Reihe */
@@ -133,7 +157,7 @@ function ablaufDrucken(d: Druck, schritte: { wer: string; was: string }[], farbe
 }
 
 /** Handbuch drucken: kapitel = Auswahl in der Reihenfolge des Handbuchs (Teil, Reihenfolge) */
-export function handbuchDrucken(h: Handbuch, kapitel: Kapitel[], marke: Marke, heute: string): Promise<Buffer> {
+export function handbuchDrucken(h: Handbuch, kapitel: Kapitel[], marke: Marke, heute: string, bild?: BildQuelle): Promise<Buffer> {
   const farbe = marke.farbe ?? '0A6ED1';
   const d = new Druck(h.titel, marke.name);
   const p = d.p;
@@ -167,7 +191,7 @@ export function handbuchDrucken(h: Handbuch, kapitel: Kapitel[], marke: Marke, h
       d.y += 0.5;
       d.txt(L, [k.fuer ? `Für ${k.fuer}` : null, `Stand ${datum(k.stand)}`].filter(Boolean).join(' · '), { size: 8.5, color: GRAU });
       d.y += 8;
-      for (const b of k.bloecke) blockDrucken(d, b, farbe);
+      for (const b of k.bloecke) blockDrucken(d, b, farbe, bild);
     });
   }
   if (!kapitel.length) { d.seite(); d.txt(L, 'Keine Kapitel.'); }
@@ -207,4 +231,4 @@ export function handbuchDrucken(h: Handbuch, kapitel: Kapitel[], marke: Marke, h
 /** für den Test: Text aller Blöcke eines Kapitels (was gedruckt wird) */
 export const kapitelText = (k: Kapitel) => k.bloecke.map((b) => (b.art === 'titel' ? b.text : b.art === 'absatz' || b.art === 'hinweis' ? klartext(b.z)
   : b.art === 'liste' ? b.punkte.map(klartext).join('\n') : b.art === 'tabelle' ? [b.kopf.join(' '), ...b.zeilen.map((z) => z.map(klartext).join(' '))].join('\n')
-    : b.schritte.map((s) => `${s.wer}: ${s.was}`).join('\n'))).join('\n');
+    : b.art === 'bild' ? b.text : b.schritte.map((s) => `${s.wer}: ${s.was}`).join('\n'))).join('\n');

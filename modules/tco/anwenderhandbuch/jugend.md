@@ -10,6 +10,8 @@ Drei Apps für die Jugendarbeit: wer im Jugendtraining ist und wann er trainiert
 
 Du findest sie im Menü unter **Jugend**.
 
+![Teilnehmer Jugendtraining mit Einheiten und Trainingsbeitrag (Beispiel mit erfundenen Namen)](bilder/jugend-teilnehmer.png)
+
 ## Teilnehmer Jugendtraining
 
 1. Wähle oben die Saison, Sommer oder Winter.

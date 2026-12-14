@@ -10,6 +10,8 @@ In den Einstellungen steht alles, was der Verein selbst festlegt: Vereinsdaten, 
 
 Du findest die Apps im Menü unter **Administration**.
 
+![Einstellungen: Bereiche links, Allgemein rechts](bilder/einstellungen.png)
+
 ## Einstellungen
 
 Links stehen die Kapitel, gegliedert nach Fachbereich. Du siehst nur Kapitel, für die du das Recht hast.

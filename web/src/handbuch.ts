@@ -14,7 +14,8 @@ export type Block =
   | { art: 'liste'; nummeriert: boolean; punkte: Zeile[] }
   | { art: 'hinweis'; z: Zeile }
   | { art: 'tabelle'; kopf: string[]; zeilen: Zeile[][] }
-  | { art: 'ablauf'; schritte: { wer: string; was: string }[] };
+  | { art: 'ablauf'; schritte: { wer: string; was: string }[] }
+  | { art: 'bild'; modul: string; datei: string; text: string; breite: number; hoehe: number };
 
 export interface KapitelKopf {
   id: string; modul: string; titel: string; teil: number; reihenfolge: number; apps: string[]; sichtbar?: string[]; fuer: string; stand: string; abschnitte: string[];

@@ -10,6 +10,8 @@ Hier verwaltest du, wer einen Hallenschlüssel hat, und stellst Gutscheine und Z
 
 Du findest beide Apps im Menü unter **Tennishalle**.
 
+![Hallenschlüssel: ausgegebene Schlüssel mit Pfand, Quittung und Beleg (Beispiel mit erfundenen Namen)](bilder/hallenschluessel.png)
+
 ## Hallenschlüssel
 
 Jede Ausgabe und Rückgabe ist ein Vorgang mit Nummer und Protokoll.

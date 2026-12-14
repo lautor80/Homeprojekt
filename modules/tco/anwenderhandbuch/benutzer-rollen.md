@@ -10,6 +10,8 @@ Hier legst du fest, wer sich anmelden darf und was er im Portal sehen und tun da
 
 Du findest die Apps im Menü unter **Administration → Benutzerverwaltung**.
 
+![Rollen mit Berechtigungen und Zahl der Benutzer](bilder/rollen.png)
+
 ## Benutzer
 
 - Neue Benutzer entstehen meist von selbst: durch die Übernahme eines Mitgliedsantrags, durch Registrierung oder über **Mitglieder als Benutzer anlegen**.

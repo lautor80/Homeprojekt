@@ -10,6 +10,8 @@ Belege und Schreiben, die per E-Mail kommen, legt der Dokumenteneingang automati
 
 Du findest beide Apps im Menü unter **Dokumente**.
 
+![Dokumenteneingang: Prüfliste mit Vorschlag zur Ablage (Beispiel mit erfundenen Namen)](bilder/dokumenteneingang.png)
+
 ## Dokumenteneingang
 
 E-Mails an die Belegadresse des Vereins holt n8n ab und gibt sie ans Portal. Das Portal legt sie nach einem **Regelwerk** ab: Wer ist der Absender, welcher Dokumenttyp, welche Felder.

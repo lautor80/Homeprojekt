@@ -10,6 +10,8 @@ In der Platzverwaltung pflegst du alles rund um die Plätze: Belegung, Abos, Tra
 
 Du findest beide Apps im Menü unter **Tennishalle**.
 
+![Platzverwaltung: Plätze mit Gültigkeit, Öffnung, Raster und Buchungsregeln](bilder/platzverwaltung.png)
+
 ## Die Reiter der Platzverwaltung
 
 | Reiter | Wofür |

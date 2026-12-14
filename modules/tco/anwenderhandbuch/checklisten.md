@@ -10,6 +10,8 @@ Checklisten sorgen dafür, dass bei wiederkehrenden Veranstaltungen nichts verge
 
 Du findest die App im Menü unter **Vorstand → Checklisten**.
 
+![Checklisten nach Kategorien mit Verantwortlichen, Terminen und Fortschritt (Beispiel mit erfundenen Namen)](bilder/checklisten.png)
+
 ## So legst du eine Checkliste an
 
 1. Tippe auf **Neue Checkliste** und gib Titel, Kategorie und Verantwortlichen an.

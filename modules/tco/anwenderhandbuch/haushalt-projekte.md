@@ -10,6 +10,8 @@ Im Haushaltsplan plant der Vorstand Einnahmen und Ausgaben für das Geschäftsja
 
 Du findest beide Apps im Menü unter **Finanzen**.
 
+![Haushaltsplan: Planwerte je Konto mit Ist der Vorjahre und Methode (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/haushalt.png)
+
 ## Haushaltsplan
 
 1. Lege den Plan für das Geschäftsjahr an. Das Portal füllt jedes Konto mit einem Vorschlag aus den bisherigen Buchungen.

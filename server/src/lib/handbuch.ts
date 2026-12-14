@@ -9,8 +9,10 @@ import path from 'node:path';
  *
  * Format einer Kapiteldatei: Kopf zwischen zwei Zeilen „---“ (titel, teil, reihenfolge, apps, sichtbar, fuer, stand), danach Text mit
  * wenigen Zeichen: „## “/„### “ Überschrift, „1. “ Schritt, „- “ Aufzählung, „> “ Hinweis, „| a | b |“ Tabelle (erste Zeile =
- * Kopf), **fett**, [Text](kapitel:<id>) Verweis auf ein Kapitel, [Text](/pfad) Verweis auf eine App, und die Skizze
- * „```ablauf“ … „```“ mit einer Zeile „Wer: Was“ je Schritt. Die Anzeige baut daraus Elemente – HTML aus dem Text gibt es nicht.
+ * Kopf), **fett**, [Text](kapitel:<id>) Verweis auf ein Kapitel, [Text](/pfad) Verweis auf eine App, die Skizze
+ * „```ablauf“ … „```“ mit einer Zeile „Wer: Was“ je Schritt und (14.12.2026) ein Bildschirmfoto als eigene Zeile
+ * „![Bildunterschrift](bilder/<name>.png)“ – PNG im Unterordner bilder/ des Kapitelordners, mit erfundenen Personen (das
+ * Repository ist öffentlich). Die Anzeige baut daraus Elemente – HTML aus dem Text gibt es nicht.
  */
 export interface Stueck { t: string; fett?: boolean; kapitel?: string; pfad?: string }
 export type Zeile = Stueck[];
@@ -20,7 +22,19 @@ export type Block =
   | { art: 'liste'; nummeriert: boolean; punkte: Zeile[] }
   | { art: 'hinweis'; z: Zeile }
   | { art: 'tabelle'; kopf: string[]; zeilen: Zeile[][] }
-  | { art: 'ablauf'; schritte: { wer: string; was: string }[] };
+  | { art: 'ablauf'; schritte: { wer: string; was: string }[] }
+  /** Bildschirmfoto: Datei im Ordner bilder/ des Moduls, Größe in Pixeln (für den Druck), Text = Bildunterschrift und Alternativtext */
+  | { art: 'bild'; modul: string; datei: string; text: string; breite: number; hoehe: number };
+
+/** Dateiname eines Bildes im Ordner bilder/: Kleinbuchstaben, Ziffern, Bindestrich, .png */
+export const BILD_NAME = /^[a-z0-9][a-z0-9-]*\.png$/;
+const BILD_ZEILE = /^!\[([^\]]*)\]\(bilder\/([^)\s]+)\)\s*$/;
+
+/** Breite und Höhe eines PNG aus dem Dateikopf (IHDR) – null, wenn es kein PNG ist */
+export function pngGroesse(b: Buffer): { breite: number; hoehe: number } | null {
+  if (b.length < 24 || b.readUInt32BE(0) !== 0x89504e47 || b.toString('ascii', 12, 16) !== 'IHDR') return null;
+  return { breite: b.readUInt32BE(16), hoehe: b.readUInt32BE(20) };
+}
 
 export interface KapitelKopf {
   /** <modul>-<dateiname ohne .md> */
@@ -76,6 +90,8 @@ export function bloeckeLesen(text: string): Block[] {
     if (!z.trim()) { i++; continue; }
     const titel = /^(#{2,3})\s+(.+)$/.exec(z);
     if (titel) { out.push({ art: 'titel', stufe: titel[1].length as 2 | 3, text: titel[2].trim() }); i++; continue; }
+    const bild = BILD_ZEILE.exec(z.trim());
+    if (bild) { out.push({ art: 'bild', modul: '', datei: bild[2], text: bild[1].trim(), breite: 0, hoehe: 0 }); i++; continue; }
     if (/^```ablauf\s*$/.test(z)) {
       i++;
       const l = solange((x) => !/^```\s*$/.test(x));
@@ -93,7 +109,7 @@ export function bloeckeLesen(text: string): Block[] {
       continue;
     }
     // Absatz: aufeinanderfolgende Textzeilen gehören zusammen
-    const l = solange((x) => !!x.trim() && !/^(#{2,3}\s|\d+\.\s|-\s|>|\||```)/.test(x));
+    const l = solange((x) => !!x.trim() && !/^(#{2,3}\s|\d+\.\s|-\s|>|\||```)/.test(x) && !BILD_ZEILE.test(x.trim()));
     out.push({ art: 'absatz', z: stuecke(l.map((x) => x.trim()).join(' ')) });
   }
   return out;
@@ -126,6 +142,18 @@ export function ordnerLesen(modul: string, verzeichnis: string): Handbuch {
   const teile = (inhalt.teile ?? []).map((t) => ({ modul, nr: t.nr, titel: t.titel, text: t.text ?? '' }));
   const kapitel = fs.readdirSync(verzeichnis).filter((d) => d.endsWith('.md')).sort()
     .map((d) => kapitelLesen(modul, d, fs.readFileSync(path.join(verzeichnis, d), 'utf8')));
+  // Bilder: Datei muss im Ordner bilder/ liegen und ein PNG sein – fällt im Test auf, nicht beim Anwender
+  for (const k of kapitel) {
+    for (const b of k.bloecke) {
+      if (b.art !== 'bild') continue;
+      if (!BILD_NAME.test(b.datei)) throw new Error(`${k.id}: Bildname „${b.datei}“ – nur Kleinbuchstaben, Ziffern, Bindestrich und .png.`);
+      const datei = path.join(verzeichnis, 'bilder', b.datei);
+      if (!fs.existsSync(datei)) throw new Error(`${k.id}: Bild bilder/${b.datei} fehlt.`);
+      const g = pngGroesse(fs.readFileSync(datei));
+      if (!g) throw new Error(`${k.id}: bilder/${b.datei} ist kein PNG.`);
+      Object.assign(b, { modul, ...g });
+    }
+  }
   for (const k of kapitel) if (!teile.some((t) => t.nr === k.teil)) throw new Error(`${k.id}: Teil ${k.teil} steht nicht in inhalt.json.`);
   return { titel: inhalt.titel ?? 'Anwenderhandbuch', teile, kapitel: sortiert(kapitel) };
 }

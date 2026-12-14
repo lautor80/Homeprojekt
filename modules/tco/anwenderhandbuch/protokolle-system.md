@@ -10,6 +10,8 @@ Diese Apps zeigen, was im Portal passiert: wer was geändert hat, welche E-Mails
 
 Du findest sie im Menü unter **Administration → Protokolle** und **Administration → System**.
 
+![Jobs: Hintergrundläufe mit Plan, nächstem und letztem Lauf](bilder/jobs.png)
+
 ## Protokolle
 
 | App | Wofür |

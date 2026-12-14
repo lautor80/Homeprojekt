@@ -10,6 +10,8 @@ Hier buchst du Plätze in der Halle und auf der Freianlage, siehst deine Buchung
 
 Du findest die App im Menü unter **Mein Bereich → Platz buchen**. Sie hat die Reiter **Kalender** und **Meine Buchungen**.
 
+![Platz buchen: Tageskalender der Halle mit Preisen je Stunde und Hinweis zum Aufsperren (Beispiel mit erfundenen Namen)](bilder/platz-buchen-kalender.png)
+
 ## So buchst du einen Platz
 
 1. Öffne den Reiter **Kalender** und wähle oben den Tag.

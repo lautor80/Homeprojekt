@@ -10,6 +10,8 @@ Hier stehen alle Termine des Vereins: Medenspiele, Arbeitseinsätze, Feste und S
 
 Du findest die App im Menü unter **TC Oberthal → Vereinskalender**.
 
+![Vereinskalender als Liste mit An- und Abmeldung je Termin (Beispiel mit erfundenen Namen)](bilder/vereinskalender.png)
+
 ## So meldest du dich an
 
 1. Öffne die Veranstaltung in der Liste oder im Monat.

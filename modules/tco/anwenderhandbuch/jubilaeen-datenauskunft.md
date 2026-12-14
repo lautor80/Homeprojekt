@@ -10,6 +10,8 @@ Zwei Apps rund um die Mitgliederdaten: runde Geburtstage und Vereinsjubil채en f�
 
 Du findest beide im Men체 unter **Mitglieder**.
 
+![Geburtstage und Jubil채en mit Gl체ckwunsch-Status (Beispiel mit erfundenen Namen)](bilder/jubilaeen.png)
+
 ## Geburtstage und Jubil채en
 
 1. W채hle das Jahr.

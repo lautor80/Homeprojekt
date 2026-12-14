@@ -10,6 +10,8 @@ Das Vereinshandbuch sammelt, was jedes Mitglied wissen sollte: Notfallplan, Zust
 
 Du findest beides im Menü unter **TC Oberthal**.
 
+![Vereinshandbuch: Kapitel links, Text in der Mitte, Stand des Kapitels rechts (Beispiel mit erfundenen Namen)](bilder/vereinshandbuch.png)
+
 ## Im Vereinshandbuch lesen
 
 1. Öffne **Vereinshandbuch**. Links stehen die Kapitel.

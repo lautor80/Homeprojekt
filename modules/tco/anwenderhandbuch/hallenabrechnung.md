@@ -10,6 +10,8 @@ Aus den Platzbuchungen entstehen Hallenrechnungen. Hier prüfst, druckst und ver
 
 Du findest beide Apps im Menü unter **Tennishalle**.
 
+![Hallenabrechnung: Personen mit offenen Buchungen und Rechnungen (Beispiel mit erfundenen Namen)](bilder/hallenabrechnung.png)
+
 ## So entsteht eine Hallenrechnung
 
 1. Gespielte Buchungen werden der Rechnung des Kunden zugeordnet, einzeln, gesammelt oder automatisch per Job. Abgerechnet wird erst nach dem Spieltermin.

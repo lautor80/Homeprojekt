@@ -10,6 +10,8 @@ Die Clubhausabrechnung erfasst Getränkeeinkäufe und rechnet den Absatz ab. Im 
 
 Du findest beide Apps im Menü unter **Clubhaus**.
 
+![Clubhausabrechnung: Getränkerechnungen links, Forderungsliste je Monat (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/clubhaus.png)
+
 ## Getränkerechnungen erfassen
 
 1. Getränkebelege landen über den Dokumenteneingang in Paperless. Eine KI liest die Positionen vor.

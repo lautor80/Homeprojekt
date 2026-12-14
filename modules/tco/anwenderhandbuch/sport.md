@@ -10,6 +10,8 @@ Drei Apps für den Sportwart: den Abgleich mit nuLiga, die jährliche Bestandsme
 
 Du findest sie im Menü unter **Sport**.
 
+![Spielerdaten (nuLiga): Abgleich von ID-Nr. und Leistungsklasse](bilder/spielerdaten.png)
+
 ## Spielerdaten (nuLiga)
 
 1. Lade in nuLiga unter „Mitglieder“ die Mitgliederdaten als CSV herunter.

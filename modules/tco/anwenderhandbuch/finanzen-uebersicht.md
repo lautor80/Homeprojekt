@@ -10,6 +10,8 @@ Zwei Auswertungen für den Überblick: Wie steht der Verein finanziell, und was 
 
 Du findest beide Apps im Menü unter **Finanzen**.
 
+![Einnahmen und Ausgaben: Kennzahlen und Abgleich der Geldkonten (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/finanzen.png)
+
 ## Einnahmen und Ausgaben
 
 - Kennzahlen: Einnahmen, Ausgaben, Gewinn und Geldbestand im gewählten Jahr.

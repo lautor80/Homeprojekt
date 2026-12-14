@@ -10,6 +10,8 @@ Hier erstellt der Jugendwart den Trainingsplan für das Jahr und rechnet die Stu
 
 Du findest beide Apps im Menü unter **Jugend**.
 
+![Abrechnung Jugendtraining: Kalender des Monats und erfasste Trainingszeiten (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/jugendtraining.png)
+
 ## Trainingsplan erstellen
 
 1. Öffne **Trainingsplan erstellen** und wähle das Jahr. Ein neues Jahr übernimmt die Einstellungen des Vorjahres.

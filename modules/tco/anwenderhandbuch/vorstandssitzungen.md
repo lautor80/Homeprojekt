@@ -10,6 +10,8 @@ Hier plant und protokolliert der Vorstand seine Sitzungen: Tagesordnung, Anwesen
 
 Du findest die App im Menü unter **Vorstand → Vorstandssitzungen**.
 
+![Vorstandssitzungen: Liste der Sitzungen mit Kennzahlen und Reitern (Beispiel mit erfundenen Namen)](bilder/vorstand-sitzungen.png)
+
 ## Die Reiter
 
 | Reiter | Inhalt |
@@ -54,6 +56,8 @@ Es gibt nur eine Art von Aufgabe, egal wo du sie anlegst: in der Sitzung am Tage
 ## Umlaufbeschluss
 
 Kleine Entscheidungen zwischen den Sitzungen beschließt der Vorstand online. Ein geparktes Thema startest du mit **Online abstimmen** oder im Reiter **Umlaufbeschlüsse** mit **Umlaufbeschluss starten**. Jedes Vorstandsmitglied stimmt ab. Der Beschluss ist gefasst, sobald **zwei Drittel** der Vorstandsmitglieder zugestimmt haben – auch vor Ablauf der Frist. Enthaltung und fehlende Stimme zählen nicht als Zustimmung. Das Ergebnis kommt automatisch als Punkt ins nächste Protokoll.
+
+![Dialog „Umlaufbeschluss starten“ mit Wortlaut, Regel „zwei Drittel“, Frist und Abstimmenden (Beispiel mit erfundenen Namen)](bilder/vorstand-umlauf-starten.png)
 
 ## Zuständigkeiten
 

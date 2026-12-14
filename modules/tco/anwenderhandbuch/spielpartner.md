@@ -10,6 +10,8 @@ Du suchst jemanden für ein Einzel oder einen vierten Mann fürs Doppel? Hier gi
 
 Du findest die App im Menü unter **Mein Bereich → Spielpartner finden**. Sie hat drei Reiter: **Gesuche**, **Spieler** und **Meine**.
 
+![Spielpartner finden: offene Gesuche mit Filter nach Leistungsklasse und Spielart (Beispiel mit erfundenen Namen)](bilder/spielpartner.png)
+
 ## So gibst du ein Gesuch auf
 
 1. Öffne **Gesuche** und lege ein neues Gesuch an.

@@ -10,6 +10,8 @@ Hier erfasst du Zeiten, die der Verein abrechnet oder anrechnet: als Trainer dei
 
 Du findest die App im Menü unter **Mein Bereich → Meine Zeiten**. Je nach Rolle siehst du die Art **Training**, **Projekt** oder beide.
 
+![Meine Trainingszeiten: Monatsübersicht mit Ferien und Feiertagen (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/meine-zeiten.png)
+
 ## Trainingsstunden erfassen
 
 1. Wähle die Art **Training** und den Monat.

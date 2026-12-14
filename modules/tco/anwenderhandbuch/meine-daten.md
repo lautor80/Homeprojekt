@@ -10,6 +10,8 @@ Hier siehst du, was der Verein über dich gespeichert hat: Kontaktdaten, Bankver
 
 Du findest die App im Menü unter **Mein Bereich → Meine Daten**. Bist du nur Hallennutzer ohne Mitgliedschaft, siehst du hier nur Kontaktdaten und Bankverbindung.
 
+![Meine Daten: Mitgliedschaft, Kontaktdaten, Beitragszahlung und Verträge (Beispiel mit erfundenen Namen)](bilder/meine-daten.png)
+
 ## Was du hier siehst
 
 | Bereich | Inhalt |

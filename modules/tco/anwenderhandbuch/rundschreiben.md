@@ -10,6 +10,8 @@ Mit Rundschreiben schickst du E-Mails an alle Mitglieder, an einzelne Gruppen od
 
 Du findest die App im Menü unter **Mitglieder → Rundschreiben**.
 
+![Rundschreiben: Entwürfe und terminierte Rundschreiben links](bilder/rundschreiben.png)
+
 ## So verschickst du ein Rundschreiben
 
 1. Tippe auf **Neues Rundschreiben**. Es entsteht ein Entwurf.

@@ -10,6 +10,8 @@ Hier löst du Gutscheine und Zehnerkarten ein, siehst dein Guthaben und kaufst n
 
 Du findest die App im Menü unter **Mein Bereich → Meine Gutscheine**.
 
+![Meine Gutscheine: Gutschein einlösen, kaufen und Guthaben (Beispiel mit erfundenen Namen)](bilder/meine-gutscheine.png)
+
 ## Zwei Arten
 
 | Art | Gilt für |

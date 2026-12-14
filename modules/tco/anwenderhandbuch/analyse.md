@@ -10,6 +10,8 @@ Die Mitglieder-Analyse beantwortet Fragen wie „Wie viele Jugendliche haben wir
 
 Du findest die App im Menü unter **Mitglieder → Mitglieder-Analyse**.
 
+![Mitglieder-Analyse: Suche, Gruppierung und Kennzahlen](bilder/mitglieder-analyse.png)
+
 ## So nutzt du die Analyse
 
 1. Wähle unter **Filter** zum Beispiel Stichtag, Altersgruppe, Geschlecht, Beitragsart oder Gruppe.

@@ -10,6 +10,8 @@ Hier schreibst du Beiträge für die Homepage des Vereins und die Facebook-Seite
 
 Du findest die App im Menü unter **Mitglieder → Veröffentlichen**.
 
+![Veröffentlichen: Kennzahlen je Status, Beiträge links](bilder/veroeffentlichen.png)
+
 ## So entsteht ein Beitrag
 
 1. Lege einen Entwurf an: Titel, Text, optional ein Link und bis zu 10 Bilder. Das erste Bild ist das Beitragsbild. Mit **Aus Termin / Spielbericht** startest du mit einem fertigen Text.

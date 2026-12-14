@@ -10,6 +10,8 @@ Hier füllst du den Spielbericht eines Medenspiels digital aus. Der Sportwart pr
 
 Du findest die App im Menü unter **Sport → Spielberichte**.
 
+![Spielberichte: Spieltage mit Meldelisten, Stand des Berichts und Ergebnis](bilder/spielberichte.png)
+
 ## So erfasst du einen Spielbericht
 
 1. Öffne den Spieltag deiner Mannschaft. Spieltage und Meldelisten hat der Sportwart aus nuLiga importiert.

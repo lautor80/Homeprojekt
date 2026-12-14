@@ -9,6 +9,8 @@ Dieses Kapitel zeigt dir, wie du deinen Zugang zum Vereinsportal einrichtest, di
 
 > „Kennwort“ und „Passwort“ bedeuten dasselbe. Ein Kennwort muss mindestens 10 Zeichen lang sein.
 
+![Anmeldeseite des Portals (Beispiel mit erfundenen Namen)](bilder/anmelden.png)
+
 ## Welcher Weg passt zu mir?
 
 Es gibt drei Wege zu deinem Zugang. Du brauchst nur einen davon.

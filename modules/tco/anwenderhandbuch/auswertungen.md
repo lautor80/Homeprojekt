@@ -10,6 +10,8 @@ Mit Auswertungen baust du eigene Kennzahlen, Tabellen und Diagramme aus den Date
 
 Du findest die App im Menü unter **Vorstand → Auswertungen**.
 
+![Auswertungen: gesicherte Auswertungen mit Art und Daten (Beispiel mit erfundenen Namen)](bilder/auswertungen.png)
+
 ## So baust du eine Auswertung
 
 Der Designer hat drei Spalten.

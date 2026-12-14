@@ -10,6 +10,8 @@ Ein Netz ist gerissen, eine Lampe kaputt oder eine Linie lose? Hier meldest du e
 
 Du findest die App im Menü unter **Mein Bereich → Schaden melden**. An vielen Orten hängt auch ein QR-Code, der die Meldung mit dem richtigen Ort öffnet.
 
+![Schaden melden: neue Meldung mit Ort, Art, Auswirkung, Beschreibung und Fotos](bilder/schaden-melden.png)
+
 ## So meldest du einen Schaden
 
 1. Wähle unter **Wo?** den Ort, zum Beispiel „Außenplätze · Platz 3“.

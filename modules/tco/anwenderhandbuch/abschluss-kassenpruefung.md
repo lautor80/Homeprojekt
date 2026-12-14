@@ -10,6 +10,8 @@ Am Ende des Geschäftsjahres erstellt der Kassenwart den Jahresabschluss. Die Ka
 
 Du findest beide Apps im Menü unter **Finanzen**.
 
+![Jahresabschluss: Jahresergebnis, Tätigkeitsbereiche und Überschussrechnung (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/jahresabschluss.png)
+
 ## Jahresabschluss
 
 - Einnahmen-Ausgaben-Rechnung je Tätigkeitsbereich: ideeller Bereich, Vermögensverwaltung, Zweckbetrieb, wirtschaftlicher Geschäftsbetrieb.

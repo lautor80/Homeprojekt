@@ -74,6 +74,25 @@ Kopfzeile, `**fett**` für die Namen von Knöpfen und Feldern, Verweis auf ein K
 Verweis auf eine App als `[Text]`, direkt dahinter `(/tco/meine-zeiten)`, und die **Skizze „wer ist wann dran“** als Block `ablauf` mit einer Zeile
 `Rolle: Tätigkeit` je Schritt. Anderes (HTML, Adressen nach außen) bleibt Text.
 
+**Bildschirmfotos** (seit 14.12.2026): eine eigene Zeile `![Bildunterschrift](bilder/<name>.png)` – Datei im Ordner `bilder/` neben
+den Kapiteln, Name aus Kleinbuchstaben, Ziffern und Bindestrich, nur PNG. Fehlt die Datei oder ist sie kein PNG, fällt das im Test
+auf. Anzeige im Handbuch mit Rahmen und Bildunterschrift (Aufnahmen ab 1000 px Breite mit halber Pixelbreite, sonst in
+Originalgröße), im PDF in Satzbreite mit grauer Unterschrift. Ausgeliefert über `GET /api/hilfe/handbuch/bild/<modul>/<datei>`
+(nur Angemeldete, nur Dateien aus `bilder/`). Ein bis zwei Bilder je Kapitel, vor dem ersten Abschnitt; die Unterschrift sagt, was
+zu sehen ist, und „(Beispiel mit erfundenen Namen)“ bzw. „…, Beträge verfremdet“.
+
+**Personen in Bildern – das Repository ist öffentlich:** Bilder werden im echten Portal aufgenommen, nachdem
+`scripts/handbuch-anonym.js` in der Seite gelaufen ist (nur Anzeige, nichts wird gespeichert): `anonymisieren()` ersetzt alle
+Namen aus Mitgliedern, Adressen, Benutzern und Hallenkunden durch erfundene, dazu E-Mail, Telefon, Anschrift, IBAN, Mitgliedsnummern;
+`geburtsdatenVerfremden()` für Listen mit Geburtsdaten; `betraegeVerfremden()` auf Finanzseiten (Kontostände, Zahlungen,
+Vergütungen, Kontonummern – nicht bei Preisen und Beiträgen, die das Kapitel erklärt). **Jedes Bild vor dem Einchecken ansehen:**
+Freitexte (Spitznamen, Kunden- und Vertragsnummern in Buchungstexten), Sponsoren und Namen, die zugleich normale Wörter sind
+(„Klein“, „Alt“), fängt das Skript nicht immer – dann von Hand ersetzen oder den Ausschnitt so wählen, dass die Zeilen fehlen
+(z. B. Spielerdaten, Mitglieder-Analyse: nur Kopf und Kennzahlen). Aufnahme: Browserfenster etwa 1400 × 840, Ausschnitt ab
+Seitentitel (ohne Kopfzeile und Lichterkette), Maus außerhalb, als PNG mit 256 Farben (25–120 KB).
+Ohne Bild (14.12.2026, App im Portal nicht erreichbar oder geschlossen): Meine Arbeitsstunden, Mein Verzehr, Theke, Zählerstände,
+Prozesslandschaft, Mannschaftsmeldung, Arbeitsstunden verwalten, Turniere, Instandhaltung; Bedienung und die Technik-Anhänge.
+
 **Aufbau eines Kapitels** (Vorschlag aus dem Entwurf vom 13.12.2026): Wofür ist das? · So geht es (Schritte mit den Namen der
 Knöpfe) · Was passiert danach? (mit Skizze, wenn mehrere Rollen beteiligt sind) · Gut zu wissen · Wenn etwas nicht klappt
 (Tabelle Problem/Lösung). Anrede „du“ wie in den Anleitungen der Hilfe.

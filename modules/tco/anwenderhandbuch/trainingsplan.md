@@ -10,6 +10,8 @@ Hier siehst du den freigegebenen Trainingsplan des Jugendtrainings: wann welche 
 
 Du findest die App im Menü unter **Mein Bereich → Trainingsplan**.
 
+![Trainingsplan des Jahres mit Ferien, Feiertagen und Sonderterminen](bilder/trainingsplan.png)
+
 ## So nutzt du den Plan
 
 1. Öffne **Trainingsplan**. Es erscheint der Plan des laufenden Jahres.

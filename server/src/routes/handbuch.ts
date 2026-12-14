@@ -1,9 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../auth.js';
 import { heute } from '../datum.js';
 import { BusinessError } from '../errors.js';
-import { kopfVon, ordnerLesen, zusammen, type Handbuch } from '../lib/handbuch.js';
+import { BILD_NAME, kopfVon, ordnerLesen, zusammen, type Handbuch } from '../lib/handbuch.js';
 import { handbuchDrucken, type Marke } from '../lib/handbuch-pdf.js';
 import { activeModules } from '../modules.js';
 
@@ -19,6 +21,14 @@ export function handbuchLaden(): Handbuch {
   if (gemerkt && process.env.NODE_ENV === 'production') return gemerkt;
   gemerkt = zusammen(activeModules().flatMap((m) => (m.anwenderhandbuch ? [ordnerLesen(m.id, m.anwenderhandbuch.verzeichnis)] : [])));
   return gemerkt;
+}
+
+/** Bildschirmfoto eines Moduls lesen (nur Namen aus BILD_NAME, nur aus dem Ordner bilder/ des Handbuchs) – sonst null */
+export function bildLesen(modul: string, datei: string): Buffer | null {
+  const m = activeModules().find((x) => x.id === modul && x.anwenderhandbuch);
+  if (!m || !BILD_NAME.test(datei)) return null;
+  const p = path.join(m.anwenderhandbuch!.verzeichnis, 'bilder', datei);
+  return fs.existsSync(p) ? fs.readFileSync(p) : null;
 }
 
 async function marke(): Promise<Marke> {
@@ -42,6 +52,14 @@ export async function handbuchRoutes(app: FastifyInstance) {
     return k;
   });
 
+  /** Bildschirmfoto zu einem Kapitel (14.12.2026) – wie der Text für jeden Angemeldeten */
+  app.get('/api/hilfe/handbuch/bild/:modul/:datei', angemeldet, async (req, reply) => {
+    const { modul, datei } = z.object({ modul: z.string().max(40), datei: z.string().max(120) }).parse(req.params);
+    const b = bildLesen(modul, datei);
+    if (!b) throw new BusinessError('Bild nicht gefunden.', 404);
+    return reply.type('image/png').header('cache-control', 'private, max-age=3600').send(b);
+  });
+
   /** Handbuch als PDF: kapitel = Ids, durch Komma getrennt (die Oberfläche schickt, was der Benutzer sieht); ohne Angabe alle */
   app.get('/api/hilfe/handbuch/pdf', angemeldet, async (req, reply) => {
     const q = z.object({ kapitel: z.string().max(8000).optional() }).parse(req.query);
@@ -49,7 +67,7 @@ export async function handbuchRoutes(app: FastifyInstance) {
     const ids = q.kapitel ? new Set(q.kapitel.split(',')) : null;
     const kapitel = h.kapitel.filter((k) => !ids || ids.has(k.id));
     if (!kapitel.length) throw new BusinessError('Kein Kapitel zum Drucken gewählt.');
-    const pdf = await handbuchDrucken(h, kapitel, await marke(), heute());
+    const pdf = await handbuchDrucken(h, kapitel, await marke(), heute(), bildLesen);
     return reply.type('application/pdf').header('cache-control', 'private, no-store')
       .header('content-disposition', `inline; filename="Anwenderhandbuch.pdf"`).send(pdf);
   });

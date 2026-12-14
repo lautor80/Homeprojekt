@@ -10,6 +10,8 @@ In der Mitgliederverwaltung pflegst du alle Personen des Vereins: Stammdaten, Ba
 
 Du findest beide Apps im Menü unter **Mitglieder**.
 
+![Mitglieder: Filter und Liste links, Details rechts (Beispiel mit erfundenen Namen)](bilder/mitglieder.png)
+
 ## Ein Mitglied ansehen und ändern
 
 1. Öffne **Mitglieder** und such über Name oder Mitgliedsnummer. Filter helfen, etwa „aktiv“ oder „E-Mail unzustellbar“.
