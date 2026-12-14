@@ -4,7 +4,7 @@ teil: 7
 reihenfolge: 20
 apps: /admin/einstellungen, /admin/funktionen, /admin/hilfe
 fuer: Administratoren, Vorstand
-stand: 2026-12-13
+stand: 2026-12-14
 ---
 In den Einstellungen steht alles, was der Verein selbst festlegt: Vereinsdaten, Bank, Preise der Abrechnung, Texte der E-Mails und vieles mehr. Unter **Funktionen** schaltest du ganze Apps ein oder aus. Unter **Hilfe und Neuigkeiten** pflegst du Erklärvideos und Meldungen.
 
@@ -32,8 +32,11 @@ Was die wichtigsten Einstellungen technisch bewirken, steht im Anhang unter [Tec
 
 ## Funktionen
 
-- Jede App und manche Teilfunktion hat einen Schalter. Aus heißt: für alle unsichtbar, auch für Administratoren. Daten und Rollen bleiben erhalten.
-- Mit dem Kalendersymbol beschränkst du eine App auf einen **Zeitraum im Jahr**, etwa die Mannschaftsmeldung vom 1.11. bis 12.12.
+Die Seite zeigt Anwendungen, Bereiche, Apps und einzelne Funktionen als Baum mit Schaltern. Oben: Suche (App, Funktion), **Alle aufklappen** und **Zuklappen**.
+
+- Aus heißt: für alle unsichtbar, auch für Administratoren. Daten und Rollen bleiben erhalten. Beim Abschalten fragt das Portal nach (**Funktion abschalten**).
+- Mit dem Kalendersymbol (**Zeitraum im Jahr festlegen**) beschränkst du eine App auf **Nur in einem Zeitraum des Jahres** mit **Von (jedes Jahr)** und **Bis (einschließlich)**, etwa die Mannschaftsmeldung vom 1.11. bis 12.12. Ein Zeitraum darf über den Jahreswechsel reichen.
+- **Sichern** schreibt die Änderungen, **Auf Standard zurücksetzen** stellt die Auslieferung wieder her.
 
 ## Hilfe und Neuigkeiten
 
