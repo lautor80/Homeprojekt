@@ -1,6 +1,6 @@
 # Vorstand: Umlaufbeschluss (online abstimmen zwischen den Sitzungen)
 
-Stand 12.12.2026 · umgesetzt (Variante C, Entscheidung Torsten 12.12.2026) · Migration 184.
+Stand 14.12.2026 · umgesetzt (Variante C, Entscheidung Torsten 12.12.2026) · Migration 184, Zweidrittelmehrheit seit Migration 202 (#745).
 
 Kleinigkeiten zwischen zwei Sitzungen beschließt der Vorstand online. Das Ergebnis kommt automatisch als Tagesordnungspunkt
 ins nächste Protokoll, mit derselben Beschlussnummer.
@@ -14,7 +14,11 @@ ins nächste Protokoll, mit derselben Beschlussnummer.
   lässt sich nur einstellen, wenn die Stelle in Satzung/GO angegeben wird (Pflichtfeld).
 - **Entschieden (Torsten, 12.12.2026):** Die Satzung schließt Umlaufbeschlüsse nicht aus. Abstimmen darf **nur der Vorstand**,
   nicht der erweiterte Vorstand. In den Einstellungen muss die Gruppe für Umlaufbeschlüsse daher nur den Vorstand enthalten;
-  Untergruppen zählen mit. Wer abstimmt, zeigt der Dialog „Umlaufbeschluss starten“. Vorgabe weiter einstimmig, 500 €.
+  Untergruppen zählen mit. Wer abstimmt, zeigt der Dialog „Umlaufbeschluss starten“. Betragsgrenze 500 €.
+- **Geändert (14.12.2026, #745): immer Zweidrittelmehrheit.** Nicht jedes Vorstandsmitglied hat einen Portalzugang – ein
+  einstimmiger Umlauf käme dann nie zustande. Angenommen ist ein Umlauf, sobald **zwei Drittel der Abstimmenden (aufgerundet)**
+  zugestimmt haben, bei 8 also 6. Die Wahl zwischen *einstimmig* und *Mehrheit* entfällt; beide Regeln stehen nur noch an früher
+  abgeschlossenen Umläufen. Die Grundlage in Satzung/GO ist eine freie Angabe und steht auf der Stimmliste.
 
 ## 2. Ablauf
 
@@ -22,11 +26,14 @@ ins nächste Protokoll, mit derselben Beschlussnummer.
    Thema muss geparkt sein) oder im Reiter *Umlaufbeschlüsse* → *Umlaufbeschluss starten* (dann entsteht das Thema mit).
    Pflicht: Titel, Wortlaut, Frist (Vorgabe aus den Einstellungen, 2–60 Tage). Optional: Begründung, Betrag, Folgeaufgabe
    (Titel, wer, bis wann). Anlagen hängen am Thema.
-   **Regel je Umlauf** (Issue 689): *Angenommen, wenn* „alle zustimmen“ oder „die Mehrheit reicht“, vorbelegt aus den
-   Einstellungen. Für *Mehrheit* ist die **Grundlage** Pflicht (vorbelegt aus den Einstellungen, je Umlauf änderbar, z. B.
-   „§ 9 GO“); sie steht im Umlauf und im Protokoll. Gedacht für kleine Ausgaben bis zur Betragsgrenze (z. B. Balleinkauf),
-   die damit dokumentiert sind. Ohne Regelung in Satzung/GO bleibt rechtlich nur *einstimmig* (§ 32 Abs. 3 BGB).
-   Gesperrt: Betrag über der Grenze; bei *einstimmig* ein Vorstandsmitglied ohne Portal-Zugang (es könnte nie zustimmen).
+   **Regel:** immer Zweidrittelmehrheit (seit #745; vorher je Umlauf *einstimmig* oder *Mehrheit*, Issue 689). Der Dialog zeigt
+   „zwei Drittel der Vorstandsmitglieder – hier 6 von 8“ und wer keinen Portalzugang hat. Gedacht für kleine Ausgaben bis zur
+   Betragsgrenze (z. B. Balleinkauf) und Kleinigkeiten wie den Verkauf eines Geräts.
+   Gesperrt: Betrag über der Grenze; zu wenige Vorstandsmitglieder mit Portalzugang, um die zwei Drittel zu erreichen.
+   **Anlagen und Links** gibt es im Dialog bewusst nicht: Sie hängen am Thema im Parkplatz (beim Start aus dem Reiter entsteht es
+   mit; Anlage danach dort hochladen, Link in die Begründung oder als Anmerkung). Wer die Anlage schon in der ersten
+   Benachrichtigung zeigen will, parkt zuerst das Thema, lädt die Anlage hoch und startet dann im Thema *Online abstimmen*.
+   Beim Abstimmen sind die Anlagen des Themas verlinkt.
 2. **Benachrichtigen:** Push und E-Mail (Vorlage *vorstand.umlauf.start*) an alle, die abstimmen. Die Abstimmung steht in
    *Meine Aufgaben* und im Arbeitsvorrat („Abstimmen: …“).
 3. **Abstimmen** (nur für sich selbst, Person aus der Anmeldung, am PC oder Handy unter `/tco/umlauf?u=<id>`):
@@ -34,15 +41,18 @@ ins nächste Protokoll, mit derselben Beschlussnummer.
    die letzte Stimme. Jede Stimme wird mit Zeitpunkt und dem Hash des Wortlauts gespeichert und lässt sich nicht ändern oder löschen
    (Trigger `vs_umlauf_stimme_sperre`). Ein Kommentar erscheint auch als Anmerkung am Thema.
 4. **Auswerten** – sofort, sobald das Ergebnis feststeht, sonst nach Fristende (Job):
-   - *einstimmig*: angenommen, wenn alle zugestimmt haben; sonst *nicht zustande gekommen*, sobald alle abgestimmt haben oder die Frist vorbei ist.
-   - *Mehrheit*: entschieden, wenn alle abgestimmt haben oder die Frist vorbei ist; angenommen, wenn mehr Zustimmung als Ablehnung
-     und mindestens die Hälfte abgestimmt hat.
+   - *Zweidrittelmehrheit*: angenommen, sobald zwei Drittel der Abstimmenden (aufgerundet) zugestimmt haben – auch vor Fristende;
+     sonst *nicht zustande gekommen*, sobald alle abgestimmt haben oder die Frist vorbei ist. Enthaltung und fehlende Stimme zählen
+     nicht als Zustimmung.
+   - früher abgeschlossene Umläufe behalten ihre Regel (*einstimmig*: alle müssen zustimmen; *Mehrheit*: mehr Zustimmung als
+     Ablehnung, mindestens die Hälfte stimmt ab).
    - *In Sitzung besprechen* beendet den Umlauf sofort.
 5. **Folgen:**
    - *angenommen*: Beschlussnummer *B Jahr/lfd* (gemeinsame Reihe mit den Protokollbeschlüssen), Folgeaufgabe als Schritt am Thema,
      Thema abgeschlossen („Umlaufbeschluss B …“).
    - sonst: Thema bleibt im Parkplatz (bei *In Sitzung besprechen* mit Priorität hoch).
-   - Ergebnismail an alle, Stimmliste als PDF nach Paperless (wenn aktiv).
+   - Ergebnismail an alle, Stimmliste als PDF nach Paperless (wenn aktiv; Kontext *Umlaufbeschluss des Vorstands*, bei jedem Ergebnis).
+     Ein eigenes Beschluss-Dokument entsteht nicht – der Beschluss steht unter *Beschlüsse* und im nächsten Protokoll.
 6. **Nächstes Protokoll:** *Tagesordnung vorschlagen* (oder der Hinweis in der Sitzung *In diese Sitzung übernehmen*) legt den TOP
    **„Umlaufbeschlüsse seit der letzten Sitzung“** nach der Genehmigung des Protokolls an. Angenommene werden ein Beschluss-Eintrag
    mit derselben Nummer und den Stimmen, die anderen ein Info-Eintrag. Ist schon eine Sitzung geplant, wird gleich beim Abschluss
@@ -64,8 +74,8 @@ Administration → Einstellungen → TC Oberthal → Vorstandssitzungen, Abschni
 
 | Feld | Vorgabe | Bedeutung |
 |---|---|---|
-| Angenommen, wenn | alle zustimmen | oder Mehrheit (nur mit Grundlage) |
-| Grundlage | leer | Stelle in Satzung/GO, steht auf der Stimmliste |
+| Angenommen, wenn | Zweidrittelmehrheit | fest seit #745 – keine Auswahl mehr |
+| Grundlage | leer | Stelle in Satzung/GO (freie Angabe), steht auf der Stimmliste |
 | Betragsgrenze | 500 € | darüber kein Umlauf; leer = keine Grenze |
 | Standardfrist | 7 Tage | 2–60 |
 | Wer stimmt ab | Vorstandsgruppe | eigene Gruppe möglich (z. B. nur § 26-Vorstand) |
@@ -89,5 +99,6 @@ Die Liste der Abstimmenden wird beim Start festgehalten (`vs_umlauf.berechtigte`
 ## 5. Bewusst nicht gemacht
 
 - **Wortlaut ändern** während des Umlaufs: nicht möglich. Zurückziehen und neu starten, damit keine Stimme zu einem anderen Text zählt.
+- **Anlagen und Links im Dialog**: Sie gehören ans Thema (siehe Ablauf, Punkt 1) – so liegen Unterlagen, Rückfragen und Stimmen an einer Stelle (Torsten 14.12.2026: „passt so“).
 - **„Kleinigkeit“ prüfen**: Die App setzt nur die Betragsgrenze. Satzungsthemen, Personalentscheidungen, Beiträge gehören in die Sitzung (Hinweis im Dialog).
 - **WhatsApp-Abstimmung** als Alternative: rechtlich schwächer (kein fester Wortlaut, Stimmen verstreut) und kein automatischer Protokolleintrag.
