@@ -1,0 +1,110 @@
+import { useState, type ReactNode } from 'react';
+import { Button, Icon, Input, Link, MessageStrip } from '@ui5/webcomponents-react';
+import { AblageFlaeche, useAblageZiel, type AblageZiel } from '@core/ablage';
+import { Section } from '@core/components/Section';
+import { toast } from '@core/toast';
+import './anlagen.css';
+
+/**
+ * Anlagen-Rahmen – die eine Darstellung von Anlagen im ganzen Portal (Vorbild: Umlaufbeschluss, Rückmeldung Torsten 14.12.2026).
+ * Ein Rahmen „Anlagen (n)“ mit der Liste (Symbol Datei/Link, Name als Link, Ablage-Symbol, Größe, Herkunft, Entfernen),
+ * darunter die Ablagefläche „Dateien hierher ziehen, klicken oder Strg+V“ (@core/ablage), „Link verknüpfen“ und ein kurzer
+ * Hinweis, wohin die Dateien gehen. Die ganze Seite bzw. der Dialog nimmt Dateien per Drag & Drop und Strg+V an (seitenZiel).
+ *
+ * Der Rahmen kennt keine Routen: Laden, Ablegen, Verknüpfen und Entfernen gibt die Anwendung als Funktionen mit. Ohne
+ * `hochladen` ist der Rahmen nur Anzeige (z. B. abgeschlossen, keine Rechte, nur referenzierte Anlagen).
+ * Regeln für neue Anwendungen: docs/portal/anlagen.md.
+ */
+export interface RahmenAnlage {
+  key: string | number;
+  name: string;
+  /** Datei öffnen bzw. Link-Ziel; ohne href nur Text (z. B. vorgemerkt, noch nicht hochgeladen) */
+  href?: string | null;
+  /** Verknüpfung (Link) statt Datei */
+  link?: boolean;
+  groesse?: number | null;
+  /** Stand der Ablage (z. B. Paperless-Symbol) */
+  symbol?: ReactNode;
+  /** Herkunft/Zusatz, grau hinter dem Namen – z. B. „aus Thema „…““, „zur Aufgabe „…““ */
+  info?: ReactNode;
+  /** Entfernen erlaubt – Rückgabe = Meldung */
+  entfernen?: (() => Promise<string | void> | string | void) | null;
+}
+
+/** Dateigröße deutsch: „800 B“, „12,5 KB“, „1,5 MB“ */
+export const anlageGroesse = (b: number) => (b < 1024 ? `${b} B` : b < 1048576
+  ? `${(b / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} KB`
+  : `${(b / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`);
+
+export const ANLAGEN_HINWEIS = 'Dateien gehen nach Paperless, das Portal speichert nur die Verknüpfung.';
+
+export function AnlagenRahmen({
+  titel = 'Anlagen', ablageTitel, anlagen, hochladen, verknuepfen, hinweis = ANLAGEN_HINWEIS, leer = 'keine', seitenZiel = true,
+  vorne, hinten, className, actions,
+}: {
+  /** Überschrift des Rahmens */
+  titel?: string;
+  /** wohin abgelegt wird – erscheint in der Meldung der Ablage, z. B. „Thema „Flutlicht““ */
+  ablageTitel: string;
+  anlagen: RahmenAnlage[];
+  /** Dateien ablegen – Rückgabe = Meldung; fehlt = keine Ablage */
+  hochladen?: ((files: File[]) => Promise<string | void>) | null;
+  /** Link verknüpfen – fehlt = kein Knopf */
+  verknuepfen?: ((url: string, bezeichnung: string | null) => Promise<string | void>) | null;
+  hinweis?: ReactNode;
+  /** Text bei leerer Liste ohne Ablage */
+  leer?: string;
+  /** die ganze Seite / der ganze Dialog nimmt Dateien an (Drag & Drop, Strg+V) – aus, wenn die Seite selbst schon ein Ziel hat */
+  seitenZiel?: boolean;
+  /** zusätzliche Einträge vor bzw. hinter der Liste (z. B. Projektantrag) */
+  vorne?: ReactNode; hinten?: ReactNode;
+  className?: string;
+  actions?: ReactNode;
+}) {
+  const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+
+  const ziel: AblageZiel | null = hochladen ? { titel: ablageTitel, annehmen: (files) => hochladen(files) } : null;
+  useAblageZiel(seitenZiel ? ziel : null);
+
+  async function tun(fn: () => Promise<string | void> | string | void) {
+    setBusy(true); setFehler(null);
+    try { const t = await fn(); if (t) toast(t); return true; } catch (e) { setFehler((e as Error).message); return false; } finally { setBusy(false); }
+  }
+  async function linkDazu() {
+    if (!link?.url.trim() || !verknuepfen) return;
+    if (await tun(() => verknuepfen(link.url.trim(), link.bezeichnung.trim() || null))) setLink(null);
+  }
+
+  return (
+    <Section title={titel} count={anlagen.length} actions={actions} className={`portal-anl${className ? ` ${className}` : ''}`}>
+      {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
+      <div className="portal-anl__liste">
+        {vorne}
+        {anlagen.map((a) => (
+          <span key={a.key} className="portal-anl__eintrag">
+            <Icon name={a.link ? 'chain-link' : 'attachment'} />
+            {a.href ? <Link href={a.href} target="_blank" tooltip={a.link ? a.href : undefined}>{a.name}</Link> : <span>{a.name}</span>}
+            {a.symbol}
+            {!a.link && !!a.groesse && <span className="portal-muted portal-small">{anlageGroesse(a.groesse)}</span>}
+            {a.info && <span className="portal-muted portal-small">{a.info}</span>}
+            {a.entfernen && <Button design="Transparent" icon="decline" tooltip="Anlage entfernen" disabled={busy} onClick={() => tun(a.entfernen!)} />}
+          </span>
+        ))}
+        {hinten}
+        {!anlagen.length && !vorne && !hinten && !ziel && <span className="portal-muted">{leer}</span>}
+      </div>
+      {ziel && <AblageFlaeche ziel={ziel} kompakt text="Dateien hierher ziehen, klicken oder Strg+V" />}
+      {verknuepfen && (link ? (
+        <span className="portal-anl__link">
+          <Input placeholder="https://…" value={link.url} accessibleName="Adresse der Verknüpfung" onInput={(e) => setLink({ ...link, url: e.target.value })} style={{ flex: '1 1 100%' }} />
+          <Input placeholder="Bezeichnung (optional)" value={link.bezeichnung} accessibleName="Bezeichnung der Verknüpfung" onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })} style={{ flex: '1 1 100%' }} />
+          <Button icon="add" disabled={!link.url.trim() || busy} onClick={linkDazu}>Hinzufügen</Button>
+          <Button design="Transparent" icon="decline" tooltip="abbrechen" onClick={() => setLink(null)} />
+        </span>
+      ) : <Button design="Transparent" icon="chain-link" disabled={busy} className="portal-anl__linkknopf" onClick={() => setLink({ url: '', bezeichnung: '' })}>Link verknüpfen</Button>)}
+      {(ziel || verknuepfen) && hinweis && <span className="portal-muted portal-small">{hinweis}</span>}
+    </Section>
+  );
+}

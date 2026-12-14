@@ -262,7 +262,7 @@ flowchart LR
 | platz | 96 |
 | praesentation | 12 |
 | produkte | 6 |
-| projekte | 24 |
+| projekte | 27 |
 | prozessplan | 3 |
 | rundschreiben | 25 |
 | schluessel | 25 |

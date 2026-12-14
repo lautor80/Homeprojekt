@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, Option, Select, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
-import { AblageSymbol, AnlageZiel, dateienLesen } from '../vorstand/AnlageAblage';
+import { AblageSymbol, dateienLesen } from '../vorstand/AnlageAblage';
+import { ANLAGEN_HINWEIS, AnlagenRahmen } from '@core/components/AnlagenRahmen';
 
 /**
  * Checklisten – Dokumente und Links, Wiederholung und Aufgaben (Issue 713/688):
@@ -30,49 +31,22 @@ export function AnlagenKnopf({ anzahl, pflege, titel, text, onClick }: { anzahl:
   );
 }
 
-/** Dokumente und Links einer Checkliste (punkt = null) oder eines Punkts: Liste, Hochladen (auch Ziehen und Ablegen) und Link */
+/**
+ * Dokumente und Links einer Checkliste (punkt = null) oder eines Punkts – im einheitlichen Anlagen-Rahmen
+ * (@core/components/AnlagenRahmen, wie beim Umlaufbeschluss): Liste, Drag & Drop/Klick/Strg+V, Link verknüpfen.
+ */
 export function AnlagenInhalt({ c, punkt, pflege, onGeaendert }: { c: Liste; punkt: Punkt | null; pflege: boolean; onGeaendert: () => Promise<unknown> | void }) {
-  const [busy, setBusy] = useState(false);
-  const [fehler, setFehler] = useState<string | null>(null);
-  const [link, setLink] = useState({ url: '', bezeichnung: '' });
-  const datei = useRef<HTMLInputElement>(null);
   const anlagen = punkt ? punkt.anlagen : c.anlagen;
   const extra = { schritt_id: punkt?.id ?? null };
-  async function tun(fn: () => Promise<{ text?: string }>) {
-    setBusy(true); setFehler(null);
-    try { const r = await fn(); if (r?.text) toast(r.text); await onGeaendert(); } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
-  }
-  const hochladen = async (files: File[]) => { if (files.length) await tun(async () => api.post<{ text: string }>(`${CL}/${c.id}/anlagen`, { ...extra, dateien: await dateienLesen(files) })); };
   return (
-    <AnlageZiel titel={punkt ? punkt.titel : c.titel} url={`${CL}/${c.id}/anlagen`} extra={extra} aus={!pflege} onFertig={onGeaendert}>
-      <div className="portal-cl__dialog">
-        {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
-        {anlagen.length === 0 ? <Text className="portal-muted">Noch kein Dokument und kein Link.</Text> : (
-          <AnlagenListe anlagen={anlagen} pflege={pflege} busy={busy} onLoeschen={(a) => tun(() => api.del<{ text: string }>(`${CL}/anlagen/${a.id}`))} />
-        )}
-        {pflege && (
-          <>
-            <div className="portal-row">
-              <Button icon="upload" disabled={busy} onClick={() => datei.current?.click()}>Dokument hochladen</Button>
-              <input ref={datei} type="file" multiple hidden onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void hochladen(f); }} />
-              <Text className="portal-muted portal-small">oder Dateien hierher ziehen</Text>
-            </div>
-            <div className="portal-cl__zwei">
-              <label className="portal-cl__feld"><span>Link (Web-Adresse)</span>
-                <Input value={link.url} placeholder="https://…" onInput={(e) => setLink({ ...link, url: e.target.value })} /></label>
-              <label className="portal-cl__feld"><span>Bezeichnung</span>
-                <Input value={link.bezeichnung} maxlength={200} onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })} /></label>
-            </div>
-            <div className="portal-row">
-              <Button icon="add" disabled={busy || !link.url.trim()} onClick={() => tun(async () => { const r = await api.post<{ text: string }>(`${CL}/${c.id}/links`, { ...extra, ...link }); setLink({ url: '', bezeichnung: '' }); return r; })}>Link hinzufügen</Button>
-            </div>
-            <Text className="portal-muted portal-small">
-              Dokumente werden in Paperless abgelegt – das Portal speichert nur die Verknüpfung. Wird aus dem Punkt eine Aufgabe, gehen Dokumente und Links mit.
-            </Text>
-          </>
-        )}
-      </div>
-    </AnlageZiel>
+    <AnlagenRahmen ablageTitel={punkt ? `Punkt „${punkt.titel}“` : `Checkliste „${c.titel}“`} leer="Noch kein Dokument und kein Link."
+      anlagen={anlagen.map((a) => ({
+        key: a.id, name: a.dateiname, href: `/api${CL}/anlagen/${a.id}`, link: !!a.url, groesse: a.groesse, symbol: <AblageSymbol a={a} />, info: a.erstellt_von,
+        entfernen: pflege ? async () => { const r = await api.del<{ text: string }>(`${CL}/anlagen/${a.id}`); await onGeaendert(); return r.text; } : null,
+      }))}
+      hochladen={pflege ? async (files) => { const r = await api.post<{ text: string }>(`${CL}/${c.id}/anlagen`, { ...extra, dateien: await dateienLesen(files) }); await onGeaendert(); return r.text; } : null}
+      verknuepfen={pflege ? async (url, bezeichnung) => { const r = await api.post<{ text: string }>(`${CL}/${c.id}/links`, { ...extra, url, bezeichnung }); await onGeaendert(); return r.text; } : null}
+      hinweis={`${ANLAGEN_HINWEIS} Wird aus dem Punkt eine Aufgabe, gehen Dokumente und Links mit.`} />
   );
 }
 

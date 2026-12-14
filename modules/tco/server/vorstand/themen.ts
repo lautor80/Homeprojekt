@@ -315,7 +315,7 @@ async function umlaufSperre(tx: Db, themaId: number, meldung: string) {
   if (u) throw new BusinessError(meldung);
 }
 
-async function themaFuerAenderung(tx: Db, id: number, o: { userId: string | null; alle: boolean }) {
+export async function themaFuerAenderung(tx: Db, id: number, o: { userId: string | null; alle: boolean }) {
   const [t] = await tx`select th.*, tp.status as top_status from tco.vs_themen th left join tco.vs_tops tp on tp.id = th.top_id where th.id = ${id} for update of th`;
   if (!t) throw new BusinessError('Das Thema gibt es nicht (mehr).', 404);
   if (!o.alle && (!o.userId || t.einreicher_user !== o.userId)) throw new BusinessError('Nur der Einreicher oder wer Vorstandssitzungen pflegt, darf das Thema ändern.', 403);

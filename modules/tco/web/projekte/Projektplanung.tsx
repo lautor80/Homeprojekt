@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Link, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer, Text, TextArea,
+  BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Option, Select, Tab, TabContainer, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -23,8 +23,8 @@ import { WegLeiste, type WegStation } from '../vorstand/WegLeiste';
 import { KapazitaetSicht } from '../vorstand/Kapazitaet';
 import { ProjektBeschluesse, ProjektEntscheidHinweis, type ProjektBeschluss, type ProjektEntscheidung } from '../vorstand/ProjektEntscheid';
 import { useCan } from '@core/session';
-import { AblageFlaeche, useAblageZiel, type AblageZiel } from '@core/ablage';
-import { dateienLesen } from '../vorstand/AnlageAblage';
+import { ANLAGEN_HINWEIS, AnlagenRahmen } from '@core/components/AnlagenRahmen';
+import { AblageSymbol, dateienLesen } from '../vorstand/AnlageAblage';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 /**
@@ -49,7 +49,7 @@ interface Vorgang extends GanttVorgang {
   stunden: { plan: number; ist: number; gemeldet: number }; anlagen: number;
 }
 interface Dokument {
-  id: number; dateiname: string; url: string | null; paperless_id: number | null; groesse: number; erstellt_am: string; erstellt_von: string;
+  id: number; dateiname: string; url: string | null; paperless_id: number | null; ablage_fehler?: string | null; groesse: number; erstellt_am: string; erstellt_von: string;
   thema_id: number; thema: string; schritt_id: number | null; vorgang: string | null;
 }
 interface Arbeit { id: number; vorgang_id: number | null; adrnr: string | null; name: string; taetigkeit: string | null; personen: number; stunden: number; satz: number | null; satz_gilt: number; wert: number }
@@ -135,16 +135,15 @@ export function Projektplanung() {
   const vorstand = s?.vorstand ?? [];
   const foe = useFoerderung(p?.id ?? null);
   const aenderbar = pflege && !!p && p.status !== 'ABGESCHLOSSEN';
-  /** Dokumente direkt zum Projekt ablegen (Drag & Drop, Auswahl, Strg+V) – gleiche Ablage wie Anlagen im Vorstand (@core/ablage) */
-  const dokZiel: AblageZiel | null = aenderbar ? {
-    titel: `Projekt „${p!.bezeichnung}“`,
-    annehmen: async (files) => {
-      const r = await api.post<{ text: string; sicht: Sicht }>(`${PJ}/${p!.id}/dokumente`, { dateien: await dateienLesen(files) });
-      zeigen(r.sicht);
-      return r.text;
-    },
+  /**
+   * Anlagen des Projekts im einheitlichen Rahmen (@core/components/AnlagenRahmen, wie beim Umlaufbeschluss): direkt abgelegte Dateien
+   * und Links liegen am Projektthema; Anlagen der Themen und Vorgänge bleiben dort und werden hier nur angezeigt (Herkunft grau).
+   */
+  const dokHochladen = aenderbar ? async (files: File[]) => {
+    const r = await api.post<{ text: string; sicht: Sicht }>(`${PJ}/${p!.id}/dokumente`, { dateien: await dateienLesen(files) });
+    zeigen(r.sicht);
+    return r.text;
   } : null;
-  useAblageZiel(dokZiel);
 
   /** Thema im Themenparkplatz mit diesem Projekt anlegen (Issue 692) */
   async function imVorstand() {
@@ -316,26 +315,21 @@ export function Projektplanung() {
                                 onThema={can('tco.vorstand:display') ? (tid) => navigate(`/tco/vorstand?tab=themen&thema=${tid}`) : undefined} />
           </>)}
         </Section>
-        <Section title="Dokumente" count={pl.dokumente.length + (pl.paperless ? 1 : 0)}>
-          {(() => { const inhalt = pl.dokumente.length || pl.paperless ? (
-            <ul className="pj-vorstand">
-              {pl.paperless && <li><Link onClick={() => setPdf(true)}>Projektantrag</Link><Text className="portal-muted"> · in Paperless abgelegt am {dat(pl.paperless.am)}</Text></li>}
-              {pl.dokumente.map((d) => (
-                <li key={d.id}>
-                  <Link href={d.url ?? `${PJ}/${p.id}/dokumente/${d.id}`} target="_blank" tooltip={d.url ?? undefined}>{d.dateiname}</Link>
-                  <Text className="portal-muted"> · {d.vorgang ? `Vorgang „${d.vorgang}“` : d.thema === 'Projekt' ? 'Projekt' : `Thema „${d.thema}“`} · {d.erstellt_von}, {dat(d.erstellt_am.slice(0, 10))}</Text>
-                </li>
-              ))}
-            </ul>
-          ) : dokZiel ? null : <Empty>Noch keine Dokumente. Dateien hängt man an die Aufgabe (Vorgang) oder an das Thema im Vorstand. Sie erscheinen dann hier.</Empty>;
-            if (!dokZiel) return inhalt;
-            return (<>
-              {inhalt && <AblageFlaeche ziel={dokZiel}>{inhalt}</AblageFlaeche>}
-              <AblageFlaeche ziel={dokZiel} kompakt={!!inhalt} titel="Dokumente zum Projekt ablegen"
-                             text={inhalt ? undefined : 'Dateien hierher ziehen, klicken zum Auswählen oder Screenshot mit Strg+V einfügen. Dateien zu einem Vorgang hängt man an die Aufgabe.'} />
-            </>);
-          })()}
-        </Section>
+        <AnlagenRahmen titel="Anlagen" ablageTitel={`Projekt „${p.bezeichnung}“`} hochladen={dokHochladen}
+          leer="Noch keine Anlagen. Dateien zu einem Vorgang hängt man an die Aufgabe, Anlagen eines Themas im Vorstand erscheinen hier."
+          vorne={pl.paperless && <span className="portal-anl__eintrag"><Icon name="pdf-attachment" /><Link onClick={() => setPdf(true)}>Projektantrag</Link><span className="portal-muted portal-small">in Paperless abgelegt am {dat(pl.paperless.am)}</span></span>}
+          anlagen={pl.dokumente.map((d) => ({
+            key: d.id, name: d.dateiname, href: d.url ?? `${PJ}/${p.id}/dokumente/${d.id}`, link: !!d.url, groesse: d.groesse,
+            symbol: <AblageSymbol a={d} />,
+            info: `${d.vorgang ? `Vorgang „${d.vorgang}“` : d.thema === 'Projekt' ? 'Projekt' : `aus Thema „${d.thema}“`} · ${d.erstellt_von}, ${dat(d.erstellt_am.slice(0, 10))}`,
+            entfernen: aenderbar && d.thema === 'Projekt' && !d.schritt_id ? async () => {
+              const r = await api.del<{ text: string; sicht: Sicht }>(`${PJ}/${p.id}/dokumente/${d.id}`); zeigen(r.sicht); return r.text;
+            } : null,
+          }))}
+          verknuepfen={aenderbar ? async (url, bezeichnung) => {
+            const r = await api.post<{ text: string; sicht: Sicht }>(`${PJ}/${p.id}/links`, { url, bezeichnung }); zeigen(r.sicht); return r.text;
+          } : null}
+          hinweis={`${ANLAGEN_HINWEIS} Anlagen aus Themen und Vorgängen bleiben dort und werden hier angezeigt.`} />
       </Tab>
 
       <Tab data-key="kosten" text="Kosten und Finanzierung" icon="money-bills" additionalText={String(p.positionen.length)} selected={tab === 'kosten'}>

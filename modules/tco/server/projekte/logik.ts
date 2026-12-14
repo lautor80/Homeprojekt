@@ -58,20 +58,20 @@ export interface Planung {
   buchungen: ProjektBuchungen;
 }
 export interface ProjektDokument {
-  id: number; dateiname: string; url: string | null; paperless_id: number | null; groesse: number; erstellt_am: string; erstellt_von: string;
+  id: number; dateiname: string; url: string | null; paperless_id: number | null; ablage_fehler: string | null; groesse: number; erstellt_am: string; erstellt_von: string;
   thema_id: number; thema: string; schritt_id: number | null; vorgang: string | null;
 }
 
 /** Dateien eines Projekts: an seinen Aufgaben (Vorgängen) und an den Themen, die es bedienen */
 export async function projektDokumente(db: Db, projektId: number): Promise<ProjektDokument[]> {
   const rows = await db`
-    select a.id, a.dateiname, a.url, a.paperless_id, a.groesse, a.erstellt_am::text as erstellt_am, a.erstellt_von, a.thema_id, a.schritt_id,
+    select a.id, a.dateiname, a.url, a.paperless_id, a.ablage_fehler, a.groesse, a.erstellt_am::text as erstellt_am, a.erstellt_von, a.thema_id, a.schritt_id,
            th.titel as thema, th.nur_projekt, sc.titel as vorgang
       from tco.vs_themen_anlagen a join tco.vs_themen th on th.id = a.thema_id left join tco.vs_schritte sc on sc.id = a.schritt_id
      where sc.projekt_id = ${projektId} or (a.schritt_id is null and th.projekt_id = ${projektId})
      order by a.erstellt_am desc, a.id desc`;
   return rows.map((a) => ({
-    id: Number(a.id), dateiname: a.dateiname as string, url: (a.url as string) ?? null, paperless_id: a.paperless_id == null ? null : Number(a.paperless_id),
+    id: Number(a.id), dateiname: a.dateiname as string, url: (a.url as string) ?? null, paperless_id: a.paperless_id == null ? null : Number(a.paperless_id), ablage_fehler: (a.ablage_fehler as string) ?? null,
     groesse: Number(a.groesse ?? 0), erstellt_am: a.erstellt_am as string, erstellt_von: a.erstellt_von as string,
     thema_id: Number(a.thema_id), thema: a.nur_projekt ? 'Projekt' : a.thema as string, schritt_id: a.schritt_id == null ? null : Number(a.schritt_id), vorgang: (a.vorgang as string) ?? null,
   }));

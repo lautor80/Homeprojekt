@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  BusyIndicator, Button, CheckBox, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text, TextArea,
+  BusyIndicator, Button, CheckBox, Dialog, Icon, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text, TextArea,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
-import { useAblageZiel } from '@core/ablage';
+import { ANLAGEN_HINWEIS, AnlagenRahmen, type RahmenAnlage } from '@core/components/AnlagenRahmen';
 import { AblageSymbol, type AblageStand } from './AnlageAblage';
 import { fehlerMelden } from '@core/fehler';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { DIALOG_BREITE, istKlein } from '@core/geraet';
 import { toast } from '@core/toast';
-import { dat, dateiLesen, groesse } from '../util';
+import { dat, dateiLesen } from '../util';
 import { FormatText } from './FormatText';
 import { SchrittDialog, TerminAnzeige, VerantwortlichAnzeige } from './ThemaAufgaben';
 import { SCHRITT_STATE, VS, zeitpunkt, type Anmerkung, type Schritt, type SchrittStatus, type ThemaAnlage } from './typen';
@@ -62,8 +62,6 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
   const [busy, setBusy] = useState(false);
   const [frage, setFrage] = useState<{ titel: string; text: string; danger?: boolean; tun: () => Promise<unknown> } | null>(null);
   const [aendern, setAendern] = useState(false);
-  const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
-  const datei = useRef<HTMLInputElement>(null);
   const onGeaendertRef = useRef(onGeaendert);
   onGeaendertRef.current = onGeaendert;
   const basis = quelle === 'meine' ? `${VS}/meine/schritte/${schrittId}` : `${VS}/schritte/${schrittId}`;
@@ -83,7 +81,7 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
       }
     } catch (e) { setFehler((e as Error).message); }
   }, [basis]);
-  useEffect(() => { setD(null); setFehler(null); setText(''); setLink(null); laden(); }, [laden]);
+  useEffect(() => { setD(null); setFehler(null); setText(''); laden(); }, [laden]);
 
   const s = d?.schritte.find((x) => x.id === schrittId) ?? null;
   const offen = !!s && !zu(s);
@@ -115,20 +113,13 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
     await laden(); onGeaendert();
     return r.text;
   }
-  /** Link (Web-Adresse) zur Aufgabe – steht wie eine Datei bei der Aufgabe und im Thema */
-  const linkDazu = () => tun(async () => {
-    const body = { url: link!.url, bezeichnung: link!.bezeichnung.trim() || null };
-    const r = quelle === 'meine'
-      ? await api.post(`${basis}/links`, body)
-      : await api.post(`${VS}/themen/${d!.thema.id}/links`, { ...body, schritt_id: schrittId });
-    setLink(null);
-    return r;
-  });
   // Dateien hineinziehen oder mit Strg+V einfügen – solange die Aufgabe offen ist (Helfer) bzw. gepflegt werden darf
   const hochladenErlaubt = !!d && !!s && offen && (quelle === 'meine' || d.thema.stand !== 'ABGESCHLOSSEN');
-  useAblageZiel(hochladenErlaubt ? { titel: `Aufgabe „${s!.titel}“`, annehmen: hochladen } : null);
 
   const anlageUrl = (a: { id: number; url: string | null }) => a.url ?? (quelle === 'meine' ? `${basis}/anlagen/${a.id}` : `${VS}/themen/${d!.thema.id}/anlagen/${a.id}`);
+  const alsRahmen = (a: ({ id: number; dateiname: string; groesse: number; erstellt_von: string | null } & AblageStand)): RahmenAnlage => ({
+    key: a.id, name: a.dateiname, href: anlageUrl(a), link: !!a.url, groesse: a.groesse, symbol: <AblageSymbol a={a} />, info: a.erstellt_von,
+  });
   const kopieren = async (l: string) => { try { await navigator.clipboard.writeText(l); toast('Link kopiert.'); } catch { window.prompt('Link kopieren:', l); } };
 
   if (fehler && !d) return <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>;
@@ -239,37 +230,20 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
 
         {/* Dateien und Links: eigene Spalte – am breiten Bildschirm die dritte, sonst oben in der Seitenspalte (wie im Thema) */}
         <aside className="portal-vs__aufg-seite portal-vs__aufg-anlagen">
-          <section>
-            <h3 className="portal-vs__aufg-h">Dateien und Links zur Aufgabe ({eigeneDateien.length})</h3>
-            <Dateien l={eigeneDateien} url={anlageUrl} />
-            {hochladenErlaubt && (<>
-              <div className="portal-vs__aufg-ablage">
-                Dateien hierher ziehen, mit Strg+V einfügen oder <Link onClick={() => datei.current?.click()}>auswählen</Link>
-                {' · '}<Link onClick={() => setLink({ url: '', bezeichnung: '' })}>Link hinzufügen</Link>
-              </div>
-              {link && (
-                <div className="portal-vs__aufg-link">
-                  <Input placeholder="https://…" value={link.url} accessibleName="Adresse (URL)" onInput={(e) => setLink({ ...link, url: e.target.value })}
-                         onKeyDown={(e) => { if (e.key === 'Enter' && link.url.trim() && !busy) linkDazu(); }} />
-                  <Input placeholder="Bezeichnung (optional)" value={link.bezeichnung} accessibleName="Bezeichnung" onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })}
-                         onKeyDown={(e) => { if (e.key === 'Enter' && link.url.trim() && !busy) linkDazu(); }} />
-                  <span className="portal-vs__aufg-link-knoepfe">
-                    <Button design="Emphasized" icon="add" disabled={!link.url.trim() || busy} onClick={linkDazu}>Hinzufügen</Button>
-                    <Button design="Transparent" icon="decline" tooltip="abbrechen" onClick={() => setLink(null)} />
-                  </span>
-                </div>
-              )}
-              <input ref={datei} type="file" multiple hidden onChange={(e) => {
-                const l = [...(e.target.files ?? [])]; e.target.value = '';
-                hochladen(l).then((t) => t && toast(t)).catch((x) => setFehler((x as Error).message));
-              }} />
-            </>)}
-          </section>
+          {/* einheitlicher Anlagen-Rahmen (@core/components/AnlagenRahmen, wie beim Umlaufbeschluss) */}
+          <AnlagenRahmen titel="Dateien und Links zur Aufgabe" ablageTitel={`Aufgabe „${s.titel}“`} anlagen={eigeneDateien.map(alsRahmen)}
+            hochladen={hochladenErlaubt ? hochladen : null}
+            verknuepfen={hochladenErlaubt ? async (url: string, bezeichnung: string | null) => {
+              const body = { url, bezeichnung };
+              const r = quelle === 'meine'
+                ? await api.post<{ text: string }>(`${basis}/links`, body)
+                : await api.post<{ text: string }>(`${VS}/themen/${d.thema.id}/links`, { ...body, schritt_id: schrittId });
+              await laden(); onGeaendert();
+              return r.text;
+            } : null}
+            hinweis={`${ANLAGEN_HINWEIS} Die Dateien stehen bei der Aufgabe und im Thema.`} />
           {themaDateien.length > 0 && (
-            <section>
-              <h3 className="portal-vs__aufg-h">Dateien und Links zum Thema ({themaDateien.length})</h3>
-              <Dateien l={themaDateien} url={anlageUrl} />
-            </section>
+            <AnlagenRahmen titel="Dateien und Links zum Thema" ablageTitel={`Thema „${d.thema.titel}“`} anlagen={themaDateien.map(alsRahmen)} seitenZiel={false} />
           )}
         </aside>
 
@@ -325,21 +299,6 @@ function Verlauf({ l, istNeu }: { l: Anmerkung[]; istNeu: (a: Anmerkung) => bool
           </header>
           <div className="portal-vs__anm-text">{a.text}</div>
         </article>
-      ))}
-    </div>
-  );
-}
-
-function Dateien({ l, url }: { l: ({ id: number; dateiname: string; groesse: number; erstellt_von: string | null } & AblageStand)[]; url: (a: { id: number; url: string | null }) => string }) {
-  if (!l.length) return <Text className="portal-muted">keine</Text>;
-  return (
-    <div className="portal-vs__aufg-dateien">
-      {l.map((a) => (
-        <Link key={a.id} href={url(a)} target="_blank" className="portal-vs__thema-anlage">
-          <Icon name={a.url ? 'chain-link' : 'attachment'} /> {a.dateiname}
-          <span className="portal-muted" style={{ marginLeft: '0.4rem' }}>{[a.url ? '' : groesse(a.groesse), a.erstellt_von ?? ''].filter(Boolean).join(' · ')}</span>
-          <AblageSymbol a={a} />
-        </Link>
       ))}
     </div>
   );

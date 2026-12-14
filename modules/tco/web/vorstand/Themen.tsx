@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ProjektFeld, projektText } from './ProjektFeld';
 import { ProjektEntscheidHinweis } from './ProjektEntscheid';
 import { WegLeiste } from './WegLeiste';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCan } from '@core/session';
 import {
   BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem,
   Select, SuggestionItem, Text, TextArea,
@@ -16,9 +17,9 @@ import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { ResponsiveTable } from '@core/components/ResponsiveTable';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
-import { useAblageZiel } from '@core/ablage';
+import { ANLAGEN_HINWEIS, AnlagenRahmen } from '@core/components/AnlagenRahmen';
 import { AblageSymbol, AnlageZiel, ANLAGEN_URL } from './AnlageAblage';
-import { dat, dateiLesen, groesse, eur } from '../util';
+import { dat, dateiLesen, eur, TCO } from '../util';
 import { PRIO_STATE, THEMA_STATE, VS, zeitraum, type SitzungDetail, type Thema, type ThemaDetail, type ThemenDaten } from './typen';
 import { AnmerkungenVerlauf, Fortschritt, SchritteListe } from './ThemaAufgaben';
 import { FormatEditor, FormatText } from './FormatText';
@@ -137,6 +138,7 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   id: number | null; daten: Pick<ThemenDaten, 'vorstand' | 'ich' | 'pflege'>; onClose: () => void; onGeaendert: () => void;
 }) {
   const navigate = useNavigate();
+  const can = useCan();
   /** angezeigtes Thema – wechselt zwischen Hauptthema und zusammengeführten Themen */
   const [aktiv, setAktiv] = useState<number | null>(id);
   const [t, setT] = useState<ThemaDetail | null>(null);
@@ -146,7 +148,6 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
     return { titel: '', beschreibung: '', prioritaet: 2, einreicher: daten.ich, von: tagIsoLokal(h), bis: tagIsoLokal(bis), helfer_info: '', dauer_min: '', projekt_id: null, ressort_id: null, betrag: '' };
   })());
   const [neu, setNeu] = useState<Neu>({ dateien: [], links: [] });
-  const [link, setLink] = useState<{ url: string; bezeichnung: string } | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [frage, setFrage] = useState<{ titel: string; text: string; grund?: boolean; danger?: boolean; tun: (g: string) => Promise<unknown> } | null>(null);
@@ -160,7 +161,6 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   const [helferInfo, setHelferInfo] = useState(false);
   /** ab 1400 px Breite stehen die Anlagen in einer dritten Spalte */
   const dreiSpalten = !useKlein(1399);
-  const datei = useRef<HTMLInputElement>(null);
 
   const laden = useCallback(async () => {
     if (!aktiv) return;
@@ -176,17 +176,6 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
 
   const darf = !t || t.eigenes || daten.pflege;
   const rw = darf && (!t || (t.stand !== 'ABGESCHLOSSEN' && t.stand !== 'ZUSAMMENGEFUEHRT'));
-  // Dateien hineinziehen oder mit Strg+V einfügen (@core/ablage): Anlage des Themas – beim neuen Thema erst vorgemerkt
-  useAblageZiel(rw && (t || !aktiv) ? {
-    titel: t ? `Thema „${t.titel}“` : 'neues Thema',
-    annehmen: async (files) => {
-      const dateien = await Promise.all(files.map(async (x) => ({ name: x.name, data: await dateiLesen(x), groesse: x.size })));
-      if (!t) { setNeu((n) => ({ ...n, dateien: [...n.dateien, ...dateien] })); return `${dateien.length} Datei${dateien.length === 1 ? '' : 'en'} vorgemerkt.`; }
-      const r = await api.post<{ text: string }>(`${VS}/themen/${t.id}/anlagen`, { dateien: dateien.map(({ name, data }) => ({ name, data })) });
-      onGeaendert(); await laden();
-      return r.text;
-    },
-  } : null);
   // Zuständigkeit (Issue 687): Ressort mit zuständiger Person und Hinweis, wer über den Betrag entscheidet
   const [rd] = useRessorts();
   const ressort = rd?.ressorts.find((r) => r.id === f?.ressort_id) ?? (t?.ressort && t.ressort.id === f?.ressort_id ? { ...t.ressort, betrag_max: t.ressort.grenze } : null);
@@ -215,58 +204,34 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
     else await tun(() => api.post(`${VS}/themen`, { ...body, dateien: neu.dateien.map(({ name, data }) => ({ name, data })), links: neu.links }), true);
   }
 
-  async function dateienGewaehlt(l: FileList | null) {
-    if (!l?.length) return;
-    const dateien = await Promise.all([...l].map(async (x) => ({ name: x.name, data: await dateiLesen(x), groesse: x.size })));
-    if (t) await tun(() => api.post(`${VS}/themen/${t.id}/anlagen`, { dateien: dateien.map(({ name, data }) => ({ name, data })) }));
-    else setNeu({ ...neu, dateien: [...neu.dateien, ...dateien] });
-  }
-  async function linkDazu() {
-    if (!link?.url.trim()) return;
-    if (t) await tun(() => api.post(`${VS}/themen/${t.id}/links`, { url: link.url, bezeichnung: link.bezeichnung || null }));
-    else setNeu({ ...neu, links: [...neu.links, { url: link.url.trim(), bezeichnung: link.bezeichnung.trim() }] });
-    setLink(null);
-  }
-
-  const anlagenFeld = f && (
-    <FieldBox label={`Anlagen (${t ? t.anlagen.length : neu.dateien.length + neu.links.length})`} wide>
-      <div className="portal-vs__thema-anlagen">
-        {t?.anlagen.map((a) => (
-          <span key={a.id} className="portal-vs__thema-anlage">
-            <Icon name={a.url ? 'chain-link' : 'attachment'} />
-            <Link href={a.url ?? `${VS}/themen/${t.id}/anlagen/${a.id}`} target="_blank">{a.dateiname}</Link>
-            <AblageSymbol a={a} />
-            {!a.url && <span className="portal-muted">{groesse(a.groesse)}</span>}
-            {a.schritt_id && <span className="portal-muted">· zur Aufgabe „{t.schritte.find((s) => s.id === a.schritt_id)?.titel ?? a.schritt_id}“{a.erstellt_von ? ` von ${a.erstellt_von}` : ''}</span>}
-            {rw && <Button design="Transparent" icon="decline" tooltip="Anlage entfernen" disabled={busy} onClick={() => tun(() => api.del(`${VS}/themen/${t.id}/anlagen/${a.id}`))} />}
-          </span>
-        ))}
-        {!t && neu.dateien.map((a, i) => (
-          <span key={`d${i}`} className="portal-vs__thema-anlage"><Icon name="attachment" />{a.name}<span className="portal-muted">{groesse(a.groesse)}</span>
-            <Button design="Transparent" icon="decline" tooltip="entfernen" onClick={() => setNeu({ ...neu, dateien: neu.dateien.filter((_, j) => j !== i) })} /></span>
-        ))}
-        {!t && neu.links.map((a, i) => (
-          <span key={`l${i}`} className="portal-vs__thema-anlage"><Icon name="chain-link" />{a.bezeichnung || a.url}
-            <Button design="Transparent" icon="decline" tooltip="entfernen" onClick={() => setNeu({ ...neu, links: neu.links.filter((_, j) => j !== i) })} /></span>
-        ))}
-        {!(t?.anlagen.length || neu.dateien.length || neu.links.length) && <span className="portal-muted">{rw ? 'noch keine – Dateien hierher ziehen, mit Strg+V einfügen oder' : 'keine'}</span>}
-        {rw && (
-          <span className="portal-vs__thema-knoepfe">
-            <Button design="Transparent" icon="attachment" disabled={busy} onClick={() => datei.current?.click()}>Datei</Button>
-            <Button design="Transparent" icon="chain-link" disabled={busy} onClick={() => setLink({ url: '', bezeichnung: '' })}>Link</Button>
-          </span>
-        )}
-        {link && (
-          <span className="portal-vs__thema-link">
-            <Input placeholder="https://…" value={link.url} onInput={(e) => setLink({ ...link, url: e.target.value })} style={{ flex: '2 1 14rem' }} />
-            <Input placeholder="Bezeichnung (optional)" value={link.bezeichnung} onInput={(e) => setLink({ ...link, bezeichnung: e.target.value })} style={{ flex: '1 1 10rem' }} />
-            <Button icon="add" disabled={!link.url.trim() || busy} onClick={linkDazu}>Hinzufügen</Button>
-            <Button design="Transparent" icon="decline" onClick={() => setLink(null)} />
-          </span>
-        )}
-      </div>
-      <input ref={datei} type="file" multiple hidden onChange={(e) => { dateienGewaehlt(e.target.files); e.target.value = ''; }} />
-    </FieldBox>
+  // Anlagen im einheitlichen Rahmen (@core/components/AnlagenRahmen, wie beim Umlaufbeschluss): Drag & Drop, Strg+V, Link –
+  // beim neuen Thema erst vorgemerkt, angelegt mit dem Parken
+  const anlagenFeld = f && (t || !aktiv) && (
+    <div style={{ gridColumn: '1 / -1' }}>
+      <AnlagenRahmen ablageTitel={t ? `Thema „${t.titel}“` : 'neues Thema'}
+        anlagen={t ? t.anlagen.map((a) => ({
+          key: a.id, name: a.dateiname, href: a.url ?? `${VS}/themen/${t.id}/anlagen/${a.id}`, link: !!a.url, groesse: a.groesse, symbol: <AblageSymbol a={a} />,
+          info: a.schritt_id ? `zur Aufgabe „${t.schritte.find((s) => s.id === a.schritt_id)?.titel ?? a.schritt_id}“${a.erstellt_von ? ` von ${a.erstellt_von}` : ''}` : null,
+          entfernen: rw ? async () => { const r = await api.del<{ text: string }>(`${VS}/themen/${t.id}/anlagen/${a.id}`); onGeaendert(); await laden(); return r.text; } : null,
+        })) : [
+          ...neu.dateien.map((a, i) => ({ key: `d${i}`, name: a.name, groesse: a.groesse, entfernen: () => setNeu((n) => ({ ...n, dateien: n.dateien.filter((_, j) => j !== i) })) })),
+          ...neu.links.map((a, i) => ({ key: `l${i}`, name: a.bezeichnung || a.url, link: true, entfernen: () => setNeu((n) => ({ ...n, links: n.links.filter((_, j) => j !== i) })) })),
+        ]}
+        hochladen={rw ? async (files) => {
+          const dateien = await Promise.all(files.map(async (x) => ({ name: x.name, data: await dateiLesen(x), groesse: x.size })));
+          if (!t) { setNeu((n) => ({ ...n, dateien: [...n.dateien, ...dateien] })); return `${dateien.length} Datei${dateien.length === 1 ? '' : 'en'} vorgemerkt.`; }
+          const r = await api.post<{ text: string }>(`${VS}/themen/${t.id}/anlagen`, { dateien: dateien.map(({ name, data }) => ({ name, data })) });
+          onGeaendert(); await laden();
+          return r.text;
+        } : null}
+        verknuepfen={rw ? async (url, bezeichnung) => {
+          if (!t) { setNeu((n) => ({ ...n, links: [...n.links, { url, bezeichnung: bezeichnung ?? '' }] })); return; }
+          const r = await api.post<{ text: string }>(`${VS}/themen/${t.id}/links`, { url, bezeichnung });
+          onGeaendert(); await laden();
+          return r.text;
+        } : null}
+        hinweis={t?.projekt ? `${ANLAGEN_HINWEIS} Die Anlagen gehören zum Thema und erscheinen auch im Projekt.` : ANLAGEN_HINWEIS} />
+    </div>
   );
   const titel = !aktiv ? 'Thema parken' : t ? `Thema: ${t.titel}` : 'Thema';
   return (
@@ -283,6 +248,20 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
                 {darf && !t.sitzung && !t.zusammengefuehrt_in && !t.teile.length && <Button icon="delete" design="Transparent" tooltip="Thema löschen" disabled={busy} onClick={() => setFrage({ titel: 'Thema löschen', danger: true, text: `„${t.titel}“ samt Anlagen löschen?`, tun: () => tun(() => api.del(`${VS}/themen/${t.id}`), true) })} />}
                 {darf && t.stand === 'GEPARKT' && !t.zusammengefuehrt_in && t.umlauf?.status !== 'OFFEN' && (
                   <Button icon="approvals" disabled={busy} tooltip="Kleinigkeit zwischen den Sitzungen online beschließen lassen (Umlaufbeschluss)" onClick={() => setUmlauf('NEU')}>Online abstimmen</Button>
+                )}
+                {darf && can('tco.projekte:edit') && !t.projekt && !t.nur_checkliste && !t.zusammengefuehrt_in && t.stand !== 'ABGESCHLOSSEN' && (
+                  <Button icon="project-definition-triangle-2" disabled={busy} tooltip="Aus dem Thema ein Projekt anlegen – die Aufgaben werden Vorgänge, die Anlagen erscheinen im Projekt"
+                          onClick={() => setFrage({
+                            titel: 'Projekt anlegen',
+                            text: `Aus „${t.titel}“ ein Projekt (Status Idee) anlegen?${t.schritte.length ? ` ${t.schritte.length === 1 ? 'Die Aufgabe wird' : `Die ${t.schritte.length} Aufgaben werden`} Vorgang im Projekt.` : ''}${t.anlagen.length ? ` Die Anlagen bleiben am Thema und werden im Projekt angezeigt.` : ''}`,
+                            tun: async () => {
+                              setBusy(true); setFehler(null);
+                              try {
+                                const r = await api.post<{ projekt_id: number; text: string }>(`${TCO}/projekte/aus-thema/${t.id}`, {});
+                                toast(r.text); onGeaendert(); onClose(); navigate(`/tco/projekte?id=${r.projekt_id}`);
+                              } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+                            },
+                          })}>Projekt anlegen</Button>
                 )}
                 <ChangeHistoryButton objectType="VS_THEMA" objectKey={String(t.id)} />
               </> : undefined}
