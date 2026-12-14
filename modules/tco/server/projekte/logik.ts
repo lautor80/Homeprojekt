@@ -1,3 +1,4 @@
+import { projektBuchungen, type ProjektBuchungen } from '../fi/projekt.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { beschluesseJeProjekt, type ProjektBeschluss, type ProjektEntscheidung } from '../vorstand/projekt-beschluss.js';
 import { wegZumProjekt } from '../vorstand/weg.js';
@@ -53,6 +54,8 @@ export interface Planung {
   paperless: { id: number; am: string } | null;
   /** alle Dateien und Links der Vorgänge und der Themen im Vorstand, die das Projekt bedienen */
   dokumente: ProjektDokument[];
+  /** Zahlungen und Rechnungen: mit dem Projekt verknüpfte FI-Belege */
+  buchungen: ProjektBuchungen;
 }
 export interface ProjektDokument {
   id: number; dateiname: string; url: string | null; paperless_id: number | null; groesse: number; erstellt_am: string; erstellt_von: string;
@@ -141,6 +144,7 @@ export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
     summen: ressourcenSummen(arbeit, material, stundensatz),
     paperless: kopf?.antrag_paperless_id ? { id: Number(kopf.antrag_paperless_id), am: kopf.am } : null,
     dokumente,
+    buchungen: await projektBuchungen(db, p.projektnr),
   };
 }
 

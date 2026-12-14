@@ -112,8 +112,9 @@ async function werte(t: AnlageTabelle, id: number, v: Verein): Promise<Record<st
                       c.titel as checkliste, sc.titel as punkt
                  from tco.cl_anlagen a join tco.cl_checklisten c on c.id = a.checkliste_id left join tco.cl_schritte sc on sc.id = a.schritt_id where a.id = ${id}`
     : await DB`select a.dateiname, a.erstellt_von, (a.erstellt_am at time zone 'Europe/Berlin')::date::text as datum,
-                      th.titel as thema, sc.titel as schritt
-                 from tco.vs_themen_anlagen a join tco.vs_themen th on th.id = a.thema_id left join tco.vs_schritte sc on sc.id = a.schritt_id where a.id = ${id}`;
+                      th.titel as thema, sc.titel as schritt, th.nur_projekt, pj.bezeichnung as projekt
+                 from tco.vs_themen_anlagen a join tco.vs_themen th on th.id = a.thema_id left join tco.vs_schritte sc on sc.id = a.schritt_id
+                 left join tco.hh_projekt pj on pj.id = th.projekt_id where a.id = ${id}`;
   if (!r) return null;
   let bezug: string, art: string;
   if (t === 'vs_anlagen') {
@@ -122,6 +123,10 @@ async function werte(t: AnlageTabelle, id: number, v: Verein): Promise<Record<st
   } else if (t === 'cl_anlagen') {
     bezug = `Checkliste „${r.checkliste}“${r.punkt ? `, Punkt „${r.punkt}“` : ''}`;
     art = r.punkt ? 'Checklistenpunkt' : 'Checkliste';
+  } else if (r.nur_projekt && r.projekt) {
+    // Projektthema (App „Projekte“): Dokumente direkt zum Projekt bzw. zu einem Vorgang
+    bezug = `Projekt „${r.projekt}“${r.schritt ? `, Vorgang „${r.schritt}“` : ''}`;
+    art = r.schritt ? 'Aufgabe' : 'Projekt';
   } else {
     bezug = `Thema „${r.thema}“${r.schritt ? `, Aufgabe „${r.schritt}“` : ''}`;
     art = r.schritt ? 'Aufgabe' : 'Thema';

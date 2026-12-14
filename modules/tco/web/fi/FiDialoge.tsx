@@ -14,7 +14,8 @@ import { useCan, useSession } from '@core/session';
 import { toast } from '@core/toast';
 import { SperrHinweis, useSperre } from '@core/sperre';
 import { dat, eur } from '../util';
-import { F, betragFarbe, type Beleg, type Konto, type Zeile } from './typen';
+import { F, betragFarbe, type Beleg, type BelegProjekt, type FiProjekt, type Konto, type Zeile } from './typen';
+import { AuswahlBox } from '@core/components/AuswahlBox';
 import { ohneBelegte } from './belegwahl';
 import { PortalTabelle } from '@core/components/ResponsiveTable';
 import { DIALOG_BREITE } from '@core/geraet';
@@ -203,6 +204,7 @@ interface BuchungInfo {
   notizen: { id: string; notiz: string; erstellt_von: string; erstellt_am: string }[];
   /** über dieselben Paperless-Dokumente verknüpfte Objekte (z. B. Schadensmeldung) */
   objekte?: { art: string; nummer: string; text: string; doc_id: number; pfad: string }[];
+  projekt?: BelegProjekt | null;
 }
 
 export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
@@ -247,6 +249,7 @@ export function BelegeDialog({ internenr, edit: darf, onClose, onChanged }: {
               <Text>{dat(k.datum)} · Beleg {k.belnr || '–'} · Konto {k.konto} {k.konto_name}</Text><br />
               <ObjectStatus state={betragFarbe(k.konto, k.betrag)}>{eur(k.betrag)}</ObjectStatus>
               {b?.storniertDurch && <><br /><ObjectStatus state="Negative">storniert durch {b.storniertDurch}</ObjectStatus></>}
+              {b?.projekt && <><br /><Label>Projekt: </Label>{b.projekt.id ? <Link href={`/tco/projekte?id=${b.projekt.id}`}>{b.projekt.bezeichnung}</Link> : <Text>{b.projekt.projektnr}</Text>}</>}
             </div>
           )}
           <List headerText="Paperless-Dokumente" noDataText="Keine Belege zugeordnet" selectionMode="Single"
@@ -380,6 +383,42 @@ export function NotizenDialog({ zeile, onClose, onChanged }: { zeile: Zeile | nu
         </FlexBox>
       ))}
       {b && !b.notizen.length && <Text>Noch keine Notizen</Text>}
+    </Dialog>,
+  );
+}
+
+// ---------------------------------------------------------------- Beleg mit einem Projekt verknüpfen
+/**
+ * Beleg einem Projekt des Haushaltsplans zuordnen: Die Zahlung erscheint damit im Projekt (Zahlungen und Rechnungen,
+ * Projektbericht) und zählt in dessen Soll-Ist. Die Verknüpfung gilt für den ganzen Beleg.
+ */
+export function FiProjektDialog({ zeile, projekte, onClose, onDone }: { zeile: Zeile | null; projekte: FiProjekt[]; onClose: () => void; onDone: (text: string) => void }) {
+  const [wahl, setWahl] = useState<string>('');
+  const [error, setError] = useState<string | null>(null);
+  const sperre = useSperre('FIBELEG', zeile?.internenr, true, { bezeichnung: `FI-Buchung ${zeile?.internenr ?? ''}` });
+  useEffect(() => { setWahl(zeile?.projekt?.id ? String(zeile.projekt.id) : ''); setError(null); }, [zeile]);
+  const eintraege = useMemo(() => projekte.map((p) => ({ key: String(p.id), text: p.bezeichnung, zusatz: [p.projektnr, p.status_text].filter(Boolean).join(' · ') })), [projekte]);
+  const senden = async (projekt_id: number | null) => {
+    try { const r = await api.post<{ text: string }>(`${F}/projekt`, { internenr: zeile!.internenr, projekt_id }); onDone(r.text); onClose(); } catch (e) { setError((e as Error).message); }
+  };
+  const bisher = zeile?.projekt ?? null;
+  return portal(
+    <Dialog open={!!zeile} headerText={`Projekt zur Buchung ${zeile?.internenr ?? ''}`} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
+            footer={<FussLeiste endContent={<>
+              <Button design="Emphasized" disabled={!wahl || !sperre.eigen || wahl === String(bisher?.id ?? '')} onClick={() => senden(Number(wahl))}>Verknüpfen</Button>
+              {bisher && <Button design="Transparent" icon="broken-link" disabled={!sperre.eigen} onClick={() => senden(null)}>Verknüpfung lösen</Button>}
+              <Button onClick={onClose}>Schließen</Button>
+            </>} />}>
+      {zeile && <Text>{dat(zeile.datum)} · {eur(zeile.betrag)} · {zeile.text}</Text>}
+      {error && <MessageStrip design="Negative" hideCloseButton style={{ margin: '0.5rem 0' }}>{error}</MessageStrip>}
+      <SperrHinweis s={sperre} style={{ marginTop: '0.5rem' }} />
+      {bisher && <Text style={{ display: 'block', marginTop: '0.75rem' }}>Bisher: {bisher.bezeichnung ?? `Projektnummer ${bisher.projektnr} (kein Projekt im Haushaltsplan)`}</Text>}
+      <div style={{ margin: '0.75rem 0' }}>
+        <Label>Projekt</Label>
+        <AuswahlBox eintraege={eintraege} wert={wahl} leerErlaubt={false} readonly={!sperre.eigen} placeholder="Projekt suchen" style={{ width: '100%' }}
+                    onWaehle={(k) => setWahl(k ?? '')} />
+      </div>
+      <Text className="portal-muted portal-small">Die Zahlung erscheint im Projekt unter „Zahlungen und Rechnungen“ und im Projektbericht. Sie gilt für den ganzen Beleg; gezählt werden die Zeilen auf Einnahme- und Ausgabekonten.</Text>
     </Dialog>,
   );
 }

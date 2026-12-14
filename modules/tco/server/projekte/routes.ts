@@ -3,7 +3,7 @@ import { beschlussGrund, beschlussZumProjekt, entscheidungVerbinden } from '../v
 import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
-import { DB, plAktiv, vereinLesen } from '../verein.js';
+import { DB, paperless, plAktiv, vereinLesen } from '../verein.js';
 import { kontenStamm } from '../abschluss/logik.js';
 import { kontoart } from '../finanz/logik.js';
 import { cfgLesen } from '../haushalt/logik.js';
@@ -113,6 +113,20 @@ export async function projekteRoutes(app: FastifyInstance) {
                                   where a.id = $1 and (sc.projekt_id = $2 or (a.schritt_id is null and th.projekt_id = $2))`, [p.aid, p.id]);
     if (!a) throw new BusinessError('Die Datei gehört nicht (mehr) zu diesem Projekt.', 404);
     return anlageSenden(reply, dateiAus(a));
+  });
+
+  /**
+   * Beleg (Rechnung, Quittung) einer Zahlung des Projekts aus Paperless – ohne Recht auf die FI-Belege und ohne Paperless-Zugang:
+   * nur Dokumente, die an einem mit dem Projekt verknüpften FI-Beleg hängen.
+   */
+  app.get('/projekte/:id/belege/:dok', lesen, async (req, reply) => {
+    const p = z.object({ id: z.coerce.number().int().positive(), dok: z.coerce.number().int().positive() }).parse(req.params);
+    const [a] = await DB`
+      select 1 from tco.hh_projekt pj join tco.fibuchungen b on trim(b.projekt) = trim(pj.projektnr) join tco.fipapermap m on m.internenr = b.internenr
+       where pj.id = ${p.id} and coalesce(trim(pj.projektnr), '') <> '' and ltrim(m.doknr, '0') = ${String(p.dok)} limit 1`;
+    if (!a) throw new BusinessError('Der Beleg gehört nicht (mehr) zu diesem Projekt.', 404);
+    const d = await paperless(await vereinLesen()).download(p.dok);
+    return reply.type(d.contentType).header('content-disposition', `inline; filename="${encodeURIComponent(d.filename)}"`).send(d.data);
   });
 
   /**

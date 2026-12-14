@@ -108,12 +108,20 @@ export function Sitzung() {
       const r = titel?.getBoundingClientRect();
       wurzel.setProperty('--vs-titel', `${Math.round(r?.height ?? 0)}px`);
       wurzel.setProperty('--vs-oben', `${Math.round((r?.top ?? 0) + (r?.height ?? 0))}px`);
+      // Höhe dessen, was über den beiden Spalten steht (Hinweise, Statuszeile) – die Spalten füllen den Rest des Bildschirms
+      const sp = document.querySelector('.portal-vs__spalten') as HTMLElement | null;
+      const erstes = sp?.parentElement?.firstElementChild;
+      wurzel.setProperty('--vs-vor', `${sp && erstes ? Math.max(0, Math.round(sp.getBoundingClientRect().top - erstes.getBoundingClientRect().top)) : 0}px`);
     };
     setzen();
     const ro = titel ? new ResizeObserver(setzen) : null;
     if (titel) ro!.observe(titel);
+    // Hinweise über den Spalten kommen und gehen (Fehlermeldung, Erklärvideo): Inhalt der Seite beobachten
+    const inhalt = document.querySelector('.portal-vs__spalten')?.parentElement;
+    const mo = inhalt ? new MutationObserver(setzen) : null;
+    if (inhalt) mo!.observe(inhalt, { childList: true });
     window.addEventListener('resize', setzen);
-    return () => { ro?.disconnect(); window.removeEventListener('resize', setzen); wurzel.removeProperty('--vs-titel'); wurzel.removeProperty('--vs-oben'); };
+    return () => { ro?.disconnect(); mo?.disconnect(); window.removeEventListener('resize', setzen); wurzel.removeProperty('--vs-titel'); wurzel.removeProperty('--vs-oben'); wurzel.removeProperty('--vs-vor'); };
   }, [geladen]);
 
   /** Aufruf mit Fehleranzeige, danach neu laden */

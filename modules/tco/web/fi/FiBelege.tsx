@@ -16,6 +16,7 @@ import { toast } from '@core/toast';
 import { dat, eur } from '../util';
 import {
   BelegeDialog, GegenkontoDialog, KontoBox, NotizenDialog, StornoDialog, ZahlungenDialog, ZuordnenDialog, useWarnungen,
+  FiProjektDialog,
 } from './FiDialoge';
 import { BankimportDialog } from './FiBankimport';
 import { PeriodenDialog } from './FiPerioden';
@@ -58,6 +59,7 @@ export function FiBelege() {
   const [zuordnen, setZuordnen] = useState<string[] | null>(null);
   const [stornoZ, setStornoZ] = useState<Zeile | null>(null);
   const [notizZ, setNotizZ] = useState<Zeile | null>(null);
+  const [projektZ, setProjektZ] = useState<Zeile | null>(null);
   const [gkZ, setGkZ] = useState<Zeile | null>(null);
   const [zahlRg, setZahlRg] = useState<string | null | undefined>(undefined);
   const [bank, setBank] = useState<false | 'bank' | 'manuell'>(false);
@@ -140,6 +142,7 @@ export function FiBelege() {
             {z.gegen > 1 && z.internenr && <><br /><Link onClick={() => setTkNr(z.internenr)}>{z.gegen} Gegenkontierungen · T-Konten</Link></>}
             {z.storniert && <ObjectStatus state="Negative"> storniert durch {z.storniert}</ObjectStatus>}
             {z.stornoZu && <ObjectStatus state="Critical"> Storno zu {z.stornoZu}</ObjectStatus>}
+            {z.projekt && <><br /><Link onClick={() => (buchen ? setProjektZ(z) : undefined)} tooltip="Mit diesem Projekt verknüpft">Projekt: {z.projekt.bezeichnung ?? z.projekt.projektnr}</Link></>}
           </div>
         );
       },
@@ -229,6 +232,7 @@ export function FiBelege() {
             { text: 'T-Konten der Buchung', icon: 'table-view', hidden: z.gegen < 2, onClick: () => setTkNr(z.internenr) },
             { text: 'Beleg einer früheren Zahlung übernehmen', icon: 'history', hidden: !buchen || !z.gkonto, onClick: () => setGkZ(z) },
             { text: 'Notizen', icon: 'notes', onClick: () => setNotizZ(z) },
+            { text: z.projekt ? 'Projekt ändern' : 'Mit Projekt verknüpfen', icon: 'chain-link', hidden: !buchen || !!z.stornoZu, onClick: () => setProjektZ(z) },
             {
               text: gesperrt(z.datum) ? 'Stornieren (Periode abgeschlossen)' : 'Stornieren', icon: 'undo', hidden: !storno,
               disabled: !!z.storniert || !!z.stornoZu || gesperrt(z.datum), onClick: () => setStornoZ(z),
@@ -355,6 +359,7 @@ export function FiBelege() {
       <StornoDialog zeile={stornoZ} onClose={() => setStornoZ(null)} onDone={(t) => { toast(t); setOk(t); neuLaden(); }} />
       <TKontenDialog internenr={tkNr} onClose={() => setTkNr(null)} onBeleg={setBelege} />
       <NotizenDialog zeile={notizZ} onClose={() => setNotizZ(null)} onChanged={neuLaden} />
+      <FiProjektDialog zeile={projektZ} projekte={init?.projekte ?? []} onClose={() => setProjektZ(null)} onDone={(t) => { toast(t); neuLaden(); }} />
       <GegenkontoDialog zeile={gkZ} onClose={() => setGkZ(null)} onDone={neuLaden} />
       <PeriodenDialog open={perioden} jahr={Number(bis.slice(0, 4)) || new Date().getFullYear()} edit={can('tco.fi:periode')}
                       onClose={() => setPerioden(false)}

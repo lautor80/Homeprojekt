@@ -176,6 +176,23 @@ test('mit Paperless: Ablage laut Kontext, Inhalt geleert, Öffnen aus Paperless,
   assert.equal(mock.uploads, vorher);
 });
 
+test('Projekte: Dokumente zum Projekt gehen ebenso nach Paperless – im Portal bleibt nur die Verknüpfung', async () => {
+  let r = await admin('POST', '/api/m/tco/projekte', { bezeichnung: 'Clubhaus sanieren', beginn: '2027-03-01', ende: '2027-05-31', positionen: [] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const pid = r.body.id;
+  r = await admin('POST', `/api/m/tco/projekte/${pid}/dokumente`, { dateien: [datei('Angebot Dach.pdf', pdf('Angebot Dach'))] });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  await anlagenAblegen({ alle: true });
+  const [a] = await sql`select a.id, a.paperless_id, a.inhalt is not null as im_portal from tco.vs_themen_anlagen a join tco.vs_themen t on t.id = a.thema_id
+                         where t.projekt_id = ${pid} and t.nur_projekt`;
+  assert.ok(a.paperless_id, 'in Paperless abgelegt');
+  assert.equal(a.im_portal, false, 'Inhalt im Portal geleert');
+  assert.deepEqual(mock.docs.get(Number(a.paperless_id))!.upload.title, ['Angebot Dach']);
+  const d = await admin('GET', `/api/m/tco/projekte/${pid}/dokumente/${a.id}`);
+  assert.equal(d.status, 200);
+  assert.equal(d.raw.toString(), pdf('Angebot Dach'), 'Öffnen holt das Original aus Paperless');
+});
+
 test('Paperless gestört: Fehler an der Anlage, Datei bleibt im Portal, späterer Lauf holt es nach', async () => {
   mock.stoerung = true;
   await admin('POST', `${V}/sitzungen/${sitzung}/anlagen`, { top_id: top, dateien: [datei('Plan.pdf', pdf('Plan'))] });
