@@ -18,6 +18,7 @@ import { FoerderSchreibenDialog, FoerderungReiter, useFoerderung } from './Foerd
 import '../haushalt/haushalt.css';
 import './projekte.css';
 import { heute } from '@core/datum';
+import { VorlageDialog } from '../vorstand/ThemaAufgaben';
 import { ProjektBeschluesse, ProjektEntscheidHinweis, type ProjektBeschluss, type ProjektEntscheidung } from '../vorstand/ProjektEntscheid';
 import { useCan } from '@core/session';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -106,6 +107,8 @@ export function Projektplanung() {
   const [vDetail, setVDetail] = useState<{ i: number; v: VZ } | null>(null);
   /** Dialog „Förderschreiben (Word)“: Förderung oder 'wahl' (aus dem Kopf) */
   const [word, setWord] = useState<number | 'wahl' | null>(null);
+  /** Dialog „Aufgaben aus Checkliste übernehmen“ (Reiter Termine) */
+  const [vorlage, setVorlage] = useState(false);
 
   const laden = useCallback(() => api.get<Liste>(PJ).then(setL).catch((x) => setError((x as Error).message)), []);
   useEffect(() => { laden(); }, [laden]);
@@ -351,8 +354,11 @@ export function Projektplanung() {
       <Tab data-key="termine" text="Termine" icon="gantt-bars" additionalText={String(pl.vorgaenge.length)} selected={tab === 'termine'}>
         <Section title="Vorgänge" count={e.v.length} flush
                  status={<Text className="portal-muted portal-small">„nach“: Zeilennummern der Vorgänger, z. B. „1; 2+3“ = nach Vorgang 1 und frühestens 3 Tage nach Vorgang 2 · Dauer 0 = Meilenstein</Text>}
-                 actions={aenderbar && <Button design="Transparent" icon="add" disabled={busy}
-                   onClick={() => sichern({ ...e, v: [...e.v, { key: neuerKey(), bezeichnung: 'Neuer Vorgang', beginn: '', dauer: '7', fertig: '0', verantwortlich: '', adrnr: '', notiz: '', faellig: '', vor: e.v.length ? String(e.v.length) : '' }] })}>Vorgang</Button>}>
+                 actions={aenderbar && <>
+                   <Button design="Transparent" icon="activities" disabled={busy} onClick={() => setVorlage(true)}>Aufgaben aus Checkliste übernehmen</Button>
+                   <Button design="Transparent" icon="add" disabled={busy}
+                     onClick={() => sichern({ ...e, v: [...e.v, { key: neuerKey(), bezeichnung: 'Neuer Vorgang', beginn: '', dauer: '7', fertig: '0', verantwortlich: '', adrnr: '', notiz: '', faellig: '', vor: e.v.length ? String(e.v.length) : '' }] })}>Vorgang</Button>
+                 </>}>
           {e.v.length === 0 ? <Empty>Noch keine Vorgänge. Der erste beginnt mit dem Projekt ({dat(pl.termin.beginn)}), jeder weitere nach seinem Vorgänger.</Empty> : (
             <div className="hh-roll">
               <table className="hh-tab pj-tab">
@@ -642,6 +648,8 @@ export function Projektplanung() {
                      } catch (x) { setError((x as Error).message); setPdf(false); }
                    }}>In Paperless ablegen</Button>
                  ) : undefined} />
+      {vorlage && p && <VorlageDialog projektId={p.id} bis={p.ende.length === 7 ? `${p.ende}-01` : p.ende} onClose={() => setVorlage(false)}
+                                      onFertig={(r) => { setVorlage(false); const x = (r as { sicht?: Sicht } | undefined)?.sicht; if (x) zeigen(x); }} />}
       <FoerderSchreibenDialog foe={foe} fid={word} onClose={() => setWord(null)} />
     </AppPage>
   );

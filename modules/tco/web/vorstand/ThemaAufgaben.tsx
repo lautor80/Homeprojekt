@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { Empty } from '@core/components/Section';
 import { toast } from '@core/toast';
-import { dat } from '../util';
+import { TCO, dat } from '../util';
 import {
   SCHRITT_STATE, VS, zeitpunkt,
   type Anmerkung, type PersonWahl, type Pruefung, type Schritt, type SchrittStatus, type ThemaDetail,
@@ -409,16 +409,18 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
  * Auswahl einer Checkliste und – wahlweise – eines Punkts oder Knotens daraus. Gemeinsam für „Schritte aus einer Checkliste
  * übernehmen“ (Thema) und „Neue Aufgabe“ (ohne Thema).
  */
-export function ChecklistenWahl({ wahl, punkt, pflicht, leerText = '– bitte wählen –', onWahl, onPunkt, onFehler }: {
+export function ChecklistenWahl({ wahl, punkt, pflicht, leerText = '– bitte wählen –', basis = `${VS}/vorlagen`, onWahl, onPunkt, onFehler }: {
   wahl: number | null; punkt: number | null; pflicht?: boolean; leerText?: string;
+  /** Quelle der Auswahl – im Projekt `/projekte/vorlagen` (ohne Recht auf die Vorstandssitzungen) */
+  basis?: string;
   onWahl: (id: number | null, titel: string) => void; onPunkt: (id: number | null, titel: string) => void; onFehler: (m: string) => void;
 }) {
   const [l, setL] = useState<{ id: number; titel: string; kategorie: string | null; schritte: number }[] | null>(null);
   const [punkte, setPunkte] = useState<{ id: number; titel: string; nr: string; ebene: number; blatt: boolean; termin_text: string; anlagen: number }[] | null>(null);
-  useEffect(() => { api.get<{ vorlagen: NonNullable<typeof l> }>(`${VS}/vorlagen`).then((r) => setL(r.vorlagen)).catch((e) => onFehler(e.message)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { api.get<{ vorlagen: NonNullable<typeof l> }>(basis).then((r) => setL(r.vorlagen)).catch((e) => onFehler(e.message)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setPunkte(null);
-    if (wahl) api.get<{ punkte: NonNullable<typeof punkte> }>(`${VS}/vorlagen/${wahl}/punkte`).then((r) => setPunkte(r.punkte)).catch((e) => onFehler(e.message));
+    if (wahl) api.get<{ punkte: NonNullable<typeof punkte> }>(`${basis}/${wahl}/punkte`).then((r) => setPunkte(r.punkte)).catch((e) => onFehler(e.message));
   }, [wahl]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!l) return <BusyIndicator active />;
   if (!l.length) return <Text className="portal-muted">Es gibt noch keine Checklisten (Vorstand → Checklisten).</Text>;
@@ -442,7 +444,8 @@ export function ChecklistenWahl({ wahl, punkt, pflicht, leerText = '– bitte w�
 
 // ---------------------------------------------------------------- Dialog: Schritte aus einer Checkliste übernehmen
 
-export function VorlageDialog({ themaId, bis, onClose, onFertig }: { themaId: number; bis: string; onClose: () => void; onFertig: () => void }) {
+/** Am Thema (themaId) oder im Projekt (projektId, Zusammenspiel Punkt 5: die Aufgaben stehen dann als Vorgänge im Reiter Termine) */
+export function VorlageDialog({ themaId, projektId, bis, onClose, onFertig }: { themaId?: number; projektId?: number; bis: string; onClose: () => void; onFertig: (antwort?: unknown) => void }) {
   const [wahl, setWahl] = useState<number | null>(null);
   /** einzelner Punkt oder Knoten statt der ganzen Checkliste (Issue 713) */
   const [punkt, setPunkt] = useState<number | null>(null);
@@ -452,7 +455,12 @@ export function VorlageDialog({ themaId, bis, onClose, onFertig }: { themaId: nu
   const [fehler, setFehler] = useState<string | null>(null);
   async function uebernehmen() {
     setBusy(true); setFehler(null);
-    try { const r = await api.post<{ text: string }>(`${VS}/themen/${themaId}/vorlage`, { checkliste_id: wahl, punkt_id: punkt, ziel, benachrichtigen: mail }); toast(r.text); onFertig(); }
+    try {
+      const r = projektId
+        ? await api.post<{ text: string }>(`${TCO}/projekte/${projektId}/checkliste`, { checkliste_id: wahl, punkt_id: punkt, ziel })
+        : await api.post<{ text: string }>(`${VS}/themen/${themaId}/vorlage`, { checkliste_id: wahl, punkt_id: punkt, ziel, benachrichtigen: mail });
+      toast(r.text); onFertig(r);
+    }
     catch (e) { setFehler((e as Error).message); setBusy(false); }
   }
   return (
@@ -464,11 +472,11 @@ export function VorlageDialog({ themaId, bis, onClose, onFertig }: { themaId: nu
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
       {(
         <FormGrid columns={1}>
-          <ChecklistenWahl wahl={wahl} punkt={punkt} pflicht onWahl={(id) => { setWahl(id); setPunkt(null); }} onPunkt={(id) => setPunkt(id)} onFehler={setFehler} />
+          <ChecklistenWahl wahl={wahl} punkt={punkt} pflicht basis={projektId ? `${TCO}/projekte/vorlagen` : undefined} onWahl={(id) => { setWahl(id); setPunkt(null); }} onPunkt={(id) => setPunkt(id)} onFehler={setFehler} />
           <FieldBox label="Zieldatum (Termine „x Tage vorher“ rechnen davon)">
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={ziel} onChange={(e) => setZiel(e.detail.value)} />
           </FieldBox>
-          <CheckBox text="Verantwortliche gleich per E-Mail benachrichtigen" checked={mail} onChange={(e) => setMail(e.target.checked)} />
+          {!projektId && <CheckBox text="Verantwortliche gleich per E-Mail benachrichtigen" checked={mail} onChange={(e) => setMail(e.target.checked)} />}
           <Text className="portal-muted portal-vs__klein">
             Jeder Schritt ohne Unterschritte wird eine Aufgabe – von der ganzen Checkliste, einem Knoten (seine Unterpunkte) oder einem einzelnen Punkt.
             Hinweise, Dokumente und Links des Punkts gehen mit. Steht in der Vorlage ein Name aus Vorstand oder Helfern, wird er verantwortlich,

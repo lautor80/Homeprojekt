@@ -34,6 +34,8 @@ Vorstand: Stand prüfen
 
 - **Kopieren** übernimmt Schritte und Verantwortliche, aber nie den Stand.
 - Mit **Drucken** bekommst du eine Liste zum Abhaken auf Papier.
+- Die Punkte einer Checkliste kannst du als Aufgaben übernehmen: im Thema des Vorstands, bei **Neue Aufgabe** und im Projekt (Reiter **Termine**, Knopf **Aufgaben aus Checkliste übernehmen**).
+- Unter **Wird verwendet in** siehst du, in welchen Projekten und Themen Aufgaben aus der Checkliste laufen und wie weit sie sind. Schau dort nach, bevor du eine Checkliste änderst. Schon übernommene Aufgaben ändern sich nicht mit.
 - Unter **Wiederholung und Aufgaben** stellst du ein, dass eine Checkliste jedes Jahr zum selben Stichtag wiederkommt.
 
 ## Wenn etwas nicht klappt

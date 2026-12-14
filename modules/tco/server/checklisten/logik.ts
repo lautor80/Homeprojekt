@@ -146,6 +146,35 @@ export interface Checkliste {
   /** Dokumente und Links zur ganzen Checkliste */
   anlagen: Anlage[];
   schritte: Schritt[]; bezuege: Bezug[];
+  /** Verwendungsnachweis: Themen und Projekte, in die Aufgaben aus dieser Checkliste übernommen wurden (Termine stehen in bezuege) */
+  verwendung: Verwendung[];
+}
+export interface Verwendung {
+  art: 'PROJEKT' | 'THEMA' | 'AUFGABEN'; thema_id: number; projekt_id: number | null; titel: string;
+  /** späteste Fälligkeit der übernommenen Aufgaben */
+  termin: string | null; gesamt: number; erledigt: number; abgeschlossen: boolean;
+}
+
+/** Wo wird die Checkliste verwendet? Aufgaben mit dieser Vorlage, je Thema – ohne die Aufgaben zu einem Termin der Checkliste */
+async function verwendungLesen(db: Db, cids: number[]): Promise<Map<number, Verwendung[]>> {
+  const rows = await db`
+    select s.vorlage_id, th.id as thema_id, th.titel, th.nur_projekt, th.nur_checkliste, th.abgeschlossen_am, pj.id as projekt_id, pj.projektnr, pj.bezeichnung,
+           max(s.faellig)::text as termin, count(*) filter (where s.status <> 'ENTFAELLT')::int as gesamt, count(*) filter (where s.status = 'ERLEDIGT')::int as erledigt
+      from tco.vs_schritte s join tco.vs_themen th on th.id = s.thema_id left join tco.hh_projekt pj on pj.id = th.projekt_id and th.nur_projekt
+     where s.vorlage_id = any(${cids}) and s.cl_bezug_id is null
+     group by s.vorlage_id, th.id, pj.id
+     order by (th.abgeschlossen_am is not null), max(s.faellig) nulls last, th.id`;
+  const m = new Map<number, Verwendung[]>();
+  for (const r of rows) {
+    const l = m.get(Number(r.vorlage_id)) ?? [];
+    l.push({
+      art: r.projekt_id ? 'PROJEKT' : r.nur_checkliste ? 'AUFGABEN' : 'THEMA', thema_id: Number(r.thema_id), projekt_id: r.projekt_id == null ? null : Number(r.projekt_id),
+      titel: r.projekt_id ? [r.projektnr, r.bezeichnung].filter(Boolean).join(' ') : (r.titel as string),
+      termin: (r.termin as string) ?? null, gesamt: Number(r.gesamt), erledigt: Number(r.erledigt), abgeschlossen: !!r.abgeschlossen_am,
+    });
+    m.set(Number(r.vorlage_id), l);
+  }
+  return m;
 }
 
 export async function kategorienLesen(db: Db): Promise<Kategorie[]> {
@@ -168,6 +197,7 @@ export async function checklistenLesen(db: Db, ids?: number[], stichtag = heute(
   const anlagen = await db<(Anlage & { checkliste_id: number })[]>`
     select id, checkliste_id, schritt_id, dateiname, mime, groesse, url, paperless_id, ablage_fehler, erstellt_am, erstellt_von
     from tco.cl_anlagen where checkliste_id = any(${cids}) order by id`;
+  const verwendung = await verwendungLesen(db, cids);
   const anl = (c: number, schritt: number | null) => anlagen.filter((a) => a.checkliste_id === c && a.schritt_id === schritt).map(({ checkliste_id: _c, ...a }) => a);
   const schritte = await db<(Omit<Schritt, 'termin_text' | 'ebene' | 'nr' | 'blatt' | 'anlagen'> & { checkliste_id: number })[]>`
     select id, checkliste_id, parent_id, pos, titel, beschreibung, verantwortlich, tage_vor, faellig
@@ -209,7 +239,7 @@ export async function checklistenLesen(db: Db, ids?: number[], stichtag = heute(
       // der Fortschritt einer Veranstaltung zählt nur, was abgehakt wird: die Blätter
       return { ...x, schritte: zeilen, fortschritt: fortschritt([...blatt.values()].map((z) => z.stand)) };
     });
-    return { ...c, anlagen: anl(c.id, null), schritte: s, bezuege: b };
+    return { ...c, anlagen: anl(c.id, null), schritte: s, bezuege: b, verwendung: verwendung.get(c.id) ?? [] };
   });
 }
 

@@ -264,3 +264,25 @@ test('Betrag aus dem Projekt: ohne eigenen Betrag zählen die geplanten Kosten, 
   d = (await call('GET', `${V}/themen/${id}`)).body;
   assert.equal(d.entscheidung?.stufe, 'SITZUNG', 'eigener Betrag geht vor');
 });
+
+test('Checkliste im Projekt: Punkte werden Vorgänge, die Checkliste zeigt die Verwendung', async () => {
+  const [{ id: cl }] = await sql`insert into tco.cl_checklisten (titel) values ('Turnier ausrichten') returning id`;
+  await sql`insert into tco.cl_schritte (checkliste_id, pos, titel, tage_vor) values (${cl}, 1, 'Plätze sperren', 14), (${cl}, 2, 'Bälle bestellen', 7)`;
+  assert.ok((await call('GET', `${P}/vorlagen`)).body.vorlagen.some((v: any) => v.id === cl && v.schritte === 2));
+  assert.equal((await call('GET', `${P}/vorlagen/${cl}/punkte`)).body.punkte.length, 2);
+  const r = await call('POST', `${P}/${p1}/checkliste`, { checkliste_id: cl, ziel: '2091-05-20' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.anzahl, 2);
+  const neu = r.body.sicht.planung.vorgaenge.filter((v: any) => ['Plätze sperren', 'Bälle bestellen'].includes(v.bezeichnung));
+  assert.deepEqual(neu.map((v: any) => v.faellig).sort(), ['2091-05-06', '2091-05-13'], 'Termine rechnen vom Zieldatum');
+  // erledigt im Projekt zählt in der Verwendung der Checkliste
+  const [s] = await sql`select id from tco.vs_schritte where vorlage_id = ${cl} order by id limit 1`;
+  await sql`update tco.vs_schritte set status = 'ERLEDIGT', erledigt_am = now() where id = ${s.id}`;
+  const c = (await call('GET', `/api/m/tco/checklisten/${cl}`)).body;
+  assert.equal(c.verwendung.length, 1);
+  const v = c.verwendung[0];
+  assert.deepEqual([v.art, v.projekt_id, v.titel, v.termin, v.gesamt, v.erledigt], ['PROJEKT', p1, 'P-91-1 Flutlicht', '2091-05-13', 2, 1]);
+  // abgeschlossene Projekte nehmen nichts mehr auf
+  const [{ id: alt }] = await sql`select id from tco.hh_projekt where bezeichnung = 'Alt'`;
+  assert.equal((await call('POST', `${P}/${alt}/checkliste`, { checkliste_id: cl })).status, 400);
+});
