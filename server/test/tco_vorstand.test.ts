@@ -240,8 +240,10 @@ test('Tagesordnung, Beschlüsse mit fortlaufender Nummer, Aufgaben, Gäste, Besc
   // Beschlussregister und Aufgaben
   const b = (await call('GET', `${V}/beschluesse?jahr=2090`)).body.beschluesse;
   assert.deepEqual(b.map((x: any) => [x.nr, x.sitzung_nr, x.top]), [['B 2090/002', 'VS 2090/01', 'Sanierung Platz 4'], ['B 2090/001', 'VS 2090/01', 'Sanierung Platz 4']]);
-  const a = (await call('GET', `${V}/aufgaben?offen=1`)).body.aufgaben;
-  assert.deepEqual(a.map((x: any) => [x.text, x.stand]), [['Auftrag erteilen', 'UEBERFAELLIG']]);
+  // eine Art Aufgabe: die Protokollzeile hat eine vollwertige Aufgabe am Thema – sie steht in der Aufgabenliste, nicht mehr „nur im Protokoll“
+  const l = (await call('GET', `${V}/aufgaben?offen=1`)).body;
+  assert.deepEqual(l.aufgaben, []);
+  assert.deepEqual(l.schritte.map((x: any) => [x.titel, x.frist, x.herkunft.text]), [['Auftrag erteilen', 'UEBERFAELLIG', 'VS 2090/01']]);
 });
 
 test('Anlagen: zur Sitzung und zum Tagesordnungspunkt, Abruf, Löschen', async () => {
@@ -310,7 +312,9 @@ test('Arbeitsvorrat: überfällige Aufgabe und Protokoll zur Freigabe, abhaken a
   await call('POST', `${V}/sitzungen/${sid}/status`, { status: 'LAEUFT' });
   assert.equal((await call('POST', `${V}/sitzungen/${sid}/status`, { status: 'ENTWURF' })).status, 200);
   const keys = JSON.stringify((await call('GET', '/api/arbeitsvorrat')).body);
-  assert.ok(keys.includes(`VS_AUFGABE:${aufgabe}`), 'überfällige Aufgabe im Arbeitsvorrat');
+  const [{ id: schrittId }] = await sql`select id from tco.vs_schritte where eintrag_id = ${aufgabe}`;
+  assert.ok(keys.includes(`VS_SCHRITT:${schrittId}`), 'überfällige Aufgabe im Arbeitsvorrat');
+  assert.ok(!keys.includes(`VS_AUFGABE:${aufgabe}`), 'nicht doppelt als Protokollzeile');
   assert.ok(keys.includes(`VS_FREIGABE:${sid}`), 'Protokoll zur Freigabe im Arbeitsvorrat');
   assert.ok(keys.includes(`/tco/vorstand?sitzung=${sid}`));
 });

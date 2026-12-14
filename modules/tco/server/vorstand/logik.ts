@@ -126,6 +126,8 @@ export interface Eintrag {
   folie: FolieDaten | null; folie_kurz: string | null;
   /** wer hat erfasst bzw. zuletzt inhaltlich geändert, und wann (Zeitpunkt ISO) */
   erstellt_am: string | null; erstellt_von: string | null; geaendert_am: string | null; geaendert_von: string | null;
+  /** Art AUFGABE: die vollwertige Aufgabe am Thema zu dieser Protokollzeile (protokoll-aufgabe.ts); null = nur Protokollzeile */
+  schritt_id?: number | null;
 }
 export interface Top {
   id: number; pos: number; nr: number; titel: string; verantwortlich: string | null; text: string | null; status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT'; eintraege: Eintrag[];
@@ -210,7 +212,8 @@ export async function sitzungenLesen(db: Db, f: { jahr?: number | null; suche?: 
 
 export const EINTRAG_SQL = (db: Db) => db`
   x.id, x.top_id, x.pos, x.art, x.text, x.nr_jahr, x.nr_lfd, x.ja, x.nein, x.enthaltung, x.ergebnis, x.verantwortlich, x.faellig, x.erledigt_am, x.erledigt_von, x.folie,
-  x.erstellt_am, x.erstellt_von, x.geaendert_am, x.geaendert_von`;
+  x.erstellt_am, x.erstellt_von, x.geaendert_am, x.geaendert_von,
+  (select min(sc.id) from tco.vs_schritte sc where sc.eintrag_id = x.id and x.art = 'AUFGABE') as schritt_id`;
 export const eintragAus = (r: Record<string, unknown>): Eintrag => ({
   id: Number(r.id), top_id: Number(r.top_id), pos: Number(r.pos), art: r.art as Eintrag['art'], text: r.text as string,
   nr: r.nr_jahr ? beschlussNr(Number(r.nr_jahr), Number(r.nr_lfd)) : null,
@@ -218,6 +221,7 @@ export const eintragAus = (r: Record<string, unknown>): Eintrag => ({
   verantwortlich: (r.verantwortlich as string) ?? null, faellig: (r.faellig as string) ?? null,
   erledigt_am: tagZeit(r.erledigt_am), erledigt_von: (r.erledigt_von as string) ?? null,
   erstellt_am: tagZeit(r.erstellt_am), erstellt_von: (r.erstellt_von as string) ?? null, geaendert_am: tagZeit(r.geaendert_am), geaendert_von: (r.geaendert_von as string) ?? null,
+  schritt_id: r.schritt_id == null ? null : Number(r.schritt_id),
   folie: r.folie ? folieNormalisieren(r.folie as FolieDaten) : null,
   folie_kurz: r.folie ? folieKurztext(folieNormalisieren(r.folie as FolieDaten), (b) => (b.schluessel ? katalogTitel(b.schluessel) : null)) : null,
 });
@@ -292,13 +296,15 @@ export interface AufgabeZeile extends Eintrag { sitzung_id: number; sitzung_nr: 
 export const aufgabeStand = (erledigt: boolean, faellig: string | null, stichtag: string): AufgabeZeile['stand'] => checklistenStand(erledigt, faellig, stichtag);
 
 /** Aufgaben aus allen Sitzungen; offen = nur nicht erledigte */
-export async function aufgabenLesen(db: Db, f: { offen?: boolean } = {}): Promise<AufgabeZeile[]> {
+export async function aufgabenLesen(db: Db, f: { offen?: boolean; ohneAufgabe?: boolean } = {}): Promise<AufgabeZeile[]> {
   const rows = await db`
     select ${EINTRAG_SQL(db)}, s.id as sitzung_id, s.jahr as s_jahr, s.lfd as s_lfd, s.reihe as s_reihe, t.titel as t_titel,
            coalesce((e.beginn at time zone 'Europe/Berlin')::date, s.datum) as s_datum
       from tco.vs_eintraege x join tco.vs_tops t on t.id = x.top_id join tco.vs_sitzungen s on s.id = t.sitzung_id
       left join tco.kal_events e on e.id = s.event_id
      where x.art = 'AUFGABE' and (not ${!!f.offen}::boolean or x.erledigt_am is null)
+       -- ohneAufgabe: Zeilen mit vollwertiger Aufgabe am Thema stehen dort (protokoll-aufgabe.ts)
+       and (not ${!!f.ohneAufgabe}::boolean or not exists (select 1 from tco.vs_schritte sc where sc.eintrag_id = x.id))
      order by (x.erledigt_am is not null), x.faellig nulls last, s_datum desc, x.id`;
   const h = heute();
   const personen = rows.some((r) => r.verantwortlich) ? await namensPersonen(db) : [];
@@ -798,7 +804,7 @@ export async function aufgaben(db: Db, o: { aufgaben: boolean; freigabe: boolean
   const out: Aufgabe[] = [];
   if (o.aufgaben) {
     const h = heute();
-    for (const a of (await aufgabenLesen(db, { offen: true })).filter((x) => x.stand === 'UEBERFAELLIG' || x.stand === 'BALD')) {
+    for (const a of (await aufgabenLesen(db, { offen: true, ohneAufgabe: true })).filter((x) => x.stand === 'UEBERFAELLIG' || x.stand === 'BALD')) {
       out.push({
         key: `VS_AUFGABE:${a.id}`, bereich: 'Vorstand', icon: 'task', state: a.stand === 'UEBERFAELLIG' ? 'Negative' : 'Critical',
         titel: `${a.stand === 'UEBERFAELLIG' ? 'Überfällig' : 'Fällig'}: ${a.text.length > 80 ? `${a.text.slice(0, 79)}…` : a.text}`,

@@ -91,7 +91,7 @@ export function AnmerkungenVerlauf({ themaId, anmerkungen, pruefung, schritte, s
                 : <Icon name="group" className="portal-vs__anm-icon" accessibleName="geteilt" title="mit Helfern geteilt" />}
               {WEG_TEXT[a.weg] && <ObjectStatus state="Information">{WEG_TEXT[a.weg]}</ObjectStatus>}
               {/* Schrittbezug nur, wenn der Text den Schritt nicht ohnehin nennt (ältere Systemeinträge, Statuswechsel …) */}
-              {a.schritt_titel && !a.text.includes(`„${a.schritt_titel}“`) && <span className="portal-muted">· Schritt „{a.schritt_titel}“</span>}
+              {a.schritt_titel && !a.text.includes(`„${a.schritt_titel}“`) && <span className="portal-muted">· Aufgabe „{a.schritt_titel}“</span>}
               {a.art === 'KORREKTUR' && zu && <span className="portal-muted">· Korrektur zu {zu.erstellt_von}, {zeitpunkt(zu.erstellt_am)}</span>}
               {a.art === 'RUECKNAHME' && zu && <span className="portal-muted">· nimmt zurück: Eintrag vom {zeitpunkt(zu.erstellt_am)}</span>}
               {a.zurueckgenommen && <ObjectStatus state="Critical">zurückgenommen</ObjectStatus>}
@@ -131,7 +131,7 @@ export function AnmerkungenVerlauf({ themaId, anmerkungen, pruefung, schritte, s
             <Button design="Emphasized" icon="paper-plane" disabled={!text.trim() || busy} onClick={absenden}>{bezug ? 'Korrektur sichern' : 'Antworten'}</Button>
           </div>
           <Text className="portal-muted portal-vs__klein">
-            {geteilt ? 'Sichtbar für den Vorstand und die Helfer mit Aufgaben in diesem Thema (über den persönlichen Link nur zum eigenen Schritt). ' : 'Nur der Vorstand sieht diese Anmerkung. '}
+            {geteilt ? 'Sichtbar für den Vorstand und die Helfer mit Aufgaben in diesem Thema (über den persönlichen Link nur zur eigenen Aufgabe). ' : 'Nur der Vorstand sieht diese Anmerkung. '}
             Anmerkungen lassen sich nicht ändern oder löschen; Zeitpunkt und Name setzt das Portal.
           </Text>
         </div>
@@ -205,7 +205,7 @@ export function SchritteListe({ themaId, schritte, pflege, bis, vorschlag, onGea
   return (
     <div className="portal-vs__schritte">
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
-      {!schritte.length && <Empty>Noch keine Schritte. Jeder Schritt hat einen Verantwortlichen und wird zu einer Aufgabe.</Empty>}
+      {!schritte.length && <Empty>Noch keine Aufgaben. Jede Aufgabe hat einen Verantwortlichen und – wenn gewünscht – einen Termin.</Empty>}
       {schritte.map((s) => {
         const zu = s.status === 'ERLEDIGT' || s.status === 'ENTFAELLT';
         return (
@@ -226,7 +226,7 @@ export function SchritteListe({ themaId, schritte, pflege, bis, vorschlag, onGea
               <span className="portal-vs__schritt-knoepfe">
                 {!zu && s.status === 'OFFEN' && <Button design="Transparent" icon="process" tooltip="in Arbeit" disabled={busy} onClick={() => status(s, 'IN_ARBEIT')} />}
                 {!zu && <Button design="Transparent" icon="accept" tooltip="erledigt" disabled={busy} onClick={() => status(s, 'ERLEDIGT')} />}
-                {!zu && <Button design="Transparent" icon="cancel" tooltip="entfällt" disabled={busy} onClick={() => setFrage({ titel: 'Schritt entfällt', text: `„${s.titel}“ auf „entfällt“ setzen? Der Link des Verantwortlichen erlaubt danach nur noch das Ansehen.`, tun: () => status(s, 'ENTFAELLT') })} />}
+                {!zu && <Button design="Transparent" icon="cancel" tooltip="entfällt" disabled={busy} onClick={() => setFrage({ titel: 'Aufgabe entfällt', text: `„${s.titel}“ auf „entfällt“ setzen? Der Link des Verantwortlichen erlaubt danach nur noch das Ansehen.`, tun: () => status(s, 'ENTFAELLT') })} />}
                 {zu && <Button design="Transparent" icon="undo" tooltip="wieder öffnen" disabled={busy} onClick={() => status(s, 'OFFEN')} />}
                 {s.link && <Button design="Transparent" icon="copy" tooltip="persönlichen Link kopieren" onClick={() => kopieren(s.link!)} />}
                 {s.whatsapp && !zu && <Button design="Transparent" icon="discussion" tooltip="per WhatsApp senden (öffnet WhatsApp mit Text und Link)" onClick={() => window.open(s.whatsapp!, '_blank', 'noopener')} />}
@@ -235,8 +235,8 @@ export function SchritteListe({ themaId, schritte, pflege, bis, vorschlag, onGea
                 {s.adrnr && <Button design="Transparent" icon="refresh" tooltip="neuen Link erzeugen (der bisherige gilt dann nicht mehr)" disabled={busy}
                                     onClick={() => setFrage({ titel: 'Neuer Link', text: `Für „${s.titel}“ einen neuen persönlichen Link erzeugen? Der bisherige gilt dann nicht mehr.`, tun: () => tun(() => api.post(`${VS}/schritte/${s.id}/link`)) })} />}
                 {!zu && <Button design="Transparent" icon="edit" tooltip="ändern" onClick={() => setDialog(s)} />}
-                {s.status === 'OFFEN' && !s.benachrichtigt_am && !s.anlagen.length && <Button design="Transparent" icon="delete" tooltip="löschen (nur solange noch nichts am Schritt hängt)" disabled={busy}
-                        onClick={() => setFrage({ titel: 'Schritt löschen', danger: true, text: `„${s.titel}“ löschen? Das geht nur, solange es dazu weder Verlauf noch Benachrichtigung gibt – sonst „entfällt“.`, tun: () => tun(() => api.del(`${VS}/schritte/${s.id}`)) })} />}
+                {s.status === 'OFFEN' && !s.benachrichtigt_am && !s.anlagen.length && <Button design="Transparent" icon="delete" tooltip="löschen (nur solange noch nichts an der Aufgabe hängt)" disabled={busy}
+                        onClick={() => setFrage({ titel: 'Aufgabe löschen', danger: true, text: `„${s.titel}“ löschen? Das geht nur, solange es dazu weder Verlauf noch Benachrichtigung gibt – sonst „entfällt“.`, tun: () => tun(() => api.del(`${VS}/schritte/${s.id}`)) })} />}
               </span>
             )}
           </div>
@@ -244,10 +244,10 @@ export function SchritteListe({ themaId, schritte, pflege, bis, vorschlag, onGea
       })}
       {pflege && (
         <div className="portal-vs__thema-knoepfe">
-          <Button design="Transparent" icon="add" onClick={() => setDialog('neu')}>Schritt</Button>
+          <Button design="Transparent" icon="add" onClick={() => setDialog('neu')}>Aufgabe</Button>
           <Button design="Transparent" icon="activities" onClick={() => setVorlage(true)}>Aus Checkliste übernehmen</Button>
           {schritte.some((s) => s.status !== 'ENTFAELLT') && (
-            <Button design="Transparent" icon="save" tooltip="Die Schritte als neue Checkliste speichern – zum Wiederverwenden, z. B. im nächsten Jahr" onClick={() => setAlsCl(true)}>Als Checkliste speichern</Button>
+            <Button design="Transparent" icon="save" tooltip="Die Aufgaben als neue Checkliste speichern – zum Wiederverwenden, z. B. im nächsten Jahr" onClick={() => setAlsCl(true)}>Als Checkliste speichern</Button>
           )}
         </div>
       )}
@@ -328,7 +328,7 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
   }
 
   return (
-    <Dialog open headerText={schritt ? 'Schritt ändern' : 'frei' in ziel ? 'Neue Aufgabe' : 'Neuer Schritt (Aufgabe)'} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
+    <Dialog open headerText={schritt ? 'Aufgabe ändern' : 'frei' in ziel ? 'Neue Aufgabe' : 'Neue Aufgabe'} onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={!ok || busy} onClick={sichern}>{schritt ? 'Sichern' : 'Anlegen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -347,7 +347,7 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
               </MessageStrip>
             )}
           </>)}
-          <FieldBox label={frei ? 'Aufgabe' : 'Schritt'} required wide><Input style={{ width: '100%' }} value={f.titel} maxlength={200} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
+          <FieldBox label="Aufgabe" required wide><Input style={{ width: '100%' }} value={f.titel} maxlength={200} onInput={(e) => setF({ ...f, titel: e.target.value })} /></FieldBox>
           <FieldBox label={cl ? 'Verantwortlich (für Punkte ohne Namen)' : 'Verantwortlich'} required={!cl} wide>
             <SegmentedButton accessibleName="Art des Verantwortlichen" onSelectionChange={(e) => setWahl(((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.w as Wahl) ?? 'VORSTAND')}>
               {WAHL.map((x) => <SegmentedButtonItem key={x.w} data-w={x.w} selected={wahl === x.w}>{x.text}</SegmentedButtonItem>)}
@@ -456,7 +456,7 @@ export function VorlageDialog({ themaId, bis, onClose, onFertig }: { themaId: nu
     catch (e) { setFehler((e as Error).message); setBusy(false); }
   }
   return (
-    <Dialog open headerText="Schritte aus einer Checkliste übernehmen" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
+    <Dialog open headerText="Aufgaben aus einer Checkliste übernehmen" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={<>
               <Button design="Emphasized" disabled={!wahl || busy} onClick={uebernehmen}>Übernehmen</Button>
               <Button onClick={onClose}>Abbrechen</Button>
@@ -504,7 +504,7 @@ export function AlsChecklisteDialog({ themaId, bis, anzahl, onClose }: { themaId
     } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog open headerText="Schritte als Checkliste speichern" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
+    <Dialog open headerText="Aufgaben als Checkliste speichern" onClose={onClose} style={{ width: DIALOG_BREITE.M }}
             footer={<FussLeiste endContent={fertig ? <>
               <Button design="Emphasized" icon="activities" onClick={() => navigate('/tco/checklisten')}>Zu den Checklisten</Button>
               <Button onClick={onClose}>Schließen</Button>
@@ -528,7 +528,7 @@ export function AlsChecklisteDialog({ themaId, bis, anzahl, onClose }: { themaId
           </FieldBox>
           <CheckBox text="Verantwortliche mit Namen übernehmen" checked={f.verantwortliche} onChange={(e) => setF({ ...f, verantwortliche: e.target.checked })} />
           <Text className="portal-muted portal-vs__klein">
-            {anzahl} Schritt{anzahl === 1 ? '' : 'e'} (ohne „entfällt“) werden übernommen. Termine werden relativ zu „spätestens bis“ ({dat(bis)}) gespeichert,
+            {anzahl} Aufgabe{anzahl === 1 ? '' : 'n'} (ohne „entfällt“) werden übernommen. Termine werden relativ zu „spätestens bis“ ({dat(bis)}) gespeichert,
             z. B. „14 Tage vorher“ – beim nächsten Thema rechnen sie sich von dessen Zieldatum. Status und Verlauf kommen nicht mit.
           </Text>
         </FormGrid>
@@ -555,7 +555,7 @@ export function ThemaSchritteImTop({ themaId, stand, onGeaendert }: { themaId: n
   return (
     <div className="portal-vs__top-schritte">
       <div className="portal-vs__top-schritte-kopf">
-        <Icon name="task" /> Checklistenschritte des Themas – {t.schritte_stand.erledigt}/{t.schritte_stand.gesamt} erledigt
+        <Icon name="task" /> Aufgaben des Themas – {t.schritte_stand.erledigt}/{t.schritte_stand.gesamt} erledigt
         {t.schritte_stand.ueberfaellig > 0 && <ObjectStatus state="Negative" style={{ marginLeft: '0.5rem' }}>{t.schritte_stand.ueberfaellig} überfällig</ObjectStatus>}
       </div>
       <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis}

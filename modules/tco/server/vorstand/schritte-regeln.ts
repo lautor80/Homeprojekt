@@ -89,7 +89,7 @@ export function aenderungText(titel: string, alt: { verantwortlich: string; fael
   if (alt.verantwortlich !== neu.verantwortlich) teile.push(`verantwortlich: ${alt.verantwortlich} → ${neu.verantwortlich}`);
   if (alt.faellig !== neu.faellig) teile.push(`Termin: ${d(alt.faellig)} → ${d(neu.faellig)}`);
   if (alt.status !== neu.status) teile.push(`Status: ${STATUS_TEXT[alt.status]} → ${STATUS_TEXT[neu.status]}`);
-  return teile.length ? `Schritt „${titel}“: ${teile.join(' · ')}` : null;
+  return teile.length ? `Aufgabe „${titel}“: ${teile.join(' · ')}` : null;
 }
 
 /** Name als „Vorname Nachname“ (aus „Nachname, Vorname“) – für E-Mail-Anrede und Vergleiche */
@@ -137,4 +137,32 @@ export function bezuege(l: AnmerkungRoh[]): { zurueckgenommen: Set<number>; korr
     if (a.art === 'KORREKTUR') korrekturen.set(a.bezug_id, [...(korrekturen.get(a.bezug_id) ?? []), a.id]);
   }
   return { zurueckgenommen, korrekturen };
+}
+
+/**
+ * Titel und Beschreibung einer Aufgabe aus dem Text einer Protokollzeile: erste Zeile ohne Formatierungszeichen als Titel
+ * (höchstens 200 Zeichen); der ganze Text als Beschreibung, wenn er mehr enthält als der Titel.
+ */
+export function aufgabeTitel(text: string): { titel: string; beschreibung: string | null } {
+  const klar = (t: string) => t.replace(/\{\/?(rot|orange|gruen|blau)\}/g, '').replace(/==|\*\*|~~|__/g, '').replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
+  const zeilen = text.split(/\r?\n/).map((z) => z.trim()).filter(Boolean);
+  const erste = klar(zeilen[0] ?? '') || 'Aufgabe';
+  const titel = erste.length > 200 ? `${erste.slice(0, 199)}…` : erste;
+  return { titel, beschreibung: zeilen.length > 1 || erste.length > 200 ? text.trim() : null };
+}
+
+/** Erste Person aus „Jan Weißing, Christian Kasper“ bzw. „Jan Weißing und Christian Kasper“ */
+export function ersterName(v: string | null | undefined): string | null {
+  const t = (v ?? '').split(/[,;/]|\s+und\s+|\s*&\s*/)[0]?.replace(/\s+/g, ' ').trim();
+  return t || null;
+}
+
+/** Woher eine Aufgabe kommt – für die eine Aufgabenliste (Spalte „Herkunft“, filter- und gruppierbar) */
+export type HerkunftArt = 'SITZUNG' | 'PROJEKT' | 'CHECKLISTE' | 'FREI' | 'THEMA';
+export const HERKUNFT_TEXT: Record<HerkunftArt, string> = { SITZUNG: 'Sitzung', PROJEKT: 'Projekt', CHECKLISTE: 'Checkliste', FREI: 'Ohne Thema', THEMA: 'Thema' };
+export function herkunftVon(s: { sitzung: boolean; nur_projekt: boolean; nur_checkliste: boolean; checkliste: boolean }): HerkunftArt {
+  if (s.sitzung) return 'SITZUNG';
+  if (s.nur_projekt) return 'PROJEKT';
+  if (s.checkliste) return 'CHECKLISTE';
+  return s.nur_checkliste ? 'FREI' : 'THEMA';
 }

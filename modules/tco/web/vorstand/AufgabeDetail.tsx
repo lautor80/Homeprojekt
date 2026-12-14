@@ -182,7 +182,7 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
                   onClick={() => tun(() => api.post(`${VS}/schritte/${schrittId}/benachrichtigen`))} />
         )}
         {pflege && offen && <Button design="Transparent" icon="cancel" tooltip="entfällt" disabled={busy}
-                                    onClick={() => setFrage({ titel: 'Schritt entfällt', text: `„${s.titel}“ auf „entfällt“ setzen? Der Link des Verantwortlichen erlaubt danach nur noch das Ansehen.`, tun: () => status('ENTFAELLT') })} />}
+                                    onClick={() => setFrage({ titel: 'Aufgabe entfällt', text: `„${s.titel}“ auf „entfällt“ setzen? Der Link des Verantwortlichen erlaubt danach nur noch das Ansehen.`, tun: () => status('ENTFAELLT') })} />}
       </div>
 
       <div className="portal-vs__aufg-raster">
@@ -286,7 +286,7 @@ export function AufgabeDetail({ schrittId, quelle, onWechsel, onGeaendert, onThe
           </section>
           {d.schritte.length > 1 && (
             <section>
-              <h3 className="portal-vs__aufg-h">Schritte im Thema · {erledigt}/{gesamt} erledigt</h3>
+              <h3 className="portal-vs__aufg-h">Aufgaben im Thema · {erledigt}/{gesamt} erledigt</h3>
               <ul className="portal-vs__aufg-schritte">
                 {d.schritte.map((x) => (
                   <li key={x.id} className={`${x.id === schrittId ? 'portal-vs__aufg-schritt--ich' : ''}${zu(x) ? ' portal-vs__schritt--zu' : ''}`}>

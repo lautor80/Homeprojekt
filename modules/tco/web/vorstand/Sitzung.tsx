@@ -25,6 +25,7 @@ import {
 import { FormatText } from './FormatText';
 import { ThemaDialog, ThemenAuswahlDialog, ThemenInSitzung, TopParkenDialog } from './Themen';
 import { SchrittDialog, ThemaSchritteImTop } from './ThemaAufgaben';
+import { AufgabeDialog } from './AufgabeDetail';
 import { OffeneSchritteAbschnitt } from './SchritteTabelle';
 import { TopVerlauf, VerkettenDialog } from './Verlauf';
 import { SitzungZusatz } from './Generalversammlung';
@@ -80,6 +81,8 @@ export function Sitzung() {
   const [schritt, setSchritt] = useState<{ top: number; eintrag: number | null; titel: string; verantwortlich: string | null } | null>(null);
   /** zählt hoch, wenn ein Schritt angelegt wurde – die Schritte im Punkt laden dann neu */
   const [schrittStand, setSchrittStand] = useState(0);
+  /** vollwertige Aufgabe zu einer Protokollzeile, geöffnet als Dialog */
+  const [aufgabe, setAufgabe] = useState<number | null>(null);
   const [thema, setThema] = useState<number | null>(null);
   /** Folien (Eintragsart FOLIE): Pflegemaske (neu bzw. bearbeiten) und Voransicht einer gesicherten Folie */
   const [folieDlg, setFolieDlg] = useState<{ top: Top; eintrag?: Eintrag } | null>(null);
@@ -121,6 +124,8 @@ export function Sitzung() {
       if (t) toast(t);
       danach?.(r);
       await laden();
+      // Aufgaben des Themas neben dem Punkt mitziehen (eine Protokollzeile „Aufgabe“ ändert auch die Aufgabe am Thema)
+      setSchrittStand((x) => x + 1);
       return true;
     } catch (e) { setError((e as Error).message); return false; } finally { setBusy(false); }
   }
@@ -335,7 +340,7 @@ export function Sitzung() {
 
           {/* ---- Themenparkplatz: Vorschläge (Sitzung im Zeitraum) und weitere geparkte Themen */}
           {s.status !== 'FREIGEGEBEN' && !istGv(s.art) && <ThemenInSitzung s={s} rw={rw} stand={s.geaendert_am} onGeaendert={laden} />}
-          {/* ---- offene Checklistenschritte aller Themen: stehen in jeder (nicht freigegebenen) Sitzung auf dem Tisch */}
+          {/* ---- offene Aufgaben aller Themen: stehen in jeder (nicht freigegebenen) Sitzung auf dem Tisch */}
           {s.status !== 'FREIGEGEBEN' && !istGv(s.art) && <OffeneSchritteAbschnitt stand={s.geaendert_am} onThema={setThema} />}
         </div>
 
@@ -446,8 +451,11 @@ export function Sitzung() {
                       <Button design="Transparent" icon="ppt-attachment" tooltip="Folie generieren" disabled={busy} onClick={() => folie(t)} />
                     )}
                     {e.art === 'BESCHLUSS' && s.pflege && (
-                      <Button design="Transparent" icon="task" tooltip="Aufgabe (Checklistenschritt) zu diesem Beschluss anlegen – mit Verantwortlichem, Termin und Erinnerung"
+                      <Button design="Transparent" icon="task" tooltip="Aufgabe zu diesem Beschluss anlegen – mit Verantwortlichem, Termin und Erinnerung"
                               onClick={() => setSchritt({ top: t.id, eintrag: e.id, titel: '', verantwortlich: t.verantwortlich })} />
+                    )}
+                    {e.art === 'AUFGABE' && e.schritt_id && (
+                      <Button design="Transparent" icon="task" tooltip="Aufgabe öffnen – Verlauf, Dateien, Stand" onClick={() => setAufgabe(e.schritt_id!)} />
                     )}
                     {e.art === 'AUFGABE' && s.pflege && (
                       <Button design="Transparent" icon={e.erledigt_am ? 'undo' : 'accept'} tooltip={e.erledigt_am ? 'wieder öffnen' : 'erledigt'}
@@ -466,10 +474,9 @@ export function Sitzung() {
                 {rw && (
                   <div className="portal-vs__tfuss">
                     <Button design="Transparent" icon="add" onClick={() => eintragNeu(t, 'BESCHLUSS')}>Beschluss</Button>
-                    <Button design="Transparent" icon="add" onClick={() => eintragNeu(t, 'AUFGABE')}>Aufgabe</Button>
-                    <Button design="Transparent" icon="task" tooltip="Checklistenschritt zum Thema des Punkts: Verantwortlicher (auch Helfer), Termin, Link und Erinnerung"
-                            onClick={() => setSchritt({ top: t.id, eintrag: null, titel: '', verantwortlich: t.verantwortlich })}>Schritt</Button>
-                    {t.thema_id && <Button design="Transparent" icon="bookmark" tooltip="Thema mit Schritten und Anmerkungen öffnen" onClick={() => setThema(t.thema_id)}>Thema</Button>}
+                    <Button design="Transparent" icon="add" tooltip="Aufgabe im Protokoll und zugleich am Thema des Punkts – mit Verlauf, Dateien, Termin und Erinnerung"
+                            onClick={() => eintragNeu(t, 'AUFGABE')}>Aufgabe</Button>
+                    {t.thema_id && <Button design="Transparent" icon="bookmark" tooltip="Thema mit Aufgaben und Anmerkungen öffnen" onClick={() => setThema(t.thema_id)}>Thema</Button>}
                     <Button design="Transparent" icon="add" onClick={() => eintragNeu(t, 'INFO')}>Info</Button>
                     {darfFolie && <Button design="Transparent" icon="add" tooltip="Folie für die Präsentation in der Sitzung (PowerPoint)" onClick={() => setFolieDlg({ top: t })}>Folie</Button>}
                     <Button design="Transparent" icon="attachment" onClick={() => anlageWaehlen(t.id)}>Anlage</Button>
@@ -529,6 +536,10 @@ export function Sitzung() {
             {mitTitelfolie ? ' Die erste Folie ist schon eine Titelfolie – es kommt kein weiteres Deckblatt dazu.' : ''}
           </Label>
         </Dialog>
+      )}
+      {aufgabe !== null && (
+        <AufgabeDialog schrittId={aufgabe} quelle="vorstand" onWechsel={setAufgabe} onClose={() => setAufgabe(null)}
+                       onGeaendert={() => { setSchrittStand((x) => x + 1); laden(); }} onThema={(id) => { setAufgabe(null); setThema(id); }} />
       )}
       {verketten && <VerkettenDialog ziel={{ top: verketten }} onClose={() => setVerketten(null)} onFertig={() => { setVerketten(null); laden(); }} />}
       {schritt && (

@@ -11,7 +11,8 @@ import { TerminAnzeige, VerantwortlichAnzeige } from './ThemaAufgaben';
 import { AufgabeDialog, AufgabeZaehler } from './AufgabeDetail';
 
 /**
- * Checklistenschritte aller Themen als Aufgabenliste (Vorstandssitzungen → Aufgaben): Thema, Verantwortlicher, Termin, Stand.
+ * Die eine Aufgabenliste (Vorstandssitzungen → Aufgaben): alle Aufgaben – aus Themen, Sitzungen, Projekten, Checklisten und
+ * frei angelegte – mit Thema, Verantwortlichem, Termin, Herkunft, Ressort und Stand.
  * Vorgabe: nach Thema gruppiert (aufgeklappt); andere Gruppierung über den Spaltenkopf, gesichert in der Ansichtsvariante.
  * Pflege: erledigt bzw. wieder öffnen direkt in der Zeile. Ein Klick auf die Zeile öffnet die Aufgaben-Ansicht (Issue 643);
  * kompakt: schmale Liste neben der geöffneten Aufgabe (nur Schritt und Stand).
@@ -24,7 +25,7 @@ export function SchritteTabelle({ schritte, pflege, aktiv, kompakt, onAuswahl, o
     try { const r = await api.post<{ text: string }>(`${VS}/schritte/${s.id}/status`, { status: st }); toast(r.text); onGeaendert(); } catch (e) { onFehler((e as Error).message); }
   };
   const spalten: AnalyticalTableColumnDefinition[] = kompakt ? [
-    { Header: 'Schritt', accessor: 'titel', minWidth: 200, Cell: ({ row }: Cell) => {
+    { Header: 'Aufgabe', accessor: 'titel', minWidth: 200, Cell: ({ row }: Cell) => {
       const s = row.original as Schritt;
       return (
         <span className="portal-vs__zelle2">
@@ -35,15 +36,20 @@ export function SchritteTabelle({ schritte, pflege, aktiv, kompakt, onAuswahl, o
     } },
     { Header: 'Stand', accessor: 'status', width: 110, Cell: ({ row }: Cell) => <ObjectStatus state={SCHRITT_STATE[(row.original as Schritt).status]} inverted>{row.original.status_text}</ObjectStatus> },
   ] : [
-    { Header: 'Schritt', accessor: 'titel', minWidth: 260, Cell: ({ row }: Cell) => (
+    { Header: 'Aufgabe', accessor: 'titel', minWidth: 260, Cell: ({ row }: Cell) => (
       <span className="portal-vs__zelle2">
         <Link onClick={(e) => { e.stopPropagation(); onAuswahl(row.original.id); }}>{row.original.titel}</Link>
         {row.original.beschluss && <span className="portal-muted">Beschluss {row.original.beschluss}</span>}
       </span>) },
     // eigene Spalte für Filter, Sortierung und die Gruppierung (Vorgabe: nach Thema)
-    { Header: 'Thema', accessor: 'thema_titel', width: 200, Cell: ({ row }: Cell) => <Link onClick={(e) => { e.stopPropagation(); onThema(row.original.thema_id); }}>{row.original.thema_titel}</Link> },
+    // „gruppe“: frei angelegte Aufgaben stehen gemeinsam unter „Ohne Thema“ (ihr verborgenes Thema heißt wie die Aufgabe)
+    { Header: 'Thema', id: 'gruppe', accessor: (s: Record<string, any>) => (s as Schritt).gruppe ?? (s as Schritt).thema_titel, width: 200,
+      Cell: ({ row, value }: Cell) => (row.original?.herkunft?.art === 'FREI' ? <span className="portal-muted">{value}</span>
+        : <Link onClick={(e) => { e.stopPropagation(); onThema(row.original.thema_id); }}>{row.original.thema_titel}</Link>) },
     { Header: 'Wer', accessor: 'verantwortlich', width: 210, Cell: ({ row }: Cell) => <VerantwortlichAnzeige s={row.original as Schritt} /> },
     { Header: 'Fällig', accessor: 'faellig', width: 130, Cell: ({ row }: Cell) => <TerminAnzeige s={row.original as Schritt} /> },
+    { Header: 'Herkunft', id: 'herkunft', accessor: (s: Record<string, any>) => (s as Schritt).herkunft?.text ?? '', width: 130 },
+    { Header: 'Ressort', id: 'ressort', accessor: (s: Record<string, any>) => (s as Schritt).ressort ?? '', width: 130, Cell: ({ value }: Cell) => value || '–' },
     { Header: 'Stand', accessor: 'status', width: 120, Cell: ({ row }: Cell) => <ObjectStatus state={SCHRITT_STATE[(row.original as Schritt).status]} inverted>{row.original.status_text}</ObjectStatus> },
     { Header: 'Antworten · Dateien', id: 'zaehler', accessor: (s: Record<string, any>) => ((s as Schritt).neu ?? 0) * 1000 + ((s as Schritt).antworten ?? 0), width: 160, disableGroupBy: true,
       Cell: ({ row }: Cell) => <AufgabeZaehler s={row.original as Schritt} /> },
@@ -54,10 +60,10 @@ export function SchritteTabelle({ schritte, pflege, aktiv, kompakt, onAuswahl, o
     } } as AnalyticalTableColumnDefinition] : []),
   ];
   return (
-    <ResponsiveTable columns={spalten} data={schritte} noDataText="Keine Schritte – im Thema unter „Checklistenschritte“ anlegen."
-                     {...(kompakt ? { ansicht: false, rowHeight: 76 } : { groupable: true, reactTableOptions: { initialState: { groupBy: ['thema_titel'] } }, rowHeight: 56 })}
+    <ResponsiveTable columns={spalten} data={schritte} noDataText="Keine Aufgaben."
+                     {...(kompakt ? { ansicht: false, rowHeight: 76 } : { groupable: true, reactTableOptions: { initialState: { groupBy: ['gruppe'] } }, rowHeight: 56 })}
                      onRowClick={(e) => { const o = e.detail.row.original as Schritt | undefined; if (o?.id) onAuswahl(o.id); }}
-                     visibleRows={Math.min(Math.max(schritte.length + new Set(schritte.map((s) => s.thema_id)).size, 2), 20)} />
+                     visibleRows={Math.min(Math.max(schritte.length + new Set(schritte.map((s) => s.gruppe ?? s.thema_titel)).size, 2), 20)} />
   );
 }
 
@@ -84,7 +90,7 @@ export function OffeneSchritteAbschnitt({ stand, onThema }: { stand: string; onT
           </span>
         </div>
       ))}
-      {zeigen.length < l.length && <Link className="portal-vs__klein" onClick={() => setAlle(true)}>alle {l.length} offenen Schritte zeigen</Link>}
+      {zeigen.length < l.length && <Link className="portal-vs__klein" onClick={() => setAlle(true)}>alle {l.length} offenen Aufgaben zeigen</Link>}
       {aufgabe && <AufgabeDialog schrittId={aufgabe} quelle="vorstand" ids={zeigen.map((s) => s.id)} onWechsel={setAufgabe} onClose={() => setAufgabe(null)}
                                  onGeaendert={() => setNeu((x) => x + 1)} onThema={(id) => { setAufgabe(null); onThema(id); }} />}
     </Section>

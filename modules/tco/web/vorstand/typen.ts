@@ -35,6 +35,8 @@ export interface Eintrag {
   nr: string | null; ja: number | null; nein: number | null; enthaltung: number | null; ergebnis: Ergebnis | null;
   verantwortlich: string | null; faellig: string | null; erledigt_am: string | null; erledigt_von: string | null;
   folie: FolieDaten | null;
+  /** Art AUFGABE: die vollwertige Aufgabe am Thema zu dieser Protokollzeile; null = nur Protokollzeile (alt oder „Präsentation“) */
+  schritt_id?: number | null;
   /** Kurztext der Folie mit Titeln aus dem Katalog („L06 · 3 Kennzahlen + Diagramm · A Mitglieder gesamt · …“) */
   folie_kurz: string | null;
   /** wer hat erfasst bzw. zuletzt inhaltlich geändert, und wann */
@@ -138,6 +140,8 @@ export interface Schritt {
   fertig?: number; nur_projekt?: boolean;
   /** nur aus einer Checkliste entstanden (Checklistenthema, nicht im Themenparkplatz – Issue 713); Herkunft aus einer Checkliste */
   nur_checkliste?: boolean; checkliste?: { id: number; titel: string; bezug_id: number | null } | null;
+  /** eine Aufgabenliste: Herkunft, Gruppe für „nach Thema“ („Ohne Thema“ für frei angelegte), Ressort des Themas */
+  herkunft?: { art: 'SITZUNG' | 'PROJEKT' | 'CHECKLISTE' | 'FREI' | 'THEMA'; text: string }; gruppe?: string; ressort?: string | null;
   /** Plan/Ist im Projekt: Planstunden aus dem Ressourcenplan, bestätigte Stunden */
   stunden?: { plan: number; ist: number } | null;
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;
