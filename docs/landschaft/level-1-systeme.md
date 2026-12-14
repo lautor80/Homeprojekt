@@ -215,6 +215,7 @@ flowchart LR
 | core:auth | 9 |
 | core:backup | 15 |
 | core:funktionen | 3 |
+| core:handbuch | 3 |
 | core:hilfe | 19 |
 | core:jobs | 7 |
 | core:kiverbrauch | 4 |
