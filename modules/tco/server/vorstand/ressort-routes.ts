@@ -3,9 +3,11 @@ import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { DB } from '../verein.js';
 import { P_VS } from './logik.js';
-import { datum, nr, pId, text, wer } from './routen-basis.js';
+import { datum, meinMitglied, nr, pId, text, wer } from './routen-basis.js';
 import { grenzenLesen, ressortLoeschen, ressortSpeichern, ressortsLesen } from './ressorts.js';
 import { personenLesen } from './schritte.js';
+import { meineRessorts, ressortSicht } from './ressort-sicht.js';
+import { heute } from '../format.js';
 
 /**
  * Routen der Zuständigkeiten (ressorts.ts, Issue 687): Übersicht für alle, die Vorstandssitzungen ansehen dürfen;
@@ -28,12 +30,18 @@ export async function ressortRoutes(app: FastifyInstance) {
     const q = z.object({ alle: z.enum(['0', '1']).optional() }).parse(req.query);
     const grenzen = await grenzenLesen(DB);
     const darf = can(req, P_VS.edit);
+    const ressorts = await ressortsLesen(DB, { alle: q.alle === '1' && darf, grenzen });
     return {
-      ressorts: await ressortsLesen(DB, { alle: q.alle === '1' && darf, grenzen }), grenzen, pflege: darf,
+      ressorts, grenzen, pflege: darf,
+      // „Mein Ressort“: wo das Mitglied des angemeldeten Benutzers zuständig ist oder vertritt
+      mein: meineRessorts(ressorts, (await meinMitglied(DB, req.user?.id))?.adrnr),
       // Auswahl für zuständig und Vertretung: die Vorstandsgruppe
       vorstand: darf ? (await personenLesen(DB)).vorstand.map((p) => ({ adrnr: p.adrnr, name: p.name, rolle: p.rolle ?? null })) : [],
     };
   });
+
+  /** Sicht eines Ressorts: offene Themen, Aufgaben, Projekte und Checklisten (ressort-sicht.ts) */
+  app.get('/vorstand/ressorts/:id/sicht', lesen, async (req) => ressortSicht(DB, pId.parse(req.params).id, req.user?.id ?? null, heute()));
 
   app.post('/vorstand/ressorts', pflege, async (req) => {
     const b = eingabe.parse(req.body);

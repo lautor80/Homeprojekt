@@ -67,7 +67,7 @@ test('Thema mit Projekt, Aufgaben erben, beim Wechsel ziehen nur geerbte mit', a
   assert.equal(t.status, 200, JSON.stringify(t.body));
   const thema = t.body.id;
   let d = (await call('GET', `${V}/themen/${thema}`)).body;
-  assert.deepEqual(d.projekt, { id: p1, nr: 'P-91-1', bezeichnung: 'Flutlicht', status: 'GENEHMIGT' });
+  assert.deepEqual(d.projekt, { id: p1, nr: 'P-91-1', bezeichnung: 'Flutlicht', status: 'GENEHMIGT', kosten: null });
 
   const neu = (b: object) => call('POST', `${V}/themen/${thema}/schritte`, { benachrichtigen: false, extern: 'Elektriker', ...b });
   const geerbt = (await neu({ titel: 'Angebote einholen' })).body.id;
@@ -211,4 +211,56 @@ test('Plan/Ist je Vorgang und Dokumente auf allen Ebenen (Stufe 3)', async () =>
   // im Vorstand: Plan/Ist an der Aufgabe
   const t = (await call('GET', `${V}/themen/${th.thema_id}`)).body;
   assert.deepEqual(t.schritte.find((x: any) => x.id === belag.id).stunden, { plan: 8, ist: 3 });
+});
+
+test('Beschluss wirkt auf das Projekt: Hinweis am Punkt, im Thema und im Projekt, Entscheidung mit dem Beschluss als Grund', async () => {
+  const [{ id: pb }] = await sql`insert into tco.hh_projekt (bezeichnung, beginn, ende, status, status_am) values ('Ballwand', '2091-01-01', '2091-06-01', 'BEANTRAGT', now() - interval '1 hour') returning id`;
+  const sid = (await call('POST', `${V}/sitzungen`, { titel: 'Sitzung Ballwand', datum: '2091-04-10' })).body.id;
+  const top = (await call('POST', `${V}/sitzungen/${sid}/tops`, { titel: 'Ballwand bauen' })).body.id;
+  assert.equal((await call('PUT', `${V}/tops/${top}/projekt`, { projekt_id: pb })).status, 200);
+  const punkt = async () => (await call('GET', `${V}/sitzungen/${sid}`)).body.tops.find((x: any) => x.id === top);
+  // ohne Beschluss steht nichts aus
+  assert.equal((await punkt()).projekt_entscheidung, null);
+  assert.equal((await call('GET', `${P}/${pb}`)).body.entscheidung, null);
+
+  const b = await call('POST', `${V}/tops/${top}/eintraege`, { art: 'BESCHLUSS', text: 'Die Ballwand wird gebaut.', ja: 1, nein: 0, enthaltung: 0 });
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  const t = await punkt();
+  assert.equal(t.projekt_entscheidung?.vorschlag, 'GENEHMIGT');
+  assert.equal(t.projekt_entscheidung.beschluss.id, b.body.id);
+  assert.equal((await call('GET', `${V}/themen/${t.thema_id}`)).body.projekt_entscheidung?.projekt_id, pb, 'auch im Thema');
+  let sicht = (await call('GET', `${P}/${pb}`)).body;
+  assert.equal(sicht.entscheidung?.beschluss.id, b.body.id);
+  assert.equal(sicht.beschluesse.length, 1);
+
+  // ein fremder Beschluss und ein Beschluss bei einem anderen Schritt als der Entscheidung werden abgelehnt
+  assert.equal((await call('POST', `${P}/${pb}/status`, { status: 'GENEHMIGT', eintrag_id: 999999 })).status, 400);
+  assert.equal((await call('POST', `${P}/${pb}/status`, { status: 'IDEE', eintrag_id: b.body.id })).status, 400);
+
+  const r = await call('POST', `${P}/${pb}/status`, { status: 'GENEHMIGT', grund: 'Auflage: Lärmschutz', eintrag_id: b.body.id });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  sicht = (await call('GET', `${P}/${pb}`)).body;
+  assert.equal(sicht.projekt.status, 'GENEHMIGT');
+  assert.equal(sicht.entscheidung, null, 'Hinweis ist weg');
+  const [v] = await sql`select grund, eintrag_id from tco.hh_projekt_verlauf where projekt_id = ${pb} order by id desc limit 1`;
+  assert.match(v.grund, /^Beschluss B 2091\/\d{3} vom 10\.04\.2091 \(.+\) – Auflage: Lärmschutz$/);
+  assert.equal(v.eintrag_id, b.body.id);
+  assert.equal((await punkt()).projekt_entscheidung, null);
+});
+
+test('Betrag aus dem Projekt: ohne eigenen Betrag zählen die geplanten Kosten, ein eigener Betrag geht vor', async () => {
+  const [{ id: pk }] = await sql`insert into tco.hh_projekt (bezeichnung, beginn, ende, status) values ('Zaun', '2091-01-01', '2091-06-01', 'IDEE') returning id`;
+  await sql`insert into tco.hh_projekt_position (projekt_id, art, bezeichnung, betrag, verteilung) values (${pk}, 'KOSTEN', 'Material', 300, 'GLEICH'), (${pk}, 'KOSTEN', 'Montage', 150, 'GLEICH'), (${pk}, 'ZUSCHUSS', 'Gemeinde', 100, 'GLEICH')`;
+  await sql`update tco.vs_cfg set umlauf_betrag_max = 500`;
+  const wahl = (await call('GET', `${V}/projekte`)).body.projekte.find((p: any) => p.id === pk);
+  assert.equal(wahl.kosten, 450, 'Auswahl liefert die Kosten');
+  const id = (await call('POST', `${V}/themen`, { titel: 'Zaun erneuern', prioritaet: 2, von: '2091-01-01', bis: '2091-03-31', projekt_id: pk })).body.id;
+  let d = (await call('GET', `${V}/themen/${id}`)).body;
+  assert.equal(d.betrag, null);
+  assert.equal(d.projekt.kosten, 450);
+  assert.equal(d.entscheidung?.stufe, 'UMLAUF', 'Hinweis rechnet mit den Kosten des Projekts');
+  assert.match(d.entscheidung.text, /450/);
+  assert.equal((await call('PUT', `${V}/themen/${id}`, { titel: 'Zaun erneuern', prioritaet: 2, von: '2091-01-01', bis: '2091-03-31', betrag: 900 })).status, 200);
+  d = (await call('GET', `${V}/themen/${id}`)).body;
+  assert.equal(d.entscheidung?.stufe, 'SITZUNG', 'eigener Betrag geht vor');
 });

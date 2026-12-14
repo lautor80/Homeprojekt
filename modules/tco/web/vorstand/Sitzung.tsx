@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { projektText } from './ProjektFeld';
+import { ProjektEntscheidHinweis } from './ProjektEntscheid';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, Dialog, Icon, Label, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem,
@@ -404,6 +405,7 @@ export function Sitzung() {
                     </span>
                   )}
                 </header>
+                {t.projekt && <ProjektEntscheidHinweis e={t.projekt_entscheidung} projekt={projektText(t.projekt)} onFertig={laden} style={{ margin: '0.25rem 0 0.5rem' }} />}
                 <TopVerlauf titel={t.titel} vorher={t.verlauf_vorher} nachher={t.verlauf_nachher} rw={rw}
                             onLoesen={() => setFrage({ titel: 'Verkettung lösen', text: `TOP ${t.nr} „${t.titel}“ aus dem Verlauf lösen? Die übrigen Punkte bleiben untereinander verkettet.`, tun: () => tun(() => api.del(`${VS}/tops/${t.id}/verketten`)) })} />
                 {/* Drei Bereiche wie im Thema: Protokoll (Text, Einträge) · Aufgaben des Themas · Anlagen – nebeneinander, wenn der Platz reicht */}

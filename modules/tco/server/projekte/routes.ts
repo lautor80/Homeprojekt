@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { beschlussGrund, beschlussZumProjekt, entscheidungVerbinden } from '../vorstand/projekt-beschluss.js';
 import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
@@ -120,10 +121,18 @@ export async function projekteRoutes(app: FastifyInstance) {
 
   app.post('/projekte/:id/status', lesen, async (req) => {
     const { id } = pId.parse(req.params);
-    const b = z.object({ status: z.enum(STATUS), grund: z.string().trim().max(1000).nullish() }).parse(req.body);
+    // eintrag_id / umlauf_id: die Entscheidung beruht auf diesem Beschluss (Sitzung bzw. Umlauf) – er steht dann als Grund im Projekt
+    const b = z.object({ status: z.enum(STATUS), grund: z.string().trim().max(1000).nullish(), eintrag_id: z.number().int().positive().nullish(), umlauf_id: z.number().int().positive().nullish() }).parse(req.body);
     // entscheiden darf, wer genehmigen darf (auch ohne Planungsrecht) – alles andere braucht das Planungsrecht
     if (!ENTSCHEIDUNG.includes(b.status) && !can(req, P_PROJ.edit)) throw new BusinessError('Dafür fehlt das Recht „Projekte planen“.', 403);
-    const p = await change(req, (tx) => projektStatus(tx, id, b.status, b.grund ?? null, benutzer(req), can(req, P_PROJ.approve)), { action: `HH_PROJEKT_${b.status}`, reason: b.grund ?? undefined });
+    const mitBeschluss = !!(b.eintrag_id || b.umlauf_id);
+    if (mitBeschluss && !ENTSCHEIDUNG.includes(b.status)) throw new BusinessError('Ein Beschluss gehört nur zu genehmigen, ablehnen oder zurückstellen.');
+    const p = await change(req, async (tx) => {
+      const beschluss = mitBeschluss ? await beschlussZumProjekt(tx, id, b) : null;
+      const r = await projektStatus(tx, id, b.status, beschluss ? beschlussGrund(beschluss, b.grund) : b.grund ?? null, benutzer(req), can(req, P_PROJ.approve));
+      if (beschluss) await entscheidungVerbinden(tx, id, beschluss);
+      return r;
+    }, { action: `HH_PROJEKT_${b.status}`, reason: b.grund ?? undefined });
     return { text: `Projekt „${p.bezeichnung}“: ${p.status_text}.` };
   });
 

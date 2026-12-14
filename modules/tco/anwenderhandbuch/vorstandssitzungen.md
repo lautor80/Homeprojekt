@@ -57,10 +57,15 @@ Kleine Entscheidungen zwischen den Sitzungen beschließt der Vorstand online. Ei
 
 Im Reiter **Zuständigkeiten** pflegt der Vorstand je Ressort die zuständige Person, die Vertretung und bis zu welchem Betrag das Ressort allein entscheidet. Das Portal schlägt daraus Verantwortliche vor und setzt die Namen im Vereinshandbuch ein. Es sperrt nichts, maßgeblich bleiben Satzung und Geschäftsordnung.
 
+Bist du für ein Ressort zuständig oder vertrittst du es, öffnet der Reiter mit **Mein Ressort**: offene Themen, offene Aufgaben, Projekte und Checklisten deines Ressorts auf einen Blick. Ein Klick auf eine Zeile führt dich dorthin. Über **Alle Ressorts** siehst du die Liste, mit **Ansehen** den Überblick eines anderen Ressorts.
+
+Trägst du am Thema einen Betrag ein, zeigt das Portal, wer darüber entscheidet. Gehört das Thema zu einem Projekt, nimmt das Portal ohne eigenen Betrag die geplanten Kosten des Projekts. Du musst die Zahl also nicht abtippen. Ein eigener Betrag am Thema geht vor.
+
 ## Gut zu wissen
 
 - Beschlussfähig ist die Sitzung, wenn mehr als die Hälfte des Vorstands anwesend ist. Das zeigt die App an.
 - Eine Signatur lässt sich nicht ändern oder löschen. Eine neue Meinung kommt als weitere Zeile dazu, es gilt die letzte.
+- Gehört ein Punkt zu einem Projekt, das noch beantragt ist, und ihr habt dazu beschlossen, fragt das Portal am Punkt mit **Projekt entscheiden**, ob das Projekt genehmigt, abgelehnt oder zurückgestellt wird. Es ändert das Projekt nie von selbst.
 - Punkte, die nicht fertig wurden, kannst du **vertagen** oder **wieder parken**.
 - Zu jedem Punkt kannst du eine Folie für die Präsentation in der Sitzung anlegen, siehe [Präsentationen](kapitel:tco-praesentationen).
 - Für die Generalversammlung gibt es eine eigene Art der Sitzung mit Stimmliste.

@@ -176,6 +176,8 @@ export interface SchrittFilter {
   themaIds?: number[]; ids?: number[]; adrnr?: string; offen?: boolean; stichtag: string;
   /** mit themaIds: dazu die Aufgaben der Projekte dieser Themen (Issue 692), sortiert nach Fälligkeit */
   mitProjekt?: boolean;
+  /** Aufgaben der Themen dieses Ressorts (Sicht „Mein Ressort“) */
+  ressortId?: number;
 }
 
 export async function schritteLesen(db: Db, f: SchrittFilter): Promise<Schritt[]> {
@@ -185,6 +187,7 @@ export async function schritteLesen(db: Db, f: SchrittFilter): Promise<Schritt[]
             or (${!!f.mitProjekt}::boolean and s.projekt_id in (select x.projekt_id from tco.vs_themen x where x.id = any(${f.themaIds ?? null}::int[]) and x.projekt_id is not null)))
        and (${f.ids ?? null}::int[] is null or s.id = any(${f.ids ?? null}::int[]))
        and (${f.adrnr ?? null}::text is null or s.adrnr = ${f.adrnr ?? null}::text)
+       and (${f.ressortId ?? null}::int is null or th.ressort_id = ${f.ressortId ?? null}::int)
        and (not ${!!f.offen}::boolean or s.status in ('OFFEN', 'IN_ARBEIT'))
      order by ${f.themaIds && f.mitProjekt ? db`(s.status not in ('OFFEN', 'IN_ARBEIT')), s.faellig nulls last, s.thema_id, s.pos, s.id`
        : f.themaIds ? db`s.thema_id, s.pos, s.id` : db`(s.status not in ('OFFEN', 'IN_ARBEIT')), s.faellig nulls last, s.thema_id, s.pos, s.id`}`;
