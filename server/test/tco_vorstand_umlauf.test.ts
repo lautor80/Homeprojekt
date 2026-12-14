@@ -1,6 +1,6 @@
 /**
  * Integrationstest Umlaufbeschluss (Vorstandssitzungen): starten aus einem Thema oder neu, nur Berechtigte stimmen und nur für sich,
- * Stimmen unveränderlich, einstimmig angenommen mit Nummer aus der Reihe der Beschlüsse, Folgeaufgabe, Thema abgeschlossen,
+ * Stimmen unveränderlich, mit Zweidrittelmehrheit angenommen mit Nummer aus der Reihe der Beschlüsse, Folgeaufgabe, Thema abgeschlossen,
  * Übertrag in die nächste Sitzung (TOP „Umlaufbeschlüsse seit der letzten Sitzung“), „In Sitzung besprechen“ → Parkplatz,
  * Fristende per Job, Betragsgrenze, Mitglieder ohne Zugang, Einstellungen, Stimmliste als PDF, Arbeitsvorrat.
  */
@@ -68,13 +68,13 @@ after(async () => { await app?.close(); await sql.end(); });
 
 let umlauf = 0, thema = 0, sitzung = 0;
 
-test('Einstellungen: Vorgabe einstimmig und 500 €; Mehrheit nur mit Grundlage', async () => {
+test('Einstellungen: immer Zweidrittelmehrheit, 500 €; eine mitgeschickte Regel ändert nichts', async () => {
   let r = await admin('GET', `${V}/einstellungen`);
   ok(r);
-  assert.deepEqual([r.body.umlauf.regel, r.body.umlauf.betrag_max, r.body.umlauf.frist_tage], ['EINSTIMMIG', 500, 7]);
-  r = await admin('PUT', `${V}/einstellungen`, { gruppe_id: null, umlauf: { regel: 'MEHRHEIT', grundlage: '', betrag_max: 500, frist_tage: 7, gruppe_id: null } });
-  assert.equal(r.status, 400);
-  assert.match(r.body.message, /Satzung/);
+  assert.deepEqual([r.body.umlauf.regel, r.body.umlauf.betrag_max, r.body.umlauf.frist_tage], ['ZWEIDRITTEL', 500, 7]);
+  ok(await admin('PUT', `${V}/einstellungen`, { gruppe_id: null, umlauf: { regel: 'EINSTIMMIG', grundlage: '', betrag_max: 500, frist_tage: 7, gruppe_id: null } }));
+  r = await admin('GET', `${V}/einstellungen`);
+  assert.equal(r.body.umlauf.regel, 'ZWEIDRITTEL');
   r = await admin('GET', `${V}/umlauf/vorlage`);
   ok(r);
   assert.deepEqual(r.body.berechtigte.map((b: { name: string; login: boolean }) => [b.name, b.login]), [['Anna Aufschlag', true], ['Ben Breakball', true], ['Cora Cross', true]]);
@@ -118,16 +118,17 @@ test('Abstimmen: nur Berechtigte, nur für sich; unveränderlich; Arbeitsvorrat 
   r = await anna('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ABLEHNUNG', adrnr: BEN });
   ok(r);
   ok(await anna('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ZUSTIMMUNG', kommentar: 'Passt.' }));
-  ok(await ben('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ZUSTIMMUNG', weg: 'HANDY' }));
+  // Ben enthält sich: 1 von 3 Zustimmungen – nötig sind 2
+  ok(await ben('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'ENTHALTUNG', weg: 'HANDY' }));
   await assert.rejects(sql`update tco.vs_umlauf_stimmen set stimme = 'ABLEHNUNG' where adrnr = ${ANNA}`, /unveränderlich/);
   await assert.rejects(sql`delete from tco.vs_umlauf_stimmen where adrnr = ${ANNA}`, /unveränderlich/);
   r = await admin('GET', `${V}/umlauf/${umlauf}`);
-  assert.deepEqual([r.body.umlauf.status, r.body.umlauf.zaehlung.zustimmung, r.body.umlauf.zaehlung.abgegeben, r.body.umlauf.verlauf.length], ['OFFEN', 2, 2, 3]);
+  assert.deepEqual([r.body.umlauf.status, r.body.umlauf.zaehlung.zustimmung, r.body.umlauf.zaehlung.abgegeben, r.body.umlauf.verlauf.length], ['OFFEN', 1, 2, 3]);
   // „In Sitzung besprechen“ braucht eine Begründung
   ok(await cora('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'SITZUNG' }), 400);
 });
 
-test('Einstimmig angenommen: Nummer aus der Reihe, Folgeaufgabe, Thema abgeschlossen, Übertrag in die nächste Sitzung', async () => {
+test('Mit Zweidrittelmehrheit angenommen (2 von 3, vor Fristende): Nummer aus der Reihe, Folgeaufgabe, Thema abgeschlossen, Übertrag in die nächste Sitzung', async () => {
   // eine geplante Sitzung in der Zukunft mit Beschluss B …/001
   let r = await admin('POST', `${V}/sitzungen`, { titel: 'Vorstandssitzung', art: 'VORSTAND', datum: addTage(H, 10), vorlage: false });
   ok(r);
@@ -140,7 +141,7 @@ test('Einstimmig angenommen: Nummer aus der Reihe, Folgeaufgabe, Thema abgeschlo
   assert.equal(r.body.abgeschlossen, true);
   const jahr = Number(H.slice(0, 4));
   const [u] = await sql`select status, nr_jahr, nr_lfd, folge_schritt_id, sitzung_id, eintrag_id, ja, nein, enthaltung from tco.vs_umlauf where id = ${umlauf}`;
-  assert.deepEqual([u.status, u.nr_jahr, u.nr_lfd, u.sitzung_id, u.ja, u.nein, u.enthaltung], ['ANGENOMMEN', jahr, 2, sitzung, 3, 0, 0]);
+  assert.deepEqual([u.status, u.nr_jahr, u.nr_lfd, u.sitzung_id, u.ja, u.nein, u.enthaltung], ['ANGENOMMEN', jahr, 2, sitzung, 2, 0, 1]);
   const [s] = await sql`select titel, adrnr, faellig::text as faellig, status from tco.vs_schritte where id = ${u.folge_schritt_id}`;
   assert.deepEqual([s.titel, s.adrnr, s.faellig, s.status], ['Netze bestellen', BEN, addTage(H, 20), 'OFFEN']);
   const [t] = await sql`select abgeschlossen_am, abschluss_grund from tco.vs_themen where id = ${thema}`;
@@ -152,9 +153,9 @@ test('Einstimmig angenommen: Nummer aus der Reihe, Folgeaufgabe, Thema abgeschlo
   const tops = await sql`select id, titel, text from tco.vs_tops where sitzung_id = ${sitzung} order by pos`;
   assert.deepEqual(tops.map((x) => x.titel), ['Begrüßung', 'Genehmigung des Protokolls VS 2026/01', 'Umlaufbeschlüsse seit der letzten Sitzung', 'Verschiedenes']);
   assert.match(tops[2].text, new RegExp(`B ${jahr}/002 „Neue Netze“`));
-  assert.match(tops[2].text, /Zustimmung: Anna Aufschlag, Ben Breakball, Cora Cross/);
+  assert.match(tops[2].text, /Zustimmung: Anna Aufschlag, Cora Cross · Enthaltung: Ben Breakball/);
   const [e] = await sql`select art, nr_jahr, nr_lfd, ergebnis, ja from tco.vs_eintraege where id = ${u.eintrag_id}`;
-  assert.deepEqual([e.art, e.nr_lfd, e.ergebnis, e.ja], ['BESCHLUSS', 2, 'ANGENOMMEN', 3]);
+  assert.deepEqual([e.art, e.nr_lfd, e.ergebnis, e.ja], ['BESCHLUSS', 2, 'ANGENOMMEN', 2]);
   // der nächste Beschluss der Sitzung zählt weiter
   r = await admin('POST', `${V}/tops/${begr.id}/eintraege`, { art: 'BESCHLUSS', text: 'Noch ein Beschluss.' });
   ok(r);
@@ -195,7 +196,7 @@ test('„In Sitzung besprechen“: Umlauf endet sofort, Thema bleibt geparkt mit
   assert.ok(a);
 });
 
-test('Fristende per Job: fehlende Stimme = nicht zustande; Zurückziehen; Mitglied ohne Zugang verhindert einstimmigen Umlauf', async () => {
+test('Fristende per Job: fehlende Stimme = nicht zustande; Zurückziehen; Mitglied ohne Zugang hindert nicht, solange zwei Drittel abstimmen können', async () => {
   let r = await admin('POST', `${V}/umlauf`, { titel: 'Kaffeemaschine', text: 'Eine Kaffeemaschine für 120 € wird gekauft.', betrag: 120, frist: addTage(H, 3) });
   ok(r);
   const id = r.body.id;
@@ -228,9 +229,18 @@ test('Fristende per Job: fehlende Stimme = nicht zustande; Zurückziehen; Mitgli
   // Dora kommt in den Vorstand, aber ohne Portalzugang
   await sql`delete from tco.mitglied_benutzer where adrnr = ${DORA}`;
   await sql`insert into tco.kal_gruppe_mitglieder (gruppe_id, adrnr, rolle) values (${gruppe}, ${DORA}, 'Beisitzerin')`;
-  r = await admin('POST', `${V}/umlauf`, { titel: 'Ohne Dora', text: 'Geht nicht.', frist: addTage(H, 3) });
-  assert.equal(r.status, 400);
-  assert.match(r.body.message, /Dora Drop hat keinen Portalzugang/);
+  r = await admin('POST', `${V}/umlauf`, { titel: 'Ohne Dora', text: 'Geht trotzdem.', frist: addTage(H, 3) });
+  ok(r);
+  assert.match(r.body.hinweise.join(' '), /Ohne Portalzugang.*Dora Drop/);
+  // 4 Berechtigte: nötig sind 3 Zustimmungen – mit der dritten steht das Ergebnis fest, Dora fehlt
+  ok(await anna('POST', `${V}/umlauf/${r.body.id}/stimme`, { stimme: 'ZUSTIMMUNG' }));
+  ok(await ben('POST', `${V}/umlauf/${r.body.id}/stimme`, { stimme: 'ZUSTIMMUNG' }));
+  const [vor] = await sql`select status from tco.vs_umlauf where id = ${r.body.id}`;
+  assert.equal(vor.status, 'OFFEN');
+  ok(await cora('POST', `${V}/umlauf/${r.body.id}/stimme`, { stimme: 'ZUSTIMMUNG' }));
+  const [nach] = await sql`select status, regel, ergebnis_text from tco.vs_umlauf where id = ${r.body.id}`;
+  assert.deepEqual([nach.status, nach.regel], ['ANGENOMMEN', 'ZWEIDRITTEL']);
+  assert.match(nach.ergebnis_text, /3 von 4 Zustimmungen, nötig 3/);
 });
 
 test('Übersicht: Liste mit Filter, Zähler; Übertrag beim Anlegen der nächsten Sitzung', async () => {
@@ -283,17 +293,10 @@ test('Generalversammlung: optional Punkt mit den angenommenen Umlaufbeschlüssen
   await sql`update tco.vs_umlauf set titel = 'Neue Netze' where titel = 'Neue Netze 2'`;
 });
 
-test('Regel je Umlauf (Issue 689): Mehrheit nur mit Grundlage, sonst einstimmig nach den Einstellungen', async () => {
+test('Regel je Umlauf: immer Zweidrittelmehrheit – eine mitgeschickte Regel wird nicht ausgewertet, die Grundlage ist freie Angabe', async () => {
   const basis = { titel: 'Bälle', text: 'Es werden 10 Dosen Bälle für 90 € gekauft.', betrag: 90, frist: addTage(H, 5) };
-  let r = await admin('POST', `${V}/umlauf`, { ...basis, regel: 'MEHRHEIT' });
-  assert.equal(r.status, 400);
-  assert.match(r.body.message, /§ 32 Abs\. 3 BGB/);
-  r = await admin('POST', `${V}/umlauf`, { ...basis, regel: 'MEHRHEIT', grundlage: '§ 9 Abs. 2 Geschäftsordnung' });
+  const r = await admin('POST', `${V}/umlauf`, { ...basis, regel: 'EINSTIMMIG', grundlage: '§ 9 Abs. 2 Geschäftsordnung' });
   ok(r);
   const [u] = await sql`select regel, grundlage from tco.vs_umlauf where id = ${r.body.id}`;
-  assert.deepEqual([u.regel, u.grundlage], ['MEHRHEIT', '§ 9 Abs. 2 Geschäftsordnung']);
-  // ohne Angabe gilt die Vorgabe (einstimmig) – mit Dora ohne Portalzugang käme der Umlauf nie zustande
-  r = await admin('POST', `${V}/umlauf`, { ...basis, titel: 'Bälle 2', grundlage: 'wird ignoriert' });
-  assert.equal(r.status, 400);
-  assert.match(r.body.message, /einstimmiger Umlauf/);
+  assert.deepEqual([u.regel, u.grundlage], ['ZWEIDRITTEL', '§ 9 Abs. 2 Geschäftsordnung']);
 });

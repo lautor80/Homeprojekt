@@ -31,7 +31,7 @@ export type UmlaufStatus = 'OFFEN' | 'ANGENOMMEN' | 'NICHT_ZUSTANDE' | 'SITZUNG'
 export interface UmlaufPerson { adrnr: string; name: string; rolle: string | null; stimme: UmlaufStimme | null; stimme_text: string | null; kommentar: string | null; am: string | null }
 export interface Umlauf {
   id: number; thema_id: number; thema_titel: string; titel: string; text: string; begruendung: string | null; betrag: number | null;
-  regel: 'EINSTIMMIG' | 'MEHRHEIT'; grundlage: string | null; frist: string; status: UmlaufStatus; status_text: string; ergebnis_text: string | null;
+  regel: Regel; grundlage: string | null; frist: string; status: UmlaufStatus; status_text: string; ergebnis_text: string | null;
   nr: string | null; antragsteller: string; eigenes: boolean; erstellt_am: string; abgeschlossen_am: string | null; abgeschlossen_von: string | null;
   folge: { titel: string; adrnr: string | null; name: string | null; faellig: string | null; schritt_id: number | null } | null;
   sitzung: { id: number; nr: string } | null; paperless_id: number | null; paperless_fehler: string | null;
@@ -57,35 +57,44 @@ export const umlaufPfad = (id: number) => `/tco/umlauf?u=${id}`;
 // ---------------------------------------------------------------- Starten
 
 interface Vorlage {
-  cfg: { regel: 'EINSTIMMIG' | 'MEHRHEIT'; grundlage: string | null; betrag_max: number | null; frist_tage: number };
-  regel_text: string; regeln: Record<'EINSTIMMIG' | 'MEHRHEIT', string>; berechtigte: { adrnr: string; name: string; rolle: string | null; login: boolean }[];
+  cfg: { regel: Regel; grundlage: string | null; betrag_max: number | null; frist_tage: number };
+  regel_text: string; regeln: Record<Regel, string>; berechtigte: { adrnr: string; name: string; rolle: string | null; login: boolean }[];
   frist: string; frist_min: string; frist_max: string; personen: { adrnr: string; name: string }[];
 }
 
 /** Dialog „Umlaufbeschluss starten“ – mit Thema (aus dem Parkplatz) oder ohne (dann entsteht ein Thema) */
+type Regel = 'EINSTIMMIG' | 'MEHRHEIT' | 'ZWEIDRITTEL';
+const REGEL_KURZ: Record<Regel, string> = { EINSTIMMIG: 'einstimmig erforderlich', MEHRHEIT: 'Mehrheit', ZWEIDRITTEL: 'Zweidrittelmehrheit' };
+const REGEL_LANG: Record<Regel, string> = {
+  EINSTIMMIG: 'Angenommen ist der Umlauf nur, wenn alle zustimmen; eine Enthaltung zählt wie keine Zustimmung.',
+  MEHRHEIT: 'Angenommen bei mehr Zustimmung als Ablehnung, wenn mindestens die Hälfte abstimmt.',
+  ZWEIDRITTEL: 'Angenommen ist der Umlauf, sobald zwei Drittel der Vorstandsmitglieder zugestimmt haben; Enthaltung und fehlende Stimme zählen nicht als Zustimmung.',
+};
+
 export function UmlaufStarten({ thema, onClose, onFertig }: {
   thema?: { id: number; titel: string; beschreibung: string | null; betrag?: number | null } | null; onClose: () => void; onFertig: (id: number) => void;
 }) {
   const [v, setV] = useState<Vorlage | null>(null);
-  const [f, setF] = useState({ titel: thema?.titel ?? '', text: '', begruendung: thema?.beschreibung ?? '', betrag: thema?.betrag == null ? '' : String(thema.betrag).replace('.', ','), frist: '', regel: '' as '' | 'EINSTIMMIG' | 'MEHRHEIT', grundlage: '', folge: false, folge_titel: '', folge_adrnr: '', folge_faellig: '' });
+  const [f, setF] = useState({ titel: thema?.titel ?? '', text: '', begruendung: thema?.beschreibung ?? '', betrag: thema?.betrag == null ? '' : String(thema.betrag).replace('.', ','), frist: '', grundlage: '', folge: false, folge_titel: '', folge_adrnr: '', folge_faellig: '' });
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    api.get<Vorlage>(`${VS}/umlauf/vorlage`).then((r) => { setV(r); setF((x) => ({ ...x, frist: x.frist || r.frist, regel: x.regel || r.cfg.regel, grundlage: x.grundlage || r.cfg.grundlage || '' })); }).catch((e) => setFehler((e as Error).message));
+    api.get<Vorlage>(`${VS}/umlauf/vorlage`).then((r) => { setV(r); setF((x) => ({ ...x, frist: x.frist || r.frist, grundlage: x.grundlage || r.cfg.grundlage || '' })); }).catch((e) => setFehler((e as Error).message));
   }, []);
   const betrag = zahlLesen(f.betrag);
   const zuHoch = betrag != null && v?.cfg.betrag_max != null && betrag > v.cfg.betrag_max;
   const ohne = v?.berechtigte.filter((b) => !b.login) ?? [];
-  const regel = f.regel || v?.cfg.regel || 'EINSTIMMIG';
-  const blockiert = regel === 'EINSTIMMIG' && ohne.length > 0;
-  const ok = !!v && f.titel.trim() && f.text.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.frist) && !zuHoch && !blockiert && (regel === 'EINSTIMMIG' || !!f.grundlage.trim()) && (betrag == null || !Number.isNaN(betrag))
+  const anzahl = v?.berechtigte.length ?? 0;
+  const noetig = Math.ceil((anzahl * 2) / 3);
+  const blockiert = !!v && anzahl - ohne.length < noetig;
+  const ok = !!v && f.titel.trim() && f.text.trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.frist) && !zuHoch && !blockiert && (betrag == null || !Number.isNaN(betrag))
     && (!f.folge || (f.folge_titel.trim() && f.folge_adrnr));
 
   async function starten() {
     setBusy(true); setFehler(null);
     try {
       const r = await api.post<{ id: number; text: string; hinweise: string[] }>(`${VS}/umlauf`, {
-        thema_id: thema?.id ?? null, titel: f.titel, text: f.text, begruendung: f.begruendung || null, betrag, frist: f.frist, regel, grundlage: regel === 'MEHRHEIT' ? f.grundlage : null,
+        thema_id: thema?.id ?? null, titel: f.titel, text: f.text, begruendung: f.begruendung || null, betrag, frist: f.frist, grundlage: f.grundlage.trim() || null,
         folge_titel: f.folge ? f.folge_titel : null, folge_adrnr: f.folge ? f.folge_adrnr : null, folge_faellig: f.folge ? f.folge_faellig || null : null,
       });
       toast([r.text, ...r.hinweise].join(' '), r.hinweise.length ? 8000 : 4000);
@@ -105,7 +114,7 @@ export function UmlaufStarten({ thema, onClose, onFertig }: {
         </MessageStrip>
         {blockiert && (
           <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>
-            {ohne.map((b) => b.name).join(', ')} {ohne.length === 1 ? 'hat' : 'haben'} keinen Portalzugang – ein einstimmiger Umlauf käme nie zustande. Bitte erst den Zugang einrichten.
+            Nur {anzahl - ohne.length} von {anzahl} Vorstandsmitgliedern haben einen Portalzugang – nötig sind {noetig} Zustimmungen. Bitte in der Sitzung beschließen.
           </MessageStrip>
         )}
         <FormGrid>
@@ -123,19 +132,9 @@ export function UmlaufStarten({ thema, onClose, onFertig }: {
                    valueStateMessage={<div>Über der Grenze für Umlaufbeschlüsse – bitte in der Sitzung beschließen.</div>} />
           </FieldBox>
           <FieldBox label="Angenommen, wenn" wide>
-            <SegmentedButton accessibleName="Regel" onSelectionChange={(e) => setF({ ...f, regel: ((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.r as 'EINSTIMMIG' | 'MEHRHEIT') ?? 'EINSTIMMIG' })}>
-              <SegmentedButtonItem data-r="EINSTIMMIG" selected={regel === 'EINSTIMMIG'}>alle zustimmen</SegmentedButtonItem>
-              <SegmentedButtonItem data-r="MEHRHEIT" selected={regel === 'MEHRHEIT'}>die Mehrheit reicht</SegmentedButtonItem>
-            </SegmentedButton>
-            <Text className="portal-muted portal-small">{v.regeln[regel]}</Text>
+            <Text>zwei Drittel der Vorstandsmitglieder zugestimmt haben – hier {noetig} von {anzahl}.</Text>
+            <Text className="portal-muted portal-small">Sobald die Zahl erreicht ist, steht das Ergebnis fest, auch vor Fristende. Enthaltung und fehlende Stimme zählen nicht als Zustimmung.{ohne.length ? ` Ohne Portalzugang: ${ohne.map((x) => x.name).join(', ')}.` : ''}</Text>
           </FieldBox>
-          {regel === 'MEHRHEIT' && (
-            <FieldBox label="Grundlage für die Mehrheit" required wide>
-              <Input value={f.grundlage} maxlength={500} placeholder="z. B. § 8 Abs. 4 Satzung oder Geschäftsordnung des Vorstands" valueState={f.grundlage.trim() ? 'None' : 'Critical'}
-                     onInput={(e) => setF({ ...f, grundlage: e.target.value })} style={{ width: '100%' }} />
-              <Text className="portal-muted portal-small">Ohne Regelung in Satzung oder Geschäftsordnung müssen nach § 32 Abs. 3 BGB alle zustimmen. Die Grundlage steht im Protokoll.</Text>
-            </FieldBox>
-          )}
           <FieldBox label="Abstimmen bis (einschließlich)" required>
             <DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.frist} minDate={v.frist_min} maxDate={v.frist_max} onChange={(e) => setF({ ...f, frist: e.detail.value })} />
           </FieldBox>
@@ -204,7 +203,7 @@ export function UmlaufAnsicht({ id, handy, onGeaendert, onThema }: { id: number;
         <ObjectStatus state={UMLAUF_STATE[u.status]} inverted>{u.status_text}</ObjectStatus>
       </div>
       <Text className="portal-muted">
-        Gestartet {dat(u.erstellt_am.slice(0, 10))} von {u.antragsteller} · abstimmen bis {dat(u.frist)} · {u.regel === 'EINSTIMMIG' ? 'einstimmig erforderlich' : `Mehrheit${u.grundlage ? ` (${u.grundlage})` : ''}`}
+        Gestartet {dat(u.erstellt_am.slice(0, 10))} von {u.antragsteller} · abstimmen bis {dat(u.frist)} · {REGEL_KURZ[u.regel]}{u.grundlage ? ` (${u.grundlage})` : ''}
         {u.betrag != null ? ` · ${eur(u.betrag)}` : ''}
       </Text>
       <section className="portal-sig__beschluss">
@@ -230,7 +229,7 @@ export function UmlaufAnsicht({ id, handy, onGeaendert, onThema }: { id: number;
             ))}
           </div>
           <Text className="portal-muted portal-small">
-            {u.regel === 'EINSTIMMIG' ? 'Angenommen ist der Umlauf nur, wenn alle zustimmen; eine Enthaltung zählt wie keine Zustimmung.' : 'Angenommen bei mehr Zustimmung als Ablehnung, wenn mindestens die Hälfte abstimmt.'}
+            {REGEL_LANG[u.regel]}
             {' '}„In Sitzung besprechen“ beendet den Umlauf sofort.
           </Text>
         </section>

@@ -53,7 +53,7 @@ Es gibt nur eine Art von Aufgabe, egal wo du sie anlegst: in der Sitzung am Tage
 
 ## Umlaufbeschluss
 
-Kleine Entscheidungen zwischen den Sitzungen beschließt der Vorstand online. Ein geparktes Thema startest du mit **Online abstimmen** oder im Reiter **Umlaufbeschlüsse** mit **Umlaufbeschluss starten**. Jedes Vorstandsmitglied stimmt ab. Ohne andere Regel in Satzung oder Geschäftsordnung gilt: Nur wenn **alle** zustimmen, ist der Beschluss gefasst. Das Ergebnis kommt automatisch als Punkt ins nächste Protokoll.
+Kleine Entscheidungen zwischen den Sitzungen beschließt der Vorstand online. Ein geparktes Thema startest du mit **Online abstimmen** oder im Reiter **Umlaufbeschlüsse** mit **Umlaufbeschluss starten**. Jedes Vorstandsmitglied stimmt ab. Der Beschluss ist gefasst, sobald **zwei Drittel** der Vorstandsmitglieder zugestimmt haben – auch vor Ablauf der Frist. Enthaltung und fehlende Stimme zählen nicht als Zustimmung. Das Ergebnis kommt automatisch als Punkt ins nächste Protokoll.
 
 ## Zuständigkeiten
 

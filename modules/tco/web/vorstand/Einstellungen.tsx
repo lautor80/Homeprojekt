@@ -7,7 +7,7 @@ import { toast } from '@core/toast';
 import { zahlLesen } from '@core/zahlen';
 import { VS, wahljahr, type Uebersicht } from './typen';
 
-type UmlaufCfg = { regel: 'EINSTIMMIG' | 'MEHRHEIT'; grundlage: string | null; betrag_max: number | null; frist_tage: number; gruppe_id: number | null; gruppe: string | null; ressort_betrag_max: number | null };
+type UmlaufCfg = { regel: 'EINSTIMMIG' | 'MEHRHEIT' | 'ZWEIDRITTEL'; grundlage: string | null; betrag_max: number | null; frist_tage: number; gruppe_id: number | null; gruppe: string | null; ressort_betrag_max: number | null };
 type Daten = Pick<Uebersicht, 'cfg' | 'vorstand' | 'gruppen'> & { umlauf: UmlaufCfg };
 
 /**
@@ -19,7 +19,7 @@ export function VorstandKapitel() {
   const [d, setD] = useState<Daten | null>(null);
   const [g, setG] = useState<number | null>(null);
   const [gv, setGv] = useState({ wahl_letzte: '', wahl_turnus: '', gv_frist_tage: '' });
-  const [ul, setUl] = useState({ regel: 'EINSTIMMIG' as UmlaufCfg['regel'], grundlage: '', betrag_max: '', frist_tage: '', gruppe_id: null as number | null, ressort_betrag_max: '' });
+  const [ul, setUl] = useState({ regel: 'ZWEIDRITTEL' as UmlaufCfg['regel'], grundlage: '', betrag_max: '', frist_tage: '', gruppe_id: null as number | null, ressort_betrag_max: '' });
   const [fehler, setFehler] = useState<string | null>(null);
   const laden = () => api.get<Daten>(`${VS}/einstellungen`).then((r) => {
     setD(r);
@@ -80,14 +80,10 @@ export function VorstandKapitel() {
         <h3 className="portal-vs__zwischen">Umlaufbeschlüsse (online abstimmen zwischen den Sitzungen)</h3>
         <FormGrid>
           <FieldBox label="Angenommen, wenn">
-            <Select onChange={(e) => setUl({ ...ul, regel: (e.detail.selectedOption as HTMLElement).dataset.r as UmlaufCfg['regel'] })} style={{ width: '100%' }}>
-              <Option data-r="EINSTIMMIG" selected={ul.regel === 'EINSTIMMIG'}>alle zustimmen (gesetzliche Regel)</Option>
-              <Option data-r="MEHRHEIT" selected={ul.regel === 'MEHRHEIT'}>Mehrheit der abgegebenen Stimmen</Option>
-            </Select>
+            <Text>zwei Drittel der Vorstandsmitglieder zugestimmt haben (Zweidrittelmehrheit)</Text>
           </FieldBox>
-          <FieldBox label={ul.regel === 'MEHRHEIT' ? 'Grundlage in Satzung/Geschäftsordnung (Pflicht)' : 'Grundlage in Satzung/Geschäftsordnung'}>
-            <Input value={ul.grundlage} placeholder="z. B. § 12 Abs. 4 Satzung" valueState={ul.regel === 'MEHRHEIT' && !ul.grundlage.trim() ? 'Negative' : 'None'}
-                   onInput={(e) => setUl({ ...ul, grundlage: e.target.value })} />
+          <FieldBox label="Grundlage in Satzung/Geschäftsordnung">
+            <Input value={ul.grundlage} placeholder="z. B. § 12 Abs. 4 Satzung" onInput={(e) => setUl({ ...ul, grundlage: e.target.value })} />
           </FieldBox>
           <FieldBox label="Betragsgrenze (€, leer = keine)"><Input value={ul.betrag_max} onInput={(e) => setUl({ ...ul, betrag_max: e.target.value })} /></FieldBox>
           <FieldBox label="Standardfrist (Tage)"><Input type="Number" value={ul.frist_tage} onInput={(e) => setUl({ ...ul, frist_tage: e.target.value })} /></FieldBox>

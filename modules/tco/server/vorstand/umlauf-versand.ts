@@ -14,7 +14,7 @@ import { PUSH } from '../push.js';
 import { DB, paperless, plAktiv, vereinLesen, type Db, type Verein } from '../verein.js';
 import type { Wer } from './anmerkungen.js';
 import { abgelaufene, erinnerungFaellig, pruefen, umlaufLesen, type Abschluss, type Umlauf } from './umlauf.js';
-import { UMLAUF_REGEL_TEXT, UMLAUF_STIMME_TEXT, umlaufLink, umlaufPfad, type UmlaufStimme } from './umlauf-regeln.js';
+import { UMLAUF_REGEL_KURZ, UMLAUF_REGEL_TEXT, UMLAUF_STIMME_TEXT, umlaufLink, umlaufPfad, type UmlaufStimme } from './umlauf-regeln.js';
 
 /**
  * Umlaufbeschluss: Benachrichtigungen (Push und E-Mail), Stimmliste als PDF, Ablage in Paperless und der Lauf zum Fristende.
@@ -103,7 +103,7 @@ class Stimmliste extends Abschlussdruck {
     this.kopfband('UMLAUFBESCHLUSS', this.kurz(`${u.nr ? `${u.nr} · ` : ''}${u.titel}`, 112, 10));
     this.kennzahl(LEFT, 'GESTARTET', dat(u.erstellt_am.slice(0, 10)));
     this.kennzahl(52, 'FRIST', dat(u.frist));
-    this.kennzahl(86, 'REGEL', u.regel === 'EINSTIMMIG' ? 'einstimmig' : 'Mehrheit');
+    this.kennzahl(86, 'REGEL', UMLAUF_REGEL_KURZ[u.regel]);
     this.kennzahl(126, 'ERGEBNIS', this.kurz(u.status_text, 52, 9.5), u.status === 'ANGENOMMEN' ? PDF_TEXTFARBE.gruen : PDF_TEXTFARBE.rot);
     this.txt(LEFT, 'Wortlaut', { bold: true, color: C.orangeDk });
     this.y += 6;
