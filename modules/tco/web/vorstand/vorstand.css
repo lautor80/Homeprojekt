@@ -22,16 +22,19 @@
 .portal-vs__spalten { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; }
 .portal-vs__links { flex: 1 1 20rem; max-width: 26rem; min-width: 0; display: flex; flex-direction: column; }
 .portal-vs__rechts { flex: 999 1 32rem; min-width: 0; display: flex; flex-direction: column; }
-/* Die Sitzung füllt den Bildschirm, die Seite selbst rollt nicht: links rollt die Spalte (Veranstaltung, Teilnehmer, Anlagen,
-   Themenparkplatz, Aufgaben), rechts stehen die Kopfzeile der Tagesordnung fest und nur die Tagesordnungspunkte rollen.
-   Höhe = sichtbarer Bereich unter dem Seitentitel (--vs-oben) abzüglich Hinweisen und Statuszeile darüber (--vs-vor) und Rand. */
+/* Die Sitzung füllt den Bildschirm: Die Bildlaufleiste der Seite (ganz rechts) rollt nur die linke Spalte (Veranstaltung,
+   Teilnehmer, Anlagen, Themenparkplatz, Aufgaben). Alles andere bleibt stehen – die Hinweise und die Statuszeile über den
+   Spalten (Sitzung.tsx hält sie fest) und die Tagesordnung rechts, die bis zum unteren Rand reicht; dort steht die Kopfzeile
+   fest und nur die Tagesordnungspunkte rollen im eigenen Rahmen.
+   --vs-titel/--vs-oben: Höhe bzw. Unterkante des Seitentitels, --vs-vor: Höhe dessen, was über den Spalten steht. */
 @media not ((max-width: 900px) or (max-height: 34rem)) {
-  .portal-vs__spalten { --vs-hoehe: calc(100vh - var(--vs-oben, 8rem) - var(--vs-vor, 0px) - 3rem); flex-wrap: nowrap; }
-  .portal-vs__links { max-height: var(--vs-hoehe); overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; scrollbar-gutter: stable; }
-  .portal-vs__links > * { flex-shrink: 0; }
-  .portal-vs__rechts { max-height: var(--vs-hoehe); }
-  .portal-section.portal-vs__agenda { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; margin-bottom: 0; }
+  .portal-vs__spalten { flex-wrap: nowrap; }
+  .portal-vs__rechts { position: sticky; top: calc(var(--vs-titel, 0px) + 1rem + var(--vs-vor, 0px)); height: calc(100vh - var(--vs-oben, 8rem) - var(--vs-vor, 0px) - 2.5rem); }
+  .portal-section.portal-vs__agenda { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin-bottom: 0; }
   .portal-section.portal-vs__agenda > .portal-section__body { overflow-y: auto; overscroll-behavior: contain; flex: 1 1 auto; min-height: 0; }
+  /* Abdeckung: die linke Spalte verschwindet beim Rollen unter dem Bereich über den Spalten statt durchzuscheinen */
+  .portal-vs__deckel { position: sticky; top: calc(var(--vs-titel, 0px) + 1rem + var(--vs-vor, 0px)); height: 0; z-index: 2; }
+  .portal-vs__deckel::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(1rem + var(--vs-vor, 0px)); background: var(--sapBackgroundColor); }
 }
 /* schmal (Spalten untereinander) oder sehr niedrig: alles rollt mit der Seite */
 @media (max-width: 900px) { .portal-vs__links { max-width: none; } }

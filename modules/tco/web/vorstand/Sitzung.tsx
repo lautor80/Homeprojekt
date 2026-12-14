@@ -108,10 +108,20 @@ export function Sitzung() {
       const r = titel?.getBoundingClientRect();
       wurzel.setProperty('--vs-titel', `${Math.round(r?.height ?? 0)}px`);
       wurzel.setProperty('--vs-oben', `${Math.round((r?.top ?? 0) + (r?.height ?? 0))}px`);
-      // Höhe dessen, was über den beiden Spalten steht (Hinweise, Statuszeile) – die Spalten füllen den Rest des Bildschirms
+      // Was über den beiden Spalten steht (Hinweise, Statuszeile), bleibt beim Rollen stehen: Höhe für die Spalten merken und
+      // jedes dieser Elemente an seinem Platz unter dem Seitentitel festhalten – die Seite rollt dann nur die linke Spalte
       const sp = document.querySelector('.portal-vs__spalten') as HTMLElement | null;
-      const erstes = sp?.parentElement?.firstElementChild;
-      wurzel.setProperty('--vs-vor', `${sp && erstes ? Math.max(0, Math.round(sp.getBoundingClientRect().top - erstes.getBoundingClientRect().top)) : 0}px`);
+      const davor = sp?.parentElement ? ([...sp.parentElement.children] as HTMLElement[]).filter((e) => e !== sp && !e.classList.contains('portal-vs__deckel')) : [];
+      // nur Sichtbares festhalten – nicht die versteckte Dateiauswahl und keine Dialoge
+      const sichtbar = (e: HTMLElement) => e.offsetHeight > 0 && !e.tagName.startsWith('UI5-DIALOG');
+      const fest = window.matchMedia('not ((max-width: 900px) or (max-height: 34rem))').matches;
+      for (const e of davor) { e.style.position = ''; e.style.top = ''; e.style.zIndex = ''; }
+      const oben = davor.filter(sichtbar);
+      const erstes = oben[0]?.getBoundingClientRect().top ?? 0;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const tops = oben.map((e) => e.getBoundingClientRect().top - erstes);
+      wurzel.setProperty('--vs-vor', `${sp && oben.length ? Math.max(0, Math.round(sp.getBoundingClientRect().top - erstes)) : 0}px`);
+      if (fest) oben.forEach((e, i) => { e.style.position = 'sticky'; e.style.top = `${Math.round((r?.height ?? 0) + rem + tops[i])}px`; e.style.zIndex = '3'; });
     };
     setzen();
     const ro = titel ? new ResizeObserver(setzen) : null;
@@ -278,6 +288,8 @@ export function Sitzung() {
       </ol>
 
       <input ref={datei} type="file" multiple hidden onChange={(e) => { hochladen(e.target.files); e.target.value = ''; }} />
+      {/* deckt beim Rollen der linken Spalte den Bereich über den Spalten ab (vorstand.css) */}
+      <div className="portal-vs__deckel" aria-hidden="true" />
       <div className="portal-vs__spalten">
         <div className="portal-vs__links">
           {/* ---- Veranstaltung */}
