@@ -8,6 +8,9 @@ import { mailVerfuegbar } from '../../../../server/src/lib/mail.js';
 import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { DB, liste, paperless, vereinLesen, type Verein } from '../verein.js';
 import { mailSenden } from '../kommunikation.js';
+import { P_VS } from '../vorstand/logik.js';
+import { heute } from '../format.js';
+import { anDenVorstand, ressortVorschlag, vorstandZurMeldung } from './vorstand.js';
 import { mailtextFuellen } from '../mailtexte.js';
 import {
   anlageSichern, anlagenLesen, bearbeiten, bearbeiterLesen, detailLesen, einstellungenLesen, einstellungenSichern, fotoLesenDb, fotoLoeschen,
@@ -168,7 +171,22 @@ export async function instandhaltungRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get('/instandhaltung/:id', lesen, async (req) => detailLesen(DB, pId.parse(req.params).id));
+  app.get('/instandhaltung/:id', lesen, async (req) => {
+    const { id } = pId.parse(req.params);
+    const d = await detailLesen(DB, id);
+    // „Beim Vorstand“: Thema, das aus der Meldung entstanden ist, mit seinem Stand; Vorschlag für das Ressort
+    return { ...d, vorstand: await vorstandZurMeldung(DB, id, heute()), vorstand_moeglich: can(req, P_IH.edit) && can(req, P_VS.display),
+      ressort_vorschlag: await ressortVorschlag(DB, d as unknown as { kategorie: string; anlage: string; gruppe: string | null }) };
+  });
+
+  /** „An den Vorstand geben“: Thema im Themenparkplatz aus der Meldung (vorstand.ts) – braucht zusätzlich „Vorstandssitzungen ansehen“ */
+  app.post('/instandhaltung/:id/vorstand', schreiben, async (req) => {
+    if (!can(req, P_VS.display)) throw new BusinessError('Für den Themenparkplatz fehlt die Berechtigung (Vorstandssitzungen ansehen).', 403);
+    const { id } = pId.parse(req.params);
+    const b = z.object({ titel: z.string().trim().max(200).nullish(), ressort_id: z.number().int().positive().nullish(), betrag: geld }).parse(req.body ?? {});
+    const r = await change(req, (tx) => anDenVorstand(tx, id, b, ich(req), heute()), { action: 'VS_THEMA', reason: String(id) });
+    return { thema_id: r.thema_id, text: `Thema „${r.titel}“ im Themenparkplatz des Vorstands angelegt.` };
+  });
 
   app.put('/instandhaltung/:id', schreiben, async (req) => {
     const { id } = pId.parse(req.params);

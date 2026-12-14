@@ -6,6 +6,7 @@ import { aktionenVorn } from '@core/components/ResponsiveTable';
 import { FussLeiste } from '@core/components/DialogFuss';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
+import { useNavigate } from 'react-router-dom';
 import { AppPage } from '@core/components/AppPage';
 import { Section } from '@core/components/Section';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -47,6 +48,7 @@ interface Checkliste {
   /** Aufgaben automatisch so viele Tage vor der Fälligkeit anlegen (leer = nie); jährlicher Stichtag „MM-TT“ */
   aufgaben_tage: number | null; jaehrlich: string | null; ressort_id: number | null; ressort: string | null; anlagen: Anlage[];
   schritte: Schritt[]; bezuege: Bezug[];
+  verwendung?: import('../../server/checklisten/logik').Verwendung[];
 }
 interface Event { id: number; titel: string; termin: string; ort: string | null; abgesagt: boolean }
 interface Daten { checklisten: Checkliste[]; kategorien: Kategorie[]; personen: { id: string; name: string }[]; events: Event[]; stand_text: Record<Stand, string>; import_spalten: string[]; max_stufen: number; pflege: boolean; /** darf Aufgaben anlegen (Vorstandssitzungen ansehen) */ aufgaben: boolean; /** Ressorts des Vorstands zur Auswahl */ ressorts: { id: number; name: string }[] }
@@ -118,6 +120,7 @@ type SchrittForm = { id?: number; checkliste: number; /** übergeordneter Schrit
 type BezugForm = { events: number[]; suche: string; termin: string; bezeichnung: string };
 
 export function Checklisten() {
+  const navigate = useNavigate();
   const [d, setD] = useState<Daten | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -509,6 +512,23 @@ export function Checklisten() {
             </div>
           )}
       </Section>
+
+      {(c.verwendung?.length ?? 0) > 0 && (
+        <Section title="Wird verwendet in" count={c.verwendung!.length}
+                 status={<Text className="portal-muted portal-small">Themen und Projekte, in die Aufgaben aus dieser Checkliste übernommen wurden</Text>}>
+          <div className="portal-cl__bezuege">
+            {c.verwendung!.map((v) => (
+              <button key={v.thema_id} type="button" className="portal-cl__bezug" title="Öffnen"
+                      onClick={() => navigate(v.art === 'PROJEKT' ? `/tco/projekte?id=${v.projekt_id}` : v.art === 'THEMA' ? `/tco/vorstand?tab=themen&thema=${v.thema_id}` : '/tco/vorstand?tab=aufgaben')}>
+                <b>{v.titel}</b>
+                <span>{v.art === 'PROJEKT' ? 'Projekt' : v.art === 'THEMA' ? 'Thema im Vorstand' : 'Aufgaben ohne Thema'}{v.termin ? ` · bis ${dat(v.termin)}` : ''}{v.abgeschlossen ? ' · abgeschlossen' : ''}</span>
+                <span className="portal-cl__klein">{v.erledigt} von {v.gesamt} erledigt</span>
+                <span className="portal-cl__balken"><i style={{ width: `${v.gesamt ? (100 * v.erledigt) / v.gesamt : 0}%` }} /></span>
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
 
       </div>
 

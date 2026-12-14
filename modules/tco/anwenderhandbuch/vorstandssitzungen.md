@@ -66,6 +66,7 @@ Trägst du am Thema einen Betrag ein, zeigt das Portal, wer darüber entscheidet
 - Beschlussfähig ist die Sitzung, wenn mehr als die Hälfte des Vorstands anwesend ist. Das zeigt die App an.
 - Eine Signatur lässt sich nicht ändern oder löschen. Eine neue Meinung kommt als weitere Zeile dazu, es gilt die letzte.
 - Gehört ein Punkt zu einem Projekt, das noch beantragt ist, und ihr habt dazu beschlossen, fragt das Portal am Punkt mit **Projekt entscheiden**, ob das Projekt genehmigt, abgelehnt oder zurückgestellt wird. Es ändert das Projekt nie von selbst.
+- Oben im Thema zeigt die **Weg-Leiste**, wo ein Vorhaben steht: Thema, Sitzung oder Umlauf, Beschluss, Projekt, Aufgaben, Abschluss. Grün ist erledigt, die farbige Station ist als Nächstes dran. Ein Klick auf eine Station führt dorthin. Dieselbe Leiste steht im Projekt.
 - Punkte, die nicht fertig wurden, kannst du **vertagen** oder **wieder parken**.
 - Zu jedem Punkt kannst du eine Folie für die Präsentation in der Sitzung anlegen, siehe [Präsentationen](kapitel:tco-praesentationen).
 - Für die Generalversammlung gibt es eine eigene Art der Sitzung mit Stimmliste.

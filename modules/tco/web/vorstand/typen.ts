@@ -157,7 +157,7 @@ export interface Anmerkung {
   weg: 'PORTAL' | 'LINK' | 'SYSTEM'; erstellt_am: string; erstellt_von: string; zurueckgenommen: boolean; korrekturen: number[]; eigene?: boolean;
 }
 export interface Pruefung { ok: boolean; anzahl: number; fehler_ab: number | null }
-export interface ThemaDetail extends Thema { schritte: Schritt[]; schritte_pflege: boolean; anmerkungen: Anmerkung[]; pruefung: Pruefung }
+export interface ThemaDetail extends Thema { schritte: Schritt[]; schritte_pflege: boolean; anmerkungen: Anmerkung[]; pruefung: Pruefung; weg?: import('../../server/vorstand/weg-regeln').WegStation[] }
 export interface PersonWahl { adrnr: string; name: string; login: boolean; rolle?: string | null }
 export const SCHRITT_STATUS_TEXT: Record<SchrittStatus, string> = { OFFEN: 'offen', IN_ARBEIT: 'in Arbeit', ERLEDIGT: 'erledigt', ENTFAELLT: 'entfällt' };
 export const SCHRITT_STATE: Record<SchrittStatus, 'None' | 'Information' | 'Positive' | 'Indication05'> = {

@@ -18,6 +18,8 @@ import { FoerderSchreibenDialog, FoerderungReiter, useFoerderung } from './Foerd
 import '../haushalt/haushalt.css';
 import './projekte.css';
 import { heute } from '@core/datum';
+import { VorlageDialog } from '../vorstand/ThemaAufgaben';
+import { WegLeiste, type WegStation } from '../vorstand/WegLeiste';
 import { ProjektBeschluesse, ProjektEntscheidHinweis, type ProjektBeschluss, type ProjektEntscheidung } from '../vorstand/ProjektEntscheid';
 import { useCan } from '@core/session';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -56,7 +58,7 @@ export const ZEIT_STATE: Record<ZeitStatus, 'Critical' | 'Positive' | 'Negative'
 interface Planung { stundensatz: number; offen_fuer_alle: boolean; zeiten: Zeit[]; ist: Ist; vorgaenge: Vorgang[]; arbeit: Arbeit[]; material: Material[]; termin: Termin; summen: Summen; paperless: { id: number; am: string } | null; dokumente: Dokument[] }
 /** Themen im Vorstand, die das Projekt bedienen (Issue 692) */
 interface VorstandThema { id: number; titel: string; abgeschlossen: boolean; top: { id: number; sitzung_id: number; sitzung_nr: string; datum: string; status: string } | null }
-interface Sicht { projekt: Projekt; planung: Planung; vorstand: VorstandThema[]; beschluesse?: ProjektBeschluss[]; entscheidung?: ProjektEntscheidung | null }
+interface Sicht { projekt: Projekt; planung: Planung; vorstand: VorstandThema[]; beschluesse?: ProjektBeschluss[]; entscheidung?: ProjektEntscheidung | null; weg?: WegStation[] }
 type Zeile = Projekt & { termin: Termin; summen: Summen; vorgaenge: number; ist: { stunden: number; gemeldet: number; wert: number } };
 interface Liste extends Omit<ProjektListe, 'projekte'> {
   projekte: Zeile[]; pflege: boolean; konten: { konto: string; name: string; art: 'E' | 'A' }[]; mitglieder: { adrnr: string; name: string }[]; paperless: boolean; jahr: number;
@@ -106,6 +108,8 @@ export function Projektplanung() {
   const [vDetail, setVDetail] = useState<{ i: number; v: VZ } | null>(null);
   /** Dialog „Förderschreiben (Word)“: Förderung oder 'wahl' (aus dem Kopf) */
   const [word, setWord] = useState<number | 'wahl' | null>(null);
+  /** Dialog „Aufgaben aus Checkliste übernehmen“ (Reiter Termine) */
+  const [vorlage, setVorlage] = useState(false);
 
   const laden = useCallback(() => api.get<Liste>(PJ).then(setL).catch((x) => setError((x as Error).message)), []);
   useEffect(() => { laden(); }, [laden]);
@@ -351,8 +355,11 @@ export function Projektplanung() {
       <Tab data-key="termine" text="Termine" icon="gantt-bars" additionalText={String(pl.vorgaenge.length)} selected={tab === 'termine'}>
         <Section title="Vorgänge" count={e.v.length} flush
                  status={<Text className="portal-muted portal-small">„nach“: Zeilennummern der Vorgänger, z. B. „1; 2+3“ = nach Vorgang 1 und frühestens 3 Tage nach Vorgang 2 · Dauer 0 = Meilenstein</Text>}
-                 actions={aenderbar && <Button design="Transparent" icon="add" disabled={busy}
-                   onClick={() => sichern({ ...e, v: [...e.v, { key: neuerKey(), bezeichnung: 'Neuer Vorgang', beginn: '', dauer: '7', fertig: '0', verantwortlich: '', adrnr: '', notiz: '', faellig: '', vor: e.v.length ? String(e.v.length) : '' }] })}>Vorgang</Button>}>
+                 actions={aenderbar && <>
+                   <Button design="Transparent" icon="activities" disabled={busy} onClick={() => setVorlage(true)}>Aufgaben aus Checkliste übernehmen</Button>
+                   <Button design="Transparent" icon="add" disabled={busy}
+                     onClick={() => sichern({ ...e, v: [...e.v, { key: neuerKey(), bezeichnung: 'Neuer Vorgang', beginn: '', dauer: '7', fertig: '0', verantwortlich: '', adrnr: '', notiz: '', faellig: '', vor: e.v.length ? String(e.v.length) : '' }] })}>Vorgang</Button>
+                 </>}>
           {e.v.length === 0 ? <Empty>Noch keine Vorgänge. Der erste beginnt mit dem Projekt ({dat(pl.termin.beginn)}), jeder weitere nach seinem Vorgänger.</Empty> : (
             <div className="hh-roll">
               <table className="hh-tab pj-tab">
@@ -554,6 +561,10 @@ export function Projektplanung() {
                <Button icon="pdf-attachment" design="Emphasized" onClick={() => setPdf(true)}>Projektantrag (PDF)</Button>
              </> : pflege ? <Button design="Emphasized" icon="add" onClick={() => setDialog('neu')}>Neues Projekt</Button> : undefined}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
+      {p && (
+        <WegLeiste stationen={s?.weg} onAufgaben={() => setTab('termine')}
+                   onZiel={(z) => { if (z.art === 'projekt') return setTab('uebersicht'); if (!can('tco.vorstand:display')) return; navigate(z.art === 'sitzung' ? `/tco/vorstand/${z.id}` : `/tco/vorstand?tab=themen&thema=${z.id}`); }} />
+      )}
       {p && <ProjektEntscheidHinweis e={s?.entscheidung} projekt={p.bezeichnung} style={{ marginBottom: '0.5rem' }}
                                      onFertig={() => api.get<Sicht>(`${PJ}/${p.id}`).then(zeigen).catch((x) => setError((x as Error).message))} />}
       {p && pl?.paperless && <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>Der Projektantrag liegt in Paperless (DOKID {String(pl.paperless.id).padStart(6, '0')}, zuletzt {dat(pl.paperless.am)}).</MessageStrip>}
@@ -642,6 +653,8 @@ export function Projektplanung() {
                      } catch (x) { setError((x as Error).message); setPdf(false); }
                    }}>In Paperless ablegen</Button>
                  ) : undefined} />
+      {vorlage && p && <VorlageDialog projektId={p.id} bis={pl?.termin.ende ?? heute()} onClose={() => setVorlage(false)}
+                                      onFertig={(r) => { setVorlage(false); const x = (r as { sicht?: Sicht } | undefined)?.sicht; if (x) zeigen(x); }} />}
       <FoerderSchreibenDialog foe={foe} fid={word} onClose={() => setWord(null)} />
     </AppPage>
   );

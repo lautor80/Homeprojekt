@@ -16,6 +16,9 @@ import { antragAblegen, antragPdf, berichtPdf } from './pdf.js';
 import { projektLesen } from '../haushalt/projekte.js';
 import { P_VS } from '../vorstand/logik.js';
 import { themaAnlegen } from '../vorstand/themen.js';
+import { vorlagenLesen, vorlageUebernehmen } from '../vorstand/schritte.js';
+import { checklisteLesen } from '../checklisten/logik.js';
+import { projektThema } from './vorgaenge.js';
 import { addTage, heute } from '../format.js';
 import { anlageSenden, dateiAus, DATEI_SPALTEN } from '../vorstand/anlagen-ablage.js';
 
@@ -144,6 +147,27 @@ export async function projekteRoutes(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- Termine und Ressourcen
+  /**
+   * Checkliste im Projekt (Zusammenspiel, Punkt 5): dieselbe Übernahme wie am Thema („Aufgaben aus einer Checkliste übernehmen“) –
+   * die Punkte werden Aufgaben am Projektthema und stehen damit als Vorgänge im Reiter Termine. Auswahl ohne Recht auf den Vorstand.
+   */
+  app.get('/projekte/vorlagen', planen, async () => ({ vorlagen: await vorlagenLesen(DB) }));
+  app.get('/projekte/vorlagen/:id/punkte', planen, async (req) => {
+    const c = await checklisteLesen(DB, pId.parse(req.params).id);
+    return { id: c.id, titel: c.titel, punkte: c.schritte.map((s) => ({ id: s.id, titel: s.titel, nr: s.nr, ebene: s.ebene, blatt: s.blatt, termin_text: s.termin_text, anlagen: s.anlagen.length })) };
+  });
+  app.post('/projekte/:id/checkliste', planen, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ checkliste_id: z.number().int().positive(), punkt_id: z.number().int().positive().nullish(), ziel: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish() }).parse(req.body);
+    const wer = { name: benutzer(req), userId: req.user?.id ?? null };
+    const neu = await change(req, async (tx) => {
+      const p = await projektLesen(tx, id);
+      if (p.status === 'ABGESCHLOSSEN' || p.status === 'ABGELEHNT') throw new BusinessError('In ein abgeschlossenes oder abgelehntes Projekt lassen sich keine Aufgaben mehr übernehmen.');
+      return vorlageUebernehmen(tx, await projektThema(tx, id, wer), b.checkliste_id, b.ziel ?? null, { ...wer, alle: true }, heute(), { punkt_id: b.punkt_id ?? null });
+    }, { action: 'VS_SCHRITT' });
+    return { anzahl: neu.length, text: `${neu.length} Aufgabe${neu.length === 1 ? '' : 'n'} aus der Checkliste übernommen – sie stehen als Vorgänge im Reiter Termine.`, sicht: await projektSicht(DB, id) };
+  });
+
   app.put('/projekte/:id/planung', planen, async (req) => {
     const { id } = pId.parse(req.params);
     const b = planungSchema.parse(req.body);

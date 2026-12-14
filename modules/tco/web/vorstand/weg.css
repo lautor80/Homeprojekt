@@ -1,0 +1,22 @@
+/* Weg-Leiste: Stationen als Pfeilkette, auf schmalen Bildschirmen untereinander */
+.portal-weg { list-style: none; margin: 0 0 0.75rem; padding: 0; display: flex; gap: 2px; container-type: inline-size; }
+.portal-weg__station { flex: 1 1 0; min-width: 0; }
+.portal-weg__station > button, .portal-weg__station > div {
+  display: flex; flex-direction: column; gap: 0.1rem; width: 100%; height: 100%; box-sizing: border-box; padding: 0.45rem 1.1rem 0.45rem 1.4rem;
+  border: 0; font: inherit; text-align: left; color: var(--sapTextColor); background: var(--sapNeutralBackground, #f4f5f6);
+  clip-path: polygon(0 0, calc(100% - 0.8rem) 0, 100% 50%, calc(100% - 0.8rem) 100%, 0 100%, 0.8rem 50%);
+}
+.portal-weg__station:first-child > * { clip-path: polygon(0 0, calc(100% - 0.8rem) 0, 100% 50%, calc(100% - 0.8rem) 100%, 0 100%); padding-left: 0.75rem; border-radius: 0.5rem 0 0 0.5rem; }
+.portal-weg__station:last-child > * { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0.8rem 50%); border-radius: 0 0.5rem 0.5rem 0; }
+.portal-weg__station > button { cursor: pointer; }
+.portal-weg__station > button:hover { filter: brightness(0.96); }
+.portal-weg__station > button:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: -3px; }
+.portal-weg__station b, .portal-weg__station span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.portal-weg__station span { font-size: var(--sapFontSmallSize, 0.75rem); }
+.portal-weg .portal-weg__station--fertig > :is(button, div) { background: var(--sapSuccessBackground, #f1fdf6); color: var(--sapPositiveTextColor, #256f3a); }
+.portal-weg .portal-weg__station--aktiv > :is(button, div) { background: var(--sapBrandColor); color: var(--sapContent_ContrastTextColor, #fff); }
+.portal-weg__station--offen span { color: var(--sapContent_LabelColor); }
+@media (max-width: 700px) {
+  .portal-weg { flex-direction: column; }
+  .portal-weg__station > *, .portal-weg__station:first-child > *, .portal-weg__station:last-child > * { clip-path: none; border-radius: 0.4rem; padding: 0.35rem 0.75rem; flex-direction: row; gap: 0.5rem; align-items: baseline; }
+}

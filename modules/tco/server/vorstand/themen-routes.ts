@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { wegZumThema } from './weg.js';
 import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
@@ -41,6 +42,8 @@ export async function themenRoutes(app: FastifyInstance) {
     return {
       ...t, schritte: darf ? await mitLinks(DB, schritte, (await portalUrl()) ?? '', heute()) : schritte, schritte_pflege: darf,
       anmerkungen: await anmerkungenLesen(DB, id, { userId: req.user?.id ?? null }), pruefung: await verlaufPruefen(DB, id),
+      // Weg-Leiste: Thema → Sitzung/Umlauf → Beschluss → Projekt → Aufgaben → Abschluss (weg.ts)
+      weg: await wegZumThema(DB, id),
     };
   });
 

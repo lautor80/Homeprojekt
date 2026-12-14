@@ -30,7 +30,7 @@ Zuständiger: Beheben
 Mitglied: Erledigt per E-Mail
 ```
 
-Die zuständige Person bekommt sofort eine E-Mail, bei einem Sicherheitsrisiko auch der Vorstand. Unter **Meine Meldungen** siehst du den Stand und Kommentare, die für dich freigegeben sind.
+Die zuständige Person bekommt sofort eine E-Mail, bei einem Sicherheitsrisiko auch der Vorstand. Unter **Meine Meldungen** siehst du den Stand und Kommentare, die für dich freigegeben sind. Gibt der Zuständige deine Meldung an den Vorstand weiter, steht auch das dort.
 
 ## Gut zu wissen
 

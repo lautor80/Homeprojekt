@@ -261,6 +261,26 @@ test('Doppelmeldungen, Meine Meldungen, Fotos nur für Melder und Bearbeiter', a
   assert.equal((await admin('GET', `${T}/schaden/foto/${fotoId}`)).status, 200);
 });
 
+test('An den Vorstand geben: Thema mit Text, Foto, Ressort und Betrag; Stand an der Meldung, sichtbar für den Melder; nur einmal', async () => {
+  const id = (await admin('GET', `${T}/instandhaltung?filter=ALLE`)).body.zeilen[0].id;
+  let d = (await admin('GET', `${T}/instandhaltung/${id}`)).body;
+  assert.equal(d.vorstand, null);
+  assert.equal(d.vorstand_moeglich, true);
+  const [{ id: ressort }] = await sql`select id from tco.vs_ressorts order by id limit 1`;
+  const r = await admin('POST', `${T}/instandhaltung/${id}/vorstand`, { titel: 'Netz Platz 3 ersetzen', ressort_id: ressort, betrag: 650 });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const t = (await admin('GET', `${T}/vorstand/themen/${r.body.thema_id}`)).body;
+  assert.deepEqual([t.titel, t.betrag, t.ressort.id, t.anlagen.length], ['Netz Platz 3 ersetzen', 650, ressort, 1]);
+  assert.match(t.beschreibung, new RegExp(`Aus der Schadensmeldung ${d.nummer}`));
+  d = (await admin('GET', `${T}/instandhaltung/${id}`)).body;
+  assert.deepEqual([d.vorstand.id, d.vorstand.titel, d.vorstand.stand_text], [r.body.thema_id, 'Netz Platz 3 ersetzen', 'geparkt']);
+  assert.ok(d.protokoll.some((v: any) => v.aktion === 'VORSTAND' && v.fuer_melder), 'im Verlauf, für den Melder sichtbar');
+  assert.equal((await admin('POST', `${T}/instandhaltung/${id}/vorstand`, {})).status, 400, 'nur einmal');
+  // Thema gelöscht: die Meldung ist wieder frei
+  await sql`delete from tco.vs_themen where id = ${r.body.thema_id}`;
+  assert.equal((await admin('GET', `${T}/instandhaltung/${id}`)).body.vorstand, null);
+});
+
 test('Bearbeiten: jede Änderung im Protokoll, Zuständiger nur mit Berechtigung, Platzsperre', async () => {
   const P = `${T}/instandhaltung/${m1}`;
   assert.equal((await admin('PUT', P, { status: 'DUPLIKAT' })).status, 400);

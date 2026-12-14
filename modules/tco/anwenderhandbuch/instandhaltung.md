@@ -28,6 +28,8 @@ Zuständiger: Erledigt mit Kosten
 
 Jeder Schritt steht im Protokoll. Mit **Formular** druckst du die Meldung als PDF.
 
+Braucht ein Schaden eine Entscheidung des Vorstands, zum Beispiel weil die Reparatur teuer wird, wählst du in der Meldung **An den Vorstand geben**. Das Portal legt ein Thema im Themenparkplatz an, mit Text und Fotos der Meldung, und schlägt Ressort und Betrag vor. An der Meldung steht danach **Beim Vorstand** mit dem Stand des Themas. Dafür brauchst du zusätzlich das Recht, die Vorstandssitzungen anzusehen.
+
 ## Stammdaten
 
 Unter **Stammdaten** pflegst du Orte, Kategorien und wer wofür zuständig ist. Die Matrix legt fest, welche Kategorien an welchem Ort gemeldet werden können. Mit **QR-Codes drucken** bekommst du Aufkleber für jeden Ort.
