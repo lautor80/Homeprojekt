@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 21 | 0 | 0 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 22 | 0 | 0 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 14.12.2026 · KW 51 · 21 Änderungen
+14.12.2026 – 14.12.2026 · KW 51 · 22 Änderungen
 
-Schwerpunkte: TC Oberthal 19 · Portalbasis 2
+Schwerpunkte: TC Oberthal 20 · Portalbasis 2
 
 ### TC Oberthal
 
@@ -44,6 +44,7 @@ Schwerpunkte: TC Oberthal 19 · Portalbasis 2
 - 14.12.2026 [#744](https://github.com/lautor80/Homeprojekt/pull/744) Projekte: FI-Belege verknüpfen, Dokumente in Paperless; Vorstandssitzung füllt den Bildschirm
 - 14.12.2026 [#745](https://github.com/lautor80/Homeprojekt/pull/745) Umlaufbeschluss: immer Zweidrittelmehrheit
 - 14.12.2026 [#746](https://github.com/lautor80/Homeprojekt/pull/746) Vorstandssitzung: Bildlaufleiste der Seite rollt nur die linke Spalte
+- 14.12.2026 [#748](https://github.com/lautor80/Homeprojekt/pull/748) Kontrolle Winterhallenrunde: Preis ohne Rechnung, grüner Haken für alles bezahlt
 - 14.12.2026 [#749](https://github.com/lautor80/Homeprojekt/pull/749) FI-Belege: Rechnungen einer aufgeteilten Buchung anzeigen statt Auswahl „Rechnung zuordnen“
 
 ### Portalbasis
