@@ -262,7 +262,7 @@ flowchart LR
 | platz | 96 |
 | praesentation | 12 |
 | produkte | 6 |
-| projekte | 22 |
+| projekte | 23 |
 | prozessplan | 3 |
 | rundschreiben | 25 |
 | schluessel | 25 |
@@ -277,7 +277,7 @@ flowchart LR
 | upload | 2 |
 | veroeffentlichen | 21 |
 | verzehr | 29 |
-| vorstand | 134 |
+| vorstand | 137 |
 | werte | 15 |
 | zaehler | 16 |
 | zahlung | 13 |
