@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { belegLesen, belegVerwerfen, bildLesen, kandidaten, namenAbgleichen, rechnungenZuPersonen, sammelRechnungen, sammelSpieltage, spieltagPersonen } from './sammel.js';
 import { winterKontrolle } from './winterkontrolle.js';
+import { winterkontrollePdf } from './winterkontrolle-pdf.js';
 import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
@@ -250,6 +251,17 @@ export async function halleRoutes(app: FastifyInstance) {
   app.get('/halle/winterkontrolle', { preHandler: requireAuth(P_HALLE.display) }, async (req) => {
     const { saison } = z.object({ saison: z.string().max(20).optional() }).parse(req.query);
     return winterKontrolle(DB, saison || undefined);
+  });
+
+  /** Kontrolle Winterhallenrunde als PDF im TCO-Layout (DIN A4) – mit denselben Filtern wie die Anzeige */
+  app.get('/halle/winterkontrolle/pdf', { preHandler: requireAuth(P_HALLE.display) }, async (req, reply) => {
+    const q = z.object({
+      saison: z.string().max(20).optional(), mannschaft: z.string().max(80).optional(),
+      nurOffen: z.string().optional(), nurGaeste: z.string().optional(),
+    }).parse(req.query);
+    const { pdf, titel } = await winterkontrollePdf(await vereinLesen(), await winterKontrolle(DB, q.saison || undefined),
+      { mannschaft: q.mannschaft || undefined, nurOffen: q.nurOffen === '1', nurGaeste: q.nurGaeste === '1' });
+    return reply.type('application/pdf').header('content-disposition', `inline; filename="${titel.replace(/[^\wäöüÄÖÜß .()-]/g, '_')}.pdf"`).send(pdf);
   });
 
   /** Sammelrechnung verworfen: neu abgelegten, nicht verknüpften Beleg wieder löschen */

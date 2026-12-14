@@ -789,6 +789,16 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
   assert.deepEqual(['mitglied', 'spieltage', 'abgerechnet', 'offen', 'betrag'].map((k) => anton[k]), [true, 3, 2, 1, 16]);
   assert.equal(r.body.spieler.find((s: any) => s.name === 'Gast Spieler').mitglied, false);
   assert.ok(!r.body.spieler.some((s: any) => s.name === 'Gegner X'), 'Gegner erscheinen nie');
+  // Filter der Anzeige (gemeinsam mit dem Ausdruck): nur offene, nur Nichtmitglieder
+  const { winterSicht } = await import('../../modules/tco/server/halle/winterkontrolle-sicht.js');
+  assert.deepEqual(winterSicht(r.body, { nurOffen: true }).spieltage.map((t) => t.datum), ['2026-11-28']);
+  assert.deepEqual(winterSicht(r.body, { nurGaeste: true }).spieler.map((s) => s.name), ['Gast Spieler']);
+  // Ausdruck im TCO-Layout: PDF in DIN A4 mit den Filtern der Anzeige
+  const pdf = await call('GET', `${H}/winterkontrolle/pdf?nurOffen=1`);
+  assert.equal(pdf.status, 200);
+  assert.match(pdf.ct, /application\/pdf/);
+  assert.equal((pdf.body as Buffer).subarray(0, 5).toString(), '%PDF-');
+  assert.match((pdf.body as Buffer).toString('latin1'), /MediaBox \[0 0 595\.2\d* 841\.8\d*\]/, 'DIN A4 hoch');
 
   // gelöschte Position: Einsatz wieder offen, mit Hinweis
   await sql`delete from tco.rgpos where rgnr_txt = ${rg} and description like 'für Dieter Vier%'`;

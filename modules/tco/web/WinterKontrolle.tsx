@@ -6,48 +6,20 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api, qs } from '@core/api';
 import { csvHerunterladen } from '@core/csv';
 import { DIALOG_BREITE } from '@core/geraet';
-import { H, RG_STATUS, eur } from './util';
-import { druckSeite, esc } from './winterKontrolleDruck';
+import { PdfDialog } from '@core/components/PdfDialog';
+import { H, eur } from './util';
+import type { KontrollEinsatz as Einsatz, Winterkontrolle } from '../server/halle/winterkontrolle';
+import {
+  anText, datText as dat, einsatzText, filterText as filterTextBilden, spieltagStand, standKlasse, standText, winterSicht,
+} from '../server/halle/winterkontrolle-sicht';
 
 /**
  * Kontrolle Winterhallenrunde (docs/tco/winterhallenrunde-kontrolle.md): erst alle Einsätze je Spieler, darunter jeder
  * Spieltag mit Status – alle eingesetzten Spieler der eigenen Mannschaften, auch Nichtmitglieder; ohne Gegner und Jugend.
- * Drucken öffnet eine schlichte Druckansicht (A4 quer) in derselben Reihenfolge, Excel lädt beide Teile als CSV.
+ * Drucken zeigt das PDF im TCO-Layout (DIN A4, vom Server mit denselben Filtern), Excel lädt beide Teile als CSV.
+ * Filter und Summen: server/halle/winterkontrolle-sicht.ts (gemeinsam mit dem Ausdruck).
  */
-type Stand = 'ABGERECHNET' | 'OFFEN' | 'AUSGELASSEN' | 'UNKLAR';
-interface Einsatz {
-  key: string; name: string; einzel: number; doppel: number; stand: Stand; betrag: number | null; rgnr: string | null; rgStatus: string | null;
-  bezahlt: string | null; an: string | null; hauptzahler: boolean; kunde: string | null; grund: string | null; quelle: 'LINK' | 'TEXT' | 'KONTO' | null;
-}
-interface Spieltag { id: number; datum: string; liga: string; mannschaft: string; heim: string; gast: string; verrechnet: boolean; einsaetze: Einsatz[] }
-interface Spieler {
-  key: string; name: string; mitglied: boolean; mannschaften: string[]; einzel: number; doppel: number; spieltage: number;
-  abgerechnet: number; offen: number; ausgelassen: number; unklar: number; betrag: number; bezahlt: number;
-}
-interface OhneBericht { id: number; datum: string; mannschaft: string; heim: string; gast: string; auswaerts: boolean }
-interface Daten { saison: string | null; saisons: string[]; spieltage: Spieltag[]; spieler: Spieler[]; ohneBericht: OhneBericht[] }
-
-const dat = (d: string | null) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '');
-const einsatzText = (e: { einzel: number; doppel: number }, kurz = false) =>
-  [e.einzel && `${e.einzel}${kurz ? ' E' : ' Einzel'}`, e.doppel && `${e.doppel}${kurz ? ' D' : ' Doppel'}`].filter(Boolean).join(', ');
-/**
- * Status eines Einsatzes in Worten: Rechnungsstatus, offen, ausgelassen (bewusst keine Rechnung) oder keine Rechnung gefunden
- * (Spieltag abgerechnet, aber weder gespeicherte Zuordnung noch Positionstext noch eine Position auf Konto 8009 für den Spieler)
- */
-const standText = (e: Einsatz) => (e.stand === 'OFFEN' ? 'offen' : e.stand === 'AUSGELASSEN' ? 'ausgelassen' : e.stand === 'UNKLAR' ? 'keine Rechnung gefunden' : RG_STATUS[e.rgStatus ?? ''] ?? 'abgerechnet');
-const standKlasse = (e: Einsatz) => (e.stand === 'OFFEN' ? 'of' : e.stand === 'AUSGELASSEN' ? 'au' : e.stand === 'UNKLAR' ? 'un' : e.rgStatus === '4' ? 'ok' : 'be');
-const anText = (e: Einsatz) => (e.an ? `${e.an}${e.hauptzahler ? ' (Hauptzahler)' : ''}` : '');
-/** Kopf je Spieltag: Stand über alle Einsätze */
-function spieltagStand(s: Spieltag): { text: string; k: string; summe: number } {
-  const summe = Math.round(s.einsaetze.reduce((x, e) => x + (e.betrag ?? 0), 0) * 100) / 100;
-  const abg = s.einsaetze.filter((e) => e.stand === 'ABGERECHNET');
-  const unklar = s.einsaetze.filter((e) => e.stand === 'UNKLAR').length;
-  if (unklar) return { text: `abgerechnet, ${unklar}× keine Rechnung gefunden`, k: 'un', summe };
-  if (!abg.length && s.einsaetze.some((e) => e.stand === 'OFFEN')) return { text: 'noch nicht abgerechnet', k: 'of', summe };
-  if (s.einsaetze.some((e) => e.stand === 'OFFEN')) return { text: 'teilweise abgerechnet', k: 'of', summe };
-  if (abg.length && abg.every((e) => e.rgStatus === '4')) return { text: 'abgerechnet und bezahlt', k: 'ok', summe };
-  return { text: abg.length ? 'abgerechnet, nicht alles bezahlt' : 'nicht abgerechnet', k: abg.length ? 'be' : 'au', summe };
-}
+type Daten = Pick<Winterkontrolle, 'saison' | 'saisons' | 'spieltage' | 'spieler' | 'ohneBericht'>;
 
 export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: boolean; onClose: () => void; onAbrechnen?: () => void }) {
   const navigate = useNavigate();
@@ -57,6 +29,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
   const [mannschaft, setMannschaft] = useState('');
   const [nurOffen, setNurOffen] = useState(false);
   const [nurGaeste, setNurGaeste] = useState(false);
+  const [pdf, setPdf] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -64,65 +37,20 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
     api.get<Daten>(`${H}/winterkontrolle${qs({ saison: saison || undefined })}`).then((r) => { setD(r); if (!saison && r.saison) setSaison(r.saison); }).catch((e) => setError(e.message));
   }, [open, saison]);
 
-  const sicht = useMemo(() => {
-    if (!d) return null;
-    const mitglied = new Map(d.spieler.map((s) => [s.key, s.mitglied]));
-    const passt = (e: Einsatz) => (!nurOffen || e.stand === 'OFFEN') && (!nurGaeste || !mitglied.get(e.key));
-    const spieltage = d.spieltage.filter((s) => !mannschaft || s.mannschaft === mannschaft)
-      .map((s) => ({ ...s, einsaetze: s.einsaetze.filter(passt) })).filter((s) => s.einsaetze.length);
-    const keys = new Set(spieltage.flatMap((s) => s.einsaetze.map((e) => e.key)));
-    // Summen je Spieler aus den sichtbaren Spieltagen (Filter Mannschaft wirkt auch oben)
-    const spieler = d.spieler.filter((s) => keys.has(s.key)).map((s) => {
-      const es = spieltage.flatMap((t) => t.einsaetze.filter((e) => e.key === s.key));
-      const abg = es.filter((e) => e.stand === 'ABGERECHNET');
-      const rg = [...new Set(abg.map((e) => e.rgnr!))];
-      const zahler = [...new Set(abg.filter((e) => e.hauptzahler).map((e) => e.an!))];
-      return {
-        ...s, spieltage: es.length, einzel: es.reduce((x, e) => x + e.einzel, 0), doppel: es.reduce((x, e) => x + e.doppel, 0),
-        abgerechnet: abg.length, offen: es.filter((e) => e.stand === 'OFFEN').length, ausgelassen: es.filter((e) => e.stand === 'AUSGELASSEN').length, unklar: es.filter((e) => e.stand === 'UNKLAR').length,
-        betrag: Math.round(abg.reduce((x, e) => x + (e.betrag ?? 0), 0) * 100) / 100,
-        bezahlt: Math.round(abg.filter((e) => e.rgStatus === '4').reduce((x, e) => x + (e.betrag ?? 0), 0) * 100) / 100,
-        rechnungen: abg.filter((e, i) => abg.findIndex((x) => x.rgnr === e.rgnr) === i), zahler, rg,
-      };
-    });
-    const alle = spieltage.flatMap((s) => s.einsaetze);
-    const summe = {
-      spieler: spieler.length, einzel: spieler.reduce((x, s) => x + s.einzel, 0), doppel: spieler.reduce((x, s) => x + s.doppel, 0),
-      einsaetze: alle.reduce((x, e) => x + e.einzel + e.doppel, 0), spieltage: alle.length,
-      abgerechnet: alle.filter((e) => e.stand === 'ABGERECHNET').length, offen: alle.filter((e) => e.stand === 'OFFEN').length,
-      ausgelassen: alle.filter((e) => e.stand === 'AUSGELASSEN').length, unklar: alle.filter((e) => e.stand === 'UNKLAR').length,
-      betrag: Math.round(spieler.reduce((x, s) => x + s.betrag, 0) * 100) / 100, bezahlt: Math.round(spieler.reduce((x, s) => x + s.bezahlt, 0) * 100) / 100,
-    };
-    const ohneBericht = d.ohneBericht.filter((o) => !mannschaft || o.mannschaft === mannschaft);
-    return { spieltage, spieler, summe, mitglied, ohneBericht };
-  }, [d, mannschaft, nurOffen, nurGaeste]);
+  const sicht = useMemo(() => (d ? winterSicht(d, { mannschaft, nurOffen, nurGaeste }) : null), [d, mannschaft, nurOffen, nurGaeste]);
 
   if (!open) return null;
   const mannschaften = [...new Set([...(d?.spieltage ?? []), ...(d?.ohneBericht ?? [])].map((s) => s.mannschaft))].sort();
   const titel = `Kontrolle Winterhallenrunde${d?.saison ? ` ${d.saison}` : ''}`;
-  const filterText = [mannschaft || 'alle Mannschaften ohne Jugend', nurOffen && 'nur offene', nurGaeste && 'nur Nichtmitglieder'].filter(Boolean).join(' · ');
   const rechnung = (e: Einsatz) => {
     if (!e.rgnr) return;
     onClose();
     navigate(`/tco/halle${qs({ kunde: e.kunde ?? undefined, rgnr: e.rgnr })}`);
   };
 
+  /** Ausdruck im TCO-Layout (DIN A4): PDF vom Server mit Saison und Filtern der Anzeige */
   function drucken() {
-    if (!sicht) return;
-    const s = sicht.summe;
-    const z1 = sicht.spieler.map((p) => `<tr><td>${esc(p.name)}</td><td>${p.mitglied ? 'ja' : 'nein'}</td><td>${esc(p.mannschaften.join(', '))}</td><td class="c">${p.spieltage}</td><td class="c">${p.einzel}</td><td class="c">${p.doppel}</td><td class="c">${p.abgerechnet || '–'}</td><td class="c">${p.offen ? `<b>${p.offen}</b>` : '–'}</td><td class="c">${p.ausgelassen || '–'}${p.unklar ? ` + ${p.unklar} ?` : ''}</td><td class="r">${eur(p.betrag)}</td><td class="r">${eur(p.bezahlt)}</td><td>${esc(p.rg.join(', '))}${p.zahler.length ? ` (an ${esc(p.zahler.join(', '))})` : ''}</td></tr>`).join('');
-    const z2 = sicht.spieltage.map((t) => {
-      const st = spieltagStand(t);
-      return `<tr class="grp"><td colspan="8">${dat(t.datum)} · ${esc(t.mannschaft)} · ${esc(t.heim)} – ${esc(t.gast)} · ${esc(st.text)}${st.summe ? ` ${eur(st.summe)}` : ''}</td></tr>`
-        + t.einsaetze.map((e) => `<tr><td>${esc(e.name)}</td><td>${sicht.mitglied.get(e.key) ? 'ja' : 'nein'}</td><td>${einsatzText(e, true)}</td><td class="r">${e.betrag !== null ? eur(e.betrag) : ''}</td><td>${esc(e.rgnr ?? '')}</td><td>${esc(anText(e))}</td><td>${e.stand === 'OFFEN' ? '<b>offen</b>' : e.stand === 'UNKLAR' ? '<b>keine Rechnung gefunden</b>' : esc(standText(e))}${e.grund && e.stand !== 'UNKLAR' ? ` – ${esc(e.grund)}` : ''}${e.quelle === 'TEXT' ? ' *' : e.quelle === 'KONTO' ? ' **' : ''}</td><td>${dat(e.bezahlt)}</td></tr>`).join('');
-    }).join('');
-    const html = druckSeite({ titel, stand: dat(new Date().toLocaleDateString('sv-SE')), filterText, z1, z2, summe: s, textHinweis: sicht.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'TEXT')),
-      kontoHinweis: sicht.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'KONTO')),
-      ohneBericht: sicht.ohneBericht.map((o) => `${dat(o.datum)} · ${o.mannschaft} · ${o.heim} – ${o.gast} (${o.auswaerts ? 'auswärts' : 'Heimspiel'})`) });
-    const w = window.open('', '_blank');
-    if (!w) { setError('Das Druckfenster wurde vom Browser blockiert – bitte Pop-ups für das Portal erlauben.'); return; }
-    w.document.write(html);
-    w.document.close();
+    setPdf(`${H}/winterkontrolle/pdf${qs({ saison: d?.saison ?? (saison || undefined), mannschaft: mannschaft || undefined, nurOffen: nurOffen ? '1' : undefined, nurGaeste: nurGaeste ? '1' : undefined })}`);
   }
 
   function excel() {
@@ -246,6 +174,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
           </div>
         </>) : null}
       </div>
+      <PdfDialog url={pdf} title={`${titel} (${filterTextBilden({ mannschaft, nurOffen, nurGaeste })})`} filename={`${titel.replace(/\//g, '-')}.pdf`} onClose={() => setPdf(null)} />
     </Dialog>,
     document.body,
   );
