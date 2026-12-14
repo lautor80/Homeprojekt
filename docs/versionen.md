@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 16 | 0 | 0 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 17 | 0 | 0 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,14 +18,15 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 14.12.2026 · KW 51 · 16 Änderungen
+14.12.2026 – 14.12.2026 · KW 51 · 17 Änderungen
 
-Schwerpunkte: TC Oberthal 16
+Schwerpunkte: TC Oberthal 17
 
 ### TC Oberthal
 
 **Neu und geändert**
 
+- 14.12.2026 Vorstand Zuständigkeiten: Karten mit Innenabstand, Spaltenbreiten der Ressorttabelle
 - 14.12.2026 Kontrolle Winterhallenrunde: Mannschaften mit Nummer (I/II) und Mehrfachauswahl im Filter
 - 14.12.2026 Kontrolle Winterhallenrunde: Spieltage mit Bericht auch über Positionen „Winterhallenrunde <Datum>“ auf 8003 zuordnen
 - 14.12.2026 Projekte: Dokumente per Drag & Drop, Verantwortlich nur aus dem Vorstand, Beginn/Ende als Tag
