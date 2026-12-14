@@ -283,7 +283,8 @@ export function ThemaDialog({ id, daten, onClose, onGeaendert }: {
   );
   const titel = !aktiv ? 'Thema parken' : t ? `Thema: ${t.titel}` : 'Thema';
   return (
-    <Dialog open headerText={titel} onClose={onClose} style={{ width: vierSpalten ? 'min(150rem, 96vw)' : DIALOG_BREITE.XXL }} className="portal-vs__thema-dialog"
+    <Dialog open headerText={titel} onClose={onClose} style={vierSpalten ? undefined : { width: DIALOG_BREITE.XXL }}
+            className={`portal-vs__thema-dialog${vierSpalten ? ' portal-vs__thema-dialog--vier' : ''}`}
             footer={<FussLeiste
               startContent={t ? <>
                 {darf && t.stand !== 'EINGEPLANT' && t.stand !== 'ZUSAMMENGEFUEHRT' && (t.stand === 'ABGESCHLOSSEN'

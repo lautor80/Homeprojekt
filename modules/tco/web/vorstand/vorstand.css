@@ -245,18 +245,18 @@
   .portal-vs__thema-anlagenspalte .portal-vs__thema-anlage { max-width: 100%; overflow-wrap: anywhere; }
   .portal-vs__thema-dialog .portal-vs__thema-seite { position: static; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; }
 }
-/* sehr breiter Bildschirm (Themen.tsx, vierSpalten; Rückmeldung Torsten 14.12.2026: alles ohne Scrollen): Dialog fast volle Breite
-   und Höhe, vier Spalten – Stammdaten mit Verlauf | Beschreibung und Antworten | Aufgaben | Anlagen. Die linke Hälfte gibt ihre
-   beiden Teile per display: contents direkt ans Raster; jede Spalte scrollt nur noch, wenn sie wirklich überläuft. */
-@media (min-width: 1800px) {
-  .portal-vs__thema-dialog { height: 96vh; }
-  .portal-vs__thema-raster--vier { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(31rem, 3fr) minmax(21rem, 2fr); }
-  .portal-vs__thema-raster--vier .portal-vs__thema-links { display: contents; }
-  .portal-vs__thema-raster--vier .portal-vs__thema-stamm { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; }
-  .portal-vs__thema-raster--vier .portal-vs__thema-scroll { margin-top: 0; padding-top: 0; border-top: none; }
-  .portal-vs__thema-raster--vier .portal-vs__thema-anlagenspalte .portal-vs__thema-anlagen { flex-direction: column; align-items: flex-start; }
-  .portal-vs__thema-raster--vier .portal-vs__thema-anlagenspalte .portal-vs__thema-anlage { max-width: 100%; overflow-wrap: anywhere; }
-}
+/* sehr breiter Bildschirm ab 1800 px (Themen.tsx, vierSpalten über useKlein; Rückmeldung Torsten 14.12.2026: alles ohne Scrollen):
+   bewusste Ausnahme von DIALOG_BREITE – das Vier-Spalten-Raster braucht mehr als XXL. Dialog fast volle Breite und Höhe,
+   Stammdaten mit Verlauf | Beschreibung und Antworten | Aufgaben | Anlagen. Die linke Hälfte gibt ihre beiden Teile per
+   display: contents direkt ans Raster; jede Spalte scrollt nur noch, wenn sie wirklich überläuft. */
+.portal-vs__thema-dialog--vier { width: 96vw; height: 96vh; }
+.portal-vs__thema-raster--vier { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(31rem, 3fr) minmax(21rem, 2fr); }
+.portal-vs__thema-raster--vier .portal-vs__thema-links { display: contents; }
+.portal-vs__thema-raster--vier .portal-vs__thema-stamm { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 0.25rem; }
+.portal-vs__thema-raster--vier .portal-vs__thema-scroll { margin-top: 0; padding-top: 0; border-top: none; }
+.portal-vs__thema-raster--vier .portal-vs__thema-anlagenspalte .portal-vs__thema-anlagen { flex-direction: column; align-items: flex-start; }
+.portal-vs__thema-raster--vier .portal-vs__thema-anlagenspalte .portal-vs__thema-anlage { max-width: 100%; overflow-wrap: anywhere; }
+
 /* Antworten hängen sichtbar an der Beschreibung (eingerückt, mit Linie) */
 .portal-vs__antworten { box-sizing: border-box; width: calc(100% - 0.75rem); margin-left: 0.75rem; padding-left: 0.75rem; border-left: 2px solid var(--sapList_BorderColor); }
 
