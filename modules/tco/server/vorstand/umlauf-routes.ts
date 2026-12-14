@@ -5,7 +5,9 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, heute } from '../format.js';
 import { DB, vereinLesen } from '../verein.js';
 import { P_VS } from './logik.js';
-import { datum, meinMitglied, nr, person, pId, wer } from './routen-basis.js';
+import { datei, dateienSchema, datum, linkSchema, meinMitglied, nr, person, pId, wer } from './routen-basis.js';
+import { ablageAnstossen, anlageSenden, dateiAus, DATEI_SPALTEN } from './anlagen-ablage.js';
+import { themaAnlageAnlegen, themaAnlageLoeschen } from './themen.js';
 import { personenLesen } from './schritte.js';
 import type { Ich } from './signatur.js';
 import {
@@ -70,24 +72,90 @@ export async function umlaufRoutes(app: FastifyInstance) {
     const u = await umlaufLesen(DB, id, { adrnr: i?.adrnr, userId: req.user?.id, heute: heute() });
     const berechtigt = !!i && u.personen.some((p) => p.adrnr === i.adrnr);
     if (!berechtigt && !can(req, P_VS.display)) throw new BusinessError('Diesen Umlaufbeschluss sehen nur die Vorstandsmitglieder, die abstimmen.', 403);
-    const anlagen = await DB`select id, dateiname, url, paperless_id from tco.vs_themen_anlagen where thema_id = ${u.thema_id} and schritt_id is null order by id`;
+    const anlagen = await DB`select id, dateiname, url, groesse, paperless_id, ablage_fehler, erstellt_von from tco.vs_themen_anlagen where thema_id = ${u.thema_id} and schritt_id is null order by id`;
+    const name = wer(req);
     return {
       umlauf: u, berechtigt, pflege: can(req, P_VS.edit), lesen: can(req, P_VS.display), ich: i ? { adrnr: i.adrnr, name: i.name } : null, stimme_text: UMLAUF_STIMME_TEXT,
-      anlagen: anlagen.map((a) => ({ id: Number(a.id), dateiname: a.dateiname as string, url: (a.url as string) ?? null })),
+      // Anlagen = Anlagen des Themas (ohne die der Aufgaben); ablegen, solange der Umlauf läuft
+      anlagen_rw: u.status === 'OFFEN',
+      anlagen: anlagen.map((a) => ({
+        id: Number(a.id), dateiname: a.dateiname as string, url: (a.url as string) ?? null, groesse: Number(a.groesse ?? 0),
+        paperless_id: a.paperless_id == null ? null : Number(a.paperless_id), ablage_fehler: (a.ablage_fehler as string) ?? null, erstellt_von: (a.erstellt_von as string) ?? null,
+        loeschbar: u.status === 'OFFEN' && (u.eigenes || can(req, P_VS.edit) || a.erstellt_von === name),
+      })),
     };
   });
 
+  /**
+   * Anlagen zum Umlauf: technisch Anlagen des Themas (tco.vs_themen_anlagen) – Dateien gehen wie alle Anlagen der Vorstands-App nach
+   * Paperless, das Portal behält die Verknüpfung; Links werden nur verknüpft. Ablegen dürfen alle, die den Umlauf sehen
+   * (Vorstandssitzungen-Leser und die Abstimmenden), solange er läuft – danach steht fest, worüber abgestimmt wurde.
+   */
+  async function fuerAnlage(req: FastifyRequest, id: number, aendern: boolean) {
+    const i = await ich(req);
+    const u = await umlaufLesen(DB, id, { adrnr: i?.adrnr, userId: req.user?.id, heute: heute() });
+    if (!(!!i && u.personen.some((p) => p.adrnr === i.adrnr)) && !can(req, P_VS.display)) throw new BusinessError('Diesen Umlaufbeschluss sehen nur die Vorstandsmitglieder, die abstimmen.', 403);
+    if (aendern && u.status !== 'OFFEN') throw new BusinessError('Der Umlauf ist abgeschlossen – Anlagen lassen sich nur ändern, solange abgestimmt wird. Weitere Unterlagen gehören zum Thema.');
+    return u;
+  }
+
+  app.post('/vorstand/umlauf/:id/anlagen', { ...angemeldet, bodyLimit: 25 * 1024 * 1024 }, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({ dateien: dateienSchema.max(20) }).parse(req.body);
+    const u = await fuerAnlage(req, id, true);
+    const p = { ...person(req), alle: true };
+    await change(req, async (tx) => { for (const d of b.dateien) await themaAnlageAnlegen(tx, u.thema_id, datei(d), p); }, { action: 'VS_THEMA' });
+    ablageAnstossen();
+    return { text: `${b.dateien.length} Anlage${b.dateien.length === 1 ? '' : 'n'} zum Umlauf abgelegt.` };
+  });
+
+  app.post('/vorstand/umlauf/:id/links', angemeldet, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = linkSchema.parse(req.body);
+    const u = await fuerAnlage(req, id, true);
+    await change(req, (tx) => themaAnlageAnlegen(tx, u.thema_id, { url: b.url, bezeichnung: b.bezeichnung ?? null }, { ...person(req), alle: true }), { action: 'VS_THEMA' });
+    return { text: 'Verknüpfung hinzugefügt.' };
+  });
+
+  /** Anlage öffnen – auch für Abstimmende ohne „Vorstandssitzungen ansehen“ (Handy); das Original kommt aus Paperless */
+  app.get('/vorstand/umlauf/:id/anlagen/:aid', angemeldet, async (req, reply) => {
+    const p = z.object({ id: nr, aid: nr }).parse(req.params);
+    const u = await fuerAnlage(req, p.id, false);
+    const [a] = await DB.unsafe(`select ${DATEI_SPALTEN} from tco.vs_themen_anlagen where id = $1 and thema_id = $2 and schritt_id is null`, [p.aid, u.thema_id]);
+    if (!a) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
+    return anlageSenden(reply, dateiAus(a));
+  });
+
+  /** Anlage entfernen: Antragsteller, wer Vorstandssitzungen pflegt oder wer sie selbst abgelegt hat – solange der Umlauf läuft */
+  app.delete('/vorstand/umlauf/:id/anlagen/:aid', angemeldet, async (req) => {
+    const p = z.object({ id: nr, aid: nr }).parse(req.params);
+    const u = await fuerAnlage(req, p.id, true);
+    const [a] = await DB`select erstellt_von from tco.vs_themen_anlagen where id = ${p.aid} and thema_id = ${u.thema_id} and schritt_id is null`;
+    if (!a) throw new BusinessError('Die Anlage gibt es nicht (mehr).', 404);
+    if (!u.eigenes && !can(req, P_VS.edit) && a.erstellt_von !== wer(req)) throw new BusinessError('Entfernen kann die Anlage, wer sie abgelegt hat, der Antragsteller oder wer Vorstandssitzungen pflegt.', 403);
+    await change(req, (tx) => themaAnlageLoeschen(tx, u.thema_id, p.aid, { ...person(req), alle: true }), { action: 'VS_THEMA' });
+    return { text: 'Anlage entfernt.' };
+  });
+
   /** Umlauf starten (aus einem Thema oder neu) – danach Push und E-Mail an alle, die abstimmen */
-  app.post('/vorstand/umlauf', lesen, async (req) => {
+  app.post('/vorstand/umlauf', { ...lesen, bodyLimit: 25 * 1024 * 1024 }, async (req) => {
     const b = z.object({
       thema_id: nr.nullish(), titel: z.string().trim().min(1, 'Bitte den Umlaufbeschluss benennen.').max(200),
       text: z.string().trim().min(1, 'Bitte den Wortlaut angeben.').max(20_000), begruendung: z.string().max(20_000).nullish(),
       betrag: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(10_000_000).nullish()), frist: datum,
       regel: z.string().max(20).nullish(), grundlage: z.string().trim().max(500).nullish(),
       folge_titel: z.string().max(200).nullish(), folge_adrnr: z.string().max(20).nullish(), folge_faellig: datum.nullish().or(z.literal('').transform(() => null)),
+      // Anlagen gleich beim Start (Angebot, Link): werden Anlagen des Themas
+      dateien: z.array(z.object({ name: z.string().trim().min(1).max(250), data: z.string() })).max(20).default([]), links: z.array(linkSchema).max(20).default([]),
     }).parse(req.body);
     const p = person(req);
-    const r = await change(req, (tx) => umlaufAnlegen(tx, b, p, heute()), { action: 'VS_UMLAUF', reason: 'gestartet' });
+    const r = await change(req, async (tx) => {
+      const neu = await umlaufAnlegen(tx, b, p, heute());
+      for (const d of b.dateien) await themaAnlageAnlegen(tx, neu.thema_id, datei(d), { ...p, alle: true });
+      for (const l of b.links) await themaAnlageAnlegen(tx, neu.thema_id, { url: l.url, bezeichnung: l.bezeichnung ?? null }, { ...p, alle: true });
+      return neu;
+    }, { action: 'VS_UMLAUF', reason: 'gestartet' });
+    if (b.dateien.length) ablageAnstossen();
     const n = await benachrichtigen(r.id, 'START', p, req.log).catch((e) => ({ gesendet: 0, hinweise: [(e as Error).message] }));
     return {
       id: r.id, thema_id: r.thema_id, hinweise: [...r.hinweise, ...n.hinweise],

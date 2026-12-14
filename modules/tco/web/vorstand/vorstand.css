@@ -334,6 +334,12 @@
 
 /* Umlaufbeschluss (Umlauf.tsx): Kopf mit Titel und Status, vier Stimm-Knöpfe (auf dem Handy 2×2) */
 .portal-vs__umlauf-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+/* Umlaufbeschluss: Anlagen in eigenem Rahmen rechts neben dem Umlauf (schmal: darunter) */
+.portal-vs__umlauf-spalten { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .portal-vs__umlauf-spalten { grid-template-columns: minmax(0, 1fr); } }
+.portal-vs__umlauf-anlagen { margin: 0; }
+.portal-vs__umlauf-anlagen .portal-section__body { display: flex; flex-direction: column; gap: 0.5rem; }
+.portal-vs__umlauf-anlagen .portal-vs__thema-anlage { max-width: 100%; overflow-wrap: anywhere; }
 .portal-vs__umlauf-wahl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
 .portal-vs__umlauf-wahl > ui5-button { width: 100%; }
 @media (max-width: 600px) { .portal-vs__umlauf-wahl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

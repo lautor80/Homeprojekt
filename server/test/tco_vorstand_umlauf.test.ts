@@ -128,6 +128,38 @@ test('Abstimmen: nur Berechtigte, nur für sich; unveränderlich; Arbeitsvorrat 
   ok(await cora('POST', `${V}/umlauf/${umlauf}/stimme`, { stimme: 'SITZUNG' }), 400);
 });
 
+test('Anlagen zum Umlauf: Dateien und Links der Abstimmenden werden Anlagen des Themas; nur solange der Umlauf läuft', async () => {
+  const data = Buffer.from('%PDF-1.4 Angebot Netze').toString('base64');
+  // Dora (nicht im Vorstand) darf weder ablegen noch öffnen
+  ok(await dora('POST', `${V}/umlauf/${umlauf}/anlagen`, { dateien: [{ name: 'x.pdf', data }] }), 403);
+  // Anna stimmt ab (ohne „Vorstandssitzungen ansehen“) und legt das Angebot ab
+  let r = await anna('POST', `${V}/umlauf/${umlauf}/anlagen`, { dateien: [{ name: 'Angebot Netze.pdf', data }] });
+  ok(r);
+  assert.match(r.body.text, /1 Anlage zum Umlauf abgelegt/);
+  ok(await ben('POST', `${V}/umlauf/${umlauf}/links`, { url: 'kein link' }), 400);
+  ok(await ben('POST', `${V}/umlauf/${umlauf}/links`, { url: 'https://www.example.org/netze', bezeichnung: 'Händlerseite' }));
+  // technisch Anlagen des Themas
+  const zeilen = await sql`select id, dateiname, url, schritt_id from tco.vs_themen_anlagen where thema_id = ${thema} order by id`;
+  assert.deepEqual(zeilen.map((z) => [z.dateiname, z.url, z.schritt_id]), [['Angebot Netze.pdf', null, null], ['Händlerseite', 'https://www.example.org/netze', null]]);
+  const [datei, link] = zeilen.map((z) => Number(z.id));
+  // Ansicht: Anlagen mit Recht zum Entfernen – wer abgelegt hat, der Antragsteller und wer pflegt
+  r = await ben('GET', `${V}/umlauf/${umlauf}`);
+  ok(r);
+  assert.equal(r.body.anlagen_rw, true);
+  assert.deepEqual(r.body.anlagen.map((x: any) => [x.dateiname, x.url, x.loeschbar]), [['Angebot Netze.pdf', null, false], ['Händlerseite', 'https://www.example.org/netze', true]]);
+  assert.deepEqual((await admin('GET', `${V}/umlauf/${umlauf}`)).body.anlagen.map((x: any) => x.loeschbar), [true, true]);
+  // öffnen über den Umlauf – auch ohne Recht auf die Vorstandssitzungen
+  r = await ben('GET', `${V}/umlauf/${umlauf}/anlagen/${datei}`);
+  ok(r);
+  assert.equal(r.raw.toString(), '%PDF-1.4 Angebot Netze');
+  ok(await dora('GET', `${V}/umlauf/${umlauf}/anlagen/${datei}`), 403);
+  // entfernen: Ben nicht die Datei von Anna, aber seinen Link
+  ok(await ben('DELETE', `${V}/umlauf/${umlauf}/anlagen/${datei}`), 403);
+  ok(await ben('DELETE', `${V}/umlauf/${umlauf}/anlagen/${link}`));
+  ok(await ben('DELETE', `${V}/umlauf/${umlauf}/anlagen/${link}`), 404);
+  assert.equal((await anna('GET', `${V}/umlauf/${umlauf}`)).body.anlagen.length, 1);
+});
+
 test('Mit Zweidrittelmehrheit angenommen (2 von 3, vor Fristende): Nummer aus der Reihe, Folgeaufgabe, Thema abgeschlossen, Übertrag in die nächste Sitzung', async () => {
   // eine geplante Sitzung in der Zukunft mit Beschluss B …/001
   let r = await admin('POST', `${V}/sitzungen`, { titel: 'Vorstandssitzung', art: 'VORSTAND', datum: addTage(H, 10), vorlage: false });
@@ -299,4 +331,27 @@ test('Regel je Umlauf: immer Zweidrittelmehrheit – eine mitgeschickte Regel wi
   ok(r);
   const [u] = await sql`select regel, grundlage from tco.vs_umlauf where id = ${r.body.id}`;
   assert.deepEqual([u.regel, u.grundlage], ['ZWEIDRITTEL', '§ 9 Abs. 2 Geschäftsordnung']);
+});
+
+test('Anlagen: nach dem Abschluss gesperrt; beim Start mitgegebene Dateien und Links hängen am neuen Thema', async () => {
+  const data = Buffer.from('%PDF-1.4 Nachtrag').toString('base64');
+  // der angenommene Umlauf „Neue Netze“ nimmt nichts mehr an
+  let r = await anna('POST', `${V}/umlauf/${umlauf}/anlagen`, { dateien: [{ name: 'Nachtrag.pdf', data }] });
+  assert.equal(r.status, 400);
+  assert.match(r.body.message, /abgeschlossen/);
+  ok(await anna('POST', `${V}/umlauf/${umlauf}/links`, { url: 'https://www.example.org' }), 400);
+  r = await anna('GET', `${V}/umlauf/${umlauf}`);
+  assert.equal(r.body.anlagen_rw, false);
+  assert.ok(r.body.anlagen.every((x: any) => !x.loeschbar));
+  // Start mit Anlagen
+  r = await admin('POST', `${V}/umlauf`, {
+    titel: 'Ballmaschine', text: 'Der Vorstand beschließt, die Ballmaschine reparieren zu lassen.', frist: addTage(H, 5),
+    dateien: [{ name: 'Kostenvoranschlag.pdf', data }], links: [{ url: 'https://www.example.org/ballmaschine', bezeichnung: null }],
+  });
+  ok(r);
+  const neu = r.body.id;
+  const z = await sql`select dateiname, url from tco.vs_themen_anlagen where thema_id = ${r.body.thema_id} order by id`;
+  assert.deepEqual(z.map((x) => [x.dateiname, x.url]), [['Kostenvoranschlag.pdf', null], ['example.org', 'https://www.example.org/ballmaschine']]);
+  assert.equal((await anna('GET', `${V}/umlauf/${neu}`)).body.anlagen.length, 2);
+  ok(await admin('POST', `${V}/umlauf/${neu}/zurueckziehen`, {}));
 });
