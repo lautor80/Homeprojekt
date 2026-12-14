@@ -9,7 +9,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
-import { Empty } from '@core/components/Section';
+import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import { TCO, dat } from '../util';
 import {
@@ -549,7 +549,7 @@ export function AlsChecklisteDialog({ themaId, bis, anzahl, onClose }: { themaId
 
 /**
  * Checklistenschritte des Themas eines Tagesordnungspunkts – in der Sitzung sichtbar und bearbeitbar wie im Thema-Dialog
- * (abhaken, ändern, Link, Erinnerung, neuer Schritt). `stand` erzwingt neues Laden (z. B. nach „Schritt“ am Punkt).
+ * (abhaken, ändern, Link, Erinnerung, neuer Schritt). Eingeklappt, bis man sie braucht – gleiche Karte wie die Abschnitte links. `stand` erzwingt neues Laden (z. B. nach „Schritt“ am Punkt).
  */
 export function ThemaSchritteImTop({ themaId, stand, onGeaendert }: { themaId: number; stand: number; onGeaendert: () => void }) {
   const [t, setT] = useState<ThemaDetail | null>(null);
@@ -561,13 +561,10 @@ export function ThemaSchritteImTop({ themaId, stand, onGeaendert }: { themaId: n
   if (fehler) return <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>;
   if (!t || !t.schritte.length) return null;
   return (
-    <div className="portal-vs__top-schritte">
-      <div className="portal-vs__top-schritte-kopf">
-        <Icon name="task" /> Aufgaben des Themas – {t.schritte_stand.erledigt}/{t.schritte_stand.gesamt} erledigt
-        {t.schritte_stand.ueberfaellig > 0 && <ObjectStatus state="Negative" style={{ marginLeft: '0.5rem' }}>{t.schritte_stand.ueberfaellig} überfällig</ObjectStatus>}
-      </div>
+    <Section title="Aufgaben" count={`${t.schritte_stand.erledigt}/${t.schritte_stand.gesamt} erledigt`} einklappbar
+             status={t.schritte_stand.ueberfaellig > 0 ? <ObjectStatus state="Negative">{t.schritte_stand.ueberfaellig} überfällig</ObjectStatus> : undefined}>
       <SchritteListe themaId={t.id} schritte={t.schritte} pflege={t.schritte_pflege && t.stand !== 'ABGESCHLOSSEN'} bis={t.bis}
                      onGeaendert={() => { setNeu((x) => x + 1); onGeaendert(); }} />
-    </div>
+    </Section>
   );
 }

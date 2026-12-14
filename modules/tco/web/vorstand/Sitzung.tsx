@@ -191,6 +191,16 @@ export function Sitzung() {
       <AblageSymbol a={a} />
     </span>
   );
+  /** Zeile einer Anlage – links im Abschnitt „Anlagen“ (mit TOP-Angabe) und im Tagesordnungspunkt gleich aufgebaut */
+  const anlageZeile = (a: SitzungDetail['anlagen'][number], mitTop: boolean) => (
+    <div key={a.id} className="portal-vs__anlage">
+      <Icon name={a.url ? 'chain-link' : a.mime === 'application/pdf' ? 'pdf-attachment' : a.mime.startsWith('image/') ? 'picture' : 'document'} />
+      {anlageLink(a)}
+      <span className="portal-muted">{a.art === 'PROTOKOLL' ? 'Protokoll · Paperless, jüngste Version' : <>{mitTop && <>{a.top_id ? `TOP ${s.tops.find((t) => t.id === a.top_id)?.nr ?? ''}` : 'Sitzung'} · </>}{a.url ? linkZiel(a.url) : groesse(a.groesse)}</>}</span>
+      {a.art === 'PROTOKOLL' && <ProtokollVersionen sitzungId={s.id} anlageId={a.id} />}
+      {rw && a.art !== 'PROTOKOLL' && <Button design="Transparent" icon="delete" tooltip="Anlage löschen" onClick={() => setFrage({ titel: 'Anlage löschen', danger: true, text: `„${a.dateiname}“ löschen?`, tun: () => tun(() => api.del(`${VS}/sitzungen/${s.id}/anlagen/${a.id}`)) })} />}
+    </div>
+  );
   const schieben = (i: number, um: number) => {
     const ids = s.tops.map((t) => t.id);
     const j = i + um;
@@ -328,15 +338,7 @@ export function Sitzung() {
             <Button design="Transparent" icon="chain-link" onClick={() => setLink({ top_id: null, url: '', bezeichnung: '' })}>Link</Button>
           </> : undefined}>
             {!s.anlagen.length && <Empty>Keine Anlagen.</Empty>}
-            {s.anlagen.map((a) => (
-              <div key={a.id} className="portal-vs__anlage">
-                <Icon name={a.url ? 'chain-link' : a.mime === 'application/pdf' ? 'pdf-attachment' : a.mime.startsWith('image/') ? 'picture' : 'document'} />
-                {anlageLink(a)}
-                <span className="portal-muted">{a.art === 'PROTOKOLL' ? 'Protokoll · Paperless, jüngste Version' : <>{a.top_id ? `TOP ${s.tops.find((t) => t.id === a.top_id)?.nr ?? ''}` : 'Sitzung'} · {a.url ? linkZiel(a.url) : groesse(a.groesse)}</>}</span>
-                {a.art === 'PROTOKOLL' && <ProtokollVersionen sitzungId={s.id} anlageId={a.id} />}
-                {rw && a.art !== 'PROTOKOLL' && <Button design="Transparent" icon="delete" tooltip="Anlage löschen" onClick={() => setFrage({ titel: 'Anlage löschen', danger: true, text: `„${a.dateiname}“ löschen?`, tun: () => tun(() => api.del(`${VS}/sitzungen/${s.id}/anlagen/${a.id}`)) })} />}
-              </div>
-            ))}
+            {s.anlagen.map((a) => anlageZeile(a, true))}
           </Section>
 
           {/* ---- Themenparkplatz: Vorschläge (Sitzung im Zeitraum) und weitere geparkte Themen */}
@@ -406,11 +408,12 @@ export function Sitzung() {
                   )}
                 </header>
                 {t.projekt && <ProjektEntscheidHinweis e={t.projekt_entscheidung} projekt={projektText(t.projekt)} onFertig={laden} style={{ margin: '0.25rem 0 0.5rem' }} />}
-                <TopVerlauf titel={t.titel} vorher={t.verlauf_vorher} nachher={t.verlauf_nachher} rw={rw}
-                            onLoesen={() => setFrage({ titel: 'Verkettung lösen', text: `TOP ${t.nr} „${t.titel}“ aus dem Verlauf lösen? Die übrigen Punkte bleiben untereinander verkettet.`, tun: () => tun(() => api.del(`${VS}/tops/${t.id}/verketten`)) })} />
-                {/* Drei Bereiche wie im Thema: Protokoll (Text, Einträge) · Aufgaben des Themas · Anlagen – nebeneinander, wenn der Platz reicht */}
+                {/* Drei Bereiche wie im Thema: Protokoll (Verlauf, Text, Einträge) · Aufgaben des Themas · Anlagen – nebeneinander, wenn der Platz reicht.
+                    Der Verlauf verknüpfter Punkte steht in der Protokollspalte, damit Aufgaben und Anlagen daneben oben beginnen. */}
                 <div className="portal-vs__top-raster">
                 <div className="portal-vs__top-haupt">
+                <TopVerlauf titel={t.titel} vorher={t.verlauf_vorher} nachher={t.verlauf_nachher} rw={rw}
+                            onLoesen={() => setFrage({ titel: 'Verkettung lösen', text: `TOP ${t.nr} „${t.titel}“ aus dem Verlauf lösen? Die übrigen Punkte bleiben untereinander verkettet.`, tun: () => tun(() => api.del(`${VS}/tops/${t.id}/verketten`)) })} />
                 {t.text ? <FormatText text={t.text} className="portal-vs__text" /> : rw ? <Link className="portal-vs__klein" onClick={() => setTop(topForm(t))}>Protokolltext erfassen …</Link> : null}
                 {t.eintraege.map((e) => (e.art === 'FOLIE' ? (
                   <div key={e.id} className="portal-vs__eintrag portal-vs__eintrag--folie">
@@ -470,10 +473,9 @@ export function Sitzung() {
                 </div>
                 <div className="portal-vs__top-spalte">{t.thema_id && <ThemaSchritteImTop themaId={t.thema_id} stand={schrittStand} onGeaendert={() => undefined} />}</div>
                 <div className="portal-vs__top-spalte">{s.anlagen.some((a) => a.top_id === t.id) && (
-                  <div className="portal-vs__tanlagen" role="group" aria-label="Anlagen zum Tagesordnungspunkt">
-                    <div className="portal-vs__tanlagen-kopf"><Icon name="attachment" /> Anlagen ({s.anlagen.filter((a) => a.top_id === t.id).length})</div>
-                    {s.anlagen.filter((a) => a.top_id === t.id).map(anlageLink)}
-                  </div>
+                  <Section title="Anlagen" count={s.anlagen.filter((a) => a.top_id === t.id).length}>
+                    {s.anlagen.filter((a) => a.top_id === t.id).map((a) => anlageZeile(a, false))}
+                  </Section>
                 )}</div>
                 </div>
                 {rw && (
