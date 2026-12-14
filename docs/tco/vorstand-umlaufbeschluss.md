@@ -25,15 +25,20 @@ ins nächste Protokoll, mit derselben Beschlussnummer.
 1. **Starten** (Recht *Vorstandssitzungen ansehen*): im Thema des Parkplatzes **Online abstimmen** (Einreicher oder wer pflegt,
    Thema muss geparkt sein) oder im Reiter *Umlaufbeschlüsse* → *Umlaufbeschluss starten* (dann entsteht das Thema mit).
    Pflicht: Titel, Wortlaut, Frist (Vorgabe aus den Einstellungen, 2–60 Tage). Optional: Begründung, Betrag, Folgeaufgabe
-   (Titel, wer, bis wann). Anlagen hängen am Thema.
+   (Titel, wer, bis wann), Anlagen und Links.
    **Regel:** immer Zweidrittelmehrheit (seit #745; vorher je Umlauf *einstimmig* oder *Mehrheit*, Issue 689). Der Dialog zeigt
    „zwei Drittel der Vorstandsmitglieder – hier 6 von 8“ und wer keinen Portalzugang hat. Gedacht für kleine Ausgaben bis zur
    Betragsgrenze (z. B. Balleinkauf) und Kleinigkeiten wie den Verkauf eines Geräts.
    Gesperrt: Betrag über der Grenze; zu wenige Vorstandsmitglieder mit Portalzugang, um die zwei Drittel zu erreichen.
-   **Anlagen und Links** gibt es im Dialog bewusst nicht: Sie hängen am Thema im Parkplatz (beim Start aus dem Reiter entsteht es
-   mit; Anlage danach dort hochladen, Link in die Begründung oder als Anmerkung). Wer die Anlage schon in der ersten
-   Benachrichtigung zeigen will, parkt zuerst das Thema, lädt die Anlage hoch und startet dann im Thema *Online abstimmen*.
-   Beim Abstimmen sind die Anlagen des Themas verlinkt.
+   **Anlagen und Links** (seit 14.12.2026, löst „bewusst nicht im Dialog“ ab): Rechts im Dialog und in der Ansicht des Umlaufs
+   steht der Rahmen *Anlagen* (auf dem Handy unter dem Wortlaut). Dateien kommen per Drag & Drop, über die Auswahl oder mit
+   Strg+V hinein wie überall im Portal, Links über *Link verknüpfen*. Technisch sind es **Anlagen des Themas**
+   (`tco.vs_themen_anlagen`, ohne die der Aufgaben): Dateien gehen sofort nach Paperless (Kontext `vorstand.anlage`), das
+   Portal behält nur die Verknüpfung und holt das Original beim Öffnen von dort; Links werden nur verknüpft. Im Dialog
+   *Umlaufbeschluss starten* sind sie vorgemerkt und werden mit dem Start angelegt – so stehen sie schon in der ersten
+   Benachrichtigung bereit. Ablegen dürfen alle, die den Umlauf sehen (Leser der Vorstandssitzungen und die Abstimmenden,
+   auch ohne dieses Recht), **solange der Umlauf läuft**; danach steht fest, worüber abgestimmt wurde – weitere Unterlagen
+   gehören dann ans Thema. Entfernen kann, wer die Anlage abgelegt hat, der Antragsteller und wer Vorstandssitzungen pflegt.
 2. **Benachrichtigen:** Push und E-Mail (Vorlage *vorstand.umlauf.start*) an alle, die abstimmen. Die Abstimmung steht in
    *Meine Aufgaben* und im Arbeitsvorrat („Abstimmen: …“).
 3. **Abstimmen** (nur für sich selbst, Person aus der Anmeldung, am PC oder Handy unter `/tco/umlauf?u=<id>`):
@@ -92,6 +97,7 @@ Die Liste der Abstimmenden wird beim Start festgehalten (`vs_umlauf.berechtigte`
 | Push/Mail, Stimmliste-PDF, Paperless (`vorstand.umlauf`), Job `tco.vorstand.umlauf` (stündlich) | `modules/tco/server/vorstand/umlauf-versand.ts`, `jobs.ts` |
 | Routen `/api/tco/vorstand/umlauf…`, `/vorstand/meine/umlauf`, `/vorstand/sitzungen/:id/umlauf` | `modules/tco/server/vorstand/umlauf-routes.ts` |
 | Oberfläche: Reiter, Dialog, Handy-Seite `/tco/umlauf`, *Meine Aufgaben*, Hinweis in der Sitzung | `modules/tco/web/vorstand/Umlauf.tsx` |
+| Anlagen am Umlauf (Rahmen rechts, Drag & Drop, Links); Routen `/vorstand/umlauf/:id/anlagen`, `/links` | `modules/tco/web/vorstand/UmlaufAnlagen.tsx`, `umlauf-routes.ts` |
 | Tests | `server/test/tco_vorstand_umlauf_regeln.test.ts`, `server/test/tco_vorstand_umlauf.test.ts` |
 
 Änderungsbelege: Objekt `VS_UMLAUF`. Push-Art `tco:VS_UMLAUF` (abbestellbar). Mailvorlagen `vorstand.umlauf.start|erinnerung|ergebnis`.
@@ -99,6 +105,6 @@ Die Liste der Abstimmenden wird beim Start festgehalten (`vs_umlauf.berechtigte`
 ## 5. Bewusst nicht gemacht
 
 - **Wortlaut ändern** während des Umlaufs: nicht möglich. Zurückziehen und neu starten, damit keine Stimme zu einem anderen Text zählt.
-- **Anlagen und Links im Dialog**: Sie gehören ans Thema (siehe Ablauf, Punkt 1) – so liegen Unterlagen, Rückfragen und Stimmen an einer Stelle (Torsten 14.12.2026: „passt so“).
+- **Anlagen nach dem Abschluss ändern**: nicht am Umlauf – die Unterlagen der Abstimmung bleiben, wie sie waren. Nachträge (z. B. die Rechnung) gehören ans Thema.
 - **„Kleinigkeit“ prüfen**: Die App setzt nur die Betragsgrenze. Satzungsthemen, Personalentscheidungen, Beiträge gehören in die Sitzung (Hinweis im Dialog).
 - **WhatsApp-Abstimmung** als Alternative: rechtlich schwächer (kein fester Wortlaut, Stimmen verstreut) und kein automatischer Protokolleintrag.

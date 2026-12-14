@@ -18,6 +18,8 @@ import { zahlLesen } from '@core/zahlen';
 import { dat } from '../util';
 import { FormatText } from './FormatText';
 import { VS } from './typen';
+import { UMLAUF_ANLAGEN_LEER, UmlaufAnlagen, type UmlaufAnlage, type UmlaufAnlagenNeu } from './UmlaufAnlagen';
+import { useKlein } from '@core/geraet';
 import './vorstand.css';
 import './signatur.css';
 
@@ -78,6 +80,8 @@ export function UmlaufStarten({ thema, onClose, onFertig }: {
   const [f, setF] = useState({ titel: thema?.titel ?? '', text: '', begruendung: thema?.beschreibung ?? '', betrag: thema?.betrag == null ? '' : String(thema.betrag).replace('.', ','), frist: '', grundlage: '', folge: false, folge_titel: '', folge_adrnr: '', folge_faellig: '' });
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Anlagen, die mit dem Start abgelegt werden (Dateien nach Paperless, Links verknüpft) */
+  const [anl, setAnl] = useState<UmlaufAnlagenNeu>(UMLAUF_ANLAGEN_LEER);
   useEffect(() => {
     api.get<Vorlage>(`${VS}/umlauf/vorlage`).then((r) => { setV(r); setF((x) => ({ ...x, frist: x.frist || r.frist, grundlage: x.grundlage || r.cfg.grundlage || '' })); }).catch((e) => setFehler((e as Error).message));
   }, []);
@@ -96,6 +100,7 @@ export function UmlaufStarten({ thema, onClose, onFertig }: {
       const r = await api.post<{ id: number; text: string; hinweise: string[] }>(`${VS}/umlauf`, {
         thema_id: thema?.id ?? null, titel: f.titel, text: f.text, begruendung: f.begruendung || null, betrag, frist: f.frist, grundlage: f.grundlage.trim() || null,
         folge_titel: f.folge ? f.folge_titel : null, folge_adrnr: f.folge ? f.folge_adrnr : null, folge_faellig: f.folge ? f.folge_faellig || null : null,
+        dateien: anl.dateien.map(({ name, data }) => ({ name, data })), links: anl.links.map((l) => ({ url: l.url, bezeichnung: l.bezeichnung || null })),
       });
       toast([r.text, ...r.hinweise].join(' '), r.hinweise.length ? 8000 : 4000);
       onFertig(r.id);
@@ -103,7 +108,7 @@ export function UmlaufStarten({ thema, onClose, onFertig }: {
   }
 
   return (
-    <Dialog open headerText={thema ? `Online abstimmen: ${thema.titel}` : 'Umlaufbeschluss starten'} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
+    <Dialog open headerText={thema ? `Online abstimmen: ${thema.titel}` : 'Umlaufbeschluss starten'} onClose={onClose} style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" icon="paper-plane" disabled={!ok || busy} onClick={starten}>Umlauf starten</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
       {fehler && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{fehler}</MessageStrip>}
       {!v ? <BusyIndicator active /> : (<>
@@ -117,6 +122,7 @@ export function UmlaufStarten({ thema, onClose, onFertig }: {
             Nur {anzahl - ohne.length} von {anzahl} Vorstandsmitgliedern haben einen Portalzugang – nötig sind {noetig} Zustimmungen. Bitte in der Sitzung beschließen.
           </MessageStrip>
         )}
+        <div className="portal-vs__umlauf-spalten">
         <FormGrid>
           <FieldBox label="Titel" required wide><Input value={f.titel} maxlength={200} onInput={(e) => setF({ ...f, titel: e.target.value })} style={{ width: '100%' }} /></FieldBox>
           <FieldBox label="Wortlaut des Beschlusses" required wide>
@@ -155,9 +161,11 @@ export function UmlaufStarten({ thema, onClose, onFertig }: {
             <FieldBox label="Bis"><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.folge_faellig} onChange={(e) => setF({ ...f, folge_faellig: e.detail.value })} /></FieldBox>
           </>)}
         </FormGrid>
+        <UmlaufAnlagen neu={anl} setNeu={setAnl} titel={`Umlaufbeschluss${f.titel.trim() ? ` „${f.titel.trim()}“` : ''}`} />
+        </div>
         <Text className="portal-muted" style={{ display: 'block', marginTop: '0.75rem' }}>
           Abstimmen: {v.berechtigte.map((b) => `${b.name}${b.login ? '' : ' (ohne Zugang)'}`).join(', ') || 'niemand – Vorstandsgruppe prüfen'}. Sie bekommen eine E-Mail und eine Nachricht aufs Handy;
-          am letzten Tag erinnert das Portal, wer noch nicht abgestimmt hat.{thema ? '' : ' Für Anlagen und Rückfragen entsteht ein Thema im Parkplatz.'}
+          am letzten Tag erinnert das Portal, wer noch nicht abgestimmt hat.{thema ? ' Anlagen des Themas sehen alle, die abstimmen.' : ' Für Anlagen und Rückfragen entsteht ein Thema im Parkplatz.'}
         </Text>
       </>)}
     </Dialog>
@@ -166,7 +174,7 @@ export function UmlaufStarten({ thema, onClose, onFertig }: {
 
 // ---------------------------------------------------------------- Abstimmen (Detail)
 
-interface DetailDaten { umlauf: Umlauf; berechtigt: boolean; pflege: boolean; lesen: boolean; ich: { adrnr: string; name: string } | null; anlagen: { id: number; dateiname: string; url: string | null }[] }
+interface DetailDaten { umlauf: Umlauf; berechtigt: boolean; pflege: boolean; lesen: boolean; ich: { adrnr: string; name: string } | null; anlagen: UmlaufAnlage[]; anlagen_rw?: boolean }
 
 /** Ansicht eines Umlaufs mit eigener Stimme – im Dialog (Vorstandssitzungen) und als Seite (Handy) */
 export function UmlaufAnsicht({ id, handy, onGeaendert, onThema }: { id: number; handy?: boolean; onGeaendert?: () => void; onThema?: (id: number) => void }) {
@@ -177,6 +185,8 @@ export function UmlaufAnsicht({ id, handy, onGeaendert, onThema }: { id: number;
   const [fehler, setFehler] = useState<string | null>(null);
   const [pdf, setPdf] = useState(false);
   const [zurueck, setZurueck] = useState<string | null>(null);
+  /** schmal (Handy, enger Dialog): Anlagen unter dem Wortlaut statt rechts daneben */
+  const schmal = useKlein(899) || !!handy;
   const laden = useCallback(() => api.get<DetailDaten>(`${VS}/umlauf/${id}`).then(setD).catch((e) => setFehler((e as Error).message)), [id]);
   useEffect(() => { laden(); }, [laden]);
   async function lauf(fn: () => Promise<{ text: string; hinweise?: string[] }>) {
@@ -195,7 +205,9 @@ export function UmlaufAnsicht({ id, handy, onGeaendert, onThema }: { id: number;
     if (s === 'SITZUNG' && !k.trim()) { setFehler('Bitte kurz begründen, warum das Thema in die Sitzung soll (Feld Kommentar).'); return; }
     void lauf(() => api.post(`${VS}/umlauf/${u.id}/stimme`, { stimme: s, kommentar: k.trim() || null, weg: handy ? 'HANDY' : 'PORTAL' }));
   };
+  const anlagen = <UmlaufAnlagen umlaufId={u.id} titel={`Umlaufbeschluss „${u.titel}“`} anlagen={d.anlagen} rw={!!d.anlagen_rw} onGeaendert={laden} />;
   return (
+    <div className={schmal ? undefined : 'portal-vs__umlauf-spalten'}>
     <div className="portal-sig__seite" style={handy ? undefined : { maxWidth: 'none', margin: 0 }}>
       {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
       <div className="portal-vs__umlauf-kopf">
@@ -210,11 +222,9 @@ export function UmlaufAnsicht({ id, handy, onGeaendert, onThema }: { id: number;
         <strong>Wortlaut</strong>
         <FormatText text={u.text} />
         {u.begruendung && <><span className="portal-muted portal-small">Begründung</span><FormatText text={u.begruendung} kompakt /></>}
-        {d.anlagen.length > 0 && (
-          <span className="portal-small">Anlagen: {d.anlagen.map((a, i) => <span key={a.id}>{i ? ', ' : ''}<Link href={a.url ?? `${VS}/themen/${u.thema_id}/anlagen/${a.id}`} target="_blank">{a.dateiname}</Link></span>)}</span>
-        )}
         {u.folge && <span className="portal-small">Nach Annahme: Aufgabe „{u.folge.titel}“ für {u.folge.name ?? '–'}{u.folge.faellig ? ` bis ${dat(u.folge.faellig)}` : ''}</span>}
       </section>
+      {schmal && anlagen}
       {u.ergebnis_text && <MessageStrip design={u.status === 'ANGENOMMEN' ? 'Positive' : u.status === 'ZURUECKGEZOGEN' ? 'Information' : 'Critical'} hideCloseButton>{u.ergebnis_text}</MessageStrip>}
 
       {u.darf_abstimmen && (
@@ -288,6 +298,8 @@ export function UmlaufAnsicht({ id, handy, onGeaendert, onThema }: { id: number;
         </Dialog>
       )}
     </div>
+    {!schmal && anlagen}
+    </div>
   );
 }
 
@@ -351,7 +363,7 @@ export function UmlaufReiter({ onFehler, onThema, onGeaendert }: { onFehler: (t:
       {!d ? <BusyIndicator active /> : !d.umlaeufe.length ? <Empty>Noch keine Umlaufbeschlüsse. Kleinigkeiten zwischen den Sitzungen lassen sich hier oder aus einem Thema im Parkplatz online entscheiden.</Empty>
         : <ResponsiveTable columns={spalten} data={d.umlaeufe} titelSpalten={1} visibleRows={Math.min(Math.max(d.umlaeufe.length, 3), 20)} />}
       {gewaehlt && (
-        <Dialog open headerText="Umlaufbeschluss" onClose={() => waehlen(null)} style={{ width: DIALOG_BREITE.L }}
+        <Dialog open headerText="Umlaufbeschluss" onClose={() => waehlen(null)} style={{ width: DIALOG_BREITE.XL }}
                 footer={<FussLeiste endContent={<Button onClick={() => waehlen(null)}>Schließen</Button>} />}>
           <UmlaufAnsicht id={gewaehlt} onGeaendert={() => { laden(); onGeaendert(); }} onThema={(tid) => { waehlen(null); onThema(tid); }} />
         </Dialog>
