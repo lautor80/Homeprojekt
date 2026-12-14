@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 60
 apps: /tco/schaden
 fuer: Mitglieder
-stand: 2026-12-13
+stand: 2026-12-14
 ---
 Ein Netz ist gerissen, eine Lampe kaputt oder eine Linie lose? Hier meldest du es direkt vom Handy, mit Foto.
 
@@ -14,14 +14,35 @@ Du findest die App im Menü unter **Mein Bereich → Schaden melden**. An vielen
 
 ## So meldest du einen Schaden
 
-1. Wähle unter **Wo?** den Ort, zum Beispiel „Außenplätze · Platz 3“.
-2. Wähle die **Kategorie**.
-3. Wähle die **Auswirkung**: Sicherheitsrisiko, unbespielbar, eingeschränkt oder nur optisch.
-4. Beschreibe kurz, was los ist.
-5. Füge bis zu 3 Fotos an.
-6. Tippe auf **Schaden melden**.
+Der Abschnitt **Neue Meldung** hat diese Felder:
 
-Gibt es am selben Ort schon offene Meldungen, zeigt die App sie vorher an. So vermeidest du doppelte Meldungen.
+| Feld | Inhalt |
+| --- | --- |
+| **Wo?** | Ort auf der Anlage, z. B. „Außenplätze · Platz 3“; über den QR-Code vorbelegt |
+| **Was?** | Kategorie, z. B. Netz, Beleuchtung, Linien; es stehen nur die zum Ort passenden zur Wahl |
+| **Auswirkung** | Sicherheitsrisiko, unbespielbar, eingeschränkt oder nur optisch |
+| **Beschreibung** | Was ist kaputt? Wo genau? |
+| **Fotos (höchstens 3)** | **Foto aufnehmen / wählen**; das X auf dem Bild (**Foto entfernen**) nimmt es wieder heraus |
+
+1. Wähle **Wo?**. Gibt es dort schon offene Meldungen, erscheint **Hier ist schon gemeldet:** mit Nummer, Kategorie, Anfang der Beschreibung und Datum.
+2. Wähle **Was?** und die **Auswirkung**. Bei einem Sicherheitsrisiko erscheint der Hinweis, die Stelle abzusichern und zusätzlich den Vorstand anzurufen.
+3. Beschreibe kurz, was los ist, und füge Fotos an. Bitte keine Personen fotografieren.
+4. Tippe auf **Schaden melden**.
+5. Ist am Ort schon etwas in Bearbeitung, fragt der Dialog **Schon bekannt?**. Ist es derselbe Schaden, brich mit **Abbrechen** ab; sonst **Trotzdem melden**.
+
+Nach dem Melden erscheint oben eine grüne Bestätigung mit der Nummer der Meldung.
+
+## Meine Meldungen
+
+Unter der Eingabe stehen alle deine Meldungen:
+
+| Element | Bedeutung |
+| --- | --- |
+| Nummer · Ort · Kategorie | worum es geht |
+| Auswirkung (farbig) | rot Sicherheitsrisiko, gelb unbespielbar, blau eingeschränkt |
+| Status (hinterlegt) | Neu, Gesichtet, Zugewiesen, In Arbeit, Wartet (Material/Fremdfirma), Erledigt, Abgelehnt oder Duplikat |
+| Beschreibung und Fotos | ein Klick auf ein Foto öffnet es groß; nach der Reparatur kommt oft ein Nachher-Foto dazu |
+| Verlauf | Zeitpunkt, wer, Statuswechsel und Kommentare, die für dich freigegeben sind |
 
 ## Was passiert danach?
 
@@ -32,12 +53,14 @@ Zuständiger: Beheben
 Mitglied: Erledigt per E-Mail
 ```
 
-Die zuständige Person bekommt sofort eine E-Mail, bei einem Sicherheitsrisiko auch der Vorstand. Unter **Meine Meldungen** siehst du den Stand und Kommentare, die für dich freigegeben sind. Gibt der Zuständige deine Meldung an den Vorstand weiter, steht auch das dort.
+Die zuständige Person bekommt sofort eine E-Mail, bei einem Sicherheitsrisiko auch der Vorstand. Unter **Meine Meldungen** siehst du den Stand. Gibt der Zuständige deine Meldung an den Vorstand weiter, steht auch das dort.
 
 ## Gut zu wissen
 
 - Ist ein Platz unbespielbar, kann der Verein ihn in der Platzbuchung sperren.
 - Melde lieber einmal zu viel. Doppelte Meldungen fasst der Verein zusammen.
+- Fotos werden verkleinert und nach der Erledigung später gelöscht.
+- Bearbeitet werden die Meldungen in der Instandhaltung, siehe [Instandhaltung](kapitel:tco-instandhaltung).
 
 ## Wenn etwas nicht klappt
 

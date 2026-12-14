@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 40
 apps: /tco/meine-arbeitsstunden
 fuer: Mitglieder
-stand: 2026-12-13
+stand: 2026-12-14
 ---
 Hier siehst du, wie viele Arbeitsstunden du in diesem Jahr für den Verein leisten sollst und wie viele schon zählen. Stunden, die du geleistet hast, meldest du hier selbst.
 
@@ -40,6 +40,12 @@ Der Vorstand sieht deine Meldung in seinem Arbeitsvorrat und bestätigt sie oder
 | Geleistet (bestätigt) | Diese Stunden zählen bereits, einschließlich bestätigter Stunden aus Projekten. |
 | Gemeldet, noch offen | Gemeldet, aber noch nicht bestätigt. |
 | Fehlstunden | Soll minus geleistet. Steht hier 0, ist dein Soll erfüllt. |
+
+## Meine Stunden und angerechnete Projektstunden
+
+**Meine Stunden** listet deine Meldungen mit **Datum**, **Arbeitseinsatz (Vereinskalender)** bzw. **Tätigkeit**, **Stunden** und **Status** (gemeldet, bestätigt, abgelehnt mit Begründung). Offene Meldungen ziehst du mit dem Papierkorb (**Meldung zurückziehen**) zurück.
+
+**Angerechnete Projektstunden** zeigt bestätigte Stunden aus Projekten mit **Datum**, **Projekt**, **Tätigkeit** und **Stunden**. Sie zählen beim Stand unter „Geleistet (bestätigt)“ mit.
 
 ## Gut zu wissen
 

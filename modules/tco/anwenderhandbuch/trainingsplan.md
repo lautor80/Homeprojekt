@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 90
 apps: /tco/mein-trainingsplan
 fuer: Mitglieder, Eltern, Trainer
-stand: 2026-12-13
+stand: 2026-12-14
 ---
 Hier siehst du den freigegebenen Trainingsplan des Jugendtrainings: wann welche Gruppe trainiert, Sondertermine und trainingsfreie Tage.
 
@@ -12,15 +12,41 @@ Du findest die App im Menü unter **Mein Bereich → Trainingsplan**.
 
 ![Trainingsplan des Jahres mit Ferien, Feiertagen und Sonderterminen](bilder/trainingsplan.png)
 
+## Die Seite auf einen Blick
+
+| Bereich | Inhalt |
+| --- | --- |
+| **Jahr** (Auswahl oben) | anderes Jahr anzeigen; künftige Jahre erst, wenn ihre Ferien veröffentlicht sind |
+| **PDF herunterladen** | Plan als PDF (A4 quer) speichern |
+| **Ansehen und drucken** | Plan als PDF in einem Fenster ansehen und von dort drucken |
+| Legende | Farben des Kalenders, siehe unten |
+| Kalender | je Monat eine Spalte, je Tag eine Zeile mit Wochentag und Datum |
+| **Sondertermine:** | alle Sondertermine des Jahres als Liste, „(kein Training)“ wo das Training ausfällt |
+| Hinweis | ein Hinweis des Jugendwarts unter dem Plan, z. B. „Hallentraining ab 01.10.“ |
+
+## Die Farben im Kalender
+
+| Farbe | Bedeutung |
+| --- | --- |
+| Rot | **Ferien – kein Training** |
+| Gelb | **Feiertag – kein Training** |
+| Blau | **Sondertermin**, z. B. Weihnachtsfeier oder Saisoneröffnung; der Name steht im Tag |
+| Grau | **Sonntag** |
+| Weiß | normaler Trainingstag |
+
+Fährst du mit der Maus über einen Tag, zeigt ein Hinweis den Grund: Name der Ferien oder des Feiertags, Sondertermine und „kein Training“, wenn das Training ausfällt. Ein Sondertermin an einem Ferientag wird zusätzlich im Tag genannt.
+
 ## So nutzt du den Plan
 
 1. Öffne **Trainingsplan**. Es erscheint der Plan des laufenden Jahres.
-2. Im Kalender siehst du die Trainingstage, darunter Sondertermine und Hinweise.
-3. Mit **PDF herunterladen** bekommst du den Plan zum Ausdrucken oder für den Kühlschrank.
+2. Wähle oben bei Bedarf ein anderes **Jahr**.
+3. Lies im Kalender ab, an welchen Tagen Training ist, und unter dem Kalender die Sondertermine.
+4. Mit **PDF herunterladen** bekommst du den Plan zum Ausdrucken oder für den Kühlschrank; **Ansehen und drucken** öffnet ihn direkt.
 
 ## Gut zu wissen
 
 - Hier steht nur der Plan, den der Jugendwart freigegeben hat. Entwürfe siehst du nicht.
+- Ferien und Feiertage lädt das Portal automatisch für das Saarland.
 - Erstellt wird der Plan in der App **Trainingsplan erstellen**, siehe [Jugendtraining und Trainingsplan](kapitel:tco-jugendtraining).
 - Trainer melden ihre Stunden unter **Meine Zeiten**. Trainingsfreie Tage aus dem Plan werden dort berücksichtigt.
 
@@ -29,3 +55,5 @@ Du findest die App im Menü unter **Mein Bereich → Trainingsplan**.
 | Problem | Lösung |
 | --- | --- |
 | Es erscheint kein Plan. | Für dieses Jahr ist noch keiner freigegeben. Frag den Jugendwart. |
+| Die Knöpfe zum PDF fehlen. | Für das Jahr sind noch keine Ferien geladen. Frag den Jugendwart. |
+| Ein Termin fehlt oder ist falsch. | Melde es dem Jugendwart; er pflegt die Sondertermine. |
