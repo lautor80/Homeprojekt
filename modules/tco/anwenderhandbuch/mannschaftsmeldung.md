@@ -8,7 +8,7 @@ stand: 2026-12-14
 ---
 Jedes Jahr fragt der Sportwart ab, wer in der nächsten Saison in welcher Mannschaft spielen möchte. Hier gibst du deine Antwort, auch für deine Kinder.
 
-Du findest die App im Menü unter **Mein Bereich → Mannschaftsmeldung**. Melden kannst du, solange der Sportwart eine Abfrage geöffnet hat; sonst steht dort „Zurzeit gibt es keine offene Mannschaftsmeldung“.
+Du findest die App im Menü unter **Mein Bereich → Mannschaftsmeldung**. Die App ist nur in einem Zeitraum des Jahres im Menü, in der Regel vom 1. November bis 12. Dezember. Ist dann noch keine Abfrage geöffnet, steht dort „Zurzeit gibt es keine offene Mannschaftsmeldung“.
 
 ## Die Seite auf einen Blick
 
@@ -62,4 +62,5 @@ Sportwart: Mannschaften melden
 | --- | --- |
 | „Zurzeit gibt es keine offene Mannschaftsmeldung.“ | Die Abfrage ist noch nicht gestartet. Der Sportwart gibt Bescheid. |
 | Ein Kind fehlt. | Es ist nicht mit dir als Familie verknüpft. Wende dich an den Vorstand. |
+| Die App fehlt im Menü. | Außerhalb des Meldezeitraums ist sie ausgeblendet. |
 | Eine Mannschaft fehlt oder ist falsch. | Melde es dem Sportwart; die Zuordnung hängt an den Altersklassen. |
