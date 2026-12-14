@@ -1,5 +1,5 @@
 /**
- * Vorstandssitzung: Die Seite füllt den Bildschirm und rollt selbst nicht. Die linke Spalte rollt für sich; rechts steht die
+ * Vorstandssitzung: Die Bildlaufleiste der Seite rollt nur die linke Spalte, alles andere bleibt stehen; rechts steht die
  * Kopfzeile „Tagesordnung und Protokoll“ (mit „Aus dem Parkplatz“ und „+ Tagesordnungspunkt“) fest, nur die
  * Tagesordnungspunkte rollen in einem eigenen Rahmen.
  * Hintergrund: Die Karte (portal-section) schneidet mit overflow: hidden ab – ein „sticky“ Kopf darin wirkt nicht; und der
@@ -20,15 +20,15 @@ test('Abschnitt „Tagesordnung und Protokoll“ trägt die Klasse; Höhe des Se
   assert.match(tsx, /setProperty\('--vs-oben'/);
 });
 
-test('die Sitzung füllt den Bildschirm: linke Spalte rollt für sich, rechts rollen nur die Punkte im eigenen Rahmen', () => {
+test('die Bildlaufleiste der Seite rollt nur die linke Spalte: rechts und der Bereich darüber bleiben stehen', () => {
   const css = lies('modules/tco/web/vorstand/vorstand.css');
-  // Höhe beider Spalten: sichtbarer Bereich unter dem Seitentitel abzüglich dessen, was über den Spalten steht
-  assert.match(css, /--vs-hoehe:\s*calc\(100vh - var\(--vs-oben[^;]*var\(--vs-vor/);
-  const links = /\.portal-vs__links\s*\{([^}]*max-height[^}]*)\}/.exec(css);
-  assert.ok(links, 'linke Spalte mit eigener Höhe');
-  assert.match(links![1], /max-height:\s*var\(--vs-hoehe\)/);
-  assert.match(links![1], /overflow-y:\s*auto/);
-  assert.match(css, /\.portal-vs__rechts \{ max-height: var\(--vs-hoehe\); \}/);
+  // rechte Spalte bleibt an ihrem Platz und reicht bis zum unteren Rand
+  const rechts = /\.portal-vs__rechts\s*\{([^}]*sticky[^}]*)\}/.exec(css);
+  assert.ok(rechts, 'rechte Spalte steht fest');
+  assert.match(rechts![1], /top:\s*calc\(var\(--vs-titel[^;]*var\(--vs-vor/);
+  assert.match(rechts![1], /height:\s*calc\(100vh - var\(--vs-oben[^;]*var\(--vs-vor/);
+  // die linke Spalte rollt mit der Seite – keine eigene Höhe, kein eigener Rollbalken
+  assert.doesNotMatch(css, /\.portal-vs__links\s*\{[^}]*overflow-y/);
   const ab = /\.portal-section\.portal-vs__agenda\s*\{([^}]*)\}/.exec(css);
   assert.ok(ab, 'Regel für den Abschnitt');
   assert.match(ab![1], /display:\s*flex/);
@@ -37,5 +37,10 @@ test('die Sitzung füllt den Bildschirm: linke Spalte rollt für sich, rechts ro
   assert.ok(body, 'Regel für den Rahmen der Punkte');
   assert.match(body![1], /overflow-y:\s*auto/);
   assert.match(body![1], /min-height:\s*0/);
-  assert.match(lies('modules/tco/web/vorstand/Sitzung.tsx'), /setProperty\('--vs-vor'/);
+  // Abdeckung und festgehaltene Elemente über den Spalten
+  assert.match(css, /\.portal-vs__deckel\s*\{[^}]*position:\s*sticky/);
+  const tsx = lies('modules/tco/web/vorstand/Sitzung.tsx');
+  assert.match(tsx, /className="portal-vs__deckel"/);
+  assert.match(tsx, /setProperty\('--vs-vor'/);
+  assert.match(tsx, /e\.style\.position = 'sticky'/);
 });
