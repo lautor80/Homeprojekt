@@ -75,25 +75,33 @@ export async function projektDokumente(db: Db, projektId: number): Promise<Proje
 }
 
 
-export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
-  const [kopf] = await db`select stundensatz::float8 as stundensatz, offen_fuer_alle, antrag_paperless_id, antrag_paperless_am::text as am from tco.hh_projekt where id = ${p.id}`;
-  // Vorgänge = Aufgaben mit diesem Projekt (Issue 692); ohne Dauer (z. B. aus einer Sitzung) ein Tag, mit Termin als Meilenstein am Termin
-  const { zeilen, vor: vorRoh } = await vorgaengeLesen(db, p.id);
+/**
+ * Vorgänge eines Projekts samt gerechneten Terminen (Vorwärts-/Rückwärtsrechnung). Vorgänge = Aufgaben mit diesem Projekt
+ * (Issue 692); ohne Dauer (z. B. aus einer Sitzung) ein Tag, mit Termin als Meilenstein am Termin. Auch die
+ * Kapazitätsplanung des Vorstands liest die Termine hier.
+ */
+export async function vorgaengeTerminiert(db: Db, projektId: number, beginnTag: string) {
+  const { zeilen, vor: vorRoh } = await vorgaengeLesen(db, projektId);
   const vg = zeilen.map((x) => ({
     id: x.id, bezeichnung: x.titel, beginn: x.beginn ?? (x.dauer == null && x.faellig ? x.faellig : null), dauer: x.dauer ?? (x.faellig ? 0 : 1),
     fertig: x.fertig, verantwortlich: x.verantwortlich, notiz: x.beschreibung, adrnr: x.adrnr, faellig: x.faellig, status: x.status, thema: x.thema,
     beginn_fix: x.beginn,
   }));
-  const ids = vg.map((v) => v.id);
   const vor = vorRoh.map((x) => ({ vorgang_id: x.schritt_id, vorgaenger_id: x.vorgaenger_id, abstand: x.abstand }));
-  const ar = await db`select id, vorgang_id, adrnr, name, taetigkeit, personen, stunden::float8 as stunden, satz::float8 as satz from tco.hh_projekt_arbeit where projekt_id = ${p.id} order by id`;
-  const ma = await db`select id, vorgang_id, bezeichnung, menge::float8 as menge, einheit, preis::float8 as preis, lieferant, beschafft from tco.hh_projekt_material where projekt_id = ${p.id} order by id`;
-  const stundensatz = Number(kopf?.stundensatz ?? 0);
   const ein: VorgangEin[] = vg.map((v) => ({
     key: String(v.id), bezeichnung: v.bezeichnung, beginn: v.beginn ?? null, dauer: Number(v.dauer),
     vorgaenger: vor.filter((x) => x.vorgang_id === v.id).map((x) => ({ key: String(x.vorgaenger_id), abstand: Number(x.abstand) })),
   }));
-  const plan = terminieren(p.beginn_tag, ein);
+  return { vg, vor, plan: terminieren(beginnTag, ein) };
+}
+
+export async function planungLesen(db: Db, p: Projekt): Promise<Planung> {
+  const [kopf] = await db`select stundensatz::float8 as stundensatz, offen_fuer_alle, antrag_paperless_id, antrag_paperless_am::text as am from tco.hh_projekt where id = ${p.id}`;
+  const { vg, vor, plan } = await vorgaengeTerminiert(db, p.id, p.beginn_tag);
+  const ids = vg.map((v) => v.id);
+  const ar = await db`select id, vorgang_id, adrnr, name, taetigkeit, personen, stunden::float8 as stunden, satz::float8 as satz from tco.hh_projekt_arbeit where projekt_id = ${p.id} order by id`;
+  const ma = await db`select id, vorgang_id, bezeichnung, menge::float8 as menge, einheit, preis::float8 as preis, lieferant, beschafft from tco.hh_projekt_material where projekt_id = ${p.id} order by id`;
+  const stundensatz = Number(kopf?.stundensatz ?? 0);
   const nr = new Map(ids.map((id, i) => [id, i + 1]));
   const vorgaenge: Vorgang[] = vg.map((v, i) => {
     const t = plan.termine.get(String(v.id))!;

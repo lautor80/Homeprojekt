@@ -145,6 +145,8 @@ export interface Schritt {
   nur_checkliste?: boolean; checkliste?: { id: number; titel: string; bezug_id: number | null } | null;
   /** eine Aufgabenliste: Herkunft, Gruppe für „nach Thema“ („Ohne Thema“ für frei angelegte), Ressort des Themas */
   herkunft?: { art: 'SITZUNG' | 'PROJEKT' | 'CHECKLISTE' | 'FREI' | 'THEMA'; text: string }; gruppe?: string; ressort?: string | null;
+  /** geschätzter Aufwand in Stunden (Kapazitätsplanung); leer = Pauschale */
+  aufwand?: number | null;
   /** Plan/Ist im Projekt: Planstunden aus dem Ressourcenplan, bestätigte Stunden */
   stunden?: { plan: number; ist: number } | null;
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;

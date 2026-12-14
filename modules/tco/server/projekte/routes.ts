@@ -15,6 +15,8 @@ import { meinMitglied, meldbareProjekte, zeitEntscheiden, zeitErfassen, zeitLoes
 import { antragAblegen, antragPdf, berichtPdf } from './pdf.js';
 import { projektLesen } from '../haushalt/projekte.js';
 import { P_VS } from '../vorstand/logik.js';
+import { kapazitaetLesen } from '../vorstand/kapazitaet.js';
+import { kapVon, kapZeitraum } from '../vorstand/kapazitaet-routes.js';
 import { themaAnlegen } from '../vorstand/themen.js';
 import { vorlagenLesen, vorlageUebernehmen } from '../vorstand/schritte.js';
 import { checklisteLesen } from '../checklisten/logik.js';
@@ -90,6 +92,18 @@ export async function projekteRoutes(app: FastifyInstance) {
   });
 
   app.get('/projekte/:id', lesen, async (req) => projektSicht(DB, pId.parse(req.params).id));
+
+  /**
+   * Kapazität der im Projekt eingeplanten Personen über die Laufzeit (vorstand/kapazitaet.ts): ihre gesamte Belastung und
+   * der Anteil dieses Projekts. Was außerhalb des Projekts dahintersteckt, sieht im Einzelnen nur, wer die Vorstandssitzungen ansehen darf.
+   */
+  app.get('/projekte/:id/kapazitaet', lesen, async (req) => {
+    const { id } = pId.parse(req.params);
+    const q = kapZeitraum.parse(req.query);
+    const alles = can(req, P_VS.display);
+    const k = await kapazitaetLesen(DB, { heute: heute(), von: kapVon(q.von), monate: q.monate, projektId: id, alles });
+    return { ...k, alles, pflege: can(req, P_VS.edit), mein: alles ? (await meinMitglied(DB, req.user?.id))?.adrnr ?? null : null };
+  });
 
   /** Datei einer Aufgabe bzw. eines Themas, das das Projekt bedient (Issue 692, Stufe 3) – ohne Recht auf die Vorstandssitzungen */
   app.get('/projekte/:id/dokumente/:aid', lesen, async (req, reply) => {

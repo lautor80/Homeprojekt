@@ -30,13 +30,14 @@ import { BREITE, DIALOG_BREITE, useKlein } from '@core/geraet';
 import { MasterDetail } from '@core/components/MasterDetail';
 import { AufgabeDialog, AufgabePanel } from './AufgabeDetail';
 import { SchrittDialog } from './ThemaAufgaben';
+import { KapazitaetSicht } from './Kapazitaet';
 
 /**
  * Vorstandssitzungen: Übersicht der Sitzungen (Protokolle), Themenparkplatz, Beschlussregister und Aufgaben aus allen Sitzungen.
  * Neue Sitzung mit Veranstaltung im Vereinskalender, Einstellungen (Administration → Einstellungen), alte Protokolle aus Markdown importieren.
  * Die Sitzung selbst (Teilnehmer, Tagesordnung, Beschlüsse, Anlagen, Freigabe) steht in Sitzung.tsx (/tco/vorstand/:id).
  */
-type Reiter = 'sitzungen' | 'themen' | 'umlauf' | 'ressorts' | 'beschluesse' | 'aufgaben';
+type Reiter = 'sitzungen' | 'themen' | 'umlauf' | 'ressorts' | 'kapazitaet' | 'beschluesse' | 'aufgaben';
 /** Mitglied des angemeldeten Benutzers (GET /vorstand/aufgaben → ich) */
 interface Ich { adrnr: string; name: string; anzeige: string }
 /** Aufgabe aus einem Protokoll gehört mir: einer der Verantwortlichen („Vorname Nachname“, mehrere mit Komma) bin ich */
@@ -236,6 +237,9 @@ export function Vorstand() {
             </Tab>
             <Tab data-key="ressorts" text="Zuständigkeiten" icon="org-chart" selected={tab === 'ressorts'}>
               {tab === 'ressorts' && <RessortReiter onFehler={setError} />}
+            </Tab>
+            <Tab data-key="kapazitaet" text="Kapazität" icon="capital-projects" selected={tab === 'kapazitaet'}>
+              {tab === 'kapazitaet' && <KapazitaetSicht />}
             </Tab>
             <Tab data-key="beschluesse" text={`Beschlüsse (${beschluesse?.length ?? d.kennzahlen.beschluesse})`} icon="decision" selected={tab === 'beschluesse'}>
               <Section flush plain>

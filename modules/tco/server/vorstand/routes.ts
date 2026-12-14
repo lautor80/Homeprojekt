@@ -40,6 +40,7 @@ import { themenRoutes } from './themen-routes.js';
 import { signaturRoutes } from './signatur-routes.js';
 import { umlaufRoutes } from './umlauf-routes.js';
 import { ressortRoutes } from './ressort-routes.js';
+import { kapazitaetRoutes } from './kapazitaet-routes.js';
 import { umlaufCfgLesen, umlaufCfgSpeichern, umlaufZaehler } from './umlauf.js';
 import { korrespondentVon, protokollAblegen } from './protokoll-ablage.js';
 
@@ -488,6 +489,7 @@ export async function vorstandRoutes(app: FastifyInstance) {
   await signaturRoutes(app);
   await umlaufRoutes(app);
   await ressortRoutes(app);
+  await kapazitaetRoutes(app);
 
   // ---------------------------------------------------------------- Verlauf über mehrere Sitzungen (Kette)
   /** Punkte anderer Sitzungen zum Verketten (gleichnamige zuerst); top = Punkt bzw. thema = Thema, für das gewählt wird */

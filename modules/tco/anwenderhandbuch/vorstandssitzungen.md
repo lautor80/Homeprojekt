@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 10
 apps: /tco/vorstand
 fuer: Vorstand
-stand: 2026-12-13
+stand: 2026-12-14
 ---
 Hier plant und protokolliert der Vorstand seine Sitzungen: Tagesordnung, Anwesenheit, Protokoll, Beschlüsse und Aufgaben. Zwischen den Sitzungen beschließt er online im Umlauf. Auch die Zuständigkeiten der Ressorts stehen hier.
 
@@ -20,6 +20,7 @@ Du findest die App im Menü unter **Vorstand → Vorstandssitzungen**.
 | Themenparkplatz | Themen, die noch auf eine Sitzung warten. |
 | Umlaufbeschlüsse | Online-Abstimmungen zwischen den Sitzungen. |
 | Zuständigkeiten | Ressorts mit zuständiger Person, Vertretung und Betragsgrenze. |
+| Kapazität | Belastung jedes Vorstandsmitglieds je Monat gegen die Zeit, die es hat. |
 
 ## Eine Sitzung von Anfang bis Ende
 
@@ -48,6 +49,7 @@ Es gibt nur eine Art von Aufgabe, egal wo du sie anlegst: in der Sitzung am Tage
 - Im Reiter **Aufgaben** schaltest du zwischen **Meine** und **Alle** um. Gruppieren, filtern und sortieren kannst du über die Spaltenköpfe, zum Beispiel nach Herkunft, Ressort oder Fälligkeit. Die Ansicht merkt sich das Portal.
 - Unter **Nur im Protokoll** stehen Aufgaben aus älteren oder importierten Protokollen. Mit dem Aufgaben-Symbol oder **Alle offenen als Aufgaben übernehmen** werden sie vollwertige Aufgaben. Das Protokoll selbst ändert sich dabei nicht.
 - Aufgaben mit Verantwortlich „Präsentation“ sind Anweisungen für eine Folie. Sie bleiben reine Protokollzeilen.
+- Im Feld **Aufwand** schätzt du, wie viele Stunden die Aufgabe braucht. Die Zahl fließt in die Kapazität ein. Lässt du das Feld leer, zählt die Aufgabe mit einer Pauschale.
 
 ## Umlaufbeschluss
 
@@ -60,6 +62,20 @@ Im Reiter **Zuständigkeiten** pflegt der Vorstand je Ressort die zuständige Pe
 Bist du für ein Ressort zuständig oder vertrittst du es, öffnet der Reiter mit **Mein Ressort**: offene Themen, offene Aufgaben, Projekte und Checklisten deines Ressorts auf einen Blick. Ein Klick auf eine Zeile führt dich dorthin. Über **Alle Ressorts** siehst du die Liste, mit **Ansehen** den Überblick eines anderen Ressorts.
 
 Trägst du am Thema einen Betrag ein, zeigt das Portal, wer darüber entscheidet. Gehört das Thema zu einem Projekt, nimmt das Portal ohne eigenen Betrag die geplanten Kosten des Projekts. Du musst die Zahl also nicht abtippen. Ein eigener Betrag am Thema geht vor.
+
+## Kapazität
+
+Der Reiter **Kapazität** zeigt, wer im Vorstand wie stark belastet ist. Je Person und Monat steht dort **Belastung / Angebot** in Stunden, farbig hinterlegt: grün ist im Rahmen, gelb ist knapp (über 80 %), rot ist überlastet (über 100 %), grau heißt, es ist noch kein Angebot hinterlegt.
+
+1. Tippe auf **Mein Angebot** und trage ein, wie viele Stunden du im Monat üblicherweise für den Verein hast. Einzelne Monate kannst du abweichend setzen, zum Beispiel 0 im Urlaub.
+2. Die Belastung rechnet das Portal selbst: aus deinen offenen Aufgaben und aus dem Ressourcenplan der Projekte. Sie ändert sich sofort, wenn eine Aufgabe dazukommt, erledigt wird oder ein Projekt umgeplant wird.
+3. Tippe auf eine Zelle. Darunter steht, welche Aufgaben und Vorgänge in diesem Monat dahinterstecken, und ein Klick führt zur Aufgabe oder zum Projekt.
+
+- Woher die Stunden kommen: bei Vorgängen im Projekt aus dem Reiter **Ressourcen**, sonst aus dem **Aufwand** der Aufgabe, sonst aus der **Pauschale**. Die Pauschale stellt ein, wer die Vorstandssitzungen pflegt.
+- Die Stunden einer Aufgabe verteilt das Portal gleichmäßig bis zum Termin. Überfällige Aufgaben und Aufgaben ohne Termin liegen ganz im laufenden Monat.
+- Bestätigte Projektstunden zählen als geleistet und mindern, was noch offen ist.
+- Beantragte Projekte stehen als **vorgemerkt** dabei und zählen erst nach der Genehmigung zur Auslastung.
+- Das Portal sperrt nichts. Es zeigt nur, wo es eng wird.
 
 ## Gut zu wissen
 

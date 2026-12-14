@@ -98,6 +98,8 @@ Tests: `server/test/tco_vorstand_anwesenheit_code.test.ts` (Code, Adresse, Vergl
 
 **Umlaufbeschluss:** Kleinigkeiten zwischen den Sitzungen online beschließen (Reiter *Umlaufbeschlüsse*, im Thema *Online abstimmen*), Ergebnis kommt als TOP ins nächste Protokoll – siehe [vorstand-umlaufbeschluss.md](vorstand-umlaufbeschluss.md).
 
+**Kapazität:** Belastung je Vorstandsmitglied und Monat aus Aufgaben und Projekten gegen das hinterlegte Angebot (Reiter *Kapazität*, auch im Projekt) – siehe [vorstand-kapazitaet.md](vorstand-kapazitaet.md).
+
 **Zuständigkeiten:** Ressorts mit zuständigem Vorstandsmitglied, Vertretung und Betragsgrenze (Reiter *Zuständigkeiten*); am Thema Ressort und Betrag mit Hinweis, wer entscheidet, und Vorschlag des Verantwortlichen für neue Aufgaben – siehe [vorstand-ressorts.md](vorstand-ressorts.md).
 
 **Drei Bereiche nebeneinander (13.12.2026):** Thema-Dialog und Aufgaben-Ansicht zeigen am breiten Bildschirm drei Spalten – Inhalt · Aufgaben bzw. Details und Schritte · **Anlagen (Dateien und Links)**. Thema: ab 1400 px Bildschirmbreite, darunter stehen die Anlagen direkt über der Beschreibung. Aufgabe: ab 62 rem Breite der Ansicht (Dialog, breite Detailspalte neben der Liste), darunter stehen Dateien oben in der Seitenspalte, schmal einspaltig. Anlagen sind so ohne Scrollen sichtbar. Der Tagesordnungspunkt in der Sitzung zeigt ab 72 rem Breite Protokoll · Aufgaben des Themas · Anlagen nebeneinander (leere Bereiche entfallen). Die Checklisten-App folgt demselben Aufbau, sobald dort Anlagen eingebaut sind.
