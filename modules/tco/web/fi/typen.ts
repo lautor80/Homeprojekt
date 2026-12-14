@@ -18,6 +18,7 @@ export interface Zeile {
   gkonto: string | null; gkontoName: string; kontoName: string; belnr: string; rgnr_txt: string | null; split: string | null;
   anhaenge: number; notizen: number; letzteNotiz: string | null; storniert: string | null; stornoZu: string | null;
   sammel: number; /** Rechnung zuordenbar: Zeile auf 8003/8009 oder mit 8003/8009 als Gegenkonto */ rechnungMoeglich: boolean;
+  /** alle Rechnungen der Buchung (über alle Zeilen) */ rechnungen: string[]; /** noch eine Erlöszeile ohne Rechnung */ rechnungFrei: boolean;
   /** Anzahl Gegenkontierungen der Buchung; > 1 = Aufteilung auf mehrere Gegenkonten */
   gegen: number;
   projekt?: BelegProjekt | null;
