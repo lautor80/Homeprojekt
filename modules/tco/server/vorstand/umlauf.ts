@@ -10,7 +10,7 @@ import type { Ich } from './signatur.js';
 import { themaAnlegen, themaStand } from './themen.js';
 import {
   auswerten, betragFehler, fristFehler, fristVorbei, letzteStimmen, ohneZugangFehler, protokollZeile, gvUmlaufBlock, gvUmlaufEinsetzen, gvUmlaufZeitraum, UMLAUF_GV_TOP, UMLAUF_STATUS_TEXT, UMLAUF_STIMME_TEXT, UMLAUF_TOP,
-  umlaufHash, umlaufPfad, zaehlen, type Auswertung, type Berechtigter, type UmlaufRegel, type UmlaufStatus, type UmlaufStimme, type UmlaufStimmZeile, type Zaehlung,
+  UMLAUF_REGEL, UMLAUF_REGEL_KURZ, umlaufHash, umlaufPfad, zaehlen, type Auswertung, type Berechtigter, type UmlaufRegel, type UmlaufStatus, type UmlaufStimme, type UmlaufStimmZeile, type Zaehlung,
 } from './umlauf-regeln.js';
 
 /**
@@ -41,22 +41,19 @@ export async function umlaufCfgLesen(db: Db): Promise<UmlaufCfg> {
   const [c] = await db`select c.umlauf_regel, c.umlauf_grundlage, c.umlauf_betrag_max, c.umlauf_frist_tage, c.umlauf_gruppe_id, c.ressort_betrag_max, g.name
                          from tco.vs_cfg c left join tco.kal_gruppen g on g.id = c.umlauf_gruppe_id where c.id = 1`;
   return {
-    regel: (c?.umlauf_regel as UmlaufRegel) ?? 'EINSTIMMIG', grundlage: (c?.umlauf_grundlage as string) ?? null,
+    regel: (c?.umlauf_regel as UmlaufRegel) ?? UMLAUF_REGEL, grundlage: (c?.umlauf_grundlage as string) ?? null,
     betrag_max: c?.umlauf_betrag_max == null ? null : Number(c.umlauf_betrag_max), frist_tage: Number(c?.umlauf_frist_tage ?? 7),
     gruppe_id: c?.umlauf_gruppe_id == null ? null : Number(c.umlauf_gruppe_id), gruppe: (c?.name as string) ?? null,
     ressort_betrag_max: c?.ressort_betrag_max == null ? null : Number(c.ressort_betrag_max),
   };
 }
 
-export async function umlaufCfgSpeichern(tx: Db, c: Omit<UmlaufCfg, 'gruppe' | 'ressort_betrag_max'> & { ressort_betrag_max?: number | null }) {
-  if (c.regel === 'MEHRHEIT' && !leer(c.grundlage)) {
-    throw new BusinessError('Mehrheit im Umlauf geht nur, wenn die Satzung oder eine Geschäftsordnung des Vorstands es erlaubt – bitte die Stelle angeben (z. B. „§ 12 Abs. 4 Satzung“).');
-  }
+export async function umlaufCfgSpeichern(tx: Db, c: Omit<UmlaufCfg, 'gruppe' | 'ressort_betrag_max' | 'regel'> & { ressort_betrag_max?: number | null }) {
   if (c.gruppe_id != null) {
     const [g] = await tx`select 1 from tco.kal_gruppen where id = ${c.gruppe_id}`;
     if (!g) throw new BusinessError('Die Mitgliedergruppe gibt es nicht (mehr).');
   }
-  await tx`update tco.vs_cfg set umlauf_regel = ${c.regel}, umlauf_grundlage = ${leer(c.grundlage)}, umlauf_betrag_max = ${c.betrag_max},
+  await tx`update tco.vs_cfg set umlauf_regel = ${UMLAUF_REGEL}, umlauf_grundlage = ${leer(c.grundlage)}, umlauf_betrag_max = ${c.betrag_max},
                                  umlauf_frist_tage = ${c.frist_tage}, umlauf_gruppe_id = ${c.gruppe_id} where id = 1`;
   // Ressortgrenze: nie über der Umlaufgrenze (darüber entscheidet die Sitzung); undefined = unverändert
   if (c.ressort_betrag_max !== undefined) {
@@ -173,17 +170,16 @@ export async function umlaufZaehler(db: Db, adrnr: string | null): Promise<{ off
 
 export interface UmlaufEingabe {
   thema_id?: number | null; titel: string; text: string; begruendung?: string | null; betrag?: number | null; frist: string;
-  /** je Umlauf (Issue 689): einstimmig oder Mehrheit – leer = Vorgabe aus den Einstellungen. Mehrheit braucht eine Grundlage */
-  regel?: UmlaufRegel | null; grundlage?: string | null;
+  /** Grundlage in Satzung/Geschäftsordnung (freie Angabe, leer = aus den Einstellungen). Die Regel ist immer die Zweidrittelmehrheit */
+  grundlage?: string | null;
   folge_titel?: string | null; folge_adrnr?: string | null; folge_faellig?: string | null;
 }
 
 /** Umlauf starten; ohne Thema entsteht eines im Parkplatz. Ergebnis: Id und Hinweise (z. B. Mitglieder ohne Portalzugang) */
 export async function umlaufAnlegen(tx: Db, e: UmlaufEingabe, wer: Wer & { alle: boolean }, heute: string): Promise<{ id: number; thema_id: number; hinweise: string[] }> {
   const vorgabe = await umlaufCfgLesen(tx);
-  // Regel je Umlauf: Mehrheit nur mit Grundlage (Satzung/Geschäftsordnung) – sonst gilt § 32 Abs. 3 BGB: alle müssen zustimmen
-  const regel: UmlaufRegel = e.regel ?? vorgabe.regel;
-  const cfg = { ...vorgabe, regel, grundlage: regel === 'MEHRHEIT' ? leer(e.grundlage) ?? vorgabe.grundlage : null };
+  // Regel jedes neuen Umlaufs: Zweidrittelmehrheit
+  const cfg = { ...vorgabe, regel: UMLAUF_REGEL, grundlage: leer(e.grundlage) ?? vorgabe.grundlage };
   const titel = leer(e.titel), text = leer(e.text);
   if (!titel) throw new BusinessError('Bitte den Umlaufbeschluss benennen.');
   if (!text) throw new BusinessError('Bitte den Wortlaut des Beschlusses angeben – über genau diesen Text wird abgestimmt.');
@@ -191,13 +187,10 @@ export async function umlaufAnlegen(tx: Db, e: UmlaufEingabe, wer: Wer & { alle:
   if (ff) throw new BusinessError(ff);
   const bf = betragFehler(e.betrag ?? null, cfg.betrag_max);
   if (bf) throw new BusinessError(bf);
-  if (cfg.regel === 'MEHRHEIT' && !cfg.grundlage) {
-    throw new BusinessError('„Mehrheit reicht“ geht nur mit einer Grundlage (Satzung bzw. Geschäftsordnung) – ohne sie müssen nach § 32 Abs. 3 BGB alle zustimmen.');
-  }
   const alle = await berechtigteLesen(tx, cfg);
   if (!alle.length) throw new BusinessError('Es gibt keine Vorstandsmitglieder für den Umlauf – bitte die Gruppe in den Einstellungen prüfen.');
   const ohne = alle.filter((b) => !b.login).map((b) => b.name);
-  const oz = ohneZugangFehler(cfg.regel, ohne);
+  const oz = ohneZugangFehler(cfg.regel, ohne, alle.length);
   if (oz) throw new BusinessError(oz);
   const hinweise = ohne.length ? [`Ohne Portalzugang (können nicht online abstimmen): ${ohne.join(', ')}.`] : [];
   if (e.folge_titel && !e.folge_adrnr) throw new BusinessError('Bitte für die Folgeaufgabe angeben, wer sie übernimmt.');
@@ -224,7 +217,7 @@ export async function umlaufAnlegen(tx: Db, e: UmlaufEingabe, wer: Wer & { alle:
             ${e.folge_titel ? e.folge_faellig || null : null}, ${wer.name}, ${wer.name})
     returning id`;
   const id = Number(r.id);
-  await systemEintrag(tx, themaId, `Umlaufbeschluss gestartet: „${titel}“ – abstimmen bis ${dat(e.frist)} (${cfg.regel === 'EINSTIMMIG' ? 'einstimmig' : 'Mehrheit'}, ${berechtigte.length} Vorstandsmitglieder)`, wer);
+  await systemEintrag(tx, themaId, `Umlaufbeschluss gestartet: „${titel}“ – abstimmen bis ${dat(e.frist)} (${UMLAUF_REGEL_KURZ[cfg.regel]}, ${berechtigte.length} Vorstandsmitglieder)`, wer);
   return { id, thema_id: themaId, hinweise };
 }
 

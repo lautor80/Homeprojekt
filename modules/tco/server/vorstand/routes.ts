@@ -127,9 +127,10 @@ export async function vorstandRoutes(app: FastifyInstance) {
       // Generalversammlung: Jahr der letzten Wahl, Wahlturnus, Einladungsfrist, Checkliste
       wahl_letzte: z.coerce.number().int().min(1900).max(2999).optional(), wahl_turnus: z.coerce.number().int().min(1).max(10).optional(),
       gv_frist_tage: z.coerce.number().int().min(0).max(120).optional(), gv_checkliste_id: nr.nullable().optional(),
-      // Umlaufbeschluss: Regel, Grundlage (Pflicht bei Mehrheit), Betragsgrenze (leer = keine), Standardfrist, eigene Gruppe
+      // Umlaufbeschluss: Grundlage (freie Angabe), Betragsgrenze (leer = keine), Standardfrist, eigene Gruppe. Die Regel ist immer die
+      // Zweidrittelmehrheit – ein mitgeschicktes „regel“ wird angenommen und nicht ausgewertet
       umlauf: z.object({
-        regel: z.enum(['EINSTIMMIG', 'MEHRHEIT']), grundlage: z.string().max(300).nullish(),
+        regel: z.string().max(20).optional(), grundlage: z.string().max(300).nullish(),
         betrag_max: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(10_000_000).nullable()),
         // Zuständigkeiten (Issue 687): bis zu diesem Betrag entscheidet ein Ressort allein (leer = wie die Umlaufgrenze, fehlt = unverändert)
         ressort_betrag_max: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(10_000_000).nullish()),

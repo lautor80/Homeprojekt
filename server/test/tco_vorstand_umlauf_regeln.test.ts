@@ -1,11 +1,11 @@
 /**
- * Regeln des Umlaufbeschlusses (ohne Datenbank): einstimmig nach § 32 Abs. 3 BGB, Mehrheit nur mit Grundlage,
+ * Regeln des Umlaufbeschlusses (ohne Datenbank): Zweidrittelmehrheit für neue Umläufe, einstimmig und Mehrheit an früheren,
  * „In Sitzung besprechen“ beendet sofort, Frist und Betragsgrenze, Zeile im Protokoll.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auswerten, betragFehler, fristFehler, fristVorbei, letzteStimmen, gvUmlaufBlock, gvUmlaufEinsetzen, gvUmlaufZeitraum, ohneZugangFehler, protokollZeile, zaehlen, type UmlaufStimme, type UmlaufStimmZeile,
+  auswerten, betragFehler, fristFehler, fristVorbei, letzteStimmen, gvUmlaufBlock, gvUmlaufEinsetzen, gvUmlaufZeitraum, ohneZugangFehler, protokollZeile, zaehlen, zweiDrittel, type UmlaufStimme, type UmlaufStimmZeile,
 } from '../../modules/tco/server/vorstand/umlauf-regeln.js';
 
 const B = [{ adrnr: 'A', name: 'Anna', rolle: null }, { adrnr: 'B', name: 'Ben', rolle: null }, { adrnr: 'C', name: 'Cora', rolle: null }];
@@ -45,6 +45,26 @@ test('Mehrheit: mehr Zustimmung als Ablehnung, mindestens die Hälfte stimmt ab;
   assert.equal(auswerten('MEHRHEIT', zaehlen(B, [st('A', 'ZUSTIMMUNG'), st('B', 'ABLEHNUNG')]), true).status, 'NICHT_ZUSTANDE');
   assert.equal(auswerten('MEHRHEIT', zaehlen(B, [st('A', 'ZUSTIMMUNG'), st('X', 'ZUSTIMMUNG')]), true).status, 'NICHT_ZUSTANDE', 'nur 1 von 3 – zu wenige');
   assert.equal(zaehlen(B, [st('X', 'ZUSTIMMUNG')]).abgegeben, 0);
+});
+
+test('Zweidrittelmehrheit: angenommen, sobald zwei Drittel der Berechtigten zugestimmt haben – auch vor Fristende', () => {
+  const sieben = 'ABCDEFG'.split('').map((a) => ({ adrnr: a, name: a, rolle: null }));
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 9].map(zweiDrittel), [1, 2, 2, 3, 4, 4, 5, 6]);
+  const ja = (wer: string) => wer.split('').map((a) => st(a, 'ZUSTIMMUNG'));
+  assert.equal(auswerten('ZWEIDRITTEL', zaehlen(sieben, ja('ABCD')), false).status, 'OFFEN');
+  const an = auswerten('ZWEIDRITTEL', zaehlen(sieben, ja('ABCDE')), false);
+  assert.equal(an.status, 'ANGENOMMEN');
+  assert.match(an.text, /5 von 7 Zustimmungen, nötig 5/);
+  // Frist vorbei mit 4 von 7, oder alle haben abgestimmt und es reicht nicht
+  const frist = auswerten('ZWEIDRITTEL', zaehlen(sieben, ja('ABCD')), true);
+  assert.equal(frist.status, 'NICHT_ZUSTANDE');
+  assert.match(frist.text, /4 von 7 Zustimmungen, nötig 5 \(keine Stimme von E, F, G\)/);
+  assert.equal(auswerten('ZWEIDRITTEL', zaehlen(B, [st('A', 'ZUSTIMMUNG'), st('B', 'ENTHALTUNG'), st('C', 'ABLEHNUNG')]), false).status, 'NICHT_ZUSTANDE');
+  assert.equal(auswerten('ZWEIDRITTEL', zaehlen(B, [st('A', 'ZUSTIMMUNG'), st('B', 'ZUSTIMMUNG')]), false).status, 'ANGENOMMEN', '2 von 3');
+  assert.equal(auswerten('ZWEIDRITTEL', zaehlen(B, [st('A', 'ZUSTIMMUNG'), st('B', 'SITZUNG')]), false).status, 'SITZUNG');
+  // ohne Portalzugang: nur dann ein Hindernis, wenn nicht einmal zwei Drittel abstimmen können
+  assert.equal(ohneZugangFehler('ZWEIDRITTEL', ['G'], 7), null);
+  assert.match(ohneZugangFehler('ZWEIDRITTEL', ['E', 'F', 'G'], 7)!, /Nur 4 von 7/);
 });
 
 test('letzte Stimme je Person', () => {

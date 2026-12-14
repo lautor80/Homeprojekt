@@ -89,7 +89,7 @@ const unterlage = (art: '' | '1' | '2' | '3' | '4' | '5', name: string, wann: st
 /** Platzhalter der E-Mails zu Aufgaben aus dem Themenparkplatz (Zuweisung, Erinnerung) */
 const UMLAUF_PLATZHALTER: Record<string, string> = {
   Vorname: 'Vorname des Vorstandsmitglieds', Titel: 'Titel des Umlaufs', Beschluss: 'Wortlaut des Beschlusses', Begruendung: 'Begründung',
-  Betrag: 'Betrag (oder „–“)', Frist: 'letzter Tag der Abstimmung (TT.MM.JJJJ)', Regel: 'einstimmig bzw. Mehrheit', Antragsteller: 'wer den Umlauf gestartet hat',
+  Betrag: 'Betrag (oder „–“)', Frist: 'letzter Tag der Abstimmung (TT.MM.JJJJ)', Regel: 'Zweidrittelmehrheit', Antragsteller: 'wer den Umlauf gestartet hat',
   Link: 'Absprung zur Abstimmung im Portal', Ergebnis: 'Ergebnis (nur Ergebnis-Mail)', Nummer: 'Beschlussnummer, wenn angenommen', Stimmen: 'Stimmen mit Namen (nur Ergebnis-Mail)',
 };
 const AUFGABE_PLATZHALTER: Record<string, string> = {

@@ -4,10 +4,12 @@ import { beschlussHash } from './signatur-regeln.js';
 /**
  * Umlaufbeschluss (Online-Freigabe zwischen den Sitzungen) – Regeln ohne Datenbank (auch für Tests und die Oberfläche).
  *
- * Rechtlicher Rahmen: Ohne Sitzung ist ein Vorstandsbeschluss nur gültig, wenn alle Vorstandsmitglieder in Textform zustimmen
- * (§ 28 i. V. m. § 32 Abs. 3 BGB). Die Satzung oder eine Geschäftsordnung kann anderes regeln (§ 40 BGB) – dann „Mehrheit“
- * mit Angabe der Grundlage. Die Regel wird beim Start in den Umlauf übernommen; spätere Änderungen der Einstellung wirken nicht.
+ * Regel des Vereins: Im Umlauf reicht immer die Zweidrittelmehrheit (ZWEIDRITTEL) – nicht jedes Vorstandsmitglied hat einen
+ * Portalzugang, ein einstimmiger Umlauf käme sonst nie zustande. Neue Umläufe starten nur noch mit dieser Regel; EINSTIMMIG und
+ * MEHRHEIT gibt es nur noch an früher abgeschlossenen Umläufen. Die Grundlage (Satzung/Geschäftsordnung) ist eine freie Angabe.
  *
+ *  - ZWEIDRITTEL: angenommen, sobald zwei Drittel der Berechtigten (aufgerundet) zugestimmt haben – auch vor Fristende.
+ *    Haben alle abgestimmt oder ist die Frist vorbei, ohne dass die Zahl erreicht ist = nicht zustande gekommen.
  *  - EINSTIMMIG: angenommen, sobald alle Berechtigten zugestimmt haben. Ablehnung, Enthaltung oder fehlende Stimme bei
  *    Fristende = nicht zustande gekommen. Haben alle abgestimmt, steht das Ergebnis sofort fest.
  *  - MEHRHEIT: Ergebnis, wenn alle abgestimmt haben oder die Frist vorbei ist: angenommen bei mehr Zustimmung als Ablehnung,
@@ -15,7 +17,11 @@ import { beschlussHash } from './signatur-regeln.js';
  *  - „In Sitzung besprechen“ (SITZUNG) von irgendeinem Berechtigten beendet den Umlauf sofort: Das Thema geht in die Sitzung.
  */
 export type UmlaufStimme = 'ZUSTIMMUNG' | 'ABLEHNUNG' | 'ENTHALTUNG' | 'SITZUNG';
-export type UmlaufRegel = 'EINSTIMMIG' | 'MEHRHEIT';
+export type UmlaufRegel = 'EINSTIMMIG' | 'MEHRHEIT' | 'ZWEIDRITTEL';
+/** Regel für jeden neuen Umlauf */
+export const UMLAUF_REGEL: UmlaufRegel = 'ZWEIDRITTEL';
+/** nötige Zustimmungen bei Zweidrittelmehrheit: zwei Drittel der Berechtigten, aufgerundet */
+export const zweiDrittel = (berechtigt: number) => Math.ceil((berechtigt * 2) / 3);
 export type UmlaufStatus = 'OFFEN' | 'ANGENOMMEN' | 'NICHT_ZUSTANDE' | 'SITZUNG' | 'ZURUECKGEZOGEN';
 
 export const UMLAUF_STIMMEN: UmlaufStimme[] = ['ZUSTIMMUNG', 'ABLEHNUNG', 'ENTHALTUNG', 'SITZUNG'];
@@ -28,7 +34,10 @@ export const UMLAUF_STATUS_TEXT: Record<UmlaufStatus, string> = {
 export const UMLAUF_REGEL_TEXT: Record<UmlaufRegel, string> = {
   EINSTIMMIG: 'einstimmig – alle Vorstandsmitglieder müssen zustimmen (§ 32 Abs. 3 BGB)',
   MEHRHEIT: 'Mehrheit – mehr Zustimmung als Ablehnung, mindestens die Hälfte stimmt ab',
+  ZWEIDRITTEL: 'Zweidrittelmehrheit – angenommen, sobald zwei Drittel der Vorstandsmitglieder zugestimmt haben',
 };
+/** Kurzform für Protokoll, Verlauf und Stimmliste */
+export const UMLAUF_REGEL_KURZ: Record<UmlaufRegel, string> = { EINSTIMMIG: 'einstimmig erforderlich', MEHRHEIT: 'Mehrheit', ZWEIDRITTEL: 'Zweidrittelmehrheit' };
 /** Titel des Tagesordnungspunkts im nächsten Protokoll */
 export const UMLAUF_TOP = 'Umlaufbeschlüsse seit der letzten Sitzung';
 /** Frist: mindestens 2, höchstens 60 Tage */
@@ -65,6 +74,16 @@ export interface Auswertung { status: UmlaufStatus; text: string }
 export function auswerten(regel: UmlaufRegel, z: Zaehlung, fristVorbei: boolean): Auswertung {
   if (z.sitzung) return { status: 'SITZUNG', text: `${z.sitzung === 1 ? 'Ein Vorstandsmitglied möchte' : `${z.sitzung} Vorstandsmitglieder möchten`} das Thema in der Sitzung besprechen.` };
   const alle = z.abgegeben >= z.berechtigt;
+  if (regel === 'ZWEIDRITTEL') {
+    const noetig = zweiDrittel(z.berechtigt);
+    if (z.berechtigt > 0 && z.zustimmung >= noetig) return { status: 'ANGENOMMEN', text: `Mit Zweidrittelmehrheit angenommen (${z.zustimmung} von ${z.berechtigt} Zustimmungen, nötig ${noetig}).` };
+    if (!alle && !fristVorbei) return { status: 'OFFEN', text: '' };
+    const rest = [
+      z.ablehnung && `${z.ablehnung} Ablehnung${z.ablehnung === 1 ? '' : 'en'}`, z.enthaltung && `${z.enthaltung} Enthaltung${z.enthaltung === 1 ? '' : 'en'}`,
+      z.fehlen.length && `keine Stimme von ${z.fehlen.join(', ')}`,
+    ].filter(Boolean).join(', ');
+    return { status: 'NICHT_ZUSTANDE', text: `Nicht zustande gekommen – ${z.zustimmung} von ${z.berechtigt} Zustimmungen, nötig ${noetig}${rest ? ` (${rest})` : ''}.` };
+  }
   if (regel === 'EINSTIMMIG') {
     if (z.berechtigt > 0 && z.zustimmung === z.berechtigt) return { status: 'ANGENOMMEN', text: `Einstimmig angenommen (${z.zustimmung} von ${z.berechtigt} Zustimmungen).` };
     if (!alle && !fristVorbei) return { status: 'OFFEN', text: '' };
@@ -99,10 +118,18 @@ export function betragFehler(betrag: number | null, max: number | null): string 
   return null;
 }
 
-/** Wer nicht online abstimmen kann (kein Portalzugang): bei „einstimmig“ wäre der Umlauf aussichtslos */
-export function ohneZugangFehler(regel: UmlaufRegel, ohne: string[]): string | null {
+/**
+ * Wer nicht online abstimmen kann (kein Portalzugang): bei „einstimmig“ wäre der Umlauf aussichtslos – bei Zweidrittelmehrheit
+ * nur, wenn nicht einmal zwei Drittel der Berechtigten (`berechtigt`) einen Zugang haben
+ */
+export function ohneZugangFehler(regel: UmlaufRegel, ohne: string[], berechtigt = 0): string | null {
   if (!ohne.length) return null;
   const wer = ohne.join(', ');
+  if (regel === 'ZWEIDRITTEL') {
+    return berechtigt - ohne.length < zweiDrittel(berechtigt)
+      ? `Nur ${berechtigt - ohne.length} von ${berechtigt} Vorstandsmitgliedern haben einen Portalzugang – nötig sind ${zweiDrittel(berechtigt)} Zustimmungen. Ohne Zugang: ${wer}. Bitte in der Sitzung beschließen.`
+      : null;
+  }
   return regel === 'EINSTIMMIG'
     ? `${wer} ${ohne.length === 1 ? 'hat' : 'haben'} keinen Portalzugang und ${ohne.length === 1 ? 'kann' : 'können'} nicht online abstimmen – ein einstimmiger Umlauf käme nie zustande. Bitte zuerst den Zugang einrichten oder in der Sitzung beschließen.`
     : null;
@@ -114,7 +141,7 @@ export function protokollZeile(u: {
   stimmen: { name: string; stimme: UmlaufStimme; am: string }[]; paperless_id: number | null;
 }): string {
   const kopf = u.nr ? `**${u.nr} „${u.titel}“**` : `**„${u.titel}“**`;
-  const zeitraum = `im Umlauf vom ${dat(u.start)} bis ${dat(u.ende)} (${u.regel === 'EINSTIMMIG' ? 'einstimmig erforderlich' : 'Mehrheit'})`;
+  const zeitraum = `im Umlauf vom ${dat(u.start)} bis ${dat(u.ende)} (${UMLAUF_REGEL_KURZ[u.regel]})`;
   const namen = (st: UmlaufStimme) => u.stimmen.filter((s) => s.stimme === st).map((s) => s.name);
   const teile = UMLAUF_STIMMEN.map((st) => (namen(st).length ? `${UMLAUF_STIMME_TEXT[st]}: ${namen(st).join(', ')}` : '')).filter(Boolean);
   return [

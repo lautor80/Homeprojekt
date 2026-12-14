@@ -83,7 +83,7 @@ export async function umlaufRoutes(app: FastifyInstance) {
       thema_id: nr.nullish(), titel: z.string().trim().min(1, 'Bitte den Umlaufbeschluss benennen.').max(200),
       text: z.string().trim().min(1, 'Bitte den Wortlaut angeben.').max(20_000), begruendung: z.string().max(20_000).nullish(),
       betrag: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(10_000_000).nullish()), frist: datum,
-      regel: z.enum(['EINSTIMMIG', 'MEHRHEIT']).nullish(), grundlage: z.string().trim().max(500).nullish(),
+      regel: z.string().max(20).nullish(), grundlage: z.string().trim().max(500).nullish(),
       folge_titel: z.string().max(200).nullish(), folge_adrnr: z.string().max(20).nullish(), folge_faellig: datum.nullish().or(z.literal('').transform(() => null)),
     }).parse(req.body);
     const p = person(req);
