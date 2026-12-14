@@ -790,6 +790,34 @@ test('Kontrolle Winterhallenrunde: alle eingesetzten Spieler je Spieltag mit Rec
   assert.equal(r.body.spieler.find((s: any) => s.name === 'Gast Spieler').mitglied, false);
   assert.ok(!r.body.spieler.some((s: any) => s.name === 'Gegner X'), 'Gegner erscheinen nie');
 
+  // Spieltage ohne Spielbericht (vor dem nuLiga-Import abgerechnet, Torsten 14.12.2026): Positionen „Winterhallenrunde <Datum>“ auf
+  // Konto 8003 (Produkt 093) bilden eigene Spieltage; Jugend, Daten mit Spielbericht und Positionen außerhalb der Runde nicht
+  await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, adrnr, status, angelegt_am, betrag, bezahlt) values
+    ('2026_902', 2026, 902, 'ANTON EINS', '0000000721', '4', '2026-11-10', 47.5, '2026-11-17'),
+    ('2026_903', 2026, 903, 'EVA DAME', null, '3', '2026-11-15', 23.75, null),
+    ('2026_904', 2026, 904, 'GAST SPIELER', null, '1', '2026-11-24', 23.75, null)`;
+  await sql`insert into tco.rgpos (rgnr_txt, rgpos, datum, dauer, prod_key, preis, description, erloeskonto) values
+    ('2026_902', 1, '2026-11-10', '1', '093', 23.75, 'Winterhallenrunde HE40 7.11.2026', '8003'),
+    ('2026_902', 2, '2026-11-10', '1', '093', 23.75, 'für Dieter Vier – Winterhallenrunde HE40 7.11.2026', '8003'),
+    ('2026_902', 3, '2026-11-10', '1', '093', 10, 'Winterhallenrunde U15 8.11.2026', '8003'),
+    ('2026_903', 1, '2026-11-15', '1', '093', 23.75, 'Winterhallenrunde 14.11.2026', '8003'),
+    ('2026_904', 1, '2026-11-24', '1', '093', 23.75, 'Winterhallenrunde Sa. 17.10.2026', '8003')`;
+  r = await call('GET', `${H}/winterkontrolle`);
+  const tage2 = r.body.spieltage.map((t: any) => [t.datum, t.mannschaft, !!t.ausRechnung, t.einsaetze.length]);
+  assert.deepEqual(tage2.filter((t: any) => t[2]), [['2026-10-17', 'Herren 40', true, 1], ['2026-11-07', 'Herren 40', true, 2]],
+    'Spieltage nur aus Rechnungen: 17.10. (Mannschaft aus den Einsätzen des Spielers) und 7.11. (HE40 aus dem Text); 14.11. hat einen Spielbericht, Jugend (U15) zählt nicht');
+  const am = (datum: string, name: string) => r.body.spieltage.find((t: any) => t.datum === datum).einsaetze.find((e: any) => e.name === name);
+  assert.deepEqual(['stand', 'rgnr', 'betrag', 'quelle', 'einzel', 'doppel'].map((k) => am('2026-11-07', 'Anton Eins')[k]), ['ABGERECHNET', '2026_902', 23.75, 'RECHNUNG', 0, 0]);
+  assert.deepEqual(['hauptzahler', 'an'].map((k) => am('2026-11-07', 'Dieter Vier')[k]), [true, 'Anton Eins']);
+  assert.equal(am('2026-11-07', 'Anton Eins').key, r.body.spieltage.find((t: any) => t.datum === '2026-11-21').einsaetze.find((e: any) => e.name === 'Anton Eins').key,
+    'dieselbe Person, derselbe Schlüssel – in Teil 1 eine Zeile');
+  assert.equal(r.body.spieler.filter((s: any) => s.name === 'Anton Eins').length, 1);
+  assert.ok(r.body.spieltage.every((t: any) => t.datum !== '2026-11-08'), 'Jugend nie');
+  await sql`delete from tco.rgpos where rgnr_txt in ('2026_902', '2026_903', '2026_904')`;
+  await sql`delete from tco.rgkopf where rgnr_txt in ('2026_902', '2026_903', '2026_904')`;
+  r = await call('GET', `${H}/winterkontrolle`);
+  assert.ok(!r.body.spieltage.some((t: any) => t.ausRechnung));
+
   // gelöschte Position: Einsatz wieder offen, mit Hinweis
   await sql`delete from tco.rgpos where rgnr_txt = ${rg} and description like 'für Dieter Vier%'`;
   r = await call('GET', `${H}/winterkontrolle`);

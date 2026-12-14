@@ -17,9 +17,9 @@ import { druckSeite, esc } from './winterKontrolleDruck';
 type Stand = 'ABGERECHNET' | 'OFFEN' | 'AUSGELASSEN' | 'UNKLAR';
 interface Einsatz {
   key: string; name: string; einzel: number; doppel: number; stand: Stand; betrag: number | null; rgnr: string | null; rgStatus: string | null;
-  bezahlt: string | null; an: string | null; hauptzahler: boolean; kunde: string | null; grund: string | null; quelle: 'LINK' | 'TEXT' | 'KONTO' | null;
+  bezahlt: string | null; an: string | null; hauptzahler: boolean; kunde: string | null; grund: string | null; quelle: 'LINK' | 'TEXT' | 'KONTO' | 'RECHNUNG' | null;
 }
-interface Spieltag { id: number; datum: string; liga: string; mannschaft: string; heim: string; gast: string; verrechnet: boolean; einsaetze: Einsatz[] }
+interface Spieltag { id: number; datum: string; liga: string; mannschaft: string; heim: string; gast: string; verrechnet: boolean; ausRechnung?: boolean; einsaetze: Einsatz[] }
 interface Spieler {
   key: string; name: string; mitglied: boolean; mannschaften: string[]; einzel: number; doppel: number; spieltage: number;
   abgerechnet: number; offen: number; ausgelassen: number; unklar: number; betrag: number; bezahlt: number;
@@ -114,10 +114,11 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
     const z2 = sicht.spieltage.map((t) => {
       const st = spieltagStand(t);
       return `<tr class="grp"><td colspan="8">${dat(t.datum)} · ${esc(t.mannschaft)} · ${esc(t.heim)} – ${esc(t.gast)} · ${esc(st.text)}${st.summe ? ` ${eur(st.summe)}` : ''}</td></tr>`
-        + t.einsaetze.map((e) => `<tr><td>${esc(e.name)}</td><td>${sicht.mitglied.get(e.key) ? 'ja' : 'nein'}</td><td>${einsatzText(e, true)}</td><td class="r">${e.betrag !== null ? eur(e.betrag) : ''}</td><td>${esc(e.rgnr ?? '')}</td><td>${esc(anText(e))}</td><td>${e.stand === 'OFFEN' ? '<b>offen</b>' : e.stand === 'UNKLAR' ? '<b>keine Rechnung gefunden</b>' : esc(standText(e))}${e.grund && e.stand !== 'UNKLAR' ? ` – ${esc(e.grund)}` : ''}${e.quelle === 'TEXT' ? ' *' : e.quelle === 'KONTO' ? ' **' : ''}</td><td>${dat(e.bezahlt)}</td></tr>`).join('');
+        + t.einsaetze.map((e) => `<tr><td>${esc(e.name)}</td><td>${sicht.mitglied.get(e.key) ? 'ja' : 'nein'}</td><td>${einsatzText(e, true)}</td><td class="r">${e.betrag !== null ? eur(e.betrag) : ''}</td><td>${esc(e.rgnr ?? '')}</td><td>${esc(anText(e))}</td><td>${e.stand === 'OFFEN' ? '<b>offen</b>' : e.stand === 'UNKLAR' ? '<b>keine Rechnung gefunden</b>' : esc(standText(e))}${e.grund && e.stand !== 'UNKLAR' ? ` – ${esc(e.grund)}` : ''}${e.quelle === 'TEXT' ? ' *' : e.quelle === 'KONTO' ? ' **' : e.quelle === 'RECHNUNG' ? ' ***' : ''}</td><td>${dat(e.bezahlt)}</td></tr>`).join('');
     }).join('');
     const html = druckSeite({ titel, stand: dat(new Date().toLocaleDateString('sv-SE')), filterText, z1, z2, summe: s, textHinweis: sicht.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'TEXT')),
       kontoHinweis: sicht.spieltage.some((t) => t.einsaetze.some((e) => e.quelle === 'KONTO')),
+      rechnungHinweis: sicht.spieltage.some((t) => t.ausRechnung),
       ohneBericht: sicht.ohneBericht.map((o) => `${dat(o.datum)} · ${o.mannschaft} · ${o.heim} – ${o.gast} (${o.auswaerts ? 'auswärts' : 'Heimspiel'})`) });
     const w = window.open('', '_blank');
     if (!w) { setError('Das Druckfenster wurde vom Browser blockiert – bitte Pop-ups für das Portal erlauben.'); return; }
@@ -134,7 +135,7 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
       [], ['Je Spieltag'],
       ['Datum', 'Mannschaft', 'Begegnung', 'Spieler', 'Mitglied', 'Einzel', 'Doppel', 'Betrag', 'Rechnung', 'Rechnung an', 'Status', 'Grund', 'bezahlt am', 'zugeordnet über'],
       ...sicht.spieltage.flatMap((t) => t.einsaetze.map((e) => [dat(t.datum), t.mannschaft, `${t.heim} – ${t.gast}`, e.name, sicht.mitglied.get(e.key) ? 'ja' : 'nein', e.einzel, e.doppel,
-        e.betrag !== null ? eur(e.betrag) : '', e.rgnr ?? '', anText(e), standText(e), e.grund ?? '', dat(e.bezahlt), e.quelle === 'LINK' ? 'gespeichert' : e.quelle === 'TEXT' ? 'Positionstext' : e.quelle === 'KONTO' ? 'Konto 8009' : ''])),
+        e.betrag !== null ? eur(e.betrag) : '', e.rgnr ?? '', anText(e), standText(e), e.grund ?? '', dat(e.bezahlt), e.quelle === 'LINK' ? 'gespeichert' : e.quelle === 'TEXT' ? 'Positionstext' : e.quelle === 'KONTO' ? 'Konto 8009' : e.quelle === 'RECHNUNG' ? 'Rechnungsposition (ohne Spielbericht)' : ''])),
     ];
     csvHerunterladen(titel, z);
   }
@@ -221,20 +222,23 @@ export function WinterKontrolleDialog({ open, onClose, onAbrechnen }: { open: bo
                       <td colSpan={4}>{dat(t.datum)} · {t.mannschaft} · {t.heim} – {t.gast}</td>
                       <td colSpan={3}>
                         <span className={`portal-wk__st portal-wk__st--${st.k}`}>{st.text}</span>{st.summe ? ` ${eur(st.summe)}` : ''}
-                        {' · '}<a className="portal-wk__link" onClick={() => { onClose(); navigate(`/tco/spielberichte/${t.id}`); }}>Spielbericht</a>
+                        {t.ausRechnung
+                          ? <span className="portal-muted portal-small" title="Für diesen Tag gibt es keinen Spieltag unter Spielberichte – die Einsätze stammen aus den Rechnungspositionen „Winterhallenrunde <Datum>“, Einzel/Doppel sind nicht bekannt"> · ohne Spielbericht</span>
+                          : <>{' · '}<a className="portal-wk__link" onClick={() => { onClose(); navigate(`/tco/spielberichte/${t.id}`); }}>Spielbericht</a></>}
                         {!t.verrechnet && onAbrechnen && <>{' · '}<a className="portal-wk__link" onClick={onAbrechnen}>jetzt abrechnen</a></>}
                       </td>
                     </tr>,
                     ...t.einsaetze.map((e) => (
                       <tr key={`${t.id}|${e.key}`}>
                         <td>{e.name}{!sicht.mitglied.get(e.key) && <span className="portal-wk__gast">kein Mitglied</span>}</td>
-                        <td>{einsatzText(e)}</td>
+                        <td>{einsatzText(e) || '–'}</td>
                         <td className="r">{e.betrag !== null ? eur(e.betrag) : ''}</td>
                         <td>{e.rgnr && <a className="portal-wk__link" onClick={() => rechnung(e)}>{e.rgnr}</a>}</td>
                         <td>{anText(e)}</td>
                         <td><span className={`portal-wk__st portal-wk__st--${standKlasse(e)}`}>{standText(e)}</span>
                           {e.grund && <span className="portal-muted portal-small"> {e.grund}</span>}
                           {e.quelle === 'TEXT' && <span className="portal-muted portal-small" title="Abrechnung vor dieser Auswertung: über den Positionstext des Spielberichts zugeordnet"> (über Text zugeordnet)</span>}
+                          {e.quelle === 'RECHNUNG' && <span className="portal-muted portal-small" title="Spieltag ohne Spielbericht: aus der Rechnungsposition „Winterhallenrunde <Datum>“ (Konto egal)"> (aus Rechnungsposition)</span>}
                           {e.quelle === 'KONTO' && <span className="portal-muted portal-small" title="Rechnungsposition der Person auf dem Erlöskonto 8009 im Zeitraum der Runde – der Spieltag selbst ist nicht gespeichert"> (über Konto 8009 zugeordnet)</span>}</td>
                         <td>{dat(e.bezahlt)}</td>
                       </tr>

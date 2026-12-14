@@ -5,7 +5,7 @@
 Die Kontrolle zeigt **alle eingesetzten Spieler** der eigenen Mannschaften in der Winterhallenrunde (1.10. bis 30.4.) – auch gemeldete
 Spieler, die **kein Mitglied** sind (gekennzeichnet). Spieler des Gegners und Jugendmannschaften erscheinen nie (dieselbe Logik wie
 *Rechnungen ohne Hallenbuchung → Aus Spielbericht*, siehe [rechnung-ohne-hallenbuchung-aus-spielbericht.md](rechnung-ohne-hallenbuchung-aus-spielbericht.md)).
-Gezählt werden nur Spieltage mit Spielbericht.
+Gezählt werden Spieltage mit Spielbericht und – ohne Bericht – Spieltage, die nur über Rechnungspositionen „Winterhallenrunde <Datum>“ bekannt sind.
 
 ## Aufbau (Torsten 13.12.2026: „erst je Spieler, dann je Spieltag“)
 
@@ -46,6 +46,16 @@ PDF speicherbar. **Excel** lädt beide Teile als CSV (Semikolon, für Excel).
   der Name aus „für <Name> – …“. Jede Position zählt nur für **einen** Einsatz. Reihenfolge: zuerst Positionen, deren Text das Datum des
   Spieltags nennt (z. B. „28.11.“), dann die älteste freie Position ab dem Spieltag, sonst die älteste freie überhaupt. Im Bericht
   „über Konto 8009 zugeordnet“, im Ausdruck mit **, in Excel Spalte „zugeordnet über“.
+- **Spieltage ohne Spielbericht, nur aus Rechnungen** (Torsten 14.12.2026: „07.11., 17.10. und 14.11. sind abgerechnet“): Spieltage, die
+  vor dem Import aus nuLiga abgerechnet wurden, stehen nicht unter Spielberichte – ihre Positionen lauten „Winterhallenrunde <Datum>“
+  (z. B. „Winterhallenrunde HE40 7.11.2026“, „Winterhallenrunde Sa. 24.10.2026“) und liegen meist auf **8003** (Produkt 093). Nach den
+  Stufen oben fasst die Kontrolle jede noch freie Position der Saison mit „Winterhallenrunde“ und einem Datum im Text – **egal auf welchem
+  Konto** – zu einem Spieltag dieses Datums zusammen (Person = Rechnungsempfänger bzw. „für <Name> – …“). Mannschaft: aus dem Text
+  („HE40“ → Herren 40, „Damen“, …), sonst die häufigste Mannschaft der Spieler in Spieltagen mit Bericht, sonst ein Termin ohne Bericht
+  am selben Tag, sonst „unbekannt“. Nicht berücksichtigt: Jugend im Text (z. B. „U15“), Tage mit Spielbericht (dort gelten die Stufen
+  oben) und Daten außerhalb 1.10. bis 30.4. Im Bericht „ohne Spielbericht“ statt Absprung und „(aus Rechnungsposition)“, im Ausdruck
+  mit ***, in Excel „Rechnungsposition (ohne Spielbericht)“. Einzel und Doppel sind dabei nicht bekannt (–). Positionen ohne Datum im
+  Text ordnet die Stufe *Konto 8009* nicht mehr einem anderen Spieltag zu, wenn ihr Text ein anderes Datum nennt.
 - **keine Rechnung gefunden:** Spieltag ist verrechnet, für den Spieler gibt es aber weder eine gespeicherte Abrechnung noch eine passende
   Position. Das heißt **nicht** „bezahlt“ und nicht „bewusst ausgelassen“. *Ausgelassen* steht nur noch, wenn im Dialog ausdrücklich
   *Auslassen* gewählt wurde (mit Grund).

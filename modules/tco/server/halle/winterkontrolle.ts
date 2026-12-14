@@ -15,7 +15,11 @@ import { eigenerVerein, gegnerSpieler, spielberichtText } from './sammel.js';
  *     lautet oder der Spieltag nicht über „Aus Spielbericht“ abgerechnet wurde (`quelle: 'KONTO'`). Person = Rechnungsempfänger
  *     (Name bzw. Adressnummer) oder „für <Name>“ auf der Rechnung eines Hauptzahlers. Je Spieltag: erst die Position, deren Text
  *     das Datum des Spieltags nennt, sonst die älteste noch freie ab dem Spieltag, sonst die älteste freie überhaupt.
- *  4. Nichts gefunden: Spieltag verrechnet → „keine Rechnung gefunden“ (UNKLAR; mit Verknüpfung abgerechnet → ausgelassen,
+ *  4. Spieltage, die nur über Rechnungen bekannt sind (kein Spieltag unter Spielberichte, z. B. vor dem Import aus nuLiga): jede noch freie
+ *     Position der Saison mit „Winterhallenrunde“ und einem Datum im Text – egal auf welchem Konto (früher 8003 mit Produkt 093) – wird
+ *     zu einem Spieltag dieses Datums zusammengefasst (`ausRechnung`, `quelle: 'RECHNUNG'`). Einzel/Doppel sind dann nicht bekannt.
+ *     Jugend (Text) zählt nie, Daten mit Spielbericht bleiben bei ihrem Spieltag.
+ *  5. Nichts gefunden: Spieltag verrechnet → „keine Rechnung gefunden“ (UNKLAR; mit Verknüpfung abgerechnet → ausgelassen,
  *     die Zeile wurde im Dialog entfernt), sonst offen.
  */
 export type KontrollStand = 'ABGERECHNET' | 'OFFEN' | 'AUSGELASSEN' | 'UNKLAR';
@@ -30,11 +34,14 @@ export interface KontrollEinsatz {
   /** Kunde der Rechnung, wie in der Hallenabrechnung (Absprung /tco/halle?kunde=…&rgnr=…) */
   kunde: string | null;
   grund: string | null;
-  /** LINK = beim Buchen gespeichert, TEXT = über den Positionstext, KONTO = über das Erlöskonto der Winterhallenrunde und den Namen zugeordnet */
-  quelle: 'LINK' | 'TEXT' | 'KONTO' | null;
+  /** LINK = beim Buchen gespeichert, TEXT = über den Positionstext, KONTO = über das Erlöskonto der Winterhallenrunde und den Namen zugeordnet,
+   *  RECHNUNG = Spieltag ohne Spielbericht, nur aus der Rechnungsposition („Winterhallenrunde <Datum>“) bekannt */
+  quelle: 'LINK' | 'TEXT' | 'KONTO' | 'RECHNUNG' | null;
 }
 export interface KontrollSpieltag {
   id: number; datum: string; liga: string; mannschaft: string; heim: string; gast: string; verrechnet: boolean;
+  /** nur aus Rechnungspositionen bekannt (kein Spielbericht) – id ist dann negativ (−JJJJMMTT), kein Absprung zum Spielbericht */
+  ausRechnung?: boolean;
   einsaetze: KontrollEinsatz[];
 }
 export interface KontrollSpieler {
@@ -54,6 +61,24 @@ export interface Winterkontrolle {
 /** Name als sortierte Wortmenge – „Eins, Anton“ und „ANTON EINS“ sind dieselbe Person */
 export const nameSchluessel = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' ');
+
+/** Datum im Positionstext („7.11.2026“, „Sa. 24.10.2026“, „14.11.2026 16:30“) als JJJJ-MM-TT */
+export function datumAusText(text: string): string | null {
+  const m = /(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)/.exec(text);
+  if (!m) return null;
+  const [t, mo, j] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (t < 1 || t > 31 || mo < 1 || mo > 12) return null;
+  return `${j}-${String(mo).padStart(2, '0')}-${String(t).padStart(2, '0')}`;
+}
+
+/** Mannschaft aus dem Positionstext („HE40“, „HE 30“, „DA“, „Damen 30“, „Herren“) – sonst null */
+export function mannschaftAusText(text: string): string | null {
+  const k = /\b(HE|HR|H|DA|D|Herren|Damen)\s?(\d{2})?\b/i.exec(text.replace(/Winterhallenrunde/gi, ''));
+  if (!k) return null;
+  const art = /^(d|da|damen)$/i.test(k[1]) ? 'Damen' : 'Herren';
+  if (!k[2] && /^(h|d)$/i.test(k[1])) return null; // einzelnes „H“/„D“ ohne Altersklasse ist zu unsicher
+  return k[2] ? `${art} ${k[2]}` : art;
+}
 
 const KEINE_RECHNUNG = 'Spieltag ist abgerechnet, aber für diesen Spieler wurde keine Rechnung gefunden';
 const runden = (n: number) => Math.round(n * 100) / 100;
@@ -76,7 +101,11 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
   const ohneBericht = winter.filter((r) => r.saison === saison && !r.bericht && r.gespielt).map(ohne);
   const rows = winter.filter((r) => r.saison === saison && r.bericht);
   const leer: Winterkontrolle = { saison, saisons, spieltage: [], spieler: [], ohneBericht, summe: { spieler: 0, einsaetze: 0, abgerechnet: 0, offen: 0, ausgelassen: 0, unklar: 0, betrag: 0, bezahlt: 0 } };
-  if (!rows.length) return leer;
+  if (!saison) return leer;
+  // Beginn der Runde (1.10.): aus dem Namen der Saison („Winter 2026/27“), sonst aus dem ersten Spieltag
+  const ersterTag = (rows[0] ?? winter.find((r) => r.saison === saison))?.datum as string | undefined;
+  const startJahr = Number(/(\d{4})/.exec(saison)?.[1] ?? 0)
+    || (ersterTag ? Number(ersterTag.slice(0, 4)) - (Number(ersterTag.slice(5, 7)) >= 10 ? 0 : 1) : new Date().getFullYear());
 
   const ids = rows.map((r) => r.id as number);
   // 1. gespeicherte Verknüpfungen samt Rechnung; eine gelöschte Position (p.rgpos fehlt) gilt nicht mehr als abgerechnet
@@ -99,8 +128,6 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
      where p.description like '%Spielbericht %'`;
 
   // 3. Positionen auf dem Erlöskonto der Winterhallenrunde im Zeitraum der Runde (1.10. bis 30.9. des Folgejahres – auch späte Rechnungen)
-  const erstes = rows[0].datum as string;
-  const startJahr = Number(erstes.slice(0, 4)) - (Number(erstes.slice(5, 7)) >= 10 ? 0 : 1);
   const konto = await db`
     select p.rgnr_txt, p.rgpos, p.description, coalesce(p.datum, k.angelegt_am)::text as datum,
            (p.preis * case when p.dauer ~ '^[0-9]+([.,][0-9]+)?$' then replace(p.dauer, ',', '.')::numeric else 1 end)::float8 as betrag,
@@ -180,7 +207,10 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
         const ns = nameSchluessel(z.name);
         const adrnr = (z.key.startsWith('id:') ? adrId.get(z.key.slice(3)) : undefined) ?? adrName.get(ns);
         const frei = konto.filter((x) => !benutzt.has(`${x.rgnr_txt}|${x.rgpos}`) && gehoert(x, ns, adrnr));
-        const x = mitDatum ? frei.find((y) => String(y.description ?? '').includes(tag)) : frei.find((y) => String(y.datum) >= t.datum) ?? frei[0];
+        // ohne Datum im Text nur Positionen, die keinen anderen Spieltag nennen (die gehören zu ihrem eigenen Tag, notfalls Stufe 4)
+        const passend = mitDatum ? frei : frei.filter((y) => { const d = datumAusText(String(y.description ?? '')); return !d || d === t.datum; });
+        const x = mitDatum ? frei.find((y) => String(y.description ?? '').includes(tag) || datumAusText(String(y.description ?? '')) === t.datum)
+          : passend.find((y) => String(y.datum) >= t.datum) ?? passend[0];
         if (!x) return z;
         benutzt.add(`${x.rgnr_txt}|${x.rgpos}`);
         return { ...z, stand: 'ABGERECHNET' as const, betrag: x.betrag as number, rgnr: x.rgnr_txt as string, rgStatus: x.status as string, bezahlt: (x.bezahlt ?? null) as string | null,
@@ -188,6 +218,57 @@ export async function winterKontrolle(db: Db, saisonWahl?: string): Promise<Wint
       });
     }
   }
+
+  // 4. Stufe: Spieltage ohne Spielbericht, nur über Rechnungspositionen „Winterhallenrunde <Datum>“ bekannt (Konto egal)
+  const ausRechnungen = await db`
+    select p.rgnr_txt, p.rgpos, p.description, coalesce(p.datum, k.angelegt_am)::text as datum,
+           (p.preis * case when p.dauer ~ '^[0-9]+([.,][0-9]+)?$' then replace(p.dauer, ',', '.')::numeric else 1 end)::float8 as betrag,
+           k.status, k.bezahlt::text as bezahlt, k.kunde, k.adrnr
+      from tco.rgpos p join tco.rgkopf k on k.rgnr_txt = p.rgnr_txt
+     where p.preis > 0 and p.description ilike '%winterhallenrunde%'
+       and coalesce(p.datum, k.angelegt_am) between ${`${startJahr}-10-01`}::date and ${`${startJahr + 1}-09-30`}::date
+     order by p.rgnr_txt, p.rgpos`;
+  /** Spieler-Schlüssel und Mannschaften aus den Spieltagen mit Bericht – dieselbe Person bekommt denselben Schlüssel */
+  const bekannt = new Map<string, { key: string; mannschaften: string[] }>();
+  for (const t of spieltage) for (const z of t.einsaetze) {
+    const b = bekannt.get(nameSchluessel(z.name)) ?? { key: z.key, mannschaften: [] };
+    b.mannschaften.push(t.mannschaft);
+    bekannt.set(nameSchluessel(z.name), b);
+  }
+  const mitBericht = new Set(spieltage.map((t) => t.datum));
+  const neu = new Map<string, { datum: string; texte: string[]; einsaetze: KontrollEinsatz[] }>();
+  for (const x of ausRechnungen) {
+    if (benutzt.has(`${x.rgnr_txt}|${x.rgpos}`)) continue;
+    const text = String(x.description ?? '');
+    const datum = datumAusText(text);
+    if (!datum || !istWinterhallenrunde(datum) || istJugend(text) || mitBericht.has(datum)) continue;
+    if (datum < `${startJahr}-10-01` || datum > `${startJahr + 1}-04-30`) continue;
+    benutzt.add(`${x.rgnr_txt}|${x.rgpos}`);
+    const fuer = /^für (.+?) – /.exec(text);
+    const name = fuer ? fuer[1].trim() : titel(x.kunde as string | null);
+    const ns = nameSchluessel(name);
+    const key = bekannt.get(ns)?.key ?? (adrName.get(ns) ? `adr:${adrName.get(ns)}` : `n:${ns}`);
+    const g = neu.get(datum) ?? { datum, texte: [], einsaetze: [] };
+    g.texte.push(text);
+    g.einsaetze.push({ key, name, einzel: 0, doppel: 0, stand: 'ABGERECHNET', betrag: x.betrag as number, rgnr: x.rgnr_txt as string, rgStatus: x.status as string,
+      bezahlt: (x.bezahlt ?? null) as string | null, an: titel(x.kunde as string | null), hauptzahler: !!fuer, kunde: (x.kunde ?? null) as string | null,
+      grund: null, quelle: 'RECHNUNG' });
+    neu.set(datum, g);
+  }
+  for (const g of neu.values()) {
+    // Mannschaft: aus dem Text (z. B. „HE40“), sonst die häufigste Mannschaft der Spieler in Spieltagen mit Bericht, sonst ein passender Termin ohne Bericht
+    const ausText = [...new Set(g.texte.map(mannschaftAusText).filter((m): m is string => !!m))];
+    const zaehl = new Map<string, number>();
+    for (const e of g.einsaetze) for (const m of new Set(bekannt.get(nameSchluessel(e.name))?.mannschaften ?? [])) zaehl.set(m, (zaehl.get(m) ?? 0) + 1);
+    const max = Math.max(0, ...zaehl.values());
+    const ausSpielern = [...zaehl].filter(([, n]) => n === max && n > 0).map(([m]) => m).sort();
+    const termin = ohneBericht.filter((o) => o.datum === g.datum);
+    const t1 = termin.length === 1 ? termin[0] : undefined;
+    const mannschaft = ausText.length ? ausText.join(' / ') : t1?.mannschaft ?? (ausSpielern.length ? ausSpielern.join(' / ') : 'unbekannt');
+    spieltage.push({ id: -Number(g.datum.replace(/-/g, '')), datum: g.datum, liga: '', mannschaft, heim: t1?.heim ?? 'ohne Spielbericht', gast: t1?.gast ?? 'aus Rechnungen',
+      verrechnet: true, ausRechnung: true, einsaetze: g.einsaetze });
+  }
+  spieltage.sort((a, b) => a.datum.localeCompare(b.datum)); // stabil: innerhalb eines Tages bleibt die Reihenfolge (Uhrzeit)
 
   for (const t of spieltage) {
     const mannschaft = t.mannschaft;
