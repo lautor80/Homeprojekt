@@ -8,6 +8,7 @@ import { dateityp } from '../../../../server/src/lib/dateityp.js';
 import { mailVerfuegbar } from '../../../../server/src/lib/mail.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { heute } from '../format.js';
+import { betragOpt } from '../haushalt/routes.js';
 import { mailSenden } from '../kommunikation.js';
 import { mailtextFuellen } from '../mailtexte.js';
 import { DB, vereinLesen, type Db } from '../verein.js';
@@ -44,6 +45,8 @@ const schrittSchema = z.object({
   benachrichtigen: z.boolean().default(true),
   /** Projekt (Issue 692): fehlt = vom Thema erben bzw. unverändert, null = ohne */
   projekt_id: nr.nullish(),
+  /** geschätzter Aufwand in Stunden (Kapazitätsplanung): fehlt = unverändert, leer = keine Schätzung; auch „1,5“ */
+  aufwand_std: betragOpt.refine((v) => v == null || (v >= 0 && v <= 999), 'Der Aufwand liegt zwischen 0 und 999 Stunden.'),
 });
 const anmerkungSchema = z.object({
   text: z.string().max(10_000), sichtbarkeit: z.enum(['INTERN', 'GETEILT']).default('INTERN'), schritt_id: nr.nullish(),

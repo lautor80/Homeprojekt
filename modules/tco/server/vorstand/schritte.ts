@@ -54,6 +54,8 @@ export interface Schritt {
   checkliste: { id: number; titel: string; bezug_id: number | null } | null;
   /** Plan/Ist im Projekt (Issue 692, Stufe 3): Planstunden aus dem Ressourcenplan, bestätigte Stunden – nur mit Projekt */
   stunden: { plan: number; ist: number } | null;
+  /** geschätzter Aufwand in Stunden für die Kapazitätsplanung (leer = Pauschale; mit Ressourcenplan zählt der Plan) */
+  aufwand: number | null;
   /** nur für die Pflege: persönlicher Link, gültig bis, WhatsApp-Link mit Text, E-Mail-Adresse vorhanden */
   link?: string | null; link_bis?: string | null; whatsapp?: string | null; email?: boolean;
   /** Antworten zum Schritt (ohne Systemeinträge) und davon neu seit dem letzten Öffnen durch den Leser (mitZaehlern) */
@@ -66,6 +68,8 @@ export interface SchrittEingabe {
   adrnr?: string | null; extern?: string | null;
   /** Projekt: undefined = vom Thema erben (anlegen) bzw. unverändert (ändern), null = ohne */
   projekt_id?: number | null;
+  /** geschätzter Aufwand in Stunden: undefined = unverändert, null = keine Schätzung */
+  aufwand_std?: number | null;
 }
 
 const leer = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
@@ -157,6 +161,7 @@ function schrittAus(r: Record<string, unknown>, stichtag: string, anlagen: Schri
     gruppe: r.nur_checkliste && r.cl_id == null ? HERKUNFT_TEXT.FREI : (r.thema_titel as string),
     ressort: (r.ressort_name as string) ?? null,
     stunden: r.plan_std == null ? null : { plan: Number(r.plan_std), ist: Number(r.ist_std ?? 0) },
+    aufwand: r.aufwand_std == null ? null : Number(r.aufwand_std),
   };
 }
 
@@ -331,10 +336,10 @@ export async function schrittAnlegen(tx: Db, themaId: number, e: SchrittEingabe,
   const projekt = await projektFuerSchritt(tx, themaId, e.projekt_id);
   const [r] = await tx`
     insert into tco.vs_schritte (thema_id, pos, titel, beschreibung, art, adrnr, verantwortlich, betreuer, betreuer_user, faellig,
-                                 sitzung_id, eintrag_id, vorlage_id, cl_schritt_id, cl_bezug_id, token, token_bis, projekt_id, erstellt_von, geaendert_von)
+                                 sitzung_id, eintrag_id, vorlage_id, cl_schritt_id, cl_bezug_id, token, token_bis, projekt_id, aufwand_std, erstellt_von, geaendert_von)
     values (${themaId}, ${Number(n.pos) + 1}, ${titel.slice(0, 200)}, ${leer(e.beschreibung)}, ${v.art}, ${v.adrnr}, ${v.name}, ${z.name}, ${z.userId},
             ${e.faellig || null}, ${o.sitzung_id ?? null}, ${o.eintrag_id ?? null}, ${o.vorlage_id ?? null},
-            ${o.cl_schritt_id ?? null}, ${o.cl_bezug_id ?? null}, ${token}, ${token ? linkBis(e.faellig || null, heute) : null}, ${projekt}, ${z.name}, ${z.name})
+            ${o.cl_schritt_id ?? null}, ${o.cl_bezug_id ?? null}, ${token}, ${token ? linkBis(e.faellig || null, heute) : null}, ${projekt}, ${e.aufwand_std ?? null}, ${z.name}, ${z.name})
     returning id`;
   const id = Number(r.id);
   // zum Thema (nicht zum Schritt): ein frisch angelegter Schritt lässt sich so noch löschen – auch das steht dann im Verlauf
@@ -360,6 +365,7 @@ export async function schrittAendern(tx: Db, id: number, e: SchrittEingabe, z: Z
                                       betreuer = ${wechsel ? z.name : alt.betreuer}, betreuer_user = ${wechsel ? z.userId : alt.betreuer_user},
                                       geaendert_am = now(), geaendert_von = ${z.name}
             where id = ${id}`;
+  if (e.aufwand_std !== undefined) await tx`update tco.vs_schritte set aufwand_std = ${e.aufwand_std} where id = ${id} and aufwand_std is distinct from ${e.aufwand_std}`;
   if (e.projekt_id !== undefined) await tx`update tco.vs_schritte set projekt_id = ${await projektFuerSchritt(tx, Number(alt.thema_id), e.projekt_id)} where id = ${id}`;
   const text = aenderungText(titel, { titel: alt.titel, verantwortlich: alt.verantwortlich, faellig: alt.faellig ?? null, status: alt.status },
     { titel, verantwortlich: v.name, faellig, status: alt.status });

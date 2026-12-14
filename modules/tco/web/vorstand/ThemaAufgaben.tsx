@@ -278,6 +278,8 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
   const [f, setF] = useState({
     titel: schritt?.titel ?? vorschlag?.titel ?? '', beschreibung: schritt?.beschreibung ?? '', faellig: schritt?.faellig ?? '',
     adrnr: schritt?.adrnr ?? vorschlag?.adrnr ?? null as string | null, extern: schritt?.art === 'EXTERN' ? schritt.verantwortlich : '', benachrichtigen: true,
+    /** geschätzter Aufwand in Stunden für die Kapazitätsplanung (leer = Pauschale) */
+    aufwand: schritt?.aufwand == null ? '' : String(schritt.aufwand).replace('.', ','),
     /** Projekt (Issue 692): neue Aufgabe ohne Wahl = wie das Thema (undefined), sonst die Wahl */
     projekt_id: (schritt ? schritt.projekt?.id ?? null : undefined) as number | null | undefined,
   });
@@ -316,7 +318,7 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
   async function sichern() {
     setBusy(true); setFehler(null);
     const body = { titel: f.titel, beschreibung: f.beschreibung || null, faellig: f.faellig || null, adrnr, extern: wahl === 'EXTERN' ? f.extern : null, benachrichtigen: f.benachrichtigen && (!!adrnr || !!cl), ...(cl ? { checkliste_id: cl.id, punkt_id: clPunkt?.id ?? null } : {}),
-      ...(f.projekt_id === undefined ? {} : { projekt_id: f.projekt_id }) };
+      ...(f.projekt_id === undefined ? {} : { projekt_id: f.projekt_id }), aufwand_std: f.aufwand.trim() || null };
     try {
       const r = schritt ? await api.put<{ text: string }>(`${VS}/schritte/${schritt.id}`, body)
         : 'frei' in ziel ? await api.post<{ text: string }>(`${VS}/aufgaben`, body)
@@ -389,6 +391,15 @@ export function SchrittDialog({ ziel, schritt, vorschlag, onClose, onFertig }: {
             <ProjektFeld value={f.projekt_id ?? null} projekt={schritt?.projekt} leerText={schritt || 'frei' in ziel ? '– kein Projekt –' : '– wie das Thema –'}
                          onChange={(id) => setF({ ...f, projekt_id: id ?? (schritt ? null : undefined) })} />
           </FieldBox>
+          {!cl && (
+            <FieldBox label="Aufwand (Stunden, geschätzt)">
+              <Input style={{ width: '100%' }} value={f.aufwand} maxlength={7} placeholder="leer = Pauschale" onInput={(e) => setF({ ...f, aufwand: e.target.value })} />
+              <Text className="portal-muted portal-vs__klein">
+                {schritt?.stunden && schritt.stunden.plan > 0 ? `Für die Kapazitätsplanung. Im Projekt sind ${schritt.stunden.plan.toLocaleString('de-DE')} Stunden geplant – dann zählt der Ressourcenplan.`
+                  : 'Für die Kapazitätsplanung des Vorstands. Ohne Angabe zählt die Aufgabe mit der Pauschale.'}
+              </Text>
+            </FieldBox>
+          )}
           <FieldBox label="Beschreibung" wide>
             <TextArea rows={3} growing growingMaxRows={10} value={f.beschreibung} maxlength={10000} placeholder="Was ist genau zu tun? (sieht auch der Verantwortliche)"
                       onInput={(e) => setF({ ...f, beschreibung: e.target.value })} />

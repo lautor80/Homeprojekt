@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 60
 apps: /tco/haushalt, /tco/projekte
 fuer: Kassenwart, Vorstand
-stand: 2026-12-13
+stand: 2026-12-14
 ---
 Im Haushaltsplan plant der Vorstand Einnahmen und Ausgaben für das Geschäftsjahr. Größere Vorhaben wie eine neue Flutlichtanlage werden als Projekte geplant, genehmigt und umgesetzt.
 
@@ -24,6 +24,7 @@ Du findest beide Apps im Menü unter **Finanzen**.
 | Genehmigung | Beantragen und vom Vorstand genehmigen lassen. |
 | Terminplanung | Vorgänge mit Dauer, Reihenfolge, Verantwortlichem und Fortschritt als Balkenplan. |
 | Zeiten | Stunden, die Mitglieder unter **Meine Zeiten** für das Projekt melden. |
+| Kapazität | Wie stark die eingeplanten Personen je Monat belastet sind, insgesamt und durch dieses Projekt. |
 
 ```ablauf
 Projektleiter: Projekt planen
@@ -40,10 +41,12 @@ Kassenwart: Kosten verfolgen
 - Wiederkehrende Abläufe musst du nicht neu tippen: Im Reiter **Termine** holt **Aufgaben aus Checkliste übernehmen** die Punkte einer Checkliste als Vorgänge ins Projekt, mit Terminen gerechnet vom Zieldatum.
 - Ein Projekt kann mit einem Thema der Vorstandssitzung verknüpft sein. Aufgaben daraus stehen bei den Verantwortlichen unter Meine Aufgaben.
 - Für Förderanträge übernimmt das Portal die Projektdaten.
+- Der Reiter **Kapazität** zeigt für jede eingeplante Person je Monat **Belastung / Angebot** in Stunden, mit „hier“ für den Anteil dieses Projekts. Rot heißt, die Person hat in dem Monat mehr Arbeit als Zeit. Die Zahlen rechnet das Portal nach jeder Änderung der Planung neu. Wie die Rechnung geht, steht bei den [Vorstandssitzungen](kapitel:tco-vorstandssitzungen) unter Kapazität.
 
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |
 | --- | --- |
+| Im Reiter Kapazität fehlt eine Person. | Dort stehen nur Mitglieder, die im Reiter **Ressourcen** eingeplant oder für einen Vorgang verantwortlich sind. Helfer ohne Namen („4 Helfer“) gehören zu keiner Person. |
 | Der Vorstand hat beschlossen, das Projekt steht aber noch auf „beantragt“. | Öffne das Projekt oder den Tagesordnungspunkt und wähle **Projekt entscheiden**. Dafür brauchst du das Recht „Projekte genehmigen“. |
 | Mitglieder können keine Stunden melden. | Das Projekt muss genehmigt und laufend sein, und die Mitglieder müssen eingeplant sein, oder es ist offen für alle. |

@@ -1,0 +1,29 @@
+/* Kapazitätsplanung im Vorstand: Raster Person × Monat mit Ampel */
+.kap-tab td.name { position: sticky; left: 0; z-index: 1; background: var(--sapList_Background); }
+.kap-tab thead th:first-child { position: sticky; left: 0; z-index: 3; }
+.kap-tab th.kap-heute { font-weight: 700; color: var(--sapTextColor); }
+.kap-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin-bottom: 0.5rem; }
+.kap-tab th, .kap-tab td { padding-left: 0.5rem; padding-right: 0.5rem; }
+.kap-tab td.name { min-width: 9rem; }
+.kap-zelle { text-align: right; min-width: 4.25rem; border-left: 1px solid var(--sapList_BorderColor); }
+.kap-zelle > span { color: var(--sapContent_LabelColor); }
+.kap-zelle > small { display: block; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); }
+.kap-zelle.kap-heute { box-shadow: inset 0 0 0 1px var(--sapContent_ForegroundBorderColor, var(--sapList_BorderColor)); }
+.kap-klick { cursor: pointer; }
+.kap-klick:hover { filter: brightness(0.96); }
+.kap-zelle.kap-gewaehlt { box-shadow: inset 0 0 0 2px var(--sapSelectedColor, var(--sapBrandColor)); }
+.kap-gruen { background: var(--sapSuccessBackground); }
+.kap-gelb { background: var(--sapWarningBackground); }
+.kap-rot { background: var(--sapErrorBackground); }
+.kap-ohne { background: var(--sapNeutralBackground); }
+.kap-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.75rem; font-size: var(--sapFontSmallSize, 0.75rem); }
+.kap-legende > span { padding: 0.125rem 0.5rem; border-radius: 0.25rem; border: 1px solid var(--sapList_BorderColor); color: var(--sapTextColor); }
+.kap-monate { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.5rem 0.75rem; }
+.kap-monate label > span { display: block; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); }
+.kap-monate ui5-input { width: 100%; }
+/* Handy: die Spalte „Angebot“ entfällt (steht in jeder Zelle und unter „Mein Angebot“), Namen dürfen umbrechen */
+@media (max-width: 700px) {
+  .kap-tab th:nth-child(2), .kap-tab td:nth-child(2):not(.kap-zelle) { display: none; }
+  .kap-tab td.name { min-width: 6.5rem; max-width: 8rem; white-space: normal; }
+  .kap-zelle { min-width: 3.75rem; }
+}

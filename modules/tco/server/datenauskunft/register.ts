@@ -547,6 +547,16 @@ export const QUELLEN: Quelle[] = [
     felder: [{ spalte: 'name', titel: 'Ressort' }, { spalte: 'beschreibung', titel: 'Aufgabenbereich' }],
   },
   {
+    id: 'vorstand_kapazitaet_standard', gruppe: G.verein, titel: 'Vorstand: Kapazität – üblich verfügbare Stunden je Monat', tabelle: 'tco.vs_kapazitaet_standard', bezug: 'adrnr', art: 'adrnr',
+    sortierung: 't.adrnr',
+    felder: [{ spalte: 'stunden', titel: 'Stunden je Monat', art: 'zahl' }],
+  },
+  {
+    id: 'vorstand_kapazitaet', gruppe: G.verein, titel: 'Vorstand: Kapazität – abweichende Monate', tabelle: 'tco.vs_kapazitaet', bezug: 'adrnr', art: 'adrnr',
+    sortierung: 't.monat',
+    felder: [{ spalte: 'monat', titel: 'Monat', art: 'datum' }, { spalte: 'stunden', titel: 'Stunden', art: 'zahl' }],
+  },
+  {
     id: 'vorstand_schritte', gruppe: G.verein, titel: 'Vorstand: übernommene Aufgaben (Themenparkplatz)', tabelle: 'tco.vs_schritte', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.vs_themen th on th.id = t.thema_id', sortierung: 't.id',
     felder: [

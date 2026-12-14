@@ -20,6 +20,7 @@ import './projekte.css';
 import { heute } from '@core/datum';
 import { VorlageDialog } from '../vorstand/ThemaAufgaben';
 import { WegLeiste, type WegStation } from '../vorstand/WegLeiste';
+import { KapazitaetSicht } from '../vorstand/Kapazitaet';
 import { ProjektBeschluesse, ProjektEntscheidHinweis, type ProjektBeschluss, type ProjektEntscheidung } from '../vorstand/ProjektEntscheid';
 import { useCan } from '@core/session';
 import { AblageFlaeche, useAblageZiel, type AblageZiel } from '@core/ablage';
@@ -560,6 +561,10 @@ export function Projektplanung() {
             </div>
           )}
         </Section>
+      </Tab>
+
+      <Tab data-key="kapazitaet" text="Kapazität" icon="capital-projects" selected={tab === 'kapazitaet'}>
+        {tab === 'kapazitaet' && <KapazitaetSicht projektId={p.id} stand={s} />}
       </Tab>
 
       <Tab data-key="foerderung" text="Förderung" icon="lead" additionalText={foe.d ? String(foe.d.foerderungen.length) : undefined} selected={tab === 'foerderung'}>
