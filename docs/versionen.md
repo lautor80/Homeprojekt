@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 24 | 0 | 0 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 25 | 0 | 0 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 14.12.2026 · KW 51 · 24 Änderungen
+14.12.2026 – 14.12.2026 · KW 51 · 25 Änderungen
 
-Schwerpunkte: TC Oberthal 22 · Portalbasis 2
+Schwerpunkte: TC Oberthal 23 · Portalbasis 2
 
 ### TC Oberthal
 
@@ -48,6 +48,7 @@ Schwerpunkte: TC Oberthal 22 · Portalbasis 2
 - 14.12.2026 [#748](https://github.com/lautor80/Homeprojekt/pull/748) Kontrolle Winterhallenrunde: Preis ohne Rechnung, grüner Haken für alles bezahlt
 - 14.12.2026 [#749](https://github.com/lautor80/Homeprojekt/pull/749) FI-Belege: Rechnungen einer aufgeteilten Buchung anzeigen statt Auswahl „Rechnung zuordnen“
 - 14.12.2026 [#750](https://github.com/lautor80/Homeprojekt/pull/750) Umlaufbeschluss: Anlagen per Drag & Drop und Links in eigenem Rahmen
+- 14.12.2026 [#751](https://github.com/lautor80/Homeprojekt/pull/751) Anlagen-Rahmen für alle Anwendungen, Projekt aus Thema anlegen
 
 ### Portalbasis
 
