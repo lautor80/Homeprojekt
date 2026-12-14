@@ -4,9 +4,9 @@ teil: 4
 reihenfolge: 100
 apps: /tco/spielerdaten, /tco/lsvs, /tco/anmeldematrix
 fuer: Sportwart
-stand: 2026-12-13
+stand: 2026-12-14
 ---
-Drei Apps für den Sportwart: den Abgleich mit nuLiga, die jährliche Bestandsmeldung an den Landessportverband und die Auswertung der Mannschaftsmeldung.
+Drei Apps für den Sportwart: **Spielerdaten (nuLiga)** gleicht ID-Nummer und Leistungsklasse mit der Verbandsliste ab und entfernt Ausgetretene einmal im Jahr aus nuLiga, die **LSVS-Bestandsmeldung** erzeugt die jährliche Mitgliedermeldung an den Landessportverband, und die **Anmeldematrix** wertet die Mannschaftsmeldung aus.
 
 Du findest sie im Menü unter **Sport**.
 
@@ -14,24 +14,47 @@ Du findest sie im Menü unter **Sport**.
 
 ## Spielerdaten (nuLiga)
 
-1. Lade in nuLiga unter „Mitglieder“ die Mitgliederdaten als CSV herunter.
-2. Zieh die Datei in die App.
-3. Das Portal gleicht sie mit den aktiven Mitgliedern ab und übernimmt Leistungsklasse und ID-Nummer.
-4. Prüffälle, etwa ein abweichendes Geburtsdatum oder ein ähnlicher Name, übernimmst du nur nach Anhaken. Wer keinen Treffer hat, ordnest du von Hand zu.
+Oben wählst du die Sicht: **ID-Nr. und LK** oder **Austritte (Januar)**.
 
-In der Sicht **Austritte (Januar)** sammelst du einmal im Jahr die ausgetretenen Mitglieder, die in nuLiga gelöscht werden müssen. Wer noch in einer Mannschaftsmeldung steht, bleibt.
+### ID-Nr. und LK
+
+Die Mitglieder stehen in den Reitern **Alle**, **Mit ID-Nr.**, **Ohne ID-Nr.** und **Für Meldung irrelevant** (z. B. Passive). Suche nach Name, Vorname oder ID-Nr.; **Aktualisieren** lädt neu. Markierte Mitglieder kennzeichnest du mit **Für Meldung irrelevant** bzw. **Kennzeichen entfernen**.
+
+**Abgleich mit nuLiga**:
+
+1. In nuLiga unter **Mitglieder** auf **Download Mitgliederdaten (Excel, csv)** klicken und die Datei speichern.
+2. **Importieren** und die Datei ablegen – oder mit dem Browser-Skript **Aus nuLiga holen**: Das Skript löst in nuLiga den Download aus und schickt die Datei direkt ans Portal (einmalig **Browser-Skript installieren**).
+3. Die **Vorschau** zeigt je Mitglied den Treffer: sicher, Prüffall (abweichendes Geburtsdatum, ähnlicher Name) oder kein Treffer. Prüffälle übernimmst du nur nach Anhaken; ohne Treffer ordnest du von Hand zu.
+4. Übernimm die Auswahl. ID-Nr. und LK werden gespeichert, die Liste gilt als Stand für die Austritte.
+
+### Austritte (Januar)
+
+Einmal im Jahr (1.12. bis 15.3.) entfernst du die ausgetretenen Mitglieder aus nuLiga.
+
+1. Unter **Kandidaten** stehen alle Ausgetretenen mit Status: **bereit**, **ohne ID-Nr.**, **gemeldet – bleibt** (steht noch in einer Mannschaftsmeldung), **außerhalb 1.12.–15.3.**, **nicht mehr in nuLiga**.
+2. **Meldelisten prüfen** gleicht mit den Mannschaftsmeldungen ab.
+3. **Freigegebene für nuLiga kopieren**, dann in nuLiga im Vereinsbereich unten rechts **Austrittslauf starten** (Browser-Skript).
+4. Das **Protokoll (letzte 13 Monate)** zeigt das Ergebnis je Person: in nuLiga gelöscht, nur vorgemerkt (nuLiga sieht noch eine Spielberechtigung), gemeldet, nicht gefunden, Fehler. **Als erledigt markieren** für Personen, die du von Hand entfernt hast; zurücksetzen macht sie wieder zum Kandidaten.
+
+**So geht's** erklärt den Ablauf Schritt für Schritt.
 
 ## LSVS-Bestandsmeldung
 
-1. Wähle den Stichtag, meist der 1. Januar.
-2. Prüfe die Übersicht: Mitglieder je Jahrgang und Geschlecht. Mitglieder ohne Geburtsdatum oder Geschlecht stehen gesondert, mit Absprung zum Mitglied.
-3. Sieh dir die **Voransicht** an, kreuze die Bestätigung an und erzeuge den Lauf.
+1. Wähle den **Stichtag**, meist der 1. Januar.
+2. **1. Übersicht prüfen**: Mitglieder je **Jahrgang** mit **männlich**, **weiblich**, **divers** und **gesamt**. Mitglieder ohne Geburtsdatum oder Geschlecht stehen gesondert, mit Absprung zum Mitglied. **Voransicht** zeigt den Ausdruck.
+3. **2. Bestätigen und Datei erzeugen**: Bestätigung anhaken und **Lauf erzeugen**.
 
-Das Portal erzeugt die Datei für den Verband und legt den Ausdruck in Paperless ab.
+Das Portal erzeugt die Austauschdatei (XML) für das LSVSnet und legt den Ausdruck in Paperless ab. Die Tabelle der Läufe zeigt **Lauf**, **Stichtag**, **Erzeugt**, **Mitglieder**, **m / w / d**, **nicht gemeldet**, **Paperless** und unter **Dateien** **XML** und PDF. In den Einstellungen stehen **Fachverbandscode Tennis** und **Software-Schlüssel**.
 
 ## Anmeldematrix
 
-Hier legst du je Saison die Abfrage für die [Mannschaftsmeldung](kapitel:tco-mannschaftsmeldung) an: Titel, Frist, Hinweis und die Mannschaften. Die Matrix zeigt danach je Person und Mannschaft fest, Ersatz oder nicht, mit Summen. Angaben auf Papier trägst du hier selbst nach. Mit CSV geht die Matrix nach Excel.
+Hier legst du je Saison die Abfrage für die [Mannschaftsmeldung](kapitel:tco-mannschaftsmeldung) an und wertest sie aus.
+
+1. **Neue Abfrage**: **Titel**, **Saison**, **Altersklassen des Jahres**, **Rückmeldung bis**, **Status** (**Entwurf** – für Mitglieder unsichtbar, **offen**, **geschlossen**), **Hinweis an die Mitglieder** und die **Mannschaften (Altersklassen)** aus den Mitgliedergruppen. Jede Person sieht nur die, für die sie infrage kommt.
+2. Setze den Status auf **offen**. Die Mitglieder geben ihre Teilnahme an.
+3. Die Matrix zeigt je **Name** und Mannschaft 1 = fest, 2 = Ersatz, 3 = nicht, dazu **Bemerkung** und Summen. Angaben auf Papier trägst du hier selbst nach. Suche nach Name.
+
+Weitere Knöpfe: **Bearbeiten**, **CSV** (Matrix für Excel), Abfrage löschen.
 
 ```ablauf
 Sportwart: Abfrage öffnen
@@ -40,9 +63,16 @@ Sportwart: Matrix auswerten
 Sportwart: In nuLiga melden
 ```
 
+## Gut zu wissen
+
+- Die Altersklassen richten sich nach dem Jahr der Abfrage (Stichtag 31.12.); Gruppen ohne Regel nach der Zuordnung.
+- Wer noch in einer Mannschaftsmeldung steht, bleibt in nuLiga, auch wenn er ausgetreten ist.
+- Geburtsdatum und Geschlecht pflegst du im [Mitgliederstamm](kapitel:tco-mitglieder).
+
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |
 | --- | --- |
-| Die nuLiga-Datei wird nicht gelesen. | Lade sie neu als CSV herunter. Das Portal liest die Spalten über die Kopfzeile. |
-| Die Bestandsmeldung lässt sich nicht erzeugen. | Die Zahlen haben sich seit der Übersicht geändert. Lade die Übersicht neu. |
+| Ein Mitglied wird nicht gefunden. | Prüffall anhaken oder von Hand zuordnen; Schreibweise und Geburtsdatum im Stamm prüfen. |
+| **Lauf erzeugen** ist grau. | Mitglieder ohne Geburtsdatum oder Geschlecht ergänzen und die Bestätigung anhaken. |
+| Ein Mitglied sieht eine Mannschaft nicht. | Die Mannschaft passt nicht zu seiner Altersklasse, oder die Abfrage ist noch Entwurf. |
