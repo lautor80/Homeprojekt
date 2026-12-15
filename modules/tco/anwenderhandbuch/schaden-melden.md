@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Mein Bereich → Schaden melden**. An vielen
 
 Der Abschnitt **Neue Meldung** hat diese Felder:
 
+![Auswahl „Wo?“: Außenanlage, Plätze, Clubhaus und Halle; darunter Fotos und Schaden melden](bilder/schaden-wo.png)
+
 | Feld | Inhalt |
 | --- | --- |
 | **Wo?** | Ort auf der Anlage, z. B. „Außenplätze · Platz 3“; über den QR-Code vorbelegt |
@@ -35,6 +37,8 @@ Nach dem Melden erscheint oben eine grüne Bestätigung mit der Nummer der Meldu
 ## Meine Meldungen
 
 Unter der Eingabe stehen alle deine Meldungen:
+
+![Liste „Meine Meldungen“ unter dem Formular, hier noch leer](bilder/schaden-meine.png)
 
 | Element | Bedeutung |
 | --- | --- |

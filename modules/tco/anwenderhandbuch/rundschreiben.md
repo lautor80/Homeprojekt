@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Mitglieder → Rundschreiben**.
 
 Links alle Rundschreiben (Entwürfe, terminierte, gesendete) mit Status, rechts das gewählte. Oben rechts **Neues Rundschreiben**.
 
+![Links die Rundschreiben mit Stand, rechts das gewählte mit Sichern, Testmail, Kopieren und Löschen und Schritt 1 Empfänger (Beispiel mit erfundenen Namen)](bilder/rundschreiben-auswahl.png)
+
 | Status | Bedeutung |
 | --- | --- |
 | Entwurf | noch nicht gesendet, änderbar |
@@ -79,6 +81,8 @@ Das **Versandprotokoll** zeigt je Empfänger **E-Mail-Adresse**, **Status** (off
 ## Funktionen im Einzelnen
 
 Drei Rechte steuern die App (Administration → Rollen): **Rundschreiben ansehen** (Entwürfe, Gesendete und Versandprotokoll), **Rundschreiben verfassen** (Entwürfe anlegen, ändern, kopieren, löschen, Anhänge, Empfänger prüfen, Testmail) und **Rundschreiben senden** (Versand auslösen, terminieren, anhalten, fortsetzen, erneut senden, in Paperless ablegen). Üblich: der Vorstand hat alle drei; wer nur schreiben soll, bekommt kein Senderecht, dann schickt ein Vorstandsmitglied ab.
+
+![Anhänge mit „In den Text“, darunter Empfänger prüfen und die Terminierung des Versands (Beispiel mit erfundenen Namen)](bilder/rundschreiben-senden.png)
 
 ### Neues Rundschreiben
 - **So geht es:** Oben rechts **Neues Rundschreiben**.

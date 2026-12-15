@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Mein Bereich → Platz buchen**. Sie hat die
 
 Oben wählst du den Tag (**Vortag**, **Folgetag**, **Heute**) und mit **Freie Zeit suchen** freie Zeiten in den nächsten Tagen. Jede Spalte ist ein Platz, jede Zeile eine Uhrzeit. Die Legende erklärt die Farben:
 
+![Über dem Kalender: Tag blättern, Freie Zeit suchen, Sperren, die Farben der Belegung und die Preise je Stunde (Beispiel mit erfundenen Namen)](bilder/platz-buchen-legende.png)
+
 | Farbe/Zeichen | Bedeutung |
 | --- | --- |
 | frei | antippen zum Buchen |
@@ -52,6 +54,8 @@ Mitglied: Rechnung bezahlen
 - Ist deine Wunschzeit belegt, tippe sie an und merke sie vor. Wird sie frei, bekommst du eine Nachricht. Wer zuerst bucht, bekommt den Platz. Du kannst höchstens 5 Zeiten gleichzeitig vormerken.
 
 ## Meine Buchungen
+
+![Reiter Meine Buchungen: Einzelbuchung, Abo oder Rechnungen, kommend oder vergangen, mit Preis je Buchung (Beträge verfremdet)](bilder/platz-buchen-meine.png)
 
 | Bereich | Was du dort machst |
 | --- | --- |
