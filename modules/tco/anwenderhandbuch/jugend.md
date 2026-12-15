@@ -38,6 +38,8 @@ Kopf mit Name und Mitgliedsnummer; **Geburtsdatum**, **Anschrift**, **E-Mail**, 
 
 ## Schnuppertraining
 
+![Eine Schnupper-Anmeldung mit Fortschritt (erfundene Daten)](bilder/schnuppertraining.png)
+
 Interessierte melden sich über das öffentliche Formular an (**Anmeldeformular öffnen**; Link für Website und Aushang steht im Hinweis). Sie erscheinen hier und im Arbeitsvorrat.
 
 Kopf rechts: **Anmeldeformular öffnen**, **Auch erledigte** / **Nur offene**, Liste (je Interessent ein paar Zeilen, Querformat) und Einzelberichte (je Anmeldung eine Seite) als PDF.

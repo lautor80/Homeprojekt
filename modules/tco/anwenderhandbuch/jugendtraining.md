@@ -14,6 +14,8 @@ Du findest beide Apps im Menü unter **Jugend**.
 
 ## Trainingsplan erstellen
 
+![Trainingsplan erstellen: Vorgaben, Sondertermine und Kalender](bilder/trainingsplan-erstellen.png)
+
 Kopf rechts: Jahr wählen, **PDF herunterladen** bzw. **PDF drucken** (A4 quer, eine Seite), **Sichern**, **Freigeben** bzw. **Freigabe zurücknehmen** (Mitglieder sehen den Plan dann nicht mehr).
 
 1. Wähle das Jahr. Ein neues Jahr übernimmt die Einstellungen des Vorjahres.
@@ -45,6 +47,8 @@ Klicke einen Tag im Kalender an und **Neue Position**. Die Tabelle zeigt **Datum
 Je Kalenderwoche eine Zeile je Trainingsart und Tag; trage die Dauer direkt ein. Ferientage sind hervorgehoben. Über **Wochentage** wählst du, welche Tage angezeigt werden.
 
 ### Kalenderprüfung
+
+![Reiter Kalenderprüfung](bilder/jugendtraining-kalenderpruefung.png)
 
 Je Tag: **Abgerechnet**, **Kalender** (gebuchte Stunden), **Differenz**, **Zeiten im Kalender**, **Ergebnis** und **Vermerk im Kalender**. Rot heißt Klärungsbedarf, etwa Training an einem trainingsfreien Tag oder ohne Hallenbuchung; gelb ist nur ein Hinweis. Die Prüfung ändert nichts.
 

@@ -42,6 +42,8 @@ Die Seite zeigt Anwendungen, Bereiche, Apps und einzelne Funktionen als Baum mit
 
 ## Hilfe und Neuigkeiten
 
+![Hilfe und Neuigkeiten: Erklärvideos und Anleitungen je App](bilder/hilfe-pflegen.png)
+
 - **Erklärvideos** und Anleitungen je App hochladen. Der Knopf „Hilfe“ in der App zeigt sie an.
 - **Neuigkeiten** („Was ist neu“) erscheinen nach der Anmeldung einmal für alle, die die betroffene App sehen.
 - Das Anwenderhandbuch selbst wird mit dem Portal ausgeliefert und mit jeder neuen Version aktualisiert.
