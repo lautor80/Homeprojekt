@@ -27,6 +27,8 @@ declare module 'fastify' {
     user: AuthUser | null;
     /** Hash des Sitzungs-Tokens (nur Anmeldung per Oberfläche) – Inhaber von Sperren */
     sitzung: string | null;
+    /** Recht, mit dem requireAuth() die Anfrage zugelassen hat – für die Nutzungsstatistik je Funktion (statistik.ts) */
+    funktion?: string;
   }
 }
 
@@ -202,6 +204,7 @@ export function requireAuth(permission?: string) {
     if (permission && !hasPermission(req.user.permissions, permission)) {
       return reply.code(403).send({ message: `Keine Berechtigung (${permission}).` });
     }
+    if (permission) req.funktion = permission;
   };
 }
 
