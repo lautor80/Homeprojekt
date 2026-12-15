@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 100
 apps: /tco/mannschaftsmeldung
 fuer: Mitglieder
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Jedes Jahr fragt der Sportwart ab, wer in der nächsten Saison in welcher Mannschaft spielen möchte. Hier gibst du deine Antwort, auch für deine Kinder.
 
@@ -49,6 +49,25 @@ Mitglied: Teilnahme angeben
 Sportwart: Anmeldematrix auswerten
 Sportwart: Mannschaften melden
 ```
+
+## Funktionen im Einzelnen
+
+Die App braucht das Recht **Mannschaftsmeldung** (Administration → Rollen) und einen Zugang, dem ein Mitglied zugeordnet ist. Sie erscheint nur im Meldezeitraum.
+
+### 1 · fest, 2 · Ersatz, 3 · nicht und ×
+- **So geht es:** In der Personenkarte je Mannschaft eine Wahl antippen; **×** entfernt sie wieder.
+- **Wer darf:** Recht *Mannschaftsmeldung*, für dich und deine Familie.
+- **Danach:** Nur die Karte ändert sich; gespeichert wird erst mit **Sichern**.
+
+### Sichern
+- **So geht es:** In der Personenkarte **Sichern**.
+- **Wer darf:** Recht *Mannschaftsmeldung*, solange die Abfrage offen und die Frist nicht vorbei ist.
+- **Danach:** Die Angaben dieser Person stehen in der Anmeldematrix des Sportwarts, siehe [Sport](kapitel:tco-sport). Nach der Frist lehnt das Portal ab; dann den Sportwart ansprechen.
+
+### Verwerfen
+- **So geht es:** In der Personenkarte **Verwerfen** (erscheint nur bei ungesicherten Änderungen).
+- **Wer darf:** Recht *Mannschaftsmeldung*.
+- **Danach:** Die Karte zeigt wieder den gespeicherten Stand.
 
 ## Gut zu wissen
 

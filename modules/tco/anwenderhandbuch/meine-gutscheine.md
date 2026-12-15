@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 30
 apps: /tco/meine-gutscheine
 fuer: Mitglieder, Hallennutzer
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier löst du Gutscheine und Zehnerkarten ein, siehst dein Guthaben und kaufst neue Gutscheine zum Verschenken.
 
@@ -52,6 +52,30 @@ Erst wenn das Geld da ist, gilt der Gutschein. Dann findest du Code und PDF zum 
 | --- | --- |
 | **Mein Guthaben** | **Gutschein** (Nummer und Art), **Wert**, **Verbraucht**, **Rest**, **Gültig bis**, **Stand** |
 | **Gekauft** | deine Bestellungen mit **Code**, **Wert**, **Stand** (wartet auf Zahlung, gültig …) und **PDF** zum Ausdrucken oder Verschicken; die Überweisungsangaben findest du hier jederzeit wieder |
+
+## Funktionen im Einzelnen
+
+Die App braucht das Recht **Meine Gutscheine** (Administration → Rollen) und einen Zugang, dem ein Mitglied zugeordnet ist. Ob und wie gekauft werden kann, stellt der Kassenwart ein.
+
+### Einlösen
+- **So geht es:** Code eingeben oder QR-Code scannen, **Einlösen**.
+- **Wer darf:** Recht *Meine Gutscheine*.
+- **Danach:** Das Guthaben steht unter **Mein Guthaben** und wird mit deinen nächsten Hallenbuchungen verrechnet. Ein schon eingelöster oder falscher Code wird abgelehnt.
+
+### Bestellen und überweisen
+- **So geht es:** Unter **Gutschein kaufen** Art, Betrag und Angaben wählen, **Bestellen und überweisen**, dann mit den Angaben oder dem GiroCode überweisen; **Fertig**.
+- **Wer darf:** Recht *Meine Gutscheine*, wenn der Verein die Überweisung anbietet.
+- **Danach:** Der Gutschein steht unter **Gekauft** mit „wartet auf Zahlung“. Gültig wird er, sobald der Kassenwart die Zahlung zugeordnet hat; dann gibt es Code und PDF bzw. bei **Für mich** gleich das Guthaben.
+
+### Jetzt bezahlen (SumUp, PayPal)
+- **So geht es:** Den Bezahlknopf unter **Gutschein kaufen**.
+- **Wer darf:** Recht *Meine Gutscheine*, wenn die Online-Zahlung eingeschaltet ist.
+- **Danach:** Nach der Zahlung gilt der Gutschein sofort.
+
+### Überweisung und PDF
+- **So geht es:** Unter **Gekauft** **Überweisung** (solange unbezahlt) bzw. **PDF**.
+- **Wer darf:** Recht *Meine Gutscheine*.
+- **Danach:** Die Überweisungsangaben bzw. der Gutschein zum Ausdrucken oder Weiterschicken erscheinen. Es ändert sich nichts.
 
 ## Gut zu wissen
 
