@@ -94,6 +94,7 @@ Zur Sicherheit wirst du dabei auf allen Geräten abgemeldet, auf denen du noch a
 | Problem | Lösung |
 | --- | --- |
 | Es kommt keine E-Mail an. | Warte ein paar Minuten und schau auch im Spam-Ordner nach. Prüfe, ob du die E-Mail-Adresse richtig geschrieben hast. |
+| „… enthält vermutlich einen Tippfehler – gemeint ist wohl …“ | Die Endung oder der Anbieter deiner E-Mail-Adresse ist falsch geschrieben (z. B. „.con“ statt „.com“). Übernimm die vorgeschlagene Schreibweise. |
 | Der Link ist „ungültig, abgelaufen oder wurde bereits verwendet“. | Jeder Link gilt nur eine bestimmte Zeit und nur einmal. Einladung abgelaufen: Bitte den Verein um eine neue oder nutze Weg B. Link für das Kennwort abgelaufen: Klicke noch einmal auf „Passwort vergessen?“. |
 | Nach „Passwort vergessen“ kommt keine E-Mail. | Gib statt der E-Mail-Adresse deinen Benutzernamen ein. Das ist nötig, wenn mehrere Personen dieselbe E-Mail-Adresse nutzen, zum Beispiel in einer Familie. |
 | Der gewünschte Benutzername ist schon vergeben. | Wähle einen anderen Namen, zum Beispiel mit einer Zahl am Ende. Erlaubt sind Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich, mindestens 3 Zeichen. |

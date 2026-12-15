@@ -282,6 +282,7 @@ Ansehen braucht *Mitgliedergruppen anzeigen*, alles andere *Mitgliedergruppen pf
 ## Gut zu wissen
 
 - Eine E-Mail-Adresse, die der Mailserver ablehnt, wird automatisch als unzustellbar vermerkt.
+- Sichere Tippfehler in E-Mail-Adressen (z. B. „icloud.con“, „gmx.ed“, „gogglemail.com“, „gmail.de“) lehnt das Portal beim Speichern ab und nennt die gemeinte Adresse – im Mitgliederstamm, bei *Meine Daten*, Mitgliedsantrag, Registrierung und Schnuppertraining.
 - Ausgetretene Mitglieder werden nach dem Austrittsdatum automatisch für die Anmeldung gesperrt.
 - Ein Mitglied kann mehrere Zugänge haben, etwa den eigenen und den der Eltern.
 - Die Gruppe „Vorstand“ ist geschützt: Zuordnen dürfen nur Kassenwart oder Präsident.
