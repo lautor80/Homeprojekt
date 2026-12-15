@@ -17,7 +17,7 @@ Du findest sie im Menü unter **Administration → Protokolle** und **Administra
 | App | Wofür |
 | --- | --- |
 | Änderungsbelege | Jede Änderung an Daten mit altem und neuem Wert, Benutzer, Zeitpunkt und Grund. Lückenlos und unveränderlich. Du siehst nur Belege der Anwendungen, für die du Rechte hast. |
-| E-Mail-Protokoll | Alle E-Mails des Portals mit Empfänger, Betreff und Stand. Unzustellbar-Meldungen und Antworten stehen an der E-Mail. **Erneut senden** schickt sie noch einmal. Der Inhalt wird nicht angezeigt. |
+| E-Mail-Protokoll | Alle E-Mails des Portals mit Empfänger, Betreff und Stand. Unzustellbar-Meldungen und Antworten stehen an der E-Mail. **Erneut senden** schickt sie noch einmal. Die Einzelheiten zeigen den Zeitverlauf und die Antwort des Mailservers; den Inhalt sieht nur, wer E-Mails erneut senden darf. |
 | Statistik | Anmeldungen je Benutzer und Monat, Aufrufe je App und die Nutzung jeder einzelnen Funktion mit den Personen, die sie genutzt haben. So siehst du, welche Apps und Knöpfe gebraucht werden und welche nicht. |
 
 ## System
@@ -39,7 +39,16 @@ Filter: **Anwendung**, **Objekt**, **Schlüssel**, **Benutzer**, **Von**, **Bis*
 
 Filter: **Suche (Name, Adresse, Vorgang, Betreff)**, **Anwendung / Vorgang**, **Status**, **Von**/**Bis**, **Sammeln nach**; **Suchen**, **Zurücksetzen**, **Aktualisieren**.
 
-Spalten: **Zeit**, **Anwendung**, **Vorgang**, **Empfänger**, **Person**, **Betreff**, **Absender**, **Ausgelöst von**, **Status**, **Rückmeldung** (Unzustellbar-Meldung oder Antwort) und **Fehler / Hinweis**. Ein Klick öffnet die Einzelheiten mit **Alle E-Mails an diese Adresse**, **Alle E-Mails zum Vorgang** und **Erneut senden** (mit Rückfrage).
+Spalten: **Zeit**, **Anwendung**, **Vorgang**, **Empfänger**, **Person**, **Betreff**, **Absender**, **Ausgelöst von**, **Status**, **Rückmeldung** (Unzustellbar-Meldung oder Antwort) und **Fehler / Hinweis**. Ein Klick öffnet die Einzelheiten mit **Alle E-Mails an diese Adresse**, **Alle E-Mails zum Vorgang**, **Inhalt anzeigen** und **Erneut senden** (mit Rückfrage).
+
+Die Einzelheiten zeigen außerdem:
+
+- **Was bedeutet das?**: Fehlermeldungen wie `ENETUNREACH` in Klartext, mit dem Hinweis, ob es an der Adresse liegt oder nicht.
+- **Message-ID** und **Queue-ID**: Damit findest du die E-Mail im Protokoll des Mailservers wieder.
+- **Antwort des Mailservers**, **Angenommen für** und **Abgelehnt für**: was der Mailserver beim Einliefern gesagt hat.
+- **Zeitverlauf**: Übergabe, jede Wiederholung (von Hand oder automatisch), Unzustellbar-Meldungen, Abwesenheitsnotizen und Antworten, nach Zeit geordnet, dazu der nächste automatische Versuch.
+
+**Automatisch erneut senden:** Scheitert eine E-Mail an einem vorübergehenden Fehler (Internet oder Mailserver kurz nicht erreichbar, Zeitüberschreitung, „später erneut versuchen“), sendet das Portal sie nach 5, 15 und 60 Minuten noch einmal (Job *E-Mails nach vorübergehendem Fehler erneut senden*). Erst wenn alle drei Versuche scheitern, steht sie im Arbeitsvorrat. Fehler bei Anmeldung, Einrichtung oder Empfängeradresse werden nie automatisch wiederholt.
 
 ## Statistik im Einzelnen
 
@@ -94,6 +103,11 @@ Jede App hat eigene Rechte (Administration → Rollen, Bereiche „Protokolle“
 - **So geht es:** Filter setzen und **Suchen**; **Zurücksetzen** leert die Filter; **Aktualisieren** lädt neu.
 - **Wer darf:** Recht *E-Mail-Protokoll anzeigen*.
 - **Danach:** Die Liste zeigt die passenden E-Mails, ohne Inhalt.
+
+### E-Mail-Protokoll: Inhalt anzeigen
+- **So geht es:** Zeile anklicken und in den Einzelheiten **Inhalt anzeigen**.
+- **Wer darf:** Recht *E-Mails erneut senden*.
+- **Danach:** Du siehst Empfänger, Betreff, Text und die Namen der Anhänge. Gespeichert ist der Inhalt 30 Tage; E-Mails mit Zugangslinks oder Kennwörtern werden nie gespeichert.
 
 ### E-Mail-Protokoll: Erneut senden
 - **So geht es:** In der Zeile oder in den Einzelheiten **Erneut senden** und bestätigen.

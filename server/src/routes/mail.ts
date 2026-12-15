@@ -5,15 +5,17 @@ import { change, requireAuth } from '../auth.js';
 import { sql, type Tx } from '../db.js';
 import { BusinessError } from '../errors.js';
 import { activeModules } from '../modules.js';
+import { MAIL_HOOKS } from '../mail-hooks.js';
 import { getSettings } from './settings.js';
 import { eingangVerbuchen } from '../lib/maileingang-db.js';
 import { authHeader } from '../lib/verbindungen.js';
 import { adressen, passt, personenIndex, personenText, type MailPerson } from '../lib/mailuebersicht.js';
-import { erneutSperre, mailErneutSenden, mailSenden, mailVerbindung, mailWiederholen, nichtWiederholbar, WIEDERHOLBAR, wiederholungsArt, type MailFolge, type Wiederholung } from '../lib/mail.js';
+import { AUTO_ABSTAENDE_MIN, fehlerErklaerung, voruebergehenderFehler } from '../lib/mailzustellung.js';
+import { autoWiederholbar, erneutSperre, mailErneutSenden, mailInhalt, mailSenden, mailVerbindung, mailWiederholen, nichtWiederholbar, WIEDERHOLBAR, wiederholungsArt } from '../lib/mail.js';
 
 /** Mailprotokoll, Testmail und „Erneut senden“ (Administration → Schnittstellen → E-Mail-Versand) */
 const P = 'core.settings:edit';
-/** App „E-Mail-Protokoll“: nur lesen (Empfänger, Betreff, Status – nie der Inhalt) */
+/** App „E-Mail-Protokoll“: nur lesen (Empfänger, Betreff, Status, Zustellung – der Inhalt nur mit P_SENDEN) */
 const P_ANZEIGE = 'core.mail:display';
 /** App „E-Mail-Protokoll“: je Zeile erneut senden (auch bereits gesendete), Kopie an den Absender */
 const P_SENDEN = 'core.mail:edit';
@@ -28,12 +30,16 @@ const eingang = z.object({
   references: z.string().max(20_000).nullish(), auto: z.string().max(200).nullish(),
   text: z.string().nullish().transform((x) => (x ?? '').slice(0, 100_000)),
 });
+/** Wiederholung eines Eintrags im Zeitverlauf */
+interface Versuch { id: number; zeit: string; status: string; fehler: string | null; benutzer: string | null; smtp_antwort: string | null }
 const gleich = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
 interface UebersichtRoh {
   id: number; zeit: string; anwendung: string | null; objekt: string | null; an: string | null; betreff: string | null; absender: string | null;
   von: string | null; status: string; fehler: string | null; benutzer: string | null; inhalt: boolean; w_art: string | null; w_hinweis: string | null;
   erneut_am: string | null; erneut_von: string | null; erneut_status: string | null;
+  message_id: string | null; smtp_antwort: string | null; angenommen: string | null; abgelehnt: string | null; fehler_code: string | null;
+  dauer_ms: number | null; ursprung_id: string | number | null; auto_versuche: number; auto_letzter: string | null; basis: string; frisch: boolean;
 }
 
 // Filter: Anwendung, Zeitraum von/bis (Ortszeit, „JJJJ-MM-TTTHH:MM“ oder nur Datum)
@@ -56,21 +62,7 @@ const protoWo = (db: Tx, f: ProtoFilter) => db`
     ${f.von ? db`and zeit >= (${f.von.replace(' ', 'T')}::timestamp at time zone 'Europe/Berlin')` : db``}
     ${f.bis ? db`and zeit <= (${bisGrenze(f.bis)}::timestamp at time zone 'Europe/Berlin')` : db``}`;
 
-/** Wiederholung mit neuem Link bzw. Nachziehen: das erste zuständige Modul antwortet */
-async function wiederholen(tx: Tx, w: Wiederholung, wer: string, cc?: string): Promise<string | null> {
-  for (const m of activeModules()) {
-    const t = await m.mailWiederholen?.(tx, w, wer, cc);
-    if (t != null) return t;
-  }
-  return null;
-}
-async function folge(tx: Tx, f: MailFolge): Promise<string[] | null> {
-  for (const m of activeModules()) {
-    const t = await m.mailFolge?.(tx, f);
-    if (t != null) return t;
-  }
-  return null;
-}
+const { wiederholen, folge } = MAIL_HOOKS;
 
 export async function mailRoutes(app: FastifyInstance) {
   const DB = sql as unknown as Tx;
@@ -109,7 +101,9 @@ export async function mailRoutes(app: FastifyInstance) {
     const rows = await DB`
       select id, to_char(zeit at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI:SS') as zeit, anwendung, objekt, an, betreff, absender, von, status, fehler, benutzer,
              nachricht is not null as inhalt, nachricht->'wiederholung'->>'art' as w_art, nachricht->'wiederholung'->>'hinweis' as w_hinweis,
-             to_char(erneut_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as erneut_am, erneut_von, erneut_status
+             to_char(erneut_am at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as erneut_am, erneut_von, erneut_status,
+             message_id, smtp_antwort, angenommen, abgelehnt, fehler_code, dauer_ms, ursprung_id, auto_versuche,
+             to_char(auto_letzter at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI:SS') as auto_letzter, coalesce(auto_letzter, zeit) as basis, (zeit > now() - interval '24 hours') as frisch
         from core.mail_protokoll ${protoWo(DB, f)}
              ${f.status === 'unzustellbar' ? DB`and exists (select 1 from core.mail_antworten a where a.protokoll_id = core.mail_protokoll.id and a.art = 'unzustellbar')`
                : f.status ? DB`and status = ${f.status}` : DB``}
@@ -135,15 +129,46 @@ export async function mailRoutes(app: FastifyInstance) {
         antworten.set(k, [...(antworten.get(k) ?? []), x]);
       }
     }
-    const zeilen = liste.map(({ inhalt, w_art, w_hinweis, ...p }) => {
+    // Wiederholungen je Eintrag (von Hand oder automatisch) – auch solche außerhalb des Zeitraums, für den Zeitverlauf
+    const wiederholungen = new Map<string, Versuch[]>();
+    if (liste.length) {
+      const w = await DB`
+        select id, ursprung_id, to_char(zeit at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI:SS') as zeit, status, fehler, benutzer, smtp_antwort
+          from core.mail_protokoll where ursprung_id = any(${liste.map((r) => String(r.id))}::text[]::bigint[]) order by id`;
+      for (const { ursprung_id, ...x } of w as unknown as (Versuch & { ursprung_id: string | number })[]) {
+        const k = String(ursprung_id);
+        wiederholungen.set(k, [...(wiederholungen.get(k) ?? []), { ...x, id: Number(x.id) }]);
+      }
+    }
+    const zeilen = liste.map(({ inhalt, w_art, w_hinweis, basis, frisch, ...p }) => {
       // ob (und warum nicht) erneut gesendet werden kann – gleich welcher Status, ohne den gespeicherten Inhalt zu laden
-      const sperre = erneutSperre(inhalt ? (w_art ? { wiederholung: { art: w_art, hinweis: w_hinweis ?? '' } } : { mail: true }) : null);
-      return { ...p, person: personenText(p.an, index), erneut: !sperre, erneut_hinweis: sperre, erneut_neuer_link: !!w_art && w_art !== 'NEU_AUSLOESEN',
-               cc: kopieAn(p, req.user!.email), antworten: antworten.get(String(p.id)) ?? [] };
+      const n = inhalt ? (w_art ? { wiederholung: { art: w_art, hinweis: w_hinweis ?? '' } } : { mail: true }) : null;
+      const sperre = erneutSperre(n);
+      // nächster automatischer Versuch (Job „core.mail.wiederholen“), solange er noch aussteht
+      const offen = p.status === 'fehler' && !p.ursprung_id && p.erneut_status !== 'gesendet' && p.erneut_status !== 'entwurf'
+        && p.auto_versuche < AUTO_ABSTAENDE_MIN.length && voruebergehenderFehler(p.fehler) && autoWiederholbar(n)
+        && frisch;
+      const auto_naechster = offen ? new Date(new Date(basis).getTime() + AUTO_ABSTAENDE_MIN[p.auto_versuche] * 60_000).toISOString() : null;
+      return { ...p, ursprung_id: p.ursprung_id == null ? null : Number(p.ursprung_id), person: personenText(p.an, index), erneut: !sperre, erneut_hinweis: sperre,
+               erneut_neuer_link: !!w_art && w_art !== 'NEU_AUSLOESEN', inhalt_gespeichert: !!inhalt && !w_art,
+               cc: kopieAn(p, req.user!.email), antworten: antworten.get(String(p.id)) ?? [],
+               wiederholungen: wiederholungen.get(String(p.id)) ?? [], erklaerung: fehlerErklaerung(p.fehler), auto_naechster };
     }).filter((z) => passt(f.suche, [z.person, z.an, z.objekt, z.anwendung, z.betreff, z.absender, z.von, z.benutzer, z.fehler,
       ...z.antworten.flatMap((a) => [a.art, a.von, a.grund])]));
     const anwendungen = (await sql`select distinct anwendung from core.mail_protokoll where anwendung is not null order by 1`).map((r) => r.anwendung as string);
     return { zeilen, anwendungen, gekuerzt };
+  });
+
+  /**
+   * Inhalt einer E-Mail (Detailansicht „Inhalt anzeigen“): nur mit dem Recht, sie erneut zu senden (core.mail:edit) – wer senden darf,
+   * verschickt diesen Inhalt ohnehin. Gespeichert ist er 30 Tage; E-Mails mit Zugangslinks oder Kennwörtern werden nie gespeichert.
+   * Anhänge nur mit Name, Art und Größe.
+   */
+  app.get('/api/mail/uebersicht/:id/inhalt', { preHandler: requireAuth(P_SENDEN) }, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const [p] = await sql`select nachricht from core.mail_protokoll where id = ${id}`;
+    if (!p) throw new BusinessError('Den Protokolleintrag gibt es nicht (mehr).', 404);
+    return mailInhalt(p.nachricht);
   });
 
   /**
