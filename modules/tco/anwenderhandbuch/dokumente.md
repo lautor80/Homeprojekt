@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 190
 apps: /tco/dokumenteneingang, /tco/upload
 fuer: Vorstand, Kassenwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Belege und Schreiben, die per E-Mail kommen, legt der **Dokumenteneingang** automatisch nach einem Regelwerk in Paperless ab; was keiner Regel entspricht, steht in der Prüfliste. Mit dem **Dokumenten-Upload** legst du Dateien von Hand ab, auch mehrere auf einmal.
 
@@ -69,6 +69,82 @@ Je Absender Name, Kurzname und E-Mail-Adressen; **Korrespondent anlegen** bzw. �
 2. Zieh eine oder mehrere Dateien in das Feld **Dateien hier ablegen**, klicke zum Auswählen oder füge einen Screenshot mit Strg+V ein.
 3. Prüfe die Liste: **Dateiname**, **Titel in Paperless** und **Dokumentdatum** sind je Datei änderbar; **Größe** und **Status**. Das X entfernt eine Datei.
 4. Klicke **n Datei(en) übertragen**. **Liste zurücksetzen** leert die Liste.
+
+## Funktionen im Einzelnen: Dokumenteneingang
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Ansehen (ohne Inhalte) braucht *Dokumenteneingang anzeigen*; alles andere *Regelwerk und Korrespondenten … pflegen, Prüfliste bearbeiten*.
+
+### Mailtext ansehen und als PDF ablegen
+- **So geht es:** Vorgang → Symbol **Mailtext** → **PDF-Vorschau** → **Als PDF in Paperless ablegen**.
+- **Wer darf:** Kassenwart oder Schriftführer mit dem Pflegerecht.
+- **Danach:** Die E-Mail selbst liegt als PDF in Paperless; der Knopf verschwindet danach.
+
+### Neu bewerten
+- **So geht es:** offener Vorgang → **Neu bewerten**.
+- **Wer darf:** wie oben.
+- **Danach:** Das Regelwerk wird erneut auf die offenen Dokumente angewendet, etwa nach einer Regeländerung. Passt jetzt eine aktive Regel, wird abgelegt.
+
+### Regel zuordnen
+- **So geht es:** **Regel zuordnen** → Regel wählen → **Zuordnen und anwenden** (oder **Regel bearbeiten …**).
+- **Wer darf:** wie oben.
+- **Danach:** Die gewählte Regel legt die Dokumente des Vorgangs nach ihren Angaben ab.
+
+### Regel erstellen aus dem Vorgang
+- **So geht es:** **Regel erstellen** → vorbelegte Bedingungen prüfen → sichern.
+- **Wer darf:** wie oben.
+- **Danach:** Neue Regel, vorbelegt mit Absender und Dateinamen. Lege sie zuerst im **Testlauf** an.
+
+### Anhang von Hand ablegen
+- **So geht es:** beim Anhang **Ablegen …** → Regel oder **von Hand (Angaben unten)** → **Ablegen**.
+- **Wer darf:** wie oben.
+- **Danach:** Das Dokument liegt in Paperless mit den Angaben; der Vorgang ist erledigt, wenn alle Anhänge erledigt sind.
+
+### Anhang nicht ablegen
+- **So geht es:** beim Anhang Symbol **Dieses Dokument nicht ablegen**.
+- **Wer darf:** wie oben.
+- **Danach:** Der Anhang gilt als erledigt, ohne Ablage (z. B. Logos in der Signatur).
+
+### Spam
+- **So geht es:** **Spam**.
+- **Wer darf:** wie oben.
+- **Danach:** Die E-Mail wird nach der aktiven Regel „Spam“ behandelt (üblich: Papierkorb), offene Anhänge gelten als nicht abgelegt. Der Absender kommt in die Spam-Regel, damit seine E-Mails künftig von selbst so behandelt werden; Absender, die Mitglieder sind, nie.
+
+### Ohne Ablage schließen
+- **So geht es:** **Ohne Ablage schließen** → **Schließen**.
+- **Wer darf:** wie oben.
+- **Danach:** Nichts wird abgelegt, der Vorgang verschwindet aus der Prüfliste.
+
+### Vorgang verwerfen
+- **So geht es:** Papierkorb-Symbol → **Verwerfen**.
+- **Wer darf:** wie oben; nicht bei schon abgelegten Vorgängen.
+- **Danach:** Der Vorgang wird gelöscht und die E-Mail beim nächsten Abruf neu eingelesen, z. B. nach einer Regelkorrektur.
+
+### Behandlung ändern
+- **So geht es:** **Behandlung ändern** → Ordner wählen → sichern.
+- **Wer darf:** wie oben; nur, solange die Behandlung noch nicht ausgeführt ist.
+- **Danach:** n8n verschiebt die E-Mail im Postfach in den neuen Ordner.
+
+### Regel anlegen, ändern, kopieren, löschen
+- **So geht es:** Reiter **Regeln** → **Regel anlegen** bzw. Symbole **Regel ändern**, **Regel kopieren**, **Regel löschen**. Im Dialog Bedingungen, Felder (**Feld**), Ablage, Folgeaufgabe; **Testen** mit Beispielwerten, **Platzhalter** zeigt die Hilfe.
+- **Wer darf:** wie oben.
+- **Danach:** Neue und geänderte Regeln gelten für künftige Vorgänge; im **Testlauf** wird nur vorgeschlagen. Eine Kopie startet im Testlauf. Löschen lässt bereits abgelegte Dokumente unverändert. Die Folgeaufgabe wird an n8n gemeldet und ist dort zunächst nicht eingeschaltet.
+
+### Korrespondent anlegen, ändern, löschen
+- **So geht es:** Reiter **Korrespondenten** → **Korrespondent anlegen** bzw. **Ändern** / **Löschen**.
+- **Wer darf:** wie oben.
+- **Danach:** Das Regelwerk erkennt Absender über die E-Mail-Adressen. Nach dem Löschen treffen Regeln, die auf diesen Korrespondenten prüfen, nicht mehr zu.
+
+## Funktionen im Einzelnen: Dokumenten-Upload
+
+### Dateien übertragen
+- **So geht es:** Metadaten → Dateien hinzufügen → je Datei Titel und Datum prüfen → **n Datei(en) übertragen**.
+- **Wer darf:** mit dem Recht *Belege gesammelt nach Paperless übertragen*; nur mit eingerichtetem Paperless.
+- **Danach:** Die Dateien liegen in Paperless; der Status je Datei zeigt Erfolg oder Fehler. **Liste zurücksetzen** leert die Liste.
+
+### Als Voreinstellung speichern / übernehmen
+- **So geht es:** **Als Voreinstellung speichern** bzw. **Voreinstellung laden**.
+- **Wer darf:** wie oben.
+- **Danach:** Die Metadaten gelten auch für das Ablagefeld, in das du überall im Portal Dateien ziehen kannst. Gespeichert wird nur für dich und nur in diesem Browser.
 
 ## Wenn etwas nicht klappt
 
