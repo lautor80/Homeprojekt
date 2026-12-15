@@ -19,7 +19,7 @@ import type { NavEntry, RouteDef } from '../platform';
 import { ChangePasswordForm } from '../pages/AuthPages';
 import { toast } from '../toast';
 import { api } from '../api';
-import { klickApp, klickNutzungStarten } from '../klickNutzung';
+import { klickApp, klickNutzungStarten, nutzungMelden } from '../klickNutzung';
 import { aktuelleErscheinung, erscheinungSetzen } from '../theme';
 import { AblageProvider } from '../ablage';
 import { pushAuffrischen } from '../push';
@@ -362,7 +362,7 @@ const NEU_GEZEIGT = 'portal.neuigkeiten.gezeigt';
 /** Aufruf einer App für die Nutzungsstatistik melden (still, Fehler ohne Wirkung) */
 function Nutzung({ pfad }: { pfad: string }) {
   useEffect(() => {
-    api.post('/api/nutzung', { pfad }).catch(() => undefined);
+    nutzungMelden('/api/nutzung', { pfad });
     // Klicks auf Knöpfe, Menüs und Reiter dieser App zählen (klickNutzung.ts)
     klickApp(pfad);
     klickNutzungStarten();

@@ -12,6 +12,11 @@ const ZIELE: Record<string, string> = {
   'UI5-TAB': 'Reiter', 'UI5-SEGMENTED-BUTTON-ITEM': 'Umschalter', 'UI5-TOOLBAR-BUTTON': 'Knopf',
 };
 
+/** Meldung an die Nutzungsstatistik – ein Fehlschlag betrifft niemanden und bleibt still (fehler_melden.test.ts) */
+export function nutzungMelden(url: string, body: unknown) {
+  api.post(url, body).catch(() => undefined);
+}
+
 let app = '';
 /** Shell: welche App gerade offen ist (Route wie im Menü, z. B. /tco/vorstand/:id) */
 export function klickApp(pfad: string) { app = pfad; }
@@ -29,7 +34,7 @@ function senden() {
   uhr = null;
   if (!puffer.length) return;
   const teil = puffer.splice(0, 50);
-  api.post('/api/nutzung/aktionen', { aktionen: teil }).catch(() => undefined);
+  nutzungMelden('/api/nutzung/aktionen', { aktionen: teil });
   if (puffer.length) uhr = setTimeout(senden, 1000);
 }
 
