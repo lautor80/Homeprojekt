@@ -186,6 +186,13 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
 
 /* Kachel mit Stern (Favorit): der Stern ist ein eigener Knopf über der Kachel */
 .portal-tile-rahmen { position: relative; display: flex; min-width: 0; }
+/* Rücksprung auf der Startseite: die Kachel, von der man in die App ging, leuchtet kurz auf (startRuecksprung.ts) */
+.portal-tile--zurueck > .portal-tile, .portal-tile.portal-tile--zurueck { animation: portal-tile-zurueck 1.8s ease-out; }
+@keyframes portal-tile-zurueck {
+  0%, 40% { box-shadow: 0 0 0 3px var(--sapContent_FocusColor, #0064d9); }
+  100% { box-shadow: 0 0 0 3px transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .portal-tile--zurueck > .portal-tile, .portal-tile.portal-tile--zurueck { animation: none; outline: 2px solid var(--sapContent_FocusColor, #0064d9); } }
 .portal-tile-rahmen > .portal-tile { flex: 1; min-width: 0; }
 .portal-tile-rahmen .portal-tile__title { padding-right: 1.25rem; }
 .portal-tile__stern {
