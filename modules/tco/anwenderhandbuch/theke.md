@@ -4,7 +4,7 @@ teil: 3
 reihenfolge: 30
 apps: /tco/theke
 fuer: Thekendienst
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Mit der App **Theke** kassierst du Gäste und schreibst Verzehr von Mitgliedern auf deren Konto an. Sie ist für das Handy oder Tablet hinter der Theke gemacht.
 
@@ -62,6 +62,55 @@ Je Beleg Gast, Belegnummer und Betrag. Das Listen-Symbol (**Positionen**) öffne
 ## Der Beleg-Dialog
 
 Zeigt Gast, Status, die Positionen und **Gesamt**. Knöpfe **PDF**, **E-Mail** (braucht den Mailversand über n8n) und **WhatsApp** (braucht Paperless). Wer den Verzehr verwaltet, kann hier mit **Beleg stornieren** einen ganzen Beleg zurücknehmen. **Schließen** beendet den Dialog.
+
+## Funktionen im Einzelnen
+
+Die App braucht das Recht **Thekendienst** (Administration → Rollen). **Beleg stornieren** und das Stornieren älterer Positionen braucht zusätzlich **Verzehr verwalten** (App Verzehrbuch), üblich beim Clubhauswart oder Kassenwart.
+
+### + und –, Leeren
+- **So geht es:** Rubrik wählen, je Produkt **+** (eins mehr) oder **–** (eins weniger); **Leeren** setzt die Auswahl zurück.
+- **Wer darf:** Recht *Thekendienst*.
+- **Danach:** Nur die Auswahl auf dem Gerät ändert sich; gebucht wird erst mit dem nächsten Knopf.
+
+### Auf Konto anschreiben
+- **So geht es:** Modus **Mitglied**, Mitglied suchen und wählen, Produkte wählen, **Auf Konto anschreiben**.
+- **Wer darf:** Recht *Thekendienst*.
+- **Danach:** Die Positionen stehen beim Mitglied unter **Mein Verzehr** mit „erfasst von“ deinem Namen und kommen in die nächste Monatsabrechnung.
+
+### Beleg anlegen
+- **So geht es:** Modus **Gast**, Name oder Gruppe (optional E-Mail und Mobil) eintragen, Produkte wählen, **Beleg anlegen**.
+- **Wer darf:** Recht *Thekendienst*.
+- **Danach:** Ein offener Gastbeleg mit Gästepreisen entsteht und steht unter **Offene Gastbelege**.
+
+### Hinzufügen (Offenen Beleg fortsetzen)
+- **So geht es:** Unter **Offenen Beleg fortsetzen** den Beleg antippen, Produkte wählen, **Hinzufügen**; **Neuer Gast** beginnt stattdessen einen neuen Beleg.
+- **Wer darf:** Recht *Thekendienst*.
+- **Danach:** Die Positionen kommen auf den offenen Beleg, die Summe steigt. Ein kassierter Beleg lässt sich nicht mehr erweitern.
+
+### Kassieren
+- **So geht es:** **Kassieren** am Beleg, unter **Bezahlt per** die Zahlart wählen, **Kassiert – Beleg erstellen**.
+- **Wer darf:** Recht *Thekendienst*.
+- **Danach:** Der Beleg ist mit Zahlart und heutigem Datum bezahlt („kassiert von …“), steht unter **Heute kassiert** und der Beleg-Dialog öffnet sich.
+
+### Positionen und Beleg
+- **So geht es:** Listen-Symbol **Positionen** bei einem offenen Beleg bzw. PDF-Symbol **Beleg** unter **Heute kassiert**.
+- **Wer darf:** Recht *Thekendienst*.
+- **Danach:** Der Beleg-Dialog zeigt die Positionen. Es ändert sich nichts.
+
+### PDF, E-Mail und WhatsApp
+- **So geht es:** Im Beleg-Dialog **PDF**, **E-Mail** (Adresse unter **E-Mail an**) oder **WhatsApp** (Mobilnummer).
+- **Wer darf:** Recht *Thekendienst*.
+- **Danach:** PDF zeigt den Beleg. E-Mail und WhatsApp legen den Beleg in Paperless ab und senden ihn; unter **Heute kassiert** steht dann „gesendet“. E-Mail braucht den Mailversand, WhatsApp Paperless.
+
+### Stornieren (Position)
+- **So geht es:** Unter **Heute** der Papierkorb an einer offenen Position. Es gibt keine Rückfrage.
+- **Wer darf:** Recht *Thekendienst* für Positionen von heute; mit *Verzehr verwalten* auch ältere offene.
+- **Danach:** Die Position erscheint blass mit Grund „Theke“, zählt nicht mehr und die Summe des Gastbelegs sinkt. Bereits kassierte oder abgerechnete Positionen lassen sich nur über den Beleg stornieren.
+
+### Beleg stornieren
+- **So geht es:** Im Beleg-Dialog **Beleg stornieren**. Achtung: Es gibt keine Rückfrage.
+- **Wer darf:** Recht *Verzehr verwalten*.
+- **Danach:** Der Beleg steht auf „storniert“, alle seine Positionen auch. Steht er schon in einem Lastschriftlauf, muss zuerst der Lauf storniert werden.
 
 ## Gut zu wissen
 

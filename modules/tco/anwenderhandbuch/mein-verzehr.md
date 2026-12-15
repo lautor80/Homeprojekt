@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 50
 apps: /tco/verzehr
 fuer: Mitglieder
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier schreibst du deinen Verzehr im Clubhaus selbst auf dein Konto an, siehst die offenen Positionen und deine Abrechnungen. Abgerechnet wird gesammelt zum Monatsende.
 
@@ -54,6 +54,30 @@ Je Monat eine Zeile mit Monat, Belegnummer, Zahl der Positionen, Betrag und Stat
 | storniert | die Abrechnung wurde zurückgenommen |
 
 Ein Klick auf die Zeile öffnet die Abrechnung als PDF, auf dem Handy direkt im Browser.
+
+## Funktionen im Einzelnen
+
+Die App braucht das Recht **Mein Verzehr** (Administration → Rollen) und einen Zugang, dem ein Mitglied zugeordnet ist. Üblich haben es alle Mitglieder.
+
+### + und –, Leeren
+- **So geht es:** Datum wählen, Rubrik wählen, je Produkt **+** oder **–**; **Leeren** setzt die Auswahl zurück.
+- **Wer darf:** Recht *Mein Verzehr*.
+- **Danach:** Nur die Auswahl ändert sich; gebucht wird erst mit **Anschreiben**.
+
+### Auf mein Konto und Anschreiben
+- **So geht es:** **Auf mein Konto**, im Dialog **Auf mein Konto anschreiben** prüfen und **Anschreiben**.
+- **Wer darf:** Recht *Mein Verzehr*, nur für das eigene Mitglied.
+- **Danach:** Die Positionen stehen unter **Offene Positionen** und kommen in die nächste Monatsabrechnung. Liegt die Summe des Monats unter dem Mindestbetrag, wandert sie in den Folgemonat.
+
+### Stornieren
+- **So geht es:** Papierkorb an einer eigenen offenen Position. Es gibt keine Rückfrage.
+- **Wer darf:** Recht *Mein Verzehr*, nur innerhalb der Storno-Frist (Vorgabe 12 Stunden, einstellbar im Verzehrbuch).
+- **Danach:** Die Position ist storniert und zählt nicht mehr. Nach der Frist hilft nur der Clubhauswart.
+
+### Abrechnung öffnen
+- **So geht es:** Unter **Meine Abrechnungen** auf eine Zeile tippen.
+- **Wer darf:** Recht *Mein Verzehr*.
+- **Danach:** Die Monatsabrechnung öffnet sich als PDF. Es ändert sich nichts.
 
 ## Gut zu wissen
 
