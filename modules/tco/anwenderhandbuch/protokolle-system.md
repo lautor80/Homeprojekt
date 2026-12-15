@@ -79,6 +79,90 @@ Administrator: Lauf im Protokoll prüfen
 Administrator: Jetzt ausführen
 ```
 
+## Funktionen im Einzelnen
+
+Jede App hat eigene Rechte (Administration → Rollen, Bereiche „Protokolle“ und „System“). Üblich haben sie nur Administratoren; Änderungsbelege sieht jeder nur für die Anwendungen, in denen er weitere Rechte hat.
+
+### Änderungsbelege: Suchen
+- **So geht es:** Filter setzen, **Suchen**.
+- **Wer darf:** Recht *Änderungsbelege durchsuchen*.
+- **Danach:** Bis zu 500 Belege erscheinen. Es ändert sich nichts.
+
+### E-Mail-Protokoll: Suchen, Zurücksetzen, Aktualisieren
+- **So geht es:** Filter setzen und **Suchen**; **Zurücksetzen** leert die Filter; **Aktualisieren** lädt neu.
+- **Wer darf:** Recht *E-Mail-Protokoll anzeigen*.
+- **Danach:** Die Liste zeigt die passenden E-Mails, ohne Inhalt.
+
+### E-Mail-Protokoll: Erneut senden
+- **So geht es:** In der Zeile oder in den Einzelheiten **Erneut senden** und bestätigen.
+- **Wer darf:** Recht *E-Mails erneut senden*.
+- **Danach:** Die E-Mail geht noch einmal hinaus, auch wenn sie schon gesendet war, mit Kopie an den Absender; enthaltene Zugangslinks werden neu erzeugt. Eine neue Zeile steht im Protokoll.
+
+### E-Mail-Protokoll: Protokoll leeren bzw. Gefilterte Einträge löschen
+- **So geht es:** Den Knopf im Kopf und **Löschen** bestätigen. Mit Filter nach Anwendung oder Zeitraum löscht er nur diese Einträge; mit Suche oder Status geht es nicht.
+- **Wer darf:** Recht *Systemeinstellungen ändern*.
+- **Danach:** Die Einträge sind endgültig gelöscht. Die E-Mails selbst sind davon nicht betroffen.
+
+### Statistik: Zeitraum und Zahl anklicken
+- **So geht es:** Zeitraum und **Administratoren ausblenden** wählen; auf eine Zahl oder **Funktionen → anzeigen** klicken.
+- **Wer darf:** Recht *Nutzungsstatistik anzeigen*.
+- **Danach:** Ein Dialog zeigt, wer die Funktion wie oft und zuletzt wann genutzt hat. Es ändert sich nichts.
+
+### Sicherung erstellen und herunterladen
+- **So geht es:** Bereiche, Format, optional Passwort und Notiz wählen, **Sicherung erstellen und herunterladen**.
+- **Wer darf:** Recht *Sicherungen erstellen*.
+- **Danach:** Die Datei wird heruntergeladen und steht unter **Sicherungen im Portal**. Sie enthält alle Daten der Bereiche, auch Kennwort-Hashes und Bankdaten; ohne Passwort unverschlüsselt.
+
+### Herunterladen, Als XML (ZIP), Löschen (Sicherung)
+- **So geht es:** In der Liste das Download-Symbol, **Als XML (ZIP) herunterladen** (Passwort eingeben, **Herunterladen**) bzw. Papierkorb und **Sicherung löschen** bestätigen.
+- **Wer darf:** Recht *Sicherungen erstellen*.
+- **Danach:** Die Datei wird geladen bzw. endgültig gelöscht.
+
+### Sicherung hochladen und Zurücksichern
+- **So geht es:** **Sicherung hochladen** (oder **Zurücksichern** in der Liste), Passwort eingeben und **Öffnen**, Bereiche wählen, **WIEDERHERSTELLEN** eintippen, **Jetzt zurücksichern**.
+- **Wer darf:** Recht *Sicherungen hochladen und zurücksichern* (setzt *Sicherungen erstellen* voraus).
+- **Danach:** Die gewählten Bereiche werden durch den Stand der Sicherung ersetzt; spätere Änderungen sind weg. Werden Benutzer ersetzt, bist du abgemeldet und meldest dich mit den Zugangsdaten aus der Sicherung an. Eine neuere Sicherung als das Portal lässt sich nicht zurücksichern.
+
+### Nextcloud: Verbindung testen, Jetzt exportieren, Speichern
+- **So geht es:** Im Abschnitt **Täglicher Export in die Nextcloud** die Felder ausfüllen, **Verbindung testen**, **Jetzt exportieren** bzw. **Speichern**.
+- **Wer darf:** Recht *Sicherungen erstellen*.
+- **Danach:** Der Test meldet, ob der Zielordner erreichbar ist. Exportieren legt sofort eine Sicherung dort ab und löscht ältere nach der Aufbewahrung. Gespeicherte Einstellungen gelten ab dem nächsten täglichen Lauf.
+
+### Sperre aufheben
+- **So geht es:** In **Sperren** bei der Sperre **Aufheben** und bestätigen.
+- **Wer darf:** Recht *Sperreinträge aller Benutzer anzeigen und aufheben*.
+- **Danach:** Der Datensatz ist wieder frei. Wer ihn noch offen hatte, kann seine Eingaben nicht mehr sichern; frag vorher nach.
+
+### Tabellenansicht: Ausführen, CSV, Beziehungen
+- **So geht es:** Tabelle wählen, Bedingungen, Sortierung und Kennzahlen setzen, **Ausführen**; **CSV** lädt das Ergebnis; im Eintrag **Beziehungen** zeigt verknüpfte Sätze als Grafik.
+- **Wer darf:** Recht *Tabellenansicht* (lesen). Bankdaten nur mit Bankdaten-Recht im Klartext; Kennwort-Hashes und Schlüssel nie.
+- **Danach:** Nur Anzeige bzw. Datei. Es ändert sich nichts.
+
+### Tabellenansicht: Werte ändern
+- **So geht es:** Eintrag öffnen, **Werte ändern**, **Speichern**.
+- **Wer darf:** Recht *Tabellenansicht: Werte ändern*.
+- **Danach:** Der Wert steht sofort in der Datenbank, ohne Änderungsbeleg und ohne die Prüfungen der App. Nur für Notfälle; Benutzer, Rollen, Schlüssel und Geheimnisse sind ausgenommen.
+
+### Tabellenansicht: Löschen und Papierkorb
+- **So geht es:** Sätze markieren, **Löschen**, Grund eingeben und bestätigen; über **Papierkorb** wiederherstellen oder **Endgültig entfernen**.
+- **Wer darf:** Recht *Tabellenansicht: löschen*.
+- **Danach:** Gelöschte Sätze liegen 7 Tage im Papierkorb und lassen sich wiederherstellen. Sätze mit abhängigen Einträgen werden nicht gelöscht. Endgültig entfernt ist nicht rückgängig zu machen.
+
+### Jobs: Einplanen, Ausplanen, Plan ändern
+- **So geht es:** In der Zeile unter **Aktionen** **Einplanen** bzw. **Ausplanen**; **Plan ändern**, Plan wählen, **Sichern** oder **Auf Standard zurücksetzen**.
+- **Wer darf:** Recht *Jobs ein- und ausplanen*.
+- **Danach:** Der Job läuft ab sofort nach dem neuen Plan bzw. gar nicht mehr, bis er wieder eingeplant wird.
+
+### Jobs: Jetzt ausführen
+- **So geht es:** **Jetzt ausführen** und **Ausführen** bestätigen.
+- **Wer darf:** Recht *Jobs von Hand ausführen*; manche Jobs verlangen zusätzlich das Recht ihrer App.
+- **Danach:** Der Job läuft sofort mit allen Folgen, z. B. E-Mails oder Buchungen. Der Lauf erscheint unter **Läufe**.
+
+### Jobs: Läufe und Lauf abbrechen
+- **So geht es:** **Läufe** in der Zeile oder Reiter **Läufe**, filtern und **Suchen**; Lauf öffnen; bei laufendem Job **Lauf abbrechen** bestätigen.
+- **Wer darf:** Ansehen mit *Jobs ansehen*, abbrechen mit *Jobs von Hand ausführen*.
+- **Danach:** Das Protokoll zeigt jeden Schritt. Abbrechen hält den Lauf an der nächsten sicheren Stelle an; Erledigtes bleibt bestehen.
+
 ## Gut zu wissen
 
 - Ist die Sicherung nicht aktuell, steht ein Hinweis mit der Ursache im Arbeitsvorrat.
