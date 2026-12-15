@@ -35,10 +35,14 @@ export interface SerienVorgabe {
   /** Name aus der Abo-Liste: passt er zu einem Mitglied, wird für das Mitglied gebucht, sonst vereinsintern */
   kunde?: string;
   intern?: string;
+  /** Mannschaft bzw. Mitgliedergruppe (Abo einer Mannschaft verlängern) */
+  gruppe_id?: number | null;
   text?: string | null;
 }
+type Fuer = 'MITGLIED' | 'MANNSCHAFT' | 'INTERN';
+interface StammGruppe { id: number; name: string; pfad: string; mannschaft: string | null }
 interface StammPlatz { id: number; name: string; art: 'HALLE' | 'FREI'; raster: number; zeit_von: string; zeit_bis: string; abrechnen: boolean }
-interface Stamm { plaetze: StammPlatz[]; mitglieder: { adrnr: string; name: string }[]; rhythmen: Record<Rhythmus, string>; heute: string }
+interface Stamm { plaetze: StammPlatz[]; mitglieder: { adrnr: string; name: string }[]; gruppen: StammGruppe[]; rhythmen: Record<Rhythmus, string>; heute: string }
 interface Preis { betrag: number | null; kostenfrei: boolean; fehler: string | null; text: string }
 interface PlatzV { id: number; name: string; art: string; abrechnen: boolean; termine: (string | null)[]; frei: number; preis: Preis }
 interface Kombi { plaetze: number[]; namen: string[]; frei: number; vollstaendig: boolean; text: string }
@@ -55,8 +59,9 @@ export function Serienbuchung() {
 
 export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: SerienVorgabe; onClose: () => void; onFertig: (text: string) => void }) {
   const [stamm, setStamm] = useState<Stamm | null>(null);
-  const [fuer, setFuer] = useState<'MITGLIED' | 'INTERN'>('MITGLIED');
+  const [fuer, setFuer] = useState<Fuer>('MITGLIED');
   const [adrnr, setAdrnr] = useState('');
+  const [gruppeId, setGruppeId] = useState('');
   const [intern, setIntern] = useState('');
   const [anzahl, setAnzahl] = useState(1);
   // Spielbetrieb im Sommer: Freiplätze (Platz 1–5) als Vorgabe
@@ -96,8 +101,9 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
       setKandidaten(gewaehlte.map((p) => p.id));
       setAnzahl(gewaehlte.length);
     }
+    const gruppe = v.gruppe_id ? s.gruppen.find((g) => g.id === v.gruppe_id) : undefined;
     const mitglied = v.adrnr ? s.mitglieder.find((m) => m.adrnr === v.adrnr) : v.kunde ? s.mitglieder.find((m) => m.name === v.kunde) : undefined;
-    if (mitglied) { setFuer('MITGLIED'); setAdrnr(mitglied.adrnr); } else if (v.intern || v.kunde) { setFuer('INTERN'); setIntern((v.intern || v.kunde)!.slice(0, 60)); }
+    if (gruppe) { setFuer('MANNSCHAFT'); setGruppeId(String(gruppe.id)); } else if (mitglied) { setFuer('MITGLIED'); setAdrnr(mitglied.adrnr); } else if (v.intern || v.kunde) { setFuer('INTERN'); setIntern((v.intern || v.kunde)!.slice(0, 60)); }
   }
   // jede Änderung der Anfrage macht die Prüfung ungültig
   useEffect(() => { setPruefung(null); setAuswahl([]); }, [anzahl, art, kandidaten, ab, bisDatum, von, bis, rhythmus]);
@@ -118,6 +124,7 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
     try {
       const r = await api.post<{ text: string }>(S, {
         ...anfrage(), plaetze: auswahl, adrnr: fuer === 'MITGLIED' ? adrnr : null, intern: fuer === 'INTERN' ? intern : null,
+        gruppe_id: fuer === 'MANNSCHAFT' ? Number(gruppeId) : null,
         text: text.trim() || null, ueberspringen,
       });
       onFertig(r.text);
@@ -127,12 +134,14 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
   const gewaehlt = useMemo(() => (pruefung?.plaetze ?? []).filter((p) => auswahl.includes(p.id)), [pruefung, auswahl]);
   const belegt = gewaehlt.reduce((s, p) => s + p.termine.filter(Boolean).length, 0);
   const anzahlBuchungen = gewaehlt.reduce((s, p) => s + p.frei, 0);
-  const summe = fuer === 'INTERN' ? 0 : gewaehlt.reduce((s, p) => s + (p.preis.betrag ?? 0), 0);
-  const kunde = fuer === 'MITGLIED' ? stamm?.mitglieder.find((m) => m.adrnr === adrnr)?.name : intern.trim();
+  const ohneRechnung = fuer !== 'MITGLIED';
+  const summe = ohneRechnung ? 0 : gewaehlt.reduce((s, p) => s + (p.preis.betrag ?? 0), 0);
+  const gruppe = stamm?.gruppen.find((g) => String(g.id) === gruppeId);
+  const kunde = fuer === 'MITGLIED' ? stamm?.mitglieder.find((m) => m.adrnr === adrnr)?.name : fuer === 'MANNSCHAFT' ? gruppe?.name : intern.trim();
   const dauer = (bis === '24:00' ? 1440 : min(bis)) - min(von);
   const plaetzeFilter = (stamm?.plaetze ?? []).filter((p) => !art || p.art === art);
 
-  const buchbar = !busy && !!auswahl.length && (fuer === 'MITGLIED' ? !!adrnr : !!intern.trim()) && !(belegt > 0 && !ueberspringen);
+  const buchbar = !busy && !!auswahl.length && (fuer === 'MITGLIED' ? !!adrnr : fuer === 'MANNSCHAFT' ? !!gruppe : !!intern.trim()) && !(belegt > 0 && !ueberspringen);
   return createPortal(
     <Dialog open headerText="Serie buchen" style={{ width: DIALOG_BREITE.XL }} onClose={onClose}
             footer={<FussLeiste endContent={<>
@@ -148,9 +157,10 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
       <Section title="1 · Was wird gebraucht?">
         <FormGrid>
           <FieldBox label="Gebucht für" required>
-            <SegmentedButton onSelectionChange={(e) => setFuer((e.detail.selectedItems[0] as HTMLElement).dataset.k as 'MITGLIED')}>
+            <SegmentedButton onSelectionChange={(e) => setFuer((e.detail.selectedItems[0] as HTMLElement).dataset.k as Fuer)}>
               <SegmentedButtonItem data-k="MITGLIED" selected={fuer === 'MITGLIED'} icon="person-placeholder">Mitglied</SegmentedButtonItem>
-              <SegmentedButtonItem data-k="INTERN" selected={fuer === 'INTERN'} icon="group">Verein (ohne Rechnung)</SegmentedButtonItem>
+              <SegmentedButtonItem data-k="MANNSCHAFT" selected={fuer === 'MANNSCHAFT'} icon="group">Mannschaft / Gruppe</SegmentedButtonItem>
+              <SegmentedButtonItem data-k="INTERN" selected={fuer === 'INTERN'} icon="building">Verein (ohne Rechnung)</SegmentedButtonItem>
             </SegmentedButton>
           </FieldBox>
           {fuer === 'MITGLIED'
@@ -158,6 +168,12 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
                 <AuswahlBox wert={adrnr} placeholder="Mitglied suchen"
                             eintraege={(stamm?.mitglieder ?? []).map((m) => ({ key: m.adrnr, text: m.name, zusatz: m.adrnr }))}
                             onWaehle={(k) => setAdrnr(k ?? '')} />
+              </FieldBox>
+            : fuer === 'MANNSCHAFT'
+            ? <FieldBox label="Mannschaft / Gruppe" required>
+                <AuswahlBox wert={gruppeId} placeholder="Mannschaft oder Mitgliedergruppe suchen"
+                            eintraege={(stamm?.gruppen ?? []).map((g) => ({ key: String(g.id), text: g.name, zusatz: g.mannschaft ? `${g.mannschaft} · ${g.pfad}` : g.pfad }))}
+                            onWaehle={(k) => setGruppeId(k ?? '')} />
               </FieldBox>
             : <FieldBox label="Bezeichnung" required>
                 <Input value={intern} maxlength={60} placeholder="z. B. Medenspiel Herren 40, Jugendtraining" onInput={(e) => setIntern(e.target.value)} />
@@ -292,11 +308,11 @@ export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: 
 
           <Section title="5 · Buchen">
             <div className="portal-sb__summe">
-              <div><Label>Gebucht für</Label><Text>{kunde || '–'}{fuer === 'INTERN' ? ' (vereinsintern, ohne Rechnung)' : ''}</Text></div>
+              <div><Label>Gebucht für</Label><Text>{kunde || '–'}{fuer === 'INTERN' ? ' (vereinsintern, ohne Rechnung)' : fuer === 'MANNSCHAFT' ? ' (Mannschaft, ohne Rechnung)' : ''}</Text></div>
               <div><Label>Plätze</Label><Text>{gewaehlt.map((p) => p.name).join(', ') || '–'}</Text></div>
               <div><Label>Art</Label><Text>{rhythmus === 'EINMALIG' ? 'Einzelbuchung' : `Abo – ${pruefung.rhythmus}`}</Text></div>
               <div><Label>Buchungen</Label><Text>{anzahlBuchungen}{belegt ? ` (+ ${belegt} belegt)` : ''}</Text></div>
-              <div><Label>{rhythmus === 'EINMALIG' ? 'Preis gesamt' : 'Abo-Preis je Serie (Summe)'}</Label><Text>{fuer === 'INTERN' ? 'ohne Rechnung' : eur(summe)}</Text></div>
+              <div><Label>{rhythmus === 'EINMALIG' ? 'Preis gesamt' : 'Abo-Preis je Serie (Summe)'}</Label><Text>{ohneRechnung ? 'ohne Rechnung' : eur(summe)}</Text></div>
             </div>
             {belegt > 0 && (
               <CheckBox text={`${belegt} belegte Termin(e) auslassen und die übrigen buchen`} checked={ueberspringen} onChange={(e) => setUeberspringen(e.target.checked)} />

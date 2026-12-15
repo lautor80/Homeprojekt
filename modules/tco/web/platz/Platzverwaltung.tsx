@@ -47,7 +47,7 @@ interface Platz {
   wochentage: string; zeit_von: string; zeit_bis: string; raster: number; dauer_min: number; dauer_max: number;
   vorlauf_min: number; vorlauf_max: number; storno_frist: number; max_offen: number; abrechnen: boolean; aktiv: boolean; hinweis: string | null;
 }
-interface AboZeile { bid: string; platz: string; kunde: string; wochentag: string; erster: string; letzter: string; von: string; bis: string; termine: number; kommend: number; abgerechnet: number; text: string | null; quelle: 'Portal' | 'EP3' }
+interface AboZeile { bid: string; platz: string; kunde: string; wochentag: string; erster: string; letzter: string; von: string; bis: string; termine: number; kommend: number; abgerechnet: number; text: string | null; quelle: 'Portal' | 'EP3'; gruppe_id: number | null }
 interface Benutzer { id: string; name: string; username: string; adrnr: string | null; mitglied: string | null }
 interface Mitglied { adrnr: string; name: string }
 interface Preis { betrag: number | null; kostenfrei: boolean; fehler: string | null; text: string }
@@ -900,11 +900,16 @@ function Abos({ aktion, busy, neu, onSerie }: { aktion: Aktion; busy: boolean; n
     laden();
   }, [neu]);
   /** Verlängern: gleicher Platz, gleiche Uhrzeit und Buchende – erster neuer Termin eine Woche nach dem letzten */
-  const verlaengern = (a: AboZeile) => onSerie?.({ platzNamen: [a.platz], ab: tagPlus(a.letzter, 7), von: a.von, bis: a.bis, rhythmus: 'WOECHENTLICH', kunde: a.kunde, text: a.text });
+  const verlaengern = (a: AboZeile) => onSerie?.({ platzNamen: [a.platz], ab: tagPlus(a.letzter, 7), von: a.von, bis: a.bis, rhythmus: 'WOECHENTLICH', kunde: a.kunde, gruppe_id: a.gruppe_id, text: a.text });
 
   const columns = useMemo((): AnalyticalTableColumnDefinition[] => [
     { Header: 'Abo', accessor: 'bid', width: 110 },
-    { Header: 'Mitglied', accessor: 'kunde', minWidth: 160 },
+    {
+      Header: 'Gebucht für', accessor: 'kunde', minWidth: 160,
+      Cell: ({ row }: Cell) => (row.original.gruppe_id
+        ? <span className="portal-row" style={{ flexWrap: 'nowrap', gap: '0.25rem' }}><Icon name="group" title="Mannschaft" />{row.original.kunde}</span>
+        : row.original.kunde),
+    },
     { Header: 'Platz', accessor: 'platz', width: 110 },
     { Header: 'Termin', id: 'termin', width: 170, accessor: (r: Record<string, unknown>) => { const a = r as unknown as AboZeile; return `${a.wochentag}s ${a.von}–${a.bis}`; } },
     { Header: 'Zeitraum', id: 'zeitraum', width: 190, accessor: (r: Record<string, unknown>) => (r as unknown as AboZeile).erster, Cell: ({ row }: Cell) => `${dat(row.original.erster)} – ${dat(row.original.letzter)}` },
