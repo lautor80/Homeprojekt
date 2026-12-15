@@ -4,7 +4,7 @@ teil: 6
 reihenfolge: 20
 apps: /tco/analyse
 fuer: Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Die Mitglieder-Analyse beantwortet Fragen wie „Wie viele Jugendliche haben wir?“ oder „Wer zahlt welchen Beitrag?“. Du filterst, gruppierst und zählst die Mitglieder mit ihren Verträgen.
 
@@ -50,6 +50,30 @@ Alle Kriterien wirken UND-verknüpft. **Übernehmen** wendet sie an, **Alle Filt
 3. Schalte **Details** aus, wenn du nur die Zahlen je Gruppe brauchst.
 4. Sieh dir unter **Diagramme** die Verteilung an.
 5. Speichere die Auswertung als Variante, wenn du sie öfter brauchst.
+
+## Funktionen im Einzelnen
+
+Die Analyse liest nur. **Wer darf** nennt die übliche Rolle; maßgeblich ist das Recht der App *Mitglieder-Analyse* unter **Administration → Rollen**.
+
+### Filtern, gruppieren, Spalten wählen
+- **So geht es:** **Filter** → Kriterien → **Übernehmen** (**Alle Filter löschen** setzt zurück); **Gruppierung**, **Details**; **Spalten** → **Alle**/**Keine** → **Übernehmen**; **Zurücksetzen** für die Standardsicht.
+- **Wer darf:** Vorstand, Kassenwart, Sportwart mit dem Leserecht.
+- **Danach:** nur Anzeige; nichts an den Mitgliedern ändert sich.
+
+### Als Variante sichern
+- **So geht es:** Varianten im Titel → sichern unter einem Namen.
+- **Wer darf:** wie oben.
+- **Danach:** Suche, Filter, Gruppierung und Spalten stehen beim nächsten Mal mit einem Klick bereit.
+
+### CSV
+- **So geht es:** **CSV**.
+- **Wer darf:** wie oben.
+- **Danach:** die aktuelle Auswahl als Datei für Excel in deinem Download-Ordner.
+
+### Zur Folie (Diagramm, Kachel oder Tabelle in eine Sitzung)
+- **So geht es:** kleines Symbol **Zur Folie** oben rechts an der Grafik → Sitzung und Tagesordnungspunkt, Titel → **Folie anlegen** (danach **Zur Sitzung** springt hin).
+- **Wer darf:** Vorstand mit den Rechten *Vorstandssitzungen pflegen* und *Folien in Sitzungen*; ohne sie fehlt das Symbol.
+- **Danach:** Im Tagesordnungspunkt einer offenen Sitzung steht eine Folie mit dieser Grafik, wahlweise mit Live-Daten zum Sitzungsjahr oder den Werten von heute. Die App selbst ändert sich nicht.
 
 ## Gut zu wissen
 
