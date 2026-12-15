@@ -27,7 +27,7 @@ import { GeldkontoDialog } from './FiGeldkonto';
 import { TKontenDialog, TKontenSicht } from './FiTKonten';
 import { AblageFlaeche, useAblageZiel } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
-import { F, ZEITRAEUME, betragFarbe, rechnungsKonto, zeitraum, type FiInit, type Liste, type Zeile } from './typen';
+import { F, ZEITRAEUME, betragFarbe, rechnungsKonto, zeitraum, type FiInit, type Liste, type RgStand, type Zeile } from './typen';
 import { zeitraumAusWert } from './zeitraumwert';
 
 /** Beschreibung: höchstens so viele Zeichen sichtbar (Spaltenbreite danach), voller Text im Tooltip (Benutzer, 14.12.2026) */
@@ -36,17 +36,37 @@ const TEXT_ZEICHEN = 60;
 const SYMBOL_PX = 36;
 
 /**
+ * Zahlungsstand einer Rechnung direkt unter der Rechnungsnummer (Benutzer, 15.12.2026: Teilzahlungen an der Zeile mit der
+ * zugeordneten Rechnung statt über den Knopf „Teilzahlungen“ im App-Kopf). Nur bei mehreren Zahlungen, offenem Rest oder
+ * Überzahlung – eine Rechnung, die mit einer Zahlung bezahlt ist, bleibt ohne Zusatz. Der Klick auf die Nummer zeigt die Zahlungen.
+ */
+function standText(s: RgStand | undefined): { text: string; state: 'Critical' | 'Information' | 'Positive' } | null {
+  if (!s || !s.zahlungen) return null;
+  if (s.offen > 0) return { text: `Teilzahlung · offen ${eur(s.offen)}`, state: 'Critical' };
+  if (s.offen < 0) return { text: `Überzahlung ${eur(-s.offen)}`, state: 'Information' };
+  if (s.zahlungen > 1) return { text: `bezahlt in ${s.zahlungen} Zahlungen`, state: 'Positive' };
+  return null;
+}
+
+function RechnungMitStand({ rg, stand, onRechnung }: { rg: string; stand?: RgStand; onRechnung: (rg: string) => void }) {
+  const t = standText(stand);
+  const tip = stand ? `Gesamt ${eur(stand.betrag)} · gezahlt ${eur(stand.gezahlt)} · ${stand.zahlungen} ${stand.zahlungen === 1 ? 'Zahlung' : 'Zahlungen'}` : undefined;
+  return (
+    <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+      <Link tooltip={tip} onClick={() => onRechnung(rg)}>{rg}</Link>
+      {t && <div style={{ fontSize: 'var(--sapFontSmallSize)' }}><ObjectStatus state={t.state}>{t.text}</ObjectStatus></div>}
+    </div>
+  );
+}
+
+/**
  * Rechnungen einer Buchung: je Rechnung eine eigene Zeile (Benutzer, 14.12.2026). In die Tabellenzeile passen zwei –
  * bei mehr steht dort die erste und „+N weitere“, das alle untereinander in einem Popover zeigt.
  */
-function RechnungsListe({ rechnungen, onRechnung }: { rechnungen: string[]; onRechnung: (rg: string) => void }) {
+function RechnungsListe({ rechnungen, stand, onRechnung }: { rechnungen: string[]; stand: Record<string, RgStand>; onRechnung: (rg: string) => void }) {
   const id = `fi-rg-${useId().replace(/:/g, '')}`;
   const [offen, setOffen] = useState(false);
-  const zeile = (rg: string) => (
-    <div key={rg} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-      <Link onClick={() => { setOffen(false); onRechnung(rg); }}>{rg}</Link>
-    </div>
-  );
+  const zeile = (rg: string) => <RechnungMitStand key={rg} rg={rg} stand={stand[rg]} onRechnung={(x) => { setOffen(false); onRechnung(x); }} />;
   if (rechnungen.length <= 2) return <div style={{ lineHeight: 1.3 }}>{rechnungen.map(zeile)}</div>;
   return (
     <div style={{ lineHeight: 1.3 }}>
@@ -113,7 +133,7 @@ export function FiBelege() {
   const [notizZ, setNotizZ] = useState<Zeile | null>(null);
   const [projektZ, setProjektZ] = useState<Zeile | null>(null);
   const [gkZ, setGkZ] = useState<Zeile | null>(null);
-  const [zahlRg, setZahlRg] = useState<string | null | undefined>(undefined);
+  const [zahlRg, setZahlRg] = useState<string | undefined>(undefined);
   const [bank, setBank] = useState<false | 'bank' | 'manuell'>(false);
   const [ok, setOk] = useState<string | null>(null);
   const [perioden, setPerioden] = useState(false);
@@ -244,14 +264,15 @@ export function FiBelege() {
       },
     },
     {
-      Header: 'Rechnung', accessor: 'rgnr_txt', width: 170, responsiveMinWidth: 1250,
+      Header: 'Rechnung', accessor: 'rgnr_txt', width: 200, responsiveMinWidth: 1250,
       Cell: ({ row }: Cell) => {
         const z = row.original as Zeile;
-        if (z.rgnr_txt) return <Link onClick={() => setZahlRg(z.rgnr_txt)}>{z.rgnr_txt}</Link>;
+        const stand = liste?.rgStand ?? {};
+        if (z.rgnr_txt) return <div style={{ lineHeight: 1.3 }}><RechnungMitStand rg={z.rgnr_txt} stand={stand[z.rgnr_txt]} onRechnung={setZahlRg} /></div>;
         // Aufteilung auf mehrere Rechnungen: Die Geldkonto-Zeile trägt selbst keine – alle Rechnungen der Buchung zeigen.
         // Eine weitere lässt sich nur zuordnen, solange eine Erlöszeile der Buchung noch keine hat.
         if (z.rechnungen?.length && !z.rechnungFrei) {
-          return <RechnungsListe rechnungen={z.rechnungen} onRechnung={setZahlRg} />;
+          return <RechnungsListe rechnungen={z.rechnungen} stand={stand} onRechnung={setZahlRg} />;
         }
         if (!z.rechnungMoeglich || !z.internenr || z.storniert || z.stornoZu || !buchen || z.betrag === 0) return '';
         if ((rechnungsKonto(z.konto) ? z.betrag > 0 : z.betrag < 0)) return ''; // nur Zahlungseingänge
@@ -348,7 +369,6 @@ export function FiBelege() {
   const actions = <>
     {buchen && an('tco.fi.bankimport') && <ImportKnopf tooltip="Bankimport: Kontoauszug einlesen und neue Umsätze kontieren" onClick={() => setBank('bank')} />}
     {buchen && an('tco.fi.manuell') && <Button icon="add" onClick={() => setBank('manuell')}>Manuelle Buchung</Button>}
-    <Button icon="lead" onClick={() => setZahlRg(null)}>Teilzahlungen</Button>
     {init?.paperless && <Button icon="qr-code" tooltip="Paperless-Belege mit Folgeaktion „Überweisung an Einreicher“: Vorschau und QR-Code zur Überweisung" onClick={() => setUeberweisung(true)}>Überweisung an Einreicher</Button>}
     {can('tco.fi:geldkonto') && <Button icon="journey-change" tooltip="Markierte Belege auf ein anderes Geldkonto umkontieren" onClick={() => setGeldkonto(true)}>Geldkonto tauschen</Button>}
     <Button icon="locked" onClick={() => setPerioden(true)}>Perioden</Button>

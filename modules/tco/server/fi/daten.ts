@@ -217,6 +217,25 @@ export async function offeneRechnungen(db: Db) {
   return rows.map((r) => ({ ...r, offen: runden(Math.max(r.betrag - r.gezahlt, 0)) }));
 }
 
+/**
+ * Zahlungsstand der Hallenrechnungen, die in der Buchungsliste vorkommen – steht in der Zeile unter der Rechnungsnummer
+ * (Benutzer, 15.12.2026: Teilzahlungen an der Zeile mit der zugeordneten Rechnung statt über einen Knopf im App-Kopf).
+ */
+export async function rechnungsStand(db: Db, rgnrs: string[]) {
+  const stand: Record<string, { betrag: number; gezahlt: number; offen: number; zahlungen: number; status: string }> = {};
+  const nrn = [...new Set(rgnrs.filter(Boolean))];
+  if (!nrn.length) return stand;
+  const rows = await db`
+    select r.rgnr_txt, r.betrag::float8 as betrag, r.status,
+           coalesce((select sum(t.betrag) from tco.rgtz t where t.rgnr_txt = r.rgnr_txt), 0)::float8 as gezahlt,
+           (select count(*)::int from tco.rgtz t where t.rgnr_txt = r.rgnr_txt) as zahlungen
+      from tco.rgkopf r where r.rgnr_txt = any(${nrn})`;
+  for (const r of rows) {
+    stand[r.rgnr_txt] = { betrag: runden(r.betrag), gezahlt: runden(r.gezahlt), offen: runden(r.betrag - r.gezahlt), zahlungen: r.zahlungen, status: r.status };
+  }
+  return stand;
+}
+
 /** Teilzahlungen je Rechnung (Popover) – alle Rechnungen mit mindestens einer Teilzahlung oder die gewählte */
 export async function zahlungen(db: Db, rgnr: string | null) {
   const rows = await db`

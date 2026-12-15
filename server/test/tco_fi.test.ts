@@ -139,6 +139,12 @@ test('FI Belege: Bankimport, Buchen, Rechnung, Storno', async () => {
   assert.equal(k.status, '5');
   r = await call('GET', `${F}/zahlungen?rgnr=2026_015`);
   assert.deepEqual([r.body[0].gezahlt, r.body[0].offen], [40, 60]);
+  // Teilzahlung steht in der Buchungsliste an der Zeile mit der Rechnung (rgStand), nicht mehr nur im Dialog
+  r = await call('GET', `${F}/buchungen?von=2026-11-01&bis=2026-11-30&konto=1200`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(r.body.zeilen.some((x: any) => x.rechnungen.includes('2026_015')));
+  assert.deepEqual([r.body.rgStand['2026_015'].gezahlt, r.body.rgStand['2026_015'].offen, r.body.rgStand['2026_015'].zahlungen], [40, 60, 1]);
+  assert.equal(r.body.rgStand['2026_014'].offen, 0);
 
   // SumUp-Split: Bankseite 95,50 Soll, Gegenseite 8005 Haben 100, 4970 Soll 4,50
   const sumup = await sql`select konto, posnr, soll::float8, haben::float8, gkonto from tco.fibuchungen where internenr = '0000000103' order by konto`;
