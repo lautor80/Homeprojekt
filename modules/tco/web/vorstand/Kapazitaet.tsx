@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BusyIndicator, Button, Dialog, Input, Link, MessageStrip, ObjectStatus, SegmentedButton, SegmentedButtonItem, Text } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, Dialog, Input, Link, MessageStrip, ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, Text } from '@ui5/webcomponents-react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@core/api';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
+import { Saeulen, type SaeulenStapel } from '@core/components/Saeulen';
 import { Empty, Section } from '@core/components/Section';
 import { DIALOG_BREITE, istKlein } from '@core/geraet';
 import { useCan } from '@core/session';
@@ -41,6 +42,8 @@ export function KapazitaetSicht({ projektId, stand }: { projektId?: number; stan
   const [wahl, setWahl] = useState<{ adrnr: string; monat: string } | null>(null);
   const [angebot, setAngebot] = useState<KapPerson | null>(null);
   const [pauschale, setPauschale] = useState<string | null>(null);
+  /** Diagramm: alle Personen zusammen oder eine (Mitgliedsnummer) */
+  const [diagramm, setDiagramm] = useState<string>('alle');
 
   const laden = useCallback(() => {
     const q = `?monate=${anzahl}${von ? `&von=${von}` : ''}`;
@@ -74,7 +77,7 @@ export function KapazitaetSicht({ projektId, stand }: { projektId?: number; stan
     return (
       <td key={z.monat} className={`kap-zelle kap-${z.ampel.toLowerCase()}${gewaehlt ? ' kap-gewaehlt' : ''}${z.monat === heuteMonat ? ' kap-heute' : ''}${p ? ' kap-klick' : ''}`}
           title={`${monatKurz(z.monat)}: ${AMPEL_TEXT[z.ampel]}${z.prozent != null ? ` (${z.prozent} %)` : ''}`}
-          onClick={p ? () => setWahl(gewaehlt ? null : { adrnr: p.adrnr, monat: z.monat }) : undefined}>
+          onClick={p ? () => { setWahl(gewaehlt ? null : { adrnr: p.adrnr, monat: z.monat }); setDiagramm(p.adrnr); } : undefined}>
         <b>{leer ? '–' : std(z.last)}</b><span> / {z.angebot == null ? '?' : std(z.angebot)}{z.eigen ? '*' : ''}</span>
         {imProjekt && !!z.projekt && <small>hier {std(z.projekt)}</small>}
         {z.vorgemerkt > 0 && <small title="aus beantragten Projekten – zählt noch nicht zur Auslastung">+ {std(z.vorgemerkt)} vorgem.</small>}
@@ -101,6 +104,11 @@ export function KapazitaetSicht({ projektId, stand }: { projektId?: number; stan
             {d.projekt.vorgemerkt ? 'Das Projekt ist beantragt: Seine Stunden sind bei den Personen vorgemerkt und zählen erst nach der Genehmigung zur Auslastung.'
               : 'Dieses Projekt zählt nicht zur Auslastung – eingerechnet werden genehmigte Projekte und Projekte in Umsetzung, beantragte sind vorgemerkt.'}
           </MessageStrip>
+        )}
+        {d.personen.length > 0 && (
+          <BedarfDiagramm d={d} wer={diagramm} onWer={setDiagramm} imProjekt={imProjekt} heuteMonat={heuteMonat}
+                          gewaehlt={wahl && (diagramm === wahl.adrnr) ? wahl.monat : null}
+                          onMonat={(monat) => { if (diagramm !== 'alle') setWahl(wahl?.adrnr === diagramm && wahl.monat === monat ? null : { adrnr: diagramm, monat }); }} />
         )}
         {d.personen.length === 0 ? (
           <Empty>{imProjekt ? 'Noch niemand eingeplant. Personen kommen über den Reiter „Ressourcen“ (Arbeitseinsatz) oder als Verantwortliche eines Vorgangs dazu.'
@@ -179,6 +187,52 @@ export function KapazitaetSicht({ projektId, stand }: { projektId?: number; stan
           </Text>
         </Dialog>
       )}
+    </div>
+  );
+}
+
+/**
+ * Bedarf je Monat als gestapelte Säulen mit dem Angebot als gestrichelter Linie – für alle Personen zusammen oder eine.
+ * Vorstand: bestätigt, offen aus Projekten, offen aus Aufgaben, vorgemerkt. Im Projekt: dieses Projekt, andere Arbeit, vorgemerkt.
+ */
+function BedarfDiagramm({ d, wer, onWer, imProjekt, heuteMonat, gewaehlt, onMonat }: {
+  d: Sicht; wer: string; onWer: (w: string) => void; imProjekt: boolean; heuteMonat: string; gewaehlt: string | null; onMonat: (monat: string) => void;
+}) {
+  const person = wer === 'alle' ? undefined : d.personen.find((p) => p.adrnr === wer);
+  const zellen = person?.zellen ?? d.summe;
+  const r = (v: number) => Math.round(v * 100) / 100;
+  const stapel: SaeulenStapel[] = imProjekt ? [
+    { name: 'dieses Projekt', farbe: 1, werte: zellen.map((z) => z.projekt ?? 0) },
+    { name: 'andere Arbeit', farbe: 2, werte: zellen.map((z) => r(z.last - (z.projekt ?? 0))) },
+    { name: 'vorgemerkt (beantragt)', farbe: 4, blass: true, werte: zellen.map((z) => z.vorgemerkt) },
+  ] : [
+    { name: 'geleistet (bestätigt)', farbe: 3, werte: zellen.map((z) => z.ist) },
+    { name: 'offen aus Projekten', farbe: 1, werte: zellen.map((z) => z.aus_projekten) },
+    { name: 'offen aus Aufgaben', farbe: 2, werte: zellen.map((z) => r(z.bedarf - z.aus_projekten)) },
+    { name: 'vorgemerkt (beantragt)', farbe: 4, blass: true, werte: zellen.map((z) => z.vorgemerkt) },
+  ];
+  const zeigen = stapel.filter((t) => t.werte.some((v) => v > 0));
+  const mitAngebot = zellen.some((z) => z.angebot != null);
+  const tooltip = (i: number) => {
+    const z = zellen[i];
+    return [`${monatKurz(z.monat)}: ${std(z.last)} Std. Belastung`, ...zeigen.filter((t) => t.werte[i] > 0).map((t) => `${t.name}: ${std(t.werte[i])}`),
+      z.angebot == null ? 'kein Angebot hinterlegt' : `Angebot: ${std(z.angebot)}${z.prozent != null ? ` (${z.prozent} %)` : ''}`].join('\n');
+  };
+  return (
+    <div className="kap-diagramm">
+      <div className="kap-diagramm__kopf">
+        <Text className="portal-muted portal-small">Bedarf je Monat in Stunden{mitAngebot ? ', gestrichelt das Angebot' : ''}{wer !== 'alle' ? ' · Säule anklicken zeigt die Aufstellung' : ''}</Text>
+        <Select accessibleName="Wessen Bedarf" onChange={(e) => onWer((e.detail.selectedOption as HTMLElement).dataset.w ?? 'alle')}>
+          <Option data-w="alle" selected={wer === 'alle'}>{imProjekt ? 'alle eingeplanten Personen' : 'ganzer Vorstand'}</Option>
+          {d.personen.map((p) => <Option key={p.adrnr} data-w={p.adrnr} selected={wer === p.adrnr}>{p.name}</Option>)}
+        </Select>
+      </div>
+      <Saeulen titel={`Bedarf je Monat: ${person?.name ?? (imProjekt ? 'alle eingeplanten Personen' : 'ganzer Vorstand')}`}
+               punkte={zellen.map((z) => ({ key: z.monat, label: z.monat === heuteMonat ? `▸ ${monatKurz(z.monat)}` : monatKurz(z.monat) }))}
+               achsenText={(v) => std(v)} tooltip={tooltip} stapel={zeigen.length ? zeigen : stapel.slice(0, 1)}
+               linie={mitAngebot ? { name: 'Angebot', werte: zellen.map((z) => z.angebot) } : undefined}
+               gewaehlt={gewaehlt ? zellen.findIndex((z) => z.monat === gewaehlt) : null}
+               onKlick={wer !== 'alle' ? (i) => onMonat(zellen[i].monat) : undefined} />
     </div>
   );
 }

@@ -74,6 +74,7 @@ Der Reiter **Kapazität** zeigt, wer im Vorstand wie stark belastet ist. Je Pers
 1. Tippe auf **Mein Angebot** und trage ein, wie viele Stunden du im Monat üblicherweise für den Verein hast. Einzelne Monate kannst du abweichend setzen, zum Beispiel 0 im Urlaub.
 2. Die Belastung rechnet das Portal selbst: aus deinen offenen Aufgaben und aus dem Ressourcenplan der Projekte. Sie ändert sich sofort, wenn eine Aufgabe dazukommt, erledigt wird oder ein Projekt umgeplant wird.
 3. Tippe auf eine Zelle. Darunter steht, welche Aufgaben und Vorgänge in diesem Monat dahinterstecken, und ein Klick führt zur Aufgabe oder zum Projekt.
+4. Über der Tabelle zeigt ein **Säulendiagramm** den Bedarf je Monat, aufgeteilt in geleistet, offen aus Projekten, offen aus Aufgaben und vorgemerkt. Die gestrichelte Linie ist das Angebot: ragt eine Säule darüber, wird es eng. Rechts wählst du den ganzen Vorstand oder eine Person. Bei einer Person zeigt ein Klick auf eine Säule die Aufstellung des Monats.
 
 - Woher die Stunden kommen: bei Vorgängen im Projekt aus dem Reiter **Ressourcen**, sonst aus dem **Aufwand** der Aufgabe, sonst aus der **Pauschale**. Die Pauschale stellt ein, wer die Vorstandssitzungen pflegt.
 - Die Stunden einer Aufgabe verteilt das Portal gleichmäßig bis zum Termin. Überfällige Aufgaben und Aufgaben ohne Termin liegen ganz im laufenden Monat.

@@ -247,7 +247,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - Aus einem Thema im Themenparkplatz wird mit **Projekt anlegen** direkt ein Projekt. Die Aufgaben des Themas werden Vorgänge. Die Anlagen bleiben beim Thema und stehen im Projekt unter **Anlagen** mit dem Zusatz „aus Thema …“.
 - Unter **Anlagen** (Reiter Übersicht) ziehst du Dateien auf die Seite oder fügst einen Screenshot mit Strg+V ein; **Link verknüpfen** hängt eine Web-Adresse an. Entfernen kannst du hier nur, was direkt am Projekt hängt.
 - Zahlungen erscheinen im Projekt, wenn du den Beleg in den [FI-Belegen](kapitel:tco-fi-belege) mit **Mit Projekt verknüpfen** zuordnest.
-- Der Reiter **Kapazität** zeigt je eingeplanter Person und Monat **Belastung / Angebot** in Stunden, mit „hier“ für den Anteil dieses Projekts. Rot heißt mehr Arbeit als Zeit. Wie die Rechnung geht, steht bei den [Vorstandssitzungen](kapitel:tco-vorstandssitzungen) unter Kapazität.
+- Der Reiter **Kapazität** zeigt je eingeplanter Person und Monat **Belastung / Angebot** in Stunden, mit „hier“ für den Anteil dieses Projekts. Das Säulendiagramm darüber trennt je Monat dieses Projekt, andere Arbeit und Vorgemerktes, gestrichelt das Angebot. Rot heißt mehr Arbeit als Zeit. Wie die Rechnung geht, steht bei den [Vorstandssitzungen](kapitel:tco-vorstandssitzungen) unter Kapazität.
 
 ## Wenn etwas nicht klappt
 
