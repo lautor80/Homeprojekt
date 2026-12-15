@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 15.12.2026 | KW 51 | 32 | 0 | 0 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 15.12.2026 | KW 51 | 33 | 0 | 0 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 15.12.2026 · KW 51 · 32 Änderungen
+14.12.2026 – 15.12.2026 · KW 51 · 33 Änderungen
 
-Schwerpunkte: TC Oberthal 29 · Portalbasis 3
+Schwerpunkte: TC Oberthal 30 · Portalbasis 3
 
 ### TC Oberthal
 
@@ -55,6 +55,7 @@ Schwerpunkte: TC Oberthal 29 · Portalbasis 3
 - 14.12.2026 [#756](https://github.com/lautor80/Homeprojekt/pull/756) Anwenderhandbuch Teile 2–3: Mein Bereich und Clubhaus in FI-Belege-Tiefe
 - 14.12.2026 [#757](https://github.com/lautor80/Homeprojekt/pull/757) Anwenderhandbuch Teile 6–7: Auswertung und Administration in FI-Belege-Tiefe
 - 15.12.2026 [#758](https://github.com/lautor80/Homeprojekt/pull/758) Kapazität: Bedarf als Säulendiagramm (gestapelt, Angebot als Linie)
+- 15.12.2026 [#760](https://github.com/lautor80/Homeprojekt/pull/760) Anwenderhandbuch: jede Funktion je App mit Weg, Berechtigung und Folge
 
 ### Portalbasis
 
