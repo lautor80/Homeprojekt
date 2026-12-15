@@ -10,6 +10,8 @@ Hier richtest du Vereinsturniere aus: Anmeldung online, Auslosung, Spielplan, Er
 
 Du findest die App im Menü unter **Sport → Turniere**.
 
+![Turniere: Liste mit Modus, Status, Gemeldeten, Warteliste und Meldeschluss (Testdaten)](bilder/turniere.png)
+
 ## Die Übersicht
 
 Alle Turniere mit **Turnier**, **Modus**, **Status** (Entwurf, Anmeldung offen, läuft, beendet), **Gemeldet**, **Warteliste** und **Meldeschluss**. **Neues Turnier** legt eines an, ein Klick öffnet es.

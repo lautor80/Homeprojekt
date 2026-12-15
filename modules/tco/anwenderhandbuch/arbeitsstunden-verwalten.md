@@ -10,6 +10,8 @@ Hier legt der Vorstand fest, wie viele Arbeitsstunden jedes Mitglied im Jahr lei
 
 Du findest die App im Menü unter **Mitglieder → Arbeitsstunden**.
 
+![Arbeitsstunden: Meldungen zum Bestätigen und Jahresübersicht mit Soll, Ist, Fehlstunden und Betrag (Beispiel mit erfundenen Namen, Testdaten)](bilder/arbeitsstunden-verwalten.png)
+
 ## Die Seite auf einen Blick
 
 | Bereich | Was du dort findest |
