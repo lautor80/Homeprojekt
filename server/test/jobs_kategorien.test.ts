@@ -32,5 +32,5 @@ test('Portal-Jobs liegen in den Kategorien Finanzen, Mitglieder und System', () 
   const g = new Map(nachKategorie(alle).map(([k, l]) => [k, new Set(l.map((j) => bereichTeile(j.bereich).unterbereich))]));
   assert.deepEqual([...(g.get('Finanzen') ?? [])].sort(), ['Hallenabrechnung', 'Mahnwesen']);
   assert.deepEqual([...(g.get('Mitglieder') ?? [])].sort(), ['Ausgetretene Mitglieder', 'Geburtstage', 'Rundschreiben', 'Veröffentlichen', 'Zugänge']);
-  assert.deepEqual([...(g.get('System') ?? [])].sort(), ['Claude-Verbrauch', 'Jobs', 'Sicherung']);
+  assert.deepEqual([...(g.get('System') ?? [])].sort(), ['Claude-Verbrauch', 'E-Mail', 'Jobs', 'Sicherung']);
 });

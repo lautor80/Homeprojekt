@@ -108,3 +108,37 @@ export function empfaengerOhne(feld: string | null | undefined, gesperrt: Set<st
   if (unklar) return { feld: roh, entfernt: [...new Set(entfernt)], unklar: true };
   return { feld: bleibt.join(', '), entfernt: [...new Set(entfernt)], unklar: false };
 }
+
+/**
+ * Netz- und Erreichbarkeitsfehler beim Versand (n8n bzw. Mailserver kurz nicht erreichbar, DNS, Zeitüberschreitung) und vorübergehende
+ * Ablehnungen des Mailservers (421/450/451/452, 4.x.x). Solche E-Mails gingen nicht hinaus und dürfen gefahrlos später noch einmal
+ * versucht werden (Job „core.mail.wiederholen“). Nie: Einrichtungsfehler (Webhook, Schlüssel, Anmeldung) und dauerhafte Ablehnungen.
+ */
+const NETZ = /\b(ENETUNREACH|EHOSTUNREACH|ENETDOWN|EHOSTDOWN|ECONNREFUSED|ECONNRESET|ECONNABORTED|ETIMEDOUT|ESOCKET|ECONNECTION|EAI_AGAIN|EPIPE)\b|n8n nicht erreichbar|fetch failed|greeting never received|connection (timeout|closed|lost)|timed out|socket hang up|getaddrinfo/i;
+const SMTP_VORUEBERGEHEND = /(^|[\s:(<[])(421|45[0-2])[ -]|(?<![\d.])4\.\d{1,3}\.\d{1,3}(?![\d.]*\d)/;
+const EINRICHTUNG = /webhook|workflow|schlüssel|credential|zugangsdatei|nicht eingerichtet|authenti[cf]|auth(orization)? (failed|required|data)|\blogin\b|password|kennwort|anh[aä]nge zu gro|too large|size limit|ungültige adresse/i;
+
+export function voruebergehenderFehler(fehler: string | null | undefined): boolean {
+  const t = (fehler ?? '').replace(/\s+/g, ' ').trim();
+  if (!t || EINRICHTUNG.test(t) || dauerhafterEmpfaengerfehler(t)) return false;
+  return NETZ.test(t) || SMTP_VORUEBERGEHEND.test(t);
+}
+
+/** Klartext zu technischen Fehlercodes für die Detailansicht des E-Mail-Protokolls (null = kein bekannter Code) */
+export function fehlerErklaerung(fehler: string | null | undefined): string | null {
+  const t = fehler ?? '';
+  const ziel = /(\d{1,3}(?:\.\d{1,3}){3}|\[[0-9a-f:]+\]|[a-z0-9.-]+\.[a-z]{2,}):(\d{2,5})/i.exec(t);
+  const wo = ziel ? `${ziel[1]} (Port ${ziel[2]})` : 'den Mailserver';
+  if (/ENETUNREACH|ENETDOWN/.test(t)) return `Netz nicht erreichbar: Der Rechner, auf dem n8n läuft, hatte in diesem Moment keinen Weg zu ${wo} – meist eine kurze Unterbrechung der Internetverbindung (Router-Neuverbindung, Neustart von Docker-Netz oder Server). Kein Fehler der Empfängeradresse.`;
+  if (/EHOSTUNREACH|EHOSTDOWN/.test(t)) return `Ziel nicht erreichbar: ${wo} antwortete nicht (Netzwerk oder Firewall). Kein Fehler der Empfängeradresse.`;
+  if (/ECONNREFUSED/.test(t)) return `Verbindung abgelehnt: Unter ${wo} nimmt gerade kein Mailserver Verbindungen an (Wartung, falscher Port).`;
+  if (/ETIMEDOUT|timed out|connection timeout|greeting never received/i.test(t)) return `Zeitüberschreitung: ${wo} hat nicht rechtzeitig geantwortet (Netz langsam oder Mailserver überlastet).`;
+  if (/ECONNRESET|socket hang up|connection (closed|lost)/i.test(t)) return 'Die Verbindung zum Mailserver brach mitten im Versand ab.';
+  if (/EAI_AGAIN|ENOTFOUND|getaddrinfo/i.test(t)) return 'Der Name des Mailservers ließ sich nicht auflösen (DNS nicht erreichbar oder Name falsch).';
+  if (/n8n nicht erreichbar|fetch failed/i.test(t)) return 'Das Portal hat n8n nicht erreicht (Container gestoppt, neu gestartet oder Netz zwischen den Containern gestört).';
+  if (SMTP_VORUEBERGEHEND.test(t)) return 'Der Mailserver hat die E-Mail vorübergehend abgelehnt (4xx) – ein späterer Versuch geht in der Regel durch.';
+  return null;
+}
+
+/** automatische Wiederholung (Job „core.mail.wiederholen“): Abstand der Versuche in Minuten nach dem jeweils letzten */
+export const AUTO_ABSTAENDE_MIN = [5, 15, 60] as const;

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { sql, type Tx } from '../db.js';
 import { BusinessError } from '../errors.js';
 import { aktuellerBenutzer } from '../kontext.js';
@@ -5,7 +6,7 @@ import { ausgehendMehrere } from './paperless.js';
 import { stoerungMelden } from './hinweise.js';
 import { adressen } from './mailuebersicht.js';
 import { gesperrteAdressen, unzustellbarMelden } from './mailsperre.js';
-import { betroffeneEmpfaenger, dauerhafterEmpfaengerfehler, empfaengerOhne } from './mailzustellung.js';
+import { betroffeneEmpfaenger, dauerhafterEmpfaengerfehler, empfaengerOhne, voruebergehenderFehler } from './mailzustellung.js';
 import { authHeader, eingerichtet, N8N_PLATZHALTER, N8N_PLATZHALTER_TEXT, paperlessAlle, verbindungLesen, type Verbindung, type VerbindungDef } from './verbindungen.js';
 
 /**
@@ -28,6 +29,12 @@ export interface MailAnhang {
 
 export interface MailErgebnis {
   status: 'gesendet' | 'entwurf' | 'fehler'; message_id?: string; zeitpunkt?: string; fehler?: string; von?: string; hinweis?: string;
+  /** Antwort des Mailservers beim Einliefern (n8n: nodemailer „response“), z. B. „250 2.0.0 Ok: queued as …“ */
+  smtp_antwort?: string;
+  /** vom Mailserver angenommene bzw. abgelehnte Empfänger (n8n: accepted/rejected) */
+  empfaenger?: string; abgelehnt?: string;
+  /** technischer Fehlercode (n8n: error.code bzw. responseCode; Aufruf: Ursache des fetch-Fehlers) */
+  fehler_code?: string;
   /**
    * Empfängeradressen, an die nicht gesendet wurde, weil sie als unzustellbar vermerkt sind (lib/mailsperre.ts) – oder die der
    * Mailserver bei diesem Versuch dauerhaft abgelehnt hat und die deshalb jetzt vermerkt wurden. Bei status „fehler“ ging nichts hinaus.
@@ -74,6 +81,16 @@ export interface MailAuftrag {
 }
 
 export const MAIL_ID = 'mail';
+/** Job der automatischen Wiederholung (jobs-kern.ts) – ist er ausgeplant, werden vorübergehende Fehler sofort als Störung gemeldet */
+export const AUTO_JOB = 'core.mail.wiederholen';
+
+/**
+ * Wiederholung im Gang: Jede E-Mail, die darin entsteht (auch die eines Moduls mit neuem Zugangslink), verweist im Protokoll
+ * auf den ursprünglichen Eintrag (ursprung_id) – daraus entsteht der Zeitverlauf der Detailansicht.
+ * still = keine Störung je Versuch melden (automatische Wiederholung: der Job meldet, wenn er aufgibt).
+ */
+const wiederholKontext = new AsyncLocalStorage<{ ursprung: number; still: boolean }>();
+export const alsWiederholung = <T>(ursprung: number, still: boolean, fn: () => Promise<T>): Promise<T> => wiederholKontext.run({ ursprung, still }, fn);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Ersatzabsender je Anwendung aus den Einstellungen der Anbindung */
@@ -175,17 +192,23 @@ export async function mailVerfuegbar(db?: Tx): Promise<boolean> {
 /** Versuch protokollieren (eigene Verbindung, damit der Eintrag auch bei zurückgerollter Transaktion bleibt); Fehler hier nie weiterreichen */
 export async function mailProtokoll(e: { anwendung: string; objekt: string; an: string; betreff: string; absender?: string | null; von?: string | null;
   status: string; fehler?: string | null; benutzer?: string | null; nachricht?: unknown; message_id?: string | null;
+  smtp_antwort?: string | null; angenommen?: string | null; abgelehnt?: string | null; fehler_code?: string | null; dauer_ms?: number | null;
   /** true = keine Störung im Arbeitsvorrat melden (unterdrückter Versand an eine vermerkte Adresse – dafür gibt es den Eintrag des Moduls) */
   still?: boolean }): Promise<number | null> {
   try {
     // Message-ID ohne spitze Klammern, klein: daran werden Rückläufer und Antworten zugeordnet (lib/maileingang-db.ts)
     const mid = String(e.message_id ?? '').trim().replace(/^<|>$/g, '').toLowerCase() || null;
-    const [r] = await sql`insert into core.mail_protokoll (anwendung, objekt, an, betreff, absender, von, status, fehler, benutzer, nachricht, message_id)
+    const kurz = (x: string | null | undefined, n: number) => (x ? String(x).slice(0, n) : null);
+    const w = wiederholKontext.getStore();
+    const [r] = await sql`insert into core.mail_protokoll (anwendung, objekt, an, betreff, absender, von, status, fehler, benutzer, nachricht, message_id,
+                                                         smtp_antwort, angenommen, abgelehnt, fehler_code, dauer_ms, ursprung_id)
              values (${e.anwendung}, ${e.objekt}, ${e.an}, ${e.betreff}, ${e.absender ?? null}, ${e.von ?? null}, ${e.status},
-                     ${e.fehler ? String(e.fehler).slice(0, 1000) : null}, ${e.benutzer ?? null},
-                     ${e.nachricht ? sql.json(e.nachricht as never) : null}, ${mid}) returning id`;
+                     ${kurz(e.fehler, 1000)}, ${e.benutzer ?? null},
+                     ${e.nachricht ? sql.json(e.nachricht as never) : null}, ${mid},
+                     ${kurz(e.smtp_antwort, 1000)}, ${kurz(e.angenommen, 2000)}, ${kurz(e.abgelehnt, 2000)}, ${kurz(e.fehler_code, 60)},
+                     ${e.dauer_ms ?? null}, ${w?.ursprung ?? null}) returning id`;
     // Arbeitsvorrat (#232, V1): Eine E-Mail, die nicht hinausging, steht unter „Administration“, bis jemand „gesehen“ bestätigt
-    if ((e.status === 'fehler' || e.status === 'nicht_gesendet') && !e.still) {
+    if ((e.status === 'fehler' || e.status === 'nicht_gesendet') && !e.still && !w?.still) {
       await stoerungMelden({
         modul: 'core', quelle: 'MAIL_FEHLER', bereich: 'Administration', recht: 'core.mail:display', art: 'E-Mail nicht gesendet', icon: 'email',
         titel: `an ${e.an || '(ohne Empfänger)'}`.slice(0, 200), text: `${e.betreff} – ${e.fehler ?? 'ohne Fehlermeldung'}`.replace(/\s+/g, ' ').slice(0, 300), pfad: '/admin/mailprotokoll',
@@ -242,6 +265,27 @@ async function sperrePruefen(m: MailAuftrag): Promise<{ m: MailAuftrag; weggelas
   return { m: { ...m, an: an.feld, cc: cc.feld, bcc: bcc.feld }, weggelassen, abgelehnt: null };
 }
 
+/** Wiederholt der Job „core.mail.wiederholen“ diese E-Mail? Nur bei vorübergehendem Fehler, gespeichertem Inhalt und eingeplantem Job */
+async function autoUebernimmt(fehler: string | null | undefined, nachricht: unknown): Promise<boolean> {
+  if (wiederholKontext.getStore() || !voruebergehenderFehler(fehler) || !autoWiederholbar(nachricht)) return false;
+  try {
+    const [j] = await sql`select eingeplant from core.jobs where id = ${AUTO_JOB}`;
+    return j ? !!j.eingeplant : true;
+  } catch { return false; }
+}
+
+/** Fehlercode aus einer Meldung (ENETUNREACH, ETIMEDOUT, SMTP 4xx/5xx), solange n8n ihn nicht eigens mitliefert */
+export function codeAus(fehler: string | null | undefined): string | null {
+  const t = fehler ?? '';
+  return /\b(E[A-Z_]{3,})\b/.exec(t)?.[1] ?? /(?:^|[\s:(])([45]\d\d)(?=[ -])/.exec(t)?.[1] ?? null;
+}
+
+/** Inhalt bzw. Anleitung gespeichert und nicht „neu auslösen“ */
+export function autoWiederholbar(nachricht: unknown): boolean {
+  const n = nachricht as Nachricht | null;
+  return !!n && !('wiederholung' in n && n.wiederholung.art === 'NEU_AUSLOESEN');
+}
+
 export async function mailSenden(m: MailAuftrag): Promise<MailErgebnis & { protokoll?: number | null }> {
   let proto = { anwendung: m.anwendung, objekt: m.objekt, an: m.an, betreff: m.betreff, benutzer: m.benutzer };
   const v = await mailVerbindung();
@@ -258,11 +302,14 @@ export async function mailSenden(m: MailAuftrag): Promise<MailErgebnis & { proto
   const ohne = sperre.weggelassen.length ? `Nicht gesendet an ${sperre.weggelassen.join(', ')} (als unzustellbar vermerkt).` : '';
   m = sperre.m;
   proto = { ...proto, an: m.an };
+  let start = Date.now();
   try {
     // Ausgehend: Freigabelinks immer mit der externen Paperless-Adresse (auch in bearbeiteten oder erneut gesendeten Texten) –
     // je Link mit dem Paperless des Bereichs, zu dem seine Adresse gehört (#232, S5)
     m = { ...m, text: ausgehendMehrere(m.text, await paperlessAlle()) };
+    start = Date.now();
     const r: MailErgebnis & { absender?: string } = await mailSendenIntern(v, m);
+    const dauer_ms = Date.now() - start;
     if (ohne) { r.hinweis = [r.hinweis, ohne].filter(Boolean).join(' '); r.unzustellbar = sperre.weggelassen; }
     // Der Mailserver lehnt den Empfänger dauerhaft ab (Adresse gibt es nicht): bei der Person vermerken, künftig nicht mehr senden.
     // Konfigurations- und vorübergehende Fehler erreichen diese Stelle nicht (Ausnahme) oder fallen durch die Einstufung.
@@ -275,11 +322,19 @@ export async function mailSenden(m: MailAuftrag): Promise<MailErgebnis & { proto
       }
     }
     // Inhalt bzw. Anleitung zum Neuerzeugen auch bei Erfolg festhalten: E-Mail-Protokoll → „Erneut senden“ je Zeile (30 Tage, nie mit Zugangslinks)
+    const nachricht = wiederholDaten(m);
     const protokoll = await mailProtokoll({ ...proto, absender: r.absender, von: r.von ?? null, status: r.status, fehler: r.fehler ?? (r.hinweis || null),
-      nachricht: wiederholDaten(m), message_id: r.message_id ?? null });
+      nachricht, message_id: r.message_id ?? null, smtp_antwort: r.smtp_antwort || null, angenommen: r.empfaenger || null, abgelehnt: r.abgelehnt || null,
+      fehler_code: r.fehler_code || (r.status === 'fehler' ? codeAus(r.fehler) : null), dauer_ms,
+      // vorübergehender Fehler: der Job „core.mail.wiederholen“ versucht es noch einmal und meldet erst, wenn er aufgibt
+      still: r.status === 'fehler' && await autoUebernimmt(r.fehler, nachricht) });
     return { ...r, protokoll };
   } catch (e) {
-    await mailProtokoll({ ...proto, status: 'fehler', fehler: (e as Error).message, nachricht: wiederholDaten(m) });
+    const nachricht = wiederholDaten(m);
+    const fehler = (e as Error).message;
+    await mailProtokoll({ ...proto, status: 'fehler', fehler, nachricht, dauer_ms: Date.now() - start,
+      fehler_code: (e as { code?: string }).code ?? codeAus(fehler),
+      still: await autoUebernimmt(fehler, nachricht) });
     throw e;
   }
 }
@@ -314,7 +369,11 @@ async function mailSendenIntern(v: Verbindung, m: MailAuftrag): Promise<MailErge
       signal: AbortSignal.timeout(90_000),
     });
   } catch (e) {
-    throw new BusinessError(`n8n nicht erreichbar: ${(e as Error).message}`, 502);
+    // fetch meldet nur „fetch failed“ – der eigentliche Grund (ECONNREFUSED, ENOTFOUND …) steckt in cause
+    const code = ((e as { cause?: { code?: string } }).cause?.code) ?? '';
+    const x = new BusinessError(`n8n nicht erreichbar: ${(e as Error).message}${code ? ` (${code})` : ''}`, 502);
+    if (code) (x as BusinessError & { code?: string }).code = code;
+    throw x;
   }
   const t = await res.text();
   if ((res.status === 401 || res.status === 403) && N8N_PLATZHALTER.test(v.geheimnis ?? '')) throw new BusinessError(N8N_PLATZHALTER_TEXT, 502);
@@ -341,7 +400,29 @@ interface GespeicherteMail {
 }
 type Nachricht = { wiederholung: Wiederholung } | { mail: GespeicherteMail; folge: MailFolge | null };
 
+/** gespeicherter Inhalt für die Detailansicht (ohne Anhangsdaten); verfuegbar false mit Grund, wenn es keinen gibt */
+export type MailInhalt =
+  | { verfuegbar: false; hinweis: string }
+  | { verfuegbar: true; an: string; cc: string; bcc: string; betreff: string; text: string; html: boolean; antwort_an: string; absender: string | null;
+      anhaenge: { dateiname: string; mime: string; groesse: number }[] };
+export function mailInhalt(nachricht: unknown): MailInhalt {
+  const n = nachricht as Nachricht | null;
+  if (!n) return { verfuegbar: false, hinweis: 'Der Inhalt ist nicht (mehr) gespeichert – Inhalte werden 30 Tage aufbewahrt und gelöscht, sobald eine fehlgeschlagene E-Mail erfolgreich wiederholt wurde.' };
+  if ('wiederholung' in n) {
+    return { verfuegbar: false, hinweis: 'Diese E-Mail enthielt einen Zugangslink oder ein Kennwort – solche Inhalte werden nie gespeichert. Beim erneuten Senden entsteht ein neuer Link.' };
+  }
+  const m = n.mail;
+  return {
+    verfuegbar: true, an: m.an, cc: m.cc, bcc: m.bcc, betreff: m.betreff, text: m.text, html: !!m.html, antwort_an: m.antwort_an, absender: m.absender,
+    // Base64 → Bytes: 3 je 4 Zeichen, abzüglich Füllzeichen
+    anhaenge: m.anhaenge.map((a) => ({ dateiname: a.dateiname, mime: a.mime ?? 'application/pdf',
+      groesse: Math.floor((a.inhalt.length * 3) / 4) - (a.inhalt.endsWith('==') ? 2 : a.inhalt.endsWith('=') ? 1 : 0) })),
+  };
+}
+
 export const WIEDERHOLBAR = ['fehler', 'nicht_gesendet'];
+/** Wiederholung von Hand: die neue E-Mail verweist auf den Eintrag (eine automatische setzt den Kontext selbst, still) */
+const imKontext = <T>(id: number, fn: () => Promise<T>): Promise<T> => (wiederholKontext.getStore() ? fn() : alsWiederholung(id, false, fn));
 
 /** Hinweis, warum ein Eintrag nicht erneut gesendet werden kann (null = kann) */
 export function nichtWiederholbar(p: { status: string; nachricht: unknown; erneut_status: string | null }): string | null {
@@ -380,19 +461,19 @@ export async function mailWiederholen(tx: Tx, id: number, wer: string, hooks: Wi
     if ('wiederholung' in n) {
       const w = n.wiederholung;
       if (w.art === 'NEU_AUSLOESEN') throw new BusinessError((w as { hinweis: string }).hinweis);
-      const t = await hooks.wiederholen(tx, w, wer);
+      const t = await imKontext(id, () => hooks.wiederholen(tx, w, wer));
       if (t === null) throw new BusinessError(`Für diese E-Mail (${w.art}) gibt es keine Wiederholung mehr – bitte in der Anwendung neu auslösen.`);
       text = t;
     } else {
       const m = n.mail;
-      const r = await mailSenden({
+      const r = await imKontext(id, () => mailSenden({
         modus: m.modus, anwendung: m.anwendung, objekt: m.objekt, an: m.an, cc: m.cc, bcc: m.bcc, betreff: m.betreff, text: m.text,
         html: m.html, antwort_an: m.antwort_an || undefined, benutzer: wer, organisation: m.organisation ?? undefined,
         // Absender wie beim ersten Versuch; hatte der keinen persönlichen, auch jetzt nicht den des Wiederholenden
         ...(m.absender ? { absender: m.absender, absender_name: m.absender_name ?? '' } : { persoenlich: false }),
         anhaenge: m.anhaenge.map((a) => ({ ...a, inhalt: Buffer.from(a.inhalt, 'base64') })),
         folge: n.folge ?? undefined,
-      });
+      }));
       if (r.status === 'fehler') throw new Error(r.fehler ?? 'n8n meldet einen Fehler');
       status = r.status;
       if (n.folge && r.status === 'gesendet') warnungen.push(...((await hooks.folge(tx, n.folge)) ?? [`Nachziehen für ${n.folge.art} nicht möglich – bitte in der Anwendung prüfen.`]));
@@ -445,18 +526,18 @@ export async function mailErneutSenden(tx: Tx, id: number, wer: string, hooks: W
   const warnungen: string[] = [];
   try {
     if ('wiederholung' in n) {
-      const t = await hooks.wiederholen(tx, n.wiederholung, wer, cc ?? undefined);
+      const t = await imKontext(id, () => hooks.wiederholen(tx, n.wiederholung, wer, cc ?? undefined));
       if (t === null) throw new BusinessError(`Für diese E-Mail (${n.wiederholung.art}) gibt es keine Wiederholung mehr – bitte in der Anwendung neu auslösen.`);
       text = t;
     } else {
       const m = n.mail;
-      const r = await mailSenden({
+      const r = await imKontext(id, () => mailSenden({
         modus: m.modus, anwendung: m.anwendung, objekt: m.objekt, an: m.an, cc: ccMit(m.cc, cc), bcc: m.bcc, betreff: m.betreff, text: m.text,
         html: m.html, antwort_an: m.antwort_an || undefined, benutzer: wer, organisation: m.organisation ?? undefined,
         ...(m.absender ? { absender: m.absender, absender_name: m.absender_name ?? '' } : { persoenlich: false }),
         anhaenge: m.anhaenge.map((a) => ({ ...a, inhalt: Buffer.from(a.inhalt, 'base64') })),
         folge: offen ? n.folge ?? undefined : undefined,
-      });
+      }));
       if (r.status === 'fehler') throw new Error(r.fehler ?? 'n8n meldet einen Fehler');
       status = r.status;
       if (offen && n.folge && r.status === 'gesendet') warnungen.push(...((await hooks.folge(tx, n.folge)) ?? [`Nachziehen für ${n.folge.art} nicht möglich – bitte in der Anwendung prüfen.`]));

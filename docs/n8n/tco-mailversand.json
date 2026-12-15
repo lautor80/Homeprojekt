@@ -198,7 +198,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ status: 'gesendet', message_id: $json.messageId || '', zeitpunkt: $now.toISO(), von: $('Mail aufbereiten').first().json.von, hinweis: $('Mail aufbereiten').first().json.hinweis, empfaenger: ($json.accepted || []).join(', '), anhaenge: $('Mail aufbereiten').first().json.anhaenge }) }}",
+        "responseBody": "={{ JSON.stringify({ status: 'gesendet', message_id: $json.messageId || '', zeitpunkt: $now.toISO(), von: $('Mail aufbereiten').first().json.von, hinweis: $('Mail aufbereiten').first().json.hinweis, empfaenger: ($json.accepted || []).join(', '), abgelehnt: ($json.rejected || []).join(', '), smtp_antwort: String($json.response || ''), anhaenge: $('Mail aufbereiten').first().json.anhaenge }) }}",
         "options": {}
       },
       "id": "a7",
@@ -228,7 +228,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ status: 'fehler', fehler: String(($json.error && ($json.error.message || $json.error)) || $json.message || 'Versand fehlgeschlagen'), zeitpunkt: $now.toISO() }) }}",
+        "responseBody": "={{ JSON.stringify({ status: 'fehler', fehler: String(($json.error && ($json.error.message || $json.error)) || $json.message || 'Versand fehlgeschlagen'), fehler_code: String(($json.error && ($json.error.code || $json.error.responseCode)) || $json.code || $json.responseCode || ''), smtp_antwort: String(($json.error && $json.error.response) || $json.response || ''), zeitpunkt: $now.toISO() }) }}",
         "options": {}
       },
       "id": "a9",

@@ -106,7 +106,24 @@ Suche (Name, Adresse, Vorgang, Betreff, Fehler), Anwendung, Status, Zeitraum (Vo
 und „Sammeln nach“ Person, Empfänger, Vorgang, Anwendung oder Status. Die Spalte **Person** nennt, wem die Empfängeradresse gehört:
 Benutzer aus dem Kern, Mitglieder (auch Adresse des Zahlers), Hallenkunden und Registrierungen aus dem Modul (`ServerModule.mailPersonen`).
 So findet die Suche nach einem Namen alle E-Mails an dessen Adresse, auch wenn noch kein Benutzer angelegt ist.
-Ein Klick auf eine Zeile zeigt die Einzelheiten (Fehlertext, tatsächlicher Absender, Wiederholung); der Inhalt der E-Mail wird nie angezeigt.
+Ein Klick auf eine Zeile zeigt die Einzelheiten: Fehlertext mit Code und Klartext (`fehlerErklaerung`), tatsächlicher Absender,
+**Message-ID**, **Antwort des Mailservers** (`smtp_antwort`, daraus die Queue-ID), angenommene und abgelehnte Empfänger, Dauer der Übergabe und
+den **Zeitverlauf** (Übergabe, Wiederholungen über `ursprung_id`, Rückmeldungen, nächster automatischer Versuch).
+**„Inhalt anzeigen“** (`GET /api/mail/uebersicht/:id/inhalt`) zeigt Empfänger, Betreff, Text (HTML in einem abgeschotteten `iframe`) und die
+Namen der Anhänge – nur mit `core.mail:edit` (wer erneut senden darf, verschickt den Inhalt ohnehin), nie die Anhangsdaten, nie Zugangslinks.
+
+Damit Antwort des Mailservers und Fehlercode ankommen, liefert der Workflow sie seit Dezember 2026 mit (`smtp_antwort`, `abgelehnt`,
+`fehler_code` in „Antwort gesendet“ bzw. „Antwort Fehler“) – nach dem Update **den Workflow in n8n neu importieren**. Ohne den Import bleiben
+diese Felder leer; Message-ID und Fehlertext kommen wie bisher.
+
+### Automatische Wiederholung
+
+Der Job **„E-Mails nach vorübergehendem Fehler erneut senden“** (`core.mail.wiederholen`, alle 5 Minuten) sendet E-Mails, die an einem
+vorübergehenden Fehler scheiterten (`voruebergehenderFehler`: `ENETUNREACH`, `ETIMEDOUT`, `ECONNREFUSED`, `ECONNRESET`, `EAI_AGAIN`,
+„n8n nicht erreichbar“, SMTP 421/450/451/452 bzw. 4.x.x), nach 5, 15 und 60 Minuten erneut – nur innerhalb von 24 Stunden und nur mit
+gespeichertem Inhalt bzw. Wiederholungsanleitung. Bis dahin steht keine Störung im Arbeitsvorrat; scheitert auch der dritte Versuch, wird sie
+gemeldet. Einrichtungsfehler (Webhook, Schlüssel, Anmeldung am Mailserver) und Fehler der Empfängeradresse werden nie automatisch wiederholt.
+Ist der Job ausgeplant, meldet der Versand jeden Fehler wie bisher sofort.
 
 Je Zeile gibt es **„Erneut senden“** (Berechtigung `core.mail:edit`, `POST /api/mail/uebersicht/:id/erneut`): dieselbe E-Mail geht noch einmal an
 den Empfänger, auch wenn sie schon „gesendet“ war und beliebig oft; der **Absender der ersten E-Mail erhält eine Kopie (CC)**. Dafür wird der

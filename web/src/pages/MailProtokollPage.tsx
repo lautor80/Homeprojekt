@@ -18,6 +18,7 @@ import { DIALOG_BREITE } from '../geraet';
  * Zeigt, ob eine E-Mail (z. B. die Bestätigung einer Registrierung) übergeben wurde, mit welchem Absender und mit welchem Fehler.
  * „Protokoll leeren“ bzw. „Gefilterte Einträge löschen“ (Berechtigung core.settings:edit) – nach Anwendung und Zeitraum des Filters.
  * Je Zeile „Erneut senden“ (Berechtigung core.mail:edit): dieselbe E-Mail noch einmal an den Empfänger, der Absender erhält eine Kopie (CC).
+ * Einzelheiten: Zustellung (Message-ID, Antwort des Mailservers, Queue-ID), Klartext zum Fehler, Zeitverlauf; „Inhalt anzeigen“ nur mit core.mail:edit.
  */
 interface Eintrag {
   id: number; zeit: string; anwendung: string | null; objekt: string | null; an: string | null; betreff: string | null;
@@ -25,7 +26,19 @@ interface Eintrag {
   erneut: boolean; erneut_hinweis: string | null; erneut_neuer_link: boolean; cc: string | null;
   erneut_am: string | null; erneut_von: string | null; erneut_status: string | null;
   antworten: Rueckmeldung[];
+  /** Zustellung laut n8n bzw. Mailserver */
+  message_id: string | null; smtp_antwort: string | null; angenommen: string | null; abgelehnt: string | null; fehler_code: string | null;
+  dauer_ms: number | null; erklaerung: string | null;
+  /** Wiederholungen: Verweis auf den ursprünglichen Eintrag bzw. die Wiederholungen dieses Eintrags; automatische Versuche */
+  ursprung_id: number | null; wiederholungen: Versuch[]; auto_versuche: number; auto_letzter: string | null; auto_naechster: string | null;
+  /** Inhalt gespeichert (anzeigbar mit core.mail:edit) */
+  inhalt_gespeichert: boolean;
 }
+interface Versuch { id: number; zeit: string; status: string; fehler: string | null; benutzer: string | null; smtp_antwort: string | null }
+type Inhalt =
+  | { verfuegbar: false; hinweis: string }
+  | { verfuegbar: true; an: string; cc: string; bcc: string; betreff: string; text: string; html: boolean; antwort_an: string; absender: string | null;
+      anhaenge: { dateiname: string; mime: string; groesse: number }[] };
 /** Rückmeldung zu einer gesendeten E-Mail: Unzustellbar-Meldung des Mailservers, Abwesenheitsnotiz oder Antwort (ohne Inhalt) */
 interface Rueckmeldung { art: 'unzustellbar' | 'abwesenheit' | 'antwort'; zeit: string; von: string | null; betreff: string | null; grund: string | null }
 interface Antwort { zeilen: Eintrag[]; anwendungen: string[]; gekuerzt: boolean }
@@ -56,6 +69,34 @@ const zeitText = (z: string) => `${z.slice(8, 10)}.${z.slice(5, 7)}.${z.slice(0,
 /** „JJJJ-MM-TT“ → „TT.MM.JJJJ“ */
 const tagText = (t: string) => `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}`;
 
+/** ISO-Zeitpunkt → „TT.MM.JJJJ HH:MM“ in Ortszeit */
+const isoText = (iso: string) => { const d = new Date(iso); return `${tag(d).split('-').reverse().join('.')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+/** Queue-ID des Mailservers aus seiner Antwort („250 2.0.0 Ok: queued as 4ABC12“, „250 OK id=1a2b-…“) */
+const queueId = (antwort: string | null) => (antwort ? /queued as ([A-Za-z0-9.-]+)/i.exec(antwort)?.[1] ?? /\bid=([A-Za-z0-9.-]+)/i.exec(antwort)?.[1] ?? null : null);
+const groesseText = (b: number) => (b < 1024 ? `${b} Byte` : b < 1024 * 1024 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+
+/** Zeitverlauf einer E-Mail: Übergabe, Wiederholungen, Rückmeldungen, nächster automatischer Versuch – nach Zeit sortiert */
+interface Schritt { zeit: string; text: string; state: State }
+function verlauf(e: Eintrag): Schritt[] {
+  const s: Schritt[] = [{
+    zeit: e.zeit, state: STATUS[e.status]?.state ?? 'None',
+    text: `${e.ursprung_id ? `Wiederholung von Eintrag ${e.ursprung_id}` : 'An n8n übergeben'}${e.benutzer ? ` (ausgelöst von ${e.benutzer})` : ''}: `
+      + `${STATUS[e.status]?.text ?? e.status}${e.dauer_ms != null ? ` nach ${(e.dauer_ms / 1000).toFixed(1)} s` : ''}`
+      + (e.status === 'gesendet' && e.smtp_antwort ? ` – Mailserver: ${e.smtp_antwort}` : '') + (fehlgeschlagen(e) && e.fehler ? ` – ${e.fehler}` : ''),
+  }];
+  for (const w of e.wiederholungen ?? []) {
+    s.push({ zeit: w.zeit, state: STATUS[w.status]?.state ?? 'None',
+      text: `Erneut gesendet${w.benutzer ? ` von ${w.benutzer}` : ''} (Eintrag ${w.id}): ${STATUS[w.status]?.text ?? w.status}${w.fehler ? ` – ${w.fehler}` : w.smtp_antwort ? ` – ${w.smtp_antwort}` : ''}` });
+  }
+  for (const a of e.antworten ?? []) {
+    s.push({ zeit: `${a.zeit}:00`, state: a.art === 'unzustellbar' ? 'Negative' : 'Information',
+      text: `${ART[a.art] ?? a.art}${a.von ? ` von ${a.von}` : ''}${a.betreff ? ` „${a.betreff}“` : ''}${a.grund ? `: ${a.grund}` : ''}` });
+  }
+  s.sort((a, b) => a.zeit.localeCompare(b.zeit));
+  if (e.auto_naechster) s.push({ zeit: '', state: 'Information', text: `Nächster automatischer Versuch ab ${isoText(e.auto_naechster)} (${e.auto_versuche + 1}. von 3)` });
+  return s;
+}
+
 const fehlgeschlagen = (e: Eintrag) => e.status === 'fehler' || e.status === 'nicht_gesendet';
 const unzustellbar = (e: Eintrag) => (e.antworten ?? []).some((a) => a.art === 'unzustellbar');
 /** angezeigter Status: „gesendet“ wird zu „unzustellbar“, sobald der Mailserver die E-Mail zurückgemeldet hat */
@@ -68,6 +109,7 @@ function erneutText(e: Eintrag): string {
   if (e.erneut_am) {
     return `${e.erneut_status === 'fehler' ? 'Wiederholung fehlgeschlagen' : 'Erneut gesendet'} am ${zeitText(e.erneut_am)}${e.erneut_von ? ` von ${e.erneut_von}` : ''}`;
   }
+  if (e.auto_naechster) return `wird automatisch erneut gesendet (ab ${isoText(e.auto_naechster).slice(11)})`;
   // warum eine fehlgeschlagene E-Mail nicht wiederholbar ist; bei gesendeten steht der Grund nur am Knopf
   return fehlgeschlagen(e) && e.erneut_hinweis ? e.erneut_hinweis : '';
 }
@@ -102,6 +144,11 @@ export function MailProtokollPage() {
   const [frage, setFrage] = useState<Eintrag | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [meldung, setMeldung] = useState<{ ok: boolean; text: string } | null>(null);
+  const [inhalt, setInhalt] = useState<{ e: Eintrag; i: Inhalt | null; fehler?: string } | null>(null);
+  async function inhaltZeigen(e: Eintrag) {
+    setInhalt({ e, i: null });
+    try { setInhalt({ e, i: await api.get<Inhalt>(`/api/mail/uebersicht/${e.id}/inhalt`) }); } catch (x) { setInhalt({ e, i: null, fehler: (x as Error).message }); }
+  }
   const l = useLoad(() => api.get<Antwort>('/api/mail/uebersicht' + qs(query)), [query]);
   const daten = useMemo(() => (l.data?.zeilen ?? []).map(zeile), [l.data]);
   const suchen = (x = f) => { setF(x); setQuery({ ...x }); };
@@ -236,6 +283,7 @@ export function MailProtokollPage() {
                   <>
                     {detail?.an && <Button design="Transparent" icon="filter" onClick={() => { const an = detail.an ?? ''; setDetail(null); suchen({ ...f, suche: an }); }}>Alle E-Mails an diese Adresse</Button>}
                     {detail?.objekt && <Button design="Transparent" icon="filter" onClick={() => { const o = detail.objekt ?? ''; setDetail(null); suchen({ ...f, suche: o }); }}>Alle E-Mails zum Vorgang</Button>}
+                    {darfSenden && detail?.inhalt_gespeichert && <Button design="Transparent" icon="email-read" onClick={() => inhaltZeigen(detail)}>Inhalt anzeigen</Button>}
                     {darfSenden && detail && sendenKnopf(detail)}
                     <Button design="Emphasized" onClick={() => setDetail(null)}>Schließen</Button>
                   </>
@@ -250,16 +298,52 @@ export function MailProtokollPage() {
             <Attribute label="Betreff" wide>{detail.betreff || '–'}</Attribute>
             <Attribute label="Absender">{detail.von ?? detail.absender ?? '–'}{detail.von && detail.absender && detail.von !== detail.absender ? ` (gewünscht: ${detail.absender})` : ''}</Attribute>
             <Attribute label="Ausgelöst von">{detail.benutzer || '–'}</Attribute>
-            {(detail.antworten ?? []).map((a, i) => (
-              <Attribute key={i} label={`${ART[a.art] ?? a.art} · ${zeitText(a.zeit)}`} wide>
-                <Text style={{ whiteSpace: 'pre-wrap' }}>{[a.von && `von ${a.von}`, a.betreff && `„${a.betreff}“`, a.grund].filter(Boolean).join('\n')}</Text>
-              </Attribute>
-            ))}
-            {detail.fehler && <Attribute label="Fehler / Hinweis" wide><Text style={{ whiteSpace: 'pre-wrap' }}>{detail.fehler}</Text></Attribute>}
+            {detail.fehler && <Attribute label="Fehler / Hinweis" wide><Text style={{ whiteSpace: 'pre-wrap' }}>{detail.fehler}{detail.fehler_code ? ` (Code ${detail.fehler_code})` : ''}</Text></Attribute>}
+            {detail.erklaerung && <Attribute label="Was bedeutet das?" wide><Text style={{ whiteSpace: 'pre-wrap' }}>{detail.erklaerung}</Text></Attribute>}
+            <Attribute label="Message-ID">{detail.message_id ? `<${detail.message_id}>` : '–'}</Attribute>
+            <Attribute label="Queue-ID (Mailserver)">{queueId(detail.smtp_antwort) ?? '–'}</Attribute>
+            {detail.smtp_antwort && <Attribute label="Antwort des Mailservers" wide><Text style={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace' }}>{detail.smtp_antwort}</Text></Attribute>}
+            {detail.angenommen && <Attribute label="Angenommen für">{detail.angenommen}</Attribute>}
+            {detail.abgelehnt && <Attribute label="Abgelehnt für">{detail.abgelehnt}</Attribute>}
+            {detail.dauer_ms != null && <Attribute label="Dauer der Übergabe">{(detail.dauer_ms / 1000).toFixed(1)} s</Attribute>}
+            <Attribute label="Zeitverlauf" wide>
+              <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: '0.75rem', rowGap: '0.25rem' }}>
+                {verlauf(detail).map((v, i) => (
+                  <div key={i} style={{ display: 'contents' }}>
+                    <Text style={{ whiteSpace: 'nowrap' }}>{v.zeit ? zeitText(v.zeit) : 'geplant'}</Text>
+                    <ObjectStatus state={v.state} style={{ whiteSpace: 'normal' }}>{v.text}</ObjectStatus>
+                  </div>
+                ))}
+              </div>
+            </Attribute>
             {(erneutText(detail) || (!detail.erneut && detail.erneut_hinweis)) && (
               <Attribute label="Erneut senden" wide>{[erneutText(detail), !detail.erneut && !fehlgeschlagen(detail) ? detail.erneut_hinweis : null].filter(Boolean).join(' · ')}</Attribute>
             )}
           </Attributes>
+        )}
+      </Dialog>
+      <Dialog open={!!inhalt} headerText={inhalt ? `Inhalt: ${inhalt.e.betreff ?? ''}` : ''} onClose={() => setInhalt(null)} style={{ width: DIALOG_BREITE.L }}
+              footer={<FussLeiste endContent={<Button design="Emphasized" onClick={() => setInhalt(null)}>Schließen</Button>} />}>
+        {inhalt?.fehler && <MessageStrip design="Negative" hideCloseButton>{inhalt.fehler}</MessageStrip>}
+        {inhalt && !inhalt.i && !inhalt.fehler && <Text>Wird geladen …</Text>}
+        {inhalt?.i && !inhalt.i.verfuegbar && <MessageStrip design="Information" hideCloseButton>{inhalt.i.hinweis}</MessageStrip>}
+        {inhalt?.i?.verfuegbar && (
+          <>
+            <Attributes>
+              <Attribute label="An">{inhalt.i.an || '–'}</Attribute>
+              {inhalt.i.cc && <Attribute label="CC">{inhalt.i.cc}</Attribute>}
+              {inhalt.i.bcc && <Attribute label="BCC">{inhalt.i.bcc}</Attribute>}
+              {inhalt.i.antwort_an && <Attribute label="Antwort an">{inhalt.i.antwort_an}</Attribute>}
+              <Attribute label="Betreff" wide>{inhalt.i.betreff}</Attribute>
+              {inhalt.i.anhaenge.length > 0 && (
+                <Attribute label="Anhänge" wide>{inhalt.i.anhaenge.map((a) => `${a.dateiname} (${groesseText(a.groesse)})`).join(' · ')}</Attribute>
+              )}
+            </Attributes>
+            {/* HTML in einem abgeschotteten Rahmen: keine Skripte, keine Formulare, kein Zugriff auf das Portal */}
+            {inhalt.i.html
+              ? <iframe title="Inhalt der E-Mail" sandbox="" srcDoc={inhalt.i.text} style={{ width: '100%', height: '55vh', border: '1px solid var(--sapGroup_ContentBorderColor)', marginTop: '0.75rem', background: '#fff' }} />
+              : <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--sapFontFamily)', marginTop: '0.75rem', maxHeight: '55vh', overflow: 'auto' }}>{inhalt.i.text}</pre>}
+          </>
         )}
       </Dialog>
     </AppPage>
