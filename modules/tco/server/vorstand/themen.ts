@@ -23,7 +23,7 @@ import { BALD_TAGE } from '../checklisten/logik.js';
 import type { Db } from '../verein.js';
 import { linkPruefen } from './format.js';
 import { ANLAGE_MAX, namensPersonen, topAnlegen, verantwortlicheNormal } from './logik.js';
-import { anlageAnlegen, linkAnlegen } from './anlagen.js';
+import { themenAnlagenInTop } from './anlagen.js';
 import { beschlussNr, sitzungNr, verantwortlicheAnzeigen } from './regeln.js';
 import { verlaufLesen, type VerlaufPunkt } from './verlauf.js';
 import { hatAnmerkungen, systemEintrag } from './anmerkungen.js';
@@ -476,12 +476,7 @@ export async function themaZuordnen(tx: Db, sitzungId: number, themaId: number, 
   const themen = [themaId, ...teile.map((x) => Number(x.id))];
   // Dateien in Paperless: nur die Verknüpfung übernehmen (Issue 639); noch nicht abgelegte kommen mit Inhalt und werden über die
   // Prüfsumme demselben Paperless-Dokument zugeordnet
-  for (const a of await tx`select dateiname, mime, inhalt, url, paperless_id, immich_id, art, groesse from tco.vs_themen_anlagen where thema_id = any(${themen}) order by array_position(${themen}::int[], thema_id), id`) {
-    if (a.url) await linkAnlegen(tx, sitzungId, { top_id: topId, url: a.url as string, bezeichnung: a.dateiname as string }, wer);
-    else await anlageAnlegen(tx, sitzungId, { top_id: topId, dateiname: a.dateiname as string, mime: a.mime as string, art: a.art === 'BILD' ? 'BILD' : null,
-      ...(a.inhalt ? { inhalt: Buffer.from(a.inhalt as Uint8Array) } : a.immich_id ? { immich_id: a.immich_id as string, groesse: Number(a.groesse) }
-        : { paperless_id: Number(a.paperless_id), groesse: Number(a.groesse) }) }, wer);
-  }
+  await themenAnlagenInTop(tx, sitzungId, topId, themen, wer);
   await tx`update tco.vs_themen set top_id = ${topId}, zuletzt_sitzung_id = ${alt ? Number(alt.sitzung_id) : (t.zuletzt_sitzung_id as number | null) ?? null},
                                     kette = (select coalesce(kette, id) from tco.vs_tops where id = ${topId}),
                                     geaendert_am = now(), geaendert_von = ${wer} where id = ${themaId}`;

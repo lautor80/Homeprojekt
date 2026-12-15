@@ -55,7 +55,7 @@ Es gibt nur eine Art von Aufgabe, egal wo du sie anlegst: in der Sitzung am Tage
 
 ## Umlaufbeschluss
 
-Kleine Entscheidungen zwischen den Sitzungen beschließt der Vorstand online. Ein geparktes Thema startest du mit **Online abstimmen** oder im Reiter **Umlaufbeschlüsse** mit **Umlaufbeschluss starten**. Jedes Vorstandsmitglied stimmt ab. Der Beschluss ist gefasst, sobald **zwei Drittel** der Vorstandsmitglieder zugestimmt haben – auch vor Ablauf der Frist. Enthaltung und fehlende Stimme zählen nicht als Zustimmung. Das Ergebnis kommt automatisch als Punkt ins nächste Protokoll.
+Kleine Entscheidungen zwischen den Sitzungen beschließt der Vorstand online. Ein geparktes Thema startest du mit **Online abstimmen** oder im Reiter **Umlaufbeschlüsse** mit **Umlaufbeschluss starten**. Jedes Vorstandsmitglied stimmt ab. Der Beschluss ist gefasst, sobald **zwei Drittel** der Vorstandsmitglieder zugestimmt haben – auch vor Ablauf der Frist. Enthaltung und fehlende Stimme zählen nicht als Zustimmung. Das Ergebnis kommt automatisch als Punkt ins nächste Protokoll – mit den Anlagen des Umlaufs als Anlagen des Punkts. Am Eintrag öffnen **Umlauf** (Wortlaut, Stimmen, Anlagen) und **Thema** (Aufgaben, Anmerkungen) die zugehörigen Unterlagen.
 
 ![Dialog „Umlaufbeschluss starten“ mit Wortlaut, Regel „zwei Drittel“, Frist und Abstimmenden (Beispiel mit erfundenen Namen)](bilder/vorstand-umlauf-starten.png)
 
@@ -246,7 +246,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 - **So geht es:** Link aus E-Mail oder Push öffnen bzw. im Reiter den Umlauf wählen: **Zustimmung**, **Ablehnung**, **Enthaltung** oder **In Sitzung besprechen**.
 - **Wer darf:** die eingetragenen Abstimmenden.
-- **Danach:** Mit zwei Dritteln Zustimmung ist der Beschluss gefasst, auch vor Fristende: Er bekommt eine Beschlussnummer, das Thema ist abgeschlossen und eine hinterlegte Folgeaufgabe wird angelegt. **In Sitzung besprechen** braucht eine kurze Begründung; reicht das, um den Umlauf zu beenden, bleibt das Thema mit hoher Priorität im **Themenparkplatz** für die nächste Sitzung. Das Ergebnis kommt in jedem Fall als Punkt ins nächste Protokoll und ins Beschlussregister.
+- **Danach:** Mit zwei Dritteln Zustimmung ist der Beschluss gefasst, auch vor Fristende: Er bekommt eine Beschlussnummer, das Thema ist abgeschlossen und eine hinterlegte Folgeaufgabe wird angelegt. **In Sitzung besprechen** braucht eine kurze Begründung; reicht das, um den Umlauf zu beenden, bleibt das Thema mit hoher Priorität im **Themenparkplatz** für die nächste Sitzung. Das Ergebnis kommt in jedem Fall als Punkt ins nächste Protokoll und ins Beschlussregister; die Anlagen des Umlaufs stehen dort als Anlagen des Punkts, und **Umlauf** bzw. **Thema** am Eintrag führen zurück zu Abstimmung und Thema.
 
 ### Umlauf zurückziehen, Stimmliste, in Paperless ablegen
 

@@ -41,6 +41,8 @@ export interface Eintrag {
   folie_kurz: string | null;
   /** wer hat erfasst bzw. zuletzt inhaltlich geändert, und wann */
   erstellt_am: string | null; erstellt_von: string | null; geaendert_am: string | null; geaendert_von: string | null;
+  /** aus einem Umlaufbeschluss übertragen: Umlauf und Thema (Anlagen, Anmerkungen, Stimmen) aus dem TOP erreichbar */
+  umlauf?: { id: number; thema_id: number; titel: string } | null;
 }
 export const EINTRAG_ART_TEXT: Record<Eintrag['art'], string> = { BESCHLUSS: 'Beschluss', AUFGABE: 'Aufgabe', INFO: 'Info', FOLIE: 'Folie' };
 export interface Top {

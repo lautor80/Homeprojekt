@@ -129,6 +129,8 @@ export interface Eintrag {
   erstellt_am: string | null; erstellt_von: string | null; geaendert_am: string | null; geaendert_von: string | null;
   /** Art AUFGABE: die vollwertige Aufgabe am Thema zu dieser Protokollzeile (protokoll-aufgabe.ts); null = nur Protokollzeile */
   schritt_id?: number | null;
+  /** aus einem Umlaufbeschluss übertragen (vs_umlauf.eintrag_id): Umlauf und sein Thema, damit beides aus dem TOP erreichbar ist */
+  umlauf?: { id: number; thema_id: number; titel: string } | null;
 }
 export interface Top {
   id: number; pos: number; nr: number; titel: string; verantwortlich: string | null; text: string | null; status: 'OFFEN' | 'ERLEDIGT' | 'VERTAGT'; eintraege: Eintrag[];
@@ -261,6 +263,13 @@ export async function sitzungLesen(db: Db, id: number): Promise<SitzungDetail> {
   }
   const eintraege = (await db`select ${EINTRAG_SQL(db)} from tco.vs_eintraege x join tco.vs_tops t on t.id = x.top_id where t.sitzung_id = ${id} order by x.pos, x.id`).map(eintragAus);
   for (const e of eintraege) tops.find((t) => t.id === e.top_id)?.eintraege.push(e);
+  if (eintraege.length) {
+    const umlaeufe = await db`select id, thema_id, titel, eintrag_id from tco.vs_umlauf where eintrag_id = any(${eintraege.map((e) => e.id)})`;
+    for (const u of umlaeufe) {
+      const e = eintraege.find((x) => x.id === Number(u.eintrag_id));
+      if (e) e.umlauf = { id: Number(u.id), thema_id: Number(u.thema_id), titel: u.titel as string };
+    }
+  }
   // Verantwortliche immer mit Vornamen anzeigen (auch alte Kürzel wie „laub“, „kas“)
   const personen = tops.some((t) => t.verantwortlich || t.eintraege.some((e) => e.verantwortlich)) ? await namensPersonen(db) : [];
   for (const t of tops) {

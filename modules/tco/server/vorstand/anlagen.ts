@@ -52,3 +52,27 @@ export async function anlageLoeschen(tx: Db, id: number, aid: number, wer: strin
   await tx`delete from tco.vs_anlagen where id = ${aid} and sitzung_id = ${id}`;
   await beruehren(tx, id, wer);
 }
+
+/**
+ * Anlagen von Themen als Anlagen eines Tagesordnungspunkts übernehmen – beim Einplanen eines Themas und beim Übertragen eines
+ * Umlaufbeschlusses (TOP „Umlaufbeschlüsse seit der letzten Sitzung“): Dateien in Paperless nur als Verknüpfung (Issue 639),
+ * noch nicht abgelegte mit Inhalt (dieselbe Prüfsumme führt zum selben Paperless-Dokument), Links als Link.
+ * `nurThema`: ohne die Anlagen der Aufgaben (Schritte) – beim Umlauf gehören nur die Anlagen des Themas zum Beschluss.
+ * Ergebnis: Anzahl übernommener Anlagen.
+ */
+export async function themenAnlagenInTop(tx: Db, sitzungId: number, topId: number, themen: number[], wer: string, o: { nurThema?: boolean } = {}): Promise<number> {
+  let n = 0;
+  const rows = o.nurThema
+    ? await tx`select dateiname, mime, inhalt, url, paperless_id, immich_id, art, groesse from tco.vs_themen_anlagen
+                where thema_id = any(${themen}) and schritt_id is null order by array_position(${themen}::int[], thema_id), id`
+    : await tx`select dateiname, mime, inhalt, url, paperless_id, immich_id, art, groesse from tco.vs_themen_anlagen
+                where thema_id = any(${themen}) order by array_position(${themen}::int[], thema_id), id`;
+  for (const a of rows) {
+    if (a.url) await linkAnlegen(tx, sitzungId, { top_id: topId, url: a.url as string, bezeichnung: a.dateiname as string }, wer);
+    else await anlageAnlegen(tx, sitzungId, { top_id: topId, dateiname: a.dateiname as string, mime: a.mime as string, art: a.art === 'BILD' ? 'BILD' : null,
+      ...(a.inhalt ? { inhalt: Buffer.from(a.inhalt as Uint8Array) } : a.immich_id ? { immich_id: a.immich_id as string, groesse: Number(a.groesse) }
+        : { paperless_id: Number(a.paperless_id), groesse: Number(a.groesse) }) }, wer);
+    n++;
+  }
+  return n;
+}

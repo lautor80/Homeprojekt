@@ -1,6 +1,7 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { addTage, dat, heute } from '../format.js';
+import { themenAnlagenInTop } from './anlagen.js';
 import type { Db } from '../verein.js';
 import { systemEintrag, type Wer } from './anmerkungen.js';
 import { beruehren, cfgLesen, naechsteBeschlussNr, sitzungFuerAenderung, vorstandLesen } from './logik.js';
@@ -336,7 +337,8 @@ export async function offeneUebertraege(db: Db): Promise<number[]> {
 /**
  * Abgeschlossene Umläufe in das Protokoll einer Sitzung übertragen: TOP „Umlaufbeschlüsse seit der letzten Sitzung“ (nach der
  * Genehmigung des letzten Protokolls bzw. nach dem ersten Punkt) mit je einer Zeile im Text; angenommene als Beschluss mit
- * ihrer Nummer und den Stimmen, die übrigen als Info. Ergebnis: Anzahl.
+ * ihrer Nummer und den Stimmen, die übrigen als Info. Die Anlagen des Umlaufs (Thema) werden Anlagen des Punkts; die Einträge
+ * verweisen über vs_umlauf.eintrag_id auf Umlauf und Thema (in der Sitzung „Umlauf“/„Thema“ am Eintrag). Ergebnis: Anzahl.
  */
 export async function umlaeufeUebertragen(tx: Db, sitzungId: number, wer: string): Promise<number> {
   const s = await sitzungFuerAenderung(tx, sitzungId);
@@ -366,6 +368,9 @@ export async function umlaeufeUebertragen(tx: Db, sitzungId: number, wer: string
       : await tx`insert into tco.vs_eintraege (top_id, pos, art, text, erstellt_von)
                  values (${topId}, ${Number(p.p)}, 'INFO', ${`Umlauf „${u.titel}“: ${u.status_text}. ${u.ergebnis_text ?? ''} Das Thema liegt im Themenparkplatz.`.trim()}, ${wer}) returning id`;
     await tx`update tco.vs_umlauf set sitzung_id = ${sitzungId}, eintrag_id = ${e.id}, geaendert_am = now(), geaendert_von = ${wer} where id = ${u.id}`;
+    // Anlagen des Umlaufs (= Anlagen des Themas ohne die der Aufgaben) gehören inhaltlich zum Beschluss: als Anlagen des TOP übernehmen
+    const [th] = await tx`select thema_id from tco.vs_umlauf where id = ${u.id}`;
+    await themenAnlagenInTop(tx, sitzungId, topId, [Number(th.thema_id)], wer, { nurThema: true });
     zeilen.push(protokollZeile({
       nr: u.nr, titel: u.titel, status: u.status, start: u.erstellt_am.slice(0, 10), ende: (u.abgeschlossen_am ?? u.erstellt_am).slice(0, 10), regel: u.regel,
       ergebnis_text: u.ergebnis_text, stimmen: u.personen.filter((x) => x.stimme).map((x) => ({ name: x.name, stimme: x.stimme!, am: x.am! })), paperless_id: u.paperless_id,
