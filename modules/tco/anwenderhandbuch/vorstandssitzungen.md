@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 10
 apps: /tco/vorstand
 fuer: Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier plant und protokolliert der Vorstand seine Sitzungen: Tagesordnung, Anwesenheit, Protokoll, Beschlüsse und Aufgaben. Zwischen den Sitzungen beschließt er online im Umlauf. Auch die Zuständigkeiten der Ressorts stehen hier.
 
@@ -80,6 +80,198 @@ Der Reiter **Kapazität** zeigt, wer im Vorstand wie stark belastet ist. Je Pers
 - Bestätigte Projektstunden zählen als geleistet und mindern, was noch offen ist.
 - Beantragte Projekte stehen als **vorgemerkt** dabei und zählen erst nach der Genehmigung zur Auslastung.
 - Das Portal sperrt nichts. Es zeigt nur, wo es eng wird.
+
+## Funktionen im Einzelnen: Sitzungen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der App unter **Administration → Rollen**: *ansehen*, *anlegen und protokollieren* (im Folgenden „pflegen“), *Protokolle freigeben*, *Folien* und *Helfer* (nur eigene Aufgaben).
+
+### Neue Sitzung anlegen
+
+- **So geht es:** Reiter **Sitzungen** → **Neue Sitzung**; Art (Vorstandssitzung oder Generalversammlung), Titel, Datum, Uhrzeit und Ort eintragen.
+- **Wer darf:** pflegen.
+- **Danach:** Die Sitzung steht im Stand **Geplant** in der Liste und als Veranstaltung im Vereinskalender; die Vorstandsmitglieder sind Teilnehmer.
+
+### Kopfdaten ändern und Online-Teilnahme hinterlegen
+
+- **So geht es:** In der Sitzung **Kopfdaten** (Dialog **Kopfdaten**) oder **Link zur Online-Teilnahme (Teams) hinterlegen**.
+- **Wer darf:** pflegen, solange das Protokoll nicht freigegeben ist.
+- **Danach:** Titel, Zeit, Ort und Link gelten sofort; der Link gilt auch für die Veranstaltung im Kalender.
+
+### Anwesenheit erfassen
+
+- **So geht es:** In der Teilnehmerliste je Person **da**, **entsch.** oder **fehlt** setzen; **Offene: alle da** setzt alle noch offenen auf anwesend. **Gast** fügt einen Gast hinzu (Gast-Symbol **Gast entfernen**). Das Symbol mit den zwei Pfeilen (**Vorstand neu einlesen, Absagen aus dem Kalender übernehmen**) holt die aktuelle Gruppe „Vorstand“ und Absagen aus dem Kalender. Wer da ist, kann sich auch per QR-Code am eigenen Handy anmelden.
+- **Wer darf:** pflegen; per QR-Code meldet sich jeder Teilnehmer selbst an.
+- **Danach:** Die App zeigt die Beschlussfähigkeit; die Anwesenheit steht im Protokoll.
+
+### Sitzung beginnen, beenden, wieder öffnen
+
+- **So geht es:** **Sitzung beginnen** am Sitzungstag; am Ende **Sitzung beenden**. **Wieder öffnen** holt eine beendete Sitzung zurück in den Stand **Sitzung läuft**.
+- **Wer darf:** pflegen.
+- **Danach:** Beginnen setzt den Stand **Sitzung läuft** und die Startzeit. Beenden setzt das Ende, das Protokoll ist ein **Protokoll im Entwurf** und kann signiert werden.
+
+### Tagesordnungspunkt anlegen, ordnen, löschen
+
+- **So geht es:** **Tagesordnungspunkt** legt einen Punkt an, **Aus dem Parkplatz** (Dialog **Themen aus dem Parkplatz aufnehmen**) übernimmt geparkte Themen. Mit **nach oben**/**nach unten** ordnen, mit **Ändern / Protokolltext** bearbeiten, mit **Löschen** entfernen. **Mit einem Punkt einer früheren Sitzung verketten** verbindet den Punkt mit seinem Vorgänger (Verlauf).
+- **Wer darf:** pflegen.
+- **Danach:** Jeder Punkt hat ein Thema mit Aufgaben, Anmerkungen und Anlagen. Ein aus dem Parkplatz übernommenes Thema verschwindet aus dem Parkplatz.
+
+### Einträge an einem Punkt: Beschluss, Aufgabe, Info, Folie, Anlage, Link
+
+- **So geht es:** Am Punkt **Beschluss**, **Aufgabe**, **Info**, **Folie**, **Anlage** (Datei) oder **Link**. **Thema** öffnet das Thema mit Aufgaben und Anmerkungen.
+- **Wer darf:** pflegen; **Folie** mit dem Recht *Folien*.
+- **Danach:** Beschlüsse erscheinen im Reiter **Beschlüsse** (Beschlussregister). Eine Aufgabe steht im Protokoll und zugleich als Aufgabe am Thema (siehe Aufgaben). Folien landen in der PowerPoint der Sitzung. Anlagen werden in Paperless abgelegt.
+
+### Punkt vertagen, wieder parken, abschließen
+
+- **So geht es:** Am Punkt **Vertagen** bzw. bei Punkten mit Thema **Wieder parken** (nicht dazu gekommen); **Abschließen** bzw. **Wieder öffnen**.
+- **Wer darf:** pflegen.
+- **Danach:** Vertagt: Der Punkt steht im Protokoll als vertagt. Wieder geparkt: Das Thema geht zurück in den Themenparkplatz und kann in die nächste Sitzung. Abgeschlossen: Der Punkt ist erledigt.
+
+### Protokoll signieren
+
+- **So geht es:** Nach **Sitzung beenden** im Abschnitt Signatur **Zustimmung**, **Enthaltung** oder **Ablehnung** wählen, ggf. Kommentar, absenden.
+- **Wer darf:** wer in der Teilnehmerliste steht und einem Mitglied zugeordnet ist.
+- **Danach:** Die Signatur steht unveränderlich im Protokoll; eine neue Meinung kommt als weitere Zeile dazu, es gilt die letzte.
+
+### Protokoll freigeben und Freigabe zurücknehmen
+
+- **So geht es:** **Freigeben** und die Rückfrage **Protokoll freigeben** bestätigen. Zum Korrigieren **Freigabe zurücknehmen** mit Begründung.
+- **Wer darf:** Recht *Protokolle freigeben* (Protokollführer, Vorsitzender).
+- **Danach:** Freigegeben: Das Protokoll ist schreibgeschützt und als PDF in Paperless abgelegt; Aufgaben lassen sich weiter abhaken. Zurückgenommen: Das Protokoll ist wieder Entwurf, die Begründung steht im Änderungsbeleg; danach erneut freigeben.
+
+### Protokoll als PDF, Versionen, Folien herunterladen
+
+- **So geht es:** **Protokoll (PDF)** zeigt das Protokoll, **Versionen** die freigegebenen Fassungen. **Herunterladen (.pptx)** bzw. das Folien-Symbol lädt alle Folien der Sitzung als PowerPoint (Dialog **Alle Folien der Sitzung**, wahlweise mit Deckblatt).
+- **Wer darf:** alle mit *ansehen*.
+- **Danach:** nur Anzeige bzw. Download.
+
+### Sitzung löschen
+
+- **So geht es:** Papierkorb-Symbol **Sitzung löschen** und Rückfrage bestätigen.
+- **Wer darf:** pflegen; nicht bei freigegebenem Protokoll.
+- **Danach:** Sitzung mit Tagesordnung, Beschlüssen und Anlagen ist gelöscht. Die Veranstaltung im Kalender bleibt; lösche sie dort, wenn sie entfällt.
+
+### Alte Protokolle importieren
+
+- **So geht es:** Reiter **Sitzungen**, Import-Symbol (**Alte Protokolle als Markdown-Dateien (.md) oder ZIP mit Anlagen übernehmen**), Dateien wählen.
+- **Wer darf:** pflegen.
+- **Danach:** Je Datei eine Sitzung mit Tagesordnung, Beschlüssen und Aufgaben. Aufgaben daraus stehen unter **Nur im Protokoll**, bis du sie übernimmst.
+
+## Funktionen im Einzelnen: Aufgaben
+
+### Aufgabe anlegen und ändern
+
+- **So geht es:** Am Punkt **Aufgabe**, im Thema **Aufgabe**, im Reiter **Aufgaben** **Neue Aufgabe** oder im Projekt. Im Dialog **Neue Aufgabe** Titel, Verantwortlichen (**Vorstand**, **Helfer**, **Mitglied** oder extern), Termin, **Aufwand** und Beschreibung. Ändern mit dem Stift (**ändern**).
+- **Wer darf:** pflegen.
+- **Danach:** Der Verantwortliche bekommt eine E-Mail mit persönlichem Link (Helfer ohne Portalzugang sehen die Aufgabe nur über diesen Link) und findet sie in [Meine Aufgaben](kapitel:tco-meine-aufgaben). Drei Tage vor dem Termin kommt eine Erinnerung, danach höchstens wöchentlich. Der Aufwand zählt in der Kapazität.
+
+### Stand setzen: in Arbeit, erledigt, entfällt, wieder öffnen
+
+- **So geht es:** An der Aufgabe **in Arbeit**, **erledigt** (Haken) oder in den Details **entfällt**; **wieder öffnen** holt sie zurück. In der Sitzung genügt das Abhaken der Protokollzeile.
+- **Wer darf:** pflegen; der Verantwortliche selbst (auch als Helfer).
+- **Danach:** Protokollzeile und Aufgabe haben immer denselben Stand. Bei **erledigt** geht eine Meldung an den Betreuer der Aufgabe, im Verlauf steht ein Systemeintrag.
+
+### Persönlichen Link kopieren, per WhatsApp senden, neuen Link erzeugen
+
+- **So geht es:** An der Aufgabe **persönlichen Link kopieren**, **per WhatsApp senden** oder **neuen Link erzeugen**.
+- **Wer darf:** pflegen.
+- **Danach:** Mit dem Link öffnet der Verantwortliche seine Aufgabe ohne Anmeldung. Ein neuer Link macht den bisherigen ungültig, z. B. wenn er weitergegeben wurde.
+
+### Antworten, Anmerkungen korrigieren und zurücknehmen
+
+- **So geht es:** In den Details **Antworten** (mit Dateien). Anmerkungen am Thema korrigierst du mit **Korrektur als neue Anmerkung erfassen** und nimmst eigene mit **eigene Anmerkung zurücknehmen** (Rückfrage **Anmerkung zurücknehmen** mit Grund) zurück.
+- **Wer darf:** pflegen; Antworten auch der Verantwortliche.
+- **Danach:** Einträge sind unveränderlich und verkettet: Eine Korrektur steht als neue Zeile, eine zurückgenommene Anmerkung bleibt durchgestrichen sichtbar. Interne Anmerkungen (Schloss) sieht nur der Vorstand.
+
+### Aufgabe löschen
+
+- **So geht es:** Papierkorb an der Aufgabe.
+- **Wer darf:** pflegen; nur solange die Aufgabe offen ist, niemand benachrichtigt wurde und keine Dateien dranhängen. Sonst **entfällt** setzen.
+- **Danach:** Die Aufgabe ist weg, auch aus der Kapazität.
+
+### Aufgaben aus Checkliste übernehmen oder als Checkliste speichern
+
+- **So geht es:** Im Thema **Aus Checkliste übernehmen** (Dialog **Aufgaben aus einer Checkliste übernehmen**, Checkliste wählen, **Übernehmen**) bzw. **Als Checkliste speichern** (Dialog **Aufgaben als Checkliste speichern**, **Checkliste anlegen**).
+- **Wer darf:** pflegen; speichern zusätzlich mit dem Recht, Checklisten anzulegen.
+- **Danach:** Übernehmen legt je Punkt der Checkliste eine Aufgabe an. Speichern legt eine neue Checkliste aus den Aufgaben an, z. B. für das nächste Jahr; **Zu den Checklisten** führt hin.
+
+### Aufgaben nur im Protokoll übernehmen
+
+- **So geht es:** Reiter **Aufgaben**, Bereich **Nur im Protokoll**: Aufgaben-Symbol an der Zeile oder **Alle offenen als Aufgaben übernehmen**.
+- **Wer darf:** pflegen.
+- **Danach:** Die Zeilen werden vollwertige Aufgaben mit Verlauf, Dateien und Erinnerung. Das Protokoll bleibt unverändert.
+
+## Funktionen im Einzelnen: Themenparkplatz
+
+### Thema parken, ändern, löschen
+
+- **So geht es:** Reiter **Themenparkplatz** → **Thema parken** (Titel, Beschreibung, Priorität **hoch**/**mittel**/**niedrig**, Ressort, Betrag). Thema anklicken zum Ändern; **Thema löschen** nur, solange es in keiner Sitzung war.
+- **Wer darf:** pflegen.
+- **Danach:** Das Thema wartet im Parkplatz und lässt sich in eine Sitzung übernehmen oder online beschließen. Mit Betrag zeigt das Portal, welches Ressort entscheidet.
+
+### Themen zusammenführen, trennen, in den Parkplatz verschieben
+
+- **So geht es:** Im Thema **Themen hierher zusammenführen …** (Dialog **In „…“ zusammenführen**) bzw. bei einem zusammengeführten Thema **Trennen**. Ein Thema aus einer Sitzung oder einem anderen Weg holst du mit **In den Themenparkplatz aufnehmen** bzw. **In den Themenparkplatz verschieben** (**Parken**) zurück.
+- **Wer darf:** pflegen.
+- **Danach:** Zusammengeführte Themen erscheinen als Teil des Ziels mit allen Aufgaben und Anlagen; **Trennen** parkt sie wieder als eigenes Thema.
+
+### Thema abschließen oder wieder parken
+
+- **So geht es:** Im Thema **Abschließen** bzw. **Wieder parken**.
+- **Wer darf:** pflegen.
+- **Danach:** Abgeschlossene Themen verlassen den Parkplatz; die Weg-Leiste zeigt **Abschluss**.
+
+### Projekt aus dem Thema anlegen
+
+- **So geht es:** Im Thema **Projekt anlegen**.
+- **Wer darf:** pflegen und Recht, Projekte anzulegen.
+- **Danach:** Ein Projekt in [Haushalt und Projekte](kapitel:tco-haushalt-projekte) entsteht; die Aufgaben werden Vorgänge, die Anlagen bleiben beim Thema und erscheinen im Projekt.
+
+### Projekt entscheiden
+
+- **So geht es:** Am Punkt eines beantragten Projekts **Projekt entscheiden**: genehmigen, ablehnen oder zurückstellen, oder **Nicht ändern**.
+- **Wer darf:** pflegen.
+- **Danach:** Der Projektstand ändert sich wie gewählt; genehmigte Projekte zählen in Haushalt und Kapazität.
+
+## Funktionen im Einzelnen: Umlaufbeschluss
+
+### Umlauf starten
+
+- **So geht es:** Im Thema **Online abstimmen** bzw. Reiter **Umlaufbeschlüsse** → **Umlaufbeschluss starten**; Wortlaut, Begründung, Betrag, Frist und Abstimmende festlegen, Anlagen anhängen, starten.
+- **Wer darf:** pflegen.
+- **Danach:** Alle Abstimmenden bekommen E-Mail und Push mit Link; vor Fristende kommt eine Erinnerung.
+
+### Abstimmen
+
+- **So geht es:** Link aus E-Mail oder Push öffnen bzw. im Reiter den Umlauf wählen: **Zustimmung**, **Ablehnung**, **Enthaltung** oder **In Sitzung besprechen**.
+- **Wer darf:** die eingetragenen Abstimmenden.
+- **Danach:** Mit zwei Dritteln Zustimmung ist der Beschluss gefasst, auch vor Fristende: Er bekommt eine Beschlussnummer, das Thema ist abgeschlossen und eine hinterlegte Folgeaufgabe wird angelegt. **In Sitzung besprechen** braucht eine kurze Begründung; reicht das, um den Umlauf zu beenden, bleibt das Thema mit hoher Priorität im **Themenparkplatz** für die nächste Sitzung. Das Ergebnis kommt in jedem Fall als Punkt ins nächste Protokoll und ins Beschlussregister.
+
+### Umlauf zurückziehen, Stimmliste, in Paperless ablegen
+
+- **So geht es:** **Zurückziehen** (Dialog **Umlauf zurückziehen** mit Grund), **Stimmliste (PDF)**, **In Paperless ablegen**.
+- **Wer darf:** Zurückziehen der Starter oder wer pflegt, nur solange offen; Stimmliste alle mit *ansehen*.
+- **Danach:** Zurückgezogen: Abstimmen ist nicht mehr möglich, die Abstimmenden werden informiert. Die Stimmliste dokumentiert jede Stimme mit Zeitpunkt; abgelegt steht sie in Paperless.
+
+## Funktionen im Einzelnen: Zuständigkeiten und Kapazität
+
+### Ressort anlegen, ändern, löschen
+
+- **So geht es:** Reiter **Zuständigkeiten** → **Ressort** (Dialog **Neues Ressort**): Name, zuständige Person, Vertretung, Betragsgrenze. Ressort anklicken zum Ändern; **Ressort löschen** im Dialog. **Themen, Aufgaben, Projekte und Checklisten dieses Ressorts** (Symbol) zeigt den Überblick.
+- **Wer darf:** pflegen.
+- **Danach:** Vorschläge für Verantwortliche, Entscheidungsweg am Thema und die Namen im [Vereinshandbuch](kapitel:tco-vereinshandbuch) richten sich sofort danach.
+
+### Mein Angebot und Pauschale
+
+- **So geht es:** Reiter **Kapazität** → **Mein Angebot** (Dialog **Angebot: …**, Stunden je Monat, einzelne Monate abweichend). Das Zahnrad (**Stunden je Aufgabe ohne Schätzung**, Dialog **Pauschale je Aufgabe**) stellt die Pauschale ein. **früher**/**später** blättert.
+- **Wer darf:** Mein Angebot jedes Vorstandsmitglied für sich; Pauschale wer pflegt.
+- **Danach:** Die Ampel je Person und Monat rechnet sofort neu.
+
+### Einstellungen
+
+- **So geht es:** Zahnrad im Kopf (**Einstellungen**).
+- **Wer darf:** pflegen und Zugriff auf die Einstellungen.
+- **Danach:** springt zu **Administration → Einstellungen → TC Oberthal → Vorstand** (Gruppe „Vorstand“, Mailtexte, Regeln für den Umlauf).
 
 ## Gut zu wissen
 
