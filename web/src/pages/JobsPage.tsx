@@ -13,6 +13,7 @@ import { DialogFuss } from '../components/DialogFuss';
 import { Filter, Filters } from '../components/Filters';
 import { IconAktionen, iconSpalte } from '../components/IconAktionen';
 import { ResponsiveTable } from '../components/ResponsiveTable';
+import { useRestHoehe, zeilenImRest } from '../components/restHoehe';
 import { Section } from '../components/Section';
 import { useLoad } from '../components/useLoad';
 import { useCan } from '../session';
@@ -250,6 +251,8 @@ export function JobsPage() {
   ];
   const auswahl = (e: { detail: { selectedOption: unknown } }) => (e.detail.selectedOption as HTMLElement).dataset.wert ?? '';
   const laufListe = laeufe.data ?? [];
+  // Nur die Tabelle der Läufe rollt (Kopfzeile bleibt stehen), nicht die Seite: Zeilen nach der Resthöhe bis zum Fensterrand
+  const rest = useRestHoehe([tab, laufListe.length, laeufe.error, jobs.error, meldung], { unten: 44, min: 200 });
 
   const fehlerZahl = (jobs.data ?? []).filter((j) => j.letzterLauf?.status === 'FEHLER').length;
   return (
@@ -258,12 +261,12 @@ export function JobsPage() {
              actions={<Button icon="refresh" onClick={neuLaden}>Aktualisieren</Button>}>
       {jobs.error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{jobs.error}</MessageStrip>}
       {meldung && <MessageStrip design={meldung.ok ? 'Positive' : 'Negative'} onClose={() => setMeldung(null)} style={{ marginBottom: '0.5rem' }}>{meldung.text}</MessageStrip>}
-      <TabContainer tabLayout="Inline" onTabSelect={(e) => setzeParams({ tab: (e.detail.tab as HTMLElement).dataset.key! })} style={{ marginBottom: '1rem' }}>
+      <TabContainer tabLayout="Inline" onTabSelect={(e) => setzeParams({ tab: (e.detail.tab as HTMLElement).dataset.key! })} className="portal-reiterleiste" style={{ marginBottom: '0.5rem' }}>
         {REITER.map((r) => <Tab key={r.key} data-key={r.key} text={r.text} selected={tab === r.key} />)}
       </TabContainer>
 
       {tab !== 'laeufe' && (
-        <>
+        <div className="portal-reiterinhalt">
           <Filters>
             <Filter label="Suche (Job, Beschreibung, Bereich)" width="20rem">
               <Input value={suche} placeholder="z. B. Mahnung" showClearIcon style={{ width: '100%' }} onInput={(e) => setSuche(e.target.value)} />
@@ -275,40 +278,41 @@ export function JobsPage() {
             </Section>
           ))}
           {!jobs.loading && !bereiche.length && <MessageStrip design="Information" hideCloseButton>{s ? 'Kein Job passt zur Suche.' : 'Es sind keine Jobs angemeldet.'}</MessageStrip>}
-        </>
+        </div>
       )}
 
       {tab === 'laeufe' && (
-        <>
+        <div className="portal-reiterinhalt">
           <Filters>
             <Filter label="Job" width="18rem">
-              <Select style={{ width: '100%' }} onChange={(e) => setF({ ...f, job: auswahl(e) })}>
+              <Select style={{ width: '100%' }} onChange={(e) => suchen({ ...f, job: auswahl(e) })}>
                 <Option data-wert="" selected={!f.job}>(alle)</Option>
                 {[...(jobs.data ?? [])].sort((a, b) => a.text.localeCompare(b.text, 'de')).map((j) => <Option key={j.id} data-wert={j.id} selected={f.job === j.id}>{j.text}</Option>)}
                 {f.job && !(jobs.data ?? []).some((j) => j.id === f.job) && <Option data-wert={f.job} selected>{f.job}</Option>}
               </Select>
             </Filter>
             <Filter label="Status" width="11rem">
-              <Select style={{ width: '100%' }} onChange={(e) => setF({ ...f, status: auswahl(e) })}>
+              <Select style={{ width: '100%' }} onChange={(e) => suchen({ ...f, status: auswahl(e) })}>
                 <Option data-wert="" selected={!f.status}>(alle)</Option>
                 {(Object.keys(STATUS) as LaufStatus[]).filter((k) => k !== 'LEER').map((k) => <Option key={k} data-wert={k} selected={f.status === k}>{STATUS[k].text}</Option>)}
               </Select>
             </Filter>
-            <Filter label="Von"><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.von} onChange={(e) => setF({ ...f, von: e.detail.value })} /></Filter>
-            <Filter label="Bis"><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.bis} onChange={(e) => setF({ ...f, bis: e.detail.value })} /></Filter>
+            <Filter label="Von"><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.von} onChange={(e) => suchen({ ...f, von: e.detail.value })} /></Filter>
+            <Filter label="Bis"><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.bis} onChange={(e) => suchen({ ...f, bis: e.detail.value })} /></Filter>
             <div className="portal-row" style={{ alignSelf: 'flex-end' }}>
-              <Button design="Emphasized" icon="search" onClick={() => suchen()}>Suchen</Button>
               <Button design="Transparent" icon="clear-filter" onClick={() => suchen({ job: '', status: '', von: vorTagen(30), bis: '' })}>Zurücksetzen</Button>
             </div>
           </Filters>
           {laeufe.error && <MessageStrip design="Negative" hideCloseButton style={{ marginBottom: '0.5rem' }}>{laeufe.error}</MessageStrip>}
           <Section title="Läufe" count={laufListe.length} flush>
-            <ResponsiveTable columns={laufSpalten} data={laufListe} loading={laeufe.loading} sortable filterable
-                             visibleRows={Math.min(Math.max(laufListe.length, 1), 20)}
-                             noDataText="Keine Läufe im gewählten Filter (Läufe werden 90 Tage aufbewahrt)"
-                             onRowClick={(e) => { const l = e.detail.row.original as LaufSicht | undefined; if (l) oeffneLauf(l.id); }} />
+            <div ref={rest.ref}>
+              <ResponsiveTable columns={laufSpalten} data={laufListe} loading={laeufe.loading} sortable filterable
+                               visibleRows={zeilenImRest(Math.max(laufListe.length, 1), rest.hoehe, 33)}
+                               noDataText="Keine Läufe im gewählten Filter (Läufe werden 90 Tage aufbewahrt)"
+                               onRowClick={(e) => { const l = e.detail.row.original as LaufSicht | undefined; if (l) oeffneLauf(l.id); }} />
+            </div>
           </Section>
-        </>
+        </div>
       )}
 
       <ConfirmDialog open={!!startFrage} title="Jetzt ausführen" confirmText="Ausführen"
