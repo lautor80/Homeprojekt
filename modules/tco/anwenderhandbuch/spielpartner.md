@@ -23,6 +23,8 @@ Du findest die App im Menü unter **Mein Bereich → Spielpartner finden**. Sie 
 
 ## So gibst du ein Gesuch auf
 
+![Gesuch aufgeben: Spielform, Wann, Ort und freie Zeit](bilder/spielpartner-gesuch.png)
+
 1. Klicke **Gesuch aufgeben**.
 2. Wähle die **Spielform**: **Einzel**, **Doppel** oder **Mixed**. Beim Doppel gibst du unter **Gesuchte Mitspieler** an, wie viele fehlen.
 3. Unter **Wann** wählst du **Fester Termin**: Tag mit **Vortag**/**Folgetag**/**Heute** wählen, eine freie Zeit im Tageskalender antippen und die **Dauer** wählen. Oder **Flexibel** mit einem Text wie „abends unter der Woche“ und **Gültig bis**.

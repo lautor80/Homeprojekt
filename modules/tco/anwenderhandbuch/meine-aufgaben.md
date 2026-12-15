@@ -35,6 +35,8 @@ Eine Datei, die du auf eine offene Aufgabe ziehst, hängt direkt an dieser Aufga
 
 ## Die Aufgaben-Ansicht
 
+![Eine Aufgabe mit Details, Verlauf und Dateien (erfundene Namen)](bilder/meine-aufgaben-detail.png)
+
 Ein Klick auf eine Aufgabe öffnet sie – am Rechner rechts neben der Liste, auf dem Handy als Dialog. Mit den Pfeilen (**vorherige Aufgabe**, **nächste Aufgabe**) blätterst du, das X **schließt**.
 
 | Bereich | Inhalt |

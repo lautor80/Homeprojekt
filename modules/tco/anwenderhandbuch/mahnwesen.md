@@ -45,6 +45,8 @@ Die **Mahnhistorie** zeigt je Stufe **Wann**, **Stufe**, **Ergebnis**, **Offen**
 
 ## Einen Mahnlauf machen
 
+![Reiter Nächster Lauf mit Vorschau](bilder/mahnwesen-naechster-lauf.png)
+
 ```ablauf
 Portal: Fällige Posten finden
 Kassenwart: Vorschlag prüfen
@@ -62,6 +64,8 @@ Kassenwart: Nicht Erreichbare per Brief oder Anruf
 Ein neuer Lauf ersetzt einen noch offenen Vorschlag.
 
 ## Läufe
+
+![Reiter Läufe](bilder/mahnwesen-laeufe.png)
 
 | Spalte | Inhalt |
 | --- | --- |

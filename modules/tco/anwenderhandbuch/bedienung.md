@@ -61,6 +61,8 @@ Auf dem Sperrbildschirm steht nur ein kurzer Hinweis. Die Einzelheiten zeigt das
 
 ## Änderungshistorie
 
+![Änderungshistorie eines Datensatzes](bilder/aenderungshistorie.png)
+
 In vielen Dialogen gibt es den Knopf **Änderungshistorie**. Er zeigt, wer wann was geändert hat, mit altem und neuem Wert. Geschützte Angaben wie die IBAN sieht dort nur, wer sie auch sonst sehen darf.
 
 ## Wenn etwas nicht klappt

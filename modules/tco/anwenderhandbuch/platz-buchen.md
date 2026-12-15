@@ -107,6 +107,8 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 
 ### Preisliste ansehen
 
+![Preisliste der Halle für eine Woche](bilder/platz-buchen-preisliste.png)
+
 - **So geht es:** Im Kalender der Halle **Preisliste**. Der Dialog **Preisliste Halle – Woche vom …** zeigt alle Hallenpreise der Woche je Stunde. **Hallenpreise öffnen** springt in die Pflege der Preise.
 - **Wer darf:** ansehen alle; **Hallenpreise öffnen** nur mit *Hallenabrechnung anzeigen*.
 - **Danach:** nur Anzeige, nichts wird geändert.
@@ -124,6 +126,8 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 - **Danach:** Eine Kalenderdatei (.ics) mit allen kommenden Terminen wird heruntergeladen; öffne sie mit dem Kalender des Handys oder mit Outlook. Spätere Änderungen musst du erneut übernehmen (oder du nutzt die Bestätigungsmails, die je Buchung einen Kalendereintrag enthalten).
 
 ### Für ein Abo bewerben oder auf die Warteliste setzen
+
+![Reiter Abo-Bewerbung: eigene Abos und freie Hallenstunden](bilder/platz-buchen-abo-bewerbung.png)
 
 - **So geht es:** Reiter **Abo-Bewerbung** (nur sichtbar, solange der Verein eine Abo-Saison geöffnet hat). Platz wählen, im Wochenraster auf eine Stunde tippen, bei Bedarf **bis** (mehrere Stunden am Stück) wählen und **Für diese Zeit bewerben** bzw. bei einer vergebenen Stunde **Auf die Warteliste setzen**.
 - **Wer darf:** alle mit *Platz buchen*, nur Hallenplätze, höchstens so viele offene Bewerbungen, wie der Verein zulässt. Bei einer Buchungssperre wegen offener Rechnungen geht es nicht.
