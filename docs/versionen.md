@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 15.12.2026 | KW 51 | 38 | 0 | 0 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 15.12.2026 | KW 51 | 39 | 0 | 0 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 15.12.2026 · KW 51 · 38 Änderungen
+14.12.2026 – 15.12.2026 · KW 51 · 39 Änderungen
 
-Schwerpunkte: TC Oberthal 34 · Portalbasis 4
+Schwerpunkte: TC Oberthal 34 · Portalbasis 5
 
 ### TC Oberthal
 
@@ -69,6 +69,7 @@ Schwerpunkte: TC Oberthal 34 · Portalbasis 4
 - 14.12.2026 [#747](https://github.com/lautor80/Homeprojekt/pull/747) Favoriten: Apps anpinnen (Stern) und häufig genutzte, auf der Startseite und in der Seitenleiste
 - 15.12.2026 [#759](https://github.com/lautor80/Homeprojekt/pull/759) Statistik: Nutzung je Funktion und Person
 - 15.12.2026 [#763](https://github.com/lautor80/Homeprojekt/pull/763) feat(mail): Einzelheiten im E-Mail-Protokoll und automatische Wiederholung vorübergehender Fehler
+- 15.12.2026 [#765](https://github.com/lautor80/Homeprojekt/pull/765) docs(platzverwaltung): Serie buchen als Dialog der Platzverwaltung dokumentiert
 
 ## Version 0.6
 
