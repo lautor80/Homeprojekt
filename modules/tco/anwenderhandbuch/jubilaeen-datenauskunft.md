@@ -14,6 +14,8 @@ Du findest beide im Menü unter **Mitglieder**.
 
 ## Geburtstage und Jubiläen: die Seite auf einen Blick
 
+![Reiter Alle Geburtstage: Anlass, Glückwunsch erwünscht und schon gratuliert, rechts der Knopf für die E-Mail (Beispiel mit erfundenen Namen und Daten)](bilder/jubilaeen-liste.png)
+
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | **Sonstige Ehrung** (z. B. Ehrenmitgliedschaft), **CSV**, **Druckliste** (PDF im Vereinslayout), Einstellungen |

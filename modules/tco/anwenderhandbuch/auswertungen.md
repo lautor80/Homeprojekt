@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Vorstand → Auswertungen**.
 
 **Gesicherte Auswertungen** listet alle Auswertungen mit **Name**, **Art** (Kachel, Säulen, Linie, Kombi, Tabelle, Liste), **Daten** (Quelle), **Im Katalog** (Kennung für Präsentationen und Cockpits) und **Geändert**. Ein Klick öffnet sie im Designer. Oben: **Neue Auswertung** und **Aus Excel einfügen** (eine kopierte Excel-Tabelle als Diagramm mit festen Werten direkt auf eine Folie bringen).
 
+![Dialog „Aus Excel einfügen“: kopierten Excel-Bereich einfügen, das Diagramm entsteht mit festen Werten](bilder/auswertungen-excel.png)
+
 ## Der Designer
 
 ![Designer, Ansicht Formular](bilder/auswertungen-formular.png)
@@ -33,6 +35,8 @@ Oben wählst du die Ansicht **Formular** oder **Ablauf**.
 **Ablauf** zeigt dieselbe Auswertung als Knoten von der Quelle bis zum Ergebnis. Knoten anklicken zum Einstellen und frei verschieben; **Schritt** fügt hinzu, was an dieser Stelle passt; ✕ oder Entf entfernt den gewählten Knoten; **Anordnen** ordnet automatisch. Rechts stehen die Einstellungen des gewählten Knotens und **Ergebnis (Vorschau)**.
 
 ## So baust du eine Auswertung
+
+![Eine Auswertung aus Reihen: links die Quellen zum Dazunehmen, rechts Werte und Vorschau, unten Auf Folie, Sichern und Löschen](bilder/auswertungen-reihen.png)
 
 1. Klicke **Neue Auswertung** und wähle unter **Daten** die Quelle. Das Portal schlägt eine häufige Frage vor; weitere stehen unter **Häufige Fragen:**.
 2. Tippe ein Feld an. Es landet dort, wo es meist hingehört: ein Datum bei „Gruppe nach Zeit“, ein Text bei **Gruppieren nach**, eine Zahl als Summe unter **Werte**. Oder zieh es auf eine bestimmte Ablage.

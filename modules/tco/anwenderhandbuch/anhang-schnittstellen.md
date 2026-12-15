@@ -31,6 +31,8 @@ Du findest die App im Menü unter **Administration → Schnittstellen**.
 
 ## So richtest du eine Schnittstelle ein
 
+![Eine Schnittstelle einrichten am Beispiel Schulferien: Adresse, Anmeldung, Sichern und Verbindung prüfen (Adresse verfremdet)](bilder/schnittstellen-einrichten.png)
+
 1. Öffne den Reiter und trag Adresse und Zugangsdaten ein.
 2. Tippe auf **Verbindung prüfen**. Die Meldung sagt, was geklappt hat oder was fehlt.
 3. **Sichern**. Ab jetzt nutzt das Portal die Verbindung.
@@ -45,6 +47,8 @@ Portal: Fehler im Arbeitsvorrat
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die unter **Administration → Rollen** vergeben werden. Zugänge kann immer nur eine Person gleichzeitig bearbeiten.
+
+![Reiter API-Schlüssel: je Projekt/Modul eigene Schlüssel mit Berechtigungen, Gültigkeit und letzter Nutzung (Schlüssel gekürzt)](bilder/schnittstellen-api-schluessel.png)
 
 ### Zugang eintragen und sichern
 - **So geht es:** Reiter des Systems → Adresse, Benutzer, Token oder Passwort eintragen → **Sichern**.

@@ -14,6 +14,8 @@ Du findest sie im Menü unter **Administration → Protokolle** und **Administra
 
 ## Protokolle
 
+![Statistik, Bereich „Aufrufe je App“: welche Apps wie oft und von wie vielen Benutzern aufgerufen werden](bilder/statistik-apps.png)
+
 | App | Wofür |
 | --- | --- |
 | Änderungsbelege | Jede Änderung an Daten mit altem und neuem Wert, Benutzer, Zeitpunkt und Grund. Lückenlos und unveränderlich. Du siehst nur Belege der Anwendungen, für die du Rechte hast. |
@@ -21,6 +23,8 @@ Du findest sie im Menü unter **Administration → Protokolle** und **Administra
 | Statistik | Anmeldungen je Benutzer und Monat, Aufrufe je App und die Nutzung jeder einzelnen Funktion mit den Personen, die sie genutzt haben. So siehst du, welche Apps und Knöpfe gebraucht werden und welche nicht. |
 
 ## System
+
+![System → Sperren: Objekte, die gerade bearbeitet werden, mit Benutzer und Ablaufzeit](bilder/sperren.png)
 
 | App | Wofür |
 | --- | --- |
@@ -32,6 +36,8 @@ Du findest sie im Menü unter **Administration → Protokolle** und **Administra
 ## Änderungsbelege im Einzelnen
 
 Filter: **Anwendung**, **Objekt**, **Schlüssel**, **Benutzer**, **Von**, **Bis**, dann **Suchen** (höchstens 500 Belege je Suche). Je Beleg: Zeitpunkt, Benutzer, Objekt, Feld, alter und neuer Wert und Grund.
+
+![Änderungsbelege: Suche nach Anwendung, Objekt, Schlüssel, Benutzer und Zeitraum, darunter jede einzelne Änderung](bilder/aenderungsbelege.png)
 
 ## E-Mail-Protokoll im Einzelnen
 
@@ -54,6 +60,8 @@ Die Einzelheiten zeigen außerdem:
 
 Oben wählst du den Zeitraum (**letzte 3, 6, 12 oder 24 Monate**) und ob **Administratoren ausblenden** gilt. Darunter stehen vier Abschnitte:
 
+![Statistik: Anmeldungen je Benutzer und Monat, Klick auf eine Zahl zeigt die Einzelheiten (Beispiel mit erfundenen Namen)](bilder/statistik.png)
+
 | Abschnitt | Inhalt |
 | --- | --- |
 | Anmeldungen je Benutzer und Monat | Wie oft sich jemand angemeldet hat. **Funktionen → anzeigen** listet, welche Knöpfe, Menüeinträge und Reiter diese Person in welcher App genutzt hat. |
@@ -64,6 +72,8 @@ Oben wählst du den Zeitraum (**letzte 3, 6, 12 oder 24 Monate**) und ob **Admin
 Ein Klick auf eine Zahl zeigt, wer die Funktion wie oft und zuletzt wann genutzt hat.
 
 ## Sicherung im Einzelnen
+
+![Sicherung erstellen: Bereiche wählen, Format .portal oder ZIP mit XML, optional mit Passwort](bilder/sicherung-erstellen.png)
 
 | Bereich | Inhalt |
 | --- | --- |
@@ -77,6 +87,8 @@ ZIP/XML ist unverschlüsselt – der Zielordner darf nur dem Vorstand zugänglic
 ## Jobs im Einzelnen
 
 Die Liste zeigt **Job**, **Bereich**, **Plan**, **Eingeplant**, **Läuft**, **Letzter Lauf**, **Ergebnis**, **Nächster Lauf** und **Aktionen**. Suche (Job, Beschreibung, Bereich).
+
+![Reiter Läufe: jeder Lauf mit Auslöser, Dauer, Status, Ergebnis und Warnungen](bilder/jobs-laeufe.png)
 
 - **Jetzt ausführen** startet einen Lauf nach Rückfrage.
 - Plan ändern: **Täglich** mit **Uhrzeit** und **Wochentage** (keiner gewählt = jeden Tag) oder **Intervall** **Alle … Minuten**; **Sichern**. **Auf Standard zurücksetzen** stellt den **Standardplan** wieder her. Zeiten gelten in deutscher Zeit.
@@ -93,6 +105,8 @@ Administrator: Jetzt ausführen
 ## Funktionen im Einzelnen
 
 Jede App hat eigene Rechte (Administration → Rollen, Bereiche „Protokolle“ und „System“). Üblich haben sie nur Administratoren; Änderungsbelege sieht jeder nur für die Anwendungen, in denen er weitere Rechte hat.
+
+![Tabellenansicht einer Tabelle: Selektion mit Bedingungen, Feldern und Gruppierung, darunter Daten, Struktur und Beziehungen](bilder/tabellenansicht-daten.png)
 
 ### Änderungsbelege: Suchen
 - **So geht es:** Filter setzen, **Suchen**.

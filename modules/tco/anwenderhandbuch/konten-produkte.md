@@ -58,6 +58,8 @@ Wähle das **Geschäftsjahr**. Je Bank-, Kassen- und Kreditkonto:
 
 Oben wählst du die Sicht (je nach Recht): **Alle Produkte**, **Hallenpreise (Wochenplan)**, **Getränke**, **Speisen und Gästepreise**.
 
+![Reiter Hallenpreise (Wochenplan): Stundenpreise je Preisgruppe, Zeitraum und Wochentag](bilder/hallenpreise-wochenplan.png)
+
 ### Alle Produkte
 
 Über der Tabelle: Bereich (**alle Bereiche** oder einer), **Suchen**, **nur gültige und künftige**. Rechts **Erlöskonto je Bereich** und **+ Produkt anlegen …** (Bereich wählen).
@@ -89,6 +91,8 @@ Der Knopf **Hallenpreise** in der [Hallenabrechnung](kapitel:tco-hallenabrechnun
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Kontenstamm und Hallenpreise kann immer nur eine Person gleichzeitig bearbeiten; wer zweiter ist, sieht die Seite nur zum Lesen.
+
+![Dialog „Produkt ändern“: Bezeichnung, Preis und Erlöskonto des gewählten Zeitraums](bilder/produkt-aendern.png)
 
 ### Konto anlegen
 - **So geht es:** Kontenstamm → **Neues Konto** → Nummer (höchstens vier Ziffern), Bezeichnung, Kz., Profit-Center → **Speichern**.

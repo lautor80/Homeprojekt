@@ -12,6 +12,8 @@ Dieses Kapitel erklärt für Administratoren, wie das Portal technisch aufgebaut
 
 Das Portal läuft auf einem eigenen Server in Docker. Dazu gehören mehrere Bausteine:
 
+![Tabellenansicht nach Bereich: je Modul ein eigenes Schema (core, miete, tco …) mit seinen Tabellen](bilder/tabellenansicht.png)
+
 | Baustein | Aufgabe |
 | --- | --- |
 | Portal (app) | Die Anwendung selbst: Oberfläche, Regeln, Berechnungen. |
@@ -33,6 +35,8 @@ n8n: Sendet E-Mail
 
 ## Wo stelle ich was ein?
 
+![Administration → Einstellungen: links die Bereiche je Modul, rechts die Reiter, hier Tennishalle → Abrechnung (Beispiel mit erfundenen Namen)](bilder/einstellungen-tennishalle.png)
+
 | Was | Wo | Wirkung |
 | --- | --- | --- |
 | Server, Ports, Passwörter der Datenbank, aktive Module, Sicherungsordner, Uhrzeit der Datenbanksicherung | Datei .env auf dem Server (wird bei der Installation erzeugt) | Gilt erst nach Neustart der Container. Nur mit Zugang zum Server änderbar. |
@@ -44,6 +48,8 @@ n8n: Sendet E-Mail
 | Wer darf was | Administration → Benutzerverwaltung | Rollen und Berechtigungen, siehe [Benutzer und Rollen](kapitel:tco-benutzer-rollen). |
 
 ## Angebundene Dienste und was sie bewirken
+
+![Schnittstelle E-Mail-Versand über n8n mit Ersatzabsender je Anwendung (Adresse verfremdet, Schlüssel verdeckt)](bilder/schnittstellen-email.png)
 
 | Dienst | Wofür das Portal ihn nutzt | Ohne ihn |
 | --- | --- | --- |
@@ -60,12 +66,16 @@ n8n: Sendet E-Mail
 
 ## Sicherung und Wiederherstellung
 
+![Täglicher Export der Sicherung in die Nextcloud mit Uhrzeit, Format, Aufbewahrung und letztem Lauf](bilder/sicherung-nextcloud.png)
+
 - Jede Nacht sichert der Baustein „backup“ die Datenbank, Uhrzeit und Aufbewahrung stehen in der .env.
 - Unter **Administration → System → Sicherung** erstellst du zusätzlich Sicherungen aller Daten und Einstellungen und lädst sie herunter.
 - Ist die Nextcloud eingerichtet und der Job eingeplant, geht jede Nacht eine Kopie dorthin.
 - Zurückgesichert wird mit dem Skript restore.sh auf dem Server oder in der App Sicherung.
 
 ## Sicherheit
+
+![Die Zwei-Faktor-Anmeldung kann jeder Benutzer selbst im Benutzermenü einrichten](bilder/zwei-faktor.png)
 
 - Kennwörter werden nur als Hash gespeichert. Zwei-Faktor-Anmeldung kann jeder Benutzer einschalten.
 - Zugangsdaten der Schnittstellen sind verschlüsselt und werden nie ganz angezeigt.

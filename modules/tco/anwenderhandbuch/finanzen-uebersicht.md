@@ -16,6 +16,8 @@ Du findest beide Apps im Menü unter **Finanzen**. Beide lesen nur und ändern n
 
 Oben rechts wählst du das **Geschäftsjahr**; das Symbol mit den Pfeilen lädt neu. Mit **Zur Präsentation** (wenn eingeschaltet) und den kleinen Folien-Ecken an Kacheln und Diagrammen übernimmst du einen Bereich als Folie in die [Präsentationen](kapitel:tco-praesentationen).
 
+![Einnahmen je Konto mit Vorjahr, laufendem Jahr und Veränderung (Beträge verfremdet)](bilder/finanz-einnahmen-konto.png)
+
 Die Seite ist von oben nach unten aufgebaut:
 
 | Bereich | Inhalt |
@@ -38,6 +40,8 @@ Jede Zeile ist ein Profit-Center. Mit dem Pfeil klappst du sie auf und siehst di
 
 ## Beitragsforecast: die Seite auf einen Blick
 
+![Beitragsforecast: Beiträge des Basisjahrs gegen die Hochrechnung des Folgejahrs je Monat (Kennzahlen verfremdet)](bilder/forecast.png)
+
 | Bereich | Inhalt |
 | --- | --- |
 | Kopf | **Basisjahr**, Schalter **Mitglieder anzeigen**, Kennzahlen **Beiträge** (Basisjahr), **Forecast** (Folgejahr) und **Veränderung**; Knopf **Neu berechnen** |
@@ -52,6 +56,8 @@ Mit **Mitglieder anzeigen** stehen unter jeder Vertragsart die einzelnen Mitglie
 ## Funktionen im Einzelnen
 
 Beide Apps lesen nur. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Einnahmen und Ausgaben anzeigen* bzw. *Beitragsforecast anzeigen* unter **Administration → Rollen**.
+
+![Dialog „Zur Präsentation“: Kennzahlen und Diagramme der Seite in den Sammelkorb legen](bilder/finanz-praesentation.png)
 
 ### Geschäftsjahr wählen und aktualisieren
 - **So geht es:** Einnahmen und Ausgaben → **Geschäftsjahr** → Symbol **Aktualisieren**.

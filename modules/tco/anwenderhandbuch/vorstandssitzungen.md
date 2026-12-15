@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Vorstand → Vorstandssitzungen**.
 
 ## Die Reiter
 
+![Kopf der App mit Kennzahlen und den Reitern von Sitzungen bis Aufgaben](bilder/vorstand-reiter.png)
+
 | Reiter | Inhalt |
 | --- | --- |
 | Sitzungen | Alle Sitzungen mit Suche über Tagesordnung, Text und Beschlüsse. |
@@ -48,6 +50,8 @@ Helfer: Aufgaben erledigen
 
 Es gibt nur eine Art von Aufgabe, egal wo du sie anlegst: in der Sitzung am Tagesordnungspunkt, im Thema, im Projekt, aus einer Checkliste oder frei mit **Neue Aufgabe**. Jede Aufgabe hat einen Verantwortlichen, einen Termin, einen Verlauf mit Antworten und eigene Dateien.
 
+![Reiter Aufgaben: Meine/Alle, gruppiert nach Thema, mit Herkunft und Stand (Beispiel mit erfundenen Namen)](bilder/vorstand-aufgaben.png)
+
 - In der Sitzung legst du mit **Aufgabe** die Zeile im Protokoll an. Das Portal legt dazu die Aufgabe am Thema des Punkts an. Das Aufgaben-Symbol an der Zeile öffnet sie.
 - Hakst du die Zeile im Protokoll ab, ist auch die Aufgabe erledigt, und umgekehrt. Das geht auch nach der Freigabe des Protokolls.
 - Im Reiter **Aufgaben** schaltest du zwischen **Meine** und **Alle** um. Gruppieren, filtern und sortieren kannst du über die Spaltenköpfe, zum Beispiel nach Herkunft, Ressort oder Fälligkeit. Die Ansicht merkt sich das Portal.
@@ -65,6 +69,8 @@ Kleine Entscheidungen zwischen den Sitzungen beschließt der Vorstand online. Ei
 
 Im Reiter **Zuständigkeiten** pflegt der Vorstand je Ressort die zuständige Person, die Vertretung und bis zu welchem Betrag das Ressort allein entscheidet. Das Portal schlägt daraus Verantwortliche vor und setzt die Namen im Vereinshandbuch ein. Es sperrt nichts, maßgeblich bleiben Satzung und Geschäftsordnung.
 
+![Reiter Zuständigkeiten mit „Mein Ressort“: zuständige Person, Vertretung, Betragsgrenze und offene Themen (Beispiel mit erfundenen Namen)](bilder/vorstand-zustaendigkeiten.png)
+
 Bist du für ein Ressort zuständig oder vertrittst du es, öffnet der Reiter mit **Mein Ressort**: offene Themen, offene Aufgaben, Projekte und Checklisten deines Ressorts auf einen Blick. Ein Klick auf eine Zeile führt dich dorthin. Über **Alle Ressorts** siehst du die Liste, mit **Ansehen** den Überblick eines anderen Ressorts.
 
 Trägst du am Thema einen Betrag ein, zeigt das Portal, wer darüber entscheidet. Gehört das Thema zu einem Projekt, nimmt das Portal ohne eigenen Betrag die geplanten Kosten des Projekts. Du musst die Zahl also nicht abtippen. Ein eigener Betrag am Thema geht vor.
@@ -72,6 +78,8 @@ Trägst du am Thema einen Betrag ein, zeigt das Portal, wer darüber entscheidet
 ## Kapazität
 
 Der Reiter **Kapazität** zeigt, wer im Vorstand wie stark belastet ist. Je Person und Monat steht dort **Belastung / Angebot** in Stunden, farbig hinterlegt: grün ist im Rahmen, gelb ist knapp (über 80 %), rot ist überlastet (über 100 %), grau heißt, es ist noch kein Angebot hinterlegt.
+
+![Reiter Kapazität: Bedarf je Monat als Säulen, gestrichelt das Angebot des Vorstands](bilder/vorstand-kapazitaet.png)
 
 1. Tippe auf **Mein Angebot** und trage ein, wie viele Stunden du im Monat üblicherweise für den Verein hast. Einzelne Monate kannst du abweichend setzen, zum Beispiel 0 im Urlaub.
 2. Die Belastung rechnet das Portal selbst: aus deinen offenen Aufgaben und aus dem Ressourcenplan der Projekte. Sie ändert sich sofort, wenn eine Aufgabe dazukommt, erledigt wird oder ein Projekt umgeplant wird.
@@ -87,6 +95,8 @@ Der Reiter **Kapazität** zeigt, wer im Vorstand wie stark belastet ist. Je Pers
 ## Funktionen im Einzelnen: Sitzungen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der App unter **Administration → Rollen**: *ansehen*, *anlegen und protokollieren* (im Folgenden „pflegen“), *Protokolle freigeben*, *Folien* und *Helfer* (nur eigene Aufgaben).
+
+![Dialog „Neue Sitzung“: Titel, Art, Veranstaltung im Vereinskalender, Termin und vorgeschlagene Tagesordnung (Beispiel mit erfundenen Namen)](bilder/vorstand-neue-sitzung.png)
 
 ### Neue Sitzung anlegen
 
@@ -168,6 +178,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ## Funktionen im Einzelnen: Aufgaben
 
+![Dialog „Neue Aufgabe“: Verantwortlicher aus Vorstand, Helfer, Mitglied oder extern, Termin, Projekt und Aufwand](bilder/vorstand-neue-aufgabe.png)
+
 ### Aufgabe anlegen und ändern
 
 - **So geht es:** Am Punkt **Aufgabe**, im Thema **Aufgabe**, im Reiter **Aufgaben** **Neue Aufgabe** oder im Projekt. Im Dialog **Neue Aufgabe** Titel, Verantwortlichen (**Vorstand**, **Helfer**, **Mitglied** oder extern), Termin, **Aufwand** und Beschreibung. Ändern mit dem Stift (**ändern**).
@@ -212,6 +224,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ## Funktionen im Einzelnen: Themenparkplatz
 
+![Dialog „Thema parken“: Priorität, Einreicher, Zeitraum, Dauer, Projekt und Ressort (Beispiel mit erfundenen Namen)](bilder/vorstand-thema-parken.png)
+
 ### Thema parken, ändern, löschen
 
 - **So geht es:** Reiter **Themenparkplatz** → **Thema parken** (Titel, Beschreibung, Priorität **hoch**/**mittel**/**niedrig**, Ressort, Betrag). Thema anklicken zum Ändern; **Thema löschen** nur, solange es in keiner Sitzung war.
@@ -244,6 +258,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ## Funktionen im Einzelnen: Umlaufbeschluss
 
+![Ein Umlaufbeschluss: Wortlaut, Begründung, Ergebnis nach Zweidrittelmehrheit, Stimmen und Anlagen (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/vorstand-umlauf.png)
+
 ### Umlauf starten
 
 - **So geht es:** Im Thema **Online abstimmen** bzw. Reiter **Umlaufbeschlüsse** → **Umlaufbeschluss starten**; Wortlaut, Begründung, Betrag, Frist und Abstimmende festlegen, Anlagen anhängen, starten.
@@ -263,6 +279,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Zurückgezogen: Abstimmen ist nicht mehr möglich, die Abstimmenden werden informiert. Die Stimmliste dokumentiert jede Stimme mit Zeitpunkt; abgelegt steht sie in Paperless.
 
 ## Funktionen im Einzelnen: Zuständigkeiten und Kapazität
+
+![Dialog „Mein Angebot“: üblich verfügbare Stunden je Monat und abweichende Monate (Beispiel mit erfundenen Namen)](bilder/vorstand-angebot.png)
 
 ### Ressort anlegen, ändern, löschen
 

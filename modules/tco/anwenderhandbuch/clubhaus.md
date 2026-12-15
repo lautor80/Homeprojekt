@@ -88,6 +88,8 @@ Kassenwart: Lastschrift einziehen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Ansehen braucht *Clubhausabrechnung anzeigen*, alles Ändern *Getränkerechnungen erfassen, Belege zuordnen …*.
 
+![Links die Getränkerechnungen mit Aus Belegen anlegen und Neu, rechts der Reiter Getränke und Preise (Beträge der Rechnungen verfremdet)](bilder/clubhaus-getraenke.png)
+
 ### Aus Belegen anlegen
 - **So geht es:** **Aus Belegen anlegen** (nur mit eingerichtetem Paperless).
 - **Wer darf:** Clubhauswart oder Kassenwart mit dem Pflegerecht.
