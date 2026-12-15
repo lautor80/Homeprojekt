@@ -93,7 +93,8 @@ Der Dialog öffnet sich über **Serie buchen** im Kopf der App, über **Als Seri
 1. **Was wird gebraucht?** Platzart (**Alle**, **Halle**, **Freiplätze**) und Anzahl Plätze.
 2. **Wann?** Datum, Uhrzeit, Dauer, Wiederholung (einmalig, wöchentlich …) und letzter Termin.
 3. **Verfügbarkeit prüfen** zeigt die Übersicht Termine mal Plätze. Plätze wählst du im Kopf an oder ab; belegte Termine sind markiert.
-4. Wähle, für wen gebucht wird: **Mitglied** (mit Rechnung) oder **Verein (ohne Rechnung)**. Die Zusammenfassung zeigt **Gebucht für**, **Plätze**, **Art** und **Buchungen**.
+4. Wähle, für wen gebucht wird: **Mitglied** (mit Rechnung), **Mannschaft / Gruppe** oder **Verein (ohne Rechnung)**. Die Zusammenfassung zeigt **Gebucht für**, **Plätze**, **Art** und **Buchungen**.
+   - **Mannschaft / Gruppe:** Such die Mannschaft oder Mitgliedergruppe (z. B. „Herren 40“). Mannschaften aus nuLiga (Spielberichte → Mannschaften) stehen oben, daneben ihr Name in nuLiga und der Pfad im Gruppenbaum. Gebucht wird für die Mannschaft, nicht für ein Mitglied: ohne Rechnung, mit dem Gruppennamen als Buchendem. Im Reiter **Abos** erkennst du solche Serien am Gruppen-Symbol; **Verlängern** wählt die Mannschaft wieder aus. Inaktive Gruppen lassen sich nicht wählen.
 5. Buche (**Verbindlich buchen** bzw. **… Abo-Serie(n) anlegen** unten im Dialog). Belegung und Abos werden danach neu geladen.
 
 ## Funktionen im Einzelnen

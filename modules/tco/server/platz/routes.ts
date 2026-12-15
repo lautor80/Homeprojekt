@@ -15,7 +15,7 @@ import {
   tagLesen, verwaltungAendern, verwaltungKopieren, verwaltungStornieren, zahlerVon, ARTEN, type Ich,
 } from './logik.js';
 import { minuten, preiseLesen, preiswoche, preiszonen } from '../halle/preis.js';
-import { RHYTHMEN, serieBuchen, verfuegbarkeit } from './serie.js';
+import { RHYTHMEN, serieBuchen, serienGruppen, verfuegbarkeit } from './serie.js';
 import {
   ablehnen, benutzernameFrei, bestaetigen, bestandFinden, emailBestaetigen, EMAIL_STUNDEN, geschlechtVon, ROLLE, ROLLE_MITGLIED, ep3Abgleich, ep3Anlegen, ep3BenutzerAnlegen, ep3Mitglied, ep3Verknuepfen, registrieren, registrierungenLesen, rolleSicherstellen,
 } from './registrierung.js';
@@ -959,13 +959,14 @@ export async function platzRoutes(app: FastifyInstance) {
   app.get('/platz/serie/stamm', serie, async () => {
     const plaetze = (await plaetzeLesen(DB, true)).map((p) => ({ id: p.id, name: p.name, art: p.art, raster: p.raster, zeit_von: p.zeit_von, zeit_bis: p.zeit_bis, abrechnen: p.abrechnen }));
     const { mitglieder } = await benutzerListe(DB);
-    return { plaetze, mitglieder, rhythmen: RHYTHMEN, heute: jetzt().datum };
+    return { plaetze, mitglieder, gruppen: await serienGruppen(DB), rhythmen: RHYTHMEN, heute: jetzt().datum };
   });
   app.post('/platz/serie/pruefen', serie, async (req) => verfuegbarkeit(DB, serieAnfrage.parse(req.body)));
   app.post('/platz/serie', serie, async (req) => {
     const e = serieAnfrage.extend({
       plaetze: z.array(z.coerce.number().int().positive()).min(1, 'Bitte mindestens einen Platz wählen.'),
-      adrnr: z.string().nullish(), intern: z.string().max(60).nullish(), text: z.string().max(200).nullish(),
+      adrnr: z.string().nullish(), intern: z.string().max(60).nullish(), gruppe_id: z.coerce.number().int().positive().nullish(),
+      text: z.string().max(200).nullish(),
       ueberspringen: z.boolean().default(false),
     }).parse(req.body);
     return change(req, (tx) => serieBuchen(tx, e), { action: 'PLATZ_SERIE', reason: `${e.rhythmus} ${e.ab} ${e.von}–${e.bis}` });

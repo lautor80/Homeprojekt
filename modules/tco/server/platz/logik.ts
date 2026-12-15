@@ -756,7 +756,7 @@ export async function abosLesen(db: Db) {
            to_char(min(b.time_start), 'HH24:MI') as von, to_char(max(b.time_ende), 'HH24:MI') as bis,
            count(*) filter (where b.status = '3')::int as termine, count(*) filter (where b.status = '3' and b.datum >= current_date)::int as kommend,
            count(*) filter (where b.assigned = 'Y')::int as abgerechnet, min(b.text) as text,
-           case when bool_or(b.quelle = ${QUELLE}) then 'Portal' else 'EP3' end as quelle
+           case when bool_or(b.quelle = ${QUELLE}) then 'Portal' else 'EP3' end as quelle, min(b.gruppe_id) as gruppe_id
       from tco.bookings b
      where b.bid in (select bid from tco.bookings where status = '3' and datum >= current_date - 180)
      group by b.bid
