@@ -34,7 +34,9 @@ const STIMMEN: { s: Stimme; text: string; design: 'Positive' | 'Default' | 'Nega
 const votumVon = (v: Votum) => VOTUM.find((x) => x.v === v)!;
 
 interface Signatur { id: number; votum: Votum; kommentar: string | null; weg: 'PORTAL' | 'QR'; erstellt_am: string; aktuell: boolean; frueher: number }
-interface StimmenEintrag { eintrag_id: number; ja: number; nein: number; enthaltung: number; abgegeben: number; veraltet: number; namen: { name: string; stimme: Stimme }[]; meine: Stimme | null }
+interface StimmenEintrag { eintrag_id: number; ja: number; nein: number; enthaltung: number; abgegeben: number; veraltet: number; namen: { name: string; stimme: Stimme }[]; meine: Stimme | null;
+  /** Kommentare aus der Abstimmung per QR-Code (BeschlussQr.tsx) */
+  kommentare: { name: string; stimme: Stimme; kommentar: string; zeit: string }[] }
 export interface SignaturDaten {
   hash: string; offen: boolean; stand_text: string;
   stand: { berechtigt: number; signiert: number; veraltet: number; zustimmung: number; enthaltung: number; ablehnung: number };
@@ -201,6 +203,15 @@ export function BeschlussStimmen({ e, s, sig, onGeaendert }: { e: Eintrag; s: Si
       {st && st.abgegeben > 0 && (
         <span className="portal-muted" title={st.namen.map((n) => `${n.name}: ${STIMMEN.find((x) => x.s === n.stimme)!.text}`).join('\n')}>
           <span className="portal-sig__digital">digital</span> Ja {st.ja} · Nein {st.nein} · Enthaltung {st.enthaltung}{st.veraltet ? ` (${st.veraltet} zu früherem Wortlaut)` : ''}
+        </span>
+      )}
+      {st && st.kommentare?.length > 0 && (
+        <span className="portal-sig__kommentare">
+          {st.kommentare.map((k) => (
+            <span key={`${k.name}-${k.zeit}`} className="portal-sig__kommentar-zeile">
+              <span className="portal-muted">{k.name} ({STIMMEN.find((x) => x.s === k.stimme)!.text}):</span> <i>„{k.kommentar}“</i>
+            </span>
+          ))}
         </span>
       )}
       {offen && sig.d.abstimmen && (

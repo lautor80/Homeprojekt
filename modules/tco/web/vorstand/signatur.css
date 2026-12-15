@@ -13,6 +13,8 @@
 .portal-sig__meine { display: inline-flex; flex-wrap: wrap; gap: 0.15rem; }
 .portal-sig__digital { display: inline-block; padding: 0 0.35rem; margin-right: 0.25rem; border-radius: 0.5rem; font-size: var(--sapFontSmallSize, 0.75rem);
   background: var(--sapInformationBackground); border: 1px solid var(--sapInformationBorderColor); }
+.portal-sig__kommentare { display: flex; flex-direction: column; gap: 0.1rem; flex-basis: 100%; }
+.portal-sig__kommentar-zeile { font-size: var(--sapFontSmallSize, 0.875rem); }
 /* Seite für das Handy */
 .portal-sig__seite { max-width: 40rem; margin: 0.5rem auto; display: flex; flex-direction: column; gap: 0.75rem; }
 .portal-sig__block { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--sapList_BorderColor); border-radius: 0.75rem;

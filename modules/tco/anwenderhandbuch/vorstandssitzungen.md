@@ -122,6 +122,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** pflegen; **Folie** mit dem Recht *Folien*.
 - **Danach:** Beschlüsse erscheinen im Reiter **Beschlüsse** (Beschlussregister). Eine Aufgabe steht im Protokoll und zugleich als Aufgabe am Thema (siehe Aufgaben). Folien landen in der PowerPoint der Sitzung. Anlagen werden in Paperless abgelegt.
 
+### Abstimmung über einen Beschluss per QR-Code
+
+- **So geht es:** Während die Sitzung läuft (oder das Protokoll im Entwurf ist), am Punkt **Beschluss** wählen. Der Dialog **Neuer Beschluss** zeigt sofort unter den Feldern Ja, Nein, Enthaltung und Ergebnis einen **QR-Code**; **Groß zeigen** vergrößert ihn für Beamer oder Bildschirmfreigabe. Den Wortlaut eintragen – er erscheint nach ein paar Sekunden auch auf den Handys. Die Anwesenden scannen, melden sich im Portal an, wählen **Ja**, **Nein** oder **Enthaltung**, schreiben auf Wunsch einen kurzen Kommentar und tippen **Stimme abgeben**. Im Dialog laufen die Stimmen alle drei Sekunden ein: die Felder Ja, Nein und Enthaltung füllen sich, darunter stehen Name, Stimme und Kommentar, dazu *x von y abgestimmt*, *Stand jetzt* und wer noch fehlt. Wer kein Handy oder keinen Portalzugang hat, trägst du unter **Ohne Handy von Hand eintragen** ein (Person wählen, Ja/Nein/Enthaltung); eine von Hand eingetragene Stimme nimmst du mit dem Kreuz wieder heraus. **Sichern** beendet die Abstimmung. Bei einem bestehenden Beschluss startest du sie im Dialog mit **Per QR-Code abstimmen**.
+- **Wer darf:** Dialog und Eintrag von Hand: pflegen. Abstimmen: wer in der Teilnehmerliste steht (nicht entschuldigt oder fehlend) oder auf der Anwesenheitsliste – immer nur für sich selbst.
+- **Danach:** Ab der ersten Stimme ist der Wortlaut gesperrt; zum Ändern **Abbrechen** (verwirft den Beschluss samt Stimmen, die App fragt vorher nach) und neu beginnen. Bis zum Sichern kann jeder seine Stimme ändern. Beim Sichern bekommt der Beschluss seine Nummer, Ja/Nein/Enthaltung kommen aus den Stimmen, das Ergebnis nach einfacher Mehrheit (oder wie im Feld **Ergebnis** gewählt). Die Stimmen stehen als *digital* am Beschluss, die Kommentare darunter. Auf dem Handy steht danach „Die Abstimmung ist beendet“. Ohne eine einzige Stimme gelten die Zahlen, die du selbst eingetragen hast.
+
 ### Punkt vertagen, wieder parken, abschließen
 
 - **So geht es:** Am Punkt **Vertagen** bzw. bei Punkten mit Thema **Wieder parken** (nicht dazu gekommen); **Abschließen** bzw. **Wieder öffnen**.

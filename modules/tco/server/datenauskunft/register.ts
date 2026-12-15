@@ -516,8 +516,16 @@ export const QUELLEN: Quelle[] = [
     id: 'vorstand_stimmen', gruppe: G.verein, titel: 'Sitzungen: digitale Stimmen zu Beschlüssen', tabelle: 'tco.vs_stimmen', bezug: 'adrnr', art: 'adrnr',
     join: 'left join tco.vs_eintraege x on x.id = t.eintrag_id', sortierung: 't.erstellt_am',
     felder: [
-      { spalte: 'beschluss', titel: 'Beschluss', sql: 'x.text' }, { spalte: 'stimme', titel: 'Stimme' }, { spalte: 'weg', titel: 'Abgegeben über' },
-      { spalte: 'erstellt_am', titel: 'Zeitpunkt', art: 'zeitpunkt' },
+      { spalte: 'beschluss', titel: 'Beschluss', sql: 'x.text' }, { spalte: 'stimme', titel: 'Stimme' }, { spalte: 'kommentar', titel: 'Kommentar' },
+      { spalte: 'weg', titel: 'Abgegeben über' }, { spalte: 'erstellt_am', titel: 'Zeitpunkt', art: 'zeitpunkt' },
+    ],
+  },
+  {
+    id: 'vorstand_abstimmung_stimmen', gruppe: G.verein, titel: 'Sitzungen: laufende Abstimmungen per QR-Code', tabelle: 'tco.vs_abstimmung_stimmen', bezug: 'adrnr', art: 'adrnr',
+    join: 'left join tco.vs_abstimmungen a on a.id = t.abstimmung_id', sortierung: 't.erstellt_am',
+    felder: [
+      { spalte: 'beschluss', titel: 'Beschluss (Entwurf)', sql: 'a.text' }, { spalte: 'stimme', titel: 'Stimme' }, { spalte: 'kommentar', titel: 'Kommentar' },
+      { spalte: 'weg', titel: 'Abgegeben über' }, { spalte: 'geaendert_am', titel: 'Zeitpunkt', art: 'zeitpunkt' },
     ],
   },
   {
