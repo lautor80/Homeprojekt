@@ -207,7 +207,11 @@ test('Transport: Import, Auftrag, Rechnung, Dokumente', async () => {
   assert.match(cii.text, /<ram:BasisAmount>710.00<\/ram:BasisAmount>/);
   assert.match(cii.text, /<ram:DuePayableAmount>1344.90<\/ram:DuePayableAmount>/);
   assert.match(cii.text, /<ram:TaxTotalAmount currencyID="EUR">134.90<\/ram:TaxTotalAmount>/);
-  assert.equal((cii.text.match(/<ram:IncludedSupplyChainTradeLineItem>/g) ?? []).length, 2);
+  // Holzträgerauftrag einzeln: 100 × 6er + 20 × 60cm + Fracht 120 (3 Zeilen), dazu der Frachtauftrag (1 Zeile)
+  assert.equal((cii.text.match(/<ram:IncludedSupplyChainTradeLineItem>/g) ?? []).length, 4);
+  assert.match(cii.text, /<ram:Name>Fracht<\/ram:Name>/);
+  assert.match(cii.text, /<ram:BilledQuantity unitCode="C62">100.00<\/ram:BilledQuantity>/);
+  assert.doesNotMatch(cii.text, /ShipToTradeParty/, 'ohne abweichenden Rechnungsempfänger kein Lieferort');
   // Reihenfolge laut CII-Schema: PaymentMeans vor ApplicableTradeTax vor PaymentTerms vor MonetarySummation
   const reihe = ['SpecifiedTradeSettlementPaymentMeans', 'ApplicableTradeTax', 'SpecifiedTradePaymentTerms', 'SpecifiedTradeSettlementHeaderMonetarySummation']
     .map((t) => cii.text.lastIndexOf(`<ram:${t}>`));
@@ -236,6 +240,32 @@ test('Transport: Import, Auftrag, Rechnung, Dokumente', async () => {
   const f4 = await call('POST', `${T}/auftraege`, { ...neuF, steuerrelevant: true, kunde: 794, unternehmer: 793, steuerbefreiung: 'RC' });
   assert.equal((await call('GET', `${T}/auftraege/${f4.body.auftragsnr}`)).body.steuerbefreiung, null);
 
+  // ---- Holzträger an einen Markt, Rechnung an die Zentrale (Globus): Markt mit GLN, Holzträger einzeln ----
+  await sql`insert into transport.adressen (adrnr, kundenname, strasse, land, plz, ort, email, gln) values
+    (795, 'Globus Handelshof St. Wendel GmbH & Co. KG', 'Postfach 1120', 'DE', '66591', 'St. Wendel', 'rechnung@globus.example', '4327926000003'),
+    (796, 'Globus Handelshof Plattling', 'Dr.-Walter-Bruch-Straße 1', 'DE', '94447', 'Plattling', null, '4327926010330')`;
+  const gH = await call('POST', `${T}/auftraege`, { ...neuH, kunde: 796, rechnungsempfaenger: 795, unternehmer: 793, frachtpreis_ek: 0 });
+  assert.equal(gH.status, 200, JSON.stringify(gH.body));
+  const gR = await call('POST', `${T}/rechnungen`, { auftraege: [gH.body.auftragsnr], sammel: false });
+  assert.equal(gR.status, 200, JSON.stringify(gR.body));
+  const gF = gR.body.fakturen[0];
+  const gx = (await call('GET', `${T}/xrechnung/${gF}`)).body;
+  assert.match(gx.xml, /<cac:PartyIdentification>\s*<cbc:ID schemeID="0088">4327926000003<\/cbc:ID>/, 'GLN Rechnungsempfänger');
+  assert.match(gx.xml, /<cac:DeliveryLocation>\s*<cbc:ID schemeID="0088">4327926010330<\/cbc:ID>/, 'GLN Markt');
+  assert.match(gx.xml, /<cac:DeliveryParty>\s*<cac:PartyName>\s*<cbc:Name>Globus Handelshof Plattling<\/cbc:Name>/);
+  assert.equal((gx.xml.match(/<cac:InvoiceLine>/g) ?? []).length, 2, 'Holzträger einzeln');
+  assert.match(gx.xml, /<cbc:InvoicedQuantity unitCode="C62">100.00<\/cbc:InvoicedQuantity>/);
+  assert.match(gx.xml, /<cbc:PriceAmount currencyID="EUR">4.40<\/cbc:PriceAmount>/);
+  assert.match(gx.xml, /Lieferung an Globus Handelshof Plattling, Dr.-Walter-Bruch-Straße 1, DE-94447 Plattling · GLN 4327926010330/);
+  assert.match(gx.xml, /<cbc:PayableAmount currencyID="EUR">702.10<\/cbc:PayableAmount>/); // (440 + 150) × 1,19
+  const gc = (await call('GET', `${T}/zugferd/${gF}/datei`)).text;
+  assert.match(gc, /<ram:ShipToTradeParty>\s*<ram:GlobalID schemeID="0088">4327926010330<\/ram:GlobalID>\s*<ram:Name>Globus Handelshof Plattling<\/ram:Name>/);
+  const gpr = (await call('GET', `${T}/zugferd/${gF}/pruefung`)).body;
+  assert.equal(gpr.ok, true, JSON.stringify(gpr.punkte.filter((x: any) => !x.ok)));
+  const gpdf = await call('GET', `${T}/pdf/R/${gF}`);
+  assert.equal(gpdf.status, 200);
+  if (process.env.PDF_OUT) fs.writeFileSync(`${process.env.PDF_OUT}/R_${gF}_globus.pdf`, gpdf.body as Buffer);
+
   // Lieferschein/Transportauftrag bleiben normale PDFs
   assert.doesNotMatch(((await call('GET', `${T}/pdf/L/2025_0041`)).body as Buffer).toString('latin1'), /factur-x/);
 
@@ -253,7 +283,7 @@ test('Transport: Import, Auftrag, Rechnung, Dokumente', async () => {
   assert.equal(k1.status, 409);
   assert.equal(k1.body.code, 'DUBLETTE');
   const k2 = await call('POST', `${T}/adressen`, { kundenname: 'spedition schmitt', ort: 'Saarbrücken', force: true });
-  assert.equal(k2.body.adrnr, 795);
+  assert.equal(k2.body.adrnr, 797); // nach 792–794 (Import) und 795/796 (Globus)
 
   // ---- Wertelisten ----
   const w = await call('POST', `${T}/werte`, { typ: 'FAHRZEUGTYP', text: 'Planensattel' });

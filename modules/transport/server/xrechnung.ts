@@ -1,6 +1,7 @@
 import { fakturaAuftraege, firmaLesen, kaeufer } from './data.js';
 import { condense, dat, eur, heute, katText, kategorie, steuerGrund } from './format.js';
 import { korrekturVermerk } from './rechnung-korrektur.js';
+import { holztraegerZeilen, lieferort, lieferortZeile, type Lieferort } from './rechnung-inhalt.js';
 
 export interface XRechnung {
   faktura: string;
@@ -68,6 +69,8 @@ export interface Rechnungsdaten {
   hinweise: string[];
   /** korrigierte Rechnung (gleiche Nummer): „Korrigierte Rechnung vom …: Vermerk“, sonst leer */
   vermerk: string;
+  /** Lieferort (BG-13, Markt mit GLN) – nur wenn alle Aufträge an denselben Markt gingen; sonst steht der Markt je Position */
+  lieferort: Lieferort | null;
 }
 
 export async function rechnungsdaten(faktura: string): Promise<Rechnungsdaten | null> {
@@ -95,6 +98,7 @@ export async function rechnungsdaten(faktura: string): Promise<Rechnungsdaten | 
   let soll = 0;
   let hasO = false;
   let drittland = false;
+  const orte = new Map<number | null, Lieferort | null>();
 
   for (const a of auftraege) {
     const s = a.stops[0];
@@ -121,6 +125,19 @@ export async function rechnungsdaten(faktura: string): Promise<Rechnungsdaten | 
     if (tr) text += `, Holzträger: ${tr}`;
 
     const posNetto = katSatz(kat) ? r2((a.rgbetrag * 100) / (100 + katSatz(kat))) : r2(a.rgbetrag);
+    const markt = lieferort(a);
+    orte.set(markt?.adrnr ?? null, markt);
+    // Holzträgerauftrag: Holzträger einzeln (Menge, Einzelpreis) wie auf dem PDF, Markt im Text der Position
+    const zeilen = holztraegerZeilen(a, posNetto);
+    if (zeilen) {
+      const bezug = condense(`Auftrag ${a.auftragsnr}${markt ? `, Lieferung an ${markt.name}, ${lieferortZeile(markt)}` : ''}${datum ? `, Leistungsdatum ${dat(datum)}` : ''}`);
+      for (const z of zeilen) {
+        lines.push({ name: z.text, text: bezug, artikel: z.produkt || a.auftragsnr, note: order ? `Ihre Bestellung: ${order}` : '', menge: z.menge, preis: z.preis, netto: z.netto, kat });
+      }
+      soll += a.rgbetrag;
+      continue;
+    }
+    if (markt) text += `, Lieferung an ${markt.name}, ${lieferortZeile(markt)}`;
     lines.push({
       name: `Auftrag ${a.auftragsnr}`,
       text,
@@ -179,6 +196,7 @@ export async function rechnungsdaten(faktura: string): Promise<Rechnungsdaten | 
     faktura, fakturadatum, firma, buyer, buyerName, buyerKontakt, ustid, lines, tax, netto, steuer, brutto, ref, order, von, bis, hasO, drittland,
     anzahl: auftraege.length, zahlungsziel, faellig: faelligD.toISOString().slice(0, 10), katSatz, hinweise,
     vermerk: korrekturVermerk(auftraege[0].rechnung_vermerk, auftraege[0].rechnung_korrigiert_am),
+    lieferort: orte.size === 1 ? [...orte.values()][0] : null,
   };
 }
 
@@ -259,7 +277,20 @@ export async function xrechnungErzeugen(faktura: string): Promise<XRechnung> {
   }
   x.push('</cac:Party></cac:AccountingCustomerParty>');
 
-  if (von && von === bis) x.push(`<cac:Delivery>${el('cbc:ActualDeliveryDate', von)}</cac:Delivery>`);
+  // Lieferung (BG-13): Datum und – bei Holzträgern an einen Markt – Lieferort mit GLN (BT-71), Anschrift (BG-15), Name (BT-70)
+  const lo = d.lieferort;
+  if ((von && von === bis) || lo) {
+    x.push('<cac:Delivery>', von && von === bis ? el('cbc:ActualDeliveryDate', von) : '');
+    if (lo) {
+      x.push(
+        '<cac:DeliveryLocation>', lo.gln ? el('cbc:ID', lo.gln, 'schemeID="0088"') : '',
+        '<cac:Address>', el('cbc:StreetName', lo.strasse), el('cbc:CityName', lo.ort), el('cbc:PostalZone', lo.plz),
+        `<cac:Country>${el('cbc:IdentificationCode', lo.land || 'DE')}</cac:Country>`, '</cac:Address>', '</cac:DeliveryLocation>',
+        `<cac:DeliveryParty><cac:PartyName>${el('cbc:Name', lo.name)}</cac:PartyName></cac:DeliveryParty>`,
+      );
+    }
+    x.push('</cac:Delivery>');
+  }
 
   // Zahlung: SEPA-Überweisung
   x.push(
