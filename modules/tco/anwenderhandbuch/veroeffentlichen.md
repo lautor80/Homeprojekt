@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 90
 apps: /tco/veroeffentlichen
 fuer: Vorstand, Pressewart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier schreibst du Beiträge für die Homepage des Vereins und die Facebook-Seite. Jeder Beitrag wird auf Bildrechte geprüft und von einer zweiten Person freigegeben, bevor er hinausgeht.
 
@@ -73,6 +73,60 @@ Portal: Auf Homepage übertragen
 
 - **Einstellungen**: wie neue Beiträge auf der Homepage erscheinen (z. B. sofort veröffentlicht oder als Entwurf in WordPress) und die Kategorie, wenn am Beitrag keine gewählt ist.
 - **Homepage-Bausteine**: was die Homepage zusätzlich aus dem Portal holt – Termine, Mitmachen, Ergebnisse, Sponsoren (Haken je Baustein). Dazu das WordPress-Plugin „TCO Portal“ mit **Plugin herunterladen**.
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Beiträge … ansehen*, *Beiträge schreiben …* und *Beiträge freigeben und veröffentlichen …* unter **Administration → Rollen**.
+
+### Neuer Beitrag / Aus Termin oder Spielbericht
+- **So geht es:** **Neuer Beitrag** oder **Aus Termin / Spielbericht** → Vorlage wählen → Inhalt, Bilder, Kanäle → **Sichern**.
+- **Wer darf:** Verfasser mit dem Schreibrecht.
+- **Danach:** Der Beitrag ist ein Entwurf; nur im Portal sichtbar.
+
+### Bilder hinzufügen, ordnen, entfernen
+- **So geht es:** **Bild hinzufügen**, **Kamera** oder **Aus Immich** (**Aus den Alben wählen** → **Übernehmen**, oder Link einfügen); **Nach vorn**/**Nach hinten**; **Bild entfernen**; je Bild erkennbare Personen markieren.
+- **Wer darf:** wie oben.
+- **Danach:** Für markierte Mitglieder prüft das Portal die Einwilligung „Verwendung Bild/Name“; fehlt sie, lässt sich der Beitrag nicht einreichen.
+
+### Zur Freigabe einreichen
+- **So geht es:** **Zur Freigabe einreichen** (sichert vorher).
+- **Wer darf:** wie oben; erst, wenn der Hinweis „Alles vollständig“ zeigt.
+- **Danach:** Status „wartet auf Freigabe“, der Beitrag ist gesperrt und steht bei den Freigebern im Arbeitsvorrat.
+
+### Freigeben
+- **So geht es:** **Freigeben und jetzt übertragen** bzw. **Freigeben und planen** → **Freigeben**.
+- **Wer darf:** mit dem Freigaberecht, aber nie, wer den Beitrag geschrieben oder zuletzt geändert hat.
+- **Danach:** Sofort bzw. zum geplanten Zeitpunkt geht der Beitrag auf die Homepage (je nach Einstellung öffentlich oder als Entwurf in WordPress) und auf die Facebook-Seite, dort sofort öffentlich. Je Kanal stehen Link oder Fehler.
+
+### Zurückgeben
+- **So geht es:** **Zurückgeben** → Kommentar → **Zurückgeben**.
+- **Wer darf:** wie Freigeben.
+- **Danach:** Der Beitrag ist wieder Entwurf, der Kommentar steht beim Verfasser.
+
+### Überarbeiten
+- **So geht es:** veröffentlichter Beitrag → **Überarbeiten** → ändern → erneut einreichen.
+- **Wer darf:** wie Schreiben.
+- **Danach:** Nach erneuter Freigabe wird derselbe Beitrag auf der Homepage aktualisiert.
+
+### Erneut übertragen
+- **So geht es:** **Erneut übertragen**.
+- **Wer darf:** wie Freigeben.
+- **Danach:** Fehlgeschlagene Kanäle werden nachgeholt bzw. der Stand erneut übertragen.
+
+### Von der Homepage zurücknehmen / bei Facebook löschen
+- **So geht es:** beim Kanal **Zurücknehmen** → **Zurücknehmen** bzw. **Löschen**.
+- **Wer darf:** wie Freigeben.
+- **Danach:** Homepage: der Beitrag wandert in WordPress in den Papierkorb. Facebook: endgültig gelöscht, mit Kommentaren und „Gefällt mir“. Im Portal bleibt er erhalten und lässt sich neu übertragen.
+
+### Beitrag löschen
+- **So geht es:** **Löschen** → bestätigen.
+- **Wer darf:** wie Schreiben; nur, solange er nicht auf der Homepage steht.
+- **Danach:** Der Entwurf wird mit seinen Bildern gelöscht.
+
+### Einstellungen / Homepage-Bausteine
+- **So geht es:** **Einstellungen** bzw. Weltkugel **Homepage-Bausteine** → Haken je Baustein, ggf. **Plugin herunterladen**.
+- **Wer darf:** mit dem Freigaberecht.
+- **Danach:** Neue Beiträge erscheinen nach der Einstellung; die Homepage holt nur die angehakten Bausteine (Termine, Mitmachen, Ergebnisse, Sponsoren) über das WordPress-Plugin „TCO Portal“.
 
 ## Gut zu wissen
 
