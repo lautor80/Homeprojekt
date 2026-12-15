@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 14.12.2026 | KW 51 | 29 | 0 | 0 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 15.12.2026 | KW 51 | 31 | 0 | 0 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 14.12.2026 · KW 51 · 29 Änderungen
+14.12.2026 – 15.12.2026 · KW 51 · 31 Änderungen
 
-Schwerpunkte: TC Oberthal 27 · Portalbasis 2
+Schwerpunkte: TC Oberthal 29 · Portalbasis 2
 
 ### TC Oberthal
 
@@ -53,6 +53,8 @@ Schwerpunkte: TC Oberthal 27 · Portalbasis 2
 - 14.12.2026 [#754](https://github.com/lautor80/Homeprojekt/pull/754) Anwenderhandbuch Teil 5 Finanzen: alle Kapitel auf Tiefe FI-Belege
 - 14.12.2026 [#755](https://github.com/lautor80/Homeprojekt/pull/755) Anwenderhandbuch Teil 4: Vereinsarbeit in FI-Belege-Tiefe
 - 14.12.2026 [#756](https://github.com/lautor80/Homeprojekt/pull/756) Anwenderhandbuch Teile 2–3: Mein Bereich und Clubhaus in FI-Belege-Tiefe
+- 14.12.2026 [#757](https://github.com/lautor80/Homeprojekt/pull/757) Anwenderhandbuch Teile 6–7: Auswertung und Administration in FI-Belege-Tiefe
+- 15.12.2026 [#758](https://github.com/lautor80/Homeprojekt/pull/758) Kapazität: Bedarf als Säulendiagramm (gestapelt, Angebot als Linie)
 
 ### Portalbasis
 
