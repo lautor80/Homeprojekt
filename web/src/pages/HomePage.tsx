@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@ui5/webcomponents-react';
 import { useCan, useFunktion, useSession } from '../session';
@@ -12,6 +13,7 @@ import { PortalSuche } from '../components/PortalSuche';
 import { BREITE, useKlein } from '../geraet';
 import { useFavoriten } from '../favoriten';
 import { coreTiles } from '../shell/coreKacheln';
+import { startAnker, startStelleMerken, useStartRuecksprung } from '../startRuecksprung';
 import '../components/hilfe.css';
 
 
@@ -48,15 +50,24 @@ export function HomePage() {
   const vorname = me.user.vorname || me.user.displayName;
   // Favoriten: angepinnte Apps (Stern an jeder Kachel), aufgefüllt mit den häufig genutzten
   const { favoriten, angepinnt, umschalten } = useFavoriten(nav);
-  const oeffnen = (e: NavEntry) => (e.extern ? window.open(e.extern, '_blank', 'noopener,noreferrer') : navigate(e.path!));
-  const kacheln = (l: NavEntry[]) => (
+  // Rücksprung: zurück aus einer App landet man wieder bei der Kachel, von der man kam (startRuecksprung.ts)
+  const wurzel = useRef<HTMLDivElement>(null);
+  useStartRuecksprung(wurzel);
+  const oeffnen = (e: NavEntry, bereich: string) => {
+    if (e.extern) { window.open(e.extern, '_blank', 'noopener,noreferrer'); return; }
+    const anker = startAnker(bereich, e.path!);
+    startStelleMerken(anker, wurzel.current?.querySelector<HTMLElement>(`[data-start-anker="${CSS.escape(anker)}"]`));
+    navigate(e.path!);
+  };
+  const kacheln = (l: NavEntry[], bereich: string) => (
     <div className="portal-tiles">
-      {l.map((e) => <Tile key={e.path} tile={kachel(e)} onOpen={() => oeffnen(e)} stern={{ an: angepinnt.includes(e.path!), onUmschalten: () => umschalten(e.path!) }} />)}
+      {l.map((e) => <Tile key={e.path} tile={kachel(e)} anker={startAnker(bereich, e.path!)} onOpen={() => oeffnen(e, bereich)}
+                          stern={{ an: angepinnt.includes(e.path!), onUmschalten: () => umschalten(e.path!) }} />)}
     </div>
   );
 
   return (
-    <div className="portal-home">
+    <div className="portal-home" ref={wurzel}>
       {/* Begrüßung – zur Jahreszeit bzw. zum Anlass mit Gruß und Motiv (Einstellung „Saisonale Gestaltung“) */}
       <SaisonBand className="portal-home__head"
                   kopf={<h1 className="portal-home__greeting">Hallo {vorname}</h1>}
@@ -77,7 +88,7 @@ export function HomePage() {
           <h2 className="portal-bereich__titel"><Icon name="favorite" />Favoriten</h2>
           <div className="portal-tiles">
             {favoriten.map((f) => (
-              <Tile key={f.pfad} tile={kachel(f.eintrag)} onOpen={() => oeffnen(f.eintrag)} zusatz={f.angepinnt ? undefined : 'häufig genutzt'}
+              <Tile key={f.pfad} tile={kachel(f.eintrag)} anker={startAnker('Favoriten', f.pfad)} onOpen={() => oeffnen(f.eintrag, 'Favoriten')} zusatz={f.angepinnt ? undefined : 'häufig genutzt'}
                     stern={{ an: f.angepinnt, onUmschalten: () => umschalten(f.pfad) }} />
             ))}
           </div>
@@ -93,14 +104,14 @@ export function HomePage() {
               {b.icon && <Icon name={b.icon} />}
               {b.text}
             </h2>
-            {direkt.length > 0 && kacheln(direkt)}
+            {direkt.length > 0 && kacheln(direkt, b.text)}
             {gruppen.map((g) => (
               <div key={g.text} className="portal-bereich__gruppe">
                 <h3 className="portal-group__title">
                   {g.icon && <Icon name={g.icon} />}
                   {g.text}
                 </h3>
-                {kacheln(g.children!.filter((c) => c.path))}
+                {kacheln(g.children!.filter((c) => c.path), `${b.text}/${g.text}`)}
               </div>
             ))}
           </section>
