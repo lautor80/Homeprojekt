@@ -97,8 +97,8 @@ flowchart LR
 | Mitglieder | Mitgliedergruppen | `/tco/gruppen` | `tco.gruppen:display` | Kategorien, Gruppen und Mannschaften im Baum |
 | Mitglieder | Rundschreiben | `/tco/rundschreiben` | `tco.rundschreiben:display` | E-Mails an alle Mitglieder oder Gruppen, Versandprotokoll |
 | Mitglieder | Veröffentlichen | `/tco/veroeffentlichen` | `tco.veroeffentlichen:display` | Beiträge für die Homepage schreiben, Bildrechte prüfen, freigeben |
-| Mitglieder | Mitgliedsanträge | `/tco/mitgliedsantraege` | `tco.antraege:display` |  |
-| Mitglieder | Zugänge | `/tco/zugaenge` | `tco.registrierung:mitglied\|tco.platz:admin` |  |
+| Mitglieder | Mitgliedsanträge | `/tco/mitgliedsantraege` | `tco.antraege:display` | Aufnahmeanträge prüfen und übernehmen, Vertragsangebote |
+| Mitglieder | Zugänge | `/tco/zugaenge` | `tco.registrierung:mitglied\|tco.platz:admin` | Registrierungen freigeben, Benutzer zuordnen, EP3-Kunden abgleichen |
 | Mitglieder | Mitgliedsbeiträge | `/tco/beitraege` | `tco.beitraege:display` | Beitragsarten und Beträge je Zeitraum |
 | Mitglieder | Arbeitsstunden | `/tco/arbeitsstunden` | `tco.arbeitsstunden:display` | Pflichtstunden je Jahr: Soll, Ist, Fehlstunden, Befreiungen, CSV |
 | Mitglieder | Mitglieder-Analyse | `/tco/analyse` | `tco.analyse:display` | Altersstruktur, Ein-/Austritte, Beiträge, Varianten |
