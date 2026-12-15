@@ -4,7 +4,7 @@ teil: 6
 reihenfolge: 40
 apps: /tco/praesentationen
 fuer: Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Aus den aktuellen Zahlen des Portals entstehen PowerPoint-Folien im Design des Vereins, etwa für die Vorstandssitzung oder die Generalversammlung.
 
@@ -49,6 +49,60 @@ Vorstand: Folien ordnen
 Vorstand: PowerPoint herunterladen
 Vorstand: In der Sitzung zeigen
 ```
+
+## Funktionen im Einzelnen
+
+Zwei Rechte steuern die App (Administration → Rollen): **Präsentationen erstellen** (Sammelkorb und PowerPoint aus Vorlagen; setzt *Vereinsübersicht ansehen* voraus) und **PowerPoint-Vorlagen hochladen und löschen**. Üblich: der Vorstand.
+
+### In den Sammelkorb (+) und Zur Präsentation
+- **So geht es:** Links unter **Inhalte** auf **+** bei einer Kennzahl, einem Diagramm oder einer Tabelle; oder in Vereinsübersicht, Cockpits und Auswertungen **Zur Präsentation**.
+- **Wer darf:** Recht *Präsentationen erstellen*.
+- **Danach:** Der Inhalt steht am Ende deines Sammelkorbs (das **+** wird zum Haken). Der Sammelkorb gehört nur dir und bleibt gespeichert, bis du ihn leerst.
+
+### Textfolie und Kapiteltrenner
+- **So geht es:** Unter **Eigene Folien** auf **+** bei **Textfolie (Titel und Text)** bzw. **Kapiteltrenner**, dann Titel und Text im Sammelkorb eintragen.
+- **Wer darf:** Recht *Präsentationen erstellen*.
+- **Danach:** Die Folie steht am Ende des Sammelkorbs und wird beim Erstellen mit ausgegeben.
+
+### Nach oben, nach unten, entfernen
+- **So geht es:** Pfeile bzw. **X** am Eintrag.
+- **Wer darf:** Recht *Präsentationen erstellen*.
+- **Danach:** Die Reihenfolge der Folien ändert sich bzw. der Eintrag ist aus dem Sammelkorb. Am Inhalt selbst ändert sich nichts.
+
+### Leeren
+- **So geht es:** **Leeren** und **Sammelkorb leeren** bestätigen.
+- **Wer darf:** Recht *Präsentationen erstellen*.
+- **Danach:** Alle Einträge deines Sammelkorbs sind entfernt.
+
+### Aufteilung der Folien
+- **So geht es:** Unter **Aufteilung der Folien** **Standard – ein Inhalt je Folie** oder ein eigenes Layout wählen.
+- **Wer darf:** Recht *Präsentationen erstellen*; eigene Layouts legst du im Folieneditor der [Vorstandssitzungen](kapitel:tco-vorstandssitzungen) an.
+- **Danach:** Die Vorschau zeigt, wie die Inhalte auf die Folien verteilt werden.
+
+### PowerPoint erstellen (Sammelkorb)
+- **So geht es:** Geschäftsjahr, Titel und Untertitel setzen, **PowerPoint erstellen**.
+- **Wer darf:** Recht *Präsentationen erstellen*.
+- **Danach:** Die .pptx im Vereinsdesign mit den Zahlen von jetzt wird heruntergeladen. Der Sammelkorb bleibt, so kannst du kurz vor der Sitzung neu erstellen.
+
+### Vorlage hochladen
+- **So geht es:** Reiter **Vorlagen**, **Vorlage hochladen**, Name, Beschreibung und .pptx wählen, **Hochladen**.
+- **Wer darf:** Recht *PowerPoint-Vorlagen hochladen und löschen*.
+- **Danach:** Die Vorlage steht allen mit *Präsentationen erstellen* zur Auswahl; die App zeigt die erkannten Platzhalter.
+
+### Originaldatei
+- **So geht es:** Download-Symbol an der Vorlage.
+- **Wer darf:** Recht *Präsentationen erstellen*.
+- **Danach:** Die hochgeladene .pptx wird unverändert heruntergeladen, etwa um sie in PowerPoint anzupassen.
+
+### Vorlage löschen
+- **So geht es:** Papierkorb an der Vorlage, **Vorlage löschen** bestätigen.
+- **Wer darf:** Recht *PowerPoint-Vorlagen hochladen und löschen*.
+- **Danach:** Die Vorlage ist für alle weg. Die TCO-Beispielvorlage lässt sich nicht löschen.
+
+### PowerPoint erstellen (aus Vorlage)
+- **So geht es:** Vorlage anklicken, unter **Eigene Platzhalter – Text eintragen** freie Texte füllen, **PowerPoint erstellen**.
+- **Wer darf:** Recht *Präsentationen erstellen*.
+- **Danach:** Die Vorlage wird mit den aktuellen Werten gefüllt und heruntergeladen; leere eigene Platzhalter bleiben stehen.
 
 ## Gut zu wissen
 
