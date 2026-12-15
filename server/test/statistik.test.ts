@@ -88,3 +88,42 @@ test('Statistik nur mit Berechtigung', async () => {
   const r = await admin('GET', '/api/admin/permissions');
   assert.ok(JSON.stringify(r.body).includes('core.statistik:display'));
 });
+
+test('Nutzung je Funktion: Klicks je App und Knopf sowie je Recht, mit Personen', async () => {
+  const admin = client();
+  await admin('POST', '/api/auth/login', { username: 'admin', password: 'geheim-geheim' });
+  const leser = client();
+  assert.equal((await leser('POST', '/api/auth/login', { username: 'leser', password: 'neues-passwort' })).status, 200);
+
+  // Klicks: Ziffern werden nie gespeichert, ungültige Art abgewiesen, ohne Anmeldung 401
+  assert.equal((await leser('POST', '/api/nutzung/aktionen', { aktionen: [
+    { pfad: '/tco/halle', art: 'Knopf', text: 'Als Einzelabrechnung' },
+    { pfad: '/tco/halle', art: 'Knopf', text: 'Als Einzelabrechnung' },
+    { pfad: '/tco/halle', art: 'Menü', text: 'Rechnung 2026-123 drucken' },
+  ] })).status, 200);
+  assert.equal((await leser('POST', '/api/nutzung/aktionen', { aktionen: [{ pfad: '/tco/halle', art: 'Zauber', text: 'x' }] })).status, 400);
+  assert.equal((await client()('POST', '/api/nutzung/aktionen', { aktionen: [] })).status, 401);
+
+  const r = await admin('GET', '/api/statistik/aktionen?monate=3&ohneAdmin=1');
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.aktionen.map((a: any) => [a.pfad, a.aktion, a.art, a.gesamt, a.benutzer]),
+    [['/tco/halle', 'Als Einzelabrechnung', 'Knopf', 2, 1], ['/tco/halle', 'Rechnung #-# drucken', 'Menü', 1, 1]]);
+  const d = await admin('GET', `/api/statistik/aktionen/details?monate=3&pfad=/tco/halle&aktion=${encodeURIComponent('Als Einzelabrechnung')}`);
+  assert.deepEqual(d.body.map((x: any) => [x.username, x.anzahl]), [['leser', 2]]);
+
+  // je Recht: eine erfolgreiche Anfrage mit Recht zählt (Ansehen höchstens einmal je Minute), 403 zählt nicht
+  assert.equal((await leser('GET', '/api/admin/users')).status, 200);
+  assert.equal((await leser('GET', '/api/admin/users')).status, 200);
+  assert.equal((await leser('GET', '/api/statistik')).status, 403);
+  const f = await admin('GET', '/api/statistik/funktionen?monate=3&ohneAdmin=1');
+  assert.equal(f.status, 200, JSON.stringify(f.body));
+  const benutzer = f.body.funktionen.find((x: any) => x.recht === 'core.users:display');
+  assert.deepEqual([benutzer.gesamt, benutzer.aendern, benutzer.benutzer, benutzer.app], [1, 0, 1, 'Benutzer']);
+  assert.ok(f.body.funktionen.some((x: any) => x.gesamt === 0), 'ungenutzte Rechte werden mitgeliefert');
+  assert.equal(f.body.funktionen.find((x: any) => x.recht === 'core.statistik:display').gesamt, 0, 'Statistik zählt sich nicht selbst');
+  const fd = await admin('GET', '/api/statistik/funktionen/details?monate=3&recht=core.users:display');
+  assert.deepEqual(fd.body.map((x: any) => [x.username, x.route, x.aendern, x.anzahl]), [['leser', 'GET /api/admin/users', false, 1]]);
+
+  assert.equal((await leser('GET', '/api/statistik/aktionen')).status, 403);
+  assert.equal((await leser('GET', '/api/statistik/funktionen/details')).status, 403);
+});

@@ -22,7 +22,7 @@ import { paperlessMappingRoutes } from './routes/paperless.js';
 import { verbindungenRoutes } from './routes/verbindungen.js';
 import { mailRoutes } from './routes/mail.js';
 import { backupRoutes } from './routes/backup.js';
-import { statistikRoutes } from './routes/statistik.js';
+import { registerFunktionsNutzung, statistikRoutes } from './routes/statistik.js';
 import { sperrRoutes } from './routes/sperren.js';
 import { tabellenRoutes } from './routes/tabellen.js';
 import { tabellenFlussRoutes } from './routes/tabellen-fluss.js';
@@ -70,6 +70,8 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   registerKontext(app);
   registerAuth(app);
   registerFunktionen(app);
+  // Nutzungsstatistik je Funktion: erfolgreiche Anfragen mit Recht zählen (statistik.ts)
+  registerFunktionsNutzung(app);
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof ZodError) {
