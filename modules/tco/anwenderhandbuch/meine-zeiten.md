@@ -98,7 +98,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Monat freigeben / vorzeitig einreichen
 - **So geht es:** **Monat freigeben** (im laufenden Monat **Vorzeitig einreichen**) → **Freigeben** bzw. **Vorzeitig einreichen**.
-- **Wer darf:** Trainer für den eigenen Monat.
+- **Wer darf:** Trainer für den eigenen Monat. Stellvertretend kann der Jugendwart oder Kassenwart in der [Abrechnung Jugendtraining](kapitel:tco-jugendtraining) unter **Freigabe** freigeben.
 - **Danach:** Der Zeitnachweis mit Stunden, Betrag und Belegnummer wird in Paperless abgelegt und der Monat gesperrt. Er steht unter **Abgelegter Nachweis** und **Meine Zeitnachweise** und geht in die Abrechnung Jugendtraining. Ohne eingerichtetes Paperless ist Freigeben nicht möglich.
 
 ### Abgelegten Nachweis ansehen
