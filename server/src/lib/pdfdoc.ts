@@ -39,6 +39,10 @@ export interface PdfOptions {
   lang?: string;
 }
 
+/** Data-URL, die `Pdf.image` drucken kann (PNG oder JPEG); andere Formate (z. B. BMP, SVG) lässt `image` weg */
+const DRUCKBARES_BILD = /^data:image\/(png|jpeg);base64,(.*)$/;
+export const istDruckbaresBild = (s: string | null | undefined): s is string => !!s && DRUCKBARES_BILD.test(s);
+
 export class Pdf {
   readonly doc: PDFKit.PDFDocument;
   private chunks: Buffer[] = [];
@@ -167,7 +171,7 @@ export class Pdf {
   image(img: string | Buffer, x: number, y: number, w: number, h: number, o: { align?: 'center' | 'right' } = {}) {
     let data: Buffer;
     if (typeof img === 'string') {
-      const m = /^data:image\/(png|jpeg);base64,(.*)$/.exec(img);
+      const m = DRUCKBARES_BILD.exec(img);
       if (!m) return;
       data = Buffer.from(m[2], 'base64');
     } else data = img;

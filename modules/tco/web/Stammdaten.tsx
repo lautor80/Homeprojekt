@@ -26,6 +26,9 @@ type Verein = Record<string, string | number | boolean | null>;
  * Vereinsdaten als Kapitel der Einstellungen, die Übernahme aus SAP als Abschnitt im Reiter „SAP“ der Schnittstellen.
  * Die alte Adresse springt in das Kapitel.
  */
+/** wie `istDruckbaresBild` (pdfdoc.ts): nur PNG und JPEG landen im Ausdruck */
+const logoDruckbar = (l: unknown) => typeof l === 'string' && /^data:image\/(png|jpeg);base64,/.test(l);
+
 export function ZuVereinEinstellungen() { return <Navigate to={einstellungLink('tco', 'verein')} replace />; }
 
 /**
@@ -107,9 +110,16 @@ function VereinFormular({ teile }: { teile: Teil[] }) {
       {mit('logo') && (
         <FormGrid>
           <FieldBox label="Logo für das Kopfband (weiß auf Orange)">
+            {/* gezeigt wird, was gedruckt wird: ein Logo, das kein PNG/JPEG ist (z. B. BMP aus SAP), ersetzen die Drucke durch das weiße TCO-Logo */}
             <FlexBox alignItems="Center" style={{ gap: '0.75rem', background: '#E2701F', padding: '0.5rem', borderRadius: '0.5rem', width: 'fit-content' }}>
-              <img alt="Logo" src={(v.logo as string) || '/api/m/tco/logo'} style={{ height: '3rem' }} />
+              <img alt="Logo" src={logoDruckbar(v.logo) ? (v.logo as string) : '/api/m/tco/logo'} style={{ height: '3rem' }} />
             </FlexBox>
+            {!!v.logo && !logoDruckbar(v.logo) && (
+              <MessageStrip design="Information" hideCloseButton>
+                Das hinterlegte Logo ist kein PNG oder JPEG und kann nicht gedruckt werden. Die Ausdrucke zeigen deshalb das weiße TCO-Logo.
+                {!ro && ' Lege ein PNG oder JPEG ab oder setze das Vereinslogo zurück.'}
+              </MessageStrip>
+            )}
             {!ro && (
               <FlexBox alignItems="Center" style={{ gap: '0.5rem' }}>
                 <div style={{ flex: 1, maxWidth: '24rem' }}>
