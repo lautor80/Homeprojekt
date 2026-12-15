@@ -1,5 +1,7 @@
 # Platzverwaltung → Abos
 
+**Abos anlegen und verlängern** (seit 15.12.2026): Knopf *Abo anlegen* und je Abo *Verlängern* öffnen den Dialog [Serie buchen](platzverwaltung-serie-buchen.md); *Verlängern* belegt Platz, Uhrzeit, Buchende und Notiz vor, erster Termin eine Woche nach dem letzten. Früher sprang *Abo anlegen (Serienbuchung)* in die eigene App Serienbuchung.
+
 Der Reiter **Abos** listet alle laufenden Abos – im Portal angelegte **und aus EP3 übernommene** (Spalte *Herkunft*; bisher nur Portal-Abos, daher „Abos (0)“) – laufende zuerst, beendete nur bis 180 Tage nach dem letzten Termin. *Beenden* geht auch bei EP3-Abos; die Stornos bleiben bei einem erneuten EP3-Import erhalten (`storno_portal`). `abosLesen`/`aboBeenden` in `platz/logik.ts`, Test `server/test/tco_platz.test.ts`.
 
 **Filter und Varianten:** Filterleiste über der Tabelle – Suche (Mitglied, Abo-Nr., Notiz), *Status* (alle / laufend = noch kommende Termine / beendet), *Herkunft* (Portal/EP3), *Platz* (aus den Daten), *Abrechnung* (abgerechnet/offen), *Filter zurücksetzen*; die Titelzeile zeigt dann „Abos (12 von 40)“. Knopf *Spalten* (Tabelle anpassen): Spalten ein-/ausblenden, Spaltenfilter, Sortierung (auch im Spaltenkopf). Schnellfilter und Tabellenstand lassen sich über die Variantenauswahl rechts in der Titelzeile des Reiters sichern und laden (eigene Liste `tco.platzverwaltung.abos`, unabhängig von der Seitenvariante oben, optional als Standard oder für alle).
