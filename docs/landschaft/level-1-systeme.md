@@ -225,7 +225,7 @@ flowchart LR
 | core:settings | 3 |
 | core:setup | 2 |
 | core:sperren | 5 |
-| core:statistik | 4 |
+| core:statistik | 9 |
 | core:suche | 1 |
 | core:tabellen | 8 |
 | core:tabellen-fluss | 2 |
