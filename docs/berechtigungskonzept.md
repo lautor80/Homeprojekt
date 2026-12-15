@@ -241,8 +241,8 @@ Vorgeschlagene Rollen für den Verein (Kürzel wie in Anhang A):
 | `MITGLIEDERWART` | MW | Mitglieder, Anträge, Registrierungen, Portalzugänge |
 | `KASSENWART` | KW | Finanzen vollständig, Beiträge, Bankdaten, Lastschrift |
 | `JUGENDWART` | JW | Jugendtraining erfassen und abrechnen, Teilnehmer |
-| `SPORTWART` | SW | Kalender, Mannschaften, Serienbuchungen |
-| `HALLENWART` | HW | Hallenabrechnung, Preise, Platzverwaltung |
+| `SPORTWART` | SW | Kalender, Mannschaften, Platzverwaltung mit Serienbuchung |
+| `HALLENWART` | HW | Hallenabrechnung, Preise, Platzverwaltung mit Serienbuchung |
 | `CLUBHAUSWART` | CW | Clubhausabrechnung, Verzehrbuch, Theke |
 | `KASSENPRUEFER` | KP | alles Finanzielle lesend samt Änderungsbelegen; befristet |
 
@@ -407,9 +407,9 @@ Administrator. Kl. = Klasse nach 4.2.
 | `tco.halle:edit` – Buchungen zuordnen, Rechnungen bearbeiten, EP3-Import | F |  |  |  |  |  |  |  |  |  | ● |  |  |
 | `tco.halle:send` – Hallenrechnungen drucken und versenden | F |  |  |  |  |  |  |  |  |  | ● |  |  |
 | `tco.hallenpreise:edit` – Hallenpreise pflegen | F |  |  |  |  |  |  |  |  |  | ● |  |  |
-| `tco.serienbuchung:edit` – Serienbuchung und Abos | F |  |  |  |  |  |  |  |  | ● | ● |  |  |
-| `tco.platz:admin` – Platzverwaltung: Plätze, Regeln, Belegung mit Namen, Freigabe externer Registrierungen | F |  |  |  |  |  |  |  |  |  | ● |  |  |
-| `tco.platz:abotermine` – Abos: einzelne Termine einer Serie stornieren (setzt `tco.platz:admin` voraus; abschaltbar als Funktion `tco.platz.abotermine`) | F |  |  |  |  |  |  |  |  |  | ● |  |  |
+| `tco.serienbuchung:edit` – Serie buchen in der Platzverwaltung (Abos anlegen, verlängern) | F |  |  |  |  |  |  |  |  | ● | ● |  |  |
+| `tco.platz:admin` – Platzverwaltung: Plätze, Regeln, Belegung mit Namen, Freigabe externer Registrierungen | F |  |  |  |  |  |  |  |  | ● | ● |  |  |
+| `tco.platz:abotermine` – Abos: einzelne Termine einer Serie stornieren (setzt `tco.platz:admin` voraus; abschaltbar als Funktion `tco.platz.abotermine`) | F |  |  |  |  |  |  |  |  | ● | ● |  |  |
 | **Clubhaus** | | | | | | | | | | | | | |
 | `tco.clubhaus:display` – Clubhausabrechnung anzeigen | F |  |  |  |  | ● |  | ● |  |  |  | ● | ● |
 | `tco.clubhaus:edit` – Clubhausabrechnung pflegen | F |  |  |  |  |  |  |  |  |  |  | ● |  |

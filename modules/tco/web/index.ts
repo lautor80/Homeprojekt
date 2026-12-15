@@ -341,7 +341,6 @@ const mod: WebModule = {
             { text: 'Hallen-Lastschrift', icon: 'batch-payments', path: '/tco/hallen-lastschrift', permission: 'tco.halle:lastschrift' },
             { text: 'Hallenschlüssel', icon: 'key', path: '/tco/hallenschluessel', permission: 'tco.schluessel:display' },
             { text: 'Gutscheine', icon: 'tags', path: '/tco/gutscheine', permission: 'tco.gutschein:display' },
-            { text: 'Serienbuchung', icon: 'repost', path: '/tco/serienbuchung', permission: 'tco.platz:serie' },
             { text: 'Platzverwaltung', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },
             // Stammdaten stehen als letzte App ihres Fachbereichs (#232, E5) – eine Menügruppe „Einstellungen“ gibt es im Fachbaum nicht mehr
             // alle Preise an einer Stelle (#232, N4): sichtbar für alle, die eine der Sichten sehen dürfen
@@ -408,7 +407,8 @@ const mod: WebModule = {
     { path: '/tco/platz-buchen', component: PlatzBuchen, permission: 'tco.platzbuchung:edit' },
     { path: '/tco/meine-daten', component: MeineDatenApp, permission: 'tco.meinedaten:edit|tco.meinkonto:edit' },
     { path: '/tco/platzverwaltung', component: Platzverwaltung, permission: 'tco.platz:admin' },
-    { path: '/tco/serienbuchung', component: Serienbuchung, permission: 'tco.platz:serie' },
+    // alte Adresse der Serienbuchung (Favoriten, Lesezeichen): führt in die Platzverwaltung und öffnet dort den Serien-Dialog
+    { path: '/tco/serienbuchung', component: Serienbuchung, permission: 'tco.platz:admin' },
     { path: '/tco/sollstellung', component: Sollstellung, permission: 'tco.soll:display' },
     { path: '/tco/jugendtraining', component: Jugendtraining, permission: 'tco.jt:display' },
     { path: '/tco/trainingsplan', component: Trainingsplan, permission: 'tco.trainingsplan:edit' },
@@ -533,8 +533,7 @@ const mod: WebModule = {
     { text: 'Hallenabrechnung', subtitle: 'EP3-Buchungen abrechnen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
     { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit' },
     { text: 'Meine Daten', subtitle: 'Kontakt, Bankverbindung, Verträge, Kündigung', icon: 'customer', path: '/tco/meine-daten', permission: 'tco.meinedaten:edit|tco.meinkonto:edit' },
-    { text: 'Serienbuchung', subtitle: 'Hallenwart: mehrere Plätze, Stunden, Abos', icon: 'repost', path: '/tco/serienbuchung', permission: 'tco.platz:serie' },
-    { text: 'Platzverwaltung', subtitle: 'Plätze, Buchungsregeln, Belegung, Abos', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },
+    { text: 'Platzverwaltung', subtitle: 'Belegung, Serienbuchung, Abos, Plätze und Buchungsregeln', icon: 'map', path: '/tco/platzverwaltung', permission: 'tco.platz:admin' },
     { text: 'Clubhausabrechnung', subtitle: 'Getränkerechnungen, Forderungsliste, Absatz', icon: 'meal', path: '/tco/clubhaus', permission: 'tco.clubhaus:display', kpi: kpiClubhaus },
     { text: 'Vereinskalender', subtitle: 'Veranstaltungen, Mannschaften, An- und Abmeldung', icon: 'calendar', path: '/tco/kalender', permission: 'tco.kalender:anmelden|tco.kalender:edit' },
     { text: 'Vereinshandbuch', subtitle: 'Zuständigkeiten, Abläufe und Notfallplan – mit Aushang und QR-Code', icon: 'notes', path: '/tco/handbuch', permission: 'tco.handbuch:display' },

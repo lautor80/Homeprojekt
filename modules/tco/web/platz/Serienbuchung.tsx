@@ -1,25 +1,42 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Navigate } from 'react-router-dom';
 import {
-  Button, CheckBox, ComboBox, ComboBoxItem, DatePicker, Icon, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem,
+  Button, CheckBox, DatePicker, Dialog, Icon, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem,
   ObjectStatus, Option, SegmentedButton, SegmentedButtonItem, Select, StepInput, Text,
 } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
-import { AppPage } from '@core/components/AppPage';
 import { FieldBox, FormGrid } from '@core/components/FormFields';
 import { Section } from '@core/components/Section';
-import { toast } from '@core/toast';
+import { FussLeiste } from '@core/components/DialogFuss';
+import { DIALOG_BREITE } from '@core/geraet';
 import { TCO, dat, eur } from '../util';
 import { hhmm, min, tagPlus } from './PlatzBuchen';
 import './platz.css';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 
 /**
- * Serienbuchung (Hallenwart): mehrere Plätze über mehrere Stunden, einmalig oder wiederholt
- * (wöchentlich, zweiwöchentlich, monatlich). Vorab Übersicht Termine × Plätze und Vorschläge,
+ * Serienbuchung: mehrere Plätze über mehrere Stunden, einmalig oder wiederholt (wöchentlich, zweiwöchentlich, monatlich) –
+ * vor allem für den Spielbetrieb im Sommer auf den Freiplätzen. Vorab Übersicht Termine × Plätze und Vorschläge,
  * welche Plätze gemeinsam frei sind (z. B. „Platz 1, 2, 5 – an allen Terminen frei“).
+ *
+ * Seit 15.12.2026 keine eigene App mehr, sondern ein Dialog der Platzverwaltung (Kopf „Serie buchen“, Reiter Belegung
+ * und Abos). Die alte Adresse /tco/serienbuchung führt dorthin und öffnet den Dialog.
  */
 const S = `${TCO}/platz/serie`;
-type Rhythmus = 'EINMALIG' | 'WOECHENTLICH' | 'ZWEIWOECHENTLICH' | 'MONATLICH';
+export type Rhythmus = 'EINMALIG' | 'WOECHENTLICH' | 'ZWEIWOECHENTLICH' | 'MONATLICH';
+/** Vorbelegung aus der Platzverwaltung (freie Zeit in der Belegung, „Verlängern“ eines Abos) */
+export interface SerienVorgabe {
+  plaetze?: number[];
+  /** Platzname statt Id (Abo-Liste kennt nur den Namen) */
+  platzNamen?: string[];
+  ab?: string; von?: string; bis?: string; rhythmus?: Rhythmus;
+  adrnr?: string | null;
+  /** Name aus der Abo-Liste: passt er zu einem Mitglied, wird für das Mitglied gebucht, sonst vereinsintern */
+  kunde?: string;
+  intern?: string;
+  text?: string | null;
+}
 interface StammPlatz { id: number; name: string; art: 'HALLE' | 'FREI'; raster: number; zeit_von: string; zeit_bis: string; abrechnen: boolean }
 interface Stamm { plaetze: StammPlatz[]; mitglieder: { adrnr: string; name: string }[]; rhythmen: Record<Rhythmus, string>; heute: string }
 interface Preis { betrag: number | null; kostenfrei: boolean; fehler: string | null; text: string }
@@ -31,13 +48,19 @@ const zeiten = () => { const o: string[] = []; for (let m = 6 * 60; m <= 24 * 60
 const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const wt = (iso: string) => WT[new Date(`${iso}T12:00:00Z`).getUTCDay()];
 
+/** Alte Adresse (Favoriten, Lesezeichen): Platzverwaltung mit offenem Serien-Dialog */
 export function Serienbuchung() {
+  return <Navigate to="/tco/platzverwaltung?tab=belegung&serie=1" replace />;
+}
+
+export function SerienbuchungDialog({ vorgabe, onClose, onFertig }: { vorgabe?: SerienVorgabe; onClose: () => void; onFertig: (text: string) => void }) {
   const [stamm, setStamm] = useState<Stamm | null>(null);
   const [fuer, setFuer] = useState<'MITGLIED' | 'INTERN'>('MITGLIED');
   const [adrnr, setAdrnr] = useState('');
   const [intern, setIntern] = useState('');
   const [anzahl, setAnzahl] = useState(1);
-  const [art, setArt] = useState<'' | 'HALLE' | 'FREI'>('');
+  // Spielbetrieb im Sommer: Freiplätze (Platz 1–5) als Vorgabe
+  const [art, setArt] = useState<'' | 'HALLE' | 'FREI'>('FREI');
   const [kandidaten, setKandidaten] = useState<number[]>([]);
   const [ab, setAb] = useState('');
   const [bisDatum, setBisDatum] = useState('');
@@ -52,9 +75,30 @@ export function Serienbuchung() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.get<Stamm>(`${S}/stamm`).then((s) => { setStamm(s); setAb(tagPlus(s.heute, 1)); setBisDatum(tagPlus(s.heute, 7 * 12)); })
+    api.get<Stamm>(`${S}/stamm`).then((s) => { setStamm(s); vorbelegen(s); })
       .catch((e) => setError((e as Error).message));
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function vorbelegen(s: Stamm) {
+    const v = vorgabe ?? {};
+    const start = v.ab && v.ab > s.heute ? v.ab : tagPlus(s.heute, 1);
+    setAb(start); setBisDatum(tagPlus(start, 7 * 12));
+    if (v.von) setVon(v.von);
+    if (v.bis) setBis(v.bis);
+    if (v.rhythmus) setRhythmus(v.rhythmus);
+    if (v.text) setText(v.text);
+    const ids = v.plaetze?.length ? v.plaetze
+      : (v.platzNamen ?? []).map((n) => s.plaetze.find((p) => p.name === n)?.id).filter((x): x is number => !!x);
+    const gewaehlte = s.plaetze.filter((p) => ids.includes(p.id));
+    if (gewaehlte.length) {
+      const arten = new Set(gewaehlte.map((p) => p.art));
+      setArt(arten.size === 1 ? gewaehlte[0].art : '');
+      setKandidaten(gewaehlte.map((p) => p.id));
+      setAnzahl(gewaehlte.length);
+    }
+    const mitglied = v.adrnr ? s.mitglieder.find((m) => m.adrnr === v.adrnr) : v.kunde ? s.mitglieder.find((m) => m.name === v.kunde) : undefined;
+    if (mitglied) { setFuer('MITGLIED'); setAdrnr(mitglied.adrnr); } else if (v.intern || v.kunde) { setFuer('INTERN'); setIntern((v.intern || v.kunde)!.slice(0, 60)); }
+  }
   // jede Änderung der Anfrage macht die Prüfung ungültig
   useEffect(() => { setPruefung(null); setAuswahl([]); }, [anzahl, art, kandidaten, ab, bisDatum, von, bis, rhythmus]);
 
@@ -76,8 +120,7 @@ export function Serienbuchung() {
         ...anfrage(), plaetze: auswahl, adrnr: fuer === 'MITGLIED' ? adrnr : null, intern: fuer === 'INTERN' ? intern : null,
         text: text.trim() || null, ueberspringen,
       });
-      toast(r.text, 8000);
-      setPruefung(null); setAuswahl([]);
+      onFertig(r.text);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
 
@@ -89,8 +132,17 @@ export function Serienbuchung() {
   const dauer = (bis === '24:00' ? 1440 : min(bis)) - min(von);
   const plaetzeFilter = (stamm?.plaetze ?? []).filter((p) => !art || p.art === art);
 
-  return (
-    <AppPage title="Serienbuchung" subtitle="Hallenwart: mehrere Plätze, mehrere Stunden, einmalig oder als Abo">
+  const buchbar = !busy && !!auswahl.length && (fuer === 'MITGLIED' ? !!adrnr : !!intern.trim()) && !(belegt > 0 && !ueberspringen);
+  return createPortal(
+    <Dialog open headerText="Serie buchen" style={{ width: DIALOG_BREITE.XL }} onClose={onClose}
+            footer={<FussLeiste endContent={<>
+              {pruefung && (
+                <Button design="Emphasized" icon="accept" disabled={!buchbar} onClick={buchen}>
+                  {rhythmus === 'EINMALIG' ? 'Verbindlich buchen' : `${gewaehlt.length} Abo-Serie(n) anlegen`}
+                </Button>
+              )}
+              <Button onClick={onClose}>Abbrechen</Button>
+            </>} />}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem', whiteSpace: 'pre-line' }}>{error}</MessageStrip>}
 
       <Section title="1 · Was wird gebraucht?">
@@ -252,15 +304,10 @@ export function Serienbuchung() {
             {gewaehlt.length !== anzahl && auswahl.length > 0 && (
               <MessageStrip design="Information" hideCloseButton style={{ margin: '0.5rem 0' }}>Gewählt sind {gewaehlt.length} statt {anzahl} Platz/Plätze.</MessageStrip>
             )}
-            <div className="portal-row" style={{ marginTop: '0.75rem' }}>
-              <Button design="Emphasized" icon="accept" disabled={busy || !auswahl.length || (fuer === 'MITGLIED' ? !adrnr : !intern.trim()) || (belegt > 0 && !ueberspringen)}
-                      onClick={buchen}>
-                {rhythmus === 'EINMALIG' ? 'Verbindlich buchen' : `${gewaehlt.length} Abo-Serie(n) anlegen`}
-              </Button>
-            </div>
           </Section>
         </>
       )}
-    </AppPage>
+    </Dialog>,
+    document.body,
   );
 }

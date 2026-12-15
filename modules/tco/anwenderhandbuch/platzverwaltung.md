@@ -1,14 +1,14 @@
 ---
-titel: Platzverwaltung und Serienbuchung
+titel: Platzverwaltung und Serien buchen
 teil: 4
 reihenfolge: 150
-apps: /tco/platzverwaltung, /tco/serienbuchung
-fuer: Hallenwart, Kassenwart
+apps: /tco/platzverwaltung
+fuer: Hallenwart, Sportwart, Kassenwart
 stand: 2026-12-15
 ---
-In der **Platzverwaltung** pflegst du alles rund um die Plätze: die Plätze selbst mit ihren Buchungsregeln, die Belegung, feste Belegungen wie Training und Sperrzeiten, Abos, die Abo-Saison und Aushänge. Mit der **Serienbuchung** buchst du viele Termine auf einmal, etwa für eine Mannschaft.
+In der **Platzverwaltung** pflegst du alles rund um die Plätze: die Belegung, Serien und Abos, feste Belegungen wie Training und Sperrzeiten, die Plätze selbst mit ihren Buchungsregeln, die Abo-Saison und Aushänge. Mit **Serie buchen** buchst du viele Termine auf einmal – vor allem für den Spielbetrieb im Sommer auf den Freiplätzen 1 bis 5, etwa für Medenspiele oder das Mannschaftstraining.
 
-Du findest beide Apps im Menü unter **Tennishalle**.
+Du findest die App im Menü unter **Tennishalle**. Hallenwart und Sportwart arbeiten in derselben App. Die frühere eigene App **Serienbuchung** gibt es nicht mehr; ein gespeicherter Link darauf öffnet die Platzverwaltung mit dem Dialog **Serie buchen**.
 
 ![Platzverwaltung: Plätze mit Gültigkeit, Öffnung, Raster und Buchungsregeln](bilder/platzverwaltung.png)
 
@@ -19,7 +19,7 @@ Du findest beide Apps im Menü unter **Tennishalle**.
 | **Plätze** | Öffnungszeiten, Raster, Dauer, Vorlauf, Stornofrist und Preis je Platz |
 | **Belegung** | Kalender aller Plätze mit Namen, 1 bis 7 Tage nebeneinander |
 | **Training & Sperrzeiten** | feste Belegungen wie Jugendtraining, Veranstaltungen und Sperrzeiten |
-| **Abos** | alle Abos mit Filter |
+| **Abos** | alle Abos mit Filter; **Abo anlegen** und **Verlängern** |
 | **Abo-Saison** | Bewerbungen um feste Termine der nächsten Saison |
 | **Aushang** | Hinweise, die beim Öffnen von „Platz buchen“ erscheinen |
 
@@ -43,7 +43,7 @@ Ein Klick öffnet den Platz zum Ändern (**Speichern**, **Kopieren**, **Löschen
 
 Oben: Pfeile für Vortag/Folgetag (bzw. so viele Tage, wie angezeigt), **Heute**, **1 Tag** bis **7 Tage** nebeneinander und **Plätze sperren**.
 
-- Klick in eine freie Zeit: **Buchung für ein Mitglied / eine Person** (Mitglied suchen) oder eine feste Belegung (Text, z. B. „Medenspiel Herren 40“) eintragen und **Buchen** bzw. **Eintragen**.
+- Klick in eine freie Zeit: **Buchung für ein Mitglied / eine Person** (Mitglied suchen) oder eine feste Belegung (Text, z. B. „Medenspiel Herren 40“) eintragen und **Buchen** bzw. **Eintragen**. **Als Serie buchen…** übernimmt Platz, Tag, Uhrzeit und Buchende in den Dialog **Serie buchen**.
 - Klick auf eine Buchung: Details mit Benutzer, gebucht, geändert; **Bearbeiten** (Termin verlegen: Platz, Tag mit **+1 Tag** usw., Uhrzeit), **Kopieren…**, stornieren bzw. absagen. Bei Abos **Andere Termine des Abos…**; bei Abo-Reservierungen **Zur Abo-Saison**.
 
 **Plätze sperren** (z. B. wegen Regen): Plätze wählen (**alle Freiplätze**, **Halle**, **alle**), Zeitraum und Grund. Betroffene Buchungen werden abgesagt und die Buchenden benachrichtigt; Training und Medenspiele bleiben.
@@ -86,17 +86,19 @@ Mitglied: Abo in Meine Buchungen
 
 **Neuer Aushang**: Titel, Text, Stil (Hinweis, Warnung …), Zeitraum, **einmal je Benutzer** oder **bei jedem Aufruf von „Platz buchen“**, ob eine Bestätigung nötig ist, und Bilder (**Bild hinzufügen**). **Vorschau** zeigt, wie es der Nutzer sieht; **Gesehen von (n)** listet, wer ihn gesehen bzw. bestätigt hat.
 
-## Serienbuchung
+## Serie buchen
+
+Der Dialog öffnet sich über **Serie buchen** im Kopf der App, über **Als Serie buchen…** aus einer freien Zeit der Belegung und im Reiter **Abos** über **Abo anlegen** bzw. **Verlängern**. Vorbelegt sind die **Freiplätze**; aus der Belegung oder einem Abo kommen Platz, Uhrzeit und Buchende mit.
 
 1. **Was wird gebraucht?** Platzart (**Alle**, **Halle**, **Freiplätze**) und Anzahl Plätze.
 2. **Wann?** Datum, Uhrzeit, Dauer, Wiederholung (einmalig, wöchentlich …) und letzter Termin.
 3. **Verfügbarkeit prüfen** zeigt die Übersicht Termine mal Plätze. Plätze wählst du im Kopf an oder ab; belegte Termine sind markiert.
 4. Wähle, für wen gebucht wird: **Mitglied** (mit Rechnung) oder **Verein (ohne Rechnung)**. Die Zusammenfassung zeigt **Gebucht für**, **Plätze**, **Art** und **Buchungen**.
-5. Buche.
+5. Buche (**Verbindlich buchen** bzw. **… Abo-Serie(n) anlegen** unten im Dialog). Belegung und Abos werden danach neu geladen.
 
 ## Funktionen im Einzelnen
 
-Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte unter **Administration → Rollen**: *Platzverwaltung* (Hallenwart, Kassenwart), *Abo-Termine stornieren*, *Aushang pflegen* und *Serienbuchung*.
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte unter **Administration → Rollen**: *Platzverwaltung* (Hallenwart, Sportwart, Kassenwart), *Abo-Termine stornieren*, *Aushang pflegen* und *Serie buchen*.
 
 ### Platz anlegen, ändern, kopieren, löschen
 
@@ -142,9 +144,15 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Abo anlegen
 
-- **So geht es:** Reiter **Abos** → **Abo anlegen (Serienbuchung)**, weiter wie unter **Serienbuchung**.
-- **Wer darf:** Recht *Serienbuchung*.
-- **Danach:** siehe Serienbuchung.
+- **So geht es:** Reiter **Abos** → **Abo anlegen** (oder **Serie buchen** im Kopf), weiter wie unter **Serie buchen**.
+- **Wer darf:** Recht *Serie buchen*.
+- **Danach:** siehe Serie buchen.
+
+### Abo verlängern
+
+- **So geht es:** Reiter **Abos**, beim Abo **Verlängern**. Der Dialog **Serie buchen** ist vorbelegt mit Platz, Uhrzeit, Buchendem und Notiz; der erste Termin liegt eine Woche nach dem letzten. **Letzter Termin spätestens** anpassen, **Verfügbarkeit prüfen**, buchen.
+- **Wer darf:** Recht *Serie buchen*.
+- **Danach:** Es entsteht eine neue Abo-Serie im Anschluss an die alte; die alte bleibt unverändert.
 
 ### Feste Belegung anlegen, kopieren, löschen
 
@@ -206,10 +214,10 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** Recht *Aushang pflegen*; versendet wird mit den Rechten der Rundschreiben.
 - **Danach:** Ein Rundschreiben-Entwurf mit Text und Bildern entsteht, Empfänger sind die Zielrollen bzw. alle, die buchen dürfen. Er wird erst versendet, wenn du ihn in [Rundschreiben](kapitel:tco-rundschreiben) abschickst.
 
-### Serienbuchung ausführen
+### Serie buchen
 
-- **So geht es:** wie im Abschnitt **Serienbuchung** oben: **Verfügbarkeit prüfen**, Plätze im Kopf an- und abwählen, Buchende wählen, buchen.
-- **Wer darf:** Recht *Serienbuchung*.
+- **So geht es:** wie im Abschnitt **Serie buchen** oben: **Verfügbarkeit prüfen**, Plätze im Kopf an- und abwählen, Buchende wählen, buchen.
+- **Wer darf:** Recht *Serie buchen*.
 - **Danach:** Alle freien Termine werden gebucht; belegte werden übersprungen und in der Übersicht genannt. Gebucht für ein Mitglied: mit Rechnung; für den Verein: ohne Rechnung. Wiederholte Termine erscheinen als Abo im Reiter **Abos**.
 
 ## Gut zu wissen
@@ -224,4 +232,4 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | --- | --- |
 | Ein Platz ist nicht buchbar. | Prüfe Gültigkeit, Öffnung und Vorlauf im Reiter **Plätze** und ob eine feste Belegung die Zeit blockiert. |
 | Ein Mitglied findet seine Abo-Bewerbung nicht. | Die Abo-Saison ist nicht eröffnet oder die Bewerbungsfrist abgelaufen. |
-| Die Serienbuchung bucht weniger Plätze. | Einige Termine sind belegt. Die Übersicht zeigt, welche. |
+| **Serie buchen** bucht weniger Plätze. | Einige Termine sind belegt. Die Übersicht zeigt, welche. |

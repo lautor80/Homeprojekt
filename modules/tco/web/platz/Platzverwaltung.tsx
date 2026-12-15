@@ -28,6 +28,7 @@ import { LEERER_ABO_FILTER, aboFilterAktiv, aboFilterLesen, aboPlaetze, aboTitel
 import { AboSaisonVerwaltung } from './AboSaisonVerwaltung';
 import { AushangVerwaltung } from './AushangVerwaltung';
 import { AboTermineDialog } from './AboTermine';
+import { SerienbuchungDialog, type SerienVorgabe } from './Serienbuchung';
 import { datumLesen, passtZuTagen } from './belegungDatum';
 import { PlatzSperreDialog } from './PlatzSperre';
 import { DIALOG_BREITE } from '@core/geraet';
@@ -36,6 +37,8 @@ import { useRestHoehe, zeilenImRest } from '@core/components/restHoehe';
 /**
  * Platzverwaltung: Plätze (Freiplätze/Halle) mit Gültigkeit, Öffnungszeiten, Zeitraster, Buchungsdauern,
  * Vorlauf und Stornofristen; Tagesbelegung mit Namen; Abos (nur hier im Portal); Benutzer ↔ Mitglied.
+ * Die Serienbuchung (früher eigene App) ist ein Dialog dieser App: Kopf „Serie buchen“, aus einer freien Zeit der
+ * Belegung und im Reiter Abos („Abo anlegen“, „Verlängern“). ?serie=1 öffnet ihn direkt (alte Adresse /tco/serienbuchung).
  */
 const PA = `${TCO}/platz/admin`;
 
@@ -65,7 +68,13 @@ export function Platzverwaltung() {
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'plaetze');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const darfAushang = useCan()('tco.platz:aushang');
+  const can = useCan();
+  const darfAushang = can('tco.platz:aushang');
+  const darfSerie = can('tco.platz:serie');
+  // Serien-Dialog (Vorbelegung je nach Absprung); `neu` lädt Belegung und Abos nach einer Buchung neu
+  const [serie, setSerie] = useState<SerienVorgabe | null>(() => (new URLSearchParams(window.location.search).get('serie') ? {} : null));
+  const [neu, setNeu] = useState(0);
+  const onSerie = darfSerie ? (v: SerienVorgabe) => setSerie(v) : undefined;
   // Sprung innerhalb der Seite (z. B. Termin-Details → „Zur Abo-Saison“, ?tab=abosaison): Reiter aus der neuen Adresse übernehmen
   const ort = useLocation();
   useEffect(() => { const t = new URLSearchParams(ort.search).get('tab'); if (t) setTab(t); }, [ort.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -84,21 +93,25 @@ export function Platzverwaltung() {
   // Zugänge und Zuordnung stehen in der App „Zugänge“ (#232, N3) – alte Adressen und gespeicherte Ansichten führen dorthin
   if (tab === 'benutzer' || tab === 'zugaenge') return <Navigate to={`/tco/zugaenge?tab=${tab === 'benutzer' ? 'zuordnung' : 'registrierungen&art=halle'}`} replace />;
   return (
-    <AppPage varianten={{ repid: 'tco.platzverwaltung', ansicht: { tab }, onAnwenden: (a) => { setTab(feld(a, 'tab', tab)); } }} title="Platzverwaltung" subtitle="Freiplätze und Halle: Plätze, Buchungsregeln, Belegung, Abos, Abo-Saison, Aushang"
-             actions={<ChangeHistoryButton objectType="PLATZ" objectKey="" />}>
+    <AppPage varianten={{ repid: 'tco.platzverwaltung', ansicht: { tab }, onAnwenden: (a) => { setTab(feld(a, 'tab', tab)); } }} title="Platzverwaltung" subtitle="Freiplätze und Halle: Belegung, Serienbuchung, Abos, Plätze und Buchungsregeln, Abo-Saison, Aushang"
+             actions={<>
+               {darfSerie && <Button icon="repost" design="Emphasized" onClick={() => setSerie({})}
+                                     tooltip="Mehrere Plätze und Termine auf einmal buchen – einmalig oder als Abo (z. B. Spielbetrieb im Sommer)">Serie buchen</Button>}
+               <ChangeHistoryButton objectType="PLATZ" objectKey="" />
+             </>}>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       <TabContainer tabLayout="Inline" onTabSelect={(e) => setTab((e.detail.tab as HTMLElement).dataset.key!)}>
         <Tab data-key="plaetze" text="Plätze" icon="grid" selected={tab === 'plaetze'}>
           {tab === 'plaetze' && <Plaetze aktion={aktion} busy={busy} />}
         </Tab>
         <Tab data-key="belegung" text="Belegung" icon="calendar" selected={tab === 'belegung'}>
-          {tab === 'belegung' && <Belegung />}
+          {tab === 'belegung' && <Belegung neu={neu} onSerie={onSerie} />}
         </Tab>
         <Tab data-key="feste" text="Training & Sperrzeiten" icon="private" selected={tab === 'feste'}>
           {tab === 'feste' && <FesteTab aktion={aktion} />}
         </Tab>
         <Tab data-key="abos" text="Abos" icon="repost" selected={tab === 'abos'}>
-          {tab === 'abos' && <Abos aktion={aktion} busy={busy} />}
+          {tab === 'abos' && <Abos aktion={aktion} busy={busy} neu={neu} onSerie={onSerie} />}
         </Tab>
         <Tab data-key="abosaison" text="Abo-Saison" icon="appointment" selected={tab === 'abosaison'}>
           {tab === 'abosaison' && <AboSaisonVerwaltung />}
@@ -109,6 +122,8 @@ export function Platzverwaltung() {
           </Tab>
         )}
       </TabContainer>
+      {serie && <SerienbuchungDialog vorgabe={serie} onClose={() => setSerie(null)}
+                                     onFertig={(text) => { setSerie(null); toast(text, 8000); setNeu((n) => n + 1); }} />}
     </AppPage>
   );
 }
@@ -374,7 +389,7 @@ function PlatzFormular({ f, setF, massen }: { f: Omit<Platz, 'id'>; setF: (x: Pa
 
 // ---------------------------------------------------------------- Belegung (mit Namen), 1 bis 7 Tage nebeneinander (#11)
 const TAGE_WAHL = [1, 3, 5, 7] as const;
-function Belegung() {
+function Belegung({ neu, onSerie }: { neu: number; onSerie?: (v: SerienVorgabe) => void }) {
   const [datum, setDatum] = useState(() => { const d = new URLSearchParams(window.location.search).get('datum'); return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : isoHeute(); });
   const [tage, setTage] = useState<number>(() => Number(localStorage.getItem('tco.platz.belegung.tage')) || 1);
   const [tagListe, setTagListe] = useState<{ datum: string; plaetze: TagPlatz[] }[] | null>(null);
@@ -395,6 +410,7 @@ function Belegung() {
       .then((liste) => { if (nr === ladeNr.current) setTagListe(liste); });
   };
   useEffect(() => { setTagListe(null); laden(); }, [daten]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (neu) laden(); }, [neu]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Tag aus dem Datumsfeld übernehmen – selbst gelesen (ISO oder „Fr., 04.12.2026“), unabhängig von „valid“ des Feldes */
   const datumWaehlen = (roh: unknown) => { const d = datumLesen(typeof roh === 'string' ? roh : ''); if (d && d !== datum) setDatum(d); };
   useEffect(() => { try { localStorage.setItem('tco.platz.belegung.tage', String(tage)); } catch { /* egal */ } }, [tage]);
@@ -453,6 +469,7 @@ function Belegung() {
       {details && <TerminDetails {...details} onClose={() => setDetails(null)}
                                  onAendern={(modus) => { setTermin({ ...details, modus }); setDetails(null); }} />}
       {eintrag && <EintragDialog {...eintrag} onClose={() => setEintrag(null)}
+                                 onSerie={onSerie ? (v) => { setEintrag(null); onSerie(v); } : undefined}
                                  onFertig={(text) => { setEintrag(null); toast(text, 5000); laden(); }} />}
       {termin && <TerminDialog key={`${termin.b.bid ?? termin.b.fest?.id}-${termin.datum}-${termin.b.von}-${termin.modus}`} {...termin}
                                onModus={(modus) => setTermin({ ...termin, modus })} onClose={() => setTermin(null)}
@@ -471,7 +488,11 @@ type EintragArt = 'MITGLIED' | FestArt;
 const BEZEICHNUNG_VORGABE: Record<FestArt, string> = { TRAINING: 'Jugendtraining', SCHNUPPER: 'Schnuppertraining', SPERRE: 'Sperrzeit', VERANSTALTUNG: 'Veranstaltung' };
 
 /** Freie Zeit in der Belegung: Buchung für ein Mitglied / vereinsintern oder Training, Schnuppertraining, Sperrzeit, Veranstaltung */
-function EintragDialog({ p, datum, von, onClose, onFertig }: { p: TagPlatz; datum: string; von: string; onClose: () => void; onFertig: (text: string) => void }) {
+function EintragDialog({ p, datum, von, onClose, onFertig, onSerie }: {
+  p: TagPlatz; datum: string; von: string; onClose: () => void; onFertig: (text: string) => void;
+  /** „Als Serie buchen…“: Platz, Tag, Uhrzeit und Buchende an den Serien-Dialog übergeben */
+  onSerie?: (v: SerienVorgabe) => void;
+}) {
   const [art, setArt] = useState<EintragArt>('MITGLIED');
   const ende = min(p.zeit_bis) || 1440;
   const bisListe = useMemo(() => { const o: string[] = []; for (let m = min(von) + p.raster; m <= ende; m += p.raster) o.push(m === 1440 ? '24:00' : hhmm(m)); return o; }, [von, p.raster, ende]);
@@ -498,7 +519,13 @@ function EintragDialog({ p, datum, von, onClose, onFertig }: { p: TagPlatz; datu
   }
   return createPortal(
     <Dialog open headerText={`${p.name} · ${tagText(datum)}`} style={{ width: DIALOG_BREITE.M }} onClose={onClose}
-            footer={<FussLeiste endContent={<>
+            footer={<FussLeiste startContent={onSerie && !fest && (
+                                  <Button design="Transparent" icon="repost" tooltip="Diesen Termin wöchentlich (oder in anderem Rhythmus) und auf mehreren Plätzen buchen"
+                                          onClick={() => onSerie({ plaetze: [p.id], ab: datum, von, bis, adrnr, intern: adrnr ? undefined : intern.trim() || undefined, text: text.trim() || null })}>
+                                    Als Serie buchen…
+                                  </Button>
+                                )}
+                                endContent={<>
               <Button design="Emphasized" disabled={busy || !ok} onClick={speichern}>{fest ? 'Eintragen' : 'Buchen'}</Button>
               <Button onClick={onClose}>Abbrechen</Button>
             </>} />}>
@@ -546,7 +573,7 @@ function EintragDialog({ p, datum, von, onClose, onFertig }: { p: TagPlatz; datu
         <Text className="portal-muted portal-small">
           {fest
             ? 'Feste Belegung nur für diesen Termin – für alle mit Bezeichnung sichtbar; wiederkehrende Zeiten unter „Training & Sperrzeiten“.'
-            : 'Einzelbuchung wie die Serienbuchung „einmalig“: Mitglied mit Preis laut Hallenpreisen, vereinsintern ohne Rechnung. Abos über die Serienbuchung.'}
+            : `Einzelbuchung: Mitglied mit Preis laut Hallenpreisen, vereinsintern ohne Rechnung.${onSerie ? ' Für wiederkehrende Termine oder mehrere Plätze „Als Serie buchen…“.' : ''}`}
         </Text>
       </div>
     </Dialog>,
@@ -858,9 +885,8 @@ function TerminDialog({ p, b, datum, modus, onModus, onClose, onFertig, onDetail
 
 // ---------------------------------------------------------------- Abos (nur hier im Portal)
 
-function Abos({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
+function Abos({ aktion, busy, neu, onSerie }: { aktion: Aktion; busy: boolean; neu: number; onSerie?: (v: SerienVorgabe) => void }) {
   const can = useCan();
-  const navigate = useNavigate();
   const [abos, setAbos] = useState<AboZeile[] | null>(null);
   const [ende, setEnde] = useState<{ bid: string; ab: string; grund: string; abgerechnet: boolean } | null>(null);
   // einzelne Termine der Serie stornieren (Recht tco.platz:abotermine)
@@ -872,7 +898,9 @@ function Abos({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
   const laden = () => api.get<AboZeile[]>(`${PA}/abos`).then(setAbos);
   useEffect(() => {
     laden();
-  }, []);
+  }, [neu]);
+  /** Verlängern: gleicher Platz, gleiche Uhrzeit und Buchende – erster neuer Termin eine Woche nach dem letzten */
+  const verlaengern = (a: AboZeile) => onSerie?.({ platzNamen: [a.platz], ab: tagPlus(a.letzter, 7), von: a.von, bis: a.bis, rhythmus: 'WOECHENTLICH', kunde: a.kunde, text: a.text });
 
   const columns = useMemo((): AnalyticalTableColumnDefinition[] => [
     { Header: 'Abo', accessor: 'bid', width: 110 },
@@ -886,16 +914,17 @@ function Abos({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
     { Header: 'Notiz', accessor: 'text', minWidth: 120 },
     { Header: 'Herkunft', accessor: 'quelle', width: 95 },
     {
-      Header: '', id: 'aktion', width: darfTermine ? 220 : 110, disableFilters: true, disableSortBy: true,
+      Header: '', id: 'aktion', width: (darfTermine ? 220 : 110) + (onSerie ? 120 : 0), disableFilters: true, disableSortBy: true,
       Cell: ({ row }: Cell) => (
         <div className="portal-row" style={{ flexWrap: 'nowrap', gap: '0.25rem' }}>
+          {onSerie && <Button design="Transparent" icon="add" tooltip="Serie mit gleichem Platz, gleicher Uhrzeit und gleichem Buchenden fortsetzen" onClick={() => verlaengern(row.original)}>Verlängern</Button>}
           {darfTermine && <Button design="Transparent" icon="appointment-2" tooltip="Einzelne Termine der Serie stornieren" onClick={() => setTermineVon(row.original.bid)}>Termine</Button>}
           {row.original.kommend
             ? <Button design="Transparent" icon="stop" tooltip="Ganze Serie ab einem Datum beenden" onClick={() => setEnde({ bid: row.original.bid, ab: isoHeute(), grund: '', abgerechnet: (row.original.abgerechnet ?? 0) > 0 })}>Beenden</Button> : null}
         </div>
       ),
     },
-  ], [darfTermine]);
+  ], [darfTermine, onSerie]); // eslint-disable-line react-hooks/exhaustive-deps
   const t = useTabellenAnsicht({ spalten: columns, stand, onStand: setStand, aktiv: true, pflicht: ['bid', 'aktion'], titel: 'Abo-Tabelle anpassen' });
   const tabellenOptionen = useMemo(() => ({ ...t.optionen }), []); // eslint-disable-line react-hooks/exhaustive-deps
   // Kopfzeile fixiert (#672): so viele Zeilen, wie bis zum Fensterrand passen – darunter steht noch der Hinweis
@@ -915,7 +944,7 @@ function Abos({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
         <Varianten repid="tco.platzverwaltung.abos" ansicht={{ ...filter, spalten: stand }} leer={{ ...LEERER_ABO_FILTER, spalten: LEERER_STAND }}
                    onAnwenden={(a) => { setFilter(aboFilterLesen(a)); setStand(standLesen(a.spalten)); }} />
         {t.knopf}
-        {can('tco.platz:serie') && <Button icon="repost" design="Emphasized" onClick={() => navigate('/tco/serienbuchung')}>Abo anlegen (Serienbuchung)</Button>}
+        {onSerie && <Button icon="repost" onClick={() => onSerie({})}>Abo anlegen</Button>}
       </Toolbar>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', marginBottom: '0.5rem' }}>
         <Input icon={<Icon name="search" />} placeholder="Suchen (Mitglied, Abo-Nr., Notiz)" accessibleName="Abos durchsuchen" showClearIcon
@@ -948,8 +977,8 @@ function Abos({ aktion, busy }: { aktion: Aktion; busy: boolean }) {
                          noDataText={gefiltert || stand.filter.length ? 'Kein Abo passt zum Filter.' : 'Keine laufenden oder kürzlich beendeten Abos'} />
       </div>
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
-        Laufende Abos – im Portal angelegte und aus EP3 übernommene (Herkunft) – sowie beendete der letzten 180 Tage. Neue Abos legt der Hallenwart über die Serienbuchung an
-        (auch mehrere Plätze, zweiwöchentlich oder monatlich). Mitglieder sehen ihre Abos mit Preis in „Platz buchen“, können sie aber nicht ändern;
+        Laufende Abos – im Portal angelegte und aus EP3 übernommene (Herkunft) – sowie beendete der letzten 180 Tage. Neue Abos entstehen über „Serie buchen“ bzw. „Abo anlegen“
+        (auch mehrere Plätze, zweiwöchentlich oder monatlich); „Verlängern“ setzt eine Serie mit gleichem Platz, gleicher Uhrzeit und gleichem Buchenden fort. Mitglieder sehen ihre Abos mit Preis in „Platz buchen“, können sie aber nicht ändern;
         für andere erscheinen die Termine als „belegt“. Abgerechnet wird wie bei EP3-Abos einmal je Serie über die Hallenabrechnung.
         {darfTermine && ' Einen einzelnen Termin stornieren Sie über „Termine“ – das Abo läuft weiter; „Beenden“ storniert alle Termine ab einem Datum.'}
       </MessageStrip>
