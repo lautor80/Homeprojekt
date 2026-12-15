@@ -103,7 +103,7 @@ export function useQrAbstimmung(o: { topId: number; eintragId?: number; text: st
   return {
     code, qr: anfang?.qr ?? null, stand, fehler, portalFehlt, startet, gesperrt,
     start: anlegen,
-    verwerfen: async () => { if (code) await api.del(`${VS}/abstimmung/${code}`).catch(() => undefined); },
+    verwerfen: async () => { if (code) await api.del(`${VS}/abstimmung/${code}`).catch((e) => console.warn('Abstimmung verwerfen:', e)); },
     hand: async (adrnr, stimme) => {
       if (!code) return;
       try { const r = await api.post<{ text: string }>(`${VS}/abstimmung/${code}/stimme`, { adrnr, stimme }); toast(r.text, 3000); await abfragen(); }
