@@ -4,7 +4,7 @@ teil: 3
 reihenfolge: 10
 apps: /tco/meine-aufgaben
 fuer: Helfer, Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier stehen die Aufgaben, die dir der Vorstand übertragen hat: aus Sitzungen, aus Checklisten oder aus Projekten. Du meldest den Stand, schreibst Antworten und hängst Fotos oder Belege an.
 
@@ -40,7 +40,7 @@ Ein Klick auf eine Aufgabe öffnet sie – am Rechner rechts neben der Liste, au
 | Bereich | Inhalt |
 | --- | --- |
 | **Details** | **Was ist zu tun**, **Termin**, **Ansprechpartner**, **Aus Sitzung** (aus welcher Sitzung die Aufgabe stammt), **Kurzinfo:** zum Thema |
-| Stand | **In Arbeit** („Ich bin dran“), **Erledigt** bzw. **Wieder öffnen** |
+| Stand | **In Arbeit** („Ich bin dran“), **Erledigt**; **Wieder öffnen** nur für den Vorstand |
 | **Antworten** | Verlauf der Antworten; neue Antwort im Feld **Antworten …** schreiben und senden |
 | **Dateien** | Fotos und Belege anhängen (ziehen oder auswählen) und ansehen |
 | **Verlauf** | wer wann den Stand geändert hat |
@@ -54,7 +54,7 @@ Für den Vorstand gibt es zusätzlich **Ändern** (Titel, Verantwortlichen, Term
 2. Lies **Was ist zu tun** und die bisherigen Antworten.
 3. Setze den Stand auf **In Arbeit**, sobald du anfängst.
 4. Schreib eine Antwort, wenn es etwas zu berichten gibt, und häng Fotos oder Belege an.
-5. Bist du fertig, setze **Erledigt**. Mit **Wieder öffnen** nimmst du das zurück.
+5. Bist du fertig, setze **Erledigt** und bestätige die Rückfrage **Aufgabe erledigt**. Zurücknehmen (**Wieder öffnen**) kann nur der Vorstand; schreib ihm dazu eine Antwort.
 
 ## Was passiert danach?
 
@@ -70,6 +70,40 @@ Du bekommst eine E-Mail, wenn dir eine Aufgabe zugewiesen wird, und eine Erinner
 ## Ohne Portalzugang
 
 Wer keinen Zugang hat, bekommt mit der E-Mail einen **persönlichen Link**. Darüber sieht er die Aufgabe, meldet „Ich bin dran“ oder „Erledigt“ und schreibt eine Anmerkung, ohne sich anzumelden. Der Link gilt bis 60 Tage nach dem Termin.
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. Die App sehen alle mit dem Recht *Helfer* der Vorstandssitzungen oder *Vorstandssitzungen ansehen*; jeder sieht nur die eigenen Aufgaben.
+
+### In Arbeit melden
+
+- **So geht es:** Aufgabe öffnen, **In Arbeit**.
+- **Wer darf:** der Verantwortliche (auch über den persönlichen Link: „Ich bin dran“).
+- **Danach:** Stand **in Arbeit**, Eintrag im **Verlauf**; der Vorstand sieht es in der Aufgabenliste.
+
+### Erledigt melden
+
+- **So geht es:** **Erledigt**, Rückfrage **Aufgabe erledigt** mit **OK** bestätigen.
+- **Wer darf:** der Verantwortliche.
+- **Danach:** Stand **erledigt** mit Datum und Namen. Der Ansprechpartner (Betreuer) bekommt eine E-Mail. Ist die Aufgabe eine Zeile in einem Protokoll, ist sie dort abgehakt; als Vorgang eines Projekts zählt sie als fertig. Die Aufgabe verschwindet aus dem Arbeitsvorrat und ist nur noch mit **auch erledigte** zu sehen.
+
+### Antworten schreiben
+
+- **So geht es:** Im Feld **Antworten …** schreiben, **Antworten**.
+- **Wer darf:** der Verantwortliche und der Vorstand.
+- **Danach:** Die Antwort steht im Verlauf der Aufgabe und am Thema; die anderen Beteiligten sehen den Zähler „neue Antworten“. Antworten lassen sich nicht ändern.
+
+### Dateien anhängen
+
+- **So geht es:** Datei auf die Aufgabe ziehen oder im Bereich **Dateien** auswählen; Bildschirmfotos mit Strg+V.
+- **Wer darf:** der Verantwortliche und der Vorstand, solange die Aufgabe offen ist.
+- **Danach:** Die Datei hängt an der Aufgabe und erscheint als Anlage am Thema (abgelegt in Paperless).
+
+### Umlaufbeschluss abstimmen
+
+- **So geht es:** Unter **Offene Abstimmungen (Umlaufbeschluss)** den Beschluss öffnen und **Zustimmung**, **Ablehnung**, **Enthaltung** oder **In Sitzung besprechen** wählen.
+- **Wer darf:** Vorstandsmitglieder, die als Abstimmende eingetragen sind.
+- **Danach:** siehe [Vorstandssitzungen](kapitel:tco-vorstandssitzungen), Abschnitt „Umlaufbeschluss“.
 
 ## Gut zu wissen
 

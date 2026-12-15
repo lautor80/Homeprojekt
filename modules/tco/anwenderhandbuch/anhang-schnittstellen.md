@@ -4,9 +4,9 @@ teil: 8
 reihenfolge: 20
 apps: /admin/schnittstellen
 fuer: Administratoren
-stand: 2026-12-13
+stand: 2026-12-15
 ---
-Die App **Schnittstellen** verbindet das Portal mit anderen Systemen. Je System gibt es einen Reiter. In jedem Reiter trägst du den Zugang ein und prüfst ihn mit dem **Verbindungstest**. Zugangsdaten werden verschlüsselt gespeichert und nur maskiert angezeigt.
+Die App **Schnittstellen** verbindet das Portal mit anderen Systemen. Je System gibt es einen Reiter. In jedem Reiter trägst du den Zugang ein und prüfst ihn mit **Verbindung prüfen**. Zugangsdaten werden verschlüsselt gespeichert und nur maskiert angezeigt.
 
 Du findest die App im Menü unter **Administration → Schnittstellen**.
 
@@ -30,8 +30,8 @@ Du findest die App im Menü unter **Administration → Schnittstellen**.
 ## So richtest du eine Schnittstelle ein
 
 1. Öffne den Reiter und trag Adresse und Zugangsdaten ein.
-2. Tippe auf **Verbindungstest**. Die Meldung sagt, was geklappt hat oder was fehlt.
-3. Sichere. Ab jetzt nutzt das Portal die Verbindung.
+2. Tippe auf **Verbindung prüfen**. Die Meldung sagt, was geklappt hat oder was fehlt.
+3. **Sichern**. Ab jetzt nutzt das Portal die Verbindung.
 
 ```ablauf
 Administrator: Zugang eintragen
@@ -39,6 +39,55 @@ Administrator: Verbindung testen
 Portal: Verbindung nutzen
 Portal: Fehler im Arbeitsvorrat
 ```
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die unter **Administration → Rollen** vergeben werden. Zugänge kann immer nur eine Person gleichzeitig bearbeiten.
+
+### Zugang eintragen und sichern
+- **So geht es:** Reiter des Systems → Adresse, Benutzer, Token oder Passwort eintragen → **Sichern**.
+- **Wer darf:** Administrator mit dem Recht *Systemeinstellungen ändern*.
+- **Danach:** Das Portal nutzt die Verbindung sofort. Geheimnisse werden verschlüsselt gespeichert und nur maskiert angezeigt; die Änderung steht in den Änderungsbelegen ohne das Geheimnis.
+
+### Verbindung prüfen
+- **So geht es:** im Reiter **Verbindung prüfen** (nur bei Systemen, die sich prüfen lassen).
+- **Wer darf:** wie Zugang eintragen.
+- **Danach:** Eine Meldung sagt, ob das System erreichbar ist und der Zugang gilt. Es wird nichts verändert.
+
+### Ersatzabsender je Anwendung (Reiter E-Mail)
+- **So geht es:** Reiter **E-Mail** → **Absender hinzufügen** → Anwendung (* = alle), E-Mail, Name, Antwort an → **Sichern**. **Entfernen** (Symbol) löscht eine Zeile.
+- **Wer darf:** wie Zugang eintragen.
+- **Danach:** E-Mails dieser Anwendung gehen mit diesem Absender hinaus.
+
+### Testmail senden
+- **So geht es:** Reiter **E-Mail** → Empfängeradresse → **Testmail senden**. **E-Mail-Protokoll öffnen** zeigt das Ergebnis.
+- **Wer darf:** wie Zugang eintragen.
+- **Danach:** Eine Testmail geht über den n8n-Ablauf hinaus und steht im E-Mail-Protokoll.
+
+### Paperless-Ablageregel ändern
+- **So geht es:** Reiter **Paperless** → Ablagekontext wählen → Felder wie **Titel**, **Korrespondent**, **Dokumenttyp**, **Speicherpfad**, **Tags**, **Dokumentdatum**, Rechte setzen; eigene Felder mit **Hinzufügen**, **Feld entfernen** löscht eines. **Ergebnis mit Beispielwerten** zeigt die Wirkung → **Speichern**.
+- **Wer darf:** wie Zugang eintragen.
+- **Danach:** Neue Ablagen dieses Vorgangs verwenden die Regel; schon abgelegte Dokumente bleiben unverändert. **Auf Standard zurücksetzen** stellt die mitgelieferte Regel wieder her.
+
+### API-Schlüssel anlegen
+- **So geht es:** Reiter **API-Schlüssel** → **Anlegen** → Modul, Name, Rechte, Ablaufdatum → **Anlegen** → Schlüssel **Kopieren** → **Ich habe den Schlüssel gesichert**.
+- **Wer darf:** Administrator mit dem Recht *Schnittstellen: API-Schlüssel anlegen, ändern und sperren*; ansehen mit *… API-Schlüssel anzeigen*.
+- **Danach:** Der Schlüssel wird nur in diesem Dialog angezeigt. Das Fremdsystem darf damit genau die gewählten Rechte im gewählten Modul nutzen.
+
+### API-Schlüssel ändern
+- **So geht es:** Schlüssel öffnen → Rechte, Name oder Ablaufdatum ändern → **Sichern**.
+- **Wer darf:** wie Anlegen.
+- **Danach:** Die neuen Rechte gelten beim nächsten Aufruf.
+
+### Neuer Schlüssel (erneuern)
+- **So geht es:** Schlüssel öffnen → **Neuer Schlüssel** → **Erzeugen**.
+- **Wer darf:** wie Anlegen.
+- **Danach:** Der bisherige Schlüssel ist **sofort ungültig**; trag den neuen im Fremdsystem (z. B. n8n) ein.
+
+### API-Schlüssel sperren / entsperren
+- **So geht es:** Schlüssel öffnen → **Sperren** bzw. **Entsperren** → Begründung → bestätigen.
+- **Wer darf:** wie Anlegen.
+- **Danach:** Gesperrt werden Aufrufe mit dem Schlüssel sofort abgewiesen. Die Begründung steht im Änderungsbeleg.
 
 ## Gut zu wissen
 
@@ -50,6 +99,6 @@ Portal: Fehler im Arbeitsvorrat
 
 | Problem | Lösung |
 | --- | --- |
-| Der Verbindungstest meldet „nicht erreichbar“. | Prüfe die Adresse. Läuft das System im selben Docker-Netz, gilt der interne Name, etwa „paperless“. |
+| **Verbindung prüfen** meldet „nicht erreichbar“. | Prüfe die Adresse. Läuft das System im selben Docker-Netz, gilt der interne Name, etwa „paperless“. |
 | E-Mails gehen nicht hinaus. | Prüfe im Reiter E-Mail den Test und im E-Mail-Protokoll die Fehlermeldung. Läuft der n8n-Ablauf? |
 | Facebook meldet einen abgelaufenen Zugang. | Die Person hinter dem Token hat ihr Passwort geändert. Erzeuge einen neuen Seiten-Token. |

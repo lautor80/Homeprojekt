@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 70
 apps: /tco/spielpartner
 fuer: Mitglieder, Hallennutzer
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Du suchst jemanden für ein Einzel oder einen vierten Mann fürs Doppel? Hier gibst du ein Gesuch auf oder meldest dich auf ein Gesuch anderer.
 
@@ -57,6 +57,65 @@ Mitglied: Platz buchen
 ## Spieler
 
 Unter **Mein Profil** schaltest du **Ich suche Spielpartner** ein, kreuzt an, wann du meist kannst, und klickst **Sichern** (**Verwerfen** setzt zurück). Unter **Passende Spieler** siehst du dann andere, sortiert nach gemeinsamen Zeiten und Leistungsklasse. **Anfragen** öffnet ein Textfeld; **Anfrage senden** schickt ihnen eine Nachricht.
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Alle Funktionen hier brauchen das Recht *Spielpartner finden: Gesuche aufgeben und darauf zusagen …*; dein Benutzer muss einem Mitglied oder Hallennutzer zugeordnet sein.
+
+### Gesuch aufgeben
+- **So geht es:** **Gesuch aufgeben** → Spielform, Wann, Ort, LK, Nachricht → **Veröffentlichen**.
+- **Wer darf:** Mitglieder (Halle und Freiplatz), Hallennutzer ohne Mitgliedschaft nur für die Halle.
+- **Danach:** Das Gesuch steht unter **Gesuche** bei allen, die den Ort nutzen dürfen. Es ist **kein Platz reserviert**. Höchstens 5 offene Gesuche je Person; bei festem Termin muss zur Zeit noch ein Platz frei sein.
+
+### Gesuch ändern
+- **So geht es:** Reiter **Meine** → beim Gesuch **Ändern** → Werte anpassen → sichern.
+- **Wer darf:** nur, wer das Gesuch aufgegeben hat, solange es nicht abgelaufen oder zurückgezogen ist. Der Vorstand kann die Funktion unter **Administration → Einstellungen → Funktionen** abschalten; dann fehlt der Knopf.
+- **Danach:** Ändern sich Termin, Ort oder Spielform, werden offene und angenommene Zusagen zurückgesetzt und die Betroffenen bekommen eine Nachricht (Push und E-Mail). Das Gesuch ist wieder offen.
+
+### Gesuch zurückziehen
+- **So geht es:** Reiter **Meine** → **Zurückziehen**.
+- **Wer darf:** wer das Gesuch aufgegeben hat.
+- **Danach:** Das Gesuch verschwindet für alle. Offene und angenommene Zusagen gelten als abgelehnt; diese Mitspieler werden benachrichtigt.
+
+### Mitspielen / Termin vorschlagen (Zusage senden)
+- **So geht es:** Reiter **Gesuche** → **Mitspielen** (fester Termin) oder **Termin vorschlagen** (flexibel) → Nachricht, Haken für Kontaktdaten → **Zusage senden**.
+- **Wer darf:** alle, die das Gesuch sehen; nicht auf das eigene Gesuch und nur einmal je Gesuch.
+- **Danach:** Wer das Gesuch aufgegeben hat, bekommt eine Nachricht. Auf deiner Karte steht **Deine Zusage:** mit Status.
+
+### Zusage annehmen
+- **So geht es:** Reiter **Meine** → unter **Meine Gesuche** bei der Zusage **Annehmen**.
+- **Wer darf:** wer das Gesuch aufgegeben hat.
+- **Danach:** Der Mitspieler bekommt „Zusage angenommen“ mit dem Hinweis, dass noch kein Platz gebucht ist. Kontaktdaten werden gegenseitig sichtbar, soweit freigegeben. Sind genug Mitspieler beisammen, ist das Gesuch **vergeben**: übrige offene Zusagen werden abgelehnt und benachrichtigt.
+
+### Zusage ablehnen
+- **So geht es:** Reiter **Meine** → **Ablehnen**.
+- **Wer darf:** wer das Gesuch aufgegeben hat.
+- **Danach:** Der Mitspieler bekommt „Zusage abgelehnt“ und kann auf dieses Gesuch nicht noch einmal zusagen.
+
+### Eigene Zusage zurückziehen oder absagen
+- **So geht es:** Reiter **Meine** → unter **Meine Zusagen** **Zurückziehen** (noch offen) oder **Absagen** (schon angenommen).
+- **Wer darf:** wer die Zusage geschickt hat.
+- **Danach:** Wer das Gesuch aufgegeben hat, wird benachrichtigt. War die Zusage angenommen und das Gesuch dadurch vergeben, ist es wieder offen. Nach dem Zurückziehen kannst du erneut zusagen.
+
+### Platz buchen aus dem Gesuch
+- **So geht es:** Reiter **Meine** → **Platz buchen**.
+- **Wer darf:** wer in **Platz buchen** buchen darf.
+- **Danach:** Der Buchungskalender öffnet sich am Tag des Gesuchs. Gebucht ist erst, wenn du dort die Buchung abschließt.
+
+### Spielerprofil sichern
+- **So geht es:** Reiter **Spieler** → **Mein Profil** → **Ich suche Spielpartner**, Zeiten, Einzel/Doppel, Halle/Freiplatz → **Sichern** (**Verwerfen** nimmt ungesicherte Änderungen zurück).
+- **Wer darf:** alle mit dem Recht oben, solange der Vorstand die Funktion *Spielerprofile* nicht abgeschaltet hat.
+- **Danach:** Du erscheinst bei anderen unter **Passende Spieler**. Eingeschaltet braucht es mindestens eine Zeit, Einzel oder Doppel und Halle oder Freiplatz.
+
+### Spieler anfragen
+- **So geht es:** Reiter **Spieler** → **Passende Spieler** → **Anfragen** → Text → **Anfrage senden**.
+- **Wer darf:** nur, wer selbst mit eingeschaltetem Profil sichtbar ist; dieselbe Person höchstens einmal am Tag.
+- **Danach:** Die Person bekommt Push und E-Mail „… fragt an“ mit deiner Nachricht und deiner Telefonnummer bzw. E-Mail-Adresse.
+
+### Unpassende Gesuche entfernen
+- **So geht es:** In der App gibt es dafür derzeit noch keinen Knopf (Lücke, ist im Prüfbericht vermerkt).
+- **Wer darf:** Rolle mit dem Recht *Verwaltung in „Spielpartner finden“*.
+- **Danach:** wie **Gesuch zurückziehen**; der Vorgang steht im Protokoll unter „Spielpartner finden“.
 
 ## Gut zu wissen
 

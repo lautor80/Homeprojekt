@@ -4,7 +4,7 @@ teil: 6
 reihenfolge: 10
 apps: /tco/uebersicht, /tco/cockpits
 fuer: Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Die Vereinsübersicht zeigt die wichtigsten Zahlen des Vereins auf einen Blick. In Cockpits stellst du dir eigene Übersichten aus Kennzahlen, Diagrammen und Tabellen zusammen.
 
@@ -52,6 +52,70 @@ Mit dem Recht zum Pflegen gibt es **Neues Cockpit**, **Bearbeiten**, **Kopieren*
 5. **Sichern**.
 
 Bausteine sind die Kennzahlen und Diagramme der Vereinsübersicht, Finanzberichte und eigene [Auswertungen](kapitel:tco-auswertungen). Im Standard-Cockpit führt **Vereinsübersicht** zur Vereinsübersicht.
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Die Vereinsübersicht braucht *Vereinsübersicht anzeigen* und je Bereich *Vereinsübersicht, Bereich …*; Cockpits *Cockpits ansehen* bzw. zum Pflegen *Cockpits anlegen, ändern …*. Jeder Baustein zeigt nur, was du in seinem Bereich lesen darfst.
+
+### Kennzahlen neu laden
+- **So geht es:** Vereinsübersicht → Symbol **Kennzahlen neu laden**.
+- **Wer darf:** alle mit Leserecht.
+- **Danach:** Die Zahlen werden neu gerechnet; nichts wird geändert.
+
+### Kennzahl öffnen (Details)
+- **So geht es:** Kennzahl antippen.
+- **Wer darf:** alle mit Leserecht des Bereichs.
+- **Danach:** Ein Dialog mit den Einzelzeilen oder der Sprung in die App, aus der die Zahl stammt.
+
+### Beitragsstufenwechsel Jugendliche → Erwachsene
+- **So geht es:** Vereinsübersicht → Bereich Mitglieder → Kennzahl **Beitragsstufenwechsel** → Mitglieder anhaken, neue Stufe wählen → **Ausgewählte wechseln** → **Wechseln**.
+- **Wer darf:** Kassenwart mit dem Recht *Beitragsstufenwechsel Jugendliche → Erwachsene ausführen* (setzt den Bereich Mitglieder voraus).
+- **Danach:** Für jedes gewählte Mitglied endet der Jugendvertrag zum 31.12. und ein neuer Vertrag beginnt ab dem 1.1.; die nächste Sollstellung rechnet mit dem neuen Beitrag. Gelb markiert sind Mitglieder, die im kommenden Jahr 18 werden, rot solche, die schon früher 18 wurden.
+
+### Als Cockpit
+- **So geht es:** Vereinsübersicht → **Als Cockpit**.
+- **Wer darf:** mit *Cockpits ansehen*.
+- **Danach:** öffnet das Standard-Cockpit; umgekehrt führt dort **Vereinsübersicht** zurück.
+
+### Cockpit wählen, Daten herunterladen, aufschlüsseln
+- **So geht es:** Cockpit und Jahr wählen; an einem Baustein **Als Excel (CSV)**; Klick auf einen Zeitraum im Diagramm → **Aufschlüsseln nach** → **Zurück** bzw. **Als Excel (CSV)**.
+- **Wer darf:** mit *Cockpits ansehen*.
+- **Danach:** Die Auswahl merkt sich das Portal für dich; die CSV-Datei landet in deinem Download-Ordner.
+
+### Cockpit abonnieren
+- **So geht es:** **Abos und Alarme** → **Cockpit abonnieren** → wöchentlich oder monatlich.
+- **Wer darf:** mit *Cockpits ansehen*.
+- **Danach:** Montags bzw. am 1. kommt eine Meldung mit den Kennzahlen unter der Glocke „Was ist neu“, keine E-Mail.
+
+### Alarm setzen / löschen
+- **So geht es:** **Abos und Alarme** → **Alarm auf eine Kennzahl** → Kennzahl, über/unter, **Schwelle** → **Alarm setzen**; unter **Meine Abos und Alarme** **Löschen**.
+- **Wer darf:** mit *Cockpits ansehen*.
+- **Danach:** Jeden Morgen wird mit deinen Rechten geprüft; überschreitet die Kennzahl die Schwelle, kommt eine Meldung unter der Glocke.
+
+### Neues Cockpit / Bearbeiten
+- **So geht es:** **Neues Cockpit** oder **Bearbeiten** → Name, Beschreibung, Bausteine hinzufügen, mit **Nach vorne**/**Nach hinten** ordnen, Breite, **Entfernen** → ggf. **Für alle mit „Cockpits ansehen“ freigeben** → **Sichern**.
+- **Wer darf:** mit *Cockpits anlegen, ändern …*; **Bearbeiten** erscheint nur bei Cockpits, die du ändern darfst.
+- **Danach:** Das Cockpit steht in der Auswahl, freigegeben auch bei allen anderen.
+
+### Cockpit kopieren
+- **So geht es:** **Kopieren** → anpassen → **Sichern**.
+- **Wer darf:** wie Neues Cockpit.
+- **Danach:** Eine eigene Kopie entsteht; das Original bleibt unverändert.
+
+### Cockpit löschen
+- **So geht es:** **Bearbeiten** → **Löschen** → bestätigen.
+- **Wer darf:** wie Neues Cockpit.
+- **Danach:** Das Cockpit ist für alle weg; Abos und Alarme darauf räumt der tägliche Lauf ab.
+
+### Zur Folie (Diagramm, Kachel oder Tabelle in eine Sitzung)
+- **So geht es:** kleines Symbol **Zur Folie** oben rechts an der Grafik → Sitzung und Tagesordnungspunkt, Titel → **Folie anlegen** (danach **Zur Sitzung** springt hin).
+- **Wer darf:** Vorstand mit den Rechten *Vorstandssitzungen pflegen* und *Folien in Sitzungen*; ohne sie fehlt das Symbol.
+- **Danach:** Im Tagesordnungspunkt einer offenen Sitzung steht eine Folie mit dieser Grafik, wahlweise mit Live-Daten zum Sitzungsjahr oder den Werten von heute. Die App selbst ändert sich nicht.
+
+### Zur Präsentation
+- **So geht es:** **Zur Präsentation** am Bereich → Inhalte anhaken → **Hinzufügen** oder **Hinzufügen und öffnen**.
+- **Wer darf:** mit dem Recht *Präsentationen erstellen …*.
+- **Danach:** Die Inhalte liegen im Sammelkorb der [Präsentationen](kapitel:tco-praesentationen); daraus entsteht dort die PowerPoint-Datei.
 
 ## Wenn etwas nicht klappt
 

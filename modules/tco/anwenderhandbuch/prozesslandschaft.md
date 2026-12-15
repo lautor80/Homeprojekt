@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 30
 apps: /tco/prozesslandschaft
 fuer: Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Die Prozesslandschaft zeigt die wichtigsten Abläufe des Vereins als U-Bahnplan: von der Aufnahme eines Mitglieds bis zur Buchung in der Finanzbuchhaltung. Sie ist besonders für neue Vorstandsmitglieder gedacht: Sie zeigt, wer wann was tut und in welcher App.
 
@@ -46,6 +46,60 @@ Mit dem Recht zum Bearbeiten klickst du **Plan bearbeiten**. Danach:
 | **Linie löschen**, Knoten löschen | entfernt sie |
 
 Zum Schluss **Speichern**. **Verwerfen** bzw. **Bearbeiten beenden** verlässt den Modus ohne Speichern. **Standardplan** stellt den mitgelieferten Plan wieder her. Der Untertitel zeigt, wer zuletzt geändert hat.
+
+## Funktionen im Einzelnen
+
+Zwei Rechte steuern die App (Administration → Rollen): **Prozesslandschaft ansehen** und **Prozesslandschaft bearbeiten**. Alle Änderungen im Bearbeitungsmodus wirken erst mit **Speichern**, außer **Standardplan**.
+
+### Auswählen und … öffnen
+- **So geht es:** Linie in der Legende, Bahnhof oder Knoten anklicken; rechts **… öffnen**.
+- **Wer darf:** Recht *Prozesslandschaft ansehen*; die geöffnete App braucht ihr eigenes Recht.
+- **Danach:** Rechts stehen Prozess, Erklärung und Checkliste. Die Haken der Checkliste werden nicht gespeichert.
+
+### Plan bearbeiten
+- **So geht es:** **Plan bearbeiten**.
+- **Wer darf:** Recht *Prozesslandschaft bearbeiten*.
+- **Danach:** Der Bearbeitungsmodus ist an; rechts erscheinen die Felder und Knöpfe. Andere sehen bis zum Speichern den alten Plan.
+
+### Neue Linie und Linie löschen
+- **So geht es:** **Neue Linie** im Kopf; an einer gewählten Linie **Linie löschen** und bestätigen.
+- **Wer darf:** Recht *Prozesslandschaft bearbeiten*.
+- **Danach:** Die Linie ist angelegt bzw. entfernt; Knoten, die nur zu ihr gehören, entfallen mit.
+
+### Knoten einfügen, ändern und löschen
+- **So geht es:** An der Linie **Knoten nach „…“ einfügen** bzw. **Knoten am Linienende einfügen**; am Knoten Erklärung, System, App und Checkliste (**Schritt hinzufügen**, nach oben, **Schritt entfernen**) pflegen; Papierkorb am Knoten löscht ihn.
+- **Wer darf:** Recht *Prozesslandschaft bearbeiten*.
+- **Danach:** Die Haltestelle erscheint bzw. verschwindet im Plan. Fremdsysteme werden gelb.
+
+### Lage, Beschriftung und Abbiegung
+- **So geht es:** Am Knoten unter **Lage im Plan** die Pfeile, unter **Beschriftung** die Lage des Namens, unter **Linien an diesem Knoten** die Abbiegung drehen oder die Linie lösen.
+- **Wer darf:** Recht *Prozesslandschaft bearbeiten*.
+- **Danach:** Nur die Darstellung ändert sich.
+
+### Linie hier halten lassen
+- **So geht es:** Am Knoten unter **Weitere Linie hier halten lassen** eine Linie und die Stelle wählen, **Linie hier halten lassen**.
+- **Wer darf:** Recht *Prozesslandschaft bearbeiten*.
+- **Danach:** Die andere Linie führt durch diesen Knoten, er wird zum Umsteigeknoten.
+
+### Verbindung anlegen und löschen
+- **So geht es:** Unter **Verbindungen (Übergaben)** Ziel und **Text an der Verbindung** wählen; **Verbindung löschen** entfernt sie.
+- **Wer darf:** Recht *Prozesslandschaft bearbeiten*.
+- **Danach:** Eine gestrichelte Übergabe zwischen zwei Prozessen erscheint bzw. verschwindet.
+
+### Speichern
+- **So geht es:** **Speichern** im Kopf.
+- **Wer darf:** Recht *Prozesslandschaft bearbeiten*.
+- **Danach:** Alle sehen den neuen Plan; der Untertitel nennt dich als letzten Bearbeiter.
+
+### Verwerfen bzw. Bearbeiten beenden
+- **So geht es:** **Verwerfen** (bei Änderungen, mit Rückfrage) bzw. **Bearbeiten beenden**.
+- **Wer darf:** Recht *Prozesslandschaft bearbeiten*.
+- **Danach:** Der Modus endet; nicht gespeicherte Änderungen sind weg.
+
+### Standardplan
+- **So geht es:** Im Bearbeitungsmodus **Standardplan**, **Wiederherstellen** bestätigen.
+- **Wer darf:** Recht *Prozesslandschaft bearbeiten*.
+- **Danach:** Der gespeicherte Plan wird sofort durch den mitgelieferten ersetzt; eigene Knoten, Linien und Verbindungen gehen verloren.
 
 ## Gut zu wissen
 

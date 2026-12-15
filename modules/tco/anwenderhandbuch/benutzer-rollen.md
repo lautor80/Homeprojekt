@@ -4,7 +4,7 @@ teil: 7
 reihenfolge: 10
 apps: /admin/benutzer, /admin/rollen, /admin/rollenmatrix
 fuer: Administratoren
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier legst du fest, wer sich anmelden darf und was er im Portal sehen und tun darf. Jeder Benutzer hat Rollen, jede Rolle bündelt Berechtigungen.
 
@@ -73,6 +73,85 @@ Vier Reiter:
 | **Prüfung** | Befunde, z. B. fehlende Voraussetzungen oder Rechte **Nicht im Katalog** – Stand einschließlich der ungesicherten Änderungen; **Vergleichen** stellt betroffene Rollen nebeneinander. Befunde verhindern das Sichern nicht |
 | **Verprobung** | einen oder mehrere Benutzer wählen und sehen, was sie mit ihren Rollen tatsächlich dürfen; optional mit den ungesicherten Änderungen; **Einzelheiten** je Recht |
 | **Rollen (Liste)** | die Rollenliste wie oben |
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Benutzer anzeigen*, *Benutzer anlegen und ändern*, *Rollen anzeigen …* und *Rollen anlegen und ändern …*. Jede Änderung steht in den Änderungsbelegen.
+
+### Benutzer anlegen
+- **So geht es:** **Anlegen** → Benutzername, Name, E-Mail, Mitglied, Rollen, Startpasswort, ggf. **Startkennwort per E-Mail senden** → **Sichern**.
+- **Wer darf:** Administrator mit *Benutzer anlegen und ändern*.
+- **Danach:** Der Benutzer kann sich anmelden und muss beim ersten Mal ein eigenes Kennwort setzen.
+
+### Aus Mitglied/EP3 anlegen
+- **So geht es:** **Aus Mitglied/EP3 anlegen** → Person suchen → **Anlegen**.
+- **Wer darf:** wie oben.
+- **Danach:** Benutzer mit den Daten und der Zuordnung der Person; Rollen kommen über den Rollenabgleich.
+
+### Mitglieder als Benutzer anlegen
+- **So geht es:** **Mitglieder als Benutzer anlegen** → **Jetzt anlegen** → ggf. **Liste mit Startkennwörtern herunterladen**.
+- **Wer darf:** wie oben.
+- **Danach:** Alle aktiven Mitglieder ohne Benutzer haben einen; wer eine E-Mail-Adresse hat, bekommt das Startkennwort per E-Mail, die anderen stehen in der Liste.
+
+### Einladen & Zugangslinks
+- **So geht es:** Symbol QR-Code → Mitglieder ohne Benutzer einladen (E-Mail oder **Briefe (PDF) herunterladen**) oder Namen/E-Mails einfügen → **Abgleichen** → **Einmal-Link per E-Mail**.
+- **Wer darf:** wie oben.
+- **Danach:** Eingeladene registrieren sich per QR-Code; ein Einmal-Link ist einige Tage gültig und nur einmal verwendbar. Versand steht im E-Mail-Protokoll.
+
+### Initiale Zuordnung
+- **So geht es:** **Initiale Zuordnung** → je Benutzer Mitglied bzw. EP3-Kunde wählen; Symbol **Zuordnung entfernen** hebt sie auf.
+- **Wer darf:** wie oben.
+- **Danach:** Der Benutzer sieht in **Meine Daten**, **Platz buchen** usw. die Daten dieser Person.
+
+### Rollen prüfen (Rollenabgleich)
+- **So geht es:** Benutzerliste → **Rollen prüfen** → Änderungen ansehen → **Jetzt anpassen**.
+- **Wer darf:** wie oben.
+- **Danach:** Mitglieder bekommen „Mitglied“ und „Hallennutzer“, Nichtmitglieder verlieren „Mitglied“; Mannschaftsführer laut Gruppenrolle bekommen „Mannschaftsführer“. Andere Rollen bleiben. Läuft auch automatisch etwa alle 6 Stunden.
+
+### Benutzer ändern / sperren
+- **So geht es:** Benutzer öffnen → Felder, Rollen, **Aktiv** → **Sichern**.
+- **Wer darf:** wie oben; den Hauptadministrator kann niemand sperren oder herabstufen.
+- **Danach:** Rechte wirken sofort, auch in offenen Sitzungen. Gesperrt kann er sich nicht mehr anmelden, die Daten bleiben.
+
+### Passwort zurücksetzen / Einmal-Link senden
+- **So geht es:** Benutzer öffnen → **Passwort zurücksetzen** → neues Startpasswort (mind. 10 Zeichen) → **Zurücksetzen**, oder **Einmal-Link senden**.
+- **Wer darf:** wie oben; Link nur mit hinterlegter E-Mail.
+- **Danach:** Der Benutzer meldet sich mit dem Startpasswort an bzw. setzt über den Link ein eigenes Kennwort.
+
+### Zwei-Faktor zurücksetzen
+- **So geht es:** Benutzer öffnen → **Zwei-Faktor zurücksetzen** → **Zurücksetzen**.
+- **Wer darf:** wie oben.
+- **Danach:** Die Zwei-Faktor-Anmeldung ist aus; der Benutzer richtet sie bei Bedarf neu ein.
+
+### Benutzer löschen
+- **So geht es:** Benutzer öffnen → **Löschen** → **Endgültig löschen**.
+- **Wer darf:** wie oben; nur, solange über den Benutzer noch nichts gebucht wurde (sonst sperren).
+- **Danach:** Benutzer, Rollen und Sitzungen sind gelöscht, die Zuordnung zur Person ist gelöst. Die Änderungshistorie bleibt.
+
+### Rolle anlegen / ändern
+- **So geht es:** **Rollen** → **Anlegen** oder Rolle anklicken → Stammdaten, Berechtigungen, ggf. Deaktivierung → **Sichern**.
+- **Wer darf:** Administrator mit *Rollen anlegen und ändern*.
+- **Danach:** Alle Benutzer mit der Rolle haben sofort die neuen Rechte; Voraussetzungen werden mitgesetzt. Im Deaktivierungszeitraum wirkt die Rolle nicht; **Zeitraum entfernen** hebt das auf. Systemrollen ändert nur das Portal.
+
+### Rolle einem Benutzer entziehen
+- **So geht es:** Rolle öffnen → Bereich **Benutzer** → **Entziehen** → bestätigen.
+- **Wer darf:** mit *Rollen anlegen und ändern* und *Benutzer anlegen und ändern*.
+- **Danach:** Der Benutzer verliert die Rechte der Rolle sofort.
+
+### Rolle löschen
+- **So geht es:** Rolle öffnen oder Symbol **Rolle löschen** → **Löschen**.
+- **Wer darf:** mit *Rollen anlegen und ändern*.
+- **Danach:** Die Rolle wird allen Benutzern entzogen; sie verlieren deren Berechtigungen.
+
+### Rollenmatrix bearbeiten
+- **So geht es:** **Rollenmatrix** → Häkchen setzen → Reiter **Prüfung** ansehen → **Sichern** (oder **Verwerfen**).
+- **Wer darf:** ansehen mit *Rollen anzeigen*, sichern mit *Rollen anlegen und ändern*.
+- **Danach:** Alle geänderten Rollen werden zusammen geschrieben. Fehler in der Prüfung verhindern das Sichern.
+
+### Verprobung
+- **So geht es:** Reiter **Verprobung** → Benutzer wählen (**Auswahl leeren** setzt zurück) → **Einzelheiten** je Recht; Symbol Matrix zeigt deren Rollen nebeneinander.
+- **Wer darf:** mit *Rollen anzeigen* und *Benutzer anzeigen*.
+- **Danach:** nur Anzeige, auch mit den ungesicherten Änderungen.
 
 ## Gut zu wissen
 

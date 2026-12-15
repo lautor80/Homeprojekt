@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 40
 apps: /tco/mahnwesen
 fuer: Kassenwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Das Mahnwesen erinnert an offene Hallenrechnungen und Verzehrabrechnungen: erst mit einer freundlichen Zahlungserinnerung, dann mit Mahnungen. Je Schuldner geht eine E-Mail mit allen fälligen Posten hinaus; wer keine E-Mail hat, bekommt einen Brief oder Anruf.
 
@@ -102,6 +102,70 @@ Unter **Administration → Einstellungen → TC Oberthal → Finanzen → Mahnwe
 - **Fälligkeit und Posten**: welche Posten gemahnt werden (Hallenrechnungen, auch nur gedruckte; Verzehrabrechnungen zur Überweisung), Mindestbetrag, Obergrenze je Lauf.
 - **Stufen**: Name, Tage bis zur nächsten Stufe, **Mahngebühr (€)** und **Buchungssperre** je Stufe; **Stufe hinzufügen**.
 - **E-Mail**: **Absender-Name**, Texte und ob die Rechnung als PDF mit GiroCode beiliegt.
+
+## Funktionen im Einzelnen
+
+Drei Rechte steuern die App (Administration → Rollen): **Mahnwesen ansehen** (Posten, Vorschau, Läufe, Sperren; Vorschläge im Arbeitsvorrat), **Mahnlauf ausführen** (Lauf starten, Vorschläge freigeben oder verwerfen, Zustellung vermerken, Mahnsperren) und **Einstellungen des Mahnwesens pflegen**. Üblich: der Kassenwart führt aus, die Einstellungen pflegt ein Administrator.
+
+### Mahnhistorie
+- **So geht es:** Im Reiter **Offene Posten** das Uhrsymbol am Posten.
+- **Wer darf:** Recht *Mahnwesen ansehen*.
+- **Danach:** Du siehst alle Stufen des Postens mit Ergebnis, Frist und Lauf. Es ändert sich nichts.
+
+### Vorschlag erzeugen
+- **So geht es:** Reiter **Nächster Lauf**, **Vorschlag erzeugen** und bestätigen.
+- **Wer darf:** Recht *Mahnlauf ausführen*.
+- **Danach:** Der Lauf hält die fälligen Posten als Vorschlag fest („wartet auf Freigabe“), es wird nichts gesendet. Ein offener Vorschlag wird ersetzt. Der Vorschlag erscheint im Arbeitsvorrat.
+
+### Jetzt senden
+- **So geht es:** Reiter **Nächster Lauf**, **Jetzt senden** und bestätigen.
+- **Wer darf:** Recht *Mahnlauf ausführen*.
+- **Danach:** Die Zahlungserinnerungen und Mahnungen gehen sofort per E-Mail hinaus, je Schuldner eine mit allen Posten. Die Stufe gilt als zugestellt, ggf. greift die Buchungssperre. Ist die Funktion „Mahnungen in Paperless protokollieren“ an, steht jede Stufe als Notiz am Paperless-Dokument. Rückgängig machen lässt sich das nicht.
+
+### Nicht mahnen
+- **So geht es:** Im **Vorschlag aus Lauf …** bei einer Zeile **Nicht mahnen**.
+- **Wer darf:** Recht *Mahnlauf ausführen*.
+- **Danach:** Der Posten fällt aus diesem Vorschlag heraus. Im nächsten Lauf ist er wieder dabei, wenn er dann noch fällig ist; dauerhaft hilft nur eine Mahnsperre.
+
+### Freigeben und senden
+- **So geht es:** Im Vorschlag **Freigeben und senden** und bestätigen.
+- **Wer darf:** Recht *Mahnlauf ausführen*.
+- **Danach:** Wie **Jetzt senden**, aber nur für die Zeilen des Vorschlags. Unmittelbar vorher prüft das Portal jeden Posten erneut; inzwischen bezahlte oder gesperrte entfallen. Der Lauf zeigt „Vorschlag, freigegeben von …“.
+
+### Verwerfen
+- **So geht es:** Im Vorschlag **Verwerfen**.
+- **Wer darf:** Recht *Mahnlauf ausführen*.
+- **Danach:** Der Vorschlag ist gelöscht, es geht nichts hinaus.
+
+### Posten eines Laufs
+- **So geht es:** Reiter **Läufe**, **Posten** in der Zeile.
+- **Wer darf:** Recht *Mahnwesen ansehen*.
+- **Danach:** Du siehst die einzelnen Zeilen des Laufs mit Ergebnis.
+
+### Zustellung vermerken
+- **So geht es:** Reiter **Nicht erreichbar**, **Zustellung vermerken**, Weg (Brief, Anruf, persönlich) und Bemerkung, **Als zugestellt vermerken**.
+- **Wer darf:** Recht *Mahnlauf ausführen*.
+- **Danach:** Die Stufe gilt als zugestellt, die Frist bis zur nächsten Stufe läuft, ggf. greift die Buchungssperre. Der Eintrag verschwindet aus **Nicht erreichbar** und dem Arbeitsvorrat.
+
+### Erneut versuchen
+- **So geht es:** Reiter **Nicht erreichbar**, **Erneut versuchen**.
+- **Wer darf:** Recht *Mahnlauf ausführen*.
+- **Danach:** Die E-Mail geht mit der aktuellen Adresse noch einmal hinaus, z. B. nach einer Korrektur im Stamm.
+
+### Mahnsperre setzen
+- **So geht es:** **Mahnsperre setzen** im Reiter **Mahnsperren** oder **Mahnsperre** am Posten; Rechnung oder ganze Person, Grund und optional **bis** angeben, **Sperre setzen**.
+- **Wer darf:** Recht *Mahnlauf ausführen*.
+- **Danach:** Der Posten bzw. alle Posten der Person werden nicht gemahnt, bis zum Datum oder auf Widerruf. Gibt es schon eine aktive Sperre dafür, lehnt das Portal ab.
+
+### Sperre aufheben
+- **So geht es:** **Sperre aufheben** am Posten oder **Aufheben** im Reiter **Mahnsperren**.
+- **Wer darf:** Recht *Mahnlauf ausführen*.
+- **Danach:** Der nächste Lauf mahnt die Posten wieder, sofern sie fällig sind.
+
+### Einstellungen
+- **So geht es:** Zahnrad oben rechts bzw. Administration → Einstellungen → TC Oberthal → Finanzen → Mahnwesen; ändern, **Stufe hinzufügen** oder die letzte Stufe entfernen, **Sichern**.
+- **Wer darf:** Recht *Einstellungen des Mahnwesens pflegen*.
+- **Danach:** Die Werte gelten ab dem nächsten Lauf. Mit eingeschalteter Automatik läuft der Lauf zu den Wochentagen und der Uhrzeit von selbst, je nach Modus als Vorschlag oder mit Versand.
 
 ## Gut zu wissen
 

@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 120
 apps: /tco/turniere
 fuer: Sportwart, Turnierleitung
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier richtest du Vereinsturniere aus: Anmeldung online, Auslosung, Spielplan, Ergebnisse und eine Live-Ansicht für den Bildschirm im Clubhaus. Drei Modi stehen zur Wahl: **KO-Turnier** (Tableau), **Gruppenliga** über mehrere Monate und **Doppel-/Mixed-Spaßturnier** mit wechselnden Partnern je Runde.
 
@@ -82,6 +82,80 @@ Spieler: Online anmelden
 Turnierleitung: Auslosen
 Spieler: Ergebnisse eintragen
 ```
+
+## Funktionen im Einzelnen
+
+Zwei Rechte steuern die App (Administration → Rollen): **Turniere ansehen** und **Turniere anlegen und leiten** (Teilnehmende, Setzung, Auslosung, Gruppen, Runden, Ergebnisse, persönliche Links). Üblich: Sportwart und Turnierleitung. Spielerinnen und Spieler brauchen kein Recht, sie arbeiten über ihren persönlichen Link.
+
+### Neues Turnier, Bearbeiten
+- **So geht es:** **Neues Turnier** bzw. im Turnier **Bearbeiten**, Felder ausfüllen, **Sichern**.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Das Turnier steht als Entwurf in der Übersicht; die öffentlichen Seiten sind noch nicht erreichbar. Die Kennung muss eindeutig sein; den Modus kann man nicht mehr ändern, sobald es Spiele gibt.
+
+### Anmeldung öffnen, Turnier starten, Turnier beenden, Wieder öffnen
+- **So geht es:** Den jeweiligen Knopf im Kopf des Turniers.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Anmeldung öffnen schaltet Anmelde-, Live- und Beamer-Link frei. Starten schließt die Anmeldung. Beenden sperrt alle Ergebnisse; **Wieder öffnen** hebt das auf.
+
+### Löschen (Turnier)
+- **So geht es:** **Löschen**, **Turnier löschen** bestätigen.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Das Turnier ist mit allen Teilnehmenden weg. Gibt es schon Ergebnisse, lehnt das Portal ab; dann **Turnier beenden**.
+
+### Hinzufügen und Aus Mitgliedern
+- **So geht es:** Reiter **Teilnehmende**, **Hinzufügen** (Gast) oder **Aus Mitgliedern** (Name suchen), **Sichern**.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Die Person steht als gemeldet bzw. bei vollem Feld auf der Warteliste. Eine E-Mail geht erst mit **Persönlichen Link senden** hinaus.
+
+### Bearbeiten, Löschen (Teilnehmende)
+- **So geht es:** In der Zeile **Bearbeiten** bzw. **Löschen** und **Teilnehmende/n löschen** bestätigen.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Daten geändert bzw. Person entfernt. Wer schon ausgelost ist, lässt sich nicht löschen, nur abmelden.
+
+### Abmelden, Wieder anmelden, Nachrücken, Auf die Warteliste
+- **So geht es:** Die Symbole in der Zeile.
+- **Wer darf:** Recht *Turniere anlegen und leiten*. Spieler können sich vor der Auslosung über ihren Link selbst abmelden (**Vom Turnier abmelden**).
+- **Danach:** Der Status ändert sich. Meldet sich jemand ab, nennt das Portal den Nächsten auf der Warteliste; nachrücken musst du ihn selbst. Eine E-Mail geht dabei nicht hinaus.
+
+### Persönlichen Link senden
+- **So geht es:** Papierflieger in der Zeile, optional per E-Mail, **Kopieren** oder senden.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Ein neuer Link entsteht, der alte gilt nicht mehr. Mit E-Mail bekommt die Person ihn zugeschickt.
+
+### Stärke-Reihenfolge
+- **So geht es:** **Stärke-Reihenfolge**, mit Pfeilen ordnen oder **Nach LK vorsortieren**, **Speichern**.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Setzung und Auslosung richten sich nach dieser Reihenfolge.
+
+### Auslosen, Neu auslosen, Auslosung aufheben (KO)
+- **So geht es:** Reiter **Tableau**: Einstellungen **Speichern**, dann **Auslosen**; **Neu auslosen** bzw. **Auslosung aufheben** und bestätigen.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Das Tableau entsteht (mindestens 2 Gemeldete) bzw. wird neu gelost oder entfernt. Beides geht nur, solange es keine Ergebnisse gibt.
+
+### Monat starten, Person verschieben, Monat abschließen, Wieder öffnen (Gruppenliga)
+- **So geht es:** Reiter **Gruppen und Monate**: **Monat starten**; im laufenden Monat **Person verschieben** (Gruppe wählen, **Verschieben**), **Monat abschließen**; **Wieder öffnen**.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Starten teilt die Gruppen ein und legt die Spiele an. Verschieben geht nur, solange die betroffenen Gruppen keine Ergebnisse haben. Abschließen wertet Auf- und Abstieg; wieder öffnen geht nur ohne Folgemonat.
+
+### Runde auslosen, Neu losen, Pause (Spaßturnier)
+- **So geht es:** Reiter **Runden**: Pausenwünsche setzen, **Erste Runde auslosen** bzw. **Nächste Runde auslosen**; **Neu losen** und bestätigen.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Die Paarungen der Runde stehen fest (mindestens 4 Personen). Eine neue Runde geht erst, wenn die vorige abgeschlossen ist.
+
+### QR-Code für die Plätze, Neuen QR-Code erzeugen
+- **So geht es:** Reiter **Runden**, **QR-Code für die Plätze** drucken; bei Bedarf **Neuen QR-Code erzeugen** und bestätigen.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Über den QR-Code tragen Spieler am Platz Ergebnisse ein. Ein neuer Code macht den alten ungültig.
+
+### Ergebnis eintragen, Ändern, Zurücksetzen
+- **So geht es:** Spiel anklicken, Wertung und Sätze eingeben, **Speichern**; bei einem Ergebnis **Ändern** oder **Zurücksetzen**.
+- **Wer darf:** Recht *Turniere anlegen und leiten*. Spieler tragen über ihren Link gespielte oder aufgegebene Spiele ein; kampflose wertet nur die Turnierleitung, Korrekturen fremder Einträge auch.
+- **Danach:** Tabellen, Tableau und Live-Seite rechnen sofort neu. Hat das Folgespiel im KO schon ein Ergebnis, muss es zuerst zurückgesetzt werden. Bei beendetem Turnier geht nichts mehr.
+
+### Live: Aktualisieren und Öffentlich öffnen
+- **So geht es:** Reiter **Live**, **Aktualisieren** bzw. **Öffentlich öffnen**.
+- **Wer darf:** Recht *Turniere ansehen*.
+- **Danach:** Die Live-Ansicht lädt neu bzw. öffnet die öffentliche Seite. Es ändert sich nichts.
 
 ## Gut zu wissen
 

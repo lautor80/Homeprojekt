@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 110
 apps: /tco/handbuch, /tco/fanshop
 fuer: Mitglieder, Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Das Vereinshandbuch sammelt, was jedes Mitglied wissen sollte: Notfallplan, Zuständigkeiten, Abläufe auf der Anlage und Pflichttermine. Der Fanshop führt zum Onlineshop des Vereins.
 
@@ -61,6 +61,60 @@ Portal: Nach Frist erneut prüfen
 ## Fanshop
 
 **Fanshop** öffnet den Onlineshop des Vereins in einem neuen Tab. Bestellung und Bezahlung laufen dort, nicht im Portal.
+
+## Funktionen im Einzelnen
+
+Zwei Rechte steuern die App (Administration → Rollen): **Vereinshandbuch lesen und drucken** (Kapitel für Mitglieder und öffentliche; Kapitel „nur Vorstand“ zusätzlich mit *Vorstandssitzungen ansehen*) und **Vereinshandbuch pflegen**. Der Fanshop hat ein eigenes Recht **Fanshop**.
+
+### Kapitel lesen
+- **So geht es:** Links (auf dem Handy in der Auswahlliste) ein Kapitel wählen.
+- **Wer darf:** Recht *Vereinshandbuch lesen*; nur-Vorstand-Kapitel zusätzlich *Vorstandssitzungen ansehen*.
+- **Danach:** Das Kapitel erscheint mit aktuellen Namen und Telefonnummern aus den Zuständigkeiten und dem Mitgliederstamm.
+
+### Drucken
+- **So geht es:** **Drucken** oben rechts.
+- **Wer darf:** Recht *Vereinshandbuch lesen*.
+- **Danach:** Das Portal erzeugt ein PDF mit allen Kapiteln, die du sehen darfst. Es ändert sich nichts.
+
+### Dazu im Portal
+- **So geht es:** Rechts auf den Link zur Checkliste.
+- **Wer darf:** Recht *Vereinshandbuch lesen*; die Checkliste selbst braucht *Checklisten ansehen*.
+- **Danach:** Die verknüpfte [Checkliste](kapitel:tco-checklisten) öffnet sich.
+
+### Neues Kapitel
+- **So geht es:** **Neues Kapitel**, Felder ausfüllen (Titel, Teil, Sichtbarkeit, Verantwortlich, Checkliste, Prüffrist, Entwurf, Inhalt), **Anlegen**.
+- **Wer darf:** Recht *Vereinshandbuch pflegen*.
+- **Danach:** Das Kapitel steht sofort im Handbuch für alle, die es sehen dürfen; ein öffentliches auch auf der Notfallseite ohne Anmeldung. Mit **Entwurf** angekreuzt steht es auf „Entwurf“.
+
+### Bearbeiten
+- **So geht es:** Am Kapitel **Bearbeiten**, ändern, **Sichern**.
+- **Wer darf:** Recht *Vereinshandbuch pflegen*.
+- **Danach:** Die Änderung gilt sofort, „geändert am … von …“ wird fortgeschrieben.
+
+### Platzhalter einfügen
+- **So geht es:** Im Dialog einen Platzhalter anklicken (wird kopiert) und im Text einfügen.
+- **Wer darf:** Recht *Vereinshandbuch pflegen*.
+- **Danach:** Im Handbuch steht immer der aktuelle Wert, z. B. der Name des Sportwarts oder bei Abwesenheit die Vertretung. Fehlt jemand, erscheint der Platzhalter orange.
+
+### Löschen
+- **So geht es:** Im Dialog **Löschen**, Rückfrage **Kapitel löschen** bestätigen.
+- **Wer darf:** Recht *Vereinshandbuch pflegen*.
+- **Danach:** Das Kapitel ist endgültig weg, auch von der Notfallseite.
+
+### Als geprüft vermerken
+- **So geht es:** Rechts unter **Stand des Kapitels** **Als geprüft vermerken**.
+- **Wer darf:** Recht *Vereinshandbuch pflegen*.
+- **Danach:** Das Kapitel steht auf „aktuell“ (auch ein Entwurf), **Zuletzt geprüft** ist heute mit deinem Namen, die nächste Prüfung rechnet sich aus der Prüffrist.
+
+### Aushang drucken
+- **So geht es:** Bei einem öffentlichen Kapitel rechts **Aushang drucken**.
+- **Wer darf:** Recht *Vereinshandbuch pflegen*.
+- **Danach:** Du bekommst ein PDF mit QR-Code zur Notfallseite zum Aushängen. Ohne eingerichtete Portal-Adresse geht es nicht, weil der QR-Code sonst nicht funktioniert.
+
+### Fanshop
+- **So geht es:** Menüpunkt oder Kachel **Fanshop**.
+- **Wer darf:** Recht *Fanshop*.
+- **Danach:** Der Onlineshop öffnet sich in einem neuen Tab. Das Portal speichert nichts.
 
 ## Gut zu wissen
 

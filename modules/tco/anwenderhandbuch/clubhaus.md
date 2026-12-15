@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 170
 apps: /tco/clubhaus, /tco/verzehrbuch
 fuer: Clubhauswart, Kassenwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Die **Clubhausabrechnung** erfasst die Getränkeeinkäufe des Clubhauswirts, rechnet Absatz, Provision und Forderung je Monat ab und zeigt die Entwicklung. Im **Verzehrbuch** rechnest du am Monatsende ab, was Mitglieder an der Theke angeschrieben haben.
 
@@ -81,6 +81,84 @@ Kassenwart: Lastschrift einziehen
 ### Preisliste
 
 **Preisliste (aktuell gültig)** mit **Rubrik**, **Produkt**, **Preis Mitglied**, **Preis Gast**, **Gültig ab** und **Schlüssel**. **Produkt anlegen** bzw. je Produkt **Preis ändern** (neuer Preis ab Datum). Darunter die **Einstellungen Verzehr**.
+
+## Funktionen im Einzelnen: Clubhausabrechnung
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Ansehen braucht *Clubhausabrechnung anzeigen*, alles Ändern *Getränkerechnungen erfassen, Belege zuordnen …*.
+
+### Aus Belegen anlegen
+- **So geht es:** **Aus Belegen anlegen** (nur mit eingerichtetem Paperless).
+- **Wer darf:** Clubhauswart oder Kassenwart mit dem Pflegerecht.
+- **Danach:** Aus neuen Getränkebelegen in Paperless entstehen Getränkerechnungen; Gutschriften, Lieferscheine und Belege ohne Auftragsnummer werden ausgelassen. Die Forderung der betroffenen Monate wird neu berechnet.
+
+### Belege zuordnen
+- **So geht es:** **Belege zuordnen**.
+- **Wer darf:** wie oben.
+- **Danach:** Rechnungen des Jahres ohne Beleg werden mit passenden Paperless-Dokumenten verknüpft (Büroklammer).
+
+### Getränkerechnung anlegen, prüfen und speichern
+- **So geht es:** **Neu** oder Rechnung öffnen → ggf. **Belegdaten importieren** → **Positionen übernehmen** → Zeilen zuordnen, **Merken**, **Zuordnung übernehmen** → Kopf und Positionen prüfen → **Speichern**.
+- **Wer darf:** wie oben.
+- **Danach:** Absatz, Provision und Forderung der betroffenen Monate werden neu gerechnet. Mit **Merken** gilt die Zuordnung künftig automatisch.
+
+### Paperless-Beleg verknüpfen oder lösen
+- **So geht es:** in der Rechnung **Paperless-Belege** → **Beleg ermitteln**, Kandidat **Hinzufügen** oder **Per ID zuordnen**; **Lösen** entfernt die Verknüpfung.
+- **Wer darf:** wie oben.
+- **Danach:** Der Beleg ist an der Rechnung verknüpft bzw. nicht mehr; in Paperless selbst ändert sich nichts.
+
+### Getränkerechnung löschen
+- **So geht es:** Rechnung öffnen → **Löschen** → bestätigen.
+- **Wer darf:** wie oben.
+- **Danach:** Die Rechnung ist weg, die Forderung des Monats wird neu gerechnet. Der Beleg bleibt in Paperless.
+
+### Forderungsliste drucken / in Paperless ablegen
+- **So geht es:** Reiter **Forderungsliste** → **Drucken** oder **In Paperless ablegen**.
+- **Wer darf:** Drucken alle mit Leserecht, Ablegen mit Pflegerecht.
+- **Danach:** **In Paperless ablegen** speichert die Forderungsliste des Jahres als Dokument.
+
+### Getränke und Zuordnungen pflegen
+- **So geht es:** Reiter **Getränke und Preise** → Gebinde und Preise ändern → **Speichern**; bei einer gemerkten Zuordnung Bearbeiten-Symbol oder **Löschen**.
+- **Wer darf:** wie oben.
+- **Danach:** Neue Belege werden mit den geänderten Zuordnungen gelesen; bestehende Rechnungen bleiben.
+
+### Einstellungen
+- **So geht es:** Zahnrad oben rechts.
+- **Wer darf:** wie oben.
+- **Danach:** öffnet **Administration → Einstellungen → TC Oberthal → Clubhaus und Verzehr → Clubhaus** (Provision, Reinigung …).
+
+## Funktionen im Einzelnen: Verzehrbuch
+
+Ansehen braucht *Verzehrbuch anzeigen*, alles Ändern *Verzehr verwalten …*.
+
+### Position stornieren
+- **So geht es:** Reiter **Positionen** → Symbol **Stornieren** → Grund → bestätigen. In der Verbrauchsliste eines Belegs: **Verbrauch stornieren**.
+- **Wer darf:** Clubhauswart mit *Verzehr verwalten*.
+- **Danach:** Die Position zählt nicht mehr. Schon abgerechnete Positionen lassen sich nur über den Beleg stornieren.
+
+### Beleg als bezahlt kennzeichnen / Kassiert
+- **So geht es:** Reiter **Belege** → **Als bezahlt kennzeichnen** (gestellt) bzw. **Kassiert** (offener Gastbeleg) → Datum, Zahlart → bestätigen.
+- **Wer darf:** wie oben; nicht bei Belegen in einem Lastschriftlauf.
+- **Danach:** Der Beleg ist bezahlt und erscheint nicht mehr im Mahnwesen.
+
+### Beleg per E-Mail senden
+- **So geht es:** **Belege** → Symbol **per E-Mail senden**.
+- **Wer darf:** wie oben; nur mit hinterlegter Adresse.
+- **Danach:** Der Beleg geht als PDF an die Person und steht im E-Mail-Protokoll.
+
+### Beleg stornieren
+- **So geht es:** **Belege** → **Beleg stornieren** → Grund → bestätigen.
+- **Wer darf:** wie oben; Belege in einem Lastschriftlauf erst nach Storno des Laufs.
+- **Danach:** Bei einer Sammelabrechnung werden die Positionen wieder offen und kommen in den nächsten Monatsabschluss; bei einem Gastbeleg werden die Positionen storniert.
+
+### Monatsabschluss (Sammelabrechnungen erzeugen)
+- **So geht es:** Reiter **Monatsabschluss** → Monat → Mitglieder anhaken → **Vorschau** prüfen → ggf. **Abrechnungen per E-Mail versenden** → **Sammelabrechnungen erzeugen (n · Betrag)**.
+- **Wer darf:** wie oben; erst nach Monatsende.
+- **Danach:** Je Mitglied entsteht eine Sammelabrechnung mit PDF, per E-Mail oder zum Ausdruck. Lastschriftzahler zieht die Sollstellung ein, Überweiser landen bei Nichtzahlung im Mahnwesen.
+
+### Produkt anlegen / Preis ändern / beenden
+- **So geht es:** Reiter **Preisliste** → **Produkt anlegen** oder **Preis ändern** → Preise und Gültig ab → sichern; **Produkt beenden (ab heute)**.
+- **Wer darf:** wie oben. Getränke beendest du nicht hier, sondern in **Produkte und Preise**.
+- **Danach:** Die Theke rechnet ab dem Datum mit dem neuen Preis; beendete Produkte sind nicht mehr wählbar.
 
 ## Gut zu wissen
 

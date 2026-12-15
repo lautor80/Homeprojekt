@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 50
 apps: /tco/finanz, /tco/forecast
 fuer: Kassenwart, Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Zwei Auswertungen für den Überblick: **Einnahmen und Ausgaben** zeigt, wie der Verein finanziell steht – im Jahr, je Monat, je Konto und je Profit-Center. Der **Beitragsforecast** rechnet aus den laufenden Verträgen hoch, was an Beiträgen hereinkommt.
 
@@ -48,6 +48,40 @@ Jede Zeile ist ein Profit-Center. Mit dem Pfeil klappst du sie auf und siehst di
 Mit **Mitglieder anzeigen** stehen unter jeder Vertragsart die einzelnen Mitglieder. So siehst du, wer zum Forecast beiträgt.
 
 > Gerechnet wird je Monatserster: im Januar alle Beiträge, im Juli ohne Spende, in den übrigen Monaten das Jugendtraining. Grundlage sind die heute laufenden Verträge und die Beträge aus den [Mitgliedsbeiträgen](kapitel:tco-beitraege-sollstellung). Kündigungen zum Jahresende sind schon berücksichtigt; neue Mitglieder kommen erst mit ihrem Vertrag hinzu.
+
+## Funktionen im Einzelnen
+
+Beide Apps lesen nur. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Einnahmen und Ausgaben anzeigen* bzw. *Beitragsforecast anzeigen* unter **Administration → Rollen**.
+
+### Geschäftsjahr wählen und aktualisieren
+- **So geht es:** Einnahmen und Ausgaben → **Geschäftsjahr** → Symbol **Aktualisieren**.
+- **Wer darf:** Kassenwart, Vorstand.
+- **Danach:** Alle Bereiche zeigen das Jahr neu gerechnet aus den FI-Belegen; nichts wird gespeichert.
+
+### Geldkonten im Monatsverlauf vergleichen
+- **So geht es:** **Monatsverlauf Geldkonten** → **Jahre** und **Geldkonten** wählen.
+- **Wer darf:** wie oben.
+- **Danach:** nur Anzeige.
+
+### Profit-Center aufklappen
+- **So geht es:** **Ergebnis je Profit-Center** → Pfeil in der Zeile.
+- **Wer darf:** wie oben.
+- **Danach:** zeigt die Konten hinter dem Profit-Center. Fehlende Zuordnungen pflegst du im Kontenstamm.
+
+### Beitragsforecast neu berechnen
+- **So geht es:** Beitragsforecast → **Basisjahr** → **Neu berechnen**; **Mitglieder anzeigen** blendet die Personen je Vertragsart ein.
+- **Wer darf:** Kassenwart, Vorstand.
+- **Danach:** Der Forecast wird aus den heute laufenden Verträgen neu gerechnet; es wird nichts gebucht oder gespeichert.
+
+### Zur Folie (Diagramm, Kachel oder Tabelle in eine Sitzung)
+- **So geht es:** kleines Symbol **Zur Folie** oben rechts an der Grafik → Sitzung und Tagesordnungspunkt, Titel → **Folie anlegen** (danach **Zur Sitzung** springt hin).
+- **Wer darf:** Vorstand mit den Rechten *Vorstandssitzungen pflegen* und *Folien in Sitzungen*; ohne sie fehlt das Symbol.
+- **Danach:** Im Tagesordnungspunkt einer offenen Sitzung steht eine Folie mit dieser Grafik, wahlweise mit Live-Daten zum Sitzungsjahr oder den Werten von heute. Die App selbst ändert sich nicht.
+
+### Zur Präsentation
+- **So geht es:** **Zur Präsentation** am Bereich → Inhalte anhaken → **Hinzufügen** oder **Hinzufügen und öffnen**.
+- **Wer darf:** mit dem Recht *Präsentationen erstellen …*.
+- **Danach:** Die Inhalte liegen im Sammelkorb der [Präsentationen](kapitel:tco-praesentationen); daraus entsteht dort die PowerPoint-Datei.
 
 ## Gut zu wissen
 

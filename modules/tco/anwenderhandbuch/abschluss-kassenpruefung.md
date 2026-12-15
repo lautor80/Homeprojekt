@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 80
 apps: /tco/abschluss, /tco/kassenpruefung
 fuer: Kassenwart, Kassenprüfer
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Am Ende des Geschäftsjahres erstellt der Kassenwart den **Jahresabschluss**: Einnahmen-Ausgaben-Rechnung je Tätigkeitsbereich, Überschussrechnung, Bankbestände und Anlagevermögen. Die Kassenprüfer prüfen in der **Kassenprüfung** Bestände und eine Stichprobe der Belege, halten Feststellungen fest und erstellen den Prüfbericht für die Generalversammlung.
 
@@ -85,8 +85,8 @@ Halte Hinweise und Mängel fest: Text eingeben, **Hinweis** oder **Mangel** wäh
 
 ### Abschließen und bestätigen
 
-1. Klicke **Abschließen**. Wähle das Ergebnis (**ohne Beanstandungen** oder **mit Beanstandungen**) und ob **Die Kassenprüfer empfehlen, den Vorstand zu entlasten**.
-2. Jeder Kassenprüfer bestätigt: im Portal mit **Prüfung bestätigen** oder am Handy über **QR-Code zum Bestätigen** (scannen, mit eigenem Zugang anmelden, bestätigen).
+1. Sind alle Bestände abgeglichen und alle Belege der Stichprobe geprüft, bestätigt jeder Kassenprüfer die Prüfung: im Portal mit **Prüfung bestätigen** oder am Handy über **QR-Code zum Bestätigen** (scannen, mit eigenem Zugang anmelden, bestätigen).
+2. Erst wenn alle Prüfer bestätigt haben, klickst du **Abschließen**. Wähle das Ergebnis (**ohne Beanstandungen** oder **mit Beanstandungen**) und ob **Die Kassenprüfer empfehlen, den Vorstand zu entlasten**.
 3. Öffne den **Prüfbericht** für die Generalversammlung.
 
 ```ablauf
@@ -96,6 +96,94 @@ Kassenprüfer: Stichprobe prüfen
 Kassenwart: Stellung nehmen
 Kassenprüfer: Abschließen und bestätigen
 ```
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte unter **Administration → Rollen**: Jahresabschluss *anzeigen* und *pflegen*; Kassenprüfung *ansehen*, *Kasse prüfen* (Kassenprüfer) und *Stellung nehmen* (Kassenwart).
+
+### Anlageobjekt anlegen, ändern, löschen
+
+- **So geht es:** **Jahresabschluss**, Bereich Anlagevermögen: **Neues Objekt** (Dialog **Neues Anlageobjekt**) bzw. Objekt anklicken (**Anlageobjekt … bearbeiten**), **Speichern**; **Löschen** mit Rückfrage **Anlageobjekt löschen** und Begründung.
+- **Wer darf:** Kassenwart (Recht *pflegen*).
+- **Danach:** Anlagenspiegel, Abschreibung und Vermögensübersicht rechnen sofort neu, auch im PDF.
+
+### Bestand aus Excel übernehmen
+
+- **So geht es:** **Bestand aus Excel übernehmen** (nur solange noch kein Objekt erfasst ist).
+- **Wer darf:** Recht *pflegen*.
+- **Danach:** Die hinterlegte Anfangsliste wird als Anlageobjekte angelegt; danach pflegst du einzeln weiter.
+
+### Neu berechnen
+
+- **So geht es:** Pfeil-Symbol **Neu berechnen**.
+- **Wer darf:** alle mit *anzeigen*.
+- **Danach:** liest die Buchungen neu, z. B. nach einer Korrektur in den FI-Belegen.
+
+### PDF erzeugen und ablegen
+
+- **So geht es:** **PDF erzeugen** (Dialog **PDF erzeugen – …**), Teile wählen, **Voransicht**, dort **In Paperless ablegen**. **Formular drucken** druckt nur das Anlagevermögen.
+- **Wer darf:** ansehen alle mit *anzeigen*; ablegen mit *pflegen*.
+- **Danach:** Das PDF liegt in Paperless; ein erneutes Ablegen erzeugt eine neue Fassung.
+
+### Neue Kassenprüfung anlegen
+
+- **So geht es:** **Kassenprüfung**, **Neue Prüfung** (Dialog **Neue Kassenprüfung**), Geschäftsjahr und Kassenprüfer wählen, anlegen.
+- **Wer darf:** Kassenprüfer (Recht *Kasse prüfen*), nicht zusammen mit Buchungsrechten.
+- **Danach:** Die Prüfung steht offen mit den Geldkonten des Jahres; die Prüfer erscheinen im Kopf.
+
+### Prüfer, Datum, Bericht
+
+- **So geht es:** **Prüfer, Datum, Bericht** (Dialog **Kassenprüfung …**), Prüfer hinzufügen oder mit **Als Prüfer entfernen** herausnehmen, Prüfdatum und Berichtstext; sichern.
+- **Wer darf:** Recht *Kasse prüfen*, solange offen.
+- **Danach:** Der Bericht steht im Prüfbericht. Ein entfernter Prüfer verliert seine Bestätigung.
+
+### Bestände abgleichen
+
+- **So geht es:** Je Konto den Haken (**Stimmt mit Auszug bzw. Zählung überein**) oder abweichenden Wert und Bemerkung eintragen, **Sichern**. **Salden neu lesen** holt die Salden zum 01.01. und 31.12. neu.
+- **Wer darf:** Recht *Kasse prüfen*, solange offen.
+- **Danach:** Der Fortschritt „Bestände abgeglichen“ steigt; Abweichungen sind rot und verhindern ein Ergebnis „ohne Beanstandungen“.
+
+### Stichprobe ziehen und Belege prüfen
+
+- **So geht es:** **Stichprobe ziehen** bzw. **Hinzufügen** (Beleg von Hand); je Beleg **In Ordnung**, **Beanstanden** (Rückfrage **Beleg beanstanden** mit Grund), **Wieder offen**, **Aus der Stichprobe nehmen**.
+- **Wer darf:** Recht *Kasse prüfen*, solange offen.
+- **Danach:** Jeder Beleg zählt im Fortschritt. Beanstandete Belege stehen im Prüfbericht und verhindern „ohne Beanstandungen“. Eine erneute Stichprobe ergänzt nur, was noch fehlt.
+
+### Feststellung erfassen und Stellung nehmen
+
+- **So geht es:** Text, **Hinweis** oder **Mangel** wählen, hinzufügen; **Feststellung löschen** mit dem Papierkorb. Der Kassenwart schreibt seine **Stellungnahme** und klickt **Stellungnahme sichern**. **Erledigt**/**Wieder offen** hakt ab.
+- **Wer darf:** erfassen und abhaken Recht *Kasse prüfen*; Stellungnahme Recht *Stellung nehmen* (Kassenwart).
+- **Danach:** Feststellung und Stellungnahme stehen im Prüfbericht. Offene Mängel verhindern „ohne Beanstandungen“.
+
+### Prüfung bestätigen
+
+- **So geht es:** **Prüfung bestätigen** (Dialog **Kassenprüfung … bestätigen**, **Bestätigen**) oder **QR-Code zum Bestätigen** (Dialog **… am Handy bestätigen**).
+- **Wer darf:** jeder eingetragene Kassenprüfer für sich, mit seinem eigenen Zugang; erst wenn alle Bestände abgeglichen und alle Belege geprüft sind, und solange die Prüfung offen ist.
+- **Danach:** Die Bestätigung steht mit Weg und Zeitpunkt im Kopf und im Prüfbericht.
+
+### Abschließen
+
+- **So geht es:** **Abschließen** (Dialog **Kassenprüfung … abschließen**), Ergebnis und Entlastungsempfehlung wählen, bestätigen.
+- **Wer darf:** Recht *Kasse prüfen*; erst wenn Prüfer und Prüfdatum eingetragen sind, alles geprüft ist und alle Prüfer bestätigt haben.
+- **Danach:** Die Prüfung ist abgeschlossen und schreibgeschützt; das Jahr zeigt ✓. Der Prüfbericht enthält Ergebnis und Empfehlung.
+
+### Wieder öffnen
+
+- **So geht es:** **Wieder öffnen**.
+- **Wer darf:** Recht *Kasse prüfen*.
+- **Danach:** Alles ist wieder änderbar. Alle Bestätigungen der Prüfer werden gelöscht; sie bestätigen den neuen Stand erneut, bevor du wieder abschließt.
+
+### Kassenprüfung löschen
+
+- **So geht es:** **Löschen**, Rückfrage **Kassenprüfung löschen**.
+- **Wer darf:** Recht *Kasse prüfen*; nur solange noch kein Beleg geprüft ist.
+- **Danach:** Die Prüfung mit Stichprobe und Feststellungen ist weg.
+
+### Prüfbericht
+
+- **So geht es:** **Prüfbericht**.
+- **Wer darf:** alle mit *ansehen*.
+- **Danach:** PDF mit Beständen, Stichprobe, Feststellungen, Stellungnahmen, Ergebnis und Bestätigungen, zum Drucken oder Ablegen.
 
 ## Gut zu wissen
 

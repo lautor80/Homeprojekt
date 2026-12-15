@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 20
 apps: /tco/platz-buchen
 fuer: Mitglieder, Hallennutzer, Hallenwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier buchst du Plätze in der Halle und auf der Freianlage, siehst deine Buchungen und Rechnungen und lässt dich benachrichtigen, wenn eine belegte Zeit frei wird.
 
@@ -63,7 +63,119 @@ Für die nächste Saison bewirbst du dich im Reiter **Abo-Bewerbung** um einen f
 
 ## Für Hallenwarte
 
-Mit dem Verwaltungsrecht zeigt der Kalender Namen und unterscheidet **Buchung (mit Name)**, **Training / Veranstaltung**, **Schnuppertraining** und **Sperrzeit**. Im Buchungsdialog wählst du unter **Eintragen als** **Buchung für mich**, **Buchung für ein Mitglied / eine Person** (Mitglied suchen oder ein Name vereinsintern ohne Rechnung, z. B. „Gastspieler Müller“) oder eine feste Belegung wie Training mit **Bezeichnung**; dann heißt der Knopf **Eintragen**. Das Kopier-Symbol an einem Termin (**Termin kopieren**) legt ihn an anderer Stelle erneut an. **Sperren** sperrt Plätze für einen Zeitraum, z. B. bei Regen; betroffene Buchungen werden abgesagt und die Buchenden benachrichtigt.
+Mit dem Verwaltungsrecht zeigt der Kalender Namen und unterscheidet **Buchung (mit Name)**, **Training / Veranstaltung**, **Schnuppertraining** und **Sperrzeit**. Im Buchungsdialog wählst du unter **Eintragen als** **Buchung für mich**, **Buchung für ein Mitglied / eine Person** (Mitglied suchen oder ein Name vereinsintern ohne Rechnung, z. B. „Gastspieler Müller“) oder eine feste Belegung wie Training mit **Bezeichnung**; dann heißt der Knopf **Eintragen**. **Sperren** sperrt Plätze für einen Zeitraum, z. B. bei Regen; betroffene Buchungen werden abgesagt und die Buchenden benachrichtigt.
+
+## Funktionen im Einzelnen
+
+Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Rolle unter **Administration → Rollen** bei der App zugeordnet sind.
+
+### Buchung ändern
+
+- **So geht es:** Im **Kalender** auf deine Buchung tippen oder unter **Meine Buchungen → Einzelbuchungen → Kommend** die Buchung antippen. Im Dialog **Buchung ändern** Platz, Tag, **Beginn** oder **Dauer** anpassen und **Speichern**.
+- **Wer darf:** wer die Buchung angelegt hat (Recht *Platz buchen*, also jedes buchende Mitglied und jeder Hallennutzer), bis zur Stornofrist des Platzes.
+- **Danach:** Die Buchung gilt mit der neuen Zeit, der Preis wird neu berechnet. Du bekommst eine Bestätigung mit dem geänderten Kalendereintrag. Die alte Zeit ist sofort wieder frei; wer sie vorgemerkt hat, wird benachrichtigt.
+
+### Buchung stornieren
+
+- **So geht es:** Buchung öffnen wie beim Ändern, unten **Stornieren** wählen und die Rückfrage **Buchung stornieren** („… wirklich stornieren?“) mit **Stornieren** bestätigen. **Abbrechen** lässt die Buchung stehen.
+- **Wer darf:** wer die Buchung angelegt hat, bis zur Stornofrist des Platzes (steht im Buchungsdialog, z. B. „Ändern und Stornieren bis 24 Std. vor Beginn“). Danach, bei schon abgerechneten Buchungen und bei Abos storniert nur der Hallenwart oder Kassenwart in der [Platzverwaltung](kapitel:tco-platzverwaltung).
+- **Danach:** Die Stunde wird nicht berechnet und ist sofort frei. Du bekommst eine Stornobestätigung per E-Mail bzw. Push, je nach Einstellung (der Kalendereintrag wird abgesagt); wer die Zeit vorgemerkt hat, bekommt eine Nachricht. Rückgängig machen geht nicht, buche einfach neu.
+
+### Abo-Termin stornieren (nur Einzelabrechnung)
+
+- **So geht es:** **Meine Buchungen → Abos**, beim Abo mit dem Hinweis **Einzelabrechnung** die Termine aufklappen, beim gewünschten Termin **Stornieren** und die Rückfrage **Abo-Termin stornieren** bestätigen.
+- **Wer darf:** der Abonnent selbst, nur bei Abos mit **Einzelabrechnung** und bis zur Stornofrist. Bei Abos aus der Abo-Saison (fester Saisonbetrag) und bei **Abrechnung als Serie** geht das nicht: dann sagt der Vorstand bzw. Hallenwart den Termin ab.
+- **Danach:** Nur dieser eine Termin entfällt und wird nicht berechnet, das Abo bleibt bestehen. Du bekommst eine Stornobestätigung; die Stunde ist für andere frei.
+
+### Belegte Zeit vormerken
+
+- **So geht es:** Im Kalender auf eine belegte Zeit tippen. Der Dialog **Belegt – vormerken?** erscheint; **Sag mir, wenn frei wird** merkt die Zeit vor.
+- **Wer darf:** alle mit *Platz buchen*, höchstens 5 Vormerkungen gleichzeitig. Hat der Verein diese Nachricht in den Einstellungen abgeschaltet, erscheint der Dialog nicht.
+- **Danach:** Wird die Zeit frei (Storno, Sperre aufgehoben), bekommst du eine Nachricht nach deinen Benachrichtigungs-Einstellungen. Gebucht ist damit nichts: wer zuerst bucht, bekommt den Platz. Die Vormerkung verfällt mit dem Termin.
+
+### Vormerkung löschen
+
+- **So geht es:** **Meine Buchungen → Einzelbuchungen**, unter **Vormerkungen** beim Eintrag das Papierkorb-Symbol (**Vormerkung löschen**).
+- **Wer darf:** nur du für deine eigenen Vormerkungen.
+- **Danach:** Es kommt keine Nachricht mehr zu dieser Zeit.
+
+### Freie Zeit suchen
+
+- **So geht es:** Im Kalender **Freie Zeit suchen** (Tooltip „Freie Zeit in den nächsten Tagen suchen“). Zeitraum, Wochentage, Uhrzeit und Dauer wählen; die Liste zeigt passende freie Zeiten. Ein Treffer öffnet gleich den Buchungsdialog.
+- **Wer darf:** alle mit *Platz buchen*.
+- **Danach:** Nichts ist reserviert, bis du im Buchungsdialog **Verbindlich buchen** wählst.
+
+### Preisliste ansehen
+
+- **So geht es:** Im Kalender der Halle **Preisliste**. Der Dialog **Preisliste Halle – Woche vom …** zeigt alle Hallenpreise der Woche je Stunde. **Hallenpreise öffnen** springt in die Pflege der Preise.
+- **Wer darf:** ansehen alle; **Hallenpreise öffnen** nur mit *Hallenabrechnung anzeigen*.
+- **Danach:** nur Anzeige, nichts wird geändert.
+
+### Rechnung öffnen und online bezahlen
+
+- **So geht es:** **Meine Buchungen → Aktuelle Rechnung** bzw. **Frühere Rechnungen**: **Rechnung öffnen** zeigt das PDF. Ist die Online-Zahlung eingeschaltet, stehen daneben **Karte (SumUp)** und/oder **PayPal**.
+- **Wer darf:** der Rechnungsempfänger.
+- **Danach:** Du wirst zur Bezahlseite des Anbieters geleitet und kommst danach auf die Ergebnisseite des Portals zurück. Die Zahlung wird der Rechnung automatisch zugeordnet; die Rechnung gilt dann als bezahlt.
+
+### In Kalender übernehmen
+
+- **So geht es:** **Meine Buchungen → In Kalender übernehmen**.
+- **Wer darf:** alle mit *Platz buchen*.
+- **Danach:** Eine Kalenderdatei (.ics) mit allen kommenden Terminen wird heruntergeladen; öffne sie mit dem Kalender des Handys oder mit Outlook. Spätere Änderungen musst du erneut übernehmen (oder du nutzt die Bestätigungsmails, die je Buchung einen Kalendereintrag enthalten).
+
+### Für ein Abo bewerben oder auf die Warteliste setzen
+
+- **So geht es:** Reiter **Abo-Bewerbung** (nur sichtbar, solange der Verein eine Abo-Saison geöffnet hat). Platz wählen, im Wochenraster auf eine Stunde tippen, bei Bedarf **bis** (mehrere Stunden am Stück) wählen und **Für diese Zeit bewerben** bzw. bei einer vergebenen Stunde **Auf die Warteliste setzen**.
+- **Wer darf:** alle mit *Platz buchen*, nur Hallenplätze, höchstens so viele offene Bewerbungen, wie der Verein zulässt. Bei einer Buchungssperre wegen offener Rechnungen geht es nicht.
+- **Danach:** Die Bewerbung ist unverbindlich und bucht nichts. Du siehst deine **Position … von …** auf der Warteliste. Wird die Stunde frei, bekommst du ab dem Nachrück-Termin ein Angebot per E-Mail (Mitglieder zuerst, sonst nach Eingang).
+
+### Abo bestätigen
+
+- **So geht es:** Unter **Meine Abos und Bewerbungen** beim Abo des Vorjahres (Stand **Bestätigung offen**) **Abo bestätigen**.
+- **Wer darf:** der bisherige Abonnent, bis zur Bestätigungsfrist der Saison.
+- **Danach:** Stand **bestätigt – wartet auf Freigabe**. Das Abo entsteht erst, wenn der Kassenwart die Saison freigibt. Ohne Bestätigung kommt nach der Frist eine Erinnerung; am Nachrück-Termin verfällt die Stunde und geht an die Warteliste.
+
+### Abo nicht verlängern
+
+- **So geht es:** Beim Abo des Vorjahres **Abo nicht verlängern**.
+- **Wer darf:** der bisherige Abonnent, solange das Abo noch nicht freigegeben ist.
+- **Danach:** Stand **abgegeben**. Die Stunde wird ab dem Nachrück-Termin dem Ersten der Warteliste angeboten. Zurücknehmen geht nicht; bewirb dich dann neu.
+
+### Bewerbung zurückziehen
+
+- **So geht es:** Bei einer Bewerbung im Stand **auf der Warteliste** **Bewerbung zurückziehen**.
+- **Wer darf:** der Bewerber selbst.
+- **Danach:** Stand **zurückgezogen**; die Wartenden hinter dir rücken eine Position auf.
+
+### Angebot annehmen oder ablehnen
+
+- **So geht es:** Bekommst du eine Stunde angeboten (Stand **angeboten**, mit **annehmen bis …**), wähle **Angebot annehmen** oder **Ablehnen**.
+- **Wer darf:** der Bewerber, bis zum angegebenen Datum. Annehmen geht nicht bei einer Buchungssperre wegen offener Rechnungen.
+- **Danach:** Angenommen: Stand **angenommen – wartet auf Freigabe**; mit der Freigabe durch den Kassenwart wird das Abo angelegt. Läuft die Saison schon, gilt ein fester Betrag für den Rest der Saison, einmalig per Rechnung, und einzelne Termine lassen sich nicht stornieren. Abgelehnt oder nicht rechtzeitig angenommen: Die Stunde geht an den Nächsten der Warteliste.
+
+### Aushang lesen und bestätigen
+
+- **So geht es:** Beim Öffnen von **Platz buchen** erscheinen fällige Hinweise des Vereins (z. B. zur Hallenverschmutzung) nacheinander. Verlangt der Hinweis eine Bestätigung, schließt du ihn nur mit **Zur Kenntnis genommen**, sonst mit **Schließen**. Ein Bild öffnest du durch Antippen groß. Der Streifen oben führt zu allen geltenden Hinweisen.
+- **Wer darf:** alle; welche Hinweise du siehst, legt der Verein je Rolle fest.
+- **Danach:** Der Hinweis erscheint nicht mehr von selbst. Der Hallenwart sieht in der Platzverwaltung, wer ihn gesehen bzw. bestätigt hat.
+
+### Buchungssperre wegen offener Rechnungen
+
+- **So geht es:** Sind Rechnungen trotz Mahnung offen, erscheint beim Öffnen der Dialog **Buchungssperre: offene Rechnungen** mit den angemahnten Posten. Er schließt nur mit **Zur Kenntnis genommen**.
+- **Wer darf:** betrifft dich als Rechnungsempfänger (auch über einen abweichenden Zahler, z. B. Eltern).
+- **Danach:** Bestehende Buchungen bleiben, neue Hallenstunden kannst du erst wieder buchen, wenn die Posten bezahlt sind und der Kassenwart die Sperre aufhebt (siehe [Mahnwesen](kapitel:tco-mahnwesen)). Freiplätze sind nicht betroffen.
+
+### Für Hallenwarte: für jemand anderen buchen oder Training eintragen
+
+- **So geht es:** Freie Zeit antippen, unter **Eintragen als** **Buchung für ein Mitglied / eine Person** wählen und das Mitglied suchen oder einen Namen (vereinsintern, ohne Rechnung) eingeben, bzw. eine feste Belegung (**Training / Veranstaltung**, **Schnuppertraining**, **Sperrzeit**) mit **Bezeichnung** wählen. **Verbindlich buchen** bzw. **Eintragen**.
+- **Wer darf:** Hallenwart (Verwaltungsrecht in *Platz buchen*: „für andere buchen, Training und Sperrzeiten eintragen“).
+- **Danach:** Eine Buchung für ein Mitglied wird ihm berechnet und es bekommt die Bestätigung; ein Name ohne Mitglied bleibt ohne Rechnung. Eine feste Belegung sperrt die Zeit für alle und erscheint mit ihrer Bezeichnung im Kalender.
+
+### Für Hallenwarte: Plätze sperren
+
+- **So geht es:** Im Kalender **Sperren** (Tooltip „Plätze sperren (z. B. Regen)“). Im Dialog **Plätze sperren** die Plätze wählen (Schnellwahl **alle Freiplätze**, **Halle**, **alle**), **Von (Tag)**, **Bis (Tag)**, **Uhrzeit von/bis** und den **Grund** (steht in der Nachricht). Der Dialog zeigt, welche Buchungen betroffen sind; dann **Sperren** bzw. **Sperren und … Buchung(en) absagen**.
+- **Wer darf:** Hallenwart (Verwaltungsrecht in *Platz buchen*) und wer die Platzverwaltung hat.
+- **Danach:** Die Zeit ist für alle gesperrt. Betroffene Buchungen und Abo-Termine werden abgesagt und nicht berechnet; die Buchenden bekommen eine Nachricht mit dem Grund. Die Sperre hebst du in der [Platzverwaltung](kapitel:tco-platzverwaltung) wieder auf.
 
 ## Gut zu wissen
 

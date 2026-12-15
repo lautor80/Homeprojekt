@@ -4,7 +4,7 @@ teil: 3
 reihenfolge: 20
 apps: /tco/meine-zeiten
 fuer: Trainer, Mitglieder in Projekten
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier erfasst du Zeiten, die der Verein abrechnet oder anrechnet: als Trainer deine Trainingsstunden, als Helfer deine Stunden in Projekten.
 
@@ -71,6 +71,60 @@ Trainer: Stunden erfassen
 Jugendwart: Prüfen und freigeben
 Kassenwart: Trainerentgelt zahlen
 ```
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Training braucht das Recht *Training: eigene Trainingszeiten zurückmelden …* und einen Trainer, dem dein Benutzer zugeordnet ist; Projekt das Recht *Projekt: eigene, unbezahlte Arbeitsstunden auf Projekte melden …*.
+
+### Zeit erfassen / ändern
+- **So geht es:** Training → Tag im Kalender antippen → **Zeit erfassen** (bzw. **Zeit ändern**) → Trainingsart, Dauer, beim Schnuppertraining die Kinder → **Speichern**.
+- **Wer darf:** Trainer, nur für sich und nur in Monaten, die nicht freigegeben sind.
+- **Danach:** Die Zeit zählt in **Stunden** und **Betrag** des Monats. Schnuppereinheiten zählen beim Kind mit.
+
+### Zeit löschen
+- **So geht es:** in der Liste Papierkorb **Löschen** oder im Dialog **Zeit ändern** **Löschen** → bestätigen.
+- **Wer darf:** wie Zeit erfassen.
+- **Danach:** Die Zeit ist entfernt, Stunden und Betrag sinken.
+
+### Trainingstage anlegen
+- **So geht es:** **Trainingstage anlegen** → Wochentage, Trainingsart → **Anlegen**.
+- **Wer darf:** wie Zeit erfassen.
+- **Danach:** Alle diese Tage des Monats stehen ohne Dauer in der Liste (**Dauer fehlt**); trainingsfreie Tage bleiben aus. Freigeben geht erst, wenn jede Dauer eingetragen ist.
+
+### Voransicht
+- **So geht es:** Abschnitt **Zeitnachweis** → **Voransicht**.
+- **Wer darf:** Trainer.
+- **Danach:** zeigt den Zeitnachweis mit dem aktuellen Stand als PDF; es wird nichts abgelegt.
+
+### Monat freigeben / vorzeitig einreichen
+- **So geht es:** **Monat freigeben** (im laufenden Monat **Vorzeitig einreichen**) → **Freigeben** bzw. **Vorzeitig einreichen**.
+- **Wer darf:** Trainer für den eigenen Monat. Stellvertretend kann der Jugendwart oder Kassenwart in der [Abrechnung Jugendtraining](kapitel:tco-jugendtraining) unter **Freigabe** freigeben.
+- **Danach:** Der Zeitnachweis mit Stunden, Betrag und Belegnummer wird in Paperless abgelegt und der Monat gesperrt. Er steht unter **Abgelegter Nachweis** und **Meine Zeitnachweise** und geht in die Abrechnung Jugendtraining. Ohne eingerichtetes Paperless ist Freigeben nicht möglich.
+
+### Abgelegten Nachweis ansehen
+- **So geht es:** **Abgelegter Nachweis** oder eine Zeile unter **Meine Zeitnachweise**.
+- **Wer darf:** Trainer.
+- **Danach:** zeigt die neueste Fassung aus Paperless, nach der Zahlung mit Zahlvermerk.
+
+### Öffnung anfragen
+- **So geht es:** freigegebener Monat → **Öffnung anfragen** → Grund → **Anfrage senden**.
+- **Wer darf:** Trainer, solange der Monat nicht bezahlt ist.
+- **Danach:** Die Anfrage liegt beim Kassenwart im Arbeitsvorrat. Öffnet er den Monat, kannst du ändern und neu freigeben; die neue Freigabe legt eine neue Fassung ab und erledigt die Anfrage.
+
+### Eltern im Schnuppertraining erreichen
+- **So geht es:** Abschnitt **Schnuppertraining** → **WhatsApp** oder **E-Mail** beim Kind; **Auch aus diesem Monat** / **Nur aktuelle** filtert.
+- **Wer darf:** Trainer, die für das Schnuppertraining eingeteilt sind.
+- **Danach:** WhatsApp bzw. dein E-Mail-Programm öffnet sich; das Portal versendet nichts selbst.
+
+### Projektstunden melden
+- **So geht es:** Art **Projekt** → **Stunden auf ein Projekt melden** → Datum, Projekt, Vorgang, Stunden, Tätigkeit → **Melden**.
+- **Wer darf:** Mitglieder, die im Projekt eingeplant sind oder wenn das Projekt „offen für alle Mitglieder“ ist; nur laufende Projekte, nicht in der Zukunft.
+- **Danach:** Die Meldung hat den Status „gemeldet“ und erscheint beim Projektverantwortlichen unter **Rückmeldungen** zum Bestätigen.
+
+### Meldung zurückziehen
+- **So geht es:** **Meine Projektstunden** → Symbol **Meldung zurückziehen**.
+- **Wer darf:** du selbst, solange die Meldung nicht bestätigt ist.
+- **Danach:** Die Meldung ist gelöscht.
 
 ## Gut zu wissen
 

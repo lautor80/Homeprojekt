@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 150
 apps: /tco/platzverwaltung, /tco/serienbuchung
 fuer: Hallenwart, Kassenwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 In der **Platzverwaltung** pflegst du alles rund um die Plätze: die Plätze selbst mit ihren Buchungsregeln, die Belegung, feste Belegungen wie Training und Sperrzeiten, Abos, die Abo-Saison und Aushänge. Mit der **Serienbuchung** buchst du viele Termine auf einmal, etwa für eine Mannschaft.
 
@@ -91,6 +91,124 @@ Mitglied: Abo in Meine Buchungen
 3. **Verfügbarkeit prüfen** zeigt die Übersicht Termine mal Plätze. Plätze wählst du im Kopf an oder ab; belegte Termine sind markiert.
 4. Wähle, für wen gebucht wird: **Mitglied** (mit Rechnung) oder **Verein (ohne Rechnung)**. Die Zusammenfassung zeigt **Gebucht für**, **Plätze**, **Art** und **Buchungen**.
 5. Buche.
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte unter **Administration → Rollen**: *Platzverwaltung* (Hallenwart, Kassenwart), *Abo-Termine stornieren*, *Aushang pflegen* und *Serienbuchung*.
+
+### Platz anlegen, ändern, kopieren, löschen
+
+- **So geht es:** Reiter **Plätze**: **Platz anlegen**, oder einen Platz anklicken, Werte ändern und **Speichern**. Im Dialog **Kopieren** übernimmt alle Werte in einen neuen Platz, **Löschen** (Rückfrage **Platz löschen**) entfernt ihn. Mehrere Plätze markieren öffnet die **Massenänderung – n Platz/Plätze** für gemeinsame Werte.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Die Regeln (Öffnung, Raster, Dauer, Vorlauf, Stornofrist, Preis) gelten sofort für neue Buchungen in **Platz buchen**; bestehende Buchungen bleiben. Einen Platz mit Buchungen setzt du besser auf nicht aktiv oder begrenzt die Gültigkeit, statt ihn zu löschen.
+
+### Für jemanden buchen oder eine Belegung eintragen
+
+- **So geht es:** Reiter **Belegung**, in eine freie Zeit klicken, **Buchung für ein Mitglied / eine Person** (Mitglied suchen oder Name vereinsintern) oder eine feste Belegung mit Text wählen, **Buchen** bzw. **Eintragen**.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Wie in **Platz buchen** für Hallenwarte: Mitglieder bekommen die Rechnung und die Bestätigung, vereinsinterne Namen und feste Belegungen bleiben ohne Rechnung. Buchungsregeln wie Vorlauf und Mindestdauer gelten hier nicht.
+
+### Termin bearbeiten (verlegen)
+
+- **So geht es:** Auf eine Buchung klicken, **Bearbeiten**; Platz, Tag (**+1 Tag** usw.), Uhrzeit, bei Belegungen **Art**, **Bezeichnung** und **Hinweis im Kalender**, bei Buchungen die **Notiz** ändern und speichern.
+- **Wer darf:** *Platzverwaltung*; nur Portalbuchungen, die nicht vergangen und nicht abgerechnet sind.
+- **Danach:** Der Termin liegt an der neuen Stelle, Überschneidungen werden abgelehnt, der Preis wird neu berechnet. Das Mitglied bekommt eine Änderungsbestätigung.
+
+### Termin kopieren
+
+- **So geht es:** Das Kopier-Symbol am Termin (**Termin kopieren**) oder in den Details **Kopieren…**; Platz, Tag und Uhrzeit des neuen Termins wählen.
+- **Wer darf:** *Platzverwaltung*. Geht auch bei vergangenen oder abgerechneten Terminen.
+- **Danach:** Eine neue Einzelbuchung für dieselbe Person (Preis laut Hallenpreisen) bzw. eine neue feste Belegung für diesen einen Termin. Der Ursprung bleibt unverändert.
+
+### Termin stornieren, absagen oder Belegung löschen
+
+- **So geht es:** Termin öffnen und stornieren. Die Rückfrage heißt je nach Termin **Termin stornieren** (Buchung, Abo-Termin), **Termin absagen** (ein Termin einer wiederkehrenden Belegung, z. B. Training) oder **Belegung löschen** (einmalige Belegung).
+- **Wer darf:** *Platzverwaltung*. Bei schon abgerechneten Buchungen ist ein Kommentar Pflicht.
+- **Danach:** Die Zeit ist frei und zählt in den Statistiken nicht mehr als belegt. Bei Abos und wiederkehrenden Belegungen entfällt nur dieser eine Termin. Eine bereits erstellte Rechnung bleibt unverändert: prüfe sie in der [Hallenabrechnung](kapitel:tco-hallenabrechnung) und erfasse bei Bedarf eine Gutschrift.
+
+### Andere Termine eines Abos stornieren
+
+- **So geht es:** Am Abo-Termin **Andere Termine des Abos…** oder im Reiter **Abos** das Symbol **Einzelne Termine der Serie stornieren**. Im Dialog **Abo …** beim Termin **Termin stornieren**, Kommentar eingeben und **… wirklich stornieren** (oder **Nicht stornieren**). **Auch vergangene Termine zeigen** blendet vergangene ein.
+- **Wer darf:** Recht *Abo-Termine stornieren*. Kommentar ist Pflicht, wenn der Termin schon auf einer Rechnung steht.
+- **Danach:** Nur der gewählte Termin entfällt, das Abo läuft weiter. Bei schon abgerechneten Terminen bleibt die Rechnung, wie sie ist.
+
+### Abo ab einem Datum beenden
+
+- **So geht es:** Reiter **Abos**, Symbol **Ganze Serie ab einem Datum beenden**. Im Dialog **Abo … beenden** **Alle Termine stornieren ab** wählen, **Kommentar** eingeben (Pflicht, wenn schon abgerechnet) und bestätigen.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Alle Termine ab dem Datum sind storniert und die Zeiten frei. Ist das Abo schon abgerechnet (z. B. als ganze Serie), bleibt die Rechnung; korrigiere sie in der Hallenabrechnung mit einer Gutschrift.
+
+### Abo anlegen
+
+- **So geht es:** Reiter **Abos** → **Abo anlegen (Serienbuchung)**, weiter wie unter **Serienbuchung**.
+- **Wer darf:** Recht *Serienbuchung*.
+- **Danach:** siehe Serienbuchung.
+
+### Feste Belegung anlegen, kopieren, löschen
+
+- **So geht es:** Reiter **Training & Sperrzeiten**: **Neue feste Belegung**, Felder ausfüllen und speichern; das Kopier-Symbol übernimmt eine Belegung als Vorlage; **Löschen** (Rückfrage **Belegung löschen**). **Auch vergangene** zeigt abgelaufene.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Die Zeiten sind in **Platz buchen** für alle mit der Bezeichnung belegt; vorhandene Buchungen in der Zeit werden dabei abgelehnt (Hinweis im Dialog). Gelöscht: Die Zeiten werden wieder buchbar.
+
+### Plätze sperren
+
+- **So geht es:** Reiter **Belegung** → **Plätze sperren**, weiter wie in [Platz buchen](kapitel:tco-platz-buchen) unter „Plätze sperren“ beschrieben.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Betroffene Buchungen werden abgesagt und nicht berechnet, die Buchenden benachrichtigt.
+
+### Abo-Saison eröffnen und Fristen ändern
+
+- **So geht es:** Reiter **Abo-Saison** → **Neue Saison eröffnen**: Name, Zeitraum, **Bestätigen bis**, **Nachrücken ab**, Annahmefrist in Tagen und ggf. eine E-Mail-Pause. **Saison eröffnen** fragt, ob die bisherigen Abonnenten per E-Mail informiert werden (**Ja, E-Mails senden** oder **Ohne E-Mail ausführen**). Später ändert **Fristen speichern** die Daten.
+- **Wer darf:** *Platzverwaltung* (Kassenwart).
+- **Danach:** Die Abos des Vorjahres stehen als **Bestätigung offen** bei den Abonnenten, der Reiter **Abo-Bewerbung** erscheint in Platz buchen. Ein täglicher Lauf erinnert nach der Bestätigungsfrist, lässt am Nachrück-Termin Unbestätigtes verfallen und bietet freie Stunden der Warteliste an.
+
+### Fällige Schritte jetzt ausführen
+
+- **So geht es:** **Fällige Schritte jetzt ausführen**, dann **Ja, E-Mails senden** oder **Ohne E-Mail ausführen**.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Erinnerungen, Verfall und Angebote laufen sofort statt erst nachts. Die Meldung nennt, wie viele erinnert, verfallen und angeboten wurden. **Ohne E-Mail** ändert nur die Stände, z. B. wenn du die Betroffenen selbst anrufst.
+
+### Abo freigeben
+
+- **So geht es:** In **Abos des Vorjahres** bzw. **Warteliste** bei einem Eintrag im Stand **bestätigt** oder **angenommen** **Freigeben**.
+- **Wer darf:** *Platzverwaltung* (Kassenwart).
+- **Danach:** Das Abo wird für die ganze Saison angelegt (bei laufender Saison zum festen Betrag für den Rest, einmalig abgerechnet). Liegen auf der Zeit noch Einzelbuchungen, beginnt das Abo in der Woche danach; die Meldung sagt das. Der Abonnent sieht das Abo unter **Meine Buchungen → Abos**.
+
+### Bewerbung ablehnen bzw. Abo nicht verlängern
+
+- **So geht es:** Beim Eintrag **Ablehnen**.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** Eine Bewerbung verlässt die Warteliste, die Nächsten rücken auf. Ein Vorjahres-Abo wird für diese Saison nicht verlängert, die Stunde geht an die Warteliste. Gebucht oder storniert wird dabei nichts.
+
+### Warteliste ansehen
+
+- **So geht es:** In der Spalte **Warteliste** das Gruppen-Symbol (**Warteliste zu dieser Stunde anzeigen**). **Filter und Sortierung zurücksetzen** hebt Filter auf.
+- **Wer darf:** *Platzverwaltung*.
+- **Danach:** nur Anzeige: wer in welcher Reihenfolge wartet, Mitglied oder nicht.
+
+### Aushang anlegen, ändern, löschen
+
+- **So geht es:** Reiter **Aushang** → **Neuer Aushang** bzw. Aushang anklicken; Titel, Text, Stil, Zeitraum, Zielrollen, Anzeige und Bestätigungspflicht festlegen, **Bild hinzufügen**, speichern. **Vorschau** zeigt den Dialog wie beim Nutzer. **Löschen** (Rückfrage **Aushang löschen**) entfernt ihn samt Bildern und Nachweis.
+- **Wer darf:** Recht *Aushang pflegen*.
+- **Danach:** Der Aushang erscheint im Zeitraum beim Öffnen von **Platz buchen** (Stand **wird angezeigt**, vorher **geplant**, danach **abgelaufen**, abgeschaltet **ausgeschaltet**).
+
+### Wer hat den Aushang gesehen, erneut anzeigen
+
+- **So geht es:** **Gesehen von (n)** öffnet die Liste mit Datum und Bestätigung. **wieder anzeigen** bei einer Person.
+- **Wer darf:** Recht *Aushang pflegen*.
+- **Danach:** Der Aushang erscheint dieser Person beim nächsten Aufruf von **Platz buchen** erneut, mit Bestätigung, falls verlangt.
+
+### Aushang als Rundschreiben
+
+- **So geht es:** Im Aushang **Als Rundschreiben**.
+- **Wer darf:** Recht *Aushang pflegen*; versendet wird mit den Rechten der Rundschreiben.
+- **Danach:** Ein Rundschreiben-Entwurf mit Text und Bildern entsteht, Empfänger sind die Zielrollen bzw. alle, die buchen dürfen. Er wird erst versendet, wenn du ihn in [Rundschreiben](kapitel:tco-rundschreiben) abschickst.
+
+### Serienbuchung ausführen
+
+- **So geht es:** wie im Abschnitt **Serienbuchung** oben: **Verfügbarkeit prüfen**, Plätze im Kopf an- und abwählen, Buchende wählen, buchen.
+- **Wer darf:** Recht *Serienbuchung*.
+- **Danach:** Alle freien Termine werden gebucht; belegte werden übersprungen und in der Übersicht genannt. Gebucht für ein Mitglied: mit Rechnung; für den Verein: ohne Rechnung. Wiederholte Termine erscheinen als Abo im Reiter **Abos**.
 
 ## Gut zu wissen
 

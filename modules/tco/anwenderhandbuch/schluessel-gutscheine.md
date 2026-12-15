@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 160
 apps: /tco/hallenschluessel, /tco/gutscheine
 fuer: Hallenwart, Kassenwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier verwaltest du, wer einen **Hallenschlüssel** hat – jede Ausgabe und Rückgabe mit Pfand, Quittung und Beleg –, und stellst **Gutscheine** und **Zehnerkarten** aus, die auf der Hallenrechnung verrechnet werden.
 
@@ -49,7 +49,7 @@ Zeigt alle Angaben und das Protokoll. Knöpfe: **Beleg** (PDF), **Quittungslink 
 ### Für Administratoren
 
 - **FI-Abgleich**: Pfandbuchungen in den FI-Belegen mit Vorgängen verknüpfen; aus einer offenen Buchung einen Altfall-Vorgang anlegen.
-- **Historische Ausgaben buchen**: alten Ausgaben ohne Rechnung Ausgeber und Wert geben und FI-Buchungen erzeugen.
+- **Altfälle buchen** (historische Ausgaben): alten Ausgaben ohne Rechnung Ausgeber und Wert geben und FI-Buchungen erzeugen.
 - **Altdaten einfügen**: Liste aus Excel einfügen, **Vorschau**, übernehmen und danach je Vorgang das alte Dokument in Paperless ablegen.
 
 ## Gutscheine und Zehnerkarten
@@ -80,6 +80,94 @@ Hallenwart: Gutschein ausstellen
 Beschenkter: Code einlösen
 Portal: Auf Hallenrechnung verrechnen
 ```
+
+## Funktionen im Einzelnen: Hallenschlüssel
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Ansehen braucht *Hallenschlüssel: … ansehen*, Ausgeben und Zurücknehmen *Hallenschlüssel ausgeben und zurücknehmen …*, die Verwaltungsknöpfe *Hallenschlüssel verwalten …*. Jeder Schritt steht im Protokoll des Vorgangs.
+
+### Schlüssel ausgeben
+- **So geht es:** **Schlüssel ausgeben** → Person (**Andere Person** wechselt), Schlüsselnummer, Bemerkung → **Ausgabe erfassen**.
+- **Wer darf:** Hallenwart mit dem Recht zum Ausgeben.
+- **Danach:** Das Pfand kommt als Position auf die nächste Hallenrechnung der Person. Sie bekommt per E-Mail einen Quittungslink; solange sie nicht quittiert, steht die Quittung im Arbeitsvorrat und wird nach der Frist „überfällig“.
+
+### Rückgabe erfassen
+- **So geht es:** in der Liste **Rückgabe** oder im Vorgang **Rückgabe erfassen** → Datum, Zustand, Bemerkung → **Rückgabe erfassen**.
+- **Wer darf:** wie Ausgeben.
+- **Danach:** Das Pfand wird auf der Hallenrechnung gutgeschrieben. Die Person bekommt einen Link, mit dem sie die Rückgabe bestätigt.
+
+### Empfang bestätigen
+- **So geht es:** Rückgabe-Vorgang mit Status „wartet“ → **Empfang bestätigen**.
+- **Wer darf:** wie Ausgeben.
+- **Danach:** Der Verein hat den Empfang quittiert; der Vorgang ist abgeschlossen.
+
+### Quittungslink erneut senden
+- **So geht es:** Vorgang → **Quittungslink erneut senden**.
+- **Wer darf:** wie Ausgeben.
+- **Danach:** Die Person bekommt die E-Mail mit dem Link noch einmal.
+
+### Beleg ansehen / in Paperless ablegen
+- **So geht es:** Vorgang → **Beleg** (PDF) bzw. **Beleg in Paperless ablegen**.
+- **Wer darf:** Beleg ansehen alle mit Leserecht, Ablegen wie Ausgeben.
+- **Danach:** Der Beleg liegt in Paperless und steht in der Spalte **Beleg**.
+
+### Vorgang stornieren
+- **So geht es:** Vorgang → **Stornieren** → Grund (mindestens drei Zeichen) → bestätigen.
+- **Wer darf:** wie Ausgeben; nur der letzte Vorgang der Person.
+- **Danach:** Die Pfandposition wird aus der Hallenrechnung entfernt. Ist die Rechnung schon versendet, nennt ein Hinweis die nötige Gegenposition; eine FI-Buchung bleibt bestehen und muss bei Bedarf in den FI-Belegen storniert werden.
+
+### FI-Abgleich
+- **So geht es:** **FI-Abgleich** → Kassenkonten wählen → Buchung mit Vorgang verknüpfen, **Verknüpfung lösen** oder aus einer offenen Buchung einen Altfall-Vorgang anlegen.
+- **Wer darf:** mit dem Recht *Hallenschlüssel verwalten*.
+- **Danach:** Pfandbuchungen in den FI-Belegen sind den Vorgängen zugeordnet.
+
+### Historische Ausgaben buchen
+- **So geht es:** **Altfälle buchen** → Ausgeber und Wert je Vorgang → **Sichern**.
+- **Wer darf:** wie FI-Abgleich.
+- **Danach:** Für alte Ausgaben ohne Rechnung entstehen FI-Buchungen auf dem Kassenkonto.
+
+### Altdaten einfügen
+- **So geht es:** **Altdaten einfügen** → Liste aus Excel einfügen → **Vorschau** → Zeilen anhaken → übernehmen → Dokumente ablegen → **Fertig**.
+- **Wer darf:** wie FI-Abgleich; nur, solange die Funktion eingeschaltet ist.
+- **Danach:** Die Altfälle sind als Vorgänge angelegt, mit Buchung auf das Kassenkonto.
+
+### Einstellungen
+- **So geht es:** Zahnrad.
+- **Wer darf:** wie FI-Abgleich.
+- **Danach:** öffnet die Einstellungen der Tennishalle (Pfand, Fristen, Kassenkonto, Spielregeln).
+
+## Funktionen im Einzelnen: Gutscheine und Zehnerkarten
+
+Ansehen braucht *Gutscheine und Zehnerkarten ansehen*, alles andere *Gutscheine und Zehnerkarten ausstellen …*.
+
+### Gutschein / Zehnerkarte ausstellen
+- **So geht es:** **Gutschein** oder **Zehnerkarte** → Angaben → **Ausstellen**.
+- **Wer darf:** Hallenwart oder Kassenwart mit dem Pflegerecht.
+- **Danach:** Nummer und Einlösecode werden vergeben, das PDF öffnet sich zum Drucken. Mit Person zugeordnet wird das Guthaben gleich auf ihre offenen Hallenrechnungen verrechnet.
+
+### Gutschein als PDF
+- **So geht es:** Symbol **Gutschein als PDF** in der Liste oder im Gutschein.
+- **Wer darf:** wie Ausstellen.
+- **Danach:** zeigt den Gutschein zum Drucken, ändert nichts.
+
+### Person zuordnen
+- **So geht es:** Gutschein öffnen → **Person suchen** → Person wählen.
+- **Wer darf:** wie Ausstellen.
+- **Danach:** Die Person muss den Code nicht einlösen; das Guthaben wird auf ihre Hallenrechnungen verrechnet. Wechseln geht nicht mehr, sobald etwas auf gedruckten oder versendeten Rechnungen verrechnet ist.
+
+### Zahlung vermerken / zurücknehmen
+- **So geht es:** Gutschein öffnen → **Heute bar bezahlt** bzw. **Zahlungsvermerk zurücknehmen**.
+- **Wer darf:** wie Ausstellen.
+- **Danach:** Der Verkaufspreis gilt als bezahlt bzw. wieder offen.
+
+### Gutschein stornieren
+- **So geht es:** Gutschein öffnen → **Stornieren** → Grund → **Stornieren**.
+- **Wer darf:** wie Ausstellen.
+- **Danach:** Der Gutschein gilt nicht mehr. Bei einer noch unbezahlten Online-Bestellung wird die Rechnung dazu ausgebucht (keine Mahnung). Sonst werden die offenen Rechnungen der Person neu verrechnet.
+
+### Erlöskonto für Gutscheine
+- **So geht es:** Zahnrad → Konto → **Sichern**.
+- **Wer darf:** wie Ausstellen.
+- **Danach:** Neue Wertgutscheine buchen auf dieses Konto. Die Zehnerkarte hat ihr Konto am Produkt.
 
 ## Gut zu wissen
 

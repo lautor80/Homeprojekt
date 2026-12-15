@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 140
 apps: /tco/trainingsplan, /tco/jugendtraining
 fuer: Jugendwart, Kassenwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier erstellt der Jugendwart den **Trainingsplan** für das Jahr (wann trainiert wird und wann nicht) und rechnet in der **Abrechnung Jugendtraining** die Stunden der Honorartrainer ab – mit Prüfung gegen Hallenbuchungen und Trainingsplan, Zeitnachweis in Paperless und Zahlungsvermerk.
 
@@ -77,6 +77,84 @@ Kassenwart: Als bezahlt kennzeichnen
 3. Setze die Freigabe auf **Freigegeben – gesperrt** und drucke den Zeitnachweis. Er wird als PDF in Paperless abgelegt; der Dateiname folgt dem Muster JJJJ_MM_TCO_ + Initialen.
 4. Schicke ihn per **WhatsApp** an den Trainer.
 5. Nach der Zahlung kennzeichnet der Kassenwart den Monat als **Bezahlt**; das Datum steht dann auf dem Zeitnachweis (neue Fassung in Paperless).
+
+## Funktionen im Einzelnen: Trainingsplan erstellen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Hier gilt *Trainingsplan je Jahr erstellen …*.
+
+### Ferien laden
+- **So geht es:** **Vorgaben** → **Ferien laden**.
+- **Wer darf:** Jugendwart.
+- **Danach:** Schulferien und Feiertage des Saarlands kommen über n8n und sind trainingsfrei. Ohne geladene Ferien lässt sich der Plan nicht freigeben.
+
+### Sondertermin hinzufügen / entfernen
+- **So geht es:** **Sondertermin** → Datum, Bezeichnung, **kein Training**; Symbol **Sondertermin entfernen**.
+- **Wer darf:** Jugendwart.
+- **Danach:** Nach dem Sichern zählt der Tag im Plan, in **Meine Zeiten** und in der Kalenderprüfung als Sondertermin bzw. trainingsfrei.
+
+### Sichern / Freigeben / Freigabe zurücknehmen
+- **So geht es:** **Sichern**; **Freigeben** (sichert und veröffentlicht); **Freigabe zurücknehmen**.
+- **Wer darf:** Jugendwart.
+- **Danach:** Freigegeben sehen alle mit *Trainingsplan ansehen* den Plan; zurückgenommen nicht mehr.
+
+### PDF herunterladen
+- **So geht es:** **PDF herunterladen** bzw. **PDF drucken**.
+- **Wer darf:** Jugendwart, nach Freigabe auch Mitglieder.
+- **Danach:** Plan als A4 quer, eine Seite.
+
+## Funktionen im Einzelnen: Abrechnung Jugendtraining
+
+Ansehen braucht *Abrechnung Jugendtraining anzeigen*, Bearbeiten *Zeiten erfassen und importieren, Zeitnachweise ablegen, als bezahlt kennzeichnen*, Entgelte und Trainer *Trainer und Trainerentgelte pflegen*.
+
+### Zeit erfassen, ändern, löschen
+- **So geht es:** Reiter **Zeiten** → Tag → **Neue Position** bzw. Zeile ändern oder löschen; Reiter **Wochenraster** → Dauer eintragen.
+- **Wer darf:** Jugendwart mit dem Bearbeitungsrecht; nur in Monaten, die nicht freigegeben sind.
+- **Danach:** Stunden und Betrag des Trainers ändern sich; der Trainer sieht die Zeiten in **Meine Zeiten**.
+
+### Trainingstage generieren
+- **So geht es:** **Zeiten** → **Wochentage** und Trainingsart → **Trainingstage generieren**.
+- **Wer darf:** wie oben.
+- **Danach:** Alle diese Tage des Monats stehen ohne Dauer in der Liste; trainingsfreie Tage bleiben aus.
+
+### Importieren (CSV oder Nextcloud), Ferien synchronisieren
+- **So geht es:** Import-Symbol → CSV-Datei oder **Aus Nextcloud laden**; **Ferien synchronisieren**.
+- **Wer darf:** wie oben; Import nur, solange die Funktion eingeschaltet ist.
+- **Danach:** Die Rückmeldungen der Trainer stehen als Zeiten im Monat; Ferien werden neu geladen.
+
+### Kalenderprüfung
+- **So geht es:** Reiter **Kalenderprüfung**; Symbol **Erneut prüfen**.
+- **Wer darf:** alle mit Leserecht.
+- **Danach:** nur Anzeige; rote Tage klärst du in Zeiten oder Platzbuchung.
+
+### Freigabe setzen / aufheben
+- **So geht es:** Reiter **Abrechnung** → **Freigabe** → **Freigegeben – gesperrt** bzw. **Offen – Trainer kann ändern**.
+- **Wer darf:** wie oben.
+- **Danach:** Freigegeben ist der Monat für den Trainer gesperrt und der Zeitnachweis wird in Paperless abgelegt. Offen kann der Trainer wieder ändern und neu freigeben.
+
+### Zeitnachweis drucken, ansehen, nach Paperless übertragen
+- **So geht es:** **Zeitnachweis** → Druck-Symbol → **Nach Paperless übertragen**; Büroklammer zeigt das abgelegte Dokument.
+- **Wer darf:** Drucken/Ansehen mit Leserecht, Übertragen mit Bearbeitungsrecht.
+- **Danach:** Ein erneuter Druck erzeugt eine neue Fassung desselben Paperless-Dokuments.
+
+### WhatsApp an den Trainer
+- **So geht es:** **Zeitnachweis** → **WhatsApp**.
+- **Wer darf:** wie oben; nur mit abgelegtem Nachweis und Mobilnummer.
+- **Danach:** WhatsApp öffnet sich mit dem Link zur letzten Fassung; gesendet wird von deinem Gerät.
+
+### Bezahlt
+- **So geht es:** **Bezahlt** → Datum → **Bezahlt**.
+- **Wer darf:** Kassenwart mit dem Bearbeitungsrecht; erst nach Freigabe und mit Paperless.
+- **Danach:** Das Zahlungsdatum steht auf einer neuen Fassung des Zeitnachweises; der Trainer kann keine Öffnung mehr anfragen.
+
+### Entgelt anlegen / löschen
+- **So geht es:** Reiter **Entgelte** → **Neues Entgelt für** Trainer, **gültig ab**, € je Std. → **Anlegen**; Löschen → bestätigen.
+- **Wer darf:** mit *Trainer und Trainerentgelte pflegen*.
+- **Danach:** Ab dem Datum gilt der neue Satz; das bisherige Entgelt endet am Vortag. Beträge rechnen immer mit dem Satz am Trainingstag.
+
+### Trainer aufnehmen / entfernen
+- **So geht es:** Reiter **Trainer** → Person → **Als Trainer aufnehmen**; Symbol zum Entfernen; Steuernummer und Portal-Benutzer zuordnen.
+- **Wer darf:** wie Entgelte.
+- **Danach:** Mit zugeordnetem Portal-Benutzer erfasst der Trainer selbst unter **Meine Zeiten**. Entfernte Trainer erscheinen nicht mehr in der Auswahl; ihre Zeiten bleiben.
 
 ## Gut zu wissen
 

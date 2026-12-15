@@ -4,7 +4,7 @@ teil: 3
 reihenfolge: 40
 apps: /tco/zaehler
 fuer: Platzwart, Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier erfasst du die Stände von Strom, Gas, Wasser, Wärme und Photovoltaik und siehst, wie sich der Verbrauch entwickelt.
 
@@ -32,7 +32,7 @@ Die Reiter:
 
 ## Übersicht
 
-Filter: **Medium** (Strom, Gas, Wasser, Wärme, PV), **Standort**, **Auswahl** (**nur überfällige**, **inaktive zeigen**) und **Darstellung** (**Karten** oder **Liste**).
+Filter: **Medium** (Strom, Gas, Wasser, Wärme, PV-Erzeugung, Heizöl, Sonstiges), **Standort**, **Auswahl** (**nur überfällige**, **inaktive zeigen**) und **Darstellung** (**Karten** oder **Liste**).
 
 Jede Karte zeigt Bezeichnung, Nummer, Medium und Standort, die Fälligkeit, **Letzter Stand** mit Datum, **Verbrauch lfd. Jahr**, **Prognose Jahr** mit Veränderung zum Vorjahr, **Kosten-Prognose** und eine Kurve **Monatsverbrauch 12 Monate**. Ein Klick öffnet die Detailseite.
 
@@ -98,7 +98,7 @@ Nur wer die Instandhaltung verwaltet. **Zähler anlegen** bzw. Klick auf eine Ze
 | Feld | Inhalt |
 | --- | --- |
 | **Bezeichnung** | z. B. „Strom Clubhaus“ |
-| **Medium** | Strom, Gas, Wasser, Wärme oder PV |
+| **Medium** | Strom, Gas, Wasser, Wärme, PV-Erzeugung, Heizöl oder Sonstiges |
 | **Standort** | z. B. „Clubhaus Keller“ |
 | **Zählernummer (Gerät)** | Nummer auf dem Typenschild |
 | **Einheit (Ablesung)**, **Verbrauchseinheit**, **Faktor** | z. B. Gas: abgelesen in m³, Verbrauch in kWh mit Faktor |
@@ -117,6 +117,50 @@ Die Liste zeigt **Nummer**, **Bezeichnung**, **Medium**, **Standort**, **Einheit
 2. Die Datei braucht die Spalten **Zähler** (Nummer wie Z0001, Gerätenummer oder Bezeichnung), **Datum** (TT.MM.JJJJ), **Stand** (Komma als Dezimalzeichen) und optional **Art** und **Notiz**, getrennt durch Semikolon.
 3. **Prüfen** zeigt je **Zeile** Zähler, Datum, Stand, Art und das Ergebnis der **Prüfung**.
 4. **n Zählerstände übernehmen** übernimmt die fehlerfreien Zeilen; Zeilen mit Fehler werden ausgelassen, Warnungen gelten als bestätigt. **Zurück** führt zur Dateiauswahl.
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Zählerstände ansehen …*, *Zählerstände erfassen …* und *Zähler pflegen …* unter **Administration → Rollen**. Änderungen stehen in den Änderungsbelegen.
+
+### Zählerstand erfassen
+- **So geht es:** **Zählerstand erfassen** (oder QR-Code am Zähler) → Zähler, Datum, Art, Stand, Foto, Notiz → **Sichern**; bei Warnung **Trotzdem sichern**.
+- **Wer darf:** Platzwart, Helfer mit dem Erfassungsrecht.
+- **Danach:** Verbrauch, Prognose und Fälligkeit werden neu gerechnet; eine überfällige Ablesung verschwindet aus dem Arbeitsvorrat.
+
+### Zählerstand ändern / löschen
+- **So geht es:** Detailseite oder Reiter **Ablesungen** → Menü **Ändern** bzw. **Löschen** (mit Grund).
+- **Wer darf:** wie Erfassen.
+- **Danach:** Verbrauch und Diagramme werden neu gerechnet; der Grund steht im Änderungsbeleg.
+
+### Stände aus CSV übernehmen
+- **So geht es:** Import-Symbol → **Datei wählen** → **Prüfen** → **n Zählerstände übernehmen** (**Zurück** zur Datei).
+- **Wer darf:** wie Erfassen; nur, solange die Funktion eingeschaltet ist.
+- **Danach:** Fehlerfreie Zeilen sind gespeichert, Zeilen mit Fehler ausgelassen.
+
+### Ablesebogen / CSV-Export / Foto ansehen
+- **So geht es:** **Ablesebogen**, **CSV-Export** (auch in der Auswertung), Kamera-Symbol.
+- **Wer darf:** alle mit Leserecht.
+- **Danach:** nur Ausgabe; nichts wird geändert.
+
+### QR-Code drucken
+- **So geht es:** Detailseite **QR-Code** oder Stammdaten-Menü **QR-Code für den Zähler** → **Drucken**.
+- **Wer darf:** mit Leserecht.
+- **Danach:** Aufkleber, der direkt die Erfassung dieses Zählers öffnet.
+
+### Zähler anlegen / ändern
+- **So geht es:** Reiter **Stammdaten** → **Zähler anlegen** bzw. Menü **Ändern** → Angaben → **Sichern**.
+- **Wer darf:** Verwalter mit *Zähler pflegen*.
+- **Danach:** Faktor, Preise und Jahresziel wirken sofort auf Verbrauch, Kosten und Warnungen, auch rückwirkend in den Auswertungen.
+
+### Deaktivieren / Wieder aktivieren
+- **So geht es:** Stammdaten-Menü **Deaktivieren** bzw. **Wieder aktivieren**.
+- **Wer darf:** wie Zähler anlegen.
+- **Danach:** Inaktive Zähler fallen aus Ablesebogen, Fälligkeit und Arbeitsvorrat; ihre Ablesungen bleiben.
+
+### Zähler löschen
+- **So geht es:** Stammdaten-Menü **Löschen** → Grund → **Löschen**.
+- **Wer darf:** wie Zähler anlegen; nur Zähler ohne Ablesungen (sonst deaktivieren).
+- **Danach:** Der Zähler ist entfernt.
 
 ## Gut zu wissen
 

@@ -129,6 +129,118 @@ Kassenwart: Zahlungen verknüpfen
 Projektleiter: Abschließen
 ```
 
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte unter **Administration → Rollen**: Haushaltsplan *ansehen*, *planen*, *beschließen und genehmigen*, *Projekte genehmigen*; Projekte *ansehen* und *planen*.
+
+### Haushaltsplan anlegen und Vorschlag neu berechnen
+
+- **So geht es:** **Haushaltsplan … anlegen**; im Reiter **Planung** Preissteigerung und Methode wählen, **Vorschlag neu berechnen**.
+- **Wer darf:** Kassenwart (Recht *planen*), nur im Entwurf.
+- **Danach:** Alle Planwerte werden nach der Methode neu gerechnet; von Hand geänderte Werte bleiben, außer du hakst **auch von Hand geänderte Planwerte** an.
+
+### Planwert, Konto, Monate und Sondereffekte
+
+- **So geht es:** Planwert direkt in der Spalte **Plan** ändern. **Konto aufnehmen …** + **Aufnehmen** ergänzt ein Konto. In **Einzelheiten**: **Herausnehmen**/**Wieder aufnehmen** (Sondereffekt), **Monate sichern**/**Wieder berechnen**, Zuschlag und Notiz **Sichern**, Vorgängerkonto **Zuordnung sichern**, **Konto aus dem Plan nehmen**.
+- **Wer darf:** Recht *planen*, nur im Entwurf.
+- **Danach:** Kennzahlen, Liquidität und PDF rechnen sofort neu. Ein Sondereffekt zählt in keinem künftigen Vorschlag mit. Ein herausgenommenes Konto erscheint nicht mehr im Plan.
+
+### Vorhaben anlegen
+
+- **So geht es:** Reiter **Vorhaben** → **Neues Vorhaben** (Dialog **Neues Vorhaben**), Art, Bezeichnung, Monat, Betrag und ob eingeplant; speichern. Ändern per Klick (**Vorhaben ändern**).
+- **Wer darf:** Recht *planen*, nur im Entwurf.
+- **Danach:** Eingeplante Vorhaben fließen in Ergebnis und Liquidität ein; nicht eingeplante zeigen nur, was möglich wäre.
+
+### Beschließen
+
+- **So geht es:** **Beschließen**, im Dialog **Haushaltsplan … beschließen** das Datum **Beschluss vom** eintragen, **Beschließen**.
+- **Wer darf:** Recht *beschließen und genehmigen* (Vorstand, meist Kassenwart).
+- **Danach:** Die Fassung ist unveränderlich: Planwerte, Monatsverlauf und Vorhaben sind festgeschrieben, Projekte darin festgehalten. Soll-Ist und Budgetwarnungen im Arbeitsvorrat beziehen sich auf sie. Änderungen nur noch per Nachtrag.
+
+### Genehmigung der Mitgliederversammlung eintragen
+
+- **So geht es:** **Genehmigung eintragen**, Datum **Genehmigt am**, **Eintragen**. Erscheint nur, wenn in den Einstellungen die Genehmigung durch die Mitgliederversammlung vorgesehen ist.
+- **Wer darf:** Recht *beschließen und genehmigen*.
+- **Danach:** Status **genehmigt**; am Inhalt ändert sich nichts.
+
+### Nachtrag anlegen
+
+- **So geht es:** **Nachtrag**, im Dialog **Nachtrag zum Haushaltsplan …** die **Begründung (Pflicht)** eingeben und bestätigen.
+- **Wer darf:** Recht *beschließen und genehmigen*.
+- **Danach:** Eine neue Fassung im Entwurf mit allen Werten der bisherigen. Die bisherige bleibt sichtbar und gilt, bis der Nachtrag beschlossen ist.
+
+### Entwurf löschen
+
+- **So geht es:** **Entwurf löschen**, Rückfrage **Entwurf löschen** mit Grund bestätigen.
+- **Wer darf:** Recht *beschließen und genehmigen*; nur Entwürfe.
+- **Danach:** Der Entwurf mit allen Planwerten und Vorhaben ist weg; eine vorher beschlossene Fassung gilt weiter.
+
+### PDF und Ablage in Paperless
+
+- **So geht es:** **PDF** öffnet den Plan; im PDF-Dialog **In Paperless ablegen**.
+- **Wer darf:** PDF alle mit *ansehen*; ablegen mit *planen*.
+- **Danach:** Das PDF liegt in Paperless; ein späteres Ablegen erzeugt eine neue Fassung.
+
+### Projekt anlegen und ändern
+
+- **So geht es:** App **Projekte** → **Neues Projekt** bzw. im Projekt **Stammdaten, Kosten, Antrag stellen**; Daten und **Position**en erfassen, **Sichern**. Aus einem Vorstandsthema geht es auch mit **Projekt anlegen**.
+- **Wer darf:** Recht Projekte *planen*; nach dem Antrag nur noch mit *Projekte genehmigen*.
+- **Danach:** Das Projekt steht im Status **Idee** in der Übersicht und wirkt als Simulation im Haushaltsplan (Reiter **Projekte**).
+
+### Projekt beantragen
+
+- **So geht es:** Im Dialog unten **Beantragen** und bestätigen.
+- **Wer darf:** Recht Projekte *planen*; nur mit mindestens einer Kostenposition.
+- **Danach:** Status **beantragt**, Eintrag im Verlauf der Genehmigung. Der Antrag erscheint bei allen mit *Projekte genehmigen* im Arbeitsvorrat; in der Kapazität zählen seine Stunden als **vorgemerkt**.
+
+### Projekt genehmigen, ablehnen, zurückstellen
+
+- **So geht es:** Im Dialog **Genehmigen**, **Ablehnen** oder **Zurückstellen** (die beiden letzten mit Grund). Aus einer Sitzung geht es über **Projekt entscheiden**.
+- **Wer darf:** Recht *Projekte genehmigen* (Vorstand).
+- **Danach:** Genehmigt: Das Projekt zählt in Haushaltsplan und Kapazität voll. Abgelehnt: kann gelöscht oder neu als Idee bearbeitet werden. Zurückgestellt: kann später erneut beantragt oder zurück in den Entwurf gesetzt werden. Jede Entscheidung steht mit Grund im Verlauf.
+
+### Umsetzung beginnt, Abschließen, Löschen
+
+- **So geht es:** Im Dialog **Umsetzung beginnt** bzw. **Abschließen**; **Löschen** (Rückfrage **Projekt löschen**) bei Ideen und abgelehnten Projekten.
+- **Wer darf:** Recht Projekte *planen*.
+- **Danach:** In Umsetzung können Stunden gemeldet und Zahlungen verknüpft werden; abgeschlossen ist das Projekt nur noch lesbar. Gelöscht wird es samt Positionen, außer es steht in einem beschlossenen Haushaltsplan.
+
+### Im Vorstand besprechen
+
+- **So geht es:** Reiter **Übersicht**, Bereich **Im Vorstand** → **Im Vorstand besprechen**.
+- **Wer darf:** Recht Projekte *planen*.
+- **Danach:** Ein Thema mit dem Projekt steht im Themenparkplatz der [Vorstandssitzungen](kapitel:tco-vorstandssitzungen) und kann in die nächste Sitzung.
+
+### Vorgänge, Arbeitseinsatz und Material pflegen
+
+- **So geht es:** Reiter **Termine**: Vorgang anlegen, **Nach oben**/**Nach unten**, **Vorgang entfernen**, Bleistift (Dialog **Vorgang …**). Reiter **Ressourcen**: Personen bzw. **Helfer ohne Namen** hinzufügen, **Zeile entfernen**, Material hinzufügen, **Material entfernen**, **Als Kostenposition übernehmen**.
+- **Wer darf:** Recht Projekte *planen*.
+- **Danach:** Jeder Vorgang mit Verantwortlichem ist eine Aufgabe in dessen [Meine Aufgaben](kapitel:tco-meine-aufgaben). Geplante Stunden zählen in der Kapazität; Material als Kostenposition fließt in Kosten und Haushalt.
+
+### Gemeldete Stunden bestätigen oder zurückweisen
+
+- **So geht es:** Reiter **Zeiten**, **Rückmeldungen**: Haken (bestätigen), **Zurückweisen** (Rückfrage **Stunden zurückweisen** mit Grund), **Entscheidung zurücknehmen**, **Meldung löschen**. **Für jemanden erfassen** (Dialog **Stunden für jemanden erfassen**) trägt Stunden für Mitglieder ohne Zugang ein.
+- **Wer darf:** Recht Projekte *planen*.
+- **Danach:** Bestätigte Stunden zählen als Eigenleistung im Projekt, als geleistet in der Kapazität und, je nach Einstellung, als Arbeitsstunden des Mitglieds. Das Mitglied sieht den Stand in [Meine Zeiten](kapitel:tco-meine-zeiten); bei Zurückweisung mit Grund.
+
+### Projektantrag, Projektbericht, Paperless
+
+- **So geht es:** **Projektantrag (PDF)** bzw. **Projektbericht (PDF)**; im PDF-Dialog **In Paperless ablegen**.
+- **Wer darf:** ansehen alle mit Projekte *ansehen*; ablegen mit *planen*.
+- **Danach:** Liegt der Antrag in Paperless, steht die DOKID im Kopf.
+
+### Förderung anlegen, Förderschreiben erstellen
+
+- **So geht es:** Reiter **Förderung**: **Förderung** (Dialog **Neue Förderung**), **Bearbeiten**, **Löschen** (Rückfrage **Förderung löschen**); Freitexte mit **Texte sichern**. **Förderschreiben (Word)** öffnet **Förderschreiben als Word-Datei**: Förderung und Vorlage wählen, **Word-Datei erstellen**.
+- **Wer darf:** Recht Projekte *planen*.
+- **Danach:** Mit Frist entsteht die Aufgabe „Verwendungsnachweis einreichen“. Mit **als Zuschuss in die Finanzierung übernehmen** steht der Betrag als Zuschuss in den Kosten. Die Word-Datei wird heruntergeladen; fehlende Texte sind gelb markiert.
+
+### Zur Folie
+
+- **So geht es:** Das Symbol **Zur Folie** an Kennzahlen oder Diagrammen; im Dialog **Zur Folie – …** Sitzung und Tagesordnungspunkt wählen, **Folie anlegen** bzw. **Zur Sitzung**.
+- **Wer darf:** Recht *Folien* der Vorstandssitzungen.
+- **Danach:** Eine Folie mit dem Inhalt hängt am gewählten Punkt und landet in der PowerPoint der Sitzung.
+
 ## Gut zu wissen
 
 - Hat der Vorstand zu einem beantragten Projekt beschlossen (in der Sitzung oder im Umlauf), zeigt das Projekt oben einen gelben Hinweis. Mit **Projekt entscheiden** genehmigst du es, lehnst es ab oder stellst es zurück. Der Beschluss steht dann als Grund im Verlauf der Genehmigung. Das Portal ändert den Status nie von selbst.

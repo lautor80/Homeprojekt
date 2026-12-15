@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 60
 apps: /tco/schaden
 fuer: Mitglieder
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Ein Netz ist gerissen, eine Lampe kaputt oder eine Linie lose? Hier meldest du es direkt vom Handy, mit Foto.
 
@@ -54,6 +54,25 @@ Mitglied: Erledigt per E-Mail
 ```
 
 Die zuständige Person bekommt sofort eine E-Mail, bei einem Sicherheitsrisiko auch der Vorstand. Unter **Meine Meldungen** siehst du den Stand. Gibt der Zuständige deine Meldung an den Vorstand weiter, steht auch das dort.
+
+## Funktionen im Einzelnen
+
+Die App braucht das Recht **Schaden melden** (Administration → Rollen); per QR-Code an der Anlage ist der Ort vorbelegt.
+
+### Foto aufnehmen / wählen und Foto entfernen
+- **So geht es:** **Foto aufnehmen / wählen** (höchstens 3); das X am Bild nimmt es heraus.
+- **Wer darf:** Recht *Schaden melden*.
+- **Danach:** Das Foto wird verkleinert und mit der Meldung gesendet.
+
+### Schaden melden
+- **So geht es:** Felder ausfüllen, **Schaden melden**; bei **Schon bekannt?** **Trotzdem melden** oder **Abbrechen**.
+- **Wer darf:** Recht *Schaden melden*.
+- **Danach:** Die Meldung bekommt eine Nummer und steht unter **Meine Meldungen**. Die zuständige Person bekommt sofort eine E-Mail, bei Sicherheitsrisiko auch der Vorstand; offene Meldungen stehen im Arbeitsvorrat der [Instandhaltung](kapitel:tco-instandhaltung).
+
+### Foto groß ansehen
+- **So geht es:** Unter **Meine Meldungen** auf ein Foto tippen.
+- **Wer darf:** Recht *Schaden melden*, nur eigene Meldungen.
+- **Danach:** Das Foto öffnet sich groß. Es ändert sich nichts.
 
 ## Gut zu wissen
 

@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 90
 apps: /tco/mein-trainingsplan
 fuer: Mitglieder, Eltern, Trainer
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier siehst du den freigegebenen Trainingsplan des Jugendtrainings: wann welche Gruppe trainiert, Sondertermine und trainingsfreie Tage.
 
@@ -42,6 +42,20 @@ Fährst du mit der Maus über einen Tag, zeigt ein Hinweis den Grund: Name der F
 2. Wähle oben bei Bedarf ein anderes **Jahr**.
 3. Lies im Kalender ab, an welchen Tagen Training ist, und unter dem Kalender die Sondertermine.
 4. Mit **PDF herunterladen** bekommst du den Plan zum Ausdrucken oder für den Kühlschrank; **Ansehen und drucken** öffnet ihn direkt.
+
+## Funktionen im Einzelnen
+
+Mitglieder sehen den Plan nur an. **Wer darf** nennt die übliche Rolle; maßgeblich ist das Recht *Freigegebene Trainingspläne des Jugendtrainings ansehen …* unter **Administration → Rollen**. Erstellen, Sichern und Freigeben beschreibt [Jugendtraining und Trainingsplan](kapitel:tco-jugendtraining).
+
+### Jahr wählen
+- **So geht es:** **Jahr** oben.
+- **Wer darf:** alle mit dem Leserecht.
+- **Danach:** zeigt den freigegebenen Plan dieses Jahres; Entwürfe bleiben unsichtbar.
+
+### PDF herunterladen / Ansehen und drucken
+- **So geht es:** **PDF herunterladen** bzw. **Ansehen und drucken**.
+- **Wer darf:** wie oben; erst, wenn für das Jahr Ferien geladen sind.
+- **Danach:** der Plan als A4 quer zum Speichern oder Drucken.
 
 ## Gut zu wissen
 

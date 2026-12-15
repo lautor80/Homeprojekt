@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 80
 apps: /tco/rundschreiben
 fuer: Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Mit Rundschreiben schickst du E-Mails an alle Mitglieder, an einzelne Gruppen oder an Benutzerrollen wie die Hallennutzer – direkt aus dem Portal, sofort oder zu einem Termin, und mit Protokoll, wer sie bekommen hat.
 
@@ -73,6 +73,95 @@ Kopf: Betreff, Nummer, wer gesendet hat. Knöpfe:
 | **Kopieren** | als Vorlage für ein neues Rundschreiben |
 
 Das **Versandprotokoll** zeigt je Empfänger **E-Mail-Adresse**, **Status** (offen, wird gesendet, gesendet, Fehler, ohne E-Mail-Adresse), **Grund**, **Gesendet** und **Versuche**; filtern nach Alle, Gesendet, Fehler, Ohne E-Mail-Adresse, Offen. Darunter die **Nachricht** mit Anhängen.
+
+## Funktionen im Einzelnen
+
+Drei Rechte steuern die App (Administration → Rollen): **Rundschreiben ansehen** (Entwürfe, Gesendete und Versandprotokoll), **Rundschreiben verfassen** (Entwürfe anlegen, ändern, kopieren, löschen, Anhänge, Empfänger prüfen, Testmail) und **Rundschreiben senden** (Versand auslösen, terminieren, anhalten, fortsetzen, erneut senden, in Paperless ablegen). Üblich: der Vorstand hat alle drei; wer nur schreiben soll, bekommt kein Senderecht, dann schickt ein Vorstandsmitglied ab.
+
+### Neues Rundschreiben
+- **So geht es:** Oben rechts **Neues Rundschreiben**.
+- **Wer darf:** Recht *Rundschreiben verfassen*.
+- **Danach:** Ein leerer Entwurf steht links in der Liste. Bis zum Senden geht nichts hinaus.
+
+### Sichern
+- **So geht es:** Empfänger, Betreff, **Antwort an** und Text bearbeiten, dann **Sichern**.
+- **Wer darf:** Recht *Rundschreiben verfassen*.
+- **Danach:** Der Entwurf ist gespeichert. Ein gesendetes Rundschreiben lässt sich nicht mehr ändern, nur kopieren.
+
+### Platzhalter einfügen und Bild einfügen
+- **So geht es:** Unter dem Editor bei **Platzhalter einfügen:** einen Platzhalter anklicken (z. B. `{Anrede}`, `{Vorname}`) bzw. **Bild einfügen** und ein Bild wählen.
+- **Wer darf:** Recht *Rundschreiben verfassen*.
+- **Danach:** Platzhalter werden beim Senden je Empfänger ersetzt. Bilder werden verkleinert, hochgeladen und im Text angezeigt.
+
+### Eigenes HTML hochladen und entfernen
+- **So geht es:** **Eigenes HTML hochladen** und die fertige E-Mail (HTML-Datei) wählen; **Eigenes HTML entfernen** führt zurück zum Editor.
+- **Wer darf:** Recht *Rundschreiben verfassen*.
+- **Danach:** Das HTML wird als ganze E-Mail verwendet, Platzhalter darin werden ersetzt. Ein HTML ohne sichtbaren Inhalt lehnt das Portal ab.
+
+### Datei anhängen und Anhang entfernen
+- **So geht es:** **Datei anhängen** (PDF, JPG, PNG); das X am Anhang entfernt ihn.
+- **Wer darf:** Recht *Rundschreiben verfassen*.
+- **Danach:** Der Anhang geht mit jeder E-Mail hinaus. Höchstens 10 Anhänge mit zusammen 5 MB; größere Dateien besser als Link in den Text.
+
+### Empfänger prüfen und Vorschau
+- **So geht es:** **Empfänger prüfen**; in der Liste bei einer Person **Vorschau**.
+- **Wer darf:** Recht *Rundschreiben verfassen* oder *Rundschreiben senden*.
+- **Danach:** Du siehst, wie viele Personen und E-Mails es werden, wer keine gültige Adresse hat und wie die E-Mail für diese Person aussieht. Es wird nichts gesendet.
+
+### Testmail an mich
+- **So geht es:** Betreff und Text sichern, dann **Testmail an mich**.
+- **Wer darf:** Recht *Rundschreiben verfassen*.
+- **Danach:** Nur du bekommst die E-Mail mit allen Anhängen, an die Adresse aus deinem Profil. Fehlt sie oder ist der Mailversand nicht eingerichtet, meldet das Portal den Grund.
+
+### Senden
+- **So geht es:** Nach **Empfänger prüfen** auf **Senden** und die Rückfrage „An n Adressen senden“ bestätigen.
+- **Wer darf:** Recht *Rundschreiben senden*.
+- **Danach:** Der Versand läuft im Hintergrund an alle Empfänger mit Adresse, der Status wird „Versand läuft“, danach „Gesendet“. Hat sich die Empfängerliste seit dem Prüfen geändert, bricht das Portal ab und bittet, noch einmal zu prüfen. Rückgängig machen lässt sich der Versand nicht.
+
+### Sendetermin anlegen und entfernen
+- **So geht es:** Unter **Oder später senden – Sendedatum** Datum und Uhrzeit wählen und den Termin anlegen; das X am Termin entfernt ihn.
+- **Wer darf:** Recht *Rundschreiben senden*.
+- **Danach:** Zum Termin sendet das Portal den Entwurf mit der Empfängerliste dieses Augenblicks; Absender ist, wer den Termin angelegt hat. Bei mehreren Terminen geht zu jedem früheren Termin eine Kopie hinaus, der letzte sendet den Entwurf selbst. Klappt es nicht (z. B. keine Empfänger), steht der Grund als Hinweis am Entwurf. Höchstens ein Jahr im Voraus.
+
+### Kopieren
+- **So geht es:** **Kopieren** im Entwurf oder beim gesendeten Rundschreiben.
+- **Wer darf:** Recht *Rundschreiben verfassen*.
+- **Danach:** Ein neuer Entwurf mit Betreff, Text, Antwortadresse, Empfängerauswahl und Anhängen entsteht. Das Original bleibt unverändert.
+
+### Entwurf löschen
+- **So geht es:** **Entwurf löschen** und bestätigen.
+- **Wer darf:** Recht *Rundschreiben verfassen*.
+- **Danach:** Der Entwurf ist mit Anhängen und Sendeterminen weg. Gesendete Rundschreiben lassen sich nicht löschen.
+
+### Anhalten und Versand fortsetzen
+- **So geht es:** Während der Versand läuft **Anhalten**; später **Versand fortsetzen**.
+- **Wer darf:** Recht *Rundschreiben senden*.
+- **Danach:** Die gerade bearbeitete E-Mail geht noch hinaus, dann stoppt der Versand („Versand angehalten von …“). Fortsetzen schickt an die noch offenen Empfänger weiter.
+
+### Fehlgeschlagene erneut senden
+- **So geht es:** Beim gesendeten oder angehaltenen Rundschreiben **Fehlgeschlagene erneut senden**.
+- **Wer darf:** Recht *Rundschreiben senden*.
+- **Danach:** Alle Empfänger mit Fehler werden erneut beschickt. Wurde eine Adresse im Mitgliederstamm inzwischen berichtigt oder nachgetragen, gilt die neue, auch für Personen, die vorher keine hatten. Niemand bekommt die E-Mail doppelt.
+
+### Ausdruck
+- **So geht es:** **Ausdruck**.
+- **Wer darf:** Recht *Rundschreiben ansehen*.
+- **Danach:** Das Portal erzeugt ein PDF des Rundschreibens mit den Versandzahlen. Es ändert sich nichts.
+
+### Nicht erreicht (CSV)
+- **So geht es:** **Nicht erreicht (CSV)**.
+- **Wer darf:** Recht *Rundschreiben ansehen*.
+- **Danach:** Du bekommst eine Tabelle der Personen ohne E-Mail mit Anschrift, für Brief oder Aushang.
+
+### In Paperless ablegen
+- **So geht es:** Beim gesendeten Rundschreiben **In Paperless ablegen**.
+- **Wer darf:** Recht *Rundschreiben senden*.
+- **Danach:** Das PDF wird in Paperless archiviert und am Rundschreiben vermerkt. Entwürfe werden nicht abgelegt; ist Paperless nicht eingerichtet, meldet das Portal das.
+
+### Versandprotokoll filtern
+- **So geht es:** Im gesendeten Rundschreiben über dem **Versandprotokoll** Alle, Gesendet, Fehler, Ohne E-Mail-Adresse oder Offen wählen.
+- **Wer darf:** Recht *Rundschreiben ansehen*.
+- **Danach:** Die Liste zeigt nur diese Empfänger mit Grund, Zeitpunkt und Versuchen.
 
 ## Gut zu wissen
 

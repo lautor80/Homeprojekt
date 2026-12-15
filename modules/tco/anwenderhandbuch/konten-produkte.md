@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 90
 apps: /tco/konten, /tco/produkte
 fuer: Kassenwart, Hallenwart, Clubhaus
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Die Stammdaten der Finanzen: Der **Kontenstamm** enthält alle Konten der Buchhaltung, legt fest, welche Konten in welchem Jahr verwendet werden, und hält die Anfangsbestände der Geldkonten. **Produkte und Preise** enthält alle Preise des Vereins an einer Stelle – Hallenstunden, Getränke, Speisen und Sonstiges, jeweils ab einem Stichtag.
 
@@ -80,8 +80,73 @@ Die Preise der Halle hängen von Wochentag und Uhrzeit ab.
 1. Wähle oben die **Preisgruppe** (z. B. Einzelbuchung oder Abo) und den **Zeitraum**. Einen neuen Zeitraum legst du mit **Neuer Zeitraum ab** und **Anlegen** an; er übernimmt den bisherigen Plan als Vorlage.
 2. **Preise der Gruppe** zeigt die Stundenpreise. **Preis** legt einen neuen an; unter **Ausgewählter Preis** änderst du **Bezeichnung** und **Preis je Stunde (EUR)**.
 3. Im **Wochenplan** stehen die Preise als farbige Blöcke je Tag. Klicke in einen Tag, um einen Block anzulegen, oder auf einen Block, um ihn zu ändern: **Preis**, **Von**, **Bis**. Mit **Übernehmen auf** **Mo–Fr**, **Sa/So** oder **alle Tage** kopierst du ihn; vorhandene Zuordnungen in dieser Zeit werden ersetzt. **Löschen** entfernt den Block, **Fertig** schließt.
+4. Klicke oben **Prüfen**. Erst wenn die Prüfung keine Fehler meldet, ist **Speichern** frei. Änderst du danach noch etwas, prüfe erneut.
 
 Der Knopf **Hallenpreise** in der [Hallenabrechnung](kapitel:tco-hallenabrechnung) führt direkt hierher.
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Kontenstamm und Hallenpreise kann immer nur eine Person gleichzeitig bearbeiten; wer zweiter ist, sieht die Seite nur zum Lesen.
+
+### Konto anlegen
+- **So geht es:** Kontenstamm → **Neues Konto** → Nummer (höchstens vier Ziffern), Bezeichnung, Kz., Profit-Center → **Speichern**.
+- **Wer darf:** Kassenwart mit dem Recht *Konten anlegen und ändern …*.
+- **Danach:** Das Konto steht im Kontenstamm. In den FI-Belegen erscheint es erst in den Jahren, in denen **verwenden** angehakt ist.
+
+### Konto ändern (Bezeichnung, Kennzahl, Profit-Center, Stichprobe)
+- **So geht es:** Kontenstamm → Wert in der Zeile ändern → **Speichern**. **Aktualisieren** verwirft ungespeicherte Änderungen.
+- **Wer darf:** wie oben.
+- **Danach:** Kennzahl und Profit-Center wirken sofort auf Jahresabschluss, Finanzübersicht und Auswertungen, auch für vergangene Jahre. Ohne Haken **Zufallsstichprobe** kommen Belege des Kontos nicht mehr in die Stichprobe der Kassenprüfung.
+
+### Konto für ein Jahr verwenden
+- **So geht es:** Kontenstamm → mit **Ein Jahr zurück**/**Ein Jahr vor** das Jahr in die Spalten holen → Haken **verwenden** setzen oder den **Vorschlag** (Glühbirne) übernehmen → **Speichern**.
+- **Wer darf:** wie oben.
+- **Danach:** Das Konto erscheint in diesem Jahr in den Kontenlisten der FI-Belege. Ohne Haken bleibt es für alte Buchungen erhalten, ist aber nicht mehr auswählbar.
+
+### Anfangs- und Endbestand eines Geldkontos pflegen
+- **So geht es:** Reiter **Anfangsbestände Geldkonten** → **Geschäftsjahr** → Werte eintragen → **Speichern** in der Zeile.
+- **Wer darf:** wie oben.
+- **Danach:** Die FI-Belege und die Kassenprüfung rechnen mit diesem Anfangsbestand; die **Differenz Endbestand** zeigt Abweichungen zu den Buchungen. Die Änderung steht im Protokoll.
+
+### Produkt anlegen
+- **So geht es:** Produkte und Preise → **Alle Produkte** → **+ Produkt anlegen …** → Bereich → Bezeichnung, Preis, Gästepreis, Erlöskonto, Gültig ab → **Speichern**.
+- **Wer darf:** mit dem Recht *Produkte pflegen …*.
+- **Danach:** Das Produkt ist ab dem Stichtag in Theke, Verzehrbuch bzw. Hallenabrechnung wählbar. Hallenprodukte bekommen ihre Uhrzeiten im Wochenplan.
+
+### Zeitraum ändern
+- **So geht es:** in der Zeile Symbol **Zeitraum ändern** → Werte ändern → **Speichern**.
+- **Wer darf:** wie Produkt anlegen.
+- **Danach:** Ändert nur diesen Zeitraum, ohne neue Gültigkeit. Das Erlöskonto gilt für alle Zeiträume des Produkts. Schon gestellte Rechnungen bleiben unverändert.
+
+### Neuer Preis ab Stichtag
+- **So geht es:** Symbol **Neuer Preis ab Stichtag** → neuer Preis und Stichtag → **Speichern**.
+- **Wer darf:** wie Produkt anlegen.
+- **Danach:** Der bisherige Preis endet am Vortag, der neue gilt ab dem Stichtag. Bisherige Verkäufe behalten ihren alten Preis.
+
+### Produkt beenden
+- **So geht es:** Symbol **Produkt beenden** → **Nicht mehr gültig ab** → **Beenden**.
+- **Wer darf:** wie Produkt anlegen.
+- **Danach:** Das Produkt gilt bis zum Vortag und ist danach nicht mehr wählbar; spätere Zeiträume entfallen.
+
+### Erlöskonto je Bereich
+- **So geht es:** **Erlöskonto je Bereich** → je Bereich **unverändert**, **Standard** oder ein Konto → bei Bedarf **nur Produkte ohne eigenes Erlöskonto** → **Übernehmen**.
+- **Wer darf:** wie Produkt anlegen.
+- **Danach:** Künftige Verkäufe dieser Produkte werden auf das neue Konto gebucht.
+
+### Hallenpreise pflegen (Wochenplan)
+- **So geht es:** Sicht **Hallenpreise (Wochenplan)** → Preisgruppe und Zeitraum → Blöcke anlegen, ändern, mit **Mo–Fr**/**Sa/So**/**alle Tage** übernehmen oder **Löschen** → **Fertig** → oben **Prüfen** → **Speichern**. Statt des Wochenplans kannst du mit **Tabellen** die Zeitfenster als Liste bearbeiten.
+- **Wer darf:** Hallenwart oder Kassenwart mit dem Recht *Hallenpreise pflegen*.
+- **Danach:** **Speichern** ist erst nach einer fehlerfreien **Prüfung** frei; nach jeder Änderung musst du erneut prüfen. Die Hallenabrechnung rechnet neue Buchungen mit den neuen Preisen, bestehende Rechnungen bleiben.
+
+### Neuer Preiszeitraum
+- **So geht es:** Wochenplan → **Neuer Zeitraum ab** Datum → **Anlegen** (in der Tabellenansicht **Neuer Zeitraum** beim Produkt) → anpassen → **Prüfen** → **Speichern**.
+- **Wer darf:** wie Hallenpreise pflegen.
+- **Danach:** Der neue Zeitraum übernimmt den bisherigen Plan als Vorlage; der alte endet automatisch am Vortag.
+
+### Preis in der Preisgruppe anlegen
+- **So geht es:** Wochenplan → **Preise der Gruppe** → **Preis** → **Bezeichnung**, **Preis je Stunde (EUR)** → **Prüfen** → **Speichern**.
+- **Wer darf:** wie Hallenpreise pflegen.
+- **Danach:** Der Preis kann als Block in den Wochenplan gesetzt werden.
 
 ## Gut zu wissen
 

@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 80
 apps: /tco/kalender
 fuer: Mitglieder, Sportwart, Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier stehen alle Termine des Vereins: Medenspiele, Arbeitseinsätze, Feste und Sitzungen. Du sagst zu oder ab, meldest Begleitpersonen an und trägst dich als Helfer ein.
 
@@ -86,6 +86,94 @@ Mitglied: Zusagen oder absagen
 Organisator: Teilnehmer ansehen
 Organisator: Gebühr stellen
 ```
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der App unter **Administration → Rollen**: *anzeigen und sich an- und abmelden* (alle Mitglieder) und *Veranstaltungen pflegen* (Organisatoren, Sportwart).
+
+### Zusagen, vielleicht, absagen
+
+- **So geht es:** In der Liste das Haken- bzw. Kreuz-Symbol, oder Veranstaltung öffnen, unter **Meine Rückmeldung** **Zusage**, **Vielleicht** oder **Absage** (bzw. **Nicht dabei**), optional Kommentar und **Weitere Personen, die ich mitbringe**, **Speichern**. Bei Familien unter **Wer ist dabei?** die Personen anhaken.
+- **Wer darf:** jedes Mitglied für sich und seine Familie, bis zum Anmeldeschluss und nur bei Veranstaltungen seiner Gruppen.
+- **Danach:** Die Rückmeldung zählt sofort in der Teilnehmerzahl. Ist die Veranstaltung voll, kommst du auf die Warteliste und rückst bei einer Absage automatisch nach (mit Nachricht). Gibt es eine Teilnahmegebühr, kannst du nach der Zusage online bezahlen; sonst stellt der Kassenwart sie später als Forderung.
+
+### Als Helfer eintragen oder austragen
+
+- **So geht es:** In der Veranstaltung unter **Helferplan** **Ich helfe** bzw. **Austragen**.
+- **Wer darf:** jedes Mitglied, solange Plätze frei sind.
+- **Danach:** Du stehst im Helferplan; der Organisator sieht dich. Arbeitsstunden meldest du danach in [Meine Arbeitsstunden](kapitel:tco-meine-arbeitsstunden).
+
+### Meldelisten ansehen
+
+- **So geht es:** Bei Medenspielen aus nuLiga **Meldelisten**.
+- **Wer darf:** alle.
+- **Danach:** PDF mit den Meldelisten beider Mannschaften.
+
+### Veranstaltung anlegen, bearbeiten, kopieren
+
+- **So geht es:** **Neue Veranstaltung** bzw. im Dialog **Bearbeiten** oder **Kopieren** (auch das Kopier-Symbol in der Liste: **Als neue Veranstaltung kopieren**); Felder siehe oben; speichern.
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** Die Veranstaltung erscheint bei allen Mitgliedern der gewählten Gruppen; mit **Auf der Vereinshomepage zeigen** auch auf der Homepage. Benachrichtigt wird erst mit **Einladen**.
+
+### Veranstaltung absagen
+
+- **So geht es:** **Bearbeiten**, **Veranstaltung abgesagt** anhaken, speichern.
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** Die Veranstaltung bleibt sichtbar mit dem Hinweis „Diese Veranstaltung ist abgesagt.“. Alle mit Zusage oder „vielleicht“ und ihre Familien bekommen eine Push-Nachricht.
+
+### Veranstaltung löschen
+
+- **So geht es:** Im Dialog **Löschen**, Rückfrage **Veranstaltung löschen** bestätigen; mehrere in der **Tabelle** über **Ausgewählte Veranstaltungen löschen** (Dialog **Veranstaltungen löschen**).
+- **Wer darf:** *Veranstaltungen pflegen*; nur ohne Zusagen, „vielleicht“ oder Warteliste.
+- **Danach:** Die Veranstaltung ist weg. Mit Anmeldungen geht das nicht: dann absagen.
+
+### Einladen
+
+- **So geht es:** In der Veranstaltung **Einladen**: Link **Kopieren** oder **Teilen**, oder **Per E-Mail einladen** (an alle oder nur die ohne Rückmeldung) mit **Betreff** und **Text**.
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** Die Mitglieder der Gruppen bekommen die E-Mail und zusätzlich eine Push-Nachricht. Die Meldung nennt, wie viele gesendet wurden und wie viele ohne E-Mail-Adresse sind; **Bereits eingeladen** listet frühere Einladungen.
+
+### Rückmeldung für ein Mitglied setzen
+
+- **So geht es:** In der Teilnehmerliste der Veranstaltung **Zusage eintragen** bzw. **Absage eintragen**, oder ein Mitglied suchen und hinzufügen.
+- **Wer darf:** *Veranstaltungen pflegen*, z. B. Mannschaftsführer.
+- **Danach:** Wie eine eigene Rückmeldung des Mitglieds; das Mitglied sieht sie.
+
+### Teilnehmerliste herunterladen
+
+- **So geht es:** **Teilnehmerliste**.
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** CSV-Datei für Excel mit allen Rückmeldungen und Begleitpersonen.
+
+### Helferplan pflegen
+
+- **So geht es:** Unter **Helferplan** **Aufgabe** hinzufügen (Titel, Zeit, Anzahl), Papierkorb **Aufgabe entfernen (samt Einträgen)**, **Helferplan sichern**.
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** Mitglieder sehen die gesuchten Helfer und tragen sich ein. Eine entfernte Aufgabe löscht auch die Einträge dazu.
+
+### Teilnahmegebühren stellen und zurücknehmen
+
+- **So geht es:** In der Veranstaltung **n Gebühren stellen** (läuft die Anmeldung noch: **Die Anmeldung läuft noch – trotzdem jetzt stellen**); eine einzelne mit **Zurücknehmen**.
+- **Wer darf:** Kassenwart (Recht, Forderungen in der Sollstellung zu bearbeiten); nur mit Erlöskonto.
+- **Danach:** Je Teilnehmer mit Zusage entsteht eine Forderung „Teilnahme …“ in der [Sollstellung](kapitel:tco-beitraege-sollstellung) und wird dort mit dem nächsten Lauf abgerechnet. Zurückgenommen: Die Forderung entfällt, solange sie nicht abgerechnet ist.
+
+### Mehrere Veranstaltungen anlegen
+
+- **So geht es:** **Mehrere anlegen**: Text einfügen (z. B. Spielplan), **Als Tabelle aufbereiten**, Zeilen prüfen und für eine Auswahl Felder setzen (**Auf Auswahl anwenden**), **Weiter zur Freigabe**, **Freigeben und anlegen**.
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** Alle gewählten Zeilen sind als Veranstaltungen angelegt; das **Protokoll Massenanlage** zeigt, was angelegt oder übersprungen wurde.
+
+### nuLiga-Vereine festlegen
+
+- **So geht es:** Ketten-Symbol (Dialog **nuLiga-Vereine**), Vereine wählen, speichern.
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** Die Spieltermine dieser Vereine werden automatisch als Medenspiele übernommen; nicht mehr im Spielplan stehende Spiele werden als abgesagt markiert.
+
+### Gruppen per Regelwerk zuordnen und Tabelle massenhaft ändern
+
+- **So geht es:** Reiter **Tabelle**: Zeilen wählen, Werte setzen, **Auf Auswahl anwenden**. **Regelwerk** (Dialog **Regelwerk: Gruppe aus Text ableiten**): Regeln pflegen, **Regeln sichern**; das Symbol **Gruppe nach dem Regelwerk zuordnen** wendet sie an (Ergebnis im Dialog **Regelwerk angewendet**).
+- **Wer darf:** *Veranstaltungen pflegen*.
+- **Danach:** Die Veranstaltungen gelten danach für die zugeordneten Gruppen; nur deren Mitglieder sehen sie und melden sich an.
 
 ## Gut zu wissen
 

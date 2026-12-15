@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 50
 apps: /tco/mitgliedsantraege, /tco/zugaenge
 fuer: Kassenwart, Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Neue Mitglieder stellen ihren Antrag online. In den **Mitgliedsanträgen** prüfst du die Anträge und übernimmst sie mit einem Klick in den Mitgliederstamm – mit Verträgen, SEPA-Mandat und Portalzugang. Mit einem **Vertragsangebot** bereitest du einen Antrag selbst vor, etwa nach dem Schnuppertraining. Unter **Zugänge** gibst du Registrierungen fürs Portal frei, ordnest Benutzer zu und gleichst die Kunden des Buchungssystems ab.
 
@@ -87,6 +87,64 @@ Unter **Vertragsangebote** stehen alle Angebote mit Stand. **Ansehen** zeigt Inh
 ### EP3-Abgleich
 
 Je Kunde des Buchungssystems: **EP3-Kunde**, **Status**, **Buchungen 12 Mon.**, **Kennwort** (importiert oder nicht) und **Portal** (gefundene Benutzer oder Mitglieder als Knöpfe zum Zuordnen; **Benutzer anlegen**). Oben: **Alle mit Buchung anlegen**, **Nur mit Buchung (12 Monate)** / **Auch ohne Buchung**, **Nur ohne Zuordnung** / **Alle**, Suche. So gehören die bisherigen Buchungen eines Kunden zum neuen Portalzugang.
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der Apps unter **Administration → Rollen** (*Mitgliedsanträge*, *Zugänge* für Registrierungen von Mitgliedern, *Platzverwaltung* für Hallennutzer und EP3).
+
+### Antrag übernehmen
+
+- **So geht es:** wie oben unter „Antrag übernehmen“ (**Übernehmen…** → Dialog **Antrag … übernehmen** → **Übernehmen**).
+- **Wer darf:** Kassenwart bzw. Mitgliederverwaltung (Recht *Mitgliedsanträge bearbeiten*).
+- **Danach:** Mitglied(er), Verträge, SEPA-Mandat und Portalzugang sind angelegt; der Antrag gilt als erledigt. Mit E-Mail bekommt die Person Aufnahmebestätigung und Kennwort-Link, sonst zeigt das Portal die Startkennwörter einmalig. Mit Haken öffnet sich der Dialog **Mitgliederinformation drucken**: **Öffnen** je Person zeigt das PDF, **Fertig** schließt. Die Beiträge erscheinen ab dem nächsten Beitragslauf.
+
+### Antrag ablehnen
+
+- **So geht es:** **Ablehnen**, in der Rückfrage **Antrag ablehnen** die Begründung eingeben, **Ablehnen**.
+- **Wer darf:** wie Übernehmen.
+- **Danach:** Der Antragsteller bekommt die Begründung per E-Mail. Es wird nichts angelegt; der Antrag bleibt mit Begründung unter **Auch erledigte** sichtbar.
+
+### Vertragsangebot erstellen, korrigieren, neu senden, zurückziehen
+
+- **So geht es:** **Vertragsangebot erstellen** (Schritte oben). In der Liste **Vertragsangebote**: **Ansehen** (Inhalt, Link, Versandprotokoll; dort **Korrigieren…** und **Link kopieren**), **Neu senden**, **Zurückziehen**. Beim Erfassen: **Aktuelle Verträge vorschlagen**, **Weitere Person**, **Andere Bankverbindung** bzw. **Bankverbindung aus dem Stamm** zurück.
+- **Wer darf:** Recht *Mitgliedsanträge bearbeiten*; nur wenn der Online-Antrag eingeschaltet ist.
+- **Danach:** Die Person bekommt einen persönlichen Link (30 Tage, einmal verwendbar). Korrigieren schickt den berichtigten Stand mit neuem Link. **Neu senden** macht den alten Link ungültig. **Zurückziehen** macht den Link ungültig, ohne Ersatz. Bestätigt die Person, liegt das Angebot als normaler Antrag in der Liste und wird übernommen wie jeder Antrag.
+
+### Antragsformular öffnen
+
+- **So geht es:** **Antragsformular öffnen**.
+- **Wer darf:** alle mit *Mitgliedsanträge anzeigen*.
+- **Danach:** Das öffentliche Formular (/beitritt) öffnet sich in einem neuen Tab, z. B. um den Link für Website oder Aushang zu kopieren. Ein dort abgeschickter Antrag landet hier.
+
+### Registrierung eines Mitglieds prüfen und freigeben
+
+- **So geht es:** **Zugänge → Registrierungen**, Umschalter **Mitglieder**, **Prüfen**. Im Dialog **Registrierung prüfen – …** das passende Mitglied wählen (Vorschlag steht vorn), optional **Bemerkung**, **Freigeben**.
+- **Wer darf:** Kassenwart bzw. Mitgliederverwaltung (Recht *Zugänge*: Registrierungen von Mitgliedern prüfen).
+- **Danach:** Der Benutzer ist dem Mitglied zugeordnet, bekommt die Rolle „Mitglied“ (eigene Daten, Platzbuchung, Verzehr, Vereinskalender) und meldet sich mit seinem gewählten Kennwort an. Er wird per E-Mail informiert.
+
+### Registrierung eines Hallennutzers freigeben
+
+- **So geht es:** Umschalter **Hallennutzer**, **Freigeben**; unter **Für wen bucht dieser Benutzer?** ein Mitglied oder eine **EP3-Kundennummer (ZUID)** wählen, unter **Gefunden** einen Vorschlag mit **Übernehmen** setzen, **Freigeben**.
+- **Wer darf:** Hallenwart (Recht *Platzverwaltung*).
+- **Danach:** Der Benutzer bekommt nur die Rolle „Hallennutzer“ (eigene Einzelbuchungen). Mit nachgewiesenem EP3-Konto gilt das bisherige EP3-Kennwort, sonst das bei der Registrierung gewählte. Weitere Rechte vergibt nur die [Benutzerverwaltung](kapitel:tco-benutzer-rollen).
+
+### Registrierung ablehnen
+
+- **So geht es:** **Ablehnen** und die Rückfrage **Registrierung ablehnen** bestätigen (bei Mitgliedern mit Begründung).
+- **Wer darf:** wie Freigeben.
+- **Danach:** Es wird kein Benutzer angelegt. Mitglieder bekommen die Begründung per E-Mail.
+
+### Benutzer einem Mitglied zuordnen
+
+- **So geht es:** Reiter **Zuordnung**: In der Spalte **Mitglied (bucht in „Platz buchen“ als …)** das Mitglied suchen und wählen. Das Symbol **Zuordnung entfernen** löst sie. Hinter der Mitgliedsnummer steht, wem das Mitglied schon gehört.
+- **Wer darf:** Hallenwart (Recht *Platzverwaltung*).
+- **Danach:** Der Benutzer bucht, zahlt und sieht seine Daten als dieses Mitglied. Ohne Zuordnung bucht er nicht als Mitglied.
+
+### EP3-Kunden abgleichen und Benutzer anlegen
+
+- **So geht es:** Reiter **EP3-Abgleich**: beim Kunden einen gefundenen Benutzer bzw. ein Mitglied anklicken (verknüpfen) oder **Benutzer anlegen**; **Alle mit Buchung anlegen** legt alle offenen Kunden mit Buchung an.
+- **Wer darf:** Hallenwart (Recht *Platzverwaltung*); nur sichtbar, wenn die EP3-Anbindung eingeschaltet ist.
+- **Danach:** Die bisherigen Buchungen und Rechnungen des Kunden gehören zum Portalzugang. Neu angelegte Benutzer haben die Rolle „Hallennutzer“. Ist kein EP3-Kennwort importiert, zeigt der Dialog **Startkennwort** es einmalig an: sicher weitergeben.
 
 ## Gut zu wissen
 

@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 100
 apps: /tco/spielerdaten, /tco/lsvs, /tco/anmeldematrix
 fuer: Sportwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Drei Apps für den Sportwart: **Spielerdaten (nuLiga)** gleicht ID-Nummer und Leistungsklasse mit der Verbandsliste ab und entfernt Ausgetretene einmal im Jahr aus nuLiga, die **LSVS-Bestandsmeldung** erzeugt die jährliche Mitgliedermeldung an den Landessportverband, und die **Anmeldematrix** wertet die Mannschaftsmeldung aus.
 
@@ -62,6 +62,55 @@ Mitglied: Teilnahme angeben
 Sportwart: Matrix auswerten
 Sportwart: In nuLiga melden
 ```
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt.
+
+### nuLiga-Abgleich (Importieren)
+- **So geht es:** Spielerdaten → **Importieren** → Datei ablegen oder **Aus nuLiga holen** (Browser-Skript; **Nicht mehr warten** bricht ab) → Vorschau, Prüffälle anhaken → **n übernehmen** bzw. **Nur Liste speichern**.
+- **Wer darf:** Sportwart mit *nuLiga-Mitgliederdaten ablegen und ID-Nr./LK in die Mitglieder übernehmen*.
+- **Danach:** ID-Nr. und LK stehen im Mitgliederstamm (auch für Spielpartner und Mannschaftsmeldung). Die Liste gilt als Stand für die Austritte.
+
+### Meldelisten prüfen
+- **So geht es:** Sicht **Austritte (Januar)** → **Meldelisten prüfen**.
+- **Wer darf:** Sportwart mit *Austritte ausführen*.
+- **Danach:** Das Portal liest die namentlichen Mannschaftsmeldungen aus nuLiga. Wer dort noch gemeldet ist, bekommt „gemeldet – bleibt“ und wird nicht freigegeben. Erst nach der Prüfung lassen sich Kandidaten auswählen.
+
+### Austritte freigeben und in nuLiga entfernen
+- **So geht es:** Kandidaten anhaken → **Freigegebene für nuLiga kopieren** → in nuLiga **Austrittslauf starten** (vorher einmal **Browser-Skript installieren**).
+- **Wer darf:** wie Meldelisten prüfen; nur vom 1.12. bis 15.3.
+- **Danach:** Das Skript löscht die Spiellizenz bzw. die Mitgliedschaft in nuLiga und meldet je Person das Ergebnis ins **Protokoll**.
+
+### Als erledigt markieren / zurücksetzen
+- **So geht es:** Kandidaten anhaken → **Als erledigt markieren**; im Protokoll Symbol **Ergebnis zurücksetzen – wieder Kandidat**.
+- **Wer darf:** wie Meldelisten prüfen.
+- **Danach:** „von Hand erledigt“ bzw. die Person ist wieder Kandidat.
+
+### LSVS-Lauf erzeugen
+- **So geht es:** LSVS-Bestandsmeldung → **Stichtag** → Übersicht prüfen, ggf. Voransicht (PDF) → Bestätigung anhaken → **Lauf erzeugen**.
+- **Wer darf:** mit *LSVS-Bestandsmeldung erzeugen*.
+- **Danach:** Die XML-Austauschdatei für das LSVSnet steht am Lauf zum Herunterladen (**XML**), der Ausdruck liegt in Paperless. Hochladen ins LSVSnet machst du selbst.
+
+### Läufe ansehen / Einstellungen
+- **So geht es:** Tabelle der Läufe → **XML** oder PDF-Symbol; Zahnrad für die Einstellungen.
+- **Wer darf:** ansehen mit *LSVS-Bestandsmeldung ansehen*, Einstellungen mit *Einstellungen der LSVS-Bestandsmeldung pflegen*.
+- **Danach:** nur Anzeige bzw. Vereinsnummer, Ansprechpartner und Schlüssel für künftige Läufe.
+
+### Neue Abfrage / Bearbeiten
+- **So geht es:** Anmeldematrix → **Neue Abfrage** bzw. **Bearbeiten** → Titel, Saison, Altersklassen, Mannschaften, Rückmeldung bis, Status → **Sichern**.
+- **Wer darf:** Sportwart mit *Abfragen der Mannschaftsmeldung anlegen …*.
+- **Danach:** Mit Status **offen** sehen die Mitglieder die Abfrage in der [Mannschaftsmeldung](kapitel:tco-mannschaftsmeldung); **geschlossen** nimmt keine Angaben mehr an; **Entwurf** ist unsichtbar.
+
+### Angaben für Mitglieder eintragen
+- **So geht es:** in der Matrix beim Namen 1, 2 oder 3 und Bemerkung eintragen.
+- **Wer darf:** wie Neue Abfrage.
+- **Danach:** Die Angabe zählt wie die eigene Angabe des Mitglieds.
+
+### CSV / Abfrage löschen
+- **So geht es:** **CSV**; Symbol **Abfrage löschen** → **Löschen**.
+- **Wer darf:** CSV alle mit *Anmeldematrix ansehen*, Löschen wie Neue Abfrage.
+- **Danach:** Löschen entfernt die Abfrage mit allen Angaben der Mitglieder.
 
 ## Gut zu wissen
 

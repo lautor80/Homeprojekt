@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 20
 apps: /tco/checklisten
 fuer: Vorstand, Organisatoren
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Checklisten sorgen dafür, dass bei wiederkehrenden Veranstaltungen und Pflichtterminen nichts vergessen wird, etwa beim Sommerfest, bei der Saisoneröffnung oder bei den Fristen des Vorstands. Jeder Schritt hat einen Verantwortlichen und einen Termin; abgehakt wird je Veranstaltung.
 
@@ -83,6 +83,100 @@ Vorstand: Veranstaltung zuordnen
 Verantwortlicher: Schritte abhaken
 Vorstand: Stand prüfen
 ```
+
+## Funktionen im Einzelnen
+
+Zwei Rechte steuern die App (Administration → Rollen): **Checklisten ansehen** (ansehen und als PDF drucken) und **Checklisten pflegen** (anlegen, ändern, kopieren, löschen, Schritte und Kategorien pflegen, Veranstaltungen zuordnen, Schritte abhaken). Üblich haben der Vorstand und die Organisatoren von Veranstaltungen das Pflegerecht.
+
+### Neue Checkliste
+- **So geht es:** In der Übersicht **Neue Checkliste** (oder das Symbol **Neue Checkliste in …** an einer Kategorie), Titel, Kategorie, Verantwortlich und Beschreibung eintragen, **Sichern**.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Die Checkliste steht ohne Schritte und ohne Veranstaltung in der Übersicht, also als Vorlage. Es wird niemand benachrichtigt.
+
+### Kategorien pflegen
+- **So geht es:** **Kategorien** im Kopf (oder das Symbol an einer Kategorie): neue Kategorie eintippen und hinzufügen, umbenennen, abschalten oder löschen.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Umbenennen wirkt sofort bei allen Checklisten der Kategorie. Abgeschaltete Kategorien sind für neue Checklisten nicht mehr wählbar. Löschen geht nur, solange keine Checkliste die Kategorie nutzt.
+
+### Importieren
+- **So geht es:** **Importieren**, bei Bedarf **Kopfzeile als Ausgangstabelle kopieren** oder **Bestand als Tabelle kopieren**, die Tabelle in Excel füllen, kopieren und in den Dialog einfügen. Das Portal zeigt, was übernommen wird; dann übernehmen.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Checklisten und Schritte aus der Tabelle werden angelegt bzw. ergänzt. Der Stand je Veranstaltung wird nicht importiert.
+
+### Schritt anlegen und Unterschritt anlegen
+- **So geht es:** An der Checkliste **Schritt anlegen** bzw. am Schritt **Unterschritt anlegen**: Titel, Hinweise, übergeordneter Schritt, Verantwortlich und Termin (ohne Termin, Tage vor oder nach der Veranstaltung, festes Datum), **Sichern**.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Der Schritt gilt sofort für alle zugeordneten Veranstaltungen, dort ist er offen. Die Fälligkeit wird je Veranstaltung ausgerechnet.
+
+### Schritt ändern oder umhängen
+- **So geht es:** Symbol **Ändern oder umhängen** am Schritt; einen anderen übergeordneten Schritt oder eine andere Checkliste wählen, **Sichern**.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Neue Termine und Verantwortliche gelten für alle Veranstaltungen. Schon als Aufgabe übernommene Schritte ändern sich nicht mit.
+
+### Nach oben und Nach unten
+- **So geht es:** Pfeilsymbole am Schritt.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Die Reihenfolge und die Nummerierung ändern sich, auch im PDF.
+
+### Schritt löschen
+- **So geht es:** Symbol **Löschen** am Schritt und bestätigen.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Der Schritt entfällt mit allen Unterschritten für alle zugeordneten Veranstaltungen, auch ihr Stand. Das lässt sich nicht rückgängig machen.
+
+### Dokumente und Links
+- **So geht es:** Büroklammer an Checkliste oder Schritt: Datei hochladen (auch per Ziehen und Ablegen) oder einen Link eintragen; mit dem Symbol am Eintrag die Verknüpfung entfernen.
+- **Wer darf:** Ansehen mit *Checklisten ansehen*, hinzufügen und entfernen mit *Checklisten pflegen*.
+- **Danach:** Dateien gehen nach Paperless, die Anlage steht im Abschnitt **Dokumente und Links** (höchstens eine feste Zahl je Checkliste). Wird aus dem Schritt eine Aufgabe, gehen Dokumente und Links mit. Entfernen löst nur die Verknüpfung, das Dokument bleibt in Paperless.
+
+### Checkliste ändern
+- **So geht es:** In der Übersicht das Symbol **Checkliste ändern** oder im Detail **Ändern**.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Titel, Kategorie, Verantwortlich und Beschreibung sind sofort geändert. Schritte ohne eigenen Verantwortlichen folgen dem neuen Verantwortlichen.
+
+### Checkliste kopieren
+- **So geht es:** Symbol **Checkliste kopieren** oder im Detail **Kopieren**; neuen Titel eingeben, optional **Veranstaltungen und Termine mitnehmen**.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Eine neue Checkliste mit Kategorie, Ressort, Schritten und Verantwortlichen entsteht; Dokumente und Links werden nicht mitkopiert. Der Stand wird nie mitkopiert, alle Schritte sind offen.
+
+### PDF und PDF alle Veranstaltungen
+- **So geht es:** **PDF** in der Übersicht oder im Detail; im Detail auch **PDF alle Veranstaltungen**.
+- **Wer darf:** Recht *Checklisten ansehen*.
+- **Danach:** Das Portal erzeugt eine Liste zum Abhaken auf Papier, bei gewählter Veranstaltung mit Fälligkeiten und Stand. Es ändert sich nichts.
+
+### Checkliste löschen
+- **So geht es:** Symbol **Checkliste löschen** oder im Detail **Löschen** und bestätigen.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Die Checkliste wird mit allen Schritten und dem Stand je Veranstaltung gelöscht. Aufgaben, die schon daraus übernommen wurden, bleiben bestehen.
+
+### Veranstaltung zuordnen
+- **So geht es:** Im Detail unter **Gültig für** auf **Veranstaltung zuordnen**, einen Termin aus dem Vereinskalender oder einen freien Termin wählen.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Für diese Veranstaltung beginnen alle Schritte offen, mit errechneter Fälligkeit. Ist **Aufgaben automatisch anlegen** eingeschaltet, entstehen Aufgaben, sobald Schritte fällig werden.
+
+### Zuordnung entfernen
+- **So geht es:** Unter **Gültig für** das Symbol an der Veranstaltung und bestätigen.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Der Stand der Schritte für diese Veranstaltung geht verloren. Die Checkliste selbst bleibt.
+
+### Schritt abhaken
+- **So geht es:** Veranstaltung unter **Gültig für** anklicken und in der Spalte **Erledigt** den Haken setzen oder entfernen.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Der Schritt zählt als erledigt mit Datum und deinem Namen; bei einem Schritt mit Unterschritten werden alle Unterschritte mit abgehakt bzw. wieder geöffnet. Der Fortschritt in der Übersicht ändert sich sofort.
+
+### Als Aufgabe anlegen
+- **So geht es:** Symbol **Als Aufgabe anlegen** am Schritt, Termin wählen (**ohne Termin (einmalig)** oder eine Veranstaltung), optional **Verantwortliche gleich per E-Mail benachrichtigen**.
+- **Wer darf:** Recht *Checklisten pflegen*; die Aufgabe selbst steht unter [Meine Aufgaben](kapitel:tco-meine-aufgaben).
+- **Danach:** Der Verantwortliche sieht die Aufgabe unter Meine Aufgaben, mit Haken bekommt er eine E-Mail. Mit Veranstaltung hält die erledigte Aufgabe den Haken in der Checkliste aktuell.
+
+### Schritte kopieren nach …
+- **So geht es:** In der Spalte **Kopieren** Schritte anhaken, **n kopieren nach …** und die Ziel-Checkliste wählen.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Die Schritte stehen zusätzlich in der Ziel-Checkliste, offen und ohne Stand. Die Quelle bleibt unverändert.
+
+### Wiederholung und Aufgaben
+- **So geht es:** Im Detail **Wiederholung und Aufgaben**: **Jedes Jahr wiederholen** mit Stichtag, **Aufgaben automatisch anlegen, wenn ein Punkt fällig wird** und **Ressort**, **Sichern**.
+- **Wer darf:** Recht *Checklisten pflegen*.
+- **Danach:** Das Portal legt für jedes Jahr rechtzeitig einen Termin zum Stichtag an, mit allen Schritten offen; feste Daten der Schritte gelten dann mit Tag und Monat im jeweiligen Jahr. Mit Automatik legt das Portal bei Fälligkeit Aufgaben für die Verantwortlichen an.
 
 ## Gut zu wissen
 

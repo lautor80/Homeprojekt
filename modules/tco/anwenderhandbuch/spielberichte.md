@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 110
 apps: /tco/spielberichte
 fuer: Mannschaftsführer, Sportwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier füllst du den Spielbericht eines Medenspiels digital nach dem DTB-Formular aus. Der Sportwart prüft ihn und überträgt ihn nach nuLiga. Auswärtsspiele und Berichte, die schon in nuLiga stehen, holt das Portal automatisch und zeigt sie an.
 
@@ -54,6 +54,70 @@ Sportwart: Nach nuLiga übertragen
 - **Prüfung starten** öffnet den ältesten eingereichten Bericht. Unter **Prüfung (Sportwart)**: **Geprüft & nächster**, **Zurückgeben …** (mit „Was ist zu korrigieren?“), **Als in nuLiga übertragen markieren** bzw. zurücknehmen.
 - Übertragen wird mit dem Browser-Skript als Sammellauf in nuLiga (**nuLiga-Sammellauf einrichten** erklärt die Einrichtung). Ohne Skript: **Geprüfte für nuLiga kopieren** und in nuLiga „Aus Zwischenablage“.
 - Spieltage und Meldelisten löschst du mit dem Papierkorb.
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt: *Spielberichte der eigenen Mannschaft erfassen* (Mannschaftsführer, nur Mannschaften, in deren Gruppe man MannschaftsführerIn ist), *Spielberichte aller Mannschaften erfassen*, *Spielberichte prüfen* (Sportwart) und *Mannschaftsspieltage und Meldelisten … importieren*.
+
+### Spielbericht erfassen und sichern
+- **So geht es:** Spieltag öffnen → Begegnung, Einzel, Doppel, Spielinfos, Sieger → **Sichern** (**Verwerfen** nimmt ungesicherte Änderungen zurück).
+- **Wer darf:** Mannschaftsführer der Heimmannschaft oder wer alle Mannschaften erfassen darf.
+- **Danach:** Der Bericht ist als Entwurf gespeichert; in der Übersicht steht „Entwurf“.
+
+### Bericht aus Foto oder nuLiga übernehmen
+- **So geht es:** **Foto und nuLiga** → Foto/PDF des Papierberichts hochladen bzw. aus nuLiga übernehmen.
+- **Wer darf:** wie Erfassen.
+- **Danach:** Aufstellung und Ergebnisse werden vorbelegt; bitte prüfen und sichern.
+
+### PDF
+- **So geht es:** **PDF**.
+- **Wer darf:** alle mit *Spielberichte ansehen*.
+- **Danach:** zeigt den Bericht im DTB-Formular.
+
+### Bericht freigeben (statt Unterschrift)
+- **So geht es:** **Freigabe statt Unterschrift** → Vor- und Nachname → **Bericht freigeben**.
+- **Wer darf:** wie Erfassen, für Heim, Gast und ggf. Oberschiedsrichter.
+- **Danach:** Die Freigabe steht mit Namen im Bericht. Pflicht ist die der eigenen Mannschaft.
+
+### Beim Sportwart einreichen
+- **So geht es:** **Beim Sportwart einreichen**.
+- **Wer darf:** wie Erfassen; erst, wenn alle Prüfungen erfüllt sind.
+- **Danach:** Der Bericht steht beim Sportwart im Arbeitsvorrat („Spielbericht prüfen“). Ist unter **Spielbericht an den Gegner** eine Adresse hinterlegt, geht der Bericht als PDF an den Gegner.
+
+### Spielbericht an den Gegner
+- **So geht es:** **Spielbericht an den Gegner** → E-Mail-Adresse → sichern bzw. senden.
+- **Wer darf:** wie Erfassen.
+- **Danach:** Der Bericht geht als PDF an diese Adresse und steht im E-Mail-Protokoll.
+
+### Einreichung zurücknehmen
+- **So geht es:** **Einreichung zurücknehmen**.
+- **Wer darf:** wie Erfassen; nur, solange der Bericht nicht geprüft ist.
+- **Danach:** Der Bericht ist wieder Entwurf und verschwindet aus dem Arbeitsvorrat des Sportwarts.
+
+### Prüfen / Zurückgeben
+- **So geht es:** Reiter **Prüfung** → **Prüfung starten** → **Geprüft & nächster** oder **Zurückgeben …** mit Kommentar.
+- **Wer darf:** Sportwart mit *Spielberichte prüfen*.
+- **Danach:** Geprüft wartet der Bericht auf die Übertragung nach nuLiga (Arbeitsvorrat). Zurückgegeben ist er wieder Entwurf, der Kommentar steht oben im Bericht.
+
+### Nach nuLiga übertragen
+- **So geht es:** Browser-Skript als Sammellauf in nuLiga (**nuLiga-Sammellauf einrichten**, einmal **Browser-Skript installieren**); ohne Skript **Geprüfte für nuLiga kopieren**.
+- **Wer darf:** wie Prüfen.
+- **Danach:** Die Berichte stehen in nuLiga; im Portal steht „in nuLiga“.
+
+### Aus nuLiga übernehmen
+- **So geht es:** **Aus nuLiga übernehmen** (über den Reitern) bzw. **Jetzt aus nuLiga laden**.
+- **Wer darf:** Sportwart.
+- **Danach:** Auswärtsspiele und noch nicht erfasste Heimspiele der laufenden Runde stehen nur lesend im Portal; das macht sonst der nächtliche Lauf.
+
+### Spielplan / Meldeliste importieren
+- **So geht es:** Reiter **Spieltage** bzw. **Meldelisten** → **Importieren** → einfügen → **Prüfen** → übernehmen bzw. **Speichern** (**Weitere Meldeliste einfügen**, **Zurück**).
+- **Wer darf:** mit dem Importrecht.
+- **Danach:** Spieltage bzw. gemeldete Spieler stehen zur Auswahl in den Berichten.
+
+### Spieltag / Meldeliste löschen
+- **So geht es:** Papierkorb → **Löschen**.
+- **Wer darf:** wie Importieren; Spieltage nur ohne Bericht.
+- **Danach:** Der Eintrag ist entfernt.
 
 ## Gut zu wissen
 

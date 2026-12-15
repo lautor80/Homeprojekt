@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 10
 apps: /tco/beitraege, /tco/sollstellung
 fuer: Kassenwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 In den **Mitgliedsbeiträgen** stehen alle Beitragsarten des Vereins mit ihren Beträgen je Zeitraum. Die **Sollstellung** zieht daraus die fälligen Beiträge per SEPA-Lastschrift ein – Mitgliedsbeiträge im Januar und Juli, Jugendtraining monatlich, dazu Verzehrabrechnungen und sonstige Forderungen.
 
@@ -97,10 +97,78 @@ Kassenwart: Kontoauszug im Bankimport
 Ein Lauf zeigt seinen Status und die Reiter **Positionen** und **Lastschriften**.
 
 - **Druckvorschau**: das Protokoll des Laufs als PDF; dort **Nach Paperless übertragen**. Danach steht unter dem Status „In Paperless: DOKID …“.
-- **SEPA-Datei** erneut herunterladen (nur mit Recht auf Bankdaten, weil die Datei IBANs im Klartext enthält).
+- **Datei herunterladen**: die SEPA-Datei erneut (nur mit Recht auf Bankdaten, weil die Datei IBANs im Klartext enthält).
 - **Stornieren**: nur solange die Datei erzeugt, aber noch keine Zahlung eingegangen ist; mit Begründung.
 
 Nach der Gutschrift liest du den Kontoauszug im Bankimport der [FI-Belege](kapitel:tco-fi-belege) ein. Die Sammelgutschrift wird dem Lauf zugeordnet und je Position auf die Erlöskonten gebucht; der Lauf steht dann auf **Verbucht**. In der Sollstellung ist danach nichts mehr zu tun.
+
+## Funktionen im Einzelnen: Mitgliedsbeiträge
+
+Zwei Rechte steuern die App (Administration → Rollen): **Mitgliedsbeiträge anzeigen** und **Mitgliedsbeiträge pflegen** (Beitragsarten, Beträge je Zeitraum, aktiv/inaktiv, Erstbefüllung). Üblich hat der Kassenwart das Pflegerecht.
+
+### Neuer Beitrag
+- **So geht es:** **Neuer Beitrag**, Art (Nummer), Bezeichnung, Turnus und Erlöskonto eintragen, **Sichern**.
+- **Wer darf:** Recht *Mitgliedsbeiträge pflegen*.
+- **Danach:** Die Beitragsart steht für neue Verträge zur Verfügung. Eine Nummer, die es schon gibt oder die schon in Verträgen steht, und ein unbekanntes Erlöskonto lehnt das Portal ab.
+
+### Bearbeiten und Anzeigen
+- **So geht es:** In der Zeile **Bearbeiten** (ohne Pflegerecht **Anzeigen**), ändern, **Sichern**.
+- **Wer darf:** Ändern mit *Mitgliedsbeiträge pflegen*, ansehen mit *Mitgliedsbeiträge anzeigen*.
+- **Danach:** Bezeichnung, Turnus und Erlöskonto gelten ab dem nächsten Lastschriftlauf. Schon erzeugte Läufe bleiben unverändert.
+
+### Neuer Betrag gültig ab (Übernehmen)
+- **So geht es:** Im Beitrag **Neuer Betrag gültig ab** wählen, **Betrag** eintragen, **Übernehmen**, dann **Sichern**.
+- **Wer darf:** Recht *Mitgliedsbeiträge pflegen*.
+- **Danach:** Der bisherige Zeitraum endet am Vortag, der neue Betrag erscheint unter **nächste Änderung** und gilt ab dem Datum für alle Verträge ohne individuellen Betrag.
+
+### Zeitraum entfernen
+- **So geht es:** Papierkorb am Zeitraum, dann **Sichern**.
+- **Wer darf:** Recht *Mitgliedsbeiträge pflegen*.
+- **Danach:** Der vorherige Zeitraum verlängert sich, damit keine Lücke entsteht.
+
+### Aktiv-Schalter
+- **So geht es:** Den Schalter **Aktiv** in der Zeile umlegen.
+- **Wer darf:** Recht *Mitgliedsbeiträge pflegen*.
+- **Danach:** Inaktive Beiträge werden weiter eingezogen, sind für neue Verträge aber nicht mehr wählbar.
+
+### Beitragsstamm aufbauen
+- **So geht es:** Nur solange es keine Beiträge gibt: **Testlauf (nur Protokoll)**, dann **Beitragsstamm aus Verträgen aufbauen**.
+- **Wer darf:** Recht *Mitgliedsbeiträge pflegen*.
+- **Danach:** Der Testlauf zeigt nur ein Protokoll. Der Aufbau legt je in Verträgen verwendeter Beitragsart einen Beitrag mit Betrag an.
+
+## Funktionen im Einzelnen: Sollstellungen
+
+Drei Rechte (Administration → Rollen): **Sollstellungen anzeigen**, **Lastschriftlauf erzeugen, herunterladen, stornieren** und **Gläubigerdaten pflegen**. Die SEPA-Datei herunterladen darf nur, wer zusätzlich das Recht auf Bankdaten hat. Üblich: der Kassenwart.
+
+### Vorschlag ermitteln
+- **So geht es:** **Neue Sollstellung**, Sollmonat, Fälligkeit und Beitragsarten wählen, **Vorschlag ermitteln**; in den Reitern Haken bei **Einzug** setzen oder entfernen.
+- **Wer darf:** Recht *Lastschriftlauf erzeugen*.
+- **Danach:** Du siehst Positionen, Lastschriften, Ausgeschlossenes und Prüfmeldungen. Gespeichert wird noch nichts.
+
+### Lastschriftdatei erzeugen
+- **So geht es:** Nach dem Vorschlag **Lastschriftdatei erzeugen**.
+- **Wer darf:** Recht *Lastschriftlauf erzeugen*.
+- **Danach:** Ein Lauf mit Status „Datei erzeugt“ entsteht und die SEPA-Datei wird heruntergeladen (nur mit Recht auf Bankdaten, sonst holt sie jemand mit diesem Recht über **Datei herunterladen**); du lädst sie im Online-Banking hoch. Verzehrbelege, sonstige Forderungen (z. B. Arbeitsstunden) und Hallenrechnungen im Lauf sind damit belegt und kommen in keinen weiteren Lauf.
+
+### Druckvorschau und Nach Paperless übertragen
+- **So geht es:** Im Lauf **Druckvorschau**; im PDF-Fenster **Nach Paperless übertragen**.
+- **Wer darf:** Druckvorschau mit *Sollstellungen anzeigen*, übertragen mit *Lastschriftlauf erzeugen*.
+- **Danach:** Das Protokoll liegt in Paperless; unter dem Status steht „In Paperless: DOKID …“.
+
+### Datei herunterladen
+- **So geht es:** Im Lauf **Datei herunterladen**.
+- **Wer darf:** Recht *Lastschriftlauf erzeugen* und Recht auf Bankdaten (die Datei enthält IBANs im Klartext).
+- **Danach:** Du bekommst dieselbe Datei noch einmal. Am Lauf ändert sich nichts; lade sie nicht ein zweites Mal bei der Bank hoch.
+
+### Stornieren
+- **So geht es:** Im Lauf **Stornieren**, Begründung eingeben, bestätigen. Nur bei Status „Datei erzeugt“.
+- **Wer darf:** Recht *Lastschriftlauf erzeugen*.
+- **Danach:** Der Lauf steht auf „Storniert“, seine Positionen sind gelöscht; offene Verzehrbelege, Forderungen und Hallenrechnungen sind wieder für den nächsten Lauf frei. Die Datei bei der Bank musst du selbst zurückziehen. Ist der Lauf schon verbucht, erst in FI die Buchung stornieren.
+
+### Gläubigerdaten und Vereinskonto verwenden
+- **So geht es:** Zahnrad oben rechts. Weicht die IBAN der Gläubigerdaten vom Vereinskonto ab, **Vereinskonto verwenden** und bestätigen.
+- **Wer darf:** Recht *Gläubigerdaten pflegen*.
+- **Danach:** Ab dem nächsten Lauf zieht die Lastschrift über das Vereinskonto ein; die alte IBAN bleibt im Änderungsbeleg nachvollziehbar.
 
 ## Gut zu wissen
 

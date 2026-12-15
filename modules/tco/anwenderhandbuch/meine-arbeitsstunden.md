@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 40
 apps: /tco/meine-arbeitsstunden
 fuer: Mitglieder
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Hier siehst du, wie viele Arbeitsstunden du in diesem Jahr für den Verein leisten sollst und wie viele schon zählen. Stunden, die du geleistet hast, meldest du hier selbst.
 
@@ -46,6 +46,25 @@ Der Vorstand sieht deine Meldung in seinem Arbeitsvorrat und bestätigt sie oder
 **Meine Stunden** listet deine Meldungen mit **Datum**, **Arbeitseinsatz (Vereinskalender)** bzw. **Tätigkeit**, **Stunden** und **Status** (gemeldet, bestätigt, abgelehnt mit Begründung). Offene Meldungen ziehst du mit dem Papierkorb (**Meldung zurückziehen**) zurück.
 
 **Angerechnete Projektstunden** zeigt bestätigte Stunden aus Projekten mit **Datum**, **Projekt**, **Tätigkeit** und **Stunden**. Sie zählen beim Stand unter „Geleistet (bestätigt)“ mit.
+
+## Funktionen im Einzelnen
+
+Die App braucht das Recht **Meine Arbeitsstunden** (Administration → Rollen) und einen Zugang, dem ein Mitglied zugeordnet ist.
+
+### Melden
+- **So geht es:** Unter **Stunden melden** Datum, optional Arbeitseinsatz, Stunden und Tätigkeit eintragen, **Melden**.
+- **Wer darf:** Recht *Meine Arbeitsstunden*, nur für dich selbst.
+- **Danach:** Die Meldung steht als „gemeldet“ unter **Meine Stunden** und im Arbeitsvorrat des Vorstands, siehe [Arbeitsstunden verwalten](kapitel:tco-arbeitsstunden-verwalten). Sie zählt erst nach der Bestätigung.
+
+### Meldung zurückziehen
+- **So geht es:** Papierkorb am Ende der Zeile.
+- **Wer darf:** Recht *Meine Arbeitsstunden*, solange die Meldung nicht bestätigt ist (auch bei abgelehnten).
+- **Danach:** Die Meldung ist gelöscht und verschwindet beim Vorstand.
+
+### Jahr wählen
+- **So geht es:** Auswahl oben rechts.
+- **Wer darf:** Recht *Meine Arbeitsstunden*.
+- **Danach:** Stand und Listen zeigen das gewählte Jahr. Es ändert sich nichts.
 
 ## Gut zu wissen
 

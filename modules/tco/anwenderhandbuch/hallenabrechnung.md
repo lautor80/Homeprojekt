@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 20
 apps: /tco/halle, /tco/hallen-lastschrift
 fuer: Kassenwart, Hallenwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Aus den Platzbuchungen der Halle entstehen Hallenrechnungen. In der **Hallenabrechnung** ordnest du gespielte Buchungen den Rechnungen zu, ergänzt Positionen, druckst und versendest die Rechnungen und behältst offene Beträge im Blick. In der **Hallen-Lastschrift** ziehst du Rechnungen von Hallenbuchern mit SEPA-Mandat ein.
 
@@ -208,6 +208,112 @@ Die App hat drei Reiter:
 Ein Klick auf einen Lauf zeigt seine Rechnungen mit Stand. Dort lädst du die Datei erneut herunter (nur mit Recht auf Bankdaten) oder **Stornieren** einen noch nicht eingegangenen Lauf. Die Gutschrift der Bank verbuchst du im Bankimport der [FI-Belege](kapitel:tco-fi-belege); Rücklastschriften erkennt der Bankimport und öffnet die Rechnung wieder.
 
 > Fehlen Gläubigerdaten (Gläubiger-ID, IBAN des Vereins), steht oben ein Hinweis mit Link zu **Einstellungen → Finanzen → Beitragseinzug**.
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der App unter **Administration → Rollen**: *anzeigen*, *bearbeiten* („Buchungen zuordnen, Rechnungen bearbeiten, EP3 importieren“) und *drucken und versenden*.
+
+### Buchung einer Rechnung zuordnen
+
+- **So geht es:** Person öffnen, unter **Offene Buchungen** in der Spalte **Zuordnen zu** eine Rechnung wählen oder **+ Neue Rechnung anlegen**. Für alle schon gespielten Buchungen auf einmal: **Vergangene zu …** bzw. **Vergangene auf neue Rechnung**.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*).
+- **Danach:** Die Buchung steht als Position auf der Rechnung, mit dem Preis aus den Hallenpreisen, und verschwindet aus den offenen Buchungen. Zuordnen geht erst nach dem Spieltermin. Rückgängig: Position auf der Rechnung entfernen, dann ist die Buchung wieder offen.
+
+### Abo als Einzelbuchungen abrechnen
+
+- **So geht es:** Unter **Offene Buchungen** bei einem Abo in **Aktionen** das Symbol **Abo als Einzelbuchungen abrechnen**.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*). Nicht möglich bei Abos aus der Abo-Saison mit festem Betrag für den Rest der Saison.
+- **Danach:** Das Abo wird nicht mehr als eine Serie mit allen Terminen abgerechnet, sondern jeder Termin einzeln, sobald er gespielt ist. Der Abonnent sieht bei seinem Abo in [Platz buchen](kapitel:tco-platz-buchen) den Hinweis **Einzelabrechnung** und kann einzelne kommende Termine selbst stornieren; stornierte Termine werden nicht berechnet. Gedacht z. B. für Abonnenten, die nicht jede Woche spielen.
+
+### Wieder als Abo-Serie abrechnen
+
+- **So geht es:** Bei einer auf Einzelabrechnung umgestellten Abo-Buchung in **Aktionen** **Wieder als Abo-Serie abrechnen**.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*), nur solange noch kein Termin der Serie abgerechnet ist.
+- **Danach:** Das Abo wird wieder als Ganzes auf einer Rechnung abgerechnet; der Abonnent kann einzelne Termine nicht mehr selbst stornieren. Ein fester Saisonbetrag bleibt erhalten.
+
+### Buchung irrelevant setzen und wieder öffnen
+
+- **So geht es:** In **Aktionen** **Buchung irrelevant setzen (wird nicht abgerechnet)** und die Rückfrage mit **Irrelevant** bestätigen. Zurück holst du sie unter **Irrelevant gesetzte Buchungen** (aufklappen) mit **Wieder offen**.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*).
+- **Danach:** Die Buchung erscheint nicht mehr unter den offenen Buchungen und wird nie berechnet; bei einem Abo gilt das für die ganze Serie. Gedacht für Trainingszeiten des Vereins, Freistunden oder Doppelerfassungen. **Wieder offen** geht nur, solange die Buchung keiner Rechnung zugeordnet ist.
+
+### Rechnung anlegen
+
+- **So geht es:** Bei der Person über der Rechnungstabelle **Anlegen**.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*).
+- **Danach:** Eine leere Rechnung im Status **In Bearbeitung** mit der nächsten Rechnungsnummer. Sie nimmt Buchungen und Positionen auf.
+
+### Position hinzufügen, ändern oder entfernen
+
+- **So geht es:** Rechnung wählen, unter **Positionen** **Position hinzufügen** (Dialog **Neue Position zu …**: Produkt, Menge, bei freien Produkten Text, Einzelpreis und Konto, **Übernehmen**). Das Stift-Symbol **Position ändern** (Text, Menge, Einzelpreis, Konto) gibt es nur für von Hand erfasste Positionen, das Papierkorb-Symbol **Position entfernen** für alle. **Neu nummerieren** zählt die Positionen durch.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*), solange die Rechnung **In Bearbeitung** oder **Gedruckt** ist.
+- **Danach:** Der Rechnungsbetrag ändert sich sofort. Eine entfernte Buchung ist wieder offen. Gutschriften erfasst du ohne Minus, sie mindern die Rechnung. Schlüssel-Positionen schreiben die Schlüsselliste fort. War die Rechnung schon gedruckt, druckst du sie neu (neue Fassung in Paperless); bei einer wiedereröffneten Rechnung ist für das Entfernen eine Begründung Pflicht.
+
+### Druckvoransicht, drucken und ablegen
+
+- **So geht es:** In **Aktionen** der Rechnung **Druckvoransicht** (nur ansehen; dort auch **Drucken und ablegen**) oder **Drucken und in Paperless ablegen**.
+- **Wer darf:** Voransicht alle mit *anzeigen*; drucken mit *drucken und versenden*.
+- **Danach:** Das PDF liegt in Paperless (erneuter Druck = neue Fassung desselben Dokuments), der Status wird **Gedruckt**. Ein Freigabelink für 30 Tage steht im Paperless-Block.
+
+### Per E-Mail senden
+
+- **So geht es:** **Per E-Mail senden** in den **Aktionen** (oder **Alle offenen per E-Mail** für alle offenen Rechnungen der Person). Im Dialog **Rechnung per E-Mail senden** Empfänger und Text prüfen und senden.
+- **Wer darf:** Recht *drucken und versenden*; nur wenn eine E-Mail-Adresse gepflegt ist.
+- **Danach:** Die Rechnung geht als PDF (neueste Fassung) an die Person, der Status wird **Versendet**, ein Versandvermerk steht als Notiz am Paperless-Dokument und im E-Mail-Protokoll.
+
+### Per WhatsApp senden
+
+- **So geht es:** **Per WhatsApp senden**, Nummer prüfen, **WhatsApp öffnen**. Nach dem Senden in WhatsApp zurück ins Portal und **Gesendet – als versendet markieren**; ging etwas schief, **WhatsApp erneut öffnen** oder **Nicht gesendet**.
+- **Wer darf:** Recht *drucken und versenden*; nur mit Handynummer und eingeschaltetem WhatsApp-Versand.
+- **Danach:** WhatsApp öffnet sich mit Nachricht und Link zur Rechnung. Erst **Gesendet – als versendet markieren** setzt den Status **Versendet**; **Nicht gesendet** lässt ihn unverändert.
+
+### E-Mail-Text anzeigen
+
+- **So geht es:** **E-Mail-Text anzeigen**; **Im Mailprogramm öffnen** übernimmt Empfänger, Betreff und Text in dein eigenes Mailprogramm.
+- **Wer darf:** alle mit *anzeigen*.
+- **Danach:** Im Portal ändert sich nichts. Versendest du selbst, setze danach **Als versendet markieren**.
+
+### Als versendet markieren
+
+- **So geht es:** In **Aktionen** **Als versendet markieren**.
+- **Wer darf:** Recht *bearbeiten*; nicht bei schon versendeten oder bezahlten Rechnungen.
+- **Danach:** Status **Versendet**, die Rechnung ist nicht mehr änderbar und zählt für Lastschrift und Mahnwesen.
+
+### Als gezahlt abschließen
+
+- **So geht es:** In **Aktionen** **Gezahlt** und die Rückfrage **Rechnung als gezahlt abschließen** bestätigen.
+- **Wer darf:** Kassenwart (Recht *bearbeiten*).
+- **Danach:** Status **Bezahlt**, die Rechnung ist abgeschlossen und fällt aus Mahnwesen und Lastschrift heraus. Gedacht für Barzahlung oder Zahlung ohne Bankbuchung; eine Bankzahlung ordnest du besser im Bankimport der [FI-Belege](kapitel:tco-fi-belege) zu, dann stimmt auch die Buchhaltung.
+
+### Wieder eröffnen
+
+- **So geht es:** In **Aktionen** **Wieder eröffnen**, **Begründung** eingeben, bestätigen.
+- **Wer darf:** Kassenwart, Hallenwart (Recht *bearbeiten*); nur bei versendeten Rechnungen oder bei Rechnungen, die durch Guthaben auf 0 € kamen.
+- **Danach:** Die Rechnung ist wieder **In Bearbeitung** und änderbar. Die Begründung steht als Notiz am Paperless-Dokument. Nach der Korrektur neu drucken und versenden.
+
+### Buchungen importieren und abgleichen
+
+- **So geht es:** Das Symbol mit den zwei Pfeilen gleicht mit dem Buchungssystem ab. Fehlen Buchungen, erscheinen **Importieren** (Dialog **Importieren: EP3-Buchungen (n8n)**: Standard 18 Monate oder **Ab Datum nachladen**) und **CSV-Datei** (Datei aus einem Export hochladen).
+- **Wer darf:** Recht *bearbeiten*.
+- **Danach:** Fehlende Buchungen werden übernommen; der Hinweis zeigt neu angelegte Kunden und ergänzte Buchungen. Bestehende Buchungen werden nicht doppelt angelegt.
+
+### Rechnung ohne Buchung
+
+- **So geht es:** **Rechnung ohne Buchung**, siehe Abschnitt oben. Im Dialog: Personen suchen oder als Liste einfügen, Zeilen mit dem Papierkorb (**Zeile entfernen**) herausnehmen, **Beträge zurücksetzen** leert alle von Hand geänderten Beträge. Mit einer Paperless-Dokumentnummer liest **Erneut lesen** den Beleg nochmals, **Beleg ansehen** öffnet ihn.
+- **Wer darf:** Recht *bearbeiten*.
+- **Danach:** Je Person entsteht eine Rechnung (bzw. eine Position auf ihrer offenen Rechnung) mit dem gewählten Produkt; Druck und Versand wie gewohnt.
+
+### Mandat erfassen und widerrufen (Hallen-Lastschrift)
+
+- **So geht es:** **Hallen-Lastschrift → Zahlarten und Mandate → Mandat erfassen** (Dialog **Mandat erfassen (Papiermandat)**): **Person** wählen, bei Mitgliedern wahlweise **Bankverbindung und Mandat der Mitgliedschaft verwenden**, sonst **Kontoinhaber**, **IBAN**, **BIC** und **Unterschrieben am** eintragen, **Speichern**. **Widerrufen** (Rückfrage **Mandat widerrufen** mit Begründung) beendet ein Mandat.
+- **Wer darf:** Recht *Hallen-Lastschrift*; Kontodaten nur mit dem Recht auf Bankdaten.
+- **Danach:** Die Rechnungen der Person werden ab dem nächsten Lauf per Lastschrift eingezogen (mit Vorabankündigung auf der Rechnung). Nach einem Widerruf zahlt sie wieder per Überweisung.
+
+### Lastschriftlauf stornieren oder Datei erneut laden
+
+- **So geht es:** **Läufe**, Lauf anklicken; **Datei herunterladen** lädt die SEPA-Datei erneut, **Stornieren** (Rückfrage **Lauf stornieren** mit Begründung) nimmt den Lauf zurück.
+- **Wer darf:** Recht *Hallen-Lastschrift*; Datei nur mit dem Recht auf Bankdaten. Stornieren nur, solange die Zahlung nicht eingegangen ist.
+- **Danach:** Storniert: Die Rechnungen sind wieder offen und kommen in den nächsten Lauf; die Datei darf nicht mehr bei der Bank eingereicht werden.
 
 ## Gut zu wissen
 
