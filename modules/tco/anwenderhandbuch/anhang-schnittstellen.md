@@ -12,6 +12,8 @@ Du findest die App im Menü unter **Administration → Schnittstellen**.
 
 ## Die Reiter
 
+![Schnittstellen, Reiter Paperless (Adressen durch Beispiele ersetzt)](bilder/schnittstellen.png)
+
 | Reiter | Was du einträgst | Was es bewirkt |
 | --- | --- | --- |
 | Paperless | Adresse(n) und Token von Paperless, die Adresse für Freigabelinks, darunter die Ablageregeln: Dokumenttyp, Speicherpfad, Korrespondent und Felder je Vorgang. | Rechnungen, Protokolle, Mitgliederdokumente und Belege werden dort abgelegt. Ohne Zugang bleibt die Ablage aus, Links in E-Mails fehlen. |

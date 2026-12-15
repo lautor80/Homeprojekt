@@ -48,6 +48,8 @@ Kassenwart: Im FI-Beleg buchen
 
 ### Regeln
 
+![Reiter Regeln (Absender durch Beispiele ersetzt)](bilder/dokumenteneingang-regeln.png)
+
 **Regel anlegen** bzw. eine Regel öffnen:
 
 - **Name**, **Beschreibung**, **Einstellungen**: gilt für die E-Mail oder je Anhang; Status **Testlauf**, **aktiv** oder **aus**.

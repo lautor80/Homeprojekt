@@ -54,6 +54,8 @@ Feste Belegungen blockieren Buchungen: **Bezeichnung**, **Art** (Training, Schnu
 
 ## Abos
 
+![Reiter Abos (erfundene Namen)](bilder/platzverwaltung-abos.png)
+
 | Spalte | Inhalt |
 | --- | --- |
 | **Abo**, **Mitglied**, **Platz** | – |

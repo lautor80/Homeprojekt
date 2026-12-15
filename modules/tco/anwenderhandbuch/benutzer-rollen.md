@@ -14,6 +14,8 @@ Du findest die Apps im Menü unter **Administration → Benutzerverwaltung**.
 
 ## Benutzer
 
+![Benutzerliste (erfundene Namen und Anmeldenamen)](bilder/benutzer.png)
+
 Die Liste zeigt **Name**, **Benutzer** (Anmeldename), **E-Mail**, **Rollen**, **Status** (Aktiv, Gesperrt, Hauptadmin), **2FA** und **Letzte Anmeldung**. Darüber: Suche (Name, Benutzer, E-Mail, Rolle) und Varianten.
 
 | Knopf oben | Wirkung |
@@ -25,6 +27,8 @@ Die Liste zeigt **Name**, **Benutzer** (Anmeldename), **E-Mail**, **Rollen**, **
 | **Initiale Zuordnung** | Benutzer und Mitglieder bzw. Hallenkunden einander zuordnen |
 
 ### Der Benutzer-Dialog
+
+![Der Benutzer-Dialog](bilder/benutzer-dialog.png)
 
 | Feld | Inhalt |
 | --- | --- |
@@ -64,6 +68,8 @@ Die Liste zeigt **Rolle**, **Bezeichnung**, **Beschreibung**, **Berechtigungen**
 **Sichern** speichert, **Löschen** entfernt die Rolle nach Rückfrage. **Rollenmatrix** springt in die Matrix.
 
 ## Rollenmatrix
+
+![Rollenmatrix: Rechte als Zeilen, Rollen als Spalten](bilder/rollenmatrix.png)
 
 Vier Reiter:
 
@@ -144,6 +150,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Die Rolle wird allen Benutzern entzogen; sie verlieren deren Berechtigungen.
 
 ### Rollenmatrix bearbeiten
+
+![Reiter Prüfung mit Befunden](bilder/rollenmatrix-pruefung.png)
 - **So geht es:** **Rollenmatrix** → Häkchen setzen → Reiter **Prüfung** ansehen → **Sichern** (oder **Verwerfen**).
 - **Wer darf:** ansehen mit *Rollen anzeigen*, sichern mit *Rollen anlegen und ändern*.
 - **Danach:** Alle geänderten Rollen werden zusammen geschrieben. Fehler in der Prüfung verhindern das Sichern.

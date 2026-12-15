@@ -32,6 +32,8 @@ Was die wichtigsten Einstellungen technisch bewirken, steht im Anhang unter [Tec
 
 ## Funktionen
 
+![Funktionen: Schalter je Anwendung, Bereich und App](bilder/funktionen.png)
+
 Die Seite zeigt Anwendungen, Bereiche, Apps und einzelne Funktionen als Baum mit Schaltern. Oben: Suche (App, Funktion), **Alle aufklappen** und **Zuklappen**.
 
 - Aus heißt: für alle unsichtbar, auch für Administratoren. Daten und Rollen bleiben erhalten. Beim Abschalten fragt das Portal nach (**Funktion abschalten**).

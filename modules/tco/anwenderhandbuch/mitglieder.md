@@ -129,6 +129,8 @@ Kassenwart: Hinweis im Arbeitsvorrat
 
 ## Mitgliedergruppen
 
+![Mitgliedergruppen als Baum mit Regeln](bilder/gruppen.png)
+
 Die Gruppen sind ein Baum, z. B. „Mannschaften → Herren 40“. Wer in einer Untergruppe steht, gehört automatisch auch zur Gruppe darüber.
 
 Kopf rechts: **Regelwerk**, **Neu berechnen** (alle Gruppen), **Rollen pflegen** und **Neue Gruppe**. Über dem Baum: Suche (Gruppe, Mitglied oder Rolle), **Mitglieder anzeigen**, **Alles aufklappen** / **Alles zuklappen**.
@@ -271,6 +273,8 @@ Ansehen braucht *Mitgliedergruppen anzeigen*, alles andere *Mitgliedergruppen pf
 - **Danach:** Die Rolle steht in den Listen der Gruppe. Ausnahme mit Folgen für Rechte: Wer in irgendeiner Gruppe die Rolle **MannschaftsführerIn** hat, bekommt beim nächsten Rollenabgleich (etwa alle 6 Stunden oder **Rollen prüfen** in der Benutzerverwaltung) die Portalrolle „Mannschaftsführer“ und darf Spielberichte seiner Mannschaft erfassen; ohne diese Gruppenrolle wird sie wieder entzogen.
 
 ### Regelwerk pflegen und anwenden
+
+![Regelwerk der Mitgliedergruppen](bilder/gruppen-regelwerk.png)
 - **So geht es:** **Regelwerk** (oder Symbol je Gruppe) → Regeln anlegen oder **Regel löschen** → **Regeln sichern** → **Vorschau** → **Neu berechnen**.
 - **Wer darf:** wie oben.
 - **Danach:** **Vorschau** ändert nichts. **Neu berechnen** ordnet alle Mitglieder nach Alter und Geschlecht zu bzw. entfernt sie; manuelle Zuordnungen bleiben.

@@ -48,6 +48,8 @@ Das Portal erzeugt die Austauschdatei (XML) für das LSVSnet und legt den Ausdru
 
 ## Anmeldematrix
 
+![Anmeldematrix (erfundene Namen)](bilder/anmeldematrix.png)
+
 Hier legst du je Saison die Abfrage für die [Mannschaftsmeldung](kapitel:tco-mannschaftsmeldung) an und wertest sie aus.
 
 1. **Neue Abfrage**: **Titel**, **Saison**, **Altersklassen des Jahres**, **Rückmeldung bis**, **Status** (**Entwurf** – für Mitglieder unsichtbar, **offen**, **geschlossen**), **Hinweis an die Mitglieder** und die **Mannschaften (Altersklassen)** aus den Mitgliedergruppen. Jede Person sieht nur die, für die sie infrage kommt.

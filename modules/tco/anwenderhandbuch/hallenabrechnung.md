@@ -43,6 +43,8 @@ Klicke eine Person an, um rechts ihre Daten zu öffnen. Mit dem **X** oben recht
 
 ## Die Person im Detail
 
+![Person im Detail mit Rechnung und Positionen (erfundene Daten)](bilder/halle-person.png)
+
 Im Kopf stehen **Anschrift**, **E-Mail** und **Telefon** (anklickbar), die Zahl der offenen Rechnungen und Buchungen, **Offene Buchungen**, **Offene Rechnungen** (mit bereits gezahltem Anteil) und der **Gesamtbetrag**. Unter **Bevorzugter Versand** legst du fest, ob die Person ihre Rechnungen per **E-Mail** oder **WhatsApp** bekommt; das ist nur wählbar, wenn E-Mail-Adresse bzw. Handynummer gepflegt sind. Probleme der Person stehen darunter als Hinweis.
 
 ### Rechnungen
@@ -174,6 +176,8 @@ Die Rechnung bekommt den Status **Versendet**, der Versand wird als Notiz am Pap
 3. Sende dort die Nachricht und bestätige im Portal **Gesendet – als versendet markieren**. Mit **Nicht gesendet** bleibt alles, wie es war.
 
 ### Sammelversand
+
+![Dialog Sammelversand Hallenrechnungen (erfundene Namen)](bilder/halle-sammelversand.png)
 
 Für alle Rechnungen im Status **In Bearbeitung** auf einmal.
 

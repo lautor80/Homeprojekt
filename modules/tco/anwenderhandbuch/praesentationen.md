@@ -31,6 +31,8 @@ Bei Kennzahlen gilt: Ein Folientitel beginnt eine neue Folie; ohne Titel landen 
 
 ### Reiter Vorlagen
 
+![Reiter Vorlagen](bilder/praesentationen-vorlagen.png)
+
 Die Liste zeigt die hochgeladenen Vorlagen mit **Originaldatei** (herunterladen) und **Löschen**. Wer pflegen darf, lädt mit **Vorlage hochladen** eine neue: **Name**, **Beschreibung**, **Datei (.pptx)** und **Hochladen**. Tipp: die TCO-Beispielvorlage herunterladen, in PowerPoint anpassen und wieder hochladen.
 
 Eine Vorlage auswählen öffnet **Präsentation aus Vorlage**: Die App zeigt die erkannten Platzhalter. Unter **Eigene Platzhalter – Text eintragen** füllst du freie Texte; leer bleibt der Platzhalter stehen. **PowerPoint erstellen** lädt das Ergebnis.

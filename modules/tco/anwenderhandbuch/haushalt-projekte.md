@@ -80,6 +80,8 @@ Die Startseite der App **Projekte** zeigt alle Projekte mit **Projekt**, **Statu
 
 ## Ein Projekt im Detail
 
+![Projekt mit Prozessleiste und Reiter Übersicht](bilder/projekt-uebersicht.png)
+
 Oben die **Weg-Leiste**: Thema im Vorstand, Sitzung oder Umlauf, Beschluss, Projekt, Aufgaben, Abschluss. Ein Klick auf eine Station führt dorthin.
 
 Kopf rechts: **Übersicht** (zurück), **Stammdaten, Kosten, Antrag stellen**, **Projektbericht (PDF)**, **Förderschreiben (Word)** und **Projektantrag (PDF)**. Liegt der Antrag in Paperless, steht die DOKID darüber.
@@ -96,9 +98,13 @@ Kopf rechts: **Übersicht** (zurück), **Stammdaten, Kosten, Antrag stellen**, *
 
 ### Stammdaten, Kosten und Antrag
 
+![Reiter Kosten und Finanzierung](bilder/projekt-kosten.png)
+
 Im Dialog trägst du Bezeichnung, Zeitraum, **Verantwortlich** (ein Vorstandsmitglied, Livesuche), Bereich und Beschreibung ein. Unter **Kosten, Finanzierung und Folgekosten** legst du mit **Position** Kosten, Zuschüsse, Eigenmittel, Darlehen oder Folgekosten an – je mit Betrag, Konto und Verteilung (**gleichmäßig über die Laufzeit**, **in einem Monat**, **von Hand je Monat** wie „2027-03: 4.500; 2027-04: 4.500“ oder **jährlich wiederkehrend**). Unten führen die Knöpfe durch die Genehmigung: **Beantragen**, dann **Genehmigen**, **Ablehnen** oder **Zurückstellen** (mit Grund), **Umsetzung beginnt**, **Abschließen**. Ein Projekt im Status Idee oder abgelehnt kannst du **Löschen**.
 
 ### Termine
+
+![Reiter Termine mit Vorgängen und Gantt-Diagramm (erfundene Namen)](bilder/projekt-termine.png)
 
 Je Vorgang: Bezeichnung, Dauer, **nach** (Vorgänger, für Abhängigkeiten), Verantwortlicher (Mitglied suchen), spätestens am und Fortschritt. Die Symbole: **Beschreibung und externer Verantwortlicher** (Bleistift), **Nach oben**, **Nach unten**, **Vorgang entfernen**. **Aufgaben aus Checkliste übernehmen** holt die Punkte einer Checkliste als Vorgänge, mit Terminen gerechnet vom Zieldatum.
 

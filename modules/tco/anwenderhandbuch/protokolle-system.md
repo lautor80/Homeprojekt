@@ -35,6 +35,8 @@ Filter: **Anwendung**, **Objekt**, **Schlüssel**, **Benutzer**, **Von**, **Bis*
 
 ## E-Mail-Protokoll im Einzelnen
 
+![E-Mail-Protokoll (erfundene Namen und Adressen)](bilder/mailprotokoll.png)
+
 Filter: **Suche (Name, Adresse, Vorgang, Betreff)**, **Anwendung / Vorgang**, **Status**, **Von**/**Bis**, **Sammeln nach**; **Suchen**, **Zurücksetzen**, **Aktualisieren**.
 
 Spalten: **Zeit**, **Anwendung**, **Vorgang**, **Empfänger**, **Person**, **Betreff**, **Absender**, **Ausgelöst von**, **Status**, **Rückmeldung** (Unzustellbar-Meldung oder Antwort) und **Fehler / Hinweis**. Ein Klick öffnet die Einzelheiten mit **Alle E-Mails an diese Adresse**, **Alle E-Mails zum Vorgang** und **Erneut senden** (mit Rückfrage).
