@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 15.12.2026 | KW 51 | 50 | 1 | 2 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 15.12.2026 | KW 51 | 51 | 1 | 2 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 15.12.2026 · KW 51 · 50 Änderungen
+14.12.2026 – 15.12.2026 · KW 51 · 51 Änderungen
 
-Schwerpunkte: TC Oberthal 41 · Euroflex 1 · Portalbasis 8
+Schwerpunkte: TC Oberthal 42 · Euroflex 1 · Portalbasis 8
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775))
 
@@ -69,6 +69,7 @@ Schwerpunkte: TC Oberthal 41 · Euroflex 1 · Portalbasis 8
 - 15.12.2026 [#771](https://github.com/lautor80/Homeprojekt/pull/771) Hallenabrechnung: Einmalkunde mit Verein/Firma und Anschrift
 - 15.12.2026 [#772](https://github.com/lautor80/Homeprojekt/pull/772) Hallenrechnung: Dankessatz nur bei Hallenmiete
 - 15.12.2026 [#774](https://github.com/lautor80/Homeprojekt/pull/774) Platzverwaltung: Serie buchen für Mannschaft / Gruppe (ohne Rechnung, Gruppe am Termin)
+- 15.12.2026 [#778](https://github.com/lautor80/Homeprojekt/pull/778) Vereinsdrucke: weißes TCO-Logo im Kopfband, auch bei hinterlegtem BMP-Logo
 
 ### Euroflex
 
