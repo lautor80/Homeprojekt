@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 60
 apps: /tco/haushalt, /tco/projekte
 fuer: Kassenwart, Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Im **Haushaltsplan** plant der Vorstand Einnahmen und Ausgaben für das Geschäftsjahr, verfolgt Soll und Ist und sieht, wie sich der Geldbestand über das Jahr entwickelt. Größere Vorhaben wie eine neue Flutlichtanlage werden als **Projekte** geplant: mit Kosten und Finanzierung, Terminplan, Arbeitseinsatz, Material, Förderung und Genehmigung.
 
@@ -135,7 +135,7 @@ Projektleiter: Abschließen
 - Aus einem Thema im Themenparkplatz wird mit **Projekt anlegen** direkt ein Projekt. Die Aufgaben des Themas werden Vorgänge. Die Anlagen bleiben beim Thema und stehen im Projekt unter **Anlagen** mit dem Zusatz „aus Thema …“.
 - Unter **Anlagen** (Reiter Übersicht) ziehst du Dateien auf die Seite oder fügst einen Screenshot mit Strg+V ein; **Link verknüpfen** hängt eine Web-Adresse an. Entfernen kannst du hier nur, was direkt am Projekt hängt.
 - Zahlungen erscheinen im Projekt, wenn du den Beleg in den [FI-Belegen](kapitel:tco-fi-belege) mit **Mit Projekt verknüpfen** zuordnest.
-- Der Reiter **Kapazität** zeigt je eingeplanter Person und Monat **Belastung / Angebot** in Stunden, mit „hier“ für den Anteil dieses Projekts. Rot heißt mehr Arbeit als Zeit. Wie die Rechnung geht, steht bei den [Vorstandssitzungen](kapitel:tco-vorstandssitzungen) unter Kapazität.
+- Der Reiter **Kapazität** zeigt je eingeplanter Person und Monat **Belastung / Angebot** in Stunden, mit „hier“ für den Anteil dieses Projekts. Das Säulendiagramm darüber trennt je Monat dieses Projekt, andere Arbeit und Vorgemerktes, gestrichelt das Angebot. Rot heißt mehr Arbeit als Zeit. Wie die Rechnung geht, steht bei den [Vorstandssitzungen](kapitel:tco-vorstandssitzungen) unter Kapazität.
 
 ## Wenn etwas nicht klappt
 

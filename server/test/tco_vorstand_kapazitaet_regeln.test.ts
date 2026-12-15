@@ -67,6 +67,7 @@ test('Zellen: Angebot üblich und abweichend, Ist + Bedarf, vorgemerkt zählt ni
     ['2027-01', 10, false, 8, 1, 2, 9, 0, 90, 'GELB', 1, 7],
     ['2027-02', 0, true, 0, 0, 0, 0, 20, 0, 'FREI', 0, 0],
   ]);
+  assert.deepEqual(z.map((x) => x.aus_projekten), [0, 6, 0], 'Bedarf aus Projekten: nur feste Posten mit Projekt');
   const s = summenZellen(monate, [{ zellen: z }, { zellen: zellen(monate, [], [], { standard: null, monate: new Map() }) }]);
-  assert.deepEqual([s[1].angebot, s[1].last, s[1].prozent, s[1].projekt], [10, 9, 90, 7], 'Personen ohne Angebot zählen in der Summe des Angebots nicht mit');
+  assert.deepEqual([s[1].angebot, s[1].last, s[1].prozent, s[1].projekt, s[1].aus_projekten], [10, 9, 90, 7, 6], 'Personen ohne Angebot zählen in der Summe des Angebots nicht mit');
 });

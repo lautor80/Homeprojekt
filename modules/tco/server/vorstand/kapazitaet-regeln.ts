@@ -96,6 +96,8 @@ export interface Zelle {
   angebot: number | null; eigen: boolean;
   /** offene Stunden, bestätigte und gemeldete Stunden, Belastung = Ist + Bedarf */
   bedarf: number; ist: number; gemeldet: number; last: number;
+  /** davon aus Projekten (Ressourcenplan und Aufgaben mit Projekt); der Rest des Bedarfs sind Aufgaben ohne Projekt */
+  aus_projekten: number;
   /** aus beantragten Projekten – zählt nicht zur Auslastung */
   vorgemerkt: number;
   prozent: number | null; ampel: Ampel;
@@ -113,6 +115,7 @@ export function zellen(
   return monate.map((monat) => {
     const fest = posten.filter((p) => !p.vorgemerkt);
     const bedarf = std2(fest.reduce((s, p) => s + (p.monate[monat] ?? 0), 0));
+    const aus_projekten = std2(fest.filter((p) => p.projekt).reduce((s, p) => s + (p.monate[monat] ?? 0), 0));
     const vorgemerkt = std2(posten.filter((p) => p.vorgemerkt).reduce((s, p) => s + (p.monate[monat] ?? 0), 0));
     const im = ist.filter((z) => z.monat === monat);
     const istStd = std2(im.reduce((s, z) => s + z.stunden, 0));
@@ -120,7 +123,7 @@ export function zellen(
     const eigen = angebot.monate.has(monat);
     const an = eigen ? angebot.monate.get(monat)! : angebot.standard;
     const last = std2(bedarf + istStd);
-    const z: Zelle = { monat, angebot: an, eigen, bedarf, ist: istStd, gemeldet, last, vorgemerkt, ...auslastung(an, last), frei: an == null ? null : std2(an - last) };
+    const z: Zelle = { monat, angebot: an, eigen, bedarf, aus_projekten, ist: istStd, gemeldet, last, vorgemerkt, ...auslastung(an, last), frei: an == null ? null : std2(an - last) };
     if (projektId !== undefined) {
       z.projekt = std2(posten.filter((p) => p.projekt?.id === projektId).reduce((s, p) => s + (p.monate[monat] ?? 0), 0)
         + im.filter((x) => x.projekt_id === projektId).reduce((s, x) => s + x.stunden, 0));
@@ -138,7 +141,7 @@ export function summenZellen(monate: string[], personen: { zellen: Zelle[] }[]):
     const sum = (f: (z: Zelle) => number) => std2(zs.reduce((s, z) => s + f(z), 0));
     const last = sum((z) => z.last);
     return {
-      monat, angebot, eigen: false, bedarf: sum((z) => z.bedarf), ist: sum((z) => z.ist), gemeldet: sum((z) => z.gemeldet), last, vorgemerkt: sum((z) => z.vorgemerkt),
+      monat, angebot, eigen: false, bedarf: sum((z) => z.bedarf), aus_projekten: sum((z) => z.aus_projekten), ist: sum((z) => z.ist), gemeldet: sum((z) => z.gemeldet), last, vorgemerkt: sum((z) => z.vorgemerkt),
       ...auslastung(angebot, last), frei: angebot == null ? null : std2(angebot - last),
       ...(zs.some((z) => z.projekt !== undefined) ? { projekt: sum((z) => z.projekt ?? 0) } : {}),
     };
