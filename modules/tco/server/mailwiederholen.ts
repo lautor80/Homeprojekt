@@ -3,7 +3,7 @@
  *
  * - Mails mit Zugangslinks werden nie gespeichert; hier wird ein neuer Link erzeugt (Registrierung, Einladung), ältere werden ungültig.
  * - Nach erfolgreicher Wiederholung einer normalen Mail wird nachgezogen, was der erste Versand getan hätte
- *   (Hallenrechnung „versendet“, Verzehrbeleg „per Mail versendet“).
+ *   (Hallenrechnung „versendet“, Verzehrbeleg „per Mail versendet“, Glückwunsch „gratuliert“).
  */
 import { BusinessError } from '../../../server/src/errors.js';
 import type { Tx } from '../../../server/src/db.js';
@@ -40,6 +40,16 @@ export async function mailFolge(tx: Tx, f: MailFolge): Promise<string[] | null> 
     // Zuwendungsbestätigung: erst die erfolgreiche Wiederholung gilt als versendet
     await tx`update tco.zuw_kopf set versand_status = 'GESENDET', versand_am = now(), versand_an = ${String(f.an)}, versand_hinweis = null
               where zbnr = ${String(f.zbnr)} and status = 'A'`;
+    return [];
+  }
+  if (f.art === 'GLUECKWUNSCH') {
+    // Glückwunsch: erst die erfolgreiche Wiederholung gilt als gratuliert (Liste „Geburtstage und Jubiläen“, Job sendet nicht doppelt)
+    const [da] = await tx`select 1 from tco.glueckwuensche where adrnr = ${String(f.adrnr)} and art = ${String(f.anlass)} and zahl = ${Number(f.zahl)}`;
+    if (!da) {
+      await tx`insert into tco.glueckwuensche (adrnr, art, zahl, jahr, an, betreff, motiv, gesendet_von)
+               values (${String(f.adrnr)}, ${String(f.anlass)}, ${Number(f.zahl)}, ${Number(f.jahr)}, ${String(f.an)}, ${String(f.betreff)},
+                       ${String(f.motiv ?? '')}, ${String(f.gesendet_von ?? '')})`;
+    }
     return [];
   }
   return null;

@@ -50,6 +50,7 @@ import { sperren as platzSperren, sperreVorschau } from './sperre.js';
 import { freieZeiten, freiPruefen, vormerken, vormerkungenLesen, vormerkungLoeschen } from './frei.js';
 import { buchungssperreLesen } from '../mahnung/lauf.js';
 import { sperrText, sperrTextZahler } from '../mahnung/logik.js';
+import { mailTippfehler } from '../../../../server/src/lib/mailtippfehler.js';
 
 export const P_PLATZ = { buchen: 'tco.platzbuchung:edit', admin: 'tco.platz:admin', abotermine: 'tco.platz:abotermine', serie: 'tco.platz:serie', verwalten: 'tco.platzbuchung:verwalten' };
 
@@ -129,7 +130,8 @@ const registrierung = z.object({
   benutzername: z.string().trim().min(3, 'Benutzername: mindestens 3 Zeichen').max(50).regex(/^[a-zA-Z0-9._@+-]+$/, 'Benutzername: nur Buchstaben, Ziffern, . _ - @'),
   vorname: z.string().trim().min(1, 'Bitte den Vornamen angeben.').max(60),
   nachname: z.string().trim().min(1, 'Bitte den Nachnamen angeben.').max(60),
-  email: z.string().trim().email('Bitte eine gültige E-Mail-Adresse angeben.').max(120),
+  email: z.string().trim().email('Bitte eine gültige E-Mail-Adresse angeben.').max(120)
+    .superRefine((x, ctx) => { const r = mailTippfehler(x); if (r) ctx.addIssue({ code: 'custom', message: `Die E-Mail-Adresse „${x}“ enthält vermutlich einen Tippfehler – gemeint ist wohl „${r}“. Bitte korrigieren.` }); }),
   telefon: z.string().trim().max(40).nullish(),
   nachricht: z.string().trim().max(500).nullish(),
   passwort: z.string().max(200).nullish(),

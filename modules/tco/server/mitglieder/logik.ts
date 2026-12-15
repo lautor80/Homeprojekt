@@ -5,6 +5,7 @@ import { condense, dat, heute } from '../format.js';
 import { austragenText, gekuendigteAustragen, mitgliedGruppen } from '../gruppen/logik.js';
 import { familienAdrnrs, verknuepfteAdrnrs } from './familie.js';
 import { emailUnzustellbar } from '../emailsperre.js';
+import { mailTippfehlerPruefen } from '../../../../server/src/lib/mailtippfehler.js';
 
 /**
  * Port von Z2UI5_CL_TCO_MITGLIEDER / ZCL_TCO_MITGLIEDER: Mitgliederliste, Objektseite
@@ -303,6 +304,7 @@ export async function kopfSichern(tx: Db, adrnr: string, k: Kopf) {
   const m = await mitgliedLesen(tx, adrnr);
   if (!condense(k.nachname)) throw new BusinessError('Bitte einen Nachnamen angeben.');
   if (!emailGueltig(k.email.trim())) throw new BusinessError('Die E-Mail-Adresse ist ungültig.');
+  mailTippfehlerPruefen(k.email);
   if (m.austritt && k.eintritt && m.austritt < k.eintritt) throw new BusinessError(`Der Eintritt liegt nach dem Austritt am ${dat(m.austritt)}.`);
   const nn = condense(k.nachname);
   await tx`update tco.mitglieder set anrede = ${k.anrede || null}, vorname = ${condense(k.vorname) || null}, nachname = ${nn},
@@ -625,6 +627,7 @@ export async function mitgliedNeu(tx: Db, n: Neu): Promise<{ adrnr: string; mitg
   if (!n.eintritt) throw new BusinessError('Bitte ein gültiges Eintrittsdatum angeben.');
   const email = n.email.trim();
   if (!emailGueltig(email)) throw new BusinessError('Die E-Mail-Adresse ist ungültig.');
+  mailTippfehlerPruefen(email);
   const ls = n.zahlungsart === 'L';
   const iban = normalisieren(n.iban), bic = normalisieren(n.bic);
   let zahler = '';

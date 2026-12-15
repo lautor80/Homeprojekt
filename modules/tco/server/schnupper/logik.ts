@@ -4,6 +4,7 @@ import { condense, heute } from '../format.js';
 import { emailGueltig, leer, normName } from '../mitglieder/logik.js';
 import { mobilnummer } from '../kommunikation.js';
 import { prozessSchritte, type ProzessAngebot, type ProzessSchritt } from './prozess.js';
+import { mailTippfehlerPruefen } from '../../../../server/src/lib/mailtippfehler.js';
 
 /**
  * Schnuppertraining (#86): öffentliche Anmeldung ohne Portalzugang. Die Person wird im Mitgliederstamm angelegt
@@ -47,6 +48,7 @@ export function pruefen(d: Anmeldung): void {
   const email = leer(d.email), mobil = leer(d.mobil);
   if (!email && !mobil) throw new BusinessError('Bitte eine E-Mail-Adresse oder Handynummer angeben, damit sich ein Trainer melden kann.');
   if (email && !emailGueltig(email)) throw new BusinessError('Die E-Mail-Adresse ist ungültig.');
+  mailTippfehlerPruefen(email);
   if (mobil && mobil.replace(/\D/g, '').length < 6) throw new BusinessError('Die Handynummer ist ungültig.');
   if (d.termine.tage.some((t) => !(TAGE as readonly string[]).includes(t)) || d.termine.zeiten.some((z) => !(ZEITEN as readonly string[]).includes(z))) {
     throw new BusinessError('Ungültige Terminauswahl.');

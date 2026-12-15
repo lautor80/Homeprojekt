@@ -15,6 +15,7 @@ import { unterlageAblegen } from './dokumente.js';
 import { plAktiv } from '../verein.js';
 import { kennwortLinkSenden, portalUrl, unbekanntesKennwort } from '../../../../server/src/kennwort.js';
 import { benutzerAnlegen, buchungsrechtSichern, freierBenutzername, istBcrypt, mitgliedBenutzerVerknuepfen, rolleSicherstellen, ROLLE, ROLLE_MITGLIED } from '../platz/registrierung.js';
+import { mailTippfehlerPruefen } from '../../../../server/src/lib/mailtippfehler.js';
 
 /**
  * „Meine Mitgliedschaft“ – Selbstauskunft und -pflege für Mitglieder (Berechtigung tco.meinedaten:edit).
@@ -93,6 +94,7 @@ export async function kontaktSichern(tx: Db, benutzerId: string, k: Kontakt): Pr
   const adrnr = await eigeneAdrnr(tx, benutzerId);
   const m = await mitgliedLesen(tx, adrnr);
   if (!emailGueltig(k.email.trim())) throw new BusinessError('Die E-Mail-Adresse ist ungültig.');
+  mailTippfehlerPruefen(k.email);
   if (!condense(k.strasse) || !condense(k.plz) || !condense(k.ort)) throw new BusinessError('Bitte Straße, PLZ und Ort angeben.');
   await kopfSichern(tx, adrnr, {
     anrede: leer(m.anrede), vorname: leer(m.vorname), nachname: leer(m.nachname), geburtsdatum: m.geburtsdatum, eintritt: m.eintritt,

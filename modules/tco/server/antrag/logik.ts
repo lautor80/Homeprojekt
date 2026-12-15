@@ -8,6 +8,7 @@ import { familieVerknuepfen, familienAdrnrs } from '../mitglieder/familie.js';
 import { adrnrZumToken, alsMitgliedMarkieren, schnupperFuerPerson } from '../schnupper/logik.js';
 import { angebotAnnehmen, angebotDaten, bankAusStamm } from './angebot.js';
 import { altKey, beginnFuer, kategorieVon, umstellungPlan, type LaufVertrag } from './plan.js';
+import { mailTippfehlerPruefen } from '../../../../server/src/lib/mailtippfehler.js';
 
 export { altKey, beginnFuer, kategorieVon, umstellungPlan, type Kategorie, type LaufVertrag } from './plan.js';
 
@@ -103,11 +104,13 @@ export function pruefen(d: AntragDaten, b: AntragBank, artenListe: { art: string
     for (const t of tr) if (arten.get(t)?.kategorie !== 'TRAINING') throw new BusinessError(`${wer}Unbekannte Trainingseinheit.`);
     if (tr.length && a > ALTER_TRAINING_BIS) throw new BusinessError(`${wer}Jugendtraining gibt es nur bis 21 Jahre.`);
     if (p.email && !emailGueltig(p.email.trim())) throw new BusinessError(`${wer}Die E-Mail-Adresse ist ungültig.`);
+    mailTippfehlerPruefen(p.email, wer);
   }
   const namen = d.personen.map((p) => `${normName(`${p.vorname} ${p.nachname}`)}|${p.geburtsdatum}`);
   if (new Set(namen).size !== namen.length) throw new BusinessError('Eine Person ist doppelt im Antrag.');
   if (!condense(d.strasse) || !condense(d.plz) || !condense(d.ort)) throw new BusinessError('Bitte die vollständige Anschrift angeben.');
   if (!d.email || !emailGueltig(d.email.trim())) throw new BusinessError('Bitte eine gültige E-Mail-Adresse angeben.');
+  mailTippfehlerPruefen(d.email);
   if (alter(d.personen[0].geburtsdatum) < 18 && !condense(d.erziehungsberechtigt ?? '')) {
     throw new BusinessError('Für Minderjährige bitte den Namen der/des Erziehungsberechtigten angeben (stellt den Antrag).');
   }

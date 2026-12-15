@@ -130,6 +130,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - Es erscheinen nur aktive Mitglieder, die am Tag des Anlasses Mitglied sind. Am 29.02. Geborene stehen in Nicht-Schaltjahren am 01.03.
 - Geburtsdaten und Glückwünsche sieht nur, wer Mitglieder ansehen darf.
 - Wünscht jemand keinen Glückwunsch, geht nur noch die Testmail.
+- Scheitert ein Glückwunsch an einer Störung des Versands (Internet oder Mailserver kurz weg), sendet das Portal ihn nach 5, 15 und 60 Minuten noch einmal. Klappt das nicht, holt der Job *Geburtstagsglückwünsche per E-Mail* ihn an einem der nächsten drei Tage nach. Wer keinen gescheiterten Versuch hatte, bekommt nie nachträglich einen Glückwunsch.
+- Geht ein Glückwunsch erst beim erneuten Senden aus dem E-Mail-Protokoll hinaus, steht er danach auch hier als „gratuliert“.
 
 ## Wenn etwas nicht klappt
 
@@ -137,4 +139,5 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | --- | --- |
 | Die E-Mail kommt ohne Logo an. | Die Portal-Adresse ist in den Einstellungen nicht eingerichtet. |
 | **Glückwunsch senden** ist grau. | Keine E-Mail-Adresse, kein Text oder das Mitglied wünscht keinen Glückwunsch. |
+| Ein Glückwunsch ging nicht hinaus (E-Mail-Protokoll: Fehler). | Bei einer Netzstörung holt das Portal ihn selbst nach. Sonst im E-Mail-Protokoll **Erneut senden** oder hier **Erneut gratulieren**. |
 | Ein Jubiläum fehlt. | Das Eintrittsdatum im Mitgliederstamm prüfen, und ob die Zahl der Jahre in den Einstellungen steht. |

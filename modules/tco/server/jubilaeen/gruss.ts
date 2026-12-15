@@ -1,4 +1,5 @@
 import { BusinessError } from '../../../../server/src/errors.js';
+import { voruebergehenderFehler } from '../../../../server/src/lib/mailzustellung.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { condense } from '../format.js';
 import { kontaktLesen, mailSenden } from '../kommunikation.js';
@@ -91,6 +92,11 @@ export async function grussSenden(db: Db, v: Verein, b: GrussEingabe, wer: Absen
   const r = await mailSenden(v, {
     modus: 'senden', anwendung: ANWENDUNG, objekt: `${b.adrnr} ${anlassText(b.art, b.zahl)}`, an,
     betreff: b.test ? `[Test] ${b.betreff.trim()}` : b.betreff.trim(), text: await grussKarte(v, b), html: true, benutzer: wer.name, anhaenge: [],
+    // geht die E-Mail erst beim erneuten Senden hinaus (von Hand oder automatisch), hält mailFolge() den Glückwunsch fest
+    folge: b.test ? undefined : {
+      art: 'GLUECKWUNSCH', adrnr: b.adrnr, anlass: b.art, zahl: b.zahl, jahr: Number(a.datum.slice(0, 4)), an, betreff: b.betreff.trim(),
+      motiv: b.motiv, gesendet_von: wer.name,
+    },
   });
   if (r.status === 'fehler') throw new BusinessError(r.fehler || 'Der Glückwunsch konnte nicht gesendet werden.', 502);
   const protokoll = r.protokoll ?? null;
@@ -102,28 +108,61 @@ export async function grussSenden(db: Db, v: Verein, b: GrussEingabe, wer: Absen
   return { name: a.name, protokoll, text: b.test ? `Testmail an ${an} gesendet.${hinweis}` : `Glückwunsch an ${a.name} gesendet (${an}).${hinweis}` };
 }
 
-export interface HeuteErgebnis { gesendet: string[]; ohneMail: string[]; schon: string[]; keinGruss: string[]; fehler: string[]; text: string }
+export interface HeuteErgebnis {
+  gesendet: string[]; ohneMail: string[]; schon: string[]; keinGruss: string[]; fehler: string[];
+  /** Glückwünsche der letzten Tage, die wegen einer Störung des Versands nicht hinausgingen und jetzt nachgeholt wurden */
+  nachgeholt: string[];
+  text: string;
+}
 
-/** „Allen heute gratulieren“: Geburtstage von heute, denen noch niemand gratuliert hat – jeweils mit der Vorbelegung */
-export async function grussHeute(db: Db, v: Verein, wer: Absender, heute: string, motiv: string): Promise<HeuteErgebnis> {
+/**
+ * Glückwünsche der letzten `tage` Tage, deren E-Mail wegen einer vorübergehenden Störung (Netz, Mailserver kurz nicht erreichbar)
+ * scheiterte und die auch danach nicht hinausging – Schlüssel = Objekt im E-Mail-Protokoll („<adrnr> <n>. Geburtstag“).
+ * Geburtstage ohne gescheiterten Versuch werden nie nachgeholt (z. B. wenn der Job erst eingeplant wurde).
+ */
+export async function gescheiterteGruesse(db: Db, tage: number): Promise<Set<string>> {
+  if (tage < 1) return new Set();
+  const rows = await db`
+    select objekt, status, fehler from core.mail_protokoll
+     where anwendung = ${ANWENDUNG} and zeit >= now() - make_interval(days => ${tage + 1})`;
+  const gesendet = new Set(rows.filter((r) => r.status === 'gesendet').map((r) => String(r.objekt)));
+  return new Set(rows.filter((r) => r.status === 'fehler' && voruebergehenderFehler(r.fehler as string | null) && !gesendet.has(String(r.objekt)))
+    .map((r) => String(r.objekt)));
+}
+
+/**
+ * „Allen heute gratulieren“: Geburtstage von heute, denen noch niemand gratuliert hat – jeweils mit der Vorbelegung.
+ * nachholen > 0 (Job): auch Geburtstage der letzten n Tage, deren Glückwunsch an einer Störung des Versands scheiterte.
+ */
+export async function grussHeute(db: Db, v: Verein, wer: Absender, heute: string, motiv: string, nachholen = 0): Promise<HeuteErgebnis> {
   if (!motivGueltig(motiv)) throw new BusinessError('Dieses Bild gibt es nicht.');
   const jahr = Number(heute.slice(0, 4));
-  const heutige = alleGeburtstage(await personenLesen(db), jahr, await cfgLesen(db), heute).filter((z) => z.tage === 0);
+  const personen = await personenLesen(db);
+  const cfg = await cfgLesen(db);
+  const heutige = alleGeburtstage(personen, jahr, cfg, heute).filter((z) => z.tage === 0);
+  const gescheitert = await gescheiterteGruesse(db, nachholen);
+  // auch über den Jahreswechsel: am 1.1. den Geburtstag vom 31.12.
+  const nachzuholen = gescheitert.size
+    ? [...alleGeburtstage(personen, jahr, cfg, heute), ...alleGeburtstage(personen, jahr - 1, cfg, heute)]
+      .filter((z) => z.tage < 0 && z.tage >= -nachholen && gescheitert.has(`${z.adrnr} ${anlassText(z.art, z.zahl)}`))
+    : [];
   const gruesse = await gruesseLesen(db);
   const ohne = await keinGrussLesen(db);
-  const e: HeuteErgebnis = { gesendet: [], ohneMail: [], schon: [], keinGruss: [], fehler: [], text: '' };
-  for (const z of heutige) {
-    if (ohne.has(z.adrnr)) { e.keinGruss.push(z.name); continue; }
-    if (gruesse.has(anlassSchluessel(z.adrnr, z.art, z.zahl))) { e.schon.push(z.name); continue; }
+  const e: HeuteErgebnis = { gesendet: [], ohneMail: [], schon: [], keinGruss: [], fehler: [], nachgeholt: [], text: '' };
+  for (const z of [...heutige, ...nachzuholen]) {
+    const spaet = z.tage < 0;
+    if (ohne.has(z.adrnr)) { if (!spaet) e.keinGruss.push(z.name); continue; }
+    if (gruesse.has(anlassSchluessel(z.adrnr, z.art, z.zahl))) { if (!spaet) e.schon.push(z.name); continue; }
     const a = await grussVorbereiten(db, v, z.adrnr, 'GEBURTSTAG', z.zahl, unterschrift(wer), heute);
     if (!a.an) { e.ohneMail.push(z.name); continue; }
     try {
       await grussSenden(db, v, { adrnr: z.adrnr, art: 'GEBURTSTAG', zahl: z.zahl, an: a.an, betreff: a.betreff, text: a.text, motiv, test: false }, wer, heute);
-      e.gesendet.push(z.name);
+      (spaet ? e.nachgeholt : e.gesendet).push(spaet ? `${z.name} (Geburtstag am ${z.datum.slice(8, 10)}.${z.datum.slice(5, 7)}.)` : z.name);
     } catch (x) { e.fehler.push(`${z.name}: ${(x as Error).message}`); }
   }
   e.text = [
     e.gesendet.length ? `Glückwunsch gesendet an ${e.gesendet.join(', ')}.` : 'Kein Glückwunsch gesendet.',
+    e.nachgeholt.length ? `Nachgeholt nach Störung des Versands: ${e.nachgeholt.join(', ')}.` : '',
     e.schon.length ? `Schon gratuliert: ${e.schon.join(', ')}.` : '',
     e.ohneMail.length ? `Ohne E-Mail-Adresse: ${e.ohneMail.join(', ')}.` : '',
     e.keinGruss.length ? `Möchte keinen Glückwunsch: ${e.keinGruss.join(', ')}.` : '',

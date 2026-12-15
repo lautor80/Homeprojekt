@@ -507,6 +507,47 @@ test('Gratulieren: Recht aus der Migration, alle Geburtstage, Bilder öffentlich
     assert.equal(mails.length, nachJob);
     assert.ok(j.zeilen.some((z) => z.text === 'Theo Heute: schon gratuliert'));
 
+    // Nachholen: Gerd hatte gestern Geburtstag, der Versand scheiterte an einer Netzstörung – der Job holt ihn nach.
+    // Vera (vorgestern) hatte keinen gescheiterten Versuch: kein Glückwunsch im Nachhinein. Ein Adressfehler wird nie nachgeholt.
+    const GERD = '0000009271', VERA = '0000009272', ADRF = '0000009273';
+    const gestern = addTage(H, -1), vorgestern = addTage(H, -2);
+    const GJ2 = Number(gestern.slice(0, 4)) - 41 - ((Number(gestern.slice(0, 4)) - 41) % 4);
+    const GJ3 = Number(vorgestern.slice(0, 4)) - 45 - ((Number(vorgestern.slice(0, 4)) - 45) % 4);
+    try {
+      await sql`insert into tco.mitglieder (adrnr, vorname, nachname, mitglnrn, eintritt, austritt, geburtsdatum, email, geschlecht) values
+        (${GERD}, 'Gerd', 'Gestern', '9271', ${`${JAHR - 10}-03-01`}, null, ${`${GJ2}-${gestern.slice(5)}`}, 'gerd@example.org', '1'),
+        (${VERA}, 'Vera', 'Vorgestern', '9272', ${`${JAHR - 10}-03-01`}, null, ${`${GJ3}-${vorgestern.slice(5)}`}, 'vera@example.org', '2'),
+        (${ADRF}, 'Anna', 'Adressfehler', '9273', ${`${JAHR - 10}-03-01`}, null, ${`${GJ2 - 4}-${gestern.slice(5)}`}, 'anna@example.org', '2')`;
+      const gerdObjekt = `${GERD} ${Number(gestern.slice(0, 4)) - GJ2}. Geburtstag`;
+      await sql`insert into core.mail_protokoll (zeit, anwendung, objekt, an, betreff, status, fehler) values
+        (now() - interval '1 day', 'Glückwunsch', ${gerdObjekt}, 'gerd@example.org', 'Alles Gute', 'fehler', 'connect ENETUNREACH 78.46.5.205:587'),
+        (now() - interval '1 day', 'Glückwunsch', ${`${ADRF} ${Number(gestern.slice(0, 4)) - GJ2 + 4}. Geburtstag`}, 'anna@example.org', 'Alles Gute', 'fehler',
+         '550 5.1.1 <anna@example.org>: Recipient address rejected: User unknown')`;
+      const vorNach = mails.length;
+      j = await lauf();
+      assert.match(String(j.text), /Nachgeholt nach Störung des Versands: Gerd Gestern \(Geburtstag am /, String(j.text));
+      assert.ok(j.zeilen.some((z) => /^Gerd Gestern \(Geburtstag am \d\d\.\d\d\.\): Glückwunsch nachgeholt/.test(z.text)));
+      assert.deepEqual(mails.slice(vorNach).map((x) => x.an), ['gerd@example.org']);
+      assert.equal((await sql`select 1 from tco.glueckwuensche where adrnr = ${GERD}`).length, 1);
+      // noch ein Lauf: Gerd hat jetzt seinen Glückwunsch, nichts doppelt
+      const nachNach = mails.length;
+      j = await lauf();
+      assert.equal(mails.length, nachNach);
+
+      // Erneut senden aus dem E-Mail-Protokoll: der Glückwunsch gilt danach als gesendet (Folge „GLUECKWUNSCH“)
+      const { mailFolge } = await import('../../modules/tco/server/mailwiederholen.js');
+      const f = { art: 'GLUECKWUNSCH', adrnr: VERA, anlass: 'GEBURTSTAG', zahl: Number(vorgestern.slice(0, 4)) - GJ3, jahr: Number(vorgestern.slice(0, 4)),
+        an: 'vera@example.org', betreff: 'Alles Gute', motiv: 'netz', gesendet_von: 'Vera Vorstand' };
+      assert.deepEqual(await mailFolge(sql as never, f), []);
+      assert.deepEqual(await mailFolge(sql as never, f), [], 'zweimal: kein zweiter Eintrag');
+      assert.equal((await sql`select 1 from tco.glueckwuensche where adrnr = ${VERA}`).length, 1);
+    } finally {
+      await sql`delete from tco.mitglieder where adrnr in (${GERD}, ${VERA}, ${ADRF})`;
+      await sql`delete from tco.glueckwuensche where adrnr in (${GERD}, ${VERA}, ${ADRF})`;
+      await sql`delete from core.mail_protokoll where objekt like ${'00000092%'}`;
+      belegeMitglieder += (await sql`select count(*)::int as n from core.change_header where object_type = 'MITGLIED' and object_key in (${GERD}, ${VERA}, ${ADRF})`)[0].n;
+    }
+
     // Standardtexte stehen unter Einstellungen → E-Mail-Texte; ein eigener Text gilt für die Vorbelegung
     const t = await admin('GET', '/api/m/tco/mailtexte');
     assert.equal(t.status, 200);
