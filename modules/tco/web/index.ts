@@ -179,6 +179,77 @@ const kpiHaushalt = async (): Promise<TileKpi> => {
   return { value: String(k.ueberschritten), label: k.ueberschritten === 1 ? 'Budget überschritten' : 'Budgets überschritten', state: k.ueberschritten ? 'Negative' : k.beobachten ? 'Critical' : 'Positive' };
 };
 
+// Anzahlen für weitere Kacheln (Wunsch Torsten 15.12.2026) – je Kachel der Lese-Endpunkt der App, also mit deren Recht und Sicht
+const anzahl = (n: number, eins: string, mehr: string, state?: TileKpi['state']): TileKpi => ({ value: String(n), label: n === 1 ? eins : mehr, state });
+const offenState = (n: number): TileKpi['state'] => (n ? 'Critical' : 'Positive');
+
+// Meine Aufgaben: offene und in Arbeit befindliche Schritte des angemeldeten Benutzers
+const kpiMeineAufgaben = async (): Promise<TileKpi> => {
+  const d = await api.get<{ schritte: { status: string }[] }>(`${TCO}/vorstand/meine/schritte`);
+  const n = d.schritte.filter((s) => s.status === 'OFFEN' || s.status === 'IN_ARBEIT').length;
+  return anzahl(n, 'offene Aufgabe', 'offene Aufgaben', offenState(n));
+};
+// Meine Gutscheine: eingelöste Gutscheine mit Restguthaben, die noch nicht abgelaufen sind
+const kpiMeineGutscheine = async (): Promise<TileKpi> => {
+  const d = await api.get<{ gutscheine: { rest: number; abgelaufen: boolean; status: string }[] }>(`${TCO}/gutscheine/meine`);
+  const n = d.gutscheine.filter((g) => g.status !== 'STORNIERT' && !g.abgelaufen && g.rest > 0).length;
+  return anzahl(n, 'mit Guthaben', 'mit Guthaben', n ? 'Positive' : 'None');
+};
+// Mitgliedsanträge im Eingang (noch nicht übernommen oder abgelehnt)
+const kpiAntraege = async (): Promise<TileKpi> => {
+  const l = await api.get<unknown[]>(`${TCO}/mitgliedsantraege?status=EINGANG`);
+  return anzahl(l.length, 'Antrag im Eingang', 'Anträge im Eingang', offenState(l.length));
+};
+// Zugänge: offene Registrierungen von Mitgliedern und Hallennutzern – je nach Recht nur der Teil, den der Benutzer sieht
+const kpiZugaenge = async (): Promise<TileKpi> => {
+  const r = await Promise.allSettled([
+    api.get<unknown[]>(`${TCO}/registrierungen/mitglieder?status=OFFEN`),
+    api.get<unknown[]>(`${TCO}/platz/admin/registrierungen?status=OFFEN`),
+  ]);
+  const ok = r.filter((x): x is PromiseFulfilledResult<unknown[]> => x.status === 'fulfilled');
+  if (!ok.length) throw new Error('keine Registrierungen lesbar');
+  const n = ok.reduce((s, x) => s + x.value.length, 0);
+  return anzahl(n, 'zur Bestätigung', 'zur Bestätigung', offenState(n));
+};
+// Teilnehmer Jugendtraining der laufenden Saison (Server nimmt ohne Angabe die aktuelle Saison)
+const kpiTeilnehmer = async (): Promise<TileKpi> => {
+  const l = await api.get<{ teilnehmer: unknown[] }>(`${TCO}/teilnehmer`);
+  return anzahl(l.teilnehmer.length, 'Teilnehmer', 'Teilnehmer');
+};
+// Schnuppertraining: offene Anmeldungen, kritisch, solange neue noch nicht kontaktiert sind
+const kpiSchnupper = async (): Promise<TileKpi> => {
+  const d = await api.get<{ zeilen: { status: string }[] }>(`${TCO}/schnuppertraining?filter=OFFEN`);
+  const neu = d.zeilen.some((z) => z.status === 'NEU');
+  return anzahl(d.zeilen.length, 'offene Anmeldung', 'offene Anmeldungen', neu ? 'Critical' : 'None');
+};
+// Gutscheine (Halle): gültige mit Restguthaben; kritisch, solange Bestellungen auf Zahlung warten
+const kpiGutscheine = async (): Promise<TileKpi> => {
+  const d = await api.get<{ gutscheine: { rest: number; abgelaufen: boolean; status: string }[] }>(`${TCO}/gutscheine`);
+  const n = d.gutscheine.filter((g) => (g.status === 'AUSGESTELLT' || g.status === 'EINGELOEST') && !g.abgelaufen && g.rest > 0).length;
+  const bestellt = d.gutscheine.filter((g) => g.status === 'BESTELLT').length;
+  if (bestellt) return anzahl(bestellt, 'wartet auf Zahlung', 'warten auf Zahlung', 'Critical');
+  return anzahl(n, 'gültiger Gutschein', 'gültige Gutscheine');
+};
+// Projekte: alle, die weder abgeschlossen noch abgelehnt sind
+const kpiProjekte = async (): Promise<TileKpi> => {
+  const l = await api.get<{ projekte: { status: string }[] }>(`${TCO}/projekte`);
+  const n = l.projekte.filter((p) => p.status !== 'ABGESCHLOSSEN' && p.status !== 'ABGELEHNT').length;
+  return anzahl(n, 'laufendes Projekt', 'laufende Projekte');
+};
+// Zuwendungsbestätigungen: offene Spender aus dem Vorschlag – im ersten Halbjahr für das Vorjahr (wie die App selbst)
+const kpiZuwendung = async (): Promise<TileKpi> => {
+  const h = new Date();
+  const jahr = h.getMonth() < 6 ? h.getFullYear() - 1 : h.getFullYear();
+  const v = await api.get<{ anzahl_offen: number }>(`${TCO}/zuwendung/vorschlag?jahr=${jahr}`);
+  return anzahl(v.anzahl_offen, `offen ${jahr}`, `offen ${jahr}`, offenState(v.anzahl_offen));
+};
+// Sponsoren: aktive Sponsoren
+const kpiSponsoren = async (): Promise<TileKpi> => {
+  const d = await api.get<{ sponsoren: { aktiv: boolean }[] }>(`${TCO}/sponsoren`);
+  const n = d.sponsoren.filter((s) => s.aktiv).length;
+  return anzahl(n, 'aktiver Sponsor', 'aktive Sponsoren');
+};
+
 /** TC Oberthal – Vereinsportal (Port der abap2UI5-Apps) */
 const mod: WebModule = {
   id: 'tco',
@@ -519,6 +590,8 @@ const mod: WebModule = {
     { text: 'Mitgliedergruppen', subtitle: 'Kategorien, Gruppen und Mannschaften im Baum', icon: 'tree', path: '/tco/gruppen', permission: 'tco.gruppen:display' },
     { text: 'Rundschreiben', subtitle: 'E-Mails an alle Mitglieder oder Gruppen, Versandprotokoll', icon: 'email', path: '/tco/rundschreiben', permission: 'tco.rundschreiben:display' },
     { text: 'Veröffentlichen', subtitle: 'Beiträge für die Homepage schreiben, Bildrechte prüfen, freigeben', icon: 'paper-plane', path: '/tco/veroeffentlichen', permission: 'tco.veroeffentlichen:display' },
+    { text: 'Mitgliedsanträge', subtitle: 'Aufnahmeanträge prüfen und übernehmen, Vertragsangebote', icon: 'personnel-view', path: '/tco/mitgliedsantraege', permission: 'tco.antraege:display', kpi: kpiAntraege },
+    { text: 'Zugänge', subtitle: 'Registrierungen freigeben, Benutzer zuordnen, EP3-Kunden abgleichen', icon: 'add-employee', path: '/tco/zugaenge', permission: 'tco.registrierung:mitglied|tco.platz:admin', kpi: kpiZugaenge },
     { text: 'Mitgliedsbeiträge', subtitle: 'Beitragsarten und Beträge je Zeitraum', icon: 'money-bills', path: '/tco/beitraege', permission: 'tco.beitraege:display' },
     { text: 'Mitglieder-Analyse', subtitle: 'Altersstruktur, Ein-/Austritte, Beiträge, Varianten', icon: 'pie-chart', path: '/tco/analyse', permission: 'tco.analyse:display' },
     { text: 'Datenauskunft', subtitle: 'Auskunft über gespeicherte Daten (Art. 15 DSGVO), Löschfristen ausgetretener Mitglieder', icon: 'shield', path: '/tco/datenauskunft', permission: 'tco.datenauskunft:display' },
@@ -527,8 +600,8 @@ const mod: WebModule = {
     { text: 'Turniere', subtitle: 'KO mit Nebenrunde, Monatsliga, Spaßturnier – Anmeldung und Live-Ergebnisse', icon: 'org-chart', path: '/tco/turniere', permission: 'tco.turnier:display' },
     { text: 'Spielberichte', subtitle: 'Mannschaftsspieltage und Meldelisten aus STB.LIGA.NU, Spielbericht erfassen, freigeben, einreichen', icon: 'form', path: '/tco/spielberichte', permission: 'tco.spielbericht:display' },
     { text: 'Anmeldematrix', subtitle: 'Mannschaftsmeldung je Saison: fest, Ersatz oder nicht – je Mitglied und Mannschaft', icon: 'table-view', path: '/tco/anmeldematrix', permission: 'tco.anmeldematrix:display' },
-    { text: 'Teilnehmer Jugendtraining', subtitle: 'Trefferliste, Mitglieder/Familienbeitrag, Trainingszeiten je Saison, E-Mail', icon: 'family-protection', path: '/tco/teilnehmer', permission: 'tco.teilnehmer:display' },
-    { text: 'Schnuppertraining', subtitle: 'Anmeldungen, Einheiten, Beitrittslink', icon: 'physical-activity', path: '/tco/schnuppertraining', permission: 'tco.schnupper:display' },
+    { text: 'Teilnehmer Jugendtraining', subtitle: 'Trefferliste, Mitglieder/Familienbeitrag, Trainingszeiten je Saison, E-Mail', icon: 'family-protection', path: '/tco/teilnehmer', permission: 'tco.teilnehmer:display', kpi: kpiTeilnehmer },
+    { text: 'Schnuppertraining', subtitle: 'Anmeldungen, Einheiten, Beitrittslink', icon: 'physical-activity', path: '/tco/schnuppertraining', permission: 'tco.schnupper:display', kpi: kpiSchnupper },
     { text: 'Trainingsplan erstellen', subtitle: 'Jahreskalender Jugendtraining: Vorgaben, Sondertermine, Freigabe, Ausdruck', icon: 'date-time', path: '/tco/trainingsplan', permission: 'tco.trainingsplan:edit' },
     { text: 'Abrechnung Jugendtraining', subtitle: 'Trainingszeiten, Zeitnachweise, Trainerentgelte', icon: 'family-care', path: '/tco/jugendtraining', permission: 'tco.jt:display' },
     { text: 'Altersklassen Folgejahr', subtitle: 'Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter', icon: 'future', path: '/tco/altersklassen', permission: 'tco.altersklassen:display' },
@@ -554,9 +627,9 @@ const mod: WebModule = {
     { text: 'Spielpartner finden', subtitle: 'Gesuch aufgeben, zusagen, passende Spieler für Einzel und Doppel finden', icon: 'collaborate', path: '/tco/spielpartner', permission: 'tco.spielpartner:edit' },
     { text: 'Geburtstage und Jubiläen', subtitle: 'Runde Geburtstage, Vereinsjubiläen, Ehrungen – Liste, CSV, Druck', icon: 'favorite', path: '/tco/jubilaeen', permission: 'tco.jubilaeen:display' },
     { text: 'Meine Arbeitsstunden', subtitle: 'Stand des Jahres sehen und geleistete Stunden melden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },
-    { text: 'Meine Aufgaben', subtitle: 'Aufgaben für den Vorstand: Stand melden, Anmerkungen und Dateien', icon: 'task', path: '/tco/meine-aufgaben', permission: 'tco.vorstand:helfer' },
-    { text: 'Meine Gutscheine', subtitle: 'Guthaben sehen und Gutscheine einlösen', icon: 'wallet', path: '/tco/meine-gutscheine', permission: 'tco.gutschein:einloesen' },
-    { text: 'Gutscheine', subtitle: 'Gutscheine und Zehnerkarten für die Halle ausstellen', icon: 'tags', path: '/tco/gutscheine', permission: 'tco.gutschein:display' },
+    { text: 'Meine Aufgaben', subtitle: 'Aufgaben für den Vorstand: Stand melden, Anmerkungen und Dateien', icon: 'task', path: '/tco/meine-aufgaben', permission: 'tco.vorstand:helfer', kpi: kpiMeineAufgaben },
+    { text: 'Meine Gutscheine', subtitle: 'Guthaben sehen und Gutscheine einlösen', icon: 'wallet', path: '/tco/meine-gutscheine', permission: 'tco.gutschein:einloesen', kpi: kpiMeineGutscheine },
+    { text: 'Gutscheine', subtitle: 'Gutscheine und Zehnerkarten für die Halle ausstellen', icon: 'tags', path: '/tco/gutscheine', permission: 'tco.gutschein:display', kpi: kpiGutscheine },
     { text: 'Arbeitsstunden', subtitle: 'Pflichtstunden je Jahr: Soll, Ist, Fehlstunden, Befreiungen, CSV', icon: 'time-account', path: '/tco/arbeitsstunden', permission: 'tco.arbeitsstunden:display' },
     { text: 'Schadensmeldungen', subtitle: 'Meldungen bearbeiten, Plätze sperren', icon: 'wrench', path: '/tco/instandhaltung', permission: 'tco.instandhaltung:display', kpi: kpiSchaden },
     { text: 'Zählerstände', subtitle: 'Strom, Gas, Wasser erfassen und auswerten', icon: 'measuring-point', path: '/tco/zaehler', permission: 'tco.zaehler:display', kpi: kpiZaehler },
@@ -569,9 +642,9 @@ const mod: WebModule = {
     { text: 'Jahresabschluss', subtitle: 'EAR, Vermögensübersicht, Anlagevermögen', icon: 'expense-report', path: '/tco/abschluss', permission: 'tco.abschluss:display' },
     { text: 'Kassenprüfung', subtitle: 'Bestände, Stichprobe der Belege, Feststellungen und Prüfbericht', icon: 'validate', path: '/tco/kassenpruefung', permission: 'tco.kassenpruefung:display' },
     { text: 'Haushaltsplan', subtitle: 'Budget je Konto, Soll-Ist, Liquidität, Vorhaben', icon: 'simulate', path: '/tco/haushalt', permission: 'tco.haushalt:display', kpi: kpiHaushalt },
-    { text: 'Projekte', subtitle: 'Kosten, Termine (Gantt), Arbeitseinsatz, Material, Projektantrag', icon: 'gantt-bars', path: '/tco/projekte', permission: 'tco.projekte:display' },
-    { text: 'Zuwendungsbestätigungen', subtitle: 'Spendenbescheinigungen: Einzel, Sammel, Jahreslauf', icon: 'signature', path: '/tco/zuwendung', permission: 'tco.zuwendung:display' },
-    { text: 'Sponsoren', subtitle: 'Bandenwerbung und Sponsorenverträge: Laufzeit, Kündigungstermin, Abrechnung', icon: 'customer-financial-fact-sheet', path: '/tco/sponsoren', permission: 'tco.sponsoren:display' },
+    { text: 'Projekte', subtitle: 'Kosten, Termine (Gantt), Arbeitseinsatz, Material, Projektantrag', icon: 'gantt-bars', path: '/tco/projekte', permission: 'tco.projekte:display', kpi: kpiProjekte },
+    { text: 'Zuwendungsbestätigungen', subtitle: 'Spendenbescheinigungen: Einzel, Sammel, Jahreslauf', icon: 'signature', path: '/tco/zuwendung', permission: 'tco.zuwendung:display', kpi: kpiZuwendung },
+    { text: 'Sponsoren', subtitle: 'Bandenwerbung und Sponsorenverträge: Laufzeit, Kündigungstermin, Abrechnung', icon: 'customer-financial-fact-sheet', path: '/tco/sponsoren', permission: 'tco.sponsoren:display', kpi: kpiSponsoren },
     { text: 'Dokumenten-Upload', subtitle: 'Belege gesammelt nach Paperless', icon: 'upload-to-cloud', path: '/tco/upload', permission: 'tco.upload:execute' },
     { text: 'Dokumenteneingang', subtitle: 'E-Mails und Anhänge nach Regeln ablegen, Prüfliste', icon: 'inbox', path: '/tco/dokumenteneingang', permission: 'tco.eingang:display', kpi: kpiEingang },
   ],

@@ -11,6 +11,7 @@ import { useHilfe } from '../hilfeKontext';
 import { PortalSuche } from '../components/PortalSuche';
 import { BREITE, useKlein } from '../geraet';
 import { useFavoriten } from '../favoriten';
+import { coreTiles } from '../shell/coreKacheln';
 import '../components/hilfe.css';
 
 
@@ -33,6 +34,7 @@ export function HomePage() {
 
   // Zusatzangaben je Pfad aus den Modul-Kacheln
   const extra = new Map<string, HomeTile>();
+  for (const t of coreTiles) if (can(t.permission)) extra.set(t.path, t);
   for (const m of modules) for (const t of m.tiles ?? []) if (can(t.permission)) extra.set(t.path, t);
   const kachel = (e: NavEntry): HomeTile => ({ ...extra.get(e.path!), text: e.text, icon: e.icon ?? extra.get(e.path!)?.icon ?? 'action', path: e.path! });
 
