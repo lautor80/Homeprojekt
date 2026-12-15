@@ -85,6 +85,12 @@ export function ciiXml(d: Rechnungsdaten): string {
     d.anzahl === 1 && order ? `<ram:BuyerOrderReferencedDocument>${el('ram:IssuerAssignedID', order)}</ram:BuyerOrderReferencedDocument>` : '',
     '</ram:ApplicableHeaderTradeAgreement>',
     '<ram:ApplicableHeaderTradeDelivery>',
+    // Lieferort (BG-13): belieferter Markt mit GLN (BT-71), Name (BT-70) und Anschrift (BG-15)
+    d.lieferort
+      ? ['<ram:ShipToTradeParty>', d.lieferort.gln ? el('ram:GlobalID', d.lieferort.gln, 'schemeID="0088"') : '', el('ram:Name', d.lieferort.name),
+        '<ram:PostalTradeAddress>', el('ram:PostcodeCode', d.lieferort.plz), el('ram:LineOne', d.lieferort.strasse), el('ram:CityName', d.lieferort.ort),
+        el('ram:CountryID', d.lieferort.land || 'DE'), '</ram:PostalTradeAddress>', '</ram:ShipToTradeParty>'].join('')
+      : '',
     von && von === bis ? `<ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime>${datum102(von)}</ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent>` : '',
     '</ram:ApplicableHeaderTradeDelivery>',
     '<ram:ApplicableHeaderTradeSettlement>',
