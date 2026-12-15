@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 70
 apps: /tco/jubilaeen, /tco/datenauskunft
 fuer: Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 Zwei Apps rund um die Mitgliederdaten: **Geburtstage und Jubiläen** für Glückwünsche per E-Mail und Ehrungen, und die **Datenauskunft** nach Datenschutzrecht mit Übersicht der Löschfristen.
 
@@ -73,6 +73,57 @@ Jede Auskunft wird protokolliert. Mitglieder holen sich ihre Auskunft auch selbs
 ### Löschfristen
 
 Je ausgetretenem Mitglied: **Austritt**, **Aufbewahren bis**, **Abgelaufen ab**, **Status** und **Hinderungsgründe** (z. B. offene Rechnung). **Nur abgelaufene** bzw. **Alle zeigen** schaltet die Liste um; **CSV** lädt sie für Excel. Gelöscht wird dabei nichts. Die Aufbewahrungsdauer (Vorgabe: Ende des Austrittsjahres + 10 Jahre) stellst du in den Einstellungen ein.
+
+## Funktionen im Einzelnen: Geburtstage und Jubiläen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Geburtstage und Jubiläen ansehen …*, *Ehrungen festhalten …* und *Mitgliedern per E-Mail gratulieren …* unter **Administration → Rollen**.
+
+### Glückwunsch per E-Mail
+- **So geht es:** Briefumschlag beim Mitglied → An, Bild, Betreff, Text → ggf. Testmail (Knopf links) → **Glückwunsch senden**.
+- **Wer darf:** mit dem Recht zum Gratulieren; nur mit Adresse und wenn **erwünscht** angehakt ist.
+- **Danach:** Die HTML-E-Mail mit Vereinslogo geht hinaus und steht im E-Mail-Protokoll; in der Liste steht „gratuliert …“. Mit **Zugleich als Ehrung … festhalten** auch die Ehrung.
+
+### Allen heute gratulieren
+- **So geht es:** Hinweis oben → **Allen heute gratulieren …** → **Glückwünsche senden**.
+- **Wer darf:** wie oben.
+- **Danach:** Jedes Geburtstagskind von heute mit Adresse und Wunsch bekommt die Vorlage seines Anlasses.
+
+### Glückwunsch erwünscht / nicht erwünscht
+- **So geht es:** Haken **erwünscht** in der Zeile.
+- **Wer darf:** mit dem Pflegerecht.
+- **Danach:** Ohne Haken geht kein Glückwunsch mehr an das Mitglied, nur noch die Testmail an dich.
+
+### Ehrung festhalten / ändern / zurücknehmen
+- **So geht es:** **Geehrt** bzw. Bleistift → Anlass, Geehrt am, Geehrt durch, Notiz → **Sichern**; **Zurücknehmen** → bestätigen; **Sonstige Ehrung** für Anlässe ohne Jubiläum.
+- **Wer darf:** mit *Ehrungen festhalten …*.
+- **Danach:** Die Ehrung steht in der Liste und im Reiter **Ehrungen**; Zurücknehmen löscht sie.
+
+### CSV / Druckliste
+- **So geht es:** **CSV** bzw. **Druckliste**.
+- **Wer darf:** alle mit Leserecht.
+- **Danach:** die gefilterte Liste als Datei bzw. PDF im Vereinslayout.
+
+### Einstellungen
+- **So geht es:** Zahnrad → Stufen, Unterschrift … → **Sichern**; **Vorgabe einsetzen** füllt den Standardtext ein.
+- **Wer darf:** mit *Ehrungen festhalten …*.
+- **Danach:** Welche Anlässe in den Reitern erscheinen, ändert sich sofort.
+
+## Funktionen im Einzelnen: Datenauskunft
+
+### Auskunft anzeigen / PDF / JSON
+- **So geht es:** Reiter **Auskunft** → **Mitglied** → **Auskunft anzeigen**, **PDF** oder **JSON**.
+- **Wer darf:** Datenschutzbeauftragter oder Vorstand mit *Datenauskunft (Art. 15 DSGVO) … erzeugen*; Bankdaten im Klartext nur mit dem Bankdatenrecht.
+- **Danach:** Jede Auskunft steht im Reiter **Protokoll** (wer, wann, für wen).
+
+### Löschfristen als CSV
+- **So geht es:** Reiter **Löschfristen** → Filter → **CSV-Export**.
+- **Wer darf:** wie oben.
+- **Danach:** Liste der ausgetretenen Mitglieder mit Fristen; gelöscht wird nichts automatisch.
+
+### Einstellungen der Datenauskunft
+- **So geht es:** Einstellungen → Aufbewahrungsfrist, Texte des Deckblatts (leer = Vorgabe) → **Sichern**.
+- **Wer darf:** mit *Einstellungen der Datenauskunft pflegen*.
+- **Danach:** Fristen und Deckblatt gelten für alle künftigen Auskünfte.
 
 ## Gut zu wissen
 
