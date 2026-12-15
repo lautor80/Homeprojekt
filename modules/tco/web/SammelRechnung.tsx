@@ -37,6 +37,8 @@ const komma = (n: number | null | undefined) => (n === null || n === undefined ?
  */
 interface Zeile {
   id: string; zeile: string; wahl: string; vorschlaege: Treffer['vorschlaege']; vorname: string; nachname: string; email: string; rgnr: string | null; betrag: string;
+  /** Neuer Kunde (Einmalkunde): Verein/Firma, Anschrift und Telefon – Firma steht auf der Rechnung über dem Namen */
+  firma?: string; strasse?: string; plz?: string; ort?: string; telefon?: string;
   /** Anteil an der Splitbuchung (Einsätze aus dem Spielbericht; sonst 1) und Herkunft SB = aus Spielbericht */
   gewicht: number; quelle?: 'SB';
   /** aus Spielbericht: Schlüssel und Name des Spielers (Kontrolle Winterhallenrunde) und Grund, falls ausgelassen */
@@ -126,7 +128,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
   const menge = (zahlLesen(pos.menge) || 0);
   const aktiv = zeilen.filter((z) => z.wahl !== 'AUS');
   const zahlerFehlt = aktiv.some((z) => z.zahlerSuche && !zahlerVon(z));
-  const fehlerNeu = aktiv.some((z) => z.wahl === 'NEU' && !z.nachname.trim());
+  const fehlerNeu = aktiv.some((z) => z.wahl === 'NEU' && !z.nachname.trim() && !z.firma?.trim());
   // Beträge je Person: fester Preis × Menge oder Anteil am Gesamtbetrag; manuell geänderte Beträge zählen vorab
   const manuell = (z: Zeile) => z.betrag.trim() !== '' && Number.isFinite(zahl(z.betrag));
   const gesamtCent = Math.round(zahl(gesamt || '0') * 100);
@@ -156,7 +158,7 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
     frei && !pos.beschreibung.trim() && 'Unter „1 · Rechnungsposition“ fehlt der Text auf der Rechnung.',
     !!pos.prod_key && modus === 'JE' && !(menge > 0) && 'Die Menge muss größer als null sein.',
     preisFehlt && 'Unter „1 · Rechnungsposition“ fehlt der Preis.',
-    fehlerNeu && 'Bei einem neuen Kunden fehlt der Nachname.',
+    fehlerNeu && 'Bei einem neuen Kunden fehlt der Nachname oder der Verein/die Firma.',
     zahlerFehlt && 'Bei „Rechnung an anderen Zahler“ fehlt der Zahler.',
     betragFalsch && 'Ein Betrag je Person ist keine Zahl.',
     splitFehler,
@@ -234,7 +236,8 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
                                        // ausgelassene Spieler des Spieltags erscheinen in der Kontrolle Winterhallenrunde mit Grund
                                        ausgelassen: zeilen.filter((z) => z.quelle === 'SB' && z.wahl === 'AUS' && z.spieler).map((z) => ({ spieler: z.spieler!, spielerName: z.spielerName ?? z.zeile, grund: z.grund || null })),
                                        empfaenger: aktiv.map((z) => ({
-                                         ...(z.wahl === 'NEU' ? { neu: { vorname: z.vorname, nachname: z.nachname, email: z.email || null } } : { key: z.wahl }),
+                                         ...(z.wahl === 'NEU' ? { neu: { firma: z.firma || null, vorname: z.vorname, nachname: z.nachname, email: z.email || null, telefon: z.telefon || null,
+                                                   strasse: z.strasse || null, plz: z.plz || null, ort: z.ort || null } } : { key: z.wahl }),
                                          rgnr: z.wahl === 'NEU' ? 'NEU' : z.rgnr ?? 'NEU',
                                          zahler: zahlerVon(z),
                                          ...(z.quelle === 'SB' && z.spieler ? { spieler: z.spieler, spielerName: z.spielerName } : {}),
@@ -364,9 +367,19 @@ export function SammelDialog({ open, onClose, onDone }: { open: boolean; onClose
                     </Select>
                     {z.wahl === 'NEU' ? (
                       <div className="portal-sr__neu">
+                        <Input className="portal-sr__neu-breit" value={z.firma ?? ''} maxlength={80} placeholder="Verein / Firma (erscheint auf der Rechnung über dem Namen)"
+                               accessibleName="Verein oder Firma" onInput={(e) => setze(z.id, { firma: e.target.value })} />
                         <Input value={z.vorname} placeholder="Vorname" onInput={(e) => setze(z.id, { vorname: e.target.value })} />
-                        <Input value={z.nachname} placeholder="Nachname *" valueState={z.nachname.trim() ? 'None' : 'Negative'} onInput={(e) => setze(z.id, { nachname: e.target.value })} />
+                        <Input value={z.nachname} placeholder={z.firma?.trim() ? 'Nachname (Ansprechpartner)' : 'Nachname *'}
+                               valueState={z.nachname.trim() || z.firma?.trim() ? 'None' : 'Negative'} onInput={(e) => setze(z.id, { nachname: e.target.value })} />
                         <Input value={z.email} placeholder="E-Mail" onInput={(e) => setze(z.id, { email: e.target.value })} />
+                        <Input value={z.strasse ?? ''} maxlength={80} placeholder="Straße und Hausnummer" accessibleName="Straße"
+                               valueState={!z.strasse?.trim() && (z.plz?.trim() || z.ort?.trim()) ? 'Critical' : 'None'} onInput={(e) => setze(z.id, { strasse: e.target.value })} />
+                        <Input value={z.plz ?? ''} maxlength={10} placeholder="PLZ" accessibleName="PLZ"
+                               valueState={!z.plz?.trim() && (z.strasse?.trim() || z.ort?.trim()) ? 'Critical' : 'None'} onInput={(e) => setze(z.id, { plz: e.target.value })} />
+                        <Input value={z.ort ?? ''} maxlength={60} placeholder="Ort" accessibleName="Ort"
+                               valueState={!z.ort?.trim() && (z.strasse?.trim() || z.plz?.trim()) ? 'Critical' : 'None'} onInput={(e) => setze(z.id, { ort: e.target.value })} />
+                        <Input value={z.telefon ?? ''} maxlength={40} placeholder="Telefon / Mobil" accessibleName="Telefon" onInput={(e) => setze(z.id, { telefon: e.target.value })} />
                       </div>
                     ) : z.zahlerSuche ? (
                       <AuswahlBox eintraege={kand.filter((k) => k.key !== z.wahl).map((k) => ({ key: k.key, text: k.name, zusatz: k.info }))} wert={hz ?? ''}

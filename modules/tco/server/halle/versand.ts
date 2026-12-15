@@ -27,7 +27,8 @@ const jetzt = () => {
   return `${dat(heute())} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-export const korrespondentName = (k: Kontakt) => condense(`${k.nachname} ${k.vorname}`);
+/** Paperless-Korrespondent: Verein/Firma, sonst „Nachname Vorname“ */
+export const korrespondentName = (k: Kontakt) => condense(k.firma ?? '') || condense(`${k.nachname} ${k.vorname}`);
 
 /** Notiz am Paperless-Dokument (still, Fehler werden nur gemeldet) */
 export async function paperlessNotiz(v: Verein, doknr: string | number | null | undefined, text: string): Promise<string | null> {
