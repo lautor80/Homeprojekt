@@ -50,6 +50,8 @@ Mitglied: Rechnung bezahlen
 
 ## Freie Zeit suchen und vormerken
 
+![Dialog „Freie Zeit suchen“ mit Zeitraum, Wochentagen, Uhrzeit und Dauer; darunter die freien Zeiten je Tag](bilder/platz-buchen-freie-zeit.png)
+
 - **Freie Zeit suchen** im Kalender: Zeitraum, Wochentage, Uhrzeit und Dauer wählen, die Liste zeigt passende freie Zeiten. Antippen öffnet gleich die Buchung.
 - Ist deine Wunschzeit belegt, tippe sie an und merke sie vor. Wird sie frei, bekommst du eine Nachricht. Wer zuerst bucht, bekommt den Platz. Du kannst höchstens 5 Zeiten gleichzeitig vormerken.
 
@@ -68,6 +70,8 @@ Mitglied: Rechnung bezahlen
 Für die nächste Saison bewirbst du dich im Reiter **Abo-Bewerbung** um einen festen Termin, solange der Verein die Bewerbung geöffnet hat.
 
 ## Für Hallenwarte
+
+![Dialog „Plätze sperren“: Zeitraum, Grund und die Buchungen, die abgesagt werden (Beispiel mit erfundenen Namen)](bilder/platz-buchen-sperren.png)
 
 Mit dem Verwaltungsrecht zeigt der Kalender Namen und unterscheidet **Buchung (mit Name)**, **Training / Veranstaltung**, **Schnuppertraining** und **Sperrzeit**. Im Buchungsdialog wählst du unter **Eintragen als** **Buchung für mich**, **Buchung für ein Mitglied / eine Person** (Mitglied suchen oder ein Name vereinsintern ohne Rechnung, z. B. „Gastspieler Müller“) oder eine feste Belegung wie Training mit **Bezeichnung**; dann heißt der Knopf **Eintragen**. **Sperren** sperrt Plätze für einen Zeitraum, z. B. bei Regen; betroffene Buchungen werden abgesagt und die Buchenden benachrichtigt.
 
@@ -106,8 +110,6 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 - **Danach:** Es kommt keine Nachricht mehr zu dieser Zeit.
 
 ### Freie Zeit suchen
-
-![Dialog „Freie Zeit suchen“ mit Zeitraum, Wochentagen, Uhrzeit und Dauer; darunter die freien Zeiten je Tag](bilder/platz-buchen-freie-zeit.png)
 
 - **So geht es:** Im Kalender **Freie Zeit suchen** (Tooltip „Freie Zeit in den nächsten Tagen suchen“). Zeitraum, Wochentage, Uhrzeit und Dauer wählen; die Liste zeigt passende freie Zeiten. Ein Treffer öffnet gleich den Buchungsdialog.
 - **Wer darf:** alle mit *Platz buchen*.
@@ -184,8 +186,6 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 - **Danach:** Eine Buchung für ein Mitglied wird ihm berechnet und es bekommt die Bestätigung; ein Name ohne Mitglied bleibt ohne Rechnung. Eine feste Belegung sperrt die Zeit für alle und erscheint mit ihrer Bezeichnung im Kalender.
 
 ### Für Hallenwarte: Plätze sperren
-
-![Dialog „Plätze sperren“: Zeitraum, Grund und die Buchungen, die abgesagt werden (Beispiel mit erfundenen Namen)](bilder/platz-buchen-sperren.png)
 
 - **So geht es:** Im Kalender **Sperren** (Tooltip „Plätze sperren (z. B. Regen)“). Im Dialog **Plätze sperren** die Plätze wählen (Schnellwahl **alle Freiplätze**, **Halle**, **alle**), **Von (Tag)**, **Bis (Tag)**, **Uhrzeit von/bis** und den **Grund** (steht in der Nachricht). Der Dialog zeigt, welche Buchungen betroffen sind; dann **Sperren** bzw. **Sperren und … Buchung(en) absagen**.
 - **Wer darf:** Hallenwart (Verwaltungsrecht in *Platz buchen*) und wer die Platzverwaltung hat.

@@ -66,6 +66,8 @@ Wurde außerhalb des Portals abgerechnet, vermerkst du das mit **Abrechnung … 
 
 ## Zuwendungsbestätigungen: die Seite auf einen Blick
 
+![Zuwendungsbestätigungen, Reiter Vorschlag: Spender mit offenen Spenden und Stand (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/zuwendung-vorschlag.png)
+
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | **Jahreslauf …**, Zahnrad zu den Einstellungen |
