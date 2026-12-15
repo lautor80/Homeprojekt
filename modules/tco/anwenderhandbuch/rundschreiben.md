@@ -25,6 +25,8 @@ Links alle Rundschreiben (Entwürfe, terminierte, gesendete) mit Status, rechts 
 
 ## Ein Rundschreiben verfassen
 
+![Ein Entwurf mit Empfängern und Verfassen](bilder/rundschreiben-entwurf.png)
+
 Klicke **Neues Rundschreiben**. Oben im Entwurf: **Sichern**, **Testmail an mich** (mit allen Anhängen nur an dich), **Kopieren**, **Entwurf löschen**.
 
 ### 1. Empfänger wählen

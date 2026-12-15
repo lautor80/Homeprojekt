@@ -39,6 +39,8 @@ Ohne Veranstaltung bleibt die Checkliste eine Vorlage.
 
 ## Eine Checkliste im Detail
 
+![Aufgeklappte Checkliste mit Schritten und Fortschritt (erfundene Namen)](bilder/checklisten-schritte.png)
+
 Kopf rechts: **Übersicht** (zurück), **PDF**, **PDF alle Veranstaltungen**, **Kopieren**, **Löschen**.
 
 | Abschnitt | Inhalt |
