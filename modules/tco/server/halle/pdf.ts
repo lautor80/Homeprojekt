@@ -7,6 +7,9 @@ import type { DruckPosition } from './daten.js';
 import { ibanMaske, type RechnungLastschrift } from './lastschrift.js';
 import { heute } from '../../../../server/src/datum.js';
 import { zahlText } from '../../../../server/src/zahlen.js';
+import { KEY_ABO, KEY_EINZEL } from './preis.js';
+
+const HALLENMIETE_KEYS = [...KEY_ABO, ...KEY_EINZEL];
 
 /**
  * Hallenrechnung als PDF (Port von ZCL_TCO_RECHNUNG_PDF, Layout „Modern, Logo weiß“):
@@ -15,6 +18,13 @@ import { zahlText } from '../../../../server/src/zahlen.js';
  * Lastschrift (`ls`): Die Rechnung ist die Vorabankündigung – frühester Einzug, Mandatsreferenz, Gläubiger-ID und
  * maskierte IBAN statt Zahlungsziel und GiroCode.
  */
+/**
+ * Enthält die Rechnung Hallenmiete? Positionen aus einer Hallenbuchung (EP3) oder mit einem Hallenpreis-Produkt (Abo, Einzelbuchung
+ * Winter/Sommer). Manuelle Positionen mit sonstigen Produkten (z. B. Geräteverkauf, Schlüssel, Winterhallenrunde) zählen nicht.
+ */
+export const hatHallenmiete = (pos: Pick<DruckPosition, 'bid' | 'prod_key'>[]) =>
+  pos.some((p) => !!p.bid || HALLENMIETE_KEYS.includes(p.prod_key ?? ''));
+
 /** Zeilen unter „RECHNUNG AN“: [Firma,] Name, Straße, PLZ Ort – leere Zeilen entfallen (höchstens 4) */
 export function anschriftZeilen(kunde: Kontakt, nameMitAnrede: string): string[] {
   const firma = condense(kunde.firma ?? '');
@@ -104,13 +114,15 @@ export async function rechnungPdf(v: Verein, k: { rgnr_txt: string; angelegt_am:
     p.newPage();
     y = 18;
   }
+  // Dank für die Hallenbuchung nur, wenn die Rechnung Hallenmiete enthält (nicht z. B. bei einem Geräteverkauf an einen Einmalkunden)
+  const dank = hatHallenmiete(pos) ? ['Vielen Dank für Ihre Buchung in unserer Tennishalle.'] : [];
   const absaetze = ls ? [
-    'Vielen Dank für Ihre Buchung in unserer Tennishalle.',
+    ...dank,
     `Den Rechnungsbetrag ziehen wir frühestens am ${dat(ls.einzugAb)} per SEPA-Lastschrift von Ihrem Konto ${ibanMaske(ls.iban)} ein `
       + `(Mandatsreferenz ${ls.mandatsref}, Gläubiger-ID ${ls.glaeubigerId}). Sie müssen nichts weiter tun.`,
     'Bitte sorgen Sie für ausreichende Deckung des Kontos. Kosten einer Rücklastschrift werden der Rechnung hinzugefügt.',
   ] : [
-    'Vielen Dank für Ihre Buchung in unserer Tennishalle.',
+    ...dank,
     `Wir bitten um Überweisung des Rechnungsbetrages bis zum ${dat(ziel)}. Am einfachsten geht es mit dem QR-Code rechts – einfach in der Banking-App scannen.`,
     'Bitte geben Sie bei der Überweisung die Rechnungsnummer an.',
   ];

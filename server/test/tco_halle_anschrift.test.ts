@@ -1,7 +1,7 @@
 /** Anschriftszeilen der Hallenrechnung und Paperless-Korrespondent mit Verein/Firma (Einmalkunde) */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anschriftZeilen } from '../../modules/tco/server/halle/pdf.js';
+import { anschriftZeilen, hatHallenmiete } from '../../modules/tco/server/halle/pdf.js';
 import { korrespondentName } from '../../modules/tco/server/halle/versand.js';
 import { kundeBereinigen, kundenName } from '../../modules/tco/server/halle/sammel.js';
 import type { Kontakt } from '../../modules/tco/server/kommunikation.js';
@@ -28,4 +28,12 @@ test('Kunde: Nachname oder Firma ist Pflicht, Name fällt auf die Firma zurück'
   assert.equal(kundeBereinigen({ firma: '  VTC  1892 ' }).firma, 'VTC 1892');
   assert.equal(kundenName({ firma: 'VTC 1892', vorname: null, nachname: null }), 'VTC 1892');
   assert.equal(kundenName({ firma: 'VTC 1892', vorname: 'Sascha', nachname: 'Ruppert' }), 'Sascha Ruppert');
+});
+
+test('Dank für die Hallenbuchung nur bei Hallenmiete (Buchung oder Hallenpreis-Produkt)', () => {
+  assert.equal(hatHallenmiete([{ bid: null, prod_key: '093' }]), false, 'Geräteverkauf (sonstiges Produkt)');
+  assert.equal(hatHallenmiete([{ bid: null, prod_key: '400' }, { bid: null, prod_key: '008' }]), false, 'Winterhallenrunde, Schlüssel');
+  assert.equal(hatHallenmiete([]), false);
+  assert.equal(hatHallenmiete([{ bid: null, prod_key: '093' }, { bid: '0000008002', prod_key: '005' }]), true, 'Hallenbuchung');
+  assert.equal(hatHallenmiete([{ bid: null, prod_key: '001' }]), true, 'manuelle Position mit Abo-Produkt');
 });
