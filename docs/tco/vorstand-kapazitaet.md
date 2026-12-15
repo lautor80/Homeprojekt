@@ -1,6 +1,6 @@
 # Vorstand: Kapazitätsplanung (Belastung je Person und Monat)
 
-Stand 14.12.2026 · umgesetzt · Migration `202_vs_kapazitaet.sql`.
+Stand 15.12.2026 · umgesetzt · Migration `202_vs_kapazitaet.sql`.
 
 Zeigt je Person und Monat, wie viel Arbeit aus Aufgaben und Projekten ansteht und wie viel Zeit die Person dafür hat.
 Gespeichert wird **nur das Angebot**. Die Belastung rechnet der Server bei jedem Lesen neu aus Aufgaben, Ressourcenplan und
@@ -17,6 +17,13 @@ Beide Stellen nutzen dieselbe Sicht (`web/vorstand/Kapazitaet.tsx`) und dieselbe
 Gesamtbelastung jeder Person als Zahl; **was außerhalb des Projekts dahintersteckt**, zeigt die Aufstellung nur, wer auch die
 Vorstandssitzungen ansehen darf. Gelesen wird beim Öffnen des Reiters, wenn das Fenster wieder nach vorn kommt, und im
 Projekt nach jedem Sichern der Planung.
+
+**Säulendiagramm** über der Tabelle (15.12.2026): Bedarf je Monat gestapelt, das Angebot als gestrichelte Stufe; Auswahl
+ganzer Vorstand bzw. alle eingeplanten Personen oder eine Person (Klick auf eine Zelle der Tabelle wählt sie ebenfalls). Teile im
+Vorstand: geleistet (bestätigt), offen aus Projekten (`Zelle.aus_projekten`), offen aus Aufgaben ohne Projekt, vorgemerkt (blass);
+im Projekt: dieses Projekt, andere Arbeit, vorgemerkt. Gezeichnet mit dem Kernbaustein `web/src/components/Saeulen.tsx`, der dafür
+gestapelte Teile (`stapel`), eine Linie (`linie`), Legende und Klick (`onKlick`, `gewaehlt`) bekommen hat – eine Reihe wie bisher
+geht unverändert (Claude-Verbrauch).
 
 ## 2. Angebot (verfügbare Stunden)
 
