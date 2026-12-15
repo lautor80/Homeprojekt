@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 40
 apps: /tco/mitglieder, /tco/gruppen
 fuer: Vorstand, Kassenwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 In der Mitgliederverwaltung pflegst du alle Personen des Vereins: Stammdaten, Bankverbindung und SEPA-Mandate, Verträge, Familie, Gruppen, Dokumente und Notizen. Über **Vorgang** erledigst du Beitragswechsel, Jugendtraining und Kündigungen mit allen Folgen in einem Schritt. In den **Mitgliedergruppen** ordnest du die Personen Mannschaften, Trainingsgruppen und dem Vorstand zu.
 
@@ -65,7 +65,7 @@ Kopf: Name, Mitgliedsnummer, Adressnummer und Anschrift. Rechts:
 | **Status** | aktiv, nicht aktiv, manuell aktiv |
 | (Knopf) | **Manuell aktivieren** bzw. **Manuell aufheben** |
 
-**Manuell aktivieren** brauchst du, wenn ein ausgetretenes Mitglied als Zahler (z. B. für seine Kinder) weiter einziehen lässt. Mit **+** legst du ein neues Mandat für den Zahler an; das Formular zur Unterschrift gibt es über die Unterlage „SEPA-Lastschriftmandat“. Ohne IBAN geht das nicht.
+**Manuell aktivieren** brauchst du, wenn ein ausgetretenes Mitglied als Zahler (z. B. für seine Kinder) weiter einziehen lässt. Mit **Neues SEPA-Mandat** legst du ein Mandat für den Zahler an; das Formular zur Unterschrift gibt es über die Unterlage „SEPA-Lastschriftmandat“. Ohne IBAN geht das nicht.
 
 ### Verträge
 
@@ -142,6 +142,134 @@ Kopf rechts: **Regelwerk**, **Neu berechnen** (alle Gruppen), **Rollen pflegen**
 - **Rollen pflegen**: die Liste der Rollen, die in Gruppen wählbar sind.
 
 > Manuelle Pflege hat Vorrang: Ordnet sich ein Mitglied selbst zu oder wird es von Hand zugeordnet, nimmt das Regelwerk diese Zuordnung nicht wieder weg.
+
+## Funktionen im Einzelnen: Mitglieder
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Ansehen braucht *Mitglieder anzeigen*, alles Ändern *Mitglieder pflegen …*; die Bankverbindung zusätzlich das Recht der App *Bankdaten von Personen* (Bereich Datenschutz). Jede Änderung steht in der **Änderungshistorie**.
+
+### Neues Mitglied
+- **So geht es:** **Neues Mitglied** → Antrag laden (Dok-Nr. oder PDF) → Person, Zahlung, Verträge → **Anlegen**.
+- **Wer darf:** Vorstand mit *Mitglieder pflegen*.
+- **Danach:** Person, Verträge und ggf. Zahler und SEPA-Mandat sind angelegt; mit **Mandat danach zur Unterschrift anzeigen** öffnet sich das Mandat als PDF. Die Verträge gehen in die nächste Sollstellung.
+
+### Stammdaten bearbeiten
+- **So geht es:** Reiter **Stammdaten** → **Bearbeiten** → **Sichern**.
+- **Wer darf:** wie Neues Mitglied.
+- **Danach:** Die Daten gelten sofort überall im Portal (Listen, Rechnungen, E-Mails).
+
+### E-Mail als unzustellbar vermerken / Vermerk zurücknehmen
+- **So geht es:** Stammdaten → **Als unzustellbar vermerken** bzw. **Vermerk „unzustellbar“ zurücknehmen** → Begründung → **Vermerken** / **Zurücknehmen**.
+- **Wer darf:** wie Neues Mitglied.
+- **Danach:** Solange der Vermerk steht, schickt das Portal keine E-Mails an diese Adresse; die Person steht im Filter **E-Mail unzustellbar**.
+
+### Austritt eintragen
+- **So geht es:** Stammdaten → **Mitgliedschaft** → Austrittsdatum → **Sichern** → bestätigen.
+- **Wer darf:** wie Neues Mitglied.
+- **Danach:** Liegt der Austritt in der Vergangenheit, wird der Benutzer sofort gesperrt, sonst nach dem Austrittsdatum durch den täglichen Lauf. Verträge und Mandate bleiben unverändert; dafür ist **Vorgang → Kündigung erfassen** da.
+
+### Bankverbindung ändern
+- **So geht es:** Reiter **Bank & SEPA** → **Bearbeiten** → IBAN → **IBAN prüfen** → **Sichern**.
+- **Wer darf:** Kassenwart mit *Mitglieder pflegen* und dem Recht auf Bankdaten.
+- **Danach:** Künftige Lastschriften gehen auf die neue Verbindung.
+
+### Neues SEPA-Mandat
+- **So geht es:** **Bank & SEPA** → **Neues SEPA-Mandat** (Symbol **+**).
+- **Wer darf:** wie Bankverbindung ändern.
+- **Danach:** Für den Zahler wird ein Mandat angelegt. Das Formular zur Unterschrift erzeugst du über die **Unterlage** „SEPA-Lastschriftmandat“. Ohne IBAN nicht möglich.
+
+### Mandat manuell aktivieren / aufheben
+- **So geht es:** in der Mandatszeile **Manuell aktivieren** bzw. **Manuell aufheben**.
+- **Wer darf:** wie Bankverbindung ändern.
+- **Danach:** Ein sonst inaktives Mandat (z. B. ausgetretener Zahler für seine Kinder) wird beim Einzug wieder verwendet bzw. nicht mehr.
+
+### Vertrag hinzufügen / Vertragsende setzen
+- **So geht es:** Reiter **Verträge** → **Vertrag hinzufügen** (oder Symbol bei der Person) → Art, Beginn, Turnus, Betrag → **Anlegen**; Ende im Datumsfeld des Vertrags.
+- **Wer darf:** wie Neues Mitglied.
+- **Danach:** Die Sollstellung berechnet Beiträge ab Beginn bis Ende.
+
+### Verträge drucken
+- **So geht es:** **Verträge** → **Drucken**.
+- **Wer darf:** alle mit *Mitglieder anzeigen*.
+- **Danach:** PDF mit allen Verträgen der Familie und dem Zahler; es wird nichts abgelegt.
+
+### Person verknüpfen / Verknüpfung lösen
+- **So geht es:** **Familie & Schlüssel** → **Person verknüpfen** → Person wählen → **Verknüpfen**; **Lösen** → bestätigen.
+- **Wer darf:** wie Neues Mitglied.
+- **Danach:** Die Personen erscheinen gegenseitig unter **Verknüpfte Personen**. Zahler und Verträge ändern sich dadurch nicht.
+
+### Gruppen zuordnen
+- **So geht es:** Reiter **Gruppen** → Haken setzen oder entfernen.
+- **Wer darf:** wie Neues Mitglied; geschützte Gruppen (Schloss) nur die dort eingetragenen Berechtigungsgruppen.
+- **Danach:** Die Zuordnung gilt als manuell und wird vom Regelwerk nicht wieder entfernt.
+
+### Dokument ablegen
+- **So geht es:** Reiter **Dokumente** → Datei auf die Fläche ziehen → Titel, Dokumenttyp, Notiz → **Übertragen**.
+- **Wer darf:** wie Neues Mitglied.
+- **Danach:** Das Dokument liegt in Paperless mit dem Mitglied als Korrespondent und Speicherpfad „Mitglieder“.
+
+### Notiz an Dokument anhängen
+- **So geht es:** **Dokumente** → **Notizen** → Text → **Notiz anhängen**.
+- **Wer darf:** wie Neues Mitglied.
+- **Danach:** Die Notiz hängt in Paperless am Dokument.
+
+### Unterlage ansehen oder ablegen
+- **So geht es:** Kopf → **Unterlage** wählen → **Voransicht** oder **Ablegen**.
+- **Wer darf:** Voransicht alle mit *Mitglieder anzeigen*, Ablegen mit *Mitglieder pflegen*.
+- **Danach:** **Ablegen** speichert das PDF in Paperless beim Mitglied.
+
+### Kommunikation
+- **So geht es:** **Kommunikation** → Vorlage und Text, ggf. markierte Dokumente → **E-Mail senden**, **WhatsApp öffnen** oder **E-Mail-Programm**.
+- **Wer darf:** ansehen alle mit *Mitglieder anzeigen*; **E-Mail senden** nur mit *Mitglieder pflegen* und eingerichtetem E-Mail-Versand.
+- **Danach:** **E-Mail senden** verschickt über das Portal (steht im E-Mail-Protokoll); die beiden anderen öffnen nur WhatsApp bzw. dein Mailprogramm.
+
+### Notiz anlegen / löschen
+- **So geht es:** Reiter **Notizen** → Text → **Notiz anlegen**; **Löschen** → bestätigen.
+- **Wer darf:** wie Neues Mitglied.
+- **Danach:** Die Notiz ist nur im Portal sichtbar, nicht für das Mitglied.
+
+### Vorgang ausführen (Beitragswechsel, Jugendtraining, Kündigung)
+- **So geht es:** **Vorgang** → Typ → Angaben → **Weiter: Prüfen** → **… ausführen** → **Fertig**.
+- **Wer darf:** wie Neues Mitglied.
+- **Danach:** Alle unter **Das passiert beim Ausführen** gelisteten Änderungen werden auf einmal gebucht, die Unterlage (z. B. Kündigungsbestätigung) wird erzeugt.
+
+### Antrag eines Mitglieds freigeben / ablehnen
+- **So geht es:** Arbeitsvorrat → Eintrag → **Freigeben** oder **Ablehnen** mit Begründung.
+- **Wer darf:** wie Neues Mitglied.
+- **Danach:** Der Vorgang wird ausgeführt bzw. verworfen; das Mitglied bekommt eine E-Mail.
+
+## Funktionen im Einzelnen: Mitgliedergruppen
+
+Ansehen braucht *Mitgliedergruppen anzeigen*, alles andere *Mitgliedergruppen pflegen …*.
+
+### Neue Gruppe / Untergruppe anlegen
+- **So geht es:** **Neue Gruppe** oder Symbol **Untergruppe anlegen** → Name, übergeordnete Gruppe, Position, Selbsteintrag, Pflege → **Sichern**.
+- **Wer darf:** Vorstand mit *Mitgliedergruppen pflegen*.
+- **Danach:** Die Gruppe steht im Baum und ist in Listen, Rundschreiben und **Meine Daten** (Selbsteintrag) wählbar.
+
+### Gruppe ändern oder verschieben
+- **So geht es:** Symbol **Gruppe ändern oder verschieben** → Werte, übergeordnete Gruppe → **Sichern**.
+- **Wer darf:** wie oben; geschützte Gruppen nur deren Pflegeberechtigte.
+- **Danach:** Mitglieder der Gruppe gehören jetzt auch zu den neuen Obergruppen. Eine Gruppe kann nicht unter sich selbst gehängt werden.
+
+### Gruppe löschen
+- **So geht es:** Symbol **Gruppe löschen** → **Löschen**.
+- **Wer darf:** wie oben.
+- **Danach:** Nur möglich ohne Untergruppen. Die Zuordnungen der Mitglieder zu dieser Gruppe entfallen.
+
+### Mitglieder aufnehmen / entfernen
+- **So geht es:** Symbol **Mitglieder aufnehmen** → suchen, anhaken → **n aufnehmen**; bei einem Mitglied **entfernen**.
+- **Wer darf:** wie oben.
+- **Danach:** Manuelle Zuordnung, die das Regelwerk nicht wieder entfernt. Wer schon über eine Untergruppe dazugehört, wird nicht doppelt aufgenommen.
+
+### Rolle in der Gruppe setzen
+- **So geht es:** Spalte **Rolle** beim Mitglied wählen; die wählbaren Werte pflegst du mit **Rollen pflegen**.
+- **Wer darf:** wie oben.
+- **Danach:** Die Rolle steht in den Listen der Gruppe. Ausnahme mit Folgen für Rechte: Wer in irgendeiner Gruppe die Rolle **MannschaftsführerIn** hat, bekommt beim nächsten Rollenabgleich (etwa alle 6 Stunden oder **Rollen prüfen** in der Benutzerverwaltung) die Portalrolle „Mannschaftsführer“ und darf Spielberichte seiner Mannschaft erfassen; ohne diese Gruppenrolle wird sie wieder entzogen.
+
+### Regelwerk pflegen und anwenden
+- **So geht es:** **Regelwerk** (oder Symbol je Gruppe) → Regeln anlegen oder **Regel löschen** → **Regeln sichern** → **Vorschau** → **Neu berechnen**.
+- **Wer darf:** wie oben.
+- **Danach:** **Vorschau** ändert nichts. **Neu berechnen** ordnet alle Mitglieder nach Alter und Geschlecht zu bzw. entfernt sie; manuelle Zuordnungen bleiben.
 
 ## Gut zu wissen
 
