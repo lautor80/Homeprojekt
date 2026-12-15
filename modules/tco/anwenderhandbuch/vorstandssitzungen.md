@@ -26,6 +26,8 @@ Du findest die App im Menü unter **Vorstand → Vorstandssitzungen**.
 
 ## Eine Sitzung von Anfang bis Ende
 
+![Eine geplante Sitzung: Veranstaltung, Teilnehmer und Tagesordnung mit den Knöpfen für Beschluss, Aufgabe, Info, Folie, Anlage und Link (Beispiel mit erfundenen Namen)](bilder/vorstand-sitzung.png)
+
 1. Tippe auf **Neue Sitzung**. Die Sitzung bekommt einen Termin im Vereinskalender, die Vorstandsmitglieder werden eingeladen.
 2. Plane die Tagesordnung: Tagesordnungspunkte anlegen oder Themen **Aus dem Parkplatz** übernehmen. Jeder Punkt kann eine geplante Dauer haben.
 3. Am Sitzungstag tippst du auf **Sitzung beginnen**. Wer da ist, meldet sich mit dem QR-Code am eigenen Handy an oder du setzt die Anwesenheit von Hand.
