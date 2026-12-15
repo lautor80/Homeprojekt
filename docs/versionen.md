@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 15.12.2026 | KW 51 | 48 | 0 | 2 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 15.12.2026 | KW 51 | 49 | 0 | 2 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 15.12.2026 · KW 51 · 48 Änderungen
+14.12.2026 – 15.12.2026 · KW 51 · 49 Änderungen
 
-Schwerpunkte: TC Oberthal 41 · Euroflex 1 · Portalbasis 6
+Schwerpunkte: TC Oberthal 41 · Euroflex 1 · Portalbasis 7
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775))
 
@@ -85,6 +85,7 @@ Schwerpunkte: TC Oberthal 41 · Euroflex 1 · Portalbasis 6
 - 15.12.2026 [#759](https://github.com/lautor80/Homeprojekt/pull/759) Statistik: Nutzung je Funktion und Person
 - 15.12.2026 [#763](https://github.com/lautor80/Homeprojekt/pull/763) feat(mail): Einzelheiten im E-Mail-Protokoll und automatische Wiederholung vorübergehender Fehler
 - 15.12.2026 [#765](https://github.com/lautor80/Homeprojekt/pull/765) docs(platzverwaltung): Serie buchen als Dialog der Platzverwaltung dokumentiert
+- 15.12.2026 [#773](https://github.com/lautor80/Homeprojekt/pull/773) Startseite: Rücksprung aus einer App zur zuletzt geöffneten Kachel
 - 15.12.2026 [#775](https://github.com/lautor80/Homeprojekt/pull/775) feat(start): Anzahlen auf weiteren Kacheln
 
 ## Version 0.6
