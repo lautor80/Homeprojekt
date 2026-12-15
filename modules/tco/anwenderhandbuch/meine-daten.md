@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 10
 apps: /tco/meine-daten
 fuer: Mitglieder, Hallennutzer
-stand: 2026-12-13
+stand: 2026-12-15
 ---
 Hier siehst du, was der Verein über dich gespeichert hat: Kontaktdaten, Bankverbindung, Verträge, Familie, Gruppen und Dokumente. Kleine Änderungen machst du selbst, alles, was Geld oder die Mitgliedschaft betrifft, reichst du beim Vorstand ein.
 
@@ -47,6 +47,45 @@ Vorstand: Prüfen und freigeben
 Portal: E-Mail mit Bestätigung
 Kassenwart: Beitrag anpassen
 ```
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Mitglieder brauchen *Eigene Mitgliedsdaten sehen, … ändern, … kündigen*, Hallennutzer ohne Mitgliedschaft *Eigene Kontaktdaten als externer Hallennutzer …*. Du siehst und änderst immer nur die Person, der dein Zugang zugeordnet ist.
+
+### Kontaktdaten ändern
+- **So geht es:** **Kontaktdaten** → **Ändern** → Anschrift, Telefon, Mobil, E-Mail, Versandweg, Bildrechte → **Sichern**.
+- **Wer darf:** Mitglieder und Hallennutzer.
+- **Danach:** Die Änderung gilt sofort; eine neue E-Mail-Adresse ist auch die Adresse deines Zugangs. Name, Geburtsdatum und Eintritt ändert nur der Vorstand.
+
+### Bankverbindung ändern
+- **So geht es:** **Beitragszahlung** → **Bankverbindung ändern** → Kontoinhaber, **Neue IBAN**, Haken zur Ermächtigung → **Sichern**.
+- **Wer darf:** Mitglieder, die per Lastschrift selbst zahlen. Zahlt eine andere Person für dich oder zahlst du per Überweisung, geht es nur über den Vorstand.
+- **Danach:** Ab der nächsten Sollstellung wird vom neuen Konto eingezogen; das bestehende Mandat gilt weiter. In deiner Akte entsteht eine Notiz mit der maskierten IBAN.
+
+### Beitrag wechseln / Jugendtraining abschließen
+- **So geht es:** **Was möchtest du ändern?** → **Beitrag wechseln** bzw. **Jugendtraining abschließen** → Angaben → **Weiter: Prüfen** → einreichen → **Fertig**.
+- **Wer darf:** Mitglieder; Jugendtraining nur mit Lastschrift und für Personen unter 21.
+- **Danach:** Der Antrag liegt im Arbeitsvorrat des Vorstands. Erst nach der Freigabe ändern sich die Verträge; du bekommst eine E-Mail. Den Stand siehst du 30 Tage oben in der App.
+
+### Mitgliedschaft oder einzelnen Vertrag kündigen
+- **So geht es:** **Was möchtest du ändern?** → **Vertrag kündigen** (Verträge im Baum wählen) oder beim einzelnen Vertrag Symbol **Vertrag kündigen** → Grund → Haken **Ich bestätige die Kündigung verbindlich.** → **Kündigung einreichen**.
+- **Wer darf:** Mitglieder, auch für Personen, die über sie zahlen.
+- **Danach:** Der Vorstand bekommt die Kündigung in den Arbeitsvorrat. Mit seiner Freigabe gilt der Tag des Einreichens: Mitgliedschaft und Verträge enden zum 31.12., Jugendtraining zum nächsten 30.09. Die Kündigungsbestätigung kommt per E-Mail und liegt in deiner Akte; bei Austritt endest du auch in allen Gruppen. Lehnt der Vorstand ab, erfährst du den Grund per E-Mail.
+
+### Dokument öffnen
+- **So geht es:** **Dokumente** → **Öffnen**.
+- **Wer darf:** Mitglieder.
+- **Danach:** zeigt das Dokument aus deiner Akte als PDF zum Ansehen oder Herunterladen.
+
+### Erhalt eines Hallenschlüssels quittieren
+- **So geht es:** Hinweis oben in der App → **Erhalt quittieren**.
+- **Wer darf:** wer einen Schlüssel bekommen hat.
+- **Danach:** Die Quittung ist beim Verein vermerkt und verschwindet aus dessen Arbeitsvorrat.
+
+### Selbstauskunft (PDF oder JSON)
+- **So geht es:** Abschnitt Selbstauskunft → **PDF** oder **JSON**.
+- **Wer darf:** mit dem Recht *Selbstauskunft …*.
+- **Danach:** Du bekommst alle über dich gespeicherten Daten nach Art. 15 DSGVO; Bankdaten sind maskiert. Der Abruf wird protokolliert.
 
 ## Gut zu wissen
 
