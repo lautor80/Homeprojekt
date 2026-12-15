@@ -36,6 +36,8 @@ Was im Notfall zu tun ist, hängt auch als Aushang mit QR-Code im Clubhaus. Der 
 
 ## Für den Vorstand: Kapitel pflegen
 
+![Dialog Kapitel bearbeiten mit Platzhaltern](bilder/vereinshandbuch-bearbeiten.png)
+
 Mit dem Pflegerecht gibt es **Neues Kapitel**, am Kapitel **Bearbeiten**, rechts **Als geprüft vermerken** und bei öffentlichen Kapiteln **Aushang drucken** (PDF mit QR-Code).
 
 | Feld | Bedeutung |

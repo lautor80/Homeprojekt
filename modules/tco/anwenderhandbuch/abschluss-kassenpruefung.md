@@ -51,6 +51,8 @@ Ein Klick auf ein Objekt öffnet es. Knöpfe über der Tabelle: **Neues Objekt**
 
 ## Kassenprüfung: die Seite auf einen Blick
 
+![Kassenprüfung mit Beständen der Geldkonten (Beträge verfremdet, erfundene Namen)](bilder/kassenpruefung.png)
+
 Oben rechts wählst du das Geschäftsjahr (✓ = abgeschlossen), legst mit **Neue Prüfung** eine an und öffnest den **Prüfbericht** als PDF.
 
 **Neue Prüfung**: Geschäftsjahr und **Kassenprüfer (aus dem Mitgliederstamm)** wählen, dann anlegen.

@@ -28,6 +28,8 @@ Oben steht dein Name mit Stundensatz. Darunter wählst du den Monat mit den Pfei
 
 ## Trainingsstunden erfassen
 
+![Dialog Zeit erfassen](bilder/meine-zeiten-erfassen.png)
+
 1. Tippe im Kalender auf den Tag. Der Dialog **Zeit erfassen** öffnet sich (gibt es am Tag schon genau eine Zeit: **Zeit ändern**).
 2. **Datum** und **Trainingsart** (z. B. Jugendtraining, Schnuppertraining) prüfen.
 3. **Dauer in Stunden** eintragen: direkt, mit **–**/**+** in halben Stunden, über die Schnellwahl (1 bis 8 Stunden) oder **Aus Uhrzeit berechnen** (von 09:00 bis 15:00). Pausen bitte abziehen; mehrere Einheiten am Tag zusammenzählen oder je Trainingsart erfassen.
@@ -35,6 +37,8 @@ Oben steht dein Name mit Stundensatz. Darunter wählst du den Monat mit den Pfei
 5. **Speichern**. Im Dialog **Zeit ändern** gibt es zusätzlich **Löschen**.
 
 ### Trainingstage anlegen
+
+![Dialog Trainingstage anlegen](bilder/meine-zeiten-trainingstage.png)
 
 Trainierst du regelmäßig, klicke **Trainingstage anlegen**, wähle die **Wochentage** und die **Trainingsart** und **Anlegen**. Das Portal legt alle diese Tage des Monats ohne Dauer an und lässt trainingsfreie Tage aus (der Dialog nennt sie). Die Stunden trägst du danach je Tag nach – bis dahin steht **Dauer fehlt**.
 

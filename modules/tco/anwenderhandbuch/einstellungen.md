@@ -32,6 +32,8 @@ Was die wichtigsten Einstellungen technisch bewirken, steht im Anhang unter [Tec
 
 ## Funktionen
 
+![Funktionen: Schalter je Anwendung, Bereich und App](bilder/funktionen.png)
+
 Die Seite zeigt Anwendungen, Bereiche, Apps und einzelne Funktionen als Baum mit Schaltern. Oben: Suche (App, Funktion), **Alle aufklappen** und **Zuklappen**.
 
 - Aus heißt: für alle unsichtbar, auch für Administratoren. Daten und Rollen bleiben erhalten. Beim Abschalten fragt das Portal nach (**Funktion abschalten**).
@@ -39,6 +41,8 @@ Die Seite zeigt Anwendungen, Bereiche, Apps und einzelne Funktionen als Baum mit
 - Ein Schalter wirkt sofort, ohne eigenes Sichern. Im Zeitraum-Dialog speichert **Sichern** den Zeitraum, **Auf Standard zurücksetzen** stellt den ausgelieferten wieder her.
 
 ## Hilfe und Neuigkeiten
+
+![Hilfe und Neuigkeiten: Erklärvideos und Anleitungen je App](bilder/hilfe-pflegen.png)
 
 - **Erklärvideos** und Anleitungen je App hochladen. Der Knopf „Hilfe“ in der App zeigt sie an.
 - **Neuigkeiten** („Was ist neu“) erscheinen nach der Anmeldung einmal für alle, die die betroffene App sehen.

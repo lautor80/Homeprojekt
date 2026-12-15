@@ -31,6 +31,8 @@ Ein Klick auf einen Zeitraum in einem Diagramm öffnet den Dialog zum Aufschlüs
 
 ### Abos und Alarme
 
+![Dialog Abos und Alarme](bilder/cockpit-abos.png)
+
 **Abos und Alarme** öffnet einen Dialog:
 
 | Bereich | Wirkung |

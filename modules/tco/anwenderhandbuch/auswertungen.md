@@ -18,6 +18,8 @@ Du findest die App im Menü unter **Vorstand → Auswertungen**.
 
 ## Der Designer
 
+![Designer, Ansicht Formular](bilder/auswertungen-formular.png)
+
 Oben wählst du die Ansicht **Formular** oder **Ablauf**.
 
 **Formular** hat drei Spalten:
@@ -69,6 +71,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Die Vorschau rechnet sofort neu. Gespeichert wird erst mit **Sichern**.
 
 ### Zweig und weiteres Ergebnis
+
+![Designer, Ansicht Ablauf](bilder/auswertungen-ablauf.png)
 
 - **So geht es:** Im **Ablauf** **Schritt** → **Zweig (eigene Filter, Gruppe und Werte)** bzw. **Weiteres Ergebnis (eigene Darstellung)**; ein Ergebnis mit **Entfernen** (Tooltip **Ergebnis entfernen**) wieder weg.
 - **Wer darf:** wie Sichern.

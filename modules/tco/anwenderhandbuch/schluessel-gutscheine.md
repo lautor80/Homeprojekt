@@ -34,6 +34,8 @@ Spalten mit Auswahlfeld im Kopf lassen sich filtern. Ein Klick auf eine Zeile ö
 
 ### Schlüssel ausgeben
 
+![Dialog Hallenschlüssel ausgeben](bilder/hallenschluessel-ausgeben.png)
+
 1. **Schlüssel ausgeben**: Person wählen, optional Schlüsselnummer und Bemerkung.
 2. **Ausgabe erfassen**. Das Pfand kommt als Position auf die nächste Hallenrechnung der Person.
 3. Die Person quittiert den Erhalt über einen Link, auch ohne Portalzugang.

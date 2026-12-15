@@ -22,6 +22,8 @@ Du findest den Kontenstamm unter **Finanzen**, die Produkte unter **Tennishalle*
 
 ### Konten und Verwendung
 
+![Kontenstamm mit Verwendung je Jahr (Beträge verfremdet)](bilder/konten.png)
+
 Die Konten stehen gruppiert nach Kontenklasse.
 
 | Spalte | Inhalt | Was du anklicken kannst |

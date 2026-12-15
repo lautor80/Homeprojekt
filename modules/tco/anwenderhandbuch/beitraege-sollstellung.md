@@ -40,6 +40,8 @@ Du findest die Mitgliedsbeiträge unter **Mitglieder**, die Sollstellungen unter
 
 ### Beitrag anlegen oder ändern
 
+![Beitrag mit Beträgen je Zeitraum](bilder/beitraege-bearbeiten.png)
+
 1. Klicke auf **Neuer Beitrag** oder bei einer Zeile auf **Bearbeiten**.
 2. Fülle **Art (Nummer)** (nur beim Anlegen), **Bezeichnung**, **Turnus** und **Erlöskonto** aus und setze **Aktiv**.
 3. Unter **Beträge je Zeitraum** stehen alle Zeiträume mit **gültig ab**, **gültig bis** und **Betrag (€)**. Für einen neuen Betrag wählst du **Neuer Betrag gültig ab**, trägst den **Betrag** ein und klickst **Übernehmen**. Der bisherige Zeitraum endet automatisch am Vortag.
@@ -72,6 +74,8 @@ Ein Klick auf einen Lauf öffnet ihn. Oben rechts: **Neue Sollstellung** und das
 
 ## Einen Lastschriftlauf machen
 
+![Neue Sollstellung nach Vorschlag ermitteln (erfundene Namen)](bilder/sollstellung-vorschlag.png)
+
 1. Klicke auf **Neue Sollstellung**.
 2. Wähle den **Sollmonat** und die **Fälligkeit (Einzugsdatum)**.
 3. Wähle die **Beitragsarten**: **Mitgliedsbeiträge und Spenden (Januar/Juli)**, **Jugendtraining (monatlich)**, **Verzehrabrechnungen Clubhaus**, **Sonstige Forderungen** (z. B. nicht geleistete Arbeitsstunden).
@@ -93,6 +97,8 @@ Kassenwart: Kontoauszug im Bankimport
 ```
 
 ## Einen Lauf ansehen
+
+![Ein Lastschriftlauf mit Positionen (erfundene Namen, IBAN gekürzt)](bilder/sollstellung-lauf.png)
 
 Ein Lauf zeigt seinen Status und die Reiter **Positionen** und **Lastschriften**.
 

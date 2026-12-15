@@ -48,6 +48,8 @@ Kopf: Name, Mitgliedsnummer, Adressnummer und Anschrift. Rechts:
 
 ### Stammdaten
 
+![Person im Detail, Reiter Stammdaten (erfundene Daten)](bilder/mitglieder-stammdaten.png)
+
 - **Bearbeiten** öffnet die Stammdaten. Pflichtfeld ist der Nachname.
 - **Als unzustellbar vermerken** (bei der E-Mail): Die Adresse ist falsch oder das Postfach gibt es nicht mehr; das Portal sendet dann nichts mehr dorthin. **Vermerk „unzustellbar“ zurücknehmen** hebt das auf. Beides mit Begründung.
 - **Mitgliedschaft**: Austrittsdatum eintragen oder leeren und **Sichern** (mit Rückfrage). Für eine ordentliche Kündigung mit Verträgen ist **Vorgang → Kündigung erfassen** der bessere Weg.
@@ -68,6 +70,8 @@ Kopf: Name, Mitgliedsnummer, Adressnummer und Anschrift. Rechts:
 **Manuell aktivieren** brauchst du, wenn ein ausgetretenes Mitglied als Zahler (z. B. für seine Kinder) weiter einziehen lässt. Mit **Neues SEPA-Mandat** legst du ein Mandat für den Zahler an; das Formular zur Unterschrift gibt es über die Unterlage „SEPA-Lastschriftmandat“. Ohne IBAN geht das nicht.
 
 ### Verträge
+
+![Reiter Verträge: Zahler oben, darunter die Verträge (erfundene Namen)](bilder/mitglieder-vertraege.png)
 
 Der Baum zeigt Zahler, darunter die Personen und deren Verträge mit Art, Beginn, Ende, Turnus und Betrag. Beim Vertragsende ist ein Datumsfeld, in dem du das Ende eintragen kannst (leer = unbefristet). **Vertrag hinzufügen** (bzw. das Symbol bei einer Person) legt einen Vertrag an: Art, Beginn, Turnus, Betrag. Bei Personen, die du hier nicht pflegen darfst, öffnet das Symbol die Person. **Drucken** erstellt alle Verträge der Familie mit Zahler als PDF.
 
@@ -124,6 +128,8 @@ Kassenwart: Hinweis im Arbeitsvorrat
 ```
 
 ## Mitgliedergruppen
+
+![Mitgliedergruppen als Baum mit Regeln](bilder/gruppen.png)
 
 Die Gruppen sind ein Baum, z. B. „Mannschaften → Herren 40“. Wer in einer Untergruppe steht, gehört automatisch auch zur Gruppe darüber.
 
@@ -267,6 +273,8 @@ Ansehen braucht *Mitgliedergruppen anzeigen*, alles andere *Mitgliedergruppen pf
 - **Danach:** Die Rolle steht in den Listen der Gruppe. Ausnahme mit Folgen für Rechte: Wer in irgendeiner Gruppe die Rolle **MannschaftsführerIn** hat, bekommt beim nächsten Rollenabgleich (etwa alle 6 Stunden oder **Rollen prüfen** in der Benutzerverwaltung) die Portalrolle „Mannschaftsführer“ und darf Spielberichte seiner Mannschaft erfassen; ohne diese Gruppenrolle wird sie wieder entzogen.
 
 ### Regelwerk pflegen und anwenden
+
+![Regelwerk der Mitgliedergruppen](bilder/gruppen-regelwerk.png)
 - **So geht es:** **Regelwerk** (oder Symbol je Gruppe) → Regeln anlegen oder **Regel löschen** → **Regeln sichern** → **Vorschau** → **Neu berechnen**.
 - **Wer darf:** wie oben.
 - **Danach:** **Vorschau** ändert nichts. **Neu berechnen** ordnet alle Mitglieder nach Alter und Geschlecht zu bzw. entfernt sie; manuelle Zuordnungen bleiben.

@@ -25,6 +25,8 @@ In der Liste steht je Termin Datum, Uhrzeit, Titel, Ort und deine Rückmeldung. 
 
 ## Eine Veranstaltung öffnen
 
+![Veranstaltung mit Anmeldung und Teilnehmern (Beispiel mit erfundenen Namen)](bilder/kalender-veranstaltung.png)
+
 Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Beschreibung und:
 
 | Bereich | Inhalt |
