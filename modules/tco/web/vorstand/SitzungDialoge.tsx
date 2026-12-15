@@ -10,6 +10,8 @@ import { ART_TEXT, tagIso, uhrzeit, VS, type Art, type Eintrag, type EventWahl, 
 import { FormatEditor } from './FormatText';
 import { NamenFeld } from './NamenFeld';
 import { DIALOG_BREITE } from '@core/geraet';
+import { qrMoeglich, QrAbstimmungBereich, useQrAbstimmung } from './BeschlussQr';
+import { FormatText } from './FormatText';
 
 /** Bearbeitungsdialoge einer Vorstandssitzung (Kopfdaten, Tagesordnungspunkt, Beschluss/Aufgabe/Info, Gast, Link, Veranstaltung) */
 export type KopfForm = { titel: string; art: Art; datum: string; beginn: string; ende: string; ort: string; leitung: string; protokoll_von: string; bemerkung: string; online_link: string };
@@ -89,22 +91,38 @@ export function TopDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps<
 }
 
 export function EintragDialog({ f, setzen, s, busy, sichern, onClose }: DialogProps<EintragForm>) {
+  const beschluss = f.art === 'BESCHLUSS';
+  // Abstimmung per QR-Code: beim neuen Beschluss gleich beim Öffnen, beim bestehenden auf Knopfdruck (BeschlussQr.tsx)
+  const q = useQrAbstimmung({ topId: f.top_id, eintragId: f.id, text: f.text, auto: beschluss && !f.id && s.pflege && qrMoeglich(s.status) });
+  const [verwerfenFrage, setVerwerfenFrage] = useState(false);
+  const st = beschluss ? q.stand : null;
+  // liegen Stimmen vor, kommen die Zahlen aus der Abstimmung
+  const zahl = (k: 'ja' | 'nein' | 'enthaltung') => (st && q.gesperrt ? String(st[k]) : f[k]);
+  const abbrechen = () => { if (q.gesperrt) setVerwerfenFrage(true); else { void q.verwerfen(); onClose(); } };
   return (
-    <Dialog open headerText={`${f.id ? '' : 'Neue '}${f.art === 'BESCHLUSS' ? 'Beschluss' : f.art === 'AUFGABE' ? 'Aufgabe' : 'Info'}`} onClose={onClose} style={{ width: DIALOG_BREITE.L }}
+    <Dialog open headerText={f.id ? (beschluss ? 'Beschluss' : f.art === 'AUFGABE' ? 'Aufgabe' : 'Info') : beschluss ? 'Neuer Beschluss' : f.art === 'AUFGABE' ? 'Neue Aufgabe' : 'Neue Info'}
+            // mit Stimmen nicht einfach per Esc schließen – erst fragen (abbrechen)
+            onBeforeClose={(e) => { if (q.gesperrt) { e.preventDefault(); setVerwerfenFrage(true); } }}
+            onClose={abbrechen} style={{ width: DIALOG_BREITE.L }}
             footer={<FussLeiste endContent={<><Button design="Emphasized" disabled={!f.text.trim() || busy} onClick={async () => {
-              const body = { art: f.art, text: f.text, ja: zahlOderNull(f.ja), nein: zahlOderNull(f.nein), enthaltung: zahlOderNull(f.enthaltung),
-                ergebnis: f.ergebnis || null, verantwortlich: f.verantwortlich, faellig: f.faellig || null };
+              const body = { art: f.art, text: f.text, ja: zahlOderNull(zahl('ja')), nein: zahlOderNull(zahl('nein')), enthaltung: zahlOderNull(zahl('enthaltung')),
+                ergebnis: f.ergebnis || null, verantwortlich: f.verantwortlich, faellig: f.faellig || null, abstimmung: beschluss ? q.code : null };
               const ok = await sichern(() => (f.id ? api.put(`${VS}/eintraege/${f.id}`, body) : api.post(`${VS}/tops/${f.top_id}/eintraege`, body)));
               if (ok) onClose();
-            }}>Sichern</Button><Button onClick={onClose}>Abbrechen</Button></>} />}>
+            }}>Sichern</Button><Button onClick={abbrechen}>Abbrechen</Button></>} />}>
       <FormGrid>
-        <FieldBox label={f.art === 'BESCHLUSS' ? 'Wortlaut des Beschlusses' : f.art === 'AUFGABE' ? 'Was ist zu tun?' : 'Text'} required wide>
-          <FormatEditor label={f.art === 'BESCHLUSS' ? 'Wortlaut des Beschlusses' : 'Text'} rows={4} value={f.text} onChange={(v) => setzen({ ...f, text: v })} />
+        <FieldBox label={beschluss ? 'Wortlaut des Beschlusses' : f.art === 'AUFGABE' ? 'Was ist zu tun?' : 'Text'} required wide>
+          {beschluss && q.gesperrt ? (<>
+            <div className="portal-bqr__gesperrt"><FormatText text={f.text} /></div>
+            <Text className="portal-muted portal-small">Es wurde bereits abgestimmt – der Wortlaut ist gesperrt. Zum Ändern „Abbrechen“ (verwirft die Stimmen) und neu beginnen.</Text>
+          </>) : (
+            <FormatEditor label={beschluss ? 'Wortlaut des Beschlusses' : 'Text'} rows={4} value={f.text} onChange={(v) => setzen({ ...f, text: v })} />
+          )}
         </FieldBox>
-        {f.art === 'BESCHLUSS' && (<>
-          <FieldBox label="Ja"><Input type="Number" value={f.ja} onInput={(e) => setzen({ ...f, ja: e.target.value })} /></FieldBox>
-          <FieldBox label="Nein"><Input type="Number" value={f.nein} onInput={(e) => setzen({ ...f, nein: e.target.value })} /></FieldBox>
-          <FieldBox label="Enthaltung"><Input type="Number" value={f.enthaltung} onInput={(e) => setzen({ ...f, enthaltung: e.target.value })} /></FieldBox>
+        {beschluss && (<>
+          <FieldBox label="Ja"><Input type="Number" value={zahl('ja')} readonly={q.gesperrt} onInput={(e) => setzen({ ...f, ja: e.target.value })} /></FieldBox>
+          <FieldBox label="Nein"><Input type="Number" value={zahl('nein')} readonly={q.gesperrt} onInput={(e) => setzen({ ...f, nein: e.target.value })} /></FieldBox>
+          <FieldBox label="Enthaltung"><Input type="Number" value={zahl('enthaltung')} readonly={q.gesperrt} onInput={(e) => setzen({ ...f, enthaltung: e.target.value })} /></FieldBox>
           <FieldBox label="Ergebnis">
             <Select onChange={(e) => setzen({ ...f, ergebnis: (e.detail.selectedOption as HTMLElement).dataset.r as EintragForm['ergebnis'] })}>
               <Option data-r="" selected={!f.ergebnis}>aus den Stimmen</Option>
@@ -112,13 +130,23 @@ export function EintragDialog({ f, setzen, s, busy, sichern, onClose }: DialogPr
               <Option data-r="ABGELEHNT" selected={f.ergebnis === 'ABGELEHNT'}>abgelehnt</Option>
             </Select>
           </FieldBox>
-          {!f.id && <Text className="portal-muted" style={{ gridColumn: '1 / -1' }}>Die Beschlussnummer wird beim Sichern fortlaufend je Jahr vergeben.</Text>}
+          {!f.id && <Text className="portal-muted" style={{ gridColumn: '1 / -1' }}>Die Beschlussnummer wird beim Sichern fortlaufend je Jahr vergeben.{q.code ? ' Sichern beendet die Abstimmung per QR-Code.' : ''}</Text>}
+          {s.pflege && <QrAbstimmungBereich q={q} status={s.status} />}
         </>)}
         {f.art === 'AUFGABE' && (<>
           <FieldBox label="Verantwortlich"><NamenFeld value={f.verantwortlich} teilnehmer={s.teilnehmer} accessibleName="Verantwortlich" onChange={(v) => setzen({ ...f, verantwortlich: v })} /></FieldBox>
           <FieldBox label="Fällig bis"><DatePicker formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" value={f.faellig} onChange={(e) => setzen({ ...f, faellig: e.detail.value })} /></FieldBox>
         </>)}
       </FormGrid>
+      {verwerfenFrage && (
+        <Dialog open headerText="Abstimmung verwerfen?" onClose={() => setVerwerfenFrage(false)} style={{ width: DIALOG_BREITE.S }}
+                footer={<FussLeiste endContent={<>
+                  <Button design="Negative" onClick={async () => { setVerwerfenFrage(false); await q.verwerfen(); onClose(); }}>Verwerfen</Button>
+                  <Button onClick={() => setVerwerfenFrage(false)}>Zurück</Button>
+                </>} />}>
+          <Text>Es liegen schon {q.stand?.abgegeben ?? 0} Stimmen vor. Ohne Sichern werden der Beschluss und alle Stimmen verworfen.</Text>
+        </Dialog>
+      )}
     </Dialog>
   );
 }

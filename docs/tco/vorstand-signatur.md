@@ -22,6 +22,8 @@ Anwesende – Teilnehmerliste ohne *entschuldigt*/*fehlt* oder Anwesenheitsliste
 
 Die Abstimmung ist ein Hilfsmittel, **keine Pflicht**: Die Zahlen im Beschluss pflegt weiter die Sitzungsleitung. Mit *Übernehmen* am Beschluss werden die digitalen Stimmen eingetragen – Stimmen von Anwesenden ohne Handy lassen sich dabei von Hand dazuzählen; das Ergebnis folgt der einfachen Mehrheit (mehr Ja als Nein, Gleichstand = abgelehnt) und lässt sich am Beschluss ändern. Im PDF steht unter dem Beschluss „Digital abgestimmt: Ja 3 (Namen) · …“.
 
+Direkt aus dem Dialog *Neuer Beschluss* geht es per QR-Code je Beschluss, mit Kommentar und Zahlen live im Dialog: [vorstand-beschluss-qr.md](vorstand-beschluss-qr.md).
+
 ## Beschlüsse und Aufgaben im Protokoll-PDF
 
 Beschlüsse und Aufgaben stehen wie in der Sitzungsansicht in einem **farbigen Rahmen** mit kräftigem Balken links und **Symbol**: Beschluss blau mit Haken im Kreis (Nummer, Text fett, Abstimmung grün bzw. rot nach Ergebnis), Aufgabe orange mit Kästchen (Verantwortlicher und Frist rechts in der Kopfzeile), erledigte Aufgabe grün mit abgehaktem Kästchen und Datum. Über einen Seitenumbruch läuft der Rahmen auf der nächsten Seite weiter.
