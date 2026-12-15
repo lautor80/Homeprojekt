@@ -12,12 +12,14 @@ export interface TileStern { an: boolean; onUmschalten: () => void }
 export function Tile({ tile, onOpen, stern, zusatz }: { tile: HomeTile; onOpen: () => void; stern?: TileStern; zusatz?: string }) {
   const [kpi, setKpi] = useState<TileKpi | null | undefined>(tile.kpi ? undefined : null);
 
+  // nur bei anderer Kennzahl-Funktion neu laden – die Startseite baut die Kachel-Objekte bei jedem Rendern neu
+  const laden = tile.kpi;
   useEffect(() => {
-    if (!tile.kpi) return;
+    if (!laden) return;
     let aktiv = true;
-    tile.kpi().then((k) => aktiv && setKpi(k)).catch(() => aktiv && setKpi(null));
+    laden().then((k) => aktiv && setKpi(k)).catch(() => aktiv && setKpi(null));
     return () => { aktiv = false; };
-  }, [tile]);
+  }, [laden]);
 
   const kachel = (
     <button type="button" className="portal-tile" onClick={onOpen} aria-label={tile.text}>
