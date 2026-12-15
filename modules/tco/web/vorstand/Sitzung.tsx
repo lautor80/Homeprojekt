@@ -39,7 +39,7 @@ import { OnlineKnopf, OnlineLeiste } from '../kalender/OnlineTeilnahme';
 import { dauerText, zeitplan, type Zeitplan } from '../../server/vorstand/zeitplan';
 import { FolieVoransichtDialog, LayoutMini } from '../folien/FolieVoransicht';
 import { downloadText, folienUrl, layoutVon, type FolienDownload } from '../folien/folien';
-import { UmlaufUebertrag } from './Umlauf';
+import { UmlaufAnsicht, UmlaufUebertrag } from './Umlauf';
 import './vorstand.css';
 import { DIALOG_BREITE } from '@core/geraet';
 
@@ -85,6 +85,8 @@ export function Sitzung() {
   /** vollwertige Aufgabe zu einer Protokollzeile, geöffnet als Dialog */
   const [aufgabe, setAufgabe] = useState<number | null>(null);
   const [thema, setThema] = useState<number | null>(null);
+  // Umlaufbeschluss eines übertragenen Eintrags (Stimmen, Wortlaut, Anlagen) – aus dem TOP „Umlaufbeschlüsse seit der letzten Sitzung“
+  const [umlaufSicht, setUmlaufSicht] = useState<number | null>(null);
   /** Folien (Eintragsart FOLIE): Pflegemaske (neu bzw. bearbeiten) und Voransicht einer gesicherten Folie */
   const [folieDlg, setFolieDlg] = useState<{ top: Top; eintrag?: Eintrag } | null>(null);
   const [folieSicht, setFolieSicht] = useState<{ e: Eintrag; nr: number } | null>(null);
@@ -472,6 +474,14 @@ export function Sitzung() {
                       )}
                       {erfasstText(e) && <span className="portal-vs__erfasst" title="erfasst von · am · letzte Änderung">{erfasstText(e)}</span>}
                     </span>
+                    {e.umlauf && (
+                      <Button design="Transparent" icon="survey" tooltip={`Umlaufbeschluss „${e.umlauf.titel}“ öffnen – Wortlaut, Stimmen, Anlagen`}
+                              onClick={() => setUmlaufSicht(e.umlauf!.id)}>Umlauf</Button>
+                    )}
+                    {e.umlauf && (
+                      <Button design="Transparent" icon="bookmark" tooltip="Thema des Umlaufbeschlusses mit Aufgaben, Anmerkungen und Anlagen öffnen"
+                              onClick={() => setThema(e.umlauf!.thema_id)}>Thema</Button>
+                    )}
                     {e.art === 'AUFGABE' && darfFolie && istPraesentation(e.verantwortlich) && (
                       <Button design="Transparent" icon="ppt-attachment" tooltip="Folie generieren" disabled={busy} onClick={() => folie(t)} />
                     )}
@@ -526,6 +536,12 @@ export function Sitzung() {
       </div>
 
       {/* ---- Dialoge */}
+      {umlaufSicht != null && (
+        <Dialog open headerText="Umlaufbeschluss" style={{ width: DIALOG_BREITE.XL }} onClose={() => setUmlaufSicht(null)}
+                footer={<FussLeiste endContent={<Button onClick={() => setUmlaufSicht(null)}>Schließen</Button>} />}>
+          <UmlaufAnsicht id={umlaufSicht} onGeaendert={laden} onThema={(id) => { setUmlaufSicht(null); setThema(id); }} />
+        </Dialog>
+      )}
       {kopf && <KopfDialog f={kopf} setzen={setKopf} s={s} busy={busy} sichern={tun} onClose={() => setKopf(null)} />}
 
       {top && <TopDialog f={top} setzen={setTop} s={s} busy={busy} sichern={tun} onClose={() => setTop(null)} />}

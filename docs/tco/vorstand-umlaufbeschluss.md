@@ -62,6 +62,11 @@ ins nächste Protokoll, mit derselben Beschlussnummer.
    **„Umlaufbeschlüsse seit der letzten Sitzung“** nach der Genehmigung des Protokolls an. Angenommene werden ein Beschluss-Eintrag
    mit derselben Nummer und den Stimmen, die anderen ein Info-Eintrag. Ist schon eine Sitzung geplant, wird gleich beim Abschluss
    übertragen. Der Übertrag mit Stimmen gilt nur für Vorstandssitzungen; die GV bekommt die Liste (Punkt 7).
+   **Anlagen und Erreichbarkeit im TOP** (seit 15.12.2026): Die Anlagen des Umlaufs (Anlagen des Themas ohne die der Aufgaben)
+   werden beim Übertrag **Anlagen des TOP** (`themenAnlagenInTop` in `anlagen.ts`, wie beim Einplanen eines Themas: Paperless-
+   Dateien nur als Verknüpfung, Links als Link). Jeder übertragene Eintrag führt über **Umlauf** (Dialog mit Wortlaut, Stimmen,
+   Anlagen) und **Thema** (Aufgaben, Anmerkungen, Anlagen) zurück – `Eintrag.umlauf` aus `vs_umlauf.eintrag_id`. Schon
+   übertragene Umläufe hat Migration `204_vs_umlauf_anlagen_top.sql` nachgezogen.
 7. **Generalversammlung (optional):** Umlaufbeschlüsse sind vor allem für die nächste Vorstandssitzung wichtig (Torsten 12.12.2026).
    In einer ordentlichen GV zeigt ein Hinweis, wie viele angenommene Umlaufbeschlüsse es seit der letzten GV gibt (ohne frühere GV:
    das Jahr davor). Mit *Als Punkt aufnehmen* entsteht nach dem Bericht des Präsidenten der Punkt **„Umlaufbeschlüsse des Vorstands

@@ -188,6 +188,12 @@ test('Mit Zweidrittelmehrheit angenommen (2 von 3, vor Fristende): Nummer aus de
   assert.match(tops[2].text, /Zustimmung: Anna Aufschlag, Cora Cross · Enthaltung: Ben Breakball/);
   const [e] = await sql`select art, nr_jahr, nr_lfd, ergebnis, ja from tco.vs_eintraege where id = ${u.eintrag_id}`;
   assert.deepEqual([e.art, e.nr_lfd, e.ergebnis, e.ja], ['BESCHLUSS', 2, 'ANGENOMMEN', 2]);
+  // die Anlagen des Umlaufs (Thema ohne Aufgaben) stehen als Anlagen am TOP; der Eintrag führt zu Umlauf und Thema
+  const anl = await sql`select dateiname from tco.vs_anlagen where top_id = ${tops[2].id} order by id`;
+  assert.deepEqual(anl.map((x) => x.dateiname), ['Angebot Netze.pdf']);
+  const sz = (await admin('GET', `${V}/sitzungen/${sitzung}`)).body;
+  const ue = sz.tops.find((x: any) => x.id === Number(tops[2].id)).eintraege.find((x: any) => x.id === Number(u.eintrag_id));
+  assert.deepEqual(ue.umlauf, { id: umlauf, thema_id: thema, titel: 'Neue Netze' });
   // der nächste Beschluss der Sitzung zählt weiter
   r = await admin('POST', `${V}/tops/${begr.id}/eintraege`, { art: 'BESCHLUSS', text: 'Noch ein Beschluss.' });
   ok(r);
