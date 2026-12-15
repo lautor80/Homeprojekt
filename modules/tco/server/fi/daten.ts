@@ -231,7 +231,9 @@ export async function rechnungsStand(db: Db, rgnrs: string[]) {
            (select count(*)::int from tco.rgtz t where t.rgnr_txt = r.rgnr_txt) as zahlungen
       from tco.rgkopf r where r.rgnr_txt = any(${nrn})`;
   for (const r of rows) {
-    stand[r.rgnr_txt] = { betrag: runden(r.betrag), gezahlt: runden(r.gezahlt), offen: runden(r.betrag - r.gezahlt), zahlungen: r.zahlungen, status: r.status };
+    // rgtz hält nur Teilzahlungen – eine Rechnung, die mit einer Zahlung voll bezahlt wurde (Status 4), hat dort keinen Eintrag
+    const gezahlt = r.zahlungen === 0 && r.status === '4' ? r.betrag : r.gezahlt;
+    stand[r.rgnr_txt] = { betrag: runden(r.betrag), gezahlt: runden(gezahlt), offen: runden(r.betrag - gezahlt), zahlungen: r.zahlungen, status: r.status };
   }
   return stand;
 }
