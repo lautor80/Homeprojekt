@@ -24,7 +24,7 @@ export const RG_STATE: Record<string, 'None' | 'Information' | 'Positive' | 'Cri
 export { dateiLesen } from '@core/datei';
 
 export interface Kontakt {
-  adrnr: string; anrede: string; vorname: string; nachname: string; strasse: string; plz: string; ort: string;
+  adrnr: string; /** Verein/Firma (Einmalkunde) */ firma?: string; anrede: string; vorname: string; nachname: string; strasse: string; plz: string; ort: string;
   email: string; telefon: string; mobil: string; geschlecht: string;
 }
 export interface Rechnung {

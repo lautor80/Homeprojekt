@@ -37,7 +37,7 @@ import { SammelDialog } from './SammelRechnung';
 import { WinterKontrolleDialog } from './WinterKontrolle';
 import { SammelVersandDialog } from './SammelVersand';
 import './halle.css';
-import { MailDialog, MailtextDialog, PositionAendernDialog, PositionDialog, VersionenDialog, WhatsAppDialog, ZahlungenDialog } from './HalleDialoge';
+import { AnschriftDialog, istPortalKunde, MailDialog, MailtextDialog, PositionAendernDialog, PositionDialog, VersionenDialog, WhatsAppDialog, ZahlungenDialog } from './HalleDialoge';
 import { DIALOG_BREITE } from '@core/geraet';
 
 /** Filter bleiben beim Wechsel zwischen Seiten erhalten */
@@ -406,6 +406,7 @@ function PersonPanel(props: {
   const [pos, setPos] = useState<Position[] | null>(null);
   const [pl, setPl] = useState<PaperlessInfo | null>(null);
   const [posText, setPosText] = useState<Position | null>(null);
+  const [anschrift, setAnschrift] = useState(false);
   const [irrelevant, setIrrelevant] = useState<{ bid: string; datum: string; termine: number; time_start: string; time_ende: string }[] | null>(null);
   // gewählte (änderbare) Rechnung gegen gleichzeitige Bearbeitung sperren
   const sperre = useSperre('RECHNUNG', rechnung?.aenderbar ? rechnung.rgnr_txt : null, edit, { bezeichnung: rechnung ? `Hallenrechnung ${rechnung.rgnr_txt}` : undefined });
@@ -663,10 +664,13 @@ function PersonPanel(props: {
           {d.kanal === 'E' && <ObjectStatus icon={<Icon name="email" />} state="None">E-Mail bevorzugt</ObjectStatus>}
           {d.kanal === 'W' && <ObjectStatus icon={<Icon name="discussion" />} state="None">WhatsApp bevorzugt</ObjectStatus>}
         </>}
-        actions={<Button icon="decline" design="Transparent" tooltip="Schließen" onClick={props.onSchliessen} />}
+        actions={<>
+          {edit && k && istPortalKunde(k.adrnr) && <Button icon="edit" design="Transparent" onClick={() => setAnschrift(true)}>Anschrift bearbeiten</Button>}
+          <Button icon="decline" design="Transparent" tooltip="Schließen" onClick={props.onSchliessen} />
+        </>}
       >
         <Attributes>
-          <Attribute label="Anschrift">{k && <>{k.strasse}<br />{k.plz} {k.ort}</>}</Attribute>
+          <Attribute label="Anschrift">{k && <>{k.firma && <>{k.firma}<br />{`${k.vorname} ${k.nachname}`.trim() && <>{`${k.vorname} ${k.nachname}`.trim()}<br /></>}</>}{k.strasse}<br />{k.plz} {k.ort}</>}</Attribute>
           <Attribute label="E-Mail">{k?.email && <Link href={`mailto:${k.email}`}>{k.email}</Link>}</Attribute>
           <Attribute label="Telefon">{k?.telefon && <Link href={`tel:${k.telefon}`}>{k.telefon}</Link>}</Attribute>
           <Attribute label="Bevorzugter Versand">
@@ -688,6 +692,9 @@ function PersonPanel(props: {
           <MessageStrip key={x.art} design={x.schwere} hideCloseButton style={{ marginTop: '0.75rem' }}>{x.text}</MessageStrip>
         ))}
       </ObjectHeader>
+
+      <AnschriftDialog kontakt={anschrift ? k : null} onClose={() => setAnschrift(false)}
+                       onSaved={(t) => { setAnschrift(false); tun(async () => ({ text: t })); }} />
 
       {/* Rechnungen */}
       <Section title="Rechnungen" count={d.rechnungen.length} flush

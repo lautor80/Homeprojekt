@@ -576,6 +576,56 @@ test('Rechnungen ohne Hallenbuchung: Namensabgleich, neuer Kunde, je Person eine
   assert.deepEqual(p.probleme.map((x: any) => x.art), ['ANSCHRIFT']);
 });
 
+test('Einmalkunde mit Verein/Firma: Anlage mit Anschrift, Anzeige, Anschrift bearbeiten, Rechnungsdruck', async () => {
+  // Nachname oder Firma ist Pflicht
+  let r = await call('POST', `${H}/sammel`, {
+    position: { prod_key: '093', beschreibung: 'Einsandgerät', menge: '1', preis: '520' }, anhaengen: false, empfaenger: [{ neu: { vorname: 'Nur', nachname: '' } }],
+  });
+  assert.equal(r.status, 400, JSON.stringify(r.body));
+  assert.match(r.body.message ?? r.body.error ?? JSON.stringify(r.body), /Nachnamen oder den Verein/);
+
+  r = await call('POST', `${H}/sammel`, {
+    position: { prod_key: '093', beschreibung: 'Einsandgerät Sandy', menge: '1', preis: '520' }, anhaengen: false,
+    empfaenger: [{ neu: { firma: ' VTC 1892 Reichenbach e.V. ', vorname: 'Sascha', nachname: 'Ruppert', strasse: 'Wiesenweg 16a', plz: '08468', ort: 'Heinsdorfergrund', telefon: '0171 1234567' } }],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const rg = r.body.rechnungen[0].rgnr;
+  const [kd] = await sql`select zuid, firma, vorname, nachname, strasse, plz, wohnort, telefonnummer from tco.kunden where nachname = 'Ruppert'`;
+  assert.deepEqual([kd.firma, kd.strasse, kd.plz, kd.wohnort, kd.telefonnummer], ['VTC 1892 Reichenbach e.V.', 'Wiesenweg 16a', '08468', 'Heinsdorfergrund', '0171 1234567']);
+  const adrnr = `99${kd.zuid}`;
+
+  // Kandidaten zeigen den Verein, Person mit vollständiger Anschrift ohne Anschrift-Hinweis
+  r = await call('GET', `${H}/sammel/kandidaten`);
+  assert.ok(r.body.some((k: any) => k.key === `K:${kd.zuid}` && k.name === 'Sascha Ruppert' && /VTC 1892 Reichenbach e\.V\./.test(k.info)));
+  r = await call('GET', `${H}/person?kunde=${encodeURIComponent('SASCHA RUPPERT')}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.kontakt.firma, 'VTC 1892 Reichenbach e.V.');
+  assert.ok(!r.body.probleme.some((x: any) => x.art === 'ANSCHRIFT'), JSON.stringify(r.body.probleme));
+
+  // Anschrift bearbeiten: nur Portal-Kunden, Nachname oder Firma Pflicht
+  r = await call('PUT', `${H}/kunde/${adrnr}`, { firma: 'VTC 1892 Reichenbach e.V.', vorname: 'Sascha', nachname: 'Ruppert', strasse: 'Wiesenweg 16b', plz: '08468', ort: 'Heinsdorfergrund', email: 'sascha@example.org' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [neu] = await sql`select strasse, email from tco.kunden where zuid = ${kd.zuid}`;
+  assert.deepEqual([neu.strasse, neu.email], ['Wiesenweg 16b', 'sascha@example.org']);
+  assert.equal((await call('PUT', `${H}/kunde/${adrnr}`, { firma: '', nachname: '' })).status, 400);
+  assert.equal((await call('PUT', `${H}/kunde/0000000012`, { nachname: 'X' })).status, 400, 'Mitglieder nicht hier');
+  assert.equal((await call('PUT', `${H}/kunde/9900000017`, { nachname: 'X' })).status, 400, 'EP3-Kunden nicht hier');
+
+  // nur Firma (ohne Ansprechpartner) genügt ebenfalls
+  r = await call('POST', `${H}/sammel`, {
+    position: { prod_key: '093', beschreibung: 'Hallenmiete', menge: '1', preis: '40' }, anhaengen: false,
+    empfaenger: [{ neu: { firma: 'Sportfreunde Musterstadt', strasse: 'Am Platz 1', plz: '66649', ort: 'Oberthal' } }],
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.rechnungen[0].name, 'Sportfreunde Musterstadt');
+
+  // Rechnungs-PDF
+  r = await call('GET', `${H}/rechnungen/${rg}/pdf`);
+  assert.equal(r.status, 200);
+  assert.ok((r.body as Buffer).subarray(0, 4).toString() === '%PDF');
+  if (process.env.PDF_OUT) fs.writeFileSync(`${process.env.PDF_OUT}/Hallenrechnung_Einmalkunde_${rg}.pdf`, r.body as Buffer);
+});
+
 test('Sammelrechnung: Mannschaftsaufstellung (nuLiga) mit Rang, Position und LK', async () => {
   await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt) values
     ('0000000701', 'Alexander', 'Groß', '2015-01-01'), ('0000000702', 'Timo', 'Hinsberger', '2015-01-01'),

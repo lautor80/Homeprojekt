@@ -8,6 +8,8 @@ import { condense } from './format.js';
 
 export interface Kontakt {
   adrnr: string;
+  /** Verein/Firma (nur Kunden, z. B. Einmalkunden der Hallenabrechnung) – erste Anschriftszeile */
+  firma: string;
   anrede: string;
   vorname: string;
   nachname: string;
@@ -52,12 +54,12 @@ export const adrnrAusZuid = (zuid: string) => `99${String(Number(zuid)).padStart
 
 export async function kontaktLesen(db: Db, adrnr: string | null | undefined): Promise<Kontakt | null> {
   if (!adrnr) return null;
-  const k: Kontakt = { adrnr, anrede: '', vorname: '', nachname: '', strasse: '', plz: '', ort: '', email: '', telefon: '', mobil: '', geschlecht: '' };
+  const k: Kontakt = { adrnr, firma: '', anrede: '', vorname: '', nachname: '', strasse: '', plz: '', ort: '', email: '', telefon: '', mobil: '', geschlecht: '' };
   if (adrnr.startsWith('99')) {
     const [c] = await db`select * from tco.kunden where zuid = ${zuidAusAdrnr(adrnr)} order by zalias limit 1`;
     if (!c) return null;
     Object.assign(k, {
-      vorname: c.vorname ?? '', nachname: c.nachname ?? '', strasse: c.strasse ?? '', plz: c.plz ?? '', ort: c.wohnort ?? '',
+      firma: (c.firma ?? '').trim(), vorname: c.vorname ?? '', nachname: c.nachname ?? '', strasse: c.strasse ?? '', plz: c.plz ?? '', ort: c.wohnort ?? '',
       email: (c.email ?? '').trim(), telefon: (c.telefonnummer ?? '').trim(), geschlecht: c.geschlecht ?? '',
     });
   } else {
