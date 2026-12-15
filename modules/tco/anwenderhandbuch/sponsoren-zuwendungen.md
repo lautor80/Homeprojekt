@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 70
 apps: /tco/sponsoren, /tco/zuwendung
 fuer: Kassenwart, Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 In den **Sponsoren** verwaltest du die Sponsoren des Vereins mit ihren Verträgen – Bandenwerbung, Trikots, Anzeigen – samt Laufzeit, Kündigungstermin und Abrechnung. Die **Zuwendungsbestätigungen** stellen Spendenbescheinigungen nach amtlichem Muster aus, einzeln, als Sammelbestätigung oder im Jahreslauf.
 
@@ -127,6 +127,89 @@ Portal: Per E-Mail senden oder drucken
 Unter **Administration → Einstellungen → TC Oberthal → Finanzen → Zuwendungsbestätigungen**: **Steuerbegünstigung** (Art des Bescheids, **Finanzamt**, Datum, Veranlagungszeitraum, begünstigter Zweck), **Unterzeichner** (Ort, Name, **Funktion**, Unterschrift als Bild), **Was zählt als Spende?** (Spendenkonten und Spenden-Beitragsarten der Sollstellung), **Versand** und die **Textbausteine** der Bestätigung.
 
 > Vor der ersten Ausstellung den Wortlaut mit dem amtlichen Muster abgleichen.
+
+## Funktionen im Einzelnen: Sponsoren
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Sponsoren ansehen …*, *Sponsoren und Verträge pflegen …* und *Rechnungen aus den Sponsorenverträgen erstellen …* unter **Administration → Rollen**. Änderungen stehen in der **Änderungshistorie**.
+
+### Sponsor anlegen / ändern
+- **So geht es:** **Sponsor anlegen** bzw. Symbol **Sponsor ändern** → Angaben, ggf. Logo (**Entfernen** löscht es) → **Sichern**.
+- **Wer darf:** Kassenwart oder Vorstand mit dem Pflegerecht.
+- **Danach:** Der Sponsor steht in der Liste; aktive Sponsoren mit Logo kann die Homepage anzeigen.
+
+### Sponsor löschen
+- **So geht es:** Symbol **Sponsor löschen** → Grund → **Löschen**.
+- **Wer darf:** wie oben; nur ohne Verträge, sonst auf „nicht aktiv“ setzen.
+- **Danach:** Der Sponsor ist entfernt.
+
+### Vertrag anlegen / ändern
+- **So geht es:** beim Sponsor **Vertrag** bzw. Menü **Vertrag ändern** → Felder → **Sichern**.
+- **Wer darf:** wie oben.
+- **Danach:** Laufzeit, Kündigungstermin und Beträge je Jahr werden neu gerechnet; die Filter „Läuft aus“, „Kündigungsfrist naht“ und „Abrechnung fällig“ zeigen ihn passend an.
+
+### Vertrag löschen
+- **So geht es:** Menü **Vertrag löschen** → Grund → **Löschen**.
+- **Wer darf:** wie oben.
+- **Danach:** Vertrag und Merkliste sind entfernt; schon erstellte Rechnungen bleiben in der Hallenabrechnung.
+
+### Rechnungen erstellen
+- **So geht es:** **Rechnungen erstellen** → Verträge anhaken → bestätigen → **Zur Hallenabrechnung**.
+- **Wer darf:** mit dem Recht zum Abrechnen.
+- **Danach:** Je Sponsor entsteht eine Hallenrechnung (Produkt „Sponsoring“, normaler Nummernkreis); Druck und Versand machst du in der Hallenabrechnung. Der Vertrag gilt für das Jahr als abgerechnet.
+
+### Abrechnung von Hand vermerken
+- **So geht es:** Menü **Abrechnung … von Hand vermerken** → **abgerechnet am** / **bezahlt am** (**Heute**, Symbol **Vermerk entfernen**) → **Sichern**.
+- **Wer darf:** wie Pflegen.
+- **Danach:** Die Jahreswerte **Abgerechnet** und **Bezahlt** zählen den Vertrag mit; er erscheint nicht mehr bei **Rechnungen erstellen**.
+
+### CSV
+- **So geht es:** **CSV**.
+- **Wer darf:** alle mit Leserecht.
+- **Danach:** alle Verträge als Datei für Excel.
+
+## Funktionen im Einzelnen: Zuwendungsbestätigungen
+
+Ansehen braucht *Zuwendungsbestätigungen ansehen …*, alles andere *Zuwendungsbestätigungen ausstellen …*, die Einstellungen *Einstellungen der Zuwendungsbestätigungen pflegen …*.
+
+### Bestätigung ausstellen (Einzel / Sammel)
+- **So geht es:** Reiter **Vorschlag** → beim Spender **Spenden** → Spenden wählen → **Vorschau** → **Einzelbestätigung ausstellen** bzw. **Sammelbestätigung ausstellen (n)**.
+- **Wer darf:** Kassenwart mit dem Ausstellrecht; gesperrt bei fehlender Anschrift, ungeklärter Spende oder unvollständigen Einstellungen.
+- **Danach:** PDF nach amtlichem Muster mit fortlaufender Nummer; das Doppel liegt in Paperless. Die Spenden gelten als bestätigt.
+
+### Jahreslauf
+- **So geht es:** **Jahreslauf …** → per E-Mail ja/nein → **Ausstellen**.
+- **Wer darf:** wie oben.
+- **Danach:** Für alle bereiten Spender des Jahres entstehen Bestätigungen; das Ergebnis zeigt, was ausgestellt, gesendet oder übersprungen wurde.
+
+### Senden / Gedruckt / Noch nicht Versendete drucken
+- **So geht es:** Reiter **Ausgestellt** → **Senden** bzw. **Gedruckt**; **Noch nicht Versendete drucken** → **Als gedruckt vermerken**.
+- **Wer darf:** wie oben; Senden nur, wenn der Spender E-Mail erlaubt.
+- **Danach:** Status „gesendet“ bzw. „gedruckt“; die E-Mail steht im E-Mail-Protokoll.
+
+### Storno
+- **So geht es:** **Storno** → Grund → **Stornieren**.
+- **Wer darf:** wie oben.
+- **Danach:** Die Bestätigung ist storniert, das PDF bleibt abrufbar; die Spenden sind wieder offen und können neu bestätigt werden.
+
+### Spende zuordnen
+- **So geht es:** **Zuordnen** bzw. Bleistift → Mitglied/Zahler, bekannter oder neuer Spender ohne Mitgliedschaft, oder ausschließen → sichern.
+- **Wer darf:** wie oben.
+- **Danach:** Die Spende zählt beim gewählten Spender.
+
+### Erledigt / Wieder aufnehmen
+- **So geht es:** **Erledigt** → **Bereits erfolgt** oder **Irrelevant** → **Kennzeichnen**; unter **Ausgeschlossen** **Wieder aufnehmen**.
+- **Wer darf:** wie oben.
+- **Danach:** Die Buchung wird nicht bestätigt bzw. wieder vorgeschlagen.
+
+### Rückbuchung klären
+- **So geht es:** **Rückbuchungen auf Spendenkonten** → **Klären** → betroffene Spende oder Grund → **Klären**.
+- **Wer darf:** wie oben.
+- **Danach:** Die zugehörige Spende ist gesperrt bzw. wieder frei; Sammelbestätigungen sind danach möglich.
+
+### Einstellungen
+- **So geht es:** Zahnrad.
+- **Wer darf:** mit dem Einstellungsrecht.
+- **Danach:** Bescheid, Unterzeichner, Spendenkonten und Textbausteine gelten für alle künftigen Bestätigungen.
 
 ## Gut zu wissen
 
