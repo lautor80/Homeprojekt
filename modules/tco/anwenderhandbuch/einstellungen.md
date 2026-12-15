@@ -4,7 +4,7 @@ teil: 7
 reihenfolge: 20
 apps: /admin/einstellungen, /admin/funktionen, /admin/hilfe
 fuer: Administratoren, Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 In den Einstellungen steht alles, was der Verein selbst festlegt: Vereinsdaten, Bank, Preise der Abrechnung, Texte der E-Mails und vieles mehr. Unter **Funktionen** schaltest du ganze Apps ein oder aus. Unter **Hilfe und Neuigkeiten** pflegst du Erklärvideos und Meldungen.
 
@@ -36,13 +36,67 @@ Die Seite zeigt Anwendungen, Bereiche, Apps und einzelne Funktionen als Baum mit
 
 - Aus heißt: für alle unsichtbar, auch für Administratoren. Daten und Rollen bleiben erhalten. Beim Abschalten fragt das Portal nach (**Funktion abschalten**).
 - Mit dem Kalendersymbol (**Zeitraum im Jahr festlegen**) beschränkst du eine App auf **Nur in einem Zeitraum des Jahres** mit **Von (jedes Jahr)** und **Bis (einschließlich)**, etwa die Mannschaftsmeldung vom 1.11. bis 12.12. Ein Zeitraum darf über den Jahreswechsel reichen.
-- **Sichern** schreibt die Änderungen, **Auf Standard zurücksetzen** stellt die Auslieferung wieder her.
+- Ein Schalter wirkt sofort, ohne eigenes Sichern. Im Zeitraum-Dialog speichert **Sichern** den Zeitraum, **Auf Standard zurücksetzen** stellt den ausgelieferten wieder her.
 
 ## Hilfe und Neuigkeiten
 
 - **Erklärvideos** und Anleitungen je App hochladen. Der Knopf „Hilfe“ in der App zeigt sie an.
 - **Neuigkeiten** („Was ist neu“) erscheinen nach der Anmeldung einmal für alle, die die betroffene App sehen.
 - Das Anwenderhandbuch selbst wird mit dem Portal ausgeliefert und mit jeder neuen Version aktualisiert.
+
+## Funktionen im Einzelnen
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die unter **Administration → Rollen** vergeben werden. Ein Kapitel der Einstellungen kann immer nur eine Person gleichzeitig bearbeiten.
+
+### Einstellung ändern
+- **So geht es:** **Einstellungen** → Kapitel links → Werte ändern → **Sichern** im Kapitel.
+- **Wer darf:** Kapitel „Portal“ mit *Systemeinstellungen ändern*; die Fachkapitel mit dem Pflegerecht der jeweiligen App (z. B. Hallenabrechnung, Mahnwesen).
+- **Danach:** Die Einstellung gilt sofort für alle; was sie bewirkt, steht im Kapitel selbst und im [Anhang Technik](kapitel:tco-anhang-technik). Die Änderung steht in den Änderungsbelegen.
+
+### E-Mail-Text anpassen
+- **So geht es:** Kapitel **E-Mail-Texte** → Text wählen → Betreff und Text mit Platzhaltern ändern → **Sichern**.
+- **Wer darf:** wie Einstellung ändern.
+- **Danach:** Alle künftigen E-Mails dieser Art verwenden den neuen Text.
+
+### Funktion oder App ein-/ausschalten
+- **So geht es:** **Funktionen** → Schalter beim Knoten; beim Abschalten **Abschalten** bestätigen.
+- **Wer darf:** Administrator mit *Funktionen des Portals ein- und ausschalten …*.
+- **Danach:** Wird sofort gespeichert. Abgeschaltet ist die App bzw. Funktion für alle unsichtbar und gesperrt, auch für Administratoren; Daten und Rollen bleiben erhalten. Untergeordnete Knoten sind mit aus.
+
+### Zeitraum im Jahr festlegen
+- **So geht es:** Kalendersymbol beim App-Knoten → **Nur in einem Zeitraum des Jahres** → **Von (jedes Jahr)**, **Bis (einschließlich)** → **Sichern**; **Auf Standard zurücksetzen** stellt den ausgelieferten Zeitraum wieder her.
+- **Wer darf:** wie oben.
+- **Danach:** Die App erscheint jedes Jahr nur in diesem Zeitraum, außerhalb ist sie wie abgeschaltet.
+
+### Verwaisten Eintrag entfernen
+- **So geht es:** gelber Hinweis „Abgeschaltet, aber nicht mehr im Verzeichnis“ → Eintrag anklicken.
+- **Wer darf:** wie oben.
+- **Danach:** Der wirkungslose Schalter einer umbenannten oder entfallenen Funktion ist gelöscht.
+
+### Handbuch öffnen / als PDF
+- **So geht es:** **Hilfe und Videos** → **Handbuch öffnen** oder **Als PDF**.
+- **Wer darf:** alle angemeldeten Benutzer; jeder sieht nur die Kapitel seiner Apps.
+- **Danach:** Das PDF enthält genau diese Kapitel.
+
+### Video oder PDF hinzufügen
+- **So geht es:** **Hilfe** → **Einzeln hinzufügen** → Titel, Beschreibung, Apps, Reihenfolge, Video und/oder Anleitung (PDF) → **Sichern**; Datei auch per Ziehen.
+- **Wer darf:** mit *Hilfe und Neuigkeiten pflegen*.
+- **Danach:** Der Hilfe-Knopf der zugeordneten Apps zeigt das Video bzw. die Anleitung.
+
+### Eintrag bearbeiten, Anleitung entfernen, löschen
+- **So geht es:** Menü am Eintrag → **Bearbeiten (Titel, Beschreibung, Dateien)**, **Anleitung entfernen (Video bleibt)** oder **Löschen**.
+- **Wer darf:** wie oben.
+- **Danach:** Löschen entfernt den Eintrag mit Video und Anleitung.
+
+### Neuigkeit schreiben / bearbeiten / löschen
+- **So geht es:** **Neuigkeiten** → **Neuigkeit schreiben** bzw. **Bearbeiten**, **PDF entfernen**, **Löschen**.
+- **Wer darf:** wie oben.
+- **Danach:** Die Neuigkeit erscheint nach der Anmeldung einmal unter „Was ist neu“ bei allen, die die App sehen.
+
+### Text zu einer automatisch erkannten neuen App
+- **So geht es:** **Neuigkeiten** → bei der App **Text** → eigenen Text oder ausblenden → sichern.
+- **Wer darf:** wie oben.
+- **Danach:** „Was ist neu“ zeigt deinen Text statt des automatischen bzw. nichts.
 
 ## Wenn etwas nicht klappt
 
