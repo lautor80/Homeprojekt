@@ -104,7 +104,7 @@ Knöpfe) · Was passiert danach? (mit Skizze, wenn mehrere Rollen beteiligt sind
 und ihre Wirkung; sichtbar nur mit Administrations-Apps).
 
 **Stand 14.12.2026:** 55 Kapitel, jede App des Menüs (Verein und Administration) hat eines; verwandte Apps teilen sich ein
-Kapitel (z. B. Platzverwaltung und Serienbuchung). Das ganze Handbuch als PDF hat rund 80 Seiten.
+Kapitel (z. B. Platz buchen und Abo-Bewerbung); die Serienbuchung ist seit 15.12.2026 Teil des Kapitels Platzverwaltung. Das ganze Handbuch als PDF hat rund 80 Seiten.
 
 ## Prüfung
 
