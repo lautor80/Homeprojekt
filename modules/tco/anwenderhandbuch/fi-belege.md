@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 30
 apps: /tco/fi
 fuer: Kassenwart
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 In den FI-Belegen führst du die Buchhaltung des Vereins: Kontoauszüge einlesen, Kasse und Konten ohne Bankdatei von Hand buchen, Zahlungen den Hallenrechnungen zuordnen, Belege aus Paperless verknüpfen und falsche Buchungen stornieren. Jede Buchung bleibt unveränderlich – korrigiert wird nur über ein Storno.
 
@@ -248,6 +248,85 @@ In abgeschlossenen Monaten sind keine Buchungen, Stornos und Änderungen mehr m�
 ## Änderungshistorie
 
 **Änderungshistorie** zeigt die Änderungsbelege der Buchung, deren Belegdialog oder Storno gerade geöffnet ist: wer wann einen Beleg zugeordnet oder entfernt, storniert oder eine Periode geöffnet hat.
+
+## Funktionen im Einzelnen
+
+Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **wer** sie darf und **was danach** passiert. Maßgeblich sind die Rechte der App *FI-Belege* unter **Administration → Rollen**; einzelne Funktionen (Bankimport, manuelle Buchung) lassen sich zusätzlich unter **Administration → Funktionen** abschalten. Eine Buchung, die jemand anders gerade bearbeitet, ist für dich gesperrt.
+
+### Buchungen anzeigen, T-Konten, Teilzahlungen
+- **So geht es:** Zeitraum, Konto, **Go**; **Liste**/**T-Konten**; **T-Konten der Buchung**; **Teilzahlungen**.
+- **Wer darf:** alle mit *FI-Belege anzeigen, Notizen erfassen* (Kassenwart, Kassenprüfer, Vorstand).
+- **Danach:** nur Anzeige.
+
+### Notiz schreiben / löschen
+- **So geht es:** Notizsymbol → Text → sichern; **Löschen** bei eigener Notiz.
+- **Wer darf:** wie Anzeigen; löschen nur die eigenen.
+- **Danach:** Die Notiz steht an der Buchung mit Name und Zeitpunkt, auch in abgeschlossenen Perioden.
+
+### Kontoauszug importieren
+- **So geht es:** **Importieren** → Konto → CSV → Vorschläge prüfen → **Ausgewählte Umsätze buchen**.
+- **Wer darf:** Kassenwart mit *Bankimport und manuelle Buchungen …*.
+- **Danach:** Je Umsatz entsteht eine Buchung. Zugeordnete Hallenrechnungen gelten als (teil)bezahlt, Lastschriften als eingezogen; Rücklastschriften öffnen die Rechnung wieder. Belege hängen an den Buchungen.
+
+### Zuordnung aufheben (im Bankimport)
+- **So geht es:** auf der Karte **Zuordnung aufheben**.
+- **Wer darf:** wie Importieren.
+- **Danach:** Der Umsatz wird ohne Rechnungs- bzw. Laufbezug von Hand kontiert.
+
+### Manuelle Buchung
+- **So geht es:** **Manuelle Buchung** → Konto → Karten erfassen (**Weitere Buchung**, **Kopieren**, **Entfernen**, **Aufteilen**) → **Erfasste Buchungen buchen**.
+- **Wer darf:** wie Importieren; nur Konten, die in den Einstellungen dafür freigegeben sind.
+- **Danach:** Die Buchungen sind unveränderlich; Fehler korrigierst du per Storno.
+
+### Rechnung nachträglich zuordnen
+- **So geht es:** Spalte **Rechnung** → **Rechnung zuordnen …** → Rechnung wählen.
+- **Wer darf:** wie Importieren.
+- **Danach:** Die Hallenrechnung gilt als bezahlt bzw. teilbezahlt und verschwindet ggf. aus dem Mahnwesen.
+
+### Beleg zuordnen / Datei ablegen
+- **So geht es:** Symbol **Beleg zuordnen** → Dokumente anhaken (**Per ID hinzufügen** für schon vergebene) → **Zuordnen**; oder Datei auf die Spalte ziehen bzw. Strg+V im Belegdialog.
+- **Wer darf:** wie Importieren.
+- **Danach:** Der Beleg hängt an der Buchung (bei Sammelbeleg an allen Buchungen mit gleicher externer Nummer); neue Dateien werden vorher in Paperless abgelegt.
+
+### Beleg einer früheren Zahlung übernehmen
+- **So geht es:** Symbol oder Gegenkonto-Name → frühere Buchung wählen → **Beleg verknüpfen**.
+- **Wer darf:** wie Importieren.
+- **Danach:** Derselbe Beleg hängt an beiden Buchungen.
+
+### Beleg von der Buchung entfernen
+- **So geht es:** Büroklammer → Dokument → **Beleg … von der Buchung entfernen** → Begründung → **Entfernen**.
+- **Wer darf:** Kassenwart mit *Belegverknüpfung lösen*; ohne dieses Recht nur die eigene Zuordnung in den ersten 15 Minuten.
+- **Danach:** Die Verknüpfung ist weg, das Dokument bleibt in Paperless. Der Vorgang steht in der Änderungshistorie.
+
+### Mit Projekt verknüpfen / Verknüpfung lösen
+- **So geht es:** **Mit Projekt verknüpfen** bzw. **Projekt: …** → Projekt → **Verknüpfen**; **Verknüpfung lösen**.
+- **Wer darf:** wie Importieren.
+- **Danach:** Die Zahlung zählt im Projekt unter „Zahlungen und Rechnungen“ und im Projektbericht.
+
+### Stornieren
+- **So geht es:** **Stornieren** → **Stornogrund** → **Stornieren**.
+- **Wer darf:** Kassenwart mit *FI-Belege stornieren*; nicht in abgeschlossenen Perioden.
+- **Danach:** Gegenbuchung mit getauschtem Soll und Haben; der Grund steht an beiden Buchungen. Eine zugeordnete Hallenrechnung ist danach wieder offen.
+
+### Überweisung an Einreicher
+- **So geht es:** **Überweisung an Einreicher** → **Vorschau und QR-Code** → prüfen, ggf. **QR-Code neu erzeugen** → in der Banking-App überweisen → **Überweisung bestätigen**.
+- **Wer darf:** wie Anzeigen; nur mit eingerichtetem Paperless.
+- **Danach:** Der Beleg bekommt in Paperless den Status „gezahlt“. Die Buchung entsteht mit dem nächsten Kontoauszug.
+
+### Geldkonto tauschen
+- **So geht es:** **Geldkonto tauschen** → **Belege suchen** → markieren → neues Konto → umkontieren.
+- **Wer darf:** nur mit dem Recht *Geldkonto bereits gebuchter FI-Belege austauschen*.
+- **Danach:** Die Bestände beider Konten ändern sich; ohne Storno und ohne Änderungsbeleg, nicht in abgeschlossenen Perioden.
+
+### Perioden abschließen / öffnen
+- **So geht es:** **Perioden** → **Bis hier abschließen** bzw. **Ab hier öffnen** (mit Grund).
+- **Wer darf:** Kassenwart mit *FI-Perioden … abschließen und wieder öffnen*.
+- **Danach:** In abgeschlossenen Monaten sind keine Buchungen, Stornos oder Geldkontotausche mehr möglich; Belege, Notizen und Zuordnungen schon.
+
+### Änderungshistorie
+- **So geht es:** **Änderungshistorie** bei geöffnetem Beleg- oder Stornodialog.
+- **Wer darf:** wie Anzeigen.
+- **Danach:** nur Anzeige.
 
 ## Gut zu wissen
 
