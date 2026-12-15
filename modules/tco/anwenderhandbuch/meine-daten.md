@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Mein Bereich → Meine Daten**. Bist du nur 
 
 ## Was du hier siehst
 
+![Kopf von Meine Daten: Mitgliedschaft, Funktion, Leistungsklasse und die Knöpfe für Beitrag wechseln, Jugendtraining und Kündigen (Beispiel mit erfundenen Daten)](bilder/meine-daten-kopf.png)
+
 | Bereich | Inhalt |
 | --- | --- |
 | Kontaktdaten | Anschrift, Telefon, Mobil, E-Mail, bevorzugter Versandweg und deine Bildrechte. |
@@ -37,6 +39,8 @@ Für ein neues Konto tippst du bei der Beitragszahlung auf **Bankverbindung änd
 
 Unter **Was möchtest du ändern?** stehen drei Vorgänge:
 
+![Dialog „Beitrag wechseln“, Schritt 1 Angaben: für wen und welcher neue Beitrag, mit Hinweis ab wann er gilt (Beispiel mit erfundenen Namen)](bilder/meine-daten-beitragswechsel.png)
+
 - **Beitrag wechseln**, zum Beispiel von Jugendbeitrag zu Erwachsenenbeitrag. Der Wechsel gilt zum nächsten Halbjahr. Familienbeitrag und ruhende Mitgliedschaft gehen nur über den Vorstand.
 - **Jugendtraining abschließen** für dich oder ein Kind deiner Familie, solange es zum Trainingsbeginn jünger als 21 ist. Beginn ist der nächste Monatserste, bezahlt wird per Lastschrift.
 - **Vertrag kündigen**: Wähle im Baum die Verträge, die enden sollen. Kündigst du den eigenen Mitgliedsbeitrag, endet deine Mitgliedschaft zum Jahresende. Den Grund kannst du angeben, er hilft dem Verein.
@@ -53,6 +57,8 @@ Kassenwart: Beitrag anpassen
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Mitglieder brauchen *Eigene Mitgliedsdaten sehen, … ändern, … kündigen*, Hallennutzer ohne Mitgliedschaft *Eigene Kontaktdaten als externer Hallennutzer …*. Du siehst und änderst immer nur die Person, der dein Zugang zugeordnet ist.
+
+![Dialog „Kündigen“: Verträge für dich und die Personen, die über dich zahlen, auswählen, Grund angeben, dann prüfen (Beispiel mit erfundenen Namen)](bilder/meine-daten-kuendigen.png)
 
 ### Kontaktdaten ändern
 - **So geht es:** **Kontaktdaten** → **Ändern** → Anschrift, Telefon, Mobil, E-Mail, Versandweg, Bildrechte → **Sichern**.

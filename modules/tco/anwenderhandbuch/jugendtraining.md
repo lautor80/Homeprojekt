@@ -76,6 +76,8 @@ Kassenwart: Als bezahlt kennzeichnen
 
 ## So läuft der Monat
 
+![Monat und Trainer wählen: der Kalender zeigt erfasste Stunden, fehlende Dauer, Schulferien und Feiertage (Beispiel mit erfundenem Namen, Beträge verfremdet)](bilder/jugendtraining-monat.png)
+
 1. Trainer erfassen ihre Stunden unter [Meine Zeiten](kapitel:tco-meine-zeiten), oder du importierst sie.
 2. Prüfe in der **Kalenderprüfung** und kläre rote Tage.
 3. Setze die Freigabe auf **Freigegeben – gesperrt** und drucke den Zeitnachweis. Er wird als PDF in Paperless abgelegt; der Dateiname folgt dem Muster JJJJ_MM_TCO_ + Initialen.
@@ -85,6 +87,8 @@ Kassenwart: Als bezahlt kennzeichnen
 ## Funktionen im Einzelnen: Trainingsplan erstellen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Hier gilt *Trainingsplan je Jahr erstellen …*.
+
+![Vorgaben des Trainingsplans: Ferien laden, zusätzliche Tage ohne Training, Hinweis und Sondertermine](bilder/trainingsplan-vorgaben.png)
 
 ### Ferien laden
 - **So geht es:** **Vorgaben** → **Ferien laden**.
@@ -109,6 +113,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ## Funktionen im Einzelnen: Abrechnung Jugendtraining
 
 Ansehen braucht *Abrechnung Jugendtraining anzeigen*, Bearbeiten *Zeiten erfassen und importieren, Zeitnachweise ablegen, als bezahlt kennzeichnen*, Entgelte und Trainer *Trainer und Trainerentgelte pflegen*.
+
+![Reiter Abrechnung: je Trainer Stunden, Betrag, Freigabe, Zeitnachweis drucken oder per WhatsApp senden und Bezahlt (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/jugendtraining-abrechnung.png)
 
 ### Zeit erfassen, ändern, löschen
 - **So geht es:** Reiter **Zeiten** → Tag → **Neue Position** bzw. Zeile ändern oder löschen; Reiter **Wochenraster** → Dauer eintragen.

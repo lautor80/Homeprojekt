@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Mein Bereich → Meine Zeiten**. Je nach Rol
 
 Oben steht dein Name mit Stundensatz. Darunter wählst du den Monat mit den Pfeilen (**Vormonat**, **Folgemonat**); **Zum aktuellen Monat** springt zurück.
 
+![Meine Trainingszeiten: Monat blättern, Stunden, Einsätze und Betrag, darunter die Monatsübersicht mit Ferien und Feiertagen (Beispiel mit erfundenem Namen, Betrag verfremdet)](bilder/meine-zeiten-monat.png)
+
 | Bereich | Inhalt |
 | --- | --- |
 | Kennzahlen | **Stunden**, **Einsätze**, **Betrag** des Monats und der Status (z. B. offen, freigegeben, bezahlt); gelb **n ohne Dauer**, wenn bei Einsätzen die Stunden fehlen |
@@ -48,6 +50,8 @@ Jede Zeile zeigt Tag und Wochentag, Trainingsart, Datum, beim Schnuppertraining 
 
 ## Den Monat freigeben
 
+![Zeitnachweis: nach Monatsende freigeben oder vorzeitig einreichen, Voransicht und abgelegte Nachweise](bilder/meine-zeiten-freigeben.png)
+
 1. Prüfe mit **Voransicht** den Zeitnachweis als PDF.
 2. Klicke **Monat freigeben** (im laufenden Monat **Vorzeitig einreichen**). Ist das noch nicht möglich, steht der Grund darunter, z. B. fehlende Dauern.
 3. Der Dialog nennt Stunden und Betrag und warnt: Danach kann nur noch der Kassenwart den Monat öffnen; bei vorzeitigem Einreichen kannst du später dazukommende Zeiten nicht mehr selbst erfassen. Bestätige mit **Freigeben** bzw. **Vorzeitig einreichen**.
@@ -60,7 +64,11 @@ Musst du noch etwas ändern, klicke **Öffnung anfragen** und schreib unter **Wa
 
 Hier stehen die Kinder, die zum Schnuppertraining angemeldet sind, mit der Zahl der Einheiten, an denen sie schon geschnuppert haben (Mausover: wie viele Einheiten kostenlos sind). Über **WhatsApp** und **E-Mail** erreichst du die Eltern. **Auch aus diesem Monat** blendet Kinder ein, die nicht mehr aktuell sind; **Nur aktuelle** wieder aus.
 
+![Schnuppertraining beim Trainer: Interessenten mit Stand, Wunschzeiten, Kontakt per Telefon, WhatsApp oder E-Mail und Zahl der Einheiten (Beispiel mit erfundenen Namen)](bilder/meine-zeiten-schnupper.png)
+
 ## Projektstunden melden
+
+![Umschalter Projekt: Stunden auf ein laufendes Projekt melden und die eigenen Projektstunden](bilder/meine-zeiten-projekt.png)
 
 1. Wähle oben die Art **Projekt**.
 2. Im Abschnitt **Stunden auf ein Projekt melden**: **Datum**, **Projekt**, **Vorgang**, **Stunden** und **Tätigkeit** („Was wurde gemacht?“).
@@ -79,6 +87,8 @@ Kassenwart: Trainerentgelt zahlen
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Training braucht das Recht *Training: eigene Trainingszeiten zurückmelden …* und einen Trainer, dem dein Benutzer zugeordnet ist; Projekt das Recht *Projekt: eigene, unbezahlte Arbeitsstunden auf Projekte melden …*.
+
+![Dialog zum Erfassen einer Trainingszeit](bilder/meine-zeiten-erfassen.png)
 
 ### Zeit erfassen / ändern
 - **So geht es:** Training → Tag im Kalender antippen → **Zeit erfassen** (bzw. **Zeit ändern**) → Trainingsart, Dauer, beim Schnuppertraining die Kinder → **Speichern**.

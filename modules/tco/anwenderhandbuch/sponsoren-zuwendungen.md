@@ -128,6 +128,8 @@ Portal: Per E-Mail senden oder drucken
 
 Unter **Administration → Einstellungen → TC Oberthal → Finanzen → Zuwendungsbestätigungen**: **Steuerbegünstigung** (Art des Bescheids, **Finanzamt**, Datum, Veranlagungszeitraum, begünstigter Zweck), **Unterzeichner** (Ort, Name, **Funktion**, Unterschrift als Bild), **Was zählt als Spende?** (Spendenkonten und Spenden-Beitragsarten der Sollstellung), **Versand** und die **Textbausteine** der Bestätigung.
 
+![Einstellungen → Finanzen → Zuwendungsbestätigungen: Bescheid des Finanzamts und Unterzeichner (Beispiel mit erfundenen Angaben)](bilder/zuwendung-einstellungen.png)
+
 > Vor der ersten Ausstellung den Wortlaut mit dem amtlichen Muster abgleichen.
 
 ## Funktionen im Einzelnen: Sponsoren

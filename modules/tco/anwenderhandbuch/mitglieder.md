@@ -16,6 +16,8 @@ Du findest beide Apps im Menü unter **Mitglieder**.
 
 Links die Liste mit Filtern, rechts die gewählte Person. Oben rechts **Neues Mitglied**.
 
+![Personen finden: Status, Name oder Mitgliedsnummer, Gruppe und Eintrittszeitraum, darunter die Trefferliste (Beispiel mit erfundenen Namen und Nummern)](bilder/mitglieder-suche.png)
+
 ### Personen finden
 
 | Filter | Wirkung |
@@ -95,6 +97,8 @@ Neue Notiz eintippen und hinzufügen; **Löschen** entfernt sie.
 
 Vorgänge erledigen alles, was zu einer Änderung gehört, in einem Schritt:
 
+![Menü „Vorgang“ an der Person: Beitragswechsel, Jugendtraining abschließen, Kündigung erfassen (Beispiel mit erfundenen Namen)](bilder/mitglieder-vorgang.png)
+
 | Vorgang | Was passiert |
 | --- | --- |
 | **Beitragswechsel** | beendet den alten Vertrag zum Stichtag und legt den neuen an |
@@ -109,6 +113,8 @@ Vorgänge erledigen alles, was zu einer Änderung gehört, in einem Schritt:
 ## Neues Mitglied
 
 Der übliche Weg ist der Mitgliedsantrag, siehe [Mitgliedsanträge und Zugänge](kapitel:tco-antraege-zugaenge). Von Hand legst du jemanden mit **Neues Mitglied** an:
+
+![Dialog „Neues Mitglied“: Aufnahmeantrag aus Paperless oder als PDF ablegen, dann Person, Einwilligungen und Zahlung](bilder/mitglieder-neu.png)
 
 1. Aufnahmeantrag laden: die **Dok-Nr.** aus Paperless eingeben und **Antrag laden** oder das PDF auf das Feld ziehen. Die Angaben werden vorbelegt. Gibt es die Person schon, erscheint ein Hinweis und Anlegen ist gesperrt.
 2. **Person**: Name, Anschrift, Kontakt, Geburtsdatum, Einwilligungen.
@@ -152,6 +158,8 @@ Kopf rechts: **Regelwerk**, **Neu berechnen** (alle Gruppen), **Rollen pflegen**
 ## Funktionen im Einzelnen: Mitglieder
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Ansehen braucht *Mitglieder anzeigen*, alles Ändern *Mitglieder pflegen …*; die Bankverbindung zusätzlich das Recht der App *Bankdaten von Personen* (Bereich Datenschutz). Jede Änderung steht in der **Änderungshistorie**.
+
+![Reiter Bank & SEPA: Bankverbindung mit Bearbeiten, abweichender Zahler und die SEPA-Lastschriftmandate (Beispiel mit erfundenen Namen und Nummern)](bilder/mitglieder-bank.png)
 
 ### Neues Mitglied
 - **So geht es:** **Neues Mitglied** → Antrag laden (Dok-Nr. oder PDF) → Person, Zahlung, Verträge → **Anlegen**.
