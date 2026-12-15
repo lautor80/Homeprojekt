@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 180
 apps: /tco/instandhaltung, /tco/inventar
 fuer: Platzwart, Vorstand
-stand: 2026-12-14
+stand: 2026-12-15
 ---
 In der **Instandhaltung** bearbeitest du die Schäden, die Mitglieder melden – vom Sichten über die Reparatur bis zum Abschluss mit Kosten und Formular. Im **Inventar** führst du die Gegenstände des Vereins mit Standort, Wert, Prüftermin und Ausleihen.
 
@@ -78,9 +78,92 @@ Oben: **Gegenstand anlegen**, **CSV-Export**; Filter Kategorie, Standort, Status
 
 Ein Klick öffnet den Gegenstand:
 
-- **Ausleihen** an ein Mitglied, auch eine Teilmenge; unter **Ausleihen** mit **Rückgabe** zurücknehmen.
+- **Ausgeben** an ein Mitglied oder Dritte, auch eine Teilmenge; unter **Ausleihen** mit **Rückgabe** zurücknehmen.
 - **Ändern**: Bezeichnung, Kategorie, Standort, Anzahl, Anschaffung, Zustand, Prüfintervall.
 - **Aussondern** statt löschen, mit Datum und Grund (erst nach Rückgabe aller Ausleihen); **Wieder aufnehmen** holt ihn zurück.
+
+## Funktionen im Einzelnen: Instandhaltung
+
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Ansehen braucht *Alle Schadensmeldungen ansehen*, Bearbeiten *Schadensmeldungen bearbeiten …* (nur wer es hat, kann zuständig sein), die Stammdaten *Stammdaten der Instandhaltung pflegen …*. Jeder Schritt steht im Protokoll der Meldung.
+
+### Meldung bearbeiten und sichern
+- **So geht es:** Meldung öffnen → Status, Priorität, Zuständig, Geplantes Enddatum, Kommentar (wahlweise für den Melder sichtbar) → **Sichern**.
+- **Wer darf:** Platzwart oder Zuständige mit dem Bearbeitungsrecht.
+- **Danach:** Ein neuer Zuständiger bekommt eine E-Mail mit Link. Bei **Erledigt**, **Abgelehnt** oder **Duplikat** bekommt der Melder eine E-Mail mit dem Text aus **Erledigung / Grund**. Offene Meldungen stehen im Arbeitsvorrat.
+
+### Platz sperren / Sperre aufheben
+- **So geht es:** Meldung → **Platzbuchung** → **Platz sperren (bis auf Weiteres)** bzw. **Sperre aufheben**.
+- **Wer darf:** wie oben; nur, wenn der Ort mit einem Platz verknüpft ist (Stammdaten).
+- **Danach:** Im Platzkalender steht ab heute ganztägig eine Sperre „Schaden: …“; neue Buchungen sind dort nicht möglich. Schon bestehende Buchungen bleiben, informiere die Betroffenen bei Bedarf. Aufheben beendet die Sperre zum Vortag bzw. löscht sie.
+
+### Dokumente verknüpfen / lösen
+- **So geht es:** **Dokumente verknüpfen …** → **Suchen** oder **Per ID hinzufügen** → anhaken → **Verknüpfen**; Symbol **Verknüpfung lösen**.
+- **Wer darf:** wie oben.
+- **Danach:** Angebote und Rechnungen aus Paperless hängen an der Meldung; in Paperless ändert sich nichts.
+
+### Foto nach der Reparatur hinzufügen
+- **So geht es:** **Foto nach der Reparatur hinzufügen** → Bild wählen.
+- **Wer darf:** wie oben.
+- **Danach:** Das Foto hängt an der Meldung; Fotos werden nach der Frist aus den Stammdaten gelöscht.
+
+### Formular drucken oder ablegen
+- **So geht es:** **Formular …** → Anlass → **Drucken / Vorschau** oder **In Paperless ablegen**.
+- **Wer darf:** Drucken mit Leserecht, Ablegen mit Bearbeitungsrecht.
+- **Danach:** Das Formular liegt in Paperless mit dem Dokumenttyp aus den Stammdaten.
+
+### An den Vorstand geben
+- **So geht es:** **An den Vorstand geben** → Titel, Betrag → **Thema anlegen**.
+- **Wer darf:** wie oben.
+- **Danach:** Im Themenparkplatz der Vorstandssitzungen steht ein Thema mit Text und Fotos der Meldung.
+
+### Schaden melden (aus der Liste)
+- **So geht es:** **Schaden melden**.
+- **Wer darf:** mit dem Recht *Schäden an der Anlage melden*.
+- **Danach:** öffnet das Meldeformular, siehe [Schaden melden](kapitel:tco-schaden-melden).
+
+### Ort, Kategorie, Matrix pflegen
+- **So geht es:** Reiter **Stammdaten** → **Ort anlegen** / **Kategorie anlegen** / Bearbeiten-Symbol; in der Matrix Haken → **Matrix sichern**.
+- **Wer darf:** mit dem Stammdatenrecht.
+- **Danach:** Im Meldeformular sind nur Kombinationen aus der Matrix wählbar; inaktive Orte verschwinden dort.
+
+### QR-Codes drucken
+- **So geht es:** Stammdaten → **QR-Codes drucken** (alle) oder Symbol **QR-Code drucken** je Ort.
+- **Wer darf:** wie oben.
+- **Danach:** PDF mit Aufklebern, die direkt zum Meldeformular des Ortes führen.
+
+### Zuständigkeit anlegen / löschen
+- **So geht es:** **Zuständigkeit anlegen** → Person, Ort, Kategorie → sichern; **Löschen** (Symbol).
+- **Wer darf:** wie oben.
+- **Danach:** Neue Meldungen für Ort und Kategorie gehen per E-Mail an diese Person; ohne Zuständigen an die E-Mail des Vorstands.
+
+### Benachrichtigung, Fotos und Paperless
+- **So geht es:** Stammdaten → E-Mail des Vorstands, Löschfrist der Fotos bzw. Dokumenttypen und Pfade → **Sichern**.
+- **Wer darf:** wie oben.
+- **Danach:** gilt für neue Meldungen und den nächsten Lauf der Fotolöschung.
+
+## Funktionen im Einzelnen: Inventar
+
+Ansehen und Export braucht *Inventar ansehen …*, alles andere *Inventar pflegen …*.
+
+### Gegenstand anlegen / ändern
+- **So geht es:** **Gegenstand anlegen** bzw. Gegenstand öffnen → **Ändern** → Angaben → sichern.
+- **Wer darf:** Platzwart, Vorstand mit dem Pflegerecht.
+- **Danach:** Der Gegenstand steht mit Inventarnummer in der Liste; mit Prüfintervall wird der nächste Termin rot, wenn er fällig ist.
+
+### Ausgeben / Rückgabe
+- **So geht es:** Gegenstand → **Ausgeben** → Person oder Dritter, Anzahl → bestätigen; unter **Ausleihen** **Rückgabe** → Zustand → bestätigen.
+- **Wer darf:** wie oben.
+- **Danach:** Status und **Ausgeliehen an** zeigen den Stand; der Verlauf bleibt am Gegenstand.
+
+### Aussondern / Wieder aufnehmen
+- **So geht es:** Gegenstand → **Aussondern** → Datum, Grund; **Wieder aufnehmen**.
+- **Wer darf:** wie oben; Aussondern erst, wenn alles zurückgegeben ist.
+- **Danach:** Ausgesonderte Gegenstände stehen nur noch unter **Alle (mit Ausgesonderten)**.
+
+### CSV-Export
+- **So geht es:** **CSV-Export**.
+- **Wer darf:** mit Leserecht.
+- **Danach:** Die angezeigten Gegenstände als CSV-Datei für Excel.
 
 ## Wenn etwas nicht klappt
 
@@ -88,4 +171,4 @@ Ein Klick öffnet den Gegenstand:
 | --- | --- |
 | Neue Meldungen gehen an den Vorstand statt an mich. | Für Ort und Kategorie ist niemand zuständig eingetragen. Ergänze es in den Stammdaten. |
 | Ich kann nicht als zuständig gewählt werden. | Zuständig sein kann nur, wer über seine Rolle Schadensmeldungen bearbeiten darf. |
-| **Ausleihen** ist grau. | Alles ist schon ausgeliehen. |
+| **Ausgeben** ist grau. | Alles ist schon ausgeliehen. |
