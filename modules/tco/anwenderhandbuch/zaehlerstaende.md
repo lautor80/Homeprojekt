@@ -10,6 +10,8 @@ Hier erfasst du die Stände von Strom, Gas, Wasser, Wärme und Photovoltaik und 
 
 Du findest die App im Menü unter **Instandhaltung → Zählerstände**.
 
+![Zählerstände: je Zähler letzter Stand, Verbrauch, Prognose und Kosten-Prognose (Testdaten)](bilder/zaehlerstaende.png)
+
 ## Die Seite auf einen Blick
 
 Oben stehen **Überfällige Ablesungen** und **Zähler gesamt (aktiv)**. Daneben:

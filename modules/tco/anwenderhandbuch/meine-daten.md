@@ -25,6 +25,8 @@ Du findest die App im Menü unter **Mein Bereich → Meine Daten**. Bist du nur 
 
 ## Kontaktdaten und Bankverbindung ändern
 
+![Dialog „Kontaktdaten ändern“ (Beispiel mit erfundenen Daten)](bilder/meine-daten-kontakt.png)
+
 1. Tippe bei **Kontaktdaten** auf **Ändern**.
 2. Korrigiere Anschrift, Telefon oder E-Mail und wähle, ob du Post lieber per E-Mail oder auf Papier bekommst.
 3. Tippe auf **Sichern**. Die Änderung gilt sofort.

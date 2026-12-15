@@ -184,6 +184,37 @@
     await new Promise((r) => setTimeout(r, 250));
     laufe(document.body, d);
     felder(document.body);
+    initialen();
+    eingabenOrt();
     return { namen: d.tausch.size };
   };
+
+  // Initialen-Kreise (z. B. Teilnehmer der Vorstandssitzung) sind normaler Text: aus dem Namen daneben neu bilden
+  function initialen() {
+    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const knoten = [];
+    let n;
+    while ((n = tw.nextNode())) knoten.push(n);
+    for (const k of knoten) {
+      if (!/^\s*[A-ZÄÖÜ]{2,3}\s*$/.test(k.nodeValue)) continue;
+      const e = k.parentElement;
+      if (!/ini|avatar|initial/i.test(`${e.className} ${e.tagName}`)) continue;
+      const t = (e.parentElement?.textContent ?? '').replace(k.nodeValue, '').trim();
+      const m = t.match(/([A-ZÄÖÜ][\p{Ll}]+),\s*([A-ZÄÖÜ])/u);
+      const m2 = t.match(/([A-ZÄÖÜ])[\p{Ll}]+\s+([A-ZÄÖÜ])/u);
+      k.nodeValue = m ? m[2] + m[1][0] : m2 ? m2[1] + m2[2] : 'AB';
+    }
+  }
+
+  // Eingabefelder PLZ und Ort (Dialog „Kontaktdaten ändern“) stehen getrennt und passen auf kein Muster
+  function eingabenOrt() {
+    // das Feld direkt nach einer PLZ ist der Ort
+    const felder = [...document.querySelectorAll('ui5-input')];
+    felder.forEach((e, i) => {
+      if (!/^\d{5}$/.test(e.value ?? '')) return;
+      e.value = '12345';
+      const ort = felder[i + 1];
+      if (ort?.value && /^[A-ZÄÖÜ][\p{L}\s.-]+$/u.test(ort.value)) ort.value = 'Musterhausen';
+    });
+  }
 })();

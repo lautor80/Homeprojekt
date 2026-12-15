@@ -89,9 +89,18 @@ Vergütungen, Kontonummern – nicht bei Preisen und Beiträgen, die das Kapitel
 Freitexte (Spitznamen, Kunden- und Vertragsnummern in Buchungstexten), Sponsoren und Namen, die zugleich normale Wörter sind
 („Klein“, „Alt“), fängt das Skript nicht immer – dann von Hand ersetzen oder den Ausschnitt so wählen, dass die Zeilen fehlen
 (z. B. Spielerdaten, Mitglieder-Analyse: nur Kopf und Kennzahlen). Aufnahme: Browserfenster etwa 1400 × 840, Ausschnitt ab
-Seitentitel (ohne Kopfzeile und Lichterkette), Maus außerhalb, als PNG mit 256 Farben (25–120 KB).
-Ohne Bild (14.12.2026, App im Portal nicht erreichbar oder geschlossen): Meine Arbeitsstunden, Mein Verzehr, Theke, Zählerstände,
-Prozesslandschaft, Mannschaftsmeldung, Arbeitsstunden verwalten, Turniere, Instandhaltung; Bedienung und die Technik-Anhänge.
+Seitentitel (ohne Kopfzeile und Lichterkette), Maus außerhalb, als PNG mit 256 Farben (bis 120 KB; Dialoge: nur der Dialog).
+Seit 15.12.2026 bildet `anonymisieren()` auch Initialen-Kreise neu und ersetzt PLZ und Ort in Eingabefeldern. Eingabefelder mit
+Beträgen (Dialoge „Vertrag ändern“, „Getränkerechnung“) verfremdet das Skript nicht – von Hand ändern und den Dialog danach mit
+**Abbrechen** schließen. Dialoge im echten Portal nur öffnen und abbrechen, nie sichern, senden oder stornieren. Nicht aufgenommen:
+Spielbericht-Einzelheiten (Gegnernamen, nuLiga-IDs, LK).
+Apps, die im Portal des Vereins abgeschaltet sind (Stand 15.12.2026: Theke, Mein Verzehr, Meine Arbeitsstunden,
+Arbeitsstunden verwalten, Turniere, Mannschaftsmeldung, Prozesslandschaft, Instandhaltung/Inventar, Zählerstände), werden in
+einer lokalen Testinstanz mit erfundenen Daten aufgenommen (Unterschrift „Testdaten“): leere Datenbank, `npm run build`,
+`node dist/server.js` mit `DATABASE_URL` darauf, `/api/setup`, Navigation des Benutzers auf Kacheln
+(`PUT /api/auth/einstellungen/navigation`), erfundene Mitglieder (Namen aus der Liste des Anonymisierers) und Daten je App per
+SQL oder API, Aufnahme mit Playwright (1400 × 840, Ausschnitt ab y = 78). Zeitgebundene Apps (Mannschaftsmeldung) dort über
+`PUT /api/funktionen/zeitraum` ganzjährig schalten. Ohne Bild: nur die Technik-Anhänge.
 
 **Tiefe (seit 14.12.2026, Muster `modules/tco/anwenderhandbuch/fi-belege.md`):** jedes Kapitel erklärt alle Funktionen der App – jeden Knopf im Kopf, jeden Dialog mit Feldern und Knöpfen, jede Tabellenspalte und was man in den Zellen anklicken kann. Gliederung: Die Seite auf einen Blick · Anzeigen/Filtern · Die Spalten der Tabelle (Spalte | Inhalt | Was du anklicken kannst) · Aktionen · je Knopf/Dialog ein Abschnitt · Gut zu wissen · Wenn etwas nicht klappt.
 

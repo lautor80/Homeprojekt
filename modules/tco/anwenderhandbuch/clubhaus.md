@@ -24,6 +24,8 @@ Oben rechts: **Jahr** und das Zahnrad zu den Einstellungen. Links die **Rechnung
 
 ### Getränkerechnungen erfassen
 
+![Dialog „Getränkerechnung“ mit Positionen, Vorschlag aus dem Einkaufspreis und zugeordnetem Paperless-Beleg (Beträge verfremdet)](bilder/clubhaus-getraenkerechnung.png)
+
 1. Getränkebelege landen über den Dokumenteneingang in Paperless. Eine KI liest die Positionen vor.
 2. **Aus Belegen anlegen** legt daraus die Getränkerechnungen an. **Belege zuordnen** verknüpft Rechnungen ohne Beleg mit passenden Paperless-Dokumenten.
 3. Öffne jede Rechnung mit Warnsymbol.

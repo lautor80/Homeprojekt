@@ -10,6 +10,8 @@ Hier schreibst du deinen Verzehr im Clubhaus selbst auf dein Konto an, siehst di
 
 Du findest die App im Menü unter **Mein Bereich → Mein Verzehr**.
 
+![Mein Verzehr: offener Betrag auf deinem Konto und Erfassen nach Getränken, Speisen und Sonstigem (Testdaten)](bilder/mein-verzehr.png)
+
 ## Die Seite auf einen Blick
 
 | Bereich | Inhalt |

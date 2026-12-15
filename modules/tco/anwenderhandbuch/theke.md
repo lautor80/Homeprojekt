@@ -10,6 +10,8 @@ Mit der App **Theke** kassierst du Gäste und schreibst Verzehr von Mitgliedern 
 
 Du findest die App im Menü unter **Clubhaus → Theke**.
 
+![Theke: Gast kassieren oder Mitglied anschreiben, offene Gastbelege zum Fortsetzen und die Preisliste mit Gästepreisen (Beispiel mit erfundenen Namen, Testdaten)](bilder/theke.png)
+
 ## Die Seite auf einen Blick
 
 Oben wählst du den Modus **Gast** oder **Mitglied**. Daneben stehen die **Offenen Gastbelege** (Anzahl und Summe).

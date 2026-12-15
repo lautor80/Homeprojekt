@@ -79,6 +79,9 @@ Portal: Auf Homepage übertragen
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Beiträge … ansehen*, *Beiträge schreiben …* und *Beiträge freigeben und veröffentlichen …* unter **Administration → Rollen**.
 
 ### Neuer Beitrag / Aus Termin oder Spielbericht
+
+![Dialog „Beitrag aus Vorlage“: Termin oder Spielergebnis wählen](bilder/veroeffentlichen-vorlage.png)
+
 - **So geht es:** **Neuer Beitrag** oder **Aus Termin / Spielbericht** → Vorlage wählen → Inhalt, Bilder, Kanäle → **Sichern**.
 - **Wer darf:** Verfasser mit dem Schreibrecht.
 - **Danach:** Der Beitrag ist ein Entwurf; nur im Portal sichtbar.

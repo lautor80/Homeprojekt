@@ -101,6 +101,8 @@ Sobald zur Rechnung Zahlungen eingegangen sind, erscheint ein eigener Abschnitt 
 
 ### Offene Buchungen
 
+![Positionen der Rechnung und offene Buchungen mit den Knöpfen „Zuordnen“ und „Irrelevant“ (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/halle-offene-buchungen.png)
+
 | Spalte | Inhalt | Was du anklicken kannst |
 | --- | --- | --- |
 | **Buchung** | Buchungsnummer und Art (Einzel oder Abo) | – |
@@ -146,6 +148,8 @@ Ordnet die Buchungen aller Personen in einem Schritt zu.
 Buchungen von heute sind mit „Heute – noch nicht gespielt“ markiert.
 
 ## Rechnung ohne Buchung
+
+![Dialog „Rechnungen ohne Hallenbuchung“: Position, Personen, Spielbericht und Paperless-Beleg](bilder/halle-rechnung-ohne-buchung.png)
 
 Für Rechnungen ohne Hallenbuchung, z. B. die Teilnahme an der Winterhallenrunde, Bälle für eine Mannschaft oder eine Umlage auf mehrere Personen.
 

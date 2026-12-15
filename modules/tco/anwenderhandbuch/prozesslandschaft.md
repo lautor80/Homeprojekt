@@ -10,6 +10,8 @@ Die Prozesslandschaft zeigt die wichtigsten Abläufe des Vereins als U-Bahnplan:
 
 Du findest die App im Menü unter **Vorstand → Prozesslandschaft**.
 
+![Prozesslandschaft: die Linien P1 bis P10 als U-Bahnplan (Standardplan)](bilder/prozesslandschaft.png)
+
 ## So liest du den Plan
 
 - Jede **Linie** ist ein Ablauf, zum Beispiel „Mitglied aufnehmen“ oder „Halle abrechnen“, mit eigener Farbe.

@@ -10,6 +10,8 @@ Hier siehst du, wie viele Arbeitsstunden du in diesem Jahr für den Verein leist
 
 Du findest die App im Menü unter **Mein Bereich → Meine Arbeitsstunden**.
 
+![Meine Arbeitsstunden: Soll, bestätigte und gemeldete Stunden, Stunden melden und die eigene Liste (Testdaten)](bilder/meine-arbeitsstunden.png)
+
 ## So meldest du Stunden
 
 1. Öffne auf der Startseite **Meine Arbeitsstunden**.
