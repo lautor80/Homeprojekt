@@ -673,6 +673,16 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'umfragen', gruppe: G.komm, titel: 'Umfragen (als Eingeladene)', tabelle: 'tco.umfrage_teilnahme', bezug: 'adrnr', art: 'adrnr',
+    join: 'join tco.umfragen u on u.id = t.umfrage_id', sortierung: 't.id',
+    felder: [
+      { spalte: 'titel', titel: 'Umfrage', sql: 'u.titel' }, { spalte: 'art', titel: 'Art', sql: "case when u.anonym then 'anonym' else 'namentlich' end" },
+      { spalte: 'email', titel: 'Eingeladen über' }, { spalte: 'eingeladen_am', titel: 'Eingeladen am', art: 'zeitpunkt' },
+      { spalte: 'beantwortet', titel: 'Teilgenommen', sql: "case when t.beantwortet then 'ja' else 'nein' end" },
+    ],
+    hinweis: 'Nur die Teilnahme. Antworten namentlicher Umfragen stehen in der App „Umfragen“; anonyme Antworten sind keiner Person zugeordnet.',
+  },
+  {
     id: 'mailprotokoll', gruppe: G.komm, titel: 'E-Mail-Versandprotokoll', tabelle: 'core.mail_protokoll', bezug: 'an', art: 'email',
     bedingung: 'lower(btrim(t.an)) = any({ids})', sortierung: 't.zeit', nurVerwaltung: true,
     hinweis: 'Zugeordnet über die E-Mail-Adresse im Mitgliedsstammsatz. Nutzen mehrere Personen dieselbe Adresse (Familie), stehen hier auch deren E-Mails – vor der Herausgabe sichten.',

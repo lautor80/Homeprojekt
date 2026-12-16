@@ -437,6 +437,26 @@ export const TCO_JOBS: JobDef[] = [
       return `${n(r.abgeschlossen, 'Umlauf', 'Umläufe')} abgeschlossen, ${n(r.erinnert, 'Erinnerung', 'Erinnerungen')} gesendet.`;
     },
   },
+  {
+    id: 'tco.umfragen.lauf',
+    text: 'Umfragen: Einladung, Erinnerung, Ende',
+    beschreibung: 'Holt Einladungen zu Umfragen nach, die beim Start nicht hinausgingen (z. B. Neustart, Störung des Mailversands – höchstens dreimal je Person), '
+      + 'erinnert drei Tage vor Fristende alle Eingeladenen ohne Antwort (je Umfrage einmal, wenn eingeschaltet) und beendet Umfragen nach ihrer Frist.',
+    bereich: 'Mitglieder → Umfragen',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.umfragen:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Umfragen'));
+      if (aus) return aus;
+      const { umfragenLauf } = await import('./umfragen/versand.js');
+      const log = protokoll(ctx);
+      const r = await umfragenLauf(ctx.von.name, log);
+      log.ende();
+      for (const h of r.hinweise) ctx.log(h, 'warnung');
+      if (!r.eingeladen && !r.erinnert && !r.beendet && !r.hinweise.length) return nichts(ctx, 'Nichts zu tun: keine offenen Einladungen, keine Erinnerung fällig, keine Umfrage abgelaufen.');
+      return `${n(r.eingeladen, 'Einladung', 'Einladungen')} und ${n(r.erinnert, 'Erinnerung', 'Erinnerungen')} gesendet, ${n(r.beendet, 'Umfrage', 'Umfragen')} beendet.`;
+    },
+  },
   // ---------------------------------------------------------------- Stapelfunktionen, bisher nur per Knopf (Vorgabe: nicht eingeplant)
   {
     id: 'tco.jt.ferien',

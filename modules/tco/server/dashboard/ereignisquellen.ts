@@ -79,6 +79,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.checklisten.aufgaben': { aufgabe: ['VS_SCHRITT', 'VS_MEINSCHRITT'] },
   'job:tco.handbuch.pruefung': { aufgabe: ['VS_SCHRITT', 'VS_MEINSCHRITT'] },
   'job:tco.vorstand.umlauf': { aufgabe: ['VS_UMLAUF', 'VS_UMLAUF_UEBERTRAG'] },
+  'job:tco.umfragen.lauf': { ohne: 'Einladungen, Erinnerungen und Ende von Umfragen – Fehler je Empfänger stehen an der Teilnahme (App „Umfragen“, Reiter Teilnahme) und im E-Mail-Protokoll, Störungen des Laufs meldet der Planer (Quelle JOB)' },
   'job:tco.rundschreiben.wiederaufnahme': { ohne: 'setzt nur einen bereits ausgelösten Versand fort – Stand und Fehler je Empfänger stehen in der App „Rundschreiben“, ein angehaltener Versand mit Grund' },
   // TC Oberthal: Stapelfunktionen, bisher nur per Knopf (Vorgabe nicht eingeplant)
   'job:tco.jt.ferien': { ohne: 'Abruf überwacht (V_FERIEN, Schnittstelle „Schulferien“): Störungen stehen im Arbeitsvorrat; fehlende Ferien zeigt die Abrechnung Jugendtraining' },
@@ -115,6 +116,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'eingang:tco POST /sport/spielerdaten/eingang': { ohne: 'liefert nur die CSV-Datei für die Vorschau; das wartende Portal-Fenster zeigt sie an, übernommen wird erst nach Prüfung' },
   'eingang:tco POST /schluessel/quittung': { aufgabe: 'SCHLUESSEL' },
   // Themenparkplatz: Verantwortlicher meldet über seinen persönlichen Link Stand und Anmerkung
+  'eingang:tco POST /umfragen/teilnahme': { ohne: 'Antwort auf eine Umfrage – zählt sofort im Stand der Umfrage (App „Umfragen“); bei anonymen Umfragen bewusst ohne Meldung, die die Person verraten würde' },
   'eingang:tco POST /vorstand/aufgabe': { ohne: 'Stand und Anmerkung stehen unveränderlich im Verlauf des Themas; „erledigt“ meldet die E-Mail an den Betreuer, Überfälliges steht ohnehin im Arbeitsvorrat (VS_SCHRITT)' },
   'eingang:tco POST /platz/registrierung': { aufgabe: ['REG_MITGLIED', 'REGISTRIERUNG'] },
   'eingang:tco POST /platz/registrierung/pruefen': { ohne: 'nur Suche im Bestand, es wird nichts angelegt' },

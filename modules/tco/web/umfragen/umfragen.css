@@ -1,0 +1,30 @@
+/* Umfragen (Issue 686): Ausfüllen und Ergebnis – große Tippflächen auf dem Handy, Balken im Vereinsorange */
+.tco-uf { display: grid; gap: 0.75rem; max-width: 52rem; }
+.tco-uf__kopf { display: grid; gap: 0.35rem; }
+.tco-uf__zeile { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.tco-uf__umbruch { white-space: pre-wrap; }
+.tco-uf__frage { border: 1px solid var(--sapList_BorderColor); border-radius: 0.75rem; padding: 0.6rem 0.9rem 0.8rem; margin: 0; display: grid; gap: 0.4rem; background: var(--sapTile_Background); }
+.tco-uf__frage legend { padding: 0 0.25rem; }
+.tco-uf__pflicht { color: var(--sapNegativeColor); }
+.tco-uf__optionen { display: grid; }
+.tco-uf__skala { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; }
+.tco-uf__skala button { min-height: 2.75rem; border-radius: 0.5rem; border: 1px solid var(--sapField_BorderColor); background: var(--sapField_Background); color: var(--sapTextColor); font: inherit; font-size: 1rem; cursor: pointer; }
+.tco-uf__skala button.is-an { background: var(--sapButton_Emphasized_Background); border-color: var(--sapButton_Emphasized_BorderColor); color: var(--sapButton_Emphasized_TextColor); font-weight: bold; }
+.tco-uf__skala-text { display: flex; justify-content: space-between; gap: 1rem; }
+.tco-uf__ergebnis { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.tco-uf__ergebnisse { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.tco-uf__karte { border: 1px solid var(--sapList_BorderColor); border-radius: 0.75rem; padding: 0.6rem 0.9rem; display: grid; gap: 0.3rem; align-content: start; background: var(--sapTile_Background); }
+.tco-uf__balken { display: grid; grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; font-size: 0.875rem; }
+.tco-uf__balken-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tco-uf__balken-bahn { height: 0.9rem; border-radius: 0.25rem; background: var(--sapNeutralBackground, #eaecee); overflow: hidden; }
+.tco-uf__balken-bahn i { display: block; height: 100%; background: var(--sapButton_Emphasized_Background); }
+.tco-uf__balken-wert { white-space: nowrap; color: var(--sapContent_LabelColor); }
+.tco-uf__text { border-left: 3px solid var(--sapList_BorderColor); padding: 0.15rem 0.6rem; white-space: pre-wrap; font-size: 0.875rem; }
+.tco-uf-fragen { display: grid; gap: 0.6rem; }
+.tco-uf-fragen__frage { border: 1px solid var(--sapList_BorderColor); border-radius: 0.75rem; padding: 0.6rem 0.8rem; display: grid; gap: 0.5rem; }
+.tco-uf-fragen__kopf { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.tco-uf-fragen__nr { width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; font-weight: bold; font-size: 0.8rem; background: var(--sapInformationBackground); }
+.tco-uf-fragen__neu { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+@media (max-width: 600px) {
+  .tco-uf__balken { grid-template-columns: minmax(0, 6rem) minmax(0, 1fr) auto; }
+}

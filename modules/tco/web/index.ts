@@ -43,6 +43,7 @@ const Jubilaeen = nachSeite(() => import('./jubilaeen/Jubilaeen'), 'Jubilaeen');
 const JubilaeenKapitel = nachSeite(() => import('./jubilaeen/Jubilaeen'), 'JubilaeenKapitel');
 const TurnierAnmeldung = nachSeite(() => import('./turnier/TurnierAnmeldung'), 'TurnierAnmeldung');
 const TurnierLive = nachSeite(() => import('./turnier/TurnierLive'), 'TurnierLive');
+const UmfrageLink = nachSeite(() => import('./umfragen/UmfrageLink'), 'UmfrageLink');
 const TurnierMein = nachSeite(() => import('./turnier/TurnierMein'), 'TurnierMein');
 const SpassPlatz = nachSeite(() => import('./turnier/spass/SpassPlatz'), 'SpassPlatz');
 const Bestandsmeldung = nachSeite(() => import('./lsvs/Bestandsmeldung'), 'Bestandsmeldung');
@@ -93,6 +94,8 @@ const Mitglieder = nachSeite(() => import('./mitglieder/Mitglieder'), 'Mitgliede
 const Gruppen = nachSeite(() => import('./gruppen/Gruppen'), 'Gruppen');
 const Altersklassen = nachSeite(() => import('./gruppen/Altersklassen'), 'Altersklassen');
 const Rundschreiben = nachSeite(() => import('./rundschreiben/Rundschreiben'), 'Rundschreiben');
+const Umfragen = nachSeite(() => import('./umfragen/Umfragen'), 'Umfragen');
+const MeineUmfragen = nachSeite(() => import('./umfragen/MeineUmfragen'), 'MeineUmfragen');
 const Veroeffentlichen = nachSeite(() => import('./veroeffentlichen/Veroeffentlichen'), 'Veroeffentlichen');
 const Praesentationen = nachSeite(() => import('./praesentation/Praesentationen'), 'Praesentationen');
 const SpielerdatenApp = nachSeite(() => import('./sport/SpielerdatenApp'), 'SpielerdatenApp');
@@ -358,6 +361,8 @@ const mod: WebModule = {
             { text: 'Meine Zeiten', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
             // eigene Turniermeldungen: Spiele, Ergebnisse eintragen und bestätigen (ohne persönlichen Link)
             { text: 'Meine Turniere', icon: 'activity-individual', path: '/tco/meine-turniere', permission: 'tco.turniermeine:edit' },
+            // Umfragen des Vereins beantworten (auch für die eigenen Kinder)
+            { text: 'Meine Umfragen', icon: 'feedback', path: '/tco/meine-umfragen', permission: 'tco.umfragemein:edit' },
             // Pflicht-Arbeitsstunden: eigener Stand und eigene Meldungen (die Verwaltung steht unter Mitglieder → Arbeitsstunden)
             { text: 'Meine Arbeitsstunden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },
             { text: 'Meine Aufgaben', icon: 'task', path: '/tco/meine-aufgaben', permission: 'tco.vorstand:helfer|tco.vorstand:display' },
@@ -374,6 +379,7 @@ const mod: WebModule = {
             { text: 'Mitglieder', icon: 'employee', path: '/tco/mitglieder', permission: 'tco.mitglieder:display' },
             { text: 'Mitgliedergruppen', icon: 'tree', path: '/tco/gruppen', permission: 'tco.gruppen:display' },
             { text: 'Rundschreiben', icon: 'email', path: '/tco/rundschreiben', permission: 'tco.rundschreiben:display' },
+            { text: 'Umfragen', icon: 'horizontal-bar-chart', path: '/tco/umfragen', permission: 'tco.umfragen:display' },
             // Beiträge für Homepage (WordPress), später Facebook und Instagram – mit Bildrechte-Prüfung und Freigabe im Vier-Augen-Prinzip
             { text: 'Veröffentlichen', icon: 'paper-plane', path: '/tco/veroeffentlichen', permission: 'tco.veroeffentlichen:display' },
             { text: 'Mitgliedsanträge', icon: 'personnel-view', path: '/tco/mitgliedsantraege', permission: 'tco.antraege:display' },
@@ -474,6 +480,8 @@ const mod: WebModule = {
     { path: '/tco/gruppen', component: Gruppen, permission: 'tco.gruppen:display' },
     { path: '/tco/altersklassen', component: Altersklassen, permission: 'tco.altersklassen:display' },
     { path: '/tco/rundschreiben', component: Rundschreiben, permission: 'tco.rundschreiben:display' },
+    { path: '/tco/umfragen', component: Umfragen, permission: 'tco.umfragen:display' },
+    { path: '/tco/meine-umfragen', component: MeineUmfragen, permission: 'tco.umfragemein:edit' },
     { path: '/tco/veroeffentlichen', component: Veroeffentlichen, permission: 'tco.veroeffentlichen:display' },
     { path: '/tco/veroeffentlichen/:id', component: Veroeffentlichen, permission: 'tco.veroeffentlichen:display' },
     { path: '/tco/halle', component: Hallenabrechnung, permission: 'tco.halle:display' },
@@ -569,7 +577,7 @@ const mod: WebModule = {
   // QR-Code an der Anlage: nach der Anmeldung direkt zum vorbelegten Formular
   // Einladungslink einer Veranstaltung (/tco/kalender?veranstaltung=…): nach der Anmeldung direkt dorthin
   // QR-Code am Zähler (/tco/zaehler/erfassen?zaehler=…): nach der Anmeldung direkt zur Erfassung
-  nachAnmeldung: ['/tco/schaden', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit', '/tco/protokoll-signieren', '/tco/beschluss', '/tco/umlauf', '/tco/meine-gutscheine', '/tco/meine-aufgaben'],
+  nachAnmeldung: ['/tco/schaden', '/tco/kalender', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit', '/tco/protokoll-signieren', '/tco/beschluss', '/tco/umlauf', '/tco/meine-gutscheine', '/tco/meine-aufgaben', '/tco/meine-umfragen'],
   oeffentlich: [
     { pfad: '/beitritt', component: Beitritt },
     { pfad: '/schnuppertraining', component: Schnuppertraining },
@@ -583,6 +591,8 @@ const mod: WebModule = {
     { pfad: '/notfall', component: Notfall },
     { pfad: '/turnier', component: TurnierAnmeldung },
     { pfad: '/turnier-live', component: TurnierLive },
+    // persönlicher Link aus der Einladung zu einer Umfrage
+    { pfad: '/umfrage', component: UmfrageLink },
     { pfad: '/turnier-mein', component: TurnierMein },
     { pfad: '/turnier-platz', component: SpassPlatz },
   ],
@@ -596,6 +606,7 @@ const mod: WebModule = {
     { text: 'Mitglieder', subtitle: 'Stammdaten, Verträge, SEPA, Unterlagen', icon: 'group', path: '/tco/mitglieder', permission: 'tco.mitglieder:display', kpi: kpiMitglieder },
     { text: 'Mitgliedergruppen', subtitle: 'Kategorien, Gruppen und Mannschaften im Baum', icon: 'tree', path: '/tco/gruppen', permission: 'tco.gruppen:display' },
     { text: 'Rundschreiben', subtitle: 'E-Mails an alle Mitglieder oder Gruppen, Versandprotokoll', icon: 'email', path: '/tco/rundschreiben', permission: 'tco.rundschreiben:display' },
+    { text: 'Umfragen', subtitle: 'Mitglieder oder Gruppen befragen, auf Wunsch anonym – Ergebnis als Diagramm', icon: 'horizontal-bar-chart', path: '/tco/umfragen', permission: 'tco.umfragen:display' },
     { text: 'Veröffentlichen', subtitle: 'Beiträge für die Homepage schreiben, Bildrechte prüfen, freigeben', icon: 'paper-plane', path: '/tco/veroeffentlichen', permission: 'tco.veroeffentlichen:display' },
     { text: 'Mitgliedsanträge', subtitle: 'Aufnahmeanträge prüfen und übernehmen, Vertragsangebote', icon: 'personnel-view', path: '/tco/mitgliedsantraege', permission: 'tco.antraege:display', kpi: kpiAntraege },
     { text: 'Zugänge', subtitle: 'Registrierungen freigeben, Benutzer zuordnen, EP3-Kunden abgleichen', icon: 'add-employee', path: '/tco/zugaenge', permission: 'tco.registrierung:mitglied|tco.platz:admin', kpi: kpiZugaenge },
@@ -614,6 +625,7 @@ const mod: WebModule = {
     { text: 'Altersklassen Folgejahr', subtitle: 'Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter', icon: 'future', path: '/tco/altersklassen', permission: 'tco.altersklassen:display' },
     { text: 'Meine Zeiten', subtitle: 'Trainingszeiten und Projektstunden zurückmelden', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
     { text: 'Meine Turniere', subtitle: 'Eigene Spiele, Ergebnisse eintragen und bestätigen', icon: 'activity-individual', path: '/tco/meine-turniere', permission: 'tco.turniermeine:edit' },
+    { text: 'Meine Umfragen', subtitle: 'Umfragen des Vereins beantworten, Ergebnis nach dem Ende', icon: 'feedback', path: '/tco/meine-umfragen', permission: 'tco.umfragemein:edit' },
     { text: 'Hallenabrechnung', subtitle: 'EP3-Buchungen abrechnen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
     { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit' },
     { text: 'Meine Daten', subtitle: 'Kontakt, Bankverbindung, Verträge, Kündigung', icon: 'customer', path: '/tco/meine-daten', permission: 'tco.meinedaten:edit|tco.meinkonto:edit' },
