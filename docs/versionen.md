@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 55 | 2 | 2 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 56 | 2 | 2 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 16.12.2026 · KW 51 · 55 Änderungen
+14.12.2026 – 16.12.2026 · KW 51 · 56 Änderungen
 
-Schwerpunkte: TC Oberthal 44 · Euroflex 1 · Portalbasis 10
+Schwerpunkte: TC Oberthal 45 · Euroflex 1 · Portalbasis 10
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775))
 
@@ -71,6 +71,7 @@ Schwerpunkte: TC Oberthal 44 · Euroflex 1 · Portalbasis 10
 - 15.12.2026 [#774](https://github.com/lautor80/Homeprojekt/pull/774) Platzverwaltung: Serie buchen für Mannschaft / Gruppe (ohne Rechnung, Gruppe am Termin)
 - 15.12.2026 [#778](https://github.com/lautor80/Homeprojekt/pull/778) Vereinsdrucke: weißes TCO-Logo im Kopfband, auch bei hinterlegtem BMP-Logo
 - 16.12.2026 [#776](https://github.com/lautor80/Homeprojekt/pull/776) FI-Belege: Teilzahlungen an der Rechnungszeile statt im App-Kopf
+- 16.12.2026 [#782](https://github.com/lautor80/Homeprojekt/pull/782) Handbuch: mindestens ein Bild je Unterkapitel
 
 **Fehlerbehebung**
 
