@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import type { Anordnung } from './anordnung-regel';
 
 /**
  * Persönliche Einstellungen je Benutzer (#646) – auf dem Server gespeichert, gelten also auf allen Geräten.
@@ -12,8 +13,10 @@ export interface Einstellungen {
   'arbeitsvorrat.gesehen': string[] | null;
   /** angepinnte Apps (Pfade), siehe favoriten.ts */
   favoriten: string[];
+  /** persönliche Anordnung der Kacheln (Reihenfolge, Ordner, Ausgeblendete), siehe anordnung-regel.ts */
+  'startseite.anordnung': Anordnung;
 }
-const VORGABE: Einstellungen = { navigation: 'auto', 'arbeitsvorrat.gesehen': null, favoriten: [] };
+const VORGABE: Einstellungen = { navigation: 'auto', 'arbeitsvorrat.gesehen': null, favoriten: [], 'startseite.anordnung': {} };
 const EREIGNIS = 'portal-benutzer-einstellung';
 
 let stand: Einstellungen = { ...VORGABE };

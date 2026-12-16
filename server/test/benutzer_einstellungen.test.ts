@@ -46,7 +46,7 @@ test('Begrüßung: „Laub, Torsten“ ergibt den Vornamen Torsten', async () =>
 
 test('Vorgaben, solange nichts gespeichert ist', async () => {
   const r = await admin('GET', '/api/auth/me');
-  assert.deepEqual(r.body.einstellungen, { navigation: 'auto', 'arbeitsvorrat.gesehen': null, favoriten: [] });
+  assert.deepEqual(r.body.einstellungen, { navigation: 'auto', 'arbeitsvorrat.gesehen': null, favoriten: [], 'startseite.anordnung': {} });
 });
 
 test('gespeichert auf dem einen Gerät, gültig auf dem anderen', async () => {
@@ -66,6 +66,23 @@ test('unbekannte Schlüssel und ungültige Werte werden abgelehnt', async () => 
   assert.equal((await admin('PUT', '/api/auth/einstellungen/arbeitsvorrat.gesehen', { wert: 'A' })).status, 400);
   assert.equal((await admin('PUT', '/api/auth/einstellungen/__proto__', { wert: {} })).status, 400);
   assert.equal((await admin('GET', '/api/auth/me')).body.einstellungen.navigation, 'leiste', 'unverändert');
+});
+
+test('Startseite: Anordnung mit Ordnern und Ausgeblendeten gilt auf allen Geräten, Unsinn wird abgelehnt', async () => {
+  const wert = { 'TC Oberthal/Finanzen': { reihe: ['/tco/fi', { ordner: 'o1', name: 'Saisonstart', apps: ['/tco/soll', '/tco/halle'] }], aus: ['/tco/konten'] } };
+  assert.equal((await admin('PUT', '/api/auth/einstellungen/startseite.anordnung', { wert })).status, 200);
+  assert.deepEqual((await handy('GET', '/api/auth/me')).body.einstellungen['startseite.anordnung'], wert);
+  // Zusatzkacheln (Claude-Verbrauch) haben eine Abfrage im Pfad – auch sie lassen sich anpinnen und anordnen
+  const claude = '/admin/einstellungen?kapitel=tco.claude';
+  assert.equal((await admin('PUT', '/api/auth/einstellungen/startseite.anordnung', { wert: { Favoriten: { reihe: [claude, '/tco/fi'] } } })).status, 200);
+  assert.equal((await admin('PUT', '/api/auth/einstellungen/favoriten', { wert: [claude] })).status, 200);
+  for (const boese of [
+    { x: { reihe: ['/a?x=<script>'] } },
+    { x: { reihe: ['https://boese.example'] } },
+    { x: { reihe: [{ ordner: 'o1', name: '', apps: [] }] } },
+    { x: { reihe: [{ ordner: '../x', name: 'A', apps: [] }] } },
+    { x: { aus: 'nein' } },
+  ]) assert.equal((await admin('PUT', '/api/auth/einstellungen/startseite.anordnung', { wert: boese })).status, 400, JSON.stringify(boese));
 });
 
 test('Favoriten: angepinnte Apps je Benutzer; häufig genutzte aus den eigenen Aufrufen der letzten 30 Tage', async () => {
