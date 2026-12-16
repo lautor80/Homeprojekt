@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Button, DateTimePicker, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, ProgressIndicator,
+  Button, DateTimePicker, FlexBox, Input, Label, Link, List, ListItemStandard, MessageStrip, ObjectStatus, Option, ProgressIndicator,
   Select, Text,
 } from '@ui5/webcomponents-react';
 import type { AnalyticalTableColumnDefinition, AnalyticalTableCellInstance as Cell } from '@ui5/webcomponents-react';
@@ -22,6 +22,7 @@ import { dateiLesen, TCO } from '../util';
 import { FormatEditor, FormatText, type EditorSteuerung } from '../vorstand/FormatText';
 import { fotoVerkleinern } from '../instandhaltung/foto';
 import { bildEntfernen, bildIds } from '../../server/vorstand/format';
+import { EmpfaengerAuswahl, type Auswahl, type AuswahlWerte } from './EmpfaengerAuswahl';
 import '../vorstand/vorstand.css';
 
 /**
@@ -33,8 +34,6 @@ const RS = `${TCO}/rundschreiben`;
 
 type Status = 'ENTWURF' | 'VERSAND' | 'ANGEHALTEN' | 'FERTIG';
 interface Zaehler { gesamt: number; offen: number; gesendet: number; fehler: number; ohne_mail: number }
-interface Auswahl { alle: boolean; gruppen: number[]; alter: '' | 'ERWACHSENE' | 'JUGEND'; arten: string[]; dazu: string[]; ohne: string[]; rollen: string[] }
-type Modus = 'ALLE' | 'GRUPPEN' | 'ROLLEN';
 interface ListenZeile { id: number; betreff: string; status: Status; erstellt_von: string | null; geaendert_am: string; gesendet_am: string | null; gesendet_von: string | null; zaehler: Zaehler; geplant_am?: string | null; termine?: number }
 /** schluessel: öffentliche Adresse eines Bildes (nur Bilder) – für Bilder im Text */
 interface Anhang { id: number; dateiname: string; mime: string; groesse: number; schluessel: string | null }
@@ -54,11 +53,7 @@ interface Kopf {
   termin_aus?: number | null;
 }
 interface Termin { id: number; zeitpunkt: string; geplant_von: string | null }
-interface Werte {
-  gruppen: { id: number; name: string; pfad: string; ebene: number; gesamt: number }[]; arten: { art: string; text: string; anzahl: number }[];
-  personen: { adrnr: string; name: string; mitglied: boolean }[]; benutzer: { key: string; name: string; rollen: string[] }[];
-  rollen: { id: string; name: string; anzahl: number }[]; platzhalter: Record<string, string>; anhang_max: number; anhang_anzahl: number;
-}
+interface Werte extends AuswahlWerte { platzhalter: Record<string, string>; anhang_max: number; anhang_anzahl: number }
 interface Pruefung {
   empfaenger: { email: string; namen: string; anrede: string; personen: number; rolle: boolean; weg: string; weg_text: string; unzustellbar: string | null }[];
   ohne_mail: { adrnr: string; name: string; grund: string }[];
@@ -83,7 +78,6 @@ const bildQuelle = (anhaenge: Anhang[]) => (id: number) => {
   const a = anhaenge.find((x) => x.id === id && x.schluessel);
   return a ? `${RS}/bild/${a.schluessel}` : null;
 };
-const gewaehlt = (e: { detail: { items: unknown } }) => (e.detail.items as HTMLElement[]).map((i) => i.dataset.k ?? '').filter(Boolean);
 
 export function Rundschreiben() {
   const can = useCan();
@@ -158,7 +152,6 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [frage, setFrage] = useState<'senden' | 'loeschen' | null>(null);
-  const [modusGewaehlt, setModus] = useState<Modus | null>(null);
   const datei = useRef<HTMLInputElement>(null);
   const bildDatei = useRef<HTMLInputElement>(null);
   const htmlDatei = useRef<HTMLInputElement>(null);
@@ -288,13 +281,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
   if (!k) return error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : null;
   const groesse = k.anhaenge.reduce((s, a) => s + a.groesse, 0);
   const imText = new Set(k.html ? [] : bildIds(k.text));
-  const rollen = k.auswahl.rollen ?? [];
   const termine: Termin[] = k.termine ?? [];
-  const modus: Modus = modusGewaehlt ?? (k.auswahl.alle ? 'ALLE' : k.auswahl.gruppen.length || !rollen.length ? 'GRUPPEN' : 'ROLLEN');
-  const nachGruppen = modus === 'GRUPPEN';
-  const nurRollen = modus === 'ROLLEN';
-  const modusSetzen = (m: Modus) => { setModus(m); wahl(m === 'ALLE' ? { alle: true } : m === 'GRUPPEN' ? { alle: false } : { alle: false, gruppen: [] }); };
-  const rollenName = (id: string) => w?.rollen.find((r) => r.id === id)?.name ?? id;
 
   return (
     <>
@@ -314,51 +301,7 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
       {k.hinweis && <MessageStrip design="Critical" hideCloseButton style={{ margin: '0.5rem 0' }}>{k.hinweis}</MessageStrip>}
 
       <Section title="1. Empfänger wählen">
-        <FormGrid>
-          <FieldBox label="An">
-            <Select disabled={!edit} onChange={(e) => modusSetzen(((e.detail.selectedOption as HTMLElement).dataset.k ?? 'ALLE') as Modus)}>
-              <Option data-k="ALLE" selected={modus === 'ALLE'}>Alle aktiven Mitglieder</Option>
-              <Option data-k="GRUPPEN" selected={modus === 'GRUPPEN'}>Mitglieder ausgewählter Gruppen</Option>
-              <Option data-k="ROLLEN" selected={modus === 'ROLLEN'}>Nur Benutzer ausgewählter Rollen (z. B. Hallennutzer)</Option>
-            </Select>
-          </FieldBox>
-          <FieldBox label={nurRollen ? 'Rollen (Berechtigungsgruppen)' : 'Zusätzlich Benutzer dieser Rollen'} required={nurRollen}>
-            <MultiComboBox disabled={!edit} noTypeahead placeholder={nurRollen ? 'Rollen wählen' : 'keine'} onSelectionChange={(e) => wahl({ rollen: gewaehlt(e) })}>
-              {w?.rollen.map((r) => <MultiComboBoxItem key={r.id} data-k={r.id} text={r.name} additionalText={`${r.anzahl}`} selected={rollen.includes(r.id)} />)}
-            </MultiComboBox>
-          </FieldBox>
-          {nachGruppen && (
-            <FieldBox label="Mitgliedergruppen (Untergruppen eingeschlossen)" required>
-              <MultiComboBox disabled={!edit} noTypeahead placeholder="Gruppen wählen" onSelectionChange={(e) => wahl({ gruppen: gewaehlt(e).map(Number) })}>
-                {w?.gruppen.map((g) => <MultiComboBoxItem key={g.id} data-k={g.id} text={g.pfad} additionalText={`${g.gesamt}`} selected={k.auswahl.gruppen.includes(g.id)} />)}
-              </MultiComboBox>
-            </FieldBox>
-          )}
-          <FieldBox label="Altersgruppe (nur Mitglieder)">
-            <Select disabled={!edit || nurRollen} onChange={(e) => wahl({ alter: ((e.detail.selectedOption as HTMLElement).dataset.k ?? '') as Auswahl['alter'] })}>
-              <Option data-k="" selected={k.auswahl.alter === ''}>Alle</Option>
-              <Option data-k="ERWACHSENE" selected={k.auswahl.alter === 'ERWACHSENE'}>Erwachsene (ab 18 Jahren)</Option>
-              <Option data-k="JUGEND" selected={k.auswahl.alter === 'JUGEND'}>Kinder und Jugendliche (unter 18)</Option>
-            </Select>
-          </FieldBox>
-          <FieldBox label="Beitragsart (nur Mitglieder, leer = alle)">
-            <MultiComboBox disabled={!edit || nurRollen} noTypeahead placeholder="Alle Beitragsarten" onSelectionChange={(e) => wahl({ arten: gewaehlt(e) })}>
-              {w?.arten.map((a) => <MultiComboBoxItem key={a.art} data-k={a.art} text={a.text} additionalText={`${a.anzahl}`} selected={k.auswahl.arten.includes(a.art)} />)}
-            </MultiComboBox>
-          </FieldBox>
-          <FieldBox label="Zusätzlich einzelne Personen">
-            <MultiComboBox disabled={!edit} placeholder="Name suchen" onSelectionChange={(e) => wahl({ dazu: gewaehlt(e) })}>
-              {w?.personen.map((x) => <MultiComboBoxItem key={x.adrnr} data-k={x.adrnr} text={x.name} additionalText={x.mitglied ? '' : 'Zahler/Elternteil'} selected={k.auswahl.dazu.includes(x.adrnr)} />)}
-              {w?.benutzer.map((x) => <MultiComboBoxItem key={x.key} data-k={x.key} text={x.name} additionalText={x.rollen.map(rollenName).join(', ') || 'Benutzer'} selected={k.auswahl.dazu.includes(x.key)} />)}
-            </MultiComboBox>
-          </FieldBox>
-          <FieldBox label="Diese Personen ausschließen">
-            <MultiComboBox disabled={!edit} placeholder="Name suchen" onSelectionChange={(e) => wahl({ ohne: gewaehlt(e) })}>
-              {w?.personen.map((x) => <MultiComboBoxItem key={x.adrnr} data-k={x.adrnr} text={x.name} selected={k.auswahl.ohne.includes(x.adrnr)} />)}
-              {w?.benutzer.map((x) => <MultiComboBoxItem key={x.key} data-k={x.key} text={x.name} additionalText={x.rollen.map(rollenName).join(', ') || 'Benutzer'} selected={k.auswahl.ohne.includes(x.key)} />)}
-            </MultiComboBox>
-          </FieldBox>
-        </FormGrid>
+        <EmpfaengerAuswahl auswahl={k.auswahl} werte={w} edit={edit} onChange={wahl} />
         <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
           Empfänger sind aktive Mitglieder – Ausgetretene und Schnupper-Kontakte nie. Bei Minderjährigen geht die E-Mail an die Eltern
           (Zahler bzw. Kontoinhaber). Über Rollen kommen aktive Benutzer dazu, z. B. externe Hallennutzer: Ist ein Benutzer einem Mitglied

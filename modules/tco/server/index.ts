@@ -24,6 +24,8 @@ import { mitgliederRoutes, P_MG } from './mitglieder/routes.js';
 import { gruppenRoutes, P_GR } from './gruppen/routes.js';
 import { folgejahrRoutes, P_AK } from './gruppen/folgejahr.js';
 import { P_RS, rundschreibenRoutes } from './rundschreiben/routes.js';
+import { umfragenRoutes } from './umfragen/routes.js';
+import { P_UF } from './umfragen/daten.js';
 import { P_PUB, veroeffentlichenRoutes } from './veroeffentlichen/routes.js';
 import { homepageRoutes } from './homepage/routes.js';
 import { handbuchRoutes } from './handbuch/routes.js';
@@ -220,6 +222,7 @@ async function routes(app: FastifyInstance) {
   await folgejahrRoutes(app);
   await gruppenRoutes(app);
   await rundschreibenRoutes(app);
+  await umfragenRoutes(app);
   await veroeffentlichenRoutes(app);
   await homepageRoutes(app);
   await handbuchRoutes(app);
@@ -323,6 +326,8 @@ const tco: ServerModule = {
       text: 'Training: eigene Trainingszeiten zurückmelden und eigene Zeitnachweise ansehen – nur für den Trainer, dem der eigene Benutzer zugeordnet ist' },
     { area: 'Mein Bereich', app: 'Meine Zeiten', id: P_PZ.edit,
       text: 'Projekt: eigene, unbezahlte Arbeitsstunden auf Projekte melden, in denen das eigene Mitglied eingeplant ist (oder die für alle offen sind); eigene Meldungen ansehen und zurückziehen' },
+    { area: 'Mein Bereich', app: 'Meine Umfragen', id: P_UF.mein,
+      text: 'Umfragen des Vereins beantworten, zu denen man eingeladen ist (auch für die eigenen Kinder), und nach dem Ende das Ergebnis sehen (nur das dem Benutzer zugeordnete Mitglied bzw. der eigene Benutzer)' },
     { area: 'Mein Bereich', app: 'Meine Turniere', id: 'tco.turniermeine:edit',
       text: 'Eigene Turniermeldungen: Spiele sehen, Ergebnisse eintragen, Ergebnisse des Gegners bestätigen oder widersprechen, sich abmelden (nur Meldungen des dem Benutzer zugeordneten Mitglieds)' },
     { area: 'Mein Bereich', app: 'Meine Arbeitsstunden', id: P_AS.melden,
@@ -349,6 +354,8 @@ const tco: ServerModule = {
     { area: 'Mitglieder', app: 'Rundschreiben', id: P_RS.display, text: 'Rundschreiben ansehen: Entwürfe, gesendete Rundschreiben und das Versandprotokoll je Empfänger (Namen und E-Mail-Adressen der Mitglieder)' },
     { area: 'Mitglieder', app: 'Rundschreiben', id: P_RS.edit, text: 'Rundschreiben verfassen: Entwürfe anlegen, ändern, kopieren und löschen, Anhänge, Empfänger wählen und prüfen, Testmail an sich selbst', requires: [P_RS.display] },
     { area: 'Mitglieder', app: 'Rundschreiben', id: P_RS.execute, text: 'Rundschreiben senden: Versand an die Mitglieder auslösen, anhalten und fortsetzen, Fehlgeschlagene erneut senden, in Paperless ablegen', requires: [P_RS.display] },
+    { area: 'Mitglieder', app: 'Umfragen', id: P_UF.display, text: 'Umfragen ansehen: Liste, Stand der Teilnahme, Ergebnis (bei namentlichen Umfragen mit Namen und Antworten der Mitglieder, bei anonymen nur nach dem Ende und ab der Mindestzahl), Export für Excel' },
+    { area: 'Mitglieder', app: 'Umfragen', id: P_UF.edit, text: 'Umfragen anlegen und ändern (Fragen, Empfänger wie im Rundschreiben, anonym oder namentlich, Frist), starten mit Einladung per E-Mail, erinnern, vorzeitig beenden, Entwürfe löschen', requires: [P_UF.display] },
     { area: 'Mitglieder', app: 'Veröffentlichen', id: P_PUB.display, text: 'Beiträge für Homepage und Social Media ansehen: Entwürfe, Beiträge zur Freigabe, geplante und veröffentlichte Beiträge mit Bildern, markierten Personen und dem Stand je Kanal' },
     { area: 'Mitglieder', app: 'Veröffentlichen', id: P_PUB.edit, text: 'Beiträge schreiben: anlegen (auch aus Termin oder Spielbericht), Text, Bilder, erkennbare Personen markieren (Einwilligung Bild/Name aus dem Mitgliedsstamm), Kanäle wählen, zur Freigabe einreichen, überarbeiten, Entwürfe löschen', requires: [P_PUB.display] },
     { area: 'Mitglieder', app: 'Veröffentlichen', id: P_PUB.freigeben, text: 'Beiträge freigeben und veröffentlichen (Vier-Augen-Prinzip: nie den selbst geschriebenen oder zuletzt bearbeiteten Beitrag), zurückgeben, erneut übertragen, von der Homepage zurücknehmen, Einstellungen', requires: [P_PUB.display] },

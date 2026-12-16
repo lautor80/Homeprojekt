@@ -17,6 +17,7 @@ export const PUSH = {
   einladung: 'tco:KAL_EINLADUNG', absage: 'tco:KAL_ABSAGE', nachgerueckt: 'tco:KAL_NACHGERUECKT', antrag: 'tco:MITGLIEDSANTRAG', kuendigung: 'tco:KUENDIGUNG', aenderung: 'tco:MG_AENDERUNG',
   spielpartner: 'tco:SPIELPARTNER', aufsperren: 'tco:HALLE_AUFSPERREN',
   umlauf: 'tco:VS_UMLAUF',
+  umfrage: 'tco:UMFRAGE',
   platzBuchung: 'tco:PLATZ_BUCHUNG', platzErinnerung: 'tco:PLATZ_ERINNERUNG', platzAbsage: 'tco:PLATZ_ABSAGE', platzFrei: 'tco:PLATZ_FREI',
 } as const;
 
@@ -27,6 +28,8 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.nachgerueckt, gruppe: 'Vereinskalender', text: 'Von der Warteliste nachgerückt', recht: KAL },
   { id: PUSH.spielpartner, gruppe: 'Mein Bereich', text: 'Spielpartner: Zusage, Annahme, Absage oder Anfrage', recht: 'tco.spielpartner:edit' },
   // Platz buchen (platz/benachrichtigung.ts): ob überhaupt Push geht, legt der Verein je Anlass fest – hier schaltet jeder für sich ab
+  // Umfragen (umfragen/versand.ts): Einladung und Erinnerung an die Eingeladenen selbst
+  { id: PUSH.umfrage, gruppe: 'Mein Bereich', text: 'Umfrage: Einladung und Erinnerung', recht: 'tco.umfragemein:edit' },
   { id: PUSH.platzBuchung, gruppe: 'Platz buchen', text: 'Bestätigung meiner Buchung, Änderung, Stornierung', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzErinnerung, gruppe: 'Platz buchen', text: 'Erinnerung vor meinem Termin', recht: 'tco.platzbuchung:edit' },
   { id: PUSH.platzAbsage, gruppe: 'Platz buchen', text: 'Der Verein sagt meine Buchung ab oder verlegt sie (z. B. Platzsperre)', recht: 'tco.platzbuchung:edit' },

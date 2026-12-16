@@ -92,6 +92,10 @@ const UMLAUF_PLATZHALTER: Record<string, string> = {
   Betrag: 'Betrag (oder „–“)', Frist: 'letzter Tag der Abstimmung (TT.MM.JJJJ)', Regel: 'Zweidrittelmehrheit', Antragsteller: 'wer den Umlauf gestartet hat',
   Link: 'Absprung zur Abstimmung im Portal', Ergebnis: 'Ergebnis (nur Ergebnis-Mail)', Nummer: 'Beschlussnummer, wenn angenommen', Stimmen: 'Stimmen mit Namen (nur Ergebnis-Mail)',
 };
+const UMFRAGE_PLATZHALTER: Record<string, string> = {
+  Namen: 'Namen der Eingeladenen dieser Adresse (z. B. „Anna“ oder „Anna und Max“)', Titel: 'Titel der Umfrage', Einleitung: 'Einleitungstext der Umfrage',
+  Frist: 'letzter Tag zum Antworten (TT.MM.JJJJ)', Anonym: 'Hinweis „anonym“ bzw. „namentlich“', Links: 'persönliche Links (je Person eine Zeile)',
+};
 const AUFGABE_PLATZHALTER: Record<string, string> = {
   Vorname: 'Vorname des Verantwortlichen', Schritt: 'Titel des Schritts', Thema: 'Titel des Themas', Termin: 'Termin (TT.MM.JJJJ) oder „ohne Termin“',
   Beschreibung: 'Beschreibung des Schritts', Info: 'Kurzinfo zum Thema für Helfer', Betreuer: 'wer die Aufgabe zugewiesen hat (Vorstand)',
@@ -342,6 +346,28 @@ export const MAILTEXTE: MailtextDef[] = [
       betreff: `${v.name}: Umlaufbeschluss „{Titel}“ – {Ergebnis}`,
       text: 'Hallo {Vorname},\n\nder Umlaufbeschluss „{Titel}“ ist entschieden: {Ergebnis} {Nummer}\n\nStimmen: {Stimmen}\n\n'
         + 'Er kommt in das Protokoll der nächsten Vorstandssitzung. Einzelheiten: {Link}\n\n' + `Viele Grüße\n${v.name}`,
+    }),
+  },
+  // ---- Umfragen (umfragen/versand.ts)
+  {
+    schluessel: 'umfrage.einladung', bereich: 'Mitglieder', name: 'Umfrage: Einladung',
+    wann: 'Umfragen → Starten und einladen – je E-Mail-Adresse eine E-Mail mit dem persönlichen Link jeder eingeladenen Person',
+    platzhalter: UMFRAGE_PLATZHALTER, pflicht: ['Links'],
+    standard: (v) => ({
+      betreff: `${v.name}: Umfrage „{Titel}“ – mach bis {Frist} mit`,
+      text: 'Hallo {Namen},\n\n{Einleitung}\n\n{Anonym}\nMitmachen bis {Frist}:\n{Links}\n\n'
+        + 'Der Link ist persönlich – bitte nicht weitergeben. Bist du im Portal angemeldet, findest du die Umfrage auch unter „Mein Bereich → Meine Umfragen“.\n\n'
+        + `Viele Grüße\n${v.name}`,
+    }),
+  },
+  {
+    schluessel: 'umfrage.erinnerung', bereich: 'Mitglieder', name: 'Umfrage: Erinnerung',
+    wann: 'Job „Umfragen: Einladung, Erinnerung, Ende“ drei Tage vor Fristende bzw. Knopf „Erinnern“ – nur an Eingeladene ohne Antwort',
+    platzhalter: UMFRAGE_PLATZHALTER, pflicht: ['Links'],
+    standard: (v) => ({
+      betreff: `${v.name}: Erinnerung – Umfrage „{Titel}“ läuft bis {Frist}`,
+      text: 'Hallo {Namen},\n\ndie Umfrage „{Titel}“ läuft noch bis {Frist} – wir freuen uns über deine Antwort.\n{Anonym}\n{Links}\n\n'
+        + `Viele Grüße\n${v.name}`,
     }),
   },
   rahmen('schluessel.rahmen', 'Hallenschlüssel', 'Hallenschlüssel: Benachrichtigungen an Mitglied und Schlüsselwart zu Antrag, Ausgabe und Rückgabe'),

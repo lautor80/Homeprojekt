@@ -61,6 +61,12 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
     routen: ['GET /vorstand/aufgabe', 'POST /vorstand/aufgabe'],
   },
 
+  {
+    id: 'tco.umfragen.link', app: 'Umfragen', text: 'Persönlicher Link für Umfragen', seite: '/umfrage', nurMitApp: true,
+    beschreibung: 'Öffentliche Seite /umfrage: Eingeladene beantworten eine Umfrage über den persönlichen Link aus der E-Mail – auch ohne Portalzugang.',
+    routen: ['GET /umfragen/teilnahme', 'POST /umfragen/teilnahme'],
+  },
+
   // ---------------------------------------------------------------- Funktionen innerhalb der Apps
   {
     id: 'tco.vorstand.folie', app: 'Vorstandssitzungen', text: 'Folien in Sitzungen',
