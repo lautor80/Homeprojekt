@@ -32,7 +32,7 @@ const wer = (req: FastifyRequest) => req.user?.displayName || req.user?.username
 const pId = z.object({ id: z.coerce.number().int().positive() });
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Bitte ein Datum angeben.');
 const adrnr = z.string().trim().min(1).max(20);
-const KEINE_PERSON = 'Ihr Benutzer ist weder einem Mitglied noch einem Hallennutzer zugeordnet – Gutscheine lösen nur Personen ein, die Plätze buchen.';
+const KEINE_PERSON = 'Dein Benutzer ist weder einem Mitglied noch einem Hallennutzer zugeordnet – Gutscheine lösen nur Personen ein, die Plätze buchen.';
 
 export async function gutscheinRoutes(app: FastifyInstance) {
   const lesen = { preHandler: requireAuth(P_GS.display) };

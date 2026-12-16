@@ -303,7 +303,7 @@ export async function projekteRoutes(app: FastifyInstance) {
     const m = await meinMitglied(DB, req.user?.id);
     return {
       mitglied: m, projekte: m ? await meldbareProjekte(DB, m.adrnr) : [], zeiten: m ? await zeitenLesen(DB, { adrnr: m.adrnr }) : [],
-      hinweis: m ? null : 'Ihr Benutzer ist keinem Mitglied zugeordnet – Projektstunden melden nur Mitglieder.',
+      hinweis: m ? null : 'Dein Benutzer ist keinem Mitglied zugeordnet – Projektstunden melden nur Mitglieder.',
     };
   };
   app.get('/projekte/meine-zeiten', melden, meine);
@@ -311,7 +311,7 @@ export async function projekteRoutes(app: FastifyInstance) {
   app.post('/projekte/meine-zeiten', melden, async (req) => {
     const b = zeitSchema.parse(req.body);
     const m = await meinMitglied(DB, req.user?.id);
-    if (!m) throw new BusinessError('Ihr Benutzer ist keinem Mitglied zugeordnet – Projektstunden melden nur Mitglieder.', 403);
+    if (!m) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – Projektstunden melden nur Mitglieder.', 403);
     await change(req, (tx) => zeitMelden(tx, m, b, benutzer(req)), { action: 'HH_PROJEKT_ZEIT' });
     return { ...(await meine(req)), text: 'Gemeldet – der Projektverantwortliche bestätigt die Stunden.' };
   });

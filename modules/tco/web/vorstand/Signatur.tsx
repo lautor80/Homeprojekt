@@ -281,7 +281,7 @@ export function ProtokollSignieren() {
           <Title level="H2">{d.sitzung.nr} · {d.sitzung.titel}</Title>
           <Text>{dat(d.sitzung.datum)}{d.sitzung.ort ? ` · ${d.sitzung.ort}` : ''} · {d.sitzung.status_text}</Text>
           {d.mitglied ? <Text>Angemeldet als <strong>{d.mitglied}</strong></Text>
-            : <MessageStrip design="Critical" hideCloseButton>Ihr Benutzer ist keinem Mitglied zugeordnet – signieren und abstimmen können nur Mitglieder.</MessageStrip>}
+            : <MessageStrip design="Critical" hideCloseButton>Dein Benutzer ist keinem Mitglied zugeordnet – signieren und abstimmen können nur Mitglieder.</MessageStrip>}
 
           {d.beschluesse.length > 0 && (d.abstimmen || d.beschluesse.some((b) => b.stimmen?.abgegeben)) && (
             <section className="portal-sig__block">

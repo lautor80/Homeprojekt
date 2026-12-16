@@ -28,7 +28,7 @@ async function ich(req: FastifyRequest): Promise<Ich | null> {
 }
 async function ichPflicht(req: FastifyRequest): Promise<Ich> {
   const m = await ich(req);
-  if (!m) throw new BusinessError('Ihr Benutzer ist keinem Mitglied zugeordnet – signieren und abstimmen können nur Mitglieder mit eigener Anmeldung.', 403);
+  if (!m) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet – signieren und abstimmen können nur Mitglieder mit eigener Anmeldung.', 403);
   return m;
 }
 
