@@ -23,6 +23,35 @@ export interface ErgebnisDialogProps {
   /** wirft bei Fehler (Meldung wird im Dialog angezeigt) */
   onSpeichern: (e: ErgebnisEingabeWeb) => Promise<void>;
   onSchliessen: () => void;
+  /** Verwaltung: vorläufiges bzw. bestrittenes Spieler-Ergebnis unverändert bestätigen (zeigt den Hinweis oben im Dialog) */
+  onBestaetigen?: () => Promise<void>;
+}
+
+/**
+ * Hinweis für die Turnierleitung zu einem Spieler-Ergebnis: vorläufig (Gegenseite hat noch nicht bestätigt) oder Widerspruch
+ * mit Begründung; „So bestätigen“ übernimmt das Ergebnis, wie es ist – sonst über „Ändern“ korrigieren.
+ */
+export function BestaetigungHinweis({ spiel, onBestaetigen }: { spiel: Spiel; onBestaetigen: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  if (!spiel.bestaetigung) return null;
+  const bestaetigen = async () => {
+    setBusy(true); setFehler(null);
+    try { await onBestaetigen(); } catch (e) { setFehler((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <MessageStrip design={spiel.bestaetigung === 'widerspruch' ? 'Critical' : 'Information'} hideCloseButton>
+        {spiel.bestaetigung === 'widerspruch'
+          ? <>Widerspruch der Gegenseite gegen das Ergebnis von {spiel.eingetragen_von}: „{spiel.widerspruch}“</>
+          : <>Eingetragen von {spiel.eingetragen_von}, die Gegenseite hat noch nicht bestätigt (nach 48 Stunden gilt es von selbst).</>}
+        <div style={{ marginTop: '0.25rem' }}>
+          <Button design="Transparent" icon="accept" loading={busy} onClick={bestaetigen}>So bestätigen</Button>
+        </div>
+      </MessageStrip>
+      {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>}
+    </>
+  );
 }
 
 type WertungWahl = ErgebnisEingabeWeb['wertung'];
@@ -58,7 +87,7 @@ function einsZuEins(z: Zeile[]) {
 
 const feldStil = { width: '3.75rem', minWidth: '3.75rem', textAlign: 'center' as const };
 
-export function ErgebnisDialog({ offen, spiel, namenA, namenB, art, liga, onSpeichern, onSchliessen }: ErgebnisDialogProps) {
+export function ErgebnisDialog({ offen, spiel, namenA, namenB, art, liga, onSpeichern, onSchliessen, onBestaetigen }: ErgebnisDialogProps) {
   const [wertung, setWertung] = useState<WertungWahl>('gespielt');
   const [zeilen, setZeilen] = useState<Zeile[]>(LEER);
   const [sieger, setSieger] = useState<'a' | 'b' | null>(null);
@@ -137,6 +166,7 @@ export function ErgebnisDialog({ offen, spiel, namenA, namenB, art, liga, onSpei
             </>} />}>
       <div className="portal-bk__form" style={{ gap: '0.75rem' }}>
         {fehler && <MessageStrip design="Negative" hideCloseButton>{fehler}</MessageStrip>}
+        {onBestaetigen && <BestaetigungHinweis spiel={spiel} onBestaetigen={onBestaetigen} />}
 
         {art === 'einzel' && (
           <div>

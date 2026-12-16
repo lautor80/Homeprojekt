@@ -8,11 +8,13 @@ import { portalUrl } from '../../../../server/src/kennwort.js';
 import { DB, vereinLesen, type Db } from '../verein.js';
 import { mailSenden } from '../kommunikation.js';
 import { tcoHinweis } from '../hinweise.js';
+import { hinweisBeheben } from '../../../../server/src/lib/hinweise.js';
 import {
-  aktiveTeilnehmer, ergebnisSpeichern, P_TURNIER, platzSchluesselErzeugen, rundenLesen, spieleLesen, teilnehmerLesen,
+  aktiveTeilnehmer, ergebnisSpeichern, MEIN_PRAEFIX, P_MEINE_TURNIERE, P_TURNIER, platzSchluesselErzeugen, rundenLesen, spielLesen, spieleLesen, teilnehmerLesen,
   teilnehmerZumZugang, turnierLesen, turnierSperren, turnierZurKennung, zugangErzeugen, type ModusDef,
 } from './daten.js';
-import { kurzname, MODUS_TEXT, STANDARD_EINSTELLUNGEN, vollname, type Modus, type Teilnehmer, type Turnier } from './typen.js';
+import { BESTAETIGEN_STUNDEN, kurzname, MODUS_TEXT, STANDARD_EINSTELLUNGEN, vollname, type Modus, type Spiel, type Teilnehmer, type Turnier } from './typen.js';
+import { ergebnisText } from './wertung.js';
 import { KO } from './ko.js';
 import { LIGA } from './liga.js';
 import { SPASS } from './spass.js';
@@ -22,7 +24,10 @@ import { heute } from '../../../../server/src/datum.js';
  * Turniere (Sport → Turniere): Verwaltung unter /api/m/tco/turniere, öffentlich unter /api/m/tco/turnier/…
  *  - Anmeldung:   GET/POST /turnier/oeffentlich/:kennung(/anmeldung)   – Formular /turnier?t=<kennung>
  *  - Live:        GET /turnier/oeffentlich/:kennung/live               – Seite /turnier-live?t=<kennung>
- *  - Mein Link:   GET /turnier/zugang/:schluessel, POST …/ergebnis, …/abmelden – Seite /turnier-mein?z=<schlüssel>
+ *  - Mein Link:   GET /turnier/zugang/:schluessel, POST …/ergebnis, …/bestaetigen, …/widersprechen, …/abmelden – Seite /turnier-mein?z=<schlüssel>
+ *  - Meine Turniere (angemeldetes Mitglied): GET /turnier/meine; dieselben Zugangs-Routen mit Schlüssel m-<Teilnehmer-Nr.>
+ *  - Bestätigung: Spieler-Ergebnisse (nicht Spaßturnier) sind vorläufig, bis die Gegenseite bestätigt oder 48 Stunden vergehen;
+ *    ein Widerspruch steht im Arbeitsvorrat, die Turnierleitung entscheidet (Ergebnis ändern oder POST /turniere/:id/spiele/:sid/bestaetigen).
  * Modusspezifisches (Auslosung, Gruppen, Runden) bringen ko.ts, liga.ts und spass.ts mit.
  */
 export { P_TURNIER };
@@ -122,6 +127,49 @@ async function linkSenden(req: FastifyRequest, t: Turnier, tn: Pick<Teilnehmer, 
     req.log.warn({ turnier: t.kennung, err: (e as Error).message }, 'Turnier: Bestätigung nicht gesendet');
     return false;
   }
+}
+
+/** Gegenseite per E-Mail bitten, ein eingetragenes Ergebnis zu bestätigen (Fehler beim Versand ändern am Ergebnis nichts) */
+async function gegnerBenachrichtigen(req: FastifyRequest, t: Turnier, s: Spiel, ich: Teilnehmer) {
+  if (s.feld === 'runde') return;
+  try {
+    const alle = await teilnehmerLesen(DB, t.id);
+    const name = new Map(alle.map((x) => [x.id, vollname(x)]));
+    const meineSeite = s.a.includes(ich.id) ? 'a' : 'b';
+    const gegner = alle.filter((x) => (meineSeite === 'a' ? s.b : s.a).includes(x.id) && x.email);
+    if (!gegner.length) return;
+    const v = await vereinLesen();
+    const basis = (await portalUrl()) ?? '';
+    for (const g of gegner) {
+      const seite = s.a.includes(g.id) ? 'a' : 'b';
+      const text = [
+        `Hallo ${g.vorname},`, '',
+        `${vollname(ich)} hat für euer Spiel bei „${t.name}“ dieses Ergebnis eingetragen:`,
+        `${(seite === 'a' ? s.a : s.b).map((i) => name.get(i)).join(' / ')} gegen ${(seite === 'a' ? s.b : s.a).map((i) => name.get(i)).join(' / ')}: ${ergebnisText(s, seite)}`, '',
+        `Bitte bestätige es oder widersprich – über deinen persönlichen Link aus der Anmeldebestätigung${g.adrnr ? ` oder im Portal unter Mein Bereich → Meine Turniere (${basis}/tco/meine-turniere)` : ''}.`,
+        `Ohne Rückmeldung gilt das Ergebnis nach ${BESTAETIGEN_STUNDEN} Stunden als bestätigt.`, '', 'Sportliche Grüße', v.name,
+      ].join('\n');
+      await mailSenden(v, { modus: 'senden', anwendung: 'Turniere', objekt: `${t.kennung}/${s.id}`, an: g.email!, benutzer: vollname(ich), anhaenge: [], betreff: `Ergebnis bestätigen: ${t.name}`, text });
+    }
+  } catch (e) {
+    req.log.warn({ turnier: t.kennung, spiel: s.id, err: (e as Error).message }, 'Turnier: Gegner nicht benachrichtigt');
+  }
+}
+
+/** Bestätigen bzw. Widersprechen durch die Gegenseite: nur ein vorläufiges Ergebnis, nur von der anderen Seite */
+async function gegenseitePruefen(tx: Db, spielId: number, ich: Teilnehmer): Promise<{ s: Spiel; t: Turnier }> {
+  await turnierSperren(tx, ich.turnier_id);
+  const s = await spielLesen(tx, spielId);
+  if (!s || s.turnier_id !== ich.turnier_id) throw new BusinessError('Spiel nicht gefunden.', 404);
+  if (![...s.a, ...s.b].includes(ich.id)) throw new BusinessError('Du spielst in diesem Spiel nicht mit.', 403);
+  const t = await turnierLesen(tx, s.turnier_id);
+  if (t.status === 'beendet') throw new BusinessError('Das Turnier ist beendet – Ergebnisse lassen sich nicht mehr ändern.');
+  const eintragerSeite = s.eingetragen_tn == null ? null : s.a.includes(s.eingetragen_tn) ? 'a' : 'b';
+  const meineSeite = s.a.includes(ich.id) ? 'a' : 'b';
+  if (eintragerSeite === meineSeite) throw new BusinessError('Das Ergebnis hat deine Seite eingetragen – bestätigen muss die Gegenseite.', 403);
+  if (s.bestaetigung === 'widerspruch') throw new BusinessError('Du hast bereits widersprochen – die Turnierleitung entscheidet.');
+  if (s.bestaetigung !== 'vorlaeufig') throw new BusinessError('Dieses Ergebnis ist bereits bestätigt.');
+  return { s, t };
 }
 
 /** Live-Daten mit Namensliste (öffentlich: „Vorname N.“) */
@@ -264,7 +312,23 @@ export async function turnierRoutes(app: FastifyInstance) {
   app.post('/turniere/:id/spiele/:sid/ergebnis', pflegen, async (req) => {
     const { id, sid } = z.object({ id: z.coerce.number().int().positive(), sid: z.coerce.number().int().positive() }).parse(req.params);
     const e = ergebnisSchema.parse(req.body);
-    return change(req, (tx) => ergebnisSpeichern(tx, MODI, sid, e, { von: benutzer(req), turnierId: id }), { action: 'TURNIER_ERGEBNIS' });
+    const r = await change(req, (tx) => ergebnisSpeichern(tx, MODI, sid, e, { von: benutzer(req), turnierId: id }), { action: 'TURNIER_ERGEBNIS' });
+    await hinweisBeheben('tco', 'TURNIER_WIDERSPRUCH', sid);
+    return r;
+  });
+
+  /** Turnierleitung: vorläufiges oder bestrittenes Spieler-Ergebnis so bestätigen, wie es ist */
+  app.post('/turniere/:id/spiele/:sid/bestaetigen', pflegen, async (req) => {
+    const { id, sid } = z.object({ id: z.coerce.number().int().positive(), sid: z.coerce.number().int().positive() }).parse(req.params);
+    const r = await change(req, async (tx) => {
+      await turnierSperren(tx, id);
+      const [s] = await tx`update tco.turnier_spiele set bestaetigt_am = now(), bestaetigt_von = ${benutzer(req)}, widerspruch = null, widerspruch_am = null
+                           where id = ${sid} and turnier_id = ${id} and wertung not in ('offen', 'freilos') returning id`;
+      if (!s) throw new BusinessError('Spiel nicht gefunden oder ohne Ergebnis.', 404);
+      return { ok: true };
+    }, { action: 'TURNIER_ERGEBNIS', reason: 'Ergebnis bestätigt' });
+    await hinweisBeheben('tco', 'TURNIER_WIDERSPRUCH', sid);
+    return r;
   });
 
   /** Ergebnis zurücksetzen (Tippfehler) – nur ohne Folgespiele, die schon gewertet sind (prüft der Modus über nachErgebnis) */
@@ -276,7 +340,8 @@ export async function turnierRoutes(app: FastifyInstance) {
       if (t.status === 'beendet') throw new BusinessError('Das Turnier ist beendet – Ergebnisse lassen sich nicht mehr ändern.');
       const [r] = await tx<{ status: string }[]>`select r.status from tco.turnier_spiele s join tco.turnier_runden r on r.id = s.runde_id where s.id = ${sid}`;
       if (r?.status === 'abgeschlossen') throw new BusinessError('Die Runde ist abgeschlossen – zum Zurücksetzen bitte die Runde zuerst wieder öffnen oder das Ergebnis direkt korrigieren.');
-      const [s] = await tx`update tco.turnier_spiele set wertung = 'offen', saetze = null, sieger = null, eingetragen_von = ${benutzer(req)}, eingetragen_am = now()
+      const [s] = await tx`update tco.turnier_spiele set wertung = 'offen', saetze = null, sieger = null, eingetragen_von = ${benutzer(req)}, eingetragen_am = now(),
+                             eingetragen_tn = null, bestaetigt_am = null, bestaetigt_von = null, widerspruch = null, widerspruch_am = null
                            where id = ${sid} and turnier_id = ${id} and wertung <> 'freilos' returning *`;
       if (!s) throw new BusinessError('Spiel nicht gefunden.', 404);
       await MODI[t.modus].nachErgebnis?.(tx, t, s as never);
@@ -350,7 +415,7 @@ export async function turnierRoutes(app: FastifyInstance) {
   app.get('/turnier/zugang/:schluessel', async (req) => {
     bremse.pruefen(req, 600, 'turnierlink');
     const { schluessel } = z.object({ schluessel: z.string().max(80) }).parse(req.params);
-    const ich = await teilnehmerZumZugang(DB, schluessel);
+    const ich = await teilnehmerZumZugang(DB, schluessel, req.user);
     const t = await turnierLesen(DB, ich.turnier_id);
     const alle = await teilnehmerLesen(DB, t.id);
     const name = new Map(alle.map((x) => [x.id, vollname(x)]));
@@ -363,16 +428,69 @@ export async function turnierRoutes(app: FastifyInstance) {
     bremse.pruefen(req, 120, 'turnierlink-post');
     const { schluessel } = z.object({ schluessel: z.string().max(80) }).parse(req.params);
     const d = ergebnisSchema.extend({ spiel_id: z.number().int().positive() }).parse(req.body);
-    const ich = await teilnehmerZumZugang(DB, schluessel);
-    const s = await withChange({ userId: null, username: `turnier:${ich.id}`, action: 'TURNIER_ERGEBNIS', reason: `persönlicher Link ${vollname(ich)}` },
+    const ich = await teilnehmerZumZugang(DB, schluessel, req.user);
+    const s = await withChange({ userId: req.user?.id || null, username: req.user?.username ?? `turnier:${ich.id}`, action: 'TURNIER_ERGEBNIS', reason: `persönlicher Link ${vollname(ich)}` },
       (tx) => ergebnisSpeichern(tx, MODI, d.spiel_id, d, { von: vollname(ich), turnierId: ich.turnier_id, nurTeilnehmer: ich.id }));
+    await hinweisBeheben('tco', 'TURNIER_WIDERSPRUCH', s.id);
+    await gegnerBenachrichtigen(req, await turnierLesen(DB, ich.turnier_id), s, ich);
     return { ok: true, spiel: s };
+  });
+
+  app.post('/turnier/zugang/:schluessel/bestaetigen', async (req) => {
+    bremse.pruefen(req, 120, 'turnierlink-post');
+    const { schluessel } = z.object({ schluessel: z.string().max(80) }).parse(req.params);
+    const { spiel_id } = z.object({ spiel_id: z.number().int().positive() }).parse(req.body);
+    const ich = await teilnehmerZumZugang(DB, schluessel, req.user);
+    await withChange({ userId: req.user?.id || null, username: req.user?.username ?? `turnier:${ich.id}`, action: 'TURNIER_ERGEBNIS', reason: `bestätigt von ${vollname(ich)}` }, async (tx) => {
+      await gegenseitePruefen(tx, spiel_id, ich);
+      await tx`update tco.turnier_spiele set bestaetigt_am = now(), bestaetigt_von = ${vollname(ich)} where id = ${spiel_id}`;
+    });
+    return { ok: true, text: 'Danke – das Ergebnis ist bestätigt.' };
+  });
+
+  app.post('/turnier/zugang/:schluessel/widersprechen', async (req) => {
+    bremse.pruefen(req, 120, 'turnierlink-post');
+    const { schluessel } = z.object({ schluessel: z.string().max(80) }).parse(req.params);
+    const { spiel_id, grund } = z.object({ spiel_id: z.number().int().positive(), grund: z.string().trim().min(3, 'Bitte kurz schreiben, was nicht stimmt.').max(500) }).parse(req.body);
+    const ich = await teilnehmerZumZugang(DB, schluessel, req.user);
+    await withChange({ userId: req.user?.id || null, username: req.user?.username ?? `turnier:${ich.id}`, action: 'TURNIER_ERGEBNIS', reason: `Widerspruch von ${vollname(ich)}` }, async (tx) => {
+      const { s, t } = await gegenseitePruefen(tx, spiel_id, ich);
+      await tx`update tco.turnier_spiele set widerspruch = ${grund}, widerspruch_am = now() where id = ${spiel_id}`;
+      await tcoHinweis(tx, {
+        quelle: 'TURNIER_WIDERSPRUCH', objekt: spiel_id, bereich: 'Sport', recht: P_TURNIER.edit, art: 'Widerspruch gegen Turnierergebnis',
+        icon: 'alert', state: 'Critical', titel: t.name, pfad: '/tco/turniere',
+        text: `${vollname(ich)} widerspricht dem Ergebnis ${ergebnisText(s)} (eingetragen von ${s.eingetragen_von ?? '?'}): ${grund}`,
+      });
+    });
+    return { ok: true, text: 'Dein Widerspruch ist bei der Turnierleitung. Sie meldet sich bei euch.' };
+  });
+
+  /** Meine Turniere (Mein Bereich): alle eigenen Meldungen des angemeldeten Mitglieds; Zugang dann mit Schlüssel m-<id> */
+  app.get('/turnier/meine', { preHandler: requireAuth(P_MEINE_TURNIERE) }, async (req) => {
+    const [mb] = await DB<{ adrnr: string }[]>`select adrnr from tco.mitglied_benutzer where benutzer_id = ${req.user!.id}`;
+    if (!mb) return { zugeordnet: false, meine: [], offen: [] };
+    const meine = await DB<{ id: number; status: string; turnier: string; kennung: string; modus: Modus; turnier_status: string; offen: number; zu_bestaetigen: number }[]>`
+      select x.id, x.status, t.name as turnier, t.kennung, t.modus, t.status as turnier_status,
+             (select count(*)::int from tco.turnier_spiele s where s.turnier_id = t.id and s.wertung = 'offen' and x.id = any(s.a || s.b)
+                and cardinality(s.a) > 0 and cardinality(s.b) > 0) as offen,
+             (select count(*)::int from tco.turnier_spiele s where s.turnier_id = t.id and x.id = any(s.a || s.b) and s.feld <> 'runde'
+                and s.wertung not in ('offen', 'freilos') and s.eingetragen_tn is not null and s.bestaetigt_am is null and s.widerspruch_am is null
+                and s.eingetragen_am >= now() - make_interval(hours => ${BESTAETIGEN_STUNDEN})
+                and not ((s.eingetragen_tn = any(s.a) and x.id = any(s.a)) or (s.eingetragen_tn = any(s.b) and x.id = any(s.b)))) as zu_bestaetigen
+        from tco.turnier_teilnehmer x join tco.turniere t on t.id = x.turnier_id
+       where x.adrnr = ${mb.adrnr} and x.status <> 'abgemeldet' and t.status <> 'entwurf'
+         and (t.status <> 'beendet' or t.updated_at >= now() - interval '1 year')
+       order by (t.status = 'beendet'), t.id desc`;
+    const alle = await DB<Turnier[]>`select * from tco.turniere where status in ('anmeldung', 'laeuft') order by meldeschluss nulls last, id`;
+    const gemeldet = new Set(meine.map((m) => m.kennung));
+    const offen = alle.filter((t) => anmeldungOffen(t) && !gemeldet.has(t.kennung)).map((t) => ({ ...oeffentlich(t) }));
+    return { zugeordnet: true, praefix: MEIN_PRAEFIX, meine: meine.map((m) => ({ ...m, modus_text: MODUS_TEXT[m.modus] })), offen };
   });
 
   app.post('/turnier/zugang/:schluessel/abmelden', async (req) => {
     bremse.pruefen(req, 120, 'turnierlink-post');
     const { schluessel } = z.object({ schluessel: z.string().max(80) }).parse(req.params);
-    const ich = await teilnehmerZumZugang(DB, schluessel);
+    const ich = await teilnehmerZumZugang(DB, schluessel, req.user);
     await withChange({ userId: null, username: `turnier:${ich.id}`, action: 'TURNIER_ABMELDUNG' }, async (tx) => {
       await turnierSperren(tx, ich.turnier_id);
       const [{ n }] = await tx<{ n: number }[]>`select count(*)::int as n from tco.turnier_spiele where turnier_id = ${ich.turnier_id} and (${ich.id} = any(a) or ${ich.id} = any(b))`;

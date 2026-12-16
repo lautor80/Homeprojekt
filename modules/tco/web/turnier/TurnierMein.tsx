@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BusyIndicator, Button, Dialog, Link, MessageStrip, ObjectStatus, Text, Title } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, Dialog, Label, Link, MessageStrip, ObjectStatus, Text, TextArea, Title } from '@ui5/webcomponents-react';
+import type { ReactNode } from 'react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { CenterCard } from '@core/pages/AuthPages';
@@ -8,10 +9,14 @@ import { ergebnisText, lkText, STATUS_TEXT, TO, type ErgebnisEingabeWeb, type Ru
 import { ErgebnisDialog } from './ErgebnisDialog';
 import { MODUS_UI } from './modi';
 import { DIALOG_BREITE } from '@core/geraet';
+import { toast } from '@core/toast';
+import { BESTAETIGEN_STUNDEN } from '../../server/turnier/typen';
 
 /**
  * „Mein Turnier“ /turnier-mein?z=<schlüssel> (persönlicher Link aus der Anmeldung): eigene Daten und Spiele, Ergebnis
  * eintragen, abmelden; darunter die Ergänzung des Modus (z. B. Liga: Terminbemühung, Spaßturnier: Pause wünschen).
+ * Ergebnisse von Spielern sind vorläufig: Die Gegenseite bestätigt oder widerspricht hier, nach 48 Stunden gilt es von selbst.
+ * Eingebettet (Mein Bereich → Meine Turniere) mit dem Schlüssel m-<Teilnehmer-Nr.> des angemeldeten Mitglieds.
  */
 type MeinSpiel = ZugangDaten['spiele'][number];
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -28,8 +33,25 @@ function spielOrt(s: MeinSpiel, runden: Runde[]): string {
   }
 }
 
-export function TurnierMein({ orgName, logo }: OeffentlichProps) {
-  const [schluessel] = useState(() => new URLSearchParams(window.location.search).get('z') ?? '');
+/** Ablauf der Bestätigungsfrist als Text („Do., 17.12., 14:30“) */
+function fristText(eingetragen: string | null): string {
+  if (!eingetragen) return '';
+  const d = new Date(new Date(eingetragen).getTime() + BESTAETIGEN_STUNDEN * 3_600_000);
+  return d.toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+/** öffentliche Seite: Karte mit Vereinslogo; eingebettet (Meine Turniere): nur der Inhalt */
+function Rahmen({ eingebettet, orgName, logo, subtitle, breit, children }: { eingebettet?: boolean; orgName: string; logo?: string; subtitle: string; breit?: boolean; children: ReactNode }) {
+  return eingebettet ? <div className="turnier-mein-eingebettet">{children}</div>
+    : <CenterCard title={orgName} subtitle={subtitle} logo={logo} breit={breit}>{children}</CenterCard>;
+}
+
+type Props = Partial<OeffentlichProps> & { schluessel?: string; eingebettet?: boolean };
+
+export function TurnierMein({ orgName = '', logo, schluessel: vorgabe, eingebettet }: Props) {
+  const [schluessel] = useState(() => vorgabe ?? new URLSearchParams(window.location.search).get('z') ?? '');
+  const [widerspruch, setWiderspruch] = useState<MeinSpiel | null>(null);
+  const [grund, setGrund] = useState('');
   const [d, setD] = useState<ZugangDaten | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ladefehler, setLadefehler] = useState<string | null>(null);
@@ -50,6 +72,23 @@ export function TurnierMein({ orgName, logo }: OeffentlichProps) {
     setErgebnis(null);
     laden();
   }
+  async function bestaetigen(sp: MeinSpiel) {
+    setBusy(true); setError(null);
+    try {
+      const r = await api.post<{ text: string }>(`${Z}/bestaetigen`, { spiel_id: sp.id });
+      toast(r.text);
+      laden();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function widersprechen() {
+    setBusy(true); setError(null);
+    try {
+      const r = await api.post<{ text: string }>(`${Z}/widersprechen`, { spiel_id: widerspruch!.id, grund });
+      toast(r.text);
+      setWiderspruch(null); setGrund('');
+      laden();
+    } catch (e) { setError((e as Error).message); setWiderspruch(null); } finally { setBusy(false); }
+  }
   async function abmeldenBestaetigt() {
     setBusy(true); setError(null);
     try {
@@ -62,22 +101,25 @@ export function TurnierMein({ orgName, logo }: OeffentlichProps) {
   const live = d ? `/turnier-live?t=${encodeURIComponent(d.turnier.kennung)}` : null;
   if (abgemeldet) {
     return (
-      <CenterCard title={orgName} subtitle={d?.turnier.name ?? 'Turnier'} logo={logo}>
-        <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '1rem' }}>{abgemeldet} Dein persönlicher Link gilt damit nicht mehr.</MessageStrip>
+      <Rahmen eingebettet={eingebettet} orgName={orgName} logo={logo} subtitle={d?.turnier.name ?? 'Turnier'}>
+        <MessageStrip design="Positive" hideCloseButton style={{ marginBottom: '1rem' }}>{abgemeldet}{eingebettet ? '' : ' Dein persönlicher Link gilt damit nicht mehr.'}</MessageStrip>
         {live && <Button style={{ width: '100%' }} onClick={() => { window.location.href = live; }}>Zur Live-Seite</Button>}
-      </CenterCard>
+      </Rahmen>
     );
   }
   if (ladefehler) {
-    return <CenterCard title={orgName} subtitle="Mein Turnier" logo={logo}><MessageStrip design="Negative" hideCloseButton>{ladefehler}</MessageStrip></CenterCard>;
+    return <Rahmen eingebettet={eingebettet} orgName={orgName} logo={logo} subtitle="Mein Turnier"><MessageStrip design="Negative" hideCloseButton>{ladefehler}</MessageStrip></Rahmen>;
   }
-  if (!d) return <CenterCard title={orgName} subtitle="Mein Turnier" logo={logo}><BusyIndicator active style={{ display: 'block', padding: '1rem 0' }} /></CenterCard>;
+  if (!d) return <Rahmen eingebettet={eingebettet} orgName={orgName} logo={logo} subtitle="Mein Turnier"><BusyIndicator active style={{ display: 'block', padding: '1rem 0' }} /></Rahmen>;
 
   const t = d.turnier;
   const Mein = MODUS_UI[t.modus].Mein;
   const ichName = `${d.ich.vorname} ${d.ich.nachname}`.trim();
   // ändern darf nur, wer das Ergebnis selbst eingetragen hat (prüft auch der Server) – sonst Korrektur über die Turnierleitung
-  const vonAnderen = (s: MeinSpiel) => s.wertung !== 'offen' && s.eingetragen_von !== ichName;
+  const vonAnderen = (s: MeinSpiel) => s.wertung !== 'offen'
+    && (s.eingetragen_tn != null ? s.eingetragen_tn !== d.ich.id : s.eingetragen_von !== ichName);
+  /** Seite, die eingetragen hat (null = Turnierleitung) */
+  const eintragerSeite = (s: MeinSpiel) => (s.eingetragen_tn == null ? null : s.a.includes(s.eingetragen_tn) ? 'a' : 'b');
   const darfEintragen = (s: MeinSpiel) => t.status !== 'beendet' && s.wertung !== 'freilos' && s.a.length > 0 && s.b.length > 0
     && d.runden.find((r) => r.id === s.runde_id)?.status !== 'abgeschlossen' && !vonAnderen(s);
   // offene Spiele zuerst, danach die gespielten
@@ -85,7 +127,7 @@ export function TurnierMein({ orgName, logo }: OeffentlichProps) {
   const ausgelost = d.spiele.length > 0;
 
   return (
-    <CenterCard title={orgName} subtitle={t.name} logo={logo} breit>
+    <Rahmen eingebettet={eingebettet} orgName={orgName} logo={logo} subtitle={t.name} breit>
       {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '1rem' }}>{error}</MessageStrip>}
       <Title level="H4">Hallo {d.ich.vorname}!</Title>
       <Text style={{ display: 'block', margin: '0.25rem 0 0.75rem' }}>
@@ -123,11 +165,29 @@ export function TurnierMein({ orgName, logo }: OeffentlichProps) {
                   <Text style={{ display: 'block' }}>
                     {s.wertung === 'offen' ? <span className="portal-muted">noch offen</span> : <>{text}{ausgang && <> · <ObjectStatus state={ausgang === 'Sieg' ? 'Positive' : ausgang === 'Niederlage' ? 'Negative' : 'None'}>{ausgang}</ObjectStatus></>}</>}
                   </Text>
-                  {vonAnderen(s) && s.wertung !== 'freilos' && t.status !== 'beendet' && (
+                  {s.bestaetigung === 'widerspruch' ? (
+                    <Text className="portal-small" style={{ display: 'block' }}>
+                      <ObjectStatus state="Critical">Widerspruch</ObjectStatus> – die Turnierleitung entscheidet.
+                    </Text>
+                  ) : s.bestaetigung === 'vorlaeufig' && eintragerSeite(s) === s.meine_seite ? (
+                    <Text className="portal-muted portal-small" style={{ display: 'block' }}>
+                      Vorläufig – wartet auf Bestätigung durch {gegner.join(' / ')}, sonst gilt es ab {fristText(s.eingetragen_am)}.
+                    </Text>
+                  ) : s.bestaetigung === 'vorlaeufig' ? (
+                    <div style={{ marginTop: '0.25rem' }}>
+                      <Text className="portal-small" style={{ display: 'block' }}>
+                        <ObjectStatus state="Critical">Bitte bestätigen</ObjectStatus> Eingetragen von {s.eingetragen_von}. Ohne Rückmeldung gilt es ab {fristText(s.eingetragen_am)}.
+                      </Text>
+                      <div className="portal-row" style={{ marginTop: '0.25rem' }}>
+                        <Button design="Positive" icon="accept" disabled={busy} onClick={() => bestaetigen(s)}>Bestätigen</Button>
+                        <Button design="Transparent" icon="decline" disabled={busy} onClick={() => { setGrund(''); setWiderspruch(s); }}>Widersprechen</Button>
+                      </div>
+                    </div>
+                  ) : vonAnderen(s) && s.wertung !== 'freilos' && t.status !== 'beendet' ? (
                     <Text className="portal-muted portal-small" style={{ display: 'block' }}>
                       Eingetragen von {s.eingetragen_von ?? 'der Turnierleitung'} – stimmt etwas nicht, bitte an die Turnierleitung wenden.
                     </Text>
-                  )}
+                  ) : null}
                 </div>
                 {darfEintragen(s) && (
                   <Button design={s.wertung === 'offen' ? 'Emphasized' : 'Default'} icon="edit" onClick={() => setErgebnis(s)}>
@@ -150,7 +210,7 @@ export function TurnierMein({ orgName, logo }: OeffentlichProps) {
         <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>Abmelden nach der Auslosung bitte direkt bei der Turnierleitung.</Text>
       )}
       <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
-        Bitte gib diesen Link nicht weiter – mit ihm lassen sich deine Ergebnisse eintragen. <Link href={live ?? '#'}>Alle Spiele und Tabellen</Link>
+        {eingebettet ? '' : 'Bitte gib diesen Link nicht weiter – mit ihm lassen sich deine Ergebnisse eintragen. '}<Link href={live ?? '#'}>Alle Spiele und Tabellen</Link>
       </Text>
 
       {ergebnis && (
@@ -165,6 +225,19 @@ export function TurnierMein({ orgName, logo }: OeffentlichProps) {
               </>} />}>
         <Text>Möchtest du dich wirklich von „{t.name}“ abmelden? Dein Platz geht an die erste Person auf der Warteliste; der persönliche Link gilt danach nicht mehr.</Text>
       </Dialog>
-    </CenterCard>
+      <Dialog open={!!widerspruch} headerText="Ergebnis widersprechen" style={{ width: DIALOG_BREITE.S }} onClose={() => setWiderspruch(null)}
+              footer={<FussLeiste endContent={<>
+                <Button design="Emphasized" loading={busy} disabled={grund.trim().length < 3} onClick={widersprechen}>Widersprechen</Button>
+                <Button onClick={() => setWiderspruch(null)}>Abbrechen</Button>
+              </>} />}>
+        {widerspruch && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <Text>Eingetragen von {widerspruch.eingetragen_von}: <b>{ergebnisText(widerspruch, widerspruch.meine_seite)}</b>. Die Turnierleitung bekommt deinen Widerspruch und entscheidet; bis dahin zählt das Ergebnis vorläufig.</Text>
+            <Label required showColon>Was stimmt nicht?</Label>
+            <TextArea value={grund} rows={3} maxlength={500} placeholder="z. B. Es stand 6:4 3:6 10:8 für mich." onInput={(e) => setGrund(e.target.value)} />
+          </div>
+        )}
+      </Dialog>
+    </Rahmen>
   );
 }

@@ -3,11 +3,12 @@
  * Stärke-Rangliste (LK oder manueller Rang); persönlicher Link.
  */
 import crypto from 'node:crypto';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sha256 } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
+import { hasPermission } from '../../../../server/src/permissions.js';
 import type { Db } from '../verein.js';
-import type { Modus, Runde, Satz, Seite, Spiel, Teilnehmer, Turnier, Wertung } from './typen.js';
+import { BESTAETIGEN_STUNDEN, type Modus, type Runde, type Satz, type Seite, type Spiel, type Teilnehmer, type Turnier, type Wertung } from './typen.js';
 import { einzelAuswerten, ErgebnisFehler, spassAuswerten } from './wertung.js';
 
 export const P_TURNIER = { display: 'tco.turnier:display', edit: 'tco.turnier:edit' };
@@ -71,9 +72,26 @@ export async function rundenLesen(db: Db, turnierId: number): Promise<Runde[]> {
   return db<Runde[]>`select id, turnier_id, nr, monat, beginn, minuten, status from tco.turnier_runden where turnier_id = ${turnierId} order by nr`;
 }
 
+/**
+ * Bestätigung eines Spieler-Ergebnisses, berechnet beim Lesen (kein Hintergrundlauf): vorläufig, solange die Gegenseite
+ * weder bestätigt noch widersprochen hat und keine 48 Stunden vergangen sind; nach einem Widerspruch „widerspruch“, bis die
+ * Turnierleitung entscheidet. Einträge der Turnierleitung und das Spaßturnier (QR-Code am Platz) gelten sofort.
+ */
+export const BESTAETIGUNG_SQL = `case when wertung in ('offen', 'freilos') or feld = 'runde' or eingetragen_tn is null or bestaetigt_am is not null then null
+  when widerspruch_am is not null then 'widerspruch'
+  when eingetragen_am < now() - interval '${BESTAETIGEN_STUNDEN} hours' then null
+  else 'vorlaeufig' end as bestaetigung`;
+export const SPIEL_SPALTEN = `id, turnier_id, runde_id, feld, runde, pos, gruppe, platz, a, b, saetze, wertung, sieger, bemueht, eingetragen_von, eingetragen_am,
+  eingetragen_tn, widerspruch, ${BESTAETIGUNG_SQL}`;
+
 export async function spieleLesen(db: Db, turnierId: number): Promise<Spiel[]> {
-  return db<Spiel[]>`select id, turnier_id, runde_id, feld, runde, pos, gruppe, platz, a, b, saetze, wertung, sieger, bemueht, eingetragen_von, eingetragen_am
-                     from tco.turnier_spiele where turnier_id = ${turnierId} order by feld, runde, gruppe nulls first, pos, id`;
+  return db.unsafe(`select ${SPIEL_SPALTEN} from tco.turnier_spiele where turnier_id = $1 order by feld, runde, gruppe nulls first, pos, id`,
+    [turnierId]) as unknown as Promise<Spiel[]>;
+}
+
+export async function spielLesen(db: Db, spielId: number): Promise<Spiel | null> {
+  const [s] = await db.unsafe(`select ${SPIEL_SPALTEN} from tco.turnier_spiele where id = $1`, [spielId]) as unknown as Spiel[];
+  return s ?? null;
 }
 
 export interface ErgebnisEingabe {
@@ -87,7 +105,7 @@ export interface ErgebnisEingabe {
  * danach nachErgebnis des Modus auf. nurTeilnehmer: dieser Teilnehmer muss mitspielen.
  */
 export async function ergebnisSpeichern(tx: Db, modi: Record<Modus, ModusDef>, spielId: number, e: ErgebnisEingabe,
-  o: { von: string; turnierId?: number; nurTeilnehmer?: number }): Promise<Spiel> {
+  o: { von: string; turnierId?: number; nurTeilnehmer?: number }): Promise<Spiel & { vorher: Wertung }> {
   const [vorab] = await tx<{ turnier_id: number }[]>`select turnier_id from tco.turnier_spiele where id = ${spielId}`;
   if (!vorab || (o.turnierId && vorab.turnier_id !== o.turnierId)) throw new BusinessError('Spiel nicht gefunden.', 404);
   // erst das Turnier sperren, dann das Spiel: gleichzeitige Eingaben (z. B. beide Halbfinals) laufen nacheinander,
@@ -124,10 +142,11 @@ export async function ergebnisSpeichern(tx: Db, modi: Record<Modus, ModusDef>, s
   }
   const saetze = e.wertung === 'wo' || e.wertung === 'keine' ? null : (e.saetze ?? null);
   const [neu] = await tx<Spiel[]>`update tco.turnier_spiele set wertung = ${e.wertung}, saetze = ${saetze ? tx.json(saetze) : null}, sieger = ${aus.sieger},
-                                    eingetragen_von = ${o.von}, eingetragen_am = now()
+                                    eingetragen_von = ${o.von}, eingetragen_am = now(), eingetragen_tn = ${o.nurTeilnehmer ?? null},
+                                    bestaetigt_am = null, bestaetigt_von = null, widerspruch = null, widerspruch_am = null
                                   where id = ${spielId} returning *`;
   await modi[t.modus].nachErgebnis?.(tx, t, neu);
-  return neu;
+  return { ...neu, vorher: s.wertung };
 }
 
 /** Turnier für die Dauer der Transaktion sperren (Reihenfolge: immer zuerst das Turnier, dann Spiele) */
@@ -142,7 +161,22 @@ export async function zugangErzeugen(tx: Db, teilnehmerId: number): Promise<stri
   return schluessel;
 }
 
-export async function teilnehmerZumZugang(db: Db, schluessel: string): Promise<Teilnehmer> {
+/** „Meine Turniere“: statt des Link-Schlüssels steht m-<Teilnehmer-Nr.> – gilt nur für das angemeldete Mitglied selbst */
+export const MEIN_PRAEFIX = 'm-';
+export const P_MEINE_TURNIERE = 'tco.turniermeine:edit';
+
+export async function teilnehmerZumZugang(db: Db, schluessel: string, user?: FastifyRequest['user']): Promise<Teilnehmer> {
+  const m = /^m-(\d{1,9})$/.exec(schluessel);
+  if (m) {
+    if (!user?.id) throw new BusinessError('Bitte im Portal anmelden.', 401);
+    if (!hasPermission(user.permissions, P_MEINE_TURNIERE)) throw new BusinessError('Keine Berechtigung.', 403);
+    const [t] = await db.unsafe(`select ${TN_SPALTEN} from tco.turnier_teilnehmer x
+                                  where id = $1 and adrnr is not null and adrnr = (select adrnr from tco.mitglied_benutzer where benutzer_id = $2)
+                                    and exists (select 1 from tco.turniere t where t.id = x.turnier_id and t.status <> 'entwurf')`,
+      [Number(m[1]), user.id]) as unknown as Teilnehmer[];
+    if (!t || t.status === 'abgemeldet') throw new BusinessError('Dieses Turnier gehört nicht zu deinen Meldungen.', 404);
+    return t;
+  }
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(schluessel)) throw new BusinessError('Der Link ist ungültig.', 404);
   const [t] = await db.unsafe(`select ${TN_SPALTEN} from tco.turnier_teilnehmer x where zugang_hash = $1
                                 and exists (select 1 from tco.turniere t where t.id = x.turnier_id and t.status <> 'entwurf')`, [sha256(schluessel)]) as unknown as Teilnehmer[];

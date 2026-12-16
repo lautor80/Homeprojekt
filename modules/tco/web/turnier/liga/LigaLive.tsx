@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Option, Select, Text } from '@ui5/webcomponents-react';
 import { ergebnisText, type LiveProps } from '../api';
+import { BESTAETIGUNG_TEXT } from '../../../server/turnier/typen';
 import type { GesamtZeile, LigaGruppe, LigaLiveDaten, LigaRunde, TabellenZeile } from '../../../server/turnier/liga-logik';
 import './liga.css';
 
@@ -70,6 +71,12 @@ export function GruppenKarte({ g, name, mitSpielen, onSpiel, spielExtra, ich, ko
                   <span className={s.sieger === 'b' ? 'liga-sieger' : undefined}>{name(s.b[0])}</span>
                 </span>
                 <span className="liga-spiel__erg">{erg || <span className="liga-label">offen</span>}</span>
+                {s.bestaetigung && (
+                  <span className={`liga-chip${s.bestaetigung === 'widerspruch' ? ' liga-chip--ab' : ''}`}
+                        title={s.bestaetigung === 'widerspruch' ? 'Die Gegenseite hat widersprochen – die Turnierleitung entscheidet' : 'Von einem Spieler eingetragen, noch nicht bestätigt'}>
+                    {BESTAETIGUNG_TEXT[s.bestaetigung]}
+                  </span>
+                )}
                 {s.wertung === 'offen' && s.bemueht && !spielExtra && (
                   <span className="liga-chip" title="hat sich um einen Termin bemüht">
                     bemüht: {s.bemueht === 'beide' ? 'beide' : name(s.bemueht === 'a' ? s.a[0] : s.b[0])}

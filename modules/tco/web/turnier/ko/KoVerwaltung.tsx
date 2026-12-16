@@ -6,7 +6,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { Empty, Section } from '@core/components/Section';
 import { toast } from '@core/toast';
 import type { KoAuslosungInfo, KoLiveDaten, KoLiveSpiel } from '../../../server/turnier/ko-logik';
-import { ErgebnisDialog } from '../ErgebnisDialog';
+import { BestaetigungHinweis, ErgebnisDialog } from '../ErgebnisDialog';
 import {
   ergebnisText, lkText, STANDARD_EINSTELLUNGEN, T, vollname,
   type ErgebnisEingabeWeb, type KoEinstellungen, type LiveDaten, type Spiel, type VerwaltungProps,
@@ -96,6 +96,10 @@ export function KoVerwaltung({ detail, darfPflegen, reload }: VerwaltungProps) {
     setGewaehlt(null);
     await api.del(`${T}/${t.id}/spiele/${s.id}/ergebnis`);
   }, 'Ergebnis zurückgesetzt.');
+  const bestaetigen = (s: Spiel) => ausfuehren(async () => {
+    setGewaehlt(null);
+    await api.post(`${T}/${t.id}/spiele/${s.id}/bestaetigen`);
+  }, 'Ergebnis bestätigt.');
 
   const sel = <K extends keyof KoEinstellungen>(k: K, werte: [KoEinstellungen[K], string][], label: string, breite: string) => (
     <div>
@@ -187,6 +191,7 @@ export function KoVerwaltung({ detail, darfPflegen, reload }: VerwaltungProps) {
           <Text style={{ display: 'block', minWidth: 'min(380px, 80vw)' }}>
             {tnName(gewaehlt.a[0])} – {tnName(gewaehlt.b[0])}: <b>{ergebnisText(gewaehlt)}</b>
           </Text>
+          <div style={{ marginTop: '0.5rem' }}><BestaetigungHinweis spiel={gewaehlt} onBestaetigen={() => bestaetigen(gewaehlt)} /></div>
           <Text className="portal-muted" style={{ display: 'block', marginTop: '0.5rem' }}>
             Ein geänderter Sieger wird ins Folgespiel übernommen. Ist das Folgespiel schon gespielt, muss dort zuerst das Ergebnis zurückgesetzt werden.
           </Text>
