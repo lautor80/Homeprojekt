@@ -75,9 +75,11 @@ export function TurnierMein({ orgName, logo }: OeffentlichProps) {
 
   const t = d.turnier;
   const Mein = MODUS_UI[t.modus].Mein;
+  const ichName = `${d.ich.vorname} ${d.ich.nachname}`.trim();
+  // ändern darf nur, wer das Ergebnis selbst eingetragen hat (prüft auch der Server) – sonst Korrektur über die Turnierleitung
+  const vonAnderen = (s: MeinSpiel) => s.wertung !== 'offen' && s.eingetragen_von !== ichName;
   const darfEintragen = (s: MeinSpiel) => t.status !== 'beendet' && s.wertung !== 'freilos' && s.a.length > 0 && s.b.length > 0
-    && d.runden.find((r) => r.id === s.runde_id)?.status !== 'abgeschlossen';
-  const ichName = `${d.ich.vorname} ${d.ich.nachname}`;
+    && d.runden.find((r) => r.id === s.runde_id)?.status !== 'abgeschlossen' && !vonAnderen(s);
   // offene Spiele zuerst, danach die gespielten
   const spiele = [...d.spiele].sort((x, y) => Number(x.wertung !== 'offen') - Number(y.wertung !== 'offen'));
   const ausgelost = d.spiele.length > 0;
@@ -121,6 +123,11 @@ export function TurnierMein({ orgName, logo }: OeffentlichProps) {
                   <Text style={{ display: 'block' }}>
                     {s.wertung === 'offen' ? <span className="portal-muted">noch offen</span> : <>{text}{ausgang && <> · <ObjectStatus state={ausgang === 'Sieg' ? 'Positive' : ausgang === 'Niederlage' ? 'Negative' : 'None'}>{ausgang}</ObjectStatus></>}</>}
                   </Text>
+                  {vonAnderen(s) && s.wertung !== 'freilos' && t.status !== 'beendet' && (
+                    <Text className="portal-muted portal-small" style={{ display: 'block' }}>
+                      Eingetragen von {s.eingetragen_von ?? 'der Turnierleitung'} – stimmt etwas nicht, bitte an die Turnierleitung wenden.
+                    </Text>
+                  )}
                 </div>
                 {darfEintragen(s) && (
                   <Button design={s.wertung === 'offen' ? 'Emphasized' : 'Default'} icon="edit" onClick={() => setErgebnis(s)}>
