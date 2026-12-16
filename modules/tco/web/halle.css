@@ -212,6 +212,7 @@
 .portal-wk__st { display: inline-block; border-radius: 0.375rem; padding: 0 0.5rem; font-size: var(--sapFontSmallSize); font-weight: bold; }
 .portal-wk__haken { margin-right: 0.375rem; color: var(--sapPositiveTextColor); font-weight: bold; }
 .portal-wk__richt { color: var(--sapContent_LabelColor); font-style: italic; }
+.portal-wk__offen { color: var(--sapCriticalTextColor); }
 .portal-wk__st--ok { background: var(--sapSuccessBackground); color: var(--sapPositiveTextColor); }
 .portal-wk__st--be { background: var(--sapInformationBackground); color: var(--sapInformativeTextColor); }
 .portal-wk__st--of { background: var(--sapWarningBackground); color: var(--sapCriticalTextColor); }

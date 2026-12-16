@@ -17,7 +17,7 @@ type Ausr = 'L' | 'R' | 'C';
 interface Sp { x: number; text: string; align: Ausr }
 
 /** Spalten Teil 1 (je Spieler) */
-const S1 = { name: 21, nameB: 31, mitgl: 57.5, mann: 64, mannB: 28, spt: 96, e: 102, d: 108, abg: 114.5, off: 124.5, aus: 134, betrag: 152, bez: 166, rg: 169, rgB: 21 };
+const S1 = { name: 21, nameB: 31, mitgl: 57.5, mann: 64, mannB: 26, spt: 93, e: 98, d: 103, abg: 108.5, off: 117, aus: 125, betrag: 142, bez: 155, offen: 168, rg: 171, rgB: 19 };
 /** Spalten Teil 2 (je Spieltag) */
 const S2 = { name: 21, nameB: 40, mitgl: 64.5, eins: 69, betrag: 96, rg: 99, an: 116, anB: 31, st: 149, stB: 26, bez: 190 };
 const ZH = 3.5; // Zeilenabstand innerhalb einer mehrzeiligen Tabellenzeile
@@ -61,7 +61,7 @@ class Winterdruck extends Abschlussdruck {
       { x: S1.name, text: 'SPIELER', align: 'L' }, { x: S1.mitgl, text: 'MITGL.', align: 'C' }, { x: S1.mann, text: 'MANNSCHAFT', align: 'L' },
       { x: S1.spt, text: 'SPT.', align: 'C' }, { x: S1.e, text: 'E', align: 'C' }, { x: S1.d, text: 'D', align: 'C' },
       { x: S1.abg, text: 'ABGER.', align: 'C' }, { x: S1.off, text: 'OFFEN', align: 'C' }, { x: S1.aus, text: 'AUSG.', align: 'C' },
-      { x: S1.betrag, text: 'BETRAG', align: 'R' }, { x: S1.bez, text: 'BEZAHLT', align: 'R' }, { x: S1.rg, text: 'RECHNUNGEN', align: 'L' },
+      { x: S1.betrag, text: 'BETRAG', align: 'R' }, { x: S1.bez, text: 'BEZAHLT', align: 'R' }, { x: S1.offen, text: 'OFFEN €', align: 'R' }, { x: S1.rg, text: 'RECHNUNGEN', align: 'L' },
     ]);
     for (const p of s.spieler) {
       const rg = p.rg.join(', ') + (p.zahler.length ? ` (an ${p.zahler.join(', ')})` : '');
@@ -79,6 +79,7 @@ class Winterdruck extends Abschlussdruck {
         // Preis ohne Rechnung: grau in Klammern unter dem Betrag
         ...(p.richt ? [{ x: S1.betrag, zeilen: ['', `(${eur(p.richt)})`], align: 'R' as Ausr, color: C.grau }] : []),
         { x: S1.bez, zeilen: [eur(p.bezahlt)], align: 'R', color: p.allesBezahlt ? GRUEN : C.ink, bold: p.allesBezahlt },
+        { x: S1.offen, zeilen: [p.offenBetrag ? eur(p.offenBetrag) : '–'], align: 'R', color: p.offenBetrag ? C.orangeDk : C.grau, bold: p.offenBetrag > 0 },
         { x: S1.rg, zeilen: this.wrap(rg, S1.rgB, 7), color: C.grau },
       ]);
     }
@@ -89,10 +90,11 @@ class Winterdruck extends Abschlussdruck {
     fett(S1.name, `Gesamt · ${g.spieler} Spieler`, 'L');
     fett(S1.spt, String(g.spieltage), 'C'); fett(S1.e, String(g.einzel), 'C'); fett(S1.d, String(g.doppel), 'C');
     fett(S1.abg, String(g.abgerechnet), 'C'); fett(S1.off, String(g.offen), 'C'); fett(S1.aus, `${g.ausgelassen}${g.unklar ? ` + ${g.unklar} ?` : ''}`, 'C');
-    fett(S1.betrag, eur(g.betrag), 'R'); fett(S1.bez, eur(g.bezahlt), 'R');
+    fett(S1.betrag, eur(g.betrag), 'R'); fett(S1.bez, eur(g.bezahlt), 'R'); fett(S1.offen, eur(g.offenBetrag), 'R');
     this.y += 0.6;
     this.karteBeenden('SPT. = Spieltage, E = Einzel, D = Doppel; abger. / offen / ausg. (ausgelassen) zählen Spieltage je Stand. '
-      + 'Betrag = abgerechnete Einsätze, bezahlt = davon auf bezahlten Rechnungen; grün = alle Rechnungen des Spielers bezahlt.'
+      + 'Betrag = abgerechnete Einsätze, bezahlt = davon auf bezahlten Rechnungen; grün = alle Rechnungen des Spielers bezahlt; '
+      + 'offen € = unbezahlte Rechnungen plus Preis der noch nicht abgerechneten Einsätze.'
       + (g.richt ? ' Betrag in Klammern = ohne Rechnung: Preis des Spieltags laut Hallenpreis, nach Einsätzen verteilt' + ` (zusammen ${eur(g.richt)}).` : ''));
   }
 
