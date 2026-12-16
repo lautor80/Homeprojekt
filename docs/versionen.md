@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 68 | 3 | 3 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 69 | 3 | 3 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 16.12.2026 · KW 51 · 68 Änderungen
+14.12.2026 – 16.12.2026 · KW 51 · 69 Änderungen
 
-Schwerpunkte: TC Oberthal 55 · Euroflex 1 · Portalbasis 12
+Schwerpunkte: TC Oberthal 56 · Euroflex 1 · Portalbasis 12
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796))
 
@@ -80,6 +80,7 @@ Schwerpunkte: TC Oberthal 55 · Euroflex 1 · Portalbasis 12
 - 16.12.2026 [#790](https://github.com/lautor80/Homeprojekt/pull/790) Hallendialog ohne Querscrollen, Arbeitsstunden und Hinweise in Du-Form
 - 16.12.2026 [#792](https://github.com/lautor80/Homeprojekt/pull/792) Vereinsübersicht Halle: Jahresvergleich gestapelt mit Jugendtraining
 - 16.12.2026 [#794](https://github.com/lautor80/Homeprojekt/pull/794) feat(handbuch): Prüfaufgabe für fällige Kapitel des Vereinshandbuchs (Issue 715, Stufe H4)
+- 16.12.2026 [#795](https://github.com/lautor80/Homeprojekt/pull/795) Hallenabrechnung: Statusgruppen der Personenliste einklappbar mit Führungslinie
 - 16.12.2026 [#796](https://github.com/lautor80/Homeprojekt/pull/796) Turniere: Gegner bestätigt Spieler-Ergebnisse, Meine Turniere im Mein Bereich
 
 **Fehlerbehebung**
