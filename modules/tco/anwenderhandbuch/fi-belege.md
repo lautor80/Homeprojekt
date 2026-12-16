@@ -235,6 +235,8 @@ Kassenwart: Kontoauszug importieren
 
 Für den seltenen Fall, dass Buchungen auf dem falschen Geldkonto gelandet sind (z. B. Konto 1210 statt 1200). Nur mit eigenem Recht.
 
+![Dialog „Geldkonto gebuchter Belege austauschen“ mit Warnhinweis, Suchfeldern, Belegliste und Bestätigung (Testdaten)](bilder/fi-geldkonto-tauschen.png)
+
 1. Klicke auf **Geldkonto tauschen**.
 2. Gib das **Bisherige Konto** ein, optional ein **Gegenkonto** und den Zeitraum **Datum von … bis**, und klicke **Belege suchen**.
 3. Markiere die Belege (oder **alle markieren**) und gib das **Neue Geldkonto** ein.

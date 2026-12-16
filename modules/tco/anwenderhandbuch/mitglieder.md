@@ -126,6 +126,8 @@ Der übliche Weg ist der Mitgliedsantrag, siehe [Mitgliedsanträge und Zugänge]
 
 Kündigungen, Beitragswechsel und Jugendtraining, die Mitglieder unter [Meine Daten](kapitel:tco-meine-daten) einreichen, erscheinen im Arbeitsvorrat. Öffne den Eintrag, prüfe ihn und wähle **Freigeben** oder **Ablehnen** mit Begründung. Das Mitglied bekommt automatisch eine E-Mail mit der Bestätigung.
 
+![Arbeitsvorrat auf der Startseite: eine eingereichte Kündigung wartet auf die Freigabe (erfundener Name, Testdaten)](bilder/mitglieder-antrag-freigeben.png)
+
 ```ablauf
 Mitglied: Kündigung einreichen
 Vorstand: Freigeben

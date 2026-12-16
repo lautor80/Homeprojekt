@@ -50,6 +50,8 @@ Unter der Eingabe stehen alle deine Meldungen:
 
 ## Was passiert danach?
 
+![Meine Meldungen mit Nummer, Ort, Art, Auswirkung und Stand „Zugewiesen“ (Testdaten)](bilder/schaden-meine-meldungen.png)
+
 ```ablauf
 Mitglied: Schaden melden
 Zuständiger: Sichten und zuweisen
@@ -62,6 +64,8 @@ Die zuständige Person bekommt sofort eine E-Mail, bei einem Sicherheitsrisiko a
 ## Funktionen im Einzelnen
 
 Die App braucht das Recht **Schaden melden** (Administration → Rollen); per QR-Code an der Anlage ist der Ort vorbelegt.
+
+![Ausgefüllte Meldung; der blaue Hinweis zeigt, was an diesem Ort schon gemeldet ist (Testdaten)](bilder/schaden-melden-ausgefuellt.png)
 
 ### Foto aufnehmen / wählen und Foto entfernen
 - **So geht es:** **Foto aufnehmen / wählen** (höchstens 3); das X am Bild nimmt es heraus.

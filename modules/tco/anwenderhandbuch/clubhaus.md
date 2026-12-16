@@ -40,6 +40,8 @@ Die gemerkten Zuordnungen (**Wörter im Belegtext** → **abrechnen als**, **Fla
 
 ## Verzehrbuch: die Seite auf einen Blick
 
+![Verzehrbuch, Reiter Positionen: Kennzahlen des Monats, alle Positionen, Top-Produkte und Umsatz je Tag (Testdaten)](bilder/verzehrbuch-positionen.png)
+
 | Reiter | Wofür |
 | --- | --- |
 | **Positionen** | alles, was angeschrieben wurde; dazu **Top-Produkte** und **Umsatz je Tag** |
@@ -133,6 +135,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ## Funktionen im Einzelnen: Verzehrbuch
 
 Ansehen braucht *Verzehrbuch anzeigen*, alles Ändern *Verzehr verwalten …*.
+
+![Reiter Belege mit PDF, E-Mail, Kassiert bzw. Bezahlt und Stornieren je Beleg (Testdaten)](bilder/verzehrbuch-belege.png)
 
 ### Position stornieren
 - **So geht es:** Reiter **Positionen** → Symbol **Stornieren** → Grund → bestätigen. In der Verbrauchsliste eines Belegs: **Verbrauch stornieren**.

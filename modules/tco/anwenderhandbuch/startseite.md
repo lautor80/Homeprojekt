@@ -96,6 +96,8 @@ Ab jetzt fragt das Portal nach dem Kennwort nach dem Code. Statt des Codes geht 
 
 Das Portal braucht keine App aus dem App Store. Du legst es als Symbol auf den Startbildschirm:
 
+![Die Startseite auf dem Handy, wie sie nach „Zum Home-Bildschirm“ als App erscheint (Testdaten)](bilder/startseite-handy.png)
+
 - **iPhone:** Portal in Safari öffnen, **Teilen** antippen, **Zum Home-Bildschirm**.
 - **Android:** Portal in Chrome öffnen, Menü mit den drei Punkten, **Zum Startbildschirm hinzufügen** oder **App installieren**.
 

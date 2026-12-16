@@ -27,6 +27,8 @@ Du findest die App im Menü unter **Sport → Spielberichte**.
 
 ## Einen Spielbericht erfassen
 
+![Ein Spielbericht in Arbeit: Begegnung, Foto und nuLiga, Einzel mit Spielerinnen aus der Meldeliste (erfundene Vereine und Namen, Testdaten)](bilder/spielbericht-erfassen.png)
+
 1. Öffne den Spieltag deiner Mannschaft.
 2. **Begegnung**: Wettbewerb, Saison, Spielort sind vorgegeben; wähle die **Mannschaftsstärke** und ggf. den **Oberschiedsrichter**.
 3. **Foto und nuLiga**: Den Papierbericht kannst du als Foto oder PDF hochladen und übernehmen lassen. Steht der Bericht schon in nuLiga (z. B. vom SG-Partner eingetragen), holt **Aus nuLiga laden** ihn schreibgeschützt.

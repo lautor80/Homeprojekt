@@ -16,11 +16,15 @@ Du findest die App im Menü unter **Sport → Turniere**.
 
 Alle Turniere mit **Turnier**, **Modus**, **Status** (Entwurf, Anmeldung offen, läuft, beendet), **Gemeldet**, **Warteliste** und **Meldeschluss**. **Neues Turnier** legt eines an, ein Klick öffnet es.
 
+![Dialog „Neues Turnier“ mit Name, Kennung, Modus, Meldeschluss, Höchstzahl und Beschreibung (Testdaten)](bilder/turniere-neu.png)
+
 **Neues Turnier**: Name, Kennung für die Links, **Modus**, Meldeschluss, Höchstzahl der Teilnehmenden und Beschreibung.
 
 ## Ein Turnier im Detail
 
 Kopf: Modus, gemeldet/Höchstzahl, Warteliste. Knöpfe:
+
+![Ein KO-Turnier im Detail: Knöpfe im Kopf, öffentliche Links und Reiter Teilnehmende (erfundene Namen, Testdaten)](bilder/turniere-detail.png)
 
 | Knopf | Wirkung |
 | --- | --- |
@@ -88,6 +92,8 @@ Spieler: Ergebnisse eintragen
 ## Funktionen im Einzelnen
 
 Zwei Rechte steuern die App (Administration → Rollen): **Turniere ansehen** und **Turniere anlegen und leiten** (Teilnehmende, Setzung, Auslosung, Gruppen, Runden, Ergebnisse, persönliche Links). Üblich: Sportwart und Turnierleitung. Spielerinnen und Spieler brauchen kein Recht, sie arbeiten über ihren persönlichen Link.
+
+![Reiter Tableau: Hauptfeld mit Setzplätzen und ersten Ergebnissen, darunter die Nebenrunde (erfundene Namen, Testdaten)](bilder/turniere-tableau.png)
 
 ### Neues Turnier, Bearbeiten
 - **So geht es:** **Neues Turnier** bzw. im Turnier **Bearbeiten**, Felder ausfüllen, **Sichern**.

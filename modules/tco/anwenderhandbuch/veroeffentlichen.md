@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Mitglieder → Veröffentlichen**.
 
 ## Die Seite auf einen Blick
 
+![Veröffentlichen: Kennzahlen je Status, links die Beiträge, rechts der gewählte Beitrag mit Inhalt und Vorschau (Testdaten)](bilder/veroeffentlichen-ueberblick.png)
+
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | **Einstellungen**, **Homepage-Bausteine** (Weltkugel), **Aus Termin / Spielbericht**, **Neuer Beitrag** |
@@ -26,6 +28,8 @@ Ist die Homepage noch nicht angebunden, steht oben ein Hinweis mit Link zu **Adm
 ## Einen Beitrag schreiben
 
 Kopf des Beitrags: Titel, Herkunft (aus Termin, aus Spielbericht), Verfasser; Knöpfe **Sichern**, **Überarbeiten** (bei veröffentlichten Beiträgen), **Löschen** (solange nicht auf der Homepage).
+
+![Neuer Beitrag als Entwurf: Titel, Text mit Formatierleiste, Link und Bilder, rechts die Vorschau (Testdaten)](bilder/veroeffentlichen-neu.png)
 
 ### 1. Inhalt
 

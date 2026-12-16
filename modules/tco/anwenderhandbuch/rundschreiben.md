@@ -67,6 +67,8 @@ Vorstand: Nicht erreichte ansehen
 
 Kopf: Betreff, Nummer, wer gesendet hat. Knöpfe:
 
+![Ein gesendetes Rundschreiben: Kennzahlen, Knöpfe und das Versandprotokoll mit einem Fehler und einer Person ohne E-Mail-Adresse (erfundene Namen, Testdaten)](bilder/rundschreiben-gesendet.png)
+
 | Knopf | Wirkung |
 | --- | --- |
 | **Anhalten** / **Versand fortsetzen** | während der Versand läuft |

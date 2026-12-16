@@ -208,6 +208,8 @@ Für alle Rechnungen im Status **In Bearbeitung** auf einmal.
 
 Hallenbucher können ihre Rechnungen per SEPA-Lastschrift zahlen. Ist das eingeschaltet, fragt das Portal sie beim nächsten Aufruf einmal nach der Zahlart.
 
+![Hallen-Lastschrift mit Hinweisen auf fehlende Gläubigerdaten und ausgeschaltete Lastschrift, darunter die Reiter Läufe, Zahlarten und Mandate, Einstellungen (Testdaten)](bilder/hallen-lastschrift.png)
+
 Die App hat drei Reiter:
 
 | Reiter | Inhalt |

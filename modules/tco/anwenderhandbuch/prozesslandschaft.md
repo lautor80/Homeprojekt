@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Vorstand → Prozesslandschaft**.
 
 ## So liest du den Plan
 
+![Ausschnitt des Plans: Umsteigebahnhöfe Mitglieder und Hallenbucher, gelbe Fremdsysteme, eine gestrichelte Übergabe und die Legende (Standardplan)](bilder/prozesslandschaft-plan.png)
+
 - Jede **Linie** ist ein Ablauf, zum Beispiel „Mitglied aufnehmen“ oder „Halle abrechnen“, mit eigener Farbe.
 - Jede **Haltestelle** (Knoten) ist ein Schritt mit dem, der ihn macht, und der App dazu.
 - Die großen **Umsteigebahnhöfe** in der Mitte sind „Mitglieder“ und „Hallenbucher“. Rechts endet vieles bei „FI-Belege“.
@@ -24,6 +26,8 @@ Die Legende unter dem Plan nennt alle Linien und Zeichen.
 
 ## Eine Haltestelle ansehen
 
+![Auswahl nach Klick auf den Bahnhof Hallenbucher: Linie mit Auslöser und Ergebnis, rechts Erklärung und der Knopf zum Öffnen der App (Standardplan)](bilder/prozesslandschaft-auswahl.png)
+
 1. Klicke eine Linie in der Legende, einen Bahnhof oder einen Knoten an.
 2. Rechts erscheint unter **Auswahl**: der Prozess mit **Auslöser** und **Ergebnis**, die **Erklärung** des Knotens und eine **Checkliste**. Die Haken dienen nur zum Durchgehen und werden nicht gespeichert.
 3. Mit **… öffnen** springst du direkt in die App des Schritts.
@@ -31,6 +35,8 @@ Die Legende unter dem Plan nennt alle Linien und Zeichen.
 ## Den Plan bearbeiten
 
 Mit dem Recht zum Bearbeiten klickst du **Plan bearbeiten**. Danach:
+
+![Im Bearbeitungsmodus: links die Linie mit Farbe und Bahnhöfen, rechts der Knoten mit Erklärung, Checkliste, System, Lage und Verbindungen (Standardplan)](bilder/prozesslandschaft-bearbeiten.png)
 
 | Knopf / Feld | Wirkung |
 | --- | --- |
@@ -52,6 +58,8 @@ Zum Schluss **Speichern**. **Verwerfen** bzw. **Bearbeiten beenden** verlässt d
 ## Funktionen im Einzelnen
 
 Zwei Rechte steuern die App (Administration → Rollen): **Prozesslandschaft ansehen** und **Prozesslandschaft bearbeiten**. Alle Änderungen im Bearbeitungsmodus wirken erst mit **Speichern**, außer **Standardplan**.
+
+![Kopf im Bearbeitungsmodus: Neue Linie, Speichern und Bearbeiten beenden, darunter der Hinweis und die Linien (Standardplan)](bilder/prozesslandschaft-knoepfe.png)
 
 ### Auswählen und … öffnen
 - **So geht es:** Linie in der Legende, Bahnhof oder Knoten anklicken; rechts **… öffnen**.

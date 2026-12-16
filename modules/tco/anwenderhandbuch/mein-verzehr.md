@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Mein Bereich → Mein Verzehr**.
 
 ## Die Seite auf einen Blick
 
+![Mein Verzehr: offener Betrag, Verzehr erfassen, Offene Positionen und Meine Abrechnungen (Testdaten)](bilder/mein-verzehr-ueberblick.png)
+
 | Bereich | Inhalt |
 | --- | --- |
 | **Offen auf deinem Konto** | Summe aller noch nicht abgerechneten Positionen |
@@ -24,6 +26,8 @@ Du findest die App im Menü unter **Mein Bereich → Mein Verzehr**.
 | **Meine Abrechnungen** | die Monatsabrechnungen mit Status und PDF |
 
 ## Verzehr anschreiben
+
+![Gewählt sind eine Apfelschorle und ein Stück Kuchen; die Punkte hinter Getränke und Speisen zeigen, wo etwas gewählt ist (Testdaten)](bilder/mein-verzehr-auswahl.png)
 
 1. Wähle oben rechts im Abschnitt **Verzehr erfassen** das Datum. Heute ist vorbelegt; spätere Tage gehen nicht.
 2. Wähle die Rubrik, z. B. Getränke oder Speisen. Ein Punkt hinter der Rubrik zeigt, dass dort schon etwas gewählt ist.
@@ -43,11 +47,15 @@ Mitglied: Abrechnung per E-Mail
 
 Jede Zeile zeigt Menge × Produkt, Datum und Uhrzeit, den Betrag und – wenn nicht du selbst angeschrieben hast – **erfasst von** (z. B. der Thekendienst).
 
+![Offene Positionen mit Datum, Uhrzeit, Betrag und Papierkorb zum Stornieren (Testdaten)](bilder/mein-verzehr-offen.png)
+
 Mit dem Papierkorb (**Stornieren**) nimmst du eine eigene Position zurück. Das geht nur für eine begrenzte Zeit nach dem Anschreiben (in der Regel 12 Stunden); danach verschwindet das Symbol.
 
 ## Meine Abrechnungen
 
 Je Monat eine Zeile mit Monat, Belegnummer, Zahl der Positionen, Betrag und Status:
+
+![Meine Abrechnungen: je Monat Belegnummer, Positionen, Status und PDF (Testdaten)](bilder/mein-verzehr-abrechnungen.png)
 
 | Status | Bedeutung |
 | --- | --- |
@@ -60,6 +68,8 @@ Ein Klick auf die Zeile öffnet die Abrechnung als PDF, auf dem Handy direkt im 
 ## Funktionen im Einzelnen
 
 Die App braucht das Recht **Mein Verzehr** (Administration → Rollen) und einen Zugang, dem ein Mitglied zugeordnet ist. Üblich haben es alle Mitglieder.
+
+![Dialog „Auf mein Konto anschreiben“ mit Datum, Positionen und Anschreiben (Testdaten)](bilder/mein-verzehr-anschreiben.png)
 
 ### + und –, Leeren
 - **So geht es:** Datum wählen, Rubrik wählen, je Produkt **+** oder **–**; **Leeren** setzt die Auswahl zurück.
