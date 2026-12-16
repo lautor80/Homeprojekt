@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 20
 apps: /tco/halle, /tco/hallen-lastschrift
 fuer: Kassenwart, Hallenwart
-stand: 2026-12-15
+stand: 2026-12-16
 ---
 Aus den Platzbuchungen der Halle entstehen Hallenrechnungen. In der **Hallenabrechnung** ordnest du gespielte Buchungen den Rechnungen zu, ergänzt Positionen, druckst und versendest die Rechnungen und behältst offene Beträge im Blick. In der **Hallen-Lastschrift** ziehst du Rechnungen von Hallenbuchern mit SEPA-Mandat ein.
 
@@ -13,6 +13,8 @@ Du findest beide Apps im Menü unter **Tennishalle**.
 ![Hallenabrechnung: links die Personen mit Rechnungen und offenen Buchungen, rechts die gewählte Person (Beispiel mit erfundenen Namen)](bilder/hallenabrechnung.png)
 
 ## Die Seite auf einen Blick
+
+![Kopf der Hallenabrechnung mit Filtern, Gesamt offen und dem Menü „…“ für Kontrolle Winterhallenrunde, Sammelversand und Hallenpreise (Betrag verfremdet)](bilder/halle-kopf.png)
 
 | Bereich | Was du dort findest |
 | --- | --- |
@@ -24,6 +26,8 @@ Du findest beide Apps im Menü unter **Tennishalle**.
 Welche Knöpfe du siehst, hängt von deinen Rechten ab (Bearbeiten, Versenden) und davon, welche Funktionen in den Einstellungen eingeschaltet sind.
 
 ## Personen finden
+
+![Personenliste nach Status gruppiert, sortierbar nach Buchungen, Name oder Betrag (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/halle-personen.png)
 
 - **Status**: nur Personen mit Rechnungen in diesen Status, z. B. **3 – Versendet** für alle offenen Forderungen. Leer = alle.
 - **Druckdatum**: nur Rechnungen, die in diesem Zeitraum gedruckt wurden.
@@ -120,6 +124,8 @@ Sobald zur Rechnung Zahlungen eingegangen sind, erscheint ein eigener Abschnitt 
 
 ## So entsteht eine Hallenrechnung
 
+![Eine neue Rechnung „In Bearbeitung“ mit ihren Aktionen, darunter Positionen und die offenen Buchungen, die nach dem Termin zugeordnet werden (Beispiel mit erfundenen Namen)](bilder/halle-entstehung.png)
+
 1. Neue Buchungen kommen aus dem Buchungssystem. Das Portal gleicht automatisch ab; das Symbol mit den zwei Pfeilen startet den Abgleich von Hand. **EP3 abgeglichen** (grün) heißt: alles da. Fehlen Buchungen, nennt ein Hinweis sie, und du lädst sie mit **Importieren** (Standard: letzte 18 Monate, oder **Ab Datum nachladen**) oder mit **CSV-Datei** aus einem Export nach.
 2. Ordne die gespielten Buchungen zu – je Person über **Zuordnen zu** oder für alle über **Automatisch zuordnen**.
 3. Ergänze weitere Positionen wie Bälle oder Schlüssel. Gutscheine und Zehnerkarten werden automatisch als Minusposition verrechnet.
@@ -163,6 +169,8 @@ Für Rechnungen ohne Hallenbuchung, z. B. die Teilnahme an der Winterhallenrunde
 
 Zeigt alle eingesetzten Spieler der eigenen Mannschaften (auch Spielgemeinschaft und Nichtmitglieder) in der gewählten **Saison**: Spieltage, Einzel, Doppel, abgerechnet, offen, ausgelassen und Richtpreis. Ein grüner Haken heißt: alle Rechnungen bezahlt. Filter: **Mannschaften**, **nur offene**, **nur Nichtmitglieder**. Ein Klick auf einen Spieler zeigt seine Einsätze mit Rechnung und Zahler. **Drucken** erzeugt die Liste als PDF für die Mannschaftsführer, **Excel** als Tabelle. Von hier aus springst du in **Rechnung ohne Buchung**, um offene Spieler abzurechnen.
 
+![Kontrolle Winterhallenrunde: fehlende Spielberichte, Kennzahlen und alle Einsätze je Spieler, grüner Haken = alles bezahlt (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/halle-winterhallenrunde.png)
+
 ## Rechnungen versenden
 
 ### Einzeln per E-Mail
@@ -194,9 +202,13 @@ Für alle Rechnungen im Status **In Bearbeitung** auf einmal.
 
 **Hallenpreise** springt zu den Preisen der Halle je Zeitraum, Wochentag und Uhrzeit. Siehe [Konten, Produkte und Preise](kapitel:tco-konten-produkte).
 
+![Hallenpreise als Wochenplan: Preisgruppe und Zeitraum wählen, Preise der Gruppe links, Belegung des Wochenplans rechts](bilder/hallenpreise-wochenplan.png)
+
 ## Hallen-Lastschrift
 
 Hallenbucher können ihre Rechnungen per SEPA-Lastschrift zahlen. Ist das eingeschaltet, fragt das Portal sie beim nächsten Aufruf einmal nach der Zahlart.
+
+![Hallen-Lastschrift mit Hinweisen auf fehlende Gläubigerdaten und ausgeschaltete Lastschrift, darunter die Reiter Läufe, Zahlarten und Mandate, Einstellungen (Testdaten)](bilder/hallen-lastschrift.png)
 
 Die App hat drei Reiter:
 
@@ -220,6 +232,8 @@ Ein Klick auf einen Lauf zeigt seine Rechnungen mit Stand. Dort lädst du die Da
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der App unter **Administration → Rollen**: *anzeigen*, *bearbeiten* („Buchungen zuordnen, Rechnungen bearbeiten, EP3 importieren“) und *drucken und versenden*.
+
+![Dialog „Neue Position“: Produkt, Beschreibung, Menge und Einzelpreis](bilder/halle-position.png)
 
 ### Buchung einer Rechnung zuordnen
 

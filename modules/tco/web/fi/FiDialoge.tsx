@@ -53,6 +53,11 @@ export function KontoBox({ konten, value, onChange, placeholder = 'Konto suchen 
       disabled={disabled}
       filter="Contains"
       style={style}
+      // Vorgabe beim Betreten markieren: die erste Eingabe ersetzt den alten Wert, statt an ihn angehängt zu werden
+      onFocus={(e) => {
+        const box = e.currentTarget as unknown as HTMLElement;
+        setTimeout(() => box.shadowRoot?.querySelector('input')?.select(), 0);
+      }}
       onSelectionChange={(e) => {
         const t = (e.detail.item as HTMLElement & { text?: string } | null)?.text ?? '';
         onChange(t.startsWith('–') ? '' : t.split(' ')[0]);

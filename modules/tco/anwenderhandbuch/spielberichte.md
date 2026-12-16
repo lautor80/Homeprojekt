@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Sport → Spielberichte**.
 
 Über den Reitern: Saison (oder **Alle Saisons**), **nur meine Mannschaften**, **Aktualisieren** und – für den Sportwart – **Aus nuLiga übernehmen** (alle Auswärtsspiele und noch nicht erfassten Heimspiele der laufenden Runde; das macht sonst der nächtliche Abgleich).
 
+![Reiter Meldelisten: je Saison, Verein und Konkurrenz die Zahl der gemeldeten Spieler, zum Aufklappen](bilder/spielberichte-meldelisten.png)
+
 | Reiter | Inhalt |
 | --- | --- |
 | **Spieltage** | alle Spieltage mit **Datum**, **Liga**, **Heim**, **Gast**, **Ort**, **Meldelisten**, **Spielbericht** (Stand), **Ergebnis**; der Pfeil öffnet den Bericht |
@@ -24,6 +26,8 @@ Du findest die App im Menü unter **Sport → Spielberichte**.
 | **Meldelisten** | je Verein und Konkurrenz die gemeldeten Spieler (aufklappen) |
 
 ## Einen Spielbericht erfassen
+
+![Ein Spielbericht in Arbeit: Begegnung, Foto und nuLiga, Einzel mit Spielerinnen aus der Meldeliste (erfundene Vereine und Namen, Testdaten)](bilder/spielbericht-erfassen.png)
 
 1. Öffne den Spieltag deiner Mannschaft.
 2. **Begegnung**: Wettbewerb, Saison, Spielort sind vorgegeben; wähle die **Mannschaftsstärke** und ggf. den **Oberschiedsrichter**.
@@ -49,6 +53,8 @@ Sportwart: Nach nuLiga übertragen
 
 ## Für den Sportwart
 
+![Reiter Mannschaften: je Mannschaft die Mitgliedergruppe und der Mannschaftsführer aus nuLiga (Beispiel mit erfundenen Namen)](bilder/spielberichte-mannschaften.png)
+
 - **Importieren** (Reiter Spieltage): Spielplan aus nuLiga kopieren, unter **Spielplan einfügen** einfügen, **Prüfen** und **… übernehmen**.
 - **Importieren** (Reiter Meldelisten): **Saison**, **Verein**, **Konkurrenz** angeben, Meldeliste einfügen, **Prüfen**, **Speichern**; **Weitere Meldeliste einfügen**.
 - **Prüfung starten** öffnet den ältesten eingereichten Bericht. Unter **Prüfung (Sportwart)**: **Geprüft & nächster**, **Zurückgeben …** (mit „Was ist zu korrigieren?“), **Als in nuLiga übertragen markieren** bzw. zurücknehmen.
@@ -58,6 +64,8 @@ Sportwart: Nach nuLiga übertragen
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt: *Spielberichte der eigenen Mannschaft erfassen* (Mannschaftsführer, nur Mannschaften, in deren Gruppe man MannschaftsführerIn ist), *Spielberichte aller Mannschaften erfassen*, *Spielberichte prüfen* (Sportwart) und *Mannschaftsspieltage und Meldelisten … importieren*.
+
+![Dialog „Importieren“: Meldeliste aus STB.LIGA.NU einfügen – Saison, Verein, Konkurrenz und die kopierte Tabelle (Beispiel mit erfundenen Namen)](bilder/spielberichte-import.png)
 
 ### Spielbericht erfassen und sichern
 - **So geht es:** Spieltag öffnen → Begegnung, Einzel, Doppel, Spielinfos, Sieger → **Sichern** (**Verwerfen** nimmt ungesicherte Änderungen zurück).

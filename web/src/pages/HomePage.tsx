@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Icon } from '@ui5/webcomponents-react';
 import { useCan, useFunktion, useSession } from '../session';
 import { enabledModules } from '../modules';
-import type { HomeTile, NavEntry } from '../platform';
+import type { HomeTile, NavEntry, StartKachel } from '../platform';
+import { ZusatzTile } from '../components/Tile';
 import { navAufbauen } from '../shell/nav';
 import { StartArbeitsvorrat } from '../arbeitsvorrat';
 import { SaisonBand } from '../shell/Saison';
@@ -45,6 +46,10 @@ export function HomePage() {
   const kachel = (e: NavEntry): HomeTile => ({ ...extra.get(e.path!), text: e.text, icon: e.icon ?? extra.get(e.path!)?.icon ?? 'action', path: e.path! });
 
   const nav = navAufbauen(modules, can, an).filter((e) => e.path !== '/');
+  // Zusatzkacheln (z. B. „Claude-Verbrauch“): stehen hinter der Kachel der App `neben` und lassen sich als Favorit anpinnen
+  const zusatz = modules.flatMap((m) => m.startKacheln ?? []).filter((k) => can(k.permission));
+  const zusatzJePfad = new Map<string, StartKachel>(zusatz.map((k) => [k.path, k]));
+  const zusatzEintraege: NavEntry[] = zusatz.map((k) => ({ text: k.text, icon: k.icon, path: k.path }));
   // nur Bereiche mit Apps; lose Einträge der Stufe 1 (z. B. „Hilfe und Videos“) bekommen keinen eigenen Bereich „Allgemein“ mehr
   // (Wunsch Torsten 09.12.2026) – die Hilfe steht im Band oben und am Fragezeichen der Kopfzeile
   const bereiche = nav.filter((e) => e.children?.length);
@@ -53,7 +58,7 @@ export function HomePage() {
   // Vorname liefert der Server (Mitglied, Hallenkunde, sonst aus dem Anzeigenamen – „Laub, Torsten“ → Torsten)
   const vorname = me.user.vorname || me.user.displayName;
   // Favoriten: angepinnte Apps (Stern an jeder Kachel), aufgefüllt mit den häufig genutzten
-  const { favoriten, angepinnt, umschalten } = useFavoriten(nav);
+  const { favoriten, angepinnt, umschalten } = useFavoriten(zusatz.length ? [...nav, ...zusatzEintraege] : nav);
   // Rücksprung: zurück aus einer App landet man wieder bei der Kachel, von der man kam (startRuecksprung.ts)
   const wurzel = useRef<HTMLDivElement>(null);
   useStartRuecksprung(wurzel);
@@ -66,9 +71,16 @@ export function HomePage() {
   const anordnung = useEinstellung('startseite.anordnung');
   const sichtbar = (behaelter: string, l: NavEntry[]) => anordnen(anordnung[behaelter], l.map((e) => e.path!)).elemente.length > 0;
   const stern = (pfad: string) => ({ an: angepinnt.includes(pfad), onUmschalten: () => umschalten(pfad) });
-  const flaeche = (l: NavEntry[], behaelter: string, gruppe: string, zusatz?: (pfad: string) => string | undefined) => (
+  const breit = (k: StartKachel, bereich: string, zusatzText?: string) => (
+    <ZusatzTile key={k.path} kachel={k} anker={startAnker(bereich, k.path)} onOpen={() => oeffnen({ text: k.text, path: k.path }, bereich)}
+                stern={stern(k.path)} zusatz={zusatzText} />
+  );
+  // Zusatzkacheln (z. B. „Claude-Verbrauch“) stehen fest hinter der Kachel ihrer App; in den Favoriten sind sie normale Elemente
+  const flaeche = (l: NavEntry[], behaelter: string, gruppe: string, zusatzText?: (pfad: string) => string | undefined) => (
     <KachelFlaeche behaelter={behaelter} gruppe={gruppe} apps={l} kachel={kachel} oeffnen={(e) => oeffnen(e, behaelter)}
-                   anker={(pfad) => startAnker(behaelter, pfad)} stern={stern} zusatz={zusatz} />
+                   anker={(pfad) => startAnker(behaelter, pfad)} stern={stern} zusatz={zusatzText}
+                   breit={(pfad) => { const k = zusatzJePfad.get(pfad); return k && breit(k, behaelter, zusatzText?.(pfad)); }}
+                   neben={behaelter === 'Favoriten' ? undefined : (pfad) => zusatz.filter((k) => k.neben === pfad).map((k) => ({ pfad: k.path, node: breit(k, behaelter) }))} />
   );
   const favApps = favoriten.map((f) => f.eintrag);
   const haeufig = new Set(favoriten.filter((f) => !f.angepinnt).map((f) => f.pfad));

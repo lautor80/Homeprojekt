@@ -20,13 +20,13 @@ import { TCO } from '../util';
 import { FormatEditor, FormatText } from '../vorstand/FormatText';
 import { fotoVerkleinern } from '../instandhaltung/foto';
 import {
-  BILDER_MAX, KANAL_STATUS_TEXT, KANAL_TEXT, KANAL_TEXT_MAX, STATUS_TEXT, type Bildrechte, type Kanal, type KanalStatus, type PersonInfo, type Status,
+  BILDER_MAX, IG_HASHTAGS_MAX, IG_TEXT_MAX, igHashtags, igZuschnitt, KANAL_STATUS_TEXT, KANAL_TEXT, KANAL_TEXT_MAX, STATUS_TEXT, type Bildrechte, type Kanal, type KanalStatus, type PersonInfo, type Status,
 } from '../../server/veroeffentlichen/regeln';
 import './veroeffentlichen.css';
 
 /**
- * App „Veröffentlichen“ (Mitglieder → Veröffentlichen, Issue 697): Beiträge einmal schreiben, Bildrechte prüfen, im
- * Vier-Augen-Prinzip freigeben und auf die Homepage (WordPress) übertragen. Links die Beiträge (zur Freigabe zuerst),
+ * App „Veröffentlichen“ (Mitglieder → Veröffentlichen, Issue 697–699): Beiträge einmal schreiben, Bildrechte prüfen, im
+ * Vier-Augen-Prinzip freigeben und auf die Homepage (WordPress), die Facebook-Seite und zu Instagram übertragen. Links die Beiträge (zur Freigabe zuerst),
  * rechts der Beitrag: 1. Inhalt, 2. Bilder und Bildrechte, 3. Kanäle und Zeitpunkt, 4. Freigabe – daneben die Vorschau.
  */
 const V = `${TCO}/veroeffentlichen`;
@@ -42,7 +42,7 @@ interface Beitrag {
   id: number; titel: string; text: string; link: string | null; herkunft: string; status: Status; geplant_am: string | null;
   rueckgabe_text: string | null; rueckgabe_am: string | null; rueckgabe_von: string | null; eingereicht_am: string | null; eingereicht_von: string | null;
   freigegeben_am: string | null; freigegeben_von: string | null; veroeffentlicht_am: string | null; erstellt_von: string | null; geaendert_am: string; geaendert_von: string | null;
-  bilder: Bild[]; kanaele: KanalZeile[]; bildrechte: Bildrechte; fehlt: string[]; html: string; facebook_text: string; darf: Darf; meldung?: string;
+  bilder: Bild[]; kanaele: KanalZeile[]; bildrechte: Bildrechte; fehlt: string[]; html: string; facebook_text: string; instagram_text: string; darf: Darf; meldung?: string;
 }
 interface ListenZeile {
   id: number; titel: string; status: Status; geplant_am: string | null; veroeffentlicht_am: string | null; geaendert_am: string; erstellt_von: string | null; bilder: number;
@@ -235,6 +235,9 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
   const wp = b.kanaele.find((k) => k.kanal === 'WORDPRESS')!;
   const fb = b.kanaele.find((k) => k.kanal === 'FACEBOOK')!;
   const mitFb = fertig.includes('FACEBOOK');
+  const ig = b.kanaele.find((k) => k.kanal === 'INSTAGRAM')!;
+  const mitIg = fertig.includes('INSTAGRAM');
+  const igTags = igHashtags(b.instagram_text);
   const aufHomepage = b.kanaele.some((k) => k.status === 'OK' && k.extern_id);
   const pruefung = (bildId: number) => b.bildrechte.bilder.find((p) => p.bild_id === bildId);
   const geplant = !!b.geplant_am;
@@ -410,6 +413,34 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
                 )}
               </div>
             )}
+            {mitIg && (
+              <div className={`pub-kanalblock${facebook || ig.aktiv ? '' : ' pub-kanalblock--aus'}`}>
+                <FlexBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap">
+                  <CheckBox checked={ig.aktiv} disabled={!edit || (!facebook && !ig.aktiv)} onChange={(e) => setzeKanal('INSTAGRAM', { aktiv: e.target.checked })}
+                            text="Instagram" />
+                  <FlexBox alignItems="Center" style={{ gap: '0.5rem' }}>
+                    <KanalMarke kanal="INSTAGRAM" aus={!facebook} />
+                    <ObjectStatus state={facebook ? 'Positive' : 'None'}>{facebook ? 'über die Facebook-Seite' : 'nicht eingerichtet'}</ObjectStatus>
+                  </FlexBox>
+                </FlexBox>
+                {!facebook && <Text className="portal-muted portal-small">Instagram läuft über den Zugang der Facebook-Seite: einrichten unter Administration → Schnittstellen → Facebook.</Text>}
+                {ig.aktiv && (
+                  <>
+                    <FieldBox label={`Eigener Text für Instagram (leer = Titel und Text des Beitrags) · ${b.instagram_text.length} von ${IG_TEXT_MAX} Zeichen, ${igTags} von ${IG_HASHTAGS_MAX} Hashtags`}>
+                      <TextArea value={ig.text ?? ''} rows={3} growing growingMaxRows={10} maxlength={IG_TEXT_MAX} disabled={!edit} style={{ width: '100%' }}
+                                placeholder="z. B. kurz, mit #Hashtags" accessibleName="Eigener Text für Instagram"
+                                onInput={(e) => setzeKanal('INSTAGRAM', { text: e.target.value || null })} />
+                    </FieldBox>
+                    <Text className="portal-muted portal-small">
+                      Instagram braucht mindestens ein Bild; mehrere werden ein Karussell. Die Bilder werden aus der Mitte auf 4:5 (hoch) bis 1,91:1 (quer)
+                      {' '}zugeschnitten, im Karussell alle wie das erste – die Vorschau rechts zeigt den Ausschnitt. Links sind auf Instagram nicht anklickbar,
+                      {' '}statt des Links steht „Link in der Bio“. <b>Ein Instagram-Beitrag lässt sich nicht ändern:</b> Nach „Überarbeiten“ wird er neu angelegt
+                      {' '}und der alte gelöscht (mit Likes und Kommentaren).
+                    </Text>
+                  </>
+                )}
+              </div>
+            )}
             {(['FACEBOOK', 'INSTAGRAM'] as Kanal[]).filter((k) => !fertig.includes(k)).map((k) => (
               <div key={k} className="pub-kanalblock pub-kanalblock--aus">
                 <FlexBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap">
@@ -479,7 +510,7 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
                     <FlexBox alignItems="Center" style={{ gap: '0.5rem' }}><KanalMarke kanal={k.kanal} /><Text>{KANAL_TEXT[k.kanal]}</Text></FlexBox>
                     <div>
                       <ObjectStatus state={KANAL_STATE[k.status]}>
-                        {k.status === 'OK' ? (k.extern_status === 'publish' ? 'veröffentlicht' : 'als Entwurf in WordPress') : k.status === 'ZURUECKGENOMMEN' && k.kanal === 'FACEBOOK' ? 'bei Facebook gelöscht' : KANAL_STATUS_TEXT[k.status]}
+                        {k.status === 'OK' ? (k.extern_status === 'publish' ? 'veröffentlicht' : 'als Entwurf in WordPress') : k.status === 'ZURUECKGENOMMEN' && k.kanal !== 'WORDPRESS' ? `bei ${KANAL_TEXT[k.kanal]} gelöscht` : KANAL_STATUS_TEXT[k.status]}
                         {k.status === 'OK' && k.veroeffentlicht_am ? ` · ${zeit(k.veroeffentlicht_am)}` : ''}
                       </ObjectStatus>
                       {k.fehler && <Text className="pub-stand__fehler">{k.fehler}</Text>}
@@ -503,8 +534,9 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
 
         <div className="pub-spalten__rechts">
           <Section title="Vorschau">
-            {(wp.aktiv || !fb.aktiv) && <Vorschau b={b} id={id} kategorie={kategorien.find((k) => k.id === (wp.kategorie ?? cfg.wp_kategorie))?.name ?? null} />}
+            {(wp.aktiv || (!fb.aktiv && !ig.aktiv)) && <Vorschau b={b} id={id} kategorie={kategorien.find((k) => k.id === (wp.kategorie ?? cfg.wp_kategorie))?.name ?? null} />}
             {mitFb && fb.aktiv && <VorschauFacebook b={b} id={id} />}
+            {mitIg && ig.aktiv && <VorschauInstagram b={b} id={id} />}
           </Section>
         </div>
       </div>
@@ -521,12 +553,15 @@ function Detail({ id, cfg, wordpress, facebook, immich, fertig, onGeaendert, onW
                        : [
                          wp.aktiv ? `„${b.titel}“ wird jetzt auf die Homepage übertragen – ${wp.extern_status === 'publish' || cfg.wp_status === 'publish' ? 'und ist dort sofort öffentlich sichtbar' : 'als Entwurf in WordPress'}.` : '',
                          mitFb && fb.aktiv ? `${wp.aktiv ? 'Auf der Facebook-Seite' : `„${b.titel}“ wird jetzt auf der Facebook-Seite veröffentlicht und`} ist ${wp.aktiv ? 'er' : 'dort'} sofort öffentlich sichtbar.` : '',
+                         mitIg && ig.aktiv ? 'Auf Instagram ist er sofort öffentlich und lässt sich dort nicht mehr ändern – nur löschen.' : '',
                        ].filter(Boolean).join(' ')}
                      onCancel={() => setFrage(null)} onConfirm={() => { setFrage(null); tun(() => api.post<Beitrag>(`${V}/${id}/freigeben`)); }} />
-      <ConfirmDialog open={frage === 'zuruecknehmen'} danger title={zurKanal === 'FACEBOOK' ? 'Bei Facebook löschen?' : 'Von der Homepage zurücknehmen?'}
-                     confirmText={zurKanal === 'FACEBOOK' ? 'Löschen' : 'Zurücknehmen'}
+      <ConfirmDialog open={frage === 'zuruecknehmen'} danger title={zurKanal === 'WORDPRESS' ? 'Von der Homepage zurücknehmen?' : `Bei ${KANAL_TEXT[zurKanal]} löschen?`}
+                     confirmText={zurKanal === 'WORDPRESS' ? 'Zurücknehmen' : 'Löschen'}
                      text={zurKanal === 'FACEBOOK'
                        ? 'Der Beitrag wird auf der Facebook-Seite endgültig gelöscht, mit seinen Kommentaren und „Gefällt mir“-Angaben. Im Portal bleibt er erhalten und lässt sich neu übertragen.'
+                       : zurKanal === 'INSTAGRAM'
+                       ? 'Der Beitrag wird auf Instagram endgültig gelöscht, mit seinen Kommentaren und Likes. Im Portal bleibt er erhalten und lässt sich neu übertragen.'
                        : 'Der Beitrag wandert in WordPress in den Papierkorb und ist auf der Homepage nicht mehr zu sehen. Im Portal bleibt er erhalten.'}
                      onCancel={() => setFrage(null)} onConfirm={() => { setFrage(null); tun(() => api.post<Beitrag>(`${V}/${id}/zuruecknehmen`, { kanal: zurKanal })); }} />
     </>
@@ -567,6 +602,35 @@ function VorschauFacebook({ b, id }: { b: Beitrag; id: number }) {
           {b.bilder.map((x) => <img key={x.id} src={`${V}/${id}/bilder/${x.id}`} alt="" loading="lazy" />)}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Instagram-Vorschau: das erste Bild im Ausschnitt, wie ihn das Portal zuschneidet (Seitenverhältnis 4:5 bis 1,91:1, im
+ * Karussell alle wie das erste), darunter die weiteren Bilder klein und die Bildunterschrift ohne Formatierung.
+ */
+function VorschauInstagram({ b, id }: { b: Beitrag; id: number }) {
+  const [verhaeltnis, setVerhaeltnis] = useState<number | null>(null);
+  const [erstes, ...weitere] = b.bilder;
+  const ratio = verhaeltnis ?? 1;
+  return (
+    <div className="pub-vorschau pub-vorschau--instagram">
+      <div className="pub-vorschau__kopf">Instagram{b.bilder.length > 1 ? ` · Karussell mit ${b.bilder.length} Bildern` : ''}</div>
+      {erstes
+        ? (
+          <img className="pub-vorschau__ig" style={{ aspectRatio: String(ratio) }} src={`${V}/${id}/bilder/${erstes.id}`} alt=""
+               onLoad={(e) => { const i = e.currentTarget; if (i.naturalWidth && i.naturalHeight) setVerhaeltnis(igZuschnitt(i.naturalWidth, i.naturalHeight).verhaeltnis); }} />
+        )
+        : <MessageStrip design="Critical" hideCloseButton>Instagram braucht mindestens ein Bild.</MessageStrip>}
+      {weitere.length > 0 && (
+        <div className="pub-vorschau__ig-weitere">
+          {weitere.map((x) => <img key={x.id} style={{ aspectRatio: String(ratio) }} src={`${V}/${id}/bilder/${x.id}`} alt="" loading="lazy" />)}
+        </div>
+      )}
+      <div className="pub-vorschau__text">
+        <p className="pub-vorschau__schlicht">{b.instagram_text || '(ohne Text)'}</p>
+      </div>
     </div>
   );
 }

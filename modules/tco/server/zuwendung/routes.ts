@@ -107,7 +107,7 @@ const EINSTELLUNGEN = z.object({
   unterzeichner: z.string().max(100), funktion: z.string().max(100), ort: z.string().max(80),
   unterschrift: z.string().max(450_000).nullish().transform((x) => x || null),
   spendenkonten: z.array(z.string().max(20)).max(50), spendenarten: z.array(z.string().max(20)).max(50),
-  mail_erlaubt: z.boolean(), texte: z.record(z.string().max(2000)), muster_geprueft: z.boolean(),
+  mail_erlaubt: z.boolean(), texte: z.record(z.string(), z.string().max(2000)), muster_geprueft: z.boolean(),
 });
 
 export async function zuwendungRoutes(app: FastifyInstance) {

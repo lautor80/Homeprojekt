@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, Icon, Input, Menu, MenuItem } from '@ui5/webcomponents-react';
 import type { HomeTile, NavEntry } from '../platform';
 import { Tile, type TileStern } from './Tile';
@@ -217,6 +217,10 @@ export interface FlaecheProps {
   anker: (pfad: string) => string;
   stern: (pfad: string) => TileStern;
   zusatz?: (pfad: string) => string | undefined;
+  /** eigene Darstellung einer App (z. B. breite Zusatzkachel „Claude-Verbrauch“), sonst normale Kachel */
+  breit?: (pfad: string) => ReactNode | undefined;
+  /** feste Zusatzkacheln hinter einer App – werden nicht mit angeordnet; liegt die App im Ordner, stehen sie am Ende */
+  neben?: (pfad: string) => { pfad: string; node: ReactNode }[];
 }
 
 /** sichtbare Elemente eines Behälters (für Startseite und Seitenleiste) */
@@ -225,7 +229,7 @@ export function useBehaelter(behaelter: string, basis: string[]) {
   return useMemo(() => anordnen(a[behaelter], basis), [a, behaelter, basis.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function KachelFlaeche({ behaelter, gruppe, apps, kachel, oeffnen, anker, stern, zusatz }: FlaecheProps) {
+export function KachelFlaeche({ behaelter, gruppe, apps, kachel, oeffnen, anker, stern, zusatz, breit, neben }: FlaecheProps) {
   const z = useZiehen();
   const basis = useMemo(() => apps.map((a) => a.path!), [apps]);
   const jePfad = useMemo(() => new Map(apps.map((a) => [a.path!, a])), [apps]);
@@ -295,43 +299,57 @@ export function KachelFlaeche({ behaelter, gruppe, apps, kachel, oeffnen, anker,
     }
   };
 
+  const kachelElement = (e: KElement) => {
+    const k = schluessel(e);
+    const gemeinsam = {
+      className: `portal-zieh${zielKlasse(k)}`,
+      'data-zieh-behaelter': behaelter,
+      'data-zieh-schluessel': k,
+      onContextMenu: (ev: React.MouseEvent<HTMLDivElement>) => {
+        ev.preventDefault();
+        if (z.letzteZeigerArt() === 'touch') return; // langes Drücken auf dem Handy: Wackeln statt Menü
+        setMenue({ k, el: ev.currentTarget });
+      },
+    };
+    if (e.art === 'app') {
+      const n = jePfad.get(e.pfad)!;
+      const t = kachel(n);
+      const eigen = breit?.(e.pfad);
+      if (eigen) {
+        return (
+          <div key={k} {...gemeinsam} onPointerDown={(ev) => z.beginnen(ev, { behaelter, schluessel: k, text: t.text, icon: t.icon, fallen: fallen(k) })}
+               onClickCapture={(ev) => { if (z.verbraucht() || z.wackeln) { ev.stopPropagation(); ev.preventDefault(); if (z.wackeln) menueAn(k); } }}>
+            {eigen}
+          </div>
+        );
+      }
+      return (
+        <div key={k} {...gemeinsam} onPointerDown={(ev) => z.beginnen(ev, { behaelter, schluessel: k, text: t.text, icon: t.icon, fallen: fallen(k) })}>
+          <Tile tile={t} anker={anker(e.pfad)} zusatz={zusatz?.(e.pfad)} stern={stern(e.pfad)}
+                onOpen={() => { if (z.verbraucht()) return; if (z.wackeln) menueAn(k); else oeffnen(n); }} />
+        </div>
+      );
+    }
+    return (
+      <div key={k} {...gemeinsam} onPointerDown={(ev) => benennen !== e.id && z.beginnen(ev, { behaelter, schluessel: k, text: e.name, icon: 'folder-blank', fallen: fallen(k) })}>
+        <OrdnerKachel name={e.name} apps={e.apps.map((p) => jePfad.get(p)!).filter(Boolean)} kachel={kachel}
+                      benennen={benennen === e.id}
+                      onBenannt={(neu) => { setBenennen(null); if (neu && neu !== e.name) speichern(ordnerUmbenennen(elemente, e.id, neu), `Ordner heißt jetzt „${neu.trim()}“`); }}
+                      onOpen={() => { if (!z.verbraucht()) setOffen(e.id); }} />
+      </div>
+    );
+  };
+
   if (!elemente.length) return null;
+  const obenAuf = new Set(elemente.flatMap((e) => (e.art === 'app' ? [e.pfad] : [])));
+  const nebenAmEnde = apps.filter((a) => !obenAuf.has(a.path!)).flatMap((a) => neben?.(a.path!) ?? []);
   return (
     <>
       <div className="portal-tiles" data-zieh-flaeche={behaelter}>
-        {elemente.map((e) => {
-          const k = schluessel(e);
-          const gemeinsam = {
-            key: k,
-            className: `portal-zieh${zielKlasse(k)}`,
-            'data-zieh-behaelter': behaelter,
-            'data-zieh-schluessel': k,
-            onContextMenu: (ev: React.MouseEvent<HTMLDivElement>) => {
-              ev.preventDefault();
-              if (z.letzteZeigerArt() === 'touch') return; // langes Drücken auf dem Handy: Wackeln statt Menü
-              setMenue({ k, el: ev.currentTarget });
-            },
-          };
-          if (e.art === 'app') {
-            const n = jePfad.get(e.pfad)!;
-            const t = kachel(n);
-            return (
-              <div {...gemeinsam} onPointerDown={(ev) => z.beginnen(ev, { behaelter, schluessel: k, text: t.text, icon: t.icon, fallen: fallen(k) })}>
-                <Tile tile={t} anker={anker(e.pfad)} zusatz={zusatz?.(e.pfad)} stern={stern(e.pfad)}
-                      onOpen={() => { if (z.verbraucht()) return; if (z.wackeln) menueAn(k); else oeffnen(n); }} />
-              </div>
-            );
-          }
-          return (
-            <div {...gemeinsam} onPointerDown={(ev) => benennen !== e.id && z.beginnen(ev, { behaelter, schluessel: k, text: e.name, icon: 'folder-blank', fallen: fallen(k) })}>
-              <OrdnerKachel name={e.name} apps={e.apps.map((p) => jePfad.get(p)!).filter(Boolean)} kachel={kachel}
-                            benennen={benennen === e.id}
-                            onBenannt={(neu) => { setBenennen(null); if (neu && neu !== e.name) speichern(ordnerUmbenennen(elemente, e.id, neu), `Ordner heißt jetzt „${neu.trim()}“`); }}
-                            onOpen={() => { if (!z.verbraucht()) setOffen(e.id); }} />
-            </div>
-          );
-        })}
+        {elemente.flatMap((e) => [kachelElement(e), ...(e.art === 'app' ? neben?.(e.pfad) ?? [] : []).map((x) => <Fragment key={`neben:${x.pfad}`}>{x.node}</Fragment>)])}
+        {nebenAmEnde.map((x) => <Fragment key={`neben:${x.pfad}`}>{x.node}</Fragment>)}
       </div>
+
 
       {menue && (
         <Menu open opener={menue.el} onClose={() => setMenue(null)} headerText={name(menue.k)}

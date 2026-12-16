@@ -3,8 +3,8 @@ titel: Turniere
 teil: 4
 reihenfolge: 120
 apps: /tco/turniere
-fuer: Sportwart, Turnierleitung
-stand: 2026-12-15
+fuer: Sportwart, Turnierleitung, Spielerinnen und Spieler
+stand: 2026-12-16
 ---
 Hier richtest du Vereinsturniere aus: Anmeldung online, Auslosung, Spielplan, Ergebnisse und eine Live-Ansicht für den Bildschirm im Clubhaus. Drei Modi stehen zur Wahl: **KO-Turnier** (Tableau), **Gruppenliga** über mehrere Monate und **Doppel-/Mixed-Spaßturnier** mit wechselnden Partnern je Runde.
 
@@ -16,11 +16,15 @@ Du findest die App im Menü unter **Sport → Turniere**.
 
 Alle Turniere mit **Turnier**, **Modus**, **Status** (Entwurf, Anmeldung offen, läuft, beendet), **Gemeldet**, **Warteliste** und **Meldeschluss**. **Neues Turnier** legt eines an, ein Klick öffnet es.
 
+![Dialog „Neues Turnier“ mit Name, Kennung, Modus, Meldeschluss, Höchstzahl und Beschreibung (Testdaten)](bilder/turniere-neu.png)
+
 **Neues Turnier**: Name, Kennung für die Links, **Modus**, Meldeschluss, Höchstzahl der Teilnehmenden und Beschreibung.
 
 ## Ein Turnier im Detail
 
 Kopf: Modus, gemeldet/Höchstzahl, Warteliste. Knöpfe:
+
+![Ein KO-Turnier im Detail: Knöpfe im Kopf, öffentliche Links und Reiter Teilnehmende (erfundene Namen, Testdaten)](bilder/turniere-detail.png)
 
 | Knopf | Wirkung |
 | --- | --- |
@@ -85,9 +89,72 @@ Turnierleitung: Auslosen
 Spieler: Ergebnisse eintragen
 ```
 
+## Für Spielerinnen und Spieler
+
+Spielerinnen und Spieler brauchen kein Benutzerkonto im Portal. Alles läuft über ihren **persönlichen Link** (Seite „Mein Turnier“), beim Spaßturnier zusätzlich über den **QR-Code am Platz**. Beides funktioniert auf dem Handy.
+
+### Woher kommt der persönliche Link?
+
+- Wer sich online anmeldet, bekommt ihn mit der Bestätigungs-E-Mail und sieht ihn direkt nach der Anmeldung.
+- Wen die Turnierleitung von Hand einträgt, bekommt ihn erst über **Persönlichen Link senden**.
+- Ein neuer Link macht den alten ungültig. Wer seinen Link verloren hat, fragt die Turnierleitung.
+
+### Die Seite „Mein Turnier“
+
+![Mein Turnier auf dem Handy: eigene Spiele mit Ergebnis eintragen (Beispiel mit erfundenen Namen)](bilder/turniere-mein-turnier.png)
+
+Oben stehen Name, LK und Status (gemeldet oder Warteliste). Darunter **Meine Spiele**: je Spiel die Einordnung (zum Beispiel „Hauptrunde · Runde 1“ oder „Gruppe 2 · März 2027“), Partner und Gegner und das Ergebnis mit **Sieg** oder **Niederlage**. Offene Spiele stehen oben.
+
+| Knopf | Wirkung |
+| --- | --- |
+| **Ergebnis eintragen** | öffnet den Dialog für ein offenes Spiel |
+| **Ändern** | nur bei einem Ergebnis, das du selbst eingetragen hast |
+| **Live-Seite** | alle Spiele, Tableau bzw. Tabellen des Turniers |
+| **Vom Turnier abmelden** | nur bis zur Auslosung; danach bei der Turnierleitung |
+| **Alle Spiele und Tabellen** | wie **Live-Seite** |
+
+Hat jemand anderes das Ergebnis eingetragen (der Gegner oder die Turnierleitung), steht darunter „Eingetragen von …“. Stimmt es nicht, korrigiert es die Turnierleitung.
+
+**Gruppenliga**: Zusätzlich erscheinen **Meine Gruppe** mit der Tabelle des laufenden Monats und je offenem Spiel der Knopf **Ich habe mich um einen Termin bemüht**. Danach steht dort „Bemühen vermerkt“, und der Gegner sieht, dass du dich bemüht hast.
+
+**Spaßturnier**: Zusätzlich erscheinen die aktuelle Runde mit Restzeit, Platz, Partner und Gegnern, der Schalter **Ich möchte in der nächsten Runde pausieren** und dein Stand in der Rangliste.
+
+### Ergebnis eintragen auf dem Handy
+
+![Ergebnis eintragen: Sätze je Spieler, das Portal zeigt sofort den Sieger (Beispiel mit erfundenen Namen)](bilder/turniere-ergebnis-handy.png)
+
+1. Bei dem Spiel **Ergebnis eintragen** tippen.
+2. **Wertung** wählen: **gespielt** oder **Aufgabe**. Kampflos (w.o.) und „nicht gespielt“ trägt nur die Turnierleitung ein.
+3. Die Spiele je Satz eintragen, bei 1:1 Sätzen den Match-Tiebreak. Bei Aufgabe den abgebrochenen Satz mit dem Stand eintragen und **Wer gewinnt?** wählen.
+4. Unten steht sofort, wer gewonnen hat. **Speichern** tippen.
+
+Es reicht, wenn **einer** der beiden das Ergebnis einträgt. Der Gegner sieht es danach auf seiner Seite, kann es aber nicht ändern.
+
+### Spaßturnier: Ergebnis am Platz per QR-Code
+
+![Ergebnis am Platz: Platz wählen, Spiele je Team mit Plus und Minus, Ergebnis speichern (Beispiel mit erfundenen Namen)](bilder/turniere-platz-qr.png)
+
+1. Den QR-Code am Platz mit dem Handy scannen, eine Anmeldung ist nicht nötig.
+2. Unter **Auf welchem Platz spielt ihr?** die Platznummer tippen. Das Handy merkt sich den Platz für die nächsten Runden.
+3. Die gewonnenen Spiele je Team mit **+** und **−** einstellen und **Ergebnis speichern** tippen. Danach heißt der Knopf **Ergebnis ändern**.
+
+Eintragen geht nur, solange die Runde läuft. Ist sie abgeschlossen, trägt die Turnierleitung nach. **Aktualisieren** holt die nächste Runde, das passiert auch von selbst alle 20 Sekunden.
+
+### Wann wird neu gerechnet?
+
+| Was | Wann |
+| --- | --- |
+| Gruppentabelle, Gesamtwertung (Liga), Rangliste (Spaßturnier) | sofort nach dem Speichern, gleich wer eingetragen hat |
+| KO: Sieger ins nächste Spiel, Verlierer der 1. Runde in die Nebenrunde | sofort nach dem Speichern |
+| Live-Seite und Beamer | laden alle 15 Sekunden neu |
+| Liga: Auf- und Abstieg, kampflose Wertung offener Spiele | erst mit **Monat abschließen** durch die Turnierleitung |
+| Spaßturnier: nächste Runde | erst mit **Nächste Runde auslosen** durch die Turnierleitung |
+
 ## Funktionen im Einzelnen
 
 Zwei Rechte steuern die App (Administration → Rollen): **Turniere ansehen** und **Turniere anlegen und leiten** (Teilnehmende, Setzung, Auslosung, Gruppen, Runden, Ergebnisse, persönliche Links). Üblich: Sportwart und Turnierleitung. Spielerinnen und Spieler brauchen kein Recht, sie arbeiten über ihren persönlichen Link.
+
+![Reiter Tableau: Hauptfeld mit Setzplätzen und ersten Ergebnissen, darunter die Nebenrunde (erfundene Namen, Testdaten)](bilder/turniere-tableau.png)
 
 ### Neues Turnier, Bearbeiten
 - **So geht es:** **Neues Turnier** bzw. im Turnier **Bearbeiten**, Felder ausfüllen, **Sichern**.
@@ -158,6 +225,31 @@ Zwei Rechte steuern die App (Administration → Rollen): **Turniere ansehen** un
 - **So geht es:** Reiter **Live**, **Aktualisieren** bzw. **Öffentlich öffnen**.
 - **Wer darf:** Recht *Turniere ansehen*.
 - **Danach:** Die Live-Ansicht lädt neu bzw. öffnet die öffentliche Seite. Es ändert sich nichts.
+
+### Spieler: Ergebnis eintragen, Ändern (persönlicher Link)
+- **So geht es:** Persönlichen Link öffnen, beim Spiel **Ergebnis eintragen** bzw. **Ändern**, Wertung und Sätze eingeben, **Speichern**.
+- **Wer darf:** wer in dem Spiel mitspielt, ohne Benutzerkonto. Nur **gespielt** und **Aufgabe**; ändern nur das eigene Ergebnis, solange Turnier und Runde laufen.
+- **Danach:** Das Ergebnis gilt sofort, Tabellen und Tableau rechnen neu. Der Gegner sieht es mit „Eingetragen von …“. Eine Nachricht an Gegner oder Turnierleitung geht nicht hinaus.
+
+### Spieler: Ich habe mich um einen Termin bemüht (Gruppenliga)
+- **So geht es:** Persönlichen Link öffnen, beim offenen Spiel den Knopf tippen.
+- **Wer darf:** wer in dem Spiel mitspielt, solange der Monat läuft.
+- **Danach:** „Bemühen vermerkt“. Beim **Monat abschließen** gewinnt kampflos, wer sich als Einzige/r bemüht hat.
+
+### Spieler: In der nächsten Runde pausieren (Spaßturnier)
+- **So geht es:** Persönlichen Link öffnen, Schalter **Ich möchte in der nächsten Runde pausieren** umlegen.
+- **Wer darf:** alle Gemeldeten, solange das Turnier nicht fertig ist.
+- **Danach:** Die nächste Auslosung lässt dich aus, wenn es aufgeht.
+
+### Spieler: Vom Turnier abmelden
+- **So geht es:** Persönlichen Link öffnen, **Vom Turnier abmelden**, **Abmelden** bestätigen.
+- **Wer darf:** nur bis zur Auslosung.
+- **Danach:** Der Link gilt nicht mehr, die erste Person der Warteliste rückt nach, die Turnierleitung sieht es im Arbeitsvorrat.
+
+### Spieler: Ergebnis am Platz speichern (QR-Code, Spaßturnier)
+- **So geht es:** QR-Code scannen, Platz wählen, Spiele je Team mit **+**/**−**, **Ergebnis speichern** bzw. **Ergebnis ändern**.
+- **Wer darf:** alle mit dem QR-Code, solange die Runde läuft.
+- **Danach:** Die Rangliste rechnet sofort neu.
 
 ## Gut zu wissen
 

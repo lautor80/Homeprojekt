@@ -49,6 +49,8 @@ Neue Benutzer entstehen sonst meist von selbst: durch die Übernahme eines Mitgl
 
 ## Rollen
 
+![Dialog einer Rolle: Bezeichnung, Deaktivierung für einen Zeitraum, zugeordnete Benutzer und darunter die Berechtigungen (Beispiel mit erfundenen Namen)](bilder/rollen-dialog.png)
+
 | Rolle | Für wen |
 | --- | --- |
 | Mitglied | Alle Mitglieder: Mein Bereich, Kalender, Vereinshandbuch. |

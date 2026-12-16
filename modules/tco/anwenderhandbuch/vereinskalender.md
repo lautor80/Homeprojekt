@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 80
 apps: /tco/kalender
 fuer: Mitglieder, Sportwart, Vorstand
-stand: 2026-12-15
+stand: 2026-12-16
 ---
 Hier stehen alle Termine des Vereins: Medenspiele, Arbeitseinsätze, Feste und Sitzungen. Du sagst zu oder ab, meldest Begleitpersonen an und trägst dich als Helfer ein.
 
@@ -14,14 +14,20 @@ Du findest die App im Menü unter **TC Oberthal → Vereinskalender**.
 
 ## Die Seite auf einen Blick
 
+![Ansicht Monat: Termine farbig nach Art, abgesagte durchgestrichen, oben Liste/Monat, Filter und Neue Veranstaltung](bilder/kalender-monat.png)
+
 | Element | Inhalt |
 | --- | --- |
-| Reiter **Kalender** | die Termine als **Liste** (die nächsten 12 Monate) oder als **Monat** |
+| Reiter **Kalender** | die Termine als **Liste** (die nächsten 12 Monate), als **Monat** oder als **Tag** |
 | Reiter **Tabelle**, **Gruppen / Mannschaften** | nur für Organisatoren, siehe unten |
 | **Ansicht & Filter** | blendet Zeitraum, Monatsansicht und Filter ein: Art (**Alle Arten**), Gruppe (**Alle Gruppen**, **Nur meine Gruppen**), **Vergangene anzeigen**, **Filter zurücksetzen**; **Einklappen** blendet sie wieder aus |
-| **Heute**, **zurück**, **weiter** | in der Monatsansicht blättern; **Die nächsten 12 Monate** führt zurück zur Liste |
+| **Heute**, **zurück**, **weiter** | in der Monats- bzw. Tagesansicht blättern (monats- bzw. tageweise); **Die nächsten 12 Monate** führt zurück zur Liste |
 
 In der Liste steht je Termin Datum, Uhrzeit, Titel, Ort und deine Rückmeldung. Mit den Symbolen **Zusage eintragen** (Haken) und **Absage eintragen** (Kreuz) meldest du dich direkt aus der Liste. Abgesagte Termine sind gekennzeichnet („Diese Veranstaltung ist abgesagt.“).
+
+Die **Tagesansicht** zeigt einen Tag als Stundenplan: oben ganztägige und mehrtägige Termine, darunter die übrigen nach Uhrzeit von 8 bis 22 Uhr (frühere oder spätere Termine verlängern das Raster). Termine, die sich überschneiden, stehen nebeneinander; eine rote Linie zeigt am heutigen Tag die aktuelle Uhrzeit. In der Monatsansicht öffnet ein Klick auf die Tageszahl direkt den Tag.
+
+![Tagesansicht: oben ein ganztägiger Termin, darunter die Termine des Tages im Stundenraster, überschneidende nebeneinander (Testdaten)](bilder/vereinskalender-tag.png)
 
 ## Eine Veranstaltung öffnen
 
@@ -41,6 +47,8 @@ Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Besc
 
 ## So meldest du dich an
 
+![An- und Abmeldung direkt in der Liste: bei „Wer ist dabei?“ dich selbst oder Familienmitglieder wählen (Beispiel mit erfundenem Namen)](bilder/kalender-anmelden.png)
+
 1. Öffne die Veranstaltung in der Liste oder im Monat.
 2. Wähle unter **Meine Rückmeldung** **Zusage**, **Vielleicht** oder **Absage**.
 3. Bringst du jemanden mit, trag die Zahl unter **Weitere Personen, die ich mitbringe** ein.
@@ -51,6 +59,8 @@ Ist die Veranstaltung ausgebucht, kommst du mit einer Zusage auf die **Wartelist
 ## Für Organisatoren
 
 Mit dem Recht zum Pflegen gibt es oben **Neue Veranstaltung** und **Mehrere anlegen** (Veranstaltungen aus eingefügtem Text, z. B. einem Spielplan) sowie das Symbol für die **nuLiga-Vereine**, deren Spieltermine automatisch übernommen werden.
+
+![Dialog „Neue Veranstaltung“: Titel, Art, Ort, Zeit, Online-Link, Gruppen, Anmeldung, Teilnahmegebühr und Anzeige auf der Homepage](bilder/kalender-neu.png)
 
 ### Eine Veranstaltung anlegen oder bearbeiten
 
@@ -92,6 +102,8 @@ Organisator: Gebühr stellen
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der App unter **Administration → Rollen**: *anzeigen und sich an- und abmelden* (alle Mitglieder) und *Veranstaltungen pflegen* (Organisatoren, Sportwart).
+
+![Reiter Gruppen / Mannschaften: Gruppenbaum mit Regeln, Mitgliederzahl und Aktionen je Gruppe](bilder/kalender-gruppen.png)
 
 ### Zusagen, vielleicht, absagen
 

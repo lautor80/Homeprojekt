@@ -281,6 +281,16 @@ ui5-dynamic-page { --_ui5_dynamic_page_content_padding_S: 1rem 1rem 0; }
 }
 @keyframes portal-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
+/* Zusatzkachel (StartKachel, z. B. „Claude-Verbrauch“): Balken für den Anteil und eine Zeile unter der Kennzahl */
+.portal-tile__balken { height: 0.25rem; margin-top: 0.5rem; border-radius: 0.125rem; overflow: hidden; background: var(--sapContent_Placeholderloading_Background, #e5e5e5); }
+.portal-tile__balken-wert { height: 100%; background: var(--sapCriticalElementColor, #e76500); }
+.portal-tile__balken-wert--kritisch { background: var(--sapNegativeElementColor, #aa0808); }
+.portal-tile__zeile {
+  display: flex; justify-content: space-between; margin-top: 0.25rem; font-size: var(--sapFontSmallSize, 0.75rem);
+  color: var(--sapTile_TextColor, var(--sapContent_LabelColor)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.portal-tile__zeile--Critical { color: var(--sapNegativeTextColor); font-weight: 700; }
+
 /* ---------------------------------------------------------------------------
    Abschnitt (weiße Karte mit Titelzeile) – ersetzt Panel + Toolbar
    --------------------------------------------------------------------------- */

@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Vorstand → Checklisten**.
 
 Kopf rechts: **Neue Checkliste**, **Kategorien** und **Importieren** (Tabelle aus Excel). Über dem Baum: Suche (Kategorie, Checkliste, Schritt oder Person), **Schritte anzeigen**, **nur mit offenen Schritten**, **Alles aufklappen** / **Alles zuklappen**.
 
+![Übersicht nach Kategorien: Verantwortliche, Termin, Fortschritt mit überfälligen Schritten und die Aktionen je Zeile (Beispiel mit erfundenen Namen)](bilder/checklisten-uebersicht.png)
+
 | Spalte | Inhalt | Was du anklicken kannst |
 | --- | --- | --- |
 | **Kategorie / Checkliste / Schritt** | Baum: Kategorie → Checkliste → Schritte | Checkliste: öffnen; Pfeil: auf-/zuklappen |
@@ -25,6 +27,8 @@ Kopf rechts: **Neue Checkliste**, **Kategorien** und **Importieren** (Tabelle au
 | (Symbole) | bei Kategorien **Neue Checkliste in …** und **Kategorien pflegen**; bei Checklisten **Schritt anlegen**, **Checkliste ändern**, **Checkliste kopieren**, **PDF**, **Checkliste löschen**; bei Schritten **Unterschritt anlegen**, **Schritt ändern oder umhängen**, **Schritt löschen** | Symbole |
 
 ## Eine Checkliste anlegen
+
+![Dialog „Neue Checkliste“: Titel, Kategorie, Verantwortlicher und Beschreibung](bilder/checklisten-neu.png)
 
 1. Klicke **Neue Checkliste**. Gib **Titel**, **Kategorie**, **Verantwortlich** (Name; Benutzer werden vorgeschlagen) und eine Beschreibung ein. **Sichern**.
 2. Lege mit **Schritt** die Schritte an:
@@ -77,6 +81,8 @@ Aus einem Schritt wird eine Aufgabe unter [Meine Aufgaben](kapitel:tco-meine-auf
 
 **Kategorien**: neue Kategorie eintippen (z. B. Turnier, Vereinsfest, Arbeitseinsatz) und hinzufügen; umbenennen, abschalten oder löschen (nur wenn unbenutzt). Abgeschaltete Kategorien bleiben an ihren Checklisten, sind für neue aber nicht mehr wählbar.
 
+![Dialog „Kategorien“: Kategorien umbenennen, abschalten, löschen und neu anlegen](bilder/checklisten-kategorien.png)
+
 **Importieren**: In Excel eine Tabelle anlegen (**Kopfzeile als Ausgangstabelle kopieren** liefert die Spalten, **Bestand als Tabelle kopieren** den heutigen Stand), kopieren und im Dialog einfügen. Das Portal zeigt, was übernommen wird.
 
 ```ablauf
@@ -89,6 +95,8 @@ Vorstand: Stand prüfen
 ## Funktionen im Einzelnen
 
 Zwei Rechte steuern die App (Administration → Rollen): **Checklisten ansehen** (ansehen und als PDF drucken) und **Checklisten pflegen** (anlegen, ändern, kopieren, löschen, Schritte und Kategorien pflegen, Veranstaltungen zuordnen, Schritte abhaken). Üblich haben der Vorstand und die Organisatoren von Veranstaltungen das Pflegerecht.
+
+![Dialog „Neuer Schritt“: Text, Unterschritt von, Hinweise, Verantwortlicher und Termin](bilder/checklisten-schritt.png)
 
 ### Neue Checkliste
 - **So geht es:** In der Übersicht **Neue Checkliste** (oder das Symbol **Neue Checkliste in …** an einer Kategorie), Titel, Kategorie, Verantwortlich und Beschreibung eintragen, **Sichern**.

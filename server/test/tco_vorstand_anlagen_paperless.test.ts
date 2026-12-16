@@ -19,12 +19,12 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
-const { anlagenAblegen, paperlessNimmt, wartezeitMinuten } = await import('../../modules/tco/server/vorstand/anlagen-ablage.js');
+const { anlagenAblegen, paperlessNimmt, typAbgelehnt, wartezeitMinuten } = await import('../../modules/tco/server/vorstand/anlagen-ablage.js');
 const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
 
 // ---------------------------------------------------------------- Paperless-Attrappe
 interface Dok { datei: Buffer; md5: string; upload: Record<string, string[]> }
-const mock = { docs: new Map<number, Dok>(), next: 900, uploads: 0, deletes: 0, stoerung: false };
+const mock = { docs: new Map<number, Dok>(), next: 900, uploads: 0, deletes: 0, stoerung: false, typFalsch: false };
 const server = http.createServer((req, res) => {
   const chunks: Buffer[] = [];
   req.on('data', (c) => chunks.push(c));
@@ -42,6 +42,7 @@ const server = http.createServer((req, res) => {
     if (u.startsWith('/api/documents/?')) return send(200, { results: [], next: null });
     if (u === '/api/documents/post_document/') {
       if (mock.stoerung) return send(503, { detail: 'Wartung' });
+      if (mock.typFalsch) return send(400, { document: ['File type text/html not supported'] });
       // Multipart zerlegen: Formularfelder und die Datei
       const grenze = Buffer.from(`--${/boundary=(.+)$/.exec(String(req.headers['content-type']))![1]}`);
       const felder: Record<string, string[]> = {};
@@ -127,9 +128,11 @@ before(async () => {
 after(async () => { await app?.close(); await sql.end(); server.close(); });
 
 test('Regeln: Dateitypen und Wartezeit', () => {
-  for (const m of ['application/pdf', 'image/jpeg', 'image/png', 'text/plain', 'text/markdown', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword'])
+  for (const m of ['application/pdf', 'image/jpeg', 'image/png', 'text/plain', 'text/csv', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword'])
     assert.ok(paperlessNimmt(m), m);
-  for (const m of ['application/zip', 'application/octet-stream', 'video/mp4', 'audio/mpeg']) assert.ok(!paperlessNimmt(m), m);
+  for (const m of ['application/zip', 'application/octet-stream', 'video/mp4', 'audio/mpeg', 'text/markdown', 'text/html']) assert.ok(!paperlessNimmt(m), m);
+  assert.ok(typAbgelehnt('Paperless-Fehler HTTP 400: {"document":["File type text/html not supported"]}'));
+  assert.ok(!typAbgelehnt('Paperless-Fehler HTTP 502: Bad Gateway'));
   assert.deepEqual([1, 2, 3, 4, 9, 20].map(wartezeitMinuten), [5, 10, 20, 40, 1280, 1440]);
 });
 
@@ -215,6 +218,28 @@ test('Paperless gestört: Fehler an der Anlage, Datei bleibt im Portal, spätere
   assert.equal(plan.ablage_fehler, null);
   z = await zeile(plan.id);
   assert.equal(z.im_portal, false);
+});
+
+test('Markdown bleibt im Portal; lehnt Paperless einen Dateityp ab, gibt es keinen täglichen Neuversuch', async () => {
+  await admin('POST', `${V}/sitzungen/${sitzung}/anlagen`, { top_id: null, dateien: [datei('2025-03-12.md', '# Protokoll\n\nText<br>Zeile')] });
+  mock.typFalsch = true;
+  await admin('POST', `${V}/sitzungen/${sitzung}/anlagen`, { top_id: null, dateien: [datei('Notiz.txt', '<p>eigentlich HTML</p>')] });
+  const lauf = await anlagenAblegen({ alle: true });
+  mock.typFalsch = false;
+  assert.equal(lauf.fehler.length, 0, lauf.text);
+  const liste = await anlagen();
+  for (const name of ['2025-03-12.md', 'Notiz.txt']) {
+    const a = liste.find((x) => x.dateiname === name)!;
+    assert.equal(a.paperless_id, null, name);
+    assert.match(a.ablage_fehler ?? '', /bleibt im Portal/, name);
+    const z = await zeile(a.id);
+    assert.equal(z.im_portal, true, name);
+    assert.equal(z.ablage_versuch, 99, name);
+  }
+  const vorher = mock.uploads;
+  const zweiter = await anlagenAblegen({ alle: true });
+  assert.equal(mock.uploads, vorher, 'kein neuer Versuch');
+  assert.equal(zweiter.fehler.length, 0);
 });
 
 test('dieselbe Datei nur einmal in Paperless; Einplanen und Parken übernehmen nur die Verknüpfung; Löschen löst nur die Verknüpfung', async () => {

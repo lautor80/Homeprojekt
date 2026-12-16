@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrufPlan, abrufZeitraum, adminSchluesselFehler, auswahlLesen, guthabenBerechnen, guthabenFehler, inSaison, kostenUsd, passt, preisFuer, prognoseBerechnen, usd, zeilenAusBericht } from '../src/lib/kiverbrauch-logik.js';
-import { zeitraum, kurz, periodeText, verdichten, verlaufZeitraum } from '../../web/src/pages/einstellungen/claudeZeitraum.js';
+import { abrufPlan, abrufZeitraum, adminSchluesselFehler, auswahlLesen, EUR_JE_USD, eurKurs, guthabenBerechnen, guthabenFehler, inSaison, kostenUsd, passt, preisFuer, prognoseBerechnen, usd, zeilenAusBericht } from '../src/lib/kiverbrauch-logik.js';
+import { euro, kachelInhalt, zeitraum, kurz, periodeText, verdichten, verlaufZeitraum } from '../../web/src/pages/einstellungen/claudeZeitraum.js';
 import { achse } from '../../web/src/components/diagramm.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -450,7 +450,7 @@ test('Guthaben je Anwendung: Startguthaben und Aufladung sichern, Stand aus den 
   assert.equal(r.status, 200, JSON.stringify(r.body));
 
   r = await admin('GET', `/api/kiverbrauch/tco?von=${gestern}&bis=${HEUTE()}`);
-  assert.deepEqual(r.body.zugang.guthaben, { startDatum: gestern, startBetrag: 20, aufladungSchwelle: 5, aufladungZiel: 20, saisonZuschlag: null, saisonVon: null, saisonBis: null });
+  assert.deepEqual(r.body.zugang.guthaben, { startDatum: gestern, startBetrag: 20, aufladungSchwelle: 5, aufladungZiel: 20, saisonZuschlag: null, saisonVon: null, saisonBis: null, eurKurs: null });
   assert.ok(r.body.prognose, 'Prognose aus dem Stand des letzten Abrufs');
   assert.ok(Math.abs(r.body.prognose.jeTag * Math.max(r.body.prognose.datenTage, 1) - r.body.guthaben.verbraucht) < 1e-9);
   // Saisonzuschlag sichern und lesen; unvollständig = Fehler
@@ -484,4 +484,45 @@ test('Guthaben je Anwendung: Startguthaben und Aufladung sichern, Stand aus den 
   const leser = client();
   await leser('POST', '/api/auth/login', { username: 'kileser', password: 'neues-passwort' });
   assert.equal((await leser('PUT', '/api/kiverbrauch/tco/guthaben', { startDatum: gestern, startBetrag: 20 })).status, 403);
+});
+
+// ------------------------------------------------------------------ Kachel „Claude-Verbrauch“ auf der Startseite
+
+test('Kachel: Euro-Kurs aus den Einstellungen, sonst Vorgabe; Prüfung des Kurses', () => {
+  assert.equal(eurKurs({ eurKurs: null }), EUR_JE_USD);
+  assert.equal(eurKurs({ eurKurs: 0.9 }), 0.9);
+  assert.equal(eurKurs({ eurKurs: 0 }), EUR_JE_USD);
+  const leer = { startDatum: null, startBetrag: null, aufladungSchwelle: null, aufladungZiel: null };
+  assert.equal(guthabenFehler({ ...leer, eurKurs: 0.87 }), null);
+  assert.match(guthabenFehler({ ...leer, eurKurs: 0 }) ?? '', /Euro-Kurs/);
+  assert.match(guthabenFehler({ ...leer, eurKurs: 12 }) ?? '', /Euro-Kurs/);
+});
+
+test('Kachel: genutztes Guthaben in Euro, Anteil und Reichweite bis zum errechneten Termin', () => {
+  assert.equal(kachelInhalt(null, null, 0.87), null);
+  const p = { leerAm: null, aufladungAm: '2027-09-16', tage: 274, unsicher: true };
+  const k = kachelInhalt({ verbraucht: 0.5363, startBetrag: 20, aufgeladen: 0 }, p, 0.87)!;
+  assert.equal(k.genutzt, euro(0.5363 * 0.87));
+  assert.equal(k.genutzt, '0,47 €');
+  assert.equal(k.vonGesamt, '17,40 €');
+  assert.ok(Math.abs(k.anteil - 0.5363 / 20) < 1e-9);
+  assert.equal(k.reichtBis, '16.09.2027');
+  assert.equal(k.unsicher, true);
+  assert.equal(k.knapp, false);
+  // Aufladungen zählen zum Gesamtguthaben; ohne Aufladung gilt „leer am“; unter 30 Tagen kritisch
+  const k2 = kachelInhalt({ verbraucht: 30, startBetrag: 20, aufgeladen: 15 }, { leerAm: '2027-01-02', aufladungAm: null, tage: 17, unsicher: false }, 1)!;
+  assert.equal(k2.vonGesamt, '35,00 €');
+  assert.equal(euro(1234.5), '1.235 €');
+  assert.equal(k2.reichtBis, '02.01.2027');
+  assert.equal(k2.knapp, true);
+  assert.equal(kachelInhalt({ verbraucht: 1, startBetrag: 20, aufgeladen: 0 }, null, 1)!.reichtBis, null);
+});
+
+test('Kachel: steht im Modul tco hinter „Einstellungen“ und öffnet das Kapitel Claude-Verbrauch', () => {
+  const k = lesen('modules/tco/web/claudeKachel.ts');
+  assert.match(k, /path: '\/admin\/einstellungen\?kapitel=tco\.claude'/);
+  assert.match(k, /permission: 'tco\.kiverbrauch:display'/);
+  assert.match(k, /neben: '\/admin\/einstellungen'/);
+  assert.match(lesen('modules/tco/web/index.ts'), /startKacheln: \[claudeKachel\]/);
+  assert.match(lesen('modules/tco/web/index.ts'), /id: 'claude'.*permission: 'tco\.kiverbrauch:display'/);
 });

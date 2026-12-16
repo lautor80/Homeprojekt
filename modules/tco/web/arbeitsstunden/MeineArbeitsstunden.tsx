@@ -56,7 +56,7 @@ export function MeineArbeitsstunden() {
                   <div className="as-kpi"><span>Fehlstunden</span><b>{std(z.fehl)} Std.</b>
                     <small>{z.pflicht !== 'PFLICHT' ? 'keine Pflicht' : z.fehl === 0 ? 'Soll erfüllt' : e.betrag > 0 ? `voraussichtlich ${eur(z.betrag)}` : 'ohne Betrag'}</small></div>
                 </div>
-                {z.pflicht === 'BEFREIT' && <Text className="portal-muted" style={{ display: 'block', marginTop: '0.75rem' }}>Sie sind für {d.jahr} von den Arbeitsstunden befreit{z.grund ? ` (${z.grund})` : ''}.</Text>}
+                {z.pflicht === 'BEFREIT' && <Text className="portal-muted" style={{ display: 'block', marginTop: '0.75rem' }}>Du bist für {d.jahr} von den Arbeitsstunden befreit{z.grund ? ` (${z.grund})` : ''}.</Text>}
                 {z.pflicht === 'PFLICHT' && z.fehl > 0 && e.betrag > 0 && (
                   <Text className="portal-muted" style={{ display: 'block', marginTop: '0.75rem' }}>
                     Je nicht geleisteter Stunde sind {eur(e.betrag)} vorgesehen. Der Betrag ist eine Vorschau zum heutigen Stand – hier wird nichts gebucht.
@@ -84,7 +84,7 @@ export function MeineArbeitsstunden() {
               <Button design="Emphasized" icon="accept" disabled={busy || !f.stunden.trim() || !f.datum || (!f.taetigkeit.trim() && !f.einsatz)}
                       onClick={() => tun(() => api.post<Daten & { text: string }>(`${AS}/meine`, { datum: f.datum, stunden: f.stunden, taetigkeit: f.taetigkeit, event_id: f.einsatz || null }), () => setF({ ...f, taetigkeit: '', einsatz: 0 }))}>Melden</Button>
             </div>
-            <Text className="portal-muted">Die Stunden zählen, sobald die Verwaltung sie bestätigt hat. Stunden aus Projekten melden Sie weiter unter „Meine Zeiten“{e.projektzeiten ? ' – bestätigte Projektstunden werden hier angerechnet' : ''}.</Text>
+            <Text className="portal-muted">Die Stunden zählen, sobald die Verwaltung sie bestätigt hat. Stunden aus Projekten meldest du weiter unter „Meine Zeiten“{e.projektzeiten ? ' – bestätigte Projektstunden werden hier angerechnet' : ''}.</Text>
           </Section>
           <Section title={`Meine Stunden ${d.jahr}`} count={d.stunden.length} flush>
             {d.stunden.length === 0 ? <Empty>Noch keine Stunden gemeldet.</Empty> : (

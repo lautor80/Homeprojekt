@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Finanzen → Mahnwesen**.
 
 Die App hat fünf Reiter:
 
+![Kopf des Mahnwesens: Kennzahlen zu offenen und fälligen Posten und die Reiter (Beträge verfremdet)](bilder/mahnwesen-kopf.png)
+
 | Reiter | Inhalt |
 | --- | --- |
 | **Offene Posten** | alle offenen Rechnungen mit Mahnstufe und nächstem Schritt |
@@ -29,6 +31,8 @@ Mit dem Zahnrad oben rechts (nur Administratoren) springst du zu den Einstellung
 ## Offene Posten
 
 Wähle unter **Anzeigen**: **fällige Posten** (Zahlungsziel überschritten), **bereits gemahnte Posten** oder **alle offenen Posten**. Das Symbol mit den Pfeilen lädt neu.
+
+![Reiter Offene Posten: fällige Rechnungen mit Schuldner, Mahnstufe und nächstem Schritt (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/mahnwesen-offene-posten.png)
 
 | Spalte | Inhalt | Was du anklicken kannst |
 | --- | --- | --- |
@@ -82,6 +86,8 @@ Ein neuer Lauf ersetzt einen noch offenen Vorschlag.
 
 Schuldner ohne E-Mail-Adresse oder mit abgelehntem Versand: Die Stufe gilt erst als zugestellt, wenn du sie vermerkst. Die Tabelle zeigt **Schuldner**, **Posten**, **Stufe**, **Offen**, **Grund** und **Anschrift / Telefon**.
 
+![Reiter Nicht erreichbar: Schuldner ohne E-Mail mit Anschrift und Telefon, hier leer](bilder/mahnwesen-nicht-erreichbar.png)
+
 1. Erinnere per Brief oder Anruf.
 2. Klicke **Zustellung vermerken**, wähle den Weg (**Brief**, **Anruf**, **persönlich**), ggf. eine **Bemerkung**, und **Als zugestellt vermerken**.
 
@@ -90,6 +96,8 @@ Schuldner ohne E-Mail-Adresse oder mit abgelehntem Versand: Die Stufe gilt erst 
 ## Mahnsperren
 
 Eine Mahnsperre nimmt etwas aus dem Mahnwesen heraus, etwa bei einer Ratenzahlung oder einer strittigen Rechnung.
+
+![Dialog „Mahnsperre setzen“: für alle Posten eines Mitglieds oder einen Posten, mit Grund und Ablaufdatum](bilder/mahnwesen-sperre.png)
 
 1. Klicke **Mahnsperre setzen** (oder bei einem Posten **Mahnsperre**).
 2. Wähle, ob sie für **eine Rechnung bzw. Abrechnung** oder für **alle Posten eines Mitglieds bzw. Kunden** gilt, dann Art und Person.
@@ -102,6 +110,8 @@ Die Tabelle zeigt **Gilt für**, **Grund**, **Bis**, **Gesetzt** (Datum und Benu
 
 Unter **Administration → Einstellungen → TC Oberthal → Finanzen → Mahnwesen**:
 
+![Einstellungen → Finanzen → Mahnwesen: automatischer Lauf, Fälligkeit, Mindestbetrag und was gemahnt wird](bilder/mahnwesen-einstellungen.png)
+
 - **Automatischer Lauf im Hintergrund**: an/aus, Modus **nur Vorschlag – Kassenwart gibt frei** oder **automatisch senden**, Wochentage und **Uhrzeit**.
 - **Fälligkeit und Posten**: welche Posten gemahnt werden (Hallenrechnungen, auch nur gedruckte; Verzehrabrechnungen zur Überweisung), Mindestbetrag, Obergrenze je Lauf.
 - **Stufen**: Name, Tage bis zur nächsten Stufe, **Mahngebühr (€)** und **Buchungssperre** je Stufe; **Stufe hinzufügen**.
@@ -110,6 +120,8 @@ Unter **Administration → Einstellungen → TC Oberthal → Finanzen → Mahnwe
 ## Funktionen im Einzelnen
 
 Drei Rechte steuern die App (Administration → Rollen): **Mahnwesen ansehen** (Posten, Vorschau, Läufe, Sperren; Vorschläge im Arbeitsvorrat), **Mahnlauf ausführen** (Lauf starten, Vorschläge freigeben oder verwerfen, Zustellung vermerken, Mahnsperren) und **Einstellungen des Mahnwesens pflegen**. Üblich: der Kassenwart führt aus, die Einstellungen pflegt ein Administrator.
+
+![Dialog „Mahnhistorie“ eines Postens: jede Stufe mit Ergebnis, offenem Betrag, Frist und Lauf (Beispiel mit erfundenem Namen)](bilder/mahnwesen-historie.png)
 
 ### Mahnhistorie
 - **So geht es:** Im Reiter **Offene Posten** das Uhrsymbol am Posten.

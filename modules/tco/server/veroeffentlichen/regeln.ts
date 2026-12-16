@@ -13,10 +13,10 @@ export const STATUS_TEXT: Record<Status, string> = {
 export const KANAELE = ['WORDPRESS', 'FACEBOOK', 'INSTAGRAM'] as const;
 export type Kanal = typeof KANAELE[number];
 export const KANAL_TEXT: Record<Kanal, string> = { WORDPRESS: 'Homepage', FACEBOOK: 'Facebook', INSTAGRAM: 'Instagram' };
-/** Kanäle, die das Portal schon bedienen kann – Instagram (#699) folgt */
-export const KANAELE_FERTIG: readonly Kanal[] = ['WORDPRESS', 'FACEBOOK'];
-/** Wo der Kanal eingerichtet wird (Administration → Schnittstellen → …) */
-export const KANAL_REITER: Record<Kanal, string> = { WORDPRESS: 'Homepage', FACEBOOK: 'Facebook', INSTAGRAM: 'Instagram' };
+/** Kanäle, die das Portal bedienen kann */
+export const KANAELE_FERTIG: readonly Kanal[] = ['WORDPRESS', 'FACEBOOK', 'INSTAGRAM'];
+/** Wo der Kanal eingerichtet wird (Administration → Schnittstellen → …) – Instagram läuft über den Zugang der Facebook-Seite */
+export const KANAL_REITER: Record<Kanal, string> = { WORDPRESS: 'Homepage', FACEBOOK: 'Facebook', INSTAGRAM: 'Facebook' };
 /** höchste Länge des eigenen Textes je Kanal */
 export const KANAL_TEXT_MAX = 2200;
 
@@ -117,7 +117,7 @@ export function bildrechtePruefen(bilder: BildInfo[], text = ''): Bildrechte {
 export interface Kern { titel: string; text: string; kanaele: { kanal: Kanal; aktiv: boolean }[] }
 
 /** Was fehlt, bevor der Beitrag zur Freigabe gehen kann (leer = nichts) */
-export function einreichenFehler(k: Kern, rechte: Bildrechte, nichtEingerichtet: readonly Kanal[] = []): string[] {
+export function einreichenFehler(k: Kern, rechte: Bildrechte, nichtEingerichtet: readonly Kanal[] = [], kanalFehler: string[] = []): string[] {
   const f: string[] = [];
   if (!k.titel.trim()) f.push('Bitte einen Titel angeben.');
   if (!k.text.trim()) f.push('Bitte einen Text schreiben.');
@@ -129,7 +129,7 @@ export function einreichenFehler(k: Kern, rechte: Bildrechte, nichtEingerichtet:
       f.push(`${KANAL_TEXT[x.kanal]} ist nicht eingerichtet (Administration → Schnittstellen → ${KANAL_REITER[x.kanal]}) – bitte einrichten oder das Häkchen entfernen.`);
     }
   }
-  return [...f, ...rechte.fehler];
+  return [...f, ...kanalFehler, ...rechte.fehler];
 }
 
 // ---------------------------------------------------------------- Vorlagen
@@ -214,16 +214,73 @@ function zeileSchlicht(z: Stueck[]): string {
  * (Listen mit „•“ bzw. Nummern, Verknüpfungen ausgeschrieben). Ein eigener Text für Facebook ersetzt Titel und Text.
  * Die Verknüpfung „Mehr erfahren“ steht am Ende, wenn Bilder dabei sind – ohne Bilder zeigt Facebook sie als Vorschau.
  */
-export function fbText(b: { titel: string; text: string; link: string | null }, eigen: string | null | undefined, mitBildern: boolean): string {
-  const koerper = (t: string) => textLesen(t.split('\n').filter((z) => !BILDZEILE.test(z.trim())).join('\n')).map((x) => (x.art === 'absatz'
+/** Text des Editor-Formats als reiner Text ohne Formatzeichen (Listen mit „•“ bzw. Nummern, Verknüpfungen ausgeschrieben) */
+export function schlicht(t: string): string {
+  return textLesen(t.split('\n').filter((z) => !BILDZEILE.test(z.trim())).join('\n')).map((x) => (x.art === 'absatz'
     ? x.zeilen.map(zeileSchlicht).join('\n')
     : x.punkte.map((z, i) => {
       const g = gliederungVon(x, i);
       return `${'  '.repeat(g.ebene)}${g.nummeriert ? `${g.nr}.` : '•'} ${zeileSchlicht(z)}`;
     }).join('\n'))).join('\n\n').trim();
-  const teile = eigen?.trim() ? [koerper(eigen)] : [b.titel.trim(), koerper(b.text)];
+}
+
+export function fbText(b: { titel: string; text: string; link: string | null }, eigen: string | null | undefined, mitBildern: boolean): string {
+  const teile = eigen?.trim() ? [schlicht(eigen)] : [b.titel.trim(), schlicht(b.text)];
   if (b.link && mitBildern) teile.push(`Mehr erfahren: ${b.link}`);
   return teile.filter(Boolean).join('\n\n');
+}
+
+// ---------------------------------------------------------------- Instagram
+
+/** Grenzen von Instagram: Bildunterschrift, Hashtags, Seitenverhältnis (Breite : Höhe) und Breite der übertragenen Bilder */
+export const IG_TEXT_MAX = 2200;
+export const IG_HASHTAGS_MAX = 30;
+export const IG_VERHAELTNIS_MIN = 0.8;    // 4:5 hoch
+export const IG_VERHAELTNIS_MAX = 1.91;   // 1,91:1 quer
+export const IG_BREITE_MAX = 1440;
+export const IG_LINK_HINWEIS = 'Mehr dazu: Link in der Bio.';
+
+/**
+ * Bildunterschrift für Instagram: wie bei Facebook Titel und Text ohne Formatierung (oder der eigene Text).
+ * Verknüpfungen sind auf Instagram nicht anklickbar – statt des Links steht der Hinweis auf den Link in der Bio.
+ */
+export function igText(b: { titel: string; text: string; link: string | null }, eigen: string | null | undefined): string {
+  const teile = eigen?.trim() ? [schlicht(eigen)] : [b.titel.trim(), schlicht(b.text)];
+  if (b.link) teile.push(IG_LINK_HINWEIS);
+  return teile.filter(Boolean).join('\n\n');
+}
+
+export const igHashtags = (text: string) => (text.match(/(^|[^\p{L}\p{N}_&])#[\p{L}\p{N}_]+/gu) ?? []).length;
+
+/** Was Instagram am Beitrag nicht annimmt (leer = in Ordnung) – blockiert das Einreichen, solange Instagram angehakt ist */
+export function igFehler(text: string, bilder: { mime: string }[]): string[] {
+  const f: string[] = [];
+  if (!bilder.length) f.push('Instagram braucht mindestens ein Bild.');
+  bilder.forEach((b, i) => {
+    if (b.mime !== 'image/jpeg' && b.mime !== 'image/png') f.push(`Bild ${i + 1}: Instagram nimmt nur JPG oder PNG – bitte das Bild neu hochladen (dabei wird es zu JPG).`);
+  });
+  if (text.length > IG_TEXT_MAX) f.push(`Der Text für Instagram ist ${text.length} Zeichen lang, erlaubt sind ${IG_TEXT_MAX} – bitte einen kürzeren eigenen Text für Instagram schreiben.`);
+  const tags = igHashtags(text);
+  if (tags > IG_HASHTAGS_MAX) f.push(`Instagram erlaubt höchstens ${IG_HASHTAGS_MAX} Hashtags, im Text stehen ${tags}.`);
+  return f;
+}
+
+export interface Zuschnitt { x: number; y: number; breite: number; hoehe: number; verhaeltnis: number }
+
+/**
+ * Zuschnitt eines Bildes für Instagram: aus der Mitte auf das Seitenverhältnis `ziel` (beim Karussell das des ersten
+ * Bildes), sonst auf das eigene, begrenzt auf 4:5 (hoch) bis 1,91:1 (quer). Bilder dazwischen bleiben ganz.
+ */
+export function igZuschnitt(breite: number, hoehe: number, ziel?: number): Zuschnitt {
+  const eigen = breite / hoehe;
+  const r = Math.min(IG_VERHAELTNIS_MAX, Math.max(IG_VERHAELTNIS_MIN, ziel ?? eigen));
+  if (Math.abs(eigen - r) < 0.005) return { x: 0, y: 0, breite, hoehe, verhaeltnis: r };
+  if (eigen > r) {
+    const b = Math.max(1, Math.round(hoehe * r));
+    return { x: Math.floor((breite - b) / 2), y: 0, breite: b, hoehe, verhaeltnis: r };
+  }
+  const h = Math.max(1, Math.round(breite / r));
+  return { x: 0, y: Math.floor((hoehe - h) / 2), breite, hoehe: h, verhaeltnis: r };
 }
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';

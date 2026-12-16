@@ -244,7 +244,7 @@ export function BeschlussScan() {
           ) : !d.moeglich ? (
             <MessageStrip design="Information" hideCloseButton>Abgestimmt wird, während die Sitzung läuft.</MessageStrip>
           ) : !d.mitglied ? (
-            <MessageStrip design="Critical" hideCloseButton>Ihr Benutzer ist keinem Mitglied zugeordnet. Bitte bei der Sitzungsleitung melden – sie trägt Ihre Stimme von Hand ein.</MessageStrip>
+            <MessageStrip design="Critical" hideCloseButton>Dein Benutzer ist keinem Mitglied zugeordnet. Bitte bei der Sitzungsleitung melden – sie trägt deine Stimme von Hand ein.</MessageStrip>
           ) : !d.darf ? (
             <MessageStrip design="Critical" hideCloseButton>Abstimmen können nur Anwesende dieser Sitzung. Bitte zuerst die Anwesenheit bestätigen oder bei der Sitzungsleitung melden.</MessageStrip>
           ) : (

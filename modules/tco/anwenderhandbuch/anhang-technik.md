@@ -12,6 +12,8 @@ Dieses Kapitel erklärt für Administratoren, wie das Portal technisch aufgebaut
 
 Das Portal läuft auf einem eigenen Server in Docker. Dazu gehören mehrere Bausteine:
 
+![Tabellenansicht nach Bereich: je Modul ein eigenes Schema (core, miete, tco …) mit seinen Tabellen](bilder/tabellenansicht.png)
+
 | Baustein | Aufgabe |
 | --- | --- |
 | Portal (app) | Die Anwendung selbst: Oberfläche, Regeln, Berechnungen. |
@@ -22,7 +24,7 @@ Das Portal läuft auf einem eigenen Server in Docker. Dazu gehören mehrere Baus
 | Paperless (optional) | Dokumentenablage für Belege, Rechnungen, Protokolle und Mitgliederakten. |
 | n8n (optional) | Ablaufsteuerung: E-Mails senden und empfangen, Schulferien, Trainerstunden. |
 
-Immich, Nextcloud, WordPress, Facebook, SumUp und PayPal sind eigene Systeme außerhalb des Portals. Das Portal spricht sie über die Schnittstellen an.
+Immich, Nextcloud, WordPress, Facebook, Instagram, SumUp und PayPal sind eigene Systeme außerhalb des Portals. Das Portal spricht sie über die Schnittstellen an.
 
 ```ablauf
 Mitglied: Arbeitet im Portal
@@ -32,6 +34,8 @@ n8n: Sendet E-Mail
 ```
 
 ## Wo stelle ich was ein?
+
+![Administration → Einstellungen: links die Bereiche je Modul, rechts die Reiter, hier Tennishalle → Abrechnung (Beispiel mit erfundenen Namen)](bilder/einstellungen-tennishalle.png)
 
 | Was | Wo | Wirkung |
 | --- | --- | --- |
@@ -45,6 +49,8 @@ n8n: Sendet E-Mail
 
 ## Angebundene Dienste und was sie bewirken
 
+![Schnittstelle E-Mail-Versand über n8n mit Ersatzabsender je Anwendung (Adresse verfremdet, Schlüssel verdeckt)](bilder/schnittstellen-email.png)
+
 | Dienst | Wofür das Portal ihn nutzt | Ohne ihn |
 | --- | --- | --- |
 | n8n Mailversand | Alle ausgehenden E-Mails. | Es geht keine E-Mail hinaus. Das Portal zeigt das an, statt still zu scheitern. |
@@ -53,12 +59,14 @@ n8n: Sendet E-Mail
 | Nextcloud | Tägliche Sicherung außer Haus, Ablage des Dokumenteneingangs. | Die Sicherung liegt nur auf dem Server. Der Arbeitsvorrat warnt. |
 | nuLiga (öffentliche Seiten) | Medenspiele in den Kalender, Meldelisten, Spielberichte der Auswärtsspiele. Ohne Zugangsdaten. | Medenspiele müssen von Hand angelegt werden. |
 | Immich | Bilder in Folien und Beiträgen. | Bilder bleiben im Portal. Der Knopf „Aus Immich“ fehlt. |
-| WordPress und Facebook | Beiträge aus „Veröffentlichen“. Die Homepage holt außerdem Termine, Ergebnisse und Sponsoren über das Plugin „TCO Portal“. | Beiträge bleiben im Portal. |
+| WordPress, Facebook und Instagram | Beiträge aus „Veröffentlichen“. Die Homepage holt außerdem Termine, Ergebnisse und Sponsoren über das Plugin „TCO Portal“. | Beiträge bleiben im Portal. |
 | SumUp und PayPal | Sofort bezahlen. | Bezahlt wird per Überweisung oder Lastschrift. |
 | Web-Push | Nachrichten aufs Handy. Die Schlüssel erzeugt das Portal selbst. | Es kommen nur E-Mails. |
 | KI (optional) | Liest Fotos von Spielberichtsbögen vor. Nur wenn auf dem Server ein Schlüssel hinterlegt ist. | Spielberichte werden von Hand erfasst. |
 
 ## Sicherung und Wiederherstellung
+
+![Täglicher Export der Sicherung in die Nextcloud mit Uhrzeit, Format, Aufbewahrung und letztem Lauf](bilder/sicherung-nextcloud.png)
 
 - Jede Nacht sichert der Baustein „backup“ die Datenbank, Uhrzeit und Aufbewahrung stehen in der .env.
 - Unter **Administration → System → Sicherung** erstellst du zusätzlich Sicherungen aller Daten und Einstellungen und lädst sie herunter.
@@ -66,6 +74,8 @@ n8n: Sendet E-Mail
 - Zurückgesichert wird mit dem Skript restore.sh auf dem Server oder in der App Sicherung.
 
 ## Sicherheit
+
+![Die Zwei-Faktor-Anmeldung kann jeder Benutzer selbst im Benutzermenü einrichten](bilder/zwei-faktor.png)
 
 - Kennwörter werden nur als Hash gespeichert. Zwei-Faktor-Anmeldung kann jeder Benutzer einschalten.
 - Zugangsdaten der Schnittstellen sind verschlüsselt und werden nie ganz angezeigt.

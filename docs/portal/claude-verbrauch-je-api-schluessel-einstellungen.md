@@ -22,6 +22,14 @@ Admin-Schlüssel, eigene Auswahl der API-Schlüssel, eigene Daten, eigene Rechte
 - **Prognose:** Kachel *Reicht bis* (bzw. *Nächste Aufladung*) und Satz im Panel Guthaben – Kosten seit dem Start ÷ Tage seit
   dem Start, mit jedem Abruf neu gerechnet; optional Saisonzuschlag ($ je Woche, Monat von–bis, z. B. Spielberichte Mai–Oktober).
   Unter 14 Tagen Datenbasis als „unsicher“ gekennzeichnet. Migration `023_ki_prognose.sql`.
+- **Kachel auf der Startseite** (TC Oberthal): „Claude-Verbrauch“ steht direkt hinter der Kachel *Einstellungen* und öffnet
+  mit einem Klick das Kapitel (`/admin/einstellungen?kapitel=tco.claude`). Sie zeigt das **genutzte Guthaben in Euro** seit dem
+  Startdatum („genutzt von …“ = Startguthaben plus Aufladungen), darunter einen Balken für den verbrauchten Anteil und die
+  **Reichweite** „reicht bis …“ = errechneter Termin der nächsten Aufladung bzw. „Guthaben leer“ aus der Prognose (rot, wenn er
+  weniger als 30 Tage entfernt ist). Umgerechnet mit dem festen Kurs aus dem Panel Guthaben („Kachel auf der Startseite: 1 $ in €“,
+  leer = Vorgabe 0,87; Migration `034_ki_eurkurs.sql`). Sichtbar mit `tco.kiverbrauch:display`, per Stern als Favorit anpinnbar.
+  Technisch eine *Zusatzkachel* (`WebModule.startKacheln`, `ZusatzTile` in `web/src/components/Tile.tsx`): keine eigene App,
+  sondern ein Absprung hinter der Kachel einer App (`neben`).
 - **Täglicher Abruf:** Job `core.kiverbrauch.abruf` (Administration → System → Jobs, täglich 04:47) holt für jede Anwendung
   mit Admin-Schlüssel die letzten 7 Tage. Fehler stehen im Lauf und im Kapitel („Letzter Abruf fehlgeschlagen“).
 - **Rechte je Anwendung** (Bereich „Einstellungen“, App „Claude-Verbrauch“): `<modul>.kiverbrauch:display` (ansehen),

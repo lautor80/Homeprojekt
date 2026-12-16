@@ -16,6 +16,8 @@ Du findest die Apps im Menü unter **Administration**.
 
 Links stehen die Kapitel, gegliedert nach Fachbereich. Du siehst nur Kapitel, für die du das Recht hast.
 
+![Einstellungen → E-Mail-Texte: je Anlass der Standardtext oder der Text des Vereins](bilder/einstellungen-mailtexte.png)
+
 | Kapitel | Was dort steht |
 | --- | --- |
 | Portal | Name, Logo, Akzentfarbe, Anschrift, Adresse des Portals für Links in E-Mails, saisonale Gestaltung. |
@@ -51,6 +53,8 @@ Die Seite zeigt Anwendungen, Bereiche, Apps und einzelne Funktionen als Baum mit
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die unter **Administration → Rollen** vergeben werden. Ein Kapitel der Einstellungen kann immer nur eine Person gleichzeitig bearbeiten.
+
+![Ein E-Mail-Text aufgeklappt: Betreff und Text mit Platzhaltern wie {Vorname} (Links gekürzt)](bilder/einstellungen-mailtext-anpassen.png)
 
 ### Einstellung ändern
 - **So geht es:** **Einstellungen** → Kapitel links → Werte ändern → **Sichern** im Kapitel.

@@ -183,7 +183,7 @@ export function Vorstand() {
           {/* Vorgabe „Meine“, umschaltbar auf „Alle“ (gespeichert in der Variante); ohne zugeordnetes Mitglied nur „Alle“ */}
           <SegmentedButton accessibleName="Aufgaben von" onSelectionChange={(e) => setNurMeine((e.detail.selectedItems[0] as HTMLElement | undefined)?.dataset.w === 'meine')}>
             <SegmentedButtonItem data-w="meine" selected={meineFilter} disabled={!!schritte && !ich}
-                                 tooltip={schritte && !ich ? 'Ihr Benutzer ist keinem Mitglied zugeordnet – es werden alle Aufgaben gezeigt.' : 'Nur Aufgaben, für die Sie verantwortlich sind'}>Meine</SegmentedButtonItem>
+                                 tooltip={schritte && !ich ? 'Dein Benutzer ist keinem Mitglied zugeordnet – es werden alle Aufgaben gezeigt.' : 'Nur Aufgaben, für die Sie verantwortlich sind'}>Meine</SegmentedButtonItem>
             <SegmentedButtonItem data-w="alle" selected={!meineFilter}>Alle</SegmentedButtonItem>
           </SegmentedButton>
           <CheckBox text="nur offene" checked={nurOffen} onChange={(e) => setNurOffen(e.target.checked)} />

@@ -1,8 +1,7 @@
-# Veröffentlichen: Beiträge für die Homepage (WordPress) und die Facebook-Seite
+# Veröffentlichen: Beiträge für die Homepage (WordPress), die Facebook-Seite und Instagram
 
-Stand 13.12.2026 · umgesetzt: Stufe S1 und S2 (Homepage, Issue #697, Migration 192) und Stufe S3 (Facebook-Seite,
-Issue #698, Migration 195) aus dem [Konzept](veroeffentlichen-konzept.md).
-Instagram (#699) folgt als eigene Stufe und ist in der App schon als Kanal vorgesehen.
+Stand 16.12.2026 · umgesetzt: Stufe S1 und S2 (Homepage, Issue #697, Migration 192), Stufe S3 (Facebook-Seite,
+Issue #698, Migration 195) und Stufe S4 (Instagram, Issue #699, Migration 208) aus dem [Konzept](veroeffentlichen-konzept.md).
 Die Gegenrichtung (die Homepage holt Termine, Ergebnisse und Sponsoren aus dem Portal) beschreibt [Homepage-Bausteine](homepage-bausteine.md).
 
 Ein Beitrag wird im Portal einmal geschrieben, auf Bildrechte geprüft, von einer zweiten Person freigegeben und dann
@@ -100,6 +99,41 @@ Unterschiede zur Homepage, die man kennen sollte:
 - **Zurücknehmen** löscht den Beitrag bei Facebook endgültig (einen Papierkorb gibt es über die Schnittstelle nicht).
   Im Portal bleibt er und lässt sich neu übertragen.
 
+## 2b. Instagram (einmalig, ca. 15 Minuten, wenn Facebook schon eingerichtet ist)
+
+Instagram läuft über **denselben Zugang wie die Facebook-Seite** (gleiche Meta-App, gleicher Seiten-Token). Es gibt
+keinen eigenen Reiter.
+
+1. **Business-Konto:** In der Instagram-App *Einstellungen → Kontotyp und Tools → Zu professionellem Konto wechseln →
+   Business*. Kostenlos; Beiträge und Follower bleiben. Ein privates Konto nimmt Meta über die Schnittstelle nicht an.
+2. **Mit der Facebook-Seite verknüpfen:** auf Facebook in den Einstellungen der Seite unter *Verknüpfte Konten →
+   Instagram* das Konto verbinden (laut Stand 12.12. schon geschehen – bitte prüfen).
+3. **Rechte ergänzen:** in der Meta-App zusätzlich **`instagram_basic`** und **`instagram_content_publish`** hinzufügen
+   und den Seiten-Token wie in 2a, Schritte 5 bis 8, **neu erzeugen** (ein alter Token kennt die neuen Rechte nicht).
+4. **Prüfen** unter *Administration → Schnittstellen → Facebook* meldet jetzt zusätzlich „Instagram: Konto „…“ erreichbar“.
+   Das Feld *Kennung des Instagram-Kontos* bleibt leer – das Portal nimmt das mit der Seite verknüpfte Konto.
+5. **Portal-Adresse:** Instagram lädt die Bilder selbst aus dem Portal. Unter *Administration → Einstellungen* muss die
+   Portal-Adresse (`https://…`) stehen und aus dem Internet erreichbar sein (ist sie wegen der öffentlichen Formulare).
+
+**Instagram am Beitrag:** In „3. Kanäle und Zeitpunkt“ das Häkchen **Instagram** setzen (bei neuen Beiträgen aus).
+Optional ein **eigener Text für Instagram**; das Feld zeigt Zeichen (höchstens 2.200) und Hashtags (höchstens 30). Die
+Vorschau rechts zeigt den Bildausschnitt und die Bildunterschrift.
+
+Was man wissen muss:
+
+- **Mindestens ein Bild**, sonst lässt sich der Beitrag nicht einreichen. Mehrere Bilder (bis 10) werden ein **Karussell**.
+- **Zuschnitt:** Das Portal schneidet jedes Bild aus der Mitte auf 4:5 (hoch) bis 1,91:1 (quer), im Karussell alle auf
+  das Seitenverhältnis des ersten, verkleinert auf 1.440 Pixel Breite und speichert als JPEG. Die Bilder im Portal bleiben
+  unverändert.
+- **Links** sind auf Instagram nicht anklickbar. Hat der Beitrag einen Link, steht unter dem Text „Mehr dazu: Link in der
+  Bio.“ – den Link in der Bio pflegt ihr in der Instagram-App.
+- **Kein Ändern:** Instagram erlaubt über die Schnittstelle keine Änderung. *Erneut übertragen* ohne Änderung tut nichts;
+  nach *Überarbeiten* und neuer Freigabe legt das Portal den Beitrag neu an und löscht den alten (Likes und Kommentare
+  gehen verloren). Deshalb vor der Freigabe die Vorschau genau ansehen.
+- **Zurücknehmen** löscht den Beitrag bei Instagram (seit Dezember 2025 über die Schnittstelle möglich). Klappt das
+  nicht, steht es am Kanal – dann in der Instagram-App löschen.
+- **Grenze:** höchstens 100 Beiträge je 24 Stunden; keine Kosten.
+
 ## 3. Berechtigungen
 
 | Berechtigung | Darf | Vorgabe |
@@ -118,6 +152,8 @@ Neue Rolle **Pressewart**: schreibt und reicht ein, gibt nicht frei. Die Schnitt
 - WordPress bekommt: Titel, Text als HTML, erstes Bild als Beitragsbild, weitere Bilder unter dem Text, den Link als
   Absatz „Mehr erfahren“, die Kategorie.
 - Facebook bekommt: Titel und Text ohne Formatzeichen (oder den eigenen Text), alle Bilder bzw. ohne Bilder den Link.
+- Instagram bekommt: Titel und Text ohne Formatzeichen (oder den eigenen Text) als Bildunterschrift, mit Link den Hinweis
+  „Link in der Bio“, die Bilder zugeschnitten als JPEG (ein Bild oder Karussell).
 - Schlägt die Übertragung fehl (Homepage oder Facebook nicht erreichbar, Passwort falsch, Token abgelaufen), steht der Fehler am Kanal und im
   Arbeitsvorrat. **Erneut übertragen** holt sie nach; schon hochgeladene Bilder werden nicht doppelt hochgeladen.
 - Ein in WordPress bereits veröffentlichter Beitrag bleibt bei einer Änderung veröffentlicht, auch wenn neue Beiträge
@@ -128,7 +164,10 @@ Neue Rolle **Pressewart**: schreibt und reicht ein, gibt nicht frei. Die Schnitt
 - Markierte Personen stehen in der **Datenauskunft** („Veröffentlichte Beiträge (auf einem Bild markiert)“).
 - Die Auswahl der Mitglieder zeigt nur Name, „unter 18“ und Einwilligung ja/nein, kein Geburtsdatum.
 - Änderungen an Beitrag und Einstellungen stehen in der Änderungshistorie.
-- Facebook: Mit der Übertragung gehen Text und Bilder an Meta (auch in die USA). Für die Seite ist der Verein mit Meta
+- Instagram: Für die Übertragung liegen die zugeschnittenen Bilder kurz unter einer öffentlichen Adresse mit nicht
+  erratbarem Schlüssel (48 Zeichen) – nur für freigegebene Beiträge, gelöscht nach der Übertragung, spätestens nach 7 Tagen
+  nicht mehr abrufbar.
+- Facebook und Instagram: Mit der Übertragung gehen Text und Bilder an Meta (auch in die USA). Für die Seite ist der Verein mit Meta
   gemeinsam verantwortlich; die Bildrechte-Prüfung gilt für alle Kanäle gleich. Der Seiten-Token steht
   wie die übrigen Zugangsdaten bei den Schnittstellen, erscheint in keiner Antwort und geht nur als Kopfzeile an Meta.
 - Widerruft ein Mitglied später die Einwilligung, hilft die Datenauskunft, die betroffenen Beiträge zu finden; sie
@@ -139,21 +178,28 @@ Neue Rolle **Pressewart**: schreibt und reicht ein, gibt nicht frei. Die Schnitt
 - Server `modules/tco/server/veroeffentlichen/`: `regeln.ts` (Vier-Augen, Bildrechte, Vorlagen, ohne Datenbank testbar),
   `logik.ts`, `wordpress.ts` (REST `/wp-json/wp/v2/media`, `/posts`, `/categories`, `/users/me`), `facebook.ts`
   (Graph-Schnittstelle: `POST /<seite>/photos` mit `published=false`, `POST /<seite>/feed` mit `attached_media` bzw. `link`,
-  `POST /<beitrag>` zum Ändern des Textes, `DELETE /<beitrag>`, `GET /me` für den Test), `routes.ts`.
+  `POST /<beitrag>` zum Ändern des Textes, `DELETE /<beitrag>`, `GET /me` für den Test), `instagram.ts` (gleicher
+  Token: `GET /<seite>?fields=instagram_business_account`, `POST /<konto>/media` mit `image_url` bzw. `is_carousel_item`,
+  Karussell `media_type=CAROUSEL`, Warten auf `status_code=FINISHED`, `POST /<konto>/media_publish`, `DELETE /<beitrag>`),
+  `instagram-bild.ts` (Zuschnitt und JPEG in reinem JavaScript mit `jpeg-js` und `pngjs`), `routes.ts`
+  (öffentlich: `GET /api/m/tco/veroeffentlichen/ig-bild/<schlüssel>.jpg`).
 - Tabellen `tco.pub_cfg`, `pub_beitraege`, `pub_bilder`, `pub_bild_personen`, `pub_kanaele` (ein Satz je Beitrag und Kanal,
-  damit Facebook und Instagram ohne Umbau dazukommen).
+  damit Facebook und Instagram ohne Umbau dazukommen), `pub_ig_bilder` (für Instagram aufbereitete Bilder, nur während der Übertragung).
 - Verbindung `tco.wordpress` in `core.verbindungen` (Basic-Auth mit Anwendungspasswort).
-- Verbindung `tco.facebook` (Seiten-Token als Geheimnis, Einstellungen `seite` und `version`, Vorgabe v27.0). Meta lässt
+- Verbindung `tco.facebook` (Seiten-Token als Geheimnis, Einstellungen `seite`, `version` (Vorgabe v27.0) und optional
+  `instagram` (Kennung des Kontos, leer = das mit der Seite verknüpfte)). Meta lässt
   jede Version etwa zwei Jahre laufen; die Version lässt sich an der Schnittstelle umstellen, ohne das Portal zu ändern.
   Ergebnis der täglichen Prüfung in `tco.pub_cfg` (`fb_fehler`, `fb_geprueft_am`), Job `tco.veroeffentlichen.facebook`.
 - Oberfläche `modules/tco/web/veroeffentlichen/`. Tests `server/test/tco_veroeffentlichen.test.ts` gegen eine
   nachgebaute WordPress-Schnittstelle, `server/test/tco_veroeffentlichen_facebook.test.ts` gegen eine nachgebaute
-  Graph-Schnittstelle. **Gegen das echte Facebook ist die Anbindung noch nicht erprobt** – der erste Beitrag nach dem
+  Graph-Schnittstelle, `server/test/tco_veroeffentlichen_instagram.test.ts` gegen eine nachgebaute Instagram-Schnittstelle,
+  die die Bilder wie Instagram über die öffentliche Adresse lädt. **Gegen das echte Facebook und Instagram ist die Anbindung noch nicht erprobt** – der erste Beitrag nach dem
   Einrichten ist der eigentliche Test (am besten ein unverfänglicher Beitrag, der sich notfalls gleich zurücknehmen lässt).
 
 ## 7. Noch nicht enthalten
 
-- Instagram (#699); eigene Textfassung für die Homepage (für Facebook vorhanden).
+- Eigene Textfassung für die Homepage (für Facebook und Instagram vorhanden).
+- Instagram: Reels, Videos, Storys, Personen markieren, eigener Bildausschnitt (bisher immer aus der Mitte).
 - Facebook: Videos, Umfragen, Beiträge im Namen von Personen, Auswertung von Reichweite und Kommentaren.
 - Vorlage „aus Turnier“ (bisher Termin und Spielbericht).
 - Rückmeldung, ob ein als Entwurf übertragener Beitrag in WordPress inzwischen veröffentlicht wurde.

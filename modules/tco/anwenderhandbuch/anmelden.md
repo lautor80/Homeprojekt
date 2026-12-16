@@ -15,6 +15,8 @@ Dieses Kapitel zeigt dir, wie du deinen Zugang zum Vereinsportal einrichtest, di
 
 Es gibt drei Wege zu deinem Zugang. Du brauchst nur einen davon.
 
+![Erster Schritt der Registrierung: Mitglied des Vereins oder externer Hallennutzer](bilder/anmelden-registrieren.png)
+
 | Deine Lage | Dein Weg |
 | --- | --- |
 | Du hast eine Einladung bekommen (E-Mail oder Brief). | Weg A: Einladung vom Verein |
@@ -24,6 +26,8 @@ Es gibt drei Wege zu deinem Zugang. Du brauchst nur einen davon.
 ## Weg A: Einladung vom Verein
 
 Der Verein hat dir eine E-Mail oder einen Brief mit einem persönlichen Link und einem QR-Code geschickt. Die Einladung gilt **30 Tage**, nur für dich und nur einmal.
+
+![Seite aus dem Einladungslink: Begrüßung mit Namen, Benutzername vorgeschlagen, Kennwort und Einverständnis (Beispiel mit erfundenen Namen)](bilder/anmelden-einladung.png)
 
 1. Klicke auf den Link in der E-Mail oder scanne den QR-Code aus dem Brief mit der Kamera deines Handys.
 2. Das Portal begrüßt dich mit deinem Namen und schlägt einen **Benutzernamen** vor. Du kannst ihn so lassen oder ändern.
@@ -35,6 +39,8 @@ Der Verein hat dir eine E-Mail oder einen Brief mit einem persönlichen Link und
 ## Weg B: Schnellweg ohne Einladung
 
 Dieser Weg funktioniert, wenn der Verein deine E-Mail-Adresse und dein Geburtsdatum kennt. Du musst dann nicht auf eine Freigabe warten.
+
+![Schnellweg: E-Mail-Adresse und Geburtsdatum eintragen, dann Weiter (Beispiel mit erfundenen Angaben)](bilder/anmelden-schnellweg.png)
 
 1. Öffne die Anmeldeseite des Portals und klicke ganz unten auf **Zum Vereinsportal registrieren**.
 2. Wähle **Mitglied des Vereins**.
@@ -48,6 +54,8 @@ Siehst du statt der grünen Meldung einen blauen Hinweis und ein längeres Formu
 ## Weg C: Vollständige Registrierung
 
 Diesen Weg brauchst du, wenn der Schnellweg dich nicht findet, zum Beispiel weil der Verein eine andere E-Mail-Adresse von dir hat. Hier prüft ein Mensch im Verein deine Angaben. Das kann etwas dauern.
+
+![Vollständige Registrierung, wenn der Schnellweg dich nicht findet: Name und Anschrift ergänzen](bilder/anmelden-registrierung.png)
 
 ```ablauf
 Du: Registrierung absenden
@@ -67,10 +75,14 @@ Du: E-Mail abwarten und anmelden
 
 Manchmal legt der Verein den Zugang für dich an. Dann musst du dich nicht registrieren.
 
+![Seite aus dem Link „Kennwort festlegen“: neues Kennwort zweimal eintippen](bilder/anmelden-kennwort-festlegen.png)
+
 - **E-Mail mit Link „Kennwort festlegen“:** Klicke auf den Link und tippe dein eigenes Kennwort zweimal ein. Der Link gilt **48 Stunden** und nur einmal.
 - **Startkennwort vom Verein:** Melde dich mit Anmeldename und Startkennwort an. Das Portal fragt dann sofort nach einem eigenen Kennwort.
 
 ## Anmelden
+
+![Anmeldeseite mit Benutzer, Passwort, Anmelden und Passwort vergessen? (Beispiel mit erfundenem Benutzernamen)](bilder/anmelden-anmelden.png)
 
 1. Öffne die Anmeldeseite des Portals.
 2. Trage deinen **Benutzernamen** und dein **Kennwort** ein. Statt des Benutzernamens geht auch deine E-Mail-Adresse.
@@ -79,6 +91,8 @@ Manchmal legt der Verein den Zugang für dich an. Dann musst du dich nicht regis
 ## Passwort vergessen
 
 Du weißt dein Kennwort nicht mehr? Dann vergibst du einfach ein neues. Du brauchst dafür nur Zugriff auf dein E-Mail-Postfach.
+
+![Passwort vergessen: Benutzer oder E-Mail eintragen und Link anfordern](bilder/anmelden-passwort-vergessen.png)
 
 1. Klicke auf der Anmeldeseite unter dem blauen Knopf auf **Passwort vergessen?**
 2. Trage deinen Benutzernamen oder deine E-Mail-Adresse ein und klicke auf **Link anfordern**.

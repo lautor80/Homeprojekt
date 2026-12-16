@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 40
 apps: /tco/meine-arbeitsstunden
 fuer: Mitglieder
-stand: 2026-12-15
+stand: 2026-12-16
 ---
 Hier siehst du, wie viele Arbeitsstunden du in diesem Jahr für den Verein leisten sollst und wie viele schon zählen. Stunden, die du geleistet hast, meldest du hier selbst.
 
@@ -13,6 +13,8 @@ Du findest die App im Menü unter **Mein Bereich → Meine Arbeitsstunden**.
 ![Meine Arbeitsstunden: Soll, bestätigte und gemeldete Stunden, Stunden melden und die eigene Liste (Testdaten)](bilder/meine-arbeitsstunden.png)
 
 ## So meldest du Stunden
+
+![Stunden melden mit Datum, Stunden und Tätigkeit, rechts Melden (Testdaten)](bilder/meine-arbeitsstunden-melden.png)
 
 1. Öffne auf der Startseite **Meine Arbeitsstunden**.
 2. Wähle unter **Stunden melden** das **Datum**. Es darf nicht in der Zukunft liegen.
@@ -25,6 +27,8 @@ Deine Meldung steht jetzt unten in der Liste **Meine Stunden** mit dem Status �
 
 ## Was passiert danach?
 
+![So sieht der Vorstand die Meldungen: je Zeile Bestätigen oder Ablehnen (Testdaten)](bilder/arbeitsstunden-meldungen.png)
+
 ```ablauf
 Mitglied: Stunden melden
 Vorstand: Meldung prüfen
@@ -35,6 +39,8 @@ Kassenwart: Fehlstunden abrechnen
 Der Vorstand sieht deine Meldung in seinem Arbeitsvorrat und bestätigt sie oder lehnt sie ab. Erst bestätigte Stunden zählen. Wird eine Meldung abgelehnt, steht die Begründung direkt bei der Meldung.
 
 ## Deinen Stand lesen
+
+![Mein Stand: Soll, Geleistet (bestätigt), Gemeldet, noch offen und Fehlstunden (Testdaten)](bilder/meine-arbeitsstunden-stand.png)
 
 | Feld | Bedeutung |
 | --- | --- |
@@ -47,11 +53,15 @@ Der Vorstand sieht deine Meldung in seinem Arbeitsvorrat und bestätigt sie oder
 
 **Meine Stunden** listet deine Meldungen mit **Datum**, **Arbeitseinsatz (Vereinskalender)** bzw. **Tätigkeit**, **Stunden** und **Status** (gemeldet, bestätigt, abgelehnt mit Begründung). Offene Meldungen ziehst du mit dem Papierkorb (**Meldung zurückziehen**) zurück.
 
+![Meine Stunden mit Status gemeldet, abgelehnt (mit Begründung) und bestätigt, Papierkorb zum Zurückziehen (Testdaten)](bilder/meine-arbeitsstunden-liste.png)
+
 **Angerechnete Projektstunden** zeigt bestätigte Stunden aus Projekten mit **Datum**, **Projekt**, **Tätigkeit** und **Stunden**. Sie zählen beim Stand unter „Geleistet (bestätigt)“ mit.
 
 ## Funktionen im Einzelnen
 
 Die App braucht das Recht **Meine Arbeitsstunden** (Administration → Rollen) und einen Zugang, dem ein Mitglied zugeordnet ist.
+
+![Meine Arbeitsstunden mit Jahresauswahl oben rechts, Melden und Papierkorb in der Liste (Testdaten)](bilder/meine-arbeitsstunden-seite.png)
 
 ### Melden
 - **So geht es:** Unter **Stunden melden** Datum, optional Arbeitseinsatz, Stunden und Tätigkeit eintragen, **Melden**.

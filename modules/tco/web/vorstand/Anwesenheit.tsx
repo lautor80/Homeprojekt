@@ -125,7 +125,7 @@ export function AnwesenheitScan() {
               <Button design="Emphasized" disabled={busy} style={{ height: '3.5rem', fontSize: '1.125rem' }} onClick={bestaetigen}>Ich bin da</Button>
             </>
           ) : (
-            <MessageStrip design="Critical" hideCloseButton>Ihr Benutzer ist keinem Mitglied zugeordnet. Bitte bei der Sitzungsleitung melden – sie trägt Sie von Hand ein.</MessageStrip>
+            <MessageStrip design="Critical" hideCloseButton>Dein Benutzer ist keinem Mitglied zugeordnet. Bitte bei der Sitzungsleitung melden – sie trägt dich von Hand ein.</MessageStrip>
           )}
         </div>
       )}

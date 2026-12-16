@@ -14,6 +14,8 @@ Du findest beide Apps im Menü unter **Finanzen**. Beide lesen die Buchhaltung n
 
 ## Jahresabschluss: die Seite auf einen Blick
 
+![Bereich Anlagevermögen und Abschreibungen mit Buchwerten und AfA des Jahres (Beträge verfremdet)](bilder/abschluss-anlagevermoegen.png)
+
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | Geschäftsjahr, **PDF erzeugen**, Neu berechnen (Pfeile) |
@@ -102,6 +104,8 @@ Kassenprüfer: Abschließen und bestätigen
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte unter **Administration → Rollen**: Jahresabschluss *anzeigen* und *pflegen*; Kassenprüfung *ansehen*, *Kasse prüfen* (Kassenprüfer) und *Stellung nehmen* (Kassenwart).
+
+![Dialog „PDF erzeugen“: EAR, Steuererklärung und Anlagevermögen in einem Dokument](bilder/abschluss-pdf.png)
 
 ### Anlageobjekt anlegen, ändern, löschen
 

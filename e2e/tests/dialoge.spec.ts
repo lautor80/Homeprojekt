@@ -33,3 +33,27 @@ test('Rechner (1440 px): Dialog bleibt ein Fenster in Größe XL (64 rem)', asyn
   expect(b.x).toBeGreaterThan(40);
   expect(b.y).toBeGreaterThan(0);
 });
+
+/**
+ * „Rechnungen ohne Hallenbuchung“ (Hallenabrechnung, 16.12.2026): Die UI5-Felder füllten ihre Rasterspalten nicht, Menge und
+ * Preis liefen bei 1400 px über den Rand – der Dialog ließ sich seitlich verschieben. Der Inhalt muss in die Breite passen.
+ */
+for (const breite of [1400, 1024]) {
+  test(`Rechnungen ohne Hallenbuchung (${breite} px): nichts zum seitlichen Verschieben`, async ({ page }) => {
+    await page.setViewportSize({ width: breite, height: 900 });
+    await alsAdminAnmelden(page);
+    await page.goto('/tco/halle');
+    await expect(page.locator('.portal-seite-laedt')).toHaveCount(0, { timeout: 20_000 });
+    // Knopf steht je nach Breite in der Werkzeugleiste oder im Überlauf – direkt auslösen
+    await page.locator('ui5-button[icon="create-form"]').first().evaluate((b) => (b as HTMLElement).click());
+    const dialog = page.locator('ui5-dialog[open]').first();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.portal-sr__pos')).toBeVisible();
+    await page.waitForTimeout(300);
+    const m = await dialog.evaluate((d) => {
+      const c = d.shadowRoot!.querySelector('.ui5-popup-content')!;
+      return { scroll: c.scrollWidth, sichtbar: c.clientWidth };
+    });
+    expect(m.scroll).toBeLessThanOrEqual(m.sichtbar);
+  });
+}

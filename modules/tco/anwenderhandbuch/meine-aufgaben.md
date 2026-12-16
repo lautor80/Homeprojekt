@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Mein Bereich → Meine Aufgaben**.
 
 Oben stehen dein Name, die Zahl der offenen Aufgaben und neuer Antworten. Mit **auch erledigte** blendest du erledigte und entfallene Aufgaben ein.
 
+![Meine Aufgaben nach Thema gruppiert: Termin, Antworten, Dateien, Ansprechpartner und Stand (Beispiel mit erfundenen Namen)](bilder/meine-aufgaben-liste.png)
+
 | Bereich | Inhalt |
 | --- | --- |
 | **Offene Abstimmungen (Umlaufbeschluss)** | Beschlüsse, bei denen deine Stimme fehlt (nur für Vorstandsmitglieder) |
@@ -52,6 +54,8 @@ Für den Vorstand gibt es zusätzlich **Ändern** (Titel, Verantwortlichen, Term
 
 ## So bearbeitest du eine Aufgabe
 
+![Eine Aufgabe bearbeiten: Erledigt, Verlauf mit Antworten, Dateien und Links (Beispiel mit erfundenen Namen)](bilder/meine-aufgaben-bearbeiten.png)
+
 1. Öffne **Meine Aufgaben** und tippe die Aufgabe an.
 2. Lies **Was ist zu tun** und die bisherigen Antworten.
 3. Setze den Stand auf **In Arbeit**, sobald du anfängst.
@@ -59,6 +63,8 @@ Für den Vorstand gibt es zusätzlich **Ändern** (Titel, Verantwortlichen, Term
 5. Bist du fertig, setze **Erledigt** und bestätige die Rückfrage **Aufgabe erledigt**. Zurücknehmen (**Wieder öffnen**) kann nur der Vorstand; schreib ihm dazu eine Antwort.
 
 ## Was passiert danach?
+
+![Verlauf mit Systemeinträgen: jeder Wechsel des Stands steht mit Name und Zeit unter den Antworten (Beispiel mit erfundenen Namen)](bilder/meine-aufgaben-verlauf.png)
 
 ```ablauf
 Vorstand: Aufgabe zuweisen
@@ -73,9 +79,13 @@ Du bekommst eine E-Mail, wenn dir eine Aufgabe zugewiesen wird, und eine Erinner
 
 Wer keinen Zugang hat, bekommt mit der E-Mail einen **persönlichen Link**. Darüber sieht er die Aufgabe, meldet „Ich bin dran“ oder „Erledigt“ und schreibt eine Anmerkung, ohne sich anzumelden. Der Link gilt bis 60 Tage nach dem Termin.
 
+![Kopf einer Aufgabe in den Vorstandssitzungen: rechts „persönlichen Link kopieren“ und „per E-Mail benachrichtigen“ für Helfer ohne Portalzugang](bilder/aufgabe-link.png)
+
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. Die App sehen alle mit dem Recht *Helfer* der Vorstandssitzungen oder *Vorstandssitzungen ansehen*; jeder sieht nur die eigenen Aufgaben.
+
+![Dateien und Links zur Aufgabe: hineinziehen, klicken oder Bildschirmfoto mit Strg+V, Link verknüpfen](bilder/aufgabe-dateien.png)
 
 ### In Arbeit melden
 

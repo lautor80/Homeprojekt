@@ -66,6 +66,8 @@ Wurde außerhalb des Portals abgerechnet, vermerkst du das mit **Abrechnung … 
 
 ## Zuwendungsbestätigungen: die Seite auf einen Blick
 
+![Zuwendungsbestätigungen, Reiter Vorschlag: Spender mit offenen Spenden und Stand (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/zuwendung-vorschlag.png)
+
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | **Jahreslauf …**, Zahnrad zu den Einstellungen |
@@ -128,11 +130,15 @@ Portal: Per E-Mail senden oder drucken
 
 Unter **Administration → Einstellungen → TC Oberthal → Finanzen → Zuwendungsbestätigungen**: **Steuerbegünstigung** (Art des Bescheids, **Finanzamt**, Datum, Veranlagungszeitraum, begünstigter Zweck), **Unterzeichner** (Ort, Name, **Funktion**, Unterschrift als Bild), **Was zählt als Spende?** (Spendenkonten und Spenden-Beitragsarten der Sollstellung), **Versand** und die **Textbausteine** der Bestätigung.
 
+![Einstellungen → Finanzen → Zuwendungsbestätigungen: Bescheid des Finanzamts und Unterzeichner (Beispiel mit erfundenen Angaben)](bilder/zuwendung-einstellungen.png)
+
 > Vor der ersten Ausstellung den Wortlaut mit dem amtlichen Muster abgleichen.
 
 ## Funktionen im Einzelnen: Sponsoren
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Sponsoren ansehen …*, *Sponsoren und Verträge pflegen …* und *Rechnungen aus den Sponsorenverträgen erstellen …* unter **Administration → Rollen**. Änderungen stehen in der **Änderungshistorie**.
+
+![Dialog „Sponsor anlegen“: Name, Anschrift, Kontakt, Mitglied, Notiz und Anzeige auf der Vereinshomepage](bilder/sponsor-anlegen.png)
 
 ### Sponsor anlegen / ändern
 - **So geht es:** **Sponsor anlegen** bzw. Symbol **Sponsor ändern** → Angaben, ggf. Logo (**Entfernen** löscht es) → **Sichern**.
@@ -172,6 +178,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ## Funktionen im Einzelnen: Zuwendungsbestätigungen
 
 Ansehen braucht *Zuwendungsbestätigungen ansehen …*, alles andere *Zuwendungsbestätigungen ausstellen …*, die Einstellungen *Einstellungen der Zuwendungsbestätigungen pflegen …*.
+
+![Spenden eines Spenders: Spenden auswählen, Aufwandsverzicht, Vorschau und Einzel- oder Sammelbestätigung ausstellen (Beispiel mit erfundenen Namen)](bilder/zuwendung-spenden.png)
 
 ### Bestätigung ausstellen (Einzel / Sammel)
 - **So geht es:** Reiter **Vorschlag** → beim Spender **Spenden** → Spenden wählen → **Vorschau** → **Einzelbestätigung ausstellen** bzw. **Sammelbestätigung ausstellen (n)**.

@@ -57,6 +57,32 @@ export interface HomeTile {
   kpi?: () => Promise<TileKpi>;
 }
 
+/** Inhalt einer Zusatzkachel: Kennzahl, darunter ein Balken (Anteil 0–1, z. B. verbrauchtes Guthaben) und eine Zeile (z. B. Reichweite) */
+export interface KachelInhalt {
+  kpi: TileKpi;
+  /** Anteil für den Balken unter der Kennzahl (0–1); fehlt = kein Balken */
+  anteil?: number;
+  /** Zeile unter dem Balken, z. B. „reicht bis 16.09.2027“; `zeileState` färbt sie (z. B. Critical, wenn knapp) */
+  zeile?: string;
+  zeileState?: TileKpi['state'];
+}
+
+/**
+ * Zusätzliche Kachel auf der Startseite, die keine eigene App ist, sondern in eine App springt (z. B. ein Kapitel der
+ * Einstellungen). Sie steht direkt hinter der Kachel der App `neben` und lässt sich wie eine App als Favorit anpinnen.
+ */
+export interface StartKachel {
+  text: string;
+  subtitle?: string;
+  icon: string;
+  /** Ziel beim Klick (mit Abfrage, z. B. /admin/einstellungen?kapitel=tco.claude) – zugleich der Schlüssel des Favoriten */
+  path: string;
+  permission: string;
+  /** Pfad der App, hinter deren Kachel diese steht */
+  neben: string;
+  inhalt: () => Promise<KachelInhalt>;
+}
+
 /** Kapitel der App „Einstellungen“ (#232, E1): Ein Modul meldet seine Einstellungen als Kapitel an, statt eine eigene App dafür zu führen */
 export interface EinstellungsKapitel {
   /** eindeutig im Modul – steht als ?kapitel=<modul>.<id> in der Adresse */
@@ -110,6 +136,8 @@ export interface WebModule {
   nav: NavEntry[];
   routes: RouteDef[];
   tiles?: HomeTile[];
+  /** Zusatzkacheln der Startseite (StartKachel), z. B. „Claude-Verbrauch“ hinter „Einstellungen“ */
+  startKacheln?: StartKachel[];
   /**
    * Optionaler Inhalt für die Startseite oberhalb der Kacheln (z. B. ein Dashboard mit Kennzahlen).
    * Wird nur gezeigt, wenn der Benutzer die Berechtigung hat.

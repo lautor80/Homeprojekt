@@ -72,7 +72,12 @@ test('Startseite: Anordnung mit Ordnern und Ausgeblendeten gilt auf allen Gerät
   const wert = { 'TC Oberthal/Finanzen': { reihe: ['/tco/fi', { ordner: 'o1', name: 'Saisonstart', apps: ['/tco/soll', '/tco/halle'] }], aus: ['/tco/konten'] } };
   assert.equal((await admin('PUT', '/api/auth/einstellungen/startseite.anordnung', { wert })).status, 200);
   assert.deepEqual((await handy('GET', '/api/auth/me')).body.einstellungen['startseite.anordnung'], wert);
+  // Zusatzkacheln (Claude-Verbrauch) haben eine Abfrage im Pfad – auch sie lassen sich anpinnen und anordnen
+  const claude = '/admin/einstellungen?kapitel=tco.claude';
+  assert.equal((await admin('PUT', '/api/auth/einstellungen/startseite.anordnung', { wert: { Favoriten: { reihe: [claude, '/tco/fi'] } } })).status, 200);
+  assert.equal((await admin('PUT', '/api/auth/einstellungen/favoriten', { wert: [claude] })).status, 200);
   for (const boese of [
+    { x: { reihe: ['/a?x=<script>'] } },
     { x: { reihe: ['https://boese.example'] } },
     { x: { reihe: [{ ordner: 'o1', name: '', apps: [] }] } },
     { x: { reihe: [{ ordner: '../x', name: 'A', apps: [] }] } },

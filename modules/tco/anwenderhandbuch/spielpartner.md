@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Mein Bereich → Spielpartner finden**. Sie 
 
 ## Die Seite auf einen Blick
 
+![Reiter Gesuche mit Filtern „Passend zu meiner LK“, Einzel und Doppel/Mixed und den offenen Gesuchen (Beispiel mit erfundenen Namen)](bilder/spielpartner-gesuche.png)
+
 | Element | Inhalt |
 | --- | --- |
 | **Gesuch aufgeben** (oben rechts) | öffnet das Formular für ein neues Gesuch |
@@ -38,6 +40,8 @@ Das Portal prüft, ob zur gewählten Zeit noch ein Platz frei ist. Es reserviert
 
 Jede Karte unter **Gesuche** zeigt Spielform, Termin oder „flexibel“, Ort, Nachricht, Name und Leistungsklasse (bei Externen „Hallennutzer“).
 
+![Zusage auf ein Gesuch: Terminvorschlag schreiben, Kontaktdaten freigeben und Zusage senden (Beispiel mit erfundenen Namen)](bilder/spielpartner-zusagen.png)
+
 1. Klicke **Mitspielen** (fester Termin) bzw. **Termin vorschlagen** (flexibel).
 2. Schreib eine Nachricht, bei flexiblen Gesuchen z. B. „Dienstag ab 18 Uhr“.
 3. Lass den Haken **Meine Telefonnummer und E-Mail-Adresse anzeigen, wenn … annimmt** gesetzt oder nimm ihn heraus.
@@ -46,6 +50,8 @@ Jede Karte unter **Gesuche** zeigt Spielform, Termin oder „flexibel“, Ort, N
 ## Meine
 
 **Meine Gesuche**: je Gesuch die Zusagen mit Name, LK und Nachricht. Mit **Annehmen** bzw. **Ablehnen** antwortest du; nach dem Annehmen steht dort **Kontakt:** mit Telefon und E-Mail (wenn freigegeben). **Ändern** passt Termin, Ort oder Spielform an (bestehende Zusagen werden dann zurückgesetzt), **Zurückziehen** nimmt das Gesuch zurück. Ist ein Termin vereinbart, öffnet **Platz buchen** den Buchungskalender an diesem Tag.
+
+![Reiter Meine: eigene Gesuche und eigene Zusagen](bilder/spielpartner-meine.png)
 
 **Meine Zusagen**: Gesuche, auf die du zugesagt hast, mit Status. **Zurückziehen** nimmt eine offene Zusage zurück, **Absagen** eine angenommene.
 
@@ -60,9 +66,13 @@ Mitglied: Platz buchen
 
 Unter **Mein Profil** schaltest du **Ich suche Spielpartner** ein, kreuzt an, wann du meist kannst, und klickst **Sichern** (**Verwerfen** setzt zurück). Unter **Passende Spieler** siehst du dann andere, sortiert nach gemeinsamen Zeiten und Leistungsklasse. **Anfragen** öffnet ein Textfeld; **Anfrage senden** schickt ihnen eine Nachricht.
 
+![Reiter Spieler: eigenes Profil mit Zeiten, Einzel/Doppel und Halle/Freiplatz, darunter passende Spieler](bilder/spielpartner-spieler.png)
+
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Alle Funktionen hier brauchen das Recht *Spielpartner finden: Gesuche aufgeben und darauf zusagen …*; dein Benutzer muss einem Mitglied oder Hallennutzer zugeordnet sein.
+
+![Gesuch aufgeben: Spielform, Wann, Ort und freie Zeit](bilder/spielpartner-gesuch.png)
 
 ### Gesuch aufgeben
 - **So geht es:** **Gesuch aufgeben** → Spielform, Wann, Ort, LK, Nachricht → **Veröffentlichen**.

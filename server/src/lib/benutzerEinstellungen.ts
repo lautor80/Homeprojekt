@@ -9,8 +9,8 @@ import { z } from 'zod';
 import { sql } from '../db.js';
 import { BusinessError } from '../errors.js';
 
-/** Pfad einer App aus dem Menü */
-const PFAD = z.string().regex(/^\/[\w\-/:]*$/).max(120);
+/** Pfad einer App aus dem Menü – Zusatzkacheln (z. B. Claude-Verbrauch) tragen eine Abfrage: /admin/einstellungen?kapitel=tco.claude */
+const PFAD = z.string().regex(/^\/[\w\-/:]*(\?[\w\-=.&]*)?$/).max(120);
 
 export const EINSTELLUNGEN = {
   /** Navigation: automatisch (Handy/Tablet nur Kacheln, PC mit Seitenleiste), immer Kacheln oder immer Seitenleiste */

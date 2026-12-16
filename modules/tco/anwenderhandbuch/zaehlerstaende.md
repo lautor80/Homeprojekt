@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Instandhaltung → Zählerstände**.
 
 Oben stehen **Überfällige Ablesungen** und **Zähler gesamt (aktiv)**. Daneben:
 
+![Kopf der Zählerstände: Zählerstand erfassen, Importieren, Ablesebogen und CSV-Export, Überfällige Ablesungen und Zähler gesamt, darunter die Reiter (Testdaten)](bilder/zaehler-kopf.png)
+
 | Knopf | Wirkung |
 | --- | --- |
 | **Zählerstand erfassen** | Dialog zum Erfassen, siehe unten |
@@ -36,6 +38,8 @@ Die Reiter:
 
 Filter: **Medium** (Strom, Gas, Wasser, Wärme, PV-Erzeugung, Heizöl, Sonstiges), **Standort**, **Auswahl** (**nur überfällige**, **inaktive zeigen**) und **Darstellung** (**Karten** oder **Liste**).
 
+![Übersicht als Karten: ein Zähler überfällig (rot), die anderen mit Fälligkeit, Verbrauch, Prognose und Kurve der letzten 12 Monate (Testdaten)](bilder/zaehler-karten.png)
+
 Jede Karte zeigt Bezeichnung, Nummer, Medium und Standort, die Fälligkeit, **Letzter Stand** mit Datum, **Verbrauch lfd. Jahr**, **Prognose Jahr** mit Veränderung zum Vorjahr, **Kosten-Prognose** und eine Kurve **Monatsverbrauch 12 Monate**. Ein Klick öffnet die Detailseite.
 
 Die Fälligkeit steht als Ampel:
@@ -51,6 +55,8 @@ Die Fälligkeit steht als Ampel:
 Die Liste zeigt dieselben Werte in Spalten: **Zähler**, **Standort**, **Status**, **Letzter Stand**, **am**, **Verbrauch lfd. Jahr**, **Prognose**, **ggü. Vorjahr**, **Kosten-Prognose**, **12 Monate**.
 
 ## Am Zähler ablesen
+
+![Erfassung auf dem Handy nach dem QR-Code: Zähler vorbelegt, voriger Stand, Foto vom Zählwerk, Zählerstand sichern und Nächster Zähler (Testdaten)](bilder/zaehler-handy.png)
 
 1. Scanne den QR-Code am Zähler mit dem Handy. Die Erfassung öffnet sich mit dem richtigen Zähler.
 2. Trag den Stand ein und mach ein Foto vom Zählwerk.
@@ -75,6 +81,8 @@ Beim **Sichern** prüft das Portal den Stand („Wird geprüft …“). Ist der 
 
 Knöpfe: **Zählerstand erfassen**, **QR-Code** (zum Ausdrucken und Aufkleben) und **Stammdaten ändern** (nur Verwalter).
 
+![Detailseite eines Zählers: Kopf mit Fälligkeit und Preisen, Kennzahlen und Zählerstand-Verlauf (Testdaten)](bilder/zaehler-detail.png)
+
 | Bereich | Inhalt |
 | --- | --- |
 | **Kennzahlen** | **Letzte Ablesung**, **Nächste Ablesung fällig**, **Ø Verbrauch je Tag**, **Laufendes Jahr**, **Vorjahr**, **Prognose Jahr**, **Kosten-Prognose Jahr**, **Jahresziel** (mit Warnung „Jahresziel wird voraussichtlich überschritten“) |
@@ -87,15 +95,21 @@ Knöpfe: **Zählerstand erfassen**, **QR-Code** (zum Ausdrucken und Aufkleben) u
 
 Filter: **Zähler** (mehrere wählbar), **Von (Monat)**, **Bis (Monat)**, **Raster** (**Monat** oder **Jahr**), **Wert** (**Verbrauch** oder **Kosten**) und **CSV-Export** der gewählten Zähler im Zeitraum.
 
+![Auswertung mehrerer Zähler: Verbrauch je Monat als Säulen und Tabelle mit Summe (Testdaten)](bilder/zaehler-auswertung.png)
+
 Je Einheit erscheint ein Säulendiagramm und darunter eine Tabelle mit einer Spalte je Zähler und der **Summe**. Messen die Zähler in verschiedenen Einheiten (kWh, m³), gibt es je Einheit ein Diagramm – zum Vergleich über alle Zähler wählst du **Kosten**. Für Zähler ohne Preise werden keine Kosten berechnet. Diagramme lassen sich in eine Präsentation übernehmen.
 
 ## Ablesungen
 
 Alle Stände aller Zähler, mit Filter **Zähler**. Spalten: **Datum**, **Zähler**, **Stand**, **Art**, **Verbrauch seit vorher**, **Notiz**, **Erfasst von**, **Foto**. Die Art ist farbig markiert (Schätzung gelb, Zählerwechsel blau). Je Zeile **Ändern** (Stift) und **Löschen** (Papierkorb, mit Rückfrage und Grund).
 
+![Reiter Ablesungen: alle Stände mit Verbrauch seit vorher, Ändern und Löschen je Zeile (Testdaten)](bilder/zaehler-ablesungen.png)
+
 ## Stammdaten
 
 Nur wer die Instandhaltung verwaltet. **Zähler anlegen** bzw. Klick auf eine Zeile:
+
+![Reiter Stammdaten: Zähler mit Medium, Einheit, Faktor, Intervall, Preisen, Jahresziel und Status (Testdaten)](bilder/zaehler-stammdaten.png)
 
 | Feld | Inhalt |
 | --- | --- |
@@ -115,6 +129,8 @@ Die Liste zeigt **Nummer**, **Bezeichnung**, **Medium**, **Standort**, **Einheit
 
 ## Stände aus einer CSV-Datei übernehmen
 
+![CSV-Import nach Prüfen: zwei Zeilen in Ordnung, zwei mit Fehler, darunter Zählerstände übernehmen (Testdaten)](bilder/zaehler-import.png)
+
 1. Klicke das Import-Symbol und **Datei wählen**.
 2. Die Datei braucht die Spalten **Zähler** (Nummer wie Z0001, Gerätenummer oder Bezeichnung), **Datum** (TT.MM.JJJJ), **Stand** (Komma als Dezimalzeichen) und optional **Art** und **Notiz**, getrennt durch Semikolon.
 3. **Prüfen** zeigt je **Zeile** Zähler, Datum, Stand, Art und das Ergebnis der **Prüfung**.
@@ -123,6 +139,8 @@ Die Liste zeigt **Nummer**, **Bezeichnung**, **Medium**, **Standort**, **Einheit
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Zählerstände ansehen …*, *Zählerstände erfassen …* und *Zähler pflegen …* unter **Administration → Rollen**. Änderungen stehen in den Änderungsbelegen.
+
+![Dialog „Zählerstand erfassen“ mit Zähler, Datum, Stand, Art, Notiz und Foto (Testdaten)](bilder/zaehler-erfassen.png)
 
 ### Zählerstand erfassen
 - **So geht es:** **Zählerstand erfassen** (oder QR-Code am Zähler) → Zähler, Datum, Art, Stand, Foto, Notiz → **Sichern**; bei Warnung **Trotzdem sichern**.
