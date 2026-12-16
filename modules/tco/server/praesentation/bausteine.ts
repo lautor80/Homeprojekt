@@ -109,8 +109,16 @@ export const DIAGRAMME: Record<string, DiagrammDef> = {
     laden: async (db, j) => { const d = await chartClubhaus(db, j); return { kategorien: MON, serien: [{ name: 'Umsatz VK brutto', werte: d.map((x) => x.val1) }, { name: 'Rohertrag', werte: d.map((x) => x.val2) }] }; },
   },
   HAL_JAHRE: {
-    titel: 'Hallenbelegung der letzten fünf Jahre (Stunden, mit Jugendtraining)', bereich: 'Halle', art: 'SAEULEN',
-    laden: async (db) => { const d = await chartHalleJahre(db); return { kategorien: d.map((x) => x.label), serien: [{ name: 'Belegte Stunden', werte: d.map((x) => x.val1) }] }; },
+    titel: 'Hallenstunden der letzten fünf Jahre: Abo, Jugendtraining, Einzelbuchungen', bereich: 'Halle', art: 'SAEULEN',
+    stil: [{ farbe: '#5899DA' }, { farbe: '#19A979' }, { farbe: '#E8743B' }, { farbe: '#F5B04D' }],
+    laden: async (db) => {
+      const d = await chartHalleJahre(db);
+      const reihen = d.stacks.map((s) => ({ name: s.text, werte: d.groups.map((_, i) => d.values.filter((v) => v.grp === i + 1 && v.stack === s.key).reduce((a, v) => a + v.value, 0)) }));
+      return {
+        kategorien: d.groups, serien: reihen,
+        aufbau: { gestapelt: true, werte: false, reihen: d.stacks.map((s) => ({ farbe: s.hatch ? '#F5B04D' : s.color ?? '#5899DA', gestrichelt: false, achse: 'L' as const })) },
+      };
+    },
   },
   // Haushaltsplan: gültige Fassung des Jahres (ohne Plan bleibt das Diagramm leer)
   HH_SOLLIST: {

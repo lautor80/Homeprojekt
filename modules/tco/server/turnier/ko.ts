@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { DB, type Db } from '../verein.js';
-import { aktiveTeilnehmer, nachStaerke, P_TURNIER, turnierLesen, type ModusDef } from './daten.js';
+import { aktiveTeilnehmer, nachStaerke, P_TURNIER, SPIEL_SPALTEN, turnierLesen, type ModusDef } from './daten.js';
 import {
   abgleichen, auslosen, linienAusSpielen, MAX_FELD, setzlisteBilden, strukturBilden, zweierpotenz,
   type IstSpiel, type KoAuslosungInfo, type KoFeld, type KoLiveDaten, type KoLiveFeld, type Nebenrunde, type Struktur,
@@ -29,8 +29,8 @@ export function koEinstellungen(t: Turnier): KoEinstellungen & { auslosung?: KoA
 
 type KoSpiel = Spiel & { feld: KoFeld };
 async function koSpiele(db: Db, turnierId: number): Promise<KoSpiel[]> {
-  return db<KoSpiel[]>`select id, turnier_id, runde_id, feld, runde, pos, gruppe, platz, a, b, saetze, wertung, sieger, bemueht, eingetragen_von, eingetragen_am
-                     from tco.turnier_spiele where turnier_id = ${turnierId} and feld in ('haupt', 'neben') order by feld, runde, pos`;
+  return db.unsafe(`select ${SPIEL_SPALTEN} from tco.turnier_spiele where turnier_id = $1 and feld in ('haupt', 'neben') order by feld, runde, pos`,
+    [turnierId]) as unknown as Promise<KoSpiel[]>;
 }
 
 function strukturAus(t: Turnier, spiele: IstSpiel[]): Struktur | null {
@@ -125,6 +125,7 @@ async function koLive(db: Db, t: Turnier): Promise<KoLiveDaten> {
       nr: r.runde, titel: r.titel, einstieg: r.einstieg,
       spiele: spiele.filter((x) => x.feld === f && x.runde === r.runde).map((x) => ({
         id: x.id, runde: x.runde, pos: x.pos, a: x.a[0] ?? null, b: x.b[0] ?? null, saetze: x.saetze, wertung: x.wertung, sieger: x.sieger,
+        bestaetigung: x.bestaetigung ?? null,
       })),
     }));
     if (!runden.length) return null;

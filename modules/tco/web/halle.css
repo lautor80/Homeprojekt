@@ -86,6 +86,25 @@
   .portal-az__leiste-rechts { margin-left: 0; }
 }
 
+/* Hallenabrechnung – Personenliste: Statusgruppen als einklappbare Baumknoten mit Führungslinie */
+.portal-hp-gruppe { --hp-linie: var(--sapNeutralElementColor, #788fa6); }
+.portal-hp-gruppe--offen { --hp-linie: var(--sapBrandColor, #0070f2); }
+.portal-hp-gruppe--versendet { --hp-linie: var(--sapCriticalElementColor, #e76500); }
+.portal-hp-gruppe--teil { --hp-linie: var(--sapInformativeElementColor, #0070f2); }
+.portal-hp-gruppe--bezahlt { --hp-linie: var(--sapPositiveElementColor, #256f3a); }
+.portal-hp-gruppe--ausgefallen { --hp-linie: var(--sapNegativeElementColor, #aa0808); }
+.portal-hp-gruppe::part(header) { border-bottom: 1px solid var(--sapList_BorderColor); background: var(--sapList_GroupHeaderBackground); }
+.portal-hp-gruppe::part(title) { width: 100%; overflow: visible; }
+.portal-hp-gruppe__kopf { display: flex; align-items: center; gap: 0.375rem; width: 100%; min-width: 0; cursor: pointer; outline: none;
+  font-size: var(--sapFontLargeSize, 1rem); font-family: var(--sapFontBoldFamily); font-weight: bold; color: var(--sapList_TextColor, var(--sapTextColor)); }
+.portal-hp-gruppe__kopf:focus-visible { outline: var(--sapContent_FocusWidth, 0.0625rem) dotted var(--sapContent_FocusColor); outline-offset: 0.125rem; }
+.portal-hp-gruppe__pfeil { width: 0.875rem; height: 0.875rem; flex: none; color: var(--hp-linie); }
+.portal-hp-gruppe__titel { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.portal-hp-gruppe__titel .portal-muted { font-family: var(--sapFontFamily); font-weight: normal; }
+.portal-hp-gruppe__summe { flex: none; font-variant-numeric: tabular-nums; }
+/* Einträge eingerückt, senkrechte Linie in Statusfarbe zeigt die Zugehörigkeit */
+.portal-hp-gruppe > .portal-hp-eintrag { margin-left: 1.125rem; border-left: 0.125rem solid var(--hp-linie); }
+
 /* Hallenabrechnung – Personenliste: jede Rechnung mit Status und offenem Betrag */
 .portal-hp { width: 100%; min-width: 0; padding: 0.5rem 0; display: flex; flex-direction: column; gap: 0.25rem; }
 .portal-hp__kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
@@ -138,6 +157,10 @@
 .portal-sr__quelle { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; overflow-wrap: anywhere; }
 .portal-sr__neu { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 0.375rem; }
 .portal-sr__neu-breit { grid-column: 1 / -1; }
+/* UI5-Felder haben eine feste Grundbreite (13,125 rem) und füllen ihre Rasterspalte sonst nicht – die schmalen Spalten Menge
+   und Preis liefen bei 1400 px Fensterbreite über den Dialogrand hinaus, der Dialog ließ sich seitlich verschieben (16.12.2026) */
+.portal-sr__pos > *, .portal-sr__neu > *, .portal-sr__zeile > ui5-select, .portal-sr__zeile > ui5-input, .portal-sr__ziel > ui5-select,
+.portal-sr__ziel > ui5-input { width: 100%; min-width: 0; }
 @media (max-width: 900px) {
   .portal-sr__pos, .portal-sr__zeile, .portal-sr__neu { grid-template-columns: minmax(0, 1fr); }
 }

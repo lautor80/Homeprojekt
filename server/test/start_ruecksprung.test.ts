@@ -8,7 +8,9 @@ test('Startseite: Rücksprung zur Kachel – merken beim Öffnen, Sprung beim La
   const home = lesen('web/src/pages/HomePage.tsx');
   assert.ok(home.includes('useStartRuecksprung(wurzel)'));
   assert.ok(home.includes('startStelleMerken(anker'));
-  assert.ok(home.includes("startAnker('Favoriten', f.pfad)"), 'Favoriten getrennt vom eigentlichen Bereich');
+  // jede Kachelgruppe (Behälter) hat ihre eigene Kennung – Favoriten getrennt vom eigentlichen Bereich
+  assert.ok(home.includes('anker={(pfad) => startAnker(behaelter, pfad)}'), 'Anker je Behälter');
+  assert.ok(home.includes("flaeche(favApps, 'Favoriten'"), 'Favoriten getrennt vom eigentlichen Bereich');
   assert.ok(lesen('web/src/components/Tile.tsx').includes('data-start-anker={anker}'));
   const r = lesen('web/src/startRuecksprung.ts');
   assert.ok(r.includes('sessionStorage'), 'je Browser-Tab');

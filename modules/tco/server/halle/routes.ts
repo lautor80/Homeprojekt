@@ -289,13 +289,13 @@ export async function halleRoutes(app: FastifyInstance) {
         zahler: z.string().regex(/^[MK]:\w+$/).nullish(),
         // aus Spielbericht: Schlüssel und Name des Spielers (Kontrolle Winterhallenrunde)
         spieler: z.string().max(120).nullish(), spielerName: z.string().max(120).nullish(),
-        preis: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte den Betrag je Person als Zahl erfassen' }).nullish()),
+        preis: z.preprocess(dezimal, z.number({ error: 'Bitte den Betrag je Person als Zahl erfassen' }).nullish()),
         neu: kundeSchema.nullish(),
       })).min(1, 'Bitte mindestens eine Person auswählen.').max(300),
       position: z.object({
         prod_key: z.string().min(1, 'Bitte ein Produkt auswählen'), beschreibung: z.string().max(80).nullish(),
-        menge: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte eine Menge als Zahl erfassen' })),
-        preis: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte einen Preis als Zahl erfassen' }).nullish()),
+        menge: z.preprocess(dezimal, z.number({ error: 'Bitte eine Menge als Zahl erfassen' })),
+        preis: z.preprocess(dezimal, z.number({ error: 'Bitte einen Preis als Zahl erfassen' }).nullish()),
       }),
       anhaengen: z.boolean().default(true),
       belegDocId: z.coerce.number().int().positive().nullish(),
@@ -342,8 +342,8 @@ export async function halleRoutes(app: FastifyInstance) {
     const d = z.object({
       prod_key: z.string().min(1, 'Bitte ein Produkt auswählen'),
       beschreibung: z.string().max(80).nullish(),
-      menge: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte eine Menge als Zahl erfassen' })),
-      preis: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte einen Preis als Zahl erfassen' }).nullish()),
+      menge: z.preprocess(dezimal, z.number({ error: 'Bitte eine Menge als Zahl erfassen' })),
+      preis: z.preprocess(dezimal, z.number({ error: 'Bitte einen Preis als Zahl erfassen' }).nullish()),
       erloeskonto: z.string().trim().max(10).nullish(),
     }).parse(req.body);
     const v = await vereinLesen();
@@ -358,8 +358,8 @@ export async function halleRoutes(app: FastifyInstance) {
     const p = z.object({ rgnr: z.string(), pos: z.coerce.number().int() }).parse(req.params);
     const d = z.object({
       beschreibung: z.string().max(80, 'Die Beschreibung darf höchstens 80 Zeichen lang sein').nullish(),
-      menge: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte eine Menge als Zahl erfassen' }).nullish()),
-      preis: z.preprocess(dezimal, z.number({ invalid_type_error: 'Bitte einen Preis als Zahl erfassen' }).nullish()),
+      menge: z.preprocess(dezimal, z.number({ error: 'Bitte eine Menge als Zahl erfassen' }).nullish()),
+      preis: z.preprocess(dezimal, z.number({ error: 'Bitte einen Preis als Zahl erfassen' }).nullish()),
       erloeskonto: z.string().trim().max(10).nullish(),
     }).parse(req.body);
     const r = await change(req, (tx) => positionAendern(tx, p.rgnr, p.pos, d));

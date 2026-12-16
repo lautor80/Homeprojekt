@@ -77,6 +77,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.jubilaeen.geburtstag': { ohne: 'Ergebnis je Mitglied im Laufprotokoll (gesendet, schon gratuliert, ohne E-Mail-Adresse als Warnung); gesendete Glückwünsche stehen in der App „Geburtstage und Jubiläen“ und im E-Mail-Protokoll' },
   'job:tco.vorstand.erinnerung': { aufgabe: ['VS_SCHRITT', 'VS_MEINSCHRITT'] },
   'job:tco.checklisten.aufgaben': { aufgabe: ['VS_SCHRITT', 'VS_MEINSCHRITT'] },
+  'job:tco.handbuch.pruefung': { aufgabe: ['VS_SCHRITT', 'VS_MEINSCHRITT'] },
   'job:tco.vorstand.umlauf': { aufgabe: ['VS_UMLAUF', 'VS_UMLAUF_UEBERTRAG'] },
   'job:tco.rundschreiben.wiederaufnahme': { ohne: 'setzt nur einen bereits ausgelösten Versand fort – Stand und Fehler je Empfänger stehen in der App „Rundschreiben“, ein angehaltener Versand mit Grund' },
   // TC Oberthal: Stapelfunktionen, bisher nur per Knopf (Vorgabe nicht eingeplant)
@@ -125,6 +126,8 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'eingang:tco POST /turnier/zugang/:schluessel/abmelden': { hinweis: 'TURNIER_ABMELDUNG' },
   'eingang:tco POST /turnier/zugang/:schluessel/ergebnis': { ohne: 'Ergebnis aus dem Spiel – steht sofort in Tableau, Gruppen und Live-Ansicht der Turnierleitung, Änderungsbeleg mit Absender' },
   'eingang:tco POST /turnier/spass/platz/:kennung/ergebnis': { ohne: 'Ergebnis aus dem Spiel – steht sofort in Tableau, Gruppen und Live-Ansicht der Turnierleitung, Änderungsbeleg mit Absender' },
+  'eingang:tco POST /turnier/zugang/:schluessel/bestaetigen': { ohne: 'Bestätigung durch die Gegenseite – das Ergebnis zählt ohnehin schon, nur die Markierung „vorläufig“ entfällt' },
+  'eingang:tco POST /turnier/zugang/:schluessel/widersprechen': { hinweis: 'TURNIER_WIDERSPRUCH' },
   'eingang:tco POST /turnier/liga/zugang/:schluessel/bemueht': { ohne: 'Vermerk am Spiel, steht in der Gruppe der Turnierleitung und wirkt erst beim Monatsabschluss' },
   'eingang:tco POST /turnier/spass/zugang/:schluessel/pause': { ohne: 'Pausenwunsch für die nächste Runde, steht bei der Auslosung in der Verwaltung' },
 

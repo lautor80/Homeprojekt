@@ -30,7 +30,7 @@ export const P_SELBST = 'tco.meinedaten:edit';
 
 export async function eigeneAdrnr(db: Db, benutzerId: string): Promise<string> {
   const [a] = await db`select adrnr from tco.mitglied_benutzer where benutzer_id = ${benutzerId}`;
-  if (!a) throw new BusinessError('Ihr Benutzer ist keinem Mitglied zugeordnet. Bitte beim Vorstand melden.', 403);
+  if (!a) throw new BusinessError('Dein Benutzer ist keinem Mitglied zugeordnet. Bitte beim Vorstand melden.', 403);
   return a.adrnr as string;
 }
 

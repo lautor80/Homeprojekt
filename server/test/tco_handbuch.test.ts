@@ -135,3 +135,44 @@ test('Ausdruck und Aushang als PDF; Aushang braucht die Portal-Adresse', async (
   assert.equal(a.status, 200);
   assert.equal(a.raw.subarray(0, 4).toString(), '%PDF');
 });
+
+test('Prüfaufgabe (H4): fälliges Kapitel bekommt eine Aufgabe beim Ressort, einmal; „geprüft“ hakt sie ab; Entwürfe bleiben ohne', async () => {
+  const { pruefAufgabenLauf, pruefungFaellig } = await import('../../modules/tco/server/handbuch/pruefung.js');
+  const { heute } = await import('../../modules/tco/server/format.js');
+  const [vorsitz] = await sql`select id from tco.vs_ressorts where name = 'Vorsitz'`;
+  const n = ok(await call('POST', `${M}/handbuch/kapitel`, { teil: 1, titel: 'Prüfkapitel', inhalt: 'Text', sicht: 'MITGLIEDER', entwurf: true, ressort_id: vorsitz.id, pruef_monate: 12 }));
+  ok(await call('POST', `${M}/handbuch/kapitel/${n.id}/geprueft`));
+  const log: string[] = [];
+  // frisch geprüft: noch nichts fällig, Startkapitel im Entwurf ebenfalls nicht
+  assert.equal((await pruefungFaellig(sql as any, heute())).length, 0);
+  // Prüfung in 20 Tagen fällig (Vorlauf 30 Tage)
+  await sql`update tco.hb_kapitel set geprueft_am = (current_date - interval '12 months' + interval '20 days')::date where id = ${n.id}`;
+  const r = await pruefAufgabenLauf({ name: 'Test', userId: null }, heute(), (t) => log.push(t));
+  assert.equal(r.aufgaben, 1, JSON.stringify(r));
+  const [s] = await sql`select s.id, s.adrnr, s.status, s.titel, th.ressort_id, th.nur_checkliste from tco.vs_schritte s join tco.vs_themen th on th.id = s.thema_id where s.id = ${r.ids[0]}`;
+  assert.deepEqual([s.adrnr, s.status, s.titel, Number(s.ressort_id), s.nur_checkliste], ['HB-1', 'OFFEN', 'Handbuchkapitel „Prüfkapitel“ prüfen', Number(vorsitz.id), true]);
+  // zweiter Lauf: keine zweite Aufgabe
+  assert.equal((await pruefAufgabenLauf({ name: 'Test', userId: null }, heute(), () => {})).aufgaben, 0);
+  const k = ok(await call('GET', `${M}/handbuch/kapitel/${n.id}`));
+  assert.equal(k.pruef_aufgabe.id, Number(s.id));
+  assert.equal(k.pruef_aufgabe.verantwortlich.includes('Präsidentin'), true);
+  // als geprüft vermerken: Aufgabe erledigt, Kapitel wieder frei für die nächste Prüfung
+  const g = ok(await call('POST', `${M}/handbuch/kapitel/${n.id}/geprueft`));
+  assert.match(g.text, /Prüfaufgabe ist erledigt/);
+  assert.equal((await sql`select status from tco.vs_schritte where id = ${s.id}`)[0].status, 'ERLEDIGT');
+  assert.equal((await sql`select pruef_aufgabe_id from tco.hb_kapitel where id = ${n.id}`)[0].pruef_aufgabe_id, null);
+  assert.equal(ok(await call('GET', `${M}/handbuch/kapitel/${n.id}`)).pruef_aufgabe, null);
+  // ohne Ressort und ohne besetzten Vorsitz: Hinweis statt Aufgabe
+  await sql`update tco.hb_kapitel set ressort_id = null, geprueft_am = current_date - 400 where id = ${n.id}`;
+  await sql`update tco.vs_ressorts set adrnr = null, vertretung_adrnr = null where id = ${vorsitz.id}`;
+  const h = await pruefAufgabenLauf({ name: 'Test', userId: null }, heute(), () => {});
+  assert.equal(h.aufgaben, 0);
+  assert.match(h.hinweise[0], /niemand zuständig/);
+  await sql`update tco.vs_ressorts set adrnr = 'HB-1', vertretung_adrnr = 'HB-2' where id = ${vorsitz.id}`;
+  ok(await call('DELETE', `${M}/handbuch/kapitel/${n.id}`));
+});
+
+test('Job „Vereinshandbuch: Prüfaufgaben anlegen“ ist registriert', async () => {
+  const { TCO_JOBS: jobs } = await import('../../modules/tco/server/jobs.js');
+  assert.equal(jobs.find((j: any) => j.id === 'tco.handbuch.pruefung')?.recht, 'tco.handbuch:edit');
+});

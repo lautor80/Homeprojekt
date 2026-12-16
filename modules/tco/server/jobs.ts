@@ -392,6 +392,31 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.handbuch.pruefung',
+    text: 'Vereinshandbuch: Prüfaufgaben anlegen',
+    beschreibung: 'Legt für jedes Kapitel des Vereinshandbuchs, dessen nächste Prüfung in höchstens 30 Tagen fällig ist, eine Aufgabe „Handbuchkapitel … prüfen“ an – '
+      + 'bei der Person, die das verantwortliche Ressort gerade führt (sonst Ressort „Vorsitz“). Die Aufgabe steht unter „Meine Aufgaben“, Mitglieder mit '
+      + 'E-Mail-Adresse werden benachrichtigt. „Als geprüft vermerken“ im Handbuch hakt sie ab. Kapitel im Entwurf (noch nie geprüft) bleiben ohne Aufgabe.',
+    bereich: 'Allgemein → Vereinshandbuch',
+    standardPlan: { art: 'taeglich', uhrzeit: '06:45', wochentage: [] },
+    recht: 'tco.handbuch:edit',
+    ausfuehren: async (ctx) => {
+      const aus = abgeschaltet(ctx, appAus('Vereinshandbuch') ?? appAus('Vorstandssitzungen'));
+      if (aus) return aus;
+      const { pruefAufgabenLauf } = await import('./handbuch/pruefung.js');
+      const { schrittMails } = await import('./vorstand/schritte-routes.js');
+      const { heute } = await import('./format.js');
+      const r = await pruefAufgabenLauf({ name: ctx.von.name, userId: ctx.von.id }, heute(), ctx.log);
+      if (!r.aufgaben && !r.hinweise.length) return nichts(ctx, 'Kein Kapitel ist zur Prüfung fällig.');
+      const log = protokoll(ctx);
+      const m = r.ids.length ? await schrittMails(r.ids, 'ZUGEWIESEN', { name: ctx.von.name, userId: ctx.von.id }, log) : { gesendet: 0, hinweise: [] as string[] };
+      log.ende();
+      for (const h of m.hinweise) ctx.log(h);
+      return [`${n(r.aufgaben, 'Prüfaufgabe', 'Prüfaufgaben')} angelegt, ${n(m.gesendet, 'Benachrichtigung', 'Benachrichtigungen')} gesendet.`,
+        r.hinweise.length ? `${n(r.hinweise.length, 'Hinweis', 'Hinweise')} im Protokoll.` : ''].filter(Boolean).join(' ');
+    },
+  },
+  {
     id: 'tco.vorstand.umlauf',
     text: 'Umlaufbeschlüsse: Frist und Erinnerung',
     beschreibung: 'Schließt Umlaufbeschlüsse ab, deren Frist abgelaufen ist (Ergebnis nach der Regel des Umlaufs, Ergebnis-Mail, Stimmliste nach '

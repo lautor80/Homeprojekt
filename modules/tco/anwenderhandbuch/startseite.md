@@ -3,7 +3,7 @@ titel: Startseite, Menü und Suche
 teil: 1
 reihenfolge: 20
 fuer: alle
-stand: 2026-12-14
+stand: 2026-12-16
 ---
 Nach der Anmeldung landest du auf der Startseite. Von hier aus erreichst du alle Apps, die du nutzen darfst. Was du siehst, hängt von deinen Aufgaben im Verein ab: Ein Mitglied sieht andere Kacheln als der Kassenwart.
 
@@ -30,6 +30,56 @@ Apps, die du oft brauchst, stehen als **Favoriten** ganz oben auf der Startseite
 - Jede Kachel hat oben rechts einen **Stern**. Tippe ihn an, um die App anzupinnen. Ein zweiter Tipp löst sie wieder.
 - Solange du weniger als sechs Apps angepinnt hast, füllt das Portal die Zeile mit den Apps auf, die du in den letzten 30 Tagen am häufigsten geöffnet hast. Sie tragen den Hinweis **häufig genutzt**.
 - Angepinnte Apps stehen zuerst, in der Reihenfolge, in der du sie angepinnt hast. Deine Favoriten gelten auf allen Geräten.
+- Auch die Favoriten kannst du verschieben und zu Ordnern zusammenlegen, siehe nächster Abschnitt.
+
+## Kacheln selbst anordnen
+
+Jede Kachelgruppe, also die Favoriten, die Kacheln oben in einem Bereich und jede Gruppe wie „Vorstand“ oder „Mein Bereich“, ordnest du so, wie es für dich passt. Es gibt dafür keinen Knopf. Du ziehst einfach.
+
+![Kachel auf eine andere gezogen: „Loslassen = Ordner anlegen“](bilder/startseite-ordner-ziehen.png)
+
+**Am Rechner**
+
+1. Halte eine Kachel mit der Maus fest und ziehe sie. Erst ab ein paar Millimetern Bewegung wird gezogen. Ein normaler Klick öffnet die App wie immer.
+2. Zwischen zwei Kacheln zeigt ein **blauer Strich**, wo sie landet. Lass los, und sie steht dort.
+3. Ziehst du sie **mitten auf eine andere Kachel**, wird diese blau und es steht „Loslassen = Ordner anlegen“ da. Lass los, und beide Apps liegen in einem neuen **Ordner**.
+4. Das Namensfeld des Ordners ist gleich aktiv. Tippe einen Namen ein, zum Beispiel „Saisonstart“, und drücke Enter.
+5. Weitere Kacheln ziehst du einfach auf den Ordner.
+
+**Auf dem Handy**
+
+1. Drücke eine Kachel etwa eine halbe Sekunde lang. Alle Kacheln fangen an zu **wackeln**, oben rechts erscheint **Fertig**.
+2. Ziehe die Kachel, ohne loszulassen. Das Verschieben und die Ordner funktionieren wie am Rechner.
+3. Solange die Kacheln wackeln, öffnet Antippen das **Menü** der Kachel statt der App. Darin findest du auch **Ausblenden**.
+4. Tippe auf **Fertig** oder auf eine freie Stelle. Dann wackelt nichts mehr.
+
+Normales Wischen rollt die Seite weiter wie gewohnt. Nur langes Drücken startet das Anordnen.
+
+**Ordner**
+
+- Ein Ordner zeigt seine ersten vier Apps klein und die Zahl der Apps. Tippe ihn an, dann öffnet er sich.
+- Im geöffneten Ordner öffnet ein Tipp auf eine Kachel die App. Den **Namen** änderst du direkt im Feld oben.
+- Ziehst du eine Kachel **aus dem Fenster hinaus**, ist sie wieder draußen. Ist die letzte App draußen, verschwindet der Ordner.
+- Ordner bleiben in ihrer Gruppe. Einen Ordner im Ordner gibt es nicht.
+
+**Menü an der Kachel**
+
+Ein Rechtsklick auf eine Kachel öffnet ein Menü. Mit der Tastatur geht das über die Kontextmenü-Taste oder Umschalt+F10. Auf dem Handy tippst du die Kachel an, während die Kacheln wackeln. Im Menü stehen:
+
+- **Nach vorn** und **Nach hinten**,
+- **In Ordner legen**,
+- **Ausblenden**,
+- bei Ordnern zusätzlich **Öffnen**, **Umbenennen** und **Ordner auflösen**.
+
+**Ausblenden und zurückholen**
+
+- Eine ausgeblendete App fehlt auf der Startseite und in der Seitenleiste. Die **Suche** findet sie weiter, deine Rechte ändern sich nicht.
+- Ganz unten auf der Startseite steht dann zum Beispiel **Eine ausgeblendete App**. Dort holst du sie mit **Einblenden** zurück.
+- **Standardordnung** daneben stellt die ganze Startseite wieder so her, wie sie vom Verein kommt.
+
+> Nach jeder Änderung steht unten ein paar Sekunden lang **Rückgängig**. Verschoben ist schnell, zurück auch. Ein Ziehen löscht nie etwas.
+
+Die **Seitenleiste** folgt deiner Anordnung: gleiche Reihenfolge, ausgeblendete Apps fehlen. Ordner aus den Favoriten und aus den oberen Kacheln eines Bereichs erscheinen als aufklappbarer Eintrag. In einer Gruppe wie „Vorstand“ hat die Seitenleiste keine weitere Ebene. Dort stehen die Apps eines Ordners an seiner Stelle. Deine Anordnung gilt auf allen Geräten.
 
 ## Kacheln oder Seitenleiste
 
@@ -110,3 +160,5 @@ Danach öffnet das Vereinswappen das Portal wie eine App. Auf dem iPhone ist das
 | Mir fehlt eine Kachel, die andere haben. | Welche Apps du siehst, hängt von deinen Rollen ab. Wende dich an den Vorstand. |
 | Die Seitenleiste ist verschwunden. | Im Benutzermenü unter **Navigation** auf **Immer Seitenleiste** stellen. |
 | Die Suche findet eine Person nicht. | Personen findet nur, wer die App „Mitglieder“ nutzen darf. |
+| Eine Kachel ist verschwunden. | Vielleicht liegt sie in einem Ordner oder ist ausgeblendet. Schau ganz unten auf der Startseite nach „ausgeblendete Apps“ oder stelle die **Standardordnung** wieder her. |
+| Ich habe aus Versehen etwas verschoben. | Sofort auf **Rückgängig** tippen, oder die Kachel einfach zurückziehen. |

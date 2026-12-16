@@ -319,13 +319,57 @@ export async function chartHalle(db: Db, jahre: number[], gj: number): Promise<S
   };
 }
 
-/** Gesamtstunden je Kalenderjahr (Abo + Einzelbuchungen + Jugendtraining, inkl. gebuchter künftiger Termine) für fünf Jahre */
-export async function chartHalleJahre(db: Db): Promise<Point[]> {
+/**
+ * Referenzwerte der Hallenstunden für die Jahre vor 2025 (Vorgabe Vorstand, Dezember 2026).
+ * Die Buchungsdaten vor 2025 sind im Portal unvollständig übernommen (z. B. 2024 nur Abos Januar–April),
+ * daher zählen im Jahresvergleich für diese Jahre die festen Werte: Abo + Jugend + Einzelbuchung.
+ */
+export const HALLE_REFERENZ_BIS = 2024;
+export const HALLE_REFERENZ: Record<number, { abo: number; jugend: number; einzel: number }> = {
+  2022: { abo: 970, jugend: 554, einzel: 283 },
+  2023: { abo: 1569, jugend: 654, einzel: 696 },
+  2024: { abo: 991, jugend: 847, einzel: 409 },
+};
+
+/** Gesamtstunden der Referenzwerte eines Jahres (null, wenn für das Jahr kein Referenzwert gilt) */
+export function halleReferenzStunden(jahr: number): number | null {
+  if (jahr > HALLE_REFERENZ_BIS) return null;
+  const r = HALLE_REFERENZ[jahr];
+  return r ? r.abo + r.jugend + r.einzel : null;
+}
+
+/**
+ * Gesamtstunden je Kalenderjahr für fünf Jahre als gestapelte Balken: Abo, Jugendtraining (halleStundenLesen: Buchungen auf
+ * „Jugendtraining“ und feste Belegungen Art Training auf Hallenplätzen, eigene Farbe), Einzelbuchung und künftige Einzelbuchungen. Bis einschließlich 2024 gelten die Referenzwerte (HALLE_REFERENZ)
+ * statt der unvollständig übernommenen Buchungsdaten.
+ */
+export async function chartHalleJahre(db: Db): Promise<Stacked> {
   const bis = Number(heute().slice(0, 4)), von = bis - 4;
   const std = await halleStundenLesen(db, `${von}-01-01`, `${bis}-12-31`);
-  const out: Point[] = [];
-  for (let j = von; j <= bis; j++) out.push({ label: String(j), val1: runden(std.filter((s) => s.jahr === j).reduce((a, s) => a + s.stunden, 0)), val2: 0 });
-  return out;
+  const values: StackVal[] = [];
+  const groups: string[] = [];
+  for (let j = von; j <= bis; j++) {
+    const grp = j - von + 1;
+    groups.push(String(j));
+    const add = (stack: string, v: number) => { if (v > 0) values.push({ grp, bar: 'H', stack, value: runden(v) }); };
+    const ref = j <= HALLE_REFERENZ_BIS ? HALLE_REFERENZ[j] : undefined;
+    if (ref) { add(HAL_ABO, ref.abo); add(HAL_JUGEND, ref.jugend); add(HAL_EINZEL, ref.einzel); continue; }
+    const art = (a: string) => std.filter((s) => s.jahr === j && s.art === a).reduce((x, s) => x + s.stunden, 0);
+    add(HAL_ABO, art(HAL_ABO)); add(HAL_JUGEND, art(HAL_JUGEND)); add(HAL_EINZEL, art(HAL_EINZEL)); add(HAL_EINZEL_PLAN, art(HAL_EINZEL_PLAN));
+  }
+  const arten: Legend[] = [
+    { key: HAL_ABO, text: 'Abo', color: '#5899DA' },
+    { key: HAL_JUGEND, text: 'Jugendtraining', color: '#19A979' },
+    { key: HAL_EINZEL, text: 'Einzelbuchung', color: '#E8743B' },
+    { key: HAL_EINZEL_PLAN, text: 'Einzelbuchung zukünftig', color: '#E8743B', hatch: true },
+  ];
+  const stacks = arten.filter((a) => values.some((v) => v.stack === a.key));
+  const refText = von <= HALLE_REFERENZ_BIS ? ` (bis ${HALLE_REFERENZ_BIS} Referenzwerte)` : '';
+  return {
+    groups, bars: [{ key: 'H', text: 'Stunden' }], stacks, values, mainBar: 'H', unit: 'Std',
+    title: `Hallenstunden ${von} - ${bis} je Jahr: Abo, Jugendtraining und Einzelbuchungen${refText}`,
+    emptyText: 'Keine Hallenstunden im Zeitraum',
+  };
 }
 
 /** Jahre mit Daten (von/bis) für die Mehrfachauswahl der Diagramme Jugend, Halle und Finanzen */

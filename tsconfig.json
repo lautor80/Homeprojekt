@@ -26,8 +26,7 @@
       "@modules/*": [
         "./modules/*"
       ]
-    },
-    "baseUrl": "."
+    }
   },
   "include": [
     "server/src",

@@ -14,7 +14,6 @@ type Recht = 'granted' | 'denied' | 'prompt';
 interface Ordner extends FileSystemDirectoryHandle {
   queryPermission(o: { mode: 'readwrite' }): Promise<Recht>;
   requestPermission(o: { mode: 'readwrite' }): Promise<Recht>;
-  values(): AsyncIterableIterator<FileSystemHandle>;
 }
 
 const DB = 'portal-euroflex';

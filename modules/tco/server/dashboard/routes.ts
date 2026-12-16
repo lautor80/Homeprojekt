@@ -157,7 +157,6 @@ export async function dashboardRoutes(app: FastifyInstance) {
   app.get('/dashboard/diagramm/HALLE', { preHandler: bereichRecht('HALLE') }, async (req) => {
     const q = z.object({ jahr: jahr.optional(), halJahre: liste }).parse(req.query);
     const { gj } = await geschaeftsjahr(q.jahr);
-    const hj = Number(heute().slice(0, 4));
     const dj = await datenJahre(DB);
     const halJahre = jahreAufbauen(dj.halle[0], dj.halle[1], gj);
     const halSel = auswahlBereinigen(halJahre, q.halJahre, gj);
@@ -165,7 +164,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
     return {
       halle: {
         jahre: halJahre, jahreSel: halSel, ...halle,
-        jahreVerlauf: { title: `Hallenbelegung ${hj - 4} - ${hj} in Gesamtstunden`, name1: 'Belegte Stunden (Abo + Einzelbuchungen + Jugendtraining)', data: verlauf },
+        jahreVerlauf: verlauf,
       },
     };
   });

@@ -56,7 +56,7 @@ const ausgabeSchema = z.object({
   sortierung: z.object({ feld: feldRef, absteigend: z.boolean().default(false) }).nullish(),
 });
 
-export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.object({
+export const definitionSchema: z.ZodType<Definition, unknown> = z.object({
   quelle: z.string().trim().max(63).regex(/^[a-z_][a-z0-9_]*$/, 'Ungültige Datenquelle'),
   kennzahlen: z.array(kennzahlSchema).min(1, 'Mindestens eine Kennzahl').max(12),
   filter: z.array(filter).max(20).default([]),
@@ -66,8 +66,8 @@ export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.
     bisFeld: feldRef.nullish().or(z.literal('').transform(() => null)),
     stichtag: z.enum(['JAHRESENDE', 'HEUTE', 'DATUM']).default('JAHRESENDE'),
     datum: z.string().max(10).nullish(),
-  }).default({ art: 'JAHR', stichtag: 'JAHRESENDE' }),
-  gruppierung: gruppierungSchema.default({ art: 'KEINE', einheit: 'MONAT' }),
+  }).prefault({ art: 'JAHR', stichtag: 'JAHRESENDE' }),
+  gruppierung: gruppierungSchema.prefault({ art: 'KEINE', einheit: 'MONAT' }),
   berechnet: z.array(z.object({
     id: id('b'),
     name: text(80).min(1, 'Bitte jedem berechneten Feld einen Namen geben'),
@@ -75,7 +75,7 @@ export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.
     einheit: text(12).default(''),
     stellen: z.coerce.number().int().min(0).max(4).default(0),
   })).max(12).default([]),
-  ausgabe: ausgabeSchema.default({}),
+  ausgabe: ausgabeSchema.prefault({}),
   // weitere Ergebnisse (#704, Stufe E1): wie die Ausgabe, aber ohne Liste (die braucht eine eigene Abfrage)
   ergebnisse: z.array(ausgabeSchema.extend({
     id: z.string().regex(/^e\d{1,2}$/, 'Ungültige Id eines Ergebnisses'),
@@ -88,7 +88,7 @@ export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.
     id: z.string().regex(/^z[2-9]$/, 'Ungültige Id eines Zweigs'),
     name: text(80).min(1, 'Bitte jedem Zweig einen Namen geben'),
     filter: z.array(filter).max(20).default([]),
-    gruppierung: gruppierungSchema.default({ art: 'KEINE', einheit: 'MONAT' }),
+    gruppierung: gruppierungSchema.prefault({ art: 'KEINE', einheit: 'MONAT' }),
     kennzahlen: z.array(kennzahlSchema).min(1, 'Jeder Zweig braucht mindestens eine Kennzahl').max(12),
   })).max(MAX_ZWEIGE - 1, `Höchstens ${MAX_ZWEIGE} Zweige`)
     .refine((l) => new Set(l.map((x) => x.id)).size === l.length, 'Jeder Zweig braucht eine eigene Id').optional(),
@@ -110,7 +110,7 @@ export const definitionSchema: z.ZodType<Definition, z.ZodTypeDef, unknown> = z.
     pos: z.record(z.string().max(80).regex(/^[a-z0-9_:.-]+$/i), z.object({ x: z.number().finite().min(-1e5).max(1e5), y: z.number().finite().min(-1e5).max(1e5) }))
       .refine((r) => Object.keys(r).length <= 80, 'Zu viele Knoten').optional(),
   }).optional(),
-}) as unknown as z.ZodType<Definition, z.ZodTypeDef, unknown>;
+}) as unknown as z.ZodType<Definition, unknown>;
 
 export const definitionKopf = z.object({
   name: text(120).min(1, 'Bitte einen Namen angeben'),

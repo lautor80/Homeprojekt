@@ -25,7 +25,7 @@ export interface Schalter { extern: boolean; pruefung: boolean }
 
 export async function werLesen(db: Db, benutzerId: string | undefined): Promise<Wer> {
   const ich = benutzerId ? await ichLesen(db, benutzerId) : null;
-  if (!ich) throw new BusinessError('Ihr Benutzer ist weder einem Mitglied noch einem Hallennutzer zugeordnet – „Spielpartner finden“ ist damit nicht möglich.', 403);
+  if (!ich) throw new BusinessError('Dein Benutzer ist weder einem Mitglied noch einem Hallennutzer zugeordnet – „Spielpartner finden“ ist damit nicht möglich.', 403);
   const [m] = await db`select m.vorname, m.nachname, e.lk::float8 as lk
                          from tco.mitglied_benutzer a join tco.mitglieder m on m.adrnr = a.adrnr
                          left join tco.mitgliedera e on e.adrnr = a.adrnr

@@ -1,6 +1,6 @@
 # Startseite, Navigation und Suche (#646)
 
-Stand 11.12.2026. Ziel: Mitglieder und Vorstand finden alles von der Startseite aus, auf dem Handy ohne Seitenleiste.
+Stand 16.12.2026. Ziel: Mitglieder und Vorstand finden alles von der Startseite aus, auf dem Handy ohne Seitenleiste.
 
 ## Begrüßung „Hallo Vorname“
 
@@ -89,3 +89,29 @@ einigen zehntausend Zeilen sind das wenige Millisekunden; erst ab mehreren hunde
 Trigramm-Index (`pg_trgm`). Die Oberfläche fragt erst nach einer Tipp-Pause von 250 ms und ab 2 Zeichen.
 
 Tests: `server/test/startseite_suche.test.ts`, `server/test/benutzer_einstellungen.test.ts`, Browser `e2e/tests/startseite.spec.ts`.
+
+## Kacheln selbst anordnen: ziehen, Ordner, ausblenden (16.12.2026)
+
+Wunsch Torsten: Kacheln innerhalb der Bereiche selbst anordnen und gruppieren, **ohne Bearbeiten-Knopf**, alles per Drag &
+Drop, zwei Kacheln zusammengelegt ergeben einen benannten Ordner (wie auf dem Handy-Homescreen). Konzept und Mockups:
+Projektordner `Konzepte/kacheln-anordnen/` (Variante A, Bilder 11–16).
+
+- **Behälter**: jede Kachelgruppe ordnet man für sich – `Favoriten`, die losen Apps eines Bereichs (`TC Oberthal`) und
+  jede Gruppe (`TC Oberthal/Vorstand`). Gleiche Kennungen wie der Rücksprung (`startRuecksprung.ts`). Zwischen Gruppen
+  oder Bereichen wird nicht verschoben (dafür gibt es die Favoriten).
+- **Einstellung** `startseite.anordnung` (je Benutzer, alle Geräte): `{ [behaelter]: { reihe: (pfad | {ordner, name, apps})[], aus: pfad[] } }`.
+  Nur Pfade, keine Rechte: Rechte und Funktionsschalter wirken vorher, weggefallene Apps fallen heraus, neue hängen hinten an.
+  Ein Behälter in Standardordnung wird nicht gespeichert. Schema mit Grenzen in `server/src/lib/benutzerEinstellungen.ts`.
+- **Regeln** ohne Oberfläche: `web/src/anordnung-regel.ts` (anordnen, zusammenlegen, ausOrdner, ordnerAufloesen,
+  ausblenden/einblenden …), Tests `server/test/startseite_anordnung.test.ts`.
+- **Oberfläche** `web/src/components/KachelAnordnung.tsx`:
+  - Maus: Ziehen ab 8 px, sonst Klick. Handy: 500 ms drücken → Wackelmodus (`.portal-anordnung--wackeln`, `touch-action: none`),
+    Wischen rollt weiter. Ende mit „Fertig“ oder Tippen auf freie Fläche.
+  - Ziel unter dem Zeiger: mittleres Drittel einer Kachel = Ordner, sonst vor/hinter. Geist-Kachel als Popover (liegt auch über dem Ordner-Dialog).
+  - Ordner-Dialog: Name im Kopf, Kachel aus dem Dialog ziehen = herausnehmen.
+  - Rechtsklick/Kontextmenü-Taste (Handy: Antippen im Wackelmodus): Nach vorn/hinten, In Ordner legen, Ausblenden, Ordner öffnen/umbenennen/auflösen.
+  - Jede Änderung mit „Rückgängig“ (8 s); Fuß der Startseite: ausgeblendete Apps einblenden, „Standardordnung“.
+- **Seitenleiste** (`navAnordnen`, `behaelterEintraege` in `web/src/shell/nav.ts`): gleiche Reihenfolge, Ausgeblendete fehlen.
+  Ordner werden aufklappbare Einträge, wo die Seitenleiste eine Ebene frei hat (Favoriten, lose Apps eines Bereichs); in
+  Gruppen stehen die Apps eines Ordners an seiner Stelle (UI5 SideNavigation kennt nur zwei Ebenen unter der Gruppe).
+- Die Suche findet ausgeblendete Apps weiter. Browser-Test: `e2e/tests/startseite.spec.ts` (Kachel auf Kachel ziehen).

@@ -225,8 +225,7 @@ export function Dashboard({ ohneTitel }: { ohneTitel?: boolean } = {}) {
                   <JahreWahl jahre={c.jahre} sel={c.jahreSel} onChange={(s) => setJahre({ ...jahre, halJahre: s })} />
                 </div>
                 <StackedBarChart {...c} zurFolie={{ quelle: QUELLE }} />
-                <LineChart title={c.jahreVerlauf.title} name1={c.jahreVerlauf.name1} data={c.jahreVerlauf.data} values
-                           zurFolie={{ schluessel: 'HAL_JAHRE', quelle: QUELLE }} />
+                <StackedBarChart {...c.jahreVerlauf} zurFolie={{ schluessel: 'HAL_JAHRE', quelle: QUELLE }} />
                 <HalleEinzel neu={neu} jahr={d!.jahr} />
               </div>
             );

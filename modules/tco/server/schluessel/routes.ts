@@ -112,7 +112,7 @@ export async function schluesselRoutes(app: FastifyInstance) {
     bremse.pruefen(req, 30, 'senden');
     const b = z.object({
       token: z.string().min(20).max(100), name: txt(100).default(''),
-      zustimmung: z.literal(true, { errorMap: () => ({ message: 'Bitte bestätige den Erhalt und die Spielregeln.' }) }),
+      zustimmung: z.literal(true, { error: 'Bitte bestätige den Erhalt und die Spielregeln.' }),
     }).parse(req.body);
     const angemeldet = req.user && !req.user.apiKey ? ich(req) : null;
     const nachweis = angemeldet ? `Portal-Benutzer ${req.user!.username}` : `Link aus der E-Mail, IP ${ipKurz(req.ip)}`;

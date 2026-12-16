@@ -157,7 +157,19 @@ test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
   assert.equal(hal.values.find((v: any) => v.stack === 'ABO').value, 1);
   assert.equal(hal.values.find((v: any) => v.stack === 'EINZEL').value, 3.5);
   assert.equal(hal.bars[0].text, `${J}: 4,5 Std`);
-  assert.equal(hal.jahreVerlauf.data.at(-1).val1, 4.5);
+  // Jahresvergleich als gestapelte Balken: aktuelles Jahr Abo 1 + Einzel 3,5 Std (ohne Jugendtraining in den Testdaten)
+  const jv = hal.jahreVerlauf;
+  const jahrSumme = (label: string, stack?: string) => jv.values.filter((v: any) => jv.groups[v.grp - 1] === label && (!stack || v.stack === stack))
+    .reduce((a: number, v: any) => a + v.value, 0);
+  assert.equal(jahrSumme(jv.groups.at(-1)), 4.5);
+  // bis 2024 feste Referenzwerte, Jugendtraining als eigenes Segment
+  const ref: Record<string, [number, number, number]> = { '2022': [970, 554, 283], '2023': [1569, 654, 696], '2024': [991, 847, 409] };
+  for (const [j, [abo, jugend, einzel]] of Object.entries(ref)) {
+    if (!jv.groups.includes(j)) continue;
+    assert.equal(jahrSumme(j, 'ABO'), abo);
+    assert.equal(jahrSumme(j, 'JUGEND'), jugend);
+    assert.equal(jahrSumme(j, 'EINZEL'), einzel);
+  }
 
   // Mitgliederentwicklung je Monat: Bestand zu Jahresbeginn 3 (1, 2, 4), Februar +1, Juni -1
   const mm = d.charts.mitgliederMonate.data;

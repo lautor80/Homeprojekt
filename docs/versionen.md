@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 56 | 2 | 2 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 68 | 3 | 3 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,11 +18,11 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 16.12.2026 · KW 51 · 56 Änderungen
+14.12.2026 – 16.12.2026 · KW 51 · 68 Änderungen
 
-Schwerpunkte: TC Oberthal 45 · Euroflex 1 · Portalbasis 10
+Schwerpunkte: TC Oberthal 55 · Euroflex 1 · Portalbasis 12
 
-**Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775))
+**Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Meine Turniere (`/tco/meine-turniere`, [#796](https://github.com/lautor80/Homeprojekt/pull/796))
 
 ### TC Oberthal
 
@@ -72,10 +72,20 @@ Schwerpunkte: TC Oberthal 45 · Euroflex 1 · Portalbasis 10
 - 15.12.2026 [#778](https://github.com/lautor80/Homeprojekt/pull/778) Vereinsdrucke: weißes TCO-Logo im Kopfband, auch bei hinterlegtem BMP-Logo
 - 16.12.2026 [#776](https://github.com/lautor80/Homeprojekt/pull/776) FI-Belege: Teilzahlungen an der Rechnungszeile statt im App-Kopf
 - 16.12.2026 [#782](https://github.com/lautor80/Homeprojekt/pull/782) Handbuch: mindestens ein Bild je Unterkapitel
+- 16.12.2026 [#784](https://github.com/lautor80/Homeprojekt/pull/784) Vereinsübersicht Halle: Referenzwerte für Jahre vor 2025 im Jahresvergleich
+- 16.12.2026 [#785](https://github.com/lautor80/Homeprojekt/pull/785) Veröffentlichen: Instagram als dritter Kanal (#699)
+- 16.12.2026 [#786](https://github.com/lautor80/Homeprojekt/pull/786) feat(kalender): Tagesansicht im Vereinskalender
+- 16.12.2026 [#788](https://github.com/lautor80/Homeprojekt/pull/788) zod 4 und TypeScript 6.0 (ersetzt Dependabot-PRs 592 und 735)
+- 16.12.2026 [#789](https://github.com/lautor80/Homeprojekt/pull/789) Turniere: Handbuch mit Spielersicht (Mein Turnier, Ergebnis am Platz, Neuberechnung); Ändern nur bei eigenen Ergebnissen
+- 16.12.2026 [#790](https://github.com/lautor80/Homeprojekt/pull/790) Hallendialog ohne Querscrollen, Arbeitsstunden und Hinweise in Du-Form
+- 16.12.2026 [#792](https://github.com/lautor80/Homeprojekt/pull/792) Vereinsübersicht Halle: Jahresvergleich gestapelt mit Jugendtraining
+- 16.12.2026 [#794](https://github.com/lautor80/Homeprojekt/pull/794) feat(handbuch): Prüfaufgabe für fällige Kapitel des Vereinshandbuchs (Issue 715, Stufe H4)
+- 16.12.2026 [#796](https://github.com/lautor80/Homeprojekt/pull/796) Turniere: Gegner bestätigt Spieler-Ergebnisse, Meine Turniere im Mein Bereich
 
 **Fehlerbehebung**
 
 - 16.12.2026 [#781](https://github.com/lautor80/Homeprojekt/pull/781) fix(vorstand): Markdown-Anlagen bleiben im Portal, kein täglicher Neuversuch bei abgelehntem Dateityp
+- 16.12.2026 [#783](https://github.com/lautor80/Homeprojekt/pull/783) fix(fi): Konto-Feld – Vorgabe beim Betreten markieren, Eingabe ersetzt alten Wert
 
 ### Euroflex
 
@@ -96,6 +106,8 @@ Schwerpunkte: TC Oberthal 45 · Euroflex 1 · Portalbasis 10
 - 15.12.2026 [#775](https://github.com/lautor80/Homeprojekt/pull/775) feat(start): Anzahlen auf weiteren Kacheln
 - 16.12.2026 [#779](https://github.com/lautor80/Homeprojekt/pull/779) useBreite: Element nach Neu-Einhängen wieder messen
 - 16.12.2026 [#780](https://github.com/lautor80/Homeprojekt/pull/780) Startseite: Kachel Claude-Verbrauch (genutztes Guthaben in Euro, Reichweite) hinter Einstellungen
+- 16.12.2026 [#787](https://github.com/lautor80/Homeprojekt/pull/787) Startseite: Kacheln selbst anordnen – ziehen, Ordner, ausblenden
+- 16.12.2026 [#791](https://github.com/lautor80/Homeprojekt/pull/791) build(deps): bump the klein group with 4 updates
 
 **Fehlerbehebung**
 

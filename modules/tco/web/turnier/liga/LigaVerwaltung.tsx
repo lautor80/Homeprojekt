@@ -80,6 +80,12 @@ export function LigaVerwaltung({ detail, darfPflegen, reload }: VerwaltungProps)
     setErgebnis(null);
     alles();
   }
+  async function bestaetigen() {
+    await api.post(`${T}/${t.id}/spiele/${ergebnis!.id}/bestaetigen`);
+    toast('Ergebnis bestätigt.');
+    setErgebnis(null);
+    alles();
+  }
 
   const darfEintragen = darfPflegen && t.status !== 'beendet';
   const spielExtra = (s: LigaSpiel) => {
@@ -206,7 +212,7 @@ export function LigaVerwaltung({ detail, darfPflegen, reload }: VerwaltungProps)
 
       {ergebnis && (
         <ErgebnisDialog offen spiel={ergebnis} namenA={ergebnis.a.map(name)} namenB={ergebnis.b.map(name)} art="einzel" liga
-          onSpeichern={ergebnisSpeichern} onSchliessen={() => setErgebnis(null)} />
+          onSpeichern={ergebnisSpeichern} onSchliessen={() => setErgebnis(null)} onBestaetigen={bestaetigen} />
       )}
       {schieben && letzte && (
         <SchiebenDialog gruppen={letzte.gruppen} name={name} onClose={() => setSchieben(false)}

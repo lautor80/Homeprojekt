@@ -257,3 +257,57 @@ test('Live-Daten: öffentlich gekürzte Namen, Verwaltung volle Namen; Löschen 
   ok(await admin('DELETE', `${T}/${leer.id}`));
   assert.equal((await admin('GET', `${T}/${leer.id}`)).status, 404);
 });
+
+test('Bestätigung durch die Gegenseite, Widerspruch, 48 Stunden; Meine Turniere für das angemeldete Mitglied', async () => {
+  // Admin ist zugleich Mitglied Moritz (Meine Turniere: Schlüssel m-<Teilnehmer-Nr.>)
+  await sql`insert into tco.mitglied_benutzer (benutzer_id, adrnr) select id, '0000000401' from core.users where username = 'admin'`;
+  const mein = `m-${ids.moritz}`;
+  assert.equal((await gast('GET', `${TO}/zugang/${mein}`)).status, 401, 'ohne Anmeldung');
+  assert.equal((await admin('GET', `${TO}/zugang/m-${ids.anna}`)).status, 404, 'fremde Meldung');
+  assert.equal(ok(await admin('GET', `${TO}/zugang/${mein}`)).ich.id, ids.moritz);
+
+  const spiel = async (a: number, b: number) => (await sql<{ id: number }[]>`insert into tco.turnier_spiele (turnier_id, feld, runde, gruppe, a, b)
+    values (${turnierId}, 'gruppe', 1, 2, ${[a]}, ${[b]}) returning id`)[0].id;
+  const stand = async (sid: number) => (ok(await admin('GET', `${T}/${turnierId}`)).spiele as any[]).find((x) => x.id === sid);
+
+  // Anna trägt ein → vorläufig; ihre eigene Seite kann nicht bestätigen, Moritz (über Meine Turniere) schon
+  const s1 = await spiel(ids.anna, ids.moritz);
+  ok(await gast('POST', `${TO}/zugang/${links.anna}/ergebnis`, { spiel_id: s1, wertung: 'gespielt', saetze: [[6, 3], [6, 2]] }));
+  assert.equal((await stand(s1)).bestaetigung, 'vorlaeufig');
+  const selbst = await gast('POST', `${TO}/zugang/${links.anna}/bestaetigen`, { spiel_id: s1 });
+  assert.equal(selbst.status, 403);
+  assert.match(selbst.body.message, /Gegenseite/);
+  const meine = ok(await admin('GET', `${TO}/meine`));
+  assert.equal(meine.zugeordnet, true);
+  assert.deepEqual(meine.meine.map((m: any) => [m.id, m.zu_bestaetigen]), [[ids.moritz, 1]]);
+  ok(await admin('POST', `${TO}/zugang/${mein}/bestaetigen`, { spiel_id: s1 }));
+  assert.equal((await stand(s1)).bestaetigung, null);
+  assert.equal((await admin('POST', `${TO}/zugang/${mein}/bestaetigen`, { spiel_id: s1 })).status, 400, 'schon bestätigt');
+
+  // Moritz trägt ein, Wilma widerspricht → Arbeitsvorrat; die Turnierleitung bestätigt
+  const s2 = await spiel(ids.wilma, ids.moritz);
+  ok(await admin('POST', `${TO}/zugang/${mein}/ergebnis`, { spiel_id: s2, wertung: 'gespielt', saetze: [[2, 6], [3, 6]] }));
+  assert.equal((await gast('POST', `${TO}/zugang/${links.wilma}/widersprechen`, { spiel_id: s2, grund: '' })).status, 400, 'Begründung fehlt');
+  ok(await gast('POST', `${TO}/zugang/${links.wilma}/widersprechen`, { spiel_id: s2, grund: 'Es stand 6:2 6:3 für mich.' }));
+  let x = await stand(s2);
+  assert.deepEqual([x.bestaetigung, x.widerspruch], ['widerspruch', 'Es stand 6:2 6:3 für mich.']);
+  const offenerHinweis = async () => (await sql`select 1 from core.hinweise where quelle = 'TURNIER_WIDERSPRUCH' and objekt = ${String(s2)} and erledigt_am is null`).length;
+  assert.equal(await offenerHinweis(), 1);
+  assert.equal((await gast('POST', `${TO}/zugang/${links.wilma}/bestaetigen`, { spiel_id: s2 })).status, 400, 'nach Widerspruch entscheidet die Leitung');
+  assert.equal(ok(await gast('GET', `${TO}/zugang/${links.wilma}`)).spiele.find((s: any) => s.id === s2).bestaetigung, 'widerspruch');
+  ok(await admin('POST', `${T}/${turnierId}/spiele/${s2}/bestaetigen`));
+  x = await stand(s2);
+  assert.deepEqual([x.bestaetigung, x.widerspruch], [null, null]);
+  assert.equal(await offenerHinweis(), 0);
+
+  // ohne Rückmeldung gilt ein Ergebnis nach 48 Stunden; Einträge der Turnierleitung gelten sofort
+  const s3 = await spiel(ids.anna, ids.wilma);
+  ok(await gast('POST', `${TO}/zugang/${links.anna}/ergebnis`, { spiel_id: s3, wertung: 'gespielt', saetze: [[6, 1], [6, 1]] }));
+  await sql`update tco.turnier_spiele set eingetragen_am = now() - interval '49 hours' where id = ${s3}`;
+  assert.equal((await stand(s3)).bestaetigung, null);
+  const spaet = await gast('POST', `${TO}/zugang/${links.wilma}/widersprechen`, { spiel_id: s3, grund: 'zu spät' });
+  assert.equal(spaet.status, 400);
+  const s4 = await spiel(ids.anna, ids.wilma);
+  ok(await admin('POST', `${T}/${turnierId}/spiele/${s4}/ergebnis`, { wertung: 'gespielt', saetze: [[6, 1], [6, 1]] }));
+  assert.equal((await stand(s4)).bestaetigung, null);
+});

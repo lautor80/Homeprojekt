@@ -89,3 +89,46 @@ test('Rechner (1440 px): automatisch mit Seitenleiste, „immer Kacheln“ ohne'
     await navigation(page, 'auto');
   }
 });
+
+/**
+ * Kacheln selbst anordnen (Wunsch Torsten 16.12.2026): Kachel auf eine andere ziehen legt einen Ordner an, der Name wird
+ * gleich eingegeben; Klick öffnet den Ordner; Rechtsklick → Ausblenden; „Standardordnung“ stellt alles wieder her.
+ */
+test('Rechner: Kachel auf Kachel ziehen ergibt einen Ordner, Ausblenden per Rechtsklick', async ({ page }) => {
+  await alsAdminAnmelden(page);
+  const anordnung = (wert: object) => page.request.put('/api/auth/einstellungen/startseite.anordnung', { data: { wert }, headers: kopf });
+  expect((await anordnung({})).status()).toBe(200);
+  await page.goto('/');
+  await expect(page.locator('.portal-home__greeting')).toBeVisible();
+  const V = 'TC Oberthal/Vorstand';
+  const kachel = (pfad: string) => page.locator(`[data-zieh-behaelter="${V}"][data-zieh-schluessel="${pfad}"]`);
+  await kachel('/tco/checklisten').scrollIntoViewIfNeeded();
+  const q = (await kachel('/tco/checklisten').boundingBox())!;
+  const z = (await kachel('/tco/prozesslandschaft').boundingBox())!;
+  await page.mouse.move(q.x + q.width / 2, q.y + q.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i += 1) await page.mouse.move(q.x + q.width / 2 + (z.x - q.x) * i / 12, q.y + q.height / 2 + (z.y - q.y) * i / 12);
+  await expect(page.locator('.portal-zieh--ordner')).toHaveCount(1);
+  await page.mouse.up();
+  await expect(page.locator('.portal-ordner__name-feld')).toBeVisible();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('Planung');
+  await page.keyboard.press('Enter');
+  const ordner = page.locator('.portal-ordner', { hasText: 'Planung' });
+  await expect(ordner).toContainText('2 Apps');
+  const me = await (await page.request.get('/api/auth/me')).json();
+  expect(me.einstellungen['startseite.anordnung'][V].reihe).toContainEqual({ ordner: 'o1', name: 'Planung', apps: ['/tco/prozesslandschaft', '/tco/checklisten'] });
+
+  await ordner.click();
+  await expect(page.locator('.portal-ordner-dialog [data-zieh-schluessel="/tco/checklisten"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await kachel('/tco/praesentationen').click({ button: 'right' });
+  await page.locator('ui5-menu-item[text="Ausblenden"]').click();
+  await expect(kachel('/tco/praesentationen')).toHaveCount(0);
+  await expect(page.locator('.portal-anordnung-fuss')).toContainText('Eine ausgeblendete App');
+
+  await page.locator('.portal-anordnung-fuss ui5-button', { hasText: 'Standardordnung' }).click();
+  await expect(kachel('/tco/praesentationen')).toHaveCount(1);
+  await expect(page.locator('.portal-ordner')).toHaveCount(0);
+});

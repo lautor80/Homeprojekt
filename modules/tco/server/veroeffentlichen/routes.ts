@@ -9,13 +9,13 @@ import { linkPruefen } from '../vorstand/format.js';
 import { DB } from '../verein.js';
 import {
   aendern, anlegen, ausSpielberichtAnlegen, ausTerminAnlegen, beitragLesen, bildAendern, bildHinzufuegen, bildInhalt, bildLoeschen, bildVerschieben, cfgLesen, cfgSetzen,
-  einreichen, facebookBereit, freigeben, kanaeleVorgabe, liste, loeschen, personenAuswahl, uebertragen, ueberarbeiten, vorlagenAuswahl, wpText, zurueckgeben, zuruecknehmen, type Wer,
+  einreichen, facebookBereit, freigeben, IG_BILD_PFAD, igBildLesen, kanaeleVorgabe, liste, loeschen, personenAuswahl, uebertragen, ueberarbeiten, vorlagenAuswahl, wpText, zurueckgeben, zuruecknehmen, type Wer,
 } from './logik.js';
-import { BILD_MAX_BYTES, fbText, immichFotoId, KANAELE, KANAELE_FERTIG, KANAL_TEXT, KANAL_TEXT_MAX, P_PUB, TEXT_MAX, TITEL_MAX, vierAugen } from './regeln.js';
+import { BILD_MAX_BYTES, fbText, igText, immichFotoId, KANAELE, KANAELE_FERTIG, KANAL_TEXT, KANAL_TEXT_MAX, P_PUB, TEXT_MAX, TITEL_MAX, vierAugen } from './regeln.js';
 import { kategorienLesen, V_WORDPRESS, WpFehler } from './wordpress.js';
 
 /**
- * Mitglieder → Veröffentlichen (Issue 697): Beiträge für Homepage (WordPress), später Facebook und Instagram.
+ * Mitglieder → Veröffentlichen (Issue 697–699): Beiträge für Homepage (WordPress), Facebook-Seite und Instagram.
  *
  *  - tco.veroeffentlichen:display    Beiträge ansehen
  *  - tco.veroeffentlichen:edit       Beiträge schreiben, Bilder und Bildrechte pflegen, zur Freigabe einreichen
@@ -88,6 +88,8 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
       html: wpText(b.text),
       // Text, wie er (mit dem gesicherten Stand) auf Facebook steht – dort gibt es keine Formatierung
       facebook_text: fbText(b, b.kanaele.find((k) => k.kanal === 'FACEBOOK')?.text, b.bilder.length > 0),
+      // Bildunterschrift auf Instagram (ohne Formatierung, Link als Hinweis auf die Bio)
+      instagram_text: igText(b, b.kanaele.find((k) => k.kanal === 'INSTAGRAM')?.text),
       darf: {
         edit: can(req, P_PUB.edit),
         freigeben: can(req, P_PUB.freigeben),
@@ -235,7 +237,7 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
 
   app.post('/veroeffentlichen/:id/zurueckgeben', frei, async (req) => {
     const { id } = pId.parse(req.params);
-    const { kommentar } = z.object({ kommentar: z.string({ required_error: 'Bitte einen Kommentar angeben.' }).trim().min(1, 'Bitte einen Kommentar angeben.').max(1000) }).parse(req.body ?? {});
+    const { kommentar } = z.object({ kommentar: z.string({ error: 'Bitte einen Kommentar angeben.' }).trim().min(1, 'Bitte einen Kommentar angeben.').max(1000) }).parse(req.body ?? {});
     await change(req, (tx) => zurueckgeben(tx, id, kommentar, wer(req)), { action: 'PUB_ZURUECKGEBEN', reason: kommentar.slice(0, 500) });
     return { ...(await voll(req, id)), meldung: 'Zurückgegeben.' };
   });
@@ -275,6 +277,20 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const { kanal } = z.object({ kanal: z.enum(KANAELE) }).parse(req.body);
     await zuruecknehmen(DB, id, kanal, wer(req).name);
-    return { ...(await voll(req, id)), meldung: kanal === 'FACEBOOK' ? 'Zurückgenommen (bei Facebook gelöscht).' : 'Zurückgenommen (in WordPress im Papierkorb).' };
+    return {
+      ...(await voll(req, id)),
+      meldung: kanal === 'FACEBOOK' ? 'Zurückgenommen (bei Facebook gelöscht).' : kanal === 'INSTAGRAM' ? 'Zurückgenommen (bei Instagram gelöscht).' : 'Zurückgenommen (in WordPress im Papierkorb).',
+    };
+  });
+
+  /**
+   * Für Instagram aufbereitetes Bild – öffentlich, weil Instagram es selbst aus dem Internet lädt. Nur über den nicht
+   * erratbaren Schlüssel, nur für freigegebene Beiträge, nur bis zur Übertragung (spätestens 7 Tage).
+   */
+  app.get(`${IG_BILD_PFAD.replace('/api/m/tco', '')}/:datei`, async (req, reply) => {
+    const { datei } = z.object({ datei: z.string().regex(/^[0-9a-f]{48}\.jpg$/) }).parse(req.params);
+    const inhalt = await igBildLesen(DB, datei.slice(0, 48));
+    if (!inhalt) return reply.code(404).send({ message: 'Dieses Bild gibt es nicht (mehr).' });
+    return reply.type('image/jpeg').header('cache-control', 'no-store').send(inhalt);
   });
 }

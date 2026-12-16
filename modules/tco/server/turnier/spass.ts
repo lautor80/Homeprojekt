@@ -246,7 +246,7 @@ async function spassRoutes(app: FastifyInstance) {
   app.get('/turnier/spass/zugang/:schluessel', async (req): Promise<SpassZugangAntwort> => {
     bremse.pruefen(req, 1200, 'spass-zugang');
     const { schluessel } = schluesselParam.parse(req.params);
-    const ich = await teilnehmerZumZugang(DB, schluessel);
+    const ich = await teilnehmerZumZugang(DB, schluessel, req.user);
     const t = await spassTurnier(DB, ich.turnier_id);
     const [{ pause_naechste }] = await DB<{ pause_naechste: boolean }[]>`select pause_naechste from tco.turnier_teilnehmer where id = ${ich.id}`;
     const live = await spassLive(DB, t);
@@ -272,7 +272,7 @@ async function spassRoutes(app: FastifyInstance) {
     bremse.pruefen(req, 300, 'spass-post');
     const { schluessel } = schluesselParam.parse(req.params);
     const { pause } = z.object({ pause: z.boolean() }).parse(req.body);
-    const ich = await teilnehmerZumZugang(DB, schluessel);
+    const ich = await teilnehmerZumZugang(DB, schluessel, req.user);
     await spassTurnier(DB, ich.turnier_id);
     await withChange({ userId: null, username: `turnier:${ich.id}`, action: 'TURNIER_PAUSE', reason: `persönlicher Link ${vollname(ich)}` },
       (tx) => tx`update tco.turnier_teilnehmer set pause_naechste = ${pause} where id = ${ich.id}`);

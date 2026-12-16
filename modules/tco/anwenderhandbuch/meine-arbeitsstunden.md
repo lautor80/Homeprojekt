@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 40
 apps: /tco/meine-arbeitsstunden
 fuer: Mitglieder
-stand: 2026-12-15
+stand: 2026-12-16
 ---
 Hier siehst du, wie viele Arbeitsstunden du in diesem Jahr für den Verein leisten sollst und wie viele schon zählen. Stunden, die du geleistet hast, meldest du hier selbst.
 

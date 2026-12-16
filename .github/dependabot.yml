@@ -18,6 +18,9 @@ updates:
       # Bis das gelöst ist, bleibt vite auf 8.3.x – siehe docs/portal/abhaengigkeiten-updates.md
       - dependency-name: vite
         update-types: ["version-update:semver-minor"]
+      # TypeScript 7 (Go-Fassung) wird von typescript-eslint noch nicht unterstützt (npm ci bricht ab, PR 735)
+      - dependency-name: typescript
+        versions: [">=7.0.0"]
     groups:
       klein:
         update-types: [minor, patch]

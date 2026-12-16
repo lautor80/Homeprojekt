@@ -64,7 +64,7 @@ export async function halleLastschriftRoutes(app: FastifyInstance) {
   app.post('/halle/zahlart/ich', { preHandler: requireAuth(P_BUCHEN) }, async (req) => {
     const e = entscheidung.parse(req.body);
     const i = req.user?.id ? await ichLesen(DB, req.user.id) : null;
-    if (!i) throw new BusinessError('Ihr Benutzer ist keiner Person zugeordnet – bitte beim Verein melden.', 403);
+    if (!i) throw new BusinessError('Dein Benutzer ist keiner Person zugeordnet – bitte beim Verein melden.', 403);
     const cfg = await lsKonfigLesen(DB);
     if (!cfg.aktiv && e.zahlart === 'LASTSCHRIFT') throw new BusinessError('Die Lastschrift für Hallenrechnungen ist derzeit nicht eingeschaltet.');
     const v = await vereinLesen();
