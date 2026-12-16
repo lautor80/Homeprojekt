@@ -41,7 +41,7 @@ export interface Diagramme {
   clubhaus: { title: string; name1: string; name2: string; data: Point[] };
   finanzen: Finanzen;
   jugend: Stacked & { jahre: KeyText[]; jahreSel: string[]; ansicht: 'GESAMT' | 'TRAINER' };
-  halle: Stacked & { jahre: KeyText[]; jahreSel: string[]; jahreVerlauf: { title: string; name1: string; data: Point[] } };
+  halle: Stacked & { jahre: KeyText[]; jahreSel: string[]; jahreVerlauf: Stacked };
 }
 
 export interface DetailZeile { cols: string[]; state: State; adrnr?: string; vertragnr?: string; betrag?: number }
