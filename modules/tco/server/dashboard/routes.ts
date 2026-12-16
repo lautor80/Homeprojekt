@@ -11,7 +11,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { DB, plAktiv, vereinLesen } from '../verein.js';
 import { addTage, dat, heute, runden } from '../format.js';
 import {
-  auswahlBereinigen, chartClubhaus, chartHalle, chartHalleJahre, chartJugend, chartMtgJahre, chartMtgMonate, datenJahre, mtgJahre,
+  auswahlBereinigen, chartClubhaus, chartHalle, chartHalleJahre, HALLE_REFERENZ_BIS, chartJugend, chartMtgJahre, chartMtgMonate, datenJahre, mtgJahre,
   jahreAufbauen, jahreAuswahl, jahreText, JUG_GESAMT, JUG_TRAINER, type KeyText,
 } from './charts.js';
 import { arbeitsvorrat } from './arbeitsvorrat.js';
@@ -165,7 +165,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
     return {
       halle: {
         jahre: halJahre, jahreSel: halSel, ...halle,
-        jahreVerlauf: { title: `Hallenbuchungen ${hj - 4} - ${hj} in Gesamtstunden`, name1: 'Gebuchte Stunden (Abo + Einzelbuchungen)', data: verlauf },
+        jahreVerlauf: { title: `Hallenbuchungen ${hj - 4} - ${hj} in Gesamtstunden`, name1: hj - 4 <= HALLE_REFERENZ_BIS ? `Gebuchte Stunden (Abo + Einzelbuchungen; bis ${HALLE_REFERENZ_BIS} Referenzwerte inkl. Jugend)` : 'Gebuchte Stunden (Abo + Einzelbuchungen)', data: verlauf },
       },
     };
   });

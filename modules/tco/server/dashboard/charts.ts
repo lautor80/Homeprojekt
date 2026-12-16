@@ -270,12 +270,37 @@ export async function chartHalle(db: Db, jahre: number[], gj: number): Promise<S
   };
 }
 
-/** Gesamtstunden je Kalenderjahr (Abo + Einzelbuchungen, inkl. gebuchter künftiger Termine) für fünf Jahre */
+/**
+ * Referenzwerte der Hallenstunden für die Jahre vor 2025 (Vorgabe Vorstand, Dezember 2026).
+ * Die Buchungsdaten vor 2025 sind im Portal unvollständig übernommen (z. B. 2024 nur Abos Januar–April),
+ * daher zählen im Jahresvergleich für diese Jahre die festen Werte: Abo + Jugend + Einzelbuchung.
+ */
+export const HALLE_REFERENZ_BIS = 2024;
+export const HALLE_REFERENZ: Record<number, { abo: number; jugend: number; einzel: number }> = {
+  2022: { abo: 970, jugend: 554, einzel: 283 },
+  2023: { abo: 1569, jugend: 654, einzel: 696 },
+  2024: { abo: 991, jugend: 847, einzel: 409 },
+};
+
+/** Gesamtstunden der Referenzwerte eines Jahres (null, wenn für das Jahr kein Referenzwert gilt) */
+export function halleReferenzStunden(jahr: number): number | null {
+  if (jahr > HALLE_REFERENZ_BIS) return null;
+  const r = HALLE_REFERENZ[jahr];
+  return r ? r.abo + r.jugend + r.einzel : null;
+}
+
+/**
+ * Gesamtstunden je Kalenderjahr (Abo + Einzelbuchungen, inkl. gebuchter künftiger Termine) für fünf Jahre.
+ * Bis einschließlich 2024 gelten die Referenzwerte (HALLE_REFERENZ) statt der unvollständigen Buchungsdaten.
+ */
 export async function chartHalleJahre(db: Db): Promise<Point[]> {
   const bis = Number(heute().slice(0, 4)), von = bis - 4;
   const std = await halleStundenLesen(db, `${von}-01-01`, `${bis}-12-31`);
   const out: Point[] = [];
-  for (let j = von; j <= bis; j++) out.push({ label: String(j), val1: runden(std.filter((s) => s.jahr === j).reduce((a, s) => a + s.stunden, 0)), val2: 0 });
+  for (let j = von; j <= bis; j++) {
+    const ref = halleReferenzStunden(j);
+    out.push({ label: String(j), val1: ref ?? runden(std.filter((s) => s.jahr === j).reduce((a, s) => a + s.stunden, 0)), val2: 0 });
+  }
   return out;
 }
 
