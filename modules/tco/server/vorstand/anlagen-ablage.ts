@@ -40,9 +40,13 @@ export const BLEIBT = 99;
 /**
  * Dateitypen, die Paperless-ngx annimmt: PDF, Bilder, Text; Office-Dateien und E-Mails über Tika (im Stack eingeschaltet).
  * Alles andere (ZIP, Audio, Video, unbekannte Binärdateien) bleibt im Portal.
+ * Markdown und HTML bleiben ebenfalls im Portal: Paperless erkennt den Typ am Inhalt, Markdown mit HTML-Tags (<br>, Tabellen)
+ * hält es für text/html und lehnt es ab. Markdown-Anlagen sind fast immer die Quelldatei eines importierten Altprotokolls –
+ * das eigentliche Protokoll kommt beim Freigeben als PDF nach Paperless.
  */
 export function paperlessNimmt(mime: string): boolean {
   const m = mime.toLowerCase().split(';')[0].trim();
+  if (m === 'text/markdown' || m === 'text/x-markdown' || m === 'text/html') return false;
   if (m === 'application/pdf' || m.startsWith('text/') || m === 'message/rfc822') return true;
   if (/^image\/(png|jpe?g|gif|tiff|webp|bmp)$/.test(m)) return true;
   return /^application\/(msword|rtf|vnd\.ms-(excel|powerpoint)|vnd\.openxmlformats-officedocument\.|vnd\.oasis\.opendocument\.)/.test(m);
@@ -134,6 +138,9 @@ async function werte(t: AnlageTabelle, id: number, v: Verein): Promise<Record<st
   return { datei: r.dateiname, bezug, art, von: (r.erstellt_von as string) || 'unbekannt', datum: r.datum, verein: v.name, heute: heute() };
 }
 
+/** Paperless lehnt den Dateityp ab („File type … not supported“): erneut versuchen hilft nicht, die Datei bleibt im Portal */
+export const typAbgelehnt = (msg: string) => /file type .* not supported|unsupported (file|mime) type/i.test(msg);
+
 /** Dokumentnummer aus der Paperless-Meldung „… is a duplicate of … (#123)“ */
 const duplikatVon = (msg: string) => (/duplicate|duplikat/i.test(msg) ? Number(/#(\d+)/.exec(msg)?.[1]) || null : null);
 
@@ -200,6 +207,14 @@ async function lauf(o: { alle?: boolean; max?: number; log?: (t: string, stufe?:
         }
       } catch (e) {
         const msg = (e as Error).message.slice(0, 500);
+        if (typAbgelehnt(msg)) {
+          // kein täglicher Neuversuch: die Datei bleibt dauerhaft im Portal (wie ZIP)
+          await DB.unsafe(`update tco.${t} set ablage_versuch = ${BLEIBT}, ablage_am = now(), ablage_fehler = $2 where id = $1`,
+            [id, `Paperless nimmt diesen Dateityp nicht an – die Datei bleibt im Portal. (${msg})`]);
+          erg.imPortal++;
+          o.log?.(`„${r.dateiname}“ bleibt im Portal (Paperless lehnt den Dateityp ab).`);
+          continue;
+        }
         await DB.unsafe(`update tco.${t} set ablage_fehler = $2, ablage_am = now(), ablage_versuch = ablage_versuch + 1 where id = $1`, [id, msg]);
         erg.fehler.push(`„${r.dateiname}“: ${msg}`);
         o.log?.(`„${r.dateiname}“: ${msg}`, 'warnung');

@@ -164,7 +164,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 - **So geht es:** Reiter **Sitzungen**, Import-Symbol (**Alte Protokolle als Markdown-Dateien (.md) oder ZIP mit Anlagen übernehmen**), Dateien wählen.
 - **Wer darf:** pflegen.
-- **Danach:** Je Datei eine Sitzung mit Tagesordnung, Beschlüssen und Aufgaben. Aufgaben daraus stehen unter **Nur im Protokoll**, bis du sie übernimmst.
+- **Danach:** Je Datei eine Sitzung mit Tagesordnung, Beschlüssen und Aufgaben. Aufgaben daraus stehen unter **Nur im Protokoll**, bis du sie übernimmst. Die Markdown-Datei selbst hängt als Anlage an der Sitzung und bleibt im Portal; nach Paperless kommt beim Freigeben das Protokoll als PDF.
 
 ## Funktionen im Einzelnen: Aufgaben
 

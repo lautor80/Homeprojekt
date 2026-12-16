@@ -59,7 +59,12 @@ Paperless-Dokument; Dateien lassen sich auf jedes dieser Elemente ziehen.
 - **Dieselbe Datei nur einmal:** vor dem Hochladen sucht das Portal in Paperless nach der Prüfsumme (MD5 des Originals,
   bestätigt über die Metadaten); meldet Paperless ein Duplikat, wird das vorhandene Dokument verknüpft.
 - **Dateitypen**, die Paperless nicht annimmt (ZIP, Audio, Video, unbekannte Binärdateien), bleiben mit Hinweis im Portal.
-  Angenommen werden PDF, Bilder, Text/Markdown, Office-Dateien und E-Mails (Tika).
+  Angenommen werden PDF, Bilder, Text, Office-Dateien und E-Mails (Tika).
+- **Markdown und HTML bleiben im Portal.** Paperless erkennt den Typ am Inhalt; Markdown mit HTML-Tags hält es für
+  `text/html` und lehnt es ab (HTTP 400 „File type text/html not supported“). Markdown-Anlagen sind die Quelldateien
+  importierter Altprotokolle – das Protokoll selbst kommt beim Freigeben als PDF nach Paperless.
+- **Kein Endlos-Neuversuch:** lehnt Paperless einen Dateityp ab („File type … not supported“), bleibt die Datei sofort
+  dauerhaft im Portal (wie ZIP), statt täglich eine Warnung im Job zu erzeugen.
 - **Anzeige:** hinter dem Dateinamen ein Symbol „in Paperless (Dokument …)“ bzw. ein Warnsymbol mit dem Grund, warum die Datei
   noch im Portal liegt.
 - **Öffnen:** das Portal holt das **Original** aus Paperless und reicht es mit der bisherigen Rechteprüfung durch (Sitzung, Thema,
