@@ -89,6 +89,9 @@ Auswahl Geschäftsjahre und Geldkonten, Liquidität zum aktuellen Monat.
 mit Jahresauswahl.
 
 **Halle:** Hallenbuchungen Abo/Einzel je Monat (Jahresauswahl), Hallenbuchungen der letzten fünf Jahre in Gesamtstunden.
+Für die Jahre bis 2024 sind die Buchungsdaten nur unvollständig übernommen; der Jahresvergleich zeigt dort feste Referenzwerte
+(Abo + Jugend + Einzelbuchung: 2022 = 1.807 Std, 2023 = 2.919 Std, 2024 = 2.247 Std, `HALLE_REFERENZ` in `dashboard/charts.ts`).
+Das Monatsdiagramm zeigt weiterhin nur die tatsächlich vorhandenen Buchungen.
 
 **Belegungsquote Halle:** Zeitraum in der Kachel wählbar – laufender Monat, Saison (01.09.–30.04.) oder Kalenderjahr, jeweils bis heute (`GET /dashboard?halZeitraum=MONAT|SAISON|JAHR`). Kapazität = Buchungszeiten der aktiven Hallenplätze („gültig ab“ zählt nicht, nur „gültig bis“); Buchungen ohne Platz (aus SAP übernommen) zählen innerhalb der Buchungszeiten der Halle mit, Buchungen auf Freiplätzen nicht **Offene Hallenstunden** (Kachel mit Detail, `GET /dashboard/detail/HAL_ABR`): gebucht, aber noch nicht bezahlt – vergangene und künftige Buchungen ohne Rechnung (Preis je Termin aus den Hallenpreisen; Abos mit allen offenen Terminen in den Stunden und dem Abo-Preis im Betrag) sowie nicht bezahlte Rechnungen (Status in Bearbeitung, gedruckt, versendet, teilbezahlt) mit den Stunden ihrer Buchungspositionen und dem offenen Betrag abzüglich Teilzahlungen; ohne Stornos, Ausschlussliste der Stammdaten, Jugendtraining, Hallensäuberung und Sperrungen **Einzelbuchungen der Halle** (Bereich Halle, drittes Diagramm, `GET /dashboard/halle-einzel?raster=TAG|WOCHE|MONAT|JAHR&jahr=`, `dashboard/halle-einzel.ts`): Balkendiagramm der Anzahl Einzelbuchungen – **Jahr** in der Auswahlliste (Vorbelegung Geschäftsjahr), Umschalter **Tag / Woche / Monat / Jahr** für die Summierung (Tag: alle Tage des Jahres mit Monatsmarken; Woche: Kalenderwochen Montag–Sonntag; Jahr: alle Jahre nebeneinander, das gewählte betont).
 

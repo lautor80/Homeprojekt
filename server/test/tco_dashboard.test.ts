@@ -158,6 +158,9 @@ test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
   assert.equal(hal.values.find((v: any) => v.stack === 'EINZEL').value, 3.5);
   assert.equal(hal.bars[0].text, `${J}: 4,5 Std`);
   assert.equal(hal.jahreVerlauf.data.at(-1).val1, 4.5);
+  // Jahresvergleich: bis 2024 feste Referenzwerte (Abo + Jugend + Einzelbuchung) statt der unvollständigen Buchungsdaten
+  const ref: Record<string, number> = { '2022': 1807, '2023': 2919, '2024': 2247 };
+  for (const p of hal.jahreVerlauf.data) if (ref[p.label] !== undefined) assert.equal(p.val1, ref[p.label]);
 
   // Mitgliederentwicklung je Monat: Bestand zu Jahresbeginn 3 (1, 2, 4), Februar +1, Juni -1
   const mm = d.charts.mitgliederMonate.data;
