@@ -256,7 +256,7 @@ export interface Vorschau {
 export interface LigaGruppe {
   gruppe: number;
   tabelle: TabellenZeile[];
-  spiele: Pick<Spiel, 'id' | 'gruppe' | 'pos' | 'a' | 'b' | 'saetze' | 'wertung' | 'sieger' | 'bemueht'>[];
+  spiele: Pick<Spiel, 'id' | 'gruppe' | 'pos' | 'a' | 'b' | 'saetze' | 'wertung' | 'sieger' | 'bemueht' | 'bestaetigung'>[];
 }
 export interface LigaRunde { nr: number; monat: string | null; status: Runde['status']; spiele: number; offen: number; gruppen: LigaGruppe[] }
 export interface LigaLiveDaten {

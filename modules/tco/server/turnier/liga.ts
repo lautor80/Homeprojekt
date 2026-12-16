@@ -122,7 +122,7 @@ async function live(db: Db, t: Turnier): Promise<LigaLiveDaten> {
       nr: r.nr, monat: r.monat, status: r.status, spiele: sp.length, offen: sp.filter((s) => s.wertung === 'offen').length,
       gruppen: tabellen(gruppen, sp).map((tabelle, i) => ({
         gruppe: i + 1, tabelle,
-        spiele: sp.filter((s) => s.gruppe === i + 1).map(({ id, gruppe, pos, a, b, saetze, wertung, sieger, bemueht }) => ({ id, gruppe, pos, a, b, saetze, wertung, sieger, bemueht })),
+        spiele: sp.filter((s) => s.gruppe === i + 1).map(({ id, gruppe, pos, a, b, saetze, wertung, sieger, bemueht, bestaetigung }) => ({ id, gruppe, pos, a, b, saetze, wertung, sieger, bemueht, bestaetigung: bestaetigung ?? null })),
       })),
     };
   });
@@ -235,7 +235,7 @@ async function routes(app: FastifyInstance) {
     bremse.pruefen(req, 120, 'turnierlink-bemueht');
     const { schluessel } = z.object({ schluessel: z.string().max(80) }).parse(req.params);
     const { spiel_id } = z.object({ spiel_id: z.number().int().positive() }).parse(req.body);
-    const ich = await teilnehmerZumZugang(DB, schluessel);
+    const ich = await teilnehmerZumZugang(DB, schluessel, req.user);
     const bemueht = await withChange({ userId: null, username: `turnier:${ich.id}`, action: 'TURNIER_LIGA_BEMUEHT', reason: `persönlicher Link ${vollname(ich)}` }, async (tx) => {
       const [s] = await tx<(Spiel & { rstatus: string | null })[]>`select s.*, r.status as rstatus from tco.turnier_spiele s left join tco.turnier_runden r on r.id = s.runde_id
                                                                     where s.id = ${spiel_id} and s.turnier_id = ${ich.turnier_id} and s.feld = 'gruppe' for update of s`;

@@ -1,6 +1,7 @@
 import { MessageStrip } from '@ui5/webcomponents-react';
 import type { KoLiveDaten, KoLiveFeld, KoLiveSpiel } from '../../../server/turnier/ko-logik';
 import { ergebnisText, type LiveProps } from '../api';
+import { BESTAETIGUNG_TEXT } from '../../../server/turnier/typen';
 import './ko.css';
 
 /**
@@ -76,7 +77,7 @@ function SpielKarte({ s, daten, namen, onSpiel }: { s: KoLiveSpiel; daten: KoLiv
     <>
       {zeile('a')}
       {zeile('b')}
-      {text && <div className="portal-ko__ergebnis">{text}</div>}
+      {text && <div className="portal-ko__ergebnis">{text}{s.bestaetigung && <span className="portal-ko__vorlaeufig"> · {BESTAETIGUNG_TEXT[s.bestaetigung]}</span>}</div>}
     </>
   );
   const klickbar = onSpiel && s.a != null && s.b != null && !frei;

@@ -2,7 +2,7 @@
 titel: Turniere
 teil: 4
 reihenfolge: 120
-apps: /tco/turniere
+apps: /tco/turniere, /tco/meine-turniere
 fuer: Sportwart, Turnierleitung, Spielerinnen und Spieler
 stand: 2026-12-16
 ---
@@ -80,6 +80,10 @@ Die **Live-Ansicht** wie öffentlich, mit **Aktualisieren** und **Öffentlich ö
 
 ### Ergebnis eintragen
 
+Ergebnisse, die Spieler eingetragen haben, tragen bis zur Bestätigung im Tableau bzw. in der Gruppe den Zusatz **vorläufig**; hat die Gegenseite widersprochen, **Widerspruch**. Der Widerspruch steht außerdem im Arbeitsvorrat (Bereich Sport). Ein Klick auf das Spiel zeigt die Begründung: **So bestätigen** übernimmt das Ergebnis, wie es ist; sonst **Ändern** und das richtige Ergebnis speichern. Beides schließt den Hinweis im Arbeitsvorrat.
+
+![Widerspruch im Ergebnisdialog der Turnierleitung mit Begründung und So bestätigen (Beispiel mit erfundenen Namen)](bilder/turniere-widerspruch-leitung.png)
+
 **Wertung** (gespielt, Aufgabe, kampflos (w.o.), nicht gespielt), Sätze eingeben und **Speichern**. Bei kampflos: **Wer gewinnt?** wählen. Gezählt wird im Einzel mit 2 Gewinnsätzen und Match-Tiebreak bis 10 im dritten Satz.
 
 ```ablauf
@@ -91,13 +95,29 @@ Spieler: Ergebnisse eintragen
 
 ## Für Spielerinnen und Spieler
 
-Spielerinnen und Spieler brauchen kein Benutzerkonto im Portal. Alles läuft über ihren **persönlichen Link** (Seite „Mein Turnier“), beim Spaßturnier zusätzlich über den **QR-Code am Platz**. Beides funktioniert auf dem Handy.
+Spielerinnen und Spieler brauchen kein Benutzerkonto im Portal. Alles läuft über ihren **persönlichen Link** (Seite „Mein Turnier“), beim Spaßturnier zusätzlich über den **QR-Code am Platz**. Beides funktioniert auf dem Handy. Mitglieder mit Portalzugang finden dasselbe ohne Link unter **Mein Bereich → Meine Turniere**.
+
+```ablauf
+Spieler: Ergebnis eintragen
+Gegner: Bestätigen oder widersprechen (48 Stunden)
+Turnierleitung: Bei Widerspruch entscheiden
+```
 
 ### Woher kommt der persönliche Link?
 
 - Wer sich online anmeldet, bekommt ihn mit der Bestätigungs-E-Mail und sieht ihn direkt nach der Anmeldung.
 - Wen die Turnierleitung von Hand einträgt, bekommt ihn erst über **Persönlichen Link senden**.
 - Ein neuer Link macht den alten ungültig. Wer seinen Link verloren hat, fragt die Turnierleitung.
+
+### Meine Turniere (im Portal)
+
+![Meine Turniere: eigene Meldungen mit offenen Spielen und zu bestätigenden Ergebnissen (Beispiel mit erfundenen Namen)](bilder/meine-turniere.png)
+
+Unter **Mein Bereich → Meine Turniere** stehen alle Turniere, für die du gemeldet bist, mit offenen Spielen und **Ergebnis bestätigen**, wenn der Gegner etwas eingetragen hat. **Öffnen** zeigt dieselbe Ansicht wie der persönliche Link, **Meine Turniere** führt zurück. Darunter stehen unter **Anmeldung offen** Turniere, für die du dich noch melden kannst (**Anmelden**).
+
+![Ein Turnier in Meine Turniere: Spiele mit Bestätigen und Widersprechen (Beispiel mit erfundenen Namen)](bilder/meine-turniere-offen.png)
+
+Das Portal erkennt dich über die Zuordnung deines Benutzers zum Mitglied. Hat dich die Turnierleitung als Gast statt **Aus Mitgliedern** eingetragen, fehlt das Turnier hier; dann gilt der persönliche Link.
 
 ### Die Seite „Mein Turnier“
 
@@ -109,11 +129,13 @@ Oben stehen Name, LK und Status (gemeldet oder Warteliste). Darunter **Meine Spi
 | --- | --- |
 | **Ergebnis eintragen** | öffnet den Dialog für ein offenes Spiel |
 | **Ändern** | nur bei einem Ergebnis, das du selbst eingetragen hast |
+| **Bestätigen** | das vom Gegner eingetragene Ergebnis stimmt |
+| **Widersprechen** | das Ergebnis stimmt nicht; mit kurzer Begründung an die Turnierleitung |
 | **Live-Seite** | alle Spiele, Tableau bzw. Tabellen des Turniers |
 | **Vom Turnier abmelden** | nur bis zur Auslosung; danach bei der Turnierleitung |
 | **Alle Spiele und Tabellen** | wie **Live-Seite** |
 
-Hat jemand anderes das Ergebnis eingetragen (der Gegner oder die Turnierleitung), steht darunter „Eingetragen von …“. Stimmt es nicht, korrigiert es die Turnierleitung.
+Hat die Turnierleitung das Ergebnis eingetragen, steht darunter „Eingetragen von …“. Stimmt es nicht, korrigiert es die Turnierleitung.
 
 **Gruppenliga**: Zusätzlich erscheinen **Meine Gruppe** mit der Tabelle des laufenden Monats und je offenem Spiel der Knopf **Ich habe mich um einen Termin bemüht**. Danach steht dort „Bemühen vermerkt“, und der Gegner sieht, dass du dich bemüht hast.
 
@@ -128,7 +150,23 @@ Hat jemand anderes das Ergebnis eingetragen (der Gegner oder die Turnierleitung)
 3. Die Spiele je Satz eintragen, bei 1:1 Sätzen den Match-Tiebreak. Bei Aufgabe den abgebrochenen Satz mit dem Stand eintragen und **Wer gewinnt?** wählen.
 4. Unten steht sofort, wer gewonnen hat. **Speichern** tippen.
 
-Es reicht, wenn **einer** der beiden das Ergebnis einträgt. Der Gegner sieht es danach auf seiner Seite, kann es aber nicht ändern.
+Es reicht, wenn **einer** der beiden das Ergebnis einträgt. Hat der Gegner eine E-Mail-Adresse, bekommt er eine Nachricht mit der Bitte, es zu bestätigen.
+
+### Ergebnis bestätigen oder widersprechen
+
+![Der Gegner sieht das Ergebnis mit „Bitte bestätigen“ und den Knöpfen Bestätigen und Widersprechen (Beispiel mit erfundenen Namen)](bilder/turniere-bestaetigen-handy.png)
+
+Ein Ergebnis, das ein Spieler eingetragen hat, zählt sofort (Tabellen, Tableau), bleibt aber **vorläufig**, bis die Gegenseite reagiert:
+
+- **Bestätigen**: Das Ergebnis gilt endgültig.
+- **Widersprechen**: kurz schreiben, was nicht stimmt, **Widersprechen**. Das Ergebnis zählt weiter, ist aber als **Widerspruch** markiert, bis die Turnierleitung entscheidet.
+- **Keine Reaktion**: Nach **48 Stunden** gilt das Ergebnis von selbst. Wann genau, steht beim Spiel.
+
+![Widersprechen: Begründung eintragen (Beispiel mit erfundenen Namen)](bilder/turniere-widersprechen-handy.png)
+
+Wer eingetragen hat, sieht „Vorläufig – wartet auf Bestätigung durch …“ und kann sein Ergebnis bis dahin noch **Ändern**; damit beginnen die 48 Stunden neu. Beim Doppel bestätigt eine Person der Gegenseite, der eigene Partner kann nicht bestätigen. Das Spaßturnier kennt keine Bestätigung, dort gilt jedes Ergebnis sofort.
+
+![Wer eingetragen hat, sieht „Vorläufig – wartet auf Bestätigung“ (Beispiel mit erfundenen Namen)](bilder/turniere-wartet-handy.png)
 
 ### Spaßturnier: Ergebnis am Platz per QR-Code
 
@@ -146,7 +184,8 @@ Eintragen geht nur, solange die Runde läuft. Ist sie abgeschlossen, trägt die 
 | --- | --- |
 | Gruppentabelle, Gesamtwertung (Liga), Rangliste (Spaßturnier) | sofort nach dem Speichern, gleich wer eingetragen hat |
 | KO: Sieger ins nächste Spiel, Verlierer der 1. Runde in die Nebenrunde | sofort nach dem Speichern |
-| Live-Seite und Beamer | laden alle 15 Sekunden neu |
+| Live-Seite und Beamer | laden alle 15 Sekunden neu; nicht bestätigte Ergebnisse tragen „vorläufig“ bzw. „Widerspruch“ |
+| Vorläufiges Ergebnis wird endgültig | mit **Bestätigen**, **So bestätigen** der Turnierleitung oder nach 48 Stunden |
 | Liga: Auf- und Abstieg, kampflose Wertung offener Spiele | erst mit **Monat abschließen** durch die Turnierleitung |
 | Spaßturnier: nächste Runde | erst mit **Nächste Runde auslosen** durch die Turnierleitung |
 
@@ -219,7 +258,12 @@ Zwei Rechte steuern die App (Administration → Rollen): **Turniere ansehen** un
 ### Ergebnis eintragen, Ändern, Zurücksetzen
 - **So geht es:** Spiel anklicken, Wertung und Sätze eingeben, **Speichern**; bei einem Ergebnis **Ändern** oder **Zurücksetzen**.
 - **Wer darf:** Recht *Turniere anlegen und leiten*. Spieler tragen über ihren Link gespielte oder aufgegebene Spiele ein; kampflose wertet nur die Turnierleitung, Korrekturen fremder Einträge auch.
-- **Danach:** Tabellen, Tableau und Live-Seite rechnen sofort neu. Hat das Folgespiel im KO schon ein Ergebnis, muss es zuerst zurückgesetzt werden. Bei beendetem Turnier geht nichts mehr.
+- **Danach:** Tabellen, Tableau und Live-Seite rechnen sofort neu. Ein Ergebnis der Turnierleitung gilt sofort als bestätigt und schließt einen Widerspruch. Hat das Folgespiel im KO schon ein Ergebnis, muss es zuerst zurückgesetzt werden. Bei beendetem Turnier geht nichts mehr.
+
+### So bestätigen (Widerspruch oder vorläufiges Ergebnis)
+- **So geht es:** Spiel mit „vorläufig“ oder „Widerspruch“ anklicken, **So bestätigen**.
+- **Wer darf:** Recht *Turniere anlegen und leiten*.
+- **Danach:** Das Ergebnis gilt unverändert und endgültig, die Markierung verschwindet, der Hinweis im Arbeitsvorrat ist erledigt.
 
 ### Live: Aktualisieren und Öffentlich öffnen
 - **So geht es:** Reiter **Live**, **Aktualisieren** bzw. **Öffentlich öffnen**.
@@ -227,9 +271,19 @@ Zwei Rechte steuern die App (Administration → Rollen): **Turniere ansehen** un
 - **Danach:** Die Live-Ansicht lädt neu bzw. öffnet die öffentliche Seite. Es ändert sich nichts.
 
 ### Spieler: Ergebnis eintragen, Ändern (persönlicher Link)
-- **So geht es:** Persönlichen Link öffnen, beim Spiel **Ergebnis eintragen** bzw. **Ändern**, Wertung und Sätze eingeben, **Speichern**.
-- **Wer darf:** wer in dem Spiel mitspielt, ohne Benutzerkonto. Nur **gespielt** und **Aufgabe**; ändern nur das eigene Ergebnis, solange Turnier und Runde laufen.
-- **Danach:** Das Ergebnis gilt sofort, Tabellen und Tableau rechnen neu. Der Gegner sieht es mit „Eingetragen von …“. Eine Nachricht an Gegner oder Turnierleitung geht nicht hinaus.
+- **So geht es:** Persönlichen Link oder **Meine Turniere** öffnen, beim Spiel **Ergebnis eintragen** bzw. **Ändern**, Wertung und Sätze eingeben, **Speichern**.
+- **Wer darf:** wer in dem Spiel mitspielt, über den Link ohne Benutzerkonto. Nur **gespielt** und **Aufgabe**; ändern nur das eigene Ergebnis, solange Turnier und Runde laufen.
+- **Danach:** Das Ergebnis zählt sofort, Tabellen und Tableau rechnen neu; es bleibt vorläufig, bis die Gegenseite bestätigt oder 48 Stunden vergehen. Die Gegenseite bekommt eine E-Mail, wenn eine Adresse hinterlegt ist.
+
+### Spieler: Bestätigen, Widersprechen
+- **So geht es:** Persönlichen Link oder **Meine Turniere** öffnen, beim Spiel mit „Bitte bestätigen“ **Bestätigen** bzw. **Widersprechen**, Begründung eintragen, **Widersprechen**.
+- **Wer darf:** die Gegenseite dessen, der eingetragen hat, innerhalb von 48 Stunden.
+- **Danach:** Bestätigt gilt das Ergebnis endgültig. Ein Widerspruch markiert es und landet im Arbeitsvorrat der Turnierleitung; bis sie entscheidet, zählt das Ergebnis weiter.
+
+### Meine Turniere: Öffnen, Anmelden
+- **So geht es:** **Mein Bereich → Meine Turniere**, beim Turnier **Öffnen**; unter **Anmeldung offen** **Anmelden**.
+- **Wer darf:** Mitglieder mit Portalzugang (Recht der App *Meine Daten*), nur für eigene Meldungen.
+- **Danach:** Öffnen zeigt die Spiele wie der persönliche Link; der Link bleibt dabei gültig. Anmelden öffnet das Anmeldeformular des Turniers.
 
 ### Spieler: Ich habe mich um einen Termin bemüht (Gruppenliga)
 - **So geht es:** Persönlichen Link öffnen, beim offenen Spiel den Knopf tippen.
@@ -255,7 +309,8 @@ Zwei Rechte steuern die App (Administration → Rollen): **Turniere ansehen** un
 
 - Ist das Feld voll, kommen weitere auf die Warteliste und rücken bei Abmeldungen nach.
 - Die **Live-Ansicht** aktualisiert sich alle 15 Sekunden. Namen erscheinen dort nur als „Vorname N.“.
-- An- und Abmeldungen stehen im Arbeitsvorrat.
+- An- und Abmeldungen sowie Widersprüche gegen Ergebnisse stehen im Arbeitsvorrat.
+- Die Bestätigungsfrist läuft ohne Hintergrundlauf: Nach 48 Stunden zeigt das Portal das Ergebnis einfach als bestätigt an.
 
 ## Wenn etwas nicht klappt
 
@@ -264,3 +319,6 @@ Zwei Rechte steuern die App (Administration → Rollen): **Turniere ansehen** un
 | Ein Spieler hat seinen Link verloren. | **Persönlichen Link senden** erzeugt einen neuen. Sonst trägst du das Ergebnis selbst ein. |
 | **Auslosen** ist grau. | Es gibt schon Ergebnisse oder weniger als zwei Teilnehmende. |
 | Der QR-Code führt ins Leere. | Die Portal-Adresse ist in den Einstellungen nicht eingetragen. |
+| Ein Mitglied findet sein Turnier nicht unter **Meine Turniere**. | Es wurde als Gast eingetragen oder sein Benutzer ist keinem Mitglied zugeordnet. Dann gilt der persönliche Link. |
+| Der Gegner hat keine E-Mail zum Bestätigen bekommen. | Beim Teilnehmenden fehlt die E-Mail-Adresse oder die E-Mail-Anbindung ist nicht eingerichtet. Er sieht die Bitte trotzdem auf seiner Seite. |
+| Ein Spieler bestreitet ein Ergebnis nach mehr als 48 Stunden. | Es gilt bereits. Du korrigierst es mit **Ändern**. |

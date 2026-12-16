@@ -97,7 +97,19 @@ export interface Spiel {
   bemueht: Seite | 'beide' | null;
   eingetragen_von: string | null;
   eingetragen_am: string | null;
+  /** Teilnehmer, der über seinen Link eingetragen hat (null = Turnierleitung bzw. QR-Code am Platz) */
+  eingetragen_tn?: number | null;
+  /** berechnet (BESTAETIGUNG_SQL): vorläufig bis zur Bestätigung durch die Gegenseite bzw. 48 Stunden; null = gilt */
+  bestaetigung?: Bestaetigung | null;
+  /** Begründung eines Widerspruchs der Gegenseite */
+  widerspruch?: string | null;
 }
+
+/** Stand eines von einem Spieler eingetragenen Ergebnisses (Einzel/Liga; Spaßturnier ohne Bestätigung) */
+export type Bestaetigung = 'vorlaeufig' | 'widerspruch';
+/** so lange kann die Gegenseite bestätigen oder widersprechen, danach gilt das Ergebnis */
+export const BESTAETIGEN_STUNDEN = 48;
+export const BESTAETIGUNG_TEXT: Record<Bestaetigung, string> = { vorlaeufig: 'vorläufig', widerspruch: 'Widerspruch' };
 
 export interface Runde {
   id: number;

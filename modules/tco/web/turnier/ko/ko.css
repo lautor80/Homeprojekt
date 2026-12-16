@@ -37,3 +37,4 @@ button.portal-ko__spiel:focus-visible { outline: 2px solid var(--sapContent_Focu
   border-bottom: 1px solid var(--sapList_BorderColor, #e5e5e5); white-space: nowrap; }
 .portal-ko__setzliste td { padding: 0.3rem 0.75rem; border-top: 1px solid var(--sapList_BorderColor, #e5e5e5); }
 .portal-ko__rahmen { overflow-x: auto; border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: var(--portal-radius, 0.75rem); background: var(--sapList_Background, #fff); }
+.portal-ko__vorlaeufig { color: var(--sapCriticalTextColor, var(--sapCriticalColor)); }

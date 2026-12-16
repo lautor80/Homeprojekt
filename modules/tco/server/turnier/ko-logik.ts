@@ -27,7 +27,7 @@
  * Struktur und den gewerteten Spielen wird der Sollzustand aller Spiele berechnet (abgleichen); weicht ein bereits gewertetes Spiel
  * davon ab, ist das ein Konflikt (Folgespiel schon gespielt).
  */
-import type { Satz, Seite, Wertung } from './typen.js';
+import type { Bestaetigung, Satz, Seite, Wertung } from './typen.js';
 import { gewertet } from './wertung.js';
 
 export type KoFeld = 'haupt' | 'neben';
@@ -306,6 +306,8 @@ export interface KoLiveSpiel {
   saetze: Satz[] | null;
   wertung: Wertung;
   sieger: Seite | 'x' | null;
+  /** Spieler-Ergebnis noch nicht bestätigt bzw. bestritten */
+  bestaetigung?: Bestaetigung | null;
 }
 export interface KoLiveRunde { nr: number; titel: string; einstieg: number | null; spiele: KoLiveSpiel[] }
 export interface KoLiveFeld { runden: KoLiveRunde[]; sieger: number | null }
