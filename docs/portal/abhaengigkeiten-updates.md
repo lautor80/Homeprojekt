@@ -46,11 +46,17 @@ zod prüft alle Eingaben der Server-Schnittstellen. Umstellung von 3.25 auf 4.6:
   z. B. „Invalid input: expected string, received undefined“ statt „Required“. Fachliche Meldungen sind deutsch
   und unverändert.
 
-## Dezember 2026: TypeScript 7 zurückgestellt (PR 735)
+## Dezember 2026: TypeScript 6.0 statt 7 (PR 735 ersetzt)
 
 TypeScript 7 ist die neu in Go geschriebene Fassung. `typescript-eslint` (Lint) unterstützt sie noch nicht
 (Peer-Abhängigkeit `typescript >=4.8.4 <6.1.0`), `npm ci` bricht deshalb ab. Dependabot schlägt TypeScript 7
 nicht mehr vor (`.github/dependabot.yml`), bis typescript-eslint es unterstützt.
+
+Stattdessen läuft jetzt TypeScript 6.0 (letzte JavaScript-Fassung, von typescript-eslint unterstützt).
+Nötige Anpassungen: `baseUrl` aus `tsconfig.json` entfernt (in 6.0 veraltet; die `paths` beginnen mit `./`
+und gelten ohne baseUrl gleich), und in `modules/transport/web/ordner.ts` die eigene Angabe von
+`values()` entfernt, weil die DOM-Typen sie jetzt selbst mitbringen. Gebaut wird weiter mit vite/esbuild;
+TypeScript prüft nur die Typen.
 
 ## Zurückgestellt
 
