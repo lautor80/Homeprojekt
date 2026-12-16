@@ -1,12 +1,13 @@
 /**
  * Vereinsübersicht, Bereich Halle: Einzelbuchungen der Halle als Balkendiagramm – Anzahl je Tag, summiert auf Woche (KW),
  * Monat oder Jahr. Tag, Woche und Monat zeigen das gewählte Jahr, „Jahr“ alle Jahre mit Daten.
- * Einzelbuchung wie im Diagramm „Hallenbuchungen je Monat“ (charts.ts → halleStundenLesen): Status 1 und 5 sowie Abos,
- * die über bookings_ch zur Einzelabrechnung gekennzeichnet sind; storniert/entfallen zählt nicht. Termine nach heute
+ * Einzelbuchung wie im Diagramm „Hallenbelegung je Monat“ (charts.ts → halleStundenLesen): Status 1 und 5 sowie Abos,
+ * die über bookings_ch zur Einzelabrechnung gekennzeichnet sind; storniert/entfallen und Jugendtraining zählen nicht. Termine nach heute
  * sind gebucht, aber noch nicht gespielt (zukünftig).
  */
 import type { Db } from '../verein.js';
 import { runden } from '../format.js';
+import { JUGEND_KUNDE } from './charts.js';
 
 export const EINZEL_RASTER = { TAG: 'Tag', WOCHE: 'Woche', MONAT: 'Monat', JAHR: 'Jahr' } as const;
 export type EinzelRaster = keyof typeof EINZEL_RASTER;
@@ -82,6 +83,7 @@ export async function einzelTageLesen(db: Db, von: string, bis: string): Promise
                                                           else extract(epoch from (b.time_ende - b.time_start)) end as sek) s
                          where b.datum between ${von} and ${bis}
                            and (b.status in ('1', '5') or (b.status = '3' and coalesce(c.status_abw, '') = '1'))
+                           and upper(coalesce(b.kunde, '')) not like ${JUGEND_KUNDE}
                          group by 1 order by 1`;
   return rows.map((r) => ({ datum: r.datum as string, anzahl: Number(r.anzahl), stunden: runden(Number(r.stunden ?? 0)) }));
 }
@@ -95,7 +97,8 @@ export interface EinzelDiagramm {
 export async function einzelDiagramm(db: Db, raster: EinzelRaster, jahrWunsch: number | null, heute: string): Promise<EinzelDiagramm> {
   const hj = Number(heute.slice(0, 4));
   const rows = await db`select distinct extract(year from b.datum)::int as jahr from tco.bookings b left join tco.bookings_ch c on c.bid = b.bid
-                         where b.datum >= '2000-01-01' and (b.status in ('1', '5') or (b.status = '3' and coalesce(c.status_abw, '') = '1'))`;
+                         where b.datum >= '2000-01-01' and (b.status in ('1', '5') or (b.status = '3' and coalesce(c.status_abw, '') = '1'))
+                           and upper(coalesce(b.kunde, '')) not like ${JUGEND_KUNDE}`;
   const jahre = [...new Set([hj, ...rows.map((r) => Number(r.jahr))])].sort((a, b) => b - a);
   const jahr = jahrWunsch && jahre.includes(jahrWunsch) ? jahrWunsch : hj;
   const tage = raster === 'JAHR' ? await einzelTageLesen(db, `${jahre[jahre.length - 1]}-01-01`, `${jahre[0]}-12-31`) : await einzelTageLesen(db, `${jahr}-01-01`, `${jahr}-12-31`);

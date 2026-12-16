@@ -165,7 +165,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
     return {
       halle: {
         jahre: halJahre, jahreSel: halSel, ...halle,
-        jahreVerlauf: { title: `Hallenbuchungen ${hj - 4} - ${hj} in Gesamtstunden`, name1: 'Gebuchte Stunden (Abo + Einzelbuchungen)', data: verlauf },
+        jahreVerlauf: { title: `Hallenbelegung ${hj - 4} - ${hj} in Gesamtstunden`, name1: 'Belegte Stunden (Abo + Einzelbuchungen + Jugendtraining)', data: verlauf },
       },
     };
   });

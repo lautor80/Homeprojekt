@@ -109,8 +109,8 @@ export const DIAGRAMME: Record<string, DiagrammDef> = {
     laden: async (db, j) => { const d = await chartClubhaus(db, j); return { kategorien: MON, serien: [{ name: 'Umsatz VK brutto', werte: d.map((x) => x.val1) }, { name: 'Rohertrag', werte: d.map((x) => x.val2) }] }; },
   },
   HAL_JAHRE: {
-    titel: 'Hallenbuchungen der letzten fünf Jahre (Stunden)', bereich: 'Halle', art: 'SAEULEN',
-    laden: async (db) => { const d = await chartHalleJahre(db); return { kategorien: d.map((x) => x.label), serien: [{ name: 'Gebuchte Stunden', werte: d.map((x) => x.val1) }] }; },
+    titel: 'Hallenbelegung der letzten fünf Jahre (Stunden, mit Jugendtraining)', bereich: 'Halle', art: 'SAEULEN',
+    laden: async (db) => { const d = await chartHalleJahre(db); return { kategorien: d.map((x) => x.label), serien: [{ name: 'Belegte Stunden', werte: d.map((x) => x.val1) }] }; },
   },
   // Haushaltsplan: gültige Fassung des Jahres (ohne Plan bleibt das Diagramm leer)
   HH_SOLLIST: {
