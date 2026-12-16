@@ -58,6 +58,10 @@ const RG_SYMBOL: Record<string, { icon: string; klasse: string }> = {
   '6': { icon: 'decline', klasse: 'ausgefallen' },
 };
 
+/** Farbe der Führungslinie je Statusgruppe der Personenliste (erste Ziffer der Gruppe, wie RG_SYMBOL) */
+const GRUPPE_KLASSE: Record<string, string> = { '0': 'ohne', '1': 'offen', '2': 'offen', '3': 'versendet', '4': 'bezahlt', '5': 'teil', '6': 'ausgefallen' };
+const ZU_SCHLUESSEL = 'tco.halle.gruppenZu';
+
 export function Hallenabrechnung() {
   const can = useCan();
   const navigate = useNavigate();
@@ -211,6 +215,14 @@ export function Hallenabrechnung() {
     return [...l].sort(cmp[sort]);
   }, [liste, suche, sort]);
   const gruppen = useMemo(() => [...new Set(personen.map((p) => p.gruppe))].sort(), [personen]);
+  // eingeklappte Statusgruppen – je Browser gemerkt
+  const [zu, setZu] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem(ZU_SCHLUESSEL) ?? '[]')); } catch { return new Set(); } });
+  const umschalten = (g: string) => setZu((alt) => {
+    const neu = new Set(alt);
+    if (neu.has(g)) neu.delete(g); else neu.add(g);
+    try { localStorage.setItem(ZU_SCHLUESSEL, JSON.stringify([...neu])); } catch { /* egal */ }
+    return neu;
+  });
 
   const rechnung = detail?.rechnungen.find((r) => r.rgnr_txt === rgnr) ?? null;
 
@@ -290,11 +302,30 @@ export function Hallenabrechnung() {
           }
           master={
             <List selectionMode="Single" noDataText={liste ? 'Keine Personen in der Selektion' : 'Wird geladen …'}
-                  onItemClick={(e) => { setKunde((e.detail.item as HTMLElement).dataset.kunde ?? null); setRgnr(null); }}>
-              {gruppen.map((g) => (
-                <ListItemGroup key={g} headerText={g}>
-                  {personen.filter((p) => p.gruppe === g).map((p) => (
-                    <ListItemCustom key={p.kunde} data-kunde={p.kunde} selected={p.kunde === kunde}>
+                  onItemClick={(e) => {
+                    // Klick auf einen Gruppenkopf (Auf-/Zuklappen) darf die gewählte Person nicht abwählen
+                    const k = (e.detail.item as HTMLElement).dataset.kunde;
+                    if (!k) return;
+                    setKunde(k); setRgnr(null);
+                  }}>
+              {gruppen.map((g) => {
+                const inGruppe = personen.filter((p) => p.gruppe === g);
+                const offen = !zu.has(g);
+                const klasse = GRUPPE_KLASSE[g.charAt(0)] ?? 'ohne';
+                return (
+                <ListItemGroup key={g} headerAccessibleName={g} className={`portal-hp-gruppe portal-hp-gruppe--${klasse}`}
+                               header={
+                                 <div className="portal-hp-gruppe__kopf" role="button" tabIndex={0} aria-expanded={offen}
+                                      title={offen ? 'Gruppe zuklappen' : 'Gruppe aufklappen'}
+                                      onClick={(e) => { e.stopPropagation(); umschalten(g); }}
+                                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); umschalten(g); } }}>
+                                   <Icon name={offen ? 'navigation-down-arrow' : 'navigation-right-arrow'} className="portal-hp-gruppe__pfeil" />
+                                   <span className="portal-hp-gruppe__titel">{g} <span className="portal-muted">({inGruppe.length})</span></span>
+                                   <span className="portal-hp-gruppe__summe">{eur(inGruppe.reduce((s, p) => s + p.betrag, 0))}</span>
+                                 </div>
+                               }>
+                  {offen && inGruppe.map((p) => (
+                    <ListItemCustom key={p.kunde} data-kunde={p.kunde} selected={p.kunde === kunde} className="portal-hp-eintrag">
                       <div className="portal-hp">
                         <div className="portal-hp__kopf">
                           <span className="portal-hp__name">
@@ -342,7 +373,8 @@ export function Hallenabrechnung() {
                     </ListItemCustom>
                   ))}
                 </ListItemGroup>
-              ))}
+                );
+              })}
             </List>
           }
           detail={detail ? (
