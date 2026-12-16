@@ -20,7 +20,7 @@ Du findest beides im Menü unter **TC Oberthal**.
 | --- | --- |
 | links | die Kapitel, gegliedert nach Teilen; auf dem Handy eine Auswahlliste „Teil n · Titel (Stand)“ |
 | Mitte | das Kapitel: Titel, wer es sehen darf (Öffentlich rot, Mitglieder blau, Vorstand grau), Stand, „Teil · geändert am … von …“ und der Text |
-| rechts **Stand des Kapitels** | **Stand** (aktuell, prüfen, Entwurf), **Zuletzt geprüft**, **Nächste Prüfung**, **Verantwortlich**, **Offene Angaben** |
+| rechts **Stand des Kapitels** | **Stand** (aktuell, prüfen, Entwurf), **Zuletzt geprüft**, **Nächste Prüfung**, **Verantwortlich**, **Prüfaufgabe** (wenn eine angelegt ist: wer prüft und bis wann), **Offene Angaben** |
 | rechts **Notfallseite und Aushang** | bei öffentlichen Kapiteln: Link zur Notfallseite |
 | rechts **Dazu im Portal** | Link zur passenden Checkliste, wenn das Kapitel einen Ablauf hat |
 | oben **Drucken** | das ganze Handbuch als PDF |
@@ -61,8 +61,11 @@ Im Dialog gibt es außerdem **Löschen** (mit Rückfrage **Kapitel löschen**).
 Vorstand: Kapitel schreiben
 Vorstand: Als geprüft vermerken
 Mitglied: Handbuch lesen
-Portal: Nach Frist erneut prüfen
+Portal: 30 Tage vor der nächsten Prüfung Aufgabe anlegen
+Ressort: Kapitel prüfen und als geprüft vermerken
 ```
+
+**Erinnerung an die Prüfung:** 30 Tage bevor ein Kapitel wieder zu prüfen ist, legt das Portal eine Aufgabe „Handbuchkapitel … prüfen“ an. Sie geht an die Person, die das verantwortliche Ressort gerade führt (bei Abwesenheit an die Vertretung). Hat das Kapitel kein Ressort, geht sie an das Ressort „Vorsitz“. Du findest sie unter **Meine Aufgaben** und bekommst eine E-Mail. Sobald du im Handbuch **Als geprüft vermerken** klickst, ist die Aufgabe erledigt. Kapitel im Entwurf, also noch nie geprüft, bekommen keine Aufgabe.
 
 ## Fanshop
 
@@ -114,7 +117,7 @@ Zwei Rechte steuern die App (Administration → Rollen): **Vereinshandbuch lesen
 ### Als geprüft vermerken
 - **So geht es:** Rechts unter **Stand des Kapitels** **Als geprüft vermerken**.
 - **Wer darf:** Recht *Vereinshandbuch pflegen*.
-- **Danach:** Das Kapitel steht auf „aktuell“ (auch ein Entwurf), **Zuletzt geprüft** ist heute mit deinem Namen, die nächste Prüfung rechnet sich aus der Prüffrist.
+- **Danach:** Das Kapitel steht auf „aktuell“ (auch ein Entwurf), **Zuletzt geprüft** ist heute mit deinem Namen, die nächste Prüfung rechnet sich aus der Prüffrist. Gibt es eine offene Prüfaufgabe, ist sie damit erledigt.
 
 ### Aushang drucken
 - **So geht es:** Bei einem öffentlichen Kapitel rechts **Aushang drucken**.
@@ -135,4 +138,5 @@ Zwei Rechte steuern die App (Administration → Rollen): **Vereinshandbuch lesen
 
 | Problem | Lösung |
 | --- | --- |
+| Für ein fälliges Kapitel kommt keine Prüfaufgabe. | Das Kapitel braucht ein Ressort mit zuständiger Person, sonst muss das Ressort „Vorsitz“ besetzt sein. Kapitel im Entwurf bekommen nie eine Aufgabe. Der Job *Vereinshandbuch: Prüfaufgaben anlegen* muss eingeplant sein (Administration → Jobs). |
 | Ein Name ist orange markiert. | Für dieses Ressort ist niemand eingetragen. Der Vorstand ergänzt es in den Zuständigkeiten. |

@@ -1,6 +1,6 @@
 # Vereinshandbuch mit Notfallplan
 
-Stand 13.12.2026 · umgesetzt (Issue #715) · Migration 194 · App *TC Oberthal → Vereinshandbuch* (`/tco/handbuch`),
+Stand 16.12.2026 · umgesetzt (Issue #715) · Migrationen 194, 209 · App *TC Oberthal → Vereinshandbuch* (`/tco/handbuch`),
 öffentliche Notfallseite `/notfall`.
 
 Das Handbuch sammelt an einer Stelle, **wer** im Verein wofür zuständig ist, **wie** die wiederkehrenden Abläufe gehen und
@@ -63,6 +63,15 @@ Stand je Kapitel: **Entwurf** (noch nie geprüft oder als Entwurf markiert) → 
 **prüfen**, sobald der Prüfabstand abgelaufen ist. Oben in der App steht, wie viele Kapitel fällig sind. Jede Änderung steht im
 Änderungsprotokoll (Typ `HB_KAPITEL`).
 
+**Prüfaufgabe (Stufe H4, seit 16.12.2026, Migration 209):** Der Job **Vereinshandbuch: Prüfaufgaben anlegen**
+(`tco.handbuch.pruefung`, täglich 06:45, Recht `tco.handbuch:edit`, Code `handbuch/pruefung.ts`) legt für jedes geprüfte Kapitel
+30 Tage vor der nächsten Prüfung eine Aufgabe „Handbuchkapitel … prüfen“ an – eine gewöhnliche Aufgabe ohne Thema
+(`freieAufgabe`), also mit Meine Aufgaben, Benachrichtigung „zugewiesen“, Erinnerung und Kapazitätsplanung. Verantwortlich ist,
+wer das Ressort des Kapitels gerade führt (Vertretung bei Abwesenheit), ohne Ressort das Ressort „Vorsitz“; ist niemand
+zuständig, steht ein Hinweis im Laufprotokoll. Je Prüfung höchstens eine Aufgabe (`hb_kapitel.pruef_aufgabe_id`).
+*Als geprüft vermerken* hakt sie ab. Kapitel im Entwurf bekommen keine Aufgabe (sonst 14 auf einmal beim Einschalten).
+Bewusst **keine eigene Erinnerungs-Mail**: die Aufgabe ist der eine Weg, auf dem der Vorstand Arbeit bekommt.
+
 ## 5. Ausdruck, Aushang und QR-Code
 
 - **Drucken**: das ganze Handbuch (so weit man es sehen darf) als PDF, z. B. als Papierexemplar für einen Portal-Ausfall.
@@ -80,4 +89,5 @@ Test `server/test/tco_handbuch.test.ts`.
 
 - Inhalte: die `[offen: …]`-Stellen (Defibrillator, Haupthahn, Sicherungskasten, externe Kontakte, Meldeweg Datenpanne) liefert
   der Vorstand nach und nach.
-- Ideen (nicht gebaut): Erinnerung per Mail, wenn Kapitel zur Prüfung fällig sind; Kapitel als Anlage zu einem TOP.
+- Erinnerung bei fälligen Kapiteln: gebaut als Prüfaufgabe (siehe 4.), nicht als eigene Mail.
+- Idee (nicht gebaut): Kapitel als Anlage zu einem TOP.
