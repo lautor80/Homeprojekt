@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 60 | 2 | 2 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 61 | 2 | 2 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 16.12.2026 · KW 51 · 60 Änderungen
+14.12.2026 – 16.12.2026 · KW 51 · 61 Änderungen
 
-Schwerpunkte: TC Oberthal 49 · Euroflex 1 · Portalbasis 10
+Schwerpunkte: TC Oberthal 50 · Euroflex 1 · Portalbasis 10
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775))
 
@@ -76,6 +76,7 @@ Schwerpunkte: TC Oberthal 49 · Euroflex 1 · Portalbasis 10
 - 16.12.2026 [#785](https://github.com/lautor80/Homeprojekt/pull/785) Veröffentlichen: Instagram als dritter Kanal (#699)
 - 16.12.2026 [#786](https://github.com/lautor80/Homeprojekt/pull/786) feat(kalender): Tagesansicht im Vereinskalender
 - 16.12.2026 [#788](https://github.com/lautor80/Homeprojekt/pull/788) zod 4 und TypeScript 6.0 (ersetzt Dependabot-PRs 592 und 735)
+- 16.12.2026 [#789](https://github.com/lautor80/Homeprojekt/pull/789) Turniere: Handbuch mit Spielersicht (Mein Turnier, Ergebnis am Platz, Neuberechnung); Ändern nur bei eigenen Ergebnissen
 
 **Fehlerbehebung**
 
