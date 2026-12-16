@@ -357,7 +357,7 @@ const mod: WebModule = {
             // eigene Zeiterfassung: Trainingszeiten (Trainer) und Projektstunden (Mitglieder) in einer App
             { text: 'Meine Zeiten', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
             // eigene Turniermeldungen: Spiele, Ergebnisse eintragen und bestätigen (ohne persönlichen Link)
-            { text: 'Meine Turniere', icon: 'org-chart', path: '/tco/meine-turniere', permission: 'tco.meinedaten:edit' },
+            { text: 'Meine Turniere', icon: 'activity-individual', path: '/tco/meine-turniere', permission: 'tco.turniermeine:edit' },
             // Pflicht-Arbeitsstunden: eigener Stand und eigene Meldungen (die Verwaltung steht unter Mitglieder → Arbeitsstunden)
             { text: 'Meine Arbeitsstunden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },
             { text: 'Meine Aufgaben', icon: 'task', path: '/tco/meine-aufgaben', permission: 'tco.vorstand:helfer|tco.vorstand:display' },
@@ -550,7 +550,7 @@ const mod: WebModule = {
     { path: '/tco/projekte', component: Projektplanung, permission: 'tco.projekte:display' },
     { path: '/tco/zuwendung', component: Zuwendung, permission: 'tco.zuwendung:display' },
     { path: '/tco/meine-zeiten', component: MeineZeitenApp, permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
-    { path: '/tco/meine-turniere', component: MeineTurniere, permission: 'tco.meinedaten:edit' },
+    { path: '/tco/meine-turniere', component: MeineTurniere, permission: 'tco.turniermeine:edit' },
     { path: '/tco/dokumenteneingang', component: Dokumenteneingang, permission: 'tco.eingang:display' },
     { path: '/tco/schaden', component: SchadenMelden, permission: 'tco.schaden:melden' },
     { path: '/tco/instandhaltung', component: Instandhaltung, permission: 'tco.instandhaltung:display' },
@@ -613,7 +613,7 @@ const mod: WebModule = {
     { text: 'Abrechnung Jugendtraining', subtitle: 'Trainingszeiten, Zeitnachweise, Trainerentgelte', icon: 'family-care', path: '/tco/jugendtraining', permission: 'tco.jt:display' },
     { text: 'Altersklassen Folgejahr', subtitle: 'Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter', icon: 'future', path: '/tco/altersklassen', permission: 'tco.altersklassen:display' },
     { text: 'Meine Zeiten', subtitle: 'Trainingszeiten und Projektstunden zurückmelden', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
-    { text: 'Meine Turniere', subtitle: 'Eigene Spiele, Ergebnisse eintragen und bestätigen', icon: 'org-chart', path: '/tco/meine-turniere', permission: 'tco.meinedaten:edit' },
+    { text: 'Meine Turniere', subtitle: 'Eigene Spiele, Ergebnisse eintragen und bestätigen', icon: 'activity-individual', path: '/tco/meine-turniere', permission: 'tco.turniermeine:edit' },
     { text: 'Hallenabrechnung', subtitle: 'EP3-Buchungen abrechnen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
     { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit' },
     { text: 'Meine Daten', subtitle: 'Kontakt, Bankverbindung, Verträge, Kündigung', icon: 'customer', path: '/tco/meine-daten', permission: 'tco.meinedaten:edit|tco.meinkonto:edit' },

@@ -323,6 +323,8 @@ const tco: ServerModule = {
       text: 'Training: eigene Trainingszeiten zurückmelden und eigene Zeitnachweise ansehen – nur für den Trainer, dem der eigene Benutzer zugeordnet ist' },
     { area: 'Mein Bereich', app: 'Meine Zeiten', id: P_PZ.edit,
       text: 'Projekt: eigene, unbezahlte Arbeitsstunden auf Projekte melden, in denen das eigene Mitglied eingeplant ist (oder die für alle offen sind); eigene Meldungen ansehen und zurückziehen' },
+    { area: 'Mein Bereich', app: 'Meine Turniere', id: 'tco.turniermeine:edit',
+      text: 'Eigene Turniermeldungen: Spiele sehen, Ergebnisse eintragen, Ergebnisse des Gegners bestätigen oder widersprechen, sich abmelden (nur Meldungen des dem Benutzer zugeordneten Mitglieds)' },
     { area: 'Mein Bereich', app: 'Meine Arbeitsstunden', id: P_AS.melden,
       text: 'Eigene Pflicht-Arbeitsstunden: Stand des Jahres sehen (Soll, geleistet, Fehlstunden, voraussichtlicher Betrag), eigene Stunden melden und unbestätigte Meldungen zurückziehen (nur das dem Benutzer zugeordnete Mitglied)' },
     { area: 'Mein Bereich', app: 'Meine Aufgaben', id: P_VS.helfer,

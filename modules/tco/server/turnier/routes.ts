@@ -458,7 +458,7 @@ export async function turnierRoutes(app: FastifyInstance) {
       await tx`update tco.turnier_spiele set widerspruch = ${grund}, widerspruch_am = now() where id = ${spiel_id}`;
       await tcoHinweis(tx, {
         quelle: 'TURNIER_WIDERSPRUCH', objekt: spiel_id, bereich: 'Sport', recht: P_TURNIER.edit, art: 'Widerspruch gegen Turnierergebnis',
-        icon: 'alert', state: 'Critical', titel: t.name, pfad: `/tco/turniere/${t.id}`,
+        icon: 'alert', state: 'Critical', titel: t.name, pfad: '/tco/turniere',
         text: `${vollname(ich)} widerspricht dem Ergebnis ${ergebnisText(s)} (eingetragen von ${s.eingetragen_von ?? '?'}): ${grund}`,
       });
     });

@@ -282,7 +282,7 @@ Zwei Rechte steuern die App (Administration → Rollen): **Turniere ansehen** un
 
 ### Meine Turniere: Öffnen, Anmelden
 - **So geht es:** **Mein Bereich → Meine Turniere**, beim Turnier **Öffnen**; unter **Anmeldung offen** **Anmelden**.
-- **Wer darf:** Mitglieder mit Portalzugang (Recht der App *Meine Daten*), nur für eigene Meldungen.
+- **Wer darf:** Mitglieder mit Portalzugang (Recht *Meine Turniere*, für Rollen mit „Meine Daten“ vorbelegt), nur für eigene Meldungen.
 - **Danach:** Öffnen zeigt die Spiele wie der persönliche Link; der Link bleibt dabei gültig. Anmelden öffnet das Anmeldeformular des Turniers.
 
 ### Spieler: Ich habe mich um einen Termin bemüht (Gruppenliga)

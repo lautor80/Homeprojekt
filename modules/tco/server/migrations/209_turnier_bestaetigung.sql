@@ -8,3 +8,8 @@ alter table tco.turnier_spiele
   add column if not exists bestaetigt_von  text,
   add column if not exists widerspruch     text,
   add column if not exists widerspruch_am  timestamptz;
+
+-- Mein Bereich → Meine Turniere: eigenes Recht, vorbelegt für alle Rollen mit „Meine Daten“ (wie Arbeitsstunden, Mannschaftsmeldung)
+insert into core.role_permissions (role_id, permission)
+select role_id, 'tco.turniermeine:edit' from core.role_permissions where permission = 'tco.meinedaten:edit'
+on conflict do nothing;

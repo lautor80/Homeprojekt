@@ -163,7 +163,7 @@ export async function zugangErzeugen(tx: Db, teilnehmerId: number): Promise<stri
 
 /** „Meine Turniere“: statt des Link-Schlüssels steht m-<Teilnehmer-Nr.> – gilt nur für das angemeldete Mitglied selbst */
 export const MEIN_PRAEFIX = 'm-';
-export const P_MEINE_TURNIERE = 'tco.meinedaten:edit';
+export const P_MEINE_TURNIERE = 'tco.turniermeine:edit';
 
 export async function teilnehmerZumZugang(db: Db, schluessel: string, user?: FastifyRequest['user']): Promise<Teilnehmer> {
   const m = /^m-(\d{1,9})$/.exec(schluessel);
