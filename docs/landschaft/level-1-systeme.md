@@ -8,14 +8,14 @@ flowchart LR
   subgraph CLIENT["Endnutzer · Client-Zugang"]
     BROWSER["Browser"]
     PHONE["Smartphone"]
-    OEFF["Öffentliche Seiten<br/>/beitritt · /schnuppertraining · /registrierung-bestaetigen · /einladung · /schluessel-quittung · /zahlung-ergebnis · /aufgabe · /notfall · /turnier · /turnier-live · /turnier-mein · /turnier-platz"]
+    OEFF["Öffentliche Seiten<br/>/beitritt · /schnuppertraining · /registrierung-bestaetigen · /einladung · /schluessel-quittung · /zahlung-ergebnis · /aufgabe · /notfall · /turnier · /turnier-live · /umfrage · /turnier-mein · /turnier-platz"]
   end
   subgraph STACK["Heimserver · Docker-Stack (Portainer)"]
     subgraph PORTAL["3 · Vereinsportal – Modul tco"]
       B_Allgemein["<b>Allgemein</b><br/>Vereinsübersicht<br/>Cockpits<br/>Vereinskalender<br/>Vereinshandbuch<br/>Fanshop"]
       B_Vorstand["<b>Vorstand</b><br/>Vorstandssitzungen<br/>Prozesslandschaft<br/>Präsentationen<br/>Auswertungen<br/>Checklisten"]
-      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Turniere<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Meine Gutscheine<br/>Spielpartner finden"]
-      B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
+      B_MeinBereich["<b>Mein Bereich</b><br/>Meine Daten<br/>Platz buchen<br/>Mein Verzehr<br/>Meine Zeiten<br/>Meine Turniere<br/>Meine Umfragen<br/>Meine Arbeitsstunden<br/>Meine Aufgaben<br/>Schaden melden<br/>Mannschaftsmeldung<br/>Trainingsplan<br/>Meine Gutscheine<br/>Spielpartner finden"]
+      B_Mitglieder["<b>Mitglieder</b><br/>Mitglieder<br/>Mitgliedergruppen<br/>Rundschreiben<br/>Umfragen<br/>Veröffentlichen<br/>Mitgliedsanträge<br/>Zugänge<br/>Mitgliedsbeiträge<br/>Arbeitsstunden<br/>Mitglieder-Analyse<br/>Geburtstage und Jubiläen<br/>Datenauskunft"]
       B_Sport["<b>Sport</b><br/>Spielerdaten (nuLiga)<br/>LSVS-Bestandsmeldung<br/>Turniere<br/>Spielberichte<br/>Anmeldematrix"]
       B_Jugend["<b>Jugend</b><br/>Teilnehmer Jugendtraining<br/>Schnuppertraining<br/>Trainingsplan erstellen<br/>Abrechnung Jugendtraining<br/>Altersklassen Folgejahr"]
       B_Tennishalle["<b>Tennishalle</b><br/>Hallenabrechnung<br/>Hallen-Lastschrift<br/>Hallenschlüssel<br/>Gutscheine<br/>Platzverwaltung<br/>Produkte und Preise"]
@@ -87,6 +87,7 @@ flowchart LR
 | Mein Bereich | Mein Verzehr | `/tco/verzehr` | `tco.verzehr:edit` | Verzehr im Clubhaus auf das eigene Konto anschreiben |
 | Mein Bereich | Meine Zeiten | `/tco/meine-zeiten` | `tco.jtmeine:edit\|tco.projektzeiten:edit` | Trainingszeiten und Projektstunden zurückmelden |
 | Mein Bereich | Meine Turniere | `/tco/meine-turniere` | `tco.turniermeine:edit` | Eigene Spiele, Ergebnisse eintragen und bestätigen |
+| Mein Bereich | Meine Umfragen | `/tco/meine-umfragen` | `tco.umfragemein:edit` | Umfragen des Vereins beantworten, Ergebnis nach dem Ende |
 | Mein Bereich | Meine Arbeitsstunden | `/tco/meine-arbeitsstunden` | `tco.arbeitsstunden:melden` | Stand des Jahres sehen und geleistete Stunden melden |
 | Mein Bereich | Meine Aufgaben | `/tco/meine-aufgaben` | `tco.vorstand:helfer\|tco.vorstand:display` | Aufgaben für den Vorstand: Stand melden, Anmerkungen und Dateien |
 | Mein Bereich | Schaden melden | `/tco/schaden` | `tco.schaden:melden` | Etwas kaputt auf der Anlage? Mit Foto melden |
@@ -97,6 +98,7 @@ flowchart LR
 | Mitglieder | Mitglieder | `/tco/mitglieder` | `tco.mitglieder:display` | Stammdaten, Verträge, SEPA, Unterlagen |
 | Mitglieder | Mitgliedergruppen | `/tco/gruppen` | `tco.gruppen:display` | Kategorien, Gruppen und Mannschaften im Baum |
 | Mitglieder | Rundschreiben | `/tco/rundschreiben` | `tco.rundschreiben:display` | E-Mails an alle Mitglieder oder Gruppen, Versandprotokoll |
+| Mitglieder | Umfragen | `/tco/umfragen` | `tco.umfragen:display` | Mitglieder oder Gruppen befragen, auf Wunsch anonym – Ergebnis als Diagramm |
 | Mitglieder | Veröffentlichen | `/tco/veroeffentlichen` | `tco.veroeffentlichen:display` | Beiträge für die Homepage schreiben, Bildrechte prüfen, freigeben |
 | Mitglieder | Mitgliedsanträge | `/tco/mitgliedsantraege` | `tco.antraege:display` | Aufnahmeanträge prüfen und übernehmen, Vertragsangebote |
 | Mitglieder | Zugänge | `/tco/zugaenge` | `tco.registrierung:mitglied\|tco.platz:admin` | Registrierungen freigeben, Benutzer zuordnen, EP3-Kunden abgleichen |
@@ -142,7 +144,7 @@ flowchart LR
 | Dokumente | Dokumenteneingang | `/tco/dokumenteneingang` | `tco.eingang:display` | E-Mails und Anhänge nach Regeln ablegen, Prüfliste |
 | Dokumente | Dokumenten-Upload | `/tco/upload` | `tco.upload:execute` | Belege gesammelt nach Paperless |
 
-**Öffentliche Seiten (ohne Anmeldung):** `/beitritt`, `/schnuppertraining`, `/registrierung-bestaetigen`, `/einladung`, `/schluessel-quittung`, `/zahlung-ergebnis`, `/aufgabe`, `/notfall`, `/turnier`, `/turnier-live`, `/turnier-mein`, `/turnier-platz`
+**Öffentliche Seiten (ohne Anmeldung):** `/beitritt`, `/schnuppertraining`, `/registrierung-bestaetigen`, `/einladung`, `/schluessel-quittung`, `/zahlung-ergebnis`, `/aufgabe`, `/notfall`, `/turnier`, `/turnier-live`, `/umfrage`, `/turnier-mein`, `/turnier-platz`
 
 ## Schnittstellen (n8n-Workflows)
 
@@ -274,6 +276,7 @@ flowchart LR
 | teilnehmer | 7 |
 | trainingsplan | 4 |
 | turnier | 45 |
+| umfragen | 13 |
 | upload | 2 |
 | veroeffentlichen | 22 |
 | verzehr | 29 |
