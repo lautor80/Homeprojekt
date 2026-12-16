@@ -116,6 +116,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'eingang:tco POST /sport/spielerdaten/eingang': { ohne: 'liefert nur die CSV-Datei für die Vorschau; das wartende Portal-Fenster zeigt sie an, übernommen wird erst nach Prüfung' },
   'eingang:tco POST /schluessel/quittung': { aufgabe: 'SCHLUESSEL' },
   // Themenparkplatz: Verantwortlicher meldet über seinen persönlichen Link Stand und Anmerkung
+  'eingang:tco POST /umfragen/teilnahme': { ohne: 'Antwort auf eine Umfrage – zählt sofort im Stand der Umfrage (App „Umfragen“); bei anonymen Umfragen bewusst ohne Meldung, die die Person verraten würde' },
   'eingang:tco POST /vorstand/aufgabe': { ohne: 'Stand und Anmerkung stehen unveränderlich im Verlauf des Themas; „erledigt“ meldet die E-Mail an den Betreuer, Überfälliges steht ohnehin im Arbeitsvorrat (VS_SCHRITT)' },
   'eingang:tco POST /platz/registrierung': { aufgabe: ['REG_MITGLIED', 'REGISTRIERUNG'] },
   'eingang:tco POST /platz/registrierung/pruefen': { ohne: 'nur Suche im Bestand, es wird nichts angelegt' },

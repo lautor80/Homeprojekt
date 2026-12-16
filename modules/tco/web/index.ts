@@ -362,7 +362,7 @@ const mod: WebModule = {
             // eigene Turniermeldungen: Spiele, Ergebnisse eintragen und bestätigen (ohne persönlichen Link)
             { text: 'Meine Turniere', icon: 'activity-individual', path: '/tco/meine-turniere', permission: 'tco.turniermeine:edit' },
             // Umfragen des Vereins beantworten (auch für die eigenen Kinder)
-            { text: 'Meine Umfragen', icon: 'survey', path: '/tco/meine-umfragen', permission: 'tco.umfragemein:edit' },
+            { text: 'Meine Umfragen', icon: 'feedback', path: '/tco/meine-umfragen', permission: 'tco.umfragemein:edit' },
             // Pflicht-Arbeitsstunden: eigener Stand und eigene Meldungen (die Verwaltung steht unter Mitglieder → Arbeitsstunden)
             { text: 'Meine Arbeitsstunden', icon: 'fob-watch', path: '/tco/meine-arbeitsstunden', permission: 'tco.arbeitsstunden:melden' },
             { text: 'Meine Aufgaben', icon: 'task', path: '/tco/meine-aufgaben', permission: 'tco.vorstand:helfer|tco.vorstand:display' },
@@ -379,7 +379,7 @@ const mod: WebModule = {
             { text: 'Mitglieder', icon: 'employee', path: '/tco/mitglieder', permission: 'tco.mitglieder:display' },
             { text: 'Mitgliedergruppen', icon: 'tree', path: '/tco/gruppen', permission: 'tco.gruppen:display' },
             { text: 'Rundschreiben', icon: 'email', path: '/tco/rundschreiben', permission: 'tco.rundschreiben:display' },
-            { text: 'Umfragen', icon: 'survey', path: '/tco/umfragen', permission: 'tco.umfragen:display' },
+            { text: 'Umfragen', icon: 'horizontal-bar-chart', path: '/tco/umfragen', permission: 'tco.umfragen:display' },
             // Beiträge für Homepage (WordPress), später Facebook und Instagram – mit Bildrechte-Prüfung und Freigabe im Vier-Augen-Prinzip
             { text: 'Veröffentlichen', icon: 'paper-plane', path: '/tco/veroeffentlichen', permission: 'tco.veroeffentlichen:display' },
             { text: 'Mitgliedsanträge', icon: 'personnel-view', path: '/tco/mitgliedsantraege', permission: 'tco.antraege:display' },
@@ -606,7 +606,7 @@ const mod: WebModule = {
     { text: 'Mitglieder', subtitle: 'Stammdaten, Verträge, SEPA, Unterlagen', icon: 'group', path: '/tco/mitglieder', permission: 'tco.mitglieder:display', kpi: kpiMitglieder },
     { text: 'Mitgliedergruppen', subtitle: 'Kategorien, Gruppen und Mannschaften im Baum', icon: 'tree', path: '/tco/gruppen', permission: 'tco.gruppen:display' },
     { text: 'Rundschreiben', subtitle: 'E-Mails an alle Mitglieder oder Gruppen, Versandprotokoll', icon: 'email', path: '/tco/rundschreiben', permission: 'tco.rundschreiben:display' },
-    { text: 'Umfragen', subtitle: 'Mitglieder oder Gruppen befragen, auf Wunsch anonym – Ergebnis als Diagramm', icon: 'survey', path: '/tco/umfragen', permission: 'tco.umfragen:display' },
+    { text: 'Umfragen', subtitle: 'Mitglieder oder Gruppen befragen, auf Wunsch anonym – Ergebnis als Diagramm', icon: 'horizontal-bar-chart', path: '/tco/umfragen', permission: 'tco.umfragen:display' },
     { text: 'Veröffentlichen', subtitle: 'Beiträge für die Homepage schreiben, Bildrechte prüfen, freigeben', icon: 'paper-plane', path: '/tco/veroeffentlichen', permission: 'tco.veroeffentlichen:display' },
     { text: 'Mitgliedsanträge', subtitle: 'Aufnahmeanträge prüfen und übernehmen, Vertragsangebote', icon: 'personnel-view', path: '/tco/mitgliedsantraege', permission: 'tco.antraege:display', kpi: kpiAntraege },
     { text: 'Zugänge', subtitle: 'Registrierungen freigeben, Benutzer zuordnen, EP3-Kunden abgleichen', icon: 'add-employee', path: '/tco/zugaenge', permission: 'tco.registrierung:mitglied|tco.platz:admin', kpi: kpiZugaenge },
@@ -625,7 +625,7 @@ const mod: WebModule = {
     { text: 'Altersklassen Folgejahr', subtitle: 'Wer spielt nächstes Jahr in welcher Gruppe – mit Geburtsjahr und Alter', icon: 'future', path: '/tco/altersklassen', permission: 'tco.altersklassen:display' },
     { text: 'Meine Zeiten', subtitle: 'Trainingszeiten und Projektstunden zurückmelden', icon: 'time-entry-request', path: '/tco/meine-zeiten', permission: 'tco.jtmeine:edit|tco.projektzeiten:edit' },
     { text: 'Meine Turniere', subtitle: 'Eigene Spiele, Ergebnisse eintragen und bestätigen', icon: 'activity-individual', path: '/tco/meine-turniere', permission: 'tco.turniermeine:edit' },
-    { text: 'Meine Umfragen', subtitle: 'Umfragen des Vereins beantworten, Ergebnis nach dem Ende', icon: 'survey', path: '/tco/meine-umfragen', permission: 'tco.umfragemein:edit' },
+    { text: 'Meine Umfragen', subtitle: 'Umfragen des Vereins beantworten, Ergebnis nach dem Ende', icon: 'feedback', path: '/tco/meine-umfragen', permission: 'tco.umfragemein:edit' },
     { text: 'Hallenabrechnung', subtitle: 'EP3-Buchungen abrechnen', icon: 'sales-order', path: '/tco/halle', permission: 'tco.halle:display', kpi: kpiHalle },
     { text: 'Platz buchen', subtitle: 'Freiplätze und Halle – eigene Buchungen mit Preisen', icon: 'appointment', path: '/tco/platz-buchen', permission: 'tco.platzbuchung:edit' },
     { text: 'Meine Daten', subtitle: 'Kontakt, Bankverbindung, Verträge, Kündigung', icon: 'customer', path: '/tco/meine-daten', permission: 'tco.meinedaten:edit|tco.meinkonto:edit' },

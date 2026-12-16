@@ -9,7 +9,7 @@ import './umfragen.css';
  * „Mein Bereich → Meine Umfragen“ (Schlüssel m-<Teilnahme-Nr.>). Nach dem Absenden bzw. nach dem Ende: Hinweis und, sobald
  * freigegeben, das Ergebnis (ohne Freitexte).
  */
-export function Ausfuellen({ schluessel, onFertig, mitName = true }: { schluessel: string; onFertig?: () => void; mitName?: boolean }) {
+export function Ausfuellen({ schluessel, onFertig, onFehler, mitName = true }: { schluessel: string; onFertig?: () => void; onFehler?: (e: unknown) => boolean; mitName?: boolean }) {
   const [d, setD] = useState<Teilnahme | null>(null);
   const [werte, setWerte] = useState<Werte>({});
   const [fehler, setFehler] = useState<string | null>(null);
@@ -17,7 +17,7 @@ export function Ausfuellen({ schluessel, onFertig, mitName = true }: { schluesse
   const [busy, setBusy] = useState(false);
 
   const laden = useCallback(() => api.get<Teilnahme>(`${UF}/teilnahme?k=${encodeURIComponent(schluessel)}`)
-    .then((r) => { setD(r); setWerte(r.eigene ?? {}); }).catch((e) => setFehler((e as Error).message)), [schluessel]);
+    .then((r) => { setD(r); setWerte(r.eigene ?? {}); }).catch((e) => { if (!onFehler?.(e)) setFehler((e as Error).message); }), [schluessel, onFehler]);
   useEffect(() => { laden(); }, [laden]);
 
   async function absenden() {
