@@ -157,7 +157,7 @@ async function saetze(tx: Tx, req: FastifyRequest, cache: Map<string, TabInfo>, 
 const refBody = { schema: z.string(), tabelle: z.string() };
 const flussBody = z.object({
   start: z.object({ ...refBody, spalte: z.string(), wert: z.string().trim().min(1, 'Bitte einen Wert eingeben.').max(500) }).optional(),
-  erweitern: z.array(z.object({ ...refBody, schluessel: z.record(z.string()) })).max(30).optional(),
+  erweitern: z.array(z.object({ ...refBody, schluessel: z.record(z.string(), z.string()) })).max(30).optional(),
 });
 
 export async function tabellenFlussRoutes(app: FastifyInstance) {

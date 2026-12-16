@@ -62,7 +62,7 @@ export const projektSchema = z.object({
   positionen: z.array(z.object({
     art: z.enum(POSITION_ARTEN), bezeichnung: z.string().trim().max(120).nullish(), betrag: betragOpt.transform((v) => v ?? 0),
     konto: z.string().trim().max(20).nullish(), verteilung: z.enum(VERTEILUNGEN), von: monat.nullish().or(z.literal('').transform(() => null)),
-    bis: monat.nullish().or(z.literal('').transform(() => null)), monate: z.record(z.coerce.number()).optional(),
+    bis: monat.nullish().or(z.literal('').transform(() => null)), monate: z.record(z.string(), z.coerce.number()).optional(),
   })).max(60),
 });
 

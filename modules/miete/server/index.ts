@@ -257,7 +257,7 @@ const mod: ServerModule = {
       zaehler_id: z.coerce.number().int().positive().nullish().transform((v) => v ?? null), grundanteil: z.coerce.number().min(0).max(100).default(0),
       rest_einheit_id: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
       gemeinsam_schluessel: z.enum(['flaeche', 'personen', 'einheiten']).default('flaeche'),
-      anteile: z.record(z.coerce.number().min(0).max(100)).default({}), p35a: z.boolean().default(false), sort: z.coerce.number().int().default(0), aktiv: z.boolean().default(true),
+      anteile: z.record(z.string(), z.coerce.number().min(0).max(100)).default({}), p35a: z.boolean().default(false), sort: z.coerce.number().int().default(0), aktiv: z.boolean().default(true),
     }).refine((k) => k.schluessel !== 'verbrauch' || k.zaehler_id, { message: 'Für „Verbrauch“ den Hauptzähler wählen.', path: ['zaehler_id'] });
     app.get('/kostenarten', { preHandler: requireAuth() }, async (req) => {
       if (![P.stammDisplay, P.kostenDisplay, P.abrechnungDisplay].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);

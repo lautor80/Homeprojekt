@@ -52,7 +52,7 @@ const eingang = z.object({
 const vorlage = z.string().max(500).optional();
 const paperlessRegel = z.object({
   titel: vorlage, korrespondent: vorlage, dokumenttyp: vorlage, speicherpfad: vorlage, tags: vorlage, datum: vorlage, notiz: vorlage,
-  felder: z.record(z.string().max(500)).optional(), anlegen: z.boolean().optional(),
+  felder: z.record(z.string(), z.string().max(500)).optional(), anlegen: z.boolean().optional(),
 });
 const mailAktion = z.object({
   art: z.enum(['keine', 'verschieben', 'loeschen']), ordner: z.string().trim().max(300).optional(), gelesen: z.boolean().optional(),

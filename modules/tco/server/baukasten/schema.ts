@@ -14,7 +14,7 @@ const reihe = z.object({
   gestrichelt: z.boolean().default(false),
 });
 
-export const definitionSchema: z.ZodType<BkDefinition, z.ZodTypeDef, unknown> = z.object({
+export const definitionSchema: z.ZodType<BkDefinition, unknown> = z.object({
   reihen: z.array(reihe).max(MAX_REIHEN, `Höchstens ${MAX_REIHEN} Reihen`),
   zeitraum: z.enum(BK_ZEITRAEUME).default('JAHR'),
   raster: z.enum(['MONAT', 'QUARTAL', 'JAHR']).default('MONAT'),
@@ -27,7 +27,7 @@ export const definitionSchema: z.ZodType<BkDefinition, z.ZodTypeDef, unknown> = 
     text: z.string().trim().max(60).default(''),
   }).nullable().default(null),
   basis: z.coerce.number().int().positive().nullish().transform((x) => x ?? null),
-}) as unknown as z.ZodType<BkDefinition, z.ZodTypeDef, unknown>;
+}) as unknown as z.ZodType<BkDefinition, unknown>;
 
 export const diagrammKopf = z.object({
   titel: z.string().trim().min(1, 'Bitte einen Titel angeben').max(200),

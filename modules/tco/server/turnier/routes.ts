@@ -53,7 +53,7 @@ const turnierSchema = z.object({
   beschreibung: optTxt(2000),
   meldeschluss: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().or(z.literal('')).transform((v) => v || null),
   max_teilnehmer: z.coerce.number().int().min(2).max(256).nullish().or(z.literal('')).transform((v) => (v === '' ? null : v ?? null)),
-  einstellungen: z.record(z.unknown()).default({}),
+  einstellungen: z.record(z.string(), z.unknown()).default({}),
 });
 
 const teilnehmerSchema = z.object({

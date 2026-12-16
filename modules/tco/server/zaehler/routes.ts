@@ -37,7 +37,7 @@ const idListe = z.string().max(2000).default('').transform((v, ctx) => {
 
 const stammSchema = z.object({
   bezeichnung: txt(120).min(1, 'Bitte eine Bezeichnung angeben.'),
-  medium: z.enum(MEDIEN_KEYS, { errorMap: () => ({ message: 'Bitte das Medium wählen.' }) }),
+  medium: z.enum(MEDIEN_KEYS, { error: 'Bitte das Medium wählen.' }),
   einheit: txt(20).default(''),
   standort: optTxt(120),
   zaehlernummer: optTxt(60),
@@ -50,19 +50,19 @@ const stammSchema = z.object({
   jahresziel: optZahl(z.coerce.number().min(0).max(1e12)),
   aktiv: z.boolean().default(true),
   notiz: optTxt(2000),
-}) satisfies z.ZodType<ZaehlerStamm, z.ZodTypeDef, unknown>;
+}) satisfies z.ZodType<ZaehlerStamm, unknown>;
 
 const standSchema = z.object({
   datum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT'),
-  stand: z.coerce.number({ invalid_type_error: 'Bitte den Stand als Zahl angeben.' }).min(0, 'Der Stand muss eine Zahl ab 0 sein.').max(99_999_999_999),
+  stand: z.coerce.number({ error: 'Bitte den Stand als Zahl angeben.' }).min(0, 'Der Stand muss eine Zahl ab 0 sein.').max(99_999_999_999),
   art: z.enum(STAND_ARTEN_KEYS).default('ABLESUNG'),
   notiz: optTxt(500),
   // data:-URL; undefined = unverändert, null = Foto entfernen
   foto: z.string().max(4_500_000, 'Das Foto ist zu groß (höchstens 3 MB).').nullish(),
   bestaetigt: z.boolean().default(false),
-}) satisfies z.ZodType<StandEingabe, z.ZodTypeDef, unknown>;
+}) satisfies z.ZodType<StandEingabe, unknown>;
 
-const begruendung = z.object({ reason: z.string({ required_error: 'Bitte eine Begründung angeben.' }).trim().min(1, 'Bitte eine Begründung angeben.').max(500) });
+const begruendung = z.object({ reason: z.string({ error: 'Bitte eine Begründung angeben.' }).trim().min(1, 'Bitte eine Begründung angeben.').max(500) });
 
 const ich = (req: FastifyRequest): Ich => ({ id: req.user?.apiKey ? null : req.user?.id ?? null });
 

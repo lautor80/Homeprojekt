@@ -27,7 +27,7 @@ const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-T
 const txt = (max: number) => z.string().trim().max(max);
 const antragSchema = z.object({
   personen: z.array(z.object({
-    anrede: z.enum(['Herr', 'Frau', 'Divers'], { errorMap: () => ({ message: 'Bitte die Anrede wählen.' }) }),
+    anrede: z.enum(['Herr', 'Frau', 'Divers'], { error: 'Bitte die Anrede wählen.' }),
     vorname: txt(60).min(1, 'Bitte den Vornamen angeben.'), nachname: txt(60).min(1, 'Bitte den Nachnamen angeben.'),
     geburtsdatum: datum, email: txt(120).nullish(), telefon: txt(40).nullish(), mobil: txt(40).nullish(),
     art: txt(10).nullish().transform((x) => x || null),

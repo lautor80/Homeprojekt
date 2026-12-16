@@ -235,7 +235,7 @@ export async function veroeffentlichenRoutes(app: FastifyInstance) {
 
   app.post('/veroeffentlichen/:id/zurueckgeben', frei, async (req) => {
     const { id } = pId.parse(req.params);
-    const { kommentar } = z.object({ kommentar: z.string({ required_error: 'Bitte einen Kommentar angeben.' }).trim().min(1, 'Bitte einen Kommentar angeben.').max(1000) }).parse(req.body ?? {});
+    const { kommentar } = z.object({ kommentar: z.string({ error: 'Bitte einen Kommentar angeben.' }).trim().min(1, 'Bitte einen Kommentar angeben.').max(1000) }).parse(req.body ?? {});
     await change(req, (tx) => zurueckgeben(tx, id, kommentar, wer(req)), { action: 'PUB_ZURUECKGEBEN', reason: kommentar.slice(0, 500) });
     return { ...(await voll(req, id)), meldung: 'Zurückgegeben.' };
   });

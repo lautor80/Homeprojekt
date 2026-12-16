@@ -133,10 +133,10 @@ export async function instandhaltungRoutes(app: FastifyInstance) {
 
   app.post('/schaden', { ...melden, bodyLimit: 12 * 1024 * 1024 }, async (req) => {
     const b = z.object({
-      anlage_id: z.coerce.number({ invalid_type_error: 'Bitte wählen, wo der Schaden ist.' }).int().positive('Bitte wählen, wo der Schaden ist.'),
-      kategorie_id: z.coerce.number({ invalid_type_error: 'Bitte eine Kategorie wählen.' }).int().positive('Bitte eine Kategorie wählen.'),
+      anlage_id: z.coerce.number({ error: 'Bitte wählen, wo der Schaden ist.' }).int().positive('Bitte wählen, wo der Schaden ist.'),
+      kategorie_id: z.coerce.number({ error: 'Bitte eine Kategorie wählen.' }).int().positive('Bitte eine Kategorie wählen.'),
       beschreibung: txt(2000).min(3, 'Bitte kurz beschreiben, was kaputt ist.'),
-      auswirkung: z.enum(Object.keys(AUSWIRKUNG) as [Auswirkung, ...Auswirkung[]], { errorMap: () => ({ message: 'Bitte die Auswirkung wählen.' }) }),
+      auswirkung: z.enum(Object.keys(AUSWIRKUNG) as [Auswirkung, ...Auswirkung[]], { error: 'Bitte die Auswirkung wählen.' }),
       fotos: z.array(foto).max(3, 'Höchstens 3 Fotos.').default([]),
     }).parse(req.body);
     const wer = ich(req);

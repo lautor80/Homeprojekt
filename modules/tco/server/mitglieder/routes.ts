@@ -326,7 +326,7 @@ export async function mitgliederRoutes(app: FastifyInstance) {
       art: z.enum(['MITGLIEDSCHAFT', 'VERTRAG']), adrnr: z.string().nullish(), vertragnr: z.string().nullish(), grund: z.string().max(500).nullish(),
       /** Mehrfachauswahl im Dialog „Kündigen“ */
       vertraege: z.array(z.object({ adrnr: z.string().min(1).max(20), vertragnr: z.string().min(1).max(20) })).min(1, 'Bitte mindestens einen Vertrag wählen.').max(30).optional(),
-      bestaetigung: z.literal(true, { errorMap: () => ({ message: 'Bitte die Kündigung bestätigen.' }) }),
+      bestaetigung: z.literal(true, { error: 'Bitte die Kündigung bestätigen.' }),
     }).parse(req.body);
     // Freigabe durch den Vorstand (#232): hier wird nur eingereicht – ausgeführt wird die Kündigung mit der Freigabe (kuendigung.ts)
     const v = await vereinLesen();
@@ -532,7 +532,7 @@ export async function mitgliederRoutes(app: FastifyInstance) {
       token: z.string().max(100),
       benutzername: z.string().trim().min(3, 'Benutzername: mindestens 3 Zeichen').max(50).regex(/^[a-zA-Z0-9._@+-]+$/, 'Benutzername: nur Buchstaben, Ziffern, . _ - @'),
       passwort: z.string().max(200),
-      datenschutz: z.literal(true, { errorMap: () => ({ message: 'Bitte der Verarbeitung der Daten zustimmen.' }) }),
+      datenschutz: z.literal(true, { error: 'Bitte der Verarbeitung der Daten zustimmen.' }),
     }).parse(req.body);
     const r = await withChange({ userId: null, username: 'Einladung', action: 'EINLADUNG_EINGELOEST' }, async (tx) => {
       const x = await einloesen(tx, b.token, b);

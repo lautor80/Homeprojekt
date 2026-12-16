@@ -26,7 +26,7 @@ const optTxt = (max: number) => txt(max).nullish().transform((v) => v || null);
 const datum = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT');
 /** leere Eingabe = nicht gesetzt */
 const optDatum = z.union([datum, z.literal(''), z.null()]).optional().transform((v) => v || null);
-const zustand = z.enum(ZUSTAENDE, { errorMap: () => ({ message: 'Bitte den Zustand wählen.' }) });
+const zustand = z.enum(ZUSTAENDE, { error: 'Bitte den Zustand wählen.' });
 const idListe = z.string().max(20_000).default('').transform((v, ctx) => {
   const ids = v.split(',').map((x) => x.trim()).filter(Boolean).map(Number);
   if (ids.some((x) => !Number.isInteger(x) || x <= 0)) { ctx.addIssue({ code: 'custom', message: 'ids: Liste von Gegenständen, mit Komma getrennt' }); return z.NEVER; }
@@ -37,9 +37,9 @@ const stammSchema = z.object({
   bezeichnung: txt(120).min(1, 'Bitte eine Bezeichnung angeben.'),
   kategorie: txt(60).default(''),
   anlage_id: z.preprocess((v) => (v === '' ? null : v), nr.nullish()).transform((v) => v ?? null),
-  anzahl: z.coerce.number({ invalid_type_error: 'Bitte die Anzahl als Zahl angeben.' }).int('Bitte eine ganze Anzahl angeben.').min(1, 'Bitte eine Anzahl ab 1 angeben.').max(100_000),
+  anzahl: z.coerce.number({ error: 'Bitte die Anzahl als Zahl angeben.' }).int('Bitte eine ganze Anzahl angeben.').min(1, 'Bitte eine Anzahl ab 1 angeben.').max(100_000),
   anschaffung_am: optDatum,
-  anschaffungswert: z.preprocess((v) => (v === '' ? null : v), z.coerce.number({ invalid_type_error: 'Bitte den Anschaffungswert als Zahl angeben.' }).min(0, 'Der Anschaffungswert darf nicht negativ sein.').max(9_999_999).nullish())
+  anschaffungswert: z.preprocess((v) => (v === '' ? null : v), z.coerce.number({ error: 'Bitte den Anschaffungswert als Zahl angeben.' }).min(0, 'Der Anschaffungswert darf nicht negativ sein.').max(9_999_999).nullish())
     .transform((v) => (v == null ? null : Math.round(v * 100) / 100)),
   zustand: zustand.default('GUT'),
   seriennummer: optTxt(80),
@@ -97,7 +97,7 @@ export async function inventarRoutes(app: FastifyInstance) {
   app.post('/inventar/:id/ausleihe', schreiben, async (req) => {
     const { id } = pId.parse(req.params);
     const b = z.object({
-      menge: z.coerce.number({ invalid_type_error: 'Bitte die Menge als Zahl angeben.' }).int('Bitte eine ganze Menge angeben.').min(1, 'Bitte eine Menge ab 1 angeben.').max(100_000).default(1),
+      menge: z.coerce.number({ error: 'Bitte die Menge als Zahl angeben.' }).int('Bitte eine ganze Menge angeben.').min(1, 'Bitte eine Menge ab 1 angeben.').max(100_000).default(1),
       adrnr: optTxt(20), name: optTxt(120),
       ausgegeben_am: datum, rueckgabe_geplant: optDatum, notiz: optTxt(500),
     }).parse(req.body);
