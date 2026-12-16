@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Clubhaus → Theke**.
 
 Oben wählst du den Modus **Gast** oder **Mitglied**. Daneben stehen die **Offenen Gastbelege** (Anzahl und Summe).
 
+![Theke im Modus Gast: oben Gast oder Mitglied, darunter Neuer Gastbeleg, Offene Gastbelege, Heute und Heute kassiert (erfundene Namen, Testdaten)](bilder/theke-ueberblick.png)
+
 | Abschnitt | Inhalt |
 | --- | --- |
 | **Neuer Gastbeleg** bzw. **Gastbeleg … erweitern** | Gast erfassen und Positionen auf seinen Beleg buchen (Modus Gast) |
@@ -28,6 +30,8 @@ Die Preisliste funktioniert in beiden Modi gleich: Rubrik wählen, je Produkt **
 
 ## Für ein Mitglied anschreiben
 
+![Modus Mitglied: Mitglied gewählt, zwei Pils und ein Wasser ausgewählt, darunter Auf Konto anschreiben (Testdaten)](bilder/theke-mitglied.png)
+
 1. Wähle oben **Mitglied**.
 2. Tipp unter **Mitglied** den Namen ein und wähle ihn aus.
 3. Wähle die Produkte mit **+**.
@@ -36,6 +40,8 @@ Die Preisliste funktioniert in beiden Modi gleich: Rubrik wählen, je Produkt **
 Der Betrag erscheint beim Mitglied unter **Mein Verzehr** und wird am Monatsende abgerechnet, siehe [Mein Verzehr](kapitel:tco-mein-verzehr).
 
 ## Einen Gast kassieren
+
+![Dialog „… kassieren“ mit der Zahlart unter Bezahlt per (Testdaten)](bilder/theke-kassieren.png)
 
 1. Wähle oben **Gast**.
 2. Trag **Name des Gastes** oder **Gruppe / Verein** ein (z. B. „Gastverein Medenspiel“), dazu bei Bedarf **E-Mail (für den Beleg)** und **Mobil (WhatsApp)**.
@@ -55,9 +61,13 @@ Gast: Beleg per E-Mail oder WhatsApp
 
 Je Beleg Gast, Belegnummer und Betrag. Das Listen-Symbol (**Positionen**) öffnet den Beleg mit allen Positionen, **Kassieren** schließt ihn ab.
 
+![Ein offener Gastbeleg mit Positionen-Symbol und Kassieren (Testdaten)](bilder/theke-offene-belege.png)
+
 ## Heute und Heute kassiert
 
 **Heute** zeigt jede Position mit Menge, Produkt, Person, Uhrzeit, ob Gast (mit Belegnummer) oder **Mitgliedskonto**, Status und Betrag. Offene Positionen stornierst du mit dem Papierkorb (**Stornieren**); stornierte erscheinen blass mit Grund.
+
+![Heute mit allen Positionen des Tages, darunter Heute kassiert mit Zahlart (Testdaten)](bilder/theke-heute.png)
 
 **Heute kassiert** listet die bezahlten Gastbelege mit Zahlart und Versand („gesendet“). Das PDF-Symbol (**Beleg**) öffnet den Beleg. So stimmt die Kasse am Abend.
 
@@ -65,9 +75,13 @@ Je Beleg Gast, Belegnummer und Betrag. Das Listen-Symbol (**Positionen**) öffne
 
 Zeigt Gast, Status, die Positionen und **Gesamt**. Knöpfe **PDF**, **E-Mail** (braucht den Mailversand über n8n) und **WhatsApp** (braucht Paperless). Wer den Verzehr verwaltet, kann hier mit **Beleg stornieren** einen ganzen Beleg zurücknehmen. **Schließen** beendet den Dialog.
 
+![Beleg-Dialog mit Positionen, Gesamt, PDF, E-Mail, WhatsApp und Beleg stornieren (Testdaten)](bilder/theke-beleg.png)
+
 ## Funktionen im Einzelnen
 
 Die App braucht das Recht **Thekendienst** (Administration → Rollen). **Beleg stornieren** und das Stornieren älterer Positionen braucht zusätzlich **Verzehr verwalten** (App Verzehrbuch), üblich beim Clubhauswart oder Kassenwart.
+
+![Offenen Gastbeleg fortsetzen: Bisher auf dem Beleg, Hinzufügen, Kassieren und Neuer Gast (Testdaten)](bilder/theke-fortsetzen.png)
 
 ### + und –, Leeren
 - **So geht es:** Rubrik wählen, je Produkt **+** (eins mehr) oder **–** (eins weniger); **Leeren** setzt die Auswahl zurück.

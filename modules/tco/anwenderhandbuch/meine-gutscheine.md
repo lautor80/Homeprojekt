@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Mein Bereich → Meine Gutscheine**.
 
 ## Zwei Arten
 
+![Umschalter Gutschein oder Zehnerkarte: die Zehnerkarte hat einen festen Preis für zehn Hallenstunden](bilder/gutschein-zehnerkarte.png)
+
 | Art | Gilt für |
 | --- | --- |
 | Gutschein (Nummer G-…) | Einen Betrag in Euro für alles auf der Hallenrechnung, auch Bälle oder Pfand. |
@@ -23,6 +25,8 @@ Beide gelten bis zum Ende des dritten Jahres nach dem Kauf.
 
 ## So löst du einen Gutschein ein
 
+![Gutschein einlösen: den Einlösecode in drei Gruppen eingeben und Einlösen](bilder/gutschein-einloesen.png)
+
 1. Öffne **Meine Gutscheine**.
 2. Gib den Einlösecode vom Gutschein ein (drei Gruppen mit je vier Zeichen) oder scanne den QR-Code mit dem Handy.
 3. Tippe auf **Einlösen**.
@@ -30,6 +34,8 @@ Beide gelten bis zum Ende des dritten Jahres nach dem Kauf.
 Das Guthaben gehört jetzt dir. Ein Code lässt sich nur einmal einlösen.
 
 ## So kaufst du einen Gutschein
+
+![Gutschein kaufen: Wert, Empfänger, Absender und Widmung, dann Bestellen und überweisen](bilder/gutschein-kaufen.png)
 
 1. Öffne den Abschnitt **Gutschein kaufen**.
 2. Wähle Gutschein mit **Betrag** oder Zehnerkarte.
@@ -48,6 +54,8 @@ Erst wenn das Geld da ist, gilt der Gutschein. Dann findest du Code und PDF zum 
 
 ## Die Listen
 
+![Liste „Mein Guthaben“: eingelöste Gutscheine mit Restguthaben, hier noch leer](bilder/gutschein-listen.png)
+
 | Abschnitt | Spalten |
 | --- | --- |
 | **Mein Guthaben** | **Gutschein** (Nummer und Art), **Wert**, **Verbraucht**, **Rest**, **Gültig bis**, **Stand** |
@@ -56,6 +64,8 @@ Erst wenn das Geld da ist, gilt der Gutschein. Dann findest du Code und PDF zum 
 ## Funktionen im Einzelnen
 
 Die App braucht das Recht **Meine Gutscheine** (Administration → Rollen) und einen Zugang, dem ein Mitglied zugeordnet ist. Ob und wie gekauft werden kann, stellt der Kassenwart ein.
+
+![Bestellen und überweisen: nach dem Bestellen kommt der QR-Code für die Überweisung, danach Code und PDF unter „Gekauft“](bilder/gutschein-kaufen.png)
 
 ### Einlösen
 - **So geht es:** Code eingeben oder QR-Code scannen, **Einlösen**.

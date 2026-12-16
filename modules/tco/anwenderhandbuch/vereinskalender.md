@@ -14,6 +14,8 @@ Du findest die App im Menü unter **TC Oberthal → Vereinskalender**.
 
 ## Die Seite auf einen Blick
 
+![Ansicht Monat: Termine farbig nach Art, abgesagte durchgestrichen, oben Liste/Monat, Filter und Neue Veranstaltung](bilder/kalender-monat.png)
+
 | Element | Inhalt |
 | --- | --- |
 | Reiter **Kalender** | die Termine als **Liste** (die nächsten 12 Monate) oder als **Monat** |
@@ -41,6 +43,8 @@ Ein Klick öffnet den Dialog mit Art, Beginn und Ende, Ort, Anmeldeschluss, Besc
 
 ## So meldest du dich an
 
+![An- und Abmeldung direkt in der Liste: bei „Wer ist dabei?“ dich selbst oder Familienmitglieder wählen (Beispiel mit erfundenem Namen)](bilder/kalender-anmelden.png)
+
 1. Öffne die Veranstaltung in der Liste oder im Monat.
 2. Wähle unter **Meine Rückmeldung** **Zusage**, **Vielleicht** oder **Absage**.
 3. Bringst du jemanden mit, trag die Zahl unter **Weitere Personen, die ich mitbringe** ein.
@@ -51,6 +55,8 @@ Ist die Veranstaltung ausgebucht, kommst du mit einer Zusage auf die **Wartelist
 ## Für Organisatoren
 
 Mit dem Recht zum Pflegen gibt es oben **Neue Veranstaltung** und **Mehrere anlegen** (Veranstaltungen aus eingefügtem Text, z. B. einem Spielplan) sowie das Symbol für die **nuLiga-Vereine**, deren Spieltermine automatisch übernommen werden.
+
+![Dialog „Neue Veranstaltung“: Titel, Art, Ort, Zeit, Online-Link, Gruppen, Anmeldung, Teilnahmegebühr und Anzeige auf der Homepage](bilder/kalender-neu.png)
 
 ### Eine Veranstaltung anlegen oder bearbeiten
 
@@ -92,6 +98,8 @@ Organisator: Gebühr stellen
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der App unter **Administration → Rollen**: *anzeigen und sich an- und abmelden* (alle Mitglieder) und *Veranstaltungen pflegen* (Organisatoren, Sportwart).
+
+![Reiter Gruppen / Mannschaften: Gruppenbaum mit Regeln, Mitgliederzahl und Aktionen je Gruppe](bilder/kalender-gruppen.png)
 
 ### Zusagen, vielleicht, absagen
 

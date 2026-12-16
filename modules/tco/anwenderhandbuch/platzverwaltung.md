@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Tennishalle**. Hallenwart und Sportwart arbe
 
 ## Die Reiter der Platzverwaltung
 
+![Kopf der Platzverwaltung mit Serie buchen und den Reitern Plätze, Belegung, Training & Sperrzeiten, Abos, Abo-Saison und Aushang](bilder/platzverwaltung-reiter.png)
+
 | Reiter | Wofür |
 | --- | --- |
 | **Plätze** | Öffnungszeiten, Raster, Dauer, Vorlauf, Stornofrist und Preis je Platz |
@@ -24,6 +26,8 @@ Du findest die App im Menü unter **Tennishalle**. Hallenwart und Sportwart arbe
 | **Aushang** | Hinweise, die beim Öffnen von „Platz buchen“ erscheinen |
 
 ## Plätze
+
+![Reiter Plätze: Gültigkeit, Öffnung, Raster, Dauer, Vorlauf, Storno und Preis je Platz](bilder/platzverwaltung-plaetze.png)
 
 | Spalte | Inhalt |
 | --- | --- |
@@ -43,6 +47,8 @@ Ein Klick öffnet den Platz zum Ändern (**Speichern**, **Kopieren**, **Löschen
 
 Oben: Pfeile für Vortag/Folgetag (bzw. so viele Tage, wie angezeigt), **Heute**, **1 Tag** bis **7 Tage** nebeneinander und **Plätze sperren**.
 
+![Reiter Belegung: Wochenansicht der Halle mit Abos, Einzelbuchungen und Training, freie Zeiten zum Eintragen (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-belegung.png)
+
 - Klick in eine freie Zeit: **Buchung für ein Mitglied / eine Person** (Mitglied suchen) oder eine feste Belegung (Text, z. B. „Medenspiel Herren 40“) eintragen und **Buchen** bzw. **Eintragen**. **Als Serie buchen…** übernimmt Platz, Tag, Uhrzeit und Buchende in den Dialog **Serie buchen**.
 - Klick auf eine Buchung: Details mit Benutzer, gebucht, geändert; **Bearbeiten** (Termin verlegen: Platz, Tag mit **+1 Tag** usw., Uhrzeit), **Kopieren…**, stornieren bzw. absagen. Bei Abos **Andere Termine des Abos…**; bei Abo-Reservierungen **Zur Abo-Saison**.
 
@@ -51,6 +57,8 @@ Oben: Pfeile für Vortag/Folgetag (bzw. so viele Tage, wie angezeigt), **Heute**
 ## Training & Sperrzeiten
 
 Feste Belegungen blockieren Buchungen: **Bezeichnung**, **Art** (Training, Schnuppertraining, Veranstaltung, Sperrzeit …), **Plätze**, **Zeitraum**, **Tage**, **Uhrzeit**, **Quelle**, **Aktiv**. **Neue feste Belegung** legt eine an, **Auch vergangene** zeigt abgelaufene.
+
+![Reiter Training & Sperrzeiten: feste Belegungen mit Plätzen, Zeitraum, Tagen, Uhrzeit und Quelle](bilder/platzverwaltung-training.png)
 
 ## Abos
 
@@ -71,6 +79,8 @@ Filter: Suche (Mitglied, Abo-Nr., Notiz), **Status**, **Herkunft**, **Platz**, *
 
 Mitglieder bewerben sich in **Platz buchen → Abo-Bewerbung** um eine Stunde. Bewerbungen buchen nie selbst; erst deine Freigabe legt das Abo für die ganze Saison an.
 
+![Reiter Abo-Saison: Fristen der Saison und die Abos des Vorjahres mit Stand der Bestätigung (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-abo-saison.png)
+
 - **Abo-Saison verwalten**: Saison mit Fristen anlegen und **Saison eröffnen**; später **Fristen speichern** und **Fällige Schritte jetzt ausführen** (mit oder ohne E-Mail).
 - **Abos des Vorjahres** und **Warteliste**: je Stunde die Bewerbungen, filterbar; das Gruppensymbol zeigt die Warteliste zu einer Stunde.
 - Bei bestätigten bzw. angenommenen Bewerbungen legt die Freigabe das Abo an.
@@ -86,9 +96,13 @@ Mitglied: Abo in Meine Buchungen
 
 **Neuer Aushang**: Titel, Text, Stil (Hinweis, Warnung …), Zeitraum, **einmal je Benutzer** oder **bei jedem Aufruf von „Platz buchen“**, ob eine Bestätigung nötig ist, und Bilder (**Bild hinzufügen**). **Vorschau** zeigt, wie es der Nutzer sieht; **Gesehen von (n)** listet, wer ihn gesehen bzw. bestätigt hat.
 
+![Reiter Aushang: Hinweise für „Platz buchen“, darunter ein neuer Aushang mit Titel, Darstellung und Text](bilder/platzverwaltung-aushang.png)
+
 ## Serie buchen
 
 Der Dialog öffnet sich über **Serie buchen** im Kopf der App, über **Als Serie buchen…** aus einer freien Zeit der Belegung und im Reiter **Abos** über **Abo anlegen** bzw. **Verlängern**. Vorbelegt sind die **Freiplätze**; aus der Belegung oder einem Abo kommen Platz, Uhrzeit und Buchende mit.
+
+![Dialog „Serie buchen“: für wen, wie viele Plätze und welche Platzart, dann Wiederholung, Termine und Uhrzeit, Verfügbarkeit prüfen](bilder/platzverwaltung-serie.png)
 
 1. **Was wird gebraucht?** Platzart (**Alle**, **Halle**, **Freiplätze**) und Anzahl Plätze.
 2. **Wann?** Datum, Uhrzeit, Dauer, Wiederholung (einmalig, wöchentlich …) und letzter Termin.
@@ -100,6 +114,8 @@ Der Dialog öffnet sich über **Serie buchen** im Kopf der App, über **Als Seri
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte unter **Administration → Rollen**: *Platzverwaltung* (Hallenwart, Sportwart, Kassenwart), *Abo-Termine stornieren*, *Aushang pflegen* und *Serie buchen*.
+
+![Dialog „Termin“: verlegen über Platz, Tag und Uhrzeit, Stornieren, Details und Kopieren (Beispiel mit erfundenen Namen)](bilder/platzverwaltung-termin.png)
 
 ### Platz anlegen, ändern, kopieren, löschen
 

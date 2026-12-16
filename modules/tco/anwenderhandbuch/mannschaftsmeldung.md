@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Mein Bereich → Mannschaftsmeldung**. Die A
 
 Je Abfrage gibt es einen Abschnitt mit Titel und Saison, z. B. „Mannschaftsmeldung · Sommer 2027“. Rechts steht der Status:
 
+![Eine Abfrage „Mannschaftsmeldung · Sommer 2027“ mit Status, Hinweis des Sportwarts und je Person eine Karte (erfundene Namen, Testdaten)](bilder/mannschaftsmeldung-seite.png)
+
 | Status | Bedeutung |
 | --- | --- |
 | **offen bis …** | du kannst bis zu diesem Tag melden und ändern |
@@ -25,6 +27,8 @@ Je Abfrage gibt es einen Abschnitt mit Titel und Saison, z. B. „Mannschaftsmel
 Darunter stehen der Hinweis des Sportwarts und je Person eine Karte: für dich und jede Person deiner Familie.
 
 ## Eine Personenkarte
+
+![Personenkarte mit „1 offen“, je Mannschaft 1 · fest, 2 · Ersatz, 3 · nicht und × sowie der Bemerkung (Testdaten)](bilder/mannschaftsmeldung-karte.png)
 
 | Element | Bedeutung |
 | --- | --- |
@@ -39,6 +43,8 @@ Darunter stehen der Hinweis des Sportwarts und je Person eine Karte: für dich u
 | **Sichern** | speichert die Angaben dieser Person |
 
 ## So meldest du dich
+
+![Nach einer Änderung: die Karte ist „vollständig“, Verwerfen und Sichern sind aktiv (Testdaten)](bilder/mannschaftsmeldung-sichern.png)
 
 1. Öffne **Mannschaftsmeldung** und lies den Hinweis des Sportwarts.
 2. Wähle in jeder Personenkarte je Mannschaft **1**, **2** oder **3**.
@@ -55,6 +61,8 @@ Sportwart: Mannschaften melden
 ## Funktionen im Einzelnen
 
 Die App braucht das Recht **Mannschaftsmeldung** (Administration → Rollen) und einen Zugang, dem ein Mitglied zugeordnet ist. Sie erscheint nur im Meldezeitraum.
+
+![Karten für dich und ein Kind der Familie, jede wird einzeln gesichert (Testdaten)](bilder/mannschaftsmeldung-familie.png)
 
 ### 1 · fest, 2 · Ersatz, 3 · nicht und ×
 - **So geht es:** In der Personenkarte je Mannschaft eine Wahl antippen; **×** entfernt sie wieder.

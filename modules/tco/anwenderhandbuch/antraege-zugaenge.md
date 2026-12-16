@@ -14,6 +14,8 @@ Du findest beide Apps im Menü unter **Mitglieder**.
 
 ## Mitgliedsanträge: die Seite auf einen Blick
 
+![Ein übernommener Antrag: Eingang, Personen mit Beiträgen, SEPA-Mandat, Zustimmungen und das Protokoll der Übernahme (Beispiel mit erfundenen Namen und Daten)](bilder/antraege-antrag.png)
+
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | **Vertragsangebot erstellen**, **Antragsformular öffnen** (das öffentliche Formular unter /beitritt), **Auch erledigte** bzw. **Nur Eingang** |
@@ -52,6 +54,8 @@ Mitglied: Zugang per E-Mail
 
 Mit einem Vertragsangebot bereitest du den Antrag vor. Der Interessent bekommt einen persönlichen Link, sieht die vorbereiteten Daten und schickt den Antrag nur noch ab. Zum Öffnen fragt das Formular das Geburtsdatum ab.
 
+![Vertragsangebote mit Stand, Beiträgen, Gültigkeit und Verknüpfung zum Antrag (Beispiel mit erfundenen Namen)](bilder/antraege-vertragsangebote.png)
+
 1. Klicke **Vertragsangebot erstellen**.
 2. Je Person: aus dem Stamm wählen (Interessent, Schnupperer oder aktives Mitglied) oder **neu erfassen (nicht im Stamm)**. Bei Bestandsmitgliedern schlägt **Aktuelle Verträge vorschlagen** die laufenden Verträge vor. Fehlen Anrede oder Geburtsdatum im Stamm, trägst du sie hier ein.
 3. **Mitgliedschaft** und **Trainingseinheit** wählen. Mit dem Familienbeitrag fügst du **Weitere Person** hinzu (höchstens acht).
@@ -63,6 +67,8 @@ Mit einem Vertragsangebot bereitest du den Antrag vor. Der Interessent bekommt e
 Unter **Vertragsangebote** stehen alle Angebote mit Stand. **Ansehen** zeigt Inhalt, Link und Versandprotokoll; dort **Korrigieren…**. **Neu senden** erzeugt einen neuen Link (der alte wird ungültig, wieder 30 Tage gültig), **Zurückziehen** macht den Link ungültig.
 
 ## Zugänge: die Seite auf einen Blick
+
+![Zugänge, Reiter Registrierungen: beantragte Portalzugänge mit Nachweis und Stand (Beispiel mit erfundenen Namen und Daten)](bilder/zugaenge-registrierungen.png)
 
 | Reiter | Inhalt |
 | --- | --- |
@@ -91,6 +97,8 @@ Je Kunde des Buchungssystems: **EP3-Kunde**, **Status**, **Buchungen 12 Mon.**, 
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der Apps unter **Administration → Rollen** (*Mitgliedsanträge*, *Zugänge* für Registrierungen von Mitgliedern, *Platzverwaltung* für Hallennutzer und EP3).
+
+![Dialog „Vertragsangebot erstellen“: Antragsteller, Mitgliedschaft, Training, Eintritt und Text des persönlichen Links](bilder/antraege-vertragsangebot-erstellen.png)
 
 ### Antrag übernehmen
 

@@ -16,6 +16,8 @@ Du findest die App im Menü unter **Mein Bereich → Schaden melden**. An vielen
 
 Der Abschnitt **Neue Meldung** hat diese Felder:
 
+![Auswahl „Wo?“: Außenanlage, Plätze, Clubhaus und Halle; darunter Fotos und Schaden melden](bilder/schaden-wo.png)
+
 | Feld | Inhalt |
 | --- | --- |
 | **Wo?** | Ort auf der Anlage, z. B. „Außenplätze · Platz 3“; über den QR-Code vorbelegt |
@@ -36,6 +38,8 @@ Nach dem Melden erscheint oben eine grüne Bestätigung mit der Nummer der Meldu
 
 Unter der Eingabe stehen alle deine Meldungen:
 
+![Liste „Meine Meldungen“ unter dem Formular, hier noch leer](bilder/schaden-meine.png)
+
 | Element | Bedeutung |
 | --- | --- |
 | Nummer · Ort · Kategorie | worum es geht |
@@ -45,6 +49,8 @@ Unter der Eingabe stehen alle deine Meldungen:
 | Verlauf | Zeitpunkt, wer, Statuswechsel und Kommentare, die für dich freigegeben sind |
 
 ## Was passiert danach?
+
+![Meine Meldungen mit Nummer, Ort, Art, Auswirkung und Stand „Zugewiesen“ (Testdaten)](bilder/schaden-meine-meldungen.png)
 
 ```ablauf
 Mitglied: Schaden melden
@@ -58,6 +64,8 @@ Die zuständige Person bekommt sofort eine E-Mail, bei einem Sicherheitsrisiko a
 ## Funktionen im Einzelnen
 
 Die App braucht das Recht **Schaden melden** (Administration → Rollen); per QR-Code an der Anlage ist der Ort vorbelegt.
+
+![Ausgefüllte Meldung; der blaue Hinweis zeigt, was an diesem Ort schon gemeldet ist (Testdaten)](bilder/schaden-melden-ausgefuellt.png)
 
 ### Foto aufnehmen / wählen und Foto entfernen
 - **So geht es:** **Foto aufnehmen / wählen** (höchstens 3); das X am Bild nimmt es heraus.

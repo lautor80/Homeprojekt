@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Finanzen → FI-Belege**.
 
 ## Die Seite auf einen Blick
 
+![Kopf der FI-Belege: Knöpfe, Buchungszeitraum, Geldkonto, Anfangsbestand und Saldo (Beträge verfremdet)](bilder/fi-kopf.png)
+
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | die Knöpfe **Importieren**, **Manuelle Buchung**, **Überweisung an Einreicher**, **Geldkonto tauschen**, **Perioden**, **Änderungshistorie** und **Hilfe**, dazu die Auswahl der Ansicht (z. B. **Standardansicht**) mit Speichern |
@@ -25,6 +27,8 @@ Du findest die App im Menü unter **Finanzen → FI-Belege**.
 Welche Knöpfe du siehst, hängt von deinen Rechten ab: Buchen, Stornieren, Geldkonto tauschen und Perioden abschließen sind jeweils eigene Rechte. Bankimport und manuelle Buchung lassen sich außerdem in den Einstellungen abschalten.
 
 ## Buchungen anzeigen
+
+![Anzeige T-Konten: links Soll, rechts Haben, die Nummer öffnet die Belege der Buchung (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/fi-t-konten.png)
 
 1. Wähle unter **Buchungszeitraum** einen festen Zeitraum, z. B. **Aktueller Monat**, **Vorheriges Quartal** oder **Vor 1 Jahr**. Für einen beliebigen Zeitraum wählst du **– Freie Eingabe –** und trägst daneben **Von – Bis** ein.
 2. Wähle das **Konto**. Du kannst nach Nummer oder Namen suchen; mit **Alle Konten** siehst du alle Buchungen des Zeitraums.
@@ -44,6 +48,8 @@ Zeitraum, Konto, Filter und Anzeige bleiben erhalten, wenn du die Seite verläss
 - Über den Spaltenkopf kannst du sortieren und filtern, mit dem Pfeil an der Tageszeile einen Tag zu- und aufklappen.
 
 ## Die Spalten der Tabelle
+
+![Buchungen nach Tag gruppiert mit Beschreibung, Beleg, Betrag, Belegen aus Paperless und den Aktionen je Zeile (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/fi-spalten.png)
 
 | Spalte | Inhalt | Was du anklicken kannst |
 | --- | --- | --- |
@@ -79,6 +85,8 @@ Ist eine Zahlung auf mehrere Rechnungen aufgeteilt und noch Betrag ohne Rechnung
 ## Aktionen einer Buchung
 
 Am Rechner stehen die Aktionen als Symbole am Ende jeder Zeile. Fahre mit der Maus darüber, um die Beschreibung zu sehen. Symbole, die für eine Buchung nicht passen, bleiben frei, damit die übrigen untereinander stehen.
+
+![Beleg einer früheren Zahlung übernehmen: Buchungen desselben Kontos der letzten 12 Monate zur Auswahl (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/fi-fruehere-zahlung.png)
 
 | Aktion | Wozu |
 | --- | --- |
@@ -119,6 +127,8 @@ Das Portal bucht alle Positionen der Buchung mit gleichem Datum und Betrag zurü
 > Eine Buchung, die gerade jemand anders bearbeitet, ist für dich gesperrt. Der Dialog sagt dir, wer sie geöffnet hat.
 
 ## Belege aus Paperless
+
+![Dialog „Belege zu Buchung“: Paperless-Dokumente der Buchung mit Notizen, Beleg zuordnen oder entfernen (Beispiel mit erfundenen Namen, Vorschau ausgeblendet)](bilder/fi-belege-dialog.png)
 
 ### Belege ansehen
 
@@ -225,6 +235,8 @@ Kassenwart: Kontoauszug importieren
 
 Für den seltenen Fall, dass Buchungen auf dem falschen Geldkonto gelandet sind (z. B. Konto 1210 statt 1200). Nur mit eigenem Recht.
 
+![Dialog „Geldkonto gebuchter Belege austauschen“ mit Warnhinweis, Suchfeldern, Belegliste und Bestätigung (Testdaten)](bilder/fi-geldkonto-tauschen.png)
+
 1. Klicke auf **Geldkonto tauschen**.
 2. Gib das **Bisherige Konto** ein, optional ein **Gegenkonto** und den Zeitraum **Datum von … bis**, und klicke **Belege suchen**.
 3. Markiere die Belege (oder **alle markieren**) und gib das **Neue Geldkonto** ein.
@@ -249,9 +261,13 @@ In abgeschlossenen Monaten sind keine Buchungen, Stornos und Änderungen mehr m�
 
 **Änderungshistorie** zeigt die Änderungsbelege der Buchung, deren Belegdialog oder Storno gerade geöffnet ist: wer wann einen Beleg zugeordnet oder entfernt, storniert oder eine Periode geöffnet hat.
 
+![Änderungshistorie der FI-Belege: je Tag und Benutzer jede geänderte Angabe mit altem und neuem Wert](bilder/fi-aenderungshistorie.png)
+
 ## Funktionen im Einzelnen
 
 Die Schritte stehen ausführlich in den Abschnitten oben. Hier je Funktion, **wer** sie darf und **was danach** passiert. Maßgeblich sind die Rechte der App *FI-Belege* unter **Administration → Rollen**; einzelne Funktionen (Bankimport, manuelle Buchung) lassen sich zusätzlich unter **Administration → Funktionen** abschalten. Eine Buchung, die jemand anders gerade bearbeitet, ist für dich gesperrt.
+
+![Auswahl des Geldkontos über dem Buchungszeitraum: Bank-, Kassen- und Kreditkonten oben, darunter die übrigen Konten (Beträge verfremdet)](bilder/fi-geldkonto.png)
 
 ### Buchungen anzeigen, T-Konten, Teilzahlungen
 - **So geht es:** Zeitraum, Konto, **Go**; **Liste**/**T-Konten**; **T-Konten der Buchung**; Teilzahlungen in der Spalte **Rechnung** (Klick auf die Rechnungsnummer).

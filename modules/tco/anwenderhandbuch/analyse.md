@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Mitglieder → Mitglieder-Analyse**.
 
 ## Die Seite auf einen Blick
 
+![Dialog „Spalten auswählen“ mit Alle, Keine und Übernehmen](bilder/analyse-spalten.png)
+
 | Element | Wirkung |
 | --- | --- |
 | Varianten (im Titel) | gespeicherte Sichten samt Suche, Filter, Gruppierung und Spalten |
@@ -31,9 +33,13 @@ Darunter stehen die Kennzahlen der Auswahl: **Mitglieder**, **davon aktiv**, **D
 
 Der Reiter **Trefferliste** zeigt **Mitglieder und Verträge**: eine Zeile je Mitglied und sichtbarem Vertrag; Folgeverträge desselben Mitglieds stehen ohne Stammdaten darunter. Gruppenköpfe und die Gesamtsumme zählen jedes Mitglied nur einmal. Orange markiert sind ausgetretene Mitglieder. Ein Klick auf einen Spaltenkopf sortiert (▲ aufsteigend), ein zweiter dreht die Richtung (▼ absteigend); auf dem Handy sortierst du über **Filter**.
 
+![Trefferliste gruppiert nach Vertragsart: Gruppenköpfe mit Anzahl und Durchschnittswerten](bilder/analyse-trefferliste.png)
+
 ## Diagramme
 
 Der Reiter **Diagramme** zeigt für die Auswahl: **Altersstruktur**, **Geschlecht**, **Beitragsarten (sichtbare Verträge)**, **Orte** und **Eintritte und Austritte je Jahr**.
+
+![Reiter Diagramme: Altersstruktur und Geschlecht der Auswahl, oben rechts das Symbol „Zur Folie“](bilder/analyse-diagramme.png)
 
 ## Der Filter-Dialog
 
@@ -41,9 +47,13 @@ Bereich **Mitglied**: **Status**, **Altersgruppe**, **Alter von**/**Alter bis**,
 Bereich **Verträge**: **Vertragsart**, **Vertragsstatus**, **Vertragsbestand**, **Zahlungsart**, **Zahlungsweise**.
 Bereich **Sortierung**: **Sortieren nach** und **Richtung** (angehakt = absteigend).
 
+![Dialog „Filter und Sortierung“ mit den Bereichen Mitglied, Verträge und Sortierung](bilder/analyse-filter.png)
+
 Alle Kriterien wirken UND-verknüpft. **Übernehmen** wendet sie an, **Alle Filter löschen** setzt sie zurück.
 
 ## So nutzt du die Analyse
+
+![Gruppiert nach Altersgruppe, Details ausgeschaltet: nur Zwischensummen und Gesamt](bilder/analyse-gruppiert.png)
 
 1. Wähle unter **Filter** zum Beispiel Altersgruppe, Geschlecht oder Vertragsart.
 2. Wähle die **Gruppierung**, etwa nach Beitragsart.
@@ -54,6 +64,8 @@ Alle Kriterien wirken UND-verknüpft. **Übernehmen** wendet sie an, **Alle Filt
 ## Funktionen im Einzelnen
 
 Die Analyse liest nur. **Wer darf** nennt die übliche Rolle; maßgeblich ist das Recht der App *Mitglieder-Analyse* unter **Administration → Rollen**.
+
+![Dialog „Zur Folie“: Sitzung, Tagesordnungspunkt, Titel und Layout der Folie wählen](bilder/zur-folie.png)
 
 ### Filtern, gruppieren, Spalten wählen
 - **So geht es:** **Filter** → Kriterien → **Übernehmen** (**Alle Filter löschen** setzt zurück); **Gruppierung**, **Details**; **Spalten** → **Alle**/**Keine** → **Übernehmen**; **Zurücksetzen** für die Standardsicht.

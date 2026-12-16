@@ -58,6 +58,8 @@ Zeigt alle Angaben und das Protokoll. Knöpfe: **Beleg** (PDF), **Quittungslink 
 
 Oben: **Gutschein**, **Zehnerkarte**, Einstellung **Erlöskonto** der Wertgutscheine; Suche nach Nummer, Inhaber, für, von. Kennzahlen zeigen das offene Guthaben und die offenen Stunden – das, was der Verein noch einlösen muss.
 
+![Dialog „Gutschein ausstellen“: Wert, Verkaufspreis, für und von, Widmung, Gültigkeit, Erlöskonto, Zahlung und Person](bilder/gutschein-ausstellen.png)
+
 | Spalte | Inhalt |
 | --- | --- |
 | **Nummer** | – |
@@ -86,6 +88,8 @@ Portal: Auf Hallenrechnung verrechnen
 ## Funktionen im Einzelnen: Hallenschlüssel
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Ansehen braucht *Hallenschlüssel: … ansehen*, Ausgeben und Zurücknehmen *Hallenschlüssel ausgeben und zurücknehmen …*, die Verwaltungsknöpfe *Hallenschlüssel verwalten …*. Jeder Schritt steht im Protokoll des Vorgangs.
+
+![Dialog „Abgleich mit Kontobewegungen“: FI-Buchungen der Konten den Schlüsselvorgängen gegenübergestellt (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/schluessel-fi-abgleich.png)
 
 ### Schlüssel ausgeben
 - **So geht es:** **Schlüssel ausgeben** → Person (**Andere Person** wechselt), Schlüsselnummer, Bemerkung → **Ausgabe erfassen**.
@@ -140,6 +144,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ## Funktionen im Einzelnen: Gutscheine und Zehnerkarten
 
 Ansehen braucht *Gutscheine und Zehnerkarten ansehen*, alles andere *Gutscheine und Zehnerkarten ausstellen …*.
+
+![Dialog „Erlöskonto für Gutscheine“: Konto aus dem Kontenstamm für Verkauf und Einlösung](bilder/gutschein-erloeskonto.png)
 
 ### Gutschein / Zehnerkarte ausstellen
 - **So geht es:** **Gutschein** oder **Zehnerkarte** → Angaben → **Ausstellen**.

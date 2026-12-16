@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Mitglieder → Arbeitsstunden**.
 
 ## Die Seite auf einen Blick
 
+![Arbeitsstunden: Kennzahlen oben, Meldungen zum Bestätigen und die Jahresübersicht mit Soll, Ist, Fehlstunden und Betrag (erfundene Namen, Testdaten)](bilder/arbeitsstunden-ueberblick.png)
+
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | **Stunden erfassen**, **Einstellungen …** (Jahr), **Fehlbeträge einziehen**, **CSV** (Jahresübersicht für Excel, nur Auswertung) |
@@ -39,6 +41,8 @@ Ein Klick auf eine Zeile öffnet das Mitglied mit allen Stunden und der Befreiun
 
 Über **Einstellungen …** legst du je Jahr fest:
 
+![Dialog „Einstellungen Arbeitsstunden 2026“ mit Soll, Betrag, Altersgrenzen, Erlöskonto und Projektstunden (Testdaten)](bilder/arbeitsstunden-einstellungen.png)
+
 | Einstellung | Bedeutung |
 | --- | --- |
 | **Soll-Stunden je Mitglied und Jahr** | 0 heißt: keine Pflicht |
@@ -51,12 +55,16 @@ Ist für ein Jahr noch nichts gesichert, sind die Werte des Vorjahres vorbelegt.
 
 ## Meldungen bestätigen
 
+![Meldungen der Mitglieder mit Bestätigen und Ablehnen je Zeile (Testdaten)](bilder/arbeitsstunden-meldungen.png)
+
 1. Neue Meldungen erscheinen oben und im Arbeitsvorrat.
 2. Prüfe Datum, Stunden und Tätigkeit und wähle **Bestätigen** oder **Ablehnen** (mit Begründung).
 
 ## Stunden erfassen
 
 Für Stunden, die auf Papier gemeldet wurden:
+
+![Dialog „Stunden für ein Mitglied erfassen“ mit Sichern und Sichern und weiter (Testdaten)](bilder/arbeitsstunden-erfassen.png)
 
 1. Klicke **Stunden erfassen** und wähle das **Mitglied**.
 2. Gib Datum und Stunden ein, optional den **Arbeitseinsatz (Vereinskalender)** und die **Tätigkeit**.
@@ -66,11 +74,15 @@ Von der Verwaltung erfasste Stunden sind gleich bestätigt und zählen im Jahr i
 
 ## Ein Mitglied im Detail
 
+![Ein Mitglied im Detail: Status, Soll, Ist, Fehlstunden, Befreiung und die einzelnen Stunden (Testdaten)](bilder/arbeitsstunden-mitglied.png)
+
 - **Befreiung**: Grund eintragen (kurz, z. B. Vorstand, Ehrenmitglied – keine Einzelheiten zur Gesundheit) und sichern; aufheben mit dem zweiten Knopf.
 - **Stunden**: alle Einträge mit Status; **Bestätigen**, **Ablehnen** oder **Eintrag löschen**. **Stunden erfassen** für genau dieses Mitglied.
 - **Angerechnete Projektstunden**: bestätigte Stunden aus Projekten.
 
 ## Fehlbeträge einziehen
+
+![Dialog „Fehlbeträge 2026 einziehen“: Hinweise zu Erlöskonto und laufendem Jahr, je Mitglied Fehlstunden, Betrag und Stand (Testdaten)](bilder/arbeitsstunden-einzug.png)
 
 1. Klicke **Fehlbeträge einziehen**. Ohne Erlöskonto weist ein Hinweis auf die Einstellungen.
 2. Läuft das Jahr noch, musst du **Trotzdem jetzt stellen** anhaken.
@@ -90,6 +102,8 @@ Kassenwart: Einzug mit der Sollstellung
 ## Funktionen im Einzelnen
 
 Drei Rechte steuern die App (Administration → Rollen): **Pflicht-Arbeitsstunden ansehen** (Jahresübersicht, Befreiungen, CSV), **Pflicht-Arbeitsstunden pflegen** (Einstellungen, Befreiungen, Stunden erfassen, Meldungen bestätigen oder ablehnen) und **Fehlbeträge einziehen** (Forderungen stellen, zurücknehmen, als bezahlt vermerken). Üblich: Vorstand pflegt, der Kassenwart zieht ein.
+
+![Knöpfe oben: Stunden erfassen, Einstellungen, Fehlbeträge einziehen und CSV, darunter Jahr, Suche und Anzeige (Testdaten)](bilder/arbeitsstunden-kopf.png)
 
 ### Einstellungen
 - **So geht es:** **Einstellungen …** im Kopf, Werte des Jahres eintragen, **Sichern**.

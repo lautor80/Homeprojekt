@@ -16,6 +16,8 @@ Du findest sie im Menü unter **Jugend**.
 
 Oben wählst du die Saison (Sommer oder Winter), filterst **Alle**, **Mitglieder** oder **Nichtmitglieder** und suchst nach Name oder E-Mail.
 
+![Ein Kind im Detail: Stammdaten, Zahler, Trainingszeiten der Saison und Verträge (Beispiel mit erfundenen Namen und Daten)](bilder/jugend-kind.png)
+
 Kopf rechts: **Aus Sommer/Winter Vorjahr übernehmen** (Trainingszeiten der letzten gleichen Saison für alle, die noch keine haben), **PDF** (Teilnehmerliste im Vereinslayout, Auswahl oder markierte), **E-Mail an Auswahl** (öffnet dein Mailprogramm mit allen Adressen), **Neu laden**.
 
 ### Trefferliste
@@ -65,6 +67,8 @@ Zwei Einheiten sind kostenlos. Bei der Übernahme des Antrags wird derselbe Stam
 
 ## Altersklassen Folgejahr
 
+![Auswahl der Altersklassen Folgejahr: Jahr, für das das Alter gerechnet wird, und Umgang mit ausgenommenen Mitgliedern](bilder/altersklassen-auswahl.png)
+
 1. Klicke **Auswahl ändern**: Jahr wählen und ob ausgenommene Mitglieder angezeigt werden; **Starten**.
 2. Der Baum zeigt je **Gruppe / Mitglied** mit Regel (blau), **Geburtsjahr** und Alter, und die Zahl der **Mitglieder**.
 3. **Personen unter den Gruppen auflisten** schaltet zwischen Personen und reinen Anzahlen; Suche nach Gruppe, Mitglied oder Geburtsjahr; **Alles aufklappen** / **Alles zuklappen**.
@@ -75,6 +79,8 @@ Grundlage ist das Regelwerk der [Mitgliedergruppen](kapitel:tco-mitglieder). Ges
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte der Apps unter **Administration → Rollen** (*Teilnehmer Jugendtraining*, *Schnuppertraining* ansehen/bearbeiten, *Altersklassen Folgejahr*).
+
+![Teilnehmerliste als PDF im PDF-Dialog des Portals: Drucken, Teilen, Herunterladen](bilder/jugend-pdf.png)
 
 ### Trainingszeiten aus dem Vorjahr übernehmen
 

@@ -16,6 +16,8 @@ Du findest sie im Menü unter **Sport**.
 
 Oben wählst du die Sicht: **ID-Nr. und LK** oder **Austritte (Januar)**.
 
+![Dialog „Importieren“: Mitgliederdaten aus nuLiga als CSV ablegen oder direkt per Browser-Skript holen](bilder/spielerdaten-import.png)
+
 ### ID-Nr. und LK
 
 Die Mitglieder stehen in den Reitern **Alle**, **Mit ID-Nr.**, **Ohne ID-Nr.** und **Für Meldung irrelevant** (z. B. Passive). Suche nach Name, Vorname oder ID-Nr.; **Aktualisieren** lädt neu. Markierte Mitglieder kennzeichnest du mit **Für Meldung irrelevant** bzw. **Kennzeichen entfernen**.
@@ -39,6 +41,8 @@ Einmal im Jahr (1.12. bis 15.3.) entfernst du die ausgetretenen Mitglieder aus n
 **So geht's** erklärt den Ablauf Schritt für Schritt.
 
 ## LSVS-Bestandsmeldung
+
+![LSVS-Bestandsmeldung: Stichtag, Summen und Übersicht je Jahrgang und Geschlecht vor dem Erzeugen der Datei](bilder/lsvs.png)
 
 1. Wähle den **Stichtag**, meist der 1. Januar.
 2. **1. Übersicht prüfen**: Mitglieder je **Jahrgang** mit **männlich**, **weiblich**, **divers** und **gesamt**. Mitglieder ohne Geburtsdatum oder Geschlecht stehen gesondert, mit Absprung zum Mitglied. **Voransicht** zeigt den Ausdruck.
@@ -68,6 +72,8 @@ Sportwart: In nuLiga melden
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt.
+
+![Sicht „Austritte (Januar)“: Kandidaten für das Entfernen in nuLiga, Meldelisten prüfen, Freigegebene kopieren, Als erledigt markieren (Beispiel mit erfundenen Namen und Daten)](bilder/spielerdaten-austritte.png)
 
 ### nuLiga-Abgleich (Importieren)
 - **So geht es:** Spielerdaten → **Importieren** → Datei ablegen oder **Aus nuLiga holen** (Browser-Skript; **Nicht mehr warten** bricht ab) → Vorschau, Prüffälle anhaken → **n übernehmen** bzw. **Nur Liste speichern**.

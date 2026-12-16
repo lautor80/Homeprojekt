@@ -14,6 +14,8 @@ Du findest beide im Menü unter **Mitglieder**.
 
 ## Geburtstage und Jubiläen: die Seite auf einen Blick
 
+![Reiter Alle Geburtstage: Anlass, Glückwunsch erwünscht und schon gratuliert, rechts der Knopf für die E-Mail (Beispiel mit erfundenen Namen und Daten)](bilder/jubilaeen-liste.png)
+
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | **Sonstige Ehrung** (z. B. Ehrenmitgliedschaft), **CSV**, **Druckliste** (PDF im Vereinslayout), Einstellungen |
@@ -56,6 +58,8 @@ Die Vorlagen je Anlass stehen unter **Administration → Einstellungen → TC Ob
 
 Die App hat drei Reiter:
 
+![Datenauskunft: Mitglied wählen, Auskunft anzeigen oder als PDF bzw. JSON abrufen; daneben Löschfristen und Protokoll](bilder/datenauskunft.png)
+
 | Reiter | Inhalt |
 | --- | --- |
 | **Auskunft** | Daten einer Person sammeln und ausgeben |
@@ -77,6 +81,8 @@ Je ausgetretenem Mitglied: **Austritt**, **Aufbewahren bis**, **Abgelaufen ab**,
 ## Funktionen im Einzelnen: Geburtstage und Jubiläen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Geburtstage und Jubiläen ansehen …*, *Ehrungen festhalten …* und *Mitgliedern per E-Mail gratulieren …* unter **Administration → Rollen**.
+
+![Dialog „Sonstige Ehrung festhalten“: Mitglied, Anlass, Datum, geehrt durch und Notiz](bilder/jubilaeen-ehrung.png)
 
 ### Glückwunsch per E-Mail
 - **So geht es:** Briefumschlag beim Mitglied → An, Bild, Betreff, Text → ggf. Testmail (Knopf links) → **Glückwunsch senden**.
@@ -109,6 +115,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Welche Anlässe in den Reitern erscheinen, ändert sich sofort.
 
 ## Funktionen im Einzelnen: Datenauskunft
+
+![Reiter Löschfristen: ausgetretene Mitglieder mit Aufbewahrungsfrist und Status, CSV-Export (Beispiel mit erfundenen Namen und Nummern)](bilder/datenauskunft-loeschfristen.png)
 
 ### Auskunft anzeigen / PDF / JSON
 - **So geht es:** Reiter **Auskunft** → **Mitglied** → **Auskunft anzeigen**, **PDF** oder **JSON**.

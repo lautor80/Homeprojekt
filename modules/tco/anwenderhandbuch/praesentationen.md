@@ -39,6 +39,8 @@ Eine Vorlage auswählen öffnet **Präsentation aus Vorlage**: Die App zeigt die
 
 ## So erstellst du eine Präsentation
 
+![Links die Bausteine mit „+“ für den Sammelkorb, rechts die gesammelten Folien mit Titel, Kommentar und Reihenfolge](bilder/praesentation-sammelkorb.png)
+
 1. Sammle Inhalte: In der Vereinsübersicht, in Cockpits oder in Auswertungen legt **Zur Präsentation** Kennzahlen, Diagramme und Tabellen in den Sammelkorb; oder du wählst sie links unter **Inhalte**.
 2. Öffne **Präsentationen**, setze Geschäftsjahr, Titel und Untertitel.
 3. Ergänze Text- und Kapitelfolien und bringe alles mit den Pfeilen in die Reihenfolge.
@@ -55,6 +57,8 @@ Vorstand: In der Sitzung zeigen
 ## Funktionen im Einzelnen
 
 Zwei Rechte steuern die App (Administration → Rollen): **Präsentationen erstellen** (Sammelkorb und PowerPoint aus Vorlagen; setzt *Vereinsübersicht ansehen* voraus) und **PowerPoint-Vorlagen hochladen und löschen**. Üblich: der Vorstand.
+
+![Ende des Sammelkorbs: eigene Folien wie Textfolie und Kapiteltrenner, Reihenfolge ändern, PowerPoint erstellen](bilder/praesentation-erstellen.png)
 
 ### In den Sammelkorb (+) und Zur Präsentation
 - **So geht es:** Links unter **Inhalte** auf **+** bei einer Kennzahl, einem Diagramm oder einer Tabelle; oder in Vereinsübersicht, Cockpits und Auswertungen **Zur Präsentation**.

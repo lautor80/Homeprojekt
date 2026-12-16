@@ -67,6 +67,8 @@ Je Absender Name, Kurzname und E-Mail-Adressen; **Korrespondent anlegen** bzw. �
 
 ## Dokumenten-Upload
 
+![Dokumenten-Upload: Metadaten für alle Dateien, Ablagefeld und Liste der Dateien](bilder/upload.png)
+
 1. Fülle **Metadaten für alle Dateien** aus: Dokumenttyp, Korrespondent, Speicherpfad, Tags und **Dokumentdatum (Vorschlag je Datei)**. Mit den Symbolen übernimmst du die **Voreinstellung** bzw. speicherst die Angaben **Als Voreinstellung** für das Ablagefeld.
 2. Zieh eine oder mehrere Dateien in das Feld **Dateien hier ablegen**, klicke zum Auswählen oder füge einen Screenshot mit Strg+V ein.
 3. Prüfe die Liste: **Dateiname**, **Titel in Paperless** und **Dokumentdatum** sind je Datei änderbar; **Größe** und **Status**. Das X entfernt eine Datei.
@@ -75,6 +77,8 @@ Je Absender Name, Kurzname und E-Mail-Adressen; **Korrespondent anlegen** bzw. �
 ## Funktionen im Einzelnen: Dokumenteneingang
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Ansehen (ohne Inhalte) braucht *Dokumenteneingang anzeigen*; alles andere *Regelwerk und Korrespondenten … pflegen, Prüfliste bearbeiten*.
+
+![Dialog „Ablegen“ für einen Anhang: Ablage von Hand mit Titel, Korrespondent, Dokumenttyp, Speicherpfad, Tags und Datum](bilder/dokumenteneingang-ablegen.png)
 
 ### Mailtext ansehen und als PDF ablegen
 - **So geht es:** Vorgang → Symbol **Mailtext** → **PDF-Vorschau** → **Als PDF in Paperless ablegen**.
@@ -137,6 +141,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Danach:** Das Regelwerk erkennt Absender über die E-Mail-Adressen. Nach dem Löschen treffen Regeln, die auf diesen Korrespondenten prüfen, nicht mehr zu.
 
 ## Funktionen im Einzelnen: Dokumenten-Upload
+
+![Metadaten mit „Voreinstellung laden“ und „Als Voreinstellung speichern“](bilder/upload-metadaten.png)
 
 ### Dateien übertragen
 - **So geht es:** Metadaten → Dateien hinzufügen → je Datei Titel und Datum prüfen → **n Datei(en) übertragen**.

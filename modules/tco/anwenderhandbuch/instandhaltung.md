@@ -16,6 +16,8 @@ Du findest beide Apps im Menü unter **Instandhaltung**.
 
 Zwei Reiter: **Meldungen** und **Stammdaten**.
 
+![Reiter Stammdaten: Orte und Anlagen mit QR-Codes drucken und Ort anlegen, darunter die Kategorien (Testdaten)](bilder/instandhaltung-stammdaten.png)
+
 ### Meldungen
 
 Oben: **Offene** oder **Alle**, Suche und **Zurücksetzen** (Filter und Sortierung). Spalten mit Auswahlfeld im Kopf lassen sich filtern, ein Klick auf den Kopf sortiert.
@@ -90,6 +92,8 @@ Ein Klick öffnet den Gegenstand:
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte, die der Vorstand unter **Administration → Rollen** vergibt. Ansehen braucht *Alle Schadensmeldungen ansehen*, Bearbeiten *Schadensmeldungen bearbeiten …* (nur wer es hat, kann zuständig sein), die Stammdaten *Stammdaten der Instandhaltung pflegen …*. Jeder Schritt steht im Protokoll der Meldung.
 
+![Eine Meldung bearbeiten: An den Vorstand geben, Paperless-Dokumente, Status, Priorität, Zuständig, Termine, Kosten, Kommentar und Foto (erfundene Namen, Testdaten)](bilder/instandhaltung-meldung.png)
+
 ### Meldung bearbeiten und sichern
 - **So geht es:** Meldung öffnen → Status, Priorität, Zuständig, Geplantes Enddatum, Kommentar (wahlweise für den Melder sichtbar) → **Sichern**.
 - **Wer darf:** Platzwart oder Zuständige mit dem Bearbeitungsrecht.
@@ -148,6 +152,8 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ## Funktionen im Einzelnen: Inventar
 
 Ansehen und Export braucht *Inventar ansehen …*, alles andere *Inventar pflegen …*.
+
+![Ein Gegenstand im Inventar mit offener Ausleihe, Rückgabe sowie Ausgeben, Ändern und Aussondern (erfundene Namen, Testdaten)](bilder/inventar-gegenstand.png)
 
 ### Gegenstand anlegen / ändern
 - **So geht es:** **Gegenstand anlegen** bzw. Gegenstand öffnen → **Ändern** → Angaben → sichern.

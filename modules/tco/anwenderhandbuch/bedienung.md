@@ -36,11 +36,15 @@ Gespeicherte Ansichten gelten nur für dich. Wer die Einstellungen des Portals p
 
 Zum Anlegen und Bearbeiten öffnet sich meist ein Dialog. Unten rechts stehen **Sichern** oder **Speichern** und **Abbrechen**. Auf dem Handy füllt der Dialog den ganzen Bildschirm.
 
+![Ein Dialog am Beispiel „Neuer Beitrag“: Pflichtfelder mit Stern, unten Sichern und Abbrechen](bilder/beitraege-neu.png)
+
 Bearbeitet gerade jemand anderes denselben Datensatz, zeigt das Portal ein **Schloss** und den Namen. Du kannst dann nur lesen, bis der andere fertig ist.
 
 ## PDFs ansehen, drucken und teilen
 
 Rechnungen, Listen, Protokolle und dieses Handbuch öffnen sich im **PDF-Dialog** des Portals. Darin findest du:
+
+![Der PDF-Dialog des Portals mit Drucken, Teilen, Herunterladen und Schließen](bilder/trainingsplan-pdf.png)
 
 - **Drucken**
 - **Teilen** (auf dem Handy, zum Beispiel per WhatsApp oder E-Mail)
@@ -51,9 +55,13 @@ Rechnungen, Listen, Protokolle und dieses Handbuch öffnen sich im **PDF-Dialog*
 
 Wo das Portal Dateien annimmt, kannst du sie anklicken und auswählen oder einfach mit der Maus auf das Feld ziehen. Auf dem Handy kannst du meist direkt ein Foto aufnehmen.
 
+![Ablagefeld für Dateien: hineinziehen, klicken oder Bildschirmfoto mit Strg+V einfügen](bilder/aufgabe-dateien.png)
+
 ## Push-Nachrichten aufs Handy
 
 Das Portal kann dir wichtige Dinge als Nachricht aufs Handy schicken, zum Beispiel eine Einladung zu einer Veranstaltung oder, für den Vorstand, einen neuen Mitgliedsantrag.
+
+![Dialog „Benachrichtigungen“ aus dem Benutzermenü: Push für dieses Gerät, Testnachricht und welche Nachrichten du aufs Handy bekommst](bilder/benachrichtigungen.png)
 
 1. Öffne im Benutzermenü **Benachrichtigungen**.
 2. Schalte Push für dieses Gerät ein und erlaube Benachrichtigungen, wenn der Browser fragt.

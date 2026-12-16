@@ -14,6 +14,8 @@ Du findest die App im Menü unter **Mitglieder → Veröffentlichen**.
 
 ## Die Seite auf einen Blick
 
+![Veröffentlichen: Kennzahlen je Status, links die Beiträge, rechts der gewählte Beitrag mit Inhalt und Vorschau (Testdaten)](bilder/veroeffentlichen-ueberblick.png)
+
 | Bereich | Was du dort findest |
 | --- | --- |
 | Kopf rechts | **Einstellungen**, **Homepage-Bausteine** (Weltkugel), **Aus Termin / Spielbericht**, **Neuer Beitrag** |
@@ -26,6 +28,8 @@ Ist die Homepage noch nicht angebunden, steht oben ein Hinweis mit Link zu **Adm
 ## Einen Beitrag schreiben
 
 Kopf des Beitrags: Titel, Herkunft (aus Termin, aus Spielbericht), Verfasser; Knöpfe **Sichern**, **Überarbeiten** (bei veröffentlichten Beiträgen), **Löschen** (solange nicht auf der Homepage).
+
+![Neuer Beitrag als Entwurf: Titel, Text mit Formatierleiste, Link und Bilder, rechts die Vorschau (Testdaten)](bilder/veroeffentlichen-neu.png)
 
 ### 1. Inhalt
 
@@ -62,6 +66,8 @@ Portal: Auf Homepage übertragen
 
 ## Status
 
+![Kennzahlen je Status: Alle, warten auf Freigabe, Entwürfe, geplant, veröffentlicht, Fehler bei der Übertragung – ein Klick filtert die Liste](bilder/veroeffentlichen-status.png)
+
 | Status | Bedeutung |
 | --- | --- |
 | Entwurf | wird geschrieben oder wurde zurückgegeben |
@@ -70,6 +76,8 @@ Portal: Auf Homepage übertragen
 | veröffentlicht | übertragen; je Kanal stehen Link und mögliche Fehler |
 
 ## Einstellungen und Homepage-Bausteine
+
+![Dialog „Homepage-Bausteine“: Termine, Mitmachen, Mannschaftsergebnisse und Sponsoren mit ihren Kurzbefehlen, dazu das WordPress-Plugin](bilder/veroeffentlichen-bausteine.png)
 
 - **Einstellungen**: wie neue Beiträge auf der Homepage erscheinen (z. B. sofort veröffentlicht oder als Entwurf in WordPress) und die Kategorie, wenn am Beitrag keine gewählt ist.
 - **Homepage-Bausteine**: was die Homepage zusätzlich aus dem Portal holt – Termine, Mitmachen, Ergebnisse, Sponsoren (Haken je Baustein). Dazu das WordPress-Plugin „TCO Portal“ mit **Plugin herunterladen**.

@@ -14,6 +14,8 @@ Du findest beide Apps im Menü unter **Finanzen**.
 
 ## Haushaltsplan: die Seite auf einen Blick
 
+![Kopf des Haushaltsplans mit Fassung, Kennzahlen und Reitern, darunter die Planwerte je Konto mit Methode und Vorschlag (Beträge verfremdet)](bilder/haushalt-kopf.png)
+
 | Bereich | Was du dort findest |
 | --- | --- |
 | Filter | **Geschäftsjahr**, bei mehreren Fassungen die **Fassung** (Fassung 1, 1. Nachtrag …) |
@@ -24,6 +26,8 @@ Du findest beide Apps im Menü unter **Finanzen**.
 Der Untertitel zeigt Fassung und Status: Entwurf, beschlossen (vom Vorstand) oder genehmigt (von der Mitgliederversammlung).
 
 ## Einen Haushaltsplan anlegen
+
+![Reiter Liquidität: Geldbestand je Monatsende laut Plan, mit Anfangsbestand, Tilgung und Mindestreserve (Beträge verfremdet, Achse ausgeblendet)](bilder/haushalt-liquiditaet.png)
 
 1. Wähle das **Geschäftsjahr**. Gibt es noch keinen Plan, klicke **Haushaltsplan … anlegen**.
 2. Das Portal füllt jedes bebuchte Einnahme- und Ausgabekonto mit einem Vorschlag aus den Vorjahren.
@@ -77,6 +81,8 @@ Wähle **Ausgaben** oder **Einnahmen**. Ein Diagramm zeigt Plan und Ist aufgelau
 ## Projekte: die Übersicht
 
 Die Startseite der App **Projekte** zeigt alle Projekte mit **Projekt**, **Status**, **Zeitraum**, **Termine**, **Kosten**, **Finanzierung**, **Eigenleistung** und **Material**. **Neues Projekt** legt eines an. Ein Klick öffnet es.
+
+![Projekte: Status, Zeitraum, Termine, Kosten, Finanzierung mit Lücke, Eigenleistung und Material (Beispiel mit erfundenen Namen, Beträge verfremdet)](bilder/projekte-liste.png)
 
 ## Ein Projekt im Detail
 
@@ -138,6 +144,8 @@ Projektleiter: Abschließen
 ## Funktionen im Einzelnen
 
 Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte unter **Administration → Rollen**: Haushaltsplan *ansehen*, *planen*, *beschließen und genehmigen*, *Projekte genehmigen*; Projekte *ansehen* und *planen*.
+
+![Dialog „Neues Vorhaben“: einmaliger Posten mit Art, Monat, Betrag, Konto und Projekt](bilder/haushalt-vorhaben.png)
 
 ### Haushaltsplan anlegen und Vorschlag neu berechnen
 

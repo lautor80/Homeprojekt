@@ -58,6 +58,8 @@ Gibt es noch gar keine Beiträge, erscheint **Beitragsstamm aufbauen**: **Testla
 
 Die Startseite zeigt alle **Lastschriftläufe**:
 
+![Sollstellungen: alle Lastschriftläufe mit Sollmonat, Fälligkeit, Summe und Status (Beträge verfremdet)](bilder/sollstellung-liste.png)
+
 | Spalte | Inhalt |
 | --- | --- |
 | **Lauf** | laufende Nummer |
@@ -112,6 +114,8 @@ Nach der Gutschrift liest du den Kontoauszug im Bankimport der [FI-Belege](kapit
 
 Zwei Rechte steuern die App (Administration → Rollen): **Mitgliedsbeiträge anzeigen** und **Mitgliedsbeiträge pflegen** (Beitragsarten, Beträge je Zeitraum, aktiv/inaktiv, Erstbefüllung). Üblich hat der Kassenwart das Pflegerecht.
 
+![Dialog „Neuer Beitrag“: Art, Bezeichnung, Turnus, Erlöskonto und Beträge je Zeitraum](bilder/beitraege-neu.png)
+
 ### Neuer Beitrag
 - **So geht es:** **Neuer Beitrag**, Art (Nummer), Bezeichnung, Turnus und Erlöskonto eintragen, **Sichern**.
 - **Wer darf:** Recht *Mitgliedsbeiträge pflegen*.
@@ -145,6 +149,8 @@ Zwei Rechte steuern die App (Administration → Rollen): **Mitgliedsbeiträge an
 ## Funktionen im Einzelnen: Sollstellungen
 
 Drei Rechte (Administration → Rollen): **Sollstellungen anzeigen**, **Lastschriftlauf erzeugen, herunterladen, stornieren** und **Gläubigerdaten pflegen**. Die SEPA-Datei herunterladen darf nur, wer zusätzlich das Recht auf Bankdaten hat. Üblich: der Kassenwart.
+
+![Neue Sollstellung: Sollmonat, Fälligkeit und Beitragsarten wählen, dann Vorschlag ermitteln](bilder/sollstellung-neu.png)
 
 ### Vorschlag ermitteln
 - **So geht es:** **Neue Sollstellung**, Sollmonat, Fälligkeit und Beitragsarten wählen, **Vorschlag ermitteln**; in den Reitern Haken bei **Einzug** setzen oder entfernen.
