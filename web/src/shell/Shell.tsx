@@ -11,7 +11,7 @@ import { VersionenDialog } from './VersionenDialog';
 import { SeitenRahmen } from './SeitenRahmen';
 import { coreRoutes } from './core';
 import { useNavHinweise } from '../navhinweis';
-import { abgeschaltetePfade, navAufbauen, pfadAbgeschaltet, pfadAusserhalbZeitraum } from './nav';
+import { abgeschaltetePfade, behaelterEintraege, navAnordnen, navAufbauen, pfadAbgeschaltet, pfadAusserhalbZeitraum } from './nav';
 import { tagAnzeige } from '../datum';
 import { ArbeitsvorratWaechter } from '../arbeitsvorrat';
 import { enabledModules } from '../modules';
@@ -145,6 +145,11 @@ export function Shell() {
   const nav = useMemo(() => navAufbauen(modules, can, an), [me]); // eslint-disable-line react-hooks/exhaustive-deps
   // Favoriten (angepinnt und häufig genutzt) als eigene Gruppe direkt unter „Start“
   const { favoriten } = useFavoriten(nav);
+  // persönliche Anordnung der Startseite (Reihenfolge, Ordner, ausgeblendete Apps) gilt auch hier
+  const anordnung = useEinstellung('startseite.anordnung');
+  const navGeordnet = useMemo(() => navAnordnen(nav, anordnung), [nav, anordnung]);
+  const favGeordnet = useMemo(() => behaelterEintraege(favoriten.map((f) => ({ ...f.eintrag, children: undefined, trenner: false })), 'Favoriten', anordnung, true),
+    [favoriten, anordnung]);
   // Funktionsschalter (#232, F1): Seiten abgeschalteter Apps gibt es nicht – auch nicht über die Adresszeile
   const ausPfade = useMemo(() => abgeschaltetePfade(modules, an), [me]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -242,13 +247,13 @@ export function Shell() {
         sideContent={!leisteSichtbar ? undefined : (
           <div className={`portal-side${seiteEingeklappt ? ' portal-side--eingeklappt' : ''}`}>
           <SideNavigation collapsed={seiteEingeklappt} className="portal-side__nav">
-            {nav.slice(0, 1).map((e) => item(e))}
-            {favoriten.length > 0 && (
+            {navGeordnet.slice(0, 1).map((e) => item(e))}
+            {favGeordnet.length > 0 && (
               <SideNavigationGroup text="Favoriten" expanded>
-                {favoriten.map((f) => item({ ...f.eintrag, children: undefined, trenner: false }, false, true))}
+                {favGeordnet.map((f) => item(f, false, true))}
               </SideNavigationGroup>
             )}
-            {nav.slice(1).map((e) =>
+            {navGeordnet.slice(1).map((e) =>
               e.children ? (
                 <SideNavigationGroup key={e.text} text={e.text} expanded>
                   {e.children.map((c) => item(c, !!e.einruecken))}

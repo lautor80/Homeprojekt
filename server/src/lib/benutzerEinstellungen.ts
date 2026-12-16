@@ -9,13 +9,27 @@ import { z } from 'zod';
 import { sql } from '../db.js';
 import { BusinessError } from '../errors.js';
 
+/** Pfad einer App aus dem Menü */
+const PFAD = z.string().regex(/^\/[\w\-/:]*$/).max(120);
+
 export const EINSTELLUNGEN = {
   /** Navigation: automatisch (Handy/Tablet nur Kacheln, PC mit Seitenleiste), immer Kacheln oder immer Seitenleiste */
   navigation: { schema: z.enum(['auto', 'kacheln', 'leiste']), vorgabe: 'auto' },
   /** Arbeitsvorrat: schon bekannte Einträge – für den Hinweis „n neu“ am Menüeintrag „Start“ (null = noch nie gesehen) */
   'arbeitsvorrat.gesehen': { schema: z.array(z.string().max(300)).max(5000).nullable(), vorgabe: null },
   /** Favoriten: angepinnte Apps (Pfade aus dem Menü) in der Reihenfolge des Anpinnens – Startseite und Seitenleiste */
-  favoriten: { schema: z.array(z.string().regex(/^\/[\w\-/:]*$/).max(120)).max(24), vorgabe: [] },
+  favoriten: { schema: z.array(PFAD).max(24), vorgabe: [] },
+  /**
+   * Startseite: persönliche Anordnung je Kachelgruppe (Reihenfolge, Ordner, ausgeblendete Apps) – Regeln in
+   * web/src/anordnung-regel.ts. Nur Pfade, keine Rechte: was man nicht sehen darf, fällt beim Anzeigen heraus.
+   */
+  'startseite.anordnung': {
+    schema: z.record(z.string().max(200), z.object({
+      reihe: z.array(z.union([PFAD, z.object({ ordner: z.string().regex(/^\w{1,20}$/), name: z.string().trim().min(1).max(60), apps: z.array(PFAD).max(100) })])).max(200).optional(),
+      aus: z.array(PFAD).max(200).optional(),
+    })).refine((o) => Object.keys(o).length <= 100, 'zu viele Gruppen'),
+    vorgabe: {},
+  },
 } as const;
 export type EinstellungSchluessel = keyof typeof EINSTELLUNGEN;
 export const istEinstellung = (k: string): k is EinstellungSchluessel => Object.hasOwn(EINSTELLUNGEN, k);

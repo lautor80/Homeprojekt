@@ -4,7 +4,6 @@ import { Icon } from '@ui5/webcomponents-react';
 import { useCan, useFunktion, useSession } from '../session';
 import { enabledModules } from '../modules';
 import type { HomeTile, NavEntry } from '../platform';
-import { Tile } from '../components/Tile';
 import { navAufbauen } from '../shell/nav';
 import { StartArbeitsvorrat } from '../arbeitsvorrat';
 import { SaisonBand } from '../shell/Saison';
@@ -14,6 +13,9 @@ import { BREITE, useKlein } from '../geraet';
 import { useFavoriten } from '../favoriten';
 import { coreTiles } from '../shell/coreKacheln';
 import { startAnker, startStelleMerken, useStartRuecksprung } from '../startRuecksprung';
+import { AnordnungFuss, AnordnungRueckgaengig, ausgeblendeteIn, KachelFlaeche, KachelZiehen, type AusgeblendetEintrag } from '../components/KachelAnordnung';
+import { useEinstellung } from '../benutzerEinstellungen';
+import { anordnen } from '../anordnung-regel';
 import '../components/hilfe.css';
 
 
@@ -24,6 +26,8 @@ import '../components/hilfe.css';
  *  Stufe 2 mit Untereinträgen (z. B. „Mitglieder“): Gruppe innerhalb des Bereichs
  *  Stufe 2/3 mit Ziel: Kachel
  * Untertitel und Kennzahlen kommen aus den Kacheln der Module (gleicher Pfad), sonst nur der Name.
+ * Jede Kachelgruppe (Favoriten, lose Apps eines Bereichs, jede Gruppe) ordnet der Benutzer selbst: ziehen, Ordner,
+ * ausblenden – components/KachelAnordnung.tsx; die Seitenleiste folgt derselben Anordnung (shell/nav.ts).
  */
 export function HomePage() {
   const { me } = useSession();
@@ -59,14 +63,25 @@ export function HomePage() {
     startStelleMerken(anker, wurzel.current?.querySelector<HTMLElement>(`[data-start-anker="${CSS.escape(anker)}"]`));
     navigate(e.path!);
   };
-  const kacheln = (l: NavEntry[], bereich: string) => (
-    <div className="portal-tiles">
-      {l.map((e) => <Tile key={e.path} tile={kachel(e)} anker={startAnker(bereich, e.path!)} onOpen={() => oeffnen(e, bereich)}
-                          stern={{ an: angepinnt.includes(e.path!), onUmschalten: () => umschalten(e.path!) }} />)}
-    </div>
+  const anordnung = useEinstellung('startseite.anordnung');
+  const sichtbar = (behaelter: string, l: NavEntry[]) => anordnen(anordnung[behaelter], l.map((e) => e.path!)).elemente.length > 0;
+  const stern = (pfad: string) => ({ an: angepinnt.includes(pfad), onUmschalten: () => umschalten(pfad) });
+  const flaeche = (l: NavEntry[], behaelter: string, gruppe: string, zusatz?: (pfad: string) => string | undefined) => (
+    <KachelFlaeche behaelter={behaelter} gruppe={gruppe} apps={l} kachel={kachel} oeffnen={(e) => oeffnen(e, behaelter)}
+                   anker={(pfad) => startAnker(behaelter, pfad)} stern={stern} zusatz={zusatz} />
   );
+  const favApps = favoriten.map((f) => f.eintrag);
+  const haeufig = new Set(favoriten.filter((f) => !f.angepinnt).map((f) => f.pfad));
+  const ausgeblendet: AusgeblendetEintrag[] = [
+    ...ausgeblendeteIn(anordnung, 'Favoriten', 'Favoriten', favApps),
+    ...bereiche.flatMap((b) => [
+      ...ausgeblendeteIn(anordnung, b.text, b.text, (b.children ?? []).filter((c) => !c.children && c.path)),
+      ...(b.children ?? []).filter((c) => c.children?.length).flatMap((g) => ausgeblendeteIn(anordnung, `${b.text}/${g.text}`, `${b.text} · ${g.text}`, g.children!.filter((c) => c.path))),
+    ]),
+  ];
 
   return (
+    <KachelZiehen>
     <div className="portal-home" ref={wurzel}>
       {/* Begrüßung – zur Jahreszeit bzw. zum Anlass mit Gruß und Motiv (Einstellung „Saisonale Gestaltung“) */}
       <SaisonBand className="portal-home__head"
@@ -83,35 +98,31 @@ export function HomePage() {
       <StartHilfe onOpen={() => navigate('/hilfe')} />
 
       {/* Favoriten: angepinnt (Stern) und häufig genutzt – ganz oben, damit die wichtigsten Apps einen Klick entfernt sind */}
-      {favoriten.length > 0 && (
+      {favoriten.length > 0 && sichtbar('Favoriten', favApps) && (
         <section className="portal-bereich portal-bereich--favoriten">
           <h2 className="portal-bereich__titel"><Icon name="favorite" />Favoriten</h2>
-          <div className="portal-tiles">
-            {favoriten.map((f) => (
-              <Tile key={f.pfad} tile={kachel(f.eintrag)} anker={startAnker('Favoriten', f.pfad)} onOpen={() => oeffnen(f.eintrag, 'Favoriten')} zusatz={f.angepinnt ? undefined : 'häufig genutzt'}
-                    stern={{ an: f.angepinnt, onUmschalten: () => umschalten(f.pfad) }} />
-            ))}
-          </div>
+          {flaeche(favApps, 'Favoriten', 'Favoriten', (pfad) => (haeufig.has(pfad) ? 'häufig genutzt' : undefined))}
         </section>
       )}
 
       {bereiche.map((b) => {
         const direkt = (b.children ?? []).filter((c) => !c.children && c.path);
-        const gruppen = (b.children ?? []).filter((c) => c.children?.length);
+        const gruppen = (b.children ?? []).filter((c) => c.children?.length && sichtbar(`${b.text}/${c.text}`, c.children.filter((x) => x.path)));
+        if (!gruppen.length && !sichtbar(b.text, direkt)) return null;
         return (
           <section key={b.text} className="portal-bereich">
             <h2 className="portal-bereich__titel">
               {b.icon && <Icon name={b.icon} />}
               {b.text}
             </h2>
-            {direkt.length > 0 && kacheln(direkt, b.text)}
+            {direkt.length > 0 && <div className="portal-bereich__direkt">{flaeche(direkt, b.text, b.text)}</div>}
             {gruppen.map((g) => (
               <div key={g.text} className="portal-bereich__gruppe">
                 <h3 className="portal-group__title">
                   {g.icon && <Icon name={g.icon} />}
                   {g.text}
                 </h3>
-                {kacheln(g.children!.filter((c) => c.path), `${b.text}/${g.text}`)}
+                {flaeche(g.children!.filter((c) => c.path), `${b.text}/${g.text}`, g.text)}
               </div>
             ))}
           </section>
@@ -121,7 +132,11 @@ export function HomePage() {
       {bereiche.length === 0 && (
         <div className="portal-section"><div className="portal-empty">Ihnen sind noch keine Anwendungen zugeordnet. Bitte wenden Sie sich an die Administration.</div></div>
       )}
+
+      {bereiche.length > 0 && <AnordnungFuss ausgeblendet={ausgeblendet} kachel={kachel} />}
+      <AnordnungRueckgaengig />
     </div>
+    </KachelZiehen>
   );
 }
 

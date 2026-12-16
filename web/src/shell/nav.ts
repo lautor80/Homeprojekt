@@ -4,6 +4,7 @@ import { appId, type AusserhalbZeitraum } from '../session';
 import { coreNav } from './core';
 import { EINSTELLUNGEN_PFAD, kapitelGruppen } from '../einstellungen';
 import { SCHNITTSTELLEN_PFAD, schnittstellenSichtbar } from '../schnittstellen';
+import { anordnen, flach, type Anordnung, type Element } from '../anordnung-regel';
 
 /**
  * Navigation (Seitenleiste und Startseite aus derselben Quelle): Start, Fachmodule, Administration –
@@ -55,3 +56,32 @@ export function pfadAusserhalbZeitraum(modules: WebModule[], pfad: string, zeitr
 }
 
 export const pfadAbgeschaltet = (pfad: string, aus: string[]): boolean => aus.some((p) => pfad === p || pfad.startsWith(`${p}/`));
+
+/** Apps eines Behälters in der persönlichen Anordnung als Menüeinträge; Ordner nur dort, wo das Menü eine Stufe frei hat */
+export function behaelterEintraege(l: NavEntry[], behaelter: string, a: Anordnung, ordnerErlaubt: boolean): NavEntry[] {
+  if (!a[behaelter]) return l;
+  const jePfad = new Map(l.filter((e) => e.path).map((e) => [e.path!, { ...e, trenner: false }]));
+  const { elemente } = anordnen(a[behaelter], [...jePfad.keys()]);
+  const eintrag = (e: Element): NavEntry[] => (e.art === 'app' ? [jePfad.get(e.pfad)!]
+    : ordnerErlaubt ? [{ text: e.name, icon: 'folder-blank', children: e.apps.map((p) => jePfad.get(p)!) }]
+      : flach([e]).map((p) => jePfad.get(p)!));
+  return elemente.flatMap(eintrag);
+}
+
+/**
+ * Seitenleiste in der persönlichen Anordnung der Startseite (components/KachelAnordnung.tsx): gleiche Reihenfolge,
+ * ausgeblendete Apps fehlen. Ordner der losen Apps eines Bereichs werden aufklappbare Einträge; in einer Gruppe
+ * (z. B. „Vorstand“) hat die Seitenleiste keine weitere Stufe – dort stehen die Apps eines Ordners an seiner Stelle.
+ */
+export function navAnordnen(nav: NavEntry[], a: Anordnung): NavEntry[] {
+  if (!Object.keys(a).length) return nav;
+  return nav.map((b) => {
+    if (!b.children?.length) return b;
+    const direkt = b.children.filter((c) => !c.children && c.path);
+    const gruppen = b.children
+      .filter((c) => c.children?.length)
+      .map((g) => ({ ...g, children: behaelterEintraege(g.children!, `${b.text}/${g.text}`, a, false) }))
+      .filter((g) => g.children.length);
+    return { ...b, children: [...behaelterEintraege(direkt, b.text, a, true), ...gruppen] };
+  }).filter((b) => !b.children || b.children.length);
+}
