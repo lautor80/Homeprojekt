@@ -4,7 +4,7 @@ import { can, change, requireAuth } from '../auth.js';
 import { BusinessError } from '../errors.js';
 import { funktionAusText, rechtAbgeschaltet } from '../funktionsschalter.js';
 import { abrufen, auswerten, guthabenSpeichern, kiModulPruefen, MASKE, zugangLesen, zugangSpeichern } from '../lib/kiverbrauch.js';
-import { auswahlLesen, kiRecht } from '../lib/kiverbrauch-logik.js';
+import { auswahlLesen, eurKurs, kiRecht } from '../lib/kiverbrauch-logik.js';
 
 /**
  * Claude-Verbrauch je Anwendung (Administration → Einstellungen → <Anwendung> → Claude-Verbrauch), siehe lib/kiverbrauch.ts.
@@ -37,6 +37,8 @@ export async function kiVerbrauchRoutes(app: FastifyInstance) {
       },
       darfPflegen: can(req, kiRecht(modul, 'edit')) && !rechtAbgeschaltet(kiRecht(modul, 'edit')),
       von: q.von, bis: q.bis,
+      /** wirksamer Kurs für die Anzeige in Euro (eigener Wert oder Vorgabe) */
+      eurKurs: eurKurs(zg.guthaben),
       ...(await auswerten(modul, q.von, q.bis)),
     };
   });
@@ -50,7 +52,7 @@ export async function kiVerbrauchRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  /** Startguthaben, automatische Aufladung und Saisonzuschlag der Prognose sichern (Beträge in USD; alles leer = kein Guthaben führen) */
+  /** Startguthaben, automatische Aufladung, Saisonzuschlag der Prognose und Euro-Kurs sichern (Beträge in USD; alles leer = kein Guthaben führen) */
   app.put('/api/kiverbrauch/:modul/guthaben', { preHandler: requireAuth() }, async (req) => {
     const modul = pruefen(req, 'edit');
     const betrag = z.coerce.number().min(0).max(1_000_000).nullish().transform((v) => v ?? null);
@@ -59,6 +61,7 @@ export async function kiVerbrauchRoutes(app: FastifyInstance) {
       startDatum: datum.nullish().transform((v) => v || null),
       startBetrag: betrag, aufladungSchwelle: betrag, aufladungZiel: betrag,
       saisonZuschlag: betrag, saisonVon: monat, saisonBis: monat,
+      eurKurs: z.coerce.number().min(0).max(100).nullish().transform((v) => v ?? null),
     }).parse(Object.fromEntries(Object.entries((req.body ?? {}) as Record<string, unknown>).map(([k, v]) => [k, v === '' ? null : v])));
     await change(req, (tx) => guthabenSpeichern(tx, modul, b, req.user?.username ?? 'system'), { reason: `Claude-Guthaben ${modul}` });
     return { ok: true };

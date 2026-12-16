@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Icon } from '@ui5/webcomponents-react';
 import { useCan, useFunktion, useSession } from '../session';
 import { enabledModules } from '../modules';
-import type { HomeTile, NavEntry } from '../platform';
-import { Tile } from '../components/Tile';
+import type { HomeTile, NavEntry, StartKachel } from '../platform';
+import { Tile, ZusatzTile } from '../components/Tile';
 import { navAufbauen } from '../shell/nav';
 import { StartArbeitsvorrat } from '../arbeitsvorrat';
 import { SaisonBand } from '../shell/Saison';
@@ -41,6 +41,10 @@ export function HomePage() {
   const kachel = (e: NavEntry): HomeTile => ({ ...extra.get(e.path!), text: e.text, icon: e.icon ?? extra.get(e.path!)?.icon ?? 'action', path: e.path! });
 
   const nav = navAufbauen(modules, can, an).filter((e) => e.path !== '/');
+  // Zusatzkacheln (z. B. „Claude-Verbrauch“): stehen hinter der Kachel der App `neben` und lassen sich als Favorit anpinnen
+  const zusatz = modules.flatMap((m) => m.startKacheln ?? []).filter((k) => can(k.permission));
+  const zusatzJePfad = new Map<string, StartKachel>(zusatz.map((k) => [k.path, k]));
+  const zusatzEintraege: NavEntry[] = zusatz.map((k) => ({ text: k.text, icon: k.icon, path: k.path }));
   // nur Bereiche mit Apps; lose Einträge der Stufe 1 (z. B. „Hilfe und Videos“) bekommen keinen eigenen Bereich „Allgemein“ mehr
   // (Wunsch Torsten 09.12.2026) – die Hilfe steht im Band oben und am Fragezeichen der Kopfzeile
   const bereiche = nav.filter((e) => e.children?.length);
@@ -49,7 +53,7 @@ export function HomePage() {
   // Vorname liefert der Server (Mitglied, Hallenkunde, sonst aus dem Anzeigenamen – „Laub, Torsten“ → Torsten)
   const vorname = me.user.vorname || me.user.displayName;
   // Favoriten: angepinnte Apps (Stern an jeder Kachel), aufgefüllt mit den häufig genutzten
-  const { favoriten, angepinnt, umschalten } = useFavoriten(nav);
+  const { favoriten, angepinnt, umschalten } = useFavoriten(zusatz.length ? [...nav, ...zusatzEintraege] : nav);
   // Rücksprung: zurück aus einer App landet man wieder bei der Kachel, von der man kam (startRuecksprung.ts)
   const wurzel = useRef<HTMLDivElement>(null);
   useStartRuecksprung(wurzel);
@@ -59,10 +63,17 @@ export function HomePage() {
     startStelleMerken(anker, wurzel.current?.querySelector<HTMLElement>(`[data-start-anker="${CSS.escape(anker)}"]`));
     navigate(e.path!);
   };
+  const stern = (pfad: string) => ({ an: angepinnt.includes(pfad), onUmschalten: () => umschalten(pfad) });
+  const breit = (k: StartKachel, bereich: string, zusatzText?: string) => (
+    <ZusatzTile key={k.path} kachel={k} anker={startAnker(bereich, k.path)} onOpen={() => oeffnen({ text: k.text, path: k.path }, bereich)}
+                stern={stern(k.path)} zusatz={zusatzText} />
+  );
   const kacheln = (l: NavEntry[], bereich: string) => (
     <div className="portal-tiles">
-      {l.map((e) => <Tile key={e.path} tile={kachel(e)} anker={startAnker(bereich, e.path!)} onOpen={() => oeffnen(e, bereich)}
-                          stern={{ an: angepinnt.includes(e.path!), onUmschalten: () => umschalten(e.path!) }} />)}
+      {l.flatMap((e) => [
+        <Tile key={e.path} tile={kachel(e)} anker={startAnker(bereich, e.path!)} onOpen={() => oeffnen(e, bereich)} stern={stern(e.path!)} />,
+        ...zusatz.filter((k) => k.neben === e.path).map((k) => breit(k, bereich)),
+      ])}
     </div>
   );
 
@@ -87,10 +98,14 @@ export function HomePage() {
         <section className="portal-bereich portal-bereich--favoriten">
           <h2 className="portal-bereich__titel"><Icon name="favorite" />Favoriten</h2>
           <div className="portal-tiles">
-            {favoriten.map((f) => (
-              <Tile key={f.pfad} tile={kachel(f.eintrag)} anker={startAnker('Favoriten', f.pfad)} onOpen={() => oeffnen(f.eintrag, 'Favoriten')} zusatz={f.angepinnt ? undefined : 'häufig genutzt'}
-                    stern={{ an: f.angepinnt, onUmschalten: () => umschalten(f.pfad) }} />
-            ))}
+            {favoriten.map((f) => {
+              const z = zusatzJePfad.get(f.pfad);
+              if (z) return breit(z, 'Favoriten', f.angepinnt ? undefined : 'häufig genutzt');
+              return (
+                <Tile key={f.pfad} tile={kachel(f.eintrag)} anker={startAnker('Favoriten', f.pfad)} onOpen={() => oeffnen(f.eintrag, 'Favoriten')} zusatz={f.angepinnt ? undefined : 'häufig genutzt'}
+                      stern={{ an: f.angepinnt, onUmschalten: () => umschalten(f.pfad) }} />
+              );
+            })}
           </div>
         </section>
       )}
