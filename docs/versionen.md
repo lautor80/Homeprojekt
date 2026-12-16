@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 63 | 3 | 2 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 64 | 3 | 2 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 16.12.2026 · KW 51 · 63 Änderungen
+14.12.2026 – 16.12.2026 · KW 51 · 64 Änderungen
 
-Schwerpunkte: TC Oberthal 52 · Euroflex 1 · Portalbasis 10
+Schwerpunkte: TC Oberthal 53 · Euroflex 1 · Portalbasis 10
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775))
 
@@ -78,6 +78,7 @@ Schwerpunkte: TC Oberthal 52 · Euroflex 1 · Portalbasis 10
 - 16.12.2026 [#788](https://github.com/lautor80/Homeprojekt/pull/788) zod 4 und TypeScript 6.0 (ersetzt Dependabot-PRs 592 und 735)
 - 16.12.2026 [#789](https://github.com/lautor80/Homeprojekt/pull/789) Turniere: Handbuch mit Spielersicht (Mein Turnier, Ergebnis am Platz, Neuberechnung); Ändern nur bei eigenen Ergebnissen
 - 16.12.2026 [#790](https://github.com/lautor80/Homeprojekt/pull/790) Hallendialog ohne Querscrollen, Arbeitsstunden und Hinweise in Du-Form
+- 16.12.2026 [#792](https://github.com/lautor80/Homeprojekt/pull/792) Vereinsübersicht Halle: Jahresvergleich gestapelt mit Jugendtraining
 
 **Fehlerbehebung**
 
