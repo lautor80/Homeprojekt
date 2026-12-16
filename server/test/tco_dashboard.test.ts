@@ -489,3 +489,38 @@ test('Dashboard/Mitglieder: Jahr der Mitgliederentwicklung wählbar, Folgejahr n
     await sql`delete from tco.mitglieder where adrnr = '9731'`;
   }
 });
+
+test('Dashboard/Halle: Jugendtraining als eigenes Segment – Buchungen auf „Jugendtraining“ und feste Trainingsbelegungen', async () => {
+  const { halleStundenLesen, chartHalle } = await import('../../modules/tco/server/dashboard/charts.js');
+  const [h2] = await sql`insert into tco.plaetze (name, art, wochentage, zeit_von, zeit_bis, gueltig_von) values ('Halle JT', 'HALLE', '1234567', '08:00', '22:00', '2000-01-01') returning id`;
+  const [f1] = await sql`insert into tco.plaetze (name, art, wochentage, zeit_von, zeit_bis, gueltig_von) values ('Frei JT', 'FREI', '1234567', '08:00', '22:00', '2000-01-01') returning id`;
+  // eigenes Jahr 2012: Abo und Einzel auf „Jugendtraining“ zählen als Jugendtraining, die übrige Einzelbuchung bleibt Einzel
+  await sql`insert into tco.bookings (bid, datum, time_start, time_ende, status, kunde) values
+            ('J1', '2012-03-05', '16:00', '18:00', '3', 'Jugendtraining'), ('J2', '2012-03-06', '18:00', '19:00', '1', 'Müller'),
+            ('J3', '2012-03-07', '16:00', '17:00', '1', 'JUGENDTRAINING'), ('J4', '2012-03-08', '16:00', '17:00', '2', 'JUGENDTRAINING')`;
+  // feste Belegungen: Training montags im März auf der Halle (5., 12., 19., 26.; der 12. abgesagt), einmalig am So 01.04.
+  // (gespeicherter Wochentag Mo gilt nicht, #672); Training auf dem Freiplatz und Sperrzeit zählen nicht
+  const [t1] = await sql`insert into tco.platzbelegungen (bezeichnung, art, plaetze, wochentage, datum_von, datum_bis, zeit_von, zeit_bis)
+                         values ('Jugendtraining', 'TRAINING', ${[h2.id]}, '1', '2012-03-01', '2012-03-31', '17:00', '18:30') returning id`;
+  await sql`insert into tco.platzbelegungen (bezeichnung, art, plaetze, wochentage, datum_von, datum_bis, zeit_von, zeit_bis) values
+            ('Jugend Sondertermin', 'TRAINING', ${[h2.id]}, '1', '2012-04-01', '2012-04-01', '10:00', '12:00'),
+            ('Jugend draußen', 'TRAINING', ${[f1.id]}, '1234567', '2012-03-01', '2012-03-31', '10:00', '12:00'),
+            ('Hallensäuberung', 'SPERRE', ${[h2.id]}, '1234567', '2012-03-01', '2012-03-31', '08:00', '09:00')`;
+  await sql`insert into tco.platzbelegung_ausfall (schluessel, platz_id, datum) values (${String(t1.id)}, ${h2.id}, '2012-03-12')`;
+
+  const std = await halleStundenLesen(sql as never, '2012-01-01', '2012-12-31');
+  const wert = (m: number, art: string) => std.find((s) => s.monat === m && s.art === art)?.stunden;
+  assert.equal(wert(3, 'JUGEND'), 7.5, '2 (Abo) + 1 (Einzel) + 3 × 1,5 (feste Belegung ohne Absage)');
+  assert.equal(wert(4, 'JUGEND'), 2);
+  assert.equal(wert(3, 'EINZEL'), 1);
+  assert.equal(wert(3, 'ABO'), undefined);
+
+  const c = await chartHalle(sql as never, [2012], 2012);
+  assert.deepEqual(c.stacks.map((s) => s.text), ['Einzelbuchung (1 Std)', 'Jugendtraining (9,5 Std)']);
+  assert.equal(c.bars[0].text, '2012: 10,5 Std');
+
+  // Einzelbuchungen-Diagramm: Jugendtraining zählt nicht
+  const r = await admin('GET', `${D}/halle-einzel?raster=JAHR&jahr=2012`);
+  const j2012 = (r.body.punkte as { key: string; anzahl: number }[]).find((p) => p.key === '2012');
+  assert.equal(j2012?.anzahl, 1);
+});

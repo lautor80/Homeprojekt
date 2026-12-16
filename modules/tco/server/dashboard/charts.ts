@@ -16,7 +16,9 @@ export interface Legend { key: string; text: string; kurz?: string; color?: stri
 export interface Stacked { groups: string[]; bars: Legend[]; stacks: Legend[]; values: StackVal[]; mainBar: string; title: string; unit: string; emptyText: string }
 
 export const MONATE_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-export const HAL_ABO = 'ABO', HAL_EINZEL = 'EINZEL', HAL_EINZEL_PLAN = 'EINZEL_PLAN';
+export const HAL_ABO = 'ABO', HAL_EINZEL = 'EINZEL', HAL_EINZEL_PLAN = 'EINZEL_PLAN', HAL_JUGEND = 'JUGEND';
+/** Hallenbuchungen auf diesen Kunden sind Jugendtraining (wie die Ausschlussliste der Stammdaten, Vorgabe „JUGENDTRAINING“) */
+export const JUGEND_KUNDE = '%JUGENDTRAINING%';
 export const JUG_GESAMT = 'GESAMT', JUG_TRAINER = 'TRAINER';
 
 /** Stundenangabe wie conv_hours: ganze Zahl ohne Nachkommastellen, sonst ohne überzählige Nullen (1,50 → 1,5) */
@@ -219,15 +221,17 @@ export async function chartJugend(db: Db, jahre: number[], gj: number, ansicht: 
 export interface HalStd { jahr: number; monat: number; art: string; stunden: number }
 
 /**
- * Hallenbuchungen (EP3) je Jahr, Monat und Buchungsart in Stunden.
- * Einzelbuchung: Status 1, Status 5 sowie Abos, die über bookings_ch zur Einzelabrechnung gekennzeichnet sind
- * (status_abw = 1). Abo: alle übrigen Buchungen mit Status 3. Storniert (2) / entfallen (4) zählen nicht.
- * Einzelbuchungen nach dem heutigen Tag werden gesondert (zukünftig) ausgewiesen.
+ * Hallenbuchungen (EP3 und Portal) je Jahr, Monat und Buchungsart in Stunden.
+ * Jugendtraining: Buchungen auf den Kunden „Jugendtraining“ (jeder Status außer storniert/entfallen) und feste Belegungen
+ * der Art „Training“ auf Hallenplätzen (siehe festeTrainingStunden). Einzelbuchung: Status 1, Status 5 sowie Abos, die über
+ * bookings_ch zur Einzelabrechnung gekennzeichnet sind (status_abw = 1). Abo: alle übrigen Buchungen mit Status 3.
+ * Storniert (2) / entfallen (4) zählen nicht. Einzelbuchungen nach dem heutigen Tag werden gesondert (zukünftig) ausgewiesen.
  */
 export async function halleStundenLesen(db: Db, von: string, bis: string): Promise<HalStd[]> {
   const h = heute();
   const rows = await db`select extract(year from b.datum)::int as jahr, extract(month from b.datum)::int as monat,
-                               case when b.status = '3' and coalesce(c.status_abw, '') <> '1' then ${HAL_ABO}
+                               case when upper(coalesce(b.kunde, '')) like ${JUGEND_KUNDE} then ${HAL_JUGEND}
+                                    when b.status = '3' and coalesce(c.status_abw, '') <> '1' then ${HAL_ABO}
                                     when b.datum > ${h}::date then ${HAL_EINZEL_PLAN} else ${HAL_EINZEL} end as art,
                                sum(case when s.sek > 0 then s.sek else 0 end)::float8 / 3600 as stunden
                           from tco.bookings b
@@ -238,10 +242,54 @@ export async function halleStundenLesen(db: Db, von: string, bis: string): Promi
                          where b.datum between ${von} and ${bis} and b.status in ('1', '3', '5')
                            and b.time_start is not null and b.time_ende is not null
                          group by 1, 2, 3 order by 1, 2, 3`;
-  return rows.filter((r) => Number(r.stunden) > 0).map((r) => ({ jahr: r.jahr, monat: r.monat, art: r.art, stunden: runden(Number(r.stunden)) }));
+  const out: HalStd[] = rows.filter((r) => Number(r.stunden) > 0).map((r) => ({ jahr: r.jahr, monat: r.monat, art: r.art, stunden: Number(r.stunden) }));
+  for (const f of await festeTrainingStunden(db, von, bis)) {
+    const x = out.find((o) => o.jahr === f.jahr && o.monat === f.monat && o.art === HAL_JUGEND);
+    if (x) x.stunden += f.stunden; else out.push({ ...f, art: HAL_JUGEND });
+  }
+  return out.map((o) => ({ ...o, stunden: runden(o.stunden) }))
+    .sort((a, b) => a.jahr - b.jahr || a.monat - b.monat || a.art.localeCompare(b.art));
 }
 
-/** Hallenbuchungen je Monat: Balken je Jahr, Segmente Abo / Einzelbuchung / Einzelbuchung zukünftig */
+const isoTag = (d: Date) => d.toISOString().slice(0, 10);
+const zeitMin = (t: string, ende: boolean) => { const [hh, mm] = t.split(':').map(Number); return (ende && hh === 0 && mm === 0 ? 24 : hh) * 60 + mm; };
+
+/**
+ * Jugendtraining aus den festen Belegungen der Platzverwaltung (Art „Training“, gepflegt oder aus EP3-Events übernommen)
+ * je Jahr und Monat in Stunden: je Termin und Hallenplatz die Dauer – leere Platzliste = alle Hallenplätze, Freiplätze
+ * zählen nicht, abgesagte Termine (platzbelegung_ausfall) auch nicht. Einmalige Belegungen (von = bis) gelten an ihrem Tag
+ * unabhängig von den Wochentagen (#672). Ein aufgegebener Hallenplatz (gültig bis) zählt danach nicht mehr.
+ */
+export async function festeTrainingStunden(db: Db, von: string, bis: string): Promise<{ jahr: number; monat: number; stunden: number }[]> {
+  const halle = await db`select id, gueltig_bis::text as gb from tco.plaetze where art = 'HALLE'`;
+  if (!halle.length) return [];
+  const fest = await db`select id, quelle, ext_id, plaetze, wochentage, datum_von::text as dv, datum_bis::text as db,
+                               to_char(zeit_von, 'HH24:MI') as von, to_char(zeit_bis, 'HH24:MI') as bis
+                          from tco.platzbelegungen where aktiv and art = 'TRAINING' and datum_bis >= ${von} and datum_von <= ${bis}`;
+  if (!fest.length) return [];
+  const ausfall = new Set((await db`select schluessel, platz_id, datum::text as datum from tco.platzbelegung_ausfall where datum between ${von} and ${bis}`)
+    .map((a) => `${a.schluessel}|${a.platz_id}|${a.datum}`));
+  const summe = new Map<string, number>();
+  for (const f of fest) {
+    const dauer = zeitMin(f.bis, true) - zeitMin(f.von, false);
+    if (dauer <= 0) continue;
+    const k = f.quelle === 'EP3' && f.ext_id ? `EP3:${f.ext_id}` : String(f.id);
+    const ziel = f.plaetze?.length ? halle.filter((p) => f.plaetze.includes(p.id)) : halle;
+    if (!ziel.length) continue;
+    const ab = f.dv > von ? f.dv : von, ende = f.db < bis ? f.db : bis;
+    for (let x = new Date(`${ab}T12:00:00Z`); isoTag(x) <= ende; x.setUTCDate(x.getUTCDate() + 1)) {
+      const d = isoTag(x);
+      if (f.dv !== f.db && !String(f.wochentage).includes(String(((x.getUTCDay() + 6) % 7) + 1))) continue;
+      for (const p of ziel) {
+        if ((p.gb && d > p.gb) || ausfall.has(`${k}|${p.id}|${d}`)) continue;
+        summe.set(d.slice(0, 7), (summe.get(d.slice(0, 7)) ?? 0) + dauer);
+      }
+    }
+  }
+  return [...summe].map(([m, min]) => ({ jahr: Number(m.slice(0, 4)), monat: Number(m.slice(5, 7)), stunden: min / 60 }));
+}
+
+/** Hallenbelegung je Monat: Balken je Jahr, Segmente Abo / Einzelbuchung / Einzelbuchung zukünftig / Jugendtraining */
 export async function chartHalle(db: Db, jahre: number[], gj: number): Promise<Stacked> {
   const main = hauptjahr(jahre, gj);
   const std = await halleStundenLesen(db, `${jahre[0]}-01-01`, `${jahre[jahre.length - 1]}-12-31`);
@@ -254,6 +302,7 @@ export async function chartHalle(db: Db, jahre: number[], gj: number): Promise<S
     { key: HAL_ABO, text: 'Abo', color: '#5899DA' },
     { key: HAL_EINZEL, text: 'Einzelbuchung', color: '#E8743B' },
     { key: HAL_EINZEL_PLAN, text: 'Einzelbuchung zukünftig', color: '#E8743B', hatch: true },
+    { key: HAL_JUGEND, text: 'Jugendtraining', color: '#19A979' },
   ];
   const mj = jahre.length > 1 ? ` ${main}` : '';
   const stacks: Legend[] = [];
@@ -265,8 +314,8 @@ export async function chartHalle(db: Db, jahre: number[], gj: number): Promise<S
   }
   return {
     groups: MONATE_KURZ, bars, stacks, values, mainBar: String(main), unit: 'Std',
-    title: `Hallenbuchungen ${jahreText(jahre)} je Monat: Abo und Einzelbuchungen`,
-    emptyText: 'Keine Hallenbuchungen im gewählten Zeitraum',
+    title: `Hallenbelegung ${jahreText(jahre)} je Monat: Abo, Einzelbuchungen und Jugendtraining`,
+    emptyText: 'Keine Hallenbuchungen und kein Jugendtraining im gewählten Zeitraum',
   };
 }
 
@@ -289,33 +338,14 @@ export function halleReferenzStunden(jahr: number): number | null {
   return r ? r.abo + r.jugend + r.einzel : null;
 }
 
-export const HAL_JUGEND = 'JUGEND';
-
 /**
- * Stunden des Jugendtrainings in der Halle je Kalenderjahr aus den festen Platzbelegungen (Sperrzeiten der Platzverwaltung,
- * Art Training und Schnuppertraining) auf den Hallenplätzen; abgesagte Termine zählen nicht, leere Platzliste = alle Plätze.
- */
-export async function halleJugendStunden(db: Db, von: string, bis: string): Promise<Map<number, number>> {
-  const { festeLesen, festeTermine } = await import('../platz/belegungen.js');
-  const hallen = (await db`select id from tco.plaetze where art = 'HALLE'`).map((r) => Number(r.id));
-  const out = new Map<number, number>();
-  if (!hallen.length) return out;
-  const feste = (await festeLesen(db, von, bis, true)).filter((f) => f.art === 'TRAINING' || f.art === 'SCHNUPPER');
-  for (const t of festeTermine(feste, hallen, von, bis)) {
-    const j = Number(t.datum.slice(0, 4));
-    out.set(j, (out.get(j) ?? 0) + Math.max(0, t.bis - t.von) / 60);
-  }
-  return out;
-}
-
-/**
- * Gesamtstunden je Kalenderjahr für fünf Jahre als gestapelte Balken: Abo, Jugend (Training aus den Sperrzeiten der Halle,
- * eigene Farbe), Einzelbuchung und künftige Einzelbuchungen. Bis einschließlich 2024 gelten die Referenzwerte (HALLE_REFERENZ)
+ * Gesamtstunden je Kalenderjahr für fünf Jahre als gestapelte Balken: Abo, Jugendtraining (halleStundenLesen: Buchungen auf
+ * „Jugendtraining“ und feste Belegungen Art Training auf Hallenplätzen, eigene Farbe), Einzelbuchung und künftige Einzelbuchungen. Bis einschließlich 2024 gelten die Referenzwerte (HALLE_REFERENZ)
  * statt der unvollständig übernommenen Buchungsdaten.
  */
 export async function chartHalleJahre(db: Db): Promise<Stacked> {
   const bis = Number(heute().slice(0, 4)), von = bis - 4;
-  const [std, jug] = await Promise.all([halleStundenLesen(db, `${von}-01-01`, `${bis}-12-31`), halleJugendStunden(db, `${von}-01-01`, `${bis}-12-31`)]);
+  const std = await halleStundenLesen(db, `${von}-01-01`, `${bis}-12-31`);
   const values: StackVal[] = [];
   const groups: string[] = [];
   for (let j = von; j <= bis; j++) {
@@ -325,7 +355,7 @@ export async function chartHalleJahre(db: Db): Promise<Stacked> {
     const ref = j <= HALLE_REFERENZ_BIS ? HALLE_REFERENZ[j] : undefined;
     if (ref) { add(HAL_ABO, ref.abo); add(HAL_JUGEND, ref.jugend); add(HAL_EINZEL, ref.einzel); continue; }
     const art = (a: string) => std.filter((s) => s.jahr === j && s.art === a).reduce((x, s) => x + s.stunden, 0);
-    add(HAL_ABO, art(HAL_ABO)); add(HAL_JUGEND, jug.get(j) ?? 0); add(HAL_EINZEL, art(HAL_EINZEL)); add(HAL_EINZEL_PLAN, art(HAL_EINZEL_PLAN));
+    add(HAL_ABO, art(HAL_ABO)); add(HAL_JUGEND, art(HAL_JUGEND)); add(HAL_EINZEL, art(HAL_EINZEL)); add(HAL_EINZEL_PLAN, art(HAL_EINZEL_PLAN));
   }
   const arten: Legend[] = [
     { key: HAL_ABO, text: 'Abo', color: '#5899DA' },

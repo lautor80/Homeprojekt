@@ -4,7 +4,7 @@ teil: 6
 reihenfolge: 10
 apps: /tco/uebersicht, /tco/cockpits
 fuer: Vorstand
-stand: 2026-12-15
+stand: 2026-12-16
 ---
 Die Vereinsübersicht zeigt die wichtigsten Zahlen des Vereins auf einen Blick. In Cockpits stellst du dir eigene Übersichten aus Kennzahlen, Diagrammen und Tabellen zusammen.
 
@@ -22,6 +22,18 @@ Du findest beide Apps im Menü unter **TC Oberthal**.
 4. Mit **Zur Präsentation** legst du eine Kennzahl, ein Diagramm oder eine Tabelle in den Sammelkorb für die nächsten Folien.
 
 Bereiche lassen sich auf- und zuklappen. Offene Aufgaben stehen nicht hier, sondern im Arbeitsvorrat auf der Startseite.
+
+### Bereich Halle
+
+Das Diagramm **Hallenbelegung je Monat** zeigt die belegten Hallenstunden je Monat, ein Balken je gewähltem Jahr. Die Farben trennen:
+
+| Segment | Was zählt |
+| --- | --- |
+| **Abo** | Abo-Buchungen |
+| **Einzelbuchung** / **Einzelbuchung zukünftig** | Einzelbuchungen, schraffiert die noch nicht gespielten |
+| **Jugendtraining** | Buchungen auf den Kunden „Jugendtraining“ und die festen Belegungen der Art **Training** auf Hallenplätzen aus der Platzverwaltung (Reiter „Training & Sperrzeiten“); abgesagte Termine zählen nicht |
+
+Stornierte und entfallene Buchungen zählen nie. Das Diagramm darunter zeigt die Gesamtstunden der letzten fünf Jahre, ebenfalls mit Jugendtraining. Die Kachel **Offene Hallenstunden** enthält kein Jugendtraining, weil es nicht berechnet wird.
 
 ## Cockpits
 
