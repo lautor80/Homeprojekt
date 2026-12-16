@@ -10,12 +10,13 @@ import {
   kapitelAlle, kapitelGeprueft, kapitelListe, kapitelLesen, kapitelLoeschen, kapitelSpeichern, P_HB, platzhalterLesen, SICHTEN, SICHT_TEXT, TEILE, type Leser,
 } from './logik.js';
 import { aushangDrucken, handbuchDrucken } from './pdf.js';
+import { pruefAufgabeErledigen } from './pruefung.js';
 
 /**
  * Vereinshandbuch (Issue 715).
  *   GET  /handbuch                      Kapitel (nur die für den Leser sichtbaren) mit Stand und offenen Angaben
  *   GET  /handbuch/kapitel/:id          ein Kapitel, Text mit gefüllten Platzhaltern (Pflege zusätzlich Rohtext)
- *   POST /handbuch/kapitel, PUT/DELETE /handbuch/kapitel/:id, POST /handbuch/kapitel/:id/geprueft   (tco.handbuch:edit)
+ *   POST /handbuch/kapitel, PUT/DELETE /handbuch/kapitel/:id, POST /handbuch/kapitel/:id/geprueft   (tco.handbuch:edit; geprüft hakt die Prüfaufgabe ab)
  *   GET  /handbuch/platzhalter          verfügbare Platzhalter mit aktuellem Wert (Pflege)
  *   GET  /handbuch/druck.pdf?teil=      Papierfassung der sichtbaren Kapitel
  *   GET  /handbuch/aushang.pdf          Aushang „Notfall“ mit QR-Code zur Notfallseite (Pflege)
@@ -88,8 +89,11 @@ export async function handbuchRoutes(app: FastifyInstance) {
 
   app.post('/handbuch/kapitel/:id/geprueft', pflegen, async (req) => {
     const { id } = pId.parse(req.params);
-    await change(req, (tx) => kapitelGeprueft(tx, id, wer(req)), { action: 'HB_KAPITEL' });
-    return { text: 'Als geprüft vermerkt – das Kapitel gilt als aktuell bis zur nächsten Prüfung.' };
+    const aufgabe = await change(req, async (tx) => {
+      await kapitelGeprueft(tx, id, wer(req));
+      return pruefAufgabeErledigen(tx, id, { name: wer(req), userId: req.user?.id ?? null });
+    }, { action: 'HB_KAPITEL' });
+    return { text: `Als geprüft vermerkt – das Kapitel gilt als aktuell bis zur nächsten Prüfung.${aufgabe ? ' Die Prüfaufgabe ist erledigt.' : ''}` };
   });
 
   app.get('/handbuch/druck.pdf', lesen, async (req, reply) => {

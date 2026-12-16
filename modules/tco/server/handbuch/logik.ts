@@ -48,6 +48,8 @@ export interface Kapitel extends KapitelKurz {
   pruef_monate: number; entwurf: boolean;
   checkliste: { id: number; titel: string } | null;
   ressort_handelt: string | null;
+  /** offene bzw. zuletzt angelegte Aufgabe zur Prüfung (Job tco.handbuch.pruefung, pruefung.ts) */
+  pruef_aufgabe: { id: number; status: string; verantwortlich: string; faellig: string | null } | null;
   geaendert_am: string; geaendert_von: string | null;
 }
 
@@ -143,13 +145,19 @@ const status = (r: Record<string, unknown>, stichtag: string): Status =>
 async function zeilen(db: Db, l: Leser, id?: number) {
   return db`
     select k.*, k.geprueft_am::text as gepr, (k.geprueft_am + make_interval(months => k.pruef_monate))::date::text as pruefen_bis,
-           r.name as r_name, c.titel as c_titel
+           r.name as r_name, c.titel as c_titel,
+           pa.status as pa_status, pa.verantwortlich as pa_wer, pa.faellig::text as pa_faellig
       from tco.hb_kapitel k
+      left join tco.vs_schritte pa on pa.id = k.pruef_aufgabe_id
       left join tco.vs_ressorts r on r.id = k.ressort_id
       left join tco.cl_checklisten c on c.id = k.checkliste_id
      where k.sicht = any(${erlaubteSichten(l)}) and (${id ?? null}::int is null or k.id = ${id ?? null}::int)
      order by k.teil, k.position, k.id`;
 }
+
+const pruefAufgabe = (r: Record<string, unknown>) => (r.pruef_aufgabe_id ? {
+  id: Number(r.pruef_aufgabe_id), status: r.pa_status as string, verantwortlich: r.pa_wer as string, faellig: (r.pa_faellig as string) ?? null,
+} : null);
 
 function kurz(r: Record<string, unknown>, offen: number, stichtag: string): KapitelKurz {
   return {
@@ -168,7 +176,7 @@ export async function kapitelListe(db: Db, l: Leser, stichtag = heute()): Promis
 
 export async function kapitelLesen(db: Db, id: number, l: Leser, o: { pflege?: boolean; markieren?: boolean } = {}, stichtag = heute()): Promise<Kapitel> {
   const [r] = await zeilen(db, l, id);
-  if (!r) throw new BusinessError('Das Kapitel gibt es nicht oder es ist für Sie nicht sichtbar.', 404);
+  if (!r) throw new BusinessError('Das Kapitel gibt es nicht oder es ist für dich nicht sichtbar.', 404);
   const k = await kontextLesen(db);
   const a = aufloesen(r.inhalt as string, k, { oeffentlich: l === 'OEFFENTLICH', markieren: o.markieren });
   const rs = r.ressort_id ? k.ressorts.find((x) => x.id === Number(r.ressort_id)) : null;
@@ -176,7 +184,7 @@ export async function kapitelLesen(db: Db, id: number, l: Leser, o: { pflege?: b
     ...kurz(r, a.offen, stichtag), text: a.text, ...(o.pflege ? { inhalt: r.inhalt as string } : {}),
     pruef_monate: Number(r.pruef_monate), entwurf: !!r.entwurf,
     checkliste: r.checkliste_id ? { id: Number(r.checkliste_id), titel: r.c_titel as string } : null,
-    ressort_handelt: rs?.handelt ?? null,
+    ressort_handelt: rs?.handelt ?? null, pruef_aufgabe: pruefAufgabe(r),
     geaendert_am: new Date(r.geaendert_am as string).toISOString(), geaendert_von: (r.geaendert_von as string) ?? null,
   };
 }
@@ -192,7 +200,7 @@ export async function kapitelAlle(db: Db, l: Leser, o: { teil?: number; markiere
     return {
       ...kurz(r, a.offen, stichtag), text: a.text, pruef_monate: Number(r.pruef_monate), entwurf: !!r.entwurf,
       checkliste: r.checkliste_id ? { id: Number(r.checkliste_id), titel: r.c_titel as string } : null,
-      ressort_handelt: rs?.handelt ?? null, geaendert_am: new Date(r.geaendert_am as string).toISOString(), geaendert_von: (r.geaendert_von as string) ?? null,
+      ressort_handelt: rs?.handelt ?? null, pruef_aufgabe: pruefAufgabe(r), geaendert_am: new Date(r.geaendert_am as string).toISOString(), geaendert_von: (r.geaendert_von as string) ?? null,
     };
   });
 }

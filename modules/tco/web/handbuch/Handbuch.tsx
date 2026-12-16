@@ -33,7 +33,10 @@ interface KapitelKurz {
 }
 interface Kapitel extends KapitelKurz {
   text: string; inhalt?: string; pruef_monate: number; entwurf: boolean;
-  checkliste: { id: number; titel: string } | null; ressort_handelt: string | null; geaendert_am: string; geaendert_von: string | null;
+  checkliste: { id: number; titel: string } | null; ressort_handelt: string | null;
+  /** Aufgabe zur Prüfung (Job „Vereinshandbuch: Prüfaufgaben anlegen“) */
+  pruef_aufgabe: { id: number; status: string; verantwortlich: string; faellig: string | null } | null;
+  geaendert_am: string; geaendert_von: string | null;
 }
 interface Liste {
   kapitel: KapitelKurz[]; teile: Record<string, string>; sichten: Record<Sicht, string>; pflege: boolean; notfall: string | null;
@@ -116,6 +119,11 @@ export function Handbuch() {
         <div className="portal-hb__zeile"><span>Zuletzt geprüft</span><b>{k.geprueft_am ? `${dat(k.geprueft_am)}${k.geprueft_von ? ` · ${k.geprueft_von}` : ''}` : '–'}</b></div>
         <div className="portal-hb__zeile"><span>Nächste Prüfung</span><b>{k.pruefen_bis ? dat(k.pruefen_bis) : 'nach der ersten Prüfung'}</b></div>
         <div className="portal-hb__zeile"><span>Verantwortlich</span><b>{k.ressort ? `${k.ressort.name}${k.ressort_handelt ? ` · ${k.ressort_handelt}` : ''}` : '–'}</b></div>
+        {k.pruef_aufgabe && (
+          <div className="portal-hb__zeile"><span>Prüfaufgabe</span>
+            <b>{k.pruef_aufgabe.verantwortlich}{k.pruef_aufgabe.faellig ? `, bis ${dat(k.pruef_aufgabe.faellig)}` : ''}</b>
+          </div>
+        )}
         <div className="portal-hb__zeile"><span>Offene Angaben</span><b className={k.offen ? 'portal-hb__warn' : undefined}>{k.offen}</b></div>
         {l.pflege && <Button design="Transparent" icon="accept" onClick={geprueft} style={{ marginTop: '0.5rem' }}>Als geprüft vermerken</Button>}
       </div>
