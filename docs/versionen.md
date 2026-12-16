@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 58 | 2 | 2 |
+| [0.7](#version-07-in-arbeit) (in Arbeit) | 14.12.2026 – 16.12.2026 | KW 51 | 59 | 2 | 2 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
 | [0.5](#version-05) | 30.11.2026 – 06.12.2026 | KW 49 | 75 | 29 | 11 |
 | [0.4](#version-04) | 23.11.2026 – 29.11.2026 | KW 48 | 66 | 23 | 8 |
@@ -18,9 +18,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.7 (in Arbeit)
 
-14.12.2026 – 16.12.2026 · KW 51 · 58 Änderungen
+14.12.2026 – 16.12.2026 · KW 51 · 59 Änderungen
 
-Schwerpunkte: TC Oberthal 47 · Euroflex 1 · Portalbasis 10
+Schwerpunkte: TC Oberthal 48 · Euroflex 1 · Portalbasis 10
 
 **Neue Apps:** Mitgliedsanträge (`/tco/mitgliedsantraege`, [#775](https://github.com/lautor80/Homeprojekt/pull/775)) · Zugänge (`/tco/zugaenge`, [#775](https://github.com/lautor80/Homeprojekt/pull/775))
 
@@ -74,6 +74,7 @@ Schwerpunkte: TC Oberthal 47 · Euroflex 1 · Portalbasis 10
 - 16.12.2026 [#782](https://github.com/lautor80/Homeprojekt/pull/782) Handbuch: mindestens ein Bild je Unterkapitel
 - 16.12.2026 [#784](https://github.com/lautor80/Homeprojekt/pull/784) Vereinsübersicht Halle: Referenzwerte für Jahre vor 2025 im Jahresvergleich
 - 16.12.2026 [#785](https://github.com/lautor80/Homeprojekt/pull/785) Veröffentlichen: Instagram als dritter Kanal (#699)
+- 16.12.2026 [#786](https://github.com/lautor80/Homeprojekt/pull/786) feat(kalender): Tagesansicht im Vereinskalender
 
 **Fehlerbehebung**
 
