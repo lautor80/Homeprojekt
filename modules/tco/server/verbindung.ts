@@ -2,6 +2,7 @@ import { heute } from './format.js';
 import { qualifizierungAuftrag } from './upload/qualifizierung-auftrag.js';
 import { wpPruefen } from './veroeffentlichen/wordpress.js';
 import { FB_ADRESSE, FB_VERSION, fbEinstellungen, fbPruefen } from './veroeffentlichen/facebook.js';
+import { igPruefen } from './veroeffentlichen/instagram.js';
 import { IMMICH_VERBINDUNG } from './immich.js';
 import { authHeader, paperlessDef, type Verbindung, type VerbindungDef } from '../../../server/src/lib/verbindungen.js';
 
@@ -76,19 +77,27 @@ export const TCO_VERBINDUNGEN: VerbindungDef[] = [
     pruefen: wpPruefen,
   },
   {
-    id: 'tco.facebook', text: 'Facebook-Seite', reiter: 'Facebook',
-    beschreibung: 'Beiträge aus der App „Veröffentlichen“ auf die Facebook-Seite des Vereins übertragen (Graph-Schnittstelle von Meta). '
+    id: 'tco.facebook', text: 'Facebook-Seite und Instagram', reiter: 'Facebook',
+    beschreibung: 'Beiträge aus der App „Veröffentlichen“ auf die Facebook-Seite und das Instagram-Konto des Vereins übertragen (Graph-Schnittstelle von Meta). '
       + 'Nötig sind eine eigene Meta-App (developers.facebook.com, kostenlos) und daraus ein dauerhafter Seiten-Token mit den Rechten '
-      + 'pages_manage_posts, pages_read_engagement und pages_show_list – die Schritte stehen in der Dokumentation „Veröffentlichen“. '
-      + 'Der Test meldet sich an und prüft, ob der Token zur Seite gehört, legt aber nichts an. Das Portal prüft den Zugang täglich und meldet im Arbeitsvorrat, wenn er abläuft.',
+      + 'pages_manage_posts, pages_read_engagement und pages_show_list, für Instagram zusätzlich instagram_basic und instagram_content_publish – '
+      + 'die Schritte stehen in der Dokumentation „Veröffentlichen“. Instagram braucht ein Business-Konto, das mit der Facebook-Seite verknüpft ist. '
+      + 'Der Test meldet sich an, prüft, ob der Token zur Seite gehört, und sucht das Instagram-Konto, legt aber nichts an. Das Portal prüft den Zugang täglich und meldet im Arbeitsvorrat, wenn er abläuft.',
     auth: ['token'],
     felder: { url: `Adresse der Schnittstelle (${FB_ADRESSE})`, geheimnis: 'Seiten-Token (Page Access Token)' },
     zusatz: [
       { key: 'seite', text: 'Kennung der Facebook-Seite (Seiten-ID, nur Ziffern)', platzhalter: 'z. B. 100064812345678' },
       { key: 'version', text: 'Version der Schnittstelle', platzhalter: FB_VERSION },
+      { key: 'instagram', text: 'Kennung des Instagram-Kontos (leer = das mit der Seite verknüpfte Konto)', platzhalter: 'z. B. 17841400000000000' },
     ],
     einstellungen: fbEinstellungen,
-    pruefen: fbPruefen,
+    // Facebook entscheidet über „in Ordnung“; Instagram ist ein Zusatz und nur nötig, wenn Beiträge dorthin gehen
+    pruefen: async (v) => {
+      const fb = await fbPruefen(v);
+      if (!fb.ok) return fb;
+      const ig = await igPruefen(v);
+      return { ok: true, text: `${fb.text} ${ig.ok ? ig.text : `${ig.text} (nur nötig, wenn Beiträge auch zu Instagram gehen)`}` };
+    },
   },
   {
     id: V_STUNDEN, text: 'Rückmeldungen Jugendtraining (n8n)', reiter: 'Trainerstunden',

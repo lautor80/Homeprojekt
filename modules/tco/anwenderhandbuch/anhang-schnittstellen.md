@@ -24,7 +24,7 @@ Du findest die App im Menü unter **Administration → Schnittstellen**.
 | Nextcloud | Adresse, Benutzer und App-Passwort (WebDAV). | Tägliche Sicherung in die Nextcloud, Arbeitsablage des Dokumenteneingangs. |
 | Immich | Adresse, API-Schlüssel und Album für neue Bilder. | Bilder aus Folien und Beiträgen liegen in Immich. Der Knopf „Aus Immich“ erscheint. |
 | Homepage | Adresse der WordPress-Seite, Benutzer „Portal“ (Rolle Autor) und ein Anwendungspasswort aus WordPress. | Freigegebene Beiträge aus „Veröffentlichen“ erscheinen auf der Homepage. |
-| Facebook | Seiten-Token der Facebook-Seite des Vereins. | Beiträge gehen auch auf die Facebook-Seite. Der Token wird täglich geprüft. |
+| Facebook | Seiten-Token der Facebook-Seite des Vereins; optional die Kennung des Instagram-Kontos (leer = das mit der Seite verknüpfte). | Beiträge gehen auch auf die Facebook-Seite und zu Instagram (Business-Konto, mit der Seite verknüpft; Rechte instagram_basic und instagram_content_publish). Der Token wird täglich geprüft. |
 | Online-Zahlung | Zugangsdaten von SumUp und PayPal. | Mitglieder können Rechnungen, Gebühren und Gutscheine sofort bezahlen. Eingeschaltet wird das in den Einstellungen. |
 | SAP | Übernahme von Altdaten aus dem früheren SAP-System. | Nur für die einmalige Übernahme. |
 | API-Schlüssel | Schlüssel für Fremdsysteme, je Schlüssel mit ausgewählten Rechten. | n8n und Skripte dürfen damit genau diese Dinge im Portal tun, etwa E-Mails in den Dokumenteneingang liefern oder Erklärvideos hochladen. |
@@ -108,3 +108,4 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | **Verbindung prüfen** meldet „nicht erreichbar“. | Prüfe die Adresse. Läuft das System im selben Docker-Netz, gilt der interne Name, etwa „paperless“. |
 | E-Mails gehen nicht hinaus. | Prüfe im Reiter E-Mail den Test und im E-Mail-Protokoll die Fehlermeldung. Läuft der n8n-Ablauf? |
 | Facebook meldet einen abgelaufenen Zugang. | Die Person hinter dem Token hat ihr Passwort geändert. Erzeuge einen neuen Seiten-Token. |
+| Instagram kann das Bild nicht laden. | Instagram holt die Bilder selbst aus dem Portal: Portal-Adresse unter Einstellungen eintragen, das Portal muss aus dem Internet erreichbar sein. |

@@ -34,18 +34,26 @@ export const fbEingerichtet = (v: Verbindung) => !!v.url.trim() && !!v.geheimnis
 /** Kurzzeichen des Tokens (kein Rückschluss auf den Token) – damit ein Hinweis nach dem Erneuern von selbst verschwindet */
 export const fbTokenStand = (v: Verbindung) => createHash('sha256').update(v.geheimnis?.trim() ?? '').digest('hex').slice(0, 16);
 
-/** Einstellungen der Anbindung prüfen: Kennung der Seite (nur Ziffern), Version (v27.0) */
+/** Einstellungen der Anbindung prüfen: Kennung der Seite (nur Ziffern), Version (v27.0), Kennung des Instagram-Kontos (optional) */
 export function fbEinstellungen(e: Record<string, unknown>): Record<string, unknown> {
   const seite = String(e.seite ?? '').trim();
   const version = String(e.version ?? '').trim();
+  const instagram = String(e.instagram ?? '').trim();
+  if (instagram && !/^\d{5,25}$/.test(instagram)) throw new BusinessError('Kennung des Instagram-Kontos: nur Ziffern – oder leer lassen, dann ermittelt das Portal das mit der Seite verknüpfte Konto.');
   if (seite && !/^\d{5,25}$/.test(seite)) throw new BusinessError('Kennung der Seite: bitte die Zahl aus „Seitentransparenz“ bzw. „Info“ der Facebook-Seite eintragen (nur Ziffern).');
   if (version && !/^v\d{1,3}\.\d$/.test(version)) throw new BusinessError('Version der Schnittstelle: bitte in der Form v27.0 angeben oder leer lassen.');
-  return { ...(seite ? { seite } : {}), ...(version ? { version } : {}) };
+  return { ...(seite ? { seite } : {}), ...(version ? { version } : {}), ...(instagram ? { instagram } : {}) };
 }
 
-function fehlerText(status: number, e: { message?: string; code?: number; error_subcode?: number } | undefined, roh: string): FbFehler {
+export type GraphFehler = { message?: string; error_user_msg?: string; code?: number; error_subcode?: number };
+/** Übersetzt Fehler eines anderen Dienstes über dieselbe Graph-Schnittstelle (Instagram) – null = allgemeine Übersetzung */
+export type FehlerUebersetzer = (status: number, e: GraphFehler | undefined, meta: string) => FbFehler | null;
+
+function fehlerText(status: number, e: GraphFehler | undefined, roh: string, eigen?: FehlerUebersetzer): FbFehler {
   const code = typeof e?.code === 'number' ? e.code : null;
   const meta = e?.message ? e.message.replace(/\s+/g, ' ').slice(0, 300) : roh.replace(/\s+/g, ' ').slice(0, 200);
+  const x = eigen?.(status, e, meta);
+  if (x) return x;
   if (code === 190 || code === 102) return new FbFehler(`Der Zugang zu Facebook ist abgelaufen oder ungültig – bitte den Seiten-Token erneuern (${WO}).`, code);
   if (code === 200 || code === 10 || code === 3 || (code !== null && code >= 200 && code <= 299)) {
     return new FbFehler(`Facebook verweigert das: Dem Token fehlt ein Recht (nötig: pages_manage_posts, pages_read_engagement) oder er gehört nicht zur Seite. Meldung: ${meta}`, code);
@@ -55,7 +63,14 @@ function fehlerText(status: number, e: { message?: string; code?: number; error_
   return new FbFehler(`Facebook meldet ${status}${code !== null ? ` (Fehler ${code})` : ''}: ${meta}`, code);
 }
 
-async function aufruf(v: Verbindung, pfad: string, init: { method?: 'GET' | 'POST' | 'DELETE'; felder?: Record<string, string>; datei?: { name: string; mime: string; inhalt: Buffer } } = {}, timeout = 30_000): Promise<Record<string, unknown>> {
+export interface AufrufOptionen {
+  method?: 'GET' | 'POST' | 'DELETE'; felder?: Record<string, string>; datei?: { name: string; mime: string; inhalt: Buffer };
+  /** eigene Übersetzung der Fehler (Instagram) */
+  fehler?: FehlerUebersetzer;
+}
+
+/** Aufruf der Graph-Schnittstelle mit dem Seiten-Token – auch für Instagram (gleiche Meta-App, gleicher Token) */
+export async function aufruf(v: Verbindung, pfad: string, init: AufrufOptionen = {}, timeout = 30_000): Promise<Record<string, unknown>> {
   if (!fbEingerichtet(v)) throw new FbFehler(`Facebook ist nicht eingerichtet (${WO}).`);
   const method = init.method ?? 'GET';
   const url = new URL(`${v.url.trim().replace(/\/+$/, '')}/${fbVersion(v)}${pfad}`);
@@ -80,8 +95,8 @@ async function aufruf(v: Verbindung, pfad: string, init: { method?: 'GET' | 'POS
   const text = await res.text();
   let j: unknown = null;
   try { j = text ? JSON.parse(text) : null; } catch { /* kein JSON */ }
-  const fehler = (j as { error?: { message?: string; code?: number } } | null)?.error;
-  if (!res.ok || fehler) throw fehlerText(res.status, fehler, text.replace(token, '***'));
+  const fehler = (j as { error?: GraphFehler } | null)?.error;
+  if (!res.ok || fehler) throw fehlerText(res.status, fehler, text.replace(token, '***'), init.fehler);
   if (j === null || typeof j !== 'object') throw new FbFehler('Facebook antwortet nicht mit JSON – stimmt die Adresse der Schnittstelle?');
   return j as Record<string, unknown>;
 }

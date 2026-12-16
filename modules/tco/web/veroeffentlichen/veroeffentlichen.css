@@ -69,3 +69,10 @@
 .pub-vorschau__raster--eins { grid-template-columns: 1fr; }
 .pub-vorschau__raster img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .pub-vorschau__raster--eins img { aspect-ratio: auto; max-height: 20rem; }
+
+/* Instagram (#699): Ausschnitt wie zugeschnitten, weitere Bilder des Karussells klein */
+.pub-vorschau--instagram { margin-top: 0.75rem; }
+.pub-vorschau--instagram .pub-vorschau__kopf { color: #c13584; border-bottom-color: #c13584; }
+.pub-vorschau__ig { display: block; width: 100%; object-fit: cover; }
+.pub-vorschau__ig-weitere { display: flex; gap: 2px; margin-top: 2px; overflow-x: auto; }
+.pub-vorschau__ig-weitere img { height: 4rem; flex: none; object-fit: cover; }

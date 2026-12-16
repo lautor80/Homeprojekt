@@ -24,7 +24,7 @@ Das Portal läuft auf einem eigenen Server in Docker. Dazu gehören mehrere Baus
 | Paperless (optional) | Dokumentenablage für Belege, Rechnungen, Protokolle und Mitgliederakten. |
 | n8n (optional) | Ablaufsteuerung: E-Mails senden und empfangen, Schulferien, Trainerstunden. |
 
-Immich, Nextcloud, WordPress, Facebook, SumUp und PayPal sind eigene Systeme außerhalb des Portals. Das Portal spricht sie über die Schnittstellen an.
+Immich, Nextcloud, WordPress, Facebook, Instagram, SumUp und PayPal sind eigene Systeme außerhalb des Portals. Das Portal spricht sie über die Schnittstellen an.
 
 ```ablauf
 Mitglied: Arbeitet im Portal
@@ -59,7 +59,7 @@ n8n: Sendet E-Mail
 | Nextcloud | Tägliche Sicherung außer Haus, Ablage des Dokumenteneingangs. | Die Sicherung liegt nur auf dem Server. Der Arbeitsvorrat warnt. |
 | nuLiga (öffentliche Seiten) | Medenspiele in den Kalender, Meldelisten, Spielberichte der Auswärtsspiele. Ohne Zugangsdaten. | Medenspiele müssen von Hand angelegt werden. |
 | Immich | Bilder in Folien und Beiträgen. | Bilder bleiben im Portal. Der Knopf „Aus Immich“ fehlt. |
-| WordPress und Facebook | Beiträge aus „Veröffentlichen“. Die Homepage holt außerdem Termine, Ergebnisse und Sponsoren über das Plugin „TCO Portal“. | Beiträge bleiben im Portal. |
+| WordPress, Facebook und Instagram | Beiträge aus „Veröffentlichen“. Die Homepage holt außerdem Termine, Ergebnisse und Sponsoren über das Plugin „TCO Portal“. | Beiträge bleiben im Portal. |
 | SumUp und PayPal | Sofort bezahlen. | Bezahlt wird per Überweisung oder Lastschrift. |
 | Web-Push | Nachrichten aufs Handy. Die Schlüssel erzeugt das Portal selbst. | Es kommen nur E-Mails. |
 | KI (optional) | Liest Fotos von Spielberichtsbögen vor. Nur wenn auf dem Server ein Schlüssel hinterlegt ist. | Spielberichte werden von Hand erfasst. |

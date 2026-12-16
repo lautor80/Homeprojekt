@@ -1,12 +1,12 @@
 ---
-titel: Veröffentlichen auf Homepage und Facebook
+titel: Veröffentlichen auf Homepage, Facebook und Instagram
 teil: 4
 reihenfolge: 90
 apps: /tco/veroeffentlichen
 fuer: Vorstand, Pressewart
-stand: 2026-12-15
+stand: 2026-12-16
 ---
-Hier schreibst du Beiträge für die Homepage des Vereins und die Facebook-Seite. Jeder Beitrag wird auf Bildrechte geprüft und von einer zweiten Person freigegeben, bevor er hinausgeht.
+Hier schreibst du Beiträge für die Homepage des Vereins, die Facebook-Seite und das Instagram-Konto. Jeder Beitrag wird auf Bildrechte geprüft und von einer zweiten Person freigegeben, bevor er hinausgeht.
 
 Du findest die App im Menü unter **Mitglieder → Veröffentlichen**.
 
@@ -47,13 +47,14 @@ Bis zu 10 Bilder; das erste ist das Beitragsbild auf der Homepage, weitere stehe
 
 - **Homepage (WordPress)** mit **Kategorie auf der Homepage** und Status **In WordPress**.
 - **Facebook-Seite** mit optional **Eigener Text für Facebook** (leer = Titel und Text des Beitrags).
+- **Instagram** (bei neuen Beiträgen aus) mit optional **Eigener Text für Instagram**; daneben stehen Zeichen (höchstens 2.200) und Hashtags (höchstens 30). Instagram braucht mindestens ein Bild, mehrere werden ein Karussell. Die Vorschau zeigt den Bildausschnitt.
 - **Veröffentlichen**: **sofort nach der Freigabe** oder **am** Datum und Uhrzeit.
 
 ### 4. Freigabe und Übertragung
 
 Ein Hinweis nennt, was noch fehlt, oder „Alles vollständig“. Dann **Zur Freigabe einreichen**.
 
-Der Freigeber sieht den Beitrag mit **Freigeben und jetzt übertragen** (bzw. **Freigeben und planen**) oder **Zurückgeben** (mit Kommentar). Nach der Übertragung steht je Kanal der Link und ggf. ein Fehler; **Erneut übertragen** holt eine fehlgeschlagene Übertragung nach, **Zurücknehmen** nimmt den Beitrag von der Homepage bzw. löscht ihn bei Facebook.
+Der Freigeber sieht den Beitrag mit **Freigeben und jetzt übertragen** (bzw. **Freigeben und planen**) oder **Zurückgeben** (mit Kommentar). Nach der Übertragung steht je Kanal der Link und ggf. ein Fehler; **Erneut übertragen** holt eine fehlgeschlagene Übertragung nach, **Zurücknehmen** nimmt den Beitrag von der Homepage bzw. löscht ihn bei Facebook oder Instagram.
 
 Unten zeigt die **Vorschau**, wie der Beitrag aussieht.
 
@@ -107,7 +108,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Freigeben
 - **So geht es:** **Freigeben und jetzt übertragen** bzw. **Freigeben und planen** → **Freigeben**.
 - **Wer darf:** mit dem Freigaberecht, aber nie, wer den Beitrag geschrieben oder zuletzt geändert hat.
-- **Danach:** Sofort bzw. zum geplanten Zeitpunkt geht der Beitrag auf die Homepage (je nach Einstellung öffentlich oder als Entwurf in WordPress) und auf die Facebook-Seite, dort sofort öffentlich. Je Kanal stehen Link oder Fehler.
+- **Danach:** Sofort bzw. zum geplanten Zeitpunkt geht der Beitrag auf die Homepage (je nach Einstellung öffentlich oder als Entwurf in WordPress), auf die Facebook-Seite und zu Instagram, dort jeweils sofort öffentlich. Je Kanal stehen Link oder Fehler.
 
 ### Zurückgeben
 - **So geht es:** **Zurückgeben** → Kommentar → **Zurückgeben**.
@@ -117,17 +118,17 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Überarbeiten
 - **So geht es:** veröffentlichter Beitrag → **Überarbeiten** → ändern → erneut einreichen.
 - **Wer darf:** wie Schreiben.
-- **Danach:** Nach erneuter Freigabe wird derselbe Beitrag auf der Homepage aktualisiert.
+- **Danach:** Nach erneuter Freigabe wird derselbe Beitrag auf der Homepage aktualisiert. Instagram kennt kein Ändern: Dort legt das Portal den Beitrag neu an und löscht den alten, Likes und Kommentare gehen verloren.
 
 ### Erneut übertragen
 - **So geht es:** **Erneut übertragen**.
 - **Wer darf:** wie Freigeben.
-- **Danach:** Fehlgeschlagene Kanäle werden nachgeholt bzw. der Stand erneut übertragen.
+- **Danach:** Fehlgeschlagene Kanäle werden nachgeholt bzw. der Stand erneut übertragen. Auf Instagram passiert nichts, solange sich Text und Bilder nicht geändert haben.
 
-### Von der Homepage zurücknehmen / bei Facebook löschen
+### Von der Homepage zurücknehmen / bei Facebook oder Instagram löschen
 - **So geht es:** beim Kanal **Zurücknehmen** → **Zurücknehmen** bzw. **Löschen**.
 - **Wer darf:** wie Freigeben.
-- **Danach:** Homepage: der Beitrag wandert in WordPress in den Papierkorb. Facebook: endgültig gelöscht, mit Kommentaren und „Gefällt mir“. Im Portal bleibt er erhalten und lässt sich neu übertragen.
+- **Danach:** Homepage: der Beitrag wandert in WordPress in den Papierkorb. Facebook und Instagram: endgültig gelöscht, mit Kommentaren und „Gefällt mir“ bzw. Likes. Im Portal bleibt er erhalten und lässt sich neu übertragen.
 
 ### Beitrag löschen
 - **So geht es:** **Löschen** → bestätigen.
@@ -144,7 +145,9 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - Freigeben darf nicht, wer den Beitrag geschrieben oder zuletzt geändert hat.
 - Fehlt bei einer markierten Person die Einwilligung, lässt sich der Beitrag nicht einreichen.
 - Bei Kindern lieber ohne Nachnamen schreiben. Das Portal weist darauf hin.
-- **Überarbeiten** holt einen veröffentlichten Beitrag zurück. Nach erneuter Freigabe wird derselbe Beitrag aktualisiert.
+- **Überarbeiten** holt einen veröffentlichten Beitrag zurück. Nach erneuter Freigabe wird derselbe Beitrag aktualisiert (Instagram: neu angelegt).
+- Instagram schneidet das Portal aus der Mitte zu (4:5 hoch bis 1,91:1 quer, im Karussell alle wie das erste Bild). Wichtiges gehört deshalb in die Bildmitte.
+- Links sind auf Instagram nicht anklickbar. Hat der Beitrag einen Link, steht unter dem Text „Mehr dazu: Link in der Bio.“
 
 ## Wenn etwas nicht klappt
 
@@ -152,4 +155,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | --- | --- |
 | **Zur Freigabe einreichen** ist grau. | Der Hinweis unter „4. Freigabe“ nennt, was fehlt – oft Bildrechte oder Kanal. |
 | Facebook ist nicht wählbar. | Die Facebook-Seite ist nicht angebunden (Administration → Schnittstellen → Facebook). |
+| Instagram ist nicht wählbar. | Instagram läuft über den Zugang der Facebook-Seite – erst Facebook einrichten. |
+| Instagram: „kein Instagram-Business-Konto verknüpft“. | In der Instagram-App auf ein Business-Konto umstellen und in den Einstellungen der Facebook-Seite mit Instagram verknüpfen. |
+| Instagram: „konnte das Bild nicht vom Portal laden“. | Unter Administration → Einstellungen muss die Portal-Adresse (https://…) stehen und aus dem Internet erreichbar sein. |
 | Kachel „Fehler bei der Übertragung“ zeigt etwas. | Beitrag öffnen, Fehler beim Kanal lesen und **Erneut übertragen**. |
